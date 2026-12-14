@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { andamentoDaPrevia, andamentoNaLista, haFilmeParaRevisar, paginasNaSubida, resumoDaSubida, subidaTerminada } from '../src/filmes/andamento';
+import { andamentoDaPrevia, andamentoNaLista, estadoDaPagina, haFilmeParaRevisar, paginasNaSubida, resumoDaSubida, subidaTerminada } from '../src/filmes/andamento';
 import type { Conferencia, FilmeLido, PaginaDaPrevia } from '../src/dados/armazenamento';
 
 /* O andamento da prévia na entrada do celular (#80): o que a ficha conta e o estado de cada página na subida. */
@@ -136,5 +136,16 @@ describe('o andamento da leitura na ficha do computador (V22)', () => {
     expect(andamentoNaLista({ paginas: 5, leitura: { lidas: 4, lendo: 0, erros: 1 } })).toBe('4 de 5 lidas · 1 com erro');
     expect(andamentoNaLista({ paginas: 5, leitura: { lidas: 5, lendo: 0, erros: 0 } })).toBe('');
     expect(andamentoNaLista({ paginas: 5 })).toBe('');
+  });
+
+  it('a bolinha de cada página diz o estado dela: erro, lendo, pede atenção, enviada ou só lida (V9)', () => {
+    expect(estadoDaPagina(pagina(2, 'erro'))).toEqual({ estado: 'erro', texto: 'a leitura deu erro' });
+    expect(estadoDaPagina(pagina(2, 'lendo'))).toEqual({ estado: 'salvando', texto: 'lendo' });
+    expect(estadoDaPagina(pagina(2, 'fila'))).toEqual({ estado: 'salvando', texto: 'lendo' });
+    expect(estadoDaPagina(pagina(2, 'esperando'))).toEqual({ estado: 'salvando', texto: 'esperando a página' });
+    expect(estadoDaPagina(pagina(2, 'lida', [filme(conf('ok')), filme(conf('atencao', 'qual-filme'))]))).toEqual({ estado: 'falta', texto: 'pede atenção' });
+    expect(estadoDaPagina(pagina(2, 'lida', [filme(conf('trello')), filme(conf('repetido'))]))).toEqual({ estado: 'ok', texto: 'enviada' });
+    expect(estadoDaPagina(pagina(2, 'lida', [filme(conf('ok')), filme(conf('trello'))]))).toEqual({ estado: 'entrada', texto: 'lida' });
+    expect(estadoDaPagina(pagina(2, 'lida'))).toEqual({ estado: 'entrada', texto: 'lida' });
   });
 });

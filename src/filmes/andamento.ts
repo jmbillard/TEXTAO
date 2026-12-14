@@ -115,3 +115,15 @@ export function andamentoNaLista({ paginas, leitura }: Pick<PreviaNaLista, 'pagi
 /** A subida acabou: toda página foi lida ou deu erro. Até lá, a ficha mostra as páginas uma por uma. */
 export const subidaTerminada = (paginas: Pick<PaginaDaPrevia, 'estado'>[]) =>
   paginas.length > 0 && paginas.every((p) => p.estado === 'lida' || p.estado === 'erro');
+
+/** O estado de uma página na bolinha dela (V9): a `BolinhaDeEstado` e a palavra que vai no nome da bolinha. Enviada é a
+    página lida em que todo filme com card já está no Trello (o repetido não conta), e com ao menos um. */
+export function estadoDaPagina(p: Pick<PaginaDaPrevia, 'estado' | 'filmes'>): { estado: string; texto: string } {
+  if (p.estado === 'erro') return { estado: 'erro', texto: 'a leitura deu erro' };
+  if (p.estado === 'esperando') return { estado: 'salvando', texto: 'esperando a página' };
+  if (p.estado !== 'lida') return { estado: 'salvando', texto: 'lendo' };
+  const contas = p.filmes.filter((f) => f.conferencia?.marca !== 'repetido').map(contaDoFilme);
+  if (contas.includes('pergunta')) return { estado: 'falta', texto: 'pede atenção' };
+  if (contas.includes('trello') && !contas.includes('prontos')) return { estado: 'ok', texto: 'enviada' };
+  return { estado: 'entrada', texto: 'lida' };
+}

@@ -19,7 +19,7 @@ import {
   type PreviaNaLista,
 } from "../dados/armazenamento";
 import { corDe, iniciais, nomesCurtos, primeiroNome as primeiro } from "../dados/cores";
-import { andamentoNaLista } from "../filmes/andamento";
+import { andamentoNaLista, estadoDaPagina } from "../filmes/andamento";
 import { montarFileiras, podeSubir, type ItemDaFileira } from "../filmes/fileiras";
 import { opcoesDaPergunta, sessaoDoCartao } from "../filmes/perguntas";
 import { useTelaDeCelular } from "./faixa";
@@ -588,6 +588,10 @@ function PreviaAberta({
   const soVe = soVeAPrevia();
   const relerEsta = () =>
     relerPagina(previa.id, p.numero).then(carregar, (e: Error) => avisar(e.message));
+  // quando a leitura cai em várias páginas (o n8n recusou, V9), um clique lê todas de novo
+  const comErro = previa.paginas.filter((g) => g.estado === "erro");
+  const relerTodas = () =>
+    Promise.all(comErro.map((g) => relerPagina(previa.id, g.numero))).then(carregar, (e: Error) => avisar(e.message));
 
   return (
     <main className="previa">
@@ -602,15 +606,23 @@ function PreviaAberta({
           >
             ‹
           </button>
-          {previa.paginas.map((g, i) => (
-            <button
-              key={g.numero}
-              className={`bolinha ${i === pag ? "atual" : ""}`}
-              onClick={() => setPag(i)}
-              title={`Página ${g.util}`}
-              aria-label={`Página ${g.util}`}
-            />
-          ))}
+          {previa.paginas.map((g, i) => {
+            // a bolinha diz o estado da página (V9): erro, lendo, pede atenção, enviada
+            const e = estadoDaPagina(g);
+            return (
+              <button
+                key={g.numero}
+                className={`bolinha ${i === pag ? "atual" : ""}`}
+                data-estado={e.estado}
+                aria-current={i === pag ? "page" : undefined}
+                onClick={() => setPag(i)}
+                title={`Página ${g.util} · ${e.texto}`}
+                aria-label={`Página ${g.util} · ${e.texto}`}
+              >
+                <BolinhaDeEstado estado={e.estado} tam="ficha" />
+              </button>
+            );
+          })}
           <button
             className="seta"
             disabled={pag >= previa.paginas.length - 1}
@@ -657,6 +669,7 @@ function PreviaAberta({
         outros={pessoas}
         mexer={setMeuCard}
         reler={() => void relerEsta()}
+        relerTodas={comErro.length > 1 ? { n: comErro.length, ler: () => void relerTodas() } : undefined}
         preparando={!!preparo && !preparo.parou}
       />
     </main>
@@ -671,6 +684,7 @@ function Pagina({
   outros,
   mexer,
   reler,
+  relerTodas,
   mudar,
   preparando,
 }: {
@@ -685,6 +699,8 @@ function Pagina({
   /** o card em que esta pessoa está mexendo (o título sendo corrigido, o balão aberto ou o arrasto) */
   mexer: (card: CardDaPrevia | null) => void;
   reler: () => void;
+  /** as várias páginas com erro, para ler todas de novo num clique (V9) */
+  relerTodas?: { n: number; ler: () => void };
   mudar: (i: number, m: MudancaNoFilme) => Promise<void>;
 }) {
   const f = montarFileiras(p);
@@ -882,6 +898,11 @@ function Pagina({
           <button className="botao" onClick={reler} disabled={!!soVeAPrevia()} title={soVeAPrevia()}>
             Ler de novo
           </button>
+          {relerTodas && (
+            <button className="botao reler-todas" onClick={relerTodas.ler} disabled={!!soVeAPrevia()} title={soVeAPrevia()}>
+              Ler de novo as {relerTodas.n} com erro
+            </button>
+          )}
         </div>
       ) : (
         <div className="fileiras esperando" aria-label="Lendo esta página">

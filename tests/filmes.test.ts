@@ -214,7 +214,8 @@ describe('aba Filmes: quando a leitura falha ou o servidor reinicia', () => {
     expect((await (await api('/api/filmes/previas')).json())[0].leitura).toEqual({ lidas: 1, lendo: 0, erros: 1 });
     // o erro na tela é uma frase em pt-BR; o detalhe técnico vai para o log (V8)
     expect(p.paginas[1].erro).toBe('A leitura deu erro no n8n. Vale tentar de novo.');
-    expect(n8n.leituras.map((l) => l.campos.original_page_number)).toEqual(['2', '3']);
+    // o erro que pode passar (o 500 do n8n) tenta de novo sozinho, até 3 vezes (V9)
+    expect(n8n.leituras.map((l) => l.campos.original_page_number)).toEqual(['2', '3', '3', '3']);
 
     falhar = false;
     expect((await api(`/api/filmes/previas/${id}/paginas/3/reler`, { method: 'POST' })).status).toBe(200);
@@ -246,6 +247,29 @@ describe('aba Filmes: quando a leitura falha ou o servidor reinicia', () => {
     } finally {
       console.warn = warn;
     }
+  });
+
+  it('a página com erro que pode passar tenta de novo sozinha; a recusa do n8n não; o Ler de novo dá mais 3 tentativas (V9)', async () => {
+    let falhas = 1;
+    const n8n = n8nFalso({
+      2: () => (falhas-- > 0 ? new Error('o modelo caiu') : { movies: [{ titulo: 'RIVAIS', ano_de_producao: 2024, sessao: 'TELA QUENTE', data: '05/12/2026' }] }),
+      3: { status: 403, corpo: 'Authorization data is wrong!' },
+    });
+    const { api } = await subir({ n8n });
+    const { id } = await criar(api, { nome: 'PREVIA.pdf', hash: 'tentar01', paginas: [2, 3] });
+    for (const n of [2, 3]) await api(`/api/filmes/previas/${id}/paginas/${n}`, { method: 'PUT', body: JSON.stringify(pagina(['RIVAIS'])) });
+    const p = await ate(api, id, (p) => p.paginas.every((g) => g.estado === 'lida' || g.estado === 'erro'));
+    expect(p.paginas.map((g: { estado: string }) => g.estado)).toEqual(['lida', 'erro']);
+    expect(n8n.leituras.map((l) => l.campos.original_page_number)).toEqual(['2', '2', '3']);
+
+    // o Ler de novo da pessoa zera a conta: a página que caiu 3 vezes ganha mais 3
+    falhas = 10;
+    expect((await api(`/api/filmes/previas/${id}/paginas/2/reler`, { method: 'POST' })).status).toBe(200);
+    await ate(api, id, (p) => p.paginas[0].estado === 'erro');
+    expect(n8n.leituras.length).toBe(6);
+    expect((await api(`/api/filmes/previas/${id}/paginas/2/reler`, { method: 'POST' })).status).toBe(200);
+    await ate(api, id, (p) => p.paginas[0].estado === 'erro');
+    expect(n8n.leituras.length).toBe(9);
   });
 
   it('a página que estava sendo lida quando o servidor caiu volta para a fila e é lida', async () => {

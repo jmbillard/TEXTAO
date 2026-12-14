@@ -175,6 +175,12 @@ async function principal() {
     assert.deepEqual(await kongs.locator('.ficha-marca').evaluateAll((m) => m.map((x) => x.getAttribute('aria-label'))), ['Pronto', 'Repetido']);
     assert.equal(await kongs.nth(1).locator('.cf-nota').textContent(), 'repetido');
 
+    // V9: a bolinha de cada página diz o estado dela (a primeira pede atenção pelo TITANIC; a segunda, só lida)
+    const estadosDasPaginas = () => p.locator('.previa-paginas .bolinha').evaluateAll((b) => b.map((x) => `${x.dataset.estado}:${x.querySelector('.bolinha-estado')?.dataset.estado}`));
+    await p.waitForFunction(() => [...document.querySelectorAll('.previa-paginas .bolinha')].every((b) => b.dataset.estado !== 'salvando'), null, { timeout: 30000 });
+    assert.deepEqual(await estadosDasPaginas(), ['falta:falta', 'entrada:entrada']);
+    assert.deepEqual(await p.locator('.previa-paginas .bolinha').evaluateAll((b) => b.map((x) => x.getAttribute('aria-label'))), ['Página 1 · pede atenção', 'Página 2 · lida']);
+
     // V21: trocar de página (pelas bolinhas, pelas setas ou pelo teclado) passa pela transição da página
     await p.evaluate(() => {
       window.__trocas = 0;
@@ -208,6 +214,9 @@ async function principal() {
       ['PANTERA NEGRA 2: WAKANDA PARA SEMPRE (2022) INÉDITO', 'RYE LANE: UM AMOR INESPERADO (2023) INÉDITO', 'MISSAO IMPOSSIVEL: ACERTO DE CONTAS (2023) INÉDITO', 'GUARDIOES DA GALAXIA VOL. 3 (2023)', 'CAMPEOES (2023) INÉDITO', 'KONG - A ILHA DA CAVEIRA (2017)', 'FILME DA SEGUNDA PAGINA (2020)'],
     );
     assert.ok(nomes.every((n) => !n.startsWith('---')), 'nenhum card com "---"');
+    // V9: a segunda página foi toda para o Trello; a primeira ainda pede atenção
+    await p.waitForFunction(() => document.querySelectorAll('.previa-paginas .bolinha[data-estado="ok"]').length === 1, null, { timeout: 30000 });
+    assert.deepEqual(await estadosDasPaginas(), ['falta:falta', 'ok:ok']);
     // V19: o título do enviado não abre o campo (o card já nasceu)
     const enviado = p.locator('.fileira.cima .cartao-filme', { hasText: 'CAMPEOES' });
     await enviado.locator('.cf-titulo').click();

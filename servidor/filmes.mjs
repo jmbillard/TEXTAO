@@ -142,6 +142,8 @@ export class ErroDaLeitura extends Error {
     this.transitorio = transitorio;
   }
 }
+/** Quantas vezes a leitura tenta uma página sozinha, quando o erro pode passar; o Ler de novo dá outras tantas. */
+const TENTATIVAS_DA_LEITURA = 3;
 const AVISE = 'Tentar de novo não resolve: avise quem cuida do n8n.';
 /** O erro da leitura pelo status da resposta do n8n. */
 function erroDoStatus(status, corpo) {
@@ -446,9 +448,11 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
     porPreparar: db.prepare("SELECT COUNT(*) AS paginas, SUM(estado = 'esperando') AS esperando FROM previa_paginas WHERE previa_id = ?"),
     paginas: db.prepare('SELECT numero, util, estado, erro, dados, filmes, sessoes FROM previa_paginas WHERE previa_id = ? ORDER BY util'),
     pagina: db.prepare('SELECT p.nome, g.numero, g.util, g.estado, g.dados, (SELECT COUNT(*) FROM previa_paginas x WHERE x.previa_id = g.previa_id) AS total FROM previa_paginas g JOIN previas p ON p.id = g.previa_id WHERE g.previa_id = ? AND g.numero = ?'),
-    receber: db.prepare("UPDATE previa_paginas SET dados = ?, estado = 'fila', erro = NULL, filmes = NULL WHERE previa_id = ? AND numero = ?"),
+    receber: db.prepare("UPDATE previa_paginas SET dados = ?, estado = 'fila', erro = NULL, filmes = NULL, tentativas = 0 WHERE previa_id = ? AND numero = ?"),
     proxima: db.prepare("SELECT g.previa_id, g.numero FROM previa_paginas g JOIN previas p ON p.id = g.previa_id WHERE g.estado = 'fila' ORDER BY p.criada_em, g.util LIMIT 1"),
     estado: db.prepare('UPDATE previa_paginas SET estado = ?, erro = ?, tentativas = tentativas + ? WHERE previa_id = ? AND numero = ?'),
+    tentativas: db.prepare('SELECT tentativas FROM previa_paginas WHERE previa_id = ? AND numero = ?'),
+    releitura: db.prepare("UPDATE previa_paginas SET estado = 'fila', erro = NULL, tentativas = 0 WHERE previa_id = ? AND numero = ?"),
     lida: db.prepare("UPDATE previa_paginas SET estado = 'lida', erro = NULL, filmes = ?, sessoes = ?, lida_em = ? WHERE previa_id = ? AND numero = ?"),
     filmesDaPagina: db.prepare("SELECT filmes FROM previa_paginas WHERE previa_id = ? AND numero = ? AND estado = 'lida'"),
     filmesGravados: db.prepare('SELECT filmes FROM previa_paginas WHERE previa_id = ? AND numero = ?'),
@@ -786,7 +790,10 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
         } catch (e) {
           const erro = comoErroDaLeitura(e);
           console.warn(`[filmes] a leitura da página ${prox.numero} da prévia ${prox.previa_id} falhou: ${erro.detalhe}`);
-          q.estado.run('erro', erro.message, 0, prox.previa_id, prox.numero);
+          // o erro que pode passar (o n8n caiu, demorou, voltou sem a lista) volta para a fila, até a 3ª tentativa
+          const tentativas = q.tentativas.get(prox.previa_id, prox.numero).tentativas;
+          const deNovo = erro.transitorio && tentativas < TENTATIVAS_DA_LEITURA;
+          q.estado.run(deNovo ? 'fila' : 'erro', erro.message, 0, prox.previa_id, prox.numero);
         }
         if (intervalo) await new Promise((ok) => setTimeout(ok, intervalo));
       }
@@ -815,7 +822,7 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
     const gravados = q.filmesGravados.get(id, n)?.filmes;
     if (gravados && JSON.parse(gravados).some((f) => f.envio?.estado === 'enviando'))
       return { erro: 'Espere o envio desta página terminar para ler de novo.', status: 409 };
-    q.estado.run('fila', null, 0, id, n);
+    q.releitura.run(id, n);
     acordar();
     return { ok: true };
   }

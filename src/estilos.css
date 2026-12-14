@@ -2110,6 +2110,8 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 .bolinha-estado.entrada { background: var(--tinta3); }
 /* "falta" (fora das etapas): o que pede atenção sem ser erro, como a ilha dividida da Pauta */
 .bolinha-estado.falta { background: var(--falta); }
+/* "erro": o que deu errado e pede a pessoa (a página da prévia que a leitura não leu) */
+.bolinha-estado.erro { background: var(--perigo); }
 .bolinha-estado.tam-ficha { width: 8px; height: 8px; }
 .bolinha-estado.tam-ficha.card, .bolinha-estado.tam-ficha.sem-card { background: transparent; box-shadow: inset 0 0 0 1.5px var(--tinta3); }
 .bolinha-estado { transition: background-color 0.3s var(--suave); }
@@ -2970,9 +2972,11 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .previa-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 32px; margin-bottom: 14px; }
 /* o nome da prévia na serifa dos títulos (#264: a mono fica para claquete, caminho e código) */
 .previa-cab h1 { font: 400 30px/1.15 var(--serifa); letter-spacing: -0.01em; margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.previa-paginas { display: flex; align-items: center; gap: 8px; }
-.previa-paginas .bolinha { width: 8px; height: 8px; border-radius: 50%; border: 0; padding: 0; background: var(--regua-forte); cursor: pointer; }
-.previa-paginas .bolinha.atual { background: var(--tinta); }
+.previa-paginas { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; min-width: 0; }
+/* a bolinha de cada página (V9): a BolinhaDeEstado diz o estado; a página aberta ganha o aro em volta */
+.previa-paginas .bolinha { width: 18px; height: 18px; border-radius: 50%; border: 0; padding: 0; background: transparent; cursor: pointer; display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px transparent; transition: box-shadow var(--rapido) ease; }
+.previa-paginas .bolinha:hover { box-shadow: inset 0 0 0 1.5px var(--regua-forte); }
+.previa-paginas .bolinha.atual { box-shadow: inset 0 0 0 1.5px var(--tinta); }
 .previa-cab .enviar-previa { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; }
 .previa-paginas .seta { width: 28px; height: 28px; border: 0; border-radius: 50%; background: transparent; color: var(--tinta2); font: 400 22px/1 var(--sans); padding: 0 0 3px; cursor: pointer; display: grid; place-items: center; }
 .previa-paginas .seta:hover:not(:disabled) { background: var(--neutro); color: var(--tinta); }
@@ -3074,7 +3078,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .balao-opcoes img, .balao-opcoes .sem { width: 64px; height: 92px; object-fit: cover; border-radius: 5px; background: var(--neutro); display: block; }
 .balao-opcoes img.sem { visibility: hidden; }
 .balao-opcoes small { color: var(--tinta2); font-variant-numeric: tabular-nums; }
-.pagina-erro { display: flex; align-items: center; gap: 14px; padding: 14px 16px; margin-bottom: 12px; border-radius: 12px; background: var(--falta-fundo); color: var(--falta); }
+.pagina-erro { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 14px 16px; margin-bottom: 12px; border-radius: 12px; background: var(--falta-fundo); color: var(--falta); }
 
 .folha-previa { position: relative; padding: 14px; border-radius: 3px; background: var(--folha-fibras), var(--folha-grao), var(--folha); box-shadow: var(--sombra-leve), 0 14px 34px -10px var(--folha-sombra); }
 .folha-dentro > img { width: 100%; display: block; border-radius: 2px; }
