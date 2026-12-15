@@ -706,6 +706,10 @@ async function principal() {
     assert.deepEqual(await deBaixo.evaluateAll((c, d) => c.map((x) => x.querySelector(d)?.textContent ?? x.querySelector('.cf-nota')?.textContent), DATA), ['04/01', '05/01', 'sem data']);
     // o ano entre parênteses depois do título; o título não se edita no card
     assert.equal(await titanic.locator('.cf-titulo').textContent(), 'TITANIC (1997)');
+    // A12: a mono fica para claquete, caminho e código; a sessão do card e o contador da barra vão em Inter
+    for (const seletor of ['.fileira.cima .cf-sessao', '.fileira.baixo .cf-linha', '.barra-da-fileira-rotulo small']) {
+      assert.doesNotMatch(await p.locator(seletor).first().evaluate((x) => getComputedStyle(x).fontFamily), /Mono|monospace/, `${seletor} sem a mono`);
+    }
     assert.equal(await p.locator('input.cf-titulo').count(), 0);
     await capturar(p, 'fileira-de-cima');
     await proximaFileira(p);

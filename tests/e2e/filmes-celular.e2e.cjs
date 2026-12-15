@@ -639,6 +639,8 @@ async function semPosterNoAndroid(p, f) {
     await p.locator('.sequencia-item .cc-titulo .cf-grifo').allTextContents(),
     ['KONG: ILHA DA CAVEIRA', 'RIVAIS', 'FILME INEDITO FICTICIO', 'FILME SEM POSTER FICTICIO'],
   );
+  // A12: o título do card do celular em Inter, como na fileira do computador
+  assert.doesNotMatch(await p.locator('.sequencia-item .cc-titulo').first().evaluate((x) => getComputedStyle(x).fontFamily), /Mono|monospace/, 'o título do card sem a mono');
   const nota = p.locator('.sequencia-imagem .sem-poster');
   for (const k of [1, 2, 3]) {
     assert.equal(await nota.evaluateAll((ns) => ns.filter((n) => Number(n.style.opacity) > 0.5).length), 0, `${k}/4: com pôster, sem a nota`);
