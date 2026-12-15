@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { Icone, type NomeIcone } from './icones';
 import { semAcento } from '../modelo/vocabularios';
@@ -61,6 +61,21 @@ const FOCAVEL = 'button:not(:disabled), input:not(:disabled), select:not(:disabl
 /** O que recebe o foco dentro do balão, na ordem do Tab (o escondido fica de fora). */
 const focaveis = (caixa: HTMLElement) => [...caixa.querySelectorAll<HTMLElement>(FOCAVEL)].filter((el) => el.tabIndex >= 0 && el.getClientRects().length > 0);
 
+const FOLGA_DO_BALAO = 12;
+/** A largura mínima do balão ao lado da faixa: menos que isso, ele fica preso ao pé da tela. */
+const LADO_MINIMO = 300;
+
+/** Onde o balão fica ao lado da faixa a evitar (o lado com mais espaço), ou null quando não cabe: na janela estreita (até
+    600px) ou sem 300px livres de nenhum lado. */
+function aoLadoDaFaixa(faixa: DOMRect, largura: number) {
+  const esquerda = faixa.left - 2 * FOLGA_DO_BALAO;
+  const direita = window.innerWidth - faixa.right - 2 * FOLGA_DO_BALAO;
+  const espaco = Math.max(esquerda, direita);
+  if (window.innerWidth <= 600 || espaco < LADO_MINIMO) return null;
+  const w = Math.min(largura, espaco);
+  return { left: direita >= esquerda ? faixa.right + FOLGA_DO_BALAO : faixa.left - FOLGA_DO_BALAO - w, width: w };
+}
+
 export interface OpcaoDoBalao {
   id: string;
   nome: string;
@@ -91,6 +106,7 @@ export function BalaoDeEscolha({
   vazio = 'ninguém com esse nome',
   teclado = false,
   pessoa,
+  evitar,
 }: {
   titulo: string;
   ancora: DOMRect;
@@ -122,6 +138,10 @@ export function BalaoDeEscolha({
   /** a bolinha de quem a opção é (a `Bolinha` do card), no lugar da caixa de marcar do `varios`; quem está escolhido
       fica no fundo levemente tingido, sem check */
   pessoa?: (nome: string) => ReactNode;
+  /** a faixa da tela que o balão não cobre (a ficha do filme: do card até a legenda do pôster). O balão abre ao lado
+      dela, do lado com mais espaço; sem espaço ao lado e na janela estreita, fica preso ao pé da tela, abaixo do pé da
+      faixa, e rola por dentro */
+  evitar?: DOMRect;
 }) {
   const [busca, setBusca] = useState('');
   const caixa = useRef<HTMLDivElement>(null);
@@ -194,11 +214,22 @@ export function BalaoDeEscolha({
   if (!emOrdem) todas.sort((a, b) => Number(doNome.has(b.id)) - Number(doNome.has(a.id)) || a.nome.localeCompare(b.nome, 'pt-BR'));
   else todas.sort((a, b) => Number(doNome.has(b.id)) - Number(doNome.has(a.id)));
   const vistas = limite ? todas.slice(0, limite) : todas;
-  const left = Math.max(12, Math.min(ancora.right - largura, window.innerWidth - largura - 12));
-  const top = ancora.bottom + 6;
-  // no corpo da página (fora da seção), na altura do botão que abriu
-  return createPortal(
-    <div className={`cfg-escolher ${className}`.trim()} ref={caixa} onKeyDown={andar} role="dialog" aria-label={subtitulo ? `${titulo} de ${subtitulo}` : titulo} style={{ left, top: top + window.scrollY, width: largura }}>
+  const aoLado = evitar ? aoLadoDaFaixa(evitar, largura) : null;
+  const noPe = !!evitar && !aoLado;
+  // ao lado da faixa, o balão desce até o alto dela, sem passar do pé da tela (a altura só se sabe depois de montar)
+  const [topoAoLado, setTopoAoLado] = useState(evitar?.top ?? 0);
+  useLayoutEffect(() => {
+    const h = caixa.current?.offsetHeight ?? 0;
+    if (aoLado && evitar) setTopoAoLado(Math.max(FOLGA_DO_BALAO, Math.min(evitar.top, window.innerHeight - FOLGA_DO_BALAO - h)));
+  }, [evitar, aoLado?.left]); // eslint-disable-line react-hooks/exhaustive-deps
+  const larguraNoPe = Math.min(largura, window.innerWidth - 2 * FOLGA_DO_BALAO);
+  const lugar: CSSProperties = aoLado
+    ? { left: aoLado.left, top: topoAoLado + window.scrollY, width: aoLado.width }
+    : noPe && evitar
+      ? { position: 'fixed', left: (window.innerWidth - larguraNoPe) / 2, top: 'auto', bottom: FOLGA_DO_BALAO, width: larguraNoPe, maxHeight: Math.max(180, window.innerHeight - FOLGA_DO_BALAO - evitar.bottom - 8) }
+      : { left: Math.max(12, Math.min(ancora.right - largura, window.innerWidth - largura - 12)), top: ancora.bottom + 6 + window.scrollY, width: largura };
+  const conteudo = (
+    <>
       {comBusca && (
         <label className="cfg-escolher-busca">
           <Icone nome="lupa" tam={15} />
@@ -242,6 +273,12 @@ export function BalaoDeEscolha({
         )}
       </ul>
       {pe}
+    </>
+  );
+  // no corpo da página (fora da seção), na altura do botão que abriu
+  return createPortal(
+    <div className={`cfg-escolher ${noPe ? 'no-pe ' : ''}${className}`.trim()} ref={caixa} onKeyDown={andar} role="dialog" aria-label={subtitulo ? `${titulo} de ${subtitulo}` : titulo} style={lugar}>
+      {noPe ? <div className="cfg-escolher-rolagem">{conteudo}</div> : conteudo}
     </div>,
     document.body,
   );

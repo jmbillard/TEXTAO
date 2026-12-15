@@ -559,7 +559,9 @@ export interface PaginaDaPrevia {
   erro: string;
   filmes: FilmeLido[];
   sessoes: string[];
-  posteres: { caixa: CaixaDaPagina }[];
+  /** a caixa do pôster, a coluna dele (o cabeçalho, o pôster e a legenda), o que o cabeçalho diz (a data
+      "DD/MM/AAAA" e a sessão) e se ele ficou livre porque a pessoa tirou o filme dele da página */
+  posteres: { caixa: CaixaDaPagina; coluna?: CaixaDaPagina; data?: string; sessao?: string; doFilmeTirado?: boolean }[];
   vagas: { caixa: CaixaDaPagina; texto: string }[];
   tamanho: { width: number; height: number } | null;
   /** os pôsteres da fileira de cima da página (identidade própria) */
@@ -643,8 +645,9 @@ export const mudarFilme = (id: string, numero: number, i: number, mudanca: Mudan
 /** Tira o filme da página (V3); o `desfazer` o põe de volta no lugar (`porNaPagina`). */
 export const tirarFilme = (id: string, numero: number, i: number) =>
   pedir<{ saiu: true; desfazer: string }>(`/api/filmes/previas/${encodeURIComponent(id)}/paginas/${numero}/filmes/${i}`, { method: 'PATCH', body: JSON.stringify({ tirar: true }) });
-/** Põe um filme na página: o acrescentado à mão (V4), no fim, ou o que foi tirado, de volta (o id do desfazer). */
-export const porNaPagina = (id: string, numero: number, corpo: { filme: { titulo: string; sessao: string; data: string; ano: number | null; inedito: boolean } } | { voltar: string }) =>
+/** Põe um filme na página: o acrescentado à mão (V4), no fim (com `poster`, no pôster que ficou sem filme), ou o que foi
+    tirado, de volta (o id do desfazer). */
+export const porNaPagina = (id: string, numero: number, corpo: { filme: { titulo: string; sessao: string; data: string; ano: number | null; inedito: boolean }; poster?: number } | { voltar: string }) =>
   pedir<{ filme?: FilmeLido; voltou?: true; erroDaConferencia?: string }>(`/api/filmes/previas/${encodeURIComponent(id)}/paginas/${numero}/filmes`, { method: 'POST', body: JSON.stringify(corpo) });
 /** O Enviar: os filmes prontos de toda a prévia vão para o Trello (o servidor continua sozinho). */
 export const enviarPrevia = (id: string) => pedir<{ enviando: number }>(`/api/filmes/previas/${encodeURIComponent(id)}/enviar`, { method: 'POST' });

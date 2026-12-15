@@ -937,3 +937,7 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
   .cfg-tabela-cadastro .c-email { display: none; }
 }
 
+/* o balão preso ao pé da tela (o `evitar` sem espaço ao lado): rola por dentro, dentro do raio (o recuo do raio em cima
+   e embaixo, e a barra nunca passa pela curva) */
+.cfg-escolher.no-pe { display: flex; flex-direction: column; padding: 14px 0; }
+.cfg-escolher.no-pe > .cfg-escolher-rolagem { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 8px; }

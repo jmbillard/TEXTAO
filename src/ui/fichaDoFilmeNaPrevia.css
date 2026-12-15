@@ -21,3 +21,5 @@
 .cf-corrigir:hover { background: var(--neutro); color: var(--tinta); }
 @media (hover: none) { .cf-corrigir { opacity: 1; } }
 .previa-cab .acrescentar-filme { margin-left: -16px; }
+/* no toque, os campos com 16px: o iPhone não amplia a tela ao focar */
+@media (pointer: coarse) { .ficha-da-previa .ficha-filme-campo input { font-size: 16px; } }

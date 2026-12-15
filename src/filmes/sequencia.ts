@@ -2,7 +2,7 @@
    os de sessão própria (Supercine, Tela Quente, Corujão…) por data, depois os da Sessão da Tarde por data; no mesmo
    dia, a ordem da página (a página no PDF e o filme nela). Os dados lidos não têm hora. */
 import type { CaixaDaPagina, FilmeLido, MudancaNoFilme, PaginaDaPrevia } from '../dados/armazenamento';
-import { contaDoFilme } from './andamento';
+import { contaDoFilme, contarCards } from './andamento';
 import { ehSessaoDaTarde } from './fileiras';
 
 export interface FilmeNaSequencia {
@@ -36,6 +36,8 @@ export interface Enquadramento {
 export const JANELA = 4 / 3;
 /** O pôster ocupa dois terços da janela no lado que aperta. */
 const FOLGA = 1.5;
+/** A coluna do filme (o cabeçalho, o pôster e a legenda) cabe inteira, com uma margem fina. */
+const FOLGA_DA_COLUNA = 1.06;
 const ZOOM_MAXIMO = 4;
 export const PAGINA_INTEIRA: Enquadramento = { x: 0.5, y: 0.5, zoom: 1 };
 
@@ -48,11 +50,12 @@ export function vistaInteira(pagina: { width: number; height: number }, janela: 
   return a >= janela ? { largura: 1, altura: a / janela } : { largura: janela / a, altura: 1 };
 }
 
-/** O enquadramento do pôster: centrado e ampliado até a folga, sem mostrar além da borda da página. */
-export function enquadrar(caixa: CaixaDaPagina | null, pagina: { width: number; height: number } | null, janela: number): Enquadramento {
+/** O enquadramento de uma caixa (o pôster ou a coluna dele): centrada e ampliada até a folga, sem mostrar além da borda
+    da página. */
+export function enquadrar(caixa: CaixaDaPagina | null, pagina: { width: number; height: number } | null, janela: number, folga = FOLGA): Enquadramento {
   if (!caixa || !pagina) return PAGINA_INTEIRA;
   const v = vistaInteira(pagina, janela);
-  const zoom = Math.min(ZOOM_MAXIMO, Math.max(1, Math.min(v.largura / (caixa.width * FOLGA), v.altura / (caixa.height * FOLGA))));
+  const zoom = Math.min(ZOOM_MAXIMO, Math.max(1, Math.min(v.largura / (caixa.width * folga), v.altura / (caixa.height * folga))));
   const preso = (c: number, vista: number) => (vista >= 1 ? 0.5 : Math.min(1 - vista / 2, Math.max(vista / 2, c)));
   return { x: preso(caixa.x + caixa.width / 2, v.largura / zoom), y: preso(caixa.y + caixa.height / 2, v.altura / zoom), zoom };
 }
@@ -65,14 +68,17 @@ function dia(data: string) {
 
 /** O que vale para o filme onde quer que ele esteja na sequência (e o que muda quando o filme muda no lugar). */
 function doFilme(p: PaginaDaPrevia, f: FilmeLido, janela: number) {
-  const c = f.poster !== null ? p.posteres[f.poster]?.caixa : undefined;
+  const po = f.poster !== null ? p.posteres[f.poster] : undefined;
   const t = p.tamanho;
-  const caixa = c && t?.width && t.height ? { x: c.x / t.width, y: c.y / t.height, width: c.width / t.width, height: c.height / t.height } : null;
+  const emProporcao = (c?: CaixaDaPagina) => (c && t?.width && t.height ? { x: c.x / t.width, y: c.y / t.height, width: c.width / t.width, height: c.height / t.height } : null);
+  const caixa = emProporcao(po?.caixa);
+  // a ampliação mostra a coluna inteira (a data e a sessão, o pôster e a legenda); sem ela, o pôster com folga
+  const coluna = emProporcao(po?.coluna);
   return {
     tarde: ehSessaoDaTarde(f.sessao),
     pendente: !!f.naoAchado || f.conferencia?.marca === 'atencao',
     caixa,
-    enquadramento: enquadrar(caixa, t, janela),
+    enquadramento: coluna ? enquadrar(coluna, t, janela, FOLGA_DA_COLUNA) : enquadrar(caixa, t, janela),
   };
 }
 
@@ -160,39 +166,23 @@ export interface EnvioNaTelaFinal {
 }
 
 /**
- * A tela final (#84), o último item da sequência: a conta (os prontos que vão no Enviar, os com pergunta e os que já
- * estão no Trello, a mesma da ficha da prévia), as pendências (a posição de cada uma, para o toque voltar ao filme) e o
- * resultado do envio em cada filme. O que saiu da prévia durante a revisão fica de fora.
+ * A tela final (#84), o último item da sequência: a conta (os prontos que vão no Enviar, os com pergunta e os cards já
+ * criados, a mesma da ficha da prévia), os cards que nascem, as pendências (a posição de cada uma, para o toque voltar
+ * ao filme) e o resultado do envio em cada filme. O que saiu da prévia durante a revisão fica de fora.
  */
 export function telaFinal(seq: FilmeNaSequencia[]) {
-  const conta = { prontos: 0, pergunta: 0, trello: 0 };
+  const conta = { prontos: 0, pergunta: 0 };
   const pendencias: number[] = [];
   const envio: EnvioNaTelaFinal[] = [];
-  // os cards que o Enviar faz nascer (V10): um por filme pronto de sessão própria; a Sessão da Tarde vai no card da
-  // semana dela (de segunda a domingo), que nasce ou ganha os filmes novos
-  let filmes = 0;
-  const semanas = new Set<number>();
   seq.forEach((s, k) => {
     if (s.saiu) return;
     const onde = contaDoFilme(s.filme);
-    if (onde) conta[onde]++;
-    if (onde === 'prontos') {
-      if (!s.tarde) filmes++;
-      else if (Number.isFinite(dia(s.filme.data))) semanas.add(segundaDaSemana(s.filme.data));
-    }
+    if (onde === 'prontos' || onde === 'pergunta') conta[onde]++;
     if (s.pendente) pendencias.push(k);
     const e = s.filme.envio;
     if (e) envio.push({ k, estado: e.estado, ...(e.link ? { link: e.link } : {}), ...(e.erro ? { erro: e.erro } : {}) });
   });
-  return { ...conta, pendencias, envio, nascem: { filmes, semanas: semanas.size } };
-}
-
-/** A segunda-feira da semana do dia "DD/MM/AAAA", em dias desde 1970 (a chave da semana do card da Sessão da Tarde). */
-function segundaDaSemana(data: string) {
-  const [d, m, a] = data.trim().split('/').map(Number);
-  const dias = Math.floor(Date.UTC(a, m - 1, d) / 86400000);
-  // 01/01/1970 foi uma quinta: (dias + 3) % 7 é 0 na segunda
-  return dias - ((dias + 3) % 7);
+  return { ...conta, ...contarCards(seq.filter((s) => !s.saiu).map((s) => s.filme)), pendencias, envio };
 }
 
 /** O que a imagem de cima mostra numa posição da rolagem (em filmes: 2,5 é o meio do caminho entre o 3º e o 4º). */

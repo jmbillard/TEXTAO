@@ -23,7 +23,7 @@ import {
   transformar,
   type FilmeNaSequencia,
 } from '../filmes/sequencia';
-import { anotacao, AvisoDoPreparo, Circulo, marcaSemCard, notaDoRepetido, notaDoSemCard, Presentes, soVeAPrevia, taoVendo, Titulo, tituloTravado, usePreviaAberta } from './Filmes';
+import { anotacao, AvisoDoPreparo, marcaSemCard, notaDoRepetido, notaDoSemCard, Presentes, soVeAPrevia, taoVendo, Titulo, usePreviaAberta } from './Filmes';
 import { Icone, LogoDoTrello } from './icones';
 import { LinkQuebrado } from './LinkQuebrado';
 import { BolinhaDeEstado, BotaoDeIncluir, BotaoDoTrello } from './pecas';
@@ -31,7 +31,7 @@ import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { FichaDoFilmeNaPrevia } from './FichaDoFilmeNaPrevia';
 import { corrigivel, sessoesDaFicha, type CamposDaFicha } from '../filmes/ficha';
-import { ResumoDoEnvio } from './ResumoDoEnvio';
+import { CRIAR_CARDS, ResumoDoEnvio } from './ResumoDoEnvio';
 import { semMovimento } from './util';
 import './sequenciaDeFilmes.css';
 
@@ -198,6 +198,8 @@ function Sequencia({
       folha.style.width = `${t.largura * 100}%`;
       folha.style.height = `${t.altura * 100}%`;
       folha.style.transform = `translate(${t.x * w}px, ${t.y * h}px) scale(${t.zoom})`;
+      // o contorno do pôster fica com a mesma espessura na tela, qualquer que seja o zoom
+      folha.style.setProperty('--zoom', String(t.zoom));
       camada.style.opacity = String(opacidade);
     };
     const desliza = q.modo === 'deslizar';
@@ -239,13 +241,7 @@ function Sequencia({
       <div className="camada">
         <div className="folha">
           <img src={imagemDaPagina(previaId, s.numero)} alt="" draggable={false} />
-          {marcas.map(({ j, papel, c }) =>
-            c ? (
-              <span key={papel} className="contorno" data-papel={papel} style={emCaixa(c)}>
-                <Circulo traco={seq[j].filme.poster ?? 0} className="circulo" />
-              </span>
-            ) : null,
-          )}
+          {marcas.map(({ papel, c }) => (c ? <span key={papel} className="contorno" data-papel={papel} style={emCaixa(c)} /> : null))}
         </div>
         {/* a nota não amplia com a página: fica no canto da janela */}
         {marcas.map(({ papel, c }) => (c ? null : <SemPoster key={papel} papel={papel} />))}
@@ -285,6 +281,7 @@ function Sequencia({
           envio={envio}
           enviar={enviar}
           mandando={mandando}
+          rotulos={CRIAR_CARDS}
           voltar={(k) => irPara(k, true)}
         />
       </div>
@@ -304,7 +301,7 @@ function Sequencia({
   );
 }
 
-/** A ficha do filme no celular (V3/V4): o mesmo balão do computador, aberto no alto da tela, na largura dela. */
+/** A ficha do filme no celular (V3/V4): o mesmo balão do computador, preso ao pé da tela, abaixo do título do card. */
 function FichaNoCelular({
   ficha,
   seq,
@@ -330,11 +327,14 @@ function FichaNoCelular({
   }, [aberta, fechar]);
   if (!pagina || !aberta) return null;
   const largura = Math.min(420, window.innerWidth - 24);
+  // preso ao pé da tela, sem subir sobre o título do card à vista
+  const titulo = document.querySelector('.sequencia-item[aria-current] .cc-titulo')?.getBoundingClientRect();
   return (
     <BalaoDeEscolha
       titulo={s ? 'Corrigir o filme' : 'Acrescentar filme'}
       subtitulo={s ? s.filme.titulo || undefined : `a página ${pagina.util}`}
       ancora={new DOMRect(0, 48, window.innerWidth, 0)}
+      evitar={titulo ?? new DOMRect(0, 0, window.innerWidth, 48)}
       opcoes={[]}
       candidatos={[]}
       atuais={[]}
@@ -411,11 +411,7 @@ function PaginaInteira({
         <div className="pi-folha" style={{ left: `${t.x * 100}%`, top: `${t.y * 100}%`, width: `${t.largura * 100}%`, height: `${t.altura * 100}%` }}>
           <img src={imagemDaPagina(previaId, seq[k].numero)} alt="" draggable={false} />
           {p.posteres.map((o) =>
-            o.papel === 'outro' ? null : (
-              <span key={`m${o.k}`} className={o.papel === 'atual' ? 'contorno' : 'pi-pendente'} style={emCaixa(o.caixa)}>
-                <Circulo traco={(seq[o.k].filme.poster ?? 0) + (o.papel === 'atual' ? 0 : 1)} className={`circulo ${o.papel}`} />
-              </span>
-            ),
+            o.papel === 'outro' ? null : <span key={`m${o.k}`} className={o.papel === 'atual' ? 'contorno' : 'pi-pendente'} style={emCaixa(o.caixa)} />,
           )}
           {/* o alvo do toque: o pôster, com pelo menos 44px em volta do centro dele */}
           {p.posteres.map((o) => (
@@ -537,7 +533,7 @@ function CardDoFilme({
       )}
       <div className="cc-corpo">
         {!s.tarde && <span className="cc-sessao">{sessaoDoCartao(f) || 'sem sessão'}</span>}
-        <h2 className="cc-titulo">{s.saiu ? <Riscado className="apagado">{f.titulo || 'sem título'}</Riscado> : <Titulo filme={f} gravar={(titulo) => responda({ titulo })} travado={tituloTravado(f)} />}</h2>
+        <h2 className="cc-titulo">{s.saiu ? <Riscado className="apagado">{f.titulo || 'sem título'}</Riscado> : <Titulo filme={f} />}</h2>
         {s.saiu ? (
           <span className="cc-nota">saiu da prévia</span>
         ) : ali.length ? (
@@ -549,7 +545,7 @@ function CardDoFilme({
         )}
         {!s.tarde && (
           <span className="cc-linha">
-            {f.conferencia?.ano ?? f.ano ?? '—'} <span>{f.data.slice(0, 5)}</span>
+            <span>{f.data.slice(0, 5)}</span>
             {f.inedito && <b className="cf-inedito">INÉDITO</b>}
           </span>
         )}
@@ -558,10 +554,10 @@ function CardDoFilme({
       {!s.saiu && pergunta === 'nao-achado' && (
         <p className="cc-explica">{explicaONaoAchado(f)}</p>
       )}
-      {!s.saiu && pergunta === 'sem-titulo' && <p className="cc-explica">Toque no título para escrever.</p>}
+      {!s.saiu && pergunta === 'sem-titulo' && <p className="cc-explica">Toque em Corrigir para escrever o título.</p>}
       {!s.saiu && pergunta === 'sem-data' && <p className="cc-explica">{EXPLICA_SEM_DATA}</p>}
       {!s.saiu && !pergunta && f.envio?.estado === 'erro' && (
-        <p className="cc-explica">Não foi para o Trello: {f.envio.erro || 'erro sem motivo'}. Vai no próximo Enviar.</p>
+        <p className="cc-explica">O card não foi criado: {f.envio.erro || 'erro sem motivo'}. Vai na próxima vez que criar os cards.</p>
       )}
       {opcoes.length > 0 && (
         <div className={`cc-opcoes ${pergunta}`} role="group" aria-label={nota ?? 'A pergunta'}>
@@ -616,7 +612,7 @@ function CardDoFilme({
             </button>
           )}
           <BotaoDeIncluir className="cc-acrescentar" onClick={acrescentar}>
-            + Acrescentar filme
+            + filme
           </BotaoDeIncluir>
         </div>
       )}

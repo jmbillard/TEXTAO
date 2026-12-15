@@ -14,11 +14,11 @@
 // computador, a marca nova aparece e a sequência anda sozinha (só se a pessoa ainda estiver no filme); o título se
 // corrige num campo de 16px; o filme da Sessão da Tarde sobe pelo "Subir para a vaga"; o link do card do Trello; e a
 // presença dos dois lados, com o Bruno no computador. A página inteira (#83): um toque na imagem mostra a página do
-// filme atual inteira, com ele contornado e os pendentes com o círculo menor; o pôster leva ao filme, o toque fora volta;
+// filme atual inteira, com ele contornado e os pendentes com o contorno fino; o pôster leva ao filme, o toque fora volta;
 // e o filme sem pôster mostra a página inteira com a nota "sem pôster". A tela final (#84): depois do último filme, o
-// resumo ("N prontos · M com pergunta", quantos já estão no Trello, as pendências tocáveis que voltam ao filme) e o
-// Enviar, que leva só os prontos de todas as páginas ao Trello falso; o resultado em cada filme (enviando, enviado e o
-// erro com o motivo, que vai de novo no próximo Enviar). Os alvos têm 44px e a página não rola para o lado. Com CAPTURAS=<pasta>,
+// resumo ("N prontos · M com pergunta", quantos já foram criados, as pendências tocáveis que voltam ao filme) e o
+// Criar cards, que leva só os prontos de todas as páginas ao Trello falso; o resultado em cada filme (enviando, enviado e o
+// erro com o motivo, que vai de novo na próxima vez). Os alvos têm 44px e a página não rola para o lado. Com CAPTURAS=<pasta>,
 // guarda as telas nos temas claro e escuro, e a entrada do computador (que não muda). Por último, a prévia que chega
 // por e-mail (#157): o n8n falso manda o PDF com o token, a lista mostra "prévia nova · chegou por e-mail" e abrir prepara.
 //
@@ -470,7 +470,7 @@ async function paradaNoFilme(p) {
 async function filmeAVista(p) {
   await p.waitForTimeout(100);
   const posicao = (await p.locator('.sequencia-barra .posicao').textContent()).trim();
-  const titulo = (await p.locator('.sequencia-item[aria-current] .cc-titulo').textContent()).trim();
+  const titulo = (await p.locator('.sequencia-item[aria-current] .cc-titulo .cf-grifo').textContent()).trim();
   return [posicao, titulo];
 }
 
@@ -486,7 +486,7 @@ const imagemAgora = (p) =>
 async function naSequencia(p) {
   await p.locator('.sequencia-faixa').waitFor({ timeout: 30000 });
   assert.deepEqual(await filmeAVista(p), ['1/4', SEQUENCIA_A[0]]);
-  const titulos = await p.locator('.sequencia-item .cc-titulo').allTextContents();
+  const titulos = await p.locator('.sequencia-item .cc-titulo .cf-grifo').allTextContents();
   assert.deepEqual(titulos, SEQUENCIA_A, 'a ordem: as sessões próprias por data');
   // a imagem de cima está ampliada no pôster do Kong, com o contorno à mão
   await p.waitForFunction(() => [...document.querySelectorAll('.sequencia-imagem img')].every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 15000 });
@@ -568,8 +568,8 @@ async function naPaginaInteira(navegador, url, id) {
   assert.deepEqual(await filmeAVista(p), ['1/4', SEQUENCIA_A[0]]);
   let pi = await abrirPaginaInteira(p);
   assert.deepEqual(await marcasDa(pi), [['KONG: ILHA DA CAVEIRA', 'atual'], ['O CORVO', 'pendente']]);
-  assert.equal(await pi.locator('.contorno .circulo.atual').count(), 1, 'o atual contornado');
-  assert.equal(await pi.locator('.pi-pendente .circulo.pendente').count(), 1, 'o pendente com o círculo');
+  assert.equal(await pi.locator('.contorno').count(), 1, 'o atual contornado');
+  assert.equal(await pi.locator('.pi-pendente').count(), 1, 'o pendente com o contorno fino');
   assert.equal(await pi.locator('.sem-poster').count(), 0, 'com pôster, sem a nota');
   // a página cabe inteira na janela de cima
   await pi.locator('img').evaluate((i) => i.decode());
@@ -603,7 +603,7 @@ async function semPosterNoAndroid(p, f) {
   await f.tap();
   await p.locator('.sequencia-faixa').waitFor({ timeout: 30000 });
   assert.deepEqual(
-    await p.locator('.sequencia-item .cc-titulo').allTextContents(),
+    await p.locator('.sequencia-item .cc-titulo .cf-grifo').allTextContents(),
     ['KONG: ILHA DA CAVEIRA', 'RIVAIS', 'FILME INEDITO FICTICIO', 'FILME SEM POSTER FICTICIO'],
   );
   const nota = p.locator('.sequencia-imagem .sem-poster');
@@ -724,17 +724,19 @@ async function responderNoCard(p, pc, id, mudancas) {
   await p.unroute(filmeDoRivais);
   assert.deepEqual(mudancas, [{ filme: 'recCorvo94' }, { ano: 2024 }]);
 
-  // o título se corrige no próprio card, num campo de 16px (o iPhone não amplia a tela)
+  // o título se corrige na ficha (o Corrigir do card), num campo de 16px (o iPhone não amplia a tela)
   await arrastar(p, -0.6);
   await arrastar(p, -0.6);
   assert.deepEqual(await filmeAVista(p), ['4/4', 'FILME INEDITO FICTICIO']);
-  await cardNa(p, 3).locator('.cc-titulo [role="button"]').tap();
-  const campo = cardNa(p, 3).getByRole('textbox', { name: 'Título do filme' });
+  await cardNa(p, 3).getByRole('button', { name: 'Corrigir' }).tap();
+  const campo = p.locator('.balao-da-ficha').getByRole('textbox', { name: 'Título' });
   assert.equal(await campo.evaluate((el) => getComputedStyle(el).fontSize), '16px', 'o campo do título tem 16px');
   await semRolagemDeLado(p, 'iPhone, corrigindo o título');
   await campo.fill('FILME INEDITO FICTICIO DOIS');
   await campo.press('Enter');
   await cardNa(p, 3).locator('.cc-titulo', { hasText: 'FILME INEDITO FICTICIO DOIS' }).waitFor({ timeout: 10000 });
+  await p.keyboard.press('Escape');
+  await p.locator('.balao-da-ficha').waitFor({ state: 'detached' });
   assert.deepEqual(mudancas, [{ filme: 'recCorvo94' }, { ano: 2024 }, { titulo: 'FILME INEDITO FICTICIO DOIS' }]);
   previa = await previaNoServidor(p, id);
   assert.deepEqual(previa.paginas[1].filmes.map((f) => [f.titulo, f.conferencia.marca]), [['RIVAIS', 'ok'], ['FILME INEDITO FICTICIO DOIS', 'ok']]);
@@ -757,7 +759,7 @@ async function naTarde(navegador, s, leitura, pdf) {
   await f.locator('.andamento').waitFor({ timeout: 30000 });
   await f.tap();
   await p.locator('.sequencia-faixa').waitFor({ timeout: 30000 });
-  const titulos = await p.locator('.sequencia-item .cc-titulo').allTextContents();
+  const titulos = await p.locator('.sequencia-item .cc-titulo .cf-grifo').allTextContents();
   assert.deepEqual(titulos, ['FILME DE CIMA FICTICIO', 'FILME LIDO NA TARDE', 'TARDE FICTICIA UM', 'TARDE FICTICIA DOIS'], 'a sessão própria, depois a Tarde');
   // o filme de cima já está no Trello: o link do card
   assert.equal(await cardNa(p, 0).getByRole('link', { name: 'Abrir no Trello' }).first().getAttribute('href'), LINK_DO_CARD);
@@ -826,8 +828,8 @@ async function naTelaFinal(p) {
   await arrastar(p, -0.6);
   assert.equal((await p.locator('.sequencia-barra .posicao').textContent()).trim(), 'resumo', 'a barra diz "resumo" no fim');
   assert.equal(await p.locator('.sequencia-fim[aria-current]').count(), 1);
-  assert.deepEqual(await telaFinalAgora(p), { conta: '4 prontos · 0 com pergunta', trello: 'nenhum no Trello ainda', pendencias: [], envio: [] });
-  assert.equal((await botaoEnviar(p).innerText()).trim(), 'Enviar 4 prontos');
+  assert.deepEqual(await telaFinalAgora(p), { conta: '4 prontos · 0 com pergunta', trello: 'nenhum criado ainda', pendencias: [], envio: [] });
+  assert.equal((await botaoEnviar(p).innerText()).trim(), 'Criar 4 cards');
   assert.ok(await botaoEnviar(p).isEnabled());
   assert.equal(await p.locator('.sequencia-fim .sf-dica').count(), 0, 'nada com pergunta, nada fica para depois');
   // o Enviar fica embaixo, logo acima da barra, ao alcance do polegar
@@ -850,9 +852,9 @@ async function enviarNoAndroid(p, trello) {
   assert.deepEqual(await filmeAVista(p), ['4/4', 'FILME SEM POSTER FICTICIO']);
   await arrastar(p, -0.6);
   assert.equal((await p.locator('.sequencia-barra .posicao').textContent()).trim(), 'resumo');
-  assert.deepEqual(await telaFinalAgora(p), { conta: '3 prontos · 1 com pergunta', trello: 'nenhum no Trello ainda', pendencias: ['RIVAIS'], envio: [] });
-  assert.equal((await p.locator('.sequencia-fim .sf-dica').textContent()).trim(), 'Os com pergunta ficam para o próximo envio.');
-  assert.equal((await botaoEnviar(p).innerText()).trim(), 'Enviar 3 prontos');
+  assert.deepEqual(await telaFinalAgora(p), { conta: '3 prontos · 1 com pergunta', trello: 'nenhum criado ainda', pendencias: ['RIVAIS'], envio: [] });
+  assert.equal((await p.locator('.sequencia-fim .sf-dica').textContent()).trim(), 'Os com pergunta ficam para a próxima vez que criar os cards.');
+  assert.equal((await botaoEnviar(p).innerText()).trim(), 'Criar 3 cards');
   await semRolagemDeLado(p, 'Android, a tela final');
   await alvosDe44(p, 'Android, a tela final');
   await capturar(p, 'android-10-tela-final');
@@ -874,7 +876,7 @@ async function enviarNoAndroid(p, trello) {
     ['FILME INEDITO FICTICIO', 'enviando'],
     ['FILME SEM POSTER FICTICIO', 'enviando'],
   ]);
-  assert.equal((await botaoEnviar(p).innerText()).trim(), 'Mandando…');
+  assert.equal((await botaoEnviar(p).innerText()).trim(), 'Criando cards…');
   assert.ok(await botaoEnviar(p).isDisabled(), 'enviando, o Enviar espera');
   assert.equal(await cardNa(p, 0).locator('.ficha-marca').getAttribute('aria-label'), 'Indo para o Trello');
   soltar();
@@ -888,18 +890,18 @@ async function enviarNoAndroid(p, trello) {
   ]);
   assert.match(await p.locator('.sf-envio li[data-estado="erro"] .sf-estado').textContent(), /^não foi: Trello respondeu 401 .*invalid token/);
   assert.equal(await p.locator('.sf-envio li[data-estado="enviado"] a').first().getAttribute('href'), `https://trello.com/c/${trello.cards[0].id}`);
-  assert.deepEqual([depois.conta, depois.trello, depois.pendencias], ['1 pronto · 1 com pergunta', '2 já no Trello', ['RIVAIS']]);
-  assert.equal((await botaoEnviar(p).innerText()).trim(), 'Enviar 1 pronto');
+  assert.deepEqual([depois.conta, depois.trello, depois.pendencias], ['1 pronto · 1 com pergunta', '2 já criados', ['RIVAIS']]);
+  assert.equal((await botaoEnviar(p).innerText()).trim(), 'Criar 1 card');
   await semRolagemDeLado(p, 'Android, o resultado do envio');
   await capturar(p, 'android-11-resultado-do-envio');
   // o motivo também no card do filme
-  assert.match(await cardNa(p, 3).locator('.cc-explica').textContent(), /^Não foi para o Trello: Trello respondeu 401 .*Vai no próximo Enviar\.$/);
+  assert.match(await cardNa(p, 3).locator('.cc-explica').textContent(), /^O card não foi criado: Trello respondeu 401 .*Vai na próxima vez que criar os cards\.$/);
 
   // o próximo Enviar leva só o que deu erro; o Rivais continua com a pergunta
   await botaoEnviar(p).tap();
   await p.waitForFunction(() => document.querySelectorAll('.sf-envio li[data-estado="enviado"]').length === 3, null, { timeout: 30000 });
   const fim = await telaFinalAgora(p);
-  assert.deepEqual([fim.conta, fim.trello, fim.pendencias], ['0 prontos · 1 com pergunta', '3 já no Trello', ['RIVAIS']]);
+  assert.deepEqual([fim.conta, fim.trello, fim.pendencias], ['0 prontos · 1 com pergunta', '3 já criados', ['RIVAIS']]);
   assert.ok(await botaoEnviar(p).isDisabled(), 'sem prontos, nada a enviar');
   // o que chegou ao Trello falso: um card por pronto, na lista dos filmes, e nada do Rivais
   assert.deepEqual(
@@ -1060,7 +1062,7 @@ async function principal() {
     assert.deepEqual(iphone.erros, [], 'iPhone: erros na página');
     assert.deepEqual(android.erros, [], 'Android: erros na página');
     await Promise.all([iphone.ctx.close(), android.ctx.close(), outro.close()]);
-    console.log('ok: a aba Filmes no celular (iPhone 13 e Pixel 7): a subida, a retomada, o andamento, a sequência de filmes, responder no card, a página inteira, a tela final e o Enviar');
+    console.log('ok: a aba Filmes no celular (iPhone 13 e Pixel 7): a subida, a retomada, o andamento, a sequência de filmes, responder no card, a página inteira, a tela final e o Criar cards');
   } finally {
     await navegador.close();
     await s.descer();

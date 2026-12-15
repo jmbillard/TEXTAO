@@ -111,3 +111,5 @@
    solto no palco ele encolhia a zero e "QUI 4 hoje" caía uma letra por linha. No app ele é o topo de uma coluna da
    semana (uns 150 a 220 px): aqui, a largura do palco até uma coluna */
 .vitrine-palco .coluna-topo { width: 100%; max-width: 220px; }
+/* a barra tem a largura fixa da tela; na vitrine, menor, para caber na variação */
+.vitrine-barra-da-fila .barra-da-fila { position: static; transform: none; zoom: 0.72; }

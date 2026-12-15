@@ -30,7 +30,9 @@ import { RecomecarADemo } from '../RecomecarADemo';
 import { EtiquetaDaCampanha } from '../EtiquetaDaCampanha';
 import { EtiquetaDoCard, EtiquetasDoCard } from '../Etiquetas';
 import { Presentes } from '../Filmes';
-import { ResumoDoEnvio } from '../ResumoDoEnvio';
+import { CRIAR_CARDS, ResumoDoEnvio } from '../ResumoDoEnvio';
+import { BarraDaFila } from '../BarraDaFila';
+import { CartaoDaVagaDoPoster } from '../CartaoDaVagaDoPoster';
 import { FichaDoFilmeNaPrevia } from '../FichaDoFilmeNaPrevia';
 import { montarSequencia } from '../../filmes/sequencia';
 import type { Conferencia, FilmeLido, PaginaDaPrevia } from '../../dados/armazenamento';
@@ -638,11 +640,43 @@ export const VITRINE: Record<string, NaVitrine> = {
   },
   ResumoDoEnvio: {
     grupo: 'listas',
-    nota: 'A mesma peça na tela final do celular e no balão do Enviar do computador (V10).',
+    nota: 'A mesma peça na tela final do celular e no balão do "Criar cards" do computador (V10), com os textos de `CRIAR_CARDS`.',
     variacoes: [
       v('no balão do computador', () => (
         <div className="cfg-escolher" style={{ position: 'relative', width: 400 }}>
-          <ResumoDoEnvio className="no-balao" previaId="vitrine" seq={montarSequencia(PREVIA_DA_VITRINE)} envio={{ ligado: true, faltando: [] }} enviar={async () => {}} mandando={false} voltar={nada} />
+          <ResumoDoEnvio className="no-balao" previaId="vitrine" seq={montarSequencia(PREVIA_DA_VITRINE)} envio={{ ligado: true, faltando: [] }} enviar={async () => {}} mandando={false} voltar={nada} rotulos={CRIAR_CARDS} />
+        </div>
+      )),
+    ],
+  },
+  BarraDaFila: {
+    grupo: 'listas',
+    nota: 'Presa ao pé da tela na prévia de filmes (computador e tablet); aqui, solta no lugar.',
+    variacoes: [
+      v('no meio', () => (
+        <div className="vitrine-barra-da-fila">
+          <BarraDaFila pagina={2} lado="cima" k={2} total={9} anterior={nada} proxima={nada} resumo={false} />
+        </div>
+      )),
+      v('na última fila', () => (
+        <div className="vitrine-barra-da-fila">
+          <BarraDaFila pagina={5} lado="baixo" k={8} total={9} anterior={nada} proxima={nada} resumo />
+        </div>
+      )),
+    ],
+  },
+  CartaoDaVagaDoPoster: {
+    grupo: 'listas',
+    nota: 'No lugar do pôster que ficou sem filme, na fila de cima ou na de baixo da prévia.',
+    variacoes: [
+      v('na fila de cima', () => (
+        <div className="fileira cima" style={{ width: 180 }}>
+          <CartaoDaVagaDoPoster numero={3} poster={POSTER} data="12/01" sessao="CINE NOITE" style={{ left: 0, width: '100%' }} abrir={nada} />
+        </div>
+      )),
+      v('na fila de baixo', () => (
+        <div className="fileira baixo" style={{ width: 220 }}>
+          <CartaoDaVagaDoPoster numero={9} poster={POSTER} data="13/01" baixo style={{ left: 0, width: '100%' }} abrir={nada} />
         </div>
       )),
     ],

@@ -78,9 +78,10 @@ async function caixasDasImagens(pdfjs: PdfJsMinimo, pagina: PaginaPdf, vista: Re
 function soPosteres(caixas: Awaited<ReturnType<typeof caixasDasImagens>>, largura: number, altura: number): Caixa[] {
   const candidatas = caixas
     .map((c) => {
-      const x = Math.max(0, Math.round(c.esq));
-      const y = Math.max(0, Math.round(c.topo));
-      return { x, y, width: Math.min(largura, Math.round(c.dir)) - x, height: Math.min(altura, Math.round(c.base)) - y };
+      // com os decimais: o contorno do pôster na tela fica justo na imagem
+      const x = Math.max(0, c.esq);
+      const y = Math.max(0, c.topo);
+      return { x, y, width: Math.min(largura, c.dir) - x, height: Math.min(altura, c.base) - y };
     })
     .filter((c) => {
       if (c.width <= 0 || c.height <= 0) return false;

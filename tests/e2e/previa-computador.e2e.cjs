@@ -5,10 +5,11 @@
 // (títulos longos) e a Sessão da Tarde embaixo, mais uma segunda página, sobe pelo seletor de arquivos e confere a página lida: a data que a
 // leitura devolve como AAAA-MM-DD aparece como DD/MM (V1), a sessão "---" fica sem sessão e pede "qual sessão?" (V2), o
 // filme lido duas vezes fica marcado como repetido (V5), e em 1440, 1280 e 1024 nada vaza do cartão, a página não rola
-// de lado e o título não quebra no meio da palavra (V6). A troca de página passa pela transição (V21). Depois o Enviar: um card por filme pronto, nenhum com "---" e
+// de lado e o título não quebra no meio da palavra (V6). A troca de página passa pela transição (V21). Uma fila por vez:
+// a barra do pé passa as filas com o "Próxima ›" sem sair do lugar, até o "Resumo ›". Depois o Criar cards: um card por filme pronto, nenhum com "---" e
 // o repetido uma vez só. Por fim, quem não tem a permissão "Revisar e enviar filmes" vê a prévia sem corrigir nem
 // enviar (V23). A ficha do filme (V3/V4): corrigir a data do sem data, tirar um filme (com o desfazer) e acrescentar o
-// que a leitura não achou; o resumo e o Enviar seguem a página corrigida. Com CAPTURAS=<pasta>, guarda as telas nos temas claro e escuro.
+// que a leitura não achou; o resumo e o Criar cards seguem a página corrigida. Com CAPTURAS=<pasta>, guarda as telas nos temas claro e escuro.
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:previa
 const assert = require('node:assert/strict');
@@ -54,6 +55,8 @@ const DA_TARDE = [
   { titulo: 'TARDE FICTICIA DOIS', ano_de_producao: 2017, sessao: 'SESSÃO DA TARDE', data: '2027-01-05' },
   { titulo: 'TARDE SEM DATA', ano_de_producao: 1990, sessao: 'SESSÃO DA TARDE', data: '' },
 ];
+/** Um pôster da fileira de cima que a leitura não devolve: o pôster sem filme, com o cabeçalho da coluna. */
+const SO_NO_PDF = { titulo: 'O FILME QUE A LEITURA NAO VIU', sessao: 'CINEMACO', data: '2027-01-10' };
 /** A segunda página útil: um filme só. */
 const DA_SEGUNDA = [{ titulo: 'FILME DA SEGUNDA PAGINA', ano_de_producao: 2020, sessao: 'SUPERCINE', data: '2027-01-15' }];
 const leitura = async (endereco, init) => {
@@ -74,14 +77,19 @@ async function pdfDaPrevia(capaDoFim = 'FIM') {
   pg.drawRectangle({ x: 0, y: 0, width: 842, height: 595, color: rgb(0.09, 0.13, 0.23) });
   const cores = [[176, 52, 40], [32, 92, 150], [60, 120, 70], [120, 70, 140]];
   const fileiras = [
-    [360, 100, DE_CIMA, 80],
+    [360, 90, [...DE_CIMA, SO_NO_PDF], 80],
     [110, 260, DA_TARDE, 70],
   ];
   for (const [k, [y, passo, filmes, largura]] of fileiras.entries())
-    for (const [i, { titulo }] of filmes.entries()) {
+    for (const [i, { titulo, sessao, data }] of filmes.entries()) {
       const x = 22 + i * passo;
       pg.drawImage(await doc.embedPng(png(8, 12, cores[(i + k) % cores.length])), { x, y, width: largura, height: largura * 1.5 });
-      pg.drawText(titulo, { x, y: y - 12, size: 5, font: fonte, color: rgb(1, 1, 1) });
+      pg.drawText(titulo, { x, y: y - 12, size: 4, font: fonte, color: rgb(1, 1, 1) });
+      // o cabeçalho da coluna, em cima: a data e a sessão
+      if (k === 0) {
+        pg.drawText(data.slice(8, 10) + '/' + data.slice(5, 7), { x, y: y + largura * 1.5 + 16, size: 6, font: fonte, color: rgb(1, 1, 1) });
+        pg.drawText(sessao, { x, y: y + largura * 1.5 + 6, size: 5, font: fonte, color: rgb(1, 1, 1) });
+      }
     }
   const segunda = doc.addPage([842, 595]);
   segunda.drawImage(await doc.embedPng(png(8, 12, cores[0])), { x: 60, y: 250, width: 100, height: 150 });
@@ -134,10 +142,56 @@ async function conferirOCartao(p, largura) {
   assert.deepEqual(r, [], `em ${largura}px`);
 }
 
+/** A barra da fila: o "Próxima ›" e o "‹ Anterior". */
+const proximaFila = (p) => p.locator('.barra-da-fila .seta').last().click();
+const filaAnterior = (p) => p.locator('.barra-da-fila .seta').first().click();
+/** A data do card (sem o ano, que só aparece na linha quando o título é cortado). */
+const DATA = '.cf-linha > span:not(.cf-ano)';
+
+/** Uma fila por vez: o "Próxima ›" clicado sempre no mesmo ponto passa as filas (a de cima, a de baixo, a página
+    seguinte) e, na última, vira "Resumo ›" e abre o resumo. O botão não sai do lugar; a fila da vez fica inteira à
+    vista acima da barra, e a outra não responde. */
+async function filaPorFila(p) {
+  const botao = p.locator('.barra-da-fila .seta').last();
+  const rotulo = p.locator('.barra-da-fila-rotulo');
+  const caixa = await botao.boundingBox();
+  const ponto = { x: caixa.x + caixa.width / 2, y: caixa.y + caixa.height / 2 };
+  const vistos = [];
+  for (let i = 0; i < 10; i++) {
+    // a troca de fila (e de página) anima: espera assentar
+    await p.waitForTimeout(700);
+    vistos.push((await rotulo.textContent()).replace(/\s+/g, ' ').trim());
+    const agora = await botao.boundingBox();
+    assert.deepEqual([agora.x, agora.y, agora.width], [caixa.x, caixa.y, caixa.width], `o botão não sai do lugar (${vistos.at(-1)})`);
+    const lado = await p.locator('.previa-pagina').getAttribute('data-fila');
+    // a fila da vez inteira acima da barra; a outra, inerte
+    const r = await p.evaluate((l) => {
+      const f = document.querySelector(`.fileira.${l}`).getBoundingClientRect();
+      const barra = document.querySelector('.barra-da-fila').getBoundingClientRect();
+      const outra = document.querySelector(`.fileira.${l === 'cima' ? 'baixo' : 'cima'}`);
+      return { topo: f.top, pe: f.bottom, barra: barra.top, outraInerte: outra ? outra.inert : true };
+    }, lado);
+    assert.ok(r.topo >= 0 && r.pe <= r.barra, `a fila ${lado} à vista acima da barra: ${JSON.stringify(r)}`);
+    assert.ok(r.outraInerte, 'a outra fila não responde');
+    if ((await botao.textContent()).includes('Resumo')) break;
+    await p.mouse.click(ponto.x, ponto.y);
+  }
+  assert.deepEqual(vistos, ['Página 1 · em cimafila 1/3', 'Página 1 · embaixofila 2/3', 'Página 2 · em cimafila 3/3']);
+  await capturar(p, 'fila-ultima');
+  await p.mouse.click(ponto.x, ponto.y);
+  await p.locator('.balao-do-envio').waitFor();
+  await p.keyboard.press('Escape');
+  await p.locator('.balao-do-envio').waitFor({ state: 'detached' });
+  // de volta à primeira página, pela bolinha dela
+  await p.locator('.previa-paginas .bolinha').first().click();
+  await p.locator('.fileira.cima .cartao-filme', { hasText: 'TITANIC' }).waitFor();
+}
+
 /** V3/V4: a ficha do filme na prévia aberta (já enviada uma vez): corrige a data do sem data, tira o TITANIC (com o
-    desfazer) e acrescenta o filme que a leitura não achou; o resumo e o Enviar seguem a página corrigida. */
+    desfazer) e acrescenta o filme que a leitura não achou; o resumo e o Criar cards seguem a página corrigida. */
 async function fichaDoFilme(p, trello) {
   await p.locator('.fileira.baixo .cartao-filme', { hasText: 'TARDE SEM DATA' }).waitFor({ timeout: 30000 });
+  await proximaFila(p);
   // V3: a ficha do filme. A data do sem data se corrige no balão preso ao cartão, e ele fica pronto
   const semData = p.locator('.fileira.baixo .cartao-filme', { hasText: 'TARDE SEM DATA' });
   await semData.locator('.cf-poster').click();
@@ -148,14 +202,16 @@ async function fichaDoFilme(p, trello) {
   await fichaAberta.getByRole('textbox', { name: 'Data' }).fill('06/01');
   await fichaAberta.getByRole('textbox', { name: 'Data' }).press('Enter');
   await semData.locator('.ficha-marca[aria-label="Pronto"]').waitFor({ timeout: 10000 });
-  assert.equal(await semData.locator('.cf-linha').textContent(), '06/01');
+  assert.equal(await semData.locator(DATA).textContent(), '06/01');
   await p.keyboard.press('Escape');
   await fichaAberta.waitFor({ state: 'detached' });
-  // V3: tirar da página, pelo lápis do cartão; o desfazer o põe de volta, e tirado de novo ele não vai no Enviar
+  await filaAnterior(p);
+  // V3: tirar da página, pelo lápis do cartão; o desfazer o põe de volta, e tirado de novo ele não ganha card
   const titanicDeNovo = () => p.locator('.fileira.cima .cartao-filme', { hasText: 'TITANIC' });
   const tirarOTitanic = async () => {
     await titanicDeNovo().hover();
     await titanicDeNovo().getByRole('button', { name: 'Corrigir TITANIC' }).click();
+    await capturar(p, 'ficha-ao-lado');
     await fichaAberta.getByRole('button', { name: 'Tirar da página' }).click();
     await titanicDeNovo().waitFor({ state: 'detached', timeout: 10000 });
     await p.locator('.desfazer', { hasText: 'TITANIC saiu da página' }).waitFor();
@@ -165,7 +221,7 @@ async function fichaDoFilme(p, trello) {
   await titanicDeNovo().waitFor({ timeout: 10000 });
   await tirarOTitanic();
   // V4: acrescentar o filme que a leitura não achou: a ficha vazia pede o título, a sessão e a data
-  await p.getByRole('button', { name: '+ Acrescentar filme' }).click();
+  await p.getByRole('button', { name: '+ filme' }).click();
   await fichaAberta.waitFor();
   const por = fichaAberta.getByRole('button', { name: 'Pôr na página' });
   assert.ok(await por.isDisabled(), 'sem o título, a sessão e a data, não põe');
@@ -183,16 +239,20 @@ async function fichaDoFilme(p, trello) {
   await faltou.locator('.ficha-marca[aria-label="Pronto"]').waitFor({ timeout: 10000 });
   assert.equal(await faltou.locator('.cf-sessao').textContent(), 'SUPERCINE');
   assert.equal(await fichaAberta.count(), 0, 'posto o filme, a ficha fecha');
-  for (const largura of [1440, 1024]) await conferirOCartao(p, largura);
+  for (const largura of [1440, 1024]) {
+    await p.setViewportSize({ width: largura, height: 900 });
+    await capturar(p, `acrescentado-${largura}`);
+    await conferirOCartao(p, largura);
+  }
   await p.setViewportSize({ width: 1440, height: 900 });
-  // o corrigido e o acrescentado entram no resumo do Enviar como os outros; o tirado sai dele e não ganha card
+  // o corrigido e o acrescentado entram no resumo como os outros; o tirado sai dele e não ganha card
   await p.locator('.enviar-previa').click();
   const balao = p.locator('.balao-do-envio');
   await balao.waitFor();
   assert.equal(await balao.locator('.sf-conta').textContent(), '2 prontos · 0 com pergunta');
   assert.equal(await balao.locator('.sf-pendencias').count(), 0, 'nada fica de fora');
   const antesDoEnvio = trello.cards.length;
-  await balao.getByRole('button', { name: 'Enviar 2 prontos' }).click();
+  await balao.getByRole('button', { name: /^Criar \d+ cards?$/ }).click();
   await faltou.locator('.ficha-marca.trello').waitFor({ timeout: 30000 });
   const novos = trello.cards.slice(antesDoEnvio).map((c) => c.nome);
   assert.ok(novos.some((n) => n.endsWith('FILME QUE FALTOU (2021)')), `o acrescentado ganha card: ${novos.join(' | ')}`);
@@ -236,8 +296,20 @@ async function principal() {
     await p.waitForFunction(() => document.querySelectorAll('.fileira.cima .cartao-filme .ficha-marca').length === 8, null, { timeout: 30000 });
 
     // V1: a data AAAA-MM-DD da leitura aparece como DD/MM
-    const datas = await p.locator('.fileira.cima .cf-linha > span').allTextContents();
+    const datas = await p.locator(`.fileira.cima .cartao-filme:not(.vaga-do-poster) ${DATA}`).allTextContents();
     assert.deepEqual(datas, ['01/01', '02/01', '03/01', '04/01', '05/01', '08/01', '09/01', '09/01']);
+    // o pôster que a leitura não ligou a filme nenhum ganha o card da vaga, com o cabeçalho da coluna; o do Kong
+    // repetido, que o título não pegou (o primeiro Kong ficou com o outro), é dele pela data da coluna
+    const vaga = p.locator('.fileira.cima .vaga-do-poster');
+    assert.deepEqual(await vaga.evaluateAll((v) => v.map((x) => [x.querySelector('.cf-sessao')?.textContent, x.querySelector('.cf-nota')?.textContent, x.querySelector('.cf-linha')?.textContent])), [['CINEMACO', 'sem título', '10/01']]);
+    await vaga.click();
+    const novo = p.locator('.cfg-escolher', { hasText: 'Acrescentar filme' });
+    await novo.waitFor();
+    assert.equal(await novo.getByRole('textbox', { name: 'Data' }).inputValue(), '10/01');
+    assert.equal((await novo.getByRole('button', { name: 'Sessão' }).textContent()).trim(), 'CINEMACO');
+    await capturar(p, 'vaga-do-poster');
+    await p.keyboard.press('Escape');
+    await novo.waitFor({ state: 'detached' });
     // V2: o "---" não vira sessão: o cartão fica sem sessão e pede "qual sessão?"
     const titanic = p.locator('.fileira.cima .cartao-filme', { hasText: 'TITANIC' });
     assert.equal(await titanic.locator('.cf-sessao [aria-label="Sem sessão"]').count(), 1, 'TITANIC fica sem sessão');
@@ -250,11 +322,19 @@ async function principal() {
 
     // V15: a Sessão da Tarde mostra a data; o filme sem data pede atenção antes do Enviar
     const deBaixo = p.locator('.fileira.baixo .cartao-filme');
-    assert.deepEqual(await deBaixo.evaluateAll((c) => c.map((x) => x.querySelector('.cf-linha')?.textContent ?? x.querySelector('.cf-nota')?.textContent)), ['04/01', '05/01', 'sem data']);
+    assert.deepEqual(await deBaixo.evaluateAll((c, d) => c.map((x) => x.querySelector(d)?.textContent ?? x.querySelector('.cf-nota')?.textContent), DATA), ['04/01', '05/01', 'sem data']);
+    // o ano entre parênteses depois do título; o título não se edita no card
+    assert.equal(await titanic.locator('.cf-titulo').textContent(), 'TITANIC (1997)');
+    assert.equal(await p.locator('input.cf-titulo').count(), 0);
+    await capturar(p, 'fila-de-cima');
+    await proximaFila(p);
+    await p.waitForTimeout(800);
+    await capturar(p, 'fila-de-baixo');
     assert.equal(await deBaixo.nth(2).locator('.ficha-marca[aria-label="Sem data"]').count(), 1, 'o sem data pede atenção');
     await deBaixo.nth(2).locator('.ficha-marca').click();
-    await p.locator('.balao-filme', { hasText: 'não vai no Enviar' }).waitFor();
+    await p.locator('.balao-filme', { hasText: 'fica de fora quando criar os cards' }).waitFor();
     await p.keyboard.press('Escape');
+    await filaAnterior(p);
 
     // V18: a semana que não precisou de card não diz "já tem card": a bolinha do pronto e a nota, sem o logo do Trello
     const semCard = deBaixo.nth(0);
@@ -268,6 +348,8 @@ async function principal() {
     await p.waitForFunction(() => [...document.querySelectorAll('.previa-paginas .bolinha')].every((b) => b.dataset.estado !== 'salvando'), null, { timeout: 30000 });
     assert.deepEqual(await estadosDasPaginas(), ['falta:falta', 'entrada:entrada']);
     assert.deepEqual(await p.locator('.previa-paginas .bolinha').evaluateAll((b) => b.map((x) => x.getAttribute('aria-label'))), ['Página 1 · pede atenção', 'Página 2 · lida']);
+
+    await filaPorFila(p);
 
     // V21: trocar de página (pelas bolinhas, pelas setas ou pelo teclado) passa pela transição da página
     await p.evaluate(() => {
@@ -286,20 +368,21 @@ async function principal() {
 
     // V6: nada vaza, sem rolagem de lado, sem palavra partida
     for (const largura of [1440, 1280, 1024]) {
-      await conferirOCartao(p, largura);
+      await p.setViewportSize({ width: largura, height: 900 });
       await capturar(p, `previa-${largura}`);
+      await conferirOCartao(p, largura);
     }
     await p.setViewportSize({ width: 1440, height: 900 });
 
-    // o Enviar: um card por filme pronto; o "---" e o repetido não vão
-    // V10: o Enviar mostra antes o resumo: o que vai para o Trello e o que fica de fora; o toque leva ao filme
+    // o Criar cards: um card por filme pronto; o "---" e o repetido não vão
+    // V10: o Criar cards mostra antes o resumo: quantos cards nascem e o que fica de fora; o toque leva ao filme
     await p.getByRole('button', { name: 'Próxima página' }).click();
     await p.locator('.fileira.cima .cartao-filme', { hasText: 'FILME DA SEGUNDA PAGINA' }).waitFor({ timeout: 30000 });
     await p.locator('.enviar-previa').click();
     const balao = p.locator('.balao-do-envio');
     await balao.waitFor();
     assert.equal(await balao.locator('.sf-conta').textContent(), '8 prontos · 2 com pergunta');
-    assert.equal(await balao.locator('.sf-nascem').textContent(), 'Vão para o Trello: 7 cards de filme e o card da semana da Sessão da Tarde');
+    assert.equal(await balao.locator('.sf-nascem').textContent(), '7 cards de filme e 1 da semana da Sessão da Tarde');
     assert.deepEqual(await balao.locator('.sf-pendencias .sf-titulo').allTextContents(), ['TITANIC', 'TARDE SEM DATA']);
     assert.match(await balao.locator('.sf-dica').textContent(), /o sem data entre eles/);
     assert.equal(trello.cards.length, 0, 'abrir o resumo não cria card');
@@ -308,8 +391,10 @@ async function principal() {
     await p.locator('.fileira.cima .cartao-filme.destaque', { hasText: 'TITANIC' }).waitFor({ timeout: 10000 });
     assert.equal(await balao.count(), 0, 'o toque fecha o resumo');
     await p.locator('.enviar-previa').click();
-    await balao.getByRole('button', { name: 'Enviar 8 prontos' }).click();
-    await p.waitForFunction(() => !document.querySelector('.enviar-previa')?.textContent?.includes('Mandando'), null, { timeout: 30000 });
+    // a única exibição que já existe é a da semana sem card (card_ID nulo): nenhum card foi criado (R1)
+    assert.equal(await balao.locator('.sf-trello').textContent(), 'nenhum criado ainda');
+    await balao.getByRole('button', { name: 'Criar 8 cards' }).click();
+    await p.waitForFunction(() => !document.querySelector('.enviar-previa')?.textContent?.includes('Criando'), null, { timeout: 30000 });
     // os 6 prontos de cima mostram o Trello (enviados)
     await p.waitForFunction(() => document.querySelectorAll('.fileira.cima .ficha-marca.trello').length === 6, null, { timeout: 30000 });
     const nomes = trello.cards.map((c) => c.nome).filter((n) => !/^SESSÃO DA TARDE/.test(n));
@@ -321,12 +406,11 @@ async function principal() {
     // V9: a segunda página foi toda para o Trello; a primeira ainda pede atenção
     await p.waitForFunction(() => document.querySelectorAll('.previa-paginas .bolinha[data-estado="ok"]').length === 1, null, { timeout: 30000 });
     assert.deepEqual(await estadosDasPaginas(), ['falta:falta', 'ok:ok']);
-    // V19: o título do enviado não abre o campo (o card já nasceu)
+    // V19: o enviado não abre a ficha (o card já nasceu)
     const enviado = p.locator('.fileira.cima .cartao-filme', { hasText: 'CAMPEOES' });
     await enviado.locator('.cf-titulo').click();
     await p.waitForTimeout(200);
-    assert.equal(await enviado.locator('input.cf-titulo').count(), 0, 'o título do enviado não abre o campo');
-    assert.match(await enviado.locator('.cf-titulo').getAttribute('data-dica'), /já foi para o Trello/);
+    assert.equal(await p.locator('.balao-da-ficha').count(), 0, 'o enviado não abre a ficha');
     await capturar(p, 'previa-enviada');
 
     // V20: o nome da prévia é o mesmo na lista e na tela, na mesma letra
@@ -361,8 +445,8 @@ async function principal() {
     }
     const titulo = b.locator('.fileira.cima .cartao-filme', { hasText: 'TITANIC' }).locator('.cf-titulo');
     await titulo.click();
-    assert.equal(await b.locator('input.cf-titulo').count(), 0, 'sem a permissão, o título não abre o campo');
-    assert.match(await titulo.getAttribute('data-dica'), motivo);
+    await b.waitForTimeout(200);
+    assert.equal(await b.locator('.balao-da-ficha').count(), 0, 'sem a permissão, o card não abre a ficha');
     await b.locator('.fileira.cima .cartao-filme', { hasText: 'TITANIC' }).locator('.ficha-marca').click();
     const opcoes = b.locator('.balao-filme .balao-opcoes button');
     assert.ok((await opcoes.count()) > 0, 'o balão mostra a pergunta');
@@ -402,10 +486,12 @@ async function principal() {
     await fichaDoFilme(f, trello);
     // no tablet, a mesma ficha, presa ao cartão
     await f.setViewportSize({ width: 820, height: 1180 });
+    await f.waitForTimeout(500);
+    await capturar(f, 'previa-820');
     await f.getByRole('button', { name: 'Corrigir KONG: ILHA DA CAVEIRA' }).click();
     await f.locator('.balao-da-ficha').waitFor();
     const fora = await f.evaluate(() => {
-      const r = [...document.querySelectorAll('.balao-da-ficha, .fileiras .cartao-filme')].map((e) => e.getBoundingClientRect());
+      const r = [...document.querySelectorAll('.balao-da-ficha, .previa-pagina .cartao-filme')].map((e) => e.getBoundingClientRect());
       return r.filter((x) => x.left < 0 || x.right > window.innerWidth).length;
     });
     assert.equal(fora, 0, 'no tablet, a ficha e os cartões ficam na tela');
@@ -419,6 +505,9 @@ async function principal() {
     c.on('pageerror', (e) => erros.push(e.message));
     await c.goto(`${s.url}#/filmes/${encodeURIComponent(idDaPrevia)}`);
     await c.locator('.sequencia-item .card-celular').first().waitFor({ timeout: 30000 });
+    // a página ampliada na coluna do filme: o cabeçalho (a data e a sessão), o pôster e a legenda
+    await c.waitForTimeout(800);
+    await capturar(c, 'sequencia-no-celular');
     // o primeiro filme que ainda se corrige (os enviados não têm o Corrigir)
     const cardAtual = c.locator('.card-celular').filter({ has: c.getByRole('button', { name: 'Corrigir' }) }).first();
     await cardAtual.scrollIntoViewIfNeeded();
@@ -426,7 +515,7 @@ async function principal() {
     await cardAtual.getByRole('button', { name: 'Corrigir' }).click();
     const fichaNoCelular = c.locator('.balao-da-ficha');
     await fichaNoCelular.waitFor();
-    assert.equal(await fichaNoCelular.getByRole('textbox', { name: 'Título' }).inputValue(), (await cardAtual.locator('.cc-titulo').textContent()).trim());
+    assert.equal(await fichaNoCelular.getByRole('textbox', { name: 'Título' }).inputValue(), (await cardAtual.locator('.cc-titulo .cf-grifo').textContent()).trim());
     const cabe = () => c.evaluate(() => {
       const b = document.querySelector('.balao-da-ficha').getBoundingClientRect();
       return document.documentElement.scrollWidth <= window.innerWidth && b.left >= 0 && b.right <= window.innerWidth && b.bottom <= window.innerHeight;
@@ -435,14 +524,14 @@ async function principal() {
     await capturar(c, 'ficha-no-celular');
     await c.keyboard.press('Escape');
     await fichaNoCelular.waitFor({ state: 'detached' });
-    await cardAtual.getByRole('button', { name: '+ Acrescentar filme' }).click();
+    await cardAtual.getByRole('button', { name: '+ filme' }).click();
     await fichaNoCelular.waitFor();
     assert.ok(await fichaNoCelular.getByRole('button', { name: 'Pôr na página' }).isDisabled());
     assert.ok(await cabe(), 'no celular, a ficha vazia cabe na tela');
     await capturar(c, 'acrescentar-no-celular');
     assert.deepEqual(erros, [], 'erros na página');
     await celular.close();
-    console.log('ok: a prévia no computador: a data, a sessão desconhecida, o repetido, o cartão que não vaza e o Enviar');
+    console.log('ok: a prévia no computador: a data, a sessão desconhecida, o repetido, o cartão que não vaza, uma fila por vez e o Criar cards');
   } finally {
     await navegador.close();
     await s.descer();
