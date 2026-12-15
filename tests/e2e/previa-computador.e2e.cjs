@@ -100,54 +100,64 @@ async function pdfDaPrevia(capaDoFim = 'FIM') {
   return Buffer.from(await doc.save());
 }
 
-/** O que vaza do cartão, a rolagem de lado e o título partido no meio da palavra, na fileira de cima. */
+/** O que vaza do cartão, a rolagem de lado, o título cortado no meio de uma linha ou partido no meio da palavra, e a
+    pílula do inédito, nas duas fileiras. O card segue a coluna do PDF: a sessão, o pôster na largura do card (com a
+    pílula), o título com o ano e a data. */
 async function conferirOCartao(p, largura) {
   await p.setViewportSize({ width: largura, height: 900 });
-  await p.waitForTimeout(300);
+  await p.waitForTimeout(400);
   const r = await p.evaluate(() => {
     const problemas = [];
     if (document.documentElement.scrollWidth > window.innerWidth) problemas.push(`a página rola de lado (${document.documentElement.scrollWidth}px)`);
-    const alturas = [...document.querySelectorAll('.fileira.cima .cartao-filme')].map((c) => `${c.className.replace(/\s+/g, ' ')}=${Math.round(c.getBoundingClientRect().height)}:${getComputedStyle(c).top}/${getComputedStyle(c).bottom}`);
+    const alturas = [...document.querySelectorAll('.fileira.cima .cartao-filme')].map((c) => `${c.className.replace(/\s+/g, ' ')}=${Math.round(c.getBoundingClientRect().height)}`);
     if (new Set(alturas.map((a) => a.split('=')[1])).size > 1) problemas.push(`os cartões de cima têm alturas diferentes: ${alturas.join(', ')}`);
+    const dentro = (e, c) => e.left >= c.left - 1 && e.right <= c.right + 1 && e.top >= c.top - 1 && e.bottom <= c.bottom + 1;
     for (const card of document.querySelectorAll('.fileira .cartao-filme:not(.vaga)')) {
       const c = card.getBoundingClientRect();
-      const nome = card.querySelector('.cf-titulo')?.textContent ?? '';
-      for (const el of card.querySelectorAll('.cf-corpo *')) {
+      const titulo = card.querySelector('.cf-titulo');
+      const nome = titulo?.textContent ?? card.getAttribute('aria-label');
+      for (const el of card.querySelectorAll('.cf-sessao, .cf-capa, .cf-titulo, .cf-nota, .cf-linha, .cf-inedito, .rubrica')) {
         const e = el.getBoundingClientRect();
         if (!e.width || !e.height) continue;
-        // o que o corpo corta não aparece: só conta o que fica visível
-        const corpo = el.closest('.cf-corpo').getBoundingClientRect();
-        const visivel = { left: Math.max(e.left, corpo.left), right: Math.min(e.right, corpo.right), top: Math.max(e.top, corpo.top), bottom: Math.min(e.bottom, corpo.bottom) };
-        if (visivel.right <= visivel.left || visivel.bottom <= visivel.top) continue;
-        if (visivel.left < c.left - 1 || visivel.right > c.right + 1 || visivel.top < c.top - 1 || visivel.bottom > c.bottom + 1) problemas.push(`"${el.textContent}" vaza do cartão ${nome}`);
+        if (!dentro(e, c)) problemas.push(`"${el.textContent}" vaza do cartão ${nome}`);
       }
-      if (card.closest('.fileira.cima')) {
-        // a sessão, a anotação e a linha do ano aparecem inteiras: o corpo só corta linhas do título
-        const corpo = card.querySelector('.cf-corpo').getBoundingClientRect();
-        for (const el of card.querySelectorAll('.cf-sessao, .cf-nota, .cf-linha')) {
-          const e = el.getBoundingClientRect();
-          if (e.top < corpo.top - 1 || e.bottom > corpo.bottom + 1 || e.right > corpo.right + 1) problemas.push(`"${el.textContent}" cortado em ${nome}`);
-        }
-        // o inédito não fica embaixo do lápis (F5)
-        const [inedito, lapis] = [card.querySelector('.cf-inedito'), card.querySelector('.cf-corrigir')].map((x) => x?.getBoundingClientRect());
-        if (inedito && lapis && inedito.right > lapis.left && inedito.bottom > lapis.top) problemas.push(`o lápis cobre o inédito em ${nome}`);
+      // o pôster na largura do card
+      const poster = card.querySelector('.cf-poster')?.getBoundingClientRect();
+      if (!poster?.width || !poster.height) problemas.push(`o cartão ${nome} está sem o pôster`);
+      else if (poster.width < c.width - 20) problemas.push(`o pôster de ${nome} não vai na largura do card (${Math.round(poster.width)} de ${Math.round(c.width)})`);
+      if (titulo) {
+        // o título corta em linhas inteiras: a altura é um número inteiro de linhas
+        const e = titulo.getBoundingClientRect();
+        const linhas = e.height / parseFloat(getComputedStyle(titulo).lineHeight);
+        if (Math.abs(linhas - Math.round(linhas)) > 0.08) problemas.push(`o título de ${nome} é cortado no meio da linha (${linhas.toFixed(2)} linhas)`);
+        // o ano aparece inteiro: no título ou, com o título cortado, na linha da data
+        const ano = titulo.classList.contains('cortado') ? card.querySelector('.cf-linha .cf-ano') : titulo.querySelector('.cf-ano');
+        const a = ano?.getBoundingClientRect();
+        if (ano && !card.matches('.atencao:has(.cf-nota)') && (!a.width || !dentro(a, titulo.classList.contains('cortado') ? c : e))) problemas.push(`o ano de ${nome} não aparece inteiro`);
         const texto = card.querySelector('.cf-grifo')?.firstChild;
         if (texto?.nodeType === 3)
           for (const m of texto.textContent.matchAll(/\S+/g)) {
             const intervalo = document.createRange();
             intervalo.setStart(texto, m.index);
             intervalo.setEnd(texto, m.index + m[0].length);
-            const linhas = new Set([...intervalo.getClientRects()].map((q) => Math.round(q.top)));
-            if (linhas.size > 1) problemas.push(`"${m[0]}" quebra no meio em ${nome}`);
+            const partes = [...intervalo.getClientRects()];
+            const linhasDaPalavra = new Set(partes.map((q) => Math.round(q.top)));
+            // a palavra maior que a largura do card só cabe partida
+            const larguraDaPalavra = partes.reduce((t, q) => t + q.width, 0);
+            if (linhasDaPalavra.size > 1 && larguraDaPalavra <= e.width) problemas.push(`"${m[0]}" quebra no meio em ${nome}`);
           }
       }
-      // todo card mostra a miniatura do pôster, também o de baixo estreito (R6)
-      const mini = card.querySelector('.cf-poster')?.getBoundingClientRect();
-      if (!mini?.width || !mini.height) problemas.push(`o cartão ${nome} está sem a miniatura`);
+      // a pílula do inédito aparece inteira no pé do pôster, e o lápis não a cobre
+      const inedito = card.querySelector('.cf-inedito')?.getBoundingClientRect();
+      const lapis = card.querySelector('.cf-corrigir')?.getBoundingClientRect();
+      if (inedito && poster && (!inedito.width || !dentro(inedito, poster))) problemas.push(`a pílula do inédito sai do pôster de ${nome}`);
+      if (inedito && lapis && inedito.right > lapis.left && inedito.left < lapis.right && inedito.bottom > lapis.top && inedito.top < lapis.bottom) problemas.push(`o lápis cobre o inédito em ${nome}`);
     }
     return problemas;
   });
   assert.deepEqual(r, [], `em ${largura}px`);
+  const pilulas = await p.locator('.fileira .cartao-filme .cf-capa .cf-inedito').count();
+  assert.ok(pilulas > 0, `em ${largura}px: a pílula do inédito aparece`);
 }
 
 /** A barra da fileira: o "Próxima ›" e o "‹ Anterior". */

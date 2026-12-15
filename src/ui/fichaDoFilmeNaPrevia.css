@@ -14,8 +14,10 @@
 }
 
 /* o cartão da prévia que abre a ficha: o clique em qualquer lugar dele, ou o lápis na quina de baixo (no mouse, aparece
-   ao passar; no toque, fica à vista). A linha da data deixa o lugar do lápis livre: o inédito não fica embaixo dele */
-.cartao-filme.corrige .cf-linha { padding-right: 20px; }
+   ao passar; no toque, fica à vista). A linha da data, no meio, deixa o lugar do lápis livre dos dois lados */
+.cartao-filme:not(.baixo):has(> .cf-corrigir) .cf-linha { padding-inline: 20px; }
+/* na fileira de baixo a data vai em cima: o pé do card guarda o lugar do lápis, longe do título */
+.cartao-filme.baixo:has(> .cf-corrigir) { padding-bottom: 28px; }
 .cartao-filme.corrige { cursor: pointer; }
 .cartao-filme.corrige:hover { border-color: var(--regua-forte); }
 .cf-corrigir { position: absolute; right: 5px; bottom: 5px; width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--papel); color: var(--tinta3); cursor: pointer; opacity: 0; transition: opacity var(--rapido) var(--suave), background-color var(--rapido) var(--suave); }
@@ -25,7 +27,7 @@
 /* no card estreitíssimo (9 colunas no tablet), o lápis menor, mais perto da quina */
 @container cartao-filme (max-width: 99px) {
   .cf-corrigir { right: 3px; bottom: 3px; width: 20px; height: 20px; }
-  .cartao-filme.corrige .cf-linha { padding-right: 16px; }
+  .cartao-filme:not(.baixo):has(> .cf-corrigir) .cf-linha { padding-inline: 16px; }
 }
 .previa-cab .acrescentar-filme { margin-left: -16px; }
 @media (max-width: 1023px) { .previa-cab .acrescentar-filme { margin-left: 0; } }

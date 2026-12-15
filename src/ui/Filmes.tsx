@@ -1001,8 +1001,9 @@ function Pagina({
   useEffect(() => {
     if (aberto !== null && !balao) setAberto(null);
   }, [aberto, balao]);
+  // os cards da fileira ficam na mesma célula da grade (a fileira cresce até o mais alto), cada um na coluna do pôster
   const pos = (x: number) => ({
-    left: `${x * 100}%`,
+    marginLeft: `${x * 100}%`,
     width: `${f.largura * 100}%`,
   });
   const card = (it: ItemDaFileira, baixo: boolean) => {
@@ -1072,12 +1073,11 @@ function Pagina({
       filme.poster !== null
         ? imagemDaPagina(previaId, p.numero, filme.poster + 1)
         : "";
-    // a linha de baixo: a data e o inédito (o ano vai no título; desce para cá quando o título é cortado)
+    // a linha da data (o ano vai no título; desce para cá quando o título é cortado)
     const linha = (
       <span className="cf-linha">
         <AnoNaLinha filme={filme} />
         {filme.data && <span>{filme.data.slice(0, 5)}</span>}
-        {filme.inedito && <b className="cf-inedito">INÉDITO</b>}
       </span>
     );
     return (
@@ -1110,25 +1110,22 @@ function Pagina({
         }
         onDragEnd={sobe ? () => setArrastando(null) : undefined}
       >
-        {poster ? (
-          <img className="cf-poster" src={poster} alt="" />
-        ) : (
-          <span className="cf-poster sem" />
-        )}
-        <div className="cf-corpo">
-          {!baixo &&
-            (sessaoDoCartao(filme) ? (
-              <span className="cf-sessao">{sessaoDoCartao(filme)}</span>
-            ) : (
-              <span className="cf-sessao">
-                <Duvida semente={`${p.numero}-${it.i}`} rotulo="Sem sessão" />
-              </span>
-            ))}
-          <Titulo filme={filme} anoDesce />
-          {rubrica}
-          {/* a data de cada filme da Sessão da Tarde fica à vista (V15); o sem data diz na anotação */}
-          {linha}
-        </div>
+        {!baixo &&
+          (sessaoDoCartao(filme) ? (
+            <span className="cf-sessao">{sessaoDoCartao(filme)}</span>
+          ) : (
+            <span className="cf-sessao">
+              <Duvida semente={`${p.numero}-${it.i}`} rotulo="Sem sessão" />
+            </span>
+          ))}
+        <span className="cf-capa">
+          {poster ? <img className="cf-poster" src={poster} alt="" /> : <span className="cf-poster sem" />}
+          {filme.inedito && <b className="cf-inedito">INÉDITO</b>}
+        </span>
+        <Titulo filme={filme} anoDesce />
+        {rubrica}
+        {/* a data de cada filme da Sessão da Tarde fica à vista (V15); o sem data diz na anotação */}
+        {linha}
         <MarcaDoFilme
           filme={filme}
           aberto={aberto === it.i}

@@ -692,12 +692,12 @@ export const VITRINE: Record<string, NaVitrine> = {
     variacoes: [
       v('na fileira de cima', () => (
         <div className="fileira cima" style={{ width: 180 }}>
-          <CartaoDaVagaDoPoster numero={3} poster={POSTER} data="12/01" sessao="CINE NOITE" style={{ left: 0, width: '100%' }} abrir={nada} />
+          <CartaoDaVagaDoPoster numero={3} poster={POSTER} data="12/01" sessao="CINE NOITE" style={{ marginLeft: 0, width: '100%' }} abrir={nada} />
         </div>
       )),
       v('na fileira de baixo', () => (
         <div className="fileira baixo" style={{ width: 220 }}>
-          <CartaoDaVagaDoPoster numero={9} poster={POSTER} data="13/01" baixo style={{ left: 0, width: '100%' }} abrir={nada} />
+          <CartaoDaVagaDoPoster numero={9} poster={POSTER} data="13/01" baixo style={{ marginLeft: 0, width: '100%' }} abrir={nada} />
         </div>
       )),
     ],

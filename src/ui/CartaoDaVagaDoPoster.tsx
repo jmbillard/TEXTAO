@@ -2,9 +2,9 @@ import type { CSSProperties } from 'react';
 import { Icone } from './icones';
 
 /**
- * O card do pôster que ficou sem filme na leitura (uma variação do card do filme, `cartao-filme`): no lugar do pôster,
- * com a miniatura dele, "sem título" e a data da coluna (em cima, a sessão da coluna, ou "sem sessão" quando não se sabe). O clique (ou
- * Enter) abre o "Acrescentar filme" com a sessão e a data já preenchidas.
+ * O card do pôster que ficou sem filme na leitura (uma variação do card do filme, `cartao-filme`), na coluna do PDF: a
+ * sessão da coluna em cima (ou "sem sessão" quando não se sabe; na fileira de baixo, a data), o pôster na largura do
+ * card, "sem título" e a data. O clique (ou Enter) abre o "Acrescentar filme" com a sessão e a data já preenchidas.
  */
 export function CartaoDaVagaDoPoster({
   numero,
@@ -53,12 +53,12 @@ export function CartaoDaVagaDoPoster({
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
     >
-      <img className="cf-poster" src={poster} alt="" />
-      <div className="cf-corpo">
-        {!baixo && <span className="cf-sessao">{sessao || 'sem sessão'}</span>}
-        <span className="cf-nota">sem título</span>
-        <span className="cf-linha">{data && <span>{data}</span>}</span>
-      </div>
+      {!baixo && <span className="cf-sessao">{sessao || 'sem sessão'}</span>}
+      <span className="cf-capa">
+        <img className="cf-poster" src={poster} alt="" />
+      </span>
+      <span className="cf-nota">sem título</span>
+      <span className="cf-linha">{data && <span>{data}</span>}</span>
       {abrir && (
         <span className="cf-corrigir" aria-hidden="true">
           <Icone nome="lapis" tam={13} />

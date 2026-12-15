@@ -540,13 +540,16 @@ function CardDoFilme({
       className={`card-celular ${s.tarde ? 'tarde' : ''} ${s.saiu ? 'saiu' : ''} ${s.pendente ? 'pendente' : ''} ${ali.length ? 'ocupado' : ''}`}
       style={ali.length ? ({ '--cor': corDe(ali[0].email) } as React.CSSProperties) : undefined}
     >
-      {f.poster !== null ? (
-        <img className="cc-poster" src={imagemDaPagina(previaId, s.numero, f.poster + 1)} alt="" />
-      ) : (
-        <span className="cc-poster sem" />
-      )}
       <div className="cc-corpo">
         {!s.tarde && <span className="cc-sessao">{sessaoDoCartao(f) || 'sem sessão'}</span>}
+        <span className="cc-capa">
+          {f.poster !== null ? (
+            <img className="cc-poster" src={imagemDaPagina(previaId, s.numero, f.poster + 1)} alt="" />
+          ) : (
+            <span className="cc-poster sem" />
+          )}
+          {f.inedito && <b className="cf-inedito">INÉDITO</b>}
+        </span>
         <h2 className="cc-titulo">{s.saiu ? <Riscado className="apagado">{f.titulo || 'sem título'}</Riscado> : <Titulo filme={f} />}</h2>
         {s.saiu ? (
           <span className="cc-nota">saiu da prévia</span>
@@ -560,7 +563,6 @@ function CardDoFilme({
         {!s.tarde && (
           <span className="cc-linha">
             <span>{f.data.slice(0, 5)}</span>
-            {f.inedito && <b className="cf-inedito">INÉDITO</b>}
           </span>
         )}
       </div>
@@ -646,9 +648,11 @@ function CardDoPosterSemFilme({ previaId, s, acrescentar }: { previaId: string; 
   const f = s.filme;
   return (
     <article className={`card-celular pendente sem-filme ${s.tarde ? 'tarde' : ''} ${s.saiu ? 'saiu' : ''}`}>
-      <img className="cc-poster" src={imagemDaPagina(previaId, s.numero, (s.completar ?? 0) + 1)} alt="" />
       <div className="cc-corpo">
         {!s.tarde && <span className="cc-sessao">{f.sessao || 'sem sessão'}</span>}
+        <span className="cc-capa">
+          <img className="cc-poster" src={imagemDaPagina(previaId, s.numero, (s.completar ?? 0) + 1)} alt="" />
+        </span>
         <h2 className="cc-titulo">{s.saiu ? <Riscado className="apagado">sem título</Riscado> : 'sem título'}</h2>
         {s.saiu ? <span className="cc-nota">saiu da prévia</span> : <span className="cc-nota">pôster sem filme</span>}
         {f.data && <span className="cc-linha">{f.data.slice(0, 5)}</span>}

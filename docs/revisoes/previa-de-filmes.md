@@ -25,6 +25,9 @@ cada item pelas capturas.
     nenhuma tem anel em volta.
   - Peça nova: a barra da fileira (`BarraDaFileira`), com anterior, contador e próxima, fixa no pé da tela.
   - O card da vaga do pôster é uma variação do card do filme (`cartao-filme`), para o pôster que ficou sem filme.
+  - F8, resolvido com a alternativa A do protótipo `card-do-filme-pdf` (aprovada em 15/12/2026): o card do filme segue
+    a coluna do PDF em todas as larguras. A mudança é no próprio `cartao-filme` (e na vaga do pôster, que é variação
+    dele) e no card da sequência do celular, sem peça nova.
 
 ## Topo
 
@@ -64,13 +67,17 @@ roteiros.
 
 ## Card do filme
 
-- [x] Todo card mostra a miniatura do pôster, inclusive os da fileira de cima (com 8 colunas) e os estreitos da
-  fileira de baixo, onde a miniatura fica pequena no canto e o título recua para ela.
-- [x] Em 1440, 1280, 1024 e 820, nada se corta: o lápis não cobre o "inédito", a sessão longa quebra em duas linhas,
-  e no card estreito com aviso o ano sai da linha da data.
+- [x] O card segue a coluna do PDF (F8, alternativa A): a sessão em cima, o pôster na largura do card, o título com
+  o ano embaixo e a data no pé. Na fileira de baixo (a Sessão da Tarde), a data vai em cima, como no cabeçalho da
+  coluna.
+- [x] O "INÉDITO" é uma pílula no pé do próprio pôster.
+- [x] Os cards de uma fileira têm a mesma altura e continuam alinhados à coluna do pôster, com o deslize e a entrada
+  de antes.
+- [x] Em 1440, 1280, 1024 e 820 (o card estreito, com 9 colunas), nada vaza nem se corta no meio da linha: o lápis
+  não cobre a pílula, a sessão longa quebra em duas linhas, e o título longo quebra e, se precisar, corta com
+  reticências numa linha inteira.
 - [x] O ano vem entre parênteses, logo depois do título: "SHREK (2001)". Quando o título é cortado, o ano desce para a
   linha da data.
-- [x] A linha de baixo traz só a data e o "inédito".
 - [x] O título não vira campo: clicar no card ou no lápis abre a ficha no balão. O título não tem sublinhado
   pontilhado.
 - [x] O card que já tem card criado mostra a bolinha vazada do card (a `BolinhaDeEstado` "card"), sem o selo azul do
@@ -78,8 +85,8 @@ roteiros.
 
 ## Pôster sem filme
 
-- [x] O pôster numerado que ficou sem filme na leitura ganha um card na posição dele, com a miniatura do pôster,
-  "sem título" e a data da coluna.
+- [x] O pôster numerado que ficou sem filme na leitura ganha um card na posição dele, com o pôster, "sem título" e a
+  data da coluna.
 - [x] O clique nesse card abre "Acrescentar filme" com a sessão e a data da coluna já preenchidas.
 - [x] A sessão em logotipo (sem texto acima do pôster) vem do filme que a leitura pôs no pôster ou, sem ele, das
   sessões da página que nenhuma coluna usa, na ordem da leitura. Quando não dá para saber, o card diz "sem sessão" e
@@ -123,5 +130,7 @@ roteiros.
 - [x] A página ampliada mostra inteiros o cabeçalho da coluna (data e sessão), o pôster e a legenda.
 - [x] O contorno fica justo no pôster também no celular.
 - [x] O card mostra o ano entre parênteses, e o título não é editável.
+- [x] O card da sequência tem o mesmo desenho da fileira (F8, alternativa A): a sessão, o pôster no meio, o título com
+  o ano embaixo e a pílula do "INÉDITO" no pôster.
 - [x] A tela final termina em "Criar N cards".
 - [x] Na lista das prévias, o andamento diz "1 card criado" ou "N cards criados", sem citar o Trello.
