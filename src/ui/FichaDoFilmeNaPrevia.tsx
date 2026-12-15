@@ -1,19 +1,90 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CampoDoCadastro } from './AgendaDeFilmes';
 import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { Icone } from './icones';
 import { Interruptor } from './pecas';
 import { faltaNaFicha, fichaVazia, type CamposDaFicha } from '../filmes/ficha';
+import { EXPLICA_SEM_DATA, explicaONaoAchado, opcoesDaPergunta } from '../filmes/perguntas';
+import { CARD_NAO_CRIADO } from '../filmes/criacaoDosCards';
+import { posterDoFilme, type FilmeLido, type MudancaNoFilme } from '../dados/armazenamento';
 import './fichaDoFilmeNaPrevia.css';
 
 /** Uma correção da ficha: um campo por vez, gravado ao sair do campo (ou na escolha). */
 export type MudancaNaFicha = { titulo: string } | { sessao: string } | { data: string } | { ano: number } | { inedito: boolean };
 
+/** O filme tem pergunta (ou o erro ao criar o card) para a ficha mostrar no topo. */
+export const temPergunta = (f?: FilmeLido) => !!f?.conferencia?.pergunta || f?.envio?.estado === 'erro';
+
+/**
+ * A pergunta do filme no topo da ficha (antes era o balão do card): "qual filme?" (os candidatos lado a lado e "outro
+ * filme (novo)"), "ano diferente" (os dois anos), "qual sessão?" (a sessão da coluna dele primeiro, depois as outras da
+ * página) ou "não achado" (a leitura nova não achou o filme corrigido ou enviado: ele fica ou sai); o sem título, o sem
+ * data e o erro ao criar são só o aviso. As teclas 1, 2, 3… escolhem. A escolha grava na hora (`responder`); `soVe`
+ * (o motivo) desliga as opções.
+ */
+export function PerguntaDoFilme({ filme, responder, soVe }: { filme: FilmeLido; responder: (m: MudancaNoFilme) => Promise<void>; soVe?: string }) {
+  const c = filme.conferencia;
+  const nota =
+    filme.envio?.estado === 'erro' && !c?.pergunta
+      ? { titulo: 'não foi', texto: CARD_NAO_CRIADO, detalhe: filme.envio.erro }
+      : c?.pergunta === 'sem-titulo'
+        ? { titulo: 'sem título', texto: 'escreva o título abaixo' }
+        : c?.pergunta === 'sem-data'
+          ? { titulo: 'sem data', texto: EXPLICA_SEM_DATA }
+          : null;
+  // o pôster é o do filme do banco ("" no "outro filme (novo)")
+  const opcoes = opcoesDaPergunta(filme).map((o) => ({ ...o, poster: o.poster === undefined ? undefined : o.poster ? posterDoFilme(o.poster) : '' }));
+  const escolher = useRef<(k: number) => void>(() => {});
+  escolher.current = (k) => {
+    const m = soVe ? undefined : opcoes[k]?.m;
+    if (m) void responder(m);
+  };
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      const alvo = e.target as HTMLElement;
+      if (alvo?.tagName === 'INPUT' || alvo?.isContentEditable) return;
+      const k = Number(e.key);
+      if (Number.isInteger(k) && k >= 1 && k <= 9) {
+        e.preventDefault();
+        escolher.current(k - 1);
+      }
+    };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, []);
+  if (nota)
+    return (
+      <div className="pergunta-do-filme nota" role="group" aria-label={nota.titulo}>
+        <b>{nota.titulo}</b>
+        <p title={nota.detalhe}>{nota.texto}</p>
+      </div>
+    );
+  if (!c?.pergunta) return null;
+  return (
+    <div className={`pergunta-do-filme ${c.pergunta}`} role="group" aria-label="A pergunta do filme">
+      <b>{c.pergunta === 'qual-filme' ? 'qual filme?' : c.pergunta === 'sessao' ? 'qual sessão?' : c.pergunta === 'nao-achado' ? 'não achado' : 'ano diferente'}</b>
+      {c.pergunta === 'nao-achado' && <p>{explicaONaoAchado(filme)}</p>}
+      <div className="balao-opcoes">
+        {opcoes.map((o, k) => (
+          <button key={k} type="button" onClick={() => escolher.current(k)} disabled={!!soVe} title={soVe}>
+            <i>{k + 1}</i>
+            {o.poster !== undefined && (o.poster ? <img src={o.poster} alt="" onError={(e) => e.currentTarget.classList.add('sem')} /> : <span className="sem" />)}
+            <span>{o.rotulo}</span>
+            {o.ano !== undefined && <small>{o.ano ?? '—'}</small>}
+            {o.nota && <small>({o.nota})</small>}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /**
  * A ficha do filme na prévia (V3/V4): o título, a sessão, a data, o ano e o inédito, os campos que vão para o card.
  * O filme lido grava cada campo ao sair dele (`mudar`), e o pé tem o "Tirar da página". Sem `filme`, é o filme novo
  * que a leitura não achou: os campos ficam na ficha até o "Pôr na página" (`por`), que pede o título, a sessão e a
- * data. Vai dentro do `BalaoDeEscolha` (`semLista`, o `antes`), preso ao cartão ou ao "Acrescentar filme".
+ * data. Vai dentro do `BalaoDeEscolha` (`semLista`, o `antes`), preso ao cartão ou ao "Acrescentar filme". Com `pergunta`,
+ * o filme que pede resposta (a pergunta, o sem título, o sem data, o erro ao criar) traz a `PerguntaDoFilme` no topo.
  */
 export function FichaDoFilmeNaPrevia({
   filme,
@@ -23,8 +94,11 @@ export function FichaDoFilmeNaPrevia({
   por,
   inicial,
   dataDoPdf,
+  pergunta,
 }: {
   filme?: CamposDaFicha;
+  /** o filme lido com pergunta: a `PerguntaDoFilme` no topo da ficha, com o jeito de responder */
+  pergunta?: { filme: FilmeLido; responder: (m: MudancaNoFilme) => Promise<void>; soVe?: string };
   /** o filme novo já com o que se sabe dele (a sessão e a data da coluna do pôster sem filme) */
   inicial?: Partial<CamposDaFicha>;
   /** as sessões para escolher (as da página, `sessoesDaFicha`) */
@@ -47,6 +121,7 @@ export function FichaDoFilmeNaPrevia({
   const opcoes = (c.sessao && !sessoes.includes(c.sessao) ? [c.sessao, ...sessoes] : sessoes).map((s) => ({ id: s, nome: s }));
   return (
     <div className="ficha-da-previa">
+      {pergunta && temPergunta(pergunta.filme) && <PerguntaDoFilme {...pergunta} />}
       <CampoDoCadastro rotulo="Título" valor={c.titulo} placeholder="O título como vai no card" guardar={(titulo) => (titulo ? guardar({ titulo }) : Promise.resolve())} />
       <div className="ficha-da-previa-linha">
         <div className="ficha-filme-campo">

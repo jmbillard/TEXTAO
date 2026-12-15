@@ -3,6 +3,7 @@
    resto da sequência fica em estilos.css. Os alvos de toque têm pelo menos 44px. */
 
 /* o título: toca-se para corrigir; o campo tem 16px, para o iPhone não ampliar a tela */
+.card-celular.corrige { cursor: pointer; }
 .card-celular .cf-ano { font-weight: 400; color: var(--tinta2); white-space: nowrap; }
 .card-celular .cf-grifo { background: linear-gradient(var(--grifo, transparent), var(--grifo, transparent)) no-repeat 0 0 / 0% 100%; -webkit-box-decoration-break: clone; box-decoration-break: clone; border-radius: 2px; }
 .card-celular.ocupado .cf-grifo { --grifo: color-mix(in srgb, var(--cor) 24%, transparent); animation: selecionar-claquete 0.88s 0.1s cubic-bezier(0.45, 0, 0.3, 1) forwards; }

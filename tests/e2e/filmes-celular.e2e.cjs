@@ -712,6 +712,8 @@ async function esperarPosicao(p, posicao, onde) {
 async function responderNoCard(p, pc, id, mudancas) {
   // o Bruno abre o "qual filme?" do Corvo no computador: no celular, a bolinha dele e o Corvo grifado com a rubrica
   await pc.locator('.cartao-filme[aria-label$="Qual filme?"]').locator('.cf-poster').click();
+  // o clique no card com a pergunta abre a ficha, com a pergunta e as opções no topo
+  assert.ok((await pc.locator('.balao-da-ficha .pergunta-do-filme .balao-opcoes button').count()) > 1, 'a ficha traz as opções da pergunta');
   // o card com a pergunta fica destacado inteiro (fundo tingido, contorno nos quatro lados), sem marca na quina
   const corvo = cardNa(p, 1);
   assert.equal(await corvo.getAttribute('data-estado'), 'pede');
@@ -734,6 +736,12 @@ async function responderNoCard(p, pc, id, mudancas) {
   await semRolagemDeLado(p, 'iPhone, as opções do card');
   await p.waitForTimeout(1500);
   await capturar(p, 'iphone-07-qual-filme');
+  // o toque no card abre a ficha, com a mesma pergunta no topo
+  await cardNa(p, 1).locator('.cc-titulo').tap();
+  assert.equal(await p.locator('.balao-da-ficha .pergunta-do-filme .balao-opcoes button').count(), 3, 'a ficha traz as três opções');
+  await capturar(p, 'ficha-com-pergunta-390');
+  await p.keyboard.press('Escape');
+  await p.locator('.balao-da-ficha').waitFor({ state: 'detached' });
 
   // tocar no candidato: a marca nova (✓) aparece no lugar, e a sequência anda sozinha para o Rivais
   await opcoes.first().tap();
@@ -782,7 +790,12 @@ async function responderNoCard(p, pc, id, mudancas) {
   assert.deepEqual(mudancas, [{ filme: 'recCorvo94' }, { ano: 2024 }, { titulo: 'FILME INEDITO FICTICIO DOIS' }]);
   previa = await previaNoServidor(p, id);
   assert.deepEqual(previa.paginas[1].filmes.map((f) => [f.titulo, f.conferencia.marca]), [['RIVAIS', 'ok'], ['FILME INEDITO FICTICIO DOIS', 'ok']]);
-  await pc.locator('.bolinha[aria-label^="Página 2 ·"]').click();
+  // a página 2, pela barra do pé (o topo não tem mais o indicador de páginas)
+  for (let passo = 0; passo < 20 && !/^Página 2/.test(await pc.locator('.barra-da-fileira-rotulo').textContent()); passo++) {
+    const antes = await pc.locator('.barra-da-fileira-rotulo').textContent();
+    await pc.locator('.barra-da-fileira .seta').last().click();
+    await pc.waitForFunction((t) => document.querySelector('.barra-da-fileira-rotulo')?.textContent !== t, antes, { timeout: 10000 });
+  }
   await pc.locator('.cartao-filme', { hasText: 'FILME INEDITO FICTICIO DOIS' }).waitFor({ timeout: 10000 });
   await alvosDe44(p, 'iPhone, depois de responder');
 }
@@ -996,6 +1009,12 @@ async function enviarNoAndroid(p, trello) {
   await capturar(p, 'android-11-resultado-do-envio');
   // o motivo também no card do filme
   assert.equal(await cardNa(p, 3).locator('.cc-explica').textContent(), 'O card não foi criado. Vai de novo no próximo Criar cards.');
+  // o toque no card com erro abre a ficha, com o aviso no topo
+  await cardNa(p, 3).locator('.cc-titulo').tap();
+  await p.locator('.balao-da-ficha .pergunta-do-filme', { hasText: 'O card não foi criado' }).waitFor();
+  await capturar(p, 'ficha-com-erro-390');
+  await p.keyboard.press('Escape');
+  await p.locator('.balao-da-ficha').waitFor({ state: 'detached' });
 
   // o próximo Enviar leva só o que deu erro; o Rivais continua com a pergunta
   await botaoEnviar(p).tap();

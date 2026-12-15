@@ -360,6 +360,12 @@ function FichaNoCelular({
         s ? (
           <FichaDoFilmeNaPrevia
             filme={s.filme}
+            pergunta={{
+              filme: s.filme,
+              soVe: soVeAPrevia(),
+              // o que sai da página leva a ficha junto
+              responder: (m) => mudar(s.numero, s.i, m).then(() => void ('sai' in m && fechar())),
+            }}
             sessoes={sessoesDaFicha(pagina, s.filme)}
             dataDoPdf={dataDoPdf(pagina, s.filme)}
             mudar={(m) => mudar(s.numero, s.i, m)}
@@ -485,6 +491,7 @@ function CardDoFilme({
 }) {
   const f = s.filme;
   const estado = estadoDoCard(f, s.pendente);
+  const podeCorrigir = !s.saiu && !soVeAPrevia() && corrigivel(f);
   const nota = anotacao(f) ?? notaDoRepetido(f)?.nota ?? notaDoSemCard(f)?.longa;
   const artes = f.conferencia?.artes;
   // uma resposta por vez: a opção tocada espera o servidor
@@ -506,10 +513,15 @@ function CardDoFilme({
   const link = f.conferencia?.marca === 'trello' ? f.conferencia.link : f.envio?.estado === 'enviado' ? f.envio.link : undefined;
   return (
     <article
-      className={`card-celular ${s.tarde ? 'tarde' : ''} ${s.saiu ? 'saiu' : ''} ${s.pendente ? 'pendente' : ''} ${estado?.pede ? 'pede' : ''} ${ali.length ? 'ocupado' : ''}`}
+      className={`card-celular ${podeCorrigir ? 'corrige' : ''} ${s.tarde ? 'tarde' : ''} ${s.saiu ? 'saiu' : ''} ${s.pendente ? 'pendente' : ''} ${estado?.pede ? 'pede' : ''} ${ali.length ? 'ocupado' : ''}`}
       aria-label={estado ? `${f.titulo || 'Sem título'}: ${estado.nome}` : undefined}
       title={estado?.pede ? (f.envio?.estado === 'erro' ? f.envio.erro || estado.nome : estado.nome) : undefined}
       data-estado={estado?.estado}
+      onClick={(e) => {
+        // o toque no que já faz alguma coisa (as opções, o link, os botões) não conta; o resto do card abre a ficha
+        if (!podeCorrigir || (e.target as Element).closest('button, a, input, [role="button"], [role="dialog"]')) return;
+        corrigir();
+      }}
       style={ali.length ? ({ '--cor': corDe(ali[0].email) } as React.CSSProperties) : undefined}
     >
       <div className="cc-corpo">
@@ -541,7 +553,7 @@ function CardDoFilme({
       {!s.saiu && pergunta === 'nao-achado' && (
         <p className="cc-explica">{explicaONaoAchado(f)}</p>
       )}
-      {!s.saiu && pergunta === 'sem-titulo' && <p className="cc-explica">Toque em Corrigir para escrever o título.</p>}
+      {!s.saiu && pergunta === 'sem-titulo' && <p className="cc-explica">Toque no card para escrever o título.</p>}
       {!s.saiu && pergunta === 'sem-data' && <p className="cc-explica">{EXPLICA_SEM_DATA}</p>}
       {!s.saiu && !pergunta && f.envio?.estado === 'erro' && (
         <p className="cc-explica" title={f.envio.erro}>

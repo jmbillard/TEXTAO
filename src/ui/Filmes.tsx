@@ -9,7 +9,6 @@ import {
   pode,
   porNaPagina,
   tirarFilme,
-  posterDoFilme,
   relerPagina,
   sairDaPrevia,
   type FilmeLido,
@@ -21,11 +20,10 @@ import {
   type PreviaNaLista,
 } from "../dados/armazenamento";
 import { corDe, iniciais, nomesCurtos, primeiroNome as primeiro } from "../dados/cores";
-import { estadoDaPagina } from "../filmes/andamento";
-import { CARD_NAO_CRIADO, criacaoDosCards, rodadasEmCurso } from "../filmes/criacaoDosCards";
+import { criacaoDosCards, rodadasEmCurso } from "../filmes/criacaoDosCards";
 import { ehSessaoDaTarde, montarFileiras, podeSubir, type ItemDaFileira } from "../filmes/fileiras";
 import { faixasDoVeu, fileirasDaPrevia, ladoDaPagina, posicaoNasFileiras, rolagemMinima, trechoDaFileira, type FileiraDaPrevia, type Lado } from "../filmes/fileiraDaVez";
-import { EXPLICA_SEM_DATA, explicaONaoAchado, opcoesDaPergunta, sessaoDoCartao } from "../filmes/perguntas";
+import { sessaoDoCartao } from "../filmes/perguntas";
 import { useTelaDeCelular } from "./faixa";
 import { EntradaDoCelular } from "./FilmesCelular";
 import { SequenciaDeFilmes } from "./SequenciaDeFilmes";
@@ -37,7 +35,7 @@ import { BalaoDeEscolha } from "./BalaoDeEscolha";
 import { montarSequencia } from "../filmes/sequencia";
 import { Icone } from "./icones";
 import { LinkQuebrado } from "./LinkQuebrado";
-import { AvisoDeSoltar, BolinhaDeEstado, BotaoDeIncluir, ConviteCompacto, Duvida, Marca, Riscado } from "./pecas";
+import { AvisoDeSoltar, BotaoDeIncluir, ConviteCompacto, Duvida, Marca, Riscado } from "./pecas";
 import { AgendaDeFilmes } from "./AgendaDeFilmes";
 import { useDeslize, Vagas } from "./vagas";
 import { SUAVE } from "./cena";
@@ -138,9 +136,6 @@ export const notaDoSemCard = (f: FilmeLido) =>
     ? { nota: "sem card", longa: "sem card · nada a produzir", motivo: "Nada a produzir: os títulos da semana já estão no acervo. A exibição foi gravada, e não precisou de card" }
     : null;
 
-/** O card abre o balão: a pergunta do ! ou o motivo do erro no envio. */
-const temBalao = (f?: FilmeLido) =>
-  !!f?.conferencia?.pergunta || f?.envio?.estado === "erro";
 
 export function Filmes({ aberta, abrir, voltar, avisar, topo }: Props) {
   // no celular (até 600px), a entrada é a das prévias empilhadas com o "Subir prévia" (#80), e a prévia aberta é a
@@ -747,41 +742,6 @@ function PreviaAberta({
             }
           />
         )}
-        <nav className="previa-paginas" aria-label="Páginas da prévia">
-          <button
-            className="seta"
-            disabled={pag === 0}
-            onClick={() => setPag(pag - 1)}
-            aria-label="Página anterior"
-          >
-            ‹
-          </button>
-          {previa.paginas.map((g, i) => {
-            // a bolinha diz o estado da página (V9): erro, lendo, pede atenção, enviada
-            const e = estadoDaPagina(g);
-            return (
-              <button
-                key={g.numero}
-                className="bolinha"
-                data-estado={e.estado}
-                aria-current={i === pag ? "page" : undefined}
-                onClick={() => setPag(i)}
-                title={`Página ${g.util} · ${e.texto}`}
-                aria-label={`Página ${g.util} · ${e.texto}`}
-              >
-                <BolinhaDeEstado estado={e.estado} tam="ficha" />
-              </button>
-            );
-          })}
-          <button
-            className="seta"
-            disabled={pag >= previa.paginas.length - 1}
-            onClick={() => setPag(pag + 1)}
-            aria-label="Próxima página"
-          >
-            ›
-          </button>
-        </nav>
         <Presentes pessoas={pessoas} texto />
         {preparo && <AvisoDoPreparo preparo={preparo} preparar={() => void preparar()} />}
         {p.estado === "lida" && (
@@ -927,7 +887,7 @@ function Pagina({
   completar: (poster: number, ancora: DOMRect, evitar: DOMRect) => void;
   /** quem mais está na prévia, com o card em que mexe */
   outros: PessoaNaPrevia[];
-  /** o card em que esta pessoa está mexendo (a ficha ou o balão aberto, ou o arrasto) */
+  /** o card em que esta pessoa está mexendo (a ficha aberta, ou o arrasto) */
   mexer: (card: CardDaPrevia | null) => void;
   reler: () => void;
   /** as várias páginas com erro, para ler todas de novo num clique (V9) */
@@ -944,11 +904,9 @@ function Pagina({
   const disposicao = [...f.cima, ...f.baixo].map((it) => (it.tipo === "filme" ? `${idDoCartao(it.filme!, it.i)}@${it.x.toFixed(4)}` : `${it.tipo}${it.i}`)).join(" ");
   useDeslize(fileiras, ".cartao-filme[data-card]", disposicao, true);
   useCartaoQueEntra(fileiras);
-  // o card com o balão do ! aberto (o índice do filme na página)
-  const [aberto, setAberto] = useState<number | null>(null);
   // o filme da Sessão da Tarde sendo arrastado para a vaga dele em cima
   const [arrastando, setArrastando] = useState<number | null>(null);
-  // a ficha do filme (V3): o clique no cartão abre, num balão ao lado da faixa do filme, os campos que vão para o card
+  // a ficha do filme (V3): o clique no cartão abre, num balão ao lado da faixa do filme, os campos que vão para o card e, no topo, a pergunta dele, quando tem
   const [ficha, setFicha] = useState<{ i: number; ancora: DOMRect; evitar: DOMRect } | null>(null);
   const comFicha = ficha && p.filmes[ficha.i] && corrigivel(p.filmes[ficha.i]) ? ficha : null;
   // o clique que fechou a ficha (fora do balão) não a abre de novo no mesmo cartão
@@ -977,22 +935,25 @@ function Pagina({
   const abrirFicha = (i: number, cartao: Element) => {
     if (soVeAPrevia() || !corrigivel(p.filmes[i])) return;
     if (fechouEm.current.i === i && performance.now() - fechouEm.current.em < 300) return;
-    setAberto(null);
     setFicha({ i, ancora: cartao.getBoundingClientRect(), evitar: faixaDoFilme(cartao, p.filmes[i].poster) });
   };
-  const mexendo = aberto ?? comFicha?.i ?? arrastando;
+  const mexendo = comFicha?.i ?? arrastando;
   useEffect(
     () => mexer(mexendo === null ? null : { numero: p.numero, i: mexendo }),
     [mexer, mexendo, p.numero],
   );
   const subir = (i: number) => {
     setArrastando(null);
-    if (podeSubir(p, i)) void mudar(i, { subir: true }).then(() => setAberto(i));
+    // o filme que subiu abre a ficha, com a pergunta dele ("qual sessão?")
+    const poster = p.filmes[i].poster;
+    if (podeSubir(p, i))
+      void mudar(i, { subir: true }).then(() =>
+        requestAnimationFrame(() => {
+          const cartao = fileiras.current?.querySelector(`[data-card="p${poster}"]`);
+          if (cartao) abrirFicha(i, cartao);
+        }),
+      );
   };
-  const balao = aberto !== null && temBalao(p.filmes[aberto]);
-  useEffect(() => {
-    if (aberto !== null && !balao) setAberto(null);
-  }, [aberto, balao]);
   // os cards da fileira ficam na mesma célula da grade (a fileira cresce até o mais alto), cada um na coluna do pôster
   const pos = (x: number) => ({
     marginLeft: `${x * 100}%`,
@@ -1073,7 +1034,6 @@ function Pagina({
         Abrir o card
       </a>
     );
-    const alternarBalao = (i: number) => (setFicha(null), setAberto(aberto === i ? null : i));
     // a linha da data (o ano vai no título; desce para cá quando o título é cortado)
     const linha = (
       <span className="cf-linha">
@@ -1085,12 +1045,11 @@ function Pagina({
       <div
         key={idDoCartao(filme, it.i)}
         data-card={idDoCartao(filme, it.i)}
-        className={`cartao-filme ${baixo ? "baixo" : ""} ${nota ? "atencao" : ""} ${filme.envio?.estado === "enviado" && !nota ? "enviado" : ""} ${repetido ? "filme-repetido" : ""} ${sobe ? "sobe" : ""} ${arrastando === it.i ? "arrastando" : ""} ${destaque === filme.poster && filme.poster !== null ? "destaque" : ""} ${aberto === it.i || comFicha?.i === it.i ? "aberto" : ""} ${ali.length ? "ocupado" : ""} ${corrige ? "corrige" : ""} ${estado?.pede ? "pede" : ""} ${temBalao(filme) ? "com-pergunta" : ""}`}
+        className={`cartao-filme ${baixo ? "baixo" : ""} ${nota ? "atencao" : ""} ${filme.envio?.estado === "enviado" && !nota ? "enviado" : ""} ${repetido ? "filme-repetido" : ""} ${sobe ? "sobe" : ""} ${arrastando === it.i ? "arrastando" : ""} ${destaque === filme.poster && filme.poster !== null ? "destaque" : ""} ${comFicha?.i === it.i ? "aberto" : ""} ${ali.length ? "ocupado" : ""} ${corrige ? "corrige" : ""} ${estado?.pede ? "pede" : ""}`}
         role="group"
         aria-label={estado ? `${filme.titulo || "Sem título"}: ${estado.nome}` : undefined}
         title={estado?.pede ? (filme.envio?.estado === "erro" ? filme.envio.erro || estado.nome : estado.nome) : undefined}
         data-estado={estado?.estado}
-        tabIndex={temBalao(filme) && !soVeAPrevia() ? 0 : undefined}
         style={
           ali.length
             ? ({ ...pos(it.x), "--cor": corDe(ali[0].email) } as React.CSSProperties)
@@ -1099,17 +1058,9 @@ function Pagina({
         onMouseEnter={() => destacar(filme.poster)}
         onMouseLeave={() => destacar(null)}
         onClick={(e) => {
-          // o clique no que já faz alguma coisa (o lápis, o link, o balão) não conta
-          if ((e.target as Element).closest("button, a, input, [role='button'], [role='dialog']")) return;
-          // o card com pergunta abre o balão dela; sem pergunta, abre a ficha
-          if (temBalao(filme)) return alternarBalao(it.i);
-          if (corrige) abrirFicha(it.i, e.currentTarget);
-        }}
-        onKeyDown={(e) => {
-          if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget && temBalao(filme)) {
-            e.preventDefault();
-            alternarBalao(it.i);
-          }
+          // o clique no que já faz alguma coisa (o lápis, o link) não conta; o resto do card abre a ficha, com ou sem pergunta
+          if (!corrige || (e.target as Element).closest("button, a, input, [role='button'], [role='dialog']")) return;
+          abrirFicha(it.i, e.currentTarget);
         }}
         draggable={sobe}
         onDragStart={
@@ -1117,7 +1068,6 @@ function Pagina({
             ? (e) => {
                 e.dataTransfer.setData("text/plain", String(it.i));
                 e.dataTransfer.effectAllowed = "move";
-                setAberto(null);
                 setArrastando(it.i);
               }
             : undefined
@@ -1152,13 +1102,6 @@ function Pagina({
           >
             <Icone nome="lapis" tam={13} />
           </button>
-        )}
-        {aberto === it.i && temBalao(filme) && (
-          <Balao
-            filme={filme}
-            fechar={() => setAberto(null)}
-            mudar={(m) => mudar(it.i, m)}
-          />
         )}
       </div>
     );
@@ -1218,6 +1161,12 @@ function Pagina({
           antes={
             <FichaDoFilmeNaPrevia
               filme={filmeDaFicha}
+              pergunta={{
+                filme: filmeDaFicha,
+                soVe: soVeAPrevia(),
+                // o que sai da página leva a ficha junto (a posição dele passa a ser de outro filme)
+                responder: (m) => mudar(comFicha.i, m).then(() => void ("sai" in m && fecharFicha())),
+              }}
               sessoes={sessoesDaFicha(p, filmeDaFicha)}
               dataDoPdf={dataDoPdf(p, filmeDaFicha)}
               mudar={(m: MudancaNaFicha) => mudar(comFicha.i, m)}
@@ -1380,99 +1329,4 @@ export function estadoDoCard(f: FilmeLido, pendente?: boolean): { nome: string; 
     return { nome, estado: "pede", pede: true };
   }
   return { nome: "Pronto", estado: "pronto", pede: false };
-}
-
-/** O balão do !: "qual filme?" (os candidatos lado a lado e "outro filme (novo)"), "ano diferente" (os dois anos),
-    "qual sessão?" (o filme que subiu da Sessão da Tarde ou cuja sessão a leitura não reconheceu: a sessão da coluna
-    dele primeiro, depois as outras da página)
-    ou "não achado" (a leitura nova não achou o filme corrigido ou enviado: ele fica ou sai).
-    As teclas 1, 2, 3… escolhem; Esc fecha. A escolha grava na hora. */
-function Balao({
-  filme,
-  fechar,
-  mudar,
-}: {
-  filme: FilmeLido;
-  fechar: () => void;
-  mudar: (m: MudancaNoFilme) => Promise<void>;
-}) {
-  const c = filme.conferencia!;
-  // o motivo do erro no envio (o filme vai de novo no próximo Enviar) ou o título que falta: nada para escolher
-  const nota =
-    filme.envio?.estado === "erro" && !c.pergunta
-      ? { titulo: "não foi", texto: CARD_NAO_CRIADO, detalhe: filme.envio.erro }
-      : c.pergunta === "sem-titulo"
-        ? { titulo: "sem título", texto: "clique no título para escrever" }
-        : c.pergunta === "sem-data"
-          ? { titulo: "sem data", texto: EXPLICA_SEM_DATA }
-          : null;
-  // as mesmas opções do card do celular; o pôster é o do filme do banco ("" no "outro filme (novo)")
-  const opcoes = opcoesDaPergunta(filme).map((o) => ({
-    ...o,
-    poster: o.poster === undefined ? undefined : o.poster ? posterDoFilme(o.poster) : "",
-  }));
-  const escolher = useRef<(k: number) => void>(() => {});
-  const soVe = soVeAPrevia();
-  escolher.current = (k) => {
-    const m = soVe ? undefined : opcoes[k]?.m;
-    // o que sai da página leva o balão junto (a posição dele passa a ser de outro filme)
-    if (m) void mudar(m).then(() => void ("sai" in m && fechar()));
-  };
-  useEffect(() => {
-    const tecla = (e: KeyboardEvent) => {
-      const alvo = e.target as HTMLElement;
-      if (alvo?.tagName === "INPUT" || alvo?.isContentEditable) return;
-      if (e.key === "Escape") return fechar();
-      const k = Number(e.key);
-      if (Number.isInteger(k) && k >= 1 && k <= 9) {
-        e.preventDefault();
-        escolher.current(k - 1);
-      }
-    };
-    window.addEventListener("keydown", tecla);
-    return () => window.removeEventListener("keydown", tecla);
-  }, [fechar]);
-  if (nota)
-    return (
-      <div className="balao-filme nota" role="dialog">
-        <b>{nota.titulo}</b>
-        <p title={"detalhe" in nota ? nota.detalhe : undefined}>{nota.texto}</p>
-      </div>
-    );
-  return (
-    <div className={`balao-filme ${c.pergunta}`} role="dialog">
-      <b>
-        {c.pergunta === "qual-filme"
-          ? "qual filme?"
-          : c.pergunta === "sessao"
-            ? "qual sessão?"
-            : c.pergunta === "nao-achado"
-              ? "não achado"
-              : "ano diferente"}
-      </b>
-      {c.pergunta === "nao-achado" && (
-        <p>{explicaONaoAchado(filme)}</p>
-      )}
-      <div className="balao-opcoes">
-        {opcoes.map((o, k) => (
-          <button key={k} onClick={() => escolher.current(k)} disabled={!!soVe} title={soVe}>
-            <i>{k + 1}</i>
-            {o.poster !== undefined &&
-              (o.poster ? (
-                <img
-                  src={o.poster}
-                  alt=""
-                  onError={(e) => e.currentTarget.classList.add("sem")}
-                />
-              ) : (
-                <span className="sem" />
-              ))}
-            <span>{o.rotulo}</span>
-            {o.ano !== undefined && <small>{o.ano ?? "—"}</small>}
-            {o.nota && <small>({o.nota})</small>}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
 }

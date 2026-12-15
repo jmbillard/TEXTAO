@@ -21,8 +21,7 @@ cada item pelas capturas.
     eram peças diferentes. Os textos chegaram a virar uma opção do `ResumoDoEnvio`, mas só a prévia de filmes usa o
     resumo, e a opção saiu: os textos moram na peça.)
   - O título do card do filme (`Titulo`) deixa de ser editável em toda a prévia.
-  - As bolinhas das páginas da prévia mudam na própria peça: a da página atual fica grande, as outras pequenas, e
-    nenhuma tem anel em volta.
+  - As bolinhas das páginas do topo saíram (15/12/2026): a barra da fileira, no pé, é o indicador de páginas.
   - Peça nova: a barra da fileira (`BarraDaFileira`), com anterior, contador e próxima, fixa no pé da tela.
   - O card da vaga do pôster é uma variação do card do filme (`cartao-filme`), para o pôster que ficou sem filme.
   - F8, resolvido com a alternativa A do protótipo `card-do-filme-pdf` (aprovada em 15/12/2026): o card do filme segue
@@ -32,8 +31,9 @@ cada item pelas capturas.
 ## Topo
 
 - [x] A barra do topo é a do app (os caminhos, Filmes com o rabisco, o perfil). A prévia aberta não tem lupa.
-- [x] O cabeçalho traz o título da prévia, "+ filme", as bolinhas das páginas, "Ler de novo" e "Criar cards".
-- [x] A bolinha da página atual é grande e as outras são pequenas, sem anel. A troca anima.
+- [x] O cabeçalho traz o título da prévia, "+ filme", "Ler de novo" e "Criar cards". Sem o indicador de páginas
+  (as setas ‹ › com as bolinhas), decidido em 15/12/2026: "já temos um em baixo, fixado no rodapé". A barra da fileira
+  (Anterior · Próxima) leva a todas as páginas, e as setas do teclado também trocam de página. A troca de página anima.
 
 ## Página do PDF
 
@@ -85,8 +85,12 @@ roteiros.
   sem data, sem sessão, repetido que pede escolha, "O card não foi criado…") fica destacado inteiro: fundo tingido na
   cor de aviso e o contorno todo nessa cor, nunca só uma borda. O texto do problema continua no card, e o nome do
   estado vai no `aria-label` do card (e no `title`, quando há problema).
-- [x] O clique no card com pergunta abre o balão dela; no card sem pergunta, abre a ficha. O lápis abre a ficha em
-  qualquer card.
+- [x] Decidido em 15/12/2026 ("Clique abre a ficha"): o clique em qualquer card, com ou sem pergunta ou erro, abre a
+  ficha do filme, no computador e no celular; o lápis continua abrindo a ficha. O balão da pergunta saiu. A pergunta
+  (qual filme?, ano diferente, qual sessão?, não achado) ou o aviso (sem título, sem data, o card não foi criado) aparece
+  dentro da ficha, no topo, com as mesmas opções de resposta (a `PerguntaDoFilme`; as teclas 1, 2, 3… escolhem). Toda
+  pergunta que o balão resolvia se resolve na ficha; quem acaba de subir da Sessão da Tarde abre a ficha com a pergunta.
+  O card de um filme que já foi criado segue sem abrir a ficha.
 - [x] O card que já tem card criado mostra o "Abrir o card" em texto, sem bolinha: no alto do pôster, no computador; embaixo,
   no celular.
 - [x] Os números dos pôsteres na página do PDF não levam bolinha na quina; o pôster com problema segue com o contorno

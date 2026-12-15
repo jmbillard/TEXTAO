@@ -711,6 +711,17 @@ export const VITRINE: Record<string, NaVitrine> = {
           <FichaDoFilmeNaPrevia filme={{ titulo: 'O FAROL DO NORTE', sessao: 'CINE NOITE', data: '04/01/2027', ano: 2023, inedito: true }} sessoes={['CINE NOITE', 'SESSÃO DE SÁBADO', 'SESSÃO DA TARDE']} mudar={async () => {}} tirar={nada} />
         </div>
       )),
+      v('com a pergunta no topo', () => {
+        const filme: FilmeLido = {
+          titulo: 'O FAROL DO NORTE', ano: 2023, sessao: 'CINE NOITE', data: '04/01/2027', inedito: false, poster: null,
+          conferencia: { marca: 'atencao', pergunta: 'ano-diferente', anos: [2022, 2023], filme: null, novo: false, ano: null, artes: { novas: [], existentes: [] } },
+        };
+        return (
+          <div className="cfg-escolher" style={{ position: 'relative', width: 420 }}>
+            <FichaDoFilmeNaPrevia filme={filme} pergunta={{ filme, responder: async () => {} }} sessoes={['CINE NOITE', 'SESSÃO DE SÁBADO']} mudar={async () => {}} tirar={nada} />
+          </div>
+        );
+      }),
       v('o filme novo', () => (
         <div className="cfg-escolher" style={{ position: 'relative', width: 420 }}>
           <FichaDoFilmeNaPrevia sessoes={['CINE NOITE', 'SESSÃO DE SÁBADO']} por={async () => {}} />

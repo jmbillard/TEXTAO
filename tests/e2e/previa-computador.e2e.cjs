@@ -163,6 +163,18 @@ async function conferirOCartao(p, largura) {
 /** A barra da fileira: o "Próxima ›" e o "‹ Anterior". */
 const proximaFileira = (p) => p.locator('.barra-da-fileira .seta').last().click();
 const fileiraAnterior = (p) => p.locator('.barra-da-fileira .seta').first().click();
+// a página à vista, pelo rótulo da barra da fileira ("Página 2 · em cima")
+const paginaDaBarra = async (p) => Number(/^Página (\d+)/.exec(await p.locator('.barra-da-fileira-rotulo').textContent())?.[1]);
+// pula para a página n só com a barra do pé: Próxima ou Anterior até a página chegar (o rótulo diz qual)
+async function irParaPagina(p, n) {
+  for (let passo = 0; passo < 40 && (await paginaDaBarra(p)) !== n; passo++) {
+    const antes = await p.locator('.barra-da-fileira-rotulo').textContent();
+    const vai = (await paginaDaBarra(p)) < n ? proximaFileira : fileiraAnterior;
+    await vai(p);
+    await p.waitForFunction((t) => document.querySelector('.barra-da-fileira-rotulo')?.textContent !== t, antes, { timeout: 10000 });
+  }
+  assert.equal(await paginaDaBarra(p), n, `a barra chegou à página ${n}`);
+}
 /** A data do card (sem o ano, que só aparece na linha quando o título é cortado). */
 const DATA = '.cf-linha > span:not(.cf-ano)';
 
@@ -210,8 +222,8 @@ async function fileiraPorFileira(p) {
   assert.ok(resumo.y >= 0 && resumo.y + resumo.height <= 900, `o resumo abre à vista: ${JSON.stringify(resumo)}`);
   await p.keyboard.press('Escape');
   await p.locator('.balao-do-envio').waitFor({ state: 'detached' });
-  // de volta à primeira página, pela bolinha dela
-  await p.locator('.previa-paginas .bolinha').first().click();
+  // de volta à primeira página, pela barra do pé
+  await irParaPagina(p, 1);
   await p.locator('.fileira.cima .cartao-filme', { hasText: 'TITANIC' }).waitFor();
 }
 
@@ -398,6 +410,11 @@ async function criarAosPoucos(p, trello) {
   assert.equal(await tela.count(), 0);
   await p.evaluate(() => window.scrollTo(0, 0));
   await capturarNasDuas(p, 'previa-depois-da-criacao');
+  // o card que deu erro: o clique abre a ficha, com o aviso no topo
+  await p.locator('.fileira.cima .cartao-filme[data-estado="erro"]').first().locator('.cf-titulo').click();
+  await p.locator('.balao-da-ficha .pergunta-do-filme', { hasText: 'O card não foi criado' }).waitFor();
+  await capturar(p, 'ficha-com-erro-1440');
+  await p.keyboard.press('Escape');
 }
 
 /** A captura em 1440 e em 390 (no celular, a mesma tela numa coluna), no claro e no escuro. */
@@ -448,6 +465,9 @@ async function principal() {
     await p.locator('.fileira.cima .cartao-filme').first().waitFor({ timeout: 30000 });
     await p.waitForFunction(() => document.querySelectorAll('.fileira.cima .cartao-filme[data-estado]').length === 8, null, { timeout: 30000 });
 
+    await capturarNasDuas(p, 'topo');
+    await p.setViewportSize({ width: 1440, height: 900 });
+    await p.locator('.fileira.cima .cartao-filme[data-estado]').first().waitFor();
     // V1: a data AAAA-MM-DD da leitura aparece como DD/MM
     const datas = await p.locator(`.fileira.cima .cartao-filme:not(.vaga-do-poster) ${DATA}`).allTextContents();
     assert.deepEqual(datas, ['01/01', '02/01', '03/01', '04/01', '05/01', '08/01', '09/01', '09/01']);
@@ -468,6 +488,12 @@ async function principal() {
     const titanic = p.locator('.fileira.cima .cartao-filme', { hasText: 'TITANIC' });
     assert.equal(await titanic.locator('.cf-sessao [aria-label="Sem sessão"]').count(), 1, 'TITANIC fica sem sessão');
     assert.match(await titanic.getAttribute('aria-label'), /Qual sessão\?$/, 'TITANIC pede a sessão');
+    // o clique no card com pergunta abre a ficha, com as opções no topo (as mesmas do balão de antes)
+    await titanic.locator('.cf-titulo').click();
+    assert.ok((await p.locator('.balao-da-ficha .pergunta-do-filme .balao-opcoes button').count()) > 0, 'a ficha traz as opções da pergunta');
+    await capturar(p, 'ficha-com-pergunta-1440');
+    await p.keyboard.press('Escape');
+    await p.locator('.balao-da-ficha').waitFor({ state: 'detached' });
     await conferirDestaque(titanic, true);
     assert.equal(await p.locator('.fileira.cima .cf-sessao', { hasText: '---' }).count(), 0);
     // V5: o segundo Kong fica marcado como repetido
@@ -489,7 +515,9 @@ async function principal() {
     assert.match(await deBaixo.nth(2).getAttribute('aria-label'), /Sem data$/, 'o sem data pede atenção');
     await conferirDestaque(deBaixo.nth(2), true);
     await deBaixo.nth(2).locator('.cf-titulo').click();
-    await p.locator('.balao-filme', { hasText: 'fica de fora quando criar os cards' }).waitFor();
+    // o clique no card com problema abre a ficha, com o aviso no topo
+    await p.locator('.balao-da-ficha .pergunta-do-filme', { hasText: 'fica de fora quando criar os cards' }).waitFor();
+    await capturar(p, 'ficha-com-aviso-1440');
     await p.keyboard.press('Escape');
     await fileiraAnterior(p);
 
@@ -501,15 +529,12 @@ async function principal() {
     assert.match(await semCard.locator('.cf-nota.neutra').getAttribute('data-dica'), /Nada a produzir/);
     assert.equal(await semCard.locator('.bolinha-estado.card').count(), 0);
 
-    // V9: a bolinha de cada página diz o estado dela (a primeira pede atenção pelo TITANIC; a segunda, só lida)
-    const estadosDasPaginas = () => p.locator('.previa-paginas .bolinha').evaluateAll((b) => b.map((x) => `${x.dataset.estado}:${x.querySelector('.bolinha-estado')?.dataset.estado}`));
-    await p.waitForFunction(() => [...document.querySelectorAll('.previa-paginas .bolinha')].every((b) => b.dataset.estado !== 'salvando'), null, { timeout: 30000 });
-    assert.deepEqual(await estadosDasPaginas(), ['falta:falta', 'entrada:entrada']);
-    assert.deepEqual(await p.locator('.previa-paginas .bolinha').evaluateAll((b) => b.map((x) => x.getAttribute('aria-label'))), ['Página 1 · pede atenção', 'Página 2 · lida']);
+    // sem o indicador de páginas no topo: a barra da fileira, no pé, é o único
+    assert.equal(await p.locator('.previa-paginas, .previa-cab .bolinha').count(), 0, 'o topo não tem o indicador de páginas');
 
     await fileiraPorFileira(p);
 
-    // V21: trocar de página (pelas bolinhas, pelas setas ou pelo teclado) passa pela transição da página
+    // V21: trocar de página (pela barra do pé ou pelo teclado) passa pela transição da página
     await p.evaluate(() => {
       window.__trocas = 0;
       const original = document.startViewTransition?.bind(document);
@@ -518,7 +543,7 @@ async function principal() {
         return original ? original(f) : f();
       };
     });
-    await p.getByRole('button', { name: 'Próxima página' }).click();
+    await irParaPagina(p, 2);
     await p.locator('.fileira.cima .cartao-filme', { hasText: 'FILME DA SEGUNDA PAGINA' }).waitFor({ timeout: 30000 });
     await p.keyboard.press('ArrowLeft');
     await p.locator('.fileira.cima .cartao-filme', { hasText: 'TITANIC' }).waitFor();
@@ -534,7 +559,7 @@ async function principal() {
 
     // o Criar cards: um card por filme pronto; o "---" e o repetido não vão
     // V10: o Criar cards mostra antes o resumo: quantos cards nascem e o que fica de fora; o toque leva ao filme
-    await p.getByRole('button', { name: 'Próxima página' }).click();
+    await irParaPagina(p, 2);
     await p.locator('.fileira.cima .cartao-filme', { hasText: 'FILME DA SEGUNDA PAGINA' }).waitFor({ timeout: 30000 });
     await p.locator('.enviar-previa').click();
     const balao = p.locator('.balao-do-envio');
@@ -562,9 +587,6 @@ async function principal() {
       ['PANTERA NEGRA 2: WAKANDA PARA SEMPRE (2022) INÉDITO', 'RYE LANE: UM AMOR INESPERADO (2023) INÉDITO', 'MISSAO IMPOSSIVEL: ACERTO DE CONTAS (2023) INÉDITO', 'GUARDIOES DA GALAXIA VOL. 3 (2023)', 'KONG - A ILHA DA CAVEIRA (2017)', 'FILME DA SEGUNDA PAGINA (2020)'],
     );
     assert.ok(nomes.every((n) => !n.startsWith('---')), 'nenhum card com "---"');
-    // V9: a segunda página foi toda para o Trello; a primeira ainda pede atenção
-    await p.waitForFunction(() => document.querySelectorAll('.previa-paginas .bolinha[data-estado="ok"]').length === 1, null, { timeout: 30000 });
-    assert.deepEqual(await estadosDasPaginas(), ['falta:falta', 'ok:ok']);
     // V19: o enviado não abre a ficha (o card já nasceu)
     const enviado = p.locator('.fileira.cima .cartao-filme', { hasText: 'GUARDIOES' });
     await enviado.locator('.cf-titulo').click();
@@ -606,10 +628,7 @@ async function principal() {
     await titulo.click();
     await b.waitForTimeout(200);
     assert.equal(await b.locator('.balao-da-ficha').count(), 0, 'sem a permissão, o card não abre a ficha');
-    // o clique no card com pergunta abriu o balão dela
-    const opcoes = b.locator('.balao-filme .balao-opcoes button');
-    assert.ok((await opcoes.count()) > 0, 'o balão mostra a pergunta');
-    for (const o of await opcoes.all()) assert.ok(await o.isDisabled(), 'sem a permissão, a escolha fica desligada');
+    assert.equal(await b.locator('.pergunta-do-filme').count(), 0, 'sem a permissão, nenhuma pergunta aberta');
     await capturar(b, 'previa-so-ver');
     assert.deepEqual(erros, [], 'erros na página');
     await so.close();
