@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
-import { criarFilmes } from '../servidor/filmes.mjs';
+import { cabecalhosDasColunas, colunasDosPosteres, criarFilmes } from '../servidor/filmes.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { criarTrello } from '../servidor/trello.mjs';
 import referencia from './fixtures/cards-de-filme.json';
@@ -181,7 +181,8 @@ describe('aba Filmes: a leitura das páginas', () => {
       { titulo: 'DESPEDIDA EM GRANDE ESTILO', ano: 2017, sessao: 'SUPERCINE', data: '05/12/2026', inedito: true, poster: 0 },
       { titulo: 'CIDADE PERDIDA', ano: 2022, sessao: 'SESSÃO DA TARDE', data: '06/12/2026', inedito: false, poster: 1 },
     ]);
-    expect(pag.posteres).toEqual([{ caixa: caixa(100, 100) }, { caixa: caixa(250, 100) }]);
+    // a coluna de cada pôster vai até a legenda (o título logo abaixo dele)
+    expect(pag.posteres).toEqual([{ caixa: caixa(100, 100), coluna: { ...caixa(100, 100), height: 172 } }, { caixa: caixa(250, 100), coluna: { ...caixa(250, 100), height: 172 } }]);
     expect(pag.tamanho).toEqual({ width: 1000, height: 600 });
     // as imagens ficam no servidor, para qualquer pessoa abrir depois
     expect(await (await api(`/api/filmes/previas/${id}/paginas/2/imagem`)).text()).toBe('jpg-pagina');
@@ -986,6 +987,56 @@ describe('aba Filmes: a ficha do filme na prévia (V3 e V4)', () => {
     const filmes = await abrir();
     expect(filmes.map((f: { titulo: string }) => f.titulo)).toEqual(['KONG', 'RIVAIS', 'Luca']);
     expect(filmes[2].naoAchado).toBeUndefined();
+  });
+
+  it('o card do pôster sem filme acrescenta o filme já no pôster dele; o pôster de outro filme não serve', async () => {
+    const lidos = [
+      { titulo: 'KONG', ano_de_producao: 2017, data: '2026-12-04', sessao: 'TELA QUENTE' },
+      { titulo: 'RIVAIS', ano_de_producao: 2024, data: '2026-12-05' },
+    ];
+    // três pôsteres na página, e a leitura só achou dois filmes: o do meio ficou sem filme
+    const { api, id, abrir, reler } = await conferir(lidos, {}, ['KONG', 'SEM LEITURA', 'RIVAIS']);
+    expect((await abrir()).map((f: { poster: number | null }) => f.poster)).toEqual([0, 2]);
+    expect((await acrescentar(api, id, { filme: { titulo: 'LUCA', sessao: 'SUPERCINE', data: '06/12' }, poster: 0 })).status).toBe(400);
+    expect((await acrescentar(api, id, { filme: { titulo: 'LUCA', sessao: 'SUPERCINE', data: '06/12' }, poster: 7 })).status).toBe(400);
+    const r = await acrescentar(api, id, { filme: { titulo: 'LUCA', sessao: 'SUPERCINE', data: '06/12' }, poster: 1 });
+    expect(r.status).toBe(200);
+    expect((await r.json()).filme).toMatchObject({ titulo: 'LUCA', poster: 1 });
+    await reler(lidos);
+    expect((await abrir()).map((f: { titulo: string; poster: number | null }) => [f.titulo, f.poster])).toEqual([['KONG', 0], ['LUCA', 1], ['RIVAIS', 2]]);
+  });
+
+  it('cada pôster vem com a coluna dele: a data e a sessão acima, o pôster e a legenda embaixo', () => {
+    const posteres = [{ caixa: { x: 100, y: 100, width: 100, height: 150 } }, { caixa: { x: 300, y: 100, width: 100, height: 150 } }];
+    const linha = (str: string, x: number, top: number, width = 80) => ({ str, x, top, width, height: 10 });
+    const textos = [
+      linha('JANEIRO | SEMANA 09/01 A 15/01', 60, 30, 400),
+      linha('09/01', 120, 50),
+      linha('SESSÃO DE SÁBADO', 105, 70, 90),
+      linha('SHREK', 105, 255),
+      linha('ÚLTIMA EXIBIÇÃO: 10/02/2025', 100, 270, 110),
+      // a coluna do lado, sem a data acima: começa no pôster
+      linha('O OUTRO', 310, 258),
+    ];
+    expect(colunasDosPosteres(posteres, textos)).toEqual([
+      { x: 100, y: 50, width: 110, height: 230 },
+      { x: 300, y: 100, width: 100, height: 168 },
+    ]);
+  });
+
+  it('o cabeçalho da coluna de cada pôster: a data e a sessão escritas acima; na fileira de baixo, a Sessão da Tarde', () => {
+    const linha = (str: string, x: number, top: number) => ({ str, x, top, width: 80, height: 10 });
+    const pagina = {
+      posteres: [{ caixa: { x: 100, y: 100, width: 100, height: 150 } }, { caixa: { x: 300, y: 100, width: 100, height: 150 } }, { caixa: { x: 100, y: 400, width: 100, height: 150 } }],
+      textos: [linha('09/01', 110, 40), linha('SUPERCINE', 110, 60), linha('10/01', 310, 60), linha('11/01', 110, 360)],
+      sessoes: ['SUPERCINE', 'SESSÃO DA TARDE'],
+      filmes: [{ titulo: 'KONG', sessao: 'SUPERCINE', data: '09/01/2027' }],
+    };
+    expect(cabecalhosDasColunas(pagina)).toEqual([
+      { data: '09/01/2027', sessao: 'SUPERCINE' },
+      { data: '10/01/2027' },
+      { data: '11/01/2027', sessao: 'SESSÃO DA TARDE' },
+    ]);
   });
 });
 

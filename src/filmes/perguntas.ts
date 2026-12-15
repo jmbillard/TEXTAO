@@ -46,4 +46,4 @@ export const explicaONaoAchado = (f: FilmeLido): string =>
     : 'A leitura nova não achou este filme na página. Ele fica ou sai?';
 
 /** O texto do "sem data" (V15): sem a data o filme não vai no Enviar, e a correção é ler a página de novo. */
-export const EXPLICA_SEM_DATA = 'A prévia não traz a data deste filme, e sem ela não há exibição nem card: ele não vai no Enviar. Confira a página e leia de novo.';
+export const EXPLICA_SEM_DATA = 'A prévia não traz a data deste filme, e sem ela não há exibição nem card: ele fica de fora quando criar os cards. Confira a página e leia de novo.';

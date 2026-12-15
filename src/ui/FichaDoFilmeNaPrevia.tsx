@@ -21,15 +21,18 @@ export function FichaDoFilmeNaPrevia({
   mudar,
   tirar,
   por,
+  inicial,
 }: {
   filme?: CamposDaFicha;
+  /** o filme novo já com o que se sabe dele (a sessão e a data da coluna do pôster sem filme) */
+  inicial?: Partial<CamposDaFicha>;
   /** as sessões para escolher (as da página, `sessoesDaFicha`) */
   sessoes: string[];
   mudar?: (m: MudancaNaFicha) => Promise<void>;
   tirar?: () => void;
   por?: (c: CamposDaFicha) => Promise<void>;
 }) {
-  const [rascunho, setRascunho] = useState<CamposDaFicha>(fichaVazia);
+  const [rascunho, setRascunho] = useState<CamposDaFicha>(() => ({ ...fichaVazia(), ...inicial }));
   const [pondo, setPondo] = useState(false);
   const novo = !filme;
   const c = filme ?? rascunho;

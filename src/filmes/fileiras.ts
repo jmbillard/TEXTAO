@@ -1,16 +1,17 @@
 /* As duas fileiras de cards em cima da página da prévia: a de cima com os filmes de identidade própria (e as
    vagas canceladas), a de baixo com os da Sessão da Tarde. O filme lido na Sessão da Tarde com o pôster na fileira
    de cima da página deixa lá a vaga do pôster dele ("???"), para onde ele é arrastado. Cada card fica centrado sobre
-   o seu pôster, sem encostar no vizinho; o filme sem pôster vai para o fim da fileira dele. Posições em frações da
-   largura. */
+   o seu pôster, sem encostar no vizinho; o filme sem pôster vai para o fim da fileira dele. O pôster numerado que
+   ficou sem filme na leitura ganha o card dele ("completar"), na fileira do pôster. Posições em frações da largura. */
 import type { FilmeLido, PaginaDaPrevia } from '../dados/armazenamento';
 
 export const ehSessaoDaTarde = (sessao: string) => /^SESS[ÃA]O\s*DA\s*TARDE$/i.test(sessao.trim());
 
 export interface ItemDaFileira {
-  /** vaga: a sessão cancelada; lugar: a vaga do pôster de um filme lido na Sessão da Tarde ("???") */
-  tipo: 'filme' | 'vaga' | 'lugar';
-  /** o índice do filme na página (também no lugar), ou da vaga */
+  /** vaga: a sessão cancelada; lugar: a vaga do pôster de um filme lido na Sessão da Tarde ("???"); completar: o
+      pôster que ficou sem filme */
+  tipo: 'filme' | 'vaga' | 'lugar' | 'completar';
+  /** o índice do filme na página (também no lugar), da vaga ou, no completar, do pôster */
   i: number;
   filme?: FilmeLido;
   texto?: string;
@@ -52,6 +53,12 @@ export function montarFileiras(p: PaginaDaPrevia): Fileiras {
   p.filmes.forEach((filme, i) => {
     (ehSessaoDaTarde(filme.sessao) ? baixo : cima).push({ tipo: 'filme', i, filme, x: 0, c: centro(filme.poster) });
     if (podeSubir(p, i)) cima.push({ tipo: 'lugar', i, filme, x: 0, c: centro(filme.poster) });
+  });
+  // o pôster sem filme: na fileira de baixo quando a página tem duas e ele não está na de cima
+  const usados = new Set(p.filmes.map((f) => f.poster));
+  const deCima = p.fileiraDeCima ?? [];
+  p.posteres.forEach((_, k) => {
+    if (!usados.has(k)) (deCima.length && !deCima.includes(k) ? baixo : cima).push({ tipo: 'completar', i: k, x: 0, c: centro(k) });
   });
   p.vagas.forEach((v, i) => cima.push({ tipo: 'vaga', i, texto: v.texto, x: 0, c: (v.caixa.x + v.caixa.width / 2) / largura }));
   const n = Math.max(cima.length, baixo.length, 1);

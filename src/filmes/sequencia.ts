@@ -36,6 +36,8 @@ export interface Enquadramento {
 export const JANELA = 4 / 3;
 /** O pôster ocupa dois terços da janela no lado que aperta. */
 const FOLGA = 1.5;
+/** A coluna do filme (o cabeçalho, o pôster e a legenda) cabe inteira, com uma margem fina. */
+const FOLGA_DA_COLUNA = 1.06;
 const ZOOM_MAXIMO = 4;
 export const PAGINA_INTEIRA: Enquadramento = { x: 0.5, y: 0.5, zoom: 1 };
 
@@ -48,11 +50,12 @@ export function vistaInteira(pagina: { width: number; height: number }, janela: 
   return a >= janela ? { largura: 1, altura: a / janela } : { largura: janela / a, altura: 1 };
 }
 
-/** O enquadramento do pôster: centrado e ampliado até a folga, sem mostrar além da borda da página. */
-export function enquadrar(caixa: CaixaDaPagina | null, pagina: { width: number; height: number } | null, janela: number): Enquadramento {
+/** O enquadramento de uma caixa (o pôster ou a coluna dele): centrada e ampliada até a folga, sem mostrar além da borda
+    da página. */
+export function enquadrar(caixa: CaixaDaPagina | null, pagina: { width: number; height: number } | null, janela: number, folga = FOLGA): Enquadramento {
   if (!caixa || !pagina) return PAGINA_INTEIRA;
   const v = vistaInteira(pagina, janela);
-  const zoom = Math.min(ZOOM_MAXIMO, Math.max(1, Math.min(v.largura / (caixa.width * FOLGA), v.altura / (caixa.height * FOLGA))));
+  const zoom = Math.min(ZOOM_MAXIMO, Math.max(1, Math.min(v.largura / (caixa.width * folga), v.altura / (caixa.height * folga))));
   const preso = (c: number, vista: number) => (vista >= 1 ? 0.5 : Math.min(1 - vista / 2, Math.max(vista / 2, c)));
   return { x: preso(caixa.x + caixa.width / 2, v.largura / zoom), y: preso(caixa.y + caixa.height / 2, v.altura / zoom), zoom };
 }
@@ -65,14 +68,17 @@ function dia(data: string) {
 
 /** O que vale para o filme onde quer que ele esteja na sequência (e o que muda quando o filme muda no lugar). */
 function doFilme(p: PaginaDaPrevia, f: FilmeLido, janela: number) {
-  const c = f.poster !== null ? p.posteres[f.poster]?.caixa : undefined;
+  const po = f.poster !== null ? p.posteres[f.poster] : undefined;
   const t = p.tamanho;
-  const caixa = c && t?.width && t.height ? { x: c.x / t.width, y: c.y / t.height, width: c.width / t.width, height: c.height / t.height } : null;
+  const emProporcao = (c?: CaixaDaPagina) => (c && t?.width && t.height ? { x: c.x / t.width, y: c.y / t.height, width: c.width / t.width, height: c.height / t.height } : null);
+  const caixa = emProporcao(po?.caixa);
+  // a ampliação mostra a coluna inteira (a data e a sessão, o pôster e a legenda); sem ela, o pôster com folga
+  const coluna = emProporcao(po?.coluna);
   return {
     tarde: ehSessaoDaTarde(f.sessao),
     pendente: !!f.naoAchado || f.conferencia?.marca === 'atencao',
     caixa,
-    enquadramento: enquadrar(caixa, t, janela),
+    enquadramento: coluna ? enquadrar(coluna, t, janela, FOLGA_DA_COLUNA) : enquadrar(caixa, t, janela),
   };
 }
 

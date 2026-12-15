@@ -120,6 +120,54 @@ function textoAcima({ x, y, width, height }, textos) {
     .sort((a, b) => b.top - a.top);
 }
 
+const DATA_DA_COLUNA = /^\s*\d{1,2}\/\d{1,2}\s*$/;
+
+/**
+ * A coluna de cada pôster na página: o cabeçalho (da data "DD/MM" logo acima até o pôster, com a sessão escrita), o
+ * pôster e a legenda logo abaixo (o título, o ano e a última exibição). Sem a data acima, a coluna começa no pôster. As
+ * linhas contam quando o meio delas cai na largura do pôster com um oitavo de folga de cada lado. A tela usa a coluna
+ * para enquadrar o filme no celular e para o véu da fileira que não está na vez.
+ * @param posteres [{ caixa }]; textos as linhas de texto da página (x, top, width, height)
+ * @returns uma caixa por pôster, na escala da página
+ */
+export function colunasDosPosteres(posteres, textos) {
+  return posteres.map(({ caixa: { x, y, width, height } }) => {
+    const folga = width * 0.12;
+    const naColuna = (l) => l.x + l.width / 2 >= x - folga && l.x + l.width / 2 <= x + width + folga;
+    const fim = y + height;
+    const legenda = textos.filter((l) => naColuna(l) && l.top >= fim - 2 && l.top < fim + height * 0.37 && !DATA_DA_COLUNA.test(l.str));
+    const data = textos
+      .filter((l) => naColuna(l) && DATA_DA_COLUNA.test(l.str) && l.top + l.height <= y + 2 && y - (l.top + l.height) < height * 0.65)
+      .sort((a, b) => b.top - a.top)[0];
+    const cabecalho = data ? textos.filter((l) => naColuna(l) && l.top >= data.top - 2 && l.top + l.height <= y + 2) : [];
+    const linhas = [...cabecalho, ...legenda];
+    const x0 = Math.min(x, ...linhas.map((l) => l.x));
+    const y0 = Math.min(y, ...linhas.map((l) => l.top));
+    const x1 = Math.max(x + width, ...linhas.map((l) => l.x + l.width));
+    const y1 = Math.max(fim, ...linhas.map((l) => l.top + l.height));
+    return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+  });
+}
+
+/**
+ * O cabeçalho da coluna de cada pôster: a data e a sessão escritas acima dele (a da fileira de baixo é a Sessão da
+ * Tarde). Preenche a ficha do filme que se acrescenta pelo card do pôster que ficou sem filme.
+ * @param pagina { posteres, textos, sessoes (as da leitura), filmes }
+ * @returns [{ data?, sessao? }], um por pôster
+ */
+export function cabecalhosDasColunas({ posteres = [], textos = [], sessoes = [], filmes = [] }) {
+  const daPagina = [...sessoes, ...filmes.map((f) => f.sessao)].map((s) => String(s ?? '').trim()).filter((s) => compacto(s));
+  const daTarde = daPagina.find(ehSessaoDaTarde) ?? 'SESSÃO DA TARDE';
+  const cima = fileiraDeCima(posteres);
+  const dataLida = filmes.map((f) => f.data).find((d) => /\d{4}/.test(String(d ?? ''))) ?? '';
+  return posteres.map(({ caixa }, i) => {
+    const linhas = textoAcima(caixa, textos);
+    const data = dataDaColuna(linhas, dataLida);
+    const sessao = cima.length && !cima.includes(i) ? daTarde : linhas.map((l) => daPagina.find((s) => compacto(s) === compacto(l.str))).find(Boolean);
+    return { ...(data ? { data } : {}), ...(sessao ? { sessao } : {}) };
+  });
+}
+
 /** "06/12" no alto da coluna vira "06/12/2026", no ano da data lida (na virada do ano, o ano ao lado). */
 function dataDaColuna(linhas, dataLida) {
   const m = linhas.map((l) => /\b(\d{1,2})\/(\d{1,2})\b/.exec(l.str)).find(Boolean);
@@ -295,7 +343,9 @@ function preservarCorrecoes(todosOsAntigos, novos) {
   // o filme com correção (ou já enviado) que a leitura nova não trouxe não some em silêncio: fica com um !, e a pessoa
   // decide se ele fica ou sai; o pôster dele nenhum filme da leitura nova pegou (o do mesmo pôster seria ele)
   const naoAchados = antigos.filter((o, j) => !usados.has(j) && temCorrecao(o)).map((o) => ({ ...o, naoAchado: true }));
-  return [...juntos, ...naoAchados, ...acrescentados];
+  // o pôster do acrescentado que a leitura nova deu a um filme fica com esse filme
+  const tomados = new Set(juntos.filter(temPoster).map((f) => f.poster));
+  return [...juntos, ...naoAchados, ...acrescentados.map((a) => (temPoster(a) && tomados.has(a.poster) ? { ...a, poster: null } : a))];
 }
 
 /** O filme que a pessoa tirou da página (V3) e que a leitura nova trouxe de novo: o mesmo pôster ou, sem pôster, o
@@ -715,7 +765,7 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
         // a página lida antes de a data ser acertada na leitura pode guardar "AAAA-MM-DD"
         filmes: g.filmes ? JSON.parse(g.filmes).map((f) => ({ ...f, data: dataDaLeitura(f.data) })) : [],
         sessoes: g.sessoes ? JSON.parse(g.sessoes) : [],
-        posteres: d?.posteres ?? [],
+        posteres: colunasDosPosteres(d?.posteres ?? [], d?.textos ?? []).map((coluna, i) => ({ ...d.posteres[i], coluna })),
         vagas: d?.vagas ?? [],
         tamanho: d?.tamanho ?? null,
         fileiraDeCima: fileiraDeCima(d?.posteres ?? []),
@@ -726,6 +776,8 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
     let k = 0;
     paginas.forEach((g, n) => {
       const pagina = { ...g, textos: textos[n] };
+      const cabecalhos = cabecalhosDasColunas(pagina);
+      g.posteres = g.posteres.map((po, i) => ({ ...po, ...cabecalhos[i] }));
       g.filmes = g.filmes.map((_, i) => naTela(r.filmes[k++], pagina, i, r.sessoes));
     });
     marcarRepetidos(paginas);
@@ -841,8 +893,8 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
   const anoDaPagina = (filmes) => Number(filmes.map((x) => /\/(\d{4})$/.exec(dataDaLeitura(x.data))?.[1]).find(Boolean) ?? new Date(agora()).getUTCFullYear());
 
   /**
-   * Põe um filme na página (V3/V4): o acrescentado à mão ({ filme: { titulo, sessao?, data?, ano?, inedito? } }), no
-   * fim, sem pôster; ou o que foi tirado, de volta no lugar dele ({ voltar: o id do desfazer }).
+   * Põe um filme na página (V3/V4): o acrescentado à mão ({ filme: { titulo, sessao?, data?, ano?, inedito? }, poster? }),
+   * no fim, sem pôster ou no pôster que ficou sem filme; ou o que foi tirado, de volta no lugar dele ({ voltar: o id do desfazer }).
    * @returns { filme } conferido, ou { voltou: true }
    */
   async function porNaPagina(id, n, corpo) {
@@ -870,7 +922,11 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
     const sessoes = [...JSON.parse(g.sessoes ?? '[]'), ...filmes.map((x) => x.sessao), ...cadastro.map((x) => x.nome)].filter((x) => sessaoConhecida(x, cadastro));
     const sessao = typeof novo.sessao === 'string' ? (sessoes.find((x) => compacto(x) === compacto(novo.sessao)) ?? '') : '';
     if (novo.sessao && !sessao) return { erro: 'Sessão inválida.' };
-    const f = { titulo, ano, sessao, data, inedito: novo.inedito === true, poster: null, acrescentado: randomUUID() };
+    // o pôster que ficou sem filme na leitura: o card da vaga dele acrescenta o filme já no lugar
+    const poster = corpo.poster ?? null;
+    if (poster !== null && (!Number.isInteger(poster) || poster < 0 || poster >= (dados.posteres ?? []).length || filmes.some((x) => x.poster === poster)))
+      return { erro: 'Este pôster não está livre.' };
+    const f = { titulo, ano, sessao, data, inedito: novo.inedito === true, poster, acrescentado: randomUUID() };
     filmes.push(f);
     q.gravarFilmes.run(JSON.stringify(filmes), id, n);
     const pagina = { posteres: dados.posteres ?? [], textos: dados.textos ?? [], sessoes: JSON.parse(g.sessoes ?? '[]'), filmes };
