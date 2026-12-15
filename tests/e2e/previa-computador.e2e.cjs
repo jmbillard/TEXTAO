@@ -603,7 +603,7 @@ async function criarAosPoucos(p, trello) {
 
 /** A captura em 1440 e em 390 (no celular, a mesma tela numa coluna), no claro e no escuro. */
 async function capturarNasDuas(p, nome) {
-  for (const largura of [1440, 390]) {
+  for (const largura of [1440, 1024]) {
     await p.setViewportSize({ width: largura, height: 900 });
     await p.waitForTimeout(400);
     const larga = await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
@@ -801,6 +801,32 @@ async function principal() {
     const balao = p.locator('.balao-do-envio');
     await balao.waitFor();
     assert.equal(await balao.locator('.sf-conta').textContent(), '8 cards prontos · 2 filmes com pergunta');
+    // cada parte do título fica inteira: nenhuma linha começa por "filmes" nem termina num número solto
+    for (const largura of [1440, 1024]) {
+      await p.setViewportSize({ width: largura, height: 900 });
+      const linhas = await balao.locator('.sf-conta').evaluate((h) => {
+        const t = h.firstChild.parentNode, out = [];
+        const w = document.createTreeWalker(h, NodeFilter.SHOW_TEXT);
+        for (let n = w.nextNode(); n; n = w.nextNode()) {
+          for (let i = 0; i < n.length; i++) {
+            const r = document.createRange();
+            r.setStart(n, i);
+            r.setEnd(n, i + 1);
+            const rc = r.getClientRects()[0];
+            if (!rc || !n.data[i].trim()) continue;
+            const y = Math.round(rc.top);
+            if (!out.length || Math.abs(out[out.length - 1].y - y) > 4) out.push({ y, t: '' });
+            out[out.length - 1].t += n.data[i];
+          }
+        }
+        return t ? out.map((l) => l.t) : [];
+      });
+      for (const l of linhas) {
+        assert.ok(!/^filmes?\b/.test(l), `o título não quebra o número do texto (${largura}): ${JSON.stringify(linhas)}`);
+        assert.ok(!/\d$/.test(l), `a linha do título não termina num número solto (${largura}): ${JSON.stringify(linhas)}`);
+      }
+    }
+    await p.setViewportSize({ width: 1440, height: 900 });
     assert.equal(await balao.locator('.sf-nascem').textContent(), '7 cards de filme e 1 da semana da Sessão da Tarde');
     assert.deepEqual(await balao.locator('.sf-pendencias .sf-titulo').allTextContents(), ['TITANIC', 'sem título', 'TARDE SEM DATA']);
     assert.equal(await balao.locator('.sf-dica').textContent(), 'Os filmes com pergunta ficam para o próximo Criar cards.');

@@ -52,7 +52,7 @@ export function ResumoDoEnvio({
     <section className={`resumo-do-envio ${className}`.trim()} aria-label="O resumo da prévia" aria-current={atual || undefined}>
       <div className="sf-corpo">
         <h2 className="sf-conta">
-          {plural(cards, 'card pronto', 'cards prontos')} · {plural(fim.pergunta, 'filme com pergunta', 'filmes com pergunta')}
+          <span className="sf-parte">{plural(cards, 'card pronto', 'cards prontos')} ·</span> <span className="sf-parte">{plural(fim.pergunta, 'filme com pergunta', 'filmes com pergunta')}</span>
         </h2>
         <p className="sf-nascem">{nascem(fim.nascem)}</p>
         <p className="sf-trello">{feitos(fim.feitos)}</p>
