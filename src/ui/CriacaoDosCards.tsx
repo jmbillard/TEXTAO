@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { imagemDaPagina } from '../dados/armazenamento';
 import { CARD_NAO_CRIADO, type CardNaCriacao, type CriacaoDosCards as Criacao } from '../filmes/criacaoDosCards';
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
@@ -58,8 +59,18 @@ function CardQueNasce({ previaId, c }: { previaId: string; c: CardNaCriacao }) {
  */
 export function CriacaoDosCards({ previaId, nome, criacao, voltar }: { previaId: string; nome: string; criacao: Criacao; voltar: () => void }) {
   const { cards, feitos, total, terminou } = criacao;
+  const tela = useRef<HTMLElement>(null);
+  // no fim, o foco vai ao "Voltar para a prévia" (o foco solto no corpo da página recomeçaria do topo)
+  useEffect(() => {
+    if (!terminou) return;
+    const q = requestAnimationFrame(() => {
+      const foco = document.activeElement;
+      if (!foco || foco === document.body) tela.current?.querySelector<HTMLElement>('.cdc-voltar')?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(q);
+  }, [terminou]);
   return (
-    <main className="criacao-dos-cards" aria-busy={!terminou}>
+    <main className="criacao-dos-cards" aria-busy={!terminou} ref={tela}>
       <header className="cdc-topo">
         <h1>{nome}</h1>
         <p className="cdc-conta" role="status" aria-live="polite">

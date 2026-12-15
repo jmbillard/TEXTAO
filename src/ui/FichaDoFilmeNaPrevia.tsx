@@ -137,7 +137,7 @@ export function FichaDoFilmeNaPrevia({
       <div className="ficha-da-previa-linha">
         <div className="ficha-filme-campo">
           <span>Sessão</span>
-          <EscolhaNoBalao rotulo="Sessão" titulo="Sessão" vazio="Escolha…" valor={daPergunta.length ? '' : c.sessao} opcoes={opcoes} escolher={(sessao) => void guardar({ sessao })} largura={240} abrir={pede === 'sessao' && !pergunta?.soDestaque} dados={pede === 'sessao' ? { 'data-atencao': '' } : undefined} />
+          <EscolhaNoBalao rotulo="Sessão" titulo="Sessão" vazio="Escolha…" valor={daPergunta.length ? '' : c.sessao} opcoes={opcoes} escolher={(sessao) => void guardar({ sessao })} largura={240} abrir={pede === 'sessao' && !pergunta?.soDestaque} dados={pede === 'sessao' ? { 'data-atencao': '' } : undefined} dentro=".ficha-da-previa" alvoDeToque />
         </div>
         <CampoDoCadastro
           rotulo="Data"

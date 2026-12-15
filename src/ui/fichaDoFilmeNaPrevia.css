@@ -1,16 +1,18 @@
 /* A ficha do filme na prévia (V3/V4), dentro do balão: o título na largura toda; a sessão, a data e o ano numa linha
    (em duas, no balão estreito); o inédito; no pé, o Tirar da página ou o Pôr na página. */
-.ficha-da-previa { display: grid; gap: 12px; padding: 4px 6px 6px; min-width: 0; container: ficha-da-previa / inline-size; }
+/* A lista da Sessão abre dentro da ficha, embaixo da pílula: a ficha cresce embaixo o que faltar (`--folga-do-balao`) */
+.ficha-da-previa { position: relative; display: grid; gap: 12px; padding: 4px 6px calc(6px + var(--folga-do-balao, 0px)); min-width: 0; container: ficha-da-previa / inline-size; transition: padding-bottom var(--medio) var(--suave); }
+@media (prefers-reduced-motion: reduce) { .ficha-da-previa { transition: none; } }
 .ficha-da-previa .ficha-filme-campo { flex: none; }
 .ficha-da-previa-linha { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: start; }
 .ficha-da-previa-linha .escolha-no-balao { max-width: 100%; }
 .ficha-da-previa-pe { display: flex; justify-content: flex-end; padding-top: 8px; border-top: 1px solid var(--regua); }
 .ficha-da-previa-pe:empty { display: none; }
 .ficha-da-previa-tirar { display: inline-flex; align-items: center; gap: 6px; color: var(--perigo); }
-/* no balão estreito (o celular, e o tablet de 820), a sessão fica na largura toda, com a data e o ano embaixo */
+/* no balão estreito (o celular, e o tablet de 820), a sessão e a data lado a lado, com o ano embaixo: a lista da Sessão
+   abre embaixo da pílula sem cobrir a Data */
 @container ficha-da-previa (max-width: 400px) {
   .ficha-da-previa-linha { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .ficha-da-previa-linha > :first-child { grid-column: 1 / -1; }
 }
 
 /* o cartão da prévia que abre a ficha: o clique em qualquer lugar dele, ou o lápis na quina de baixo (no mouse, aparece
@@ -40,3 +42,7 @@
 .ficha-da-previa .escolha-no-balao-caixa[data-atencao] .escolha-no-balao { background: var(--falta-fundo); border: 1px solid color-mix(in srgb, var(--falta) 65%, var(--regua)); color: var(--tinta); }
 .ficha-da-previa .ficha-filme-campo.pede > span:first-child { color: var(--falta); }
 .ficha-da-previa .escolha-no-balao-caixa[data-atencao] .escolha-no-balao { border-radius: 8px; }
+/* o foco à vista em todo campo da ficha, também no destaque: um anel de 2px por fora, como o :focus-visible do app (no
+   destaque, na cor de aviso) */
+.ficha-da-previa .ficha-filme-campo input:focus { box-shadow: 0 0 0 2px var(--ultra); }
+.ficha-da-previa .ficha-filme-campo.pede input:focus { box-shadow: 0 0 0 2px var(--falta); }

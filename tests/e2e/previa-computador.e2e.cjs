@@ -227,6 +227,104 @@ async function fileiraPorFileira(p) {
   await p.locator('.fileira.cima .cartao-filme', { hasText: 'TITANIC' }).waitFor();
 }
 
+/** Onde a lista da Sessão abre na ficha (A4): logo embaixo da pílula, alinhada pela esquerda dela e dentro da ficha,
+    sem cobrir a Data nem o card do filme. O foco da opção fica inteiro à vista, dentro da área que rola (A5). */
+async function conferirAListaNaFicha(p, largura) {
+  const r = await p.evaluate(() => {
+    const caixa = (el) => el.getBoundingClientRect();
+    const lista = caixa(document.querySelector('.escolha-no-balao-lista'));
+    const ficha = caixa(document.querySelector('.balao-da-ficha'));
+    const pilula = caixa(document.querySelector('.balao-da-ficha .escolha-no-balao'));
+    const data = caixa([...document.querySelectorAll('.balao-da-ficha .ficha-filme-campo')].find((c) => c.querySelector(':scope > span')?.textContent === 'Data'));
+    const card = caixa(document.querySelector('.cartao-filme.aberto'));
+    const cobre = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+    const foco = document.activeElement;
+    const op = foco?.closest('.escolha-no-balao-lista li') ? foco : null;
+    let focoInteiro = null;
+    if (op) {
+      const c = getComputedStyle(op);
+      const o = c.outlineStyle === 'none' ? 0 : parseFloat(c.outlineOffset) + parseFloat(c.outlineWidth);
+      const b = caixa(op);
+      const area = caixa(op.closest('ul'));
+      focoInteiro = b.left - o >= area.left - 0.5 && b.right + o <= area.right + 0.5 && b.top - o >= area.top - 0.5 && b.bottom + o <= area.bottom + 0.5;
+    }
+    return {
+      dentro: lista.left >= ficha.left - 0.5 && lista.right <= ficha.right + 0.5 && lista.top >= ficha.top - 0.5 && lista.bottom <= ficha.bottom + 0.5,
+      embaixo: lista.top >= pilula.bottom && lista.top - pilula.bottom <= 12,
+      pelaEsquerda: Math.abs(lista.left - pilula.left) <= 1,
+      cobreAData: cobre(lista, data),
+      cobreOCard: cobre(lista, card),
+      focoInteiro,
+    };
+  });
+  assert.deepEqual(r, { dentro: true, embaixo: true, pelaEsquerda: true, cobreAData: false, cobreOCard: false, focoInteiro: true }, `a lista da Sessão em ${largura}px`);
+}
+
+/** A "qual sessão?" na ficha, pelo mouse e pelo teclado (A1, A4, A5, A10): a lista abre dentro da ficha em 1440, 1024
+    e 820; o primeiro Esc fecha só a lista e devolve o foco à pílula, o segundo fecha a ficha e o foco volta ao lápis; o
+    Tab sai da lista para a Data, sem escolher, e alcança os outros campos da ficha. */
+async function listaDaSessaoNaFicha(p, titanic) {
+  const lista = p.locator('.escolha-no-balao-lista');
+  const ficha = p.locator('.balao-da-ficha');
+  const foco = () =>
+    p.evaluate(() => {
+      const el = document.activeElement;
+      const campo = el?.tagName === 'INPUT' ? el.closest('.ficha-filme-campo')?.querySelector(':scope > span')?.textContent : null;
+      return el?.getAttribute('aria-label') ?? campo ?? el?.textContent?.trim() ?? el?.tagName;
+    });
+  for (const largura of [1440, 1024, 820]) {
+    if (largura !== 1440) {
+      await p.setViewportSize({ width: largura, height: 900 });
+      await p.waitForTimeout(400);
+      await titanic.locator('.cf-titulo').click();
+      await lista.waitFor();
+    }
+    await p.waitForTimeout(400);
+    await conferirAListaNaFicha(p, largura);
+    if (largura === 820) await capturar(p, 'ficha-com-pergunta-820');
+    // o primeiro Esc fecha só a lista, com o foco na pílula; o segundo fecha a ficha, com o foco no lápis do card
+    await p.keyboard.press('Escape');
+    await lista.waitFor({ state: 'detached' });
+    assert.equal(await ficha.count(), 1, `em ${largura}px, o primeiro Esc deixa a ficha aberta`);
+    await p.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Sessão');
+    await p.keyboard.press('Escape');
+    await ficha.waitFor({ state: 'detached' });
+    assert.equal(await foco(), 'Corrigir TITANIC', `em ${largura}px, fechada a ficha aberta pelo clique, o foco vai ao lápis`);
+  }
+  await p.setViewportSize({ width: 1440, height: 900 });
+  await p.waitForTimeout(400);
+  // pelo teclado: o lápis abre a ficha com a lista; o Tab sai dela para a Data, e a lista fecha sem escolher
+  await p.keyboard.press('Enter');
+  await lista.waitFor();
+  assert.equal(await p.evaluate(() => !!document.activeElement?.closest('.escolha-no-balao-lista')), true, 'o foco abre na lista');
+  assert.equal(await p.evaluate(() => document.activeElement.matches(':focus-visible')), true, 'pelo teclado, o foco da opção à vista');
+  await p.waitForTimeout(400);
+  await conferirAListaNaFicha(p, 'teclado');
+  await p.keyboard.press('Tab');
+  await lista.waitFor({ state: 'detached' });
+  assert.equal(await foco(), 'Data', 'o Tab vai da lista para a Data');
+  assert.equal(await p.locator('.balao-da-ficha .escolha-no-balao').getAttribute('data-valor'), '', 'a lista fechou sem escolher');
+  const vistos = new Set();
+  for (let i = 0; i < 8; i++) {
+    await p.keyboard.press('Tab');
+    vistos.add(await foco());
+  }
+  for (const campo of ['Ano', 'Título', 'Sessão']) assert.ok(vistos.has(campo), `o Tab alcança ${campo} na ficha: ${[...vistos].join(', ')}`);
+  assert.ok([...vistos].some((v) => /Tirar da página/.test(v)), `o Tab alcança o Tirar da página: ${[...vistos].join(', ')}`);
+  assert.equal(await p.evaluate(() => !!document.activeElement?.closest('.balao-da-ficha')), true, 'o foco fica na ficha');
+  // de volta à pílula: Enter abre a lista, Esc fecha só ela, e o Esc de fora de um campo fecha a ficha
+  await p.locator('.balao-da-ficha .escolha-no-balao').focus();
+  // o clique logo depois de fechar não abre de novo (#509): espera como uma pessoa
+  await p.waitForTimeout(300);
+  await p.keyboard.press('Enter');
+  await lista.waitFor();
+  await p.keyboard.press('Escape');
+  await lista.waitFor({ state: 'detached' });
+  await p.keyboard.press('Escape');
+  await ficha.waitFor({ state: 'detached' });
+  assert.equal(await foco(), 'Corrigir TITANIC', 'fechada pelo teclado, o foco volta ao lápis');
+}
+
 /** V3/V4: a ficha do filme na prévia aberta (já enviada uma vez): corrige a data do sem data, tira o TITANIC (com o
     desfazer) e acrescenta o filme que a leitura não achou; o resumo e o Criar cards seguem a página corrigida. */
 /** O card com problema fica destacado inteiro (fundo tingido e contorno nos quatro lados na cor de aviso, nada na
@@ -400,6 +498,8 @@ async function criarAosPoucos(p, trello) {
   await capturarNasDuas(p, 'criacao-com-erro');
   trello.deixar(Infinity);
   await ate('7 cards criados · 1 com erro');
+  // A10: no fim, o foco vai ao "Voltar para a prévia", não fica solto no corpo da página
+  await p.waitForFunction(() => document.activeElement?.classList.contains('cdc-voltar'), null, { timeout: 5000 });
   assert.deepEqual(await estados(), ['criado', 'criado', 'criado', 'criado', 'erro', 'criado', 'criado', 'criado']);
   assert.equal(await tela.locator('a.cdc-abrir').first().getAttribute('href'), `https://trello.com/c/${trello.cards[0].id}`);
   // nem o erro fala do Trello: o motivo técnico fica no title
@@ -497,10 +597,7 @@ async function principal() {
     assert.equal(await p.locator('.balao-da-ficha .escolha-no-balao-caixa[data-atencao]').count(), 1, 'a Sessão está em destaque');
     assert.ok((await lista.getByRole('button').count()) >= 2, 'a Sessão abre com as sessões');
     await capturar(p, 'ficha-com-pergunta-v2-1440');
-    await p.keyboard.press('Escape');
-    await lista.waitFor({ state: 'detached' });
-    await p.keyboard.press('Escape');
-    await p.locator('.balao-da-ficha').waitFor({ state: 'detached' });
+    await listaDaSessaoNaFicha(p, titanic);
     await conferirDestaque(titanic, true);
     assert.equal(await p.locator('.fileira.cima .cf-sessao', { hasText: '---' }).count(), 0);
     // V5: o segundo Kong fica marcado como repetido
@@ -529,7 +626,30 @@ async function principal() {
     assert.equal(await campoData.locator('> span').first().textContent(), 'Data');
     assert.ok(await campoData.locator('input').evaluate((e) => e === document.activeElement), 'o foco vai para o campo da pergunta');
     await capturar(p, 'ficha-com-aviso-v2-1440');
+    // A6: o campo em destaque mostra o foco (o anel por fora), e os campos comuns também
+    const anel = (campo) => campo.evaluate((e) => getComputedStyle(e).boxShadow);
+    assert.notEqual(await anel(campoData.locator('input')), 'none', 'o campo em destaque com o foco ganha o anel');
+    const campoTitulo = p.locator('.balao-da-ficha').getByRole('textbox', { name: 'Título' });
+    assert.equal(await anel(campoTitulo), 'none', 'sem o foco, sem o anel');
+    await campoTitulo.focus();
+    assert.notEqual(await anel(campoTitulo), 'none', 'o campo comum com o foco ganha o anel');
+    await p.evaluate(() => document.activeElement?.blur());
     await p.keyboard.press('Escape');
+    await p.locator('.balao-da-ficha').waitFor({ state: 'detached' });
+    // A13: em 820, a ficha do filme da fileira de baixo para acima da barra da fileira
+    await p.setViewportSize({ width: 820, height: 900 });
+    await p.waitForTimeout(500);
+    await deBaixo.nth(2).locator('.cf-titulo').click();
+    await p.locator('.balao-da-ficha').waitFor();
+    await p.waitForTimeout(300);
+    const [fichaEm820, barraEm820] = await Promise.all([p.locator('.balao-da-ficha').boundingBox(), p.locator('.barra-da-fileira').boundingBox()]);
+    assert.ok(fichaEm820.y + fichaEm820.height <= barraEm820.y - 7.5, `em 820, a ficha para acima da barra: ${JSON.stringify({ fichaEm820, barraEm820 })}`);
+    await capturar(p, 'ficha-acima-da-barra-820');
+    await p.evaluate(() => document.activeElement?.blur());
+    await p.keyboard.press('Escape');
+    await p.locator('.balao-da-ficha').waitFor({ state: 'detached' });
+    await p.setViewportSize({ width: 1440, height: 900 });
+    await p.waitForTimeout(400);
     await fileiraAnterior(p);
 
     // V18: a semana que não precisou de card não diz "já tem card": a bolinha do pronto e a nota, sem o logo do Trello
@@ -710,6 +830,8 @@ async function principal() {
       return document.documentElement.scrollWidth <= window.innerWidth && b.left >= 0 && b.right <= window.innerWidth && b.bottom <= window.innerHeight;
     });
     assert.ok(await cabe(), 'no celular, a ficha cabe na tela');
+    // A14: no celular, a pílula da Sessão tem a altura dos campos em volta (44px)
+    assert.ok((await fichaNoCelular.getByRole('button', { name: 'Sessão' }).boundingBox()).height >= 44, 'a Sessão com 44px no toque');
     await capturar(c, 'ficha-no-celular');
     await c.keyboard.press('Escape');
     await fichaNoCelular.waitFor({ state: 'detached' });

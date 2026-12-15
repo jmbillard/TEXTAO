@@ -46,7 +46,8 @@ export function useFecharFora(caixa: RefObject<HTMLElement | null>, aberto: bool
       }
       fechar();
     };
-    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && fechar();
+    // o Esc é só do balão de cima: com outro aberto por cima deste (a lista da Sessão na ficha do filme), fecha aquele
+    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && !temBalaoPorCima(caixa.current) && fechar();
     window.addEventListener('pointerdown', fora, true);
     window.addEventListener('keydown', tecla);
     return () => {
@@ -56,12 +57,18 @@ export function useFecharFora(caixa: RefObject<HTMLElement | null>, aberto: bool
   }, [caixa, aberto, fechar, ancora]);
 }
 
+/** Outro balão aberto por cima deste: dentro dele ou depois dele no corpo da página. */
+const temBalaoPorCima = (caixa: HTMLElement | null) =>
+  !!caixa && [...document.querySelectorAll('.cfg-escolher')].some((el) => el !== caixa && (caixa.contains(el) || !!(caixa.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)));
+
 const FOCAVEL = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])';
 
 /** O que recebe o foco dentro do balão, na ordem do Tab (o escondido fica de fora). */
 const focaveis = (caixa: HTMLElement) => [...caixa.querySelectorAll<HTMLElement>(FOCAVEL)].filter((el) => el.tabIndex >= 0 && el.getClientRects().length > 0);
 
 const FOLGA_DO_BALAO = 12;
+/** A folga entre o balão aberto dentro de outra caixa e o pé dela. */
+const FOLGA_DENTRO = 8;
 /** A largura mínima do balão ao lado da faixa: menos que isso, ele fica preso ao pé da tela. */
 const LADO_MINIMO = 300;
 
@@ -107,6 +114,8 @@ export function BalaoDeEscolha({
   teclado = false,
   pessoa,
   evitar,
+  chao,
+  dentro,
 }: {
   titulo: string;
   ancora: DOMRect;
@@ -142,17 +151,27 @@ export function BalaoDeEscolha({
       dela, do lado com mais espaço; sem espaço ao lado e na janela estreita, fica preso ao pé da tela, abaixo do pé da
       faixa, e rola por dentro */
   evitar?: DOMRect;
+  /** o limite de baixo na tela, acima do pé da janela (o topo da barra da fileira): o balão ao lado da faixa para
+      acima dele e rola por dentro se faltar altura */
+  chao?: number;
+  /** o balão dentro de outra caixa (a lista da Sessão na ficha do filme): abre nela, logo embaixo de `de` (a pílula
+      que abriu) e alinhado pela esquerda dele, sem sair da caixa (ela cresce embaixo o que faltar). O Tab sai para o
+      campo seguinte da caixa, e o balão fecha sem escolher */
+  dentro?: { caixa: HTMLElement; de: HTMLElement };
 }) {
   const [busca, setBusca] = useState('');
   const caixa = useRef<HTMLDivElement>(null);
-  useFecharFora(caixa, true, fechar, ancora);
-  // #509: ao fechar, o foco (que a busca levou) volta ao botão que abriu, se ninguém o pôs em outro lugar
-  const abriuEm = useRef<Element | null>(typeof document === 'undefined' ? null : document.activeElement);
+  // dentro de outra caixa, a pílula se mexe com ela: o retângulo de quando abriu não serve para engolir o clique (a
+  // `EscolhaNoBalao` já não reabre no clique que fechou)
+  useFecharFora(caixa, true, fechar, dentro ? null : ancora);
+  // #509: ao fechar, o foco (que a busca levou) volta ao botão que abriu, se ninguém o pôs em outro lugar; dentro de
+  // outra caixa, quem abriu é a pílula (a `EscolhaNoBalao` devolve o foco a ela)
+  const abriuEm = useRef<Element | null>(typeof document === 'undefined' ? null : dentro ? dentro.de : document.activeElement);
   useEffect(
     () => () => {
       const botao = abriuEm.current;
       const foco = document.activeElement;
-      if (botao instanceof HTMLElement && botao.isConnected && (!foco || foco === document.body)) botao.focus();
+      if (botao instanceof HTMLElement && botao.isConnected && (!foco || foco === document.body)) botao.focus({ preventScroll: true });
     },
     [],
   );
@@ -161,7 +180,7 @@ export function BalaoDeEscolha({
   useEffect(() => {
     if (!teclado || comBusca || semLista) return;
     const ops = [...(caixa.current?.querySelectorAll<HTMLButtonElement>('ul button:not(:disabled)') ?? [])];
-    (ops.find((b) => b.getAttribute('aria-current') === 'true') ?? ops[0])?.focus();
+    (ops.find((b) => b.getAttribute('aria-current') === 'true') ?? ops[0])?.focus({ preventScroll: true });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // o foco (auditoria, 12/12/2026): aberto pelo teclado, o foco entra no balão; o Tab no botão que abriu também entra, e
   // dentro dele o Tab dá a volta, como num diálogo (o Esc fecha e o foco volta ao botão)
@@ -183,6 +202,14 @@ export function BalaoDeEscolha({
     window.addEventListener('keydown', entrar);
     return () => window.removeEventListener('keydown', entrar);
   }, []);
+  // dentro de outra caixa, o Tab segue a ordem dela a partir da pílula (o Shift+Tab volta à pílula), e o balão fecha
+  const sair = (e: React.KeyboardEvent, { caixa: fora, de }: { caixa: HTMLElement; de: HTMLElement }) => {
+    const lista = focaveis(fora).filter((el) => !caixa.current?.contains(el));
+    const alvo = e.shiftKey ? de : (lista[lista.indexOf(de) + 1] ?? lista[0]);
+    e.preventDefault();
+    alvo?.focus();
+    fechar();
+  };
   const prender = (e: React.KeyboardEvent) => {
     const lista = caixa.current ? focaveis(caixa.current) : [];
     if (!lista.length) return;
@@ -193,7 +220,11 @@ export function BalaoDeEscolha({
     proximo.focus();
   };
   const andar = (e: React.KeyboardEvent) => {
-    if (e.key === 'Tab') return prender(e);
+    if (e.key === 'Tab') {
+      // o Tab é deste balão: não chega ao balão em volta (a ficha do filme), que o prenderia de novo
+      e.stopPropagation();
+      return dentro ? sair(e, dentro) : prender(e);
+    }
     if (!teclado || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
     const ops = [...(caixa.current?.querySelectorAll<HTMLButtonElement>('ul button:not(:disabled)') ?? [])];
     if (!ops.length) return;
@@ -216,15 +247,41 @@ export function BalaoDeEscolha({
   const vistas = limite ? todas.slice(0, limite) : todas;
   const aoLado = evitar ? aoLadoDaFaixa(evitar, largura) : null;
   const noPe = !!evitar && !aoLado;
-  // ao lado da faixa, o balão desce até o alto dela, sem passar do pé da tela (a altura só se sabe depois de montar)
-  const [topoAoLado, setTopoAoLado] = useState(evitar?.top ?? 0);
+  // ao lado da faixa, o balão desce até o alto dela, sem passar do chão (a altura só se sabe depois de montar), e
+  // acompanha a altura dele (a ficha que cresce com a lista da Sessão aberta dentro dela). O topo fica na página: rolar
+  // a página leva o balão junto
+  const piso = chao ?? window.innerHeight;
+  const [topoAoLado, setTopoAoLado] = useState((evitar?.top ?? 0) + window.scrollY);
   useLayoutEffect(() => {
-    const h = caixa.current?.offsetHeight ?? 0;
-    if (aoLado && evitar) setTopoAoLado(Math.max(FOLGA_DO_BALAO, Math.min(evitar.top, window.innerHeight - FOLGA_DO_BALAO - h)));
-  }, [evitar, aoLado?.left]); // eslint-disable-line react-hooks/exhaustive-deps
+    const c = caixa.current;
+    if (!aoLado || !evitar || !c) return;
+    const acima = (topo: number) => Math.min(topo, window.scrollY + piso - FOLGA_DO_BALAO - c.offsetHeight);
+    setTopoAoLado(Math.max(window.scrollY + FOLGA_DO_BALAO, acima(evitar.top + window.scrollY)));
+    // depois de aberto, só sobe: o que encolhe embaixo (a lista que fecha) não tira o resto do lugar sob o ponteiro
+    const o = new ResizeObserver(() => setTopoAoLado(acima));
+    o.observe(c);
+    return () => o.disconnect();
+  }, [evitar, aoLado?.left, piso]); // eslint-disable-line react-hooks/exhaustive-deps
+  // dentro de outra caixa: o lugar vem da pílula e da caixa medidas juntas; a caixa cresce embaixo o que faltar
+  const [naCaixa, setNaCaixa] = useState<CSSProperties>({ left: 0, top: 0, width: largura });
+  useLayoutEffect(() => {
+    const c = caixa.current;
+    if (!dentro || !c) return;
+    const { caixa: fora, de } = dentro;
+    fora.style.removeProperty('--folga-do-balao');
+    const [f, d] = [fora.getBoundingClientRect(), de.getBoundingClientRect()];
+    const w = Math.min(largura, fora.clientWidth);
+    const top = d.bottom - f.top - fora.clientTop + 6;
+    setNaCaixa({ left: Math.max(0, Math.min(d.left - f.left - fora.clientLeft, fora.clientWidth - w)), top, width: w });
+    const falta = top + c.offsetHeight + FOLGA_DENTRO - fora.clientHeight;
+    if (falta > 0) fora.style.setProperty('--folga-do-balao', `${Math.ceil(falta)}px`);
+    return () => void fora.style.removeProperty('--folga-do-balao');
+  }, [dentro?.caixa, dentro?.de, largura, vistas.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const larguraNoPe = Math.min(largura, window.innerWidth - 2 * FOLGA_DO_BALAO);
-  const lugar: CSSProperties = aoLado
-    ? { left: aoLado.left, top: topoAoLado + window.scrollY, width: aoLado.width }
+  const lugar: CSSProperties = dentro
+    ? naCaixa
+    : aoLado
+    ? { left: aoLado.left, top: topoAoLado, width: aoLado.width, maxHeight: piso - 2 * FOLGA_DO_BALAO }
     : noPe && evitar
       ? { position: 'fixed', left: (window.innerWidth - larguraNoPe) / 2, top: 'auto', bottom: FOLGA_DO_BALAO, width: larguraNoPe, maxHeight: Math.max(180, window.innerHeight - FOLGA_DO_BALAO - evitar.bottom - 8) }
       : { left: Math.max(12, Math.min(ancora.right - largura, window.innerWidth - largura - 12)), top: ancora.bottom + 6 + window.scrollY, width: largura };
@@ -275,12 +332,12 @@ export function BalaoDeEscolha({
       {pe}
     </>
   );
-  // no corpo da página (fora da seção), na altura do botão que abriu
+  // no corpo da página (fora da seção), na altura do botão que abriu; dentro de outra caixa, nela
   return createPortal(
-    <div className={`cfg-escolher ${noPe ? 'no-pe ' : ''}${className}`.trim()} ref={caixa} onKeyDown={andar} role="dialog" aria-label={subtitulo ? `${titulo} de ${subtitulo}` : titulo} style={lugar}>
-      {noPe ? <div className="cfg-escolher-rolagem">{conteudo}</div> : conteudo}
+    <div className={`cfg-escolher ${noPe ? 'no-pe ' : ''}${aoLado ? 'ao-lado ' : ''}${dentro ? 'dentro ' : ''}${className}`.trim()} ref={caixa} onKeyDown={andar} role="dialog" aria-label={subtitulo ? `${titulo} de ${subtitulo}` : titulo} style={lugar}>
+      {evitar ? <div className="cfg-escolher-rolagem">{conteudo}</div> : conteudo}
     </div>,
-    document.body,
+    dentro?.caixa ?? document.body,
   );
 }
 
@@ -323,8 +380,11 @@ function GradeDeIcones({ opcoes, valor, rotulo, escolher }: { opcoes: readonly O
  * @param abrir abre sozinha ao aparecer, com o foco nas opções (a pergunta que a escolha responde, na ficha do filme)
  * @param grade as opções são ícones (o ícone da praça, #560): a pílula mostra o ícone e o nome da escolhida, e o balão,
  *   a grade dos ícones (`subtitulo` ao lado do título)
+ * @param dentro o seletor da caixa em volta de onde a lista não sai (`.ficha-da-previa`): a lista abre nela, logo embaixo
+ *   da pílula e alinhada pela esquerda; o Tab passa ao campo seguinte da caixa (o `dentro` do `BalaoDeEscolha`)
+ * @param alvoDeToque no celular (até 600px), a pílula com 44px de altura, como os campos em volta e o `SeletorDePraca`
  */
-export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio = 'Escolha…', fixo = false, icone, disabled = false, className = '', largura = 280, emOrdem = true, dados, grade, subtitulo, abrir = false }: { valor: string; opcoes: readonly OpcaoDaEscolha[]; escolher: (id: string) => void; rotulo: string; titulo?: string; vazio?: string; fixo?: boolean; icone?: ReactNode; disabled?: boolean; className?: string; largura?: number; emOrdem?: boolean; dados?: Record<`data-${string}`, string>; grade?: boolean; subtitulo?: string; abrir?: boolean }) {
+export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio = 'Escolha…', fixo = false, icone, disabled = false, className = '', largura = 280, emOrdem = true, dados, grade, subtitulo, abrir = false, dentro, alvoDeToque = false }: { valor: string; opcoes: readonly OpcaoDaEscolha[]; escolher: (id: string) => void; rotulo: string; titulo?: string; vazio?: string; fixo?: boolean; icone?: ReactNode; disabled?: boolean; className?: string; largura?: number; emOrdem?: boolean; dados?: Record<`data-${string}`, string>; grade?: boolean; subtitulo?: string; abrir?: boolean; dentro?: string; alvoDeToque?: boolean }) {
   const [ancora, setAncora] = useState<DOMRect | null>(null);
   const fechouEm = useRef(0);
   const botao = useRef<HTMLButtonElement>(null);
@@ -336,17 +396,19 @@ export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio 
   const fechar = () => {
     fechouEm.current = performance.now();
     setAncora(null);
-    // o foco que estava no balão (o teclado) volta para a pílula
-    const foco = document.activeElement;
-    if (!foco || foco === document.body || foco.closest('.escolha-no-balao-lista')) requestAnimationFrame(() => botao.current?.focus());
+    // o foco que estava no balão (o teclado) volta para a pílula, se o clique que fechou não o levou a outro lugar
+    const solto = (foco: Element | null) => !foco || foco === document.body || !!foco.closest('.escolha-no-balao-lista');
+    if (solto(document.activeElement)) requestAnimationFrame(() => solto(document.activeElement) && botao.current?.focus({ preventScroll: true }));
   };
   const parar = (e: React.SyntheticEvent) => e.stopPropagation();
+  const caixaEmVolta = ancora && dentro ? botao.current?.closest<HTMLElement>(dentro) : null;
+  const naCaixa = caixaEmVolta && botao.current ? { caixa: caixaEmVolta, de: botao.current } : undefined;
   return (
     <span className={`escolha-no-balao-caixa ${className}`.trim()} {...dados} onPointerDown={parar} onClick={parar}>
       <button
         ref={botao}
         type="button"
-        className={`escolha-no-balao${atual ? '' : ' vazia'}${icone ? ' so-icone' : ''}`}
+        className={`escolha-no-balao${atual ? '' : ' vazia'}${icone ? ' so-icone' : ''}${alvoDeToque ? ' alvo-de-toque' : ''}`}
         aria-haspopup="dialog"
         aria-expanded={!!ancora}
         aria-label={rotulo}
@@ -411,6 +473,7 @@ export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio 
           largura={Math.min(largura, window.innerWidth - 24)}
           className="escolha-no-balao-lista"
           teclado
+          dentro={naCaixa}
         />
       )}
     </span>

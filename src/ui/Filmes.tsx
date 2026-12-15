@@ -721,6 +721,7 @@ function PreviaAberta({
             subtitulo={`a página ${p.util}`}
             ancora={novo.ancora}
             evitar={novo.evitar}
+            chao={topoDaBarra()}
             opcoes={[]}
             candidatos={[]}
             atuais={[]}
@@ -851,6 +852,9 @@ function useCartaoQueEntra(raiz: React.RefObject<HTMLElement | null>) {
     for (const c of cartoes) if (!antes.has(c)) c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: SUAVE });
   });
 }
+
+/** O topo da barra da fileira, presa ao pé da tela: a ficha ao lado do filme para acima dela. */
+const topoDaBarra = () => document.querySelector(".barra-da-fileira")?.getBoundingClientRect().top;
 
 /** O "Acrescentar filme" aberto: onde o balão se prende e, pelo card do pôster sem filme, o pôster, a faixa que o balão
     não cobre e a ficha já com a sessão e a data da coluna. */
@@ -1150,6 +1154,7 @@ function Pagina({
           subtitulo={filmeDaFicha.titulo || undefined}
           ancora={comFicha.ancora}
           evitar={comFicha.evitar}
+          chao={topoDaBarra()}
           opcoes={[]}
           candidatos={[]}
           atuais={[]}

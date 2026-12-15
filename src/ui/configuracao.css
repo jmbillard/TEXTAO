@@ -125,6 +125,8 @@ button.cfg-ed:hover { border-color: var(--ultra); border-style: solid; }
 .cfg-marcar { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid var(--regua-forte); display: grid; place-items: center; flex: none; color: var(--no-ultra); }
 .cfg-escolher li button[aria-pressed='true'] .cfg-marcar { background: var(--ultra); border-color: var(--ultra); }
 .cfg-escolher li button { transition: background-color var(--rapido) var(--suave); }
+/* o contorno do foco por dentro da opção: a lista rola, e o de fora seria cortado na primeira e na última */
+.cfg-escolher li button:focus-visible { outline-offset: -2px; }
 .cfg-escolher li button.escolhida, .cfg-escolher li button.escolhida:hover:not(:disabled) { background: var(--ultra-suave); }
 .cfg-pessoa { flex: none; display: inline-flex; }
 .cfg-pessoa .cu-bolinha { width: 26px; height: 26px; font-size: 10px; }
@@ -403,6 +405,8 @@ button.cfg-nome-da-praca:focus-visible { outline: 2px solid var(--ultra); outlin
 .escolha-no-balao:hover:not(:disabled), .escolha-no-balao[aria-expanded='true'] { background: color-mix(in srgb, var(--neutro) 70%, var(--ultra) 14%); }
 .escolha-no-balao:disabled { cursor: default; opacity: 0.55; }
 .escolha-no-balao:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
+/* `alvoDeToque`: no celular, a pílula com a altura dos campos em volta */
+@media (max-width: 600px) { .escolha-no-balao.alvo-de-toque { height: 44px; } }
 .escolha-no-balao-lista li button .nota { margin-left: auto; }
 /* a grade de ícones (#560, o ícone da praça): a escolhida no fundo levemente tingido, sem check */
 .escolha-no-balao-grade { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 6px 10px 10px; }
@@ -935,7 +939,8 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
   .cfg-tabela-cadastro .c-email { display: none; }
 }
 
-/* o balão preso ao pé da tela (o `evitar` sem espaço ao lado): rola por dentro, dentro do raio (o recuo do raio em cima
-   e embaixo, e a barra nunca passa pela curva) */
+/* o balão preso ao pé da tela (o `evitar` sem espaço ao lado) e o balão ao lado da faixa que bate no chão (a barra da
+   fileira): rola por dentro, dentro do raio (o recuo do raio em cima e embaixo, e a barra nunca passa pela curva) */
 .cfg-escolher.no-pe { display: flex; flex-direction: column; padding: 14px 0; }
-.cfg-escolher.no-pe > .cfg-escolher-rolagem { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 8px; }
+.cfg-escolher.ao-lado { display: flex; flex-direction: column; padding: 8px 0; }
+.cfg-escolher:is(.no-pe, .ao-lado) > .cfg-escolher-rolagem { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 8px; }
