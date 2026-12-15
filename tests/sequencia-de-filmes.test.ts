@@ -100,6 +100,17 @@ describe('a sequência de filmes', () => {
     expect(b.enquadramento.y).toBeCloseTo(0.625, 3);
   });
 
+  it('com a coluna do pôster, a ampliação mostra a coluna inteira (o cabeçalho, o pôster e a legenda); o contorno segue no pôster', () => {
+    const [s] = montarSequencia(
+      [pagina(2, [filme('NO MEIO', 'SUPERCINE', '02/12/2026', { poster: 0 })], { posteres: [{ caixa: { x: 500, y: 300, width: 100, height: 150 }, coluna: { x: 480, y: 240, width: 140, height: 300 } }], tamanho })],
+      4 / 3,
+    );
+    expect(s.caixa).toEqual({ x: 0.5, y: 0.5, width: 0.1, height: 0.25 });
+    // a coluna (300 de 600 de altura) cabe na janela com 6% de margem
+    expect(s.enquadramento.zoom).toBeCloseTo(1.25 / (0.5 * 1.06), 3);
+    expect(s.enquadramento.y).toBeCloseTo(0.65, 3);
+  });
+
   it('o filme sem pôster pega a página inteira e não é pendente por isso', () => {
     const seq = montarSequencia(
       [
