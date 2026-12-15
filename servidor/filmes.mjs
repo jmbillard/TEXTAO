@@ -134,10 +134,10 @@ const DATA_DA_COLUNA = /^\s*\d{1,2}\/\d{1,2}\s*$/;
 /**
  * A coluna de cada pôster na página: o cabeçalho (da data "DD/MM" logo acima até o pôster, com a sessão escrita), o
  * pôster e a legenda logo abaixo (o título, o ano e a última exibição). Sem a data acima, a coluna começa no pôster. As
- * linhas contam quando o meio delas cai na largura do pôster com um oitavo de folga de cada lado. A tela usa a coluna
+ * linhas contam quando o meio delas cai na largura do pôster com 12% de folga de cada lado. A tela usa a coluna
  * para enquadrar o filme no celular e para o véu da fileira que não está na vez.
  * @param posteres [{ caixa }]; textos as linhas de texto da página (x, top, width, height)
- * @returns uma caixa por pôster, na escala da página
+ * @returns uma caixa por pôster, na escala da página, ou null no pôster sem texto em volta (a tela usa o pôster)
  */
 export function colunasDosPosteres(posteres, textos) {
   return posteres.map(({ caixa: { x, y, width, height } }) => {
@@ -150,6 +150,7 @@ export function colunasDosPosteres(posteres, textos) {
       .sort((a, b) => b.top - a.top)[0];
     const cabecalho = data ? textos.filter((l) => naColuna(l) && l.top >= data.top - 2 && l.top + l.height <= y + 2) : [];
     const linhas = [...cabecalho, ...legenda];
+    if (!linhas.length) return null;
     const x0 = Math.min(x, ...linhas.map((l) => l.x));
     const y0 = Math.min(y, ...linhas.map((l) => l.top));
     const x1 = Math.max(x + width, ...linhas.map((l) => l.x + l.width));
@@ -777,7 +778,7 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
         // a página lida antes de a data ser acertada na leitura pode guardar "AAAA-MM-DD"
         filmes: lidos.map((f) => ({ ...f, data: dataDaLeitura(f.data) })),
         sessoes: g.sessoes ? JSON.parse(g.sessoes) : [],
-        posteres: colunasDosPosteres(d?.posteres ?? [], d?.textos ?? []).map((coluna, i) => ({ ...d.posteres[i], coluna, ...(tirados.has(i) ? { doFilmeTirado: true } : {}) })),
+        posteres: colunasDosPosteres(d?.posteres ?? [], d?.textos ?? []).map((coluna, i) => ({ ...d.posteres[i], ...(coluna ? { coluna } : {}), ...(tirados.has(i) ? { doFilmeTirado: true } : {}) })),
         vagas: d?.vagas ?? [],
         tamanho: d?.tamanho ?? null,
         fileiraDeCima: fileiraDeCima(d?.posteres ?? []),

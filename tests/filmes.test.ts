@@ -1054,6 +1054,10 @@ describe('aba Filmes: a ficha do filme na prévia (V3 e V4)', () => {
     ]);
   });
 
+  it('o pôster sem texto em volta fica sem coluna, e o celular o enquadra com a folga do pôster (R5)', () => {
+    expect(colunasDosPosteres([{ caixa: { x: 100, y: 100, width: 100, height: 150 } }], [])).toEqual([null]);
+  });
+
   it('o cabeçalho da coluna de cada pôster: a data e a sessão escritas acima; na fileira de baixo, a Sessão da Tarde', () => {
     const linha = (str: string, x: number, top: number) => ({ str, x, top, width: 80, height: 10 });
     const pagina = {
