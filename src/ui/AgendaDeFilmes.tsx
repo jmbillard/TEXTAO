@@ -3,8 +3,7 @@ import { useAoMudar } from './aoVivo';
 import { armazenamento, desfazerPosterDoFilme, formaDaAgendaDeFilmes, lembrarFormaDaAgendaDeFilmes, lerAgendaDeFilmes, lerBancoDeFilmes, lerTodasAsExibicoes, lerCadastroDosFilmes, lerFichaDoFilme, mudarOCaminhoDoFilme, mudarOFilmeDoCadastro, pode, posterDoFilme, trocarFilmeDaExibicao, trocarPosterDoFilme, type PastasDaFicha } from '../dados/armazenamento';
 import { filmesParecidos, fraseDaMudanca, tituloComAno, type CampoDoFilme, type FilmeDoCadastro, type FilmeNaBusca, type MudancaDoFilme } from '../modelo/edicaoDoFilme';
 import type { QualCaminhoDoFilme } from '../modelo/caminhosDoFilme';
-import { FORMAS_DA_AGENDA, buscarNaAgenda, caminhosDaFicha, porSessao, quandoPassa, semanaDosFilmes, type AgendaDeFilmes as Agenda, type ExibicaoDoFilme, type FilmeDaAgenda, type FormaDaAgenda, type QuandoPassa } from '../modelo/agendaDeFilmes';
-import { ROTULO_DA_ETAPA } from '../modelo/pauta';
+import { FORMAS_DA_AGENDA, ROTULO_DO_ESTADO_DO_CARD, bolinhaDoCard, buscarNaAgenda, contarSemCard, estadoDoCard, caminhosDaFicha, porSessao, quandoPassa, semanaDosFilmes, type AgendaDeFilmes as Agenda, type ExibicaoDoFilme, type FilmeDaAgenda, type FormaDaAgenda, type QuandoPassa } from '../modelo/agendaDeFilmes';
 import { PASTA_DOS_NUMEROS, SEM_PASTA, buscarNoBanco, exibicaoEmDestaque, pastasDoBanco } from '../modelo/bancoDeFilmes';
 import { MaisQueAbre } from './ArtesQueRecolhem';
 import { CapaDoBanco, GradeDoBanco, ItemDoBanco } from './GradeDoBanco';
@@ -182,15 +181,15 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
   const [trocou, setTrocou] = useState(false);
   if (troca.mostrada !== 0 && !trocou) setTrocou(true);
 
+  const porData = forma === 'data';
   const filmes = agenda?.filmes ?? [];
   const semana = semanaDosFilmes(filmes, hoje, inicio);
   const sessoes = agenda ? porSessao(filmes, hoje) : [];
   const daquiEmDiante = sessoes.flatMap((s) => s.itens);
-  const resumo = forma === 'data' ? { total: semana.exibicoes, entregues: semana.ineditas } : { total: daquiEmDiante.length, entregues: daquiEmDiante.filter((x) => x.exibicao.inedito).length };
+  const resumo = porData ? { total: semana.exibicoes, entregues: semana.ineditas, semCard: contarSemCard(semana.dias.flatMap((d) => d.itens), hoje) } : { total: daquiEmDiante.length, entregues: daquiEmDiante.filter((x) => x.exibicao.inedito).length, semCard: contarSemCard(daquiEmDiante, hoje) };
   const temFilme = noBanco ? !!banco?.filmes.length : filmes.some((f) => f.exibicoes.length);
   const achados = noBanco ? [] : buscarNaAgenda(filmes, busca);
   const achadosNoBanco = noBanco && banco ? buscarNoBanco(banco.filmes, busca) : [];
-  const porData = forma === 'data';
   const pastas = noBanco && banco ? pastasDoBanco(banco.filmes) : [];
 
   return (
@@ -215,7 +214,7 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
               {/* o resumo e o "daqui em diante" numa linha de texto só (#314): o espaço entre eles não some no flex do
                   celular, e a linha quebra dentro da tela */}
               <span className="agenda-filmes-resumo">
-                <ResumoQueConta total={resumo.total} entregues={resumo.entregues} palavras={PALAVRAS} />
+                <ResumoQueConta total={resumo.total} entregues={resumo.entregues} palavras={PALAVRAS} semCard={resumo.semCard} />
                 {!porData && <span className="agenda-filmes-daqui"> daqui em diante</span>}
               </span>
             </span>
@@ -429,12 +428,15 @@ export function dataDaExibicao(e: ExibicaoDoFilme, marca: DiaDaSemana['marca']):
     capa é o botão que abre o card (o card aberto cresce dela); o clique no resto também abre. O que já passou fica
     esmaecido; o que passa hoje, em destaque (`quando`). #304: o título em até duas linhas, com o nome inteiro no
     `title`, e a linha sempre ocupando o lugar dela (vazia, um espaço): todos os cards da mesma altura. No banco de
-    filmes (#420), o pôster é do filme, sem exibição (`exibicao` null): a linha é o ano, sem o "passou" nem o "inédito". */
+    filmes (#420), o pôster é do filme, sem exibição (`exibicao` null): a linha é o ano, sem o "passou" nem o "inédito".
+    Na frente da linha, a bolinha do estado do card da exibição (o nome no `title`); o sem card que ainda vai passar
+    leva a da falta, e a linha na cor dela. */
 function PosterNaAgenda({ filme, exibicao, linha, comData = false, hoje, abrir }: { filme: FilmeDaAgenda; exibicao: ExibicaoDoFilme | null; linha?: string; comData?: boolean; hoje: string; abrir: (origem: HTMLElement | null) => void }) {
   const comAno = `${filme.titulo}${filme.ano !== null ? ` (${filme.ano})` : ''}`;
   const rotulo = exibicao ? `${comAno}, ${dataPorExtenso(exibicao.dia)}${exibicao.sessao ? `, ${exibicao.sessao}` : ''}` : comAno;
   const quando = exibicao ? quandoPassa(exibicao.dia, hoje) : undefined;
   const texto = comData && exibicao ? dataDaExibicao(exibicao, marcaDoDia(hoje, exibicao.dia)) : linha;
+  const card = exibicao ? bolinhaDoCard(exibicao, hoje) : undefined;
   return (
     <ItemDoBanco
       capa={
@@ -445,30 +447,30 @@ function PosterNaAgenda({ filme, exibicao, linha, comData = false, hoje, abrir }
       }
       nome={filme.titulo}
       linha={texto}
+      marca={exibicao && card && <BolinhaDeEstado estado={card} tam="ficha" rotulo={ROTULO_DO_ESTADO_DO_CARD[estadoDoCard(exibicao)]} className="poster-filme-card" />}
       rotulo={rotulo}
       abrir={abrir}
       classe={quando}
       classeDaLinha={comData ? 'data' : ''}
-      dados={{ 'data-quando': quando }}
+      dados={{ 'data-quando': quando, 'data-card': card }}
     />
   );
 }
 
-/** A etapa da Produção ligada pelo card da exibição, numa bolinha; sem Produção, o card no Trello ou "sem card". */
+/** O estado do card da exibição, numa bolinha e por extenso: a etapa da Produção ligada, o card sem Produção ou "Sem card". */
 function ProducaoDaExibicao({ e }: { e: ExibicaoDoFilme }) {
   const p = e.producao;
+  const estado = estadoDoCard(e);
   return (
-    <span className="ficha-filme-producao" data-etapa={p?.etapa ?? (e.trello ? 'card' : 'sem-card')}>
-      <BolinhaDeEstado estado={p?.etapa ?? (e.trello ? 'card' : 'sem-card')} tam="ficha" />
+    <span className="ficha-filme-producao" data-etapa={estado}>
+      <BolinhaDeEstado estado={estado} tam="ficha" />
       {p ? (
         <>
-          <b>{ROTULO_DA_ETAPA[p.etapa]}</b>
+          <b>{ROTULO_DO_ESTADO_DO_CARD[estado]}</b>
           {p.designers.length > 0 && <span> · {p.designers.join(', ')}</span>}
         </>
-      ) : e.trello ? (
-        'Card sem Produção'
       ) : (
-        'Sem card'
+        ROTULO_DO_ESTADO_DO_CARD[estado]
       )}
       {e.trello && (
         <BotaoDoTrello href={e.trello} pequeno lado="antes" className="ficha-filme-trello" />

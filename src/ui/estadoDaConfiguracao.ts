@@ -3,7 +3,7 @@ import { conferirConfiguracao, lerConfiguracao, lerPessoas, mudarPessoas, salvar
 import { desfazerAMao, estadoDasPracas, oQueMuda, pracasNovas, type ConferenciaDasPracas, type LigacoesDasPracas } from '../modelo/ligarPeloNome';
 import { desfazerAMaoDoCard, estadoDoCard, ligarAMaoNoCard, oQueMudaNoCard, type LigacoesDoCard } from '../modelo/ligarOCard';
 import { desfazerAMaoDosFilmes, estadoDosFilmes, ligarAMaoNosFilmes, oQueMudaNosFilmes, type LigacoesDosFilmes } from '../modelo/ligarOsFilmes';
-import { letrasDeFabrica, type Praca, type PracasNoFiltro } from '../modelo/pracas';
+import { letrasDeFabrica, type Praca } from '../modelo/pracas';
 import type { TurnoDaEscala } from '../modelo/escala';
 import { horariosArrumados, oQueMudaNosHorarios, type HorarioDoCartao } from '../modelo/horariosDoCartao';
 import { comANova, type Escolha, type EscolhaNoCard, type Nova } from './TrelloEPracasDaConfiguracao';
@@ -137,7 +137,6 @@ export function useEstadoDaConfiguracao({ avisar, admin, permissoes, celular }: 
   const podeMudar = !celular && !!quadro && !secao?.foraDoAr;
 
   const mudarPraca = (sigla: string, m: Partial<Praca>) => setRascunho((r) => r && { ...r, pracas: r.pracas.map((p) => (p.sigla === sigla ? { ...p, ...m } : p)) });
-  const mudarNoFiltro = (noFiltro: PracasNoFiltro) => setRascunho((r) => r && { ...r, noFiltro });
   const tornarPadrao = (sigla: string) => setRascunho((r) => r && { ...r, pracas: r.pracas.map((p) => ({ ...p, padrao: p.sigla === sigla })) });
   const mover = (de: number, para: number) =>
     setRascunho((r) => {
@@ -279,7 +278,6 @@ export function useEstadoDaConfiguracao({ avisar, admin, permissoes, celular }: 
     setEditando,
     mudarPraca,
     tornarPadrao,
-    mudarNoFiltro,
     mover,
     escolha,
     setEscolha,

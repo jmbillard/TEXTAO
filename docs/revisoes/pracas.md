@@ -56,12 +56,17 @@ Esta é a checklist de UI das praças editáveis na Configuração (issue #560),
 
 - [x] O filtro das praças das Produções mostra as letras do selo (VT), não o nome (VTs). A fonte é a mesma do selo do
   card (`pracaNoFiltro`, que usa o `seloDaPraca`).
-- [x] Na tela das praças, o seletor "No filtro das Produções" (o `SeletorComIcones`: Letras · Ícone) escolhe se o
-  filtro mostra as letras ou o ícone de cada praça. Com o ícone, "Praça VTs (VT)" vai no `title` e no `aria-label`.
-  A escolha vale para todos, como as praças (a `PRACAS_NO_FILTRO`, salva com a seção Praças, com a linha no "o que
-  muda" e no Histórico); sem nada salvo, são as letras. No celular, só a escolha à vista.
-- [x] Antes, a Filmes era a única com ícone (o filme vinha escrito no código das Produções). Agora, com as letras, ela
-  mostra FI; com o ícone, todas mostram o ícone (a SP e o RJ, os dois com o pino de fábrica, só se distinguem pela dica).
+- [x] A escolha Letras · Ícone (o `SeletorComIcones`, "No filtro das Produções") é de cada praça, no editor dela, junto
+  do nome, do ícone e das letras; vale também na praça nova. Não há mais a linha global no fim da lista (correção do
+  usuário em 15/12/2026: o aprovado é a Filmes com o ícone de filme no lugar das letras FI, e as outras com as letras).
+  Fica no campo `noFiltro` da praça (dentro da `PRACAS`), com a linha "VTS: no filtro das Produções" no "o que muda" e
+  no Histórico. Com o ícone, "Praça VTs (VT)" vai no `title` e no `aria-label`. Padrão: as letras; a Filmes de fábrica
+  nasce com o ícone. Migração: a `PRACAS_NO_FILTRO` de antes (global) é lida e vale como `noFiltro` de toda praça salva
+  sem a escolha dela (quem tinha o ícone passa a ter o ícone em todas); ao salvar a seção Praças, a chave antiga sai.
+  No celular, sem o editor, não há a escolha.
+- [x] Antes, a Filmes era a única com ícone (o filme vinha escrito no código das Produções). Agora, de fábrica, ela
+  mostra o ícone de filme e as outras as letras; cada praça pode trocar (a SP e o RJ, os dois com o pino de fábrica, só
+  se distinguem pela dica).
 - [x] As palavras da regra e o "também lida como" viram chips (os `Chips`): "VT" e "RIO VT" são dois. O Enter, a
   vírgula e sair do campo criam o chip; o × e o Backspace no campo vazio tiram; colar com vírgulas cria vários. O
   salvo já era uma lista (o JSON `PRACAS`), e cada item vira um chip: nada a migrar. O campo de texto de antes juntava a

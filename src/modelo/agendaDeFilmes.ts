@@ -23,6 +23,24 @@ export interface ExibicaoDoFilme {
   producao: ProducaoDoFilme | null;
 }
 
+/** O estado do card da exibição: sem card, o card sem Produção ligada ou a etapa da Produção. */
+export type EstadoDoCard = 'sem-card' | 'card' | ProducaoDoFilme['etapa'];
+export const estadoDoCard = (e: Pick<ExibicaoDoFilme, 'trello' | 'producao'>): EstadoDoCard => e.producao?.etapa ?? (e.trello ? 'card' : 'sem-card');
+export const ROTULO_DO_ESTADO_DO_CARD: Record<EstadoDoCard, string> = {
+  'sem-card': 'Sem card',
+  card: 'Card sem Produção',
+  entrada: 'Entrada',
+  produzindo: 'Produzindo',
+  entregue: 'Entregue',
+  arquivada: 'Arquivada',
+};
+/** O sem card que ainda vai passar é o que falta fazer; o que já passou não pede nada. */
+const faltaCard = (e: Pick<ExibicaoDoFilme, 'dia' | 'trello'>, hoje: string) => !e.trello && e.dia >= hoje;
+/** A bolinha do estado do card na agenda: a falta no sem card que ainda vai passar; senão, o estado. */
+export const bolinhaDoCard = (e: ExibicaoDoFilme, hoje: string): string => (faltaCard(e, hoje) ? 'falta' : estadoDoCard(e));
+/** Quantas exibições de hoje em diante ainda estão sem card. */
+export const contarSemCard = (itens: readonly FilmeNaAgenda[], hoje: string) => itens.filter((x) => faltaCard(x.exibicao, hoje)).length;
+
 /** Um filme da agenda, como o cadastro tem: o pôster é o caminho com login (null sem pôster). */
 export interface FilmeDaAgenda {
   id: string;

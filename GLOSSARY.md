@@ -855,6 +855,10 @@ o título ali mesmo, e com o Editar o ano, o título original (quando o cadastro
 ou soltar) e o filme de cada exibição (buscado no cadastro, para o cadastro repetido). Os dados vão para o Teable, onde
 mora o cadastro dos filmes; o pôster vai também para a cópia do PROMeiro; cada mudança tem o desfazer e fica no
 **histórico do filme**, com quem mudou e quando.
+Cada exibição mostra o **estado do card** numa bolinha (o nome no `title`): sem card, o card sem Produção ou a etapa da
+Produção ligada (Entrada, Produzindo, Entregue, Arquivada), a mesma da ficha. O sem card que ainda vai passar é o que
+falta fazer: a bolinha da falta, e o topo conta "N sem card" junto das exibições e das inéditas (só quando há). O que já
+passou sem card não conta.
 _Evitar_: grade (a grade é a programação da emissora; a agenda é o recorte dela que a arte acompanha)
 
 **Banco de filmes**:

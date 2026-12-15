@@ -267,19 +267,21 @@ describe('a seção Praças: conferir e salvar', () => {
     expect(eu.pracas.every((p: Praca) => !p.entrada && !p.opcao)).toBe(true);
   });
 
-  it('#560: as praças no filtro das Produções começam nas letras; o ícone salvo vale para todos, com a linha do que muda', async () => {
-    const { chefe, app } = await comServidor();
-    expect((await (await chefe('/api/eu')).json()).pracasNoFiltro).toBe('letras');
+  it('#560: cada praça escolhe as letras ou o ícone no filtro das Produções; o global de antes migra e a chave antiga sai ao salvar', async () => {
+    const { chefe, app } = await comServidor({ ...PORTAINER, PRACAS_NO_FILTRO: 'icone' });
+    // a chave antiga (todas no ícone) vale para cada praça lida
+    const antes = await (await chefe('/api/eu')).json();
+    expect(antes.pracasNoFiltro).toBeUndefined();
+    expect(antes.pracas.every((p: Praca) => p.noFiltro === 'icone')).toBe(true);
     const s = await lerSecao(chefe);
-    expect(s.salvo.noFiltro).toBe('letras');
-    const conferencia = await (await chefe('/api/configuracao/conferir', { pracas: { ...s.proposta, noFiltro: 'icone' } })).json();
-    expect(conferencia.muda).toContainEqual({ oque: 'Filtro das Produções', antes: 'as letras', depois: 'o ícone' });
-    expect((await chefe('/api/configuracao/salvar', { pracas: { ...s.proposta, noFiltro: 'icone' } })).status).toBe(200);
-    expect(app.modulos().env.PRACAS_NO_FILTRO).toBe('icone');
-    expect((await (await chefe('/api/eu')).json()).pracasNoFiltro).toBe('icone');
-    // de volta às letras: o salvo sai (sem nada salvo, as letras)
-    expect((await chefe('/api/configuracao/salvar', { pracas: { ...(await lerSecao(chefe)).proposta, noFiltro: 'letras' } })).status).toBe(200);
-    expect(app.modulos().env.PRACAS_NO_FILTRO).toBeUndefined();
+    const mista = mudar(mudar(s.proposta, 'SP', { noFiltro: 'letras' }), 'G5', { noFiltro: 'letras' });
+    const conferencia = await (await chefe('/api/configuracao/conferir', { pracas: mista })).json();
+    expect(conferencia.muda).toContainEqual({ oque: 'SP: no filtro das Produções', antes: 'o ícone', depois: 'as letras' });
+    expect((await chefe('/api/configuracao/salvar', { pracas: mista })).status).toBe(200);
+    // cada praça guarda a escolha dela dentro da PRACAS: com a chave antiga ainda no ambiente (o Portainer), nada muda para quem salvou
+    expect(JSON.parse(app.modulos().env.PRACAS).map((p: Praca) => p.noFiltro)).toEqual(['letras', 'icone', 'icone', 'icone', 'letras', 'icone']);
+    const depois = (await (await chefe('/api/eu')).json()).pracas as Praca[];
+    expect(Object.fromEntries(depois.map((p) => [p.sigla, p.noFiltro]))).toMatchObject({ SP: 'letras', G5: 'letras', RJ: 'icone', IN: 'icone' });
   });
 
   it('uma praça com corpo inválido é recusada', async () => {

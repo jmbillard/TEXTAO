@@ -210,3 +210,11 @@
 .poster-filme.passou .poster-filme-capa > img, .poster-filme.passou .poster-filme-capa > .capa-sem-poster { opacity: 0.55; filter: saturate(0.4); transition: opacity 0.25s var(--suave), filter 0.25s var(--suave); }
 .poster-filme.passou .poster-filme-titulo { opacity: 0.6; }
 .poster-filme.passou:hover .poster-filme-capa > img, .poster-filme.passou:hover .poster-filme-capa > .capa-sem-poster { opacity: 1; filter: none; }
+
+/* o estado do card de cada exibição: a bolinha na frente da linha; o sem card é vazado, como na ficha, e o que ainda
+   vai passar leva a cor da falta, também na linha (vazado, não se confunde com o Produzindo cheio). No topo, o "N sem
+   card" na mesma cor. */
+.poster-filme-linha .poster-filme-card { margin: 0 5px 1px 0; vertical-align: middle; }
+.poster-filme-linha .poster-filme-card.falta { background: transparent; box-shadow: inset 0 0 0 1.5px var(--falta); }
+.agenda-filmes .poster-filme[data-card='falta'] .poster-filme-linha { color: var(--falta); }
+.agenda-filmes-resumo .ct-falta { color: var(--falta); font-weight: 600; }
