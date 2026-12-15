@@ -559,8 +559,9 @@ export interface PaginaDaPrevia {
   erro: string;
   filmes: FilmeLido[];
   sessoes: string[];
-  /** a caixa do pôster e a coluna dele (o cabeçalho com a data e a sessão, o pôster e a legenda) */
-  posteres: { caixa: CaixaDaPagina; coluna?: CaixaDaPagina }[];
+  /** a caixa do pôster, a coluna dele (o cabeçalho, o pôster e a legenda) e o que o cabeçalho diz: a data
+      ("DD/MM/AAAA") e a sessão */
+  posteres: { caixa: CaixaDaPagina; coluna?: CaixaDaPagina; data?: string; sessao?: string }[];
   vagas: { caixa: CaixaDaPagina; texto: string }[];
   tamanho: { width: number; height: number } | null;
   /** os pôsteres da fileira de cima da página (identidade própria) */

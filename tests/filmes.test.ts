@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
-import { colunasDosPosteres, criarFilmes } from '../servidor/filmes.mjs';
+import { cabecalhosDasColunas, colunasDosPosteres, criarFilmes } from '../servidor/filmes.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { criarTrello } from '../servidor/trello.mjs';
 import referencia from './fixtures/cards-de-filme.json';
@@ -1021,6 +1021,21 @@ describe('aba Filmes: a ficha do filme na prévia (V3 e V4)', () => {
     expect(colunasDosPosteres(posteres, textos)).toEqual([
       { x: 100, y: 50, width: 110, height: 230 },
       { x: 300, y: 100, width: 100, height: 168 },
+    ]);
+  });
+
+  it('o cabeçalho da coluna de cada pôster: a data e a sessão escritas acima; na fileira de baixo, a Sessão da Tarde', () => {
+    const linha = (str: string, x: number, top: number) => ({ str, x, top, width: 80, height: 10 });
+    const pagina = {
+      posteres: [{ caixa: { x: 100, y: 100, width: 100, height: 150 } }, { caixa: { x: 300, y: 100, width: 100, height: 150 } }, { caixa: { x: 100, y: 400, width: 100, height: 150 } }],
+      textos: [linha('09/01', 110, 40), linha('SUPERCINE', 110, 60), linha('10/01', 310, 60), linha('11/01', 110, 360)],
+      sessoes: ['SUPERCINE', 'SESSÃO DA TARDE'],
+      filmes: [{ titulo: 'KONG', sessao: 'SUPERCINE', data: '09/01/2027' }],
+    };
+    expect(cabecalhosDasColunas(pagina)).toEqual([
+      { data: '09/01/2027', sessao: 'SUPERCINE' },
+      { data: '10/01/2027' },
+      { data: '11/01/2027', sessao: 'SESSÃO DA TARDE' },
     ]);
   });
 });

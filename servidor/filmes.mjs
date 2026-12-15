@@ -114,6 +114,25 @@ export function colunasDosPosteres(posteres, textos) {
   });
 }
 
+/**
+ * O cabeçalho da coluna de cada pôster: a data e a sessão escritas acima dele (a da fileira de baixo é a Sessão da
+ * Tarde). Preenche a ficha do filme que se acrescenta pelo card do pôster que ficou sem filme.
+ * @param pagina { posteres, textos, sessoes (as da leitura), filmes }
+ * @returns [{ data?, sessao? }], um por pôster
+ */
+export function cabecalhosDasColunas({ posteres = [], textos = [], sessoes = [], filmes = [] }) {
+  const daPagina = [...sessoes, ...filmes.map((f) => f.sessao)].map((s) => String(s ?? '').trim()).filter((s) => compacto(s));
+  const daTarde = daPagina.find(ehSessaoDaTarde) ?? 'SESSÃO DA TARDE';
+  const cima = fileiraDeCima(posteres);
+  const dataLida = filmes.map((f) => f.data).find((d) => /\d{4}/.test(String(d ?? ''))) ?? '';
+  return posteres.map(({ caixa }, i) => {
+    const linhas = textoAcima(caixa, textos);
+    const data = dataDaColuna(linhas, dataLida);
+    const sessao = cima.length && !cima.includes(i) ? daTarde : linhas.map((l) => daPagina.find((s) => compacto(s) === compacto(l.str))).find(Boolean);
+    return { ...(data ? { data } : {}), ...(sessao ? { sessao } : {}) };
+  });
+}
+
 /** "06/12" no alto da coluna vira "06/12/2026", no ano da data lida (na virada do ano, o ano ao lado). */
 function dataDaColuna(linhas, dataLida) {
   const m = linhas.map((l) => /\b(\d{1,2})\/(\d{1,2})\b/.exec(l.str)).find(Boolean);
@@ -722,6 +741,8 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
     let k = 0;
     paginas.forEach((g, n) => {
       const pagina = { ...g, textos: textos[n] };
+      const cabecalhos = cabecalhosDasColunas(pagina);
+      g.posteres = g.posteres.map((po, i) => ({ ...po, ...cabecalhos[i] }));
       g.filmes = g.filmes.map((_, i) => naTela(r.filmes[k++], pagina, i, r.sessoes));
     });
     marcarRepetidos(paginas);
