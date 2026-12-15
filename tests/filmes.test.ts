@@ -1006,6 +1006,36 @@ describe('aba Filmes: a ficha do filme na prévia (V3 e V4)', () => {
     expect((await abrir()).map((f: { titulo: string; poster: number | null }) => [f.titulo, f.poster])).toEqual([['KONG', 0], ['LUCA', 1], ['RIVAIS', 2]]);
   });
 
+  it('o filme posto no pôster de um filme tirado fica com o pôster ao ler de novo (F3)', async () => {
+    const lidos = [
+      { titulo: 'KONG', ano_de_producao: 2017, data: '2026-12-04', sessao: 'TELA QUENTE' },
+      { titulo: 'RIVAIS', ano_de_producao: 2024, data: '2026-12-05' },
+    ];
+    const { api, id, abrir, mudar, reler } = await conferir(lidos);
+    expect((await mudar(0, { tirar: true })).status).toBe(200);
+    expect((await acrescentar(api, id, { filme: { titulo: 'KONG 2', sessao: 'SUPERCINE', data: '04/12' }, poster: 0 })).status).toBe(200);
+    await reler(lidos);
+    expect((await abrir()).map((f: { titulo: string; poster: number | null }) => [f.titulo, f.poster])).toEqual([['KONG 2', 0], ['RIVAIS', 1]]);
+  });
+
+  it('o pôster do filme tirado vem marcado, e o desfazer não põe o filme num pôster que outro tomou (R3)', async () => {
+    const lidos = [
+      { titulo: 'KONG', ano_de_producao: 2017, data: '2026-12-04', sessao: 'TELA QUENTE' },
+      { titulo: 'RIVAIS', ano_de_producao: 2024, data: '2026-12-05' },
+    ];
+    const { api, id, abrir, mudar } = await conferir(lidos);
+    const posteres = async () => (await (await api(`/api/filmes/previas/${id}`)).json()).paginas[0].posteres.map((p: { doFilmeTirado?: boolean }) => !!p.doFilmeTirado);
+    expect(await posteres()).toEqual([false, false]);
+    const { desfazer } = await (await mudar(0, { tirar: true })).json();
+    expect(await posteres()).toEqual([true, false]);
+    expect((await acrescentar(api, id, { filme: { titulo: 'KONG 2', sessao: 'SUPERCINE', data: '04/12' }, poster: 0 })).status).toBe(200);
+    expect(await posteres()).toEqual([false, false]);
+    expect((await acrescentar(api, id, { voltar: desfazer })).status).toBe(200);
+    const filmes = (await abrir()).map((f: { titulo: string; poster: number | null }) => [f.titulo, f.poster]);
+    expect(filmes).toContainEqual(['KONG', null]);
+    expect(filmes).toContainEqual(['KONG 2', 0]);
+  });
+
   it('cada pôster vem com a coluna dele: a data e a sessão acima, o pôster e a legenda embaixo', () => {
     const posteres = [{ caixa: { x: 100, y: 100, width: 100, height: 150 } }, { caixa: { x: 300, y: 100, width: 100, height: 150 } }];
     const linha = (str: string, x: number, top: number, width = 80) => ({ str, x, top, width, height: 10 });

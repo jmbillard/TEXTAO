@@ -766,15 +766,18 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
     const paginas = q.paginas.all(id).map((g) => {
       const d = g.dados ? JSON.parse(g.dados) : null;
       textos.push(d?.textos ?? []);
+      const lidos = g.filmes ? JSON.parse(g.filmes) : [];
+      // o pôster do filme que a pessoa tirou não ficou sem filme na leitura: não ganha o card da vaga
+      const tirados = new Set((d?.tirados ?? []).map((t) => t.filme.poster).filter((k) => !lidos.some((f) => f.poster === k)));
       return {
         numero: g.numero,
         util: g.util,
         estado: g.estado,
         erro: g.erro ?? '',
         // a página lida antes de a data ser acertada na leitura pode guardar "AAAA-MM-DD"
-        filmes: g.filmes ? JSON.parse(g.filmes).map((f) => ({ ...f, data: dataDaLeitura(f.data) })) : [],
+        filmes: lidos.map((f) => ({ ...f, data: dataDaLeitura(f.data) })),
         sessoes: g.sessoes ? JSON.parse(g.sessoes) : [],
-        posteres: colunasDosPosteres(d?.posteres ?? [], d?.textos ?? []).map((coluna, i) => ({ ...d.posteres[i], coluna })),
+        posteres: colunasDosPosteres(d?.posteres ?? [], d?.textos ?? []).map((coluna, i) => ({ ...d.posteres[i], coluna, ...(tirados.has(i) ? { doFilmeTirado: true } : {}) })),
         vagas: d?.vagas ?? [],
         tamanho: d?.tamanho ?? null,
         fileiraDeCima: fileiraDeCima(d?.posteres ?? []),
@@ -915,7 +918,9 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
       const k = (dados.tirados ?? []).findIndex((t) => t.id === corpo.voltar);
       if (k < 0) return { erro: 'Este filme já voltou ou não foi tirado desta página.', status: 404 };
       const [t] = dados.tirados.splice(k, 1);
-      filmes.splice(Math.min(t.em, filmes.length), 0, t.filme);
+      // o pôster que outro filme tomou enquanto ele estava fora fica com esse outro
+      const tomado = t.filme.poster !== null && t.filme.poster !== undefined && filmes.some((x) => x.poster === t.filme.poster);
+      filmes.splice(Math.min(t.em, filmes.length), 0, tomado ? { ...t.filme, poster: null } : t.filme);
       q.gravarFilmes.run(JSON.stringify(filmes), id, n);
       q.gravarDados.run(JSON.stringify(dados), id, n);
       return { voltou: true };
@@ -990,7 +995,9 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
     const { filmes, sessoes } = respostaDaLeitura(texto);
     const antes = q.filmesGravados.get(id, n)?.filmes;
     const tirados = dados.tirados ?? [];
-    const ligados = preservarCorrecoes(antes ? JSON.parse(antes) : [], ligarPosteres(filmes, dados.posteres, dados.textos)).filter((f) => f.acrescentado || !foiTirado(tirados, f));
+    // o tirado sai antes de juntar: o pôster dele fica com o filme que a pessoa pôs no lugar
+    const novos = ligarPosteres(filmes, dados.posteres, dados.textos).filter((f) => !foiTirado(tirados, f));
+    const ligados = preservarCorrecoes(antes ? JSON.parse(antes) : [], novos);
     // na ordem dos pôsteres da página; os que ficaram sem pôster, no fim
     ligados.sort((a, b) => (a.poster ?? 1e9) - (b.poster ?? 1e9));
     q.lida.run(JSON.stringify(ligados), JSON.stringify(sessoes), agoraISO(), id, n);
