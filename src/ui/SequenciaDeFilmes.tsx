@@ -33,7 +33,7 @@ import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { FichaDoFilmeNaPrevia } from './FichaDoFilmeNaPrevia';
 import { corrigivel, sessoesDaFicha, type CamposDaFicha } from '../filmes/ficha';
-import { CRIAR_CARDS, ResumoDoEnvio } from './ResumoDoEnvio';
+import { ResumoDoEnvio } from './ResumoDoEnvio';
 import { semMovimento } from './util';
 import './sequenciaDeFilmes.css';
 
@@ -284,7 +284,6 @@ function Sequencia({
           envio={envio}
           enviar={enviar}
           mandando={mandando}
-          rotulos={CRIAR_CARDS}
           voltar={(k) => irPara(k, true)}
         />
       </div>

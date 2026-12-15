@@ -819,7 +819,7 @@ function PreviaAberta({
         </button>
         {resumo && (
           <BalaoDeEscolha
-            titulo={CRIAR_CARDS.titulo}
+            titulo={CRIAR_CARDS.botao}
             ancora={resumo}
             opcoes={[]}
             candidatos={[]}
@@ -837,7 +837,6 @@ function PreviaAberta({
                 seq={seq}
                 envio={previa.envio}
                 mandando={mandando || algumEnviando}
-                rotulos={CRIAR_CARDS}
                 enviar={() => {
                   setResumo(null);
                   return enviar();

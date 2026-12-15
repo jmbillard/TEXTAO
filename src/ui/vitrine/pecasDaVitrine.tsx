@@ -30,7 +30,7 @@ import { RecomecarADemo } from '../RecomecarADemo';
 import { EtiquetaDaCampanha } from '../EtiquetaDaCampanha';
 import { EtiquetaDoCard, EtiquetasDoCard } from '../Etiquetas';
 import { Presentes } from '../Filmes';
-import { CRIAR_CARDS, ResumoDoEnvio } from '../ResumoDoEnvio';
+import { ResumoDoEnvio } from '../ResumoDoEnvio';
 import { CriacaoDosCards } from '../CriacaoDosCards';
 import type { CardNaCriacao, CriacaoDosCards as CriacaoDosCardsNaTela } from '../../filmes/criacaoDosCards';
 import { BarraDaFileira } from '../BarraDaFileira';
@@ -653,11 +653,11 @@ export const VITRINE: Record<string, NaVitrine> = {
   },
   ResumoDoEnvio: {
     grupo: 'listas',
-    nota: 'A mesma peça na tela final do celular e no balão do "Criar cards" do computador (V10), com os textos de `CRIAR_CARDS`.',
+    nota: 'A mesma peça na tela final do celular e no balão do "Criar cards" do computador (V10).',
     variacoes: [
       v('no balão do computador', () => (
         <div className="cfg-escolher" style={{ position: 'relative', width: 400 }}>
-          <ResumoDoEnvio className="no-balao" previaId="vitrine" seq={montarSequencia(PREVIA_DA_VITRINE)} envio={{ ligado: true, faltando: [] }} enviar={async () => {}} mandando={false} voltar={nada} rotulos={CRIAR_CARDS} />
+          <ResumoDoEnvio className="no-balao" previaId="vitrine" seq={montarSequencia(PREVIA_DA_VITRINE)} envio={{ ligado: true, faltando: [] }} enviar={async () => {}} mandando={false} voltar={nada} />
         </div>
       )),
     ],

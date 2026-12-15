@@ -7,46 +7,20 @@ import './resumoDoEnvio.css';
 const prontos = (n: number) => `${n} ${n === 1 ? 'pronto' : 'prontos'}`;
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
-/** Os textos do Enviar e do resumo dele: o botão do topo, o título do balão, a conta dos cards e o que fica de fora. */
-export interface RotulosDoEnvio {
-  botao: string;
-  fazendo: string;
-  titulo: string;
-  /** o que vai nascer: os cards de filme e os da semana da Sessão da Tarde */
-  nascem: (n: { filmes: number; semanas: number }) => string;
-  /** quantos já têm card */
-  feitos: (n: number) => string;
-  /** o botão do fim, que conta cards (não filmes) */
-  fazer: (cards: number) => string;
-  /** quando fica para depois o que tem pergunta */
-  depois: string;
-  /** a seção do resultado, com o estado de cada filme */
-  secao: string;
-  indo: string;
-  feito: string;
-}
+/** O botão do topo da prévia que abre o resumo (V10): quem cria os cards é o PROMeiro. */
+export const CRIAR_CARDS = { botao: 'Criar cards', fazendo: 'Criando cards…' };
 
-/** A prévia de filmes: quem cria os cards é o PROMeiro (V10). Conta cards: os de filme e os da semana da Sessão da Tarde. */
-export const CRIAR_CARDS: RotulosDoEnvio = {
-  botao: 'Criar cards',
-  fazendo: 'Criando cards…',
-  titulo: 'Criar cards',
-  nascem: ({ filmes, semanas }) => {
-    const partes = [filmes ? plural(filmes, 'card de filme', 'cards de filme') : '', semanas ? `${semanas} da semana da Sessão da Tarde` : ''].filter(Boolean);
-    return partes.length ? partes.join(' e ') : 'Nenhum card a criar agora';
-  },
-  feitos: (n) => (n ? `${n} já ${n === 1 ? 'criado' : 'criados'}` : 'nenhum criado ainda'),
-  fazer: (cards) => (cards ? `Criar ${plural(cards, 'card', 'cards')}` : 'Criar cards'),
-  depois: 'para a próxima vez que criar os cards',
-  secao: 'Os cards',
-  indo: 'criando…',
-  feito: 'criado',
+/** O que vai nascer: os cards de filme e os da semana da Sessão da Tarde. */
+const nascem = ({ filmes, semanas }: { filmes: number; semanas: number }) => {
+  const partes = [filmes ? plural(filmes, 'card de filme', 'cards de filme') : '', semanas ? `${semanas} da semana da Sessão da Tarde` : ''].filter(Boolean);
+  return partes.length ? partes.join(' e ') : 'Nenhum card a criar agora';
 };
+const feitos = (n: number) => (n ? `${n} já ${n === 1 ? 'criado' : 'criados'}` : 'nenhum criado ainda');
 
 /**
  * O resumo do Enviar (#84, V10): a conta, os cards que vão nascer, quantos já existem, o que fica de fora (os com
- * pergunta, os sem data entre eles; o toque volta ao filme), o resultado em cada filme e o botão do fim. Os textos vêm
- * em `rotulos` (a prévia de filmes usa `CRIAR_CARDS`). A mesma peça na tela final do celular (o último item da faixa) e
+ * pergunta, os sem data entre eles; o toque volta ao filme), o resultado em cada filme e o botão do fim, que conta
+ * cards (não filmes). A mesma peça na tela final do celular (o último item da faixa) e
  * no balão do botão do topo do computador, que mostra o resumo antes de criar os cards.
  */
 export function ResumoDoEnvio({
@@ -57,7 +31,6 @@ export function ResumoDoEnvio({
   enviar,
   mandando,
   voltar,
-  rotulos,
   className = '',
 }: {
   previaId: string;
@@ -68,7 +41,6 @@ export function ResumoDoEnvio({
   enviar: () => Promise<void>;
   mandando: boolean;
   voltar: (k: number) => void;
-  rotulos: RotulosDoEnvio;
   className?: string;
 }) {
   const fim = telaFinal(seq);
@@ -83,8 +55,8 @@ export function ResumoDoEnvio({
         <h2 className="sf-conta">
           {prontos(fim.prontos)} · {fim.pergunta} com pergunta
         </h2>
-        <p className="sf-nascem">{rotulos.nascem(fim.nascem)}</p>
-        <p className="sf-trello">{rotulos.feitos(fim.feitos)}</p>
+        <p className="sf-nascem">{nascem(fim.nascem)}</p>
+        <p className="sf-trello">{feitos(fim.feitos)}</p>
         {fim.pendencias.length > 0 && (
           <>
             <h3 className="sf-sub">Ficam de fora</h3>
@@ -109,20 +81,20 @@ export function ResumoDoEnvio({
         )}
         {fim.envio.length > 0 && (
           <>
-            <h3 className="sf-sub">{rotulos.secao}</h3>
+            <h3 className="sf-sub">Os cards</h3>
             <ul className="sf-envio">
               {fim.envio.map((e) => (
                 <li key={e.k} data-estado={e.estado}>
                   <span className="sf-titulo">{titulo(e.k)}</span>
                   {e.estado === 'enviando' ? (
-                    <span className="sf-estado">{rotulos.indo}</span>
+                    <span className="sf-estado">criando…</span>
                   ) : e.estado === 'enviado' ? (
                     e.link ? (
                       <a className="sf-estado" href={e.link} target="_blank" rel="noreferrer">
-                        {rotulos.feito}
+                        criado
                       </a>
                     ) : (
-                      <span className="sf-estado">{rotulos.feito}</span>
+                      <span className="sf-estado">criado</span>
                     )
                   ) : (
                     <span className="sf-estado" title={e.erro}>
@@ -141,12 +113,12 @@ export function ResumoDoEnvio({
         ) : (
           fim.pergunta > 0 && (
             <p className="sf-dica">
-              Os com pergunta{semData ? `, ${semData === 1 ? 'o sem data' : `os ${semData} sem data`} entre eles,` : ''} ficam {rotulos.depois}.
+              Os com pergunta{semData ? `, ${semData === 1 ? 'o sem data' : `os ${semData} sem data`} entre eles,` : ''} ficam para a próxima vez que criar os cards.
             </p>
           )
         )}
         <button className="botao primario" disabled={!!soVeAPrevia() || !ligado || !fim.prontos || indo} title={soVeAPrevia()} onClick={() => void enviar()}>
-          {indo ? rotulos.fazendo : rotulos.fazer(cards)}
+          {indo ? CRIAR_CARDS.fazendo : cards ? `Criar ${plural(cards, 'card', 'cards')}` : CRIAR_CARDS.botao}
         </button>
       </div>
     </section>
