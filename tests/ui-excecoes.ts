@@ -75,7 +75,7 @@ export const SEM_LINHA_NO_CATALOGO: Record<string, { motivo: string; nomes: stri
   'src/ui/EtiquetasDaConfiguracao.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['SecaoDasEtiquetasDaEdicao'] },
   'src/ui/FichaDaAtracao.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['TiposDoAcervo', 'ListaDoAcervo', 'SecaoAcervo', 'FichaNoCelular'] },
   'src/ui/FilaZerada.tsx': { motivo: 'peça reaproveitável sem linha no catálogo: catalogar (e pôr na Vitrine)', nomes: ['TituloEmDia', 'CenaDaFilaZerada'] },
-  'src/ui/Filmes.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['Filmes', 'AvisoDoPreparo', 'Titulo', 'Circulo'] },
+  'src/ui/Filmes.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['Filmes', 'AvisoDoPreparo', 'Titulo', 'AnoNaLinha'] },
   'src/ui/FilmesCelular.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['EntradaDoCelular'] },
   'src/ui/FilmesDaConfiguracao.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['SecaoDosFilmes', 'PaginaDosFilmes', 'EscolherNosFilmes'] },
   'src/ui/HistoricoDaConfiguracao.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['PaginaDoHistorico'] },
