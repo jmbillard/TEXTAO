@@ -2987,7 +2987,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .previa { padding-bottom: 96px; }
 .fileira { position: relative; height: 116px; }
 .fileira.cima { margin-bottom: 10px; }
-.fileira.baixo { height: 64px; margin-top: 10px; }
+.fileira.baixo { height: 70px; margin-top: 10px; }
 .fileira.esperando { border-radius: 12px; background: repeating-linear-gradient(90deg, var(--neutro) 0 15.8%, transparent 15.8% 16.6%); opacity: 0.6; }
 /* uma fila por vez: os cards da outra fila esmaecem e o véu cobre a fileira de pôsteres dela, de ponta a ponta */
 .previa-pagina .cartao-filme { transition: border-color var(--rapido) var(--suave), opacity var(--medio) var(--suave); }
@@ -3026,31 +3026,42 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .cartao-filme .cf-titulo.cortado .cf-ano { visibility: hidden; }
 .cartao-filme .cf-linha .cf-ano { display: none; }
 .cartao-filme:has(.cf-titulo.cortado) .cf-linha .cf-ano { display: inline; }
-.cartao-filme.corrige, .cartao-filme.vaga-do-poster { cursor: pointer; }
+.cartao-filme.vaga-do-poster { cursor: pointer; }
 .cartao-filme.vaga-do-poster:hover, .cartao-filme.vaga-do-poster:focus-visible { border-color: var(--ultra); }
 .cartao-filme .cf-linha { margin-top: auto; display: flex; flex-wrap: wrap; gap: 0 8px; align-items: center; font-size: 12.5px; color: var(--tinta2); font-variant-numeric: tabular-nums; }
 /* o card estreito (8 colunas na fileira de cima): o pôster em miniatura no canto, a sessão ao lado dele e o título
    embaixo, na largura toda */
 @container cartao-filme (max-width: 199px) {
   .cartao-filme:not(.baixo) > .cf-poster { position: absolute; top: 9px; left: 9px; width: 24px; height: 36px; border-radius: 3px; }
-  .cartao-filme:not(.baixo) > .cf-corpo { grid-column: 1 / -1; }
+  .cartao-filme:not(.baixo) > .cf-corpo { grid-column: 1 / -1; gap: 2px; }
   .cartao-filme:not(.baixo) .cf-sessao { min-height: 36px; padding-left: 31px; white-space: normal; }
   .cartao-filme:not(.baixo) .cf-titulo { -webkit-line-clamp: 2; }
+  .cartao-filme:not(.baixo) .cf-linha { gap: 0 4px; font-size: 11px; line-height: 1.2; }
+  .cartao-filme:not(.baixo) .cf-inedito { font-size: 9px; }
   .cartao-filme.atencao:not(.baixo) .cf-titulo, .cartao-filme.filme-repetido:not(.baixo) .cf-titulo { -webkit-line-clamp: 1; }
 }
 /* mais estreito ainda (9 ou mais colunas, com o filme acrescentado à mão, V4): o título numa linha, para a linha do
    ano e do inédito caber nas duas que sobram */
 @container cartao-filme (max-width: 139px) {
-  .cartao-filme:not(.baixo) .cf-titulo { -webkit-line-clamp: 1; }
+  .cartao-filme:not(.baixo) .cf-titulo { -webkit-line-clamp: 1; overflow-wrap: normal; }
+  .cartao-filme:not(.baixo) > .cf-poster { width: 20px; height: 30px; }
+  .cartao-filme:not(.baixo) .cf-sessao { min-height: 30px; padding-left: 26px; }
+  /* quem mexe no card fica no grifo do título, na cor da pessoa: a rubrica não cabe */
+  .cartao-filme:not(.baixo) .cf-corpo .rubrica { display: none; }
 }
-/* o cartão de baixo estreito (a Sessão da Tarde com três ou mais filmes) também deixa o pôster para a página: o
-   título, a anotação e a data cabem na largura toda (V15) */
+/* o cartão de baixo estreito (a Sessão da Tarde com três ou mais filmes): o pôster em miniatura no canto e o texto ao
+   lado dele (V15) */
 @container cartao-filme (max-width: 119px) {
-  .cartao-filme.baixo > .cf-poster { display: none; }
-  .cartao-filme.baixo > .cf-corpo { margin-left: -9px; }
+  .cartao-filme.baixo > .cf-poster { position: absolute; top: 9px; left: 9px; width: 20px; height: 30px; border-radius: 3px; }
+  .cartao-filme.baixo > .cf-corpo { grid-column: 1 / -1; padding-left: 26px; }
   .cartao-filme.baixo .cf-nota { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
-.cartao-filme.baixo .cf-linha { line-height: 1.2; }
+/* o de baixo estreitíssimo (a janela estreita, com muitos filmes na Sessão da Tarde): o pôster fica só na página */
+@container cartao-filme (max-width: 89px) {
+  .cartao-filme.baixo > .cf-poster { display: none; }
+  .cartao-filme.baixo > .cf-corpo { padding-left: 0; }
+}
+.cartao-filme.baixo .cf-linha { gap: 0 4px; font-size: 11.5px; line-height: 1.2; }
 .cartao-filme .cf-inedito { font-size: 10px; font-weight: 700; color: var(--ultra-tinta); letter-spacing: 0.05em; }
 .cartao-filme.baixo { grid-template-columns: auto minmax(0, 1fr); align-items: center; padding: 6px 8px; gap: 9px; }
 .cartao-filme.baixo .cf-poster { width: 36px; height: 52px; }

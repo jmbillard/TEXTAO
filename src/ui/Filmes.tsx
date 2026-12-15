@@ -22,7 +22,7 @@ import {
 } from "../dados/armazenamento";
 import { corDe, iniciais, nomesCurtos, primeiroNome as primeiro } from "../dados/cores";
 import { andamentoNaLista, estadoDaPagina } from "../filmes/andamento";
-import { montarFileiras, podeSubir, type ItemDaFileira } from "../filmes/fileiras";
+import { ehSessaoDaTarde, montarFileiras, podeSubir, type ItemDaFileira } from "../filmes/fileiras";
 import { faixasDoVeu, filasDaPrevia, ladoDaPagina, posicaoNasFilas, rolagemMinima, trechoDaFila, type Fila, type Lado } from "../filmes/filas";
 import { EXPLICA_SEM_DATA, explicaONaoAchado, opcoesDaPergunta, sessaoDoCartao } from "../filmes/perguntas";
 import { useTelaDeCelular } from "./faixa";
@@ -48,8 +48,8 @@ import { corrigivel, sessoesDaFicha, type CamposDaFicha } from "../filmes/ficha"
    própria em cima, Sessão da Tarde embaixo), e a página grande embaixo. Cada card tem uma marca só, da conferência
    com o banco: ✓ pronto, ! pede atenção (abre o balão com a pergunta) ou o Trello (já tem card). O filme que a leitura
    pôs por engano na Sessão da Tarde deixa "???" na vaga do pôster dele em cima: arrastado até lá, ele pede a sessão,
-   a da coluna dele na página primeiro (só de baixo para cima). O Enviar, o mesmo do editor de roteiros, manda os
-   prontos de toda a prévia; o que der erro mostra o motivo e vai no próximo Enviar. "Ler de novo" lê a página outra
+   a da coluna dele na página primeiro (só de baixo para cima). O Criar cards (o resumo antes, o `ResumoDoEnvio`) cria os cards dos
+   prontos de toda a prévia; o que der erro mostra o motivo e vai na próxima vez que criar os cards. "Ler de novo" lê a página outra
    vez com a IA e guarda o que foi corrigido à mão; o filme corrigido (ou enviado) que a leitura nova não achou fica com
    um !, e a pessoa decide se ele fica ou sai.
    Várias pessoas na mesma prévia: cada tela avisa o servidor a cada poucos segundos (e diz o card em que mexe) e
@@ -665,7 +665,7 @@ function PreviaAberta({
   const filas = filasDaPrevia(previa.paginas);
   const lado = ladoPedido?.pag === pag ? ladoPedido.lado : ladoDaPagina(filas, p.numero, "cima");
   const naFila = posicaoNasFilas(filas, previa.paginas, p.numero, lado);
-  const irParaFila = (f: Fila) => {
+  const irParaFila = (f: Pick<Fila, "numero" | "lado">) => {
     const i = previa.paginas.findIndex((g) => g.numero === f.numero);
     setLadoPedido({ pag: i, lado: f.lado });
     if (i !== pag) setPag(i);
@@ -816,9 +816,9 @@ function PreviaAberta({
                   return enviar();
                 }}
                 voltar={(k) => {
-                  // o toque no que fica de fora leva à página dele, com o cartão em destaque
+                  // o toque no que fica de fora leva à fila dele, com o cartão em destaque
                   setResumo(null);
-                  setPag(previa.paginas.findIndex((g) => g.numero === seq[k].numero));
+                  irParaFila({ numero: seq[k].numero, lado: ehSessaoDaTarde(seq[k].filme.sessao) ? "baixo" : "cima" });
                   setDestaque(seq[k].filme.poster);
                 }}
               />
@@ -1280,7 +1280,7 @@ export function Titulo({ filme, cortavel }: { filme: FilmeLido; cortavel?: boole
     const el = caixa.current;
     if (!cortavel || !el) return;
     // o ano continua no título (escondido quando corta): a conta não muda com a troca, e não pisca
-    const medir = () => setCortado(el.scrollHeight > el.clientHeight + 1);
+    const medir = () => setCortado(el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1);
     medir();
     const o = new ResizeObserver(medir);
     o.observe(el);
@@ -1290,7 +1290,7 @@ export function Titulo({ filme, cortavel }: { filme: FilmeLido; cortavel?: boole
   return (
     <span className={`cf-titulo${cortado ? " cortado" : ""}`} ref={caixa}>
       <span className="cf-grifo">{filme.titulo || <Duvida semente={filme.data + filme.sessao} rotulo="Sem título" />}</span>
-      {ano ? <span className="cf-ano"> ({ano})</span> : null}
+      {ano ? <> <span className="cf-ano">({ano})</span></> : null}
     </span>
   );
 }

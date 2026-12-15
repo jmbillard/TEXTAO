@@ -76,4 +76,4 @@
 /* o corpo, a conta, as pendências, o envio e o Enviar: a peça ResumoDoEnvio (resumoDoEnvio.css) */
 /* a ficha do filme (V3/V4): o Corrigir e o Acrescentar filme no pé do card, no tamanho do polegar */
 .card-celular > .cc-ficha { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; }
-.cc-ficha > button { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
+.cc-ficha > button { min-height: 44px; min-width: 44px; justify-content: center; display: inline-flex; align-items: center; gap: 6px; }
