@@ -55,6 +55,8 @@ const DA_TARDE = [
   { titulo: 'TARDE FICTICIA DOIS', ano_de_producao: 2017, sessao: 'SESSÃO DA TARDE', data: '2027-01-05' },
   { titulo: 'TARDE SEM DATA', ano_de_producao: 1990, sessao: 'SESSÃO DA TARDE', data: '' },
 ];
+/** Um pôster da fileira de cima que a leitura não devolve: o pôster sem filme, com o cabeçalho da coluna. */
+const SO_NO_PDF = { titulo: 'O FILME QUE A LEITURA NAO VIU', sessao: 'CINEMACO', data: '2027-01-10' };
 /** A segunda página útil: um filme só. */
 const DA_SEGUNDA = [{ titulo: 'FILME DA SEGUNDA PAGINA', ano_de_producao: 2020, sessao: 'SUPERCINE', data: '2027-01-15' }];
 const leitura = async (endereco, init) => {
@@ -75,7 +77,7 @@ async function pdfDaPrevia(capaDoFim = 'FIM') {
   pg.drawRectangle({ x: 0, y: 0, width: 842, height: 595, color: rgb(0.09, 0.13, 0.23) });
   const cores = [[176, 52, 40], [32, 92, 150], [60, 120, 70], [120, 70, 140]];
   const fileiras = [
-    [360, 100, DE_CIMA, 80],
+    [360, 90, [...DE_CIMA, SO_NO_PDF], 80],
     [110, 260, DA_TARDE, 70],
   ];
   for (const [k, [y, passo, filmes, largura]] of fileiras.entries())
@@ -296,13 +298,14 @@ async function principal() {
     // V1: a data AAAA-MM-DD da leitura aparece como DD/MM
     const datas = await p.locator(`.fileira.cima .cartao-filme:not(.vaga-do-poster) ${DATA}`).allTextContents();
     assert.deepEqual(datas, ['01/01', '02/01', '03/01', '04/01', '05/01', '08/01', '09/01', '09/01']);
-    // o pôster que a leitura não ligou a filme nenhum (o do Kong repetido) ganha o card da vaga, com o cabeçalho da coluna
+    // o pôster que a leitura não ligou a filme nenhum ganha o card da vaga, com o cabeçalho da coluna; o do Kong
+    // repetido, que o título não pegou (o primeiro Kong ficou com o outro), é dele pela data da coluna
     const vaga = p.locator('.fileira.cima .vaga-do-poster');
-    assert.deepEqual(await vaga.evaluateAll((v) => v.map((x) => [x.querySelector('.cf-sessao')?.textContent, x.querySelector('.cf-nota')?.textContent, x.querySelector('.cf-linha')?.textContent])), [['CINEMACO', 'sem título', '09/01']]);
+    assert.deepEqual(await vaga.evaluateAll((v) => v.map((x) => [x.querySelector('.cf-sessao')?.textContent, x.querySelector('.cf-nota')?.textContent, x.querySelector('.cf-linha')?.textContent])), [['CINEMACO', 'sem título', '10/01']]);
     await vaga.click();
     const novo = p.locator('.cfg-escolher', { hasText: 'Acrescentar filme' });
     await novo.waitFor();
-    assert.equal(await novo.getByRole('textbox', { name: 'Data' }).inputValue(), '09/01');
+    assert.equal(await novo.getByRole('textbox', { name: 'Data' }).inputValue(), '10/01');
     assert.equal((await novo.getByRole('button', { name: 'Sessão' }).textContent()).trim(), 'CINEMACO');
     await capturar(p, 'vaga-do-poster');
     await p.keyboard.press('Escape');
