@@ -996,7 +996,7 @@ async function porEmail(pc, url, leitura, pdf) {
   if (CAPTURAS) await pc.screenshot({ path: join(CAPTURAS, 'computador-email-03-preparada.png') });
   await pc.goto(`${url}#/filmes`);
   await f.waitFor({ timeout: 30000 });
-  assert.match((await f.locator('.some').textContent()).replace(/\s+/g, ' '), /^2 páginas · chegou por e-mail em /);
+  assert.match((await f.locator('.some').textContent()).replace(/\s+/g, ' '), /^chegou por e-mail em \d\d\/\d\d\/\d{4}$/);
 }
 
 async function principal() {
