@@ -382,7 +382,7 @@ const PREVIA_DA_VITRINE: PaginaDaPrevia[] = [
       filmeDaVitrine('FILME FICTÍCIO UM', 'SUPERCINE', '05/12/2026'),
       filmeDaVitrine('FILME FICTÍCIO DOIS', 'TELA QUENTE', '06/12/2026'),
       filmeDaVitrine('QUAL FILME', 'CORUJÃO', '06/12/2026', confDaVitrine('atencao', 'qual-filme')),
-      filmeDaVitrine('JÁ NO TRELLO', 'SUPERCINE', '12/12/2026', confDaVitrine('trello'), { envio: { estado: 'enviado', link: 'https://trello.com/c/FICTICIO' } }),
+      filmeDaVitrine('JÁ TEM CARD', 'SUPERCINE', '12/12/2026', confDaVitrine('trello'), { envio: { estado: 'enviado', link: 'https://trello.com/c/FICTICIO' } }),
       filmeDaVitrine('TARDE FICTÍCIA', 'SESSÃO DA TARDE', '07/12/2026'),
       filmeDaVitrine('TARDE SEM DATA', 'SESSÃO DA TARDE', '', confDaVitrine('atencao', 'sem-data')),
     ],
@@ -679,7 +679,7 @@ export const VITRINE: Record<string, NaVitrine> = {
           <BarraDaFileira pagina={2} lado="cima" k={2} total={9} anterior={nada} proxima={nada} resumo={false} />
         </div>
       )),
-      v('na última fila', () => (
+      v('na última fileira', () => (
         <div className="vitrine-barra-da-fileira">
           <BarraDaFileira pagina={5} lado="baixo" k={8} total={9} anterior={nada} proxima={nada} resumo />
         </div>
@@ -688,14 +688,14 @@ export const VITRINE: Record<string, NaVitrine> = {
   },
   CartaoDaVagaDoPoster: {
     grupo: 'listas',
-    nota: 'No lugar do pôster que ficou sem filme, na fila de cima ou na de baixo da prévia.',
+    nota: 'No lugar do pôster que ficou sem filme, na fileira de cima ou na de baixo da prévia.',
     variacoes: [
-      v('na fila de cima', () => (
+      v('na fileira de cima', () => (
         <div className="fileira cima" style={{ width: 180 }}>
           <CartaoDaVagaDoPoster numero={3} poster={POSTER} data="12/01" sessao="CINE NOITE" style={{ left: 0, width: '100%' }} abrir={nada} />
         </div>
       )),
-      v('na fila de baixo', () => (
+      v('na fileira de baixo', () => (
         <div className="fileira baixo" style={{ width: 220 }}>
           <CartaoDaVagaDoPoster numero={9} poster={POSTER} data="13/01" baixo style={{ left: 0, width: '100%' }} abrir={nada} />
         </div>

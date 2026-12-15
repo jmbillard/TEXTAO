@@ -24,7 +24,7 @@ export function CartaoDaVagaDoPoster({
   /** "DD/MM", ou vazio quando o cabeçalho não tem data */
   data: string;
   sessao?: string;
-  /** na fila de baixo (a Sessão da Tarde) */
+  /** na fileira de baixo (a Sessão da Tarde) */
   baixo?: boolean;
   destaque?: boolean;
   style?: CSSProperties;
