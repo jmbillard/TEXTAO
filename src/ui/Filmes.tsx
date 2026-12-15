@@ -692,7 +692,7 @@ function PreviaAberta({
     if (i !== pag) setPag(i);
   };
   // o "Resumo ›" da barra abre o balão preso ao "Criar cards" do topo; com a página rolada (a última fileira é a de
-  // baixo), a página sobe até o botão antes, para o balão abrir à vista (R7)
+  // baixo), a página sobe até o botão antes, para o balão abrir à vista
   const abrirResumo = () => {
     const b = criarCards.current;
     if (!b) return;
@@ -962,12 +962,12 @@ function Pagina({
   // o clique que fechou a ficha (fora do balão) não a abre de novo no mesmo cartão
   const fechouEm = useRef({ i: -1, em: 0 });
   const fecharFicha = useCallback(() => {
-    // o foco volta ao lápis do cartão (F12), a não ser que o clique que fechou tenha levado o foco a outro lugar
+    // o foco volta ao lápis do cartão, a não ser que o clique que fechou tenha levado o foco a outro lugar
     const solto = document.activeElement === document.body || !!document.activeElement?.closest(".balao-da-ficha");
     const lapis = ficha && p.filmes[ficha.i] && fileiras.current?.querySelector<HTMLElement>(`[data-card="${idDoCartao(p.filmes[ficha.i], ficha.i)}"] .cf-corrigir`);
     if (solto) lapis?.focus({ preventScroll: true });
     setFicha((f) => (f && (fechouEm.current = { i: f.i, em: performance.now() }), null));
-  }, [ficha, p.filmes]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ficha, p.filmes]);
   /** A faixa do filme na tela, que o balão não cobre: do card até a coluna do pôster dele (o cabeçalho e a legenda). */
   const faixaDoFilme = (cartao: Element, poster: number | null) => {
     const c = cartao.getBoundingClientRect();

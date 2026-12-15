@@ -7,14 +7,14 @@
 .ficha-da-previa-pe { display: flex; justify-content: flex-end; padding-top: 8px; border-top: 1px solid var(--regua); }
 .ficha-da-previa-pe:empty { display: none; }
 .ficha-da-previa-tirar { display: inline-flex; align-items: center; gap: 6px; color: var(--perigo); }
-/* no balão estreito (o celular, e o tablet de 820), a sessão fica na largura toda, com a data e o ano embaixo (F9) */
+/* no balão estreito (o celular, e o tablet de 820), a sessão fica na largura toda, com a data e o ano embaixo  */
 @container ficha-da-previa (max-width: 400px) {
   .ficha-da-previa-linha { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .ficha-da-previa-linha > :first-child { grid-column: 1 / -1; }
 }
 
 /* o cartão da prévia que abre a ficha: o clique em qualquer lugar dele, ou o lápis na quina de baixo (no mouse, aparece
-   ao passar; no toque, fica à vista). A linha da data deixa o lugar do lápis livre: o inédito não fica embaixo dele (F5) */
+   ao passar; no toque, fica à vista). A linha da data deixa o lugar do lápis livre: o inédito não fica embaixo dele */
 .cartao-filme.corrige .cf-linha { padding-right: 20px; }
 .cartao-filme.corrige { cursor: pointer; }
 .cartao-filme.corrige:hover { border-color: var(--regua-forte); }

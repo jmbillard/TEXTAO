@@ -2969,7 +2969,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 
 .previa { max-width: var(--largura-quadro); margin: 0 auto; padding: 18px 28px 60px; }
 .previa-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 32px; margin-bottom: 14px; }
-/* no tablet, o vão menor deixa o "Criar cards" na linha do resto, sem cair sozinho na de baixo (F8) */
+/* no tablet, o vão menor deixa o "Criar cards" na linha do resto, sem cair sozinho na de baixo */
 @media (max-width: 1023px) { .previa-cab { column-gap: 16px; } }
 /* o nome da prévia na serifa dos títulos (#264: a mono fica para claquete, caminho e código) */
 .previa-cab h1 { font: 400 30px/1.15 var(--serifa); letter-spacing: -0.01em; margin: 0; min-width: 0; overflow-wrap: anywhere; }
@@ -2992,7 +2992,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .fileira.baixo { height: 70px; margin-top: 10px; }
 .fileira.esperando { border-radius: 12px; background: repeating-linear-gradient(90deg, var(--neutro) 0 15.8%, transparent 15.8% 16.6%); opacity: 0.6; }
 /* uma fileira por vez: os cards da outra fileira esmaecem e o véu cobre a fileira de pôsteres dela, de ponta a ponta */
-/* trocar a disposição (o filme que entra, sai ou volta) desliza os vizinhos e muda a largura de todos juntos (F11) */
+/* trocar a disposição (o filme que entra, sai ou volta) desliza os vizinhos e muda a largura de todos juntos */
 .previa-pagina .cartao-filme { transition: border-color var(--rapido) var(--suave), opacity var(--medio) var(--suave), left var(--medio) var(--suave), width var(--medio) var(--suave); }
 .previa-pagina[data-vez="cima"] .fileira.baixo .cartao-filme, .previa-pagina[data-vez="baixo"] .fileira.cima .cartao-filme { opacity: 0.38; }
 .veu-da-fileira { position: absolute; left: 0; right: 0; z-index: 3; background: var(--papel); opacity: 0; pointer-events: none; transition: opacity var(--medio) var(--suave); }
@@ -3006,7 +3006,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .barra-da-fileira-rotulo { width: 220px; flex: none; display: grid; justify-items: center; font: 600 13.5px/1.2 var(--sans); white-space: nowrap; }
 .barra-da-fileira-rotulo small { font: 500 11px var(--mono); color: var(--tinta2); font-variant-numeric: tabular-nums; }
 @media (max-width: 600px) { .barra-da-fileira-rotulo { width: 150px; } .barra-da-fileira .seta { width: 88px; } }
-/* a caixinha do desfazer fica acima da barra, sem cobrir os botões dela (F4) */
+/* a caixinha do desfazer fica acima da barra, sem cobrir os botões dela */
 .desfazer.acima-da-barra { bottom: 72px; }
 /* cada card é uma ficha de papel, como as da fila; o que pede atenção ganha a borda quente e a anotação à mão logo
    abaixo do título. No mouse só muda a cor da borda. */
@@ -3068,7 +3068,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .cartao-filme.baixo .cf-nota { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 /* o de baixo estreitíssimo (a janela estreita, com muitos filmes na Sessão da Tarde): a miniatura na altura de uma
-   linha, no começo da primeira linha do título, e o resto na largura toda (R6) */
+   linha, no começo da primeira linha do título, e o resto na largura toda */
 @container cartao-filme (max-width: 89px) {
   .fileira .cartao-filme.baixo > .cf-poster { top: 7px; left: 8px; width: 11px; height: 16px; border-radius: 2px; }
   .cartao-filme.baixo > .cf-corpo { padding-left: 0; }
