@@ -44,9 +44,12 @@ export function mesmoTitulo(texto, titulo) {
   return distancia(x, y) <= Math.floor(Math.max(x.length, y.length) * 0.12);
 }
 
-/** Cada filme vai para o pôster logo acima do seu título; sem achar o título, e com um pôster por filme, vai pela ordem. */
+/**
+ * Cada filme vai para o pôster logo acima do seu título. O que não achou o título (a legenda grudada na do vizinho ou
+ * partida em duas linhas) vai para o pôster sem filme da coluna dele: a data no alto da coluna é a do filme e, entre
+ * os que sobraram, só esse filme e só esse pôster têm essa data. Sem isso, e com um pôster por filme, vai pela ordem.
+ */
 export function ligarPosteres(filmes, posteres, textos) {
-  const usados = new Set();
   const peloTitulo = filmes.map((f) => {
     if (compacto(f.titulo).length < 2) return null;
     let melhor = null;
@@ -60,12 +63,44 @@ export function ligarPosteres(filmes, posteres, textos) {
       });
     return melhor ? melhor.i : null;
   });
+  const usados = new Set();
+  const ligados = peloTitulo.map((p) => {
+    if (p === null || usados.has(p)) return null;
+    usados.add(p);
+    return p;
+  });
+  for (const [i, p] of pelaColuna(filmes, posteres, textos, ligados, usados)) {
+    ligados[i] = p;
+    usados.add(p);
+  }
   return filmes.map((f, i) => {
-    let p = peloTitulo[i];
-    if (p === null && posteres.length === filmes.length) p = i;
-    if (p !== null && usados.has(p)) p = null;
-    if (p !== null) usados.add(p);
+    let p = ligados[i];
+    if (p === null && posteres.length === filmes.length && !usados.has(i)) {
+      p = i;
+      usados.add(p);
+    }
     return { ...f, poster: p };
+  });
+}
+
+/** Os pares [filme, pôster] dos que sobraram sem par cuja data só bate uma vez de cada lado; a sessão escrita no alto
+    da coluna, se é a de outro filme da página, desfaz o par. */
+function pelaColuna(filmes, posteres, textos, ligados, usados) {
+  const dataDe = (f) => dataDaLeitura(f.data);
+  const soltos = filmes.flatMap((f, i) => (ligados[i] === null && /^\d{2}\/\d{2}\/\d{4}$/.test(dataDe(f)) ? [i] : []));
+  if (!soltos.length) return [];
+  const sessoes = new Set(filmes.map((f) => compacto(f.sessao)).filter(Boolean));
+  const livres = posteres.flatMap(({ caixa }, p) => {
+    if (usados.has(p)) return [];
+    const linhas = textoAcima(caixa, textos);
+    return [{ p, linhas, sessoesNoAlto: linhas.map((l) => compacto(l.str)).filter((s) => sessoes.has(s)) }];
+  });
+  return soltos.flatMap((i) => {
+    const f = filmes[i];
+    const candidatos = livres.filter((l) => dataDaColuna(l.linhas, dataDe(f)) === dataDe(f));
+    if (candidatos.length !== 1 || soltos.filter((j) => dataDe(filmes[j]) === dataDe(f)).length !== 1) return [];
+    const { p, sessoesNoAlto } = candidatos[0];
+    return sessoesNoAlto.some((s) => s !== compacto(f.sessao)) ? [] : [[i, p]];
   });
 }
 
