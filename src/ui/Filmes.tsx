@@ -22,6 +22,7 @@ import {
 } from "../dados/armazenamento";
 import { corDe, iniciais, nomesCurtos, primeiroNome as primeiro } from "../dados/cores";
 import { andamentoNaLista, estadoDaPagina } from "../filmes/andamento";
+import { criacaoDosCards, rodadasEmCurso } from "../filmes/criacaoDosCards";
 import { ehSessaoDaTarde, montarFileiras, podeSubir, type ItemDaFileira } from "../filmes/fileiras";
 import { faixasDoVeu, filasDaPrevia, ladoDaPagina, posicaoNasFilas, rolagemMinima, trechoDaFila, type Fila, type Lado } from "../filmes/filas";
 import { EXPLICA_SEM_DATA, explicaONaoAchado, opcoesDaPergunta, sessaoDoCartao } from "../filmes/perguntas";
@@ -29,11 +30,12 @@ import { useTelaDeCelular } from "./faixa";
 import { EntradaDoCelular } from "./FilmesCelular";
 import { SequenciaDeFilmes } from "./SequenciaDeFilmes";
 import { CRIAR_CARDS, ResumoDoEnvio } from "./ResumoDoEnvio";
+import { CriacaoDosCards } from "./CriacaoDosCards";
 import { BarraDaFila } from "./BarraDaFila";
 import { CartaoDaVagaDoPoster } from "./CartaoDaVagaDoPoster";
 import { BalaoDeEscolha } from "./BalaoDeEscolha";
 import { montarSequencia } from "../filmes/sequencia";
-import { Icone, LogoDoTrello } from "./icones";
+import { Icone } from "./icones";
 import { LinkQuebrado } from "./LinkQuebrado";
 import { AvisoDeSoltar, BolinhaDeEstado, BotaoDeIncluir, ConviteCompacto, Duvida, Marca, Riscado } from "./pecas";
 import { AgendaDeFilmes } from "./AgendaDeFilmes";
@@ -76,6 +78,8 @@ const vaiNoEnvio = (f: FilmeLido) =>
   f.envio?.estado !== "enviado";
 /** De quanto em quanto tempo a prévia aberta avisa que está ali e pergunta se mudou (e a lista, quem está em cada uma). */
 const BATIDA_MS = 2500;
+/** As rodadas do Criar cards que a tela segue, por prévia: sobrevivem à troca da tela do computador pela do celular. */
+const rodadasSeguidas = new Map<string, string[]>();
 export const LISTA_MS = 5000;
 /** "Ana tá vendo", "Ana e Bruno tão vendo", "Ana e mais 2 tão vendo". */
 export const taoVendo = (pessoas: { nome: string }[]) =>
@@ -526,12 +530,31 @@ export function usePreviaAberta(id: string, avisar: (t: string) => void) {
   // o Enviar, o mesmo no computador e no celular (#84): os prontos de toda a prévia passam a "enviando" e a prévia é
   // reaberta; o resultado de cada filme (enviado ou o erro) chega pela batida, quando a versão muda
   const [mandando, setMandando] = useState(false);
+  // a criação dos cards: a tela segue as rodadas do Criar cards (a desta tela e a que estava indo ao abrir ou
+  // recarregar) até a pessoa voltar para a prévia; a troca do computador para o celular (girar o tablet) não esquece
+  const [rodadas, setRodadasNaTela] = useState(() => rodadasSeguidas.get(id) ?? []);
+  const setRodadas = useCallback(
+    (novas: string[]) => {
+      rodadasSeguidas.set(id, novas);
+      setRodadasNaTela(novas);
+    },
+    [id],
+  );
+  const seguir = useCallback((novas: string[]) => setRodadas([...new Set([...(rodadasSeguidas.get(id) ?? []), ...novas])]), [id, setRodadas]);
+  const emCurso = previa ? rodadasEmCurso(previa.paginas).filter((r) => !rodadas.includes(r)).join() : "";
+  useEffect(() => {
+    if (emCurso) seguir(emCurso.split(","));
+  }, [emCurso, seguir]);
+  const criacao = previa && rodadas.length ? criacaoDosCards(previa.paginas, rodadas) : null;
+  const fecharCriacao = useCallback(() => trocarComTransicao(() => setRodadas([])), [setRodadas]);
   const enviar = async () => {
     if (mandando) return;
     setMandando(true);
     try {
-      await enviarPrevia(id);
+      const { rodada } = await enviarPrevia(id);
       await carregar();
+      // a prévia sai de cena e a tela fica só com os cards que vão nascer
+      if (rodada) trocarComTransicao(() => seguir([rodada]));
     } catch (e) {
       avisar(e instanceof Error ? e.message : String(e));
     } finally {
@@ -565,7 +588,7 @@ export function usePreviaAberta(id: string, avisar: (t: string) => void) {
     tentou.current = true;
     void preparar();
   }, [porPreparar, preparar]);
-  return { previa, falha, pessoas, carregar, mudar, mexer: setMeuCard, enviar, mandando, preparo, preparar, tirar, acrescentar, caixinha };
+  return { previa, falha, pessoas, carregar, mudar, mexer: setMeuCard, enviar, mandando, preparo, preparar, tirar, acrescentar, caixinha, criacao: criacao?.total ? criacao : null, fecharCriacao };
 }
 
 /** A preparação da prévia que chegou por e-mail, nesta tela: as páginas feitas, o total e se parou no meio. */
@@ -608,7 +631,7 @@ function PreviaAberta({
   verPrevias: () => void;
   voltar: () => void;
 }) {
-  const { previa, falha, pessoas, carregar, mudar, mexer: setMeuCard, enviar, mandando, preparo, preparar, tirar, acrescentar, caixinha } = usePreviaAberta(id, avisar);
+  const { previa, falha, pessoas, carregar, mudar, mexer: setMeuCard, enviar, mandando, preparo, preparar, tirar, acrescentar, caixinha, criacao, fecharCriacao } = usePreviaAberta(id, avisar);
   const [pag, setPagAgora] = useState(0);
   // o "Acrescentar filme" (V4): a ficha no balão preso ao botão, para a página à vista; pelo card do pôster sem filme,
   // já com a sessão e a data da coluna, e ao lado da faixa do pôster
@@ -651,6 +674,7 @@ function PreviaAberta({
       />
     );
   if (!previa) return <main className="previa" />;
+  if (criacao) return <CriacaoDosCards previaId={previa.id} nome={nomeDaPrevia(previa.nome)} criacao={criacao} voltar={fecharCriacao} />;
   // a que chegou por e-mail, ainda sem páginas: só o aviso da preparação
   if (!previa.paginas.length)
     return (
@@ -1243,7 +1267,7 @@ function Pagina({
                   onMouseLeave={() => destacar(null)}
                 >
                   {dele?.envio?.estado === "enviado" && (
-                    <span className="visto" role="img" aria-label="Foi para o Trello" />
+                    <span className="visto" role="img" aria-label="Card criado" />
                   )}
                   <i>{i + 1}</i>
                 </span>
@@ -1301,7 +1325,7 @@ export const AnoNaLinha = ({ filme }: { filme: FilmeLido }) => {
   return ano ? <span className="cf-ano">({ano})</span> : null;
 };
 
-/** A marca do card, uma só: ✓ pronto, ! pede atenção (abre o balão) ou o Trello com o link do card que já existe. */
+/** A marca do card, uma só: ✓ pronto, ! pede atenção (abre o balão) ou a bolinha do card que já existe (com o link). */
 function MarcaDoFilme({
   filme,
   aberto,
@@ -1314,35 +1338,29 @@ function MarcaDoFilme({
   const c = filme.conferencia;
   if (!c) return null;
   if (filme.envio?.estado === "enviando")
-    return <span className="ficha-marca lendo" aria-label="Indo para o Trello" />;
+    return <span className="ficha-marca lendo" aria-label="Criando o card" />;
   if (filme.envio?.estado === "erro" && c.marca === "ok")
     return (
       <button
         className="ficha-marca erro"
         onClick={alternar}
         aria-expanded={aberto}
-        aria-label="Não foi para o Trello"
+        aria-label="O card não foi criado"
         title={filme.envio.erro}
       >
         <Icone nome="atencao" tam={12} traco={3} />
       </button>
     );
   if (c.marca === "trello" && c.semCard) return marcaSemCard();
+  // o que já tem card: a bolinha vazada do card, sem o logo; com o link, o clique abre o card
   if (c.marca === "trello")
     return c.link ? (
-      <a
-        className="ficha-marca trello"
-        href={c.link}
-        target="_blank"
-        rel="noreferrer"
-        title="Abrir no Trello"
-        aria-label="Abrir no Trello"
-      >
-        <LogoDoTrello tam={12} />
+      <a className="ficha-marca ok" href={c.link} target="_blank" rel="noreferrer" title="Abrir o card" aria-label="Abrir o card">
+        <BolinhaDeEstado estado="card" tam="ficha" />
       </a>
     ) : (
-      <span className="ficha-marca trello" aria-label="Já tem card">
-        <LogoDoTrello tam={12} />
+      <span className="ficha-marca ok" role="img" aria-label="Já tem card">
+        <BolinhaDeEstado estado="card" tam="ficha" />
       </span>
     );
   if (c.marca === "repetido")

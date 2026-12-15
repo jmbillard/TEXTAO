@@ -63,6 +63,8 @@ cada item pelas capturas.
 - [x] A linha de baixo traz só a data e o "inédito".
 - [x] O título não vira campo: clicar no card ou no lápis abre a ficha no balão. O título não tem sublinhado
   pontilhado.
+- [x] O card que já tem card criado mostra a bolinha vazada do card (a `BolinhaDeEstado` "card"), sem o selo azul do
+  Trello. O clique na bolinha abre o card; no celular, o "Abrir o card" fica embaixo, em texto, sem o ícone.
 
 ## Pôster sem filme
 
@@ -85,6 +87,12 @@ cada item pelas capturas.
 - [x] Quem fica de fora aparece com "ficam para a próxima vez que criar os cards".
 - [x] O botão "+ filme" substitui o "+ Acrescentar filme". O balão que ele abre continua com o título
   "Acrescentar filme".
+- [x] O andamento da criação: depois do "Criar N cards", a prévia sai de cena e a tela fica só com os cards que vão
+  nascer, no desenho do card do quadro, com a capa do pôster, o título com o ano, a sessão e o dia. A semana da
+  Sessão da Tarde é um card só. O card que espera fica esmaecido e passa a inteiro quando o servidor o cria; o que dá
+  erro mostra o motivo no próprio card. No topo, "Criando cards · 3 de 8". No fim, o fecho ("7 cards criados · 1 com
+  erro") e o "Voltar para a prévia". Recarregar no meio volta à mesma tela. No celular, uma coluna. A tela não fala do
+  Trello; só o motivo do erro, que vem do servidor, pode citá-lo.
 
 ## Celular
 

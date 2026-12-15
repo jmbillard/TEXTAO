@@ -23,10 +23,11 @@ import {
   transformar,
   type FilmeNaSequencia,
 } from '../filmes/sequencia';
-import { anotacao, AvisoDoPreparo, marcaSemCard, notaDoRepetido, notaDoSemCard, Presentes, soVeAPrevia, taoVendo, Titulo, usePreviaAberta } from './Filmes';
-import { Icone, LogoDoTrello } from './icones';
+import { anotacao, AvisoDoPreparo, marcaSemCard, nomeDaPrevia, notaDoRepetido, notaDoSemCard, Presentes, soVeAPrevia, taoVendo, Titulo, usePreviaAberta } from './Filmes';
+import { CriacaoDosCards } from './CriacaoDosCards';
+import { Icone } from './icones';
 import { LinkQuebrado } from './LinkQuebrado';
-import { BolinhaDeEstado, BotaoDeIncluir, BotaoDoTrello } from './pecas';
+import { BolinhaDeEstado, BotaoDeIncluir } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { FichaDoFilmeNaPrevia } from './FichaDoFilmeNaPrevia';
@@ -68,7 +69,7 @@ export function SequenciaDeFilmes({
   verPrevias: () => void;
   voltar: () => void;
 }) {
-  const { previa, falha, carregar, pessoas, mudar, mexer, enviar, mandando, preparo, preparar, tirar, acrescentar, caixinha } = usePreviaAberta(id, avisar);
+  const { previa, falha, carregar, pessoas, mudar, mexer, enviar, mandando, preparo, preparar, tirar, acrescentar, caixinha, criacao, fecharCriacao } = usePreviaAberta(id, avisar);
   const [seq, setSeq] = useState<FilmeNaSequencia[] | null>(null);
   // a primeira abertura monta a sequência; as reaberturas (a versão mudou) atualizam cada filme no lugar
   useEffect(() => {
@@ -77,6 +78,7 @@ export function SequenciaDeFilmes({
 
   if (!previa && falha) return <LinkQuebrado caso={{ tipo: falha }} voltar={voltar} verPrevias={verPrevias} tentar={() => void carregar()} />;
   if (!previa || !seq) return <main className="sequencia" aria-busy="true" />;
+  if (criacao) return <CriacaoDosCards previaId={previa.id} nome={nomeDaPrevia(previa.nome)} criacao={criacao} voltar={fecharCriacao} />;
   if (!seq.length)
     return (
       <main className="sequencia vazia">
@@ -442,15 +444,15 @@ function PaginaInteira({
   );
 }
 
-/** A marca do card, só de leitura: ✓ pronto, ! pede atenção, o Trello (já tem card) ou indo para o Trello. */
+/** A marca do card, só de leitura: ✓ pronto, ! pede atenção, a bolinha do card (já tem) ou o card sendo criado. */
 function MarcaDoCard({ s }: { s: FilmeNaSequencia }) {
   const f = s.filme;
   const c = f.conferencia;
   if (!c) return null;
-  if (f.envio?.estado === 'enviando') return <span className="ficha-marca lendo" aria-label="Indo para o Trello" />;
+  if (f.envio?.estado === 'enviando') return <span className="ficha-marca lendo" aria-label="Criando o card" />;
   if (s.pendente || (f.envio?.estado === 'erro' && c.marca === 'ok'))
     return (
-      <span className={`ficha-marca ${s.pendente ? 'revisar' : 'erro'}`} aria-label={s.pendente ? 'Pede atenção' : 'Não foi para o Trello'}>
+      <span className={`ficha-marca ${s.pendente ? 'revisar' : 'erro'}`} aria-label={s.pendente ? 'Pede atenção' : 'O card não foi criado'}>
         <Icone nome="atencao" tam={12} traco={3} />
       </span>
     );
@@ -463,8 +465,8 @@ function MarcaDoCard({ s }: { s: FilmeNaSequencia }) {
   if (c.marca === 'trello' && c.semCard) return marcaSemCard();
   if (c.marca === 'trello')
     return (
-      <span className="ficha-marca trello" aria-label="Já tem card">
-        <LogoDoTrello tam={12} />
+      <span className="ficha-marca ok" role="img" aria-label="Já tem card">
+        <BolinhaDeEstado estado="card" tam="ficha" />
       </span>
     );
   return (
@@ -477,7 +479,7 @@ function MarcaDoCard({ s }: { s: FilmeNaSequencia }) {
 /**
  * O card do filme: o recorte do pôster, a sessão, o título (corrige-se tocando nele), a anotação à mão (ou a rubrica de
  * quem está no card), o ano, a data, o inédito e a marca; embaixo, as opções da pergunta (logo à mão, antes das artes),
- * as artes (as novas e as que já existem) e o link do card no Trello, quando o filme já está lá. O da Sessão da Tarde mostra só o pôster, o nome e a
+ * as artes (as novas e as que já existem) e o link do card, quando o filme já tem. O da Sessão da Tarde mostra só o pôster, o nome e a
  * marca, mais a pergunta, quando há, e o "Subir para a vaga", quando o pôster dele está na fileira de cima.
  */
 function CardDoFilme({
@@ -520,7 +522,7 @@ function CardDoFilme({
   };
   const opcoes = s.saiu || f.envio?.estado === 'enviando' ? [] : opcoesDaPergunta(f);
   const pergunta = f.conferencia?.pergunta;
-  const trello = f.conferencia?.marca === 'trello' ? f.conferencia.link : f.envio?.estado === 'enviado' ? f.envio.link : undefined;
+  const link = f.conferencia?.marca === 'trello' ? f.conferencia.link : f.envio?.estado === 'enviado' ? f.envio.link : undefined;
   return (
     <article
       className={`card-celular ${s.tarde ? 'tarde' : ''} ${s.saiu ? 'saiu' : ''} ${s.pendente ? 'pendente' : ''} ${ali.length ? 'ocupado' : ''}`}
@@ -601,8 +603,10 @@ function CardDoFilme({
           </button>
         </div>
       )}
-      {trello && (
-        <BotaoDoTrello href={trello} className="cc-trello" />
+      {link && (
+        <a className="botao-texto cc-abrir-card" href={link} target="_blank" rel="noreferrer">
+          Abrir o card
+        </a>
       )}
       {!s.saiu && !soVeAPrevia() && (
         <div className="cc-ficha">

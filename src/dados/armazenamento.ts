@@ -516,6 +516,8 @@ export interface FilmeLido {
 }
 export interface EnvioDoFilme {
   estado: 'enviando' | 'enviado' | 'erro';
+  /** o Enviar em que o filme foi (o mesmo do "enviando" ao resultado): a criação dos cards conta por ela */
+  rodada?: string;
   card?: string;
   link?: string;
   por?: string;
@@ -650,7 +652,7 @@ export const tirarFilme = (id: string, numero: number, i: number) =>
 export const porNaPagina = (id: string, numero: number, corpo: { filme: { titulo: string; sessao: string; data: string; ano: number | null; inedito: boolean }; poster?: number } | { voltar: string }) =>
   pedir<{ filme?: FilmeLido; voltou?: true; erroDaConferencia?: string }>(`/api/filmes/previas/${encodeURIComponent(id)}/paginas/${numero}/filmes`, { method: 'POST', body: JSON.stringify(corpo) });
 /** O Enviar: os filmes prontos de toda a prévia vão para o Trello (o servidor continua sozinho). */
-export const enviarPrevia = (id: string) => pedir<{ enviando: number }>(`/api/filmes/previas/${encodeURIComponent(id)}/enviar`, { method: 'POST' });
+export const enviarPrevia = (id: string) => pedir<{ enviando: number; rodada: string }>(`/api/filmes/previas/${encodeURIComponent(id)}/enviar`, { method: 'POST' });
 /** Avisa que a prévia está aberta (e o card em que mexe); volta quem mais está nela e a versão da prévia no servidor. */
 export const avisarNaPrevia = (id: string, card: CardDaPrevia | null) =>
   pedir<{ versao: string; pessoas: PessoaNaPrevia[] }>(`/api/filmes/previas/${encodeURIComponent(id)}/presenca`, { method: 'POST', body: JSON.stringify({ card }) });

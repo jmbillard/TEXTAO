@@ -24,6 +24,7 @@ import { diaDaPrevia, sessaoConhecida } from './conferencia.mjs';
 import { chaveDoTitulo } from './titulo.mjs';
 import { atracaoParecida } from '../src/modelo/correcaoDeGrafia.ts';
 import { ignorarExibicao } from '../src/modelo/ignorarCard.ts';
+import { nomeDoCardDaSemana } from '../src/modelo/nomeDoCardDaSemana.ts';
 
 const NOME_SQL = /^[A-Za-z0-9_]+$/;
 /** O nome da exibição ("SESSÃO DD/MM - TÍTULO"): a sessão e o título em maiúsculas, o dia "AAAA-MM-DD". */
@@ -299,7 +300,7 @@ export function criarEnvioDeFilmes(env, { trello, consultar, anexos } = {}) {
     const de = ordem[0].dia;
     const ate = ordem.at(-1).dia;
     return {
-      nome: `SESSÃO DA TARDE ${ddmm(de)}${ate !== de ? ` A ${ddmm(ate)}` : ''} - TÍTULOS`,
+      nome: nomeDoCardDaSemana(de, ate),
       desc: [
         `**TÍTULOS IDENTIFICADOS (${ordem.length}):**`,
         ...ordem.map((l) => `\`${comDia(l.dia)}\` ${l.nome}${l.fazer ? (l.novo ? ' · filme novo' : '') : ' · ✓ já existe'}`),

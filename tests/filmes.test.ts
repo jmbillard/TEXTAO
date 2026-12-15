@@ -600,7 +600,7 @@ function trelloETeableFalsos({ falharCard = (_nome: string): boolean => false, j
 }
 
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
-type Envio = { estado: string; card?: string; link?: string; por?: string; em?: string; erro?: string };
+type Envio = { estado: string; rodada?: string; card?: string; link?: string; por?: string; em?: string; erro?: string };
 type FilmeEnviado = { titulo: string; envio?: Envio; conferencia?: { marca: string; link?: string } };
 /** Sobe uma prévia de uma página com estes filmes lidos, com Trello, Teable e Postgres falsos. */
 async function paraEnviar(lidos: Lido[], banco: Parameters<typeof postgresFalso>[0], opcoes: Parameters<typeof trelloETeableFalsos>[0] = {}, env: Record<string, string> = ENVIO, outrasPaginas: Record<number, Lido[]> = {}, agora?: () => number) {
@@ -667,7 +667,8 @@ describe('aba Filmes: o envio', () => {
     );
     const r = await enviar();
     expect(r.status).toBe(200);
-    expect(await r.json()).toEqual({ enviando: 2 });
+    const { enviando, rodada } = await r.json();
+    expect({ enviando, rodada }).toEqual({ enviando: 2, rodada: expect.any(String) });
     const filmes = await terminar();
 
     // os cards, comparados com os do CARDS (a hora do envio é a de agora)
@@ -709,6 +710,8 @@ describe('aba Filmes: o envio', () => {
     expect(filmes[0].envio!.em).toMatch(ISO);
     expect(filmes[0].conferencia).toMatchObject({ marca: 'trello', link: `https://trello.com/c/${cards[0].id.toUpperCase()}` });
     expect(filmes[1].envio).toMatchObject({ estado: 'enviado', card: cards[1].id });
+    // os dois do mesmo Enviar levam a rodada dele até o resultado: a tela conta o andamento por ela
+    expect(filmes.map((f) => f.envio?.rodada)).toEqual([rodada, rodada]);
   });
 
   it('dois Envios seguidos não criam card duplicado', async () => {
@@ -718,7 +721,7 @@ describe('aba Filmes: o envio', () => {
     expect([(await a.json()).enviando, (await b.json()).enviando].sort()).toEqual([0, 1]);
     await terminar();
     // e depois de enviado, outro Enviar não manda de novo
-    expect(await (await enviar()).json()).toEqual({ enviando: 0 });
+    expect(await (await enviar()).json()).toMatchObject({ enviando: 0 });
     await terminar();
     expect(falsos.cards()).toHaveLength(1);
     expect(falsos.teable('tblExibicoes')).toHaveLength(1);
@@ -734,7 +737,7 @@ describe('aba Filmes: o envio', () => {
       { filmes: [DESPEDIDA, filmeDoBanco('recRivais1', 'Rivais', 2024)], atracoes: SESSOES },
       { falharCard: (nome) => recusar && nome.includes('RIVAIS') },
     );
-    expect(await (await enviar()).json()).toEqual({ enviando: 2 });
+    expect(await (await enviar()).json()).toMatchObject({ enviando: 2 });
     let [rivais, despedida] = await terminar();
     expect(rivais.envio).toMatchObject({ estado: 'erro', por: 'Ana Lima' });
     expect(rivais.envio!.erro).toMatch(/401.*invalid token/);
@@ -744,7 +747,7 @@ describe('aba Filmes: o envio', () => {
     expect((await api(`/api/filmes/previas/${id}/paginas/2/filmes/1`, { method: 'PATCH', body: JSON.stringify({ titulo: 'OUTRO' }) })).status).toBe(409);
 
     recusar = false;
-    expect(await (await enviar()).json()).toEqual({ enviando: 1 });
+    expect(await (await enviar()).json()).toMatchObject({ enviando: 1 });
     [rivais, despedida] = await terminar();
     expect(rivais.envio).toMatchObject({ estado: 'enviado' });
     expect(rivais.envio!.erro).toBeUndefined();
@@ -855,7 +858,7 @@ describe('aba Filmes: o envio', () => {
     const { enviar, filmes } = await paraEnviar([{ titulo: '', ano_de_producao: 2017 }, { titulo: 'DESPEDIDA EM GRANDE ESTILO', ano_de_producao: 2017 }], { filmes: [DESPEDIDA], atracoes: SESSOES });
     const [semTitulo] = await filmes();
     expect(semTitulo.conferencia).toMatchObject({ marca: 'atencao', pergunta: 'sem-titulo' });
-    expect(await (await enviar()).json()).toEqual({ enviando: 1 });
+    expect(await (await enviar()).json()).toMatchObject({ enviando: 1 });
   });
 
   it('a prioridade MÉDIA vai só no inédito, como no CARDS (o filme novo já está no cadastro quando o card nasce)', async () => {
@@ -905,7 +908,7 @@ describe('aba Filmes: o mesmo filme duas vezes na prévia (V5)', () => {
     );
     const antes = await filmes();
     expect(antes.map((f) => f.conferencia?.marca)).toEqual(['ok', 'repetido', 'ok', 'ok']);
-    expect(await (await enviar()).json()).toEqual({ enviando: 3 });
+    expect(await (await enviar()).json()).toMatchObject({ enviando: 3 });
     const depois = await terminar();
     expect(falsos.cards().map((c) => c.card.name)).toEqual([
       'SUPERCINE 09/01 - DESPEDIDA EM GRANDE ESTILO (2017)',
@@ -1043,7 +1046,7 @@ describe('aba Filmes: a ficha do filme na prévia (V3 e V4)', () => {
 describe('aba Filmes: a Sessão da Tarde', () => {
   it('os filmes da semana viram um card só, igual ao do fluxo CARDS (o de referência), e cada um ganha a sua exibição ligada a ele', async () => {
     const { enviar, terminar, falsos } = await paraEnviar(SEMANA, { filmes: DA_TARDE, acervo: BECKY_NO_ACERVO, atracoes: SESSOES });
-    expect(await (await enviar()).json()).toEqual({ enviando: 4 });
+    expect(await (await enviar()).json()).toMatchObject({ enviando: 4 });
     const filmes = await terminar();
 
     const cards = falsos.cards();
@@ -1072,7 +1075,7 @@ describe('aba Filmes: a Sessão da Tarde', () => {
   it('uma semana com cinco filmes gera um card, e não cinco; a semana seguinte ganha o seu', async () => {
     const cinco = [...SEMANA, tarde('DE REPENTE 30', '02/12/2026')];
     const { enviar, terminar, falsos } = await paraEnviar([...cinco, tarde('FLORES DE AÇO', '07/12/2026')], { filmes: DA_TARDE, atracoes: SESSOES });
-    expect(await (await enviar()).json()).toEqual({ enviando: 6 });
+    expect(await (await enviar()).json()).toMatchObject({ enviando: 6 });
     const filmes = await terminar();
 
     const cards = falsos.cards();
@@ -1108,7 +1111,7 @@ describe('aba Filmes: a Sessão da Tarde', () => {
     expect(card.card.name).toBe('SESSÃO DA TARDE 30/11 A 01/12 - TÍTULOS');
 
     const segunda = await outra(3);
-    expect(await (await segunda.enviar()).json()).toEqual({ enviando: 3 });
+    expect(await (await segunda.enviar()).json()).toMatchObject({ enviando: 3 });
     const filmes = await segunda.terminar();
     expect(falsos.cards()).toHaveLength(1);
     expect(card.card).toMatchObject({
@@ -1179,7 +1182,7 @@ describe('aba Filmes: a Sessão da Tarde', () => {
 
   it('sem título a produzir e sem card na semana, não há card (como no CARDS): as exibições ficam sem ele', async () => {
     const { enviar, terminar, falsos } = await paraEnviar([SEMANA[1]], { filmes: DA_TARDE, acervo: BECKY_NO_ACERVO, atracoes: SESSOES });
-    expect(await (await enviar()).json()).toEqual({ enviando: 1 });
+    expect(await (await enviar()).json()).toMatchObject({ enviando: 1 });
     const [becky] = await terminar();
     expect(falsos.cards()).toEqual([]);
     const [e] = falsos.teable('tblExibicoes').map((p) => (p.corpo!.records as { fields: Record<string, unknown> }[])[0].fields);
@@ -1345,7 +1348,7 @@ describe('aba Filmes: a sessão que a leitura não reconheceu', () => {
     expect(maxima.conferencia).toMatchObject({ marca: 'atencao', pergunta: 'sessao' });
     expect(super_.conferencia).toMatchObject({ marca: 'ok' });
     expect(titanic.conferencia).toMatchObject({ marca: 'atencao', pergunta: 'sessao' });
-    expect(await (await enviar()).json()).toEqual({ enviando: 1 });
+    expect(await (await enviar()).json()).toMatchObject({ enviando: 1 });
     await terminar();
     expect(falsos.cards().map((c) => c.card.name)).toEqual(['SUPERCINE 05/12 - PERSEGUIÇÃO NAS ALTURAS (2022) INÉDITO']);
   });
@@ -1507,7 +1510,7 @@ describe('aba Filmes: a prévia toda enviada é apagada depois de 60 dias', () =
       { 3: [{ titulo: 'DESPEDIDA EM GRANDE ESTILO', ano_de_producao: 2017 }] },
       () => r.agora,
     );
-    expect(await (await enviar()).json()).toEqual({ enviando: 1 });
+    expect(await (await enviar()).json()).toMatchObject({ enviando: 1 });
     await terminar();
     // a outra prévia: na página lida, o filme já tem card (o da primeira); a outra página nunca chegou
     const { id: pendente } = await criar(api, { nome: 'PREVIA_JANEIRO.pdf', hash: 'pendente01', paginas: [3, 5] });
@@ -1615,7 +1618,7 @@ describe('aba Filmes: ler a página de novo preserva as correções feitas à m�
     expect(rivais.envio!.erro).toMatch(/401/);
 
     recusar = false;
-    expect(await (await enviar()).json()).toEqual({ enviando: 1 });
+    expect(await (await enviar()).json()).toMatchObject({ enviando: 1 });
     await terminar();
     expect(falsos.cards().map((c) => c.card.name)).toEqual(['SUPERCINE 05/12 - DESPEDIDA EM GRANDE ESTILO (2017)', 'TELA QUENTE 07/12 - RIVAIS (2024)']);
   });
@@ -1669,7 +1672,7 @@ describe('aba Filmes: ler a página de novo preserva as correções feitas à m�
     expect(despedida).toMatchObject({ naoAchado: true, envio: enviada.envio, conferencia: { marca: 'atencao', pergunta: 'nao-achado' } });
     expect(await diasParaApagar()).toBeNull();
     // o ! não manda de novo
-    expect(await (await enviar()).json()).toEqual({ enviando: 0 });
+    expect(await (await enviar()).json()).toMatchObject({ enviando: 0 });
 
     const ficou = await api(`/api/filmes/previas/${id}/paginas/2/filmes/0`, { method: 'PATCH', body: JSON.stringify({ fica: true }) });
     expect((await ficou.json()).filme).toMatchObject({ envio: enviada.envio, conferencia: { marca: 'trello', link: enviada.envio!.link } });

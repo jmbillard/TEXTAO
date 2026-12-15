@@ -61,7 +61,7 @@ export function enquadrar(caixa: CaixaDaPagina | null, pagina: { width: number; 
 }
 
 /** "05/12/2026" → 20261205; sem data (ou fora do formato), depois de todas. */
-function dia(data: string) {
+export function dia(data: string) {
   const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(data.trim());
   return m ? Number(m[3]) * 10000 + Number(m[2]) * 100 + Number(m[1]) : Infinity;
 }
@@ -194,7 +194,7 @@ export function telaFinal(seq: FilmeNaSequencia[]) {
 }
 
 /** A segunda-feira da semana do dia "DD/MM/AAAA", em dias desde 1970 (a chave da semana do card da Sessão da Tarde). */
-function segundaDaSemana(data: string) {
+export function segundaDaSemana(data: string) {
   const [d, m, a] = data.trim().split('/').map(Number);
   const dias = Math.floor(Date.UTC(a, m - 1, d) / 86400000);
   // 01/01/1970 foi uma quinta: (dias + 3) % 7 é 0 na segunda

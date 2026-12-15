@@ -82,11 +82,14 @@ const ENV_TRELLO = {
 /**
  * O Trello e o Teable falsos do envio, num fetch só: guardam os cards criados. `segurar()` prende a criação dos próximos
  * cards até o teste soltar (para ver o "enviando"); `recusar(trecho)` faz o Trello recusar o card cujo nome tem o trecho,
- * uma vez.
+ * uma vez; `aosPoucos()` faz o Trello lento, que cria só os cards que `deixar(n)` deixa (o andamento da criação).
  */
 function trelloFalso() {
   const cards = [];
   let preso = null;
+  // o Trello lento: depois de `aosPoucos()`, só passam os cards que `deixar(n)` deixa
+  let vagas = Infinity;
+  let andar = () => {};
   const recusados = new Set();
   let n = 0;
   const ok = (dados) => ({ ok: true, status: 200, json: async () => dados, text: async () => JSON.stringify(dados) });
@@ -102,6 +105,8 @@ function trelloFalso() {
     const rota = url.pathname.replace(/^\/1/, '');
     if (rota === '/cards' && metodo === 'POST') {
       if (preso) await preso.promessa;
+      while (vagas <= 0) await new Promise((ok) => (andar = ok));
+      vagas--;
       const corpo = JSON.parse(init.body);
       const recusa = [...recusados].find((t) => corpo.name.includes(t));
       if (recusa) {
@@ -120,7 +125,11 @@ function trelloFalso() {
     preso = { promessa: new Promise((ok) => (soltar = ok)) };
     return () => ((preso = null), soltar());
   };
-  return { buscar, cards, segurar, recusar: (trecho) => recusados.add(trecho) };
+  const deixar = (n) => {
+    vagas += n;
+    andar();
+  };
+  return { buscar, cards, segurar, recusar: (trecho) => recusados.add(trecho), aosPoucos: () => (vagas = 0), deixar };
 }
 
 /* ---------- a prévia fictícia em PDF ---------- */
@@ -761,8 +770,9 @@ async function naTarde(navegador, s, leitura, pdf) {
   await p.locator('.sequencia-faixa').waitFor({ timeout: 30000 });
   const titulos = await p.locator('.sequencia-item .cc-titulo .cf-grifo').allTextContents();
   assert.deepEqual(titulos, ['FILME DE CIMA FICTICIO', 'FILME LIDO NA TARDE', 'TARDE FICTICIA UM', 'TARDE FICTICIA DOIS'], 'a sessão própria, depois a Tarde');
-  // o filme de cima já está no Trello: o link do card
-  assert.equal(await cardNa(p, 0).getByRole('link', { name: 'Abrir no Trello' }).first().getAttribute('href'), LINK_DO_CARD);
+  // o filme de cima já tem card: o link dele, sem o logo do Trello
+  assert.equal(await cardNa(p, 0).getByRole('link', { name: 'Abrir o card' }).first().getAttribute('href'), LINK_DO_CARD);
+  assert.equal(await p.locator('.sequencia .logo-do-trello').count(), 0, 'nenhum logo do Trello na sequência');
   // a Tarde: só o pôster, o nome e a marca; o que não tem a vaga em cima não sobe
   for (const k of [1, 2]) {
     const card = cardNa(p, k);
@@ -866,22 +876,26 @@ async function enviarNoAndroid(p, trello) {
   for (let k = 0; k < 3; k++) await arrastar(p, -0.6);
   assert.equal((await p.locator('.sequencia-barra .posicao').textContent()).trim(), 'resumo');
 
-  // o Enviar: os três prontos passam a "enviando" (o Trello falso segura os cards); o do sem pôster o Trello recusa
+  // o Criar cards: a sequência sai de cena e a tela fica só com os três cards que vão nascer, numa coluna (o Trello
+  // falso segura os cards); o do sem pôster o Trello recusa
   const soltar = trello.segurar();
   trello.recusar('FILME SEM POSTER FICTICIO');
   await botaoEnviar(p).tap();
-  await p.locator('.sf-envio li[data-estado="enviando"]').nth(2).waitFor({ timeout: 15000 });
-  assert.deepEqual((await telaFinalAgora(p)).envio, [
-    ['KONG: ILHA DA CAVEIRA', 'enviando'],
-    ['FILME INEDITO FICTICIO', 'enviando'],
-    ['FILME SEM POSTER FICTICIO', 'enviando'],
-  ]);
-  assert.equal((await botaoEnviar(p).innerText()).trim(), 'Criando cards…');
-  assert.ok(await botaoEnviar(p).isDisabled(), 'enviando, o Enviar espera');
-  assert.equal(await cardNa(p, 0).locator('.ficha-marca').getAttribute('aria-label'), 'Indo para o Trello');
+  const criacao = p.locator('.criacao-dos-cards');
+  const estados = () => criacao.locator('.cdc-card').evaluateAll((c) => c.map((x) => x.dataset.estado));
+  await p.waitForFunction(() => document.querySelector('.cdc-conta')?.textContent === 'Criando cards · 0 de 3', null, { timeout: 15000 });
+  assert.equal(await p.locator('.sequencia-faixa').count(), 0, 'a sequência sai de cena');
+  assert.deepEqual(await estados(), ['esperando', 'esperando', 'esperando']);
+  await semRolagemDeLado(p, 'Android, a criação dos cards');
   soltar();
-  // o resultado chega pela batida: dois enviados e o erro com o motivo
-  await p.waitForFunction(() => !document.querySelector('.sf-envio li[data-estado="enviando"]') && document.querySelectorAll('.sf-envio li').length === 3, null, { timeout: 30000 });
+  // o resultado chega pela batida: dois criados e o erro com o motivo no card; o fecho e a volta
+  await p.waitForFunction(() => document.querySelector('.cdc-conta')?.textContent === '2 cards criados · 1 com erro', null, { timeout: 30000 });
+  assert.deepEqual(await estados(), ['criado', 'criado', 'erro']);
+  assert.match(await criacao.locator('.cdc-erro').textContent(), /^não foi: Trello respondeu 401 .*invalid token/);
+  assert.equal(await criacao.locator('a.cdc-abrir').first().getAttribute('href'), `https://trello.com/c/${trello.cards[0].id}`);
+  await capturar(p, 'android-11-criacao-dos-cards');
+  await criacao.getByRole('button', { name: 'Voltar para a prévia' }).tap();
+  await p.locator('.sequencia-faixa').waitFor({ timeout: 15000 });
   const depois = await telaFinalAgora(p);
   assert.deepEqual(depois.envio, [
     ['KONG: ILHA DA CAVEIRA', 'enviado'],
@@ -899,6 +913,8 @@ async function enviarNoAndroid(p, trello) {
 
   // o próximo Enviar leva só o que deu erro; o Rivais continua com a pergunta
   await botaoEnviar(p).tap();
+  await p.waitForFunction(() => document.querySelector('.cdc-conta')?.textContent === '1 card criado', null, { timeout: 30000 });
+  await p.getByRole('button', { name: 'Voltar para a prévia' }).tap();
   await p.waitForFunction(() => document.querySelectorAll('.sf-envio li[data-estado="enviado"]').length === 3, null, { timeout: 30000 });
   const fim = await telaFinalAgora(p);
   assert.deepEqual([fim.conta, fim.trello, fim.pendencias], ['0 prontos · 1 com pergunta', '3 já criados', ['RIVAIS']]);

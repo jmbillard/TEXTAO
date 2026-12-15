@@ -7,7 +7,8 @@
 // filme lido duas vezes fica marcado como repetido (V5), e em 1440, 1280 e 1024 nada vaza do cartão, a página não rola
 // de lado e o título não quebra no meio da palavra (V6). A troca de página passa pela transição (V21). Uma fila por vez:
 // a barra do pé passa as filas com o "Próxima ›" sem sair do lugar, até o "Resumo ›". Depois o Criar cards: um card por filme pronto, nenhum com "---" e
-// o repetido uma vez só. Por fim, quem não tem a permissão "Revisar e enviar filmes" vê a prévia sem corrigir nem
+// o repetido uma vez só; com o Trello falso lento, a tela da criação conta "N de 8", cada card passa de esmaecido a
+// inteiro, o recusado mostra o erro, e recarregar no meio volta à mesma tela. Por fim, quem não tem a permissão "Revisar e enviar filmes" vê a prévia sem corrigir nem
 // enviar (V23). A ficha do filme (V3/V4): corrigir a data do sem data, tirar um filme (com o desfazer) e acrescentar o
 // que a leitura não achou; o resumo e o Criar cards seguem a página corrigida. Com CAPTURAS=<pasta>, guarda as telas nos temas claro e escuro.
 //
@@ -247,14 +248,89 @@ async function fichaDoFilme(p, trello) {
   await p.locator('.enviar-previa').click();
   const balao = p.locator('.balao-do-envio');
   await balao.waitFor();
-  assert.equal(await balao.locator('.sf-conta').textContent(), '2 prontos · 0 com pergunta');
+  // o GUARDIOES, que deu erro no Criar cards, vai de novo
+  assert.equal(await balao.locator('.sf-conta').textContent(), '3 prontos · 0 com pergunta');
   assert.equal(await balao.locator('.sf-pendencias').count(), 0, 'nada fica de fora');
   const antesDoEnvio = trello.cards.length;
   await balao.getByRole('button', { name: /^Criar \d+ cards?$/ }).click();
-  await faltou.locator('.ficha-marca.trello').waitFor({ timeout: 30000 });
+  await p.locator('.cdc-voltar').click({ timeout: 30000 });
+  await faltou.locator('.ficha-marca .bolinha-estado.card').waitFor({ timeout: 30000 });
   const novos = trello.cards.slice(antesDoEnvio).map((c) => c.nome);
   assert.ok(novos.some((n) => n.endsWith('FILME QUE FALTOU (2021)')), `o acrescentado ganha card: ${novos.join(' | ')}`);
   assert.ok(trello.cards.every((c) => !c.nome.includes('TITANIC')), 'o tirado não ganha card');
+}
+
+/**
+ * O Criar cards com o Trello falso lento: a prévia sai de cena e a tela fica só com os 8 cards que vão nascer, que
+ * passam de esmaecidos a inteiros um por um, com a conta "N de 8" no topo; o do GUARDIOES o Trello recusa, e o erro
+ * fica no card. Recarregar no meio volta à mesma tela. No fim, o fecho e a volta para a prévia. Em 1440 e 390.
+ */
+async function criarAosPoucos(p, trello) {
+  const balao = p.locator('.balao-do-envio');
+  trello.aosPoucos();
+  trello.recusar('GUARDIOES');
+  await balao.getByRole('button', { name: 'Criar 8 cards' }).click();
+  const tela = p.locator('.criacao-dos-cards');
+  const conta = tela.locator('.cdc-conta');
+  const estados = () => tela.locator('.cdc-card').evaluateAll((c) => c.map((x) => x.dataset.estado));
+  const ate = (texto) =>
+    p.waitForFunction((t) => document.querySelector('.cdc-conta')?.textContent === t, texto, { timeout: 30000 }).catch(async (e) => {
+      throw new Error(`a conta não chegou a "${texto}": ${await conta.textContent().catch(() => '(sem a tela)')} · ${await estados().catch(() => '')}`, { cause: e });
+    });
+  await ate('Criando cards · 0 de 8');
+  assert.equal(await p.locator('.previa').count(), 0, 'a prévia sai de cena');
+  assert.deepEqual(await estados(), Array(8).fill('esperando'));
+  assert.deepEqual(await tela.locator('.cdc-card .prod-claquete-texto').allTextContents(), [
+    'PANTERA NEGRA 2: WAKANDA PARA SEMPRE (2022)',
+    'RYE LANE: UM AMOR INESPERADO (2023)',
+    'MISSAO IMPOSSIVEL: ACERTO DE CONTAS (2023)',
+    'GUARDIOES DA GALAXIA VOL. 3 (2023)',
+    'CAMPEOES (2023)',
+    'Kong - A Ilha da Caveira (2017)',
+    'FILME DA SEGUNDA PAGINA (2020)',
+    'SESSÃO DA TARDE 05/01 - TÍTULOS',
+  ]);
+  assert.equal(await tela.locator('.cdc-card img').count(), 7, 'a capa com o pôster nos cards de filme');
+  await capturarNasDuas(p, 'criacao-comeco');
+  trello.deixar(3);
+  await ate('Criando cards · 3 de 8');
+  assert.deepEqual(await estados(), ['criado', 'criado', 'criado', ...Array(5).fill('esperando')]);
+  // recarregar no meio: a tela volta como estava
+  await p.reload();
+  await ate('Criando cards · 3 de 8');
+  assert.deepEqual(await estados(), ['criado', 'criado', 'criado', ...Array(5).fill('esperando')]);
+  await capturarNasDuas(p, 'criacao-meio');
+  trello.deixar(2);
+  await ate('Criando cards · 5 de 8');
+  const comErro = tela.locator('.cdc-card[data-estado="erro"]');
+  assert.match(await comErro.locator('.cdc-erro').textContent(), /^não foi: .*401/);
+  assert.equal(await comErro.locator('.prod-claquete-texto').textContent(), 'GUARDIOES DA GALAXIA VOL. 3 (2023)');
+  await capturarNasDuas(p, 'criacao-com-erro');
+  trello.deixar(Infinity);
+  await ate('7 cards criados · 1 com erro');
+  assert.deepEqual(await estados(), ['criado', 'criado', 'criado', 'erro', 'criado', 'criado', 'criado', 'criado']);
+  assert.equal(await tela.locator('a.cdc-abrir').first().getAttribute('href'), `https://trello.com/c/${trello.cards[0].id}`);
+  // o motivo do erro vem do servidor como ele é; fora dele, a tela não fala do Trello
+  const semOErro = await tela.evaluate((t) => [...t.querySelectorAll('.cdc-topo, .prod-card')].map((e) => e.textContent.replace(e.querySelector('.cdc-erro')?.textContent ?? '', '')).join(' '));
+  assert.doesNotMatch(semOErro, /trello/i, 'nenhuma menção ao Trello na criação');
+  await capturarNasDuas(p, 'criacao-fim');
+  await tela.getByRole('button', { name: 'Voltar para a prévia' }).click();
+  await p.locator('.previa .fileira.cima .cartao-filme').first().waitFor({ timeout: 30000 });
+  assert.equal(await tela.count(), 0);
+  await p.evaluate(() => window.scrollTo(0, 0));
+  await capturarNasDuas(p, 'previa-depois-da-criacao');
+}
+
+/** A captura em 1440 e em 390 (no celular, a mesma tela numa coluna), no claro e no escuro. */
+async function capturarNasDuas(p, nome) {
+  for (const largura of [1440, 390]) {
+    await p.setViewportSize({ width: largura, height: 900 });
+    await p.waitForTimeout(400);
+    const larga = await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    assert.ok(!larga, `${nome} em ${largura}: a página não rola de lado`);
+    await capturar(p, `${nome}-${largura}`);
+  }
+  await p.setViewportSize({ width: 1440, height: 900 });
 }
 
 async function capturar(p, nome) {
@@ -338,7 +414,7 @@ async function principal() {
     assert.equal(await semCard.locator('.ficha-marca[aria-label="Sem card: nada a produzir"] .bolinha-estado.ok').count(), 1);
     assert.equal(await semCard.locator('.cf-nota.neutra').textContent(), 'sem card');
     assert.match(await semCard.locator('.cf-nota.neutra').getAttribute('data-dica'), /Nada a produzir/);
-    assert.equal(await semCard.locator('.ficha-marca.trello').count(), 0);
+    assert.equal(await semCard.locator('.bolinha-estado.card').count(), 0);
 
     // V9: a bolinha de cada página diz o estado dela (a primeira pede atenção pelo TITANIC; a segunda, só lida)
     const estadosDasPaginas = () => p.locator('.previa-paginas .bolinha').evaluateAll((b) => b.map((x) => `${x.dataset.estado}:${x.querySelector('.bolinha-estado')?.dataset.estado}`));
@@ -389,14 +465,14 @@ async function principal() {
     assert.equal(await balao.count(), 0, 'o toque fecha o resumo');
     await p.locator('.enviar-previa').click();
     assert.equal(await balao.locator('.sf-trello').textContent(), '1 já criado');
-    await balao.getByRole('button', { name: 'Criar 8 cards' }).click();
-    await p.waitForFunction(() => !document.querySelector('.enviar-previa')?.textContent?.includes('Criando'), null, { timeout: 30000 });
-    // os 6 prontos de cima mostram o Trello (enviados)
-    await p.waitForFunction(() => document.querySelectorAll('.fileira.cima .ficha-marca.trello').length === 6, null, { timeout: 30000 });
+    await criarAosPoucos(p, trello);
+    // os 5 prontos de cima que ganharam card mostram a bolinha do card, sem o logo do Trello
+    await p.waitForFunction(() => document.querySelectorAll('.fileira.cima .ficha-marca .bolinha-estado.card').length === 5, null, { timeout: 30000 });
+    assert.equal(await p.locator('.previa :is(.ficha-marca.trello, .logo-do-trello)').count(), 0, 'nenhum logo do Trello na prévia');
     const nomes = trello.cards.map((c) => c.nome).filter((n) => !/^SESSÃO DA TARDE/.test(n));
     assert.deepEqual(
       nomes.map((n) => n.replace(/^.*? \d\d\/\d\d - /, '')),
-      ['PANTERA NEGRA 2: WAKANDA PARA SEMPRE (2022) INÉDITO', 'RYE LANE: UM AMOR INESPERADO (2023) INÉDITO', 'MISSAO IMPOSSIVEL: ACERTO DE CONTAS (2023) INÉDITO', 'GUARDIOES DA GALAXIA VOL. 3 (2023)', 'CAMPEOES (2023) INÉDITO', 'KONG - A ILHA DA CAVEIRA (2017)', 'FILME DA SEGUNDA PAGINA (2020)'],
+      ['PANTERA NEGRA 2: WAKANDA PARA SEMPRE (2022) INÉDITO', 'RYE LANE: UM AMOR INESPERADO (2023) INÉDITO', 'MISSAO IMPOSSIVEL: ACERTO DE CONTAS (2023) INÉDITO', 'CAMPEOES (2023) INÉDITO', 'KONG - A ILHA DA CAVEIRA (2017)', 'FILME DA SEGUNDA PAGINA (2020)'],
     );
     assert.ok(nomes.every((n) => !n.startsWith('---')), 'nenhum card com "---"');
     // V9: a segunda página foi toda para o Trello; a primeira ainda pede atenção
