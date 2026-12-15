@@ -207,6 +207,26 @@ async function piorContraste(locator) {
   });
 }
 
+/** A fileira da vez inteira à vista acima da barra, com os cards e a faixa dela na página (A7): espera a rolagem
+    mínima assentar e confere. */
+async function fileiraAVista(p, quando) {
+  const medir = () =>
+    p.evaluate(() => {
+      const l = document.querySelector('.previa-pagina')?.dataset.vez;
+      const f = document.querySelector(`.fileira.${l}`)?.getBoundingClientRect();
+      const barra = document.querySelector('.barra-da-fileira')?.getBoundingClientRect();
+      const veu = document.querySelector(`.veu-da-fileira[data-fileira="${l === 'cima' ? 'baixo' : 'cima'}"]`)?.getBoundingClientRect();
+      const faixa = veu ? (l === 'cima' ? veu.top : veu.bottom) : null;
+      const ok = !!f && !!barra && f.top >= 0 && f.bottom <= barra.top && (faixa === null || (faixa >= 0 && faixa <= barra.top));
+      return { ok, lado: l, topo: f?.top, pe: f?.bottom, faixa, barra: barra?.top, rolagem: scrollY };
+    });
+  await p.waitForFunction(() => document.querySelector('.folha-dentro img')?.complete, null, { timeout: 30000 });
+  // a rolagem anima: espera assentar
+  for (let i = 0; i < 20 && !(await medir()).ok; i++) await p.waitForTimeout(150);
+  const r = await medir();
+  assert.ok(r.ok, `${quando}, a fileira da vez inteira à vista acima da barra: ${JSON.stringify(r)}`);
+}
+
 /** O texto dos cards à vista com contraste de 4,5:1 ou mais, no claro e no escuro. */
 async function conferirContraste(p, locator, nome) {
   for (const tema of ['light', 'dark']) {
@@ -623,6 +643,18 @@ async function principal() {
     await p.waitForFunction(() => /^#\/filmes\/.+/.test(location.hash), null, { timeout: 30000 });
     await p.locator('.fileira.cima .cartao-filme').first().waitFor({ timeout: 30000 });
     await p.waitForFunction(() => document.querySelectorAll('.fileira.cima .cartao-filme[data-estado]').length === 8, null, { timeout: 30000 });
+    // A7: em 1440 x 900, a fileira de cima abre inteira à vista acima da barra, também ao recarregar
+    await fileiraAVista(p, 'ao abrir');
+    await p.reload();
+    await p.waitForFunction(() => document.querySelectorAll('.fileira.cima .cartao-filme[data-estado]').length === 8, null, { timeout: 30000 });
+    await fileiraAVista(p, 'ao recarregar');
+    // aberta pelo endereço, numa aba nova
+    const outraAba = await ctx.newPage();
+    await outraAba.goto(p.url());
+    await outraAba.waitForFunction(() => document.querySelectorAll('.fileira.cima .cartao-filme[data-estado]').length === 8, null, { timeout: 30000 });
+    await fileiraAVista(outraAba, 'aberta numa aba nova');
+    await outraAba.close();
+    await capturar(p, 'abertura-1440');
 
     await capturarNasDuas(p, 'topo-v2');
     await p.setViewportSize({ width: 1440, height: 900 });
@@ -905,8 +937,42 @@ async function principal() {
     assert.ok(await fichaNoCelular.getByRole('button', { name: 'Pôr na página' }).isDisabled());
     assert.ok(await cabe(), 'no celular, a ficha vazia cabe na tela');
     await capturar(c, 'acrescentar-no-celular');
+    await c.keyboard.press('Escape');
+    await fichaNoCelular.waitFor({ state: 'detached' });
+    // A9: no iPhone com as barras do Safari (390 x 664), o Corrigir e o "+ filme" do card ficam à vista
+    await c.setViewportSize({ width: 390, height: 664 });
+    await c.waitForTimeout(600);
+    const acoes = await c.evaluate(() => {
+      const card = [...document.querySelectorAll('.card-celular')].find((k) => k.querySelector('.cc-corrigir'));
+      card.scrollIntoView({ block: 'nearest' });
+      const k = card.getBoundingClientRect();
+      return [...card.querySelectorAll('.cc-corrigir, .cc-acrescentar')].map((b) => {
+        const r = b.getBoundingClientRect();
+        return { botao: b.textContent.trim(), aVista: r.top >= Math.max(0, k.top) && r.bottom <= Math.min(window.innerHeight, k.bottom) + 0.5 };
+      });
+    });
+    assert.deepEqual(acoes.map((a) => a.aVista), [true, true], `no iPhone, as ações do card à vista: ${JSON.stringify(acoes)}`);
+    await capturar(c, 'iphone-664');
     assert.deepEqual(erros, [], 'erros na página');
     await celular.close();
+
+    // A8: com 200% de zoom (1440 x 900 vira 720 x 450), os cards da fileira abrem inteiros acima da barra
+    const ampliada = await navegador.newContext({ viewport: { width: 720, height: 450 }, extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA } });
+    const z = await ampliada.newPage();
+    z.on('pageerror', (e) => erros.push(e.message));
+    await z.goto(`${s.url}#/filmes/${encodeURIComponent(idDaPrevia)}`);
+    await z.locator('.fileira.cima .cartao-filme').first().waitFor({ timeout: 30000 });
+    await z.waitForTimeout(1500);
+    const comZoom = await z.evaluate(() => {
+      const barra = document.querySelector('.barra-da-fileira').getBoundingClientRect();
+      const cards = [...document.querySelectorAll('.fileira.cima .cartao-filme')].map((c) => c.getBoundingClientRect());
+      return { sobABarra: cards.filter((c) => c.bottom > barra.top || c.top < 0).length, largura: document.documentElement.scrollWidth <= window.innerWidth };
+    });
+    await capturar(z, 'zoom-200');
+    assert.deepEqual(comZoom, { sobABarra: 0, largura: true }, 'com o zoom, os cards inteiros acima da barra e sem rolagem de lado');
+    await capturar(z, 'zoom-200');
+    assert.deepEqual(erros, [], 'erros na página');
+    await ampliada.close();
     console.log('ok: a prévia no computador: a data, a sessão desconhecida, o repetido, o cartão que não vaza, uma fileira por vez e o Criar cards');
   } finally {
     await navegador.close();

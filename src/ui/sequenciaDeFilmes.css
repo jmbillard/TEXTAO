@@ -72,4 +72,7 @@
 /* o corpo, a conta, as pendências, o envio e o Enviar: a peça ResumoDoEnvio (resumoDoEnvio.css) */
 /* a ficha do filme (V3/V4): o Corrigir e o Acrescentar filme no pé do card, no tamanho do polegar */
 .card-celular > .cc-ficha { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; }
+/* o pé do card (o Corrigir e o "+ filme") fica preso embaixo, sempre à vista, e o meio rola (o iPhone com as barras do
+   Safari): no fundo do card, até a borda de baixo, dentro do raio */
+.card-celular > .cc-ficha { position: sticky; bottom: -14px; z-index: 1; margin: 0 -14px -14px; padding: 4px 14px 14px; background: inherit; border-radius: 0 0 13px 13px; }
 .cc-ficha > button { min-height: 44px; min-width: 44px; justify-content: center; display: inline-flex; align-items: center; gap: 6px; }

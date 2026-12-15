@@ -855,6 +855,12 @@ function useCartaoQueEntra(raiz: React.RefObject<HTMLElement | null>) {
 
 /** O topo da barra da fileira, presa ao pé da tela: a ficha ao lado do filme para acima dela. */
 const topoDaBarra = () => document.querySelector(".barra-da-fileira")?.getBoundingClientRect().top;
+// onde a barra fica presa na janela: enquanto a tela entra (a animação com transform), o retângulo dela ainda não está lá
+const topoDaBarraFixa = () => {
+  const barra = document.querySelector(".barra-da-fileira");
+  if (!barra) return window.innerHeight;
+  return window.innerHeight - parseFloat(getComputedStyle(barra).bottom) - barra.getBoundingClientRect().height;
+};
 
 /** O "Acrescentar filme" aberto: onde o balão se prende e, pelo card do pôster sem filme, o pôster, a faixa que o balão
     não cobre e a ficha já com a sessão e a data da coluna. */
@@ -1117,24 +1123,46 @@ function Pagina({
   const filmeDaFicha = comFicha ? p.filmes[comFicha.i] : null;
   // o véu da fileira que não está na vez: uma faixa de lado a lado; com uma fileira só, nenhum
   const faixas = pronta ? faixasDoVeu(p) : null;
-  // a fileira da vez inteira à vista acima da barra: a página rola o mínimo (os botões da barra não saem do lugar)
-  const [imagemPronta, setImagemPronta] = useState(false);
+  // a fileira da vez inteira à vista acima da barra: a página rola o mínimo (os botões da barra não saem do lugar). A
+  // conta se refaz quando a página ou as fileiras mudam de tamanho (a imagem que carrega, o card que ganha a nota) até a
+  // pessoa mexer na página, ou por 2 s: ao abrir, a fileira de cima já aparece inteira
   useEffect(() => {
     const raiz = fileiras.current;
     const folha = dentro.current;
     const trecho = trechoDaFileira(p, lado);
-    const cartoes = raiz?.querySelector(`.fileira.${lado}`);
-    if (!pronta || !folha || !cartoes || !trecho || !imagemPronta) return;
-    const q = requestAnimationFrame(() => {
-      const c = cartoes.getBoundingClientRect();
-      const g = folha.getBoundingClientRect();
-      const naTela = { topo: g.top + trecho.topo * g.height, pe: g.top + trecho.pe * g.height };
-      const barra = document.querySelector(".barra-da-fileira")?.getBoundingClientRect();
-      const dy = rolagemMinima(lado === "cima" ? { topo: c.top, pe: naTela.pe } : { topo: naTela.topo, pe: c.bottom }, 8, (barra?.top ?? window.innerHeight) - 8);
-      if (Math.abs(dy) > 1) window.scrollBy({ top: dy, behavior: semMovimento() ? "auto" : "smooth" });
-    });
-    return () => cancelAnimationFrame(q);
-  }, [lado, p.numero, pronta, imagemPronta]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!pronta || !raiz || !folha || !trecho) return;
+    let q = 0;
+    // aonde a rolagem vai: a mesma conta no meio do caminho não recomeça a rolagem suave
+    let alvo = NaN;
+    const rolar = () => {
+      cancelAnimationFrame(q);
+      q = requestAnimationFrame(() => {
+        const cartoes = raiz.querySelector(`.fileira.${lado}`);
+        if (!cartoes) return;
+        const c = cartoes.getBoundingClientRect();
+        const g = folha.getBoundingClientRect();
+        const naTela = { topo: g.top + trecho.topo * g.height, pe: g.top + trecho.pe * g.height };
+        const dy = rolagemMinima(lado === "cima" ? { topo: c.top, pe: naTela.pe } : { topo: naTela.topo, pe: c.bottom }, 8, topoDaBarraFixa() - 8);
+        const para = window.scrollY + dy;
+        if (Math.abs(dy) <= 1 || Math.abs(para - alvo) <= 1) return;
+        alvo = para;
+        window.scrollTo({ top: para, behavior: semMovimento() ? "auto" : "smooth" });
+      });
+    };
+    const o = new ResizeObserver(rolar);
+    o.observe(raiz);
+    o.observe(folha);
+    const parar = () => o.disconnect();
+    const t = setTimeout(parar, 2000);
+    const gestos = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+    for (const g of gestos) window.addEventListener(g, parar, { passive: true });
+    return () => {
+      parar();
+      cancelAnimationFrame(q);
+      clearTimeout(t);
+      for (const g of gestos) window.removeEventListener(g, parar);
+    };
+  }, [lado, p.numero, pronta]); // eslint-disable-line react-hooks/exhaustive-deps
   const fileira = (qual: Lado, itens: ItemDaFileira[], extra?: Pick<React.HTMLAttributes<HTMLDivElement>, "onDragOver" | "onDrop">) => (
     // a fileira que não está na vez esmaece e não responde (o arrasto para a vaga de cima abre a de cima)
     itens.length > 0 && (
@@ -1228,7 +1256,6 @@ function Pagina({
             <img
               src={imagemDaPagina(previaId, p.numero)}
               alt={`Página ${p.util} da prévia`}
-              onLoad={() => setImagemPronta(true)}
             />
           ) : (
             <div className="folha-vazia" />
