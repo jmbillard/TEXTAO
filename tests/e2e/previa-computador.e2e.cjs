@@ -278,7 +278,7 @@ async function fichaDoFilme(p, trello) {
   await p.locator('.enviar-previa').click();
   const balao = p.locator('.balao-do-envio');
   await balao.waitFor();
-  // o GUARDIOES, que deu erro no Criar cards, vai de novo
+  // o CAMPEOES, que deu erro no Criar cards, vai de novo
   assert.equal(await balao.locator('.sf-conta').textContent(), '3 prontos · 0 com pergunta');
   assert.equal(await balao.locator('.sf-pendencias').count(), 0, 'nada fica de fora');
   const antesDoEnvio = trello.cards.length;
@@ -292,13 +292,13 @@ async function fichaDoFilme(p, trello) {
 
 /**
  * O Criar cards com o Trello falso lento: a prévia sai de cena e a tela fica só com os 8 cards que vão nascer, que
- * passam de esmaecidos a inteiros um por um, com a conta "N de 8" no topo; o do GUARDIOES o Trello recusa, e o erro
+ * passam de esmaecidos a inteiros um por um, com a conta "N de 8" no topo; o do CAMPEOES (inédito) o Trello recusa, e o erro
  * fica no card. Recarregar no meio volta à mesma tela. No fim, o fecho e a volta para a prévia. Em 1440 e 390.
  */
 async function criarAosPoucos(p, trello) {
   const balao = p.locator('.balao-do-envio');
   trello.aosPoucos();
-  trello.recusar('GUARDIOES');
+  trello.recusar('CAMPEOES');
   await balao.getByRole('button', { name: 'Criar 8 cards' }).click();
   const tela = p.locator('.criacao-dos-cards');
   const conta = tela.locator('.cdc-conta');
@@ -334,11 +334,11 @@ async function criarAosPoucos(p, trello) {
   await ate('Criando cards · 5 de 8');
   const comErro = tela.locator('.cdc-card[data-estado="erro"]');
   assert.match(await comErro.locator('.cdc-erro').textContent(), /^não foi: .*401/);
-  assert.equal(await comErro.locator('.prod-claquete-texto').textContent(), 'GUARDIOES DA GALAXIA VOL. 3 (2023)');
+  assert.equal(await comErro.locator('.prod-claquete-texto').textContent(), 'CAMPEOES (2023)');
   await capturarNasDuas(p, 'criacao-com-erro');
   trello.deixar(Infinity);
   await ate('7 cards criados · 1 com erro');
-  assert.deepEqual(await estados(), ['criado', 'criado', 'criado', 'erro', 'criado', 'criado', 'criado', 'criado']);
+  assert.deepEqual(await estados(), ['criado', 'criado', 'criado', 'criado', 'erro', 'criado', 'criado', 'criado']);
   assert.equal(await tela.locator('a.cdc-abrir').first().getAttribute('href'), `https://trello.com/c/${trello.cards[0].id}`);
   // o motivo do erro vem do servidor como ele é; fora dele, a tela não fala do Trello
   const semOErro = await tela.evaluate((t) => [...t.querySelectorAll('.cdc-topo, .prod-card')].map((e) => e.textContent.replace(e.querySelector('.cdc-erro')?.textContent ?? '', '')).join(' '));
@@ -504,14 +504,14 @@ async function principal() {
     const nomes = trello.cards.map((c) => c.nome).filter((n) => !/^SESSÃO DA TARDE/.test(n));
     assert.deepEqual(
       nomes.map((n) => n.replace(/^.*? \d\d\/\d\d - /, '')),
-      ['PANTERA NEGRA 2: WAKANDA PARA SEMPRE (2022) INÉDITO', 'RYE LANE: UM AMOR INESPERADO (2023) INÉDITO', 'MISSAO IMPOSSIVEL: ACERTO DE CONTAS (2023) INÉDITO', 'CAMPEOES (2023) INÉDITO', 'KONG - A ILHA DA CAVEIRA (2017)', 'FILME DA SEGUNDA PAGINA (2020)'],
+      ['PANTERA NEGRA 2: WAKANDA PARA SEMPRE (2022) INÉDITO', 'RYE LANE: UM AMOR INESPERADO (2023) INÉDITO', 'MISSAO IMPOSSIVEL: ACERTO DE CONTAS (2023) INÉDITO', 'GUARDIOES DA GALAXIA VOL. 3 (2023)', 'KONG - A ILHA DA CAVEIRA (2017)', 'FILME DA SEGUNDA PAGINA (2020)'],
     );
     assert.ok(nomes.every((n) => !n.startsWith('---')), 'nenhum card com "---"');
     // V9: a segunda página foi toda para o Trello; a primeira ainda pede atenção
     await p.waitForFunction(() => document.querySelectorAll('.previa-paginas .bolinha[data-estado="ok"]').length === 1, null, { timeout: 30000 });
     assert.deepEqual(await estadosDasPaginas(), ['falta:falta', 'ok:ok']);
     // V19: o enviado não abre a ficha (o card já nasceu)
-    const enviado = p.locator('.fileira.cima .cartao-filme', { hasText: 'CAMPEOES' });
+    const enviado = p.locator('.fileira.cima .cartao-filme', { hasText: 'GUARDIOES' });
     await enviado.locator('.cf-titulo').click();
     await p.waitForTimeout(200);
     assert.equal(await p.locator('.balao-da-ficha').count(), 0, 'o enviado não abre a ficha');
