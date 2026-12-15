@@ -60,3 +60,20 @@ describe('ligarPosteres: o filme sem pôster e o pôster sem filme da mesma colu
     expect(posterDe(ligados, 'A TORRE DE VIDRO')).toBe(1);
   });
 });
+
+describe('ligarPosteres: a legenda grudada fica com o pôster do começo dela (F1)', () => {
+  it('o título do começo da linha grudada vai para o pôster embaixo do trecho dele, mesmo que o vizinho cubra mais da linha', () => {
+    // como na prévia de janeiro: a linha das duas legendas passa um pouco do primeiro pôster e cobre o segundo inteiro
+    const posteres = [{ caixa: { x: 508, y: 162, width: 200, height: 317 } }, { caixa: { x: 758, y: 161, width: 225, height: 319 } }];
+    const textos = [
+      linha('10/01', 576, 67, 51),
+      linha('10/01', 885, 66, 51),
+      linha('CAMPEÕES DE BILHETERIA', 774, 92, 243),
+      linha('JURASSIC WORLD: DOMÍNIO SHAZAM! FÚRIA DOS DEUSES', 476, 494, 525),
+    ];
+    const lidos = [filme('SHAZAM! FÚRIA DOS DEUSES', '2027-01-10', 'CAMPEÕES DE BILHETERIA (LOCAL)'), filme('JURASSIC WORLD: DOMÍNIO', '2027-01-10', 'TEMPERATURA MÁXIMA')];
+    const ligados = ligarPosteres(lidos, posteres, textos);
+    expect(posterDe(ligados, 'JURASSIC WORLD: DOMÍNIO')).toBe(0);
+    expect(posterDe(ligados, 'SHAZAM! FÚRIA DOS DEUSES')).toBe(1);
+  });
+});

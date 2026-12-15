@@ -2,6 +2,7 @@
    na subida, do navegador (preparando, subindo) ao servidor (na fila, lendo, lida). A subida é a mesma do computador
    (preparar.ts): aqui só se junta o que esta tela está mandando com o que o servidor diz de cada página. */
 import type { FilmeLido, PaginaDaPrevia, PreviaNaLista } from '../dados/armazenamento';
+import { ehSessaoDaTarde } from './fileiras';
 
 export interface AndamentoDaPrevia {
   lidas: number;
@@ -10,8 +11,8 @@ export interface AndamentoDaPrevia {
   prontos: number;
   /** os ! (qual filme, ano, sessão, não achado…) */
   pergunta: number;
-  /** os que já têm card, enviados ou indo agora */
-  trello: number;
+  /** os cards já criados (ou sendo criados agora): um por filme de sessão própria, um por semana da Sessão da Tarde */
+  cards: number;
 }
 
 /** Onde o filme entra na conta: com pergunta (!), no Trello (enviado ou indo agora), pronto (✓, o que deu erro vai de
@@ -23,17 +24,58 @@ export function contaDoFilme(f: FilmeLido): 'pergunta' | 'trello' | 'prontos' | 
   return marca === 'ok' ? 'prontos' : null;
 }
 
-/** O que a ficha da prévia conta: as páginas lidas e, nelas, os prontos, os com pergunta e os que já estão no Trello. */
-export function andamentoDaPrevia(paginas: PaginaDaPrevia[]): AndamentoDaPrevia {
-  const a: AndamentoDaPrevia = { lidas: 0, total: paginas.length, prontos: 0, pergunta: 0, trello: 0 };
-  for (const p of paginas) {
-    if (p.estado !== 'lida') continue;
-    a.lidas++;
-    for (const f of p.filmes) {
-      const conta = contaDoFilme(f);
-      if (conta) a[conta]++;
+/** A segunda-feira da semana do dia "DD/MM/AAAA", em dias desde 1970 (a chave da semana do card da Sessão da Tarde);
+    null fora do formato. */
+export function segundaDaSemana(data: string) {
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(data.trim());
+  if (!m) return null;
+  const dias = Math.floor(Date.UTC(Number(m[3]), Number(m[2]) - 1, Number(m[1])) / 86400000);
+  // 01/01/1970 foi uma quinta: (dias + 3) % 7 é 0 na segunda
+  return dias - ((dias + 3) % 7);
+}
+
+/** O título do filme ainda não está no acervo: a arte dele vai ser produzida (a regra do card da semana, V18). */
+const tituloAProduzir = (f: FilmeLido) => {
+  const titulo = (f.conferencia?.filme?.titulo ?? f.titulo).toUpperCase();
+  return !f.conferencia?.artes.existentes.some((a) => a.toUpperCase() === titulo);
+};
+
+/**
+ * Os cards da prévia (V10): os já criados e os que o Criar cards faz nascer. Um card por filme de sessão própria; a
+ * Sessão da Tarde tem um card por semana (de segunda a domingo). A semana que já tem card só ganha os filmes novos, e
+ * a semana sem título a produzir fica sem card (V18): nenhuma das duas conta entre os cards que nascem.
+ */
+export function contarCards(filmes: FilmeLido[]) {
+  const feitos = new Set<string>();
+  const semanasComCard = new Set<number>();
+  const semanasANascer = new Set<number>();
+  let deFilme = 0;
+  filmes.forEach((f, k) => {
+    const semana = ehSessaoDaTarde(f.sessao) ? segundaDaSemana(f.data) : null;
+    const conta = contaDoFilme(f);
+    if (conta === 'trello' && !f.conferencia?.semCard) {
+      if (semana !== null) semanasComCard.add(semana);
+      feitos.add(semana !== null ? `s${semana}` : (f.conferencia?.link ?? `f${k}`));
+    } else if (conta === 'prontos') {
+      if (!ehSessaoDaTarde(f.sessao)) deFilme++;
+      else if (semana !== null && tituloAProduzir(f)) semanasANascer.add(semana);
     }
+  });
+  const semanas = [...semanasANascer].filter((s) => !semanasComCard.has(s)).length;
+  return { feitos: feitos.size, nascem: { filmes: deFilme, semanas } };
+}
+
+/** O que a ficha da prévia conta: as páginas lidas e, nelas, os prontos, os com pergunta e os cards já criados. */
+export function andamentoDaPrevia(paginas: PaginaDaPrevia[]): AndamentoDaPrevia {
+  const a: AndamentoDaPrevia = { lidas: 0, total: paginas.length, prontos: 0, pergunta: 0, cards: 0 };
+  const lidas = paginas.filter((p) => p.estado === 'lida');
+  a.lidas = lidas.length;
+  const filmes = lidas.flatMap((p) => p.filmes);
+  for (const f of filmes) {
+    const conta = contaDoFilme(f);
+    if (conta === 'prontos' || conta === 'pergunta') a[conta]++;
   }
+  a.cards = contarCards(filmes).feitos;
   return a;
 }
 

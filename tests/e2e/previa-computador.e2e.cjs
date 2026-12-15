@@ -391,7 +391,8 @@ async function principal() {
     await p.locator('.fileira.cima .cartao-filme.destaque', { hasText: 'TITANIC' }).waitFor({ timeout: 10000 });
     assert.equal(await balao.count(), 0, 'o toque fecha o resumo');
     await p.locator('.enviar-previa').click();
-    assert.equal(await balao.locator('.sf-trello').textContent(), '1 já criado');
+    // a única exibição que já existe é a da semana sem card (card_ID nulo): nenhum card foi criado (R1)
+    assert.equal(await balao.locator('.sf-trello').textContent(), 'nenhum criado ainda');
     await balao.getByRole('button', { name: 'Criar 8 cards' }).click();
     await p.waitForFunction(() => !document.querySelector('.enviar-previa')?.textContent?.includes('Criando'), null, { timeout: 30000 });
     // os 6 prontos de cima mostram o Trello (enviados)

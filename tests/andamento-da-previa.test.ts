@@ -16,27 +16,40 @@ const pagina = (numero: number, estado: PaginaDaPrevia['estado'], filmes: FilmeL
 });
 
 describe('andamento da prévia', () => {
-  it('conta as páginas lidas, os prontos, os com pergunta e os que já estão no Trello', () => {
+  it('conta as páginas lidas, os prontos, os com pergunta e os cards já criados', () => {
     const a = andamentoDaPrevia([
       pagina(2, 'lida', [filme(conf('ok')), filme(conf('ok')), filme(conf('atencao', 'qual-filme')), filme(conf('trello'))]),
       pagina(3, 'lida', [filme(conf('atencao', 'nao-achado')), filme(conf('ok'))]),
       pagina(4, 'lendo'),
     ]);
-    expect(a).toEqual({ lidas: 2, total: 3, prontos: 3, pergunta: 2, trello: 1 });
+    expect(a).toEqual({ lidas: 2, total: 3, prontos: 3, pergunta: 2, cards: 1 });
   });
 
-  it('o que deu erro no envio continua pronto (vai no próximo Enviar); o que está indo conta como no Trello', () => {
+  it('o que deu erro no envio continua pronto (vai no próximo Enviar); o card que está sendo criado já conta', () => {
     const a = andamentoDaPrevia([
       pagina(2, 'lida', [
         filme(conf('ok'), { estado: 'erro', erro: 'o Trello não respondeu' }),
         filme(conf('ok'), { estado: 'enviando' }),
       ]),
     ]);
-    expect(a).toMatchObject({ prontos: 1, trello: 1 });
+    expect(a).toMatchObject({ prontos: 1, cards: 1 });
+  });
+
+  it('os cards contam cards, não filmes: a semana da Sessão da Tarde é um card, e a semana sem card não conta (F7)', () => {
+    const tarde = (data: string, c: Conferencia): FilmeLido => ({ ...filme(c), sessao: 'SESSÃO DA TARDE', data });
+    const a = andamentoDaPrevia([
+      pagina(2, 'lida', [
+        tarde('04/01/2027', { ...conf('trello'), link: 'https://trello.com/c/SEMANA' }),
+        tarde('05/01/2027', { ...conf('trello'), link: 'https://trello.com/c/SEMANA' }),
+        tarde('11/01/2027', { ...conf('trello'), semCard: true }),
+        filme({ ...conf('trello'), link: 'https://trello.com/c/FILME' }),
+      ]),
+    ]);
+    expect(a.cards).toBe(2);
   });
 
   it('sem a conferência com o banco, o filme não conta como pronto nem como pergunta', () => {
-    expect(andamentoDaPrevia([pagina(2, 'lida', [filme(), filme()])])).toEqual({ lidas: 1, total: 1, prontos: 0, pergunta: 0, trello: 0 });
+    expect(andamentoDaPrevia([pagina(2, 'lida', [filme(), filme()])])).toEqual({ lidas: 1, total: 1, prontos: 0, pergunta: 0, cards: 0 });
   });
 });
 
