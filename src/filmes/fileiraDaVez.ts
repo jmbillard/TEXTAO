@@ -11,14 +11,18 @@ export interface FileiraDaPrevia {
   numero: number;
   util: number;
   lado: Lado;
+  /** a página que a leitura não conseguiu ler: sem fileira, mas a barra para nela, com o aviso e o "Ler de novo" */
+  erro?: true;
 }
 
 /** O card que conta para a fileira: o filme, o pôster sem filme e a vaga do pôster ("???"); a sessão cancelada, não. */
 const temCard = (itens: ItemDaFileira[]) => itens.some((it) => it.tipo !== 'vaga');
 
-/** As fileiras com card de toda a prévia, na ordem: página por página, a de cima antes da de baixo. */
+/** As fileiras com card de toda a prévia, na ordem: página por página, a de cima antes da de baixo. A página com erro de
+    leitura entra como uma parada só (`erro`), para a Próxima e a Anterior pararem nela. */
 export function fileirasDaPrevia(paginas: PaginaDaPrevia[]): FileiraDaPrevia[] {
-  return paginas.flatMap((p) => {
+  return paginas.flatMap((p): FileiraDaPrevia[] => {
+    if (p.estado === 'erro') return [{ numero: p.numero, util: p.util, lado: 'cima', erro: true }];
     if (p.estado !== 'lida') return [];
     const f = montarFileiras(p);
     return (['cima', 'baixo'] as const).filter((lado) => temCard(f[lado])).map((lado) => ({ numero: p.numero, util: p.util, lado }));

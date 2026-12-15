@@ -36,6 +36,11 @@ export function opcoesDaPergunta(f: FilmeLido): OpcaoDaPergunta[] {
   return [];
 }
 
+/** O campo da ficha que responde a pergunta (a ficha o destaca): o sem título é o Título, o sem data é a Data, "qual
+    sessão?" é a Sessão e "ano diferente" é o Ano. "Qual filme?" e "não achado" não têm campo: a lista fica no topo. */
+export const campoDaPergunta = (f: FilmeLido): 'titulo' | 'data' | 'sessao' | 'ano' | null =>
+  ({ 'sem-titulo': 'titulo', 'sem-data': 'data', sessao: 'sessao', 'ano-diferente': 'ano' } as const)[f.conferencia?.pergunta as 'sem-titulo'] ?? null;
+
 /** A sessão que o cartão mostra: a do filme que pede "qual sessão?" ainda não vale (a leitura não a reconheceu). */
 export const sessaoDoCartao = (f: FilmeLido): string => (f.conferencia?.pergunta === 'sessao' ? '' : f.sessao);
 

@@ -4,7 +4,7 @@ import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { Icone } from './icones';
 import { Interruptor } from './pecas';
 import { faltaNaFicha, fichaVazia, type CamposDaFicha } from '../filmes/ficha';
-import { EXPLICA_SEM_DATA, explicaONaoAchado, opcoesDaPergunta } from '../filmes/perguntas';
+import { EXPLICA_SEM_DATA, campoDaPergunta, explicaONaoAchado, opcoesDaPergunta } from '../filmes/perguntas';
 import { CARD_NAO_CRIADO } from '../filmes/criacaoDosCards';
 import { posterDoFilme, type FilmeLido, type MudancaNoFilme } from '../dados/armazenamento';
 import './fichaDoFilmeNaPrevia.css';
@@ -16,22 +16,28 @@ export type MudancaNaFicha = { titulo: string } | { sessao: string } | { data: s
 export const temPergunta = (f?: FilmeLido) => !!f?.conferencia?.pergunta || f?.envio?.estado === 'erro';
 
 /**
- * A pergunta do filme no topo da ficha (antes era o balão do card): "qual filme?" (os candidatos lado a lado e "outro
- * filme (novo)"), "ano diferente" (os dois anos), "qual sessão?" (a sessão da coluna dele primeiro, depois as outras da
- * página) ou "não achado" (a leitura nova não achou o filme corrigido ou enviado: ele fica ou sai); o sem título, o sem
- * data e o erro ao criar são só o aviso. As teclas 1, 2, 3… escolhem. A escolha grava na hora (`responder`); `soVe`
+ * A pergunta do filme no topo da ficha (antes era o balão do card). A que tem campo na ficha é respondida no próprio
+ * campo, em destaque (`campoDaPergunta`: "qual sessão?" na Sessão, o sem título no Título, o sem data na Data, "ano
+ * diferente" no Ano), e aqui fica só o aviso. A que não tem campo traz as opções no topo: "qual filme?" (os candidatos
+ * lado a lado e "outro filme (novo)") e "não achado" (ele fica ou sai); o erro ao criar o card é só o aviso. As teclas
+ * 1, 2, 3… escolhem a opção, onde houver lista (também a da Sessão aberta). A escolha grava na hora (`responder`); `soVe`
  * (o motivo) desliga as opções.
  */
 export function PerguntaDoFilme({ filme, responder, soVe }: { filme: FilmeLido; responder: (m: MudancaNoFilme) => Promise<void>; soVe?: string }) {
   const c = filme.conferencia;
+  const campo = campoDaPergunta(filme);
   const nota =
     filme.envio?.estado === 'erro' && !c?.pergunta
       ? { titulo: 'não foi', texto: CARD_NAO_CRIADO, detalhe: filme.envio.erro }
       : c?.pergunta === 'sem-titulo'
-        ? { titulo: 'sem título', texto: 'escreva o título abaixo' }
+        ? { titulo: 'sem título', texto: 'escreva o título no campo em destaque' }
         : c?.pergunta === 'sem-data'
           ? { titulo: 'sem data', texto: EXPLICA_SEM_DATA }
-          : null;
+          : c?.pergunta === 'sessao'
+            ? { titulo: 'qual sessão?', texto: 'escolha a sessão no campo em destaque' }
+            : c?.pergunta === 'ano-diferente'
+              ? { titulo: 'ano diferente', texto: 'escolha o ano no campo em destaque' }
+              : null;
   // o pôster é o do filme do banco ("" no "outro filme (novo)")
   const opcoes = opcoesDaPergunta(filme).map((o) => ({ ...o, poster: o.poster === undefined ? undefined : o.poster ? posterDoFilme(o.poster) : '' }));
   const escolher = useRef<(k: number) => void>(() => {});
@@ -59,10 +65,10 @@ export function PerguntaDoFilme({ filme, responder, soVe }: { filme: FilmeLido; 
         <p title={nota.detalhe}>{nota.texto}</p>
       </div>
     );
-  if (!c?.pergunta) return null;
+  if (!c?.pergunta || campo) return null;
   return (
     <div className={`pergunta-do-filme ${c.pergunta}`} role="group" aria-label="A pergunta do filme">
-      <b>{c.pergunta === 'qual-filme' ? 'qual filme?' : c.pergunta === 'sessao' ? 'qual sessão?' : c.pergunta === 'nao-achado' ? 'não achado' : 'ano diferente'}</b>
+      <b>{c.pergunta === 'qual-filme' ? 'qual filme?' : 'não achado'}</b>
       {c.pergunta === 'nao-achado' && <p>{explicaONaoAchado(filme)}</p>}
       <div className="balao-opcoes">
         {opcoes.map((o, k) => (
@@ -97,8 +103,8 @@ export function FichaDoFilmeNaPrevia({
   pergunta,
 }: {
   filme?: CamposDaFicha;
-  /** o filme lido com pergunta: a `PerguntaDoFilme` no topo da ficha, com o jeito de responder */
-  pergunta?: { filme: FilmeLido; responder: (m: MudancaNoFilme) => Promise<void>; soVe?: string };
+  /** o filme lido com pergunta: o campo que a responde em destaque e a `PerguntaDoFilme` no topo, com o jeito de responder; com `soDestaque` (o celular, que tem as opções no card), só o campo em destaque */
+  pergunta?: { filme: FilmeLido; responder: (m: MudancaNoFilme) => Promise<void>; soVe?: string; soDestaque?: boolean };
   /** o filme novo já com o que se sabe dele (a sessão e a data da coluna do pôster sem filme) */
   inicial?: Partial<CamposDaFicha>;
   /** as sessões para escolher (as da página, `sessoesDaFicha`) */
@@ -117,25 +123,31 @@ export function FichaDoFilmeNaPrevia({
     if (!novo) return mudar?.(m);
     setRascunho((r) => ({ ...r, ...m }));
   };
+  const pede = pergunta && !novo ? campoDaPergunta(pergunta.filme) : null;
+  // "qual sessão?": a Sessão abre com as sessões da pergunta (a da coluna dele primeiro); no celular, só destacada
+  const daPergunta = pede === 'sessao' ? opcoesDaPergunta(pergunta!.filme) : [];
   const falta = novo ? faltaNaFicha(rascunho) : [];
-  const opcoes = (c.sessao && !sessoes.includes(c.sessao) ? [c.sessao, ...sessoes] : sessoes).map((s) => ({ id: s, nome: s }));
+  const opcoes = daPergunta.length
+    ? daPergunta.map((o, k) => ({ id: String(o.m && 'sessao' in o.m ? o.m.sessao : o.rotulo), nome: o.rotulo, nota: pergunta?.soDestaque ? o.nota : `tecla ${k + 1}` }))
+    : (c.sessao && !sessoes.includes(c.sessao) ? [c.sessao, ...sessoes] : sessoes).map((s) => ({ id: s, nome: s }));
   return (
     <div className="ficha-da-previa">
-      {pergunta && temPergunta(pergunta.filme) && <PerguntaDoFilme {...pergunta} />}
-      <CampoDoCadastro rotulo="Título" valor={c.titulo} placeholder="O título como vai no card" guardar={(titulo) => (titulo ? guardar({ titulo }) : Promise.resolve())} />
+      {pergunta && !pergunta.soDestaque && temPergunta(pergunta.filme) && <PerguntaDoFilme {...pergunta} />}
+      <CampoDoCadastro rotulo="Título" valor={c.titulo} placeholder="O título como vai no card" guardar={(titulo) => (titulo ? guardar({ titulo }) : Promise.resolve())} destaque={pede === 'titulo'} semFoco={pergunta?.soDestaque} />
       <div className="ficha-da-previa-linha">
         <div className="ficha-filme-campo">
           <span>Sessão</span>
-          <EscolhaNoBalao rotulo="Sessão" titulo="Sessão" vazio="Escolha…" valor={c.sessao} opcoes={opcoes} escolher={(sessao) => void guardar({ sessao })} largura={240} />
+          <EscolhaNoBalao rotulo="Sessão" titulo="Sessão" vazio="Escolha…" valor={daPergunta.length ? '' : c.sessao} opcoes={opcoes} escolher={(sessao) => void guardar({ sessao })} largura={240} abrir={pede === 'sessao' && !pergunta?.soDestaque} dados={pede === 'sessao' ? { 'data-atencao': '' } : undefined} />
         </div>
         <CampoDoCadastro
           rotulo="Data"
           valor={c.data.slice(0, 5)}
           placeholder="DD/MM"
           seVazio={(dataDoPdf ?? inicial?.data)?.slice(0, 5)}
+          destaque={pede === 'data'} semFoco={pergunta?.soDestaque}
           guardar={(data) => (data ? guardar({ data }) : Promise.resolve())}
         />
-        <CampoDoCadastro rotulo="Ano" numero valor={c.ano ? String(c.ano) : ''} placeholder="AAAA" guardar={(t) => (Number(t) ? guardar({ ano: Number(t) }) : Promise.resolve())} />
+        <CampoDoCadastro rotulo="Ano" numero valor={c.ano ? String(c.ano) : ''} placeholder="AAAA" guardar={(t) => (Number(t) ? guardar({ ano: Number(t) }) : Promise.resolve())} destaque={pede === 'ano'} semFoco={pergunta?.soDestaque} />
       </div>
       <Interruptor ligado={c.inedito} mudar={(inedito) => void guardar({ inedito })} descricao="vai no nome do card e na prioridade">
         Inédito

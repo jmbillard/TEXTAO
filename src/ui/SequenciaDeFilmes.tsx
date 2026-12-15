@@ -363,6 +363,8 @@ function FichaNoCelular({
             pergunta={{
               filme: s.filme,
               soVe: soVeAPrevia(),
+              // as opções ficam no card; a ficha só destaca o campo
+              soDestaque: true,
               // o que sai da página leva a ficha junto
               responder: (m) => mudar(s.numero, s.i, m).then(() => void ('sai' in m && fechar())),
             }}

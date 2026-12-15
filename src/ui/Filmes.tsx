@@ -831,6 +831,7 @@ function PreviaAberta({
         anterior={naFileira.anterior ? () => irParaFileira(naFileira.anterior!) : undefined}
         proxima={naFileira.proxima ? () => irParaFileira(naFileira.proxima!) : abrirResumo}
         resumo={!naFileira.proxima}
+        erro={p.estado === "erro"}
       />
       <CaixinhaDoDesfazer caixinha={caixinha} className="acima-da-barra" />
     </main>

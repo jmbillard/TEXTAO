@@ -506,6 +506,8 @@ export function CampoDoCadastro({
   numero = false,
   placeholder,
   seVazio,
+  destaque = false,
+  semFoco = false,
 }: {
   rotulo: string;
   valor: string;
@@ -514,6 +516,10 @@ export function CampoDoCadastro({
   placeholder?: string;
   /** o campo que não fica vazio: apagado, volta a este valor ao sair */
   seVazio?: string;
+  /** a pergunta da ficha: o campo em destaque (fundo e contorno de aviso) e com o foco */
+  destaque?: boolean;
+  /** o destaque sem levar o foco (o celular: o teclado não abre sozinho) */
+  semFoco?: boolean;
 }) {
   const [texto, setTexto] = useState(valor);
   const [erro, setErro] = useState('');
@@ -531,9 +537,10 @@ export function CampoDoCadastro({
     }
   };
   return (
-    <label className="ficha-filme-campo">
+    <label className={`ficha-filme-campo${destaque ? ' pede' : ''}`}>
       <span>{rotulo}</span>
       <input
+        autoFocus={destaque && !semFoco}
         value={texto}
         inputMode={numero ? 'numeric' : undefined}
         maxLength={numero ? 4 : 200}

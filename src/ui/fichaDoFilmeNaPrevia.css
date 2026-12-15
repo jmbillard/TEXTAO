@@ -33,3 +33,10 @@
 @media (max-width: 1023px) { .previa-cab .acrescentar-filme { margin-left: 0; } }
 /* no toque, os campos com 16px: o iPhone não amplia a tela ao focar */
 @media (pointer: coarse) { .ficha-da-previa .ficha-filme-campo input { font-size: 16px; } }
+
+/* a pergunta que o campo responde (a ficha do filme): o campo em destaque na cor de aviso, fundo tingido e contorno todo,
+   sem faixa num lado só; o "qual sessão?" abre a lista no próprio campo */
+.ficha-da-previa .ficha-filme-campo.pede input,
+.ficha-da-previa .escolha-no-balao-caixa[data-atencao] .escolha-no-balao { background: var(--falta-fundo); border: 1px solid color-mix(in srgb, var(--falta) 65%, var(--regua)); color: var(--tinta); }
+.ficha-da-previa .ficha-filme-campo.pede > span:first-child { color: var(--falta); }
+.ficha-da-previa .escolha-no-balao-caixa[data-atencao] .escolha-no-balao { border-radius: 8px; }

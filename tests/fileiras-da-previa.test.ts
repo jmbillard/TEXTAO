@@ -45,17 +45,17 @@ describe('uma fileira por vez', () => {
   const todos = (n: number) => pagina(n, [0, 1, 2].map((k) => filme(`F${k}`, 'SUPERCINE', k)).concat([filme('T3', 'SESSÃO DA TARDE', 3), filme('T4', 'SESSÃO DA TARDE', 4)]));
   const soEmCima = (n: number) => pagina(n, [0, 1, 2].map((k) => filme(`G${k}`, 'SUPERCINE', k)), { posteres: [caixa(100, 100), caixa(300, 100), caixa(500, 100)].map((c) => ({ caixa: c })), fileiraDeCima: [] });
 
-  it('as fileiras com card, página por página; a fileira sem card fica de fora, e a página que não foi lida também', () => {
+  it('as fileiras com card, página por página; a fileira sem card fica de fora, e a página que não foi lida também; a com erro de leitura é uma parada só', () => {
     const paginas = [todos(2), soEmCima(3), { ...todos(4), estado: 'erro' as const }, todos(5)];
-    expect(fileirasDaPrevia(paginas).map((f) => `${f.util}:${f.lado}`)).toEqual(['1:cima', '1:baixo', '2:cima', '4:cima', '4:baixo']);
+    expect(fileirasDaPrevia(paginas).map((f) => `${f.util}:${f.lado}`)).toEqual(['1:cima', '1:baixo', '2:cima', '3:cima', '4:cima', '4:baixo']);
   });
 
-  it('a anterior e a próxima pulam o que não tem card; sem card na página, o contador fica sem posição', () => {
+  it('a anterior e a próxima pulam o que não tem card e param na página com erro', () => {
     const paginas = [todos(2), soEmCima(3), { ...todos(4), estado: 'erro' as const }, todos(5)];
     const fileiras = fileirasDaPrevia(paginas);
-    expect(posicaoNasFileiras(fileiras, paginas, 3, 'cima')).toMatchObject({ k: 2, total: 5, anterior: { numero: 2, lado: 'baixo' }, proxima: { numero: 5, lado: 'cima' } });
-    expect(posicaoNasFileiras(fileiras, paginas, 4, 'cima')).toMatchObject({ k: -1, anterior: { numero: 3, lado: 'cima' }, proxima: { numero: 5, lado: 'cima' } });
-    expect(posicaoNasFileiras(fileiras, paginas, 5, 'baixo')).toMatchObject({ k: 4, proxima: null });
+    expect(posicaoNasFileiras(fileiras, paginas, 3, 'cima')).toMatchObject({ k: 2, total: 6, anterior: { numero: 2, lado: 'baixo' }, proxima: { numero: 4, lado: 'cima', erro: true } });
+    expect(posicaoNasFileiras(fileiras, paginas, 4, 'cima')).toMatchObject({ k: 3, anterior: { numero: 3, lado: 'cima' }, proxima: { numero: 5, lado: 'cima' } });
+    expect(posicaoNasFileiras(fileiras, paginas, 5, 'baixo')).toMatchObject({ k: 5, proxima: null });
     expect(posicaoNasFileiras(fileiras, paginas, 2, 'cima')).toMatchObject({ k: 0, anterior: null });
     // a página sem card embaixo começa pelo lado que tem
     expect(ladoDaPagina(fileiras, 3, 'baixo')).toBe('cima');

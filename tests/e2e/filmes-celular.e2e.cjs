@@ -738,8 +738,9 @@ async function responderNoCard(p, pc, id, mudancas) {
   await capturar(p, 'iphone-07-qual-filme');
   // o toque no card abre a ficha, com a mesma pergunta no topo
   await cardNa(p, 1).locator('.cc-titulo').tap();
-  assert.equal(await p.locator('.balao-da-ficha .pergunta-do-filme .balao-opcoes button').count(), 3, 'a ficha traz as três opções');
-  await capturar(p, 'ficha-com-pergunta-390');
+  await p.locator('.balao-da-ficha').waitFor();
+  assert.equal(await p.locator('.balao-da-ficha .pergunta-do-filme').count(), 0, 'as opções ficam só no card: a ficha não as repete');
+  await capturar(p, 'ficha-com-pergunta-v2-390');
   await p.keyboard.press('Escape');
   await p.locator('.balao-da-ficha').waitFor({ state: 'detached' });
 
@@ -1011,8 +1012,9 @@ async function enviarNoAndroid(p, trello) {
   assert.equal(await cardNa(p, 3).locator('.cc-explica').textContent(), 'O card não foi criado. Vai de novo no próximo Criar cards.');
   // o toque no card com erro abre a ficha, com o aviso no topo
   await cardNa(p, 3).locator('.cc-titulo').tap();
-  await p.locator('.balao-da-ficha .pergunta-do-filme', { hasText: 'O card não foi criado' }).waitFor();
-  await capturar(p, 'ficha-com-erro-390');
+  await p.locator('.balao-da-ficha').waitFor();
+  assert.equal(await p.locator('.balao-da-ficha .pergunta-do-filme').count(), 0, 'o aviso fica só no card');
+  await capturar(p, 'ficha-com-erro-v2-390');
   await p.keyboard.press('Escape');
   await p.locator('.balao-da-ficha').waitFor({ state: 'detached' });
 

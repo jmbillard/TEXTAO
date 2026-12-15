@@ -33,7 +33,7 @@ cada item pelas capturas.
 - [x] A barra do topo é a do app (os caminhos, Filmes com o rabisco, o perfil). A prévia aberta não tem lupa.
 - [x] O cabeçalho traz o título da prévia, "+ filme", "Ler de novo" e "Criar cards". Sem o indicador de páginas
   (as setas ‹ › com as bolinhas), decidido em 15/12/2026: "já temos um em baixo, fixado no rodapé". A barra da fileira
-  (Anterior · Próxima) leva a todas as páginas, e as setas do teclado também trocam de página. A troca de página anima.
+  (Anterior · Próxima) leva a todas as páginas, inclusive a com erro de leitura, e as setas do teclado também trocam de página. A troca de página anima.
 
 ## Página do PDF
 
@@ -88,9 +88,17 @@ roteiros.
 - [x] Decidido em 15/12/2026 ("Clique abre a ficha"): o clique em qualquer card, com ou sem pergunta ou erro, abre a
   ficha do filme, no computador e no celular; o lápis continua abrindo a ficha. O balão da pergunta saiu. A pergunta
   (qual filme?, ano diferente, qual sessão?, não achado) ou o aviso (sem título, sem data, o card não foi criado) aparece
-  dentro da ficha, no topo, com as mesmas opções de resposta (a `PerguntaDoFilme`; as teclas 1, 2, 3… escolhem). Toda
-  pergunta que o balão resolvia se resolve na ficha; quem acaba de subir da Sessão da Tarde abre a ficha com a pergunta.
-  O card de um filme que já foi criado segue sem abrir a ficha.
+  dentro da ficha (a `PerguntaDoFilme`). Toda pergunta que o balão resolvia se resolve na ficha; quem acaba de subir da
+  Sessão da Tarde abre a ficha com a pergunta. O card de um filme que já foi criado segue sem abrir a ficha.
+- [x] Sem lista repetida na ficha (decidido em 15/12/2026): a pergunta que tem campo na ficha é respondida no próprio
+  campo, em destaque (fundo tingido e contorno todo na cor de aviso, sem faixa num lado só, com o foco): "qual sessão?"
+  na Sessão, já aberta com as sessões; sem título no Título; sem data na Data; "ano diferente" no Ano. O topo só diz o
+  que é. "Qual filme?" e "não achado" não têm campo: as opções ficam no topo, e o erro ao criar é só o aviso. As teclas
+  1, 2, 3… escolhem onde há lista.
+- [x] No celular, as opções da pergunta ficam só no card da sequência: o toque no card abre a ficha sem repetir as
+  opções, com o campo correspondente em destaque (sem abrir a lista e sem levar o foco).
+- [x] A página do PDF com erro de leitura (sem fileira) é uma parada da barra do pé: Próxima e Anterior param nela
+  ("Página N · com erro de leitura"), com o aviso e o "Ler de novo" à vista.
 - [x] O card que já tem card criado mostra o "Abrir o card" em texto, sem bolinha: no alto do pôster, no computador; embaixo,
   no celular.
 - [x] Os números dos pôsteres na página do PDF não levam bolinha na quina; o pôster com problema segue com o contorno

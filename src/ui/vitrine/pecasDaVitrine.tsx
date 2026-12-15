@@ -679,6 +679,11 @@ export const VITRINE: Record<string, NaVitrine> = {
           <BarraDaFileira pagina={2} lado="cima" k={2} total={9} anterior={nada} proxima={nada} resumo={false} />
         </div>
       )),
+      v('na página com erro de leitura', () => (
+        <div className="vitrine-barra-da-fileira">
+          <BarraDaFileira pagina={3} lado="cima" k={3} total={9} anterior={nada} proxima={nada} resumo={false} erro />
+        </div>
+      )),
       v('na última fileira', () => (
         <div className="vitrine-barra-da-fileira">
           <BarraDaFileira pagina={5} lado="baixo" k={8} total={9} anterior={nada} proxima={nada} resumo />
@@ -711,7 +716,7 @@ export const VITRINE: Record<string, NaVitrine> = {
           <FichaDoFilmeNaPrevia filme={{ titulo: 'O FAROL DO NORTE', sessao: 'CINE NOITE', data: '04/01/2027', ano: 2023, inedito: true }} sessoes={['CINE NOITE', 'SESSÃO DE SÁBADO', 'SESSÃO DA TARDE']} mudar={async () => {}} tirar={nada} />
         </div>
       )),
-      v('com a pergunta no topo', () => {
+      v('a pergunta com campo: o campo em destaque', () => {
         const filme: FilmeLido = {
           titulo: 'O FAROL DO NORTE', ano: 2023, sessao: 'CINE NOITE', data: '04/01/2027', inedito: false, poster: null,
           conferencia: { marca: 'atencao', pergunta: 'ano-diferente', anos: [2022, 2023], filme: null, novo: false, ano: null, artes: { novas: [], existentes: [] } },
@@ -719,6 +724,17 @@ export const VITRINE: Record<string, NaVitrine> = {
         return (
           <div className="cfg-escolher" style={{ position: 'relative', width: 420 }}>
             <FichaDoFilmeNaPrevia filme={filme} pergunta={{ filme, responder: async () => {} }} sessoes={['CINE NOITE', 'SESSÃO DE SÁBADO']} mudar={async () => {}} tirar={nada} />
+          </div>
+        );
+      }),
+      v('qual filme?: as opções no topo', () => {
+        const filme: FilmeLido = {
+          titulo: 'O CORVO', ano: 2024, sessao: 'CINE NOITE', data: '04/01/2027', inedito: false, poster: null,
+          conferencia: { marca: 'atencao', pergunta: 'qual-filme', candidatos: [{ id: 'recA', titulo: 'O Corvo', ano: 1994 }, { id: 'recB', titulo: 'O Corvo', ano: 2024 }], filme: null, novo: false, ano: null, artes: { novas: [], existentes: [] } },
+        };
+        return (
+          <div className="cfg-escolher" style={{ position: 'relative', width: 420 }}>
+            <FichaDoFilmeNaPrevia filme={filme} pergunta={{ filme, responder: async () => {} }} sessoes={['CINE NOITE']} mudar={async () => {}} tirar={nada} />
           </div>
         );
       }),

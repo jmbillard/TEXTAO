@@ -3,8 +3,8 @@ import type { Lado } from '../filmes/fileiraDaVez';
 /**
  * A barra da fileira (a prévia de filmes no computador e no tablet): presa ao pé da tela, com "‹ Anterior", a fileira
  * da vez ("Página 2 · em cima", "fileira 3/9") e "Próxima ›", que na última fileira vira "Resumo ›". Os três têm largura
- * fixa: trocar de fileira não move os botões, e dá para passar todas as fileiras clicando sempre no mesmo ponto. Fora de uma fileira
- * com card (a página com erro), o contador fica sem posição.
+ * fixa: trocar de fileira não move os botões, e dá para passar todas as fileiras clicando sempre no mesmo ponto. A página com erro de leitura é uma parada
+ * da barra, com o rótulo dela.
  */
 export function BarraDaFileira({
   pagina,
@@ -14,6 +14,7 @@ export function BarraDaFileira({
   anterior,
   proxima,
   resumo,
+  erro,
 }: {
   /** a página como a tela a chama (a de dentro do PDF) */
   pagina: number;
@@ -26,6 +27,8 @@ export function BarraDaFileira({
   proxima: () => void;
   /** a última fileira: o próximo passo é o resumo */
   resumo: boolean;
+  /** a página que a leitura não leu: o rótulo diz "com erro de leitura" no lugar da fileira */
+  erro?: boolean;
 }) {
   return (
     <nav className="barra-da-fileira" aria-label="As fileiras da prévia">
@@ -33,7 +36,7 @@ export function BarraDaFileira({
         ‹ Anterior
       </button>
       <span className="barra-da-fileira-rotulo" aria-live="polite">
-        Página {pagina} · {lado === 'cima' ? 'em cima' : 'embaixo'}
+        Página {pagina} · {erro ? 'com erro de leitura' : lado === 'cima' ? 'em cima' : 'embaixo'}
         <small>
           fileira {k >= 0 ? k + 1 : '–'}/{total}
         </small>

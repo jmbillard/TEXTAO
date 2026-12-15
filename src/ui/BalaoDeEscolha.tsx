@@ -320,13 +320,18 @@ function GradeDeIcones({ opcoes, valor, rotulo, escolher }: { opcoes: readonly O
  * @param fixo a pílula diz sempre `vazio` (a escolha que age e não guarda, como o "Mover para…")
  * @param icone no lugar da pílula, só o ícone (o "⇄" do Mover para… do Montar a pauta), sem a setinha
  * @param dados os `data-*` da caixa, para o estado que a peça de fora desenha (a praça que pede atenção, #435)
+ * @param abrir abre sozinha ao aparecer, com o foco nas opções (a pergunta que a escolha responde, na ficha do filme)
  * @param grade as opções são ícones (o ícone da praça, #560): a pílula mostra o ícone e o nome da escolhida, e o balão,
  *   a grade dos ícones (`subtitulo` ao lado do título)
  */
-export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio = 'Escolha…', fixo = false, icone, disabled = false, className = '', largura = 280, emOrdem = true, dados, grade, subtitulo }: { valor: string; opcoes: readonly OpcaoDaEscolha[]; escolher: (id: string) => void; rotulo: string; titulo?: string; vazio?: string; fixo?: boolean; icone?: ReactNode; disabled?: boolean; className?: string; largura?: number; emOrdem?: boolean; dados?: Record<`data-${string}`, string>; grade?: boolean; subtitulo?: string }) {
+export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio = 'Escolha…', fixo = false, icone, disabled = false, className = '', largura = 280, emOrdem = true, dados, grade, subtitulo, abrir = false }: { valor: string; opcoes: readonly OpcaoDaEscolha[]; escolher: (id: string) => void; rotulo: string; titulo?: string; vazio?: string; fixo?: boolean; icone?: ReactNode; disabled?: boolean; className?: string; largura?: number; emOrdem?: boolean; dados?: Record<`data-${string}`, string>; grade?: boolean; subtitulo?: string; abrir?: boolean }) {
   const [ancora, setAncora] = useState<DOMRect | null>(null);
   const fechouEm = useRef(0);
   const botao = useRef<HTMLButtonElement>(null);
+  // a pergunta que a escolha responde (a ficha do filme): já abre, com as opções, ao aparecer
+  useEffect(() => {
+    if (abrir && botao.current) setAncora(botao.current.getBoundingClientRect());
+  }, [abrir]);
   const atual = fixo ? undefined : opcoes.find((o) => o.id === valor);
   const fechar = () => {
     fechouEm.current = performance.now();

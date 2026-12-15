@@ -413,7 +413,7 @@ async function criarAosPoucos(p, trello) {
   // o card que deu erro: o clique abre a ficha, com o aviso no topo
   await p.locator('.fileira.cima .cartao-filme[data-estado="erro"]').first().locator('.cf-titulo').click();
   await p.locator('.balao-da-ficha .pergunta-do-filme', { hasText: 'O card não foi criado' }).waitFor();
-  await capturar(p, 'ficha-com-erro-1440');
+  await capturar(p, 'ficha-com-erro-v2-1440');
   await p.keyboard.press('Escape');
 }
 
@@ -465,7 +465,7 @@ async function principal() {
     await p.locator('.fileira.cima .cartao-filme').first().waitFor({ timeout: 30000 });
     await p.waitForFunction(() => document.querySelectorAll('.fileira.cima .cartao-filme[data-estado]').length === 8, null, { timeout: 30000 });
 
-    await capturarNasDuas(p, 'topo');
+    await capturarNasDuas(p, 'topo-v2');
     await p.setViewportSize({ width: 1440, height: 900 });
     await p.locator('.fileira.cima .cartao-filme[data-estado]').first().waitFor();
     // V1: a data AAAA-MM-DD da leitura aparece como DD/MM
@@ -488,10 +488,17 @@ async function principal() {
     const titanic = p.locator('.fileira.cima .cartao-filme', { hasText: 'TITANIC' });
     assert.equal(await titanic.locator('.cf-sessao [aria-label="Sem sessão"]').count(), 1, 'TITANIC fica sem sessão');
     assert.match(await titanic.getAttribute('aria-label'), /Qual sessão\?$/, 'TITANIC pede a sessão');
-    // o clique no card com pergunta abre a ficha, com as opções no topo (as mesmas do balão de antes)
+    // o clique no card com "qual sessão?" abre a ficha, com o campo Sessão em destaque e já aberto com as sessões; sem a
+    // lista repetida no topo
     await titanic.locator('.cf-titulo').click();
-    assert.ok((await p.locator('.balao-da-ficha .pergunta-do-filme .balao-opcoes button').count()) > 0, 'a ficha traz as opções da pergunta');
-    await capturar(p, 'ficha-com-pergunta-1440');
+    const lista = p.locator('.escolha-no-balao-lista');
+    await lista.waitFor();
+    assert.equal(await p.locator('.balao-da-ficha .pergunta-do-filme .balao-opcoes').count(), 0, 'a lista não se repete no topo da ficha');
+    assert.equal(await p.locator('.balao-da-ficha .escolha-no-balao-caixa[data-atencao]').count(), 1, 'a Sessão está em destaque');
+    assert.ok((await lista.getByRole('button').count()) >= 2, 'a Sessão abre com as sessões');
+    await capturar(p, 'ficha-com-pergunta-v2-1440');
+    await p.keyboard.press('Escape');
+    await lista.waitFor({ state: 'detached' });
     await p.keyboard.press('Escape');
     await p.locator('.balao-da-ficha').waitFor({ state: 'detached' });
     await conferirDestaque(titanic, true);
@@ -517,7 +524,11 @@ async function principal() {
     await deBaixo.nth(2).locator('.cf-titulo').click();
     // o clique no card com problema abre a ficha, com o aviso no topo
     await p.locator('.balao-da-ficha .pergunta-do-filme', { hasText: 'fica de fora quando criar os cards' }).waitFor();
-    await capturar(p, 'ficha-com-aviso-1440');
+    // sem data: o campo Data em destaque (fundo e contorno de aviso) e com o foco
+    const campoData = p.locator('.balao-da-ficha .ficha-filme-campo.pede');
+    assert.equal(await campoData.locator('> span').first().textContent(), 'Data');
+    assert.ok(await campoData.locator('input').evaluate((e) => e === document.activeElement), 'o foco vai para o campo da pergunta');
+    await capturar(p, 'ficha-com-aviso-v2-1440');
     await p.keyboard.press('Escape');
     await fileiraAnterior(p);
 
