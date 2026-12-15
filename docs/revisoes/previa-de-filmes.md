@@ -81,6 +81,9 @@ roteiros.
 - [x] O pôster numerado que ficou sem filme na leitura ganha um card na posição dele, com a miniatura do pôster,
   "sem título" e a data da coluna.
 - [x] O clique nesse card abre "Acrescentar filme" com a sessão e a data da coluna já preenchidas.
+- [x] A sessão em logotipo (sem texto acima do pôster) vem do filme que a leitura pôs no pôster ou, sem ele, das
+  sessões da página que nenhuma coluna usa, na ordem da leitura. Quando não dá para saber, o card diz "sem sessão" e
+  a ficha pede a escolha.
 - [x] O pôster de um filme tirado da página não ganha esse card; o filme que volta (pelo desfazer) e cujo pôster
   outro filme pegou volta sem pôster.
 
@@ -89,6 +92,8 @@ roteiros.
 - [x] No computador e no tablet (1440, 1024 e 820), o balão abre ao lado do filme, sem cobrir o card, o pôster, a
   legenda nem o cabeçalho da coluna. A ficha estreita fica em duas colunas.
 - [x] Fechar a ficha (Esc ou o fechar) devolve o foco ao lápis do card.
+- [x] A data não fica vazia: apagada, volta à data lida do PDF (a da coluna) ao sair do campo.
+- [x] Decidido em 15/12/2026: o balão pode cobrir os cards vizinhos; só não cobre o próprio filme.
 - [x] Na janela estreita e no celular, o balão fica preso ao pé da tela e o título do card continua à vista. A
   rolagem fica dentro do raio.
 
@@ -113,6 +118,8 @@ roteiros.
 ## Celular
 
 - [x] A sequência continua mostrando um filme por vez, com "Corrigir" e "+ filme".
+- [x] O pôster que ficou sem filme é um passo da sequência, como no computador: "sem título", "pôster sem filme", a
+  sessão e a data da coluna, e o "+ filme", que abre a ficha com elas e põe o filme naquele pôster.
 - [x] A página ampliada mostra inteiros o cabeçalho da coluna (data e sessão), o pôster e a legenda.
 - [x] O contorno fica justo no pôster também no celular.
 - [x] O card mostra o ano entre parênteses, e o título não é editável.
