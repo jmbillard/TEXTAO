@@ -3,7 +3,7 @@ import { Icone } from './icones';
 
 /**
  * O card do pôster que ficou sem filme na leitura (uma variação do card do filme, `cartao-filme`): no lugar do pôster,
- * com a miniatura dele, "sem título" e a data da coluna (em cima, também a sessão escrita no cabeçalho). O clique (ou
+ * com a miniatura dele, "sem título" e a data da coluna (em cima, a sessão da coluna, ou "sem sessão" quando não se sabe). O clique (ou
  * Enter) abre o "Acrescentar filme" com a sessão e a data já preenchidas.
  */
 export function CartaoDaVagaDoPoster({
@@ -55,7 +55,7 @@ export function CartaoDaVagaDoPoster({
     >
       <img className="cf-poster" src={poster} alt="" />
       <div className="cf-corpo">
-        {!baixo && <span className="cf-sessao">{sessao ?? ''}</span>}
+        {!baixo && <span className="cf-sessao">{sessao || 'sem sessão'}</span>}
         <span className="cf-nota">sem título</span>
         <span className="cf-linha">{data && <span>{data}</span>}</span>
       </div>

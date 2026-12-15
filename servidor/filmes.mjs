@@ -162,20 +162,35 @@ export function colunasDosPosteres(posteres, textos) {
 /**
  * O cabeçalho da coluna de cada pôster: a data e a sessão escritas acima dele (a da fileira de baixo é a Sessão da
  * Tarde). Preenche a ficha do filme que se acrescenta pelo card do pôster que ficou sem filme.
- * @param pagina { posteres, textos, sessoes (as da leitura), filmes }
+ * A sessão que é logotipo (Supercine, Temperatura Máxima, Domingo Maior, Cinemaço…) não tem texto: vem do filme que a
+ * leitura pôs naquele pôster (o de agora ou o que a pessoa tirou), ou, sem ele, das sessões da página que nenhuma
+ * coluna usa, na ordem da leitura, casadas com as colunas de cima sem sessão, da esquerda para a direita (como na
+ * pergunta da sessão). Sem casar, a coluna fica sem sessão, e a ficha pede a escolha.
+ * @param pagina { posteres, textos, sessoes (as da leitura), filmes, tirados (os filmes tirados da página) }
  * @returns [{ data?, sessao? }], um por pôster
  */
-export function cabecalhosDasColunas({ posteres = [], textos = [], sessoes = [], filmes = [] }) {
+export function cabecalhosDasColunas({ posteres = [], textos = [], sessoes = [], filmes = [], tirados = [] }) {
   const daPagina = [...sessoes, ...filmes.map((f) => f.sessao)].map((s) => String(s ?? '').trim()).filter((s) => compacto(s));
   const daTarde = daPagina.find(ehSessaoDaTarde) ?? 'SESSÃO DA TARDE';
   const cima = fileiraDeCima(posteres);
   const dataLida = filmes.map((f) => f.data).find((d) => /\d{4}/.test(String(d ?? ''))) ?? '';
-  return posteres.map(({ caixa }, i) => {
+  const doFilme = (i) =>
+    [...filmes, ...tirados]
+      .filter((f) => f.poster === i && !ehSessaoDaTarde(f.sessao))
+      .map((f) => daPagina.find((s) => compacto(s) === compacto(f.sessao)))
+      .find(Boolean);
+  const colunas = posteres.map(({ caixa }, i) => {
     const linhas = textoAcima(caixa, textos);
     const data = dataDaColuna(linhas, dataLida);
-    const sessao = cima.length && !cima.includes(i) ? daTarde : linhas.map((l) => daPagina.find((s) => compacto(s) === compacto(l.str))).find(Boolean);
+    const sessao = cima.length && !cima.includes(i) ? daTarde : (linhas.map((l) => daPagina.find((s) => compacto(s) === compacto(l.str))).find(Boolean) ?? doFilme(i));
     return { ...(data ? { data } : {}), ...(sessao ? { sessao } : {}) };
   });
+  const usadas = new Set(colunas.map((c) => compacto(c.sessao)));
+  const livres = daPagina.filter((s, k) => !ehSessaoDaTarde(s) && !usadas.has(compacto(s)) && daPagina.findIndex((t) => compacto(t) === compacto(s)) === k);
+  // a página de uma fileira só não tem a de baixo: todas as colunas contam
+  const semSessao = (cima.length ? cima : posteres.map((_, i) => i)).filter((i) => !colunas[i].sessao).sort((a, b) => posteres[a].caixa.x - posteres[b].caixa.x);
+  if (livres.length === semSessao.length) semSessao.forEach((i, k) => (colunas[i] = { ...colunas[i], sessao: livres[k] }));
+  return colunas;
 }
 
 /** "06/12" no alto da coluna vira "06/12/2026", no ano da data lida (na virada do ano, o ano ao lado). */
@@ -764,9 +779,11 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
     // antes de ler as páginas: o que mudar no meio do caminho muda a versão, e a tela reabre de novo
     const v = versao(id);
     const textos = [];
+    const tiradosDe = [];
     const paginas = q.paginas.all(id).map((g) => {
       const d = g.dados ? JSON.parse(g.dados) : null;
       textos.push(d?.textos ?? []);
+      tiradosDe.push((d?.tirados ?? []).map((t) => t.filme));
       const lidos = g.filmes ? JSON.parse(g.filmes) : [];
       // o pôster do filme que a pessoa tirou não ficou sem filme na leitura: não ganha o card da vaga
       const tirados = new Set((d?.tirados ?? []).map((t) => t.filme.poster).filter((k) => !lidos.some((f) => f.poster === k)));
@@ -788,7 +805,7 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
     const r = await conferidos(paginas.flatMap((g) => g.filmes));
     let k = 0;
     paginas.forEach((g, n) => {
-      const pagina = { ...g, textos: textos[n] };
+      const pagina = { ...g, textos: textos[n], tirados: tiradosDe[n] };
       const cabecalhos = cabecalhosDasColunas(pagina);
       g.posteres = g.posteres.map((po, i) => ({ ...po, ...cabecalhos[i] }));
       g.filmes = g.filmes.map((_, i) => naTela(r.filmes[k++], pagina, i, r.sessoes));

@@ -182,7 +182,8 @@ describe('aba Filmes: a leitura das páginas', () => {
       { titulo: 'CIDADE PERDIDA', ano: 2022, sessao: 'SESSÃO DA TARDE', data: '06/12/2026', inedito: false, poster: 1 },
     ]);
     // a coluna de cada pôster vai até a legenda (o título logo abaixo dele)
-    expect(pag.posteres).toEqual([{ caixa: caixa(100, 100), coluna: { ...caixa(100, 100), height: 172 } }, { caixa: caixa(250, 100), coluna: { ...caixa(250, 100), height: 172 } }]);
+    // a coluna sem a sessão escrita fica com a do filme que a leitura pôs no pôster dela
+    expect(pag.posteres).toEqual([{ caixa: caixa(100, 100), coluna: { ...caixa(100, 100), height: 172 }, sessao: 'SUPERCINE' }, { caixa: caixa(250, 100), coluna: { ...caixa(250, 100), height: 172 } }]);
     expect(pag.tamanho).toEqual({ width: 1000, height: 600 });
     // as imagens ficam no servidor, para qualquer pessoa abrir depois
     expect(await (await api(`/api/filmes/previas/${id}/paginas/2/imagem`)).text()).toBe('jpg-pagina');
@@ -1074,6 +1075,25 @@ describe('aba Filmes: a ficha do filme na prévia (V3 e V4)', () => {
       { data: '10/01/2027' },
       { data: '11/01/2027', sessao: 'SESSÃO DA TARDE' },
     ]);
+  });
+
+  it('a sessão que é logotipo (sem texto acima) vem do filme do pôster, do tirado ou das sessões que sobram na página (F2)', () => {
+    const linha = (str: string, x: number, top: number) => ({ str, x, top, width: 80, height: 10 });
+    const caixa = (x: number) => ({ caixa: { x, y: 100, width: 100, height: 150 } });
+    const base = {
+      posteres: [caixa(100), caixa(300), caixa(500), caixa(700)],
+      // só a primeira coluna tem a sessão escrita; as outras três são logotipos
+      textos: [linha('09/01', 110, 40), linha('SESSÃO DE SÁBADO', 110, 60), linha('09/01', 310, 60), linha('10/01', 510, 60), linha('10/01', 710, 60)],
+      sessoes: ['SESSÃO DE SÁBADO', 'SUPERCINE', 'TEMPERATURA MÁXIMA', 'DOMINGO MAIOR', 'SESSÃO DA TARDE'],
+    };
+    const sessoes = (p: object) => cabecalhosDasColunas({ ...base, ...p }).map((c: { sessao?: string }) => c.sessao);
+    // sem filme nenhum: as três que sobram, na ordem da leitura, nas três colunas sem texto
+    expect(sessoes({})).toEqual(['SESSÃO DE SÁBADO', 'SUPERCINE', 'TEMPERATURA MÁXIMA', 'DOMINGO MAIOR']);
+    // o filme do pôster (ou o tirado dele) manda na coluna; a que sobra vai para a outra
+    const filme = (sessao: string, poster: number) => ({ titulo: 'X', sessao, data: '10/01/2027', poster });
+    expect(sessoes({ filmes: [filme('DOMINGO MAIOR', 1)], tirados: [filme('SUPERCINE', 3)] })).toEqual(['SESSÃO DE SÁBADO', 'DOMINGO MAIOR', 'TEMPERATURA MÁXIMA', 'SUPERCINE']);
+    // sobra uma sessão para duas colunas: não dá para casar, e as duas ficam sem sessão (a ficha pede a escolha)
+    expect(sessoes({ sessoes: ['SESSÃO DE SÁBADO', 'SUPERCINE'], filmes: [filme('CINEMAÇO', 2)] })).toEqual(['SESSÃO DE SÁBADO', undefined, 'CINEMAÇO', undefined]);
   });
 });
 
