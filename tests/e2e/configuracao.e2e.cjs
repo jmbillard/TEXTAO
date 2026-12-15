@@ -263,7 +263,7 @@ async function recomecar(app, { excecoes }) {
 /* ---------- o navegador ---------- */
 
 async function abrir(navegador, url, opcoes, { email = LIA, hash = '#/configuracao' } = {}) {
-  const ctx = await navegador.newContext({ extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}), ...opcoes });
+  const ctx = await navegador.newContext({ extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(CAPTURAS ? { deviceScaleFactor: Number(process.env.ESCALA_DAS_CAPTURAS || 2) } : {}), ...opcoes });
   await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url }]);
   await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
   await ctx.route((u) => u.pathname === '/api/eu/tour', (r) => r.fulfill({ json: { ok: true } }));
@@ -1103,18 +1103,19 @@ async function pracasEmChips(navegador, url, app, tema) {
   await recomecar(app, { excecoes: false });
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/trello' });
   await p.locator('.cfg-praca').first().waitFor();
-  // o filtro das Produções: de começo (nada salvo), as letras; o seletor com ícones, só a escolhida com o nome
-  const noFiltro = p.getByRole('radiogroup', { name: 'As praças no filtro das Produções' });
-  assert.deepEqual(await textos(noFiltro.locator('[aria-checked="true"] .seletor-com-icones-nome')), ['Letras']);
-  assert.equal(await noFiltro.locator('[aria-checked="false"] .seletor-com-icones-nome:visible').count(), 0, 'a outra, só o ícone');
-  assert.equal(await noFiltro.locator('[aria-checked="false"]').getAttribute('aria-label'), 'Ícone');
-
+  // nenhuma linha global no fim da lista: a escolha é de cada praça, no editor dela
+  assert.equal(await p.locator('.cfg-no-filtro').count(), 0, 'sem a linha global');
   // os VTs: as palavras salvas, uma por chip
   await regra(p, 'VTS').locator('.cfg-nome-da-praca').click();
   const editor = regra(p, 'VTS').locator('.cfg-editor');
   await editor.waitFor();
   const palavras = editor.getByLabel('Palavras da regra');
   assert.deepEqual(await chipsDe(palavras), ['VT', 'RIO VT']);
+  // o filtro das Produções, por praça: os VTs de começo nas letras; o seletor com ícones, só a escolhida com o nome
+  const noFiltro = editor.getByRole('radiogroup', { name: 'VTs no filtro das Produções' });
+  assert.deepEqual(await textos(noFiltro.locator('[aria-checked="true"] .seletor-com-icones-nome')), ['Letras']);
+  assert.equal(await noFiltro.locator('[aria-checked="false"] .seletor-com-icones-nome:visible').count(), 0, 'a outra, só o ícone');
+  assert.equal(await noFiltro.locator('[aria-checked="false"]').getAttribute('aria-label'), 'Ícone');
   assert.equal(await valorDoBalao(editor.getByRole('button', { name: 'De onde vem a praça' })), 'começa com');
   assert.deepEqual(await opcoesDoBalao(editor.getByRole('button', { name: 'De onde vem a praça' })), ['termina em', 'começa com', 'tem a etiqueta', 'sem regra']);
   await semRolagemDeLado(p, `chips ${nome}, editor dos VTs`);
@@ -1142,17 +1143,16 @@ async function pracasEmChips(navegador, url, app, tema) {
   assert.deepEqual(await textos(regra(p, 'VTS').locator('.cfg-ed.regra')), ['termina em VT ou RIO VT ou FESTA VT']);
   await escolherNoBalao(editor.getByRole('button', { name: 'De onde vem a praça' }), 'comeco');
   await capturar(p, `71-chips-dos-vts-${nome}`);
-  await editor.locator('.botao', { hasText: 'Pronto' }).click();
-
-  // o filtro com o ícone
+  // os VTs com o ícone no filtro; as outras ficam como estavam
   await noFiltro.getByRole('radio', { name: 'Ícone' }).click();
   assert.deepEqual(await textos(noFiltro.locator('[aria-checked="true"] .seletor-com-icones-nome')), ['Ícone']);
   await capturar(p, `72-filtro-com-icone-${nome}`);
+  await editor.locator('.botao', { hasText: 'Pronto' }).click();
   await p.locator('.cfg-barra-salvar').click();
   const dialogo = p.locator('.cfg-modal');
   await dialogo.locator('h2', { hasText: 'Tudo confere' }).waitFor();
   assert.deepEqual(await linhasDoQueMuda(dialogo), [
-    'Filtro das Produções | as letras | o ícone',
+    'VTS: no filtro das Produções | as letras | o ícone',
     'VTS: regra | começa com VT ou RIO VT | começa com VT ou RIO VT ou FESTA VT',
     'VTS: também lida como | — | VIDEO',
   ]);
@@ -1163,7 +1163,7 @@ async function pracasEmChips(navegador, url, app, tema) {
   await dialogo.locator('.botao.primario', { hasText: 'Salvar' }).click();
   await p.locator('.aviso', { hasText: 'Salvo. Já vale.' }).waitFor();
   const eu = await p.evaluate(() => fetch('/api/eu').then((r) => r.json()));
-  assert.equal(eu.pracasNoFiltro, 'icone');
+  assert.deepEqual(Object.fromEntries(eu.pracas.map((x) => [x.sigla, x.noFiltro])), { G5: 'letras', FILMES: 'icone', VTS: 'icone', RJ: 'letras', SP: 'letras', IN: 'letras' });
   assert.deepEqual(eu.pracas.find((x) => x.sigla === 'VTS').regra, { onde: 'comeco', palavras: ['VT', 'RIO VT', 'FESTA VT'] });
   // o Histórico: o antes vazio também sem o risco
   await p.goto(`${url}#/configuracao/historico`);
@@ -1179,17 +1179,16 @@ async function pracasEmChips(navegador, url, app, tema) {
     const vts = p.locator('.dock-pracas .cfg-filtro[aria-label^="Praça VTs (VT)"]');
     await vts.waitFor();
     assert.equal(await vts.locator('svg').count(), 1);
-    assert.equal(await p.locator('.dock-pracas .dock-sigla').count(), 0, 'sem as letras à vista');
+    assert.equal(await p.locator('.dock-pracas .dock-sigla').count(), 4, 'só as letras de G5, RJ, SP e IN à vista (os Filmes e os VTs, no ícone)');
     await semRolagemDeLado(p, `filtro com o ícone ${nome}, ${largura} px`);
     if (largura < 600) await p.locator('.dock-faixa').evaluate((f) => (f.scrollLeft = f.scrollWidth));
     await capturar(p, `74-producoes-filtro-com-icone-${largura}-${nome}`, false);
   }
-  // a 390 px, as praças só de consulta: a escolha à vista, sem seletor
+  // a 390 px, as praças só de consulta: sem editor, sem a escolha
   await p.goto(`${url}#/configuracao/trello`);
   await p.reload();
   await p.locator('.cfg-praca').first().waitFor();
-  assert.equal(await p.getByRole('radiogroup', { name: 'As praças no filtro das Produções' }).count(), 0);
-  assert.equal((await p.locator('.cfg-no-filtro b').textContent()).trim(), 'o ícone');
+  assert.equal(await p.getByRole('radiogroup', { name: /no filtro das Produções/ }).count(), 0);
   await semRolagemDeLado(p, `praças ${nome}, 390 px`);
   await capturar(p, `75-pracas-390-${nome}`);
   assert.deepEqual(erros, [], `chips ${nome}: erros na página`);

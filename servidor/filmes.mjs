@@ -44,6 +44,13 @@ export function mesmoTitulo(texto, titulo) {
   return distancia(x, y) <= Math.floor(Math.max(x.length, y.length) * 0.12);
 }
 
+/** A largura do título na linha: a linha inteira, ou, na legenda grudada na do vizinho ("JURASSIC WORLD: DOMÍNIO
+    SHAZAM! FÚRIA DOS DEUSES"), só o começo dela, na proporção das letras do título. */
+function trechoDoTitulo(linha, titulo) {
+  const [a, b] = [compacto(linha.str), compacto(titulo)];
+  return a.length > b.length && a.startsWith(b) ? (linha.width * b.length) / a.length : linha.width;
+}
+
 /**
  * Cada filme vai para o pôster logo acima do seu título. O que não achou o título (a legenda grudada na do vizinho ou
  * partida em duas linhas) vai para o pôster sem filme da coluna dele: a data no alto da coluna é a do filme e, entre
@@ -53,14 +60,16 @@ export function ligarPosteres(filmes, posteres, textos) {
   const peloTitulo = filmes.map((f) => {
     if (compacto(f.titulo).length < 2) return null;
     let melhor = null;
-    for (const linha of textos.filter((l) => mesmoTitulo(l.str, f.titulo)))
+    for (const linha of textos.filter((l) => mesmoTitulo(l.str, f.titulo))) {
+      const largura = trechoDoTitulo(linha, f.titulo);
       posteres.forEach(({ caixa: { x, y, width, height } }, i) => {
-        const sobra = Math.min(x + width, linha.x + linha.width) - Math.max(x, linha.x);
+        const sobra = Math.min(x + width, linha.x + largura) - Math.max(x, linha.x);
         const vao = linha.top - (y + height);
         if (sobra <= 0 || vao < -height * 0.15 || vao > height * 0.6) return;
         const nota = vao - sobra * 0.01;
         if (!melhor || nota < melhor.nota) melhor = { i, nota };
       });
+    }
     return melhor ? melhor.i : null;
   });
   const usados = new Set();
@@ -125,10 +134,10 @@ const DATA_DA_COLUNA = /^\s*\d{1,2}\/\d{1,2}\s*$/;
 /**
  * A coluna de cada pôster na página: o cabeçalho (da data "DD/MM" logo acima até o pôster, com a sessão escrita), o
  * pôster e a legenda logo abaixo (o título, o ano e a última exibição). Sem a data acima, a coluna começa no pôster. As
- * linhas contam quando o meio delas cai na largura do pôster com um oitavo de folga de cada lado. A tela usa a coluna
+ * linhas contam quando o meio delas cai na largura do pôster com 12% de folga de cada lado. A tela usa a coluna
  * para enquadrar o filme no celular e para o véu da fileira que não está na vez.
  * @param posteres [{ caixa }]; textos as linhas de texto da página (x, top, width, height)
- * @returns uma caixa por pôster, na escala da página
+ * @returns uma caixa por pôster, na escala da página, ou null no pôster sem texto em volta (a tela usa o pôster)
  */
 export function colunasDosPosteres(posteres, textos) {
   return posteres.map(({ caixa: { x, y, width, height } }) => {
@@ -141,6 +150,7 @@ export function colunasDosPosteres(posteres, textos) {
       .sort((a, b) => b.top - a.top)[0];
     const cabecalho = data ? textos.filter((l) => naColuna(l) && l.top >= data.top - 2 && l.top + l.height <= y + 2) : [];
     const linhas = [...cabecalho, ...legenda];
+    if (!linhas.length) return null;
     const x0 = Math.min(x, ...linhas.map((l) => l.x));
     const y0 = Math.min(y, ...linhas.map((l) => l.top));
     const x1 = Math.max(x + width, ...linhas.map((l) => l.x + l.width));
@@ -757,15 +767,18 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
     const paginas = q.paginas.all(id).map((g) => {
       const d = g.dados ? JSON.parse(g.dados) : null;
       textos.push(d?.textos ?? []);
+      const lidos = g.filmes ? JSON.parse(g.filmes) : [];
+      // o pôster do filme que a pessoa tirou não ficou sem filme na leitura: não ganha o card da vaga
+      const tirados = new Set((d?.tirados ?? []).map((t) => t.filme.poster).filter((k) => !lidos.some((f) => f.poster === k)));
       return {
         numero: g.numero,
         util: g.util,
         estado: g.estado,
         erro: g.erro ?? '',
         // a página lida antes de a data ser acertada na leitura pode guardar "AAAA-MM-DD"
-        filmes: g.filmes ? JSON.parse(g.filmes).map((f) => ({ ...f, data: dataDaLeitura(f.data) })) : [],
+        filmes: lidos.map((f) => ({ ...f, data: dataDaLeitura(f.data) })),
         sessoes: g.sessoes ? JSON.parse(g.sessoes) : [],
-        posteres: colunasDosPosteres(d?.posteres ?? [], d?.textos ?? []).map((coluna, i) => ({ ...d.posteres[i], coluna })),
+        posteres: colunasDosPosteres(d?.posteres ?? [], d?.textos ?? []).map((coluna, i) => ({ ...d.posteres[i], ...(coluna ? { coluna } : {}), ...(tirados.has(i) ? { doFilmeTirado: true } : {}) })),
         vagas: d?.vagas ?? [],
         tamanho: d?.tamanho ?? null,
         fileiraDeCima: fileiraDeCima(d?.posteres ?? []),
@@ -906,7 +919,9 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
       const k = (dados.tirados ?? []).findIndex((t) => t.id === corpo.voltar);
       if (k < 0) return { erro: 'Este filme já voltou ou não foi tirado desta página.', status: 404 };
       const [t] = dados.tirados.splice(k, 1);
-      filmes.splice(Math.min(t.em, filmes.length), 0, t.filme);
+      // o pôster que outro filme tomou enquanto ele estava fora fica com esse outro
+      const tomado = t.filme.poster !== null && t.filme.poster !== undefined && filmes.some((x) => x.poster === t.filme.poster);
+      filmes.splice(Math.min(t.em, filmes.length), 0, tomado ? { ...t.filme, poster: null } : t.filme);
       q.gravarFilmes.run(JSON.stringify(filmes), id, n);
       q.gravarDados.run(JSON.stringify(dados), id, n);
       return { voltou: true };
@@ -981,7 +996,9 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
     const { filmes, sessoes } = respostaDaLeitura(texto);
     const antes = q.filmesGravados.get(id, n)?.filmes;
     const tirados = dados.tirados ?? [];
-    const ligados = preservarCorrecoes(antes ? JSON.parse(antes) : [], ligarPosteres(filmes, dados.posteres, dados.textos)).filter((f) => f.acrescentado || !foiTirado(tirados, f));
+    // o tirado sai antes de juntar: o pôster dele fica com o filme que a pessoa pôs no lugar
+    const novos = ligarPosteres(filmes, dados.posteres, dados.textos).filter((f) => !foiTirado(tirados, f));
+    const ligados = preservarCorrecoes(antes ? JSON.parse(antes) : [], novos);
     // na ordem dos pôsteres da página; os que ficaram sem pôster, no fim
     ligados.sort((a, b) => (a.poster ?? 1e9) - (b.poster ?? 1e9));
     q.lida.run(JSON.stringify(ligados), JSON.stringify(sessoes), agoraISO(), id, n);

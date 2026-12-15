@@ -203,10 +203,8 @@
    título em serifa e, por sessão, a data na linha embaixo. Nada de parede, fita, rasgo, amassado, tarja, colagem,
    cor própria ou Bebas Neue; nada de faixa na borda esquerda. */
 .filmes-dias .coluna-corpo { padding: 10px 8px 12px; gap: 14px; --vaga-gap: 14px; }
-/* o que passa hoje: o contorno do pôster no tom de destaque, e a data em laranja (por sessão) */
-.poster-filme.hoje .poster-filme-capa { outline-color: color-mix(in srgb, var(--ultra) 50%, transparent); }
-.poster-filme.hoje:hover .poster-filme-capa { outline-color: var(--ultra); }
-.poster-filme.hoje .poster-filme-capa:focus-visible { outline-color: var(--ultra); }
+/* o que passa hoje: sem contorno no pôster nem na coluna (o destaque é o fundo tingido da coluna e a data em laranja, por sessão) */
+.filmes-dias .coluna.hoje .coluna-corpo { box-shadow: none; }
 .poster-filme.hoje .poster-filme-linha.data { color: var(--ultra-tinta); font-weight: 600; }
 /* o que já passou: a capa esmaecida (o hover devolve); o título também */
 .poster-filme.passou .poster-filme-capa > img, .poster-filme.passou .poster-filme-capa > .capa-sem-poster { opacity: 0.55; filter: saturate(0.4); transition: opacity 0.25s var(--suave), filter 0.25s var(--suave); }
