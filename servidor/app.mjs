@@ -116,6 +116,8 @@ import { DIAS_ANTES, DIAS_ANTES_DA_AGENDA, DIAS_DEPOIS, agendaDeFilmes, bancoDeF
 import { DIAS_DO_TRELLO, criarIndiceDoBuscar, dasAtracoes, doTrello, montarIndice } from './indice-do-buscar.mjs';
 import { criarProjetoDoPadeiro } from './projeto-do-padeiro.mjs';
 import { criarCaminhosDaArte } from './caminhos-da-arte.mjs';
+import { criarProjetosRecentes } from './projetos-recentes.mjs';
+import { projetosRecentes } from '../src/modelo/projetosRecentes.ts';
 import { designerSugerido } from '../src/modelo/padeiros.ts';
 import { ausenciaDoPedido, criarAusencias } from './ausencias.mjs';
 import { foraNaPauta, motivoDaAusencia } from '../src/modelo/ausencias.ts';
@@ -657,7 +659,7 @@ const FABRICAS = {
   filmes: (env, { db, trello, abrirPg, anexos }) => criarFilmes(env, { db, pasta: env.FILMES_PASTA, trello, abrirPg, anexos }),
 };
 /** Os módulos que são refeitos quando a configuração muda (e fechados, os antigos, quando terminam o que faziam). */
-const RECRIADOS = ['edicaoDoFilme', 'trello', 'acervo', 'vocabulario', 'pauta', 'cadastros', 'redatorProvavel', 'duplicadas', 'correcoes', 'juntarAtracoes', 'indiceDoBuscar', 'caminhosDaArte'];
+const RECRIADOS = ['edicaoDoFilme', 'trello', 'acervo', 'vocabulario', 'pauta', 'cadastros', 'redatorProvavel', 'duplicadas', 'correcoes', 'juntarAtracoes', 'indiceDoBuscar', 'caminhosDaArte', 'projetosRecentes'];
 const fazer = (f, env, deps) => (typeof f === 'function' ? f(env, deps) : f);
 /** O modo só olhar das Duplicadas (#67): ligado até alguém desligar (DUPLICADAS_SO_OLHAR=0), para os primeiros dias
     da comparação com o relatório do n8n. */
@@ -914,6 +916,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     g.indiceDoBuscar = criarIndiceDoBuscar(env, { abrirPg: abrir });
     // os caminhos da arte (#202): a pasta de saída e o projeto de cada Produção, do registro do projeto do Padeiro (só leitura)
     g.caminhosDaArte = criarCaminhosDaArte(env, { abrirPg: abrir });
+    // os projetos recentes d'O PROJETISTA: o registro do projeto e as keys dos designers (só leitura)
+    g.projetosRecentes = criarProjetosRecentes(env, { abrirPg: abrir });
     // editar o filme pela ficha (#216): o Teable (o cadastro dos filmes e o vínculo da exibição) e a cópia do PROMeiro
     g.edicaoDoFilme = criarEdicaoDoFilme(env, { abrirPg: abrir, trello: g.trello, anexos, producoes, historico: historicoDosFilmes });
     g.cadastros = fazer(fabricas.cadastros, env, { vocabulario: g.vocabulario, local: armazemDosCadastros, buscar: buscarNoTeable });
@@ -8828,6 +8832,18 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     return { nome: doCadastro?.nome || p.designer.nome, membro: doCadastro?.idNoTrello || '' };
   };
 
+  /** O login da máquina e a sigla de cada designer → o nome dele no cadastro: primeiro as chaves do Padeiro ligadas (o
+      usuário e a sigla de quem pediu), depois as keys dos designers do Teable. */
+  const chavesDosDesigners = (keys) => {
+    const cadastro = pessoas.guardada()?.designers ?? [];
+    const nomeDe = (registro, reserva) => cadastro.find((d) => d.registro === registro)?.nome || reserva;
+    const dasChaves = padeiros
+      .lista()
+      .filter((p) => p.estado === 'ligada' && p.designer)
+      .flatMap((p) => [p.usuario, p.sigla].map((chave) => ({ chave, nome: designerDoPadeiro(p).nome })));
+    return [...dasChaves, ...keys.map((k) => ({ chave: k.key, nome: nomeDe(k.designer.id, k.designer.title) }))];
+  };
+
   /** As atrações do cadastro (o Teable), para o "pronto para abrir"; [] com o Teable fora (fica "sem atração"). */
   const atracoesDoCadastro = async () => {
     const lido = await cadastros.ler().catch((e) => (console.warn(`[padeiro] não li o cadastro das atrações: ${e instanceof Error ? e.message : e}`), null));
@@ -9216,6 +9232,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    *   no Padeiro, o mesmo envio que ia ao fluxo "PROMO - PROJETO" do n8n (docs/webhook-projeto.md do Padeiro), e a
    *   mesma resposta: sempre 200 { itens: [{ codigo, texto }] } (servidor/projeto-do-padeiro.mjs). Só com a chave
    *   ligada; o designer no card é o da chave
+   * - GET /api/padeiro/projetos-recentes: { atualizado_em, projetos }, os `.aep` criados ou abertos nos últimos 7 dias,
+   *   um por `.aep` (o registro mais novo da tabela `projetos`), com o nome do designer de verdade (pela chave do Padeiro
+   *   do mesmo login, ou pelas keys dos designers; sem cadastro, o login). Lê como os filmes: a pendente também; a
+   *   revogada, 403; sem a chave, ou com a errada, 401; com o Postgres do Teable fora ou sem a tabela, 503
    */
   async function rotaDoPadeiro(req, res, caminho) {
     if (caminho === '/api/padeiro/cadastro' && req.method === 'POST') {
@@ -9244,6 +9264,20 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // #312: as pastas gravadas na tabela dos filmes, pelo mesmo campo de sempre (projeto e output)
       const filmes = filmesRecentes({ ...comAsPastasGravadas(linhas), hoje, poster: posterDoPadeiro });
       return json(res, 200, { atualizado_em: horaDeBrasilia(), filmes });
+    }
+    if (caminho === '/api/padeiro/projetos-recentes' && req.method === 'GET') {
+      const p = padeiros.daChave(req.headers[CABECALHO_DA_CHAVE]);
+      if (!p) return json(res, 401, { erro: 'Chave do Padeiro desconhecida: faça o cadastro de novo.' });
+      if (p.estado === 'revogada') return json(res, 403, { erro: 'A chave do Padeiro foi revogada: faça o cadastro de novo.', estado: p.estado });
+      let registros, keys;
+      try {
+        [registros, keys] = await Promise.all([geracao.projetosRecentes.lerRegistros(), geracao.projetosRecentes.lerKeys().catch(() => [])]);
+      } catch (e) {
+        console.warn(`[padeiro] não li os projetos recentes: ${e instanceof Error ? e.message : e}`);
+        return json(res, 503, { erro: 'O PROMeiro não conseguiu ler os projetos recentes agora.' });
+      }
+      if (!registros) return json(res, 503, { erro: 'O PROMeiro está sem a tabela projetos do Teable.' });
+      return json(res, 200, { atualizado_em: horaDeBrasilia(), projetos: projetosRecentes(registros, { chaves: chavesDosDesigners(keys) }) });
     }
     if (caminho === '/api/padeiro/producoes' && req.method === 'GET') {
       const p = padeiroLigado(req, res);

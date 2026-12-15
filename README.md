@@ -221,6 +221,24 @@ do ar, continuam vindo do fluxo `filmes-recentes` do n8n (PROMO: FILMES PARA O P
 **Para voltar atrás:** ative o fluxo de novo no n8n. O Padeiro sem a chave volta a usar o webhook na hora; o com a
 chave continua no PROMeiro (e cai no webhook quando o PROMeiro não responde).
 
+## Os projetos recentes do Padeiro
+
+O PROJETISTA, com um clique no campo vazio, mostra os `.aep` que a equipe criou ou abriu no After nos últimos 7 dias
+(os do designer em cima, os da equipe embaixo). Com a chave do Padeiro (pendente ou ligada), a lista vem do PROMeiro;
+sem ela, com a revogada ou com o PROMeiro fora do ar, do fluxo `projetos-recentes` do n8n, no mesmo formato
+(`docs/webhook-projeto.md` do Padeiro).
+
+- `GET /api/padeiro/projetos-recentes`, com a chave: `{ atualizado_em, projetos: [...] }`. Um item por `.aep` (o
+  registro mais novo da tabela `projetos`; o mesmo arquivo no Windows e no Mac conta uma vez), o mais novo primeiro, no
+  máximo 80. Cada um leva `nome` (o `.aep` sem a extensão), `aep`, `designer`, `sigla`, `login`, `quando` (ISO) e
+  `momento` (`criado`, `aberto` ou `alterado`).
+- **O nome do designer** é o do cadastro: primeiro pela chave do Padeiro ligada do mesmo login (ou da mesma sigla),
+  depois pelas keys dos designers (a tabela `KEY_designers` do Teable, que liga o login ou a sigla ao designer). Sem
+  cadastro, vai o login da máquina.
+- Lê do Postgres do Teable (as tabelas `projetos` e `KEY_designers`; sem a segunda, só a chave do Padeiro dá o nome).
+  A pendente também lê; a revogada, `403`; sem a chave, ou com uma que não vale, `401`. Com o Postgres fora ou sem a
+  tabela `projetos`, `503`, e o Padeiro vai ao n8n.
+
 ## A semana lado a lado com a planilha (a foto da edição)
 
 Durante a transição da pauta da edição (#133, ADR 0006), a coordenação monta nas duas: no PROMeiro e na planilha. O
