@@ -1066,8 +1066,9 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
    * O Enviar: os filmes prontos (✓) e ainda não enviados, de todas as páginas, passam a "enviando" de uma vez (um
    * segundo Enviar no meio do caminho não pega os mesmos) e vão sem esperar a resposta: os de identidade própria um por
    * um, os da Sessão da Tarde semana por semana (um card por semana). O erro de um filme fica nele, com o motivo, e não
-   * para os outros; ele pode ir de novo.
-   * @returns { enviando: quantos foram }
+   * para os outros; ele pode ir de novo. Os filmes de um mesmo Enviar levam a mesma `rodada`, do "enviando" ao
+   * resultado: é por ela que a tela conta o andamento ("12 de 36"), mesmo depois de recarregar.
+   * @returns { enviando: quantos foram, rodada }
    */
   async function enviar(id, eu) {
     if (!lado.envio.ligado) return { erro: `O envio está desligado: falta ${lado.envio.faltando.join(', ')}.`, status: 503 };
@@ -1078,6 +1079,7 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
     );
     // daqui até marcar, nada espera: quem chegar depois já vê "enviando"
     const por = eu?.nome || eu?.email || '';
+    const rodada = randomUUID();
     const vao = [];
     for (const n of new Set(prontos.map((x) => x.n))) {
       const g = q.filmesDaPagina.get(id, n);
@@ -1087,31 +1089,31 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
       for (const x of prontos.filter((y) => y.n === n)) {
         const f = filmes[x.i];
         if (!f || jaFoi(f) || !mesmoFilme(f, x.f)) continue;
-        f.envio = { estado: 'enviando', por, em: agoraISO() };
+        f.envio = { estado: 'enviando', rodada, por, em: agoraISO() };
         vao.push(x);
       }
       q.gravarFilmes.run(JSON.stringify(filmes), id, n);
     }
     // o envio começa e termina no lado de agora, mesmo que a configuração mude no meio
     const noLado = lado;
-    const indo = enviarUmPorUm(id, vao, por, noLado);
+    const indo = enviarUmPorUm(id, vao, { por, rodada }, noLado);
     noLado.emCurso.add(indo);
     const saiu = () => noLado.emCurso.delete(indo);
     indo.then(saiu, saiu);
-    return { enviando: vao.length };
+    return { enviando: vao.length, rodada };
   }
 
-  async function enviarUmPorUm(id, vao, por, { envio, conferencia }) {
+  async function enviarUmPorUm(id, vao, { por, rodada }, { envio, conferencia }) {
     const lote = envio.novoLote(() => conferencia?.esquecer());
     const posterDe = ({ n, f }) => (f.poster !== null && f.poster !== undefined ? imagem(id, n, f.poster + 1) : null);
     const enviado = ({ n, i, f }, r) => {
-      gravarEnvio(id, n, i, { estado: 'enviado', ...(r.card ? { card: r.card.id, link: r.card.url } : {}), filme: r.filme, por, em: agoraISO(), ...(r.avisos.length ? { avisos: r.avisos } : {}) });
+      gravarEnvio(id, n, i, { estado: 'enviado', rodada, ...(r.card ? { card: r.card.id, link: r.card.url } : {}), filme: r.filme, por, em: agoraISO(), ...(r.avisos.length ? { avisos: r.avisos } : {}) });
       if (r.avisos.length) console.warn(`[filmes] ${f.titulo}: ${r.avisos.join('; ')}`);
     };
     const falhou = ({ n, i, f }, e) => {
       const erro = e instanceof Error ? e.message : String(e);
       console.warn(`[filmes] não enviei ${f.titulo}: ${erro}`);
-      gravarEnvio(id, n, i, { estado: 'erro', erro: erro.slice(0, 500), por, em: agoraISO() });
+      gravarEnvio(id, n, i, { estado: 'erro', rodada, erro: erro.slice(0, 500), por, em: agoraISO() });
     };
     for (const x of vao.filter(({ f }) => !ehSessaoDaTarde(f.sessao))) {
       try {

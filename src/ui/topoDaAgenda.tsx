@@ -195,8 +195,9 @@ export function useFiltroDasPrioridades(): EstadoDoFiltroDasPrioridades {
 /** O resumo dos dias à vista, no critério da agenda: "17 cards · 9 entregues" (por exibição), "22 entraram · 12 já
     saíram" (por entrada), "10 entregues · 7 a entregar" (por entrega). Os números contam; o segundo item, quando
     aparece ou some, abre ou fecha a vaga. As prioridades são o filtro ao lado (#285, a `PilulaDeFiltro`). Outra agenda
-    (a de filmes, #182) dá as `palavras` dela: "12 exibições · 3 inéditas". */
-export function ResumoQueConta({ total, entregues, aEntregar = 0, criterio = 'exibicao', palavras }: { total: number; entregues: number; aEntregar?: number; criterio?: CriterioDaAgenda; palavras?: PalavrasDoResumo }) {
+    (a de filmes, #182) dá as `palavras` dela: "12 exibições · 3 inéditas"; com `semCard`, a falta no fim, na cor dela e
+    só quando há: "12 exibições · 3 inéditas · 2 sem card". */
+export function ResumoQueConta({ total, entregues, aEntregar = 0, criterio = 'exibicao', palavras, semCard = 0 }: { total: number; entregues: number; aEntregar?: number; criterio?: CriterioDaAgenda; palavras?: PalavrasDoResumo; semCard?: number }) {
   const [[um1, varios1], [um2, varios2]] = palavras ?? PALAVRAS[criterio];
   const [primeiro, segundo] = criterio === 'entrega' ? [entregues, aEntregar] : [total, entregues];
   return (
@@ -207,6 +208,12 @@ export function ResumoQueConta({ total, entregues, aEntregar = 0, criterio = 'ex
       <ItemQueAbre ver={segundo > 0} classe="ct-entregues">
         {' · '}
         <NumeroQueConta valor={segundo} um={um2} varios={varios2} />
+      </ItemQueAbre>
+      <ItemQueAbre ver={semCard > 0} classe="ct-sem-card">
+        {' · '}
+        <span className="ct-falta">
+          <NumeroQueConta valor={semCard} um="sem card" varios="sem card" />
+        </span>
       </ItemQueAbre>
     </span>
   );

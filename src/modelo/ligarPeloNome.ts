@@ -107,8 +107,6 @@ export interface LigacoesDasPracas {
   pracas: Praca[];
   campoPraca: string;
   aMao: string[];
-  /** #560: como o filtro das Produções mostra as praças (PRACAS_NO_FILTRO); ausente, fica o que está salvo */
-  noFiltro?: PracasNoFiltro;
 }
 export type Ponta = 'entrada' | 'saida' | 'opcao';
 export const PONTAS: readonly Ponta[] = ['entrada', 'saida', 'opcao'];
@@ -326,7 +324,7 @@ export const ONDE_DA_REGRA: Record<RegraDaPraca['onde'], string> = { fim: 'termi
 /** "termina em SP ou PAULISTA", "começa com RIO", "tem a etiqueta FILMES", "pelo campo do card", "sem regra". */
 export const descreverRegra = (r: Praca['regra']) => (r?.onde === 'campo' ? ONDE_DA_REGRA.campo : r?.palavras.length ? `${ONDE_DA_REGRA[r.onde]} ${r.palavras.join(' ou ')}` : 'sem regra');
 const NOME_DA_PONTA: Record<Ponta, string> = { entrada: 'entrada', saida: 'saída', opcao: 'opção no campo Praça' };
-/** #560: a escolha do filtro das Produções, como o "o que muda" e o histórico dizem. */
+/** #560: a escolha de cada praça no filtro das Produções, como o "o que muda" e o histórico dizem. */
 export const NOME_DO_FILTRO: Record<PracasNoFiltro, string> = { letras: 'as letras', icone: 'o ícone' };
 const SEM_NADA: Record<Ponta, string> = {
   entrada: 'nada ligado: o card vai para a lista reserva.',
@@ -437,7 +435,10 @@ export function oQueMuda(novo: LigacoesDasPracas, antes: LigacoesDasPracas, quad
   if (siglas(novo) !== siglas(antes)) muda.push({ oque: 'Ordem', antes: siglas(antes), depois: siglas(novo) });
   const padrao = (c: LigacoesDasPracas) => c.pracas.find((p) => p.padrao)?.sigla ?? c.pracas[0]?.sigla ?? '';
   if (padrao(novo) !== padrao(antes)) muda.push({ oque: 'Praça padrão', antes: padrao(antes), depois: padrao(novo) });
-  if (novo.noFiltro && novo.noFiltro !== pracasNoFiltroDe(antes.noFiltro)) muda.push({ oque: 'Filtro das Produções', antes: NOME_DO_FILTRO[pracasNoFiltroDe(antes.noFiltro)], depois: NOME_DO_FILTRO[novo.noFiltro] });
+  for (const p of novo.pracas) {
+    const era = antes.pracas.find((o) => o.sigla === p.sigla);
+    if (era && pracasNoFiltroDe(era.noFiltro) !== pracasNoFiltroDe(p.noFiltro)) muda.push({ oque: `${p.sigla}: no filtro das Produções`, antes: NOME_DO_FILTRO[pracasNoFiltroDe(era.noFiltro)], depois: NOME_DO_FILTRO[pracasNoFiltroDe(p.noFiltro)] });
+  }
   const campoNome = (id: string) => (id ? (quadro.campos.find((c) => c.id === id)?.nome ?? '(sumiu)') : '—');
   const campoNovo = quadro.campos.find((c) => c.id === novo.campoPraca);
   const nomeDe = (ponta: Ponta, id: string, c: LigacoesDasPracas) => {

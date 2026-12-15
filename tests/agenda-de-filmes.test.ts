@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SEM_SESSAO, buscarNaAgenda, formaDaAgenda, porData, porSessao, quandoPassa, recusaDaFormaDaAgenda, semanaDosFilmes, somarDias, type ExibicaoDoFilme, type FilmeDaAgenda } from '../src/modelo/agendaDeFilmes';
+import { ROTULO_DO_ESTADO_DO_CARD, SEM_SESSAO, bolinhaDoCard, buscarNaAgenda, contarSemCard, estadoDoCard, formaDaAgenda, porData, porSessao, quandoPassa, recusaDaFormaDaAgenda, semanaDosFilmes, somarDias, type ExibicaoDoFilme, type FilmeDaAgenda } from '../src/modelo/agendaDeFilmes';
 
 /* A agenda de filmes da aba Filmes (#169): os filmes agrupados por data de exibição ou por sessão. Títulos inventados. */
 
@@ -90,5 +90,35 @@ describe('a busca da agenda de filmes (#182)', () => {
   it('sem termo (ou só espaços e pontuação), nada', () => {
     expect(buscarNaAgenda(FILMES, '')).toEqual([]);
     expect(buscarNaAgenda(FILMES, '  · ')).toEqual([]);
+  });
+});
+
+describe('o estado do card na agenda de filmes', () => {
+  const producao = (etapa: 'entrada' | 'produzindo' | 'entregue' | 'arquivada') => ({ id: `p-${etapa}`, etapa, designers: [] });
+  const card = 'https://trello.com/c/cardFic1';
+
+  it('sem card, o card sem Produção e a etapa da Produção ligada', () => {
+    expect(estadoDoCard(ex('x', HOJE, 'Corujão'))).toBe('sem-card');
+    expect(estadoDoCard(ex('x', HOJE, 'Corujão', { trello: card }))).toBe('card');
+    for (const etapa of ['entrada', 'produzindo', 'entregue', 'arquivada'] as const) expect(estadoDoCard(ex('x', HOJE, 'Corujão', { trello: card, producao: producao(etapa) }))).toBe(etapa);
+    expect(ROTULO_DO_ESTADO_DO_CARD['sem-card']).toBe('Sem card');
+    expect(ROTULO_DO_ESTADO_DO_CARD.produzindo).toBe('Produzindo');
+  });
+
+  it('a bolinha da falta só no sem card que ainda vai passar', () => {
+    expect(bolinhaDoCard(ex('x', HOJE, 'Corujão'), HOJE)).toBe('falta');
+    expect(bolinhaDoCard(ex('x', '2026-12-01', 'Corujão'), HOJE)).toBe('falta');
+    expect(bolinhaDoCard(ex('x', '2026-11-26', 'Corujão'), HOJE)).toBe('sem-card');
+    expect(bolinhaDoCard(ex('x', HOJE, 'Corujão', { trello: card, producao: producao('entregue') }), HOJE)).toBe('entregue');
+  });
+
+  it('conta os sem card de hoje em diante, na semana e por sessão', () => {
+    const comCard = filme('recD', 'A Sala Escura', [ex('d1', '2026-11-28', 'Supercine', { trello: card, producao: producao('produzindo') }), ex('d2', '2026-11-29', 'Supercine', { trello: card })]);
+    const todos = [...FILMES, comCard];
+    // a semana de ontem: a1 já passou (não conta); a2, b1, b2 e c1 sem card; d1 e d2 com card
+    const semana = semanaDosFilmes(todos, HOJE, -1).dias.flatMap((d) => d.itens);
+    expect(contarSemCard(semana, HOJE)).toBe(4);
+    expect(contarSemCard(porSessao(todos, HOJE).flatMap((s) => s.itens), HOJE)).toBe(5);
+    expect(contarSemCard(semanaDosFilmes([comCard], HOJE, -1).dias.flatMap((d) => d.itens), HOJE)).toBe(0);
   });
 });

@@ -23,6 +23,8 @@ export interface Praca {
   letras: string;
   /** #560: o nome do ícone do selo (um do `Icone`). */
   icone: string;
+  /** Como o filtro das Produções mostra a praça: as letras do selo ou o ícone (a escolha é de cada praça). Ausente: as letras. */
+  noFiltro?: PracasNoFiltro;
   /** A que vale quando nenhuma regra bate (uma só). */
   padrao: boolean;
   /** Sem regra, a praça só é reconhecida pela sigla e pelo "também lida como" (a padrão, em geral). */
@@ -53,7 +55,7 @@ const sem = { entrada: '', saida: '', opcao: '' };
     blocos das Produções; os Filmes antes das regras da claquete, para o card da prévia nunca ir para uma praça. Valem enquanto nenhuma coleção de praças foi salva na Configuração. */
 export const PRACAS_DE_FABRICA: readonly Praca[] = Object.freeze([
   { sigla: 'G5', nome: 'G5', letras: 'G5', icone: 'tela', padrao: true, regra: null, tambem: ['REDE', 'MG', 'DF', 'PE'], ...sem },
-  { sigla: 'FILMES', nome: 'Filmes', letras: 'FI', icone: 'filme', padrao: false, regra: { onde: 'etiqueta', palavras: ['FILMES', 'FILME'] }, tambem: [], ...sem, semOpcao: true, filmes: true },
+  { sigla: 'FILMES', nome: 'Filmes', letras: 'FI', icone: 'filme', noFiltro: 'icone', padrao: false, regra: { onde: 'etiqueta', palavras: ['FILMES', 'FILME'] }, tambem: [], ...sem, semOpcao: true, filmes: true },
   { sigla: 'VTS', nome: 'VTs', letras: 'VT', icone: 'camera', padrao: false, regra: { onde: 'comeco', palavras: ['VT', 'RIO VT'] }, tambem: [], ...sem, semOpcao: true },
   { sigla: 'RJ', nome: 'Rio', letras: 'RJ', icone: 'pino', padrao: false, regra: { onde: 'comeco', palavras: ['RIO'] }, tambem: [], ...sem },
   { sigla: 'SP', nome: 'São Paulo', letras: 'SP', icone: 'pino', padrao: false, regra: { onde: 'fim', palavras: ['SP'] }, tambem: [], ...sem },
@@ -90,17 +92,19 @@ export function seloDaPraca(sigla: string, pracas: readonly Praca[] = pracasRegi
   return p ? { nome: p.nome, letras: p.letras, icone: p.icone } : { nome: sigla, letras: sigla, icone: ICONE_DA_PRACA };
 }
 
-/** #560: como o filtro das Produções mostra as praças, para todos (a escolha é da Configuração, junto das praças, na
-    PRACAS_NO_FILTRO): as duas letras do selo ("VT") ou o ícone dele. */
+/** #560: como o filtro das Produções mostra uma praça: as duas letras do selo ("VT") ou o ícone dele. A escolha é de cada
+    praça, na Configuração (o `noFiltro` dela). */
 export type PracasNoFiltro = 'letras' | 'icone';
-/** A escolha salva; nada salvo (a configuração de antes da escolha) ou ilegível são as letras. */
+/** A escolha salva; nada salvo ou ilegível são as letras. */
 export const pracasNoFiltroDe = (v: unknown): PracasNoFiltro => (v === 'icone' ? 'icone' : 'letras');
+/** A escolha de fábrica da sigla: o ícone nos Filmes (o do layout aprovado), as letras nas outras. */
+const noFiltroDeFabrica = (sigla: string): PracasNoFiltro => pracasNoFiltroDe(PRACAS_DE_FABRICA.find((p) => p.sigla === sigla)?.noFiltro);
 
-/** A praça na pílula do filtro das Produções: as letras do selo (as mesmas do card) ou, com a escolha do ícone, o ícone
-    dele, com o nome e as letras para o `title` e o `aria-label`. */
-export function pracaNoFiltro(sigla: string, noFiltro: PracasNoFiltro = pracasNoFiltroRegistrado(), pracas: readonly Praca[] = pracasRegistradas()): Pick<Praca, 'nome' | 'letras'> & { icone?: string } {
+/** A praça na pílula do filtro das Produções: as letras do selo (as mesmas do card) ou, se a praça escolheu o ícone, o
+    ícone dele, com o nome e as letras para o `title` e o `aria-label`. */
+export function pracaNoFiltro(sigla: string, pracas: readonly Praca[] = pracasRegistradas()): Pick<Praca, 'nome' | 'letras'> & { icone?: string } {
   const s = seloDaPraca(sigla, pracas);
-  return { nome: s.nome, letras: s.letras || '—', ...(noFiltro === 'icone' ? { icone: s.icone } : {}) };
+  return { nome: s.nome, letras: s.letras || '—', ...(pracaDaSigla(pracas, sigla)?.noFiltro === 'icone' ? { icone: s.icone } : {}) };
 }
 
 /** As praças que dizem a praça da claquete e têm opção no campo Praça do Trello: todas, menos as sem opção (#282). */
@@ -269,6 +273,7 @@ export function pracasDeFabrica(env: Ambiente = {}): Praca[] {
   const opcoes = pares(env.TRELLO_PRACAS);
   return PRACAS_DE_FABRICA.map((p) => ({
     ...p,
+    noFiltro: env.PRACAS_NO_FILTRO === 'icone' ? ('icone' as const) : p.noFiltro,
     regra: p.regra && { ...p.regra, palavras: [...p.regra.palavras] },
     tambem: [...p.tambem],
     // a praça sem opção no Trello (#282) não tem variável nem opção: as listas dela se escolhem na Configuração
@@ -287,7 +292,7 @@ export function soPeloCampo(p: { sigla: string; semOpcao?: boolean }): boolean {
 }
 
 /** Uma praça salva, com o que faltar preenchido; null se não tem sigla. */
-export function pracaSalva(v: unknown): Praca | null {
+export function pracaSalva(v: unknown, antigoNoFiltro?: unknown): Praca | null {
   if (!v || typeof v !== 'object') return null;
   const o = v as Record<string, unknown>;
   const sigla = comparavel(String(o.sigla ?? ''));
@@ -305,11 +310,14 @@ export function pracaSalva(v: unknown): Praca | null {
   // #560: o JSON salvo antes das letras e do ícone fica com os de fábrica da sigla
   const letras = letrasDoTexto(String(o.letras ?? ''));
   const icone = String(o.icone ?? '').trim();
+  // a escolha da praça; a salva antes dela segue a escolha global de antes (PRACAS_NO_FILTRO) ou, sem ela, a de fábrica da sigla
+  const noFiltro = o.noFiltro === 'letras' || o.noFiltro === 'icone' ? o.noFiltro : antigoNoFiltro === 'icone' ? 'icone' : noFiltroDeFabrica(sigla);
   return {
     sigla,
     nome: String(o.nome ?? '').trim() || sigla,
     letras: letras.length === 2 ? letras : letrasDeFabrica(sigla),
     icone: /^[a-z][a-z0-9-]{0,40}$/.test(icone) ? icone : iconeDeFabrica(sigla),
+    noFiltro,
     // a praça que vem do campo do card não é a padrão: o card sem o campo cairia nela mesma
     padrao: o.padrao === true && !semOpcao && onde !== 'campo',
     regra: onde === 'campo' ? { onde, palavras: [] } : onde && palavras.length ? { onde, palavras } : null,
@@ -334,7 +342,7 @@ export function pracasDaConfiguracao(env: Ambiente = {}): Praca[] {
   } catch {
     salvas = null;
   }
-  const lidas = (Array.isArray(salvas) ? salvas : []).map(pracaSalva).filter((p): p is Praca => !!p);
+  const lidas = (Array.isArray(salvas) ? salvas : []).map((v) => pracaSalva(v, env.PRACAS_NO_FILTRO)).filter((p): p is Praca => !!p);
   const unicas = lidas.filter((p, i) => lidas.findIndex((o) => o.sigla === p.sigla) === i);
   if (!unicas.some((p) => !p.semOpcao)) return pracasDeFabrica(env);
   // #560: a padrão salva que deixou de valer (a praça "pelo campo do card") volta à de fábrica
@@ -385,18 +393,12 @@ export const pracasParaONavegador = (pracas: readonly Praca[]): Praca[] => praca
    elas chegarem ou sem servidor, valem as de fábrica. O servidor não registra nada: passa as praças da configuração
    de agora a cada chamada. */
 let registradas: readonly Praca[] = PRACAS_DE_FABRICA;
-let noFiltroRegistrado: PracasNoFiltro = 'letras';
 
-/** Registra as praças (as do servidor); null ou vazio volta às de fábrica. `noFiltro`: a escolha do filtro das
-    Produções (#560), que vem junto; sem ela, as letras. */
-export function registrarPracas(pracas: readonly unknown[] | null | undefined, noFiltro?: unknown) {
+/** Registra as praças (as do servidor); null ou vazio volta às de fábrica. */
+export function registrarPracas(pracas: readonly unknown[] | null | undefined) {
   const lidas = pracasDaConfiguracao({ PRACAS: JSON.stringify(pracas ?? []) });
   registradas = pracas?.length && lidas.length ? lidas : PRACAS_DE_FABRICA;
-  noFiltroRegistrado = pracasNoFiltroDe(noFiltro);
 }
-
-/** Como o filtro das Produções mostra as praças, registrado com elas (#560). */
-export const pracasNoFiltroRegistrado = (): PracasNoFiltro => noFiltroRegistrado;
 
 /** As praças registradas no navegador (as de fábrica, até o servidor mandar as dele). */
 export const pracasRegistradas = (): readonly Praca[] => registradas;

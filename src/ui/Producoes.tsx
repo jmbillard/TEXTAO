@@ -1,6 +1,6 @@
 import { artesNaClaquete } from '../modelo/pauta';
 import { contaDasArtes } from '../modelo/alteracoes';
-import { createContext, Fragment, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as PointerDoReact, type ReactNode } from 'react';
+import { createContext, Fragment, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as PointerDoReact, type ReactNode } from 'react';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import { lembrarAOrdemDosCards, lembrarOQuadro, ordemDosCardsLembrada, quadroLembrado } from '../dados/armazenamento';
 import { podarAOrdemDosCards, type EscolhaDoQuadro, type OrdemDosCards } from '../modelo/quadroDasProducoes';
@@ -407,6 +407,9 @@ export interface FormaDoCard {
       fim e a atração embaixo), o médio (sem a lista das artes: a conta e o prazo) e o completo (com a lista das artes).
       Sem a opção, o de início da etapa (a Entrada no médio, a Produzindo no completo e a Entregue no compacto). */
   tamanho?: TamanhoDoCard;
+  /** no `leve`: o card que ainda não é uma Produção (o que o Criar cards da prévia vai criar ou acabou de criar), só para
+      ver: não abre, não recebe o foco e não tem o menu da prioridade */
+  soLeitura?: boolean;
 }
 
 
@@ -745,7 +748,7 @@ function CardDeAntes({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { 
     artes, que mostra a lista ali mesmo; no pé, as pessoas (a sua primeiro; o clique nela tira você) com o "+", e o
     prazo, só quando existe. O prioritário tem o fundo diferente. Na densidade `linha` (a Lista no celular em pé), uma
     linha baixa: a claquete, a praça, a atração cortada, as bolinhas pequenas e a conta das artes. */
-function CardLeve({ c, hoje, acoes, abrir, como: Tag = 'li', forma: { densidade = 'card', sigla = false, tomDe, mudou, etapa: comEtapa = false } }: { c: CardDaProducao; hoje: string; acoes: Acoes | null; abrir: (el: HTMLElement) => void; como?: 'li' | 'div'; forma: FormaDoCard }) {
+function CardLeve({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { densidade = 'card', sigla = false, tomDe, mudou, etapa: comEtapa = false, soLeitura = false } }: { c: CardDaProducao; hoje: string; acoes: Acoes | null; abrir: (el: HTMLElement) => void; extra?: ReactNode; como?: 'li' | 'div'; forma: FormaDoCard }) {
   useApelidos();
   const apelido = apelidoDaProducao(c.producao ?? c.id);
   const versoes = versoesDoCard(c);
@@ -775,13 +778,20 @@ function CardLeve({ c, hoje, acoes, abrir, como: Tag = 'li', forma: { densidade 
   const tituloDoFilme = tituloComOFilme && !apelido && c.filmeTitulo ? tituloDoFilmeNoCard(c.filmeTitulo, ano) : '';
   // o selo da letra e da versão fica fora do grifo da prioridade
   const selo = !tituloDoFilme && nome ? nomeESeloNaTela(nome, c.letraEVersao).selo : '';
+  const texto = (
+    <span className="prod-claquete-texto" title={apelido || tituloDoFilme ? `Claquete: ${c.claquete}` : undefined}>
+      {tituloDoFilme || (nome ? <NomeDaClaquete nome={nome} versoes={versoes} marca={c.letraEVersao} comSelo={false} /> : 'Sem claquete')}
+    </span>
+  );
   const claquete = (
     <span className="prod-claquete">
-      <GrifoDaPrioridade alvo={{ producoes: [c.id] }} alta={c.alta} praca={c.praca} traco={tracoDe(c.id)} nome={tituloDoFilme || nome || 'a Produção'} depois={<SeloDaVersao marca={selo} />}>
-        <span className="prod-claquete-texto" title={apelido || tituloDoFilme ? `Claquete: ${c.claquete}` : undefined}>
-          {tituloDoFilme || (nome ? <NomeDaClaquete nome={nome} versoes={versoes} marca={c.letraEVersao} comSelo={false} /> : 'Sem claquete')}
-        </span>
-      </GrifoDaPrioridade>
+      {soLeitura ? (
+        texto
+      ) : (
+        <GrifoDaPrioridade alvo={{ producoes: [c.id] }} alta={c.alta} praca={c.praca} traco={tracoDe(c.id)} nome={tituloDoFilme || nome || 'a Produção'} depois={<SeloDaVersao marca={selo} />}>
+          {texto}
+        </GrifoDaPrioridade>
+      )}
     </span>
   );
   const daEtapa = comEtapa && (
@@ -827,6 +837,39 @@ function CardLeve({ c, hoje, acoes, abrir, como: Tag = 'li', forma: { densidade 
       )}
     </span>
   );
+  // o card só para ver (o que o Criar cards ainda vai criar) não abre nem recebe o foco
+  const interacao = soLeitura
+    ? { 'aria-label': nomeLido }
+    : {
+        tabIndex: 0,
+        role: 'button',
+        'aria-label': nomeLido,
+        'aria-describedby': idDaDica,
+        'aria-haspopup': 'dialog' as const,
+        onClick: (e: ReactMouseEvent<HTMLElement>) => cliqueDeAbrir(e) && abrir(e.currentTarget),
+        ...adiantar,
+        onKeyDown: (e: ReactKeyboardEvent<HTMLElement>) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            abrir(e.currentTarget);
+            return;
+          }
+          // ← e → com o card em foco (#402): a alternativa do teclado ao arrasto; o foco acompanha o card
+          if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || !acoes || acoes.indo || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+          const para = destinoPelaSeta(c.etapa, e.key === 'ArrowLeft' ? 'esquerda' : 'direita');
+          if (!para) return;
+          e.preventDefault();
+          acoes.fazer(para);
+          let vezes = 0;
+          const focar = () => {
+            const novo = document.querySelector<HTMLElement>(`.prod-card.leve[data-producao="${CSS.escape(c.id)}"][data-etapa="${para}"]`);
+            if (novo) novo.focus({ preventScroll: true });
+            else if (++vezes < 20) setTimeout(focar, 30);
+          };
+          setTimeout(focar, 0);
+        },
+      };
   return (
     <Tag
       className={`prod-card leve${c.alta ? ' alta' : ''}${seu ? ' seu' : ''}`}
@@ -834,38 +877,13 @@ function CardLeve({ c, hoje, acoes, abrir, como: Tag = 'li', forma: { densidade 
       data-etapa={c.etapa}
       data-densidade={densidade}
       aria-busy={acoes?.indo || undefined}
-      tabIndex={0}
-      role="button"
-      aria-label={nomeLido}
-      aria-describedby={idDaDica}
-      aria-haspopup="dialog"
-      onClick={(e) => cliqueDeAbrir(e) && abrir(e.currentTarget)}
-      {...adiantar}
-      onKeyDown={(e) => {
-        if (e.target !== e.currentTarget) return;
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          abrir(e.currentTarget);
-          return;
-        }
-        // ← e → com o card em foco (#402): a alternativa do teclado ao arrasto; o foco acompanha o card
-        if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || !acoes || acoes.indo || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-        const para = destinoPelaSeta(c.etapa, e.key === 'ArrowLeft' ? 'esquerda' : 'direita');
-        if (!para) return;
-        e.preventDefault();
-        acoes.fazer(para);
-        let vezes = 0;
-        const focar = () => {
-          const novo = document.querySelector<HTMLElement>(`.prod-card.leve[data-producao="${CSS.escape(c.id)}"][data-etapa="${para}"]`);
-          if (novo) novo.focus({ preventScroll: true });
-          else if (++vezes < 20) setTimeout(focar, 30);
-        };
-        setTimeout(focar, 0);
-      }}
+      {...interacao}
     >
-      <span id={idDaDica} hidden>
-        {acoes ? 'Enter ou espaço abre o card; as setas ← e → mudam a etapa.' : 'Enter ou espaço abre o card.'}
-      </span>
+      {!soLeitura && (
+        <span id={idDaDica} hidden>
+          {acoes ? 'Enter ou espaço abre o card; as setas ← e → mudam a etapa.' : 'Enter ou espaço abre o card.'}
+        </span>
+      )}
       {linha ? (
         <>
           {c.poster && <PosterDoFilme key={c.poster} src={c.poster} />}
@@ -946,6 +964,7 @@ function CardLeve({ c, hoje, acoes, abrir, como: Tag = 'li', forma: { densidade 
           )}
         </>
       )}
+      {extra}
     </Tag>
   );
 }

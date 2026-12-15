@@ -14,7 +14,7 @@
 .card-celular.tarde > .ficha-marca { top: 45px; margin-top: 0; }
 
 /* o que vem embaixo do card ocupa a largura toda */
-.card-celular > .cc-explica, .card-celular > .cc-opcoes, .card-celular > .cc-artes, .card-celular > .cc-subir, .card-celular > .cc-trello { grid-column: 1 / -1; }
+.card-celular > .cc-explica, .card-celular > .cc-opcoes, .card-celular > .cc-artes, .card-celular > .cc-subir, .card-celular > .cc-abrir-card { grid-column: 1 / -1; }
 .card-celular > .cc-artes { margin: 0; }
 .card-celular > .cc-explica { margin: 0; font-size: 14px; line-height: 1.4; color: var(--tinta2); }
 
@@ -32,7 +32,7 @@
 .cc-opcoes .mao { font: 500 20px/1 var(--sans); color: var(--falta); }
 
 .card-celular > .cc-subir { min-height: 44px; justify-content: center; }
-.card-celular > .cc-trello { justify-self: start; }
+.card-celular > .cc-abrir-card { justify-self: start; }
 
 /* quem mais está na prévia, no canto da imagem de cima (os toques passam para a faixa) */
 .sequencia-gente { position: absolute; top: 10px; right: max(12px, env(safe-area-inset-right, 0px)); z-index: 2; pointer-events: none; }

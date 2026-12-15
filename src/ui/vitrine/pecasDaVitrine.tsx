@@ -31,6 +31,8 @@ import { EtiquetaDaCampanha } from '../EtiquetaDaCampanha';
 import { EtiquetaDoCard, EtiquetasDoCard } from '../Etiquetas';
 import { Presentes } from '../Filmes';
 import { CRIAR_CARDS, ResumoDoEnvio } from '../ResumoDoEnvio';
+import { CriacaoDosCards } from '../CriacaoDosCards';
+import type { CardNaCriacao, CriacaoDosCards as CriacaoDosCardsNaTela } from '../../filmes/criacaoDosCards';
 import { BarraDaFileira } from '../BarraDaFileira';
 import { CartaoDaVagaDoPoster } from '../CartaoDaVagaDoPoster';
 import { FichaDoFilmeNaPrevia } from '../FichaDoFilmeNaPrevia';
@@ -387,6 +389,17 @@ const PREVIA_DA_VITRINE: PaginaDaPrevia[] = [
   },
 ];
 
+/** A criação dos cards da vitrine: no meio (um criado, um com erro, um esperando) ou no fim. */
+function criacaoDaVitrine(terminou: boolean): CriacaoDosCardsNaTela {
+  const cards: CardNaCriacao[] = [
+    { chave: 'a', titulo: 'FILME FICTÍCIO UM (2020)', linha: 'SUPERCINE · 05/12', capa: null, estado: 'criado', link: 'https://exemplo.com/card' },
+    { chave: 'b', titulo: 'FILME FICTÍCIO DOIS (2021)', linha: 'TELA QUENTE · 06/12', capa: null, estado: 'erro', erro: 'o servidor não respondeu' },
+    { chave: 'c', titulo: 'SESSÃO DA TARDE 07/12 - TÍTULOS', linha: 'SESSÃO DA TARDE · 1 filme', capa: null, estado: terminou ? 'criado' : 'esperando', ...(terminou ? { link: 'https://exemplo.com/card' } : {}) },
+  ];
+  const criados = cards.filter((c) => c.estado === 'criado').length;
+  return { cards, feitos: criados + 1, total: 3, terminou, criados, comErro: 1 };
+}
+
 /** #541: as artes com as bolinhas dos designers (a BolinhasDaArte), que põem e tiram de verdade só na vitrine. */
 function BolinhasNaVitrine({ inicial, so = false }: { inicial: Record<string, string[]>; so?: boolean }) {
   const [pessoas, setPessoas] = useState(inicial);
@@ -647,6 +660,14 @@ export const VITRINE: Record<string, NaVitrine> = {
           <ResumoDoEnvio className="no-balao" previaId="vitrine" seq={montarSequencia(PREVIA_DA_VITRINE)} envio={{ ligado: true, faltando: [] }} enviar={async () => {}} mandando={false} voltar={nada} rotulos={CRIAR_CARDS} />
         </div>
       )),
+    ],
+  },
+  CriacaoDosCards: {
+    grupo: 'listas',
+    nota: 'A tela do "Criar cards" da prévia, no computador e no celular (numa coluna): só os cards que vão nascer, a conta no topo e, no fim, o fecho e a volta.',
+    variacoes: [
+      v('no meio', () => <CriacaoDosCards previaId="vitrine" nome="Prévia fictícia" criacao={criacaoDaVitrine(false)} voltar={nada} />),
+      v('no fim', () => <CriacaoDosCards previaId="vitrine" nome="Prévia fictícia" criacao={criacaoDaVitrine(true)} voltar={nada} />),
     ],
   },
   BarraDaFileira: {

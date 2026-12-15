@@ -86,7 +86,7 @@ const TELAS = {
     baterias: ['campanhas', 'gantt', 'pauta', 'temas'],
   },
   filmes: {
-    fontes: ui('Filmes', 'FilmesCelular', 'SequenciaDeFilmes', 'ResumoDoEnvio', 'FichaDoFilmeNaPrevia', 'BarraDaFileira', 'CartaoDaVagaDoPoster', 'AgendaDeFilmes', 'GradeDoBanco', 'FilmesDaConfiguracao', 'useAnoDoFilme', 'musicaDeEspera').concat(['src/filmes/']),
+    fontes: ui('Filmes', 'FilmesCelular', 'SequenciaDeFilmes', 'ResumoDoEnvio', 'CriacaoDosCards', 'FichaDoFilmeNaPrevia', 'BarraDaFileira', 'CartaoDaVagaDoPoster', 'AgendaDeFilmes', 'GradeDoBanco', 'FilmesDaConfiguracao', 'useAnoDoFilme', 'musicaDeEspera').concat(['src/filmes/']),
     baterias: ['filmes', 'previa', 'filmes-agenda', 'banco-de-filmes', 'producoes', 'areas'],
   },
   configuracao: {

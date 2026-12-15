@@ -1,0 +1,25 @@
+/* A criação dos cards da prévia (CriacaoDosCards.tsx): a tela limpa, a conta no topo e os cards que vão nascer. O que
+   espera fica esmaecido; o criado chega inteiro; o com erro diz o motivo no próprio card, no fundo levemente tingido. */
+.criacao-dos-cards { max-width: var(--largura-quadro); margin: 0 auto; padding: 18px 28px 60px; }
+.cdc-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-bottom: 18px; }
+.cdc-topo h1 { font: 400 30px/1.15 var(--serifa); letter-spacing: -0.01em; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.cdc-conta { margin: 0; color: var(--tinta2); font-variant-numeric: tabular-nums; }
+.cdc-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; align-items: start; }
+.cdc-card { min-width: 0; }
+.cdc-card .prod-card.leve { min-width: 0; overflow-wrap: anywhere; transition: opacity var(--medio) var(--suave), filter var(--medio) var(--suave); }
+.cdc-card[data-estado='esperando'] .prod-card.leve { opacity: 0.45; filter: grayscale(1); box-shadow: none; }
+.cdc-card[data-estado='criado'] .prod-card.leve { animation: cdc-chega var(--medio) var(--suave); }
+.cdc-card[data-estado='erro'] .prod-card.leve { --fundo-do-card: color-mix(in srgb, var(--perigo) 8%, var(--cartao)); background: var(--fundo-do-card); }
+.cdc-erro { color: var(--perigo); font-size: 13px; }
+.cdc-nota { color: var(--tinta2); font-size: 13px; }
+.cdc-abrir { display: block; color: inherit; text-decoration: none; border-radius: 12px; }
+.cdc-abrir:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
+@keyframes cdc-chega { from { transform: translateY(4px) scale(0.98); } }
+@media (prefers-reduced-motion: reduce) {
+  .cdc-card .prod-card.leve { transition: none; animation: none; }
+}
+@media (max-width: 600px) {
+  .criacao-dos-cards { padding: 14px 16px 40px; }
+  .cdc-topo h1 { font-size: 24px; }
+  .cdc-cards { grid-template-columns: 1fr; gap: 8px; }
+}
