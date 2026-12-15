@@ -840,7 +840,7 @@ function PreviaAberta({
 }
 
 /** O cartão que entra numa fileira (o filme acrescentado, o que volta no desfazer, a vaga que aparece) surge
-    esmaecido no lugar dele; os vizinhos abrem a vaga pela transição da posição e da largura (o CSS). Os cartões da
+    esmaecido no lugar dele; os vizinhos abrem a vaga pelo deslize (o `useDeslize`). Os cartões da
     primeira vez que a página aparece não animam. */
 function useCartaoQueEntra(raiz: React.RefObject<HTMLElement | null>) {
   const vistos = useRef<WeakSet<Element> | null>(null);

@@ -2983,12 +2983,13 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .fileira.baixo { margin-top: 10px; }
 .fileira.esperando { height: 116px; border-radius: 12px; background: repeating-linear-gradient(90deg, var(--neutro) 0 15.8%, transparent 15.8% 16.6%); opacity: 0.6; }
 /* uma fileira por vez: os cards da outra fileira esmaecem e o véu cobre a fileira de pôsteres dela, de ponta a ponta */
-/* trocar a disposição (o filme que entra, sai ou volta) desliza os vizinhos e muda a largura de todos juntos */
-.previa-pagina .cartao-filme { transition: border-color var(--rapido) var(--suave), background-color var(--rapido) var(--suave), opacity var(--medio) var(--suave), margin-left var(--medio) var(--suave), width var(--medio) var(--suave); }
+/* trocar a disposição (o filme que entra, sai ou volta) desliza os vizinhos pelo FLIP do `useDeslize` (o transform, sem
+   recalcular a fileira a cada quadro); a largura muda direto */
+.previa-pagina .cartao-filme { transition: border-color var(--rapido) var(--suave), background-color var(--rapido) var(--suave), opacity var(--medio) var(--suave); }
 .previa-pagina[data-vez="cima"] .fileira.baixo .cartao-filme, .previa-pagina[data-vez="baixo"] .fileira.cima .cartao-filme { opacity: 0.38; }
 .veu-da-fileira { position: absolute; left: 0; right: 0; z-index: 3; background: var(--papel); opacity: 0; pointer-events: none; transition: opacity var(--medio) var(--suave); }
 .previa-pagina[data-vez="cima"] .veu-da-fileira[data-fileira="baixo"], .previa-pagina[data-vez="baixo"] .veu-da-fileira[data-fileira="cima"] { opacity: 0.74; }
-@media (prefers-reduced-motion: reduce) { .previa-pagina .cartao-filme, .veu-da-fileira { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .previa-pagina .cartao-filme, .cartao-filme .cf-poster, .veu-da-fileira { transition: none; } }
 /* a barra da fileira, presa ao pé da tela: os botões de largura fixa ficam no mesmo lugar de uma fileira à outra */
 .barra-da-fileira { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 999px; background: var(--cartao); box-shadow: var(--sombra-menu); }
 .barra-da-fileira .seta { width: 104px; height: 34px; flex: none; border: 0; border-radius: 17px; background: transparent; color: var(--tinta); font: 600 13.5px var(--sans); cursor: pointer; }
@@ -3007,7 +3008,9 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 /* o card com problema (a pergunta, o sem título, o sem data, o erro ao criar) fica destacado inteiro: fundo tingido e o
    contorno todo na cor de aviso, sem marca na quina; o card certo não mostra nada */
 .cartao-filme.atencao, .cartao-filme.pede { background: var(--falta-fundo); border-color: color-mix(in srgb, var(--falta) 65%, var(--regua)); }
-.cartao-filme.enviado, .cartao-filme.filme-repetido { opacity: 0.7; }
+/* o criado e o repetido esmaecem só o pôster: o texto fica com a cor de sempre (o card continua ativo) */
+.cartao-filme .cf-poster { transition: opacity var(--medio) var(--suave); }
+.cartao-filme:is(.enviado, .filme-repetido) .cf-poster { opacity: 0.5; }
 .cartao-filme.destaque { border-color: var(--ultra); }
 .cartao-filme .cf-sessao { grid-row: 1; max-width: 100%; margin-bottom: 5px; font: 500 10px/1.2 var(--mono); color: var(--tinta2); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .cartao-filme .cf-capa { grid-row: 2; position: relative; width: 100%; margin-bottom: 5px; }

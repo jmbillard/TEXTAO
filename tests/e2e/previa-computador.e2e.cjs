@@ -160,6 +160,63 @@ async function conferirOCartao(p, largura) {
   assert.ok(pilulas > 0, `em ${largura}px: a pílula do inédito aparece`);
 }
 
+/** O menor contraste do texto dentro de cada elemento (A2, A3), pela cor que chega à tela: a cor do texto, o fundo do
+    elemento de fundo mais perto e a opacidade de toda a linhagem somadas sobre o fundo da página. Devolve o pior texto
+    de cada um, com o contraste. */
+async function piorContraste(locator) {
+  return locator.evaluateAll((raizes) => {
+    const tela = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const rgba = (cor) => {
+      tela.clearRect(0, 0, 1, 1);
+      tela.fillStyle = '#000';
+      tela.fillStyle = cor;
+      tela.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = tela.getImageData(0, 0, 1, 1).data;
+      return [r, g, b, a / 255];
+    };
+    const sobre = ([r, g, b], [r2, g2, b2], a) => [r * a + r2 * (1 - a), g * a + g2 * (1 - a), b * a + b2 * (1 - a)];
+    const luz = (c) => {
+      const [r, g, b] = c.map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const razao = (a, b) => (Math.max(luz(a), luz(b)) + 0.05) / (Math.min(luz(a), luz(b)) + 0.05);
+    const pagina = rgba(getComputedStyle(document.body).backgroundColor);
+    const opacidade = (el, ate) => {
+      let o = 1;
+      for (let e = el; e && e !== ate; e = e.parentElement) o *= Number(getComputedStyle(e).opacity);
+      return o;
+    };
+    return raizes.map((raiz) => {
+      let pior = { contraste: Infinity, texto: '' };
+      for (const el of [raiz, ...raiz.querySelectorAll('*')]) {
+        const texto = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim();
+        if (!texto || !el.getClientRects().length || getComputedStyle(el).visibility === 'hidden') continue;
+        let fundo = el;
+        while (fundo && rgba(getComputedStyle(fundo).backgroundColor)[3] === 0) fundo = fundo.parentElement;
+        const [fr, fg, fb, fa] = fundo ? rgba(getComputedStyle(fundo).backgroundColor) : [...pagina];
+        const corDoFundo = sobre([fr, fg, fb], pagina, fa);
+        const [r, g, b, a] = rgba(getComputedStyle(el).color);
+        // a opacidade entre o texto e o fundo esmaece o texto sobre o fundo; a de cima esmaece os dois sobre a página
+        const deFora = fundo ? opacidade(fundo, null) : 1;
+        const textoNaTela = sobre(sobre([r, g, b], corDoFundo, a * (opacidade(el, null) / deFora)), pagina, deFora);
+        const c = razao(textoNaTela, sobre(corDoFundo, pagina, deFora));
+        if (c < pior.contraste) pior = { contraste: Math.round(c * 100) / 100, texto };
+      }
+      return pior;
+    });
+  });
+}
+
+/** O texto dos cards à vista com contraste de 4,5:1 ou mais, no claro e no escuro. */
+async function conferirContraste(p, locator, nome) {
+  for (const tema of ['light', 'dark']) {
+    await p.emulateMedia({ colorScheme: tema });
+    await p.waitForTimeout(450);
+    for (const pior of await piorContraste(locator)) assert.ok(pior.contraste >= 4.5, `${nome} (${tema}): "${pior.texto}" com ${pior.contraste}:1`);
+  }
+  await p.emulateMedia({ colorScheme: 'light' });
+}
+
 /** A barra da fileira: o "Próxima ›" e o "‹ Anterior". */
 const proximaFileira = (p) => p.locator('.barra-da-fileira .seta').last().click();
 const fileiraAnterior = (p) => p.locator('.barra-da-fileira .seta').first().click();
@@ -479,6 +536,8 @@ async function criarAosPoucos(p, trello) {
     'SESSÃO DA TARDE 05/01 - TÍTULOS',
   ]);
   assert.equal(await tela.locator('.cdc-card img').count(), 7, 'a capa com o pôster nos cards de filme');
+  // A2: o card que espera esmaece só a capa; o título, a sessão e o dia ficam legíveis
+  await conferirContraste(p, tela.locator('.cdc-card[data-estado="esperando"]'), 'o card que espera');
   await capturarNasDuas(p, 'criacao-comeco');
   trello.deixar(3);
   await ate('Criando cards · 3 de 8');
@@ -605,6 +664,10 @@ async function principal() {
     assert.deepEqual(await kongs.evaluateAll((m) => m.map((x) => x.dataset.estado)), ['pronto', 'repetido']);
     await conferirDestaque(kongs.first(), false);
     assert.equal(await kongs.nth(1).locator('.cf-nota').textContent(), 'repetido');
+    // A3: o repetido esmaece só o pôster; o texto dele fica legível
+    await conferirContraste(p, kongs.nth(1), 'o card repetido');
+    // A11: o deslize dos cards é o FLIP (transform), sem animar a posição e a largura pelo layout
+    assert.doesNotMatch(await kongs.first().evaluate((c) => getComputedStyle(c).transitionProperty), /margin-left|width/, 'o card não anima margin-left nem width');
 
     // V15: a Sessão da Tarde mostra a data; o filme sem data pede atenção antes do Enviar
     const deBaixo = p.locator('.fileira.baixo .cartao-filme');
@@ -712,6 +775,8 @@ async function principal() {
     await p.waitForFunction(() => document.querySelectorAll('.fileira.cima .cartao-filme[data-estado="criado"]').length === 5, null, { timeout: 30000 });
     assert.equal(await p.locator('.previa :is(.cartao-filme, .caixa-poster) :is(.ficha-marca, .bolinha-estado, .logo-do-trello)').count(), 0, 'nenhuma marca nem logo do Trello na prévia: o card certo não mostra nada');
     assert.equal(await p.locator('.caixa-poster .visto').count(), 0, 'nenhuma bolinha na quina do pôster');
+    // A3: o card criado esmaece só o pôster
+    await conferirContraste(p, p.locator('.fileira.cima .cartao-filme.enviado'), 'o card criado');
     const nomes = trello.cards.map((c) => c.nome).filter((n) => !/^SESSÃO DA TARDE/.test(n));
     assert.deepEqual(
       nomes.map((n) => n.replace(/^.*? \d\d\/\d\d - /, '')),
