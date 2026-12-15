@@ -7,7 +7,7 @@
 .ficha-da-previa-pe { display: flex; justify-content: flex-end; padding-top: 8px; border-top: 1px solid var(--regua); }
 .ficha-da-previa-pe:empty { display: none; }
 .ficha-da-previa-tirar { display: inline-flex; align-items: center; gap: 6px; color: var(--perigo); }
-/* no balão estreito (o celular, e o tablet de 820), a sessão fica na largura toda, com a data e o ano embaixo  */
+/* no balão estreito (o celular, e o tablet de 820), a sessão fica na largura toda, com a data e o ano embaixo */
 @container ficha-da-previa (max-width: 400px) {
   .ficha-da-previa-linha { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .ficha-da-previa-linha > :first-child { grid-column: 1 / -1; }
