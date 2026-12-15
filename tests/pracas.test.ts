@@ -23,7 +23,6 @@ import {
   pracaNoFiltro,
   pracaSalva,
   pracasNoFiltroDe,
-  pracasNoFiltroRegistrado,
   soPeloCampo,
   type Praca,
 } from '../src/modelo/pracas';
@@ -171,36 +170,55 @@ describe('as letras e o ícone do selo (#560)', () => {
   });
 });
 
-describe('#560: a praça no filtro das Produções', () => {
-  it('mostra as letras do selo, as mesmas do card: VT, não o nome VTs; a Filmes também em letras', () => {
-    expect(pracaNoFiltro('VTS', 'letras', PRACAS_DE_FABRICA)).toEqual({ nome: 'VTs', letras: 'VT' });
-    expect(pracaNoFiltro('FILMES', 'letras', PRACAS_DE_FABRICA)).toEqual({ nome: 'Filmes', letras: 'FI' });
-    expect(pracaNoFiltro('SP', 'letras', PRACAS_DE_FABRICA).letras).toBe(seloDaPraca('SP', PRACAS_DE_FABRICA).letras);
+describe('#560: a praça no filtro das Produções (a escolha é de cada praça)', () => {
+  const com = (siglas: Record<string, 'letras' | 'icone'>) => PRACAS_DE_FABRICA.map((p) => ({ ...p, noFiltro: siglas[p.sigla] ?? 'letras' }));
+
+  it('de fábrica, só os Filmes no ícone (o do layout aprovado); as outras nas letras do selo, as mesmas do card', () => {
+    expect(pracaNoFiltro('FILMES', PRACAS_DE_FABRICA)).toEqual({ nome: 'Filmes', letras: 'FI', icone: 'filme' });
+    expect(pracaNoFiltro('VTS', PRACAS_DE_FABRICA)).toEqual({ nome: 'VTs', letras: 'VT' });
+    expect(pracaNoFiltro('SP', PRACAS_DE_FABRICA).letras).toBe(seloDaPraca('SP', PRACAS_DE_FABRICA).letras);
     // sem praça: o traço
-    expect(pracaNoFiltro('', 'letras', PRACAS_DE_FABRICA).letras).toBe('—');
+    expect(pracaNoFiltro('', PRACAS_DE_FABRICA).letras).toBe('—');
   });
 
-  it('com o ícone, o ícone do selo, e o nome e as letras para o title', () => {
-    expect(pracaNoFiltro('VTS', 'icone', PRACAS_DE_FABRICA)).toEqual({ nome: 'VTs', letras: 'VT', icone: 'camera' });
-    expect(pracaNoFiltro('G5', 'icone', PRACAS_DE_FABRICA).icone).toBe('tela');
+  it('praças misturadas: cada uma pela escolha dela, com o nome e as letras para o title', () => {
+    const pracas = com({ VTS: 'icone', G5: 'letras', SP: 'icone' });
+    expect(pracaNoFiltro('VTS', pracas)).toEqual({ nome: 'VTs', letras: 'VT', icone: 'camera' });
+    expect(pracaNoFiltro('SP', pracas)).toEqual({ nome: 'São Paulo', letras: 'SP', icone: 'pino' });
+    expect(pracaNoFiltro('G5', pracas)).toEqual({ nome: 'G5', letras: 'G5' });
+    expect(pracaNoFiltro('FILMES', pracas)).toEqual({ nome: 'Filmes', letras: 'FI' });
   });
 
-  it('a escolha salva: só "icone" é o ícone; nada salvo (a configuração de antes) ou ilegível são as letras', () => {
+  it('a escolha salva: só "icone" é o ícone; ilegível são as letras', () => {
     expect([undefined, '', 'letras', 'ICONE', 'x', null].map(pracasNoFiltroDe)).toEqual(['letras', 'letras', 'letras', 'letras', 'letras', 'letras']);
     expect(pracasNoFiltroDe('icone')).toBe('icone');
   });
 
-  it('vem registrada com as praças; sem ela, as letras', () => {
+  it('vem registrada com as praças; a praça sem a escolha fica nas letras', () => {
     try {
-      registrarPracas(PRACAS_DE_FABRICA, 'icone');
-      expect(pracasNoFiltroRegistrado()).toBe('icone');
+      registrarPracas(com({ VTS: 'icone' }));
       expect(pracaNoFiltro('VTS').icone).toBe('camera');
-      registrarPracas(PRACAS_DE_FABRICA);
-      expect(pracasNoFiltroRegistrado()).toBe('letras');
+      expect(pracaNoFiltro('G5').icone).toBeUndefined();
+      registrarPracas(null);
       expect(pracaNoFiltro('VTS').icone).toBeUndefined();
     } finally {
       registrarPracas(null);
     }
+  });
+
+  it('migração: a escolha global de antes (PRACAS_NO_FILTRO) vale para toda praça salva sem a dela; a escolha da praça vence', () => {
+    const salvas = JSON.stringify([
+      { sigla: 'G5', nome: 'G5', padrao: true },
+      { sigla: 'SP', nome: 'São Paulo', regra: { onde: 'fim', palavras: ['SP'] } },
+      { sigla: 'RJ', nome: 'Rio', regra: { onde: 'comeco', palavras: ['RIO'] }, noFiltro: 'letras' },
+    ]);
+    const com_antigo = pracasDaConfiguracao({ PRACAS: salvas, PRACAS_NO_FILTRO: 'icone' });
+    expect(com_antigo.map((p) => p.noFiltro)).toEqual(['icone', 'icone', 'letras']);
+    // sem a chave antiga: letras (o padrão)
+    expect(pracasDaConfiguracao({ PRACAS: salvas }).map((p) => p.noFiltro)).toEqual(['letras', 'letras', 'letras']);
+    // as de fábrica (nada salvo): o global de antes vale para todas; sem ele, só os Filmes no ícone
+    expect(pracasDaConfiguracao({ PRACAS_NO_FILTRO: 'icone' }).every((p) => p.noFiltro === 'icone')).toBe(true);
+    expect(pracasDaConfiguracao({}).filter((p) => p.noFiltro === 'icone').map((p) => p.sigla)).toEqual(['FILMES']);
   });
 });
 

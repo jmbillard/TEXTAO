@@ -1,12 +1,12 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { temConector, type SecaoCard, type SecaoPracas } from '../dados/armazenamento';
-import { CHAVE_DO_CAMPO, NOME_DO_FILTRO, ONDE_DA_REGRA, PONTAS, CAMPO_PRACA, chaveDa, desfazerAMao, estadoDasPracas, pontasDa, type Ligacao, type LigacoesDasPracas, type Ponta, type QuadroLido } from '../modelo/ligarPeloNome';
+import { CHAVE_DO_CAMPO, ONDE_DA_REGRA, PONTAS, CAMPO_PRACA, chaveDa, desfazerAMao, estadoDasPracas, pontasDa, type Ligacao, type LigacoesDasPracas, type Ponta, type QuadroLido } from '../modelo/ligarPeloNome';
 import { ITENS_DO_CARD, NOME_DO_TIPO, type EstadoDoCard, type ItemDoCard, type LigacoesDoCard } from '../modelo/ligarOCard';
 import { nomeDaPagina } from '../modelo/paginasDaConfiguracao';
 import { ICONE_DA_PRACA, letrasDoTexto, palavraDaPraca, pracasNoFiltroDe, pracaSemOpcaoDoCard, problemaDasLetras, reconhecerPraca, soPeloCampo, type Praca, type PracasNoFiltro, type RegraDaPraca } from '../modelo/pracas';
 import { Dobra } from './ArtesQueRecolhem';
 import { EscolhaNoBalao, type OpcaoDaEscolha } from './BalaoDeEscolha';
-import { OPCOES_DO_ICONE, SeloDaPraca } from './SeloDaPraca';
+import { OPCOES_DO_ICONE, SeloDaPraca, iconeDoSelo } from './SeloDaPraca';
 import { BalaoDeEscolha, type OpcaoDoBalao } from './BalaoDeEscolha';
 import { Icone } from './icones';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
@@ -47,6 +47,8 @@ export interface Nova {
   /** #560: as duas letras do selo, que acompanham a sigla enquanto ninguém mexeu nelas */
   letras: string;
   letrasSeguem: boolean;
+  /** como o filtro das Produções mostra a praça: as letras ou o ícone */
+  noFiltro: PracasNoFiltro;
   onde: RegraDaPraca['onde'];
   /** #560: cada palavra (ou expressão, "RIO VT") é um chip */
   palavras: string[];
@@ -60,7 +62,7 @@ export interface Nova {
   saida: string;
   opcao: string;
 }
-export const NOVA_VAZIA: Nova = { sigla: '', nome: '', letras: '', letrasSeguem: true, onde: 'fim', palavras: [], tambem: [], palavrasSeguem: true, semOpcao: false, entrada: '', saida: '', opcao: '' };
+export const NOVA_VAZIA: Nova = { sigla: '', nome: '', letras: '', letrasSeguem: true, noFiltro: 'letras', onde: 'fim', palavras: [], tambem: [], palavrasSeguem: true, semOpcao: false, entrada: '', saida: '', opcao: '' };
 const siglaDoTexto = (t: string) => t.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
 const pracaDaNova = (n: Nova): Praca => {
   const palavras = n.palavras;
@@ -71,6 +73,7 @@ const pracaDaNova = (n: Nova): Praca => {
     nome: n.nome.trim() || n.sigla,
     letras: n.letras,
     icone: ICONE_DA_PRACA,
+    noFiltro: n.noFiltro,
     padrao: false,
     regra: palavras.length ? { onde, palavras } : null,
     tambem: n.tambem,
@@ -120,7 +123,6 @@ export interface PropsDaSecao {
   editar: (sigla: string | null) => void;
   mudarPraca: (sigla: string, m: Partial<Praca>) => void;
   tornarPadrao: (sigla: string) => void;
-  mudarNoFiltro: (v: PracasNoFiltro) => void;
   mover: (de: number, para: number) => void;
   escolher: (e: Escolha) => void;
   desfazer: (chaves: string[]) => void;
@@ -153,7 +155,6 @@ export function SecaoDasPracas(props: PropsDaSecao) {
         {erro && <p className="cfg-falha">{erro}</p>}
         {estado && estado.excecoes.length > 0 && <Excecoes {...props} estado={estado} />}
         <ListaDasPracas {...props} podeMudar={podeMudar} />
-        <NoFiltroDasProducoes valor={pracasNoFiltroDe(rascunho.noFiltro)} mudar={podeMudar ? props.mudarNoFiltro : undefined} />
         {props.n8n.length > 0 && <AvisoDoN8n siglas={props.n8n} />}
         {podeMudar && !props.nova && (
           <div className="cfg-mais">
@@ -168,17 +169,16 @@ export function SecaoDasPracas(props: PropsDaSecao) {
   );
 }
 
-const OPCOES_DO_FILTRO: readonly OpcaoDoSeletor<PracasNoFiltro>[] = [
-  { id: 'letras', nome: 'Letras', icone: <span className="cfg-icone-letras">AB</span> },
-  { id: 'icone', nome: 'Ícone', icone: <Icone nome="pino" tam={14} traco={2} /> },
-];
-/** #560: como o filtro das Produções mostra as praças (para todos): as letras do selo ou o ícone. Sem `mudar` (o celular,
-    o Trello fora do ar), só diz a escolha. */
-function NoFiltroDasProducoes({ valor, mudar }: { valor: PracasNoFiltro; mudar?: (v: PracasNoFiltro) => void }) {
+/** Como o filtro das Produções mostra a praça: as letras do selo ou o ícone dela (cada praça escolhe). */
+function NoFiltroDaPraca({ nome, icone, valor, mudar }: { nome: string; icone: string; valor: PracasNoFiltro; mudar: (v: PracasNoFiltro) => void }) {
+  const opcoes: readonly OpcaoDoSeletor<PracasNoFiltro>[] = [
+    { id: 'letras', nome: 'Letras', icone: <span className="cfg-icone-letras">AB</span> },
+    { id: 'icone', nome: 'Ícone', icone: <Icone nome={iconeDoSelo(icone)} tam={14} traco={2} /> },
+  ];
   return (
-    <div className="cfg-no-filtro">
-      <span>No filtro das Produções</span>
-      {mudar ? <SeletorComIcones rotulo="As praças no filtro das Produções" dado="no-filtro" opcoes={OPCOES_DO_FILTRO} escolhida={valor} escolher={mudar} /> : <b>{NOME_DO_FILTRO[valor]}</b>}
+    <div className="cfg-editor-campo">
+      <span>no filtro das Produções</span>
+      <SeletorComIcones rotulo={`${nome} no filtro das Produções`} dado="no-filtro" opcoes={opcoes} escolhida={valor} escolher={mudar} />
     </div>
   );
 }
@@ -432,6 +432,7 @@ function LinhaDaNova({ nova, todas, mudar, desistir }: { nova: Nova; todas: Prac
             </span>
           )}
         </label>
+        <NoFiltroDaPraca nome={p.nome} icone={p.icone} valor={nova.noFiltro} mudar={(noFiltro) => mudar({ noFiltro })} />
         <div className="cfg-editor-campo">
           <span>também lida como</span>
           <ChipsDaPraca itens={nova.tambem} mudar={(tambem) => mudar({ tambem })} placeholder="nenhuma" rotulo="Também lida como (praça nova)" />
@@ -498,6 +499,7 @@ function IdentidadeDaPraca({ praca, todas, mudar }: { praca: Praca; todas: reado
           </span>
         )}
       </label>
+      <NoFiltroDaPraca nome={praca.nome} icone={praca.icone} valor={pracasNoFiltroDe(praca.noFiltro)} mudar={(noFiltro) => mudar({ noFiltro })} />
       <span className="cfg-editor-campo">
         <span>no card</span>
         <span className="cfg-no-card">
@@ -903,7 +905,6 @@ export function PaginaDoTrello({ e, resumo, celular }: { e: EstadoDaConfiguracao
               editar={e.setEditando}
               mudarPraca={e.mudarPraca}
               tornarPadrao={e.tornarPadrao}
-              mudarNoFiltro={e.mudarNoFiltro}
               mover={e.mover}
               escolher={e.setEscolha}
               desfazer={e.desfazer}

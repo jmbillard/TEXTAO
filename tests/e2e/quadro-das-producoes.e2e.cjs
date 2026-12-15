@@ -400,13 +400,14 @@ async function asSetasEOSubgrupo(m) {
 
 /** #560: as letras à vista nas pílulas das praças da Dock (ou da faixa), na ordem. */
 const letrasDasPracas = (p) => p.locator('.dock-pracas .cfg-filtro').evaluateAll((bs) => bs.map((b) => b.querySelector('.dock-sigla')?.textContent.trim() ?? ''));
-/** #560: a Configuração escolheu o ícone no filtro das Produções (o /api/eu traz a escolha, como o servidor manda). */
+/** #560: a Configuração escolheu o ícone no filtro das Produções para os VTs e o Rio, e as letras para os Filmes (o /api/eu
+    traz a escolha de cada praça, como o servidor manda): praças misturadas. */
 async function comOIconeNoFiltro(ctx, p) {
   await ctx.route(
     (u) => u.pathname === '/api/eu',
     async (r) => {
       const res = await r.fetch();
-      await r.fulfill({ response: res, json: { ...(await res.json()), pracasNoFiltro: 'icone' } });
+      await r.fulfill({ response: res, json: (({ pracas, ...resto }) => ({ ...resto, pracas: pracas.map((x) => ({ ...x, noFiltro: ['VTS', 'RJ'].includes(x.sigla) ? 'icone' : 'letras' })) }))(await res.json()) });
     },
   );
   await p.reload();
@@ -422,15 +423,15 @@ async function oIconeNoFiltro(m) {
       await pronto(p);
       if (onde === 'computador') await capturar(p, `filtro-com-letras-${onde}-${tema}`);
       else {
-        assert.deepEqual(await letrasDasPracas(p), ['G5', 'FI', 'VT', 'RJ', 'SP', 'IN'], 'a faixa com as letras');
+        assert.deepEqual(await letrasDasPracas(p), ['G5', '', 'VT', 'RJ', 'SP', 'IN'], 'a faixa de fábrica: as letras, e os Filmes no ícone');
         // a faixa rola de lado dentro dela: as praças ficam no fim
         await p.locator('.dock-faixa').evaluate((f) => (f.scrollLeft = f.scrollWidth));
         await capturar(p, `filtro-com-letras-${onde}-${tema}`);
       }
       await comOIconeNoFiltro(ctx, p);
       const pilulas = p.locator('.dock-pracas .cfg-filtro');
-      assert.deepEqual(await letrasDasPracas(p), ['', '', '', '', '', ''], 'sem as letras à vista');
-      assert.equal(await pilulas.locator('svg').count(), 6, 'um ícone por praça');
+      assert.deepEqual(await letrasDasPracas(p), ['G5', 'FI', '', '', 'SP', 'IN'], 'misturadas: o ícone só nos VTs e no Rio');
+      assert.equal(await pilulas.locator('svg').count(), 2, 'um ícone nas duas praças que escolheram o ícone');
       const vts = await pilulas.evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label') ?? '').find((r) => r.startsWith('Praça VTs')));
       assert.match(vts, /^Praça VTs \(VT\)/, 'o nome e as letras no aria-label');
       const dica = await p.locator('.dock-pracas').evaluate((g) => [...g.querySelectorAll('[data-dica]')].map((e) => e.dataset.dica).find((d) => d.startsWith('Praça VTs')));
@@ -467,10 +468,10 @@ async function aDock(m) {
     // o topo da Dock na altura do topo das colunas
     const [topoDaDock, topoDaColuna] = await Promise.all([dock(p).boundingBox(), p.locator('.quadro-coluna').first().boundingBox()]);
     assert.ok(Math.abs(topoDaDock.y - topoDaColuna.y) <= 1, `o topo da Dock (${topoDaDock.y}) com o das colunas (${topoDaColuna.y})`);
-    // a contagem dos filtros fica na aberta; #560: cada praça com as letras do selo (VT, não o nome VTs; a Filmes, FI)
+    // a contagem dos filtros fica na aberta; #560: cada praça com as letras do selo (VT, não o nome VTs; os Filmes, no ícone)
     assert.equal(await dock(p).locator('[aria-label="Filtrar as produções"] .cfg-filtro b').count(), 3, 'a contagem dos filtros na aberta');
-    assert.deepEqual(await letrasDasPracas(p), ['G5', 'FI', 'VT', 'RJ', 'SP', 'IN']);
-    assert.equal(await dock(p).locator('.dock-pracas .cfg-filtro svg').count(), 0, 'com as letras, nenhum ícone');
+    assert.deepEqual(await letrasDasPracas(p), ['G5', '', 'VT', 'RJ', 'SP', 'IN']);
+    assert.equal(await dock(p).locator('.dock-pracas .cfg-filtro svg').count(), 1, 'de fábrica, só os Filmes no ícone');
     assert.equal(await dock(p).locator('.dock-praca', { has: p.locator('.dock-sigla', { hasText: /^VT$/ }) }).getAttribute('data-dica'), 'Praça VTs (VT)');
     if (tema === 'dark') {
       await capturar(p, 'dock-aberta-escuro');

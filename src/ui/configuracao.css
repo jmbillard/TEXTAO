@@ -217,10 +217,8 @@ button.cfg-nome-da-praca:focus-visible { outline: 2px solid var(--ultra); outlin
 .cfg-chips .key button { flex: none; }
 .cfg-editor-campo .cfg-chips input { height: 24px; width: 0; min-width: 32px; border: 0; border-radius: 0; background: none; padding: 0 2px; font: 600 12px var(--mono); }
 .cfg-editor-campo .cfg-chips input:focus { border: 0; }
-/* #560: a escolha da regra (o balão) e a das praças no filtro das Produções */
+/* #560: a escolha da regra (o balão); o filtro das Produções é do editor de cada praça */
 .cfg-escolha-da-regra .escolha-no-balao, .cfg-escolha-da-regra.escolha-no-balao { height: 32px; }
-.cfg-no-filtro { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 4px 2px; font: 500 12.5px var(--sans); color: var(--tinta2); }
-.cfg-no-filtro b { font-weight: 600; color: var(--tinta); }
 .cfg-icone-letras { font: 700 10px/1 var(--sans); letter-spacing: 0.02em; }
 .cfg-editor-campo.cfg-letras input[aria-invalid='true'] { border-color: var(--falta); }
 .cfg-letras-aviso { position: absolute; top: 100%; left: 0; margin-top: 2px; white-space: nowrap; font: 500 11px var(--sans); color: var(--falta); }
