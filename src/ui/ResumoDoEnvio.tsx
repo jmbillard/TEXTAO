@@ -1,5 +1,6 @@
 import { imagemDaPagina, type Previa } from '../dados/armazenamento';
 import { telaFinal, type FilmeNaSequencia } from '../filmes/sequencia';
+import { CARD_NAO_CRIADO } from '../filmes/criacaoDosCards';
 import { anotacao, soVeAPrevia } from './Filmes';
 import './resumoDoEnvio.css';
 
@@ -124,7 +125,9 @@ export function ResumoDoEnvio({
                       <span className="sf-estado">{rotulos.feito}</span>
                     )
                   ) : (
-                    <span className="sf-estado">não foi: {e.erro || 'erro sem motivo'}</span>
+                    <span className="sf-estado" title={e.erro}>
+                      {CARD_NAO_CRIADO}
+                    </span>
                   )}
                 </li>
               ))}

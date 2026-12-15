@@ -12,6 +12,7 @@ import {
 import { corDe } from '../dados/cores';
 import { podeSubir } from '../filmes/fileiras';
 import { EXPLICA_SEM_DATA, explicaONaoAchado, opcoesDaPergunta, sessaoDoCartao } from '../filmes/perguntas';
+import { CARD_NAO_CRIADO } from '../filmes/criacaoDosCards';
 import {
   atualizarSequencia,
   avancaDepoisDaResposta,
@@ -559,7 +560,9 @@ function CardDoFilme({
       {!s.saiu && pergunta === 'sem-titulo' && <p className="cc-explica">Toque em Corrigir para escrever o título.</p>}
       {!s.saiu && pergunta === 'sem-data' && <p className="cc-explica">{EXPLICA_SEM_DATA}</p>}
       {!s.saiu && !pergunta && f.envio?.estado === 'erro' && (
-        <p className="cc-explica">O card não foi criado: {f.envio.erro || 'erro sem motivo'}. Vai na próxima vez que criar os cards.</p>
+        <p className="cc-explica" title={f.envio.erro}>
+          {CARD_NAO_CRIADO}
+        </p>
       )}
       {opcoes.length > 0 && (
         <div className={`cc-opcoes ${pergunta}`} role="group" aria-label={nota ?? 'A pergunta'}>

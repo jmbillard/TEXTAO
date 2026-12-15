@@ -1,5 +1,5 @@
 import { imagemDaPagina } from '../dados/armazenamento';
-import type { CardNaCriacao, CriacaoDosCards as Criacao } from '../filmes/criacaoDosCards';
+import { CARD_NAO_CRIADO, type CardNaCriacao, type CriacaoDosCards as Criacao } from '../filmes/criacaoDosCards';
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
 import { CardDaTela } from './Producoes';
 import { Vagas } from './vagas';
@@ -31,7 +31,9 @@ const comoCard = (previaId: string, c: CardNaCriacao): CardDaProducao => ({
 function CardQueNasce({ previaId, c }: { previaId: string; c: CardNaCriacao }) {
   const nota =
     c.estado === 'erro' ? (
-      <span className="cdc-erro">não foi: {c.erro}</span>
+      <span className="cdc-erro" title={c.erro}>
+        {CARD_NAO_CRIADO}
+      </span>
     ) : c.semCard ? (
       <span className="cdc-nota">nada a produzir: não precisou de card</span>
     ) : null;
@@ -51,7 +53,7 @@ function CardQueNasce({ previaId, c }: { previaId: string; c: CardNaCriacao }) {
 
 /**
  * A criação dos cards da prévia: depois do "Criar N cards", a tela limpa, só com os cards que vão nascer (o esmaecido
- * espera; o criado chega inteiro; o que deu erro diz o motivo no próprio card) e a conta "Criando cards · 12 de 36" no
+ * espera; o criado chega inteiro; o que deu erro diz no próprio card que não nasceu, com o motivo no title) e a conta "Criando cards · 12 de 36" no
  * topo. No fim, o fecho (quantos criados e com erro) e a volta para a prévia. No celular, uma coluna.
  */
 export function CriacaoDosCards({ previaId, nome, criacao, voltar }: { previaId: string; nome: string; criacao: Criacao; voltar: () => void }) {

@@ -22,7 +22,7 @@ import {
 } from "../dados/armazenamento";
 import { corDe, iniciais, nomesCurtos, primeiroNome as primeiro } from "../dados/cores";
 import { estadoDaPagina } from "../filmes/andamento";
-import { criacaoDosCards, rodadasEmCurso } from "../filmes/criacaoDosCards";
+import { CARD_NAO_CRIADO, criacaoDosCards, rodadasEmCurso } from "../filmes/criacaoDosCards";
 import { ehSessaoDaTarde, montarFileiras, podeSubir, type ItemDaFileira } from "../filmes/fileiras";
 import { faixasDoVeu, fileirasDaPrevia, ladoDaPagina, posicaoNasFileiras, rolagemMinima, trechoDaFileira, type FileiraDaPrevia, type Lado } from "../filmes/fileiraDaVez";
 import { EXPLICA_SEM_DATA, explicaONaoAchado, opcoesDaPergunta, sessaoDoCartao } from "../filmes/perguntas";
@@ -1441,7 +1441,7 @@ function Balao({
   // o motivo do erro no envio (o filme vai de novo no próximo Enviar) ou o título que falta: nada para escolher
   const nota =
     filme.envio?.estado === "erro" && !c.pergunta
-      ? { titulo: "não foi", texto: filme.envio.erro ?? "" }
+      ? { titulo: "não foi", texto: CARD_NAO_CRIADO, detalhe: filme.envio.erro }
       : c.pergunta === "sem-titulo"
         ? { titulo: "sem título", texto: "clique no título para escrever" }
         : c.pergunta === "sem-data"
@@ -1477,7 +1477,7 @@ function Balao({
     return (
       <div className="balao-filme nota" role="dialog">
         <b>{nota.titulo}</b>
-        <p>{nota.texto}</p>
+        <p title={"detalhe" in nota ? nota.detalhe : undefined}>{nota.texto}</p>
       </div>
     );
   return (

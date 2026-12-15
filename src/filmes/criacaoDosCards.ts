@@ -37,6 +37,10 @@ interface FilmeDaRodada {
   f: FilmeLido;
 }
 
+/** O card que não nasceu, na tela: uma frase curta, sem o motivo técnico (que fica no title e no log do servidor). O
+    filme continua pronto e vai de novo no próximo Criar cards. */
+export const CARD_NAO_CRIADO = 'O card não foi criado. Vai de novo no próximo Criar cards.';
+
 /** As rodadas que ainda têm filme indo: a tela que abre (ou recarrega) no meio do Criar cards segue essas. */
 export const rodadasEmCurso = (paginas: readonly PaginaDaPrevia[]) => [
   ...new Set(paginas.flatMap((p) => p.filmes.flatMap((f) => (f.envio?.estado === 'enviando' && f.envio.rodada ? [f.envio.rodada] : [])))),

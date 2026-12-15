@@ -333,16 +333,17 @@ async function criarAosPoucos(p, trello) {
   trello.deixar(2);
   await ate('Criando cards · 5 de 8');
   const comErro = tela.locator('.cdc-card[data-estado="erro"]');
-  assert.match(await comErro.locator('.cdc-erro').textContent(), /^não foi: .*401/);
+  // a frase curta, sem o Trello; o motivo técnico só no title
+  assert.equal(await comErro.locator('.cdc-erro').textContent(), 'O card não foi criado. Vai de novo no próximo Criar cards.');
+  assert.match(await comErro.locator('.cdc-erro').evaluate((e) => e.getAttribute('data-dica') ?? e.getAttribute('title')), /401/);
   assert.equal(await comErro.locator('.prod-claquete-texto').textContent(), 'CAMPEOES (2023)');
   await capturarNasDuas(p, 'criacao-com-erro');
   trello.deixar(Infinity);
   await ate('7 cards criados · 1 com erro');
   assert.deepEqual(await estados(), ['criado', 'criado', 'criado', 'criado', 'erro', 'criado', 'criado', 'criado']);
   assert.equal(await tela.locator('a.cdc-abrir').first().getAttribute('href'), `https://trello.com/c/${trello.cards[0].id}`);
-  // o motivo do erro vem do servidor como ele é; fora dele, a tela não fala do Trello
-  const semOErro = await tela.evaluate((t) => [...t.querySelectorAll('.cdc-topo, .prod-card')].map((e) => e.textContent.replace(e.querySelector('.cdc-erro')?.textContent ?? '', '')).join(' '));
-  assert.doesNotMatch(semOErro, /trello/i, 'nenhuma menção ao Trello na criação');
+  // nem o erro fala do Trello: o motivo técnico fica no title
+  assert.doesNotMatch(await tela.locator('.cdc-topo, .cdc-cards').allTextContents().then((t) => t.join(' ')), /trello/i, 'nenhuma menção ao Trello na criação');
   await capturarNasDuas(p, 'criacao-fim');
   await tela.getByRole('button', { name: 'Voltar para a prévia' }).click();
   await p.locator('.previa .fileira.cima .cartao-filme').first().waitFor({ timeout: 30000 });

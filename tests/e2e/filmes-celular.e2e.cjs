@@ -891,7 +891,8 @@ async function enviarNoAndroid(p, trello) {
   // o resultado chega pela batida: dois criados e o erro com o motivo no card; o fecho e a volta
   await p.waitForFunction(() => document.querySelector('.cdc-conta')?.textContent === '2 cards criados · 1 com erro', null, { timeout: 30000 });
   assert.deepEqual(await estados(), ['criado', 'criado', 'erro']);
-  assert.match(await criacao.locator('.cdc-erro').textContent(), /^não foi: Trello respondeu 401 .*invalid token/);
+  assert.equal(await criacao.locator('.cdc-erro').textContent(), 'O card não foi criado. Vai de novo no próximo Criar cards.');
+  assert.match(await criacao.locator('.cdc-erro').evaluate((e) => e.getAttribute('data-dica') ?? e.getAttribute('title')), /401 .*invalid token/, 'o motivo técnico fica no title');
   assert.equal(await criacao.locator('a.cdc-abrir').first().getAttribute('href'), `https://trello.com/c/${trello.cards[0].id}`);
   await capturar(p, 'android-11-criacao-dos-cards');
   await criacao.getByRole('button', { name: 'Voltar para a prévia' }).tap();
@@ -902,14 +903,15 @@ async function enviarNoAndroid(p, trello) {
     ['FILME INEDITO FICTICIO', 'enviado'],
     ['FILME SEM POSTER FICTICIO', 'erro'],
   ]);
-  assert.match(await p.locator('.sf-envio li[data-estado="erro"] .sf-estado').textContent(), /^não foi: Trello respondeu 401 .*invalid token/);
+  assert.equal(await p.locator('.sf-envio li[data-estado="erro"] .sf-estado').textContent(), 'O card não foi criado. Vai de novo no próximo Criar cards.');
+  assert.match(await p.locator('.sf-envio li[data-estado="erro"] .sf-estado').evaluate((e) => e.getAttribute('data-dica') ?? e.getAttribute('title')), /401 .*invalid token/);
   assert.equal(await p.locator('.sf-envio li[data-estado="enviado"] a').first().getAttribute('href'), `https://trello.com/c/${trello.cards[0].id}`);
   assert.deepEqual([depois.conta, depois.trello, depois.pendencias], ['1 pronto · 1 com pergunta', '2 já criados', ['RIVAIS']]);
   assert.equal((await botaoEnviar(p).innerText()).trim(), 'Criar 1 card');
   await semRolagemDeLado(p, 'Android, o resultado do envio');
   await capturar(p, 'android-11-resultado-do-envio');
   // o motivo também no card do filme
-  assert.match(await cardNa(p, 3).locator('.cc-explica').textContent(), /^O card não foi criado: Trello respondeu 401 .*Vai na próxima vez que criar os cards\.$/);
+  assert.equal(await cardNa(p, 3).locator('.cc-explica').textContent(), 'O card não foi criado. Vai de novo no próximo Criar cards.');
 
   // o próximo Enviar leva só o que deu erro; o Rivais continua com a pergunta
   await botaoEnviar(p).tap();
