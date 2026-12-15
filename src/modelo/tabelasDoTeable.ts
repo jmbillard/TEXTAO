@@ -45,6 +45,8 @@ export const TABELAS_DO_TEABLE: readonly TabelaDoPROMeiro[] = [
   { nome: 'KEY_editores', titulo: 'Keys dos editores', variavel: 'TEABLE_KEY_EDITORES', api: ['key', 'editor'], pg: [] },
   // configuracao-pessoas.mjs (#77): quem entrou e quem saiu do quadro, cadastrar como designer e marcar inativo
   { nome: 'designers', titulo: 'Designers', variavel: '', api: ['designer', 'status', 'email', 'designer_ID'], pg: [] },
+  // projetos-recentes.mjs: o login da máquina ou a sigla → o designer, para o nome nos projetos recentes do Padeiro
+  { nome: 'KEY_designers', titulo: 'Keys dos designers', variavel: '', api: [], pg: ['key', 'designer'], opcional: true },
   {
     nome: 'ARTE_producao',
     titulo: 'Produção da arte',
@@ -84,8 +86,9 @@ export const TABELAS_DO_TEABLE: readonly TabelaDoPROMeiro[] = [
     titulo: 'Projetos do Padeiro',
     variavel: '',
     api: ['aep', 'atracao', 'tipo', 'pasta', 'output', 'filme_ano', 'designer_login', 'designer_sigla', 'momento', 'card_ID', 'versao', 'data'],
-    // caminhos-da-arte.mjs (#202): a pasta de saída e o projeto de cada Produção, pelo card
-    pg: ['card_ID', 'aep', 'output', 'data'],
+    // caminhos-da-arte.mjs (#202): a pasta de saída e o projeto de cada Produção, pelo card; projetos-recentes.mjs: os
+    // projetos recentes d'O PROJETISTA (quem e quando)
+    pg: ['card_ID', 'aep', 'output', 'data', 'designer_login', 'designer_sigla', 'momento'],
   },
   {
     nome: 'exibicoes',
