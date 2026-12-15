@@ -152,7 +152,7 @@ export function EntradaDoCelular({ abrir, avisar }: { abrir: (id: string) => voi
 
 /**
  * A ficha de uma prévia. Lida (ou com erro), ela mostra o andamento: as páginas lidas, os prontos, os com pergunta,
- * os que estão no Trello e quando some a toda enviada. Enquanto sobe ou é lida, mostra cada página no estado dela.
+ * os cards já criados e quando some a toda enviada. Enquanto sobe ou é lida, mostra cada página no estado dela.
  */
 function FichaDaPrevia({
   previa: p,
@@ -234,7 +234,7 @@ function FichaDaPrevia({
             </span>
           )}
           {a.pergunta > 0 && <span className="pede">{a.pergunta} com pergunta</span>}
-          {a.trello > 0 && <span>{a.trello} no Trello</span>}
+          {a.cards > 0 && <span>{a.cards === 1 ? '1 card criado' : `${a.cards} cards criados`}</span>}
         </span>
       )}
       {typeof p.diasParaApagar === 'number' && <span className="some">toda enviada, some {quandoSome(p.diasParaApagar)}</span>}

@@ -83,7 +83,7 @@ export function ResumoDoEnvio({
           {prontos(fim.prontos)} · {fim.pergunta} com pergunta
         </h2>
         <p className="sf-nascem">{rotulos.nascem(fim.nascem)}</p>
-        <p className="sf-trello">{rotulos.feitos(fim.trello)}</p>
+        <p className="sf-trello">{rotulos.feitos(fim.feitos)}</p>
         {fim.pendencias.length > 0 && (
           <>
             <h3 className="sf-sub">Ficam de fora</h3>
