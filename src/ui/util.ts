@@ -167,6 +167,9 @@ export const TELA_DEITADA = '(min-width: 601px) and (max-height: 500px)';
 /** #459: a largura do tablet (e a janela estreita do computador): de 601 a 1100px, o mesmo corte do card em
     cardAberto.css e conversaDoCard.css. A Conversa do card é a gaveta, como a linha do tempo. */
 export const TELA_DE_TABLET = '(min-width: 601px) and (max-width: 1100px)';
+/** A folha de escrita larga o bastante para a decupagem ao lado (a C do protótipo do editor, #460): de 1000px para cima,
+    o mesmo corte do decupagemAoLado.css. */
+export const TELA_DA_DECUPAGEM_AO_LADO = '(min-width: 1000px)';
 /** A tela é de celular agora? O tour e o "Tour desta tela" leem uma vez, na entrada: girar o aparelho ou estreitar a
     janela depois não muda o que já foi decidido. A agenda acompanha a largura (useTelaDeCelular, em faixa.ts). */
 export const ehCelular = () => typeof window !== 'undefined' && !!window.matchMedia?.(TELA_DE_CELULAR).matches;

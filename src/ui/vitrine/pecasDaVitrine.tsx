@@ -1,4 +1,5 @@
-import { useState, type ComponentProps, type ReactNode } from 'react';
+import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { DivisorDaDecupagem } from '../DecupagemAoLado';
 import { useTelaDeCelular } from '../faixa';
 import type { ItemDoTempoComAcoes } from '../LinhaDoTempoDoCard';
 import type { PessoaDoCard } from '../pecasDoCard';
@@ -252,6 +253,25 @@ const pessoaDe = (nome: string): PessoaDoCard => [ANA, BETO, CLARA].find((p) => 
 /** O `TopoDaAgenda` com o arranjo da largura da tela, como na Agenda: o CSS do celular espera o arranjo do celular. */
 function TopoNaLargura(props: Omit<ComponentProps<typeof TopoDaAgenda>, 'celular'>) {
   return <TopoDaAgenda {...props} celular={useTelaDeCelular()} />;
+}
+
+/** O divisor da decupagem entre duas colunas de mentira, na grade da folha de escrita (arrasta de verdade; a posição
+    fica no navegador, como no editor). Em 80%: os mínimos das duas colunas (440 e 300 px) não cabem na largura da peça. */
+function DivisorNaVitrine() {
+  const grade = useRef<HTMLElement>(null);
+  return (
+    <div className="pagina-escrita com-decupagem" style={{ zoom: 0.8 }}>
+      <main className="escrita" ref={grade} style={{ padding: 0, maxWidth: 'none' }}>
+        <article className="folha-escrita" style={{ minHeight: 200, padding: 24, animation: 'none' }}>
+          <p style={{ margin: 0 }}>A folha</p>
+        </article>
+        <DivisorDaDecupagem grade={grade} />
+        <aside className="escrita-lado" style={{ height: 200, minHeight: 0, position: 'relative', top: 0 }}>
+          <section className="cartao decupagem-ao-lado" style={{ padding: 16 }}>A lista</section>
+        </aside>
+      </main>
+    </div>
+  );
 }
 
 function ComAlternar({ children }: { children: (aberto: boolean, alternar: () => void) => ReactNode }) {
@@ -1353,6 +1373,10 @@ export const VITRINE: Record<string, NaVitrine> = {
   BasesDaEdicao: { grupo: 'card', sem: SERVIDOR('as bases da edição da praça') },
   SeletorDoOriginal: { grupo: 'card', sem: 'Precisa do arquivo original do roteiro (o .docx ou o .pdf).' },
   BlocosDaDecupagem: { grupo: 'card', sem: 'Precisa do texto de um roteiro de verdade, decupado.' },
+  DivisorDaDecupagem: {
+    grupo: 'comportamento',
+    variacoes: [v('entre a folha e a lista', () => <DivisorNaVitrine />, { largo: true })],
+  },
   TituloDoCard: { grupo: 'card', sem: SERVIDOR('o apelido da claquete (e grava o novo)') },
   SeloDaVersao: {
     grupo: 'card',
