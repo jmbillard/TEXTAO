@@ -73,10 +73,10 @@ const exibicao = (id, filmeId, n, s, o = {}) => ({ __id: id, filme: { id: filmeI
 const EXIBICOES = [
   exibicao('recEx01', 'recFarolFic1', 0, 'Sessão da Tarde', { card: 'cardFicFarol1', link: 'https://trello.com/c/cardFicFarol1' }),
   exibicao('recEx02', 'recFarolFic1', 6, 'Corujão', { hora: '01:40' }),
-  exibicao('recEx03', 'recGeloFic01', 0, 'Tela Quente', { inedito: true, hora: '22:30' }),
+  exibicao('recEx03', 'recGeloFic01', 0, 'Tela Quente', { inedito: true, hora: '22:30', card: 'cardFicGelo01' }),
   exibicao('recEx04', 'recNoiteFic1', 1, 'Corujão', { hora: '02:10' }),
   exibicao('recEx05', 'recVidroFic1', 2, 'Temperatura Máxima'),
-  exibicao('recEx06', 'recPonteFic1', 2, 'Sessão da Tarde', { inedito: true }),
+  exibicao('recEx06', 'recPonteFic1', 2, 'Sessão da Tarde', { inedito: true, card: 'cardFicPonte1' }),
   exibicao('recEx07', 'recSalaFic01', 3, 'Supercine'),
   exibicao('recEx08', 'recGeloFic01', 4, 'Sessão da Tarde'),
   exibicao('recEx09', 'recSalaFic01', -1, 'Corujão'),
@@ -191,7 +191,7 @@ async function semRolagemDeLado(p, onde) {
   assert.ok(conteudo <= largura, `${onde}: a página rola para o lado (${conteudo} > ${largura})`);
 }
 
-/** O resumo da agenda por sessão (#314): "N exibições · M inéditas daqui em diante", com o espaço, e dentro da tela (a
+/** O resumo da agenda por sessão (#314): "N exibições · M inéditas · K sem card daqui em diante", com o espaço, e dentro da tela (a
     linha quebra na caixa, nada passa da borda nem fica cortado). */
 async function resumoDentroDaTela(p, onde, tela) {
   const r = await p.evaluate(() => {
@@ -204,7 +204,7 @@ async function resumoDentroDaTela(p, onde, tela) {
     const i = daqui.textContent.indexOf('d');
     d.setStart(daqui, i);
     d.setEnd(daqui, i + 1);
-    const antes = [...conta.querySelectorAll('.ct-item, .ct-entregues')].map((e) => e.getBoundingClientRect()).filter((b) => b.width > 0).at(-1);
+    const antes = [...conta.querySelectorAll('.ct-item, .ct-entregues, .ct-sem-card')].map((e) => e.getBoundingClientRect()).filter((b) => b.width > 0).at(-1);
     const rd = d.getBoundingClientRect();
     return {
       texto: conta.textContent.replace(/\s+/g, ' ').trim(),
@@ -214,7 +214,7 @@ async function resumoDentroDaTela(p, onde, tela) {
       janela: innerWidth,
     };
   });
-  assert.match(r.texto, /^\d+ exibiç(ão|ões) · \d+ inédita(s)? daqui em diante$/, `${onde}: o texto do resumo ("${r.texto}")`);
+  assert.match(r.texto, /^\d+ exibiç(ão|ões) · \d+ inédita(s)?( · \d+ sem card)? daqui em diante$/, `${onde}: o texto do resumo ("${r.texto}")`);
   assert.ok(r.espaco === null || r.espaco >= 2, `${onde}: falta o espaço antes do "daqui em diante" (${r.espaco} px)`);
   // o celular afasta a página quando algo passa da tela: a janela fica mais larga que a tela
   assert.ok(r.janela <= tela, `${onde}: a página ficou mais larga que a tela (${r.janela} > ${tela})`);
@@ -306,7 +306,26 @@ async function noComputador(navegador, s, video) {
   assert.equal(await colunas.nth(1).locator('.poster-filme.hoje').count(), 2, 'o que passa hoje, em destaque');
   // o topo da agenda: o período e o resumo que contam, sem o "voltar para hoje" na semana de agora
   assert.match(await p.locator('.agenda-filmes .semana-nav b').textContent(), /\d+.*–.*\d+/);
-  assert.match(await p.locator('.agenda-filmes .secao-trello-conta').textContent(), /8 exibições · 2 inéditas/);
+  assert.match(await p.locator('.agenda-filmes .secao-trello-conta').textContent(), /8 exibições · 2 inéditas · 4 sem card/);
+  // o estado do card de cada exibição, na bolinha com o nome no title; o sem card que ainda vai passar, na falta
+  const estadoDoCard = (titulo, n = 0) => p.locator('.filmes-dias .poster-filme', { hasText: titulo }).nth(n).locator('.poster-filme-card');
+  assert.deepEqual(
+    await Promise.all(['Viagem ao Farol', 'Corrida no Gelo', 'Becky Bloom', 'Noite Antiga', 'A Sala Escura'].map((t) => estadoDoCard(t).evaluate((b) => [b.dataset.estado, b.getAttribute('data-dica') ?? b.getAttribute('title'), b.getAttribute('aria-label')]))),
+    [
+      ['produzindo', 'Produzindo', 'Produzindo'],
+      ['entregue', 'Entregue', 'Entregue'],
+      ['entrada', 'Entrada', 'Entrada'],
+      ['falta', 'Sem card', 'Sem card'],
+      ['sem-card', 'Sem card', 'Sem card'],
+    ],
+    'a bolinha do estado do card, com o nome na Dica: a etapa da Produção; sem card, a falta (a que já passou, não)',
+  );
+  assert.equal(await p.locator('.filmes-dias .poster-filme[data-card=falta]').count(), 4, 'os sem card que ainda vão passar');
+  assert.notEqual(
+    await p.locator('.filmes-dias .poster-filme[data-card=falta] .poster-filme-linha').first().evaluate((l) => getComputedStyle(l).color),
+    await p.locator('.filmes-dias .poster-filme[data-card=produzindo] .poster-filme-linha').first().evaluate((l) => getComputedStyle(l).color),
+    'a linha do sem card na cor da falta',
+  );
   assert.equal(await p.locator('.agenda-filmes .voltar-hoje').count(), 0);
   // o Vidro (pôster do Teable que não vem) e a Noite (sem pôster): a capa com o título, nunca a imagem quebrada
   await p.waitForTimeout(1500);
@@ -468,6 +487,10 @@ async function noComputador(navegador, s, video) {
   // #304: sem a colagem do lambe (o tema do papel e do muro saiu): por sessão, os pôsteres também chegam parados, do
   // mesmo tamanho e alinhados pelo topo em cada faixa
   assert.deepEqual(await pôsteresQueSeMexem(p, '.filmes-sessoes'), [], 'nenhum pôster se move na entrada (por sessão)');
+  // por sessão, a mesma bolinha do estado do card e o resumo dos sem card daqui em diante
+  await p.waitForFunction(() => /· 5 sem card daqui em diante/.test(document.querySelector('.agenda-filmes .secao-trello-conta').textContent), null, { timeout: 3000 });
+  assert.equal(await p.locator('.filmes-sessoes .poster-filme', { hasText: 'Viagem ao Farol' }).first().locator('.poster-filme-card').getAttribute('aria-label'), 'Produzindo');
+  assert.equal(await p.locator('.filmes-sessoes .poster-filme[data-card=falta]').count(), 5);
   assert.deepEqual(await cardsDoMesmoTamanho(p, '.faixa-sessao ul'), { alturas: 1, topos: [] }, 'por sessão: os cards do mesmo tamanho, alinhados pelo topo');
   await tituloEmDuasLinhas(p, 'por sessão');
   // por sessão (#264): sem a parede; a sessão é o título na serifa do app, sem sombra; a data vai na linha embaixo do
@@ -1082,9 +1105,11 @@ async function osCaminhosDoFilme(navegador, s) {
   const agora = new Date().toISOString();
   for (const [rec, cor] of Object.entries(POSTERES))
     s.db.prepare("INSERT INTO anexos (id, tipo, chave, nome, mime, dados, origem, em, conferido_em) VALUES (?, 'poster', ?, ?, 'image/png', ?, 'previa', ?, ?)").run(`poster-${rec}`, rec, `${rec}.png`, png(200, 300, cor), agora, agora);
-  s.db
-    .prepare("INSERT INTO producoes (id, claquete, etapa, designers, card_id, entrada_em, arquivada, criada_em, atualizada_em) VALUES ('prod-farol', 'FILME VIAGEM AO FAROL', 'produzindo', ?, 'cardFicFarol1', ?, 0, ?, ?)")
-    .run(JSON.stringify(['Rita Campos']), agora, agora, agora);
+  // o estado do card na agenda: o Farol em Produzindo, o Gelo entregue, o Becky Bloom na Entrada; os outros sem card
+  const producao = s.db.prepare('INSERT INTO producoes (id, claquete, etapa, designers, card_id, entrada_em, arquivada, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)');
+  producao.run('prod-farol', 'FILME VIAGEM AO FAROL', 'produzindo', JSON.stringify(['Rita Campos']), 'cardFicFarol1', agora, agora, agora);
+  producao.run('prod-gelo', 'FILME CORRIDA NO GELO', 'entregue', JSON.stringify(['Rita Campos']), 'cardFicGelo01', agora, agora, agora);
+  producao.run('prod-ponte', 'FILME OS DELIRIOS DE CONSUMO DE BECKY BLOOM', 'entrada', '[]', 'cardFicPonte1', agora, agora, agora);
   const navegador = await chromium.launch();
   try {
     // SO=gesto roda só o gesto de lado que passa a semana (#230)

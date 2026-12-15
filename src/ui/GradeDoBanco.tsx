@@ -66,8 +66,9 @@ export function GradeDoBanco<T>({ grupos, idDoGrupo, chave, item, contar, dado =
 
 /** Um item do banco: a capa é o botão que abre a ficha (o card aberto cresce dela); o clique no resto também abre.
     Embaixo, o nome (até duas linhas, inteiro no `title`) e a linha, sempre ocupando o lugar dela: todos da mesma
-    altura. `classe` e `dados` levam o estado de quem usa (o "hoje" e o "passou" do pôster na agenda de filmes). */
-export function ItemDoBanco({ capa, nome, linha, rotulo, abrir, classe = '', classeDaLinha = '', dados }: { capa: ReactNode; nome: string; linha?: string; rotulo: string; abrir: (origem: HTMLElement) => void; classe?: string; classeDaLinha?: string; dados?: Record<string, string | undefined> }) {
+    altura. `classe` e `dados` levam o estado de quem usa (o "hoje" e o "passou" do pôster na agenda de filmes); `marca`
+    vai na frente da linha (a bolinha do estado do card, na agenda de filmes). */
+export function ItemDoBanco({ capa, nome, linha, marca, rotulo, abrir, classe = '', classeDaLinha = '', dados }: { capa: ReactNode; nome: string; linha?: string; marca?: ReactNode; rotulo: string; abrir: (origem: HTMLElement) => void; classe?: string; classeDaLinha?: string; dados?: Record<string, string | undefined> }) {
   const botao = useRef<HTMLButtonElement>(null);
   return (
     <div className={`poster-filme${classe ? ` ${classe}` : ''}`} {...dados} onClick={(e: MouseEvent) => !(e.target as HTMLElement).closest('button') && botao.current?.click()}>
@@ -77,7 +78,10 @@ export function ItemDoBanco({ capa, nome, linha, rotulo, abrir, classe = '', cla
       <span className="poster-filme-titulo" title={nome}>
         {nome}
       </span>
-      <span className={`poster-filme-linha${classeDaLinha ? ` ${classeDaLinha}` : ''}`}>{linha || ' '}</span>
+      <span className={`poster-filme-linha${classeDaLinha ? ` ${classeDaLinha}` : ''}`}>
+        {marca}
+        {linha || ' '}
+      </span>
     </div>
   );
 }
