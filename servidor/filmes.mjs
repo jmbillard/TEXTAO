@@ -44,6 +44,13 @@ export function mesmoTitulo(texto, titulo) {
   return distancia(x, y) <= Math.floor(Math.max(x.length, y.length) * 0.12);
 }
 
+/** A largura do título na linha: a linha inteira, ou, na legenda grudada na do vizinho ("JURASSIC WORLD: DOMÍNIO
+    SHAZAM! FÚRIA DOS DEUSES"), só o começo dela, na proporção das letras do título. */
+function trechoDoTitulo(linha, titulo) {
+  const [a, b] = [compacto(linha.str), compacto(titulo)];
+  return a.length > b.length && a.startsWith(b) ? (linha.width * b.length) / a.length : linha.width;
+}
+
 /**
  * Cada filme vai para o pôster logo acima do seu título. O que não achou o título (a legenda grudada na do vizinho ou
  * partida em duas linhas) vai para o pôster sem filme da coluna dele: a data no alto da coluna é a do filme e, entre
@@ -53,14 +60,16 @@ export function ligarPosteres(filmes, posteres, textos) {
   const peloTitulo = filmes.map((f) => {
     if (compacto(f.titulo).length < 2) return null;
     let melhor = null;
-    for (const linha of textos.filter((l) => mesmoTitulo(l.str, f.titulo)))
+    for (const linha of textos.filter((l) => mesmoTitulo(l.str, f.titulo))) {
+      const largura = trechoDoTitulo(linha, f.titulo);
       posteres.forEach(({ caixa: { x, y, width, height } }, i) => {
-        const sobra = Math.min(x + width, linha.x + linha.width) - Math.max(x, linha.x);
+        const sobra = Math.min(x + width, linha.x + largura) - Math.max(x, linha.x);
         const vao = linha.top - (y + height);
         if (sobra <= 0 || vao < -height * 0.15 || vao > height * 0.6) return;
         const nota = vao - sobra * 0.01;
         if (!melhor || nota < melhor.nota) melhor = { i, nota };
       });
+    }
     return melhor ? melhor.i : null;
   });
   const usados = new Set();
