@@ -2969,6 +2969,8 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 
 .previa { max-width: var(--largura-quadro); margin: 0 auto; padding: 18px 28px 60px; }
 .previa-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 32px; margin-bottom: 14px; }
+/* no tablet, o vão menor deixa o "Criar cards" na linha do resto, sem cair sozinho na de baixo (F8) */
+@media (max-width: 1023px) { .previa-cab { column-gap: 16px; } }
 /* o nome da prévia na serifa dos títulos (#264: a mono fica para claquete, caminho e código) */
 .previa-cab h1 { font: 400 30px/1.15 var(--serifa); letter-spacing: -0.01em; margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .previa-paginas { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; min-width: 0; }
@@ -2990,7 +2992,8 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .fileira.baixo { height: 70px; margin-top: 10px; }
 .fileira.esperando { border-radius: 12px; background: repeating-linear-gradient(90deg, var(--neutro) 0 15.8%, transparent 15.8% 16.6%); opacity: 0.6; }
 /* uma fileira por vez: os cards da outra fileira esmaecem e o véu cobre a fileira de pôsteres dela, de ponta a ponta */
-.previa-pagina .cartao-filme { transition: border-color var(--rapido) var(--suave), opacity var(--medio) var(--suave); }
+/* trocar a disposição (o filme que entra, sai ou volta) desliza os vizinhos e muda a largura de todos juntos (F11) */
+.previa-pagina .cartao-filme { transition: border-color var(--rapido) var(--suave), opacity var(--medio) var(--suave), left var(--medio) var(--suave), width var(--medio) var(--suave); }
 .previa-pagina[data-vez="cima"] .fileira.baixo .cartao-filme, .previa-pagina[data-vez="baixo"] .fileira.cima .cartao-filme { opacity: 0.38; }
 .veu-da-fileira { position: absolute; left: 0; right: 0; z-index: 3; background: var(--papel); opacity: 0; pointer-events: none; transition: opacity var(--medio) var(--suave); }
 .previa-pagina[data-vez="cima"] .veu-da-fileira[data-fileira="baixo"], .previa-pagina[data-vez="baixo"] .veu-da-fileira[data-fileira="cima"] { opacity: 0.74; }
@@ -3003,6 +3006,8 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .barra-da-fileira-rotulo { width: 220px; flex: none; display: grid; justify-items: center; font: 600 13.5px/1.2 var(--sans); white-space: nowrap; }
 .barra-da-fileira-rotulo small { font: 500 11px var(--mono); color: var(--tinta2); font-variant-numeric: tabular-nums; }
 @media (max-width: 600px) { .barra-da-fileira-rotulo { width: 150px; } .barra-da-fileira .seta { width: 88px; } }
+/* a caixinha do desfazer fica acima da barra, sem cobrir os botões dela (F4) */
+.desfazer.acima-da-barra { bottom: 72px; }
 /* cada card é uma ficha de papel, como as da fila; o que pede atenção ganha a borda quente e a anotação à mão logo
    abaixo do título. No mouse só muda a cor da borda. */
 .cartao-filme { container: cartao-filme / inline-size; position: absolute; top: 0; bottom: 0; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 9px; background: var(--papel); border: 1px solid color-mix(in srgb, var(--tinta) 13%, var(--regua)); border-radius: 12px; box-shadow: var(--sombra-leve); transition: border-color var(--rapido) var(--suave); }
@@ -3044,22 +3049,30 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
    ano e do inédito caber nas duas que sobram */
 @container cartao-filme (max-width: 139px) {
   .cartao-filme:not(.baixo) .cf-titulo { -webkit-line-clamp: 1; overflow-wrap: normal; }
+  /* a sessão longa ("CAMPEÕES DE BILHETERIA (LOCAL)") em duas linhas no máximo: a data e o inédito não saem do card */
+  .cartao-filme:not(.baixo) .cf-sessao { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
   .cartao-filme:not(.baixo) > .cf-poster { width: 20px; height: 30px; }
   .cartao-filme:not(.baixo) .cf-sessao { min-height: 30px; padding-left: 26px; }
   /* quem mexe no card fica no grifo do título, na cor da pessoa: a rubrica não cabe */
   .cartao-filme:not(.baixo) .cf-corpo .rubrica { display: none; }
 }
+/* o estreitíssimo com a anotação: o ano não desce para a linha da data (fica na ficha), e a data não sai do card */
+@container cartao-filme (max-width: 99px) {
+  .cartao-filme.atencao:not(.baixo):has(.cf-nota) .cf-linha .cf-ano { display: none; }
+}
 /* o cartão de baixo estreito (a Sessão da Tarde com três ou mais filmes): o pôster em miniatura no canto e o texto ao
    lado dele (V15) */
 @container cartao-filme (max-width: 119px) {
-  .cartao-filme.baixo > .cf-poster { position: absolute; top: 9px; left: 9px; width: 20px; height: 30px; border-radius: 3px; }
+  .fileira .cartao-filme.baixo > .cf-poster { position: absolute; top: 9px; left: 9px; width: 20px; height: 30px; border-radius: 3px; }
   .cartao-filme.baixo > .cf-corpo { grid-column: 1 / -1; padding-left: 26px; }
   .cartao-filme.baixo .cf-nota { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
-/* o de baixo estreitíssimo (a janela estreita, com muitos filmes na Sessão da Tarde): o pôster fica só na página */
+/* o de baixo estreitíssimo (a janela estreita, com muitos filmes na Sessão da Tarde): a miniatura na altura de uma
+   linha, no começo da primeira linha do título, e o resto na largura toda (R6) */
 @container cartao-filme (max-width: 89px) {
-  .cartao-filme.baixo > .cf-poster { display: none; }
+  .fileira .cartao-filme.baixo > .cf-poster { top: 7px; left: 8px; width: 11px; height: 16px; border-radius: 2px; }
   .cartao-filme.baixo > .cf-corpo { padding-left: 0; }
+  .cartao-filme.baixo .cf-titulo { text-indent: 15px; }
 }
 .cartao-filme.baixo .cf-linha { gap: 0 4px; font-size: 11.5px; line-height: 1.2; }
 .cartao-filme .cf-inedito { font-size: 10px; font-weight: 700; color: var(--ultra-tinta); letter-spacing: 0.05em; }
