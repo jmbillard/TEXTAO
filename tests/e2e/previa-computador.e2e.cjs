@@ -126,6 +126,9 @@ async function conferirOCartao(p, largura) {
           const e = el.getBoundingClientRect();
           if (e.top < corpo.top - 1 || e.bottom > corpo.bottom + 1 || e.right > corpo.right + 1) problemas.push(`"${el.textContent}" cortado em ${nome}`);
         }
+        // o inédito não fica embaixo do lápis (F5)
+        const [inedito, lapis] = [card.querySelector('.cf-inedito'), card.querySelector('.cf-corrigir')].map((x) => x?.getBoundingClientRect());
+        if (inedito && lapis && inedito.right > lapis.left && inedito.bottom > lapis.top) problemas.push(`o lápis cobre o inédito em ${nome}`);
         const texto = card.querySelector('.cf-grifo')?.firstChild;
         if (texto?.nodeType === 3)
           for (const m of texto.textContent.matchAll(/\S+/g)) {
@@ -136,6 +139,9 @@ async function conferirOCartao(p, largura) {
             if (linhas.size > 1) problemas.push(`"${m[0]}" quebra no meio em ${nome}`);
           }
       }
+      // todo card mostra a miniatura do pôster, também o de baixo estreito (R6)
+      const mini = card.querySelector('.cf-poster')?.getBoundingClientRect();
+      if (!mini?.width || !mini.height) problemas.push(`o cartão ${nome} está sem a miniatura`);
     }
     return problemas;
   });
@@ -169,17 +175,27 @@ async function fileiraPorFileira(p) {
       const f = document.querySelector(`.fileira.${l}`).getBoundingClientRect();
       const barra = document.querySelector('.barra-da-fileira').getBoundingClientRect();
       const outra = document.querySelector(`.fileira.${l === 'cima' ? 'baixo' : 'cima'}`);
-      return { topo: f.top, pe: f.bottom, barra: barra.top, outraInerte: outra ? outra.inert : true };
+      // a faixa da fileira na página vai até o véu da outra (R12): ele começa (ou acaba) à vista
+      const veu = document.querySelector(`.veu-da-fileira[data-fileira="${l === 'cima' ? 'baixo' : 'cima'}"]`)?.getBoundingClientRect();
+      const faixa = veu ? (l === 'cima' ? veu.top : veu.bottom) : null;
+      return { topo: f.top, pe: f.bottom, barra: barra.top, faixa, outraInerte: outra ? outra.inert : true };
     }, lado);
     assert.ok(r.topo >= 0 && r.pe <= r.barra, `a fileira ${lado} à vista acima da barra: ${JSON.stringify(r)}`);
+    assert.ok(r.faixa === null || (r.faixa >= 0 && r.faixa <= r.barra), `a faixa da fileira ${lado} à vista: ${JSON.stringify(r)}`);
     assert.ok(r.outraInerte, 'a outra fileira não responde');
     if ((await botao.textContent()).includes('Resumo')) break;
     await p.mouse.click(ponto.x, ponto.y);
   }
   assert.deepEqual(vistos, ['Página 1 · em cimafileira 1/3', 'Página 1 · embaixofileira 2/3', 'Página 2 · em cimafileira 3/3']);
   await capturar(p, 'fileira-ultima');
+  // R7: com a página rolada até o pé, o resumo abre à vista (a página sobe até o "Criar cards")
+  await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await p.waitForTimeout(300);
   await p.mouse.click(ponto.x, ponto.y);
   await p.locator('.balao-do-envio').waitFor();
+  await p.waitForTimeout(400);
+  const resumo = await p.locator('.balao-do-envio').boundingBox();
+  assert.ok(resumo.y >= 0 && resumo.y + resumo.height <= 900, `o resumo abre à vista: ${JSON.stringify(resumo)}`);
   await p.keyboard.press('Escape');
   await p.locator('.balao-do-envio').waitFor({ state: 'detached' });
   // de volta à primeira página, pela bolinha dela
@@ -205,6 +221,8 @@ async function fichaDoFilme(p, trello) {
   assert.equal(await semData.locator(DATA).textContent(), '06/01');
   await p.keyboard.press('Escape');
   await fichaAberta.waitFor({ state: 'detached' });
+  // F12: fechada pelo Esc, o foco volta ao lápis do cartão
+  assert.equal(await p.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Corrigir TARDE SEM DATA');
   await fileiraAnterior(p);
   // V3: tirar da página, pelo lápis do cartão; o desfazer o põe de volta, e tirado de novo ele não ganha card
   const titanicDeNovo = () => p.locator('.fileira.cima .cartao-filme', { hasText: 'TITANIC' });
@@ -212,9 +230,19 @@ async function fichaDoFilme(p, trello) {
     await titanicDeNovo().hover();
     await titanicDeNovo().getByRole('button', { name: 'Corrigir TITANIC' }).click();
     await capturar(p, 'ficha-ao-lado');
+    // R12: a ficha não cobre o cartão nem o pôster do filme
+    const cobertos = await p.evaluate(() => {
+      const b = document.querySelector('.balao-da-ficha').getBoundingClientRect();
+      const cobre = (e) => { const r = e.getBoundingClientRect(); return r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top; };
+      return [...document.querySelectorAll('.cartao-filme.aberto, .caixa-poster.destaque')].filter(cobre).map((e) => e.className);
+    });
+    assert.deepEqual(cobertos, [], 'a ficha ao lado do filme');
     await fichaAberta.getByRole('button', { name: 'Tirar da página' }).click();
     await titanicDeNovo().waitFor({ state: 'detached', timeout: 10000 });
     await p.locator('.desfazer', { hasText: 'TITANIC saiu da página' }).waitFor();
+    // F4: a caixinha do desfazer fica acima da barra da fileira, sem cobrir os botões
+    const [aviso, barra] = await Promise.all([p.locator('.desfazer').boundingBox(), p.locator('.barra-da-fileira').boundingBox()]);
+    assert.ok(aviso.y + aviso.height <= barra.y, `o desfazer acima da barra: ${JSON.stringify({ aviso, barra })}`);
   };
   await tirarOTitanic();
   await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
@@ -367,7 +395,7 @@ async function principal() {
     assert.equal(await p.evaluate(() => window.__trocas), 2, 'a troca de página anima');
 
     // V6: nada vaza, sem rolagem de lado, sem palavra partida
-    for (const largura of [1440, 1280, 1024]) {
+    for (const largura of [1440, 1280, 1024, 820]) {
       await p.setViewportSize({ width: largura, height: 900 });
       await capturar(p, `previa-${largura}`);
       await conferirOCartao(p, largura);

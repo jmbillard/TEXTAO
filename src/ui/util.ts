@@ -134,6 +134,21 @@ export const ATALHO_DAS_ARTES = ehMac ? '⌃⌥A' : 'Ctrl+Alt+A';
 /** A pessoa pediu ao sistema para reduzir o movimento: as animações viram só a troca. */
 export const semMovimento = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** Chama `fazer` quando a rolagem suave da janela termina (o `scrollend`; no navegador sem ele, depois do tempo de uma
+    rolagem). Sem movimento, na hora. */
+export function depoisDeRolar(fazer: () => void) {
+  if (semMovimento()) return fazer();
+  let feito = false;
+  const uma = () => {
+    if (feito) return;
+    feito = true;
+    window.removeEventListener('scrollend', uma);
+    fazer();
+  };
+  window.addEventListener('scrollend', uma);
+  setTimeout(uma, 700);
+}
+
 /** A troca de exibição numa transição da página (#193, #231): o que sai esmaece e o que entra chega no lugar, sem pulo
     seco. A mudança vai de uma vez (`flushSync`), para a transição fotografar o depois; com o movimento reduzido, ou sem
     a transição no navegador, direto. */
