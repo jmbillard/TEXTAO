@@ -28,7 +28,7 @@ export function PerguntaDoFilme({ filme, responder, soVe }: { filme: FilmeLido; 
   const campo = campoDaPergunta(filme);
   const nota =
     filme.envio?.estado === 'erro' && !c?.pergunta
-      ? { titulo: 'não foi', texto: CARD_NAO_CRIADO, detalhe: filme.envio.erro }
+      ? { titulo: 'card não criado', texto: CARD_NAO_CRIADO, detalhe: filme.envio.erro }
       : c?.pergunta === 'sem-titulo'
         ? { titulo: 'sem título', texto: 'escreva o título no campo em destaque' }
         : c?.pergunta === 'sem-data'

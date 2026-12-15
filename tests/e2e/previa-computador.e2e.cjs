@@ -61,9 +61,12 @@ const DA_TARDE = [
 const SO_NO_PDF = { titulo: 'O FILME QUE A LEITURA NAO VIU', sessao: 'CINEMACO', data: '2027-01-10', logo: true };
 /** A segunda página útil: um filme só. */
 const DA_SEGUNDA = [{ titulo: 'FILME DA SEGUNDA PAGINA', ano_de_producao: 2020, sessao: 'SUPERCINE', data: '2027-01-15' }];
+/** Liga o erro da leitura na segunda página útil (o n8n respondendo 500), para a página com erro. */
+let segundaComErro = false;
 const leitura = async (endereco, init) => {
   if (endereco !== ENV_TRELLO.N8N_FILMES_LER) throw new Error(`o teste não sai para a rede: ${endereco}`);
   const n = Number(init.body.get('original_page_number'));
+  if (segundaComErro && n === 3) return { ok: false, status: 500, text: async () => 'erro do fluxo' };
   const movies = (n === 2 ? [...DE_CIMA, ...DA_TARDE] : DA_SEGUNDA).map((f) => ({ inedito: false, ...f }));
   return { ok: true, status: 200, text: async () => JSON.stringify({ movies }) };
 };
@@ -512,8 +515,10 @@ async function fichaDoFilme(p, trello) {
   const balao = p.locator('.balao-do-envio');
   await balao.waitFor();
   // o CAMPEOES, que deu erro no Criar cards, vai de novo
-  assert.equal(await balao.locator('.sf-conta').textContent(), '3 prontos · 0 com pergunta');
-  assert.equal(await balao.locator('.sf-pendencias').count(), 0, 'nada fica de fora');
+  assert.equal(await balao.locator('.sf-conta').textContent(), '2 cards prontos · 0 filmes com pergunta');
+  assert.equal(await balao.locator('.sf-enviar .botao.primario').textContent(), 'Criar 2 cards', 'o topo e o botão contam cards');
+  // C1: só o pôster sem filme fica de fora (ele não conta nos cards)
+  assert.deepEqual(await balao.locator('.sf-pendencias li').evaluateAll((ls) => ls.map((l) => [l.querySelector('.sf-titulo').textContent, l.querySelector('.sf-nota').textContent])), [['sem título', 'pôster sem filme']]);
   const antesDoEnvio = trello.cards.length;
   await balao.getByRole('button', { name: /^Criar \d+ cards?$/ }).click();
   await p.locator('.cdc-voltar').click({ timeout: 30000 });
@@ -677,7 +682,8 @@ async function principal() {
     await novo.waitFor({ state: 'detached' });
     // V2: o "---" não vira sessão: o cartão fica sem sessão e pede "qual sessão?"
     const titanic = p.locator('.fileira.cima .cartao-filme', { hasText: 'TITANIC' });
-    assert.equal(await titanic.locator('.cf-sessao [aria-label="Sem sessão"]').count(), 1, 'TITANIC fica sem sessão');
+    assert.equal(await titanic.locator('.cf-sessao').textContent(), 'sem sessão', 'TITANIC fica sem sessão');
+    assert.equal(await titanic.locator('.cf-nota').count(), 0, 'o "sem sessão" não se repete na nota');
     assert.match(await titanic.getAttribute('aria-label'), /Qual sessão\?$/, 'TITANIC pede a sessão');
     // o clique no card com "qual sessão?" abre a ficha, com o campo Sessão em destaque e já aberto com as sessões; sem a
     // lista repetida no topo
@@ -700,16 +706,16 @@ async function principal() {
     await conferirContraste(p, kongs.nth(1), 'o card repetido');
     // A11: o deslize dos cards é o FLIP (transform), sem animar a posição e a largura pelo layout
     assert.doesNotMatch(await kongs.first().evaluate((c) => getComputedStyle(c).transitionProperty), /margin-left|width/, 'o card não anima margin-left nem width');
+    // A12: a mono fica para claquete, caminho e código; a sessão do card e o contador da barra vão em Inter
+    for (const seletor of ['.fileira.cima .cf-sessao', '.fileira.baixo .cf-linha', '.barra-da-fileira-rotulo small']) {
+      assert.doesNotMatch(await p.locator(seletor).first().evaluate((x) => getComputedStyle(x).fontFamily), /Mono|monospace/, `${seletor} sem a mono`);
+    }
 
     // V15: a Sessão da Tarde mostra a data; o filme sem data pede atenção antes do Enviar
     const deBaixo = p.locator('.fileira.baixo .cartao-filme');
     assert.deepEqual(await deBaixo.evaluateAll((c, d) => c.map((x) => x.querySelector(d)?.textContent ?? x.querySelector('.cf-nota')?.textContent), DATA), ['04/01', '05/01', 'sem data']);
     // o ano entre parênteses depois do título; o título não se edita no card
     assert.equal(await titanic.locator('.cf-titulo').textContent(), 'TITANIC (1997)');
-    // A12: a mono fica para claquete, caminho e código; a sessão do card e o contador da barra vão em Inter
-    for (const seletor of ['.fileira.cima .cf-sessao', '.fileira.baixo .cf-linha', '.barra-da-fileira-rotulo small']) {
-      assert.doesNotMatch(await p.locator(seletor).first().evaluate((x) => getComputedStyle(x).fontFamily), /Mono|monospace/, `${seletor} sem a mono`);
-    }
     assert.equal(await p.locator('input.cf-titulo').count(), 0);
     await capturar(p, 'fileira-de-cima');
     await proximaFileira(p);
@@ -719,7 +725,7 @@ async function principal() {
     await conferirDestaque(deBaixo.nth(2), true);
     await deBaixo.nth(2).locator('.cf-titulo').click();
     // o clique no card com problema abre a ficha, com o aviso no topo
-    await p.locator('.balao-da-ficha .pergunta-do-filme', { hasText: 'fica de fora quando criar os cards' }).waitFor();
+    await p.locator('.balao-da-ficha .pergunta-do-filme', { hasText: 'sem ela, o filme fica de fora dos cards' }).waitFor();
     // sem data: o campo Data em destaque (fundo e contorno de aviso) e com o foco
     const campoData = p.locator('.balao-da-ficha .ficha-filme-campo.pede');
     assert.equal(await campoData.locator('> span').first().textContent(), 'Data');
@@ -794,11 +800,14 @@ async function principal() {
     await p.locator('.enviar-previa').click();
     const balao = p.locator('.balao-do-envio');
     await balao.waitFor();
-    assert.equal(await balao.locator('.sf-conta').textContent(), '8 prontos · 2 com pergunta');
+    assert.equal(await balao.locator('.sf-conta').textContent(), '8 cards prontos · 2 filmes com pergunta');
     assert.equal(await balao.locator('.sf-nascem').textContent(), '7 cards de filme e 1 da semana da Sessão da Tarde');
-    assert.deepEqual(await balao.locator('.sf-pendencias .sf-titulo').allTextContents(), ['TITANIC', 'TARDE SEM DATA']);
-    assert.match(await balao.locator('.sf-dica').textContent(), /o sem data entre eles/);
+    assert.deepEqual(await balao.locator('.sf-pendencias .sf-titulo').allTextContents(), ['TITANIC', 'sem título', 'TARDE SEM DATA']);
+    assert.equal(await balao.locator('.sf-dica').textContent(), 'Os filmes com pergunta ficam para o próximo Criar cards.');
+    // C1: o pôster sem filme fica de fora com a nota dele
+    assert.equal(await balao.locator('.sf-pendencias li', { hasText: 'sem título' }).locator('.sf-nota').textContent(), 'pôster sem filme');
     assert.equal(trello.cards.length, 0, 'abrir o resumo não cria card');
+    assert.doesNotMatch(await balao.locator('.sf-pendencias .sf-titulo').first().evaluate((x) => getComputedStyle(x).fontFamily), /Mono|monospace/, 'o título do que fica de fora sem a mono');
     await capturar(p, 'resumo-do-envio');
     await balao.locator('.sf-pendencias button', { hasText: 'TITANIC' }).click();
     await p.locator('.fileira.cima .cartao-filme.destaque', { hasText: 'TITANIC' }).waitFor({ timeout: 10000 });
@@ -825,6 +834,25 @@ async function principal() {
     await p.waitForTimeout(200);
     assert.equal(await p.locator('.balao-da-ficha').count(), 0, 'o enviado não abre a ficha');
     await capturar(p, 'previa-enviada');
+
+    // C2/C6/C8: a página com erro de leitura. O topo fica igual (o "+ filme" desligado, com o motivo; o "Ler página de
+    // novo" relê a página), o aviso não fala do n8n e a barra não conta uma fileira que a página não tem
+    segundaComErro = true;
+    await irParaPagina(p, 2);
+    await p.getByRole('button', { name: 'Ler página de novo' }).click();
+    const aviso = p.locator('.pagina-erro');
+    await aviso.waitFor({ timeout: 30000 });
+    assert.match(await aviso.textContent(), /^Não deu para ler esta página\. Vale tentar de novo\./);
+    assert.doesNotMatch(await aviso.textContent(), /n8n/);
+    const mais = p.locator('.acrescentar-filme');
+    assert.ok(await mais.isDisabled(), 'na página com erro, o "+ filme" fica desligado');
+    assert.match((await mais.getAttribute('data-dica')) ?? (await mais.getAttribute('title')), /leia a página de novo/, 'com o motivo');
+    assert.ok(!(await p.locator('.reler-pagina').isDisabled()), 'o "Ler página de novo" relê a página com erro');
+    assert.equal(await p.locator('.barra-da-fileira-rotulo small').textContent(), 'sem fileira');
+    await capturar(p, 'pagina-com-erro');
+    segundaComErro = false;
+    await p.locator('.reler-pagina').click();
+    await p.locator('.fileira.cima .cartao-filme', { hasText: 'FILME DA SEGUNDA PAGINA' }).waitFor({ timeout: 30000 });
 
     // V20: o nome da prévia é o mesmo na lista e na tela, na mesma letra
     const naTela = await p.locator('.previa-cab h1').textContent();

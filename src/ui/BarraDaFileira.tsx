@@ -37,9 +37,8 @@ export function BarraDaFileira({
       </button>
       <span className="barra-da-fileira-rotulo" aria-live="polite">
         Página {pagina} · {erro ? 'com erro de leitura' : lado === 'cima' ? 'em cima' : 'embaixo'}
-        <small>
-          fileira {k >= 0 ? k + 1 : '–'}/{total}
-        </small>
+        {/* a página com erro não tem fileira: o contador não diz "fileira 4/4" numa página sem cards */}
+        <small>{erro ? 'sem fileira' : `fileira ${k >= 0 ? k + 1 : '–'}/${total}`}</small>
       </span>
       <button type="button" className="seta" onClick={proxima} title={resumo ? 'O resumo antes de criar os cards' : 'Próxima fileira'}>
         {resumo ? 'Resumo ›' : 'Próxima ›'}

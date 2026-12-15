@@ -544,7 +544,7 @@ function CardDoFilme({
             {taoVendo(ali)}
           </span>
         ) : (
-          nota && <span className={`cc-nota${anotacao(f) ? '' : ' neutra'}`}>{nota}</span>
+          nota && !(f.conferencia?.pergunta === 'sessao' && !s.tarde) && <span className={`cc-nota${anotacao(f) ? '' : ' neutra'}`}>{nota}</span>
         )}
         {!s.tarde && (
           <span className="cc-linha">

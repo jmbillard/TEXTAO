@@ -50,7 +50,7 @@ import { corrigivel, dataDoPdf, sessoesDaFicha, type CamposDaFicha } from "../fi
    com o banco: ✓ pronto, ! pede atenção (abre o balão com a pergunta) ou o Trello (já tem card). O filme que a leitura
    pôs por engano na Sessão da Tarde deixa "???" na vaga do pôster dele em cima: arrastado até lá, ele pede a sessão,
    a da coluna dele na página primeiro (só de baixo para cima). O Criar cards (o resumo antes, o `ResumoDoEnvio`) cria os cards dos
-   prontos de toda a prévia; o que der erro mostra o motivo e vai na próxima vez que criar os cards. "Ler de novo" lê a página outra
+   prontos de toda a prévia; o que der erro mostra o motivo e vai na próxima vez que criar os cards. "Ler página de novo" lê a página outra
    vez com a IA e guarda o que foi corrigido à mão; o filme corrigido (ou enviado) que a leitura nova não achou fica com
    um !, e a pessoa decide se ele fica ou sai.
    Várias pessoas na mesma prévia: cada tela avisa o servidor a cada poucos segundos (e diz o card em que mexe) e
@@ -113,11 +113,11 @@ export const anotacao = (f: FilmeLido) => {
   // o que a leitura nova não achou pede a decisão mesmo depois de enviado
   if (c?.pergunta === "nao-achado") return "não achado";
   if (!c || f.envio?.estado === "enviando" || f.envio?.estado === "enviado") return null;
-  if (f.envio?.estado === "erro" && c.marca === "ok") return "não foi";
+  if (f.envio?.estado === "erro" && c.marca === "ok") return "card não criado";
   if (c.marca !== "atencao") return null;
   if (c.pergunta === "qual-filme") return "qual filme?";
   if (c.pergunta === "ano-diferente") return c.anos ? `${c.anos[0]} ou ${c.anos[1]}?` : "qual ano?";
-  if (c.pergunta === "sessao") return "sessão: ???";
+  if (c.pergunta === "sessao") return "sem sessão";
   if (c.pergunta === "sem-titulo") return "sem título";
   if (c.pergunta === "sem-data") return "sem data";
   return null;
@@ -701,15 +701,27 @@ function PreviaAberta({
   const relerTodas = () =>
     Promise.all(comErro.map((g) => relerPagina(previa.id, g.numero))).then(carregar, (e: Error) => avisar(e.message));
 
+  // o topo fica igual em toda página: o que não vale na página da vez fica desligado, com o motivo
+  const naoLida =
+    p.estado === "lida"
+      ? undefined
+      : p.estado === "erro"
+        ? "A leitura desta página deu erro: leia a página de novo primeiro"
+        : p.estado === "esperando"
+          ? "Esta página não chegou ao servidor"
+          : "A página ainda está sendo lida";
+  const naoRele = p.estado === "lida" || p.estado === "erro" ? undefined : naoLida;
+
   return (
     <main className="previa">
       <div className="previa-cab">
         <h1>{nomeDaPrevia(previa.nome)}</h1>
-        {p.estado === "lida" && !soVe && (
+        {!soVe && (
           <BotaoDeIncluir
             className="acrescentar-filme"
             aria-expanded={!!novo}
-            title="Acrescentar um filme desta página que a leitura não achou"
+            disabled={!!naoLida}
+            title={naoLida ?? "Acrescentar um filme desta página que a leitura não achou"}
             onClick={(e) => setNovo(novo ? null : { ancora: e.currentTarget.getBoundingClientRect() })}
           >
             + filme
@@ -745,16 +757,14 @@ function PreviaAberta({
         )}
         <Presentes pessoas={pessoas} texto />
         {preparo && <AvisoDoPreparo preparo={preparo} preparar={() => void preparar()} />}
-        {p.estado === "lida" && (
-          <button
-            className="botao reler-pagina"
-            disabled={!!soVe || p.filmes.some((f) => f.envio?.estado === "enviando")}
-            title={soVe ?? "Lê esta página outra vez com a IA; o que foi corrigido à mão fica"}
-            onClick={() => void relerEsta()}
-          >
-            Ler de novo
-          </button>
-        )}
+        <button
+          className="botao reler-pagina"
+          disabled={!!soVe || !!naoRele || p.filmes.some((f) => f.envio?.estado === "enviando")}
+          title={soVe ?? naoRele ?? "Lê esta página outra vez com a IA; o que foi corrigido à mão fica"}
+          onClick={() => void relerEsta()}
+        >
+          Ler página de novo
+        </button>
         <button
           ref={criarCards}
           className="botao primario enviar-previa"
@@ -1015,8 +1025,10 @@ function Pagina({
     const corrige = !soVeAPrevia() && corrigivel(filme);
     // outra pessoa mexendo neste card: o título grifado na cor dela e a rubrica do nome, dentro do card
     const ali = outros.filter((o) => o.card?.numero === p.numero && o.card?.i === it.i);
-    // embaixo do título, uma anotação só: quem está mexendo no card ou, sem ninguém, o que ele pede
+    // embaixo do título, uma anotação só: quem está mexendo no card ou, sem ninguém, o que ele pede. O "sem sessão" já
+    // está no alto do card e não se repete
     const nota = anotacao(filme);
+    const notaEmbaixo = !baixo && filme.conferencia?.pergunta === "sessao" ? null : nota;
     const repetido = notaDoRepetido(filme);
     // a nota que não pede nada: o repetido e a semana que não precisou de card
     const aParte = repetido ?? notaDoSemCard(filme);
@@ -1026,7 +1038,7 @@ function Pagina({
           {taoVendo(ali)}
         </span>
       ) : (
-        (nota && <span className="cf-nota">{nota}</span>) ||
+        (notaEmbaixo && <span className="cf-nota">{notaEmbaixo}</span>) ||
         (aParte && (
           <span className="cf-nota neutra" title={aParte.motivo}>
             {aParte.nota}
@@ -1089,9 +1101,7 @@ function Pagina({
           (sessaoDoCartao(filme) ? (
             <span className="cf-sessao">{sessaoDoCartao(filme)}</span>
           ) : (
-            <span className="cf-sessao">
-              <Duvida semente={`${p.numero}-${it.i}`} rotulo="Sem sessão" />
-            </span>
+            <span className="cf-sessao">sem sessão</span>
           ))}
         <span className="cf-capa">
           {poster ? <img className="cf-poster" src={poster} alt="" /> : <span className="cf-poster sem" />}

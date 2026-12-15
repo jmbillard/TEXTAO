@@ -4,7 +4,6 @@ import { CARD_NAO_CRIADO } from '../filmes/criacaoDosCards';
 import { anotacao, soVeAPrevia } from './Filmes';
 import './resumoDoEnvio.css';
 
-const prontos = (n: number) => `${n} ${n === 1 ? 'pronto' : 'prontos'}`;
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 /** O botão do topo da prévia que abre o resumo (V10): quem cria os cards é o PROMeiro. */
@@ -19,7 +18,7 @@ const feitos = (n: number) => (n ? `${n} já ${n === 1 ? 'criado' : 'criados'}` 
 
 /**
  * O resumo do Enviar (#84, V10): a conta, os cards que vão nascer, quantos já existem, o que fica de fora (os com
- * pergunta, os sem data entre eles; o toque volta ao filme), o resultado em cada filme e o botão do fim, que conta
+ * pergunta e o pôster sem filme; o toque volta ao card), o resultado em cada filme e o botão do fim, que conta
  * cards (não filmes). A mesma peça na tela final do celular (o último item da faixa) e
  * no balão do botão do topo do computador, que mostra o resumo antes de criar os cards.
  */
@@ -47,13 +46,13 @@ export function ResumoDoEnvio({
   const ligado = envio?.ligado !== false;
   const indo = mandando || fim.envio.some((e) => e.estado === 'enviando');
   const titulo = (k: number) => seq[k].filme.titulo || 'sem título';
-  const semData = fim.pendencias.filter((k) => seq[k].filme.conferencia?.pergunta === 'sem-data').length;
+  const nota = (k: number) => (seq[k].completar !== undefined ? 'pôster sem filme' : anotacao(seq[k].filme));
   const cards = fim.nascem.filmes + fim.nascem.semanas;
   return (
     <section className={`resumo-do-envio ${className}`.trim()} aria-label="O resumo da prévia" aria-current={atual || undefined}>
       <div className="sf-corpo">
         <h2 className="sf-conta">
-          {prontos(fim.prontos)} · {fim.pergunta} com pergunta
+          {plural(cards, 'card pronto', 'cards prontos')} · {plural(fim.pergunta, 'filme com pergunta', 'filmes com pergunta')}
         </h2>
         <p className="sf-nascem">{nascem(fim.nascem)}</p>
         <p className="sf-trello">{feitos(fim.feitos)}</p>
@@ -65,10 +64,10 @@ export function ResumoDoEnvio({
                 const f = seq[k].filme;
                 return (
                   <li key={k}>
-                    <button type="button" onClick={() => voltar(k)} aria-label={`${titulo(k)}: ${anotacao(f) ?? 'pede atenção'}`}>
+                    <button type="button" onClick={() => voltar(k)} aria-label={`${titulo(k)}: ${nota(k) ?? 'pede atenção'}`}>
                       {f.poster !== null ? <img src={imagemDaPagina(previaId, seq[k].numero, f.poster + 1)} alt="" /> : <span className="sem" />}
                       <span className="sf-titulo">{titulo(k)}</span>
-                      <span className="sf-nota">{anotacao(f)}</span>
+                      <span className="sf-nota">{nota(k)}</span>
                       <span className="sf-ir" aria-hidden="true">
                         ›
                       </span>
@@ -112,9 +111,7 @@ export function ResumoDoEnvio({
           <p className="sf-dica">O envio está desligado: falta {envio?.faltando.join(', ')}</p>
         ) : (
           fim.pergunta > 0 && (
-            <p className="sf-dica">
-              Os com pergunta{semData ? `, ${semData === 1 ? 'o sem data' : `os ${semData} sem data`} entre eles,` : ''} ficam para a próxima vez que criar os cards.
-            </p>
+            <p className="sf-dica">{fim.pergunta === 1 ? 'O filme com pergunta fica' : 'Os filmes com pergunta ficam'} para o próximo Criar cards.</p>
           )
         )}
         <button className="botao primario" disabled={!!soVeAPrevia() || !ligado || !fim.prontos || indo} title={soVeAPrevia()} onClick={() => void enviar()}>

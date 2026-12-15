@@ -187,8 +187,8 @@ describe('a sequência de filmes', () => {
     ]);
     // a imagem de cima vai ao pôster dele
     expect(seq[1].caixa).toEqual({ x: 0.5, y: 0.5, width: 0.1, height: 0.25 });
-    // não é filme: não conta nos prontos, nem nos cards, nem fica de fora
-    expect(telaFinal(seq)).toMatchObject({ prontos: 1, pergunta: 0, pendencias: [], nascem: { filmes: 1, semanas: 0 } });
+    // não é filme: não conta nos prontos nem nos cards, mas fica de fora, para ninguém perder o pôster de vista
+    expect(telaFinal(seq)).toMatchObject({ prontos: 1, pergunta: 0, pendencias: [1], nascem: { filmes: 1, semanas: 0 } });
     // posto o filme no pôster, o passo vira o filme, no mesmo lugar
     const depois = atualizarSequencia(seq, [{ ...paginas[0], filmes: [...paginas[0].filmes, filme('B', 'DOMINGO MAIOR', '02/12/2026', { poster: 1, acrescentado: 'a1' })] }], 4 / 3);
     expect(depois.map((s) => [s.filme.titulo, s.i, s.completar, !!s.saiu])).toEqual([

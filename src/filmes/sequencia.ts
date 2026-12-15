@@ -197,15 +197,17 @@ export interface EnvioNaTelaFinal {
 /**
  * A tela final (#84), o último item da sequência: a conta (os prontos que vão no Enviar, os com pergunta e os cards já
  * criados, a mesma da ficha da prévia), os cards que nascem, as pendências (a posição de cada uma, para o toque voltar
- * ao filme) e o resultado do envio em cada filme. O que saiu da prévia durante a revisão fica de fora.
+ * ao filme; o pôster sem filme entre elas) e o resultado do envio em cada filme. O que saiu da prévia durante a revisão
+ * fica de fora.
  */
 export function telaFinal(seq: FilmeNaSequencia[]) {
   const conta = { prontos: 0, pergunta: 0 };
   const pendencias: number[] = [];
   const envio: EnvioNaTelaFinal[] = [];
   seq.forEach((s, k) => {
-    // o pôster sem filme não é filme: não conta nem fica de fora
-    if (s.saiu || s.completar !== undefined) return;
+    if (s.saiu) return;
+    // o pôster sem filme não é filme e não entra na conta, mas fica de fora: aparece entre as pendências
+    if (s.completar !== undefined) return void pendencias.push(k);
     const onde = contaDoFilme(s.filme);
     if (onde === 'prontos' || onde === 'pergunta') conta[onde]++;
     if (s.pendente) pendencias.push(k);

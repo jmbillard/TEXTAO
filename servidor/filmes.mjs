@@ -258,14 +258,14 @@ function erroDoStatus(status, corpo) {
   const detalhe = `a leitura respondeu ${status}: ${String(corpo).slice(0, 300)}`;
   if (status === 401 || status === 403) return new ErroDaLeitura(`A leitura recusou o pedido. ${AVISE}`, detalhe, false);
   if (status === 404) return new ErroDaLeitura(`O endereço da leitura não existe no n8n. ${AVISE}`, detalhe, false);
-  return new ErroDaLeitura('A leitura deu erro no n8n. Vale tentar de novo.', detalhe, true);
+  return new ErroDaLeitura('Não deu para ler esta página. Vale tentar de novo.', detalhe, true);
 }
 /** Qualquer erro da leitura como ErroDaLeitura: a demora (o tempo de espera acabou) e o n8n que não respondeu. */
 function comoErroDaLeitura(e) {
   if (e instanceof ErroDaLeitura) return e;
   const detalhe = e instanceof Error ? `${e.name}: ${e.message}${e.cause ? ` (${e.cause})` : ''}` : String(e);
   if (e?.name === 'TimeoutError' || e?.name === 'AbortError') return new ErroDaLeitura('A leitura demorou demais e desistiu. Vale tentar de novo.', detalhe, true);
-  return new ErroDaLeitura('O n8n não respondeu. Vale tentar de novo daqui a pouco.', detalhe, true);
+  return new ErroDaLeitura('A leitura não respondeu. Vale tentar de novo daqui a pouco.', detalhe, true);
 }
 
 /** A resposta do fluxo de leitura: um objeto (ou uma lista com um) com "movies". */

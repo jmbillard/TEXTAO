@@ -16,7 +16,7 @@
 // presença dos dois lados, com o Bruno no computador. A página inteira (#83): um toque na imagem mostra a página do
 // filme atual inteira, com ele contornado e os pendentes com o contorno fino; o pôster leva ao filme, o toque fora volta;
 // e o filme sem pôster mostra a página inteira com a nota "sem pôster". A tela final (#84): depois do último filme, o
-// resumo ("N prontos · M com pergunta", quantos já foram criados, as pendências tocáveis que voltam ao filme) e o
+// resumo ("N cards prontos · M filmes com pergunta", quantos já foram criados, as pendências tocáveis que voltam ao filme) e o
 // Criar cards, que leva só os prontos de todas as páginas ao Trello falso; o resultado em cada filme (enviando, enviado e o
 // erro com o motivo, que vai de novo na próxima vez). Os alvos têm 44px e a página não rola para o lado. Com CAPTURAS=<pasta>,
 // guarda as telas nos temas claro e escuro, e a entrada do computador (que não muda). Por último, a prévia que chega
@@ -938,7 +938,7 @@ async function naTelaFinal(p) {
   await arrastar(p, -0.6);
   assert.equal((await p.locator('.sequencia-barra .posicao').textContent()).trim(), 'resumo', 'a barra diz "resumo" no fim');
   assert.equal(await p.locator('.sequencia-fim[aria-current]').count(), 1);
-  assert.deepEqual(await telaFinalAgora(p), { conta: '4 prontos · 0 com pergunta', trello: 'nenhum criado ainda', pendencias: [], envio: [] });
+  assert.deepEqual(await telaFinalAgora(p), { conta: '4 cards prontos · 0 filmes com pergunta', trello: 'nenhum criado ainda', pendencias: [], envio: [] });
   assert.equal((await botaoEnviar(p).innerText()).trim(), 'Criar 4 cards');
   assert.ok(await botaoEnviar(p).isEnabled());
   assert.equal(await p.locator('.sequencia-fim .sf-dica').count(), 0, 'nada com pergunta, nada fica para depois');
@@ -962,8 +962,8 @@ async function enviarNoAndroid(p, trello) {
   assert.deepEqual(await filmeAVista(p), ['4/4', 'FILME SEM POSTER FICTICIO']);
   await arrastar(p, -0.6);
   assert.equal((await p.locator('.sequencia-barra .posicao').textContent()).trim(), 'resumo');
-  assert.deepEqual(await telaFinalAgora(p), { conta: '3 prontos · 1 com pergunta', trello: 'nenhum criado ainda', pendencias: ['RIVAIS'], envio: [] });
-  assert.equal((await p.locator('.sequencia-fim .sf-dica').textContent()).trim(), 'Os com pergunta ficam para a próxima vez que criar os cards.');
+  assert.deepEqual(await telaFinalAgora(p), { conta: '3 cards prontos · 1 filme com pergunta', trello: 'nenhum criado ainda', pendencias: ['RIVAIS'], envio: [] });
+  assert.equal((await p.locator('.sequencia-fim .sf-dica').textContent()).trim(), 'O filme com pergunta fica para o próximo Criar cards.');
   assert.equal((await botaoEnviar(p).innerText()).trim(), 'Criar 3 cards');
   await semRolagemDeLado(p, 'Android, a tela final');
   await alvosDe44(p, 'Android, a tela final');
@@ -1006,7 +1006,7 @@ async function enviarNoAndroid(p, trello) {
   assert.equal(await p.locator('.sf-envio li[data-estado="erro"] .sf-estado').textContent(), 'O card não foi criado. Vai de novo no próximo Criar cards.');
   assert.match(await p.locator('.sf-envio li[data-estado="erro"] .sf-estado').evaluate((e) => e.getAttribute('data-dica') ?? e.getAttribute('title')), /401 .*invalid token/);
   assert.equal(await p.locator('.sf-envio li[data-estado="enviado"] a').first().getAttribute('href'), `https://trello.com/c/${trello.cards[0].id}`);
-  assert.deepEqual([depois.conta, depois.trello, depois.pendencias], ['1 pronto · 1 com pergunta', '2 já criados', ['RIVAIS']]);
+  assert.deepEqual([depois.conta, depois.trello, depois.pendencias], ['1 card pronto · 1 filme com pergunta', '2 já criados', ['RIVAIS']]);
   assert.equal((await botaoEnviar(p).innerText()).trim(), 'Criar 1 card');
   await semRolagemDeLado(p, 'Android, o resultado do envio');
   await capturar(p, 'android-11-resultado-do-envio');
@@ -1026,7 +1026,7 @@ async function enviarNoAndroid(p, trello) {
   await p.getByRole('button', { name: 'Voltar para a prévia' }).tap();
   await p.waitForFunction(() => document.querySelectorAll('.sf-envio li[data-estado="enviado"]').length === 3, null, { timeout: 30000 });
   const fim = await telaFinalAgora(p);
-  assert.deepEqual([fim.conta, fim.trello, fim.pendencias], ['0 prontos · 1 com pergunta', '3 já criados', ['RIVAIS']]);
+  assert.deepEqual([fim.conta, fim.trello, fim.pendencias], ['0 cards prontos · 1 filme com pergunta', '3 já criados', ['RIVAIS']]);
   assert.ok(await botaoEnviar(p).isDisabled(), 'sem prontos, nada a enviar');
   // o que chegou ao Trello falso: um card por pronto, na lista dos filmes, e nada do Rivais
   assert.deepEqual(

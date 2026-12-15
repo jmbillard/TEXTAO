@@ -31,7 +31,9 @@ cada item pelas capturas.
 ## Topo
 
 - [x] A barra do topo é a do app (os caminhos, Filmes com o rabisco, o perfil). A prévia aberta não tem lupa.
-- [x] O cabeçalho traz o título da prévia, "+ filme", "Ler de novo" e "Criar cards". Sem o indicador de páginas
+- [x] O cabeçalho traz o título da prévia, "+ filme", "Ler página de novo" e "Criar cards". O "Ler página de novo"
+  relê só a página da vez, e o nome diz isso. O topo fica igual em toda página: na página com erro de leitura ou que
+  ainda não foi lida, o que não vale ali fica desligado, com o motivo na dica. Sem o indicador de páginas
   (as setas ‹ › com as bolinhas), decidido em 15/12/2026: "já temos um em baixo, fixado no rodapé". A barra da fileira
   (Anterior · Próxima) leva a todas as páginas, inclusive a com erro de leitura, e as setas do teclado também trocam de página. A troca de página anima.
 
@@ -56,20 +58,24 @@ roteiros.
 - [x] Na última fileira, "Próxima ›" vira "Resumo ›", que abre o resumo, à vista: se o botão "Criar cards" saiu
   da tela, a página rola até o topo antes.
 - [x] A fileira da vez fica inteira à vista acima da barra, com os cards e a faixa dela na página. A página rola só o
-  necessário.
+  necessário. Ao abrir, ao recarregar e numa aba nova (1440 x 900), e com 200% de zoom (720 x 450), a fileira de cima
+  já aparece inteira: a conta se refaz enquanto a imagem carrega, até a pessoa mexer na página.
 - [x] A outra fileira fica esmaecida por uma faixa que vai de uma borda à outra da página, do topo dos cabeçalhos ao
   pé das legendas. O limite da faixa cai no espaço entre as duas fileiras.
 - [x] O título geral da página fica fora da faixa, e nenhum pôster é cortado por ela. Uma página com uma fileira só
   não tem faixa.
 - [x] Os cards da fileira esmaecida ficam esmaecidos e não respondem ao clique.
+- [x] O card criado e o repetido esmaecem só o pôster; o texto fica com o contraste de sempre (4,5:1 ou mais, no claro
+  e no escuro).
 - [x] O aviso do desfazer (depois de "Tirar da página") fica acima da barra, sem cobri-la.
 - [x] Quando muda a fileira, os cards deslizam até o novo lugar e a nova largura; o card que entra surge aos poucos.
+  O deslize é o FLIP do `useDeslize` (o `transform`), sem animar a posição e a largura pelo layout.
 
 ## Card do filme
 
 - [x] O card segue a coluna do PDF (F8, alternativa A): a sessão em cima, o pôster na largura do card, o título com
   o ano embaixo e a data no pé. Na fileira de baixo (a Sessão da Tarde), a data vai em cima, como no cabeçalho da
-  coluna.
+  coluna. A sessão e a data do alto vão em Inter, em caixa-alta pequena: a mono fica para claquete, caminho e código.
 - [x] O "INÉDITO" é uma pílula no pé do próprio pôster.
 - [x] Os cards de uma fileira têm a mesma altura e continuam alinhados à coluna do pôster, com o deslize e a entrada
   de antes.
@@ -81,10 +87,11 @@ roteiros.
 - [x] O título não vira campo: clicar no card ou no lápis abre a ficha no balão. O título não tem sublinhado
   pontilhado.
 - [x] Sem marca na quina (15/12/2026, pedido do usuário): nenhum card da prévia leva bolinha ou selo, no computador e no
-  celular, nem o "criado" nem o "pronto". O card certo não mostra nada. O card com problema (sessão ???, sem título,
-  sem data, sem sessão, repetido que pede escolha, "O card não foi criado…") fica destacado inteiro: fundo tingido na
+  celular, nem o "criado" nem o "pronto". O card certo não mostra nada. O card com problema (sem título, sem data,
+  sem sessão, repetido que pede escolha, "card não criado") fica destacado inteiro: fundo tingido na
   cor de aviso e o contorno todo nessa cor, nunca só uma borda. O texto do problema continua no card, e o nome do
-  estado vai no `aria-label` do card (e no `title`, quando há problema).
+  estado vai no `aria-label` do card (e no `title`, quando há problema). O filme sem sessão diz "sem sessão" no alto
+  do card, no computador e no celular, e a nota embaixo do título não repete.
 - [x] Decidido em 15/12/2026 ("Clique abre a ficha"): o clique em qualquer card, com ou sem pergunta ou erro, abre a
   ficha do filme, no computador e no celular; o lápis continua abrindo a ficha. O balão da pergunta saiu. A pergunta
   (qual filme?, ano diferente, qual sessão?, não achado) ou o aviso (sem título, sem data, o card não foi criado) aparece
@@ -98,7 +105,8 @@ roteiros.
 - [x] No celular, as opções da pergunta ficam só no card da sequência: o toque no card abre a ficha sem repetir as
   opções, com o campo correspondente em destaque (sem abrir a lista e sem levar o foco).
 - [x] A página do PDF com erro de leitura (sem fileira) é uma parada da barra do pé: Próxima e Anterior param nela
-  ("Página N · com erro de leitura"), com o aviso e o "Ler de novo" à vista.
+  ("Página N · com erro de leitura", e "sem fileira" no lugar do contador), com o aviso e o "Ler de novo" à vista. O
+  aviso não cita o n8n: "Não deu para ler esta página. Vale tentar de novo." O detalhe técnico fica no log.
 - [x] O card que já tem card criado mostra o "Abrir o card" em texto, sem bolinha: no alto do pôster, no computador; embaixo,
   no celular.
 - [x] Os números dos pôsteres na página do PDF não levam bolinha na quina; o pôster com problema segue com o contorno
@@ -118,7 +126,15 @@ roteiros.
 ## Ficha no balão
 
 - [x] No computador e no tablet (1440, 1024 e 820), o balão abre ao lado do filme, sem cobrir o card, o pôster, a
-  legenda nem o cabeçalho da coluna. A ficha estreita fica em duas colunas.
+  legenda nem o cabeçalho da coluna. A ficha estreita fica em duas colunas: Sessão e Data lado a lado, o Ano embaixo.
+- [x] A ficha para 8 px acima da barra da fileira e rola por dentro quando falta altura (em 820, nada fica por baixo
+  da ficha).
+- [x] A lista da Sessão abre logo abaixo da pílula, alinhada à esquerda e dentro da ficha: a ficha cresce para caber a
+  lista, que não cobre a Data, o card nem sai da ficha. É uma opção do `BalaoDeEscolha` (`dentro`), não uma cópia.
+- [x] Com a lista aberta, o Tab sai para o campo seguinte da ficha (e o Shift+Tab volta à pílula) e fecha a lista sem
+  escolher; o Esc fecha só a lista e devolve o foco à pílula; o segundo Esc fecha a ficha. O contorno do foco da
+  opção fica dentro da lista.
+- [x] O campo com foco tem o anel de foco à vista (o do campo em destaque na cor de aviso).
 - [x] Fechar a ficha (Esc ou o fechar) devolve o foco ao lápis do card.
 - [x] A data não fica vazia: apagada, volta à data lida do PDF (a da coluna) ao sair do campo.
 - [x] Decidido em 15/12/2026: o balão pode cobrir os cards vizinhos; só não cobre o próprio filme.
@@ -132,26 +148,36 @@ roteiros.
   mostra "nenhum criado ainda" ou "N já criados", e termina no botão "Criar N cards", que conta cards, não filmes.
   A lista da prévia, o resumo, o botão e o celular contam a mesma coisa: cards. A semana da Sessão da Tarde que já
   tem card não entra na conta.
-- [x] Quem fica de fora aparece com "ficam para a próxima vez que criar os cards".
+- [x] O topo do resumo conta na mesma unidade do botão: "8 cards prontos · 2 filmes com pergunta".
+- [x] Quem fica de fora aparece na lista "Ficam de fora", com o toque que leva ao card. O pôster sem filme entra nela
+  ("sem título", "pôster sem filme"), sem contar nos cards. O pé diz "Os filmes com pergunta ficam para o próximo
+  Criar cards."
+- [x] O aviso do sem data diz só o que é: "sem data · sem ela, o filme fica de fora dos cards". A saída é o campo
+  Data, em destaque.
+- [x] O card que deu erro ao criar diz "card não criado", no card e no título do aviso da ficha.
 - [x] O botão "+ filme" substitui o "+ Acrescentar filme". O balão que ele abre continua com o título
   "Acrescentar filme".
 - [x] O andamento da criação: depois do "Criar N cards", a prévia sai de cena e a tela fica só com os cards que vão
   nascer, no desenho do card do quadro, com a capa do pôster, o título com o ano, a sessão e o dia. A semana da
-  Sessão da Tarde é um card só. O card que espera fica esmaecido e passa a inteiro quando o servidor o cria; o que dá
+  Sessão da Tarde é um card só. O card que espera esmaece só a capa (o texto fica legível) e passa a inteira quando o servidor o cria; o que dá
   erro diz "O card não foi criado. Vai de novo no próximo Criar cards." (o motivo técnico fica só no `title` e no
   log; não há botão de tentar de novo, o filme continua pronto e vai no próximo Criar cards). No topo, "Criando cards · 3 de 8". No fim, o fecho ("7 cards criados · 1 com
   erro") e o "Voltar para a prévia". Recarregar no meio volta à mesma tela. No celular, uma coluna. A tela não fala do
-  Trello. A mesma frase vale para o erro no resumo, no balão da prévia e na sequência do celular.
+  Trello. A mesma frase vale para o erro no resumo, no balão da prévia e na sequência do celular. No fim, o foco vai
+  ao "Voltar para a prévia".
 
 ## Celular
 
-- [x] A sequência continua mostrando um filme por vez, com "Corrigir" e "+ filme".
+- [x] A sequência continua mostrando um filme por vez, com "Corrigir" e "+ filme". O pé do card (o "Corrigir" e o
+  "+ filme") fica preso embaixo enquanto o card rola: no iPhone com as barras do Safari (390 x 664), os dois ficam à
+  vista.
+- [x] Na ficha do celular, a pílula da Sessão tem 44 px de altura, o alvo do toque.
 - [x] O pôster que ficou sem filme é um passo da sequência, como no computador: "sem título", "pôster sem filme", a
   sessão e a data da coluna, e o "+ filme", que abre a ficha com elas e põe o filme naquele pôster.
 - [x] A página ampliada mostra inteiros o cabeçalho da coluna (data e sessão), o pôster e a legenda.
 - [x] O contorno fica justo no pôster também no celular.
 - [x] O card mostra o ano entre parênteses, e o título não é editável.
 - [x] O card da sequência tem o mesmo desenho da fileira (F8, alternativa A): a sessão, o pôster no meio, o título com
-  o ano embaixo e a pílula do "INÉDITO" no pôster.
+  o ano embaixo (em Inter 600, como no computador) e a pílula do "INÉDITO" no pôster.
 - [x] A tela final termina em "Criar N cards".
 - [x] Na lista das prévias, o andamento diz "1 card criado" ou "N cards criados", sem citar o Trello.

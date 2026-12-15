@@ -227,7 +227,7 @@ describe('aba Filmes: quando a leitura falha ou o servidor reinicia', () => {
     // a lista conta a leitura de cada prévia, para a ficha do computador (V22)
     expect((await (await api('/api/filmes/previas')).json())[0].leitura).toEqual({ lidas: 1, lendo: 0, erros: 1 });
     // o erro na tela é uma frase em pt-BR; o detalhe técnico vai para o log (V8)
-    expect(p.paginas[1].erro).toBe('A leitura deu erro no n8n. Vale tentar de novo.');
+    expect(p.paginas[1].erro).toBe('Não deu para ler esta página. Vale tentar de novo.');
     // o erro que pode passar (o 500 do n8n) tenta de novo sozinho, até 3 vezes (V9)
     expect(n8n.leituras.map((l) => l.campos.original_page_number)).toEqual(['2', '3', '3', '3']);
 
