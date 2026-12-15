@@ -5,7 +5,7 @@
    com o que o cadastro do PROMeiro sabe. Lança com o Postgres fora. */
 import { abrirPg as abrirPgPadrao, nomesDoPg } from './pauta.mjs';
 import { tabelaNoPg } from './tabelas-do-teable.mjs';
-import { DIAS_DOS_RECENTES } from '../src/modelo/projetosRecentes.ts';
+import { DIAS_DOS_RECENTES, chaveDoAep, nomeDoAep } from '../src/modelo/projetosRecentes.ts';
 
 const NOME_SQL = /^[A-Za-z0-9_]+$/;
 /** Quantas linhas a leitura traz, no máximo (a regra fica com um item por `.aep`). */
@@ -28,9 +28,9 @@ function primeiroLink(v) {
 
 /**
  * @param env a configuração de agora (TEABLE_PG_URL, TEABLE_PG_ESQUEMA e as tabelas descobertas)
- * @returns { lerRegistros(agora) → linhas | null, lerKeys() → [{ key, designer: { id, title } }], parar }
+ * @returns { lerRegistros(agora) → linhas | null, lerKeys() → [{ key, designer: { id, title } }], apagarDoAep(aep) → { apagados } | null, parar }
  */
-export function criarProjetosRecentes(env, { abrirPg = abrirPgPadrao } = {}) {
+export function criarProjetosRecentes(env, { abrirPg = abrirPgPadrao, buscar = fetch } = {}) {
   const tabelaDe = (nome) => {
     const { esquema, tabela } = nomesDoPg(env, tabelaNoPg(env, nome));
     return env.TEABLE_PG_URL && NOME_SQL.test(esquema) && NOME_SQL.test(tabela) ? `"${esquema}"."${tabela}"` : '';
@@ -53,6 +53,27 @@ export function criarProjetosRecentes(env, { abrirPg = abrirPgPadrao } = {}) {
       if (!keys) return [];
       const linhas = await sql(`SELECT "key", "designer" FROM ${keys}`);
       return linhas.map((l) => ({ key: texto(l.key).trim(), designer: primeiroLink(l.designer) })).filter((l) => l.key && l.designer);
+    },
+    /**
+     * O `.aep` que o Padeiro viu sumir do disco: apaga da tabela `projetos` todos os registros dele (o mesmo caminho da
+     * leitura: `chaveDoAep`, o mesmo arquivo no Windows e no Mac). Quem chama já conferiu a pasta no computador do designer;
+     * aqui só o formato. Sem a tabela, ou sem escrita no Teable, null. Lança com o Postgres ou o Teable fora.
+     */
+    async apagarDoAep(aep) {
+      const id = String(env.tabelas?.projetos?.id ?? '');
+      const url = String(env.TEABLE_URL ?? '').trim().replace(/\/+$/, '');
+      const token = String(env.TEABLE_TOKEN || env.TEABLE_TOKEN_ESCRITA || '').trim();
+      if (!projetos || !id || !url || !token) return null;
+      const chave = chaveDoAep(aep);
+      const nome = nomeDoAep(aep).replace(/[\\%_]/g, '\\$&');
+      // o nome do arquivo estreita a busca no banco; a chave do caminho decide
+      const linhas = await sql(`SELECT "__id", "aep" FROM ${projetos} WHERE "aep" ILIKE $1 LIMIT ${LINHAS}`, [`%${nome}.aep`]);
+      const ids = linhas.filter((l) => texto(l.aep) && chaveDoAep(texto(l.aep)) === chave).map((l) => texto(l.__id)).filter(Boolean);
+      for (const rec of ids) {
+        const r = await buscar(`${url}/api/table/${encodeURIComponent(id)}/record/${encodeURIComponent(rec)}`, { method: 'DELETE', headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15_000) });
+        if (!r.ok && r.status !== 404) throw new Error(`HTTP ${r.status}`);
+      }
+      return { apagados: ids.length };
     },
     parar: () => banco?.end?.().catch(() => {}),
   };

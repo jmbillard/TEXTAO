@@ -917,7 +917,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // os caminhos da arte (#202): a pasta de saída e o projeto de cada Produção, do registro do projeto do Padeiro (só leitura)
     g.caminhosDaArte = criarCaminhosDaArte(env, { abrirPg: abrir });
     // os projetos recentes d'O PROJETISTA: o registro do projeto e as keys dos designers (só leitura)
-    g.projetosRecentes = criarProjetosRecentes(env, { abrirPg: abrir });
+    g.projetosRecentes = criarProjetosRecentes(env, { abrirPg: abrir, buscar: buscarNoTeable });
     // editar o filme pela ficha (#216): o Teable (o cadastro dos filmes e o vínculo da exibição) e a cópia do PROMeiro
     g.edicaoDoFilme = criarEdicaoDoFilme(env, { abrirPg: abrir, trello: g.trello, anexos, producoes, historico: historicoDosFilmes });
     g.cadastros = fazer(fabricas.cadastros, env, { vocabulario: g.vocabulario, local: armazemDosCadastros, buscar: buscarNoTeable });
@@ -9236,6 +9236,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    *   um por `.aep` (o registro mais novo da tabela `projetos`), com o nome do designer de verdade (pela chave do Padeiro
    *   do mesmo login, ou pelas keys dos designers; sem cadastro, o login). Lê como os filmes: a pendente também; a
    *   revogada, 403; sem a chave, ou com a errada, 401; com o Postgres do Teable fora ou sem a tabela, 503
+   * - POST /api/padeiro/projetos-recentes/sumiu { aep }: o Padeiro viu o `.aep` sumir do disco (a pasta dele lê e o arquivo
+   *   não está lá: quem confere é o Padeiro); apaga da tabela `projetos` todos os registros desse `.aep` (a mesma chave
+   *   da leitura). Só confere o formato (.aep). A pendente também; a revogada, 403; sem chave, 401; 200 { apagados }
    */
   async function rotaDoPadeiro(req, res, caminho) {
     if (caminho === '/api/padeiro/cadastro' && req.method === 'POST') {
@@ -9278,6 +9281,22 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       }
       if (!registros) return json(res, 503, { erro: 'O PROMeiro está sem a tabela projetos do Teable.' });
       return json(res, 200, { atualizado_em: horaDeBrasilia(), projetos: projetosRecentes(registros, { chaves: chavesDosDesigners(keys) }) });
+    }
+    if (caminho === '/api/padeiro/projetos-recentes/sumiu' && req.method === 'POST') {
+      const p = padeiros.daChave(req.headers[CABECALHO_DA_CHAVE]);
+      if (!p) return json(res, 401, { erro: 'Chave do Padeiro desconhecida: faça o cadastro de novo.' });
+      if (p.estado === 'revogada') return json(res, 403, { erro: 'A chave do Padeiro foi revogada: faça o cadastro de novo.', estado: p.estado });
+      const aep = String((await lerCorpo(req, 4096, 'Projeto')).aep ?? '').trim();
+      if (!aep || aep.length > 1000 || !/\.aep$/i.test(aep) || /[\u0000-\u001f]/.test(aep)) return json(res, 400, { erro: 'Mande o caminho do .aep.' });
+      try {
+        const feito = await geracao.projetosRecentes.apagarDoAep(aep);
+        if (!feito) return json(res, 503, { erro: 'O PROMeiro está sem a tabela projetos do Teable, ou sem escrita nela.' });
+        console.log(`[padeiro] .aep que sumiu do disco: ${feito.apagados} registro(s) apagado(s)`);
+        return json(res, 200, feito);
+      } catch (e) {
+        console.warn(`[padeiro] não apaguei o .aep que sumiu: ${e instanceof Error ? e.message : e}`);
+        return json(res, 503, { erro: 'O PROMeiro não conseguiu apagar o registro agora.' });
+      }
     }
     if (caminho === '/api/padeiro/producoes' && req.method === 'GET') {
       const p = padeiroLigado(req, res);

@@ -80,7 +80,11 @@ async function preparado({ comProjetos = true } = {}) {
     const r = await padeiro('/api/padeiro/projetos-recentes', { chave });
     return { status: r.status, corpo: (await r.json()) as { atualizado_em?: string; projetos?: Record<string, string>[]; erro?: string; estado?: string } };
   };
-  return { teable, cadastrar, ligar, revogar, ler };
+  const sumiu = async (aep: unknown, chave?: string) => {
+    const r = await padeiro('/api/padeiro/projetos-recentes/sumiu', { method: 'POST', chave, body: JSON.stringify({ aep }) });
+    return { status: r.status, corpo: (await r.json()) as { apagados?: number; erro?: string } };
+  };
+  return { teable, registros, cadastrar, ligar, revogar, ler, sumiu };
 }
 
 describe('o Padeiro: os projetos recentes vêm do PROMeiro', () => {
@@ -131,5 +135,34 @@ describe('o Padeiro: os projetos recentes vêm do PROMeiro', () => {
     const semTabela = await preparado({ comProjetos: false });
     const q = await semTabela.cadastrar();
     expect((await semTabela.ler(q.chave)).status).toBe(503);
+  });
+
+  it('o .aep que sumiu do disco: apaga todos os registros dele (o mesmo arquivo no Windows e no Mac), e só os dele', async () => {
+    const { cadastrar, registros, sumiu, ler } = await preparado();
+    const p = await cadastrar();
+    const r = await sumiu(`${MAC}/festa da vila chamada.aep`, p.chave);
+    expect(r).toEqual({ status: 200, corpo: { apagados: 2 } });
+    expect(registros.projetos.map((x: { id: string }) => x.id)).toEqual(['recPj3', 'recPj4', 'recPj5', 'recPj6', 'recPj7']);
+    expect((await ler(p.chave)).corpo.projetos!.map((x) => x.nome)).not.toContain('FESTA DA VILA CHAMADA');
+    // de novo: já não há o que apagar
+    expect((await sumiu(`${MAC}/FESTA DA VILA CHAMADA.aep`, p.chave)).corpo).toEqual({ apagados: 0 });
+  });
+
+  it('o que sumiu: sem a chave, 401; a revogada, 403; sem .aep, 400; sem a tabela projetos, 503', async () => {
+    const { cadastrar, revogar, sumiu, registros } = await preparado();
+    expect((await sumiu(`${MAC}/FESTA DA VILA TESTE.aep`)).status).toBe(401);
+    const p = await cadastrar();
+    expect((await sumiu('', p.chave)).status).toBe(400);
+    expect((await sumiu(`${MAC}/FESTA DA VILA TESTE.txt`, p.chave)).status).toBe(400);
+    expect((await sumiu({ x: 1 }, p.chave)).status).toBe(400);
+    expect(registros.projetos).toHaveLength(7);
+    expect((await revogar(p.id)).status).toBe(200);
+    expect((await sumiu(`${MAC}/FESTA DA VILA TESTE.aep`, p.chave)).status).toBe(403);
+    expect(registros.projetos).toHaveLength(7);
+    await parar?.();
+    parar = null;
+    const semTabela = await preparado({ comProjetos: false });
+    const q = await semTabela.cadastrar();
+    expect((await semTabela.sumiu(`${MAC}/FESTA DA VILA TESTE.aep`, q.chave)).status).toBe(503);
   });
 });

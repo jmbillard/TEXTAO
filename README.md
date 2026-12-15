@@ -238,6 +238,11 @@ sem ela, com a revogada ou com o PROMeiro fora do ar, do fluxo `projetos-recente
 - Lê do Postgres do Teable (as tabelas `projetos` e `KEY_designers`; sem a segunda, só a chave do Padeiro dá o nome).
   A pendente também lê; a revogada, `403`; sem a chave, ou com uma que não vale, `401`. Com o Postgres fora ou sem a
   tabela `projetos`, `503`, e o Padeiro vai ao n8n.
+- `POST /api/padeiro/projetos-recentes/sumiu` com `{ aep }`: o Padeiro viu o `.aep` sumir do disco (a pasta-mãe lê e o
+  arquivo não está lá; quem confere é o Padeiro, em segundo plano, uma vez por `.aep`). Apaga da tabela `projetos` todos
+  os registros desse `.aep` (a mesma chave da leitura) e responde `{ apagados }`. O servidor só confere o formato (um
+  caminho que termina em `.aep`, `400` senão). A pendente também; a revogada, `403`; sem a chave, `401`; sem a tabela
+  `projetos` ou sem o Teable de escrita, `503`.
 
 ## A semana lado a lado com a planilha (a foto da edição)
 
