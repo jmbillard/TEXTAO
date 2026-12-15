@@ -217,19 +217,34 @@ async function fileiraPorFileira(p) {
 
 /** V3/V4: a ficha do filme na prévia aberta (já enviada uma vez): corrige a data do sem data, tira o TITANIC (com o
     desfazer) e acrescenta o filme que a leitura não achou; o resumo e o Criar cards seguem a página corrigida. */
+/** O card com problema fica destacado inteiro (fundo tingido e contorno nos quatro lados na cor de aviso, nada na
+    quina); o card certo fica com o fundo e o contorno de sempre e nenhuma marca. */
+async function conferirDestaque(card, pede) {
+  const r = await card.evaluate((el) => {
+    const c = getComputedStyle(el);
+    return { fundo: c.backgroundColor, lados: [c.borderTopColor, c.borderRightColor, c.borderBottomColor, c.borderLeftColor], larguras: [c.borderTopWidth, c.borderRightWidth, c.borderBottomWidth, c.borderLeftWidth], marcas: el.querySelectorAll('.ficha-marca, .bolinha-estado').length };
+  });
+  assert.equal(r.marcas, 0, 'nenhuma marca no card');
+  assert.equal(new Set(r.lados).size, 1, `o contorno é inteiro, na mesma cor: ${r.lados}`);
+  assert.equal(new Set(r.larguras).size, 1, `o contorno tem a mesma largura nos quatro lados: ${r.larguras}`);
+  const tingido = await card.evaluate((el) => el.classList.contains('pede') || el.classList.contains('atencao'));
+  assert.equal(tingido, pede, pede ? 'o card com problema é destacado' : 'o card certo não é destacado');
+}
+
 async function fichaDoFilme(p, trello) {
   await p.locator('.fileira.baixo .cartao-filme', { hasText: 'TARDE SEM DATA' }).waitFor({ timeout: 30000 });
   await proximaFileira(p);
   // V3: a ficha do filme. A data do sem data se corrige no balão preso ao cartão, e ele fica pronto
   const semData = p.locator('.fileira.baixo .cartao-filme', { hasText: 'TARDE SEM DATA' });
-  await semData.locator('.cf-poster').click();
+  await semData.hover();
+  await semData.getByRole('button', { name: /^Corrigir/ }).click();
   const fichaAberta = p.locator('.balao-da-ficha');
   await fichaAberta.waitFor();
   assert.equal(await fichaAberta.getByRole('textbox', { name: 'Título' }).inputValue(), 'TARDE SEM DATA');
   await capturar(p, 'ficha-do-filme');
   await fichaAberta.getByRole('textbox', { name: 'Data' }).fill('06/01');
   await fichaAberta.getByRole('textbox', { name: 'Data' }).press('Enter');
-  await semData.locator('.ficha-marca[aria-label="Pronto"]').waitFor({ timeout: 10000 });
+  await semData.locator('xpath=self::*[@data-estado="pronto"]').waitFor({ timeout: 10000 });
   assert.equal(await semData.locator(DATA).textContent(), '06/01');
   await p.keyboard.press('Escape');
   await fichaAberta.waitFor({ state: 'detached' });
@@ -296,7 +311,7 @@ async function fichaDoFilme(p, trello) {
   await capturar(p, 'acrescentar-filme');
   await por.click();
   const faltou = p.locator('.fileira.cima .cartao-filme', { hasText: 'FILME QUE FALTOU' });
-  await faltou.locator('.ficha-marca[aria-label="Pronto"]').waitFor({ timeout: 10000 });
+  await faltou.locator('xpath=self::*[@data-estado="pronto"]').waitFor({ timeout: 10000 });
   assert.equal(await faltou.locator('.cf-sessao').textContent(), 'SUPERCINE');
   assert.equal(await fichaAberta.count(), 0, 'posto o filme, a ficha fecha');
   for (const largura of [1440, 1024]) {
@@ -315,7 +330,9 @@ async function fichaDoFilme(p, trello) {
   const antesDoEnvio = trello.cards.length;
   await balao.getByRole('button', { name: /^Criar \d+ cards?$/ }).click();
   await p.locator('.cdc-voltar').click({ timeout: 30000 });
-  await faltou.locator('.ficha-marca .bolinha-estado.card').waitFor({ timeout: 30000 });
+  await faltou.locator('xpath=self::*[@data-estado="criado"]').waitFor({ timeout: 30000 });
+  assert.equal(await faltou.locator('.bolinha-estado').count(), 0, 'o card criado não leva bolinha');
+  assert.equal(await faltou.getByRole('link', { name: 'Abrir o card' }).count(), 1, 'o Abrir o card continua no card criado');
   const novos = trello.cards.slice(antesDoEnvio).map((c) => c.nome);
   assert.ok(novos.some((n) => n.endsWith('FILME QUE FALTOU (2021)')), `o acrescentado ganha card: ${novos.join(' | ')}`);
   assert.ok(trello.cards.every((c) => !c.nome.includes('TITANIC')), 'o tirado não ganha card');
@@ -429,7 +446,7 @@ async function principal() {
     await p.locator('input[type=file]').first().setInputFiles({ name: 'PREVIA_FICTICIA_COMPUTADOR.pdf', mimeType: 'application/pdf', buffer: pdf });
     await p.waitForFunction(() => /^#\/filmes\/.+/.test(location.hash), null, { timeout: 30000 });
     await p.locator('.fileira.cima .cartao-filme').first().waitFor({ timeout: 30000 });
-    await p.waitForFunction(() => document.querySelectorAll('.fileira.cima .cartao-filme .ficha-marca').length === 8, null, { timeout: 30000 });
+    await p.waitForFunction(() => document.querySelectorAll('.fileira.cima .cartao-filme[data-estado]').length === 8, null, { timeout: 30000 });
 
     // V1: a data AAAA-MM-DD da leitura aparece como DD/MM
     const datas = await p.locator(`.fileira.cima .cartao-filme:not(.vaga-do-poster) ${DATA}`).allTextContents();
@@ -450,11 +467,13 @@ async function principal() {
     // V2: o "---" não vira sessão: o cartão fica sem sessão e pede "qual sessão?"
     const titanic = p.locator('.fileira.cima .cartao-filme', { hasText: 'TITANIC' });
     assert.equal(await titanic.locator('.cf-sessao [aria-label="Sem sessão"]').count(), 1, 'TITANIC fica sem sessão');
-    assert.equal(await titanic.locator('.ficha-marca[aria-label="Qual sessão?"]').count(), 1, 'TITANIC pede a sessão');
+    assert.match(await titanic.getAttribute('aria-label'), /Qual sessão\?$/, 'TITANIC pede a sessão');
+    await conferirDestaque(titanic, true);
     assert.equal(await p.locator('.fileira.cima .cf-sessao', { hasText: '---' }).count(), 0);
     // V5: o segundo Kong fica marcado como repetido
     const kongs = p.locator('.fileira.cima .cartao-filme', { hasText: 'KONG' });
-    assert.deepEqual(await kongs.locator('.ficha-marca').evaluateAll((m) => m.map((x) => x.getAttribute('aria-label'))), ['Pronto', 'Repetido']);
+    assert.deepEqual(await kongs.evaluateAll((m) => m.map((x) => x.dataset.estado)), ['pronto', 'repetido']);
+    await conferirDestaque(kongs.first(), false);
     assert.equal(await kongs.nth(1).locator('.cf-nota').textContent(), 'repetido');
 
     // V15: a Sessão da Tarde mostra a data; o filme sem data pede atenção antes do Enviar
@@ -467,15 +486,17 @@ async function principal() {
     await proximaFileira(p);
     await p.waitForTimeout(800);
     await capturar(p, 'fileira-de-baixo');
-    assert.equal(await deBaixo.nth(2).locator('.ficha-marca[aria-label="Sem data"]').count(), 1, 'o sem data pede atenção');
-    await deBaixo.nth(2).locator('.ficha-marca').click();
+    assert.match(await deBaixo.nth(2).getAttribute('aria-label'), /Sem data$/, 'o sem data pede atenção');
+    await conferirDestaque(deBaixo.nth(2), true);
+    await deBaixo.nth(2).locator('.cf-titulo').click();
     await p.locator('.balao-filme', { hasText: 'fica de fora quando criar os cards' }).waitFor();
     await p.keyboard.press('Escape');
     await fileiraAnterior(p);
 
     // V18: a semana que não precisou de card não diz "já tem card": a bolinha do pronto e a nota, sem o logo do Trello
     const semCard = deBaixo.nth(0);
-    assert.equal(await semCard.locator('.ficha-marca[aria-label="Sem card: nada a produzir"] .bolinha-estado.ok').count(), 1);
+    assert.match(await semCard.getAttribute('aria-label'), /Sem card: nada a produzir$/);
+    assert.equal(await semCard.locator('.bolinha-estado').count(), 0, 'sem bolinha');
     assert.equal(await semCard.locator('.cf-nota.neutra').textContent(), 'sem card');
     assert.match(await semCard.locator('.cf-nota.neutra').getAttribute('data-dica'), /Nada a produzir/);
     assert.equal(await semCard.locator('.bolinha-estado.card').count(), 0);
@@ -532,8 +553,9 @@ async function principal() {
     assert.equal(await balao.locator('.sf-trello').textContent(), 'nenhum criado ainda');
     await criarAosPoucos(p, trello);
     // os 5 prontos de cima que ganharam card mostram a bolinha do card, sem o logo do Trello
-    await p.waitForFunction(() => document.querySelectorAll('.fileira.cima .ficha-marca .bolinha-estado.card').length === 5, null, { timeout: 30000 });
-    assert.equal(await p.locator('.previa :is(.ficha-marca.trello, .logo-do-trello)').count(), 0, 'nenhum logo do Trello na prévia');
+    await p.waitForFunction(() => document.querySelectorAll('.fileira.cima .cartao-filme[data-estado="criado"]').length === 5, null, { timeout: 30000 });
+    assert.equal(await p.locator('.previa :is(.cartao-filme, .caixa-poster) :is(.ficha-marca, .bolinha-estado, .logo-do-trello)').count(), 0, 'nenhuma marca nem logo do Trello na prévia: o card certo não mostra nada');
+    assert.equal(await p.locator('.caixa-poster .visto').count(), 0, 'nenhuma bolinha na quina do pôster');
     const nomes = trello.cards.map((c) => c.nome).filter((n) => !/^SESSÃO DA TARDE/.test(n));
     assert.deepEqual(
       nomes.map((n) => n.replace(/^.*? \d\d\/\d\d - /, '')),
@@ -574,7 +596,7 @@ async function principal() {
     s.db.prepare(`UPDATE usuarios SET papel = 'so-ver-ficticio', ok_em = ? WHERE email = ?`).run(new Date().toISOString(), BRUNO);
     await b.goto(`${s.url}#/filmes/${encodeURIComponent(idDaPrevia)}`);
     await b.reload();
-    await b.waitForFunction(() => document.querySelectorAll('.fileira.cima .ficha-marca').length === 8, null, { timeout: 30000 });
+    await b.waitForFunction(() => document.querySelectorAll('.fileira.cima .cartao-filme[data-estado]').length === 8, null, { timeout: 30000 });
     const motivo = /Revisar e enviar filmes/;
     for (const botao of [b.locator('.enviar-previa'), b.locator('.reler-pagina')]) {
       assert.ok(await botao.isDisabled(), 'sem a permissão, desligado');
@@ -584,7 +606,7 @@ async function principal() {
     await titulo.click();
     await b.waitForTimeout(200);
     assert.equal(await b.locator('.balao-da-ficha').count(), 0, 'sem a permissão, o card não abre a ficha');
-    await b.locator('.fileira.cima .cartao-filme', { hasText: 'TITANIC' }).locator('.ficha-marca').click();
+    // o clique no card com pergunta abriu o balão dela
     const opcoes = b.locator('.balao-filme .balao-opcoes button');
     assert.ok((await opcoes.count()) > 0, 'o balão mostra a pergunta');
     for (const o of await opcoes.all()) assert.ok(await o.isDisabled(), 'sem a permissão, a escolha fica desligada');

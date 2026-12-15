@@ -8,9 +8,6 @@
 .card-celular.ocupado .cf-grifo { --grifo: color-mix(in srgb, var(--cor) 24%, transparent); animation: selecionar-claquete 0.88s 0.1s cubic-bezier(0.45, 0, 0.3, 1) forwards; }
 .card-celular .rubrica { justify-self: center; margin: 0; font-size: 18px; line-height: 0.95; animation-delay: 0.6s; }
 
-/* a marca fica no canto do card, e não na área "marca" da grade das fichas do celular (estilos.css) */
-.card-celular > .ficha-marca { grid-area: auto; margin-top: 0; }
-
 /* o que vem embaixo do card ocupa a largura toda */
 .card-celular > .cc-explica, .card-celular > .cc-opcoes, .card-celular > .cc-artes, .card-celular > .cc-subir, .card-celular > .cc-abrir-card { grid-column: 1 / -1; }
 .card-celular > .cc-artes { margin: 0; }

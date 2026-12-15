@@ -24,11 +24,11 @@ import {
   transformar,
   type FilmeNaSequencia,
 } from '../filmes/sequencia';
-import { anotacao, AvisoDoPreparo, marcaSemCard, nomeDaPrevia, notaDoRepetido, notaDoSemCard, Presentes, soVeAPrevia, taoVendo, Titulo, usePreviaAberta } from './Filmes';
+import { anotacao, AvisoDoPreparo, estadoDoCard, nomeDaPrevia, notaDoRepetido, notaDoSemCard, Presentes, soVeAPrevia, taoVendo, Titulo, usePreviaAberta } from './Filmes';
 import { CriacaoDosCards } from './CriacaoDosCards';
 import { Icone } from './icones';
 import { LinkQuebrado } from './LinkQuebrado';
-import { BolinhaDeEstado, BotaoDeIncluir } from './pecas';
+import { BotaoDeIncluir } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { FichaDoFilmeNaPrevia } from './FichaDoFilmeNaPrevia';
@@ -456,38 +456,6 @@ function PaginaInteira({
   );
 }
 
-/** A marca do card, só de leitura: ✓ pronto, ! pede atenção, a bolinha do card (já tem) ou o card sendo criado. */
-function MarcaDoCard({ s }: { s: FilmeNaSequencia }) {
-  const f = s.filme;
-  const c = f.conferencia;
-  if (!c) return null;
-  if (f.envio?.estado === 'enviando') return <span className="ficha-marca lendo" aria-label="Criando o card" />;
-  if (s.pendente || (f.envio?.estado === 'erro' && c.marca === 'ok'))
-    return (
-      <span className={`ficha-marca ${s.pendente ? 'revisar' : 'erro'}`} aria-label={s.pendente ? 'Pede atenção' : 'O card não foi criado'}>
-        <Icone nome="atencao" tam={12} traco={3} />
-      </span>
-    );
-  if (c.marca === 'repetido')
-    return (
-      <span className="ficha-marca ok" role="img" aria-label="Repetido">
-        <BolinhaDeEstado estado="entrada" tam="ficha" />
-      </span>
-    );
-  if (c.marca === 'trello' && c.semCard) return marcaSemCard();
-  if (c.marca === 'trello')
-    return (
-      <span className="ficha-marca ok" role="img" aria-label="Já tem card">
-        <BolinhaDeEstado estado="card" tam="ficha" />
-      </span>
-    );
-  return (
-    <span className="ficha-marca ok" role="img" aria-label="Pronto">
-      <BolinhaDeEstado estado="ok" tam="ficha" />
-    </span>
-  );
-}
-
 /**
  * O card do filme: o recorte do pôster, a sessão, o título (corrige-se tocando nele), a anotação à mão (ou a rubrica de
  * quem está no card), o ano, a data, o inédito e a marca; embaixo, as opções da pergunta (logo à mão, antes das artes),
@@ -516,6 +484,7 @@ function CardDoFilme({
   acrescentar: () => void;
 }) {
   const f = s.filme;
+  const estado = estadoDoCard(f, s.pendente);
   const nota = anotacao(f) ?? notaDoRepetido(f)?.nota ?? notaDoSemCard(f)?.longa;
   const artes = f.conferencia?.artes;
   // uma resposta por vez: a opção tocada espera o servidor
@@ -537,7 +506,10 @@ function CardDoFilme({
   const link = f.conferencia?.marca === 'trello' ? f.conferencia.link : f.envio?.estado === 'enviado' ? f.envio.link : undefined;
   return (
     <article
-      className={`card-celular ${s.tarde ? 'tarde' : ''} ${s.saiu ? 'saiu' : ''} ${s.pendente ? 'pendente' : ''} ${ali.length ? 'ocupado' : ''}`}
+      className={`card-celular ${s.tarde ? 'tarde' : ''} ${s.saiu ? 'saiu' : ''} ${s.pendente ? 'pendente' : ''} ${estado?.pede ? 'pede' : ''} ${ali.length ? 'ocupado' : ''}`}
+      aria-label={estado ? `${f.titulo || 'Sem título'}: ${estado.nome}` : undefined}
+      title={estado?.pede ? (f.envio?.estado === 'erro' ? f.envio.erro || estado.nome : estado.nome) : undefined}
+      data-estado={estado?.estado}
       style={ali.length ? ({ '--cor': corDe(ali[0].email) } as React.CSSProperties) : undefined}
     >
       <div className="cc-corpo">
@@ -566,7 +538,6 @@ function CardDoFilme({
           </span>
         )}
       </div>
-      <MarcaDoCard s={s} />
       {!s.saiu && pergunta === 'nao-achado' && (
         <p className="cc-explica">{explicaONaoAchado(f)}</p>
       )}

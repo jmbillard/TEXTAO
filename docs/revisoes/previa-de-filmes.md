@@ -80,8 +80,17 @@ roteiros.
   linha da data.
 - [x] O título não vira campo: clicar no card ou no lápis abre a ficha no balão. O título não tem sublinhado
   pontilhado.
-- [x] O card que já tem card criado mostra a bolinha vazada do card (a `BolinhaDeEstado` "card"), sem o selo azul do
-  Trello. O clique na bolinha abre o card; no celular, o "Abrir o card" fica embaixo, em texto, sem o ícone.
+- [x] Sem marca na quina (15/12/2026, pedido do usuário): nenhum card da prévia leva bolinha ou selo, no computador e no
+  celular, nem o "criado" nem o "pronto". O card certo não mostra nada. O card com problema (sessão ???, sem título,
+  sem data, sem sessão, repetido que pede escolha, "O card não foi criado…") fica destacado inteiro: fundo tingido na
+  cor de aviso e o contorno todo nessa cor, nunca só uma borda. O texto do problema continua no card, e o nome do
+  estado vai no `aria-label` do card (e no `title`, quando há problema).
+- [x] O clique no card com pergunta abre o balão dela; no card sem pergunta, abre a ficha. O lápis abre a ficha em
+  qualquer card.
+- [x] O card que já tem card criado mostra o "Abrir o card" em texto, sem bolinha: no alto do pôster, no computador; embaixo,
+  no celular.
+- [x] Os números dos pôsteres na página do PDF não levam bolinha na quina; o pôster com problema segue com o contorno
+  de destaque.
 
 ## Pôster sem filme
 

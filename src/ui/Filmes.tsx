@@ -138,14 +138,6 @@ export const notaDoSemCard = (f: FilmeLido) =>
     ? { nota: "sem card", longa: "sem card · nada a produzir", motivo: "Nada a produzir: os títulos da semana já estão no acervo. A exibição foi gravada, e não precisou de card" }
     : null;
 
-/** A marca do filme da semana que não precisou de card (V18): a bolinha do pronto, no lugar do logo do Trello. A
-    mesma no cartão do computador e no card do celular, dentro da marca de cada um. */
-export const marcaSemCard = () => (
-  <span className="ficha-marca ok" role="img" aria-label="Sem card: nada a produzir">
-    <BolinhaDeEstado estado="ok" tam="ficha" />
-  </span>
-);
-
 /** O card abre o balão: a pergunta do ! ou o motivo do erro no envio. */
 const temBalao = (f?: FilmeLido) =>
   !!f?.conferencia?.pergunta || f?.envio?.estado === "erro";
@@ -1073,6 +1065,15 @@ function Pagina({
       filme.poster !== null
         ? imagemDaPagina(previaId, p.numero, filme.poster + 1)
         : "";
+    const estado = estadoDoCard(filme);
+    const link = filme.conferencia?.marca === "trello" && !filme.conferencia.semCard ? filme.conferencia.link : filme.envio?.estado === "enviado" ? filme.envio.link : undefined;
+    // o "Abrir o card" do card já criado: texto, sem bolinha, no alto do pôster (não muda a altura do card)
+    const abrirOCard = link && (
+      <a className="botao-texto cf-abrir" href={link} target="_blank" rel="noreferrer">
+        Abrir o card
+      </a>
+    );
+    const alternarBalao = (i: number) => (setFicha(null), setAberto(aberto === i ? null : i));
     // a linha da data (o ano vai no título; desce para cá quando o título é cortado)
     const linha = (
       <span className="cf-linha">
@@ -1084,7 +1085,12 @@ function Pagina({
       <div
         key={idDoCartao(filme, it.i)}
         data-card={idDoCartao(filme, it.i)}
-        className={`cartao-filme ${baixo ? "baixo" : ""} ${nota ? "atencao" : ""} ${filme.envio?.estado === "enviado" && !nota ? "enviado" : ""} ${repetido ? "filme-repetido" : ""} ${sobe ? "sobe" : ""} ${arrastando === it.i ? "arrastando" : ""} ${destaque === filme.poster && filme.poster !== null ? "destaque" : ""} ${aberto === it.i || comFicha?.i === it.i ? "aberto" : ""} ${ali.length ? "ocupado" : ""} ${corrige ? "corrige" : ""}`}
+        className={`cartao-filme ${baixo ? "baixo" : ""} ${nota ? "atencao" : ""} ${filme.envio?.estado === "enviado" && !nota ? "enviado" : ""} ${repetido ? "filme-repetido" : ""} ${sobe ? "sobe" : ""} ${arrastando === it.i ? "arrastando" : ""} ${destaque === filme.poster && filme.poster !== null ? "destaque" : ""} ${aberto === it.i || comFicha?.i === it.i ? "aberto" : ""} ${ali.length ? "ocupado" : ""} ${corrige ? "corrige" : ""} ${estado?.pede ? "pede" : ""} ${temBalao(filme) ? "com-pergunta" : ""}`}
+        role="group"
+        aria-label={estado ? `${filme.titulo || "Sem título"}: ${estado.nome}` : undefined}
+        title={estado?.pede ? (filme.envio?.estado === "erro" ? filme.envio.erro || estado.nome : estado.nome) : undefined}
+        data-estado={estado?.estado}
+        tabIndex={temBalao(filme) && !soVeAPrevia() ? 0 : undefined}
         style={
           ali.length
             ? ({ ...pos(it.x), "--cor": corDe(ali[0].email) } as React.CSSProperties)
@@ -1093,9 +1099,17 @@ function Pagina({
         onMouseEnter={() => destacar(filme.poster)}
         onMouseLeave={() => destacar(null)}
         onClick={(e) => {
-          // o clique no que já faz alguma coisa (a marca, o balão do !) não abre a ficha
-          if (!corrige || (e.target as Element).closest("button, a, input, [role='button'], [role='dialog']")) return;
-          abrirFicha(it.i, e.currentTarget);
+          // o clique no que já faz alguma coisa (o lápis, o link, o balão) não conta
+          if ((e.target as Element).closest("button, a, input, [role='button'], [role='dialog']")) return;
+          // o card com pergunta abre o balão dela; sem pergunta, abre a ficha
+          if (temBalao(filme)) return alternarBalao(it.i);
+          if (corrige) abrirFicha(it.i, e.currentTarget);
+        }}
+        onKeyDown={(e) => {
+          if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget && temBalao(filme)) {
+            e.preventDefault();
+            alternarBalao(it.i);
+          }
         }}
         draggable={sobe}
         onDragStart={
@@ -1121,16 +1135,12 @@ function Pagina({
         <span className="cf-capa">
           {poster ? <img className="cf-poster" src={poster} alt="" /> : <span className="cf-poster sem" />}
           {filme.inedito && <b className="cf-inedito">INÉDITO</b>}
+          {abrirOCard}
         </span>
         <Titulo filme={filme} anoDesce />
         {rubrica}
         {/* a data de cada filme da Sessão da Tarde fica à vista (V15); o sem data diz na anotação */}
         {linha}
-        <MarcaDoFilme
-          filme={filme}
-          aberto={aberto === it.i}
-          alternar={() => (setFicha(null), setAberto(aberto === it.i ? null : it.i))}
-        />
         {corrige && (
           <button
             type="button"
@@ -1154,7 +1164,7 @@ function Pagina({
     );
   };
   const pronta = p.estado === "lida";
-  // o filme de cada pôster da página: o que pede atenção ganha o contorno; o enviado, a bolinha na quina
+  // o filme de cada pôster da página: o que pede atenção ganha o contorno
   const filmeDoPoster = (k: number) => p.filmes.find((x) => x.poster === k);
   const filmeDaFicha = comFicha ? p.filmes[comFicha.i] : null;
   // o véu da fileira que não está na vez: uma faixa de lado a lado; com uma fileira só, nenhum
@@ -1287,9 +1297,6 @@ function Pagina({
                   onMouseEnter={() => destacar(i)}
                   onMouseLeave={() => destacar(null)}
                 >
-                  {dele?.envio?.estado === "enviado" && (
-                    <span className="visto" role="img" aria-label="Card criado" />
-                  )}
                   <i>{i + 1}</i>
                 </span>
               );
@@ -1346,78 +1353,33 @@ const AnoNaLinha = ({ filme }: { filme: FilmeLido }) => {
   return ano ? <span className="cf-ano">({ano})</span> : null;
 };
 
-/** A marca do card, uma só: ✓ pronto, ! pede atenção (abre o balão) ou a bolinha do card que já existe (com o link). */
-function MarcaDoFilme({
-  filme,
-  aberto,
-  alternar,
-}: {
-  filme: FilmeLido;
-  aberto: boolean;
-  alternar: () => void;
-}) {
-  const c = filme.conferencia;
+/** O estado do card da prévia, sem marca na tela: o card certo não mostra nada e o que tem problema (pergunta, sem
+    título, sem data, erro ao criar) fica destacado inteiro. O nome vai no `aria-label` do card; `pede` liga o
+    destaque. A mesma conta no card da fileira e no da sequência do celular. */
+export function estadoDoCard(f: FilmeLido, pendente?: boolean): { nome: string; estado: string; pede: boolean } | null {
+  const c = f.conferencia;
   if (!c) return null;
-  if (filme.envio?.estado === "enviando")
-    return <span className="ficha-marca lendo" aria-label="Criando o card" />;
-  if (filme.envio?.estado === "erro" && c.marca === "ok")
-    return (
-      <button
-        className="ficha-marca erro"
-        onClick={alternar}
-        aria-expanded={aberto}
-        aria-label="O card não foi criado"
-        title={filme.envio.erro}
-      >
-        <Icone nome="atencao" tam={12} traco={3} />
-      </button>
-    );
-  if (c.marca === "trello" && c.semCard) return marcaSemCard();
-  // o que já tem card: a bolinha vazada do card, sem o logo; com o link, o clique abre o card
-  if (c.marca === "trello")
-    return c.link ? (
-      <a className="ficha-marca ok" href={c.link} target="_blank" rel="noreferrer" title="Abrir o card" aria-label="Abrir o card">
-        <BolinhaDeEstado estado="card" tam="ficha" />
-      </a>
-    ) : (
-      <span className="ficha-marca ok" role="img" aria-label="Já tem card">
-        <BolinhaDeEstado estado="card" tam="ficha" />
-      </span>
-    );
-  if (c.marca === "repetido")
-    return (
-      <span className="ficha-marca ok" role="img" aria-label="Repetido">
-        <BolinhaDeEstado estado="entrada" tam="ficha" />
-      </span>
-    );
-  if (c.marca === "atencao")
-    return (
-      <button
-        className="ficha-marca revisar"
-        onClick={alternar}
-        aria-expanded={aberto}
-        aria-label={
-          c.pergunta === "qual-filme"
-            ? "Qual filme?"
-            : c.pergunta === "sem-titulo"
-              ? "Sem título"
-              : c.pergunta === "sem-data"
-                ? "Sem data"
-                : c.pergunta === "sessao"
-                ? "Qual sessão?"
-                : c.pergunta === "nao-achado"
-                  ? "A leitura nova não achou"
-                  : "Ano diferente"
-        }
-      >
-        <Icone nome="atencao" tam={12} traco={3} />
-      </button>
-    );
-  return (
-    <span className="ficha-marca ok" role="img" aria-label="Pronto">
-      <BolinhaDeEstado estado="ok" tam="ficha" />
-    </span>
-  );
+  if (f.envio?.estado === "enviando") return { nome: "Criando o card", estado: "criando", pede: false };
+  if (f.envio?.estado === "erro" && c.marca === "ok") return { nome: "O card não foi criado", estado: "erro", pede: true };
+  if (c.marca === "trello" && c.semCard) return { nome: "Sem card: nada a produzir", estado: "sem-card", pede: false };
+  if (c.marca === "trello") return { nome: f.envio?.estado === "enviado" ? "Card criado" : "Já tem card", estado: "criado", pede: false };
+  if (c.marca === "repetido") return { nome: "Repetido", estado: "repetido", pede: false };
+  if (c.marca === "atencao" || pendente) {
+    const nome =
+      c.pergunta === "qual-filme"
+        ? "Qual filme?"
+        : c.pergunta === "sem-titulo"
+          ? "Sem título"
+          : c.pergunta === "sem-data"
+            ? "Sem data"
+            : c.pergunta === "sessao"
+              ? "Qual sessão?"
+              : c.pergunta === "nao-achado"
+                ? "A leitura nova não achou"
+                : "Ano diferente";
+    return { nome, estado: "pede", pede: true };
+  }
+  return { nome: "Pronto", estado: "pronto", pede: false };
 }
 
 /** O balão do !: "qual filme?" (os candidatos lado a lado e "outro filme (novo)"), "ano diferente" (os dois anos),

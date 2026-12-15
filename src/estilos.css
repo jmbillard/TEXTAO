@@ -2960,7 +2960,8 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .card-celular .cc-artes { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 6px; font: 500 12px/1.3 var(--mono); }
 .card-celular .cc-artes li { border: 1px solid var(--regua); border-radius: 6px; padding: 2px 6px; }
 .card-celular .cc-artes li.existe { color: var(--tinta3); }
-.card-celular > .ficha-marca { position: absolute; top: 12px; right: 12px; }
+/* o card com problema, destacado inteiro como o da fileira */
+.card-celular.pede { background: var(--falta-fundo); border-color: color-mix(in srgb, var(--falta) 65%, var(--regua)); }
 .card-celular.saiu .cc-titulo { color: var(--tinta3); }
 .card-celular.saiu .cc-poster { opacity: 0.45; }
 .sequencia-barra { position: absolute; left: 0; right: 0; bottom: 0; height: var(--barra); padding-bottom: env(safe-area-inset-bottom, 0px); box-sizing: border-box; display: grid; place-items: center; border-top: 1px solid var(--regua); background: var(--mesa); }
@@ -2994,7 +2995,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .fileira.esperando { height: 116px; border-radius: 12px; background: repeating-linear-gradient(90deg, var(--neutro) 0 15.8%, transparent 15.8% 16.6%); opacity: 0.6; }
 /* uma fileira por vez: os cards da outra fileira esmaecem e o véu cobre a fileira de pôsteres dela, de ponta a ponta */
 /* trocar a disposição (o filme que entra, sai ou volta) desliza os vizinhos e muda a largura de todos juntos */
-.previa-pagina .cartao-filme { transition: border-color var(--rapido) var(--suave), opacity var(--medio) var(--suave), margin-left var(--medio) var(--suave), width var(--medio) var(--suave); }
+.previa-pagina .cartao-filme { transition: border-color var(--rapido) var(--suave), background-color var(--rapido) var(--suave), opacity var(--medio) var(--suave), margin-left var(--medio) var(--suave), width var(--medio) var(--suave); }
 .previa-pagina[data-vez="cima"] .fileira.baixo .cartao-filme, .previa-pagina[data-vez="baixo"] .fileira.cima .cartao-filme { opacity: 0.38; }
 .veu-da-fileira { position: absolute; left: 0; right: 0; z-index: 3; background: var(--papel); opacity: 0; pointer-events: none; transition: opacity var(--medio) var(--suave); }
 .previa-pagina[data-vez="cima"] .veu-da-fileira[data-fileira="baixo"], .previa-pagina[data-vez="baixo"] .veu-da-fileira[data-fileira="cima"] { opacity: 0.74; }
@@ -3013,8 +3014,11 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
    data, como no cabeçalho da coluna), o pôster na largura do card com o "INÉDITO" numa pílula no pé dele, o título com
    o ano e a data. O que pede atenção ganha a borda quente e a anotação à mão logo abaixo do título. No mouse só muda a
    cor da borda. Nada sai do card: o card cresce com o texto, e o título corta em linhas inteiras. */
-.cartao-filme { container: cartao-filme / inline-size; position: relative; grid-area: 1 / 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto 1fr; justify-items: center; align-content: start; padding: 7px; text-align: center; background: var(--papel); border: 1px solid color-mix(in srgb, var(--tinta) 13%, var(--regua)); border-radius: 12px; box-shadow: var(--sombra-leve); transition: border-color var(--rapido) var(--suave); }
-.cartao-filme.atencao { border-color: color-mix(in srgb, var(--falta) 40%, var(--regua)); }
+.cartao-filme { container: cartao-filme / inline-size; position: relative; grid-area: 1 / 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto 1fr; justify-items: center; align-content: start; padding: 7px; text-align: center; background: var(--papel); border: 1px solid color-mix(in srgb, var(--tinta) 13%, var(--regua)); border-radius: 12px; box-shadow: var(--sombra-leve); transition: border-color var(--rapido) var(--suave), background-color var(--rapido) var(--suave); }
+/* o card com problema (a pergunta, o sem título, o sem data, o erro ao criar) fica destacado inteiro: fundo tingido e o
+   contorno todo na cor de aviso, sem marca na quina; o card certo não mostra nada */
+.cartao-filme.atencao, .cartao-filme.pede { background: var(--falta-fundo); border-color: color-mix(in srgb, var(--falta) 65%, var(--regua)); }
+.cartao-filme.com-pergunta { cursor: pointer; }
 .cartao-filme.enviado, .cartao-filme.filme-repetido { opacity: 0.7; }
 .cartao-filme.destaque { border-color: var(--ultra); }
 .cartao-filme .cf-sessao { grid-row: 1; max-width: 100%; margin-bottom: 5px; font: 500 10px/1.2 var(--mono); color: var(--tinta2); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -3063,11 +3067,9 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .cartao-filme.vaga.lugar.alvo { border-color: var(--falta); background: var(--falta-fundo); }
 .cartao-filme.sobe { cursor: grab; user-select: none; -webkit-user-select: none; }
 .cartao-filme.arrastando { opacity: 0.45; }
-/* a marca da conferência (✓, ! ou Trello), na quina do card; o ! abre o balão logo abaixo */
-.cartao-filme > .ficha-marca { position: absolute; top: -7px; right: -7px; border: 0; padding: 0; box-shadow: 0 0 0 2px var(--papel); }
-.cartao-filme > button.ficha-marca { cursor: pointer; }
-/* na quina do pôster, o pronto fica num círculo de papel, com a bolinha no meio */
-.cartao-filme > .ficha-marca.ok { background: var(--papel); }
+/* o "Abrir o card" do card já criado: texto no alto do pôster, sem bolinha */
+.cartao-filme .cf-abrir { position: absolute; left: 50%; top: 6px; transform: translateX(-50%); padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--papel) 90%, transparent); color: var(--tinta); font: 600 10.5px/1.5 var(--sans); white-space: nowrap; }
+@container cartao-filme (max-width: 139px) { .cartao-filme .cf-abrir { padding: 1px 5px; font-size: 9.5px; } }
 .cartao-filme.aberto { z-index: 60; }
 /* outra pessoa mexendo no card: o título grifado na cor dela e a rubrica do nome embaixo, como na fila */
 .cartao-filme .cf-grifo { background: linear-gradient(var(--grifo, transparent), var(--grifo, transparent)) no-repeat 0 0 / 0% 100%; -webkit-box-decoration-break: clone; box-decoration-break: clone; border-radius: 2px; }
@@ -3113,15 +3115,13 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .folha-dentro > img { width: 100%; display: block; }
 .folha-previa .folha-vazia { aspect-ratio: 16 / 9; }
 .folha-dentro { position: relative; }
-/* A caneta na página: o pôster sob o mouse e o que pede atenção com o contorno de 2 px exato na caixa do pôster, a
-   bolinha no que foi para o Trello (a de estado, sem o ✓ verde, #171) e o número de cada um. A tinta fica
+/* A caneta na página: o pôster sob o mouse e o que pede atenção com o contorno de 2 px exato na caixa do pôster, o número de cada um (sem bolinha: o card criado não leva marca). A tinta fica
    sobre a arte da prévia (sempre escura e colorida), não sobre o papel do app: os tons claros valem nos dois temas. */
-.folha-dentro { --caneta-atencao: #ffb36b; --caneta-visto: #9be3b5; }
+.folha-dentro { --caneta-atencao: #ffb36b; }
 .caixa-poster { position: absolute; outline: 2px solid transparent; outline-offset: -2px; transition: outline-color var(--rapido) var(--suave); }
 .caixa-poster.pede { outline-color: var(--caneta-atencao); }
 .caixa-poster.destaque { outline-color: var(--ultra); }
 @media (prefers-reduced-motion: reduce) { .caixa-poster { transition: none; } }
-.caixa-poster .visto { position: absolute; right: 6px; top: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--caneta-visto); pointer-events: none; box-shadow: 0 0 0 2px rgb(0 0 0 / 35%); }
 .caixa-poster i { position: absolute; top: 0; left: 0; background: var(--papel); color: var(--tinta); font: 500 11.5px/1.1 var(--sans); font-style: normal; border-radius: 0 0 6px 0; padding: 1px 6px; }
 .lendo-pagina { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .lendo-pagina::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--ultra); animation: ler-pagina 2.2s ease-in-out infinite alternate; }

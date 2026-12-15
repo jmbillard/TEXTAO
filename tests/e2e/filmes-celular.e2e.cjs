@@ -650,7 +650,8 @@ async function semPosterNoAndroid(p, f) {
   assert.ok(Math.abs(imagem.zoom - 1) < 0.01, `sem pôster, a página inteira (zoom ${imagem.zoom})`);
   assert.deepEqual(await nota.evaluateAll((ns) => ns.filter((n) => Number(n.style.opacity) > 0.5).map((n) => n.textContent)), ['sem pôster']);
   assert.equal(await cardNa(p, 3).locator('.cc-opcoes, .cc-explica').count(), 0, 'sem pôster não é pergunta');
-  assert.equal(await cardNa(p, 3).locator('.ficha-marca').getAttribute('aria-label'), 'Pronto');
+  assert.equal(await cardNa(p, 3).getAttribute('data-estado'), 'pronto');
+  assert.equal(await cardNa(p, 3).locator('.ficha-marca, .bolinha-estado').count(), 0, 'o card certo não mostra marca');
   await semRolagemDeLado(p, 'Android, sem pôster');
   await alvosDe44(p, 'Android, sem pôster');
   await capturar(p, 'android-09-sem-poster');
@@ -710,7 +711,15 @@ async function esperarPosicao(p, posicao, onde) {
  */
 async function responderNoCard(p, pc, id, mudancas) {
   // o Bruno abre o "qual filme?" do Corvo no computador: no celular, a bolinha dele e o Corvo grifado com a rubrica
-  await pc.getByRole('button', { name: 'Qual filme?' }).click();
+  await pc.locator('.cartao-filme[aria-label$="Qual filme?"]').locator('.cf-poster').click();
+  // o card com a pergunta fica destacado inteiro (fundo tingido, contorno nos quatro lados), sem marca na quina
+  const corvo = cardNa(p, 1);
+  assert.equal(await corvo.getAttribute('data-estado'), 'pede');
+  assert.match(await corvo.getAttribute('aria-label'), /Qual filme\?$/);
+  assert.equal(await corvo.locator('.ficha-marca, .bolinha-estado').count(), 0, 'sem marca na quina');
+  const lados = await corvo.evaluate((el) => { const c = getComputedStyle(el); return [c.borderTopColor, c.borderRightColor, c.borderBottomColor, c.borderLeftColor, c.borderTopWidth, c.borderLeftWidth]; });
+  assert.equal(new Set(lados.slice(0, 4)).size, 1, `o contorno é inteiro: ${lados}`);
+  assert.equal(lados[4], lados[5], 'contorno igual nos lados');
   await p.locator('.sequencia-gente .presente').first().waitFor({ timeout: 15000 });
   await cardNa(p, 1).locator('.rubrica', { hasText: 'Bruno tá vendo' }).waitFor({ timeout: 15000 });
   assert.ok(await cardNa(p, 1).evaluate((el) => el.classList.contains('ocupado')), 'o card do Corvo grifado na cor do Bruno');
@@ -728,7 +737,7 @@ async function responderNoCard(p, pc, id, mudancas) {
 
   // tocar no candidato: a marca nova (✓) aparece no lugar, e a sequência anda sozinha para o Rivais
   await opcoes.first().tap();
-  await cardNa(p, 1).locator('.ficha-marca[aria-label="Pronto"]').waitFor({ timeout: 10000 });
+  await cardNa(p, 1).locator('xpath=self::*[@data-estado="pronto"]').waitFor({ timeout: 10000 });
   assert.equal((await p.locator('.sequencia-barra .posicao').textContent()).trim(), '2/4', 'a marca nova aparece antes de andar');
   if (CAPTURAS) await p.screenshot({ path: join(CAPTURAS, 'iphone-08-respondido.png') });
   await esperarPosicao(p, '3/4', 'respondido, a sequência anda sozinha');
@@ -739,7 +748,7 @@ async function responderNoCard(p, pc, id, mudancas) {
   let previa = await previaNoServidor(p, id);
   assert.equal(previa.paginas[0].filmes[1].escolha.filme, 'recCorvo94');
   assert.equal(previa.paginas[0].filmes[1].conferencia.marca, 'ok');
-  await pc.locator('.cartao-filme', { hasText: 'O CORVO' }).locator('.ficha-marca[aria-label="Pronto"]').waitFor({ timeout: 10000 });
+  await pc.locator('.cartao-filme', { hasText: 'O CORVO' }).locator('xpath=self::*[@data-estado="pronto"]').waitFor({ timeout: 10000 });
 
   // o ano do Rivais, mas a pessoa volta ao Corvo antes da resposta chegar: grava, e a sequência não anda sozinha
   let soltar;
@@ -751,7 +760,7 @@ async function responderNoCard(p, pc, id, mudancas) {
   await arrastar(p, 0.6);
   assert.deepEqual(await filmeAVista(p), ['2/4', 'O CORVO']);
   soltar();
-  await cardNa(p, 2).locator('.ficha-marca[aria-label="Pronto"]').waitFor({ timeout: 10000 });
+  await cardNa(p, 2).locator('xpath=self::*[@data-estado="pronto"]').waitFor({ timeout: 10000 });
   await p.waitForTimeout(1200);
   assert.deepEqual(await filmeAVista(p), ['2/4', 'O CORVO'], 'quem já saiu do filme não é levado embora');
   await p.unroute(filmeDoRivais);
@@ -802,7 +811,7 @@ async function naTarde(navegador, s, leitura, pdf) {
     const card = cardNa(p, k);
     assert.ok(await card.evaluate((el) => el.classList.contains('tarde')), 'o card da Tarde é o reduzido');
     assert.equal(await card.locator('.cc-sessao, .cc-linha, .cc-artes').count(), 0, 'o card da Tarde não mostra sessão, ano, data nem artes');
-    assert.equal(await card.locator('.ficha-marca').count(), 1, 'o card da Tarde tem a marca');
+    assert.equal(await card.locator('.ficha-marca, .bolinha-estado').count(), 0, 'o card da Tarde não tem marca na quina');
   }
   assert.equal(await cardNa(p, 2).getByRole('button', { name: 'Subir para a vaga' }).count(), 0, 'sem a vaga em cima, não sobe');
 
@@ -822,7 +831,7 @@ async function naTarde(navegador, s, leitura, pdf) {
   await capturar(p, 'android-08-sessao');
   // a sessão escolhida responde: pronto, e a sequência anda sozinha
   await cardNa(p, 1).locator('.cc-opcoes.sessao button', { hasText: 'SUPERCINE' }).tap();
-  await cardNa(p, 1).locator('.ficha-marca[aria-label="Pronto"]').waitFor({ timeout: 10000 });
+  await cardNa(p, 1).locator('xpath=self::*[@data-estado="pronto"]').waitFor({ timeout: 10000 });
   await esperarPosicao(p, '3/4', 'com a sessão, a sequência anda sozinha');
   assert.deepEqual(mudancas, [{ subir: true }, { sessao: 'SUPERCINE' }]);
   const previa = await (async () => {
