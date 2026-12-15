@@ -335,8 +335,8 @@ describe('a tela final', () => {
       ]),
     ]);
 
-  it('a conta: os prontos que vão no Enviar (o que deu erro vai de novo), os com pergunta e os que já estão no Trello', () => {
-    expect(telaFinal(seq())).toMatchObject({ prontos: 3, pergunta: 2, trello: 3 });
+  it('a conta: os prontos que vão no Enviar (o que deu erro vai de novo), os com pergunta e os cards já criados', () => {
+    expect(telaFinal(seq())).toMatchObject({ prontos: 3, pergunta: 2, feitos: 3 });
   });
 
   it('quantos cards nascem no Enviar: um por filme pronto de sessão própria e o da semana da Sessão da Tarde (V10)', () => {
@@ -353,6 +353,37 @@ describe('a tela final', () => {
     expect(fim.nascem).toEqual({ filmes: 0, semanas: 2 });
     // o sem data fica de fora, com as outras pendências
     expect(fim.pendencias.map((k) => tarde[k].filme.titulo)).toEqual(['SEM DATA']);
+  });
+
+  it('os cards já criados contam cards: a semana da Sessão da Tarde é um card só, e a semana sem card não conta (R1)', () => {
+    const card = (link?: string): Partial<FilmeLido> => ({ conferencia: { ...conf('trello'), ...(link ? { link } : { semCard: true }) } });
+    const fim = telaFinal(
+      montarSequencia([
+        pagina(2, [
+          filme('TARDE UM', 'SESSÃO DA TARDE', '30/11/2026', card('https://trello.com/c/SEMANA1')),
+          filme('TARDE DOIS', 'SESSÃO DA TARDE', '01/12/2026', card('https://trello.com/c/SEMANA1')),
+          filme('TARDE TRÊS', 'SESSÃO DA TARDE', '02/12/2026', card('https://trello.com/c/SEMANA1')),
+          filme('SEM CARD', 'SESSÃO DA TARDE', '07/12/2026', card()),
+          filme('DE SESSÃO PRÓPRIA', 'SUPERCINE', '05/12/2026', card('https://trello.com/c/FILME1')),
+        ]),
+      ]),
+    );
+    expect(fim.feitos).toBe(2);
+  });
+
+  it('a semana da Sessão da Tarde que já tem card, ou sem título a produzir, não conta como card a criar (R2)', () => {
+    const existe = (titulo: string): Partial<FilmeLido> => ({ conferencia: { ...conf('ok'), artes: { novas: [], existentes: [titulo] } } });
+    const fim = telaFinal(
+      montarSequencia([
+        pagina(2, [
+          filme('JÁ ENVIADO', 'SESSÃO DA TARDE', '30/11/2026', { conferencia: { ...conf('trello'), link: 'https://trello.com/c/SEMANA1' } }),
+          filme('CORRIGIDO DEPOIS', 'SESSÃO DA TARDE', '01/12/2026'),
+          filme('JÁ NO ACERVO', 'SESSÃO DA TARDE', '08/12/2026', existe('JÁ NO ACERVO')),
+          filme('SEMANA NOVA', 'SESSÃO DA TARDE', '15/12/2026'),
+        ]),
+      ]),
+    );
+    expect(fim.nascem).toEqual({ filmes: 0, semanas: 1 });
   });
 
   it('as pendências, na ordem da sequência, com a posição do filme (o toque volta até ele)', () => {
@@ -373,7 +404,7 @@ describe('a tela final', () => {
   it('o que saiu da prévia durante a revisão não conta nem fica pendente', () => {
     const s = seq().map((x) => (x.filme.titulo === 'QUAL ANO' || x.filme.titulo === 'PRONTO DA PÁGINA 1' ? { ...x, saiu: true } : x));
     const fim = telaFinal(s);
-    expect(fim).toMatchObject({ prontos: 2, pergunta: 1, trello: 3 });
+    expect(fim).toMatchObject({ prontos: 2, pergunta: 1, feitos: 3 });
     expect(fim.pendencias.map((k) => s[k].filme.titulo)).toEqual(['QUAL FILME']);
   });
 });

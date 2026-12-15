@@ -2,7 +2,7 @@
    os de sessão própria (Supercine, Tela Quente, Corujão…) por data, depois os da Sessão da Tarde por data; no mesmo
    dia, a ordem da página (a página no PDF e o filme nela). Os dados lidos não têm hora. */
 import type { CaixaDaPagina, FilmeLido, MudancaNoFilme, PaginaDaPrevia } from '../dados/armazenamento';
-import { contaDoFilme } from './andamento';
+import { contaDoFilme, contarCards } from './andamento';
 import { ehSessaoDaTarde } from './fileiras';
 
 export interface FilmeNaSequencia {
@@ -61,7 +61,7 @@ export function enquadrar(caixa: CaixaDaPagina | null, pagina: { width: number; 
 }
 
 /** "05/12/2026" → 20261205; sem data (ou fora do formato), depois de todas. */
-export function dia(data: string) {
+function dia(data: string) {
   const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(data.trim());
   return m ? Number(m[3]) * 10000 + Number(m[2]) * 100 + Number(m[1]) : Infinity;
 }
@@ -166,39 +166,23 @@ export interface EnvioNaTelaFinal {
 }
 
 /**
- * A tela final (#84), o último item da sequência: a conta (os prontos que vão no Enviar, os com pergunta e os que já
- * estão no Trello, a mesma da ficha da prévia), as pendências (a posição de cada uma, para o toque voltar ao filme) e o
- * resultado do envio em cada filme. O que saiu da prévia durante a revisão fica de fora.
+ * A tela final (#84), o último item da sequência: a conta (os prontos que vão no Enviar, os com pergunta e os cards já
+ * criados, a mesma da ficha da prévia), os cards que nascem, as pendências (a posição de cada uma, para o toque voltar
+ * ao filme) e o resultado do envio em cada filme. O que saiu da prévia durante a revisão fica de fora.
  */
 export function telaFinal(seq: FilmeNaSequencia[]) {
-  const conta = { prontos: 0, pergunta: 0, trello: 0 };
+  const conta = { prontos: 0, pergunta: 0 };
   const pendencias: number[] = [];
   const envio: EnvioNaTelaFinal[] = [];
-  // os cards que o Enviar faz nascer (V10): um por filme pronto de sessão própria; a Sessão da Tarde vai no card da
-  // semana dela (de segunda a domingo), que nasce ou ganha os filmes novos
-  let filmes = 0;
-  const semanas = new Set<number>();
   seq.forEach((s, k) => {
     if (s.saiu) return;
     const onde = contaDoFilme(s.filme);
-    if (onde) conta[onde]++;
-    if (onde === 'prontos') {
-      if (!s.tarde) filmes++;
-      else if (Number.isFinite(dia(s.filme.data))) semanas.add(segundaDaSemana(s.filme.data));
-    }
+    if (onde === 'prontos' || onde === 'pergunta') conta[onde]++;
     if (s.pendente) pendencias.push(k);
     const e = s.filme.envio;
     if (e) envio.push({ k, estado: e.estado, ...(e.link ? { link: e.link } : {}), ...(e.erro ? { erro: e.erro } : {}) });
   });
-  return { ...conta, pendencias, envio, nascem: { filmes, semanas: semanas.size } };
-}
-
-/** A segunda-feira da semana do dia "DD/MM/AAAA", em dias desde 1970 (a chave da semana do card da Sessão da Tarde). */
-export function segundaDaSemana(data: string) {
-  const [d, m, a] = data.trim().split('/').map(Number);
-  const dias = Math.floor(Date.UTC(a, m - 1, d) / 86400000);
-  // 01/01/1970 foi uma quinta: (dias + 3) % 7 é 0 na segunda
-  return dias - ((dias + 3) % 7);
+  return { ...conta, ...contarCards(seq.filter((s) => !s.saiu).map((s) => s.filme)), pendencias, envio };
 }
 
 /** O que a imagem de cima mostra numa posição da rolagem (em filmes: 2,5 é o meio do caminho entre o 3º e o 4º). */

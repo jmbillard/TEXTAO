@@ -6,7 +6,7 @@ import type { FilmeLido, PaginaDaPrevia } from '../dados/armazenamento';
 import { nomeDoCardDaSemana } from '../modelo/nomeDoCardDaSemana';
 import { tituloDoFilmeNoCard } from '../modelo/filmeNoCard';
 import { ehSessaoDaTarde } from './fileiras';
-import { dia, segundaDaSemana } from './sequencia';
+import { segundaDaSemana } from './andamento';
 
 export interface CardNaCriacao {
   chave: string;
@@ -43,7 +43,7 @@ export const rodadasEmCurso = (paginas: readonly PaginaDaPrevia[]) => [
 ];
 
 /** "05/12/2026" → "2026-12-05" */
-const isoDe = (data: string) => (Number.isFinite(dia(data)) ? data.trim().split('/').reverse().join('-') : '');
+const isoDe = (data: string) => (segundaDaSemana(data) === null ? '' : data.trim().split('/').reverse().join('-'));
 const ddmm = (data: string) => data.trim().slice(0, 5);
 
 function estadoDe(filmes: readonly FilmeLido[]): Pick<CardNaCriacao, 'estado' | 'link' | 'erro' | 'semCard'> {
@@ -88,7 +88,8 @@ export function criacaoDosCards(paginas: readonly PaginaDaPrevia[], rodadas: rea
   daRodada
     .filter(({ f }) => ehSessaoDaTarde(f.sessao))
     .forEach(({ numero, f }, k) => {
-      const chave = Number.isFinite(dia(f.data)) ? `semana-${segundaDaSemana(f.data)}` : `sem-data-${numero}-${k}`;
+      const segunda = segundaDaSemana(f.data);
+      const chave = segunda === null ? `sem-data-${numero}-${k}` : `semana-${segunda}`;
       semanas.set(chave, [...(semanas.get(chave) ?? []), f]);
     });
   const cards = [...proprios, ...[...semanas].map(([chave, filmes]) => cardDaSemana(chave, filmes))];

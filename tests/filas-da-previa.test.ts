@@ -28,6 +28,12 @@ describe('o pôster sem filme', () => {
     expect(f.baixo.map((it) => [it.tipo, it.i])).toEqual([['filme', 2], ['completar', 4]]);
   });
 
+  it('o pôster do filme que a pessoa tirou da página não ganha o card (R3)', () => {
+    const p = pagina(2, [filme('KONG', 'SUPERCINE', 0), filme('RIVAIS', 'TELA QUENTE', 2), filme('TARDE UM', 'SESSÃO DA TARDE', 3), filme('TARDE DOIS', 'SESSÃO DA TARDE', 4)]);
+    p.posteres[1] = { ...p.posteres[1], doFilmeTirado: true };
+    expect(montarFileiras(p).cima.map((it) => it.tipo)).toEqual(['filme', 'filme']);
+  });
+
   it('numa página de uma fileira só, fica em cima', () => {
     const f = montarFileiras(pagina(2, [filme('KONG', 'SUPERCINE', 0)], { fileiraDeCima: [] }));
     expect(f.cima.map((it) => it.tipo)).toEqual(['filme', 'completar', 'completar', 'completar', 'completar']);

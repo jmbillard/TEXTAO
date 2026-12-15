@@ -57,8 +57,8 @@ export function montarFileiras(p: PaginaDaPrevia): Fileiras {
   // o pôster sem filme: na fileira de baixo quando a página tem duas e ele não está na de cima
   const usados = new Set(p.filmes.map((f) => f.poster));
   const deCima = p.fileiraDeCima ?? [];
-  p.posteres.forEach((_, k) => {
-    if (!usados.has(k)) (deCima.length && !deCima.includes(k) ? baixo : cima).push({ tipo: 'completar', i: k, x: 0, c: centro(k) });
+  p.posteres.forEach((po, k) => {
+    if (!usados.has(k) && !po.doFilmeTirado) (deCima.length && !deCima.includes(k) ? baixo : cima).push({ tipo: 'completar', i: k, x: 0, c: centro(k) });
   });
   p.vagas.forEach((v, i) => cima.push({ tipo: 'vaga', i, texto: v.texto, x: 0, c: (v.caixa.x + v.caixa.width / 2) / largura }));
   const n = Math.max(cima.length, baixo.length, 1);
