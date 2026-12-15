@@ -2,7 +2,7 @@
 
 Esta lista confere a tela da prévia de filmes, a partir da revisão do protótipo `ficha-do-filme-real`. O protótipo foi
 montado com a grade real de janeiro de 2027 e por isso fica fora do git. Em 15/12/2026, o usuário aprovou a
-alternativa C, a de uma fila por vez. A lista cobre só o que se vê e o que se faz na tela; as regras de funcionamento
+alternativa C, a de uma fileira por vez. A lista cobre só o que se vê e o que se faz na tela; as regras de funcionamento
 ficam no `GLOSSARY.md` (Prévia, Filme, Sessão da Tarde, Identidade própria do filme).
 
 A lista vai inteira no briefing de cada ticket da tela. O agente marca cada item antes de subir, e o gestor confere
@@ -18,11 +18,12 @@ cada item pelas capturas.
     usa essa opção. É uma variação da peça, não uma cópia.
   - O botão Enviar é o mesmo do editor de roteiros e passa a receber os textos como opção. A prévia de filmes usa
     "Criar cards"; o editor de roteiros continua como está. (Na implementação: o botão da prévia e o Enviar do editor
-    eram peças diferentes; os textos viraram a opção `rotulos` do `ResumoDoEnvio`, com o `CRIAR_CARDS`.)
+    eram peças diferentes. Os textos chegaram a virar uma opção do `ResumoDoEnvio`, mas só a prévia de filmes usa o
+    resumo, e a opção saiu: os textos moram na peça.)
   - O título do card do filme (`Titulo`) deixa de ser editável em toda a prévia.
   - As bolinhas das páginas da prévia mudam na própria peça: a da página atual fica grande, as outras pequenas, e
     nenhuma tem anel em volta.
-  - Peça nova: a barra da fila, com anterior, contador e próxima, fixa no pé da tela.
+  - Peça nova: a barra da fileira (`BarraDaFileira`), com anterior, contador e próxima, fixa no pé da tela.
   - O card da vaga do pôster é uma variação do card do filme (`cartao-filme`), para o pôster que ficou sem filme.
 
 ## Topo
@@ -38,26 +39,35 @@ cada item pelas capturas.
 - [x] O contorno do pôster tem 2 px, justo e centrado na imagem (no máximo meio pixel de folga em cada lado), com o
   tamanho da imagem e a cor do estado. Não há risco à mão.
 
-## Filas (computador e tablet)
+## Fileiras (computador e tablet)
 
-- [x] Os cards da fileira de cima da página ficam numa fila acima dela; os da fileira de baixo (a Sessão da Tarde),
-  numa fila abaixo dela. Cada card fica alinhado à coluna do seu pôster.
-- [x] A tela mostra uma fila por vez. A barra fixa no pé da tela tem "‹ Anterior", "Página N · em cima" (ou "embaixo")
-  com "fila N/T", e "Próxima ›".
-- [x] Trocar de fila não move os botões da barra: dá para passar todas as filas clicando sempre no mesmo ponto.
-- [x] A fila que não tem card é pulada, e o contador conta só as filas com card.
-- [x] Na última fila, "Próxima ›" vira "Resumo ›", que abre o resumo.
-- [x] A fila da vez fica inteira à vista acima da barra, com os cards e a faixa dela na página. A página rola só o
+Na tela e no código, a fileira de cards da prévia se chama "fileira" (no `GLOSSARY.md`); "fila" é a Fila dos
+roteiros.
+
+- [x] Os cards da fileira de cima da página ficam acima dela; os da fileira de baixo (a Sessão da Tarde), abaixo
+  dela. Cada card fica alinhado à coluna do seu pôster.
+- [x] A tela mostra uma fileira por vez. A barra fixa no pé da tela tem "‹ Anterior", "Página N · em cima" (ou "embaixo")
+  com "fileira N/T", e "Próxima ›".
+- [x] Trocar de fileira não move os botões da barra: dá para passar todas as fileiras clicando sempre no mesmo ponto.
+- [x] A fileira que não tem card é pulada, e o contador conta só as fileiras com card.
+- [x] Na última fileira, "Próxima ›" vira "Resumo ›", que abre o resumo, à vista: se o botão "Criar cards" saiu
+  da tela, a página rola até o topo antes.
+- [x] A fileira da vez fica inteira à vista acima da barra, com os cards e a faixa dela na página. A página rola só o
   necessário.
 - [x] A outra fileira fica esmaecida por uma faixa que vai de uma borda à outra da página, do topo dos cabeçalhos ao
   pé das legendas. O limite da faixa cai no espaço entre as duas fileiras.
 - [x] O título geral da página fica fora da faixa, e nenhum pôster é cortado por ela. Uma página com uma fileira só
   não tem faixa.
-- [x] Os cards da fila esmaecida ficam esmaecidos e não respondem ao clique.
+- [x] Os cards da fileira esmaecida ficam esmaecidos e não respondem ao clique.
+- [x] O aviso do desfazer (depois de "Tirar da página") fica acima da barra, sem cobri-la.
+- [x] Quando muda a fileira, os cards deslizam até o novo lugar e a nova largura; o card que entra surge aos poucos.
 
 ## Card do filme
 
-- [x] Todo card mostra a miniatura do pôster, inclusive os da fila de cima (com 8 colunas).
+- [x] Todo card mostra a miniatura do pôster, inclusive os da fileira de cima (com 8 colunas) e os estreitos da
+  fileira de baixo, onde a miniatura fica pequena no canto e o título recua para ela.
+- [x] Em 1440, 1280, 1024 e 820, nada se corta: o lápis não cobre o "inédito", a sessão longa quebra em duas linhas,
+  e no card estreito com aviso o ano sai da linha da data.
 - [x] O ano vem entre parênteses, logo depois do título: "SHREK (2001)". Quando o título é cortado, o ano desce para a
   linha da data.
 - [x] A linha de baixo traz só a data e o "inédito".
@@ -71,11 +81,14 @@ cada item pelas capturas.
 - [x] O pôster numerado que ficou sem filme na leitura ganha um card na posição dele, com a miniatura do pôster,
   "sem título" e a data da coluna.
 - [x] O clique nesse card abre "Acrescentar filme" com a sessão e a data da coluna já preenchidas.
+- [x] O pôster de um filme tirado da página não ganha esse card; o filme que volta (pelo desfazer) e cujo pôster
+  outro filme pegou volta sem pôster.
 
 ## Ficha no balão
 
 - [x] No computador e no tablet (1440, 1024 e 820), o balão abre ao lado do filme, sem cobrir o card, o pôster, a
-  legenda nem o cabeçalho da coluna.
+  legenda nem o cabeçalho da coluna. A ficha estreita fica em duas colunas.
+- [x] Fechar a ficha (Esc ou o fechar) devolve o foco ao lápis do card.
 - [x] Na janela estreita e no celular, o balão fica preso ao pé da tela e o título do card continua à vista. A
   rolagem fica dentro do raio.
 
@@ -84,15 +97,18 @@ cada item pelas capturas.
 - [x] O botão do topo diz "Criar cards", sem o ícone do Trello. Enquanto cria, diz "Criando cards…".
 - [x] O resumo diz quantos cards serão criados (por exemplo, "32 cards de filme e 4 da semana da Sessão da Tarde"),
   mostra "nenhum criado ainda" ou "N já criados", e termina no botão "Criar N cards", que conta cards, não filmes.
+  A lista da prévia, o resumo, o botão e o celular contam a mesma coisa: cards. A semana da Sessão da Tarde que já
+  tem card não entra na conta.
 - [x] Quem fica de fora aparece com "ficam para a próxima vez que criar os cards".
 - [x] O botão "+ filme" substitui o "+ Acrescentar filme". O balão que ele abre continua com o título
   "Acrescentar filme".
 - [x] O andamento da criação: depois do "Criar N cards", a prévia sai de cena e a tela fica só com os cards que vão
   nascer, no desenho do card do quadro, com a capa do pôster, o título com o ano, a sessão e o dia. A semana da
   Sessão da Tarde é um card só. O card que espera fica esmaecido e passa a inteiro quando o servidor o cria; o que dá
-  erro mostra o motivo no próprio card. No topo, "Criando cards · 3 de 8". No fim, o fecho ("7 cards criados · 1 com
+  erro diz "O card não foi criado. Vai de novo no próximo Criar cards." (o motivo técnico fica só no `title` e no
+  log; não há botão de tentar de novo, o filme continua pronto e vai no próximo Criar cards). No topo, "Criando cards · 3 de 8". No fim, o fecho ("7 cards criados · 1 com
   erro") e o "Voltar para a prévia". Recarregar no meio volta à mesma tela. No celular, uma coluna. A tela não fala do
-  Trello; só o motivo do erro, que vem do servidor, pode citá-lo.
+  Trello. A mesma frase vale para o erro no resumo, no balão da prévia e na sequência do celular.
 
 ## Celular
 
@@ -101,3 +117,4 @@ cada item pelas capturas.
 - [x] O contorno fica justo no pôster também no celular.
 - [x] O card mostra o ano entre parênteses, e o título não é editável.
 - [x] A tela final termina em "Criar N cards".
+- [x] Na lista das prévias, o andamento diz "1 card criado" ou "N cards criados", sem citar o Trello.
