@@ -833,6 +833,13 @@ guardou o arquivo. A primeira pessoa que abre prepara, pela mesma subida da mão
 por e-mail" e acende a bolinha do Filmes no topo.
 _Evitar_: prévia pendente (pendente é a que ainda tem filme por revisar ou mandar)
 
+**Fileira**:
+Na prévia aberta no computador e no tablet, os cards de uma fileira de pôsteres da página: a **fileira de cima**
+(os filmes de identidade própria), acima da página, e a **fileira de baixo** (a Sessão da Tarde), abaixo dela. A tela
+mostra uma fileira por vez; a barra do pé passa de uma à outra ("Página 2 · em cima", "fileira 3/9"), pulando a
+fileira sem card. A outra fileira da página fica esmaecida.
+_Evitar_: fila (a Fila é a lista de roteiros)
+
 **Sequência de filmes**:
 A prévia aberta no celular: os filmes um atrás do outro, sem paginar o PDF, cada um com a página ampliada no pôster
 dele em cima e o card embaixo, em que se responde a pergunta do !. A ordem: primeiro os de sessão própria por data,

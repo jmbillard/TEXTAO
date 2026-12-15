@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FilmeLido, PaginaDaPrevia } from '../src/dados/armazenamento';
 import { montarFileiras } from '../src/filmes/fileiras';
-import { faixasDoVeu, filasDaPrevia, ladoDaPagina, posicaoNasFilas, rolagemMinima, trechoDaFila } from '../src/filmes/filas';
+import { faixasDoVeu, fileirasDaPrevia, ladoDaPagina, posicaoNasFileiras, rolagemMinima, trechoDaFileira } from '../src/filmes/fileiraDaVez';
 
 const filme = (titulo: string, sessao: string, poster: number | null): FilmeLido => ({ titulo, sessao, poster, data: '04/01/2027', ano: 2020, inedito: false }) as FilmeLido;
 const caixa = (x: number, y: number) => ({ x, y, width: 100, height: 150 });
@@ -41,25 +41,25 @@ describe('o pôster sem filme', () => {
   });
 });
 
-describe('uma fila por vez', () => {
+describe('uma fileira por vez', () => {
   const todos = (n: number) => pagina(n, [0, 1, 2].map((k) => filme(`F${k}`, 'SUPERCINE', k)).concat([filme('T3', 'SESSÃO DA TARDE', 3), filme('T4', 'SESSÃO DA TARDE', 4)]));
   const soEmCima = (n: number) => pagina(n, [0, 1, 2].map((k) => filme(`G${k}`, 'SUPERCINE', k)), { posteres: [caixa(100, 100), caixa(300, 100), caixa(500, 100)].map((c) => ({ caixa: c })), fileiraDeCima: [] });
 
-  it('as filas com card, página por página; a fila sem card fica de fora, e a página que não foi lida também', () => {
+  it('as fileiras com card, página por página; a fileira sem card fica de fora, e a página que não foi lida também', () => {
     const paginas = [todos(2), soEmCima(3), { ...todos(4), estado: 'erro' as const }, todos(5)];
-    expect(filasDaPrevia(paginas).map((f) => `${f.util}:${f.lado}`)).toEqual(['1:cima', '1:baixo', '2:cima', '4:cima', '4:baixo']);
+    expect(fileirasDaPrevia(paginas).map((f) => `${f.util}:${f.lado}`)).toEqual(['1:cima', '1:baixo', '2:cima', '4:cima', '4:baixo']);
   });
 
   it('a anterior e a próxima pulam o que não tem card; sem card na página, o contador fica sem posição', () => {
     const paginas = [todos(2), soEmCima(3), { ...todos(4), estado: 'erro' as const }, todos(5)];
-    const filas = filasDaPrevia(paginas);
-    expect(posicaoNasFilas(filas, paginas, 3, 'cima')).toMatchObject({ k: 2, total: 5, anterior: { numero: 2, lado: 'baixo' }, proxima: { numero: 5, lado: 'cima' } });
-    expect(posicaoNasFilas(filas, paginas, 4, 'cima')).toMatchObject({ k: -1, anterior: { numero: 3, lado: 'cima' }, proxima: { numero: 5, lado: 'cima' } });
-    expect(posicaoNasFilas(filas, paginas, 5, 'baixo')).toMatchObject({ k: 4, proxima: null });
-    expect(posicaoNasFilas(filas, paginas, 2, 'cima')).toMatchObject({ k: 0, anterior: null });
+    const fileiras = fileirasDaPrevia(paginas);
+    expect(posicaoNasFileiras(fileiras, paginas, 3, 'cima')).toMatchObject({ k: 2, total: 5, anterior: { numero: 2, lado: 'baixo' }, proxima: { numero: 5, lado: 'cima' } });
+    expect(posicaoNasFileiras(fileiras, paginas, 4, 'cima')).toMatchObject({ k: -1, anterior: { numero: 3, lado: 'cima' }, proxima: { numero: 5, lado: 'cima' } });
+    expect(posicaoNasFileiras(fileiras, paginas, 5, 'baixo')).toMatchObject({ k: 4, proxima: null });
+    expect(posicaoNasFileiras(fileiras, paginas, 2, 'cima')).toMatchObject({ k: 0, anterior: null });
     // a página sem card embaixo começa pelo lado que tem
-    expect(ladoDaPagina(filas, 3, 'baixo')).toBe('cima');
-    expect(ladoDaPagina(filas, 2, 'baixo')).toBe('baixo');
+    expect(ladoDaPagina(fileiras, 3, 'baixo')).toBe('cima');
+    expect(ladoDaPagina(fileiras, 2, 'baixo')).toBe('baixo');
   });
 });
 
@@ -78,13 +78,13 @@ describe('o véu da fileira que não está na vez', () => {
     expect(f.baixo.topo * 700).toBeLessThanOrEqual(400);
   });
 
-  it('a página de uma fileira só não tem véu; a fila vai com as colunas inteiras', () => {
+  it('a página de uma fileira só não tem véu; a fileira vai com as colunas inteiras', () => {
     const p = pagina(2, [], { fileiraDeCima: [] });
     expect(faixasDoVeu(p)).toBeNull();
-    expect(trechoDaFila(p, 'cima')).toEqual({ topo: 50 / 700, pe: 580 / 700 });
+    expect(trechoDaFileira(p, 'cima')).toEqual({ topo: 50 / 700, pe: 580 / 700 });
   });
 
-  it('a página rola o mínimo para a fila da vez ficar inteira acima da barra', () => {
+  it('a página rola o mínimo para a fileira da vez ficar inteira acima da barra', () => {
     expect(rolagemMinima({ topo: 100, pe: 600 }, 8, 800)).toBe(0);
     expect(rolagemMinima({ topo: 300, pe: 900 }, 8, 800)).toBe(100);
     expect(rolagemMinima({ topo: -40, pe: 300 }, 8, 800)).toBe(-48);

@@ -5,8 +5,8 @@
 // (títulos longos) e a Sessão da Tarde embaixo, mais uma segunda página, sobe pelo seletor de arquivos e confere a página lida: a data que a
 // leitura devolve como AAAA-MM-DD aparece como DD/MM (V1), a sessão "---" fica sem sessão e pede "qual sessão?" (V2), o
 // filme lido duas vezes fica marcado como repetido (V5), e em 1440, 1280 e 1024 nada vaza do cartão, a página não rola
-// de lado e o título não quebra no meio da palavra (V6). A troca de página passa pela transição (V21). Uma fila por vez:
-// a barra do pé passa as filas com o "Próxima ›" sem sair do lugar, até o "Resumo ›". Depois o Criar cards: um card por filme pronto, nenhum com "---" e
+// de lado e o título não quebra no meio da palavra (V6). A troca de página passa pela transição (V21). Uma fileira por vez:
+// a barra do pé passa as fileiras com o "Próxima ›" sem sair do lugar, até o "Resumo ›". Depois o Criar cards: um card por filme pronto, nenhum com "---" e
 // o repetido uma vez só. Por fim, quem não tem a permissão "Revisar e enviar filmes" vê a prévia sem corrigir nem
 // enviar (V23). A ficha do filme (V3/V4): corrigir a data do sem data, tirar um filme (com o desfazer) e acrescentar o
 // que a leitura não achou; o resumo e o Criar cards seguem a página corrigida. Com CAPTURAS=<pasta>, guarda as telas nos temas claro e escuro.
@@ -142,42 +142,42 @@ async function conferirOCartao(p, largura) {
   assert.deepEqual(r, [], `em ${largura}px`);
 }
 
-/** A barra da fila: o "Próxima ›" e o "‹ Anterior". */
-const proximaFila = (p) => p.locator('.barra-da-fila .seta').last().click();
-const filaAnterior = (p) => p.locator('.barra-da-fila .seta').first().click();
+/** A barra da fileira: o "Próxima ›" e o "‹ Anterior". */
+const proximaFileira = (p) => p.locator('.barra-da-fileira .seta').last().click();
+const fileiraAnterior = (p) => p.locator('.barra-da-fileira .seta').first().click();
 /** A data do card (sem o ano, que só aparece na linha quando o título é cortado). */
 const DATA = '.cf-linha > span:not(.cf-ano)';
 
-/** Uma fila por vez: o "Próxima ›" clicado sempre no mesmo ponto passa as filas (a de cima, a de baixo, a página
-    seguinte) e, na última, vira "Resumo ›" e abre o resumo. O botão não sai do lugar; a fila da vez fica inteira à
+/** Uma fileira por vez: o "Próxima ›" clicado sempre no mesmo ponto passa as fileiras (a de cima, a de baixo, a página
+    seguinte) e, na última, vira "Resumo ›" e abre o resumo. O botão não sai do lugar; a fileira da vez fica inteira à
     vista acima da barra, e a outra não responde. */
-async function filaPorFila(p) {
-  const botao = p.locator('.barra-da-fila .seta').last();
-  const rotulo = p.locator('.barra-da-fila-rotulo');
+async function fileiraPorFileira(p) {
+  const botao = p.locator('.barra-da-fileira .seta').last();
+  const rotulo = p.locator('.barra-da-fileira-rotulo');
   const caixa = await botao.boundingBox();
   const ponto = { x: caixa.x + caixa.width / 2, y: caixa.y + caixa.height / 2 };
   const vistos = [];
   for (let i = 0; i < 10; i++) {
-    // a troca de fila (e de página) anima: espera assentar
+    // a troca de fileira (e de página) anima: espera assentar
     await p.waitForTimeout(700);
     vistos.push((await rotulo.textContent()).replace(/\s+/g, ' ').trim());
     const agora = await botao.boundingBox();
     assert.deepEqual([agora.x, agora.y, agora.width], [caixa.x, caixa.y, caixa.width], `o botão não sai do lugar (${vistos.at(-1)})`);
-    const lado = await p.locator('.previa-pagina').getAttribute('data-fila');
-    // a fila da vez inteira acima da barra; a outra, inerte
+    const lado = await p.locator('.previa-pagina').getAttribute('data-vez');
+    // a fileira da vez inteira acima da barra; a outra, inerte
     const r = await p.evaluate((l) => {
       const f = document.querySelector(`.fileira.${l}`).getBoundingClientRect();
-      const barra = document.querySelector('.barra-da-fila').getBoundingClientRect();
+      const barra = document.querySelector('.barra-da-fileira').getBoundingClientRect();
       const outra = document.querySelector(`.fileira.${l === 'cima' ? 'baixo' : 'cima'}`);
       return { topo: f.top, pe: f.bottom, barra: barra.top, outraInerte: outra ? outra.inert : true };
     }, lado);
-    assert.ok(r.topo >= 0 && r.pe <= r.barra, `a fila ${lado} à vista acima da barra: ${JSON.stringify(r)}`);
-    assert.ok(r.outraInerte, 'a outra fila não responde');
+    assert.ok(r.topo >= 0 && r.pe <= r.barra, `a fileira ${lado} à vista acima da barra: ${JSON.stringify(r)}`);
+    assert.ok(r.outraInerte, 'a outra fileira não responde');
     if ((await botao.textContent()).includes('Resumo')) break;
     await p.mouse.click(ponto.x, ponto.y);
   }
-  assert.deepEqual(vistos, ['Página 1 · em cimafila 1/3', 'Página 1 · embaixofila 2/3', 'Página 2 · em cimafila 3/3']);
-  await capturar(p, 'fila-ultima');
+  assert.deepEqual(vistos, ['Página 1 · em cimafileira 1/3', 'Página 1 · embaixofileira 2/3', 'Página 2 · em cimafileira 3/3']);
+  await capturar(p, 'fileira-ultima');
   await p.mouse.click(ponto.x, ponto.y);
   await p.locator('.balao-do-envio').waitFor();
   await p.keyboard.press('Escape');
@@ -191,7 +191,7 @@ async function filaPorFila(p) {
     desfazer) e acrescenta o filme que a leitura não achou; o resumo e o Criar cards seguem a página corrigida. */
 async function fichaDoFilme(p, trello) {
   await p.locator('.fileira.baixo .cartao-filme', { hasText: 'TARDE SEM DATA' }).waitFor({ timeout: 30000 });
-  await proximaFila(p);
+  await proximaFileira(p);
   // V3: a ficha do filme. A data do sem data se corrige no balão preso ao cartão, e ele fica pronto
   const semData = p.locator('.fileira.baixo .cartao-filme', { hasText: 'TARDE SEM DATA' });
   await semData.locator('.cf-poster').click();
@@ -205,7 +205,7 @@ async function fichaDoFilme(p, trello) {
   assert.equal(await semData.locator(DATA).textContent(), '06/01');
   await p.keyboard.press('Escape');
   await fichaAberta.waitFor({ state: 'detached' });
-  await filaAnterior(p);
+  await fileiraAnterior(p);
   // V3: tirar da página, pelo lápis do cartão; o desfazer o põe de volta, e tirado de novo ele não ganha card
   const titanicDeNovo = () => p.locator('.fileira.cima .cartao-filme', { hasText: 'TITANIC' });
   const tirarOTitanic = async () => {
@@ -326,15 +326,15 @@ async function principal() {
     // o ano entre parênteses depois do título; o título não se edita no card
     assert.equal(await titanic.locator('.cf-titulo').textContent(), 'TITANIC (1997)');
     assert.equal(await p.locator('input.cf-titulo').count(), 0);
-    await capturar(p, 'fila-de-cima');
-    await proximaFila(p);
+    await capturar(p, 'fileira-de-cima');
+    await proximaFileira(p);
     await p.waitForTimeout(800);
-    await capturar(p, 'fila-de-baixo');
+    await capturar(p, 'fileira-de-baixo');
     assert.equal(await deBaixo.nth(2).locator('.ficha-marca[aria-label="Sem data"]').count(), 1, 'o sem data pede atenção');
     await deBaixo.nth(2).locator('.ficha-marca').click();
     await p.locator('.balao-filme', { hasText: 'fica de fora quando criar os cards' }).waitFor();
     await p.keyboard.press('Escape');
-    await filaAnterior(p);
+    await fileiraAnterior(p);
 
     // V18: a semana que não precisou de card não diz "já tem card": a bolinha do pronto e a nota, sem o logo do Trello
     const semCard = deBaixo.nth(0);
@@ -349,7 +349,7 @@ async function principal() {
     assert.deepEqual(await estadosDasPaginas(), ['falta:falta', 'entrada:entrada']);
     assert.deepEqual(await p.locator('.previa-paginas .bolinha').evaluateAll((b) => b.map((x) => x.getAttribute('aria-label'))), ['Página 1 · pede atenção', 'Página 2 · lida']);
 
-    await filaPorFila(p);
+    await fileiraPorFileira(p);
 
     // V21: trocar de página (pelas bolinhas, pelas setas ou pelo teclado) passa pela transição da página
     await p.evaluate(() => {
@@ -531,7 +531,7 @@ async function principal() {
     await capturar(c, 'acrescentar-no-celular');
     assert.deepEqual(erros, [], 'erros na página');
     await celular.close();
-    console.log('ok: a prévia no computador: a data, a sessão desconhecida, o repetido, o cartão que não vaza, uma fila por vez e o Criar cards');
+    console.log('ok: a prévia no computador: a data, a sessão desconhecida, o repetido, o cartão que não vaza, uma fileira por vez e o Criar cards');
   } finally {
     await navegador.close();
     await s.descer();

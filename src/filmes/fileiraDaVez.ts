@@ -1,23 +1,23 @@
-/* Uma fila por vez (a prévia no computador e no tablet): cada página tem a fila de cards de cima (identidade própria),
-   acima da página, e a de baixo (a Sessão da Tarde), abaixo dela. A pessoa passa por todas as filas com card, uma por
-   vez, de página em página. A fileira da página que não está na vez fica sob o véu: uma faixa de lado a lado, do
+/* Uma fileira por vez (a prévia no computador e no tablet): cada página tem a fileira de cards de cima (identidade
+   própria), acima da página, e a de baixo (a Sessão da Tarde), abaixo dela. A pessoa passa por todas as fileiras com
+   card, uma por vez, de página em página. A fileira da página que não está na vez fica sob o véu: uma faixa de lado a lado, do
    cabeçalho das colunas à legenda, com o limite no vão entre as duas fileiras. */
 import type { CaixaDaPagina, PaginaDaPrevia } from '../dados/armazenamento';
 import { montarFileiras, type ItemDaFileira } from './fileiras';
 
 export type Lado = 'cima' | 'baixo';
-export interface Fila {
+export interface FileiraDaPrevia {
   /** a página no PDF */
   numero: number;
   util: number;
   lado: Lado;
 }
 
-/** O card que conta para a fila: o filme, o pôster sem filme e a vaga do pôster ("???"); a sessão cancelada, não. */
+/** O card que conta para a fileira: o filme, o pôster sem filme e a vaga do pôster ("???"); a sessão cancelada, não. */
 const temCard = (itens: ItemDaFileira[]) => itens.some((it) => it.tipo !== 'vaga');
 
-/** As filas com card de toda a prévia, na ordem: página por página, a de cima antes da de baixo. */
-export function filasDaPrevia(paginas: PaginaDaPrevia[]): Fila[] {
+/** As fileiras com card de toda a prévia, na ordem: página por página, a de cima antes da de baixo. */
+export function fileirasDaPrevia(paginas: PaginaDaPrevia[]): FileiraDaPrevia[] {
   return paginas.flatMap((p) => {
     if (p.estado !== 'lida') return [];
     const f = montarFileiras(p);
@@ -26,24 +26,24 @@ export function filasDaPrevia(paginas: PaginaDaPrevia[]): Fila[] {
 }
 
 /** O lado com card da página, de preferência o pedido; sem card nenhum, o pedido. */
-export function ladoDaPagina(filas: Fila[], numero: number, quero: Lado): Lado {
-  const lados = filas.filter((f) => f.numero === numero).map((f) => f.lado);
+export function ladoDaPagina(fileiras: FileiraDaPrevia[], numero: number, quero: Lado): Lado {
+  const lados = fileiras.filter((f) => f.numero === numero).map((f) => f.lado);
   return lados.includes(quero) || !lados.length ? quero : lados[0];
 }
 
 /**
- * Onde a pessoa está entre as filas: a posição da fila da vez (k, -1 quando a página ou o lado não tem card), a
+ * Onde a pessoa está entre as fileiras: a posição da fileira da vez (k, -1 quando a página ou o lado não tem card), a
  * anterior e a próxima. A ordem das páginas é a da prévia.
  */
-export function posicaoNasFilas(filas: Fila[], paginas: { numero: number }[], numero: number, lado: Lado) {
+export function posicaoNasFileiras(fileiras: FileiraDaPrevia[], paginas: { numero: number }[], numero: number, lado: Lado) {
   const ordem = (f: { numero: number; lado: Lado }) => paginas.findIndex((p) => p.numero === f.numero) * 2 + (f.lado === 'baixo' ? 1 : 0);
   const agora = ordem({ numero, lado });
-  const antes = filas.filter((f) => ordem(f) < agora);
+  const antes = fileiras.filter((f) => ordem(f) < agora);
   return {
-    k: filas.findIndex((f) => f.numero === numero && f.lado === lado),
-    total: filas.length,
+    k: fileiras.findIndex((f) => f.numero === numero && f.lado === lado),
+    total: fileiras.length,
     anterior: antes.at(-1) ?? null,
-    proxima: filas.find((f) => ordem(f) > agora) ?? null,
+    proxima: fileiras.find((f) => ordem(f) > agora) ?? null,
   };
 }
 
@@ -78,8 +78,8 @@ export function faixasDoVeu(p: Pick<PaginaDaPrevia, 'posteres' | 'tamanho' | 'fi
   };
 }
 
-/** O trecho da página que vai junto com a fila da vez: a faixa dela, ou, sem véu, as colunas da página inteiras. */
-export function trechoDaFila(p: Pick<PaginaDaPrevia, 'posteres' | 'tamanho' | 'fileiraDeCima'>, lado: Lado): Trecho | null {
+/** O trecho da página que vai junto com a fileira da vez: a faixa dela, ou, sem véu, as colunas da página inteiras. */
+export function trechoDaFileira(p: Pick<PaginaDaPrevia, 'posteres' | 'tamanho' | 'fileiraDeCima'>, lado: Lado): Trecho | null {
   const faixas = faixasDoVeu(p);
   if (faixas) return faixas[lado];
   const altura = p.tamanho?.height;

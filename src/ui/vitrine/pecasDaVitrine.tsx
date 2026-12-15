@@ -31,7 +31,7 @@ import { EtiquetaDaCampanha } from '../EtiquetaDaCampanha';
 import { EtiquetaDoCard, EtiquetasDoCard } from '../Etiquetas';
 import { Presentes } from '../Filmes';
 import { CRIAR_CARDS, ResumoDoEnvio } from '../ResumoDoEnvio';
-import { BarraDaFila } from '../BarraDaFila';
+import { BarraDaFileira } from '../BarraDaFileira';
 import { CartaoDaVagaDoPoster } from '../CartaoDaVagaDoPoster';
 import { FichaDoFilmeNaPrevia } from '../FichaDoFilmeNaPrevia';
 import { montarSequencia } from '../../filmes/sequencia';
@@ -649,18 +649,18 @@ export const VITRINE: Record<string, NaVitrine> = {
       )),
     ],
   },
-  BarraDaFila: {
+  BarraDaFileira: {
     grupo: 'listas',
     nota: 'Presa ao pé da tela na prévia de filmes (computador e tablet); aqui, solta no lugar.',
     variacoes: [
       v('no meio', () => (
-        <div className="vitrine-barra-da-fila">
-          <BarraDaFila pagina={2} lado="cima" k={2} total={9} anterior={nada} proxima={nada} resumo={false} />
+        <div className="vitrine-barra-da-fileira">
+          <BarraDaFileira pagina={2} lado="cima" k={2} total={9} anterior={nada} proxima={nada} resumo={false} />
         </div>
       )),
       v('na última fila', () => (
-        <div className="vitrine-barra-da-fila">
-          <BarraDaFila pagina={5} lado="baixo" k={8} total={9} anterior={nada} proxima={nada} resumo />
+        <div className="vitrine-barra-da-fileira">
+          <BarraDaFileira pagina={5} lado="baixo" k={8} total={9} anterior={nada} proxima={nada} resumo />
         </div>
       )),
     ],

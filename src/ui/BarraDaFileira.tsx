@@ -1,0 +1,46 @@
+import type { Lado } from '../filmes/fileiraDaVez';
+
+/**
+ * A barra da fileira (a prévia de filmes no computador e no tablet): presa ao pé da tela, com "‹ Anterior", a fileira
+ * da vez ("Página 2 · em cima", "fileira 3/9") e "Próxima ›", que na última fileira vira "Resumo ›". Os três têm largura
+ * fixa: trocar de fileira não move os botões, e dá para passar todas as fileiras clicando sempre no mesmo ponto. Fora de uma fileira
+ * com card (a página com erro), o contador fica sem posição.
+ */
+export function BarraDaFileira({
+  pagina,
+  lado,
+  k,
+  total,
+  anterior,
+  proxima,
+  resumo,
+}: {
+  /** a página como a tela a chama (a de dentro do PDF) */
+  pagina: number;
+  lado: Lado;
+  /** a posição da fileira da vez (0 é a primeira); -1 fora das fileiras com card */
+  k: number;
+  total: number;
+  /** sem a anterior, o botão fica desligado */
+  anterior?: () => void;
+  proxima: () => void;
+  /** a última fileira: o próximo passo é o resumo */
+  resumo: boolean;
+}) {
+  return (
+    <nav className="barra-da-fileira" aria-label="As fileiras da prévia">
+      <button type="button" className="seta" onClick={anterior} disabled={!anterior} title="Fileira anterior">
+        ‹ Anterior
+      </button>
+      <span className="barra-da-fileira-rotulo" aria-live="polite">
+        Página {pagina} · {lado === 'cima' ? 'em cima' : 'embaixo'}
+        <small>
+          fileira {k >= 0 ? k + 1 : '–'}/{total}
+        </small>
+      </span>
+      <button type="button" className="seta" onClick={proxima} title={resumo ? 'O resumo antes de criar os cards' : 'Próxima fileira'}>
+        {resumo ? 'Resumo ›' : 'Próxima ›'}
+      </button>
+    </nav>
+  );
+}

@@ -23,13 +23,13 @@ import {
 import { corDe, iniciais, nomesCurtos, primeiroNome as primeiro } from "../dados/cores";
 import { estadoDaPagina } from "../filmes/andamento";
 import { ehSessaoDaTarde, montarFileiras, podeSubir, type ItemDaFileira } from "../filmes/fileiras";
-import { faixasDoVeu, filasDaPrevia, ladoDaPagina, posicaoNasFilas, rolagemMinima, trechoDaFila, type Fila, type Lado } from "../filmes/filas";
+import { faixasDoVeu, fileirasDaPrevia, ladoDaPagina, posicaoNasFileiras, rolagemMinima, trechoDaFileira, type FileiraDaPrevia, type Lado } from "../filmes/fileiraDaVez";
 import { EXPLICA_SEM_DATA, explicaONaoAchado, opcoesDaPergunta, sessaoDoCartao } from "../filmes/perguntas";
 import { useTelaDeCelular } from "./faixa";
 import { EntradaDoCelular } from "./FilmesCelular";
 import { SequenciaDeFilmes } from "./SequenciaDeFilmes";
 import { CRIAR_CARDS, ResumoDoEnvio } from "./ResumoDoEnvio";
-import { BarraDaFila } from "./BarraDaFila";
+import { BarraDaFileira } from "./BarraDaFileira";
 import { CartaoDaVagaDoPoster } from "./CartaoDaVagaDoPoster";
 import { BalaoDeEscolha } from "./BalaoDeEscolha";
 import { montarSequencia } from "../filmes/sequencia";
@@ -612,7 +612,7 @@ function PreviaAberta({
   const fecharNovo = useCallback(() => setNovo(null), []);
   // a troca de página desliza (a página que sai esmaece, a que entra chega); com o movimento reduzido, direto
   const setPag = useCallback((n: SetStateAction<number>) => trocarComTransicao(() => setPagAgora(n)), []);
-  // a fila da vez (uma por vez, no computador e no tablet): a pedida para a página, ou a primeira com card dela
+  // a fileira da vez (uma por vez, no computador e no tablet): a pedida para a página, ou a primeira com card dela
   const [ladoPedido, setLadoPedido] = useState<{ pag: number; lado: Lado } | null>(null);
   const [destaque, setDestaque] = useState<number | null>(null);
   const criarCards = useRef<HTMLButtonElement>(null);
@@ -658,10 +658,10 @@ function PreviaAberta({
       </main>
     );
   const p = previa.paginas[Math.min(pag, previa.paginas.length - 1)];
-  const filas = filasDaPrevia(previa.paginas);
-  const lado = ladoPedido?.pag === pag ? ladoPedido.lado : ladoDaPagina(filas, p.numero, "cima");
-  const naFila = posicaoNasFilas(filas, previa.paginas, p.numero, lado);
-  const irParaFila = (f: Pick<Fila, "numero" | "lado">) => {
+  const fileirasComCard = fileirasDaPrevia(previa.paginas);
+  const lado = ladoPedido?.pag === pag ? ladoPedido.lado : ladoDaPagina(fileirasComCard, p.numero, "cima");
+  const naFileira = posicaoNasFileiras(fileirasComCard, previa.paginas, p.numero, lado);
+  const irParaFileira = (f: Pick<FileiraDaPrevia, "numero" | "lado">) => {
     const i = previa.paginas.findIndex((g) => g.numero === f.numero);
     setLadoPedido({ pag: i, lado: f.lado });
     if (i !== pag) setPag(i);
@@ -812,9 +812,9 @@ function PreviaAberta({
                   return enviar();
                 }}
                 voltar={(k) => {
-                  // o toque no que fica de fora leva à fila dele, com o cartão em destaque
+                  // o toque no que fica de fora leva à fileira dele, com o cartão em destaque
                   setResumo(null);
-                  irParaFila({ numero: seq[k].numero, lado: ehSessaoDaTarde(seq[k].filme.sessao) ? "baixo" : "cima" });
+                  irParaFileira({ numero: seq[k].numero, lado: ehSessaoDaTarde(seq[k].filme.sessao) ? "baixo" : "cima" });
                   setDestaque(seq[k].filme.poster);
                 }}
               />
@@ -841,14 +841,14 @@ function PreviaAberta({
         relerTodas={comErro.length > 1 ? { n: comErro.length, ler: () => void relerTodas() } : undefined}
         preparando={!!preparo && !preparo.parou}
       />
-      <BarraDaFila
+      <BarraDaFileira
         pagina={p.util}
         lado={lado}
-        k={naFila.k}
-        total={naFila.total}
-        anterior={naFila.anterior ? () => irParaFila(naFila.anterior!) : undefined}
-        proxima={naFila.proxima ? () => irParaFila(naFila.proxima!) : abrirResumo}
-        resumo={!naFila.proxima}
+        k={naFileira.k}
+        total={naFileira.total}
+        anterior={naFileira.anterior ? () => irParaFileira(naFileira.anterior!) : undefined}
+        proxima={naFileira.proxima ? () => irParaFileira(naFileira.proxima!) : abrirResumo}
+        resumo={!naFileira.proxima}
       />
       <CaixinhaDoDesfazer caixinha={caixinha} />
     </main>
@@ -885,7 +885,7 @@ function Pagina({
   preparando?: boolean;
   destaque: number | null;
   destacar: (i: number | null) => void;
-  /** a fila da vez: a de cima (acima da página) ou a de baixo (abaixo dela); a outra esmaece e não responde */
+  /** a fileira da vez: a de cima (acima da página) ou a de baixo (abaixo dela); a outra esmaece e não responde */
   lado: Lado;
   /** o card do pôster sem filme abre o "Acrescentar filme" desse pôster, ao lado da faixa dele */
   completar: (poster: number, ancora: DOMRect, evitar: DOMRect) => void;
@@ -1073,7 +1073,7 @@ function Pagina({
                 <Duvida semente={`${p.numero}-${it.i}`} rotulo="Sem sessão" />
               </span>
             ))}
-          <Titulo filme={filme} cortavel />
+          <Titulo filme={filme} anoDesce />
           {rubrica}
           {/* a data de cada filme da Sessão da Tarde fica à vista (V15); o sem data diz na anotação */}
           {linha}
@@ -1111,26 +1111,26 @@ function Pagina({
   const filmeDaFicha = comFicha ? p.filmes[comFicha.i] : null;
   // o véu da fileira que não está na vez: uma faixa de lado a lado; com uma fileira só, nenhum
   const faixas = pronta ? faixasDoVeu(p) : null;
-  // a fila da vez inteira à vista acima da barra: a página rola o mínimo (os botões da barra não saem do lugar)
+  // a fileira da vez inteira à vista acima da barra: a página rola o mínimo (os botões da barra não saem do lugar)
   const [imagemPronta, setImagemPronta] = useState(false);
   useEffect(() => {
     const raiz = fileiras.current;
     const folha = dentro.current;
-    const trecho = trechoDaFila(p, lado);
+    const trecho = trechoDaFileira(p, lado);
     const cartoes = raiz?.querySelector(`.fileira.${lado}`);
     if (!pronta || !folha || !cartoes || !trecho || !imagemPronta) return;
     const q = requestAnimationFrame(() => {
       const c = cartoes.getBoundingClientRect();
       const g = folha.getBoundingClientRect();
       const naTela = { topo: g.top + trecho.topo * g.height, pe: g.top + trecho.pe * g.height };
-      const barra = document.querySelector(".barra-da-fila")?.getBoundingClientRect();
+      const barra = document.querySelector(".barra-da-fileira")?.getBoundingClientRect();
       const dy = rolagemMinima(lado === "cima" ? { topo: c.top, pe: naTela.pe } : { topo: naTela.topo, pe: c.bottom }, 8, (barra?.top ?? window.innerHeight) - 8);
       if (Math.abs(dy) > 1) window.scrollBy({ top: dy, behavior: semMovimento() ? "auto" : "smooth" });
     });
     return () => cancelAnimationFrame(q);
   }, [lado, p.numero, pronta, imagemPronta]); // eslint-disable-line react-hooks/exhaustive-deps
-  const fila = (qual: Lado, itens: ItemDaFileira[], extra?: Pick<React.HTMLAttributes<HTMLDivElement>, "onDragOver" | "onDrop">) => (
-    // a fila que não está na vez esmaece e não responde (o arrasto para a vaga de cima abre a de cima)
+  const fileira = (qual: Lado, itens: ItemDaFileira[], extra?: Pick<React.HTMLAttributes<HTMLDivElement>, "onDragOver" | "onDrop">) => (
+    // a fileira que não está na vez esmaece e não responde (o arrasto para a vaga de cima abre a de cima)
     itens.length > 0 && (
       <div className={`fileira ${qual}`} inert={qual !== lado && !(qual === "cima" && arrastando !== null)} {...extra}>
         {itens.map((it) => card(it, qual === "baixo"))}
@@ -1141,7 +1141,7 @@ function Pagina({
     <div className="fileira cima esperando" aria-label={rotulo} />
   );
   return (
-    <div className="previa-pagina" data-fila={lado} ref={fileiras}>
+    <div className="previa-pagina" data-vez={lado} ref={fileiras}>
       {comFicha && filmeDaFicha && (
         <BalaoDeEscolha
           titulo="Corrigir o filme"
@@ -1171,7 +1171,7 @@ function Pagina({
         />
       )}
       {pronta ? (
-        fila("cima", f.cima, {
+        fileira("cima", f.cima, {
           onDragOver: (e) => {
             if (arrastando !== null) {
               e.preventDefault();
@@ -1251,7 +1251,7 @@ function Pagina({
             ))}
         </div>
       </div>
-      {pronta && fila("baixo", f.baixo)}
+      {pronta && fileira("baixo", f.baixo)}
     </div>
   );
 }
@@ -1268,20 +1268,20 @@ const anoDoCard = (f: FilmeLido) => f.conferencia?.ano ?? f.ano;
 
 /** O título do card, fixo: "SHREK (2001)", na regra do resto do app (`tituloComAno`). Corrige-se na ficha, que o
     clique no card (ou no lápis) abre. O ano fica num elemento à parte: quando o título com o ano não cabe nas linhas do
-    card (`cortavel`), o ano sai do título e aparece na linha da data (`AnoNaLinha`, pelo CSS). */
-export function Titulo({ filme, cortavel }: { filme: FilmeLido; cortavel?: boolean }) {
+    card (`anoDesce`), o ano sai do título e aparece na linha da data (`AnoNaLinha`, pelo CSS). */
+export function Titulo({ filme, anoDesce }: { filme: FilmeLido; anoDesce?: boolean }) {
   const caixa = useRef<HTMLSpanElement>(null);
   const [cortado, setCortado] = useState(false);
   useLayoutEffect(() => {
     const el = caixa.current;
-    if (!cortavel || !el) return;
+    if (!anoDesce || !el) return;
     // o ano continua no título (escondido quando corta): a conta não muda com a troca, e não pisca
     const medir = () => setCortado(el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1);
     medir();
     const o = new ResizeObserver(medir);
     o.observe(el);
     return () => o.disconnect();
-  }, [cortavel, filme.titulo, filme.ano, filme.conferencia?.ano]);
+  }, [anoDesce, filme.titulo, filme.ano, filme.conferencia?.ano]);
   const ano = anoDoCard(filme);
   return (
     <span className={`cf-titulo${cortado ? " cortado" : ""}`} ref={caixa}>
@@ -1292,7 +1292,7 @@ export function Titulo({ filme, cortavel }: { filme: FilmeLido; cortavel?: boole
 }
 
 /** O ano na linha da data: só aparece quando o título do card foi cortado. */
-export const AnoNaLinha = ({ filme }: { filme: FilmeLido }) => {
+const AnoNaLinha = ({ filme }: { filme: FilmeLido }) => {
   const ano = anoDoCard(filme);
   return ano ? <span className="cf-ano">({ano})</span> : null;
 };

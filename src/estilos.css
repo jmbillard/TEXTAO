@@ -2989,20 +2989,20 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .fileira.cima { margin-bottom: 10px; }
 .fileira.baixo { height: 70px; margin-top: 10px; }
 .fileira.esperando { border-radius: 12px; background: repeating-linear-gradient(90deg, var(--neutro) 0 15.8%, transparent 15.8% 16.6%); opacity: 0.6; }
-/* uma fila por vez: os cards da outra fila esmaecem e o véu cobre a fileira de pôsteres dela, de ponta a ponta */
+/* uma fileira por vez: os cards da outra fileira esmaecem e o véu cobre a fileira de pôsteres dela, de ponta a ponta */
 .previa-pagina .cartao-filme { transition: border-color var(--rapido) var(--suave), opacity var(--medio) var(--suave); }
-.previa-pagina[data-fila="cima"] .fileira.baixo .cartao-filme, .previa-pagina[data-fila="baixo"] .fileira.cima .cartao-filme { opacity: 0.38; }
+.previa-pagina[data-vez="cima"] .fileira.baixo .cartao-filme, .previa-pagina[data-vez="baixo"] .fileira.cima .cartao-filme { opacity: 0.38; }
 .veu-da-fileira { position: absolute; left: 0; right: 0; z-index: 3; background: var(--papel); opacity: 0; pointer-events: none; transition: opacity var(--medio) var(--suave); }
-.previa-pagina[data-fila="cima"] .veu-da-fileira[data-fileira="baixo"], .previa-pagina[data-fila="baixo"] .veu-da-fileira[data-fileira="cima"] { opacity: 0.74; }
+.previa-pagina[data-vez="cima"] .veu-da-fileira[data-fileira="baixo"], .previa-pagina[data-vez="baixo"] .veu-da-fileira[data-fileira="cima"] { opacity: 0.74; }
 @media (prefers-reduced-motion: reduce) { .previa-pagina .cartao-filme, .veu-da-fileira { transition: none; } }
-/* a barra da fila, presa ao pé da tela: os botões de largura fixa ficam no mesmo lugar de uma fila à outra */
-.barra-da-fila { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 999px; background: var(--cartao); box-shadow: var(--sombra-menu); }
-.barra-da-fila .seta { width: 104px; height: 34px; flex: none; border: 0; border-radius: 17px; background: transparent; color: var(--tinta); font: 600 13.5px var(--sans); cursor: pointer; }
-.barra-da-fila .seta:hover:not(:disabled) { background: var(--neutro); }
-.barra-da-fila .seta:disabled { opacity: 0.3; cursor: default; }
-.barra-da-fila-rotulo { width: 220px; flex: none; display: grid; justify-items: center; font: 600 13.5px/1.2 var(--sans); white-space: nowrap; }
-.barra-da-fila-rotulo small { font: 500 11px var(--mono); color: var(--tinta2); font-variant-numeric: tabular-nums; }
-@media (max-width: 600px) { .barra-da-fila-rotulo { width: 150px; } .barra-da-fila .seta { width: 88px; } }
+/* a barra da fileira, presa ao pé da tela: os botões de largura fixa ficam no mesmo lugar de uma fileira à outra */
+.barra-da-fileira { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 999px; background: var(--cartao); box-shadow: var(--sombra-menu); }
+.barra-da-fileira .seta { width: 104px; height: 34px; flex: none; border: 0; border-radius: 17px; background: transparent; color: var(--tinta); font: 600 13.5px var(--sans); cursor: pointer; }
+.barra-da-fileira .seta:hover:not(:disabled) { background: var(--neutro); }
+.barra-da-fileira .seta:disabled { opacity: 0.3; cursor: default; }
+.barra-da-fileira-rotulo { width: 220px; flex: none; display: grid; justify-items: center; font: 600 13.5px/1.2 var(--sans); white-space: nowrap; }
+.barra-da-fileira-rotulo small { font: 500 11px var(--mono); color: var(--tinta2); font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) { .barra-da-fileira-rotulo { width: 150px; } .barra-da-fileira .seta { width: 88px; } }
 /* cada card é uma ficha de papel, como as da fila; o que pede atenção ganha a borda quente e a anotação à mão logo
    abaixo do título. No mouse só muda a cor da borda. */
 .cartao-filme { container: cartao-filme / inline-size; position: absolute; top: 0; bottom: 0; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 9px; background: var(--papel); border: 1px solid color-mix(in srgb, var(--tinta) 13%, var(--regua)); border-radius: 12px; box-shadow: var(--sombra-leve); transition: border-color var(--rapido) var(--suave); }
