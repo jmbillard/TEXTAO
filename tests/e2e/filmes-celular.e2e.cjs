@@ -229,6 +229,29 @@ function leituraFalsa(filmesDaPagina) {
   return { buscar, soltar, lidas, esperando };
 }
 
+/**
+ * A prévia D (F14): uma página útil com dois pôsteres e o cabeçalho de cada coluna (a data e a sessão); a leitura
+ * devolve só o filme do primeiro, e o segundo fica sem filme.
+ */
+async function pdfDoPosterSemFilme() {
+  const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
+  const doc = await PDFDocument.create();
+  const fonte = await doc.embedFont(StandardFonts.Helvetica);
+  const capa = (texto) => doc.addPage([842, 595]).drawText(texto, { x: 60, y: 300, size: 28, font: fonte });
+  capa('PREVIA FICTICIA D');
+  const pg = doc.addPage([842, 595]);
+  pg.drawRectangle({ x: 0, y: 0, width: 842, height: 595, color: rgb(0.09, 0.13, 0.23) });
+  for (const [i, [titulo, data]] of [['FILME COM POSTER FICTICIO', '12/01'], ['POSTER QUE A LEITURA NAO VIU', '13/01']].entries()) {
+    const x = 80 + i * 300;
+    pg.drawImage(await doc.embedPng(png(8, 12, CORES[i])), { x, y: 200, width: 120, height: 180 });
+    pg.drawText(titulo, { x, y: 185, size: 9, font: fonte, color: rgb(1, 1, 1) });
+    pg.drawText(data, { x, y: 400, size: 9, font: fonte, color: rgb(1, 1, 1) });
+    pg.drawText('SUPERCINE', { x, y: 388, size: 8, font: fonte, color: rgb(1, 1, 1) });
+  }
+  capa('FIM');
+  return Buffer.from(await doc.save());
+}
+
 /** O que a leitura falsa devolve de cada página (pela prévia e pelo número da página no PDF). */
 const FILMES = {
   'PREVIA_FILMES_FICTICIA_A.pdf': {
@@ -264,6 +287,7 @@ const FILMES = {
     ],
   },
 };
+FILMES['PREVIA_FILMES_FICTICIA_D.pdf'] = { 2: [{ titulo: 'FILME COM POSTER FICTICIO', ano_de_producao: 2020, sessao: 'SUPERCINE', data: '2027-01-12' }] };
 const filmesDaPagina = (nome, n) => (FILMES[nome]?.[n] ?? []).map((f) => ({ inedito: false, ano_de_producao: null, ...f }));
 
 /* ---------- o navegador ---------- */
@@ -818,6 +842,57 @@ async function naTarde(navegador, s, leitura, pdf) {
   await ctx.close();
 }
 
+/**
+ * Android, na prévia D (F14): o pôster que ficou sem filme é um passo da sequência, como o card "completar" do
+ * computador: "sem título", com a sessão e a data da coluna. O "+ filme" dele abre a ficha já com elas, e o filme posto
+ * fica no mesmo passo, ligado ao pôster.
+ */
+async function noPosterSemFilme(navegador, s, leitura, pdf) {
+  const nome = 'PREVIA_FILMES_FICTICIA_D';
+  const { ctx, p, erros } = await abrirNoCelular(navegador, s.url, 'Pixel 7');
+  await p.locator('input[type=file]').setInputFiles(arquivo(`${nome}.pdf`, pdf));
+  await leitura.soltar();
+  const f = ficha(p, nome);
+  await f.locator('.andamento').waitFor({ timeout: 30000 });
+  await f.tap();
+  await p.locator('.sequencia-faixa').waitFor({ timeout: 30000 });
+  assert.deepEqual(await p.locator('.sequencia-item').evaluateAll((es) => es.map((e) => e.getAttribute('aria-label'))), ['Filme 1 de 2', 'Pôster sem filme 2 de 2']);
+  const vaga = cardNa(p, 1);
+  const textos = (c) => c.evaluate((el) => ['.cc-sessao', '.cc-titulo', '.cc-nota', '.cc-linha'].map((sel) => el.querySelector(sel)?.textContent.trim()));
+  assert.deepEqual(await textos(vaga), ['SUPERCINE', 'sem título', 'pôster sem filme', '13/01']);
+  await arrastar(p, -0.6);
+  await esperarPosicao(p, '2/2', 'o passo do pôster sem filme');
+  await semRolagemDeLado(p, 'Android, o pôster sem filme');
+  await alvosDe44(p, 'Android, o pôster sem filme');
+  await capturar(p, 'android-07b-poster-sem-filme');
+  // o "+ filme" abre a ficha com a sessão e a data da coluna
+  await vaga.getByRole('button', { name: '+ filme' }).tap();
+  const balao = p.locator('.balao-da-ficha');
+  await balao.waitFor();
+  assert.equal(await balao.getByRole('textbox', { name: 'Data' }).inputValue(), '13/01');
+  assert.equal((await balao.getByRole('button', { name: 'Sessão' }).textContent()).trim(), 'SUPERCINE');
+  await balao.getByRole('textbox', { name: 'Título' }).fill('O FILME DO POSTER');
+  await balao.getByRole('textbox', { name: 'Título' }).press('Enter');
+  await capturar(p, 'android-07c-poster-sem-filme-ficha');
+  await balao.getByRole('button', { name: 'Pôr na página' }).tap();
+  await balao.waitFor({ state: 'detached', timeout: 10000 });
+  // o passo vira o filme, no mesmo lugar
+  await cardNa(p, 1).locator('.cc-titulo', { hasText: 'O FILME DO POSTER' }).waitFor({ timeout: 10000 });
+  assert.equal((await p.locator('.sequencia-barra .posicao').textContent()).trim(), '2/2');
+  assert.equal(await p.locator('.sequencia-item').count(), 2);
+  const id = decodeURIComponent((await p.evaluate(() => location.hash)).replace(/^#\/filmes\//, ''));
+  const previa = await previaNoServidor(p, id);
+  assert.deepEqual(
+    previa.paginas[0].filmes.map((g) => [g.titulo, g.sessao, g.data, g.poster]),
+    [
+      ['FILME COM POSTER FICTICIO', 'SUPERCINE', '12/01/2027', 0],
+      ['O FILME DO POSTER', 'SUPERCINE', '13/01/2027', 1],
+    ],
+  );
+  assert.deepEqual(erros, [], 'Android, o pôster sem filme: erros na página');
+  await ctx.close();
+}
+
 /* ---------- a tela final e o Enviar (#84) ---------- */
 /** A tela final à vista: a conta, o "no Trello", as pendências e o resultado do envio (o título e o estado de cada um). */
 async function telaFinalAgora(p) {
@@ -1061,6 +1136,7 @@ async function principal() {
     await naTelaFinal(iphone.p);
     await semMovimentoNaSequencia(navegador, s.url, idDaPrevia);
     await naTarde(navegador, s, leitura, await pdfDaTarde());
+    await noPosterSemFilme(navegador, s, leitura, await pdfDoPosterSemFilme());
     // o filme sem pôster (#83), no Android, depois dos gestos do iPhone
     await semPosterNoAndroid(android.p, android.f);
     // a tela final e o Enviar (#84), na prévia B: até o Trello falso

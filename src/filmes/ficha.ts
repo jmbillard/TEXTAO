@@ -32,6 +32,10 @@ export function sessoesDaFicha(p: PaginaDaPrevia, f?: FilmeLido): string[] {
   return todas;
 }
 
+/** A data que volta ao campo apagado na ficha (a data não fica vazia): a do alto da coluna do pôster, a que a leitura
+    deu ao filme antes da correção ou, sem elas, a de agora. */
+export const dataDoPdf = (p: PaginaDaPrevia, f: FilmeLido) => (f.poster !== null ? p.posteres[f.poster]?.data : undefined) || f.dataLida || f.data;
+
 /** O que falta para pôr o filme novo na página. */
 export const faltaNaFicha = (c: CamposDaFicha) =>
   [!c.titulo.trim() && 'título', !c.sessao && 'sessão', !c.data.trim() && 'data'].filter((x): x is string => !!x);

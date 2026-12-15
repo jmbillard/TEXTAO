@@ -114,8 +114,8 @@ describe('a sequência de filmes', () => {
   it('o filme sem pôster pega a página inteira e não é pendente por isso', () => {
     const seq = montarSequencia(
       [
-        pagina(2, [filme('SEM PÔSTER', 'SUPERCINE', '01/12/2026'), filme('PÔSTER QUE SUMIU', 'SUPERCINE', '02/12/2026', { poster: 7 })], { posteres, tamanho }),
-        pagina(3, [filme('PÁGINA SEM TAMANHO', 'SUPERCINE', '03/12/2026', { poster: 0 })], { posteres }),
+        pagina(2, [filme('SEM PÔSTER', 'SUPERCINE', '01/12/2026'), filme('PÔSTER QUE SUMIU', 'SUPERCINE', '02/12/2026', { poster: 7 })], { tamanho }),
+        pagina(3, [filme('PÁGINA SEM TAMANHO', 'SUPERCINE', '03/12/2026', { poster: 0 })], { posteres: posteres.slice(0, 1) }),
       ],
       4 / 3,
     );
@@ -149,9 +149,11 @@ describe('a sequência de filmes', () => {
       ['O QUE SAI', 1, false, true, true],
       ['SEM PÔSTER', 1, false, false, false],
       ['TARDE QUE SUBIU', 0, false, false, false],
-      // o filme novo vai para o fim, sem empurrar ninguém
+      // o filme novo vai para o fim, sem empurrar ninguém; o pôster que o não achado deixou também (F14)
       ['NOVO NA PÁGINA', 2, false, false, false],
+      ['', -1, false, true, false],
     ]);
+    expect(nova[4].completar).toBe(1);
   });
 
   it('o filme sem pôster corrigido na ficha fica no lugar; o acrescentado à mão vai para o fim e é achado depois (V3/V4)', () => {
@@ -171,11 +173,35 @@ describe('a sequência de filmes', () => {
     ]);
   });
 
+  it('o pôster sem filme vira um passo da sequência, com a sessão e a data da coluna; o do filme tirado, não (F14)', () => {
+    const paginas = [
+      pagina(2, [filme('A', 'SUPERCINE', '01/12/2026', { poster: 0 })], {
+        posteres: [...posteres, { caixa: { x: 800, y: 150, width: 150, height: 225 }, doFilmeTirado: true }].map((po, k) => (k === 1 ? { ...po, sessao: 'DOMINGO MAIOR', data: '02/12/2026' } : po)),
+        tamanho,
+      }),
+    ];
+    const seq = montarSequencia(paginas, 4 / 3);
+    expect(seq.map((s) => [s.filme.titulo, s.i, s.completar, s.filme.sessao, s.filme.data, s.pendente])).toEqual([
+      ['A', 0, undefined, 'SUPERCINE', '01/12/2026', false],
+      ['', -1, 1, 'DOMINGO MAIOR', '02/12/2026', true],
+    ]);
+    // a imagem de cima vai ao pôster dele
+    expect(seq[1].caixa).toEqual({ x: 0.5, y: 0.5, width: 0.1, height: 0.25 });
+    // não é filme: não conta nos prontos, nem nos cards, nem fica de fora
+    expect(telaFinal(seq)).toMatchObject({ prontos: 1, pergunta: 0, pendencias: [], nascem: { filmes: 1, semanas: 0 } });
+    // posto o filme no pôster, o passo vira o filme, no mesmo lugar
+    const depois = atualizarSequencia(seq, [{ ...paginas[0], filmes: [...paginas[0].filmes, filme('B', 'DOMINGO MAIOR', '02/12/2026', { poster: 1, acrescentado: 'a1' })] }], 4 / 3);
+    expect(depois.map((s) => [s.filme.titulo, s.i, s.completar, !!s.saiu])).toEqual([
+      ['A', 0, undefined, false],
+      ['B', 1, undefined, false],
+    ]);
+  });
+
   it('a imagem acompanha a rolagem: desliza entre pôsteres da mesma página, esmaece entre páginas e, sem movimento, só esmaece', () => {
     const seq = montarSequencia(
       [
         pagina(2, [filme('A', 'SUPERCINE', '01/12/2026', { poster: 0 }), filme('B', 'SUPERCINE', '02/12/2026', { poster: 1 })], { posteres, tamanho }),
-        pagina(3, [filme('C', 'SUPERCINE', '03/12/2026', { poster: 0 })], { posteres, tamanho }),
+        pagina(3, [filme('C', 'SUPERCINE', '03/12/2026', { poster: 0 })], { posteres: posteres.slice(0, 1), tamanho }),
       ],
       4 / 3,
     );
@@ -213,7 +239,7 @@ describe('a página inteira', () => {
       filme('NÃO ACHADO', 'TELA QUENTE', '03/12/2026', { poster: 2, naoAchado: true, conferencia: conf('atencao', 'nao-achado') }),
       filme('SEM PÔSTER', 'CORUJÃO', '04/12/2026', { conferencia: qual }),
     ], { posteres: tres, tamanho }),
-    pagina(3, [filme('OUTRA PÁGINA', 'SUPERCINE', '01/12/2026', { poster: 0, conferencia: qual })], { posteres: tres, tamanho }),
+    pagina(3, [filme('OUTRA PÁGINA', 'SUPERCINE', '01/12/2026', { poster: 0, conferencia: qual })], { posteres: tres.slice(0, 1), tamanho }),
   ];
   const seq = montarSequencia(paginas, 4 / 3);
   const posicao = (titulo: string) => seq.findIndex((s) => s.filme.titulo === titulo);
@@ -243,7 +269,12 @@ describe('a página inteira', () => {
     const [pronto, qualFilme, , semPoster] = paginas[0].filmes;
     const depois = atualizarSequencia(seq, [pagina(2, [pronto, qualFilme, semPoster], { posteres: tres, tamanho }), paginas[1]], 4 / 3);
     expect(depois[posicao('NÃO ACHADO')].saiu).toBe(true);
-    expect(paginaInteira(depois, posicao('PRONTO')).posteres.map((o) => seq[o.k].filme.titulo)).toEqual(['PRONTO', 'QUAL FILME']);
+    // o pôster dele ficou sem filme: entra no fim como o passo do pôster sem filme, que é pendente
+    expect(paginaInteira(depois, posicao('PRONTO')).posteres.map((o) => [depois[o.k].filme.titulo, depois[o.k].completar])).toEqual([
+      ['PRONTO', undefined],
+      ['QUAL FILME', undefined],
+      ['', 2],
+    ]);
   });
 });
 

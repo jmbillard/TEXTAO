@@ -32,7 +32,7 @@ import { BolinhaDeEstado, BotaoDeIncluir } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { FichaDoFilmeNaPrevia } from './FichaDoFilmeNaPrevia';
-import { corrigivel, sessoesDaFicha, type CamposDaFicha } from '../filmes/ficha';
+import { corrigivel, dataDoPdf, sessoesDaFicha, type CamposDaFicha } from '../filmes/ficha';
 import { ResumoDoEnvio } from './ResumoDoEnvio';
 import { semMovimento } from './util';
 import './sequenciaDeFilmes.css';
@@ -135,12 +135,13 @@ function Sequencia({
   mandando: boolean;
   /** tira o filme da página (V3), com o desfazer */
   tirar: (numero: number, i: number, titulo: string) => Promise<void>;
-  /** acrescenta à página o filme que a leitura não achou (V4) */
-  acrescentar: (numero: number, c: CamposDaFicha) => Promise<void>;
+  /** acrescenta à página o filme que a leitura não achou (V4); com `poster`, no pôster que ficou sem filme */
+  acrescentar: (numero: number, c: CamposDaFicha, poster?: number) => Promise<void>;
 }) {
   const faixa = useRef<HTMLDivElement>(null);
-  // a ficha do filme (V3/V4): a do filme k ou a vazia para a página `novo`, no balão aberto no alto da tela
-  const [ficha, setFicha] = useState<{ k: number } | { novo: number } | null>(null);
+  // a ficha do filme (V3/V4): a do filme k ou a vazia para a página `novo` (com o pôster sem filme, já com a sessão e
+  // a data da coluna), no balão aberto no alto da tela
+  const [ficha, setFicha] = useState<{ k: number } | FichaNova | null>(null);
   const fecharFicha = useCallback(() => setFicha(null), []);
   const imagem = useRef<HTMLDivElement>(null);
   // o filme da barra ("12/34"): o que está mais à vista; seq.length é a tela final ("resumo")
@@ -178,7 +179,7 @@ function Sequencia({
     }, MARCA_MS);
   };
   // o filme à vista é o card em que esta pessoa está: os outros veem o título grifado na cor dela
-  const naVista = seq[atual] && !seq[atual].saiu ? seq[atual] : null;
+  const naVista = seq[atual] && !seq[atual].saiu && seq[atual].completar === undefined ? seq[atual] : null;
   const [vistaNumero, vistaI] = [naVista?.numero, naVista?.i];
   useEffect(() => mexer(vistaNumero === undefined || vistaI === undefined ? null : { numero: vistaNumero, i: vistaI }), [mexer, vistaNumero, vistaI]);
 
@@ -261,18 +262,24 @@ function Sequencia({
       <div className="sequencia-faixa" ref={faixa} aria-label="Os filmes da prévia">
         {seq.map((s, k) => {
           const pagina = paginas.find((p) => p.numero === s.numero);
+          const abrirNovo = () =>
+            setFicha(s.completar !== undefined ? { novo: s.numero, poster: s.completar, inicial: { sessao: s.filme.sessao, data: s.filme.data.slice(0, 5) } } : { novo: s.numero });
           return (
-            <section className="sequencia-item" key={k} aria-label={`Filme ${k + 1} de ${seq.length}`} aria-current={k === atual || undefined}>
+            <section className="sequencia-item" key={k} aria-label={`${s.completar !== undefined ? "Pôster sem filme" : "Filme"} ${k + 1} de ${seq.length}`} aria-current={k === atual || undefined}>
               <button type="button" className="janela" aria-label="Ver a página inteira" onClick={() => setInteira(true)} />
-              <CardDoFilme
-                previaId={previaId}
-                s={s}
-                ali={pessoas.filter((o) => !s.saiu && o.card?.numero === s.numero && o.card?.i === s.i)}
-                sobe={!s.saiu && !!pagina && podeSubir(pagina, s.i)}
-                responder={(m) => responder(k, m)}
-                corrigir={() => setFicha({ k })}
-                acrescentar={() => setFicha({ novo: s.numero })}
-              />
+              {s.completar !== undefined ? (
+                <CardDoPosterSemFilme previaId={previaId} s={s} acrescentar={abrirNovo} />
+              ) : (
+                <CardDoFilme
+                  previaId={previaId}
+                  s={s}
+                  ali={pessoas.filter((o) => !s.saiu && o.card?.numero === s.numero && o.card?.i === s.i)}
+                  sobe={!s.saiu && !!pagina && podeSubir(pagina, s.i)}
+                  responder={(m) => responder(k, m)}
+                  corrigir={() => setFicha({ k })}
+                  acrescentar={abrirNovo}
+                />
+              )}
             </section>
           );
         })}
@@ -303,6 +310,9 @@ function Sequencia({
   );
 }
 
+/** A ficha vazia do "+ filme": a página e, no pôster que ficou sem filme, o pôster e o que se sabe da coluna dele. */
+type FichaNova = { novo: number; poster?: number; inicial?: Partial<CamposDaFicha> };
+
 /** A ficha do filme no celular (V3/V4): o mesmo balão do computador, preso ao pé da tela, abaixo do título do card. */
 function FichaNoCelular({
   ficha,
@@ -313,13 +323,13 @@ function FichaNoCelular({
   tirar,
   acrescentar,
 }: {
-  ficha: { k: number } | { novo: number };
+  ficha: { k: number } | FichaNova;
   seq: FilmeNaSequencia[];
   paginas: PaginaDaPrevia[];
   fechar: () => void;
   mudar: (numero: number, i: number, m: MudancaNoFilme) => Promise<void>;
   tirar: (numero: number, i: number, titulo: string) => Promise<void>;
-  acrescentar: (numero: number, c: CamposDaFicha) => Promise<void>;
+  acrescentar: (numero: number, c: CamposDaFicha, poster?: number) => Promise<void>;
 }) {
   const s = 'k' in ficha ? seq[ficha.k] : null;
   const pagina = paginas.find((p) => p.numero === (s ? s.numero : 'novo' in ficha ? ficha.novo : -1));
@@ -351,6 +361,7 @@ function FichaNoCelular({
           <FichaDoFilmeNaPrevia
             filme={s.filme}
             sessoes={sessoesDaFicha(pagina, s.filme)}
+            dataDoPdf={dataDoPdf(pagina, s.filme)}
             mudar={(m) => mudar(s.numero, s.i, m)}
             tirar={() => {
               fechar();
@@ -360,8 +371,9 @@ function FichaNoCelular({
         ) : (
           <FichaDoFilmeNaPrevia
             sessoes={sessoesDaFicha(pagina)}
+            inicial={'novo' in ficha ? ficha.inicial : undefined}
             por={async (c) => {
-              await acrescentar(pagina.numero, c);
+              await acrescentar(pagina.numero, c, 'novo' in ficha ? ficha.poster : undefined);
               fechar();
             }}
           />
@@ -617,6 +629,33 @@ function CardDoFilme({
               <Icone nome="lapis" tam={14} /> Corrigir
             </button>
           )}
+          <BotaoDeIncluir className="cc-acrescentar" onClick={acrescentar}>
+            + filme
+          </BotaoDeIncluir>
+        </div>
+      )}
+    </article>
+  );
+}
+
+/**
+ * O passo do pôster que ficou sem filme na leitura (o card "completar" do computador): a miniatura do pôster, a sessão
+ * e a data da coluna, "sem título", e o "+ filme", que abre a ficha já com a sessão e a data e põe o filme nesse pôster.
+ */
+function CardDoPosterSemFilme({ previaId, s, acrescentar }: { previaId: string; s: FilmeNaSequencia; acrescentar: () => void }) {
+  const f = s.filme;
+  return (
+    <article className={`card-celular pendente sem-filme ${s.tarde ? 'tarde' : ''} ${s.saiu ? 'saiu' : ''}`}>
+      <img className="cc-poster" src={imagemDaPagina(previaId, s.numero, (s.completar ?? 0) + 1)} alt="" />
+      <div className="cc-corpo">
+        {!s.tarde && <span className="cc-sessao">{f.sessao || 'sem sessão'}</span>}
+        <h2 className="cc-titulo">{s.saiu ? <Riscado className="apagado">sem título</Riscado> : 'sem título'}</h2>
+        {s.saiu ? <span className="cc-nota">saiu da prévia</span> : <span className="cc-nota">pôster sem filme</span>}
+        {f.data && <span className="cc-linha">{f.data.slice(0, 5)}</span>}
+      </div>
+      {!s.saiu && <p className="cc-explica">A leitura não achou o filme deste pôster. Toque em + filme para pôr o filme nele.</p>}
+      {!s.saiu && !soVeAPrevia() && (
+        <div className="cc-ficha">
           <BotaoDeIncluir className="cc-acrescentar" onClick={acrescentar}>
             + filme
           </BotaoDeIncluir>

@@ -56,8 +56,9 @@ const DA_TARDE = [
   { titulo: 'TARDE FICTICIA DOIS', ano_de_producao: 2017, sessao: 'SESSÃO DA TARDE', data: '2027-01-05' },
   { titulo: 'TARDE SEM DATA', ano_de_producao: 1990, sessao: 'SESSÃO DA TARDE', data: '' },
 ];
-/** Um pôster da fileira de cima que a leitura não devolve: o pôster sem filme, com o cabeçalho da coluna. */
-const SO_NO_PDF = { titulo: 'O FILME QUE A LEITURA NAO VIU', sessao: 'CINEMACO', data: '2027-01-10' };
+/** Um pôster da fileira de cima que a leitura não devolve: o pôster sem filme, com a data no cabeçalho da coluna e a
+    sessão em logotipo (sem texto), que nenhuma sessão da página explica (F2). */
+const SO_NO_PDF = { titulo: 'O FILME QUE A LEITURA NAO VIU', sessao: 'CINEMACO', data: '2027-01-10', logo: true };
 /** A segunda página útil: um filme só. */
 const DA_SEGUNDA = [{ titulo: 'FILME DA SEGUNDA PAGINA', ano_de_producao: 2020, sessao: 'SUPERCINE', data: '2027-01-15' }];
 const leitura = async (endereco, init) => {
@@ -82,14 +83,14 @@ async function pdfDaPrevia(capaDoFim = 'FIM') {
     [110, 260, DA_TARDE, 70],
   ];
   for (const [k, [y, passo, filmes, largura]] of fileiras.entries())
-    for (const [i, { titulo, sessao, data }] of filmes.entries()) {
+    for (const [i, { titulo, sessao, data, logo }] of filmes.entries()) {
       const x = 22 + i * passo;
       pg.drawImage(await doc.embedPng(png(8, 12, cores[(i + k) % cores.length])), { x, y, width: largura, height: largura * 1.5 });
       pg.drawText(titulo, { x, y: y - 12, size: 4, font: fonte, color: rgb(1, 1, 1) });
       // o cabeçalho da coluna, em cima: a data e a sessão
       if (k === 0) {
         pg.drawText(data.slice(8, 10) + '/' + data.slice(5, 7), { x, y: y + largura * 1.5 + 16, size: 6, font: fonte, color: rgb(1, 1, 1) });
-        pg.drawText(sessao, { x, y: y + largura * 1.5 + 6, size: 5, font: fonte, color: rgb(1, 1, 1) });
+        if (!logo) pg.drawText(sessao, { x, y: y + largura * 1.5 + 6, size: 5, font: fonte, color: rgb(1, 1, 1) });
       }
     }
   const segunda = doc.addPage([842, 595]);
@@ -249,6 +250,26 @@ async function fichaDoFilme(p, trello) {
   await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
   await titanicDeNovo().waitFor({ timeout: 10000 });
   await tirarOTitanic();
+  // F13: a data não fica vazia: apagada, volta à data da coluna no PDF ao sair do campo, e o cartão volta com ela
+  // o Kong que ainda se corrige (o outro já tem card)
+  const kong = p.locator('.fileira.cima .cartao-filme').filter({ has: p.getByRole('button', { name: 'Corrigir KONG: ILHA DA CAVEIRA' }) }).first();
+  await kong.hover();
+  await kong.getByRole('button', { name: 'Corrigir KONG: ILHA DA CAVEIRA' }).click();
+  await fichaAberta.waitFor();
+  const dataDaFicha = fichaAberta.getByRole('textbox', { name: 'Data' });
+  const dataDoCartao = () => p.locator(`.fileira.cima .cartao-filme.aberto ${DATA}`).textContent();
+  await dataDaFicha.fill('07/01');
+  await dataDaFicha.press('Enter');
+  await p.waitForFunction((d) => document.querySelector(`.fileira.cima .cartao-filme.aberto ${d}`)?.textContent === '07/01', DATA, { timeout: 10000 });
+  await dataDaFicha.fill('');
+  await dataDaFicha.press('Tab');
+  assert.equal(await dataDaFicha.inputValue(), '09/01', 'a data apagada volta à do PDF');
+  await p.waitForFunction((d) => document.querySelector(`.fileira.cima .cartao-filme.aberto ${d}`)?.textContent === '09/01', DATA, { timeout: 10000 });
+  assert.equal(await dataDoCartao(), '09/01');
+  // o Tab levou o foco ao Ano, onde o Esc só desfaz o campo: sai dele antes de fechar
+  await p.evaluate(() => document.activeElement?.blur());
+  await p.keyboard.press('Escape');
+  await fichaAberta.waitFor({ state: 'detached' });
   // V4: acrescentar o filme que a leitura não achou: a ficha vazia pede o título, a sessão e a data
   await p.getByRole('button', { name: '+ filme' }).click();
   await fichaAberta.waitFor();
@@ -404,14 +425,15 @@ async function principal() {
     const datas = await p.locator(`.fileira.cima .cartao-filme:not(.vaga-do-poster) ${DATA}`).allTextContents();
     assert.deepEqual(datas, ['01/01', '02/01', '03/01', '04/01', '05/01', '08/01', '09/01', '09/01']);
     // o pôster que a leitura não ligou a filme nenhum ganha o card da vaga, com o cabeçalho da coluna; o do Kong
-    // repetido, que o título não pegou (o primeiro Kong ficou com o outro), é dele pela data da coluna
+    // repetido, que o título não pegou (o primeiro Kong ficou com o outro), é dele pela data da coluna. A sessão é um
+    // logotipo que nenhuma sessão da página explica (F2): "sem sessão", e a ficha pede a escolha
     const vaga = p.locator('.fileira.cima .vaga-do-poster');
-    assert.deepEqual(await vaga.evaluateAll((v) => v.map((x) => [x.querySelector('.cf-sessao')?.textContent, x.querySelector('.cf-nota')?.textContent, x.querySelector('.cf-linha')?.textContent])), [['CINEMACO', 'sem título', '10/01']]);
+    assert.deepEqual(await vaga.evaluateAll((v) => v.map((x) => [x.querySelector('.cf-sessao')?.textContent, x.querySelector('.cf-nota')?.textContent, x.querySelector('.cf-linha')?.textContent])), [['sem sessão', 'sem título', '10/01']]);
     await vaga.click();
     const novo = p.locator('.cfg-escolher', { hasText: 'Acrescentar filme' });
     await novo.waitFor();
     assert.equal(await novo.getByRole('textbox', { name: 'Data' }).inputValue(), '10/01');
-    assert.equal((await novo.getByRole('button', { name: 'Sessão' }).textContent()).trim(), 'CINEMACO');
+    assert.equal((await novo.getByRole('button', { name: 'Sessão' }).textContent()).trim(), 'Escolha…');
     await capturar(p, 'vaga-do-poster');
     await p.keyboard.press('Escape');
     await novo.waitFor({ state: 'detached' });

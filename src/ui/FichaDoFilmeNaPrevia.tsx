@@ -22,6 +22,7 @@ export function FichaDoFilmeNaPrevia({
   tirar,
   por,
   inicial,
+  dataDoPdf,
 }: {
   filme?: CamposDaFicha;
   /** o filme novo já com o que se sabe dele (a sessão e a data da coluna do pôster sem filme) */
@@ -31,6 +32,8 @@ export function FichaDoFilmeNaPrevia({
   mudar?: (m: MudancaNaFicha) => Promise<void>;
   tirar?: () => void;
   por?: (c: CamposDaFicha) => Promise<void>;
+  /** a data lida do PDF (`dataDoPdf`): a data apagada volta a ela ao sair do campo; o filme novo volta à da coluna */
+  dataDoPdf?: string;
 }) {
   const [rascunho, setRascunho] = useState<CamposDaFicha>(() => ({ ...fichaVazia(), ...inicial }));
   const [pondo, setPondo] = useState(false);
@@ -50,7 +53,13 @@ export function FichaDoFilmeNaPrevia({
           <span>Sessão</span>
           <EscolhaNoBalao rotulo="Sessão" titulo="Sessão" vazio="Escolha…" valor={c.sessao} opcoes={opcoes} escolher={(sessao) => void guardar({ sessao })} largura={240} />
         </div>
-        <CampoDoCadastro rotulo="Data" valor={c.data.slice(0, 5)} placeholder="DD/MM" guardar={(data) => (data ? guardar({ data }) : Promise.resolve())} />
+        <CampoDoCadastro
+          rotulo="Data"
+          valor={c.data.slice(0, 5)}
+          placeholder="DD/MM"
+          seVazio={(dataDoPdf ?? inicial?.data)?.slice(0, 5)}
+          guardar={(data) => (data ? guardar({ data }) : Promise.resolve())}
+        />
         <CampoDoCadastro rotulo="Ano" numero valor={c.ano ? String(c.ano) : ''} placeholder="AAAA" guardar={(t) => (Number(t) ? guardar({ ano: Number(t) }) : Promise.resolve())} />
       </div>
       <Interruptor ligado={c.inedito} mudar={(inedito) => void guardar({ inedito })} descricao="vai no nome do card e na prioridade">

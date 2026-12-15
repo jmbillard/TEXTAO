@@ -20,6 +20,9 @@ export interface FilmeNaSequencia {
   enquadramento: Enquadramento;
   /** saiu da prévia durante a revisão (o não achado que sai): fica riscado no lugar até reabrir */
   saiu?: boolean;
+  /** o pôster numerado que ficou sem filme na leitura (o card "completar" do computador): o número do pôster. Não é
+      filme: `i` é -1, e `filme` traz só a sessão e a data da coluna, para o "+ filme" já vir com elas */
+  completar?: number;
 }
 
 /**
@@ -82,11 +85,29 @@ function doFilme(p: PaginaDaPrevia, f: FilmeLido, janela: number) {
   };
 }
 
+/** A ordem na página: a do filme; o pôster sem filme vem depois dos filmes. */
+const naPagina = (s: FilmeNaSequencia) => (s.completar !== undefined ? 1000 + s.completar : s.i);
+
+/** Os pôsteres da página que ficaram sem filme na leitura, como no computador: nem o de um filme tirado. */
+const posteresSemFilme = (p: PaginaDaPrevia) => p.posteres.flatMap((po, k) => (po.doFilmeTirado || p.filmes.some((f) => f.poster === k) ? [] : [k]));
+
+/** O passo do pôster sem filme: no lugar dele, com a sessão e a data da coluna. */
+function doPoster(p: PaginaDaPrevia, k: number, janela: number): FilmeNaSequencia {
+  const po = p.posteres[k];
+  const filme: FilmeLido = { titulo: '', ano: null, sessao: po?.sessao ?? '', data: po?.data ?? '', inedito: false, poster: k };
+  return { numero: p.numero, util: p.util, i: -1, filme, ...doFilme(p, filme, janela), pendente: true, completar: k };
+}
+
 export function montarSequencia(paginas: PaginaDaPrevia[], janela = JANELA): FilmeNaSequencia[] {
   const todos = paginas.flatMap((p) =>
-    p.estado !== 'lida' ? [] : p.filmes.map((filme, i) => ({ numero: p.numero, util: p.util, i, filme, ...doFilme(p, filme, janela) })),
+    p.estado !== 'lida'
+      ? []
+      : [
+          ...p.filmes.map((filme, i) => ({ numero: p.numero, util: p.util, i, filme, ...doFilme(p, filme, janela) })),
+          ...posteresSemFilme(p).map((k) => doPoster(p, k, janela)),
+        ],
   );
-  const chave = (s: FilmeNaSequencia) => [s.tarde ? 1 : 0, dia(s.filme.data), s.numero, s.i];
+  const chave = (s: FilmeNaSequencia) => [s.tarde ? 1 : 0, dia(s.filme.data), s.numero, naPagina(s)];
   return todos.sort((a, b) => {
     const [ka, kb] = [chave(a), chave(b)];
     const k = ka.findIndex((v, j) => v !== kb[j]);
@@ -115,12 +136,20 @@ export function atualizarSequencia(seq: FilmeNaSequencia[], paginas: PaginaDaPre
   };
   const mantidos = seq.map((s): FilmeNaSequencia => {
     const achado = s.saiu ? null : achar(s);
+    // o pôster sem filme: vira o filme que a pessoa pôs nele, ou continua esperando um
+    if (!achado && s.completar !== undefined) {
+      const p = paginas.find((g) => g.numero === s.numero && g.estado === 'lida');
+      if (p && posteresSemFilme(p).includes(s.completar)) {
+        usados.add(`${p.numero}:c${s.completar}`);
+        return doPoster(p, s.completar, janela);
+      }
+    }
     if (!achado) return { ...s, saiu: true };
     const { p, i } = achado;
     const filme = p.filmes[i];
     return { numero: p.numero, util: p.util, i, filme, ...doFilme(p, filme, janela) };
   });
-  const novos = montarSequencia(paginas, janela).filter((s) => !usados.has(`${s.numero}:${s.i}`));
+  const novos = montarSequencia(paginas, janela).filter((s) => !usados.has(s.completar !== undefined ? `${s.numero}:c${s.completar}` : `${s.numero}:${s.i}`));
   return [...mantidos, ...novos];
 }
 
@@ -153,7 +182,7 @@ export function paginaInteira(seq: FilmeNaSequencia[], k: number) {
     .flatMap((s, j): PosterNaPaginaInteira[] =>
       s.numero !== atual?.numero || s.saiu || !s.caixa ? [] : [{ k: j, caixa: s.caixa, papel: j === k ? 'atual' : s.pendente ? 'pendente' : 'outro' }],
     )
-    .sort((a, b) => seq[a.k].i - seq[b.k].i);
+    .sort((a, b) => naPagina(seq[a.k]) - naPagina(seq[b.k]));
   return { semPoster: !!atual && !atual.caixa, posteres };
 }
 
@@ -175,14 +204,15 @@ export function telaFinal(seq: FilmeNaSequencia[]) {
   const pendencias: number[] = [];
   const envio: EnvioNaTelaFinal[] = [];
   seq.forEach((s, k) => {
-    if (s.saiu) return;
+    // o pôster sem filme não é filme: não conta nem fica de fora
+    if (s.saiu || s.completar !== undefined) return;
     const onde = contaDoFilme(s.filme);
     if (onde === 'prontos' || onde === 'pergunta') conta[onde]++;
     if (s.pendente) pendencias.push(k);
     const e = s.filme.envio;
     if (e) envio.push({ k, estado: e.estado, ...(e.link ? { link: e.link } : {}), ...(e.erro ? { erro: e.erro } : {}) });
   });
-  return { ...conta, ...contarCards(seq.filter((s) => !s.saiu).map((s) => s.filme)), pendencias, envio };
+  return { ...conta, ...contarCards(seq.filter((s) => !s.saiu && s.completar === undefined).map((s) => s.filme)), pendencias, envio };
 }
 
 /** O que a imagem de cima mostra numa posição da rolagem (em filmes: 2,5 é o meio do caminho entre o 3º e o 4º). */

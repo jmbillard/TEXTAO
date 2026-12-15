@@ -44,7 +44,7 @@ import { SUAVE } from "./cena";
 import { depoisDeRolar, semMovimento, trocarComTransicao } from "./util";
 import { CaixinhaDoDesfazer, type Desfazivel } from "./desfazer";
 import { FichaDoFilmeNaPrevia, type MudancaNaFicha } from "./FichaDoFilmeNaPrevia";
-import { corrigivel, sessoesDaFicha, type CamposDaFicha } from "../filmes/ficha";
+import { corrigivel, dataDoPdf, sessoesDaFicha, type CamposDaFicha } from "../filmes/ficha";
 
 /* A aba Filmes: as prévias de filmes. Solta-se o PDF, o navegador prepara as páginas e o servidor lê cada uma
    com a IA (dá para fechar a aba). Em cada página, os cards em cima, alinhados com os pôsteres (identidade
@@ -1212,6 +1212,7 @@ function Pagina({
             <FichaDoFilmeNaPrevia
               filme={filmeDaFicha}
               sessoes={sessoesDaFicha(p, filmeDaFicha)}
+              dataDoPdf={dataDoPdf(p, filmeDaFicha)}
               mudar={(m: MudancaNaFicha) => mudar(comFicha.i, m)}
               tirar={() => {
                 setFicha(null);

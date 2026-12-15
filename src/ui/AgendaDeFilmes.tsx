@@ -499,15 +499,32 @@ const emBase64 = (arquivo: File) =>
 
 /** Um campo de texto que guarda ao sair (ou no Enter; o Esc desiste) e diz o erro embaixo: o ano e o título original da
     ficha do filme e os campos do espelho no Teable na Configuração › Filmes (#315). */
-export function CampoDoCadastro({ rotulo, valor, guardar, numero = false, placeholder }: { rotulo: string; valor: string; guardar: (v: string) => Promise<void>; numero?: boolean; placeholder?: string }) {
+export function CampoDoCadastro({
+  rotulo,
+  valor,
+  guardar,
+  numero = false,
+  placeholder,
+  seVazio,
+}: {
+  rotulo: string;
+  valor: string;
+  guardar: (v: string) => Promise<void>;
+  numero?: boolean;
+  placeholder?: string;
+  /** o campo que não fica vazio: apagado, volta a este valor ao sair */
+  seVazio?: string;
+}) {
   const [texto, setTexto] = useState(valor);
   const [erro, setErro] = useState('');
   useEffect(() => setTexto(valor), [valor]);
   const salvar = async () => {
-    if (texto.trim() === valor.trim()) return setTexto(valor);
+    const novo = texto.trim() || seVazio || '';
+    if (novo === valor.trim()) return setTexto(valor);
+    setTexto(novo);
     setErro('');
     try {
-      await guardar(texto.trim());
+      await guardar(novo);
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'o servidor não respondeu.');
       setTexto(valor);
