@@ -79,10 +79,15 @@ async function pdfDaPrevia(capaDoFim = 'FIM') {
     [110, 260, DA_TARDE, 70],
   ];
   for (const [k, [y, passo, filmes, largura]] of fileiras.entries())
-    for (const [i, { titulo }] of filmes.entries()) {
+    for (const [i, { titulo, sessao, data }] of filmes.entries()) {
       const x = 22 + i * passo;
       pg.drawImage(await doc.embedPng(png(8, 12, cores[(i + k) % cores.length])), { x, y, width: largura, height: largura * 1.5 });
-      pg.drawText(titulo, { x, y: y - 12, size: 5, font: fonte, color: rgb(1, 1, 1) });
+      pg.drawText(titulo, { x, y: y - 12, size: 4, font: fonte, color: rgb(1, 1, 1) });
+      // o cabeçalho da coluna, em cima: a data e a sessão
+      if (k === 0) {
+        pg.drawText(data.slice(8, 10) + '/' + data.slice(5, 7), { x, y: y + largura * 1.5 + 16, size: 6, font: fonte, color: rgb(1, 1, 1) });
+        pg.drawText(sessao, { x, y: y + largura * 1.5 + 6, size: 5, font: fonte, color: rgb(1, 1, 1) });
+      }
     }
   const segunda = doc.addPage([842, 595]);
   segunda.drawImage(await doc.embedPng(png(8, 12, cores[0])), { x: 60, y: 250, width: 100, height: 150 });
@@ -289,8 +294,19 @@ async function principal() {
     await p.waitForFunction(() => document.querySelectorAll('.fileira.cima .cartao-filme .ficha-marca').length === 8, null, { timeout: 30000 });
 
     // V1: a data AAAA-MM-DD da leitura aparece como DD/MM
-    const datas = await p.locator(`.fileira.cima ${DATA}`).allTextContents();
+    const datas = await p.locator(`.fileira.cima .cartao-filme:not(.vaga-do-poster) ${DATA}`).allTextContents();
     assert.deepEqual(datas, ['01/01', '02/01', '03/01', '04/01', '05/01', '08/01', '09/01', '09/01']);
+    // o pôster que a leitura não ligou a filme nenhum (o do Kong repetido) ganha o card da vaga, com o cabeçalho da coluna
+    const vaga = p.locator('.fileira.cima .vaga-do-poster');
+    assert.deepEqual(await vaga.evaluateAll((v) => v.map((x) => [x.querySelector('.cf-sessao')?.textContent, x.querySelector('.cf-nota')?.textContent, x.querySelector('.cf-linha')?.textContent])), [['CINEMACO', 'sem título', '09/01']]);
+    await vaga.click();
+    const novo = p.locator('.cfg-escolher', { hasText: 'Acrescentar filme' });
+    await novo.waitFor();
+    assert.equal(await novo.getByRole('textbox', { name: 'Data' }).inputValue(), '09/01');
+    assert.equal((await novo.getByRole('button', { name: 'Sessão' }).textContent()).trim(), 'CINEMACO');
+    await capturar(p, 'vaga-do-poster');
+    await p.keyboard.press('Escape');
+    await novo.waitFor({ state: 'detached' });
     // V2: o "---" não vira sessão: o cartão fica sem sessão e pede "qual sessão?"
     const titanic = p.locator('.fileira.cima .cartao-filme', { hasText: 'TITANIC' });
     assert.equal(await titanic.locator('.cf-sessao [aria-label="Sem sessão"]').count(), 1, 'TITANIC fica sem sessão');
@@ -466,6 +482,8 @@ async function principal() {
     await fichaDoFilme(f, trello);
     // no tablet, a mesma ficha, presa ao cartão
     await f.setViewportSize({ width: 820, height: 1180 });
+    await f.waitForTimeout(500);
+    await capturar(f, 'previa-820');
     await f.getByRole('button', { name: 'Corrigir KONG: ILHA DA CAVEIRA' }).click();
     await f.locator('.balao-da-ficha').waitFor();
     const fora = await f.evaluate(() => {
@@ -483,6 +501,9 @@ async function principal() {
     c.on('pageerror', (e) => erros.push(e.message));
     await c.goto(`${s.url}#/filmes/${encodeURIComponent(idDaPrevia)}`);
     await c.locator('.sequencia-item .card-celular').first().waitFor({ timeout: 30000 });
+    // a página ampliada na coluna do filme: o cabeçalho (a data e a sessão), o pôster e a legenda
+    await c.waitForTimeout(800);
+    await capturar(c, 'sequencia-no-celular');
     // o primeiro filme que ainda se corrige (os enviados não têm o Corrigir)
     const cardAtual = c.locator('.card-celular').filter({ has: c.getByRole('button', { name: 'Corrigir' }) }).first();
     await cardAtual.scrollIntoViewIfNeeded();
