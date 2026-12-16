@@ -220,3 +220,9 @@ endereço do cartão dos filmes da Configuração › Teams, que quem tem a perm
 projeto"). Com isso, **o aviso do ramo da prévia no n8n pode ser desligado** (os nós "É prévia nova?", "Cartão da
 prévia" e "Avisar a prévia no Teams"; o passo a passo está no README). O nó que manda o PDF ao PROMeiro continua: a
 leitura do e-mail da programação ainda é do n8n. O desligamento fica com o usuário.
+
+**As Duplicadas conferem o card no Trello (16/12).** Esta é uma exceção à regra de que o PROMeiro não lê o Trello. Só
+o caso aberto nas Duplicadas confere, com um pedido por card, se cada card ainda existe. Quando o Trello responde que
+o card não existe, a Produção ganha a marca de card apagado no Trello e sai das Duplicadas, mas continua no PROMeiro.
+Erro de rede ou falta de permissão não tiram nada. A conferência não roda ao montar a lista, porque seriam dezenas de
+pedidos a cada leitura. Decisão do usuário: o card apagado no Trello deixa de contar como possível duplicata.
