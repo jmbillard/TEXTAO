@@ -52,9 +52,7 @@
 .sugestao-decidir .botao { height: 30px; padding: 0 13px; border-radius: 9px; font-size: 13px; }
 .sugestao-decidir .botao:disabled { opacity: 0.5; cursor: not-allowed; }
 
-/* a coluna dos balões: à direita do texto, na folha larga. A largura dela anima quando a margem abre e fecha (com a
-   decupagem ao lado, decupagemAoLado.css) */
-@property --coluna-dos-comentarios { syntax: '<length>'; inherits: true; initial-value: 0px; }
+/* a coluna dos balões: à direita do texto, na folha larga */
 .folha-escrita-corpo { position: relative; }
 .comentarios-da-folha { position: absolute; top: 0; right: 0; width: var(--coluna-dos-comentarios); height: 100%; pointer-events: none; }
 .comentarios-da-folha > * { pointer-events: auto; }
@@ -71,9 +69,6 @@
 .balao-comentario.ativo { cursor: default; box-shadow: var(--sombra-menu); z-index: 2; transform: translateX(-6px); }
 .balao-comentario.novo:not(.ativo) { background: color-mix(in srgb, var(--ultra) 5%, var(--cartao)); }
 @keyframes balao-chega { from { opacity: 0; transform: translateX(10px); } }
-/* a margem que fecha (a janela estreitou, com a decupagem ao lado): os balões dela esmaecem enquanto a margem encolhe */
-.comentarios-da-folha.saindo .balao-comentario:not(.ativo) { animation: balao-sai var(--medio) var(--suave) both; }
-@keyframes balao-sai { to { opacity: 0; transform: translateX(10px); } }
 
 .balao-fechar { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 7px; background: none; color: var(--tinta3); cursor: pointer; }
 .balao-fechar:hover { background: var(--neutro); color: var(--tinta); }

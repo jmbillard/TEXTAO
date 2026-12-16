@@ -33,14 +33,4 @@ async function subirEscrita(tabelas, { semAdministrador = false } = {}) {
   return subir(semAdministrador ? { cadastros } : { cadastros, env: { CADASTRO_ADMINS: LIA } });
 }
 
-/**
- * No computador (de 1000 px para cima), a Decupagem fica ao lado da folha e os outros cartões da lateral (as artes, os
- * envios, o andamento), atrás do botão dela: espera a folha com a Decupagem e mostra os cartões.
- */
-async function mostrarOsCartoes(p) {
-  await p.waitForSelector('.pagina-escrita.com-decupagem:not(.com-cartoes) .decupagem-cartoes');
-  await p.click('.decupagem-cartoes');
-  await p.waitForSelector('.pagina-escrita.com-cartoes');
-}
-
-module.exports = { LIA, MARINA, ENV_CADASTROS, buscarEm, mostrarOsCartoes, subirEscrita, RAIZ };
+module.exports = { LIA, MARINA, ENV_CADASTROS, buscarEm, subirEscrita, RAIZ };

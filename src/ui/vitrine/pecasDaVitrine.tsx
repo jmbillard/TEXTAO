@@ -1,6 +1,4 @@
 import { useState, type ComponentProps, type ReactNode } from 'react';
-import { DivisorDaDecupagem, ListaDaDecupagem } from '../DecupagemAoLado';
-import { decupagemDoTexto } from '../../modelo/decupagem';
 import { useTelaDeCelular } from '../faixa';
 import type { ItemDoTempoComAcoes } from '../LinhaDoTempoDoCard';
 import type { PessoaDoCard } from '../pecasDoCard';
@@ -253,33 +251,6 @@ const pessoaDe = (nome: string): PessoaDoCard => [ANA, BETO, CLARA].find((p) => 
 /** O `TopoDaAgenda` com o arranjo da largura da tela, como na Agenda: o CSS do celular espera o arranjo do celular. */
 function TopoNaLargura(props: Omit<ComponentProps<typeof TopoDaAgenda>, 'celular'>) {
   return <TopoDaAgenda {...props} celular={useTelaDeCelular()} />;
-}
-
-/** Três trechos de exemplo para a lista da Decupagem na vitrine: uma imagem, uma fala e o mesmo TC de outro material. */
-const TCS_DA_VITRINE = decupagemDoTexto([
-  { texto: '00:12:41:08 Plano aberto da churrasqueira', tipo: 'edicao', onde: 1 },
-  { texto: 'Dona Zélia, de Pelotas: Aqui ninguém leva carne crua 00:03:10:00', tipo: 'sonora', onde: 2 },
-  { texto: '(Cap. 78) 00:12:41:08 O fogo baixa', tipo: 'edicao', onde: 3 },
-]);
-
-/** O divisor da decupagem entre a folha de mentira e a lista, na grade da folha de escrita (arrasta de verdade; a
-    posição fica no navegador, como no editor). Em 80%: os mínimos das duas colunas (440 e 300 px) não cabem na largura da peça. */
-function DivisorNaVitrine() {
-  return (
-    <div className="pagina-escrita com-decupagem" style={{ zoom: 0.8 }}>
-      <main className="escrita" style={{ padding: 0, maxWidth: 'none' }}>
-        <article className="folha-escrita" style={{ minHeight: 200, padding: 24, animation: 'none' }}>
-          <p style={{ margin: 0 }}>A folha</p>
-        </article>
-        <DivisorDaDecupagem />
-        <aside className="escrita-lado" style={{ height: 200, minHeight: 0, position: 'relative', top: 0 }}>
-          <section className="cartao decupagem-ao-lado">
-            <ListaDaDecupagem editor={null} tcs={TCS_DA_VITRINE} trechos={3} />
-          </section>
-        </aside>
-      </main>
-    </div>
-  );
 }
 
 function ComAlternar({ children }: { children: (aberto: boolean, alternar: () => void) => ReactNode }) {
@@ -1375,10 +1346,6 @@ export const VITRINE: Record<string, NaVitrine> = {
   BasesDaEdicao: { grupo: 'card', sem: SERVIDOR('as bases da edição da praça') },
   SeletorDoOriginal: { grupo: 'card', sem: 'Precisa do arquivo original do roteiro (o .docx ou o .pdf).' },
   BlocosDaDecupagem: { grupo: 'card', sem: 'Precisa do texto de um roteiro de verdade, decupado.' },
-  DivisorDaDecupagem: {
-    grupo: 'comportamento',
-    variacoes: [v('entre a folha e a lista', () => <DivisorNaVitrine />, { largo: true })],
-  },
   TituloDoCard: { grupo: 'card', sem: SERVIDOR('o apelido da claquete (e grava o novo)') },
   SeloDaVersao: {
     grupo: 'card',

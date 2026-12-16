@@ -1129,12 +1129,26 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .texto .etq:not([data-tipo='cortavel']):not([data-tipo='comentario']) { color: var(--tinta3) !important; }
 .barra-flutuante .bf-arte { text-decoration: none; }
 
-/* sonoras recolhidas: no texto fica só um fio; o conteúdo está na Decupagem, ao lado da folha */
+/* sonoras recolhidas: no texto fica só um fio; o conteúdo está na decupagem */
 .sonoras-recolhidas .texto .p-origem, .sonoras-recolhidas .texto .p-corte { display: none; }
 .sonoras-recolhidas .texto .p-sonora { font-size: 0; line-height: 0; padding: 8px 0; box-shadow: none; display: flex; align-items: center; gap: 10px; color: transparent; user-select: none; }
 .sonoras-recolhidas .texto .p-sonora > * { display: none; }
 .sonoras-recolhidas .texto .p-sonora::before { content: ''; flex: 0 0 22px; height: 1px; background: var(--regua-forte); }
 .sonoras-recolhidas .texto .p-sonora::after { content: 'sonora'; font: italic 400 14px/1 var(--serifa); color: var(--tinta3); flex: 1; display: flex; align-items: center; gap: 10px; }
+
+/* decupagem, no pé da folha */
+.decupagem { border-top: 1px solid var(--regua); background: color-mix(in srgb, var(--mesa) 45%, var(--papel)); border-radius: 0 0 14px 14px; padding: 24px 64px 32px; }
+.decupagem-topo { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.decupagem h2 { font: 400 22px/1.2 var(--serifa); margin-top: 2px; }
+.decupagem .rola { overflow-x: auto; }
+.decupagem table { border-collapse: collapse; width: 100%; font-size: 13px; min-width: 520px; }
+.decupagem th { text-align: left; font: 600 10px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta3); padding: 6px 12px 7px 0; border-bottom: 1px solid var(--regua-forte); }
+.decupagem td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--regua); vertical-align: top; color: var(--tinta2); }
+.decupagem td.n { font: italic 400 15px var(--serifa); color: var(--tinta3); width: 26px; }
+.decupagem td.tc span { font: 500 11.5px var(--mono); white-space: nowrap; background: var(--neutro); padding: 2px 6px; border-radius: 5px; color: var(--tinta); }
+.decupagem td.orig { font: 11.5px/1.5 var(--mono); text-transform: uppercase; letter-spacing: 0.02em; }
+.decupagem td.fala { color: var(--tinta); font-weight: 500; }
+.decupagem td.fala small { display: block; font-weight: 400; color: var(--tinta3); font-size: 12px; }
 
 /* tela 1: o arquivo original */
 .folha-original .original { padding: 34px 48px 26px; }
@@ -1150,6 +1164,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
   .area, .area.larga { grid-template-columns: minmax(0, 1fr); }
   .lado { position: static; max-height: none; overflow: visible; padding: 0 0 4px; margin: 0; }
   .topo-folha { padding: 24px 28px 18px; }
+  .decupagem { padding: 20px 28px 26px; }
   .folha-original .original { padding: 24px 18px 20px; }
   .rodape-arquivo { padding: 12px 18px; }
   .passos { display: none; }

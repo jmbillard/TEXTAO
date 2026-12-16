@@ -10,13 +10,12 @@ import { semMovimento } from './util';
    folha. Sem nenhum, nada aparece. */
 
 /** Leva a folha até a linha (a posição no texto) e a realça por um instante. O realce é uma marca por cima da linha,
-    dentro da folha (a da revisão ou a de escrita), e não uma classe na linha: no texto que se edita, o ProseMirror
-    redesenha a linha e a tiraria. */
-export function irALinha(editor: Editor, onde: number) {
+    dentro da folha, e não uma classe na linha: no texto que se edita, o ProseMirror redesenha a linha e a tiraria. */
+function irALinha(editor: Editor, onde: number) {
   const el = editor.view.nodeDOM(onde);
   if (!(el instanceof HTMLElement)) return;
   el.scrollIntoView({ block: 'center', behavior: semMovimento() ? 'auto' : 'smooth' });
-  const folha = el.closest<HTMLElement>('.folha, .folha-escrita') ?? el.parentElement;
+  const folha = el.closest<HTMLElement>('.folha') ?? el.parentElement;
   if (!folha) return;
   folha.querySelector(':scope > .linha-realcada')?.remove();
   const r = el.getBoundingClientRect();

@@ -144,10 +144,9 @@ async function noComputador(navegador, url, api, tema, curto, longo) {
     await esperarODesenho(p);
     // a coluna própria, à esquerda da folha (fora dela, #279), com uns 80px; a folha com a largura de antes
     const [m, folha, lado] = await Promise.all([mapa.boundingBox(), p.locator('article.folha').boundingBox(), p.locator('aside.lado').boundingBox()]);
-    // #279: à esquerda da folha, a 24px dela; a folha e a Decupagem (#460, logo depois da folha) no vão de sempre
-    const decupagem = await p.locator('.decupagem-coluna').boundingBox();
+    // #279: à esquerda da folha, a 24px dela; a folha e a lateral no vão de sempre
     assert.ok(Math.abs(folha.x - (m.x + m.width) - 24) <= 1.5 && m.x >= 0, `${nome}: o minimapa à esquerda da folha (${JSON.stringify({ m, folha, lado })})`);
-    assert.ok(decupagem.x - (folha.x + folha.width) <= 30, `${nome}: a folha e a Decupagem no vão de sempre, com o minimapa (${folha.x + folha.width} → ${decupagem.x})`);
+    assert.ok(lado.x - (folha.x + folha.width) <= 30, `${nome}: a folha e a lateral no vão de sempre, com o minimapa (${folha.x + folha.width} → ${lado.x})`);
     // #414: a coluna da lateral sobe 2 px, com o recuo de 2 px em cima (que guarda o anel da claquete): o que se alinha
     // com a folha é o conteúdo dela
     const conteudo = await p.locator('aside.lado').evaluate((e) => e.getBoundingClientRect().top + parseFloat(getComputedStyle(e).paddingTop));
@@ -295,9 +294,8 @@ async function naTelaMedia(navegador, url, longo) {
     const { ctx, p, erros } = await abrir(navegador, url, longo, { viewport: { width: largura, height: 800 } }, 'm90');
     await p.waitForTimeout(800);
     assert.equal(await p.locator('.minimapa-roteiro').isVisible(), false, `${nome}: sem espaço, o minimapa some`);
-    // a Decupagem (#460) logo depois da folha; a lateral, embaixo das duas
-    const [folha, decupagem] = await Promise.all([p.locator('article.folha').boundingBox(), p.locator('.decupagem-coluna').boundingBox()]);
-    assert.ok(decupagem.x - (folha.x + folha.width) <= 30, `${nome}: a folha e a Decupagem no vão de sempre (${folha.x + folha.width} → ${decupagem.x})`);
+    const [folha, lado] = await Promise.all([p.locator('article.folha').boundingBox(), p.locator('aside.lado').boundingBox()]);
+    assert.ok(lado.x - (folha.x + folha.width) <= 30, `${nome}: a folha e a lateral no vão de sempre (${folha.x + folha.width} → ${lado.x})`);
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${nome}: nada rola para o lado`);
     if (largura === 1024) await capturar(p, nome);
     assert.deepEqual(erros, [], `${nome}: sem erro na página`);

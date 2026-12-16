@@ -8,7 +8,6 @@ import { ancorasGuardadas, ancorasRefeitas, ancoraDaSelecao, ativarComentario, d
 import { acharAncora, fiosDosComentarios, podeResolver, type Ancora, type Comentario, type Fio, type Quem } from '../modelo/comentarios';
 import type { Pessoa } from '../modelo/tipos';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
-import { useAcabouDeMudar } from './faixa';
 import { Icone } from './icones';
 import { TELA_DE_CELULAR } from './util';
 import { CaixaDeComentario, ItemDoFio } from './FioDoComentario';
@@ -57,12 +56,9 @@ interface Props {
   contarSugestoes?: (n: number) => void;
   /** quem escreve guarda as âncoras refeitas quando o texto muda; o envio lido pela Pauta (#197) não é o texto vivo */
   guardarAncoras?: boolean;
-  /** a folha sem a margem dos balões, mesmo na tela larga (com a decupagem ao lado, abaixo de 1600 px): só o balão
-      aberto, por cima dela */
-  estreita?: boolean;
 }
 
-export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, contarSugestoes, guardarAncoras = true, estreita = false }: Props) {
+export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, contarSugestoes, guardarAncoras = true }: Props) {
   const [lidos, setLidos] = useState<ComentariosLidos | null>(null);
   const [novo, setNovo] = useState<{ ancora: Ancora } | null>(null);
   const [ativo, setAtivo] = useState<string | null>(null);
@@ -70,11 +66,7 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
   const [mexidos, setMexidos] = useState<Set<string>>(() => new Set());
   const [caixinha, setCaixinha] = useState<Desfazivel | null>(null);
   const [, redesenhar] = useState(0);
-  const largaAgora = useMedia(TELA_LARGA) && !estreita;
-  // a margem que fecha (a janela estreitou): os balões dela esmaecem antes de sair
-  const trocando = useAcabouDeMudar(largaAgora);
-  const larga = largaAgora || trocando;
-  const saindo = trocando && !largaAgora;
+  const larga = useMedia(TELA_LARGA);
   // no celular, o balão aberto é a folha de baixo: vai para o corpo da página, fora da folha que anima (o transform dela
   // prenderia o position: fixed)
   const celular = useMedia(TELA_DE_CELULAR);
@@ -354,7 +346,7 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
   const mostrar = larga ? comTrecho : comTrecho.filter((c) => c === aberto);
 
   const colunaDosBaloes = (
-    <aside ref={coluna} className={`comentarios-da-folha${larga ? ' larga' : ' estreita'}${saindo ? ' saindo' : ''}`} aria-label="Comentários">
+    <aside ref={coluna} className={`comentarios-da-folha${larga ? ' larga' : ' estreita'}`} aria-label="Comentários">
       {mostrar.map((c) => {
         const f = quem(c);
         const ref = (el: HTMLElement | null) => {

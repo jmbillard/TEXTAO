@@ -16,10 +16,7 @@ import { Compartilhar, type Convite } from './Compartilhar';
 import { ComentariosDaFolha } from './ComentariosDaFolha';
 import { ComentariosNoTexto } from '../editor/comentarios';
 import { ArtesDaEscrita, BarraDoPolegar, EscritaNaFolha, RodapeDaEscrita } from './EscritaNaFolha';
-import { useAcabouDeMudar, useDecupagemCabeAoLado, useMargemCabeComADecupagem, useTelaDeCelular } from './faixa';
-import { DecupagemAoLado, DivisorDaDecupagem, FolhaDaDecupagem, MARGEM_DOS_BALOES, MINIMO_DA_FOLHA, useDecupagem } from './DecupagemAoLado';
-import { useColunaQueCabe } from './colunaQueCabe';
-import { MinimapaDoRoteiro } from './MinimapaDoRoteiro';
+import { useTelaDeCelular } from './faixa';
 import { BotaoDeVoltar, MarcaDeSalvo, SeletorDePraca } from './pecas';
 import { SeletorComIcones } from './IconeDoSeletor';
 import { Icone } from './icones';
@@ -126,9 +123,6 @@ async function lerOEnvio(id: string): Promise<{ leitura: Leitura; envio?: Ultimo
 }
 /** O Enviar da folha (#194): o roteiro como está, a claquete conferida, o motivo e, no reenvio, a resposta da liberação. */
 export type EnviarDaFolha = (escrito: Roteiro, conferida: ClaqueteConferida, opcoes: { motivo: string; liberada?: boolean; jaEnviado: boolean }) => Promise<EnvioFeito>;
-
-/** O minimapa da escrita não marca arte pendente (a arte sem tipo é da revisão). */
-const SEM_PENDENTES: ReadonlySet<string> = new Set();
 
 export function TelaDeEscrita({ id, voltar, rotuloDoVoltar, abrirNaRevisao, avisar, pessoa, topo, enviar, envio, abrirOEscrito, descartar }: Props) {
   const [leitura, setLeitura] = useState<Leitura | undefined>(undefined);
@@ -368,27 +362,13 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   };
 
   // o título cresce com o texto, sem barra de rolagem
-  const medirOTitulo = useCallback(() => {
+  useLayoutEffect(() => {
     const t = titulo.current;
     if (!t) return;
     t.style.height = 'auto';
     t.style.height = `${t.scrollHeight}px`;
-  }, []);
-  // na Folha (#193), a letra do título muda: a altura acompanha
-  useLayoutEffect(medirOTitulo, [meta.titulo, naFolha, medirOTitulo]);
-  // a folha muda de largura (a decupagem ao lado, o divisor, a janela): o título quebra em outro lugar
-  useEffect(() => {
-    const t = titulo.current;
-    if (!t || typeof ResizeObserver === 'undefined') return;
-    let largura = t.clientWidth;
-    const ro = new ResizeObserver(() => {
-      if (t.clientWidth === largura) return;
-      largura = t.clientWidth;
-      medirOTitulo();
-    });
-    ro.observe(t);
-    return () => ro.disconnect();
-  }, [medirOTitulo]);
+    // na Folha (#193), a letra do título muda: a altura acompanha
+  }, [meta.titulo, naFolha]);
 
   const mudarTitulo = (valor: string) => {
     const t = valor.replace(/\n/g, ' ');
@@ -444,24 +424,6 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   const comoDescarta = descartar ? descarteDoEscrito({ autor: meu, estado: estadoDoEscrito, apaga: descartar.apaga }) : null;
   const [menuAberto, setMenuAberto] = useState(false);
   const caixaDoMenu = useRef<HTMLDivElement>(null);
-  // a Decupagem (a C do protótipo do editor, #460): de 1000 px para cima, sempre ao lado da folha (com ou sem TC), com os
-  // outros cartões da lateral atrás de um botão; abaixo, na folha que sobe pelo "···"
-  const decupagem = useDecupagem(editor);
-  const cabeAoLado = useDecupagemCabeAoLado();
-  const decupagemAoLado = cabeAoLado && !naFolha;
-  const decupagemPeloMenu = !!editor && !cabeAoLado && !naFolha;
-  // de 1600 px para cima, a margem dos balões de comentário volta ao lado da folha; na troca, as colunas deslizam
-  const margemCabe = useMargemCabeComADecupagem();
-  const margemAoLado = decupagemAoLado && margemCabe;
-  const trocandoAMargem = useAcabouDeMudar(margemAoLado);
-  const [cartoes, setCartoes] = useState(false);
-  const [decupagemAberta, setDecupagemAberta] = useState(false);
-  const colunaDaDecupagem = useRef<HTMLElement>(null);
-  // a coluna cabe de onde começa até acima do "?" do canto (o pé, 58 px, e o botão, 30 px, com a folga)
-  useColunaQueCabe(colunaDaDecupagem, colunaDaDecupagem, decupagemAoLado, { alto: 16, pe: 100 });
-  // o botão dos outros cartões da lateral diz o que há neles
-  const comEnvios = estadoDoEscrito === 'enviado' && comenta;
-  const botaoDosCartoes = cartoes ? (comEnvios ? 'Esconder os envios e as artes' : 'Esconder as artes') : comEnvios ? 'Envios e artes' : 'Artes';
   useEffect(() => {
     if (!menuAberto) return;
     const fora = (e: PointerEvent) => !caixaDoMenu.current?.contains(e.target as Node) && setMenuAberto(false);
@@ -528,7 +490,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   const visibilidade = publico ? 'Visível para a equipe' : pessoas.length ? `Fechado · ${pessoas.length === 1 ? '1 convidado' : `${pessoas.length} convidados`}` : 'Fechado';
 
   return (
-    <div className={`pagina pagina-escrita${naFolha ? ' modo-folha' : ''}${celular && !naFolha && (escreve || comenta) ? ' com-polegar' : ''}${decupagemAoLado ? ` com-decupagem${cartoes ? ' com-cartoes' : ''}${trocandoAMargem ? ' trocando-a-margem' : ''}` : ''}`} data-visao={visao}>
+    <div className={`pagina pagina-escrita${naFolha ? ' modo-folha' : ''}${celular && !naFolha && (escreve || comenta) ? ' com-polegar' : ''}`} data-visao={visao}>
       {/* na Folha, só a folha: o topo, a barra, as artes e o rodapé saem; fica o caminho de volta */}
       {naFolha && (
         <div className="sair-da-folha" role="toolbar" aria-label="Folha">
@@ -589,30 +551,21 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
             <Icone nome={publico ? 'olho' : 'cadeado'} tam={14} traco={2} /> {publico ? 'Visível para a equipe' : 'Fechado'}
           </span>
         )}
-        {/* o menu do roteiro (#231): o descartar, como o "···" da revisão, e a decupagem onde ela não cabe ao lado */}
-        {(comoDescarta || decupagemPeloMenu) && (
+        {/* o menu do roteiro (#231): o descartar, como o "···" da revisão */}
+        {comoDescarta && (
           <div className="exportar escrita-menu" ref={caixaDoMenu}>
-            <button type="button" id="escrita-mais" className="botao-icone mais-acoes" aria-haspopup="menu" aria-expanded={menuAberto} title="O roteiro" aria-label="O roteiro" onClick={() => setMenuAberto((v) => !v)}>
+            <button type="button" className="botao-icone mais-acoes" aria-haspopup="menu" aria-expanded={menuAberto} title="O roteiro" aria-label="O roteiro" onClick={() => setMenuAberto((v) => !v)}>
               <span aria-hidden="true">···</span>
             </button>
             {menuAberto && (
               <div className="menu menu-exportar" role="menu" aria-label="O roteiro">
-                {decupagemPeloMenu && (
-                  <button type="button" role="menuitem" className="menu-item escrita-item-decupagem" onClick={() => (setMenuAberto(false), setDecupagemAberta(true))}>
-                    <span className="selo"><Icone nome="relogio" tam={15} traco={2} /></span>
-                    <span className="menu-texto">Decupagem</span>
-                  </button>
-                )}
-                {decupagemPeloMenu && comoDescarta && <div className="menu-sep" />}
-                {comoDescarta && (
-                  <button type="button" role="menuitem" className="menu-item alto escrita-descartar" onClick={descartarAgora}>
-                    <span className="selo"><Icone nome="lixo" tam={15} traco={2} /></span>
-                    <span className="menu-texto">
-                      <strong>{comoDescarta === 'apagar' ? 'Apagar o roteiro' : 'Descartar o roteiro'}</strong>
-                      <small>{comoDescarta === 'apagar' ? 'Sai de Roteiros para todos; dá para desfazer logo depois' : 'Ainda não foi enviado: sai de Roteiros; dá para desfazer logo depois'}</small>
-                    </span>
-                  </button>
-                )}
+                <button type="button" role="menuitem" className="menu-item alto escrita-descartar" onClick={descartarAgora}>
+                  <span className="selo"><Icone nome="lixo" tam={15} traco={2} /></span>
+                  <span className="menu-texto">
+                    <strong>{comoDescarta === 'apagar' ? 'Apagar o roteiro' : 'Descartar o roteiro'}</strong>
+                    <small>{comoDescarta === 'apagar' ? 'Sai de Roteiros para todos; dá para desfazer logo depois' : 'Ainda não foi enviado: sai de Roteiros; dá para desfazer logo depois'}</small>
+                  </span>
+                </button>
               </div>
             )}
           </div>
@@ -717,31 +670,18 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
             <EditorContent editor={editor} />
             {/* #195: na folha vazia, começar de um arquivo ou de um texto colado */}
             {escreve && <ComecarNaFolha corpo={corpo} vazia={vazia} pode={liberado && !!editor} receber={receberDeFora} falhou={avisar} />}
-            {comenta && <ComentariosDaFolha id={inicial.id} editor={editor} eu={pessoa} avisar={avisar} pedido={pedidoDeComentario} contar={setAbertos} contarSugestoes={setSugestoes} guardarAncoras={!envio} estreita={decupagemAoLado && !margemAoLado} />}
+            {comenta && <ComentariosDaFolha id={inicial.id} editor={editor} eu={pessoa} avisar={avisar} pedido={pedidoDeComentario} contar={setAbertos} contarSugestoes={setSugestoes} guardarAncoras={!envio} />}
             {editor && <EscritaNaFolha editor={editor} escreve={escreve} ponte={ponte} arteAberta={arteAberta} abrirArte={setArteAberta} comentarOTexto={comentarOTexto} />}
           </div>
-          {/* de 1000 px para cima, o minimapa à esquerda da folha (só com espaço para ele: 1360 px), com ou sem TC */}
-          {decupagemAoLado && <MinimapaDoRoteiro corpo={corpo} pendentes={SEM_PENDENTES} versao={decupagem.vez} />}
         </article>
-        {decupagemAoLado && <DivisorDaDecupagem minimoDaFolha={(visao === 'colunas' ? MINIMO_DA_FOLHA.colunas : MINIMO_DA_FOLHA.texto) + (margemAoLado ? MARGEM_DOS_BALOES : 0)} />}
-        {/* ao lado da folha: a lista das artes (#190), e a decupagem na frente quando ela cabe */}
-        <aside className="escrita-lado" aria-label="Ao lado do roteiro" ref={colunaDaDecupagem}>
-          {decupagemAoLado && (
-            <>
-              <button type="button" className="botao decupagem-cartoes" aria-expanded={cartoes} onClick={() => setCartoes((v) => !v)}>
-                <Icone nome={cartoes ? 'recolher' : 'expandir'} tam={14} traco={2} />
-                {botaoDosCartoes}
-              </button>
-              <DecupagemAoLado editor={editor} tcs={decupagem.tcs} trechos={decupagem.trechos} />
-            </>
-          )}
+        {/* ao lado da folha: a lista das artes (#190) */}
+        <aside className="escrita-lado" aria-label="Ao lado do roteiro">
           {/* o andamento da arte e os envios (#194), depois do primeiro Enviar */}
-          {comEnvios && <EnviosDaEscrita id={inicial.id} vez={vezDosEnvios} aoLer={(e) => setUltimoEnvio(e.envios[0] ?? null)} />}
+          {estadoDoEscrito === 'enviado' && comenta && <EnviosDaEscrita id={inicial.id} vez={vezDosEnvios} aoLer={(e) => setUltimoEnvio(e.envios[0] ?? null)} />}
           {editor && <ArtesDaEscrita editor={editor} escreve={escreve} arteAberta={arteAberta} abrirArte={setArteAberta} />}
         </aside>
       </main>
       {editor && <RodapeDaEscrita editor={editor} escreve={escreve} comenta={comenta} />}
-      {editor && decupagemPeloMenu && <FolhaDaDecupagem editor={editor} tcs={decupagem.tcs} trechos={decupagem.trechos} aberta={decupagemAberta} fechar={() => setDecupagemAberta(false)} controle="escrita-mais" />}
       {/* #198: no celular, a escrita no pé da tela, acima do teclado */}
       {/* no envio do roteiro fechado (#197), quem não escreve nem comenta só lê: sem a barra */}
       {editor && celular && !naFolha && (escreve || comenta) && (

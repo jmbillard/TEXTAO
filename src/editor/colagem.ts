@@ -2,7 +2,6 @@ import { Extension } from '@tiptap/core';
 import { Fragment, Slice, type Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state';
 import { ySyncPluginKey } from 'y-prosemirror';
-import { htmlDaPlanilha, textoDaPlanilha } from '../importar/planilhaColada';
 import { tipoDoTrecho } from '../modelo/trecho';
 import type { NoJSON } from '../modelo/tipos';
 
@@ -10,7 +9,6 @@ import type { NoJSON } from '../modelo/tipos';
    mesma regra da fila. O `prepararColagem` (o mesmo da revisão) já põe a arte no que vem sublinhado; aqui:
 
    - linha a linha: a quebra de linha do Word (Shift+Enter) vira um trecho novo, como a fila lê o arquivo;
-   - a planilha de decupagem (#592): cada linha dela vira uma linha de texto, com o TC, quem fala e a fala;
    - o trecho colado que a arte (ou a etiqueta copiada da revisão) cobre inteiro chega com o tipo confirmado; o resto
      fica com o palpite, que a escrita refaz sozinha (`Escrita`).
 
@@ -59,7 +57,7 @@ export const ColagemNaEscrita = Extension.create({
   addProseMirrorPlugins: () => [
     new Plugin({
       key: new PluginKey('colagemNaEscrita'),
-      props: { transformPastedHTML: htmlDaPlanilha, transformPastedText: textoDaPlanilha, transformPasted: (slice) => colagemLinhaALinha(slice) },
+      props: { transformPasted: (slice) => colagemLinhaALinha(slice) },
       appendTransaction(trs, _antes, state) {
         if (trs.some((t) => t.getMeta(ySyncPluginKey))) return null;
         const faixas = faixasColadas(trs);

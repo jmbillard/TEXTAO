@@ -4,8 +4,8 @@
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com os Cadastros sobre um Teable
 // falso (a Marina é redatora pelo e-mail). Nomes, servidores e textos fictícios.
 //
-// A lista das artes (a folha de escrita, no computador atrás do botão da Decupagem): o cabeçalho "N artes" recolhe e
-// abre; recolhida, sobra a pílula com o número. O Ctrl+Alt+A também. Ao recarregar, continua como a pessoa deixou (as preferências). O modo
+// A lista das artes (a folha de escrita): o cabeçalho "N artes" recolhe e abre; recolhida, sobra a pílula com o número e
+// a folha ganha a largura. O Ctrl+Alt+A também. Ao recarregar, continua como a pessoa deixou (as preferências). O modo
 // Folha esconde a lista. A revisão (um roteiro da Marina na fila) usa a mesma peça e a mesma escolha: chega recolhida e
 // abre do mesmo jeito. No celular, a lista desce para baixo da folha e recolhe também. No escuro e com o movimento
 // reduzido, sem "unha" e sem ✓ verde.
@@ -23,7 +23,7 @@ const { mkdirSync, readdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { letraAMao, textosInclinados, semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
 
-const { LIA, MARINA, mostrarOsCartoes, subirEscrita } = require('./comum.cjs');
+const { LIA, MARINA, subirEscrita } = require('./comum.cjs');
 let chromium, devices;
 try {
   ({ chromium, devices } = require('playwright'));
@@ -104,7 +104,6 @@ async function recolherNaFolha(navegador, s) {
   await p.keyboard.press('Enter');
   await p.keyboard.type('Logo do Desafio da Brasa', devagar);
   await salvou(p);
-  await mostrarOsCartoes(p);
   await p.waitForSelector('.artes-da-escrita .arte-da-escrita >> nth=1');
 
   const aberta = await comoEsta(p);
@@ -114,7 +113,7 @@ async function recolherNaFolha(navegador, s) {
   await semUnha(p, 'a lista aberta', '.artes-que-recolhem, .artes-que-recolhem *, .menu *, .popover *');
   await capturar(p, '01-folha-lista-aberta');
 
-  // o clique no cabeçalho recolhe: sobra a pílula
+  // o clique no cabeçalho recolhe: sobra a pílula, e a folha ganha a largura
   await p.click('.artes-da-escrita .cab-que-recolhe');
   await p.waitForTimeout(150);
   await capturar(p, '02-recolhendo', 0);
@@ -126,8 +125,7 @@ async function recolherNaFolha(navegador, s) {
   assert.ok(recolhida.largura < 140, `a pílula é estreita (${recolhida.largura}px)`);
   assert.equal(recolhida.raio, '999px', 'é uma pílula');
   assert.equal(recolhida.numero, '2 artes', 'com o número das artes');
-  // a 1440 px, a Decupagem fica ao lado da folha (as artes, atrás do botão dela): quem dá a largura da folha é o divisor
-  assert.equal(recolhida.folha, aberta.folha, `a folha fica como estava, ao lado da Decupagem (${aberta.folha} → ${recolhida.folha})`);
+  assert.ok(recolhida.folha > aberta.folha + 100, `a folha ganhou o espaço (${aberta.folha} → ${recolhida.folha})`);
   assert.equal(await p.locator('.artes-da-escrita .artes-dobra[inert]').count(), 1, 'o corpo recolhido sai do Tab e do leitor de tela');
   await semUnha(p, 'a pílula', '.artes-que-recolhem, .artes-que-recolhem *, .menu *, .popover *');
   await coerente(p, 'a pílula');
@@ -160,7 +158,6 @@ async function recolherNaFolha(navegador, s) {
 
   // ao recarregar, continua recolhida
   await p.reload();
-  await mostrarOsCartoes(p);
   await p.waitForSelector('.artes-da-escrita');
   await assentar(p);
   assert.equal((await comoEsta(p)).recolhida, true, 'depois de recarregar, continua recolhida');
@@ -348,7 +345,6 @@ async function soLendo(navegador, s, id) {
   assert.doesNotMatch(cartao, /Comandos: \/locucao|Tab|Ctrl\+U/, 'o "?" só lendo, sem os atalhos de escrever');
   await capturar(p, '14-so-lendo-atalhos');
   await p.keyboard.press('Escape');
-  await mostrarOsCartoes(p);
   assert.doesNotMatch(await p.locator('.artes-da-escrita').innerText(), /Ctrl\+U/, 'a lista das artes também, sem o Ctrl+U');
   // e a lista das artes recolhe para ele também (a escolha é dele: começa aberta)
   assert.equal((await comoEsta(p)).recolhida, false);
@@ -358,7 +354,6 @@ async function soLendo(navegador, s, id) {
 
 async function noEscuroSemMovimento(navegador, s, id) {
   const { ctx, p, erros } = await entrar(navegador, s.url, `#/roteiros/${id}`, MARINA, { viewport: { width: 1440, height: 900 }, colorScheme: 'dark', reducedMotion: 'reduce' });
-  await mostrarOsCartoes(p);
   await p.waitForSelector('.artes-da-escrita');
   await p.waitForTimeout(300);
   assert.equal((await comoEsta(p)).recolhida, true);
@@ -408,7 +403,7 @@ async function principal() {
   try {
     for (const email of [LIA, MARINA, DAVI]) await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': email } });
     const id = await recolherNaFolha(navegador, s);
-    console.log('✔ a folha: recolher e abrir pelo cabeçalho e pelo Ctrl+Alt+A, a pílula, o "?", recarregar e a Folha');
+    console.log('✔ a folha: recolher e abrir pelo cabeçalho e pelo Ctrl+Alt+A, a pílula, a folha mais larga, o "?", recarregar e a Folha');
     console.log('✔ o "/comentario": recado para a edição, a produção e a arte, o Esc e o comentário sobre o texto (o fio)');
     await recolherNaRevisao(navegador, s);
     console.log('✔ a revisão: a mesma pílula e a mesma escolha, abre e recolhe igual');

@@ -52,8 +52,6 @@ const RE_B = new RegExp(String.raw`\(([^()]{2,90})\)\s*(${TC})\s+`, 'y');
 const RE_C = new RegExp(String.raw`(${TC})\s*[–—-]\s+`, 'y');
 /** 00:01:36:16 MARIA LUZ: … */
 const RE_D = new RegExp(String.raw`(${TC3})\s+(?=\p{L})`, 'uy');
-/** O TC logo depois do traço que fecha o prefixo: a saída ("00:08:23:18 - 00:08:29:20 …", #592). */
-const RE_SAIDA_LOGO = new RegExp(String.raw`^(${TC2})(?![\d:.])\s*`);
 /** Depois do corte da edição ("/edit/ 03.59 Fulana e Beltrana se olham", #462): o ponto seguinte, sem traço. */
 const RE_DEPOIS_DO_CORTE = new RegExp(String.raw`(${TC})\s+`, 'y');
 /** O corte da edição no meio da sonora: não é fala. */
@@ -66,8 +64,6 @@ const RE_VT = new RegExp(String.raw`(VT\s*\d(?:\s*[\/e]\s*\d)?)\s+(?:(${TC})\s+)
 const RE_NOME = /((?:\p{Lu}\p{Ll}[\p{L}'’.]*)(?:\s+(?:(?:p\/|e|de|da|do|dos|das)\s*)?\p{Lu}[\p{L}'’.]*){0,3})\s*:\s+(?=\S)/uy;
 /** NOME (qualquer caixa) seguido de dois-pontos: só vale quando há um timecode pendente da linha de cima. */
 const RE_NOME_LIVRE = /(\p{Lu}[\p{L}'’.]*(?:\s+(?:p\/\s*)?[\p{L}'’.]+){0,5})\s*:\s*(?=\S)/uy;
-/** O ponto curto com quem fala logo depois, sem traço ("01:50 Seu Arlindo: Eu treinei…", a decupagem colada, #592). */
-const RE_D_COM_NOME = new RegExp(String.raw`(${TC})\s+(?=${RE_NOME.source})`, 'uy');
 export const NAO_E_NOME = /^(abre|fecha|encerra|assina|ilustr\w*|cobr\w*|aten[cç][aã]o|refer[eê]ncia|caminho|obs|loc|locu[cç][aã]o|lettering|arte|cartela|selo|vers[oõ]es|redator[a]?|produ[cç][aã]o|arquivos?|chamada|tempo)$/i;
 const RE_INICIOS = new RegExp(
   String.raw`(?:RETR[ÔO]\s*\/\s*)?(?:${FONTE}|EP\.?\s*\d+)\s*\/\s*(?:CAP\.?\s*\d+\s*\/\s*)?B(?:L(?:OCO)?)?\s*\d+\s*\/\s*${TC}|\([^()]{2,90}\)\s*${TC}\s|\/edit\/\s*(?=${TC}(?:\s*[–—-])?\s)`,
@@ -153,9 +149,6 @@ export function analisarSonoras(texto: string, ctx?: ContextoSonora | null): Son
     } else if ((m = tentar(RE_D))) {
       base = { ...herdado(), timecodeOriginal: m[1], timecodeSaida: null };
       prefixo = m[0].length;
-    } else if ((m = tentar(RE_D_COM_NOME)) && !NAO_E_NOME.test(m[2].split(/\s+/)[0])) {
-      base = { ...herdado(), timecodeOriginal: m[1], timecodeSaida: null };
-      prefixo = m[0].length;
     } else if (depoisDoCorte.has(ini0) && (m = tentar(RE_DEPOIS_DO_CORTE))) {
       base = { ...herdado(), timecodeOriginal: m[1], timecodeSaida: null };
       prefixo = m[0].length;
@@ -180,12 +173,6 @@ export function analisarSonoras(texto: string, ctx?: ContextoSonora | null): Son
     }
     if (!base) return;
 
-    // "BL 01 - 00:08:23:18 - 00:08:29:20 no palco": o TC logo depois do traço é a saída, nunca quem fala
-    const saidaLogo = /[–—-]\s*$/.test(texto.slice(ini, ini + prefixo)) ? RE_SAIDA_LOGO.exec(texto.slice(ini + prefixo, fim)) : null;
-    if (saidaLogo && !base.timecodeSaida) {
-      base.timecodeSaida = normalizarTimecode(saidaLogo[1]);
-      prefixo += saidaLogo[0].length;
-    }
     let resto = texto.slice(ini + prefixo, fim).replace(/\s*\/edit\/\s*$/i, '');
     // "fala. + cara de Pilar", "fala! Palmas + Carão Sicrana", "fala. + Abraço" (#462): depois do fim da última frase,
     // o pedaço com "+" é a indicação da imagem, não fala
@@ -201,8 +188,7 @@ export function analisarSonoras(texto: string, ctx?: ContextoSonora | null): Son
       base.timecodeSaida = normalizarTimecode(saida[1]);
       resto = resto.slice(0, saida.index) + ' '.repeat(saida[0].length) + resto.slice(saida.index + saida[0].length);
     }
-    // os dois-pontos entre dígitos são de um TC, nunca o fim do nome de quem fala
-    const dois = resto.search(/(?<!\d):|:(?!\d)/);
+    const dois = resto.indexOf(':');
     let personagem = '';
     let descricao = '';
     let fala = '';

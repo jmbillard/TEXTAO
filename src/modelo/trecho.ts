@@ -33,9 +33,8 @@ const RE_NOME_DE_ONDE = /^\s*(\p{Lu}\p{Ll}[\p{L}'’.-]*)(?:\s+[\p{L}'’.-]+){0
 const ehSonora = (texto: string) => {
   const m = RE_NOME_DE_ONDE.exec(texto);
   if (m && !NAO_E_NOME.test(m[1])) return true;
-  // os formatos que a revisão já reconhece (timecode, origem, "Nome: fala"), começando no início do trecho; o TC só
-  // com a descrição, sem quem fala nem a origem ("00:12:41:08 Plano aberto", #592), é a imagem
-  return analisarSonoras(texto).some((s) => s.ini === texto.length - texto.trimStart().length && (!!s.fala || !!s.origemOriginal));
+  // os formatos que a revisão já reconhece (timecode, origem, "Nome: fala"), começando no início do trecho
+  return analisarSonoras(texto).some((s) => s.ini === texto.length - texto.trimStart().length);
 };
 
 /** A trilha (a sonoplastia): "TRILHA", "BG", "SOBE SOM" ou "SFX" no começo, em caixa alta; ou "Trilha:" em qualquer caixa. */
@@ -67,13 +66,6 @@ export function ehLinhaDeProducao(texto: string): boolean {
   return !/[\p{L}\p{N}]/u.test(resto);
 }
 
-/** O trecho que abre com o TC e segue com a descrição ("00:02 Fogo acendendo", a linha da decupagem colada, #592): a
-    imagem, na edição. O "aos 1'20''" não abre trecho de imagem. */
-function abreComTc(texto: string): boolean {
-  const [f] = fichasDoTexto(texto);
-  return f?.tipo === 'timecode' && f.ini === texto.length - texto.trimStart().length && !/['’]/.test(f.texto) && /\p{L}/u.test(texto.slice(f.fim));
-}
-
 /** O tipo que o texto sugere: nunca é confirmado, quem confirma é a pessoa. */
 export function palpiteDoTipo(texto: string): TipoDoTrecho {
   if (RE_CABECALHO_DAS_COLUNAS.test(texto)) return 'texto';
@@ -82,7 +74,6 @@ export function palpiteDoTipo(texto: string): TipoDoTrecho {
   if (RE_LOCACAO.test(texto)) return 'locacao';
   if (ehLocucao(texto)) return 'locucao';
   if (ehSonora(texto)) return 'sonora';
-  if (abreComTc(texto)) return 'edicao';
   return 'texto';
 }
 
