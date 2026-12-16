@@ -4,8 +4,8 @@
 // falso. A Marina (redatora, a autora, no claro) escreve o roteiro e volta à lista de "Roteiros". O Davi (designer, que só
 // lê, no escuro) abre o mesmo roteiro no outro navegador, seleciona "UM SÓ TÍTULO" e comenta com Ctrl+Alt+M, chamando a
 // Marina pelo @ (a lista de quem chamar). Na lista da Marina, ao vivo, a bolinha de aviso acende no caminho "Roteiros"
-// e no roteiro; ela abre o roteiro: o balão está na margem, à altura do trecho, com autor, papel e hora e a bolinha; na
-// lista, a bolinha sumiu. Ela responde no balão, e a resposta chega ao Davi ao vivo. Ela reescreve o texto em volta do
+// e no roteiro; ela abre o roteiro e toca no trecho: o balão abre na folha, logo abaixo dele (de 1000 px para cima a
+// Decupagem fica ao lado da folha, e os balões não têm a margem), com autor, papel e hora; na lista, a bolinha sumiu. Ela responde no balão, e a resposta chega ao Davi ao vivo. Ela reescreve o texto em volta do
 // trecho: o grifo continua nele, também para o Davi depois de recarregar. Ela resolve: o balão some nos dois navegadores;
 // o Desfazer da caixinha o traz de volta. Na tela estreita, o balão abre por cima da folha ao tocar no trecho; no
 // celular, é uma folha de baixo. Claro e escuro, sem "unha" e sem ✓ verde.
@@ -84,13 +84,14 @@ async function selecionar(p, trecho) {
 }
 /** O texto grifado de cada comentário aberto. */
 const grifados = (p) => p.evaluate(() => [...document.querySelectorAll('.texto-escrita .comentario-trecho')].map((e) => e.textContent).join('|'));
-/** O balão está à altura do trecho (na margem direita, à direita do texto). */
+/** Onde o balão está: a distância ao trecho, se está à direita do texto (na margem) e se está dentro da folha. */
 async function alturaDoBalao(p) {
   return p.evaluate(() => {
     const t = document.querySelector('.texto-escrita .comentario-trecho').getBoundingClientRect();
     const b = document.querySelector('.comentarios-da-folha .balao-comentario').getBoundingClientRect();
     const texto = document.querySelector('.texto-escrita').getBoundingClientRect();
-    return { diferenca: Math.abs(b.top - t.top), aDireita: b.left >= texto.right - 1 };
+    const folha = document.querySelector('.folha-escrita').getBoundingClientRect();
+    return { diferenca: Math.abs(b.top - t.top), abaixo: Math.round(b.top - t.bottom), aDireita: b.left >= texto.right - 1, naFolha: b.left >= folha.left - 1 && b.right <= folha.right + 1 };
   });
 }
 
@@ -141,11 +142,12 @@ async function principal() {
     assert.equal(await davi.p.locator('.texto-escrita').getAttribute('contenteditable'), 'false');
     await davi.p.waitForTimeout(400);
     const alturaDavi = await alturaDoBalao(davi.p);
-    assert.ok(alturaDavi.diferenca < 4 && alturaDavi.aDireita, `o balão na margem, à altura do trecho: ${JSON.stringify(alturaDavi)}`);
+    // com a Decupagem ao lado da folha (de 1000 px para cima, sempre), o balão abre por cima da folha, logo abaixo do trecho
+    assert.ok(alturaDavi.naFolha && alturaDavi.abaixo >= 0 && alturaDavi.abaixo <= 16, `o balão na folha, logo abaixo do trecho: ${JSON.stringify(alturaDavi)}`);
     await semCheckVerde(davi.p, 'o balão no escuro');
     await semUnha(davi.p, 'o balão no escuro', '.folha-escrita *, .escrita-barra *, .roteiros-escritos *');
     await capturar(davi.p, '02-balao-escuro');
-    console.log('ok: quem só lê seleciona e comenta (Ctrl+Alt+M), com o @ que acha a pessoa; o balão na margem, à altura do trecho');
+    console.log('ok: quem só lê seleciona e comenta (Ctrl+Alt+M), com o @ que acha a pessoa; o balão na folha, logo abaixo do trecho');
 
     // na lista da Marina, ao vivo: a bolinha no caminho "Roteiros" e no roteiro
     await marina.p.waitForSelector('.caminhos-do-topo .topo-roteiros .caminho-aviso', { timeout: 8000 });
@@ -155,7 +157,10 @@ async function principal() {
     // ela abre: o balão com a bolinha; na lista e no topo, o aviso some
     await marina.p.click('.roteiros-escritos .ficha:has(.bolinha-aviso)');
     await liberada(marina.p);
-    await marina.p.waitForSelector('.balao-comentario.novo .bolinha-aviso');
+    // a 1500 px, a Decupagem fica ao lado da folha e os balões não têm a margem: o toque no trecho abre o balão por cima
+    // (a bolinha do balão novo mora na margem; aqui, o aviso fica na lista e no topo)
+    await marina.p.locator('.texto-escrita .comentario-trecho').first().click();
+    await marina.p.waitForSelector('.balao-comentario.ativo');
     assert.match(await marina.p.locator('.balao-comentario').innerText(), /Davi Rocha[\s\S]*Dá para tirar/);
     await capturar(marina.p, '04-balao-novo-claro');
     for (let i = 0; i < 40 && Object.keys(await (await como(MARINA)('/avisos')).json().then((r) => r.roteiros)).length; i++) await marina.p.waitForTimeout(100);
@@ -219,7 +224,9 @@ async function principal() {
     await capturar(marina.p, '06-resolvido-desfazer-claro');
     await marina.p.click('.desfazer .desfazer-botao');
     await marina.p.waitForSelector('.balao-comentario.ativo');
-    await davi.p.waitForSelector('.balao-comentario', { timeout: 8000 });
+    // no Davi, sem a margem (a Decupagem ao lado), o comentário volta como o grifo no trecho
+    await davi.p.waitForSelector('.texto-escrita .comentario-trecho', { timeout: 8000 });
+    assert.equal(await grifados(davi.p), 'UM SÓ TÍTULO', 'desfeito, o trecho volta ao grifo');
     console.log('ok: resolver e desfazer, nos dois navegadores');
 
     // na tela estreita, o balão abre por cima da folha ao tocar no trecho

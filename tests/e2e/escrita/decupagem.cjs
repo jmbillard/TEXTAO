@@ -1,20 +1,24 @@
-// Ponta a ponta da decupagem ao lado da folha de escrita (a C do protótipo do editor, #460), rodado à parte do vitest:
-// `PARTE=decupagem npm run e2e:escrita`.
+// Ponta a ponta da Decupagem ao lado da folha (a C do protótipo do editor, #460), na folha de escrita e na tela do
+// roteiro, rodado à parte do vitest: `PARTE=decupagem npm run e2e:escrita`.
 //
-// Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede) e abre um roteiro fictício com
-// TCs de fala e de imagem. No computador (1440 e 1024), a folha e a lista ficam lado a lado: o divisor arrasta entre 30%
-// e 70% sem passar dos mínimos (a folha 440 px, a lista 300 px), anda pelas setas e a posição volta depois de recarregar;
-// o clique num TC leva ao trecho; os outros cartões ficam atrás do botão; os balões de comentário abrem por cima da folha.
-// O minimapa fica à esquerda da folha a partir de 1360 px e sai entre 1000 e 1359. No tablet em pé (820) e no celular
-// (390), a lista abre na folha que sobe pelo "···". No claro e no escuro, sem unha, sem ✓ verde, sem rolagem de lado e
-// sem barra de rolagem sobre canto arredondado.
+// Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede) e abre roteiros fictícios com
+// TCs de fala e de imagem. No computador (1440 e 1024), a folha e a lista ficam lado a lado: o divisor arrasta sem
+// passar dos mínimos (a folha 440 px, a lista 300 px), anda pelas setas, Home e End, o aria diz a faixa de verdade e a
+// posição volta depois de recarregar; o clique num TC leva ao trecho. Só vira TC o que tem forma de TC e está onde o TC
+// vai (E2); o mesmo TC de materiais diferentes fica em duas linhas, com a origem (A3); o fim da lista fica acima do
+// rodapé e do "?" (E1). Sem TC, a coluna fica lá e diz que não há TC; o primeiro TC e o apagar do último não mexem na
+// folha, quadro a quadro (D3), e o TC entra numa vaga que abre (E4). Nas Colunas, a lista continua ao lado e a folha
+// fica no mínimo dela (D4). O minimapa fica à esquerda da folha a partir de 1360 px, com ou sem TC (D5). Na tela do
+// roteiro, a mesma lista ao lado, o mesmo divisor e a mesma posição guardada, sem a tabela das sonoras (D1, D6). No
+// tablet em pé (820) e no celular (390), a lista abre na folha que sobe pelo "···". No claro e no escuro, sem unha,
+// sem ✓ verde, sem rolagem de lado e sem barra de rolagem sobre canto arredondado.
 //
 // Com CAPTURAS=pasta, grava as capturas (densidade 2).
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) PARTE=decupagem npm run e2e:escrita
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { rolagemNosCantos, semCheckVerde, semRolagemDeLado, semUnha } = require('../coerencia.cjs');
+const { movimentoDaVaga, rolagemNosCantos, semCheckVerde, semRolagemDeLado, semUnha, vagaSemSalto } = require('../coerencia.cjs');
 const { LIA, MARINA, subirEscrita } = require('./comum.cjs');
 
 let chromium, devices;
@@ -29,6 +33,7 @@ const CAPTURAS = process.env.CAPTURAS || '';
 const VOCAB = { programas: [], redatores: ['Marina Teles'], editores: [], pauta: [] };
 const TABELAS = { tblRed: [{ id: 'recR1', fields: { redator: 'Marina Teles', email: MARINA } }], tblKeyRed: [], tblEdi: [], tblKeyEdi: [] };
 const ID = 'decupagem-ao-lado-1';
+const ID_DO_ROTEIRO = 'decupagem-ao-lado-r1';
 
 const p = (tipo, texto) => ({ type: 'paragraph', attrs: { tipo, confirmado: true }, content: [{ type: 'text', text: texto }] });
 /** O roteiro fictício: a locução, as imagens com o TC e as sonoras com quem fala. */
@@ -51,19 +56,32 @@ const DOC = {
     p('locucao', 'A GRANDE FINAL DO DESAFIO DA BRASA. SÁBADO, DEPOIS DO JORNAL.'),
     p('edicao', '08:05 Público cantando junto com a banda'),
     p('edicao', 'de novo, 02:59 Bancada dos jurados no fim'),
+    // E2: o número no começo da locução e da arte não é TC; a linha do bloco é um TC só, com a saída
+    p('locucao', '10.000 PESSOAS NA ARQUIBANCADA.'),
+    p('arte', '20.50 REAIS O QUILO'),
+    p('edicao', 'BL 01 - 00:08:23:18 - 00:08:29:20 no palco'),
+    // A3: o mesmo TC em outro material é outra linha
+    p('sonora', '(Cap. 78) 02:59 Jurado: Bancada cheia hoje.'),
   ],
 };
-const TCS = 10;
+const TCS = 12;
+/** Um texto sem TC nenhum (a coluna fica, vazia). */
+const SEM_TC = { type: 'doc', content: [p('locucao', 'NESTE SÁBADO, A BRASA DECIDE.'), p('edicao', 'Fogo acendendo na churrasqueira'), p('locucao', 'OITO CHURRASQUEIROS.')] };
+/** Um texto com TCs que não cabem na coluna (o fim da lista). */
+const LONGO = {
+  type: 'doc',
+  content: Array.from({ length: 50 }, (_, i) => p('edicao', `${String(10 + Math.floor(i / 2)).padStart(2, '0')}:${String((i * 7) % 60).padStart(2, '0')} Imagem ${i} do material bruto`)),
+};
 
-async function abrir(navegador, url, opcoes) {
+async function abrir(navegador, url, opcoes, hash = `#/roteiros/${ID}`) {
   const ctx = await navegador.newContext({ extraHTTPHeaders: { 'cf-access-authenticated-user-email': MARINA }, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}), ...opcoes });
   await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(MARINA), url }]);
   await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
   const pg = await ctx.newPage();
   const erros = [];
   pg.on('pageerror', (e) => erros.push(String(e)));
-  await pg.goto(`${url}#/roteiros/${ID}`);
-  await liberada(pg);
+  await pg.goto(`${url}${hash}`);
+  await (hash.startsWith('#/roteiros/') ? liberada(pg) : pg.waitForSelector('article.folha .texto', { timeout: 15000 }));
   return { ctx, p: pg, erros };
 }
 const liberada = (pg) => pg.waitForSelector('.folha-escrita:not(.chegando)', { timeout: 15000 });
@@ -112,10 +130,7 @@ async function noComputador(navegador, url, largura, altura, tema) {
   await pg.waitForSelector('.pagina-escrita.com-decupagem .decupagem-ao-lado');
   // os outros cartões saem esmaecendo
   await pg.waitForTimeout(600);
-  assert.equal(await pg.locator('.decupagem-ao-lado .decupagem-tcs > li').count(), TCS, `${sufixo}: um item por TC, sem repetir`);
-  assert.equal(await pg.locator('.decupagem-ao-lado li').first().innerText().then((t) => t.split('\n')[0]), '00:02', `${sufixo}: na ordem do material`);
-  assert.match(await pg.locator('.decupagem-ao-lado li[data-tc="00:03:00:00"]').innerText(), /03:00\s*Aqui ninguém leva carne crua para casa\.\s*Dona Zélia\s*trecho 4 de 16/, `${sufixo}: o TC, a fala, quem fala e o trecho`);
-  assert.match(await pg.locator('.decupagem-ao-lado li[data-tc="00:02:59:00"]').innerText(), /2×/, `${sufixo}: o TC que se repete mostra as vezes`);
+  await listaCerta(pg, '.decupagem-ao-lado', sufixo);
   assert.equal(await pg.locator('.escrita-item-decupagem').count(), 0, `${sufixo}: ao lado, o "···" não tem a decupagem`);
   // os outros cartões ficam atrás do botão
   assert.equal(await pg.locator('.escrita-lado .artes-escrita, .escrita-lado > section:not(.decupagem-ao-lado)').evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height > 0).length), 0, `${sufixo}: as artes atrás do botão`);
@@ -170,7 +185,7 @@ async function noComputador(navegador, url, largura, altura, tema) {
   await pg.evaluate(() => localStorage.removeItem('promeiro.decupagem.divisor'));
 
   // o clique no TC leva ao trecho e o realça
-  await pg.locator('.decupagem-ao-lado li[data-tc="00:08:05:00"] button').click();
+  await pg.locator('.decupagem-ao-lado [data-tc="00:08:05:00"]').click();
   await pg.waitForSelector('.folha-escrita > .linha-realcada');
   await pg.waitForTimeout(700);
   const alvo = await pg.locator('.texto-escrita > p', { hasText: 'Público cantando' }).boundingBox();
@@ -229,16 +244,205 @@ async function pelaFolhaQueSobe(navegador, url, nome, opcoes, tema) {
   await pg.locator('.escrita-item-decupagem').click();
   await pg.waitForSelector('.folha-da-decupagem .caixa-que-sobe.aberta');
   await pg.waitForTimeout(500);
-  assert.equal(await pg.locator('.folha-da-decupagem .decupagem-tcs > li').count(), TCS, `${sufixo}: a lista inteira na folha que sobe`);
+  await listaCerta(pg, '.folha-da-decupagem', sufixo);
   const c = await pg.locator('.folha-da-decupagem .caixa-que-sobe-cartao').boundingBox();
   const vp = pg.viewportSize();
   assert.ok(c.x >= 0 && c.x + c.width <= vp.width && c.y >= 0 && c.y + c.height <= vp.height, `${sufixo}: a folha que sobe dentro da tela`);
   await coerente(pg, `${sufixo}, a folha que sobe`);
   await capturar(pg, `decupagem-${sufixo}-aberta`);
-  await pg.locator('.folha-da-decupagem li[data-tc="00:08:05:00"] button').click();
+  await pg.locator('.folha-da-decupagem [data-tc="00:08:05:00"]').click();
   await pg.waitForSelector('.folha-da-decupagem .caixa-que-sobe:not(.aberta)');
   await pg.waitForSelector('.folha-escrita > .linha-realcada');
   await capturar(pg, `decupagem-${sufixo}-depois-do-tc`);
+  assert.deepEqual(erros, [], `${sufixo}: sem erros na página`);
+  await ctx.close();
+}
+
+/** A lista com os TCs do DOC: um item por TC e material, na ordem, com a fala, o número no começo e o bloco certos. */
+async function listaCerta(pg, onde, sufixo) {
+  const lista = pg.locator(`${onde} .decupagem-tcs`);
+  assert.equal(await lista.locator(':scope > li.vaga-y:not(.saindo)').count(), TCS, `${sufixo}: um item por TC e material, cada um na vaga dele (E4)`);
+  assert.equal(await lista.locator('.decupagem-tc-tempo').first().innerText(), '00:02', `${sufixo}: na ordem do material`);
+  assert.match(await lista.locator('[data-tc="00:03:00:00"]').innerText(), /03:00\s*Aqui ninguém leva carne crua para casa\.\s*Dona Zélia\s*sonora 1 · trecho 4 de 20/, `${sufixo}: o TC, a fala, quem fala, a sonora e o trecho`);
+  // E2: só vira TC o que tem forma de TC e está onde o TC vai
+  const tcs = await lista.locator('[data-tc]').evaluateAll((bs) => bs.map((b) => b.dataset.tc));
+  assert.ok(!tcs.some((t) => /^00:(10|20):/.test(t)), `${sufixo}: "10.000 PESSOAS" e "20.50 REAIS" não viram TC (${tcs.join(' ')})`);
+  assert.deepEqual(tcs.filter((t) => t.startsWith('00:08:2')), ['00:08:23:18'], `${sufixo}: a linha do bloco é um TC só`);
+  assert.match(await lista.locator('[data-origem="BL 01"]').innerText(), /no palco\s*BL 01 · até 00:08:29:20/, `${sufixo}: o bloco com a saída`);
+  // A3: o mesmo TC de outro material é outra linha, com a origem
+  const mesmo = lista.locator('[data-tc="00:02:59:00"]');
+  assert.equal(await mesmo.count(), 2, `${sufixo}: o 02:59 do material e o do Cap. 78 em duas linhas`);
+  assert.match(await mesmo.nth(0).innerText(), /2×/, `${sufixo}: o TC que se repete no mesmo material mostra as vezes`);
+  assert.match(await lista.locator('[data-origem="Cap. 78"]').innerText(), /Bancada cheia hoje\.\s*Jurado\s*Cap\. 78/, `${sufixo}: a origem à vista`);
+  assert.equal(await lista.locator('[title]').count(), 0, `${sufixo}: sem dica que repete o óbvio (A5)`);
+}
+
+/** E1: com a página no alto e a lista rolada até o fim, o último TC à vista, acima do rodapé e longe do "?". */
+async function fimDaLista(pg, sufixo) {
+  await pg.evaluate(() => scrollTo(0, 0));
+  await pg.locator('.decupagem-ao-lado .decupagem-tcs').evaluate((l) => (l.scrollTop = l.scrollHeight));
+  await pg.waitForTimeout(300);
+  const m = await pg.evaluate(() => {
+    const r = (e) => e && e.getBoundingClientRect();
+    const ultimo = r([...document.querySelectorAll('.decupagem-ao-lado .decupagem-tc')].pop());
+    const cartao = r(document.querySelector('.decupagem-ao-lado'));
+    const pe = r(document.querySelector('.estatisticas'));
+    const ajuda = r(document.querySelector('.botao-atalhos'));
+    const cruza = (a, b) => !!a && !!b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    return { ultimo: ultimo.bottom, cartao: cartao.bottom, pe: pe ? pe.top : innerHeight, altura: innerHeight, ajudaPorCima: cruza(ajuda, cartao) };
+  });
+  assert.ok(m.ultimo <= m.cartao + 1, `${sufixo}: o último TC dentro do cartão (${JSON.stringify(m)})`);
+  assert.ok(m.cartao <= Math.min(m.pe, m.altura) + 1, `${sufixo}: o fim da lista acima do rodapé (${JSON.stringify(m)})`);
+  assert.equal(m.ajudaPorCima, false, `${sufixo}: o "?" não fica por cima da lista`);
+}
+
+/** Os retângulos da folha e da coluna da lista a cada quadro, enquanto `acao` roda e mais `ms`. */
+async function quadroAQuadro(pg, folha, coluna, acao, ms = 900) {
+  await pg.evaluate(
+    ({ folha, coluna }) => {
+      const m = { quadros: [], ligado: true };
+      window.__quadros = m;
+      const passo = () => {
+        if (!m.ligado) return;
+        const f = document.querySelector(folha)?.getBoundingClientRect();
+        const c = document.querySelector(coluna)?.getBoundingClientRect();
+        m.quadros.push(f && c ? [f.left, f.width, c.left, c.width].map(Math.round).join(',') : 'sem');
+        requestAnimationFrame(passo);
+      };
+      passo();
+    },
+    { folha, coluna },
+  );
+  await acao();
+  await pg.waitForTimeout(ms);
+  return pg.evaluate(() => {
+    window.__quadros.ligado = false;
+    return [...new Set(window.__quadros.quadros)];
+  });
+}
+
+/** D3 e D5: sem TC, a coluna fica e diz que não há TC; o primeiro TC e o apagar dele não mexem na folha. */
+async function semTc(navegador, url, largura, altura, tema) {
+  const sufixo = `sem TC ${largura}-${tema === 'light' ? 'claro' : 'escuro'}`;
+  const { ctx, p: pg, erros } = await abrir(navegador, url, { viewport: { width: largura, height: altura }, colorScheme: tema }, '#/roteiros/decupagem-sem-tc-1');
+  await pg.waitForSelector('.pagina-escrita.com-decupagem .decupagem-ao-lado');
+  assert.equal(await pg.locator('.decupagem-ao-lado .decupagem-vazia').innerText(), 'Ainda não há TC no texto.', `${sufixo}: a coluna diz que não há TC`);
+  assert.ok(await pg.locator('.divisor-da-decupagem').isVisible(), `${sufixo}: o divisor também`);
+  assert.equal((await minimapa(pg)).aVista, largura >= 1360, `${sufixo}: o minimapa de 1360 px para cima, com ou sem TC (D5)`);
+  await coerente(pg, sufixo);
+  await capturar(pg, `decupagem-${sufixo.replace(/ /g, '-')}`);
+  await pg.waitForTimeout(400);
+  // o primeiro TC: a folha e a coluna no mesmo lugar em todos os quadros, e o TC entra abrindo a vaga
+  await pg.locator('.texto-escrita > p', { hasText: 'Fogo acendendo' }).click();
+  await pg.keyboard.press('Home');
+  const entrar = await quadroAQuadro(pg, '.folha-escrita', '.escrita-lado', () => pg.keyboard.type('00:05 ', { delay: 30 }));
+  assert.deepEqual(entrar.length, 1, `${sufixo}: nada salta ao digitar o primeiro TC (${entrar.join(' | ')})`);
+  assert.equal(await pg.locator('.decupagem-ao-lado [data-tc="00:00:05:00"]').count(), 1, `${sufixo}: o TC entrou na lista`);
+  // o apagar do último: a vaga fecha, e a folha continua parada
+  const sair = await quadroAQuadro(pg, '.folha-escrita', '.escrita-lado', async () => {
+    await pg.keyboard.press('Home');
+    await pg.keyboard.press('Shift+End');
+    await pg.keyboard.press('Backspace');
+    await pg.waitForSelector('.decupagem-ao-lado .decupagem-vazia');
+  });
+  assert.deepEqual(sair.length, 1, `${sufixo}: nada salta ao apagar o último TC (${sair.join(' | ')})`);
+  // de novo, medindo a vaga: o TC entra abrindo a vaga dele (E4)
+  const vaga = await movimentoDaVaga(pg, { item: '.decupagem-ao-lado [data-tc="00:00:07:00"]', acao: () => pg.keyboard.type('00:07 ', { delay: 30 }) });
+  assert.deepEqual(vagaSemSalto(vaga), [], `${sufixo}: o TC entra abrindo a vaga`);
+  // o texto volta a ser sem TC (e é gravado) para a próxima largura
+  await pg.keyboard.press('Home');
+  await pg.keyboard.press('Shift+End');
+  await pg.keyboard.type('Fogo acendendo na churrasqueira');
+  await pg.waitForSelector('.decupagem-ao-lado .decupagem-vazia');
+  await pg.waitForTimeout(1500);
+  assert.deepEqual(erros, [], `${sufixo}: sem erros na página`);
+  await ctx.close();
+}
+
+/** A1 e D4: a 1000 px a faixa do divisor vem dos mínimos; nas Colunas, a lista continua ao lado e a folha no mínimo. */
+async function aMil(navegador, url, tema) {
+  const sufixo = `1000-${tema === 'light' ? 'claro' : 'escuro'}`;
+  const { ctx, p: pg, erros } = await abrir(navegador, url, { viewport: { width: 1000, height: 760 }, colorScheme: tema });
+  await pg.waitForSelector('.pagina-escrita.com-decupagem .decupagem-ao-lado');
+  const divisor = pg.locator('.divisor-da-decupagem');
+  const aria = async () => Object.fromEntries(await Promise.all(['now', 'min', 'max'].map(async (k) => [k, Number(await divisor.getAttribute(`aria-value${k}`))])));
+  await divisor.focus();
+  await pg.keyboard.press('End');
+  const fim = await aria();
+  assert.equal(fim.now, fim.max, `${sufixo}: o End leva ao máximo de verdade (${JSON.stringify(fim)})`);
+  assert.ok(fim.max < 70, `${sufixo}: a 1000 px, o máximo vem do mínimo da lista (${fim.max})`);
+  const noFim = await larguras(pg);
+  assert.ok(noFim.lista >= 300 && noFim.lista <= 304, `${sufixo}: no máximo, a lista no mínimo dela (${JSON.stringify(noFim)})`);
+  await pg.keyboard.press('ArrowRight');
+  assert.equal((await aria()).now, fim.max, `${sufixo}: a seta não passa do máximo`);
+  await pg.keyboard.press('Home');
+  const inicio = await aria();
+  assert.equal(inicio.now, inicio.min, `${sufixo}: o Home leva ao mínimo de verdade`);
+  assert.ok(inicio.min > 30, `${sufixo}: a 1000 px, o mínimo vem do mínimo da folha (${inicio.min})`);
+  const noInicio = await larguras(pg);
+  assert.ok(Math.abs(noInicio.folha - 440) <= 3, `${sufixo}: no mínimo, a folha em 440 (${JSON.stringify(noInicio)})`);
+  await pg.keyboard.press('ArrowLeft');
+  assert.equal((await aria()).now, inicio.min, `${sufixo}: a seta não passa do mínimo`);
+  // as Colunas: a lista ao lado, a folha no mínimo dela (a coluna Áudio legível)
+  await pg.click('.escrita-ver [data-ver="colunas"]');
+  await pg.waitForTimeout(800);
+  assert.ok(await pg.locator('.pagina-escrita.com-decupagem .decupagem-ao-lado').isVisible(), `${sufixo}: nas Colunas, a lista ao lado`);
+  const col = await larguras(pg);
+  assert.ok(col.lista >= 300 && col.folha >= 600, `${sufixo}: nas Colunas, a folha no mínimo (${JSON.stringify(col)})`);
+  assert.ok(col.ladoDireita <= 1000, `${sufixo}: nada vaza à direita`);
+  const c = await aria();
+  assert.equal(c.min, c.max, `${sufixo}: nas Colunas a 1000 px, o divisor não tem para onde ir (${JSON.stringify(c)})`);
+  await coerente(pg, `${sufixo}, nas Colunas`);
+  await capturar(pg, `decupagem-${sufixo}-colunas`);
+  await pg.click('.escrita-ver [data-ver="texto"]');
+  await pg.evaluate(() => localStorage.removeItem('promeiro.decupagem.divisor'));
+  assert.deepEqual(erros, [], `${sufixo}: sem erros na página`);
+  await ctx.close();
+}
+
+/** E1: o fim da lista com a página no alto, na escrita e na tela do roteiro. */
+async function oFim(navegador, url, largura, altura, tema) {
+  for (const [onde, hash] of [['escrita', '#/roteiros/decupagem-longa-1'], ['roteiro', '#/editor/r/decupagem-longa-r1']]) {
+    const sufixo = `fim ${onde} ${largura}-${tema === 'light' ? 'claro' : 'escuro'}`;
+    const { ctx, p: pg, erros } = await abrir(navegador, url, { viewport: { width: largura, height: altura }, colorScheme: tema }, hash);
+    await pg.waitForSelector('.decupagem-ao-lado .decupagem-tc');
+    await pg.waitForTimeout(600);
+    await fimDaLista(pg, sufixo);
+    await capturar(pg, `decupagem-${sufixo.replace(/ /g, '-')}`);
+    assert.deepEqual(erros, [], `${sufixo}: sem erros na página`);
+    await ctx.close();
+  }
+}
+
+/** D1 e D6: na tela do roteiro, a mesma lista ao lado, o mesmo divisor, a mesma posição guardada, sem a tabela. */
+async function naTelaDoRoteiro(navegador, url, largura, altura, tema) {
+  const sufixo = `roteiro ${largura}-${tema === 'light' ? 'claro' : 'escuro'}`;
+  const { ctx, p: pg, erros } = await abrir(navegador, url, { viewport: { width: largura, height: altura }, colorScheme: tema }, `#/editor/r/${ID_DO_ROTEIRO}`);
+  await pg.waitForSelector('.area.com-decupagem .decupagem-ao-lado .decupagem-tc');
+  await pg.waitForTimeout(600);
+  await listaCerta(pg, '.decupagem-ao-lado', sufixo);
+  assert.equal(await pg.locator('section.decupagem, table.decupagem').count(), 0, `${sufixo}: sem a tabela das sonoras`);
+  const f = await pg.locator('article.folha').boundingBox();
+  const c = await pg.locator('.decupagem-coluna').boundingBox();
+  assert.ok(c.x >= f.x + f.width && c.x + c.width <= largura, `${sufixo}: a lista à direita da folha, dentro da tela`);
+  assert.ok(c.width >= 300, `${sufixo}: a lista no mínimo dela (${c.width})`);
+  await coerente(pg, sufixo);
+  await capturar(pg, `decupagem-${sufixo.replace(/ /g, '-')}`);
+  // a posição do divisor é a mesma da escrita
+  await pg.locator('.divisor-da-decupagem').focus();
+  await pg.keyboard.press('Home');
+  const aqui = Number(await pg.locator('.divisor-da-decupagem').getAttribute('aria-valuenow'));
+  await pg.goto(`${url}#/roteiros/${ID}`);
+  await liberada(pg);
+  await pg.waitForSelector('.pagina-escrita.com-decupagem .divisor-da-decupagem');
+  const la = await pg.locator('.divisor-da-decupagem');
+  assert.equal(Math.max(aqui, Number(await la.getAttribute('aria-valuemin'))), Number(await la.getAttribute('aria-valuenow')), `${sufixo}: a posição guardada vale nas duas telas`);
+  await pg.evaluate(() => localStorage.removeItem('promeiro.decupagem.divisor'));
+  // o clique leva ao trecho
+  await pg.goto(`${url}#/editor/r/${ID_DO_ROTEIRO}`);
+  await pg.waitForSelector('.decupagem-ao-lado [data-tc="00:08:05:00"]');
+  await pg.locator('.decupagem-ao-lado [data-tc="00:08:05:00"]').click();
+  await pg.waitForSelector('.linha-realcada');
   assert.deepEqual(erros, [], `${sufixo}: sem erros na página`);
   await ctx.close();
 }
@@ -247,16 +451,31 @@ async function principal() {
   const s = await subirEscrita(TABELAS);
   const como = (email) => (caminho, init = {}) => fetch(`${s.api}${caminho}`, { ...init, headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': email, ...init.headers } });
   for (const email of [LIA, MARINA]) await como(email)('/eu/tour', { method: 'POST' });
-  assert.equal((await como(MARINA)('/roteiros-escritos', { method: 'POST', body: JSON.stringify({ id: ID, titulo: 'Desafio da Brasa, a final', doc: DOC, meta: {}, nArtes: 0 }) })).status, 201);
+  for (const [id, doc] of [[ID, DOC], ['decupagem-sem-tc-1', SEM_TC], ['decupagem-longa-1', LONGO]]) {
+    assert.equal((await como(MARINA)('/roteiros-escritos', { method: 'POST', body: JSON.stringify({ id, titulo: 'Desafio da Brasa, a final', doc, meta: {}, nArtes: 0 }) })).status, 201);
+  }
+  // a tela do roteiro: o mesmo texto, como chega da escrita (com os tipos guardados)
+  const agora = new Date().toISOString();
+  const meta = { claquete: 'BRASA FICTICIA', titulo: '', programa: 'Desafio da Brasa', tipoPrograma: 'outro', dataExibicao: '2026-12-20', capitulo: null, edicao: '', praca: '', redator: 'Marina Teles', editor: '', locutor: '', selo: '', duracaoAlvoSeg: null, layout: 'padrao' };
+  for (const [id, doc] of [[ID_DO_ROTEIRO, DOC], ['decupagem-longa-r1', LONGO]]) {
+    const r = await como(MARINA)(`/roteiros/${id}`, { method: 'PUT', body: JSON.stringify({ roteiro: { id, meta, doc, revisao: 1, criadoEm: agora, atualizadoEm: agora }, nArtes: 0 }) });
+    assert.equal(r.status, 200);
+  }
   const navegador = await chromium.launch();
   try {
     for (const tema of ['light', 'dark']) {
       await noComputador(navegador, s.url, 1440, 900, tema);
       await noComputador(navegador, s.url, 1024, 768, tema);
+      await aMil(navegador, s.url, tema);
+      await semTc(navegador, s.url, 1440, 900, tema);
+      await semTc(navegador, s.url, 1024, 768, tema);
+      await oFim(navegador, s.url, 1024, 768, tema);
+      await naTelaDoRoteiro(navegador, s.url, 1440, 900, tema);
+      await naTelaDoRoteiro(navegador, s.url, 1024, 768, tema);
       await pelaFolhaQueSobe(navegador, s.url, '820x1180', { viewport: { width: 820, height: 1180 }, hasTouch: true }, tema);
       await pelaFolhaQueSobe(navegador, s.url, '390', { ...devices['iPhone 13'] }, tema);
     }
-    console.log('ok: a decupagem ao lado da folha, o divisor, o minimapa e a folha que sobe');
+    console.log('ok: a Decupagem ao lado da folha na escrita e na tela do roteiro, o divisor, o minimapa e a folha que sobe');
   } finally {
     await navegador.close();
     await s.descer();

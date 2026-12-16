@@ -186,8 +186,8 @@ async function aMarinaEscreve(navegador, url) {
   assert.equal(await p.locator('.artes-da-escrita .vaga-y:not(.saindo) .b').allInnerTexts().then((ns) => ns.join(',')), '1,2,3', 'numeradas');
 
   // o tipo da arte, opcional: o clique na lista abre o balão da arte, o mesmo da revisão
-  // (o texto tem TC: a decupagem fica ao lado e as artes, atrás do botão dos cartões)
-  if (await p.locator('.pagina-escrita.com-decupagem:not(.com-cartoes)').count()) await p.click('.decupagem-cartoes');
+  // (a 1440 px, a Decupagem fica ao lado e as artes, atrás do botão dos cartões)
+  await mostrarOsCartoes(p);
   await p.locator('.artes-da-escrita .arte-linha').nth(1).click();
   await p.waitForSelector('.popover[aria-label="Editar marcação"]');
   await capturar(p, '04-artes-claro');
