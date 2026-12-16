@@ -346,7 +346,8 @@
 .sua-semana .cfg-arte-celula.ausente > span { background: color-mix(in srgb, var(--falta) 9%, transparent); }
 .sua-semana .cfg-arte-conteudo { align-items: center; font-size: 11px; }
 .sua-semana .cfg-arte-conteudo b { font: 500 11px/1.25 var(--sans); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.sua-semana .cfg-arte-marca { display: none; }
+/* a marca some da célula da tabela; nos próximos plantões, a da supervisão (#384) fica */
+.sua-semana .cfg-arte-celula .cfg-arte-marca { display: none; }
 /* só folgas e plantões: os outros turnos esvaziam (as férias e as ausências ficam, porque também tiram a pessoa) */
 .sua-semana .cfg-arte-conteudo { transition: opacity var(--medio) var(--suave); }
 .sua-semana[data-so-destaques] .cfg-arte-celula:not([data-destaque], .ausente) .cfg-arte-conteudo { opacity: 0; }
