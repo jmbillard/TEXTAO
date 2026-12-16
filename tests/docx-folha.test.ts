@@ -138,6 +138,13 @@ describe('o .docx da Folha, em colunas', () => {
     ]);
   });
 
+  it('o vídeo e o áudio em 11:9, como na folha (#460)', async () => {
+    const { d } = await abrir('colunas');
+    expect([...d.getElementsByTagNameNS(W, 'gridCol')].map((c) => c.getAttributeNS(W, 'w'))).toEqual(['4964', '4062']);
+    const larguras = [...d.getElementsByTagNameNS(W, 'tr')][1].getElementsByTagNameNS(W, 'tcW');
+    expect([...larguras].map((w) => w.getAttributeNS(W, 'w'))).toEqual(['2750', '2250']); // em cinquentésimos de ponto percentual
+  });
+
   it('nas células, a mesma cara do texto: Arial 11, a arte sublinhada em negrito, a sonora em negrito', async () => {
     const { d } = await abrir('colunas');
     expect(runs(corpo(d)).every((r) => r.fonte === 'Arial' && r.tamanho === '22')).toBe(true);
