@@ -31,6 +31,7 @@ const { subir } = require('../tour.e2e.cjs');
 const { letraAMao, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados, semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
 const { temasDaRodada } = require('../variantes.cjs');
 const { percorrerOsEstilos } = require('./estilos.cjs');
+const { conferirOArranjo, pilhasDoArranjo } = require('./arranjo.cjs');
 const RAIZ = join(__dirname, '..', '..', '..');
 
 let chromium;
@@ -111,8 +112,8 @@ async function montar() {
   return { s, como };
 }
 
-async function abrir(b, s, { celular = false, modo = 'claro', email = CHEFE, hash = '#/' } = {}) {
-  const ctx = await b.newContext({ viewport: celular ? { width: 390, height: 844 } : { width: 1440, height: 900 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', colorScheme: modo === 'escuro' ? 'dark' : 'light', extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(celular ? { isMobile: true, hasTouch: true } : {}), ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) });
+async function abrir(b, s, { celular = false, modo = 'claro', email = CHEFE, hash = '#/', largura = celular ? 390 : 1440 } = {}) {
+  const ctx = await b.newContext({ viewport: { width: largura, height: celular ? 844 : 900 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', colorScheme: modo === 'escuro' ? 'dark' : 'light', extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(celular ? { isMobile: true, hasTouch: true } : {}), ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) });
   await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url: s.url }]);
   const p = await ctx.newPage();
   const erros = [];
@@ -120,7 +121,7 @@ async function abrir(b, s, { celular = false, modo = 'claro', email = CHEFE, has
   await p.goto(`${s.url}${hash}`);
   if (email !== BIA) {
     await p.locator('.hoje-cabeca h1').waitFor({ timeout: 15000 });
-    await p.locator('.hoje-resumo').waitFor({ timeout: 15000 }).catch(() => {});
+    await p.locator('.hoje-grupo').first().waitFor({ timeout: 15000 }).catch(() => {});
     await p.waitForTimeout(900);
   }
   return { ctx, p, erros };
@@ -134,12 +135,10 @@ async function capturar(p, nome, inteira = true) {
   await p.waitForTimeout(400);
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`), fullPage: inteira });
 }
-/** Os blocos da mesa, coluna a coluna (as duas de trabalho e a da direita), sem os que estão saindo. */
-const mesa = (p) => p.locator('.hoje-mesa').evaluate((m) => [...m.children].map((c) => [...c.querySelectorAll('.hoje-bloco')].map((e) => e.dataset.bloco)));
-/** Nas colunas do designer (hoje-colunas): os grupos de cada coluna (Demandas, Chegou e o lado). */
+/** Os grupos de cada coluna do arranjo (o trabalho da pessoa, o que chega e o lado). */
 const arranjo = (p) => p.locator('.hoje-arranjo').evaluate((m) => [...m.children].map((c) => [...c.querySelectorAll('.hoje-grupo')].map((e) => e.dataset.bloco)));
 const claquetes = (p, bloco) => p.locator(`[data-bloco="${bloco}"] .prod-card`).evaluateAll((cs) => cs.filter((c) => !c.closest('.saindo')).map((c) => c.querySelector('.prod-claquete')?.textContent?.trim() ?? ''));
-const precisa = (p) => p.locator('.hoje-bloco[data-bloco="precisa"] .vaga-y:not(.saindo) .hoje-resumo-item').evaluateAll((ls) => ls.map((l) => l.innerText.replace(/\s+/g, ' ').trim()));
+const precisa = (p) => p.locator('.hoje-grupo[data-bloco="precisa"] .vaga-y:not(.saindo) .hoje-resumo-item').evaluateAll((ls) => ls.map((l) => l.innerText.replace(/\s+/g, ' ').trim()));
 
 /** Escolhe um papel no seletor do "ver como" e espera o Hoje dele. */
 async function verComo(p, nome) {
@@ -147,7 +146,7 @@ async function verComo(p, nome) {
   await p.locator('.areas-menu .area-item', { hasText: nome }).first().click();
   await p.locator('.areas-menu').waitFor({ state: 'detached' });
   await p.locator('.hoje-cabeca h1').waitFor();
-  await p.waitForFunction(() => !document.querySelector('.hoje-bloco .vazio') || document.querySelector('.hoje-resumo'), null, { timeout: 15000 }).catch(() => {});
+  await p.waitForFunction(() => !document.querySelector('.hoje-grupo .vazio') || document.querySelector('.hoje-grupo .prod-card, .hoje-grupo .hoje-lista li:not(:has(.vazio))'), null, { timeout: 15000 }).catch(() => {});
   await p.waitForTimeout(700);
 }
 
@@ -161,9 +160,9 @@ async function coerente(p, onde) {
   await semRolagemDeLado(p, onde);
   await semUnha(p, onde, '.hoje-pagina *, .areas-menu *');
   const regras = [
-    { onde: 'a mesa', filhos: '.hoje-mesa' },
+    { onde: 'a mesa', filhos: '.hoje-arranjo' },
     { onde: 'as colunas', filhos: '.hoje-arranjo' },
-    { onde: 'o bloco', itens: '.prod-card, .hoje-curta, .hoje-pessoa, .hoje-numero', bloco: '.hoje-bloco:not([data-recolhido])' },
+    { onde: 'o bloco', itens: '.prod-card, .hoje-curta, .hoje-pessoa, .hoje-numero', bloco: '.hoje-grupo:not([data-recolhido])' },
     { onde: 'o item', filhos: '.prod-card.item', exceto: 'bolinha-estado' },
   ];
   assert.deepEqual(await sobreposicoes(p, regras), [], `${onde}: nada se sobrepõe nem sai do bloco`);
@@ -220,13 +219,13 @@ async function rodar({ soOsEstilos = false } = {}) {
     /* ---------- 1. o Hoje da Administradora: o Precisa de você e as coordenações ---------- */
     {
       const { ctx, p, erros } = await abrir(b, s);
-      await p.locator('.hoje-bloco[data-bloco="precisa"] .hoje-resumo-item').first().waitFor();
-      const blocos = await mesa(p);
-      assert.equal(blocos[1][0], 'precisa', 'o Precisa de você antes de todos os blocos');
+      await p.locator('.hoje-grupo[data-bloco="precisa"] .hoje-resumo-item').first().waitFor();
+      const blocos = await arranjo(p);
+      assert.equal(blocos[0][0], 'precisa', 'o Precisa de você antes de todos os blocos');
       for (const b of ['panorama', 'equipe', 'semdesigner', 'edicao', 'amanha']) assert.ok(blocos.flat().includes(b), `o bloco ${b} das coordenações`);
       // (a Chefe, designer ativa sem produção nos 60 dias, é a novidade nas Pessoas, a mesma do pontinho do perfil)
       assert.deepEqual(await precisa(p), ['Esperando o seu OK 1 pessoa Bia Campos Ver →', 'Com OK, sem função 1 pessoa Caio Prado Ver →', 'Novidades nas Pessoas 1 novidade Ver →']);
-      assert.match((await p.locator('.hoje-resumo').innerText()).replace(/\s+/g, ' '), /3 precisam de você/);
+      assert.equal(await p.locator('.hoje-resumo').count(), 0, 'sem a linha de resumo na cabeça');
       ok('a Administradora vê o Precisa de você antes de todos (quem espera o OK e quem tem o OK sem função) e as coordenações');
       await coerente(p, 'o Hoje da Administradora');
       await capturar(p, 'hoje-administrador-computador-claro-inteira');
@@ -234,14 +233,14 @@ async function rodar({ soOsEstilos = false } = {}) {
       // a busca na lupa do topo filtra o Precisa de você
       await p.keyboard.press('/');
       await p.keyboard.type('caio');
-      await p.waitForFunction(() => document.querySelectorAll('.hoje-bloco[data-bloco="precisa"] .vaga-y:not(.saindo) .hoje-resumo-item').length === 1);
+      await p.waitForFunction(() => document.querySelectorAll('.hoje-grupo[data-bloco="precisa"] .vaga-y:not(.saindo) .hoje-resumo-item').length === 1);
       assert.deepEqual(await precisa(p), ['Com OK, sem função 1 pessoa Caio Prado Ver →']);
       await p.keyboard.press('Escape');
-      await p.waitForFunction(() => document.querySelectorAll('.hoje-bloco[data-bloco="precisa"] .vaga-y:not(.saindo) .hoje-resumo-item').length === 3);
+      await p.waitForFunction(() => document.querySelectorAll('.hoje-grupo[data-bloco="precisa"] .vaga-y:not(.saindo) .hoje-resumo-item').length === 3);
       ok('a busca na lupa do topo filtra o Precisa de você');
 
       // o "Ver →" leva às Pessoas e papéis
-      await p.locator('.hoje-bloco[data-bloco="precisa"] [data-resumo="esperando"]').getByRole('button', { name: /Ver as pessoas esperando/ }).click();
+      await p.locator('.hoje-grupo[data-bloco="precisa"] [data-resumo="esperando"]').getByRole('button', { name: /Ver as pessoas esperando/ }).click();
       await p.waitForFunction(() => location.hash === '#/configuracao/pessoas');
       await p.locator('.cfg-precisa').waitFor();
       ok('o "Ver →" leva às Pessoas e papéis da Configuração');
@@ -275,7 +274,6 @@ async function rodar({ soOsEstilos = false } = {}) {
       await verComo(p, 'Designer');
       await p.locator('.hoje-grupo[data-bloco="chegou"]').waitFor();
       assert.deepEqual(await arranjo(p), [['meus'], ['chegou'], []]);
-      assert.equal(await p.locator('.hoje-mesa').count(), 0, 'as colunas no lugar da mesa');
       assert.ok(['', '#/'].includes(new URL(p.url()).hash), 'o endereço continua o do Hoje');
       assert.equal((await p.locator('.seletor-area-nome').innerText()).trim(), 'designer');
       assert.deepEqual((await claquetes(p, 'chegou')).sort(), [SHOW, RIO].sort());
@@ -286,25 +284,25 @@ async function rodar({ soOsEstilos = false } = {}) {
 
       // Editor
       await verComo(p, 'Editor');
-      await p.locator('.hoje-bloco[data-bloco="pauta"]').waitFor();
+      await p.locator('.hoje-grupo[data-bloco="pauta"]').waitFor();
       // (o Recado do dia só aparece com recado)
-      assert.deepEqual(await mesa(p), [[], ['pauta'], ['proximos'], []]);
+      assert.deepEqual(await arranjo(p), [['pauta'], ['proximos'], []]);
       ok('ver como Editor: o Recado do dia, a Minha pauta e os Próximos dias');
       await coerente(p, 'ver como Editor');
 
       // Redator
       await verComo(p, 'Redator');
-      await p.locator('.hoje-bloco[data-bloco="escrevendo"]').waitFor();
-      assert.deepEqual(await mesa(p), [[], ['escrevendo', 'voltou'], ['ciclo'], []]);
+      await p.locator('.hoje-grupo[data-bloco="escrevendo"]').waitFor();
+      assert.deepEqual(await arranjo(p), [['escrevendo', 'voltou'], ['ciclo'], []]);
       ok('ver como Redator: Escrevendo, Voltou para você e O resto do ciclo');
       await coerente(p, 'ver como Redator');
 
       // Convidado: o No ar hoje, e o servidor responde como o Convidado
       await verComo(p, 'Convidado');
-      await p.locator('.hoje-bloco[data-bloco="noar"] .prod-card').first().waitFor();
-      assert.deepEqual(await mesa(p), [[], ['noar'], [], []]);
+      await p.locator('.hoje-grupo[data-bloco="noar"] .prod-card').first().waitFor();
+      assert.deepEqual(await arranjo(p), [['noar'], [], []]);
       assert.deepEqual((await claquetes(p, 'noar')).sort(), [COZINHA, SHOW].sort());
-      assert.equal(await p.locator('.hoje-bloco[data-bloco="noar"] .prod-acoes button').count(), 0, 'só para ler: nenhum botão de etapa');
+      assert.equal(await p.locator('.hoje-grupo[data-bloco="noar"] .prod-acoes button').count(), 0, 'só para ler: nenhum botão de etapa');
       const recusa = await p.evaluate(() => fetch('/api/configuracao/papeis', { headers: { 'x-ver-como': 'convidado' } }).then((r) => r.status));
       assert.equal(recusa, 403, 'vendo como Convidado, a Configuração recusa');
       ok('ver como Convidado: só o No ar hoje, sem botão; o servidor responde como o Convidado');
@@ -312,7 +310,7 @@ async function rodar({ soOsEstilos = false } = {}) {
 
       // de volta à visão de sempre
       await verComo(p, 'Administrador');
-      await p.locator('.hoje-bloco[data-bloco="precisa"] .hoje-resumo-item').first().waitFor();
+      await p.locator('.hoje-grupo[data-bloco="precisa"] .hoje-resumo-item').first().waitFor();
       assert.equal((await p.locator('.seletor-area-nome').innerText()).trim(), 'administrador');
       ok('"Administrador" volta à visão de sempre, com o Precisa de você');
 
@@ -349,7 +347,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       await coerente(p, 'o seletor aberto no celular');
       await capturar(p, 'seletor-aberto-celular-claro', false);
       await p.locator('.areas-menu .area-item', { hasText: 'Redator' }).click();
-      await p.locator('.hoje-bloco[data-bloco="escrevendo"]').waitFor();
+      await p.locator('.hoje-grupo[data-bloco="escrevendo"]').waitFor();
       const visiveis = await p.locator('.caminhos-do-topo > a').evaluateAll((as) => as.filter((a) => getComputedStyle(a).display !== 'none').map((a) => a.getAttribute('aria-label')));
       assert.deepEqual(visiveis, ['Hoje', 'Roteiros', 'Pauta da edição'], 'no celular, só os caminhos do Redator');
       ok('no celular, o "ver como" Redator deixa no topo só os caminhos do Redator');
@@ -371,11 +369,10 @@ async function rodar({ soOsEstilos = false } = {}) {
     /* ---------- 5. o Convidado: o liberado no No ar hoje, o sem OK na espera ---------- */
     {
       const { ctx, p, erros } = await abrir(b, s, { email: CAIO });
-      await p.locator('.hoje-bloco[data-bloco="noar"] .prod-card').first().waitFor();
-      assert.deepEqual(await mesa(p), [[], ['noar'], [], []]);
+      await p.locator('.hoje-grupo[data-bloco="noar"] .prod-card').first().waitFor();
+      assert.deepEqual(await arranjo(p), [['noar'], [], []]);
       assert.deepEqual((await claquetes(p, 'noar')).sort(), [COZINHA, SHOW].sort());
-      assert.equal(await p.locator('.hoje-bloco[data-bloco="noar"] .prod-acoes button').count(), 0);
-      assert.match((await p.locator('.hoje-resumo').innerText()).replace(/\s+/g, ' '), /2 no ar hoje/);
+      assert.equal(await p.locator('.hoje-grupo[data-bloco="noar"] .prod-acoes button').count(), 0);
       ok('o Convidado liberado vê o No ar hoje, só para ler');
       assert.deepEqual(erros, []);
       await ctx.close();
@@ -383,7 +380,7 @@ async function rodar({ soOsEstilos = false } = {}) {
     {
       const { ctx, p, erros } = await abrir(b, s, { email: BIA });
       await p.locator('.espera-palco').waitFor({ timeout: 15000 });
-      assert.equal(await p.locator('.hoje-mesa').count(), 0);
+      assert.equal(await p.locator('.hoje-arranjo').count(), 0);
       await capturar(p, 'convidado-sem-ok-computador-claro', false);
       ok('o Convidado sem o OK continua na tela de espera');
       assert.deepEqual(erros, []);
@@ -396,14 +393,15 @@ async function rodar({ soOsEstilos = false } = {}) {
       for (const papel of ['Designer', 'Editor', 'Redator', 'Convidado']) await capturasDe(b, s, `ver-como-${papel.toLowerCase()}`, { papel });
       await capturasDe(b, s, 'hoje-convidado-liberado', { email: CAIO });
     } else
-      for (const celular of [false, true]) {
-        const { ctx, p, erros } = await abrir(b, s, { celular });
-        await coerente(p, `o Hoje da Administradora no ${celular ? 'celular' : 'computador'}`);
+      for (const largura of [1440, 1024, 390]) {
+        const { ctx, p, erros } = await abrir(b, s, { celular: largura === 390, largura });
+        await conferirOArranjo(p, `o Hoje da Administradora a ${largura} px`);
+        await coerente(p, `o Hoje da Administradora a ${largura} px`);
         assert.deepEqual(erros, []);
         await ctx.close();
       }
     await estilos(b, s, como, false);
-    ok('o Clássico claro, no computador e no celular: as checagens de coerência e nada vaza');
+    ok('o arranjo a 1440, 1024 e 390 px (3, 2 e 1 coluna, os cartões de grupo) e o Clássico claro: as checagens de coerência e nada vaza');
   } finally {
     await b.close();
     await s.descer();
