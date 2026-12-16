@@ -62,7 +62,8 @@ import { AVISO_DA_PONTUACAO, pontuacaoSobrando } from '../modelo/marcaDaArte';
 import { AvisoNaArte } from './ArteDaProducao';
 import { ArtesDaRevisao, CaminhosDaRevisao, InformacoesDaRevisao, PessoasDaRevisao, useProducaoDoRoteiro } from './InformacoesDaRevisao';
 import { abrirEscolhaDoRedator } from './redatorDaRevisao';
-import { BlocosDaDecupagem, BotaoDosCartoes, DivisorDaDecupagem, FolhaDaDecupagem, irALinha, useDecupagem } from './DecupagemDoRoteiro';
+import { BlocosDaDecupagem, BotaoDosCartoes, CartaoDaDecupagem, DivisorDaDecupagem, FolhaDaDecupagem, irALinha, useCartoesDaColuna, useDecupagem } from './DecupagemDoRoteiro';
+import { temTcNoDoc } from '../modelo/decupagem';
 import { artesRecolhidas, escolhaDaFolha, funcaoDeQuemUsa, lembrarArtesRecolhidas, lembrarFolha } from '../dados/armazenamento';
 import type { FolhaDoRoteiro } from '../modelo/folhaDoRoteiro';
 import { FundoDasFolhas, SeletorDaFolha, useFolhasA4 } from './FolhasA4';
@@ -618,10 +619,15 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   });
   const { nucleo, sala, editor, meta, salvamento, volta, sincronizado, liberado, presentes } = aberto;
   // a Decupagem (#460, a C do protótipo), a mesma da folha de escrita: de 1000 px para cima, ao lado da folha, com o mesmo
-  // divisor e a mesma posição guardada, e a lateral atrás do botão; abaixo, na folha que sobe pelo "···"
+  // divisor e a mesma posição guardada, e a lateral atrás do botão; abaixo, na folha que sobe pelo "···". O texto sem
+  // TC (a revisão, o anexado à pauta) não tem o que pôr ao lado: a claquete e os cartões ficam à vista, como no #248
   const decupagem = useDecupagem(editor);
-  const decupagemAoLado = useDecupagemAoLado() && !celular;
-  const [cartoesAbertos, setCartoesAbertos] = useState(false);
+  const larga = useDecupagemAoLado() && !celular;
+  // o texto como chegou decide já na abertura (a coluna não troca quando a sala entrega o texto); o TC escrito depois
+  // também traz a Decupagem para o lado
+  const tcNaChegada = useMemo(() => temTcNoDoc(inicial.doc), [inicial.doc]);
+  const decupagemAoLado = larga && (tcNaChegada || decupagem.tcs.length > 0);
+  const cartoes = useCartoesDaColuna(lado);
   const [decupagemAberta, setDecupagemAberta] = useState(false);
   const [decupagemRecolhida, setDecupagemRecolhida] = useState(false);
   const metaDeAgora = () => nucleo.ler().meta;
@@ -1691,6 +1697,14 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       </button>
       {exportando && (
         <div className="menu menu-exportar" role="menu">
+          {/* abaixo de 1000 px, a Decupagem abre daqui, na folha que sobe; é o primeiro item */}
+          {!larga && editor && (
+            <button role="menuitem" className="menu-item roteiro-item-decupagem" onClick={() => (setExportando(false), setDecupagemAberta(true))}>
+              <Selo nome="relogio" />
+              <span className="menu-texto">Decupagem</span>
+            </button>
+          )}
+          {!larga && editor && <div className="menu-sep" />}
           <button role="menuitem" className="menu-item alto" onClick={() => exportarComo('docx')}>
             <Selo nome="arquivo" /><span className="menu-texto"><strong>Roteiro em Word</strong><small>Padronizado, com a lista de artes no fim</small></span>
           </button>
@@ -1700,14 +1714,6 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
           <div className="menu-sep" />
           <button role="menuitem" className="menu-item" onClick={() => exportarComo('lista')}><Selo nome="copiar" /><span className="menu-texto">Copiar lista de artes</span></button>
           <button role="menuitem" className="menu-item" onClick={() => exportarComo('pdf')}><Selo nome="imprimir" /><span className="menu-texto">Imprimir ou salvar em PDF</span></button>
-          {/* abaixo de 1000 px, a Decupagem abre daqui, na folha que sobe */}
-          {!decupagemAoLado && editor && <div className="menu-sep" />}
-          {!decupagemAoLado && editor && (
-            <button role="menuitem" className="menu-item roteiro-item-decupagem" onClick={() => (setExportando(false), setDecupagemAberta(true))}>
-              <Selo nome="relogio" />
-              <span className="menu-texto">Decupagem</span>
-            </button>
-          )}
         </div>
       )}
     </div>
@@ -1957,8 +1963,8 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
           ) : (
             /* a lateral, à direita, a mesma na revisão e na leitura (#248): a claquete preta, a Produção e as pessoas, as
                Artes (Do pedido + Alterações), os caminhos e os blocos de decupagem. Só o que se muda trava (inert) */
-            <aside className={`lado${decupagemAoLado ? ' coluna-da-decupagem' : ''}${decupagemAoLado && cartoesAbertos ? ' com-cartoes' : ''}`} ref={lado} data-ancora="lado" aria-label="Claquete e artes">
-              {decupagemAoLado && <BotaoDosCartoes abertos={cartoesAbertos} alternar={() => setCartoesAbertos((v) => !v)} />}
+            <aside className={`lado${decupagemAoLado ? ` coluna-da-decupagem${cartoes.classe}` : ''}`} ref={lado} data-ancora="lado" aria-label="Claquete e artes">
+              {decupagemAoLado && <BotaoDosCartoes abertos={cartoes.abertos} alternar={cartoes.alternar} />}
               {decupagemAoLado && <DivisorDaDecupagem />}
               <div className="lado-ficha">
                 {ficha}
@@ -1969,7 +1975,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
               {artesNaLateral}
               {caminhosNaLateral}
               <BlocosDaDecupagem editor={editor} versao={docVersao} />
-              {decupagemAoLado && <BlocosDaDecupagem editor={editor} versao={decupagem} tcs={{ lida: decupagem, recolhida: decupagemRecolhida, alternar: () => setDecupagemRecolhida((v) => !v), porAqui: !!editor?.isEditable, ir: irAoTrecho }} />}
+              {decupagemAoLado && <CartaoDaDecupagem editor={editor} lida={decupagem} recolhida={decupagemRecolhida} alternar={() => setDecupagemRecolhida((v) => !v)} arrasta={!!editor?.isEditable} ir={irAoTrecho} />}
             </aside>
           )}
 
@@ -2016,7 +2022,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
         {saida.comentarios.length > 0 && <p>Recados: {saida.comentarios.map((c) => c.texto).join(' · ')}</p>}
       </section>
 
-      {editor && !decupagemAoLado && <FolhaDaDecupagem editor={editor} lida={decupagem} aberta={decupagemAberta} fechar={() => setDecupagemAberta(false)} controle="roteiro-mais" ir={irAoTrecho} />}
+      {editor && !larga && <FolhaDaDecupagem editor={editor} lida={decupagem} aberta={decupagemAberta} fechar={() => setDecupagemAberta(false)} controle="roteiro-mais" ir={irAoTrecho} />}
       {realce && <style>{`.texto u.arte[data-id="${CSS.escape(realce)}"]{position:relative;animation:selecionar-arte .5s cubic-bezier(.45,0,.3,1) forwards}.texto u.arte[data-id="${CSS.escape(realce)}"]::after{content:'';position:absolute;top:-.2em;width:.5em;height:1.4em;margin-left:-.25em;pointer-events:none;background:var(--ibeam-arte) no-repeat center/contain;animation:arrastar-cursor-arte .5s cubic-bezier(.45,0,.3,1) forwards}`}</style>}
       {/* #343: a marca com a pontuação sobrando, no texto: o sublinhado ondulado na cor da falta */}
       {sobraNasMarcas.size > 0 && <style>{`.texto u.arte:is(${[...sobraNasMarcas].map((id) => `[data-id="${CSS.escape(id)}"]`).join(',')}){text-decoration-style:wavy;text-decoration-color:var(--falta);text-decoration-skip-ink:none}`}</style>}

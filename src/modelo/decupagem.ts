@@ -4,7 +4,8 @@
    onde está na folha. As sonoras se reconhecem como no `exportar` (a mesma `analisarSonoras`, com o contexto da linha de
    cima); o TC solto, pelas fichas do texto, só onde o TC vai. */
 import { analisarSonoras, lerContexto, lerTimecodeSolto, NAO_E_NOME, RE_LINHA_LOC, type ContextoSonora } from './sonora';
-import { fichasDoTexto, timecodeInteiro, type TipoDoTrecho } from './trecho';
+import { fichasDoTexto, textoDoTrecho, timecodeInteiro, tipoDoTrecho, trechosDoDoc, type TipoDoTrecho } from './trecho';
+import type { NoJSON } from './tipos';
 
 /** Um trecho da folha: o texto, o tipo (o guardado ou o palpite) e onde está (a posição no documento, para levar à linha). */
 export interface TrechoDaFolha {
@@ -51,12 +52,14 @@ const INTERVALO = /^\s*(\d{2}:\d{2}(?:[:;]\d{2}){0,2})\s*(?:[-–—]|\s(?:a|at�
 const NOME_E_FALA = /^(\p{Lu}[^:]{0,60}):\s*(.*)$/u;
 /** A origem com o ponto sozinha na linha ("(Cap.77/bl03) 03.59"): vale para a fala da linha de baixo, como o TC solto. */
 const ORIGEM_E_PONTO = /^\s*\(([^()]{2,90})\)\s*(\d{1,2}(?:[.:;]\d{2}){1,3})\s*$/u;
+/** O take citado no meio do texto, entre colchetes, com o TC abrindo ("no take [12:19 Porta fechando.]"). */
+const ABRE_O_COLCHETE = /\[\s*$/;
 /** O "aos 1'20''": minutos e segundos com apóstrofo, escritos pelo redator. */
 const MIN_SEG_ESCRITO = /^(\d{1,2})['’](\d{1,2})/;
 const SOBRA = /^[\s\-–—:,;.]+|[\s\-–—:,;]+$/gu;
 
 /** Onde o TC vai: o trecho de edição, de sonora e de produção (a avulsa), em qualquer lugar dele; no trecho sem tipo
-    (o texto), só o que abre o trecho ou diz de onde é. Na locução, na arte, na trilha e nos outros, um número com cara
+    (o texto), só o que abre o trecho, o que diz de onde é e o que abre um take entre colchetes. Na locução, na arte, na trilha e nos outros, um número com cara
     de TC é hora, preço ou quantidade. */
 const TIPOS_COM_TC: ReadonlySet<TipoDoTrecho> = new Set(['edicao', 'sonora', 'producao']);
 const TIPOS_SEM_TC: ReadonlySet<TipoDoTrecho> = new Set(['locucao', 'arte', 'trilha', 'locutor', 'locacao', 'comentario']);
@@ -107,9 +110,18 @@ function imagensDo(texto: string, tipo: TipoDoTrecho): Lido[] {
   if (TIPOS_SEM_TC.has(tipo)) return [];
   const comeco = TIPOS_COM_TC_NO_COMECO.has(tipo) ? TC_NO_COMECO.exec(texto) : null;
   const fichas = fichasDoTexto(texto);
-  // fora da edição, da sonora e da produção, só o ponto que diz de onde é (a origem, a avulsa) ou o que abre o trecho
+  // fora da edição, da sonora e da produção, só o ponto que diz de onde é (a origem, a avulsa), o que abre o trecho ou o
+  // que abre um take entre colchetes (este, com o que o colchete diz)
   const inicio = texto.length - texto.trimStart().length;
-  const tcs = fichas.filter((f) => f.tipo === 'timecode' && (TIPOS_COM_TC.has(tipo) || f.ini === inicio || !!daFicha(f).origem)).map(daFicha);
+  const noColchete = (f: (typeof fichas)[number]) => ABRE_O_COLCHETE.test(texto.slice(0, f.ini));
+  const tcs: { tc: string; origem: string; escrito: string; doColchete?: string }[] = fichas
+    .filter((f) => f.tipo === 'timecode' && (TIPOS_COM_TC.has(tipo) || f.ini === inicio || !!daFicha(f).origem || noColchete(f)))
+    .map((f) => {
+      const lido = daFicha(f);
+      if (TIPOS_COM_TC.has(tipo) || f.ini === inicio || lido.origem) return lido;
+      const fim = texto.indexOf(']', f.fim);
+      return { ...lido, doColchete: limpo(texto.slice(f.fim, fim < 0 ? undefined : fim)) };
+    });
   if (!tcs.length && comeco) tcs.push({ tc: timecodeInteiro(comeco[1]), origem: '', escrito: '' });
   if (!tcs.length) return [];
   let oque = comeco ? texto.slice(comeco[0].length) : texto;
@@ -119,7 +131,7 @@ function imagensDo(texto: string, tipo: TipoDoTrecho): Lido[] {
   }
   oque = limpo(oque);
   const fala = tipo === 'sonora' ? QUEM_FALA.exec(oque) : null;
-  return tcs.map(({ tc, origem, escrito }) => ({ tc, escrito, origem, oque: fala ? fala[2] : oque, quem: fala ? fala[1].trim() : '', imagem: '', saida: '', tipo: tipo === 'sonora' ? 'fala' : 'imagem' }));
+  return tcs.map(({ tc, origem, escrito, doColchete }) => ({ tc, escrito, origem, oque: doColchete ?? (fala ? fala[2] : oque), quem: fala ? fala[1].trim() : '', imagem: '', saida: '', tipo: tipo === 'sonora' ? 'fala' : 'imagem' }));
 }
 
 /** A origem da sonora sem o ponto ("MC/BL02/10.53" → "MC/BL02"). */
@@ -210,6 +222,9 @@ export function decupagemDoTexto(trechos: readonly TrechoDaFolha[]): TcDaDecupag
   largarOSolto();
   return [...porChave.values()].sort((a, b) => a.tc.localeCompare(b.tc) || a.origem.localeCompare(b.origem));
 }
+
+/** O documento tem algum TC (a tela do roteiro decide por isto se a Decupagem fica ao lado). */
+export const temTcNoDoc = (doc: NoJSON): boolean => decupagemDoTexto(trechosDoDoc(doc).map((p, i) => ({ texto: textoDoTrecho(p), tipo: tipoDoTrecho(p).tipo, onde: i }))).length > 0;
 
 /** Quantos trechos com texto a folha tem (o "de M" do "trecho N de M"). */
 export const trechosComTexto = (trechos: readonly TrechoDaFolha[]) => trechos.filter((t) => t.texto.trim()).length;

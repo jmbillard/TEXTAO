@@ -1,15 +1,16 @@
-import { useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/core';
 import type { EnviosDoEscrito } from '../dados/armazenamento';
 import { tipoDoNo } from '../editor/escrita';
 import { listarMarcas, type MarcaNoDoc } from '../editor/extensoes';
 import { chaveDeArte } from '../modelo/diferencas';
 import { duracaoDaChamada, folgaDoTempo, seloDaChamada, tempoDaChamada } from '../modelo/tempoDaChamada';
-import { arquivosDoRoteiro, decupagemDaEdicao, type ArquivoDoRoteiro } from '../modelo/materialDoRoteiro';
+import { arquivosDoRoteiro, decupagemDaEdicao, origemPeloArquivo, type ArquivoDoRoteiro } from '../modelo/materialDoRoteiro';
 import { artesDoTexto, SOBRE_O_TIPO } from '../modelo/trecho';
 import { nomesDosTipos, normalizarSubtipo, type Meta, type NoJSON } from '../modelo/tipos';
 import { AJUDA_DAS_ARTES, ArtesQueRecolhem, CartaoQueRecolhe } from './ArtesQueRecolhem';
-import { BlocosDaDecupagem, BotaoDosCartoes, DecupagemDaEdicao, DivisorDaDecupagem, irALinha, type DecupagemLida } from './DecupagemDoRoteiro';
+import { BotaoDosCartoes, CartaoDaDecupagem, DecupagemDaEdicao, DivisorDaDecupagem, irALinha, useCartoesDaColuna, type DecupagemLida, type OrigemDoTc } from './DecupagemDoRoteiro';
+import { useColunaQueCabe } from './colunaQueCabe';
 import { EnviosDaEscrita } from './EnviarDaEscrita';
 import { useVersaoDoEditor } from './EscritaNaFolha';
 import { MaterialDoRoteiro } from './MaterialDoRoteiro';
@@ -26,6 +27,9 @@ import { Vagas } from './vagas';
    deste computador), o Tempo, a Decupagem com todo TC e as Artes; abaixo de 1000 px, a lateral vem antes da folha.
    De 1000 px para cima (#460, a C do protótipo), a lateral é a Decupagem, ao lado da folha, com o divisor; a claquete e os
    outros cartões ficam atrás do botão "Claquete e cartões" (de 1000 a 1180 px, a claquete sobe para cima das duas). */
+
+/** O que fica livre embaixo da coluna da Decupagem: o rodapé da escrita e o respiro acima dele. */
+const PE_DA_COLUNA = 34 + 56;
 
 /** O que a claquete da escrita mostra e muda (na edição, #460, só mostra). */
 export interface ClaqueteNoLado {
@@ -65,26 +69,30 @@ interface Props {
   semClaquete?: boolean;
 }
 
-/** A Decupagem ao lado: os TCs lidos e o "Pôr aqui" de quem escreve. */
+/** A Decupagem ao lado: os TCs lidos e o arrasto de quem escreve. */
 export interface DecupagemAoLado {
   lida: DecupagemLida;
-  porAqui: boolean;
+  arrasta: boolean;
 }
 
 export function LadoDaEscrita({ id, comEnvios, vezDosEnvios, aoLerEnvios, editor, escreve, arteAberta, abrirArte, claquete, duracaoAlvoSeg, edicao, avisar, aoLado, semClaquete = false }: Props) {
-  const [cartoes, setCartoes] = useState(false);
+  // a coluna da Decupagem cabe na tela já antes de rolar: vai de onde começa até acima do rodapé
+  const eu = useRef<HTMLElement>(null);
+  const cartoes = useCartoesDaColuna(eu);
+  useColunaQueCabe(eu, eu, aoLado ? 'coluna' : null, { alto: 16, pe: PE_DA_COLUNA });
   return (
-    <aside className={`escrita-lado${aoLado ? ' coluna-da-decupagem' : ''}${aoLado && cartoes ? ' com-cartoes' : ''}`} aria-label="Ao lado do roteiro" data-edicao={edicao ? '' : undefined}>
-      {aoLado && <BotaoDosCartoes abertos={cartoes} alternar={() => setCartoes((v) => !v)} />}
+    <aside ref={eu} className={`escrita-lado${aoLado ? ` coluna-da-decupagem${cartoes.classe}` : ''}`} aria-label="Ao lado do roteiro" data-edicao={edicao ? '' : undefined}>
+      {aoLado && <BotaoDosCartoes abertos={cartoes.abertos} alternar={cartoes.alternar} />}
       {aoLado && <DivisorDaDecupagem />}
       {claquete && editor && !semClaquete && <ClaqueteDaFolha editor={editor} {...claquete} />}
       {edicao && editor && <MaterialDoLado editor={editor} edicao avisar={avisar} />}
       {editor && <CartaoDoTempo editor={editor} duracaoAlvoSeg={duracaoAlvoSeg} />}
       {!edicao && editor && <MaterialDoLado editor={editor} avisar={avisar} />}
-      {edicao && editor && <DecupagemDoAprovado editor={editor} />}
+      {/* ao lado da folha, a Decupagem é a da coluna (com a origem); abaixo de 1000 px, a tabela da edição */}
+      {edicao && editor && !aoLado && <DecupagemDoAprovado editor={editor} />}
       {comEnvios && <EnviosDaEscrita id={id} vez={vezDosEnvios} aoLer={aoLerEnvios} />}
       {editor && <ArtesDaEscrita editor={editor} escreve={escreve} arteAberta={arteAberta} abrirArte={abrirArte} />}
-      {aoLado && <DecupagemDoLado editor={editor} {...aoLado} />}
+      {aoLado && <DecupagemDoLado editor={editor} edicao={!!edicao} {...aoLado} />}
     </aside>
   );
 }
@@ -98,10 +106,25 @@ export function ClaqueteNoTopo({ editor, claquete }: { editor: Editor; claquete:
   );
 }
 
-/** A Decupagem ao lado da folha: aberta de começo; o recolhido fica neste navegador. */
-function DecupagemDoLado({ editor, lida, porAqui }: { editor: Editor | null } & DecupagemAoLado) {
+/** A Decupagem ao lado da folha: aberta de começo; o recolhido fica neste navegador. Na vista da edição, cada TC com a
+    origem, como na tabela da edição. */
+function DecupagemDoLado({ editor, lida, arrasta, edicao }: { editor: Editor | null; edicao: boolean } & DecupagemAoLado) {
   const [recolhida, alternar] = useRecolhidoNoNavegador('promeiro:escrita.decupagem-ao-lado', true);
-  return <BlocosDaDecupagem editor={editor} versao={lida} tcs={{ lida, recolhida, alternar, porAqui }} />;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const origem = useMemo(() => (edicao && editor ? origemNaEdicao(editor) : undefined), [edicao, editor, lida]);
+  return <CartaoDaDecupagem editor={editor} lida={lida} recolhida={recolhida} alternar={alternar} arrasta={arrasta} origem={origem} />;
+}
+
+/** A origem de cada TC na vista da edição: a do próprio TC ou o arquivo citado no roteiro acima do trecho dele. */
+function origemNaEdicao(editor: Editor): OrigemDoTc {
+  const arquivos = arquivosDoRoteiro(editor.getJSON() as NoJSON);
+  const trechos: number[] = [];
+  editor.state.doc.descendants((no, pos) => {
+    if (no.type.name !== 'paragraph') return true;
+    trechos.push(pos);
+    return false;
+  });
+  return (t) => (t.origem ? { origem: t.origem, origemIncerta: false } : origemPeloArquivo(arquivos, trechos.indexOf(t.onde)));
 }
 
 /** O recolhido de um cartão da lateral, lembrado neste navegador; começa recolhido (a lateral parada), salvo o que a

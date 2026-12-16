@@ -20,7 +20,7 @@ import { BarraDoPolegar, EscritaNaFolha } from './EscritaNaFolha';
 import { CabecaDaFolha, type ExibicaoDaEscrita } from './CabecaDaFolha';
 import { useAPartirDoUltimo, useClaquetesDoTitulo } from './ClaqueteNoTitulo';
 import { ClaqueteNoTopo, LadoDaEscrita, type ClaqueteNoLado } from './LadoDaEscrita';
-import { FolhaDaDecupagem, useDecupagem } from './DecupagemDoRoteiro';
+import { DecupagemNoFimDaFolha, FolhaDaDecupagem, useDecupagem } from './DecupagemDoRoteiro';
 import { RodapeDaEscrita } from './RodapeDaEscrita';
 import { AvisoDeLeitura, SairDaFolha, useExibicaoFolha } from './ModoDeLeitura';
 import { useClaqueteNoTopo, useDecupagemAoLado, useTelaDeCelular } from './faixa';
@@ -576,6 +576,16 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
           </button>
           {menuAberto && (
             <div className="menu menu-exportar" role="menu" aria-label="O roteiro">
+              {/* abaixo de 1000 px e no celular, a Decupagem abre daqui, na folha que sobe; é o primeiro item */}
+              {!aoLado && editor && (
+                <button type="button" role="menuitem" className="menu-item escrita-item-decupagem" onClick={() => (setMenuAberto(false), setDecupagemAberta(true))}>
+                  <span className="selo">
+                    <Icone nome="relogio" tam={14} traco={2} />
+                  </span>
+                  <span className="menu-texto">Decupagem</span>
+                </button>
+              )}
+              {!aoLado && editor && <div className="menu-sep" />}
               {/* no envio (#197), o caminho para o texto de agora, para quem escreve no roteiro (#460: no "···") */}
               {envio?.escreve && abrirOEscrito && (
                 <button type="button" role="menuitem" className="menu-item alto escrita-ao-vivo" onClick={() => abrirOEscrito(inicial.id)}>
@@ -590,16 +600,6 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
               {paginasNoMenu && <FolhaNoMenu editor={editor} visao={visao} />}
               {paginasNoMenu && <div className="menu-sep" />}
               <ExportarNoMenu nome={nomeDoArquivo(meta)} visao={visao} exportar={(saida) => void exportarComo(saida)} />
-              {/* abaixo de 1000 px e no celular, a Decupagem abre daqui, na folha que sobe */}
-              {!aoLado && editor && <div className="menu-sep" />}
-              {!aoLado && editor && (
-                <button type="button" role="menuitem" className="menu-item escrita-item-decupagem" onClick={() => (setMenuAberto(false), setDecupagemAberta(true))}>
-                  <span className="selo">
-                    <Icone nome="relogio" tam={14} traco={2} />
-                  </span>
-                  <span className="menu-texto">Decupagem</span>
-                </button>
-              )}
               {comoDescarta && <div className="menu-sep" />}
               {comoDescarta && <button type="button" role="menuitem" className="menu-item alto escrita-descartar" onClick={descartarAgora}>
                 <span className="selo"><Icone nome="lixo" tam={15} traco={2} /></span>
@@ -681,6 +681,8 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
             {comenta && <ComentariosDaFolha id={inicial.id} editor={editor} eu={pessoa} avisar={avisar} pedido={pedidoDeComentario} contar={setAbertos} contarSugestoes={setSugestoes} guardarAncoras={!envio} semMargem={visao === 'colunas' || aoLado} />}
             {editor && <EscritaNaFolha editor={editor} escreve={escreve} palpites={!envio} ponte={ponte} arteAberta={arteAberta} abrirArte={setArteAberta} comentarOTexto={comentarOTexto} />}
           </div>
+          {/* #460: na vista Folha, a Decupagem depois do texto, nas páginas */}
+          {naFolha && editor && <DecupagemNoFimDaFolha editor={editor} versao={decupagem} />}
         </article>
         <LadoDaEscrita
           id={inicial.id}
@@ -695,7 +697,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
           edicao={!!envio}
           avisar={avisar}
           claquete={claquete}
-          aoLado={aoLado ? { lida: decupagem, porAqui: escreve } : undefined}
+          aoLado={aoLado ? { lida: decupagem, arrasta: escreve } : undefined}
           semClaquete={claqueteNoTopo}
         />
       </main>

@@ -36,10 +36,11 @@ async function subirEscrita(tabelas, { semAdministrador = false } = {}) {
 /**
  * No computador (de 1000 px para cima), na escrita e na tela do roteiro, a Decupagem fica ao lado da folha e a claquete e os outros cartões da lateral
  * (as artes, os envios, o andamento), atrás do botão "Claquete e cartões": espera a coluna da Decupagem e mostra os
- * cartões (se já estão à vista, nada muda).
+ * cartões (se já estão à vista, nada muda). Na tela do roteiro sem TC no texto, não há coluna: os cartões já estão à vista.
  */
 async function mostrarOsCartoes(p) {
-  await p.waitForSelector('.coluna-da-decupagem .decupagem-cartoes');
+  await p.waitForSelector('.coluna-da-decupagem .decupagem-cartoes, .area:not(.com-decupagem) > aside.lado');
+  if (!(await p.locator('.coluna-da-decupagem').count())) return;
   if (await p.locator('.coluna-da-decupagem.com-cartoes').count()) return;
   await p.click('.coluna-da-decupagem .decupagem-cartoes');
   await p.waitForSelector('.coluna-da-decupagem.com-cartoes');

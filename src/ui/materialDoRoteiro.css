@@ -37,7 +37,9 @@
 .decupagem-da-edicao .decupagem-incerta { font: 700 13px/1 var(--mono); font-style: normal; color: var(--ultra); }
 .decupagem-da-edicao td.orig:empty::before { content: '—'; color: var(--tinta3); }
 
-/* a edição (#460): abaixo de 1000 px, a lateral (o Material primeiro) vem antes da folha */
-@media (max-width: 1000px) {
-  .pagina-escrita:not(.modo-folha) .escrita > .escrita-lado[data-edicao] > * { order: -1; }
+/* a edição (#460): abaixo de 1000 px, a lateral (o Material primeiro) vem antes da folha, e a claquete, colada em cima
+   da folha, depois da lateral (como no protótipo) */
+@media (max-width: 999.98px) {
+  .pagina-escrita:not(.modo-folha) .escrita > .escrita-lado[data-edicao] > * { order: -2; }
+  .pagina-escrita:not(.modo-folha) .escrita > .escrita-lado[data-edicao] > .claquete-da-escrita { order: -1; }
 }

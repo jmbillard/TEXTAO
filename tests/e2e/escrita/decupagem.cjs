@@ -3,11 +3,14 @@
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede) e abre um roteiro fictício com
 // TCs de fala e de imagem. No computador (1440 e 1000), a folha e a lista ficam lado a lado: o divisor arrasta entre 30%
 // e 70% sem passar dos mínimos (a folha 440 px, a lista 300 px), anda pelas setas e a posição volta depois de recarregar;
-// o clique num TC leva ao trecho; o "Pôr aqui" põe o TC depois do cursor; a claquete e os cartões ficam atrás do botão;
-// os balões de comentário abrem por cima da folha. O minimapa fica à esquerda da folha a partir de 1360 px e sai entre
-// 1000 e 1359. No tablet em pé (820) e no celular (390), a lista abre na folha que sobe pelo "···". O roteiro sem TC
-// mostra o vazio; a tela do roteiro (a revisão) também põe a Decupagem ao lado. No claro e no escuro, sem unha, sem
-// ✓ verde, sem rolagem de lado e sem barra de rolagem sobre canto arredondado.
+// o clique num TC leva ao trecho; sem fonte de takes de fora do roteiro, nenhum "Pôr aqui" (todo TC já está no texto);
+// a claquete e os cartões ficam atrás do botão, e a Decupagem desce e sobe junto com a vaga deles, sem saltar; os balões
+// de comentário abrem por cima da folha. O minimapa fica à esquerda da folha a partir de 1360 px e sai entre 1000 e
+// 1359. Na vista Folha, a Decupagem no fim (nas páginas, dentro delas). No tablet em pé (820) e no celular (390), a
+// lista abre na folha que sobe pelo primeiro item do "···", sem o "trecho N de M". O roteiro sem TC mostra o vazio; a
+// tela do roteiro (a revisão) também põe a Decupagem ao lado, mas a revisão sem TC deixa a claquete e os cartões à
+// vista (#248). No claro e no escuro, sem unha, sem ✓ verde, sem rolagem de lado e sem barra de rolagem sobre canto
+// arredondado.
 //
 // Com CAPTURAS=pasta, grava as capturas (densidade 2).
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) PARTE=decupagem npm run e2e:escrita
@@ -32,6 +35,7 @@ const TABELAS = { tblRed: [{ id: 'recR1', fields: { redator: 'Marina Teles', ema
 const ID = 'decupagem-ao-lado-1';
 const VAZIO = 'decupagem-vazia-1';
 const REVISAO = 'decupagem-revisao-1';
+const REVISAO_SEM_TC = 'decupagem-revisao-sem-tc-1';
 
 const p = (tipo, texto) => ({ type: 'paragraph', attrs: { tipo, confirmado: true }, content: [{ type: 'text', text: texto }] });
 /** O roteiro fictício: a locução, as imagens com o TC e as sonoras com quem fala. */
@@ -138,6 +142,9 @@ async function noComputador(navegador, url, largura, altura, tema) {
     assert.ok(!mapa.aVista, `${sufixo}: entre 1000 e 1359, sem o minimapa`);
     assert.equal(mapa.recuo, 32, `${sufixo}: sem o minimapa, o recuo volta ao de sempre`);
   }
+  // a coluna cabe na tela antes de rolar a página: acaba acima do rodapé
+  const fimDaColuna = await pg.evaluate(() => ({ coluna: Math.round(document.querySelector('.escrita-lado').getBoundingClientRect().bottom), rodape: Math.round(document.querySelector('.rodape-da-escrita')?.getBoundingClientRect().top ?? innerHeight) }));
+  assert.ok(fimDaColuna.coluna <= fimDaColuna.rodape, `${sufixo}: a coluna acaba acima do rodapé, sem rolar (${JSON.stringify(fimDaColuna)})`);
   const l0 = await larguras(pg);
   assert.ok(l0.ladoDireita <= largura, `${sufixo}: a lista dentro da tela (${l0.ladoDireita})`);
   assert.ok(l0.folha >= 440 && l0.lista >= 300, `${sufixo}: os mínimos de partida (${JSON.stringify(l0)})`);
@@ -183,23 +190,14 @@ async function noComputador(navegador, url, largura, altura, tema) {
   const alvo = await pg.locator('.texto-escrita > p', { hasText: 'Público cantando' }).boundingBox();
   assert.ok(alvo.y > 0 && alvo.y + alvo.height < altura, `${sufixo}: o trecho à vista depois do clique`);
 
-  // o "Pôr aqui": o TC num trecho novo, depois do trecho do cursor
-  const trechos = await pg.locator('.texto-escrita > p').count();
-  await selecionar(pg, 'OITO CHURRASQUEIROS');
+  // sem fonte de takes de fora do roteiro, todo TC da lista já está no texto: nenhum "Pôr aqui", nem no hover
   await pg.locator('.decupagem-ao-lado .decupagem-tc[data-tc="00:07:12:00"]').hover();
-  await pg.locator('.decupagem-ao-lado .decupagem-tc[data-tc="00:07:12:00"] .decupagem-por-aqui').click();
-  await pg.waitForFunction((n) => document.querySelectorAll('.texto-escrita > p').length === n + 1, trechos);
-  const depoisDoCursor = await pg.locator('.texto-escrita > p').evaluateAll((ps) => ps.map((p) => p.textContent));
-  const i = depoisDoCursor.findIndex((t) => t.startsWith('OITO CHURRASQUEIROS'));
-  assert.equal(depoisDoCursor[i + 1], '07:12 Troféu em cima da mesa', `${sufixo}: o "Pôr aqui" põe o TC depois do trecho do cursor`);
-  await pg.waitForTimeout(400);
-  assert.match(await pg.locator('.decupagem-ao-lado .decupagem-tc[data-tc="00:07:12:00"]').innerText(), /2×/, `${sufixo}: a lista conta o TC de novo`);
-  await pg.keyboard.press('Control+KeyZ');
-  await pg.waitForFunction((n) => document.querySelectorAll('.texto-escrita > p').length === n, trechos);
+  assert.equal(await pg.locator('.decupagem-ao-lado .decupagem-por-aqui').count(), 0, `${sufixo}: nenhum "Pôr aqui" num TC que já está no roteiro`);
 
-  // o botão mostra e esconde a claquete e os cartões
-  await pg.locator('.decupagem-cartoes').click();
+  // o botão mostra e esconde a claquete e os cartões; a Decupagem desce e sobe deslizando, sem saltar
+  const abrindo = await trajetoDaDecupagem(pg, '.escrita-lado');
   await pg.waitForSelector('.escrita-lado.com-cartoes');
+  semSalto(abrindo, `${sufixo}: ao abrir os cartões`);
   await pg.waitForTimeout(400);
   assert.ok(
     await pg.locator('.escrita-lado > section:not(.decupagem-ao-lado)').evaluateAll((els) => els.some((e) => e.getBoundingClientRect().height > 0)),
@@ -208,7 +206,9 @@ async function noComputador(navegador, url, largura, altura, tema) {
   assert.equal((await pg.locator('.decupagem-cartoes').innerText()).trim(), 'Esconder a claquete e os cartões');
   await coerente(pg, `${sufixo}, com os cartões`);
   await capturar(pg, `decupagem-${sufixo}-cartoes`);
-  await pg.locator('.decupagem-cartoes').click();
+  const fechando = await trajetoDaDecupagem(pg, '.escrita-lado');
+  semSalto(fechando, `${sufixo}: ao fechar os cartões`);
+  assert.ok(Math.abs(fechando[fechando.length - 1] - abrindo[0]) <= 2, `${sufixo}: fechados, a Decupagem volta ao lugar (${abrindo[0]} e ${fechando[fechando.length - 1]})`);
 
   // o balão de comentário abre por cima da folha, dentro dela
   await selecionar(pg, 'UM SÓ TÍTULO');
@@ -224,6 +224,34 @@ async function noComputador(navegador, url, largura, altura, tema) {
   await pg.keyboard.press('Escape');
   assert.deepEqual(erros, [], `${sufixo}: sem erros na página`);
   await ctx.close();
+}
+
+/** Clica no botão dos cartões e anota o alto da Decupagem a cada quadro, até ela parar. */
+const trajetoDaDecupagem = (pg, coluna) =>
+  pg.evaluate(
+    (coluna) =>
+      new Promise((pronto) => {
+        const cartao = document.querySelector(`${coluna} .decupagem-ao-lado`);
+        const alturas = [Math.round(cartao.getBoundingClientRect().top)];
+        document.querySelector(`${coluna} .decupagem-cartoes`).click();
+        const t0 = performance.now();
+        const quadro = () => {
+          alturas.push(Math.round(cartao.getBoundingClientRect().top));
+          if (performance.now() - t0 < 700) requestAnimationFrame(quadro);
+          else pronto(alturas);
+        };
+        requestAnimationFrame(quadro);
+      }),
+    coluna,
+  );
+/** Do primeiro ao último lugar, a Decupagem passa por lugares no meio (ao menos dois quadros entre 10% e 90% do caminho);
+    o tamanho de cada passo depende do quadro, que demora mais na máquina carregada. */
+function semSalto(alturas, onde) {
+  const [de, ate] = [alturas[0], alturas[alturas.length - 1]];
+  const total = Math.abs(ate - de);
+  assert.ok(total > 40, `${onde}: a Decupagem muda de lugar (${alturas.join(' ')})`);
+  const noMeio = alturas.filter((a) => Math.abs(a - de) > total * 0.1 && Math.abs(a - de) < total * 0.9).length;
+  assert.ok(noMeio >= 2, `${onde}: a Decupagem desliza, sem saltar (${noMeio} quadros no meio do caminho: ${alturas.join(' ')})`);
 }
 
 async function selecionar(pg, trecho) {
@@ -251,10 +279,12 @@ async function pelaFolhaQueSobe(navegador, url, nome, opcoes, tema) {
   assert.equal(await pg.locator('.pagina-escrita.com-decupagem').count(), 0, `${sufixo}: nada ao lado`);
   assert.equal(await pg.locator('.divisor-da-decupagem').count(), 0, `${sufixo}: sem o divisor`);
   await pg.locator('#escrita-mais').click();
+  assert.ok(await pg.locator('.escrita-menu .menu > .menu-item').first().evaluate((e) => e.classList.contains('escrita-item-decupagem')), `${sufixo}: a Decupagem é o primeiro item do "···"`);
   await pg.locator('.escrita-item-decupagem').click();
   await pg.waitForSelector('.folha-da-decupagem .caixa-que-sobe.aberta');
   await pg.waitForTimeout(500);
   assert.equal(await pg.locator('.folha-da-decupagem .decupagem-tc').count(), TCS, `${sufixo}: a lista inteira na folha que sobe`);
+  assert.doesNotMatch(await pg.locator('.folha-da-decupagem .decupagem-tcs').innerText(), /trecho \d+ de \d+/, `${sufixo}: na folha que sobe, sem o "trecho N de M"`);
   const c = await pg.locator('.folha-da-decupagem .caixa-que-sobe-cartao').boundingBox();
   const vp = pg.viewportSize();
   assert.ok(c.x >= 0 && c.x + c.width <= vp.width && c.y >= 0 && c.y + c.height <= vp.height, `${sufixo}: a folha que sobe dentro da tela`);
@@ -306,8 +336,80 @@ async function naTelaDoRoteiro(navegador, url, largura, tema) {
   const lado = await pg.locator('.area .decupagem-ao-lado').boundingBox();
   assert.ok(texto.width >= 440 && lado.width >= 300 && texto.x + texto.width <= lado.x, `${sufixo}: o texto e a lista lado a lado (${JSON.stringify({ texto, lado })})`);
   assert.ok(lado.x + lado.width <= largura, `${sufixo}: nada vaza à direita`);
+  const coluna = await pg.locator('aside.lado').boundingBox();
+  assert.ok(coluna.y + coluna.height <= 900, `${sufixo}: a coluna cabe na tela antes de rolar (${Math.round(coluna.y + coluna.height)})`);
+  if (largura >= 1360) {
+    const abrindo = await trajetoDaDecupagem(pg, 'aside.lado');
+    semSalto(abrindo, `${sufixo}: ao abrir os cartões`);
+    await pg.waitForTimeout(300);
+    semSalto(await trajetoDaDecupagem(pg, 'aside.lado'), `${sufixo}: ao fechar os cartões`);
+  }
   await coerente(pg, sufixo);
   await capturar(pg, `decupagem-${sufixo}`);
+  assert.deepEqual(erros, [], `${sufixo}: sem erros na página`);
+  await ctx.close();
+}
+
+/** A revisão sem TC no texto: nada ao lado; a claquete e os cartões à vista, como no #248. */
+async function revisaoSemTc(navegador, url, tema) {
+  const sufixo = `roteiro-sem-tc-1440-${tema === 'light' ? 'claro' : 'escuro'}`;
+  const ctx = await navegador.newContext({ extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA }, viewport: { width: 1440, height: 900 }, colorScheme: tema, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) });
+  await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
+  const pg = await ctx.newPage();
+  const erros = [];
+  pg.on('pageerror', (e) => erros.push(String(e)));
+  await pg.goto(`${url}#/r/${REVISAO_SEM_TC}`);
+  await pg.waitForSelector('.area .folha .texto p', { timeout: 45000 });
+  await pg.locator('aside.lado .claquete').waitFor({ timeout: 15000 });
+  await pg.waitForTimeout(400);
+  assert.equal(await pg.locator('.area.com-decupagem, .coluna-da-decupagem, .decupagem-cartoes, .divisor-da-decupagem').count(), 0, `${sufixo}: sem TC, nada ao lado`);
+  assert.ok(await pg.locator('aside.lado .claquete').isVisible(), `${sufixo}: a claquete à vista`);
+  assert.ok(await pg.locator('aside.lado section[aria-label="Artes"]').isVisible(), `${sufixo}: os cartões à vista`);
+  await pg.locator('#roteiro-mais').click();
+  assert.equal(await pg.locator('.roteiro-item-decupagem').count(), 0, `${sufixo}: no computador, o "···" não tem a decupagem`);
+  await pg.keyboard.press('Escape');
+  await coerente(pg, sufixo);
+  await capturar(pg, `decupagem-${sufixo}`);
+  assert.deepEqual(erros, [], `${sufixo}: sem erros na página`);
+  await ctx.close();
+}
+
+/** Na vista Folha, a Decupagem no fim, depois do texto; nas páginas, cada pedaço dentro de uma página. */
+async function noFimDaFolha(navegador, url, tema) {
+  const sufixo = `folha-1440-${tema === 'light' ? 'claro' : 'escuro'}`;
+  const { ctx, p: pg, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 900 }, colorScheme: tema });
+  assert.equal(await pg.locator('.decupagem-da-folha').count(), 0, `${sufixo}: fora da vista Folha, sem a Decupagem no fim`);
+  await pg.locator('.escrita-ver-seletor button[data-ver="folha"]').click();
+  await pg.waitForSelector('.folha-escrita.modo-folha .decupagem-da-folha .decupagem');
+  await pg.waitForTimeout(600);
+  const fim = pg.locator('.decupagem-da-folha .decupagem').first();
+  assert.match(await fim.innerText(), /Para a edição\s*Decupagem/i, `${sufixo}: "Para a edição · Decupagem"`);
+  assert.ok((await pg.locator('.decupagem-da-folha tbody tr:not(.decupagem-grupo)').count()) >= TCS, `${sufixo}: todo TC na tabela`);
+  const [ultimo, tabela] = await Promise.all([pg.locator('.texto-escrita > p').last().boundingBox(), fim.boundingBox()]);
+  assert.ok(tabela.y >= ultimo.y + ultimo.height, `${sufixo}: depois do texto`);
+  await coerente(pg, sufixo);
+  await fim.evaluate((e) => scrollTo(0, e.getBoundingClientRect().top + scrollY - 120));
+  await capturar(pg, `decupagem-${sufixo}`);
+  await pg.locator('.sair-da-folha button.botao').click();
+  await pg.waitForSelector('.folha-escrita:not(.modo-folha)');
+  // nas páginas: cada pedaço da Decupagem dentro de uma página
+  await pg.locator('.escrita-menu .mais-acoes').click();
+  await pg.locator('.folha-no-menu').getByRole('radio', { name: 'Páginas' }).click();
+  await pg.keyboard.press('Escape');
+  await pg.locator('.escrita-ver-seletor button[data-ver="folha"]').click();
+  await pg.waitForSelector('.folha-escrita.modo-folha.em-a4 .decupagem-da-folha .decupagem');
+  await pg.waitForTimeout(1200);
+  const foraDasPaginas = await pg.evaluate(() => {
+    const paginas = [...document.querySelectorAll('.folhas-a4-fundo .folha-a4')].map((e) => e.getBoundingClientRect());
+    return [...document.querySelectorAll('.decupagem-da-folha .decupagem')]
+      .map((e) => e.getBoundingClientRect())
+      .filter((r) => !paginas.some((pg) => r.top >= pg.top - 1 && r.bottom <= pg.bottom + 1))
+      .map((r) => `${Math.round(r.top)}..${Math.round(r.bottom)}`);
+  });
+  assert.deepEqual(foraDasPaginas, [], `${sufixo}: nas páginas, a Decupagem dentro de uma página`);
+  await pg.locator('.decupagem-da-folha .decupagem').first().evaluate((e) => scrollTo(0, e.getBoundingClientRect().top + scrollY - 120));
+  await capturar(pg, `decupagem-${sufixo}-paginas`);
+  await pg.evaluate(() => localStorage.clear());
   assert.deepEqual(erros, [], `${sufixo}: sem erros na página`);
   await ctx.close();
 }
@@ -323,6 +425,8 @@ async function principal() {
   const meta = { claquete: 'CHAMADA_DESAFIO_DA_BRASA', titulo: 'Desafio da Brasa', programa: 'Programa Fictício', tipoPrograma: 'variedades', dataExibicao: agora.slice(0, 10), capitulo: null, edicao: '', praca: 'RJ', redator: 'Redator Fictício', editor: '', locutor: 'Locutor Fictício', selo: '', duracaoAlvoSeg: 30, duracaoModo: 'fechar', layout: 'padrao', status: 'rascunho' };
   const semeado = await como(LIA)(`/roteiros/${REVISAO}`, { method: 'PUT', body: JSON.stringify({ roteiro: { id: REVISAO, meta, doc: DOC, revisao: 1, criadoEm: agora, atualizadoEm: agora }, nArtes: 0 }) });
   assert.ok(semeado.ok, `o roteiro da revisão (${semeado.status})`);
+  const semTcNaRevisao = await como(LIA)(`/roteiros/${REVISAO_SEM_TC}`, { method: 'PUT', body: JSON.stringify({ roteiro: { id: REVISAO_SEM_TC, meta, doc: semTcs, revisao: 1, criadoEm: agora, atualizadoEm: agora }, nArtes: 0 }) });
+  assert.ok(semTcNaRevisao.ok, `a revisão sem TC (${semTcNaRevisao.status})`);
   const navegador = await chromium.launch();
   try {
     for (const tema of ['light', 'dark']) {
@@ -331,10 +435,12 @@ async function principal() {
       await semTc(navegador, s.url, tema);
       await naTelaDoRoteiro(navegador, s.url, 1440, tema);
       await naTelaDoRoteiro(navegador, s.url, 1000, tema);
+      await revisaoSemTc(navegador, s.url, tema);
+      await noFimDaFolha(navegador, s.url, tema);
       await pelaFolhaQueSobe(navegador, s.url, '820x1180', { viewport: { width: 820, height: 1180 }, hasTouch: true }, tema);
       await pelaFolhaQueSobe(navegador, s.url, '390', { ...devices['iPhone 13'] }, tema);
     }
-    console.log('ok: a Decupagem ao lado da folha (#460, F8): o divisor, o Pôr aqui, os cartões, o minimapa, o vazio, a tela do roteiro e a folha que sobe');
+    console.log('ok: a Decupagem ao lado da folha (#460, F8): o divisor, os cartões que deslizam, o minimapa, o vazio, a tela do roteiro (com e sem TC), o fim da Folha e a folha que sobe');
   } finally {
     await navegador.close();
     await s.descer();

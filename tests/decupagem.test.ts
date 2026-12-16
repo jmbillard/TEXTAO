@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decupagemDoTexto, tcCurto, textoDoTc, trechosComTexto, type TrechoDaFolha } from '../src/modelo/decupagem';
+import { decupagemDoTexto, tcCurto, temTcNoDoc, textoDoTc, trechosComTexto, type TrechoDaFolha } from '../src/modelo/decupagem';
 import { exportar } from '../src/modelo/exportar';
 import { palpiteDoTipo, type TipoDoTrecho } from '../src/modelo/trecho';
 
@@ -66,6 +66,18 @@ describe('a Decupagem do roteiro', () => {
   it('número no começo do trecho não é TC: a quantidade, o preço e a hora na locução', () => {
     expect(resumo(['10.000 PESSOAS NO ESTÁDIO.', '20.50 REAIS O INGRESSO', '12:30 DE SÁBADO, AO VIVO', ['3.5 milhões de pessoas', 'texto']])).toEqual([]);
     expect(resumo([['10.000 PESSOAS NO ESTÁDIO.', 'edicao'], ['20.50 REAIS O INGRESSO', 'locucao'], ['Às 21:30, depois da novela', 'texto'], ['SÁBADO 21:30', 'arte']])).toEqual([]);
+  });
+
+  it('no trecho sem tipo, o take entre colchetes com o TC abrindo entra, com o que o colchete diz (o protótipo conta)', () => {
+    expect(resumo([['DOMINGO... Descortinar lettering da porta no take [12:19 Porta de equipamento fechando.]', 'texto']])).toEqual(['12:19 | Porta de equipamento fechando.']);
+    // a hora no meio do texto, fora do colchete, continua fora; na locução e na arte, nem entre colchetes
+    expect(resumo([['Às 21:30 [ao vivo]', 'texto'], ['NO TAKE [12:19 PORTA]', 'locucao'], ['[12:19 Porta]', 'arte']])).toEqual([]);
+  });
+
+  it('o documento com TC e sem TC (a tela do roteiro decide o lado por isto)', () => {
+    const p = (tipo: string, text: string) => ({ type: 'paragraph', attrs: { tipo, confirmado: true }, content: [{ type: 'text', text }] });
+    expect(temTcNoDoc({ type: 'doc', content: [p('locucao', 'NESTE SÁBADO.'), p('edicao', '00:02 Fogo acendendo')] })).toBe(true);
+    expect(temTcNoDoc({ type: 'doc', content: [p('locucao', '10.000 PESSOAS NA ARQUIBANCADA.')] })).toBe(false);
   });
 
   it('o TC no começo da edição sem virar ficha ("01.10 Abertura") entra; seguido de dígito, não', () => {
