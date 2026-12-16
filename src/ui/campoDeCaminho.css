@@ -11,6 +11,11 @@
   display: flex; align-items: center; white-space: pre; color: transparent;
 }
 .campo-caminho-espelho > span { display: inline-block; white-space: pre; }
+/* em linhas (`emLinhas`): o caminho inteiro à vista. O campo e o espelho quebram no mesmo ponto (até no meio do nome,
+   se preciso), e a altura é a do texto */
+.campo-caminho.em-linhas .campo-caminho-entrada { display: block; height: auto; min-height: 40px; padding-block: 9px; line-height: 1.5; resize: none; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
+.campo-caminho.em-linhas .campo-caminho-espelho { align-items: flex-start; padding-block: 9px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.campo-caminho.em-linhas .campo-caminho-espelho > span { display: block; min-width: 0; white-space: pre-wrap; }
 .pilula-token {
   border-radius: 5px; background: color-mix(in srgb, var(--ultra) 16%, transparent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--ultra) 16%, transparent);

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import { partesDoPadrao, type ContextoDosTokens } from '../modelo/tokensDoCaminho';
 import { aplicarSugestao, sugestoesDoCaminho, type SugestoesDoCaminho } from '../modelo/sugestoesDoCaminho';
 import './campoDeCaminho.css';
@@ -7,7 +7,15 @@ import './campoDeCaminho.css';
    se digita (um espelho do texto, sem mudar o campo), e o autocompletar abre embaixo: depois de \ ou /, as próximas
    pastas que o PROMeiro já conhece; depois de {, os tokens com o valor de exemplo da atração aberta. A lista é a do
    MenuLigar (a mesma aparência), pelas setas, pelo Enter e pelo Tab; o Esc fecha só a lista. O PROMeiro não lê o
-   servidor de arquivos: as sugestões vêm das referências. */
+   servidor de arquivos: as sugestões vêm das referências.
+   Com `emLinhas`, o caminho fica inteiro à vista: o campo quebra a linha como o texto que ele edita e cresce com o
+   que se digita (as Pendências, onde o caminho se lê em várias linhas). O Enter continua gravando, nunca quebra. */
+
+/** O campo em linhas tem a altura do texto: nem barra de rolagem, nem linha cortada. */
+function ajustarAltura(e: HTMLElement) {
+  e.style.height = 'auto';
+  e.style.height = `${e.scrollHeight + e.offsetHeight - e.clientHeight}px`;
+}
 
 export function CampoDeCaminho({
   valor,
@@ -17,6 +25,7 @@ export function CampoDeCaminho({
   contexto,
   rotulo,
   className = '',
+  emLinhas = false,
 }: {
   valor: string;
   mudar: (v: string) => void;
@@ -26,8 +35,10 @@ export function CampoDeCaminho({
   contexto?: ContextoDosTokens;
   rotulo: string;
   className?: string;
+  /** o caminho inteiro à vista, em várias linhas, no lugar da linha única que rola para o lado */
+  emLinhas?: boolean;
 }) {
-  const entrada = useRef<HTMLInputElement>(null);
+  const entrada = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const espelho = useRef<HTMLSpanElement>(null);
   const [sugestoes, setSugestoes] = useState<SugestoesDoCaminho | null>(null);
   const [marcada, setMarcada] = useState(0);
@@ -42,7 +53,21 @@ export function CampoDeCaminho({
       cursorDepois.current = null;
     }
     if (espelho.current) espelho.current.style.transform = `translateX(${-e.scrollLeft}px)`;
+    if (emLinhas) ajustarAltura(e);
   });
+  // a largura que muda (a tela que gira, o painel que abre) muda a quebra: a altura acompanha
+  useLayoutEffect(() => {
+    const e = entrada.current;
+    if (!emLinhas || !e) return;
+    let largura = e.offsetWidth;
+    const o = new ResizeObserver(() => {
+      if (e.offsetWidth === largura) return;
+      largura = e.offsetWidth;
+      ajustarAltura(e);
+    });
+    o.observe(e);
+    return () => o.disconnect();
+  }, [emLinhas]);
   const rolou = () => {
     if (espelho.current && entrada.current) espelho.current.style.transform = `translateX(${-entrada.current.scrollLeft}px)`;
   };
@@ -65,41 +90,47 @@ export function CampoDeCaminho({
 
   const lista = sugestoes?.opcoes ?? [];
   const idDaLista = `caminho-${rotulo.replace(/\W+/g, '-')}`;
+  const daEntrada = {
+    ref: (e: HTMLInputElement | HTMLTextAreaElement | null) => {
+      entrada.current = e;
+    },
+    className: 'entrada-cad campo-caminho-entrada',
+    value: valor,
+    'aria-label': rotulo,
+    role: 'combobox',
+    'aria-expanded': !!lista.length,
+    'aria-controls': idDaLista,
+    'aria-autocomplete': 'list' as const,
+    'aria-activedescendant': lista.length ? `${idDaLista}-${marcada}` : undefined,
+    spellCheck: false,
+    autoComplete: 'off',
+    onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      mudar(e.target.value);
+      sugerir(e.target.value, e.target.selectionStart ?? e.target.value.length);
+    },
+    onScroll: rolou,
+    onSelect: rolou,
+    onBlur: () => {
+      setSugestoes(null);
+      gravar?.();
+    },
+    onKeyDown: (e: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      if (lista.length) {
+        if (e.key === 'ArrowDown') return (e.preventDefault(), setMarcada((m) => (m + 1) % lista.length));
+        if (e.key === 'ArrowUp') return (e.preventDefault(), setMarcada((m) => (m - 1 + lista.length) % lista.length));
+        if (e.key === 'Enter' || e.key === 'Tab') return (e.preventDefault(), escolher(marcada));
+        // o Esc fecha só a lista (o card aberto continua)
+        if (e.key === 'Escape') return (e.preventDefault(), e.stopPropagation(), setSugestoes(null));
+      }
+      if (e.key !== 'Enter') return;
+      // em linhas, o Enter grava como na linha única: não entra quebra no caminho
+      if (emLinhas) e.preventDefault();
+      e.currentTarget.blur();
+    },
+  };
   return (
-    <span className={`campo-caminho ${className}`.trim()}>
-      <input
-        ref={entrada}
-        className="entrada-cad campo-caminho-entrada"
-        value={valor}
-        aria-label={rotulo}
-        role="combobox"
-        aria-expanded={!!lista.length}
-        aria-controls={idDaLista}
-        aria-autocomplete="list"
-        aria-activedescendant={lista.length ? `${idDaLista}-${marcada}` : undefined}
-        spellCheck={false}
-        autoComplete="off"
-        onChange={(e) => {
-          mudar(e.target.value);
-          sugerir(e.target.value, e.target.selectionStart ?? e.target.value.length);
-        }}
-        onScroll={rolou}
-        onSelect={rolou}
-        onBlur={() => {
-          setSugestoes(null);
-          gravar?.();
-        }}
-        onKeyDown={(e) => {
-          if (lista.length) {
-            if (e.key === 'ArrowDown') return (e.preventDefault(), setMarcada((m) => (m + 1) % lista.length));
-            if (e.key === 'ArrowUp') return (e.preventDefault(), setMarcada((m) => (m - 1 + lista.length) % lista.length));
-            if (e.key === 'Enter' || e.key === 'Tab') return (e.preventDefault(), escolher(marcada));
-            // o Esc fecha só a lista (o card aberto continua)
-            if (e.key === 'Escape') return (e.preventDefault(), e.stopPropagation(), setSugestoes(null));
-          }
-          if (e.key === 'Enter') e.currentTarget.blur();
-        }}
-      />
+    <span className={`campo-caminho${emLinhas ? ' em-linhas' : ''} ${className}`.trim()}>
+      {emLinhas ? <textarea rows={1} {...daEntrada} /> : <input {...daEntrada} />}
       <span className="campo-caminho-espelho" aria-hidden="true">
         <span ref={espelho}>
           {partesDoPadrao(valor).map((p, i) =>
