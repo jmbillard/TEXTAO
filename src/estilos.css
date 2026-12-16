@@ -2678,6 +2678,30 @@ html.com-cursor-meu { min-height: 100%; }
 /* #441: o item à vista que não se usa agora (o "Fora do Trello" do menu do card) */
 .menu-de-contexto .menu-item:disabled { color: var(--tinta3); background: none; cursor: default; }
 .menu-de-contexto .menu-item:disabled svg { color: var(--tinta3); }
+/* #460: a mesma caixa para o menu do clique direito e o do "/": a parte que rola fica dentro do raio, entre o topo (a
+   busca) e o pé (a dica); os títulos dos grupos, o ícone no ladrilho (tingido na cor do tipo) e o atalho na ponta */
+.menu.menu-de-contexto { display: flex; flex-direction: column; box-sizing: border-box; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); }
+.menu.menu-de-contexto.no-lugar { position: absolute; }
+.menu-rola { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-radius: 8px; scrollbar-width: thin; }
+.menu-titulo { padding: 8px 10px 3px; font: 600 12px var(--sans); color: var(--tinta3); overflow-wrap: anywhere; }
+.menu-de-contexto .menu-texto { min-width: 0; overflow-wrap: anywhere; }
+.menu-de-contexto .menu-item .menu-atalho { flex: none; padding: 0; background: none; border: 0; font: 500 12px var(--sans); color: var(--tinta3); white-space: nowrap; }
+.menu-de-contexto .menu-item code.menu-atalho { font-family: var(--mono); font-size: 11.5px; }
+.menu-de-contexto .menu-item .menu-atalho svg { color: var(--tinta3); }
+.menu-ico { flex: none; width: 24px; height: 24px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; color: var(--tinta2); }
+.menu-de-contexto .menu-ico svg { color: inherit; }
+.menu-ico.cor { color: var(--c, var(--tinta2)); background: color-mix(in srgb, var(--c, var(--tinta2)) 12%, transparent); }
+.menu-de-contexto .menu-item:is(.ativo, :hover, :focus-visible) .menu-ico.cor { background: color-mix(in srgb, var(--c, var(--tinta)) 20%, transparent); }
+.menu-de-contexto .menu-item:disabled .menu-ico { opacity: 0.55; }
+/* a opção marcada entre alternativas com ladrilho (o tipo do trecho): o fundo tingido da cor dela, o nome em peso; no
+   palpite, o fundo mais claro e o "?" depois do nome */
+.menu-de-contexto.com-ladrilho .menu-item.marcado { background: color-mix(in srgb, var(--c, var(--tinta2)) 13%, transparent); font-weight: 600; }
+.menu-de-contexto.com-ladrilho .menu-item.marcado.palpite { background: color-mix(in srgb, var(--c, var(--tinta2)) 6%, transparent); }
+.menu-de-contexto .menu-item.palpite i { font-style: normal; font-weight: 700; color: var(--c, var(--tinta3)); }
+.menu-explica { margin: 4px 10px 6px; min-height: 2.7em; font: 400 12px/1.35 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; animation: trocar-explica var(--rapido) var(--suave); }
+@keyframes trocar-explica { from { opacity: 0.35; } }
+.menu-explica strong { color: var(--tinta); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .menu-explica { animation: none; } }
 /* a fila vazia entra devagar, sem a tela pular */
 @keyframes entrar-suave { from { opacity: 0; transform: translateY(6px); } }
 .entra-suave { animation: entrar-suave 0.35s var(--suave) both; }

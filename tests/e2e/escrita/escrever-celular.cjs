@@ -8,8 +8,9 @@
 // mostra as três saídas, com o "de um arquivo ou do texto colado" (#460). A margem dos tipos sai e a barra do polegar
 // fica no pé, acima do teclado. Ela escreve: o tipo adivinhado acende na barra com "?", e o toque confirma e troca, sem
 // tirar o foco do texto (o teclado fica aberto). O botão "/" abre o menu dos comandos para cima da barra, e o toque
-// escolhe. A Arte (o Ctrl+U) faz do trecho uma arte, que entra na lista. Com um trecho selecionado, o Comentar toma o
-// lugar dos tipos e abre a folha de baixo, acima do teclado. As colunas viram linhas empilhadas, vídeo em cima e áudio
+// escolhe. A Arte (o Ctrl+U) faz do trecho uma arte, que entra na lista. Com um trecho selecionado, a barra vira a barra
+// da seleção (#460): os tipos do trecho, a Arte, o comentar (a folha de baixo, acima do teclado) e o "mais" (o menu da
+// folha, acima da barra). As colunas viram linhas empilhadas, vídeo em cima e áudio
 // embaixo. O Enviar, ao lado, abre o painel do #194 em tela cheia. Os alvos de toque têm 44 px, a página nunca rola para
 // o lado, sem "unha" e sem ✓ verde.
 //
@@ -214,12 +215,23 @@ async function aMarinaEscreve(navegador, s, como, { aparelho, tema, sufixo, vide
   await salvou(p);
   await semRolagemDeLado(p, `escrevendo (${sufixo})`);
 
-  // com um trecho selecionado, o Comentar toma o lugar dos tipos e abre a folha de baixo, acima do teclado
+  // com um trecho selecionado, a barra da seleção (#460): os tipos do trecho, a Arte, o comentar e o "mais" (o menu da
+  // folha, o mesmo do clique direito); o comentar abre a folha de baixo, acima do teclado
   await selecionar(p, 'BRASA DECIDE');
-  await p.waitForSelector('.barra-do-polegar .polegar-comentar');
-  assert.equal(await p.locator('.polegar-tipos').count(), 0);
+  await p.waitForSelector('.barra-da-selecao .polegar-comentar-icone');
+  assert.equal(await p.locator('.barra-da-selecao .polegar-tipo').count(), 10, 'os tipos valem para a seleção');
+  assert.equal(await p.locator('.barra-da-selecao :is(.polegar-barra, .polegar-enviar)').count(), 0, 'sem o "/" nem o Enviar');
+  assert.equal(await p.locator('.barra-da-selecao .polegar-tipo[aria-pressed="true"]').getAttribute('data-tipo'), 'locucao');
   await capturar(p, `04-selecao-${sufixo}`);
-  await p.tap('.polegar-comentar');
+  await p.tap('.barra-da-selecao .polegar-mais');
+  await p.waitForSelector('.menu-da-folha [role="menuitemradio"][aria-checked="true"][data-escolha-tipo="locucao"]');
+  await p.waitForTimeout(300);
+  const [menuDaFolha, barraDaSelecao] = [await p.locator('.menu-da-folha').boundingBox(), await p.locator('.barra-da-selecao').boundingBox()];
+  assert.ok(menuDaFolha.y >= 0 && menuDaFolha.y + menuDaFolha.height <= barraDaSelecao.y + 1, 'o menu abre acima da barra');
+  await capturar(p, `04-menu-da-folha-${sufixo}`);
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('.menu-da-folha', { state: 'detached' });
+  await p.tap('.barra-da-selecao .polegar-comentar-icone');
   await p.waitForSelector('.balao-comentario.escrevendo textarea');
   assert.equal(await p.locator('.balao-comentario.escrevendo .balao-trecho').innerText(), '“BRASA DECIDE”');
   await p.waitForTimeout(400);
@@ -262,7 +274,9 @@ async function aMarinaEscreve(navegador, s, como, { aparelho, tema, sufixo, vide
   await p.waitForSelector('.texto-escrita[data-visao="texto"]');
 
   // #425: antes de aprovado, o botão da barra é o Mandar para aprovar; a Marina manda e a Lia aprova. #426: aprovado, o
-  // roteiro vai sozinho para a fila, e a barra fica sem o botão (nem o Mandar, nem o Enviar)
+  // roteiro vai sozinho para a fila, e a barra fica sem o botão (nem o Mandar, nem o Enviar). O botão fica na barra do
+  // cursor: o toque no texto desfaz a seleção (#460)
+  await p.tap('.texto-escrita > p:last-child');
   await p.waitForSelector('.polegar-enviar[aria-label="Mandar para aprovar"]');
   // #433: o título e a praça são obrigatórios para mandar: sem eles, o botão do polegar diz o motivo e não manda
   await p.tap('.polegar-enviar');

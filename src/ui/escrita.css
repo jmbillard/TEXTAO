@@ -156,13 +156,13 @@ button.convite-da-folha-saida { color: var(--tinta); }
 }
 
 /* a cor de cada tipo: o rótulo da margem, o selo dos menus e o texto do trecho */
-:where(.folha-escrita, .menu-do-tipo, .menu-da-barra, .barra-do-polegar) [data-tipo] { --c: var(--tinta3); }
-:where(.folha-escrita, .menu-do-tipo, .menu-da-barra, .barra-do-polegar) :is([data-tipo='locucao'], [data-tipo='sonora'], [data-tipo='locacao']) { --c: var(--tinta2); }
-:where(.folha-escrita, .menu-do-tipo, .menu-da-barra, .barra-do-polegar) [data-tipo='arte'] { --c: var(--ultra); }
-:where(.folha-escrita, .menu-do-tipo, .menu-da-barra, .barra-do-polegar) [data-tipo='edicao'] { --c: var(--edicao); }
-:where(.folha-escrita, .menu-do-tipo, .menu-da-barra, .barra-do-polegar) [data-tipo='trilha'] { --c: var(--sonoplastia); }
-:where(.folha-escrita, .menu-do-tipo, .menu-da-barra, .barra-do-polegar) [data-tipo='locutor'] { --c: var(--locutor); }
-:where(.folha-escrita, .menu-do-tipo, .menu-da-barra, .barra-do-polegar) [data-tipo='producao'] { --c: var(--producao); }
+:where(.folha-escrita, .menu-do-tipo, .menu-da-barra, .menu-da-folha, .barra-do-polegar) [data-tipo] { --c: var(--tinta3); }
+:where(.folha-escrita, .menu-do-tipo, .menu-da-barra, .menu-da-folha, .barra-do-polegar) :is([data-tipo='locucao'], [data-tipo='sonora'], [data-tipo='locacao']) { --c: var(--tinta2); }
+:where(.folha-escrita, .menu-do-tipo, .menu-da-barra, .menu-da-folha, .barra-do-polegar) [data-tipo='arte'] { --c: var(--ultra); }
+:where(.folha-escrita, .menu-do-tipo, .menu-da-barra, .menu-da-folha, .barra-do-polegar) [data-tipo='edicao'] { --c: var(--edicao); }
+:where(.folha-escrita, .menu-do-tipo, .menu-da-barra, .menu-da-folha, .barra-do-polegar) [data-tipo='trilha'] { --c: var(--sonoplastia); }
+:where(.folha-escrita, .menu-do-tipo, .menu-da-barra, .menu-da-folha, .barra-do-polegar) [data-tipo='locutor'] { --c: var(--locutor); }
+:where(.folha-escrita, .menu-do-tipo, .menu-da-barra, .menu-da-folha, .barra-do-polegar) [data-tipo='producao'] { --c: var(--producao); }
 
 /* a margem dos tipos: o rótulo de cada trecho, alinhado à primeira linha dele; o palpite leva o "?" e o contorno fino */
 .folha-escrita-corpo { position: relative; }
@@ -233,9 +233,21 @@ button.convite-da-folha-saida { color: var(--tinta); }
 .texto-escrita .ficha-do-texto-pasta { display: none; }
 @keyframes surgir-ficha-escrita { from { background-color: transparent; } }
 
-/* os menus da escrita: o do "/" e o do tipo (o .menu de sempre, com a cabeça e o selo na cor do tipo) */
-.menu-da-barra, .menu-do-tipo { min-width: 300px; max-height: 380px; overflow-y: auto; z-index: 45; }
-.menu-do-tipo { min-width: 240px; max-height: none; }
+/* os menus da escrita: o do tipo e o "Recado para…" (o .menu de sempre, com a cabeça e o selo na cor do tipo) */
+.menu-do-tipo { min-width: 240px; z-index: 45; }
+/* #460: o menu do "/" e o da folha (o clique direito) são o MenuDeContexto com o ladrilho: a mesma caixa e a mesma
+   linha. O do "/" tem a busca no topo e a dica no pé, fora da parte que rola, e o "/id" na ponta só do item ativo */
+.menu.menu-da-barra { width: 320px; min-width: 0; max-width: calc(100vw - 24px); max-height: 400px; z-index: 45; }
+.menu.menu-da-folha { width: 300px; min-width: 0; }
+.menu.menu-da-barra.acima { translate: 0 -100%; transform-origin: bottom left; }
+.menu-da-barra .menu-item code.menu-atalho { opacity: 0; transition: opacity var(--rapido) var(--suave); }
+.menu-da-barra .menu-item:is(.ativo, :hover) code.menu-atalho { opacity: 1; }
+.menu-busca { flex: none; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 10px; margin-bottom: 2px; border-bottom: 1px solid var(--regua); color: var(--tinta3); }
+.menu-busca b { flex: 1; min-width: 0; font: 500 14px var(--mono); color: var(--tinta); overflow-wrap: anywhere; }
+.menu-busca small { font-size: 12px; white-space: nowrap; }
+.menu-pe { flex: none; display: flex; gap: 10px; align-items: baseline; padding: 8px 10px 4px; margin-top: 2px; border-top: 1px solid var(--regua); font-size: 12.5px; color: var(--tinta2); }
+.menu-pe span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.menu-pe kbd { padding: 0; border: 0; background: none; box-shadow: none; font: 500 11px var(--sans); color: var(--tinta3); white-space: nowrap; }
 .menu-cab-escrita { display: flex; justify-content: space-between; gap: 8px; padding: 4px 10px 6px; font: 600 10.5px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
 .menu-cab-escrita code { font: 600 12px var(--mono); letter-spacing: 0; text-transform: none; color: var(--ultra); }
 .menu-da-barra .selo, .menu-do-tipo .selo { color: var(--c, var(--tinta2)); background: color-mix(in srgb, var(--c, var(--tinta2)) 12%, transparent); }
@@ -286,7 +298,8 @@ button.convite-da-folha-saida { color: var(--tinta); }
   .escrita-lado { padding: 0 12px; }
   /* a lateral desmanchada (display: contents): os cartões dela ficam com as bordas dos outros, a 12 px da tela */
   .pagina-escrita:not(.modo-folha) .escrita > .escrita-lado:has(> .claquete-da-escrita) > * { width: auto; margin-inline: 12px; }
-  .menu-da-barra, .menu-do-tipo { min-width: 0; width: min(320px, calc(100vw - 24px)); }
+  .menu-do-tipo { min-width: 0; width: min(320px, calc(100vw - 24px)); }
+  .menu.menu-da-barra { width: min(360px, calc(100vw - 24px)); }
 }
 
 /* ================= ver: Texto | Colunas | Folha e o .docx (#193, #231) ================= */
@@ -475,13 +488,19 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
 .polegar-arte[aria-pressed='true'] { background: var(--ultra-suave); }
 .polegar-enviar { display: inline-flex; align-items: center; gap: 6px; min-width: 48px; height: 44px; padding: 0 14px 0 12px; border-radius: 10px; font-size: 14px; white-space: nowrap; }
 
-/* com um trecho selecionado, o Comentar no lugar dos tipos; quem só lê tem só ele */
+/* #460: com um trecho selecionado, a barra da seleção: os tipos dos trechos selecionados, a Arte, o comentar e o "mais"
+   (as ações entram de novo, sem a barra saltar) */
+.barra-do-polegar .polegar-acoes { animation: entrar-suave var(--rapido) var(--suave) both; }
+.polegar-comentar-icone, .polegar-mais { display: inline-grid; place-items: center; padding: 0 10px; }
+.polegar-mais span { font: 700 16px/1 var(--sans); letter-spacing: 0.04em; }
+
+/* quem só lê tem só o Comentar */
 .polegar-comentar { flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; border-radius: 10px; font-size: 14px; animation: entrar-suave 0.25s var(--suave) both; }
 .barra-do-polegar.so-comentar .polegar-comentar { flex: none; padding: 0 18px; }
 .polegar-dica { flex: 1; min-width: 0; padding-left: 8px; font-size: 13px; color: var(--tinta3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 @media (prefers-reduced-motion: reduce) {
-  .barra-do-polegar, .polegar-comentar { animation: none; }
+  .barra-do-polegar, .polegar-comentar, .barra-do-polegar .polegar-acoes { animation: none; }
   .barra-do-polegar, .polegar-tipo, .polegar-acao { transition: none; }
   .folha-escrita .texto-escrita[data-visao='colunas'] > p::after { animation: none; }
 }
@@ -492,9 +511,10 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
   .pagina-escrita.com-polegar .escrita { padding-bottom: 150px; }
   .pagina-escrita.com-polegar .escrita-barra .escrita-enviar { display: none; }
   /* o menu do "/" abre para cima quando embaixo vem a barra, e cabe na parte da tela que o teclado deixa */
-  .menu-da-barra { max-height: min(380px, calc(var(--altura-visivel, 100vh) * 0.45)); }
-  .menu-da-barra.acima { translate: 0 -100%; }
-  .menu-da-barra .menu-item { min-height: 44px; }
+  .menu.menu-da-barra { max-height: min(380px, calc(var(--altura-visivel, 100vh) * 0.45)); }
+  .menu-da-barra .menu-item, .menu-da-folha .menu-item { min-height: 44px; }
+  /* no toque, o menu da folha sem os atalhos do teclado */
+  .menu-da-folha .menu-atalho { display: none; }
   /* os alvos de toque de 44 px no topo da folha */
   .escrita-barra :is(.escrita-voltar, .escrita-comentar, .visibilidade, .escrita-visivel) { min-height: 44px; }
   .escrita-barra .visibilidade { min-width: 44px; justify-content: center; }

@@ -113,3 +113,5 @@
 .vitrine-palco .coluna-topo { width: 100%; max-width: 220px; }
 /* a barra tem a largura fixa da tela; na vitrine, menor, para caber na variação */
 .vitrine-barra-da-fileira .barra-da-fileira { position: static; transform: none; zoom: 0.72; }
+/* #460: os dois menus da folha lado a lado, no lugar (sem o portal) */
+.vitrine-menus-da-folha { position: relative; min-height: 720px; width: 100%; }
