@@ -148,7 +148,7 @@ describe('a Decupagem do roteiro', () => {
     expect(lidos.some((t) => t.quem === 'Débora')).toBe(false);
   });
 
-  // o "Pôr aqui" e o arrasto escrevem o TC como no roteiro: lido de novo, é o mesmo TC
+  // o arrasto escreve o TC como no roteiro: lido de novo, é o mesmo TC
   it('o texto do TC, lido de novo, dá o mesmo TC, com quem fala, a origem e a saída', () => {
     const casos: [string, TipoDoTrecho][] = [
       ['03:00 Clara Dias: Nosso banco de dados', 'sonora'],

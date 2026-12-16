@@ -8,6 +8,7 @@ import type { Meta } from '../modelo/tipos';
 import { textoCorrido } from '../modelo/resumoDoMandar';
 import { Icone, type NomeIcone } from './icones';
 import { ListaDoMenuLigar } from './pecasDosCadastros';
+import { peDaTela } from './tecladoNaTela';
 import './escrita.css';
 
 /* O título da folha é a claquete (#460): a lista do autocompletar embaixo do título, na ordem da claquete (atração →
@@ -171,9 +172,9 @@ export function ListaDaClaquete({ campo, lista, marcada, etapa, titulo, marcar, 
       const t = campo.current;
       if (!t) return;
       const r = t.getBoundingClientRect();
-      // como no protótipo: o pé é o da janela ou o do rodapé (e o da barra do polegar); sem lugar embaixo, abre em cima
-      const pe = Math.min(innerHeight, ...[...document.querySelectorAll<HTMLElement>('.rodape-da-escrita, .barra-do-polegar')].map((e) => e.getBoundingClientRect().top).filter((y) => y > r.bottom));
-      const baixo = pe - r.bottom - 12;
+      // como no protótipo: o pé é o da janela ou o do rodapé (e o da barra do polegar); sem lugar embaixo, abre em cima.
+      // No celular, o pé é o do que se vê (o teclado encolhe o visualViewport, não a janela).
+      const baixo = peDaTela(r.bottom) - r.bottom - 12;
       const cima = r.top - 12;
       const emCima = baixo < 220 && cima > baixo;
       setLugar({ left: r.left + scrollX, top: emCima ? r.top + scrollY - 4 : r.bottom + scrollY + 4, width: Math.min(r.width, 440), emCima, alto: Math.max(120, Math.min(330, (emCima ? cima : baixo) - 20)) });

@@ -2,13 +2,14 @@ import { Extension } from '@tiptap/core';
 import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { Node as PMNode } from '@tiptap/pm/model';
+import { textoDoTrechoParaAprovar } from '../modelo/aprovacao';
 import { mudancasNoTexto } from '../modelo/mudancasNoTexto';
 
 /* As mudanças desde a leitura do aprovador (#460, decisão 4), marcadas no próprio texto: a palavra que entrou no fundo
    tingido, a que saiu riscada no lugar dela, o trecho novo inteiro tingido e o trecho que saiu riscado entre os
    vizinhos. Cada marca leva o número da mudança (`data-mudanca`), que as setas da faixa usam. Só decoração: nada entra
    no texto nem na sala. A regra das diferenças é a de `modelo/mudancasNoTexto.ts`; os trechos de agora saem do
-   documento do mesmo jeito que o servidor guarda o lido (`textoParaAprovar`: espaços juntados, vazios fora). */
+   documento pela regra com que o servidor guarda o lido (`textoDoTrechoParaAprovar`: espaços juntados, vazios fora). */
 
 type Estado = { lidos: readonly string[] | null; decos: DecorationSet; total: number };
 
@@ -24,24 +25,19 @@ function trechosDoDoc(doc: PMNode): TrechoDoDoc[] {
     no.descendants((filho, p) => {
       if (filho.isText) for (let i = 0; i < filho.text!.length; i++) letras.push({ c: filho.text![i], pos: pos + 1 + p + i });
     });
-    let texto = '';
+    const texto = textoDoTrechoParaAprovar(letras.map((l) => l.c).join(''));
+    if (!texto) return;
+    // cada letra do texto guardado volta à posição dela; o espaço juntado fica no lugar do primeiro da sequência
     const lugar: number[] = [];
-    // o espaço (ou a sequência deles) vira um só, no lugar do primeiro
-    let espaco: number | null = null;
-    for (const l of letras) {
-      if (/\s/.test(l.c)) {
-        if (texto && espaco === null) espaco = l.pos;
-        continue;
-      }
-      if (espaco !== null) {
-        texto += ' ';
-        lugar.push(espaco);
-        espaco = null;
-      }
-      texto += l.c;
-      lugar.push(l.pos);
+    let i = 0;
+    for (let k = 0; k < texto.length; k++) {
+      const espaco = texto[k] === ' ';
+      while (espaco ? !/\s/.test(letras[i].c) : letras[i].c !== texto[k]) i++;
+      lugar.push(letras[i].pos);
+      i++;
+      if (espaco) while (i < letras.length && /\s/.test(letras[i].c)) i++;
     }
-    if (texto) lista.push({ pos, fim: pos + no.nodeSize, texto, lugar });
+    lista.push({ pos, fim: pos + no.nodeSize, texto, lugar });
   });
   return lista;
 }

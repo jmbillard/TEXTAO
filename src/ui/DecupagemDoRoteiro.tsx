@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/react';
+import type { Node as NoPM } from '@tiptap/pm/model';
 import { blocosDaDecupagem } from '../modelo/blocosDaDecupagem';
 import { medidasDoA4 } from '../modelo/folhaDoRoteiro';
 import { decupagemDoTexto, tcCurto, textoDoTc, trechosComTexto, type TcDaDecupagem, type TrechoDaFolha } from '../modelo/decupagem';
@@ -10,7 +11,9 @@ import { tipoDoTrecho } from '../modelo/trecho';
 import { CartaoQueRecolhe } from './ArtesQueRecolhem';
 import { CaixaQueSobe } from './CaixaQueSobe';
 import { BotaoDeCopiar } from './CaminhosDaArte';
+import { useGuardadoNoNavegador } from './guardadoNoNavegador';
 import { Icone } from './icones';
+import { irAoTrecho, trechosComPosicao } from './irAoTrecho';
 import { BolinhaDeEstado } from './pecas';
 import { plural, semMovimento } from './util';
 import { SUAVE } from './cena';
@@ -21,36 +24,8 @@ import './decupagemAoLado.css';
    direita): o bloco, a entrada e a saída (cada uma com o copiar) e a observação; o clique no bloco leva à linha dele na
    folha. Sem nenhum, nada aparece. */
 
-/** Leva a folha até a linha (a posição no texto) e a realça por um instante (também o Material da edição). O realce é uma marca por cima da linha,
-    dentro da folha, e não uma classe na linha: no texto que se edita, o ProseMirror redesenha a linha e a tiraria. */
-export function irALinha(editor: Editor, onde: number) {
-  const el = editor.view.nodeDOM(onde);
-  if (!(el instanceof HTMLElement)) return;
-  el.scrollIntoView({ block: 'center', behavior: semMovimento() ? 'auto' : 'smooth' });
-  // a folha da revisão ou o corpo da folha de escrita (fora do texto que se edita)
-  const folha = el.closest<HTMLElement>('.folha, .folha-escrita-corpo') ?? el.parentElement;
-  if (!folha) return;
-  folha.querySelector(':scope > .linha-realcada')?.remove();
-  const r = el.getBoundingClientRect();
-  const f = folha.getBoundingClientRect();
-  const marca = document.createElement('span');
-  marca.className = 'linha-realcada';
-  marca.setAttribute('aria-hidden', 'true');
-  Object.assign(marca.style, { top: `${r.top - f.top - 2}px`, left: `${r.left - f.left - 4}px`, width: `${r.width + 8}px`, height: `${r.height + 4}px` });
-  folha.appendChild(marca);
-  setTimeout(() => marca.remove(), 1600);
-}
-
-/** Os trechos do texto, cada um com a posição dele (a quebra de linha dentro do trecho vira "\n"). */
-function trechosDo(editor: Editor) {
-  const trechos: { texto: string; onde: number }[] = [];
-  editor.state.doc.descendants((no, pos) => {
-    if (!no.isTextblock) return true;
-    trechos.push({ texto: no.textBetween(0, no.content.size, '\n', '\n'), onde: pos });
-    return false;
-  });
-  return trechos;
-}
+/** O texto de um trecho (a quebra de linha dentro dele vira "\n"). */
+const textoDoNo = (no: NoPM) => no.textBetween(0, no.content.size, '\n', '\n');
 
 /**
  * Os blocos de decupagem do roteiro (#228) na lateral, no cartão que recolhe (a mesma peça da lista das artes): o bloco,
@@ -59,7 +34,7 @@ function trechosDo(editor: Editor) {
  */
 export function BlocosDaDecupagem({ editor, versao }: { editor: Editor | null; versao: unknown }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const blocos = useMemo(() => (editor ? blocosDaDecupagem(trechosDo(editor)) : []), [editor, versao]);
+  const blocos = useMemo(() => (editor ? blocosDaDecupagem(trechosComPosicao(editor.state.doc).map(({ no, onde }) => ({ texto: textoDoNo(no), onde }))) : []), [editor, versao]);
   const [recolhida, setRecolhida] = useState(false);
   if (!editor || !blocos.length) return null;
   return (
@@ -67,7 +42,7 @@ export function BlocosDaDecupagem({ editor, versao }: { editor: Editor | null; v
       <ol className="bdd-lista">
         {blocos.map((b, i) => (
           <li key={`${b.onde}-${i}`} className="bdd-item" style={{ '--ordem': Math.min(i, 10) } as React.CSSProperties}>
-            <button type="button" className="bdd-ir" onClick={() => irALinha(editor, b.onde)}>
+            <button type="button" className="bdd-ir" onClick={() => irAoTrecho(editor, b.onde)}>
               <b className="bdd-bloco">{b.rotulo}</b>
               {b.observacao && <span className="bdd-obs">{b.observacao}</span>}
             </button>
@@ -312,13 +287,7 @@ const AJUDA_DA_DECUPAGEM = 'Todo TC do texto, de fala e de imagem, na ordem do m
 
 /** Os trechos da folha, com o tipo (o guardado ou o palpite) e a posição de cada um. */
 function trechosDaFolha(editor: Editor): TrechoDaFolha[] {
-  const trechos: TrechoDaFolha[] = [];
-  editor.state.doc.descendants((no, pos) => {
-    if (!no.isTextblock) return true;
-    trechos.push({ texto: no.textBetween(0, no.content.size, '\n', '\n').replace(/[\u2060-\u2064]/g, ''), tipo: tipoDoTrecho(no.toJSON()).tipo, onde: pos });
-    return false;
-  });
-  return trechos;
+  return trechosComPosicao(editor.state.doc).map(({ no, onde }) => ({ texto: textoDoNo(no).replace(/[\u2060-\u2064]/g, ''), tipo: tipoDoTrecho(no.toJSON()).tipo, onde }));
 }
 
 /** A Decupagem lida do texto: os TCs e quantos trechos com texto a folha tem (o "de M" do "trecho N de M"). */
@@ -396,7 +365,7 @@ export function ListaDosTcs({ editor, lida, arrasta = false, comTrecho = false, 
                 onClick={() => {
                   depois?.();
                   if (ir) ir(t.onde);
-                  else if (editor) irALinha(editor, t.onde);
+                  else if (editor) irAoTrecho(editor, t.onde);
                 }}
               >
                 <BolinhaDeEstado estado={t.vezes > 0 ? 'ok' : 'entrada'} />
@@ -526,15 +495,11 @@ export const MINIMO_DA_FOLHA = 440;
 export const MINIMO_DA_LISTA = 300;
 const PASSO_DO_TECLADO = 0.05;
 
-const lerDivisor = () => {
-  try {
-    const v = Number(localStorage.getItem(CHAVE_DO_DIVISOR));
-    return v >= DIVISOR_MIN && v <= DIVISOR_MAX ? v : 0.5;
-  } catch {
-    return 0.5;
-  }
-};
 const naFaixa = (f: number) => Math.min(DIVISOR_MAX, Math.max(DIVISOR_MIN, f));
+const lerDivisor = (guardado: string) => {
+  const v = Number(guardado);
+  return v >= DIVISOR_MIN && v <= DIVISOR_MAX ? v : null;
+};
 /** As duas colunas na fração: os mínimos em px seguram a folha e a lista na tela estreita (o grid corta onde o mínimo manda). */
 const colunasNa = (f: number) => `minmax(${MINIMO_DA_FOLHA}px, ${Math.round(f * 1000)}fr) minmax(${MINIMO_DA_LISTA}px, ${1000 - Math.round(f * 1000)}fr)`;
 
@@ -546,7 +511,7 @@ const colunasNa = (f: number) => `minmax(${MINIMO_DA_FOLHA}px, ${Math.round(f * 
  */
 export function DivisorDaDecupagem() {
   const eu = useRef<HTMLDivElement>(null);
-  const [fracao, setFracao] = useState(lerDivisor);
+  const [fracao, guardar] = useGuardadoNoNavegador(CHAVE_DO_DIVISOR, 0.5, lerDivisor);
   const [puxando, setPuxando] = useState(false);
   const arrasto = useRef<{ esq: number; larg: number } | null>(null);
   const coluna = () => eu.current?.parentElement ?? null;
@@ -573,14 +538,6 @@ export function DivisorDaDecupagem() {
   const fracaoNo = (x: number) => {
     const a = arrasto.current;
     return a ? naFaixa((x - a.esq) / a.larg) : fracao;
-  };
-  const guardar = (f: number) => {
-    setFracao(f);
-    try {
-      localStorage.setItem(CHAVE_DO_DIVISOR, String(f));
-    } catch {
-      // sem o armazenamento do navegador, a posição vale até sair da folha
-    }
   };
   const porTecla: Record<string, () => number> = {
     ArrowLeft: () => fracao - PASSO_DO_TECLADO,

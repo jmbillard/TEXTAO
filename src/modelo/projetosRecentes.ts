@@ -12,7 +12,7 @@ import { nomeComparavel } from './ligarPeloNome.ts';
 /** Quantos dias para trás a lista olha. */
 export const DIAS_DOS_RECENTES = 7;
 /** Quantos itens a lista leva, no máximo. */
-export const MAXIMO_DOS_RECENTES = 80;
+export const MAXIMO_DOS_RECENTES = 400;
 
 /** Um registro da tabela `projetos`, só com o que a lista usa. */
 export interface RegistroRecente {

@@ -166,33 +166,39 @@ function decorar(state: EditorState, ativo: boolean): Estado {
  * começa na mesma linha (desce para baixo dele) nem do TC de cima. Sem o relógio (o cursor na ficha), fica onde estava.
  */
 export function alinharOsTcs(dom: HTMLElement) {
-  const tcs = dom.querySelectorAll<HTMLElement>(':scope > .tc-no-video');
+  const tcs = [...dom.querySelectorAll<HTMLElement>(':scope > .tc-no-video')];
   if (getComputedStyle(dom).display !== 'grid') {
     for (const w of tcs) for (const l of w.querySelectorAll<HTMLElement>(':scope > .tc-no-video-linha')) l.style.top = '';
     return;
   }
-  for (const w of tcs) {
-    const base = w.offsetParent;
-    const topo = (el: HTMLElement) => {
-      let y = 0;
-      for (let e: Element | null = el; e instanceof HTMLElement && e !== base; e = e.offsetParent) y += e.offsetTop;
-      return y;
-    };
-    const rotulos = [...dom.querySelectorAll<HTMLElement>(':scope > p[data-coluna="video"]')].map((p) => topo(p) + parseFloat(getComputedStyle(p).paddingTop));
-    const topoDoTc = topo(w);
-    let baixo = -Infinity;
-    for (const l of w.querySelectorAll<HTMLElement>(':scope > .tc-no-video-linha')) {
+  // primeiro todas as medidas, depois todas as escritas: o navegador refaz o layout uma vez só
+  const base = tcs[0]?.offsetParent;
+  const topo = (el: HTMLElement) => {
+    let y = 0;
+    for (let e: Element | null = el; e instanceof HTMLElement && e !== base; e = e.offsetParent) y += e.offsetTop;
+    return y;
+  };
+  const rotulos = tcs.length ? [...dom.querySelectorAll<HTMLElement>(':scope > p[data-coluna="video"]')].map((p) => topo(p) + parseFloat(getComputedStyle(p).paddingTop)) : [];
+  const medidas = tcs.map((w) => ({
+    topoDoTc: topo(w),
+    linhas: [...w.querySelectorAll<HTMLElement>(':scope > .tc-no-video-linha')].flatMap((l) => {
       const ficha = l.firstElementChild as HTMLElement | null;
       const par = ficha?.dataset.par;
       const relogio = par ? dom.querySelector<HTMLElement>(`.tc-no-video-ja[data-par="${CSS.escape(par)}"]`) : null;
-      if (!ficha || !relogio) continue;
-      let meio = topo(relogio) + relogio.offsetHeight / 2 - ficha.offsetHeight / 2;
+      if (!ficha || !relogio) return [];
+      return [{ l, altura: l.offsetHeight, ficha: ficha.offsetHeight, meio: topo(relogio) + relogio.offsetHeight / 2 }];
+    }),
+  }));
+  for (const { topoDoTc, linhas } of medidas) {
+    let baixo = -Infinity;
+    for (const { l, altura, ficha, meio: meioDoRelogio } of linhas) {
+      let meio = meioDoRelogio - ficha / 2;
       // o rótulo do tipo do vídeo ocupa o alto da primeira linha dele
-      const rotulo = rotulos.find((r) => meio + ficha.offsetHeight > r - 2 && meio < r + ALTURA_DO_ROTULO + 2);
+      const rotulo = rotulos.find((r) => meio + ficha > r - 2 && meio < r + ALTURA_DO_ROTULO + 2);
       if (rotulo !== undefined) meio = rotulo + ALTURA_DO_ROTULO + 4;
       const top = Math.round(Math.max(meio - topoDoTc, baixo + 4, 0));
       if (l.style.top !== `${top}px`) l.style.top = `${top}px`;
-      baixo = top + l.offsetHeight;
+      baixo = top + altura;
     }
   }
 }
@@ -201,9 +207,12 @@ const ALTURA_DO_ROTULO = 20;
 
 /* ---------- o vínculo: acender os dois lados ---------- */
 
+let parAceso: string | null = null;
 /** Acende os dois lados de um vínculo (o elo e o trecho criado; o relógio da fala e o TC do vídeo): uma regra só, fora
     do editor, para não mexer nos nós do ProseMirror. */
 export function acenderOPar(par: string | null) {
+  if (par === parAceso) return;
+  parAceso = par;
   let st = document.getElementById('par-aceso') as HTMLStyleElement | null;
   if (!st) {
     st = document.createElement('style');
@@ -615,9 +624,8 @@ function escreverNaAltura(editor: Editor, divisao: Divisao, lado: Lado, altura: 
   const { view } = editor;
   const tr = view.state.tr;
   const em = criarNaAltura(tr, divisao, lado, altura, view.state.schema.nodes.paragraph.create({ tipo: TIPOS_DA_CELULA[lado][0], confirmado: false, coluna: lado }));
-  tr.setSelection(TextSelection.create(tr.doc, em + 1))
-    .setMeta(chaveDaCelulaNova, { pos: em, coluna: lado } satisfies CelulaNova)
-    .setMeta('addToHistory', false);
+  // no desfazer, como qualquer trecho novo: o Ctrl+Z tira o escrito e a célula (e devolve a altura do de baixo)
+  tr.setSelection(TextSelection.create(tr.doc, em + 1)).setMeta(chaveDaCelulaNova, { pos: em, coluna: lado } satisfies CelulaNova);
   view.dispatch(tr);
   view.focus();
   return true;
@@ -771,7 +779,7 @@ export const Colunas = Extension.create<{ inicial: Visao }>({
           // o TC acompanha a linha da sonora também quando a largura muda (a quebra das linhas muda)
           const tamanho = typeof ResizeObserver === 'function' ? new ResizeObserver(() => alinharOsTcs(editor.view.dom)) : null;
           return {
-            update: (view) => {
+            update: (view, anterior) => {
               const st = chave.getState(view.state);
               if (!st?.ativo) {
                 antes = new Map();
@@ -782,7 +790,8 @@ export const Colunas = Extension.create<{ inicial: Visao }>({
               if (assinatura && st.assinatura !== assinatura) animar(antes);
               assinatura = st.assinatura;
               antes = medir(view);
-              alinharOsTcs(view.dom);
+              // só a seleção andou: os TCs ficam onde estão (a largura que muda é com o ResizeObserver)
+              if (view.state.doc !== anterior.doc || st !== chave.getState(anterior)) alinharOsTcs(view.dom);
               tamanho?.observe(view.dom);
             },
             destroy: () => {

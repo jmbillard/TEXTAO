@@ -230,7 +230,7 @@ export const temTcNoDoc = (doc: NoJSON): boolean => decupagemDoTexto(trechosDoDo
 export const trechosComTexto = (trechos: readonly TrechoDaFolha[]) => trechos.filter((t) => t.texto.trim()).length;
 
 /**
- * O TC escrito como no roteiro, para o "Pôr aqui" e o arrasto da Decupagem: lido de novo, é o mesmo TC. O bloco com a
+ * O TC escrito como no roteiro, para o arrasto da Decupagem: lido de novo, é o mesmo TC. O bloco com a
  * entrada e a saída ("BL 01 - 00:08:23:18 - 00:08:29:20 no palco"); os outros com a origem entre parênteses, o TC
  * curto, quem fala e o que é ("03:00 Clara Dias: Nosso banco…", "06:28 Sede da polícia").
  */
