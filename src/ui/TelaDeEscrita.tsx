@@ -5,6 +5,7 @@ import { armazenamento, descartarRoteiro, guardarOriginal, lerUltimoEnvio, type 
 import { descarteDoEscrito, tituloParaMostrar } from '../modelo/escrito';
 import type { ParaDescartar } from './descartarRoteiro';
 import { prepararColagem, Teclado } from '../editor/extensoes';
+import { MudancasDesdeALeitura } from '../editor/mudancas';
 import { Escrita, type PonteDaEscrita } from '../editor/escrita';
 import { ColagemNaEscrita } from '../editor/colagem';
 import { ComecarNaFolha, type ComecoLido } from './ComecarDeFora';
@@ -29,7 +30,7 @@ import { atalho, ATALHO_DE_COMENTAR, baixar, copiarTexto, nomeDoArquivo, plural 
 import { Presentes } from './Filmes';
 import { useRoteiroAberto } from './roteiroAberto';
 import { PainelDoEnviar } from './EnviarDaEscrita';
-import { FaixaDaAprovacao, useAprovacao } from './AprovacaoDoRoteiro';
+import { CabecalhoDoAprovador, FaixaDaAprovacao, useAprovacao } from './AprovacaoDoRoteiro';
 import { ehReaprovacao, faltaParaMandar, motivoDaFalta, type FaltaParaMandar } from '../modelo/aprovacao';
 import { pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
 import type { EnvioDoEscrito, EnvioFeito } from '../dados/armazenamento';
@@ -212,7 +213,8 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   // #460: a edição lê o último aprovado no texto corrido, como quem escreve (antes, #197, abria nas colunas)
   const visaoInicial: Visao = 'texto';
   const [visao, setVisao] = useState<Visao>(visaoInicial);
-  const { naFolha, alternar: alternarFolha, sair: sairDaFolha } = useExibicaoFolha();
+  // #460: quem aprova abre o roteiro em aprovação na Folha, para ler (o Sair da Folha volta à escrita); só ao abrir
+  const { naFolha, alternar: alternarFolha, sair: sairDaFolha } = useExibicaoFolha(!envio && !!inicial.podeAprovar && inicial.aprovacao?.estado === 'em-aprovacao');
   // o Roteiro aberto (#482): a sala ao vivo (#191), a gravação e o editor, montado pela peça única. A sala só existe com
   // o servidor; o exemplo do tour não chega aqui (ele não é escrito no PROMeiro). Quem só lê o roteiro que nunca teve
   // sala (o salvo antes do #191) lê o texto guardado, sem esperar quem escreve (#194). Na sala, quem grava o texto e a
@@ -245,6 +247,8 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         ColagemNaEscrita,
         // o grifo dos trechos comentados (#192): decoração, o documento não muda
         ComentariosNoTexto,
+        // #460: o que mudou desde a leitura de quem aprova, marcado no texto (só decoração)
+        MudancasDesdeALeitura,
       ],
       editavel: escreve,
       // a folha abre com o cursor no texto, pronta para digitar (o título fica no topo, opcional)
@@ -613,7 +617,21 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         )}
       </div>
       {/* #425: a faixa da aprovação: o estado e, para quem aprova, o Aprovar e o Reprovar */}
-      {comServidor && <FaixaDaAprovacao aprovacao={aprovacao.aprovacao} podeAprovar={aprovacao.podeAprovar} agir={aprovacao.agir} agindo={aprovacao.agindo} erro={aprovacao.erro} comentariosAbertos={abertos} anterior={ehReaprovacao(aprovacao.aprovacao) || (estadoDaAprovacao === 'em-aprovacao' && estadoDoEscrito === 'enviado') ? meta : null} />}
+      {comServidor && (
+        <FaixaDaAprovacao
+          aprovacao={aprovacao.aprovacao}
+          podeAprovar={aprovacao.podeAprovar}
+          agir={aprovacao.agir}
+          agindo={aprovacao.agindo}
+          erro={aprovacao.erro}
+          comentariosAbertos={abertos}
+          anterior={ehReaprovacao(aprovacao.aprovacao) || (estadoDaAprovacao === 'em-aprovacao' && estadoDoEscrito === 'enviado') ? meta : null}
+          // #460: para quem aprova, a claquete, o tempo e as mudanças desde a leitura; na Folha, presa no alto
+          cabecalho={aprovacao.podeAprovar ? <CabecalhoDoAprovador editor={editor} pronto={liberado} meta={{ titulo: meta.titulo, praca: pracaTrocada || meta.praca, duracaoAlvoSeg: meta.duracaoAlvoSeg }} leitura={estadoDaAprovacao === 'em-aprovacao' ? aprovacao.leitura : null} /> : undefined}
+          naFolha={naFolha}
+          polegar={celular && naFolha}
+        />
+      )}
       {(envio || !escreve) && <AvisoDeLeitura envio={envio} autor={autor} />}
       {editor && escreve && !naFolha && <LinhaDosPalpitesDaFolha editor={editor} pedido={colou} avisar={avisar} />}
       <main className="escrita">

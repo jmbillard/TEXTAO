@@ -17,10 +17,16 @@ export function criarTabelaDaAprovacao(db) {
       motivo TEXT NOT NULL DEFAULT '',
       -- o texto (textoParaAprovar) no mandar e no aprovar: o aprovado que muda volta para aprovação
       texto TEXT,
+      -- #460: a praça e a duração (JSON) junto com o texto: a faixa do aprovador diz o que mudou na claquete
+      claquete TEXT,
       PRIMARY KEY (roteiro_id, n)
     );
   `);
+  if (!db.prepare('PRAGMA table_info(aprovacoes_do_roteiro)').all().some((c) => c.name === 'claquete')) db.exec('ALTER TABLE aprovacoes_do_roteiro ADD COLUMN claquete TEXT');
 }
+
+/** #460: a praça e a duração da meta, como a aprovação guarda. */
+const claqueteDe = (meta) => JSON.stringify({ praca: typeof meta?.praca === 'string' ? meta.praca : '', duracaoAlvoSeg: typeof meta?.duracaoAlvoSeg === 'number' ? meta.duracaoAlvoSeg : null });
 
 const PASSO_DA_ACAO = { mandar: 'mandou', aprovar: 'aprovou', reprovar: 'reprovou' };
 
@@ -30,7 +36,9 @@ export function criarAprovacao(db) {
     passos: db.prepare('SELECT passo, por_email, por_nome, em, motivo FROM aprovacoes_do_roteiro WHERE roteiro_id = ? ORDER BY n'),
     ultimo: db.prepare('SELECT n, passo, texto, por_email, em FROM aprovacoes_do_roteiro WHERE roteiro_id = ? ORDER BY n DESC LIMIT 1'),
     aprovado: db.prepare("SELECT texto FROM aprovacoes_do_roteiro WHERE roteiro_id = ? AND passo = 'aprovou' ORDER BY n DESC LIMIT 1"),
-    gravar: db.prepare('INSERT INTO aprovacoes_do_roteiro (roteiro_id, n, passo, por_email, por_nome, em, motivo, texto) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
+    gravar: db.prepare('INSERT INTO aprovacoes_do_roteiro (roteiro_id, n, passo, por_email, por_nome, em, motivo, texto, claquete) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'),
+    // #460: os passos que guardam o texto (mandou, mudou, aprovou), do mais novo ao mais velho
+    lidos: db.prepare('SELECT passo, texto, claquete FROM aprovacoes_do_roteiro WHERE roteiro_id = ? AND texto IS NOT NULL ORDER BY n DESC LIMIT 2'),
     // o último passo de cada roteiro: o estado de todos de uma vez (as listas, o Hoje e os avisos)
     estados: db.prepare(
       `SELECT a.roteiro_id, a.passo FROM aprovacoes_do_roteiro a
@@ -40,9 +48,9 @@ export function criarAprovacao(db) {
   };
   const passosDe = (id) => q.passos.all(id).map((l) => ({ passo: l.passo, por: { nome: l.por_nome, email: l.por_email }, em: l.em, motivo: l.motivo }));
   const estadoDe = (id) => ESTADO_DO_PASSO[q.ultimo.get(id)?.passo] ?? null;
-  const gravar = (id, passo, quem, { motivo = '', texto = null, em = new Date().toISOString() } = {}) => {
+  const gravar = (id, passo, quem, { motivo = '', texto = null, claquete = null, em = new Date().toISOString() } = {}) => {
     const n = (q.ultimo.get(id)?.n ?? 0) + 1;
-    q.gravar.run(id, n, passo, quem.email, quem.nome ?? quem.email, em, motivo, texto);
+    q.gravar.run(id, n, passo, quem.email, quem.nome ?? quem.email, em, motivo, texto, claquete);
   };
 
   return {
@@ -53,6 +61,22 @@ export function criarAprovacao(db) {
       const u = q.ultimo.get(id);
       return u?.passo === 'reprovou' ? u.em : null;
     },
+    /**
+     * #460: o que o aprovador leu antes desta ida para aprovação: o texto (`textoParaAprovar`) e a claquete (a praça e a
+     * duração) do passo anterior ao último mandar (a ida que ele reprovou, ou o aprovado que mudou). Só em aprovação e
+     * na volta; null na primeira ida ou sem o texto guardado.
+     */
+    leitura: (id) => {
+      const [agora, antes] = q.lidos.all(id);
+      if (!antes || estadoDe(id) !== 'em-aprovacao' || (agora.passo !== 'mandou' && agora.passo !== 'mudou')) return null;
+      let claquete = null;
+      try {
+        claquete = antes.claquete ? JSON.parse(antes.claquete) : null;
+      } catch {
+        /* a claquete ilegível fica de fora: o texto basta */
+      }
+      return { texto: antes.texto, claquete };
+    },
     /** Os passos, do mais velho ao mais novo. */
     passos: passosDe,
     /** O estado de cada roteiro com algum passo: { id: estado }. */
@@ -60,24 +84,26 @@ export function criarAprovacao(db) {
     /** Os roteiros que esta pessoa mandou (ou mudou depois de aprovado) alguma vez: ela é um dos redatores dele. */
     mandadosPor: (email) => new Set(q.mandaram.all(email).map((l) => l.roteiro_id)),
     /**
-     * Mandar, aprovar ou reprovar. `doc`: o texto de agora (o mandar e o aprovar guardam a marca dele). Devolve o
+     * Mandar, aprovar ou reprovar. `doc` e `meta`: o texto e a meta de agora (o mandar e o aprovar guardam o texto, a
+     * praça e a duração). Devolve o
      * resumo novo, ou { erro } quando a transição não vale (quem pode é o app.mjs que confere).
      */
-    agir(id, acao, quem, { doc = null, motivo = '' } = {}) {
+    agir(id, acao, quem, { doc = null, meta = null, motivo = '' } = {}) {
       const t = transicao(estadoDe(id), acao);
       if ('erro' in t) return t;
-      gravar(id, PASSO_DA_ACAO[acao], quem, { motivo: acao === 'reprovar' ? motivo : '', texto: acao === 'reprovar' ? null : textoParaAprovar(doc) });
+      const reprova = acao === 'reprovar';
+      gravar(id, PASSO_DA_ACAO[acao], quem, { motivo: reprova ? motivo : '', texto: reprova ? null : textoParaAprovar(doc), claquete: reprova ? null : claqueteDe(meta) });
       return { aprovacao: resumoDaAprovacao(passosDe(id)) };
     },
     /**
      * O texto do roteiro foi gravado (a sala ou o PUT): o aprovado cujo texto mudou volta para aprovação (o passo
      * "mudou", por quem mudou). O título, as marcas e os comentários não contam. Devolve true quando voltou.
      */
-    textoGravado(id, doc, quem) {
+    textoGravado(id, doc, quem, meta = null) {
       if (estadoDe(id) !== 'aprovado') return false;
       const texto = textoParaAprovar(doc);
       if (texto === (q.aprovado.get(id)?.texto ?? null)) return false;
-      gravar(id, 'mudou', quem, { texto });
+      gravar(id, 'mudou', quem, { texto, claquete: claqueteDe(meta) });
       return true;
     },
   };

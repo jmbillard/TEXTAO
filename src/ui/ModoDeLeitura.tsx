@@ -9,8 +9,8 @@ import { atalho, quandoFoiAprovado, trocarComTransicao } from './util';
 
 /** A Folha: entra e sai numa transição da página (a folha muda de cara no lugar), também pelo Ctrl+Shift+L (⌘⇧L no Mac,
     com o cursor no texto). Com o movimento reduzido, direto. */
-export function useExibicaoFolha() {
-  const [naFolha, setNaFolha] = useState(false);
+export function useExibicaoFolha(inicial = false) {
+  const [naFolha, setNaFolha] = useState(inicial);
   const alternar = useCallback(() => trocarComTransicao(() => setNaFolha((v) => !v)), []);
   const sair = useCallback(() => trocarComTransicao(() => setNaFolha(false)), []);
   useEffect(() => {

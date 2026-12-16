@@ -2667,7 +2667,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       cadastrosDesfaziveis.roteiroMudou(id, JSON.parse(linha.meta)?.programa ?? '', r.meta?.programa ?? '');
       versionar(id, sala.autor ?? { email: linha.dono_email, nome: linha.dono_nome }, meta, doc, '', agora);
       // #425: o texto do aprovado que mudou volta para aprovação
-      if (doc !== linha.doc) textoDoAprovadoMudou(id, r.doc, sala.autor ?? { email: linha.dono_email, nome: linha.dono_nome });
+      if (doc !== linha.doc) textoDoAprovadoMudou(id, r.doc, sala.autor ?? { email: linha.dono_email, nome: linha.dono_nome }, r.meta);
     }
     const e = cod.createEncoder();
     cod.writeVarUint(e, MSG_GRAVADO);
@@ -3523,9 +3523,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
 
   /** O texto do escrito aprovado mudou (a sala ou o PUT): volta para aprovação, por quem mudou. A Produção que nasceu
       da aprovação fica onde está, e a linha do tempo dela conta (#426). */
-  function textoDoAprovadoMudou(id, doc, quem) {
+  function textoDoAprovadoMudou(id, doc, quem, meta) {
     try {
-      if (!aprovacao.textoGravado(id, doc, quem)) return;
+      if (!aprovacao.textoGravado(id, doc, quem, meta)) return;
       console.log(`[aprovação] o texto de ${id} mudou depois de aprovado (${quem.email}): voltou para aprovação`);
       const copia = q.copiaDoEscrito.get(id);
       const ids = copia ? producoes.idsDoRoteiro(copia.id) : [];
@@ -3551,7 +3551,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (!linha || !ler) return json(res, 404, { erro: 'Roteiro não encontrado.' });
     if (!linha.escrito) return json(res, 409, { erro: 'Este roteiro chegou de fora: ele não passa pela aprovação.' });
     const aprova = pode(eu, 'aprovar-roteiro');
-    if (req.method === 'GET') return json(res, 200, { aprovacao: aprovacao.deUm(id), passos: aprovacao.passos(id), podeAprovar: aprova });
+    // #460: para quem aprova, o que ele leu antes desta volta (a faixa marca o que mudou desde então)
+    if (req.method === 'GET') return json(res, 200, { aprovacao: aprovacao.deUm(id), passos: aprovacao.passos(id), podeAprovar: aprova, ...(aprova ? { leitura: aprovacao.leitura(id) } : {}) });
     if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
     const corpo = (await lerCorpo(req)) ?? {};
     const acao = corpo.acao;
@@ -3564,7 +3565,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (acao === 'mandar') {
       // #433: o título e a praça como estão agora (na sala aberta, o que ela diz: o título e a praça andam por ela)
       const sala = salas.get(id);
-      const falta = faltaParaMandar(sala && salaPreenchida(sala.doc) ? { ...meta, ...sala.doc.getMap('meta').toJSON() } : meta, siglas);
+      if (sala && salaPreenchida(sala.doc)) Object.assign(meta, sala.doc.getMap('meta').toJSON());
+      const falta = faltaParaMandar(meta, siglas);
       if (falta.length) return json(res, 409, { erro: motivoDaFalta(falta), falta, aprovacao: aprovacao.deUm(id) });
     }
     let conferida = corpo.conferida && typeof corpo.conferida === 'object' ? { ...corpo.conferida } : null;
@@ -3581,7 +3583,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (!trocada && faltaParaMandar({ titulo: 'x', praca: meta.praca }, siglas).length) return json(res, 409, { erro: 'Falta a praça: escolha a praça do roteiro antes de aprovar.', falta: ['praca'], aprovacao: aprovacao.deUm(id) });
       }
     }
-    const feito = aprovacao.agir(id, acao, eu, { doc, motivo: motivoLimpo(corpo.motivo) });
+    // #460: a praça que vale no aprovar é a que o aprovador trocou (a meta guardada com o passo)
+    const metaDoPasso = acao === 'aprovar' && typeof conferida?.praca === 'string' ? { ...meta, praca: conferida.praca } : meta;
+    const feito = aprovacao.agir(id, acao, eu, { doc, meta: metaDoPasso, motivo: motivoLimpo(corpo.motivo) });
     if ('erro' in feito) return json(res, 409, { erro: feito.erro, aprovacao: aprovacao.deUm(id) });
     console.log(`[aprovação] ${eu.email} ${acao === 'mandar' ? 'mandou para aprovação' : acao === 'aprovar' ? 'aprovou' : 'reprovou'} o roteiro ${id}`);
     if (acao !== 'aprovar') return json(res, 200, { aprovacao: feito.aprovacao, podeAprovar: aprova });
@@ -8237,7 +8241,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         // as versões da chamada que as artes do roteiro dizem (#120), pela mesma regra do editor
         q.versoesLidas.run(JSON.stringify(versoesLidas(r.meta, r.doc)), id);
         // #425: o texto do escrito aprovado que mudou (sem a sala) volta para aprovação
-        if (atual?.escrito && !pelaSala && atual.doc !== doc) textoDoAprovadoMudou(id, r.doc, eu);
+        if (atual?.escrito && !pelaSala && atual.doc !== doc) textoDoAprovadoMudou(id, r.doc, eu, r.meta);
         if ((meu || !atual) && Array.isArray(r.compartilhadoCom)) {
           const antes = JSON.stringify(q.compartilhadoCom.all(id));
           q.limparCompartilhamento.run(id);

@@ -34,7 +34,7 @@ import { comExemplo, ehDoTour } from '../tour/exemplo';
 import type { AvisosDaImportacao, Escolhas, LinhaDaImportacao, LinhaDoAcervo, PlacarDaImportacao, RegraLembrada } from '../../servidor/importacao-do-acervo.mjs';
 import { novoId, type ArteDoAcervo, type Meta, type NaProducao, type NoJSON, type Pessoa, type ProducaoCompleta, type Roteiro, type SugestaoRedator } from '../modelo/tipos';
 import type { EstadoDoEscrito } from '../modelo/escrito';
-import type { AcaoDaAprovacao, AprovacaoDoRoteiro, EstadoDaAprovacao, ParaAprovar } from '../modelo/aprovacao';
+import type { AcaoDaAprovacao, AprovacaoDoRoteiro, EstadoDaAprovacao, LeituraDoAprovador, ParaAprovar } from '../modelo/aprovacao';
 import type { ClaqueteConferida } from '../modelo/enviar';
 
 /* Camada de persistência. Duas implementações com a mesma interface:
@@ -1510,8 +1510,8 @@ export const agirNaAprovacao = (id: string, acao: AcaoDaAprovacao, motivo = '', 
     // #433: na reaprovação, a resposta de "já foi liberada para exibição?" (`liberada`)
     body: JSON.stringify({ acao, ...(motivo ? { motivo } : {}), ...(conferida ? { conferida } : {}), ...(typeof liberada === 'boolean' ? { liberada } : {}) }),
   });
-/** A aprovação de agora (a releitura ao vivo da faixa). */
-export const lerAprovacao = (id: string) => pedir<{ aprovacao: AprovacaoDoRoteiro | null; podeAprovar: boolean }>(`/api/roteiros-escritos/${encodeURIComponent(id)}/aprovacao`);
+/** A aprovação de agora (a releitura ao vivo da faixa). #460: para quem aprova, o que ele leu antes desta volta. */
+export const lerAprovacao = (id: string) => pedir<{ aprovacao: AprovacaoDoRoteiro | null; podeAprovar: boolean; leitura?: LeituraDoAprovador | null }>(`/api/roteiros-escritos/${encodeURIComponent(id)}/aprovacao`);
 export const lerUltimoEnvio = (id: string) => pedir<UltimoEnvio>(`/api/roteiros-escritos/${encodeURIComponent(id)}/ultimo-envio`);
 /** O que o Enviar devolve: a cópia do envio que entrou na fila, o envio e o escrito como ficou. */
 export interface EnvioFeito {

@@ -200,6 +200,18 @@ async function principal() {
     await itemNoHoje(lia.p, 'aprovar').click();
     await liberada(lia.p);
     await esperarFaixa(lia.p, 'em-aprovacao');
+    // #460: quem aprova lê na Folha, com a faixa no alto e o cabeçalho: a claquete, a praça, a duração e o tempo; na
+    // primeira ida não há mudanças a contar
+    await lia.p.waitForSelector('.pagina-escrita.modo-folha > .escrita-aprovacao.na-folha .faixa-cabecalho');
+    assert.match(await faixa(lia.p).locator('.faixa-dados').innerText(), /Brasa na Panela · sábado[\s\S]*RJ[\s\S]*sem duração/);
+    assert.equal(await faixa(lia.p).locator('.faixa-mudancas').count(), 0, 'na primeira ida, nada a comparar');
+    assert.equal(await lia.p.locator('.folha-escrita [data-mudanca]').count(), 0);
+    await semUnha(lia.p, 'a faixa do aprovador na Folha');
+    await semCheckVerde(lia.p, 'a faixa do aprovador na Folha');
+    await capturar(lia.p, '03b-aprovador-na-folha-computador-escuro');
+    // para comentar, sai da Folha
+    await lia.p.locator('.sair-da-folha .botao.primario').click();
+    await lia.p.waitForSelector('.pagina-escrita:not(.modo-folha)');
     await selecionar(lia.p, 'UM SÓ TÍTULO');
     await lia.p.keyboard.press('Control+Alt+KeyM');
     await lia.p.waitForSelector('.balao-comentario.escrevendo textarea');
@@ -253,6 +265,22 @@ async function principal() {
     // 6. a Lia vê a volta e aprova: a Produção nasce e o roteiro vai sozinho para a fila (#426)
     await esperarFaixa(lia.p, 'em-aprovacao');
     assert.match(await faixa(lia.p).innerText(), /voltou corrigido/);
+    // #460: aberto de novo, o roteiro que voltou mostra o que mudou desde a leitura: o trecho novo marcado no texto, a
+    // conta na faixa e as setas que levam a ele
+    await lia.p.reload();
+    await liberada(lia.p);
+    await lia.p.waitForSelector('.pagina-escrita.modo-folha .faixa-mudancas');
+    assert.match(await faixa(lia.p).locator('.faixa-mudancas').innerText(), /^1 mudança no texto$/);
+    assert.deepEqual(await lia.p.locator('.folha-escrita [data-mudanca]').evaluateAll((els) => els.map((e) => [e.dataset.mudanca, e.classList[0], e.textContent])), [['1', 'mudou-trecho-novo', 'SÁBADO, 22H.']]);
+    assert.equal(await faixa(lia.p).locator('.faixa-troca').count(), 0, 'a praça e a duração não mudaram');
+    await faixa(lia.p).locator('.faixa-mudanca-seguinte').click();
+    assert.match(await faixa(lia.p).locator('.faixa-mudancas').innerText(), /1 mudança no texto · 1 de 1/);
+    // a seta acende a marca por um instante (a animação do navegador, que o ProseMirror não desfaz)
+    assert.ok(await lia.p.locator('.folha-escrita [data-mudanca="1"]').first().evaluate((el) => el.getAnimations().length > 0), 'a mudança acende');
+    await semUnha(lia.p, 'as mudanças no texto');
+    await capturar(lia.p, '06a-aprovador-mudancas-computador-escuro');
+    await lia.p.locator('.sair-da-folha .botao.primario').click();
+    await lia.p.waitForSelector('.pagina-escrita:not(.modo-folha)');
     // #433: quem aprova vê a praça e a troca antes de aprovar; a Produção nasce na Entrada dela
     assert.equal(await valorDoBalao(praca(lia.p)), 'RJ', 'o aprovador vê a praça');
     await escolherNoBalao(praca(lia.p), 'SP');
@@ -356,6 +384,15 @@ async function principal() {
       await cel.p.locator(`.hoje-grupo[data-bloco="aprovar"] .hoje-roteiro[data-roteiro="${id2}"]`).click();
       await liberada(cel.p);
       await esperarFaixa(cel.p, 'em-aprovacao');
+      // #460: no celular, na Folha, o Reprovar e o Aprovar na barra do polegar, encostada no pé, e o fim do texto acima dela
+      await cel.p.waitForSelector('.pagina-escrita.modo-folha');
+      await cel.p.waitForSelector('.polegar-do-aprovador .escrita-aprovar');
+      assert.equal(await faixa(cel.p).locator('.escrita-aprovar').count(), 0, 'os botões saem da faixa');
+      await cel.p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await cel.p.waitForTimeout(400);
+      const pe = await cel.p.evaluate(() => ({ barra: document.querySelector('.polegar-do-aprovador').getBoundingClientRect().top, base: document.querySelector('.polegar-do-aprovador').getBoundingClientRect().bottom, texto: [...document.querySelectorAll('.texto-escrita > p')].at(-1).getBoundingClientRect().bottom, altura: innerHeight }));
+      assert.ok(Math.abs(pe.base - pe.altura) <= 1, `a barra encosta no pé (${JSON.stringify(pe)})`);
+      assert.ok(pe.texto <= pe.barra, `o texto não passa por baixo da barra (${JSON.stringify(pe)})`);
       await semRolagemDeLado(cel.p, `a faixa no celular (${tema})`);
       await semUnha(cel.p, `a faixa no celular (${tema})`);
       await capturar(cel.p, `10-faixa-aprovador-celular-${tema === 'dark' ? 'escuro' : 'claro'}`);

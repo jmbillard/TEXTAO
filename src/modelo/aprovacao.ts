@@ -7,6 +7,8 @@
    O texto mudado depois de aprovado volta o roteiro para "em aprovação" (o passo "mudou"), sozinho. Aprovar faz a
    Produção nascer e põe o roteiro na fila (#426): o Enviar do escrito passou a ser parte da aprovação. */
 
+import type { ClaqueteLida } from './mudancasNoTexto';
+
 /** O estado da aprovação. Sem nenhum passo (null), o roteiro está sendo escrito e nunca foi mandado. */
 export type EstadoDaAprovacao = 'em-aprovacao' | 'para-corrigir' | 'aprovado';
 
@@ -99,6 +101,12 @@ export interface AprovacaoDoRoteiro {
   aprovou: { nome: string; email: string; em: string } | null;
   /** o roteiro voltou para aprovação porque o texto mudou depois de aprovado */
   mudou: boolean;
+}
+
+/** #460: o que o aprovador leu antes desta volta: o texto guardado (`textoParaAprovar`) e a praça e a duração de então. */
+export interface LeituraDoAprovador {
+  texto: string;
+  claquete: ClaqueteLida | null;
 }
 
 /** O resumo dos passos (na ordem em que aconteceram), ou null sem nenhum: o roteiro sendo escrito. */
