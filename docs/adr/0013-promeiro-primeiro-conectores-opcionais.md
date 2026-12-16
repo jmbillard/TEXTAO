@@ -84,3 +84,10 @@ do perfil, do topo e da página Edição da Configuração, e o endereço delas 
 partida ganham o que faltava: uma campanha com Produções e um roteiro de fora na Fila, com atração, data, redator,
 editor e artes. Fora da demonstração, nada muda. As opções recusadas: dar dado a todas as telas (custa mais e muda de
 onde vem o editor do roteiro).
+
+**O cadastro de atrações se edita só no PROMeiro (16/12).** A atração (o nome, a categoria e as pastas de output e de
+projeto) mora no PROMeiro, como as pessoas. O Teable recebe uma cópia do que muda no PROMeiro, mas só manda dados ao
+PROMeiro na carga inicial de cada tabela. Por isso uma edição feita direto no Teable nunca chega, e o card continua com
+os caminhos antigos. Decisão do usuário: a atração se edita na Configuração › Atrações, e a tabela de atrações do
+Teable serve só para leitura. A opção recusada foi trazer do Teable o que mudou lá, relendo sob pedido ou avisando a
+diferença.

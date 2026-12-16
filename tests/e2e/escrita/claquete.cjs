@@ -16,7 +16,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { visual } = require('../variantes.cjs');
 const { semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
-const { MARINA, subirEscrita } = require('./comum.cjs');
+const { MARINA, pracaDaClaquete, subirEscrita } = require('./comum.cjs');
 
 let chromium, devices;
 try {
@@ -148,7 +148,7 @@ async function naFolhaVazia(navegador, s, { tema, sufixo, celular }) {
   await p.waitForSelector('.comecar-na-folha', { state: 'detached' });
   assert.equal(await titulo(p), `VENTO(CENAS)${HOJE}`);
   assert.deepEqual(await p.locator('.texto-escrita > p').allInnerTexts(), ['NESTA SEMANA, O VENTO MUDA DE LADO.', 'Dona Rosa: eu avisei que ia ventar.']);
-  assert.match(await p.locator('.folha-escrita-praca').innerText(), /SP/);
+  assert.match(await (await pracaDaClaquete(p)).innerText(), /SP/);
   await capturar(p, `07-a-partir-do-ultimo-feito-${sufixo}`);
   assert.deepEqual(erros, []);
   await ctx.close();

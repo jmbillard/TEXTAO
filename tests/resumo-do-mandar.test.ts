@@ -6,7 +6,7 @@ import type { NoJSON } from '../src/modelo/tipos';
    que passou, o texto igual ao de onde veio, os comentários abertos) e os palpites, que vão com o "Confirmar todos". */
 
 const PRACAS = ['RJ', 'SP', 'G5'];
-const pronto = { meta: { titulo: 'FANT(INTERPOL)6/12', praca: 'G5' }, siglas: PRACAS, segundos: 29, duracao: { seg: 30, palpite: false }, comentariosAbertos: 0, tiposEmPalpite: 0, igualA: null };
+const pronto = { meta: { titulo: 'VENTO(CENAS)6/12', praca: 'G5' }, siglas: PRACAS, segundos: 29, duracao: { seg: 30, palpite: false }, comentariosAbertos: 0, tiposEmPalpite: 0, igualA: null };
 
 describe('o resumo do Mandar', () => {
   it('nada falta: pode mandar, "Pronto para mandar · nada falta"', () => {
@@ -21,11 +21,11 @@ describe('o resumo do Mandar', () => {
   });
 
   it('o tempo que passou da duração, o texto igual e os comentários abertos avisam sem barrar', () => {
-    const r = resumoDoMandar({ ...pronto, segundos: 34, comentariosAbertos: 2, igualA: 'FANT(INTERPOL)29/11' });
+    const r = resumoDoMandar({ ...pronto, segundos: 34, comentariosAbertos: 2, igualA: 'VENTO(CENAS)29/11' });
     expect(r.pode).toBe(true);
     expect(r.avisos).toEqual([
       { id: 'tempo', segundos: 34, duracao: 30 },
-      { id: 'igual', claquete: 'FANT(INTERPOL)29/11' },
+      { id: 'igual', claquete: 'VENTO(CENAS)29/11' },
       { id: 'comentarios', n: 2 },
     ]);
     expect(r.subtitulo).toBe('3 avisos');
@@ -47,7 +47,7 @@ describe('o resumo do Mandar', () => {
 describe('o texto corrido (o "igual ao de onde veio")', () => {
   const doc = (...linhas: string[]): NoJSON => ({ type: 'doc', content: linhas.map((t) => ({ type: 'paragraph', content: t ? [{ type: 'text', text: t }] : undefined })) });
   it('compara só o texto: os trechos vazios e os espaços das pontas não contam', () => {
-    expect(textoCorrido(doc('A INTERPOL.', '', '  NO FANTÁSTICO. '))).toBe(textoCorrido(doc('A INTERPOL.', 'NO FANTÁSTICO.')));
-    expect(textoCorrido(doc('A INTERPOL.'))).not.toBe(textoCorrido(doc('A INTERPOL!')));
+    expect(textoCorrido(doc('A CAPITAL.', '', '  NO DOMINGO ANIMADO. '))).toBe(textoCorrido(doc('A CAPITAL.', 'NO DOMINGO ANIMADO.')));
+    expect(textoCorrido(doc('A CAPITAL.'))).not.toBe(textoCorrido(doc('A CAPITAL!')));
   });
 });

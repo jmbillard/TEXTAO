@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { claqueteDeHoje, escolherNoTitulo, etapaPeloTitulo, marcadaDaEtapa, sugestoesDoTitulo, ultimoDoTitulo, type ClaqueteExistente, type ContextoDoTitulo } from '../src/modelo/claqueteDoTitulo';
+import { claqueteDeHoje, escolherNoTitulo, etapaPeloTitulo, marcadaDaEtapa, mesesDoCalendario, sugestoesDoTitulo, ultimoDoTitulo, type ClaqueteExistente, type ContextoDoTitulo } from '../src/modelo/claqueteDoTitulo';
 
 /* O título da folha é a claquete (#460): o autocompletar na ordem atração → data, o "(" dos complementos, o que vem
    depois da data e o "-2". Atrações, keys e claquetes inventadas. */
@@ -12,7 +12,7 @@ const ATRACOES = [
 ];
 
 let n = 0;
-const ex = (claquete: string, atracao: string, em: string, extra: Partial<ClaqueteExistente> = {}): ClaqueteExistente => ({ claquete, atracao, em: `${em}T12:00:00.000Z`, praca: 'G5', roteiro: `r${++n}`, ...extra });
+const ex = (claquete: string, atracao: string, em: string, extra: Partial<ClaqueteExistente> = {}): ClaqueteExistente => ({ claquete, atracao, em: `${em}T12:00:00.000Z`, roteiro: `r${++n}`, ...extra });
 const vezes = (k: number, f: (i: number) => ClaqueteExistente) => Array.from({ length: k }, (_, i) => f(i));
 
 const ctx = (existentes: ClaqueteExistente[] = []): ContextoDoTitulo => ({ atracoes: ATRACOES, existentes, hoje: '2026-12-16' });
@@ -71,6 +71,10 @@ describe('a data, depois da atração', () => {
     expect(dias[0]).toMatchObject({ nome: '14', passou: true, titulo: '' });
     expect(dias[2]).toMatchObject({ nome: '16', nota: 'hoje', titulo: 'VENTO 16/12' });
     expect(dias[20].titulo).toBe('VENTO 3/1');
+    // a grade passa para janeiro: o mês em cima diz os dois, e o dia 1 leva o mês
+    expect(dias[18]).toMatchObject({ nome: '1/1', titulo: 'VENTO 1/1' });
+    expect(mesesDoCalendario('2026-12-16')).toBe('dezembro e janeiro');
+    expect(mesesDoCalendario('2026-02-02')).toBe('fevereiro e março');
     // começa no dia de depois de amanhã: hoje e amanhã já estavam na lista de antes
     expect(marcadaDaEtapa(d.etapa, dias)).toBe(4);
   });
@@ -157,6 +161,11 @@ describe('depois da data', () => {
     expect(sugestoesDoTitulo('VENTO(CENAS)17/12', { atracao: 'Novela do Vento', fase: 'depois' }, c3)).toEqual([]);
   });
 
+  it('a claquete do roteiro aberto não conta como "já existe" (P3)', () => {
+    const c = { ...ctx([ex('VENTO(CENAS)16/12', 'Novela do Vento', '2026-12-16', { roteiro: 'aberto' })]), roteiroAberto: 'aberto' };
+    expect(sugestoesDoTitulo('VENTO(CENAS)16/12', { atracao: 'Novela do Vento', fase: 'depois' }, c)).toEqual([]);
+  });
+
   it('a letra da chamada e a versão do roteiro nunca são propostas', () => {
     const c = ctx(vezes(8, (i) => ex(`VENTO ${i + 1}/12 B V2`, 'Novela do Vento', `2026-12-0${i + 1}`)));
     expect(sugestoesDoTitulo('VENTO 16/12', { atracao: 'Novela do Vento', fase: 'depois' }, c)).toEqual([]);
@@ -177,7 +186,7 @@ describe('depois da data', () => {
 });
 
 describe('a partir do último', () => {
-  const existentes = [ex('VENTO(CENAS)16/12', 'Novela do Vento', '2026-12-16', { roteiro: 'hoje' }), ex('VENTO(CENAS)14/12', 'Novela do Vento', '2026-12-14', { roteiro: 'ultimo', praca: 'SP' }), ex('VENTO(CENAS)12/12', 'Novela do Vento', '2026-12-12', { roteiro: 'antes' }), ex('VENTO 13/12', 'Novela do Vento', '2026-12-13', { roteiro: 'sem-complemento' })];
+  const existentes = [ex('VENTO(CENAS)16/12', 'Novela do Vento', '2026-12-16', { roteiro: 'hoje' }), ex('VENTO(CENAS)14/12', 'Novela do Vento', '2026-12-14', { roteiro: 'ultimo' }), ex('VENTO(CENAS)12/12', 'Novela do Vento', '2026-12-12', { roteiro: 'antes' }), ex('VENTO 13/12', 'Novela do Vento', '2026-12-13', { roteiro: 'sem-complemento' })];
 
   it('o último roteiro da mesma atração e do mesmo complemento, de antes de hoje e que se pode ler', () => {
     expect(ultimoDoTitulo('VENTO(CENAS)', ctx(existentes))?.roteiro).toBe('ultimo');
@@ -189,7 +198,7 @@ describe('a partir do último', () => {
   });
 
   it('o roteiro aberto não é o último dele mesmo', () => {
-    expect(ultimoDoTitulo('VENTO(CENAS)', ctx(existentes), 'ultimo')?.roteiro).toBe('antes');
+    expect(ultimoDoTitulo('VENTO(CENAS)', { ...ctx(existentes), roteiroAberto: 'ultimo' })?.roteiro).toBe('antes');
   });
 
   it('a claquete nova leva a data de hoje', () => {
