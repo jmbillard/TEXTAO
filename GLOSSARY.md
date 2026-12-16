@@ -572,7 +572,7 @@ deixa só eles. Montada como a Agenda (a pastilha do dia e a coluna de cada dia)
 largura (14 no computador, 7 no tablet e no celular), com as setas. Ontem vem da escala da equipe (a Minha escala
 começa hoje). Embaixo, os **próximos plantões** (com a supervisão), as **próximas folgas** e as **férias** nos dias da
 Minha escala, e o **Escala da equipe**. Quem é das duas equipes vê a primeira (a da arte); a outra, no Escala da
-equipe. Sem escala, a data aparece sem o turno e não abre.
+equipe. Sem escala, a data aparece sem o turno e não abre. O endereço `#/semana` abre o Hoje com ela já aberta: é o link do botão "Abrir a sua semana" do cartão do plantão no Teams.
 
 **Minha escala** (no Hoje):
 Os dias de quem é da arte ou da edição (#320), que a **Sua semana** mostra (o bloco do mesmo nome saiu do Hoje): os

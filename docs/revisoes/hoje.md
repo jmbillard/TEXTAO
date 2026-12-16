@@ -9,7 +9,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 ## Componentes
 
 - [x] A tela usa os componentes da vitrine (`docs/componentes.md`) sempre que o propósito é o mesmo.
-- [ ] Toda peça que não bate com a vitrine foi aprovada pelo usuário antes de subir. (Falta aprovar a opção `sub` do `GrupoDoHoje`, das outras vistas.)
+- [x] Toda peça que não bate com a vitrine foi aprovada pelo usuário antes de subir. A opção `sub` do `GrupoDoHoje` (aprovado pelo usuário em 16/12/2026).
 - [x] Decisões sobre as peças do protótipo (#561):
   - **Peças novas, no catálogo:** o `GrupoDoHoje` (junta o título com a letra, o grupo só para saber e a caixa do protótipo), o `ArranjoDoHoje`, a `GradeDeCards` e a `DataDaSuaSemana` com a `SuaSemana`.
   - **Variações de peças que existem:** o aviso numa linha é o `AvisoNoHoje` com `curto`; o card das Demandas é o `CardDaTela` na forma `leve`, com a praça e a marca "mudou".

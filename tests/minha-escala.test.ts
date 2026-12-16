@@ -3,7 +3,7 @@
    da arte e a da edição. O dia é o de São Paulo. Nomes inventados. */
 import { describe, expect, it } from 'vitest';
 import { blocosDoHoje } from '../src/modelo/hoje';
-import { diaDaArte, diaDaEdicao, diasDaMinhaEscala, diasDaSuaSemana, folgasEFerias, proximosPlantoes, semanasDaMinhaEscala, ehDiaDePlantao, ehTurnoDePlantao, equipesDaEscala, minhaEscala, ordemDaEquipe, type DiaNaEscala } from '../src/modelo/minhaEscala';
+import { diaDaArte, diaDaEdicao, diasDaMinhaEscala, diasDaSuaSemana, folgasEFerias, proximosPlantoes, semanasDaMinhaEscala, ehDiaDePlantao, ehTurnoDePlantao, equipesDaEscala, minhaEscala, ordemDaEquipe, pedeASuaSemana, HASH_DA_SUA_SEMANA, type DiaNaEscala } from '../src/modelo/minhaEscala';
 import { PAPEIS_INICIAIS, permissoesDoPapel } from '../src/modelo/papeis';
 import { turnoDaArteNoDia, type EscalaDaArte } from '../src/modelo/escalaDaArte';
 import { TURNOS_DA_ARTE_DE_FABRICA } from '../src/modelo/turnos';
@@ -272,5 +272,15 @@ describe('diasDaSuaSemana (hoje-colunas: a tabela dos 21 dias)', () => {
     expect(dias).toHaveLength(21);
     expect(dias.slice(0, 2)).toEqual([ontem, hoje]);
     expect(new Set(dias).size).toBe(21);
+  });
+});
+
+describe('o endereço da Sua semana (o link do Teams)', () => {
+  it('só #/semana (com ou sem a barra final) pede a Sua semana aberta; o Hoje comum não', () => {
+    expect(pedeASuaSemana(HASH_DA_SUA_SEMANA)).toBe(true);
+    expect(pedeASuaSemana('#/semana/')).toBe(true);
+    expect(pedeASuaSemana('#/')).toBe(false);
+    expect(pedeASuaSemana('')).toBe(false);
+    expect(pedeASuaSemana('#/semanas')).toBe(false);
   });
 });

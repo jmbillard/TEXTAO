@@ -211,6 +211,10 @@ export function equipesDaEscala(permissoes: readonly Permissao[]): EquipeDaEscal
   return [...(permissoes.includes('producoes') ? (['arte'] as const) : []), ...(permissoes.includes('editar') ? (['edicao'] as const) : [])];
 }
 
+/** O endereço do Hoje com a Sua semana aberta (o link das mensagens do Teams). */
+export const HASH_DA_SUA_SEMANA = '#/semana';
+export const pedeASuaSemana = (hash: string): boolean => /^#\/semana\/?$/.test(hash);
+
 /** A ordem da escala da equipe: você primeiro; os outros, na ordem de quem chama. */
 export const ordemDaEquipe = <P>(pessoas: readonly P[], ehVoce: (p: P) => boolean): P[] => [...pessoas.filter(ehVoce), ...pessoas.filter((p) => !ehVoce(p))];
 

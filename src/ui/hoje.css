@@ -96,7 +96,7 @@
 .hoje-aviso .prod-claquete { margin-top: 2px; }
 .hoje-aviso-tirar { margin-top: 10px; }
 
-/* o tablet: as duas colunas de trabalho lado a lado, os Avisos em cima e a Minha escala embaixo */
+/* o tablet: as duas colunas de trabalho lado a lado, o lado (os Avisos) em cima e o Chegou embaixo */
 /* o celular */
 @media (max-width: 700px) {
   .hoje-pagina { padding: 16px 16px 64px; gap: 16px; }

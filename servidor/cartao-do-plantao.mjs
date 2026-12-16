@@ -194,8 +194,8 @@ export function cartaoDoPlantao(retrato, { plantao, mudancas = null, link = '' }
         ],
       })),
     ],
-    // o link para a Minha escala num botão do card (sem o endereço do PROMeiro, sem o botão)
-    ...(link ? { actions: [{ type: 'Action.OpenUrl', title: 'Abrir a Minha escala', url: link }] } : {}),
+    // o link para a Sua semana (o Hoje com ela aberta) num botão do card (sem o endereço do PROMeiro, sem o botão)
+    ...(link ? { actions: [{ type: 'Action.OpenUrl', title: 'Abrir a sua semana', url: link }] } : {}),
   };
 }
 
@@ -206,7 +206,7 @@ const ehHora = (h) => /^([01]\d|2[0-3]):[0-5]\d$/.test(h);
  * @param endereco () => o endereço do cartão do plantão (Configuração › Teams, #388); '' sem
  * @param plantao (dia) => o plantão que começa no dia (pela chave): { chave, dias, retrato, confirmado } ou null
  * @param anotar (linhas) => vai ao Histórico da Configuração (em nome do Sistema)
- * @param link () => o endereço da Minha escala no PROMeiro ('' sem)
+ * @param link () => o endereço da Sua semana no PROMeiro ('' sem)
  * @param enviar (url, init) o fetch do Teams (os testes trocam pelo falso); relogio () => o instante de agora
  * @returns conferir() manda o que chegou na hora e as correções (nunca lança); emDia() espera os envios em curso;
  *   hora() e mudarHora(hora, { por }); secao() o que a Configuração mostra (a hora, o último envio e o aviso)

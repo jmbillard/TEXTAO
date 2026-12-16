@@ -1458,7 +1458,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     anotar: (linhas) => configuracao.anotar(linhas, { por: QUEM_ENVIA }),
     link: () => {
       const b = String(configuracao.valores().PROMEIRO_URL ?? '').trim().replace(/\/+$/, '');
-      return b ? `${b}/#/` : '';
+      return b ? `${b}/#/semana` : '';
     },
     enviar: buscarNoTeams,
     relogio,
