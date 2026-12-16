@@ -358,7 +358,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   /* #441: a cabeça que encolhe ao rolar, a troca animada do arranjo (o roteiro ao lado ou encolhido) e o menu "…" */
   const area = useRef<HTMLDivElement>(null);
   const corpo = useRef<HTMLDivElement>(null);
-  const { encolhida } = useCabecaDoCard(area, !!card, `${lida?.card ? lida.card.poster : card?.poster}|${!!lida?.sessaoDeFilme}|${!!lida}`);
+  const { encolhida } = useCabecaDoCard(area, !!card, `${lida?.card ? lida.card.poster : card?.poster}|${!!lida?.sessaoDeFilme}|${!!lida}`, celular && !!lida);
   const prepararTroca = useTrocaDoRoteiro(corpo, `${celular}|${abertas.has('texto-ao-lado')}`);
   const [menuDoCard, setMenuDoCard] = useState<{ x: number; y: number } | null>(null);
   const maisAcoes = useRef<HTMLButtonElement>(null);
