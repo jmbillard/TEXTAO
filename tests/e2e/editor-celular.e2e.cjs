@@ -308,6 +308,8 @@ async function noCelular(navegador, url, nome, { id, enviar, pedidos }) {
   await balao.waitFor({ state: 'visible', timeout: 3000 });
   assert.match(await balao.innerText(), /^Arte 7\s+Desmarcar$/, `${nome}: o balão diz o número da arte`);
   assert.ok(await linha(p, ARTES[5]).evaluate((li) => li.classList.contains('realcada')), `${nome}: a linha da arte acende na lista`);
+  // o balão entra com a animação `abrir` (escala e deslocamento): mede depois que ela termina
+  await balao.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
   const antesDeRolar = await distanciaDoTrecho(p, vote);
   assert.ok(antesDeRolar >= 0 && antesDeRolar < 30, `${nome}: o balão fica logo embaixo da arte (${antesDeRolar}px)`);
   // rolar a página com o dedo não fecha o balão, e ele acompanha a arte

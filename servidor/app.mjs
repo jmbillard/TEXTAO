@@ -3577,13 +3577,20 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const acao = corpo.acao;
     if (!ehAcaoDaAprovacao(acao)) return json(res, 400, { erro: 'Diga o que fazer: mandar, aprovar ou reprovar.' });
     if (!podeNaAprovacao(acao, { escreve: editar, aprova })) return json(res, 403, { erro: acao === 'mandar' ? 'Só quem escreve o roteiro o manda para aprovação.' : 'Só quem tem a permissão de aprovar roteiro aprova e reprova.' });
-    const doc = JSON.parse(linha.doc);
-    const meta = JSON.parse(linha.meta);
+    // o mandar e o aprovar guardam o texto: com a sala aberta, ela grava agora, para o passo (e a cópia da fila) levar o
+    // texto que está na folha, e não o da última gravação
+    const sala = acao === 'reprovar' ? null : salas.get(id);
+    if (sala && salaPreenchida(sala.doc)) {
+      clearTimeout(sala.prazo);
+      sala.gravar();
+    }
+    const gravada = sala ? q.um.get(id) : linha;
+    const doc = JSON.parse(gravada.doc);
+    const meta = JSON.parse(gravada.meta);
     if (acao === 'mandar' && emBranco(meta, doc)) return json(res, 409, { erro: 'O roteiro está em branco: escreva antes de mandar para aprovação.' });
     const siglas = siglasDasPracas(pracas);
     if (acao === 'mandar') {
       // #433: o título e a praça como estão agora (na sala aberta, o que ela diz: o título e a praça andam por ela)
-      const sala = salas.get(id);
       if (sala && salaPreenchida(sala.doc)) Object.assign(meta, sala.doc.getMap('meta').toJSON());
       const falta = faltaParaMandar(meta, siglas);
       if (falta.length) return json(res, 409, { erro: motivoDaFalta(falta), falta, aprovacao: aprovacao.deUm(id) });

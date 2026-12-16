@@ -14,7 +14,7 @@ import { BolinhaDeEstado, Vazio } from './pecas';
 import { tituloDoTexto, type ArtesForaDoCard as ArtesForaDoCardDoTexto } from '../modelo/exportar';
 import { ArtesForaDoCard, ArtesEmDuvida, ListaDeAlteracoes, MaisArte, PessoaNoCard, type PessoaDoCard } from './pecasDoCard';
 import { LinhaDoTempoDoCard, type ItemDoTempoComAcoes } from './LinhaDoTempoDoCard';
-import { ArteDaProducao, ListaDasArtes } from './ArteDaProducao';
+import { ArteDaProducao, ListaDasArtes, type CorrecaoDoAviso } from './ArteDaProducao';
 import { CaminhosDaArte, CaminhosDoCard } from './CaminhosDaArte';
 import type { CaminhosDaArte as CaminhosRegistrados } from '../modelo/caminhosDaArte';
 import { CartaoQueRecolhe } from './ArtesQueRecolhem';
@@ -246,8 +246,8 @@ interface PropsDasArtes {
   alternar: () => void;
   /** #391: as artes do texto e as que ficaram fora do card (as que já existem e as ✕), lidas da revisão aberta */
   doTexto?: ArtesForaDoCardDoTexto;
-  /** #343: o aviso de cada arte do texto, pela chave (a "pontuação sobrando") */
-  avisos?: ReadonlyMap<string, string>;
+  /** #343: o aviso de cada arte do texto, pela chave (a "pontuação sobrando"), com a correção dele para quem revisa */
+  avisos?: ReadonlyMap<string, { texto: string; corrigir?: CorrecaoDoAviso }>;
 }
 
 /**
@@ -354,7 +354,7 @@ function ArtesDoCardNaRevisao({ producao, recolhida, alternar, doTexto, avisos, 
         {artes.length ? (
           <ListaDasArtes n={artes.length} fogo={daArte}>
             <Vagas itens={artes} chave={(a) => a.nome}>
-              {(a) => <ArteDaProducao arte={a} n={artes.findIndex((x) => x.nome === a.nome) + 1} desde={desde.get(a.nome)} fogo={daArte} aviso={avisos?.get(chaveDeArte(a.nome))} marcar={podeMexer ? () => marcar(a) : undefined} renomear={podeMexer ? (novo) => renomear(a.nome, novo) : undefined} />}
+              {(a) => <ArteDaProducao arte={a} n={artes.findIndex((x) => x.nome === a.nome) + 1} desde={desde.get(a.nome)} fogo={daArte} aviso={avisos?.get(chaveDeArte(a.nome))?.texto} corrigirAviso={avisos?.get(chaveDeArte(a.nome))?.corrigir} marcar={podeMexer ? () => marcar(a) : undefined} renomear={podeMexer ? (novo) => renomear(a.nome, novo) : undefined} />}
             </Vagas>
           </ListaDasArtes>
         ) : null}

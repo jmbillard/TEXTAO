@@ -82,6 +82,7 @@
     "e2e:revisao-no-topo": "node tests/e2e/revisao-no-topo.e2e.cjs",
     "e2e:historico": "node tests/e2e/historico-na-linha-do-tempo.e2e.cjs",
     "e2e:lista-reescreve": "node tests/e2e/lista-reescreve.e2e.cjs",
+    "e2e:dividir-arte": "node tests/e2e/dividir-arte.e2e.cjs",
     "e2e:arte-do-trello": "node tests/e2e/arte-do-trello.e2e.cjs",
     "e2e:fora-do-texto": "node tests/e2e/fora-do-texto.e2e.cjs",
     "e2e:designer-do-card": "node tests/e2e/designer-do-card.e2e.cjs",

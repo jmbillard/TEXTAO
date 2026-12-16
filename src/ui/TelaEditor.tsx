@@ -25,7 +25,7 @@ import { casoDaLeitura, LinkQuebrado } from './LinkQuebrado';
 import { Compartilhar, type Convite } from './Compartilhar';
 import {
   atualizarMarca, dividirArte, limparMarcas, listarMarcas, marcaEm, marcarArte,
-  marcarArte as marcarArteNoTexto, partesDaArte, prepararColagem, Reconhecimento, SoMarcas, Teclado, type MarcaNoDoc,
+  marcarArte as marcarArteNoTexto, prepararColagem, Reconhecimento, SoMarcas, Teclado, tirarAPontaQueSobra, type MarcaNoDoc,
 } from '../editor/extensoes';
 import { artesDoEnvio, artesForaDoCard, artesForaDoTextoDaRevisao, artesUnicas, chavesQueExistem, complexidadeDaArte, exportar, listaDeArtes, NOME_DA_COMPLEXIDADE, pendencias, pendenciasDetalhadas, quantasAProduzir, TEXTO_CONFIRMAR_DATA, type Complexidade, type Saida } from '../modelo/exportar';
 import { complexidadeDoCard as complexidadeDasArtes, decidirNaLista, type GestoNaLista } from '../modelo/artesDaRevisao';
@@ -58,12 +58,13 @@ import { diaEmSaoPaulo } from '../modelo/pauta';
 import { cadeadoNaRevisao, versoesNaRevisao } from '../modelo/cadeado';
 import { CadeadoDoTexto } from './CadeadoDoTexto';
 import { ehAlteracao } from '../modelo/alteracoes';
-import { AVISO_DA_PONTUACAO, pontuacaoSobrando } from '../modelo/marcaDaArte';
+import { AVISO_DA_PONTUACAO, partesDaArte, pontuacaoSobrando } from '../modelo/marcaDaArte';
 import { cssDaOnda, useCorDaFalta } from './ondaDaArte';
 import { AvisoNaArte } from './ArteDaProducao';
 import { ArtesDaRevisao, CaminhosDaRevisao, InformacoesDaRevisao, PessoasDaRevisao, useProducaoDoRoteiro } from './InformacoesDaRevisao';
 import { abrirEscolhaDoRedator } from './redatorDaRevisao';
-import { BlocosDaDecupagem, BotaoDosCartoes, DivisorDaDecupagem, FolhaDaDecupagem, irALinha, useDecupagem } from './DecupagemDoRoteiro';
+import { BlocosDaDecupagem, BotaoDosCartoes, DivisorDaDecupagem, FolhaDaDecupagem, useDecupagem } from './DecupagemDoRoteiro';
+import { irAoTrecho } from './irAoTrecho';
 import { artesRecolhidas, escolhaDaFolha, funcaoDeQuemUsa, lembrarArtesRecolhidas, lembrarFolha } from '../dados/armazenamento';
 import type { FolhaDoRoteiro } from '../modelo/folhaDoRoteiro';
 import { FundoDasFolhas, SeletorDaFolha, useFolhasA4 } from './FolhasA4';
@@ -754,8 +755,14 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const corDaFalta = useCorDaFalta();
   const sobraNasMarcas = useMemo(() => new Set(marcasArte.filter((m) => pontuacaoSobrando(m.texto)).map((m) => m.id)), [marcasArte]);
   const comSobra = (ids: readonly string[]) => ids.some((id) => sobraNasMarcas.has(id));
+  /** o "tirar a pontuação" do aviso, para quem revisa: a marca encolhe até o miolo (o texto fica) */
+  const tirarAPontuacao = (texto: string, ids: readonly string[]) =>
+    leitura || !editor ? undefined : { rotulo: 'tirar a pontuação', titulo: `Tirar a pontuação sobrando de "${texto}"`, fazer: () => void tirarAPontaQueSobra(editor, ids) };
   /** as artes com o aviso, pela chave (a lista do card na revisão acha a arte pelo nome) */
-  const avisosDasArtes = useMemo(() => new Map(unicas.filter((u) => comSobra(u.ids)).map((u) => [chaveDeArte(u.texto), AVISO_DA_PONTUACAO])), [unicas, sobraNasMarcas]); // eslint-disable-line react-hooks/exhaustive-deps
+  const avisosDasArtes = useMemo(
+    () => new Map(unicas.filter((u) => comSobra(u.ids)).map((u) => [chaveDeArte(u.texto), { texto: AVISO_DA_PONTUACAO, corrigir: tirarAPontuacao(u.texto, u.ids) }])),
+    [unicas, sobraNasMarcas, leitura, editor], // eslint-disable-line react-hooks/exhaustive-deps
+  );
 
   // o minimapa (#257): as artes pendentes em vermelho, as sem o tipo e a da pendência (a arte longa), em todas as vezes
   // em que aparecem no texto
@@ -1614,9 +1621,16 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
               </span>
               <span className="txt">
                 <b>{marcada ? <Riscado semente={a.ordem} desde={desdeDaMarca.get(k)}>{a.texto}</Riscado> : a.texto}</b>
-                {comSobra(a.ids) && <AvisoNaArte texto={AVISO_DA_PONTUACAO} />}
               </span>
             </button>
+            {/* o aviso embaixo do texto, fora do botão da linha (a correção é outro botão), no recuo do texto: a vaga da
+                bolinha */}
+            {comSobra(a.ids) && (
+              <span className="arte-linha aviso-sob-a-arte">
+                <span className="b" aria-hidden="true" />
+                <AvisoNaArte texto={AVISO_DA_PONTUACAO} corrigir={tirarAPontuacao(a.texto, a.ids)} />
+              </span>
+            )}
             {/* na arte marcada (✓ ou ✕), o lugar do fogo e do × fica reservado e vazio: o texto não cresce para ele, e
                 marcar ou devolver a arte não muda a quebra das linhas nem a altura da linha */}
             {!leitura && marcada && (
@@ -1680,11 +1694,11 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
     </>
   );
   // o clique num TC da Decupagem: no original, volta ao texto antes (a troca das vistas anima)
-  const irAoTrecho = (onde: number) => {
+  const irAoTrechoDoTexto = (onde: number) => {
     if (!editor) return;
-    if (!noOriginal) return irALinha(editor, onde);
+    if (!noOriginal) return irAoTrecho(editor, onde);
     setVista('texto');
-    setTimeout(() => irALinha(editor, onde), semMovimento() ? 0 : 320);
+    setTimeout(() => irAoTrecho(editor, onde), semMovimento() ? 0 : 320);
   };
   const menuMais = (
     <div className="exportar">
@@ -1971,7 +1985,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
               {artesNaLateral}
               {caminhosNaLateral}
               <BlocosDaDecupagem editor={editor} versao={docVersao} />
-              {decupagemAoLado && <BlocosDaDecupagem editor={editor} versao={decupagem} tcs={{ lida: decupagem, recolhida: decupagemRecolhida, alternar: () => setDecupagemRecolhida((v) => !v), porAqui: !!editor?.isEditable, ir: irAoTrecho }} />}
+              {decupagemAoLado && <BlocosDaDecupagem editor={editor} versao={decupagem} tcs={{ lida: decupagem, recolhida: decupagemRecolhida, alternar: () => setDecupagemRecolhida((v) => !v), porAqui: !!editor?.isEditable, ir: irAoTrechoDoTexto }} />}
             </aside>
           )}
 
@@ -1999,7 +2013,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
           {editor && arteDoBalao && (
             <BalaoDoCelular editor={editor} trecho={arteDoBalao} area={area} versao={docVersao + medida} rotulo={`Arte ${arteDoBalao.ordem}`}>
               <span className="bf-num">Arte {arteDoBalao.ordem}</span>
-              {sobraNasMarcas.has(arteDoBalao.id) && <AvisoNaArte texto={AVISO_DA_PONTUACAO} />}
+              {sobraNasMarcas.has(arteDoBalao.id) && <AvisoNaArte texto={AVISO_DA_PONTUACAO} corrigir={tirarAPontuacao(arteDoBalao.texto, [arteDoBalao.id])} />}
               <button type="button" className="bf-desmarcar" onClick={() => (atualizarMarca(editor, arteDoBalao, null), setBalao(null))}><Icone nome="borracha" tam={17} traco={1.9} /> Desmarcar</button>
             </BalaoDoCelular>
           )}
@@ -2018,7 +2032,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
         {saida.comentarios.length > 0 && <p>Recados: {saida.comentarios.map((c) => c.texto).join(' · ')}</p>}
       </section>
 
-      {editor && !decupagemAoLado && <FolhaDaDecupagem editor={editor} lida={decupagem} aberta={decupagemAberta} fechar={() => setDecupagemAberta(false)} controle="roteiro-mais" ir={irAoTrecho} />}
+      {editor && !decupagemAoLado && <FolhaDaDecupagem editor={editor} lida={decupagem} aberta={decupagemAberta} fechar={() => setDecupagemAberta(false)} controle="roteiro-mais" ir={irAoTrechoDoTexto} />}
       {realce && <style>{`.texto u.arte[data-id="${CSS.escape(realce)}"]{position:relative;animation:selecionar-arte .5s cubic-bezier(.45,0,.3,1) forwards}.texto u.arte[data-id="${CSS.escape(realce)}"]::after{content:'';position:absolute;top:-.2em;width:.5em;height:1.4em;margin-left:-.25em;pointer-events:none;background:var(--ibeam-arte) no-repeat center/contain;animation:arrastar-cursor-arte .5s cubic-bezier(.45,0,.3,1) forwards}`}</style>}
       {/* #343: a marca com a pontuação sobrando, no texto: o sublinhado ondulado na cor da falta */}
       {sobraNasMarcas.size > 0 && <style>{cssDaOnda([...sobraNasMarcas], corDaFalta)}</style>}

@@ -934,7 +934,13 @@ export const VITRINE: Record<string, NaVitrine> = {
     variacoes: [v('na seção do Sistema', () => <RecomecarADemo />, { largo: true }), v('no menu do perfil', () => <RecomecarADemo noMenu />, { largo: true })],
   },
   AvisoDeQueRecomecou: { grupo: 'avisos', sem: 'Cobre a tela inteira por cima de tudo, até a pessoa sair dele: não cabe numa vitrine.' },
-  AvisoNaArte: { grupo: 'estado', variacoes: [v('o aviso', () => <AvisoNaArte texto="pontuação sobrando" />)] },
+  AvisoNaArte: {
+    grupo: 'estado',
+    variacoes: [
+      v('o aviso', () => <AvisoNaArte texto="pontuação sobrando" />),
+      v('com a correção', () => <AvisoNaArte texto="pontuação sobrando" corrigir={{ rotulo: 'tirar a pontuação', titulo: 'Tirar a pontuação sobrando de "DOMINGO 22H."', fazer: nada }} />),
+    ],
+  },
 
   // ---------------------------------------------------------------- à mão
   Rabisco: {

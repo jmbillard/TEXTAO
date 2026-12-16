@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { Editor } from '@tiptap/core';
 import type { EnviosDoEscrito } from '../dados/armazenamento';
 import { tipoDoNo } from '../editor/escrita';
@@ -7,11 +7,13 @@ import { chaveDeArte } from '../modelo/diferencas';
 import { duracaoDaChamada, folgaDoTempo, seloDaChamada, tempoDaChamada } from '../modelo/tempoDaChamada';
 import { arquivosDoRoteiro, decupagemDaEdicao, type ArquivoDoRoteiro } from '../modelo/materialDoRoteiro';
 import { artesDoTexto, SOBRE_O_TIPO } from '../modelo/trecho';
-import { nomesDosTipos, normalizarSubtipo, type Meta, type NoJSON } from '../modelo/tipos';
+import { nomesDosTipos, normalizarSubtipo, type Meta } from '../modelo/tipos';
 import { AJUDA_DAS_ARTES, ArtesQueRecolhem, CartaoQueRecolhe } from './ArtesQueRecolhem';
-import { BlocosDaDecupagem, BotaoDosCartoes, DecupagemDaEdicao, DivisorDaDecupagem, irALinha, type DecupagemLida } from './DecupagemDoRoteiro';
+import { BlocosDaDecupagem, BotaoDosCartoes, DecupagemDaEdicao, DivisorDaDecupagem, type DecupagemLida } from './DecupagemDoRoteiro';
+import { useDocDoEditor, type DocLido } from './docDoEditor';
 import { EnviosDaEscrita } from './EnviarDaEscrita';
-import { useVersaoDoEditor } from './EscritaNaFolha';
+import { useRecolhidoNoNavegador } from './guardadoNoNavegador';
+import { irAoTrecho, posDoTrecho } from './irAoTrecho';
 import { MaterialDoRoteiro } from './MaterialDoRoteiro';
 import { Claquete, type NaEscrita } from './pecas';
 import { ReguaDoTempo, TempoEmNumero } from './ReguaDoTempo';
@@ -106,35 +108,12 @@ function DecupagemDoLado({ editor, lida, porAqui }: { editor: Editor | null } & 
   return <BlocosDaDecupagem editor={editor} versao={lida} tcs={{ lida, recolhida, alternar, porAqui }} />;
 }
 
-/** O recolhido de um cartão da lateral, lembrado neste navegador; começa recolhido (a lateral parada), salvo o que a
-    edição abre para trabalhar (`comecaAberto`). */
-function useRecolhidoNoNavegador(chave: string, comecaAberto = false): [boolean, () => void] {
-  const [recolhido, setRecolhido] = useState(() => {
-    try {
-      const guardado = localStorage.getItem(chave);
-      return guardado ? guardado !== 'aberto' : !comecaAberto;
-    } catch {
-      return !comecaAberto;
-    }
-  });
-  const alternar = () =>
-    setRecolhido((r) => {
-      try {
-        localStorage.setItem(chave, r ? 'aberto' : 'recolhido');
-      } catch {
-        // sem o armazenamento do navegador, a escolha vale até sair da folha
-      }
-      return !r;
-    });
-  return [recolhido, alternar];
-}
-
 /** A claquete preta da escrita: a opção `escrita` da `Claquete`, com a duração e o selo lidos do texto ao vivo. */
 function ClaqueteDaFolha({ editor, meta, autor, trocar, mudarMeta, escolherPraca, pracaTravada, praca, pracaPedida }: { editor: Editor } & ClaqueteNoLado) {
-  useVersaoDoEditor(editor);
+  const doc = useDocDoEditor(editor).json;
   const [recolhida, alternar] = useRecolhidoNoNavegador('promeiro:escrita.claquete');
-  const doc = editor.getJSON() as NoJSON;
-  const duracao = duracaoDaChamada(meta.duracaoAlvoSeg, doc);
+  const duracao = useMemo(() => duracaoDaChamada(meta.duracaoAlvoSeg, doc), [meta.duracaoAlvoSeg, doc]);
+  const selo = useMemo(() => seloDaChamada(meta.selo, doc), [meta.selo, doc]);
   const escrita: NaEscrita = {
     recolhida,
     alternar,
@@ -146,7 +125,7 @@ function ClaqueteDaFolha({ editor, meta, autor, trocar, mudarMeta, escolherPraca
     pracaPedida,
     mudarSelo: mudarMeta && ((selo) => mudarMeta({ selo })),
   };
-  return <Claquete dados={{ claquete: meta.titulo || meta.claquete, redator: autor, editor: meta.editor, dataExibicao: meta.dataExibicao, programa: meta.programa, praca, duracaoAlvoSeg: duracao?.seg ?? null, selo: seloDaChamada(meta.selo, doc) }} escrita={escrita} />;
+  return <Claquete dados={{ claquete: meta.titulo || meta.claquete, redator: autor, editor: meta.editor, dataExibicao: meta.dataExibicao, programa: meta.programa, praca, duracaoAlvoSeg: duracao?.seg ?? null, selo }} escrita={escrita} />;
 }
 
 /** Onde o ponto de montagem do MC fica guardado: neste computador (cada ilha monta o MC num lugar). */
@@ -159,23 +138,11 @@ const montagemGuardada = () => {
   }
 };
 
-/** A posição do trecho de número `n` no documento. */
-function posDoTrecho(editor: Editor, n: number): number | null {
-  let i = 0;
-  let alvo: number | null = null;
-  editor.state.doc.descendants((no, pos) => {
-    if (alvo !== null) return false;
-    if (no.type.name !== 'paragraph') return true;
-    if (i++ === n) alvo = pos;
-    return false;
-  });
-  return alvo;
-}
-
 /** O Material da edição, aberto de começo, com o ponto de montagem deste computador; para quem escreve e lê, os
     Arquivos (#460), depois do Tempo, recolhidos de começo. O clique leva ao trecho. */
 function MaterialDoLado({ editor, edicao = false, avisar }: { editor: Editor; edicao?: boolean; avisar: (texto: string) => void }) {
-  useVersaoDoEditor(editor);
+  const doc = useDocDoEditor(editor).json;
+  const arquivos = useMemo(() => arquivosDoRoteiro(doc), [doc]);
   const [recolhido, alternar] = useRecolhidoNoNavegador(edicao ? 'promeiro:escrita.material' : 'promeiro:escrita.arquivos', edicao);
   const [montagem, setMontagem] = useState(montagemGuardada);
   const guardarMontagem = (m: string) => {
@@ -187,33 +154,29 @@ function MaterialDoLado({ editor, edicao = false, avisar }: { editor: Editor; ed
     }
   };
   const ir = (a: ArquivoDoRoteiro) => {
-    const pos = posDoTrecho(editor, a.trecho);
-    if (pos !== null) irALinha(editor, pos);
+    const pos = posDoTrecho(editor.state.doc, a.trecho);
+    if (pos !== null) irAoTrecho(editor, pos);
   };
-  return <MaterialDoRoteiro arquivos={arquivosDoRoteiro(editor.getJSON() as NoJSON)} edicao={edicao ? { montagem, guardarMontagem } : undefined} recolhida={recolhido} alternar={alternar} ir={ir} avisar={avisar} />;
+  return <MaterialDoRoteiro arquivos={arquivos} edicao={edicao ? { montagem, guardarMontagem } : undefined} recolhida={recolhido} alternar={alternar} ir={ir} avisar={avisar} />;
 }
 
 /** A Decupagem do último aprovado: todo TC, com a origem; aberta de começo. */
 function DecupagemDoAprovado({ editor }: { editor: Editor }) {
-  useVersaoDoEditor(editor);
+  const doc = useDocDoEditor(editor).json;
+  const linhas = useMemo(() => decupagemDaEdicao(doc), [doc]);
   const [recolhido, alternar] = useRecolhidoNoNavegador('promeiro:escrita.decupagem', true);
-  return <DecupagemDaEdicao linhas={decupagemDaEdicao(editor.getJSON() as NoJSON)} recolhida={recolhido} alternar={alternar} />;
+  return <DecupagemDaEdicao linhas={linhas} recolhida={recolhido} alternar={alternar} />;
 }
 
 /** O cartão Tempo: o número só na cabeça (à vista também recolhido) e, aberto, a régua. */
 function CartaoDoTempo({ editor, duracaoAlvoSeg }: { editor: Editor; duracaoAlvoSeg: number | null }) {
-  useVersaoDoEditor(editor);
+  const doc = useDocDoEditor(editor).json;
   const [recolhido, alternar] = useRecolhidoNoNavegador('promeiro:escrita.tempo');
-  const doc = editor.getJSON() as NoJSON;
-  const tempo = tempoDaChamada(doc);
-  const duracao = duracaoDaChamada(duracaoAlvoSeg, doc);
+  const tempo = useMemo(() => tempoDaChamada(doc), [doc]);
+  const duracao = useMemo(() => duracaoDaChamada(duracaoAlvoSeg, doc), [duracaoAlvoSeg, doc]);
   const ir = (trecho: number) => {
-    const alvo = posDoTrecho(editor, trecho);
-    if (alvo === null) return;
-    editor.chain().setTextSelection(alvo + 1).run();
-    const el = editor.view.nodeDOM(alvo);
-    if (el instanceof HTMLElement) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    editor.view.focus();
+    const alvo = posDoTrecho(editor.state.doc, trecho);
+    if (alvo !== null) irAoTrecho(editor, alvo, { cursor: alvo + 1 });
   };
   const estado = (
     <>
@@ -246,14 +209,14 @@ interface ArteNaLista {
 }
 
 /** As artes do texto (numeradas, sem repetir) com a primeira marca de cada uma: onde ela está e o tipo da arte. */
-function artesNaLista(editor: Editor): ArteNaLista[] {
-  const marcas = listarMarcas(editor.state.doc, 'arte');
-  return artesDoTexto(editor.getJSON() as NoJSON).map((a) => {
+function artesNaLista(no: DocLido['no'], json: DocLido['json']): ArteNaLista[] {
+  const marcas = listarMarcas(no, 'arte');
+  return artesDoTexto(json).map((a) => {
     const k = chaveDeArte(a.texto);
     const marca = marcas.find((m) => chaveDeArte(m.texto) === k) ?? null;
     let onde = '';
     if (marca) {
-      const $m = editor.state.doc.resolve(marca.from);
+      const $m = no.resolve(marca.from);
       const tipo = $m.parent.type.name === 'paragraph' ? tipoDoNo($m.parent).tipo : 'texto';
       onde = tipo === 'arte' ? 'trecho de arte' : tipo === 'texto' ? 'marcada no texto' : `marcada na ${SOBRE_O_TIPO[tipo].nome.toLowerCase()}`;
     }
@@ -265,14 +228,15 @@ function artesNaLista(editor: Editor): ArteNaLista[] {
     cabeçalho e pelo Ctrl+Alt+A, como a da revisão). O clique leva à arte no texto e abre o balão dela (o tipo da arte,
     opcional, e a observação). */
 function ArtesDaEscrita({ editor, escreve, abrirArte, arteAberta }: { editor: Editor; escreve: boolean; abrirArte: (id: string | null) => void; arteAberta: string | null }) {
-  useVersaoDoEditor(editor);
-  const artes = artesNaLista(editor);
+  const { no, json } = useDocDoEditor(editor);
+  const artes = useMemo(() => artesNaLista(no, json), [no, json]);
   const ir = (a: ArteNaLista) => {
-    if (!a.marca) return;
-    editor.chain().setTextSelection(a.marca.to).scrollIntoView().run();
-    const el = editor.view.domAtPos(a.marca.from).node;
-    (el instanceof HTMLElement ? el : el.parentElement)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    if (escreve) abrirArte(a.marca.id);
+    // a marca de agora (a lista pode ter sido lida um instante antes da última tecla)
+    const marca = a.marca && listarMarcas(editor.state.doc, 'arte').find((m) => m.id === a.marca?.id);
+    if (!marca) return;
+    const $m = editor.state.doc.resolve(marca.from);
+    irAoTrecho(editor, $m.before($m.depth), { cursor: marca.to, focar: false });
+    if (escreve) abrirArte(marca.id);
   };
   return (
     <ArtesQueRecolhem className="artes-da-escrita" rotulo="Artes" bloco n={artes.length} cabeca={{ icone: 'arte', seta: 'na-ponta', estado: 'vão para a arte', ajuda: AJUDA_DAS_ARTES }}>

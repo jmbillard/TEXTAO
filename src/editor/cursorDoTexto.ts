@@ -47,25 +47,33 @@ function cursorNaTela(view: EditorView) {
       traco.classList.add('piscando');
       visto = chave;
     }
-    // o texto se mexe sem transação (a margem, as fontes, a rolagem de uma caixa): o traço acompanha enquanto há foco
-    quadro = requestAnimationFrame(desenhar);
   };
   const pedir = () => {
     if (!quadro) quadro = requestAnimationFrame(desenhar);
   };
-  view.dom.addEventListener('focus', pedir);
-  view.dom.addEventListener('blur', pedir);
-  view.dom.addEventListener('compositionstart', pedir);
-  view.dom.addEventListener('compositionend', pedir);
+  /* Redesenha só quando algo pode ter mexido no texto: a transação (o `update`), o foco, a composição, a rolagem (de
+     qualquer caixa), a janela e o tamanho da folha ou da página (a margem que abre, as fontes que chegam). Nada de laço
+     contínuo: medir a posição obriga o navegador a refazer o layout. */
+  const eventos: [EventTarget, string, AddEventListenerOptions?][] = [
+    [view.dom, 'focus'],
+    [view.dom, 'blur'],
+    [view.dom, 'compositionstart'],
+    [view.dom, 'compositionend'],
+    [window, 'scroll', { capture: true, passive: true }],
+    [window, 'resize'],
+    [document.fonts, 'loadingdone'],
+  ];
+  for (const [alvo, nome, opcoes] of eventos) alvo.addEventListener(nome, pedir, opcoes);
+  const tamanho = new ResizeObserver(pedir);
+  tamanho.observe(view.dom);
+  tamanho.observe(document.body);
   pedir();
   return {
     update: pedir,
     destroy() {
       cancelAnimationFrame(quadro);
-      view.dom.removeEventListener('focus', pedir);
-      view.dom.removeEventListener('blur', pedir);
-      view.dom.removeEventListener('compositionstart', pedir);
-      view.dom.removeEventListener('compositionend', pedir);
+      for (const [alvo, nome, opcoes] of eventos) alvo.removeEventListener(nome, pedir, opcoes);
+      tamanho.disconnect();
       esconder();
     },
   };
