@@ -3,6 +3,7 @@ import { artesDoTexto, contagemDoTexto, duracaoLegivel } from '../modelo/trecho'
 import type { NoJSON } from '../modelo/tipos';
 import { Atalhos } from './Atalhos';
 import { useVersaoDoEditor } from './EscritaNaFolha';
+import { visaoDe } from '../editor/colunas';
 import { ATALHO_DE_COMENTAR, atalho } from './util';
 
 /* O rodapé da folha de escrita (saiu da `EscritaNaFolha`, #460): as contagens e os atalhos. */
@@ -45,6 +46,11 @@ export function RodapeDaEscrita({ editor, escreve = true, comenta = true }: { ed
               <span>
                 <kbd>{atalho('Mod-u')}</kbd> arte
               </span>
+              {visaoDe(editor) === 'colunas' && (
+                <span>
+                  <kbd>{atalho('Mod-Shift-Enter')}</kbd> divisão
+                </span>
+              )}
             </>
           )}
           {comenta && (

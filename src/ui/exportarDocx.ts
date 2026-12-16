@@ -206,7 +206,10 @@ function corpoDaFolha(saida: Saida, visao: 'texto' | 'colunas', comentarios: Com
   const cabeca = new Paragraph({ children: [texto(caixaAlta(titulo), { bold: true })], spacing: { after: 240, line: 276 } });
   const um = (i: number) => paragrafo(trechos[i], comentarios, true);
   if (visao === 'texto') return [cabeca, ...trechos.map((_, i) => um(i))];
-  const grupos = gruposDasColunas(trechos.map((p) => tipoDoTrecho(p).tipo));
+  const grupos = gruposDasColunas(
+    trechos.map((p) => tipoDoTrecho(p).tipo),
+    trechos.map((p) => p.attrs?.divisao === true),
+  );
   if (!grupos.length) return [cabeca];
   return [
     cabeca,

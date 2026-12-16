@@ -142,10 +142,11 @@ export type GrupoDasColunas = { tipo: 'linha'; trecho: number } | { tipo: 'par';
 
 /**
  * Os grupos das colunas, na ordem do texto: os vídeos seguidos e depois os áudios seguidos andam juntos; um vídeo que
- * vem depois de um áudio abre um grupo novo, e a locação fecha o grupo e fica numa linha só dela. É a mesma regra da
- * grade na folha e da tabela do .docx.
+ * vem depois de um áudio abre um grupo novo, e a locação fecha o grupo e fica numa linha só dela. O trecho que abre uma
+ * divisão (`divisoes[i]`, a "Nova divisão aqui" das colunas, #460) também começa um grupo. É a mesma regra da grade na
+ * folha e da tabela do .docx.
  */
-export function gruposDasColunas(tipos: readonly TipoDoTrecho[]): GrupoDasColunas[] {
+export function gruposDasColunas(tipos: readonly TipoDoTrecho[], divisoes: readonly boolean[] = []): GrupoDasColunas[] {
   const out: GrupoDasColunas[] = [];
   let par: { tipo: 'par'; video: number[]; audio: number[] } | null = null;
   tipos.forEach((tipo, i) => {
@@ -155,7 +156,7 @@ export function gruposDasColunas(tipos: readonly TipoDoTrecho[]): GrupoDasColuna
       out.push({ tipo: 'linha', trecho: i });
       return;
     }
-    if (!par || (coluna === 'video' && par.audio.length)) out.push((par = { tipo: 'par', video: [], audio: [] }));
+    if (!par || divisoes[i] || (coluna === 'video' && par.audio.length)) out.push((par = { tipo: 'par', video: [], audio: [] }));
     par[coluna].push(i);
   });
   return out;
@@ -183,11 +184,11 @@ export interface VazioNaGrade {
  * da coluna mais curta estica até o fim do grupo, e a coluna sem trecho vira uma célula vazia. Assim cada grupo é uma
  * linha da tabela, como no .docx.
  */
-export function gradeDasColunas(tipos: readonly TipoDoTrecho[]): { lugares: LugarNaGrade[]; vazios: VazioNaGrade[] } {
+export function gradeDasColunas(tipos: readonly TipoDoTrecho[], divisoes: readonly boolean[] = []): { lugares: LugarNaGrade[]; vazios: VazioNaGrade[] } {
   const lugares: LugarNaGrade[] = [];
   const vazios: VazioNaGrade[] = [];
   let linha = 1;
-  for (const g of gruposDasColunas(tipos)) {
+  for (const g of gruposDasColunas(tipos, divisoes)) {
     if (g.tipo === 'linha') {
       lugares[g.trecho] = { linha: linha++, coluna: 'linha', vao: 1, abre: true, fecha: true };
       continue;
@@ -289,6 +290,36 @@ export function fichasDoTexto(texto: string): FichaNoTexto[] {
   const out: FichaNoTexto[] = [];
   for (const f of candidatas) if (!out.some((o) => f.ini < o.fim && o.ini < f.fim)) out.push(f);
   return out.sort((a, b) => a.ini - b.ini);
+}
+
+/** O timecode inteiro, como a edição escreve (HH:MM:SS:FF): com dois números é minutos e segundos ("03.59" →
+    00:03:59:00), com três, horas, minutos e segundos; com quatro, já tem os quadros. */
+export function timecodeInteiro(ponto: string): string {
+  const p = ponto.split(/[.:;]/).map((n) => n.padStart(2, '0'));
+  if (p.length === 2) return `00:${p[0]}:${p[1]}:00`;
+  if (p.length === 3) return `${p[0]}:${p[1]}:${p[2]}:00`;
+  return p.slice(0, 4).join(':');
+}
+
+/** Um timecode da sonora para o vídeo da mesma linha nas colunas (#460): o ponto inteiro e a origem ("Cap.77/bl03"). */
+export interface TimecodeDaSonora {
+  tc: string;
+  origem: string;
+  /** Onde a ficha está no texto do trecho, [ini, fim). */
+  ini: number;
+  fim: number;
+}
+
+/** Os timecodes de um trecho (o "aos 1'20''" é tempo da chamada, não ponto do material, e fica fora). */
+export function timecodesDoTrecho(texto: string): TimecodeDaSonora[] {
+  return fichasDoTexto(texto)
+    .filter((f) => f.tipo === 'timecode' && !/['’]/.test(f.texto))
+    .map((f) => {
+      const todo = f.completo ?? f.texto;
+      const origem = /^\(([^()]*)\)/.exec(todo)?.[1] ?? '';
+      const ponto = /(\d{1,2}(?:[.:;]\d{2}){1,3})\s*$/.exec(todo)?.[1] ?? todo;
+      return { tc: timecodeInteiro(ponto), origem, ini: f.ini, fim: f.fim };
+    });
 }
 
 /* ---------- o palpite de arte (#464) ---------- */

@@ -205,15 +205,32 @@ function enterNoFim(editor: Editor): boolean {
 
 /* ---------- o palpite e a arte do trecho ---------- */
 
+/** A célula nova das colunas (#460): o trecho que nasceu do clique numa célula vazia, enquanto o cursor está nele. O
+    palpite dele fica na coluna da célula (o vídeo digitado não pula para o áudio). Quem guarda é a extensão das colunas. */
+export interface CelulaNova {
+  pos: number;
+  coluna: 'video' | 'audio';
+}
+export const chaveDaCelulaNova = new PluginKey<CelulaNova | null>('celulaNova');
+/** Os tipos que a célula nova oferece em cada coluna; o palpite que não está entre eles vira o primeiro. */
+export const TIPOS_DA_CELULA: Record<'video' | 'audio', readonly TipoDoTrecho[]> = {
+  video: ['edicao', 'arte', 'producao', 'comentario'],
+  audio: ['locucao', 'sonora', 'trilha', 'locutor'],
+};
+/** O palpite do trecho na coluna da célula. */
+export const palpiteNaColuna = (palpite: TipoDoTrecho, coluna: 'video' | 'audio'): TipoDoTrecho => (TIPOS_DA_CELULA[coluna].includes(palpite) ? palpite : TIPOS_DA_CELULA[coluna][0]);
+
 /** Refaz o palpite dos trechos não confirmados e cobre de arte o trecho do tipo arte. */
 function arrumar(state: EditorState): Transaction | null {
   let tr: Transaction | null = null;
   const arte = state.schema.marks.arte;
+  const celula = chaveDaCelulaNova.getState(state);
   state.doc.descendants((no, pos) => {
     if (no.type.name !== 'paragraph') return true;
     let { tipo } = no.attrs;
     if (no.attrs.confirmado !== true) {
-      const palpite = palpiteDoTipo(textoDoNo(no));
+      let palpite = palpiteDoTipo(textoDoNo(no));
+      if (celula?.pos === pos) palpite = palpiteNaColuna(palpite, celula.coluna);
       if (palpite !== tipo || no.attrs.confirmado !== false) (tr ??= state.tr).setNodeMarkup(pos, undefined, { ...no.attrs, tipo: palpite, confirmado: false });
       tipo = palpite;
     }

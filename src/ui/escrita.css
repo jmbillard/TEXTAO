@@ -240,8 +240,8 @@ button.convite-da-folha-saida { color: var(--tinta); }
 .menu.menu-da-barra { width: 320px; min-width: 0; max-width: calc(100vw - 24px); max-height: 400px; z-index: 45; }
 .menu.menu-da-folha { width: 300px; min-width: 0; }
 .menu.menu-da-barra.acima { translate: 0 -100%; transform-origin: bottom left; }
-.menu-da-barra .menu-item code.menu-atalho { opacity: 0; transition: opacity var(--rapido) var(--suave); }
-.menu-da-barra .menu-item:is(.ativo, :hover) code.menu-atalho { opacity: 1; }
+.menu-da-barra .menu-item .menu-atalho:has(code) { opacity: 0; transition: opacity var(--rapido) var(--suave); }
+.menu-da-barra .menu-item:is(.ativo, :hover) .menu-atalho:has(code) { opacity: 1; }
 .menu-busca { flex: none; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 10px; margin-bottom: 2px; border-bottom: 1px solid var(--regua); color: var(--tinta3); }
 .menu-busca b { flex: 1; min-width: 0; font: 500 14px var(--mono); color: var(--tinta); overflow-wrap: anywhere; }
 .menu-busca small { font-size: 12px; white-space: nowrap; }
@@ -253,7 +253,6 @@ button.convite-da-folha-saida { color: var(--tinta); }
 .menu-da-barra .selo, .menu-do-tipo .selo { color: var(--c, var(--tinta2)); background: color-mix(in srgb, var(--c, var(--tinta2)) 12%, transparent); }
 .menu-da-barra .menu-item.ativo .selo, .menu-do-tipo .menu-item.ativo .selo { color: var(--c, var(--tinta)); background: color-mix(in srgb, var(--c, var(--tinta)) 20%, transparent); }
 .menu-da-barra mark { background: none; color: var(--ultra); font-weight: 700; }
-.menu-da-barra code.menu-atalho { font: 500 11.5px var(--mono); }
 .menu-do-tipo kbd.menu-atalho { font: 600 10.5px var(--mono); }
 
 /* o balão da ficha: o nome, o caminho inteiro e o copiar */
@@ -308,9 +307,9 @@ button.convite-da-folha-saida { color: var(--tinta); }
 
 /* as colunas: a grade vídeo | áudio, com cada trecho no lugar que a decoração dá (o grid-row vem dela) */
 .folha-escrita-corpo:has(.texto-escrita[data-visao='colunas']) { padding-left: 0; }
-.cabeca-das-colunas { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 4px; font: 600 11px var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--tinta3); animation: entrar-suave 0.35s var(--suave) both; }
+.cabeca-das-colunas { display: grid; grid-template-columns: 11fr 9fr; margin-bottom: 4px; font: 600 11px var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--tinta3); animation: entrar-suave 0.35s var(--suave) both; }
 .cabeca-das-colunas span { padding-left: 8px; }
-.folha-escrita .texto-escrita[data-visao='colunas'] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: start; }
+.folha-escrita .texto-escrita[data-visao='colunas'] { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); align-content: start; }
 .texto-escrita[data-visao='colunas'] > p { min-width: 0; padding: 8px 16px 8px 90px; }
 .texto-escrita[data-visao='colunas'] > p[data-coluna='video'] { grid-column: 1; }
 .texto-escrita[data-visao='colunas'] > p[data-coluna='audio'] { grid-column: 2; }
@@ -319,7 +318,35 @@ button.convite-da-folha-saida { color: var(--tinta); }
 .texto-escrita[data-visao='colunas'] > :is(p.abre, .celula-vazia) { border-top: 1px solid var(--regua); }
 .texto-escrita[data-visao='colunas'] > p:first-child { border-top: 0; }
 .texto-escrita[data-visao='colunas'] > :is(p[data-coluna='audio'], .celula-vazia[data-coluna='audio']) { box-shadow: -1px 0 0 var(--regua); }
-.texto-escrita .celula-vazia { min-height: 100%; pointer-events: none; animation: aparecer-fundo var(--medio) var(--suave) both; }
+.texto-escrita .celula-vazia { min-height: 100%; cursor: text; animation: aparecer-fundo var(--medio) var(--suave) both; }
+/* #460: o TC da sonora no vídeo da mesma linha, embaixo do rótulo do tipo, na faixa da margem (por cima, sem mexer no
+   texto do vídeo) */
+.texto-escrita .tc-no-video { grid-column: 1; align-self: start; justify-self: start; z-index: 1; display: flex; flex-direction: column; gap: 4px; max-width: calc(var(--margem-dos-tipos, 90px) - 10px); margin: calc(var(--entrelinha, 28px) * 1.5) 0 0 8px; pointer-events: none; animation: aparecer-fundo var(--medio) var(--suave) both; }
+.tc-no-video-linha { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.texto-escrita .tc-no-video .ficha-do-texto { pointer-events: auto; padding: 0 4px; font: 600 10.5px/1.7 var(--mono); letter-spacing: 0; white-space: nowrap; }
+.texto-escrita .tc-no-video .ficha-do-texto::before { display: none; }
+.tc-no-video-linha small { max-width: 100%; font: 500 10px/1.3 var(--sans); color: var(--tinta3); overflow-wrap: anywhere; }
+/* na fala, o TC que foi para o vídeo vira só o relógio (com o cursor nele, o texto volta para editar) */
+@media (min-width: 601px) {
+  .texto-escrita[data-visao='colunas'] .ficha-do-texto.tc-no-video-ja { font-size: 0; padding: 0 0 0 17px; margin: 0 4px 0 0; background: none; color: var(--tinta3); vertical-align: 6px; }
+  /* na Folha, o TC vai à esquerda do vídeo da mesma linha, na letra da folha */
+  .folha-escrita.modo-folha .texto-escrita[data-visao='colunas'] .tc-no-video { display: flex; max-width: none; margin: 6pt 0 0 8pt; animation: none; }
+  .folha-escrita.modo-folha .texto-escrita .tc-no-video .ficha-do-texto { padding: 0; font: 400 8pt/1.5 var(--sans); color: inherit; background: none; }
+  .folha-escrita.modo-folha .tc-no-video-linha small { display: none; }
+  .folha-escrita.modo-folha .texto-escrita[data-visao='colunas'] > p.com-tc[data-coluna='video'] { padding-left: calc(8pt + 60pt); }
+  .folha-escrita.modo-folha .texto-escrita .ficha-do-texto.tc-no-video-ja { font-size: 0; padding: 0 0 0 16px; color: inherit; }
+  .folha-escrita.modo-folha .texto-escrita .ficha-do-texto.tc-no-video-ja::before { display: block; }
+}
+/* a célula nova com texto: o espaço da escolha do tipo, que abre embaixo dela */
+.texto-escrita[data-visao='colunas'] > p.celula-nova { padding-bottom: 44px; transition: padding var(--rapido) var(--suave); }
+.menu.menu-do-tipo.escolha-da-celula { position: absolute; z-index: 45; min-width: 0; max-width: calc(100% - 24px); display: flex; flex-wrap: wrap; align-items: center; gap: 1px; padding: 3px; border-radius: 10px; }
+.escolha-da-celula .menu-item { width: auto; flex: none; min-height: 26px; padding: 2px 7px 2px 3px; gap: 5px; border-radius: 7px; }
+.escolha-da-celula .menu-item .selo { width: 20px; height: 20px; border-radius: 5px; }
+.escolha-da-celula .menu-item .selo svg { width: 12px; height: 12px; }
+.escolha-da-celula .menu-item.ativo { background: var(--neutro); font-weight: 600; }
+.escolha-da-celula .menu-texto { font-size: 12.5px; }
+.escolha-da-celula-tecla { padding: 0 6px 0 5px; font-size: 11px; color: var(--tinta3); white-space: nowrap; }
+.escolha-da-celula-tecla kbd { padding: 0 4px; border: 0; border-radius: 4px; background: var(--neutro); box-shadow: none; font: 500 11px var(--sans); }
 .texto-escrita .celula-vazia[data-coluna='video'] { grid-column: 1; }
 .texto-escrita .celula-vazia[data-coluna='audio'] { grid-column: 2; }
 /* a locação, na linha inteira: o rótulo da margem já diz o que ela é, o pino sai */
@@ -400,7 +427,7 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
 .folha-escrita.modo-folha .texto-escrita[data-visao='colunas'] > p:not(.abre) { padding-top: 0; }
 
 @media (prefers-reduced-motion: reduce) {
-  .escrita-ver, .cabeca-das-colunas, .texto-escrita .celula-vazia, .sair-da-folha, .folha-escrita.modo-folha .texto-escrita .comentario-trecho::after { animation: none; }
+  .escrita-ver, .cabeca-das-colunas, .texto-escrita .celula-vazia, .texto-escrita .tc-no-video, .sair-da-folha, .folha-escrita.modo-folha .texto-escrita .comentario-trecho::after { animation: none; }
   ::view-transition-group(folha-escrita), ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 }
 @media print { .sair-da-folha { display: none; } }
@@ -426,7 +453,7 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
   .folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > p.abre[data-coluna='video']::after { content: 'Vídeo'; }
   .folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > p.abre[data-coluna='audio']::after { content: 'Áudio'; }
   .folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > p.abre:first-child::after { top: 2px; }
-  .texto-escrita .celula-vazia, .cabeca-das-colunas { display: none; }
+  .texto-escrita .celula-vazia, .texto-escrita .tc-no-video, .cabeca-das-colunas { display: none; }
   .folha-escrita-corpo:has(.texto-escrita[data-visao='colunas']) .margem-dos-tipos { display: none; }
   .folha-escrita.modo-folha { padding: 40px 18px 60px; }
   .pagina-escrita.modo-folha .escrita { padding-top: 60px; }
