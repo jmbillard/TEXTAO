@@ -59,6 +59,7 @@ import { cadeadoNaRevisao, versoesNaRevisao } from '../modelo/cadeado';
 import { CadeadoDoTexto } from './CadeadoDoTexto';
 import { ehAlteracao } from '../modelo/alteracoes';
 import { AVISO_DA_PONTUACAO, pontuacaoSobrando } from '../modelo/marcaDaArte';
+import { cssDaOnda, useCorDaFalta } from './ondaDaArte';
 import { AvisoNaArte } from './ArteDaProducao';
 import { ArtesDaRevisao, CaminhosDaRevisao, InformacoesDaRevisao, PessoasDaRevisao, useProducaoDoRoteiro } from './InformacoesDaRevisao';
 import { abrirEscolhaDoRedator } from './redatorDaRevisao';
@@ -750,6 +751,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
     );
   }, [saida, unicas, marcasArte]);
   // #343: a marca que começa ou termina em pontuação (ou espaço) que sobra: o aviso na lista e na marca do texto
+  const corDaFalta = useCorDaFalta();
   const sobraNasMarcas = useMemo(() => new Set(marcasArte.filter((m) => pontuacaoSobrando(m.texto)).map((m) => m.id)), [marcasArte]);
   const comSobra = (ids: readonly string[]) => ids.some((id) => sobraNasMarcas.has(id));
   /** as artes com o aviso, pela chave (a lista do card na revisão acha a arte pelo nome) */
@@ -2019,9 +2021,9 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       {editor && !decupagemAoLado && <FolhaDaDecupagem editor={editor} lida={decupagem} aberta={decupagemAberta} fechar={() => setDecupagemAberta(false)} controle="roteiro-mais" ir={irAoTrecho} />}
       {realce && <style>{`.texto u.arte[data-id="${CSS.escape(realce)}"]{position:relative;animation:selecionar-arte .5s cubic-bezier(.45,0,.3,1) forwards}.texto u.arte[data-id="${CSS.escape(realce)}"]::after{content:'';position:absolute;top:-.2em;width:.5em;height:1.4em;margin-left:-.25em;pointer-events:none;background:var(--ibeam-arte) no-repeat center/contain;animation:arrastar-cursor-arte .5s cubic-bezier(.45,0,.3,1) forwards}`}</style>}
       {/* #343: a marca com a pontuação sobrando, no texto: o sublinhado ondulado na cor da falta */}
-      {sobraNasMarcas.size > 0 && <style>{`.texto u.arte:is(${[...sobraNasMarcas].map((id) => `[data-id="${CSS.escape(id)}"]`).join(',')}){text-decoration-style:wavy;text-decoration-color:var(--falta);text-decoration-skip-ink:none}`}</style>}
+      {sobraNasMarcas.size > 0 && <style>{cssDaOnda([...sobraNasMarcas], corDaFalta)}</style>}
       {jaNoTexto.length > 0 && <style>{`.texto u.arte:is(${jaNoTexto.map((a) => `[data-id="${CSS.escape(a.id)}"]`).join(',')}){color:color-mix(in srgb,var(--tinta) 55%,transparent);text-decoration-color:transparent}`}</style>}
-      {soltando && <style>{`.texto u.arte[data-id="${CSS.escape(soltando)}"]{background-size:100% 100%;animation:soltar-arte .5s cubic-bezier(.45,0,.3,1) forwards}`}</style>}
+      {soltando && <style>{`.texto u.arte[data-id="${CSS.escape(soltando)}"]{background-size:100% 100%,var(--onda,100%) var(--onda-h,100%);animation:soltar-arte .5s cubic-bezier(.45,0,.3,1) forwards}`}</style>}
       {emLote ? (
         // no celular, o lote toma o lugar da barra de baixo: a contagem, os fogos e o ✕ em cima; as ações embaixo
         <div className="barra-lote no-celular" role="toolbar" aria-label="Marcar as artes selecionadas">
