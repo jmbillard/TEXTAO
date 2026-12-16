@@ -3950,6 +3950,26 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .card-dup dt { font: 600 10px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
 .card-dup dd { margin: 2px 0 0; font: 400 14px/1.4 var(--sans); color: var(--tinta); overflow-wrap: anywhere; }
 .painel-dup .dica { margin-bottom: 12px; }
+/* a lixeira ao lado do Fica / Sai; a confirmação no lugar dela; a coluna (ou o card, no celular) que sai fecha a vaga */
+.tabela-dup { transition: grid-template-columns var(--medio) var(--suave); }
+.topo-col-dup { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.topo-card-dup { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.lixeira-dup { color: var(--tinta3); }
+.lixeira-dup:hover { color: var(--perigo); }
+.lixeira-dup:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
+.confirma-lixeira-dup { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; width: 100%; }
+.confirma-lixeira-dup .pergunta-dup { font: 600 13px/1.4 var(--sans); color: var(--tinta); overflow-wrap: anywhere; min-width: 0; }
+.confirma-lixeira-dup .botoes-dup { display: flex; gap: 6px; margin-left: auto; }
+.confirma-lixeira-dup .botao { padding: 4px 10px; font-size: 13px; }
+.tabela-dup .col-dup { transition: opacity var(--medio) var(--suave), padding var(--medio) var(--suave); }
+.tabela-dup .col-dup.saindo { opacity: 0; padding-left: 0; padding-right: 0; overflow: hidden; white-space: nowrap; }
+.vaga-card-dup { display: grid; grid-template-rows: 1fr; margin: 10px 0; transition: grid-template-rows var(--medio) var(--suave), opacity var(--medio) var(--suave), margin var(--medio) var(--suave); }
+.vaga-card-dup > .card-dup { min-height: 0; overflow: hidden; margin: 0; }
+.vaga-card-dup.saindo { grid-template-rows: 0fr; opacity: 0; margin: 0; }
+.saiu-dup { margin: 10px 0 4px; }
+@media (prefers-reduced-motion: reduce) {
+  .tabela-dup, .tabela-dup .col-dup, .vaga-card-dup { transition: none; }
+}
 /* apagar um card (#67): o botão no caso aberto, a confirmação e o modo só olhar */
 .botao.perigo { color: var(--perigo); border-color: color-mix(in srgb, var(--perigo) 45%, transparent); }
 .botao.perigo:hover { border-color: var(--perigo); }

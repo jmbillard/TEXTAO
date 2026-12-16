@@ -42,6 +42,11 @@ describe('agrupar as linhas da produção da arte', () => {
     expect(duplicadasDaProducao(linhas, { desde: DESDE - 120_000 }).map((c) => c.chave)).toEqual(['VELHA 1 08']);
   });
 
+  it('a linha do card que não existe mais no Trello sai: a dupla deixa de ser duplicada', () => {
+    const linhas = [linha('Virada na Avenida 31/12', { arquivado: true }), linha('Virada na Avenida 31/12', { cardApagadoNoTrello: true }), linha('Luzes 30/12'), linha('Luzes 30/12'), linha('Luzes 30/12', { cardApagadoNoTrello: true })];
+    expect(grupos(linhas)).toEqual([['Luzes 30/12', 'Luzes 30/12']]);
+  });
+
   it('a mesma linha (o mesmo card) duas vezes não vira caso', () => {
     const a = linha('Eco 3/11');
     expect(grupos([a, { ...a, registro: 'outra' }])).toEqual([]);

@@ -45,7 +45,7 @@ type CardFalso = { id: string; idShort: number; name: string; closed: boolean; i
 type LinhaFalsa = { registro: string; card_ID: string | null; claquete: string; praca: string | null; data_entrada: string | null; data_entrega?: string | null; artes_quantidade?: number | null; status: unknown; designers: unknown; arquivado: boolean | null; entregue: boolean | null; filme: unknown; __last_modified_time?: string };
 type ArteFalsa = { id: string; arte: string; tipo: string; atracao: unknown; claquete: { id: string; title: string }[]; filme: unknown };
 /** Onde o Trello ou o Teable de mentira falham (o passo do apagar que para no meio). */
-type Falha = 'religar' | 'comentar' | 'apagar' | 'criar';
+type Falha = 'religar' | 'comentar' | 'apagar' | 'criar' | 'ler';
 /** Um card que o PROMeiro criou no Trello de mentira (recriar da cópia, #68): o que foi escrito nele. */
 type CardCriado = { id: string; idList: string; name: string; desc: string; checklists: { nome: string; itens: string[] }[]; campos: Record<string, unknown>; anexos: string[] };
 
@@ -172,6 +172,7 @@ function falsos() {
       return { ok: true, status: 200, json: async () => ({}), text: async () => '' };
     }
     if (metodo !== 'GET') throw new Error(`pedido inesperado ao Trello: ${metodo} ${u.pathname}`);
+    if (falhar.has('ler')) return erro(401);
     const umCard = /^\/1\/cards\/([0-9a-f]{24})$/.exec(u.pathname);
     if (!umCard) throw new Error(`pedido inesperado ao Trello: ${u.pathname}`);
     const x = noTrello.find((y) => y.id === umCard[1]);
@@ -318,14 +319,14 @@ describe('o detalhe de um caso', () => {
     return r.json();
   };
 
-  it('o caso aberto mostra só o que a produção tem, sem nenhum pedido ao Trello', async () => {
+  it('o caso aberto mostra só o que a produção tem; do Trello, só confere que os cards existem', async () => {
     const { chefe, linhas, pedidos } = await comServidor();
     // o roteiro guardado no PROMeiro que foi para o primeiro show
     await chefe('/api/roteiros/rot-show-1', { method: 'PUT', body: JSON.stringify({ roteiro: { meta: { claquete: 'Show da Noite 20/11 SP' }, doc: { type: 'doc', content: [] } }, nArtes: 1 }) });
     await chefe('/api/roteiros/rot-show-1/trello', { method: 'POST', body: JSON.stringify({ jaEsta: { card: linhas.show1.card_ID } }) });
     pedidos.length = 0;
     const caso = await abrir(chefe, 'Show da Noite 20/11 SP');
-    expect(pedidos).toEqual([]);
+    expect(pedidos.sort()).toEqual([`GET /1/cards/${linhas.show1.card_ID}`, `GET /1/cards/${linhas.show2.card_ID}`].sort());
     expect(caso.sugestao).toEqual({ fica: linhas.show1.card_ID, saem: [linhas.show2.card_ID] });
     expect(caso.cards).toHaveLength(2);
     expect(caso.cards[0]).toEqual({
@@ -346,17 +347,34 @@ describe('o detalhe de um caso', () => {
       // para apagar (#67): o código que a confirmação pede e a última mudança da linha no Teable
       codigo: linhas.show1.card_ID!.slice(-4),
       modificadoEm: linhas.show1.__last_modified_time,
+      // a linha que só o Teable tem não tem Produção no PROMeiro: sem o Apagar da Produção
+      producao: null,
     });
     expect(caso.cards[1]).toMatchObject({ id: linhas.show2.card_ID, arquivado: true, status: ['ENTRADA'], designers: [], artes: null, entrega: null, acervo: 0, roteiro: null, motivo: 'Arquivado sem sair da entrada.' });
     expect(Date.parse(caso.cards[1].criado) - Date.parse(caso.cards[0].criado)).toBeGreaterThan(0);
   });
 
-  it('a sugestão do caso aberto é a da lista: o card apagado no Trello não muda nada (o PROMeiro não lê o Trello)', async () => {
+  it('o card que o Trello diz que não existe (404) sai das Duplicadas ao abrir o caso: a dupla deixa de ser duplicada', async () => {
     const { chefe, linhas, pedidos } = await comServidor();
+    const antes = (await (await chefe('/api/duplicadas')).json()) as Lista;
+    const praia = antes.casos.find((c) => c.claquete === 'Praia do Sol 22/11')!;
+    const r = await chefe(`/api/duplicadas/caso?id=${encodeURIComponent(praia.id)}`);
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ saiuDasDuplicadas: `O card …${linhas.praia2.card_ID!.slice(-4)} não existe mais no Trello: a Produção dele saiu das Duplicadas.` });
+    // só a existência dos dois cards, nada escrito
+    expect(pedidos.sort()).toEqual([`GET /1/cards/${linhas.praia1.card_ID}`, `GET /1/cards/${linhas.praia2.card_ID}`].sort());
+    const depois = (await (await chefe('/api/duplicadas')).json()) as Lista;
+    expect(depois.casos.map((c) => c.claquete)).not.toContain('Praia do Sol 22/11');
+    expect(depois.pendentes).toBe(antes.pendentes - 1);
+    // quem abre de novo (outra aba, o duplo pedido do React) ouve o mesmo motivo
+    expect(await (await chefe(`/api/duplicadas/caso?id=${encodeURIComponent(praia.id)}`)).json()).toEqual({ saiuDasDuplicadas: expect.stringMatching(/não existe mais no Trello/) });
+  });
+
+  it('erro do Trello que não é "não existe" (fora do ar, sem permissão) não tira nada', async () => {
+    const { chefe, linhas, falhar } = await comServidor();
+    falhar.add('ler');
     const caso = await abrir(chefe, 'Praia do Sol 22/11');
-    expect(caso.sugestao).toEqual({ fica: linhas.praia1.card_ID, saem: [linhas.praia2.card_ID] });
-    expect(caso.cards[1]).toMatchObject({ id: linhas.praia2.card_ID, claquete: 'PRAIA DO SOL 22/11', arquivado: false, designers: ['Designer Um'], entrada: linhas.praia2.data_entrada, motivo: 'Entrou depois na produção.' });
-    expect(pedidos).toEqual([]);
+    expect(caso.cards.map((c: { id: string }) => c.id)).toEqual([linhas.praia1.card_ID, linhas.praia2.card_ID]);
   });
 
   it('o caso que não existe mais no período responde 404', async () => {
