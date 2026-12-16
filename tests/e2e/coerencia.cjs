@@ -424,6 +424,8 @@ async function opcoesDoBalao(alvo) {
   const nomes = await balao.locator('li button .n').allTextContents();
   await botao.page().keyboard.press('Escape');
   await balao.waitFor({ state: 'detached' });
+  // o botão ignora o clique em até 250 ms depois de fechar o balão (#509): quem abre de novo espera passar
+  await botao.page().waitForTimeout(300);
   return nomes;
 }
 

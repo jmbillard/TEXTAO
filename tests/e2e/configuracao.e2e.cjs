@@ -1021,7 +1021,11 @@ async function seloDaPraca(navegador, url, app, tema) {
   await editor.locator('.botao', { hasText: 'Pronto' }).click();
   await regra(p, 'IN').locator('.cfg-ed.regra').click();
   // com uma regra só, texto fixo: sem seletor, sem "termina em" nem "começa com"
-  assert.equal(await regra(p, 'IN').locator('.cfg-editor [role="radiogroup"]').count(), 0);
+  // (o único radiogroup do editor é o "Letras · Ícone" do filtro das Produções, da identidade; a regra não tem)
+  assert.equal(await regra(p, 'IN').locator('.cfg-editor').getByRole('button', { name: 'De onde vem a praça' }).count(), 0);
+  const gruposDaIn = regra(p, 'IN').locator('.cfg-editor [role="radiogroup"]');
+  assert.equal(await gruposDaIn.count(), 1);
+  assert.match((await gruposDaIn.getAttribute('aria-label')) ?? '', /no filtro das Produções$/);
   assert.equal((await regra(p, 'IN').locator('.cfg-editor .cfg-regra-fixa').textContent()).trim(), 'pelo campo do card');
   const editorDaIn = (await regra(p, 'IN').locator('.cfg-editor').textContent()) ?? '';
   assert.ok(!/termina em|começa com/.test(editorDaIn), 'o editor da IN não oferece termina em nem começa com');
@@ -1253,7 +1257,7 @@ async function novaSemOpcao(navegador, url, app, tema) {
   assert.deepEqual(pedidosAoTrello.filter((x) => !x.startsWith('GET')), [], 'nada vai ao Trello: nenhuma opção, nenhuma lista');
   assert.deepEqual(await textos(regra(p, 'EVENTOS').locator('.cfg-marca.sem-opcao')), ['sem opção no Trello']);
   const eu = await p.evaluate(() => fetch('/api/eu').then((r) => r.json()));
-  assert.deepEqual(eu.pracas.find((x) => x.sigla === 'EVENTOS'), { sigla: 'EVENTOS', nome: 'Eventos', letras: 'EV', icone: 'pino', padrao: false, regra: { onde: 'etiqueta', palavras: ['EVENTO'] }, tambem: [], entrada: '', saida: '', opcao: '', semOpcao: true });
+  assert.deepEqual(eu.pracas.find((x) => x.sigla === 'EVENTOS'), { sigla: 'EVENTOS', nome: 'Eventos', letras: 'EV', icone: 'pino', noFiltro: 'letras', padrao: false, regra: { onde: 'etiqueta', palavras: ['EVENTO'] }, tambem: [], entrada: '', saida: '', opcao: '', semOpcao: true });
   assert.deepEqual(erros, [], `praça sem opção ${nome}: erros na página`);
   await ctx.close();
   await app.mudarConfiguracao({ PRACAS: antes }).antigaFechada;
@@ -1314,7 +1318,7 @@ async function conexoes(navegador, url, app, teable, tema) {
   assert.equal(await p.locator(`${CONEXOES} .cfg-con-l`).count(), 2);
   assert.deepEqual(await textos(p.locator(`${CONEXOES} .cfg-con-texto small`)), ['Arte · Promo · achado pela lista de uma praça', 'Base falsa · 14 tabelas achadas pelo nome']);
   assert.deepEqual(await textos(p.locator(`${CONEXOES} .cfg-tudo-l`, { hasText: 'Produção da arte' }).locator('> span')), ['Produção da arte', 'arte_producao_x7', 'achada pelo nome']);
-  assert.deepEqual(await textos(p.locator(`${CONEXOES} .cfg-tudo-l`, { hasText: 'Designers' }).locator('> span')), ['Designers', 'designers_x6', 'achada pelo nome']);
+  assert.deepEqual(await textos(p.locator(`${CONEXOES} .cfg-tudo-l`, { hasText: /^\s*Designers/ }).locator('> span')), ['Designers', 'designers_x6', 'achada pelo nome']);
   await semRolagemDeLado(p, `conexões ${nome}, aberta`);
   await capturar(p, `41-conexoes-aberta-${nome}`);
 
