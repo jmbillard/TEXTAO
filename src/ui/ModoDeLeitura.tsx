@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { UltimoEnvio } from '../dados/armazenamento';
 import { marcaDaLetraEVersao } from '../modelo/letraEVersao';
+import { SeletorComIcones } from './IconeDoSeletor';
 import { Icone } from './icones';
 import { atalho, dataPorExtenso, trocarComTransicao } from './util';
 
@@ -26,15 +27,27 @@ export function useExibicaoFolha() {
   return { naFolha, alternar, sair };
 }
 
-/** Na Folha, só a folha: o topo, a barra, as artes e o rodapé saem; fica o .docx e o caminho de volta. */
-export function SairDaFolha({ baixarDocx, sair }: { baixarDocx: () => void; sair: () => void }) {
+/** As duas escritas que a Folha mostra (#460, nota do usuário no J3): o texto corrido ou as colunas. */
+const ESCRITAS_DA_FOLHA = [
+  { id: 'texto', nome: 'Texto corrido', icone: 'corrido', dica: 'A Folha em texto corrido' },
+  { id: 'colunas', nome: 'Colunas', icone: 'colunas', dica: 'A Folha em colunas: vídeo e áudio' },
+] as const;
+
+/** Na Folha, só a folha: o topo, a barra, as artes e o rodapé saem; ficam a escolha entre o texto corrido e as colunas
+    e o caminho de volta, o "Sair da Folha", botão principal (o atalho só aparece com o teclado). O .docx mora no "···". */
+export function SairDaFolha({ visao, trocarVisao, sair }: { visao: 'texto' | 'colunas'; trocarVisao: (v: 'texto' | 'colunas') => void; sair: () => void }) {
   return (
     <div className="sair-da-folha" role="toolbar" aria-label="Folha">
-      <button type="button" className="botao-texto" onClick={baixarDocx}>
-        <Icone nome="baixar" tam={14} traco={2} /> .docx
-      </button>
-      <button type="button" className="botao" onClick={sair}>
-        Sair da Folha <kbd>{atalho('Mod-Shift-l')}</kbd>
+      <SeletorComIcones
+        className="sair-da-folha-escrita"
+        rotulo="A Folha em"
+        dado="escrita"
+        opcoes={ESCRITAS_DA_FOLHA.map((o) => ({ id: o.id, nome: o.nome, icone: <Icone nome={o.icone} tam={14} traco={2} />, dica: o.dica }))}
+        escolhida={visao}
+        escolher={trocarVisao}
+      />
+      <button type="button" className="botao primario" onClick={sair}>
+        Sair da Folha <kbd className="so-no-teclado">{atalho('Mod-Shift-l')}</kbd>
       </button>
     </div>
   );

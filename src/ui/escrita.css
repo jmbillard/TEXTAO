@@ -231,6 +231,8 @@ button.convite-da-folha-saida { color: var(--tinta); }
 .texto-escrita .ficha-do-texto-corte::before { -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9a3 3 0 1 0 0-6a3 3 0 1 0 0 6 M6 21a3 3 0 1 0 0-6a3 3 0 1 0 0 6 M8.1 7.9L20 20 M8.1 16.1L20 4'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9a3 3 0 1 0 0-6a3 3 0 1 0 0 6 M6 21a3 3 0 1 0 0-6a3 3 0 1 0 0 6 M8.1 7.9L20 20 M8.1 16.1L20 4'/%3E%3C/svg%3E") center / contain no-repeat; }
 .texto-escrita .ficha-do-texto:hover { background-color: color-mix(in srgb, var(--c, var(--tinta)) 16%, var(--neutro)); }
 .texto-escrita .ficha-do-texto-pasta { display: none; }
+/* o caminho quebra depois da barra (o `<wbr>` da decoração) e só no aperto, dentro do nome; nunca vaza da caixa */
+.texto-escrita .ficha-do-texto-arquivo { overflow-wrap: break-word; }
 @keyframes surgir-ficha-escrita { from { background-color: transparent; } }
 
 /* os menus da escrita: o do tipo e o "Recado para…" (o .menu de sempre, com a cabeça e o selo na cor do tipo) */
@@ -309,7 +311,6 @@ button.convite-da-folha-saida { color: var(--tinta); }
 .escrita-ver { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 16px; animation: entrar-suave 0.4s 0.12s var(--suave) both; }
 .escrita-ver .segmento button { height: 28px; }
 /* o seletor é o SeletorComIcones (estilos.css) */
-.escrita-ver-docx { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 
 /* as colunas: a grade vídeo | áudio, com cada trecho no lugar que a decoração dá (o grid-row vem dela) */
 .folha-escrita-corpo:has(.texto-escrita[data-visao='colunas']) { padding-left: 0; }
@@ -351,8 +352,17 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
 .pagina-escrita.modo-folha .escrita { grid-template-columns: minmax(0, 1fr); max-width: 900px; padding-top: 72px; }
 .pagina-escrita.modo-folha .escrita-lado { display: none; }
 .sair-da-folha { position: fixed; top: 14px; right: 18px; z-index: 40; display: flex; align-items: center; gap: 10px; animation: entrar-suave 0.35s 0.1s var(--suave) both; }
-.sair-da-folha .botao, .sair-da-folha .botao-texto { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.sair-da-folha .botao { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.sair-da-folha .segmento button { min-height: 32px; }
 .sair-da-folha kbd { font: 600 10.5px var(--mono); padding: 1px 5px; }
+/* o "Sair da Folha" é o botão principal: a tecla tingida da cor do texto dele, e só com teclado */
+.sair-da-folha .botao.primario kbd { background: color-mix(in srgb, var(--papel) 20%, transparent); color: var(--papel); }
+@media (pointer: coarse) { .sair-da-folha .so-no-teclado { display: none; } }
+/* no celular, a faixa de cima ocupa a largura, com alvos de 44px; a folha começa 12px abaixo dela (a faixa acaba em 60px) */
+@media (max-width: 600px) {
+  .sair-da-folha { left: 10px; right: 10px; justify-content: space-between; }
+  .sair-da-folha .segmento button, .sair-da-folha .botao { min-height: 44px; min-width: 44px; }
+}
 
 .folha-escrita.modo-folha { background: var(--folha-papel); border-color: transparent; box-shadow: var(--sombra-folha); padding: 72px 88px 96px; animation: none; }
 .folha-escrita.modo-folha .folha-escrita-cabeca { padding: 0; margin: 0 0 18px; border: 0; }
@@ -520,7 +530,7 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
   .escrita-barra .visibilidade { min-width: 44px; justify-content: center; }
   .escrita-comentar { min-width: 44px; justify-content: center; }
   .escrita-ver .segmento button { height: 44px; min-width: 44px; }
-  .escrita-ver :is(.escrita-ver-seletor button, .escrita-ver-docx) { min-height: 44px; }
+  .escrita-ver .escrita-ver-seletor button { min-height: 44px; }
   /* o menu do roteiro (#231): o "···" com 44 px de toque, como os outros da barra */
   .escrita-menu .mais-acoes { min-width: 44px; min-height: 44px; }
   .escrita-menu .menu-item { min-height: 44px; }

@@ -274,6 +274,18 @@ export function recusarPalpiteDeArte(editor: Editor, pos: number): boolean {
 
 /* ---------- as fichas ---------- */
 
+/** O caminho quebra depois de cada barra (`<wbr>`), e não no meio do nome: o caminho na rede de uma pasta funda cabe na
+    caixa sem vazar. Só dos elementos de decoração: o texto do roteiro não muda. */
+function quebrasDoCaminho(caminho: string, inicio: number): Decoration[] {
+  const quebras: Decoration[] = [];
+  for (let i = 0; i < caminho.length - 1; i++) {
+    if (caminho[i] !== '/' && caminho[i] !== '\\') continue;
+    const em = inicio + i + 1;
+    quebras.push(Decoration.widget(em, () => document.createElement('wbr'), { side: -1, key: `quebra:${em}`, ignoreSelection: true }));
+  }
+  return quebras;
+}
+
 /** As fichas do texto como decoração, menos a que o cursor (ou a seleção) toca: ela ainda está sendo digitada. E o
     tracejado do palpite de arte (#464). */
 function decorarFichas(state: EditorState): DecorationSet {
@@ -284,6 +296,7 @@ function decorarFichas(state: EditorState): DecorationSet {
     for (const f of fichasDoTexto(textoDoNo(no))) {
       const a = pos + 1 + f.ini;
       const b = pos + 1 + f.fim;
+      if (f.tipo === 'arquivo') decos.push(...quebrasDoCaminho(f.texto, a));
       if (from <= b && to >= a) continue;
       const attrs = { class: `ficha-do-texto ficha-do-texto-${f.tipo}`, 'data-ficha': f.completo ?? f.texto, 'data-tipo-ficha': f.tipo };
       decos.push(Decoration.inline(a, b, attrs));

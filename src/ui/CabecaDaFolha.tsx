@@ -11,7 +11,7 @@ import { SeletorDePraca } from './pecas';
 import { atalho, quandoComecou } from './util';
 
 /* A cabeça da folha de escrita (saiu da `TelaDeEscrita`, #460): a linha do estado (com a claquete, depois do Enviar) e,
-   à direita dela, o seletor Texto | Colunas | Folha com o .docx; o título, que é a claquete, com o autocompletar dela
+   à direita dela, o seletor Texto | Colunas | Folha; o título, que é a claquete, com o autocompletar dela
    (`useClaqueteNoTitulo`); e a linha de quem escreve com a praça. */
 
 /** As opções do seletor da folha (#231): a não escolhida mostra só o ícone (o nome no title e no aria-label). */
@@ -50,12 +50,11 @@ interface Props {
   praca?: PracaNaCabeca;
   vendo: ExibicaoDaEscrita;
   ver: (exibicao: ExibicaoDaEscrita) => void;
-  baixarDocx: () => void;
   /** as claquetes que já existem, para o autocompletar do título */
   claquetes: readonly ClaqueteExistente[];
 }
 
-export function CabecaDaFolha({ meta, estadoDoEscrito, estadoDaAprovacao, campoDoTitulo, tituloEditavel, pedeOTitulo, mudarTitulo, irParaOTexto, naFolha, autor, criadoEm, praca, vendo, ver, baixarDocx, claquetes }: Props) {
+export function CabecaDaFolha({ meta, estadoDoEscrito, estadoDaAprovacao, campoDoTitulo, tituloEditavel, pedeOTitulo, mudarTitulo, irParaOTexto, naFolha, autor, criadoEm, praca, vendo, ver, claquetes }: Props) {
   const claquete = useClaqueteNoTitulo(campoDoTitulo, claquetes, mudarTitulo);
   // o título cresce com o texto, sem barra de rolagem
   useLayoutEffect(() => {
@@ -71,7 +70,7 @@ export function CabecaDaFolha({ meta, estadoDoEscrito, estadoDaAprovacao, campoD
         <p className="folha-escrita-sobre">
           Roteiro <span aria-hidden="true">·</span> {estadoDaAprovacao && (estadoDoEscrito !== 'enviado' || estadoDaAprovacao !== 'aprovado') ? NOME_DA_APROVACAO[estadoDaAprovacao].toLowerCase() : estadoDoEscrito === 'enviado' ? <>enviado <span aria-hidden="true">·</span> <span className="folha-escrita-claquete"><NomeDaClaquete nome={meta.claquete} marca={marcaDaLetraEVersao(letraEVersaoDoRoteiro(meta))} /></span></> : 'sendo escrito'}
         </p>
-        {/* ver (#193, #231): um seletor só, Texto | Colunas | Folha, e o .docx à parte, igual à Folha */}
+        {/* ver (#193, #231): um seletor só, Texto | Colunas | Folha (o .docx está no "···") */}
         <div className="escrita-ver" role="toolbar" aria-label="Ver o roteiro">
           <SeletorComIcones
             className="escrita-ver-seletor"
@@ -81,9 +80,6 @@ export function CabecaDaFolha({ meta, estadoDoEscrito, estadoDaAprovacao, campoD
             escolhida={vendo}
             escolher={ver}
           />
-          <button type="button" className="botao-texto escrita-ver-docx" onClick={baixarDocx}>
-            <Icone nome="baixar" tam={14} traco={2} /> .docx
-          </button>
         </div>
       </div>
       <textarea
