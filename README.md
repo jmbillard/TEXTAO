@@ -228,13 +228,16 @@ O PROJETISTA, com um clique no campo vazio, mostra os `.aep` que a equipe criou 
 sem ela, com a revogada ou com o PROMeiro fora do ar, do fluxo `projetos-recentes` do n8n, no mesmo formato
 (`docs/webhook-projeto.md` do Padeiro).
 
-- `GET /api/padeiro/projetos-recentes`, com a chave: `{ atualizado_em, projetos: [...] }`. Um item por `.aep` (o
+- `GET /api/padeiro/projetos-recentes`, com a chave: `{ atualizado_em, designers, projetos: [...] }`. Um item por `.aep` (o
   registro mais novo da tabela `projetos`; o mesmo arquivo no Windows e no Mac conta uma vez), o mais novo primeiro, no
   máximo 80. Cada um leva `nome` (o `.aep` sem a extensão), `aep`, `designer`, `sigla`, `login`, `quando` (ISO) e
   `momento` (`criado`, `aberto` ou `alterado`).
 - **O nome do designer** é o do cadastro: primeiro pela chave do Padeiro ligada do mesmo login (ou da mesma sigla),
   depois pelas keys dos designers (a tabela `KEY_designers` do Teable, que liga o login ou a sigla ao designer). Sem
   cadastro, vai o login da máquina.
+- **`designers`** é o mapa login ou sigla (sem caixa) → nome, de todas as chaves ligadas e de todas as keys, não só das
+  dos projetos da lista: o Padeiro mostra o nome no lugar do login que o `.aep` guarda (tela de informações d'O
+  PROJETISTA: "criado por" e "quem salvou"). Um Padeiro antigo ignora o campo; o n8n não manda.
 - Lê do Postgres do Teable (as tabelas `projetos` e `KEY_designers`; sem a segunda, só a chave do Padeiro dá o nome).
   A pendente também lê; a revogada, `403`; sem a chave, ou com uma que não vale, `401`. Com o Postgres fora ou sem a
   tabela `projetos`, `503`, e o Padeiro vai ao n8n.

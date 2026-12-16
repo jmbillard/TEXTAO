@@ -84,11 +84,13 @@ function limpar(cab: HTMLElement, els: readonly HTMLElement[]) {
  * @param area a `.cu-area` do card (a cabeça e o corpo; recebe `--h1`, `--h2`, `--hc`, `--ph1`, `--ph2`)
  * @param pronto o card já está na tela
  * @param chave o que muda a cabeça sem mudar a altura dela (o pôster que chega com a leitura): mede de novo
+ * @param encolherSeNaoCouber #575: o card abre com a cabeça já encolhida quando o Design não cabe acima do rodapé com ela
+ *   aberta (no celular); o gesto para baixo, no começo, abre a cabeça como sempre. Decide uma vez por card aberto.
  * @returns encolhida: a classe da área (a cabeça toda encolhida)
  */
-export function useCabecaDoCard(area: RefObject<HTMLElement | null>, pronto: boolean, chave = '') {
+export function useCabecaDoCard(area: RefObject<HTMLElement | null>, pronto: boolean, chave = '', encolherSeNaoCouber = false) {
   const [encolhida, setEncolhida] = useState(false);
-  const agora = useRef({ p: 0, ph1: 0, ph2: 0, formas: null as Formas | null, gesto: null as HTMLElement | null, ultimas: new WeakMap<HTMLElement, number>(), elastico: new WeakMap<HTMLElement, 'topo' | 'fim'>(), subiu: false, descida: 0 });
+  const agora = useRef({ p: 0, ph1: 0, ph2: 0, formas: null as Formas | null, gesto: null as HTMLElement | null, ultimas: new WeakMap<HTMLElement, number>(), elastico: new WeakMap<HTMLElement, 'topo' | 'fim'>(), subiu: false, descida: 0, mover: null as ((p: number, dona: HTMLElement | null) => void) | null, decidiu: false });
 
   /** A cabeça no progresso p (sem mexer nos calços). */
   const pintar = useCallback(
@@ -223,8 +225,20 @@ export function useCabecaDoCard(area: RefObject<HTMLElement | null>, pronto: boo
     ro?.observe(a);
     if (cab) for (const el of cab.children) ro?.observe(el);
     void document.fonts?.ready.then(() => medir());
+    // #575: o Design à vista sem rolar (sem a faixa de papel que fica em cima do rodapé fixo)
+    const m = agora.current;
+    if (encolherSeNaoCouber && !m.decidiu && m.mover) {
+      m.decidiu = true;
+      const design = a.querySelector<HTMLElement>('.cu-secao[data-secao="artes"]');
+      const rola = a.querySelector<HTMLElement>('.cu-rola');
+      const pe = a.closest('.cu')?.querySelector<HTMLElement>('.cu-pe');
+      if (design && rola && m.p === 0) {
+        const faixa = pe ? parseFloat(getComputedStyle(pe, '::before').height) || 0 : 0;
+        if (design.getBoundingClientRect().bottom > rola.getBoundingClientRect().bottom - faixa) m.mover(1, null);
+      }
+    }
     return () => ro?.disconnect();
-  }, [area, pronto, medir, chave]);
+  }, [area, pronto, medir, chave, encolherSeNaoCouber]);
 
   useEffect(() => {
     const a = area.current;
@@ -250,6 +264,7 @@ export function useCabecaDoCard(area: RefObject<HTMLElement | null>, pronto: boo
         }
       pintar(p);
     };
+    m.mover = mover;
     const rolou = (e: Event) => {
       const el = e.target;
       if (!(el instanceof HTMLElement) || !el.matches(AREAS_QUE_ROLAM)) return;
@@ -356,6 +371,7 @@ export function useCabecaDoCard(area: RefObject<HTMLElement | null>, pronto: boo
     a.addEventListener('touchmove', arrasto, { capture: true, passive: false });
     a.addEventListener('touchend', solta, { capture: true, passive: true });
     return () => {
+      m.mover = null;
       a.removeEventListener('scroll', rolou, { capture: true });
       a.removeEventListener('wheel', roda, { capture: true });
       a.removeEventListener('pointerdown', aponta, true);

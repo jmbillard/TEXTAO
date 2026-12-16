@@ -75,6 +75,21 @@ export function nomeDoDesigner(chaves: readonly ChaveDoDesigner[], login: string
 }
 
 /**
+ * O mapa login ou sigla → nome do designer, que vai junto da lista (`designers`): o Padeiro mostra o nome no lugar do
+ * login do metadado do projeto (a tela de informações d'O PROJETISTA). As chaves saem sem caixa; a primeira de cada
+ * chave vale (as chaves do Padeiro ligadas vêm antes das keys do Teable); chave ou nome vazios ficam de fora.
+ */
+export function mapaDeNomes(chaves: readonly ChaveDoDesigner[]): Record<string, string> {
+  const mapa: Record<string, string> = Object.create(null);
+  for (const c of chaves) {
+    const k = texto(c.chave).toLowerCase();
+    const nome = texto(c.nome);
+    if (k && nome && !(k in mapa)) mapa[k] = nome;
+  }
+  return { ...mapa };
+}
+
+/**
  * Os projetos recentes: um item por `.aep` (o registro mais novo), dos últimos `dias`, o mais novo primeiro.
  * @param registros as linhas da tabela `projetos` (as sem `.aep` ou sem data ficam de fora)
  * @param chaves as chaves dos designers, para o nome de verdade
