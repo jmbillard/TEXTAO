@@ -32,6 +32,9 @@
   --folha-fibras: url('/papel-claro.svg');
   /* o grão de toda folha, nos dois temas; com as fibras, é a textura do papel que o perfil tira (#262) */
   --folha-grao: url('/papel-grao.svg');
+  /* #460: os pontos da folha de escrita e da folha da revisão, no lugar das fibras: finos e claros (raio 0,8 px, a tinta
+     a 13%), um por passo da entrelinha; cada folha põe o passo e a fase (a grade nasce na linha de base do texto) */
+  --folha-pontos: radial-gradient(circle, color-mix(in srgb, var(--tinta) 13%, transparent) 0.8px, transparent 1.5px);
   --folha-sombra: rgb(40 30 10 / 36%);
   --no-ultra: #fff;
   --edicao: #2f6b47;
@@ -198,6 +201,8 @@
 
 /* sem a textura do papel (#262, a escolha do perfil): a folha lisa, com o fundo claro e a sombra de sempre */
 :root[data-textura='sem'] { --folha-fibras: none; --folha-grao: none; }
+/* os pontos são a textura da folha de escrita e da revisão: saem com ela e, como as fibras, ficam só no estilo Clássico */
+:root:is([data-textura='sem'], [data-estilo]) { --folha-pontos: none; }
 
 /* =========================================================
    Base
@@ -2475,8 +2480,6 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 .nav-folha .seta-nav.voltar svg { transform: scaleX(-1); }
 .nav-folha { padding-block: 8px 6px; }
 
-/* a folha da revisão é papel: as mesmas fibras e o mesmo grão do rascunho dos cadastros */
-.pagina.editor .folha { background: var(--folha-fibras), var(--folha-grao), var(--papel); }
 /* o fim da chamada, escrito à mão */
 .pagina.editor .fim-linha span { font: 500 17.5px/1 var(--sans); font-style: normal; color: var(--tinta3); padding: 0 4px; }
 /* a faixa de navegação fica lisa; a textura é só do papel do texto */

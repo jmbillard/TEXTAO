@@ -32,13 +32,17 @@
 
 .escrita { max-width: var(--largura-da-escrita, 980px); margin: 0 auto; padding: 0 var(--recuo-da-escrita, 32px) 120px; }
 .folha-escrita {
-  background: var(--folha-fibras), var(--folha-grao), var(--papel); border: 1px solid var(--regua); border-radius: 4px;
+  background: var(--papel); border: 1px solid var(--regua); border-radius: 4px;
   box-shadow: var(--sombra-folha); min-height: 70vh;
   padding: 44px 64px 80px; animation: pousar-folha 0.45s var(--suave) both;
 }
 
 .folha-escrita-cabeca { padding-left: var(--margem-dos-tipos); margin-bottom: 26px; padding-bottom: 20px; border-bottom: 1px solid var(--regua); }
-.folha-escrita-sobre { margin: 0 0 6px; font: 600 11.5px var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--tinta3); }
+/* #460: o estado à esquerda e o seletor Texto | Colunas | Folha à direita, na mesma linha; no celular em pé, o seletor
+   fica numa linha só dele, à direita, acima do estado */
+.folha-escrita-topo { display: flex; align-items: center; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; margin-bottom: 6px; }
+.folha-escrita-topo .escrita-ver { margin-top: 0; margin-left: auto; }
+.folha-escrita-sobre { margin: 0; font: 600 11.5px var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--tinta3); }
 .folha-escrita-titulo {
   display: block; width: 100%; resize: none; overflow: hidden; border: 0; padding: 0; margin: 0; background: none; outline: 0;
   font: 400 40px/1.15 var(--serifa); color: var(--tinta); caret-color: var(--ultra);
@@ -51,7 +55,6 @@
 .folha-escrita-quem { margin: 8px 0 0; font-size: 13px; color: var(--tinta3); min-height: 1em; }
 
 /* a margem dos tipos (#190) à esquerda do texto: o espaço já fica guardado, para o texto não pular quando ela chegar */
-.folha-escrita { --margem-dos-tipos: 88px; }
 .folha-escrita-corpo { padding-left: var(--margem-dos-tipos); animation: entrar-suave 0.4s 0.14s var(--suave) both; }
 .folha-escrita .texto-escrita { min-height: 50vh; }
 .folha-escrita .texto-escrita p { font-size: 17px; line-height: 1.75; padding: 6px 0; }
@@ -71,19 +74,53 @@
 /* a folha vazia também começa de um roteiro pronto (#195): o convite fica duas linhas abaixo do cursor, sem empurrar
    o texto, e some com a primeira letra */
 .comecar-na-folha {
-  position: absolute; top: 4.2em; left: var(--margem-dos-tipos); right: 0; margin: 0;
+  position: absolute; top: 5em; left: var(--margem-dos-tipos); right: 0; margin: 0;
   font-size: 14px; line-height: 1.6; color: var(--tinta3); animation: entrar-suave 0.4s 0.2s var(--suave) both;
 }
-.comecar-na-folha .comecar-abrir { display: inline-flex; align-items: center; gap: 5px; font-size: inherit; }
-.comecar-na-folha kbd { font-size: 12px; }
 .comecar-na-folha-lendo { color: var(--tinta2); }
+/* #460: o convite da folha vazia: "COMECE" e as três saídas, uma por linha */
+.convite-da-folha { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.convite-da-folha-titulo { margin-bottom: 4px; font: 600 10.5px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta3); }
+.convite-da-folha-saida { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; max-width: 100%; font: 500 14px/1.35 var(--sans); color: var(--tinta2); text-align: left; overflow-wrap: anywhere; }
+.convite-da-folha-saida > svg { flex: none; }
+button.convite-da-folha-saida { color: var(--tinta); }
+.convite-da-folha-saida.espera { color: var(--tinta3); }
+.convite-da-folha-claquete { font-family: var(--mono); font-weight: 600; }
 /* no Folha e nas colunas, o convite sai (o colar e o soltar continuam valendo); o "lendo" fica */
 .pagina-escrita.modo-folha .comecar-na-folha:not([role="status"]), .pagina-escrita[data-visao="colunas"] .comecar-na-folha:not([role="status"]) { display: none; }
 /* no celular, o convite desce (o "Comece a escrever" quebra em duas linhas) e fica só o abrir: lá não se arrasta nem há Ctrl+V */
 @media (max-width: 600px) {
   .comecar-na-folha { top: 6.6em; }
-  .comecar-no-computador { display: none; }
+  .folha-escrita-topo { flex-direction: column-reverse; align-items: flex-end; }
+  .folha-escrita-topo .folha-escrita-sobre { align-self: flex-start; }
 }
+/* deitado, o seletor volta para a linha do estado */
+@media (max-width: 1000px) and (max-height: 500px) and (orientation: landscape) {
+  .folha-escrita-topo { flex-direction: row; align-items: center; }
+}
+
+/* #460: o autocompletar da claquete, embaixo do título (a lista do MenuLigar), por cima da página; sem lugar embaixo,
+   abre em cima */
+.lista-da-claquete.escolha-nome-menu { position: absolute; max-width: calc(100vw - 32px); min-width: min(300px, calc(100vw - 32px)); z-index: 60; padding: 6px; }
+.lista-da-claquete.em-linha { position: relative; top: auto; left: auto; width: 100%; animation: none; }
+.lista-da-claquete.em-cima { transform: translateY(-100%); animation: abrir-escolha-em-cima 0.16s var(--suave); }
+@keyframes abrir-escolha-em-cima { from { opacity: 0; transform: translateY(calc(-100% + 4px)); } }
+.lista-da-claquete.menu-ligar ul { border-top: 0; padding-top: 0; max-height: var(--alto-da-lista, 280px); }
+.lista-da-claquete li { justify-content: flex-start; font-size: 13.5px; }
+.lista-da-claquete li > svg { flex: none; color: var(--tinta3); }
+.lista-da-claquete .nome-da-opcao { flex: 1; }
+.lista-da-claquete .nota { flex: none; max-width: 45%; overflow-wrap: anywhere; text-align: right; font: 500 12px var(--sans); color: var(--tinta3); }
+.lista-da-claquete .nome-da-opcao mark { background: none; color: var(--ultra); font-weight: 700; }
+.lista-da-claquete .tecla-da-opcao { flex: none; padding: 1px 5px; border-radius: 4px; background: var(--neutro); font: 600 10.5px var(--mono); color: var(--tinta3); }
+@media (pointer: coarse) { .lista-da-claquete .tecla-da-opcao { display: none; } }
+.lista-da-claquete-semana { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; padding: 6px 4px 2px; font: 600 10.5px var(--sans); color: var(--tinta3); text-align: center; text-transform: uppercase; }
+.lista-da-claquete-semana b { grid-column: 1 / -1; padding: 0 2px 4px; text-align: left; font: 600 13px var(--sans); text-transform: none; color: var(--tinta); }
+.lista-da-claquete.calendario ul { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; padding: 4px; }
+.lista-da-claquete.calendario li { justify-content: center; min-height: 34px; padding: 0; border-radius: 8px; font: 500 13px var(--sans); font-variant-numeric: tabular-nums; }
+.lista-da-claquete.calendario li.passou { color: var(--tinta3); opacity: 0.45; cursor: default; }
+.lista-da-claquete.calendario li.hoje { background: var(--ultra-suave); color: var(--ultra-tinta); font-weight: 700; }
+.lista-da-claquete.calendario li.hoje.marcado { outline: 2px solid var(--ultra); outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) { .lista-da-claquete, .lista-da-claquete.em-cima { animation: none; } }
 
 @media (prefers-reduced-motion: reduce) {
   .comecar-na-folha { animation: none; }
@@ -467,7 +504,7 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
   /* o menu do roteiro (#231): o "···" com 44 px de toque, como os outros da barra */
   .escrita-menu .mais-acoes { min-width: 44px; min-height: 44px; }
   .escrita-menu .menu-item { min-height: 44px; }
-  .comecar-na-folha .comecar-abrir { min-height: 44px; }
+  .comecar-na-folha :is(.comecar-abrir, .a-partir-do-ultimo) { min-height: 44px; }
 }
 
 /* o Esc solta o texto (#266): o cursor some, e o Tab seguinte sai da folha; digitar ou clicar prende de novo */

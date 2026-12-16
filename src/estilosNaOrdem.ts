@@ -76,5 +76,7 @@ import './ui/folhasA4.css';
 import './ui/minimapa.css';
 import './ui/aprovacao.css';
 import './ui/escrita.css';
+import './ui/pontosDaFolha.css';
+import './ui/reguaDoTempo.css';
 import './ui/vitrine/vitrine.css';
 import './ui/semRolagemLateral.css';

@@ -7,7 +7,8 @@
 //   juntam (a cópia) e somem no fim; o bloco à vista, também.
 // - Nada vaza durante a troca (nenhum bloco sai da largura da folha, nenhuma rolagem de lado), no claro e no escuro,
 //   no computador e no tablet.
-// - O minimapa sai deslizando para a lateral no Original e volta do mesmo jeito; a janela acompanha a rolagem suave.
+// - O minimapa sai deslizando para a lateral no Original e volta do mesmo jeito; a janela segue a rolagem no mesmo
+//   quadro (#460).
 // - Com o movimento reduzido, nada anima (nem corte, nem cópia, nem deslize), e o bloco à vista continua no lugar.
 // Com CAPTURAS=pasta, grava os quadros da troca (a animação parada em cada tempo).
 const assert = require('node:assert/strict');
@@ -191,9 +192,9 @@ async function oMinimapa(navegador, url, id) {
   const { ctx, p, erros } = await abrir(navegador, url, id, { viewport: { width: 1440, height: 900 } });
   const trilho = p.locator('.minimapa-trilho');
   await p.locator('.minimapa-trilho.pronto').waitFor({ timeout: 10000 });
-  // a janela acompanha suave (a transição do lugar dela), e no arrasto fica presa
-  const transicao = await p.evaluate(() => getComputedStyle(document.querySelector('.minimapa-roteiro-janela')).transitionProperty);
-  assert.match(transicao, /top/, 'a janela do minimapa acompanha a rolagem suave');
+  // #460: a janela segue a rolagem no mesmo quadro, sem a transição que a deixava para trás (o minimapa.e2e mede)
+  const transicao = await p.evaluate(() => getComputedStyle(document.querySelector('.minimapa-roteiro-janela')).transitionDuration);
+  assert.equal(transicao, '0s', 'a janela do minimapa sem transição no lugar dela');
   // clica na vista e mede o deslocamento do trilho a cada quadro (o deslize)
   const deslize = (vista) =>
     p.evaluate(async (vista) => {
@@ -224,7 +225,7 @@ async function oMinimapa(navegador, url, id) {
   assert.ok(saindo.fora, 'no Original, o minimapa sai');
   assert.ok(saindo.desliza || saindo.xs.some((x) => x < -1 && x > -23), `o minimapa sai deslizando (${saindo.xs.map((x) => x.toFixed(0)).join(',')})`);
   await trilho.locator('.minimapa-roteiro').waitFor({ state: 'hidden', timeout: 3000 });
-  console.log('ok: o minimapa sai e entra deslizando da lateral; a janela acompanha suave');
+  console.log('ok: o minimapa sai e entra deslizando da lateral; a janela segue a rolagem no mesmo quadro');
   assert.deepEqual(erros, [], 'minimapa: sem erro na página');
   await ctx.close();
 }

@@ -1,7 +1,7 @@
 // Ponta a ponta da textura do papel (#262), rodado à parte do vitest: `PARTE=textura npm run e2e:escrita`.
 //
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com os Cadastros sobre um Teable
-// falso. A Marina (redatora) abre um roteiro: a folha vem com a textura (as fibras e o grão), e o perfil, logo depois do
+// falso. A Marina (redatora) abre um roteiro: a folha vem com a textura (os pontos, #460), e o perfil, logo depois do
 // tema, mostra "Textura do papel" com "Com" escolhido. Ela escolhe "Sem": a folha fica lisa na hora (o fundo e a sombra
 // ficam) e, depois de recarregar, continua lisa e o perfil diz "Sem" (a preferência no servidor). Volta para "Com" e,
 // recarregando, a textura volta. A escolha é dela: o Rui, no mesmo roteiro, continua com a textura. No computador e no
@@ -42,14 +42,14 @@ async function abrir(navegador, url, email, opcoes) {
   return { ctx, p, erros };
 }
 const liberada = (p) => p.waitForSelector('.folha-escrita:not(.chegando)', { timeout: 15000 });
-/** A folha do roteiro: as camadas do fundo (as fibras, o grão e a cor) e a sombra. */
+/** A folha do roteiro: as camadas do fundo (os pontos e a cor) e a sombra. */
 const folha = (p) =>
   p.locator('.folha-escrita').evaluate((e) => {
     const c = getComputedStyle(e);
     return { imagem: c.backgroundImage, cor: c.backgroundColor, sombra: c.boxShadow, raiz: document.documentElement.getAttribute('data-textura') };
   });
-const comTextura = (f) => /papel-grao\.svg/.test(f.imagem) && /papel-(claro|escuro)\.svg/.test(f.imagem);
-const lisa = (f) => f.imagem === 'none' || !/url\(/.test(f.imagem);
+const comTextura = (f) => /radial-gradient/.test(f.imagem) && !/url\(/.test(f.imagem);
+const lisa = (f) => f.imagem === 'none';
 
 async function abrirPerfil(p) {
   await p.locator('.perfil-botao').click();

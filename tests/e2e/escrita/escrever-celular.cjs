@@ -5,7 +5,7 @@
 // parte da tela que ele deixa), que o Playwright não abre sozinho.
 //
 // No iPhone (claro) e no Android (escuro), e de novo com os temas trocados: a Marina abre o roteiro novo, vazio. O convite
-// só oferece abrir um .docx, RTF ou PDF (lá não se arrasta nem há Ctrl+V). A margem dos tipos sai e a barra do polegar
+// mostra as três saídas, com o "de um arquivo ou do texto colado" (#460). A margem dos tipos sai e a barra do polegar
 // fica no pé, acima do teclado. Ela escreve: o tipo adivinhado acende na barra com "?", e o toque confirma e troca, sem
 // tirar o foco do texto (o teclado fica aberto). O botão "/" abre o menu dos comandos para cima da barra, e o toque
 // escolhe. A Arte (o Ctrl+U) faz do trecho uma arte, que entra na lista. Com um trecho selecionado, o Comentar toma o
@@ -138,13 +138,13 @@ async function aMarinaEscreve(navegador, s, como, { aparelho, tema, sufixo, vide
   const { p } = m;
   await liberada(p);
   await p.waitForSelector('.barra-do-polegar');
-  await p.tap('.texto-escrita');
+  // no começo do texto: no meio da folha vazia estão as saídas do convite (#460)
+  await p.tap('.texto-escrita', { position: { x: 12, y: 12 } });
   await p.waitForFunction(() => document.activeElement?.closest('.texto-escrita') !== null);
 
-  // o convite da folha vazia: só o abrir
+  // o convite da folha vazia (#460): as três saídas, com o abrir
   await p.waitForSelector('.comecar-na-folha .comecar-abrir');
-  assert.match(await p.locator('.comecar-na-folha .comecar-abrir').innerText(), /abrir um \.docx, RTF ou PDF/);
-  assert.equal(await p.locator('.comecar-na-folha .comecar-no-computador').evaluateAll((es) => es.filter((e) => e.getBoundingClientRect().width > 0).length), 0, 'sem o arrastar e o Ctrl+V');
+  assert.match(await p.locator('.comecar-na-folha .comecar-abrir').innerText(), /de um arquivo ou do texto colado/);
   // a margem sai, a barra fica no pé, acima do rodapé dos números
   assert.equal(await p.locator('.margem-dos-tipos').evaluate((e) => getComputedStyle(e).display), 'none');
   assert.equal(await p.locator('.polegar-tipo').count(), 10, 'os dez tipos na barra');
