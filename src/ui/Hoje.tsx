@@ -49,7 +49,7 @@ import { EscalaDaEquipeAberta, useEquipeNosDias } from './EscalaNoHoje';
 import { ArranjoDoHoje, GradeDeCards, GrupoDoHoje } from './GrupoDoHoje';
 import { DataDaSuaSemana, SuaSemana } from './SuaSemana';
 import { maisDoCard } from '../modelo/cardDasProducoes';
-import { diasDaSuaSemana, type EquipeDaEscala } from '../modelo/minhaEscala';
+import { diasDaSuaSemana, pedeASuaSemana, type EquipeDaEscala } from '../modelo/minhaEscala';
 import './areas.css';
 import './hoje.css';
 
@@ -629,7 +629,13 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   // a escala da equipe (#320), por cima do Hoje: de onde abriu e em que equipe
   const [escalaAberta, setEscalaAberta] = useState<{ origem: HTMLElement; equipe: EquipeDaEscala } | null>(null);
   // a Sua semana (#561), que abre pela data do título
-  const [semanaAberta, setSemanaAberta] = useState(false);
+  // (abre também pelo endereço #/semana, o link das mensagens do Teams)
+  const [semanaAberta, setSemanaAberta] = useState(() => pedeASuaSemana(location.hash));
+  useEffect(() => {
+    const noEndereco = () => pedeASuaSemana(location.hash) && setSemanaAberta(true);
+    window.addEventListener('hashchange', noEndereco);
+    return () => window.removeEventListener('hashchange', noEndereco);
+  }, []);
   const avisos = useAvisosDoHoje();
   const enfeite = useEnfeite();
   // a caixinha do × do aviso e do Atribuir (#274); a das outras ações (a etapa, o prazo) vem dos hooks delas

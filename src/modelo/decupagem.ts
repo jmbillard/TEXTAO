@@ -3,7 +3,7 @@
    escrita e na tela do roteiro, no lugar da antiga tabela das sonoras. Uma regra pura: quem usa passa o texto de cada
    trecho, o tipo dele e onde está na folha. As sonoras se reconhecem como no `exportar` (a mesma `analisarSonoras`, com o
    contexto da linha de cima); o TC solto, pelas fichas do texto, só onde o TC vai. */
-import { analisarSonoras, lerContexto, lerTimecodeSolto, RE_LINHA_LOC, type ContextoSonora } from './sonora';
+import { analisarSonoras, lerContexto, lerTimecodeSolto, NAO_E_NOME, RE_LINHA_LOC, type ContextoSonora } from './sonora';
 import { fichasDoTexto, type TipoDoTrecho } from './trecho';
 
 /** Um trecho da folha: o texto, o tipo (o guardado ou o palpite) e onde está (a posição no documento, para levar à linha). */
@@ -51,6 +51,13 @@ const TC_NO_COMECO = /^\s*(\d{1,2}(?:[:.;]\d{2}){1,3})\s+(?=\p{L})/u;
 const QUEM_FALA = /^([^:]{2,70}):\s*(.*)$/;
 /** O bloco de decupagem ("BL 01 - 00:08:23:18 - 00:08:29:20 no palco"): o bloco é a origem, com a entrada e a saída. */
 const BLOCO = /\bBL\s*(\d{1,3})(?!\d)\s*[-–—:]?\s*(\d{2}:\d{2}:\d{2}:\d{2})(?![:\d])(?:(?:\s*[-–—]\s*|\s+(?:a|até)\s+)(\d{2}:\d{2}:\d{2}:\d{2})(?![:\d]))?/giu;
+/** O intervalo no começo da linha da decupagem colada ("00:08:23:18 - 00:08:29:20 Plano aberto", "02:10 – 02:14
+    Fulano: …", #592): a entrada e a saída, com a descrição ou a fala depois. */
+const INTERVALO = /^\s*(\d{2}:\d{2}(?:[:;]\d{2}){0,2})\s*(?:[-–—]|\s(?:a|até)\s)\s*(\d{2}:\d{2}(?:[:;]\d{2}){0,2})(?![:;\d])\s*/u;
+/** Quem fala depois do intervalo: o nome com maiúscula antes dos dois-pontos. */
+const NOME_E_FALA = /^(\p{Lu}[^:]{0,60}):\s*(.*)$/u;
+/** A origem com o ponto sozinha na linha ("(Cap.77/bl03) 03.59"): vale para a fala da linha de baixo, como o TC solto. */
+const ORIGEM_E_PONTO = /^\s*\(([^()]{2,90})\)\s*(\d{1,2}(?:[.:;]\d{2}){1,3})\s*$/u;
 const SOBRA = /^[\s\-–—:,;.]+|[\s\-–—:,;]+$/gu;
 
 /** Onde o TC vai: o trecho de edição, de sonora e de produção (a avulsa), em qualquer lugar dele; no trecho sem tipo
@@ -87,6 +94,16 @@ function blocosDo(texto: string): Lido[] {
   });
 }
 
+/** O intervalo no começo do trecho: um item, a fala de quem fala ou a imagem. */
+function intervaloDo(texto: string): Lido | null {
+  const m = INTERVALO.exec(texto);
+  if (!m) return null;
+  const resto = limpo(texto.slice(m[0].length));
+  const fala = NOME_E_FALA.exec(resto);
+  const temQuem = !!fala && !NAO_E_NOME.test(fala[1].trim().split(/\s+/)[0]);
+  return { tc: comoTimecode(m[1]), origem: '', oque: temQuem ? fala[2] : resto, quem: temQuem ? fala[1].trim() : '', imagem: '', saida: comoTimecode(m[2]), tipo: temQuem ? 'fala' : 'imagem' };
+}
+
 /** As imagens do trecho: as fichas de timecode onde o TC vai. */
 function imagensDo(texto: string, tipo: TipoDoTrecho): Lido[] {
   if (TIPOS_SEM_TC.has(tipo)) return [];
@@ -119,7 +136,7 @@ export function decupagemDoTexto(trechos: readonly TrechoDaFolha[]): TcDaDecupag
   let trecho = 0;
   let sonoras = 0;
   let ctx: ContextoSonora | null = null;
-  let solto: { tc: string; onde: number; trecho: number } | null = null;
+  let solto: { tc: string; origem: string; onde: number; trecho: number } | null = null;
   const por = (lido: Lido, onde: number, n: number, sonora = 0) => {
     const item: TcDaDecupagem = { ...lido, chave: '', onde, trecho: n, vezes: 1, sonora };
     if (!item.tc) {
@@ -134,7 +151,7 @@ export function decupagemDoTexto(trechos: readonly TrechoDaFolha[]): TcDaDecupag
   };
   // o TC sozinho na linha que nenhuma fala usou fica como imagem, sem descrição
   const largarOSolto = () => {
-    if (solto) por({ tc: solto.tc, origem: ctx?.origemOriginal ?? '', oque: '', quem: '', imagem: '', saida: '', tipo: 'imagem' }, solto.onde, solto.trecho);
+    if (solto) por({ tc: solto.tc, origem: solto.origem || (ctx?.origemOriginal ?? ''), oque: '', quem: '', imagem: '', saida: '', tipo: 'imagem' }, solto.onde, solto.trecho);
     solto = null;
   };
   for (const { texto, tipo, onde } of trechos) {
@@ -146,11 +163,19 @@ export function decupagemDoTexto(trechos: readonly TrechoDaFolha[]): TcDaDecupag
       ctx = contexto;
       continue;
     }
-    const tcSolto = lerTimecodeSolto(texto);
+    const comOrigem = ORIGEM_E_PONTO.exec(texto);
+    const tcSolto = lerTimecodeSolto(texto) ?? comOrigem?.[2];
     if (tcSolto) {
       largarOSolto();
-      solto = { tc: comoTimecode(tcSolto), onde, trecho };
+      solto = { tc: comoTimecode(tcSolto), origem: comOrigem?.[1].trim() ?? '', onde, trecho };
       ctx = { origem: ctx?.origem ?? 'outro', origemOriginal: ctx?.origemOriginal ?? '', bloco: ctx?.bloco ?? null, tcPendente: tcSolto };
+      continue;
+    }
+    const intervalo = intervaloDo(texto);
+    if (intervalo) {
+      largarOSolto();
+      if (intervalo.tipo === 'fala') sonoras++;
+      por(intervalo, onde, trecho, intervalo.tipo === 'fala' ? sonoras : 0);
       continue;
     }
     const blocos = blocosDo(texto);
@@ -165,8 +190,10 @@ export function decupagemDoTexto(trechos: readonly TrechoDaFolha[]): TcDaDecupag
     const peloTcDaFicha = lidas.some((s) => !s.timecodeOriginal) && imagensDo(texto, tipo).length > 0;
     const achadas = peloTcDaFicha ? [] : lidas;
     const usouOSolto = !!ctx?.tcPendente && achadas.some((s) => s.timecodeOriginal === ctx?.tcPendente);
+    const origemDoSolto = usouOSolto ? solto?.origem : '';
     if (usouOSolto) solto = null;
     else largarOSolto();
+    const pendente = ctx?.tcPendente;
     if (ctx?.tcPendente) ctx = { ...ctx, tcPendente: undefined };
     if (achadas.length) {
       for (const s of achadas) {
@@ -175,7 +202,8 @@ export function decupagemDoTexto(trechos: readonly TrechoDaFolha[]): TcDaDecupag
         // sem quem fala, fora da sonora, é o ponto de uma imagem: não ganha número de sonora
         const imagem = !s.personagem && tipo !== 'sonora';
         if (!imagem) sonoras++;
-        por({ tc, origem: origemDaSonora(s.origemOriginal, tc), oque: limpo(fala), quem: s.personagem, imagem: s.fala && !imagem ? s.descricaoImagem : '', saida: s.timecodeSaida ? comoTimecode(s.timecodeSaida) : '', tipo: imagem ? 'imagem' : 'fala' }, onde, trecho, imagem ? 0 : sonoras);
+        const doSolto = origemDoSolto && s.timecodeOriginal === pendente;
+        por({ tc, origem: doSolto ? origemDoSolto : origemDaSonora(s.origemOriginal, tc), oque: limpo(fala), quem: s.personagem, imagem: s.fala && !imagem ? s.descricaoImagem : '', saida: s.timecodeSaida ? comoTimecode(s.timecodeSaida) : '', tipo: imagem ? 'imagem' : 'fala' }, onde, trecho, imagem ? 0 : sonoras);
       }
       continue;
     }

@@ -258,6 +258,15 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.match((await data.innerText()).replace(/\s+/g, ' '), fimDeSemana(hoje) ? /^\S+, \d{1,2} de \S+ · folga$/ : /^\S+, \d{1,2} de \S+ · 7h–16h$/, 'a data com o turno de hoje');
       assert.equal(await data.getAttribute('aria-expanded'), 'false');
       assert.equal(await p.locator('#hoje-sua-semana').getAttribute('data-dobrada'), 'true', 'a semana começa fechada');
+      // o link das mensagens do Teams (#/semana) abre o Hoje com a Sua semana já aberta, na carga e com o Hoje aberto
+      await p.evaluate(() => { location.hash = '#/semana'; });
+      await p.waitForFunction(() => !document.querySelector('#hoje-sua-semana')?.hasAttribute('data-dobrada'));
+      await p.goto(`${s.url}#/semana`);
+      await p.reload();
+      await p.locator('.hoje-cabeca .data-da-sua-semana[aria-expanded="true"]').waitFor({ timeout: 15000 });
+      await p.goto(`${s.url}#/`);
+      await p.reload();
+      await p.locator('.hoje-cabeca .data-da-sua-semana[aria-expanded="false"]').waitFor({ timeout: 15000 });
       // abre a tabela dos 21 dias (hoje-colunas): de ontem, hoje na segunda coluna, o cabeçalho na pastilha da Agenda
       await data.click();
       await p.waitForFunction(() => !document.querySelector('#hoje-sua-semana')?.hasAttribute('data-dobrada'));

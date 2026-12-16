@@ -260,6 +260,10 @@ A lista dos TCs do texto do Roteiro, na ordem do material: cada TC uma vez por m
 fala e quem fala), a origem, a saída quando há e as vezes que se repete; as falas sem TC vêm no fim. É uma só, ao lado
 da folha na escrita e no roteiro aberto, e o clique leva ao trecho. O mesmo TC em materiais diferentes (dois capítulos)
 são dois TCs. Decidido em 15/12/2026: no lugar da tabela das sonoras da revisão, que deixou de existir.
+Quem decupa cola o texto da decupagem na folha (#592): cada linha vira um trecho, e cada TC entra na lista como o
+digitado (`00:02 Fogo acendendo`, `01:50 Seu Arlindo: Eu treinei…`, o intervalo `00:08:23:18 - 00:08:29:20 Plano
+aberto`, a origem com o ponto sozinha na linha valendo para a fala de baixo). Da planilha, cada linha vira uma linha
+de texto: o TC (com a saída, se a segunda coluna for outro TC), quem fala, os dois-pontos e o texto.
 _Evitar_: tabela das sonoras, minutagem
 
 **TC**:
@@ -572,7 +576,7 @@ deixa só eles. Montada como a Agenda (a pastilha do dia e a coluna de cada dia)
 largura (14 no computador, 7 no tablet e no celular), com as setas. Ontem vem da escala da equipe (a Minha escala
 começa hoje). Embaixo, os **próximos plantões** (com a supervisão), as **próximas folgas** e as **férias** nos dias da
 Minha escala, e o **Escala da equipe**. Quem é das duas equipes vê a primeira (a da arte); a outra, no Escala da
-equipe. Sem escala, a data aparece sem o turno e não abre.
+equipe. Sem escala, a data aparece sem o turno e não abre. O endereço `#/semana` abre o Hoje com ela já aberta: é o link do botão "Abrir a sua semana" do cartão do plantão no Teams.
 
 **Minha escala** (no Hoje):
 Os dias de quem é da arte ou da edição (#320), que a **Sua semana** mostra (o bloco do mesmo nome saiu do Hoje): os

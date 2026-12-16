@@ -125,11 +125,11 @@ describe('o Adaptive Card do plantão (#389)', () => {
   const textos = (c: unknown): string[] => (Array.isArray(c) ? c.flatMap(textos) : c && typeof c === 'object' ? [...('text' in c ? [String((c as { text: unknown }).text)] : []), ...Object.entries(c).filter(([k]) => k !== 'text').flatMap(([, v]) => textos(v))] : []);
 
   it('o título "Plantão", o supervisor e cada dia com "De 8h às 17h – Nome", no formato do cartão da pauta', () => {
-    const c = cartaoDoPlantao(retrato, { plantao, link: 'https://promeiro.exemplo.com/#/' });
+    const c = cartaoDoPlantao(retrato, { plantao, link: 'https://promeiro.exemplo.com/#/semana' });
     expect(c).toMatchObject({ type: 'AdaptiveCard', version: '1.3' });
     expect(textos(c)).toEqual(['🗓️', 'PLANTÃO - 5 E 6/12', 'Supervisão: Sueli Visora', 'SÁBADO 5/12', 'De 8h às 17h – Ana Lima\nDe 12h às 21h – Bia Souza', 'DOMINGO 6/12', 'De 8h às 17h – Bia Souza']);
     // o link vai num botão (Action.OpenUrl), não no texto
-    expect(c.actions).toEqual([{ type: 'Action.OpenUrl', title: 'Abrir a Minha escala', url: 'https://promeiro.exemplo.com/#/' }]);
+    expect(c.actions).toEqual([{ type: 'Action.OpenUrl', title: 'Abrir a sua semana', url: 'https://promeiro.exemplo.com/#/semana' }]);
     expect(JSON.stringify(c)).not.toContain('](');
     // sem o endereço do PROMeiro, sem o botão
     expect(cartaoDoPlantao(retrato, { plantao }).actions).toBeUndefined();
@@ -137,8 +137,8 @@ describe('o Adaptive Card do plantão (#389)', () => {
 
   it('o "Plantão atualizado" traz o que mudou antes do plantão inteiro; o dia sem ninguém diz', () => {
     const vazio = { ...retrato, supervisor: null, dias: [retrato.dias[0], { dia: DOM, pessoas: [] }] };
-    const c = cartaoDoPlantao(vazio, { plantao, mudancas: ['− Domingo 6/12: De 8h às 17h – Bia Souza'], link: 'https://promeiro.exemplo.com/#/' });
-    expect(c.actions).toEqual([{ type: 'Action.OpenUrl', title: 'Abrir a Minha escala', url: 'https://promeiro.exemplo.com/#/' }]);
+    const c = cartaoDoPlantao(vazio, { plantao, mudancas: ['− Domingo 6/12: De 8h às 17h – Bia Souza'], link: 'https://promeiro.exemplo.com/#/semana' });
+    expect(c.actions).toEqual([{ type: 'Action.OpenUrl', title: 'Abrir a sua semana', url: 'https://promeiro.exemplo.com/#/semana' }]);
     const t = textos(c);
     expect(t.slice(0, 5)).toEqual(['🗓️', 'PLANTÃO ATUALIZADO - 5 E 6/12', 'sem supervisão', 'O que mudou', '− Domingo 6/12: De 8h às 17h – Bia Souza']);
     expect(t).toContain('ninguém no plantão');

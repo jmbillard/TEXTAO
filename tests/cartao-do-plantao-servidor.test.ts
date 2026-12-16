@@ -113,7 +113,7 @@ describe('o cartão do plantão da arte no Teams (#389)', () => {
     expect(teams.cards).toHaveLength(1);
     expect(teams.cards[0].url).toBe(DO_PLANTAO);
     expect(textos(teams.cards[0].card)).toEqual(['🗓️', 'PLANTÃO - 5 E 6/12', `Supervisão: ${semana.pessoas.find((p: { email: string }) => p.email === ANA).nome}`, 'SÁBADO 5/12', expect.stringMatching(/^De 8h às 17h – /), 'DOMINGO 6/12', expect.stringMatching(/^De 12h às 21h – /)]);
-    expect(teams.cards[0].card).toMatchObject({ actions: [{ type: 'Action.OpenUrl', title: 'Abrir a Minha escala', url: 'https://promeiro.exemplo.com/#/' }] });
+    expect(teams.cards[0].card).toMatchObject({ actions: [{ type: 'Action.OpenUrl', title: 'Abrir a sua semana', url: 'https://promeiro.exemplo.com/#/semana' }] });
     // uma vez só: a hora seguinte da janela não manda de novo
     await as('2026-12-04', '14:20');
     expect(teams.cards).toHaveLength(1);

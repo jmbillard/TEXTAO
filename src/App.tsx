@@ -7,6 +7,7 @@ import { avisoDaConfiguracaoFechada, paginaDoEndereco, type IdDaPagina } from '.
 import { Pauta } from './ui/Pauta';
 import { enderecoDaPauta, entradaDaPauta, hashDaPauta } from './ui/pecasDaPauta';
 import { Producoes } from './ui/Producoes';
+import { pedeASuaSemana } from './modelo/minhaEscala';
 import { HASH_DAS_CAMPANHAS, campanhaDoHash, hashDaCampanha } from './modelo/campanhas';
 import { CaminhosDoTopo, SeletorDeArea } from './ui/SeletorDeArea';
 import { LupaDoTopo, ProvedorDaBuscaDaTela } from './ui/BuscaDaTela';
@@ -72,7 +73,8 @@ const lerLocal = (chave: string) => {
 
 const telaDoHash = (h: string = location.hash): Tela => {
   // o Hoje (#269): a raiz é a tela inicial de todos; a Fila é #/designer
-  if (/^#?\/?$/.test(h)) return { t: 'hoje' };
+  // com #/semana (o link do Teams), o Hoje abre a Sua semana
+  if (/^#?\/?$/.test(h) || pedeASuaSemana(h)) return { t: 'hoje' };
   // a Vitrine (#445): a tela escondida com as peças do catálogo, uma âncora por peça
   const vi = vitrineDoHash(h);
   if (vi) return { t: 'vitrine', ...vi };
@@ -135,7 +137,7 @@ adiantarTela(sobDemandaDaTela(telaDoHash()));
 /** O endereço de cada tela (o caminho inverso de `telaDoHash`). */
 const hashDaTela = (nova: Tela) => nova.t === 'vitrine' ? hashDaVitrine(nova.peca) : nova.t === 'editor' ? `#/r/${encodeURIComponent(nova.id)}` : nova.t === 'comparar' ? `#/comparar/${encodeURIComponent(nova.id)}` : nova.t === 'cadastros' ? `#/cadastros/${nova.aba}` : nova.t === 'filmes' ? `#/filmes${nova.id ? `/${encodeURIComponent(nova.id)}` : ''}` : nova.t === 'configuracao' ? `#/configuracao${nova.pagina ? `/${nova.pagina}` : ''}` : nova.t === 'pauta' ? hashDaPauta(nova) : nova.t === 'montar' ? `#/pauta/montar${nova.dia ? `/${nova.dia}` : ''}` : nova.t === 'area' ? `#/${nova.area}${nova.roteiro ? `/r/${encodeURIComponent(nova.roteiro)}` : ''}` : nova.t === 'producoes' ? (nova.edicao ? '#/editor/producoes' : '#/designer/producoes') : nova.t === 'campanhas' ? (nova.id ? hashDaCampanha(nova.id) : HASH_DAS_CAMPANHAS) : nova.t === 'roteiros' ? `#/roteiros${nova.id ? `/${encodeURIComponent(nova.id)}${nova.envio ? '/envio' : ''}` : ''}` : nova.t === 'hoje' ? '#/' : '#/designer';
 /** O endereço aponta para uma tela que o app não conhece (e caiu no Hoje, #269). */
-const hashDesconhecido = () => telaDoHash().t === 'hoje' && !/^#?\/?$/.test(location.hash);
+const hashDesconhecido = () => telaDoHash().t === 'hoje' && !/^#?\/?$/.test(location.hash) && !pedeASuaSemana(location.hash);
 /** O aviso de quem chega pelo endereço a uma tela que a demonstração não tem (#583). */
 const AVISO_DA_TELA_FORA_DA_DEMO = 'Essa tela não está na demonstração. Você está no Hoje.';
 const AVISO_DO_HASH = 'Esse endereço não existe mais. Você está no Hoje.';
