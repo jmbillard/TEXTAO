@@ -460,8 +460,8 @@ footer.rodape-da-escrita {
 .pagina-escrita.modo-folha > :not(.escrita, .sair-da-folha) { display: none; }
 body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { display: none; }
 .pagina-escrita.modo-folha .escrita { grid-template-columns: minmax(0, 1fr); max-width: 900px; padding-top: 72px; }
-/* a página da Folha na largura do protótipo (#460): estreita como a do .docx na tela, no meio */
-.pagina-escrita.modo-folha .escrita > .folha-escrita { width: 100%; max-width: 532px; margin-inline: auto; }
+/* a página da Folha na largura do protótipo (#460): estreita como a do .docx na tela, no começo da coluna, como lá */
+.pagina-escrita.modo-folha .escrita > .folha-escrita { width: 100%; max-width: 532px; }
 .pagina-escrita.modo-folha .escrita-lado { display: none; }
 .sair-da-folha { position: fixed; top: 14px; right: 18px; z-index: 40; display: flex; align-items: center; gap: 10px; animation: entrar-suave 0.35s 0.1s var(--suave) both; }
 .sair-da-folha .botao { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; }

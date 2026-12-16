@@ -165,6 +165,8 @@ async function principal() {
     assert.equal(await faixa(bia.p).count(), 0, 'sem a praça, não foi para aprovação');
     // o "Falta a praça" abre a lista das praças da claquete (o protótipo)
     await bia.p.waitForSelector('.cfg-escolher', { timeout: 3000 });
+    await bia.p.keyboard.press('Escape');
+    await bia.p.waitForSelector('.cfg-escolher', { state: 'detached' });
     // o servidor também recusa, com o motivo
     const recusa = await como(BIA)(`/roteiros-escritos/${ID}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao: 'mandar' }) });
     assert.equal(recusa.status, 409);

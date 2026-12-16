@@ -359,6 +359,9 @@ async function principal() {
     console.log('ok: a Folha em colunas é a tabela de bordas pretas, e o "/" continua');
 
     // a barra da Folha (#460): o texto corrido ou as colunas e o "Sair da Folha" preto; sem o .docx, que mora no "···"
+    // no topo da página: a folha estreita do protótipo é mais alta, e o texto escrito no fim rolou a página
+    await marina.p.evaluate(() => scrollTo(0, 0));
+    await marina.p.waitForTimeout(100);
     const barra = await marina.p.evaluate(() => {
       const b = document.querySelector('.sair-da-folha');
       const sair = b.querySelector('button.botao');
