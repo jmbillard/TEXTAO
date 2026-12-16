@@ -1,0 +1,71 @@
+/* Os pontos da folha (#460): a folha de escrita e a folha da revisão levam os pontos finos (o token `--folha-pontos`,
+   que a textura do papel tira) no passo da entrelinha. O texto anda nesse passo: cada linha ocupa um passo, o espaço
+   entre os trechos é uma linha em branco, a margem dos tipos são três passos e, nas colunas, cada coluna tem um número
+   inteiro de passos. O `gradeDosPontos.ts` mede a fase (--pontos-x0 e --pontos-y0: o começo do texto e a linha de base
+   da primeira linha), então cada linha de texto cai numa fileira de pontos e cada coluna num ponto. Nas páginas A4, o
+   papel e os pontos vão para cada página, com a fase medida dentro dela. A vista Folha (o documento) fica sem pontos. */
+
+.folha-escrita, .pagina.editor .folha { --entrelinha: 30px; }
+.folha-escrita { --margem-dos-tipos: calc(3 * var(--entrelinha)); position: relative; }
+
+/* o papel com os pontos: a folha comprida ou cada página */
+:is(.folha-escrita:not(.modo-folha):not(.em-a4), .pagina.editor .folha:not(.em-a4), .folha-escrita.em-a4:not(.modo-folha) .folha-a4, .pagina.editor .folha.em-a4 .folha-a4) {
+  background-color: var(--papel);
+  background-image: var(--folha-pontos);
+  background-size: var(--entrelinha) var(--entrelinha);
+  background-origin: border-box;
+  background-position: calc(var(--pontos-x0, 152px) - var(--entrelinha) / 2) calc(var(--pontos-y0, 225px) - var(--entrelinha) / 2);
+  background-repeat: repeat;
+}
+/* nas páginas, a folha comprida some e as páginas desenham o papel (como a .folha.em-a4 da revisão) */
+.folha-escrita.em-a4 { background: none; border-color: transparent; box-shadow: none; isolation: isolate; }
+.folha-escrita.em-a4.modo-folha .folha-a4 { background: var(--folha-papel); border-color: transparent; }
+
+/* ---------- a folha de escrita no passo ---------- */
+/* o texto corrido: uma linha por passo, uma linha em branco entre os trechos */
+.folha-escrita:not(.modo-folha) .texto-escrita > p,
+.folha-escrita:not(.modo-folha) .texto-escrita > p:is([data-tipo]) { line-height: var(--entrelinha); padding-block: 0; margin: 0 0 var(--entrelinha); }
+.folha-escrita:not(.modo-folha) .texto-escrita > p * { line-height: inherit; vertical-align: top; }
+.folha-escrita:not(.modo-folha) .texto-escrita .ficha-do-texto { vertical-align: top; max-height: var(--entrelinha); }
+/* a locação: o fio no meio da linha em branco de cima, sem borda que empurre a grade */
+.folha-escrita:not(.modo-folha) .texto-escrita > p[data-tipo='locacao'] {
+  margin-top: 0; border-top: 0; padding-top: var(--entrelinha); padding-left: var(--entrelinha);
+  background: linear-gradient(var(--regua), var(--regua)) 0 calc(var(--entrelinha) / 2) / 100% 1px no-repeat;
+}
+.folha-escrita:not(.modo-folha) .texto-escrita > p[data-tipo='locacao']:first-child { padding-top: 0; background: none; }
+/* a linha de imagem e a de trilha (serifa itálica) e a locação vão até a fileira de pontos; o gradeDosPontos.ts mede quanto */
+.folha-escrita:not(.modo-folha) .texto-escrita > p:is([data-tipo='edicao'], [data-tipo='trilha']) { top: var(--acerto-da-serifa, 0px); }
+.folha-escrita:not(.modo-folha) .texto-escrita > p[data-tipo='locacao'] { top: var(--acerto-da-locacao, 0px); }
+/* as colunas: cada coluna com um número inteiro de passos; o texto a três passos do começo da coluna */
+.folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] { grid-template-columns: repeat(2, round(down, 50%, var(--entrelinha))); }
+.folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > p,
+.folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > p:is([data-tipo]),
+.folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > p[data-tipo='locacao'] {
+  margin: 0; padding: calc(var(--entrelinha) / 2) 14px calc(var(--entrelinha) / 2) var(--margem-dos-tipos); background: none;
+}
+.folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > :is(p.abre, .celula-vazia) { border-top: 0; background: linear-gradient(var(--regua), var(--regua)) 0 0 / 100% 1px no-repeat; }
+.folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > p:first-child { background: none; }
+.folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] .celula-vazia { min-height: calc(2 * var(--entrelinha)); }
+.folha-escrita:not(.modo-folha) .cabeca-das-colunas span { padding-left: var(--margem-dos-tipos); }
+@media (max-width: 600px) {
+  .folha-escrita { --margem-dos-tipos: 0px; }
+  .folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] { grid-template-columns: minmax(0, 1fr); }
+  .folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > p { padding: calc(var(--entrelinha) / 2) 0; }
+}
+
+/* ---------- a folha da revisão no passo ---------- */
+/* as notas e as locações uma embaixo da outra; a sonora é a caixa de sempre, com o TC e o nome em uma linha cada e uma
+   linha em branco depois. A caixa sai meio passo para cada lado: o texto dela começa na mesma coluna de pontos */
+.pagina.editor .folha .texto > p { line-height: var(--entrelinha); padding-top: 0; padding-bottom: 0; margin-top: 0; margin-bottom: 0; }
+.pagina.editor .folha .texto > p * { line-height: inherit; vertical-align: top; }
+.pagina.editor .folha .texto > p.p-loc:not(:first-child) { margin-top: var(--entrelinha); }
+.pagina.editor .folha .texto > p.p-sonora {
+  margin: 0 calc(var(--entrelinha) / -2) var(--entrelinha); padding-left: calc(var(--entrelinha) / 2); padding-right: calc(var(--entrelinha) / 2);
+}
+.pagina.editor .folha .texto > p.p-sonora :is(.tc, .quem) { line-height: var(--entrelinha); height: var(--entrelinha); padding-top: 0; padding-bottom: 0; margin-top: 0; margin-bottom: 0; align-items: center; }
+
+/* ---------- o PDF ---------- */
+/* a página impressa não leva a borda nem a sombra da folha (nem os pontos, que são da tela) */
+@media print {
+  .folha-escrita, .folha-escrita .folha-a4, .pagina.editor .folha .folha-a4 { border: 0; box-shadow: none; background: var(--papel); }
+}
