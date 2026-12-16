@@ -21,7 +21,7 @@ describe('as mudanças no texto desde a leitura (#460)', () => {
   });
 
   it('a troca de palavras: o que saiu antes do que entrou, no mesmo lugar', () => {
-    expect(mudancasNoTexto(['NO FANTÁSTICO.'], ['NESTE DOMINGO, NO FANTÁSTICO.'])).toEqual([{ n: 1, tipo: 'mudou', trecho: 0, entrou: [[0, 5], [6, 14]], saiu: [] }]);
+    expect(mudancasNoTexto(['NO DOMINGO ANIMADO.'], ['NESTE DOMINGO, NO DOMINGO ANIMADO.'])).toEqual([{ n: 1, tipo: 'mudou', trecho: 0, entrou: [[0, 5], [6, 14]], saiu: [] }]);
     expect(mudancasNoTexto(['A BRASA DECIDE'], ['A PANELA DECIDE'])).toEqual([{ n: 1, tipo: 'mudou', trecho: 0, entrou: [[2, 8]], saiu: [{ em: 2, texto: 'BRASA' }] }]);
   });
 
@@ -32,7 +32,7 @@ describe('as mudanças no texto desde a leitura (#460)', () => {
   });
 
   it('cada mudança tem o número dela, na ordem do texto (as setas da faixa andam por ele)', () => {
-    const ms = mudancasNoTexto(['NO FANTÁSTICO.', 'arromba porta', 'FIM'], ['NESTE DOMINGO, NO FANTÁSTICO.', 'arromba a porta', 'FIM', 'A SÉRIE.']);
+    const ms = mudancasNoTexto(['NO DOMINGO ANIMADO.', 'arromba porta', 'FIM'], ['NESTE DOMINGO, NO DOMINGO ANIMADO.', 'arromba a porta', 'FIM', 'A SÉRIE.']);
     expect(ms.map((m) => [m.n, m.tipo])).toEqual([[1, 'mudou'], [2, 'mudou'], [3, 'novo']]);
   });
 
@@ -45,7 +45,7 @@ describe('as mudanças no texto desde a leitura (#460)', () => {
   });
 
   it('o trecho trocado por outro que não se parece com ele: o novo entra inteiro e o velho sai inteiro', () => {
-    expect(mudancasNoTexto(['UM', 'A BRASA', 'FIM'], ['UM', 'INTERPOL POR DENTRO.', 'FIM'])).toEqual([
+    expect(mudancasNoTexto(['UM', 'A BRASA', 'FIM'], ['UM', 'CAPITAL POR DENTRO.', 'FIM'])).toEqual([
       { n: 1, tipo: 'novo', trecho: 1 },
       { n: 2, tipo: 'saiu', antesDo: 2, textos: ['A BRASA'] },
     ]);

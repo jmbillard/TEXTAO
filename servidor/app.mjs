@@ -2532,6 +2532,14 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     coordenaOuAdministra: forte,
   });
 
+  /** O `ler` do `acesso`, pela linha (com `convidado` e `pode_editar` de quem pede), sem outra consulta por roteiro: os
+      estados da aprovação são lidos uma vez. */
+  const leDaLinha = (eu) => {
+    const forte = coordenaOuAdministra(eu);
+    const estados = aprovacao.estados();
+    return (l) => (l.escrito ? regraDoEscrito({ ...conviteDaLinha(l, eu, forte), aprovaEsteRoteiro: aprovaEste(eu, l.id, estados) }).ler : aberto || l.dono_email === eu.email || !!l.convidado || !!l.publico);
+  };
+
   /** Os roteiros que esta pessoa vê, como a fila os recebe (o mesmo para "meus roteiros", #101). Com `escritos`, os
       Roteiros escritos no PROMeiro que ela lê (#189), no mesmo formato, com o estado e se ela escreve neles. */
   const resumosPara = (eu, { escritos = false } = {}) => {
@@ -6596,7 +6604,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (doEnviar?.[2] === 'ultimo-envio') return rotaDoUltimoEnvio(req, res, eu, doEnviar[1]);
     if (doEnviar) return rotaDoEnviar(req, res, eu, doEnviar[1], doEnviar[2]);
     // o título da folha é a claquete (#460): as claquetes que já existem, para o autocompletar e o "a partir do último"
-    if (caminho === '/api/claquetes-do-titulo' && req.method === 'GET') return json(res, 200, { claquetes: claquetesDoTitulo.ler((id) => acesso(id, eu).ler) });
+    if (caminho === '/api/claquetes-do-titulo' && req.method === 'GET') return json(res, 200, { claquetes: claquetesDoTitulo.ler(eu.email, leDaLinha(eu)) });
     if (caminho === '/api/roteiros-escritos') {
       // os Roteiros escritos no PROMeiro (#189): GET, os que a pessoa lê (a lista de "Roteiros", com as abas); POST
       // { id?, titulo? }, o Novo roteiro, que nasce sendo escrito, visível para a equipe e com a pessoa de redatora. Aberto

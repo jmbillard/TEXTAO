@@ -79,14 +79,8 @@ export function haQuantoTempo(iso: string, agora = Date.now()): string {
   return dias === 1 ? 'ontem' : dias < 30 ? `há ${dias} dias` : new Date(iso).toLocaleDateString('pt-BR');
 }
 
-/** "começou agora", "começou há 5 min", "começou ontem": quando o Roteiro escrito no PROMeiro começou (#189). */
-export const quandoComecou = (iso: string, agora = Date.now()) => {
-  const t = haQuantoTempo(iso, agora);
-  return t === 'agora há pouco' ? 'começou agora' : `começou ${t}`;
-};
-
 export const nomeDoArquivo = (meta: Meta) =>
-  // a claquete já é o nome da chamada (#460: FANT(INTERPOL)6-12, os parênteses valem no Windows e no Mac); a barra
+  // a claquete já é o nome da chamada (#460: VENTO(CENAS)6-12, os parênteses valem no Windows e no Mac); a barra
   // da data não cabe em nome de arquivo e vira hífen
   (meta.claquete ? [meta.claquete] : [meta.programa, meta.titulo, meta.titulo.includes(dataCurta(meta.dataExibicao)) ? '' : dataCurta(meta.dataExibicao)])
     .filter(Boolean)
@@ -96,6 +90,9 @@ export const nomeDoArquivo = (meta: Meta) =>
     .replace(/[̀-ͯ]/g, '')
     .replace(/[^\w.()-]+/g, '_')
     .replace(/^_+|_+$/g, '') || 'roteiro';
+
+/** O arquivo do roteiro escrito no PROMeiro (#460): o título é a claquete, e o nome sai só dela, como no protótipo. */
+export const nomeDoArquivoDoEscrito = (meta: Meta) => nomeDoArquivo({ ...meta, claquete: meta.titulo.trim() || meta.claquete });
 
 export function baixar(conteudo: Blob | string, nome: string, tipo = 'application/octet-stream') {
   const blob = typeof conteudo === 'string' ? new Blob([conteudo], { type: tipo }) : conteudo;

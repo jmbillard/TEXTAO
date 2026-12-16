@@ -5,7 +5,7 @@
 // roteiro na fila. O roteiro tem a marca com a pontuação sobrando (". 1 VAGA NO REALITY 27") e o endereço partido em
 // duas marcas ("CONSULTE O REGULAMENTO EM EXEMPLO.COM" e "BBB", separadas pela barra, como as versões). Confere, no
 // computador e no celular, no claro e no escuro:
-// 1. o aviso "pontuação sobrando" na arte da lista e na marca do texto (o sublinhado ondulado), e some quando a marca é
+// 1. o aviso "pontuação sobrando" na arte da lista e na marca do texto (a onda na cor da falta), e some quando a marca é
 //    acertada;
 // 2. o endereço inteiro numa arte só no "N no texto" (8, não 9; #391: no title do contador), e o card já enviado não muda sozinho (as 9 do card);
 // 3. a coluna da lateral sem barra de rolagem quando cabe, e nenhuma barra por cima de canto arredondado;
@@ -368,8 +368,19 @@ async function naRevisao(navegador, s, { tema, celular }) {
   assert.equal(await comAviso.count(), 1, `${onde}: uma arte com o aviso`);
   assert.match(await comAviso.innerText(), /1 VAGA NO REALITY 27[\s\S]*pontuação sobrando/, `${onde}: o aviso na arte da pontuação`);
   assert.equal(await comAviso.locator('.bolinha-estado.falta').count(), 1, `${onde}: a bolinha da falta`);
-  const onda = await p.locator('.texto u.arte[data-id="b5"]').evaluate((u) => getComputedStyle(u).textDecorationStyle);
-  assert.equal(onda, 'wavy', `${onde}: a marca no texto, ondulada`);
+  // a onda é um fundo em SVG (sem o sublinhado do navegador); no hover ela se estica na horizontal e não cresce na altura
+  const ondaDe = (u) => u.evaluate((e) => { const c = getComputedStyle(e); const [, onda] = c.backgroundSize.split(/,\s*/); const [x, y] = onda.split(' '); return { linha: c.textDecorationLine, svg: c.backgroundImage.includes('image/svg+xml'), x: parseFloat(x), y: parseFloat(y) }; });
+  const marca = p.locator('.texto u.arte[data-id="b5"]');
+  const parada = await ondaDe(marca);
+  assert.deepEqual([parada.linha, parada.svg], ['none', true], `${onde}: a marca no texto, ondulada (o fundo em SVG)`);
+  if (!celular) {
+    await marca.hover();
+    await p.waitForTimeout(600);
+    const esticada = await ondaDe(marca);
+    assert.ok(esticada.x > parada.x, `${onde}: no hover a onda se estica (${parada.x}px -> ${esticada.x}px)`);
+    assert.equal(esticada.y, parada.y, `${onde}: no hover a onda não cresce na altura`);
+    await p.mouse.move(2, 2);
+  }
   assert.equal(await p.locator('.texto u.arte[data-id="b4"]').evaluate((u) => getComputedStyle(u).textDecorationStyle), 'solid', `${onde}: a marca acertada, como sempre`);
 
   // 2. o endereço inteiro: 8 no texto; o card já enviado segue com as 9 dele
