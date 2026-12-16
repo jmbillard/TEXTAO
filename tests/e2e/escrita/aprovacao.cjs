@@ -85,7 +85,7 @@ const capturar = async (p, nome, opcoes = {}) => {
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`), ...opcoes });
 };
 /** O item do roteiro num bloco do Hoje. */
-const itemNoHoje = (p, bloco) => p.locator(`.hoje-bloco[data-bloco="${bloco}"] .hoje-roteiro[data-roteiro="${ID}"]`);
+const itemNoHoje = (p, bloco) => p.locator(`.hoje-grupo[data-bloco="${bloco}"] .hoje-roteiro[data-roteiro="${ID}"]`);
 
 async function principal() {
   const s = await subirEscrita(TABELAS);
@@ -171,7 +171,7 @@ async function principal() {
 
     // 3. a Lia acha o roteiro no Para aprovar do Hoje, comenta um trecho e reprova com o motivo
     const lia = await abrir(navegador, s.url, '#/', LIA, { colorScheme: 'dark' });
-    await lia.p.waitForSelector('.hoje-bloco[data-bloco="aprovar"]');
+    await lia.p.waitForSelector('.hoje-grupo[data-bloco="aprovar"]');
     await itemNoHoje(lia.p, 'aprovar').waitFor();
     assert.match(await itemNoHoje(lia.p, 'aprovar').innerText(), /Brasa na Panela[\s\S]*Em aprovação[\s\S]*Bia Prado mandou[\s\S]*primeira ida/);
     // a mesma bolinha laranja no caminho dos Roteiros
@@ -332,10 +332,10 @@ async function principal() {
     assert.equal((await como(MARINA)(`/roteiros-escritos/${id2}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao: 'mandar' }) })).status, 200);
     for (const tema of esquemasDaRodada()) {
       const cel = await abrir(navegador, s.url, '#/', LIA, { ...devices['iPhone 13'], colorScheme: tema });
-      await cel.p.waitForSelector(`.hoje-bloco[data-bloco="aprovar"] .hoje-roteiro[data-roteiro="${id2}"]`);
+      await cel.p.waitForSelector(`.hoje-grupo[data-bloco="aprovar"] .hoje-roteiro[data-roteiro="${id2}"]`);
       await semRolagemDeLado(cel.p, `o Para aprovar no celular (${tema})`);
       await capturar(cel.p, `09-hoje-para-aprovar-celular-${tema === 'dark' ? 'escuro' : 'claro'}`);
-      await cel.p.locator(`.hoje-bloco[data-bloco="aprovar"] .hoje-roteiro[data-roteiro="${id2}"]`).click();
+      await cel.p.locator(`.hoje-grupo[data-bloco="aprovar"] .hoje-roteiro[data-roteiro="${id2}"]`).click();
       await liberada(cel.p);
       await esperarFaixa(cel.p, 'em-aprovacao');
       await semRolagemDeLado(cel.p, `a faixa no celular (${tema})`);
@@ -375,7 +375,7 @@ async function principal() {
     await semRolagemDeLado(celM.p, 'a faixa para corrigir no celular');
     await capturar(celM.p, '12-para-corrigir-celular-escuro');
     await celM.p.goto(`${s.url}#/`);
-    await celM.p.locator(`.hoje-bloco[data-bloco="voltou"] .hoje-roteiro[data-roteiro="${id3}"]`).waitFor({ timeout: 10000 });
+    await celM.p.locator(`.hoje-grupo[data-bloco="voltou"] .hoje-roteiro[data-roteiro="${id3}"]`).waitFor({ timeout: 10000 });
     await semRolagemDeLado(celM.p, 'o Voltou para você no celular');
     await capturar(celM.p, '13-hoje-voltou-celular-escuro');
     await celM.ctx.close();
