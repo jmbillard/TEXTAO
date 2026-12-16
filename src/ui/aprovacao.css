@@ -26,8 +26,6 @@
   .escrita-aprovacao-acoes { width: 100%; justify-content: flex-end; }
 }
 
-/* o mandar que ainda não pode (falta o título ou a praça): apagado, e o clique diz o motivo */
-.escrita-mandar[data-falta] { opacity: 0.55; }
 /* a pergunta da liberação na faixa (a reaprovação): no lugar dos botões */
 .escrita-aprovacao-pergunta .pergunta-liberacao { justify-content: flex-end; }
 

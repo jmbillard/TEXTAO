@@ -1,5 +1,5 @@
 import { chaveDaClaqueteNoPadrao } from './vocabularios.ts';
-import { alternativa, normalizarPraca, palavrasDoFim, pracasRegistradas, reconhecerPraca, semPracaNoComeco, type Praca } from './pracas.ts';
+import { alternativa, normalizarPraca, palavrasDoFim, pracaEscritaNoNome, pracasRegistradas, reconhecerPraca, semPracaNoComeco, type Praca } from './pracas.ts';
 import { ignorarCard } from './ignorarCard.ts';
 
 /* Claquetes duplicadas: as linhas da produção da arte (ARTE_producao) com a mesma claquete, praça e versão. A regra do
@@ -16,7 +16,7 @@ export interface LinhaDaProducao {
   /** o card_ID ('' quando a linha não tem card) */
   card: string;
   claquete: string;
-  /** a praça da coluna praca ('' quando a linha não tem): vale mais que a da claquete */
+  /** a praça da coluna praca ('' quando a linha não tem): vale só quando a claquete não escreve a praça */
   praca: string;
   /** data_entrada (ISO); sem ela, a linha fica fora do período */
   entrada: string | null;
@@ -31,6 +31,8 @@ export interface LinhaDaProducao {
   entrega?: string | null;
   /** artes_quantidade, para o caso aberto */
   artesQuantidade?: number | null;
+  /** o Trello respondeu que o card não existe (404): a linha não conta como duplicada */
+  cardApagadoNoTrello?: boolean;
 }
 
 /** Um card do caso, com os sinais da sugestão: saem da linha da produção. */
@@ -104,7 +106,8 @@ export function versaoDaClaquete(nome: string, pracas: readonly Praca[] = pracas
     if (!versao) {
       const hifen = /^(.*?)\s*-\s*(\d)$/.exec(s);
       // "19-1" é uma data, não a versão 1 de "19"
-      const v = /^(.*?)(?:^|[\s_)])V(\d{1,2})$/.exec(s);
+      // o "-V2" colado na data ("5/12-V2") também é versão; o V no meio da palavra, não
+      const v = /^(.*?)(?:^|[\s_)]|(?<=\d)-)V(\d{1,2})$/.exec(s);
       const depoisDaData = new RegExp(String.raw`^(.*${DATA})[\s_]+(\d)$`).exec(s);
       const letra = new RegExp(String.raw`^(.*\d)[\s_-]*([B-H])$`).exec(s);
       const achou = hifen && !/(?:^|[^\d/])\d{1,2}$/.test(hifen[1]) ? hifen : v ?? depoisDaData ?? letra;
@@ -123,7 +126,9 @@ export function grupoDoCard(card: { nome: string; praca: string }, pracas: reado
   const { base, versao } = versaoDaClaquete(card.nome, pracas);
   // o (M) do padrão (#118) é a mesma versão da chamada que o (MES)
   const chave = semPracaNoComeco(chaveDaClaqueteNoPadrao(base), pracas);
-  const praca = card.praca ? normalizarPraca(card.praca, pracas) : reconhecerPraca(card.nome, pracas);
+  // a praça escrita no nome separa o caso; sem ela, vale a da coluna, e por fim a padrão
+  const escrita = pracaEscritaNoNome(card.nome, pracas);
+  const praca = escrita ?? (card.praca ? normalizarPraca(card.praca, pracas) : reconhecerPraca(card.nome, pracas));
   return { id: `${chave}|${praca}|${versao}`, chave, praca, versao };
 }
 
@@ -180,12 +185,13 @@ export function cardDaLinha(l: LinhaDaProducao): CardDoCaso {
   };
 }
 
-/** As linhas que contam: com card, que não são de filme e que entraram desde `desde`; uma por card (a primeira). */
+/** As linhas que contam: com card que ainda existe no Trello, que não são de filme e que entraram desde `desde`; uma por
+    card (a primeira). */
 export function linhasDoPeriodo(linhas: LinhaDaProducao[], desde: number): LinhaDaProducao[] {
   const vistos = new Set<string>();
   return linhas.filter((l) => {
     // o card que só separa (#214) não é duplicada de nada
-    if (!l.card || l.filme || ignorarCard({ claquete: l.claquete }) || vistos.has(l.card) || !(quando(l.entrada) >= desde)) return false;
+    if (!l.card || l.cardApagadoNoTrello || l.filme || ignorarCard({ claquete: l.claquete }) || vistos.has(l.card) || !(quando(l.entrada) >= desde)) return false;
     vistos.add(l.card);
     return true;
   });

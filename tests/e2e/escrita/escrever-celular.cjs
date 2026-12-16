@@ -24,7 +24,7 @@ const { join } = require('node:path');
 const { esquemasDaRodada } = require('../variantes.cjs');
 const { semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
 
-const { LIA, MARINA, pracaDaClaquete, subirEscrita } = require('./comum.cjs');
+const { LIA, MARINA, artesAbertas, pracaDaClaquete, subirEscrita } = require('./comum.cjs');
 let chromium, devices;
 try {
   ({ chromium, devices } = require('playwright'));
@@ -345,6 +345,7 @@ async function principal() {
   const s = await subirEscrita(TABELAS);
   const como = (email) => (caminho, init = {}) => fetch(`${s.api}${caminho}`, { ...init, headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': email, ...init.headers } });
   for (const email of [LIA, MARINA, DAVI]) await como(email)('/eu/tour', { method: 'POST' });
+  await artesAbertas(s.api, [LIA, MARINA, DAVI]);
   const navegador = await chromium.launch();
   try {
     // os dois aparelhos ficam nos dois modos; o escuro de cada um, só no visual

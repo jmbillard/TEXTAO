@@ -37,13 +37,14 @@
 .folha-escrita:not(.modo-folha) .texto-escrita > p:is([data-tipo='edicao'], [data-tipo='trilha']) { top: var(--acerto-da-serifa, 0px); }
 .folha-escrita:not(.modo-folha) .texto-escrita > p[data-tipo='locacao'] { top: var(--acerto-da-locacao, 0px); }
 /* as colunas: cada coluna com um número inteiro de passos; o texto a três passos do começo da coluna */
-/* o vídeo um pouco mais largo que o áudio (11 para 9, #460), no múltiplo da entrelinha mais perto; o áudio fica com o
-   resto. Mais perto, e não para baixo: na folha estreita ao lado da Decupagem, o para baixo deixava o vídeo mais estreito */
-.folha-escrita:not(.modo-folha) :is(.texto-escrita[data-visao='colunas'], .cabeca-das-colunas) { grid-template-columns: round(nearest, 55%, var(--entrelinha)) minmax(0, 1fr); }
-/* #460: no celular deitado, o vídeo e o áudio meio a meio, como no protótipo (o áudio não aperta) */
-@media (max-width: 1000px) and (max-height: 500px) and (orientation: landscape) {
-  .folha-escrita:not(.modo-folha) :is(.texto-escrita[data-visao='colunas'], .cabeca-das-colunas) { grid-template-columns: round(down, 50%, var(--entrelinha)) minmax(0, 1fr); }
-}
+/* o vídeo e o áudio como faixas (#460, o protótipo): o vídeo na metade, em passos inteiros, e o áudio com o resto, até o
+   fim da folha. Cada linha do roteiro tem uma divisão só, na mesma altura dos dois lados; a primeira linha não tem
+   divisão (o fio do cabeçalho é a dela). A divisória vertical é uma reta do fio do cabeçalho até o fim */
+.folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] { --coluna-do-video: round(down, 50%, var(--entrelinha)); position: relative; grid-template-columns: var(--coluna-do-video) minmax(0, 1fr); }
+.folha-escrita:not(.modo-folha) .cabeca-das-colunas { grid-template-columns: round(down, 50%, var(--entrelinha)) minmax(0, 1fr); padding-bottom: 8px; border-bottom: 1px solid var(--regua); }
+/* a reta sobe os 4px entre o fio do cabeçalho e o primeiro trecho (o margin-bottom do .cabeca-das-colunas) */
+.folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas']::before { content: ''; position: absolute; top: -4px; bottom: 0; left: calc(var(--coluna-do-video) - 1px); width: 1px; background: var(--regua); pointer-events: none; }
+.folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > :is(p[data-coluna='audio'], .celula-vazia[data-coluna='audio']) { box-shadow: none; }
 .folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > p,
 .folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > p:is([data-tipo]),
 .folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > p[data-tipo='locacao'] {
@@ -51,11 +52,17 @@
 }
 .folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > :is(p.abre, .celula-vazia) { border-top: 0; background: linear-gradient(var(--regua), var(--regua)) 0 0 / 100% 1px no-repeat; }
 .folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > p:first-child { background: none; }
+.folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > :is(p.abre, .celula-vazia)[style*='grid-row: 1 /'] { background: none; }
+/* a imagem e a trilha descem pelo acerto da serifa: a divisão delas sobe o mesmo tanto, na altura da do outro lado */
+.folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > p.abre:is([data-tipo='edicao'], [data-tipo='trilha']) { background: none; }
+.folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > p.abre:is([data-tipo='edicao'], [data-tipo='trilha']):not([style*='grid-row: 1 /'])::before { content: ''; position: absolute; left: 0; right: 0; top: calc(-1 * var(--acerto-da-serifa, 0px)); height: 1px; background: var(--regua); pointer-events: none; }
 .folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] .celula-vazia { min-height: calc(2 * var(--entrelinha)); }
 .folha-escrita:not(.modo-folha) .cabeca-das-colunas span { padding-left: var(--margem-dos-tipos); }
 @media (max-width: 600px) {
   .folha-escrita { --margem-dos-tipos: 0px; }
   .folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] { grid-template-columns: minmax(0, 1fr); }
+  .folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas']::before { content: none; }
+  .folha-escrita:not(.modo-folha) .cabeca-das-colunas { padding-bottom: 0; border-bottom: 0; }
   .folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > p { padding: calc(var(--entrelinha) / 2) 0; }
 }
 

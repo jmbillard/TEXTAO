@@ -108,6 +108,14 @@ export interface GrupoDaDecupagem {
   grupo: string;
 }
 
+/** A origem de um TC que não diz a própria: o arquivo citado no roteiro. Com mais de um, o de cima do trecho (o índice
+    do trecho no documento), a conferir. */
+export function origemPeloArquivo(arquivos: readonly ArquivoDoRoteiro[], trecho: number): Pick<LinhaDaDecupagem, 'origem' | 'origemIncerta'> {
+  if (!arquivos.length) return { origem: '', origemIncerta: false };
+  if (arquivos.length === 1) return { origem: arquivos[0].nome, origemIncerta: false };
+  return { origem: ([...arquivos].reverse().find((a) => a.trecho < trecho) ?? arquivos[0]).nome, origemIncerta: true };
+}
+
 /** O TC no começo do trecho, também o que não vira ficha ("12;22", "01:10POR DENTRO"). */
 const RE_TC_NO_COMECO = /^\s*(\d{1,2}(?:[:.;]\d{2}){1,3})\s*/;
 /** Até quantas linhas a decupagem fica numa lista só; mais longa, separa as falas das imagens. */
@@ -119,11 +127,6 @@ const LINHAS_SEM_GRUPO = 8;
  * também entra. Longa, separa as falas das imagens.
  */
 export function decupagemDaEdicao(doc: NoJSON, arquivos: readonly ArquivoDoRoteiro[] = arquivosDoRoteiro(doc)): (LinhaDaDecupagem | GrupoDaDecupagem)[] {
-  const origemPara = (trecho: number) => {
-    if (!arquivos.length) return { origem: '', origemIncerta: false };
-    if (arquivos.length === 1) return { origem: arquivos[0].nome, origemIncerta: false };
-    return { origem: ([...arquivos].reverse().find((a) => a.trecho < trecho) ?? arquivos[0]).nome, origemIncerta: true };
-  };
   const todas: Omit<LinhaDaDecupagem, 'n'>[] = [];
   trechosDoDoc(doc).forEach((p, trecho) => {
     const texto = textoDoTrecho(p);
@@ -137,7 +140,7 @@ export function decupagemDaEdicao(doc: NoJSON, arquivos: readonly ArquivoDoRotei
     fala = fala.replace(/\s+/g, ' ').trim();
     const q = sonora ? /^([^:]{2,70}):\s*(.*)$/.exec(fala) : null;
     const propria = tcs.find((t) => t.origem)?.origem;
-    todas.push({ tcs: tcs.map((t) => t.tc), ...(propria ? { origem: propria, origemIncerta: false } : origemPara(trecho)), fala: q ? q[2] : fala, quem: q ? q[1].trim() : '', tipo: sonora ? 'fala' : 'imagem' });
+    todas.push({ tcs: tcs.map((t) => t.tc), ...(propria ? { origem: propria, origemIncerta: false } : origemPeloArquivo(arquivos, trecho)), fala: q ? q[2] : fala, quem: q ? q[1].trim() : '', tipo: sonora ? 'fala' : 'imagem' });
   });
   if (todas.length <= LINHAS_SEM_GRUPO) return todas.map((l, k) => ({ n: k + 1, ...l }));
   return (

@@ -243,3 +243,53 @@ describe('#372: a arte fora do texto (o "+ arte" da revisão e do card: um QR Co
     expect(mudancasDoTexto({ visto: ['ON SECADA', 'MARINA ELALI'], agora: ['ON SECADA', 'O CORAL'], artes, origens })).toMatchObject({ renomear: [], incluir: ['O CORAL'], apagar: ['MARINA ELALI'], duvidas: [] });
   });
 });
+
+describe('mudancasDoTexto: a arte dividida no texto (o "Dividir em N" da marca)', () => {
+  const visto = ['ABRE O ANO', 'SABADO/ DOMINGO/ AMANHA/ HOJE', 'FESTA DA VIRADA'];
+  const agora = ['ABRE O ANO', 'SABADO', 'DOMINGO', 'AMANHA', 'HOJE', 'FESTA DA VIRADA'];
+
+  it('a arte de origem sai do card e os pedaços ficam no lugar dela, na mesma posição', () => {
+    const r = mudancasDoTexto({ visto, agora, artes: visto, origens: intocadas(visto) });
+    expect(r).toMatchObject({ renomear: [], incluir: ['SABADO', 'DOMINGO', 'AMANHA', 'HOJE'], apagar: ['SABADO/ DOMINGO/ AMANHA/ HOJE'], sairam: [], mantidas: [] });
+    expect(r.ordem).toEqual(agora);
+    expect(r.vinculos.map((v) => v.card)).toEqual(agora);
+  });
+
+  it('o card que já tem os pedaços (no fim): a de origem sai e os pedaços sobem para o lugar dela', () => {
+    const artes = [...visto, 'SABADO', 'DOMINGO', 'AMANHA', 'HOJE'];
+    const r = mudancasDoTexto({ visto, agora, artes, origens: intocadas(visto) });
+    expect(r).toMatchObject({ renomear: [], incluir: [], apagar: ['SABADO/ DOMINGO/ AMANHA/ HOJE'] });
+    expect(r.ordem).toEqual(agora);
+  });
+
+  it('a de origem mexida no card também sai: o texto a dividiu', () => {
+    const artes = ['ABRE O ANO', 'SABADO/DOMINGO/AMANHA/HOJE!', 'FESTA DA VIRADA'];
+    const r = mudancasDoTexto({ visto, agora, artes, origens: { ...intocadas(visto), 'SABADO/DOMINGO/AMANHA/HOJE!': visto[1] } });
+    expect(r).toMatchObject({ apagar: ['SABADO/DOMINGO/AMANHA/HOJE!'], mantidas: [], incluir: ['SABADO', 'DOMINGO', 'AMANHA', 'HOJE'] });
+    expect(r.ordem).toEqual(agora);
+  });
+
+  it('a de origem já feita fica (como a feita que sai do roteiro), com os pedaços logo depois dela', () => {
+    const r = mudancasDoTexto({ visto, agora, artes: visto, origens: intocadas(visto), feitas: [visto[1]] });
+    expect(r).toMatchObject({ apagar: [], sairam: [visto[1]], incluir: ['SABADO', 'DOMINGO', 'AMANHA', 'HOJE'] });
+    expect(r.ordem).toEqual(['ABRE O ANO', visto[1], 'SABADO', 'DOMINGO', 'AMANHA', 'HOJE', 'FESTA DA VIRADA']);
+  });
+
+  it('a arte de vários tipos se divide em cada tipo', () => {
+    const v = ['SABADO/DOMINGO (RDP)', 'SABADO/DOMINGO (CRT)'];
+    const a = ['SABADO (RDP)', 'SABADO (CRT)', 'DOMINGO (RDP)', 'DOMINGO (CRT)'];
+    const r = mudancasDoTexto({ visto: v, agora: a, artes: v, origens: intocadas(v) });
+    expect(r).toMatchObject({ renomear: [], apagar: v });
+    expect(r.ordem).toEqual(['SABADO (RDP)', 'DOMINGO (RDP)', 'SABADO (CRT)', 'DOMINGO (CRT)']);
+  });
+
+  it('o desfazer do dividir (os pedaços voltam a ser uma arte só) devolve a de origem ao lugar deles', () => {
+    const r = mudancasDoTexto({ visto: agora, agora: visto, artes: agora, origens: intocadas(agora) });
+    expect(r).toMatchObject({ renomear: [], incluir: [visto[1]], apagar: ['SABADO', 'DOMINGO', 'AMANHA', 'HOJE'] });
+    expect(r.ordem).toEqual(visto);
+  });
+
+  it('sem divisão, nada de ordem nova', () => {
+    expect(mudancasDoTexto({ visto, agora: [...visto, 'NOVA'], artes: visto, origens: intocadas(visto) })).not.toHaveProperty('ordem');
+  });
+});

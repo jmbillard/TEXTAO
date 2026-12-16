@@ -36,7 +36,7 @@ describe('mais de um tipo por arte', () => {
   });
 });
 
-import { partesDaArte } from '../src/editor/extensoes';
+import { partesDaArte } from '../src/modelo/marcaDaArte';
 
 describe('dividir a arte', () => {
   it('pelas pontuações, sem os separadores', () => {

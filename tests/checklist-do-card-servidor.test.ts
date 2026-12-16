@@ -24,6 +24,8 @@ function montado(itens: Item[], doPedido = ['ON SECADA', 'MARINA ELALI']) {
   const db = abrirBanco(':memory:');
   const producoes = criarProducoes(db);
   const id = producoes.criarDoPedido({ claquete: 'Encontro 30/11', praca: 'RJ', artes: doPedido, cardId: CARD, classificacao: 'arte-nova', quem: { email: 'ana@empresa.com', nome: 'Ana' } });
+  const posicoes = new Map<string, number>();
+  const lugar = (i: Item) => posicoes.get(i.id) ?? (estado.itens.indexOf(i) + 1) * 1000;
   const estado = { itens, acoes: [] as { date: string; data: { checkItem: { id: string } } }[], lidas: 0, escritas: [] as string[] };
   const trello = {
     config: { chave: 'k', token: 't' },
@@ -37,12 +39,19 @@ function montado(itens: Item[], doPedido = ['ON SECADA', 'MARINA ELALI']) {
     },
     incluirItemNoCard: async (_card: string, _lista: string | null, nome: string) => {
       estado.escritas.push(`incluiu ${nome}`);
-      estado.itens.push({ id: `i${estado.itens.length + 1}`, nome, feito: false });
-      return { lista: 'l', id: `i${estado.itens.length}` };
+      // o id que nenhum item teve (o apagado não deixa o número livre)
+      const novo = `i${estado.itens.length + 1 + estado.escritas.filter((e) => e.startsWith('apagou')).length}`;
+      estado.itens.push({ id: novo, nome, feito: false });
+      return { lista: 'l', id: novo };
     },
     itensDoCard: async () => {
       estado.lidas++;
-      return estado.itens.map((i) => ({ lista: 'l', ...i }));
+      return estado.itens.map((i) => ({ lista: 'l', ...i, pos: lugar(i) })).sort((a, b) => a.pos - b.pos);
+    },
+    // o lugar do item no checklist: o que ninguém posicionou fica na ordem em que entrou
+    posicionarItemDoCard: async (_card: string, item: string, pos: number) => {
+      estado.escritas.push(`posicionou ${item}`);
+      posicoes.set(item, pos);
     },
     ler: async () => estado.acoes,
   };
@@ -56,7 +65,8 @@ function montado(itens: Item[], doPedido = ['ON SECADA', 'MARINA ELALI']) {
     db.prepare("INSERT INTO roteiros (id, dono_email, dono_nome, meta, doc, criado_em, atualizado_em) VALUES ('rot1', 'r@empresa.com', 'R', ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET doc = excluded.doc").run(JSON.stringify({ claquete: 'Encontro 30/11' }), JSON.stringify(doc), em, em);
     db.prepare("UPDATE producoes SET roteiro_id = 'rot1' WHERE id = ?").run(id);
   };
-  return { producoes, id, estado, checklist, andar, artes, texto };
+  const noTrello = async () => (await trello.itensDoCard()).map((i) => i.nome);
+  return { producoes, id, estado, checklist, andar, artes, texto, noTrello };
 }
 
 describe('o checklist do card nas Produções (#255)', () => {
@@ -405,5 +415,33 @@ describe('a ação do aviso direto nas artes (#499)', () => {
     expect(await checklist.pelasAcoes(id, [doItem('createCheckItem', { id: 'n1', name: 'LETTERING', state: 'incomplete' })])).toBeNull();
     await checklist.sincronizar(id);
     expect(await checklist.pelasAcoes(id, [doItem('updateCheckItem', { id: 'x1', name: 'OUTRO', state: 'incomplete' })])).toBeNull();
+  });
+});
+
+describe('a arte dividida no texto (o "Dividir em N" da marca)', () => {
+  it('a de origem sai do card e do checklist, e os pedaços ficam no lugar dela, no card e no Trello', async () => {
+    const DATAS = 'SABADO/ DOMINGO/ AMANHA/ HOJE';
+    const { checklist, id, estado, artes, texto, noTrello } = montado(
+      [
+        { id: 'i1', nome: 'ABRE O ANO', feito: false },
+        { id: 'i2', nome: DATAS, feito: false },
+        { id: 'i3', nome: 'FESTA DA VIRADA', feito: false },
+      ],
+      ['ABRE O ANO', DATAS, 'FESTA DA VIRADA'],
+    );
+    texto(docCom(P(['ABRE O ANO', 'a1']), P('NA TELA, ', [DATAS, 'a2']), P(['FESTA DA VIRADA', 'a3'])));
+    await checklist.sincronizar(id);
+    // o "Dividir em 4": as quatro marcas no lugar da de origem
+    texto(docCom(P(['ABRE O ANO', 'a1']), P('NA TELA, ', ['SABADO', 'b1'], '/ ', ['DOMINGO', 'b2'], '/ ', ['AMANHA', 'b3'], '/ ', ['HOJE', 'b4']), P(['FESTA DA VIRADA', 'a3'])));
+    await checklist.sincronizar(id);
+    const depois = ['ABRE O ANO', 'SABADO', 'DOMINGO', 'AMANHA', 'HOJE', 'FESTA DA VIRADA'];
+    expect(artes().map(([nome]: [string]) => nome)).toEqual(depois);
+    expect(await noTrello()).toEqual(depois);
+    expect(estado.escritas).toContain('apagou i2');
+    // o desfazer do dividir no texto: a de origem volta, no lugar dos pedaços
+    texto(docCom(P(['ABRE O ANO', 'a1']), P('NA TELA, ', [DATAS, 'a2']), P(['FESTA DA VIRADA', 'a3'])));
+    await checklist.sincronizar(id);
+    expect(artes().map(([nome]: [string]) => nome)).toEqual(['ABRE O ANO', DATAS, 'FESTA DA VIRADA']);
+    expect(await noTrello()).toEqual(['ABRE O ANO', DATAS, 'FESTA DA VIRADA']);
   });
 });

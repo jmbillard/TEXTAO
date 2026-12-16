@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Editor } from '@tiptap/core';
 import { confirmarOsPalpites, trechosEmPalpiteNoDoc } from '../editor/escrita';
 import { comoDuracao, duracaoDaChamada, tempoDaChamada } from '../modelo/tempoDaChamada';
 import { fraseDosPalpites, resumoDoMandar, textoCorrido, type AvisoDoMandar, type ResumoDoMandar as Resumo } from '../modelo/resumoDoMandar';
 import type { FaltaParaMandar } from '../modelo/aprovacao';
-import type { NoJSON } from '../modelo/tipos';
-import { useVersaoDoEditor } from './EscritaNaFolha';
+import { useDocDoEditor } from './docDoEditor';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { Icone } from './icones';
 import { BolinhaDeEstado } from './pecas';
@@ -208,19 +207,10 @@ export interface OrigemDoTexto {
  * @param siglas as praças registradas
  */
 export function MandarDaFolha({ editor, meta, siglas, comentariosAbertos, origem, mudarDuracao, avisar, ...balao }: { editor: Editor; meta: { titulo: string; praca?: string; duracaoAlvoSeg: number | null }; siglas: readonly string[]; comentariosAbertos: number; origem: OrigemDoTexto | null; mudarDuracao?: (seg: number) => void; avisar: (t: string) => void } & Pick<Parameters<typeof ResumoDoMandar>[0], 'ancora' | 'celular' | 'pronto' | 'ir' | 'mandar' | 'fechar'>) {
-  useVersaoDoEditor(editor);
-  const doc = editor.getJSON() as NoJSON;
-  const { segundos } = tempoDaChamada(doc);
-  const duracao = duracaoDaChamada(meta.duracaoAlvoSeg, doc);
-  const resumo = resumoDoMandar({
-    meta,
-    siglas,
-    segundos,
-    duracao,
-    comentariosAbertos,
-    tiposEmPalpite: trechosEmPalpiteNoDoc(editor.state.doc).length,
-    igualA: origem && textoCorrido(doc) === origem.texto ? origem.claquete : null,
-  });
+  const { no, json: doc } = useDocDoEditor(editor);
+  const { segundos, tiposEmPalpite, corrido } = useMemo(() => ({ segundos: tempoDaChamada(doc).segundos, tiposEmPalpite: trechosEmPalpiteNoDoc(no).length, corrido: textoCorrido(doc) }), [no, doc]);
+  const duracao = useMemo(() => duracaoDaChamada(meta.duracaoAlvoSeg, doc), [meta.duracaoAlvoSeg, doc]);
+  const resumo = resumoDoMandar({ meta, siglas, segundos, duracao, comentariosAbertos, tiposEmPalpite, igualA: origem && corrido === origem.texto ? origem.claquete : null });
   const confirmarTodos = () => {
     const p = resumo.palpites;
     if (!p) return;

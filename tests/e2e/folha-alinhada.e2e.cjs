@@ -258,6 +258,7 @@ async function principal() {
     const naFolha = await medidasDaPraca(await praca(bia.p));
 
     // ---- a mesma peça na claquete preta da revisão: as mesmas medidas ----
+    // (o texto da revisão não tem TC: a Decupagem não ocupa o lado e a claquete fica à vista, como no #248)
     const liaRevisa = await abrir(navegador, s.url, `#/r/${ID_REVISAO}`, LIA, { viewport: { width: 1440, height: 900 } });
     await liaRevisa.p.waitForSelector('.claquete .praca-c .escolha-no-balao', { timeout: 45000 });
     const naClaquete = await medidasDaPraca(liaRevisa.p.locator('.claquete .praca-c'));

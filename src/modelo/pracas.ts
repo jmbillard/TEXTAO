@@ -165,11 +165,17 @@ function bate(regra: RegraDaPraca, claquete: string): boolean {
     lida como" termina a claquete (" BH"); nenhuma, a padrão. (Com as de fábrica, só a padrão tem "também lida como":
     "RIO SHOW REDE" continua do Rio.) A praça "pelo campo do card" (#560, a IN) não sai da claquete. */
 export function reconhecerPraca(claquete: string, pracas: readonly Praca[] = pracasRegistradas()): string {
+  return (pracaEscritaNoNome(claquete, pracas) ?? pracaPadrao(pracas).sigla);
+}
+
+/** A praça que a claquete escreve (a sigla), ou null quando o nome não diz nenhuma: a mesma leitura do
+    `reconhecerPraca`, sem cair na padrão. As Duplicadas usam para o nome valer sobre a coluna da linha. */
+export function pracaEscritaNoNome(claquete: string, pracas: readonly Praca[] = pracasRegistradas()): string | null {
   const c = String(claquete ?? '').trim();
   const doTrello = pracasDoTrello(pracas).filter((p) => p.regra?.onde !== 'campo');
   const pelaRegra = doTrello.find((p) => p.regra && bate(p.regra, c));
   const peloTambem = pelaRegra ? null : doTrello.find((p) => bate({ onde: 'fim', palavras: p.tambem }, c));
-  return (pelaRegra ?? peloTambem ?? pracaPadrao(pracas)).sigla;
+  return (pelaRegra ?? peloTambem)?.sigla ?? null;
 }
 
 /* ---------- a regra da praça no card (#282) ---------- */

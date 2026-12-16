@@ -170,6 +170,8 @@ export function criarTabelaDasProducoes(db) {
   // #487 (ADR 0014): o vínculo da cópia das artes do card com o roteiro, o nome de origem de cada item (o nome dele no
   // roteiro): { chave do item do card: o nome de origem } em JSON; null enquanto o card não leu o texto do roteiro
   if (!tem('producoes', 'artes_origem')) db.exec('ALTER TABLE producoes ADD COLUMN artes_origem TEXT');
+  // a ordem das artes do card que o texto pediu (a arte dividida: os pedaços no lugar dela), pelas chaves; NULL sem ela
+  if (!tem('producoes', 'artes_ordem')) db.exec('ALTER TABLE producoes ADD COLUMN artes_ordem TEXT');
   // o fogo das artes da Produção sem Roteiro (#174): as marcas de complexidade { chave da arte: 2 | 3 } em JSON, como as
   // da meta do Roteiro (a BAIXA não é guardada); quando um Roteiro é ligado, passam para ele (e a coluna se esvazia)
   if (!tem('producoes', 'fogo_das_artes')) db.exec(`ALTER TABLE producoes ADD COLUMN fogo_das_artes TEXT NOT NULL DEFAULT '{}'`);
@@ -367,7 +369,24 @@ export function artesQueValem(l) {
   const apagadas = new Set(lista(l.artes_apagadas).map(chaveDeArte));
   const daColuna = artesDaColuna(l);
   const novas = lista(l.artes_novas).filter((a) => !daColuna.some((x) => chaveDeArte(x) === chaveDeArte(a)));
-  return [...daColuna, ...novas].filter((a) => !apagadas.has(chaveDeArte(a)));
+  return naOrdemPedida([...daColuna, ...novas].filter((a) => !apagadas.has(chaveDeArte(a))), lista(l.artes_ordem));
+}
+
+/**
+ * As artes na ordem que o texto pediu (`artes_ordem`, as chaves: a arte dividida, os pedaços no lugar dela). A arte fora
+ * da ordem pedida (a incluída depois, a renomeada) fica logo depois da que vinha antes dela.
+ */
+function naOrdemPedida(artes, ordem) {
+  if (!ordem.length) return artes;
+  const k = chaveDeArte;
+  const lugar = new Map(ordem.map((c, i) => [c, i]));
+  const out = artes.filter((a) => lugar.has(k(a))).sort((a, b) => lugar.get(k(a)) - lugar.get(k(b)));
+  artes.forEach((a, i) => {
+    if (lugar.has(k(a))) return;
+    const antes = artes.slice(0, i).findLast((x) => out.includes(x));
+    out.splice(antes === undefined ? 0 : out.indexOf(antes) + 1, 0, a);
+  });
+  return out;
 }
 
 /** As renomeadas (#255): { chave do item original: o nome de agora }; {} sem nenhuma ou ilegível. */
@@ -450,7 +469,7 @@ export function andamentoDaProducao(l) {
 }
 
 /** O que o card da tela de produções (#109) lê da Produção, com a atração do Roteiro ligado. */
-export const DA_TELA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.complexidade, p.marcador, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.artes_quantidade, p.designers_das_artes, p.prioridade, p.prioridade_a_mao, p.entrada_em, p.criada_em, p.entrega_em, p.exibicao_em, p.prazo_em, p.atracao, p.card_id, p.fora_do_trello, p.filme_id, p.filme_titulo, p.card_de_filme, p.etiquetas_trello, r.meta AS roteiro_meta, p.roteiro_id,
+export const DA_TELA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.complexidade, p.marcador, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.artes_ordem, p.artes_quantidade, p.designers_das_artes, p.prioridade, p.prioridade_a_mao, p.entrada_em, p.criada_em, p.entrega_em, p.exibicao_em, p.prazo_em, p.atracao, p.card_id, p.fora_do_trello, p.filme_id, p.filme_titulo, p.card_de_filme, p.etiquetas_trello, r.meta AS roteiro_meta, p.roteiro_id,
   -- #571: o envio do Roteiro ligado: "herdado" é a revisão que ainda falta (o "falta revisar" do card)
   (SELECT e.estado FROM envios e WHERE e.roteiro_id = p.roteiro_id) AS envio_do_roteiro,
   -- o primeiro envio do card ou do Roteiro: as duas buscas separadas, cada uma no índice dela (com o OR, o SQLite lia os
@@ -618,7 +637,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     // as Produções com card no Trello (#199): a lista de claquetes do Montar a pauta diz de onde cada uma veio
     comCard: db.prepare('SELECT id FROM producoes WHERE card_id IS NOT NULL AND apagada IS NULL AND (entrada_em IS NULL OR entrada_em >= ?)'),
     // a pauta da edição (#96): as que entraram desde a data (e as sem data de entrada)
-    daPauta: db.prepare(`SELECT p.id, p.claquete, p.praca, p.etapa, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.artes_quantidade, p.prioridade, p.prioridade_a_mao, p.entrada_em, p.entrega_em, p.atracao, p.filme_titulo, p.card_de_filme, p.roteiro_id, r.meta AS roteiro_meta,
+    daPauta: db.prepare(`SELECT p.id, p.claquete, p.praca, p.etapa, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.artes_ordem, p.artes_quantidade, p.prioridade, p.prioridade_a_mao, p.entrada_em, p.entrega_em, p.atracao, p.filme_titulo, p.card_de_filme, p.roteiro_id, r.meta AS roteiro_meta,
        -- o Roteiro escrito no PROMeiro (#197): o da cópia ligada; sem ela (a anterior saiu no reenvio e a carga ainda
        -- não religou), o da cópia mais nova enviada ao card
        COALESCE(r.escrito_de, (SELECT r2.escrito_de FROM envios e2 JOIN roteiros r2 ON r2.id = e2.roteiro_id WHERE p.card_id IS NOT NULL AND e2.card_id = p.card_id AND r2.escrito_de IS NOT NULL ORDER BY e2.em DESC LIMIT 1)) AS escrito_de
@@ -633,14 +652,14 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     // a lista do Padeiro (#138): as abertas (Entrada e Produzindo), sem as arquivadas, as mais novas primeiro, com o
     // Roteiro ligado (a atração, o redator e o editor)
     doPadeiro: db.prepare(
-      `SELECT p.id, p.claquete, p.praca, p.etapa, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.atracao, p.entrada_em, p.card_id, p.filme_id, p.filme_titulo, r.meta AS roteiro_meta
+      `SELECT p.id, p.claquete, p.praca, p.etapa, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.artes_ordem, p.atracao, p.entrada_em, p.card_id, p.filme_id, p.filme_titulo, r.meta AS roteiro_meta
        FROM producoes p LEFT JOIN roteiros r ON r.id = p.roteiro_id
        WHERE p.arquivada = 0 AND p.apagada IS NULL AND p.etapa IN ('entrada', 'produzindo') ORDER BY COALESCE(p.entrada_em, p.criada_em) DESC, p.criada_em DESC`,
     ),
     // o índice do buscar do Padeiro (#143): as que entraram desde a data, também as entregues e as arquivadas, as mais
     // novas primeiro, com o Roteiro ligado
     doIndice: db.prepare(
-      `SELECT p.id, p.claquete, p.praca, p.etapa, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.atracao, p.entrada_em, p.card_id, p.filme_id, p.filme_titulo, p.arquivada, r.meta AS roteiro_meta
+      `SELECT p.id, p.claquete, p.praca, p.etapa, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.artes_ordem, p.atracao, p.entrada_em, p.card_id, p.filme_id, p.filme_titulo, p.arquivada, r.meta AS roteiro_meta
        FROM producoes p LEFT JOIN roteiros r ON r.id = p.roteiro_id
        WHERE p.apagada IS NULL AND COALESCE(p.entrada_em, p.criada_em) >= ? ORDER BY COALESCE(p.entrada_em, p.criada_em) DESC, p.criada_em DESC`,
     ),
@@ -666,7 +685,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     // o histórico do prazo sugerido (#293): as entregues dos últimos meses, com a entrega, a exibição e o que as faz
     // parecidas (a praça, a complexidade e as artes)
     historicoDoPrazo: db.prepare(
-      `SELECT p.praca, p.complexidade, p.claquete, p.exibicao_em, p.entrada_em, p.entrega_em, p.artes, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.artes_quantidade
+      `SELECT p.praca, p.complexidade, p.claquete, p.exibicao_em, p.entrada_em, p.entrega_em, p.artes, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.artes_ordem, p.artes_quantidade
        FROM producoes p WHERE p.etapa = 'entregue' AND p.entrega_em IS NOT NULL AND p.entrega_em >= ? AND p.apagada IS NULL`,
     ),
     // a Produção mudada na tela (#110), para a tela mostrar sem reler tudo
@@ -708,7 +727,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     ultimoDaMarca: db.prepare('SELECT MAX(quando) AS quando FROM eventos WHERE producao_id = ? AND tipo = ? AND campo = ?'),
     // o evento mais novo de todos: a recuperação lê o quadro desde ele
     ultimoDeTodos: db.prepare('SELECT MAX(quando) AS quando FROM eventos'),
-    daProducao: db.prepare('SELECT designers, artes, artes_marcadas, artes_novas, artes_apagadas, artes_renomeadas, checklist_visto, designers_das_artes FROM producoes WHERE id = ?'),
+    daProducao: db.prepare('SELECT designers, artes, artes_marcadas, artes_novas, artes_apagadas, artes_renomeadas, artes_ordem, checklist_visto, designers_das_artes FROM producoes WHERE id = ?'),
     // #255: as artes renomeadas (o checklist do card ou o texto do roteiro) e o checklist do card como estava na última leitura
     mudarRenomeadas: db.prepare('UPDATE producoes SET artes_renomeadas = ?, artes_novas = ?, artes_marcadas = ?, atualizada_em = ? WHERE id = ?'),
     mudarChecklistVisto: db.prepare('UPDATE producoes SET checklist_visto = ? WHERE id = ?'),
@@ -728,6 +747,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     mudarArtesEmDuvida: db.prepare('UPDATE producoes SET artes_em_duvida = ? WHERE id = ?'),
     marcarApontada: db.prepare("UPDATE eventos SET campo = 'apontou' WHERE id = ?"),
     mudarOrigens: db.prepare('UPDATE producoes SET artes_origem = ? WHERE id = ?'),
+    mudarOrdem: db.prepare('UPDATE producoes SET artes_ordem = ? WHERE id = ?'),
     // os nomes que as artes do card já tiveram e a hora da última mudança de cada uma (#338)
     // #399: com o quem_id, a origem e o app, para a autoria do Trello
     nomesDasArtes: db.prepare("SELECT tipo, campo, antes, depois, quando, de_onde, quem_id, quem_nome, origem, app_do_trello FROM eventos WHERE producao_id = ? AND tipo IN ('arte-renomeada', 'arte-incluida') AND desfaz IS NULL ORDER BY quando, anotado_em"),
@@ -835,7 +855,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     ),
     /* ---------- apagar no card aberto e o card fora do Trello (#297) ---------- */
     mudarApagada: db.prepare('UPDATE producoes SET apagada = ? WHERE id = ?'),
-    apagadasComTrello: db.prepare("SELECT id, apagada FROM producoes WHERE apagada IS NOT NULL AND apagada LIKE '%\"trello\":\"pendente\"%'"),
+    apagadasPendentes: db.prepare("SELECT id, apagada FROM producoes WHERE apagada IS NOT NULL AND apagada LIKE '%\"pendente\"%'"),
     mudarForaDoTrello: db.prepare('UPDATE producoes SET fora_do_trello = ? WHERE id = ?'),
     /* ---------- o aviso do Trello em dia (#322) ---------- */
     // o último evento da família, inteiro: o aviso que só repete o estado dela (o espelho do que o PROMeiro fez) não entra
@@ -1276,11 +1296,12 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
    * de agora ficam como o visto. O Trello e o Teable vêm depois, fora da transação (servidor/mudanca-de-arte.mjs).
    * @param pedido { deOnde: 'roteiro' | 'lista' | 'trello', quem: { email, nome } | null, tipo: 'alteracao' | 'acerto' |
    *   null, quando (ISO), renomear: [{ antes, depois }], incluir: [nome], apagar: [nome], mantidas: [{ texto, card }],
-   *   sairam: [nome], vinculos: [{ card, origem }], versao (a marca da versão do roteiro, "V2"; '' sem versão) }
+   *   sairam: [nome], vinculos: [{ card, origem }], versao (a marca da versão do roteiro, "V2"; '' sem versão), ordem:
+   *   [nome] (a ordem das artes do card que o texto pediu, a arte dividida; null sem ela) }
    * @param o.textoVisto os itens das artes do texto de agora (só do roteiro)
-   * @returns { renomear, incluir, apagar } o que mudou a Produção
+   * @returns { renomear, incluir, apagar, ordem } o que mudou a Produção
    */
-  function mudancaDeArte(id, { deOnde, quem = null, tipo = null, quando, renomear = [], incluir = [], apagar = [], mantidas = [], sairam = [], vinculos = [], versao = '', duvidas = [], desfaz = null, apontou = false }, { textoVisto } = {}) {
+  function mudancaDeArte(id, { deOnde, quem = null, tipo = null, quando, renomear = [], incluir = [], apagar = [], mantidas = [], sairam = [], vinculos = [], versao = '', duvidas = [], desfaz = null, apontou = false, ordem = null }, { textoVisto } = {}) {
     const em = new Date().toISOString();
     const de = DE_ONDE[deOnde];
     if (!de) throw new Error(`a mudança de arte vem do roteiro, da lista ou do Trello, não de ${deOnde}`);
@@ -1309,6 +1330,8 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
       const vinculo = [...vinculos, ...(apontou && !desfaz ? renomear.map((r) => ({ card: r.depois, origem: r.depois })) : [])];
       if (vinculo.length || sairam.length || apagar.length) vincular(id, vinculo, [...sairam, ...apagar]);
       if (textoVisto) q.mudarTextoVisto.run(JSON.stringify(textoVisto), id);
+      // a arte dividida no texto: os pedaços no lugar dela
+      if (ordem) q.mudarOrdem.run(JSON.stringify(ordem.map((a) => chaveDeArte(String(a)))), id);
       // #347: a dúvida do texto de agora; a que o texto já deixou (o nome mudou de novo) não pergunta mais
       if (textoVisto || duvidas.length) {
         const k = chaveDeArte;
@@ -1323,7 +1346,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
       db.exec('ROLLBACK');
       throw e;
     }
-    return { renomear, incluir, apagar };
+    return { renomear, incluir, apagar, ordem };
   }
 
   /** O vínculo guardado (#487): { chave do item do card: o nome de origem }, ou null (o card que ainda não leu o texto). */
@@ -2475,13 +2498,14 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     },
     /**
      * Apaga a Produção no card aberto (#297): ela sai de todas as leituras da tela, e a linha fica (com a do Teable).
-     * `trello` diz se o card também sai do Trello (depois do desfazer: fica 'pendente').
+     * `trello` diz se o card também sai do Trello (depois do desfazer: fica 'pendente'). Pela lixeira das Duplicadas,
+     * `teable` ('pendente' ou 'sem-linha') diz que a linha do Teable sai junto, e `fica`, a Produção que recebe o acervo.
      * @returns o apagar guardado, ou null sem a Produção (ou já apagada)
      */
-    apagar(id, { quem, trello = false }) {
+    apagar(id, { quem, trello = false, teable = null, fica = null }) {
       const l = typeof id === 'string' && id ? q.doId.get(id) : null;
       if (!l || l.apagada) return null;
-      const apagada = { em: new Date().toISOString(), por: { email: quem.email, nome: quem.nome }, trello: trello ? 'pendente' : null };
+      const apagada = { em: new Date().toISOString(), por: { email: quem.email, nome: quem.nome }, trello: trello ? 'pendente' : null, ...(teable ? { teable } : {}), ...(fica ? { fica } : {}) };
       q.mudarApagada.run(JSON.stringify(apagada), id);
       return apagada;
     },
@@ -2489,8 +2513,8 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     devolver: (id) => void q.mudarApagada.run(null, id),
     /** Muda o apagar guardado (#297: o Trello feito ou que falhou, com o número do Registro). */
     mudarApagada: (id, apagada) => void q.mudarApagada.run(JSON.stringify(apagada), id),
-    /** As apagadas que esperam sair do Trello (#297): [{ id, apagada }]. */
-    apagadasComTrelloPendente: () => q.apagadasComTrello.all().map((l) => ({ id: l.id, apagada: lerApagada(l.apagada) })).filter((x) => x.apagada?.trello === 'pendente'),
+    /** As apagadas que esperam sair do Trello (#297) ou do Teable (a lixeira das Duplicadas): [{ id, apagada }]. */
+    apagadasPendentes: () => q.apagadasPendentes.all().map((l) => ({ id: l.id, apagada: lerApagada(l.apagada) })).filter((x) => x.apagada?.trello === 'pendente' || x.apagada?.teable === 'pendente'),
     /** Liga ao Roteiro do envio a Produção do card que ainda não tem (#322: o aviso do card novo chega antes de o envio
         terminar). @returns se ligou */
     ligarORoteiroDoCard(cardId) {

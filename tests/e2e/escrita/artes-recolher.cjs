@@ -106,10 +106,13 @@ async function recolherNaFolha(navegador, s) {
   await p.keyboard.type('Logo do Desafio da Brasa', devagar);
   await salvou(p);
   await mostrarOsCartoes(p);
+  // #460: na folha de escrita, sem escolha, a lista nasce recolhida (o protótipo); o clique na cabeça abre
+  assert.equal((await comoEsta(p)).recolhida, true, 'sem escolha, a lista nasce recolhida');
+  await p.click('.artes-da-escrita .hoje-bloco-cabeca');
   await p.waitForSelector('.artes-da-escrita .arte-da-escrita >> nth=1');
 
   const aberta = await comoEsta(p);
-  assert.equal(aberta.recolhida, false, 'sem escolha, a lista fica aberta');
+  assert.equal(aberta.recolhida, false, 'o clique na cabeça abre a lista');
   assert.equal(aberta.expandida, 'true');
   assert.equal(aberta.numero, '2');
   await semUnha(p, 'a lista aberta', '.artes-que-recolhem, .artes-que-recolhem *, .menu *, .popover *');
@@ -364,8 +367,8 @@ async function soLendo(navegador, s, id) {
   await p.keyboard.press('Escape');
   await mostrarOsCartoes(p);
   assert.doesNotMatch(await p.locator('.artes-da-escrita').innerText(), /Ctrl\+U/, 'a lista das artes também, sem o Ctrl+U');
-  // e a lista das artes recolhe para ele também (a escolha é dele: começa aberta)
-  assert.equal((await comoEsta(p)).recolhida, false);
+  // e a lista das artes nasce recolhida para ele também (#460: a escolha é dele, sem escolha, recolhida)
+  assert.equal((await comoEsta(p)).recolhida, true);
   assert.deepEqual(erros, []);
   await ctx.close();
 }

@@ -861,6 +861,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
   };
   const promeiroDasDuplicadas = {
+    /** O Trello disse que o card não existe: as Produções dele ganham a marca "fora do Trello" de apagado (#297). */
+    cardApagadoNoTrello: (card) => producoes.buscar({ card }).forEach((p) => producoes.marcarForaDoTrello(p.id, 'apagado')),
     doCard: (card) => ({
       roteiros: doCardNoPROMeiro.envios.all(card).map((e) => ({ id: String(e.roteiro_id), estado: e.estado, card: e.card_id, url: e.url ?? null, em: e.em, por: e.por_nome ?? '' })),
       anexos: doCardNoPROMeiro.anexos.all(card).map((a) => ({ id: a.id, tipo: a.tipo, chave: a.chave, nome: a.nome, mime: a.mime, em: a.em })),
@@ -1915,7 +1917,16 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     for (const pid of producoes.idsDoRoteiro(roteiroId)) void checklistDoCard.sincronizar(pid, { quem: quem ? { email: quem.email, nome: quem.nome || quem.email } : null, soTexto: true });
   };
   // apagar no card aberto (#297): o Trello espera o desfazer; o que esperava numa queda do servidor volta a esperar
-  const apagarDoCard = criarApagarDoCard({ producoes, duplicadas: () => geracao.duplicadas, prazoMs: esperaDoApagar });
+  // a lixeira das Duplicadas: a linha da produção da arte sai do Teable depois do desfazer, com o acervo para a que fica
+  const linhaDoTeable = () => {
+    const t = geracao.trello?.config?.teable;
+    return {
+      pode: !!(t?.url && t.token && t.producao && geracao.trello.apagarLinhaDaProducao),
+      apagarLinha: (registro) => geracao.trello.apagarLinhaDaProducao(registro),
+      religarAcervo: ({ de, para }) => geracao.acervo?.religar?.({ de, para }) ?? [],
+    };
+  };
+  const apagarDoCard = criarApagarDoCard({ producoes, duplicadas: () => geracao.duplicadas, teable: linhaDoTeable, prazoMs: esperaDoApagar });
   apagarDoCard.retomar();
   const leituraDosChecklists = agendar(() => releituraPronta.then(() => checklistDoCard.releitura()), 5 * UM_MINUTO);
   leituraDosChecklists?.unref?.();
@@ -3566,13 +3577,20 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const acao = corpo.acao;
     if (!ehAcaoDaAprovacao(acao)) return json(res, 400, { erro: 'Diga o que fazer: mandar, aprovar ou reprovar.' });
     if (!podeNaAprovacao(acao, { escreve: editar, aprova })) return json(res, 403, { erro: acao === 'mandar' ? 'Só quem escreve o roteiro o manda para aprovação.' : 'Só quem tem a permissão de aprovar roteiro aprova e reprova.' });
-    const doc = JSON.parse(linha.doc);
-    const meta = JSON.parse(linha.meta);
+    // o mandar e o aprovar guardam o texto: com a sala aberta, ela grava agora, para o passo (e a cópia da fila) levar o
+    // texto que está na folha, e não o da última gravação
+    const sala = acao === 'reprovar' ? null : salas.get(id);
+    if (sala && salaPreenchida(sala.doc)) {
+      clearTimeout(sala.prazo);
+      sala.gravar();
+    }
+    const gravada = sala ? q.um.get(id) : linha;
+    const doc = JSON.parse(gravada.doc);
+    const meta = JSON.parse(gravada.meta);
     if (acao === 'mandar' && emBranco(meta, doc)) return json(res, 409, { erro: 'O roteiro está em branco: escreva antes de mandar para aprovação.' });
     const siglas = siglasDasPracas(pracas);
     if (acao === 'mandar') {
       // #433: o título e a praça como estão agora (na sala aberta, o que ela diz: o título e a praça andam por ela)
-      const sala = salas.get(id);
       if (sala && salaPreenchida(sala.doc)) Object.assign(meta, sala.doc.getMap('meta').toJSON());
       const falta = faltaParaMandar(meta, siglas);
       if (falta.length) return json(res, 409, { erro: motivoDaFalta(falta), falta, aprovacao: aprovacao.deUm(id) });
@@ -6064,6 +6082,19 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   }
 
   async function rotaDasDuplicadas(req, res, eu, caminho) {
+    if (caminho === '/api/duplicadas/apagar-producao' || caminho === '/api/duplicadas/devolver-producao') {
+      // a lixeira das Duplicadas: { producao, fica } apaga a Produção do PROMeiro e, depois do desfazer, a linha dela no
+      // Teable (o card do Trello fica); { producao } em /devolver-producao é o desfazer. Quem vê as Duplicadas
+      if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+      if (!pode(eu, 'manutencao')) return json(res, 403, { erro: 'Quem não vê as Duplicadas não apaga Produções por elas.' });
+      const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
+      const id = typeof corpo.producao === 'string' ? corpo.producao.trim().slice(0, 100) : '';
+      if (!id) return json(res, 400, { erro: 'Falta a Produção.' });
+      const por = { email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email };
+      const fica = typeof corpo.fica === 'string' ? corpo.fica.trim().slice(0, 100) || null : null;
+      const r = caminho === '/api/duplicadas/apagar-producao' ? apagarDoCard.apagar(id, { linhaDoTeable: true, fica, por }) : apagarDoCard.desfazer(id, { por });
+      return json(res, r.status, r.corpo);
+    }
     const acao = caminho === '/api/duplicadas/ignorar' || caminho === '/api/duplicadas/reabrir';
     const escreve = acao || ['/api/duplicadas/apagar', '/api/duplicadas/modo', '/api/duplicadas/recriar'].includes(caminho);
     if (req.method !== (escreve ? 'POST' : 'GET')) return json(res, 405, { erro: 'Método não permitido.' });
@@ -7576,7 +7607,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!card && !producao) return json(res, 400, { erro: 'Falta o card ou a Produção.' });
       return json(res, 200, producoes.linhaDoTempo({ card, producao }));
     }
-    if (caminho === '/api/duplicadas' || ['caso', 'registro', 'ignorar', 'reabrir', 'apagar', 'modo', 'copia', 'recriar'].some((r) => caminho === `/api/duplicadas/${r}`)) return rotaDasDuplicadas(req, res, eu, caminho);
+    if (caminho === '/api/duplicadas' || ['caso', 'registro', 'ignorar', 'reabrir', 'apagar', 'modo', 'copia', 'recriar', 'apagar-producao', 'devolver-producao'].some((r) => caminho === `/api/duplicadas/${r}`)) return rotaDasDuplicadas(req, res, eu, caminho);
     if (caminho === '/api/cadastros/ilhas' || caminho.startsWith('/api/cadastros/ilhas/')) return rotaDasIlhas(req, res, eu, caminho);
     if (caminho === '/api/escala-da-arte' || caminho.startsWith('/api/escala-da-arte/')) return rotaDaEscalaDaArte(req, res, eu, caminho);
     if (caminho === '/api/cadastros/padeiros' || caminho.startsWith('/api/cadastros/padeiros/')) return rotaDosPadeiros(req, res, eu, caminho);

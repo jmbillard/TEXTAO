@@ -9,9 +9,11 @@
 //   ler (sem o "trocar"), o Material primeiro, o Tempo e as Artes;
 // - na primeira vez, o Material pergunta onde o MC está montado neste computador; guardado, a resposta fica (também
 //   depois de recarregar), e o copiar leva o caminho com o ponto na frente; o caminho a confirmar avisa no "Copiado";
-// - a Decupagem traz todo TC, o de fala e o de imagem; no celular, a tabela da edição, com a origem;
+// - a Decupagem é uma só: ao lado da folha, todo TC, o de fala e o de imagem, cada um com a origem (a tabela da edição
+//   não fica escondida atrás dela); no celular, a tabela da edição, com a origem;
 // - o minimapa à esquerda da folha no computador; no celular, nenhum;
-// - no celular, a lateral vem antes da folha, sem a barra do polegar e sem rolar para o lado. Sem "unha" e sem ✓ verde.
+// - no celular, a lateral vem antes da folha, com o Material logo depois do aviso e a claquete colada na folha, sem a
+//   barra do polegar e sem rolar para o lado. Sem "unha" e sem ✓ verde.
 //
 // Com CAPTURAS=pasta (densidade 2): 1440 e 390 px, claro e escuro.
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) PARTE=edicao npm run e2e:escrita
@@ -126,10 +128,12 @@ async function noComputador(navegador, url, tema) {
   await material.locator('.material-ir').nth(1).click();
   await p.waitForSelector('.linha-realcada');
 
-  // a Decupagem ao lado da folha: todo TC, o de imagem e o de fala (a tabela da edição fica para a tela estreita)
+  // a Decupagem ao lado da folha, uma só: todo TC, o de imagem e o de fala, com a origem (a tabela da edição fica para a
+  // tela estreita, e nem existe aqui)
   assert.deepEqual(await p.locator('.decupagem-ao-lado .decupagem-tc').evaluateAll((l) => l.map((e) => e.dataset.tc)), ['00:00:02:00', '00:03:00:00', '00:13:13:00']);
-  assert.equal(await p.locator('.decupagem-da-edicao').evaluate((e) => getComputedStyle(e).display), 'none', 'ao lado, sem a tabela');
-  assert.equal(await p.locator('.decupagem-ao-lado .decupagem-por-aqui').count(), 0, 'quem lê o aprovado não põe TC no texto');
+  assert.equal(await p.locator('.decupagem-da-edicao').count(), 0, 'ao lado, uma Decupagem só');
+  assert.deepEqual(await p.locator('.decupagem-ao-lado .decupagem-tc-origem').allInnerTexts(), Array(3).fill('SERIE_EPISODIO_03_v2.mxf ?'), 'cada TC com a origem (o roteiro cita mais de um arquivo: "?"), como na tabela da edição');
+  assert.equal(await p.locator('.decupagem-ao-lado .decupagem-tc[draggable]').count(), 0, 'quem lê o aprovado não arrasta TC para o texto');
 
   await semUnha(p, `a edição no ${nome}`, '.escrita *, .escrita-so-lendo');
   await semCheckVerde(p, `a edição no ${nome}`);
@@ -154,6 +158,15 @@ async function noCelular(navegador, url, tema) {
   const topo = (s) => p.locator(s).evaluate((e) => e.getBoundingClientRect().top + scrollY);
   assert.ok((await topo('.material-do-roteiro')) < (await topo('.folha-escrita')), 'o Material vem antes da folha');
   assert.ok((await topo('.decupagem-da-edicao')) < (await topo('.folha-escrita')), 'a decupagem também');
+  // como no protótipo: o Material logo depois do aviso; a claquete depois da lateral, colada em cima da folha
+  const ordem = await p.locator('.escrita > *, .escrita > .escrita-lado > *').evaluateAll((els) =>
+    els
+      .filter((e) => getComputedStyle(e).display !== 'contents' && e.getBoundingClientRect().height > 0)
+      .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
+      .map((e) => (e.classList.contains('claquete-da-escrita') ? 'Claquete' : e.classList.contains('folha-escrita') ? 'Folha' : (e.querySelector('.hoje-bloco-titulo, h2, h3')?.textContent ?? '').trim().replace(/\s*\d+$/, ''))),
+  );
+  assert.equal(ordem[0], 'Material', `o Material primeiro (${ordem.join(', ')})`);
+  assert.deepEqual(ordem.slice(-2), ['Claquete', 'Folha'], `a claquete colada em cima da folha (${ordem.join(', ')})`);
   assert.match(await p.locator('.decupagem-da-edicao .cabeca-estado').innerText(), /3 TCs com a origem/);
   assert.equal(await p.locator('.barra-do-polegar').count(), 0, 'sem a barra de escrever');
   assert.equal(await p.locator('.minimapa-trilho:not(.fora)').count(), 0, 'no celular, sem o minimapa');

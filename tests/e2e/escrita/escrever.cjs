@@ -22,7 +22,7 @@ const { mkdirSync, readdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
 
-const { LIA, MARINA, mostrarOsCartoes, subirEscrita } = require('./comum.cjs');
+const { LIA, MARINA, artesAbertas, mostrarOsCartoes, subirEscrita } = require('./comum.cjs');
 let chromium, devices;
 try {
   ({ chromium, devices } = require('playwright'));
@@ -64,6 +64,16 @@ const rotulo = async (p, n) => (await p.locator('.margem-dos-tipos .tipo-na-marg
 const tipos = (p) => p.locator('.texto-escrita > p').evaluateAll((ps) => ps.map((x) => `${x.dataset.tipo}${x.dataset.confirmado === 'true' ? '' : '?'}`));
 // a arte que sai ainda fica um instante na lista, recolhendo (as Vagas)
 const artesDaLista = (p) => p.locator('.artes-da-escrita .vaga-y:not(.saindo) .arte-linha .txt b').allInnerTexts();
+/** A lista das artes chega a `esperado`: a lateral relê o texto com uma espera curta (#460), não a cada tecla. */
+const listaDeArtes = async (p, esperado, mensagem) => {
+  const ate = Date.now() + 2000;
+  let lidas = await artesDaLista(p);
+  while (JSON.stringify(lidas) !== JSON.stringify(esperado) && Date.now() < ate) {
+    await p.waitForTimeout(50);
+    lidas = await artesDaLista(p);
+  }
+  assert.deepEqual(lidas, esperado, mensagem);
+};
 const devagar = { delay: 10 };
 
 async function aMarinaEscreve(navegador, url) {
@@ -84,10 +94,10 @@ async function aMarinaEscreve(navegador, url) {
   assert.equal(await rotulo(p, 0), 'LOC');
   await p.keyboard.press('Tab');
   assert.deepEqual(await tipos(p), ['arte'], 'o Tab de novo troca pelo próximo');
-  assert.deepEqual(await artesDaLista(p), ['NESTE SÁBADO, A BRASA DECIDE.'], 'o trecho de arte entra na lista');
+  await listaDeArtes(p, ['NESTE SÁBADO, A BRASA DECIDE.'], 'o trecho de arte entra na lista');
   await p.keyboard.press('Shift+Tab');
   assert.deepEqual(await tipos(p), ['locucao'], 'o Shift+Tab volta');
-  assert.deepEqual(await artesDaLista(p), [], 'deixou de ser arte, saiu da lista');
+  await listaDeArtes(p, [], 'deixou de ser arte, saiu da lista');
   // o palpite é refeito enquanto se digita: o trecho novo começa sem tipo e vira sonora pelo texto
   await p.keyboard.press('Enter');
   await p.keyboard.type('Dona Zélia, de Pelotas: Aqui ninguém leva carne crua ', devagar);
@@ -161,7 +171,7 @@ async function aMarinaEscreve(navegador, url) {
   await p.keyboard.press('Control+u');
   await p.waitForTimeout(100);
   assert.equal(await p.locator('.texto-escrita > p >> nth=-1').locator('u.arte').innerText(), 'OITO CHURRASQUEIROS');
-  assert.deepEqual(await artesDaLista(p), ['OITO CHURRASQUEIROS']);
+  await listaDeArtes(p, ['OITO CHURRASQUEIROS']);
   // o "/arte": o trecho todo, com a marca da arte
   await p.keyboard.press('End');
   await p.waitForTimeout(100);
@@ -169,7 +179,7 @@ async function aMarinaEscreve(navegador, url) {
   await p.keyboard.type('/arte');
   await p.keyboard.press('Enter');
   await p.keyboard.type('Desafio da Brasa', devagar);
-  assert.deepEqual(await artesDaLista(p), ['OITO CHURRASQUEIROS', 'Desafio da Brasa']);
+  await listaDeArtes(p, ['OITO CHURRASQUEIROS', 'Desafio da Brasa']);
   // sem repetir: a mesma arte em outra caixa e pontuação
   await p.keyboard.press('Enter');
   await p.keyboard.type('E A FINAL TEM ', devagar);
@@ -178,7 +188,7 @@ async function aMarinaEscreve(navegador, url) {
   await p.waitForTimeout(150);
   await p.keyboard.press('Control+u');
   await p.waitForTimeout(100);
-  assert.deepEqual(await artesDaLista(p), ['OITO CHURRASQUEIROS', 'Desafio da Brasa'], 'a arte repetida conta uma vez');
+  await listaDeArtes(p, ['OITO CHURRASQUEIROS', 'Desafio da Brasa'], 'a arte repetida conta uma vez');
   assert.match(await p.locator('.artes-da-escrita li').first().innerText(), /2 vezes/);
   // o Ctrl+U sem seleção: o trecho todo
   await p.keyboard.press('End');
@@ -187,7 +197,7 @@ async function aMarinaEscreve(navegador, url) {
   await p.keyboard.type('AMANHÃ, DEPOIS DO FILME', devagar);
   await p.keyboard.press('Control+u');
   assert.equal((await tipos(p)).at(-1), 'arte');
-  assert.deepEqual(await artesDaLista(p), ['OITO CHURRASQUEIROS', 'Desafio da Brasa', 'AMANHÃ, DEPOIS DO FILME']);
+  await listaDeArtes(p, ['OITO CHURRASQUEIROS', 'Desafio da Brasa', 'AMANHÃ, DEPOIS DO FILME']);
   assert.equal(await p.locator('.artes-da-escrita .vaga-y:not(.saindo) .b').allInnerTexts().then((ns) => ns.join(',')), '1,2,3', 'numeradas');
 
   // o tipo da arte, opcional: o clique na lista abre o balão da arte, o mesmo da revisão
@@ -236,7 +246,7 @@ async function aMarinaEscreve(navegador, url) {
   await p.reload();
   await p.waitForSelector('.tipo-na-margem');
   assert.deepEqual(await tipos(p), antes);
-  assert.deepEqual(await artesDaLista(p), ['OITO CHURRASQUEIROS', 'Desafio da Brasa', 'AMANHÃ, DEPOIS DO FILME']);
+  await listaDeArtes(p, ['OITO CHURRASQUEIROS', 'Desafio da Brasa', 'AMANHÃ, DEPOIS DO FILME']);
   assert.ok(await p.locator('.ficha-do-texto-arquivo').count());
   assert.deepEqual(erros, []);
   const caminho = await p.video()?.path();
@@ -372,6 +382,7 @@ async function principal() {
   const navegador = await chromium.launch();
   try {
     for (const email of [LIA, MARINA]) await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': email } });
+    await artesAbertas(s.api, [LIA, MARINA]);
     const id = await aMarinaEscreve(navegador, s.url);
     console.log('✔ o palpite com "?", o Tab, o "/" que filtra, a locação, as fichas (copiar), o Ctrl+U, a lista das artes, o rodapé e o "?"');
     await aLateralParada(navegador, s.url, id);

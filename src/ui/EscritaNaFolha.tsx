@@ -4,6 +4,7 @@ import type { Editor } from '@tiptap/core';
 import { TextSelection } from '@tiptap/pm/state';
 import type { Slice } from '@tiptap/pm/model';
 import { celulaNoCursor, criarArteDoAudio, escreverNoOutroLado, ladoNoCursor, moverParaAOutraColuna, NO_OUTRO_LADO, novaDivisao, pareceLetreiro, selecaoNoAudio } from '../editor/colunas';
+import { SelecaoDaColuna } from '../editor/selecaoDaColuna';
 import { abrirBarraNoCursor, aceitarPalpiteDeArte, aplicarComando, TIPOS_DA_CELULA, palpiteDeArteEm, programaDaEscrita, recusarPalpiteDeArte, arteNoSelecionadoOuNoTrecho, barraNoCursor, darTipoNaSelecao, darTipoNoCursor, definirTipo, tipoDoNo, trechoNoCursor, trechosDaSelecao, type PonteDaEscrita } from '../editor/escrita';
 import { listarMarcas, marcaEm } from '../editor/extensoes';
 import { CICLO_DOS_TIPOS, COMANDO_DO_COMENTARIO, COMANDOS_DA_BARRA, comandosQueBatem, ESCOLHAS_DO_COMENTARIO, type EscolhaDoComentario, nomeDoArquivo, SOBRE_O_TIPO, type ComandoDaBarra, type FichaNoTexto, type TipoDoTrecho } from '../modelo/trecho';
@@ -14,7 +15,7 @@ import { PopoverMarca } from './TelaEditor';
 import { ATALHO_DE_COMENTAR, atalho, copiarTexto, ehMac, semMovimento } from './util';
 import { ImagemEmTelaCheia } from './ImagemEmTelaCheia';
 import { caminhoNaTela } from '../modelo/materialDoRoteiro';
-import { useTecladoNaTela } from './tecladoNaTela';
+import { usePeDaTela, useTecladoNaTela } from './tecladoNaTela';
 
 /* Escrever na folha (#190, spec #186): o que a folha de escrita mostra por cima do editor. A margem dos tipos à
    esquerda (o rótulo de cada trecho, com o "?" do palpite, que se troca no clique ou no Tab), o menu do "/", o balão
@@ -157,7 +158,8 @@ function MargemDosTipos({ editor, escreve, palpites, abrir, aberto }: { editor: 
             {/* a troca do tipo reescreve o rótulo (o que muda é a chave de dentro) */}
             <span key={`${t.tipo}:${t.confirmado}`} className="tipo-na-margem-nome">
               {sobre.rotulo}
-              {!t.confirmado && <i aria-hidden="true">?</i>}
+              {/* o "texto" não é palpite de nada: sem o "?" */}
+              {!t.confirmado && t.tipo !== 'texto' && <i aria-hidden="true">?</i>}
             </span>
           </button>
         );
@@ -250,11 +252,12 @@ function MenuDoTipo({ editor, pos, x, y, fechar }: { editor: Editor; pos: number
 function Marcado({ texto, q }: { texto: string; q: string }) {
   const n = q.length;
   const bate = n && texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().startsWith(q.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase());
+  // num span só: dentro da coluna do item, a parte que bate e o resto ficam na mesma linha
   return bate ? (
-    <>
+    <span>
       <mark>{texto.slice(0, n)}</mark>
       {texto.slice(n)}
-    </>
+    </span>
   ) : (
     <>{texto}</>
   );
@@ -334,9 +337,11 @@ const NOME_CURTO: Record<TipoDoTrecho, string> = { locucao: 'Locução', arte: '
     área de transferência (ou quando ela ainda tem o mesmo texto). */
 let prancheta: { texto: string; pedaco: Slice | null } = { texto: '', pedaco: null };
 const guardarNaPrancheta = (editor: Editor) => {
-  const { from, to } = editor.state.selection;
-  if (from === to) return;
-  prancheta = { texto: editor.state.doc.textBetween(from, to, '\n', '\n'), pedaco: editor.state.doc.slice(from, to) };
+  const sel = editor.state.selection;
+  if (sel.empty) return;
+  // a seleção presa a uma coluna guarda só os pedaços dela (o vídeo ou o áudio), não o que fica entre eles
+  if (sel instanceof SelecaoDaColuna) prancheta = { texto: sel.texto(), pedaco: sel.content() };
+  else prancheta = { texto: editor.state.doc.textBetween(sel.from, sel.to, '\n', '\n'), pedaco: editor.state.doc.slice(sel.from, sel.to) };
 };
 
 /** Cola como se fosse o Ctrl+V: com a formatação (o HTML) ou só o texto. Sem a área de transferência, a prancheta. */
@@ -759,6 +764,7 @@ export function EscritaNaFolha({
   comentarOTexto: () => void;
 }) {
   useVersaoDoEditor(editor);
+  const pe = usePeDaTela();
   const corpo = useCallback(() => editor.view.dom.closest<HTMLElement>('.folha-escrita-corpo'), [editor]);
 
   // o "/": abre quando ele é digitado e fica enquanto o que vem depois for só letras
@@ -953,9 +959,8 @@ export function EscritaNaFolha({
     if (!menuAberto || !barra) return null;
     try {
       const c = editor.view.coordsAtPos(barra.from);
-      // sem lugar embaixo, o menu abre para cima do cursor: o pé é o rodapé fixo, a barra do polegar (#198) ou a janela
-      const pe = Math.min(innerHeight, ...[...document.querySelectorAll('.rodape-da-escrita, .barra-do-polegar')].map((e) => e.getBoundingClientRect().top).filter((t) => t > 0)) - 8;
-      const embaixo = pe - c.bottom - 6;
+      // sem lugar embaixo, o menu abre para cima do cursor: o pé é o rodapé fixo, a barra do polegar (#198) ou o teclado
+      const embaixo = pe - 8 - c.bottom - 6;
       const acima = embaixo < ALTURA_DO_MENU && c.top - 6 - 8 > embaixo;
       const alturaMaxima = Math.max(160, Math.min(400, acima ? c.top - 14 : embaixo));
       return { ...naFolha(corpo(), c.left - 10, acima ? c.top - 6 : c.bottom + 6), acima, alturaMaxima };
@@ -1020,8 +1025,6 @@ export interface EnviarDaBarra {
   enviado: boolean;
   /** o que o botão diz no lugar do Enviar (#425: "Mandar para aprovar") */
   rotulo?: string;
-  /** o nome curto à vista no botão (#590: "Mandar"); sem ele, "Enviar" */
-  nome?: string;
 }
 
 /**
@@ -1153,7 +1156,6 @@ export function BarraDoPolegar({ editor, escreve, pronto, programa, comentar, en
               enviar && (
                 <button type="button" className="botao primario polegar-enviar" aria-label={enviar.rotulo ?? (enviar.enviado ? 'Enviar a versão nova' : 'Enviar para a fila')} title={enviar.rotulo ?? (enviar.enviado ? 'Enviar a versão nova' : 'Enviar para a fila')} disabled={!enviar.pode} onClick={(e) => enviar.abrir(e.currentTarget)}>
                   <Icone nome="subir" tam={17} traco={2} />
-                  <span>{enviar.nome ?? 'Enviar'}</span>
                 </button>
               )
             )}

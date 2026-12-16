@@ -358,7 +358,13 @@ async function principal() {
     await esperarTextos(bia.p, textos, 'o que se escreve na Folha chega à Bia');
     console.log('ok: a Folha em colunas é a tabela de bordas pretas, e o "/" continua');
 
-    // a barra da Folha (#460): o texto corrido ou as colunas e o "Sair da Folha" preto; sem o .docx, que mora no "···"
+    // a barra da Folha (#460): o texto corrido ou as colunas e o "Sair da Folha" preto; sem o .docx, que mora no "···".
+    // O respiro se mede no topo: a barra é fixa, e a folha rolada (o cursor no fim, com a Decupagem depois do texto)
+    // passa por baixo dela
+    await marina.p.evaluate(() => {
+      for (const e of [document.scrollingElement, ...document.querySelectorAll('*')]) if (e && e.scrollTop) e.scrollTop = 0;
+    });
+    await marina.p.waitForTimeout(200);
     const barra = await marina.p.evaluate(() => {
       const b = document.querySelector('.sair-da-folha');
       const sair = b.querySelector('button.botao');

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useReducer, useState } from 'react';
 
 /* O teclado do celular (#198): o redator escreve com ele aberto, e o que fica no pé da tela (a barra de tipos, a folha de
    baixo do comentário) sobe para ficar acima dele. O teclado não muda a janela (o layout), só o visualViewport: a
@@ -51,4 +51,36 @@ export function useTecladoNaTela(ativo: boolean): number {
     };
   }, [ativo]);
   return altura;
+}
+
+/** O que fica preso ao pé da tela na escrita: o rodapé e a barra do polegar. */
+const NO_PE = '.rodape-da-escrita, .barra-do-polegar';
+
+/**
+ * O pé da tela, em px da janela: o fim do que se vê (no celular, o teclado encolhe o visualViewport, não a janela),
+ * acima do rodapé da escrita e da barra do polegar (os que ficam abaixo de `abaixoDe`). Os balões e os menus que
+ * abrem para baixo param nele.
+ */
+export function peDaTela(abaixoDe = 0): number {
+  const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+  const tela = vv ? vv.offsetTop + vv.height : innerHeight;
+  const presos = [...document.querySelectorAll<HTMLElement>(NO_PE)].map((e) => e.getBoundingClientRect().top).filter((t) => t > abaixoDe);
+  return Math.min(tela, ...presos);
+}
+
+/** O pé da tela (`peDaTela`), medido de novo quando a janela ou a parte visível mudam (o teclado que abre ou fecha). */
+export function usePeDaTela(): number {
+  const [, mudou] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    addEventListener('resize', mudou);
+    vv?.addEventListener('resize', mudou);
+    vv?.addEventListener('scroll', mudou);
+    return () => {
+      removeEventListener('resize', mudou);
+      vv?.removeEventListener('resize', mudou);
+      vv?.removeEventListener('scroll', mudou);
+    };
+  }, []);
+  return peDaTela();
 }

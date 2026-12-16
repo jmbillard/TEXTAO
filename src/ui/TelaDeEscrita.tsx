@@ -20,7 +20,7 @@ import { BarraDoPolegar, EscritaNaFolha } from './EscritaNaFolha';
 import { CabecaDaFolha, type ExibicaoDaEscrita } from './CabecaDaFolha';
 import { useAPartirDoUltimo, useClaquetesDoTitulo } from './ClaqueteNoTitulo';
 import { ClaqueteNoTopo, LadoDaEscrita, type ClaqueteNoLado } from './LadoDaEscrita';
-import { FolhaDaDecupagem, useDecupagem } from './DecupagemDoRoteiro';
+import { DecupagemNoFimDaFolha, FolhaDaDecupagem, useDecupagem } from './DecupagemDoRoteiro';
 import { RodapeDaEscrita } from './RodapeDaEscrita';
 import { AvisoDeLeitura, SairDaFolha, useExibicaoFolha } from './ModoDeLeitura';
 import { useClaqueteNoTopo, useDecupagemAoLado, useTelaDeCelular } from './faixa';
@@ -127,6 +127,25 @@ async function lerOEnvio(id: string): Promise<{ leitura: Leitura; envio?: Ultimo
 }
 /** O Enviar da folha (#194): o roteiro como está, a claquete conferida, o motivo e, no reenvio, a resposta da liberação. */
 export type EnviarDaFolha = (escrito: Roteiro, conferida: ClaqueteConferida, opcoes: { motivo: string; liberada?: boolean; jaEnviado: boolean }) => Promise<EnvioFeito>;
+
+/** "Falta a praça" no resumo do Mandar: a lista da praça já aberta. A praça mora na claquete, que pode estar recolhida
+    ou atrás do "Claquete e cartões": os dois abrem antes, e a lista abre quando a claquete já está no lugar. */
+function abrirAPraca() {
+  const cartoes = document.querySelector<HTMLButtonElement>('.coluna-da-decupagem:not(.com-cartoes) .decupagem-cartoes');
+  const claquete = document.querySelector<HTMLButtonElement>('.claquete-da-escrita .claquete-cabeca[aria-expanded="false"]');
+  cartoes?.click();
+  claquete?.click();
+  setTimeout(
+    () => {
+      const botao = document.querySelector<HTMLButtonElement>('.claquete-da-escrita .seletor-de-praca:not(.claquete-duracao) > .escolha-no-balao') ?? document.querySelector<HTMLButtonElement>('.folha-escrita-praca .escolha-no-balao');
+      if (!botao) return;
+      botao.scrollIntoView({ block: 'nearest' });
+      botao.focus();
+      botao.click();
+    },
+    cartoes || claquete ? 320 : 0,
+  );
+}
 
 export function TelaDeEscrita({ id, voltar, rotuloDoVoltar, abrirNaRevisao, avisar, pessoa, topo, enviar, envio, abrirOEscrito, descartar }: Props) {
   const [leitura, setLeitura] = useState<Leitura | undefined>(undefined);
@@ -324,22 +343,12 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   const mandarDeVez = () => void aprovacao.agir('mandar').then((ok) => ok && avisar(`${tituloParaMostrar(metaDeAgora())} foi para aprovação.`));
   /** A praça mora na claquete, como no protótipo: o que falta abre os cartões ao lado da Decupagem e a claquete
       recolhida, e leva o foco ao seletor dela. */
-  const irAPracaDaClaquete = () => {
-    const claqueteAntes = document.querySelector<HTMLElement>('.claquete-da-escrita');
-    if (claqueteAntes?.closest('.coluna-da-decupagem:not(.com-cartoes)')) document.querySelector<HTMLButtonElement>('.decupagem-cartoes')?.click();
-    requestAnimationFrame(() => {
-      const c = document.querySelector<HTMLElement>('.claquete-da-escrita');
-      c?.querySelector<HTMLButtonElement>('.claquete-cabeca[aria-expanded="false"]')?.click();
-      c?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      requestAnimationFrame(() => c?.querySelector<HTMLButtonElement>('.claquete-praca .escolha-no-balao')?.focus({ preventScroll: true }));
-    });
-  };
   /** Cada linha do resumo leva ao lugar dela; o que barra fica pedindo atenção na folha até ser preenchido. */
   const irAoQueFalta = (linha: LinhaDoMandar) => {
     if (linha === 'titulo' || linha === 'praca') {
       setPedidas(faltaParaMandar(metaDeAgora(), siglasDasPracas(pracasRegistradas())));
       if (linha === 'titulo') titulo.current?.focus();
-      else irAPracaDaClaquete();
+      else abrirAPraca();
     } else if (linha === 'tempo') {
       const cartao = document.querySelector<HTMLElement>('.cartao-do-tempo');
       cartao?.querySelector<HTMLButtonElement>('[aria-expanded="false"]')?.click();
@@ -589,6 +598,16 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
           </button>
           {menuAberto && (
             <div className="menu menu-exportar" role="menu" aria-label="O roteiro">
+              {/* abaixo de 1000 px e no celular, a Decupagem abre daqui, na folha que sobe; é o primeiro item */}
+              {!aoLado && editor && (
+                <button type="button" role="menuitem" className="menu-item escrita-item-decupagem" onClick={() => (setMenuAberto(false), setDecupagemAberta(true))}>
+                  <span className="selo">
+                    <Icone nome="relogio" tam={14} traco={2} />
+                  </span>
+                  <span className="menu-texto">Decupagem</span>
+                </button>
+              )}
+              {!aoLado && editor && <div className="menu-sep" />}
               {/* no envio (#197), o caminho para o texto de agora, para quem escreve no roteiro (#460: no "···") */}
               {envio?.escreve && abrirOEscrito && (
                 <button type="button" role="menuitem" className="menu-item alto escrita-ao-vivo" onClick={() => abrirOEscrito(inicial.id)}>
@@ -603,16 +622,6 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
               {paginasNoMenu && <FolhaNoMenu editor={editor} visao={visao} />}
               {paginasNoMenu && <div className="menu-sep" />}
               <ExportarNoMenu nome={nomeDoArquivoDoEscrito(meta)} visao={visao} exportar={(saida) => void exportarComo(saida)} />
-              {/* abaixo de 1000 px e no celular, a Decupagem abre daqui, na folha que sobe */}
-              {!aoLado && editor && <div className="menu-sep" />}
-              {!aoLado && editor && (
-                <button type="button" role="menuitem" className="menu-item escrita-item-decupagem" onClick={() => (setMenuAberto(false), setDecupagemAberta(true))}>
-                  <span className="selo">
-                    <Icone nome="relogio" tam={14} traco={2} />
-                  </span>
-                  <span className="menu-texto">Decupagem</span>
-                </button>
-              )}
               {comoDescarta && <div className="menu-sep" />}
               {comoDescarta && <button type="button" role="menuitem" className="menu-item alto escrita-descartar" onClick={descartarAgora}>
                 <span className="selo"><Icone nome="lixo" tam={15} traco={2} /></span>
@@ -692,6 +701,8 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
             {comenta && <ComentariosDaFolha id={inicial.id} editor={editor} eu={pessoa} avisar={avisar} pedido={pedidoDeComentario} contar={setAbertos} contarSugestoes={setSugestoes} guardarAncoras={!envio} semMargem={visao === 'colunas' || aoLado} />}
             {editor && <EscritaNaFolha editor={editor} escreve={escreve} palpites={!envio} ponte={ponte} arteAberta={arteAberta} abrirArte={setArteAberta} comentarOTexto={comentarOTexto} />}
           </div>
+          {/* #460: na vista Folha, a Decupagem depois do texto, nas páginas */}
+          {naFolha && editor && <DecupagemNoFimDaFolha editor={editor} versao={decupagem} />}
         </article>
         <LadoDaEscrita
           id={inicial.id}
@@ -706,7 +717,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
           edicao={!!envio}
           avisar={avisar}
           claquete={claquete}
-          aoLado={aoLado ? { lida: decupagem, porAqui: escreve } : undefined}
+          aoLado={aoLado ? { lida: decupagem, arrasta: escreve } : undefined}
           semClaquete={claqueteNoTopo}
         />
       </main>
@@ -724,7 +735,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
           pronto={liberado}
           programa={() => metaDeAgora().programa}
           comentar={comentarOTexto}
-          enviar={podeEnviar ? { abrir: abrirEnviar, pode: liberado, enviado: estadoDoEscrito === 'enviado' } : podeMandar ? { abrir: mandar, pode: liberado && !aprovacao.agindo, enviado: false, rotulo: 'Mandar para aprovar', nome: 'Mandar' } : undefined}
+          enviar={podeEnviar ? { abrir: abrirEnviar, pode: liberado, enviado: estadoDoEscrito === 'enviado' } : podeMandar ? { abrir: mandar, pode: liberado && !aprovacao.agindo, enviado: false, rotulo: 'Mandar para aprovar' } : undefined}
         />
       )}
       {resumoDoMandar && editor && podeMandar && (

@@ -82,7 +82,17 @@ async function selecionar(p, trecho) {
     }
     throw new Error(`não achei "${t}" no texto`);
   }, trecho);
-  await p.waitForTimeout(80);
+  // o editor lê a seleção do navegador no `selectionchange`: espera ele ter o mesmo trecho
+  await p.waitForFunction(
+    (t) => {
+      const ed = document.querySelector('.texto-escrita')?.editor;
+      if (!ed) return false;
+      const { from, to } = ed.state.selection;
+      return ed.state.doc.textBetween(from, to) === t;
+    },
+    trecho,
+    { timeout: 3000 },
+  );
 }
 const capturar = async (p, nome, opcoes = {}) => {
   if (!CAPTURAS) return;
@@ -90,6 +100,18 @@ const capturar = async (p, nome, opcoes = {}) => {
   await p.waitForTimeout(450);
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`), ...opcoes });
 };
+/** Espera a página parar de rolar: a mesma posição em dois quadros seguidos. */
+async function rolagemParada(p) {
+  await p.waitForFunction(
+    () =>
+      new Promise((ok) => {
+        const antes = scrollY;
+        requestAnimationFrame(() => requestAnimationFrame(() => ok(scrollY === antes)));
+      }),
+    null,
+    { timeout: 5000 },
+  );
+}
 /** O item do roteiro num bloco do Hoje. */
 const itemNoHoje = (p, bloco) => p.locator(`.hoje-grupo[data-bloco="${bloco}"] .hoje-roteiro[data-roteiro="${ID}"]`);
 
@@ -116,7 +138,7 @@ async function principal() {
     assert.equal(await marina.p.locator('.escrita-barra .escrita-enviar:not(.escrita-mandar)').count(), 0);
     const bia = await abrir(navegador, s.url, `#/roteiros/${ID}`, BIA);
     await liberada(bia.p);
-    await marina.p.waitForSelector('.escrita-presentes :text("Bia")', { timeout: 10000 }).catch(() => {});
+    await marina.p.waitForSelector('.escrita-presentes :text("Bia")', { timeout: 10000 });
     await capturar(marina.p, '01-sendo-escrito-computador-claro');
     console.log('ok: as duas redatoras na página, com o Mandar para aprovar no lugar do Enviar');
 
@@ -141,7 +163,10 @@ async function principal() {
     await resumo.locator('[data-linha="praca"]').click();
     await resumo.waitFor({ state: 'detached' });
     assert.equal(await faixa(bia.p).count(), 0, 'sem a praça, não foi para aprovação');
-    await bia.p.waitForFunction(() => document.activeElement?.closest('.claquete-praca') !== null, null, { timeout: 3000 });
+    // o "Falta a praça" abre a lista das praças da claquete (o protótipo)
+    await bia.p.waitForSelector('.cfg-escolher', { timeout: 3000 });
+    await bia.p.keyboard.press('Escape');
+    await bia.p.waitForSelector('.cfg-escolher', { state: 'detached' });
     // o servidor também recusa, com o motivo
     const recusa = await como(BIA)(`/roteiros-escritos/${ID}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao: 'mandar' }) });
     assert.equal(recusa.status, 409);
@@ -251,8 +276,14 @@ async function principal() {
     await itemNoHoje(marina.p, 'voltou').click();
     await liberada(marina.p);
     await esperarFaixa(marina.p, 'para-corrigir');
+    // o cursor no fim do texto, pelo editor: o End para no fim da linha da tela (o trecho que quebra em duas seria
+    // partido), e o clique pode cair dentro do trecho comentado
     await marina.p.locator('.texto-escrita > p').last().click();
-    await marina.p.keyboard.press('End');
+    await marina.p.evaluate(() => document.querySelector('.texto-escrita').editor.commands.focus('end'));
+    await marina.p.waitForFunction(() => {
+      const ed = document.querySelector('.texto-escrita').editor;
+      return ed.state.selection.empty && ed.state.selection.from === ed.state.doc.content.size - 1;
+    });
     await marina.p.keyboard.press('Enter');
     await marina.p.keyboard.type('SÁBADO, 22H.', { delay: 10 });
     await salvou(marina.p);
@@ -273,10 +304,19 @@ async function principal() {
     assert.match(await faixa(lia.p).locator('.faixa-mudancas').innerText(), /^1 mudança no texto$/);
     assert.deepEqual(await lia.p.locator('.folha-escrita [data-mudanca]').evaluateAll((els) => els.map((e) => [e.dataset.mudanca, e.classList[0], e.textContent])), [['1', 'mudou-trecho-novo', 'SÁBADO, 22H.']]);
     assert.equal(await faixa(lia.p).locator('.faixa-troca').count(), 0, 'a praça e a duração não mudaram');
+    // a seta acende a marca por um instante (a animação do navegador, que o ProseMirror não desfaz): conta o `animate`
+    // na hora em que ele é chamado, sem depender de a animação ainda estar rodando quando o teste olha
+    await lia.p.evaluate(() => {
+      window.__acesas = [];
+      const animar = Element.prototype.animate;
+      Element.prototype.animate = function (...args) {
+        if (this.dataset?.mudanca) window.__acesas.push(this.dataset.mudanca);
+        return animar.apply(this, args);
+      };
+    });
     await faixa(lia.p).locator('.faixa-mudanca-seguinte').click();
     assert.match(await faixa(lia.p).locator('.faixa-mudancas').innerText(), /1 mudança no texto · 1 de 1/);
-    // a seta acende a marca por um instante (a animação do navegador, que o ProseMirror não desfaz)
-    assert.ok(await lia.p.locator('.folha-escrita [data-mudanca="1"]').first().evaluate((el) => el.getAnimations().length > 0), 'a mudança acende');
+    assert.ok((await lia.p.evaluate(() => window.__acesas)).includes('1'), 'a mudança acende');
     await semUnha(lia.p, 'as mudanças no texto');
     await capturar(lia.p, '06a-aprovador-mudancas-computador-escuro');
     await lia.p.locator('.sair-da-folha .botao.primario').click();
@@ -389,7 +429,7 @@ async function principal() {
       await cel.p.waitForSelector('.polegar-do-aprovador .escrita-aprovar');
       assert.equal(await faixa(cel.p).locator('.escrita-aprovar').count(), 0, 'os botões saem da faixa');
       await cel.p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      await cel.p.waitForTimeout(400);
+      await rolagemParada(cel.p);
       const pe = await cel.p.evaluate(() => ({ barra: document.querySelector('.polegar-do-aprovador').getBoundingClientRect().top, base: document.querySelector('.polegar-do-aprovador').getBoundingClientRect().bottom, texto: [...document.querySelectorAll('.texto-escrita > p')].at(-1).getBoundingClientRect().bottom, altura: innerHeight }));
       assert.ok(Math.abs(pe.base - pe.altura) <= 1, `a barra encosta no pé (${JSON.stringify(pe)})`);
       assert.ok(pe.texto <= pe.barra, `o texto não passa por baixo da barra (${JSON.stringify(pe)})`);

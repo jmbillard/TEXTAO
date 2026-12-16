@@ -337,34 +337,51 @@ function quebrasDoCaminho(caminho: string, inicio: number): Decoration[] {
     contorno de "em edição" (`ficha-em-edicao`): o texto não troca de fonte nem pula ao clicar. A que está sendo
     digitada só vira ficha quando o cursor sai dela. O arquivo mostra o caminho inteiro, com a pasta mais clara. E o
     tracejado do palpite de arte (#464). */
-function decorarFichas(state: EditorState, pedirCaminho: PonteDaEscrita['pedirCaminho'] | null, antes: DecorationSet = DecorationSet.empty): DecorationSet {
-  const decos: Decoration[] = [];
-  const { from, to } = state.selection;
+/** As fichas de um trecho e o que só depende do texto (as quebras do caminho, os palpites de arte, as pastas propostas). */
+interface FichasDoDoc {
+  fichas: { a: number; b: number; attrs: Record<string, string>; pastaAte: number | null }[];
+  fixas: Decoration[];
+}
+/* Lidas uma vez por documento: a seleção que anda só refaz o "em edição" das fichas, sem passar o `arquivosDosTextos`
+   no texto todo. O pedido do caminho entra na chave só pelo "tem ou não tem" (ele chama a ponte da folha). */
+const fichasLidas = new WeakMap<PMNode, { comPedido: boolean; lidas: FichasDoDoc }>();
+
+function fichasDoDoc(doc: PMNode, pedirCaminho: PonteDaEscrita['pedirCaminho'] | null): FichasDoDoc {
+  const ja = fichasLidas.get(doc);
+  if (ja && ja.comPedido === (pedirCaminho !== null)) return ja.lidas;
+  const lidas: FichasDoDoc = { fichas: [], fixas: [] };
   const textos: { pos: number; texto: string }[] = [];
-  state.doc.descendants((no, pos) => {
+  doc.descendants((no, pos) => {
     if (!no.isTextblock) return true;
     const texto = textoDoNo(no);
     if (no.type.name === 'paragraph') textos.push({ pos, texto });
     for (const f of fichasDoTexto(texto)) {
       const a = pos + 1 + f.ini;
       const b = pos + 1 + f.fim;
-      if (f.tipo === 'arquivo') decos.push(...quebrasDoCaminho(f.texto, a));
-      const emEdicao = from <= b && to >= a;
-      if (emEdicao && !antes.find(a, b, (spec) => spec.ficha === true).length) continue;
-      const attrs = { class: `ficha-do-texto ficha-do-texto-${f.tipo}${emEdicao ? ' ficha-em-edicao' : ''}`, 'data-ficha': f.completo ?? f.texto, 'data-tipo-ficha': f.tipo };
-      decos.push(Decoration.inline(a, b, attrs, { ficha: true }));
-      if (f.tipo === 'arquivo') {
-        const nome = nomeDoArquivo(f.texto);
-        const ini = f.texto.lastIndexOf(nome);
-        if (ini > 0) decos.push(Decoration.inline(a, a + ini, { class: 'ficha-do-texto-pasta' }));
-      }
+      if (f.tipo === 'arquivo') lidas.fixas.push(...quebrasDoCaminho(f.texto, a));
+      const ini = f.tipo === 'arquivo' ? f.texto.lastIndexOf(nomeDoArquivo(f.texto)) : 0;
+      lidas.fichas.push({ a, b, attrs: { class: `ficha-do-texto ficha-do-texto-${f.tipo}`, 'data-ficha': f.completo ?? f.texto, 'data-tipo-ficha': f.tipo }, pastaAte: ini > 0 ? a + ini : null });
     }
     // o palpite de arte (#464): o tracejado que sugere sublinhar. A Dica (#502) vai direto no `data-dica`: um `title` na
     // decoração seria trocado pela Dica e reposto pelo ProseMirror, sem fim, e a página trava
-    for (const p of palpitesDoNo(no)) decos.push(Decoration.inline(pos + 1 + p.ini, pos + 1 + p.fim, { class: 'palpite-de-arte', 'data-dica': DICA_DO_PALPITE, 'aria-description': DICA_DO_PALPITE }));
+    for (const p of palpitesDoNo(no)) lidas.fixas.push(Decoration.inline(pos + 1 + p.ini, pos + 1 + p.fim, { class: 'palpite-de-arte', 'data-dica': DICA_DO_PALPITE, 'aria-description': DICA_DO_PALPITE }));
     return false;
   });
-  if (pedirCaminho !== null) decos.push(...pastasPropostas(textos, pedirCaminho));
+  lidas.fixas.push(...pastasPropostas(textos, pedirCaminho));
+  fichasLidas.set(doc, { comPedido: pedirCaminho !== null, lidas });
+  return lidas;
+}
+
+function decorarFichas(state: EditorState, pedirCaminho: PonteDaEscrita['pedirCaminho'] | null, antes: DecorationSet = DecorationSet.empty): DecorationSet {
+  const { fichas, fixas } = fichasDoDoc(state.doc, pedirCaminho);
+  const decos = [...fixas];
+  const { from, to } = state.selection;
+  for (const { a, b, attrs, pastaAte } of fichas) {
+    const emEdicao = from <= b && to >= a;
+    if (emEdicao && !antes.find(a, b, (spec) => spec.ficha === true).length) continue;
+    decos.push(Decoration.inline(a, b, emEdicao ? { ...attrs, class: `${attrs.class} ficha-em-edicao` } : attrs, { ficha: true }));
+    if (pastaAte !== null) decos.push(Decoration.inline(a, pastaAte, { class: 'ficha-do-texto-pasta' }));
+  }
   return DecorationSet.create(state.doc, decos);
 }
 
@@ -398,7 +415,9 @@ function pedidoDoCaminho(rotulo: string, titulo: string, agir: (view: EditorView
   };
 }
 
-function pastasPropostas(textos: readonly { pos: number; texto: string }[], pedirCaminho: PonteDaEscrita['pedirCaminho']): Decoration[] {
+/** Só para ler (`pedirCaminho` nulo: a edição, o aprovado), a pasta proposta aparece antes do nome, sem pedido e sem o
+    clique que edita. */
+function pastasPropostas(textos: readonly { pos: number; texto: string }[], pedirCaminho: PonteDaEscrita['pedirCaminho'] | null): Decoration[] {
   const decos: Decoration[] = [];
   for (const a of arquivosDosTextos(textos.map((t) => t.texto))) {
     if (a.caminho !== a.nome && !a.aConfirmar) continue;
@@ -406,6 +425,7 @@ function pastasPropostas(textos: readonly { pos: number; texto: string }[], pedi
     const pos = textos[a.trecho].pos + 1 + a.ini;
     const fim = pos + nome.length;
     if (a.semPasta) {
+      if (pedirCaminho === null) continue;
       const pedir = pedidoDoCaminho('falta a pasta', `Colar o caminho de ${nome}`, (_view, depois, botao) => pedirCaminho?.({ pos: depois - nome.length, nome, el: botao }));
       decos.push(Decoration.widget(fim, pedir, { side: 1, key: `sem-pasta:${pos}:${nome}`, ignoreSelection: true, stopEvent: () => true }));
       continue;
@@ -416,9 +436,10 @@ function pastasPropostas(textos: readonly { pos: number; texto: string }[], pedi
       const s = document.createElement('span');
       s.className = 'ficha-do-texto ficha-do-texto-arquivo ficha-do-texto-pasta caminho-proposto';
       s.contentEditable = 'false';
-      s.title = 'Pasta tirada do roteiro. Clique para editar o caminho';
+      s.title = pedirCaminho === null ? 'Pasta tirada do roteiro' : 'Pasta tirada do roteiro. Clique para editar o caminho';
       // a linha quebra depois de cada barra (o <wbr>) e só no aperto no meio do nome
       prefixo.split(/(?<=[\\/])/).forEach((parte, i) => (i && s.append(document.createElement('wbr')), s.append(parte)));
+      if (pedirCaminho === null) return s;
       s.addEventListener('mousedown', (e) => {
         if (e.button !== 0) return;
         e.preventDefault();
@@ -442,7 +463,8 @@ function pastasPropostas(textos: readonly { pos: number; texto: string }[], pedi
       });
       return s;
     };
-    decos.push(Decoration.widget(pos, pasta, { side: -1, key: `caminho:${pos}:${proposto}`, ignoreSelection: true, stopEvent: () => true }));
+    decos.push(Decoration.widget(pos, pasta, { side: -1, key: `caminho:${pos}:${proposto}${pedirCaminho === null ? ':ler' : ''}`, ignoreSelection: true, stopEvent: () => true }));
+    if (pedirCaminho === null) continue;
     const confirmar = pedidoDoCaminho('confirmar a pasta', `Usar o caminho ${proposto}`, (view, depois) => {
       const p = depois - nome.length;
       if (view.state.doc.textBetween(p, depois) === nome) view.dispatch(view.state.tr.insertText(proposto, p, depois));

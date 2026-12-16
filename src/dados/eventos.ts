@@ -143,7 +143,13 @@ export function ouvirFila(aoReceber: (e: EventoFila) => void, { so }: { so?: 'co
         document.removeEventListener('visibilitychange', voltouAVista);
         window.removeEventListener('online', voltouAVista);
       }
-      ws?.close();
+      // fechar a conexão que ainda está abrindo avisa no console (o modo estrito do React monta, desmonta e monta de
+      // novo os efeitos): ela fecha assim que abrir
+      const w = ws;
+      if (w?.readyState === WebSocket.CONNECTING) {
+        w.onmessage = null;
+        w.onopen = () => w.close();
+      } else w?.close();
     },
     enviar: (dado) => {
       if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(dado));

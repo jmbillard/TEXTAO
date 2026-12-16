@@ -36,13 +36,19 @@ async function subirEscrita(tabelas, { semAdministrador = false } = {}) {
 /**
  * No computador (de 1000 px para cima), na escrita e na tela do roteiro, a Decupagem fica ao lado da folha e a claquete e os outros cartões da lateral
  * (as artes, os envios, o andamento), atrás do botão "Claquete e cartões": espera a coluna da Decupagem e mostra os
- * cartões (se já estão à vista, nada muda).
+ * cartões (se já estão à vista, nada muda). Na tela do roteiro sem TC no texto, não há coluna: os cartões já estão à vista.
  */
 async function mostrarOsCartoes(p) {
-  await p.waitForSelector('.coluna-da-decupagem .decupagem-cartoes');
+  await p.waitForSelector('.coluna-da-decupagem .decupagem-cartoes, .area:not(.com-decupagem) > aside.lado');
+  if (!(await p.locator('.coluna-da-decupagem').count())) return;
   if (await p.locator('.coluna-da-decupagem.com-cartoes').count()) return;
   await p.click('.coluna-da-decupagem .decupagem-cartoes');
   await p.waitForSelector('.coluna-da-decupagem.com-cartoes');
+}
+
+/** As Artes abertas de começo para `emails` (a escolha guardada no servidor): para o teste que lê a lista das artes. */
+async function artesAbertas(api, emails) {
+  for (const email of emails) await fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': email }, body: JSON.stringify({ 'artes.recolhida': false }) });
 }
 
 /**
@@ -68,4 +74,4 @@ async function pracaDaClaquete(p) {
   return praca;
 }
 
-module.exports = { LIA, MARINA, ENV_CADASTROS, buscarEm, mostrarOsCartoes, pracaDaClaquete, subirEscrita, RAIZ };
+module.exports = { LIA, MARINA, ENV_CADASTROS, artesAbertas, buscarEm, mostrarOsCartoes, pracaDaClaquete, subirEscrita, RAIZ };

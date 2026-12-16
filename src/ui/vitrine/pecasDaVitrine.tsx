@@ -12,7 +12,7 @@ import { ArtesQueRecolhem, CabecaQueRecolhe, CartaoQueRecolhe, Dobra, MaisQueAbr
 import { ReguaDoTempo, TempoEmNumero } from '../ReguaDoTempo';
 import { LinhaDosPalpites } from '../LinhaDosPalpites';
 import { MaterialDoRoteiro, PontoDeMontagem } from '../MaterialDoRoteiro';
-import { BlocosDaDecupagem, BotaoDosCartoes, DecupagemDaEdicao, DivisorDaDecupagem, type DecupagemLida } from '../DecupagemDoRoteiro';
+import { BotaoDosCartoes, CartaoDaDecupagem, DecupagemDaEdicao, DivisorDaDecupagem, type DecupagemLida, type OrigemDoTc } from '../DecupagemDoRoteiro';
 import { decupagemDoTexto, trechosComTexto, type TrechoDaFolha } from '../../modelo/decupagem';
 import { arquivosDoRoteiro, decupagemDaEdicao } from '../../modelo/materialDoRoteiro';
 import { ResumoDoMandar, type OQueVai } from '../ResumoDoMandar';
@@ -301,11 +301,13 @@ const TRECHOS_DOS_TCS: TrechoDaFolha[] = (
 ).map(([tipo, texto], i) => ({ tipo, texto, onde: i }));
 const TCS_DE_EXEMPLO: DecupagemLida = { de: null, tcs: decupagemDoTexto(TRECHOS_DOS_TCS), trechos: trechosComTexto(TRECHOS_DOS_TCS) };
 const SEM_TC: DecupagemLida = { de: null, tcs: [], trechos: 0 };
-function DecupagemAoLadoDeExemplo({ lida }: { lida: DecupagemLida }) {
+/** Na vista da edição, a origem de cada TC: a dele ou o arquivo citado no roteiro. */
+const ORIGEM_DE_EXEMPLO: OrigemDoTc = (t) => ({ origem: t.origem || 'SERIE_EPISODIO_03_v2.mxf', origemIncerta: false });
+function DecupagemAoLadoDeExemplo({ lida, origem }: { lida: DecupagemLida; origem?: OrigemDoTc }) {
   const [recolhida, setRecolhida] = useState(false);
   return (
     <div style={{ height: 420, display: 'flex', flexDirection: 'column' }}>
-      <BlocosDaDecupagem editor={null} versao={lida} tcs={{ lida, recolhida, alternar: () => setRecolhida((r) => !r), porAqui: false }} />
+      <CartaoDaDecupagem editor={null} lida={lida} recolhida={recolhida} alternar={() => setRecolhida((r) => !r)} arrasta={false} origem={origem} />
     </div>
   );
 }
@@ -934,7 +936,13 @@ export const VITRINE: Record<string, NaVitrine> = {
     variacoes: [v('na seção do Sistema', () => <RecomecarADemo />, { largo: true }), v('no menu do perfil', () => <RecomecarADemo noMenu />, { largo: true })],
   },
   AvisoDeQueRecomecou: { grupo: 'avisos', sem: 'Cobre a tela inteira por cima de tudo, até a pessoa sair dele: não cabe numa vitrine.' },
-  AvisoNaArte: { grupo: 'estado', variacoes: [v('o aviso', () => <AvisoNaArte texto="pontuação sobrando" />)] },
+  AvisoNaArte: {
+    grupo: 'estado',
+    variacoes: [
+      v('o aviso', () => <AvisoNaArte texto="pontuação sobrando" />),
+      v('com a correção', () => <AvisoNaArte texto="pontuação sobrando" corrigir={{ rotulo: 'tirar a pontuação', titulo: 'Tirar a pontuação sobrando de "DOMINGO 22H."', fazer: nada }} />),
+    ],
+  },
 
   // ---------------------------------------------------------------- à mão
   Rabisco: {
@@ -1588,10 +1596,12 @@ export const VITRINE: Record<string, NaVitrine> = {
   SubpastasEditaveis: { grupo: 'card', sem: SERVIDOR('as subpastas da atração no cadastro') },
   BasesDaEdicao: { grupo: 'card', sem: SERVIDOR('as bases da edição da praça') },
   SeletorDoOriginal: { grupo: 'card', sem: 'Precisa do arquivo original do roteiro (o .docx ou o .pdf).' },
-  BlocosDaDecupagem: {
+  BlocosDaDecupagem: { grupo: 'card', sem: 'Precisa do editor com o texto do roteiro (os blocos se leem dos trechos dele).' },
+  CartaoDaDecupagem: {
     grupo: 'card',
     variacoes: [
-      v('ao lado da folha: os TCs do texto (tcs)', () => <DecupagemAoLadoDeExemplo lida={TCS_DE_EXEMPLO} />, { largo: true }),
+      v('ao lado da folha: os TCs do texto', () => <DecupagemAoLadoDeExemplo lida={TCS_DE_EXEMPLO} />, { largo: true }),
+      v('na vista da edição: com a origem', () => <DecupagemAoLadoDeExemplo lida={TCS_DE_EXEMPLO} origem={ORIGEM_DE_EXEMPLO} />, { largo: true }),
       v('sem TC no texto', () => <DecupagemAoLadoDeExemplo lida={SEM_TC} />, { largo: true }),
     ],
   },
