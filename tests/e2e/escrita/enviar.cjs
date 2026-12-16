@@ -21,7 +21,7 @@ const { join } = require('node:path');
 const { escolherNoBalao, semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
 const { esquemasDaRodada } = require('../variantes.cjs');
 
-const { LIA, MARINA, subirEscrita } = require('./comum.cjs');
+const { LIA, MARINA, mostrarOsCartoes, subirEscrita } = require('./comum.cjs');
 let chromium, devices;
 try {
   ({ chromium, devices } = require('playwright'));
@@ -99,6 +99,7 @@ async function aMarinaEnvia(navegador, url) {
   // #433: a praça na folha, obrigatória para mandar para aprovar
   await escolherNoBalao(p.locator('.folha-escrita-praca'), 'RJ');
   await salvou(p);
+  await mostrarOsCartoes(p);
   await p.waitForSelector('.artes-da-escrita .arte-da-escrita >> nth=1');
   await capturar(p, '01-folha-escrita');
   await aprovar(id);

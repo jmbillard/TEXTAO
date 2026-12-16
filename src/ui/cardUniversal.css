@@ -816,3 +816,14 @@ button.cu-titulo:hover { background: var(--neutro); }
 .falta-revisar { font: 500 12px/1.35 var(--sans); color: var(--falta); white-space: nowrap; }
 .falta-revisar.botao-texto { padding: 0; font-size: 12px; color: var(--falta); }
 .falta-revisar.botao-texto:hover { color: var(--falta); }
+
+/* #575: no celular, o "+ arte" e o "+ alteração" sobem para a linha do rótulo (ARTES e ALTERAÇÕES), à direita, no lugar de
+   uma linha própria cada um: o Design cabe inteiro acima do rodapé fixo, num card com até 5 artes. O alvo continua de 44 px. */
+@media (max-width: 600px) {
+  .cu-secao[data-secao='artes'] .cu-corpo .cu-dobra > div, .cu-secao[data-secao='artes'] .cu-sub-alteracoes { position: relative; }
+  .card-aberto .cu-secao[data-secao='artes'] .pa-nova-arte { position: absolute; right: 0; top: -12px; margin: 0; z-index: 2; }
+  .card-aberto .cu-secao[data-secao='artes'] .cu-nova-alteracao { top: -14px; }
+  /* o Roteiro recolhido e os rótulos do Design com o respiro menor */
+  .cu-area .cu-secao[data-secao='texto'].fechada { padding-block: 6px; }
+  .cu-secao[data-secao='artes'] .cu-sub-rotulo { margin-top: 6px; }
+}

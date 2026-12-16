@@ -1,5 +1,6 @@
-import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { DivisorDaDecupagem } from '../DecupagemAoLado';
+import { useState, type ComponentProps, type ReactNode } from 'react';
+import { DivisorDaDecupagem, ListaDaDecupagem } from '../DecupagemAoLado';
+import { decupagemDoTexto } from '../../modelo/decupagem';
 import { useTelaDeCelular } from '../faixa';
 import type { ItemDoTempoComAcoes } from '../LinhaDoTempoDoCard';
 import type { PessoaDoCard } from '../pecasDoCard';
@@ -254,19 +255,27 @@ function TopoNaLargura(props: Omit<ComponentProps<typeof TopoDaAgenda>, 'celular
   return <TopoDaAgenda {...props} celular={useTelaDeCelular()} />;
 }
 
-/** O divisor da decupagem entre duas colunas de mentira, na grade da folha de escrita (arrasta de verdade; a posição
-    fica no navegador, como no editor). Em 80%: os mínimos das duas colunas (440 e 300 px) não cabem na largura da peça. */
+/** Três trechos de exemplo para a lista da Decupagem na vitrine: uma imagem, uma fala e o mesmo TC de outro material. */
+const TCS_DA_VITRINE = decupagemDoTexto([
+  { texto: '00:12:41:08 Plano aberto da churrasqueira', tipo: 'edicao', onde: 1 },
+  { texto: 'Dona Zélia, de Pelotas: Aqui ninguém leva carne crua 00:03:10:00', tipo: 'sonora', onde: 2 },
+  { texto: '(Cap. 78) 00:12:41:08 O fogo baixa', tipo: 'edicao', onde: 3 },
+]);
+
+/** O divisor da decupagem entre a folha de mentira e a lista, na grade da folha de escrita (arrasta de verdade; a
+    posição fica no navegador, como no editor). Em 80%: os mínimos das duas colunas (440 e 300 px) não cabem na largura da peça. */
 function DivisorNaVitrine() {
-  const grade = useRef<HTMLElement>(null);
   return (
     <div className="pagina-escrita com-decupagem" style={{ zoom: 0.8 }}>
-      <main className="escrita" ref={grade} style={{ padding: 0, maxWidth: 'none' }}>
+      <main className="escrita" style={{ padding: 0, maxWidth: 'none' }}>
         <article className="folha-escrita" style={{ minHeight: 200, padding: 24, animation: 'none' }}>
           <p style={{ margin: 0 }}>A folha</p>
         </article>
-        <DivisorDaDecupagem grade={grade} />
+        <DivisorDaDecupagem />
         <aside className="escrita-lado" style={{ height: 200, minHeight: 0, position: 'relative', top: 0 }}>
-          <section className="cartao decupagem-ao-lado" style={{ padding: 16 }}>A lista</section>
+          <section className="cartao decupagem-ao-lado">
+            <ListaDaDecupagem editor={null} tcs={TCS_DA_VITRINE} trechos={3} />
+          </section>
         </aside>
       </main>
     </div>

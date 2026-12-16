@@ -37,7 +37,7 @@ import {
 } from '../modelo/tipos';
 import { BotaoDeVoltar, BotaoDoTrello, Claquete, EscolhaDeNome, MarcaDeSalvo, MenuDeOpcoes, PalpiteAMao, SugestoesEmBotoes, TextoDaClaquete, tracoDe, useSaida, type PalpiteNoCampo } from './pecas';
 import { estadoDoRedator, paragrafosDoDoc, recusarPalpite, sugeridosDoMenu } from '../modelo/redator';
-import { useTelaDeCelular } from './faixa';
+import { useDecupagemCabeAoLado, useTelaDeCelular } from './faixa';
 import { Icone, LogoDoTrello, Selo, type NomeIcone } from './icones';
 import { Riscado } from './Riscado';
 import { useCamadaDeRiscos, useDesdeDaMarca } from './riscos';
@@ -62,7 +62,8 @@ import { AVISO_DA_PONTUACAO, pontuacaoSobrando } from '../modelo/marcaDaArte';
 import { AvisoNaArte } from './ArteDaProducao';
 import { ArtesDaRevisao, CaminhosDaRevisao, InformacoesDaRevisao, PessoasDaRevisao, useProducaoDoRoteiro } from './InformacoesDaRevisao';
 import { abrirEscolhaDoRedator } from './redatorDaRevisao';
-import { BlocosDaDecupagem } from './DecupagemDoRoteiro';
+import { BlocosDaDecupagem, irALinha } from './DecupagemDoRoteiro';
+import { ComADecupagem, DecupagemAoLado, DivisorDaDecupagem, FolhaDaDecupagem, ListaDaDecupagem, MINIMO_DA_FOLHA } from './DecupagemAoLado';
 import { artesRecolhidas, escolhaDaFolha, funcaoDeQuemUsa, lembrarArtesRecolhidas, lembrarFolha } from '../dados/armazenamento';
 import type { FolhaDoRoteiro } from '../modelo/folhaDoRoteiro';
 import { FundoDasFolhas, SeletorDaFolha, useFolhasA4 } from './FolhasA4';
@@ -86,36 +87,6 @@ const TOQUE_MS = 400;
 const SALVAR_MS = 500;
 
 /* ---------- topo da folha: atração e praça ---------- */
-
-/** Origem, timecode e fala de cada sonora: o que a edição precisa, fora do caminho da Arte. */
-function Decupagem({ saida }: { saida: Saida }) {
-  if (!saida.sonoras.length) return null;
-  return (
-    <section className="decupagem" aria-label="Decupagem">
-      <div className="decupagem-topo">
-        <div>
-          <div className="rotulo">Para a edição</div>
-          <h2>Decupagem</h2>
-        </div>
-      </div>
-      <div className="rola">
-        <table>
-          <thead><tr><th /><th>TC</th><th>Origem</th><th>Fala</th></tr></thead>
-          <tbody>
-            {saida.sonoras.map((s) => (
-              <tr key={s.ordem}>
-                <td className="n">{s.ordem}</td>
-                <td className="tc">{s.timecodeEntrada && <span>{s.timecodeEntrada}</span>}</td>
-                <td className="orig">{s.origemOriginal || s.origem}</td>
-                <td className="fala">{s.fala}<small>{[s.personagem, s.descricaoImagem].filter(Boolean).join(' · ')}</small></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
-}
 
 /* ---------- menus ---------- */
 
@@ -615,6 +586,12 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
     },
   });
   const { nucleo, sala, editor, meta, salvamento, volta, sincronizado, liberado, presentes } = aberto;
+  // a Decupagem (#460), a mesma da folha de escrita: de 1000 px para cima, sempre ao lado da folha (com ou sem TC), com o
+  // mesmo divisor e a mesma posição guardada; abaixo, na folha que sobe pelo "···". No lugar da tabela das sonoras
+  const decupagemAoLado = useDecupagemCabeAoLado() && !celular;
+  const [decupagemAberta, setDecupagemAberta] = useState(false);
+  const colunaDaDecupagem = useRef<HTMLDivElement>(null);
+  useColunaQueCabe(colunaDaDecupagem, colunaDaDecupagem, decupagemAoLado, { alto: 72, pe: 46 });
   const metaDeAgora = () => nucleo.ler().meta;
   /** `silencioso`: o app atualizando sozinho (ex.: o acervo); não conta como alguém ter mexido no roteiro. */
   const mudarMeta = useCallback(
@@ -1657,9 +1634,16 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       {!leitura && <MaisArte incluir={(nome) => naLista({ tipo: 'incluir', nome })} />}
     </>
   );
+  // o clique num TC da Decupagem: no original, volta ao texto antes (a troca das vistas anima)
+  const irAoTrecho = (onde: number) => {
+    if (!editor) return;
+    if (!noOriginal) return irALinha(editor, onde);
+    setVista('texto');
+    setTimeout(() => irALinha(editor, onde), semMovimento() ? 0 : 320);
+  };
   const menuMais = (
     <div className="exportar">
-      <button className="botao-icone mais-acoes" aria-haspopup="menu" aria-expanded={exportando} title="Exportar" aria-label="Exportar" onClick={() => setExportando((v) => !v)}>
+      <button id="roteiro-mais" className="botao-icone mais-acoes" aria-haspopup="menu" aria-expanded={exportando} title="Exportar" aria-label="Exportar" onClick={() => setExportando((v) => !v)}>
         <span aria-hidden="true">···</span>
       </button>
       {exportando && (
@@ -1673,6 +1657,13 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
           <div className="menu-sep" />
           <button role="menuitem" className="menu-item" onClick={() => exportarComo('lista')}><Selo nome="copiar" /><span className="menu-texto">Copiar lista de artes</span></button>
           <button role="menuitem" className="menu-item" onClick={() => exportarComo('pdf')}><Selo nome="imprimir" /><span className="menu-texto">Imprimir ou salvar em PDF</span></button>
+          {/* abaixo de 1000 px, a Decupagem abre daqui, na folha que sobe */}
+          {!decupagemAoLado && editor && (
+            <>
+              <div className="menu-sep" />
+              <button role="menuitem" className="menu-item roteiro-item-decupagem" onClick={() => (setExportando(false), setDecupagemAberta(true))}><Selo nome="relogio" /><span className="menu-texto">Decupagem</span></button>
+            </>
+          )}
         </div>
       )}
     </div>
@@ -1794,7 +1785,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       </header>
 
       <div className="mesa">
-        <div className={`area ${colunas ? 'larga' : ''}`} ref={area}>
+        <div className={`area${colunas ? ' larga' : ''}${decupagemAoLado ? ' com-decupagem' : ''}`} ref={area}>
           {/* no celular, uma página só: a ficha e o "Para revisar" antes do texto e a lista de artes depois dele.
               O texto fica no mesmo lugar da árvore nos dois arranjos, para o editor não ser montado de novo */}
           {celular && (
@@ -1910,8 +1901,13 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
                 </div>
               </div>
             )}
-            <Decupagem saida={saida} />
           </article>
+          {decupagemAoLado && <DivisorDaDecupagem minimoDaFolha={colunas ? MINIMO_DA_FOLHA.colunas : MINIMO_DA_FOLHA.texto} />}
+          {decupagemAoLado && (
+            <div className="decupagem-coluna" ref={colunaDaDecupagem}>
+              <ComADecupagem editor={editor}>{(d) => <DecupagemAoLado editor={editor} tcs={d.tcs} trechos={d.trechos} ir={irAoTrecho} />}</ComADecupagem>
+            </div>
+          )}
 
           {celular ? (
             <div className="depois-do-texto">
@@ -1975,7 +1971,22 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
           <tbody>{unicas.map((a) => <tr key={a.id}><td>{a.ordem}</td><td>{a.subtipo ? a.subtipoNome : ''}</td><td>{a.texto}</td><td>{a.observacao}</td></tr>)}</tbody>
         </table>
         {saida.comentarios.length > 0 && <p>Recados: {saida.comentarios.map((c) => c.texto).join(' · ')}</p>}
+        {editor && (
+          <ComADecupagem editor={editor}>
+            {(d) =>
+              d.tcs.length > 0 && (
+                <>
+                  <h2>Decupagem</h2>
+                  <ListaDaDecupagem editor={editor} tcs={d.tcs} trechos={d.trechos} />
+                </>
+              )
+            }
+          </ComADecupagem>
+        )}
       </section>
+      {editor && !decupagemAoLado && (
+        <ComADecupagem editor={editor}>{(d) => <FolhaDaDecupagem editor={editor} tcs={d.tcs} trechos={d.trechos} aberta={decupagemAberta} fechar={() => setDecupagemAberta(false)} controle="roteiro-mais" ir={irAoTrecho} />}</ComADecupagem>
+      )}
 
       {realce && <style>{`.texto u.arte[data-id="${CSS.escape(realce)}"]{position:relative;animation:selecionar-arte .5s cubic-bezier(.45,0,.3,1) forwards}.texto u.arte[data-id="${CSS.escape(realce)}"]::after{content:'';position:absolute;top:-.2em;width:.5em;height:1.4em;margin-left:-.25em;pointer-events:none;background:var(--ibeam-arte) no-repeat center/contain;animation:arrastar-cursor-arte .5s cubic-bezier(.45,0,.3,1) forwards}`}</style>}
       {/* #343: a marca com a pontuação sobrando, no texto: o sublinhado ondulado na cor da falta */}

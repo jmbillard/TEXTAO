@@ -13,8 +13,8 @@ import { semMovimento } from './util';
    Só transform, opacidade, borda e sombra: a digitação e a sala seguem (o texto é o mesmo, só anda). Com o movimento
    reduzido, nada anima: só a rolagem ancorada. */
 
-/** Os elementos que andam na troca: os blocos do texto (sem os vãos das quebras), o fim e a decupagem. */
-const SELETOR_QUE_ANDA = '.ProseMirror > :not(.quebra-de-folha), .folha-fim, .decupagem';
+/** Os elementos que andam na troca: os blocos do texto (sem os vãos das quebras) e o fim. */
+const SELETOR_QUE_ANDA = '.ProseMirror > :not(.quebra-de-folha), .folha-fim';
 
 let emCurso: { animacoes: Animation[]; limpar: () => void } | null = null;
 
