@@ -20,7 +20,6 @@ export interface ClaqueteExistente {
   atracao: string;
   /** quando nasceu (ISO) */
   em: string;
-  praca: string;
   /** o roteiro dela, só quando quem pede pode lê-lo */
   roteiro?: string;
 }
@@ -28,6 +27,8 @@ export interface ClaqueteExistente {
 export interface ContextoDoTitulo {
   atracoes: readonly AtracaoDoTitulo[];
   existentes: readonly ClaqueteExistente[];
+  /** o roteiro aberto na folha: a claquete dele não conta como "já existe" nem serve de "último" */
+  roteiroAberto?: string;
   /** AAAA-MM-DD, em Brasília */
   hoje: string;
   /** o dia da próxima exibição de cada atração (AAAA-MM-DD), quando se sabe */
@@ -78,8 +79,10 @@ const atracaoPeloNome = (ctx: ContextoDoTitulo, nome: string) => ctx.atracoes.fi
 /** A key da atração (a primeira), ou o nome em caixa alta: o começo da claquete. */
 const keyDe = (ctx: ContextoDoTitulo, nome: string) => (atracaoPeloNome(ctx, nome)?.keys.find((k) => k.trim()) ?? nome).trim().toUpperCase();
 
+/** As claquetes que já existem, sem a do roteiro aberto. */
+const existentesDe = (ctx: ContextoDoTitulo) => (ctx.roteiroAberto ? ctx.existentes.filter((c) => c.roteiro !== ctx.roteiroAberto) : ctx.existentes);
 /** As claquetes que já existem, das mais novas para as mais velhas. */
-const maisNovas = (ctx: ContextoDoTitulo) => [...ctx.existentes].sort((a, b) => b.em.localeCompare(a.em));
+const maisNovas = (ctx: ContextoDoTitulo) => [...existentesDe(ctx)].sort((a, b) => b.em.localeCompare(a.em));
 
 /* ---------- a atração ---------- */
 
@@ -157,9 +160,9 @@ function complementos(e: NonNullable<EtapaDoTitulo>, titulo: string, ctx: Contex
   const key = keyDe(ctx, e.atracao);
   if (!semAcento(titulo).toUpperCase().startsWith(semAcento(key))) return [];
   const categoria = atracaoPeloNome(ctx, e.atracao)?.categoria ?? '';
-  const daAtracao = contar(ctx.existentes.filter((c) => plano(c.atracao) === plano(e.atracao)), complementosDa);
+  const daAtracao = contar(existentesDe(ctx).filter((c) => plano(c.atracao) === plano(e.atracao)), complementosDa);
   const mesmaCategoria = new Set(ctx.atracoes.filter((a) => categoria && plano(a.categoria) === plano(categoria)).map((a) => plano(a.nome)));
-  const daCategoria = contar(ctx.existentes.filter((c) => mesmaCategoria.has(plano(c.atracao))), complementosDa).filter(([nome, x]) => x.n >= USOS_NA_CATEGORIA && x.atracoes.size >= ATRACOES_NA_CATEGORIA && !daAtracao.some(([d]) => d === nome));
+  const daCategoria = contar(existentesDe(ctx).filter((c) => mesmaCategoria.has(plano(c.atracao))), complementosDa).filter(([nome, x]) => x.n >= USOS_NA_CATEGORIA && x.atracoes.size >= ATRACOES_NA_CATEGORIA && !daAtracao.some(([d]) => d === nome));
   const opcao = (c: string, nota: string): SugestaoDoTitulo => ({ tipo: 'complemento', nome: `(${c})`, nota, titulo: `${key}(${c})` });
   const todas = [
     ...daAtracao.filter(([, x]) => x.n >= USOS_NA_ATRACAO).map(([c, x]) => opcao(c, `${x.n} vezes nesta atração`)),
@@ -173,16 +176,29 @@ function complementos(e: NonNullable<EtapaDoTitulo>, titulo: string, ctx: Contex
 
 /* ---------- a data ---------- */
 
+/** O calendário: as próximas cinco semanas, a partir da segunda desta semana. */
+const DIAS_DO_CALENDARIO = 35;
+const inicioDoCalendario = (hoje: Date) => somarDias(hoje, -((hoje.getUTCDay() + 6) % 7));
+const nomeDoMes = (d: Date) => d.toLocaleDateString('pt-BR', { month: 'long', timeZone: 'UTC' });
+
+/** O mês em cima do calendário: os dois, quando a grade passa para o seguinte ("dezembro e janeiro"). */
+export function mesesDoCalendario(hoje: string): string {
+  const inicio = inicioDoCalendario(dia(hoje));
+  const [primeiro, ultimo] = [nomeDoMes(inicio), nomeDoMes(somarDias(inicio, DIAS_DO_CALENDARIO - 1))];
+  return primeiro === ultimo ? primeiro : `${primeiro} e ${ultimo}`;
+}
+
 function datas(e: NonNullable<EtapaDoTitulo>, titulo: string, ctx: ContextoDoTitulo): SugestaoDoTitulo[] {
   const base = baseDaClaquete(titulo) || keyDe(ctx, e.atracao);
   const hoje = dia(ctx.hoje);
   if (e.fase === 'calendario') {
-    // as próximas cinco semanas, a partir da segunda desta semana
-    const inicio = somarDias(hoje, -((hoje.getUTCDay() + 6) % 7));
-    return Array.from({ length: 35 }, (_, k) => {
+    const inicio = inicioDoCalendario(hoje);
+    return Array.from({ length: DIAS_DO_CALENDARIO }, (_, k) => {
       const d = somarDias(inicio, k);
       const passou = d < hoje;
-      return { tipo: 'data' as const, nome: String(d.getUTCDate()), nota: d.getTime() === hoje.getTime() ? 'hoje' : '', titulo: passou ? '' : comData(base, ddmm(d)), ...(passou ? { passou } : {}) };
+      // o primeiro dia do mês seguinte leva o mês, para a grade não parecer um mês só
+      const nome = k > 0 && d.getUTCDate() === 1 ? ddmm(d) : String(d.getUTCDate());
+      return { tipo: 'data' as const, nome, nota: d.getTime() === hoje.getTime() ? 'hoje' : '', titulo: passou ? '' : comData(base, ddmm(d)), ...(passou ? { passou } : {}) };
     });
   }
   const lista: [string, string][] = [
@@ -236,14 +252,14 @@ function depois(e: NonNullable<EtapaDoTitulo>, titulo: string, ctx: ContextoDoTi
   const numero: SugestaoDoTitulo[] = [];
   if (!numeroEscrito) {
     const chave = chaveAteAData(ateAData);
-    const usados = ctx.existentes.filter((c) => chaveAteAData(c.claquete) === chave).map((c) => numeroDe(naClaquete(c.claquete).replace(/\s+/g, '').slice(chave.length)));
+    const usados = existentesDe(ctx).filter((c) => chaveAteAData(c.claquete) === chave).map((c) => numeroDe(naClaquete(c.claquete).replace(/\s+/g, '').slice(chave.length)));
     if (usados.length) {
       let n = 2;
       while (usados.includes(n)) n++;
       if (`-${n}`.startsWith(escrito) && `-${n}` !== escrito) numero.push({ tipo: 'depois', nome: `-${n}`, nota: n === 2 ? `já existe ${ateAData}` : `já existe até o -${n - 1}`, titulo: `${ateAData}-${n}` });
     }
   }
-  const daAtracao = ctx.existentes.filter((c) => plano(c.atracao) === plano(e.atracao));
+  const daAtracao = existentesDe(ctx).filter((c) => plano(c.atracao) === plano(e.atracao));
   const usuais = contar(daAtracao, finaisDa)
     .filter(([nome, x]) => x.n >= USOS_DO_FINAL && x.n >= PARTE_DO_FINAL * daAtracao.length && nome !== escrito && nome.startsWith(escrito))
     .map(([nome, x]): SugestaoDoTitulo => ({ tipo: 'depois', nome, nota: `${x.n} vezes nesta atração`, titulo: `${ate} ${nome}` }));
@@ -298,11 +314,11 @@ export function etapaPeloTitulo(etapa: EtapaDoTitulo, titulo: string, ctx: Conte
 const modeloDa = (c: string) => naClaquete(baseDaClaquete(c)).replace(/\s+/g, '');
 
 /** O último roteiro da mesma atração e do mesmo complemento, de antes de hoje e que quem pede pode ler. */
-export function ultimoDoTitulo(titulo: string, ctx: ContextoDoTitulo, roteiroAberto?: string): ClaqueteExistente | null {
+export function ultimoDoTitulo(titulo: string, ctx: ContextoDoTitulo): ClaqueteExistente | null {
   const modelo = modeloDa(titulo);
   if (modelo.length < 3) return null;
   const hoje = ddmm(dia(ctx.hoje));
-  return maisNovas(ctx).find((c) => c.roteiro && c.roteiro !== roteiroAberto && modeloDa(c.claquete) === modelo && RE_DATA.exec(c.claquete)?.[0].replace(/^0+/, '').replace(/\/0+/, '/') !== hoje) ?? null;
+  return maisNovas(ctx).find((c) => c.roteiro && modeloDa(c.claquete) === modelo && RE_DATA.exec(c.claquete)?.[0].replace(/^0+/, '').replace(/\/0+/, '/') !== hoje) ?? null;
 }
 
 /** A claquete do último com a data de hoje (sem o -N e o que vinha depois da data). */

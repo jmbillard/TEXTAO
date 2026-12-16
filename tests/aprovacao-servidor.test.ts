@@ -198,7 +198,7 @@ describe('a aprovação do roteiro (#425)', () => {
     expect(await leitura(chefe)).toBeNull();
     await agir(chefe, 'aprov-leu', 'reprovar', 'Conferir a duração.');
     expect(await leitura(chefe)).toBeNull();
-    await salvar(marina, 'aprov-leu', (r) => ({ ...r, meta: { ...r.meta, duracaoAlvoSeg: 45 }, doc: doc(par('NESTE SÁBADO, A BRASA DECIDE.'), par('INTERPOL POR DENTRO: A SÉRIE.')) }));
+    await salvar(marina, 'aprov-leu', (r) => ({ ...r, meta: { ...r.meta, duracaoAlvoSeg: 45 }, doc: doc(par('NESTE SÁBADO, A BRASA DECIDE.'), par('CAPITAL POR DENTRO: A SÉRIE.')) }));
     await agir(marina, 'aprov-leu', 'mandar');
     expect(await leitura(chefe)).toEqual({ texto: 'locucao|NESTE SÁBADO, A BRASA DECIDE.', claquete: { praca: 'RJ', duracaoAlvoSeg: 30 } });
     expect(await leitura(marina)).toBeUndefined();

@@ -19,6 +19,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const { pracaDaClaquete } = require('./escrita/comum.cjs');
 const { rolagemNosCantos, escolherNoBalao, semCheckVerde, semRolagemDeLado } = require('./coerencia.cjs');
 const { abrirTela, abrirCard } = require('./chegar.cjs');
 
@@ -114,7 +115,7 @@ async function escreverEAprovar(navegador, servidor) {
   await p.keyboard.press('ControlOrMeta+u');
   await p.waitForSelector('.artes-da-escrita .arte-da-escrita');
   // #433: a praça na folha, obrigatória para mandar para aprovar
-  await escolherNoBalao(p.locator('.folha-escrita-praca'), 'RJ');
+  await escolherNoBalao(await pracaDaClaquete(p), 'RJ');
   await p.waitForSelector('.escrita-salvo[data-salvamento="salvo"]', { timeout: 8000 });
   await p.waitForTimeout(1200);
   assert.equal((await mandar(marina, 'mandar')).status, 200, 'a Marina mandou para aprovar');

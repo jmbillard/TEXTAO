@@ -931,7 +931,7 @@ describe('No Trello: a outra data no pé do card', () => {
 describe('No Trello: onde a claquete do card quebra', () => {
   it('antes de "(", depois de ")" e antes da data; nunca no meio da palavra nem da data', async () => {
     const { pedacosDaClaquete } = await import('../src/ui/pecas');
-    expect(pedacosDaClaquete('FANT(INTERPOL)29-11')).toEqual(['FANT', '(INTERPOL)', '29-11']);
+    expect(pedacosDaClaquete('VENTO(CENAS)29-11')).toEqual(['VENTO', '(CENAS)', '29-11']);
     expect(pedacosDaClaquete('AMA(PROLOGO)25-11')).toEqual(['AMA', '(PROLOGO)', '25-11']);
     expect(pedacosDaClaquete('25-11-2')).toEqual(['25-11-2']);
     expect(pedacosDaClaquete('CHAMADA_AUDITORIO_25/11')).toEqual(['CHAMADA_', 'AUDITORIO_', '25/11']);

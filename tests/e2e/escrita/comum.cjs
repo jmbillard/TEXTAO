@@ -45,4 +45,27 @@ async function mostrarOsCartoes(p) {
   await p.waitForSelector('.coluna-da-decupagem.com-cartoes');
 }
 
-module.exports = { LIA, MARINA, ENV_CADASTROS, buscarEm, mostrarOsCartoes, subirEscrita, RAIZ };
+/**
+ * A praça mora na claquete (#460, como no protótipo): mostra os cartões ao lado da Decupagem, abre a claquete recolhida
+ * e devolve o seletor da praça.
+ */
+async function pracaDaClaquete(p) {
+  if (await p.locator('.coluna-da-decupagem:not(.com-cartoes) .claquete-da-escrita').count()) await mostrarOsCartoes(p);
+  const recolhida = p.locator('.claquete-da-escrita .claquete-cabeca[aria-expanded="false"]');
+  if (await recolhida.count()) await recolhida.click();
+  const praca = p.locator('.claquete-da-escrita .claquete-praca');
+  await praca.waitFor({ state: 'visible' });
+  // a claquete e os cartões abrem animados: o balão da praça só abre com ela parada
+  await praca.scrollIntoViewIfNeeded();
+  await p.waitForFunction(
+    () =>
+      new Promise((ok) => {
+        const e = document.querySelector('.claquete-da-escrita .claquete-praca');
+        const antes = e?.getBoundingClientRect().top;
+        requestAnimationFrame(() => requestAnimationFrame(() => ok(!!e && e.getBoundingClientRect().top === antes)));
+      }),
+  );
+  return praca;
+}
+
+module.exports = { LIA, MARINA, ENV_CADASTROS, buscarEm, mostrarOsCartoes, pracaDaClaquete, subirEscrita, RAIZ };

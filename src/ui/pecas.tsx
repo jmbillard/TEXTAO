@@ -391,7 +391,7 @@ const Formatos = () => (
 );
 
 /** Os pedaços de uma palavra da claquete onde ela pode quebrar: depois do sublinhado, antes de "(", depois de ")" e
-    antes da data ("FANT(INTERPOL)29-11" → `FANT` `(INTERPOL)` `29-11`). Nunca no meio de uma palavra nem da data. */
+    antes da data ("VENTO(CENAS)29-11" → `VENTO` `(CENAS)` `29-11`). Nunca no meio de uma palavra nem da data. */
 export function pedacosDaClaquete(palavra: string): string[] {
   return palavra
     .replace(/_/g, '_\u0000')
@@ -1091,6 +1091,8 @@ export interface NaEscrita {
   /** a praça: o `SeletorDePraca` dela, que escolhe enquanto pode mudar */
   escolherPraca?: (praca: string) => void;
   pracaTravada?: string;
+  /** a praça que falta para mandar, marcada */
+  pracaPedida?: boolean;
   /** a classificação só aparece quando o texto traz o selo (ou ele ficou escolhido): `dados.selo` */
   mudarSelo?: (selo: string) => void;
 }
@@ -1120,7 +1122,7 @@ function SeloDaClassificacao({ selo }: { selo: string }) {
  * redação (só para ler), a praça, a duração (qualquer valor, como no roteiro: 37'', 1'15'') e a classificação, que só
  * aparece com o selo. No celular, recolhida, fica só a cabeça com o resumo.
  */
-function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite, mudarDuracao, escolherPraca, pracaTravada, mudarSelo }: { dados: DadosClaquete } & NaEscrita) {
+function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite, mudarDuracao, escolherPraca, pracaTravada, pracaPedida, mudarSelo }: { dados: DadosClaquete } & NaEscrita) {
   const celular = useTelaDeCelular();
   const nome = dados.claquete.trim();
   const duracao = dados.duracaoAlvoSeg ?? null;
@@ -1165,7 +1167,7 @@ function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite,
             </div>
             <div className="campo-c">
               <small>Praça</small>
-              <SeletorDePraca className="praca-c" valor={dados.praca ?? ''} escolher={escolherPraca} travada={pracaTravada} />
+              <SeletorDePraca className="praca-c claquete-praca" atencao={pracaPedida} valor={dados.praca ?? ''} escolher={escolherPraca} travada={pracaTravada} />
             </div>
             <div className="campo-c" data-palpite={duracaoPalpite || undefined}>
               <small>Duração</small>
