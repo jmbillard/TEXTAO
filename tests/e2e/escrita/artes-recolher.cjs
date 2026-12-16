@@ -70,8 +70,8 @@ const devagar = { delay: 10 };
 /** Como a lista está: recolhida (o atributo), a largura dela, a altura do corpo e a largura da folha. */
 const comoEsta = (p, folha = '.folha-escrita') =>
   p.evaluate((folha) => {
-    // as Artes, não os outros cartões que recolhem (o Tempo e o Para revisar, #460)
-    const l = [...document.querySelectorAll('.artes-que-recolhem:not(.cartao-do-tempo, .para-revisar)')].find((e) => e.getBoundingClientRect().width > 0);
+    // as Artes, não os outros cartões que recolhem (o Tempo, o Para revisar e os Arquivos, #460)
+    const l = [...document.querySelectorAll('.artes-que-recolhem:not(.cartao-do-tempo, .para-revisar, .material-do-roteiro)')].find((e) => e.getBoundingClientRect().width > 0);
     if (!l) return null;
     return {
       recolhida: l.hasAttribute('data-recolhida'),

@@ -90,6 +90,9 @@ export function useClaqueteNoTitulo(campo: RefObject<HTMLTextAreaElement | null>
     setEtapa(d.etapa);
     if (!d.etapa) return setAberta(false);
     setMarcada(marcadaDaEtapa(d.etapa, sugestoesDoTitulo(d.titulo, d.etapa, ctx)));
+    // #460: o título fica com o foco e o teclado aberto, pronto para o "(" ou para a data. No iOS o teclado só fica com
+    // o foco dentro do mesmo gesto do toque: aqui, sem esperar nada, e sem rolar a página
+    if (document.activeElement !== campo.current) campo.current?.focus({ preventScroll: true });
     // o cursor no fim do que foi escrito, para seguir digitando (o "(" ou a data)
     requestAnimationFrame(() => {
       const t = campo.current;
@@ -166,7 +169,10 @@ export function ListaDaClaquete({ campo, lista, marcada, etapa, titulo, marcar, 
       const t = campo.current;
       if (!t) return;
       const r = t.getBoundingClientRect();
-      const pe = Math.min(innerHeight, ...[...document.querySelectorAll<HTMLElement>('.rodape-da-escrita, .barra-do-polegar')].map((e) => e.getBoundingClientRect().top).filter((y) => y > r.bottom));
+      // #460: no celular, o pé é o do que se vê (o teclado encolhe o visualViewport, não a janela): com ele aberto, a
+      // lista abre em cima do título
+      const vv = window.visualViewport;
+      const pe = Math.min(vv ? vv.offsetTop + vv.height : innerHeight, ...[...document.querySelectorAll<HTMLElement>('.rodape-da-escrita, .barra-do-polegar')].map((e) => e.getBoundingClientRect().top).filter((y) => y > r.bottom));
       const baixo = pe - r.bottom - 12;
       const cima = r.top - 12;
       const emCima = baixo < 220 && cima > baixo;
@@ -175,9 +181,13 @@ export function ListaDaClaquete({ campo, lista, marcada, etapa, titulo, marcar, 
     medir();
     addEventListener('resize', medir);
     addEventListener('scroll', medir, true);
+    visualViewport?.addEventListener('resize', medir);
+    visualViewport?.addEventListener('scroll', medir);
     return () => {
       removeEventListener('resize', medir);
       removeEventListener('scroll', medir, true);
+      visualViewport?.removeEventListener('resize', medir);
+      visualViewport?.removeEventListener('scroll', medir);
     };
   }, [campo, titulo, emLinha]);
   useEffect(() => {

@@ -118,7 +118,28 @@ const USOS_NA_CATEGORIA = 3;
 const ATRACOES_NA_CATEGORIA = 2;
 const ATE = 8;
 
-const complementosDa = (c: ClaqueteExistente) => [...new Set(estruturaDaClaquete(c.claquete).complementos.map(naClaquete))];
+/** As grafias que contam como o mesmo complemento (#460): a abreviação e o plural juntam com a forma mais usada. */
+export const GRAFIAS_DO_MESMO_COMPLEMENTO: Readonly<Record<string, string>> = {
+  PIL: 'PILULA',
+  PILULAS: 'PILULA',
+  'COPA BR': 'COPABR',
+  'COPA DO BRASIL': 'COPABR',
+  PROL: 'PROLOGO',
+  PROLOG: 'PROLOGO',
+  SINOP: 'SINOPSE',
+  REPERCUSSAO: 'REPERC',
+  TEASE: 'TEASER',
+  LINEUP: 'LINE UP',
+  CALHAUS: 'CALHAU',
+  DPFUT: 'DP FUT',
+  'DP FUTEBOL': 'DP FUT',
+};
+/** O complemento na grafia da claquete, com as grafias do mesmo complemento juntas: "Pílulas" → "PILULA". */
+export const complementoNaClaquete = (t: string) => {
+  const c = naClaquete(t);
+  return GRAFIAS_DO_MESMO_COMPLEMENTO[c] ?? c;
+};
+const complementosDa = (c: ClaqueteExistente) => [...new Set(estruturaDaClaquete(c.claquete).complementos.map(complementoNaClaquete))];
 
 function contar(lista: readonly ClaqueteExistente[], partes: (c: ClaqueteExistente) => string[]) {
   const conta = new Map<string, { n: number; atracoes: Set<string> }>();

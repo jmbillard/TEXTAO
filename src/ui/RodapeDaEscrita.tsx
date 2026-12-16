@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import type { Editor } from '@tiptap/core';
 import { duracaoDaChamada, tempoDaChamada } from '../modelo/tempoDaChamada';
 import { artesDoTexto } from '../modelo/trecho';
@@ -15,9 +16,22 @@ export function RodapeDaEscrita({ editor, duracaoAlvoSeg, escreve = true, coment
   const doc = editor.getJSON() as NoJSON;
   const { segundos } = tempoDaChamada(doc);
   const nArtes = artesDoTexto(doc).length;
+  const rodape = useRef<HTMLElement>(null);
+  // a barra do polegar se apoia no rodapé, que muda de altura (quebra em duas linhas, a área segura)
+  useLayoutEffect(() => {
+    const r = rodape.current;
+    if (!r || typeof ResizeObserver === 'undefined') return;
+    const raiz = document.documentElement;
+    const ro = new ResizeObserver(() => raiz.style.setProperty('--altura-do-rodape', `${Math.round(r.getBoundingClientRect().height)}px`));
+    ro.observe(r);
+    return () => {
+      ro.disconnect();
+      raiz.style.removeProperty('--altura-do-rodape');
+    };
+  }, []);
   return (
     <>
-      <footer className="estatisticas rodape-da-escrita" aria-label="Números do roteiro">
+      <footer ref={rodape} className="estatisticas rodape-da-escrita" aria-label="Números do roteiro">
         <span className="tempo" title="O tempo: a locução e as falas das sonoras, no ritmo médio de chamada. É uma estimativa.">
           <Icone nome="relogio" tam={14} traco={2} /> <TempoEmNumero segundos={segundos} duracao={duracaoDaChamada(duracaoAlvoSeg, doc)} />
         </span>

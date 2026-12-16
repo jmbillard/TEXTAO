@@ -65,6 +65,13 @@ const FOCAVEL = 'button:not(:disabled), input:not(:disabled), select:not(:disabl
 
 /** O que recebe o foco dentro do balão, na ordem do Tab (o escondido fica de fora). */
 const focaveis = (caixa: HTMLElement) => [...caixa.querySelectorAll<HTMLElement>(FOCAVEL)].filter((el) => el.tabIndex >= 0 && el.getClientRects().length > 0);
+// #460: o último gesto foi um toque (ou clique)? Aberto assim, o foco entra na caixa do balão, e não na primeira linha,
+// que ganharia o anel do foco
+let peloToque = false;
+if (typeof window !== 'undefined') {
+  window.addEventListener('pointerdown', () => (peloToque = true), true);
+  window.addEventListener('keydown', () => (peloToque = false), true);
+}
 
 const FOLGA_DO_BALAO = 12;
 /** A folga entre o balão aberto dentro de outra caixa e o pé dela. */
@@ -195,7 +202,8 @@ export function BalaoDeEscolha({
     const c = caixa.current;
     const botao = abriuEm.current;
     if (!c || c.contains(document.activeElement) || !(botao instanceof HTMLElement) || !botao.matches(':focus-visible')) return;
-    focaveis(c)[0]?.focus();
+    if (peloToque) c.focus({ preventScroll: true });
+    else focaveis(c)[0]?.focus();
   }, []);
   useEffect(() => {
     const entrar = (e: KeyboardEvent) => {
@@ -357,7 +365,7 @@ export function BalaoDeEscolha({
   );
   // no corpo da página (fora da seção), na altura do botão que abriu; dentro de outra caixa, nela
   return createPortal(
-    <div className={`cfg-escolher ${noPe || folhaQueSobe ? 'no-pe ' : ''}${folhaQueSobe ? 'folha-que-sobe ' : ''}${aoLado ? 'ao-lado ' : ''}${dentro ? 'dentro ' : ''}${className}`.trim()} ref={caixa} onKeyDown={andar} role="dialog" aria-label={subtitulo ? `${titulo} de ${subtitulo}` : titulo} style={lugar}>
+    <div className={`cfg-escolher ${noPe || folhaQueSobe ? 'no-pe ' : ''}${folhaQueSobe ? 'folha-que-sobe ' : ''}${aoLado ? 'ao-lado ' : ''}${dentro ? 'dentro ' : ''}${className}`.trim()} ref={caixa} tabIndex={-1} onKeyDown={andar} role="dialog" aria-label={subtitulo ? `${titulo} de ${subtitulo}` : titulo} style={lugar}>
       {evitar || folhaQueSobe ? <div className="cfg-escolher-rolagem">{conteudo}</div> : conteudo}
     </div>,
     dentro?.caixa ?? document.body,

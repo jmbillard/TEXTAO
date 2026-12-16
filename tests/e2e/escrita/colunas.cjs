@@ -397,7 +397,22 @@ async function principal() {
     const dados = await baixarDoMenu(marina.p, 'json');
     assert.match(dados.nome, /\.json$/);
     assert.match(JSON.parse(dados.texto).texto.completo, /neste sábado/i, 'os dados do roteiro, em JSON');
-    console.log('ok: o .docx em colunas é a tabela, e o "···" leva os dados (.json)');
+    // #460: o "Copiar lista de artes" põe a lista na área de transferência, e o "Imprimir ou salvar em PDF" abre a impressão
+    await marina.p.evaluate(() => {
+      window.__copiado = null;
+      window.__impressoes = 0;
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (t) => ((window.__copiado = t), Promise.resolve()) } });
+      window.print = () => void window.__impressoes++;
+    });
+    for (const saida of ['lista', 'pdf']) {
+      await marina.p.click('.escrita-menu .mais-acoes');
+      await marina.p.waitForSelector('.escrita-menu .menu');
+      await marina.p.click(`.escrita-menu [data-saida="${saida}"]`);
+    }
+    await marina.p.waitForFunction(() => window.__copiado !== null && window.__impressoes === 1, null, { timeout: 3000 });
+    assert.equal(typeof (await marina.p.evaluate(() => window.__copiado)), 'string', 'a lista de artes copiada');
+    assert.equal(await marina.p.locator('.escrita-menu .menu').count(), 0, 'o menu fecha depois de cada saída');
+    console.log('ok: o .docx em colunas é a tabela, e o "···" leva os dados (.json), a lista de artes e a impressão');
 
     // a Folha em texto corrido: dentro da Folha, a barra dela troca as colunas pelo texto, sem sair
     await marina.p.click('.escrita-ver [data-ver="folha"]');

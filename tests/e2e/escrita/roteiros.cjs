@@ -235,7 +235,7 @@ async function asAbasDaLia(navegador, url) {
 async function aDaBia(navegador, url, id) {
   const { ctx, p, erros } = await entrar(navegador, url, `#/roteiros/${id}`, BIA, { viewport: { width: 1280, height: 800 }, colorScheme: 'light' });
   await p.waitForSelector('.folha-escrita');
-  assert.equal(await p.locator('.escrita-so-lendo').count(), 0, 'a coordenação escreve');
+  assert.equal(await p.locator('.escrita-so-lendo:not(.linha-dos-palpites)').count(), 0, 'a coordenação escreve');
   await p.click('.texto-escrita p >> nth=-1');
   await p.keyboard.press('End');
   await p.keyboard.press('Enter');

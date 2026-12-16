@@ -38,16 +38,18 @@ export interface OpcoesDoEditor extends Pick<Partial<EditorOptions>, 'editorProp
   autofocus?: EditorOptions['autofocus'];
   /** lê as dicas "no card: X" do servidor */
   dicasNoCard: boolean;
+  /** a imagem do roteiro se seleciona e se arrasta (a folha de escrita, #460) */
+  moverImagens?: boolean;
 }
 
-export function useEditorDoRoteiro({ inicial, sala, pessoa, extensoes, editavel, autofocus = false, dicasNoCard: comDicas, ...eventos }: OpcoesDoEditor) {
+export function useEditorDoRoteiro({ inicial, sala, pessoa, extensoes, editavel, autofocus = false, dicasNoCard: comDicas, moverImagens, ...eventos }: OpcoesDoEditor) {
   const dicasNoCard = useDicasNoCard(inicial.id, comDicas);
   const dicasNoCardRef = useRef(dicasNoCard);
   dicasNoCardRef.current = dicasNoCard;
 
   const editor = useEditor({
     extensions: [
-      ...extensoesDoRoteiro(),
+      ...extensoesDoRoteiro({ moverImagens }),
       ...extensoes,
       DicasNoCard.configure({ dicas: () => dicasNoCardRef.current }),
       ...(sala

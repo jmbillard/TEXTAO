@@ -39,6 +39,7 @@ import { texto as emTexto } from '../modelo/texto';
 import { letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../modelo/letraEVersao';
 import { ExportarNoMenu, FolhaNoMenu, ForaDaFolha, usePaginasNaEscrita, type SaidaDaFolha } from './ForaDaFolha';
 import { LinhaDosPalpitesDaFolha } from './LinhaDosPalpites';
+import { CursorDoTexto } from '../editor/cursorDoTexto';
 import { MandarDaFolha, type LinhaDoMandar } from './ResumoDoMandar';
 import './escrita.css';
 
@@ -246,8 +247,11 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         ComentariosNoTexto,
         // #460: o que mudou desde a leitura de quem aprova, marcado no texto (só decoração)
         MudancasDesdeALeitura,
+        // #460: o cursor do texto com 2 px
+        CursorDoTexto,
       ],
       editavel: escreve,
+      moverImagens: escreve,
       // a folha abre com o cursor no texto, pronta para digitar (o título fica no topo, opcional)
       autofocus: escreve ? 'end' : false,
       // #487 (ADR 0014): a dica de leitura "no card: X" depois da arte cujo nome no card é outro; o texto não muda
@@ -503,8 +507,9 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
       <div className="escrita-barra" role="toolbar" aria-label="O roteiro">
         {/* #345: o mesmo voltar da revisão (a peça `BotaoDeVoltar`) */}
         <BotaoDeVoltar rotulo={rotuloDoVoltar ?? 'Roteiros'} voltar={voltar} className="escrita-voltar" />
-        {escreve ? (
-          <MarcaDeSalvo marca={marca} semConexao={gravacao === 'sem-conexao'} className="escrita-salvo" />
+        {/* #460: o envio (a edição pela Pauta) é uma versão gravada: "salvo", como no protótipo */}
+        {escreve || envio ? (
+          <MarcaDeSalvo marca={escreve ? marca : 'salvo'} semConexao={escreve && gravacao === 'sem-conexao'} className="escrita-salvo" />
         ) : (
           <span className="escrita-so-lendo-curto">só lendo</span>
         )}
@@ -529,13 +534,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         <span className="escrita-presentes" aria-live="polite">
           <Presentes pessoas={presentes} texto />
         </span>
-        {/* no envio (#197), o caminho para o texto de agora, para quem escreve no roteiro */}
-        {envio?.escreve && abrirOEscrito && (
-          <button type="button" className="botao-texto escrita-ao-vivo" onClick={() => abrirOEscrito(inicial.id)}>
-            <Icone nome="lapis" tam={14} /> <span className="escrita-ao-vivo-nome">O texto de agora</span>
-          </button>
-        )}
-        {envio ? null : meu ? (
+        {meu ? (
           <span className="compartilhar escrita-visibilidade" ref={caixaDoPainel}>
             <button type="button" className={`visibilidade ${publico ? 'publico' : ''}`} aria-haspopup="dialog" aria-expanded={compartilhando} onClick={() => setCompartilhando((v) => !v)}>
               <Icone nome={publico ? 'olho' : 'cadeado'} tam={14} traco={2} />
@@ -544,8 +543,8 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
             {compartilhando && <Compartilhar escrito publico={publico} pessoas={pessoas} mudar={compartilhar} />}
           </span>
         ) : (
-          <span className={`escrita-visivel ${publico ? 'publico' : ''}`}>
-            <Icone nome={publico ? 'olho' : 'cadeado'} tam={14} traco={2} /> {publico ? 'Visível para a equipe' : 'Fechado'}
+          <span className={`escrita-visivel ${publico ? 'publico' : ''}`} title={publico ? 'Visível para a equipe' : 'Fechado'}>
+            <Icone nome={publico ? 'olho' : 'cadeado'} tam={14} traco={2} /> <span className="visibilidade-nome">{publico ? 'Visível para a equipe' : 'Fechado'}</span>
           </span>
         )}
         {/* o menu do roteiro (#231): a folha (#460), o exportar e o descartar, como o "···" da revisão */}
@@ -555,6 +554,17 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
           </button>
           {menuAberto && (
             <div className="menu menu-exportar" role="menu" aria-label="O roteiro">
+              {/* no envio (#197), o caminho para o texto de agora, para quem escreve no roteiro (#460: no "···") */}
+              {envio?.escreve && abrirOEscrito && (
+                <button type="button" role="menuitem" className="menu-item alto escrita-ao-vivo" onClick={() => abrirOEscrito(inicial.id)}>
+                  <span className="selo"><Icone nome="lapis" tam={15} traco={2} /></span>
+                  <span className="menu-texto">
+                    <strong>O texto de agora</strong>
+                    <small>O roteiro como está sendo escrito, depois deste envio</small>
+                  </span>
+                </button>
+              )}
+              {envio?.escreve && abrirOEscrito && <div className="menu-sep" />}
               {paginasNoMenu && <FolhaNoMenu editor={editor} visao={visao} />}
               {paginasNoMenu && <div className="menu-sep" />}
               <ExportarNoMenu nome={nomeDoArquivo(meta)} visao={visao} exportar={(saida) => void exportarComo(saida)} />
@@ -649,7 +659,8 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
           arteAberta={arteAberta}
           abrirArte={setArteAberta}
           duracaoAlvoSeg={meta.duracaoAlvoSeg}
-          edicao={envio ? { avisar } : undefined}
+          edicao={!!envio}
+          avisar={avisar}
           claquete={
             envio
               ? { meta, autor: autor ?? '', praca: meta.praca ?? '' }

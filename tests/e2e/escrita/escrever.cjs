@@ -125,7 +125,8 @@ async function aMarinaEscreve(navegador, url) {
   assert.equal(await locacao.evaluate((e) => e.textContent), 'Galpão da final', 'o "/loca" saiu do texto');
   assert.equal(await locacao.evaluate((e) => getComputedStyle(e).textTransform), 'uppercase');
 
-  // a edição pelo Tab do menu, e o arquivo da rede: a ficha mostra o nome, o balão o caminho inteiro, e copia
+  // a edição pelo Tab do menu, e o arquivo da rede (#460): a ficha mostra o caminho inteiro, com a pasta mais clara; o
+  // clique põe o cursor nela (a ficha não troca de fonte), e o copiar mora nos Arquivos, ao lado
   await p.keyboard.press('Enter');
   await p.keyboard.type('/edi');
   await p.keyboard.press('Tab');
@@ -133,18 +134,21 @@ async function aMarinaEscreve(navegador, url) {
   await p.keyboard.press('Enter');
   assert.deepEqual((await tipos(p)).slice(3), ['edicao', 'texto?']);
   await p.waitForSelector('.ficha-do-texto-arquivo:not(.ficha-do-texto-pasta)');
-  assert.equal((await p.locator('.ficha-do-texto-arquivo:not(.ficha-do-texto-pasta)').evaluateAll((es) => es.map((e) => e.innerText).join(''))).trim(), 'CAM_A_014.mxf', 'a ficha mostra o nome do arquivo');
+  assert.equal((await p.locator('.ficha-do-texto-arquivo:not(.caminho-proposto)').evaluateAll((es) => es.map((e) => e.innerText).join(''))).trim(), CAMINHO, 'a ficha mostra o caminho inteiro');
+  assert.ok((await p.locator('.ficha-do-texto-pasta').count()) > 0, 'a pasta, mais clara');
   assert.equal(await p.locator('.texto-escrita .ficha-do-texto-timecode').nth(1).innerText(), "1'20''");
-  await p.locator('.ficha-do-texto-arquivo:not(.ficha-do-texto-pasta)').click();
-  await p.waitForSelector('.balao-da-ficha');
-  assert.equal(await p.locator('.balao-da-ficha-caminho').innerText(), CAMINHO);
-  await p.click('.balao-da-ficha .botao');
-  await p.waitForFunction(() => document.querySelector('.balao-da-ficha .botao')?.textContent.includes('Copiado'));
-  assert.equal(await p.evaluate(() => navigator.clipboard.readText()), CAMINHO, 'copia o caminho inteiro');
-  await semCheckVerde(p, 'o balão do arquivo');
+  const fonte = () => p.locator('.ficha-do-texto-arquivo:not(.ficha-do-texto-pasta)').last().evaluate((e) => getComputedStyle(e).fontFamily);
+  const fonteAntes = await fonte();
+  await p.locator('.ficha-do-texto-arquivo:not(.ficha-do-texto-pasta)').last().click();
+  await p.waitForSelector('.ficha-do-texto-arquivo.ficha-em-edicao');
+  assert.equal(await fonte(), fonteAntes, 'o clique não troca a fonte da ficha');
+  assert.equal(await p.locator('.balao-da-ficha').count(), 0, 'o clique no arquivo edita no lugar, sem o balão');
+  await p.locator('.material-do-roteiro .prod-grupo-chev').click();
+  await p.locator('.material-do-roteiro .material-item button[aria-label^="Copiar"], .material-do-roteiro .material-item button[title^="Copiar"]').first().click();
+  await p.waitForFunction((c) => navigator.clipboard.readText().then((t) => t === c), CAMINHO, { timeout: 3000 });
+  await semCheckVerde(p, 'o arquivo e os Arquivos');
   await capturar(p, '03-arquivo-claro');
-  await p.keyboard.press('Escape');
-  await p.waitForSelector('.balao-da-ficha', { state: 'detached' });
+  await p.locator('.material-do-roteiro .prod-grupo-chev').click();
 
   // o Ctrl+U no meio da frase: a arte na lista
   await p.click('.texto-escrita > p >> nth=-1');
@@ -248,7 +252,10 @@ async function aLateralParada(navegador, url, id) {
   const lado = await p.locator('.escrita-lado > *').evaluateAll((es) => es.map((e) => e.className));
   assert.match(lado[0], /claquete-da-escrita/, 'a claquete no topo da lateral');
   assert.match(lado[1], /cartao-do-tempo/, 'o Tempo logo depois');
-  assert.ok(lado.findIndex((c) => /artes-da-escrita/.test(c)) > 1, 'as Artes depois do Tempo');
+  assert.match(lado[2], /material-do-roteiro/, '#460: os Arquivos depois do Tempo');
+  assert.ok(lado.findIndex((c) => /artes-da-escrita/.test(c)) > 2, 'as Artes depois dos Arquivos');
+  assert.match(await p.locator('.material-do-roteiro').innerText(), /Arquivos/);
+  assert.equal(await p.locator('.material-do-roteiro .ponto-de-montagem-valor, .material-do-roteiro .ponto-de-montagem').count(), 0, 'sem o ponto de montagem fora da edição');
   const claquete = p.locator('.claquete-da-escrita');
   assert.equal(await claquete.getAttribute('data-recolhida'), 'true', 'a claquete começa recolhida');
   assert.equal(await p.locator('.claquete-campos').isVisible(), false);
@@ -324,9 +331,10 @@ async function noEscuroSemMovimento(navegador, url, id) {
   await capturar(p, '08-barra-escuro');
   await p.keyboard.press('Escape');
   await p.keyboard.press('Backspace');
-  await p.locator('.ficha-do-texto-arquivo:not(.ficha-do-texto-pasta)').click();
+  // #460: o arquivo se edita no lugar; o balão fica com o timecode
+  await p.locator('.texto-escrita .ficha-do-texto-timecode').first().click();
   await p.waitForSelector('.balao-da-ficha');
-  await capturar(p, '09-arquivo-escuro');
+  await capturar(p, '09-ficha-escuro');
   await p.keyboard.press('Escape');
   await p.evaluate(() => scrollTo(0, 0));
   await semCheckVerde(p, 'a folha no escuro');

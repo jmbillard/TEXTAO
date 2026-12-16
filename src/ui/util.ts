@@ -86,13 +86,15 @@ export const quandoComecou = (iso: string, agora = Date.now()) => {
 };
 
 export const nomeDoArquivo = (meta: Meta) =>
-  // a claquete já é o nome da chamada; a barra da data não cabe em nome de arquivo
-  (meta.claquete ? [meta.claquete.replace(/\//g, ' ')] : [meta.programa, meta.titulo, meta.titulo.includes(dataCurta(meta.dataExibicao)) ? '' : dataCurta(meta.dataExibicao).replace('/', '-')])
+  // a claquete já é o nome da chamada (#460: FANT(INTERPOL)6-12, os parênteses valem no Windows e no Mac); a barra
+  // da data não cabe em nome de arquivo e vira hífen
+  (meta.claquete ? [meta.claquete] : [meta.programa, meta.titulo, meta.titulo.includes(dataCurta(meta.dataExibicao)) ? '' : dataCurta(meta.dataExibicao)])
     .filter(Boolean)
     .join(' ')
+    .replace(/\//g, '-')
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
-    .replace(/[^\w.-]+/g, '_')
+    .replace(/[^\w.()-]+/g, '_')
     .replace(/^_+|_+$/g, '') || 'roteiro';
 
 export function baixar(conteudo: Blob | string, nome: string, tipo = 'application/octet-stream') {
@@ -128,18 +130,28 @@ export const chaveDeBusca = (s: string) =>
     .trim();
 
 export const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
-export const ehMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
-/** "Mod-Shift-1" → "⌘⇧1" no Mac, "Ctrl+Shift+1" nos outros. */
-export const atalho = (s: string) =>
-  ehMac
-    ? s.replace('Mod-', '⌘').replace('Shift-', '⇧').replace(/(.)$/, (c) => c.toUpperCase()).replace('Enter', '↩')
-    : s.replace('Mod-', 'Ctrl+').replace('Shift-', 'Shift+').replace(/\+(.)$/, (_, c: string) => '+' + c.toUpperCase());
+/** O sistema de quem usa é o do Mac (o iPhone e o iPad também): os atalhos se escrevem com ⌘ ⌥ ⇧ ⌃ e ↩. */
+export const ehMac = typeof navigator !== 'undefined' && /mac|iphone|ipad/i.test((navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform || navigator.platform || navigator.userAgent || '');
+const MODIFICADORES_DO_MAC: Record<string, string> = { Mod: '⌘', Shift: '⇧', Alt: '⌥', Ctrl: '⌃' };
+const MODIFICADORES_DO_PC: Record<string, string> = { Mod: 'Ctrl', Shift: 'Shift', Alt: 'Alt', Ctrl: 'Ctrl' };
+/**
+ * O atalho na escrita do sistema (#460): "Mod-Shift-Enter" é "⌘⇧↩" no Mac e "Ctrl+Shift+Enter" nos outros;
+ * "Alt-clique" é "⌥+clique" e "Alt+clique".
+ */
+export const atalho = (s: string, mac = ehMac) => {
+  const partes = s.split('-');
+  const tecla = partes.pop() ?? '';
+  const nome = tecla === 'Enter' ? (mac ? '↩' : 'Enter') : tecla.length === 1 ? tecla.toUpperCase() : tecla;
+  if (!mac) return [...partes.map((m) => MODIFICADORES_DO_PC[m] ?? m), nome].join('+');
+  const mods = partes.map((m) => MODIFICADORES_DO_MAC[m] ?? m).join('');
+  return tecla.length > 3 && tecla !== 'Enter' ? `${mods}+${nome}` : mods + nome;
+};
 
 /** Comentar o trecho selecionado na folha de escrita (#192): Ctrl+Alt+M (no Mac, ⌃⌥M; o ⌘⌥M também vale). */
-export const ATALHO_DE_COMENTAR = ehMac ? '⌃⌥M' : 'Ctrl+Alt+M';
+export const ATALHO_DE_COMENTAR = atalho('Ctrl-Alt-m');
 
 /** Recolher e abrir a lista das artes ao lado do texto (a da folha de escrita e a da revisão): Ctrl+Alt+A, como o comentar. */
-export const ATALHO_DAS_ARTES = ehMac ? '⌃⌥A' : 'Ctrl+Alt+A';
+export const ATALHO_DAS_ARTES = atalho('Ctrl-Alt-a');
 
 /** A pessoa pediu ao sistema para reduzir o movimento: as animações viram só a troca. */
 export const semMovimento = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;

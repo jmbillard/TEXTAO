@@ -122,6 +122,11 @@ describe('o "(" abre os complementos', () => {
     expect(sugestoesDoTitulo('VARZEA(', { atracao: 'Futebol da Várzea', fase: 'complemento' }, c)).toEqual([]);
   });
 
+  it('as grafias do mesmo complemento se juntam (#460): "PIL", "Pílulas" e "PILULA" são a pílula, com as três contas', () => {
+    const l = sugestoesDoTitulo('VENTO(', { atracao: 'Novela do Vento', fase: 'complemento' }, ctx([ex('VENTO(PIL)1/12', 'Novela do Vento', '2026-12-01'), ex('VENTO(Pílulas)2/12', 'Novela do Vento', '2026-12-02'), ex('VENTO(PILULA)3/12', 'Novela do Vento', '2026-12-03')]));
+    expect(l.map((s) => [s.nome, s.nota])).toEqual([['(PILULA)', '3 vezes nesta atração']]);
+  });
+
   it('até 8', () => {
     const muitos = vezes(10, (i) => ex(`VENTO(PARTE ${String.fromCharCode(65 + i)}${String.fromCharCode(65 + i)})1/12`, 'Novela do Vento', '2026-12-01'));
     expect(sugestoesDoTitulo('VENTO(', { atracao: 'Novela do Vento', fase: 'complemento' }, ctx(muitos))).toHaveLength(8);

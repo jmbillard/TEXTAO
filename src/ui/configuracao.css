@@ -109,6 +109,8 @@ button.cfg-ed:hover { border-color: var(--ultra); border-style: solid; }
 
 /* ---------- escolher à mão ---------- */
 .cfg-escolher { position: absolute; z-index: 60; background: var(--cartao); border-radius: 14px; box-shadow: var(--sombra-menu); padding: 8px; animation: surgir 0.14s var(--suave); }
+/* #460: aberta pelo toque, o foco fica na caixa (fora do texto, sem o anel na primeira linha); a caixa não é controle */
+.cfg-escolher:focus { outline: none; }
 .cfg-escolher-busca { display: flex; align-items: center; gap: 8px; background: var(--neutro); border-radius: 10px; padding: 0 12px; color: var(--tinta3); }
 .cfg-escolher-busca input { flex: 1; border: 0; background: none; height: 38px; font: 400 14.5px var(--sans); color: var(--tinta); outline: 0; }
 .cfg-escolher-titulo { font: 600 12px var(--sans); color: var(--tinta2); padding: 10px 8px 6px; }

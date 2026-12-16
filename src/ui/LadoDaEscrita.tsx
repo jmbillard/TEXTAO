@@ -20,7 +20,8 @@ import { Vagas } from './vagas';
 
 /* O lado da folha de escrita (saiu da `TelaDeEscrita` e da `EscritaNaFolha`, #460). A lateral fica parada (D3a): nada
    abre ou recolhe sozinho; recolhido, cada cartão mostra o número que importa, e só a pessoa abre e fecha (o navegador
-   lembra). Na ordem: a claquete preta, só para ler (a claquete se escreve no título); o Tempo, com a régua; o andamento
+   lembra). Na ordem: a claquete preta, só para ler (a claquete se escreve no título); o Tempo, com a régua; os Arquivos
+   citados no texto; o andamento
    da arte com os envios (#194); e as Artes (#190). No tablet e no celular, a claquete sobe para cima da folha (CSS).
    A edição (#460), que lê o último aprovado: a claquete só para ler, o Material primeiro (com o ponto de montagem do MC
    deste computador), o Tempo, a Decupagem com todo TC e as Artes; abaixo de 1000 px, a lateral vem antes da folha. */
@@ -53,16 +54,19 @@ interface Props {
   claquete?: ClaqueteNoLado;
   /** a duração escolhida (a do envio, sem a claquete) */
   duracaoAlvoSeg: number | null;
-  /** a edição, que lê o último aprovado: o Material e a Decupagem; o aviso do copiar */
-  edicao?: { avisar: (texto: string) => void };
+  /** a edição, que lê o último aprovado: o Material (no lugar dos Arquivos) e a Decupagem */
+  edicao?: boolean;
+  /** o aviso do copiar caminho */
+  avisar: (texto: string) => void;
 }
 
-export function LadoDaEscrita({ id, comEnvios, vezDosEnvios, aoLerEnvios, editor, escreve, arteAberta, abrirArte, claquete, duracaoAlvoSeg, edicao }: Props) {
+export function LadoDaEscrita({ id, comEnvios, vezDosEnvios, aoLerEnvios, editor, escreve, arteAberta, abrirArte, claquete, duracaoAlvoSeg, edicao, avisar }: Props) {
   return (
     <aside className="escrita-lado" aria-label="Ao lado do roteiro" data-edicao={edicao ? '' : undefined}>
       {claquete && editor && <ClaqueteDaFolha editor={editor} {...claquete} />}
-      {edicao && editor && <MaterialDaEdicao editor={editor} avisar={edicao.avisar} />}
+      {edicao && editor && <MaterialDoLado editor={editor} edicao avisar={avisar} />}
       {editor && <CartaoDoTempo editor={editor} duracaoAlvoSeg={duracaoAlvoSeg} />}
+      {!edicao && editor && <MaterialDoLado editor={editor} avisar={avisar} />}
       {edicao && editor && <DecupagemDoAprovado editor={editor} />}
       {comEnvios && <EnviosDaEscrita id={id} vez={vezDosEnvios} aoLer={aoLerEnvios} />}
       {editor && <ArtesDaEscrita editor={editor} escreve={escreve} arteAberta={arteAberta} abrirArte={abrirArte} />}
@@ -135,10 +139,11 @@ function posDoTrecho(editor: Editor, n: number): number | null {
   return alvo;
 }
 
-/** O Material da edição: aberto de começo, com o ponto de montagem deste computador; o clique leva ao trecho. */
-function MaterialDaEdicao({ editor, avisar }: { editor: Editor; avisar: (texto: string) => void }) {
+/** O Material da edição, aberto de começo, com o ponto de montagem deste computador; para quem escreve e lê, os
+    Arquivos (#460), depois do Tempo, recolhidos de começo. O clique leva ao trecho. */
+function MaterialDoLado({ editor, edicao = false, avisar }: { editor: Editor; edicao?: boolean; avisar: (texto: string) => void }) {
   useVersaoDoEditor(editor);
-  const [recolhido, alternar] = useRecolhidoNoNavegador('promeiro:escrita.material', true);
+  const [recolhido, alternar] = useRecolhidoNoNavegador(edicao ? 'promeiro:escrita.material' : 'promeiro:escrita.arquivos', edicao);
   const [montagem, setMontagem] = useState(montagemGuardada);
   const guardarMontagem = (m: string) => {
     setMontagem(m);
@@ -152,7 +157,7 @@ function MaterialDaEdicao({ editor, avisar }: { editor: Editor; avisar: (texto: 
     const pos = posDoTrecho(editor, a.trecho);
     if (pos !== null) irALinha(editor, pos);
   };
-  return <MaterialDoRoteiro arquivos={arquivosDoRoteiro(editor.getJSON() as NoJSON)} edicao={{ montagem, guardarMontagem }} recolhida={recolhido} alternar={alternar} ir={ir} avisar={avisar} />;
+  return <MaterialDoRoteiro arquivos={arquivosDoRoteiro(editor.getJSON() as NoJSON)} edicao={edicao ? { montagem, guardarMontagem } : undefined} recolhida={recolhido} alternar={alternar} ir={ir} avisar={avisar} />;
 }
 
 /** A Decupagem do último aprovado: todo TC, com a origem; aberta de começo. */

@@ -198,17 +198,27 @@ export const TipoDoTrecho = Extension.create({
 
 /* ---------- colunas ---------- */
 
-/** Imagem que veio no roteiro (a foto da pessoa, a referência): só para ver, não se mexe nela na revisão. */
-export const Imagem = Node.create({
+/** Imagem que veio no roteiro (a foto da pessoa, a referência): na revisão, só para ver; na folha de escrita (`mover`,
+    #460), ela se seleciona e se arrasta para outro lugar, com a dica do clique (o clique amplia). */
+export const Imagem = Node.create<{ mover: boolean }>({
   name: 'imagem',
   group: 'inline',
   inline: true,
   atom: true,
-  selectable: false,
-  draggable: false,
+  addOptions: () => ({ mover: false }),
+  selectable() {
+    return this.options.mover;
+  },
+  draggable() {
+    return this.options.mover;
+  },
   addAttributes: () => ({ src: { default: '' } }),
   parseHTML: () => [{ tag: 'img[src^="data:image/"]', getAttrs: (el) => ({ src: (el as HTMLElement).getAttribute('src') }) }],
-  renderHTML: ({ HTMLAttributes }) => ['img', { src: HTMLAttributes.src, class: 'imagem-roteiro', alt: '', draggable: 'false' }],
+  renderHTML({ HTMLAttributes }) {
+    return this.options.mover
+      ? ['img', { src: HTMLAttributes.src, class: 'imagem-roteiro', alt: 'Referência', title: 'Referência: clique para ampliar; arraste para mudar de lugar', draggable: 'true' }]
+      : ['img', { src: HTMLAttributes.src, class: 'imagem-roteiro', alt: '', draggable: 'false' }];
+  },
 });
 
 export const Linha = Node.create({
@@ -239,7 +249,7 @@ export const Celula = Node.create({
 /** O documento do Roteiro: o mesmo schema na revisão (TelaEditor), no roteiro aberto do Redator e do Editor
     (RoteiroAberto) e na escrita (#189, TelaDeEscrita). Quem usa acrescenta o comportamento dela (a trava, o teclado, a
     sala ou o histórico). */
-export const extensoesDoRoteiro = () => [...extensoesDoTexto(), Arte, Etiqueta, Imagem, Linha, Celula, TipoDoTrecho];
+export const extensoesDoRoteiro = ({ moverImagens = false } = {}) => [...extensoesDoTexto(), Arte, Etiqueta, moverImagens ? Imagem.configure({ mover: true }) : Imagem, Linha, Celula, TipoDoTrecho];
 /** O texto de base da escrita (o parágrafo, o negrito, o itálico e a quebra de linha), sem o que é do roteiro: a versão
     enxuta do editor (a Descrição do card, #253, src/editor/descricao.ts) parte dele. */
 export function extensoesDoTexto() {

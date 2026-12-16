@@ -11,7 +11,9 @@ import { Icone, Selo, type NomeIcone } from './icones';
 import { MenuDeContexto, type ItemDoMenu } from './MenuDeContexto';
 import { SugestoesEmBotoes } from './pecas';
 import { PopoverMarca } from './TelaEditor';
-import { ATALHO_DE_COMENTAR, atalho, copiarTexto, semMovimento } from './util';
+import { ATALHO_DE_COMENTAR, atalho, copiarTexto, ehMac, semMovimento } from './util';
+import { ImagemEmTelaCheia } from './ImagemEmTelaCheia';
+import { caminhoNaTela } from '../modelo/materialDoRoteiro';
 import { useTecladoNaTela } from './tecladoNaTela';
 
 /* Escrever na folha (#190, spec #186): o que a folha de escrita mostra por cima do editor. A margem dos tipos à
@@ -664,6 +666,51 @@ function BalaoDaFicha({ ficha, x, y }: { ficha: { tipo: FichaNoTexto['tipo']; te
   );
 }
 
+/* ---------- o balão do caminho (#460) ---------- */
+
+/** O caminho colado ("C:\\…", o do Finder, entre aspas): sem as aspas e sem o espaço em volta da barra. */
+const caminhoColado = (v: string) => caminhoNaTela(v.trim().replace(/^["'“”]+|["'“”]+$/g, ''));
+/** Onde se copia o caminho completo, no sistema de quem escreve. */
+const DICA_DO_CAMINHO = ehMac ? 'No Finder, ⌥⌘C copia o caminho do arquivo; cole aqui.' : 'Shift + clique direito no arquivo → Copiar como caminho; cole aqui.';
+
+/** O "falta a pasta": o campo para colar o caminho inteiro do arquivo; ele entra no lugar do nome. */
+function BalaoDoCaminho({ nome, x, y, usar, fechar }: { nome: string; x: number; y: number; usar: (caminho: string) => void; fechar: () => void }) {
+  const [valor, setValor] = useState('');
+  const [erro, setErro] = useState('');
+  return (
+    <form
+      className="popover balao-da-ficha balao-do-caminho"
+      role="dialog"
+      aria-label={`O caminho de ${nome}`}
+      style={{ left: x, top: y }}
+      onKeyDown={(e) => e.key === 'Escape' && (e.preventDefault(), e.stopPropagation(), fechar())}
+      onSubmit={(e) => {
+        e.preventDefault();
+        const caminho = caminhoColado(valor);
+        if (!/[\\/]/.test(caminho)) return setErro('Cole o caminho inteiro, com as pastas.');
+        usar(caminho);
+      }}
+    >
+      <span className="rotulo">Falta a pasta</span>
+      <label>
+        <h3>{nome}</h3>
+        <input className="campo" autoFocus value={valor} placeholder={ehMac ? '/Volumes/…' : '\\\\servidor\\… ou M:\\…'} spellCheck={false} autoComplete="off" aria-label={`O caminho de ${nome}`} onChange={(e) => (setValor(e.target.value), setErro(''))} />
+      </label>
+      <span className="suave" role={erro ? 'alert' : undefined}>
+        {erro || DICA_DO_CAMINHO}
+      </span>
+      <div className="popover-acoes">
+        <button type="submit" className="botao primario">
+          Usar o caminho
+        </button>
+        <button type="button" className="botao" onClick={fechar}>
+          Cancelar
+        </button>
+      </div>
+    </form>
+  );
+}
+
 /* ---------- o balão do palpite de arte (#464) ---------- */
 
 /** O palpite de arte: o trecho que parece arte, com o sublinhar e o "não é arte" (que some com o palpite do trecho). */
@@ -792,6 +839,28 @@ export function EscritaNaFolha({
   const [menuDoTipo, setMenuDoTipo] = useState<{ pos: number; x: number; y: number } | null>(null);
   const [ficha, setFicha] = useState<{ tipo: FichaNoTexto['tipo']; texto: string; x: number; y: number } | null>(null);
   const [palpite, setPalpite] = useState<{ pos: number; texto: string; x: number; y: number } | null>(null);
+  const [caminhoPedido, setCaminhoPedido] = useState<{ pos: number; nome: string; x: number; y: number } | null>(null);
+  const usarOCaminho = (caminho: string) => {
+    const p = caminhoPedido;
+    setCaminhoPedido(null);
+    if (!p || editor.state.doc.textBetween(p.pos, p.pos + p.nome.length) !== p.nome) return;
+    editor.view.dispatch(editor.state.tr.insertText(caminho, p.pos, p.pos + p.nome.length));
+    editor.view.focus();
+  };
+
+  // a imagem do roteiro (#460): o clique amplia, na tela cheia, com as outras imagens do texto nas setas
+  const [imagemAberta, setImagemAberta] = useState<string | null>(null);
+  useEffect(() => {
+    const dom = editor.view.dom;
+    const clique = (e: MouseEvent) => {
+      const img = (e.target as HTMLElement | null)?.closest<HTMLImageElement>('img.imagem-roteiro');
+      if (!img || e.button !== 0 || e.shiftKey || e.altKey || e.metaKey || e.ctrlKey) return;
+      setImagemAberta(String([...dom.querySelectorAll('img.imagem-roteiro')].indexOf(img)));
+    };
+    dom.addEventListener('click', clique);
+    return () => dom.removeEventListener('click', clique);
+  }, [editor]);
+  const imagensDoTexto = imagemAberta === null ? [] : [...editor.view.dom.querySelectorAll<HTMLImageElement>('img.imagem-roteiro')].map((img, i) => ({ id: String(i), nome: `Referência ${i + 1}`, caminho: img.src }));
 
   ponte.current = {
     teclaNoMenu: (e) => {
@@ -809,6 +878,12 @@ export function EscritaNaFolha({
         return true;
       }
       return false;
+    },
+    pedirCaminho: ({ pos, nome, el }) => {
+      const r = el.getBoundingClientRect();
+      const p = naFolha(corpo(), r.left, r.bottom);
+      setFicha(null);
+      setCaminhoPedido({ pos, nome, x: Math.max(0, p.x - 6), y: p.y + 8 });
     },
     abrirFicha: ({ tipo, texto, el }) => {
       const r = el.getBoundingClientRect();
@@ -834,10 +909,11 @@ export function EscritaNaFolha({
 
   // Esc e o clique fora fecham os balões (o clique no texto decide sozinho, pelo aoClicar)
   useEffect(() => {
-    if (!ficha && !arteAberta && !menuDoTipo && !palpite) return;
+    if (!ficha && !arteAberta && !menuDoTipo && !palpite && !caminhoPedido) return;
     const tecla = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       setFicha(null);
+      setCaminhoPedido(null);
       setPalpite(null);
       abrirArte(null);
     };
@@ -846,6 +922,7 @@ export function EscritaNaFolha({
       if (alvo.closest('.popover, .menu, .tipo-na-margem, .ficha-do-texto, .artes-da-escrita')) return;
       setMenuDoTipo(null);
       setFicha(null);
+      setCaminhoPedido(null);
       if (!alvo.closest('.texto-escrita')) {
         abrirArte(null);
         setPalpite(null);
@@ -857,7 +934,7 @@ export function EscritaNaFolha({
       window.removeEventListener('keydown', tecla);
       window.removeEventListener('pointerdown', fora, true);
     };
-  }, [ficha, arteAberta, menuDoTipo, palpite, abrirArte]);
+  }, [ficha, arteAberta, menuDoTipo, palpite, caminhoPedido, abrirArte]);
 
   const marca = useMemo(() => (arteAberta ? (listarMarcas(editor.state.doc, 'arte').find((m) => m.id === arteAberta) ?? null) : null), [editor, arteAberta, editor.state.doc]); // eslint-disable-line react-hooks/exhaustive-deps
   const posDaMarca = (() => {
@@ -906,6 +983,8 @@ export function EscritaNaFolha({
       {escolha && <MenuDoComentario x={escolha.x} y={escolha.y} acima={escolha.acima} escolher={escolherNoComentario} />}
       {menuAberto && barra && posDaBarra && <MenuDaBarra q={barra.q} lista={lista} ativo={Math.min(ativo, lista.length - 1)} x={posDaBarra.x} y={posDaBarra.y} acima={posDaBarra.acima} alturaMaxima={posDaBarra.alturaMaxima} escolher={escolherComando} apontar={setAtivo} />}
       {ficha && <BalaoDaFicha key={ficha.texto} ficha={ficha} x={ficha.x} y={ficha.y} />}
+      {caminhoPedido && <BalaoDoCaminho key={caminhoPedido.pos} nome={caminhoPedido.nome} x={caminhoPedido.x} y={caminhoPedido.y} usar={usarOCaminho} fechar={() => (setCaminhoPedido(null), editor.view.focus())} />}
+      {imagemAberta !== null && imagensDoTexto.length > 0 && <ImagemEmTelaCheia imagens={imagensDoTexto} aberta={imagemAberta} fechar={() => setImagemAberta(null)} />}
       {palpite && (
         <BalaoDoPalpite
           key={palpite.pos}

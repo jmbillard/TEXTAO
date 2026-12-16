@@ -35,7 +35,7 @@ const LINHAS: Record<Tela, { titulo: string; linhas: Linha[] }> = {
     titulo: 'Revisão',
     linhas: [
       [atalho('Mod-u'), 'Marca o trecho como arte'],
-      ['Shift+clique', 'Seleciona várias artes na lista'],
+      [atalho('Shift-clique'), 'Seleciona várias artes na lista'],
       ['1 2 3', 'Leva a arte (ou as selecionadas) à BAIXA, MÉDIA ou ALTA'],
       ['E', 'Marca a arte (ou as selecionadas) como já existe ou devolve à lista'],
       ...ETIQUETAS.map((e): Linha => [atalho(e.atalho), e.nome]),
@@ -51,10 +51,10 @@ const LINHAS: Record<Tela, { titulo: string; linhas: Linha[] }> = {
     linhas: [
       ['/', 'Comandos: /locucao, /arte, /sonora, /edicao, /trilha, /locutor, /producao, /locacao, /comentario (recado para a edição, a produção ou a arte, ou comentário sobre o texto), /timecode, /arquivo, /texto'],
       ['Tab', 'Confirma o tipo adivinhado (o "?"); de novo, troca pelo próximo'],
-      ['Shift+Tab', 'Troca pelo tipo anterior'],
+      [atalho('Shift-Tab'), 'Troca pelo tipo anterior'],
       [atalho('Mod-u'), 'Arte: o selecionado (no meio da frase) ou, sem seleção, o trecho todo'],
       ['Enter', 'Trecho novo (nas colunas, desce a linha dentro da célula)'],
-      [atalho('Mod-Shift-Enter'), 'Nas colunas: nova divisão aqui (o vídeo e o áudio começam juntos); o Alt+clique no vão faz o mesmo'],
+      [atalho('Mod-Shift-Enter'), `Nas colunas: nova divisão aqui (o vídeo e o áudio começam juntos); o ${atalho('Alt-clique')} no vão faz o mesmo`],
       ['↑ ↓ Enter', 'Escolhe no menu do / e no do tipo'],
       [ATALHO_DE_COMENTAR, 'Comenta o trecho selecionado (#192); no balão, Enter envia e @ chama alguém'],
       ['Esc', 'Fecha os menus e os balões; sem menu aberto, solta o texto: o Tab seguinte sai da folha'],

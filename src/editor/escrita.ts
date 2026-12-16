@@ -1,11 +1,12 @@
 import { Extension, type Editor } from '@tiptap/core';
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
-import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { ySyncPluginKey } from 'y-prosemirror';
 import { listarMarcas, marcaEm, marcarArte } from './extensoes';
 import { barraNoTexto, ehTipoDoTrecho, emPalpite, fichasDoTexto, nomeDoArquivo, palpiteDoTipo, palpitesDeArte, type PalpiteDeArte, tipoVizinho, type ComandoDaBarra, type FichaNoTexto, type TipoDoTrecho } from '../modelo/trecho';
 import { novoId } from '../modelo/tipos';
+import { arquivosDosTextos, caminhoNaTela } from '../modelo/materialDoRoteiro';
 
 /* Escrever na folha (#190, spec #186): o teclado e o texto do editor de escrita. É o mesmo documento da revisão (o
    schema de `extensoesDoRoteiro`); esta extensão só entra na folha de escrita (`TelaDeEscrita`) e faz:
@@ -34,6 +35,8 @@ export interface PonteDaEscrita {
   aceitarSugestao?: () => boolean;
   /** o clique numa ficha (o cursor não entra nela: abre o balão com o caminho inteiro e o copiar) */
   abrirFicha?: (f: { tipo: FichaNoTexto['tipo']; texto: string; el: HTMLElement }) => void;
+  /** o "falta a pasta" depois do nome do arquivo: o campo para colar o caminho (`pos` é onde o nome começa) */
+  pedirCaminho?: (p: { pos: number; nome: string; el: HTMLElement }) => void;
   /** um clique no texto, com o cursor já no lugar (abre o balão da arte, como na revisão) */
   aoClicar?: (pos: number) => void;
   /** o Ctrl+Enter, que abre o Enviar (#194); sem ele, o Ctrl+Enter é a quebra de linha do editor. true: abriu */
@@ -330,21 +333,26 @@ function quebrasDoCaminho(caminho: string, inicio: number): Decoration[] {
   return quebras;
 }
 
-/** As fichas do texto como decoração, menos a que o cursor (ou a seleção) toca: ela ainda está sendo digitada. E o
+/** As fichas do texto como decoração. A que já era ficha e o cursor (ou a seleção) toca guarda a cara de ficha, com o
+    contorno de "em edição" (`ficha-em-edicao`): o texto não troca de fonte nem pula ao clicar. A que está sendo
+    digitada só vira ficha quando o cursor sai dela. O arquivo mostra o caminho inteiro, com a pasta mais clara. E o
     tracejado do palpite de arte (#464). */
-function decorarFichas(state: EditorState): DecorationSet {
+function decorarFichas(state: EditorState, pedirCaminho: PonteDaEscrita['pedirCaminho'] | null, antes: DecorationSet = DecorationSet.empty): DecorationSet {
   const decos: Decoration[] = [];
   const { from, to } = state.selection;
+  const textos: { pos: number; texto: string }[] = [];
   state.doc.descendants((no, pos) => {
     if (!no.isTextblock) return true;
-    for (const f of fichasDoTexto(textoDoNo(no))) {
+    const texto = textoDoNo(no);
+    if (no.type.name === 'paragraph') textos.push({ pos, texto });
+    for (const f of fichasDoTexto(texto)) {
       const a = pos + 1 + f.ini;
       const b = pos + 1 + f.fim;
       if (f.tipo === 'arquivo') decos.push(...quebrasDoCaminho(f.texto, a));
-      if (from <= b && to >= a) continue;
-      const attrs = { class: `ficha-do-texto ficha-do-texto-${f.tipo}`, 'data-ficha': f.completo ?? f.texto, 'data-tipo-ficha': f.tipo };
-      decos.push(Decoration.inline(a, b, attrs));
-      // no arquivo, a ficha mostra o nome; as pastas ficam guardadas no texto (e aparecem no balão e ao editar)
+      const emEdicao = from <= b && to >= a;
+      if (emEdicao && !antes.find(a, b, (spec) => spec.ficha === true).length) continue;
+      const attrs = { class: `ficha-do-texto ficha-do-texto-${f.tipo}${emEdicao ? ' ficha-em-edicao' : ''}`, 'data-ficha': f.completo ?? f.texto, 'data-tipo-ficha': f.tipo };
+      decos.push(Decoration.inline(a, b, attrs, { ficha: true }));
       if (f.tipo === 'arquivo') {
         const nome = nomeDoArquivo(f.texto);
         const ini = f.texto.lastIndexOf(nome);
@@ -356,8 +364,152 @@ function decorarFichas(state: EditorState): DecorationSet {
     for (const p of palpitesDoNo(no)) decos.push(Decoration.inline(pos + 1 + p.ini, pos + 1 + p.fim, { class: 'palpite-de-arte', 'data-dica': DICA_DO_PALPITE, 'aria-description': DICA_DO_PALPITE }));
     return false;
   });
+  if (pedirCaminho !== null) decos.push(...pastasPropostas(textos, pedirCaminho));
   return DecorationSet.create(state.doc, decos);
 }
+
+/* ---------- o caminho que se confirma no lugar (#460) ----------
+   O arquivo escrito sem a pasta ganha a pasta tirada do roteiro (a regra do Material, `arquivosDosTextos`): ela vem antes
+   do nome, apagada, e o pedido vem depois dele, em palavras ("confirmar a pasta"; sem pasta nenhuma para propor, "falta a
+   pasta"). O clique na pasta põe o caminho inteiro no texto, com o cursor no ponto do clique: o Enter confirma, o Esc
+   volta ao que estava escrito. O clique numa ficha de arquivo também põe o cursor nela, para editar o caminho ali. */
+
+/** O caminho que está sendo editado no lugar: onde ele está e o texto de antes do clique (o Esc volta a ele). */
+type EdicaoDoCaminho = { de: number; ate: number; original: string } | null;
+const chaveDaEdicao = new PluginKey<EdicaoDoCaminho>('edicaoDoCaminho');
+
+/** O pedido depois do nome: o botão de texto, fora do texto do roteiro. */
+function pedidoDoCaminho(rotulo: string, titulo: string, agir: (view: EditorView, fim: number, botao: HTMLElement) => void) {
+  return (view: EditorView, getPos: () => number | undefined) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'confirmar-caminho';
+    b.contentEditable = 'false';
+    b.textContent = rotulo;
+    b.title = titulo;
+    b.addEventListener('mousedown', (e) => e.preventDefault());
+    b.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const fim = getPos();
+      if (fim !== undefined) agir(view, fim, b);
+    });
+    return b;
+  };
+}
+
+function pastasPropostas(textos: readonly { pos: number; texto: string }[], pedirCaminho: PonteDaEscrita['pedirCaminho']): Decoration[] {
+  const decos: Decoration[] = [];
+  for (const a of arquivosDosTextos(textos.map((t) => t.texto))) {
+    if (a.caminho !== a.nome && !a.aConfirmar) continue;
+    const { nome } = a;
+    const pos = textos[a.trecho].pos + 1 + a.ini;
+    const fim = pos + nome.length;
+    if (a.semPasta) {
+      const pedir = pedidoDoCaminho('falta a pasta', `Colar o caminho de ${nome}`, (_view, depois, botao) => pedirCaminho?.({ pos: depois - nome.length, nome, el: botao }));
+      decos.push(Decoration.widget(fim, pedir, { side: 1, key: `sem-pasta:${pos}:${nome}`, ignoreSelection: true, stopEvent: () => true }));
+      continue;
+    }
+    const proposto = a.caminho;
+    const prefixo = proposto.slice(0, proposto.length - nome.length);
+    const pasta = (view: EditorView, getPos: () => number | undefined) => {
+      const s = document.createElement('span');
+      s.className = 'ficha-do-texto ficha-do-texto-arquivo ficha-do-texto-pasta caminho-proposto';
+      s.contentEditable = 'false';
+      s.title = 'Pasta tirada do roteiro. Clique para editar o caminho';
+      // a linha quebra depois de cada barra (o <wbr>) e só no aperto no meio do nome
+      prefixo.split(/(?<=[\\/])/).forEach((parte, i) => (i && s.append(document.createElement('wbr')), s.append(parte)));
+      s.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        const p = getPos();
+        if (p === undefined || view.state.doc.textBetween(p, p + nome.length) !== nome) return;
+        // o ponto do clique dentro da pasta é o mesmo ponto no caminho escrito
+        const r = document.caretRangeFromPoint?.(e.clientX, e.clientY);
+        let k = e.clientX < s.getBoundingClientRect().left + s.getBoundingClientRect().width / 2 ? 0 : prefixo.length;
+        if (r && r.startContainer.nodeType === 3 && s.contains(r.startContainer)) {
+          let antes = 0;
+          for (const n of s.childNodes) {
+            if (n === r.startContainer) break;
+            antes += n.textContent?.length ?? 0;
+          }
+          k = Math.min(prefixo.length, antes + r.startOffset);
+        }
+        const tr = view.state.tr.insertText(proposto, p, p + nome.length);
+        tr.setSelection(TextSelection.create(tr.doc, p + k)).setMeta(chaveDaEdicao, { de: p, ate: p + proposto.length, original: nome });
+        view.dispatch(tr);
+        view.focus();
+      });
+      return s;
+    };
+    decos.push(Decoration.widget(pos, pasta, { side: -1, key: `caminho:${pos}:${proposto}`, ignoreSelection: true, stopEvent: () => true }));
+    const confirmar = pedidoDoCaminho('confirmar a pasta', `Usar o caminho ${proposto}`, (view, depois) => {
+      const p = depois - nome.length;
+      if (view.state.doc.textBetween(p, depois) === nome) view.dispatch(view.state.tr.insertText(proposto, p, depois));
+    });
+    decos.push(Decoration.widget(fim, confirmar, { side: 1, key: `confirmar:${pos}:${proposto}`, ignoreSelection: true, stopEvent: () => true }));
+  }
+  return decos;
+}
+
+/** O cursor pula a marca invisível do fim do arquivo, quando há uma. */
+function depoisDaFicha(doc: PMNode, ate: number) {
+  const prox = ate < doc.content.size ? doc.textBetween(ate, Math.min(doc.content.size, ate + 1)) : '';
+  return /[\u2060-\u2064]/.test(prox) ? ate + 1 : ate;
+}
+
+/** O Enter e o Esc do caminho editado no lugar; true: a tecla foi dele. */
+function teclaNoCaminho(view: EditorView, e: KeyboardEvent): boolean {
+  const ed = chaveDaEdicao.getState(view.state);
+  if (!ed || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return false;
+  if (e.key === 'Escape') {
+    const tr = view.state.tr.insertText(ed.original, ed.de, ed.ate);
+    tr.setSelection(TextSelection.create(tr.doc, depoisDaFicha(tr.doc, ed.de + ed.original.length))).setMeta(chaveDaEdicao, null);
+    view.dispatch(tr);
+    e.preventDefault();
+    return true;
+  }
+  if (e.key !== 'Enter') return false;
+  // o caminho como ficou, sem espaço em volta da barra
+  const agora = view.state.doc.textBetween(ed.de, ed.ate);
+  const tr = view.state.tr;
+  if (caminhoNaTela(agora) !== agora) tr.insertText(caminhoNaTela(agora), ed.de, ed.ate);
+  tr.setSelection(TextSelection.create(tr.doc, depoisDaFicha(tr.doc, tr.mapping.map(ed.ate, 1)))).setMeta(chaveDaEdicao, null);
+  view.dispatch(tr);
+  e.preventDefault();
+  return true;
+}
+
+const pluginDaEdicaoDoCaminho = new Plugin<EdicaoDoCaminho>({
+  key: chaveDaEdicao,
+  state: {
+    init: () => null,
+    apply(tr, v, _velho, novo) {
+      const meta = tr.getMeta(chaveDaEdicao) as EdicaoDoCaminho | undefined;
+      if (meta !== undefined) return meta;
+      let ed = v && tr.docChanged ? { ...v, de: tr.mapping.map(v.de, -1), ate: tr.mapping.map(v.ate, 1) } : v;
+      // o clique numa ficha de arquivo começa a edição dela
+      if (!ed && tr.selectionSet && tr.getMeta('pointer') && novo.selection.empty) {
+        const h = novo.selection.head;
+        const $h = novo.doc.resolve(h);
+        const ini = $h.start();
+        const f = fichasDoTexto(textoDoNo($h.parent)).find((x) => x.tipo === 'arquivo' && ini + x.ini <= h && h <= ini + x.fim);
+        if (f) ed = { de: ini + f.ini, ate: ini + f.fim, original: f.texto };
+      }
+      // fora do caminho (as marcas invisíveis das pontas contam como dentro), a edição acaba como está
+      if (ed && (novo.selection.from < ed.de - 1 || novo.selection.to > ed.ate + 1)) return null;
+      return ed;
+    },
+  },
+  props: {
+    handleDOMEvents: {
+      blur(view) {
+        if (chaveDaEdicao.getState(view.state)) view.dispatch(view.state.tr.setMeta(chaveDaEdicao, null).setMeta('addToHistory', false));
+        return false;
+      },
+    },
+  },
+});
 
 const DICA_DO_PALPITE = 'Parece arte: clique ou Tab para sublinhar';
 
@@ -389,7 +541,10 @@ export const Escrita = Extension.create<{ ponte: () => PonteDaEscrita; programa:
   addProseMirrorPlugins() {
     const { editor } = this;
     const { ponte, programa } = this.options;
+    /** a pasta proposta e o "falta a pasta" são de quem escreve (a edição e o aprovador só leem) */
+    const caminhosNoLugar = () => (editor.isEditable ? (p: { pos: number; nome: string; el: HTMLElement }) => ponte().pedirCaminho?.(p) : null);
     return [
+      pluginDaEdicaoDoCaminho,
       new Plugin({
         key: new PluginKey('palpiteDaEscrita'),
         appendTransaction(trs, _antes, state) {
@@ -401,8 +556,19 @@ export const Escrita = Extension.create<{ ponte: () => PonteDaEscrita; programa:
       new Plugin<DecorationSet>({
         key: chaveDasFichas,
         state: {
-          init: (_, state) => decorarFichas(state),
-          apply: (tr, antigo, _velho, novo) => (tr.docChanged || tr.selectionSet ? decorarFichas(novo) : antigo),
+          init: (_, state) => decorarFichas(state, caminhosNoLugar()),
+          apply: (tr, antigo, _velho, novo) => (tr.docChanged || tr.selectionSet || tr.getMeta(chaveDasFichas) ? decorarFichas(novo, caminhosNoLugar(), antigo.map(tr.mapping, tr.doc)) : antigo),
+        },
+        // os pedidos do caminho só valem com o texto editável: quando a folha passa a aceitar escrita (ou deixa), refaz
+        view: (v) => {
+          let editavel = v.editable;
+          return {
+            update: (view) => {
+              if (view.editable === editavel) return;
+              editavel = view.editable;
+              queueMicrotask(() => !view.isDestroyed && view.dispatch(view.state.tr.setMeta(chaveDasFichas, true).setMeta('addToHistory', false)));
+            },
+          };
         },
         props: {
           decorations: (state) => chaveDasFichas.getState(state),
@@ -416,6 +582,7 @@ export const Escrita = Extension.create<{ ponte: () => PonteDaEscrita; programa:
                seguinte vão para fora dele, como em qualquer campo, sem a escrita nem as colunas os pegarem. Qualquer
                outra tecla (ou o clique) prende de novo. Um menu aberto trata o Esc antes (e o deixa marcado). */
             keydown: (view, e) => {
+              if (teclaNoCaminho(view, e)) return true;
               const solto = view.dom.classList.contains('texto-solto');
               if (e.key === 'Escape' && !e.defaultPrevented) {
                 view.dom.classList.add('texto-solto');
@@ -432,10 +599,11 @@ export const Escrita = Extension.create<{ ponte: () => PonteDaEscrita; programa:
             },
             mousedown: (_view, e) => {
               (_view.dom as HTMLElement).classList.remove('texto-solto');
-              const el = (e.target as HTMLElement | null)?.closest<HTMLElement>('.ficha-do-texto');
+              // a ficha em edição e, para quem escreve, o arquivo (o caminho se edita no lugar) recebem o cursor; nas
+              // outras, o clique abre o balão (o timecode, para copiar)
+              const el = (e.target as HTMLElement | null)?.closest<HTMLElement>(_view.editable ? '.ficha-do-texto:not(.ficha-em-edicao):not(.ficha-do-texto-arquivo)' : '.ficha-do-texto');
               const abrir = ponte().abrirFicha;
               if (!el || !abrir || e.button !== 0) return false;
-              // o cursor não entra na ficha (ela abriria para editar): o clique abre o balão
               e.preventDefault();
               abrir({ tipo: el.dataset.tipoFicha as FichaNoTexto['tipo'], texto: el.dataset.ficha ?? '', el });
               return true;

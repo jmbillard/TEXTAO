@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { crc32, deflateSync } from 'node:zlib';
 import JSZip from 'jszip';
 import { exportar } from '../src/modelo/exportar';
 import { gerarDocx } from '../src/ui/exportarDocx';
@@ -162,5 +163,43 @@ describe('o .docx da Folha, em colunas', () => {
       ['', 'SÓ A LOCUÇÃO.'],
       ['E A ARTE', ''],
     ]);
+  });
+});
+
+/** Um PNG de mentira, de uma cor só, no tamanho pedido (como a folha guarda: data:image/png;base64). */
+function pngDe(w: number, h: number): string {
+  const pedaco = (tipo: string, dados: Buffer) => {
+    const t = Buffer.concat([Buffer.from(tipo), dados]);
+    const n = Buffer.alloc(4);
+    n.writeUInt32BE(dados.length);
+    const c = Buffer.alloc(4);
+    c.writeUInt32BE(crc32(t));
+    return Buffer.concat([n, t, c]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr.set([8, 2, 0, 0, 0], 8);
+  const linhas = Buffer.concat(Array.from({ length: h }, () => Buffer.concat([Buffer.from([0]), Buffer.alloc(w * 3, 0x80)])));
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), pedaco('IHDR', ihdr), pedaco('IDAT', deflateSync(linhas)), pedaco('IEND', Buffer.alloc(0))]);
+  return `data:image/png;base64,${png.toString('base64')}`;
+}
+
+describe('o .docx da Folha leva a imagem do roteiro (#460)', () => {
+  it('a imagem vai no lugar dela, com até 7 cm de largura e a proporção de origem', async () => {
+    const comImagem: Roteiro = { ...roteiro, doc: { type: 'doc', content: [p('edicao', t('A referência: '), { type: 'imagem', attrs: { src: pngDe(800, 400) } }, t(' no fim.'))] } };
+    const zip = await JSZip.loadAsync(await (await gerarDocx(exportar(comImagem, new Date('2026-11-20T12:00:00Z')), { folha: 'texto' })).arrayBuffer());
+    expect(Object.keys(zip.files).filter((n) => n.startsWith('word/media/'))).toHaveLength(1);
+    const xml = await zip.file('word/document.xml')!.async('string');
+    // 7 cm são 265 px de tela; em EMU (9525 por px), 265 × 133
+    expect(xml).toMatch(/<wp:extent cx="2524125" cy="1266825"\/>/);
+    expect(xml.indexOf('A referência')).toBeLessThan(xml.indexOf('<wp:extent'));
+    expect(xml.indexOf('<wp:extent')).toBeLessThan(xml.indexOf('no fim.'));
+  });
+
+  it('a imagem pequena fica no tamanho dela', async () => {
+    const pequena: Roteiro = { ...roteiro, doc: { type: 'doc', content: [p('edicao', { type: 'imagem', attrs: { src: pngDe(40, 20) } })] } };
+    const zip = await JSZip.loadAsync(await (await gerarDocx(exportar(pequena, new Date('2026-11-20T12:00:00Z')), { folha: 'texto' })).arrayBuffer());
+    expect(await zip.file('word/document.xml')!.async('string')).toMatch(/<wp:extent cx="381000" cy="190500"\/>/);
   });
 });

@@ -97,6 +97,9 @@ button.convite-da-folha-saida { color: var(--tinta); }
 /* deitado, o seletor volta para a linha do estado */
 @media (max-width: 1000px) and (max-height: 500px) and (orientation: landscape) {
   .folha-escrita-topo { flex-direction: row; align-items: center; }
+  /* #460: o celular deitado, nas colunas, com as margens do protótipo: a da esquerda (a dos tipos) maior, a da direita
+     curta (o vídeo e o áudio meio a meio: `pontosDaFolha.css`) */
+  .folha-escrita:has(.texto-escrita[data-visao='colunas']):not(.modo-folha) { padding-left: 76px; padding-right: 24px; }
 }
 
 /* #460: o autocompletar da claquete, embaixo do título (a lista do MenuLigar), por cima da página; sem lugar embaixo,
@@ -230,9 +233,40 @@ button.convite-da-folha-saida { color: var(--tinta); }
 .texto-escrita .ficha-do-texto-corte { background-color: color-mix(in srgb, var(--edicao) 12%, transparent); color: var(--edicao); }
 .texto-escrita .ficha-do-texto-corte::before { -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9a3 3 0 1 0 0-6a3 3 0 1 0 0 6 M6 21a3 3 0 1 0 0-6a3 3 0 1 0 0 6 M8.1 7.9L20 20 M8.1 16.1L20 4'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9a3 3 0 1 0 0-6a3 3 0 1 0 0 6 M6 21a3 3 0 1 0 0-6a3 3 0 1 0 0 6 M8.1 7.9L20 20 M8.1 16.1L20 4'/%3E%3C/svg%3E") center / contain no-repeat; }
 .texto-escrita .ficha-do-texto:hover { background-color: color-mix(in srgb, var(--c, var(--tinta)) 16%, var(--neutro)); }
-.texto-escrita .ficha-do-texto-pasta { display: none; }
+/* o caminho inteiro numa pílula só: a pasta mais clara e o nome. O `<wbr>` depois de cada barra parte a pílula em
+   pedaços; só o primeiro leva o ícone e o canto da esquerda, e só o último, o da direita (#460) */
+.texto-escrita .ficha-do-texto-pasta { margin-right: 0; padding-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; color: var(--tinta3); }
+.texto-escrita :is(.ficha-do-texto-pasta + .ProseMirror-widget + .ficha-do-texto-arquivo, .caminho-proposto + .ficha-do-texto-arquivo) { margin-left: 0; padding-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.texto-escrita :is(.ficha-do-texto-pasta + .ProseMirror-widget + .ficha-do-texto-arquivo, .caminho-proposto + .ficha-do-texto-arquivo)::before { display: none; }
 /* o caminho quebra depois da barra (o `<wbr>` da decoração) e só no aperto, dentro do nome; nunca vaza da caixa */
-.texto-escrita .ficha-do-texto-arquivo { overflow-wrap: break-word; }
+.texto-escrita .ficha-do-texto-arquivo { overflow-wrap: anywhere; }
+.texto-escrita .ficha-do-texto-arquivo::before { top: calc(1px + 0.5em); }
+/* a ficha que o cursor toca guarda a fonte, o corpo e o recuo da ficha parada: só ganha o contorno de "em edição" */
+.texto-escrita .ficha-do-texto.ficha-em-edicao { cursor: text; animation: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 40%, transparent); }
+/* a pasta proposta (tirada do roteiro) antes do nome, apagada; o clique põe o caminho no texto. O pedido vem depois do
+   nome, em palavras ("confirmar a pasta", "falta a pasta") */
+.texto-escrita .caminho-proposto { cursor: text; opacity: 0.72; transition: opacity var(--rapido) var(--suave); }
+.texto-escrita .caminho-proposto:hover { opacity: 1; }
+.texto-escrita .confirmar-caminho { all: unset; margin: 0 2px 0 8px; padding: 0 2px; border-radius: 4px; font: 600 12px/1.4 var(--sans); letter-spacing: 0; text-transform: none; color: var(--ultra-tinta); cursor: pointer; white-space: nowrap; vertical-align: 0.06em; }
+.texto-escrita .confirmar-caminho:hover { text-decoration: underline; text-underline-offset: 2px; }
+.texto-escrita .confirmar-caminho:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; text-decoration: underline; }
+.balao-do-caminho label { display: grid; gap: 6px; }
+.balao-do-caminho .campo { font: 500 13px var(--mono); }
+
+/* o cursor de 2 px (editor/cursorDoTexto.ts): o nativo some só enquanto o traço está à vista; o título e os campos
+   ficam com o nativo, na cor forte */
+html.com-cursor-do-texto .texto-escrita[contenteditable='true'] { caret-color: transparent; }
+.cursor-do-texto { position: absolute; left: 0; top: 0; width: 2px; border-radius: 1px; pointer-events: none; z-index: 30; }
+.cursor-do-texto.piscando { animation: cursor-do-texto-pisca 1.06s steps(1, end) 0.5s infinite; }
+@keyframes cursor-do-texto-pisca { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cursor-do-texto.piscando { animation: none; } }
+.folha-escrita-titulo { caret-color: var(--tinta); }
+
+/* a imagem do roteiro (a referência), na folha de escrita: a miniatura dentro da coluna; o clique amplia, e arrastar a
+   muda de lugar */
+.folha-escrita .texto-escrita img.imagem-roteiro { display: inline-block; max-width: min(100%, 200px); max-height: 150px; width: auto; height: auto; object-fit: contain; margin: 4px 6px 4px 0; border-radius: 4px; vertical-align: top; box-shadow: 0 0 0 1px var(--regua); cursor: zoom-in; background: var(--papel); }
+.folha-escrita .texto-escrita img.imagem-roteiro.ProseMirror-selectednode { box-shadow: 0 0 0 2px var(--ultra); }
+.folha-escrita .texto-escrita img.imagem-roteiro:active { cursor: grabbing; }
 @keyframes surgir-ficha-escrita { from { background-color: transparent; } }
 
 /* os menus da escrita: o do tipo e o "Recado para…" (o .menu de sempre, com a cabeça e o selo na cor do tipo) */
@@ -280,6 +314,13 @@ button.convite-da-folha-saida { color: var(--tinta); }
 .artes-da-escrita-vazio { margin: 4px 2px 6px; line-height: 1.5; }
 
 /* o rodapé: o relógio e o tempo num número só, as artes e, na ponta, o "?" dos atalhos */
+/* o rodapé com folga (#460): 34 px acima da área segura de baixo, o texto no meio da faixa e longe do recorte da tela,
+   24 px dos lados mais a área segura (no celular deitado, a do entalhe) */
+footer.rodape-da-escrita {
+  box-sizing: border-box; min-height: calc(34px + env(safe-area-inset-bottom, 0px)); height: auto;
+  padding: 8px calc(24px + env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) calc(24px + env(safe-area-inset-left, 0px));
+}
+@media (max-width: 700px) { footer.rodape-da-escrita { flex-wrap: wrap; row-gap: 2px; } }
 .rodape-da-escrita .tempo { align-items: center; gap: 6px; }
 .rodape-da-escrita .tempo > svg { color: var(--tinta3); }
 .rodape-da-escrita .tempo-em-numero { padding: 0; border: 0; font: 400 12.5px var(--sans); color: var(--tinta2); }
@@ -431,6 +472,8 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
 .folha-escrita.modo-folha .texto-escrita .ficha-do-texto { padding: 0; margin: 0; font: inherit; color: inherit; background: none; animation: none; }
 .folha-escrita.modo-folha .texto-escrita .ficha-do-texto::before { display: none; }
 .folha-escrita.modo-folha .texto-escrita .ficha-do-texto-pasta { display: inline; }
+/* a Folha é o documento: sem a pasta proposta e sem o pedido do caminho */
+.folha-escrita.modo-folha .texto-escrita :is(.caminho-proposto, .confirmar-caminho) { display: none; }
 /* o palpite de arte (#464) não vai para a folha: é só uma sugestão na escrita */
 .folha-escrita.modo-folha .texto-escrita .palpite-de-arte { text-decoration: none; background: none; cursor: auto; }
 /* o comentário (#192) vira um pontinho no fim do trecho; a coluna dos balões sai, e o balão aberto (no clique no
@@ -565,10 +608,17 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
   .folha-escrita .texto-escrita[data-visao='colunas'] > p::after { animation: none; }
 }
 @media (min-width: 601px) { .barra-do-polegar { display: none; } }
+/* #460: no toque deitado (sem a barra do polegar), os itens do "/" e do menu da folha também com 44 px */
+@media (pointer: coarse) { .menu-da-barra .menu-item, .menu-da-folha .menu-item { min-height: 44px; } }
 
 @media (max-width: 600px) {
-  /* a página guarda o lugar da barra no pé; o Enviar de cima desce para ela */
-  .pagina-escrita.com-polegar .escrita { padding-bottom: 150px; }
+  /* a barra do polegar e o rodapé num bloco só (#460), encostados e com o mesmo fundo opaco: a barra se apoia na altura
+     medida do rodapé (--altura-do-rodape). Com o teclado, o rodapé sai e a barra encosta no teclado. A folha ganha
+     embaixo o recuo do bloco inteiro, para o fim do texto não ficar atrás dele; o Enviar de cima desce para a barra */
+  .barra-do-polegar:not(.com-teclado) { bottom: var(--altura-do-rodape, calc(34px + env(safe-area-inset-bottom, 0px))); }
+  .barra-do-polegar { background: var(--mesa); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  body:has(.barra-do-polegar) footer.rodape-da-escrita { border-top: 0; background: var(--mesa); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .pagina-escrita.com-polegar .escrita { padding-bottom: calc(var(--altura-do-rodape, calc(34px + env(safe-area-inset-bottom, 0px))) + 56px + 24px); }
   .pagina-escrita.com-polegar .escrita-barra .escrita-enviar { display: none; }
   /* o menu do "/" abre para cima quando embaixo vem a barra, e cabe na parte da tela que o teclado deixa */
   .menu.menu-da-barra { max-height: min(380px, calc(var(--altura-visivel, 100vh) * 0.45)); }
@@ -577,7 +627,7 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
   .menu-da-folha .menu-atalho { display: none; }
   /* os alvos de toque de 44 px no topo da folha */
   .escrita-barra :is(.escrita-voltar, .escrita-comentar, .visibilidade, .escrita-visivel) { min-height: 44px; }
-  .escrita-barra .visibilidade { min-width: 44px; justify-content: center; }
+  .escrita-barra :is(.visibilidade, .escrita-visivel) { min-width: 44px; justify-content: center; }
   .escrita-comentar { min-width: 44px; justify-content: center; }
   .escrita-ver .segmento button { height: 44px; min-width: 44px; }
   .escrita-ver .escrita-ver-seletor button { min-height: 44px; }

@@ -3,7 +3,7 @@
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com a Marina redatora num Teable
 // falso. Ela cola um roteiro inventado na folha vazia: os TCs com a descrição viram edição, o TC com quem fala vira
 // sonora, a caixa alta vira locução, todos com "?" na margem. A linha dos palpites abre a vaga dela embaixo da barra
-// ("N trechos com o tipo em palpite"), o "Ver um por um" leva o cursor ao primeiro, e o "Confirmar todos" fecha a vaga e
+// ("N trechos com o tipo em palpite"), também ao abrir o roteiro, o "Ver um por um" leva sempre o cursor ao primeiro, e o "Confirmar todos" fecha a vaga e
 // confirma num passo só do desfazer. O Mandar para aprovar abre sempre o resumo: sem a claquete no título, "Falta para
 // mandar", com os palpites (os tipos e a duração do "FECHAR COM 30''") e o "Confirmar todos"; com ela, "Pronto para
 // mandar", e o Enter (no celular, o toque) manda.
@@ -105,12 +105,22 @@ async function rodada(navegador, s, { tema, sufixo, celular }) {
   await p.evaluate(() => scrollTo(0, 0));
   await capturar(p, `01-linha-dos-palpites-${sufixo}`);
 
-  // 2. "Ver um por um" leva o cursor ao trecho em palpite seguinte
+  // 2. "Ver um por um" leva sempre ao primeiro trecho em palpite, de onde estiver o cursor
+  const noPrimeiro = () => p.waitForFunction(() => document.querySelector('.tipo-na-margem.no-cursor') === document.querySelector('.tipo-na-margem'), null, { timeout: 3000 });
   await p.evaluate(() => scrollTo(0, 0));
   await linha.locator('.botao-texto', { hasText: 'Ver um por um' }).click();
-  await p.waitForFunction(() => document.querySelector('.tipo-na-margem.no-cursor')?.dataset.tipo === 'edicao', null, { timeout: 3000 });
+  await noPrimeiro();
+  await noFimDoTexto(p);
+  await p.evaluate(() => scrollTo(0, 0));
   await linha.locator('.botao-texto', { hasText: 'Ver um por um' }).click();
-  await p.waitForFunction(() => document.querySelector('.tipo-na-margem.no-cursor')?.dataset.tipo === 'locucao', null, { timeout: 3000 });
+  await noPrimeiro();
+
+  // 2b. a linha aparece sempre que há 2 palpites ou mais, também ao abrir o roteiro (sem colar nada)
+  await salvou(p);
+  await p.reload();
+  await p.waitForSelector('.folha-escrita:not(.chegando) .texto-escrita');
+  await linha.waitFor();
+  assert.match(await linha.innerText(), /6 trechos com o tipo em palpite/);
 
   // 3. o Mandar abre sempre o resumo: sem a claquete, "Falta para mandar", com os palpites e o "Confirmar todos"
   await noFimDoTexto(p);

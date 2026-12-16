@@ -31,12 +31,14 @@ const pastaDe = (a: { caminho: string; nome: string }) => semBarraNoFim(a.caminh
  * mesmo nome (ou o começo dele), a irmã (CAP_078 ao lado da CAP_077), a do "CAMINHO:" do roteiro ou a do arquivo com
  * pasta mais perto, acima dele. Sem nenhuma, fica sem pasta.
  */
-export function arquivosDoRoteiro(doc: NoJSON): ArquivoDoRoteiro[] {
+export const arquivosDoRoteiro = (doc: NoJSON): ArquivoDoRoteiro[] => arquivosDosTextos(trechosDoDoc(doc).map(textoDoTrecho));
+
+/** A mesma regra do `arquivosDoRoteiro`, sobre o texto de cada trecho, na ordem (o editor passa o texto dos nós). */
+export function arquivosDosTextos(textos: readonly string[]): ArquivoDoRoteiro[] {
   const lista: ArquivoDoRoteiro[] = [];
   let pastaDoMaterial = '';
   let esperandoCaminho = false;
-  trechosDoDoc(doc).forEach((p, trecho) => {
-    const texto = textoDoTrecho(p);
+  textos.forEach((texto, trecho) => {
     const limpo = texto.trim();
     if (esperandoCaminho && limpo) {
       pastaDoMaterial = caminhoNaTela(limpo);

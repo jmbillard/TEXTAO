@@ -1,4 +1,4 @@
-import { AlignmentType, BorderStyle, CommentRangeEnd, CommentRangeStart, CommentReference, Document, Packer, Paragraph, ShadingType, Table, TableCell, TableRow, TextRun, UnderlineType, WidthType } from 'docx';
+import { AlignmentType, ImageRun, BorderStyle, CommentRangeEnd, CommentRangeStart, CommentReference, Document, Packer, Paragraph, ShadingType, Table, TableCell, TableRow, TextRun, UnderlineType, WidthType } from 'docx';
 import JSZip from 'jszip';
 import type { Saida } from '../modelo/exportar';
 import { nomeEtiqueta, NOMES_COLUNAS, type NoJSON } from '../modelo/tipos';
@@ -53,11 +53,39 @@ const NA_FOLHA: Partial<Record<TipoDoTrecho, { caixaAlta?: boolean; negrito?: bo
 };
 const caixaAlta = (s: string) => s.toLocaleUpperCase('pt-BR');
 
+/** A largura máxima da imagem no .docx: 7 cm, em pontos de tela (96 por polegada). */
+const LARGURA_DA_IMAGEM = Math.round((7 / 2.54) * 96);
+
+/** O tamanho da imagem pelo cabeçalho: no PNG, o IHDR; no JPEG, o primeiro quadro (SOF). */
+function tamanhoDaImagem(tipo: 'png' | 'jpg', dados: Uint8Array): { w: number; h: number } | null {
+  const v = new DataView(dados.buffer);
+  if (tipo === 'png') return dados.length >= 24 ? { w: v.getUint32(16), h: v.getUint32(20) } : null;
+  for (let i = 2; i + 9 < dados.length; ) {
+    if (dados[i] !== 0xff) return null;
+    const marca = dados[i + 1];
+    if (marca >= 0xc0 && marca <= 0xcf && marca !== 0xc4 && marca !== 0xc8 && marca !== 0xcc) return { h: v.getUint16(i + 5), w: v.getUint16(i + 7) };
+    i += 2 + v.getUint16(i + 2);
+  }
+  return null;
+}
+
+/** A imagem do roteiro no .docx (o PNG ou o JPEG que a folha guarda), até 7 cm de largura, na proporção dela. */
+export function imagemDoDocx(src: string): ImageRun | null {
+  const m = /^data:image\/(png|jpeg|jpg);base64,(.+)$/.exec(src);
+  if (!m) return null;
+  const tipo = m[1] === 'png' ? 'png' : 'jpg';
+  const dados = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+  const t = tamanhoDaImagem(tipo, dados);
+  if (!t?.w || !t.h) return null;
+  const largura = Math.min(LARGURA_DA_IMAGEM, t.w);
+  return new ImageRun({ type: tipo, data: dados, transformation: { width: largura, height: Math.round((t.h * largura) / t.w) } });
+}
+
 function paragrafo(p: NoJSON, comentarios: Comentarios = { ids: new Map(), usados: new Set() }, folha = false): Paragraph {
   const cara = folha ? (NA_FOLHA[tipoDoTrecho(p).tipo] ?? {}) : {};
-  const filhos: (TextRun | CommentRangeStart | CommentRangeEnd)[] = [];
+  const filhos: (TextRun | ImageRun | CommentRangeStart | CommentRangeEnd)[] = [];
   let etqAnterior: unknown = null;
-  const nos = (p.content ?? []).filter((n) => n.type === 'hardBreak' || (n.type === 'text' && n.text));
+  const nos = (p.content ?? []).filter((n) => n.type === 'hardBreak' || n.type === 'imagem' || (n.type === 'text' && n.text));
   const idArte = (n?: NoJSON) => String(n?.marks?.find((m) => m.type === 'arte')?.attrs?.id ?? '');
   const abertos = new Set<string>();
   for (const [k, n] of nos.entries()) {
@@ -70,6 +98,11 @@ function paragrafo(p: NoJSON, comentarios: Comentarios = { ids: new Map(), usado
     }
     if (n.type === 'hardBreak') {
       filhos.push(new TextRun({ break: 1 }));
+      continue;
+    }
+    if (n.type === 'imagem') {
+      const imagem = imagemDoDocx(String(n.attrs?.src ?? ''));
+      if (imagem) filhos.push(imagem);
       continue;
     }
     if (n.type !== 'text' || !n.text) continue;
