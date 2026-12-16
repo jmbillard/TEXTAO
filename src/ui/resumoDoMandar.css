@@ -1,0 +1,23 @@
+/* O resumo do Mandar para aprovar (#460), dentro do `BalaoDeEscolha`. Fecha como abre: esmaece e desce um pouco. */
+.resumo-do-mandar { animation-duration: var(--rapido); }
+.resumo-do-mandar.fechando { animation: resumo-do-mandar-sai var(--rapido) var(--suave) forwards; pointer-events: none; }
+@keyframes resumo-do-mandar-sai { to { opacity: 0; transform: translateY(4px); } }
+.resumo-do-mandar-corpo { --vaga-gap: 12px; display: flex; flex-direction: column; gap: 12px; padding: 4px 6px 10px; }
+.resumo-do-mandar-vai { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--neutro); }
+.resumo-do-mandar-vai dt { font: 600 10px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
+.resumo-do-mandar-vai dd { margin: 2px 0 0; font: 600 13.5px/1.3 var(--sans); color: var(--tinta); overflow-wrap: anywhere; }
+.resumo-do-mandar-palpite { margin-left: 3px; font-style: normal; font-size: 12px; color: var(--tinta3); }
+.resumo-do-mandar-grupo h3 { margin: 0 0 4px; font: 600 10.5px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
+.resumo-do-mandar-grupo ul { margin: 0; padding: 0; list-style: none; }
+.resumo-do-mandar-linha { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 6px 8px; border-radius: 8px; font: 400 13.5px/1.35 var(--sans); color: var(--tinta); cursor: pointer; transition: background-color var(--rapido) var(--suave); }
+.resumo-do-mandar-linha > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.resumo-do-mandar-linha:hover { background: var(--neutro); }
+.resumo-do-mandar-linha:focus-visible { outline: 2px solid var(--ultra); outline-offset: -2px; }
+.resumo-do-mandar-linha > svg { flex: none; color: var(--tinta3); }
+.resumo-do-mandar-palpites { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.resumo-do-mandar-palpites h3 { flex-basis: 100%; }
+.resumo-do-mandar-palpites p { flex: 1 1 180px; margin: 0; font: 400 13.5px/1.35 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
+.resumo-do-mandar-nada { margin: 0; font: 400 13.5px/1.4 var(--sans); color: var(--tinta2); }
+.resumo-do-mandar-pe kbd { margin-left: 6px; font: 600 10.5px var(--mono); }
+@media (pointer: coarse) { .resumo-do-mandar-pe kbd { display: none; } }
+@media (prefers-reduced-motion: reduce) { .resumo-do-mandar, .resumo-do-mandar.fechando { animation: none; } }

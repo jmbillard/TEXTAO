@@ -78,5 +78,7 @@ import './ui/aprovacao.css';
 import './ui/escrita.css';
 import './ui/pontosDaFolha.css';
 import './ui/reguaDoTempo.css';
+import './ui/linhaDosPalpites.css';
+import './ui/resumoDoMandar.css';
 import './ui/vitrine/vitrine.css';
 import './ui/semRolagemLateral.css';

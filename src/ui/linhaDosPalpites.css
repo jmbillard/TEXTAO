@@ -1,0 +1,9 @@
+/* A linha dos palpites (#460): a tira de estado da página (a `escrita-so-lendo`) dentro da vaga dela. O respiro de baixo
+   fica na vaga, que fecha com ela: a folha desliza sem o salto do fim. */
+.linha-dos-palpites-vaga { padding-bottom: 14px; }
+.escrita-so-lendo.linha-dos-palpites { margin-bottom: 0; flex-wrap: wrap; gap: 6px 12px; animation: none; }
+.linha-dos-palpites-texto { flex: 0 1 auto; min-width: 0; max-width: calc(100% - 32px); overflow-wrap: anywhere; }
+.linha-dos-palpites-acoes { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 600px) {
+  .linha-dos-palpites-vaga { padding-bottom: 12px; }
+}

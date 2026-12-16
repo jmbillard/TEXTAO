@@ -493,6 +493,7 @@ async function escreverEMandar(navegador, url) {
   await p.waitForSelector('.escrita-mandar:not([disabled])');
   await capturar(p, '05-escrevendo-escuro');
   await p.click('.escrita-mandar');
+  await p.click('.resumo-do-mandar .resumo-do-mandar-mandar:not([disabled])');
   await p.waitForSelector('.escrita-aprovacao[data-aprovacao="em-aprovacao"]', { timeout: 10000 });
   // #588: na folha, o clique em Roteiros, no topo, leva à lista e muda o endereço
   await p.click('.barra-topo a.topo-roteiros');
@@ -534,13 +535,17 @@ async function digitarDepoisDoTour(p, onde, frase) {
   assert.ok((await p.locator('.texto-escrita').innerText()).includes(frase), `${onde}: o que se digita depois do tour entra no texto`);
 }
 
-/** Mandar sem título e sem praça: o aviso diz o que falta, some, e os dois continuam marcados na folha. */
+/** Mandar sem título e sem praça: o resumo (#460) diz o que falta; a linha do título leva a ele, e os dois continuam
+    marcados na folha. */
 async function mandarSemTituloNemPraca(p, onde, mandar) {
   await p.waitForSelector('.escrita-salvo[data-salvamento="salvo"]', { timeout: 10000 });
   await p.locator(`${mandar}:not([disabled])`).click();
-  const aviso = p.locator('.avisos .aviso', { hasText: 'Faltam o título e a praça' });
-  await aviso.waitFor({ timeout: 5000 });
-  await aviso.waitFor({ state: 'detached', timeout: 15000 });
+  const resumo = p.locator('.resumo-do-mandar');
+  await resumo.waitFor({ timeout: 5000 });
+  assert.match(await resumo.locator('.cfg-escolher-titulo').innerText(), /Falta para mandar\s*2 coisas/, `${onde}: o resumo diz o que falta`);
+  await resumo.locator('[data-linha="titulo"]').click();
+  await resumo.waitFor({ state: 'detached', timeout: 5000 });
+  await p.waitForFunction(() => document.activeElement?.matches('.folha-escrita-titulo'), null, { timeout: 3000 }).catch(() => {});
   assert.ok(await p.evaluate(() => document.activeElement?.matches('.folha-escrita-titulo')), `${onde}: o foco vai para o título`);
   assert.equal(await p.locator('.folha-escrita-titulo[data-atencao][aria-invalid="true"]').count(), 1, `${onde}: o título que falta fica marcado depois do aviso`);
   assert.equal(await p.locator('.folha-escrita-praca[data-atencao]').count(), 1, `${onde}: a praça que falta fica marcada depois do aviso`);

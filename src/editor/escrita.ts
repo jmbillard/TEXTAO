@@ -4,7 +4,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { ySyncPluginKey } from 'y-prosemirror';
 import { listarMarcas, marcaEm, marcarArte } from './extensoes';
-import { barraNoTexto, ehTipoDoTrecho, fichasDoTexto, nomeDoArquivo, palpiteDoTipo, palpitesDeArte, type PalpiteDeArte, tipoVizinho, type ComandoDaBarra, type FichaNoTexto, type TipoDoTrecho } from '../modelo/trecho';
+import { barraNoTexto, ehTipoDoTrecho, emPalpite, fichasDoTexto, nomeDoArquivo, palpiteDoTipo, palpitesDeArte, type PalpiteDeArte, tipoVizinho, type ComandoDaBarra, type FichaNoTexto, type TipoDoTrecho } from '../modelo/trecho';
 import { novoId } from '../modelo/tipos';
 
 /* Escrever na folha (#190, spec #186): o teclado e o texto do editor de escrita. É o mesmo documento da revisão (o
@@ -101,6 +101,31 @@ export function darTipoNaSelecao(editor: Editor, tipo: TipoDoTrecho): boolean {
   for (const t of trechos) tipoNaTransacao(tr, tr.mapping.map(t.pos), tr.doc.nodeAt(tr.mapping.map(t.pos)) ?? t.no, tipo, true);
   editor.view.dispatch(tr);
   return true;
+}
+
+/** As posições dos trechos em palpite (o "?" da margem), na ordem do texto. */
+export function trechosEmPalpiteNoDoc(doc: PMNode): number[] {
+  const out: number[] = [];
+  doc.descendants((no, pos) => {
+    if (no.type.name !== 'paragraph') return true;
+    if (emPalpite(tipoDoNo(no), textoDoNo(no))) out.push(pos);
+    return false;
+  });
+  return out;
+}
+
+/** O "Confirmar todos" (D2a, #460): cada trecho em palpite fica com o tipo que mostra, numa transação só (um passo do
+    desfazer). Devolve quantos confirmou. */
+export function confirmarOsPalpites(editor: Editor): number {
+  const posicoes = trechosEmPalpiteNoDoc(editor.state.doc);
+  if (!posicoes.length) return 0;
+  const tr = editor.state.tr;
+  for (const pos of posicoes) {
+    const no = tr.doc.nodeAt(pos);
+    if (no) tr.setNodeMarkup(pos, undefined, { ...no.attrs, tipo: tipoDoNo(no).tipo, confirmado: true });
+  }
+  editor.view.dispatch(tr);
+  return posicoes.length;
 }
 
 /** O programa que a extensão sabe (o da claquete), para a arte marcada fora do teclado (o menu da folha). */

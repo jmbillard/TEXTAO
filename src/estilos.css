@@ -2186,6 +2186,8 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 .bolinha-estado.erro { background: var(--perigo); }
 .bolinha-estado.tam-ficha { width: 8px; height: 8px; }
 .bolinha-estado.tam-ficha.card, .bolinha-estado.tam-ficha.sem-card { background: transparent; box-shadow: inset 0 0 0 1.5px var(--tinta3); }
+/* #460: o palpite (o "?" que ainda pede confirmação) é a bolinha vazada */
+.bolinha-estado.palpite { display: inline-block; background: transparent; box-shadow: inset 0 0 0 1.5px var(--tinta3); }
 .bolinha-estado { transition: background-color 0.3s var(--suave); }
 .bolinha-estado.arquivada { background: var(--regua-forte); }
 /* o roteiro sendo escrito (#189): é o agora, em laranja. A marca de salvo da folha e da revisão é a bolinha verde do

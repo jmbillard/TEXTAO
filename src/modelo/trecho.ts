@@ -50,7 +50,7 @@ const RE_CABECALHO_DAS_COLUNAS = /^\s*(?:ILUSTRA(?:[CÇ][AÃ]O)?|[AÁ]UDIO|V[IÍ
 
 /** O rótulo que abre uma linha de produção (#461): o contato ("PRODUÇÃO:"), o material ("MATERIAL DISPONÍVEL…",
     "CAMINHO:", "ARQUIVOS:") e a duração da chamada ("**tempo: 30”"). */
-const RE_ROTULO_DE_PRODUCAO = /^[\s*]*(?:(?:produ[cç][aã]o|contato|caminho|arquivos?)\s*:|material\s+dispon[ií]vel\b|(?:tempo|dura[cç][aã]o)\s*:\s*\d)/iu;
+const RE_ROTULO_DE_PRODUCAO = /^[\s*]*(?:(?:produ[cç][aã]o|contato|caminho|arquivos?)\s*:|material\s+dispon[ií]vel\b|(?:tempo|dura[cç][aã]o)\s*:\s*\d|fechar\s+com\s+\d)/iu;
 
 /**
  * A linha de produção (#461): o contato da produção, o material na rede (o caminho, os arquivos, as avulsas com o
@@ -66,12 +66,33 @@ export function ehLinhaDeProducao(texto: string): boolean {
   return !/[\p{L}\p{N}]/u.test(resto);
 }
 
+/** "Lettering:" no começo: o texto que vai escrito na tela (#460). */
+const RE_LETTERING = /^\s*lettering\s*:/iu;
+
+/** O TC no começo do trecho ("03:00", "12;22", "00:01:36:16"), colado ou não ao que vem depois. */
+const RE_TC_NO_COMECO = /^\s*\d{1,2}(?:[:.;]\d{2}){1,3}(?!\d)\s*/u;
+/** Quem fala e a fala, depois do TC: "Valdecy: Nosso banco…". */
+const RE_QUEM_FALA = /^[^:\n]{2,70}:\s*\S/u;
+
+/** O trecho que começa com TC (#460): com quem fala, sonora; com a descrição da imagem, edição. A hora na frente da
+    locução ("21:30 NO FANTÁSTICO") fica com a locução. */
+function tipoPeloTc(texto: string): TipoDoTrecho | null {
+  const tc = RE_TC_NO_COMECO.exec(texto);
+  const resto = tc ? texto.slice(tc[0].length) : '';
+  if (!resto.trim()) return null;
+  if (RE_QUEM_FALA.test(resto)) return 'sonora';
+  return ehLocucao(resto) ? null : 'edicao';
+}
+
 /** O tipo que o texto sugere: nunca é confirmado, quem confirma é a pessoa. */
 export function palpiteDoTipo(texto: string): TipoDoTrecho {
   if (RE_CABECALHO_DAS_COLUNAS.test(texto)) return 'texto';
   if (ehLinhaDeProducao(texto)) return 'producao';
   if (ehTrilha(texto)) return 'trilha';
   if (RE_LOCACAO.test(texto)) return 'locacao';
+  if (RE_LETTERING.test(texto)) return 'arte';
+  const peloTc = tipoPeloTc(texto);
+  if (peloTc) return peloTc;
   if (ehLocucao(texto)) return 'locucao';
   if (ehSonora(texto)) return 'sonora';
   return 'texto';
@@ -100,6 +121,19 @@ export function tipoDoTrecho(p: NoJSON): TipoLido {
   const pelasMarcas = tipoPelasMarcas(p);
   if (pelasMarcas) return { tipo: pelasMarcas, confirmado: true };
   return { tipo: palpiteDoTipo(textoDoTrecho(p)), confirmado: false };
+}
+
+/** O trecho que está em palpite (o "?" da margem): com texto e com o tipo sem confirmar. O texto sem tipo não é palpite
+    de nada. A linha dos palpites e o Mandar contam estes. */
+export const emPalpite = (t: TipoLido, texto: string) => !t.confirmado && t.tipo !== 'texto' && !!texto.trim();
+
+/** Os índices dos trechos do documento que estão em palpite. */
+export function trechosEmPalpite(doc: NoJSON): number[] {
+  const out: number[] = [];
+  (doc.content ?? []).forEach((p, i) => {
+    if (p.type === 'paragraph' && emPalpite(tipoDoTrecho(p), textoDoTrecho(p))) out.push(i);
+  });
+  return out;
 }
 
 /**

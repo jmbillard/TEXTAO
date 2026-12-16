@@ -10,6 +10,9 @@ import { ImagemDaAtracao } from '../ImagemDaAtracao';
 import { PessoasDaDemo } from '../PessoasDaDemo';
 import { ArtesQueRecolhem, CabecaQueRecolhe, CartaoQueRecolhe, Dobra, MaisQueAbre } from '../ArtesQueRecolhem';
 import { ReguaDoTempo, TempoEmNumero } from '../ReguaDoTempo';
+import { LinhaDosPalpites } from '../LinhaDosPalpites';
+import { ResumoDoMandar, type OQueVai } from '../ResumoDoMandar';
+import { resumoDoMandar } from '../../modelo/resumoDoMandar';
 import type { TempoDaChamada } from '../../modelo/tempoDaChamada';
 import { BalaoAoPassar } from '../BalaoAoPassar';
 import { BalaoDaDica } from '../Dica';
@@ -415,6 +418,21 @@ function VagasQueAbrem() {
 }
 
 const v = (nome: string, Peca: () => ReactNode, extra: Partial<Variacao> = {}): Variacao => ({ nome, Peca, ...extra });
+
+const VAI_DE_EXEMPLO: OQueVai = { claquete: 'FANT(INTERPOL)6/12', praca: 'G5', duracao: { seg: 30, palpite: true }, segundos: 29 };
+/** O botão do Mandar com o resumo que ele abre (#460). */
+function ComOResumo({ vai, entrada }: { vai: OQueVai; entrada: Partial<Parameters<typeof resumoDoMandar>[0]> }) {
+  const [ancora, setAncora] = useState<DOMRect | null>(null);
+  const resumo = resumoDoMandar({ meta: { titulo: vai.claquete, praca: vai.praca }, siglas: ['G5', 'RJ', 'SP'], segundos: vai.segundos, duracao: vai.duracao, comentariosAbertos: 0, tiposEmPalpite: 0, igualA: null, ...entrada });
+  return (
+    <>
+      <button type="button" className="botao primario" onClick={(e) => setAncora(e.currentTarget.getBoundingClientRect())}>
+        Mandar para aprovar
+      </button>
+      {ancora && <ResumoDoMandar ancora={ancora} resumo={resumo} vai={vai} ir={nada} confirmarTodos={nada} mandar={nada} fechar={() => setAncora(null)} />}
+    </>
+  );
+}
 
 /** V10: a prévia fictícia do ResumoDoEnvio: prontos, um com pergunta, um sem data e um que já está no Trello. */
 const confDaVitrine = (marca: Conferencia['marca'], pergunta?: Conferencia['pergunta']): Conferencia => ({ marca, ...(pergunta ? { pergunta } : {}), filme: null, novo: false, ano: null, artes: { novas: [], existentes: [] } });
@@ -1293,6 +1311,19 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('passou da duração', () => <ReguaDoTempo tempo={TEMPO_DE_EXEMPLO} duracao={{ seg: 20, palpite: false }} ir={nada} />, { largo: true }),
       v('o número (TempoEmNumero)', () => <TempoEmNumero segundos={26} duracao={{ seg: 30, palpite: false }} />),
       v('o número com a duração do texto', () => <TempoEmNumero segundos={26} duracao={{ seg: 30, palpite: true }} />),
+    ],
+  },
+  LinhaDosPalpites: {
+    grupo: 'avisos',
+    variacoes: [
+      v('depois de colar', () => <LinhaDosPalpites n={22} aberta verUmPorUm={nada} confirmarTodos={nada} fechar={nada} />, { largo: true }),
+    ],
+  },
+  ResumoDoMandar: {
+    grupo: 'baloes',
+    variacoes: [
+      v('pronto, com palpites', () => <ComOResumo vai={VAI_DE_EXEMPLO} entrada={{ tiposEmPalpite: 22, duracao: { seg: 30, palpite: true } }} />),
+      v('falta para mandar', () => <ComOResumo vai={{ ...VAI_DE_EXEMPLO, praca: '', segundos: 34, duracao: { seg: 30, palpite: false } }} entrada={{ meta: { titulo: 'FANT(INTERPOL)6/12' }, segundos: 34, duracao: { seg: 30, palpite: false }, comentariosAbertos: 2 }} />),
     ],
   },
   Dobra: {

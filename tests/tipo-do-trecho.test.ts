@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { palpiteDoTipo, tipoDoTrecho } from '../src/modelo/trecho';
+import { palpiteDoTipo, tipoDoTrecho, trechosEmPalpite } from '../src/modelo/trecho';
 import type { NoJSON } from '../src/modelo/tipos';
 
 /* O palpite do tipo do trecho pelo texto (#187): caixa alta é locução, "Nome, de onde:" é sonora, "TRILHA/BG" é
@@ -46,6 +46,53 @@ describe('o palpite do tipo pelo texto', () => {
       '',
     ];
     expect(roteiro.map(palpiteDoTipo)).toEqual(['trilha', 'locucao', 'locucao', 'sonora', 'texto', 'locacao', 'texto', 'texto']);
+  });
+});
+
+describe('os palpites novos do protótipo (#460)', () => {
+  it('"Lettering:" no começo é arte', () => {
+    expect(palpiteDoTipo('Lettering: A SÉRIE CONTINUA')).toBe('arte');
+    expect(palpiteDoTipo('LETTERING: NO FANTÁSTICO')).toBe('arte');
+    // no meio da frase, não
+    expect(palpiteDoTipo('Descortinar lettering da porta do equipamento')).toBe('texto');
+  });
+
+  it('"FECHAR COM 30\'\'" é produção (a duração, fora do tempo)', () => {
+    expect(palpiteDoTipo("FECHAR COM 30''")).toBe('producao');
+    expect(palpiteDoTipo('Fechar com 45 segundos')).toBe('producao');
+  });
+
+  it('o TC na frente de quem fala é sonora; o TC com a descrição da imagem é edição', () => {
+    expect(palpiteDoTipo('03:00 Valdecy: Nosso banco de dados hoje possui mais de 150 milhões de registros.')).toBe('sonora');
+    expect(palpiteDoTipo('03:26 Mauricio off: O Fantástico teve acesso a imagens inéditas!')).toBe('sonora');
+    expect(palpiteDoTipo('03:51 AV policial POV em batida (em espanhol compreensível): Es la policía!')).toBe('sonora');
+    expect(palpiteDoTipo('00:02 Cenas de aeroporto')).toBe('edicao');
+    expect(palpiteDoTipo('13:13 ZOom in colete INTERPOL')).toBe('edicao');
+    expect(palpiteDoTipo('12;22 Cientistas brasileiras')).toBe('edicao');
+    expect(palpiteDoTipo('01:10POR DENTRO DA INTERPOL (vinheta programa)')).toBe('edicao');
+  });
+
+  it('a hora na frente da locução continua locução, e o número grande não é TC', () => {
+    expect(palpiteDoTipo('21:30 NO FANTÁSTICO')).toBe('locucao');
+    expect(palpiteDoTipo('10.000 PESSOAS NA PRAÇA')).toBe('locucao');
+  });
+});
+
+describe('os trechos em palpite (o "?" da margem, a linha dos palpites e o Mandar)', () => {
+  it('conta o trecho com texto e o tipo sem confirmar; o texto sem tipo e o vazio não contam', () => {
+    const doc: NoJSON = {
+      type: 'doc',
+      content: [
+        par('QUANDO A GENTE PISA EM UM AEROPORTO', { tipo: 'locucao', confirmado: false }),
+        par('00:02 Cenas de aeroporto'),
+        par('A INTERPOL.', { tipo: 'locucao', confirmado: true }),
+        par('Imagens soltas, sem tipo'),
+        par(''),
+        par('', { tipo: 'locucao', confirmado: false }),
+        par('03:00 Valdecy: Nosso banco de dados.', { tipo: 'sonora', confirmado: false }),
+      ],
+    };
+    expect(trechosEmPalpite(doc)).toEqual([0, 1, 6]);
   });
 });
 
