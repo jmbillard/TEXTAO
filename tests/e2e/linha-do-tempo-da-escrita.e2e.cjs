@@ -113,9 +113,9 @@ async function escreverEAprovar(navegador, servidor) {
   await p.keyboard.press('Enter');
   await p.keyboard.type('O SHOW DA PRAÇA', { delay: 8 });
   await p.keyboard.press('ControlOrMeta+u');
-  await p.waitForSelector('.artes-da-escrita .arte-da-escrita');
-  // #433: a praça na folha, obrigatória para mandar para aprovar
+  // #433: a praça na claquete, obrigatória para mandar para aprovar (os cartões abertos mostram as artes também)
   await escolherNoBalao(await pracaDaClaquete(p), 'RJ');
+  await p.waitForSelector('.artes-da-escrita .arte-da-escrita');
   await p.waitForSelector('.escrita-salvo[data-salvamento="salvo"]', { timeout: 8000 });
   await p.waitForTimeout(1200);
   assert.equal((await mandar(marina, 'mandar')).status, 200, 'a Marina mandou para aprovar');
