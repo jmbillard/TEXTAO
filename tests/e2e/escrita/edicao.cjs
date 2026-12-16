@@ -5,10 +5,11 @@
 // muda o texto depois (o texto novo fica em aprovação). A Lia, da edição, abre o último aprovado (`#/roteiros/<id>/envio`):
 // - a linha do topo diz "o último aprovado, de hoje às HH:MM" e que há um texto novo em aprovação; a cabeça diz
 //   "Roteiro · aprovado"; o texto é o aprovado, no texto corrido, sem o "?" dos palpites e sem o Mandar para aprovar;
-// - a lateral: a claquete só para ler (sem o "trocar"), o Material primeiro, o Tempo, a Decupagem e as Artes;
+// - a Decupagem ao lado da folha (#460, F8), com os TCs do texto; atrás do botão "Claquete e cartões", a claquete só para
+//   ler (sem o "trocar"), o Material primeiro, o Tempo e as Artes;
 // - na primeira vez, o Material pergunta onde o MC está montado neste computador; guardado, a resposta fica (também
 //   depois de recarregar), e o copiar leva o caminho com o ponto na frente; o caminho a confirmar avisa no "Copiado";
-// - a Decupagem traz todo TC, o de fala e o de imagem, com a origem;
+// - a Decupagem traz todo TC, o de fala e o de imagem; no celular, a tabela da edição, com a origem;
 // - o minimapa à esquerda da folha no computador; no celular, nenhum;
 // - no celular, a lateral vem antes da folha, sem a barra do polegar e sem rolar para o lado. Sem "unha" e sem ✓ verde.
 //
@@ -20,7 +21,7 @@ const { join } = require('node:path');
 const { visual } = require('../variantes.cjs');
 const { semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
 const { aprovadoNoBanco } = require('../aprovado.cjs');
-const { LIA, MARINA, subirEscrita } = require('./comum.cjs');
+const { LIA, MARINA, mostrarOsCartoes, subirEscrita } = require('./comum.cjs');
 
 let chromium, devices;
 try {
@@ -66,6 +67,7 @@ async function entrar(navegador, url, { tema = 'light', celular = false, context
   p.on('pageerror', (e) => erros.push(String(e)));
   await p.goto(`${url}#/roteiros/${ID}/envio`);
   await p.waitForSelector('.folha-escrita:not(.chegando) .texto-escrita');
+  if (!celular) await mostrarOsCartoes(p);
   await p.waitForSelector('.material-do-roteiro');
   return { ctx, p, erros };
 }
@@ -75,7 +77,13 @@ const capturar = async (p, nome, inteira = false) => {
   await p.waitForTimeout(450);
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`), fullPage: inteira });
 };
-const titulosDaLateral = (p) => p.locator('.escrita-lado > *').evaluateAll((els) => els.map((e) => (e.classList.contains('claquete-da-escrita') ? 'Claquete' : (e.querySelector('.hoje-bloco-titulo, h2, h3')?.textContent ?? '').trim())));
+/** Os cartões à vista na lateral, na ordem da tela (sem o botão dos cartões e o divisor). */
+const titulosDaLateral = (p) =>
+  p.locator('.escrita-lado > :not(.decupagem-cartoes, .divisor-da-decupagem)').evaluateAll((els) =>
+    els
+      .filter((e) => e.getBoundingClientRect().height > 0)
+      .map((e) => (e.classList.contains('claquete-da-escrita') ? 'Claquete' : (e.querySelector('.hoje-bloco-titulo, h2, h3')?.textContent ?? '').trim())),
+  );
 
 async function noComputador(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
@@ -88,7 +96,7 @@ async function noComputador(navegador, url, tema) {
   assert.doesNotMatch(await p.locator('.texto-escrita').innerText(), /AINDA EM APROVAÇÃO/, 'o texto aprovado, não o novo');
   assert.equal(await p.locator('.tipo-na-margem.palpite').count(), 0, 'sem o "?" dos palpites');
   assert.equal(await p.locator('.escrita-mandar, .escrita-enviar, .linha-dos-palpites').count(), 0, 'sem o Mandar e sem a linha dos palpites');
-  assert.deepEqual((await titulosDaLateral(p)).map((t) => t.replace(/\s*\d+$/, '')), ['Claquete', 'Material', 'Tempo', 'Decupagem', 'Artes']);
+  assert.deepEqual((await titulosDaLateral(p)).map((t) => t.replace(/\s*\d+$/, '')), ['Claquete', 'Material', 'Tempo', 'Artes', 'Decupagem']);
   assert.equal(await p.locator('.claquete-da-escrita .claquete-trocar').count(), 0, 'a claquete só se lê');
   // o minimapa, à esquerda da folha, também para quem lê o aprovado
   await p.waitForFunction(() => Number(document.querySelector('.minimapa-roteiro-tela')?.dataset.desenhos ?? 0) > 0, null, { timeout: 15000 });
@@ -118,14 +126,10 @@ async function noComputador(navegador, url, tema) {
   await material.locator('.material-ir').nth(1).click();
   await p.waitForSelector('.linha-realcada');
 
-  // a decupagem: todo TC, com a origem
-  const linhas = await p.locator('.decupagem-da-edicao tbody tr').evaluateAll((trs) => trs.map((tr) => [tr.querySelector('.tc')?.textContent, tr.querySelector('.orig')?.textContent, tr.dataset.tipo]));
-  assert.deepEqual(linhas, [
-    ['00:00:02:00', 'SERIE_EPISODIO_03_v2.mxf ?', 'imagem'],
-    ['00:03:00:00', 'SERIE_EPISODIO_03_v2.mxf ?', 'fala'],
-    ['00:13:13:00', 'SERIE_EPISODIO_03_v2.mxf ?', 'imagem'],
-  ]);
-  assert.match(await p.locator('.decupagem-da-edicao .cabeca-estado').innerText(), /3 TCs com a origem/);
+  // a Decupagem ao lado da folha: todo TC, o de imagem e o de fala (a tabela da edição fica para a tela estreita)
+  assert.deepEqual(await p.locator('.decupagem-ao-lado .decupagem-tc').evaluateAll((l) => l.map((e) => e.dataset.tc)), ['00:00:02:00', '00:03:00:00', '00:13:13:00']);
+  assert.equal(await p.locator('.decupagem-da-edicao').evaluate((e) => getComputedStyle(e).display), 'none', 'ao lado, sem a tabela');
+  assert.equal(await p.locator('.decupagem-ao-lado .decupagem-por-aqui').count(), 0, 'quem lê o aprovado não põe TC no texto');
 
   await semUnha(p, `a edição no ${nome}`, '.escrita *, .escrita-so-lendo');
   await semCheckVerde(p, `a edição no ${nome}`);
@@ -134,6 +138,7 @@ async function noComputador(navegador, url, tema) {
 
   // a resposta fica neste computador: recarregada, a folha não pergunta de novo
   await p.reload();
+  await mostrarOsCartoes(p);
   await p.waitForSelector('.material-do-roteiro .ponto-de-montagem-valor');
   await p.mouse.move(5, 5);
   await capturar(p, `edicao-1440-${nome}`);
@@ -149,6 +154,7 @@ async function noCelular(navegador, url, tema) {
   const topo = (s) => p.locator(s).evaluate((e) => e.getBoundingClientRect().top + scrollY);
   assert.ok((await topo('.material-do-roteiro')) < (await topo('.folha-escrita')), 'o Material vem antes da folha');
   assert.ok((await topo('.decupagem-da-edicao')) < (await topo('.folha-escrita')), 'a decupagem também');
+  assert.match(await p.locator('.decupagem-da-edicao .cabeca-estado').innerText(), /3 TCs com a origem/);
   assert.equal(await p.locator('.barra-do-polegar').count(), 0, 'sem a barra de escrever');
   assert.equal(await p.locator('.minimapa-trilho:not(.fora)').count(), 0, 'no celular, sem o minimapa');
   await semRolagemDeLado(p, `a edição no celular ${nome}`);

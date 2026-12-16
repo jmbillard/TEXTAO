@@ -34,8 +34,8 @@ export interface PonteDaEscrita {
   aceitarSugestao?: () => boolean;
   /** o clique numa ficha (o cursor não entra nela: abre o balão com o caminho inteiro e o copiar) */
   abrirFicha?: (f: { tipo: FichaNoTexto['tipo']; texto: string; el: HTMLElement }) => void;
-  /** um clique no texto, com o cursor já no lugar (abre o balão da arte, como na revisão) */
-  aoClicar?: (pos: number) => void;
+  /** um clique no texto, com o cursor já no lugar (abre o balão da arte, como na revisão); `alvo`, onde foi o clique */
+  aoClicar?: (pos: number, alvo: EventTarget | null) => void;
   /** o Ctrl+Enter, que abre o Enviar (#194); sem ele, o Ctrl+Enter é a quebra de linha do editor. true: abriu */
   enviar?: () => boolean;
 }
@@ -407,8 +407,8 @@ export const Escrita = Extension.create<{ ponte: () => PonteDaEscrita; programa:
         props: {
           decorations: (state) => chaveDasFichas.getState(state),
           handleKeyDown: (_view, e) => editor.isEditable && tecla(editor, ponte(), e, programa()),
-          handleClick: (_view, pos) => {
-            ponte().aoClicar?.(pos);
+          handleClick: (_view, pos, e) => {
+            ponte().aoClicar?.(pos, e.target);
             return false;
           },
           handleDOMEvents: {

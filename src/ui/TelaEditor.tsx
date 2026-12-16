@@ -37,7 +37,7 @@ import {
 } from '../modelo/tipos';
 import { BotaoDeVoltar, BotaoDoTrello, Claquete, EscolhaDeNome, MarcaDeSalvo, MenuDeOpcoes, PalpiteAMao, SugestoesEmBotoes, TextoDaClaquete, tracoDe, useSaida, type PalpiteNoCampo } from './pecas';
 import { estadoDoRedator, paragrafosDoDoc, recusarPalpite, sugeridosDoMenu } from '../modelo/redator';
-import { useTelaDeCelular } from './faixa';
+import { useDecupagemAoLado, useTelaDeCelular } from './faixa';
 import { Icone, LogoDoTrello, Selo, type NomeIcone } from './icones';
 import { Riscado } from './Riscado';
 import { useCamadaDeRiscos, useDesdeDaMarca } from './riscos';
@@ -62,7 +62,7 @@ import { AVISO_DA_PONTUACAO, pontuacaoSobrando } from '../modelo/marcaDaArte';
 import { AvisoNaArte } from './ArteDaProducao';
 import { ArtesDaRevisao, CaminhosDaRevisao, InformacoesDaRevisao, PessoasDaRevisao, useProducaoDoRoteiro } from './InformacoesDaRevisao';
 import { abrirEscolhaDoRedator } from './redatorDaRevisao';
-import { BlocosDaDecupagem } from './DecupagemDoRoteiro';
+import { BlocosDaDecupagem, BotaoDosCartoes, DivisorDaDecupagem, FolhaDaDecupagem, irALinha, useDecupagem } from './DecupagemDoRoteiro';
 import { artesRecolhidas, escolhaDaFolha, funcaoDeQuemUsa, lembrarArtesRecolhidas, lembrarFolha } from '../dados/armazenamento';
 import type { FolhaDoRoteiro } from '../modelo/folhaDoRoteiro';
 import { FundoDasFolhas, SeletorDaFolha, useFolhasA4 } from './FolhasA4';
@@ -617,6 +617,13 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
     },
   });
   const { nucleo, sala, editor, meta, salvamento, volta, sincronizado, liberado, presentes } = aberto;
+  // a Decupagem (#460, a C do protótipo), a mesma da folha de escrita: de 1000 px para cima, ao lado da folha, com o mesmo
+  // divisor e a mesma posição guardada, e a lateral atrás do botão; abaixo, na folha que sobe pelo "···"
+  const decupagem = useDecupagem(editor);
+  const decupagemAoLado = useDecupagemAoLado() && !celular;
+  const [cartoesAbertos, setCartoesAbertos] = useState(false);
+  const [decupagemAberta, setDecupagemAberta] = useState(false);
+  const [decupagemRecolhida, setDecupagemRecolhida] = useState(false);
   const metaDeAgora = () => nucleo.ler().meta;
   /** `silencioso`: o app atualizando sozinho (ex.: o acervo); não conta como alguém ter mexido no roteiro. */
   const mudarMeta = useCallback(
@@ -1670,9 +1677,16 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       {!leitura && <MaisArte incluir={(nome) => naLista({ tipo: 'incluir', nome })} />}
     </>
   );
+  // o clique num TC da Decupagem: no original, volta ao texto antes (a troca das vistas anima)
+  const irAoTrecho = (onde: number) => {
+    if (!editor) return;
+    if (!noOriginal) return irALinha(editor, onde);
+    setVista('texto');
+    setTimeout(() => irALinha(editor, onde), semMovimento() ? 0 : 320);
+  };
   const menuMais = (
     <div className="exportar">
-      <button className="botao-icone mais-acoes" aria-haspopup="menu" aria-expanded={exportando} title="Exportar" aria-label="Exportar" onClick={() => setExportando((v) => !v)}>
+      <button id="roteiro-mais" className="botao-icone mais-acoes" aria-haspopup="menu" aria-expanded={exportando} title="Exportar" aria-label="Exportar" onClick={() => setExportando((v) => !v)}>
         <span aria-hidden="true">···</span>
       </button>
       {exportando && (
@@ -1686,6 +1700,14 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
           <div className="menu-sep" />
           <button role="menuitem" className="menu-item" onClick={() => exportarComo('lista')}><Selo nome="copiar" /><span className="menu-texto">Copiar lista de artes</span></button>
           <button role="menuitem" className="menu-item" onClick={() => exportarComo('pdf')}><Selo nome="imprimir" /><span className="menu-texto">Imprimir ou salvar em PDF</span></button>
+          {/* abaixo de 1000 px, a Decupagem abre daqui, na folha que sobe */}
+          {!decupagemAoLado && editor && <div className="menu-sep" />}
+          {!decupagemAoLado && editor && (
+            <button role="menuitem" className="menu-item roteiro-item-decupagem" onClick={() => (setExportando(false), setDecupagemAberta(true))}>
+              <Selo nome="relogio" />
+              <span className="menu-texto">Decupagem</span>
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -1807,7 +1829,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       </header>
 
       <div className="mesa">
-        <div className={`area ${colunas ? 'larga' : ''}`} ref={area}>
+        <div className={`area${colunas ? ' larga' : ''}${decupagemAoLado ? ' com-decupagem' : ''}`} ref={area}>
           {/* no celular, uma página só: a ficha e o "Para revisar" antes do texto e a lista de artes depois dele.
               O texto fica no mesmo lugar da árvore nos dois arranjos, para o editor não ser montado de novo */}
           {celular && (
@@ -1923,7 +1945,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
                 </div>
               </div>
             )}
-            <Decupagem saida={saida} />
+            {!decupagemAoLado && <Decupagem saida={saida} />}
           </article>
 
           {celular ? (
@@ -1935,7 +1957,9 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
           ) : (
             /* a lateral, à direita, a mesma na revisão e na leitura (#248): a claquete preta, a Produção e as pessoas, as
                Artes (Do pedido + Alterações), os caminhos e os blocos de decupagem. Só o que se muda trava (inert) */
-            <aside className="lado" ref={lado} data-ancora="lado" aria-label="Claquete e artes">
+            <aside className={`lado${decupagemAoLado ? ' coluna-da-decupagem' : ''}${decupagemAoLado && cartoesAbertos ? ' com-cartoes' : ''}`} ref={lado} data-ancora="lado" aria-label="Claquete e artes">
+              {decupagemAoLado && <BotaoDosCartoes abertos={cartoesAbertos} alternar={() => setCartoesAbertos((v) => !v)} />}
+              {decupagemAoLado && <DivisorDaDecupagem />}
               <div className="lado-ficha">
                 {ficha}
               </div>
@@ -1945,6 +1969,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
               {artesNaLateral}
               {caminhosNaLateral}
               <BlocosDaDecupagem editor={editor} versao={docVersao} />
+              {decupagemAoLado && <BlocosDaDecupagem editor={editor} versao={decupagem} tcs={{ lida: decupagem, recolhida: decupagemRecolhida, alternar: () => setDecupagemRecolhida((v) => !v), porAqui: !!editor?.isEditable, ir: irAoTrecho }} />}
             </aside>
           )}
 
@@ -1991,6 +2016,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
         {saida.comentarios.length > 0 && <p>Recados: {saida.comentarios.map((c) => c.texto).join(' · ')}</p>}
       </section>
 
+      {editor && !decupagemAoLado && <FolhaDaDecupagem editor={editor} lida={decupagem} aberta={decupagemAberta} fechar={() => setDecupagemAberta(false)} controle="roteiro-mais" ir={irAoTrecho} />}
       {realce && <style>{`.texto u.arte[data-id="${CSS.escape(realce)}"]{position:relative;animation:selecionar-arte .5s cubic-bezier(.45,0,.3,1) forwards}.texto u.arte[data-id="${CSS.escape(realce)}"]::after{content:'';position:absolute;top:-.2em;width:.5em;height:1.4em;margin-left:-.25em;pointer-events:none;background:var(--ibeam-arte) no-repeat center/contain;animation:arrastar-cursor-arte .5s cubic-bezier(.45,0,.3,1) forwards}`}</style>}
       {/* #343: a marca com a pontuação sobrando, no texto: o sublinhado ondulado na cor da falta */}
       {sobraNasMarcas.size > 0 && <style>{`.texto u.arte:is(${[...sobraNasMarcas].map((id) => `[data-id="${CSS.escape(id)}"]`).join(',')}){text-decoration-style:wavy;text-decoration-color:var(--falta);text-decoration-skip-ink:none}`}</style>}

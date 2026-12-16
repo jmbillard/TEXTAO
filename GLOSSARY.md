@@ -254,8 +254,22 @@ _Evitar_: anexo (é o do card), mídia
 Uma linha do Roteiro que aponta um trecho do bruto para a edição: o bloco e o timecode de entrada (HH:MM:SS:FF) e, se
 houver, o de saída e a observação (`BL 01 - 00:08:23:18 - 00:08:29:20`, `BL 03 - 00:03:39:26 no palco`). Vale "BL1",
 "BL 01", hífen ou travessão, com ou sem a saída. No roteiro aberto para ler (#228), os blocos viram a lista da lateral,
-na ordem do texto, cada timecode com o copiar e o clique que leva à linha. Não é a tabela das sonoras da revisão.
+na ordem do texto, cada timecode com o copiar e o clique que leva à linha. Na **Decupagem**, cada bloco é um TC.
 _Evitar_: corte, take, minutagem
+
+**Decupagem**:
+A lista dos TCs do texto do Roteiro, na ordem do material: cada TC uma vez por material, com o que é (a imagem, ou a
+fala e quem fala), a origem, a saída quando há e as vezes que se repete. O mesmo TC em materiais diferentes (dois
+capítulos) são dois TCs. É uma só (#460, a alternativa C do protótipo do editor): de 1000 px para cima, ao lado da
+folha, na escrita, na tela do roteiro e na vista da edição; abaixo disso e no celular, na folha que sobe pelo "···".
+O clique leva ao trecho; quem escreve arrasta o TC para o texto ou o põe depois do cursor.
+_Evitar_: lista de takes, minutagem
+
+**TC**:
+O ponto no material bruto (o **timecode** da **ficha do texto**) onde a edição pega a imagem ou a fala. Só é TC o que
+tem a forma de timecode e está onde o TC vai: a ficha, a sonora, a linha do bloco de decupagem. O número no começo de
+uma locução ou de uma arte (`10.000 PESSOAS`, `20.50 REAIS`) é texto.
+_Evitar_: minutagem, tempo, take
 
 **Ficha do texto** (timecode, arquivo na rede e corte da edição):
 O timecode ou o arquivo na rede que o texto do Roteiro vira sozinho, na folha de escrita e no roteiro que chega de fora

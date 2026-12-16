@@ -33,4 +33,16 @@ async function subirEscrita(tabelas, { semAdministrador = false } = {}) {
   return subir(semAdministrador ? { cadastros } : { cadastros, env: { CADASTRO_ADMINS: LIA } });
 }
 
-module.exports = { LIA, MARINA, ENV_CADASTROS, buscarEm, subirEscrita, RAIZ };
+/**
+ * No computador (de 1000 px para cima), na escrita e na tela do roteiro, a Decupagem fica ao lado da folha e a claquete e os outros cartões da lateral
+ * (as artes, os envios, o andamento), atrás do botão "Claquete e cartões": espera a coluna da Decupagem e mostra os
+ * cartões (se já estão à vista, nada muda).
+ */
+async function mostrarOsCartoes(p) {
+  await p.waitForSelector('.coluna-da-decupagem .decupagem-cartoes');
+  if (await p.locator('.coluna-da-decupagem.com-cartoes').count()) return;
+  await p.click('.coluna-da-decupagem .decupagem-cartoes');
+  await p.waitForSelector('.coluna-da-decupagem.com-cartoes');
+}
+
+module.exports = { LIA, MARINA, ENV_CADASTROS, buscarEm, mostrarOsCartoes, subirEscrita, RAIZ };

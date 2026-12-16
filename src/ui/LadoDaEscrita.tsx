@@ -9,7 +9,7 @@ import { arquivosDoRoteiro, decupagemDaEdicao, type ArquivoDoRoteiro } from '../
 import { artesDoTexto, SOBRE_O_TIPO } from '../modelo/trecho';
 import { nomesDosTipos, normalizarSubtipo, type Meta, type NoJSON } from '../modelo/tipos';
 import { AJUDA_DAS_ARTES, ArtesQueRecolhem, CartaoQueRecolhe } from './ArtesQueRecolhem';
-import { DecupagemDaEdicao, irALinha } from './DecupagemDoRoteiro';
+import { BlocosDaDecupagem, BotaoDosCartoes, DecupagemDaEdicao, DivisorDaDecupagem, irALinha, type DecupagemLida } from './DecupagemDoRoteiro';
 import { EnviosDaEscrita } from './EnviarDaEscrita';
 import { useVersaoDoEditor } from './EscritaNaFolha';
 import { MaterialDoRoteiro } from './MaterialDoRoteiro';
@@ -23,7 +23,9 @@ import { Vagas } from './vagas';
    lembra). Na ordem: a claquete preta, só para ler (a claquete se escreve no título); o Tempo, com a régua; o andamento
    da arte com os envios (#194); e as Artes (#190). No tablet e no celular, a claquete sobe para cima da folha (CSS).
    A edição (#460), que lê o último aprovado: a claquete só para ler, o Material primeiro (com o ponto de montagem do MC
-   deste computador), o Tempo, a Decupagem com todo TC e as Artes; abaixo de 1000 px, a lateral vem antes da folha. */
+   deste computador), o Tempo, a Decupagem com todo TC e as Artes; abaixo de 1000 px, a lateral vem antes da folha.
+   De 1000 px para cima (#460, a C do protótipo), a lateral é a Decupagem, ao lado da folha, com o divisor; a claquete e os
+   outros cartões ficam atrás do botão "Claquete e cartões" (de 1000 a 1180 px, a claquete sobe para cima das duas). */
 
 /** O que a claquete da escrita mostra e muda (na edição, #460, só mostra). */
 export interface ClaqueteNoLado {
@@ -55,19 +57,48 @@ interface Props {
   duracaoAlvoSeg: number | null;
   /** a edição, que lê o último aprovado: o Material e a Decupagem; o aviso do copiar */
   edicao?: { avisar: (texto: string) => void };
+  /** a Decupagem ao lado da folha (de 1000 px para cima) */
+  aoLado?: DecupagemAoLado;
+  /** a claquete fica em cima da folha (`ClaqueteNoTopo`), fora da lateral */
+  semClaquete?: boolean;
 }
 
-export function LadoDaEscrita({ id, comEnvios, vezDosEnvios, aoLerEnvios, editor, escreve, arteAberta, abrirArte, claquete, duracaoAlvoSeg, edicao }: Props) {
+/** A Decupagem ao lado: os TCs lidos e o "Pôr aqui" de quem escreve. */
+export interface DecupagemAoLado {
+  lida: DecupagemLida;
+  porAqui: boolean;
+}
+
+export function LadoDaEscrita({ id, comEnvios, vezDosEnvios, aoLerEnvios, editor, escreve, arteAberta, abrirArte, claquete, duracaoAlvoSeg, edicao, aoLado, semClaquete = false }: Props) {
+  const [cartoes, setCartoes] = useState(false);
   return (
-    <aside className="escrita-lado" aria-label="Ao lado do roteiro" data-edicao={edicao ? '' : undefined}>
-      {claquete && editor && <ClaqueteDaFolha editor={editor} {...claquete} />}
+    <aside className={`escrita-lado${aoLado ? ' coluna-da-decupagem' : ''}${aoLado && cartoes ? ' com-cartoes' : ''}`} aria-label="Ao lado do roteiro" data-edicao={edicao ? '' : undefined}>
+      {aoLado && <BotaoDosCartoes abertos={cartoes} alternar={() => setCartoes((v) => !v)} />}
+      {aoLado && <DivisorDaDecupagem />}
+      {claquete && editor && !semClaquete && <ClaqueteDaFolha editor={editor} {...claquete} />}
       {edicao && editor && <MaterialDaEdicao editor={editor} avisar={edicao.avisar} />}
       {editor && <CartaoDoTempo editor={editor} duracaoAlvoSeg={duracaoAlvoSeg} />}
       {edicao && editor && <DecupagemDoAprovado editor={editor} />}
       {comEnvios && <EnviosDaEscrita id={id} vez={vezDosEnvios} aoLer={aoLerEnvios} />}
       {editor && <ArtesDaEscrita editor={editor} escreve={escreve} arteAberta={arteAberta} abrirArte={abrirArte} />}
+      {aoLado && <DecupagemDoLado editor={editor} {...aoLado} />}
     </aside>
   );
+}
+
+/** A claquete em cima da folha e da Decupagem (de 1000 a 1180 px), fora da lateral. */
+export function ClaqueteNoTopo({ editor, claquete }: { editor: Editor; claquete: ClaqueteNoLado }) {
+  return (
+    <div className="claquete-no-topo">
+      <ClaqueteDaFolha editor={editor} {...claquete} />
+    </div>
+  );
+}
+
+/** A Decupagem ao lado da folha: aberta de começo; o recolhido fica neste navegador. */
+function DecupagemDoLado({ editor, lida, porAqui }: { editor: Editor | null } & DecupagemAoLado) {
+  const [recolhida, alternar] = useRecolhidoNoNavegador('promeiro:escrita.decupagem-ao-lado', true);
+  return <BlocosDaDecupagem editor={editor} versao={lida} tcs={{ lida, recolhida, alternar, porAqui }} />;
 }
 
 /** O recolhido de um cartão da lateral, lembrado neste navegador; começa recolhido (a lateral parada), salvo o que a
