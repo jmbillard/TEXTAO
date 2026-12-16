@@ -45,4 +45,9 @@ async function mostrarOsCartoes(p) {
   await p.waitForSelector('.coluna-da-decupagem.com-cartoes');
 }
 
-module.exports = { LIA, MARINA, ENV_CADASTROS, buscarEm, mostrarOsCartoes, subirEscrita, RAIZ };
+/** As Artes abertas de começo para `emails` (a escolha guardada no servidor): para o teste que lê a lista das artes. */
+async function artesAbertas(api, emails) {
+  for (const email of emails) await fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': email }, body: JSON.stringify({ 'artes.recolhida': false }) });
+}
+
+module.exports = { LIA, MARINA, ENV_CADASTROS, artesAbertas, buscarEm, mostrarOsCartoes, subirEscrita, RAIZ };

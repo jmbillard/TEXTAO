@@ -51,6 +51,9 @@ export interface ItemDoMenu {
 
 /** A folga do menu até a borda da janela. */
 const FOLGA = 8;
+/** O pé do que se vê: acima do rodapé da escrita e da barra do polegar, presos no pé da janela (o menu não abre atrás
+    deles). */
+const peDaTela = () => Math.min(innerHeight, ...[...document.querySelectorAll('.rodape-da-escrita, .barra-do-polegar')].map((el) => el.getBoundingClientRect().top).filter((t) => t > innerHeight / 2));
 
 /** A linha da explicação quando nenhuma opção do grupo está apontada nem marcada. */
 const SEM_EXPLICACAO = "Passe o mouse numa opção para ver o que ela faz.";
@@ -126,15 +129,16 @@ export function MenuDeContexto({
     const natural = e.offsetHeight + (r ? r.scrollHeight - r.clientHeight : 0);
     // as medidas do leiaute (o offset), sem a escala da entrada (o `abrir` começa em 96%)
     const width = e.offsetWidth;
-    const height = Math.min(natural, (paraCima ? y : innerHeight) - 2 * FOLGA);
+    const pe = peDaTela();
+    const height = Math.min(natural, (paraCima ? y : pe) - 2 * FOLGA);
     const esquerda = alinhar === "direita" ? x - width : x;
     const top = paraCima
       ? y - height
-      : y + height <= innerHeight - FOLGA
+      : y + height <= pe - FOLGA
         ? y
         : y - height >= FOLGA
           ? y - height
-          : Math.max(FOLGA, innerHeight - height - FOLGA);
+          : Math.max(FOLGA, pe - height - FOLGA);
     const left = Math.max(FOLGA, Math.min(esquerda, innerWidth - width - FOLGA));
     setLugar({ left, top, maxHeight: height, transformOrigin: `${x - left}px ${y - top}px` });
     e.querySelector<HTMLElement>('[role^="menuitem"]:not(:disabled)')?.focus({ preventScroll: true });

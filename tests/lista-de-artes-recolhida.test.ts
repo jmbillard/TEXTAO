@@ -14,6 +14,12 @@ describe('a regra da lista das artes recolhida', () => {
     expect(listaDeArtesRecolhida({ [CHAVE_DA_LISTA_DE_ARTES]: true })).toBe(true);
     expect(listaDeArtesRecolhida({ [CHAVE_DA_LISTA_DE_ARTES]: 'sim' })).toBe(false);
   });
+  it('a folha de escrita (#460) nasce recolhida até a pessoa escolher', () => {
+    expect(listaDeArtesRecolhida({}, true)).toBe(true);
+    expect(listaDeArtesRecolhida(undefined, true)).toBe(true);
+    expect(listaDeArtesRecolhida({ [CHAVE_DA_LISTA_DE_ARTES]: false }, true)).toBe(false);
+    expect(listaDeArtesRecolhida({ [CHAVE_DA_LISTA_DE_ARTES]: true }, true)).toBe(true);
+  });
   it('só aceita true ou false', () => {
     expect(recusaDaListaDeArtes(true)).toBeNull();
     expect(recusaDaListaDeArtes(false)).toBeNull();

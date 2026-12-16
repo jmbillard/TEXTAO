@@ -1423,13 +1423,14 @@ export async function lembrarColunaDaConfiguracao(recolhida: boolean): Promise<b
   return guardarEAvisar(CHAVE_DA_COLUNA, recolhida);
 }
 
-/** A lista das artes ao lado do texto recolhida (a da folha de escrita e a da revisão, a mesma escolha). */
-export const artesRecolhidas = (): boolean => listaDeArtesRecolhida(preferencias());
+/** A lista das artes ao lado do texto recolhida (a da folha de escrita e a da revisão, a mesma escolha); `semEscolha`
+    vale enquanto a pessoa não escolheu. */
+export const artesRecolhidas = (semEscolha = false): boolean => listaDeArtesRecolhida(preferencias(), semEscolha);
 
 /** A pessoa recolheu ou abriu a lista das artes: vale na hora, nas duas telas, e o servidor guarda, por pessoa, para
     qualquer aparelho. Devolve se ficou guardada. */
-export async function lembrarArtesRecolhidas(recolhida: boolean): Promise<boolean> {
-  if (artesRecolhidas() === recolhida) return true;
+export async function lembrarArtesRecolhidas(recolhida: boolean, semEscolha = false): Promise<boolean> {
+  if (artesRecolhidas(semEscolha) === recolhida) return true;
   return guardarEAvisar(CHAVE_DA_LISTA_DE_ARTES, recolhida);
 }
 

@@ -14,8 +14,11 @@ import { ATALHO_DAS_ARTES, atalho } from './util';
 /** O "?" da cabeça das Artes (#460), na escrita e na revisão. */
 export const AJUDA_DAS_ARTES = `As artes saem do texto: o trecho de arte e o que se marca com ${atalho('Mod-u')}. Elas vão para a arte com o roteiro.`;
 
-/** A escolha da pessoa, que muda nas duas telas ao mesmo tempo. */
-export const useArtesRecolhidas = () => useSyncExternalStore(assinarPreferencias, artesRecolhidas, artesRecolhidas);
+/** A escolha da pessoa, que muda nas duas telas ao mesmo tempo; `semEscolha` vale até ela escolher. */
+export const useArtesRecolhidas = (semEscolha = false) => {
+  const ler = () => artesRecolhidas(semEscolha);
+  return useSyncExternalStore(assinarPreferencias, ler, ler);
+};
 
 const ehAtalhoDasArtes = (e: KeyboardEvent) => (e.ctrlKey || e.metaKey) && e.altKey && !e.shiftKey && e.code === 'KeyA';
 
@@ -33,6 +36,8 @@ interface Props {
   bloco?: boolean;
   /** #460: com `bloco`, as opções da cabeça (o ícone, o "?", o estado embaixo do título e a seta na ponta) */
   cabeca?: OpcoesDaCabeca;
+  /** #460: recolhida enquanto a pessoa não escolheu (a lateral parada da folha de escrita) */
+  recolhidaSemEscolha?: boolean;
   children: ReactNode;
 }
 
@@ -44,19 +49,19 @@ export interface OpcoesDaCabeca {
   seta?: 'antes' | 'na-ponta';
 }
 
-export function ArtesQueRecolhem({ n, extra, antes, className = '', rotulo = 'As artes do roteiro', inert, bloco, cabeca, children }: Props) {
-  const recolhida = useArtesRecolhidas();
+export function ArtesQueRecolhem({ n, extra, antes, className = '', rotulo = 'As artes do roteiro', inert, bloco, cabeca, recolhidaSemEscolha = false, children }: Props) {
+  const recolhida = useArtesRecolhidas(recolhidaSemEscolha);
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if (!ehAtalhoDasArtes(e)) return;
       e.preventDefault();
-      void lembrarArtesRecolhidas(!artesRecolhidas());
+      void lembrarArtesRecolhidas(!artesRecolhidas(recolhidaSemEscolha), recolhidaSemEscolha);
     };
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
-  }, []);
+  }, [recolhidaSemEscolha]);
   return (
-    <CartaoQueRecolhe n={n} palavras={['arte', 'artes']} extra={extra} antes={antes} className={className} rotulo={rotulo} inert={inert} bloco={bloco} cabeca={cabeca} recolhida={recolhida} alternar={() => void lembrarArtesRecolhidas(!recolhida)} atalho={{ teclas: 'Control+Alt+A', nome: ATALHO_DAS_ARTES, oque: 'a lista das artes' }}>
+    <CartaoQueRecolhe n={n} palavras={['arte', 'artes']} extra={extra} antes={antes} className={className} rotulo={rotulo} inert={inert} bloco={bloco} cabeca={cabeca} recolhida={recolhida} alternar={() => void lembrarArtesRecolhidas(!recolhida, recolhidaSemEscolha)} atalho={{ teclas: 'Control+Alt+A', nome: ATALHO_DAS_ARTES, oque: 'a lista das artes' }}>
       {children}
     </CartaoQueRecolhe>
   );

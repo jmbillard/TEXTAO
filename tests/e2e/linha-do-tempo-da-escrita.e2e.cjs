@@ -112,7 +112,7 @@ async function escreverEAprovar(navegador, servidor) {
   await p.keyboard.press('Enter');
   await p.keyboard.type('O SHOW DA PRAÇA', { delay: 8 });
   await p.keyboard.press('ControlOrMeta+u');
-  await p.waitForSelector('.artes-da-escrita .arte-da-escrita');
+  await p.waitForSelector('.artes-da-escrita .arte-da-escrita', { state: 'attached' });
   // #433: a praça na folha, obrigatória para mandar para aprovar
   await escolherNoBalao(p.locator('.folha-escrita-praca'), 'RJ');
   await p.waitForSelector('.escrita-salvo[data-salvamento="salvo"]', { timeout: 8000 });

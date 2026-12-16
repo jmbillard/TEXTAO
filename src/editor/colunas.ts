@@ -123,7 +123,8 @@ function decorar(state: EditorState, ativo: boolean): Estado {
     lista.map((t) => t.divisao),
     lista.map((t) => degrauDo(t.no)),
   );
-  const tcs = lista.map((t, i) => (lugares[i].coluna === 'audio' ? timecodesDoTrecho(t.texto) : []));
+  // só o TC da sonora vai para o vídeo: o TC no meio de outro trecho (a indicação "[12:19 Porta…]") fica no texto
+  const tcs = lista.map((t, i) => (lugares[i].coluna === 'audio' && t.tipo === 'sonora' ? timecodesDoTrecho(t.texto) : []));
   // as linhas da grade com o TC de uma sonora: o vídeo ali abre o lugar do TC (na Folha)
   const linhasComTc = new Set<number>();
   tcs.forEach((x, i) => {

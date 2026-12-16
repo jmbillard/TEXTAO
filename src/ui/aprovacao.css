@@ -30,8 +30,6 @@
 .folha-escrita-linha { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-top: 8px; }
 .folha-escrita-linha .folha-escrita-quem { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .folha-escrita.modo-folha .folha-escrita-linha { display: none; }
-/* o mandar que ainda não pode (falta o título ou a praça): apagado, e o clique diz o motivo */
-.escrita-mandar[data-falta] { opacity: 0.55; }
 /* a pergunta da liberação na faixa (a reaprovação): no lugar dos botões */
 .escrita-aprovacao-pergunta .pergunta-liberacao { justify-content: flex-end; }
 

@@ -718,7 +718,7 @@ function CampoSelo({ selo, semente, mudar }: { selo: string; semente: string; mu
  * porquê de ela não mudar, dito no rótulo), só mostra.
  * @param atencao a praça que falta pede atenção (o fundo levemente tingido), até ser escolhida
  */
-export function SeletorDePraca({ valor, escolher, travada, atencao = false, className = '' }: { valor: string; escolher?: (praca: string) => void; travada?: string; atencao?: boolean; className?: string }) {
+export function SeletorDePraca({ valor, escolher, travada, atencao = false, className = '', noPeNoCelular }: { valor: string; escolher?: (praca: string) => void; travada?: string; atencao?: boolean; className?: string; noPeNoCelular?: boolean }) {
   return (
     <EscolhaNoBalao
       className={`seletor-de-praca ${className}`.trim()}
@@ -731,6 +731,7 @@ export function SeletorDePraca({ valor, escolher, travada, atencao = false, clas
       vazio="praça?"
       disabled={!escolher || !!travada}
       largura={160}
+      noPeNoCelular={noPeNoCelular}
     />
   );
 }
@@ -1137,7 +1138,7 @@ function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite,
             {celular && <span className="claquete-resumo-na-cabeca">{recolhida ? resumo : ''}</span>}
             <Icone nome="baixo" tam={14} traco={2.2} />
           </button>
-          <Dobra dobrada={celular && recolhida}>
+          {!celular && (
             <span className="claquete-nome">
               <span className={nome ? 'claquete-nome-texto' : 'claquete-nome-texto vago'}>{nome || 'escreva no título'}</span>
               {trocar && (
@@ -1146,7 +1147,7 @@ function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite,
                 </button>
               )}
             </span>
-          </Dobra>
+          )}
           {!celular && (
             <Dobra dobrada={!recolhida || !resumo}>
               <p className="claquete-resumo">{resumo}</p>
@@ -1155,7 +1156,20 @@ function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite,
         </div>
         <Dobra dobrada={recolhida} id="claquete-da-escrita-campos">
           <div className="claquete-campos">
-            <div className="campo-c largo">
+            {celular && (
+              <div className="campo-c largo claquete-nome-no-celular">
+                <small>Claquete</small>
+                {trocar ? (
+                  <button type="button" className="claquete-linha-de-toque" onClick={trocar}>
+                    <span className={nome ? 'claquete-nome-texto' : 'claquete-nome-texto vago'}>{nome || 'escreva no título'}</span>
+                    <Icone nome="direita" tam={14} />
+                  </button>
+                ) : (
+                  <span className={nome ? 'claquete-nome-texto' : 'claquete-nome-texto vago'}>{nome || 'escreva no título'}</span>
+                )}
+              </div>
+            )}
+            <div className="campo-c largo claquete-atracao">
               <small>Atração</small>
               <div className={dados.programa ? '' : 'vago'}>{dados.programa || 'pelo título'}</div>
             </div>
@@ -1165,7 +1179,7 @@ function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite,
             </div>
             <div className="campo-c">
               <small>Praça</small>
-              <SeletorDePraca className="praca-c" valor={dados.praca ?? ''} escolher={escolherPraca} travada={pracaTravada} />
+              <SeletorDePraca className="praca-c" valor={dados.praca ?? ''} escolher={escolherPraca} travada={pracaTravada} noPeNoCelular />
             </div>
             <div className="campo-c" data-palpite={duracaoPalpite || undefined}>
               <small>Duração</small>

@@ -272,7 +272,7 @@ function ArtesDaEscrita({ editor, escreve, abrirArte, arteAberta }: { editor: Ed
     if (escreve) abrirArte(a.marca.id);
   };
   return (
-    <ArtesQueRecolhem className="artes-da-escrita" rotulo="Artes" bloco n={artes.length} cabeca={{ icone: 'arte', seta: 'na-ponta', estado: 'vão para a arte', ajuda: AJUDA_DAS_ARTES }}>
+    <ArtesQueRecolhem className="artes-da-escrita" rotulo="Artes" bloco recolhidaSemEscolha n={artes.length} cabeca={{ icone: 'arte', seta: 'na-ponta', estado: 'vão para a arte', ajuda: AJUDA_DAS_ARTES }}>
       <ol className="artes so-lista">
         <Vagas
           itens={artes}

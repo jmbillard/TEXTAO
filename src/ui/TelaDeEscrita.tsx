@@ -128,6 +128,25 @@ async function lerOEnvio(id: string): Promise<{ leitura: Leitura; envio?: Ultimo
 /** O Enviar da folha (#194): o roteiro como está, a claquete conferida, o motivo e, no reenvio, a resposta da liberação. */
 export type EnviarDaFolha = (escrito: Roteiro, conferida: ClaqueteConferida, opcoes: { motivo: string; liberada?: boolean; jaEnviado: boolean }) => Promise<EnvioFeito>;
 
+/** "Falta a praça" no resumo do Mandar: a lista da praça já aberta. A praça mora na claquete, que pode estar recolhida
+    ou atrás do "Claquete e cartões": os dois abrem antes, e a lista abre quando a claquete já está no lugar. */
+function abrirAPraca() {
+  const cartoes = document.querySelector<HTMLButtonElement>('.coluna-da-decupagem:not(.com-cartoes) .decupagem-cartoes');
+  const claquete = document.querySelector<HTMLButtonElement>('.claquete-da-escrita .claquete-cabeca[aria-expanded="false"]');
+  cartoes?.click();
+  claquete?.click();
+  setTimeout(
+    () => {
+      const botao = document.querySelector<HTMLButtonElement>('.claquete-da-escrita .seletor-de-praca:not(.claquete-duracao) > .escolha-no-balao') ?? document.querySelector<HTMLButtonElement>('.folha-escrita-praca .escolha-no-balao');
+      if (!botao) return;
+      botao.scrollIntoView({ block: 'nearest' });
+      botao.focus();
+      botao.click();
+    },
+    cartoes || claquete ? 320 : 0,
+  );
+}
+
 export function TelaDeEscrita({ id, voltar, rotuloDoVoltar, abrirNaRevisao, avisar, pessoa, topo, enviar, envio, abrirOEscrito, descartar }: Props) {
   const [leitura, setLeitura] = useState<Leitura | undefined>(undefined);
   const [ultimo, setUltimo] = useState<UltimoEnvio | undefined>(undefined);
@@ -327,7 +346,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
     if (linha === 'titulo' || linha === 'praca') {
       setPedidas(faltaParaMandar(metaDeAgora(), siglasDasPracas(pracasRegistradas())));
       if (linha === 'titulo') titulo.current?.focus();
-      else document.querySelector<HTMLButtonElement>('.folha-escrita-praca .escolha-no-balao')?.focus();
+      else abrirAPraca();
     } else if (linha === 'tempo') {
       const cartao = document.querySelector<HTMLElement>('.cartao-do-tempo');
       cartao?.querySelector<HTMLButtonElement>('[aria-expanded="false"]')?.click();
@@ -713,7 +732,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
           pronto={liberado}
           programa={() => metaDeAgora().programa}
           comentar={comentarOTexto}
-          enviar={podeEnviar ? { abrir: abrirEnviar, pode: liberado, enviado: estadoDoEscrito === 'enviado' } : podeMandar ? { abrir: mandar, pode: liberado && !aprovacao.agindo, enviado: false, rotulo: 'Mandar para aprovar', nome: 'Mandar' } : undefined}
+          enviar={podeEnviar ? { abrir: abrirEnviar, pode: liberado, enviado: estadoDoEscrito === 'enviado' } : podeMandar ? { abrir: mandar, pode: liberado && !aprovacao.agindo, enviado: false, rotulo: 'Mandar para aprovar' } : undefined}
         />
       )}
       {resumoDoMandar && editor && podeMandar && (

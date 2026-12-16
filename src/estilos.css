@@ -297,6 +297,8 @@ a.card-existente:is(:hover, :focus-visible) b { text-decoration-line: underline;
 .aviso {
   max-width: 560px; box-sizing: border-box; background: var(--tinta); color: var(--papel); padding: 10px 18px; border-radius: 12px;
   font: 500 13.5px/1.35 var(--sans); box-shadow: var(--sombra-menu); animation: surgir 0.25s var(--suave);
+  /* o caminho longo ("Copiado: /Volumes/…") quebra dentro da pílula, até no meio do nome */
+  min-width: 0; overflow-wrap: anywhere;
 }
 /* #489: com a caixinha do desfazer na tela, o aviso solto sobe e empilha acima dela, sem cobrir: a caixinha grava a altura
    dela (mais 10px) em `--sobe-do-desfazer` na própria `.avisos`; sem a caixinha, a variável some e ele desce de volta */
@@ -1128,9 +1130,10 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .claquete-cabeca:focus-visible { outline: 2px solid var(--claquete-falta); outline-offset: 2px; border-radius: 4px; }
 .claquete-resumo-na-cabeca { flex: 1; min-width: 0; font: 500 14px/1.3 var(--sans); overflow-wrap: anywhere; }
 .claquete-nome { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; padding-top: 2px; }
-.claquete-nome-texto { min-width: 0; font: 600 17px/1.25 var(--mono); letter-spacing: 0.01em; overflow-wrap: anywhere; }
+/* o nome da chamada em sans normal, como os outros valores da claquete (a Redação fica no mono) */
+.claquete-nome-texto { min-width: 0; font: 500 14px/1.3 var(--sans); overflow-wrap: anywhere; }
 .claquete-nome-texto.vago { font: 500 14px/1.3 var(--sans); color: var(--claquete-falta); }
-.claquete-da-escrita .claquete-trocar { color: inherit; opacity: 0.62; font-size: 12.5px; }
+.claquete-da-escrita .claquete-trocar { color: inherit; opacity: 0.62; font: 500 12.5px var(--sans); }
 .claquete-da-escrita .claquete-trocar:is(:hover, :focus-visible) { opacity: 0.92; }
 .claquete-resumo { margin: 0; padding-top: 6px; font: 500 12.5px/1.35 var(--sans); opacity: 0.72; overflow-wrap: anywhere; }
 .claquete-campos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 14px; }
@@ -1156,6 +1159,30 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
   .claquete-campos { grid-template-columns: minmax(0, 1fr); }
   .claquete-campos > .campo-c:nth-last-child(2):not(.largo) { border-bottom: 1px solid color-mix(in srgb, currentColor 30%, transparent); padding-bottom: 8px; }
   .claquete-cabeca { min-height: 44px; }
+  /* aberta, cada campo é uma linha de toque, o nome à esquerda e o valor na ponta com a seta; a praça e a duração
+     abrem a folha que sobe. A ordem do protótipo: claquete, redação, praça, duração e atração */
+  .claquete-da-escrita .quadro { padding: 2px 0 6px; }
+  .claquete-da-escrita .campo-c.nome { padding-inline: 14px; }
+  .claquete-da-escrita .claquete-campos > .campo-c { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; box-sizing: border-box; margin: 0; padding: 6px 14px; border-bottom: 0; box-shadow: 0 -1px 0 color-mix(in srgb, currentColor 18%, transparent); }
+  .claquete-da-escrita .claquete-campos > .campo-c > small { margin: 0; font: 400 14px var(--sans); letter-spacing: 0; text-transform: none; opacity: 0.72; }
+  .claquete-da-escrita .claquete-campos > .campo-c > :not(small) { min-width: 0; text-align: right; font: 600 15px/1.3 var(--sans); }
+  .claquete-da-escrita .claquete-campos > .claquete-atracao { order: 1; }
+  .claquete-da-escrita .claquete-campos > .campo-c[data-palpite] { background: color-mix(in srgb, var(--claquete-falta) 14%, transparent); }
+  .claquete-da-escrita .claquete-redacao { font-family: var(--sans) !important; }
+  .claquete-da-escrita .claquete-linha { justify-content: flex-end; min-height: 0; }
+  .claquete-linha-de-toque { all: unset; display: flex; align-items: center; gap: 6px; min-width: 0; cursor: pointer; }
+  .claquete-linha-de-toque::after { content: ''; position: absolute; inset: 0; }
+  .claquete-linha-de-toque:focus-visible { outline: 2px solid var(--claquete-falta); outline-offset: 2px; border-radius: 4px; }
+  .claquete-linha-de-toque > svg { flex: none; opacity: 0.6; }
+  .claquete-linha-de-toque .claquete-nome-texto { font: 600 15px/1.3 var(--sans); }
+  /* o seletor sem a pílula: o valor e a seta, e a linha inteira é o alvo */
+  .claquete-da-escrita .claquete-campos .escolha-no-balao-caixa.seletor-de-praca { position: static; }
+  .claquete-da-escrita .claquete-campos .escolha-no-balao-caixa.seletor-de-praca .escolha-no-balao { height: auto; min-width: 0; gap: 6px; padding: 0; border: 0; background: none; font: 600 15px var(--sans); letter-spacing: 0; }
+  .claquete-da-escrita .claquete-campos .escolha-no-balao-caixa.seletor-de-praca .escolha-no-balao::after { content: ''; position: absolute; inset: 0; }
+  .claquete-da-escrita .claquete-campos .escolha-no-balao-caixa.seletor-de-praca .escolha-no-balao svg { transform: rotate(-90deg); }
+  .claquete-da-escrita .claquete-campos .escolha-no-balao-caixa.seletor-de-praca .escolha-no-balao:is(:hover, :focus, [aria-expanded='true']) { background: none; box-shadow: none; outline: 0; }
+  .claquete-da-escrita .claquete-campos > .campo-c:has(.escolha-no-balao:is([aria-expanded='true'], :focus-visible)) { background: color-mix(in srgb, currentColor 8%, transparent); }
+  .claquete-da-escrita .claquete-campos .claquete-palpite { position: relative; z-index: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .claquete-cabeca > svg, .claquete-da-escrita .campo-c.nome { transition: none; } }
 
@@ -4140,3 +4167,19 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .protecao-da-tela .cartao-aviso .botao { align-self: flex-start; justify-self: start; }
 @media (max-width: 600px) { .protecao-da-tela { margin-top: 24px; padding: 0 16px; } }
 
+
+/* no toque, os alvos pequenos crescem até 44 px (no mouse, ficam como estão): o botão de ícone pequeno e o botão de
+   texto; o "?" de ajuda guarda o círculo de 20 px e ganha a área de toque em volta */
+@media (pointer: coarse) {
+  .botao-icone.pequeno { width: 44px; height: 44px; }
+  .botao-texto { min-width: 44px; min-height: 44px; }
+  .botao { min-height: 44px; }
+  .menu-de-contexto.folha-de-baixo .menu-grade .menu-item { min-height: 44px; }
+  .cfg-ajuda > button { position: relative; }
+  .cfg-ajuda > button::after { content: ''; position: absolute; inset: -12px; }
+  .botao-atalhos::after { content: ''; position: absolute; inset: -8px; }
+  /* o seletor Texto · Colunas · Folha guarda a cara e ganha a área de toque em cima e embaixo */
+  .escrita-ver .segmento button { position: relative; }
+  .escrita-ver .segmento button::after { content: ''; position: absolute; inset: -8px 0; }
+  .claquete-cabeca { min-height: 44px; }
+}

@@ -105,7 +105,7 @@ async function aprovarNaPagina(navegador, servidor) {
   await p.keyboard.press('Enter');
   await p.keyboard.type('HOJE, 15H', { delay: 8 });
   await p.keyboard.press('ControlOrMeta+u');
-  await p.waitForSelector('.artes-da-escrita .arte-da-escrita >> nth=1');
+  await p.waitForSelector('.artes-da-escrita .arte-da-escrita >> nth=1', { state: 'attached' });
   // #433: a praça na folha, obrigatória para mandar para aprovar
   await escolherNoBalao(p.locator('.folha-escrita-praca'), 'RJ');
   await p.waitForSelector('.escrita-salvo[data-salvamento="salvo"]', { timeout: 8000 });
