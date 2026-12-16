@@ -19,17 +19,26 @@
 .pr-andamento-trilho { width: 120px; height: 4px; border-radius: 2px; background: var(--regua); overflow: hidden; }
 .pr-andamento-trilho i { display: block; height: 100%; border-radius: 2px; background: var(--tinta); transition: width var(--medio) var(--suave); }
 
-/* a barra que fica: as listas e o lote; as pílulas e a praça rolam com a página */
+/* a barra que fica: as listas; a praça e as pílulas rolam com a página, juntas, à esquerda */
 .pr-barra { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 8px 0; background: var(--mesa); border-bottom: 1px solid var(--regua); }
-.pr-abas { flex-wrap: wrap; min-width: 0; }
-.pr-lote { margin-left: auto; }
-.pr-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-width: 0; padding-top: 12px; }
-.pr-pracas { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
+.pr-abas { flex-wrap: wrap; gap: 4px; min-width: 0; }
+/* as abas, sóbrias (sem risco e sem o laranja da escolha): a escolhida no fundo levemente tingido, o mesmo da linha
+   escolhida; a contagem numa bolinha, na cor da falta enquanto há pendência e neutra no zero; a lista vazia, apagada */
+.pr-abas > .pr-aba { flex: none; gap: 7px; padding: 7px 10px; white-space: nowrap; transition: color var(--rapido) var(--suave), background-color var(--rapido) var(--suave); }
+.pr-abas > .pr-aba[aria-selected='true'] { background: color-mix(in srgb, var(--tinta) 8%, transparent); padding-inline: 12px; }
+.pr-abas > .pr-aba :is(sup, b) { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 20px; height: 20px; margin: 0; padding: 0 6px; border-radius: 10px; background: color-mix(in srgb, var(--tinta) 7%, transparent); color: var(--tinta2); font: 600 11px var(--mono); vertical-align: 1px; align-self: center; transition: color var(--rapido) var(--suave), background-color var(--rapido) var(--suave); }
+.pr-abas > .pr-aba b { margin-left: 4px; }
+.pr-abas > .pr-aba[aria-selected='true'] :is(sup, b) { background: var(--papel); }
+.pr-abas > .pr-aba-pendente :is(sup, b), .pr-abas > .pr-aba-pendente[aria-selected='true'] :is(sup, b) { background: var(--falta-fundo); color: var(--falta); }
+.pr-abas > .pr-aba-vazia:not([aria-selected='true']) { color: var(--tinta3); }
+.pr-abas > .pr-aba-vazia:not([aria-selected='true']) :is(sup, svg) { opacity: 0.6; }
+.pr-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; padding-top: 12px; }
+.pr-pracas { display: inline-flex; align-items: center; gap: 6px; }
 .pr-pilulas { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 
 /* os botões da peça: o texto pode quebrar, nunca cortar */
 .pr-botao { height: auto; min-height: 34px; padding: 6px 13px; white-space: normal; text-align: left; line-height: 1.25; font-size: 13.5px; }
-.pr-botao:focus-visible, .pr-linha-nome:focus-visible, .pr-campo:focus-visible, .pr-marca:focus-visible, .pr-lapis:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
+.pr-botao:focus-visible, .pr-linha-nome:focus-visible, .pr-marca:focus-visible, .pr-lapis:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
 .pr-agir { font-weight: 600; }
 .pr-quieto { color: var(--tinta2); font-weight: 500; }
 .pr-perigo { color: var(--perigo); border-color: color-mix(in srgb, var(--perigo) 40%, var(--regua)); font-weight: 600; }
@@ -72,14 +81,19 @@
 .pr-falta-valor { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding-top: 7px; }
 .pr-falta-acoes { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
 .pr-valor { overflow-wrap: anywhere; min-width: 0; }
-.pr-valor[data-mono] { font: 400 12.5px/1.5 var(--mono); }
 .pr-motivo { color: var(--tinta2); font-size: 12.5px; overflow-wrap: anywhere; min-width: 0; }
 .pr-aviso { display: inline-flex; align-items: baseline; gap: 6px; margin: 0; color: var(--falta); font-size: 12.5px; font-weight: 500; overflow-wrap: anywhere; min-width: 0; }
 .pr-falta-texto { color: var(--falta); }
 .pr-keys { display: inline-flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .pr-key { padding: 1px 7px; border: 1px solid var(--regua-forte); border-radius: var(--raio-etiqueta); background: var(--papel); font: 500 12px/1.6 var(--mono); overflow-wrap: anywhere; min-width: 0; }
-.pr-campo { box-sizing: border-box; height: 34px; width: 100%; max-width: 360px; min-width: 0; margin-top: -7px; padding: 0 10px; border: 1px dashed var(--falta); border-radius: 9px; background: var(--papel); color: var(--tinta); font: 400 13.5px var(--sans); }
-.pr-campo::placeholder { color: var(--tinta3); }
+/* escrever o valor: o campo de caminho do app, em linhas, e os chips das keys. O caminho se lê na mesma letra do campo
+   e o campo abre em cima dele (a borda e o recuo ficam para fora, pela margem negativa; à direita, o caminho lido
+   guarda o recuo do campo, para a linha quebrar no mesmo ponto): o texto não sai do lugar */
+.pr-valor[data-mono] { display: block; align-self: stretch; padding-right: 13px; font: 500 13px/1.5 var(--mono); }
+.pr-campo { display: block; align-self: stretch; min-width: 0; }
+.pr-caminho { margin: -10px 0 -10px -13px; }
+.pr-falta:is([data-campo='projeto'], [data-campo='output']) .pr-falta-valor { gap: 12px; }
+.pr-tela .pr-chips { max-width: 360px; margin: -4px 0 2px; background: var(--papel); }
 
 /* as Produções: o grupo da key e os membros */
 .pr-grupo { display: flex; flex-direction: column; margin-bottom: 12px; padding: 6px; border: 1px solid var(--regua); border-radius: 18px; background: var(--papel); }
@@ -209,7 +223,8 @@ label.pr-monte-linha:hover { background: var(--neutro); }
   .pr-falta { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .pr-falta-campo { line-height: 1.4; }
   .pr-falta-valor, .pr-grupo-cabeca .pr-falta-valor { padding-top: 0; }
-  .pr-campo { margin-top: 2px; max-width: none; }
+  .pr-falta:is([data-campo='projeto'], [data-campo='output']) .pr-falta-valor { padding-top: 6px; }
+  .pr-tela .pr-chips { max-width: none; margin-top: 2px; }
   .pr-falta-acoes { justify-content: flex-start; }
   .pr-grupo-cabeca .pr-falta { grid-template-columns: minmax(0, 1fr); }
   .pr-monte-linha { grid-template-columns: 18px minmax(0, 1fr); }
@@ -220,17 +235,18 @@ label.pr-monte-linha:hover { background: var(--neutro); }
 }
 /* o toque: alvos de 44 px */
 @media (max-width: 600px), (pointer: coarse) {
-  .pr-botao, .pr-linha-nome, .pr-marca, .pr-campo, .pr-visto, .pr-monte-linha { min-height: 44px; }
-  .pr-marca, .pr-campo { height: 44px; }
+  .pr-botao, .pr-linha-nome, .pr-marca, .pr-chips, .pr-visto, .pr-monte-linha { min-height: 44px; }
+  .pr-marca { height: 44px; }
   .pr-lapis { width: 44px; height: 44px; }
-  .pr-abas > button, .pr-pilulas > button, .pr-pracas > button, .pr-fora > button { min-height: 44px; }
+  .pr-abas > button, .pr-pilulas > button, .pr-fora > button { min-height: 44px; }
   .pr-escolha > button { min-height: 44px; min-width: 44px; }
   .pr-tela [class~='botao-texto'] { min-height: 44px; padding-inline: 6px; }
 }
-/* no celular, as cinco listas cabem numa linha só */
+/* no celular, as cinco listas cabem numa linha só; se a contagem crescer, a linha rola de lado, sem barra */
 @media (max-width: 600px) {
-  .pr-abas { flex-wrap: nowrap; gap: 0; }
-  .pr-abas > button { padding-inline: 7px; }
+  .pr-abas { flex-wrap: nowrap; gap: 0; overflow-x: auto; scrollbar-width: none; }
+  .pr-abas > .pr-aba, .pr-abas > .pr-aba[aria-selected='true'] { gap: 4px; padding-inline: 5px; }
+  .pr-abas > .pr-aba :is(sup, b) { min-width: 18px; padding: 0 5px; }
 }
 /* com a folha de opções aberta no pé do celular, a caixinha sobe para o alto: não cobre a última opção */
 @media (max-width: 600px) {

@@ -5,14 +5,17 @@
    O que é novo por dentro: a Falta (o buraco com o palpite e o motivo à vista), o grupo da key, a comparação dos cards,
    a conferência do lote, o apagar que o Enter não dispara e o pé que guarda o lugar da caixinha do desfazer.
    O resto é peça do app: `AbaDaLista`, `PilulaDeFiltro`, `EscolhaNoBalao`, `BolinhaDeEstado`, `BolinhaDeAviso`,
-   `SeloDaPraca`, `BotaoDoTrello`, `CartaoDeAviso`, `EtiquetaDeNovo`, `CaixinhaDoDesfazer`, `Vagas`, `Dobra`, `Vazio`. */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+   `SeloDaPraca`, `BotaoDoTrello`, `CartaoDeAviso`, `EtiquetaDeNovo`, `CaixinhaDoDesfazer`, `Vagas`, `Dobra`, `Vazio`,
+   o `CampoDeCaminho` (em linhas, no lugar do caminho que se lê) e os `Chips` das keys. */
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { AbaDaLista, BolinhaDeAviso, BolinhaDeEstado, BotaoDoTrello, CartaoDeAviso, PilulaDeFiltro, Vazio } from '../../../src/ui/pecas';
 import { Dobra } from '../../../src/ui/ArtesQueRecolhem';
 import { EscolhaNoBalao, type OpcaoDaEscolha } from '../../../src/ui/BalaoDeEscolha';
+import { CampoDeCaminho } from '../../../src/ui/CampoDeCaminho';
 import { EtiquetaDeNovo } from '../../../src/ui/ConversaDoCard';
 import { CaixinhaDoDesfazer } from '../../../src/ui/desfazer';
 import { Icone, type NomeIcone } from '../../../src/ui/icones';
+import { Chips } from '../../../src/ui/pecasDosCadastros';
 import { SeloDaPraca } from '../../../src/ui/SeloDaPraca';
 import { Vagas } from '../../../src/ui/vagas';
 import { pecaNova } from '../../base/PecaNova';
@@ -26,7 +29,7 @@ type Aba = ListaId | 'resolvidos';
 const LISTAS: readonly { id: ListaId; nome: string; icone: NomeIcone; comPraca: boolean }[] = [
   { id: 'atracoes', nome: 'Atrações', icone: 'atracao', comPraca: false },
   { id: 'producoes', nome: 'Produções', icone: 'producao', comPraca: true },
-  { id: 'duplicadas', nome: 'Duplicadas', icone: 'duplicar', comPraca: true },
+  { id: 'duplicadas', nome: 'Duplicadas', icone: 'paginas', comPraca: true },
   { id: 'manutencao', nome: 'Manutenção', icone: 'ajustes', comPraca: true },
 ];
 const TIPO_DO_AVISO: Record<Aviso['tipo'], { nome: string; icone: NomeIcone }> = {
@@ -41,6 +44,9 @@ const emLista = (nomes: string[], max = 3) => (nomes.length <= max ? nomes.join(
 const porPraca = (ps: readonly Producao[]) => PRACAS.map((s) => [s, ps.filter((p) => p.praca === s).length] as const).filter(([, n]) => n).map(([s, n]) => `${n} ${s === 'RJ' ? 'do' : 'de'} ${s}`).join(' e ');
 const entregues = (c: Card) => c.artes.filter((a) => a.entregue).length;
 const resumoDasArtes = (c: Card) => (c.artes.length ? `${entregues(c)} de ${c.artes.length}` : 'nenhuma');
+const TODAS_AS_PRACAS = 'todas';
+/** As pastas que o PROMeiro já conhece (as das atrações e as dos palpites): o autocompletar do campo de caminho. */
+const PASTAS_CONHECIDAS = [...new Set(ATRACOES.flatMap((a) => (['projeto', 'output'] as const).flatMap((c) => [a.tem[c], a.palpites[c]?.valor])).filter((v): v is string => !!v))];
 
 /** O que a pessoa usou por último (teclado ou toque) e quando a tela gravou pela última vez: o foco só anda sozinho
     para quem está no teclado, e um Enter nunca vale por duas decisões. */
@@ -124,7 +130,31 @@ function Falta({ campo, de, palpite, opcoes, gravar, conferir, verbo = 'Aceitar'
   const [escrevendo, setEscrevendo] = useState(false);
   const [texto, setTexto] = useState('');
   const [pendente, setPendente] = useState<Conferido | null>(null);
+  /** nas keys, o que está digitado e ainda não virou chip */
+  const [solto, setSolto] = useState(false);
+  const desistiu = useRef(false);
+  const lugar = useRef<HTMLSpanElement>(null);
   const nome = NOME_DO_CAMPO[campo];
+  const caminho = campo === 'projeto' || campo === 'output';
+  // o lápis abre o campo já com o foco, o cursor no fim
+  useEffect(() => {
+    const el = escrevendo ? lugar.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>('input, textarea') : null;
+    if (!el) return;
+    el.focus({ preventScroll: true });
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, [escrevendo]);
+  const escrever = (valor: string) => {
+    desistiu.current = false;
+    setTexto(valor);
+    setEscrevendo(true);
+  };
+  const desistir = () => {
+    desistiu.current = true;
+    setEscrevendo(false);
+    setPendente(null);
+    setSolto(false);
+  };
+  const mudar = (valor: string) => (setTexto(valor), setPendente(null));
   const tentar = (valor: string, mesmoAssim = false) => {
     const v = valor.trim();
     if (!v) return;
@@ -133,9 +163,23 @@ function Falta({ campo, de, palpite, opcoes, gravar, conferir, verbo = 'Aceitar'
     setPendente(null);
     setEscrevendo(false);
     setTexto('');
+    setSolto(false);
     gravar(v);
   };
+  /** Sair do campo de caminho ou o Enter, como no card: grava o que mudou; o palpite sem mudança só fecha. */
+  const sairDoCaminho = () => {
+    if (desistiu.current) return;
+    if (palpite && texto.trim() === palpite.valor) return desistir();
+    tentar(texto);
+  };
+  const tecla = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && palpite) return desistir();
+    // nas keys, o Enter no campo vazio guarda os chips (com texto, o Enter cria o chip)
+    if (campo === 'keys' && e.key === 'Enter' && !e.repeat && (e.target as HTMLInputElement).value === '') tentar(texto);
+  };
   const comPalpite = !!palpite && !escrevendo;
+  // no caminho, sair do campo grava: o clique num botão da linha não pode tirar o foco antes da hora
+  const ficarNoCampo = caminho ? (e: MouseEvent) => e.preventDefault() : undefined;
   return (
     <div className="pr-falta" data-campo={campo}>
       {!semRotulo && <span className="pr-falta-campo">{nome}</span>}
@@ -157,25 +201,22 @@ function Falta({ campo, de, palpite, opcoes, gravar, conferir, verbo = 'Aceitar'
           <span className="pr-motivo">{dica ?? 'sem palpite: escolha na lista'}</span>
         ) : (
           <>
-            <input
-              className="pr-campo"
-              data-foco
-              autoFocus={escrevendo}
-              value={texto}
-              placeholder={campo === 'keys' ? 'key (várias com vírgula)' : campo === 'projeto' ? 'PROJETOS/2026/…' : 'OUTPUT/2026/…'}
-              aria-label={`${nome} de ${de}`}
-              onChange={(e) => (setTexto(e.target.value), setPendente(null))}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.repeat) (e.preventDefault(), tentar(texto));
-                if (e.key === 'Escape' && palpite) (setEscrevendo(false), setPendente(null));
-              }}
-            />
+            <span ref={lugar} className="pr-campo" data-foco onKeyDown={tecla} onInput={campo === 'keys' ? (e) => setSolto((e.target as HTMLInputElement).value.trim() !== '') : undefined}>
+              {caminho ? (
+                <CampoDeCaminho emLinhas className="pr-caminho" rotulo={`${nome} de ${de}`} valor={texto} mudar={mudar} gravar={sairDoCaminho} referencias={PASTAS_CONHECIDAS} />
+              ) : (
+                <Chips className="pr-chips" itens={texto.split(',').map((k) => k.trim()).filter(Boolean)} mudar={(ks) => mudar(ks.join(', '))} rotulo={`${nome} de ${de}`} placeholder="key (várias com vírgula)" />
+              )}
+            </span>
             {pendente ? (
               <span className="pr-aviso" role="alert">
                 <BolinhaDeEstado estado="falta" /> {pendente.aviso}
               </span>
             ) : (
-              <span className="pr-motivo">{dica ?? (palpite ? 'Esc volta ao palpite' : 'sem palpite: nenhuma claquete chegou com este nome em 90 dias')}</span>
+              <span className="pr-motivo">
+                {palpite ? palpite.motivo : (dica ?? 'sem palpite: nenhuma claquete chegou com este nome em 90 dias')}
+                {palpite && extra}
+              </span>
             )}
           </>
         )}
@@ -189,19 +230,24 @@ function Falta({ campo, de, palpite, opcoes, gravar, conferir, verbo = 'Aceitar'
         {opcoes ? (
           <EscolhaNoBalao valor={palpite?.valor ?? ''} opcoes={opcoes} escolher={(v) => tentar(v, true)} rotulo={palpite ? `Trocar ${nome} de ${de}` : `Escolher ${nome} de ${de}`} titulo={palpite ? `Trocar ${nome}` : `Escolher ${nome}`} vazio={`escolher ${nome}`} fixo icone={palpite ? <Icone nome="lapis" tam={15} /> : undefined} noPeNoCelular className="pr-escolha" dados={palpite && !palpite.aviso ? undefined : { 'data-foco': '' }} />
         ) : comPalpite ? (
-          <button type="button" className="botao-icone pr-lapis" {...(palpite.aviso ? { 'data-foco': '' } : {})} title={`Escrever outro valor para ${nome}`} aria-label={`Escrever outro valor para ${nome} de ${de}`} onClick={() => (setTexto(palpite.valor), setEscrevendo(true))}>
+          <button type="button" className="botao-icone pr-lapis" {...(palpite.aviso ? { 'data-foco': '' } : {})} title={`Escrever outro valor para ${nome}`} aria-label={`Escrever outro valor para ${nome} de ${de}`} onClick={() => escrever(palpite.valor)}>
             <Icone nome="lapis" tam={15} />
           </button>
         ) : (
           <>
             {pendente && !pendente.barra && (
-              <button type="button" className="botao pr-botao pr-agir" onClick={() => tentar(texto, true)}>
+              <button type="button" className="botao pr-botao pr-agir" onMouseDown={ficarNoCampo} onClick={() => tentar(texto, true)}>
                 Usar mesmo assim
               </button>
             )}
-            {texto.trim() !== '' && !pendente && (
-              <button type="button" className="botao pr-botao pr-agir" onClick={() => tentar(texto)}>
+            {(texto.trim() !== '' || solto) && !pendente && (
+              <button type="button" className="botao pr-botao pr-agir" onMouseDown={ficarNoCampo} onClick={() => tentar(texto)}>
                 Guardar
+              </button>
+            )}
+            {palpite && (
+              <button type="button" className="botao pr-botao pr-quieto" onMouseDown={ficarNoCampo} onClick={desistir}>
+                Cancelar
               </button>
             )}
           </>
@@ -939,7 +985,7 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
       if (!aqui) setAtivo(largo && proxima ? proxima.dataset.linha!.replace(/^g:.*/, '') || null : null);
       if (!porTeclado) return;
       const marcado = proxima?.querySelector<HTMLElement>('[data-foco]') ?? el.querySelector<HTMLElement>('[data-fim]');
-      const alvo = marcado?.matches('button, input') ? marcado : marcado?.querySelector<HTMLElement>('button, input');
+      const alvo = marcado?.matches('button, input') ? marcado : marcado?.querySelector<HTMLElement>('button, input, textarea');
       if (alvo && !(alvo as HTMLButtonElement).disabled) alvo.focus();
       alvo?.scrollIntoView({ block: 'nearest' });
     }, 90);
@@ -1049,7 +1095,6 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
         }
     }
   }
-  const comPalpite = doLote.filter((i) => i.monte !== 'sem' && !i.travado).length;
   const gravarOLote = (marcados: DoLote[]) => {
     const campos = [...new Set(marcados.map((i) => i.campo))].map((c) => `${marcados.filter((i) => i.campo === c).length} de ${NOME_DO_CAMPO[c]}`);
     setConferindo(false);
@@ -1059,7 +1104,7 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
     const porTeclado = uso.teclado;
     setTimeout(() => {
       const marcado = raiz.current?.querySelector<HTMLElement>('[data-linha] [data-foco]') ?? raiz.current?.querySelector<HTMLElement>('[data-fim]');
-      const alvo = marcado?.matches('button, input') ? marcado : marcado?.querySelector<HTMLElement>('button, input');
+      const alvo = marcado?.matches('button, input') ? marcado : marcado?.querySelector<HTMLElement>('button, input, textarea');
       if (porTeclado) alvo?.focus();
     }, 120);
   };
@@ -1168,25 +1213,13 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
       <div className="pr-barra" ref={barra}>
         <div className="abas-cad pr-abas" role="tablist" aria-label="As listas de pendências">
           {minhas.map((l) => (
-            <AbaDaLista key={l.id} nome={l.nome} icone={<Icone nome={l.icone} tam={16} />} aba={{ ativa: aba === l.id, total: total[l.id], abrir: () => abrir(l.id) }} />
+            <AbaDaLista key={l.id} nome={l.nome} icone={<Icone nome={l.icone} tam={16} />} classe={total[l.id] ? 'pr-aba pr-aba-pendente' : 'pr-aba pr-aba-vazia'} aba={{ ativa: aba === l.id, total: total[l.id], abrir: () => abrir(l.id) }} />
           ))}
-          <AbaDaLista nome="Resolvidos hoje" icone={<Icone nome="historico" tam={16} />} aba={{ ativa: aba === 'resolvidos', total: passos.length, abrir: () => abrir('resolvidos') }} />
+          <AbaDaLista nome="Resolvidos" icone={<Icone nome="historico" tam={16} />} classe={passos.length ? 'pr-aba' : 'pr-aba pr-aba-vazia'} aba={{ ativa: aba === 'resolvidos', total: passos.length, abrir: () => abrir('resolvidos') }} />
         </div>
-        {lista && !conferindo && comPalpite > 1 && (
-          <button type="button" className="botao pr-botao pr-lote" data-lote onClick={() => (setConferindo(true), scrollTo({ top: 0 }))}>
-            Conferir os {comPalpite} palpites
-          </button>
-        )}
       </div>
       {lista && !conferindo && (pilulas.some((p) => p.n > 0) || lista.comPraca) && (
         <div className="pr-filtros">
-          <span className="pr-pilulas" role="group" aria-label="Filtrar pelo que falta">
-            {pilulas.filter((p) => p.n > 0 || pilula === p.id).map((p) => (
-              <PilulaDeFiltro key={p.id} ligado={pilula === p.id} n={p.n} alternar={() => (setPilula((x) => (x === p.id ? null : p.id)), setFicam(new Set()), setAtivo(null))}>
-                {p.nome}
-              </PilulaDeFiltro>
-            ))}
-          </span>
           {lista.comPraca &&
             (pessoa.pracas ? (
               <span className="pr-pracas">
@@ -1195,14 +1228,15 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
                 ))}
               </span>
             ) : (
-              <span className="pr-pracas" role="group" aria-label="Filtrar pela praça">
-                {PRACAS.map((s) => (
-                  <PilulaDeFiltro key={s} ligado={praca === s} alternar={() => (setPraca((p) => (p === s ? null : s)), setAtivo(null))}>
-                    {s}
-                  </PilulaDeFiltro>
-                ))}
-              </span>
+              <EscolhaNoBalao className="pr-praca" valor={praca ?? TODAS_AS_PRACAS} opcoes={[{ id: TODAS_AS_PRACAS, nome: 'Todas as praças' }, ...PRACAS.map((s) => ({ id: s, nome: s }))]} escolher={(id) => (setPraca(id === TODAS_AS_PRACAS ? null : (id as Praca)), setAtivo(null))} rotulo="Filtrar pela praça" titulo="Praça" largura={200} alvoDeToque noPeNoCelular />
             ))}
+          <span className="pr-pilulas" role="group" aria-label="Filtrar pelo que falta">
+            {pilulas.filter((p) => p.n > 0 || pilula === p.id).map((p) => (
+              <PilulaDeFiltro key={p.id} ligado={pilula === p.id} n={p.n} alternar={() => (setPilula((x) => (x === p.id ? null : p.id)), setFicam(new Set()), setAtivo(null))}>
+                {p.nome}
+              </PilulaDeFiltro>
+            ))}
+          </span>
         </div>
       )}
 
@@ -1355,7 +1389,7 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
               <div className="pr-contexto">
                 <h3>O contexto</h3>
                 <p className="pr-motivo">Clique no nome de uma linha para ver aqui o que ajuda a decidir. O clique no nome só mostra: nada é gravado sem um botão.</p>
-                <p className="pr-motivo">Cada palpite traz o motivo embaixo. O que tem aviso fica fora do lote.</p>
+                <p className="pr-motivo">Cada palpite traz o motivo embaixo.</p>
               </div>
             )}
             </div>
