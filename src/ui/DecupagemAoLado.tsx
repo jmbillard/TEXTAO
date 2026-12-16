@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useId, type ReactNode, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/react';
 import { decupagemDoTexto, tcCurto, trechosComTexto, type TcDaDecupagem, type TrechoDaFolha } from '../modelo/decupagem';
@@ -62,6 +62,11 @@ export function useDecupagem(editor: Editor | null): Lida {
   }, [editor]);
   // o editor que acabou de chegar já vem lido: a lista nasce cheia, sem abrir uma vaga por item
   return lida.de === editor ? lida : lerDo(editor, lida.vez);
+}
+
+/** A Decupagem lida num filho: a leitura nova redesenha só o que `children` monta, não a tela inteira (o minimapa). */
+export function ComADecupagem({ editor, children }: { editor: Editor | null; children: (lida: Lida) => ReactNode }) {
+  return <>{children(useDecupagem(editor))}</>;
 }
 
 /** O que a lista diz sem TC nenhum no texto. */

@@ -63,7 +63,7 @@ import { AvisoNaArte } from './ArteDaProducao';
 import { ArtesDaRevisao, CaminhosDaRevisao, InformacoesDaRevisao, PessoasDaRevisao, useProducaoDoRoteiro } from './InformacoesDaRevisao';
 import { abrirEscolhaDoRedator } from './redatorDaRevisao';
 import { BlocosDaDecupagem, irALinha } from './DecupagemDoRoteiro';
-import { DecupagemAoLado, DivisorDaDecupagem, FolhaDaDecupagem, ListaDaDecupagem, MINIMO_DA_FOLHA, useDecupagem } from './DecupagemAoLado';
+import { ComADecupagem, DecupagemAoLado, DivisorDaDecupagem, FolhaDaDecupagem, ListaDaDecupagem, MINIMO_DA_FOLHA } from './DecupagemAoLado';
 import { artesRecolhidas, escolhaDaFolha, funcaoDeQuemUsa, lembrarArtesRecolhidas, lembrarFolha } from '../dados/armazenamento';
 import type { FolhaDoRoteiro } from '../modelo/folhaDoRoteiro';
 import { FundoDasFolhas, SeletorDaFolha, useFolhasA4 } from './FolhasA4';
@@ -588,7 +588,6 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const { nucleo, sala, editor, meta, salvamento, volta, sincronizado, liberado, presentes } = aberto;
   // a Decupagem (#460), a mesma da folha de escrita: de 1000 px para cima, sempre ao lado da folha (com ou sem TC), com o
   // mesmo divisor e a mesma posição guardada; abaixo, na folha que sobe pelo "···". No lugar da tabela das sonoras
-  const decupagem = useDecupagem(editor);
   const decupagemAoLado = useDecupagemCabeAoLado() && !celular;
   const [decupagemAberta, setDecupagemAberta] = useState(false);
   const colunaDaDecupagem = useRef<HTMLDivElement>(null);
@@ -1906,7 +1905,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
           {decupagemAoLado && <DivisorDaDecupagem minimoDaFolha={colunas ? MINIMO_DA_FOLHA.colunas : MINIMO_DA_FOLHA.texto} />}
           {decupagemAoLado && (
             <div className="decupagem-coluna" ref={colunaDaDecupagem}>
-              <DecupagemAoLado editor={editor} tcs={decupagem.tcs} trechos={decupagem.trechos} ir={irAoTrecho} />
+              <ComADecupagem editor={editor}>{(d) => <DecupagemAoLado editor={editor} tcs={d.tcs} trechos={d.trechos} ir={irAoTrecho} />}</ComADecupagem>
             </div>
           )}
 
@@ -1972,14 +1971,22 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
           <tbody>{unicas.map((a) => <tr key={a.id}><td>{a.ordem}</td><td>{a.subtipo ? a.subtipoNome : ''}</td><td>{a.texto}</td><td>{a.observacao}</td></tr>)}</tbody>
         </table>
         {saida.comentarios.length > 0 && <p>Recados: {saida.comentarios.map((c) => c.texto).join(' · ')}</p>}
-        {editor && decupagem.tcs.length > 0 && (
-          <>
-            <h2>Decupagem</h2>
-            <ListaDaDecupagem editor={editor} tcs={decupagem.tcs} trechos={decupagem.trechos} />
-          </>
+        {editor && (
+          <ComADecupagem editor={editor}>
+            {(d) =>
+              d.tcs.length > 0 && (
+                <>
+                  <h2>Decupagem</h2>
+                  <ListaDaDecupagem editor={editor} tcs={d.tcs} trechos={d.trechos} />
+                </>
+              )
+            }
+          </ComADecupagem>
         )}
       </section>
-      {editor && !decupagemAoLado && <FolhaDaDecupagem editor={editor} tcs={decupagem.tcs} trechos={decupagem.trechos} aberta={decupagemAberta} fechar={() => setDecupagemAberta(false)} controle="roteiro-mais" ir={irAoTrecho} />}
+      {editor && !decupagemAoLado && (
+        <ComADecupagem editor={editor}>{(d) => <FolhaDaDecupagem editor={editor} tcs={d.tcs} trechos={d.trechos} aberta={decupagemAberta} fechar={() => setDecupagemAberta(false)} controle="roteiro-mais" ir={irAoTrecho} />}</ComADecupagem>
+      )}
 
       {realce && <style>{`.texto u.arte[data-id="${CSS.escape(realce)}"]{position:relative;animation:selecionar-arte .5s cubic-bezier(.45,0,.3,1) forwards}.texto u.arte[data-id="${CSS.escape(realce)}"]::after{content:'';position:absolute;top:-.2em;width:.5em;height:1.4em;margin-left:-.25em;pointer-events:none;background:var(--ibeam-arte) no-repeat center/contain;animation:arrastar-cursor-arte .5s cubic-bezier(.45,0,.3,1) forwards}`}</style>}
       {/* #343: a marca com a pontuação sobrando, no texto: o sublinhado ondulado na cor da falta */}
