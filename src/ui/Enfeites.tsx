@@ -2,7 +2,7 @@
    - as bolas penduradas no logo da barra do topo (`BolasDoLogo`, dentro da `MarcaDoTopo`): no Natal, em toda tela com
      a barra do topo, do mesmo jeito; no Ano Novo não há um equivalente pendurado, e o logo fica sem nada;
    - a cabeça do Hoje (`Enfeites`, uma camada por cima da página do Hoje): no Natal, o varal de pisca-pisca com as bolas,
-     no vão entre o título com a data e o resumo (no celular, à direita do resumo); no Ano Novo, as taças e, no dia 31,
+     no vão entre o título com a data e a ponta da direita (no celular, embaixo do título); no Ano Novo, as taças e, no dia 31,
      a contagem (no dia 1º, o "2027!"); e, no Natal, a neve (#333): poucos flocos à mão caindo devagar nas margens
      laterais vazias do Hoje, só no computador.
    Nada fica sobre os controles do topo, os blocos ou o texto, e nada muda o layout. A camada do Hoje é medida nas peças
@@ -59,7 +59,7 @@ export function Enfeites({ tema }: { tema: TemaDaData }) {
     const pagina = el?.parentElement;
     if (!el || !pagina) return;
     // #335: o varal aparece já no lugar. Nada se desenha antes de a página assentar (as fontes carregadas e as peças
-    // paradas por alguns quadros seguidos: a entrada da página, o resumo que chega com os cards); e, depois, só se
+    // paradas por alguns quadros seguidos: a entrada da página, os grupos que chegam com a leitura); e, depois, só se
     // redesenha quando a medida assentada muda de verdade
     let assinatura = '';
     let quadro = 0;
@@ -91,7 +91,7 @@ export function Enfeites({ tema }: { tema: TemaDaData }) {
     };
     const observador = new ResizeObserver(assentar);
     for (const peca of pecasObservadas(pagina)) observador.observe(peca);
-    // o que entra na cabeça do Hoje sem mudar o tamanho dela (o resumo, quando os cards chegam) também redesenha
+    // o que entra na cabeça do Hoje sem mudar o tamanho dela (a data com o turno, quando a leitura chega) também redesenha
     const entrou = new MutationObserver(assentar);
     const cabeca = pagina.querySelector('.hoje-cabeca');
     if (cabeca) entrou.observe(cabeca, { childList: true, subtree: true });
@@ -122,7 +122,7 @@ export function Enfeites({ tema }: { tema: TemaDaData }) {
 /** Quantos quadros seguidos com as peças paradas contam como a página assentada; e quanto esperar, no máximo. */
 const QUADROS_PARADOS = 8;
 const ESPERA_MAXIMA = 2500;
-const SELETORES_OBSERVADOS = ['.barra-topo', '.hoje-cabeca', '.hoje-cabeca h1', '.hoje-resumo', '.hoje-mesa', '.hoje-arranjo'];
+const SELETORES_OBSERVADOS = ['.barra-topo', '.hoje-cabeca', '.hoje-cabeca h1', '.hoje-arranjo'];
 const pecasObservadas = (pagina: HTMLElement) => [pagina, ...SELETORES_OBSERVADOS.flatMap((s) => [...pagina.querySelectorAll<HTMLElement>(s)])];
 /** O tamanho e a posição das peças de que os enfeites dependem: redesenha só quando algo muda de verdade. */
 const assinaturaDa = (pagina: HTMLElement) =>
@@ -197,42 +197,28 @@ interface Medidas {
 
 /* ---------- o vão da cabeça do Hoje ---------- */
 
-/** A cabeça do Hoje (#310): o vão entre o título com a data e o resumo (ou a ponta da direita), na linha do título;
-    sem lugar nela (no celular), o vão à direita do resumo, na linha de baixo, ou, sem o resumo, o vão embaixo do título. `linha` é o texto dessa linha (a data
-    ou o resumo), para a contagem. */
+/** A cabeça do Hoje (#310): o vão entre o título com a data e a ponta da direita, na linha do título; sem lugar nela (no
+    celular), o vão embaixo do título. `linha` é o texto dessa linha (a data), para a contagem. */
 function faixaDoHoje({ caixa, q }: Medidas): (Caixa & { linha: Caixa; teto: number }) | null {
   const cabeca = caixa(q('.hoje-cabeca'));
   const h1 = caixa(q('.hoje-cabeca h1'));
   if (!cabeca || !h1) return null;
   const data = caixa(q('.hoje-cabeca h1 small, .hoje-cabeca h1 .data-da-sua-semana')) ?? h1;
-  const resumo = caixa(q('.hoje-cabeca .hoje-resumo'));
-  const naLinha = !!resumo && resumo.y < h1.b;
   const esq = h1.r + 28;
-  const dir = (naLinha ? resumo.x : cabeca.r) - 28;
+  const dir = cabeca.r - 28;
   if (dir - esq >= 120) return { x: esq, r: dir, w: dir - esq, y: h1.y, h: h1.h, b: h1.b, linha: data, teto: h1.y - 12 };
-  if (naLinha) return null;
-  if (!resumo) {
-    // sem o resumo (a linha de cabeças, #561, no celular): o vão que a cabeça abre embaixo do título nos enfeites (hoje.css)
-    const x = cabeca.x + 4;
-    const r = cabeca.r - 4;
-    const vao = { x, r, w: r - x, y: h1.b, h: cabeca.b - h1.b, b: cabeca.b };
-    return vao.h < 12 || vao.w < 120 ? null : { ...vao, y: h1.b + 8, h: 16, b: h1.b + 24, linha: vao, teto: h1.b + 1 };
-  }
-  // a linha do resumo, com a metade do vão até o bloco de baixo (22 px) para o fio pender
-  let ocupado = resumo.x;
-  for (const filho of q('.hoje-cabeca .hoje-resumo')?.children ?? []) ocupado = Math.max(ocupado, caixa(filho)?.r ?? 0);
-  const x = ocupado + 28;
+  // no celular: o vão que a cabeça abre embaixo do título nos enfeites (hoje.css)
+  const x = cabeca.x + 4;
   const r = cabeca.r - 4;
-  // o teto: o título logo acima, que nada cobre
-  return r - x < 120 ? null : { x, r, w: r - x, y: resumo.y, h: resumo.h + 11, b: resumo.b + 11, linha: resumo, teto: h1.b + 1 };
+  const vao = { x, r, w: r - x, y: h1.b, h: cabeca.b - h1.b, b: cabeca.b };
+  return vao.h < 12 || vao.w < 120 ? null : { ...vao, y: h1.b + 8, h: 16, b: h1.b + 24, linha: vao, teto: h1.b + 1 };
 }
 
-/** As margens vazias dos lados da mesa do Hoje (#333), da barra do topo até o pé da página (com os blocos recolhidos, a
-    mesa fica curta e a neve continua caindo): no computador comum, o recuo da página; no largo, também o que sobra do
+/** As margens vazias dos lados do arranjo do Hoje (#333), da barra do topo até o pé da página (com os grupos recolhidos,
+    o arranjo fica curto e a neve continua caindo): no computador comum, o recuo da página; no largo, também o que sobra do
     quadro. Nada de controle nem de texto mora nelas. */
 function margens({ caixa, q, W, svg }: Medidas): Caixa[] {
-  // a mesa de blocos ou a linha de cabeças (#561)
-  const mesa = caixa(q('.hoje-mesa, .hoje-arranjo'));
+  const mesa = caixa(q('.hoje-arranjo'));
   const barra = caixa(q('.barra-topo'));
   if (!mesa || !barra) return [];
   const y = barra.b + 8;
@@ -342,7 +328,7 @@ function neve(pai: Element, areas: Caixa[]) {
 /** As cores das bolas do varal, revezando. */
 const CORES_DAS_BOLAS = ['--producao', '--sonoplastia', '--ultra', '--edicao'];
 
-/** O Hoje no Natal (#310, #319, #333): um varal curto entre o título e o resumo, com uma bola em cada ponto preso do
+/** O Hoje no Natal (#310, #319, #333): um varal curto entre o título e a ponta da direita, com uma bola em cada ponto preso do
     fio, entre um vão e outro (no celular também, quando sobra o vão); no computador, a neve nas margens. */
 function natal(m: Medidas) {
   const { celular, svg } = m;
@@ -382,7 +368,7 @@ function tacas(pai: Element, x: number, cy: number, escala: number) {
   });
 }
 
-/** A linha da contagem, no Hoje (#310): a linha da data do título, à direita do vão entre o título e o resumo. */
+/** A linha da contagem, no Hoje (#310): a linha da data do título, à direita do vão entre o título e a ponta. */
 function linhaDaContagem(m: Medidas): { linha: Caixa; ocupado: number; direita: number; teto: number } | null {
   const fh = faixaDoHoje(m);
   return fh && { linha: fh.linha, ocupado: fh.x - 28, direita: fh.r, teto: fh.teto };

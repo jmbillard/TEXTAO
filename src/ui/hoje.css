@@ -1,43 +1,13 @@
 /* O Hoje (#269): a tela inicial. A página na largura do quadro, com a margem da barra do topo; o título "Hoje" com o dia
-   e o resumo na ponta; a mesa de blocos em três colunas (as duas de trabalho e, à direita, os Avisos e a Minha escala). No
-   tablet, as duas de trabalho lado a lado e a direita embaixo; no celular, uma coluna só: os Avisos primeiro, os blocos
-   e a Minha escala no fim. Os Avisos (#270) abrem e fecham a vaga deles: o espaço até o bloco de baixo é a margem do bloco dos
-   Avisos, dentro da vaga, para nada pular quando o último sai. */
+   e, embaixo, o arranjo em colunas (hoje-colunas, mais abaixo), em todas as vistas. */
 .hoje-pagina { max-width: var(--largura-quadro); margin: 0 auto; padding: 22px 32px 96px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px; }
 .hoje-cabeca { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 16px; min-width: 0; }
 .hoje-cabeca h1 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin: 0; font: 400 42px/1.05 var(--serifa); letter-spacing: -0.01em; color: var(--tinta); }
 .hoje-cabeca h1 small { font: 400 15px var(--sans); letter-spacing: 0; color: var(--tinta3); }
-/* o resumo: o número do app (Inter, 600, tabular) e a palavra em cinza */
-.hoje-resumo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 0 0 0 auto; font: 400 13px var(--sans); color: var(--tinta3); }
-.hoje-resumo .ct-num { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--tinta); }
-.hoje-resumo-prazo .ct-num { color: var(--ultra-tinta, var(--ultra)); }
 .hoje-falha { margin: 0; color: var(--falta); }
 
-.hoje-mesa {
-  display: grid; align-items: start; gap: 22px;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(280px, 0.62fr);
-  grid-template-areas: 'c0 c1 avisos' 'c0 c1 lateral';
-  grid-template-rows: auto 1fr;
-  row-gap: 0;
-}
-.hoje-mesa > .hoje-avisos { grid-area: avisos; }
-.hoje-mesa > .hoje-coluna:nth-of-type(2) { grid-area: c0; }
-.hoje-mesa > .hoje-coluna:nth-of-type(3) { grid-area: c1; }
-.hoje-mesa > .hoje-lateral { grid-area: lateral; }
-/* sem os Avisos, a Minha escala sobe para o alto da coluna da direita */
-.hoje-mesa:has(> .hoje-avisos:empty) > .hoje-lateral { grid-row: 1 / span 2; }
-.hoje-mesa > div { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
-/* a coluna sem bloco não ocupa lugar (os Avisos, até chegarem, #270) */
-.hoje-mesa > div:empty { display: none; }
-/* o espaço embaixo dos Avisos vai dentro da vaga deles (fecha junto com o bloco) */
-.hoje-avisos .hoje-bloco { margin-bottom: 22px; }
-
-/* o bloco e o cartão de grupo (o Chegou e os Avisos do designer): o cartão das Produções (a mesma borda, o raio, o
-   fundo e a sombra), sem rolar por dentro */
-.hoje-bloco, .cartao-do-grupo { min-width: 0; overflow: clip; border: 1px solid var(--regua); border-radius: 14px; background: var(--cartao); box-shadow: var(--sombra-leve); }
-/* o vazio solto no corpo (o vazio sem lista), com o mesmo recuo dos vazios das listas; com a dobra (#333), o corpo embrulha
-   o conteúdo num div (#335) */
-.hoje-bloco-corpo > .vazio-a-mao, .hoje-bloco-corpo > div > .vazio-a-mao { margin: 0; padding: 14px 18px; }
+/* o cartão de grupo: o cartão das Produções (a mesma borda, o raio, o fundo e a sombra), sem rolar por dentro */
+.cartao-do-grupo { min-width: 0; overflow: clip; border: 1px solid var(--regua); border-radius: 14px; background: var(--cartao); box-shadow: var(--sombra-leve); }
 
 /* a lista: os itens um embaixo do outro, separados por um fio (as Vagas abrem e fecham o espaço) */
 .hoje-lista { list-style: none; margin: 0; padding: 0; --vaga-gap: 0px; }
@@ -77,9 +47,8 @@
    destaque) na frente da linha, e o dia dos Próximos dias no cinza de "quando chegou" */
 .prod-card.item .prod-linha > .pauta-producao { order: -1; display: inline; padding: 0; font: 400 12px/1.35 var(--sans); }
 .hoje-dia { font: 400 12px/1.35 var(--sans); color: var(--tinta3); }
-/* o recado do dia (o da Pauta) no Hoje: sem a margem de baixo da Pauta (a coluna já separa os blocos) */
-.hoje-mesa .pauta-recado { margin: 0; }
-.hoje-resumo-arte .ct-num { color: var(--ultra-tinta, var(--ultra)); }
+/* o recado do dia (o da Pauta) no Hoje: sem a margem de baixo da Pauta (a coluna já separa os grupos) */
+.hoje-pilha .pauta-recado { margin: 0; }
 
 /* os itens do Redator (#273, o `ItemDoRoteiro`, no desenho do item): o estado do ciclo com a cor dele e o quando; no
    Voltou para você, o que voltou (o comentário e a alteração) embaixo, na letra dos Avisos; o Continuar à direita */
@@ -128,22 +97,10 @@
 .hoje-aviso-tirar { margin-top: 10px; }
 
 /* o tablet: as duas colunas de trabalho lado a lado, os Avisos em cima e a Minha escala embaixo */
-@media (max-width: 1100px) {
-  .hoje-mesa { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: none; grid-template-rows: none; }
-  .hoje-mesa > div, .hoje-mesa > .hoje-coluna:nth-of-type(n), .hoje-mesa:has(> .hoje-avisos:empty) > .hoje-lateral { grid-area: auto; }
-  .hoje-mesa > .hoje-avisos, .hoje-mesa > .hoje-lateral { grid-column: 1 / -1; }
-  .hoje-mesa > .hoje-coluna:not(:empty) ~ .hoje-lateral { margin-top: 22px; }
-}
-/* o celular: uma coluna só, na ordem da spec (os Avisos primeiro, os blocos, a Minha escala no fim) */
+/* o celular */
 @media (max-width: 700px) {
   .hoje-pagina { padding: 16px 16px 64px; gap: 16px; }
   .hoje-cabeca h1 { font-size: 34px; }
-  .hoje-resumo { margin-left: 0; width: 100%; }
-  /* a ordem do DOM já é a do celular: os Avisos, as colunas e a Minha escala */
-  .hoje-mesa { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
-  .hoje-mesa > div { gap: 16px; }
-  .hoje-mesa > .hoje-coluna:not(:empty) ~ div:not(:empty) { margin-top: 16px; }
-  .hoje-avisos .hoje-bloco { margin-bottom: 16px; }
   .hoje-aviso { padding-right: 8px; }
   .hoje-aviso-abre { padding: 12px 4px 12px 16px; }
   /* o × no tamanho do dedo */
@@ -163,7 +120,6 @@
 
 /* os blocos do Produtor do design (#274). O Panorama: os quatro números da equipe lado a lado (o número grande em cima,
    a palavra embaixo; as atrasadas na cor do atraso), separados por um fio; embaixo, as atrasadas */
-.hoje-resumo-atrasadas .ct-num { color: var(--falta); }
 .hoje-numeros { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--regua); }
 .hoje-numero { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 12px 18px 14px; font: 400 12px/1.3 var(--sans); color: var(--tinta3); overflow-wrap: anywhere; }
 .hoje-numero + .hoje-numero { box-shadow: -1px 0 0 var(--regua); }
@@ -213,39 +169,12 @@
   .prod-card.item > .prod-acoes .hoje-atribuir { flex: none; height: 44px; min-height: 44px; padding: 0 16px; }
 }
 
-/* a Minha escala (#320): a semana da pessoa (um dia por linha: o dia, o turno com as horas e a ilha, a etiqueta do
-   plantão; hoje no fundo levemente tingido, sem faixa na borda) e os próximos plantões do mês. A semana inteira é o
-   toque que abre a escala da equipe por cima do Hoje (o painel do card aberto) */
-.hoje-escala { display: flex; flex-direction: column; min-width: 0; }
-.hoje-escala + .hoje-escala { border-top: 1px solid var(--regua); }
+/* os próximos plantões da Sua semana (#320, #384) */
 .hoje-escala-rotulo { margin: 0; padding: 12px 18px 4px; font: 600 11px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
-.hoje-escala-semana { display: flex; flex-direction: column; width: 100%; margin: 0; padding: 2px 0 4px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.hoje-escala-semana:focus-visible { outline: 2px solid var(--ultra); outline-offset: -2px; border-radius: 10px; }
-.hoje-escala-dia { display: grid; grid-template-columns: 66px minmax(0, 1fr) auto; align-items: center; gap: 0 10px; min-width: 0; padding: 3px 18px; transition: background-color var(--rapido) var(--suave); }
-.hoje-escala-semana:hover .hoje-escala-dia { background: color-mix(in srgb, var(--neutro) 35%, transparent); }
-.hoje-escala-dia[data-hoje] { background: color-mix(in srgb, var(--ultra-suave) 45%, transparent); }
-.hoje-escala-semana:hover .hoje-escala-dia[data-hoje] { background: color-mix(in srgb, var(--ultra-suave) 65%, transparent); }
-.hoje-escala-quando { display: flex; align-items: baseline; gap: 6px; font: 600 12px var(--sans); color: var(--tinta2); white-space: nowrap; }
-.hoje-escala-dia[data-hoje] .hoje-escala-quando { color: var(--ultra-tinta, var(--ultra)); }
-.hoje-escala-turno { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-width: 0; font: 400 13px/1.3 var(--sans); overflow-wrap: anywhere; }
-.hoje-escala-turno b { font-weight: 600; color: var(--tinta); }
-.hoje-escala-turno small { font: 400 11.5px var(--mono); color: var(--tinta3); }
-.hoje-escala-dia[data-estado='ausente'] .hoje-escala-turno b { color: var(--falta); }
-.hoje-escala-dia[data-estado='folga'] .hoje-escala-turno b { font-weight: 500; color: var(--tinta2); }
-/* a folga num dia de semana (a da 5x2), no fundo levemente tingido; as semanas, na divisória recolhível das Produções */
-.hoje-escala-dia[data-folga-na-semana] { background: color-mix(in srgb, var(--neutro) 45%, transparent); }
-.hoje-escala-semana:hover .hoje-escala-dia[data-folga-na-semana] { background: color-mix(in srgb, var(--neutro) 70%, transparent); }
-.hoje-escala-grupo { min-width: 0; }
-.hoje-escala-divisoria { padding: 4px 16px 0 14px; }
-.hoje-escala-grupo:first-of-type .hoje-escala-divisoria, .hoje-escala-rotulo + .hoje-escala-grupo .hoje-escala-divisoria { padding-top: 8px; }
 .hoje-escala-plantoes { list-style: none; margin: 0; padding: 0 0 6px; --vaga-gap: 0px; }
 .hoje-escala-plantoes .vazio-a-mao { margin: 0; padding: 4px 18px 8px; }
 .hoje-escala-plantao { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; min-width: 0; padding: 4px 18px; font: 400 13px var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
 .hoje-escala-plantao b { font-weight: 600; color: var(--tinta); }
-.hoje-escala-abrir { display: inline-flex; align-items: center; gap: 6px; }
-@media (prefers-reduced-motion: reduce) {
-  .hoje-escala-dia { transition: none; }
-}
 
 /* a escala da equipe por cima do Hoje (#320): a cabeça (o título, as abas, a busca e o ×) e a semana */
 .hoje-escala-aberta { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
@@ -253,11 +182,8 @@
 .hoje-escala-aberta-cabeca h2 { margin: 0 auto 0 0; font: 400 26px/1.15 var(--serifa); color: var(--tinta); overflow-wrap: anywhere; }
 /* no celular, a semana cabe sem rolar de lado: o nome curto e só as horas na célula */
 @media (max-width: 700px) {
-  .hoje-escala-dia { padding: 3px 16px; }
-  .hoje-escala-divisoria, .hoje-escala-grupo:first-of-type .hoje-escala-divisoria, .hoje-escala-rotulo + .hoje-escala-grupo .hoje-escala-divisoria { padding: 0 14px 0 12px; }
   .hoje-escala-rotulo { padding-inline: 16px; }
   .hoje-escala-plantao, .hoje-escala-plantoes .vazio-a-mao { padding-inline: 16px; }
-  .hoje-escala-semana { min-height: 44px; }
   .hoje-escala-grade .cfg-arte-linha { grid-template-columns: minmax(64px, 1fr) repeat(7, minmax(0, 1fr)); min-width: 0; }
   .hoje-escala-grade .cfg-arte-quem { padding: 6px 6px; font-size: 11.5px; }
   .hoje-escala-grade .cfg-arte-quem .pauta-avatar { display: none; }
@@ -307,7 +233,6 @@
 /* o Precisa de você do Administrador (#276): o resumo de cada assunto, com os nomes das pessoas embaixo (quebram dentro
    do item); o resumo da cabeça em --falta, como as atrasadas */
 .hoje-precisa-nomes { font: 400 12px/1.35 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; min-width: 0; }
-.hoje-resumo-precisa .ct-num { color: var(--falta); }
 
 /* O Hoje do designer em colunas (hoje-colunas, depois da linha de cabeças do #561): um intervalo só entre os grupos e
    entre as colunas; as cabeças na mesma altura, com o mesmo fio embaixo, e o mesmo recuo por dentro. As
@@ -354,6 +279,13 @@
 .hoje-grupo-corpo.em-cards { padding-inline: var(--recuo-do-cartao); padding-bottom: 14px; }
 .hoje-grupo-corpo.em-cards .grade-de-cards .vazio-a-mao, .hoje-grupo-corpo.em-cards .grade-de-cards .nada-na-busca { padding-inline: 0; }
 .hoje-grupo-corpo.em-linhas .prod-card.item, .hoje-grupo-corpo.em-linhas .aviso-curto { padding-inline: var(--recuo-do-cartao); }
+/* o mesmo recuo nos itens e nas partes dos grupos das outras vistas: as ausências, as pessoas e o total da equipe, a
+   linha curta, os números do Panorama, o aviso do Para escalar e o pé do Escrevendo */
+.hoje-grupo-corpo.em-linhas :is(.hoje-ausencia, .hoje-pessoa, .hoje-curta, .hoje-equipe-total, .hoje-escalar-aviso, .hoje-bloco-pe, .hoje-numero) { padding-inline: var(--recuo-do-cartao); }
+/* o Panorama na coluna: os quatro números em duas linhas de dois */
+.hoje-grupo-corpo .hoje-numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.hoje-grupo-corpo .hoje-numero:nth-child(n + 3) { border-top: 1px solid var(--regua); }
+.hoje-grupo-corpo .hoje-numero:nth-child(odd) { box-shadow: none; }
 .hoje-grupo-corpo.em-linhas .aviso-curto { padding-block: 10px; }
 /* a dobra do grupo: sem o recuo da dobra das artes, para a caixa e a grade irem de ponta a ponta */
 .hoje-grupo > .artes-dobra > div { margin-inline: 0; padding-inline: 0; }
@@ -460,8 +392,8 @@
   .hoje-arranjo { --intervalo: 24px; --recuo: 16px; margin-top: calc(var(--intervalo) - 16px); }
   .sua-semana-listas { flex-direction: column; }
   .hoje-pagina > .sua-semana-dobra { margin-top: -16px; }
-  /* com os enfeites e sem o resumo, o vão do varal e da contagem embaixo do título (Enfeites.tsx) */
-  .pagina.hoje:has(> .enfeites) .hoje-cabeca:not(:has(.hoje-resumo)) { padding-bottom: 20px; }
+  /* com os enfeites, o vão do varal embaixo do título (Enfeites.tsx) */
+  .pagina.hoje:has(> .enfeites) .hoje-cabeca { padding-bottom: 20px; }
   /* o × no tamanho do dedo */
   .aviso-curto > .botao-icone.pequeno { width: 40px; height: 40px; margin: -8px -8px 0 0; }
 }

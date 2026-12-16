@@ -1,27 +1,23 @@
 import { useEffect, useState } from 'react';
-import { lerEscalaDaEquipe, type MinhaEscalaNoHoje } from '../dados/armazenamento';
+import { lerEscalaDaEquipe } from '../dados/armazenamento';
 import { DIAS_CURTOS } from '../modelo/escalaDaArte';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { diasDaEscalaDesde, segundasDosDias } from '../modelo/pauta';
-import { ehPlantao as ehFimDeSemana, horaCurta } from '../modelo/prazo';
-import { proximosPlantoes, semanasDaMinhaEscala, type DiaNaEscala, type EquipeDaEscala, type EscalaDaEquipe, type LinhaDaEscalaDaEquipe, type MinhaEscala } from '../modelo/minhaEscala';
-import { BlocoDoHoje } from './Hoje';
+import { horaCurta } from '../modelo/prazo';
+import { proximosPlantoes, type DiaNaEscala, type EquipeDaEscala, type EscalaDaEquipe, type LinhaDaEscalaDaEquipe, type MinhaEscala } from '../modelo/minhaEscala';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { BuscaNaLupa } from './BuscaNaLupa';
 import { SeletorComIcones } from './IconeDoSeletor';
 import { SemanaDaEscala, type CelulaDaSemana, type LinhaDaSemana } from './SemanaDaEscala';
 import { RetratoDaPauta } from './pecasDaPauta';
 import { Icone } from './icones';
-import { BolinhaDeEstado, DivisoriaRecolhivel, NadaNaBusca, RelativoAMao, Vazio, VoceAMao } from './pecas';
-import { plural } from './util';
+import { NadaNaBusca, Vazio, VoceAMao } from './pecas';
 import { Vagas } from './vagas';
 import './semanaDaEscala.css';
 import './producoes.css';
 
-/* A Minha escala no Hoje (#320): o bloco da coluna da direita com os dias da pessoa (#323: os 21 a partir de hoje;
-   #328: até o domingo da última semana; agrupados por semana de segunda a domingo, com a divisória recolhível das Produções; o turno com as horas, a folga, a
-   ausência; hoje em destaque) e os próximos plantões nesses dias (com os que a pessoa supervisiona, #384), pela escala da arte e pela da edição
-   (src/modelo/minhaEscala.ts). Um toque abre a escala da equipe por cima do Hoje, no painel do card aberto
+/* A escala no Hoje (#320; hoje-colunas: a Sua semana na data do título): os próximos plantões da pessoa (com os que ela
+   supervisiona, #384), a equipe nos dias da Sua semana e a escala da equipe por cima do Hoje, no painel do card aberto
    (`CardAberto`): a semana pessoa × dia (a `SemanaDaEscala`, a mesma da escala da arte da Configuração), as setas, você
    em destaque, a busca da lupa do topo filtrando as pessoas (o mesmo texto, numa `BuscaNaLupa` no painel, que fica por
    cima da barra do topo) e, para quem é das duas equipes, as abas (o `SeletorComIcones`). */
@@ -51,57 +47,8 @@ function escritoDoDia(d: DiaNaEscala): { titulo: string; sub: string } {
 /** A etiqueta do dia: a troca de turno ou o plantão. */
 const marcaDoDia = (d: DiaNaEscala) => (d.estado === 'trabalha' ? (d.plantao ? 'plantão' : d.marca) : '');
 
-/** Um dia da minha escala, numa linha: o dia ("qua 2", hoje em destaque), o turno com as horas e a ilha (ou a folga, a
-    ausência com a bolinha da falta) e a etiqueta do plantão. A folga num dia de semana (a da 5x2) tem o fundo tingido. */
-function DiaDaMinhaSemana({ d, hoje }: { d: DiaNaEscala; hoje: string }) {
-  const { titulo, sub } = escritoDoDia(d);
-  const marca = marcaDoDia(d);
-  return (
-    <span className="hoje-escala-dia" data-dia={d.dia} data-estado={d.estado} data-hoje={d.dia === hoje || undefined} data-folga-na-semana={(d.estado === 'folga' && !ehFimDeSemana(d.dia)) || undefined}>
-      <span className="hoje-escala-quando">
-        {diaCurto(d.dia)}
-        {d.dia === hoje && <RelativoAMao rel="hoje" />}
-      </span>
-      <span className="hoje-escala-turno">
-        {d.estado === 'ausente' && <BolinhaDeEstado estado="falta" />}
-        {titulo ? <b>{titulo}</b> : <span className="cfg-arte-nada">—</span>}
-        {sub && <small>{sub}</small>}
-      </span>
-      {marca && <span className="cfg-arte-marca">{marca}</span>}
-    </span>
-  );
-}
-
-/** As semanas de uma escala minha: a divisória de cada uma (o período, recolhível, com a conta dos plantões quando
-    recolhida) e os dias, que abrem a escala da equipe. Começam abertas as semanas dos 7 dias a partir de hoje. */
-function SemanasDaMinhaEscala({ m, de, abrir }: { m: MinhaEscala; de: string; abrir: (origem: HTMLElement) => void }) {
-  const semanas = semanasDaMinhaEscala(m.dias, m.hoje);
-  const [mudadas, setMudadas] = useState<Record<string, boolean>>({});
-  return (
-    <>
-      {semanas.map((s) => {
-        const recolhida = mudadas[s.segunda] ?? s.recolhida;
-        return (
-          <div key={s.segunda} className="hoje-escala-grupo" data-semana={s.segunda}>
-            <DivisoriaRecolhivel nome={s.periodo} mao={s.atual ? 'mao hoje' : ''} n={s.plantoes} conta={plural(s.plantoes, 'plantão', 'plantões')} recolhida={recolhida} alternar={() => setMudadas((x) => ({ ...x, [s.segunda]: !recolhida }))} className="hoje-escala-divisoria" />
-            <Vagas itens={recolhida ? [] : [s]} chave={(x) => x.segunda}>
-              {(x) => (
-                <button type="button" className="hoje-escala-semana" aria-haspopup="dialog" aria-label={`A minha semana de ${x.periodo} ${de}. Abrir a escala da equipe`} onClick={(e) => abrir(e.currentTarget)}>
-                  {x.dias.map((d) => (
-                    <DiaDaMinhaSemana key={d.dia} d={d} hoje={m.hoje} />
-                  ))}
-                </button>
-              )}
-            </Vagas>
-          </div>
-        );
-      })}
-    </>
-  );
-}
-
-/** Os próximos plantões de uma escala minha (#384: com a marca da supervisão), nas 3 semanas que ela olha: no bloco
-    Minha escala e na Sua semana. */
+/** Os próximos plantões de uma escala minha (#384: com a marca da supervisão), nas 3 semanas que ela olha, na Sua
+    semana. */
 export function ProximosPlantoes({ m }: { m: Pick<MinhaEscala, 'dias' | 'plantoes'> & { supervisiona?: string[] } }) {
   return (
     <ul className="hoje-escala-plantoes">
@@ -116,30 +63,6 @@ export function ProximosPlantoes({ m }: { m: Pick<MinhaEscala, 'dias' | 'plantoe
         )}
       </Vagas>
     </ul>
-  );
-}
-
-/** O bloco Minha escala: de cada escala da pessoa, as semanas dos 21 dias (até o domingo) e os próximos plantões; o pé
-    abre a escala da equipe. */
-export function BlocoDaMinhaEscala({ escala, abrir }: { escala: MinhaEscalaNoHoje; abrir: (origem: HTMLElement, equipe: EquipeDaEscala) => void }) {
-  const duas = escala.minhas.length > 1;
-  return (
-    <BlocoDoHoje id="escala" titulo="Minha escala" sub={duas ? undefined : NOME_DA_EQUIPE[escala.minhas[0].equipe].de}>
-      {escala.minhas.map((m) => (
-        <div key={m.equipe} className="hoje-escala" data-equipe={m.equipe}>
-          {duas && <h3 className="hoje-escala-rotulo">{NOME_DA_EQUIPE[m.equipe].de}</h3>}
-          <SemanasDaMinhaEscala m={m} de={NOME_DA_EQUIPE[m.equipe].de} abrir={(origem) => abrir(origem, m.equipe)} />
-          <h3 className="hoje-escala-rotulo">Próximos plantões</h3>
-          <ProximosPlantoes m={m} />
-        </div>
-      ))}
-      <div className="hoje-bloco-pe">
-        <button type="button" className="botao-texto hoje-escala-abrir" aria-haspopup="dialog" onClick={(e) => abrir(e.currentTarget, escala.minhas[0].equipe)}>
-          <Icone nome="pessoas" tam={15} traco={2} />
-          Escala da equipe
-        </button>
-      </div>
-    </BlocoDoHoje>
   );
 }
 
