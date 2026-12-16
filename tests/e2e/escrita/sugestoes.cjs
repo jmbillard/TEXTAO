@@ -7,7 +7,9 @@
 // A Marina (computador, claro) escreve o roteiro com um erro de grafia na arte ("CHURASQUEIROS") e manda para aprovar; a Lia aprova (#426). O Davi
 // (computador, escuro) abre a cópia na fila, destrava o cadeado e corrige: a cópia guarda a correção (a arte não espera)
 // e ele fica sabendo que ela vai como sugestão. A Marina vê a bolinha em "Roteiros" e na ficha; abre o roteiro e acha a
-// sugestão na folha (o trecho riscado e o sugerido inserido, o balão com o Davi, a hora e a bolinha). Ela mexe no texto
+// sugestão na folha (o trecho riscado e o sugerido inserido, o balão com o Davi, a hora e a bolinha). Numa janela de
+// 1920 px, os balões da sugestão e de um comentário do Davi ficam na margem, ao lado da folha e com a Decupagem ao lado,
+// cada um à altura do trecho e com a bolinha; a 1599 px a margem fecha, e o balão abre por cima ao tocar. Ela mexe no texto
 // em volta antes de decidir: a sugestão continua presa ao trecho. Aceita: o texto muda, com a arte; o desfazer volta e
 // o aceitar de novo fica. A segunda sugestão (a hora) chega ao vivo, com a folha aberta; no celular (claro e escuro) o
 // balão é a folha de baixo, sem rolar para o lado; ela recusa. O reenvio leva o aceito e não o recusado: na fila, o
@@ -45,6 +47,8 @@ const DIA_ISO = iso(EXIBE);
     aprova, com a claquete que o navegador dela proporia; o aprovado vai sozinho para a fila. */
 let API = '';
 const CONFERIDA = () => ({ claquete: `BRASA ${DIA} (A)`, programa: 'Brasa na Panela', dataExibicao: DIA_ISO });
+/** De 1600 px para cima, a margem dos balões volta ao lado da folha, com a Decupagem (TELA_DA_MARGEM_COM_A_DECUPAGEM). */
+const CORTE_DA_MARGEM = 1600;
 const pedirAprovacao = (id, email, acao, liberada) => fetch(`${API}/roteiros-escritos/${id}/aprovacao`, { method: 'POST', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': email }, body: JSON.stringify({ acao, ...(acao === 'aprovar' ? { conferida: CONFERIDA() } : {}), ...(typeof liberada === 'boolean' ? { liberada } : {}) }) });
 
 const TABELAS = { tblRed: [{ id: 'recR1', fields: { redator: 'Marina Teles', email: MARINA } }], tblKeyRed: [], tblEdi: [{ id: 'recE1', fields: { editor: 'Caio Brandão' } }], tblKeyEdi: [] };
@@ -65,6 +69,18 @@ const capturar = async (p, nome) => {
   await p.waitForTimeout(600);
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`) });
 };
+/** Cada balão na margem, de cima para baixo: quanto está abaixo do trecho, onde acaba e se está à direita do texto,
+    dentro da folha. */
+const naMargem = (p) =>
+  p.evaluate(() => {
+    const texto = document.querySelector('.texto-escrita').getBoundingClientRect();
+    const folha = document.querySelector('.folha-escrita').getBoundingClientRect();
+    return [...document.querySelectorAll('.comentarios-da-folha .balao-comentario[data-fio]')].map((b) => {
+      const r = b.getBoundingClientRect();
+      const t = [...document.querySelectorAll(`.texto-escrita .comentario-trecho[data-comentario="${b.dataset.fio}"]`)][0]?.getBoundingClientRect();
+      return { sugestao: b.classList.contains('balao-sugestao'), novo: !!b.querySelector('.bolinha-aviso'), abaixo: t ? Math.round(r.top - t.top) : null, topo: r.top, fim: r.bottom, aDireita: r.left >= texto.right - 1, naFolha: r.right <= folha.right + 1 };
+    }).sort((a, b) => a.topo - b.topo);
+  });
 const salvou = (p) => p.waitForSelector('.escrita-salvo[data-salvamento="salvo"]', { timeout: 8000 });
 const fichasNaFila = (p) => p.locator('.ficha[data-ancora^="ficha:"]');
 /** O trecho riscado da sugestão (pode vir em vários pedaços, cortado por outras decorações). */
@@ -172,6 +188,13 @@ async function principal() {
     });
     await marina.p.waitForSelector('.caminhos-do-topo .topo-roteiros .caminho-aviso', { timeout: 8000 });
     await capturar(marina.p, '02-bolinha-em-roteiros');
+    // o Davi também comenta um trecho da folha da Marina
+    const comentou = await fetch(`${API}/roteiros/${marina.id}/comentarios`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': DAVI },
+      body: JSON.stringify({ texto: 'A hora sai na arte?', ancora: { trecho: 'AMANHÃ', antes: '', depois: ', 22H.', pos: 50 } }),
+    });
+    assert.equal(comentou.status, 201, 'o Davi comenta');
     // a Marina abre o roteiro: a sugestão na folha
     const video = CAPTURAS ? { recordVideo: { dir: join(CAPTURAS, 'video'), size: { width: 1500, height: 900 } } } : {};
     await marina.ctx.close();
@@ -179,8 +202,37 @@ async function principal() {
     await m.p.waitForSelector('.texto-escrita .sugestao-trecho >> nth=0', { timeout: 20000 });
     assert.equal(await riscado(m.p), 'CHURASQUEIROS');
     assert.equal(await m.p.locator('.texto-escrita .sugestao-inserido').innerText(), 'CHURRASQUEIROS');
+    // a 1920 px, a margem dos balões ao lado da folha, com a Decupagem: a sugestão e o comentário à altura do trecho, com a
+    // bolinha
+    await m.p.setViewportSize({ width: 1920, height: 1080 });
+    await m.p.waitForSelector('.comentarios-da-folha.larga .balao-sugestao .bolinha-aviso');
+    await m.p.waitForTimeout(500);
+    const largos = await naMargem(m.p);
+    assert.equal(largos.length, 2, `a sugestão e o comentário na margem: ${JSON.stringify(largos)}`);
+    // o de cima à altura do trecho; o de baixo, à altura do dele ou logo depois do de cima, sem se cobrirem
+    assert.ok(Math.abs(largos[0].abaixo) < 4, `o primeiro balão à altura do trecho: ${JSON.stringify(largos)}`);
+    assert.ok(largos[1].abaixo > -4 && largos[1].topo >= largos[0].fim, `o segundo sem cobrir o primeiro: ${JSON.stringify(largos)}`);
+    for (const b of largos) assert.ok(b.novo && b.aDireita && b.naFolha, `na margem, com a bolinha: ${JSON.stringify(b)}`);
+    assert.ok(await m.p.locator('.decupagem-ao-lado').isVisible(), 'a Decupagem continua ao lado');
+    await semUnha(m.p, 'a margem dos balões', '.folha-escrita *, .comentarios-da-folha *');
+    await semRolagemDeLado(m.p, 'a margem dos balões');
+    // as capturas da margem: 1920, no corte, logo abaixo dele e 1440, no claro e no escuro
+    for (const tema of CAPTURAS ? ['light', 'dark'] : []) {
+      await m.p.emulateMedia({ colorScheme: tema });
+      for (const [w, h] of [[1920, 1080], [CORTE_DA_MARGEM, 900], [CORTE_DA_MARGEM - 1, 900], [1440, 900]]) {
+        await m.p.setViewportSize({ width: w, height: h });
+        await capturar(m.p, `margem-${w}x${h}-${tema === 'light' ? 'claro' : 'escuro'}`);
+      }
+    }
+    await m.p.emulateMedia({ colorScheme: 'light' });
+    // logo abaixo do corte, a margem fecha: os balões saem, e o grifo fica no texto
+    await m.p.setViewportSize({ width: CORTE_DA_MARGEM - 1, height: 900 });
+    await m.p.waitForSelector('.comentarios-da-folha.estreita');
+    await m.p.waitForSelector('.balao-comentario', { state: 'detached' });
+    assert.equal(await m.p.locator('.texto-escrita .comentario-trecho').count() >= 2, true, 'o grifo da sugestão e o do comentário no texto');
     // a 1500 px, a Decupagem fica ao lado da folha e os balões não têm a margem: o toque no trecho abre o balão por cima
     // (o trecho está numa arte: o toque na sugestão abre o balão dela, não o da arte)
+    await m.p.setViewportSize({ width: 1500, height: 900 });
     const abrirOBalao = async () => {
       await m.p.locator('.texto-escrita .sugestao-inserido').first().click();
       await m.p.waitForSelector('.balao-sugestao.ativo');
@@ -190,8 +242,6 @@ async function principal() {
     await abrirOBalao();
     assert.match(await balao.innerText(), /Davi Rocha[\s\S]*agora|Davi Rocha[\s\S]*min/i, 'o balão traz quem sugeriu e a hora');
     assert.match(await balao.locator('.sugestao-troca').innerText(), /CHURASQUEIROS\s*→\s*CHURRASQUEIROS/);
-    // a bolinha de aviso mora no balão na margem; com a Decupagem ao lado, o balão só abre pelo toque (o aviso fica na
-    // lista e no topo)
     await semUnha(m.p, 'a folha com a sugestão', '.folha-escrita *, .comentarios-da-folha *, .corpo *, .cadeado-do-texto');
     await semCheckVerde(m.p, 'a folha com a sugestão');
     await capturar(m.p, '03-sugestao-na-folha-claro');
@@ -222,7 +272,7 @@ async function principal() {
     await m.p.locator('.balao-sugestao .sugestao-aceitar').click();
     await m.p.waitForFunction(() => !document.querySelector('.texto-escrita .sugestao-trecho'));
     await salvou(m.p);
-    console.log('✔ a redatora vê a sugestão (riscado, inserido, quem e quando), presa ao trecho; aceita, desfaz e aceita');
+    console.log('✔ a redatora vê a sugestão (riscado, inserido, quem e quando; a 1920 px, na margem com a bolinha), presa ao trecho; aceita, desfaz e aceita');
 
     // a segunda sugestão chega ao vivo, com a folha aberta
     await corrigir(davi.p, 1, 'AMANHÃ, 2'.length, 1, '3');

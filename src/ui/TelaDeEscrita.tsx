@@ -16,8 +16,8 @@ import { Compartilhar, type Convite } from './Compartilhar';
 import { ComentariosDaFolha } from './ComentariosDaFolha';
 import { ComentariosNoTexto } from '../editor/comentarios';
 import { ArtesDaEscrita, BarraDoPolegar, EscritaNaFolha, RodapeDaEscrita } from './EscritaNaFolha';
-import { useDecupagemCabeAoLado, useTelaDeCelular } from './faixa';
-import { DecupagemAoLado, DivisorDaDecupagem, FolhaDaDecupagem, MINIMO_DA_FOLHA, useDecupagem } from './DecupagemAoLado';
+import { useAcabouDeMudar, useDecupagemCabeAoLado, useMargemCabeComADecupagem, useTelaDeCelular } from './faixa';
+import { DecupagemAoLado, DivisorDaDecupagem, FolhaDaDecupagem, MARGEM_DOS_BALOES, MINIMO_DA_FOLHA, useDecupagem } from './DecupagemAoLado';
 import { useColunaQueCabe } from './colunaQueCabe';
 import { MinimapaDoRoteiro } from './MinimapaDoRoteiro';
 import { BotaoDeVoltar, MarcaDeSalvo, SeletorDePraca } from './pecas';
@@ -450,6 +450,10 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   const cabeAoLado = useDecupagemCabeAoLado();
   const decupagemAoLado = cabeAoLado && !naFolha;
   const decupagemPeloMenu = !!editor && !cabeAoLado && !naFolha;
+  // de 1600 px para cima, a margem dos balões de comentário volta ao lado da folha; na troca, as colunas deslizam
+  const margemCabe = useMargemCabeComADecupagem();
+  const margemAoLado = decupagemAoLado && margemCabe;
+  const trocandoAMargem = useAcabouDeMudar(margemAoLado);
   const [cartoes, setCartoes] = useState(false);
   const [decupagemAberta, setDecupagemAberta] = useState(false);
   const colunaDaDecupagem = useRef<HTMLElement>(null);
@@ -524,7 +528,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   const visibilidade = publico ? 'Visível para a equipe' : pessoas.length ? `Fechado · ${pessoas.length === 1 ? '1 convidado' : `${pessoas.length} convidados`}` : 'Fechado';
 
   return (
-    <div className={`pagina pagina-escrita${naFolha ? ' modo-folha' : ''}${celular && !naFolha && (escreve || comenta) ? ' com-polegar' : ''}${decupagemAoLado ? ` com-decupagem${cartoes ? ' com-cartoes' : ''}` : ''}`} data-visao={visao}>
+    <div className={`pagina pagina-escrita${naFolha ? ' modo-folha' : ''}${celular && !naFolha && (escreve || comenta) ? ' com-polegar' : ''}${decupagemAoLado ? ` com-decupagem${cartoes ? ' com-cartoes' : ''}${trocandoAMargem ? ' trocando-a-margem' : ''}` : ''}`} data-visao={visao}>
       {/* na Folha, só a folha: o topo, a barra, as artes e o rodapé saem; fica o caminho de volta */}
       {naFolha && (
         <div className="sair-da-folha" role="toolbar" aria-label="Folha">
@@ -713,13 +717,13 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
             <EditorContent editor={editor} />
             {/* #195: na folha vazia, começar de um arquivo ou de um texto colado */}
             {escreve && <ComecarNaFolha corpo={corpo} vazia={vazia} pode={liberado && !!editor} receber={receberDeFora} falhou={avisar} />}
-            {comenta && <ComentariosDaFolha id={inicial.id} editor={editor} eu={pessoa} avisar={avisar} pedido={pedidoDeComentario} contar={setAbertos} contarSugestoes={setSugestoes} guardarAncoras={!envio} estreita={decupagemAoLado} />}
+            {comenta && <ComentariosDaFolha id={inicial.id} editor={editor} eu={pessoa} avisar={avisar} pedido={pedidoDeComentario} contar={setAbertos} contarSugestoes={setSugestoes} guardarAncoras={!envio} estreita={decupagemAoLado && !margemAoLado} />}
             {editor && <EscritaNaFolha editor={editor} escreve={escreve} ponte={ponte} arteAberta={arteAberta} abrirArte={setArteAberta} comentarOTexto={comentarOTexto} />}
           </div>
           {/* de 1000 px para cima, o minimapa à esquerda da folha (só com espaço para ele: 1360 px), com ou sem TC */}
           {decupagemAoLado && <MinimapaDoRoteiro corpo={corpo} pendentes={SEM_PENDENTES} versao={decupagem.vez} />}
         </article>
-        {decupagemAoLado && <DivisorDaDecupagem minimoDaFolha={visao === 'colunas' ? MINIMO_DA_FOLHA.colunas : MINIMO_DA_FOLHA.texto} />}
+        {decupagemAoLado && <DivisorDaDecupagem minimoDaFolha={(visao === 'colunas' ? MINIMO_DA_FOLHA.colunas : MINIMO_DA_FOLHA.texto) + (margemAoLado ? MARGEM_DOS_BALOES : 0)} />}
         {/* ao lado da folha: a lista das artes (#190), e a decupagem na frente quando ela cabe */}
         <aside className="escrita-lado" aria-label="Ao lado do roteiro" ref={colunaDaDecupagem}>
           {decupagemAoLado && (

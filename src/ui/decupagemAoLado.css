@@ -1,6 +1,7 @@
 /* A Decupagem ao lado da folha (a C do protótipo do editor, #460; DecupagemAoLado.tsx), na folha de escrita e na tela do
    roteiro. De 1000 px para cima, a folha e a lista ficam sempre lado a lado (a classe `com-decupagem`), com o divisor no
-   vão; abaixo, a lista abre na folha que sobe do pé, pelo "···". Sem unha: o estado vai no texto; a lista rola por
+   vão; abaixo, a lista abre na folha que sobe do pé, pelo "···". Na escrita, de 1600 px para cima a margem dos balões
+   de comentário volta ao lado do texto, dentro da folha; abaixo, o balão abre por cima da folha. Sem unha: o estado vai no texto; a lista rola por
    dentro do cartão, longe dos cantos. A coluna tem a altura que cabe de onde começa até o pé (`useColunaQueCabe`). */
 
 /* ---------- a lista dos TCs (a mesma nos três lugares) ---------- */
@@ -44,9 +45,12 @@
   .pagina.pagina-escrita.com-decupagem { --largura-da-escrita: 1760px; }
   .pagina-escrita.com-decupagem .escrita { grid-template-columns: var(--colunas-da-decupagem, minmax(0, 1fr) minmax(300px, 1fr)); transition: none; }
   .pagina-escrita.com-decupagem .escrita > .folha-escrita { grid-column: 1; grid-row: 1; position: relative; min-width: 0; }
-  /* a folha mais estreita: os balões de comentário abrem por cima dela (como abaixo de 1440 px), e o recuo dos lados encolhe */
-  .pagina-escrita.com-decupagem .folha-escrita { --coluna-dos-comentarios: 0px; padding-inline: 32px; }
-  .pagina-escrita.com-decupagem .folha-escrita-corpo { padding-right: 0; }
+  /* a folha mais estreita: os balões de comentário abrem por cima dela (como abaixo de 1440 px), e o recuo dos lados
+     encolhe. A margem dos balões abre e fecha deslizando (a largura da coluna, o recuo do texto e as colunas da grade,
+     com a `trocando-a-margem` que a tela põe enquanto dura) */
+  .pagina-escrita.com-decupagem .folha-escrita { --coluna-dos-comentarios: 0px; padding-inline: 32px; transition: --coluna-dos-comentarios var(--medio) var(--suave); }
+  .pagina-escrita.com-decupagem .folha-escrita-corpo { padding-right: 0; transition: opacity var(--medio) var(--suave), padding-right var(--medio) var(--suave); }
+  .pagina-escrita.com-decupagem.trocando-a-margem .escrita { transition: grid-template-columns var(--medio) var(--suave); }
   /* a lateral vira a decupagem: presa na rolagem, de onde começa até acima do "?" do canto (o pé da página, 58 px, e o
      botão, 30 px) */
   .pagina-escrita.com-decupagem .escrita > .escrita-lado {
@@ -76,6 +80,12 @@
 @media (min-width: 1240px) { .mesa > .area.com-decupagem:not(.larga) { grid-template-columns: var(--colunas-da-decupagem, minmax(0, 1fr) minmax(300px, 1fr)) 400px; } }
 @media (min-width: 1240px) and (max-width: 1539px) { .area.com-decupagem.larga > .lado { grid-column: 1 / -1; grid-row: 2; position: static; max-height: none; overflow: visible; padding: 0 0 4px; margin: 0; } }
 @media (min-width: 1540px) { .mesa > .area.com-decupagem.larga { grid-template-columns: var(--colunas-da-decupagem, minmax(0, 1fr) minmax(300px, 1fr)) 400px; } }
+/* de 1600 px para cima (TELA_DA_MARGEM_COM_A_DECUPAGEM), a margem dos balões volta: os 280 px da coluna e o vão de 24 px
+   (MARGEM_DOS_BALOES, que o divisor soma ao mínimo da folha) */
+@media (min-width: 1600px) {
+  .pagina-escrita.com-decupagem .folha-escrita { --coluna-dos-comentarios: 280px; }
+  .pagina-escrita.com-decupagem .folha-escrita-corpo { padding-right: 304px; }
+}
 /* o minimapa fica à esquerda da folha só com espaço para ele (1360 px); abaixo, os 104 px vão para a folha e a lista */
 @media (min-width: 1360px) { .pagina-escrita.com-decupagem .escrita:has(.minimapa-trilho) { padding-left: calc(var(--recuo-da-escrita, 32px) + 104px); } }
 
@@ -105,6 +115,7 @@
 @media (prefers-reduced-motion: reduce) {
   .decupagem-tc, .divisor-da-decupagem > span, .folha-da-decupagem .caixa-que-sobe { transition: none; }
   .pagina-escrita.com-decupagem .escrita-lado > * { transition: none !important; }
+  .pagina-escrita.com-decupagem :is(.escrita, .folha-escrita, .folha-escrita-corpo) { transition: none; }
   .folha-escrita > .linha-realcada { animation: none; background: color-mix(in srgb, var(--ultra) 14%, transparent); }
 }
 /* na impressão, a coluna sai: a Decupagem vai no anexo do fim (o `so-impressao` da tela do roteiro) */
