@@ -60,7 +60,8 @@ export function useFolhasA4({ editor, folha, ligado, versao }: { editor: Editor 
     // a altura de cada bloco, com as margens dele (sem os vãos, que são elementos à parte)
     const alturas = blocos.map(({ el }) => {
       const cs = getComputedStyle(el);
-      return el.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+      // a altura com a fração (o offsetHeight arredonda, e numa folha estreita a sobra soma um pixel em dezenas de páginas)
+      return el.getBoundingClientRect().height + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
     });
     const primeiro = blocos[0].el;
     const inicio = primeiro.getBoundingClientRect().top - caixa.top - (parseFloat(getComputedStyle(primeiro).marginTop) || 0);
