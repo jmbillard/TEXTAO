@@ -76,7 +76,7 @@ const RE_TC_NO_COMECO = /^\s*\d{1,2}(?:[:.;]\d{2}){1,3}(?!\d)\s*(?:[-–—]\s*\
 const RE_QUEM_FALA = /^[^:\n]{2,70}:\s*\S/u;
 
 /** O trecho que começa com TC (#460): com quem fala, sonora; com a descrição da imagem, edição. A hora na frente da
-    locução ("21:30 NO FANTÁSTICO") fica com a locução. */
+    locução ("21:30 NO DOMINGO ANIMADO") fica com a locução. */
 function tipoPeloTc(texto: string): TipoDoTrecho | null {
   const tc = RE_TC_NO_COMECO.exec(texto);
   const resto = tc ? texto.slice(tc[0].length) : '';

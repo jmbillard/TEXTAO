@@ -490,7 +490,7 @@ function VagasQueAbrem() {
 
 const v = (nome: string, Peca: () => ReactNode, extra: Partial<Variacao> = {}): Variacao => ({ nome, Peca, ...extra });
 
-const VAI_DE_EXEMPLO: OQueVai = { claquete: 'FANT(INTERPOL)6/12', praca: 'G5', duracao: { seg: 30, palpite: true }, segundos: 29 };
+const VAI_DE_EXEMPLO: OQueVai = { claquete: 'VENTO(CENAS)6/12', praca: 'G5', duracao: { seg: 30, palpite: true }, segundos: 29 };
 /** O botão do Mandar com o resumo que ele abre (#460). */
 function ComOResumo({ vai, entrada }: { vai: OQueVai; entrada: Partial<Parameters<typeof resumoDoMandar>[0]> }) {
   const [ancora, setAncora] = useState<DOMRect | null>(null);
@@ -1406,7 +1406,7 @@ export const VITRINE: Record<string, NaVitrine> = {
     grupo: 'baloes',
     variacoes: [
       v('pronto, com palpites', () => <ComOResumo vai={VAI_DE_EXEMPLO} entrada={{ tiposEmPalpite: 22, duracao: { seg: 30, palpite: true } }} />),
-      v('falta para mandar', () => <ComOResumo vai={{ ...VAI_DE_EXEMPLO, praca: '', segundos: 34, duracao: { seg: 30, palpite: false } }} entrada={{ meta: { titulo: 'FANT(INTERPOL)6/12' }, segundos: 34, duracao: { seg: 30, palpite: false }, comentariosAbertos: 2 }} />),
+      v('falta para mandar', () => <ComOResumo vai={{ ...VAI_DE_EXEMPLO, praca: '', segundos: 34, duracao: { seg: 30, palpite: false } }} entrada={{ meta: { titulo: 'VENTO(CENAS)6/12' }, segundos: 34, duracao: { seg: 30, palpite: false }, comentariosAbertos: 2 }} />),
     ],
   },
   Dobra: {

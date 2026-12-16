@@ -24,7 +24,7 @@ const { join } = require('node:path');
 const { esquemasDaRodada } = require('../variantes.cjs');
 const { semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
 
-const { LIA, MARINA, subirEscrita } = require('./comum.cjs');
+const { LIA, MARINA, pracaDaClaquete, subirEscrita } = require('./comum.cjs');
 let chromium, devices;
 try {
   ({ chromium, devices } = require('playwright'));
@@ -290,9 +290,9 @@ async function aMarinaEscreve(navegador, s, como, { aparelho, tema, sufixo, vide
   assert.equal(await p.locator('.escrita-aprovacao').count(), 0, 'sem o título e a praça, não foi para aprovação');
   await p.fill('.folha-escrita-titulo', 'Programa Fictício · sábado');
   // a praça na folha, pelo dedo (o seletor da claquete)
-  await p.locator('.folha-escrita-praca .escolha-no-balao').tap();
+  await (await pracaDaClaquete(p)).locator('.escolha-no-balao').tap();
   await p.locator('.escolha-no-balao-lista li button', { hasText: 'RJ' }).tap();
-  await p.waitForFunction(() => document.querySelector('.folha-escrita-praca .escolha-no-balao-valor')?.textContent?.trim() === 'RJ');
+  await p.waitForFunction(() => document.querySelector('.claquete-praca .escolha-no-balao-valor')?.textContent?.trim() === 'RJ');
   await semRolagemDeLado(p, `a praça na folha (${sufixo})`);
   await p.waitForSelector('.escrita-salvo[data-salvamento="salvo"]', { timeout: 8000 });
   assert.equal((await como(MARINA)(`/roteiros-escritos/${id}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao: 'mandar' }) })).status, 200);

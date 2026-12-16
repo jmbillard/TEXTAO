@@ -26,7 +26,7 @@ describe('o tempo da chamada (#460)', () => {
   });
 
   it('cada fala começa onde a anterior acabou e guarda o trecho de onde veio', () => {
-    const t = tempoDaChamada(doc(par('locucao', txt(LOCUCAO)), par('edicao', txt('Cenas')), par('locucao', txt('A INTERPOL.'))));
+    const t = tempoDaChamada(doc(par('locucao', txt(LOCUCAO)), par('edicao', txt('Cenas')), par('locucao', txt('A CAPITAL.'))));
     expect(t.falas).toHaveLength(2);
     expect(t.falas[0]).toMatchObject({ trecho: 0, ini: 0 });
     expect(t.falas[1].trecho).toBe(2);
@@ -43,7 +43,7 @@ describe('o tempo da chamada (#460)', () => {
   });
 
   it('as artes viram pinos com o número da lista das artes, e o TC da sonora, um pino do relógio', () => {
-    const d = doc(par('arte', txt('GC: INTERPOL')), par('locucao', txt('A '), arte('INTERPOL', 'a1'), txt(' CHEGA.')), par('arte', txt('GC: interpol')), par('sonora', txt(SONORA)));
+    const d = doc(par('arte', txt('GC: CAPITAL')), par('locucao', txt('A '), arte('CAPITAL', 'a1'), txt(' CHEGA.')), par('arte', txt('GC: capital')), par('sonora', txt(SONORA)));
     const t = tempoDaChamada(d);
     const artes = t.pinos.filter((p) => p.tipo === 'arte');
     expect(artes.map((p) => [p.trecho, p.n])).toEqual([

@@ -19,6 +19,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { escolherNoBalao, valorDoBalao } = require('./coerencia.cjs');
+const { pracaDaClaquete } = require('./escrita/comum.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -69,7 +70,8 @@ async function abrir(navegador, url, caminho, email, opcoes = {}) {
 const liberada = (p) => p.waitForSelector('.folha-escrita:not(.chegando)', { timeout: 15000 });
 const salvou = (p) => p.waitForSelector('.escrita-salvo[data-salvamento="salvo"]', { timeout: 8000 });
 const faixa = (p) => p.locator('.escrita-aprovacao');
-const praca = (p) => p.locator('.folha-escrita-praca');
+/** #460: a praça mora na claquete, como no protótipo. */
+const praca = pracaDaClaquete;
 const esperarFaixa = (p, estado) => p.waitForSelector(`.escrita-aprovacao[data-aprovacao="${estado}"]`, { timeout: 10000 });
 /** #460: quem aprova abre o roteiro em aprovação na Folha, com a faixa presa no alto, por cima da mesa. */
 async function faixaNaFolha(p, onde) {
@@ -232,28 +234,28 @@ async function principal() {
     console.log('ok: a etiqueta do cursor na escrita, no computador');
 
     // ---- a praça da folha: sem ela, o Mandar barrado pede atenção, sem contorno ----
-    confere((await valorDoBalao(praca(bia.p))) === 'praça?', 'a folha nasce sem a praça');
-    const vazia = await medidasDaPraca(praca(bia.p));
-    confere(vazia.peca, 'a praça da folha é o SeletorDePraca (a classe da peça)');
+    confere((await valorDoBalao(await praca(bia.p))) === 'praça?', 'a folha nasce sem a praça');
+    const vazia = await medidasDaPraca(await praca(bia.p));
+    confere(vazia.peca, 'a praça da claquete é o SeletorDePraca (a classe da peça)');
     await bia.p.waitForSelector('.escrita-mandar:not([disabled])');
     await bia.p.click('.escrita-mandar');
     // #460: o resumo do Mandar diz o que falta; a linha da praça leva a ela
     await bia.p.locator('.resumo-do-mandar [data-linha="praca"]').click();
     await bia.p.waitForSelector('.resumo-do-mandar', { state: 'detached' });
     await bia.p.waitForTimeout(300);
-    const pedindo = await medidasDaPraca(praca(bia.p));
-    confere(await bia.p.evaluate(() => document.activeElement?.closest('.folha-escrita-praca') !== null), 'o foco vai para a praça que falta');
+    const pedindo = await medidasDaPraca(await praca(bia.p));
+    confere(await bia.p.evaluate(() => document.activeElement?.closest('.claquete-praca') !== null), 'o foco vai para a praça que falta');
     confere(/^none|0px$/.test(pedindo.contorno), `a praça que pede atenção não tem contorno (${pedindo.contorno})`);
-    confere((await praca(bia.p).getAttribute('data-atencao')) !== null, 'a praça que falta fica marcada (data-atencao)');
+    confere((await (await praca(bia.p)).getAttribute('data-atencao')) !== null, 'a praça que falta fica marcada (data-atencao)');
     confere(pedindo.medidas.backgroundColor !== vazia.medidas.backgroundColor, `a atenção vai no fundo levemente tingido (${pedindo.medidas.backgroundColor})`);
     confere(pedindo.sombra === 'none', 'a atenção sem "unha" nem sombra de contorno');
     await capturar(bia.p, 'praca-barrada-computador');
-    await escolherNoBalao(praca(bia.p), 'RJ');
-    confere((await praca(bia.p).getAttribute('data-atencao')) === null, 'escolhida a praça, a atenção sai');
+    await escolherNoBalao(await praca(bia.p), 'RJ');
+    confere((await (await praca(bia.p)).getAttribute('data-atencao')) === null, 'escolhida a praça, a atenção sai');
     // (o fundo do toque some no tempo da transição)
     await bia.p.mouse.move(5, 400);
     await bia.p.waitForTimeout(500);
-    const naFolha = await medidasDaPraca(praca(bia.p));
+    const naFolha = await medidasDaPraca(await praca(bia.p));
 
     // ---- a mesma peça na claquete preta da revisão: as mesmas medidas ----
     // (o texto da revisão não tem TC: a Decupagem não ocupa o lado e a claquete fica à vista, como no #248)
@@ -368,16 +370,16 @@ async function principal() {
     await celM.p.keyboard.press('Enter');
     await celM.p.keyboard.type('E A PLATEIA INTEIRA CANTA JUNTO, ATÉ O FIM DA NOITE.', { delay: 6 });
     await salvou(celM.p);
-    const vaziaNoCelular = await medidasDaPraca(praca(celM.p));
+    const vaziaNoCelular = await medidasDaPraca(await praca(celM.p));
     confere(parseFloat(vaziaNoCelular.medidas.height) >= 44, `no celular, a praça é um alvo de dedo (${vaziaNoCelular.medidas.height})`);
     await celM.p.tap('.polegar-enviar');
     // #460: o resumo do Mandar diz o que falta; a linha da praça leva a ela
     await celM.p.locator('.resumo-do-mandar [data-linha="praca"]').tap();
     await celM.p.waitForSelector('.resumo-do-mandar', { state: 'detached' });
     await celM.p.waitForTimeout(300);
-    const pedindoNoCelular = await medidasDaPraca(praca(celM.p));
+    const pedindoNoCelular = await medidasDaPraca(await praca(celM.p));
     confere(/^none|0px$/.test(pedindoNoCelular.contorno), `no celular, a praça que pede atenção não tem contorno (${pedindoNoCelular.contorno})`);
-    confere((await praca(celM.p).getAttribute('data-atencao')) !== null, 'no celular, a praça que falta fica marcada');
+    confere((await (await praca(celM.p)).getAttribute('data-atencao')) !== null, 'no celular, a praça que falta fica marcada');
     await capturar(celM.p, 'praca-barrada-celular');
     // a Bia (que escreve junto) chega pelo computador e põe o cursor na ponta direita da linha cheia: a etiqueta não vaza
     const biaNoComputador = await abrir(navegador, s.url, `#/roteiros/${ID_CELULAR}`, BIA);
@@ -409,11 +411,11 @@ async function principal() {
     }
     // a praça no celular, a mesma da claquete do celular
     await celM.p.locator('.avisos .aviso').first().waitFor({ state: 'detached', timeout: 12000 }).catch(() => {});
-    await praca(celM.p).locator('.escolha-no-balao').tap();
+    await (await praca(celM.p)).locator('.escolha-no-balao').tap();
     await celM.p.locator('.escolha-no-balao-lista li button', { hasText: 'IN' }).tap();
-    await celM.p.waitForFunction(() => document.querySelector('.folha-escrita-praca .escolha-no-balao-valor')?.textContent?.trim() === 'IN');
+    await celM.p.waitForFunction(() => document.querySelector('.claquete-praca .escolha-no-balao-valor')?.textContent?.trim() === 'IN');
     await celM.p.waitForTimeout(500);
-    const naFolhaDoCelular = await medidasDaPraca(praca(celM.p));
+    const naFolhaDoCelular = await medidasDaPraca(await praca(celM.p));
     await capturar(celM.p, 'praca-escolhida-celular');
     const celR = await abrir(navegador, s.url, `#/r/${ID_REVISAO}`, LIA, { ...devices['iPhone 13'], colorScheme: 'dark' });
     await celR.p.waitForSelector('.ficha-resumo, .claquete .praca-c .escolha-no-balao', { timeout: 45000 });

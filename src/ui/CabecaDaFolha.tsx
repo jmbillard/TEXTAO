@@ -7,12 +7,11 @@ import { NomeDaClaquete } from './Apelido';
 import { useClaqueteNoTitulo } from './ClaqueteNoTitulo';
 import { SeletorComIcones } from './IconeDoSeletor';
 import { Icone } from './icones';
-import { SeletorDePraca } from './pecas';
-import { atalho, quandoComecou } from './util';
+import { atalho } from './util';
 
 /* A cabeça da folha de escrita (saiu da `TelaDeEscrita`, #460): a linha do estado (com a claquete, depois do Enviar) e,
    à direita dela, o seletor Texto | Colunas | Folha; o título, que é a claquete, com o autocompletar dela
-   (`useClaqueteNoTitulo`); e a linha de quem escreve com a praça. */
+   (`useClaqueteNoTitulo`). Quem escreve e a praça ficam na claquete, como no protótipo. */
 
 /** As opções do seletor da folha (#231): a não escolhida mostra só o ícone (o nome no title e no aria-label). */
 const VER = [
@@ -22,14 +21,6 @@ const VER = [
 ] as const;
 
 export type ExibicaoDaEscrita = (typeof VER)[number]['id'];
-
-/** A praça na cabeça (#433, #435): `escolher` só enquanto ela pode mudar; `travada` diz por que não pode mais. */
-export interface PracaNaCabeca {
-  valor: string;
-  atencao: boolean;
-  escolher?: (praca: string) => void;
-  travada?: string;
-}
 
 interface Props {
   meta: Meta;
@@ -44,20 +35,18 @@ interface Props {
   irParaOTexto: () => void;
   /** na Folha, a letra do título muda: a altura acompanha */
   naFolha: boolean;
-  autor?: string;
-  criadoEm?: string;
-  /** sem ela (o envio, #197), a linha não tem a praça */
-  praca?: PracaNaCabeca;
   /** a edição lê o último aprovado (#460): a cabeça diz "aprovado" */
   ultimoAprovado?: boolean;
   vendo: ExibicaoDaEscrita;
   ver: (exibicao: ExibicaoDaEscrita) => void;
   /** as claquetes que já existem, para o autocompletar do título */
   claquetes: readonly ClaqueteExistente[];
+  /** o roteiro aberto: a claquete dele não conta como "já existe" */
+  roteiro: string;
 }
 
-export function CabecaDaFolha({ meta, estadoDoEscrito, estadoDaAprovacao, campoDoTitulo, tituloEditavel, pedeOTitulo, mudarTitulo, irParaOTexto, naFolha, autor, criadoEm, praca, ultimoAprovado, vendo, ver, claquetes }: Props) {
-  const claquete = useClaqueteNoTitulo(campoDoTitulo, claquetes, mudarTitulo);
+export function CabecaDaFolha({ meta, estadoDoEscrito, estadoDaAprovacao, campoDoTitulo, tituloEditavel, pedeOTitulo, mudarTitulo, irParaOTexto, naFolha, ultimoAprovado, vendo, ver, claquetes, roteiro }: Props) {
+  const claquete = useClaqueteNoTitulo(campoDoTitulo, claquetes, roteiro, mudarTitulo);
   // o título cresce com o texto, sem barra de rolagem, e acompanha a largura da folha (o divisor da Decupagem a muda)
   useLayoutEffect(() => {
     const t = campoDoTitulo.current;
@@ -125,18 +114,6 @@ export function CabecaDaFolha({ meta, estadoDoEscrito, estadoDaAprovacao, campoD
         }}
       />
       {claquete.elemento}
-      <div className="folha-escrita-linha">
-        <p className="folha-escrita-quem">
-          {autor && <span>por {autor}</span>}
-          {criadoEm && (
-            <span>
-              <span aria-hidden="true"> · </span>{quandoComecou(criadoEm)}
-            </span>
-          )}
-        </p>
-        {/* #433, #435: a praça, no dropdown padrão dela (o `SeletorDePraca`, o mesmo da claquete), até a aprovação */}
-        {praca && <SeletorDePraca className="folha-escrita-praca" atencao={praca.atencao} valor={praca.valor} escolher={praca.escolher} travada={praca.travada} />}
-      </div>
     </header>
   );
 }
