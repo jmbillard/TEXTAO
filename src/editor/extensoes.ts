@@ -128,7 +128,7 @@ export function prepararColagem(html: string): string {
 
 /**
  * O tipo do trecho (#187), guardado no parágrafo, ao lado das marcas: `tipo` (locução, sonora, locação, texto…) e
- * `confirmado` (false: é o palpite, com "?"), e o `semPalpiteDeArte` (#464, a recusa do palpite de arte). Os três começam nulos, e nulo não vai para a sala ao vivo nem para o
+ * `confirmado` (false: é o palpite, com "?"), o `semPalpiteDeArte` (#464, a recusa do palpite de arte) e a `divisao` (#460, o trecho que abre uma divisão nas colunas). Os quatro começam nulos, e nulo não vai para a sala ao vivo nem para o
  * HTML: os roteiros de antes e os que chegam de fora ficam iguais. Quem lê é `tipoDoTrecho`, no modelo.
  */
 export const TipoDoTrecho = Extension.create({
@@ -148,6 +148,14 @@ export const TipoDoTrecho = Extension.create({
           default: null,
           parseHTML: (el: HTMLElement) => (el.hasAttribute('data-sem-palpite-de-arte') ? true : null),
           renderHTML: (attrs: Record<string, unknown>) => (attrs.semPalpiteDeArte ? { 'data-sem-palpite-de-arte': 'true' } : {}),
+        },
+        // #460: o trecho abre uma divisão nas colunas (a "Nova divisão aqui"): o vídeo e o áudio começam juntos nele
+        divisao: {
+          default: null,
+          // o Enter não leva a divisão para o trecho de baixo
+          keepOnSplit: false,
+          parseHTML: (el: HTMLElement) => (el.hasAttribute('data-divisao') ? true : null),
+          renderHTML: (attrs: Record<string, unknown>) => (attrs.divisao ? { 'data-divisao': 'true' } : {}),
         },
       },
     },

@@ -41,6 +41,12 @@ export interface ItemDoMenu {
   palpite?: boolean;
   /** #460: atributos `data-*` do item, para quem o procura (o `data-comando` do menu do "/") */
   dados?: Record<`data-${string}`, string>;
+  /** #460: os itens seguidos com `grade` vão em duas colunas, com o ícone solto na cor do tipo e o nome `curto` (o
+      tipo do trecho, a variante B do protótipo) */
+  grade?: boolean;
+  curto?: string;
+  /** #460: os itens seguidos com `basico` (Recortar, Copiar, Colar…) viram os botões grandes na folha de baixo */
+  basico?: boolean;
 }
 
 /** A folga do menu até a borda da janela. */
@@ -75,6 +81,7 @@ export function MenuDeContexto({
   classe = "",
   alturaMaxima,
   paraCima = false,
+  folhaDeBaixo = false,
 }: {
   x: number;
   y: number;
@@ -95,6 +102,8 @@ export function MenuDeContexto({
   alturaMaxima?: number;
   /** #460: o menu sobe do ponto (a borda de baixo no `y`), no lugar que há acima dele (o "mais" da barra do celular) */
   paraCima?: boolean;
+  /** #460: no toque, o menu é a folha de baixo, de lado a lado, acima da barra do polegar (o `x` e o `y` não contam) */
+  folhaDeBaixo?: boolean;
 }) {
   const lista = ativo !== undefined;
   const solto = !lista && !noLugar;
@@ -106,6 +115,13 @@ export function MenuDeContexto({
     const e = caixa.current;
     if (!e) return;
     if (!solto) return setLugar({ left: x, top: y });
+    if (folhaDeBaixo) {
+      // acima da barra do polegar (ou do pé da janela), com os quatro cantos iguais
+      const barra = document.querySelector('.barra-do-polegar')?.getBoundingClientRect().top;
+      const bottom = (barra ? innerHeight - barra : 0) + 2 * FOLGA;
+      setLugar({ bottom, maxHeight: Math.min(innerHeight * 0.7, innerHeight - bottom - 6 * FOLGA) });
+      return e.querySelector<HTMLElement>('[role^="menuitem"]:not(:disabled)')?.focus({ preventScroll: true });
+    }
     const r = rola.current;
     const natural = e.offsetHeight + (r ? r.scrollHeight - r.clientHeight : 0);
     // as medidas do leiaute (o offset), sem a escala da entrada (o `abrir` começa em 96%)
@@ -122,7 +138,7 @@ export function MenuDeContexto({
     const left = Math.max(FOLGA, Math.min(esquerda, innerWidth - width - FOLGA));
     setLugar({ left, top, maxHeight: height, transformOrigin: `${x - left}px ${y - top}px` });
     e.querySelector<HTMLElement>('[role^="menuitem"]:not(:disabled)')?.focus({ preventScroll: true });
-  }, [x, y, alinhar, solto, paraCima]);
+  }, [x, y, alinhar, solto, paraCima, folhaDeBaixo]);
   useEffect(() => {
     if (lista || !fechar) return;
     const fora = (e: PointerEvent) =>
@@ -133,7 +149,8 @@ export function MenuDeContexto({
         e.preventDefault();
         return fechar();
       }
-      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      // na grade, os lados também andam
+      if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(e.key)) return;
       const itens = [
         ...(caixa.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)') ?? []),
       ];
@@ -141,7 +158,7 @@ export function MenuDeContexto({
       e.preventDefault();
       e.stopPropagation();
       const i = itens.indexOf(document.activeElement as HTMLElement);
-      const passo = e.key === "ArrowDown" ? 1 : -1;
+      const passo = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : -1;
       itens[(i + passo + itens.length) % itens.length].focus();
     };
     // fecha quando a janela muda de largura (a altura muda com o teclado do celular e não conta)
@@ -190,25 +207,102 @@ export function MenuDeContexto({
     );
   };
   const icone = (it: ItemDoMenu) =>
-    ladrilho ? (
+    ladrilho && !it.grade ? (
       <span className={`menu-ico${it.tipo ? " cor" : ""}`} data-tipo={it.tipo}>
         <Icone nome={it.icone} tam={15} traco={1.9} />
       </span>
     ) : (
       <Icone nome={it.icone} tam={15} traco={1.9} />
     );
+  // o atalho de teclado na letra do texto; o "/id" do menu do "/" vem pronto, em `code`
   const ponta = (it: ItemDoMenu) =>
     it.atalho === undefined ? null : typeof it.atalho === "string" ? (
-      <code className="menu-atalho">{it.atalho}</code>
+      <kbd className="menu-atalho">{it.atalho}</kbd>
     ) : (
       <span className="menu-atalho">{it.atalho}</span>
     );
   const papel = (it: ItemDoMenu) => (lista ? "option" : it.marcado === undefined ? "menuitem" : "menuitemradio");
+  const nomeDoItem = (it: ItemDoMenu) => {
+    const nome = it.grade ? (it.curto ?? it.nome) : (it.texto ?? it.nome);
+    return it.palpite && !it.grade ? (
+      <span>
+        {nome}
+        <i aria-hidden="true"> ?</i>
+      </span>
+    ) : (
+      nome
+    );
+  };
+  const item = (it: ItemDoMenu, i: number) =>
+    it.href && !it.desligado ? (
+      <a
+        key={`${i}-${it.nome}`}
+        role="menuitem"
+        className="menu-item"
+        href={it.href}
+        title={it.dica}
+        {...(it.mesmaAba ? {} : { target: "_blank", rel: "noopener noreferrer" })}
+        onClick={() => escolher(it)}
+      >
+        {icone(it)}
+        <span className="menu-texto">{it.texto ?? it.nome}</span>
+        {ponta(it)}
+      </a>
+    ) : (
+      <button
+        key={`${i}-${it.nome}`}
+        type="button"
+        role={papel(it)}
+        aria-checked={lista ? undefined : it.marcado}
+        aria-selected={lista ? i === ativo : undefined}
+        aria-label={it.grade && it.curto ? it.nome : undefined}
+        className={`menu-item${it.marcado ? " marcado" : ""}${it.palpite ? " palpite" : ""}${lista && i === ativo ? " ativo" : ""}`}
+        data-tipo={it.tipo}
+        {...it.dados}
+        disabled={it.desligado}
+        title={it.dica}
+        onMouseEnter={() => (lista ? apontar?.(i) : setSobre(i))}
+        onFocus={() => setSobre(i)}
+        onBlur={() => setSobre(null)}
+        onClick={() => escolher(it)}
+      >
+        {icone(it)}
+        <span className="menu-texto">{nomeDoItem(it)}</span>
+        {ponta(it)}
+      </button>
+    );
+  /** Os itens em linhas; os seguidos com `grade` ou `basico` vão juntos numa caixa só (o grupo começa no primeiro). */
+  const linhas: ReactNode[] = [];
+  for (let i = 0; i < itens.length; ) {
+    const it = itens[i];
+    const bloco = it.grade ? "grade" : it.basico ? "basico" : null;
+    let j = i + 1;
+    if (bloco) while (j < itens.length && (itens[j].grade ? "grade" : itens[j].basico ? "basico" : null) === bloco && !itens[j].separar && !itens[j].grupo) j++;
+    linhas.push(
+      <Fragment key={`${i}-${it.nome}`}>
+        {it.separar && <div className="menu-sep" role="separator" />}
+        {it.grupo && (
+          <div className="menu-titulo" aria-hidden="true">
+            {it.grupo}
+          </div>
+        )}
+        {bloco ? (
+          <div className={`menu-${bloco}`} role="group" aria-label={it.grupo}>
+            {itens.slice(i, j).map((x, n) => item(x, i + n))}
+          </div>
+        ) : (
+          item(it, i)
+        )}
+        {explicacao(j - 1)}
+      </Fragment>,
+    );
+    i = j;
+  }
 
   const menu = (
     <div
       ref={caixa}
-      className={`menu menu-de-contexto${ladrilho ? " com-ladrilho" : ""}${noLugar || lista ? " no-lugar" : ""}${classe ? ` ${classe}` : ""}`}
+      className={`menu menu-de-contexto${ladrilho ? " com-ladrilho" : ""}${noLugar || lista ? " no-lugar" : ""}${folhaDeBaixo ? " folha-de-baixo" : ""}${classe ? ` ${classe}` : ""}`}
       role={lista ? "listbox" : "menu"}
       aria-label={rotulo}
       style={{ ...lugar, ...(alturaMaxima ? { maxHeight: alturaMaxima } : {}) }}
@@ -219,62 +313,7 @@ export function MenuDeContexto({
     >
       {topo}
       <div className="menu-rola" ref={rola}>
-        {itens.map((it, i) => (
-          <Fragment key={`${i}-${it.nome}`}>
-            {it.separar && <div className="menu-sep" role="separator" />}
-            {it.grupo && (
-              <div className="menu-titulo" aria-hidden="true">
-                {it.grupo}
-              </div>
-            )}
-            {it.href && !it.desligado ? (
-              <a
-                role="menuitem"
-                className="menu-item"
-                href={it.href}
-                title={it.dica}
-                {...(it.mesmaAba
-                  ? {}
-                  : { target: "_blank", rel: "noopener noreferrer" })}
-                onClick={() => escolher(it)}
-              >
-                {icone(it)}
-                <span className="menu-texto">{it.texto ?? it.nome}</span>
-                {ponta(it)}
-              </a>
-            ) : (
-              <button
-                type="button"
-                role={papel(it)}
-                aria-checked={lista ? undefined : it.marcado}
-                aria-selected={lista ? i === ativo : undefined}
-                className={`menu-item${it.marcado ? " marcado" : ""}${it.palpite ? " palpite" : ""}${lista && i === ativo ? " ativo" : ""}`}
-                data-tipo={it.tipo}
-                {...it.dados}
-                disabled={it.desligado}
-                title={it.dica}
-                onMouseEnter={() => (lista ? apontar?.(i) : setSobre(i))}
-                onFocus={() => setSobre(i)}
-                onBlur={() => setSobre(null)}
-                onClick={() => escolher(it)}
-              >
-                {icone(it)}
-                <span className="menu-texto">
-                  {it.palpite ? (
-                    <span>
-                      {it.texto ?? it.nome}
-                      <i aria-hidden="true"> ?</i>
-                    </span>
-                  ) : (
-                    (it.texto ?? it.nome)
-                  )}
-                </span>
-                {ponta(it)}
-              </button>
-            )}
-            {explicacao(i)}
-          </Fragment>
-        ))}
+        {linhas}
       </div>
       {pe}
     </div>

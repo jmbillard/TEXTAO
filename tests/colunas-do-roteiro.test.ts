@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { colunaDoTipo, gradeDasColunas, gruposDasColunas } from '../src/modelo/trecho';
+import { colunaDoTipo, gradeDasColunas, gruposDasColunas, timecodeInteiro, timecodesDoTrecho } from '../src/modelo/trecho';
 
 /* As colunas do roteiro de TV (#187): cada tipo de trecho vai para o vídeo ou para o áudio, e a locação ocupa a linha
    inteira. É uma visão do mesmo documento. */
@@ -76,5 +76,22 @@ describe('a grade das colunas na folha', () => {
       { linha: 1, coluna: 'video', vao: 2, depoisDo: 1 },
       { linha: 4, coluna: 'audio', vao: 1, depoisDo: 3 },
     ]);
+  });
+});
+
+describe('a divisão e o TC da sonora (#460)', () => {
+  it('o trecho que abre uma divisão começa um grupo, mesmo no meio do áudio', () => {
+    expect(gruposDasColunas(['edicao', 'locucao', 'locucao'], [false, false, true])).toEqual([
+      { tipo: 'par', video: [0], audio: [1] },
+      { tipo: 'par', video: [], audio: [2] },
+    ]);
+  });
+
+  it('o TC vira o ponto inteiro (HH:MM:SS:FF), com a origem; o "aos" fica fora', () => {
+    expect(timecodeInteiro('03.59')).toBe('00:03:59:00');
+    expect(timecodeInteiro('01:02:03')).toBe('01:02:03:00');
+    expect(timecodeInteiro('00:12:41:08')).toBe('00:12:41:08');
+    expect(timecodesDoTrecho('(Cap.77/bl03) 03.59 Valdecy: nosso banco.')).toEqual([{ tc: '00:03:59:00', origem: 'Cap.77/bl03', ini: 0, fim: 19 }]);
+    expect(timecodesDoTrecho("Entra aos 1'20'' a trilha.")).toEqual([]);
   });
 });

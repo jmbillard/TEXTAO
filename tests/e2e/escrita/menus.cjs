@@ -110,9 +110,14 @@ async function noComputador(navegador, url) {
   assert.equal(await p.locator('.menu-da-folha').getAttribute('role'), 'menu');
   assert.deepEqual(await nomesDoMenu(p), [
     'Recortar', 'Copiar', 'Colar', 'Colar sem formatação', '—', '# No texto', 'Arte', 'Comentar', 'Timecode', 'Arquivo na rede',
-    '—', '# Tipo do trecho', 'Locução', 'Arte', 'Sonora', 'Edição', 'Trilha', 'Para o locutor', 'Produção', 'Locação', 'Recado para a arte', 'Texto sem tipo',
+    '—', '# Tipo do trecho', 'Locução', 'Arte', 'Sonora', 'Edição', 'Trilha', 'Locutor', 'Produção', 'Locação', 'Recado', 'Sem tipo',
     '—', 'Selecionar tudo',
   ]);
+  // o tipo do trecho em duas colunas, com o nome curto (a variante B); os atalhos na letra do texto, não na mono
+  const tiposNaGrade = await p.locator('.menu-da-folha .menu-grade').evaluate((g) => ({ colunas: getComputedStyle(g).gridTemplateColumns.split(' ').length, itens: g.children.length }));
+  assert.deepEqual(tiposNaGrade, { colunas: 2, itens: 10 });
+  const letraDoAtalho = await p.locator('.menu-da-folha kbd.menu-atalho').first().evaluate((k) => getComputedStyle(k).fontFamily);
+  assert.doesNotMatch(letraDoAtalho, /mono/i, `o atalho na letra do texto: ${letraDoAtalho}`);
   const apagados = await p.locator('.menu-da-folha .menu-item:disabled .menu-texto').allInnerTexts();
   assert.deepEqual(apagados, ['Recortar', 'Copiar', 'Comentar']);
   assert.equal(await p.locator('.menu-da-folha .menu-item:disabled').first().getAttribute('data-dica'), 'Selecione o texto antes');
@@ -208,11 +213,35 @@ async function nasOutrasTelas(navegador, url, id) {
     const caixaDoMenu = await p.locator('.menu-da-folha').boundingBox();
     const largura = await p.evaluate(() => innerWidth);
     assert.ok(caixaDoMenu.x >= 0 && caixaDoMenu.x + caixaDoMenu.width <= largura, `o menu inteiro na largura da janela (${nome}): ${JSON.stringify({ caixaDoMenu, largura })}`);
+    if (celular) {
+      // no celular, a folha de baixo: de lado a lado, acima da barra, com os quatro botões grandes numa linha só
+      assert.equal(await p.locator('.menu-da-folha').evaluate((m) => m.classList.contains('folha-de-baixo')), true, 'no celular, a folha de baixo');
+      assert.ok(Math.abs(caixaDoMenu.x - 12) <= 1 && Math.abs(caixaDoMenu.x + caixaDoMenu.width - (largura - 12)) <= 1, `de lado a lado: ${JSON.stringify(caixaDoMenu)}`);
+      const barra = await p.locator('.barra-do-polegar').boundingBox();
+      assert.ok(caixaDoMenu.y + caixaDoMenu.height <= barra.y, `acima da barra: ${JSON.stringify({ caixaDoMenu, barra })}`);
+      const botoes = await p.locator('.menu-da-folha .menu-basico .menu-item').evaluateAll((bs) => bs.map((b) => ({ nome: b.querySelector('.menu-texto').textContent, y: Math.round(b.getBoundingClientRect().top), h: b.getBoundingClientRect().height })));
+      assert.deepEqual(botoes.map((b) => b.nome), ['Recortar', 'Copiar', 'Colar', 'Colar sem formatação']);
+      assert.equal(new Set(botoes.map((b) => b.y)).size, 1, `os quatro numa linha: ${JSON.stringify(botoes)}`);
+      assert.ok(botoes.every((b) => b.h >= 56), `botões grandes: ${JSON.stringify(botoes)}`);
+      assert.equal(await p.locator('.menu-da-folha .menu-atalho').evaluateAll((ks) => ks.filter((k) => k.getBoundingClientRect().width > 0).length), 0, 'sem os atalhos de teclado');
+    }
     await semUnha(p, `o menu da folha (${nome})`);
     await semCheckVerde(p, `o menu da folha (${nome})`);
     await capturar(p, `01-menu-da-folha-${nome}`);
-    await p.keyboard.press('Escape');
-    await p.waitForSelector('.menu-da-folha', { state: 'detached' });
+    if (celular) {
+      // sem a permissão de ler a área de transferência: o Colar do menu usa o que foi copiado no app
+      await p.tap('.menu-da-folha .menu-basico [role="menuitem"]:has-text("Copiar")');
+      await p.waitForSelector('.menu-da-folha', { state: 'detached' });
+      await cursorNoFim(p);
+      await p.evaluate(() => document.querySelector('.texto-escrita').dispatchEvent(new CustomEvent('abrir-menu-da-folha', { detail: { x: 300, y: 600 } })));
+      await p.waitForSelector('.menu-da-folha');
+      await p.tap('.menu-da-folha .menu-basico [role="menuitem"]:has-text("Colar sem formatação")');
+      await p.waitForFunction(() => document.querySelector('.texto-escrita > p:last-child')?.textContent.endsWith('A BRASA DECIDE'));
+      await p.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+z`);
+    } else {
+      await p.keyboard.press('Escape');
+      await p.waitForSelector('.menu-da-folha', { state: 'detached' });
+    }
     // o "/" no fim do texto: sem lugar embaixo, abre para cima do cursor
     await cursorNoFim(p);
     await p.keyboard.press('Enter');
