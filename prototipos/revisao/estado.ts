@@ -1,84 +1,95 @@
-/* O estado da revisão, em memória: o que foi preenchido, o que foi fechado (ignorado, apagado, conferido) e os passos,
-   um por ação, para o desfazer. Corrigir vários de uma vez é um passo só. */
+/* O estado das Pendências, em memória. Tudo o que a pessoa decide vira uma marca (`chave → valor`): o valor de uma
+   falta (`a3:keys`), a falta que não precisa (`p11:atracao` com "∅motivo"), o card apagado (`card:PR-4127`), o caso ou
+   o aviso fechado (`fim:d1`). Cada ação é um passo, com um item por registro mexido: o desfazer vale para o passo
+   inteiro ou para um item só, e continua nos Resolvidos sem prazo. */
 import { useMemo, useState } from 'react';
-import { ITENS, type Campo, type Item, type Tipo } from './dados';
+import { ATRACOES, type Atracao, type Aviso, type CampoDaAtracao, type CampoDaProducao, type Card, type Caso, type ListaId, type Producao } from './dados';
 
+export interface ItemDoPasso {
+  rotulo: string;
+  pares: [string, string][];
+}
 export interface Passo {
   n: number;
+  lista: ListaId;
   texto: string;
-  campos: { id: string; campo: Campo }[];
-  fechados: string[];
-  /** quanto tempo a caixinha espera (o apagar fica 60 s) */
-  prazo?: number;
+  itens: ItemDoPasso[];
+  /** como o desfazer se chama nos Resolvidos ("Recriar a Produção", "Voltar a cobrar") */
+  verbo: string;
+  hora: string;
 }
 
 interface Estado {
-  valores: Record<string, string>;
-  fechados: Record<string, string>;
+  marcas: Record<string, string>;
   passos: Passo[];
-  /** o passo que a caixinha do desfazer mostra */
   naCaixinha: number | null;
-  /** nas Duplicadas, o card marcado para sair */
-  sai: Record<string, number>;
 }
 
 export interface Revisao extends Estado {
-  faltasDe(item: Item): Campo[];
-  valorDe(item: Item, campo: Campo): string | undefined;
-  /** os itens abertos de um tipo (ou de todos) */
-  abertos(tipo: Tipo | 'tudo' | 'novos'): Item[];
-  conta(tipo: Tipo | 'tudo' | 'novos'): number;
-  temTipo(item: Item, tipo: Tipo): boolean;
-  preencher(pares: { item: Item; campo: Campo; valor: string }[], texto: string): void;
-  fechar(itens: Item[], como: string, texto: string, prazo?: number): void;
-  desfazer(n: number): void;
+  valor(id: string, campo: string): string | undefined;
+  faltasDaAtracao(a: Atracao): CampoDaAtracao[];
+  /** vertical não leva redator; a falta dispensada ("não precisa") também sai */
+  faltasDaProducao(p: Producao): CampoDaProducao[];
+  cardsAbertos(c: Caso): Card[];
+  casoAberto(c: Caso): boolean;
+  avisoAberto(a: Aviso): boolean;
+  /** a atração que hoje tem esta key (a do cadastro ou a gravada nesta sessão) */
+  donaDaKey(key: string, menos?: string): string | undefined;
+  registrar(lista: ListaId, texto: string, itens: ItemDoPasso[], verbo?: string): void;
+  desfazer(n: number, i?: number): void;
+  /** desfaz só a marca de uma chave (o "corrigir" do valor gravado) */
+  desfazerChave(chave: string): void;
   fecharCaixinha(): void;
-  marcarSai(item: Item, i: number): void;
-  saiDe(item: Item): number;
 }
 
+export const NAO_PRECISA = '∅';
 let serie = 0;
+const horaDoPasso = () => `${String(10 + Math.floor(serie / 6)).padStart(2, '0')}:${String((serie * 7) % 60).padStart(2, '0')}`;
 
 export function useRevisao(): Revisao {
-  const [e, setE] = useState<Estado>({ valores: {}, fechados: {}, passos: [], naCaixinha: null, sai: {} });
+  const [e, setE] = useState<Estado>({ marcas: {}, passos: [], naCaixinha: null });
   return useMemo(() => {
-    const faltasDe = (item: Item) => item.faltas.filter((c) => e.valores[`${item.id}:${c}`] === undefined);
-    const valorDe = (item: Item, campo: Campo) => e.valores[`${item.id}:${campo}`] ?? item.tem[campo];
-    const temTipo = (item: Item, tipo: Tipo) => !e.fechados[item.id] && (item.tipo ? item.tipo === tipo : faltasDe(item).includes(tipo as Campo));
-    const abertos = (tipo: Tipo | 'tudo' | 'novos') =>
-      ITENS.filter((i) => {
-        if (e.fechados[i.id]) return false;
-        if (tipo === 'tudo') return i.tipo ? true : faltasDe(i).length > 0;
-        if (tipo === 'novos') return !!i.novo && (i.tipo ? true : faltasDe(i).length > 0);
-        return temTipo(i, tipo);
-      });
-    const passo = (p: Omit<Passo, 'n'>, mudar: (a: Estado) => Partial<Estado>) => {
-      const n = ++serie;
-      setE((a) => ({ ...a, ...mudar(a), passos: [{ ...p, n }, ...a.passos], naCaixinha: n }));
+    const valor = (id: string, campo: string) => e.marcas[`${id}:${campo}`];
+    const tirar = (a: Estado, n: number, i?: number): Estado => {
+      const p = a.passos.find((x) => x.n === n);
+      if (!p) return a;
+      const saem = i === undefined ? p.itens : [p.itens[i]];
+      const marcas = { ...a.marcas };
+      for (const item of saem) for (const [k] of item.pares) delete marcas[k];
+      const itens = i === undefined ? [] : p.itens.filter((_, j) => j !== i);
+      return { marcas, passos: itens.length ? a.passos.map((x) => (x.n === n ? { ...x, itens } : x)) : a.passos.filter((x) => x.n !== n), naCaixinha: a.naCaixinha === n && !itens.length ? null : a.naCaixinha };
     };
     return {
       ...e,
-      faltasDe,
-      valorDe,
-      temTipo,
-      abertos,
-      conta: (tipo) => abertos(tipo).length,
-      preencher: (pares, texto) =>
-        passo({ texto, campos: pares.map((p) => ({ id: p.item.id, campo: p.campo })), fechados: [] }, (a) => ({ valores: { ...a.valores, ...Object.fromEntries(pares.map((p) => [`${p.item.id}:${p.campo}`, p.valor])) } })),
-      fechar: (itens, como, texto, prazo) => passo({ texto, campos: [], fechados: itens.map((i) => i.id), prazo }, (a) => ({ fechados: { ...a.fechados, ...Object.fromEntries(itens.map((i) => [i.id, como])) } })),
-      desfazer: (n) =>
+      valor,
+      faltasDaAtracao: (a) => a.faltas.filter((c) => valor(a.id, c) === undefined),
+      faltasDaProducao: (p) => p.faltas.filter((c) => valor(p.id, c) === undefined && !(c === 'redator' && p.vertical)),
+      cardsAbertos: (c) => c.cards.filter((card, i) => !e.marcas[`card:${c.id}:${i}`] && !(e.marcas[`card:${card.codigo}`] && !c.mesmoCard)),
+      casoAberto(c) {
+        return !e.marcas[`fim:${c.id}`] && this.cardsAbertos(c).length > 1;
+      },
+      // o apagar que falhou se resolve também quando o card sai pelas Duplicadas
+      avisoAberto: (a) => !e.marcas[`fim:${a.id}`] && !(a.tipo === 'apagar' && e.marcas[`card:${a.codigo}`]),
+      donaDaKey: (key, menos) => {
+        const k = key.trim().toUpperCase();
+        const tem = (texto: string | undefined) => !!texto && texto.split(',').some((x) => x.trim().toUpperCase() === k);
+        return ATRACOES.find((a) => a.id !== menos && (tem(a.tem.keys) || tem(valor(a.id, 'keys'))))?.nome;
+      },
+      registrar: (lista, texto, itens, verbo = 'Desfazer') => {
+        if (!itens.length) return;
+        const n = ++serie;
+        setE((a) => ({ marcas: { ...a.marcas, ...Object.fromEntries(itens.flatMap((i) => i.pares)) }, passos: [{ n, lista, texto, itens, verbo, hora: horaDoPasso() }, ...a.passos], naCaixinha: n }));
+      },
+      desfazer: (n, i) => setE((a) => tirar(a, n, i)),
+      desfazerChave: (chave) =>
         setE((a) => {
-          const p = a.passos.find((x) => x.n === n);
-          if (!p) return a;
-          const valores = { ...a.valores };
-          for (const c of p.campos) delete valores[`${c.id}:${c.campo}`];
-          const fechados = { ...a.fechados };
-          for (const id of p.fechados) delete fechados[id];
-          return { ...a, valores, fechados, passos: a.passos.filter((x) => x.n !== n), naCaixinha: a.naCaixinha === n ? null : a.naCaixinha };
+          for (const p of a.passos) {
+            const i = p.itens.findIndex((item) => item.pares.some(([k]) => k === chave));
+            if (i >= 0) return tirar(a, p.n, i);
+          }
+          return a;
         }),
       fecharCaixinha: () => setE((a) => ({ ...a, naCaixinha: null })),
-      marcarSai: (item, i) => setE((a) => ({ ...a, sai: { ...a.sai, [item.id]: i } })),
-      saiDe: (item) => e.sai[item.id] ?? item.sai ?? -1,
     };
   }, [e]);
 }

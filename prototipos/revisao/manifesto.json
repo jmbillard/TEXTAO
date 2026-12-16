@@ -1,13 +1,16 @@
 {
-  "nome": "Revisão: a tela única dos problemas",
-  "telas": [{ "id": "revisao", "rotulo": "A revisão" }],
+  "nome": "Pendências: a tela única de revisão",
+  "telas": [{ "id": "pendencias", "rotulo": "Pendências" }],
   "cenas": [
-    { "id": "corrigir", "tela": "revisao", "rotulo": "Corrigindo as keys" },
-    { "id": "duplicada", "tela": "revisao", "rotulo": "Decidindo uma duplicada" }
+    { "id": "atracoes", "tela": "pendencias", "rotulo": "Atrações" },
+    { "id": "conferencia", "tela": "pendencias", "rotulo": "A conferência do lote" },
+    { "id": "producoes", "tela": "pendencias", "rotulo": "Produções" },
+    { "id": "duplicadas", "tela": "pendencias", "rotulo": "Duplicadas" },
+    { "id": "manutencao", "tela": "pendencias", "rotulo": "Manutenção" },
+    { "id": "resolvidos", "tela": "pendencias", "rotulo": "Resolvidos hoje" }
   ],
   "alternativas": [
-    { "id": "A", "rotulo": "Fila" },
-    { "id": "B", "rotulo": "Grade" },
-    { "id": "C", "rotulo": "Foco" }
+    { "id": "A", "rotulo": "Administradora" },
+    { "id": "B", "rotulo": "Coordenadora de SP" }
   ]
 }
