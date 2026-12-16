@@ -9,8 +9,10 @@ import './minimapa.css';
    artes na cor da arte no texto, as etiquetas na cor do tipo delas e as artes pendentes (sem o tipo, a arte longa) em
    vermelho. O desenho é uma tela (canvas) refeita só depois que a digitação para (nunca a cada tecla): a medida do
    texto lê as caixas que o navegador já calculou. Só no computador: quem usa não põe a peça no celular.
-   O movimento (#393): o mapa entra deslizando da lateral quando aparece e sai do mesmo jeito (o Original); ao rolar, a
-   janela acompanha suave (no arrasto, presa ao ponteiro). Com o movimento reduzido, direto. */
+   O movimento (#393): o mapa entra deslizando da lateral quando aparece e sai do mesmo jeito (o Original). Ao rolar, a
+   janela acompanha no mesmo quadro (#460: com a transição, ela corria atrás da rolagem); o clique leva a folha com a
+   rolagem suave, e a janela vai junto. Com o movimento reduzido, direto.
+   Na folha de escrita (#460), o mapa cobre a folha inteira (`folhaInteira`): do título ao fim, não só o texto. */
 
 /** O tempo sem mudança no texto antes de redesenhar: a digitação nunca espera o desenho. */
 const PAUSA_MS = 260;
@@ -28,8 +30,9 @@ interface Medida {
   divisoes: number[];
 }
 
-/** O texto de verdade (o do editor) dentro do corpo: é por ele que o mapa desenha, rola e se põe. */
-const textoDe = (corpo: HTMLElement): HTMLElement => corpo.querySelector<HTMLElement>('.ProseMirror') ?? corpo;
+/** O texto de verdade (o do editor) dentro do corpo, ou o corpo inteiro (a folha toda): é por ele que o mapa desenha,
+    rola e se põe. */
+const textoDe = (corpo: HTMLElement): HTMLElement => ('mapaDaFolhaInteira' in corpo.dataset ? corpo : (corpo.querySelector<HTMLElement>('.ProseMirror') ?? corpo));
 
 /** Lê o texto como está na tela: uma caixa por linha de cada nó de texto, com o tom (arte, pendente, etiqueta), e as
     divisões das páginas A4 (#257), quando a folha está nelas. */
@@ -78,9 +81,11 @@ interface Props {
   versao: number;
   /** #393: com o texto fora da tela (o Original), o mapa sai deslizando para a lateral, e volta do mesmo jeito */
   visivel?: boolean;
+  /** #460: o mapa da folha inteira (o título, o texto e o que vem depois dele), e não só do texto */
+  folhaInteira?: boolean;
 }
 
-export function MinimapaDoRoteiro({ corpo, pendentes, versao, visivel = true }: Props) {
+export function MinimapaDoRoteiro({ corpo, pendentes, versao, visivel = true, folhaInteira = false }: Props) {
   const tela = useRef<HTMLCanvasElement>(null);
   const [lugar, setLugar] = useState<{ topo: number; altura: number; desenho: number } | null>(null);
   const [janela, setJanela] = useState<JanelaDoMapa>({ ini: 0, fim: 1 });
@@ -88,6 +93,12 @@ export function MinimapaDoRoteiro({ corpo, pendentes, versao, visivel = true }: 
   const pendentesAgora = useRef(pendentes);
   pendentesAgora.current = pendentes;
   const chavePendentes = [...pendentes].sort().join('|');
+  useLayoutEffect(() => {
+    const c = corpo.current;
+    if (!c) return;
+    if (folhaInteira) c.dataset.mapaDaFolhaInteira = '';
+    else delete c.dataset.mapaDaFolhaInteira;
+  }, [corpo, folhaInteira]);
 
   /** O alto do que fica preso em cima (o topo da página): o trecho à vista começa embaixo dele. */
   const inicio = () => document.querySelector('.pagina .topo')?.getBoundingClientRect().bottom ?? 0;
@@ -97,6 +108,12 @@ export function MinimapaDoRoteiro({ corpo, pendentes, versao, visivel = true }: 
     if (!c) return;
     const r = textoDe(c).getBoundingClientRect();
     const j = janelaDoTexto({ topo: r.top, altura: r.height, visivel: innerHeight, inicio: inicio() });
+    // a janela vai já, no quadro da rolagem: o React só pinta depois dele, e ela ficava um quadro atrás
+    const q = tela.current?.closest('.minimapa-roteiro')?.querySelector<HTMLElement>('.minimapa-roteiro-janela');
+    if (q) {
+      q.style.top = `calc(0px + (100% - 0px) * ${j.ini.toFixed(4)})`;
+      q.style.height = `calc((100% - 0px) * ${Math.max(0, j.fim - j.ini).toFixed(4)})`;
+    }
     setJanela((x) => (Math.abs(x.ini - j.ini) < 0.001 && Math.abs(x.fim - j.fim) < 0.001 ? x : j));
   }, [corpo]);
 
@@ -122,11 +139,13 @@ export function MinimapaDoRoteiro({ corpo, pendentes, versao, visivel = true }: 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
       const cor = coresDoTema(c);
-      // o texto comum, apagado; as marcas por cima, cheias
+      // o texto comum, apagado; as marcas por cima, cheias. Cada tracinho na linha de pixels da tela: meio pixel acima
+      // ou abaixo, o traço de 1px se espalhava por duas linhas, desbotado (#460, a grade da folha mudou as alturas)
+      const naLinha = (y: number) => Math.round(y * dpr) / dpr;
       for (const tr of m.trechos) {
         ctx.globalAlpha = tr.tom === 'texto' ? 0.55 : tr.tom === 'forte' ? 0.8 : 1;
         ctx.fillStyle = cor(tr.tom);
-        for (const x of tracinhosDoTrecho(tr, s.x, s.y)) ctx.fillRect(x.x, x.y, x.w, x.h);
+        for (const x of tracinhosDoTrecho(tr, s.x, s.y)) ctx.fillRect(x.x, naLinha(x.y), x.w, Math.max(1 / dpr, naLinha(x.h)));
       }
       ctx.globalAlpha = 1;
       // as divisões das páginas A4: um fio na largura do desenho, no meio do respiro

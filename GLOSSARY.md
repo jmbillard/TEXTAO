@@ -125,7 +125,9 @@ sai igual a ela. Não confundir com a **folha de escrita**, que é a tela inteir
 _Evitar_: modo limpo, limpo (o nome de antes)
 
 **Textura do papel** (#262):
-As fibras e o grão que as folhas do PROMeiro levam (a folha do roteiro, a ficha da fila, a tira de rascunho, a prévia).
+O que as folhas do PROMeiro levam por cima do papel: na folha de escrita e na folha da revisão, os **pontos** finos na grade do
+texto (#460: o passo é a entrelinha, e cada linha cai numa fileira); nas outras (a ficha da fila, a tira de rascunho, a
+prévia), as fibras e o grão.
 Cada pessoa escolhe **com** ou **sem** no perfil, junto do tema; fica lembrada no servidor e vem **com** de fábrica. Sem
 a textura, a folha fica **lisa**: o mesmo fundo claro e a mesma sombra. Vale no **estilo** Clássico; nos outros, a folha
 é lisa.

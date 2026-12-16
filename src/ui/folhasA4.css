@@ -4,7 +4,6 @@
 .pagina.editor .folha.em-a4, .folha.em-a4 { background: none; border-color: transparent; box-shadow: none; isolation: isolate; }
 .folhas-a4-fundo { position: absolute; inset: -1px; z-index: -1; pointer-events: none; }
 .folha-a4 { position: absolute; left: 0; right: 0; border: 1px solid var(--regua); border-radius: 3px; background: var(--papel); box-shadow: var(--sombra-folha); }
-.pagina.editor .folha-a4 { background: var(--folha-fibras), var(--folha-grao), var(--papel); }
 .quebra-de-folha { display: block; pointer-events: none; user-select: none; }
 .folha.em-a4 .corpo.destravado { background-color: transparent; box-shadow: none; }
 @media print { .folhas-a4-fundo, .quebra-de-folha { display: none !important; } .folha.em-a4 { background: var(--papel); } }
@@ -16,3 +15,9 @@
 .corte-da-folha { position: absolute; left: 14px; right: 14px; height: 0; border-top: 1.5px dashed var(--tinta3); opacity: 0; pointer-events: none; }
 .pagina.editor .folha.trocando-folha, .folha.trocando-folha { background: none; border-color: transparent; box-shadow: none; isolation: isolate; }
 @media (prefers-reduced-motion: reduce) { .corte-da-folha, .folhas-a4-copia { display: none; } }
+/* #460: a mesma escolha no "···" da escrita, na linha "Folha": o rótulo à esquerda, Páginas | Contínua à direita, com o
+   alvo do menu; nas colunas, a nota de que a folha é sempre contínua */
+.folha-no-menu { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 8px 6px 12px; }
+.folha-no-menu-rotulo { font: 600 10px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta3); }
+.folha-do-texto.no-menu button { height: 40px; padding: 0 12px; font-size: 13px; }
+.folha-no-menu-nota { margin: 0 12px 6px; font-size: 12px; color: var(--tinta3); overflow-wrap: anywhere; }

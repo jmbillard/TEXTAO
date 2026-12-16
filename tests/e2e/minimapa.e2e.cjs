@@ -16,6 +16,7 @@ const { subir } = require('./tour.e2e.cjs');
 const { trelloFalso, semearRoteiro, aparelho } = require('./editor-celular.e2e.cjs');
 const { rolagemNosCantos, semCheckVerde } = require('./coerencia.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
+const { foraDaGrade, janelaNoQuadro } = require('./escrita/pontos-e-mapa.cjs');
 
 let chromium;
 try {
@@ -175,6 +176,11 @@ async function noComputador(navegador, url, api, tema, curto, longo) {
       const janelaDepois = await janela.boundingBox();
       assert.ok(janelaDepois.y - depois.y > antes.y - m.y + 10, `${nome}: a janela acompanha a rolagem`);
       assert.ok(Math.abs(depois.y - 72) <= 2, `${nome}: o minimapa preso embaixo do topo ao rolar (${m.y} → ${depois.y})`);
+      // #460: a janela segue a rolagem no quadro seguinte, sem transição; a folha com os pontos na grade do texto
+      const quadro = await janelaNoQuadro(p, '.pagina.editor .folha .ProseMirror.texto');
+      assert.equal(quadro.transicao, '0s', `${nome}: a janela do minimapa sem transição`);
+      assert.ok(quadro.desvio <= 1.5, `${nome}: a janela segue a rolagem no quadro seguinte (desvio de ${quadro.desvio.toFixed(1)} px)`);
+      assert.deepEqual(await foraDaGrade(p, '.pagina.editor .folha'), [], `${nome}: cada linha da revisão numa fileira de pontos`);
       // o clique leva até o ponto: o ponto de 80% fica no meio do que está à vista
       const alvo = { x: depois.x + depois.width / 2, y: depois.y + depois.height * 0.8 };
       await p.mouse.click(alvo.x, alvo.y);

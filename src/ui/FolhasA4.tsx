@@ -146,20 +146,28 @@ export function FundoDasFolhas({ paginas }: { paginas: PaginasNaTela }) {
 
 /**
  * O seletor da folha, no canto da folha (#257): Coluna | Página (#279: a folha única, uma coluna comprida, ou as páginas
- * A4). Os ids (`unica`, `a4`) são os da preferência gravada.
+ * A4). Os ids (`unica`, `a4`) são os da preferência gravada. `noMenu` (#460): a forma do "···" da escrita, Páginas |
+ * Contínua, a mesma escolha com os nomes da escrita.
  */
-export function SeletorDaFolha({ folha, mudar }: { folha: FolhaDoRoteiro; mudar: (f: FolhaDoRoteiro) => void }) {
+export function SeletorDaFolha({ folha, mudar, noMenu = false }: { folha: FolhaDoRoteiro; mudar: (f: FolhaDoRoteiro) => void; noMenu?: boolean }) {
   return (
     <SeletorComIcones
-      rotulo="A folha"
-      className="folha-do-texto"
+      rotulo={noMenu ? 'A folha em páginas ou contínua' : 'A folha'}
+      className={noMenu ? 'folha-do-texto no-menu' : 'folha-do-texto'}
       dado="folha"
       escolhida={folha}
       escolher={mudar}
-      opcoes={[
-        { id: 'unica', nome: 'Coluna', icone: <Icone nome="folha" tam={14} traco={2} />, dica: 'Coluna: o texto numa folha só, comprida' },
-        { id: 'a4', nome: 'Página', icone: <Icone nome="paginas" tam={14} traco={2} />, dica: 'Página: o texto dividido em páginas A4' },
-      ]}
+      opcoes={
+        noMenu
+          ? [
+              { id: 'a4', nome: 'Páginas', icone: <Icone nome="paginas" tam={14} traco={2} />, dica: 'Páginas A4, como sai na impressão' },
+              { id: 'unica', nome: 'Contínua', icone: <Icone nome="papel" tam={14} traco={2} />, dica: 'Uma folha só, comprida' },
+            ]
+          : [
+              { id: 'unica', nome: 'Coluna', icone: <Icone nome="folha" tam={14} traco={2} />, dica: 'Coluna: o texto numa folha só, comprida' },
+              { id: 'a4', nome: 'Página', icone: <Icone nome="paginas" tam={14} traco={2} />, dica: 'Página: o texto dividido em páginas A4' },
+            ]
+      }
     />
   );
 }

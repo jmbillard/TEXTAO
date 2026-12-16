@@ -32,7 +32,7 @@
 
 .escrita { max-width: var(--largura-da-escrita, 980px); margin: 0 auto; padding: 0 var(--recuo-da-escrita, 32px) 120px; }
 .folha-escrita {
-  background: var(--folha-fibras), var(--folha-grao), var(--papel); border: 1px solid var(--regua); border-radius: 4px;
+  background: var(--papel); border: 1px solid var(--regua); border-radius: 4px;
   box-shadow: var(--sombra-folha); min-height: 70vh;
   padding: 44px 64px 80px; animation: pousar-folha 0.45s var(--suave) both;
 }
@@ -55,7 +55,6 @@
 .folha-escrita-quem { margin: 8px 0 0; font-size: 13px; color: var(--tinta3); min-height: 1em; }
 
 /* a margem dos tipos (#190) à esquerda do texto: o espaço já fica guardado, para o texto não pular quando ela chegar */
-.folha-escrita { --margem-dos-tipos: 88px; }
 .folha-escrita-corpo { padding-left: var(--margem-dos-tipos); animation: entrar-suave 0.4s 0.14s var(--suave) both; }
 .folha-escrita .texto-escrita { min-height: 50vh; }
 .folha-escrita .texto-escrita p { font-size: 17px; line-height: 1.75; padding: 6px 0; }

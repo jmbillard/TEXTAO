@@ -5,7 +5,8 @@ import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { Icone } from './icones';
 
 /* A textura do papel (#262): a escolha da pessoa no perfil, junto do tema, lembrada no servidor. Sem a textura, a raiz
-   leva `data-textura="sem"` e os tokens das fibras e do grão viram nada: toda folha fica lisa, com o fundo e a sombra.
+   leva `data-textura="sem"` e os tokens das fibras, do grão e dos pontos (#460: a folha de escrita e a da revisão)
+   viram nada: toda folha fica lisa, com o fundo e a sombra.
    O navegador guarda só uma cópia da última escolha, para a folha não piscar com a textura antes do servidor responder
    (o index.html aplica a mesma chave antes do app carregar); quem manda é a preferência. */
 
@@ -28,7 +29,7 @@ export function useTexturaDoPapel(): TexturaDoPapel {
   return useSyncExternalStore(assinarPreferencias, texturaDoPapel, texturaDoPapel);
 }
 
-/* #329: a folha com as fibras (Com) e a folha lisa (Sem) */
+/* #329: a folha com os pontos (Com, #460) e a folha lisa (Sem) */
 const OPCOES: OpcaoDoSeletor<TexturaDoPapel>[] = [
   { id: 'com', nome: 'Com', icone: <Icone nome="papel" tam={16} /> },
   { id: 'sem', nome: 'Sem', icone: <Icone nome="lisa" tam={16} /> },

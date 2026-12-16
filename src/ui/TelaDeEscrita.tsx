@@ -36,6 +36,7 @@ import { propostaDaClaquete, type ClaqueteConferida } from '../modelo/enviar';
 import { editorDaPauta, programasConhecidos } from '../modelo/vocabularios';
 import { texto as emTexto } from '../modelo/texto';
 import { letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../modelo/letraEVersao';
+import { FolhaNoMenu, ForaDaFolha, usePaginasNaEscrita } from './ForaDaFolha';
 import './escrita.css';
 
 /* O editor de escrita (#189, spec #186): o Roteiro sendo escrito no PROMeiro, numa folha corrida com o título no topo e
@@ -197,6 +198,8 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   // de onde o painel cresce: o botão da barra de cima ou o da barra do polegar, no celular (#198)
   const origemDoEnviar = useRef<HTMLElement | null>(null);
   const celular = useTelaDeCelular();
+  // #460: Páginas | Contínua, no "···" do computador
+  const paginasNoMenu = usePaginasNaEscrita();
   // ver (#193): a visão (texto ou colunas) e a Folha (#231, antes o modo limpo) são de cada um, não do roteiro
   // o envio pela Pauta (#197) abre nas colunas
   const visaoInicial: Visao = envio ? 'colunas' : 'texto';
@@ -507,21 +510,23 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
             <Icone nome={publico ? 'olho' : 'cadeado'} tam={14} traco={2} /> {publico ? 'Visível para a equipe' : 'Fechado'}
           </span>
         )}
-        {/* o menu do roteiro (#231): o descartar, como o "···" da revisão */}
-        {comoDescarta && (
+        {/* o menu do roteiro (#231): a folha (#460) e o descartar, como o "···" da revisão */}
+        {(comoDescarta || paginasNoMenu) && (
           <div className="exportar escrita-menu" ref={caixaDoMenu}>
             <button type="button" className="botao-icone mais-acoes" aria-haspopup="menu" aria-expanded={menuAberto} title="O roteiro" aria-label="O roteiro" onClick={() => setMenuAberto((v) => !v)}>
               <span aria-hidden="true">···</span>
             </button>
             {menuAberto && (
               <div className="menu menu-exportar" role="menu" aria-label="O roteiro">
-                <button type="button" role="menuitem" className="menu-item alto escrita-descartar" onClick={descartarAgora}>
+                {paginasNoMenu && <FolhaNoMenu editor={editor} visao={visao} />}
+                {paginasNoMenu && comoDescarta && <div className="menu-sep" />}
+                {comoDescarta && <button type="button" role="menuitem" className="menu-item alto escrita-descartar" onClick={descartarAgora}>
                   <span className="selo"><Icone nome="lixo" tam={15} traco={2} /></span>
                   <span className="menu-texto">
                     <strong>{comoDescarta === 'apagar' ? 'Apagar o roteiro' : 'Descartar o roteiro'}</strong>
                     <small>{comoDescarta === 'apagar' ? 'Sai de Roteiros para todos; dá para desfazer logo depois' : 'Ainda não foi enviado: sai de Roteiros; dá para desfazer logo depois'}</small>
                   </span>
-                </button>
+                </button>}
               </div>
             )}
           </div>
@@ -584,6 +589,8 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         <LadoDaEscrita id={inicial.id} comEnvios={estadoDoEscrito === 'enviado' && comenta} vezDosEnvios={vezDosEnvios} aoLerEnvios={(e) => setUltimoEnvio(e.envios[0] ?? null)} editor={editor} escreve={escreve} arteAberta={arteAberta} abrirArte={setArteAberta} />
       </main>
       {editor && <RodapeDaEscrita editor={editor} escreve={escreve} comenta={comenta} />}
+      {/* #460: o minimapa, as páginas A4 e a grade dos pontos, fora do texto */}
+      {editor && <ForaDaFolha editor={editor} visao={visao} naFolha={naFolha} celular={celular} />}
       {/* #198: no celular, a escrita no pé da tela, acima do teclado */}
       {/* no envio do roteiro fechado (#197), quem não escreve nem comenta só lê: sem a barra */}
       {editor && celular && !naFolha && (escreve || comenta) && (

@@ -1266,8 +1266,8 @@ export const lembrarAgrupamentoDoTempo = (a: AgrupamentoDoTempo): Promise<boolea
 /** A folha do editor do roteiro (#257): a única ou as páginas A4; sem escolha, a única. */
 export const escolhaDaFolha = (): FolhaDoRoteiro => folhaDe(preferencias());
 
-/** A pessoa trocou a folha do editor: vale na hora e o servidor guarda, por pessoa. */
-export const lembrarFolha = (f: FolhaDoRoteiro): Promise<boolean> => guardarPreferencia(CHAVE_DA_FOLHA, f);
+/** A pessoa trocou a folha do editor: vale na hora, na revisão e na escrita (#460), e o servidor guarda, por pessoa. */
+export const lembrarFolha = (f: FolhaDoRoteiro): Promise<boolean> => guardarEAvisar(CHAVE_DA_FOLHA, f);
 
 /** As campanhas (#178), as mexidas por último primeiro, com quantas Produções cada uma tem; com o termo, só as que
     casam pelo nome (sem caixa e acento). */
