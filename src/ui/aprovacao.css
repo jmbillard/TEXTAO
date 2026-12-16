@@ -34,3 +34,43 @@
 .escrita-mandar[data-falta] { opacity: 0.55; }
 /* a pergunta da liberação na faixa (a reaprovação): no lugar dos botões */
 .escrita-aprovacao-pergunta .pergunta-liberacao { justify-content: flex-end; }
+
+/* #460: o cabeçalho de quem aprova, na linha de baixo do estado: a claquete, a praça, a duração, o tempo, o que mudou
+   na claquete e as mudanças no texto com as setas, na ponta */
+.faixa-cabecalho { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-width: 0; margin-top: 2px; }
+.faixa-dados { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; min-width: 0; font: 500 13px/1.35 var(--sans); color: var(--tinta2); }
+.faixa-dados .faixa-claquete { font: 600 13.5px var(--mono); color: var(--tinta); overflow-wrap: anywhere; }
+.faixa-claquete .claquete-data { white-space: nowrap; }
+.faixa-tempo { display: inline-flex; align-items: center; gap: 5px; }
+.faixa-tempo svg { align-self: center; }
+.faixa-troca { padding: 1px 8px; border-radius: 99px; background: var(--ultra-suave); color: var(--ultra-tinta); overflow-wrap: anywhere; }
+.faixa-mudancas { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; }
+.faixa-mudancas .botao-texto { font-size: 13px; color: var(--tinta2); }
+
+/* na Folha, a faixa fica à vista, presa no alto, abaixo do Sair da Folha; a mesa passa por trás do que fica acima dela,
+   e o texto que rola não aparece entre os dois */
+.pagina-escrita.modo-folha > .escrita-aprovacao.na-folha {
+  display: flex; position: sticky; top: 70px; z-index: 39; width: auto; max-width: min(1080px, calc(100% - 24px));
+  margin: 62px auto 12px; padding: 12px 18px; box-shadow: var(--sombra-menu);
+}
+.pagina-escrita.modo-folha:has(> .escrita-aprovacao.na-folha) > .sair-da-folha::before {
+  content: ''; position: fixed; inset: 0 0 auto 0; height: 70px; background: var(--mesa); z-index: -1; pointer-events: none;
+}
+@media (max-width: 600px) {
+  .pagina-escrita.modo-folha > .escrita-aprovacao.na-folha { top: 62px; margin-top: 58px; max-width: calc(100% - 24px); }
+  .pagina-escrita.modo-folha:has(> .escrita-aprovacao.na-folha) > .sair-da-folha::before { height: 62px; }
+  .faixa-mudancas { margin-left: auto; }
+}
+
+/* as mudanças desde a leitura, no texto: o que entrou no fundo tingido, o que saiu riscado (sem faixa na borda) */
+.folha-escrita .mudou-entrou { background: var(--ultra-suave); color: var(--ultra-tinta); border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.folha-escrita .texto-escrita > p.mudou-trecho-novo { background: color-mix(in srgb, var(--ultra-suave) 60%, transparent); border-radius: 6px; }
+.folha-escrita del.mudou-saiu { margin: 0 2px; color: var(--tinta3); text-decoration-color: var(--ultra); text-decoration-thickness: 1.5px; }
+.folha-escrita p.mudou-saiu-trecho { margin: 0; color: var(--tinta3); user-select: none; }
+.folha-escrita p.mudou-saiu-trecho del { text-decoration-color: var(--ultra); text-decoration-thickness: 1.5px; }
+
+/* no celular, o Reprovar e o Aprovar na barra do polegar, encostada no pé (na Folha não há o rodapé dos números); o
+   texto não passa por baixo dela */
+.barra-do-polegar.polegar-do-aprovador { bottom: 0; gap: 10px; padding-bottom: max(6px, env(safe-area-inset-bottom, 0px)); }
+.barra-do-polegar.polegar-do-aprovador .botao { flex: 1; min-height: 44px; justify-content: center; }
+body:has(.polegar-do-aprovador) .pagina-escrita.modo-folha .escrita { padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }

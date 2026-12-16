@@ -71,6 +71,25 @@ const salvou = (p) => p.waitForSelector('.escrita-salvo[data-salvamento="salvo"]
 const faixa = (p) => p.locator('.escrita-aprovacao');
 const praca = (p) => p.locator('.folha-escrita-praca');
 const esperarFaixa = (p, estado) => p.waitForSelector(`.escrita-aprovacao[data-aprovacao="${estado}"]`, { timeout: 10000 });
+/** #460: quem aprova abre o roteiro em aprovação na Folha, com a faixa presa no alto, por cima da mesa. */
+async function faixaNaFolha(p, onde) {
+  await p.waitForSelector('.pagina-escrita.modo-folha > .escrita-aprovacao.na-folha', { timeout: 10000 });
+  await p.waitForTimeout(400);
+  const m = await p.evaluate(() => {
+    const f = document.querySelector('.escrita-aprovacao.na-folha').getBoundingClientRect();
+    const sair = document.querySelector('.sair-da-folha').getBoundingClientRect();
+    return { esquerda: f.left, direita: innerWidth - f.right, topo: f.top, sair: sair.bottom, rolaDeLado: document.documentElement.scrollWidth > innerWidth + 1 };
+  });
+  confere(m.esquerda >= 11 && m.direita >= 11 && Math.abs(m.esquerda - m.direita) <= 1, `${onde}: a faixa na Folha, no meio e dentro da tela (${m.esquerda.toFixed(1)} e ${m.direita.toFixed(1)})`);
+  confere(m.topo >= m.sair, `${onde}: a faixa na Folha abaixo do Sair da Folha (${m.topo.toFixed(1)}, ${m.sair.toFixed(1)})`);
+  confere(!m.rolaDeLado, `${onde}: na Folha, a página não rola para o lado`);
+}
+/** Sai da Folha (o Sair da Folha), para conferir a faixa na escrita. */
+async function sairDaFolha(p) {
+  await p.locator('.sair-da-folha .botao.primario').click();
+  await p.waitForSelector('.pagina-escrita:not(.modo-folha)');
+  await p.waitForTimeout(400);
+}
 const capturar = async (p, nome, opcoes = {}) => {
   if (!CAPTURAS) return;
   mkdirSync(CAPTURAS, { recursive: true });
@@ -278,6 +297,9 @@ async function principal() {
     await liberada(lia.p);
     await esperarFaixa(lia.p, 'em-aprovacao');
     await faixa(lia.p).locator('.escrita-aprovar').waitFor();
+    await faixaNaFolha(lia.p, 'em aprovação, para quem aprova');
+    await capturar(lia.p, 'faixa-em-aprovacao-na-folha-computador');
+    await sairDaFolha(lia.p);
     await faixaAlinhada(lia.p, 'em aprovação, para quem aprova');
     await capturar(lia.p, 'faixa-em-aprovacao-computador');
     // para corrigir, com o motivo
@@ -324,6 +346,15 @@ async function principal() {
     const celL = await abrir(navegador, s.url, `#/roteiros/${ID}`, LIA, { ...devices['iPhone 13'], colorScheme: 'dark' });
     await liberada(celL.p);
     await esperarFaixa(celL.p, 'em-aprovacao');
+    await faixaNaFolha(celL.p, 'em aprovação, no celular');
+    // #460: no celular, o Reprovar e o Aprovar na barra do polegar, encostada no pé
+    const polegar = await celL.p.locator('.polegar-do-aprovador').boundingBox();
+    confere(!!polegar && Math.abs(polegar.y + polegar.height - celL.p.viewportSize().height) <= 1, `no celular, a barra do aprovador encostada no pé (${JSON.stringify(polegar)})`);
+    confere((await faixa(celL.p).locator('.escrita-aprovar').count()) === 0, 'no celular, os botões saem da faixa');
+    await capturar(celL.p, 'faixa-em-aprovacao-na-folha-celular');
+    await celL.p.locator('.sair-da-folha .botao.primario').tap();
+    await celL.p.waitForSelector('.pagina-escrita:not(.modo-folha)');
+    await celL.p.waitForTimeout(400);
     await faixaAlinhada(celL.p, 'em aprovação, no celular', { larguras: [celL.p.viewportSize().width] });
     await capturar(celL.p, 'faixa-em-aprovacao-celular');
     await celL.ctx.close();
@@ -339,7 +370,9 @@ async function principal() {
     const vaziaNoCelular = await medidasDaPraca(praca(celM.p));
     confere(parseFloat(vaziaNoCelular.medidas.height) >= 44, `no celular, a praça é um alvo de dedo (${vaziaNoCelular.medidas.height})`);
     await celM.p.tap('.polegar-enviar');
-    await celM.p.waitForFunction(() => [...document.querySelectorAll('.avisos .aviso')].some((a) => /Falta a praça/.test(a.textContent ?? '')), null, { timeout: 8000 });
+    // #460: o resumo do Mandar diz o que falta; a linha da praça leva a ela
+    await celM.p.locator('.resumo-do-mandar [data-linha="praca"]').tap();
+    await celM.p.waitForSelector('.resumo-do-mandar', { state: 'detached' });
     await celM.p.waitForTimeout(300);
     const pedindoNoCelular = await medidasDaPraca(praca(celM.p));
     confere(/^none|0px$/.test(pedindoNoCelular.contorno), `no celular, a praça que pede atenção não tem contorno (${pedindoNoCelular.contorno})`);

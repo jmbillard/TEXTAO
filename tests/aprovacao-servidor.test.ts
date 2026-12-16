@@ -185,6 +185,23 @@ describe('a aprovação do roteiro (#425)', () => {
     await salvar(otto, 'aprov-4', (r) => ({ ...r, doc: doc(par('NESTE SÁBADO, A BRASA DECIDE.'), par('AMANHÃ, 22H', 'arte')) }));
     const a = await estado(marina, 'aprov-4');
     expect(a).toMatchObject({ estado: 'em-aprovacao', ida: 'volta', mudou: true, mandou: { email: 'otto.lima@empresa.com' } });
+    // #460: quem aprova recebe o texto aprovado (o que ele leu), para a folha marcar o que mudou
+    expect((await (await chefe('/api/roteiros-escritos/aprov-4/aprovacao')).json()).leitura).toEqual({ texto: 'locucao|NESTE SÁBADO, A BRASA DECIDE.', claquete: { praca: 'RJ', duracaoAlvoSeg: null } });
+  });
+
+  it('#460: na volta, quem aprova recebe o texto e a claquete que leu na ida reprovada; quem escreve, não', async () => {
+    await comecar('aprov-leu');
+    const leitura = async (quem: Quem) => (await (await quem('/api/roteiros-escritos/aprov-leu/aprovacao')).json()).leitura;
+    await salvar(marina, 'aprov-leu', (r) => ({ ...r, meta: { ...r.meta, duracaoAlvoSeg: 30 } }));
+    await agir(marina, 'aprov-leu', 'mandar');
+    // a primeira ida não tem o que comparar
+    expect(await leitura(chefe)).toBeNull();
+    await agir(chefe, 'aprov-leu', 'reprovar', 'Conferir a duração.');
+    expect(await leitura(chefe)).toBeNull();
+    await salvar(marina, 'aprov-leu', (r) => ({ ...r, meta: { ...r.meta, duracaoAlvoSeg: 45 }, doc: doc(par('NESTE SÁBADO, A BRASA DECIDE.'), par('INTERPOL POR DENTRO: A SÉRIE.')) }));
+    await agir(marina, 'aprov-leu', 'mandar');
+    expect(await leitura(chefe)).toEqual({ texto: 'locucao|NESTE SÁBADO, A BRASA DECIDE.', claquete: { praca: 'RJ', duracaoAlvoSeg: 30 } });
+    expect(await leitura(marina)).toBeUndefined();
   });
 
   it('o Hoje: o Para aprovar do aprovador (o mais antigo primeiro) e o Voltou para você do redator, "para corrigir"', async () => {
