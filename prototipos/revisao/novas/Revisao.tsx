@@ -1207,7 +1207,7 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
       )}
 
       <div className="pr-corpo" data-painel={comPainel || undefined}>
-        <div className="pr-lista">
+        <div className="pr-lista" data-superficie={(!conferindo && (aba === 'atracoes' || aba === 'duplicadas' || aba === 'resolvidos')) || undefined}>
           {conferindo ? (
             <Conferencia itens={doLote} gravar={gravarOLote} voltar={() => setConferindo(false)} />
           ) : aba === 'atracoes' ? (
