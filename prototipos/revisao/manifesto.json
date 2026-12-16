@@ -1,0 +1,13 @@
+{
+  "nome": "Revisão: a tela única dos problemas",
+  "telas": [{ "id": "revisao", "rotulo": "A revisão" }],
+  "cenas": [
+    { "id": "corrigir", "tela": "revisao", "rotulo": "Corrigindo as keys" },
+    { "id": "duplicada", "tela": "revisao", "rotulo": "Decidindo uma duplicada" }
+  ],
+  "alternativas": [
+    { "id": "A", "rotulo": "Fila" },
+    { "id": "B", "rotulo": "Grade" },
+    { "id": "C", "rotulo": "Foco" }
+  ]
+}
