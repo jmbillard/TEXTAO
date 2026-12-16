@@ -20,6 +20,8 @@ export interface TrechoDaFolha {
 export interface TcDaDecupagem {
   chave: string;
   tc: string;
+  /** O tempo como o redator escreveu, quando não é um TC de relógio ("1'20''" do "aos 1'20''"); vazio nos outros. */
+  escrito: string;
   origem: string;
   oque: string;
   quem: string;
@@ -73,16 +75,22 @@ const limpo = (s: string) => s.replace(/\s+/g, ' ').trim();
 const chaveDaOrigem = (origem: string) => origem.toLowerCase().replace(/[\s()]/g, '');
 const semParenteses = (s: string) => s.replace(/^\(|\)$/g, '').trim();
 
-/** A origem e o ponto de uma ficha de timecode: "(Cap.77/bl03) 13.35", "Av1 no Tc: 01.08" e o ponto depois do corte. */
-function daFicha(f: { texto: string; completo?: string }): { tc: string; origem: string } {
+/** O "aos 1'20''": minutos e segundos com apóstrofo, escritos pelo redator. */
+const MIN_SEG_ESCRITO = /^(\d{1,2})['’](\d{1,2})/;
+
+/** A origem e o ponto de uma ficha de timecode: "(Cap.77/bl03) 13.35", "Av1 no Tc: 01.08", o ponto depois do corte e o
+    "aos 1'20''" (que guarda o tempo como foi escrito). */
+function daFicha(f: { texto: string; completo?: string }): { tc: string; origem: string; escrito: string } {
+  const aos = MIN_SEG_ESCRITO.exec(f.texto);
+  if (aos) return { tc: comoTimecode(`${aos[1]}:${aos[2]}`), origem: '', escrito: f.texto };
   const inteira = f.completo ?? f.texto;
   const ponto = /(\d{1,2}(?:[.:;]\d{2}){1,3})\s*$/.exec(inteira)?.[1] ?? f.texto;
   const entre = /^\(([^()]*)\)/.exec(inteira)?.[1];
   const avulsa = /^\s*(Av\.?\s*\d+)/i.exec(inteira)?.[1];
-  return { tc: comoTimecode(ponto), origem: (entre ?? avulsa ?? '').trim() };
+  return { tc: comoTimecode(ponto), origem: (entre ?? avulsa ?? '').trim(), escrito: '' };
 }
 
-type Lido = Omit<TcDaDecupagem, 'chave' | 'vezes' | 'trecho' | 'onde' | 'sonora'>;
+type Lido = Omit<TcDaDecupagem, 'chave' | 'vezes' | 'trecho' | 'onde' | 'sonora' | 'escrito'> & { escrito?: string };
 
 /** Os blocos de decupagem da linha ("BL 01 - …"): um item cada, com a observação no lugar da descrição. */
 function blocosDo(texto: string): Lido[] {
@@ -111,14 +119,17 @@ function imagensDo(texto: string, tipo: TipoDoTrecho): Lido[] {
   const fichas = fichasDoTexto(texto);
   // fora da edição, da sonora e da produção, só o ponto que diz de onde é (a origem, a avulsa) ou o que abre o trecho
   const inicio = texto.length - texto.trimStart().length;
-  const tcs = fichas.filter((f) => f.tipo === 'timecode' && !/['’]/.test(f.texto) && (TIPOS_COM_TC.has(tipo) || f.ini === inicio || !!daFicha(f).origem)).map(daFicha);
-  if (!tcs.length && comeco) tcs.push({ tc: comoTimecode(comeco[1]), origem: '' });
+  const tcs = fichas.filter((f) => f.tipo === 'timecode' && (TIPOS_COM_TC.has(tipo) || f.ini === inicio || !!daFicha(f).origem)).map(daFicha);
+  if (!tcs.length && comeco) tcs.push({ tc: comoTimecode(comeco[1]), origem: '', escrito: '' });
   if (!tcs.length) return [];
   let oque = comeco ? texto.slice(comeco[0].length) : texto;
-  for (const f of fichasDoTexto(oque).filter((x) => x.tipo !== 'arquivo').reverse()) oque = oque.slice(0, f.ini) + oque.slice(f.fim);
+  for (const f of fichasDoTexto(oque).filter((x) => x.tipo !== 'arquivo').reverse()) {
+    const antes = MIN_SEG_ESCRITO.test(f.texto) ? oque.slice(0, f.ini).replace(/\baos\s*$/iu, '') : oque.slice(0, f.ini);
+    oque = antes + oque.slice(f.fim);
+  }
   oque = limpo(oque);
   const fala = tipo === 'sonora' ? QUEM_FALA.exec(oque) : null;
-  return tcs.map(({ tc, origem }) => ({ tc, origem, oque: fala ? fala[2] : oque, quem: fala ? fala[1].trim() : '', imagem: '', saida: '', tipo: tipo === 'sonora' ? 'fala' : 'imagem' }));
+  return tcs.map(({ tc, origem, escrito }) => ({ tc, escrito, origem, oque: fala ? fala[2] : oque, quem: fala ? fala[1].trim() : '', imagem: '', saida: '', tipo: tipo === 'sonora' ? 'fala' : 'imagem' }));
 }
 
 /** A origem da sonora sem o ponto ("MC/BL02/10.53" → "MC/BL02"). */
@@ -138,7 +149,7 @@ export function decupagemDoTexto(trechos: readonly TrechoDaFolha[]): TcDaDecupag
   let ctx: ContextoSonora | null = null;
   let solto: { tc: string; origem: string; onde: number; trecho: number } | null = null;
   const por = (lido: Lido, onde: number, n: number, sonora = 0) => {
-    const item: TcDaDecupagem = { ...lido, chave: '', onde, trecho: n, vezes: 1, sonora };
+    const item: TcDaDecupagem = { escrito: '', ...lido, chave: '', onde, trecho: n, vezes: 1, sonora };
     if (!item.tc) {
       item.chave = `sem-tc|${onde}|${item.quem}|${item.oque.slice(0, 40)}`;
       semTc.push(item);

@@ -62,9 +62,11 @@ const DOC = {
     p('edicao', 'BL 01 - 00:08:23:18 - 00:08:29:20 no palco'),
     // A3: o mesmo TC em outro material é outra linha
     p('sonora', '(Cap. 78) 02:59 Jurado: Bancada cheia hoje.'),
+    // o "aos 1'20''" do texto é um TC: entra na lista como foi escrito, na ordem do tempo
+    p('edicao', "Brasa no ponto aos 1'20''"),
   ],
 };
-const TCS = 12;
+const TCS = 13;
 /** Um texto sem TC nenhum (a coluna fica, vazia). */
 const SEM_TC = { type: 'doc', content: [p('locucao', 'NESTE SÁBADO, A BRASA DECIDE.'), p('edicao', 'Fogo acendendo na churrasqueira'), p('locucao', 'OITO CHURRASQUEIROS.')] };
 /** Um texto com TCs que não cabem na coluna (o fim da lista). */
@@ -262,8 +264,10 @@ async function pelaFolhaQueSobe(navegador, url, nome, opcoes, tema) {
 async function listaCerta(pg, onde, sufixo) {
   const lista = pg.locator(`${onde} .decupagem-tcs`);
   assert.equal(await lista.locator(':scope > li.vaga-y:not(.saindo)').count(), TCS, `${sufixo}: um item por TC e material, cada um na vaga dele (E4)`);
-  assert.equal(await lista.locator('.decupagem-tc-tempo').first().innerText(), '00:02', `${sufixo}: na ordem do material`);
-  assert.match(await lista.locator('[data-tc="00:03:00:00"]').innerText(), /03:00\s*Aqui ninguém leva carne crua para casa\.\s*Dona Zélia\s*sonora 1 · trecho 4 de 20/, `${sufixo}: o TC, a fala, quem fala, a sonora e o trecho`);
+  assert.equal(await lista.locator('.decupagem-tc-tempo').nth(1).innerText(), `1'20''`, `${sufixo}: o "aos 1'20''" fica depois do 00:02, escrito como no texto, na ordem do material`);
+  assert.equal(await lista.locator('.decupagem-tc-tempo').first().innerText(), '00:02', `${sufixo}: o primeiro do material`);
+  assert.match(await lista.locator('[data-tc="00:01:20:00"]').innerText(), /Brasa no ponto\s*trecho 21 de 21/, `${sufixo}: o "aos 1'20''" com a imagem e o trecho de origem`);
+  assert.match(await lista.locator('[data-tc="00:03:00:00"]').innerText(), /03:00\s*Aqui ninguém leva carne crua para casa\.\s*Dona Zélia\s*sonora 1 · trecho 4 de 21/, `${sufixo}: o TC, a fala, quem fala, a sonora e o trecho`);
   // E2: só vira TC o que tem forma de TC e está onde o TC vai
   const tcs = await lista.locator('[data-tc]').evaluateAll((bs) => bs.map((b) => b.dataset.tc));
   assert.ok(!tcs.some((t) => /^00:(10|20):/.test(t)), `${sufixo}: "10.000 PESSOAS" e "20.50 REAIS" não viram TC (${tcs.join(' ')})`);

@@ -102,7 +102,7 @@ export function ListaDaDecupagem({ editor, tcs, trechos, ir, depois }: { editor:
               else if (editor) irALinha(editor, t.onde);
             }}
           >
-            <code className={`decupagem-tc-tempo${t.tc ? '' : ' sem-tc'}`}>{t.tc ? tcCurto(t.tc) : 'sem TC'}</code>
+            <code className={`decupagem-tc-tempo${t.tc ? '' : ' sem-tc'}`}>{t.tc ? t.escrito || tcCurto(t.tc) : 'sem TC'}</code>
             <span className="decupagem-tc-oque">
               {t.oque && <span className={t.tipo === 'imagem' ? 'decupagem-tc-imagem' : undefined}>{t.oque}</span>}
               {(t.quem || t.imagem) && <small>{[t.quem, t.imagem].filter(Boolean).join(' · ')}</small>}

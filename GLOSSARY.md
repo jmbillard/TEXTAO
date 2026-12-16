@@ -259,7 +259,7 @@ _Evitar_: corte, take, minutagem
 A lista dos TCs do texto do Roteiro, na ordem do material: cada TC uma vez por material, com o que é (a imagem, ou a
 fala e quem fala), a origem, a saída quando há e as vezes que se repete; as falas sem TC vêm no fim. É uma só, ao lado
 da folha na escrita e no roteiro aberto, e o clique leva ao trecho. O mesmo TC em materiais diferentes (dois capítulos)
-são dois TCs. Decidido em 15/12/2026: no lugar da tabela das sonoras da revisão, que deixou de existir.
+são dois TCs. O "aos 1'20''" escrito no texto também é um TC, mostrado como o redator escreveu (16/12/2026); sem o "aos", 1'20'' é a duração da chamada e fica fora. Decidido em 15/12/2026: no lugar da tabela das sonoras da revisão, que deixou de existir.
 Quem decupa cola o texto da decupagem na folha (#592): cada linha vira um trecho, e cada TC entra na lista como o
 digitado (`00:02 Fogo acendendo`, `01:50 Seu Arlindo: Eu treinei…`, o intervalo `00:08:23:18 - 00:08:29:20 Plano
 aberto`, a origem com o ponto sozinha na linha valendo para a fala de baixo). Da planilha, cada linha vira uma linha
