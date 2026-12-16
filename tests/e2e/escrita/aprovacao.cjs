@@ -354,7 +354,7 @@ async function principal() {
     assert.equal((await como(MARINA)('/roteiros-escritos', { method: 'POST', body: JSON.stringify({ id: id3, titulo: 'Programa Fictício · sexta' }) })).status, 201);
     await celM.p.goto(`${s.url}#/roteiros/${id3}`);
     await liberada(celM.p);
-    await celM.p.locator('.texto-escrita').click();
+    await celM.p.locator('.texto-escrita').click({ position: { x: 12, y: 12 } });
     await celM.p.keyboard.type('SEXTA, O PROGRAMA VOLTA.', { delay: 8 });
     await salvou(celM.p);
     // #433: no celular, a praça na folha e o mandar barrado sem ela (o botão do polegar diz o motivo)

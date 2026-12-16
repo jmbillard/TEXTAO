@@ -3,23 +3,18 @@ import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/core';
 import { TextSelection } from '@tiptap/pm/state';
 import { abrirBarraNoCursor, aceitarPalpiteDeArte, aplicarComando, palpiteDeArteEm, programaDaEscrita, recusarPalpiteDeArte, arteNoSelecionadoOuNoTrecho, barraNoCursor, darTipoNaSelecao, darTipoNoCursor, definirTipo, tipoDoNo, trechoNoCursor, trechosDaSelecao, type PonteDaEscrita } from '../editor/escrita';
-import { listarMarcas, marcaEm, type MarcaNoDoc } from '../editor/extensoes';
-import { chaveDeArte } from '../modelo/diferencas';
-import { CICLO_DOS_TIPOS, COMANDO_DO_COMENTARIO, COMANDOS_DA_BARRA, comandosQueBatem, ESCOLHAS_DO_COMENTARIO, type EscolhaDoComentario, contagemDoTexto, duracaoLegivel, artesDoTexto, nomeDoArquivo, SOBRE_O_TIPO, type ComandoDaBarra, type FichaNoTexto, type TipoDoTrecho } from '../modelo/trecho';
-import { nomesDosTipos, normalizarSubtipo, type NoJSON } from '../modelo/tipos';
-import { Atalhos } from './Atalhos';
-import { ArtesQueRecolhem } from './ArtesQueRecolhem';
+import { listarMarcas, marcaEm } from '../editor/extensoes';
+import { CICLO_DOS_TIPOS, COMANDO_DO_COMENTARIO, COMANDOS_DA_BARRA, comandosQueBatem, ESCOLHAS_DO_COMENTARIO, type EscolhaDoComentario, nomeDoArquivo, SOBRE_O_TIPO, type ComandoDaBarra, type FichaNoTexto, type TipoDoTrecho } from '../modelo/trecho';
 import { Icone, Selo, type NomeIcone } from './icones';
 import { MenuDeContexto, type ItemDoMenu } from './MenuDeContexto';
 import { PopoverMarca } from './TelaEditor';
 import { ATALHO_DE_COMENTAR, atalho, copiarTexto, semMovimento } from './util';
-import { Vagas } from './vagas';
 import { useTecladoNaTela } from './tecladoNaTela';
 
 /* Escrever na folha (#190, spec #186): o que a folha de escrita mostra por cima do editor. A margem dos tipos à
    esquerda (o rótulo de cada trecho, com o "?" do palpite, que se troca no clique ou no Tab), o menu do "/", o balão
-   das fichas (timecode e arquivo, com o copiar), o balão da arte (o mesmo `PopoverMarca` da revisão), a lista das
-   artes ao lado e o rodapé com os números e os atalhos. O teclado e o texto ficam na extensão `Escrita`
+   das fichas (timecode e arquivo, com o copiar) e o balão da arte (o mesmo `PopoverMarca` da revisão). A lista das
+   artes mora no `LadoDaEscrita` e o rodapé no `RodapeDaEscrita`. O teclado e o texto ficam na extensão `Escrita`
    (`editor/escrita.ts`); esta tela fala com ela pela ponte. */
 
 /** O ícone de cada tipo do trecho e de cada comando do "/". */
@@ -39,7 +34,7 @@ const ICONE_DA_FICHA: Record<string, NomeIcone> = { timecode: 'relogio', comenta
 const iconeDoComando = (c: ComandoDaBarra): NomeIcone => (c.tipo ? ICONE_DO_TIPO[c.tipo] : (ICONE_DA_FICHA[c.id] ?? 'arquivo'));
 
 /** Redesenha a cada mudança do editor (o texto, a seleção). */
-function useVersaoDoEditor(editor: Editor | null) {
+export function useVersaoDoEditor(editor: Editor | null) {
   const [versao, mudar] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
     if (!editor) return;
@@ -919,145 +914,5 @@ export function BarraDoPolegar({ editor, escreve, pronto, programa, comentar, en
       )}
     </div>,
     document.body,
-  );
-}
-
-/* ---------- a lista das artes ao lado ---------- */
-
-interface ArteNaLista {
-  ordem: number;
-  texto: string;
-  vezes: number;
-  marca: MarcaNoDoc | null;
-  onde: string;
-  subtipo: string;
-}
-
-/** As artes do texto (numeradas, sem repetir) com a primeira marca de cada uma: onde ela está e o tipo da arte. */
-function artesNaLista(editor: Editor): ArteNaLista[] {
-  const marcas = listarMarcas(editor.state.doc, 'arte');
-  return artesDoTexto(editor.getJSON() as NoJSON).map((a) => {
-    const k = chaveDeArte(a.texto);
-    const marca = marcas.find((m) => chaveDeArte(m.texto) === k) ?? null;
-    let onde = '';
-    if (marca) {
-      const $m = editor.state.doc.resolve(marca.from);
-      const tipo = $m.parent.type.name === 'paragraph' ? tipoDoNo($m.parent).tipo : 'texto';
-      onde = tipo === 'arte' ? 'trecho de arte' : tipo === 'texto' ? 'marcada no texto' : `marcada na ${SOBRE_O_TIPO[tipo].nome.toLowerCase()}`;
-    }
-    return { ...a, marca, onde, subtipo: normalizarSubtipo(marca?.attrs.subtipo) };
-  });
-}
-
-/** A lista das artes ao lado da folha, como a da revisão: numeradas e sem repetir, no `ArtesQueRecolhem` (recolhe pelo
-    cabeçalho e pelo Ctrl+Alt+A, como a da revisão). O clique leva à arte no texto e abre o balão dela (o tipo da arte,
-    opcional, e a observação). */
-export function ArtesDaEscrita({ editor, escreve, abrirArte, arteAberta }: { editor: Editor; escreve: boolean; abrirArte: (id: string | null) => void; arteAberta: string | null }) {
-  useVersaoDoEditor(editor);
-  const artes = artesNaLista(editor);
-  const ir = (a: ArteNaLista) => {
-    if (!a.marca) return;
-    editor.chain().setTextSelection(a.marca.to).scrollIntoView().run();
-    const el = editor.view.domAtPos(a.marca.from).node;
-    (el instanceof HTMLElement ? el : el.parentElement)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    if (escreve) abrirArte(a.marca.id);
-  };
-  return (
-    <ArtesQueRecolhem className="artes-da-escrita" n={artes.length} extra={<span className="rotulo">vão para a arte</span>}>
-      <ol className="artes so-lista">
-        <Vagas
-          itens={artes}
-          chave={(a) => chaveDeArte(a.texto)}
-          como="li"
-          vazio={
-            <p className="suave pequeno artes-da-escrita-vazio">
-              {escreve ? (
-                <>
-                  Selecione um trecho e use <kbd>{atalho('Mod-u')}</kbd>: a arte aparece aqui.
-                </>
-              ) : (
-                'Nenhuma arte no texto ainda.'
-              )}
-            </p>
-          }
-        >
-          {(a) => (
-            <div className={`arte-da-escrita${a.marca && a.marca.id === arteAberta ? ' ativa' : ''}`}>
-              <button type="button" className="arte-linha" onClick={() => ir(a)}>
-                <span className="b">{a.ordem}</span>
-                <span className="txt">
-                  <b>{a.texto}</b>
-                  <span className={a.subtipo ? '' : 'pede'}>
-                    {[a.onde, a.subtipo ? nomesDosTipos(a.marca?.attrs.subtipo) : 'sem tipo', a.vezes > 1 ? `${a.vezes} vezes` : ''].filter(Boolean).join(' · ')}
-                  </span>
-                </span>
-              </button>
-            </div>
-          )}
-        </Vagas>
-      </ol>
-      {/* em leitura, sem o atalho de escrever */}
-      <p className="artes-da-escrita-nota suave pequeno">{escreve ? <>As artes saem do texto: o trecho de arte e o que você marca com {atalho('Mod-u')}.</> : 'As artes saem do texto: o trecho de arte e o sublinhado.'}</p>
-    </ArtesQueRecolhem>
-  );
-}
-
-/* ---------- o rodapé ---------- */
-
-const numero = (n: number) => n.toLocaleString('pt-BR');
-
-/** O rodapé da folha, o mesmo da revisão (`estatisticas`): as palavras, as da locução, o tempo de leitura e as artes; e
-    os atalhos à vista, com o cartão "?". */
-export function RodapeDaEscrita({ editor, escreve = true, comenta = true }: { editor: Editor; escreve?: boolean; comenta?: boolean }) {
-  useVersaoDoEditor(editor);
-  const doc = editor.getJSON() as NoJSON;
-  const c = contagemDoTexto(doc);
-  const nArtes = artesDoTexto(doc).length;
-  return (
-    <>
-      <footer className="estatisticas rodape-da-escrita" aria-label="Números do roteiro">
-        <span>
-          <b>{numero(c.palavras)}</b> {c.palavras === 1 ? 'palavra' : 'palavras'}
-        </span>
-        <span>
-          <b>{numero(c.locucao)}</b> na locução
-        </span>
-        <span className="tempo">
-          ≈ <b>{duracaoLegivel(c.segundos)}</b> de leitura
-        </span>
-        <span>
-          <b>{nArtes}</b> {nArtes === 1 ? 'arte' : 'artes'}
-        </span>
-        {/* os atalhos à vista: em leitura (quem só lê, o envio aberto pela Pauta), só os que valem nela; o comentar, para
-            quem pode comentar */}
-        <span className="dir atalhos-da-escrita">
-          {escreve && (
-            <>
-              <span>
-                <kbd>/</kbd> comandos
-              </span>
-              <span>
-                <kbd>Tab</kbd> confirma ou troca o tipo
-              </span>
-              <span>
-                <kbd>{atalho('Mod-u')}</kbd> arte
-              </span>
-            </>
-          )}
-          {comenta && (
-            <span>
-              <kbd>{ATALHO_DE_COMENTAR}</kbd> comenta
-            </span>
-          )}
-          <span>
-            <kbd>{atalho('Mod-Shift-l')}</kbd> Folha
-          </span>
-          <span>
-            <kbd>?</kbd> atalhos
-          </span>
-        </span>
-      </footer>
-      <Atalhos tela={escreve ? 'escrita' : 'leitura'} comenta={comenta} />
-    </>
   );
 }

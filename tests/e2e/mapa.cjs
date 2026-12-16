@@ -50,7 +50,7 @@ const TELAS = {
     fontes: ui(
       'TelaEditor', 'InformacoesDaRevisao', 'Comparar', 'LadoALado', 'Minimapa', 'MinimapaDoRoteiro', 'CadeadoDoTexto', 'VersaoDoTexto', 'ListaDeAchados', 'LinhaDoTempo',
       'redatorDaRevisao', 'sugestoesDaRevisao', 'trocaDoRoteiro', 'trocaDaFolha', 'versoesMontadas', 'VisorDocx', 'VisorOriginal', 'VisorPdf', 'DecupagemDoRoteiro', 'LinkQuebrado',
-      'linkQuebrado', 'aoVivo', 'salaAoVivo', 'Cena', 'AprovacaoDoRoteiro', 'Compartilhar', 'DiaVazio',
+      'linkQuebrado', 'gradeDosPontos', 'pontosDaFolha', 'aoVivo', 'salaAoVivo', 'Cena', 'AprovacaoDoRoteiro', 'Compartilhar', 'DiaVazio',
     ).concat(['src/tour/']),
     baterias: [
       'tour', 'ao-vivo', 'editor', 'claquete-sem-sobrepor', 'cadeado', 'faixa-de-leitura', 'proximo', 'visor', 'minimapa', 'troca-do-original', 'revisao-no-topo', 'historico',
@@ -59,8 +59,8 @@ const TELAS = {
   },
   escrita: {
     fontes: ui(
-      'TelaDeEscrita', 'EscritaNaFolha', 'FolhasA4', 'MeusRoteiros', 'ComecarDeFora', 'EnviarDaEscrita', 'ComentariosDaFolha', 'FioDoComentario', 'AprovacaoDoRoteiro', 'ColarDaPlanilha',
-      'TexturaDoPapel', 'aprovacao', 'comentarios', 'enviar', 'escrita', 'exportarDocx', 'descartarRoteiro', 'roteiroAberto', 'editorDoRoteiro', 'lateralDoRoteiro', 'areas', 'SeletorDeArea', 'colunaQueCabe', 'ColunaDaPauta',
+      'TelaDeEscrita', 'EscritaNaFolha', 'CabecaDaFolha', 'ClaqueteNoTitulo', 'ConviteDaFolha', 'LadoDaEscrita', 'RodapeDaEscrita', 'ModoDeLeitura', 'FolhasA4', 'MeusRoteiros', 'ComecarDeFora', 'EnviarDaEscrita', 'ComentariosDaFolha', 'FioDoComentario', 'AprovacaoDoRoteiro', 'ColarDaPlanilha',
+      'TexturaDoPapel', 'ForaDaFolha', 'gradeDosPontos', 'pontosDaFolha', 'aprovacao', 'comentarios', 'enviar', 'escrita', 'exportarDocx', 'descartarRoteiro', 'roteiroAberto', 'editorDoRoteiro', 'lateralDoRoteiro', 'areas', 'SeletorDeArea', 'colunaQueCabe', 'ColunaDaPauta',
     ).concat(['src/editor/']),
     baterias: [
       'folha-alinhada', 'escrita', 'areas', 'hoje', 'nascimento-da-producao', 'linha-do-tempo-da-escrita', 'abas-do-topo',

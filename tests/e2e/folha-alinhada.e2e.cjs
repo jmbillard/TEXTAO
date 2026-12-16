@@ -327,7 +327,7 @@ async function principal() {
     assert.equal((await como(MARINA)('/roteiros-escritos', { method: 'POST', body: JSON.stringify({ id: ID_CELULAR, titulo: 'Programa Fictício · sexta' }) })).status, 201);
     const celM = await abrir(navegador, s.url, `#/roteiros/${ID_CELULAR}`, MARINA, { ...devices['iPhone 13'], colorScheme: 'dark' });
     await liberada(celM.p);
-    await celM.p.locator('.texto-escrita').click();
+    await celM.p.locator('.texto-escrita').click({ position: { x: 12, y: 12 } });
     await celM.p.keyboard.type('SEXTA, O PROGRAMA VOLTA.', { delay: 6 });
     await celM.p.keyboard.press('Enter');
     await celM.p.keyboard.type('E A PLATEIA INTEIRA CANTA JUNTO, ATÉ O FIM DA NOITE.', { delay: 6 });

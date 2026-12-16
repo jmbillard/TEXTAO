@@ -142,8 +142,8 @@ const D = {
   sol: 'M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0 M12 2.5v2 M12 19.5v2 M2.5 12h2 M19.5 12h2 M5.3 5.3l1.4 1.4 M17.3 17.3l1.4 1.4 M5.3 18.7l1.4-1.4 M17.3 6.7l1.4-1.4',
   lua: 'M20.35 14.15A8.5 8.5 0 1 1 9.85 3.65a6.5 6.5 0 0 0 10.5 10.5z',
   tela: 'M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z M9 19.5h6 M12 16.5v3',
-  // a Textura do papel do perfil (#329): a folha com as fibras (Com) e a mesma folha lisa (Sem)
-  papel: `${FOLHA} M8.5 11l1 .6 M12.5 12.5l1.2-.4 M9 16l.8.8 M14 17l1.1.2 M15.5 10.5h.01 M11.5 19h.01 M8.5 19h.01`,
+  // a Textura do papel do perfil (#329): a folha com os pontos (Com, #460) e a mesma folha lisa (Sem)
+  papel: `${FOLHA} M8.5 11.5h.01 M12 11.5h.01 M15.5 11.5h.01 M8.5 15h.01 M12 15h.01 M15.5 15h.01 M8.5 18.5h.01 M12 18.5h.01 M15.5 18.5h.01`,
   lisa: FOLHA,
   // #403: a automação do Trello na linha do tempo (o raio) e o agrupar por etapa (o tronco com os galhos)
   raio: 'M13.5 3L5.5 13.5h6L10.5 21l8-10.5h-6L13.5 3z',

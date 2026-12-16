@@ -4,8 +4,7 @@ import type { TextoOriginal } from '../dados/armazenamento';
 import { textoDoTrecho } from '../modelo/trecho';
 import type { NoJSON } from '../modelo/tipos';
 import { AvisoDeSoltar, useSeletorDeArquivos } from './pecas';
-import { Icone } from './icones';
-import { atalho } from './util';
+import { ConviteDaFolha } from './ConviteDaFolha';
 
 /* Começar o Roteiro de fora (#195, spec #186): abrir um .docx, RTF ou PDF (pelo seletor ou soltando na tela) ou colar
    um texto, na lista de "Roteiros" e na folha vazia. A leitura é a da fila, no navegador (`paraEscrever.ts`); quem usa
@@ -161,11 +160,12 @@ const ehRoteiroColado = (html: string, texto: string) => {
 };
 
 /**
- * O convite da folha vazia (#195): abrir um .docx, RTF ou PDF, soltar o arquivo na folha ou colar o texto do Word.
+ * O convite da folha vazia (#195): abrir um .docx, RTF ou PDF, soltar o arquivo na folha ou colar o texto do Word; com
+ * o #460, as três saídas do `ConviteDaFolha` (em branco, de um arquivo ou do texto colado, a partir do último).
  * O colado de várias linhas na folha vazia começa pela leitura inteira da fila (o cabeçalho, as etiquetas, as artes);
  * com texto na folha, o colar é o do editor (`ColagemNaEscrita`). `receber` põe o começo lido na folha.
  */
-export function ComecarNaFolha({ corpo, vazia, pode, receber, falhou }: { corpo: React.RefObject<HTMLElement | null>; vazia: boolean; pode: boolean; receber: (lido: ComecoLido) => void; falhou: (motivo: string) => void }) {
+export function ComecarNaFolha({ corpo, vazia, pode, receber, falhou, ultimo }: { corpo: React.RefObject<HTMLElement | null>; vazia: boolean; pode: boolean; receber: (lido: ComecoLido) => void; falhou: (motivo: string) => void; /** o "a partir do último" (#460) */ ultimo: { claquete: string | null; usar: () => void; usando: boolean } }) {
   const aberta = vazia && pode;
   const abertaRef = useRef(aberta);
   abertaRef.current = aberta;
@@ -197,22 +197,13 @@ export function ComecarNaFolha({ corpo, vazia, pode, receber, falhou }: { corpo:
     <>
       {deFora.elemento}
       {(aberta || deFora.lendo) && (
-        <p className="comecar-na-folha" role={deFora.lendo ? 'status' : undefined}>
+        <div className="comecar-na-folha" role={deFora.lendo ? 'status' : undefined}>
           {deFora.lendo ? (
             <span className="comecar-na-folha-lendo">{fraseDoLendo(deFora.lendo)}</span>
           ) : (
-            <>
-              <span>Ou comece de um roteiro pronto:</span>{' '}
-              <button type="button" className="botao-texto comecar-abrir" onMouseDown={(e) => e.preventDefault()} onClick={deFora.abrir}>
-                <Icone nome="importar" tam={13} traco={2} /> abrir um .docx, RTF ou PDF
-              </button>
-              <span className="comecar-no-computador" aria-hidden="true"> · </span>
-              <span className="comecar-no-computador">
-                soltar o arquivo aqui ou colar o texto do Word com <kbd>{atalho('Mod-V')}</kbd>
-              </span>
-            </>
+            <ConviteDaFolha abrir={deFora.abrir} ultimo={ultimo.claquete} usarOUltimo={ultimo.usar} usando={ultimo.usando} />
           )}
-        </p>
+        </div>
       )}
     </>
   );

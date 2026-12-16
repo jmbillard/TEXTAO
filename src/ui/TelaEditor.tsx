@@ -72,6 +72,7 @@ import { pracaNaRevisao } from '../modelo/pracaDaRevisao';
 import { useSugestoesDaRevisao, type RastroDaRevisao } from './sugestoesDaRevisao';
 import { novoRastro } from '../editor/sugestoes';
 import { MinimapaDoRoteiro } from './MinimapaDoRoteiro';
+import { useGradeDosPontos } from './gradeDosPontos';
 import { trocarAFolha } from './trocaDaFolha';
 
 
@@ -758,6 +759,8 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   );
   const corpoDoTexto = useRef<HTMLDivElement>(null);
   const paginas = useFolhasA4({ editor, folha: folhaRef, ligado: folhaDoTexto === 'a4' && !noOriginal, versao: docVersao });
+  // #460: os pontos da folha presos à grade do texto
+  useGradeDosPontos(folhaRef, editor);
 
   // posição relativa à área da folha (para menus e cartões)
   const relativo = useCallback((left: number, top: number) => {

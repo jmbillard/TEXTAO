@@ -144,6 +144,8 @@ export type NaVitrine = { grupo: IdDoGrupo; nota?: string } & ({ variacoes: Vari
 // ------------------------------------------------------------------ os dados fictícios
 import type { DiaNaEscala } from '../../modelo/minhaEscala';
 import { nada, HOJE, ANA, BETO, CLARA, POSTER, card } from './dadosFicticios';
+import { ConviteDaFolha } from '../ConviteDaFolha';
+import { ListaDaClaquete } from '../ClaqueteNoTitulo';
 
 /** O quadro das Produções (#520) com dados fictícios: a escolha, a ordem e as etapas mudam só na vitrine. */
 const CARDS_DO_QUADRO: CardDaProducao[] = [
@@ -1017,6 +1019,65 @@ export const VITRINE: Record<string, NaVitrine> = {
   MenuLigar: { grupo: 'baloes', dentro: 'SeletorDeAtracao' },
 
   // ---------------------------------------------------------------- campos
+  ListaDaClaquete: {
+    grupo: 'campos',
+    nota: 'Embaixo do título da folha de escrita ela flutua por cima da página; aqui fica no lugar dela (emLinha).',
+    variacoes: [
+      v('a atração', () => (
+        <ListaDaClaquete
+          emLinha
+          campo={{ current: null }}
+          titulo="vent"
+          etapa={null}
+          marcada={0}
+          marcar={nada}
+          escolher={nada}
+          lista={[
+            { tipo: 'atracao', nome: 'Novela do Vento', nota: 'VENTO', titulo: 'VENTO' },
+            { tipo: 'claquete', nome: 'VENTO(CENAS)14/12', nota: 'Novela do Vento · 14/12', titulo: 'VENTO(CENAS)' },
+          ]}
+        />
+      )),
+      v('o complemento', () => (
+        <ListaDaClaquete
+          emLinha
+          campo={{ current: null }}
+          titulo="VENTO("
+          etapa={{ atracao: 'Novela do Vento', fase: 'complemento' }}
+          marcada={0}
+          marcar={nada}
+          escolher={nada}
+          lista={[
+            { tipo: 'complemento', nome: '(CENAS)', nota: '3 vezes nesta atração', titulo: 'VENTO(CENAS)' },
+            { tipo: 'complemento', nome: '(ELENCO)', nota: 'usado há pouco nesta atração', titulo: 'VENTO(ELENCO)' },
+            { tipo: 'complemento', nome: '(SINOPSE)', nota: 'comum nas novelas', titulo: 'VENTO(SINOPSE)' },
+          ]}
+        />
+      )),
+      v('depois da data', () => (
+        <ListaDaClaquete
+          emLinha
+          campo={{ current: null }}
+          titulo="DOMANI 16/12"
+          etapa={{ atracao: 'Domingo Animado', fase: 'depois' }}
+          marcada={-1}
+          marcar={nada}
+          escolher={nada}
+          lista={[
+            { tipo: 'depois', nome: '-2', nota: 'já existe DOMANI 16/12', titulo: 'DOMANI 16/12-2' },
+            { tipo: 'depois', nome: 'REDE', nota: '6 vezes nesta atração', titulo: 'DOMANI 16/12 REDE' },
+          ]}
+        />
+      )),
+    ],
+  },
+  ConviteDaFolha: {
+    grupo: 'campos',
+    variacoes: [
+      v('sem o último', () => <ConviteDaFolha abrir={nada} ultimo={null} usarOUltimo={nada} />),
+      v('com o último', () => <ConviteDaFolha abrir={nada} ultimo="VENTO(CENAS)14/12" usarOUltimo={nada} />),
+    ],
+  },
   CampoDeCaminho: {
     grupo: 'campos',
     variacoes: [

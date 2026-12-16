@@ -203,7 +203,7 @@ async function doInventado(navegador, url) {
   await p.click('.novo-roteiro');
   await p.waitForURL(/#\/roteiros\/[\w-]+$/);
   await p.waitForSelector('.folha-escrita:not(.chegando) .comecar-na-folha');
-  assert.match(await p.locator('.comecar-na-folha').innerText(), /abrir um \.docx, RTF ou PDF[\s\S]*colar o texto do Word/);
+  assert.match(await p.locator('.comecar-na-folha').innerText(), /Comece[\s\S]*em branco, escrevendo aqui[\s\S]*de um arquivo ou do texto colado/i);
   await semUnha(p, 'a folha vazia', '.folha-escrita *, .escrita-lado *, .roteiros-acoes *, .aviso-meus, .soltar *, .comecar-na-folha *');
   await capturar(p, '04-folha-vazia-claro');
   await p.waitForFunction(() => document.activeElement?.closest('.texto-escrita') !== null);
