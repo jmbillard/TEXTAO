@@ -69,6 +69,17 @@ function medir(folha: HTMLElement) {
   }
 }
 
+/** A mudança que pode mexer na grade: um trecho que entra, sai ou troca de tipo, uma página, a visão. O que muda dentro
+    de um trecho não conta: as decorações refazem os pedaços do texto a cada tecla, e a altura que muda o
+    ResizeObserver já vê. */
+export function mexeNaGrade(m: MutationRecord): boolean {
+  const alvo = m.target;
+  if (!(alvo instanceof Element)) return false;
+  const trecho = alvo.closest(TRECHOS);
+  if (!trecho) return true;
+  return m.type === 'attributes' && alvo === trecho;
+}
+
 /** Liga a medida da grade na folha enquanto ela existir. */
 export function useGradeDosPontos(folha: RefObject<HTMLElement | null>, pronta: unknown) {
   useEffect(() => {
@@ -84,7 +95,7 @@ export function useGradeDosPontos(folha: RefObject<HTMLElement | null>, pronta: 
     const texto = f.querySelector('.ProseMirror');
     if (texto) ro?.observe(texto);
     // o tipo, a visão e as páginas que chegam ou saem; o estilo das páginas (o lugar de cada uma) também
-    const mo = new MutationObserver(depois);
+    const mo = new MutationObserver((mudancas) => mudancas.some(mexeNaGrade) && depois());
     mo.observe(f, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-tipo', 'data-visao', 'class'] });
     // a folha e o corpo chegam deslizando: a medida no meio da animação sai deslocada, então mede de novo no fim
     f.addEventListener('animationend', depois);

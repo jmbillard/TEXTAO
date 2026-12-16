@@ -9,6 +9,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Icone, type NomeIcone } from "./icones";
+import { usePeDaTela } from "./tecladoNaTela";
 
 /** Um item do menu de contexto: o nome, o ícone e o que ele faz. */
 export interface ItemDoMenu {
@@ -51,9 +52,6 @@ export interface ItemDoMenu {
 
 /** A folga do menu até a borda da janela. */
 const FOLGA = 8;
-/** O pé do que se vê: acima do rodapé da escrita e da barra do polegar, presos no pé da janela (o menu não abre atrás
-    deles). */
-const peDaTela = () => Math.min(innerHeight, ...[...document.querySelectorAll('.rodape-da-escrita, .barra-do-polegar')].map((el) => el.getBoundingClientRect().top).filter((t) => t > innerHeight / 2));
 
 /** A linha da explicação quando nenhuma opção do grupo está apontada nem marcada. */
 const SEM_EXPLICACAO = "Passe o mouse numa opção para ver o que ela faz.";
@@ -114,14 +112,14 @@ export function MenuDeContexto({
   const rola = useRef<HTMLDivElement>(null);
   const [lugar, setLugar] = useState<CSSProperties>({ left: x, top: y });
   const [sobre, setSobre] = useState<number | null>(null);
+  const peDaJanela = usePeDaTela();
   useLayoutEffect(() => {
     const e = caixa.current;
     if (!e) return;
     if (!solto) return setLugar({ left: x, top: y });
     if (folhaDeBaixo) {
-      // acima da barra do polegar (ou do pé da janela), com os quatro cantos iguais
-      const barra = document.querySelector('.barra-do-polegar')?.getBoundingClientRect().top;
-      const bottom = (barra ? innerHeight - barra : 0) + 2 * FOLGA;
+      // acima da barra do polegar (ou do teclado, ou do pé da janela), com os quatro cantos iguais
+      const bottom = innerHeight - peDaJanela + 2 * FOLGA;
       setLugar({ bottom, maxHeight: Math.min(innerHeight * 0.7, innerHeight - bottom - 6 * FOLGA) });
       return e.querySelector<HTMLElement>('[role^="menuitem"]:not(:disabled)')?.focus({ preventScroll: true });
     }
@@ -129,20 +127,19 @@ export function MenuDeContexto({
     const natural = e.offsetHeight + (r ? r.scrollHeight - r.clientHeight : 0);
     // as medidas do leiaute (o offset), sem a escala da entrada (o `abrir` começa em 96%)
     const width = e.offsetWidth;
-    const pe = peDaTela();
-    const height = Math.min(natural, (paraCima ? y : pe) - 2 * FOLGA);
+    const height = Math.min(natural, (paraCima ? y : peDaJanela) - 2 * FOLGA);
     const esquerda = alinhar === "direita" ? x - width : x;
     const top = paraCima
       ? y - height
-      : y + height <= pe - FOLGA
+      : y + height <= peDaJanela - FOLGA
         ? y
         : y - height >= FOLGA
           ? y - height
-          : Math.max(FOLGA, pe - height - FOLGA);
+          : Math.max(FOLGA, peDaJanela - height - FOLGA);
     const left = Math.max(FOLGA, Math.min(esquerda, innerWidth - width - FOLGA));
     setLugar({ left, top, maxHeight: height, transformOrigin: `${x - left}px ${y - top}px` });
     e.querySelector<HTMLElement>('[role^="menuitem"]:not(:disabled)')?.focus({ preventScroll: true });
-  }, [x, y, alinhar, solto, paraCima, folhaDeBaixo]);
+  }, [x, y, alinhar, solto, paraCima, folhaDeBaixo, peDaJanela]);
   useEffect(() => {
     if (lista || !fechar) return;
     const fora = (e: PointerEvent) =>

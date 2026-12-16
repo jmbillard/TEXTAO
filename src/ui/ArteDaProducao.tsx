@@ -23,7 +23,7 @@ import './producoes.css';
 
 const NIVEL = { 1: 'BAIXA', 2: 'MÉDIA', 3: 'ALTA' } as const;
 
-export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, pessoas, aviso, alteracao = false, chip = false, marcar, renomear, subirFogo, subirIa, apagar }: { arte: ArteDoCard; n: number; desde?: number; fogo?: boolean; chip?: boolean; rotulo?: string; extra?: ReactNode; pessoas?: ReactNode; /** #343: o aviso embaixo do nome ("pontuação sobrando") */ aviso?: string; alteracao?: boolean; marcar?: () => void; /** #339: o clique no texto abre o campo ali mesmo; o nome novo (já sem espaços sobrando) vem para cá */ renomear?: (nome: string) => void; subirFogo?: () => void; /** #548: sobe o uso de IA (do 4 volta a sem IA); sem ele, o nível sem clique */ subirIa?: () => void; apagar?: () => void }) {
+export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, pessoas, aviso, corrigirAviso, alteracao = false, chip = false, marcar, renomear, subirFogo, subirIa, apagar }: { arte: ArteDoCard; n: number; desde?: number; fogo?: boolean; chip?: boolean; rotulo?: string; extra?: ReactNode; pessoas?: ReactNode; /** #343: o aviso embaixo do nome ("pontuação sobrando") */ aviso?: string; /** a correção do aviso, ao lado dele ("tirar a pontuação") */ corrigirAviso?: CorrecaoDoAviso; alteracao?: boolean; marcar?: () => void; /** #339: o clique no texto abre o campo ali mesmo; o nome novo (já sem espaços sobrando) vem para cá */ renomear?: (nome: string) => void; subirFogo?: () => void; /** #548: sobe o uso de IA (do 4 volta a sem IA); sem ele, o nível sem clique */ subirIa?: () => void; apagar?: () => void }) {
   const nome = rotulo ?? a.nome;
   const ia = a.ia ?? 0;
   const [editando, setEditando] = useState<string | null>(null);
@@ -44,19 +44,26 @@ export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, 
     </>
   );
   const texto = (
-    <>
-      <b>
-        {a.feita ? (
-          <Riscado semente={n} desde={desde}>
-            {nome}
-          </Riscado>
-        ) : (
-          nome
-        )}
-      </b>
-      {aviso && !chip && <AvisoNaArte texto={aviso} />}
-    </>
+    <b>
+      {a.feita ? (
+        <Riscado semente={n} desde={desde}>
+          {nome}
+        </Riscado>
+      ) : (
+        nome
+      )}
+    </b>
   );
+  // o aviso fica embaixo do texto, fora do botão dele: a correção do aviso é outro botão
+  const comAviso = (txt: ReactNode) =>
+    aviso && !chip ? (
+      <span className="txt-com-aviso">
+        {txt}
+        <AvisoNaArte texto={aviso} corrigir={corrigirAviso} />
+      </span>
+    ) : (
+      txt
+    );
   return (
     <li className={`pa-arte${toque ? ' toque' : ''}${a.feita ? ' marcada existe' : ''}${alteracao ? ' alteracao' : ''}${chip ? ' chip' : ''}${editando !== null ? ' editando' : ''}`} data-arte={a.nome}>
       {chip ? (
@@ -79,7 +86,7 @@ export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, 
               {bolinha}
             </span>
           )}
-          {editando !== null ? (
+          {comAviso(editando !== null ? (
             <span className="txt">
               <input
                 autoFocus
@@ -116,7 +123,7 @@ export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, 
             </button>
           ) : (
             <span className="txt">{texto}</span>
-          )}
+          ))}
           {pessoas}
           {extra}
         </div>
@@ -163,15 +170,29 @@ export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, 
 
 /**
  * O aviso de uma arte na lista (#343): a `BolinhaDeEstado` da falta e o que pede atenção ("pontuação sobrando"), embaixo
- * do nome, no texto (sem faixa). A mesma peça na lista da revisão e nas artes do card na revisão.
+ * do nome, no texto (sem faixa). A mesma peça na lista da revisão e nas artes do card na revisão. Com `corrigir`, a
+ * correção ao lado do texto, no `botao-texto` (o "tirar a pontuação"); fora de outro botão.
  */
-export function AvisoNaArte({ texto }: { texto: string }) {
+export function AvisoNaArte({ texto, corrigir }: { texto: string; corrigir?: CorrecaoDoAviso }) {
   return (
     <span className="aviso-na-arte">
       <BolinhaDeEstado estado="falta" />
       {texto}
+      {corrigir && (
+        <button type="button" className="botao-texto corrigir-o-aviso" aria-label={corrigir.titulo} title={corrigir.titulo} onClick={corrigir.fazer}>
+          {corrigir.rotulo}
+        </button>
+      )}
     </span>
   );
+}
+
+/** A correção que o aviso da arte traz (o "tirar a pontuação"): o botão de texto, como o "usar a do roteiro". */
+export interface CorrecaoDoAviso {
+  rotulo: string;
+  /** o que o botão faz, para o leitor de tela e o title */
+  titulo: string;
+  fazer: () => void;
 }
 
 /**

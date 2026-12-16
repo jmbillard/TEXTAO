@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { alturaDoTeclado } from '../src/ui/tecladoNaTela';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { alturaDoTeclado, peDaTela } from '../src/ui/tecladoNaTela';
 
 /* O teclado do celular (#198): a barra de tipos fica acima dele, pela diferença entre a janela e o visualViewport. */
 describe('a altura do teclado (#198)', () => {
@@ -17,5 +17,30 @@ describe('a altura do teclado (#198)', () => {
   });
   it('sem o visualViewport (o navegador antigo), zero', () => {
     expect(alturaDoTeclado(844, null)).toBe(0);
+  });
+});
+
+/* #460: o pé da tela é um só (o menu do "/", a lista da claquete, a folha de baixo do menu): conta o teclado do celular. */
+describe('o pé da tela (#460)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.body.innerHTML = '';
+  });
+  const barraEm = (top: number) => {
+    const b = document.createElement('div');
+    b.className = 'barra-do-polegar';
+    b.getBoundingClientRect = () => ({ top, bottom: top + 44, left: 0, right: 390, width: 390, height: 44, x: 0, y: top, toJSON: () => ({}) });
+    document.body.append(b);
+  };
+  it('com o teclado aberto, o pé é o fim do que se vê, e não o da janela', () => {
+    vi.stubGlobal('innerHeight', 844);
+    vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), { height: 508, offsetTop: 0 }));
+    expect(peDaTela()).toBe(508);
+  });
+  it('a barra do polegar acima do teclado é o pé', () => {
+    vi.stubGlobal('innerHeight', 844);
+    vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), { height: 508, offsetTop: 0 }));
+    barraEm(460);
+    expect(peDaTela()).toBe(460);
   });
 });

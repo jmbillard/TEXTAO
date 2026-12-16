@@ -1,10 +1,9 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import type { Editor } from '@tiptap/core';
 import { duracaoDaChamada, tempoDaChamada } from '../modelo/tempoDaChamada';
 import { artesDoTexto } from '../modelo/trecho';
-import type { NoJSON } from '../modelo/tipos';
 import { Atalhos } from './Atalhos';
-import { useVersaoDoEditor } from './EscritaNaFolha';
+import { useDocDoEditor } from './docDoEditor';
 import { Icone } from './icones';
 import { TempoEmNumero } from './ReguaDoTempo';
 
@@ -12,10 +11,9 @@ import { TempoEmNumero } from './ReguaDoTempo';
    cartão Tempo e da régua), as artes e, na ponta, o "?" dos atalhos (os atalhos saíram do rodapé e moram no "?"). */
 
 export function RodapeDaEscrita({ editor, duracaoAlvoSeg, escreve = true, comenta = true }: { editor: Editor; duracaoAlvoSeg: number | null; escreve?: boolean; comenta?: boolean }) {
-  useVersaoDoEditor(editor);
-  const doc = editor.getJSON() as NoJSON;
-  const { segundos } = tempoDaChamada(doc);
-  const nArtes = artesDoTexto(doc).length;
+  const doc = useDocDoEditor(editor).json;
+  const { segundos, nArtes } = useMemo(() => ({ segundos: tempoDaChamada(doc).segundos, nArtes: artesDoTexto(doc).length }), [doc]);
+  const duracao = useMemo(() => duracaoDaChamada(duracaoAlvoSeg, doc), [duracaoAlvoSeg, doc]);
   const rodape = useRef<HTMLElement>(null);
   // a barra do polegar se apoia no rodapé, que muda de altura (quebra em duas linhas, a área segura)
   useLayoutEffect(() => {
@@ -33,7 +31,7 @@ export function RodapeDaEscrita({ editor, duracaoAlvoSeg, escreve = true, coment
     <>
       <footer ref={rodape} className="estatisticas rodape-da-escrita" aria-label="Números do roteiro">
         <span className="tempo" title="O tempo: a locução e as falas das sonoras, no ritmo médio de chamada. É uma estimativa.">
-          <Icone nome="relogio" tam={14} traco={2} /> <TempoEmNumero segundos={segundos} duracao={duracaoDaChamada(duracaoAlvoSeg, doc)} />
+          <Icone nome="relogio" tam={14} traco={2} /> <TempoEmNumero segundos={segundos} duracao={duracao} />
         </span>
         <span>
           <b>{nArtes}</b> {nArtes === 1 ? 'arte' : 'artes'}

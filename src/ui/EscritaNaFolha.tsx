@@ -15,7 +15,7 @@ import { PopoverMarca } from './TelaEditor';
 import { ATALHO_DE_COMENTAR, atalho, copiarTexto, ehMac, semMovimento } from './util';
 import { ImagemEmTelaCheia } from './ImagemEmTelaCheia';
 import { caminhoNaTela } from '../modelo/materialDoRoteiro';
-import { useTecladoNaTela } from './tecladoNaTela';
+import { usePeDaTela, useTecladoNaTela } from './tecladoNaTela';
 
 /* Escrever na folha (#190, spec #186): o que a folha de escrita mostra por cima do editor. A margem dos tipos à
    esquerda (o rótulo de cada trecho, com o "?" do palpite, que se troca no clique ou no Tab), o menu do "/", o balão
@@ -764,6 +764,7 @@ export function EscritaNaFolha({
   comentarOTexto: () => void;
 }) {
   useVersaoDoEditor(editor);
+  const pe = usePeDaTela();
   const corpo = useCallback(() => editor.view.dom.closest<HTMLElement>('.folha-escrita-corpo'), [editor]);
 
   // o "/": abre quando ele é digitado e fica enquanto o que vem depois for só letras
@@ -958,9 +959,8 @@ export function EscritaNaFolha({
     if (!menuAberto || !barra) return null;
     try {
       const c = editor.view.coordsAtPos(barra.from);
-      // sem lugar embaixo, o menu abre para cima do cursor: o pé é o rodapé fixo, a barra do polegar (#198) ou a janela
-      const pe = Math.min(innerHeight, ...[...document.querySelectorAll('.rodape-da-escrita, .barra-do-polegar')].map((e) => e.getBoundingClientRect().top).filter((t) => t > 0)) - 8;
-      const embaixo = pe - c.bottom - 6;
+      // sem lugar embaixo, o menu abre para cima do cursor: o pé é o rodapé fixo, a barra do polegar (#198) ou o teclado
+      const embaixo = pe - 8 - c.bottom - 6;
       const acima = embaixo < ALTURA_DO_MENU && c.top - 6 - 8 > embaixo;
       const alturaMaxima = Math.max(160, Math.min(400, acima ? c.top - 14 : embaixo));
       return { ...naFolha(corpo(), c.left - 10, acima ? c.top - 6 : c.bottom + 6), acima, alturaMaxima };

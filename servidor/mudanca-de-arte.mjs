@@ -7,7 +7,8 @@
  * - `tipo`: 'alteracao' ou 'acerto' (o #341 pergunta na hora); null por enquanto;
  * - `quando`: a hora da mudança;
  * - o antes e o depois de cada arte (`renomear`, `incluir`, `apagar`) e, na descida do roteiro (#487), a mexida que o
- *   roteiro mudou (`mantidas`), a feita que saiu (`sairam`) e o vínculo de cada arte com o roteiro (`vinculos`).
+ *   roteiro mudou (`mantidas`), a feita que saiu (`sairam`), o vínculo de cada arte com o roteiro (`vinculos`) e, na
+ *   arte dividida, a ordem das artes do card (`ordem`: os pedaços no lugar dela, também no checklist do Trello).
  *
  * O card tem a própria cópia das artes (#487, ADR 0014): **nada volta ao roteiro**. A mudança da lista e do Trello muda
  * só a cópia; o que muda no roteiro desce para ela pela regra de cada arte (src/modelo/checklistDoCard.ts,
@@ -22,7 +23,7 @@ import { irmaosRenomeados } from '../src/modelo/arteNoTexto.ts';
 /**
  * @param producoes o módulo das Produções (servidor/producoes.mjs)
  * @param trello () => o módulo do Trello de agora (itensDoCard, renomearItemDoCard, incluirItemNoCard, apagarItemDoCard,
- *   config)
+ *   posicionarItemDoCard, config)
  * @param artesNoTeable (cardId, { artes, quantidade }) => '' gravou, 'fora' (o card sem linha na produção da arte) ou o
  *   motivo de não ter gravado; lança quando o Teable recusa. Sem ela, o Teable fica de fora
  * @returns { aplicar(id, pedido, opcoes), noTeable(id), irmaosDoTrello(id, renomear, o) }
@@ -31,7 +32,7 @@ export function criarMudancaDeArte({ producoes, trello, artesNoTeable = null }) 
   /**
    * A mudança de arte, em todo lugar menos no roteiro. Nunca lança pelo Trello ou pelo Teable (o PROMeiro já gravou).
    * @param pedido o de producoes.mudancaDeArte: { deOnde, quem, tipo, quando, renomear, incluir, apagar, mantidas,
-   *   sairam, vinculos, versao }
+   *   sairam, vinculos, versao, ordem }
    * @param opcoes.textoVisto as artes do texto de agora (do roteiro)
    * @param opcoes.aoTrello true: o espelho no checklist mesmo na mudança que veio do Trello (os irmãos do item, #364)
    * @returns { renomear, incluir, apagar, avisos }
@@ -44,7 +45,7 @@ export function criarMudancaDeArte({ producoes, trello, artesNoTeable = null }) 
     }
     const feito = producoes.mudancaDeArte(id, pedido, opcoes);
     const avisos = [];
-    if (!feito.renomear.length && !feito.incluir.length && !feito.apagar?.length) return { ...feito, avisos };
+    if (!feito.renomear.length && !feito.incluir.length && !feito.apagar?.length && !feito.ordem) return { ...feito, avisos };
     if (pedido.deOnde !== 'trello' || opcoes.aoTrello) await noTrello(id, feito, avisos);
     // #364: o fogo da arte do card sem roteiro (guardado na Produção) acompanha o nome novo
     if (pedido.deOnde === 'lista') for (const r of feito.renomear) producoes.fogoComONome?.(id, r.antes, r.depois);
@@ -69,7 +70,7 @@ export function criarMudancaDeArte({ producoes, trello, artesNoTeable = null }) 
    * escreveu: a leitura seguinte não toma isso por mudança do Trello, e a mudança do Trello depois dela acha a arte pelo
    * nome novo.
    */
-  async function noTrello(id, { renomear, incluir, apagar = [] }, avisos) {
+  async function noTrello(id, { renomear, incluir, apagar = [], ordem = null }, avisos) {
     const t = trello();
     const p = producoes.uma(id);
     if (!p?.cardId || !t?.itensDoCard || !t.config?.chave || !t.config?.token) return;
@@ -97,11 +98,31 @@ export function criarMudancaDeArte({ producoes, trello, artesNoTeable = null }) 
         await t.apagarItemDoCard(item.lista, item.id);
         if (visto) visto.itens = visto.itens.filter((i) => i.id !== item.id);
       }
+      if (ordem && t.posicionarItemDoCard) await naOrdem(p.cardId, ordem, await t.itensDoCard(p.cardId), t);
       if (visto) producoes.guardarChecklistVisto(id, visto);
     } catch (e) {
       const motivo = e instanceof Error ? e.message : String(e);
       avisos.push(`A arte mudou só no PROMeiro: o Trello recusou (${motivo}).`);
       console.warn(`[arte] a mudança de arte de ${id} não foi ao Trello: ${motivo}`);
+    }
+  }
+
+  /**
+   * Os itens do checklist na ordem pedida (a arte dividida: os pedaços no lugar dela): só muda a posição de quem está
+   * fora dela, cada um logo depois do anterior.
+   */
+  async function naOrdem(card, ordem, itens, t) {
+    const k = chaveDeArte;
+    let anterior = 0;
+    for (const nome of ordem) {
+      const item = itens.find((i) => k(i.nome) === k(nome));
+      if (!item) continue;
+      if (Number(item.pos) > anterior) {
+        anterior = Number(item.pos);
+        continue;
+      }
+      anterior += 1;
+      await t.posicionarItemDoCard(card, item.id, anterior);
     }
   }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chaveDoAep, mapaDeNomes, nomeDoAep, nomeDoDesigner, projetosRecentes } from '../src/modelo/projetosRecentes.ts';
+import { MAXIMO_DOS_RECENTES, chaveDoAep, mapaDeNomes, nomeDoAep, nomeDoDesigner, projetosRecentes } from '../src/modelo/projetosRecentes.ts';
 
 /* A regra dos projetos recentes do Padeiro: um item por `.aep`, dos últimos 7 dias, com o nome do designer. Pastas,
    logins e nomes inventados. */
@@ -76,5 +76,13 @@ describe('projetosRecentes', () => {
       ['A', 'ANA'],
       ['B', 'ana.souza'],
     ]);
+  });
+
+  it('por padrão a lista leva até 400 projetos', () => {
+    const registros = Array.from({ length: 450 }, (_, i) => r(`/V/P${i}.aep`, 1 + i / 100));
+    const lista = projetosRecentes(registros, { agora: AGORA });
+    expect(MAXIMO_DOS_RECENTES).toBe(400);
+    expect(lista).toHaveLength(400);
+    expect(lista[0].nome).toBe('P0');
   });
 });

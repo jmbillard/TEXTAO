@@ -73,19 +73,22 @@ const esperarTrechos = async (p, esperado, oQue) => {
     assert.fail(`${oQue}: esperava ${JSON.stringify(esperado)}, está ${JSON.stringify(await trechos(p))}`);
   }
 };
-/** Põe o cursor no fim do trecho n (0 é o primeiro; -1, o último). */
+/** Põe o cursor no fim do trecho n (0 é o primeiro; -1, o último). Pela seleção do editor, não pela do DOM: a sala
+    redesenha a folha a cada mudança de presença, e a seleção posta só no DOM pode voltar à que o editor guardava. */
 const noFimDo = async (p, n) => {
-  await p.evaluate((i) => {
-    const ps = [...document.querySelectorAll('.texto-escrita > p')];
-    const alvo = ps.at(i);
-    const sel = getSelection();
-    const r = document.createRange();
-    r.selectNodeContents(alvo);
-    r.collapse(false);
-    sel.removeAllRanges();
-    sel.addRange(r);
-    alvo.closest('.texto-escrita').focus();
+  const fim = await p.evaluate((i) => {
+    const { editor } = document.querySelector('.texto-escrita');
+    const posicoes = [];
+    editor.state.doc.forEach((no, pos) => no.type.name === 'paragraph' && posicoes.push(pos + no.nodeSize - 1));
+    const alvo = posicoes.at(i);
+    editor.chain().focus().setTextSelection(alvo).run();
+    return alvo;
   }, n);
+  // o foco do editor chega num quadro seguinte: espera ele chegar e a seleção ficar onde foi posta
+  await p.waitForFunction((alvo) => {
+    const { editor } = document.querySelector('.texto-escrita');
+    return editor.view.hasFocus() && editor.state.selection.head === alvo;
+  }, fim);
 };
 const capturar = async (p, nome) => {
   if (!CAPTURAS) return;
@@ -119,7 +122,7 @@ async function principal() {
     await esperarTrechos(marina.p, ['NESTE SÁBADO, A BRASA DECIDE.'], 'o texto volta depois de recarregar');
     assert.equal(await marina.p.locator('.texto-escrita').getAttribute('contenteditable'), 'true');
     await marina.p.locator('.texto-escrita > p').last().click();
-    await marina.p.keyboard.press('End');
+    await noFimDo(marina.p, -1);
     console.log('ok: a autora abre, escreve, recarrega e continua sem travar');
 
     // a Bia chega: cada uma vê a outra na barra de cima

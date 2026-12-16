@@ -139,6 +139,10 @@ const textoDe = (no: unknown): string => {
   return Array.isArray(n.content) ? n.content.map(textoDe).join('') : '';
 };
 
+/** O texto de um trecho como a aprovação o guarda e compara: os espaços (e as quebras) juntados num só, sem as pontas.
+    A folha do aprovador marca as mudanças pela mesma regra (`editor/mudancas.ts`). */
+export const textoDoTrechoParaAprovar = (texto: string) => texto.replace(/\s+/g, ' ').trim();
+
 /**
  * O texto do roteiro, para saber se ele mudou depois de aprovado: cada trecho com o tipo dele, sem as marcas (a arte
  * marcada, o comentário e a sugestão não mudam o texto) e sem os trechos vazios. O título não conta.
@@ -146,7 +150,7 @@ const textoDe = (no: unknown): string => {
 export function textoParaAprovar(doc: unknown): string {
   const blocos = doc && typeof doc === 'object' && Array.isArray((doc as { content?: unknown }).content) ? ((doc as { content: unknown[] }).content as { attrs?: { tipo?: unknown } }[]) : [];
   return blocos
-    .map((b) => [typeof b.attrs?.tipo === 'string' ? b.attrs.tipo : '', textoDe(b).replace(/\s+/g, ' ').trim()] as const)
+    .map((b) => [typeof b.attrs?.tipo === 'string' ? b.attrs.tipo : '', textoDoTrechoParaAprovar(textoDe(b))] as const)
     .filter(([, t]) => t)
     .map(([tipo, t]) => `${tipo}|${t}`)
     .join('\n');

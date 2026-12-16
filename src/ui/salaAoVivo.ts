@@ -31,6 +31,10 @@ interface Opcoes {
   aoMudarMeta: (meta: Partial<Meta>) => void;
 }
 
+/* A sala sai da conexão na vez seguinte, e não na hora: o modo estrito do React desmonta e monta de novo o efeito, e
+   fechar a conexão que ainda está abrindo avisa no console a cada página. Quem volta à mesma sala antes disso cancela. */
+const saindo = new WeakMap<Sala, ReturnType<typeof setTimeout>>();
+
 export function useSalaAoVivo(sala: Sala | null, editor: Editor | null, { inicial, pessoa, escreve, editavel = escreve, focarAoLiberar = false, aoMudarMeta }: Opcoes) {
   // sem sala, não há o que esperar: o texto é o do roteiro
   const [sincronizado, setSincronizado] = useState(!sala);
@@ -47,7 +51,10 @@ export function useSalaAoVivo(sala: Sala | null, editor: Editor | null, { inicia
   // a conexão: quem está aqui, os metadados que chegam e a marca de salvo
   useEffect(() => {
     if (!sala) return;
-    let conectado = false;
+    // a mesma sala de volta logo depois de sair (o modo estrito do React): a conexão continua, e o estado dela vale
+    clearTimeout(saindo.get(sala));
+    let conectado = sala.provedor.wsconnected === true;
+    if (sala.provedor.synced) setSincronizado(true);
     const aoSincronizar = (ok: boolean) => ok && setSincronizado(true);
     // a presença muda a cada tecla e a cada movimento de mouse dos colegas: só redesenha quando muda quem está aqui
     const aoMudarPresenca = () => {
@@ -78,7 +85,7 @@ export function useSalaAoVivo(sala: Sala | null, editor: Editor | null, { inicia
       sala.meta.unobserve(aoMudarMeta);
       sala.doc.off('update', aoMudar);
       pararDeOuvir();
-      sala.provedor.disconnect();
+      saindo.set(sala, setTimeout(() => sala.provedor.disconnect()));
     };
   }, [sala, email, nome]);
 
