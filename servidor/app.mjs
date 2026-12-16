@@ -117,7 +117,7 @@ import { DIAS_DO_TRELLO, criarIndiceDoBuscar, dasAtracoes, doTrello, montarIndic
 import { criarProjetoDoPadeiro } from './projeto-do-padeiro.mjs';
 import { criarCaminhosDaArte } from './caminhos-da-arte.mjs';
 import { criarProjetosRecentes } from './projetos-recentes.mjs';
-import { projetosRecentes } from '../src/modelo/projetosRecentes.ts';
+import { mapaDeNomes, projetosRecentes } from '../src/modelo/projetosRecentes.ts';
 import { designerSugerido } from '../src/modelo/padeiros.ts';
 import { ausenciaDoPedido, criarAusencias } from './ausencias.mjs';
 import { foraNaPauta, motivoDaAusencia } from '../src/modelo/ausencias.ts';
@@ -9232,9 +9232,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    *   no Padeiro, o mesmo envio que ia ao fluxo "PROMO - PROJETO" do n8n (docs/webhook-projeto.md do Padeiro), e a
    *   mesma resposta: sempre 200 { itens: [{ codigo, texto }] } (servidor/projeto-do-padeiro.mjs). Só com a chave
    *   ligada; o designer no card é o da chave
-   * - GET /api/padeiro/projetos-recentes: { atualizado_em, projetos }, os `.aep` criados ou abertos nos últimos 7 dias,
+   * - GET /api/padeiro/projetos-recentes: { atualizado_em, designers, projetos }, os `.aep` criados ou abertos nos últimos 7 dias,
    *   um por `.aep` (o registro mais novo da tabela `projetos`), com o nome do designer de verdade (pela chave do Padeiro
-   *   do mesmo login, ou pelas keys dos designers; sem cadastro, o login). Lê como os filmes: a pendente também; a
+   *   do mesmo login, ou pelas keys dos designers; sem cadastro, o login). `designers` é o mapa login ou sigla (sem caixa)
+   *   → nome, de todas as keys (o Padeiro mostra o nome no lugar do login do metadado do projeto). Lê como os filmes: a pendente também; a
    *   revogada, 403; sem a chave, ou com a errada, 401; com o Postgres do Teable fora ou sem a tabela, 503
    * - POST /api/padeiro/projetos-recentes/sumiu { aep }: o Padeiro viu o `.aep` sumir do disco (a pasta dele lê e o arquivo
    *   não está lá: quem confere é o Padeiro); apaga da tabela `projetos` todos os registros desse `.aep` (a mesma chave
@@ -9280,7 +9281,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         return json(res, 503, { erro: 'O PROMeiro não conseguiu ler os projetos recentes agora.' });
       }
       if (!registros) return json(res, 503, { erro: 'O PROMeiro está sem a tabela projetos do Teable.' });
-      return json(res, 200, { atualizado_em: horaDeBrasilia(), projetos: projetosRecentes(registros, { chaves: chavesDosDesigners(keys) }) });
+      const chaves = chavesDosDesigners(keys);
+      return json(res, 200, { atualizado_em: horaDeBrasilia(), designers: mapaDeNomes(chaves), projetos: projetosRecentes(registros, { chaves }) });
     }
     if (caminho === '/api/padeiro/projetos-recentes/sumiu' && req.method === 'POST') {
       const p = padeiros.daChave(req.headers[CABECALHO_DA_CHAVE]);

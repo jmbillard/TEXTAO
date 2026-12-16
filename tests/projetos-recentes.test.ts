@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chaveDoAep, nomeDoAep, nomeDoDesigner, projetosRecentes } from '../src/modelo/projetosRecentes.ts';
+import { chaveDoAep, mapaDeNomes, nomeDoAep, nomeDoDesigner, projetosRecentes } from '../src/modelo/projetosRecentes.ts';
 
 /* A regra dos projetos recentes do Padeiro: um item por `.aep`, dos últimos 7 dias, com o nome do designer. Pastas,
    logins e nomes inventados. */
@@ -33,6 +33,21 @@ describe('nomeDoDesigner', () => {
     expect(nomeDoDesigner(chaves, 'cn-mac', 'carla')).toBe('Carla Nunes');
     expect(nomeDoDesigner(chaves, 'zeca', 'ZC')).toBe('');
     expect(nomeDoDesigner(chaves, '', '')).toBe('');
+  });
+});
+
+describe('mapaDeNomes', () => {
+  it('login ou sigla sem caixa → nome; a primeira chave vale; vazios e chaves herdadas ficam de fora', () => {
+    const mapa = mapaDeNomes([
+      { chave: 'Ana.Souza', nome: 'Ana Souza' },
+      { chave: 'ANA.SOUZA', nome: 'Outra Ana' },
+      { chave: 'BLIMA', nome: ' Bruno Lima ' },
+      { chave: '', nome: 'Sem chave' },
+      { chave: 'CARLA', nome: '' },
+    ]);
+    expect(mapa).toEqual({ 'ana.souza': 'Ana Souza', blima: 'Bruno Lima' });
+    expect(mapaDeNomes([])).toEqual({});
+    expect(mapaDeNomes([{ chave: 'constructor', nome: 'X' }])).toEqual({ constructor: 'X' });
   });
 });
 
