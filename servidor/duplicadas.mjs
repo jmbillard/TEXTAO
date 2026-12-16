@@ -4,9 +4,9 @@
  *
  * A lista e o contador saem só da produção da arte (ARTE_producao, lida pelo Postgres do Teable como o andamento): as
  * linhas com card_ID que não são de filme e entraram no período (data_entrada), abertas e arquivadas (coluna
- * arquivado). A leitura fica guardada por alguns minutos. Nada é lido do Trello (ADR 0006: por enquanto o PROMeiro só
- * ESCREVE no Trello; lê do Teable): nem a lista (um card qualquer do quadro, que não é de roteiro, não vira caso) nem o
- * caso aberto, que mostra só o que a produção da arte tem (e o link do card, feito do card_ID). O agrupamento e a
+ * arquivado). A leitura do Teable fica guardada por alguns minutos (a das Produções do PROMeiro, não). A lista não lê
+ * o Trello (um card qualquer do quadro, que não é de roteiro, não vira caso); o caso aberto mostra o que a produção da
+ * arte tem (e o link do card, feito do card_ID) e só pergunta ao Trello se cada card existe. O agrupamento e a
  * sugestão de quem sai são o módulo puro src/modelo/duplicadas.ts.
  *
  * Ignorar e reabrir (#66) só anotam no registro do PROMeiro (servidor/registro-das-duplicadas.mjs): o caso ignorado
@@ -17,6 +17,13 @@
  * card que fica → reaponta o roteiro guardado → comenta no card que fica → apaga o card no Trello. Antes do DELETE,
  * a falha desfaz o que foi feito (e diz o que não deu). A linha da produção sai pelo fluxo PROMO: DB do n8n: o
  * PROMeiro não apaga a linha, e o card apagado sai da lista pelo registro, sem esperar o n8n.
+ *
+ * O card que não existe mais no Trello sai das Duplicadas (a Produção fica no PROMeiro): a linha com a marca "fora do
+ * Trello" de card apagado (#297, posta pelo aviso do Trello, pela releitura dos checklists e pelo card aberto) não conta.
+ * Como a releitura não passa pelas arquivadas e o aviso pode se perder, o caso aberto confere no Trello se cada card
+ * dele existe (um GET por card, a cada vez que o caso abre): só o "não existe" (404) tira o card; erro de rede, falta de
+ * permissão ou Trello desligado não tiram nada. O "não existe" vira a marca na Produção (e fica na memória, para a
+ * linha que só o Teable tem).
  *
  * Recriar (#68), do Registro e só fora do modo só olhar: um card novo feito só da cópia e do que o PROMeiro e o Teable
  * sabem (nada lido do Trello), pelo caminho do envio. Desfaz a religação do apagar: anota no registro → cria o card →
@@ -76,6 +83,8 @@ export function criarDuplicadas({ trello, acervo, registro = null, guardarMs = 5
     return linhas.map((l) => ({ ...l, inteira: (l.registro && inteira.get(l.registro)) || null }));
   }
   async function producao(dias, renovar) {
+    // as Produções do PROMeiro são o SQLite: lidas sempre, para o apagar e a marca "fora do Trello" valerem na hora
+    if (doPROMeiro()) return lerProducao(dias);
     const ja = guardadas.get(dias);
     if (ja && !renovar && (ja.then || Date.now() - Date.parse(ja.em) < guardarMs)) return ja;
     const lendo = lerProducao(dias).then(
@@ -90,12 +99,40 @@ export function criarDuplicadas({ trello, acervo, registro = null, guardarMs = 5
   async function casosDo(dias, renovar) {
     const lido = await producao(dias, renovar);
     const desde = Date.now() - dias * DIA;
-    // o card que o PROMeiro apagou não conta, mesmo antes de o n8n tirar a linha da produção
+    // o card que o PROMeiro apagou não conta, mesmo antes de o n8n tirar a linha da produção; nem o que o Trello diz
+    // que não existe mais
     const apagados = registro?.apagados?.() ?? new Set();
-    const linhas = apagados.size ? lido.linhas.filter((l) => !apagados.has(l.card)) : lido.linhas;
+    const linhas = apagados.size || semTrello.size ? lido.linhas.filter((l) => !apagados.has(l.card) && !semTrello.has(l.card)) : lido.linhas;
     const casos = duplicadasDaProducao(linhas, { desde, pracas });
     const porId = new Map(linhasDoPeriodo(linhas, desde).map((l) => [l.card, l]));
     return { lido, casos, porId };
+  }
+
+  /* ---------- o card que não existe mais no Trello ---------- */
+  const semTrello = new Set(); // os cards que o Trello disse que não existem
+  const desfeitos = new Map(); // o caso que deixou de ser duplicada por isso → a frase
+  /**
+   * Confere no Trello os cards do caso. @returns os que não existem mais (404); o erro que não é 404 conta como "existe"
+   * (não tira nada).
+   */
+  async function semCardNoTrello(cards) {
+    if (!trello?.ligado || !trello.lerSeExistir) return [];
+    const sumiram = [];
+    await Promise.all(
+      cards.map(async (card) => {
+        try {
+          if (!(await trello.lerSeExistir(`/cards/${encodeURIComponent(card)}`, { fields: 'id' }))) sumiram.push(card);
+        } catch (e) {
+          console.warn(`[duplicadas] não conferi o card …${codigoDoCard(card)} no Trello: ${erroDe(e)}`);
+        }
+      }),
+    );
+    for (const card of sumiram) {
+      semTrello.add(card);
+      promeiro?.cardApagadoNoTrello?.(card);
+    }
+    if (sumiram.length) guardadas.clear();
+    return sumiram;
   }
 
   /** O caso ainda ignorado (a última ação dele é ignorar e não entrou card novo), ou null. */
@@ -196,9 +233,20 @@ export function criarDuplicadas({ trello, acervo, registro = null, guardarMs = 5
    */
   async function detalhe(id, { dias = DIAS_PADRAO, roteiroDoCard = () => null } = {}) {
     if (!ligado) return null;
-    const { lido, casos, porId } = await casosDo(dias, false);
-    const caso = casos.find((k) => k.id === id);
-    if (!caso) return null;
+    let { lido, casos, porId } = await casosDo(dias, false);
+    let caso = casos.find((k) => k.id === id);
+    // o caso que se desfez porque um card sumiu do Trello diz isso também a quem abre de novo
+    if (!caso) return desfeitos.has(id) ? { saiuDasDuplicadas: desfeitos.get(id) } : null;
+    const sumiram = await semCardNoTrello(caso.cards);
+    if (sumiram.length) {
+      ({ lido, casos, porId } = await casosDo(dias, false));
+      caso = casos.find((k) => k.id === id);
+      if (!caso) {
+        const frase = `${sumiram.length === 1 ? 'O card' : 'Os cards'} ${sumiram.map((c) => `…${codigoDoCard(c)}`).join(', ')} não ${sumiram.length === 1 ? 'existe' : 'existem'} mais no Trello: ${sumiram.length === 1 ? 'a Produção dele saiu' : 'as Produções deles saíram'} das Duplicadas.`;
+        desfeitos.set(id, frase);
+        return { saiuDasDuplicadas: frase };
+      }
+    }
     const artes = await artesNoAcervo();
     const cards = caso.cards.map((cardId) => {
       const l = porId.get(cardId);
@@ -220,6 +268,8 @@ export function criarDuplicadas({ trello, acervo, registro = null, guardarMs = 5
         // para apagar (#67): o código que a confirmação pede e a última mudança da linha que a tela viu
         codigo: codigoDoCard(cardId),
         modificadoEm: l.modificadoEm ?? null,
+        // a Produção do card no PROMeiro (null na linha que só o Teable tem): o Apagar da Produção
+        producao: l.producao ?? null,
       };
     });
     return {

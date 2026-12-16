@@ -31,6 +31,8 @@ export interface LinhaDaProducao {
   entrega?: string | null;
   /** artes_quantidade, para o caso aberto */
   artesQuantidade?: number | null;
+  /** o Trello respondeu que o card não existe (404): a linha não conta como duplicada */
+  cardApagadoNoTrello?: boolean;
 }
 
 /** Um card do caso, com os sinais da sugestão: saem da linha da produção. */
@@ -180,12 +182,13 @@ export function cardDaLinha(l: LinhaDaProducao): CardDoCaso {
   };
 }
 
-/** As linhas que contam: com card, que não são de filme e que entraram desde `desde`; uma por card (a primeira). */
+/** As linhas que contam: com card que ainda existe no Trello, que não são de filme e que entraram desde `desde`; uma por
+    card (a primeira). */
 export function linhasDoPeriodo(linhas: LinhaDaProducao[], desde: number): LinhaDaProducao[] {
   const vistos = new Set<string>();
   return linhas.filter((l) => {
     // o card que só separa (#214) não é duplicada de nada
-    if (!l.card || l.filme || ignorarCard({ claquete: l.claquete }) || vistos.has(l.card) || !(quando(l.entrada) >= desde)) return false;
+    if (!l.card || l.cardApagadoNoTrello || l.filme || ignorarCard({ claquete: l.claquete }) || vistos.has(l.card) || !(quando(l.entrada) >= desde)) return false;
     vistos.add(l.card);
     return true;
   });

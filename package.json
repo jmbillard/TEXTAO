@@ -35,6 +35,7 @@
     "e2e:visor": "node tests/e2e/visor-docx.e2e.cjs",
     "e2e:ficha": "node tests/e2e/ficha-atracao.e2e.cjs",
     "e2e:duplicadas": "node tests/e2e/duplicadas.e2e.cjs",
+    "e2e:duplicadas-lixeira": "node tests/e2e/duplicadas-lixeira.e2e.cjs",
     "e2e:filmes": "node tests/e2e/filmes-celular.e2e.cjs",
     "e2e:filmes-agenda": "node tests/e2e/filmes.e2e.cjs",
     "e2e:banco-de-filmes": "node tests/e2e/banco-de-filmes.e2e.cjs",

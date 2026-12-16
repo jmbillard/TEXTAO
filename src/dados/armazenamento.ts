@@ -1752,6 +1752,8 @@ export interface CardDaDuplicada {
   codigo: string;
   /** a última mudança da linha no Teable: apagar confere que não mudou desde que a tela abriu */
   modificadoEm: string | null;
+  /** a Produção do card no PROMeiro (null na linha que só o Teable tem): a lixeira apaga por ela */
+  producao: string | null;
 }
 export interface CasoDaDuplicada {
   id: string;
@@ -1765,7 +1767,9 @@ export interface CasoDaDuplicada {
 }
 export const lerDuplicadas = (dias: number, busca = '', renovar = false) =>
   pedir<ListaDasDuplicadas>(`/api/duplicadas?dias=${dias}${busca.trim() ? `&busca=${encodeURIComponent(busca.trim())}` : ''}${renovar ? '&renovar=1' : ''}`);
-export const lerCasoDeDuplicada = (id: string, dias: number) => pedir<CasoDaDuplicada>(`/api/duplicadas/caso?id=${encodeURIComponent(id)}&dias=${dias}`);
+/** O caso aberto; ou, quando um card dele não existe mais no Trello e a dupla se desfez, a frase que diz isso. */
+export type CasoAberto = CasoDaDuplicada | { saiuDasDuplicadas: string };
+export const lerCasoDeDuplicada = (id: string, dias: number) => pedir<CasoAberto>(`/api/duplicadas/caso?id=${encodeURIComponent(id)}&dias=${dias}`);
 export const lerRegistroDasDuplicadas = () => pedir<{ registro: AcaoDoRegistro[] }>('/api/duplicadas/registro').then((r) => r.registro);
 /** Ignora o caso: só o registro do PROMeiro muda (nada no Trello nem no Teable). */
 export const ignorarDuplicada = (id: string, dias: number, motivo: string) =>
@@ -2555,6 +2559,10 @@ export const lerEscolhasDaArte = async () => (await pedir<{ escolhas: { nome: st
 /** Apagar a Produção no card aberto (#297): só no PROMeiro, ou também no Trello (depois do desfazer). */
 export const apagarProducao = (producao: string, trello: boolean) => pedir<{ feito: true; producao: string; trello: boolean }>('/api/producoes/apagar', { method: 'POST', body: JSON.stringify({ producao, trello }) });
 /** O desfazer do apagar (#297): a Produção volta como estava. */
+/** A lixeira das Duplicadas: a Produção sai do PROMeiro e, depois do desfazer, a linha dela sai do Teable (o acervo
+    passa para a Produção `fica`). */
+export const apagarProducaoDaDuplicada = (producao: string, fica: string | null) => pedir<{ feito: true; producao: string; teable: boolean }>('/api/duplicadas/apagar-producao', { method: 'POST', body: JSON.stringify({ producao, fica }) });
+export const devolverProducaoDaDuplicada = (producao: string) => pedir<{ feito: true; producao: string }>('/api/duplicadas/devolver-producao', { method: 'POST', body: JSON.stringify({ producao }) });
 export const devolverProducao = (producao: string) => pedir<{ feito: true; producao: string }>('/api/producoes/devolver', { method: 'POST', body: JSON.stringify({ producao }) });
 export const mudarEtiquetaDaArte = (producao: string, etiqueta: string, poe: boolean) => pedir<RespostaDoCardAberto>('/api/producoes/etiqueta', { method: 'POST', body: JSON.stringify({ producao, etiqueta, poe }) });
 /** Pôr (ou tirar) uma etiqueta da edição (#237) na claquete daquela posição da Pauta. */

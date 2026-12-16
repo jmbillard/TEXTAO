@@ -835,7 +835,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     ),
     /* ---------- apagar no card aberto e o card fora do Trello (#297) ---------- */
     mudarApagada: db.prepare('UPDATE producoes SET apagada = ? WHERE id = ?'),
-    apagadasComTrello: db.prepare("SELECT id, apagada FROM producoes WHERE apagada IS NOT NULL AND apagada LIKE '%\"trello\":\"pendente\"%'"),
+    apagadasPendentes: db.prepare("SELECT id, apagada FROM producoes WHERE apagada IS NOT NULL AND apagada LIKE '%\"pendente\"%'"),
     mudarForaDoTrello: db.prepare('UPDATE producoes SET fora_do_trello = ? WHERE id = ?'),
     /* ---------- o aviso do Trello em dia (#322) ---------- */
     // o último evento da família, inteiro: o aviso que só repete o estado dela (o espelho do que o PROMeiro fez) não entra
@@ -2475,13 +2475,14 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     },
     /**
      * Apaga a Produção no card aberto (#297): ela sai de todas as leituras da tela, e a linha fica (com a do Teable).
-     * `trello` diz se o card também sai do Trello (depois do desfazer: fica 'pendente').
+     * `trello` diz se o card também sai do Trello (depois do desfazer: fica 'pendente'). Pela lixeira das Duplicadas,
+     * `teable` ('pendente' ou 'sem-linha') diz que a linha do Teable sai junto, e `fica`, a Produção que recebe o acervo.
      * @returns o apagar guardado, ou null sem a Produção (ou já apagada)
      */
-    apagar(id, { quem, trello = false }) {
+    apagar(id, { quem, trello = false, teable = null, fica = null }) {
       const l = typeof id === 'string' && id ? q.doId.get(id) : null;
       if (!l || l.apagada) return null;
-      const apagada = { em: new Date().toISOString(), por: { email: quem.email, nome: quem.nome }, trello: trello ? 'pendente' : null };
+      const apagada = { em: new Date().toISOString(), por: { email: quem.email, nome: quem.nome }, trello: trello ? 'pendente' : null, ...(teable ? { teable } : {}), ...(fica ? { fica } : {}) };
       q.mudarApagada.run(JSON.stringify(apagada), id);
       return apagada;
     },
@@ -2489,8 +2490,8 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     devolver: (id) => void q.mudarApagada.run(null, id),
     /** Muda o apagar guardado (#297: o Trello feito ou que falhou, com o número do Registro). */
     mudarApagada: (id, apagada) => void q.mudarApagada.run(JSON.stringify(apagada), id),
-    /** As apagadas que esperam sair do Trello (#297): [{ id, apagada }]. */
-    apagadasComTrelloPendente: () => q.apagadasComTrello.all().map((l) => ({ id: l.id, apagada: lerApagada(l.apagada) })).filter((x) => x.apagada?.trello === 'pendente'),
+    /** As apagadas que esperam sair do Trello (#297) ou do Teable (a lixeira das Duplicadas): [{ id, apagada }]. */
+    apagadasPendentes: () => q.apagadasPendentes.all().map((l) => ({ id: l.id, apagada: lerApagada(l.apagada) })).filter((x) => x.apagada?.trello === 'pendente' || x.apagada?.teable === 'pendente'),
     /** Liga ao Roteiro do envio a Produção do card que ainda não tem (#322: o aviso do card novo chega antes de o envio
         terminar). @returns se ligou */
     ligarORoteiroDoCard(cardId) {
