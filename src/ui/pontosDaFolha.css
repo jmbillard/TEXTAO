@@ -37,8 +37,9 @@
 .folha-escrita:not(.modo-folha) .texto-escrita > p:is([data-tipo='edicao'], [data-tipo='trilha']) { top: var(--acerto-da-serifa, 0px); }
 .folha-escrita:not(.modo-folha) .texto-escrita > p[data-tipo='locacao'] { top: var(--acerto-da-locacao, 0px); }
 /* as colunas: cada coluna com um número inteiro de passos; o texto a três passos do começo da coluna */
-/* o vídeo um pouco mais largo que o áudio (11 para 9, #460), cada coluna num múltiplo da entrelinha */
-.folha-escrita:not(.modo-folha) :is(.texto-escrita[data-visao='colunas'], .cabeca-das-colunas) { grid-template-columns: round(down, 55%, var(--entrelinha)) round(down, 45%, var(--entrelinha)); }
+/* o vídeo um pouco mais largo que o áudio (11 para 9, #460), num múltiplo da entrelinha; o áudio fica com o resto (o que
+   o arredondamento tira não sai da largura dele) */
+.folha-escrita:not(.modo-folha) :is(.texto-escrita[data-visao='colunas'], .cabeca-das-colunas) { grid-template-columns: round(down, 55%, var(--entrelinha)) minmax(0, 1fr); }
 .folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > p,
 .folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > p:is([data-tipo]),
 .folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > p[data-tipo='locacao'] {

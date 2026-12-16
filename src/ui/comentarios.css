@@ -166,4 +166,7 @@
   /* (mais específica que a de escrita.css: vale em qualquer ordem dos arquivos) */
   .pagina.pagina-escrita { --largura-da-escrita: 1580px; }
   .pagina-escrita .folha-escrita-corpo { padding-right: calc(var(--coluna-dos-comentarios) + 24px); }
+  /* nas colunas (#460), a folha não guarda a margem: o áudio precisa da largura, e os balões abrem por cima */
+  .pagina-escrita[data-visao='colunas'] .folha-escrita { --coluna-dos-comentarios: 0px; }
+  .pagina-escrita[data-visao='colunas'] .folha-escrita-corpo { padding-right: 0; }
 }

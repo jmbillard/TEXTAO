@@ -200,7 +200,7 @@ export function aplicarComando(editor: Editor, comando: ComandoDaBarra, barra: B
 function enterNoFim(editor: Editor): boolean {
   const { selection } = editor.state;
   if (!selection.empty || selection.$from.parent.type.name !== 'paragraph' || selection.$from.parentOffset < selection.$from.parent.content.size) return false;
-  return editor.chain().splitBlock().updateAttributes('paragraph', { tipo: null, confirmado: null, semPalpiteDeArte: null }).run();
+  return editor.chain().splitBlock().updateAttributes('paragraph', { tipo: null, confirmado: null, semPalpiteDeArte: null, coluna: null }).run();
 }
 
 /* ---------- o palpite e a arte do trecho ---------- */
@@ -230,7 +230,9 @@ function arrumar(state: EditorState): Transaction | null {
     let { tipo } = no.attrs;
     if (no.attrs.confirmado !== true) {
       let palpite = palpiteDoTipo(textoDoNo(no));
-      if (celula?.pos === pos) palpite = palpiteNaColuna(palpite, celula.coluna);
+      // a célula nova e o trecho escrito numa coluna (#460): o palpite fica na coluna dele
+      const coluna = celula?.pos === pos ? celula.coluna : no.attrs.coluna;
+      if (coluna === 'video' || coluna === 'audio') palpite = palpiteNaColuna(palpite, coluna);
       if (palpite !== tipo || no.attrs.confirmado !== false) (tr ??= state.tr).setNodeMarkup(pos, undefined, { ...no.attrs, tipo: palpite, confirmado: false });
       tipo = palpite;
     }

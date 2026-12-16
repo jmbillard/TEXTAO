@@ -128,7 +128,7 @@ export function prepararColagem(html: string): string {
 
 /**
  * O tipo do trecho (#187), guardado no parágrafo, ao lado das marcas: `tipo` (locução, sonora, locação, texto…) e
- * `confirmado` (false: é o palpite, com "?"), o `semPalpiteDeArte` (#464, a recusa do palpite de arte) e a `divisao` (#460, o trecho que abre uma divisão nas colunas). Os quatro começam nulos, e nulo não vai para a sala ao vivo nem para o
+ * `confirmado` (false: é o palpite, com "?"), o `semPalpiteDeArte` (#464, a recusa do palpite de arte) e, das colunas (#460), a `divisao`, o `degrau`, a `coluna` do palpite e o `vinculo`. Todos começam nulos, e nulo não vai para a sala ao vivo nem para o
  * HTML: os roteiros de antes e os que chegam de fora ficam iguais. Quem lê é `tipoDoTrecho`, no modelo.
  */
 export const TipoDoTrecho = Extension.create({
@@ -156,6 +156,40 @@ export const TipoDoTrecho = Extension.create({
           keepOnSplit: false,
           parseHTML: (el: HTMLElement) => (el.hasAttribute('data-divisao') ? true : null),
           renderHTML: (attrs: Record<string, unknown>) => (attrs.divisao ? { 'data-divisao': 'true' } : {}),
+        },
+        // #460: o degrau do trecho na divisão das colunas: quantas alturas do outro lado ele pula antes de começar (ele
+        // fica ao lado do trecho do outro lado que está nessa altura)
+        degrau: {
+          default: null,
+          keepOnSplit: false,
+          parseHTML: (el: HTMLElement) => {
+            const n = parseInt(el.getAttribute('data-degrau') ?? '', 10);
+            return n > 0 ? n : null;
+          },
+          renderHTML: (attrs: Record<string, unknown>) => (typeof attrs.degrau === 'number' && attrs.degrau > 0 ? { 'data-degrau': String(attrs.degrau) } : {}),
+        },
+        // #460: a coluna em que o trecho foi escrito (a célula vazia, o "Mover para"): o palpite do tipo não o tira dela
+        coluna: {
+          default: null,
+          parseHTML: (el: HTMLElement) => {
+            const c = el.getAttribute('data-coluna-do-palpite');
+            return c === 'video' || c === 'audio' ? c : null;
+          },
+          renderHTML: (attrs: Record<string, unknown>) => (attrs.coluna ? { 'data-coluna-do-palpite': String(attrs.coluna) } : {}),
+        },
+        // #460: o vínculo do menu cruzado entre o trecho de onde se pediu (`origemDoVinculo`) e o criado na outra coluna:
+        // os dois levam o mesmo `vinculo`, e a marca do elo fica na origem
+        vinculo: {
+          default: null,
+          keepOnSplit: false,
+          parseHTML: (el: HTMLElement) => el.getAttribute('data-vinculo') || null,
+          renderHTML: (attrs: Record<string, unknown>) => (attrs.vinculo ? { 'data-vinculo': String(attrs.vinculo) } : {}),
+        },
+        origemDoVinculo: {
+          default: null,
+          keepOnSplit: false,
+          parseHTML: (el: HTMLElement) => (el.hasAttribute('data-origem-do-vinculo') ? true : null),
+          renderHTML: (attrs: Record<string, unknown>) => (attrs.origemDoVinculo ? { 'data-origem-do-vinculo': 'true' } : {}),
         },
       },
     },
@@ -251,8 +285,13 @@ interface Faixa {
 
 /** A seleção, quebrada por parágrafo e sem espaços nas pontas. */
 function faixasDaSelecao(editor: Editor): Faixa[] {
-  const { from, to } = editor.state.selection;
   const out: Faixa[] = [];
+  // a seleção presa a uma coluna (#460) tem um pedaço por trecho: cada um é marcado, o que fica entre eles não
+  for (const { $from, $to } of editor.state.selection.ranges) faixasEntre(editor, $from.pos, $to.pos, out);
+  return out;
+}
+
+function faixasEntre(editor: Editor, from: number, to: number, out: Faixa[]) {
   editor.state.doc.nodesBetween(from, to, (node, pos) => {
     if (!node.isTextblock) return true;
     const ini = Math.max(from, pos + 1);
@@ -265,7 +304,6 @@ function faixasDaSelecao(editor: Editor): Faixa[] {
     if (bruto.trim()) out.push({ from: ini + a, to: fim - b, texto: bruto.trim(), antes: total.slice(0, ini + a - pos - 1), total });
     return false;
   });
-  return out;
 }
 
 /** Subtipo que o app sugere para o trecho selecionado. */
