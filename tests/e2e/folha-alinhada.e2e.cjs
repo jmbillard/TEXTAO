@@ -218,7 +218,9 @@ async function principal() {
     confere(vazia.peca, 'a praça da folha é o SeletorDePraca (a classe da peça)');
     await bia.p.waitForSelector('.escrita-mandar:not([disabled])');
     await bia.p.click('.escrita-mandar');
-    await bia.p.waitForFunction(() => [...document.querySelectorAll('.avisos .aviso')].some((a) => /Falta a praça/.test(a.textContent ?? '')), null, { timeout: 8000 });
+    // #460: o resumo do Mandar diz o que falta; a linha da praça leva a ela
+    await bia.p.locator('.resumo-do-mandar [data-linha="praca"]').click();
+    await bia.p.waitForSelector('.resumo-do-mandar', { state: 'detached' });
     await bia.p.waitForTimeout(300);
     const pedindo = await medidasDaPraca(praca(bia.p));
     confere(await bia.p.evaluate(() => document.activeElement?.closest('.folha-escrita-praca') !== null), 'o foco vai para a praça que falta');
@@ -267,6 +269,7 @@ async function principal() {
     await salvou(bia.p);
     await bia.p.waitForSelector('.escrita-mandar:not([data-falta]):not([disabled])');
     await bia.p.click('.escrita-mandar');
+    await bia.p.click('.resumo-do-mandar .resumo-do-mandar-mandar:not([disabled])');
     await esperarFaixa(bia.p, 'em-aprovacao');
     await esperarFaixa(marina.p, 'em-aprovacao');
     await bia.ctx.close();
@@ -294,6 +297,7 @@ async function principal() {
     await salvou(marina.p);
     await marina.p.waitForSelector('.escrita-mandar:not([disabled])');
     await marina.p.click('.escrita-mandar');
+    await marina.p.click('.resumo-do-mandar .resumo-do-mandar-mandar:not([disabled])');
     await esperarFaixa(lia.p, 'em-aprovacao');
     await lia.p.click('.escrita-aprovar');
     await esperarFaixa(lia.p, 'aprovado');

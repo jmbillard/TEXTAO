@@ -5,6 +5,7 @@ import { acharPrograma, categoriaDaAtracao, hojeEmBrasilia, keysDaAtracao, progr
 import type { Editor } from '@tiptap/core';
 import { armazenamento, lerDoServidor, pedir } from '../dados/armazenamento';
 import type { Meta } from '../modelo/tipos';
+import { textoCorrido } from '../modelo/resumoDoMandar';
 import { Icone, type NomeIcone } from './icones';
 import './escrita.css';
 
@@ -36,9 +37,11 @@ export const contextoDoTitulo = (existentes: readonly ClaqueteExistente[]): Cont
 });
 
 /** O "a partir do último" da folha vazia: o último roteiro da mesma atração e do mesmo complemento do título e o usar,
-    que copia o texto (com os tipos), a praça e a duração dele, com a data de hoje no título. */
+    que copia o texto (com os tipos), a praça e a duração dele, com a data de hoje no título. A `origem` (a claquete e o
+    texto como chegou) serve ao Mandar, que avisa quando o texto continua igual. */
 export function useAPartirDoUltimo({ id, titulo, existentes, editor, mudarMeta, avisar }: { id: string; titulo: string; existentes: readonly ClaqueteExistente[]; editor: Editor | null; mudarMeta: (m: Partial<Meta>) => void; avisar: (t: string) => void }) {
   const [usando, setUsando] = useState(false);
+  const [origem, setOrigem] = useState<{ claquete: string; texto: string } | null>(null);
   const ctx = contextoDoTitulo(existentes);
   const ultimo = ultimoDoTitulo(titulo, ctx, id);
   const usar = async () => {
@@ -49,10 +52,11 @@ export function useAPartirDoUltimo({ id, titulo, existentes, editor, mudarMeta, 
     if (lido.estado !== 'ok') return avisar(`Não consegui abrir ${ultimo.claquete}.`);
     const { doc, meta } = lido.roteiro;
     editor.chain().setContent(doc, true).focus('end').run();
+    setOrigem({ claquete: ultimo.claquete, texto: textoCorrido(doc) });
     mudarMeta({ titulo: claqueteDeHoje(ultimo.claquete, ctx.hoje), praca: meta.praca, duracaoAlvoSeg: meta.duracaoAlvoSeg, duracaoModo: meta.duracaoModo, programa: meta.programa, tipoPrograma: meta.tipoPrograma });
     avisar(`O texto de ${ultimo.claquete} veio com a data de hoje. Confira antes de mandar.`);
   };
-  return { claquete: ultimo?.claquete ?? null, usar: () => void usar(), usando };
+  return { claquete: ultimo?.claquete ?? null, usar: () => void usar(), usando, origem };
 }
 
 const ICONE: Record<SugestaoDoTitulo['tipo'], NomeIcone> = { atracao: 'atracao', claquete: 'filme', complemento: 'etiqueta', depois: 'etiqueta', data: 'calendario', 'outro-dia': 'calendario' };

@@ -37,6 +37,8 @@ import { editorDaPauta, programasConhecidos } from '../modelo/vocabularios';
 import { texto as emTexto } from '../modelo/texto';
 import { letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../modelo/letraEVersao';
 import { FolhaNoMenu, ForaDaFolha, usePaginasNaEscrita } from './ForaDaFolha';
+import { LinhaDosPalpitesDaFolha } from './LinhaDosPalpites';
+import { MandarDaFolha, type LinhaDoMandar } from './ResumoDoMandar';
 import './escrita.css';
 
 /* O editor de escrita (#189, spec #186): o Roteiro sendo escrito no PROMeiro, numa folha corrida com o título no topo e
@@ -177,6 +179,9 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   const [pracaTrocada, setPracaTrocada] = useState('');
   // #435, #590: o Mandar barrado deixa o que falta (o título, a praça) pedindo atenção na folha, até ser preenchido
   const [pedidas, setPedidas] = useState<readonly FaltaParaMandar[]>([]);
+  // #460: o resumo do Mandar (o balão, preso ao botão que abriu) e a linha dos palpites, que abre depois de colar
+  const [resumoDoMandar, setResumoDoMandar] = useState<DOMRect | null>(null);
+  const [colou, setColou] = useState(0);
   // os comentários (#192): o pedido do botão Comentar e quantos estão abertos
   const [pedidoDeComentario, setPedidoDeComentario] = useState(0);
   /** comentar o trecho selecionado (#192): o botão Comentar, o Ctrl+Alt+M e o "Comentário sobre o texto" do /comentario */
@@ -246,6 +251,10 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
       editorProps: {
         attributes: { class: 'texto texto-escrita', spellcheck: 'true', lang: 'pt-BR', 'aria-label': 'Texto do roteiro', ...(escreve ? {} : { 'aria-readonly': 'true' }) },
         transformPastedHTML: prepararColagem,
+        handlePaste: () => {
+          setColou((n) => n + 1);
+          return false;
+        },
       },
       onCreate: ({ editor: e }) => setVazia(e.isEmpty),
       // o texto que chega da sala (o preenchimento, o colega digitando) não passa pelo onUpdate: a folha vazia também
@@ -271,6 +280,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
     nucleo.mudarMeta(novos);
     if (arquivo) void guardarOriginal(inicial.id, arquivo, original).catch(() => {});
     const trechos = (comeco.doc.content ?? []).filter((p) => (p.content ?? []).length).length;
+    setColou((n) => n + 1);
     avisar(`${arquivo ? arquivo.name : 'O texto colado'} entrou na folha: ${plural(trechos, 'trecho', 'trechos')}, ${plural(comeco.nArtes, 'arte', 'artes')}.`);
   };
 
@@ -294,16 +304,25 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   // #433: o roteiro só vai para aprovação com o título e com a praça: sem um deles, o mandar diz o motivo e leva ao que falta
   const faltas = faltaParaMandar(meta, siglasDasPracas(pracasRegistradas()));
   const pedeOTitulo = pedidas.includes('titulo') && faltas.includes('titulo');
-  const mandar = () => {
-    const falta = faltaParaMandar(metaDeAgora(), siglasDasPracas(pracasRegistradas()));
-    if (falta.length) {
-      avisar(motivoDaFalta(falta));
-      setPedidas(falta);
-      if (falta[0] === 'titulo') titulo.current?.focus();
+  // #460: o botão abre sempre o resumo ("Pronto para mandar" ou "Falta para mandar"); no celular, no alto da tela
+  const mandar = (origem?: HTMLElement | null) => {
+    if (resumoDoMandar) return;
+    const r = origem?.getBoundingClientRect();
+    setResumoDoMandar(celular || !r?.width ? new DOMRect(window.innerWidth - 12, 58, 0, 0) : r);
+  };
+  const mandarDeVez = () => void aprovacao.agir('mandar').then((ok) => ok && avisar(`${tituloParaMostrar(metaDeAgora())} foi para aprovação.`));
+  /** Cada linha do resumo leva ao lugar dela; o que barra fica pedindo atenção na folha até ser preenchido. */
+  const irAoQueFalta = (linha: LinhaDoMandar) => {
+    if (linha === 'titulo' || linha === 'praca') {
+      setPedidas(faltaParaMandar(metaDeAgora(), siglasDasPracas(pracasRegistradas())));
+      if (linha === 'titulo') titulo.current?.focus();
       else document.querySelector<HTMLButtonElement>('.folha-escrita-praca .escolha-no-balao')?.focus();
-      return;
-    }
-    void aprovacao.agir('mandar').then((ok) => ok && avisar(`${tituloParaMostrar(metaDeAgora())} foi para aprovação.`));
+    } else if (linha === 'tempo') {
+      const cartao = document.querySelector<HTMLElement>('.cartao-do-tempo');
+      cartao?.querySelector<HTMLButtonElement>('[aria-expanded="false"]')?.click();
+      cartao?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    } else if (linha === 'comentarios') document.querySelector<HTMLElement>('.balao-comentario')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    else editor?.commands.focus('start');
   };
   // #433: a praça na folha, a qualquer momento até a aprovação: quem escreve a muda no roteiro (ao vivo, pela sala); o
   // aprovador que não escreve a troca antes de aprovar, e a troca vai com o aprovar. Depois de aprovado, fica travada
@@ -541,7 +560,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         )}
         {/* #425: o Mandar para aprovar, no lugar do Enviar (que volta depois de aprovado); espera o texto salvo */}
         {podeMandar && (
-          <button type="button" className="botao primario escrita-enviar escrita-mandar" disabled={!liberado || marca !== 'salvo' || !!aprovacao.agindo} data-falta={faltas.join(' ') || undefined} title={motivoDaFalta(faltas) || undefined} onClick={mandar}>
+          <button type="button" className="botao primario escrita-enviar escrita-mandar" disabled={!liberado || !!aprovacao.agindo} aria-haspopup="dialog" aria-expanded={!!resumoDoMandar} data-falta={faltas.join(' ') || undefined} title={motivoDaFalta(faltas) || undefined} onClick={(e) => mandar(e.currentTarget)}>
             <Icone nome="subir" tam={14} traco={2} />
             <span className="escrita-enviar-nome">{aprovacao.agindo === 'mandar' ? 'Mandando…' : 'Mandar para aprovar'}</span>
           </button>
@@ -557,6 +576,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
       {/* #425: a faixa da aprovação: o estado e, para quem aprova, o Aprovar e o Reprovar */}
       {comServidor && <FaixaDaAprovacao aprovacao={aprovacao.aprovacao} podeAprovar={aprovacao.podeAprovar} agir={aprovacao.agir} agindo={aprovacao.agindo} erro={aprovacao.erro} comentariosAbertos={abertos} anterior={ehReaprovacao(aprovacao.aprovacao) || (estadoDaAprovacao === 'em-aprovacao' && estadoDoEscrito === 'enviado') ? meta : null} />}
       {(envio || !escreve) && <AvisoDeLeitura envio={envio} autor={autor} />}
+      {editor && escreve && !naFolha && <LinhaDosPalpitesDaFolha editor={editor} pedido={colou} avisar={avisar} />}
       <main className="escrita">
         <article data-visao={visao} className={`folha-escrita${naFolha ? ' modo-folha' : ''}${vazia ? ' vazia' : ''}${escreve ? '' : ' so-leitura'}${liberado ? '' : ' chegando'}`} aria-label={envio ? 'O último envio do roteiro' : 'Roteiro sendo escrito'} aria-busy={!liberado}>
           <CabecaDaFolha
@@ -632,7 +652,24 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
           pronto={liberado}
           programa={() => metaDeAgora().programa}
           comentar={comentarOTexto}
-          enviar={podeEnviar ? { abrir: abrirEnviar, pode: liberado, enviado: estadoDoEscrito === 'enviado' } : podeMandar ? { abrir: mandar, pode: liberado && marca === 'salvo' && !aprovacao.agindo, enviado: false, rotulo: 'Mandar para aprovar', nome: 'Mandar' } : undefined}
+          enviar={podeEnviar ? { abrir: abrirEnviar, pode: liberado, enviado: estadoDoEscrito === 'enviado' } : podeMandar ? { abrir: mandar, pode: liberado && !aprovacao.agindo, enviado: false, rotulo: 'Mandar para aprovar', nome: 'Mandar' } : undefined}
+        />
+      )}
+      {resumoDoMandar && editor && podeMandar && (
+        <MandarDaFolha
+          editor={editor}
+          ancora={resumoDoMandar}
+          celular={celular}
+          meta={{ titulo: meta.titulo, praca: meta.praca, duracaoAlvoSeg: meta.duracaoAlvoSeg }}
+          siglas={siglasDasPracas(pracasRegistradas())}
+          comentariosAbertos={abertos}
+          origem={aPartirDoUltimo.origem}
+          pronto={liberado && marca === 'salvo' && !aprovacao.agindo}
+          mudarDuracao={liberado ? (seg) => nucleo.mudarMeta({ duracaoAlvoSeg: seg }) : undefined}
+          avisar={avisar}
+          ir={irAoQueFalta}
+          mandar={mandarDeVez}
+          fechar={() => setResumoDoMandar(null)}
         />
       )}
       {enviando && enviar && (

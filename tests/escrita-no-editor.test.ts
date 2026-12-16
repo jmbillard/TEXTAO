@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { Editor } from '@tiptap/core';
 import { TextSelection } from '@tiptap/pm/state';
 import { extensoesDoRoteiro } from '../src/editor/extensoes';
-import { abrirBarraNoCursor, aplicarComando, arteNoSelecionadoOuNoTrecho, barraNoCursor, confirmarOuTrocar, darTipoNaSelecao, darTipoNoCursor, Escrita, tipoDoNo, trechosDaSelecao } from '../src/editor/escrita';
+import { abrirBarraNoCursor, aplicarComando, arteNoSelecionadoOuNoTrecho, barraNoCursor, confirmarOsPalpites, confirmarOuTrocar, darTipoNaSelecao, darTipoNoCursor, Escrita, tipoDoNo, trechosDaSelecao, trechosEmPalpiteNoDoc } from '../src/editor/escrita';
 import { artesDoTexto, COMANDOS_DA_BARRA } from '../src/modelo/trecho';
 import type { NoJSON } from '../src/modelo/tipos';
 
@@ -206,5 +206,29 @@ describe('o tipo pelo menu da folha (#460)', () => {
     expect(artesDoTexto(e.getJSON() as NoJSON)).toHaveLength(1);
     darTipoNaSelecao(e, 'locucao');
     expect(artesDoTexto(e.getJSON() as NoJSON)).toHaveLength(0);
+  });
+});
+
+describe('o "Confirmar todos" dos palpites (#460, D2a)', () => {
+  const comTrechos = (...linhas: string[]) => {
+    const editor = new Editor({ extensions: [...extensoesDoRoteiro(), Escrita], content: { type: 'doc', content: linhas.map((t) => ({ type: 'paragraph', content: t ? [{ type: 'text', text: t }] : [] })) } });
+    criados.push(editor);
+    return editor;
+  };
+
+  it('confirma cada trecho em palpite com o tipo que ele mostra, numa transação só (um passo do desfazer)', () => {
+    const e = comTrechos('00:02 Cenas de aeroporto', 'QUANDO A GENTE PISA EM UM AEROPORTO.', 'Imagens soltas', '03:00 Valdecy: Nosso banco de dados.');
+    // a primeira transação põe o palpite guardado nos trechos
+    e.commands.insertContentAt(e.state.doc.content.size - 1, ' ');
+    expect(tipos(e)).toEqual(['edicao?', 'locucao?', 'texto?', 'sonora?']);
+    expect(trechosEmPalpiteNoDoc(e.state.doc)).toHaveLength(3);
+    let transacoes = 0;
+    e.on('transaction', ({ transaction }) => void (transaction.docChanged && transacoes++));
+    expect(confirmarOsPalpites(e)).toBe(3);
+    expect(transacoes).toBe(1);
+    expect(tipos(e)).toEqual(['edicao', 'locucao', 'texto?', 'sonora']);
+    expect(trechosEmPalpiteNoDoc(e.state.doc)).toEqual([]);
+    // sem palpite, não faz nada
+    expect(confirmarOsPalpites(comTrechos('Imagens soltas'))).toBe(0);
   });
 });

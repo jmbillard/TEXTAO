@@ -278,9 +278,15 @@ async function aMarinaEscreve(navegador, s, como, { aparelho, tema, sufixo, vide
   // cursor: o toque no texto desfaz a seleção (#460)
   await p.tap('.texto-escrita > p:last-child');
   await p.waitForSelector('.polegar-enviar[aria-label="Mandar para aprovar"]');
-  // #433: o título e a praça são obrigatórios para mandar: sem eles, o botão do polegar diz o motivo e não manda
+  // #433: o título e a praça são obrigatórios para mandar: sem eles, o botão do polegar abre o resumo "Falta para mandar"
+  // (#460), com o mandar apagado
   await p.tap('.polegar-enviar');
-  await p.waitForFunction(() => [...document.querySelectorAll('.avisos .aviso')].some((a) => /Faltam o título e a praça/.test(a.textContent ?? '')));
+  await p.waitForSelector('.resumo-do-mandar');
+  assert.match(await p.locator('.resumo-do-mandar .cfg-escolher-titulo').innerText(), /Falta para mandar\s*2 coisas/);
+  assert.ok(await p.locator('.resumo-do-mandar-mandar').isDisabled(), 'sem o título e a praça, o mandar fica apagado');
+  await semRolagemDeLado(p, `o resumo do Mandar (${sufixo})`);
+  await p.tap('.resumo-do-mandar-pe .botao-texto');
+  await p.waitForSelector('.resumo-do-mandar', { state: 'detached' });
   assert.equal(await p.locator('.escrita-aprovacao').count(), 0, 'sem o título e a praça, não foi para aprovação');
   await p.fill('.folha-escrita-titulo', 'Programa Fictício · sábado');
   // a praça na folha, pelo dedo (o seletor da claquete)

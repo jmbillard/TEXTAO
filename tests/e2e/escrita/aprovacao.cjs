@@ -9,7 +9,8 @@
 // estado dos Roteiros. Claro e escuro, computador e celular, sem "unha" e sem ✓ verde.
 //
 // #433: a praça é escolhida na folha (o seletor da claquete, o `SeletorDePraca`) e, com o título, é obrigatória para
-// mandar: sem um deles, o "Mandar para aprovar" diz o motivo e não manda. A Lia (que aprova) vê a praça e a troca antes
+// mandar: sem um deles, o "Mandar para aprovar" abre o resumo "Falta para mandar" (#460), com o mandar apagado e a
+// linha que leva ao que falta. A Lia (que aprova) vê a praça e a troca antes
 // de aprovar; a Produção nasce na Entrada dessa praça, e a praça fica travada. O texto mudado depois de aprovado volta
 // para aprovação, e o Aprovar pergunta "já foi liberada para exibição?" (a `PerguntaDaLiberacao`): não, é a V2; sim, a
 // letra B.
@@ -54,7 +55,12 @@ const salvou = (p) => p.waitForSelector('.escrita-salvo[data-salvamento="salvo"]
 const faixa = (p) => p.locator('.escrita-aprovacao');
 /** #433: a praça na folha (o `SeletorDePraca`) e o último aviso da tela. */
 const praca = (p) => p.locator('.folha-escrita-praca');
-const avisoDaTela = async (p, padrao) => p.waitForFunction((fonte) => [...document.querySelectorAll('.avisos .aviso')].some((a) => new RegExp(fonte).test(a.textContent ?? '')), padrao.source, { timeout: 8000 });
+/** #460: o botão abre sempre o resumo; o "Mandar para aprovar" do pé manda. */
+async function mandarPeloResumo(p) {
+  await p.click('.escrita-mandar');
+  await p.click('.resumo-do-mandar .resumo-do-mandar-mandar:not([disabled])');
+  await p.waitForSelector('.resumo-do-mandar', { state: 'detached' });
+}
 async function esperarFaixa(p, estado) {
   await p.waitForSelector(`.escrita-aprovacao[data-aprovacao="${estado}"]`, { timeout: 10000 });
 }
@@ -114,19 +120,28 @@ async function principal() {
     await capturar(marina.p, '01-sendo-escrito-computador-claro');
     console.log('ok: as duas redatoras na página, com o Mandar para aprovar no lugar do Enviar');
 
-    // #433: sem a praça, o Mandar para aprovar fica barrado e diz o motivo; nada vai para aprovação
+    // #433: sem a praça, o Mandar para aprovar fica barrado; #460: o botão abre o resumo "Falta para mandar", com o
+    // mandar apagado, e a linha da praça leva a ela. Nada vai para aprovação
     assert.equal(await valorDoBalao(praca(bia.p)), 'praça?', 'a folha nasce sem a praça');
     await bia.p.waitForSelector('.escrita-mandar:not([disabled])');
     assert.equal(await bia.p.locator('.escrita-mandar').getAttribute('data-falta'), 'praca');
     assert.match(await bia.p.locator('.escrita-mandar').getAttribute('data-dica'), /Falta a praça/);
     await bia.p.click('.escrita-mandar');
-    await avisoDaTela(bia.p, /Falta a praça: escolha a praça do roteiro antes de mandar para aprovar\./);
-    assert.equal(await faixa(bia.p).count(), 0, 'sem a praça, não foi para aprovação');
-    assert.ok(await bia.p.evaluate(() => document.activeElement?.closest('.folha-escrita-praca') !== null), 'o foco vai para a praça que falta');
+    const resumo = bia.p.locator('.resumo-do-mandar');
+    await resumo.waitFor();
+    assert.match(await resumo.locator('.cfg-escolher-titulo').innerText(), /Falta para mandar\s*1 coisa/);
+    assert.deepEqual(await resumo.locator('.resumo-do-mandar-linha').evaluateAll((ls) => ls.map((l) => l.dataset.linha)), ['praca']);
+    assert.ok(await resumo.locator('.resumo-do-mandar-mandar').isDisabled(), 'sem a praça, o mandar do resumo fica apagado');
+    await semUnha(bia.p, 'o resumo do Mandar');
+    await semCheckVerde(bia.p, 'o resumo do Mandar');
     await capturar(bia.p, '01b-barrado-sem-praca-computador-claro');
     await bia.p.emulateMedia({ colorScheme: 'dark' });
     await capturar(bia.p, '01b-barrado-sem-praca-computador-escuro');
     await bia.p.emulateMedia({ colorScheme: 'light' });
+    await resumo.locator('[data-linha="praca"]').click();
+    await resumo.waitFor({ state: 'detached' });
+    assert.equal(await faixa(bia.p).count(), 0, 'sem a praça, não foi para aprovação');
+    await bia.p.waitForFunction(() => document.activeElement?.closest('.folha-escrita-praca') !== null, null, { timeout: 3000 });
     // o servidor também recusa, com o motivo
     const recusa = await como(BIA)(`/roteiros-escritos/${ID}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao: 'mandar' }) });
     assert.equal(recusa.status, 409);
@@ -142,9 +157,12 @@ async function principal() {
     await bia.p.waitForFunction(() => /Falta o título/.test(document.querySelector('.escrita-mandar')?.getAttribute('data-dica') ?? ''));
     await salvou(bia.p);
     await bia.p.click('.escrita-mandar');
-    await avisoDaTela(bia.p, /Falta o título: dê um título ao roteiro antes de mandar para aprovar\./);
+    await resumo.waitFor();
+    assert.match(await resumo.innerText(), /Falta a claquete: escreva no título/);
+    await resumo.locator('[data-linha="titulo"]').click();
+    await resumo.waitFor({ state: 'detached' });
     assert.equal(await faixa(bia.p).count(), 0, 'sem o título, não foi para aprovação');
-    assert.ok(await bia.p.evaluate(() => document.activeElement?.matches('.folha-escrita-titulo')), 'o foco vai para o título que falta');
+    await bia.p.waitForFunction(() => document.activeElement?.matches('.folha-escrita-titulo'), null, { timeout: 3000 });
     await capturar(bia.p, '01c-barrado-sem-titulo-computador-claro');
     await marina.p.fill('.folha-escrita-titulo', 'Brasa na Panela · sábado');
     // o título de volta chega ao servidor (a sala grava) antes de mandar: as listas leem o gravado
@@ -157,7 +175,7 @@ async function principal() {
     // 2. a Bia (outra redatora, não a autora) manda; as duas veem "Em aprovação" na hora
     await salvou(bia.p);
     await bia.p.waitForSelector('.escrita-mandar:not([disabled])');
-    await bia.p.click('.escrita-mandar');
+    await mandarPeloResumo(bia.p);
     await esperarFaixa(bia.p, 'em-aprovacao');
     await esperarFaixa(marina.p, 'em-aprovacao');
     assert.match(await faixa(marina.p).innerText(), /Em aprovação[\s\S]*Bia[\s\S]*mandou[\s\S]*primeira ida/);
@@ -227,7 +245,7 @@ async function principal() {
     await marina.p.keyboard.type('SÁBADO, 22H.', { delay: 10 });
     await salvou(marina.p);
     await marina.p.waitForSelector('.escrita-mandar:not([disabled])');
-    await marina.p.click('.escrita-mandar');
+    await mandarPeloResumo(marina.p);
     await esperarFaixa(marina.p, 'em-aprovacao');
     assert.match(await faixa(marina.p).innerText(), /voltou corrigido/);
     console.log('ok: corrigido, volta para aprovação');
@@ -357,11 +375,18 @@ async function principal() {
     await celM.p.locator('.texto-escrita').click({ position: { x: 12, y: 12 } });
     await celM.p.keyboard.type('SEXTA, O PROGRAMA VOLTA.', { delay: 8 });
     await salvou(celM.p);
-    // #433: no celular, a praça na folha e o mandar barrado sem ela (o botão do polegar diz o motivo)
+    // #433: no celular, a praça na folha e o mandar barrado sem ela (#460: o botão do polegar abre o resumo no alto)
     await semRolagemDeLado(celM.p, 'a folha sem a praça no celular');
     await celM.p.tap('.polegar-enviar');
-    await avisoDaTela(celM.p, /Falta a praça/);
+    const resumoNoCelular = celM.p.locator('.resumo-do-mandar');
+    await resumoNoCelular.waitFor();
+    assert.match(await resumoNoCelular.innerText(), /Falta a praça/);
+    const caixaDoResumo = await resumoNoCelular.boundingBox();
+    assert.ok(caixaDoResumo.x >= 11 && caixaDoResumo.x + caixaDoResumo.width <= 390 - 11, `o resumo cabe na largura do celular (${JSON.stringify(caixaDoResumo)})`);
+    await semRolagemDeLado(celM.p, 'o resumo do Mandar no celular');
     await capturar(celM.p, '11b-barrado-sem-praca-celular-escuro');
+    await resumoNoCelular.locator('.resumo-do-mandar-pe .botao-texto').tap();
+    await resumoNoCelular.waitFor({ state: 'detached' });
     await praca(celM.p).locator('.escolha-no-balao').tap();
     await celM.p.locator('.escolha-no-balao-lista').waitFor();
     await capturar(celM.p, '11c-escolher-a-praca-celular-escuro');
