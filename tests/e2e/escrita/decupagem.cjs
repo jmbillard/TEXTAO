@@ -422,6 +422,9 @@ async function naTelaDoRoteiro(navegador, url, largura, altura, tema) {
   await pg.waitForTimeout(600);
   await listaCerta(pg, '.decupagem-ao-lado', sufixo);
   assert.equal(await pg.locator('section.decupagem, table.decupagem').count(), 0, `${sufixo}: sem a tabela das sonoras`);
+  // #592: o "00:" do TC de saída ("BL 01 - 00:08:23:18 - 00:08:29:20") nunca é o negrito de quem fala
+  const quem = await pg.locator('article.folha .quem').allInnerTexts();
+  assert.ok(quem.length && !quem.some((q) => /^\s*\d/.test(q)), `${sufixo}: quem fala é nome, nunca o TC (${quem.join(' | ')})`);
   const f = await pg.locator('article.folha').boundingBox();
   const c = await pg.locator('.decupagem-coluna').boundingBox();
   assert.ok(c.x >= f.x + f.width && c.x + c.width <= largura, `${sufixo}: a lista à direita da folha, dentro da tela`);
