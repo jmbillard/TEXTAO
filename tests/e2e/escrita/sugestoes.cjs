@@ -21,7 +21,7 @@ const { join } = require('node:path');
 const { escolherNoBalao, semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
 const { esquemasDaRodada } = require('../variantes.cjs');
 
-const { LIA, MARINA, subirEscrita } = require('./comum.cjs');
+const { LIA, MARINA, mostrarOsCartoes, subirEscrita } = require('./comum.cjs');
 let chromium, devices;
 try {
   ({ chromium, devices } = require('playwright'));
@@ -113,6 +113,7 @@ async function aMarinaEscreveEEnvia(navegador, url) {
   const aprovou = await pedirAprovacao(id, LIA, 'aprovar');
   assert.equal(aprovou.status, 200, 'aprovou');
   assert.ok((await aprovou.json()).fila, 'aprovado, o roteiro foi para a fila');
+  await mostrarOsCartoes(p);
   await p.waitForSelector('.andamento-da-arte');
   // de volta à lista de "Roteiros"
   await p.click('.escrita-voltar');
@@ -178,11 +179,19 @@ async function principal() {
     await m.p.waitForSelector('.texto-escrita .sugestao-trecho >> nth=0', { timeout: 20000 });
     assert.equal(await riscado(m.p), 'CHURASQUEIROS');
     assert.equal(await m.p.locator('.texto-escrita .sugestao-inserido').innerText(), 'CHURRASQUEIROS');
+    // a 1500 px, a Decupagem fica ao lado da folha e os balões não têm a margem: o toque no trecho abre o balão por cima
+    // (o trecho está numa arte: o toque na sugestão abre o balão dela, não o da arte)
+    const abrirOBalao = async () => {
+      await m.p.locator('.texto-escrita .sugestao-inserido').first().click();
+      await m.p.waitForSelector('.balao-sugestao.ativo');
+      assert.equal(await m.p.locator('.popover[aria-label="Editar marcação"]').count(), 0, 'sem o balão da arte por cima');
+    };
     const balao = m.p.locator('.balao-sugestao');
-    await balao.waitFor();
+    await abrirOBalao();
     assert.match(await balao.innerText(), /Davi Rocha[\s\S]*agora|Davi Rocha[\s\S]*min/i, 'o balão traz quem sugeriu e a hora');
     assert.match(await balao.locator('.sugestao-troca').innerText(), /CHURASQUEIROS\s*→\s*CHURRASQUEIROS/);
-    assert.equal(await balao.locator('.bolinha-aviso').count(), 1, 'a bolinha de aviso no balão');
+    // a bolinha de aviso mora no balão na margem; com a Decupagem ao lado, o balão só abre pelo toque (o aviso fica na
+    // lista e no topo)
     await semUnha(m.p, 'a folha com a sugestão', '.folha-escrita *, .comentarios-da-folha *, .corpo *, .cadeado-do-texto');
     await semCheckVerde(m.p, 'a folha com a sugestão');
     await capturar(m.p, '03-sugestao-na-folha-claro');
@@ -198,6 +207,7 @@ async function principal() {
     const arteAntes = await textoDaArte();
     assert.match(arteAntes, /CHURASQUEIROS$/);
     // aceitar: o texto muda (com a arte); o desfazer volta; aceitar de novo fica
+    await abrirOBalao();
     await balao.locator('.sugestao-aceitar').click();
     await m.p.waitForFunction(() => !document.querySelector('.texto-escrita .sugestao-trecho'));
     assert.match(await textoSemSugerido(m.p, '.texto-escrita'), /AGORA: NESTE SÁBADO, OITO CHURRASQUEIROS NA BRASA\./);
@@ -208,10 +218,11 @@ async function principal() {
     await m.p.click('.desfazer .desfazer-botao');
     await m.p.waitForSelector('.texto-escrita .sugestao-trecho >> nth=0');
     assert.match(await textoSemSugerido(m.p, '.texto-escrita'), /OITO CHURASQUEIROS NA BRASA/, 'o desfazer volta o texto');
+    await abrirOBalao();
     await m.p.locator('.balao-sugestao .sugestao-aceitar').click();
     await m.p.waitForFunction(() => !document.querySelector('.texto-escrita .sugestao-trecho'));
     await salvou(m.p);
-    console.log('✔ a redatora vê a sugestão (riscado, inserido, quem e quando, a bolinha), presa ao trecho; aceita, desfaz e aceita');
+    console.log('✔ a redatora vê a sugestão (riscado, inserido, quem e quando), presa ao trecho; aceita, desfaz e aceita');
 
     // a segunda sugestão chega ao vivo, com a folha aberta
     await corrigir(davi.p, 1, 'AMANHÃ, 2'.length, 1, '3');
@@ -234,6 +245,7 @@ async function principal() {
       await c.ctx.close();
     }
 
+    await abrirOBalao();
     await capturar(m.p, '05-sugestao-ao-vivo-claro');
     await m.p.locator('.balao-sugestao .sugestao-recusar').click();
     await m.p.waitForSelector('.texto-escrita .sugestao-inserido', { state: 'detached' });

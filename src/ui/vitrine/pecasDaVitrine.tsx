@@ -12,7 +12,8 @@ import { ArtesQueRecolhem, CabecaQueRecolhe, CartaoQueRecolhe, Dobra, MaisQueAbr
 import { ReguaDoTempo, TempoEmNumero } from '../ReguaDoTempo';
 import { LinhaDosPalpites } from '../LinhaDosPalpites';
 import { MaterialDoRoteiro, PontoDeMontagem } from '../MaterialDoRoteiro';
-import { DecupagemDaEdicao } from '../DecupagemDoRoteiro';
+import { BlocosDaDecupagem, BotaoDosCartoes, DecupagemDaEdicao, DivisorDaDecupagem, type DecupagemLida } from '../DecupagemDoRoteiro';
+import { decupagemDoTexto, trechosComTexto, type TrechoDaFolha } from '../../modelo/decupagem';
 import { arquivosDoRoteiro, decupagemDaEdicao } from '../../modelo/materialDoRoteiro';
 import { ResumoDoMandar, type OQueVai } from '../ResumoDoMandar';
 import { resumoDoMandar } from '../../modelo/resumoDoMandar';
@@ -285,6 +286,48 @@ function MaterialDeExemplo({ montagem: inicial }: { montagem: string }) {
   const [montagem, setMontagem] = useState(inicial);
   const [recolhida, setRecolhida] = useState(false);
   return <MaterialDoRoteiro arquivos={arquivosDoRoteiro(ROTEIRO_DO_MATERIAL)} edicao={{ montagem, guardarMontagem: setMontagem }} recolhida={recolhida} alternar={() => setRecolhida((r) => !r)} ir={() => {}} avisar={() => {}} />;
+}
+/** Os TCs de um roteiro fictício, lidos pela regra de verdade (sem editor: o clique não leva a lugar nenhum). */
+const TRECHOS_DOS_TCS: TrechoDaFolha[] = (
+  [
+    ['edicao', '00:02 Cenas do porto de madrugada'],
+    ['locucao', 'QUANDO O NAVIO ATRACA, A FISCALIZAÇÃO JÁ ESTÁ DE OLHO.'],
+    ['sonora', '03:00 Clara Dias: Nosso banco de dados tem mais de mil registros.'],
+    ['edicao', '13:13 Zoom no colete da fiscalização'],
+    ['sonora', '01:50 Beto on: Nós vamos acompanhar agora uma operação no porto.'],
+    ['edicao', 'de novo, 13:13 Zoom no colete'],
+    ['locucao', 'NO DOMINGO, NO PROGRAMA.'],
+  ] as const
+).map(([tipo, texto], i) => ({ tipo, texto, onde: i }));
+const TCS_DE_EXEMPLO: DecupagemLida = { de: null, tcs: decupagemDoTexto(TRECHOS_DOS_TCS), trechos: trechosComTexto(TRECHOS_DOS_TCS) };
+const SEM_TC: DecupagemLida = { de: null, tcs: [], trechos: 0 };
+function DecupagemAoLadoDeExemplo({ lida }: { lida: DecupagemLida }) {
+  const [recolhida, setRecolhida] = useState(false);
+  return (
+    <div style={{ height: 420, display: 'flex', flexDirection: 'column' }}>
+      <BlocosDaDecupagem editor={null} versao={lida} tcs={{ lida, recolhida, alternar: () => setRecolhida((r) => !r), porAqui: false }} />
+    </div>
+  );
+}
+/** O divisor entre uma folha e uma lista de mentira, na grade de duas colunas (arrasta de verdade; a posição fica no
+    navegador, como no editor). Em 80%: os mínimos das duas colunas (440 e 300 px) não cabem na largura da peça. */
+function DivisorNaVitrine() {
+  const [abertos, setAbertos] = useState(false);
+  return (
+    <div style={{ zoom: 0.8, display: 'grid', gridTemplateColumns: 'var(--colunas-da-decupagem, minmax(440px, 1fr) minmax(300px, 1fr))', gap: 24 }}>
+      <article className="cartao" style={{ minHeight: 220, padding: 24 }}>
+        <p style={{ margin: 0 }}>A folha</p>
+      </article>
+      <aside className={`coluna-da-decupagem${abertos ? ' com-cartoes' : ''}`} style={{ position: 'relative', height: 220 }}>
+        <BotaoDosCartoes abertos={abertos} alternar={() => setAbertos((a) => !a)} />
+        <DivisorDaDecupagem />
+        <section className="cartao" style={{ padding: 16 }}>Um cartão da lateral</section>
+        <section className="cartao decupagem-ao-lado" style={{ padding: 16 }}>
+          A Decupagem
+        </section>
+      </aside>
+    </div>
+  );
 }
 function DecupagemDeExemplo() {
   const [recolhida, setRecolhida] = useState(false);
@@ -1545,7 +1588,17 @@ export const VITRINE: Record<string, NaVitrine> = {
   SubpastasEditaveis: { grupo: 'card', sem: SERVIDOR('as subpastas da atração no cadastro') },
   BasesDaEdicao: { grupo: 'card', sem: SERVIDOR('as bases da edição da praça') },
   SeletorDoOriginal: { grupo: 'card', sem: 'Precisa do arquivo original do roteiro (o .docx ou o .pdf).' },
-  BlocosDaDecupagem: { grupo: 'card', sem: 'Precisa do texto de um roteiro de verdade, decupado.' },
+  BlocosDaDecupagem: {
+    grupo: 'card',
+    variacoes: [
+      v('ao lado da folha: os TCs do texto (tcs)', () => <DecupagemAoLadoDeExemplo lida={TCS_DE_EXEMPLO} />, { largo: true }),
+      v('sem TC no texto', () => <DecupagemAoLadoDeExemplo lida={SEM_TC} />, { largo: true }),
+    ],
+  },
+  DivisorDaDecupagem: {
+    grupo: 'comportamento',
+    variacoes: [v('entre a folha e a lista, com o botão dos cartões', () => <DivisorNaVitrine />, { largo: true })],
+  },
   TituloDoCard: { grupo: 'card', sem: SERVIDOR('o apelido da claquete (e grava o novo)') },
   SeloDaVersao: {
     grupo: 'card',

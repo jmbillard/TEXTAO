@@ -22,7 +22,7 @@ const { mkdirSync, readdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
 
-const { LIA, MARINA, subirEscrita } = require('./comum.cjs');
+const { LIA, MARINA, mostrarOsCartoes, subirEscrita } = require('./comum.cjs');
 let chromium, devices;
 try {
   ({ chromium, devices } = require('playwright'));
@@ -143,6 +143,7 @@ async function aMarinaEscreve(navegador, url) {
   await p.waitForSelector('.ficha-do-texto-arquivo.ficha-em-edicao');
   assert.equal(await fonte(), fonteAntes, 'o clique não troca a fonte da ficha');
   assert.equal(await p.locator('.balao-da-ficha').count(), 0, 'o clique no arquivo edita no lugar, sem o balão');
+  await mostrarOsCartoes(p);
   await p.locator('.material-do-roteiro .prod-grupo-chev').click();
   await p.locator('.material-do-roteiro .material-item button[aria-label^="Copiar"], .material-do-roteiro .material-item button[title^="Copiar"]').first().click();
   await p.waitForFunction((c) => navigator.clipboard.readText().then((t) => t === c), CAMINHO, { timeout: 3000 });
@@ -190,6 +191,8 @@ async function aMarinaEscreve(navegador, url) {
   assert.equal(await p.locator('.artes-da-escrita .vaga-y:not(.saindo) .b').allInnerTexts().then((ns) => ns.join(',')), '1,2,3', 'numeradas');
 
   // o tipo da arte, opcional: o clique na lista abre o balão da arte, o mesmo da revisão
+  // (a 1440 px, a Decupagem fica ao lado e as artes, atrás do botão "Claquete e cartões")
+  await mostrarOsCartoes(p);
   await p.locator('.artes-da-escrita .arte-linha').nth(1).click();
   await p.waitForSelector('.popover[aria-label="Editar marcação"]');
   await capturar(p, '04-artes-claro');
@@ -248,8 +251,10 @@ async function aMarinaEscreve(navegador, url) {
  */
 async function aLateralParada(navegador, url, id) {
   const { ctx, p, erros } = await entrar(navegador, url, `#/roteiros/${id}`, MARINA, { viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
+  // a 1440 px, a claquete e os cartões ficam atrás do botão, em cima da Decupagem
+  await mostrarOsCartoes(p);
   await p.waitForSelector('.escrita-lado .claquete-da-escrita');
-  const lado = await p.locator('.escrita-lado > *').evaluateAll((es) => es.map((e) => e.className));
+  const lado = await p.locator('.escrita-lado > :not(.decupagem-cartoes, .divisor-da-decupagem)').evaluateAll((es) => es.map((e) => e.className));
   assert.match(lado[0], /claquete-da-escrita/, 'a claquete no topo da lateral');
   assert.match(lado[1], /cartao-do-tempo/, 'o Tempo logo depois');
   assert.match(lado[2], /material-do-roteiro/, '#460: os Arquivos depois do Tempo');
@@ -305,6 +310,7 @@ async function aLateralParada(navegador, url, id) {
 
   // aberta, a claquete fica aberta ao recarregar (lembrada no navegador)
   await p.reload();
+  await mostrarOsCartoes(p);
   await p.waitForSelector('.claquete-da-escrita');
   assert.equal(await p.locator('.claquete-da-escrita').getAttribute('data-recolhida'), null, 'a escolha lembrada');
   assert.match(await p.locator('.rodape-da-escrita .tempo-em-numero').innerText(), /de 37''/, 'a duração guardada');
