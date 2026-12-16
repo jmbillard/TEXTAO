@@ -436,10 +436,79 @@ async function aLinhaDoTempo(navegador, url, db) {
   if (!ANTES) console.log('ok: a linha do tempo do card aberto (#295, #403): recolhida de início com só a última ação; aberta, a conta, a faixa de quem mexeu, os grupos por etapa e por data (lembrado), o filtro por pessoa e a dobra da automação; designer e editor, computador e celular, claro e escuro');
 }
 
+/**
+ * O título quebra igual com e sem o grifo: a mesma claquete, com e sem prioridade, ocupa as mesmas linhas no card aberto e
+ * no card leve do quadro. No celular com o movimento reduzido, a medida da cabeça do card aberto (que passa pela
+ * encolhida, com o título em 16 px) deixava o grifo preso numa transição que pedia outra medida, sem parar: o texto
+ * grifado ficava em 16 px e cabia numa linha, o sem grifo quebrava em duas. No quadro, a folga do pincel só valia com o
+ * grifo e tirava 4 px da largura da claquete.
+ */
+async function oTituloComESemGrifo(navegador, url, db) {
+  // no celular, duas linhas na letra do título (19 px) e uma só na da cabeça encolhida (16 px)
+  const CLAQUETE = 'Novela Sinfonia Capítulo Um 18/12';
+  const antes = db.prepare("SELECT id, claquete, prioridade, prioridade_a_mao FROM producoes WHERE claquete LIKE 'Novela Sinfonia%'").get();
+  /** Abre as Produções, mede a claquete no card leve e, no card aberto, o título e a letra do texto dele. */
+  const medir = async (contexto, alta) => {
+    db.prepare('UPDATE producoes SET claquete = ?, prioridade = ?, prioridade_a_mao = NULL WHERE id = ?').run(CLAQUETE, alta ? 'ALTA' : '', antes.id);
+    const { ctx, p, erros } = await abrir(navegador, url, contexto);
+    await abrirAsPracas(p, ['G5', 'SP']);
+    const claquete = cardDe(p, CLAQUETE).locator('.prod-claquete');
+    await claquete.waitFor();
+    // a largura que sobra para o texto da claquete no card leve (sem a folga do pincel)
+    const noQuadro = await claquete.evaluate((e) => {
+      const s = getComputedStyle(e);
+      return Math.round(e.getBoundingClientRect().width - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight));
+    });
+    await claquete.click();
+    const titulo = p.getByRole('dialog').locator('.cu-cab-id .cu-titulo');
+    await titulo.waitFor();
+    await assentou(p);
+    await p.waitForTimeout(600);
+    const noCard = await titulo.evaluate((e) => {
+      const texto = e.querySelector('.marca-texto') ?? e.querySelector('.grifo-prioridade');
+      return { altura: Math.round(e.getBoundingClientRect().height), letra: getComputedStyle(e).fontSize, letraDoTexto: getComputedStyle(texto).fontSize, grifo: !!e.querySelector('.marca-texto') };
+    });
+    assert.deepEqual(erros, [], 'o título com e sem grifo: erros na página');
+    return { ctx, p, noQuadro, noCard };
+  };
+  const CENARIOS = [
+    ['celular-reduzido', { viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }, 3],
+    ['celular', { viewport: { width: 390, height: 844 } }, 1],
+    ['computador-reduzido', { viewport: { width: COMPUTADOR, height: 1000 }, reducedMotion: 'reduce' }, 1],
+  ];
+  try {
+    for (const tema of esquemasDaRodada())
+      for (const [nome, contexto, vezes] of CENARIOS)
+        // o laço do movimento reduzido dependia do tempo: algumas aberturas seguidas pegam quase sempre
+        for (let vez = 0; vez < vezes; vez++) {
+          const medidas = {};
+          for (const alta of [false, true]) {
+            const { ctx, p, noQuadro, noCard } = await medir({ ...contexto, colorScheme: tema, deviceScaleFactor: CAPTURAS ? 2 : 1 }, alta);
+            if (CAPTURAS && vez === 0) {
+              mkdirSync(CAPTURAS, { recursive: true });
+              await p.getByRole('dialog').locator('.cu-cabeca').screenshot({ path: join(CAPTURAS, `titulo-${alta ? 'com' : 'sem'}-grifo-${nome}-${tema}.png`) });
+            }
+            medidas[alta ? 'com' : 'sem'] = { noQuadro, ...noCard };
+            await ctx.close();
+          }
+          const { sem, com } = medidas;
+          const onde = `${nome} (${tema}, ${vez + 1}ª)`;
+          assert.ok(com.grifo && !sem.grifo, `${onde}: só o com prioridade tem o grifo`);
+          assert.equal(com.altura, sem.altura, `${onde}: o título do card aberto na mesma altura com e sem grifo (${JSON.stringify(medidas)})`);
+          assert.equal(com.letraDoTexto, com.letra, `${onde}: o texto grifado na letra do título`);
+          assert.equal(com.noQuadro, sem.noQuadro, `${onde}: a claquete do card leve com a mesma largura com e sem grifo`);
+        }
+  } finally {
+    db.prepare('UPDATE producoes SET claquete = ?, prioridade = ?, prioridade_a_mao = ? WHERE id = ?').run(antes.claquete, antes.prioridade, antes.prioridade_a_mao, antes.id);
+  }
+  console.log('ok: o título quebra igual com e sem o grifo (o card aberto no celular, também com o movimento reduzido, e o card leve do quadro)');
+}
+
 /** Os passos desta parte, na ordem da bateria (o nome é o do DESDE=). */
 const passos = [
   ['aPrioridadeAMao', (c) => aPrioridadeAMao(c.navegador, c.url, c.db, c.naPrioridade)],
   ['aLinhaDoTempo', (c) => aLinhaDoTempo(c.navegador, c.url, c.db)],
+  ['oTituloComESemGrifo', (c) => oTituloComESemGrifo(c.navegador, c.url, c.db)],
 ];
 
-module.exports = { passos, funcoes: { aPrioridadeAMao, aLinhaDoTempo } };
+module.exports = { passos, funcoes: { aPrioridadeAMao, aLinhaDoTempo, oTituloComESemGrifo } };

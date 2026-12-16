@@ -181,7 +181,9 @@
 .prod-leve-artes { --dobra: 280ms; }
 /* a dobra das artes sem a folga de lado (a do card aberto): no card leve, a lista fica dentro da largura do card */
 .prod-leve-artes > div { margin-inline: 0; padding-inline: 0; }
-/* a folga do pincel do grifo (#210) só à esquerda: à direita, a claquete fica dentro do título */
+/* a folga do pincel do grifo (#210) só à esquerda: à direita, a claquete fica dentro do título. Com ou sem o grifo,
+   para a claquete quebrar igual com e sem prioridade (o :has vence a folga de producoes.css) */
+.prod-leve-titulo > .prod-claquete { padding-inline: 4px; margin-inline: -4px 0; }
 .prod-leve-titulo > .prod-claquete:has(> .marca-texto, > .grifo-prioridade > .marca-texto) { margin-inline-end: 0; }
 /* dentro da largura do card, sem a folga de lado do card aberto */
 .prod-leve-artes ol.cu-artes.artes.so-lista.pa-artes { margin: 8px 0 0; }
