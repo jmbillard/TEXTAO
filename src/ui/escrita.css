@@ -37,12 +37,13 @@
   padding: 44px 64px 80px; animation: pousar-folha 0.45s var(--suave) both;
 }
 
-.folha-escrita-cabeca { padding-left: var(--margem-dos-tipos); margin-bottom: 26px; padding-bottom: 20px; border-bottom: 1px solid var(--regua); }
-/* #460: o estado à esquerda e o seletor Texto | Colunas | Folha à direita, na mesma linha; no celular em pé, o seletor
-   fica numa linha só dele, à direita, acima do estado */
+.folha-escrita-cabeca { position: relative; padding-left: var(--margem-dos-tipos); margin-bottom: 26px; padding-bottom: 20px; border-bottom: 1px solid var(--regua); }
+/* #460: o estado à esquerda e o seletor Texto | Colunas | Folha no canto de cima, à direita, fora do fluxo (como no
+   protótipo): a linha do estado não cresce com ele e o título fica a 30 px do estado. No celular em pé, o seletor fica
+   numa linha só dele, à direita, acima do estado; deitado, na linha do estado */
 .folha-escrita-topo { display: flex; align-items: center; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; margin-bottom: 6px; }
-.folha-escrita-topo .escrita-ver { margin-top: 0; margin-left: auto; }
-.folha-escrita-sobre { margin: 0; font: 600 11.5px var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--tinta3); }
+.folha-escrita-topo .escrita-ver { position: absolute; top: -14px; right: 0; margin: 0; }
+.folha-escrita-sobre { min-height: 24px; margin: 0; padding-right: 150px; font: 600 11.5px var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--tinta3); }
 .folha-escrita-titulo {
   display: block; width: 100%; resize: none; overflow: hidden; border: 0; padding: 0; margin: 0; background: none; outline: 0;
   font: 400 40px/1.15 var(--serifa); color: var(--tinta); caret-color: var(--ultra);
@@ -91,11 +92,14 @@ button.convite-da-folha-saida { color: var(--tinta); }
 @media (max-width: 600px) {
   .comecar-na-folha { top: 6.6em; }
   .folha-escrita-topo { flex-direction: column-reverse; align-items: flex-end; }
-  .folha-escrita-topo .folha-escrita-sobre { align-self: flex-start; }
+  .folha-escrita-topo .folha-escrita-sobre { align-self: flex-start; padding-right: 0; }
+  .folha-escrita-topo .escrita-ver { position: static; margin-left: auto; }
 }
 /* deitado, o seletor volta para a linha do estado */
 @media (max-width: 1000px) and (max-height: 500px) and (orientation: landscape) {
   .folha-escrita-topo { flex-direction: row; align-items: center; }
+  .folha-escrita-topo .folha-escrita-sobre { padding-right: 0; }
+  .folha-escrita-topo .escrita-ver { position: static; margin-left: auto; }
 }
 /* #460: nas colunas, as margens do protótipo: a da esquerda (a dos tipos) maior, a da direita curta, e o título no recuo
    dele (o vídeo e o áudio meio a meio: `pontosDaFolha.css`) */

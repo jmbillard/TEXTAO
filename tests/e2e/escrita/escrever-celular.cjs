@@ -107,6 +107,16 @@ const tipos = (p) => p.locator('.texto-escrita > p').evaluateAll((ps) => ps.map(
 const acesoNaBarra = (p) => p.locator('.polegar-tipo[aria-pressed="true"]').evaluate((b) => `${b.dataset.tipo}${b.classList.contains('palpite') ? '?' : ''}`);
 const noTexto = (p) => p.evaluate(() => document.activeElement?.closest('.texto-escrita') !== null);
 const artesDaLista = (p) => p.locator('.artes-da-escrita .vaga-y:not(.saindo) .arte-linha .txt b').allInnerTexts();
+/** A lista das artes chega a `esperado`: a lateral relê o texto com uma espera curta (até 150 ms, `useDocDoEditor`), e a vaga
+    do trecho novo entra animada. Espera até 3 s e compara a lista inteira. */
+async function artesNaLista(p, esperado, mensagem) {
+  let vista = [];
+  for (const fim = Date.now() + 3000; Date.now() < fim; await p.waitForTimeout(50)) {
+    vista = await artesDaLista(p);
+    if (JSON.stringify(vista) === JSON.stringify(esperado)) return;
+  }
+  assert.deepEqual(vista, esperado, mensagem);
+}
 const devagar = { delay: 8 };
 /** O pé da barra (ou de outro elemento) e quanto falta até o pé da tela. */
 const peDe = (p, sel) => p.locator(sel).first().evaluate((e) => innerHeight - e.getBoundingClientRect().bottom);
@@ -175,7 +185,7 @@ async function aMarinaEscreve(navegador, s, como, { aparelho, tema, sufixo, vide
   await p.locator('.polegar-tipo[data-tipo="arte"]').scrollIntoViewIfNeeded();
   await p.tap('.polegar-tipo[data-tipo="arte"]');
   assert.deepEqual(await tipos(p), ['arte']);
-  assert.deepEqual(await artesDaLista(p), ['NESTE SÁBADO, A BRASA DECIDE.'], 'o trecho de arte entra na lista');
+  await artesNaLista(p, ['NESTE SÁBADO, A BRASA DECIDE.'], 'o trecho de arte entra na lista');
   await p.tap('.polegar-tipo[data-tipo="locucao"]');
   assert.deepEqual(await tipos(p), ['locucao']);
   assert.ok(await noTexto(p));
@@ -185,6 +195,8 @@ async function aMarinaEscreve(navegador, s, como, { aparelho, tema, sufixo, vide
   await p.keyboard.press('Enter');
   await p.tap('.polegar-barra');
   await p.waitForSelector('.menu-da-barra');
+  // o menu abre animado (cresce de 96%): mede depois de parar
+  await p.locator('.menu-da-barra').evaluate((m) => Promise.all(m.getAnimations().map((a) => a.finished)));
   assert.ok(await noTexto(p));
   const menu = await p.locator('.menu-da-barra').boundingBox();
   const barra = await p.locator('.barra-do-polegar').boundingBox();
@@ -206,7 +218,7 @@ async function aMarinaEscreve(navegador, s, como, { aparelho, tema, sufixo, vide
   await p.tap('.polegar-arte');
   assert.equal((await tipos(p)).at(-1), 'arte');
   assert.equal(await p.locator('.polegar-arte').getAttribute('aria-pressed'), 'true');
-  assert.deepEqual(await artesDaLista(p), ['AMANHÃ, NA BRASA']);
+  await artesNaLista(p, ['AMANHÃ, NA BRASA'], 'o trecho que vira arte entra na lista');
   assert.ok(await noTexto(p));
   await p.keyboard.press('Enter');
   await p.tap('.polegar-barra');

@@ -167,6 +167,8 @@ async function principal() {
     await bia.p.waitForSelector('.cfg-escolher', { timeout: 3000 });
     await bia.p.keyboard.press('Escape');
     await bia.p.waitForSelector('.cfg-escolher', { state: 'detached' });
+    // o botão ignora o clique em até 250 ms depois de fechar o balão (#509): quem abre de novo espera passar
+    await bia.p.waitForTimeout(300);
     // o servidor também recusa, com o motivo
     const recusa = await como(BIA)(`/roteiros-escritos/${ID}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao: 'mandar' }) });
     assert.equal(recusa.status, 409);

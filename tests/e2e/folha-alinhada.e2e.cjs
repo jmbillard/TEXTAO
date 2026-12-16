@@ -132,6 +132,14 @@ async function faixaAlinhada(p, onde, { larguras = [1280, 1440, 1100], minimo = 
 
 /** As medidas do seletor de praça que não dependem do fundo (a tinta muda com o papel ou com a claquete preta). */
 const MEDIDAS = ['height', 'minWidth', 'paddingLeft', 'paddingRight', 'borderTopWidth', 'borderTopStyle', 'borderTopLeftRadius', 'fontSize', 'fontWeight', 'fontFamily', 'letterSpacing', 'justifyContent', 'columnGap', 'backgroundColor'];
+/** A lista das praças que o "Falta a praça" abriu: confere que abriu e fecha com o Esc. O botão ignora o clique em até
+    250 ms depois de fechar o balão (#509): quem abre de novo espera passar. */
+async function fecharAListaDasPracas(p) {
+  await p.waitForSelector('.escolha-no-balao-lista', { timeout: 3000 });
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('.escolha-no-balao-lista', { state: 'detached' });
+  await p.waitForTimeout(300);
+}
 const medidasDaPraca = (alvo) =>
   alvo.locator('.escolha-no-balao').evaluate((b, medidas) => {
     const cs = getComputedStyle(b);
@@ -242,7 +250,8 @@ async function principal() {
     // #460: o resumo do Mandar diz o que falta; a linha da praça leva a ela
     await bia.p.locator('.resumo-do-mandar [data-linha="praca"]').click();
     await bia.p.waitForSelector('.resumo-do-mandar', { state: 'detached' });
-    await bia.p.waitForTimeout(300);
+    // o "Falta a praça" abre a lista das praças da claquete (o protótipo); o Esc fecha e o foco volta à praça
+    await fecharAListaDasPracas(bia.p);
     const pedindo = await medidasDaPraca(await praca(bia.p));
     confere(await bia.p.evaluate(() => document.activeElement?.closest('.claquete-praca') !== null), 'o foco vai para a praça que falta');
     confere(/^none|0px$/.test(pedindo.contorno), `a praça que pede atenção não tem contorno (${pedindo.contorno})`);
@@ -370,13 +379,18 @@ async function principal() {
     await celM.p.keyboard.press('Enter');
     await celM.p.keyboard.type('E A PLATEIA INTEIRA CANTA JUNTO, ATÉ O FIM DA NOITE.', { delay: 6 });
     await salvou(celM.p);
-    const vaziaNoCelular = await medidasDaPraca(await praca(celM.p));
-    confere(parseFloat(vaziaNoCelular.medidas.height) >= 44, `no celular, a praça é um alvo de dedo (${vaziaNoCelular.medidas.height})`);
+    // no celular, a praça é uma linha da claquete: a linha inteira é o alvo do dedo (o ::after do botão cobre a linha)
+    const alvoNoCelular = await (await praca(celM.p)).locator('.escolha-no-balao').evaluate((b) => {
+      const linha = b.closest('.campo-c').getBoundingClientRect();
+      const tocado = (x, y) => document.elementFromPoint(x, y)?.closest('.escolha-no-balao') === b;
+      return { altura: Math.round(linha.height), cobre: tocado(linha.left + 4, linha.top + 4) && tocado(linha.right - 4, linha.bottom - 4) };
+    });
+    confere(alvoNoCelular.altura >= 44 && alvoNoCelular.cobre, `no celular, a praça é um alvo de dedo (${JSON.stringify(alvoNoCelular)})`);
     await celM.p.tap('.polegar-enviar');
     // #460: o resumo do Mandar diz o que falta; a linha da praça leva a ela
     await celM.p.locator('.resumo-do-mandar [data-linha="praca"]').tap();
     await celM.p.waitForSelector('.resumo-do-mandar', { state: 'detached' });
-    await celM.p.waitForTimeout(300);
+    await fecharAListaDasPracas(celM.p);
     const pedindoNoCelular = await medidasDaPraca(await praca(celM.p));
     confere(/^none|0px$/.test(pedindoNoCelular.contorno), `no celular, a praça que pede atenção não tem contorno (${pedindoNoCelular.contorno})`);
     confere((await (await praca(celM.p)).getAttribute('data-atencao')) !== null, 'no celular, a praça que falta fica marcada');
@@ -422,7 +436,11 @@ async function principal() {
     if (!(await celR.p.locator('.claquete .praca-c .escolha-no-balao').isVisible().catch(() => false))) await celR.p.locator('.ficha-resumo').tap();
     await celR.p.locator('.claquete .praca-c .escolha-no-balao').waitFor({ timeout: 8000 });
     const naClaqueteDoCelular = await medidasDaPraca(celR.p.locator('.claquete .praca-c'));
-    for (const m of MEDIDAS) confere(naFolhaDoCelular.medidas[m] === naClaqueteDoCelular.medidas[m], `no celular, a praça da folha igual à da claquete em ${m} (${naFolhaDoCelular.medidas[m]} e ${naClaqueteDoCelular.medidas[m]})`);
+    // #460: na claquete da escrita do celular, a praça é uma linha de toque, sem a pílula (o protótipo); a claquete da
+    // revisão segue com a pílula de 44 px. As duas são o SeletorDePraca
+    confere(naFolhaDoCelular.peca && naClaqueteDoCelular.peca, 'no celular, as duas praças são o SeletorDePraca');
+    confere(naFolhaDoCelular.medidas.borderTopStyle === 'none' && naFolhaDoCelular.medidas.backgroundColor === 'rgba(0, 0, 0, 0)', `no celular, a praça da escrita sem a pílula (${naFolhaDoCelular.medidas.borderTopStyle}, ${naFolhaDoCelular.medidas.backgroundColor})`);
+    confere(parseFloat(naClaqueteDoCelular.medidas.height) >= 44, `no celular, a pílula da praça da revisão com 44 px (${naClaqueteDoCelular.medidas.height})`);
     await capturar(celR.p, 'praca-claquete-celular');
     confere(celM.erros.length === 0 && celR.erros.length === 0, `sem erros na página do celular (${[...celM.erros, ...celR.erros].join(' | ')})`);
     await celR.ctx.close();

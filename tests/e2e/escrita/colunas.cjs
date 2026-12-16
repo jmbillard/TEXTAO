@@ -205,6 +205,18 @@ async function principal() {
     await capturar(marina.p, '01-texto-claro');
     console.log('ok: o roteiro escrito com o "/" e o Ctrl+U');
 
+    // a cabeça da folha como no protótipo: o estado em cima, o título 30 px abaixo; no computador o seletor fica no canto
+    // de cima, fora do fluxo (14 px acima do estado, colado à direita); no celular em pé, numa linha só dele, acima do estado
+    const cabecaDaFolha = async (p) => {
+      // o seletor e o título entram animados: mede depois de parar
+      await p.locator('.folha-escrita-cabeca').evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished)));
+      return p.evaluate(() => {
+        const topo = (q) => Math.round(document.querySelector(q).getBoundingClientRect().top);
+        const cab = document.querySelector('.folha-escrita-cabeca').getBoundingClientRect();
+        const sel = document.querySelector('.escrita-ver-seletor').getBoundingClientRect();
+        return { seletor: Math.round(sel.top - cab.top), direita: Math.round(cab.right - sel.right), estado: topo('.folha-escrita-sobre') - Math.round(cab.top), titulo: topo('.folha-escrita-titulo') - topo('.folha-escrita-sobre') };
+      });
+    };
     // o seletor único (#231): Texto | Colunas | Folha num grupo só; a não escolhida só com o ícone (o nome no title e no
     // aria-label), a escolhida com o ícone e o nome; o .docx está no "···"
     const seletor = async (p) =>
@@ -253,6 +265,7 @@ async function principal() {
     await marina.p.waitForFunction(() => [...document.querySelectorAll('.texto-escrita > p')].every((el) => !el.getAnimations().length), null, { timeout: 4000 });
     assert.deepEqual((await seletor(marina.p)).opcoes.map((o) => [o.id, o.nomeAVista]), [['texto', false], ['colunas', true], ['folha', false]], 'nas colunas, o nome é o das colunas');
     assert.equal((await seletor(marina.p)).lembrado, false, 'a troca não diz "lembrado"');
+    assert.deepEqual(await cabecaDaFolha(marina.p), { seletor: -14, direita: 0, estado: 0, titulo: 30 }, 'nas colunas, o seletor no canto de cima da folha, fora do fluxo');
     const nas = await trechos(marina.p);
     assert.deepEqual(
       nas.map((t) => t.coluna),
@@ -500,6 +513,7 @@ async function principal() {
     const toques = await cel.evaluate(() => [...document.querySelectorAll('.escrita-ver-seletor [role="radio"]')].map((b) => Math.round(b.getBoundingClientRect().height)));
     assert.ok(toques.every((h) => h >= 44), `o seletor no celular, 44 px (${toques})`);
     assert.deepEqual((await seletor(cel)).opcoes.map((o) => [o.id, o.nomeAVista]), [['texto', false], ['colunas', true], ['folha', false]], 'no celular, a escolhida com o nome');
+    assert.deepEqual(await cabecaDaFolha(cel), { seletor: 0, direita: 0, estado: 56, titulo: 30 }, 'no celular, o seletor numa linha só dele, acima do estado');
     await capturar(cel, '10-seletor-celular-escuro');
     await ctx.close();
     console.log('ok: no celular, cabe');
