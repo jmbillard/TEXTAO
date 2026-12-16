@@ -524,10 +524,12 @@ export function EscritaNaFolha({
       abrirArte(null);
       setFicha({ tipo, texto, x: Math.max(0, p.x - 6), y: p.y + 8 });
     },
-    aoClicar: (pos) => {
+    aoClicar: (pos, alvo) => {
       setFicha(null);
       const m = escreve && editor.state.selection.empty ? marcaEm(editor, pos) : null;
-      abrirArte(m?.nome === 'arte' ? m.id : null);
+      // o toque no trecho comentado ou sugerido abre o balão dele, por cima da folha (sem a margem): o da arte o cobriria
+      const naNota = alvo instanceof Element && !!alvo.closest('.comentario-trecho, .sugestao-inserido');
+      abrirArte(m?.nome === 'arte' && !naNota ? m.id : null);
       // #464: o clique no palpite de arte abre o balão dele, embaixo do começo do trecho
       const p = escreve && editor.state.selection.empty && m?.nome !== 'arte' ? palpiteDeArteEm(editor.state, pos) : null;
       if (!p) return setPalpite(null);
