@@ -6,15 +6,16 @@
 // arte entregue.
 // Confere, no navegador:
 // 1. a Lúcia abre o PROMeiro e cai no Hoje: Escrevendo (a Noite, com o Continuar, e o Novo roteiro) e Voltou para você
-//    (o Clube, com o comentário e a alteração) numa coluna, O resto do ciclo na outra, recolhido; o resumo "1
-//    escrevendo · 1 voltou para você";
+//    (o Clube, com o comentário e a alteração) na primeira coluna do arranjo, O resto do ciclo na segunda, recolhido;
+//    sem o resumo na cabeça;
 // 2. O resto do ciclo abre e fecha pela cabeça (a Viagem "Em revisão" e a Cozinha "Entregue");
 // 3. o Continuar abre a folha de escrita do roteiro, e o voltar dela ("Hoje") volta ao Hoje;
 // 4. o Novo roteiro começa um roteiro e abre a folha, que também volta ao Hoje;
 // 5. o clique no que voltou abre o escrito; ver os comentários tira o comentário do Voltou para você;
 // 6. a busca na lupa do topo filtra os blocos (e abre o ciclo recolhido com o que achou);
 // 7. as checagens do coerencia.cjs (nada de check verde, risco reto, letra à mão, barra sobre canto arredondado, nada
-//    sai do bloco) e nada vaza, no Clássico claro e no celular (os 5 estilos, no claro e no escuro, rodam na volta do `e2e:temas` no modo visual, pelo `estilos.cjs`).
+//    sai do bloco) e nada vaza, no Clássico claro; o arranjo a 1440, 1024 e 390 px (3, 2 e 1 coluna, nenhuma estica,
+//    os cartões de grupo, nada rola para o lado) (os 5 estilos, no claro e no escuro, rodam na volta do `e2e:temas` no modo visual, pelo `estilos.cjs`).
 //
 // Nomes, e-mails e claquetes fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
 // NODE_PATH=$(npm root -g) PARTE=redator npm run e2e:hoje
@@ -28,6 +29,7 @@ const { subir } = require('../tour.e2e.cjs');
 const { letraAMao, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados, semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
 const { temasDaRodada } = require('../variantes.cjs');
 const { percorrerOsEstilos } = require('./estilos.cjs');
+const { conferirOArranjo, pilhasDoArranjo } = require('./arranjo.cjs');
 const RAIZ = join(__dirname, '..', '..', '..');
 
 let chromium;
@@ -113,15 +115,15 @@ async function voltarOClube(s, como) {
   assert.equal(a.status, 200, `a alteração: ${await a.text()}`);
 }
 
-async function abrir(b, s, email, { celular = false, modo = 'claro' } = {}) {
-  const ctx = await b.newContext({ viewport: celular ? { width: 390, height: 844 } : { width: 1440, height: 900 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', colorScheme: modo === 'escuro' ? 'dark' : 'light', extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(celular ? { isMobile: true, hasTouch: true } : {}), ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) });
+async function abrir(b, s, email, { celular = false, modo = 'claro', largura = celular ? 390 : 1440 } = {}) {
+  const ctx = await b.newContext({ viewport: { width: largura, height: celular ? 844 : 900 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', colorScheme: modo === 'escuro' ? 'dark' : 'light', extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(celular ? { isMobile: true, hasTouch: true } : {}), ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) });
   await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url: s.url }]);
   const p = await ctx.newPage();
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));
   await p.goto(`${s.url}#/`);
   await p.locator('.hoje-cabeca h1').waitFor({ timeout: 15000 });
-  if (!SO_ANTES) await p.locator('.hoje-bloco[data-bloco="escrevendo"] .hoje-roteiro').first().waitFor({ timeout: 15000 });
+  if (!SO_ANTES) await p.locator('.hoje-grupo[data-bloco="escrevendo"] .hoje-roteiro').first().waitFor({ timeout: 15000 });
   await p.waitForTimeout(900);
   return { ctx, p, erros };
 }
@@ -134,9 +136,9 @@ async function capturar(p, nome) {
   await p.waitForTimeout(400);
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`), fullPage: true });
 }
-const nomes = (p, bloco) => p.locator(`.hoje-bloco[data-bloco="${bloco}"] .vaga-y:not(.saindo) .hoje-roteiro`).evaluateAll((cs) => cs.map((c) => c.querySelector('.prod-claquete')?.textContent?.trim() ?? ''));
-const item = (p, bloco, inicio) => p.locator(`.hoje-bloco[data-bloco="${bloco}"] .vaga-y:not(.saindo) .hoje-roteiro`, { has: p.locator('.prod-claquete', { hasText: inicio }) }).first();
-const recolhido = (p) => p.locator('.hoje-bloco[data-bloco="ciclo"]').evaluate((b) => b.hasAttribute('data-recolhido'));
+const nomes = (p, bloco) => p.locator(`.hoje-grupo[data-bloco="${bloco}"] .vaga-y:not(.saindo) .hoje-roteiro`).evaluateAll((cs) => cs.map((c) => c.querySelector('.prod-claquete')?.textContent?.trim() ?? ''));
+const item = (p, bloco, inicio) => p.locator(`.hoje-grupo[data-bloco="${bloco}"] .vaga-y:not(.saindo) .hoje-roteiro`, { has: p.locator('.prod-claquete', { hasText: inicio }) }).first();
+const recolhido = (p) => p.locator('.hoje-grupo[data-bloco="ciclo"]').evaluate((b) => b.hasAttribute('data-recolhido'));
 async function coerente(p, onde) {
   await quieta(p);
   await semCheckVerde(p, `${onde}`);
@@ -147,9 +149,9 @@ async function coerente(p, onde) {
   await semRolagemDeLado(p, onde);
   await semUnha(p, onde, '.hoje-pagina *');
   const regras = [
-    { onde: 'a mesa', filhos: '.hoje-mesa' },
+    { onde: 'a mesa', filhos: '.hoje-arranjo' },
     // o bloco recolhido (O resto do ciclo) guarda os itens dobrados dentro dele: só os blocos abertos
-    { onde: 'o bloco', itens: '.prod-card', bloco: '.hoje-bloco:not([data-recolhido])' },
+    { onde: 'o bloco', itens: '.prod-card', bloco: '.hoje-grupo:not([data-recolhido])' },
     { onde: 'o item', filhos: '.prod-card.item', exceto: 'bolinha-estado' },
   ];
   assert.deepEqual(await sobreposicoes(p, regras), [], `${onde}: nada se sobrepõe nem sai do bloco`);
@@ -164,8 +166,8 @@ async function capturasDe(b, s, nome) {
       if (!SO_ANTES) await coerente(p, `${nome} no ${lugar}`);
       await capturar(p, `${nome}-${lugar}`);
       if (!SO_ANTES) {
-        await p.locator('.hoje-bloco[data-bloco="ciclo"] .hoje-bloco-cabeca').click();
-        await p.waitForFunction(() => !document.querySelector('.hoje-bloco[data-bloco="ciclo"]')?.hasAttribute('data-recolhido'));
+        await p.locator('.hoje-grupo[data-bloco="ciclo"] .hoje-bloco-cabeca').click();
+        await p.waitForFunction(() => !document.querySelector('.hoje-grupo[data-bloco="ciclo"]')?.hasAttribute('data-recolhido'));
         await coerente(p, `${nome} com o ciclo aberto no ${lugar}`);
         await capturar(p, `${nome}-ciclo-aberto-${lugar}`);
       }
@@ -182,8 +184,8 @@ const estilos = (b, s, como, completa) =>
     email: LUCIA,
     abrir: (modo) => abrir(b, s, LUCIA, { modo }),
     conferir: async (p, { estilo, tema }) => {
-      await p.locator('.hoje-bloco[data-bloco="ciclo"] .hoje-bloco-cabeca').click();
-      await p.waitForFunction(() => !document.querySelector('.hoje-bloco[data-bloco="ciclo"]')?.hasAttribute('data-recolhido'));
+      await p.locator('.hoje-grupo[data-bloco="ciclo"] .hoje-bloco-cabeca').click();
+      await p.waitForFunction(() => !document.querySelector('.hoje-grupo[data-bloco="ciclo"]')?.hasAttribute('data-recolhido'));
       await coerente(p, `o Hoje do redator no ${estilo} ${tema}`);
       if (estilo !== 'classico' && tema === 'claro') await capturar(p, `hoje-redator-computador-claro-${estilo}`);
     },
@@ -207,12 +209,13 @@ async function rodar({ soOsEstilos = false } = {}) {
     {
       const { ctx, p, erros } = await abrir(b, s, LUCIA);
       assert.equal(await p.locator('.caminhos-do-topo > a[aria-current="page"]').getAttribute('aria-label'), 'Hoje');
-      assert.deepEqual(await p.locator('.hoje-coluna').evaluateAll((cs) => cs.map((c) => [...c.querySelectorAll('.hoje-bloco')].map((e) => e.dataset.bloco))), [['escrevendo', 'voltou'], ['ciclo']]);
+      // o arranjo em colunas (hoje-colunas): Escrevendo e Voltou para você na primeira, O resto do ciclo na segunda
+      assert.deepEqual(await pilhasDoArranjo(p), { demandas: ['escrevendo', 'voltou'], chegou: ['ciclo'], lado: [] });
       assert.deepEqual(await nomes(p, 'escrevendo'), ['Noite de Prêmios']);
       const noite = item(p, 'escrevendo', 'Noite');
       assert.match(await noite.innerText(), /Escrevendo\s+mexido/);
       await noite.getByRole('button', { name: 'Continuar' }).waitFor();
-      await p.locator('.hoje-bloco[data-bloco="escrevendo"]').getByRole('button', { name: 'Novo roteiro' }).waitFor();
+      await p.locator('.hoje-grupo[data-bloco="escrevendo"]').getByRole('button', { name: 'Novo roteiro' }).waitFor();
       assert.deepEqual(await nomes(p, 'voltou'), [CLUBE]);
       const clube = await item(p, 'voltou', 'Clube').innerText();
       assert.match(clube, /Produzindo/);
@@ -223,31 +226,31 @@ async function rodar({ soOsEstilos = false } = {}) {
       ok('Escrevendo (a Noite com o Continuar e o Novo roteiro) e Voltou para você (o Clube, com o comentário e a alteração)');
       // O resto do ciclo começa recolhido, com a conta
       assert.equal(await recolhido(p), true, 'O resto do ciclo começa recolhido');
-      assert.equal(await p.locator('.hoje-bloco[data-bloco="ciclo"] .prod-grupo-chev').getAttribute('aria-expanded'), 'false');
-      assert.match(await p.locator('.hoje-bloco[data-bloco="ciclo"] .hoje-bloco-cabeca').innerText(), /O resto do ciclo\s+2/);
-      assert.match((await p.locator('.hoje-resumo').innerText()).replace(/\s+/g, ' '), /1 escrevendo.*1 voltou para você/);
+      assert.equal(await p.locator('.hoje-grupo[data-bloco="ciclo"] .prod-grupo-chev').getAttribute('aria-expanded'), 'false');
+      assert.match(await p.locator('.hoje-grupo[data-bloco="ciclo"] .hoje-bloco-cabeca').innerText(), /O resto do ciclo\s+2/);
+      assert.equal(await p.locator('.hoje-resumo').count(), 0, 'sem o resumo da cabeça (hoje-colunas)');
       await coerente(p, 'os três blocos');
       await capturar(p, 'hoje-redator-computador-claro-conferido');
       /* ---------- 2. o ciclo abre e fecha ---------- */
-      await p.locator('.hoje-bloco[data-bloco="ciclo"] .hoje-bloco-cabeca').click();
-      await p.waitForFunction(() => !document.querySelector('.hoje-bloco[data-bloco="ciclo"]')?.hasAttribute('data-recolhido'));
+      await p.locator('.hoje-grupo[data-bloco="ciclo"] .hoje-bloco-cabeca').click();
+      await p.waitForFunction(() => !document.querySelector('.hoje-grupo[data-bloco="ciclo"]')?.hasAttribute('data-recolhido'));
       assert.deepEqual(await nomes(p, 'ciclo'), [VIAGEM, COZINHA]);
       assert.match(await item(p, 'ciclo', 'Viagem').innerText(), /Em revisão/);
       assert.match(await item(p, 'ciclo', 'Cozinha').innerText(), /Entregue/);
-      await p.locator('.hoje-bloco[data-bloco="ciclo"] .prod-grupo-chev').click();
-      await p.waitForFunction(() => document.querySelector('.hoje-bloco[data-bloco="ciclo"]')?.hasAttribute('data-recolhido'));
+      await p.locator('.hoje-grupo[data-bloco="ciclo"] .prod-grupo-chev').click();
+      await p.waitForFunction(() => document.querySelector('.hoje-grupo[data-bloco="ciclo"]')?.hasAttribute('data-recolhido'));
       ok('O resto do ciclo começa recolhido e abre e fecha pela cabeça (a Viagem em revisão, a Cozinha entregue)');
       /* ---------- 6. a busca ---------- */
       await p.keyboard.press('/');
       await p.keyboard.type('viagem');
-      await p.waitForFunction(() => document.querySelectorAll('.hoje-bloco[data-bloco="escrevendo"] .vaga-y:not(.saindo) .hoje-roteiro').length === 0);
+      await p.waitForFunction(() => document.querySelectorAll('.hoje-grupo[data-bloco="escrevendo"] .vaga-y:not(.saindo) .hoje-roteiro').length === 0);
       await quieta(p);
       assert.equal(await recolhido(p), false, 'com a busca, o ciclo mostra o que achou');
       assert.deepEqual(await nomes(p, 'ciclo'), [VIAGEM]);
       assert.deepEqual(await nomes(p, 'voltou'), []);
       await capturar(p, 'hoje-redator-busca-computador-claro');
       await p.keyboard.press('Escape');
-      await p.waitForFunction(() => document.querySelectorAll('.hoje-bloco[data-bloco="escrevendo"] .vaga-y:not(.saindo) .hoje-roteiro').length === 1);
+      await p.waitForFunction(() => document.querySelectorAll('.hoje-grupo[data-bloco="escrevendo"] .vaga-y:not(.saindo) .hoje-roteiro').length === 1);
       assert.equal(await recolhido(p), true, 'sem a busca, o ciclo volta a recolher');
       ok('a busca na lupa do topo filtra os blocos do Redator (e mostra o ciclo com o que achou)');
       /* ---------- 3. o Continuar ---------- */
@@ -257,15 +260,15 @@ async function rodar({ soOsEstilos = false } = {}) {
       await voltar.waitFor();
       assert.match(await voltar.innerText(), /Hoje/);
       await voltar.click();
-      await p.locator('.hoje-bloco[data-bloco="escrevendo"] .hoje-roteiro').first().waitFor();
+      await p.locator('.hoje-grupo[data-bloco="escrevendo"] .hoje-roteiro').first().waitFor();
       ok('o Continuar abre a folha de escrita, e o voltar dela ("Hoje") volta ao Hoje');
       /* ---------- 4. o Novo roteiro ---------- */
-      await p.locator('.hoje-bloco[data-bloco="escrevendo"]').getByRole('button', { name: 'Novo roteiro' }).click();
+      await p.locator('.hoje-grupo[data-bloco="escrevendo"]').getByRole('button', { name: 'Novo roteiro' }).click();
       await p.waitForFunction(() => /^#\/roteiros\/[^/]+$/.test(location.hash) && location.hash !== '#/roteiros/esc-premios');
       await p.locator('.escrita-voltar').waitFor();
       assert.equal(s.db.prepare("SELECT COUNT(*) AS n FROM roteiros WHERE dono_email = ? AND escrito = 'sendo-escrito'").get(LUCIA).n, 2, 'o roteiro novo nasceu sendo escrito');
       await p.locator('.escrita-voltar').click();
-      await p.locator('.hoje-bloco[data-bloco="escrevendo"] .hoje-roteiro').first().waitFor();
+      await p.locator('.hoje-grupo[data-bloco="escrevendo"] .hoje-roteiro').first().waitFor();
       ok('o Novo roteiro começa um roteiro e abre a folha, que volta ao Hoje');
       /* ---------- 5. o que voltou abre o escrito ---------- */
       await item(p, 'voltou', 'Clube').locator('.prod-claquete').click();
@@ -274,7 +277,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       // ver os comentários tira o comentário (a alteração continua até ser feita)
       assert.equal((await como(LUCIA)('/roteiros/esc-clube/comentarios/visto', { method: 'POST' })).status, 200);
       await p.locator('.escrita-voltar').click();
-      await p.locator('.hoje-bloco[data-bloco="voltou"] .hoje-roteiro').first().waitFor();
+      await p.locator('.hoje-grupo[data-bloco="voltou"] .hoje-roteiro').first().waitFor();
       await p.waitForTimeout(600);
       const depois = await item(p, 'voltou', 'Clube').innerText();
       assert.doesNotMatch(depois, /comentou/);
@@ -291,14 +294,15 @@ async function rodar({ soOsEstilos = false } = {}) {
     /* ---------- 7. as capturas, o celular e o Clássico ---------- */
     if (CAPTURAS) await capturasDe(b, s, 'hoje-redator');
     else
-      for (const celular of [false, true]) {
-        const { ctx, p, erros } = await abrir(b, s, LUCIA, { celular });
-        await coerente(p, `o Hoje do redator no ${celular ? 'celular' : 'computador'}`);
+      for (const largura of [1440, 1024, 390]) {
+        const { ctx, p, erros } = await abrir(b, s, LUCIA, { celular: largura === 390, largura });
+        await conferirOArranjo(p, `o Hoje do redator a ${largura} px`);
+        await coerente(p, `o Hoje do redator a ${largura} px`);
         assert.deepEqual(erros, []);
         await ctx.close();
       }
     await estilos(b, s, como, false);
-    ok('o Clássico claro, no computador e no celular: as checagens de coerência e nada vaza');
+    ok('o arranjo a 1440, 1024 e 390 px (3, 2 e 1 coluna, os cartões de grupo) e o Clássico claro: as checagens de coerência e nada vaza');
   } finally {
     await b.close();
     await s.descer();

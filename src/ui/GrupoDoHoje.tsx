@@ -12,7 +12,8 @@ import { TituloDaAgenda } from './topoDaAgenda';
  * O arranjo da tela, em colunas que começam juntas e crescem só até o que têm dentro (nenhuma estica). No computador
  * (a partir de 1280 px), três: Demandas | Chegou | o lado (os Avisos). No tablet (768 a 1279 px), duas: as Demandas e,
  * na outra, o lado em cima e o Chegou embaixo. No celular, uma só: Demandas, Chegou, o lado. Sem nada no lado, ele some
- * e o intervalo junto.
+ * e o intervalo junto. Nas outras vistas, a mesma ordem: em `demandas`, o trabalho da pessoa; em `chegou`, o que chega
+ * para ela; no lado, os Avisos.
  */
 export function ArranjoDoHoje({ demandas, chegou, lado }: { demandas: ReactNode; chegou: ReactNode; lado: ReactNode }) {
   return (
@@ -28,21 +29,22 @@ export function ArranjoDoHoje({ demandas, chegou, lado }: { demandas: ReactNode;
 type Recolhe = { recolhido: boolean; alternar: () => void };
 
 /**
- * Um grupo do arranjo: o título com o ícone, o da Agenda (`TituloDaAgenda`), com a `Conta` ao lado (`n`, e o `rotulo`
- * dela para o leitor de tela), e o corpo. Com `recolhe`, a cabeça é a `CabecaQueRecolhe` (a setinha) e o corpo dobra na
+ * Um grupo do arranjo: o título com o ícone, o da Agenda (`TituloDaAgenda`), o que vem ao lado dele (`sub`: o turno da
+ * Minha pauta, o dia de Amanhã) e a `Conta` (`n`, e o `rotulo` dela para o leitor de tela; sem `n`, sem Conta), e o
+ * corpo. Com `recolhe`, a cabeça é a `CabecaQueRecolhe` (a setinha) e o corpo dobra na
  * `Dobra`; sem ela, a mesma cabeça sem a setinha, na mesma altura e com o mesmo fio embaixo. Todo grupo é o cartão de
  * grupo (`.cartao-do-grupo`): a cabeça dentro dele, com o título de 24/22 px e a setinha na ponta. O corpo: `linhas` (os
  * itens em linhas com o fio, começando na mesma linha vertical do título) ou `cards` (os cards inteiros, como são, a
  * `GradeDeCards`, com o primeiro começando na mesma linha vertical do título).
  */
-export function GrupoDoHoje({ id, titulo, n, rotulo, icone, recolhe, corpo, children }: { id: string; titulo: string; n: number; rotulo: string; icone: NomeIcone; recolhe?: Recolhe; corpo: 'linhas' | 'cards'; children: ReactNode }) {
+export function GrupoDoHoje({ id, titulo, sub, n, rotulo, icone, recolhe, corpo, children }: { id: string; titulo: string; sub?: string; n?: number; rotulo?: string; icone: NomeIcone; recolhe?: Recolhe; corpo: 'linhas' | 'cards'; children: ReactNode }) {
   const idDoTitulo = `hoje-grupo-${id}`;
   const dentro = <div className={`hoje-grupo-corpo ${corpo === 'linhas' ? 'em-linhas' : 'em-cards'}`}>{children}</div>;
   return (
     <section className="hoje-grupo cartao-do-grupo" data-bloco={id} data-recolhido={recolhe?.recolhido || undefined} aria-labelledby={idDoTitulo}>
       {recolhe ? (
         <>
-          <CabecaQueRecolhe id={idDoTitulo} corpo={`${idDoTitulo}-corpo`} titulo={titulo} icone={icone} n={n} rotuloDaConta={rotulo} seta="na-ponta" recolhido={recolhe.recolhido} alternar={recolhe.alternar} />
+          <CabecaQueRecolhe id={idDoTitulo} corpo={`${idDoTitulo}-corpo`} titulo={titulo} icone={icone} sub={sub} n={n} rotuloDaConta={rotulo} seta="na-ponta" recolhido={recolhe.recolhido} alternar={recolhe.alternar} />
           <Dobra id={`${idDoTitulo}-corpo`} dobrada={recolhe.recolhido}>
             {dentro}
           </Dobra>
@@ -53,7 +55,8 @@ export function GrupoDoHoje({ id, titulo, n, rotulo, icone, recolhe, corpo, chil
             <TituloDaAgenda id={idDoTitulo} icone={icone}>
               {titulo}
             </TituloDaAgenda>
-            <Conta n={n} rotulo={rotulo} />
+            {sub && <span className="hoje-bloco-sub">{sub}</span>}
+            {n !== undefined && <Conta n={n} rotulo={rotulo ?? `${n}`} />}
           </header>
           {dentro}
         </>

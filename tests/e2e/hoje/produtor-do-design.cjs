@@ -7,7 +7,8 @@
 // Nina, um em Produzindo, um na Entrada e um entregue hoje; a Nina e a Duda dividem um em Produzindo (#573); dois
 // chegaram sem designer (um atrasado).
 // Confere, no navegador:
-// 1. a Vera cai no Hoje com os Meus cards numa coluna e o Panorama, A equipe hoje e o Sem designer na outra; os números
+// 1. a Vera cai no Hoje com as Demandas na primeira coluna e o Panorama, A equipe hoje e o Sem designer na segunda, sem
+//    o resumo na cabeça; os números
 //    do Panorama contam a equipe inteira (3 atrasadas, 2 sem designer, 5 produzindo, 1 entregue hoje); o card atrasado
 //    dela é a linha curta "seu" e o do Sem designer, a linha curta "sem designer"; o da Duda vem inteiro, com "Duda ausente
 //    hoje"; nenhum card aparece inteiro duas vezes;
@@ -18,10 +19,11 @@
 //    linha da Vera;
 // 4. o Atribuir: o balão de sempre (o do "+" dos designers do card aberto), com o dia e a carga na nota; escolher a Nina
 //    tira o card do Sem designer (a vaga fecha), com a caixinha do desfazer, e a carga da Nina sobe; o desfazer devolve;
-// 5. o Produzir, ao lado do Atribuir, leva o card aos Meus cards; o desfazer devolve;
+// 5. o Produzir, ao lado do Atribuir, leva o card às Demandas; o desfazer devolve;
 // 6. a busca na lupa do topo filtra o Panorama e a equipe;
 // 7. as checagens do coerencia.cjs (nada de check verde, risco reto, letra à mão, unha, barra sobre canto arredondado,
-//    nada sai do bloco) e nada vaza, no Clássico claro e no celular (os 5 estilos, no claro e no escuro, rodam na volta do `e2e:temas` no modo visual, pelo `estilos.cjs`).
+//    nada sai do bloco) e nada vaza, no Clássico claro; o arranjo a 1440, 1024 e 390 px (3, 2 e 1 coluna, nenhuma
+//    estica, os cartões de grupo, nada rola para o lado) (os 5 estilos, no claro e no escuro, rodam na volta do `e2e:temas` no modo visual, pelo `estilos.cjs`).
 //
 // Nomes e e-mails fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
 // NODE_PATH=$(npm root -g) PARTE=produtor-do-design npm run e2e:hoje
@@ -35,6 +37,7 @@ const { subir } = require('../tour.e2e.cjs');
 const { letraAMao, movimentoDaVaga, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados, vagaSemSalto, semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
 const { temasDaRodada } = require('../variantes.cjs');
 const { percorrerOsEstilos } = require('./estilos.cjs');
+const { conferirOArranjo, pilhasDoArranjo } = require('./arranjo.cjs');
 const RAIZ = join(__dirname, '..', '..', '..');
 
 let chromium;
@@ -148,8 +151,8 @@ async function montar() {
   return { s, como, id };
 }
 
-async function abrir(b, s, { celular = false, modo = 'claro', email = VERA } = {}) {
-  const ctx = await b.newContext({ viewport: celular ? { width: 390, height: 844 } : { width: 1440, height: 900 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', colorScheme: modo === 'escuro' ? 'dark' : 'light', extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(celular ? { isMobile: true, hasTouch: true } : {}), ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) });
+async function abrir(b, s, { celular = false, modo = 'claro', email = VERA, largura = celular ? 390 : 1440 } = {}) {
+  const ctx = await b.newContext({ viewport: { width: largura, height: celular ? 844 : 900 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', colorScheme: modo === 'escuro' ? 'dark' : 'light', extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(celular ? { isMobile: true, hasTouch: true } : {}), ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) });
   await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url: s.url }]);
   const p = await ctx.newPage();
   const erros = [];
@@ -157,7 +160,7 @@ async function abrir(b, s, { celular = false, modo = 'claro', email = VERA } = {
   await p.goto(`${s.url}#/`);
   await p.locator('.hoje-cabeca h1').waitFor({ timeout: 15000 });
   await p.locator('[data-bloco="meus"] .prod-card').first().waitFor({ timeout: 15000 });
-  if (!SO_ANTES && email === VERA) await p.locator('.hoje-bloco[data-bloco="equipe"] .hoje-pessoa').first().waitFor({ timeout: 15000 });
+  if (!SO_ANTES && email === VERA) await p.locator('.hoje-grupo[data-bloco="equipe"] .hoje-pessoa').first().waitFor({ timeout: 15000 });
   await p.waitForTimeout(900);
   return { ctx, p, erros };
 }
@@ -170,10 +173,10 @@ async function capturar(p, nome, inteira = true) {
   await p.waitForTimeout(400);
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`), fullPage: inteira });
 }
-const claquetes = (p, bloco) => p.locator(`.hoje-bloco[data-bloco="${bloco}"] .prod-card`).evaluateAll((cs) => cs.filter((c) => !c.closest('.saindo')).map((c) => c.querySelector('.prod-claquete')?.textContent?.trim() ?? ''));
-const item = (p, bloco, inicio) => p.locator(`.hoje-bloco[data-bloco="${bloco}"] .vaga-y:not(.saindo) .prod-card`, { has: p.locator('.prod-claquete', { hasText: inicio }) }).first();
-const curtas = (p) => p.locator('.hoje-bloco[data-bloco="panorama"] .vaga-y:not(.saindo) .hoje-curta').evaluateAll((ls) => ls.map((l) => [l.querySelector('.prod-claquete').textContent.trim(), l.querySelector('.hoje-curta-marca').textContent.trim()]));
-const pessoas = (p) => p.locator('.hoje-bloco[data-bloco="equipe"] .vaga-y:not(.saindo) .hoje-pessoa').evaluateAll((ls) => ls.map((l) => l.innerText.replace(/\s+/g, ' ').trim()));
+const claquetes = (p, bloco) => p.locator(`.hoje-grupo[data-bloco="${bloco}"] .prod-card`).evaluateAll((cs) => cs.filter((c) => !c.closest('.saindo')).map((c) => c.querySelector('.prod-claquete')?.textContent?.trim() ?? ''));
+const item = (p, bloco, inicio) => p.locator(`.hoje-grupo[data-bloco="${bloco}"] .vaga-y:not(.saindo) .prod-card`, { has: p.locator('.prod-claquete', { hasText: inicio }) }).first();
+const curtas = (p) => p.locator('.hoje-grupo[data-bloco="panorama"] .vaga-y:not(.saindo) .hoje-curta').evaluateAll((ls) => ls.map((l) => [l.querySelector('.prod-claquete').textContent.trim(), l.querySelector('.hoje-curta-marca').textContent.trim()]));
+const pessoas = (p) => p.locator('.hoje-grupo[data-bloco="equipe"] .vaga-y:not(.saindo) .hoje-pessoa').evaluateAll((ls) => ls.map((l) => l.innerText.replace(/\s+/g, ' ').trim()));
 async function coerente(p, onde) {
   await quieta(p);
   await semCheckVerde(p, `${onde}`);
@@ -184,8 +187,8 @@ async function coerente(p, onde) {
   await semRolagemDeLado(p, onde);
   await semUnha(p, onde, '.hoje-pagina *');
   const regras = [
-    { onde: 'a mesa', filhos: '.hoje-mesa' },
-    { onde: 'o bloco', itens: '.prod-card, .hoje-curta, .hoje-pessoa, .hoje-numero', bloco: '.hoje-bloco:not([data-recolhido])' },
+    { onde: 'a mesa', filhos: '.hoje-arranjo' },
+    { onde: 'o bloco', itens: '.prod-card, .hoje-curta, .hoje-pessoa, .hoje-numero', bloco: '.hoje-grupo:not([data-recolhido])' },
     { onde: 'o item', filhos: '.prod-card.item', exceto: 'bolinha-estado' },
     { onde: 'a pessoa', filhos: '.hoje-pessoa' },
     { onde: 'a linha curta', filhos: '.hoje-curta', exceto: 'bolinha-estado' },
@@ -234,8 +237,9 @@ async function rodar({ soOsEstilos = false } = {}) {
     /* ---------- 1. os blocos, o Panorama e as linhas curtas ---------- */
     {
       const { ctx, p, erros } = await abrir(b, s);
-      assert.deepEqual(await p.locator('.hoje-coluna').evaluateAll((cs) => cs.map((c) => [...c.querySelectorAll('.hoje-bloco')].map((e) => e.dataset.bloco))), [['meus'], ['panorama', 'equipe', 'semdesigner']]);
-      assert.equal(await p.locator('.hoje-bloco[data-bloco="chegou"]').count(), 0, 'o Sem designer no lugar do Chegou');
+      // o arranjo em colunas (hoje-colunas): as Demandas na primeira; o Panorama, A equipe hoje e o Sem designer na segunda
+      assert.deepEqual(await pilhasDoArranjo(p), { demandas: ['meus'], chegou: ['panorama', 'equipe', 'semdesigner'], lado: [] });
+      assert.equal(await p.locator('.hoje-grupo[data-bloco="chegou"]').count(), 0, 'o Sem designer no lugar do Chegou');
       const numeros = await p.locator('.hoje-numero').evaluateAll((ns) => ns.map((n) => n.innerText.replace(/\s+/g, ' ').trim()));
       assert.deepEqual(numeros, ['3 atrasadas', '2 sem designer', '5 produzindo', '1 entregue hoje']);
       assert.deepEqual(await curtas(p), [[MARATONA, 'sem designer'], [BOLA, 'seu']]);
@@ -245,17 +249,17 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.deepEqual((await claquetes(p, 'meus')).sort(), [BOLA, BOLA2].sort());
       assert.deepEqual((await claquetes(p, 'semdesigner')).sort(), [MARATONA, VIAGEM].sort());
       // nenhum card inteiro duas vezes
-      const todos = await p.locator('.hoje-mesa .vaga-y:not(.saindo) .prod-card').evaluateAll((cs) => cs.map((c) => c.dataset.producao));
+      const todos = await p.locator('.hoje-arranjo .vaga-y:not(.saindo) .prod-card').evaluateAll((cs) => cs.map((c) => c.dataset.producao));
       assert.equal(new Set(todos).size, todos.length, 'nenhum card repetido');
-      assert.match((await p.locator('.hoje-resumo').innerText()).replace(/\s+/g, ' '), /2 cards seus.*3 atrasadas.*2 sem designer/);
-      ok('os Meus cards numa coluna e o Panorama, A equipe hoje e o Sem designer na outra; os números da equipe inteira');
+      assert.equal(await p.locator('.hoje-resumo').count(), 0, 'sem o resumo da cabeça (hoje-colunas)');
+      ok('as Demandas na primeira coluna e o Panorama, A equipe hoje e o Sem designer na segunda; os números da equipe inteira');
       ok('o card seu é a linha curta "seu"; o do Sem designer, a linha curta dele; o da Duda inteiro, "Duda ausente hoje"');
       await coerente(p, 'o Hoje da Produtora do design');
       await capturar(p, 'hoje-produtora-do-design-computador-claro-inteira');
 
       /* ---------- 2. a linha curta abre o card (#573) ---------- */
       for (const [marca, inicio] of [['seu', 'Bola Rolando'], ['sem designer', 'Maratona']]) {
-        await p.locator('.hoje-bloco[data-bloco="panorama"] .hoje-curta', { hasText: marca }).click();
+        await p.locator('.hoje-grupo[data-bloco="panorama"] .hoje-curta', { hasText: marca }).click();
         const aberto = p.locator('[role="dialog"]', { has: p.locator('.cu-cabeca') });
         await aberto.waitFor();
         assert.match(await aberto.locator('.cu-cabeca').innerText(), new RegExp(inicio, 'i'));
@@ -286,8 +290,8 @@ async function rodar({ soOsEstilos = false } = {}) {
       const opcoes = await balao.locator('li button').evaluateAll((bs) => bs.map((b) => b.innerText.replace(/\s+/g, ' ').trim()));
       assert.deepEqual(opcoes, ['Duda Farias de folga · 2 cards', 'Nina Prado 7h–16h · 3 cards', 'Vera Antunes você · trabalha · 2 cards']); // #394: a produtora não bate ponto
       await capturar(p, 'hoje-produtora-do-design-atribuir-computador-claro', false);
-      const seletor = await p.locator('.hoje-bloco[data-bloco="semdesigner"] .prod-card').evaluateAll((cs) => cs.find((c) => c.querySelector('.prod-claquete').textContent.includes('Viagem')).dataset.producao);
-      const medida = await movimentoDaVaga(p, { item: `.hoje-bloco[data-bloco="semdesigner"] .prod-card[data-producao="${seletor}"]`, vizinho: '.hoje-bloco[data-bloco="semdesigner"] .vaga-y:first-child', acao: () => balao.locator('li button', { hasText: 'Nina Prado' }).click() });
+      const seletor = await p.locator('.hoje-grupo[data-bloco="semdesigner"] .prod-card').evaluateAll((cs) => cs.find((c) => c.querySelector('.prod-claquete').textContent.includes('Viagem')).dataset.producao);
+      const medida = await movimentoDaVaga(p, { item: `.hoje-grupo[data-bloco="semdesigner"] .prod-card[data-producao="${seletor}"]`, vizinho: '.hoje-grupo[data-bloco="semdesigner"] .vaga-y:first-child', acao: () => balao.locator('li button', { hasText: 'Nina Prado' }).click() });
       assert.deepEqual(vagaSemSalto(medida), [], 'a vaga do Sem designer fecha aos poucos');
       await p.locator('.desfazer', { hasText: 'Você atribuiu Nina Prado' }).waitFor();
       assert.deepEqual(await claquetes(p, 'semdesigner'), [MARATONA]);
@@ -295,7 +299,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       ok('o Atribuir: o balão de sempre com o dia e a carga; o card sai do Sem designer e a carga da Nina sobe');
       await coerente(p, 'depois do Atribuir');
       await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
-      await p.waitForFunction(() => [...document.querySelectorAll('.hoje-bloco[data-bloco="semdesigner"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Viagem')));
+      await p.waitForFunction(() => [...document.querySelectorAll('.hoje-grupo[data-bloco="semdesigner"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Viagem')));
       await p.waitForFunction(() => / 1 na Entrada /.test(document.querySelector(`.hoje-pessoa[data-pessoa="nina.prado@exemplo.com"]`).innerText.replace(/\s+/g, ' ')));
       const dela = await (await como(CHEFE)(`/producoes/aberta?producao=${seletor}`)).json();
       assert.deepEqual(dela.card?.designers ?? dela.designers ?? [], [], 'o desfazer tirou a Nina no servidor');
@@ -303,22 +307,22 @@ async function rodar({ soOsEstilos = false } = {}) {
 
       /* ---------- 5. o Produzir, com o desfazer ---------- */
       await item(p, 'semdesigner', 'Viagem').getByRole('button', { name: 'Produzir' }).click();
-      await p.waitForFunction(() => [...document.querySelectorAll('.hoje-bloco[data-bloco="meus"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Viagem')));
+      await p.waitForFunction(() => [...document.querySelectorAll('.hoje-grupo[data-bloco="meus"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Viagem')));
       await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
-      await p.waitForFunction(() => [...document.querySelectorAll('.hoje-bloco[data-bloco="semdesigner"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Viagem')));
-      ok('o Produzir leva o card aos Meus cards; o desfazer devolve');
+      await p.waitForFunction(() => [...document.querySelectorAll('.hoje-grupo[data-bloco="semdesigner"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Viagem')));
+      ok('o Produzir leva o card às Demandas; o desfazer devolve');
 
       /* ---------- 6. a busca na lupa do topo ---------- */
       await p.keyboard.press('/');
       await p.keyboard.type('duda');
-      await p.waitForFunction(() => document.querySelectorAll('.hoje-bloco[data-bloco="equipe"] .vaga-y:not(.saindo) .hoje-pessoa').length === 1);
+      await p.waitForFunction(() => document.querySelectorAll('.hoje-grupo[data-bloco="equipe"] .vaga-y:not(.saindo) .hoje-pessoa').length === 1);
       await quieta(p);
       assert.deepEqual(await claquetes(p, 'panorama'), [FEIRA]);
       assert.deepEqual(await curtas(p), []);
       assert.equal((await pessoas(p)).length, 1);
       await capturar(p, 'hoje-produtora-do-design-busca-computador-claro');
       await p.keyboard.press('Escape');
-      await p.waitForFunction(() => document.querySelectorAll('.hoje-bloco[data-bloco="equipe"] .vaga-y:not(.saindo) .hoje-pessoa').length === 3);
+      await p.waitForFunction(() => document.querySelectorAll('.hoje-grupo[data-bloco="equipe"] .vaga-y:not(.saindo) .hoje-pessoa').length === 3);
       ok('a busca na lupa do topo filtra o Panorama e a equipe');
 
       /* ---------- 6b. o número "sem designer" leva às Produções filtradas (#573) ---------- */
@@ -338,7 +342,7 @@ async function rodar({ soOsEstilos = false } = {}) {
     {
       const { ctx, p, erros } = await abrir(b, s, { email: NINA });
       await p.locator('.hoje-grupo[data-bloco="chegou"]').waitFor();
-      assert.equal(await p.locator('.hoje-bloco[data-bloco="panorama"], .hoje-bloco[data-bloco="equipe"], .hoje-bloco[data-bloco="semdesigner"]').count(), 0);
+      assert.equal(await p.locator('.hoje-grupo[data-bloco="panorama"], .hoje-grupo[data-bloco="equipe"], .hoje-grupo[data-bloco="semdesigner"]').count(), 0);
       ok('a designer (sem a escala da arte) continua com Chegou e Demandas, nas colunas');
       assert.deepEqual(erros, []);
       await ctx.close();
@@ -347,14 +351,15 @@ async function rodar({ soOsEstilos = false } = {}) {
     /* ---------- 8. as capturas, o celular e o Clássico ---------- */
     if (CAPTURAS) await capturasDe(b, s, 'hoje-produtora-do-design');
     else
-      for (const celular of [false, true]) {
-        const { ctx, p, erros } = await abrir(b, s, { celular });
-        await coerente(p, `o Hoje da Produtora do design no ${celular ? 'celular' : 'computador'}`);
+      for (const largura of [1440, 1024, 390]) {
+        const { ctx, p, erros } = await abrir(b, s, { celular: largura === 390, largura });
+        await conferirOArranjo(p, `o Hoje da Produtora do design a ${largura} px`);
+        await coerente(p, `o Hoje da Produtora do design a ${largura} px`);
         assert.deepEqual(erros, []);
         await ctx.close();
       }
     await estilos(b, s, como, false);
-    ok('o Clássico claro, no computador e no celular: as checagens de coerência e nada vaza');
+    ok('o arranjo a 1440, 1024 e 390 px (3, 2 e 1 coluna, os cartões de grupo) e o Clássico claro: as checagens de coerência e nada vaza');
   } finally {
     await b.close();
     await s.descer();

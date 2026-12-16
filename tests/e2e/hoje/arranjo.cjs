@@ -1,0 +1,69 @@
+// O arranjo em colunas do Hoje (hoje-colunas), conferido do mesmo jeito em toda vista (o visual aprovado na vista do
+// designer, levado às outras): cada parte do `e2e:hoje` abre o Hoje do papel a 1440, 1024 e 390 px e chama o
+// `conferirOArranjo`.
+const assert = require('node:assert/strict');
+
+/** Os grupos de cada coluna, na ordem da tela: o `data-bloco` de cada grupo e "recado" para o Recado do dia. */
+const pilhasDoArranjo = (p) =>
+  p.evaluate(() => {
+    const ids = (classe) => [...document.querySelectorAll(`.hoje-arranjo > .${classe} :is(.hoje-grupo, .pauta-recado)`)].filter((e) => !e.closest('.saindo')).map((e) => e.dataset.bloco ?? 'recado');
+    return { demandas: ids('hoje-pilha-demandas'), chegou: ids('hoje-pilha-chegou'), lado: ids('hoje-pilha-lado') };
+  });
+
+/**
+ * Confere o arranjo na largura da página: 3 colunas a partir de 1280 px, 2 no tablet, 1 no celular (contando só as
+ * colunas com grupo); nenhuma coluna estica; todo grupo é o cartão de grupo (o raio de 14 px, o título da Agenda com o
+ * ícone, de 24 px, 22 no celular, e a seta na ponta), sem caixa dentro de caixa e com o título e o primeiro item na
+ * mesma linha vertical; sem o resumo na cabeça; e nada rola para o lado.
+ */
+async function conferirOArranjo(p, onde) {
+  const m = await p.evaluate(() => {
+    const largura = innerWidth;
+    const pilhas = [...document.querySelectorAll('.hoje-arranjo > .hoje-pilha')].filter((pi) => pi.querySelector('.hoje-grupo, .pauta-recado'));
+    const grupos = [...document.querySelectorAll('.hoje-arranjo .hoje-grupo')].filter((g) => !g.closest('.saindo'));
+    return {
+      largura,
+      rola: document.documentElement.scrollWidth - largura,
+      resumo: document.querySelectorAll('.hoje-resumo, .hoje-mesa, .hoje-bloco').length,
+      colunas: new Set(pilhas.map((pi) => Math.round(pi.getBoundingClientRect().left))).size,
+      comGrupo: pilhas.length,
+      esticadas: pilhas
+        .filter((pi) => {
+          const ultimo = pi.lastElementChild.getBoundingClientRect();
+          return Math.abs(pi.getBoundingClientRect().bottom - ultimo.bottom) > 1;
+        })
+        .map((pi) => pi.className),
+      grupos: grupos.map((g) => {
+        const cabeca = g.querySelector(':scope > .hoje-bloco-cabeca');
+        const titulo = cabeca.querySelector('h2');
+        const corpo = getComputedStyle(g.querySelector('.hoje-grupo-corpo'));
+        const item = [...g.querySelectorAll('.hoje-grupo-corpo.em-linhas .hoje-lista > .vaga-y:not(.saindo) > .vaga-dentro > :first-child')].find((i) => !i.matches('.vazio-a-mao, .nada-na-busca, .vaga-y'));
+        const recuo = item ? item.getBoundingClientRect().left + parseFloat(getComputedStyle(item).paddingLeft) : null;
+        return {
+          id: g.dataset.bloco,
+          cartao: g.classList.contains('cartao-do-grupo') && getComputedStyle(g).borderTopLeftRadius === '14px' && getComputedStyle(g).borderTopStyle === 'solid',
+          agenda: titulo.classList.contains('titulo-da-agenda') && !!titulo.querySelector('svg'),
+          letra: getComputedStyle(titulo).fontSize,
+          seta: cabeca.lastElementChild?.classList.contains('prod-grupo-chev') ?? false,
+          semCaixaDentro: corpo.borderTopStyle === 'none' && corpo.backgroundColor === 'rgba(0, 0, 0, 0)',
+          alinhado: recuo === null || Math.abs(recuo - titulo.getBoundingClientRect().left) <= 0.5,
+        };
+      }),
+    };
+  });
+  const esperadas = Math.min(m.comGrupo, m.largura >= 1280 ? 3 : m.largura >= 768 ? 2 : 1);
+  assert.equal(m.colunas, esperadas, `${onde}: ${esperadas} coluna(s) a ${m.largura} px`);
+  assert.deepEqual(m.esticadas, [], `${onde}: nenhuma coluna estica`);
+  assert.equal(m.resumo, 0, `${onde}: sem o resumo e sem a mesa de blocos`);
+  assert.ok(m.grupos.length > 0, `${onde}: os grupos`);
+  const letra = m.largura <= 600 ? '22px' : '24px';
+  for (const g of m.grupos) {
+    assert.ok(g.cartao && g.semCaixaDentro, `${onde}: ${g.id} no cartão de grupo, sem caixa dentro: ${JSON.stringify(g)}`);
+    assert.ok(g.agenda && g.seta, `${onde}: ${g.id} com o título da Agenda e a seta na ponta: ${JSON.stringify(g)}`);
+    assert.equal(g.letra, letra, `${onde}: o título de ${g.id} no tamanho do modelo`);
+    assert.ok(g.alinhado, `${onde}: o título de ${g.id} e o primeiro item na mesma linha vertical`);
+  }
+  assert.ok(m.rola <= 0, `${onde}: nada rola para o lado (${m.rola} px)`);
+}
+
+module.exports = { pilhasDoArranjo, conferirOArranjo };

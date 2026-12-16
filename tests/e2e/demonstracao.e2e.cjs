@@ -281,7 +281,7 @@ async function aEntrada(navegador, url) {
   await capturar(p, '02-entrada-pessoas-escuro');
   await p.locator('.espera-pessoa', { hasText: 'Marina Lobo' }).click();
   await etiquetaNoTopo(p, 'o Hoje da Marina');
-  await p.waitForSelector('.hoje-bloco, .hoje-grupo');
+  await p.waitForSelector('.hoje-grupo');
   assert.match(await p.locator('.perfil-botao').innerText(), /Marina|ML/);
   // o perfil: a pessoa fictícia, sem o "Trocar de pessoa" (#577), e o Sair no fim do menu
   await p.click('.perfil-botao');
@@ -297,7 +297,7 @@ async function aEntrada(navegador, url) {
   await p.locator('.troca-da-demo-lista .espera-pessoa', { hasText: 'Helena Sarmento' }).click();
   // a troca recarrega o app (a pessoa vem do /api/eu): na máquina cheia, o Vite demora a servir de novo
   await p.waitForFunction(() => /Helena|HS/.test(document.querySelector('.perfil-botao')?.textContent ?? ''), null, { timeout: 60000 });
-  await p.waitForSelector('.hoje-bloco[data-bloco="aprovar"]', { timeout: 30000 });
+  await p.waitForSelector('.hoje-grupo[data-bloco="aprovar"]', { timeout: 30000 });
   assert.equal(await p.locator('#entrar-senha-da-demo').count(), 0, 'trocar de pessoa não pede a senha de novo');
   assert.equal(new URL(p.url()).hash, '#/', 'a troca leva ao Hoje');
   assert.deepEqual(erros, []);
@@ -305,7 +305,7 @@ async function aEntrada(navegador, url) {
   // no celular, a etiqueta continua no topo e também troca de pessoa
   const cel = await abrir(navegador, url, '', MARINA, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await etiquetaNoTopo(cel.p, 'o celular');
-  await cel.p.waitForSelector('.hoje-bloco, .hoje-grupo');
+  await cel.p.waitForSelector('.hoje-grupo');
   assert.ok(await cel.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'o celular não rola para o lado');
   await capturar(cel.p, '04-hoje-celular-escuro');
   await trocarPelaEtiqueta(cel.p, 'Marina Lobo', 'o celular');
@@ -604,10 +604,10 @@ async function oPrimeiroRoteiro(navegador, url) {
 
 async function aprovar(navegador, url) {
   const { ctx, p, erros, pedir } = await abrir(navegador, url, '', APROVA);
-  const item = p.locator(`.hoje-bloco[data-bloco="aprovar"] .hoje-roteiro[data-roteiro="${ID}"]`);
+  const item = p.locator(`.hoje-grupo[data-bloco="aprovar"] .hoje-roteiro[data-roteiro="${ID}"]`);
   await item.waitFor({ timeout: 20000 });
   // os de partida também esperam por ela
-  assert.ok((await p.locator('.hoje-bloco[data-bloco="aprovar"] .hoje-roteiro').count()) >= 4, 'os de partida e o novo no "Para aprovar"');
+  assert.ok((await p.locator('.hoje-grupo[data-bloco="aprovar"] .hoje-roteiro').count()) >= 4, 'os de partida e o novo no "Para aprovar"');
   await capturar(p, '06-para-aprovar-no-hoje-escuro');
   await item.click();
   await p.waitForSelector('.escrita-aprovacao[data-aprovacao="em-aprovacao"]', { timeout: 15000 });
@@ -645,7 +645,7 @@ async function pegarNaEntrada(navegador, url, claquete) {
 async function montarNaPauta(navegador, url, claquete) {
   // #589: o editor fica com o Hoje aberto, para ver a chamada chegar depois de publicada
   const editor = await abrir(navegador, url, '', VE_CHEGAR);
-  await editor.p.locator('.hoje-bloco[data-bloco="pauta"]').waitFor({ timeout: 20000 });
+  await editor.p.locator('.hoje-grupo[data-bloco="pauta"]').waitFor({ timeout: 20000 });
   const nome = await nomeNaDemo(editor.pedir, VE_CHEGAR);
   const { ctx, p, erros } = await abrir(navegador, url, `#/pauta/dia/${hoje}`, ESCALA);
   await p.locator('.pauta-sanfona').waitFor({ timeout: 20000 });
@@ -668,7 +668,7 @@ async function montarNaPauta(navegador, url, claquete) {
   await p.waitForFunction(([c, n]) => [...document.querySelectorAll(`.pauta-turno-editor[data-editor="${n}"] .pauta-texto`)].some((e) => e.textContent.includes(c)), [base, nome], { timeout: 15000 });
   await p.waitForFunction((c) => ![...document.querySelectorAll('.pauta-para-escalar .coluna-claquete')].some((e) => e.textContent.includes(c)), claquete);
   // no rascunho, o editor não vê
-  const naPautaDoEditor = editor.p.locator('.hoje-bloco[data-bloco="pauta"]', { hasText: base });
+  const naPautaDoEditor = editor.p.locator('.hoje-grupo[data-bloco="pauta"]', { hasText: base });
   assert.equal(await naPautaDoEditor.count(), 0, 'no rascunho, o editor não vê');
   // #589: o aviso do rascunho leva ao Montar no dia em que a Paula mexeu (hoje), não em amanhã
   await p.locator('.desfazer a', { hasText: 'Montar a pauta' }).click();
@@ -696,7 +696,7 @@ async function montarNaPauta(navegador, url, claquete) {
     some e o Hoje volta ao vazio de sempre. */
 async function oParaEscalarNoHojeDaPaula(navegador, url) {
   const { ctx, p, erros, pedir } = await abrir(navegador, url, '', PAULA, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  const bloco = p.locator('.hoje-bloco[data-bloco="escalar"]');
+  const bloco = p.locator('.hoje-grupo[data-bloco="escalar"]');
   const itens = bloco.locator('.hoje-resumo-item[data-resumo^="escalar-"]');
   await itens.first().waitFor({ timeout: 20000 });
   for (const t of await itens.allInnerTexts()) assert.match(t, /Entrada|Produzindo|Arte OK/, `cada chamada diz o que espera: ${t}`);
@@ -709,7 +709,7 @@ async function oParaEscalarNoHojeDaPaula(navegador, url) {
   const rascunho = bloco.locator(`.hoje-resumo-item[data-resumo="rascunho-${hoje}"]`);
   await rascunho.waitFor({ timeout: 15000 });
   assert.ok((await rascunho.innerText()).includes(claquete), 'a levada está no rascunho de hoje');
-  await regrasDeUI(p, 'o Para escalar no Hoje', '.hoje-bloco[data-bloco="escalar"] *');
+  await regrasDeUI(p, 'o Para escalar no Hoje', '.hoje-grupo[data-bloco="escalar"] *');
   await capturar(p, '09b-para-escalar-no-hoje-escuro');
   await rascunho.locator('button', { hasText: 'Publicar' }).tap();
   await p.waitForFunction((d) => location.hash === `#/pauta/montar/${d}`, hoje);
@@ -717,7 +717,7 @@ async function oParaEscalarNoHojeDaPaula(navegador, url) {
   for (const c of (await pedir('/pauta/para-escalar')).corpo.claquetes) assert.equal((await pedir('/pauta/escalar', { claquete: c.claquete, dia: hoje, editor: 'Rui Bastos' })).status, 200);
   assert.equal((await pedir(`/montar-pauta/publicar?dia=${hoje}`, {})).status, 200);
   await p.goto(`${url}#/`);
-  await p.locator('.hoje-bloco[data-bloco="edicao"]').waitFor({ timeout: 20000 });
+  await p.locator('.hoje-grupo[data-bloco="edicao"]').waitFor({ timeout: 20000 });
   await p.waitForTimeout(1500);
   assert.equal(await bloco.count(), 0, 'sem nada esperando, o Hoje sem o Para escalar');
   assert.deepEqual(erros, []);
@@ -732,7 +732,7 @@ async function recomecar(navegador, url, partida) {
 
   // #586: a Marina está dentro, em outra janela, e lê o aviso antes de a tela dela mudar
   const marina = await abrir(navegador, url, '', MARINA);
-  await marina.p.locator('.hoje, .hoje-bloco, .hoje-grupo').first().waitFor({ timeout: 30000 });
+  await marina.p.locator('.hoje, .hoje-grupo').first().waitFor({ timeout: 30000 });
   const { ctx, p, erros, pedir } = await abrir(navegador, url, '#/configuracao/sistema', RECOMECA);
   const mexido = await retrato(pedir);
   assert.equal(mexido.total, partida.total + 1, 'a Produção feita na demonstração');
@@ -757,7 +757,7 @@ async function recomecar(navegador, url, partida) {
   assert.deepEqual(marina.erros.filter((e) => !/Failed to fetch|NetworkError|503/.test(e)), []);
   await marina.ctx.close();
   // volta sozinho ao Hoje, já com os dados de partida, e o Bento continua dentro
-  await p.waitForSelector('.hoje, .hoje-bloco, .hoje-grupo, .pagina .barra-topo .etiqueta-da-demo', { timeout: 60000 });
+  await p.waitForSelector('.hoje, .hoje-grupo, .pagina .barra-topo .etiqueta-da-demo', { timeout: 60000 });
   await p.waitForFunction(() => location.hash === '#/' || location.hash === '', null, { timeout: 60000 });
   await etiquetaNoTopo(p, 'depois de recomeçar');
   // #434, #579: o recomeçar zerou os tours vistos deste navegador (tinha todos): o do Hoje começa sozinho de novo
@@ -806,7 +806,7 @@ async function oTourComecaPulaENaoVolta(navegador, url) {
   await p.keyboard.press('Escape');
   await semTour(p);
   await p.reload();
-  await p.waitForSelector('.hoje-bloco, .hoje-grupo');
+  await p.waitForSelector('.hoje-grupo');
   await p.waitForTimeout(2500);
   assert.equal(await p.locator('.tour-balao').count(), 0, 'pulado, o tour do Hoje não volta sozinho');
   // as outras telas não começam sozinhas: o "?" abre, e o "pular tour" pula
@@ -825,7 +825,7 @@ async function oTourComecaPulaENaoVolta(navegador, url) {
   await p.waitForTimeout(2500);
   assert.equal(await p.locator('.tour-balao').count(), 0, 'na Pauta, o tour não começa sozinho');
   await p.click('.caminhos-do-topo .topo-hoje');
-  await p.waitForSelector('.hoje-bloco, .hoje-grupo');
+  await p.waitForSelector('.hoje-grupo');
   await p.waitForTimeout(2000);
   assert.equal(await p.locator('.tour-balao').count(), 0, 'de volta ao Hoje, nenhum tour: o dele já foi visto');
   // o "?" do Hoje reabre o tour, do primeiro passo; as setas andam e voltam, e o Terminar fecha
@@ -861,7 +861,7 @@ async function doisVisitantesNaMesmaPessoa(navegador, url) {
   // o primeiro visitante troca para a Helena: o Hoje dela não começa o tour (o visitante já viu o do Hoje)
   assert.equal((await primeiro.pedir('/demo/entrar', { pessoa: HELENA })).status, 200, 'trocar para a Helena');
   await primeiro.p.reload();
-  await primeiro.p.waitForSelector('.hoje-bloco, .hoje-grupo');
+  await primeiro.p.waitForSelector('.hoje-grupo');
   assert.match(await primeiro.p.locator('.perfil-botao').innerText(), /Helena|HS/);
   await primeiro.p.waitForTimeout(2500);
   assert.equal(await primeiro.p.locator('.tour-balao').count(), 0, 'a pessoa seguinte do mesmo visitante: o tour do Hoje não começa');
@@ -1160,7 +1160,7 @@ async function oTourDestaTelaUmBotaoSo(navegador, url) {
   await fila.ctx.close();
   // no menu do perfil, no computador: o tour do Hoje
   const pc = await abrir(navegador, url, '', TEO);
-  await pc.p.waitForSelector('.hoje-bloco, .hoje-grupo');
+  await pc.p.waitForSelector('.hoje-grupo');
   await pc.p.click('.perfil-botao');
   await pc.p.locator('.perfil-painel [data-tour="desta-tela"]').click();
   assert.equal(await passoNaTela(pc.p), 'dia', 'no computador, o menu do perfil reabre o tour do Hoje');
@@ -1194,7 +1194,7 @@ async function oTourDestaTelaUmBotaoSo(navegador, url) {
     Configuração), e o endereço dela leva ao Hoje. */
 async function osFilmesNaoAparecem(navegador, url) {
   const { ctx, p, erros } = await abrir(navegador, url, '#/filmes', BENTO);
-  await p.waitForSelector('.hoje-bloco, .hoje-grupo', { timeout: 20000 });
+  await p.waitForSelector('.hoje-grupo', { timeout: 20000 });
   await p.waitForFunction(() => location.hash === '#/' || location.hash === '');
   assert.equal(await p.locator('.agenda-filmes-falha').count(), 0, 'sem o "Não deu para ler a agenda"');
   assert.equal(await p.locator('.caminhos-do-topo a[href="#/filmes"]').count(), 0, 'sem o caminho dos Filmes no topo');
@@ -1226,7 +1226,7 @@ async function semTelaSemFuncao(navegador, url) {
   for (const [quem, hash] of [[BENTO, '#/cadastros/duplicadas'], [BENTO, '#/cadastros/padeiros'], [BENTO, '#/configuracao/grafia'], [RUI, '#/editor']]) {
     const { ctx, p, erros } = await abrir(navegador, url, hash, quem);
     await noHoje(p);
-    await p.waitForSelector('.hoje-bloco, .hoje-grupo', { timeout: 20000 });
+    await p.waitForSelector('.hoje-grupo', { timeout: 20000 });
     assert.deepEqual(erros, [], hash);
     await ctx.close();
   }

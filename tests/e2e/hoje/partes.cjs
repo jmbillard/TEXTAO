@@ -7,7 +7,7 @@ const PARTES = [
   { nome: 'produtor-do-design', arquivo: 'produtor-do-design.cjs', papel: 'Produtor do design' },
   { nome: 'produtor-da-edicao', arquivo: 'produtor-da-edicao.cjs', papel: 'Produtor da edição' },
   { nome: 'administrador', arquivo: 'administrador.cjs', papel: 'Administrador' },
-  { nome: 'escala', arquivo: 'escala.cjs', papel: 'a Minha escala' },
+  { nome: 'escala', arquivo: 'escala.cjs', papel: 'a Sua semana' },
   { nome: 'folga', arquivo: 'folga.cjs', papel: 'o Designer de folga' },
 ];
 

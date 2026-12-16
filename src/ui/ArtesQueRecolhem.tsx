@@ -101,7 +101,7 @@ export function CartaoQueRecolhe({ n, palavras, extra, antes, className = '', ro
 }
 
 /**
- * A cabeça que recolhe (#333, #343): a dos blocos do Hoje (o `BlocoDoHoje` com `recolhe`) e a do cartão da lateral do
+ * A cabeça que recolhe (#333, #343): a dos grupos do Hoje (o `GrupoDoHoje` com `recolhe`) e a do cartão da lateral do
  * roteiro (o `CartaoQueRecolhe` com `bloco`), a mesma peça: a seta (o teclado, com o `aria-expanded`), o título
  * na serifa, o que ele é (`sub`), a `Conta` e, na ponta, o `extra`; a cabeça toda (o mouse) recolhe e abre.
  * @param id o do título (o `aria-labelledby` do bloco)

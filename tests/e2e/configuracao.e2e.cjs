@@ -1876,7 +1876,7 @@ async function misturaDoRedator(navegador, s, tema) {
   assert.match((await outra.json()).erro, /O Redator junta Redator e Editor/);
   // no Hoje da administradora: a linha no Precisa de você, com a Rita
   await p.goto(`${s.url}#/`);
-  const noHoje = p.locator('.hoje-bloco[data-bloco="precisa"] [data-resumo="mistura"]');
+  const noHoje = p.locator('.hoje-grupo[data-bloco="precisa"] [data-resumo="mistura"]');
   await noHoje.waitFor();
   assert.match(await noHoje.innerText(), new RegExp(`Redator junto de outra função[\\s\\S]*Rita ${nome}`));
   await capturar(p, `69-mistura-no-hoje-${nome}`);

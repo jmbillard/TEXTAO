@@ -1,16 +1,15 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useApagadas, useRelerQuandoMudar } from './apagarDoCard';
-import { temConector, lerAvisosDoHoje, lerHoje, lerProducaoAberta, marcarCardAberto, meuEmail, mudarDesignerDaProducao, permissoesDeQuemUsa, tirarAvisoDoHoje, type ArteDoCard, type ExtrasDoCardNoHoje, type LeituraDoHoje, type PautaDoEditorNoHoje, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
+import { temConector, lerAvisosDoHoje, lerHoje, lerProducaoAberta, marcarCardAberto, meuEmail, mudarDesignerDaProducao, permissoesDeQuemUsa, tirarAvisoDoHoje, type ExtrasDoCardNoHoje, type LeituraDoHoje, type PautaDoEditorNoHoje, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
 import { ouvirComentarios } from '../dados/comentarios';
 import { pedirConversa } from '../dados/conversaDoCard';
-import { alternarBlocoRecolhido, arranjoDoHoje, blocoRecolhido, deFolgaHoje, recolheNaFolga, blocosDoHoje, chaveDosBlocosRecolhidos, comOCardNoHoje, lerBlocosRecolhidos, type BlocosRecolhidos, type DestinoDoPrecisa, type ItemQuePrecisa, comPrazoHoje, foraHoje, quandoChegou, quandoDoRoteiro, type AtrasadaNaEdicao, type AtrasadaNoPanorama, type AusenciaMarcada, type OndeMora, type PautaDeAmanha, type CardsDoHoje, type DiaDaPessoa, type IdDoBloco, type PessoaDaEquipe, type RoteiroNoHoje } from '../modelo/hoje';
+import { alternarBlocoRecolhido, blocoRecolhido, deFolgaHoje, recolheNaFolga, blocosDoHoje, chaveDosBlocosRecolhidos, comOCardNoHoje, lerBlocosRecolhidos, type BlocosRecolhidos, type DestinoDoPrecisa, type ItemQuePrecisa, foraHoje, quandoChegou, quandoDoRoteiro, type AtrasadaNaEdicao, type AtrasadaNoPanorama, type AusenciaMarcada, type OndeMora, type PautaDeAmanha, type CardsDoHoje, type DiaDaPessoa, type IdDoBloco, type PessoaDaEquipe, type RoteiroNoHoje } from '../modelo/hoje';
 import { CICLO, type EstadoDoCiclo } from '../modelo/cicloDoRoteiro';
 import { fraseDaIda, type ParaAprovar } from '../modelo/aprovacao';
 import { oQueFez, quandoDoAviso, type AvisoDoHoje } from '../modelo/avisosDoHoje';
 import { caminhosDoCard, pastasQueValem } from '../modelo/caminhosDoCard';
 import { bateNoCardDaTela } from './buscaDoCardNaTela';
 import { nomeDoTipo } from '../modelo/ausencias';
-import { separarAsAlteracoes, semOPrefixo } from '../modelo/alteracoes';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { diaComASemana, diaEscrito, hojeEmSaoPaulo } from '../modelo/prazo';
 import { ROTULO_DA_ETAPA_NA_PAUTA } from '../modelo/pauta';
@@ -20,28 +19,23 @@ import { criarMudancasNaHora } from '../modelo/mudancasNaHora';
 import { BotoesDaEtapa, CardDaTela, PessoasNasProducoes, SEM_PESSOAS, VoceNasProducoes, lidaParaAbrir, useEtapaDoCard } from './Producoes';
 import { PrazoNaTela, useDefinirPrazo } from './PrazoDaProducao';
 import { ProducaoAberta } from './ProducaoAberta';
-import { ArteDaProducao } from './ArteDaProducao';
-import { useArtesDoCard } from './artesDoCard';
 import { artesDosCards } from '../dados/artesDoCardNoServidor';
-import type { ArtesDoCard } from '../dados/artesDoCard';
 import { BotaoDeCopiar, SISTEMA_DE_QUEM_VE } from './CaminhosDaArte';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
 import { Bolinha, FaltaRevisar } from './pecasDoCard';
 import { Icone } from './icones';
-import { BolinhaDeEstado, Conta, NadaNaBusca, Vazio, VoceAMao } from './pecas';
+import { BolinhaDeEstado, NadaNaBusca, Vazio, VoceAMao } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { CargaNaBarra } from './GruposDasProducoes';
 import type { FiltrosDasProducoes } from '../modelo/filmesEVts';
-import { CabecaQueRecolhe, Dobra } from './ArtesQueRecolhem';
 import { EtiquetaMudou } from './ConversaDoCard';
 import { NomeDaClaquete } from './Apelido';
 import { useTomDasEtiquetas } from './Etiquetas';
 import { apelidoDaProducao, apelidoDoRoteiro, useApelidos } from '../dados/apelidos';
 import { BotaoNovoRoteiro } from './MeusRoteiros';
-import { ItemQueAbre, NumeroQueConta } from './topoDaAgenda';
+import { NumeroQueConta } from './topoDaAgenda';
 import { Vagas } from './vagas';
-import { useDesdeDaMarca } from './riscos';
 import { rolarQuandoCouber, useFichaParaAVolta, type Volta } from './volta';
 import { LER_ANDAMENTO_MS } from './fila';
 import { dataPorExtenso, haQuantoTempo, plural, semMovimento } from './util';
@@ -51,7 +45,7 @@ import { ehDemonstracao } from '../dados/demonstracao';
 import { useParaEscalarNoHoje } from './ParaEscalarNaPauta';
 import { EscolherDestino } from './ColunaDaPauta';
 import { turnoEscrito } from './pecasDaPauta';
-import { BlocoDaMinhaEscala, EscalaDaEquipeAberta, useEquipeNosDias } from './EscalaNoHoje';
+import { EscalaDaEquipeAberta, useEquipeNosDias } from './EscalaNoHoje';
 import { ArranjoDoHoje, GradeDeCards, GrupoDoHoje } from './GrupoDoHoje';
 import { DataDaSuaSemana, SuaSemana } from './SuaSemana';
 import { maisDoCard } from '../modelo/cardDasProducoes';
@@ -59,34 +53,30 @@ import { diasDaSuaSemana, type EquipeDaEscala } from '../modelo/minhaEscala';
 import './areas.css';
 import './hoje.css';
 
-/* O Hoje (#269, a spec #268): a tela inicial de todos, no lugar da Fila como entrada. Uma mesa de blocos por assunto,
-   escolhidos pelas permissões (src/modelo/hoje.ts): duas colunas de trabalho e, à direita, os Avisos (#270); no
-   celular, os Avisos primeiro e as colunas depois. A Fila não mora no corpo: é o número na aba do topo (hoje-colunas).
-   Os blocos do Designer: Meus cards (as artes, o prazo, marcar a arte, copiar a saída e o Entregue) e Chegou (o
-   Produzir), com as mesmas peças das Produções: o `CardDaTela` na forma `item`, o `useEtapaDoCard` (a mudança na hora e a caixinha do desfazer), o card aberto universal e as Vagas. Na vista
-   do designer (#561, `arranjoDoHoje`), a mesa vira o arranjo em colunas (`ArranjoDoHoje`, hoje-colunas):
-   as Demandas (os Meus cards no card leve das Produções, empilhados direto no fundo), o Chegou e os Avisos curtos
-   no cartão de grupo; a data do título abre a `SuaSemana`, com a equipe, no lugar da Minha escala. Os do
+/* O Hoje (#269, a spec #268): a tela inicial de todos, no lugar da Fila como entrada. Os blocos por assunto vêm das
+   permissões (src/modelo/hoje.ts) e, em todas as vistas, são os grupos do arranjo em colunas (`ArranjoDoHoje` e
+   `GrupoDoHoje`, hoje-colunas, o visual aprovado na vista do designer, #561): o trabalho da pessoa na primeira coluna,
+   o que chega para ela na segunda e os Avisos curtos no lado; a data do título abre a `SuaSemana`, com a equipe, para
+   quem tem escala. A Fila não mora no corpo: é o número na aba do topo. Os do Designer: as Demandas (os cards dele no
+   card leve das Produções; marcar as artes, copiar a saída e entregar ficam no card aberto) e o Chegou (o Produzir),
+   com as mesmas peças das Produções: o `CardDaTela`, o `useEtapaDoCard` (a mudança na hora e a caixinha do desfazer),
+   o card aberto universal e as Vagas. Os do
    Editor (#272): o Recado do dia (o `RecadoDoDia` da Pauta), a Minha pauta (o hoje dele: a pauta do dia junto com as
    Produções com o nome dele no card, com o turno e a ilha) e os Próximos dias, os itens no mesmo `CardDaTela`, com a
    etapa da arte escrita como na Pauta e, na arte pronta, o copiar da saída da arte. Os do Redator (#273): Escrevendo (o
    Continuar e o Novo roteiro), Voltou para você (o comentário ainda não visto e a alteração pedida) e O resto do ciclo,
    que começa recolhido (a `Dobra`, como os grupos das Produções); os itens no mesmo desenho do `CardDaTela` na forma
    `item`, com o `ItemDoRoteiro`. Os do Produtor do design (#274): o Panorama (os números da equipe inteira e as
-   atrasadas; o card que já mora noutro bloco é a `LinhaCurta`, "seu" leva aos Meus cards), A equipe hoje (pela escala da
+   atrasadas; o card que já mora noutro bloco é a `LinhaCurta`, "seu" leva às Demandas), A equipe hoje (pela escala da
    arte: o turno, a folga e a `CargaNaBarra` dos grupos das Produções) e o Sem designer (o Atribuir, o `BalaoDeEscolha`
    do "+" dos designers do card aberto com o turno e a carga, ao lado do Produzir, com a caixinha do desfazer). Os do
    Produtor da edição (#275): o Para escalar (#585, só na demonstração: as chamadas sem dia, o "Pôr em…" os editores
-   de hoje e o que ficou no rascunho, com o Publicar no Montar daquele dia; sem nada esperando, o bloco fecha a vaga),
+   de hoje e o que ficou no rascunho, com o Publicar no Montar daquele dia; sem nada esperando, o grupo fecha a vaga),
    Hoje na edição (a arte atrasada do que a edição faz hoje, no `CardDaTela` ou na `LinhaCurta` quando o card já mora noutro bloco, e o que sobrou sem editor, com o Escalar), Amanhã (a pauta de
    amanhã no Montar, com o atalho do Montar, e as claquetes sem Produção), num `ResumoNoHoje`, e as Ausências que
    chegaram, no desenho dos Avisos. */
 
 type Recolhe = { recolhido: boolean; alternar: () => void };
-
-/** O recolher de cada bloco do Hoje (#333), que a mesa dá a todos os blocos dela: a escolha da pessoa, lembrada neste
-    navegador. Com a busca, todo bloco abre e mostra o que achou. */
-const RecolheDoHoje = createContext<((id: IdDoBloco) => Recolhe) | null>(null);
 
 /** Os blocos recolhidos da pessoa (#333), lidos e guardados no navegador, por pessoa (sem o navegador guardar, valem
     só nesta visita). No dia de folga (#570), o Chegou começa recolhido, e abrir ou recolher vale só nesta visita. */
@@ -120,36 +110,6 @@ function useBlocosRecolhidos(buscando: boolean, deFolga: boolean): (id: IdDoBloc
       },
     }),
     [guardados, doDia, buscando, deFolga, chave],
-  );
-}
-
-/** O bloco do Hoje: o título na letra dos títulos, o que ele é ao lado (`sub`) e a `Conta`; o corpo embaixo. Com
-    `recolhe` (#273; #333: todo bloco da mesa do Hoje, pela `RecolheDoHoje`), a cabeça toda recolhe e mostra, com a
-    seta, e o corpo dobra na `Dobra` (como os grupos das Produções); recolhido, fica a cabeça com a contagem. */
-export function BlocoDoHoje({ id, titulo, sub, n, rotulo, recolhe: deFora, children }: { id: IdDoBloco; titulo: string; sub?: string; n?: number; rotulo?: string; recolhe?: Recolhe; children: ReactNode }) {
-  const daMesa = useContext(RecolheDoHoje);
-  const recolhe = deFora ?? daMesa?.(id);
-  const cabeca = (
-    <>
-      <h2 id={`hoje-bloco-${id}`}>{titulo}</h2>
-      {sub && <span className="hoje-bloco-sub">{sub}</span>}
-      {n !== undefined && <Conta n={n} rotulo={rotulo ?? `${n}`} />}
-    </>
-  );
-  if (recolhe)
-    return (
-      <section className="hoje-bloco" data-bloco={id} data-recolhido={recolhe.recolhido || undefined} aria-labelledby={`hoje-bloco-${id}`}>
-        <CabecaQueRecolhe id={`hoje-bloco-${id}`} corpo={`hoje-bloco-${id}-corpo`} titulo={titulo} sub={sub} n={n} rotuloDaConta={rotulo} recolhido={recolhe.recolhido} alternar={recolhe.alternar} />
-        <Dobra id={`hoje-bloco-${id}-corpo`} dobrada={recolhe.recolhido} className="hoje-bloco-corpo">
-          {children}
-        </Dobra>
-      </section>
-    );
-  return (
-    <section className="hoje-bloco" data-bloco={id} aria-labelledby={`hoje-bloco-${id}`}>
-      <header className="hoje-bloco-cabeca">{cabeca}</header>
-      <div className="hoje-bloco-corpo">{children}</div>
-    </section>
   );
 }
 
@@ -262,40 +222,7 @@ function paraAprovarNoItem(p: ParaAprovar) {
     sem caixa nem acento; sem termo, todos. */
 const casa = (c: CardDaProducao, termo: string) => !termo.trim() || bateNoCardDaTela(c, termo);
 
-/** As artes do item dos Meus cards: as do pedido e as alterações (#234), cada uma marca e desmarca com um toque. */
-function ArtesNoItem({ artes, marcar }: { artes: ArteDoCard[]; marcar?: (a: ArteDoCard) => void }) {
-  const desde = useDesdeDaMarca(artes.filter((a) => a.feita).map((a) => a.nome));
-  const { artes: doPedido, alteracoes } = separarAsAlteracoes(artes);
-  const lista = [...doPedido, ...alteracoes];
-  if (!lista.length) return null;
-  return (
-    <ol className="artes so-lista pa-artes hoje-artes" aria-label="Artes">
-      <Vagas eixo="x" itens={lista} chave={(a) => a.nome}>
-        {(a) => {
-          const alteracao = alteracoes.includes(a);
-          const n = (alteracao ? alteracoes.indexOf(a) + doPedido.length : doPedido.indexOf(a)) + 1;
-          return <ArteDaProducao chip arte={a} n={n} desde={desde.get(a.nome)} fogo={false} alteracao={alteracao} rotulo={alteracao ? semOPrefixo(a.nome) : undefined} marcar={marcar && (() => marcar(a))} />;
-        }}
-      </Vagas>
-    </ol>
-  );
-}
-
-/**
- * As artes do item dos Meus cards nas Artes do card (#481): a instância do card, a mesma do card aberto. O marcar muda a
- * lista na hora, o último pedido vence (#289) e a recusa volta a lista ao que era, com o aviso pronto. Cada item usa a
- * instância do card dele enquanto está na tela; as releituras do Hoje chegam a ela pelo `artesDosCards.releitura()`.
- */
-function ArtesDoCardNoHoje({ c, lida, voce, marca, avisar, aoResponder }: { c: CardDaProducao; lida: ExtrasDoCardNoHoje | undefined; voce: string | null; /** marca e desmarca (só a designer) */ marca: boolean; avisar: (aviso: string) => void; aoResponder: Parameters<ArtesDoCard['aoResponder']>[0] }) {
-  const artes = useArtesDoCard(c.id, { lida: lida ?? null, card: c, voce, avisar, aoResponder });
-  // a lista que o Hoje leu, até a instância ter uma (a do card aberto, se ele leu antes, vale)
-  useEffect(() => {
-    if (lida?.artesDoCard && !artesDosCards.de(c.id).ler().artes) artes.receber(lida);
-  }, [c.id, lida, artes]);
-  return <ArtesNoItem artes={artes.artes as ArteDoCard[]} marcar={marca ? (a) => void artes.marcar(a.nome) : undefined} />;
-}
-
-/** O copiar da saída da arte do card no item (#269: os Meus cards do Designer; #272: a arte pronta do Editor, que pega
+/** O copiar da saída da arte do card no item (#272: a arte pronta do Editor, que pega
     as artes dali para importar), o mesmo dos caminhos do card aberto (o `BotaoDeCopiar` só ícone); sem a saída inteira
     (sem atração, sem a pasta), não aparece. */
 function CopiarASaida({ c, extras, raizes }: { c: CardDaProducao; extras?: ExtrasDoCardNoHoje; raizes: LeituraDoHoje['raizes'] }) {
@@ -332,7 +259,7 @@ function notaDoDesigner(nome: string, equipe: readonly PessoaDaEquipe[]): string
 
 /** A marca da linha curta e o bloco a que ela leva, por onde o card mora. */
 const MARCA_DA_CURTA: Record<OndeMora, { marca: string; bloco: string }> = {
-  meus: { marca: 'seu', bloco: 'Meus cards' },
+  meus: { marca: 'seu', bloco: 'Demandas' },
   semdesigner: { marca: 'sem designer', bloco: 'Sem designer' },
   chegou: { marca: 'chegou', bloco: 'Chegou' },
   pauta: { marca: 'sua pauta', bloco: 'Minha pauta' },
@@ -663,8 +590,6 @@ export interface RoteirosNoHoje {
 export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar, irAoQuePrecisa, producoes }: { topo: ReactNode; /** a volta da tela do roteiro aberta pelo card (#228, #252): a rolagem e o card aberto de novo */ volta?: Volta | null; roteiros?: RoteirosNoHoje; /** o Montar a pauta no dia (#275, #286): só para quem monta a pauta; sem ele, nenhum atalho */ montar?: (dia: string) => void; /** as páginas do Precisa de você (#276): as Pessoas, as Duplicadas, o Sistema */ irAoQuePrecisa?: (destino: DestinoDoPrecisa) => void; /** #573: as Produções com os filtros ligados (o número do Panorama) */ producoes?: (filtros: FiltrosDasProducoes) => void }) {
   const permissoes = permissoesDeQuemUsa();
   const blocos = blocosDoHoje(permissoes);
-  // hoje-colunas: a vista do designer é o arranjo em colunas; as outras, a mesa de blocos
-  const colunas = arranjoDoHoje(blocos) === 'colunas';
   const doTrabalho = [...blocos.colunas[0], ...blocos.colunas[1]];
   const temOsDoDesigner = doTrabalho.some((b) => b === 'meus' || b === 'chegou' || b === 'semdesigner');
   // os do Produtor do design (#274): o Panorama, A equipe hoje e o Sem designer
@@ -795,14 +720,6 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
     return { ...etapa.acoes(c), arrastar: null, botoes: false, mais, juntar: () => etapa.juntar(c), sair: () => etapa.sairDoCard(c) };
   };
 
-  /** A resposta do último pedido das artes de um card (#481): as artes ficam nos extras (o item que volta à tela) e o
-      card, no bloco certo. */
-  const respostaDasArtes = (id: string): Parameters<ArtesDoCard['aoResponder']>[0] => (r) => {
-    const artes = r.aberta?.artesDoCard;
-    if (artes) setExtras((x) => ({ ...x, [id]: { ...x[id], artesDoCard: artes } }));
-    if (r.producao) aplicar(r.producao);
-  };
-
   /** Abrir o card limpa a marca "mudou" na hora (#271); o card aberto guarda no servidor que a pessoa o viu. */
   const tirarAMarca = (id: string) => setMudou((m) => (m.has(id) ? new Set([...m].filter((x) => x !== id)) : m));
   /** Abrir o card (o mesmo card aberto das Produções): #497, na hora, com a leitura que começou no toque, se já chegou. */
@@ -893,7 +810,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   };
   /** A linha curta do Panorama leva ao card no bloco dele: a rolagem até ele e o foco. */
   const irAoCard = (id: string, bloco: IdDoBloco) => {
-    const el = document.querySelector<HTMLElement>(`.hoje-bloco[data-bloco="${bloco}"] .prod-card[data-producao="${CSS.escape(id)}"]`);
+    const el = document.querySelector<HTMLElement>(`.hoje-grupo[data-bloco="${bloco}"] .prod-card[data-producao="${CSS.escape(id)}"]`);
     if (!el) return;
     el.scrollIntoView({ block: 'center', behavior: semMovimento() ? 'auto' : 'smooth' });
     el.focus({ preventScroll: true });
@@ -925,11 +842,8 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   const buscando = !!busca.trim();
   // todo bloco recolhe (#333), lembrado por pessoa; O resto do ciclo (#273) começa recolhido; a busca abre todos
   const recolheDoBloco = useBlocosRecolhidos(buscando, deFolga);
-  const nComPrazoHoje = comPrazoHoje(cards.meus, hoje).length;
   const minhaPauta = (pauta?.hoje ?? []).filter((i) => casa(i.card, busca));
   const proximos = (pauta?.proximos ?? []).filter((i) => casa(i.card, busca));
-  // o resumo do Editor: quantas do hoje dele já têm a arte entregue (a contagem do dia da Pauta)
-  const nComArte = (pauta?.hoje ?? []).filter((i) => i.card.etapa === 'entregue').length;
   // os do Redator (#273)
   const escrevendo = (roteiros?.escrevendo ?? []).filter((r) => casaORoteiro(r, busca));
   const voltouParaVoce = (roteiros?.voltou ?? []).filter((r) => casaORoteiro(r, busca));
@@ -1017,36 +931,32 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   const atrasadaNaEdicao = (a: AtrasadaNaEdicao) => (a.curta ? <LinhaCurta c={a.card} onde={a.curta} ir={() => irAoCard(a.card.id, a.curta!)} /> : itemDaEdicao(a));
 
   const chegouEm = (c: CardDaProducao) => quandoChegou(extras[c.id]?.entradaEm, hoje);
-  const item = (c: CardDaProducao, seu: boolean) => (
+  const item = (c: CardDaProducao) => (
     <CardDaTela
       como="div"
       c={c}
       hoje={hoje}
       acoes={acoes(c)}
       abrir={(el) => abrir(c, el)}
-      forma={
-        seu
-          ? { forma: 'item', sugerirPrazo: true, mudou: mudou.has(c.id) && aberta?.card.id !== c.id, designerDoGrupo: designer ?? undefined, artes: <ArtesDoCardNoHoje c={c} lida={extras[c.id]} voce={designer} marca={!!designer} avisar={setRecusaDaArte} aoResponder={respostaDasArtes(c.id)} />, antesDosBotoes: lido && <CopiarASaida c={c} extras={extras[c.id]} raizes={lido.raizes} /> }
-          : {
-              forma: 'item',
-              mudou: mudou.has(c.id) && aberta?.card.id !== c.id,
-              // #571: o card cujo roteiro espera a revisão diz "falta revisar", com o caminho para ela
-              depoisDoPrazo: (chegouEm(c) || c.faltaRevisar) && (
-                <>
-                  {chegouEm(c) && <span className="hoje-chegou">{chegouEm(c)}</span>}
-                  {c.faltaRevisar && <FaltaRevisar roteiro={c.faltaRevisar} />}
-                </>
-              ),
-              // no Sem designer (#274), o Atribuir ao lado do Produzir
-              antesDosBotoes: coordena && lido?.designers && <AtribuirNoItem c={c} designers={lido.designers} equipe={equipe} atribuir={(nome) => atribuir(c, nome)} />,
-            }
-      }
+      forma={{
+        forma: 'item',
+        mudou: mudou.has(c.id) && aberta?.card.id !== c.id,
+        // #571: o card cujo roteiro espera a revisão diz "falta revisar", com o caminho para ela
+        depoisDoPrazo: (chegouEm(c) || c.faltaRevisar) && (
+          <>
+            {chegouEm(c) && <span className="hoje-chegou">{chegouEm(c)}</span>}
+            {c.faltaRevisar && <FaltaRevisar roteiro={c.faltaRevisar} />}
+          </>
+        ),
+        // no Sem designer (#274), o Atribuir ao lado do Produzir
+        antesDosBotoes: coordena && lido?.designers && <AtribuirNoItem c={c} designers={lido.designers} equipe={equipe} atribuir={(nome) => atribuir(c, nome)} />,
+      }}
     />
   );
 
   /** O item da pauta do Editor (#272): o card sem os botões da etapa (a edição se entrega no card aberto), a etapa da
       arte escrita como na Pauta ("Arte OK") e, nos Próximos dias, o dia; na arte pronta, o copiar da saída da arte (de
-      onde a edição pega as artes para importar), o mesmo dos Meus cards. */
+      onde a edição pega as artes para importar). */
   const itemDaPauta = (c: CardDaProducao, dia?: { dia: string; de: 'pauta' | 'exibe' }) => (
     <CardDaTela
       como="div"
@@ -1073,32 +983,34 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   const listaDoChegou = (
     <ul className="hoje-lista">
       <Vagas itens={chegou} chave={(c) => c.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nada sem designer</Vazio>}>
-        {(c) => item(c, false)}
+        {item}
       </Vagas>
     </ul>
   );
   // os Avisos (#270): o grupo abre a vaga dele quando chega o primeiro e fecha quando sai o último
   const todosOsAvisos = avisos.avisos ?? [];
-  const osAvisos = (curto: boolean) => (
+  const osAvisos = (
     <Vagas itens={todosOsAvisos.filter((a) => casaOAviso(a, busca))} chave={(a) => a.id} como="li" vazio={buscando ? <NadaNaBusca termo={busca} /> : null}>
-      {(a) => <AvisoNoHoje a={a} hoje={hoje} curto={curto} abrir={(origem) => abrirDoAviso(a, origem)} tirar={() => tirarOAviso(a)} />}
+      {(a) => <AvisoNoHoje a={a} hoje={hoje} curto abrir={(origem) => abrirDoAviso(a, origem)} tirar={() => tirarOAviso(a)} />}
     </Vagas>
   );
+  // as Demandas (#561): o card leve das Produções, sem o Entregar (marcar as artes, copiar a saída e entregar ficam no card aberto)
+  const demanda = (c: CardDaProducao) => <CardDaTela como="div" c={c} hoje={hoje} acoes={acoesDaDemanda(c)} abrir={(el) => abrir(c, el)} forma={{ forma: 'leve', sigla: true, tomDe, mudou: mudou.has(c.id) && aberta?.card.id !== c.id }} />;
 
   const bloco = (id: IdDoBloco): ReactNode => {
     if (id === 'aprovar')
       return (
-        <BlocoDoHoje key={id} id={id} titulo="Para aprovar" n={paraAprovar.length} rotulo={`${paraAprovar.length} ${paraAprovar.length === 1 ? 'roteiro para aprovar' : 'roteiros para aprovar'}`}>
+        <GrupoDoHoje key={id} id={id} icone="folha" titulo="Para aprovar" n={paraAprovar.length} rotulo={`${paraAprovar.length} ${paraAprovar.length === 1 ? 'roteiro para aprovar' : 'roteiros para aprovar'}`} recolhe={recolheDoBloco(id)} corpo="linhas">
           <ul className="hoje-lista">
             <Vagas itens={paraAprovar} chave={(x) => x.r.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nenhum roteiro esperando aprovação</Vazio>}>
               {({ r, pedido }) => <ItemDoRoteiro r={r} hoje={hoje} mudou={false} abrir={() => caminhosDosRoteiros?.abrirEscrito(r.id)} pedido={pedido} />}
             </Vagas>
           </ul>
-        </BlocoDoHoje>
+        </GrupoDoHoje>
       );
     if (id === 'escrevendo')
       return (
-        <BlocoDoHoje key={id} id={id} titulo="Escrevendo" n={escrevendo.length} rotulo={`${escrevendo.length} ${escrevendo.length === 1 ? 'roteiro sendo escrito' : 'roteiros sendo escritos'}`}>
+        <GrupoDoHoje key={id} id={id} icone="lapis" titulo="Escrevendo" n={escrevendo.length} rotulo={`${escrevendo.length} ${escrevendo.length === 1 ? 'roteiro sendo escrito' : 'roteiros sendo escritos'}`} recolhe={recolheDoBloco(id)} corpo="linhas">
           <ul className="hoje-lista">
             <Vagas itens={escrevendo} chave={(r) => r.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nenhum roteiro sendo escrito</Vazio>}>
               {itemDoRoteiro}
@@ -1109,33 +1021,27 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
               <BotaoNovoRoteiro abrir={caminhosDosRoteiros.abrirEscrito} falhou={setRecusaDoRoteiro} />
             </div>
           )}
-        </BlocoDoHoje>
+        </GrupoDoHoje>
       );
     if (id === 'voltou')
       return (
-        <BlocoDoHoje key={id} id={id} titulo="Voltou para você" n={voltouParaVoce.length} rotulo={`${voltouParaVoce.length} ${voltouParaVoce.length === 1 ? 'roteiro voltou' : 'roteiros voltaram'}`}>
+        <GrupoDoHoje key={id} id={id} icone="desfazer" titulo="Voltou para você" n={voltouParaVoce.length} rotulo={`${voltouParaVoce.length} ${voltouParaVoce.length === 1 ? 'roteiro voltou' : 'roteiros voltaram'}`} recolhe={recolheDoBloco(id)} corpo="linhas">
           <ul className="hoje-lista">
             <Vagas itens={voltouParaVoce} chave={(r) => r.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nada voltou para você</Vazio>}>
               {itemDoRoteiro}
             </Vagas>
           </ul>
-        </BlocoDoHoje>
+        </GrupoDoHoje>
       );
     if (id === 'ciclo')
       return (
-        <BlocoDoHoje
-          key={id}
-          id={id}
-          titulo="O resto do ciclo"
-          n={restoDoCiclo.length}
-          rotulo={`${restoDoCiclo.length} ${restoDoCiclo.length === 1 ? 'roteiro no ciclo' : 'roteiros no ciclo'}`}
-        >
+        <GrupoDoHoje key={id} id={id} icone="etapas" titulo="O resto do ciclo" n={restoDoCiclo.length} rotulo={plural(restoDoCiclo.length, 'roteiro no ciclo', 'roteiros no ciclo')} recolhe={recolheDoBloco(id)} corpo="linhas">
           <ul className="hoje-lista">
             <Vagas itens={restoDoCiclo} chave={(r) => r.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nenhum roteiro seu no ciclo</Vazio>}>
               {itemDoRoteiro}
             </Vagas>
           </ul>
-        </BlocoDoHoje>
+        </GrupoDoHoje>
       );
     if (id === 'recado') {
       // o recado do dia da coordenação (a peça da Pauta), abrindo a vaga quando chega e fechando quando sai
@@ -1149,24 +1055,24 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
     if (id === 'pauta') {
       const sub = [turnoEscrito(pauta?.turno ?? null), pauta?.ilha ?? ''].filter(Boolean).join(' · ');
       return (
-        <BlocoDoHoje key={id} id={id} titulo="Minha pauta" sub={sub || undefined} n={minhaPauta.length} rotulo={`${minhaPauta.length} ${minhaPauta.length === 1 ? 'claquete sua hoje' : 'claquetes suas hoje'}`}>
+        <GrupoDoHoje key={id} id={id} icone="edicao" titulo="Minha pauta" sub={sub || undefined} n={minhaPauta.length} rotulo={`${minhaPauta.length} ${minhaPauta.length === 1 ? 'claquete sua hoje' : 'claquetes suas hoje'}`} recolhe={recolheDoBloco(id)} corpo="linhas">
           <ul className="hoje-lista">
             <Vagas itens={minhaPauta} chave={(i) => i.card.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>{pauta?.erro ? 'a Pauta não respondeu' : 'nada na sua pauta hoje'}</Vazio>}>
               {(i) => itemDaPauta(i.card)}
             </Vagas>
           </ul>
-        </BlocoDoHoje>
+        </GrupoDoHoje>
       );
     }
     if (id === 'proximos')
       return (
-        <BlocoDoHoje key={id} id={id} titulo="Próximos dias" n={proximos.length} rotulo={`${proximos.length} ${proximos.length === 1 ? 'claquete nos próximos dias' : 'claquetes nos próximos dias'}`}>
+        <GrupoDoHoje key={id} id={id} icone="semana" titulo="Próximos dias" n={proximos.length} rotulo={`${proximos.length} ${proximos.length === 1 ? 'claquete nos próximos dias' : 'claquetes nos próximos dias'}`} recolhe={recolheDoBloco(id)} corpo="linhas">
           <ul className="hoje-lista">
             <Vagas itens={proximos} chave={(i) => i.card.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nada nos próximos dias</Vazio>}>
               {(i) => itemDaPauta(i.card, i)}
             </Vagas>
           </ul>
-        </BlocoDoHoje>
+        </GrupoDoHoje>
       );
     if (id === 'escalar') {
       if (!comOEscalar) return null;
@@ -1183,7 +1089,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
       return (
         <Vagas key={id} itens={tem ? [id] : []} chave={(k) => k}>
           {() => (
-            <BlocoDoHoje id={id} titulo="Para escalar" n={n} rotulo={`${n} ${n === 1 ? 'chamada sem dia' : 'chamadas sem dia'}`}>
+            <GrupoDoHoje id={id} icone="lista" titulo="Para escalar" n={n} rotulo={`${n} ${n === 1 ? 'chamada sem dia' : 'chamadas sem dia'}`} recolhe={recolheDoBloco(id)} corpo="linhas">
               <ul className="hoje-lista">
                 <Vagas itens={linhas} chave={(l) => (l.k === 'claquete' ? l.c.chave : `rascunho-${l.dia}`)} como="li" vazio={buscando ? <NadaNaBusca termo={busca} /> : null}>
                   {(l) =>
@@ -1220,7 +1126,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
                   {erro || aviso}
                 </p>
               )}
-            </BlocoDoHoje>
+            </GrupoDoHoje>
           )}
         </Vagas>
       );
@@ -1232,7 +1138,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
       const linhas: ({ k: 'sobrou' } | { k: 'card'; a: AtrasadaNaEdicao })[] = [...atrasadasNaEdicao.map((a) => ({ k: 'card' as const, a })), ...(sobrouNaBusca.length ? [{ k: 'sobrou' as const }] : [])];
       const n = daEdicao.length + (sobrou.length ? 1 : 0);
       return (
-        <BlocoDoHoje key={id} id={id} titulo="Hoje na edição" n={n} rotulo={`${daEdicao.length} ${daEdicao.length === 1 ? 'arte atrasada' : 'artes atrasadas'}${sobrou.length ? `, ${sobrou.length} sem editor` : ''}`}>
+        <GrupoDoHoje key={id} id={id} icone="relogio" titulo="Hoje na edição" n={n} rotulo={`${daEdicao.length} ${daEdicao.length === 1 ? 'arte atrasada' : 'artes atrasadas'}${sobrou.length ? `, ${sobrou.length} sem editor` : ''}`} recolhe={recolheDoBloco(id)} corpo="linhas">
           <ul className="hoje-lista">
             <Vagas
               itens={linhas}
@@ -1259,7 +1165,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
               }
             </Vagas>
           </ul>
-        </BlocoDoHoje>
+        </GrupoDoHoje>
       );
     }
     if (id === 'amanha') {
@@ -1267,7 +1173,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
       const semNaBusca = buscando ? sem.filter((t) => nomeComparavel(t).includes(nomeComparavel(busca))) : sem;
       const linhas = amanha ? [...(!buscando ? ['pauta'] : []), ...(semNaBusca.length ? ['sem-producao'] : [])] : [];
       return (
-        <BlocoDoHoje key={id} id={id} titulo="Amanhã" sub={amanha ? diaComASemana(amanha.dia) : undefined}>
+        <GrupoDoHoje key={id} id={id} icone="calendario" titulo="Amanhã" sub={amanha ? diaComASemana(amanha.dia) : undefined} recolhe={recolheDoBloco(id)} corpo="linhas">
           <ul className="hoje-lista">
             <Vagas itens={linhas} chave={(k) => k} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : null}>
               {(k) =>
@@ -1309,74 +1215,74 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
               }
             </Vagas>
           </ul>
-        </BlocoDoHoje>
+        </GrupoDoHoje>
       );
     }
     if (id === 'precisa') {
       const todos = lido?.precisa ?? [];
       const itens = todos.filter((i) => casaOQuePrecisa(i, busca));
       return (
-        <BlocoDoHoje key={id} id={id} titulo="Precisa de você" n={todos.length} rotulo={`${todos.length} ${todos.length === 1 ? 'assunto' : 'assuntos'}`}>
+        <GrupoDoHoje key={id} id={id} icone="atencao" titulo="Precisa de você" n={todos.length} rotulo={`${todos.length} ${todos.length === 1 ? 'assunto' : 'assuntos'}`} recolhe={recolheDoBloco(id)} corpo="linhas">
           <ul className="hoje-lista">
             <Vagas itens={itens} chave={(i) => i.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nada precisa de você</Vazio>}>
               {(i) => <ItemQuePrecisaNoHoje i={i} hoje={hoje} ir={irAoQuePrecisa} />}
             </Vagas>
           </ul>
-        </BlocoDoHoje>
+        </GrupoDoHoje>
       );
     }
     if (id === 'noar')
       return (
-        <BlocoDoHoje key={id} id={id} titulo="No ar hoje" sub="só para ler" n={todasNoAr.length} rotulo={`${todasNoAr.length} no ar hoje`}>
+        <GrupoDoHoje key={id} id={id} icone="tela" titulo="No ar hoje" n={todasNoAr.length} rotulo={`${todasNoAr.length} no ar hoje`} recolhe={recolheDoBloco(id)} corpo="linhas">
           <ul className="hoje-lista">
             <Vagas itens={noAr} chave={(c) => c.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nada vai ao ar hoje</Vazio>}>
               {(c) => <CardDaTela como="div" c={c} hoje={hoje} acoes={null} abrir={(el) => abrir(c, el)} forma={{ forma: 'item' }} />}
             </Vagas>
           </ul>
-        </BlocoDoHoje>
+        </GrupoDoHoje>
       );
     if (id === 'ausencias') {
       const todas = lido?.ausencias ?? [];
       return (
-        <BlocoDoHoje key={id} id={id} titulo="Ausências" sub="que chegaram" n={todas.length} rotulo={`${todas.length} ${todas.length === 1 ? 'ausência nova' : 'ausências novas'}`}>
+        <GrupoDoHoje key={id} id={id} icone="pessoa" titulo="Ausências" n={todas.length} rotulo={`${todas.length} ${todas.length === 1 ? 'ausência nova' : 'ausências novas'}`} recolhe={recolheDoBloco(id)} corpo="linhas">
           <ul className="hoje-lista">
             <Vagas itens={ausencias} chave={(a) => a.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nenhuma ausência nova</Vazio>}>
               {(a) => <AusenciaNoHoje a={a} hoje={hoje} />}
             </Vagas>
           </ul>
-        </BlocoDoHoje>
+        </GrupoDoHoje>
       );
     }
     if (id === 'meus')
       return (
-        <BlocoDoHoje key={id} id={id} titulo="Meus cards" n={meus.length} rotulo={`${meus.length} ${meus.length === 1 ? 'card seu' : 'cards seus'}`}>
-          <ul className="hoje-lista">
+        <GrupoDoHoje key={id} id={id} icone="colunas" titulo="Demandas" n={meus.length} rotulo={plural(meus.length, 'card seu', 'cards seus')} recolhe={recolheDoBloco(id)} corpo="cards">
+          <GradeDeCards rotulo="Demandas">
             <Vagas itens={meus} chave={(c) => c.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nenhum card seu</Vazio>}>
-              {(c) => item(c, true)}
+              {demanda}
             </Vagas>
-          </ul>
-        </BlocoDoHoje>
+          </GradeDeCards>
+        </GrupoDoHoje>
       );
     if (id === 'chegou')
       return (
-        <BlocoDoHoje key={id} id={id} titulo="Chegou" sub="Entrada" n={chegou.length} rotulo={`${chegou.length} na Entrada`}>
+        <GrupoDoHoje key={id} id={id} icone="baixar" titulo="Chegou" n={chegou.length} rotulo={plural(chegou.length, 'card sem designer', 'cards sem designer')} recolhe={recolheDoBloco(id)} corpo="linhas">
           {listaDoChegou}
-        </BlocoDoHoje>
+        </GrupoDoHoje>
       );
     if (id === 'semdesigner')
       return (
-        <BlocoDoHoje key={id} id={id} titulo="Sem designer" sub="Entrada" n={chegou.length} rotulo={`${chegou.length} sem designer`}>
+        <GrupoDoHoje key={id} id={id} icone="pessoas" titulo="Sem designer" n={chegou.length} rotulo={`${chegou.length} sem designer`} recolhe={recolheDoBloco(id)} corpo="linhas">
           <ul className="hoje-lista">
             <Vagas itens={chegou} chave={(c) => c.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nada sem designer</Vazio>}>
-              {(c) => item(c, false)}
+              {item}
             </Vagas>
           </ul>
-        </BlocoDoHoje>
+        </GrupoDoHoje>
       );
     if (id === 'panorama') {
       const n = lido?.panorama?.numeros;
       return (
-        <BlocoDoHoje key={id} id={id} titulo="Panorama" sub="da equipe">
+        <GrupoDoHoje key={id} id={id} icone="andamento" titulo="Panorama" recolhe={recolheDoBloco(id)} corpo="linhas">
           {n && (
             <div className="hoje-numeros" role="group" aria-label="Os números da equipe hoje">
               <span className={`hoje-numero${n.atrasadas ? ' tarde' : ''}`} data-numero="atrasadas">
@@ -1405,12 +1311,12 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
               {atrasadaNoPanorama}
             </Vagas>
           </ul>
-        </BlocoDoHoje>
+        </GrupoDoHoje>
       );
     }
     if (id === 'equipe')
       return (
-        <BlocoDoHoje key={id} id={id} titulo="A equipe hoje" sub="pela escala da arte" n={equipe.length} rotulo={`${equipe.length} ${equipe.length === 1 ? 'pessoa da arte' : 'pessoas da arte'}`}>
+        <GrupoDoHoje key={id} id={id} icone="arte" titulo="A equipe hoje" n={equipe.length} rotulo={`${equipe.length} ${equipe.length === 1 ? 'pessoa da arte' : 'pessoas da arte'}`} recolhe={recolheDoBloco(id)} corpo="linhas">
           {/* #573: o total, com cada card uma vez (o dividido entre duas pessoas conta para cada uma, embaixo) */}
           {lido?.totalDaEquipe && (
             <p className="hoje-equipe-total" aria-label="O total da equipe">
@@ -1424,53 +1330,25 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
               {(p) => <PessoaNaEquipe p={p} />}
             </Vagas>
           </ul>
-        </BlocoDoHoje>
+        </GrupoDoHoje>
       );
-    // a Minha escala (#320): só com a escala da pessoa (o servidor não manda nada sem ela)
-    if (id === 'escala') return lido?.escala ? <BlocoDaMinhaEscala key={id} escala={lido.escala} abrir={(origem, equipe) => setEscalaAberta({ origem, equipe })} /> : null;
-    // os Avisos (#270): o bloco abre a vaga dele quando chega o primeiro e fecha quando sai o último (no celular, vêm
-    // antes dos blocos e somem quando não há nenhum)
+    // os Avisos (#270): o grupo abre a vaga dele quando chega o primeiro e fecha quando sai o último
     return (
       <Vagas key={id} itens={todosOsAvisos.length ? [id] : []} chave={(k) => k}>
         {() => (
-          <BlocoDoHoje id={id} titulo="Avisos" n={todosOsAvisos.length} rotulo={`${todosOsAvisos.length} ${todosOsAvisos.length === 1 ? 'aviso' : 'avisos'}`}>
-            <ul className="hoje-lista">{osAvisos(false)}</ul>
-          </BlocoDoHoje>
+          <GrupoDoHoje id={id} icone="comentario" titulo="Avisos" n={todosOsAvisos.length} rotulo={plural(todosOsAvisos.length, 'aviso', 'avisos')} recolhe={recolheDoBloco(id)} corpo="linhas">
+            <ul className="hoje-lista">{osAvisos}</ul>
+          </GrupoDoHoje>
         )}
       </Vagas>
     );
   };
 
-  /* as colunas (hoje-colunas): Demandas | Chegou | Avisos */
-  const demanda = (c: CardDaProducao) => <CardDaTela como="div" c={c} hoje={hoje} acoes={acoesDaDemanda(c)} abrir={(el) => abrir(c, el)} forma={{ forma: 'leve', sigla: true, tomDe, mudou: mudou.has(c.id) && aberta?.card.id !== c.id }} />;
-  const emColunas = colunas && (
-    <ArranjoDoHoje
-      demandas={
-        <GrupoDoHoje id="meus" icone="colunas" titulo="Demandas" n={meus.length} rotulo={plural(meus.length, 'card seu', 'cards seus')} recolhe={recolheDoBloco('meus')} corpo="cards">
-          <GradeDeCards rotulo="Demandas">
-            <Vagas itens={meus} chave={(c) => c.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nenhum card seu</Vazio>}>
-              {demanda}
-            </Vagas>
-          </GradeDeCards>
-        </GrupoDoHoje>
-      }
-      chegou={
-        <GrupoDoHoje id="chegou" icone="baixar" titulo="Chegou" n={chegou.length} rotulo={plural(chegou.length, 'card sem designer', 'cards sem designer')} recolhe={recolheDoBloco('chegou')} corpo="linhas">
-          {listaDoChegou}
-        </GrupoDoHoje>
-      }
-      lado={
-        <Vagas itens={todosOsAvisos.length ? ['avisos'] : []} chave={(k) => k}>
-          {() => (
-            <GrupoDoHoje id="avisos" icone="comentario" titulo="Avisos" n={todosOsAvisos.length} rotulo={plural(todosOsAvisos.length, 'aviso', 'avisos')} recolhe={recolheDoBloco('avisos')} corpo="linhas">
-              <ul className="hoje-lista">{osAvisos(true)}</ul>
-            </GrupoDoHoje>
-          )}
-        </Vagas>
-      }
-    />
-  );
-  const minhaSemana = colunas ? (lido?.escala?.minhas[0] ?? null) : null;
+  /* as colunas (hoje-colunas): o trabalho da pessoa | o que chega para ela | os Avisos */
+  const arranjo = <ArranjoDoHoje demandas={blocos.colunas[0].map(bloco)} chegou={blocos.colunas[1].map(bloco)} lado={bloco('avisos')} />;
+  // a Sua semana (#561) na data do título, no lugar da Minha escala: a da primeira equipe da pessoa (a outra, de quem
+  // está nas duas, abre no Escala da equipe)
+  const minhaSemana = lido?.escala?.minhas[0] ?? null;
   const equipeDaSemana = useEquipeNosDias(minhaSemana?.equipe ?? null, minhaSemana ? diasDaSuaSemana(minhaSemana, hoje) : []);
 
   return (
@@ -1485,78 +1363,6 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
               <h1>
                 Hoje {minhaSemana ? <DataDaSuaSemana data={dataPorExtenso(hoje)} dia={minhaSemana.dias.find((d) => d.dia === hoje) ?? null} aberta={semanaAberta} alternar={() => setSemanaAberta((a) => !a)} /> : <small>{dataPorExtenso(hoje)}</small>}
               </h1>
-              {/* #561: nas colunas do designer, sem o resumo */}
-              {temBlocos && lido && !colunas && (
-                <p className="hoje-resumo">
-                  {temOsDoDesigner && (
-                    <>
-                      <span>
-                        <NumeroQueConta valor={cards.meus.length} um="card seu" varios="cards seus" />
-                      </span>
-                      <ItemQueAbre ver={nComPrazoHoje > 0} classe="hoje-resumo-prazo">
-                        <NumeroQueConta valor={nComPrazoHoje} um="com prazo hoje" varios="com prazo hoje" />
-                      </ItemQueAbre>
-                    </>
-                  )}
-                  {/* o do Produtor do design (#274): as atrasadas e as sem designer da equipe, quando há */}
-                  {coordena && lido.panorama && (
-                    <>
-                      <ItemQueAbre ver={lido.panorama.numeros.atrasadas > 0} classe="hoje-resumo-atrasadas">
-                        <NumeroQueConta valor={lido.panorama.numeros.atrasadas} um="atrasada" varios="atrasadas" />
-                      </ItemQueAbre>
-                      <ItemQueAbre ver={lido.panorama.numeros.semDesigner > 0} classe="hoje-resumo-sem-designer">
-                        <NumeroQueConta valor={lido.panorama.numeros.semDesigner} um="sem designer" varios="sem designer" />
-                      </ItemQueAbre>
-                    </>
-                  )}
-                  {/* o do Editor (#272): a contagem do dia da Pauta, "1 de 3 com a arte entregue" */}
-                  {temOsDoEditor && pauta && (
-                    <span className="hoje-resumo-arte">
-                      <NumeroQueConta valor={nComArte} um={`de ${pauta.hoje.length} com a arte entregue`} varios={`de ${pauta.hoje.length} com a arte entregue`} />
-                    </span>
-                  )}
-                  {/* o do Produtor da edição (#275): as artes atrasadas na edição de hoje e o que sobrou sem editor, quando há */}
-                  {temOsDaEdicao && lido.edicao && (
-                    <>
-                      <ItemQueAbre ver={lido.edicao.atrasadas.length > 0} classe="hoje-resumo-atrasadas">
-                        <NumeroQueConta valor={lido.edicao.atrasadas.length} um="arte atrasada na edição" varios="artes atrasadas na edição" />
-                      </ItemQueAbre>
-                      <ItemQueAbre ver={lido.edicao.sobrou.length > 0} classe="hoje-resumo-sem-editor">
-                        <NumeroQueConta valor={lido.edicao.sobrou.length} um="sem editor" varios="sem editor" />
-                      </ItemQueAbre>
-                    </>
-                  )}
-                  {/* o do Convidado liberado (#276): quantos vão ao ar hoje */}
-                  {temONoAr && lido.noAr && (
-                    <span>
-                      <NumeroQueConta valor={lido.noAr.length} um="no ar hoje" varios="no ar hoje" />
-                    </span>
-                  )}
-                  {/* o do Administrador (#276): quantos assuntos precisam dele, quando há */}
-                  {temOPrecisa && lido.precisa && (
-                    <ItemQueAbre ver={lido.precisa.length > 0} classe="hoje-resumo-precisa">
-                      <NumeroQueConta valor={lido.precisa.length} um="precisa de você" varios="precisam de você" />
-                    </ItemQueAbre>
-                  )}
-                  {/* o do aprovador (#425): quantos esperam a aprovação, quando há */}
-                  {temOAprovar && lido.paraAprovar && (
-                    <ItemQueAbre ver={lido.paraAprovar.length > 0} classe="hoje-resumo-aprovar">
-                      <NumeroQueConta valor={lido.paraAprovar.length} um="para aprovar" varios="para aprovar" />
-                    </ItemQueAbre>
-                  )}
-                  {/* o do Redator (#273): quantos ele está escrevendo e, quando há, quantos voltaram para ele */}
-                  {temOsDoRedator && roteiros && (
-                    <>
-                      <span>
-                        <NumeroQueConta valor={roteiros.escrevendo.length} um="escrevendo" varios="escrevendo" />
-                      </span>
-                      <ItemQueAbre ver={roteiros.voltou.length > 0} classe="hoje-resumo-voltou">
-                        <NumeroQueConta valor={roteiros.voltou.length} um="voltou para você" varios="voltaram para você" />
-                      </ItemQueAbre>
-                    </>
-                  )}
-                </p>
-              )}
               <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aberta && !escalaAberta} dica="Buscar claquete, atração ou pessoa" rotulo="Buscar no Hoje" />
             </div>
             {minhaSemana && <SuaSemana escala={minhaSemana} hoje={hoje} aberta={semanaAberta} equipe={equipeDaSemana} abrirAEscala={(origem) => setEscalaAberta({ origem, equipe: minhaSemana.equipe })} />}
@@ -1583,17 +1389,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
                 </button>
               </p>
             )}
-            {emColunas || (
-              // todo bloco da mesa recolhe (#333)
-              <RecolheDoHoje.Provider value={recolheDoBloco}>
-                <div className="hoje-mesa">
-                  <div className="hoje-avisos">{blocos.lateral.filter((b) => b === 'avisos').map(bloco)}</div>
-                  <div className="hoje-coluna">{blocos.colunas[0].map(bloco)}</div>
-                  <div className="hoje-coluna">{blocos.colunas[1].map(bloco)}</div>
-                  <div className="hoje-lateral">{blocos.lateral.filter((b) => b !== 'avisos').map(bloco)}</div>
-                </div>
-              </RecolheDoHoje.Provider>
-            )}
+            {arranjo}
             {cardAberto && aberta && (
               <ProducaoAberta
                 producao={cardAberto.id}

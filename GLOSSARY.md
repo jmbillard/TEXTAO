@@ -455,14 +455,14 @@ A forma da arte (cartão, rodapé, lettering, foto…), guardada no acervo pela 
 
 **Hoje**:
 A tela inicial de todos (#269, a spec #268), na raiz (`#/`), no lugar da Fila como entrada; quem não tem o OK continua
-na tela de espera. "Hoje" é o primeiro caminho do topo, com o calendário, e o logo leva a ele. A tela é uma mesa de
-**blocos do Hoje**, escolhidos pelas permissões da pessoa (nunca pelo nome do papel): duas colunas de trabalho e, à
-direita, os **Avisos** (#270) e a Minha escala. No celular, uma coluna só: os Avisos primeiro e os blocos depois, e o
-topo mostra só os caminhos que o papel usa (os outros ficam no computador). Os do Designer (de quem atribui arte):
-**Meus cards** e **Chegou**. A lupa do topo busca nos blocos. A **Fila** não mora no corpo do Hoje: é o número na aba
-"Fila" do topo (ver **Fila**). Na vista do designer, a mesa vira o **Hoje em colunas** (hoje-colunas, depois da linha
-de cabeças do #561): Demandas | Chegou | Avisos no computador, as Demandas e, ao lado, os Avisos em cima do Chegou no
-tablet, e uma coluna só no celular, sem caixa atrás dos grupos; a data do título abre a **Sua semana**.
+na tela de espera. "Hoje" é o primeiro caminho do topo, com o calendário, e o logo leva a ele. A tela mostra os
+**blocos do Hoje**, escolhidos pelas permissões da pessoa (nunca pelo nome do papel), no **Hoje em colunas**
+(hoje-colunas, depois da linha de cabeças do #561, em todas as vistas): o trabalho da pessoa | o que chega | os
+**Avisos** (#270) no computador, o trabalho e, ao lado, os Avisos em cima do que chega no tablet, e uma coluna só no
+celular, cada bloco num cartão de grupo. O topo do celular mostra só os caminhos que o papel usa (os outros ficam no
+computador). Os do Designer (de quem atribui arte): **Demandas** e **Chegou**. A lupa do topo busca nos blocos. A
+**Fila** não mora no corpo do Hoje: é o número na aba "Fila" do topo (ver **Fila**). A data do título abre a **Sua
+semana**.
 _Evitar_: início, dashboard, painel, tela inicial (como nome da tela)
 
 **Precisa de você** (no Hoje):
@@ -569,21 +569,22 @@ por outra pessoa nos últimos 7 dias, que ainda valem, com o motivo, o período,
 `edicaoDoDia`, `pautaDeAmanha` e `ausenciasQueChegaram` (`src/modelo/hoje.ts`).
 
 **Sua semana** (no Hoje):
-A escala de 21 dias da pessoa numa tabela (#561, hoje-colunas), que abre pela data do título do Hoje do designer
+A escala de 21 dias da pessoa numa tabela (#561, hoje-colunas), que abre pela data do título do Hoje
 ("sexta, 4 de dezembro · 14h–23h"): de ontem em diante (hoje é sempre o segundo dia), uma linha por pessoa, a sua
 primeiro e a da equipe embaixo, recolhida de início. O plantão e a folga em destaque; o filtro "só folgas e plantões"
 deixa só eles. Montada como a Agenda (a pastilha do dia e a coluna de cada dia); quantos dias cabem por tela sai da
 largura (14 no computador, 7 no tablet e no celular), com as setas. Ontem vem da escala da equipe (a Minha escala
 começa hoje). Embaixo, os **próximos plantões** (com a supervisão), as **próximas folgas** e as **férias** nos dias da
-Minha escala, e o **Escala da equipe**. No lugar da Minha escala na vista do designer. Sem escala, a data aparece sem o turno e não abre.
+Minha escala, e o **Escala da equipe**. Quem é das duas equipes vê a primeira (a da arte); a outra, no Escala da
+equipe. Sem escala, a data aparece sem o turno e não abre.
 
 **Minha escala** (no Hoje):
-O bloco de quem é da arte ou da edição (#320): os **21 dias** da pessoa a partir de hoje (#323), agrupados por semana de
-segunda a domingo (as semanas além dos 7 primeiros dias, recolhidas; o turno com as horas e a ilha, a folga, a ausência;
-hoje em destaque; a folga num dia de semana, a da 5x2, no fundo tingido) e os **próximos plantões** nesses mesmos 21 dias
-(a virada do mês não esconde plantão), pela **escala da arte** (de quem é da arte) e pela **escala da edição** (a da Pauta, com as ausências, do editor ligado). Sem escala, o bloco não aparece. Um
-toque abre a **escala da equipe** por cima do Hoje: a semana pessoa × dia, você primeiro, com as setas e a busca; quem é
-das duas equipes vê as duas, em abas. A regra é `minhaEscala` (`src/modelo/minhaEscala.ts`).
+Os dias de quem é da arte ou da edição (#320), que a **Sua semana** mostra (o bloco do mesmo nome saiu do Hoje): os
+**21 dias** da pessoa a partir de hoje (#323), até o domingo da última semana (#328), com o turno, as horas e a ilha, a
+folga e a ausência, e os **próximos plantões** nesses mesmos 21 dias (a virada do mês não esconde plantão), pela
+**escala da arte** (de quem é da arte) e pela **escala da edição** (a da Pauta, com as ausências, do editor ligado). O
+**Escala da equipe** abre a escala da equipe por cima do Hoje: a semana pessoa × dia, você primeiro, com as setas e a
+busca; quem é das duas equipes vê as duas, em abas. A regra é `minhaEscala` (`src/modelo/minhaEscala.ts`).
 
 **Plantão** (na escala):
 O dia trabalhado no sábado ou no domingo (o mesmo **plantão** do prazo), o **plantão** marcado na escala da arte

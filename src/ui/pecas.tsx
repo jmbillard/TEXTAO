@@ -212,9 +212,9 @@ export function Conta({ n, rotulo }: { n: number; rotulo: string }) {
 }
 
 /**
- * A divisória recolhível (#159, #284; a da semana da Minha escala, #323): o nome (o dia, a semana) e o fio até a borda;
+ * A divisória recolhível (#159, #284): o nome (o dia, a semana) e o fio até a borda;
  * o clique recolhe ou abre o grupo que vem embaixo, e a recolhida mostra a `Conta` (sem nada a contar, só o nome). A mesma nas colunas das Produções
- * (`DivisoriaDoDia`) e na Minha escala do Hoje. As classes são as `prod-dia-*` (producoes.css).
+ * (`DivisoriaDoDia`). As classes são as `prod-dia-*` (producoes.css).
  * @param mao o nome à mão ("hoje", "esta semana"): 'mao' ou 'mao hoje' (em `--ultra`)
  * @param conta o rótulo da contagem para o leitor de tela ("3 cards", "2 plantões")
  */
