@@ -17,7 +17,8 @@ import { ComentariosDaFolha } from './ComentariosDaFolha';
 import { ComentariosNoTexto } from '../editor/comentarios';
 import { ArtesDaEscrita, BarraDoPolegar, EscritaNaFolha, RodapeDaEscrita } from './EscritaNaFolha';
 import { useDecupagemCabeAoLado, useTelaDeCelular } from './faixa';
-import { DecupagemAoLado, DivisorDaDecupagem, FolhaDaDecupagem, useDecupagemDaEscrita } from './DecupagemAoLado';
+import { DecupagemAoLado, DivisorDaDecupagem, FolhaDaDecupagem, MINIMO_DA_FOLHA, useDecupagem } from './DecupagemAoLado';
+import { useColunaQueCabe } from './colunaQueCabe';
 import { MinimapaDoRoteiro } from './MinimapaDoRoteiro';
 import { BotaoDeVoltar, MarcaDeSalvo, SeletorDePraca } from './pecas';
 import { SeletorComIcones } from './IconeDoSeletor';
@@ -443,16 +444,17 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   const comoDescarta = descartar ? descarteDoEscrito({ autor: meu, estado: estadoDoEscrito, apaga: descartar.apaga }) : null;
   const [menuAberto, setMenuAberto] = useState(false);
   const caixaDoMenu = useRef<HTMLDivElement>(null);
-  // a decupagem (a C do protótipo do editor, #460): com algum TC no texto, ao lado da folha de 1000 px para cima, com os
+  // a Decupagem (a C do protótipo do editor, #460): de 1000 px para cima, sempre ao lado da folha (com ou sem TC), com os
   // outros cartões da lateral atrás de um botão; abaixo, na folha que sobe pelo "···"
-  const decupagem = useDecupagemDaEscrita(editor);
+  const decupagem = useDecupagem(editor);
   const cabeAoLado = useDecupagemCabeAoLado();
-  const temDecupagem = !!editor && decupagem.tcs.length > 0;
-  const decupagemAoLado = temDecupagem && cabeAoLado && !naFolha;
-  const decupagemPeloMenu = temDecupagem && !cabeAoLado && !naFolha;
+  const decupagemAoLado = cabeAoLado && !naFolha;
+  const decupagemPeloMenu = !!editor && !cabeAoLado && !naFolha;
   const [cartoes, setCartoes] = useState(false);
   const [decupagemAberta, setDecupagemAberta] = useState(false);
-  const grade = useRef<HTMLElement>(null);
+  const colunaDaDecupagem = useRef<HTMLElement>(null);
+  // a coluna cabe de onde começa até acima do "?" do canto (o pé, 58 px, e o botão, 30 px, com a folga)
+  useColunaQueCabe(colunaDaDecupagem, colunaDaDecupagem, decupagemAoLado, { alto: 16, pe: 100 });
   // o botão dos outros cartões da lateral diz o que há neles
   const comEnvios = estadoDoEscrito === 'enviado' && comenta;
   const botaoDosCartoes = cartoes ? (comEnvios ? 'Esconder os envios e as artes' : 'Esconder as artes') : comEnvios ? 'Envios e artes' : 'Artes';
@@ -645,7 +647,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
           </span>
         </p>
       )}
-      <main className="escrita" ref={grade}>
+      <main className="escrita">
         <article data-visao={visao} className={`folha-escrita${naFolha ? ' modo-folha' : ''}${vazia ? ' vazia' : ''}${escreve ? '' : ' so-leitura'}${liberado ? '' : ' chegando'}`} aria-label={envio ? 'O último envio do roteiro' : 'Roteiro sendo escrito'} aria-busy={!liberado}>
           <header className="folha-escrita-cabeca">
             <p className="folha-escrita-sobre">
@@ -714,13 +716,13 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
             {comenta && <ComentariosDaFolha id={inicial.id} editor={editor} eu={pessoa} avisar={avisar} pedido={pedidoDeComentario} contar={setAbertos} contarSugestoes={setSugestoes} guardarAncoras={!envio} estreita={decupagemAoLado} />}
             {editor && <EscritaNaFolha editor={editor} escreve={escreve} ponte={ponte} arteAberta={arteAberta} abrirArte={setArteAberta} comentarOTexto={comentarOTexto} />}
           </div>
-          {/* com a decupagem ao lado, o minimapa à esquerda da folha (só com espaço para ele: 1360 px) */}
+          {/* de 1000 px para cima, o minimapa à esquerda da folha (só com espaço para ele: 1360 px), com ou sem TC */}
           {decupagemAoLado && <MinimapaDoRoteiro corpo={corpo} pendentes={SEM_PENDENTES} versao={decupagem.vez} />}
         </article>
-        {decupagemAoLado && <DivisorDaDecupagem grade={grade} />}
+        {decupagemAoLado && <DivisorDaDecupagem minimoDaFolha={visao === 'colunas' ? MINIMO_DA_FOLHA.colunas : MINIMO_DA_FOLHA.texto} />}
         {/* ao lado da folha: a lista das artes (#190), e a decupagem na frente quando ela cabe */}
-        <aside className="escrita-lado" aria-label="Ao lado do roteiro">
-          {decupagemAoLado && editor && (
+        <aside className="escrita-lado" aria-label="Ao lado do roteiro" ref={colunaDaDecupagem}>
+          {decupagemAoLado && (
             <>
               <button type="button" className="botao decupagem-cartoes" aria-expanded={cartoes} onClick={() => setCartoes((v) => !v)}>
                 <Icone nome={cartoes ? 'recolher' : 'expandir'} tam={14} traco={2} />

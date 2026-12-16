@@ -1,10 +1,11 @@
-/* A decupagem ao lado da folha de escrita (a C do protótipo do editor, #460; DecupagemAoLado.tsx). De 1000 px para
-   cima, com algum TC no texto, a folha e a lista ficam lado a lado (a classe `com-decupagem` da página), com o divisor
-   no vão; os outros cartões da lateral ficam atrás do botão. Abaixo, a lista abre na folha que sobe do pé, pelo "···".
-   Sem unha: o estado vai no texto; a lista rola por dentro do cartão, longe dos cantos. */
+/* A Decupagem ao lado da folha (a C do protótipo do editor, #460; DecupagemAoLado.tsx), na folha de escrita e na tela do
+   roteiro. De 1000 px para cima, a folha e a lista ficam sempre lado a lado (a classe `com-decupagem`), com o divisor no
+   vão; abaixo, a lista abre na folha que sobe do pé, pelo "···". Sem unha: o estado vai no texto; a lista rola por
+   dentro do cartão, longe dos cantos. A coluna tem a altura que cabe de onde começa até o pé (`useColunaQueCabe`). */
 
-/* ---------- a lista dos TCs (a mesma nos dois lugares) ---------- */
+/* ---------- a lista dos TCs (a mesma nos três lugares) ---------- */
 .decupagem-tcs { list-style: none; margin: 0; padding: 8px 4px 4px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scroll-padding-top: 8px; }
+.decupagem-vazia { margin: 4px 8px 8px; font-size: 13px; color: var(--tinta2); }
 .decupagem-tc {
   box-sizing: border-box; width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; column-gap: 10px;
   padding: 6px 8px; border: 0; border-radius: 8px; background: none; color: var(--tinta); font: 400 13px/1.35 var(--sans); text-align: left; cursor: pointer;
@@ -13,41 +14,22 @@
 .decupagem-tc:hover { background: var(--neutro); }
 .decupagem-tc:focus-visible { outline: 2px solid var(--ultra); outline-offset: -2px; }
 .decupagem-tc-tempo { font: 600 12px var(--mono); color: var(--edicao); font-variant-numeric: tabular-nums; }
+.decupagem-tc-tempo.sem-tc { font-weight: 500; color: var(--tinta3); }
 .decupagem-tc-oque { min-width: 0; overflow-wrap: anywhere; }
 .decupagem-tc-oque small { display: block; font-size: 11.5px; color: var(--tinta3); }
 .decupagem-tc-imagem { font-family: var(--serifa); font-style: italic; }
 .decupagem-tc-vezes { font: 600 11px var(--mono); color: var(--tinta3); }
 
+/* ---------- o cartão ao lado: a cabeça fixa e a lista que rola por dentro (o fim acima do raio) ---------- */
+.decupagem-ao-lado { display: flex; flex-direction: column; min-height: 0; padding: 0; overflow: clip; }
+.decupagem-ao-lado > .decupagem-cabeca { flex: none; padding-inline: 16px; }
+.decupagem-ao-lado > .decupagem-tcs { flex: 1 1 auto; margin-bottom: 14px; }
+
 /* ---------- lado a lado (de 1000 px para cima) ---------- */
-.divisor-da-decupagem, .decupagem-cartoes { display: none; }
+.divisor-da-decupagem, .decupagem-cartoes, .decupagem-coluna { display: none; }
 @media (min-width: 1000px) {
-  /* a página usa a largura da tela: a folha e a lista dividem o que sobra */
-  .pagina.pagina-escrita.com-decupagem { --largura-da-escrita: 1760px; }
-  .pagina-escrita.com-decupagem .escrita { grid-template-columns: var(--colunas-da-decupagem, minmax(440px, 1fr) minmax(300px, 1fr)); }
-  .pagina-escrita.com-decupagem .escrita.puxando-o-divisor { transition: none; }
-  .pagina-escrita.com-decupagem .escrita > .folha-escrita { grid-column: 1; grid-row: 1; position: relative; min-width: 0; }
-  /* a folha mais estreita: os balões de comentário abrem por cima dela (como abaixo de 1440 px), e o recuo dos lados encolhe */
-  .pagina-escrita.com-decupagem .folha-escrita { --coluna-dos-comentarios: 0px; padding-inline: 32px; }
-  .pagina-escrita.com-decupagem .folha-escrita-corpo { padding-right: 0; }
-
-  /* a lateral vira a decupagem: presa na rolagem, na altura da janela menos o rodapé */
-  .pagina-escrita.com-decupagem .escrita > .escrita-lado {
-    grid-column: 2; grid-row: 1; position: sticky; top: 16px; align-self: start; display: flex; flex-direction: column; gap: 14px;
-    height: calc(var(--altura-visivel, 100vh) - 16px - 34px - 24px); min-height: 320px;
-  }
-  .pagina-escrita.com-decupagem.com-cartoes .escrita > .escrita-lado { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-  /* os outros cartões entram e saem esmaecendo (o display anima no fim) */
-  .pagina-escrita.com-decupagem .escrita-lado > :not(.decupagem-ao-lado, .decupagem-cartoes) { transition: opacity var(--medio) var(--suave), translate var(--medio) var(--suave), display var(--medio) allow-discrete; }
-  .pagina-escrita.com-decupagem:not(.com-cartoes) .escrita-lado > :not(.decupagem-ao-lado, .decupagem-cartoes) { display: none; opacity: 0; translate: 0 -6px; }
-  @starting-style { .pagina-escrita.com-decupagem.com-cartoes .escrita-lado > :not(.decupagem-ao-lado, .decupagem-cartoes) { opacity: 0; translate: 0 -6px; } }
-  .pagina-escrita.com-decupagem .decupagem-cartoes { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none; min-height: 36px; }
-  .decupagem-ao-lado { order: 1; flex: 1 1 auto; min-height: 160px; display: flex; flex-direction: column; }
-  .decupagem-ao-lado[data-recolhida] { flex: none; min-height: 0; }
-  .decupagem-ao-lado > .artes-dobra { flex: 1 1 auto; min-height: 0; }
-  .decupagem-ao-lado > .artes-dobra > div { min-height: 0; height: 100%; display: flex; flex-direction: column; }
-
   /* o divisor no vão (24 px) entre as duas colunas, da altura da folha; a alça fica no meio da janela */
-  .pagina-escrita.com-decupagem .divisor-da-decupagem {
+  .com-decupagem .divisor-da-decupagem {
     display: block; grid-column: 2; grid-row: 1; justify-self: start; align-self: stretch; position: relative; z-index: 2;
     width: 14px; margin-left: -19px; border-radius: 7px; cursor: col-resize; touch-action: none;
   }
@@ -57,40 +39,77 @@
   }
   .divisor-da-decupagem:hover > span, .divisor-da-decupagem.puxando > span, .divisor-da-decupagem:focus-visible > span { background: var(--ultra); height: 72px; }
   .divisor-da-decupagem:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
+
+  /* --- a folha de escrita: a página usa a largura da tela, a folha e a lista dividem o que sobra --- */
+  .pagina.pagina-escrita.com-decupagem { --largura-da-escrita: 1760px; }
+  .pagina-escrita.com-decupagem .escrita { grid-template-columns: var(--colunas-da-decupagem, minmax(0, 1fr) minmax(300px, 1fr)); transition: none; }
+  .pagina-escrita.com-decupagem .escrita > .folha-escrita { grid-column: 1; grid-row: 1; position: relative; min-width: 0; }
+  /* a folha mais estreita: os balões de comentário abrem por cima dela (como abaixo de 1440 px), e o recuo dos lados encolhe */
+  .pagina-escrita.com-decupagem .folha-escrita { --coluna-dos-comentarios: 0px; padding-inline: 32px; }
+  .pagina-escrita.com-decupagem .folha-escrita-corpo { padding-right: 0; }
+  /* a lateral vira a decupagem: presa na rolagem, de onde começa até acima do "?" do canto (o pé da página, 58 px, e o
+     botão, 30 px) */
+  .pagina-escrita.com-decupagem .escrita > .escrita-lado {
+    grid-column: 2; grid-row: 1; position: sticky; top: 16px; align-self: start; display: flex; flex-direction: column; gap: 14px;
+    height: var(--coluna-maxima, calc(var(--altura-visivel, 100vh) - 116px)); min-height: 240px;
+  }
+  .pagina-escrita.com-decupagem.com-cartoes .escrita > .escrita-lado { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  /* os outros cartões entram e saem esmaecendo (o display anima no fim) */
+  .pagina-escrita.com-decupagem .escrita-lado > :not(.decupagem-ao-lado, .decupagem-cartoes) { transition: opacity var(--medio) var(--suave), translate var(--medio) var(--suave), display var(--medio) allow-discrete; }
+  .pagina-escrita.com-decupagem:not(.com-cartoes) .escrita-lado > :not(.decupagem-ao-lado, .decupagem-cartoes) { display: none; opacity: 0; translate: 0 -6px; }
+  @starting-style { .pagina-escrita.com-decupagem.com-cartoes .escrita-lado > :not(.decupagem-ao-lado, .decupagem-cartoes) { opacity: 0; translate: 0 -6px; } }
+  .pagina-escrita.com-decupagem .decupagem-cartoes { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none; min-height: 36px; }
+  .pagina-escrita.com-decupagem .decupagem-ao-lado { order: 1; flex: 1 1 auto; min-height: 160px; }
+
+  /* --- a tela do roteiro: a folha, a lista e a lateral; sem espaço para as três, a lateral desce para baixo das duas --- */
+  .mesa > .area.com-decupagem { flex: 1 1 auto; min-width: 0; max-width: 1760px; grid-template-columns: var(--colunas-da-decupagem, minmax(0, 1fr) minmax(300px, 1fr)); row-gap: 20px; }
+  .area.com-decupagem > .folha { grid-column: 1; grid-row: 1; }
+  .area.com-decupagem > .decupagem-coluna {
+    grid-column: 2; grid-row: 1; position: sticky; top: 72px; align-self: start; display: flex; flex-direction: column; min-width: 0;
+    height: var(--coluna-maxima, calc(var(--altura-visivel, 100vh) - 118px)); min-height: 240px;
+  }
+  .decupagem-coluna > .decupagem-ao-lado { flex: 1 1 auto; }
 }
+/* a lateral do roteiro ao lado das duas: no Texto, de 1240 px (440 + 300 + 400 e os vãos); nas Colunas, de 1540 px (a
+   folha de 640 e o minimapa) */
+@media (min-width: 1000px) and (max-width: 1239px) { .area.com-decupagem > .lado { grid-column: 1 / -1; grid-row: 2; position: static; max-height: none; overflow: visible; padding: 0 0 4px; margin: 0; } }
+@media (min-width: 1240px) { .mesa > .area.com-decupagem:not(.larga) { grid-template-columns: var(--colunas-da-decupagem, minmax(0, 1fr) minmax(300px, 1fr)) 400px; } }
+@media (min-width: 1240px) and (max-width: 1539px) { .area.com-decupagem.larga > .lado { grid-column: 1 / -1; grid-row: 2; position: static; max-height: none; overflow: visible; padding: 0 0 4px; margin: 0; } }
+@media (min-width: 1540px) { .mesa > .area.com-decupagem.larga { grid-template-columns: var(--colunas-da-decupagem, minmax(0, 1fr) minmax(300px, 1fr)) 400px; } }
 /* o minimapa fica à esquerda da folha só com espaço para ele (1360 px); abaixo, os 104 px vão para a folha e a lista */
 @media (min-width: 1360px) { .pagina-escrita.com-decupagem .escrita:has(.minimapa-trilho) { padding-left: calc(var(--recuo-da-escrita, 32px) + 104px); } }
 
 /* ---------- a folha que sobe (até 999 px), pelo "···" ---------- */
-.folha-da-decupagem { position: fixed; inset: 0; z-index: 70; pointer-events: none; transition: transform var(--rapido) var(--suave); }
-.folha-da-decupagem.arrastando { transition: none; }
+.folha-da-decupagem { position: fixed; inset: 0; z-index: 70; pointer-events: none; }
 .folha-da-decupagem .caixa-que-sobe {
   left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); max-height: calc(var(--altura-visivel, 100vh) * 0.78);
   transform: translateY(calc(100% + 24px));
   transition: opacity var(--medio) var(--suave), transform calc(var(--medio) * 1.5) var(--suave), visibility 0s linear var(--medio);
 }
 .folha-da-decupagem .caixa-que-sobe.aberta { transform: none; transition-delay: 0s; }
+.folha-da-decupagem .caixa-que-sobe.arrastando { transition: none; }
 @media (min-width: 601px) { .folha-da-decupagem .caixa-que-sobe { left: max(16px, calc(50% - 320px)); right: max(16px, calc(50% - 320px)); bottom: calc(34px + 12px); max-height: calc(var(--altura-visivel, 100vh) - 34px - 96px); } }
 .folha-da-decupagem-cartao.cartao { border-radius: 18px; }
-.folha-da-decupagem-cabeca {
-  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px;
-  padding: 18px 10px 10px 18px; border-bottom: 1px solid var(--regua); touch-action: none; cursor: grab;
-}
+.folha-da-decupagem-cabeca { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 18px 10px 10px 18px; border-bottom: 1px solid var(--regua); }
 .folha-da-decupagem-alca { position: absolute; top: 7px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--regua-forte); }
-.folha-da-decupagem-cabeca h2 { grid-column: 1; margin: 0; font: 400 22px/1.1 var(--serifa); color: var(--tinta); }
-.folha-da-decupagem-conta { grid-column: 1; font-size: 13px; color: var(--tinta2); }
-.folha-da-decupagem-fechar { grid-column: 2; grid-row: 1 / span 2; min-width: 44px; min-height: 44px; }
+.folha-da-decupagem-cabeca h2 { margin: 0; min-width: 0; font: 400 22px/1.1 var(--serifa); color: var(--tinta); overflow-wrap: anywhere; }
+.folha-da-decupagem-fechar { margin-left: auto; min-width: 44px; min-height: 44px; }
 .folha-da-decupagem .decupagem-tcs { flex: 1 1 auto; margin: 6px 6px 8px; padding: 0 2px; }
 .folha-da-decupagem .decupagem-tc { padding: 10px; font-size: 14.5px; min-height: 44px; }
 
-/* a linha realçada da folha de escrita (o clique num TC): o realce da revisão, transparente, porque a marca fica por
-   cima do texto que se edita */
+/* a linha realçada da folha de escrita (o clique num TC): a cor do realce da revisão (a `linha-realcada` do `irALinha`),
+   mas transparente e na animação própria da escrita, porque a marca fica por cima do texto que se edita */
 .folha-escrita > .linha-realcada { position: absolute; z-index: 0; pointer-events: none; border-radius: 4px; animation: linha-realcada-na-escrita 1.6s var(--suave) both; }
 @keyframes linha-realcada-na-escrita { 0%, 35% { background: color-mix(in srgb, var(--ultra) 14%, transparent); } 100% { background: transparent; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .decupagem-tc, .divisor-da-decupagem > span, .folha-da-decupagem, .folha-da-decupagem .caixa-que-sobe { transition: none; }
+  .decupagem-tc, .divisor-da-decupagem > span, .folha-da-decupagem .caixa-que-sobe { transition: none; }
   .pagina-escrita.com-decupagem .escrita-lado > * { transition: none !important; }
   .folha-escrita > .linha-realcada { animation: none; background: color-mix(in srgb, var(--ultra) 14%, transparent); }
 }
-@media print { .divisor-da-decupagem, .decupagem-cartoes, .folha-da-decupagem { display: none !important; } }
+/* na impressão, a coluna sai: a Decupagem vai no anexo do fim (o `so-impressao` da tela do roteiro) */
+@media print {
+  .divisor-da-decupagem, .decupagem-cartoes, .folha-da-decupagem, .decupagem-coluna { display: none !important; }
+  .so-impressao .decupagem-tcs { overflow: visible; padding: 0; }
+  .so-impressao .decupagem-tc { padding: 3pt 0; }
+}
