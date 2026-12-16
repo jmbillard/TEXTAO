@@ -382,7 +382,7 @@ function artesDoTrecho(p: NoJSON): string[] {
 }
 
 /** Os trechos do documento, também os de dentro das colunas, na ordem. */
-const trechosDoDoc = (no: NoJSON): NoJSON[] => (no.type === 'paragraph' ? [no] : (no.content ?? []).flatMap(trechosDoDoc));
+export const trechosDoDoc = (no: NoJSON): NoJSON[] => (no.type === 'paragraph' ? [no] : (no.content ?? []).flatMap(trechosDoDoc));
 
 /**
  * A lista de artes do texto, sem repetir: a arte marcada no meio da frase e o trecho inteiro do tipo arte. É a mesma
@@ -507,21 +507,22 @@ export function contagemDoTexto(doc: NoJSON): { palavras: number; locucao: numbe
   let locucao = 0;
   let seg = 0;
   for (const p of trechosDoDoc(doc)) {
-    const texto = semFichas(textoDoTrecho(p));
-    const n = contarPalavras(texto);
+    const n = contarPalavras(semFichas(textoDoTrecho(p)));
     palavras += n;
-    const { tipo } = tipoDoTrecho(p);
-    if (tipo === 'locucao') {
-      locucao += n;
-      seg += n / RITMO.locucao;
-    } else if (tipo === 'sonora') {
-      // só a fala conta: a indicação da imagem e o corte da edição não são ouvidos (#462); sem a leitura, o que vem
-      // depois dos dois-pontos
-      const lidas = analisarSonoras(textoDoTrecho(p));
-      seg += (lidas.length ? lidas.reduce((n, s) => n + contarPalavras(s.fala), 0) : contarPalavras(texto.replace(/^[^:\n]{1,60}:\s*/u, ''))) / RITMO.sonora;
-    }
+    if (tipoDoTrecho(p).tipo === 'locucao') locucao += n;
+    seg += segundosDaFala(p);
   }
   return { palavras, locucao, segundos: Math.round(seg) };
+}
+
+/** Quanto o trecho dura no ar, no ritmo médio: a locução inteira; da sonora, só a fala (a indicação da imagem e o corte
+    da edição não são ouvidos, #462; sem a leitura, o que vem depois dos dois-pontos); o resto, nada. */
+export function segundosDaFala(p: NoJSON): number {
+  const { tipo } = tipoDoTrecho(p);
+  if (tipo === 'locucao') return contarPalavras(semFichas(textoDoTrecho(p))) / RITMO.locucao;
+  if (tipo !== 'sonora') return 0;
+  const lidas = analisarSonoras(textoDoTrecho(p));
+  return (lidas.length ? lidas.reduce((n, s) => n + contarPalavras(s.fala), 0) : contarPalavras(semFichas(textoDoTrecho(p)).replace(/^[^:\n]{1,60}:\s*/u, ''))) / RITMO.sonora;
 }
 
 /** O tempo como o rodapé mostra: "12s", "1min", "1min15s". */

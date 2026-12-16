@@ -116,6 +116,8 @@ export function BalaoDeEscolha({
   evitar,
   chao,
   dentro,
+  livre,
+  noPeNoCelular = false,
 }: {
   titulo: string;
   ancora: DOMRect;
@@ -158,6 +160,11 @@ export function BalaoDeEscolha({
       que abriu) e alinhado pela esquerda dele, sem sair da caixa (ela cresce embaixo o que faltar). O Tab sai para o
       campo seguinte da caixa, e o balão fecha sem escolher */
   dentro?: { caixa: HTMLElement; de: HTMLElement };
+  /** #460: a opção que sai do que se escreve na busca (a duração livre: "37" vira "usar 37''"), no topo da lista quando
+      não é uma das opções; o Enter na busca escolhe a primeira da lista */
+  livre?: (busca: string) => OpcaoDoBalao | null;
+  /** #460: na janela de até 600px, a folha de opções que sobe do pé da tela, na largura dela */
+  noPeNoCelular?: boolean;
 }) {
   const [busca, setBusca] = useState('');
   const caixa = useRef<HTMLDivElement>(null);
@@ -241,10 +248,13 @@ export function BalaoDeEscolha({
     return palavras.every((p) => onde.includes(p));
   };
   const todas = opcoes.filter((o) => !palavras.length || achou(o));
+  const daBusca = livre && busca.trim() ? livre(busca) : null;
+  if (daBusca && !opcoes.some((o) => o.id === daBusca.id)) todas.unshift(daBusca);
   // as opções de um campo ficam na ordem do campo (a 1ª, a 2ª…); listas e campos, pelo nome
   if (!emOrdem) todas.sort((a, b) => Number(doNome.has(b.id)) - Number(doNome.has(a.id)) || a.nome.localeCompare(b.nome, 'pt-BR'));
   else todas.sort((a, b) => Number(doNome.has(b.id)) - Number(doNome.has(a.id)));
   const vistas = limite ? todas.slice(0, limite) : todas;
+  const folhaQueSobe = noPeNoCelular && !dentro && window.innerWidth <= 600;
   const aoLado = evitar ? aoLadoDaFaixa(evitar, largura) : null;
   const noPe = !!evitar && !aoLado;
   // ao lado da faixa, o balão desce até o alto dela, sem passar do chão (a altura só se sabe depois de montar), e
@@ -278,7 +288,9 @@ export function BalaoDeEscolha({
     return () => void fora.style.removeProperty('--folga-do-balao');
   }, [dentro?.caixa, dentro?.de, largura, vistas.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const larguraNoPe = Math.min(largura, window.innerWidth - 2 * FOLGA_DO_BALAO);
-  const lugar: CSSProperties = dentro
+  const lugar: CSSProperties = folhaQueSobe
+    ? { position: 'fixed', left: FOLGA_DO_BALAO, right: FOLGA_DO_BALAO, top: 'auto', bottom: FOLGA_DO_BALAO, width: 'auto', maxHeight: '70vh' }
+    : dentro
     ? naCaixa
     : aoLado
     ? { left: aoLado.left, top: topoAoLado, width: aoLado.width, maxHeight: piso - 2 * FOLGA_DO_BALAO }
@@ -290,7 +302,18 @@ export function BalaoDeEscolha({
       {comBusca && (
         <label className="cfg-escolher-busca">
           <Icone nome="lupa" tam={15} />
-          <input autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar" aria-label="Buscar" />
+          <input
+            autoFocus
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+            onKeyDown={(e) => {
+              if (!livre || e.key !== 'Enter' || !vistas[0] || vistas[0].desligada) return;
+              e.preventDefault();
+              escolher(vistas[0].id);
+            }}
+            placeholder="Buscar"
+            aria-label="Buscar"
+          />
         </label>
       )}
       {(!semLista || subtitulo) && (
@@ -334,8 +357,8 @@ export function BalaoDeEscolha({
   );
   // no corpo da página (fora da seção), na altura do botão que abriu; dentro de outra caixa, nela
   return createPortal(
-    <div className={`cfg-escolher ${noPe ? 'no-pe ' : ''}${aoLado ? 'ao-lado ' : ''}${dentro ? 'dentro ' : ''}${className}`.trim()} ref={caixa} onKeyDown={andar} role="dialog" aria-label={subtitulo ? `${titulo} de ${subtitulo}` : titulo} style={lugar}>
-      {evitar ? <div className="cfg-escolher-rolagem">{conteudo}</div> : conteudo}
+    <div className={`cfg-escolher ${noPe || folhaQueSobe ? 'no-pe ' : ''}${folhaQueSobe ? 'folha-que-sobe ' : ''}${aoLado ? 'ao-lado ' : ''}${dentro ? 'dentro ' : ''}${className}`.trim()} ref={caixa} onKeyDown={andar} role="dialog" aria-label={subtitulo ? `${titulo} de ${subtitulo}` : titulo} style={lugar}>
+      {evitar || folhaQueSobe ? <div className="cfg-escolher-rolagem">{conteudo}</div> : conteudo}
     </div>,
     dentro?.caixa ?? document.body,
   );
@@ -384,7 +407,7 @@ function GradeDeIcones({ opcoes, valor, rotulo, escolher }: { opcoes: readonly O
  *   da pílula e alinhada pela esquerda; o Tab passa ao campo seguinte da caixa (o `dentro` do `BalaoDeEscolha`)
  * @param alvoDeToque no celular (até 600px), a pílula com 44px de altura, como os campos em volta e o `SeletorDePraca`
  */
-export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio = 'Escolha…', fixo = false, icone, disabled = false, className = '', largura = 280, emOrdem = true, dados, grade, subtitulo, abrir = false, dentro, alvoDeToque = false }: { valor: string; opcoes: readonly OpcaoDaEscolha[]; escolher: (id: string) => void; rotulo: string; titulo?: string; vazio?: string; fixo?: boolean; icone?: ReactNode; disabled?: boolean; className?: string; largura?: number; emOrdem?: boolean; dados?: Record<`data-${string}`, string>; grade?: boolean; subtitulo?: string; abrir?: boolean; dentro?: string; alvoDeToque?: boolean }) {
+export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio = 'Escolha…', fixo = false, icone, disabled = false, className = '', largura = 280, emOrdem = true, dados, grade, subtitulo, abrir = false, dentro, alvoDeToque = false, livre, noPeNoCelular }: { valor: string; opcoes: readonly OpcaoDaEscolha[]; escolher: (id: string) => void; rotulo: string; titulo?: string; vazio?: string; fixo?: boolean; icone?: ReactNode; disabled?: boolean; className?: string; largura?: number; emOrdem?: boolean; dados?: Record<`data-${string}`, string>; grade?: boolean; subtitulo?: string; abrir?: boolean; dentro?: string; alvoDeToque?: boolean; /** #460: o valor fora das opções, escrito na busca (a busca fica sempre à vista; o `livre` do `BalaoDeEscolha`) */ livre?: (busca: string) => OpcaoDaEscolha | null; /** #460: no celular, a folha de opções que sobe (o `noPeNoCelular` do `BalaoDeEscolha`) */ noPeNoCelular?: boolean }) {
   const [ancora, setAncora] = useState<DOMRect | null>(null);
   const fechouEm = useRef(0);
   const botao = useRef<HTMLButtonElement>(null);
@@ -468,7 +491,12 @@ export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio 
             escolher(id);
           }}
           fechar={fechar}
-          busca={opcoes.length > 8}
+          busca={!!livre || opcoes.length > 8}
+          livre={livre && ((q) => {
+            const o = livre(q);
+            return o && { id: o.id, nome: o.nome, nota: o.nota ?? '', desligada: false };
+          })}
+          noPeNoCelular={noPeNoCelular}
           emOrdem={emOrdem}
           largura={Math.min(largura, window.innerWidth - 24)}
           className="escolha-no-balao-lista"

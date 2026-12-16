@@ -105,17 +105,17 @@
 
 /* ================= escrever (#190) ================= */
 
-/* a folha e a lista das artes ao lado; abaixo de 1180 px, a lista desce para depois da folha */
-.escrita { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; align-items: start; }
+/* a folha e a lateral ao lado (#460: parada, os cartões recolhem na largura da coluna, e a folha não pula); a coluna
+   cresce de 280 px a 1280 até 340 px a 1440. Abaixo de 1180 px, a lateral desce para depois da folha, e a claquete
+   sobe para cima dela, inteira (a lateral vira itens da grade, e a claquete vem primeiro) */
+.escrita { display: grid; grid-template-columns: minmax(0, 1fr) clamp(280px, calc(280px + (100vw - 1280px) * 0.375), 340px); gap: 24px; align-items: start; }
 .escrita-lado { position: sticky; top: 16px; min-width: 0; display: flex; flex-direction: column; gap: 14px; animation: entrar-suave 0.4s 0.2s var(--suave) both; }
-/* a lista das artes recolhida (`ArtesQueRecolhem`): a coluna encolhe até a pílula e a folha ganha o espaço, no mesmo
-   tempo da dobra */
-.escrita { transition: grid-template-columns 0.36s var(--suave); }
-@media (min-width: 1181px) { .escrita:has(.artes-que-recolhem[data-recolhida]) { grid-template-columns: minmax(0, 1fr) 132px; } }
 @media (max-width: 1180px) {
   .pagina-escrita { --largura-da-escrita: 980px; }
   .escrita { grid-template-columns: minmax(0, 1fr); }
   .escrita-lado { position: static; }
+  .pagina-escrita:not(.modo-folha) .escrita > .escrita-lado:has(> .claquete-da-escrita) { display: contents; }
+  .escrita > .escrita-lado > .claquete-da-escrita { order: -1; }
 }
 
 /* a cor de cada tipo: o rótulo da margem, o selo dos menus e o texto do trecho */
@@ -223,15 +223,18 @@
 .balao-da-ficha .popover-acoes { flex-wrap: wrap; }
 
 /* a lista das artes ao lado (a mesma lista da revisão) */
-.artes-da-escrita .cab-artes { margin-bottom: 6px; }
 .artes-da-escrita .artes .vaga-dentro { min-width: 0; }
 .arte-da-escrita { display: flex; border-radius: 10px; transition: background var(--rapido) var(--suave); }
 .arte-da-escrita:hover, .arte-da-escrita.ativa { background: var(--neutro); }
 .arte-da-escrita .arte-linha:hover { background: none; }
 .artes-da-escrita-vazio { margin: 4px 2px 6px; line-height: 1.5; }
-.artes-da-escrita-nota { margin: 10px 2px 0; padding-top: 10px; border-top: 1px dashed var(--regua); line-height: 1.5; color: var(--tinta3); }
 
-/* o rodapé: os atalhos à vista, à direita dos números */
+/* o rodapé: o relógio e o tempo num número só, as artes e, na ponta, o "?" dos atalhos */
+.rodape-da-escrita .tempo { align-items: center; gap: 6px; }
+.rodape-da-escrita .tempo > svg { color: var(--tinta3); }
+.rodape-da-escrita .tempo-em-numero { padding: 0; border: 0; font: 400 12.5px var(--sans); color: var(--tinta2); }
+.rodape-da-escrita .tempo-em-numero > b { font: 600 12.5px var(--sans); color: var(--tinta); }
+.rodape-da-escrita .tempo-em-numero[data-passou] > b { color: var(--falta); }
 .rodape-da-escrita .atalhos-da-escrita { display: inline-flex; gap: 14px; align-items: center; }
 .rodape-da-escrita .atalhos-da-escrita > span { padding: 0; border: 0; gap: 6px; align-items: center; }
 .rodape-da-escrita kbd { font: 600 10.5px var(--mono); padding: 1px 5px; }
@@ -244,6 +247,8 @@
 @media (max-width: 600px) {
   .margem-dos-tipos { display: none; }
   .escrita-lado { padding: 0 12px; }
+  /* a lateral desmanchada (display: contents): os cartões dela ficam com as bordas dos outros, a 12 px da tela */
+  .pagina-escrita:not(.modo-folha) .escrita > .escrita-lado:has(> .claquete-da-escrita) > * { width: auto; margin-inline: 12px; }
   .menu-da-barra, .menu-do-tipo { min-width: 0; width: min(320px, calc(100vw - 24px)); }
 }
 

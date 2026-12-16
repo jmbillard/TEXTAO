@@ -449,6 +449,14 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   }, [compartilhando]);
 
   const autor = inicial.criadoPor?.nome ?? meta.redator;
+  /** O "trocar" da claquete (#460): a claquete se escreve no título; a folha vai até ele, com o texto escolhido. */
+  const irAoTitulo = () => {
+    const t = titulo.current;
+    if (!t) return;
+    t.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    t.focus({ preventScroll: true });
+    t.select();
+  };
   const visibilidade = publico ? 'Visível para a equipe' : pessoas.length ? `Fechado · ${pessoas.length === 1 ? '1 convidado' : `${pessoas.length} convidados`}` : 'Fechado';
 
   return (
@@ -576,9 +584,33 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
             {editor && <EscritaNaFolha editor={editor} escreve={escreve} ponte={ponte} arteAberta={arteAberta} abrirArte={setArteAberta} comentarOTexto={comentarOTexto} />}
           </div>
         </article>
-        <LadoDaEscrita id={inicial.id} comEnvios={estadoDoEscrito === 'enviado' && comenta} vezDosEnvios={vezDosEnvios} aoLerEnvios={(e) => setUltimoEnvio(e.envios[0] ?? null)} editor={editor} escreve={escreve} arteAberta={arteAberta} abrirArte={setArteAberta} />
+        <LadoDaEscrita
+          id={inicial.id}
+          comEnvios={estadoDoEscrito === 'enviado' && comenta}
+          vezDosEnvios={vezDosEnvios}
+          aoLerEnvios={(e) => setUltimoEnvio(e.envios[0] ?? null)}
+          editor={editor}
+          escreve={escreve}
+          arteAberta={arteAberta}
+          abrirArte={setArteAberta}
+          duracaoAlvoSeg={meta.duracaoAlvoSeg}
+          claquete={
+            envio
+              ? undefined
+              : {
+                  meta,
+                  autor: autor ?? '',
+                  trocar: irAoTitulo,
+                  // a duração e o selo vão pelo mapa "meta" da sala, como o título
+                  mudarMeta: escreve && liberado ? (parte) => nucleo.mudarMeta(parte) : undefined,
+                  praca: pracaTrocada || (meta.praca ?? ''),
+                  escolherPraca: podeMudarAPraca ? mudarPraca : undefined,
+                  pracaTravada: jaFoiAprovado ? 'fica travada depois da aprovação' : undefined,
+                }
+          }
+        />
       </main>
-      {editor && <RodapeDaEscrita editor={editor} escreve={escreve} comenta={comenta} />}
+      {editor && <RodapeDaEscrita editor={editor} duracaoAlvoSeg={meta.duracaoAlvoSeg} escreve={escreve} comenta={comenta} />}
       {/* #198: no celular, a escrita no pé da tela, acima do teclado */}
       {/* no envio do roteiro fechado (#197), quem não escreve nem comenta só lê: sem a barra */}
       {editor && celular && !naFolha && (escreve || comenta) && (

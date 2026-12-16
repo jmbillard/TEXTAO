@@ -944,3 +944,8 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 .cfg-escolher.no-pe { display: flex; flex-direction: column; padding: 14px 0; }
 .cfg-escolher.ao-lado { display: flex; flex-direction: column; padding: 8px 0; }
 .cfg-escolher:is(.no-pe, .ao-lado) > .cfg-escolher-rolagem { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 8px; }
+/* #460: a folha de opções que sobe do pé da tela, no celular (a duração e a classificação da claquete da escrita) */
+.cfg-escolher.folha-que-sobe { border-radius: 18px; animation: folha-que-sobe var(--medio) var(--suave); }
+.cfg-escolher.folha-que-sobe li button { min-height: 44px; }
+@keyframes folha-que-sobe { from { opacity: 0; transform: translateY(24px); } }
+@media (prefers-reduced-motion: reduce) { .cfg-escolher.folha-que-sobe { animation: none; } }
