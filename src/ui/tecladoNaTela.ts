@@ -58,12 +58,13 @@ const NO_PE = '.rodape-da-escrita, .barra-do-polegar';
 
 /**
  * O pé da tela, em px da janela: o fim do que se vê (no celular, o teclado encolhe o visualViewport, não a janela),
- * acima do rodapé da escrita e da barra do polegar. Os balões e os menus que abrem para baixo param nele.
+ * acima do rodapé da escrita e da barra do polegar (os que ficam abaixo de `abaixoDe`). Os balões e os menus que
+ * abrem para baixo param nele.
  */
-export function peDaTela(): number {
+export function peDaTela(abaixoDe = 0): number {
   const vv = typeof window !== 'undefined' ? window.visualViewport : null;
   const tela = vv ? vv.offsetTop + vv.height : innerHeight;
-  const presos = [...document.querySelectorAll<HTMLElement>(NO_PE)].map((e) => e.getBoundingClientRect().top).filter((t) => t > 0);
+  const presos = [...document.querySelectorAll<HTMLElement>(NO_PE)].map((e) => e.getBoundingClientRect().top).filter((t) => t > abaixoDe);
   return Math.min(tela, ...presos);
 }
 

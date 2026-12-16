@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactNode, type Ref } from 'react';
 import { acentuar } from '../modelo/acento';
 import { atualizarVocabulario, lerCadastros, sugerirLigacao, temCadastros, zerarAcervo, type AcervoDaAtracao, type AtracaoCadastro, type KeyCadastro, type KeySemCadastro } from '../dados/armazenamento';
 import { acharPrograma, atracoesDaKeyEmConflito, atracoesSugeridasPorDentro, categoriaDaAtracao, keysDaAtracao, quantasAtracoes, semAcento } from '../modelo/vocabularios';
@@ -119,6 +119,39 @@ function useVocabularioCarregado(precisa: boolean) {
   }, [precisa]);
 }
 
+/** Uma opção da lista do `MenuLigar`. */
+export interface OpcaoDoMenuLigar {
+  chave: string;
+  conteudo: ReactNode;
+  className?: string;
+  dica?: string;
+  /** o dia que passou no calendário da claquete: não se marca */
+  desligada?: boolean;
+}
+
+/**
+ * A caixa e a lista do `MenuLigar`, sem o campo: a marcada (as setas ficam com quem tem o campo), o mouse que marca, o
+ * clique que escolhe sem tirar o foco do campo. `antes` vem em cima da lista (a busca e o "+ Nova"; o mês do
+ * calendário), `fimDaLista` são as opções que não são da lista (o "Cadastrar «nome»", o "Nenhuma") e `pe`, o que fica
+ * embaixo dela. O `MenuLigar` é ela com a busca; a lista da claquete no título (#460) é ela com o título no lugar da busca.
+ */
+export function ListaDoMenuLigar({ opcoes, marcada, marcar, escolher, rotulo, antes, fimDaLista, pe, oculta = false, refDaLista, ref, className = '', ...caixa }: { opcoes: readonly OpcaoDoMenuLigar[]; marcada: number; marcar: (k: number) => void; escolher: (k: number) => void; rotulo: string; antes?: ReactNode; fimDaLista?: ReactNode; pe?: ReactNode; oculta?: boolean; refDaLista?: Ref<HTMLUListElement>; ref?: Ref<HTMLDivElement> } & HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div {...caixa} ref={ref} className={`escolha-nome-menu menu-ligar${className ? ` ${className}` : ''}`}>
+      {antes}
+      <ul role="listbox" aria-label={rotulo} ref={refDaLista} hidden={oculta}>
+        {opcoes.map((o, k) => (
+          <li key={o.chave} role="option" aria-selected={k === marcada} aria-disabled={o.desligada || undefined} title={o.dica} className={`${k === marcada ? 'marcado' : ''}${o.className ? ` ${o.className}` : ''}`.trim() || undefined} onMouseEnter={() => !o.desligada && marcar(k)} onMouseDown={(e) => e.preventDefault()} onClick={() => escolher(k)}>
+            {o.conteudo}
+          </li>
+        ))}
+        {fimDaLista}
+      </ul>
+      {pe}
+    </div>
+  );
+}
+
 /**
  * A busca para ligar um nome de uma lista (a atração do cadastro; #178, a campanha do card aberto): o campo, o "+ Nova"
  * preso embaixo dele e a lista filtrada sem caixa e acento, pelas setas e pelo Enter. A rolagem da lista acompanha só
@@ -222,57 +255,73 @@ export function MenuLigar({ atracoes, ligar, nova, cadastrar, fechar, dentro = f
     setMarcado(m);
   };
   return (
-    <div className="escolha-nome-menu menu-ligar" ref={caixa}>
-      <input
-        ref={campo}
-        value={busca}
-        onChange={(e) => setBusca(e.target.value)}
-        placeholder={nomeando ? pedirONome : dica}
-        aria-label={nomeando ? pedirONome : dica}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape' && nomeando) (e.preventDefault(), e.stopPropagation(), setNomeando(false), setBusca(''));
-          else if (e.key === 'Escape') fechar();
-          else if (nomeando) {
-            if (e.key === 'Enter') (e.preventDefault(), fazerANova());
-          }
-          else if (e.key === 'ArrowDown') (e.preventDefault(), mover(Math.min(ultima, marcado + 1)));
-          else if (e.key === 'ArrowUp') (e.preventDefault(), mover(Math.max(nova ? NOVA : 0, marcado - 1)));
-          else if (e.key === 'Enter') (e.preventDefault(), escolher(marcado));
-        }}
-      />
-      {nova && (
-        <button type="button" className={`nova-ligar ${marcado === NOVA || nomeando ? 'marcado' : ''}`} disabled={nomeando && !busca.trim()} onMouseEnter={() => setMarcado(NOVA)} onMouseDown={(e) => e.preventDefault()} onClick={fazerANova}>
-          {nomeando && busca.trim() ? `Criar «${busca.trim()}»` : rotuloDaNova}
-        </button>
-      )}
-      <ul role="listbox" aria-label={dica} ref={ul} hidden={nomeando}>
-        {lista.map((a, k) => (
-          <li key={a} role="option" aria-selected={k === marcado} className={k === marcado ? 'marcado' : ''} onMouseEnter={() => setMarcado(k)} onMouseDown={(e) => e.preventDefault()} onClick={() => escolher(k)}>
+    <ListaDoMenuLigar
+      ref={caixa}
+      refDaLista={ul}
+      rotulo={dica}
+      oculta={nomeando}
+      opcoes={lista.map((a) => ({
+        chave: a,
+        conteudo: (
+          <>
             <span className="nome-da-opcao">{a}</span>
             {doTopo.includes(a) && (
               <span className="marca-da-opcao" aria-hidden="true" title="Sugerida pela claquete">
                 sugerida
               </span>
             )}
-          </li>
-        ))}
-        {oferta && (
-          <li
-            role="option"
-            aria-selected={marcado === CADASTRAR}
-            className={`cadastrar-ligar${marcado === CADASTRAR ? ' marcado' : ''}`}
-            onMouseEnter={() => setMarcado(CADASTRAR)}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={abrirOCadastro}
-          >
-            <Icone nome="mais" tam={14} traco={2.2} />
-            <span>{`Cadastrar «${oferta.nome}»`}</span>
-          </li>
-        )}
-        {!lista.length && !oferta && busca.trim() && <li className="vazio-ligar">Nenhuma com “{busca}”</li>}
-      </ul>
-      {pe}
-    </div>
+          </>
+        ),
+      }))}
+      marcada={marcado}
+      marcar={setMarcado}
+      escolher={escolher}
+      antes={
+        <>
+          <input
+            ref={campo}
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+            placeholder={nomeando ? pedirONome : dica}
+            aria-label={nomeando ? pedirONome : dica}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && nomeando) (e.preventDefault(), e.stopPropagation(), setNomeando(false), setBusca(''));
+              else if (e.key === 'Escape') fechar();
+              else if (nomeando) {
+                if (e.key === 'Enter') (e.preventDefault(), fazerANova());
+              }
+              else if (e.key === 'ArrowDown') (e.preventDefault(), mover(Math.min(ultima, marcado + 1)));
+              else if (e.key === 'ArrowUp') (e.preventDefault(), mover(Math.max(nova ? NOVA : 0, marcado - 1)));
+              else if (e.key === 'Enter') (e.preventDefault(), escolher(marcado));
+            }}
+          />
+          {nova && (
+            <button type="button" className={`nova-ligar ${marcado === NOVA || nomeando ? 'marcado' : ''}`} disabled={nomeando && !busca.trim()} onMouseEnter={() => setMarcado(NOVA)} onMouseDown={(e) => e.preventDefault()} onClick={fazerANova}>
+              {nomeando && busca.trim() ? `Criar «${busca.trim()}»` : rotuloDaNova}
+            </button>
+          )}
+        </>
+      }
+      fimDaLista={
+        <>
+          {oferta && (
+            <li
+              role="option"
+              aria-selected={marcado === CADASTRAR}
+              className={`cadastrar-ligar${marcado === CADASTRAR ? ' marcado' : ''}`}
+              onMouseEnter={() => setMarcado(CADASTRAR)}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={abrirOCadastro}
+            >
+              <Icone nome="mais" tam={14} traco={2.2} />
+              <span>{`Cadastrar «${oferta.nome}»`}</span>
+            </li>
+          )}
+          {!lista.length && !oferta && busca.trim() && <li className="vazio-ligar">Nenhuma com “{busca}”</li>}
+        </>
+      }
+      pe={pe}
+    />
   );
 }
 

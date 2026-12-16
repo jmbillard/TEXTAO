@@ -24,7 +24,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { escolherNoBalao, valorDoBalao, opcoesDoBalao, semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
 
-const { LIA, MARINA, subirEscrita } = require('./comum.cjs');
+const { LIA, MARINA, pracaDaClaquete, subirEscrita } = require('./comum.cjs');
 let chromium;
 let devices;
 try {
@@ -53,8 +53,8 @@ async function abrir(navegador, url, caminho, email, opcoes = {}) {
 const liberada = (p) => p.waitForSelector('.folha-escrita:not(.chegando)', { timeout: 15000 });
 const salvou = (p) => p.waitForSelector('.escrita-salvo[data-salvamento="salvo"]', { timeout: 8000 });
 const faixa = (p) => p.locator('.escrita-aprovacao');
-/** #433: a praça na folha (o `SeletorDePraca`) e o último aviso da tela. */
-const praca = (p) => p.locator('.folha-escrita-praca');
+/** #433: a praça na claquete (o `SeletorDePraca`), à vista. */
+const praca = pracaDaClaquete;
 /** #460: o botão abre sempre o resumo; o "Mandar para aprovar" do pé manda. */
 async function mandarPeloResumo(p) {
   await p.click('.escrita-mandar');
@@ -144,7 +144,7 @@ async function principal() {
 
     // #433: sem a praça, o Mandar para aprovar fica barrado; #460: o botão abre o resumo "Falta para mandar", com o
     // mandar apagado, e a linha da praça leva a ela. Nada vai para aprovação
-    assert.equal(await valorDoBalao(praca(bia.p)), 'praça?', 'a folha nasce sem a praça');
+    assert.equal(await valorDoBalao(await praca(bia.p)), 'praça?', 'a folha nasce sem a praça');
     await bia.p.waitForSelector('.escrita-mandar:not([disabled])');
     assert.equal(await bia.p.locator('.escrita-mandar').getAttribute('data-falta'), 'praca');
     assert.match(await bia.p.locator('.escrita-mandar').getAttribute('data-dica'), /Falta a praça/);
@@ -163,16 +163,16 @@ async function principal() {
     await resumo.locator('[data-linha="praca"]').click();
     await resumo.waitFor({ state: 'detached' });
     assert.equal(await faixa(bia.p).count(), 0, 'sem a praça, não foi para aprovação');
-    await bia.p.waitForFunction(() => document.activeElement?.closest('.folha-escrita-praca') !== null, null, { timeout: 3000 });
+    await bia.p.waitForFunction(() => document.activeElement?.closest('.claquete-praca') !== null, null, { timeout: 3000 });
     // o servidor também recusa, com o motivo
     const recusa = await como(BIA)(`/roteiros-escritos/${ID}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao: 'mandar' }) });
     assert.equal(recusa.status, 409);
     assert.match((await recusa.json()).erro, /Falta a praça/);
     // a praça no seletor da claquete (as praças registradas), a qualquer momento: a Bia escolhe, e a Marina vê na hora
-    assert.deepEqual(await opcoesDoBalao(praca(bia.p)), ['G5', 'RJ', 'SP', 'IN']);
-    await escolherNoBalao(praca(bia.p), 'RJ');
-    assert.equal(await valorDoBalao(praca(bia.p)), 'RJ');
-    await marina.p.waitForFunction(() => document.querySelector('.folha-escrita-praca .escolha-no-balao-valor')?.textContent?.trim() === 'RJ', null, { timeout: 10000 });
+    assert.deepEqual(await opcoesDoBalao(await praca(bia.p)), ['G5', 'RJ', 'SP', 'IN']);
+    await escolherNoBalao(await praca(bia.p), 'RJ');
+    assert.equal(await valorDoBalao(await praca(bia.p)), 'RJ');
+    await marina.p.waitForFunction(() => document.querySelector('.claquete-praca .escolha-no-balao-valor')?.textContent?.trim() === 'RJ', null, { timeout: 10000 });
     // sem o título, também não vai
     await marina.p.fill('.folha-escrita-titulo', '');
     await bia.p.waitForFunction(() => document.querySelector('.folha-escrita-titulo')?.value === '', null, { timeout: 10000 });
@@ -319,9 +319,9 @@ async function principal() {
     await lia.p.locator('.sair-da-folha .botao.primario').click();
     await lia.p.waitForSelector('.pagina-escrita:not(.modo-folha)');
     // #433: quem aprova vê a praça e a troca antes de aprovar; a Produção nasce na Entrada dela
-    assert.equal(await valorDoBalao(praca(lia.p)), 'RJ', 'o aprovador vê a praça');
-    await escolherNoBalao(praca(lia.p), 'SP');
-    assert.equal(await valorDoBalao(praca(lia.p)), 'SP');
+    assert.equal(await valorDoBalao(await praca(lia.p)), 'RJ', 'o aprovador vê a praça');
+    await escolherNoBalao(await praca(lia.p), 'SP');
+    assert.equal(await valorDoBalao(await praca(lia.p)), 'SP');
     await capturar(lia.p, '06b-aprovador-troca-a-praca-computador-escuro');
     await lia.p.click('.escrita-aprovar');
     await esperarFaixa(lia.p, 'aprovado');
@@ -330,9 +330,9 @@ async function principal() {
     assert.deepEqual(blocos.filter((b) => b.colunas.entrada.length).map((b) => b.praca), ['SP'], 'a Produção nasceu na Entrada da praça que o aprovador escolheu');
     assert.doesNotMatch(JSON.stringify(blocos), /SEM CLAQUETE/);
     // aprovado, a praça fica travada, e a troca do aprovador chega à folha de todos
-    await marina.p.waitForFunction(() => document.querySelector('.folha-escrita-praca .escolha-no-balao-valor')?.textContent?.trim() === 'SP', null, { timeout: 10000 });
-    assert.ok(await praca(marina.p).locator('.escolha-no-balao').isDisabled(), 'depois da aprovação, a praça não muda');
-    assert.ok(await praca(lia.p).locator('.escolha-no-balao').isDisabled());
+    await marina.p.waitForFunction(() => document.querySelector('.claquete-praca .escolha-no-balao-valor')?.textContent?.trim() === 'SP', null, { timeout: 10000 });
+    assert.ok(await (await praca(marina.p)).locator('.escolha-no-balao').isDisabled(), 'depois da aprovação, a praça não muda');
+    assert.ok(await (await praca(lia.p)).locator('.escolha-no-balao').isDisabled());
     assert.match(await faixa(marina.p).innerText(), /Aprovado[\s\S]*por Lia Moraes/);
     // #426: aprovado, foi sozinho para a fila: a folha diz "enviado", e não há o Enviar
     await marina.p.waitForFunction(() => /enviado/.test(document.querySelector('.folha-escrita-sobre')?.textContent ?? ''), null, { timeout: 10000 });
@@ -409,7 +409,7 @@ async function principal() {
     await liberada(escreve2.p);
     await escreve2.p.waitForFunction(() => document.activeElement?.closest('.texto-escrita') !== null);
     await escreve2.p.keyboard.type('DOMINGO, O FESTIVAL ABRE AS PORTAS.', { delay: 8 });
-    await escolherNoBalao(praca(escreve2.p), 'G5');
+    await escolherNoBalao(await praca(escreve2.p), 'G5');
     await salvou(escreve2.p);
     await escreve2.ctx.close();
     assert.equal((await como(MARINA)(`/roteiros-escritos/${id2}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao: 'mandar' }) })).status, 200);
@@ -461,11 +461,11 @@ async function principal() {
     await capturar(celM.p, '11b-barrado-sem-praca-celular-escuro');
     await resumoNoCelular.locator('.resumo-do-mandar-pe .botao-texto').tap();
     await resumoNoCelular.waitFor({ state: 'detached' });
-    await praca(celM.p).locator('.escolha-no-balao').tap();
+    await (await praca(celM.p)).locator('.escolha-no-balao').tap();
     await celM.p.locator('.escolha-no-balao-lista').waitFor();
     await capturar(celM.p, '11c-escolher-a-praca-celular-escuro');
     await celM.p.locator('.escolha-no-balao-lista li button', { hasText: 'IN' }).tap();
-    await celM.p.waitForFunction(() => document.querySelector('.folha-escrita-praca .escolha-no-balao-valor')?.textContent?.trim() === 'IN');
+    await celM.p.waitForFunction(() => document.querySelector('.claquete-praca .escolha-no-balao-valor')?.textContent?.trim() === 'IN');
     await semRolagemDeLado(celM.p, 'a folha com a praça no celular');
     await salvou(celM.p);
     assert.equal((await como(MARINA)(`/roteiros-escritos/${id3}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao: 'mandar' }) })).status, 200);

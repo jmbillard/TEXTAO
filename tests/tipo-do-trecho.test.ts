@@ -52,7 +52,7 @@ describe('o palpite do tipo pelo texto', () => {
 describe('os palpites novos do protótipo (#460)', () => {
   it('"Lettering:" no começo é arte', () => {
     expect(palpiteDoTipo('Lettering: A SÉRIE CONTINUA')).toBe('arte');
-    expect(palpiteDoTipo('LETTERING: NO FANTÁSTICO')).toBe('arte');
+    expect(palpiteDoTipo('LETTERING: NO DOMINGO ANIMADO')).toBe('arte');
     // no meio da frase, não
     expect(palpiteDoTipo('Descortinar lettering da porta do equipamento')).toBe('texto');
   });
@@ -64,16 +64,16 @@ describe('os palpites novos do protótipo (#460)', () => {
 
   it('o TC na frente de quem fala é sonora; o TC com a descrição da imagem é edição', () => {
     expect(palpiteDoTipo('03:00 Valdecy: Nosso banco de dados hoje possui mais de 150 milhões de registros.')).toBe('sonora');
-    expect(palpiteDoTipo('03:26 Mauricio off: O Fantástico teve acesso a imagens inéditas!')).toBe('sonora');
+    expect(palpiteDoTipo('03:26 Fulano off: O Domingo Animado teve acesso a imagens inéditas!')).toBe('sonora');
     expect(palpiteDoTipo('03:51 AV policial POV em batida (em espanhol compreensível): Es la policía!')).toBe('sonora');
     expect(palpiteDoTipo('00:02 Cenas de aeroporto')).toBe('edicao');
-    expect(palpiteDoTipo('13:13 ZOom in colete INTERPOL')).toBe('edicao');
+    expect(palpiteDoTipo('13:13 ZOom in colete da POLÍCIA')).toBe('edicao');
     expect(palpiteDoTipo('12;22 Cientistas brasileiras')).toBe('edicao');
-    expect(palpiteDoTipo('01:10POR DENTRO DA INTERPOL (vinheta programa)')).toBe('edicao');
+    expect(palpiteDoTipo('01:10POR DENTRO DA CAPITAL (vinheta programa)')).toBe('edicao');
   });
 
   it('a hora na frente da locução continua locução, e o número grande não é TC', () => {
-    expect(palpiteDoTipo('21:30 NO FANTÁSTICO')).toBe('locucao');
+    expect(palpiteDoTipo('21:30 NO DOMINGO ANIMADO')).toBe('locucao');
     expect(palpiteDoTipo('10.000 PESSOAS NA PRAÇA')).toBe('locucao');
   });
 });
@@ -85,7 +85,7 @@ describe('os trechos em palpite (o "?" da margem, a linha dos palpites e o Manda
       content: [
         par('QUANDO A GENTE PISA EM UM AEROPORTO', { tipo: 'locucao', confirmado: false }),
         par('00:02 Cenas de aeroporto'),
-        par('A INTERPOL.', { tipo: 'locucao', confirmado: true }),
+        par('A CAPITAL.', { tipo: 'locucao', confirmado: true }),
         par('Imagens soltas, sem tipo'),
         par(''),
         par('', { tipo: 'locucao', confirmado: false }),

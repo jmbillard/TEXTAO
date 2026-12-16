@@ -228,7 +228,7 @@ async function aMarinaEscreve(navegador, url) {
   await p.keyboard.type(' E AGORA?');
   assert.equal(await p.locator('.atalhos-cartao').count(), 0, 'no texto, o "?" é do texto');
   assert.match(await p.locator('.texto-escrita > p >> nth=0').innerText(), /E AGORA\?$/);
-  await p.click('.folha-escrita-quem');
+  await p.click('.folha-escrita-sobre');
   await p.keyboard.press('?');
   await p.waitForSelector('.atalhos-cartao');
   assert.match(await p.locator('.atalhos-cartao').innerText(), /Escrever[\s\S]*Tab[\s\S]*Shift\+Tab/i);

@@ -656,7 +656,8 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 }
 .texto u.arte:hover { text-decoration-thickness: 3px; }
 :root { --ibeam-arte: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 28'%3E%3Cpath d='M2 2 Q6 2 6 6 V22 Q6 26 2 26 M10 2 Q6 2 6 6 M10 26 Q6 26 6 22 M3.5 14 H8.5' fill='none' stroke='%23e2532b' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"); }
-@keyframes selecionar-arte { to { background-size: 100% 100%; } }
+/* (a marca com a onda de pontuação sobrando tem uma segunda camada: a onda mantém o tamanho dela, `ondaDaArte.ts`) */
+@keyframes selecionar-arte { to { background-size: 100% 100%, var(--onda, 100%) var(--onda-h, 100%); } }
 @keyframes arrastar-cursor-arte { from { left: 0; } to { left: 100%; } }
 @media (prefers-reduced-motion: reduce) { .texto u.arte { animation-duration: 0.01s !important; } .texto u.arte::after { display: none !important; } }
 
@@ -3519,7 +3520,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .pagina.editor .texto u.arte { cursor: pointer; }
   .balao-celular .bf-num { font: 600 12px var(--mono); color: var(--tinta3); padding: 0 6px 0 10px; }
   /* a arte apontada (pela lista ou pelo "Ver") se desfaz devagar, em vez de sumir */
-  @keyframes soltar-arte { to { background-size: 0% 100%; } }
+  @keyframes soltar-arte { to { background-size: 0% 100%, var(--onda, 0%) var(--onda-h, 100%); } }
 
   /* ---- a lista de artes, embaixo do texto: o mesmo desenho, com alvos de 44px e o ✕ sempre visível ---- */
   .cartao.artes-celular { padding: 16px 16px 8px; }

@@ -41,6 +41,8 @@ export interface ClaqueteNoLado {
   pracaTravada?: string;
   /** a praça que o aprovador trocou, antes de aprovar */
   praca: string;
+  /** o Mandar pediu a praça que falta: o seletor fica marcado */
+  pracaPedida?: boolean;
 }
 
 interface Props {
@@ -107,7 +109,7 @@ function DecupagemDoLado({ editor, lida, porAqui }: { editor: Editor | null } & 
 }
 
 /** A claquete preta da escrita: a opção `escrita` da `Claquete`, com a duração e o selo lidos do texto ao vivo. */
-function ClaqueteDaFolha({ editor, meta, autor, trocar, mudarMeta, escolherPraca, pracaTravada, praca }: { editor: Editor } & ClaqueteNoLado) {
+function ClaqueteDaFolha({ editor, meta, autor, trocar, mudarMeta, escolherPraca, pracaTravada, praca, pracaPedida }: { editor: Editor } & ClaqueteNoLado) {
   const doc = useDocDoEditor(editor).json;
   const [recolhida, alternar] = useRecolhidoNoNavegador('promeiro:escrita.claquete');
   const duracao = useMemo(() => duracaoDaChamada(meta.duracaoAlvoSeg, doc), [meta.duracaoAlvoSeg, doc]);
@@ -120,6 +122,7 @@ function ClaqueteDaFolha({ editor, meta, autor, trocar, mudarMeta, escolherPraca
     mudarDuracao: mudarMeta && ((seg) => mudarMeta({ duracaoAlvoSeg: seg })),
     escolherPraca,
     pracaTravada,
+    pracaPedida,
     mudarSelo: mudarMeta && ((selo) => mudarMeta({ selo })),
   };
   return <Claquete dados={{ claquete: meta.titulo || meta.claquete, redator: autor, editor: meta.editor, dataExibicao: meta.dataExibicao, programa: meta.programa, praca, duracaoAlvoSeg: duracao?.seg ?? null, selo }} escrita={escrita} />;

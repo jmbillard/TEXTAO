@@ -48,7 +48,7 @@ const TELAS = {
   },
   revisao: {
     fontes: ui(
-      'TelaEditor', 'InformacoesDaRevisao', 'Comparar', 'LadoALado', 'Minimapa', 'MinimapaDoRoteiro', 'CadeadoDoTexto', 'VersaoDoTexto', 'ListaDeAchados', 'LinhaDoTempo',
+      'TelaEditor', 'InformacoesDaRevisao', 'Comparar', 'LadoALado', 'Minimapa', 'MinimapaDoRoteiro', 'ondaDaArte', 'CadeadoDoTexto', 'VersaoDoTexto', 'ListaDeAchados', 'LinhaDoTempo',
       'redatorDaRevisao', 'sugestoesDaRevisao', 'trocaDoRoteiro', 'trocaDaFolha', 'versoesMontadas', 'VisorDocx', 'VisorOriginal', 'VisorPdf', 'DecupagemDoRoteiro', 'decupagemAoLado', 'LinkQuebrado',
       'linkQuebrado', 'gradeDosPontos', 'pontosDaFolha', 'aoVivo', 'salaAoVivo', 'Cena', 'AprovacaoDoRoteiro', 'Compartilhar', 'DiaVazio', 'irAoTrecho', 'guardadoNoNavegador',
     ).concat(['src/tour/']),

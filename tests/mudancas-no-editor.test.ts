@@ -23,20 +23,20 @@ const marcas = (e: Editor) => [...e.view.dom.querySelectorAll<HTMLElement>('[dat
 
 describe('as mudanças marcadas no texto (#460)', () => {
   it('sem a leitura, nada marcado', () => {
-    const e = montar(par({ text: 'NO FANTÁSTICO.' }));
+    const e = montar(par({ text: 'NO DOMINGO ANIMADO.' }));
     expect(quantasMudancas(e.state)).toBe(0);
     expect(marcas(e)).toEqual([]);
   });
 
   it('a palavra que entrou, a que saiu, o trecho novo e o que saiu, com o número de cada uma', () => {
-    const e = montar(par({ text: 'NESTE DOMINGO, NO FANTÁSTICO.' }), par({ text: 'Policial arromba a  porta' }), par({ text: 'INTERPOL POR DENTRO.' }));
-    marcarMudancas(e.view, ['NO FANTÁSTICO.', 'Policial arromba porta', 'A BRASA', 'FIM']);
+    const e = montar(par({ text: 'NESTE DOMINGO, NO DOMINGO ANIMADO.' }), par({ text: 'Policial arromba a  porta' }), par({ text: 'CAPITAL POR DENTRO.' }));
+    marcarMudancas(e.view, ['NO DOMINGO ANIMADO.', 'Policial arromba porta', 'A BRASA', 'FIM']);
     expect(quantasMudancas(e.state)).toBe(4);
     expect(marcas(e)).toEqual([
       ['1', 'span', 'mudou-entrou', 'NESTE'],
       ['1', 'span', 'mudou-entrou', 'DOMINGO,'],
       ['2', 'span', 'mudou-entrou', 'a'],
-      ['3', 'p', 'mudou-trecho-novo', 'INTERPOL POR DENTRO.'],
+      ['3', 'p', 'mudou-trecho-novo', 'CAPITAL POR DENTRO.'],
       ['4', 'p', 'mudou-saiu-trecho', 'A BRASA / FIM'],
     ]);
     // o texto do roteiro não muda
