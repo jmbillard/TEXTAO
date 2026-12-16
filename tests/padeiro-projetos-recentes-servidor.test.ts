@@ -78,7 +78,7 @@ async function preparado({ comProjetos = true } = {}) {
   const revogar = (id: string) => chefe(`/api/cadastros/padeiros/${id}/revogar`, { method: 'POST' });
   const ler = async (chave?: string) => {
     const r = await padeiro('/api/padeiro/projetos-recentes', { chave });
-    return { status: r.status, corpo: (await r.json()) as { atualizado_em?: string; projetos?: Record<string, string>[]; erro?: string; estado?: string } };
+    return { status: r.status, corpo: (await r.json()) as { atualizado_em?: string; projetos?: Record<string, string>[]; designers?: Record<string, string>; erro?: string; estado?: string } };
   };
   const sumiu = async (aep: unknown, chave?: string) => {
     const r = await padeiro('/api/padeiro/projetos-recentes/sumiu', { method: 'POST', chave, body: JSON.stringify({ aep }) });
@@ -104,6 +104,19 @@ describe('o Padeiro: os projetos recentes vêm do PROMeiro', () => {
     ]);
     expect(corpo.projetos![0]).toMatchObject({ aep: `${MAC}/FESTA DA VILA CHAMADA.aep` });
     expect(Date.parse(corpo.projetos![0].quando)).toBeGreaterThan(Date.now() - 3 * 3_600_000);
+  });
+
+  it('devolve junto o mapa login ou sigla → nome (as keys e a chave ligada), para o Padeiro mostrar o nome no lugar do login', async () => {
+    const { cadastrar, ligar, ler } = await preparado();
+    const p = await cadastrar();
+    expect((await ligar(p.id)).status).toBe(200);
+    expect((await ler(p.chave)).corpo.designers).toEqual({ 'ana.souza': 'Ana Souza', ana: 'Ana Souza', 'bruno.lima': 'Bruno Lima', blima: 'Bruno Lima' });
+    // a chave pendente: sem a Ana ligada, só as keys
+    await parar?.();
+    parar = null;
+    const { cadastrar: cad2, ler: ler2 } = await preparado();
+    const q = await cad2();
+    expect((await ler2(q.chave)).corpo.designers).toEqual({ 'bruno.lima': 'Bruno Lima', blima: 'Bruno Lima' });
   });
 
   it('a chave pendente também lê (sem a chave ligada, a Ana sai pelo login)', async () => {
