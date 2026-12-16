@@ -1402,11 +1402,11 @@ export function criarTrello(env, deps = {}) {
   }
   /**
    * Os itens dos checklists do card que o PROMeiro vai mudar (a leitura que o ADR 0006 deixa: o card a mudar).
-   * @returns [{ lista, id, nome, feito }]
+   * @returns [{ lista, id, nome, feito, pos }]
    */
   async function itensDoCard(card) {
-    const listas = await trello('GET', `/cards/${encodeURIComponent(card)}/checklists`, { consulta: { fields: 'name', checkItem_fields: 'name,state' } });
-    return (Array.isArray(listas) ? listas : []).flatMap((l) => (l.checkItems ?? []).map((i) => ({ lista: String(l.id), id: String(i.id), nome: String(i.name ?? '').trim(), feito: i.state === 'complete' })));
+    const listas = await trello('GET', `/cards/${encodeURIComponent(card)}/checklists`, { consulta: { fields: 'name', checkItem_fields: 'name,state,pos' } });
+    return (Array.isArray(listas) ? listas : []).flatMap((l) => (l.checkItems ?? []).map((i) => ({ lista: String(l.id), id: String(i.id), nome: String(i.name ?? '').trim(), feito: i.state === 'complete', pos: Number(i.pos) })));
   }
   /**
    * O checklist do card e se ele ainda está no Trello (#297), numa leitura só (a mesma que o card aberto já fazia): o
@@ -1456,6 +1456,8 @@ export function criarTrello(env, deps = {}) {
   const marcarItemDoCard = (card, item, feito) => trello('PUT', `/cards/${encodeURIComponent(card)}/checkItem/${encodeURIComponent(item)}`, { consulta: { state: feito ? 'complete' : 'incomplete' } });
   /** Renomeia o item do checklist (#255: a arte mudada no texto do roteiro; o item continua, com a marca). */
   const renomearItemDoCard = (card, item, nome) => trello('PUT', `/cards/${encodeURIComponent(card)}/checkItem/${encodeURIComponent(item)}`, { consulta: { name: nome } });
+  /** Muda o lugar do item no checklist (a posição do Trello, um número que cresce de cima para baixo). */
+  const posicionarItemDoCard = (card, item, pos) => trello('PUT', `/cards/${encodeURIComponent(card)}/checkItem/${encodeURIComponent(item)}`, { consulta: { pos: String(pos) } });
   /** Apaga o item do checklist. */
   const apagarItemDoCard = (lista, item) => trello('DELETE', `/checklists/${encodeURIComponent(lista)}/checkItems/${encodeURIComponent(item)}`);
   /**
@@ -1935,5 +1937,5 @@ export function criarTrello(env, deps = {}) {
     apagar: (id) => trello('DELETE', `/webhooks/${encodeURIComponent(id)}`),
   };
 
-  return { ligado: c.ligado, config: c, webhooks, ler: (rota, consulta) => trello('GET', rota, { consulta }), lerSeExistir, criarOpcao, temProducao: !!(t.producao && consultar), producaoDoPeriodo, producaoDosCards, comentar, apagarComentario, apagarCard, entrarNoCard, sairDoCard, moverCard, moverCardEmSegundo, mudarPrazoDoCard, mudarPrioridadeDoCard, listaDePrioridade, itensDoCard, cardComItens, idDoCard, renomearItemDoCard, porEtiquetaNoCard, tirarEtiquetaDoCard, anexarNoCard, tirarAnexoDoCard, marcarItemDoCard, apagarItemDoCard, incluirItemNoCard, recriarCard, criarCardDoPedido, linhaDoCardRecriado, apagarLinhaDaProducao, producaoInteira, producaoAlteradaDesde, designersDaProducao, exibicoesDosCards, exibicoesDoDia, cardsDeFilme, cardsDeFilmePorId, enviar, criarCard, lerCard, mudarCard, teableCriar, teableAtualizar, teableAtualizarVarios, teableAnexar, andamento, atracoesDosCards, filmesProximos, linhasDosFilmesRecentes, linhasDasExibicoesDoFilme, projetosDosFilmes, filmesParaAsPastas, artesDoCard, atracaoDaClaquete, diagnosticarAtracao, conferir, ultimasClaquetes, claquetesRecentes, naProducao, pdfDaProducao, pdfDoRoteiro: emPdf, parar: () => (abrindo ?? Promise.resolve(null)).then((b) => b?.end?.()).catch(() => {}) };
+  return { ligado: c.ligado, config: c, webhooks, ler: (rota, consulta) => trello('GET', rota, { consulta }), lerSeExistir, criarOpcao, temProducao: !!(t.producao && consultar), producaoDoPeriodo, producaoDosCards, comentar, apagarComentario, apagarCard, entrarNoCard, sairDoCard, moverCard, moverCardEmSegundo, mudarPrazoDoCard, mudarPrioridadeDoCard, listaDePrioridade, itensDoCard, cardComItens, idDoCard, renomearItemDoCard, posicionarItemDoCard, porEtiquetaNoCard, tirarEtiquetaDoCard, anexarNoCard, tirarAnexoDoCard, marcarItemDoCard, apagarItemDoCard, incluirItemNoCard, recriarCard, criarCardDoPedido, linhaDoCardRecriado, apagarLinhaDaProducao, producaoInteira, producaoAlteradaDesde, designersDaProducao, exibicoesDosCards, exibicoesDoDia, cardsDeFilme, cardsDeFilmePorId, enviar, criarCard, lerCard, mudarCard, teableCriar, teableAtualizar, teableAtualizarVarios, teableAnexar, andamento, atracoesDosCards, filmesProximos, linhasDosFilmesRecentes, linhasDasExibicoesDoFilme, projetosDosFilmes, filmesParaAsPastas, artesDoCard, atracaoDaClaquete, diagnosticarAtracao, conferir, ultimasClaquetes, claquetesRecentes, naProducao, pdfDaProducao, pdfDoRoteiro: emPdf, parar: () => (abrindo ?? Promise.resolve(null)).then((b) => b?.end?.()).catch(() => {}) };
 }

@@ -1,6 +1,8 @@
 /* A marca da arte no texto (#343), regras puras e compartilhadas (o navegador e o servidor). Só sintaxe que o Node apaga.
    - A pontuação sobrando: a marca que começa ou termina em ponto, vírgula, dois-pontos, traço ou espaço ganha um aviso
-     na revisão, para quem revisa acertar a marca. Nada se limpa sozinho, e o roteiro não muda.
+     na revisão, para quem revisa acertar a marca. Nada se limpa sozinho: o aviso traz o "tirar a pontuação", que encolhe
+     a marca até o miolo (`pontasQueSobram`), e o roteiro não muda.
+   - O dividir: a arte com barras, vírgulas ou reticências se divide nos pedaços (`partesDaArte`), no texto e no card.
    - O endereço é uma coisa só: a marca que toca um endereço (site, @ ou e-mail) pega o endereço inteiro, e as marcas no
      mesmo endereço viram uma arte só (a regra mora em `exportar`, que usa `enderecosNoTexto`). */
 
@@ -12,6 +14,35 @@ export const pontuacaoSobrando = (textoDaMarca: string): boolean => PONTA_QUE_SO
 
 /** O texto da marca sem a pontuação (e o espaço) que sobra nas pontas (#345): ". 1 VAGA" é "1 VAGA". */
 export const semAPontaQueSobra = (textoDaMarca: string): string => textoDaMarca.replace(/^[\s.,:\-–—]+|[\s.,:\-–—]+$/gu, '');
+
+/** Quantos caracteres sobram no começo e no fim da marca, as mesmas pontas do aviso: ". 1 VAGA." é { inicio: 2, fim: 1 }. */
+export function pontasQueSobram(textoDaMarca: string): { inicio: number; fim: number } {
+  const inicio = /^[\s.,:\-–—]*/u.exec(textoDaMarca)![0].length;
+  const fim = /[\s.,:\-–—]*$/u.exec(textoDaMarca.slice(inicio))![0].length;
+  return { inicio, fim };
+}
+
+/** Onde uma arte se divide: barras, vírgulas, ponto e vírgula, dois-pontos, travessões, reticências e fim de frase. */
+const RE_DIVISAO = /\s*(?:[/|;,•·]+|:\s|\s[-–—]\s|\.{2,}|…|[.!?](?=\s))\s*/g;
+
+/** Os pedaços de uma arte (início e fim no texto), sem os separadores e sem espaços nas pontas. */
+export function partesDaArte(texto: string): { ini: number; fim: number; texto: string }[] {
+  const out: { ini: number; fim: number; texto: string }[] = [];
+  let ini = 0;
+  const fechar = (fim: number) => {
+    const bruto = texto.slice(ini, fim);
+    const a = bruto.length - bruto.trimStart().length;
+    const miolo = bruto.trim();
+    if (miolo) out.push({ ini: ini + a, fim: ini + a + miolo.length, texto: miolo });
+  };
+  for (const m of texto.matchAll(RE_DIVISAO)) {
+    if (!m[0].trim()) continue;
+    fechar(m.index!);
+    ini = m.index! + m[0].length;
+  }
+  fechar(texto.length);
+  return out;
+}
 
 /** O aviso, como a revisão escreve. */
 export const AVISO_DA_PONTUACAO = 'pontuação sobrando';

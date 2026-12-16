@@ -47,8 +47,10 @@ export function useRoteiroAberto({ inicial, pessoa, comSala, salaGrava, escreve,
     sala,
     pessoa,
     onUpdate: (props) => {
-      // o que chega dos colegas atualiza a tela, mas quem grava é quem digitou
-      if (!props.transaction.getMeta(ySyncPluginKey)?.isChangeOrigin) nucleo.textoMudou();
+      // o que chega dos colegas atualiza a tela, mas quem grava é quem digitou; o desfazer e o refazer desta pessoa (que a
+      // sala aplica como se viesse de fora) também gravam
+      const daSala = props.transaction.getMeta(ySyncPluginKey) as { isChangeOrigin?: boolean; isUndoRedoOperation?: boolean } | undefined;
+      if (!daSala?.isChangeOrigin || daSala.isUndoRedoOperation) nucleo.textoMudou();
       onUpdate?.(props);
     },
   });
