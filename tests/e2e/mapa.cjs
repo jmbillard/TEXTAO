@@ -59,11 +59,11 @@ const TELAS = {
   },
   escrita: {
     fontes: ui(
-      'TelaDeEscrita', 'EscritaNaFolha', 'CabecaDaFolha', 'ClaqueteNoTitulo', 'ConviteDaFolha', 'LadoDaEscrita', 'ReguaDoTempo', 'LinhaDosPalpites', 'ResumoDoMandar', 'RodapeDaEscrita', 'ModoDeLeitura', 'FolhasA4', 'MeusRoteiros', 'ComecarDeFora', 'EnviarDaEscrita', 'ComentariosDaFolha', 'FioDoComentario', 'AprovacaoDoRoteiro', 'ColarDaPlanilha',
+      'TelaDeEscrita', 'EscritaNaFolha', 'CabecaDaFolha', 'ClaqueteNoTitulo', 'ConviteDaFolha', 'LadoDaEscrita', 'ReguaDoTempo', 'LinhaDosPalpites', 'ResumoDoMandar', 'RodapeDaEscrita', 'ModoDeLeitura', 'MaterialDoRoteiro', 'materialDoRoteiro', 'FolhasA4', 'MeusRoteiros', 'ComecarDeFora', 'EnviarDaEscrita', 'ComentariosDaFolha', 'FioDoComentario', 'AprovacaoDoRoteiro', 'ColarDaPlanilha',
       'TexturaDoPapel', 'ForaDaFolha', 'gradeDosPontos', 'pontosDaFolha', 'aprovacao', 'comentarios', 'enviar', 'escrita', 'exportarDocx', 'descartarRoteiro', 'roteiroAberto', 'editorDoRoteiro', 'lateralDoRoteiro', 'areas', 'SeletorDeArea', 'colunaQueCabe', 'ColunaDaPauta',
     ).concat(['src/editor/']),
     baterias: [
-      'folha-alinhada', 'escrita', 'areas', 'hoje', 'nascimento-da-producao', 'linha-do-tempo-da-escrita', 'abas-do-topo',
+      'folha-alinhada', 'escrita', 'areas', 'hoje', 'nascimento-da-producao', 'linha-do-tempo-da-escrita', 'abas-do-topo', 'roteiro-pela-pauta',
     ],
   },
   fila: {

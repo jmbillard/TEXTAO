@@ -1,21 +1,23 @@
 import { useMemo, useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import { blocosDaDecupagem } from '../modelo/blocosDaDecupagem';
+import type { GrupoDaDecupagem, LinhaDaDecupagem } from '../modelo/materialDoRoteiro';
 import { CartaoQueRecolhe } from './ArtesQueRecolhem';
 import { BotaoDeCopiar } from './CaminhosDaArte';
-import { semMovimento } from './util';
+import { plural, semMovimento } from './util';
 
 /* Os blocos de decupagem do roteiro (#228), na lateral da tela do roteiro (#248: a mesma na revisão e na leitura, à
    direita): o bloco, a entrada e a saída (cada uma com o copiar) e a observação; o clique no bloco leva à linha dele na
    folha. Sem nenhum, nada aparece. */
 
-/** Leva a folha até a linha (a posição no texto) e a realça por um instante. O realce é uma marca por cima da linha,
+/** Leva a folha até a linha (a posição no texto) e a realça por um instante (também o Material da edição). O realce é uma marca por cima da linha,
     dentro da folha, e não uma classe na linha: no texto que se edita, o ProseMirror redesenha a linha e a tiraria. */
-function irALinha(editor: Editor, onde: number) {
+export function irALinha(editor: Editor, onde: number) {
   const el = editor.view.nodeDOM(onde);
   if (!(el instanceof HTMLElement)) return;
   el.scrollIntoView({ block: 'center', behavior: semMovimento() ? 'auto' : 'smooth' });
-  const folha = el.closest<HTMLElement>('.folha') ?? el.parentElement;
+  // a folha da revisão ou o corpo da folha de escrita (fora do texto que se edita)
+  const folha = el.closest<HTMLElement>('.folha, .folha-escrita-corpo') ?? el.parentElement;
   if (!folha) return;
   folha.querySelector(':scope > .linha-realcada')?.remove();
   const r = el.getBoundingClientRect();
@@ -71,6 +73,75 @@ export function BlocosDaDecupagem({ editor, versao }: { editor: Editor | null; v
           </li>
         ))}
       </ol>
+    </CartaoQueRecolhe>
+  );
+}
+
+/**
+ * A decupagem da edição (#460), no mesmo cartão: todo TC do roteiro, o de fala e o de imagem, com a origem, na tabela da
+ * decupagem da revisão (o número, o TC, a origem e o que é: a fala com quem fala embaixo, ou a imagem em itálico). Na
+ * lateral estreita, cada TC numa linha, com a origem e a fala embaixo; longa, os grupos "Falas" e "Imagens".
+ */
+export function DecupagemDaEdicao({ linhas, recolhida, alternar }: { linhas: readonly (LinhaDaDecupagem | GrupoDaDecupagem)[]; recolhida: boolean; alternar: () => void }) {
+  const n = linhas.filter((l) => !('grupo' in l)).length;
+  return (
+    <CartaoQueRecolhe
+      className="decupagem-da-edicao"
+      n={n}
+      palavras={['TC', 'TCs']}
+      rotulo="Decupagem"
+      bloco
+      cabeca={{ icone: 'relogio', seta: 'na-ponta', estado: `${plural(n, 'TC', 'TCs')} com a origem`, ajuda: 'Todo TC do roteiro, o de fala e o de imagem, com a origem: a do próprio TC ou o arquivo citado no texto.' }}
+      recolhida={recolhida}
+      alternar={alternar}
+    >
+      <div className="decupagem">
+        <div className="rola">
+          <table>
+            <thead>
+              <tr>
+                <th />
+                <th>TC</th>
+                <th>Origem</th>
+                <th>Fala ou imagem</th>
+              </tr>
+            </thead>
+            <tbody>
+              {linhas.map((l, i) =>
+                'grupo' in l ? (
+                  <tr key={i} className="decupagem-grupo">
+                    <th colSpan={4} scope="colgroup">
+                      {l.grupo}
+                    </th>
+                  </tr>
+                ) : (
+                  <tr key={i} data-tipo={l.tipo}>
+                    <td className="n">{l.n}</td>
+                    <td className="tc">
+                      {l.tcs.map((tc, k) => (
+                        <span key={k}>{tc}</span>
+                      ))}
+                    </td>
+                    <td className="orig">
+                      {l.origem}
+                      {l.origemIncerta && (
+                        <i className="decupagem-incerta" title="O roteiro cita mais de um arquivo: confira">
+                          {' '}
+                          ?
+                        </i>
+                      )}
+                    </td>
+                    <td className="fala">
+                      {l.tipo === 'imagem' ? <span className="decupagem-imagem">{l.fala}</span> : l.fala}
+                      {l.quem && <small>{l.quem}</small>}
+                    </td>
+                  </tr>
+                ),
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </CartaoQueRecolhe>
   );
 }

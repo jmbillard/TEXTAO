@@ -292,6 +292,13 @@ caminho, de `Projects` até o fim da linha, vira a ficha de arquivo; o rótulo, 
 trechos de produção, nunca locução, mesmo em caixa alta (#461).
 _Evitar_: link, pasta
 
+**Ponto de montagem** (do MC):
+Onde a Mídia Central está montada no computador de quem edita (`/Volumes/PROMO_MC` no Mac, `M:\` no Windows). A edição
+responde uma vez, no Material da folha (#460), e a resposta fica naquele computador (cada ilha monta num lugar). O
+copiar do **caminho do MC** leva o ponto na frente, na barra do sistema; o caminho que já diz onde está (o servidor, o
+volume, a letra) fica como foi escrito.
+_Evitar_: raiz, unidade
+
 **Contato da produção**:
 A linha `PRODUÇÃO: nome / telefone / e-mail` do roteiro: quem da produção responde pelo material. É um trecho de
 produção (o tipo que já existe; não ganhou tipo próprio), nunca locução, mesmo em caixa alta. Onde ele aparece no card

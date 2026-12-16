@@ -11,6 +11,9 @@ import { PessoasDaDemo } from '../PessoasDaDemo';
 import { ArtesQueRecolhem, CabecaQueRecolhe, CartaoQueRecolhe, Dobra, MaisQueAbre } from '../ArtesQueRecolhem';
 import { ReguaDoTempo, TempoEmNumero } from '../ReguaDoTempo';
 import { LinhaDosPalpites } from '../LinhaDosPalpites';
+import { MaterialDoRoteiro, PontoDeMontagem } from '../MaterialDoRoteiro';
+import { DecupagemDaEdicao } from '../DecupagemDoRoteiro';
+import { arquivosDoRoteiro, decupagemDaEdicao } from '../../modelo/materialDoRoteiro';
 import { ResumoDoMandar, type OQueVai } from '../ResumoDoMandar';
 import { resumoDoMandar } from '../../modelo/resumoDoMandar';
 import type { TempoDaChamada } from '../../modelo/tempoDaChamada';
@@ -263,6 +266,29 @@ function TopoNaLargura(props: Omit<ComponentProps<typeof TopoDaAgenda>, 'celular
 function ComAlternar({ children }: { children: (aberto: boolean, alternar: () => void) => ReactNode }) {
   const [aberto, setAberto] = useState(false);
   return <>{children(aberto, () => setAberto((v) => !v))}</>;
+}
+/** O roteiro de exemplo do Material e da decupagem da edição (#460): a pasta do MC, um arquivo sem pasta, os TCs. */
+const trechoDeExemplo = (tipo: string, texto: string) => ({ type: 'paragraph', attrs: { tipo, confirmado: true }, content: [{ type: 'text', text: texto }] });
+const ROTEIRO_DO_MATERIAL = {
+  type: 'doc',
+  content: [
+    trechoDeExemplo('producao', 'MATERIAL DISPONÍVEL NO MC, CAMINHO:'),
+    trechoDeExemplo('producao', 'Projects / Main / PROMOCOES / SERIE / INGEST / EPISODIO_03'),
+    trechoDeExemplo('producao', 'Arquivos: SERIE_EPISODIO_03_v2.mxf'),
+    trechoDeExemplo('edicao', '00:02 Cenas do porto de madrugada'),
+    trechoDeExemplo('sonora', '03:00 Clara Dias: Nosso banco de dados tem mais de mil registros.'),
+    trechoDeExemplo('sonora', 'Beto off: O programa teve acesso a imagens inéditas!'),
+  ],
+};
+/** O Material com o ponto de montagem que se guarda na vitrine (nada fica no navegador). */
+function MaterialDeExemplo({ montagem: inicial }: { montagem: string }) {
+  const [montagem, setMontagem] = useState(inicial);
+  const [recolhida, setRecolhida] = useState(false);
+  return <MaterialDoRoteiro arquivos={arquivosDoRoteiro(ROTEIRO_DO_MATERIAL)} edicao={{ montagem, guardarMontagem: setMontagem }} recolhida={recolhida} alternar={() => setRecolhida((r) => !r)} ir={() => {}} avisar={() => {}} />;
+}
+function DecupagemDeExemplo() {
+  const [recolhida, setRecolhida] = useState(false);
+  return <DecupagemDaEdicao linhas={decupagemDaEdicao(ROTEIRO_DO_MATERIAL)} recolhida={recolhida} alternar={() => setRecolhida((r) => !r)} />;
 }
 /** O Hoje do designer em colunas (hoje-colunas) com dados fictícios: Demandas | Chegou | Avisos (três no computador,
     duas no tablet, uma no celular). */
@@ -1312,6 +1338,18 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('o número (TempoEmNumero)', () => <TempoEmNumero segundos={26} duracao={{ seg: 30, palpite: false }} />),
       v('o número com a duração do texto', () => <TempoEmNumero segundos={26} duracao={{ seg: 30, palpite: true }} />),
     ],
+  },
+  MaterialDoRoteiro: {
+    grupo: 'card',
+    variacoes: [
+      v('para a edição, com o ponto de montagem', () => <MaterialDeExemplo montagem="/Volumes/PROMO_MC" />, { largo: true }),
+      v('na primeira vez: onde o MC está montado', () => <MaterialDeExemplo montagem="" />, { largo: true }),
+      v('o ponto de montagem sozinho (PontoDeMontagem)', () => <PontoDeMontagem valor="M:\" guardar={() => {}} />, { largo: true }),
+    ],
+  },
+  DecupagemDaEdicao: {
+    grupo: 'card',
+    variacoes: [v('todo TC, com a origem', () => <DecupagemDeExemplo />, { largo: true })],
   },
   LinhaDosPalpites: {
     grupo: 'avisos',

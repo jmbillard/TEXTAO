@@ -13,6 +13,16 @@ export function dataPorExtenso(iso: string, comAno = false): string {
   return `${DIAS[d.getDay()]}, ${+m[3]} de ${MESES[+m[2] - 1]}${comAno ? ` de ${m[1]}` : ''}`;
 }
 
+/** "de hoje às 14:20", "de ontem às 09:05", "de sexta, 11 de dezembro às 18:00": quando o último aprovado foi para a fila. */
+export function quandoFoiAprovado(em: string, agora = new Date()): string {
+  const diaEmSP = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const hora = new Date(em).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const dia = diaEmSP(new Date(em));
+  const ontem = diaEmSP(new Date(agora.getTime() - 86_400_000));
+  const qual = dia === diaEmSP(agora) ? 'hoje' : dia === ontem ? 'ontem' : dataPorExtenso(dia);
+  return `de ${qual} às ${hora}`;
+}
+
 export const dataCurta = (iso: string) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   return m ? `${m[3]}/${m[2]}` : '';

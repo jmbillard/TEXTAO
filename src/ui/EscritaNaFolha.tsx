@@ -110,7 +110,7 @@ function trechosNaMargem(editor: Editor, corpo: HTMLElement): TrechoNaMargem[] {
   return out;
 }
 
-function MargemDosTipos({ editor, escreve, abrir, aberto }: { editor: Editor; escreve: boolean; abrir: (t: TrechoNaMargem, el: HTMLElement) => void; aberto: number | null }) {
+function MargemDosTipos({ editor, escreve, palpites, abrir, aberto }: { editor: Editor; escreve: boolean; palpites: boolean; abrir: (t: TrechoNaMargem, el: HTMLElement) => void; aberto: number | null }) {
   const versao = useVersaoDoEditor(editor);
   const [trechos, setTrechos] = useState<TrechoNaMargem[]>([]);
   const [medida, remedir] = useReducer((n: number) => n + 1, 0);
@@ -131,7 +131,8 @@ function MargemDosTipos({ editor, escreve, abrir, aberto }: { editor: Editor; es
   const noCursor = trechoNoCursor(editor.state)?.pos;
   return (
     <div className="margem-dos-tipos" aria-label="O tipo de cada trecho">
-      {trechos.map((t) => {
+      {/* o último aprovado (a edição, #460) não tem palpite: o tipo vale como está */}
+      {(palpites ? trechos : trechos.map((x) => ({ ...x, confirmado: true }))).map((t) => {
         const sobre = SOBRE_O_TIPO[t.tipo];
         const dica = `${sobre.nome}${t.confirmado ? '' : ', adivinhado pelo texto'}${escreve ? '. Clique para trocar (ou Tab no trecho)' : ''}`;
         return (
@@ -632,9 +633,12 @@ export function EscritaNaFolha({
   arteAberta,
   abrirArte,
   comentarOTexto,
+  palpites = true,
 }: {
   editor: Editor;
   escreve: boolean;
+  /** sem eles, a margem mostra o tipo sem o "?" (o último aprovado, que a edição lê) */
+  palpites?: boolean;
   ponte: MutableRefObject<PonteDaEscrita>;
   arteAberta: string | null;
   abrirArte: (id: string | null) => void;
@@ -820,6 +824,7 @@ export function EscritaNaFolha({
       <MargemDosTipos
         editor={editor}
         escreve={escreve}
+        palpites={palpites}
         aberto={menuDoTipo?.pos ?? null}
         abrir={(t, el) => {
           if (menuDoTipo?.pos === t.pos) return setMenuDoTipo(null);

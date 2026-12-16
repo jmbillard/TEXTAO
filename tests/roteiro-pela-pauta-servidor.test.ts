@@ -130,6 +130,14 @@ describe('a edição abre o roteiro escrito pela Pauta (#197)', () => {
     expect(await (await ultimo(rita)).json()).toMatchObject({ envio: { n: 2 }, escreve: true, comenta: true });
   });
 
+  it('#460: diz se há um texto novo em aprovação (o texto mudou depois de aprovado), que ainda não chegou à edição', async () => {
+    const { escritoEnviado, salvar, ultimo, eva } = await preparado();
+    await escritoEnviado();
+    expect(await (await ultimo(eva)).json()).toMatchObject({ emAprovacao: false });
+    await salvar('escrito-sinfonia', { doc: VIVO });
+    expect(await (await ultimo(eva)).json()).toMatchObject({ emAprovacao: true });
+  });
+
   it('o reenvio troca o envio que a Pauta abre: a cópia nova herda o card, e a Pauta continua levando ao escrito', async () => {
     const { escritoEnviado, salvar, enviar, ultimo, naPautaDe, eva, rita } = await preparado();
     await escritoEnviado();

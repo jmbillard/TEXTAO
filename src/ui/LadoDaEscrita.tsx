@@ -5,11 +5,14 @@ import { tipoDoNo } from '../editor/escrita';
 import { listarMarcas, type MarcaNoDoc } from '../editor/extensoes';
 import { chaveDeArte } from '../modelo/diferencas';
 import { duracaoDaChamada, folgaDoTempo, seloDaChamada, tempoDaChamada } from '../modelo/tempoDaChamada';
+import { arquivosDoRoteiro, decupagemDaEdicao, type ArquivoDoRoteiro } from '../modelo/materialDoRoteiro';
 import { artesDoTexto, SOBRE_O_TIPO } from '../modelo/trecho';
 import { nomesDosTipos, normalizarSubtipo, type Meta, type NoJSON } from '../modelo/tipos';
 import { AJUDA_DAS_ARTES, ArtesQueRecolhem, CartaoQueRecolhe } from './ArtesQueRecolhem';
+import { DecupagemDaEdicao, irALinha } from './DecupagemDoRoteiro';
 import { EnviosDaEscrita } from './EnviarDaEscrita';
 import { useVersaoDoEditor } from './EscritaNaFolha';
+import { MaterialDoRoteiro } from './MaterialDoRoteiro';
 import { Claquete, type NaEscrita } from './pecas';
 import { ReguaDoTempo, TempoEmNumero } from './ReguaDoTempo';
 import { atalho } from './util';
@@ -18,14 +21,17 @@ import { Vagas } from './vagas';
 /* O lado da folha de escrita (saiu da `TelaDeEscrita` e da `EscritaNaFolha`, #460). A lateral fica parada (D3a): nada
    abre ou recolhe sozinho; recolhido, cada cartão mostra o número que importa, e só a pessoa abre e fecha (o navegador
    lembra). Na ordem: a claquete preta, só para ler (a claquete se escreve no título); o Tempo, com a régua; o andamento
-   da arte com os envios (#194); e as Artes (#190). No tablet e no celular, a claquete sobe para cima da folha (CSS). */
+   da arte com os envios (#194); e as Artes (#190). No tablet e no celular, a claquete sobe para cima da folha (CSS).
+   A edição (#460), que lê o último aprovado: a claquete só para ler, o Material primeiro (com o ponto de montagem do MC
+   deste computador), o Tempo, a Decupagem com todo TC e as Artes; abaixo de 1000 px, a lateral vem antes da folha. */
 
-/** O que a claquete da escrita mostra e muda (sem ela, no envio aberto pela Pauta, a lateral fica sem a claquete). */
+/** O que a claquete da escrita mostra e muda (na edição, #460, só mostra). */
 export interface ClaqueteNoLado {
   meta: Meta;
   /** quem escreve (a redação) */
   autor: string;
-  trocar: () => void;
+  /** sem ele (a edição), a claquete só se lê */
+  trocar?: () => void;
   mudarMeta?: (parte: Partial<Meta>) => void;
   escolherPraca?: (praca: string) => void;
   pracaTravada?: string;
@@ -47,26 +53,32 @@ interface Props {
   claquete?: ClaqueteNoLado;
   /** a duração escolhida (a do envio, sem a claquete) */
   duracaoAlvoSeg: number | null;
+  /** a edição, que lê o último aprovado: o Material e a Decupagem; o aviso do copiar */
+  edicao?: { avisar: (texto: string) => void };
 }
 
-export function LadoDaEscrita({ id, comEnvios, vezDosEnvios, aoLerEnvios, editor, escreve, arteAberta, abrirArte, claquete, duracaoAlvoSeg }: Props) {
+export function LadoDaEscrita({ id, comEnvios, vezDosEnvios, aoLerEnvios, editor, escreve, arteAberta, abrirArte, claquete, duracaoAlvoSeg, edicao }: Props) {
   return (
-    <aside className="escrita-lado" aria-label="Ao lado do roteiro">
+    <aside className="escrita-lado" aria-label="Ao lado do roteiro" data-edicao={edicao ? '' : undefined}>
       {claquete && editor && <ClaqueteDaFolha editor={editor} {...claquete} />}
+      {edicao && editor && <MaterialDaEdicao editor={editor} avisar={edicao.avisar} />}
       {editor && <CartaoDoTempo editor={editor} duracaoAlvoSeg={duracaoAlvoSeg} />}
+      {edicao && editor && <DecupagemDoAprovado editor={editor} />}
       {comEnvios && <EnviosDaEscrita id={id} vez={vezDosEnvios} aoLer={aoLerEnvios} />}
       {editor && <ArtesDaEscrita editor={editor} escreve={escreve} arteAberta={arteAberta} abrirArte={abrirArte} />}
     </aside>
   );
 }
 
-/** O recolhido de um cartão da lateral, lembrado neste navegador; começa recolhido (a lateral parada). */
-function useRecolhidoNoNavegador(chave: string): [boolean, () => void] {
+/** O recolhido de um cartão da lateral, lembrado neste navegador; começa recolhido (a lateral parada), salvo o que a
+    edição abre para trabalhar (`comecaAberto`). */
+function useRecolhidoNoNavegador(chave: string, comecaAberto = false): [boolean, () => void] {
   const [recolhido, setRecolhido] = useState(() => {
     try {
-      return localStorage.getItem(chave) !== 'aberto';
+      const guardado = localStorage.getItem(chave);
+      return guardado ? guardado !== 'aberto' : !comecaAberto;
     } catch {
-      return true;
+      return !comecaAberto;
     }
   });
   const alternar = () =>
@@ -100,6 +112,56 @@ function ClaqueteDaFolha({ editor, meta, autor, trocar, mudarMeta, escolherPraca
   return <Claquete dados={{ claquete: meta.titulo || meta.claquete, redator: autor, editor: meta.editor, dataExibicao: meta.dataExibicao, programa: meta.programa, praca, duracaoAlvoSeg: duracao?.seg ?? null, selo: seloDaChamada(meta.selo, doc) }} escrita={escrita} />;
 }
 
+/** Onde o ponto de montagem do MC fica guardado: neste computador (cada ilha monta o MC num lugar). */
+const CHAVE_DA_MONTAGEM = 'promeiro:montagemDoMC';
+const montagemGuardada = () => {
+  try {
+    return localStorage.getItem(CHAVE_DA_MONTAGEM) ?? '';
+  } catch {
+    return '';
+  }
+};
+
+/** A posição do trecho de número `n` no documento. */
+function posDoTrecho(editor: Editor, n: number): number | null {
+  let i = 0;
+  let alvo: number | null = null;
+  editor.state.doc.descendants((no, pos) => {
+    if (alvo !== null) return false;
+    if (no.type.name !== 'paragraph') return true;
+    if (i++ === n) alvo = pos;
+    return false;
+  });
+  return alvo;
+}
+
+/** O Material da edição: aberto de começo, com o ponto de montagem deste computador; o clique leva ao trecho. */
+function MaterialDaEdicao({ editor, avisar }: { editor: Editor; avisar: (texto: string) => void }) {
+  useVersaoDoEditor(editor);
+  const [recolhido, alternar] = useRecolhidoNoNavegador('promeiro:escrita.material', true);
+  const [montagem, setMontagem] = useState(montagemGuardada);
+  const guardarMontagem = (m: string) => {
+    setMontagem(m);
+    try {
+      localStorage.setItem(CHAVE_DA_MONTAGEM, m);
+    } catch {
+      avisar('Este navegador não guarda o ponto de montagem: ele vale até sair do roteiro.');
+    }
+  };
+  const ir = (a: ArquivoDoRoteiro) => {
+    const pos = posDoTrecho(editor, a.trecho);
+    if (pos !== null) irALinha(editor, pos);
+  };
+  return <MaterialDoRoteiro arquivos={arquivosDoRoteiro(editor.getJSON() as NoJSON)} edicao={{ montagem, guardarMontagem }} recolhida={recolhido} alternar={alternar} ir={ir} avisar={avisar} />;
+}
+
+/** A Decupagem do último aprovado: todo TC, com a origem; aberta de começo. */
+function DecupagemDoAprovado({ editor }: { editor: Editor }) {
+  useVersaoDoEditor(editor);
+  const [recolhido, alternar] = useRecolhidoNoNavegador('promeiro:escrita.decupagem', true);
+  return <DecupagemDaEdicao linhas={decupagemDaEdicao(editor.getJSON() as NoJSON)} recolhida={recolhido} alternar={alternar} />;
+}
+
 /** O cartão Tempo: o número só na cabeça (à vista também recolhido) e, aberto, a régua. */
 function CartaoDoTempo({ editor, duracaoAlvoSeg }: { editor: Editor; duracaoAlvoSeg: number | null }) {
   useVersaoDoEditor(editor);
@@ -108,14 +170,7 @@ function CartaoDoTempo({ editor, duracaoAlvoSeg }: { editor: Editor; duracaoAlvo
   const tempo = tempoDaChamada(doc);
   const duracao = duracaoDaChamada(duracaoAlvoSeg, doc);
   const ir = (trecho: number) => {
-    let n = 0;
-    let alvo: number | null = null;
-    editor.state.doc.descendants((no, pos) => {
-      if (alvo !== null) return false;
-      if (no.type.name !== 'paragraph') return true;
-      if (n++ === trecho) alvo = pos;
-      return false;
-    });
+    const alvo = posDoTrecho(editor, trecho);
     if (alvo === null) return;
     editor.chain().setTextSelection(alvo + 1).run();
     const el = editor.view.nodeDOM(alvo);

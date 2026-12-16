@@ -206,8 +206,8 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   // #460: Páginas | Contínua, no "···" do computador
   const paginasNoMenu = usePaginasNaEscrita();
   // ver (#193): a visão (texto ou colunas) e a Folha (#231, antes o modo limpo) são de cada um, não do roteiro
-  // o envio pela Pauta (#197) abre nas colunas
-  const visaoInicial: Visao = envio ? 'colunas' : 'texto';
+  // #460: a edição lê o último aprovado no texto corrido, como quem escreve (antes, #197, abria nas colunas)
+  const visaoInicial: Visao = 'texto';
   const [visao, setVisao] = useState<Visao>(visaoInicial);
   const { naFolha, alternar: alternarFolha, sair: sairDaFolha } = useExibicaoFolha();
   // o Roteiro aberto (#482): a sala ao vivo (#191), a gravação e o editor, montado pela peça única. A sala só existe com
@@ -599,6 +599,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
             naFolha={naFolha}
             autor={autor}
             criadoEm={inicial.criadoEm}
+            ultimoAprovado={!!envio}
             praca={envio ? undefined : { valor: pracaTrocada || (meta.praca ?? ''), atencao: pedidas.includes('praca'), escolher: podeMudarAPraca ? mudarPraca : undefined, travada: jaFoiAprovado ? 'fica travada depois da aprovação' : undefined }}
             vendo={vendo}
             ver={ver}
@@ -617,12 +618,12 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
             {/* #195: na folha vazia, começar de um arquivo ou de um texto colado */}
             {escreve && <ComecarNaFolha corpo={corpo} vazia={vazia} pode={liberado && !!editor} receber={receberDeFora} falhou={avisar} ultimo={aPartirDoUltimo} />}
             {comenta && <ComentariosDaFolha id={inicial.id} editor={editor} eu={pessoa} avisar={avisar} pedido={pedidoDeComentario} contar={setAbertos} contarSugestoes={setSugestoes} guardarAncoras={!envio} />}
-            {editor && <EscritaNaFolha editor={editor} escreve={escreve} ponte={ponte} arteAberta={arteAberta} abrirArte={setArteAberta} comentarOTexto={comentarOTexto} />}
+            {editor && <EscritaNaFolha editor={editor} escreve={escreve} palpites={!envio} ponte={ponte} arteAberta={arteAberta} abrirArte={setArteAberta} comentarOTexto={comentarOTexto} />}
           </div>
         </article>
         <LadoDaEscrita
           id={inicial.id}
-          comEnvios={estadoDoEscrito === 'enviado' && comenta}
+          comEnvios={!envio && estadoDoEscrito === 'enviado' && comenta}
           vezDosEnvios={vezDosEnvios}
           aoLerEnvios={(e) => setUltimoEnvio(e.envios[0] ?? null)}
           editor={editor}
@@ -630,9 +631,10 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
           arteAberta={arteAberta}
           abrirArte={setArteAberta}
           duracaoAlvoSeg={meta.duracaoAlvoSeg}
+          edicao={envio ? { avisar } : undefined}
           claquete={
             envio
-              ? undefined
+              ? { meta, autor: autor ?? '', praca: meta.praca ?? '' }
               : {
                   meta,
                   autor: autor ?? '',
@@ -651,7 +653,8 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
       {editor && <ForaDaFolha editor={editor} visao={visao} naFolha={naFolha} celular={celular} />}
       {/* #198: no celular, a escrita no pé da tela, acima do teclado */}
       {/* no envio do roteiro fechado (#197), quem não escreve nem comenta só lê: sem a barra */}
-      {editor && celular && !naFolha && (escreve || comenta) && (
+      {/* #460: a edição só lê o último aprovado: sem a barra de escrever (comenta pelo botão da barra de cima) */}
+      {editor && celular && !naFolha && !envio && (escreve || comenta) && (
         <BarraDoPolegar
           editor={editor}
           escreve={escreve}

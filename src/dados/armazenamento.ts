@@ -1500,6 +1500,8 @@ export interface UltimoEnvio {
   roteiro: Roteiro;
   comenta: boolean;
   escreve: boolean;
+  /** #460: há um texto novo em aprovação, que chega à edição quando for aprovado */
+  emAprovacao?: boolean;
 }
 /** A aprovação do roteiro (#425): mandar (quem escreve), aprovar e reprovar (quem aprova, com o motivo opcional). */
 export const agirNaAprovacao = (id: string, acao: AcaoDaAprovacao, motivo = '', conferida: Partial<ClaqueteConferida> | null = null, liberada?: boolean) =>

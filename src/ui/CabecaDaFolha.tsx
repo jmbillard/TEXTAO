@@ -48,13 +48,15 @@ interface Props {
   criadoEm?: string;
   /** sem ela (o envio, #197), a linha não tem a praça */
   praca?: PracaNaCabeca;
+  /** a edição lê o último aprovado (#460): a cabeça diz "aprovado" */
+  ultimoAprovado?: boolean;
   vendo: ExibicaoDaEscrita;
   ver: (exibicao: ExibicaoDaEscrita) => void;
   /** as claquetes que já existem, para o autocompletar do título */
   claquetes: readonly ClaqueteExistente[];
 }
 
-export function CabecaDaFolha({ meta, estadoDoEscrito, estadoDaAprovacao, campoDoTitulo, tituloEditavel, pedeOTitulo, mudarTitulo, irParaOTexto, naFolha, autor, criadoEm, praca, vendo, ver, claquetes }: Props) {
+export function CabecaDaFolha({ meta, estadoDoEscrito, estadoDaAprovacao, campoDoTitulo, tituloEditavel, pedeOTitulo, mudarTitulo, irParaOTexto, naFolha, autor, criadoEm, praca, ultimoAprovado, vendo, ver, claquetes }: Props) {
   const claquete = useClaqueteNoTitulo(campoDoTitulo, claquetes, mudarTitulo);
   // o título cresce com o texto, sem barra de rolagem
   useLayoutEffect(() => {
@@ -68,7 +70,7 @@ export function CabecaDaFolha({ meta, estadoDoEscrito, estadoDaAprovacao, campoD
     <header className="folha-escrita-cabeca">
       <div className="folha-escrita-topo">
         <p className="folha-escrita-sobre">
-          Roteiro <span aria-hidden="true">·</span> {estadoDaAprovacao && (estadoDoEscrito !== 'enviado' || estadoDaAprovacao !== 'aprovado') ? NOME_DA_APROVACAO[estadoDaAprovacao].toLowerCase() : estadoDoEscrito === 'enviado' ? <>enviado <span aria-hidden="true">·</span> <span className="folha-escrita-claquete"><NomeDaClaquete nome={meta.claquete} marca={marcaDaLetraEVersao(letraEVersaoDoRoteiro(meta))} /></span></> : 'sendo escrito'}
+          Roteiro <span aria-hidden="true">·</span> {ultimoAprovado ? 'aprovado' : estadoDaAprovacao && (estadoDoEscrito !== 'enviado' || estadoDaAprovacao !== 'aprovado') ? NOME_DA_APROVACAO[estadoDaAprovacao].toLowerCase() : estadoDoEscrito === 'enviado' ? <>enviado <span aria-hidden="true">·</span> <span className="folha-escrita-claquete"><NomeDaClaquete nome={meta.claquete} marca={marcaDaLetraEVersao(letraEVersaoDoRoteiro(meta))} /></span></> : 'sendo escrito'}
         </p>
         {/* ver (#193, #231): um seletor só, Texto | Colunas | Folha (o .docx está no "···") */}
         <div className="escrita-ver" role="toolbar" aria-label="Ver o roteiro">

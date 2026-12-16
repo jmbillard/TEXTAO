@@ -3742,7 +3742,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
 
   /**
    * O último envio do Roteiro escrito no PROMeiro, para a edição ler pela Pauta (#197): GET
-   * …/roteiros-escritos/<id>/ultimo-envio → { envio, roteiro, comenta, escreve }. O texto é o da foto do último Enviar
+   * …/roteiros-escritos/<id>/ultimo-envio → { envio, roteiro, comenta, escreve, emAprovacao }. O texto é o da foto do último Enviar
    * (a versão que vale), nunca o texto vivo. Lê quem lê o escrito e também quem lê a cópia desse envio na fila (ela é de
    * toda a equipe): fechado pela redatora, o envio ainda abre pela Pauta, mas sem os comentários, que são do escrito
    * (`comenta`). `escreve`: a pessoa escreve no roteiro (a folha oferece o texto de agora).
@@ -3761,6 +3761,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       roteiro: { id, meta, doc: JSON.parse(foto.doc), revisao: 1, criadoEm: linha.criado_em, atualizadoEm: foto.criado_em, criadoPor: { nome: nomeDoUsuario.get(linha.dono_email)?.nome || linha.dono_nome, email: linha.dono_email }, publico: !!linha.publico, meu: false, escrito: linha.escrito, semSala: true },
       comenta: ler,
       escreve: editar,
+      // #460: o texto mudou depois de aprovado e espera a aprovação; ele chega à edição quando for aprovado
+      emAprovacao: aprovacao.deUm(id)?.estado === 'em-aprovacao',
     });
   }
 

@@ -6,8 +6,8 @@
 // da arte das duas. A chefe (administradora, que começa roteiros) escreve o roteiro da Sinfonia, envia, e continua
 // escrevendo depois do Enviar; a Produção da Sinfonia fica ligada à cópia do envio na fila (o que a carga faz pelo card).
 // - A Eva (da edição, que só lê), no claro e no escuro: a ficha da Sinfonia na Pauta tem o "Roteiro" com o "Abrir o
-//   roteiro"; a da Cozinha, sem roteiro escrito, não tem. O link abre o último envio (não o texto vivo), em leitura e já
-//   nas colunas (vídeo | áudio), com a faixa que diz que é o envio; o timecode e o arquivo abrem o balão com o copiar,
+//   roteiro"; a da Cozinha, sem roteiro escrito, não tem. O link abre o último envio (não o texto vivo), em leitura, no
+//   texto corrido (#460), com a linha do último aprovado e do texto novo em aprovação, e as colunas a um clique; o timecode e o arquivo abrem o balão com o copiar,
 //   e o copiar leva o caminho inteiro; ela seleciona o trecho e comenta (Ctrl+Alt+M), e o comentário vai para o
 //   roteiro escrito (a autora vê pela API). O "Pauta" da barra volta à Pauta do mesmo dia.
 // - A chefe pela Pauta: o mesmo envio, com "O texto de agora", que leva à folha de escrita.
@@ -195,16 +195,17 @@ async function aEdicaoPelaPauta(navegador, url, api, tema) {
   await capturar(p, `01-ficha-com-roteiro-${nome}`);
   await link.click();
 
-  // o último envio: em leitura, já nas colunas, com a faixa do envio
+  // o último envio (#460: o último aprovado): em leitura, no texto corrido, com a linha da edição; as colunas a um clique
   await noEnvio(p);
   assert.equal(new URL(p.url()).hash, `#/roteiros/${ID}/envio`);
-  assert.equal(await p.locator('.texto-escrita').getAttribute('data-visao'), 'colunas', 'abre nas colunas');
-  assert.equal(await p.locator('.escrita-ver [role="radio"][aria-checked="true"]').innerText(), 'Colunas');
+  assert.equal(await p.locator('.texto-escrita').getAttribute('data-visao'), 'texto', 'abre no texto corrido');
+  assert.equal(await p.locator('.escrita-ver [role="radio"][aria-checked="true"]').innerText(), 'Texto');
+  await p.locator('.escrita-ver [data-ver="colunas"]').click();
   await p.waitForSelector('.cabeca-das-colunas');
   assert.equal(await p.locator('.texto-escrita').getAttribute('contenteditable'), 'false', 'só de leitura');
   assert.equal(await p.locator('.folha-escrita-titulo').getAttribute('readonly'), '');
-  assert.match(await p.locator('.escrita-do-envio').innerText(), /lendo o último envio[\s\S]*a versão que vale para a edição[\s\S]*Selecione um trecho para comentar/);
-  assert.match(await p.locator('.folha-escrita-sobre').textContent(), new RegExp(`enviado · ${SINFONIA}`));
+  assert.match(await p.locator('.escrita-do-envio').innerText(), /lendo o último aprovado, de hoje às \d\d:\d\d: a versão que vale para a edição\.[\s\S]*Há um texto novo em aprovação/);
+  assert.match(await p.locator('.folha-escrita-sobre').textContent(), /Roteiro · aprovado$/i);
   const texto = await p.locator('.texto-escrita').innerText();
   assert.match(texto, /A CIDADE VIRA ORQUESTRA/, 'o texto do envio');
   assert.doesNotMatch(texto, /AINDA NÃO ENVIADO/, 'não o texto vivo');
@@ -266,7 +267,7 @@ async function aEdicaoPelaPauta(navegador, url, api, tema) {
   assert.equal(new URL(p.url()).hash, `#/pauta/dia/${hoje}`);
   assert.deepEqual(eva.erros, []);
   await fechar(eva);
-  console.log(`ok (${nome}): a ficha da Pauta abre o último envio, em leitura e nas colunas, com o copiar e o comentar`);
+  console.log(`ok (${nome}): a ficha da Pauta abre o último aprovado, em leitura, com as colunas, o copiar e o comentar`);
 }
 
 async function aAutoraPelaPauta(navegador, url) {
@@ -297,7 +298,9 @@ async function noCelular(navegador, url, tema) {
   await capturar(p, `05-ficha-celular-${nome}`);
   await portaDoRoteiro(ficha).click();
   await noEnvio(p);
-  assert.equal(await p.locator('.texto-escrita').getAttribute('data-visao'), 'colunas');
+  assert.equal(await p.locator('.texto-escrita').getAttribute('data-visao'), 'texto');
+  // #460: a lateral da edição (o Material primeiro) vem antes da folha
+  assert.ok(await p.locator('.material-do-roteiro').evaluate((m) => m.getBoundingClientRect().top < document.querySelector('.folha-escrita').getBoundingClientRect().top), 'o Material antes da folha');
   await semRolagemDeLado(p, `o envio no celular ${nome}`);
   await semUnha(p, `o envio no celular ${nome}`, '.folha-escrita *, .escrita-barra *, .escrita-so-lendo, .card-aberto *, .roteiro-aberto *');
   await capturar(p, `06-envio-celular-${nome}`);

@@ -9,5 +9,5 @@ emPartes({
   bateria: 'escrita',
   entrada: __filename,
   pasta: `${__dirname}/escrita`,
-  partes: ['escrever', 'escrever-celular', 'menus', 'comecar', 'escrever-juntos', 'colunas', 'divisoes', 'comentarios', 'sugestoes', 'aprovacao', 'enviar', 'artes-recolher', 'roteiros', 'textura', 'perfil', 'troca-da-folha', 'pontos-e-mapa', 'claquete', 'palpites'],
+  partes: ['escrever', 'escrever-celular', 'menus', 'comecar', 'escrever-juntos', 'colunas', 'divisoes', 'comentarios', 'sugestoes', 'aprovacao', 'enviar', 'artes-recolher', 'roteiros', 'textura', 'perfil', 'troca-da-folha', 'pontos-e-mapa', 'claquete', 'palpites', 'edicao'],
 });
