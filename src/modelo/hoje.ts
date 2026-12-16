@@ -25,8 +25,9 @@ import type { CardDaProducao } from './producoesPorPraca.ts';
     edição, Amanhã e as Ausências. O do Administrador (#276): o Precisa de você; o do Convidado liberado: o No ar hoje. */
 export type IdDoBloco = 'precisa' | 'noar' | 'meus' | 'chegou' | 'panorama' | 'equipe' | 'semdesigner' | 'recado' | 'pauta' | 'escalar' | 'edicao' | 'amanha' | 'ausencias' | 'proximos' | 'escrevendo' | 'voltou' | 'ciclo' | 'aprovar' | 'avisos' | 'escala';
 
-/** A mesa do Hoje: as duas colunas dos blocos de trabalho e a coluna da direita (no celular, os Avisos vêm primeiro,
-    depois as colunas). A Fila não mora no corpo: é o número na aba "Fila" do topo (hoje-colunas). */
+/** Os blocos do Hoje em colunas (hoje-colunas): na primeira, o trabalho da pessoa; na segunda, o que chega para ela; no
+    lado, os Avisos. A escala (#320) não vira grupo: é a Sua semana, na data do título. A Fila não mora no corpo: é o
+    número na aba "Fila" do topo. */
 export interface BlocosDoHoje {
   colunas: [IdDoBloco[], IdDoBloco[]];
   lateral: IdDoBloco[];
@@ -43,7 +44,7 @@ export interface BlocosDoHoje {
  * todos, na ordem Designer, Editor, Redator. O Para aprovar (#425) é de quem aprova roteiros (`aprovar-roteiro`), logo depois do
  * Precisa de você. O Precisa de você (#276) é de quem cuida da Configuração (`configuracao`: as pessoas
  * esperando o OK, as duplicadas e o sistema) e vem antes de todos; o No ar hoje (#276), de quem vê o PROMeiro e não
- * tem bloco de trabalho nenhum (o Convidado com o OK), só para ler. Os Avisos, de todos; a Minha escala (#320), de
+ * tem bloco de trabalho nenhum (o Convidado com o OK), só para ler. Os Avisos, de todos; a escala (#320, a Sua semana da data do título), de
  * quem atribui arte ou edita (o servidor não manda nada sem a escala da pessoa, e o bloco não aparece).
  */
 export function blocosDoHoje(permissoes: readonly Permissao[]): BlocosDoHoje {
@@ -66,19 +67,9 @@ export function blocosDoHoje(permissoes: readonly Permissao[]): BlocosDoHoje {
       [...(tem('configuracao') ? (['precisa'] as const) : []), ...(tem('aprovar-roteiro') ? (['aprovar'] as const) : []), ...(soVe ? (['noar'] as const) : []), ...(arte ? (['meus'] as const) : []), ...(edita ? (['recado', 'pauta'] as const) : []), ...(escreve ? (['escrevendo', 'voltou'] as const) : [])],
       [...(coordena ? (['panorama', 'equipe', 'semdesigner'] as const) : arte ? (['chegou'] as const) : []), ...(montaAPauta ? (['escalar', 'edicao', 'amanha'] as const) : []), ...(cuidaDasAusencias ? (['ausencias'] as const) : []), ...(edita ? (['proximos'] as const) : []), ...(escreve ? (['ciclo'] as const) : [])],
     ],
-    // a Minha escala (#320): de quem é de uma equipe com escala (a arte ou a edição), depois dos Avisos
+    // a escala (#320): de quem é de uma equipe com escala (a arte ou a edição); na tela, a Sua semana da data do título
     lateral: ['avisos', ...(arte || edita ? (['escala'] as const) : [])],
   };
-}
-
-/**
- * O arranjo da tela (#561). A vista do designer, a de quem só tem os Meus cards e o Chegou como blocos de trabalho, é
- * em colunas (hoje-colunas): Demandas | Chegou | Avisos, e a Sua semana na data do título.
- * As outras vistas continuam na mesa de blocos.
- */
-export function arranjoDoHoje(blocos: BlocosDoHoje): 'colunas' | 'mesa' {
-  const doTrabalho = [...blocos.colunas[0], ...blocos.colunas[1]];
-  return doTrabalho.length === 2 && doTrabalho.includes('meus') && doTrabalho.includes('chegou') ? 'colunas' : 'mesa';
 }
 
 /** Todos os blocos do Hoje, para conferir o que veio guardado. */

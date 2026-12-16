@@ -14,7 +14,7 @@ import { Bolinha } from './pecasDoCard';
 import { Vagas } from './vagas';
 
 /* A Sua semana (#561; hoje-colunas: a tabela dos 21 dias com a equipe, as próximas folgas e as férias): a escala da
-   pessoa a partir de hoje, que abre pela data do título do Hoje. No lugar do bloco Minha escala na vista do designer.
+   pessoa a partir de hoje, que abre pela data do título do Hoje, em todas as vistas (no lugar do bloco Minha escala).
    O CSS mora em hoje.css. */
 
 /** A hora sem o "h" das horas cheias: "14", "7h30". */

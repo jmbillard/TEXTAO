@@ -44,7 +44,6 @@ import { Fogo, FogoComTroca, IconeDaIa } from '../fogo';
 import { proximoUsoDeIa, type UsoDeIa } from '../../modelo/usoDeIa';
 import { palavraDaPraca } from '../../modelo/pracas';
 import { GrifoDaPrioridade } from '../GrifoDaPrioridade';
-import { BlocoDoHoje } from '../Hoje';
 import { ArranjoDoHoje, GradeDeCards, GrupoDoHoje } from '../GrupoDoHoje';
 import { DataDaSuaSemana, SuaSemana } from '../SuaSemana';
 import { IconeDoSeletor, SeletorComIcones } from '../IconeDoSeletor';
@@ -1291,17 +1290,11 @@ export const VITRINE: Record<string, NaVitrine> = {
       )),
     ],
   },
-  BlocoDoHoje: {
-    grupo: 'listas',
-    variacoes: [
-      v('o bloco', () => <BlocoDoHoje id="meus" titulo="Meus cards" sub="o que está com você" n={2}><p className="suave">Show da Noite · Festa na Praça</p></BlocoDoHoje>, { largo: true }),
-      v('recolhido', () => <ComValor inicial={true}>{(r, m) => <BlocoDoHoje id="chegou" titulo="Chegou" n={5} recolhe={{ recolhido: r, alternar: () => m(!r) }}><p className="suave">Cinco cards sem designer.</p></BlocoDoHoje>}</ComValor>, { largo: true }),
-    ],
-  },
   GrupoDoHoje: {
     grupo: 'listas',
     variacoes: [
       v('as colunas', () => <HojeEmColunas />, { largo: true }),
+      v('com o sub, sem a Conta', () => <GrupoDoHoje id="amanha" icone="calendario" titulo="Amanhã" sub="qua 16/12" corpo="linhas"><ul className="hoje-lista"><li><Vazio pequeno>nenhuma claquete amanhã</Vazio></li></ul></GrupoDoHoje>, { largo: true }),
       v('recolhido', () => <ComValor inicial={true}>{(r, m) => <GrupoDoHoje id="chegou" icone="baixar" titulo="Chegou" n={5} rotulo="5 cards sem designer" corpo="linhas" recolhe={{ recolhido: r, alternar: () => m(!r) }}><p className="suave">Cinco cards sem designer.</p></GrupoDoHoje>}</ComValor>, { largo: true }),
     ],
   },
@@ -1484,7 +1477,7 @@ export const VITRINE: Record<string, NaVitrine> = {
   LinhaCurta: { grupo: 'listas', sem: PRIVADA('do Hoje') },
   ResumoNoHoje: { grupo: 'listas', sem: PRIVADA('do Hoje') },
   PessoaNaEquipe: { grupo: 'listas', sem: PRIVADA('do Hoje') },
-  BlocoDaMinhaEscala: { grupo: 'listas', sem: SERVIDOR('a escala da pessoa e das equipes') },
+  EscalaDaEquipeAberta: { grupo: 'listas', sem: SERVIDOR('a escala da pessoa e das equipes') },
   ItemDoRoteiro: { grupo: 'listas', sem: PRIVADA('do Hoje') },
   FaixaDaAprovacao: { grupo: 'card', sem: SERVIDOR('a aprovação do roteiro (e grava a decisão)') },
   AvisoNoHoje: { grupo: 'avisos', sem: SERVIDOR('os avisos da pessoa (e tira com o desfazer)') },
