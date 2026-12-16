@@ -8,11 +8,11 @@ import type { NoJSON } from '../src/modelo/tipos';
 const par = (texto: string, tipo: string, confirmado = true): NoJSON => ({ type: 'paragraph', attrs: { tipo, confirmado }, content: texto ? [{ type: 'text', text: texto }] : [] });
 const doc = (...ps: NoJSON[]): NoJSON => ({ type: 'doc', content: ps });
 
-const MC = 'Projects / Main / PROMOCOES / FANTASTICO / INGEST / INTERPOL_EP03';
+const MC = 'Projects / Main / PROMOCOES / VENTO / INGEST / CENAS_EP03';
 
 describe('caminhoNaTela', () => {
   it('tira o espaço em volta da barra do caminho do MC', () => {
-    expect(caminhoNaTela(MC)).toBe('Projects/Main/PROMOCOES/FANTASTICO/INGEST/INTERPOL_EP03');
+    expect(caminhoNaTela(MC)).toBe('Projects/Main/PROMOCOES/VENTO/INGEST/CENAS_EP03');
   });
 });
 
@@ -20,23 +20,23 @@ describe('arquivosDoRoteiro', () => {
   it('lista as pastas e os arquivos na ordem do texto, com o trecho de cada um', () => {
     const lista = arquivosDoRoteiro(doc(par('MATERIAL DISPONÍVEL NO MC, CAMINHO:', 'producao'), par(MC, 'producao'), par('Do bruto: \\\\srv\\brutos\\CAM_A_014.mxf', 'edicao')));
     expect(lista.map((a) => [a.nome, a.trecho])).toEqual([
-      ['INTERPOL_EP03', 1],
+      ['CENAS_EP03', 1],
       ['CAM_A_014.mxf', 2],
     ]);
-    expect(lista[0].caminho).toBe('Projects/Main/PROMOCOES/FANTASTICO/INGEST/INTERPOL_EP03');
+    expect(lista[0].caminho).toBe('Projects/Main/PROMOCOES/VENTO/INGEST/CENAS_EP03');
     expect(lista[1].caminho).toBe('\\\\srv\\brutos\\CAM_A_014.mxf');
     expect(lista.every((a) => !a.aConfirmar && !a.semPasta)).toBe(true);
   });
 
   it('o arquivo sem pasta ganha a pasta citada no roteiro (o "CAMINHO:"), a confirmar', () => {
-    const [, arquivo] = arquivosDoRoteiro(doc(par('MATERIAL DISPONÍVEL NO MC, CAMINHO:', 'producao'), par(MC, 'producao'), par('Arquivos: FANT_INTERPOL_EP03_v2.mxf', 'producao')));
-    expect(arquivo).toMatchObject({ nome: 'FANT_INTERPOL_EP03_v2.mxf', aConfirmar: true, semPasta: false });
-    expect(arquivo.caminho).toBe('Projects/Main/PROMOCOES/FANTASTICO/INGEST/INTERPOL_EP03/FANT_INTERPOL_EP03_v2.mxf');
+    const [, arquivo] = arquivosDoRoteiro(doc(par('MATERIAL DISPONÍVEL NO MC, CAMINHO:', 'producao'), par(MC, 'producao'), par('Arquivos: VENTO_CENAS_EP03_v2.mxf', 'producao')));
+    expect(arquivo).toMatchObject({ nome: 'VENTO_CENAS_EP03_v2.mxf', aConfirmar: true, semPasta: false });
+    expect(arquivo.caminho).toBe('Projects/Main/PROMOCOES/VENTO/INGEST/CENAS_EP03/VENTO_CENAS_EP03_v2.mxf');
   });
 
   it('o nome igual ao de uma pasta já citada fica dentro dela', () => {
-    const [, nome] = arquivosDoRoteiro(doc(par(MC, 'producao'), par('Abrir INTERPOL_EP03_v2.mxf', 'edicao')));
-    expect(nome.caminho).toBe('Projects/Main/PROMOCOES/FANTASTICO/INGEST/INTERPOL_EP03/INTERPOL_EP03_v2.mxf');
+    const [, nome] = arquivosDoRoteiro(doc(par(MC, 'producao'), par('Abrir CENAS_EP03_v2.mxf', 'edicao')));
+    expect(nome.caminho).toBe('Projects/Main/PROMOCOES/VENTO/INGEST/CENAS_EP03/CENAS_EP03_v2.mxf');
     expect(nome.aConfirmar).toBe(true);
   });
 

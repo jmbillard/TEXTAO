@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /* O dropdown padrão da praça (#435): o desenho do `SeletorDePraca` mora na peça (`.seletor-de-praca`), e quem a usa (a
-   claquete da revisão, a folha de escrita) não desenha a pílula de novo: no máximo troca a tinta (as `--praca-*`). A
+   claquete da revisão e a da folha de escrita) não desenha a pílula de novo: no máximo troca a tinta (as `--praca-*`). A
    etiqueta do cursor com nome é retangular, de cantos pequenos. */
 const SRC = join(__dirname, '..', 'src');
 const css = (pasta: string): string[] => readdirSync(pasta, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? css(join(pasta, e.name)) : e.name.endsWith('.css') ? [join(pasta, e.name)] : []));
@@ -11,11 +11,11 @@ const regras = css(SRC).flatMap((arquivo) => [...readFileSync(arquivo, 'utf8').r
 
 describe('o SeletorDePraca é uma peça só (#435)', () => {
   it('quem usa a peça não desenha a pílula dela', () => {
-    const copias = regras.filter((r) => /\.(praca-c|folha-escrita-praca)\b[^,{]*\.escolha-no-balao/.test(r.seletor)).map((r) => `${r.arquivo}: ${r.seletor}`);
+    const copias = regras.filter((r) => /\.(praca-c|claquete-praca)\b[^,{]*\.escolha-no-balao/.test(r.seletor)).map((r) => `${r.arquivo}: ${r.seletor}`);
     expect(copias).toEqual([]);
   });
-  it('a claquete e a folha só trocam a tinta ou dizem onde a peça fica', () => {
-    for (const r of regras.filter((x) => /\.(praca-c|folha-escrita-praca)\s*$/.test(x.seletor))) {
+  it('as claquetes só trocam a tinta ou dizem onde a peça fica', () => {
+    for (const r of regras.filter((x) => /\.(praca-c|claquete-praca)\s*$/.test(x.seletor))) {
       const props = r.corpo.split(';').map((p) => p.split(':')[0].trim()).filter(Boolean);
       expect(props.filter((p) => !p.startsWith('--praca-')), r.seletor).toEqual([]);
     }

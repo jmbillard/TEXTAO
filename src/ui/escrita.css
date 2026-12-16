@@ -52,7 +52,6 @@
 /* #590: o título que falta para mandar fica no fundo levemente tingido (como a praça), até ser escrito */
 .folha-escrita .folha-escrita-titulo[data-atencao] { background: var(--falta-fundo); box-shadow: 0 0 0 8px var(--falta-fundo); border-radius: 4px; }
 .folha-escrita-titulo[data-atencao]::placeholder { color: var(--falta); opacity: 1; }
-.folha-escrita-quem { margin: 8px 0 0; font-size: 13px; color: var(--tinta3); min-height: 1em; }
 
 /* a margem dos tipos (#190) à esquerda do texto: o espaço já fica guardado, para o texto não pular quando ela chegar */
 .folha-escrita-corpo { padding-left: var(--margem-dos-tipos); animation: entrar-suave 0.4s 0.14s var(--suave) both; }
@@ -479,7 +478,7 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
 
 .folha-escrita.modo-folha { background: var(--folha-papel); border-color: transparent; box-shadow: var(--sombra-folha); padding: 72px 88px 96px; animation: none; }
 .folha-escrita.modo-folha .folha-escrita-cabeca { padding: 0; margin: 0 0 18px; border: 0; }
-.folha-escrita.modo-folha :is(.folha-escrita-sobre, .folha-escrita-quem, .escrita-ver, .margem-dos-tipos, .cabeca-das-colunas) { display: none; }
+.folha-escrita.modo-folha :is(.folha-escrita-sobre, .escrita-ver, .margem-dos-tipos, .cabeca-das-colunas) { display: none; }
 .folha-escrita.modo-folha .folha-escrita-titulo { font: 700 11pt/1.4 Arial, 'Helvetica Neue', Helvetica, sans-serif; text-transform: uppercase; color: var(--folha-tinta); animation: none; }
 .folha-escrita.modo-folha .folha-escrita-corpo { padding-left: 0; }
 

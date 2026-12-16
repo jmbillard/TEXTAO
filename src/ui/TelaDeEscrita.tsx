@@ -26,7 +26,7 @@ import { AvisoDeLeitura, SairDaFolha, useExibicaoFolha } from './ModoDeLeitura';
 import { useClaqueteNoTopo, useDecupagemAoLado, useTelaDeCelular } from './faixa';
 import { BotaoDeVoltar, MarcaDeSalvo } from './pecas';
 import { Icone } from './icones';
-import { atalho, ATALHO_DE_COMENTAR, baixar, copiarTexto, nomeDoArquivo, plural } from './util';
+import { atalho, ATALHO_DE_COMENTAR, baixar, copiarTexto, nomeDoArquivoDoEscrito, plural } from './util';
 import { Presentes } from './Filmes';
 import { useRoteiroAberto } from './roteiroAberto';
 import { PainelDoEnviar } from './EnviarDaEscrita';
@@ -341,6 +341,8 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
     setResumoDoMandar(celular || !r?.width ? new DOMRect(window.innerWidth - 12, 58, 0, 0) : r);
   };
   const mandarDeVez = () => void aprovacao.agir('mandar').then((ok) => ok && avisar(`${tituloParaMostrar(metaDeAgora())} foi para aprovação.`));
+  /** A praça mora na claquete, como no protótipo: o que falta abre os cartões ao lado da Decupagem e a claquete
+      recolhida, e leva o foco ao seletor dela. */
   /** Cada linha do resumo leva ao lugar dela; o que barra fica pedindo atenção na folha até ser preenchido. */
   const irAoQueFalta = (linha: LinhaDoMandar) => {
     if (linha === 'titulo' || linha === 'praca') {
@@ -431,7 +433,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
     setMenuAberto(false);
     try {
       const r = nucleo.roteiro();
-      const nome = nomeDoArquivo(r.meta);
+      const nome = nomeDoArquivoDoEscrito(r.meta);
       if (saida === 'docx') baixar(await (await import('./exportarDocx')).gerarDocx(exportar(r), { folha: visao }), `${nome}.docx`);
       else if (saida === 'json') baixar(JSON.stringify(exportar(r), null, 2), `${nome}.json`, 'application/json');
       else if (saida === 'lista') {
@@ -534,6 +536,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         praca: pracaTrocada || (meta.praca ?? ''),
         escolherPraca: podeMudarAPraca ? mudarPraca : undefined,
         pracaTravada: jaFoiAprovado ? 'fica travada depois da aprovação' : undefined,
+        pracaPedida: pedidas.includes('praca') && faltas.includes('praca'),
       };
   // #460 (a C do protótipo): de 1000 px para cima, a Decupagem ao lado da folha, com a claquete e os outros cartões atrás
   // do botão (até 1180 px, a claquete em cima das duas); abaixo, na folha que sobe pelo "···"
@@ -608,7 +611,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
               {envio?.escreve && abrirOEscrito && <div className="menu-sep" />}
               {paginasNoMenu && <FolhaNoMenu editor={editor} visao={visao} />}
               {paginasNoMenu && <div className="menu-sep" />}
-              <ExportarNoMenu nome={nomeDoArquivo(meta)} visao={visao} exportar={(saida) => void exportarComo(saida)} />
+              <ExportarNoMenu nome={nomeDoArquivoDoEscrito(meta)} visao={visao} exportar={(saida) => void exportarComo(saida)} />
               {/* abaixo de 1000 px e no celular, a Decupagem abre daqui, na folha que sobe */}
               {!aoLado && editor && <div className="menu-sep" />}
               {!aoLado && editor && (
@@ -677,13 +680,11 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
             mudarTitulo={(t) => nucleo.mudarMeta({ titulo: t })}
             irParaOTexto={() => editor?.commands.focus('start')}
             naFolha={naFolha}
-            autor={autor}
-            criadoEm={inicial.criadoEm}
             ultimoAprovado={!!envio}
-            praca={envio ? undefined : { valor: pracaTrocada || (meta.praca ?? ''), atencao: pedidas.includes('praca'), escolher: podeMudarAPraca ? mudarPraca : undefined, travada: jaFoiAprovado ? 'fica travada depois da aprovação' : undefined }}
             vendo={vendo}
             ver={ver}
             claquetes={claquetes}
+            roteiro={inicial.id}
           />
           {/* a margem fica à esquerda do texto, com o tipo de cada trecho (e o "?" do palpite, #190); os balões de
               comentário (#192) ficam à direita */}

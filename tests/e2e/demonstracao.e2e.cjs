@@ -46,6 +46,7 @@ const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { rolagemNosCantos, escolherNoBalao, semCheckVerde, semRolagemDeLado, textoCortadoNosBotoes } = require('./coerencia.cjs');
 const { abrirTela } = require('./chegar.cjs');
+const { pracaDaClaquete } = require('./escrita/comum.cjs');
 const { andarPeloTour, catalogo, passoNaTela, reabrirPeloInterrogacao, semTour } = require('./tours-das-telas.cjs');
 
 let chromium;
@@ -484,7 +485,7 @@ async function escreverEMandar(navegador, url) {
   await p.keyboard.press('ControlOrMeta+u');
   await p.waitForSelector('.artes-da-escrita .arte-da-escrita >> nth=1', { state: 'attached' });
   // #433: a praça na folha, obrigatória para mandar para aprovar
-  await escolherNoBalao(p.locator('.folha-escrita-praca'), 'RJ');
+  await escolherNoBalao(await pracaDaClaquete(p), 'RJ');
   await p.waitForSelector('.escrita-salvo[data-salvamento="salvo"]', { timeout: 10000 });
   // o clique na opção da praça às vezes rola a página uns pixels (a folha é mais alta que a janela), e a barra do topo
   // da folha não é presa: a etiqueta é conferida com a página no alto
@@ -548,7 +549,7 @@ async function mandarSemTituloNemPraca(p, onde, mandar) {
   await p.waitForFunction(() => document.activeElement?.matches('.folha-escrita-titulo'), null, { timeout: 3000 }).catch(() => {});
   assert.ok(await p.evaluate(() => document.activeElement?.matches('.folha-escrita-titulo')), `${onde}: o foco vai para o título`);
   assert.equal(await p.locator('.folha-escrita-titulo[data-atencao][aria-invalid="true"]').count(), 1, `${onde}: o título que falta fica marcado depois do aviso`);
-  assert.equal(await p.locator('.folha-escrita-praca[data-atencao]').count(), 1, `${onde}: a praça que falta fica marcada depois do aviso`);
+  assert.equal(await p.locator('.claquete-praca[data-atencao]').count(), 1, `${onde}: a praça que falta fica marcada depois do aviso`);
   const fundo = await p.locator('.folha-escrita-titulo').evaluate((el) => getComputedStyle(el).backgroundColor);
   assert.notEqual(fundo, 'rgba(0, 0, 0, 0)', `${onde}: o título marcado tem o fundo tingido`);
 }
@@ -573,9 +574,9 @@ async function oPrimeiroRoteiro(navegador, url) {
     // escrito o título, a marca dele sai; a da praça fica até ela ser escolhida
     await p.keyboard.type('Primeiro roteiro', { delay: 6 });
     await p.waitForFunction(() => !document.querySelector('.folha-escrita-titulo[data-atencao]'), null, { timeout: 5000 });
-    assert.equal(await p.locator('.folha-escrita-praca[data-atencao]').count(), 1, `${onde}: a praça continua marcada`);
-    await escolherNoBalao(p.locator('.folha-escrita-praca'), 'RJ');
-    await p.waitForFunction(() => !document.querySelector('.folha-escrita-praca[data-atencao]'), null, { timeout: 5000 });
+    assert.equal(await p.locator('.claquete-praca[data-atencao]').count(), 1, `${onde}: a praça continua marcada`);
+    await escolherNoBalao(await pracaDaClaquete(p), 'RJ');
+    await p.waitForFunction(() => !document.querySelector('.claquete-praca[data-atencao]'), null, { timeout: 5000 });
     await descartarPeloMenu(p);
     assert.deepEqual(erros, [], onde);
     await ctx.close();

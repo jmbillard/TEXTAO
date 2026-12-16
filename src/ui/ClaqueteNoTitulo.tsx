@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { claqueteDeHoje, escolherNoTitulo, etapaPeloTitulo, marcadaDaEtapa, sugestoesDoTitulo, ultimoDoTitulo, type ClaqueteExistente, type ContextoDoTitulo, type EtapaDoTitulo, type SugestaoDoTitulo } from '../modelo/claqueteDoTitulo';
+import { claqueteDeHoje, escolherNoTitulo, etapaPeloTitulo, marcadaDaEtapa, mesesDoCalendario, sugestoesDoTitulo, ultimoDoTitulo, type ClaqueteExistente, type ContextoDoTitulo, type EtapaDoTitulo, type SugestaoDoTitulo } from '../modelo/claqueteDoTitulo';
 import { acharPrograma, categoriaDaAtracao, hojeEmBrasilia, keysDaAtracao, programasConhecidos } from '../modelo/vocabularios';
 import type { Editor } from '@tiptap/core';
 import { armazenamento, lerDoServidor, pedir } from '../dados/armazenamento';
 import type { Meta } from '../modelo/tipos';
 import { textoCorrido } from '../modelo/resumoDoMandar';
 import { Icone, type NomeIcone } from './icones';
+import { ListaDoMenuLigar } from './pecasDosCadastros';
 import './escrita.css';
 
 /* O título da folha é a claquete (#460): a lista do autocompletar embaixo do título, na ordem da claquete (atração →
-   data, o "(" dos complementos, o que vem depois da data e o "-2"), com a cara do `MenuLigar`: a marcada pelas setas, o
+   data, o "(" dos complementos, o que vem depois da data e o "-2"), na `ListaDoMenuLigar`: a marcada pelas setas, o
    Tab e o Enter escolhem, o Esc fecha. As regras moram em modelo/claqueteDoTitulo.ts. */
 
 /** As claquetes que já existem na base do PROMeiro, lidas uma vez por folha (sem o servidor, nenhuma). */
@@ -30,9 +31,10 @@ export function useClaquetesDoTitulo(ligado: boolean): readonly ClaqueteExistent
 }
 
 /** As atrações do cadastro (as embutidas, sem ele), com as keys e a categoria; hoje em Brasília. */
-export const contextoDoTitulo = (existentes: readonly ClaqueteExistente[]): ContextoDoTitulo => ({
+export const contextoDoTitulo = (existentes: readonly ClaqueteExistente[], roteiroAberto: string): ContextoDoTitulo => ({
   atracoes: programasConhecidos().map((p) => ({ nome: p.nome, keys: keysDaAtracao(p.nome), categoria: categoriaDaAtracao(p.nome) })),
   existentes,
+  roteiroAberto,
   hoje: hojeEmBrasilia(),
 });
 
@@ -42,8 +44,8 @@ export const contextoDoTitulo = (existentes: readonly ClaqueteExistente[]): Cont
 export function useAPartirDoUltimo({ id, titulo, existentes, editor, mudarMeta, avisar }: { id: string; titulo: string; existentes: readonly ClaqueteExistente[]; editor: Editor | null; mudarMeta: (m: Partial<Meta>) => void; avisar: (t: string) => void }) {
   const [usando, setUsando] = useState(false);
   const [origem, setOrigem] = useState<{ claquete: string; texto: string } | null>(null);
-  const ctx = contextoDoTitulo(existentes);
-  const ultimo = ultimoDoTitulo(titulo, ctx, id);
+  const ctx = contextoDoTitulo(existentes, id);
+  const ultimo = ultimoDoTitulo(titulo, ctx);
   const usar = async () => {
     if (!ultimo?.roteiro || !editor) return;
     setUsando(true);
@@ -69,12 +71,12 @@ const andar = (a: number, n: number, desce: boolean) => (a < 0 ? (desce ? 0 : n 
  * O autocompletar do título: o que o campo chama a cada tecla e a lista para pôr na tela. `mudarTitulo` grava o título
  * escolhido; o foco fica no campo.
  */
-export function useClaqueteNoTitulo(campo: RefObject<HTMLTextAreaElement | null>, existentes: readonly ClaqueteExistente[], mudarTitulo: (t: string) => void) {
+export function useClaqueteNoTitulo(campo: RefObject<HTMLTextAreaElement | null>, existentes: readonly ClaqueteExistente[], roteiroAberto: string, mudarTitulo: (t: string) => void) {
   const [aberta, setAberta] = useState(false);
   const [etapa, setEtapa] = useState<EtapaDoTitulo>(null);
   const [marcada, setMarcada] = useState(0);
   const [titulo, setTitulo] = useState('');
-  const ctx = contextoDoTitulo(existentes);
+  const ctx = contextoDoTitulo(existentes, roteiroAberto);
   const lista = aberta ? sugestoesDoTitulo(titulo, etapa, ctx) : [];
   const i = Math.min(marcada, lista.length - 1);
 
@@ -169,10 +171,8 @@ export function ListaDaClaquete({ campo, lista, marcada, etapa, titulo, marcar, 
       const t = campo.current;
       if (!t) return;
       const r = t.getBoundingClientRect();
-      // #460: no celular, o pé é o do que se vê (o teclado encolhe o visualViewport, não a janela): com ele aberto, a
-      // lista abre em cima do título
-      const vv = window.visualViewport;
-      const pe = Math.min(vv ? vv.offsetTop + vv.height : innerHeight, ...[...document.querySelectorAll<HTMLElement>('.rodape-da-escrita, .barra-do-polegar')].map((e) => e.getBoundingClientRect().top).filter((y) => y > r.bottom));
+      // como no protótipo: o pé é o da janela ou o do rodapé (e o da barra do polegar); sem lugar embaixo, abre em cima
+      const pe = Math.min(innerHeight, ...[...document.querySelectorAll<HTMLElement>('.rodape-da-escrita, .barra-do-polegar')].map((e) => e.getBoundingClientRect().top).filter((y) => y > r.bottom));
       const baixo = pe - r.bottom - 12;
       const cima = r.top - 12;
       const emCima = baixo < 220 && cima > baixo;
@@ -181,13 +181,9 @@ export function ListaDaClaquete({ campo, lista, marcada, etapa, titulo, marcar, 
     medir();
     addEventListener('resize', medir);
     addEventListener('scroll', medir, true);
-    visualViewport?.addEventListener('resize', medir);
-    visualViewport?.addEventListener('scroll', medir);
     return () => {
       removeEventListener('resize', medir);
       removeEventListener('scroll', medir, true);
-      visualViewport?.removeEventListener('resize', medir);
-      visualViewport?.removeEventListener('scroll', medir);
     };
   }, [campo, titulo, emLinha]);
   useEffect(() => {
@@ -198,32 +194,41 @@ export function ListaDaClaquete({ campo, lista, marcada, etapa, titulo, marcar, 
   // o que se compara com o digitado: sem etapa, o título inteiro; no complemento, o que vem depois da key
   const digitado = !etapa ? titulo : etapa.fase === 'complemento' ? titulo.slice(titulo.indexOf('(') + 1) : '';
   const caixa = (
-    <div className={`escolha-nome-menu menu-ligar lista-da-claquete${calendario ? ' calendario' : ''}${lugar?.emCima ? ' em-cima' : ''}${emLinha ? ' em-linha' : ''}`} style={lugar ? { left: lugar.left, top: lugar.top, width: lugar.width, ['--alto-da-lista' as string]: `${lugar.alto}px` } : undefined} onMouseDown={(e) => e.preventDefault()}>
-      {calendario && (
-        <div className="lista-da-claquete-semana" aria-hidden="true">
-          <b>{new Date(`${hojeEmBrasilia()}T12:00:00Z`).toLocaleDateString('pt-BR', { month: 'long', timeZone: 'UTC' })}</b>
-          {SEMANA.map((d) => (
-            <span key={d}>{d}</span>
-          ))}
-        </div>
+    <ListaDoMenuLigar
+      className={`lista-da-claquete${calendario ? ' calendario' : ''}${lugar?.emCima ? ' em-cima' : ''}${emLinha ? ' em-linha' : ''}`}
+      style={lugar ? { left: lugar.left, top: lugar.top, width: lugar.width, ['--alto-da-lista' as string]: `${lugar.alto}px` } : undefined}
+      onMouseDown={(e) => e.preventDefault()}
+      refDaLista={ul}
+      rotulo="Sugestões para a claquete"
+      opcoes={lista.map((s, k) =>
+        calendario
+          ? { chave: String(k), conteudo: s.nome, className: `${s.nota === 'hoje' ? 'hoje' : ''}${s.passou ? ' passou' : ''}`.trim(), dica: s.titulo || undefined, desligada: s.passou }
+          : {
+              chave: s.tipo + s.titulo + s.nome,
+              conteudo: (
+                <>
+                  <Icone nome={ICONE[s.tipo]} tam={14} />
+                  <span className="nome-da-opcao">{comODigitado(s.nome, digitado)}</span>
+                  {s.nota && <span className="nota">{s.nota}</span>}
+                  {k === marcada && <kbd className="tecla-da-opcao">Tab</kbd>}
+                </>
+              ),
+            },
       )}
-      <ul ref={ul} role="listbox" aria-label="Sugestões para a claquete">
-        {lista.map((s, k) =>
-          calendario ? (
-            <li key={k} role="option" aria-selected={k === marcada} aria-disabled={s.passou || undefined} className={`${k === marcada ? 'marcado' : ''}${s.nota === 'hoje' ? ' hoje' : ''}${s.passou ? ' passou' : ''}`} title={s.titulo || undefined} onMouseEnter={() => !s.passou && marcar(k)} onClick={() => escolher(s)}>
-              {s.nome}
-            </li>
-          ) : (
-            <li key={s.tipo + s.titulo + s.nome} role="option" aria-selected={k === marcada} className={k === marcada ? 'marcado' : ''} onMouseEnter={() => marcar(k)} onClick={() => escolher(s)}>
-              <Icone nome={ICONE[s.tipo]} tam={14} />
-              <span className="nome-da-opcao">{comODigitado(s.nome, digitado)}</span>
-              {s.nota && <span className="nota">{s.nota}</span>}
-              {k === marcada && <kbd className="tecla-da-opcao">Tab</kbd>}
-            </li>
-          ),
-        )}
-      </ul>
-    </div>
+      marcada={marcada}
+      marcar={marcar}
+      escolher={(k) => escolher(lista[k])}
+      antes={
+        calendario && (
+          <div className="lista-da-claquete-semana" aria-hidden="true">
+            <b>{mesesDoCalendario(hojeEmBrasilia())}</b>
+            {SEMANA.map((d) => (
+              <span key={d}>{d}</span>
+            ))}
+          </div>
+        )
+      }
+    />
   );
   return emLinha ? caixa : createPortal(caixa, document.body);
 }

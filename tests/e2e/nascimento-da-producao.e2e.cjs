@@ -17,6 +17,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const { pracaDaClaquete } = require('./escrita/comum.cjs');
 const { abrirTela } = require('./chegar.cjs');
 const { rolagemNosCantos, escolherNoBalao, semCheckVerde, semRolagemDeLado } = require('./coerencia.cjs');
 
@@ -105,9 +106,9 @@ async function aprovarNaPagina(navegador, servidor) {
   await p.keyboard.press('Enter');
   await p.keyboard.type('HOJE, 15H', { delay: 8 });
   await p.keyboard.press('ControlOrMeta+u');
+  // #433: a praça na claquete, obrigatória para mandar para aprovar (os cartões abertos mostram as artes também)
+  await escolherNoBalao(await pracaDaClaquete(p), 'RJ');
   await p.waitForSelector('.artes-da-escrita .arte-da-escrita >> nth=1', { state: 'attached' });
-  // #433: a praça na folha, obrigatória para mandar para aprovar
-  await escolherNoBalao(p.locator('.folha-escrita-praca'), 'RJ');
   await p.waitForSelector('.escrita-salvo[data-salvamento="salvo"]', { timeout: 8000 });
   assert.equal((await pedir(api)(`/roteiros-escritos/${ID}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao: 'mandar' }) })).status, 200, 'mandou para aprovar');
   await p.waitForSelector('.escrita-aprovacao[data-aprovacao="em-aprovacao"]', { timeout: 10000 });
