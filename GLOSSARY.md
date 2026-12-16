@@ -263,6 +263,13 @@ fala e quem fala), a origem, a saída quando há e as vezes que se repete. O mes
 capítulos) são dois TCs. É uma só (#460, a alternativa C do protótipo do editor): de 1000 px para cima, ao lado da
 folha, na escrita, na tela do roteiro e na vista da edição; abaixo disso e no celular, na folha que sobe pelo "···".
 O clique leva ao trecho; quem escreve arrasta o TC para o texto ou o põe depois do cursor.
+O "aos 1'20''" do texto também é um TC (16/12/2026): entra na lista como o redator escreveu, na ordem do tempo com os
+outros. Sem o "aos", 1'20'' é a duração da chamada e fica fora.
+Quem decupa cola a decupagem na folha (#592), de um documento ou de uma planilha, e cada linha com TC vira um trecho
+que entra na lista. `01:50 Seu Arlindo: Eu treinei…` é a sonora de Seu Arlindo; `00:02 Fogo acendendo` é a imagem. No
+intervalo (`00:08:23:18 - 00:08:29:20 Plano aberto`), o segundo TC é a saída. A origem com o ponto sozinha na linha
+(`(Cap.77/bl03) 03.59`) vale para a fala de baixo. Cada linha da planilha que abre com TC vira uma linha de texto: o TC
+(com a saída, quando a segunda coluna é outro TC), quem fala, os dois-pontos e a fala.
 _Evitar_: lista de takes, minutagem
 
 **TC**:

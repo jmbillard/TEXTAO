@@ -19,7 +19,7 @@ describe('a Decupagem do roteiro', () => {
 
   it('a imagem: o TC no começo do trecho de edição e a descrição depois', () => {
     expect(decupagemDoTexto(trechos(['04:39 Luvas analisam arma', 'edicao']))).toEqual([
-      { chave: '|00:04:39:00', tc: '00:04:39:00', origem: '', oque: 'Luvas analisam arma', quem: '', imagem: '', saida: '', tipo: 'imagem', onde: 0, vezes: 1, trecho: 1, sonora: 0 },
+      { chave: '|00:04:39:00', tc: '00:04:39:00', escrito: '', origem: '', oque: 'Luvas analisam arma', quem: '', imagem: '', saida: '', tipo: 'imagem', onde: 0, vezes: 1, trecho: 1, sonora: 0 },
     ]);
   });
 
@@ -43,8 +43,23 @@ describe('a Decupagem do roteiro', () => {
     expect(trechosComTexto(trechos('a', ' ', 'b'))).toBe(2);
   });
 
-  it('o "aos 1\'20\'\'" não é ponto do material; sem TC, nada', () => {
-    expect(decupagemDoTexto(trechos(["Close na brasa aos 1'20''", 'edicao'], ['NESTE SÁBADO, A BRASA DECIDE.', 'locucao']))).toEqual([]);
+  it('o "aos 1\'20\'\'" é ponto do material, escrito como o redator escreveu, com o trecho de origem', () => {
+    const lidos = decupagemDoTexto(trechos(["Close na brasa aos 1'20''", 'edicao'], ['NESTE SÁBADO, A BRASA DECIDE.', 'locucao']));
+    expect(lidos.map((t) => [t.tc, t.escrito, t.trecho, t.tipo, t.oque])).toEqual([['00:01:20:00', "1'20''", 1, 'imagem', 'Close na brasa']]);
+  });
+
+  it('o "aos 1\'20\'\'" da sonora entra como fala', () => {
+    const lidos = decupagemDoTexto(trechos(["Valdecy: Nosso banco aos 1'20''", 'sonora']));
+    expect(lidos.map((t) => [t.tc, t.escrito, t.tipo])).toEqual([['00:01:20:00', "1'20''", 'fala']]);
+  });
+
+  it("o 1'20'' sem \"aos\" é a duração da chamada: fora da lista", () => {
+    expect(decupagemDoTexto(trechos(["Chamada de 1'20''", 'edicao'], ["DURAÇÃO 1'20''", 'texto']))).toEqual([]);
+  });
+
+  it("o \"aos 1'20''\" fica na ordem do tempo junto com MM:SS e HH:MM:SS:FF", () => {
+    const lidos = decupagemDoTexto(trechos(['01:00:00:05 Fim', 'edicao'], ["Meio aos 1'20''", 'edicao'], ['02:59 Começo', 'edicao'], ['00:05:00:00 Depois', 'edicao']));
+    expect(lidos.map((t) => t.tc)).toEqual(['00:01:20:00', '00:02:59:00', '00:05:00:00', '01:00:00:05']);
   });
 
   // E2 da revisão: só vira TC o que tem forma de TC e está onde o TC vai

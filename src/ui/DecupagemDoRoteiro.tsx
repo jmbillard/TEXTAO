@@ -286,7 +286,7 @@ export function ListaDosTcs({ editor, lida, porAqui = false, ir, depois, vazio }
               }}
             >
               <BolinhaDeEstado estado={t.vezes > 0 ? 'ok' : 'entrada'} />
-              <code className="decupagem-tc-tempo">{tcCurto(t.tc)}</code>
+              <code className="decupagem-tc-tempo">{t.escrito || tcCurto(t.tc)}</code>
               <span className="decupagem-tc-oque">
                 {t.oque && <span className={t.tipo === 'imagem' ? 'decupagem-tc-imagem' : undefined}>{t.oque}</span>}
                 {t.quem && <small>{t.quem}</small>}

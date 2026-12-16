@@ -69,8 +69,9 @@ export function ehLinhaDeProducao(texto: string): boolean {
 /** "Lettering:" no começo: o texto que vai escrito na tela (#460). */
 const RE_LETTERING = /^\s*lettering\s*:/iu;
 
-/** O TC no começo do trecho ("03:00", "12;22", "00:01:36:16"), colado ou não ao que vem depois. */
-const RE_TC_NO_COMECO = /^\s*\d{1,2}(?:[:.;]\d{2}){1,3}(?!\d)\s*/u;
+/** O TC no começo do trecho ("03:00", "12;22", "00:01:36:16"), colado ou não ao que vem depois; com a saída depois do
+    traço, quando é o intervalo da decupagem colada ("00:08:23:18 - 00:08:29:20 Plano aberto", #592). */
+const RE_TC_NO_COMECO = /^\s*\d{1,2}(?:[:.;]\d{2}){1,3}(?!\d)\s*(?:[-–—]\s*\d{1,2}(?:[:.;]\d{2}){1,3}(?!\d)\s*)?/u;
 /** Quem fala e a fala, depois do TC: "Valdecy: Nosso banco…". */
 const RE_QUEM_FALA = /^[^:\n]{2,70}:\s*\S/u;
 

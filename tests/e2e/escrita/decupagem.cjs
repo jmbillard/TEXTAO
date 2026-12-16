@@ -54,9 +54,11 @@ const DOC = {
     p('locucao', 'A GRANDE FINAL DO DESAFIO DA BRASA. SÁBADO, DEPOIS DO JORNAL.'),
     p('edicao', '08:05 Público cantando junto com a banda'),
     p('edicao', 'de novo, 02:59 Bancada dos jurados no fim'),
+    // o "aos 1'20''" do texto é um TC: entra na lista como foi escrito, na ordem do tempo
+    p('edicao', "Brasa no ponto aos 1'20''"),
   ],
 };
-const TCS = 10;
+const TCS = 11;
 
 async function abrir(navegador, url, opcoes, id = ID) {
   const ctx = await navegador.newContext({ extraHTTPHeaders: { 'cf-access-authenticated-user-email': MARINA }, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}), ...opcoes });
@@ -116,7 +118,9 @@ async function noComputador(navegador, url, largura, altura, tema) {
   await pg.waitForTimeout(600);
   assert.equal(await pg.locator('.decupagem-ao-lado .decupagem-tc').count(), TCS, `${sufixo}: um item por TC, sem repetir`);
   assert.equal(await pg.locator('.decupagem-ao-lado .decupagem-tc-tempo').first().innerText(), '00:02', `${sufixo}: na ordem do material`);
-  assert.match(await pg.locator('.decupagem-ao-lado .decupagem-tc[data-tc="00:03:00:00"]').innerText(), /03:00\s*Aqui ninguém leva carne crua para casa\.\s*Dona Zélia\s*trecho 4 de 16/, `${sufixo}: o TC, a fala, quem fala e o trecho`);
+  assert.match(await pg.locator('.decupagem-ao-lado .decupagem-tc[data-tc="00:03:00:00"]').innerText(), /03:00\s*Aqui ninguém leva carne crua para casa\.\s*Dona Zélia\s*trecho 4 de 17/, `${sufixo}: o TC, a fala, quem fala e o trecho`);
+  assert.equal(await pg.locator('.decupagem-ao-lado .decupagem-tc-tempo').nth(1).innerText(), `1'20''`, `${sufixo}: o "aos 1'20''" depois do 00:02, escrito como no texto`);
+  assert.match(await pg.locator('.decupagem-ao-lado .decupagem-tc[data-tc="00:01:20:00"]').innerText(), /Brasa no ponto\s*trecho 17 de 17/, `${sufixo}: o "aos 1'20''" com a imagem e o trecho`);
   assert.match(await pg.locator('.decupagem-ao-lado .decupagem-tc[data-tc="00:02:59:00"]').innerText(), /2×/, `${sufixo}: o TC que se repete mostra as vezes`);
   assert.match(await pg.locator('.decupagem-ao-lado').innerText(), /no roteiro/, `${sufixo}: a cabeça diz quantos estão no roteiro`);
   assert.equal(await pg.locator('.escrita-item-decupagem').count(), 0, `${sufixo}: ao lado, o "···" não tem a decupagem`);
