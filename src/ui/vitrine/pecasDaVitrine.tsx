@@ -9,6 +9,8 @@ import { CapaDoBanco, CapaReserva, GradeDoBanco, ItemDoBanco } from '../GradeDoB
 import { ImagemDaAtracao } from '../ImagemDaAtracao';
 import { PessoasDaDemo } from '../PessoasDaDemo';
 import { ArtesQueRecolhem, CabecaQueRecolhe, CartaoQueRecolhe, Dobra, MaisQueAbre } from '../ArtesQueRecolhem';
+import { ReguaDoTempo, TempoEmNumero } from '../ReguaDoTempo';
+import type { TempoDaChamada } from '../../modelo/tempoDaChamada';
 import { BalaoAoPassar } from '../BalaoAoPassar';
 import { BalaoDaDica } from '../Dica';
 import { BalaoDeInfo } from '../BalaoDeInfo';
@@ -550,6 +552,23 @@ function TelaCheiaNaCaixa() {
 
 const SERVIDOR = (o: string) => `Lê ${o} no servidor ao montar: a vitrine com dados de mentira fica para depois.`;
 const PRIVADA = (onde: string) => `Não é exportada: mora dentro ${onde} e só aparece lá.`;
+
+const TEMPO_DE_EXEMPLO: TempoDaChamada = {
+  falas: [
+    { trecho: 0, ini: 0, seg: 8, sonora: false, texto: 'Neste domingo, a festa chega à praça.' },
+    { trecho: 1, ini: 8, seg: 9, sonora: true, texto: 'É a noite mais esperada do ano.' },
+    { trecho: 2, ini: 17, seg: 9, sonora: false, texto: 'Show da Noite, domingo, depois do jogo.' },
+  ],
+  pinos: [
+    { trecho: 0, t: 4, tipo: 'arte', n: 1, titulo: 'DOMINGO' },
+    { trecho: 1, t: 8, tipo: 'tc', titulo: 'TC 01:02:03' },
+    { trecho: 2, t: 21, tipo: 'arte', n: 2, titulo: 'DEPOIS DO JOGO' },
+  ],
+  total: 26,
+  segundos: 26,
+  locucao: 17,
+  sonoras: 9,
+};
 
 export const VITRINE: Record<string, NaVitrine> = {
   // ---------------------------------------------------------------- fundamentos
@@ -1265,6 +1284,15 @@ export const VITRINE: Record<string, NaVitrine> = {
     variacoes: [
       v('a cabeça', () => <ComAlternar>{(r, alt) => <CabecaQueRecolhe id="vitrine-cabeca" corpo="vitrine-corpo" titulo="Meus cards" sub="o que está com você" n={4} recolhido={r} alternar={alt} />}</ComAlternar>, { largo: true }),
       v('a seta na ponta', () => <ComAlternar>{(r, alt) => <CabecaQueRecolhe id="vitrine-cabeca-ponta" corpo="vitrine-corpo-ponta" titulo="Chegou" icone="baixar" n={2} seta="na-ponta" recolhido={r} alternar={alt} />}</ComAlternar>, { largo: true }),
+    ],
+  },
+  ReguaDoTempo: {
+    grupo: 'card',
+    variacoes: [
+      v('locução e sonora', () => <ReguaDoTempo tempo={TEMPO_DE_EXEMPLO} duracao={{ seg: 30, palpite: false }} ir={nada} />, { largo: true }),
+      v('passou da duração', () => <ReguaDoTempo tempo={TEMPO_DE_EXEMPLO} duracao={{ seg: 20, palpite: false }} ir={nada} />, { largo: true }),
+      v('o número (TempoEmNumero)', () => <TempoEmNumero segundos={26} duracao={{ seg: 30, palpite: false }} />),
+      v('o número com a duração do texto', () => <TempoEmNumero segundos={26} duracao={{ seg: 30, palpite: true }} />),
     ],
   },
   Dobra: {

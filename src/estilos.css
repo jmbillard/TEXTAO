@@ -40,6 +40,14 @@
   --edicao: #2f6b47;
   /* os ??? que faltam na claquete (#331): o amarelo sobre a claquete preta, nos dois temas */
   --claquete-falta: #f5d400;
+  /* #460: o selo da classificação indicativa, nas cores da lei (as mesmas no claro e no escuro) */
+  --selo-livre: #0c9447;
+  --selo-a10: #0f7dc2;
+  --selo-a12: #f8c411;
+  --selo-a14: #e67824;
+  --selo-a16: #db2827;
+  --selo-a18: #1d1815;
+  --selo-tinta: #fff;
   --locutor: #8a4b14;
   --sonoplastia: #8a3a62;
   --producao: #7a5a12;
@@ -1091,6 +1099,65 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .bloco-que-recolhe > .artes-dobra > div { margin: 0; padding: 10px 16px 12px; transition: padding var(--dobra) var(--suave); }
 .bloco-que-recolhe[data-recolhida] > .artes-dobra > div { padding-block: 0; }
 .bloco-que-recolhe > .antes-do-bloco { padding: 14px 16px 4px; }
+/* #460: a cabeça da Configuração nova nos cartões da lateral do roteiro (a escrita e a revisão): o ícone com o título na
+   serifa, a `Conta`, o "?" de ajuda, a seta na ponta e, embaixo do título, o estado, à vista também recolhido. O cartão
+   não corta: a explicação do "?" sai por cima dele */
+.artes-que-recolhem.bloco-que-recolhe { overflow: visible; background: var(--cartao); box-shadow: var(--sombra-folha); }
+.bloco-que-recolhe > .hoje-bloco-cabeca { position: relative; flex-wrap: wrap; gap: 4px 8px; min-height: 56px; box-sizing: border-box; padding-block: 12px; border-radius: 13px 13px 0 0; }
+.bloco-que-recolhe > .hoje-bloco-cabeca[data-recolhido] { border-radius: 13px; }
+.bloco-que-recolhe > .hoje-bloco-cabeca h2 { min-width: 0; }
+.bloco-que-recolhe > .hoje-bloco-cabeca h2.titulo-da-agenda { font-size: 24px; }
+.hoje-bloco-cabeca .cabeca-ajuda { display: inline-flex; align-self: center; }
+/* a explicação do "?" na largura do cartão, sem sair da coluna */
+.bloco-que-recolhe .cabeca-ajuda .cfg-ajuda { position: static; }
+.bloco-que-recolhe .cabeca-ajuda .cfg-ajuda-texto { left: 8px; right: 8px; top: calc(100% - 4px); width: auto; z-index: 40; cursor: auto; }
+.hoje-bloco-cabeca .cabeca-estado { flex-basis: 100%; min-width: 0; font: 400 14px/1.4 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
+.bloco-que-recolhe > .artes-dobra > div { border-radius: 0 0 13px 13px; }
+@media (max-width: 600px) { .bloco-que-recolhe > .hoje-bloco-cabeca h2.titulo-da-agenda { font-size: 22px; } }
+
+/* #460: a claquete da folha de escrita, só para ler (a opção `escrita` da `Claquete`): "CLAQUETE" com a seta, o nome com
+   o "trocar" e, recolhida, a linha "praça · duração · atração"; aberta, os campos em duas colunas */
+.claquete-da-escrita .quadro { padding: 2px 16px 12px; }
+.claquete-da-escrita .campo-c.nome { border-bottom-color: transparent; transition: border-color var(--dobra) var(--suave); }
+.claquete-da-escrita:not([data-recolhida]) .campo-c.nome { border-bottom-color: color-mix(in srgb, currentColor 30%, transparent); }
+.claquete-cabeca { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 24px; cursor: pointer; }
+.claquete-cabeca small { margin: 0; }
+.claquete-cabeca > svg { flex: none; margin-left: auto; opacity: 0.62; transform: rotate(180deg); transition: transform var(--dobra) var(--suave), opacity var(--rapido) var(--suave); }
+.claquete-cabeca:hover > svg { opacity: 1; }
+.claquete-da-escrita[data-recolhida] .claquete-cabeca > svg { transform: none; }
+.claquete-cabeca:focus-visible { outline: 2px solid var(--claquete-falta); outline-offset: 2px; border-radius: 4px; }
+.claquete-resumo-na-cabeca { flex: 1; min-width: 0; font: 500 14px/1.3 var(--sans); overflow-wrap: anywhere; }
+.claquete-nome { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; padding-top: 2px; }
+.claquete-nome-texto { min-width: 0; font: 600 17px/1.25 var(--mono); letter-spacing: 0.01em; overflow-wrap: anywhere; }
+.claquete-nome-texto.vago { font: 500 14px/1.3 var(--sans); color: var(--claquete-falta); }
+.claquete-da-escrita .claquete-trocar { color: inherit; opacity: 0.62; font-size: 12.5px; }
+.claquete-da-escrita .claquete-trocar:is(:hover, :focus-visible) { opacity: 0.92; }
+.claquete-resumo { margin: 0; padding-top: 6px; font: 500 12.5px/1.35 var(--sans); opacity: 0.72; overflow-wrap: anywhere; }
+.claquete-campos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 14px; }
+.claquete-campos > .campo-c.largo { grid-column: 1 / -1; }
+.claquete-campos > .campo-c:last-child, .claquete-campos > .campo-c:nth-last-child(2):not(.largo) { border-bottom: 0; padding-bottom: 2px; }
+.claquete-campos .vago { color: var(--claquete-falta); }
+.claquete-redacao { font-family: var(--mono) !important; font-weight: 600 !important; }
+.claquete-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 32px; }
+.claquete-palpite { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--claquete-falta); font: 700 14px/1 var(--mono); cursor: pointer; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--claquete-falta) 45%, transparent); }
+.claquete-palpite:hover { background: color-mix(in srgb, var(--claquete-falta) 12%, transparent); }
+.claquete-palpite:focus-visible { outline: 2px solid var(--claquete-falta); outline-offset: 1px; }
+.campo-c[data-palpite] .escolha-no-balao { color: var(--claquete-falta); }
+/* o selo da classificação no padrão da lei: o quadrado na cor da faixa, com a idade */
+.selo-da-classificacao { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 4px; font: 800 12px/1 var(--sans); color: var(--selo-tinta); }
+.selo-da-classificacao[data-selo='Livre'] { background: var(--selo-livre); }
+.selo-da-classificacao[data-selo='A10'] { background: var(--selo-a10); }
+.selo-da-classificacao[data-selo='A12'] { background: var(--selo-a12); color: var(--selo-a18); }
+.selo-da-classificacao[data-selo='A14'] { background: var(--selo-a14); }
+.selo-da-classificacao[data-selo='A16'] { background: var(--selo-a16); }
+.selo-da-classificacao[data-selo='A18'] { background: var(--selo-a18); box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 40%, transparent); }
+/* no celular, recolhida, só a cabeça com o resumo; aberta, os campos numa coluna */
+@media (max-width: 600px) {
+  .claquete-campos { grid-template-columns: minmax(0, 1fr); }
+  .claquete-campos > .campo-c:nth-last-child(2):not(.largo) { border-bottom: 1px solid color-mix(in srgb, currentColor 30%, transparent); padding-bottom: 8px; }
+  .claquete-cabeca { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .claquete-cabeca > svg, .claquete-da-escrita .campo-c.nome { transition: none; } }
 
 @media (prefers-reduced-motion: reduce) {
   .artes-que-recolhem, .cab-que-recolhe, .cab-que-recolhe b, .cab-que-recolhe .chev svg, .artes-dobra, .artes-dobra[data-dobrada], .artes-que-recolhem[data-recolhida] .artes-dobra, .bloco-que-recolhe > .artes-dobra > div { transition: none; }

@@ -142,17 +142,17 @@ button.convite-da-folha-saida { color: var(--tinta); }
 
 /* ================= escrever (#190) ================= */
 
-/* a folha e a lista das artes ao lado; abaixo de 1180 px, a lista desce para depois da folha */
-.escrita { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; align-items: start; }
+/* a folha e a lateral ao lado (#460: parada, os cartões recolhem na largura da coluna, e a folha não pula); a coluna
+   cresce de 280 px a 1280 até 340 px a 1440. Abaixo de 1180 px, a lateral desce para depois da folha, e a claquete
+   sobe para cima dela, inteira (a lateral vira itens da grade, e a claquete vem primeiro) */
+.escrita { display: grid; grid-template-columns: minmax(0, 1fr) clamp(280px, calc(280px + (100vw - 1280px) * 0.375), 340px); gap: 24px; align-items: start; }
 .escrita-lado { position: sticky; top: 16px; min-width: 0; display: flex; flex-direction: column; gap: 14px; animation: entrar-suave 0.4s 0.2s var(--suave) both; }
-/* a lista das artes recolhida (`ArtesQueRecolhem`): a coluna encolhe até a pílula e a folha ganha o espaço, no mesmo
-   tempo da dobra */
-.escrita { transition: grid-template-columns 0.36s var(--suave); }
-@media (min-width: 1181px) { .escrita:has(.artes-que-recolhem[data-recolhida]) { grid-template-columns: minmax(0, 1fr) 132px; } }
 @media (max-width: 1180px) {
   .pagina-escrita { --largura-da-escrita: 980px; }
   .escrita { grid-template-columns: minmax(0, 1fr); }
   .escrita-lado { position: static; }
+  .pagina-escrita:not(.modo-folha) .escrita > .escrita-lado:has(> .claquete-da-escrita) { display: contents; }
+  .escrita > .escrita-lado > .claquete-da-escrita { order: -1; }
 }
 
 /* a cor de cada tipo: o rótulo da margem, o selo dos menus e o texto do trecho */
@@ -231,6 +231,8 @@ button.convite-da-folha-saida { color: var(--tinta); }
 .texto-escrita .ficha-do-texto-corte::before { -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9a3 3 0 1 0 0-6a3 3 0 1 0 0 6 M6 21a3 3 0 1 0 0-6a3 3 0 1 0 0 6 M8.1 7.9L20 20 M8.1 16.1L20 4'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9a3 3 0 1 0 0-6a3 3 0 1 0 0 6 M6 21a3 3 0 1 0 0-6a3 3 0 1 0 0 6 M8.1 7.9L20 20 M8.1 16.1L20 4'/%3E%3C/svg%3E") center / contain no-repeat; }
 .texto-escrita .ficha-do-texto:hover { background-color: color-mix(in srgb, var(--c, var(--tinta)) 16%, var(--neutro)); }
 .texto-escrita .ficha-do-texto-pasta { display: none; }
+/* o caminho quebra depois da barra (o `<wbr>` da decoração) e só no aperto, dentro do nome; nunca vaza da caixa */
+.texto-escrita .ficha-do-texto-arquivo { overflow-wrap: break-word; }
 @keyframes surgir-ficha-escrita { from { background-color: transparent; } }
 
 /* os menus da escrita: o do tipo e o "Recado para…" (o .menu de sempre, com a cabeça e o selo na cor do tipo) */
@@ -271,15 +273,18 @@ button.convite-da-folha-saida { color: var(--tinta); }
 .balao-da-ficha .popover-acoes { flex-wrap: wrap; }
 
 /* a lista das artes ao lado (a mesma lista da revisão) */
-.artes-da-escrita .cab-artes { margin-bottom: 6px; }
 .artes-da-escrita .artes .vaga-dentro { min-width: 0; }
 .arte-da-escrita { display: flex; border-radius: 10px; transition: background var(--rapido) var(--suave); }
 .arte-da-escrita:hover, .arte-da-escrita.ativa { background: var(--neutro); }
 .arte-da-escrita .arte-linha:hover { background: none; }
 .artes-da-escrita-vazio { margin: 4px 2px 6px; line-height: 1.5; }
-.artes-da-escrita-nota { margin: 10px 2px 0; padding-top: 10px; border-top: 1px dashed var(--regua); line-height: 1.5; color: var(--tinta3); }
 
-/* o rodapé: os atalhos à vista, à direita dos números */
+/* o rodapé: o relógio e o tempo num número só, as artes e, na ponta, o "?" dos atalhos */
+.rodape-da-escrita .tempo { align-items: center; gap: 6px; }
+.rodape-da-escrita .tempo > svg { color: var(--tinta3); }
+.rodape-da-escrita .tempo-em-numero { padding: 0; border: 0; font: 400 12.5px var(--sans); color: var(--tinta2); }
+.rodape-da-escrita .tempo-em-numero > b { font: 600 12.5px var(--sans); color: var(--tinta); }
+.rodape-da-escrita .tempo-em-numero[data-passou] > b { color: var(--falta); }
 .rodape-da-escrita .atalhos-da-escrita { display: inline-flex; gap: 14px; align-items: center; }
 .rodape-da-escrita .atalhos-da-escrita > span { padding: 0; border: 0; gap: 6px; align-items: center; }
 .rodape-da-escrita kbd { font: 600 10.5px var(--mono); padding: 1px 5px; }
@@ -292,6 +297,8 @@ button.convite-da-folha-saida { color: var(--tinta); }
 @media (max-width: 600px) {
   .margem-dos-tipos { display: none; }
   .escrita-lado { padding: 0 12px; }
+  /* a lateral desmanchada (display: contents): os cartões dela ficam com as bordas dos outros, a 12 px da tela */
+  .pagina-escrita:not(.modo-folha) .escrita > .escrita-lado:has(> .claquete-da-escrita) > * { width: auto; margin-inline: 12px; }
   .menu-do-tipo { min-width: 0; width: min(320px, calc(100vw - 24px)); }
   .menu.menu-da-barra { width: min(360px, calc(100vw - 24px)); }
 }
@@ -303,7 +310,6 @@ button.convite-da-folha-saida { color: var(--tinta); }
 .escrita-ver { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 16px; animation: entrar-suave 0.4s 0.12s var(--suave) both; }
 .escrita-ver .segmento button { height: 28px; }
 /* o seletor é o SeletorComIcones (estilos.css) */
-.escrita-ver-docx { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 
 /* as colunas: a grade vídeo | áudio, com cada trecho no lugar que a decoração dá (o grid-row vem dela) */
 .folha-escrita-corpo:has(.texto-escrita[data-visao='colunas']) { padding-left: 0; }
@@ -373,8 +379,17 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
 .pagina-escrita.modo-folha .escrita { grid-template-columns: minmax(0, 1fr); max-width: 900px; padding-top: 72px; }
 .pagina-escrita.modo-folha .escrita-lado { display: none; }
 .sair-da-folha { position: fixed; top: 14px; right: 18px; z-index: 40; display: flex; align-items: center; gap: 10px; animation: entrar-suave 0.35s 0.1s var(--suave) both; }
-.sair-da-folha .botao, .sair-da-folha .botao-texto { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.sair-da-folha .botao { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.sair-da-folha .segmento button { min-height: 32px; }
 .sair-da-folha kbd { font: 600 10.5px var(--mono); padding: 1px 5px; }
+/* o "Sair da Folha" é o botão principal: a tecla tingida da cor do texto dele, e só com teclado */
+.sair-da-folha .botao.primario kbd { background: color-mix(in srgb, var(--papel) 20%, transparent); color: var(--papel); }
+@media (pointer: coarse) { .sair-da-folha .so-no-teclado { display: none; } }
+/* no celular, a faixa de cima ocupa a largura, com alvos de 44px; a folha começa 12px abaixo dela (a faixa acaba em 60px) */
+@media (max-width: 600px) {
+  .sair-da-folha { left: 10px; right: 10px; justify-content: space-between; }
+  .sair-da-folha .segmento button, .sair-da-folha .botao { min-height: 44px; min-width: 44px; }
+}
 
 .folha-escrita.modo-folha { background: var(--folha-papel); border-color: transparent; box-shadow: var(--sombra-folha); padding: 72px 88px 96px; animation: none; }
 .folha-escrita.modo-folha .folha-escrita-cabeca { padding: 0; margin: 0 0 18px; border: 0; }
@@ -542,7 +557,7 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
   .escrita-barra .visibilidade { min-width: 44px; justify-content: center; }
   .escrita-comentar { min-width: 44px; justify-content: center; }
   .escrita-ver .segmento button { height: 44px; min-width: 44px; }
-  .escrita-ver :is(.escrita-ver-seletor button, .escrita-ver-docx) { min-height: 44px; }
+  .escrita-ver .escrita-ver-seletor button { min-height: 44px; }
   /* o menu do roteiro (#231): o "···" com 44 px de toque, como os outros da barra */
   .escrita-menu .mais-acoes { min-width: 44px; min-height: 44px; }
   .escrita-menu .menu-item { min-height: 44px; }

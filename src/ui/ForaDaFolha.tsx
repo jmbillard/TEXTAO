@@ -7,6 +7,7 @@ import type { Visao } from '../editor/colunas';
 import { FundoDasFolhas, SeletorDaFolha, useFolhasA4 } from './FolhasA4';
 import { MinimapaDoRoteiro } from './MinimapaDoRoteiro';
 import { useGradeDosPontos } from './gradeDosPontos';
+import { Icone, type NomeIcone } from './icones';
 import { trocarAFolha } from './trocaDaFolha';
 
 /* O que fica fora do texto na folha de escrita (#460), com as peças da revisão: o minimapa (`MinimapaDoRoteiro`) na
@@ -60,6 +61,37 @@ export function FolhaNoMenu({ editor, visao }: { editor: Editor | null; visao: V
   );
 }
 
+/** O que o "···" exporta (#460): o .docx igual à Folha, o PDF pela impressão, a lista de artes na área de transferência e
+    os dados do roteiro (.json, que fica no menu por decisão do usuário, 16/12/2026). */
+export type SaidaDaFolha = 'docx' | 'pdf' | 'lista' | 'json';
+
+/** A linha "Exportar" do "···" da escrita: um título de grupo e as quatro saídas. */
+export function ExportarNoMenu({ nome, visao, exportar }: { nome: string; visao: Visao; exportar: (saida: SaidaDaFolha) => void }) {
+  const itens: { saida: SaidaDaFolha; icone: NomeIcone; titulo: string; arquivo?: string; dica?: string }[] = [
+    { saida: 'docx', icone: 'arquivo', titulo: 'Roteiro em Word', arquivo: `${nome}.docx`, dica: `Igual à Folha, em ${visao === 'colunas' ? 'colunas' : 'texto'}` },
+    { saida: 'pdf', icone: 'imprimir', titulo: 'Imprimir ou salvar em PDF' },
+    { saida: 'lista', icone: 'copiar', titulo: 'Copiar lista de artes' },
+    { saida: 'json', icone: 'arquivo', titulo: 'Dados do roteiro', arquivo: `${nome}.json`, dica: 'Os trechos, os tipos e a claquete, para outro programa' },
+  ];
+  return (
+    <div className="exportar-no-menu" role="group" aria-label="Exportar">
+      <p className="folha-no-menu-rotulo exportar-no-menu-titulo">Exportar</p>
+      {itens.map((i) => (
+        <button key={i.saida} type="button" role="menuitem" className={`menu-item${i.arquivo ? ' alto' : ''}`} data-saida={i.saida} onClick={() => exportar(i.saida)}>
+          <span className="selo">
+            <Icone nome={i.icone} tam={14} traco={2} />
+          </span>
+          <span className="menu-texto">
+            {i.arquivo ? <strong>{i.titulo}</strong> : i.titulo}
+            {i.arquivo && <small className="exportar-no-menu-arquivo">{i.arquivo}</small>}
+            {i.dica && <small>{i.dica}</small>}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function ForaDaFolha({ editor, visao, naFolha, celular }: { editor: Editor; visao: Visao; naFolha: boolean; celular: boolean }) {
   const folha = useRef<HTMLElement | null>(null);
   const [artigo, setArtigo] = useState<HTMLElement | null>(null);
@@ -84,11 +116,13 @@ export function ForaDaFolha({ editor, visao, naFolha, celular }: { editor: Edito
   });
   useGradeDosPontos(folha, artigo);
   if (!artigo) return null;
-  return createPortal(
+  // o minimapa é a primeira coluna da grade da escrita (`.escrita`), ao lado da folha: a faixa de cima, que começa nele,
+  // fica alinhada com o conteúdo (o `e2e:folha-alinhada`)
+  const colunaDaGrade = artigo.parentElement;
+  return (
     <>
-      {paginas && <FundoDasFolhas paginas={paginas} />}
-      {!celular && <MinimapaDoRoteiro corpo={folha} pendentes={SEM_PENDENTES} versao={versao} visivel={!naFolha} folhaInteira />}
-    </>,
-    artigo,
+      {paginas && createPortal(<FundoDasFolhas paginas={paginas} />, artigo)}
+      {!celular && colunaDaGrade && createPortal(<MinimapaDoRoteiro corpo={folha} pendentes={SEM_PENDENTES} versao={versao} visivel={!naFolha} folhaInteira />, colunaDaGrade)}
+    </>
   );
 }

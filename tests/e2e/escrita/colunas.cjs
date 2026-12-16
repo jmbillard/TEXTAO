@@ -149,6 +149,17 @@ async function baixarDocx(p, botao) {
   return { nome: download.suggestedFilename(), xml };
 }
 
+/** Uma saída do "···" (#460): abre o menu, escolhe a linha e devolve o arquivo baixado. */
+async function baixarDoMenu(p, saida) {
+  await p.click('.escrita-menu .mais-acoes');
+  await p.waitForSelector('.escrita-menu .menu');
+  const [download] = await Promise.all([p.waitForEvent('download'), p.click(`.escrita-menu [data-saida="${saida}"]`)]);
+  const arquivo = readFileSync(await download.path());
+  if (saida !== 'docx') return { nome: download.suggestedFilename(), texto: arquivo.toString('utf8') };
+  const zip = await JSZip.loadAsync(arquivo);
+  return { nome: download.suggestedFilename(), xml: await zip.file('word/document.xml').async('string') };
+}
+
 async function principal() {
   const s = await subirEscrita(TABELAS);
   const como = (email) => (caminho, init = {}) => fetch(`${s.api}${caminho}`, { ...init, headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': email, ...init.headers } });
@@ -195,7 +206,7 @@ async function principal() {
     console.log('ok: o roteiro escrito com o "/" e o Ctrl+U');
 
     // o seletor único (#231): Texto | Colunas | Folha num grupo só; a não escolhida só com o ícone (o nome no title e no
-    // aria-label), a escolhida com o ícone e o nome; o .docx à parte, ao lado
+    // aria-label), a escolhida com o ícone e o nome; o .docx está no "···"
     const seletor = async (p) =>
       p.evaluate(() => {
         const grupos = [...document.querySelectorAll('.escrita-ver [role="radiogroup"]')];
@@ -211,7 +222,7 @@ async function principal() {
               return !!n && n.getBoundingClientRect().width > 0;
             })(),
           })),
-          docxFora: !!document.querySelector('.escrita-ver > .escrita-ver-docx') && !document.querySelector('[role="radiogroup"] .escrita-ver-docx'),
+          docxNaCabeca: !!document.querySelector('.folha-escrita-cabeca .escrita-ver-docx, .escrita-ver button:not([role="radio"])'),
           lembrado: document.body.innerText.toLowerCase().includes('lembrado'),
         };
       });
@@ -226,9 +237,9 @@ async function principal() {
       ],
       'a escolhida com o nome; as outras, só o ícone',
     );
-    assert.ok(noTexto.docxFora, 'o .docx à parte, ao lado do seletor');
+    assert.equal(noTexto.docxNaCabeca, false, 'o .docx saiu da cabeça: o seletor fica sozinho (ele mora no "···")');
     assert.equal(noTexto.lembrado, false, 'sem o "lembrado"');
-    console.log('ok: o seletor único, com os ícones, e o .docx à parte');
+    console.log('ok: o seletor único, com os ícones, sem o .docx ao lado');
 
     // a Bia (escuro) chega pela sala
     const bia = await abrir(navegador, s.url, BIA, 'dark', { nomeDoVideo: 'colunas-e-folha-bia' });
@@ -347,22 +358,53 @@ async function principal() {
     await esperarTextos(bia.p, textos, 'o que se escreve na Folha chega à Bia');
     console.log('ok: a Folha em colunas é a tabela de bordas pretas, e o "/" continua');
 
-    // o .docx da Folha em colunas: a tabela
-    const emColunas = await baixarDocx(marina.p, '.sair-da-folha button:has-text(".docx")');
+    // a barra da Folha (#460): o texto corrido ou as colunas e o "Sair da Folha" preto; sem o .docx, que mora no "···"
+    const barra = await marina.p.evaluate(() => {
+      const b = document.querySelector('.sair-da-folha');
+      const sair = b.querySelector('button.botao');
+      const cs = getComputedStyle(sair);
+      const opcoes = [...b.querySelectorAll('[role="radio"]')].map((o) => ({ id: o.dataset.escrita, nome: o.getAttribute('aria-label'), marcada: o.getAttribute('aria-checked') === 'true', nomeAVista: (o.querySelector('.seletor-com-icones-nome')?.getBoundingClientRect().width ?? 0) > 0 }));
+      const folha = document.querySelector('.folha-escrita').getBoundingClientRect();
+      return { opcoes, fundo: cs.backgroundColor, tinta: getComputedStyle(document.documentElement).getPropertyValue('--tinta'), classe: sair.className, docx: !!b.querySelector('.botao-texto, [data-saida]') || /\.docx/.test(b.textContent), tecla: !!sair.querySelector('kbd'), baseDaBarra: b.getBoundingClientRect().bottom, topoDaFolha: folha.top };
+    });
+    assert.deepEqual(barra.opcoes, [{ id: 'texto', nome: 'Texto corrido', marcada: false, nomeAVista: false }, { id: 'colunas', nome: 'Colunas', marcada: true, nomeAVista: true }], 'na Folha, o texto corrido ou as colunas: a escolhida com o nome');
+    assert.match(barra.classe, /primario/, 'o "Sair da Folha" é o botão principal');
+    assert.notEqual(barra.fundo, 'rgba(0, 0, 0, 0)', 'o "Sair da Folha" é cheio');
+    assert.ok(barra.tecla, 'o atalho no "Sair da Folha" (com teclado)');
+    assert.equal(barra.docx, false, 'sem o .docx na barra da Folha');
+    assert.ok(barra.topoDaFolha - barra.baseDaBarra >= 12, `um respiro entre a barra e o branco da folha (${barra.topoDaFolha - barra.baseDaBarra} px)`);
+    await capturar(marina.p, '04b-barra-da-folha-claro');
+    console.log('ok: a barra da Folha, com o texto corrido ou as colunas e o Sair preto');
+
+    // o .docx da Folha em colunas, pelo "···": a tabela, e as outras saídas do menu
+    await marina.p.click('.sair-da-folha button:has-text("Sair da Folha")');
+    await marina.p.waitForSelector('.pagina-escrita:not(.modo-folha)');
+    await marina.p.evaluate(() => scrollTo(0, 0));
+    await marina.p.click('.escrita-menu .mais-acoes');
+    await marina.p.waitForSelector('.escrita-menu .menu');
+    const itens = await marina.p.evaluate(() => [...document.querySelectorAll('.escrita-menu .menu [role="menuitem"]')].map((i) => ({ saida: i.dataset.saida ?? 'descartar', texto: i.innerText.trim().replace(/\s+/g, ' ') })));
+    assert.deepEqual(itens.map((i) => i.saida), ['docx', 'pdf', 'lista', 'json', 'descartar'], 'o "···": Word, PDF, lista, dados e o descartar');
+    assert.match(itens[0].texto, /Roteiro em Word .*\.docx Igual à Folha, em colunas/);
+    assert.match(itens[3].texto, /Dados do roteiro .*\.json Os trechos, os tipos e a claquete, para outro programa/);
+    assert.equal(await marina.p.evaluate(() => document.querySelectorAll('.escrita-menu .menu-sep').length >= 1 && /Exportar/i.test(document.querySelector('.exportar-no-menu-titulo')?.textContent ?? '')), true, 'o título "Exportar" e o separador');
+    await capturar(marina.p, '04c-mais-claro');
+    await marina.p.keyboard.press('Escape');
+    const emColunas = await baixarDoMenu(marina.p, 'docx');
     assert.match(emColunas.nome, /\.docx$/);
     assert.match(emColunas.xml, /<w:tbl>/);
     assert.match(emColunas.xml, /NESTE SÁBADO, A BRASA DECIDE\. E É AO VIVO\./);
     assert.match(emColunas.xml, /w:color="000000"/);
-    console.log('ok: o .docx em colunas é a tabela');
+    const dados = await baixarDoMenu(marina.p, 'json');
+    assert.match(dados.nome, /\.json$/);
+    assert.match(JSON.parse(dados.texto).texto.completo, /neste sábado/i, 'os dados do roteiro, em JSON');
+    console.log('ok: o .docx em colunas é a tabela, e o "···" leva os dados (.json)');
 
-    // a Folha em texto: sai das colunas pelo botão de sair, troca para o texto e volta aa Folha pelo botão
-    await marina.p.click('.sair-da-folha button:has-text("Sair da Folha")');
-    await marina.p.waitForSelector('.pagina-escrita:not(.modo-folha)');
-    await marina.p.evaluate(() => scrollTo(0, 0));
-    await marina.p.click('.escrita-ver [data-ver="texto"]');
-    await marina.p.waitForFunction(() => !document.querySelector('.texto-escrita > p[data-coluna]'));
+    // a Folha em texto corrido: dentro da Folha, a barra dela troca as colunas pelo texto, sem sair
     await marina.p.click('.escrita-ver [data-ver="folha"]');
     await marina.p.waitForSelector('.pagina-escrita.modo-folha');
+    await marina.p.click('.sair-da-folha [data-escrita="texto"]');
+    await marina.p.waitForFunction(() => !document.querySelector('.texto-escrita > p[data-coluna]'));
+    assert.equal(await marina.p.locator('.pagina-escrita.modo-folha').count(), 1, 'trocar o texto na Folha não tira da Folha');
     const corrido = await marina.p.evaluate(() => {
       const ps = [...document.querySelectorAll('.texto-escrita > p')];
       return { borda: getComputedStyle(ps[1]).borderTopWidth, fichaPasta: getComputedStyle(ps[1].querySelector('.ficha-do-texto-pasta') ?? ps[1]).display };
@@ -370,13 +412,17 @@ async function principal() {
     assert.equal(corrido.borda, '0px', 'no texto, sem tabela');
     assert.equal(corrido.fichaPasta, 'inline', 'o caminho inteiro do arquivo, como no .docx');
     await capturar(marina.p, '05-folha-texto-claro', true);
-    const emTexto = await baixarDocx(marina.p, '.sair-da-folha button:has-text(".docx")');
+    await marina.p.click('.sair-da-folha [data-escrita="colunas"]');
+    await marina.p.waitForFunction(() => !!document.querySelector('.texto-escrita > p[data-coluna]'));
+    await marina.p.click('.sair-da-folha [data-escrita="texto"]');
+    await marina.p.waitForFunction(() => !document.querySelector('.texto-escrita > p[data-coluna]'));
+    await marina.p.click('.sair-da-folha button:has-text("Sair da Folha")');
+    await marina.p.waitForSelector('.pagina-escrita:not(.modo-folha)');
+    const emTexto = await baixarDoMenu(marina.p, 'docx');
     assert.doesNotMatch(emTexto.xml, /<w:tbl>/);
     assert.match(emTexto.xml, /NESTE SÁBADO, A BRASA DECIDE\. E É AO VIVO\./);
     assert.match(emTexto.xml, /OITO CHURRASQUEIROS/);
     console.log('ok: a Folha em texto e o .docx igual');
-    await marina.p.keyboard.press('Control+Shift+L');
-    await marina.p.waitForSelector('.pagina-escrita:not(.modo-folha)');
 
     // a Bia na Folha (escuro), em colunas
     await bia.p.keyboard.press('Control+Shift+L');

@@ -7,7 +7,7 @@ import type { ItemDoTempoComAcoes } from './LinhaDoTempoDoCard';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { useVagas, Vagas } from './vagas';
-import { ArtesQueRecolhem, useArtesRecolhidas } from './ArtesQueRecolhem';
+import { AJUDA_DAS_ARTES, ArtesQueRecolhem, CartaoQueRecolhe, useArtesRecolhidas } from './ArtesQueRecolhem';
 import { BalaoLigar } from './BalaoLigar';
 import type { AtracaoNova } from './pecasDosCadastros';
 import { EditorContent, type Editor } from '@tiptap/react';
@@ -557,6 +557,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const celular = useTelaDeCelular();
   const [fichaAberta, setFichaAberta] = useState(false);
   const [pendenciasAbertas, setPendenciasAbertas] = useState(false);
+  const [paraRevisarRecolhido, setParaRevisarRecolhido] = useState(false);
 
   const area = useRef<HTMLDivElement>(null);
   // a lateral cabe na janela (#331): embaixo da barra do topo do app ela começa mais abaixo, e a altura de sempre
@@ -1498,12 +1499,21 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       ))}
     </ul>
   );
+  // #460: no computador, "Para revisar" é um cartão próprio, antes das Artes (como antes, só sem a Produção), que recolhe
+  // como os outros da lateral
   const pendenciasNoComputador = listaNaTela.length > 0 && (
-    <div className={`pendencias-editor ${lista.length ? '' : 'recolhendo'}`} aria-label="Para revisar">
-      <div className="cab-artes"><b>Para revisar</b><span className="rotulo">{listaNaTela.length}</span></div>
+    <CartaoQueRecolhe
+      className={`pendencias-editor para-revisar ${lista.length ? '' : 'recolhendo'}`}
+      rotulo="Para revisar"
+      palavras={['pendência', 'pendências']}
+      n={listaNaTela.length}
+      bloco
+      recolhida={paraRevisarRecolhido}
+      alternar={() => setParaRevisarRecolhido((r) => !r)}
+      cabeca={{ icone: 'lista', ajuda: 'O que falta acertar no roteiro antes de mandar para a arte. Cada linha some quando fica resolvida.', estado: 'antes de mandar para a arte', seta: 'na-ponta' }}
+    >
       {itensPendentes}
-      <hr className="sep-artes" />
-    </div>
+    </CartaoQueRecolhe>
   );
   /** No celular, "Para revisar" recolhe: fechado, as pendências numa linha; aberto, a lista com "Ver" e "Escolher". */
   const pendenciasNoCelular = listaNaTela.length > 0 && (
@@ -1713,7 +1723,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       recolhida={artesRecolhidasAgora}
       alternar={() => void lembrarArtesRecolhidas(!artesRecolhidas())}
       semProducao={
-        <ArtesQueRecolhem className={celular ? 'artes-celular' : ''} rotulo="Artes" bloco inert={travado} n={nAProduzir + foraDaRevisao.length} extra={extraDasArtes} antes={celular ? undefined : pendenciasNoComputador || undefined}>
+        <ArtesQueRecolhem className={celular ? 'artes-celular' : ''} rotulo="Artes" bloco inert={travado} n={nAProduzir + foraDaRevisao.length} extra={extraDasArtes} cabeca={{ icone: 'arte', ajuda: AJUDA_DAS_ARTES, seta: 'na-ponta' }}>
           {listaDasArtes}
         </ArtesQueRecolhem>
       }
@@ -1931,6 +1941,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
               </div>
               {informacoes}
               {avisosDoTrello}
+              {!producaoDoRoteiro.lida?.card && pendenciasNoComputador}
               {artesNaLateral}
               {caminhosNaLateral}
               <BlocosDaDecupagem editor={editor} versao={docVersao} />

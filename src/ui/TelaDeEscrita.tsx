@@ -9,7 +9,7 @@ import { Escrita, type PonteDaEscrita } from '../editor/escrita';
 import { ColagemNaEscrita } from '../editor/colagem';
 import { ComecarNaFolha, type ComecoLido } from './ComecarDeFora';
 import { Colunas, mudarVisao, type Visao } from '../editor/colunas';
-import { exportar } from '../modelo/exportar';
+import { exportar, listaDeArtes } from '../modelo/exportar';
 import type { Meta, Pessoa, Roteiro } from '../modelo/tipos';
 import { casoDaLeitura, LinkQuebrado } from './LinkQuebrado';
 import { Compartilhar, type Convite } from './Compartilhar';
@@ -24,7 +24,7 @@ import { AvisoDeLeitura, SairDaFolha, useExibicaoFolha } from './ModoDeLeitura';
 import { useTelaDeCelular } from './faixa';
 import { BotaoDeVoltar, MarcaDeSalvo } from './pecas';
 import { Icone } from './icones';
-import { atalho, ATALHO_DE_COMENTAR, baixar, nomeDoArquivo, plural } from './util';
+import { atalho, ATALHO_DE_COMENTAR, baixar, copiarTexto, nomeDoArquivo, plural } from './util';
 import { Presentes } from './Filmes';
 import { useRoteiroAberto } from './roteiroAberto';
 import { PainelDoEnviar } from './EnviarDaEscrita';
@@ -36,7 +36,7 @@ import { propostaDaClaquete, type ClaqueteConferida } from '../modelo/enviar';
 import { editorDaPauta, programasConhecidos } from '../modelo/vocabularios';
 import { texto as emTexto } from '../modelo/texto';
 import { letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../modelo/letraEVersao';
-import { FolhaNoMenu, ForaDaFolha, usePaginasNaEscrita } from './ForaDaFolha';
+import { ExportarNoMenu, FolhaNoMenu, ForaDaFolha, usePaginasNaEscrita, type SaidaDaFolha } from './ForaDaFolha';
 import './escrita.css';
 
 /* O editor de escrita (#189, spec #186): o Roteiro sendo escrito no PROMeiro, numa folha corrida com o título no topo e
@@ -377,14 +377,21 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
     trocarVisao(o);
   };
   const vendo = naFolha ? 'folha' : visao;
-  // o .docx sai igual à Folha da visão de agora
-  const baixarDocx = async () => {
+  // as saídas do "···" (#460): o .docx sai igual à Folha da visão de agora
+  const exportarComo = async (saida: SaidaDaFolha) => {
+    setMenuAberto(false);
     try {
       const r = nucleo.roteiro();
-      const blob = await (await import('./exportarDocx')).gerarDocx(exportar(r), { folha: visao });
-      baixar(blob, `${nomeDoArquivo(r.meta)}.docx`);
+      const nome = nomeDoArquivo(r.meta);
+      if (saida === 'docx') baixar(await (await import('./exportarDocx')).gerarDocx(exportar(r), { folha: visao }), `${nome}.docx`);
+      else if (saida === 'json') baixar(JSON.stringify(exportar(r), null, 2), `${nome}.json`, 'application/json');
+      else if (saida === 'lista') {
+        const s = exportar(r);
+        await copiarTexto(listaDeArtes(s));
+        avisar(`Lista com ${plural(s.artes.length, 'arte copiada', 'artes copiadas')}. É só colar.`);
+      } else window.print();
     } catch (e) {
-      avisar((e as Error).message || 'Não consegui gerar o .docx.');
+      avisar((e as Error).message || 'Não consegui exportar. Tente de novo.');
     }
   };
 
@@ -456,11 +463,19 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   }, [compartilhando]);
 
   const autor = inicial.criadoPor?.nome ?? meta.redator;
+  /** O "trocar" da claquete (#460): a claquete se escreve no título; a folha vai até ele, com o texto escolhido. */
+  const irAoTitulo = () => {
+    const t = titulo.current;
+    if (!t) return;
+    t.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    t.focus({ preventScroll: true });
+    t.select();
+  };
   const visibilidade = publico ? 'Visível para a equipe' : pessoas.length ? `Fechado · ${pessoas.length === 1 ? '1 convidado' : `${pessoas.length} convidados`}` : 'Fechado';
 
   return (
     <div className={`pagina pagina-escrita${naFolha ? ' modo-folha' : ''}${celular && !naFolha && (escreve || comenta) ? ' com-polegar' : ''}`} data-visao={visao}>
-      {naFolha && <SairDaFolha baixarDocx={() => void baixarDocx()} sair={alternarFolha} />}
+      {naFolha && <SairDaFolha visao={visao} trocarVisao={trocarVisao} sair={alternarFolha} />}
       {topo}
       <div className="escrita-barra" role="toolbar" aria-label="O roteiro">
         {/* #345: o mesmo voltar da revisão (a peça `BotaoDeVoltar`) */}
@@ -510,27 +525,27 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
             <Icone nome={publico ? 'olho' : 'cadeado'} tam={14} traco={2} /> {publico ? 'Visível para a equipe' : 'Fechado'}
           </span>
         )}
-        {/* o menu do roteiro (#231): a folha (#460) e o descartar, como o "···" da revisão */}
-        {(comoDescarta || paginasNoMenu) && (
-          <div className="exportar escrita-menu" ref={caixaDoMenu}>
-            <button type="button" className="botao-icone mais-acoes" aria-haspopup="menu" aria-expanded={menuAberto} title="O roteiro" aria-label="O roteiro" onClick={() => setMenuAberto((v) => !v)}>
-              <span aria-hidden="true">···</span>
-            </button>
-            {menuAberto && (
-              <div className="menu menu-exportar" role="menu" aria-label="O roteiro">
-                {paginasNoMenu && <FolhaNoMenu editor={editor} visao={visao} />}
-                {paginasNoMenu && comoDescarta && <div className="menu-sep" />}
-                {comoDescarta && <button type="button" role="menuitem" className="menu-item alto escrita-descartar" onClick={descartarAgora}>
-                  <span className="selo"><Icone nome="lixo" tam={15} traco={2} /></span>
-                  <span className="menu-texto">
-                    <strong>{comoDescarta === 'apagar' ? 'Apagar o roteiro' : 'Descartar o roteiro'}</strong>
-                    <small>{comoDescarta === 'apagar' ? 'Sai de Roteiros para todos; dá para desfazer logo depois' : 'Ainda não foi enviado: sai de Roteiros; dá para desfazer logo depois'}</small>
-                  </span>
-                </button>}
-              </div>
-            )}
-          </div>
-        )}
+        {/* o menu do roteiro (#231): a folha (#460), o exportar e o descartar, como o "···" da revisão */}
+        <div className="exportar escrita-menu" ref={caixaDoMenu}>
+          <button type="button" className="botao-icone mais-acoes" aria-haspopup="menu" aria-expanded={menuAberto} title="O roteiro" aria-label="O roteiro" onClick={() => setMenuAberto((v) => !v)}>
+            <span aria-hidden="true">···</span>
+          </button>
+          {menuAberto && (
+            <div className="menu menu-exportar" role="menu" aria-label="O roteiro">
+              {paginasNoMenu && <FolhaNoMenu editor={editor} visao={visao} />}
+              {paginasNoMenu && <div className="menu-sep" />}
+              <ExportarNoMenu nome={nomeDoArquivo(meta)} visao={visao} exportar={(saida) => void exportarComo(saida)} />
+              {comoDescarta && <div className="menu-sep" />}
+              {comoDescarta && <button type="button" role="menuitem" className="menu-item alto escrita-descartar" onClick={descartarAgora}>
+                <span className="selo"><Icone nome="lixo" tam={15} traco={2} /></span>
+                <span className="menu-texto">
+                  <strong>{comoDescarta === 'apagar' ? 'Apagar o roteiro' : 'Descartar o roteiro'}</strong>
+                  <small>{comoDescarta === 'apagar' ? 'Sai de Roteiros para todos; dá para desfazer logo depois' : 'Ainda não foi enviado: sai de Roteiros; dá para desfazer logo depois'}</small>
+                </span>
+              </button>}
+            </div>
+          )}
+        </div>
         {/* #425: o Mandar para aprovar, no lugar do Enviar (que volta depois de aprovado); espera o texto salvo */}
         {podeMandar && (
           <button type="button" className="botao primario escrita-enviar escrita-mandar" disabled={!liberado || marca !== 'salvo' || !!aprovacao.agindo} data-falta={faltas.join(' ') || undefined} title={motivoDaFalta(faltas) || undefined} onClick={mandar}>
@@ -567,7 +582,6 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
             praca={envio ? undefined : { valor: pracaTrocada || (meta.praca ?? ''), atencao: pedidas.includes('praca'), escolher: podeMudarAPraca ? mudarPraca : undefined, travada: jaFoiAprovado ? 'fica travada depois da aprovação' : undefined }}
             vendo={vendo}
             ver={ver}
-            baixarDocx={() => void baixarDocx()}
             claquetes={claquetes}
           />
           {/* a margem fica à esquerda do texto, com o tipo de cada trecho (e o "?" do palpite, #190); os balões de
@@ -586,9 +600,33 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
             {editor && <EscritaNaFolha editor={editor} escreve={escreve} ponte={ponte} arteAberta={arteAberta} abrirArte={setArteAberta} comentarOTexto={comentarOTexto} />}
           </div>
         </article>
-        <LadoDaEscrita id={inicial.id} comEnvios={estadoDoEscrito === 'enviado' && comenta} vezDosEnvios={vezDosEnvios} aoLerEnvios={(e) => setUltimoEnvio(e.envios[0] ?? null)} editor={editor} escreve={escreve} arteAberta={arteAberta} abrirArte={setArteAberta} />
+        <LadoDaEscrita
+          id={inicial.id}
+          comEnvios={estadoDoEscrito === 'enviado' && comenta}
+          vezDosEnvios={vezDosEnvios}
+          aoLerEnvios={(e) => setUltimoEnvio(e.envios[0] ?? null)}
+          editor={editor}
+          escreve={escreve}
+          arteAberta={arteAberta}
+          abrirArte={setArteAberta}
+          duracaoAlvoSeg={meta.duracaoAlvoSeg}
+          claquete={
+            envio
+              ? undefined
+              : {
+                  meta,
+                  autor: autor ?? '',
+                  trocar: irAoTitulo,
+                  // a duração e o selo vão pelo mapa "meta" da sala, como o título
+                  mudarMeta: escreve && liberado ? (parte) => nucleo.mudarMeta(parte) : undefined,
+                  praca: pracaTrocada || (meta.praca ?? ''),
+                  escolherPraca: podeMudarAPraca ? mudarPraca : undefined,
+                  pracaTravada: jaFoiAprovado ? 'fica travada depois da aprovação' : undefined,
+                }
+          }
+        />
       </main>
-      {editor && <RodapeDaEscrita editor={editor} escreve={escreve} comenta={comenta} />}
+      {editor && <RodapeDaEscrita editor={editor} duracaoAlvoSeg={meta.duracaoAlvoSeg} escreve={escreve} comenta={comenta} />}
       {/* #460: o minimapa, as páginas A4 e a grade dos pontos, fora do texto */}
       {editor && <ForaDaFolha editor={editor} visao={visao} naFolha={naFolha} celular={celular} />}
       {/* #198: no celular, a escrita no pé da tela, acima do teclado */}

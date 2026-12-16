@@ -195,8 +195,6 @@ async function rodada(navegador, url, id, tema) {
   await pg.waitForSelector('.escolha-da-celula', { state: 'detached' });
   assert.equal(await pg.locator('.texto-escrita > p', { hasText: 'close nas mãos' }).getAttribute('data-confirmado'), 'true');
   console.log(`  ✔ ${tema}: a célula vazia aceita o clique, e o Tab confirma o tipo`);
-  // o rodapé mostra o atalho da divisão nova
-  assert.match(await pg.locator('.rodape-da-escrita').innerText(), /divisão/);
   assert.deepEqual(erros, []);
   await ctx.close();
 }

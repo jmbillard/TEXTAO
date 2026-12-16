@@ -202,10 +202,10 @@ async function aMarinaEscreve(navegador, url) {
   await p.click('.menu-do-tipo .menu-item:has-text("Deixar o PROMeiro adivinhar")');
   assert.equal((await tipos(p))[1], 'sonora?', 'de volta ao palpite');
 
-  // o rodapé: os números e os atalhos; o "?" no texto é só um "?", fora dele abre o cartão
+  // o rodapé (#460): o tempo num número só, as artes e o "?"; o "?" no texto é só um "?", fora dele abre o cartão
   const rodape = await p.locator('.rodape-da-escrita').innerText();
-  assert.match(rodape, /\d+\s+palavras[\s\S]*\d+\s+na locução[\s\S]*≈\s*\d+s\s+de leitura[\s\S]*3\s+artes/);
-  assert.match(rodape, /comandos[\s\S]*Tab[\s\S]*confirma ou troca o tipo[\s\S]*arte[\s\S]*atalhos/);
+  assert.match(rodape, /^\s*\d+(''|'\d*'')?[\s\S]*3\s+artes[\s\S]*\?\s+atalhos\s*$/);
+  assert.doesNotMatch(rodape, /palavras|de leitura|comandos/, 'os números e os atalhos de antes saíram do rodapé');
   await p.click('.texto-escrita > p >> nth=0');
   await p.keyboard.press('End');
   await p.keyboard.type(' E AGORA?');
@@ -236,6 +236,76 @@ async function aMarinaEscreve(navegador, url) {
   await ctx.close();
   if (caminho) renameSync(caminho, join(CAPTURAS, 'escrever-computador-claro.webm'));
   return id;
+}
+
+/**
+ * A lateral parada (#460): a claquete preta recolhida com o resumo, que abre e fica lembrada; a duração livre; o cartão
+ * Tempo com o número do rodapé e a régua com as falas e as partes; a classificação só com o selo; sem o Locutor.
+ */
+async function aLateralParada(navegador, url, id) {
+  const { ctx, p, erros } = await entrar(navegador, url, `#/roteiros/${id}`, MARINA, { viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
+  await p.waitForSelector('.escrita-lado .claquete-da-escrita');
+  const lado = await p.locator('.escrita-lado > *').evaluateAll((es) => es.map((e) => e.className));
+  assert.match(lado[0], /claquete-da-escrita/, 'a claquete no topo da lateral');
+  assert.match(lado[1], /cartao-do-tempo/, 'o Tempo logo depois');
+  assert.ok(lado.findIndex((c) => /artes-da-escrita/.test(c)) > 1, 'as Artes depois do Tempo');
+  const claquete = p.locator('.claquete-da-escrita');
+  assert.equal(await claquete.getAttribute('data-recolhida'), 'true', 'a claquete começa recolhida');
+  assert.equal(await p.locator('.claquete-campos').isVisible(), false);
+  await p.click('.claquete-cabeca');
+  await p.waitForFunction(() => !document.querySelector('.claquete-da-escrita')?.hasAttribute('data-recolhida'));
+  const campos = await p.locator('.claquete-campos').innerText();
+  assert.match(campos, /Atração[\s\S]*Redação[\s\S]*Praça[\s\S]*Duração/i);
+  assert.doesNotMatch(campos, /Locutor|Classificação/i, 'sem o Locutor; a classificação só com o selo');
+
+  // a duração livre: o número digitado vira opção ("usar 37''"), e o rodapé passa a medir contra ela
+  await p.locator('.claquete-duracao').click();
+  await p.waitForSelector('.escolha-no-balao-lista');
+  await p.keyboard.type('37');
+  await p.waitForFunction(() => /usar 37''/.test(document.querySelector('.escolha-no-balao-lista')?.textContent ?? ''));
+  await p.keyboard.press('Enter');
+  await p.waitForSelector('.escolha-no-balao-lista', { state: 'detached' });
+  await p.waitForFunction(() => /de 37''/.test(document.querySelector('.rodape-da-escrita .tempo-em-numero')?.textContent ?? ''));
+
+  // o cartão Tempo: o mesmo número do rodapé na cabeça; aberto, a régua com as falas, as marcas e as partes
+  const doRodape = await p.locator('.rodape-da-escrita .tempo-em-numero').innerText();
+  assert.equal(await p.locator('.cartao-do-tempo .cabeca-estado .tempo-em-numero').innerText(), doRodape, 'um número só');
+  await p.click('.cartao-do-tempo .hoje-bloco-cabeca');
+  await p.waitForSelector('.regua-fala', { state: 'visible' });
+  assert.ok((await p.locator('.regua-fala').count()) >= 2, 'uma fala por trecho de locução e de sonora');
+  assert.ok(await p.locator('.regua-fala.sonora').count(), 'a sonora na régua');
+  assert.match(await p.locator('.regua-partes').innerText(), /locução \d+''[\s\S]*sonoras \d+''/);
+  await semUnha(p, 'a lateral parada', '.escrita-lado *');
+  await semCheckVerde(p, 'a lateral parada');
+  if (CAPTURAS) {
+    await p.click('.claquete-cabeca');
+    await p.evaluate(() => scrollTo(0, 0));
+    await capturar(p, '14-lateral-claro');
+    await p.emulateMedia({ colorScheme: 'dark' });
+    await capturar(p, '15-lateral-escuro');
+    await p.setViewportSize({ width: 390, height: 844 });
+    await capturar(p, '16-lateral-celular-escuro');
+    await p.emulateMedia({ colorScheme: 'light' });
+    await capturar(p, '17-lateral-celular-claro');
+    await p.locator('.cartao-do-tempo').scrollIntoViewIfNeeded();
+    await capturar(p, '18-tempo-celular-claro');
+    await p.emulateMedia({ colorScheme: 'dark' });
+    await capturar(p, '19-tempo-celular-escuro');
+    await p.emulateMedia({ colorScheme: 'light' });
+    await p.setViewportSize({ width: 1440, height: 900 });
+    await p.click('.claquete-cabeca');
+  }
+
+  // aberta, a claquete fica aberta ao recarregar (lembrada no navegador)
+  await p.reload();
+  await p.waitForSelector('.claquete-da-escrita');
+  assert.equal(await p.locator('.claquete-da-escrita').getAttribute('data-recolhida'), null, 'a escolha lembrada');
+  assert.match(await p.locator('.rodape-da-escrita .tempo-em-numero').innerText(), /de 37''/, 'a duração guardada');
+  await p.click('.claquete-cabeca');
+  await p.waitForSelector('.claquete-da-escrita[data-recolhida]');
+  assert.match(await p.locator('.claquete-resumo').innerText(), /37''/, 'recolhida, o resumo com a duração');
+  assert.deepEqual(erros, []);
+  await ctx.close();
 }
 
 async function noEscuroSemMovimento(navegador, url, id) {
@@ -290,6 +360,8 @@ async function principal() {
     for (const email of [LIA, MARINA]) await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': email } });
     const id = await aMarinaEscreve(navegador, s.url);
     console.log('✔ o palpite com "?", o Tab, o "/" que filtra, a locação, as fichas (copiar), o Ctrl+U, a lista das artes, o rodapé e o "?"');
+    await aLateralParada(navegador, s.url, id);
+    console.log('✔ a lateral parada: a claquete que recolhe, a duração livre, o Tempo e a régua');
     await noEscuroSemMovimento(navegador, s.url, id);
     console.log('✔ no escuro, com o movimento reduzido');
     await noCelular(navegador, s.url, id);

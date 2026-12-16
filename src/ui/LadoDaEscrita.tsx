@@ -1,18 +1,37 @@
+import { useState } from 'react';
 import type { Editor } from '@tiptap/core';
 import type { EnviosDoEscrito } from '../dados/armazenamento';
 import { tipoDoNo } from '../editor/escrita';
 import { listarMarcas, type MarcaNoDoc } from '../editor/extensoes';
 import { chaveDeArte } from '../modelo/diferencas';
+import { duracaoDaChamada, folgaDoTempo, seloDaChamada, tempoDaChamada } from '../modelo/tempoDaChamada';
 import { artesDoTexto, SOBRE_O_TIPO } from '../modelo/trecho';
-import { nomesDosTipos, normalizarSubtipo, type NoJSON } from '../modelo/tipos';
-import { ArtesQueRecolhem } from './ArtesQueRecolhem';
+import { nomesDosTipos, normalizarSubtipo, type Meta, type NoJSON } from '../modelo/tipos';
+import { AJUDA_DAS_ARTES, ArtesQueRecolhem, CartaoQueRecolhe } from './ArtesQueRecolhem';
 import { EnviosDaEscrita } from './EnviarDaEscrita';
 import { useVersaoDoEditor } from './EscritaNaFolha';
+import { Claquete, type NaEscrita } from './pecas';
+import { ReguaDoTempo, TempoEmNumero } from './ReguaDoTempo';
 import { atalho } from './util';
 import { Vagas } from './vagas';
 
-/* O lado da folha de escrita (saiu da `TelaDeEscrita` e da `EscritaNaFolha`, #460): o andamento da arte com os envios
-   (#194) e a lista das artes (#190). */
+/* O lado da folha de escrita (saiu da `TelaDeEscrita` e da `EscritaNaFolha`, #460). A lateral fica parada (D3a): nada
+   abre ou recolhe sozinho; recolhido, cada cartão mostra o número que importa, e só a pessoa abre e fecha (o navegador
+   lembra). Na ordem: a claquete preta, só para ler (a claquete se escreve no título); o Tempo, com a régua; o andamento
+   da arte com os envios (#194); e as Artes (#190). No tablet e no celular, a claquete sobe para cima da folha (CSS). */
+
+/** O que a claquete da escrita mostra e muda (sem ela, no envio aberto pela Pauta, a lateral fica sem a claquete). */
+export interface ClaqueteNoLado {
+  meta: Meta;
+  /** quem escreve (a redação) */
+  autor: string;
+  trocar: () => void;
+  mudarMeta?: (parte: Partial<Meta>) => void;
+  escolherPraca?: (praca: string) => void;
+  pracaTravada?: string;
+  /** a praça que o aprovador trocou, antes de aprovar */
+  praca: string;
+}
 
 interface Props {
   id: string;
@@ -25,14 +44,102 @@ interface Props {
   escreve: boolean;
   arteAberta: string | null;
   abrirArte: (id: string | null) => void;
+  claquete?: ClaqueteNoLado;
+  /** a duração escolhida (a do envio, sem a claquete) */
+  duracaoAlvoSeg: number | null;
 }
 
-export function LadoDaEscrita({ id, comEnvios, vezDosEnvios, aoLerEnvios, editor, escreve, arteAberta, abrirArte }: Props) {
+export function LadoDaEscrita({ id, comEnvios, vezDosEnvios, aoLerEnvios, editor, escreve, arteAberta, abrirArte, claquete, duracaoAlvoSeg }: Props) {
   return (
     <aside className="escrita-lado" aria-label="Ao lado do roteiro">
+      {claquete && editor && <ClaqueteDaFolha editor={editor} {...claquete} />}
+      {editor && <CartaoDoTempo editor={editor} duracaoAlvoSeg={duracaoAlvoSeg} />}
       {comEnvios && <EnviosDaEscrita id={id} vez={vezDosEnvios} aoLer={aoLerEnvios} />}
       {editor && <ArtesDaEscrita editor={editor} escreve={escreve} arteAberta={arteAberta} abrirArte={abrirArte} />}
     </aside>
+  );
+}
+
+/** O recolhido de um cartão da lateral, lembrado neste navegador; começa recolhido (a lateral parada). */
+function useRecolhidoNoNavegador(chave: string): [boolean, () => void] {
+  const [recolhido, setRecolhido] = useState(() => {
+    try {
+      return localStorage.getItem(chave) !== 'aberto';
+    } catch {
+      return true;
+    }
+  });
+  const alternar = () =>
+    setRecolhido((r) => {
+      try {
+        localStorage.setItem(chave, r ? 'aberto' : 'recolhido');
+      } catch {
+        // sem o armazenamento do navegador, a escolha vale até sair da folha
+      }
+      return !r;
+    });
+  return [recolhido, alternar];
+}
+
+/** A claquete preta da escrita: a opção `escrita` da `Claquete`, com a duração e o selo lidos do texto ao vivo. */
+function ClaqueteDaFolha({ editor, meta, autor, trocar, mudarMeta, escolherPraca, pracaTravada, praca }: { editor: Editor } & ClaqueteNoLado) {
+  useVersaoDoEditor(editor);
+  const [recolhida, alternar] = useRecolhidoNoNavegador('promeiro:escrita.claquete');
+  const doc = editor.getJSON() as NoJSON;
+  const duracao = duracaoDaChamada(meta.duracaoAlvoSeg, doc);
+  const escrita: NaEscrita = {
+    recolhida,
+    alternar,
+    trocar,
+    duracaoPalpite: !!duracao?.palpite,
+    mudarDuracao: mudarMeta && ((seg) => mudarMeta({ duracaoAlvoSeg: seg })),
+    escolherPraca,
+    pracaTravada,
+    mudarSelo: mudarMeta && ((selo) => mudarMeta({ selo })),
+  };
+  return <Claquete dados={{ claquete: meta.titulo || meta.claquete, redator: autor, editor: meta.editor, dataExibicao: meta.dataExibicao, programa: meta.programa, praca, duracaoAlvoSeg: duracao?.seg ?? null, selo: seloDaChamada(meta.selo, doc) }} escrita={escrita} />;
+}
+
+/** O cartão Tempo: o número só na cabeça (à vista também recolhido) e, aberto, a régua. */
+function CartaoDoTempo({ editor, duracaoAlvoSeg }: { editor: Editor; duracaoAlvoSeg: number | null }) {
+  useVersaoDoEditor(editor);
+  const [recolhido, alternar] = useRecolhidoNoNavegador('promeiro:escrita.tempo');
+  const doc = editor.getJSON() as NoJSON;
+  const tempo = tempoDaChamada(doc);
+  const duracao = duracaoDaChamada(duracaoAlvoSeg, doc);
+  const ir = (trecho: number) => {
+    let n = 0;
+    let alvo: number | null = null;
+    editor.state.doc.descendants((no, pos) => {
+      if (alvo !== null) return false;
+      if (no.type.name !== 'paragraph') return true;
+      if (n++ === trecho) alvo = pos;
+      return false;
+    });
+    if (alvo === null) return;
+    editor.chain().setTextSelection(alvo + 1).run();
+    const el = editor.view.nodeDOM(alvo);
+    if (el instanceof HTMLElement) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    editor.view.focus();
+  };
+  const estado = (
+    <>
+      <TempoEmNumero segundos={tempo.segundos} duracao={duracao} />
+      {duracao && <> · {folgaDoTempo(tempo.segundos, duracao.seg).texto}</>}
+    </>
+  );
+  return (
+    <CartaoQueRecolhe
+      className="cartao-do-tempo"
+      palavras={['fala', 'falas']}
+      rotulo="Tempo"
+      bloco
+      cabeca={{ icone: 'relogio', seta: 'na-ponta', estado, ajuda: 'O tempo é um só: a locução e as falas das sonoras, no ritmo médio de chamada, contra a duração da claquete. É uma estimativa: a fala escrita não é o corte que vai ao ar. Na trilha, a locução e a sonora em tons diferentes; as artes e os TCs viram pinos; o clique leva ao trecho.' }}
+      recolhida={recolhido}
+      alternar={alternar}
+    >
+      <ReguaDoTempo tempo={tempo} duracao={duracao} ir={ir} />
+    </CartaoQueRecolhe>
   );
 }
 
@@ -75,7 +182,7 @@ function ArtesDaEscrita({ editor, escreve, abrirArte, arteAberta }: { editor: Ed
     if (escreve) abrirArte(a.marca.id);
   };
   return (
-    <ArtesQueRecolhem className="artes-da-escrita" n={artes.length} extra={<span className="rotulo">vão para a arte</span>}>
+    <ArtesQueRecolhem className="artes-da-escrita" rotulo="Artes" bloco n={artes.length} cabeca={{ icone: 'arte', seta: 'na-ponta', estado: 'vão para a arte', ajuda: AJUDA_DAS_ARTES }}>
       <ol className="artes so-lista">
         <Vagas
           itens={artes}
@@ -108,8 +215,6 @@ function ArtesDaEscrita({ editor, escreve, abrirArte, arteAberta }: { editor: Ed
           )}
         </Vagas>
       </ol>
-      {/* em leitura, sem o atalho de escrever */}
-      <p className="artes-da-escrita-nota suave pequeno">{escreve ? <>As artes saem do texto: o trecho de arte e o que você marca com {atalho('Mod-u')}.</> : 'As artes saem do texto: o trecho de arte e o sublinhado.'}</p>
     </ArtesQueRecolhem>
   );
 }

@@ -214,11 +214,9 @@ async function aEdicaoPelaPauta(navegador, url, api, tema) {
   // sem Enviar, sem visibilidade, sem a sala
   assert.equal(await p.locator('.escrita-enviar, .escrita-visibilidade, .escrita-ao-vivo').count(), 0);
   assert.equal(await p.locator('.escrita-voltar').innerText(), 'Pauta');
-  // o rodapé e o "?" só com o que vale em leitura: sem o /, o Tab e o Ctrl+U; com o comentar e o "?"
+  // #460: o rodapé leva o tempo, as artes e o "?"; os atalhos ficam no cartão do "?", só com o que vale em leitura
   const rodape = await p.locator('.rodape-da-escrita .atalhos-da-escrita').innerText();
-  assert.doesNotMatch(rodape, /comandos|confirma ou troca o tipo|Ctrl\+U/, 'em leitura, sem os atalhos de escrever');
-  assert.match(rodape, /Ctrl\+Alt\+M\s+comenta/);
-  assert.match(rodape, /\?\s+atalhos/);
+  assert.match(rodape, /^\?\s+atalhos$/);
   await p.click('.botao-atalhos');
   await p.waitForFunction(() => /Ler o roteiro/i.test(document.querySelector('.atalhos-cartao')?.textContent ?? ''));
   const cartao = await p.locator('.atalhos-cartao').textContent();

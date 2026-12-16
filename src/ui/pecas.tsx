@@ -6,7 +6,8 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import type { Meta, SugestaoRedator } from '../modelo/tipos';
 import type { EstadoDoRedator } from '../modelo/redator';
 import { IconeDoSeletor } from './IconeDoSeletor';
-import { atracoesDaKeyEmConflito, claquetePadrao, seloCurto, programasConhecidos, semAcento } from '../modelo/vocabularios';
+import { atracoesDaKeyEmConflito, claquetePadrao, seloCurto, programasConhecidos, semAcento, SELOS } from '../modelo/vocabularios';
+import { useTelaDeCelular } from './faixa';
 import { pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
 import { atalho, dataCurtaComDia, dataPorExtenso, ehMac, semMovimento, textoDaExibicao } from './util';
 import { Icone, LogoDoTrello } from './icones';
@@ -15,6 +16,8 @@ import { useEstiloVisual } from './EstiloVisual';
 import { BolasDoLogo } from './Enfeites';
 import { EscolhaNoBalao, useFecharFora } from './BalaoDeEscolha';
 import { riscoDoEstilo } from '../modelo/estiloVisual';
+import { comoDuracao, lerDuracao, SELO_A_VERIFICAR } from '../modelo/tempoDaChamada';
+import { Dobra } from './ArtesQueRecolhem';
 
 /** Os traços do círculo à caneta (viewBox 0 0 64 44, pathLength 1): a contagem de artes da fila e o pôster da prévia. */
 export const RABISCOS = [
@@ -901,8 +904,15 @@ function QualAtracaoDaKey({ claquete, escolher }: { claquete: string; escolher: 
  * @param pracaTravada o porquê de a praça não mudar (o roteiro da redação, `pracaNaRevisao`); sem ele, escolhe
  * @param pessoas as pessoas do roteiro (a `PessoasDaRevisao`), embaixo do locutor, do selo e do tempo
  * @param travada só lê: os campos saem do foco e do clique (inert); as pessoas continuam abrindo o balão delas
+ * @param escrita a claquete da folha de escrita (#460): só para ler, com o "trocar" que leva ao título (`ClaqueteDaEscrita`)
  */
-export function Claquete({ dados, mudar, comAtracao = false, cadastrarAtracao, balaoLigar, estimadaSeg, recolhivel, pracaTravada, pessoas, travada = false }: { dados: DadosClaquete; mudar?: (m: Partial<Meta>) => void; comAtracao?: boolean; cadastrarAtracao?: () => void; balaoLigar?: (fechar: () => void) => React.ReactNode; estimadaSeg?: number | null; recolhivel?: FichaRecolhivel; pracaTravada?: string; pessoas?: React.ReactNode; travada?: boolean }) {
+export function Claquete(props: PropsDaClaquete & { escrita?: NaEscrita }) {
+  return props.escrita ? <ClaqueteDaEscrita dados={props.dados} {...props.escrita} /> : <ClaqueteDaRevisao {...props} />;
+}
+
+interface PropsDaClaquete { dados: DadosClaquete; mudar?: (m: Partial<Meta>) => void; comAtracao?: boolean; cadastrarAtracao?: () => void; balaoLigar?: (fechar: () => void) => React.ReactNode; estimadaSeg?: number | null; recolhivel?: FichaRecolhivel; pracaTravada?: string; pessoas?: React.ReactNode; travada?: boolean }
+
+function ClaqueteDaRevisao({ dados, mudar, comAtracao = false, cadastrarAtracao, balaoLigar, estimadaSeg, recolhivel, pracaTravada, pessoas, travada = false }: PropsDaClaquete) {
   const [ligando, setLigando] = useState(false);
   const data = useRef<HTMLInputElement>(null);
   const campo = (rotulo: string, chave: 'claquete', vazio: string) =>
@@ -1063,6 +1073,143 @@ export function Claquete({ dados, mudar, comAtracao = false, cadastrarAtracao, b
       <button type="button" className="ripa-botao" aria-label={aberta ? 'Recolher a ficha' : 'Abrir a ficha inteira'} aria-expanded={aberta} onClick={() => abrir(!aberta)}>
         <span><Icone nome="baixo" tam={16} traco={2.4} /></span>
       </button>
+    </section>
+  );
+}
+
+/** A claquete da folha de escrita (#460): o que a `ClaqueteDaEscrita` precisa além dos dados. */
+export interface NaEscrita {
+  /** a lateral parada (D3a): só a pessoa abre e fecha */
+  recolhida: boolean;
+  alternar: () => void;
+  /** a claquete se escreve no título: o "trocar" leva a ele */
+  trocar: () => void;
+  /** a duração em `duracaoAlvoSeg` é o palpite do texto ("FECHAR COM 30''"), com o "?" que confirma */
+  duracaoPalpite: boolean;
+  mudarDuracao?: (seg: number) => void;
+  /** a praça: o `SeletorDePraca` dela, que escolhe enquanto pode mudar */
+  escolherPraca?: (praca: string) => void;
+  pracaTravada?: string;
+  /** a classificação só aparece quando o texto traz o selo (ou ele ficou escolhido): `dados.selo` */
+  mudarSelo?: (selo: string) => void;
+}
+
+/** As durações de sempre, em segundos; qualquer outra se escreve na busca. */
+const DURACOES = [10, 15, 20, 30, 45, 60, 90, 120];
+
+/** A duração escrita na busca que não é uma das de sempre ("37" ou "1min e meio"): "usar 37''". */
+const duracaoLivre = (q: string) => {
+  const d = lerDuracao(q);
+  return d && d.seg > 0 && d.seg <= 600 ? { id: String(d.seg), nome: `usar ${comoDuracao(d.seg)}`, nota: 'fora do padrão' } : null;
+};
+
+/** O selo da classificação indicativa no padrão da lei: o quadrado na cor da faixa, com a idade (L no livre). */
+function SeloDaClassificacao({ selo }: { selo: string }) {
+  if (!/^(Livre|A1[0268])$/.test(selo)) return null;
+  return (
+    <span className="selo-da-classificacao" data-selo={selo} aria-hidden="true">
+      {selo === 'Livre' ? 'L' : selo.slice(1)}
+    </span>
+  );
+}
+
+/**
+ * A claquete da folha de escrita (#460): a claquete preta da revisão, só para ler. Em cima, "CLAQUETE", o nome com o
+ * "trocar" (a claquete se escreve no título) e, recolhida, a linha "praça · duração · atração". Aberta, a atração e a
+ * redação (só para ler), a praça, a duração (qualquer valor, como no roteiro: 37'', 1'15'') e a classificação, que só
+ * aparece com o selo. No celular, recolhida, fica só a cabeça com o resumo.
+ */
+function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite, mudarDuracao, escolherPraca, pracaTravada, mudarSelo }: { dados: DadosClaquete } & NaEscrita) {
+  const celular = useTelaDeCelular();
+  const nome = dados.claquete.trim();
+  const duracao = dados.duracaoAlvoSeg ?? null;
+  const selo = dados.selo ?? '';
+  const resumo = [dados.praca, duracao ? `${comoDuracao(duracao)}${duracaoPalpite ? ' ?' : ''}` : '', dados.programa].filter(Boolean).join(' · ');
+  const opcoesDaDuracao = [...DURACOES, ...(duracao && !DURACOES.includes(duracao) ? [duracao] : [])].sort((a, b) => a - b).map((d) => ({ id: String(d), nome: comoDuracao(d) }));
+  return (
+    <section className="claquete claquete-da-escrita" data-recolhida={recolhida || undefined} aria-label="Claquete do roteiro">
+      <div className="ripa" aria-hidden="true" />
+      <div className="quadro">
+        <div className="campo-c nome">
+          <button type="button" className="claquete-cabeca" aria-expanded={!recolhida} aria-controls="claquete-da-escrita-campos" onClick={alternar}>
+            <small>Claquete</small>
+            {celular && <span className="claquete-resumo-na-cabeca">{recolhida ? resumo : ''}</span>}
+            <Icone nome="baixo" tam={14} traco={2.2} />
+          </button>
+          <Dobra dobrada={celular && recolhida}>
+            <span className="claquete-nome">
+              <span className={nome ? 'claquete-nome-texto' : 'claquete-nome-texto vago'}>{nome || 'escreva no título'}</span>
+              <button type="button" className="botao-texto claquete-trocar" onClick={trocar}>
+                {nome ? 'trocar' : 'escrever'}
+              </button>
+            </span>
+          </Dobra>
+          {!celular && (
+            <Dobra dobrada={!recolhida || !resumo}>
+              <p className="claquete-resumo">{resumo}</p>
+            </Dobra>
+          )}
+        </div>
+        <Dobra dobrada={recolhida} id="claquete-da-escrita-campos">
+          <div className="claquete-campos">
+            <div className="campo-c largo">
+              <small>Atração</small>
+              <div className={dados.programa ? '' : 'vago'}>{dados.programa || 'pelo título'}</div>
+            </div>
+            <div className="campo-c">
+              <small>Redação</small>
+              <div className="claquete-redacao">{dados.redator || 'quem escreve?'}</div>
+            </div>
+            <div className="campo-c">
+              <small>Praça</small>
+              <SeletorDePraca className="praca-c" valor={dados.praca ?? ''} escolher={escolherPraca} travada={pracaTravada} />
+            </div>
+            <div className="campo-c" data-palpite={duracaoPalpite || undefined}>
+              <small>Duração</small>
+              <span className="claquete-linha">
+                <EscolhaNoBalao
+                  className="seletor-de-praca praca-c claquete-duracao"
+                  valor={duracao ? String(duracao) : ''}
+                  opcoes={opcoesDaDuracao}
+                  escolher={(id) => mudarDuracao?.(+id)}
+                  livre={duracaoLivre}
+                  noPeNoCelular
+                  rotulo={duracaoPalpite ? 'Duração (palpite do texto)' : 'Duração'}
+                  titulo="Duração da chamada"
+                  vazio="tempo?"
+                  disabled={!mudarDuracao}
+                  largura={240}
+                  alvoDeToque
+                />
+                {duracaoPalpite && duracao && mudarDuracao && (
+                  <button type="button" className="claquete-palpite" title={`Palpite do texto: confirmar ${comoDuracao(duracao)}`} aria-label={`Palpite do texto: confirmar ${comoDuracao(duracao)}`} onClick={() => mudarDuracao(duracao)}>
+                    ?
+                  </button>
+                )}
+              </span>
+            </div>
+            {selo && (
+              <div className="campo-c largo">
+                <small>Classificação</small>
+                <span className="claquete-linha">
+                  <SeloDaClassificacao selo={selo} />
+                  <EscolhaNoBalao
+                    className="seletor-de-praca praca-c"
+                    valor={selo}
+                    opcoes={SELOS.filter((x) => x !== 'Sem selo').map((x) => ({ id: x, nome: x === SELO_A_VERIFICAR ? 'Verificar' : x }))}
+                    escolher={(x) => mudarSelo?.(x)}
+                    noPeNoCelular
+                    rotulo="Classificação indicativa"
+                    disabled={!mudarSelo}
+                    largura={220}
+                    alvoDeToque
+                  />
+                </span>
+              </div>
+            )}
+          </div>
+        </Dobra>
+      </div>
     </section>
   );
 }

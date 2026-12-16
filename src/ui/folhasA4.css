@@ -19,5 +19,7 @@
    alvo do menu; nas colunas, a nota de que a folha é sempre contínua */
 .folha-no-menu { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 8px 6px 12px; }
 .folha-no-menu-rotulo { font: 600 10px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta3); }
+.exportar-no-menu-titulo { margin: 4px 12px 2px; }
+.exportar-no-menu-arquivo { font-family: var(--mono); font-size: 11px; overflow-wrap: anywhere; }
 .folha-do-texto.no-menu button { height: 40px; padding: 0 12px; font-size: 13px; }
 .folha-no-menu-nota { margin: 0 12px 6px; font-size: 12px; color: var(--tinta3); overflow-wrap: anywhere; }

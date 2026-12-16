@@ -3,12 +3,16 @@ import { artesRecolhidas, assinarPreferencias, lembrarArtesRecolhidas } from '..
 import { Icone, type NomeIcone } from './icones';
 import { TituloDaAgenda } from './topoDaAgenda';
 import { Conta } from './pecas';
-import { ATALHO_DAS_ARTES } from './util';
+import { Ajuda } from './pecasDaConfiguracao';
+import { ATALHO_DAS_ARTES, atalho } from './util';
 
 /* A lista das artes ao lado do texto, que recolhe (a da folha de escrita e a da revisão, a mesma peça com o mesmo
    propósito). O cabeçalho "N artes" recolhe e abre; recolhida, sobra a pílula com o número, e a folha ganha o espaço. A
    escolha é uma só para as duas telas, lembrada por pessoa nas preferências (`artes.recolhida`). Ctrl+Alt+A também
    recolhe e abre. O corpo dobra como a dobra do "Para revisar" do celular (as linhas da grade de 1fr a 0fr). */
+
+/** O "?" da cabeça das Artes (#460), na escrita e na revisão. */
+export const AJUDA_DAS_ARTES = `As artes saem do texto: o trecho de arte e o que se marca com ${atalho('Mod-u')}. Elas vão para a arte com o roteiro.`;
 
 /** A escolha da pessoa, que muda nas duas telas ao mesmo tempo. */
 export const useArtesRecolhidas = () => useSyncExternalStore(assinarPreferencias, artesRecolhidas, artesRecolhidas);
@@ -27,10 +31,20 @@ interface Props {
   inert?: boolean;
   /** a lateral do roteiro (#343): na largura da coluna, com a cabeça dos blocos do Hoje (`CartaoQueRecolhe`) */
   bloco?: boolean;
+  /** #460: com `bloco`, as opções da cabeça (o ícone, o "?", o estado embaixo do título e a seta na ponta) */
+  cabeca?: OpcoesDaCabeca;
   children: ReactNode;
 }
 
-export function ArtesQueRecolhem({ n, extra, antes, className = '', rotulo = 'As artes do roteiro', inert, bloco, children }: Props) {
+/** As opções da `CabecaQueRecolhe` que o cartão repassa (#460, a cabeça da Configuração nova). */
+export interface OpcoesDaCabeca {
+  icone?: NomeIcone;
+  ajuda?: string;
+  estado?: ReactNode;
+  seta?: 'antes' | 'na-ponta';
+}
+
+export function ArtesQueRecolhem({ n, extra, antes, className = '', rotulo = 'As artes do roteiro', inert, bloco, cabeca, children }: Props) {
   const recolhida = useArtesRecolhidas();
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
@@ -42,7 +56,7 @@ export function ArtesQueRecolhem({ n, extra, antes, className = '', rotulo = 'As
     return () => window.removeEventListener('keydown', tecla);
   }, []);
   return (
-    <CartaoQueRecolhe n={n} palavras={['arte', 'artes']} extra={extra} antes={antes} className={className} rotulo={rotulo} inert={inert} bloco={bloco} recolhida={recolhida} alternar={() => void lembrarArtesRecolhidas(!recolhida)} atalho={{ teclas: 'Control+Alt+A', nome: ATALHO_DAS_ARTES, oque: 'a lista das artes' }}>
+    <CartaoQueRecolhe n={n} palavras={['arte', 'artes']} extra={extra} antes={antes} className={className} rotulo={rotulo} inert={inert} bloco={bloco} cabeca={cabeca} recolhida={recolhida} alternar={() => void lembrarArtesRecolhidas(!recolhida)} atalho={{ teclas: 'Control+Alt+A', nome: ATALHO_DAS_ARTES, oque: 'a lista das artes' }}>
       {children}
     </CartaoQueRecolhe>
   );
@@ -55,14 +69,15 @@ export function ArtesQueRecolhem({ n, extra, antes, className = '', rotulo = 'As
  * @param palavras o singular e o plural do que o número conta
  * @param atalho a tecla que também recolhe (só a das artes tem), para o título e o leitor de tela
  */
-export function CartaoQueRecolhe({ n, palavras, extra, antes, className = '', rotulo, inert, recolhida, alternar, atalho, bloco = false, children }: Omit<Props, 'rotulo'> & { rotulo: string; palavras: [string, string]; recolhida: boolean; alternar: () => void; atalho?: { teclas: string; nome: string; oque: string }; /** #343: o cartão na largura da coluna, aberto e recolhido, com a cabeça dos blocos do Hoje (`CabecaQueRecolhe`), sem virar pílula: a lateral do roteiro, onde encolher não poupa espaço */ bloco?: boolean }) {
+export function CartaoQueRecolhe({ n, palavras, extra, antes, className = '', rotulo, inert, recolhida, alternar, atalho, bloco = false, cabeca, children }: Omit<Props, 'rotulo' | 'n'> & { /** sem ele, a cabeça fica sem a `Conta` (o cartão Tempo) */ n?: number; rotulo: string; palavras: [string, string]; recolhida: boolean; alternar: () => void; atalho?: { teclas: string; nome: string; oque: string }; /** #343: o cartão na largura da coluna, aberto e recolhido, com a cabeça dos blocos do Hoje (`CabecaQueRecolhe`), sem virar pílula: a lateral do roteiro, onde encolher não poupa espaço */ bloco?: boolean }) {
   const id = useId();
   const palavra = n === 1 ? palavras[0] : palavras[1];
+  const conta = n === undefined ? undefined : `${n} ${palavra}`;
   if (bloco)
     return (
       <section className={`cartao artes-que-recolhem bloco-que-recolhe ${className}${antes ? ' com-antes' : ''}`} data-recolhida={recolhida || undefined} aria-label={rotulo} inert={inert || undefined}>
         {antes && <div className="antes-do-bloco">{antes}</div>}
-        <CabecaQueRecolhe id={`${id}-titulo`} corpo={`${id}-corpo`} titulo={rotulo} n={n} rotuloDaConta={`${n} ${palavra}`} extra={extra} recolhido={recolhida} alternar={alternar} atalho={atalho} />
+        <CabecaQueRecolhe id={`${id}-titulo`} corpo={`${id}-corpo`} titulo={rotulo} n={n} rotuloDaConta={conta} extra={extra} recolhido={recolhida} alternar={alternar} atalho={atalho} {...cabeca} />
         <Dobra id={`${id}-corpo`} dobrada={recolhida}>
           {children}
         </Dobra>
@@ -108,8 +123,10 @@ export function CartaoQueRecolhe({ n, palavras, extra, antes, className = '', ro
  * @param corpo o id do corpo que dobra (o `aria-controls` da seta)
  * @param seta onde fica a seta: `antes` do título (o padrão) ou `na-ponta` da linha (o cartão do grupo: o título começa
  * na mesma linha vertical dos itens)
+ * @param ajuda o "?" depois da `Conta` (a `Ajuda` da Configuração), que explica o cartão sem recolher
+ * @param estado a linha embaixo do título, à vista também recolhida ("29'' de 30'' · sobra 1''", "vão para a arte")
  */
-export function CabecaQueRecolhe({ id, corpo, titulo, icone, sub, n, rotuloDaConta, extra, seta = 'antes', recolhido, alternar, atalho }: { id: string; corpo: string; titulo: string; icone?: NomeIcone; sub?: string; n?: number; rotuloDaConta?: string; extra?: ReactNode; seta?: 'antes' | 'na-ponta'; recolhido: boolean; alternar: () => void; atalho?: { teclas: string; nome: string; oque: string } }) {
+export function CabecaQueRecolhe({ id, corpo, titulo, icone, sub, n, rotuloDaConta, extra, ajuda, estado, seta = 'antes', recolhido, alternar, atalho }: { id: string; corpo: string; titulo: string; sub?: string; n?: number; rotuloDaConta?: string; extra?: ReactNode; recolhido: boolean; alternar: () => void; atalho?: { teclas: string; nome: string; oque: string } } & OpcoesDaCabeca) {
   const acao = `${recolhido ? 'Mostrar' : 'Recolher'} ${atalho ? `${atalho.oque} (${atalho.nome})` : titulo}`;
   const botao = (
     <button
@@ -139,8 +156,15 @@ export function CabecaQueRecolhe({ id, corpo, titulo, icone, sub, n, rotuloDaCon
       )}
       {sub && <span className="hoje-bloco-sub">{sub}</span>}
       {n !== undefined && <Conta n={n} rotulo={rotuloDaConta ?? `${n}`} />}
+      {ajuda && (
+        // o "?" abre a explicação sem recolher o cartão
+        <span className="cabeca-ajuda" onClick={(e) => e.stopPropagation()}>
+          <Ajuda texto={ajuda} />
+        </span>
+      )}
       {extra && <span className="cabeca-extra">{extra}</span>}
       {seta === 'na-ponta' && botao}
+      {estado && <span className="cabeca-estado">{estado}</span>}
     </header>
   );
 }

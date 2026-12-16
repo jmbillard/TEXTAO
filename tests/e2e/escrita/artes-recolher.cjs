@@ -4,13 +4,13 @@
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com os Cadastros sobre um Teable
 // falso (a Marina é redatora pelo e-mail). Nomes, servidores e textos fictícios.
 //
-// A lista das artes (a folha de escrita): o cabeçalho "N artes" recolhe e abre; recolhida, sobra a pílula com o número e
-// a folha ganha a largura. O Ctrl+Alt+A também. Ao recarregar, continua como a pessoa deixou (as preferências). O modo
-// Folha esconde a lista. A revisão (um roteiro da Marina na fila) usa a mesma peça e a mesma escolha: chega recolhida e
-// abre do mesmo jeito. No celular, a lista desce para baixo da folha e recolhe também. No escuro e com o movimento
-// reduzido, sem "unha" e sem ✓ verde.
+// A lista das artes (a folha de escrita): a cabeça do cartão recolhe e abre; recolhida, o cartão fica na largura da
+// lateral, que não muda (#460, a lateral parada), com a cabeça e o número. O Ctrl+Alt+A também. Ao recarregar, continua
+// como a pessoa deixou (as preferências). O modo Folha esconde a lista. A revisão (um roteiro da Marina na fila) usa a
+// mesma peça e a mesma escolha: chega recolhida e abre do mesmo jeito. No celular, a lista desce para baixo da folha e
+// recolhe também, sem virar pílula. No escuro e com o movimento reduzido, sem "unha" e sem ✓ verde.
 //
-// Quem só lê: o rodapé e o "?" sem os atalhos de escrever (/, Tab, Ctrl+U), com o Ctrl+Alt+M e o "?".
+// Quem só lê: o "?" sem os atalhos de escrever (/, Tab, Ctrl+U), com o Ctrl+Alt+M.
 //
 // O "/comentario": abre a escolha "Recado para… edição / produção / arte" ou "Comentário sobre o texto". O recado vira o
 // trecho do tipo (edição, produção ou o recado para a arte); o comentário abre o fio (#192) no trecho.
@@ -70,11 +70,12 @@ const devagar = { delay: 10 };
 /** Como a lista está: recolhida (o atributo), a largura dela, a altura do corpo e a largura da folha. */
 const comoEsta = (p, folha = '.folha-escrita') =>
   p.evaluate((folha) => {
-    const l = [...document.querySelectorAll('.artes-que-recolhem')].find((e) => e.getBoundingClientRect().width > 0);
+    // as Artes, não os outros cartões que recolhem (o Tempo e o Para revisar, #460)
+    const l = [...document.querySelectorAll('.artes-que-recolhem:not(.cartao-do-tempo, .para-revisar)')].find((e) => e.getBoundingClientRect().width > 0);
     if (!l) return null;
     return {
       recolhida: l.hasAttribute('data-recolhida'),
-      // a da folha de escrita (o cabeçalho que vira pílula) ou a da revisão (#343: a cabeça dos blocos do Hoje)
+      // a cabeça dos blocos do Hoje (#343 na revisão, #460 na folha de escrita)
       expandida: l.querySelector('.cab-que-recolhe, .prod-grupo-chev').getAttribute('aria-expanded'),
       largura: Math.round(l.getBoundingClientRect().width),
       corpo: Math.round(l.querySelector('.artes-dobra').getBoundingClientRect().height),
@@ -109,12 +110,12 @@ async function recolherNaFolha(navegador, s) {
   const aberta = await comoEsta(p);
   assert.equal(aberta.recolhida, false, 'sem escolha, a lista fica aberta');
   assert.equal(aberta.expandida, 'true');
-  assert.equal(aberta.numero, '2 artes');
+  assert.equal(aberta.numero, '2');
   await semUnha(p, 'a lista aberta', '.artes-que-recolhem, .artes-que-recolhem *, .menu *, .popover *');
   await capturar(p, '01-folha-lista-aberta');
 
-  // o clique no cabeçalho recolhe: sobra a pílula, e a folha ganha a largura
-  await p.click('.artes-da-escrita .cab-que-recolhe');
+  // o clique na cabeça recolhe: o cartão fica na largura da lateral, e a folha não muda (#460, a lateral parada)
+  await p.click('.artes-da-escrita .hoje-bloco-cabeca');
   await p.waitForTimeout(150);
   await capturar(p, '02-recolhendo', 0);
   await assentar(p);
@@ -122,13 +123,13 @@ async function recolherNaFolha(navegador, s) {
   assert.equal(recolhida.recolhida, true, 'recolheu');
   assert.equal(recolhida.expandida, 'false');
   assert.equal(recolhida.corpo, 0, 'o corpo dobrou');
-  assert.ok(recolhida.largura < 140, `a pílula é estreita (${recolhida.largura}px)`);
-  assert.equal(recolhida.raio, '999px', 'é uma pílula');
-  assert.equal(recolhida.numero, '2 artes', 'com o número das artes');
-  assert.ok(recolhida.folha > aberta.folha + 100, `a folha ganhou o espaço (${aberta.folha} → ${recolhida.folha})`);
+  assert.equal(recolhida.largura, aberta.largura, 'na largura da lateral, sem virar pílula');
+  assert.notEqual(recolhida.raio, '999px', 'não vira pílula');
+  assert.equal(recolhida.numero, '2', 'com o número das artes');
+  assert.equal(recolhida.folha, aberta.folha, `a folha não muda (${aberta.folha} → ${recolhida.folha})`);
   assert.equal(await p.locator('.artes-da-escrita .artes-dobra[inert]').count(), 1, 'o corpo recolhido sai do Tab e do leitor de tela');
-  await semUnha(p, 'a pílula', '.artes-que-recolhem, .artes-que-recolhem *, .menu *, .popover *');
-  await coerente(p, 'a pílula');
+  await semUnha(p, 'a lista recolhida', '.artes-que-recolhem, .artes-que-recolhem *, .menu *, .popover *');
+  await coerente(p, 'a lista recolhida');
   await capturar(p, '03-folha-lista-recolhida');
   // a escolha ficou guardada no servidor, para a pessoa
   await p.waitForFunction(() => true);
@@ -174,12 +175,12 @@ async function recolherNaFolha(navegador, s) {
   // o "/comentario" pergunta qual dos dois
   await perguntaQualDosDois(p);
 
-  // abre de novo pelo clique na pílula, para o vídeo terminar com a lista à vista
-  await p.click('.artes-da-escrita .cab-que-recolhe');
+  // abre de novo pelo clique na cabeça, para o vídeo terminar com a lista à vista
+  await p.click('.artes-da-escrita .hoje-bloco-cabeca');
   await assentar(p);
   assert.equal((await comoEsta(p)).recolhida, false);
   for (let i = 0; i < 20 && (await preferencia(s.api, MARINA)) !== false; i++) await p.waitForTimeout(100);
-  await p.click('.artes-da-escrita .cab-que-recolhe');
+  await p.click('.artes-da-escrita .hoje-bloco-cabeca');
   await assentar(p);
   for (let i = 0; i < 20 && (await preferencia(s.api, MARINA)) !== true; i++) await p.waitForTimeout(100);
   assert.deepEqual(erros, []);
@@ -296,7 +297,7 @@ async function recolherNaRevisao(navegador, s) {
   const recolhida = await comoEsta(p, '.folha');
   assert.equal(recolhida.recolhida, true, 'a revisão chega com a mesma escolha da folha (recolhida)');
   // #343: na lateral, encolher não poupa espaço: recolhida, ela fica na largura da coluna, com a cabeça dos blocos do
-  // Hoje (a `Conta` com o número), e não vira a pílula da folha de escrita
+  // Hoje (a `Conta` com o número), sem virar pílula
   assert.equal(recolhida.numero, '3');
   assert.equal(recolhida.corpo, 0);
   assert.notEqual(recolhida.raio, '999px', 'não vira pílula');
@@ -322,19 +323,31 @@ async function recolherNaRevisao(navegador, s) {
   await p.click('.botao-atalhos');
   assert.match(await p.locator('.atalhos-cartao').innerText(), /Ctrl\+Alt\+A\s+Recolhe ou mostra a lista das artes/);
   await p.keyboard.press('Escape');
+
+  // #460: o "Para revisar" é um cartão próprio, antes das Artes, com a mesma cabeça (o estado e a seta na ponta)
+  const semEditor = 'rev-para-revisar';
+  const r2 = await fetch(`${s.api}/roteiros/${semEditor}`, { method: 'PUT', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': MARINA }, body: JSON.stringify({ roteiro: { id: semEditor, meta: { ...meta, editor: '' }, doc, revisao: 1, criadoEm: agora, atualizadoEm: agora }, nArtes: 3 }) });
+  assert.ok(r2.ok, `semear a revisão sem editor: ${r2.status}`);
+  await p.goto(`${s.url}#/r/${semEditor}`);
+  await p.waitForSelector('.lado .para-revisar li');
+  const ordem = await p.locator('.lado > .bloco-que-recolhe').evaluateAll((es) => es.map((e) => e.getAttribute('aria-label')));
+  assert.ok(ordem.indexOf('Para revisar') >= 0 && ordem.indexOf('Para revisar') < ordem.indexOf('Artes'), `o Para revisar antes das Artes (${ordem.join(', ')})`);
+  assert.match(await p.locator('.lado .para-revisar .cabeca-estado').innerText(), /antes de mandar para a arte/);
+  await p.click('.lado .para-revisar > .hoje-bloco-cabeca');
+  await p.waitForSelector('.lado .para-revisar[data-recolhida]');
+  await semUnha(p, 'o Para revisar', '.lado .para-revisar, .lado .para-revisar *');
   assert.deepEqual(erros, []);
   await ctx.close();
 }
 
-/** Quem só lê (o Davi, da arte, sem papel de escrita): o rodapé e o "?" sem os atalhos de escrever, com o comentar. */
+/** Quem só lê (o Davi, da arte, sem papel de escrita): o "?" sem os atalhos de escrever, com o comentar. */
 async function soLendo(navegador, s, id) {
   const { ctx, p, erros } = await entrar(navegador, s.url, `#/roteiros/${id}`, DAVI, { viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
   await p.waitForSelector('.escrita-so-lendo');
   await p.waitForSelector('.rodape-da-escrita');
+  // #460: os atalhos moram no "?"; no rodapé, só ele
   const rodape = await p.locator('.rodape-da-escrita .atalhos-da-escrita').innerText();
-  assert.doesNotMatch(rodape, /comandos|confirma ou troca o tipo|Ctrl\+U/, 'só lendo, sem os atalhos de escrever');
-  assert.match(rodape, /Ctrl\+Alt\+M\s+comenta/, 'quem lê comenta');
-  assert.match(rodape, /\?\s+atalhos/);
+  assert.match(rodape, /^\?\s+atalhos$/);
   await capturar(p, '13-so-lendo-rodape');
   await p.click('.botao-atalhos');
   await p.waitForFunction(() => /Ler o roteiro/i.test(document.querySelector('.atalhos-cartao')?.textContent ?? ''));
@@ -358,13 +371,13 @@ async function noEscuroSemMovimento(navegador, s, id) {
   await p.waitForTimeout(300);
   assert.equal((await comoEsta(p)).recolhida, true);
   // sem movimento, a troca é direta: sem esperar a dobra
-  await p.click('.artes-da-escrita .cab-que-recolhe');
+  await p.click('.artes-da-escrita .hoje-bloco-cabeca');
   await p.waitForTimeout(60);
   assert.ok((await comoEsta(p)).corpo > 40, 'com o movimento reduzido, abre direto');
   await semUnha(p, 'no escuro', '.artes-que-recolhem, .artes-que-recolhem *, .menu *, .popover *');
   await coerente(p, 'no escuro');
   await capturar(p, '09-escuro-aberta', 200);
-  await p.click('.artes-da-escrita .cab-que-recolhe');
+  await p.click('.artes-da-escrita .hoje-bloco-cabeca');
   await p.waitForTimeout(60);
   assert.equal((await comoEsta(p)).corpo, 0, 'com o movimento reduzido, recolhe direto');
   await capturar(p, '10-escuro-recolhida', 200);
@@ -380,16 +393,16 @@ async function noCelular(navegador, s, id) {
     await p.waitForTimeout(300);
     const recolhida = await comoEsta(p);
     assert.equal(recolhida.recolhida, true, 'no celular, a mesma escolha');
-    assert.equal(recolhida.raio, '999px', 'a pílula embaixo da folha');
-    await semRolagemDeLado(p, `a pílula no celular (${sufixo})`);
+    assert.notEqual(recolhida.raio, '999px', 'o cartão embaixo da folha, sem virar pílula');
+    await semRolagemDeLado(p, `a lista recolhida no celular (${sufixo})`);
     await capturar(p, `11-celular-recolhida-${sufixo}`);
-    await p.locator('.artes-da-escrita .cab-que-recolhe').tap();
+    await p.locator('.artes-da-escrita .hoje-bloco-cabeca').tap();
     await assentar(p);
     assert.ok((await comoEsta(p)).corpo > 40, 'no celular, abre embaixo da folha');
     await semRolagemDeLado(p, `a lista no celular (${sufixo})`);
     await p.locator('.artes-da-escrita').scrollIntoViewIfNeeded();
     await capturar(p, `12-celular-aberta-${sufixo}`);
-    await p.locator('.artes-da-escrita .cab-que-recolhe').tap();
+    await p.locator('.artes-da-escrita .hoje-bloco-cabeca').tap();
     await assentar(p);
     for (let i = 0; i < 20 && (await preferencia(s.api, MARINA)) !== true; i++) await p.waitForTimeout(100);
     assert.deepEqual(erros, []);
@@ -403,12 +416,12 @@ async function principal() {
   try {
     for (const email of [LIA, MARINA, DAVI]) await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': email } });
     const id = await recolherNaFolha(navegador, s);
-    console.log('✔ a folha: recolher e abrir pelo cabeçalho e pelo Ctrl+Alt+A, a pílula, a folha mais larga, o "?", recarregar e a Folha');
+    console.log('✔ a folha: recolher e abrir pelo cabeçalho e pelo Ctrl+Alt+A, a lateral parada, o "?", recarregar e a Folha');
     console.log('✔ o "/comentario": recado para a edição, a produção e a arte, o Esc e o comentário sobre o texto (o fio)');
     await recolherNaRevisao(navegador, s);
-    console.log('✔ a revisão: a mesma pílula e a mesma escolha, abre e recolhe igual');
+    console.log('✔ a revisão: a mesma escolha, abre e recolhe igual; o Para revisar num cartão antes das Artes');
     await soLendo(navegador, s, id);
-    console.log('✔ só lendo: o rodapé e o "?" sem os atalhos de escrever, com o comentar');
+    console.log('✔ só lendo: o "?" sem os atalhos de escrever, com o comentar');
     await noEscuroSemMovimento(navegador, s, id);
     console.log('✔ no escuro, com o movimento reduzido');
     await noCelular(navegador, s, id);
