@@ -4,8 +4,10 @@
 // falso. A Marina (redatora, a autora, no claro) escreve o roteiro e volta à lista de "Roteiros". O Davi (designer, que só
 // lê, no escuro) abre o mesmo roteiro no outro navegador, seleciona "UM SÓ TÍTULO" e comenta com Ctrl+Alt+M, chamando a
 // Marina pelo @ (a lista de quem chamar). Na lista da Marina, ao vivo, a bolinha de aviso acende no caminho "Roteiros"
-// e no roteiro; ela abre o roteiro e toca no trecho: o balão abre na folha, logo abaixo dele (de 1000 px para cima a
-// Decupagem fica ao lado da folha, e os balões não têm a margem), com autor, papel e hora; na lista, a bolinha sumiu. Ela responde no balão, e a resposta chega ao Davi ao vivo. Ela reescreve o texto em volta do
+// e no roteiro; ela abre o roteiro numa janela de 1920 px: a margem dos balões fica ao lado da folha, com a Decupagem,
+// e o balão está nela, à altura do trecho, com a bolinha; o divisor conta a margem no mínimo da folha. A 1599 px a
+// margem fecha (de 1000 a 1599 px, a Decupagem ao lado e os balões sem a margem) e o toque no trecho abre o balão na
+// folha, logo abaixo dele, com autor, papel e hora; na lista, a bolinha sumiu. Ela responde no balão, e a resposta chega ao Davi ao vivo. Ela reescreve o texto em volta do
 // trecho: o grifo continua nele, também para o Davi depois de recarregar. Ela resolve: o balão some nos dois navegadores;
 // o Desfazer da caixinha o traz de volta. Na tela estreita, o balão abre por cima da folha ao tocar no trecho; no
 // celular, é uma folha de baixo. Claro e escuro, sem "unha" e sem ✓ verde.
@@ -33,6 +35,10 @@ const CAPTURAS = process.env.CAPTURAS || '';
 const VOCAB = { programas: [], redatores: [], editores: [], pauta: [] };
 const ID = 'comentarios-e2e-1';
 const LARGA = { width: 1500, height: 880 };
+/** De 1600 px para cima, a margem dos balões volta ao lado da folha, com a Decupagem (TELA_DA_MARGEM_COM_A_DECUPAGEM). */
+const CORTE_DA_MARGEM = 1600;
+/** A margem dos balões (os 280 px da coluna e o vão de 24), que o divisor soma ao mínimo da folha (440 px no Texto). */
+const MARGEM = 280 + 24;
 
 const TABELAS = { tblRed: [{ id: 'recR1', fields: { redator: 'Marina Teles', email: MARINA } }], tblKeyRed: [], tblEdi: [], tblKeyEdi: [] };
 async function entrar(navegador, url, hash, email, opcoes = {}, nomeDoVideo = '') {
@@ -84,6 +90,18 @@ async function selecionar(p, trecho) {
 }
 /** O texto grifado de cada comentário aberto. */
 const grifados = (p) => p.evaluate(() => [...document.querySelectorAll('.texto-escrita .comentario-trecho')].map((e) => e.textContent).join('|'));
+/** O divisor: a faixa (o aria) e o espaço das duas colunas (a folha e a lista, sem o vão). */
+const divisor = (p) =>
+  p.evaluate(() => {
+    const d = document.querySelector('.divisor-da-decupagem');
+    const g = document.querySelector('.escrita');
+    const cs = getComputedStyle(g);
+    const util = g.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - parseFloat(cs.columnGap);
+    return { min: Number(d.ariaValueMin), max: Number(d.ariaValueMax), agora: Number(d.ariaValueNow), util };
+  });
+/** O mínimo do divisor em %, com a folha no mínimo dela (e a margem, quando está à vista). */
+const minimoEsperado = (util, folha) => Math.round(Math.max(0.3, folha / util) * 100);
+
 /** Onde o balão está: a distância ao trecho, se está à direita do texto (na margem) e se está dentro da folha. */
 async function alturaDoBalao(p) {
   return p.evaluate(() => {
@@ -157,15 +175,48 @@ async function principal() {
     // ela abre: o balão com a bolinha; na lista e no topo, o aviso some
     await marina.p.click('.roteiros-escritos .ficha:has(.bolinha-aviso)');
     await liberada(marina.p);
+    // de 1600 px para cima, a margem dos balões ao lado da folha, com a Decupagem: o balão à altura do trecho, com a bolinha
+    await marina.p.setViewportSize({ width: 1920, height: 1080 });
+    await marina.p.waitForSelector('.pagina-escrita.com-decupagem .comentarios-da-folha.larga .balao-comentario.novo .bolinha-aviso');
+    await marina.p.waitForTimeout(400);
+    const naMargem = await alturaDoBalao(marina.p);
+    assert.ok(naMargem.diferenca < 4 && naMargem.aDireita && naMargem.naFolha, `a 1920 px, o balão na margem, à altura do trecho: ${JSON.stringify(naMargem)}`);
+    assert.ok(await marina.p.locator('.decupagem-ao-lado').isVisible(), 'a Decupagem continua ao lado');
+    const largo = await divisor(marina.p);
+    assert.equal(largo.min, minimoEsperado(largo.util, 440 + MARGEM), `o divisor conta a margem no mínimo da folha: ${JSON.stringify(largo)}`);
+    await semUnha(marina.p, 'a margem dos balões', '.folha-escrita *, .escrita-barra *');
+    await semRolagemDeLado(marina.p, 'a margem dos balões');
+    await capturar(marina.p, '04-margem-1920-claro');
+    // a posição guardada vale nos dois modos: o Home leva ao mínimo com a margem; logo abaixo do corte, ela fica onde está
+    await marina.p.locator('.divisor-da-decupagem').focus();
+    await marina.p.keyboard.press('Home');
+    const guardada = (await divisor(marina.p)).agora;
+    assert.equal(guardada, largo.min);
+    // no corte, a margem; logo abaixo, a margem fecha (os balões esmaecem) e o balão só abre pelo toque
+    await marina.p.setViewportSize({ width: CORTE_DA_MARGEM, height: 900 });
+    await marina.p.waitForSelector('.comentarios-da-folha.larga .balao-comentario.novo');
+    await marina.p.waitForTimeout(400);
+    const noCorte = await divisor(marina.p);
+    assert.equal(noCorte.min, minimoEsperado(noCorte.util, 440 + MARGEM), `no corte, a margem conta: ${JSON.stringify(noCorte)}`);
+    assert.ok((await marina.p.locator('.folha-escrita').boundingBox()).width >= 440 + MARGEM - 3, 'no corte, a folha no mínimo dela com a margem');
+    await marina.p.setViewportSize({ width: CORTE_DA_MARGEM - 1, height: 900 });
+    await marina.p.waitForSelector('.comentarios-da-folha.estreita');
+    await marina.p.waitForSelector('.balao-comentario', { state: 'detached' });
+    await marina.p.waitForTimeout(400);
+    assert.equal(await marina.p.locator('.folha-escrita-corpo').evaluate((e) => getComputedStyle(e).paddingRight), '0px', 'abaixo do corte, sem a margem');
+    const estreito = await divisor(marina.p);
+    assert.equal(estreito.min, minimoEsperado(estreito.util, 440), `sem a margem, o mínimo da folha volta a 440: ${JSON.stringify(estreito)}`);
+    assert.equal(estreito.agora, Math.max(guardada, estreito.min), 'a posição guardada continua valendo');
+    await marina.p.evaluate(() => localStorage.removeItem('promeiro.decupagem.divisor'));
     // a 1500 px, a Decupagem fica ao lado da folha e os balões não têm a margem: o toque no trecho abre o balão por cima
-    // (a bolinha do balão novo mora na margem; aqui, o aviso fica na lista e no topo)
+    await marina.p.setViewportSize(LARGA);
     await marina.p.locator('.texto-escrita .comentario-trecho').first().click();
     await marina.p.waitForSelector('.balao-comentario.ativo');
     assert.match(await marina.p.locator('.balao-comentario').innerText(), /Davi Rocha[\s\S]*Dá para tirar/);
     await capturar(marina.p, '04-balao-novo-claro');
     for (let i = 0; i < 40 && Object.keys(await (await como(MARINA)('/avisos')).json().then((r) => r.roteiros)).length; i++) await marina.p.waitForTimeout(100);
     assert.deepEqual((await (await como(MARINA)('/avisos')).json()).roteiros, {}, 'ao ver, o aviso some');
-    console.log('ok: a bolinha acende ao vivo em "Roteiros" e no roteiro, e some quando a pessoa vê');
+    console.log('ok: a bolinha acende ao vivo em "Roteiros" e no roteiro, e some quando a pessoa vê; a 1920 px, a margem dos balões ao lado da folha, e abaixo de 1600 px, o balão por cima');
 
     // a Marina responde no balão; chega ao Davi ao vivo
     await marina.p.click('.balao-comentario');

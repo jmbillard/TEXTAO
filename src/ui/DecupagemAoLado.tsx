@@ -128,6 +128,9 @@ export const MINIMO_DA_LISTA = 300;
 /** A folha nunca fica mais estreita que isto: no Texto, 440 px; nas Colunas (Vídeo | Áudio), 640 px, para a coluna do
     áudio ficar legível. Sem espaço para as duas, a folha encolhe (a lista fica nos 300 px dela). */
 export const MINIMO_DA_FOLHA = { texto: 440, colunas: 640 } as const;
+/** A margem dos balões de comentário na folha de escrita (os 280 px da coluna e o vão de 24 px, como no
+    decupagemAoLado.css): quando está à vista, entra no mínimo da folha. */
+export const MARGEM_DOS_BALOES = 280 + 24;
 
 const ler = (chave: string) => {
   try {

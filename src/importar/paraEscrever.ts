@@ -4,6 +4,7 @@
 import { empurrar, type BlocoBruto, type DocBruto, type Par, type Run } from './bruto';
 import { interpretar, montarDoc, type Importacao } from './interpretar';
 import { lerArquivo } from './index';
+import { htmlDaPlanilha, textoDaPlanilha } from './planilhaColada';
 import { converterLayout } from '../editor/extensoes';
 import { metaDeFora } from '../modelo/escrito';
 import { claquetePadrao } from '../modelo/vocabularios';
@@ -194,7 +195,7 @@ export const brutoDoTexto = (texto: string, arquivo = ''): DocBruto => ({
 
 /** O começo da folha a partir do que foi colado: o HTML do Word, quando há; senão, o texto puro. */
 export function comecoDoColado(html: string, texto: string): ComecoDeFora {
-  const bruto = html && /<\w/.test(html) ? brutoDoHtml(html) : brutoDoTexto(texto);
+  const bruto = html && /<\w/.test(html) ? brutoDoHtml(htmlDaPlanilha(html)) : brutoDoTexto(textoDaPlanilha(texto));
   // sem arquivo, o título é só o que a leitura achou (a atração, a data), nunca um nome de arquivo
   return comecoDaImportacao(interpretar(bruto));
 }
