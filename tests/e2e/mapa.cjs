@@ -43,7 +43,7 @@ const TELAS = {
     ),
     baterias: [
       'abrir-o-card', 'card-texto', 'volta-da-revisao', 'cabeca-elastico', 'card-tela-cheia', 'conversa', 'dica', 'designer-do-card', 'designer-da-arte', 'seletor-do-card',
-      'arte-do-trello', 'apagar-do-card', 'fora-do-texto', 'sem-rolagem-lateral', 'botoes-de-icone', 'temas', 'ficha', 'lista-reescreve',
+      'arte-do-trello', 'apagar-do-card', 'fora-do-texto', 'sem-rolagem-lateral', 'botoes-de-icone', 'temas', 'ficha', 'lista-reescreve', 'dividir-arte',
     ],
   },
   revisao: {
@@ -55,6 +55,7 @@ const TELAS = {
     baterias: [
       'tour', 'ao-vivo', 'editor', 'claquete-sem-sobrepor', 'cadeado', 'faixa-de-leitura', 'proximo', 'visor', 'minimapa', 'troca-do-original', 'revisao-no-topo', 'historico',
       'lista-reescreve', 'revisao-do-bbb', 'linha-do-tempo-da-escrita', 'sugestoes-risco', 'volta-da-revisao', 'fora-do-texto', 'designer-do-card', 'roteiro-pela-pauta',
+      'dividir-arte',
     ],
   },
   escrita: {

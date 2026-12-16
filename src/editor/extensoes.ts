@@ -13,6 +13,7 @@ import type { Node as PMNode } from '@tiptap/pm/model';
 import { partirNasVersoes, RE_LINK, sugerirSubtipo } from '../importar/interpretar';
 import { analisarSonoras, ehLocucao, lerContexto, lerTimecodeSolto, RE_LINHA_LOC, type ContextoSonora } from '../modelo/sonora';
 import { nomeEtiqueta, novoId, type Layout, type NoJSON, type SubtipoArte, type TipoEtiqueta } from '../modelo/tipos';
+import { partesDaArte, pontasQueSobram } from '../modelo/marcaDaArte';
 
 /* ---------- marcas ---------- */
 
@@ -444,26 +445,20 @@ export function atualizarMarca(editor: Editor, marca: Pick<MarcaNoDoc, 'nome' | 
   editor.view.dispatch(tr);
 }
 
-/** Onde uma arte se divide: barras, vírgulas, ponto e vírgula, dois-pontos, travessões, reticências e fim de frase. */
-const RE_DIVISAO = /\s*(?:[/|;,•·]+|:\s|\s[-–—]\s|\.{2,}|…|[.!?](?=\s))\s*/g;
-
-/** Os pedaços de uma arte (início e fim no texto), sem os separadores e sem espaços nas pontas. */
-export function partesDaArte(texto: string): { ini: number; fim: number; texto: string }[] {
-  const out: { ini: number; fim: number; texto: string }[] = [];
-  let ini = 0;
-  const fechar = (fim: number) => {
-    const bruto = texto.slice(ini, fim);
-    const a = bruto.length - bruto.trimStart().length;
-    const miolo = bruto.trim();
-    if (miolo) out.push({ ini: ini + a, fim: ini + a + miolo.length, texto: miolo });
-  };
-  for (const m of texto.matchAll(RE_DIVISAO)) {
-    if (!m[0].trim()) continue;
-    fechar(m.index!);
-    ini = m.index! + m[0].length;
+/** Tira das marcas a pontuação (e o espaço) que sobra nas pontas (#343, o "tirar a pontuação" do aviso): a marca
+    encolhe até o miolo e o texto fica. @returns se alguma marca mudou */
+export function tirarAPontaQueSobra(editor: Editor, ids: readonly string[]): boolean {
+  const tipo = editor.schema.marks.arte;
+  const tr = editor.state.tr;
+  for (const m of listarMarcas(editor.state.doc, 'arte').filter((x) => ids.includes(x.id))) {
+    const { inicio, fim } = pontasQueSobram(m.texto);
+    if (inicio + fim >= m.texto.length) continue;
+    if (inicio) tr.removeMark(m.from, m.from + inicio, tipo);
+    if (fim) tr.removeMark(m.to - fim, m.to, tipo);
   }
-  fechar(texto.length);
-  return out;
+  if (!tr.steps.length) return false;
+  editor.view.dispatch(tr);
+  return true;
 }
 
 /** Divide a arte em várias, pelos pedaços: cada uma com os mesmos tipos e observação. @returns quantas ficaram */

@@ -8,7 +8,8 @@
 
    A mesma regra de casar a arte velha com a nova (`casarArtes`) serve para o texto do roteiro mudado depois do envio. */
 import { chaveDeArte } from './diferencas.ts';
-import { pontuacaoSobrando, semAPontaQueSobra } from './marcaDaArte.ts';
+import { semOTipo } from './arteNoTexto.ts';
+import { partesDaArte, pontuacaoSobrando, semAPontaQueSobra } from './marcaDaArte.ts';
 
 /** Um item do checklist do card, como o Trello diz agora. */
 export interface ItemDoChecklist {
@@ -270,13 +271,43 @@ export interface VinculoDaArte {
 }
 
 /**
+ * As artes do texto divididas desde a última leitura (o "Dividir em N" da marca): a arte de antes que não está mais no
+ * texto e cujos pedaços (`partesDaArte`, com o tipo dela, "SABADO (RDP)") estão todos no texto de agora.
+ * @returns para cada uma, o índice dela no `visto` e os índices dos pedaços novos no `agora` (o pedaço que já era uma
+ *   arte do texto continua sendo aquela arte)
+ */
+export function divisoesDoTexto(visto: readonly string[], agora: readonly string[]): { de: number; em: number[] }[] {
+  const k = chaveDeArte;
+  const antes = new Set(visto.map(k));
+  const tomados = new Set<number>();
+  const out: { de: number; em: number[] }[] = [];
+  visto.forEach((v, de) => {
+    if (agora.some((a) => k(a) === k(v))) return;
+    const nome = semOTipo(v);
+    const tipo = v.trim().slice(nome.length);
+    const pedacos = partesDaArte(nome).map((p) => `${p.texto}${tipo}`);
+    if (pedacos.length < 2) return;
+    const onde = pedacos.map((p) => agora.findIndex((a, j) => !tomados.has(j) && k(a) === k(p)));
+    if (onde.some((j) => j < 0)) return;
+    const em = onde.filter((j) => !antes.has(k(agora[j])));
+    if (!em.length) return;
+    em.forEach((j) => tomados.add(j));
+    out.push({ de, em });
+  });
+  return out;
+}
+
+/**
  * A descida do roteiro para a cópia das artes do card (#487, ADR 0014): o texto do roteiro mudado depois do envio (a
  * revisão, a V2 ou a letra nova). Cada arte do texto da última leitura (`visto`) é casada com a de agora (`casarArtes`) e
  * achada no card pelo vínculo (`origens`: o nome de origem de cada item do card). Cada uma desce pela regra dela:
  * - a **intocada** (o nome no card ainda é o de origem) atualiza sozinha (`renomear`);
  * - a **mexida** no card fica com o nome do card, e o roteiro só avisa (`mantidas`); o card vence sempre;
  * - a **nova** entra sozinha (`incluir`), a menos que o card já tenha uma igual;
- * - a que **saiu** do roteiro fica no card se já está feita (`sairam`) e some se não está (`apagar`).
+ * - a que **saiu** do roteiro fica no card se já está feita (`sairam`) e some se não está (`apagar`);
+ * - a **dividida** (`divisoesDoTexto`) sai como a que saiu do roteiro, mesmo mexida no card, e os pedaços ficam no lugar
+ *   dela; na junção (o desfazer do dividir), o contrário: os pedaços saem e a arte inteira volta no lugar deles (`ordem`:
+ *   a ordem das artes do card depois da descida, só quando houve uma das duas).
  * A arte do card sem vínculo (a de fora do texto, incluída à mão, e a alteração) nunca muda por aqui. `vinculos` diz o
  * nome de origem de cada arte do card depois da descida (a que saiu perde o vínculo).
  *
@@ -313,6 +344,7 @@ export function mudancasDoTexto({
   apagar: string[];
   duvidas: ArteEmDuvida[];
   vinculos: VinculoDaArte[];
+  ordem?: string[];
 } {
   const k = chaveDeArte;
   // a arte do card de cada arte do texto de antes: pelo vínculo; sem ele, pelo casar do texto (com a dúvida)
@@ -341,7 +373,21 @@ export function mudancasDoTexto({
   const nomes = [...artes];
   const tem = (nome: string) => nomes.some((a) => k(a) === k(nome));
   const marcadas = new Set(feitas.map(k));
-  const { pares, sairam: foram, entraram } = casarArtes(visto, agora);
+  // a dividida e os pedaços dela ficam de fora do casar: a de antes sai, e os pedaços entram. A junção (o desfazer do
+  // dividir: os pedaços de antes voltam a ser uma arte só) é o contrário: os pedaços saem, e a arte inteira entra
+  const divisoes = divisoesDoTexto(visto, agora);
+  const juncoes = divisoesDoTexto(agora, visto);
+  const trocadas = new Set([...divisoes.map((d) => d.de), ...juncoes.flatMap((d) => d.em)]);
+  const entram = new Set([...divisoes.flatMap((d) => d.em), ...juncoes.map((d) => d.de)]);
+  const iv = visto.map((_, i) => i).filter((i) => !trocadas.has(i));
+  const ia = agora.map((_, j) => j).filter((j) => !entram.has(j));
+  const casadas = casarArtes(
+    iv.map((i) => visto[i]),
+    ia.map((j) => agora[j]),
+  );
+  const pares = casadas.pares.map(([i, j]): [number, number] => [iv[i], ia[j]]);
+  const foram = [...casadas.sairam.map((i) => iv[i]), ...trocadas];
+  const entraram = [...casadas.entraram.map((j) => ia[j]), ...entram].sort((a, b) => a - b);
   const renomear: { antes: string; depois: string }[] = [];
   const mantidas: ArteMantida[] = [];
   const duvidas: ArteEmDuvida[] = [];
@@ -395,10 +441,27 @@ export function mudancasDoTexto({
     if (noCard === null || ficam.has(noCard)) continue;
     (marcadas.has(k(noCard)) ? sairam : apagar).push(noCard);
   }
-  // na ordem do card, depois as novas
-  const ordem = [...nomes];
+  // na ordem do card, depois as novas; os pedaços de uma dividida no lugar dela, e a arte juntada no lugar dos pedaços
+  const noCard = (nome: string) => nomes.find((x) => k(x) === k(nome)) ?? null;
+  const trocas = [
+    ...divisoes.map((d) => ({ de: [doCard[d.de]], para: d.em.map((j) => noCard(agora[j])) })),
+    ...juncoes.map((d) => ({ de: d.em.map((i) => doCard[i]), para: [noCard(agora[d.de])] })),
+  ].map((t) => ({ de: t.de.filter((x): x is string => x !== null), para: t.para.filter((x): x is string => x !== null) }));
+  const ordem = trocas.length ? ordemComAsTrocas(nomes, apagar, trocas) : [...nomes];
   const vinculos = [...vinculo].sort(([a], [b]) => ordem.indexOf(a) - ordem.indexOf(b)).map(([card, origem]) => ({ card, origem }));
-  return { renomear, incluir, mantidas, sairam, apagar, duvidas, vinculos };
+  return { renomear, incluir, mantidas, sairam, apagar, duvidas, vinculos, ...(trocas.length ? { ordem } : {}) };
+}
+
+/** As artes do card na ordem depois da descida: sem as apagadas, e as que entram de cada troca (os pedaços da dividida,
+    a arte juntada) no lugar da primeira que sai (depois dela, quando ela fica, já feita). */
+function ordemComAsTrocas(nomes: readonly string[], apagar: readonly string[], trocas: { de: string[]; para: string[] }[]): string[] {
+  const noLugar = new Map(trocas.filter((t) => t.de.length).map((t) => [nomes.find((x) => t.de.includes(x))!, t] as const));
+  const movidos = new Set(trocas.filter((t) => t.de.length).flatMap((t) => [...t.de, ...t.para]));
+  return nomes.flatMap((x) => {
+    const t = noLugar.get(x);
+    if (t) return [...nomes.filter((y) => t.de.includes(y) && !apagar.includes(y)), ...t.para];
+    return movidos.has(x) || apagar.includes(x) ? [] : [x];
+  });
 }
 
 /** O nome sem a pontuação que sobra nas pontas, sem acento e sem caixa: o que o acerto do texto pode mudar (#367). */
