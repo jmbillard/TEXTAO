@@ -357,6 +357,47 @@ function MenuNoClique() {
     </>
   );
 }
+/** #460: o menu da folha e o do "/", a mesma peça com o ladrilho: os grupos, o atalho na ponta e o tipo do trecho
+    (o marcado em palpite, com a linha que diz o que ele faz); no do "/", a busca no topo e a dica no pé. */
+function MenusDaFolha() {
+  const [ativo, setAtivo] = useState(0);
+  const tipos = [
+    { nome: 'Locução', icone: 'fala', tipo: 'locucao', explica: 'caixa alta, conta no tempo' },
+    { nome: 'Sonora', icone: 'aspas', tipo: 'sonora', explica: '“Nome, de onde: a fala”' },
+    { nome: 'Edição', icone: 'edicao', tipo: 'edicao', explica: 'imagem, corte, material' },
+  ] as const;
+  return (
+    <div className="vitrine-menus-da-folha">
+      <MenuDeContexto
+        x={0}
+        y={0}
+        noLugar
+        ladrilho
+        rotulo="Texto"
+        classe="menu-da-folha"
+        itens={[
+          { nome: 'Copiar', icone: 'copiar', atalho: 'Ctrl+C', fazer: nada },
+          { nome: 'Arte', icone: 'arte', tipo: 'arte', atalho: 'Ctrl+U', separar: true, grupo: 'Marcar o selecionado', fazer: nada },
+          { nome: 'Timecode', icone: 'relogio', tipo: 'edicao', fazer: nada },
+          ...tipos.map((t, i) => ({ ...t, separar: i === 0, grupo: i === 0 ? 'Tipo do trecho' : undefined, marcado: i === 1, palpite: i === 1, fazer: nada })),
+          { nome: 'Selecionar tudo', icone: 'selecionarTudo', atalho: 'Ctrl+A', separar: true, fazer: nada },
+        ]}
+      />
+      <MenuDeContexto
+        x={0}
+        y={440}
+        ladrilho
+        rotulo="Comandos"
+        classe="menu-da-barra"
+        ativo={ativo}
+        apontar={setAtivo}
+        topo={<div className="menu-busca"><Icone nome="lupa" tam={15} traco={1.9} /><b>/</b><small>digite para filtrar</small></div>}
+        pe={<div className="menu-pe"><span>{tipos[ativo]?.explica ?? ''}</span><kbd>↑↓ · Enter · Esc</kbd></div>}
+        itens={tipos.map((t, i) => ({ nome: t.nome, icone: t.icone, tipo: t.tipo, atalho: `/${t.tipo}`, grupo: i === 0 ? 'Tipo do trecho' : undefined, fazer: nada }))}
+      />
+    </div>
+  );
+}
 function VagasQueAbrem() {
   const [itens, setItens] = useState(['Show da Noite', 'Festa na Praça']);
   return (
@@ -909,6 +950,7 @@ export const VITRINE: Record<string, NaVitrine> = {
     grupo: 'baloes',
     variacoes: [
       v('o menu (clique)', MenuNoClique),
+      v('a folha e o "/" (#460)', MenusDaFolha),
     ],
   },
   BalaoDeEscolha: { grupo: 'baloes', dentro: 'EscolhaNoBalao', nota: 'O balão com as opções é o que a EscolhaNoBalao abre.' },

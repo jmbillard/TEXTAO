@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type MutableRefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type MouseEvent as EventoDoMouse, type MutableRefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/core';
-import { abrirBarraNoCursor, aceitarPalpiteDeArte, aplicarComando, palpiteDeArteEm, recusarPalpiteDeArte, arteNoSelecionadoOuNoTrecho, barraNoCursor, darTipoNoCursor, definirTipo, tipoDoNo, trechoNoCursor, type PonteDaEscrita } from '../editor/escrita';
+import { TextSelection } from '@tiptap/pm/state';
+import { abrirBarraNoCursor, aceitarPalpiteDeArte, aplicarComando, palpiteDeArteEm, programaDaEscrita, recusarPalpiteDeArte, arteNoSelecionadoOuNoTrecho, barraNoCursor, darTipoNaSelecao, darTipoNoCursor, definirTipo, tipoDoNo, trechoNoCursor, trechosDaSelecao, type PonteDaEscrita } from '../editor/escrita';
 import { listarMarcas, marcaEm, type MarcaNoDoc } from '../editor/extensoes';
 import { chaveDeArte } from '../modelo/diferencas';
-import { CICLO_DOS_TIPOS, COMANDO_DO_COMENTARIO, comandosQueBatem, ESCOLHAS_DO_COMENTARIO, type EscolhaDoComentario, contagemDoTexto, duracaoLegivel, artesDoTexto, nomeDoArquivo, SOBRE_O_TIPO, type ComandoDaBarra, type FichaNoTexto, type TipoDoTrecho } from '../modelo/trecho';
+import { CICLO_DOS_TIPOS, COMANDO_DO_COMENTARIO, COMANDOS_DA_BARRA, comandosQueBatem, ESCOLHAS_DO_COMENTARIO, type EscolhaDoComentario, contagemDoTexto, duracaoLegivel, artesDoTexto, nomeDoArquivo, SOBRE_O_TIPO, type ComandoDaBarra, type FichaNoTexto, type TipoDoTrecho } from '../modelo/trecho';
 import { nomesDosTipos, normalizarSubtipo, type NoJSON } from '../modelo/tipos';
 import { Atalhos } from './Atalhos';
 import { ArtesQueRecolhem } from './ArtesQueRecolhem';
 import { Icone, Selo, type NomeIcone } from './icones';
+import { MenuDeContexto, type ItemDoMenu } from './MenuDeContexto';
 import { PopoverMarca } from './TelaEditor';
 import { ATALHO_DE_COMENTAR, atalho, copiarTexto, semMovimento } from './util';
 import { Vagas } from './vagas';
@@ -33,7 +35,8 @@ export const ICONE_DO_TIPO: Record<TipoDoTrecho, NomeIcone> = {
   comentario: 'comentario',
   texto: 'texto',
 };
-const iconeDoComando = (c: ComandoDaBarra): NomeIcone => (c.tipo ? ICONE_DO_TIPO[c.tipo] : c.id === 'timecode' ? 'relogio' : 'arquivo');
+const ICONE_DA_FICHA: Record<string, NomeIcone> = { timecode: 'relogio', comentario: 'comentario' };
+const iconeDoComando = (c: ComandoDaBarra): NomeIcone => (c.tipo ? ICONE_DO_TIPO[c.tipo] : (ICONE_DA_FICHA[c.id] ?? 'arquivo'));
 
 /** Redesenha a cada mudança do editor (o texto, a seleção). */
 function useVersaoDoEditor(editor: Editor | null) {
@@ -256,35 +259,138 @@ function Marcado({ texto, q }: { texto: string; q: string }) {
   );
 }
 
-/** A altura que o menu do "/" pode tomar, para ver se cabe embaixo do cursor (no celular, #198). */
-const ALTURA_DO_MENU = 260;
+/** A altura que o menu do "/" pode tomar, para ver se cabe embaixo do cursor. */
+const ALTURA_DO_MENU = 320;
 
-function MenuDaBarra({ q, lista, ativo, x, y, acima, escolher, apontar }: { q: string; lista: ComandoDaBarra[]; ativo: number; x: number; y: number; acima?: boolean; escolher: (c: ComandoDaBarra) => void; apontar: (i: number) => void }) {
-  const caixa = useRef<HTMLDivElement>(null);
-  // a opção ativa fica à vista quando as setas descem além da borda
-  useEffect(() => {
-    caixa.current?.querySelector('.menu-item.ativo')?.scrollIntoView({ block: 'nearest' });
-  }, [ativo]);
+/** Os grupos do menu do "/": os tipos, as fichas e o recado e, no fim, sem título, o texto sem tipo. */
+const grupoDoComando = (c: ComandoDaBarra) => (c.id === 'texto' ? 'fim' : c.tipo ? 'tipo' : 'texto');
+const TITULO_DO_GRUPO: Record<string, string | undefined> = { tipo: 'Tipo do trecho', texto: 'No texto' };
+
+/** O menu do "/" (#460): a mesma peça do menu de contexto, como lista. A busca à vista no topo, os grupos com título
+    (sem título quando filtra), uma linha por comando com o "/id" na ponta e, no pé, a dica do ativo e as teclas. */
+function MenuDaBarra({ q, lista, ativo, x, y, acima, alturaMaxima, escolher, apontar }: { q: string; lista: ComandoDaBarra[]; ativo: number; x: number; y: number; acima?: boolean; alturaMaxima?: number; escolher: (c: ComandoDaBarra) => void; apontar: (i: number) => void }) {
+  let anterior: string | null = null;
+  const itens: ItemDoMenu[] = lista.map((c) => {
+    const grupo = grupoDoComando(c);
+    const abre = !q && grupo !== anterior;
+    const separar = abre && anterior !== null;
+    anterior = grupo;
+    return {
+      nome: c.nome,
+      texto: <Marcado texto={c.nome} q={q} />,
+      icone: iconeDoComando(c),
+      tipo: c.tipo ?? 'ficha',
+      dica: c.dica,
+      atalho: c.id === COMANDO_DO_COMENTARIO.id ? <Icone nome="direita" tam={14} traco={1.9} /> : `/${c.id}`,
+      separar,
+      grupo: abre ? TITULO_DO_GRUPO[grupo] : undefined,
+      dados: { 'data-comando': c.id },
+      fazer: () => escolher(c),
+    };
+  });
+  const atual = lista[ativo];
   return (
-    <div ref={caixa} className={`menu menu-da-barra${acima ? ' acima' : ''}`} role="listbox" aria-label="Comandos" style={{ left: x, top: y }} onMouseDown={(e) => e.preventDefault()}>
-      <div className="menu-cab-escrita">
-        <span>Comandos</span>
-        <code>/{q}</code>
-      </div>
-      {lista.map((c, i) => (
-        <button key={c.id} type="button" role="option" aria-selected={i === ativo} className={`menu-item alto${i === ativo ? ' ativo' : ''}`} data-comando={c.id} data-tipo={c.tipo} onMouseEnter={() => apontar(i)} onClick={() => escolher(c)}>
-          <Selo nome={iconeDoComando(c)} />
-          <span className="menu-texto">
-            <strong>
-              <Marcado texto={c.nome} q={q} />
-            </strong>
-            <small>{c.dica}</small>
-          </span>
-          <code className="menu-atalho">/{c.id}</code>
-        </button>
-      ))}
-    </div>
+    <MenuDeContexto
+      x={x}
+      y={y}
+      rotulo="Comandos"
+      itens={itens}
+      ativo={ativo}
+      apontar={apontar}
+      ladrilho
+      alturaMaxima={alturaMaxima}
+      classe={`menu-da-barra${acima ? ' acima' : ''}`}
+      topo={
+        <div className="menu-busca">
+          <Icone nome="lupa" tam={15} traco={1.9} />
+          <b>/{q}</b>
+          <small>{q ? `${lista.length} de ${COMANDOS_DA_BARRA.length}` : 'digite para filtrar'}</small>
+        </div>
+      }
+      pe={
+        atual && (
+          <div className="menu-pe">
+            <span>{atual.dica}</span>
+            <kbd>↑↓ · Enter · Esc</kbd>
+          </div>
+        )
+      }
+    />
   );
+}
+
+/* ---------- o menu da folha (o clique direito, #460) ---------- */
+
+/** O evento com que a barra da seleção do celular abre o menu da folha (o "mais"), no ponto dado. */
+export const ABRIR_O_MENU_DA_FOLHA = 'abrir-menu-da-folha';
+
+const SEM_SELECAO = 'Selecione o texto antes';
+
+/** Cola o que está na área de transferência como se fosse o Ctrl+V: com a formatação (o HTML) ou só o texto. */
+async function colar(editor: Editor, soOTexto: boolean) {
+  try {
+    if (!soOTexto && navigator.clipboard.read) {
+      for (const item of await navigator.clipboard.read()) {
+        if (item.types.includes('text/html')) return void editor.view.pasteHTML(await (await item.getType('text/html')).text());
+      }
+    }
+    const texto = await navigator.clipboard.readText();
+    if (texto) editor.view.pasteText(texto);
+  } catch {
+    // sem permissão de ler a área de transferência: o Ctrl+V continua valendo
+  }
+}
+
+/**
+ * O menu do PROMeiro no lugar do menu do navegador, no clique direito na folha (e no "mais" da barra da seleção): o
+ * recortar, copiar e colar; o que se marca no selecionado (ou no texto, sem seleção); o tipo dos trechos que a seleção
+ * toca, um tipo por linha, com a linha que diz o que ele faz; e o selecionar tudo.
+ */
+function MenuDaFolha({ editor, x, y, paraCima, fechar, comentar }: { editor: Editor; x: number; y: number; paraCima?: boolean; fechar: () => void; comentar: () => void }) {
+  const { selection, doc } = editor.state;
+  const sel = !selection.empty && doc.textBetween(selection.from, selection.to, ' ').trim().length > 0;
+  const trechos = trechosDaSelecao(editor.state);
+  const tipos = [...new Set(trechos.map((t) => tipoDoNo(t.no).tipo))];
+  const um = tipos.length === 1 ? tipos[0] : null;
+  const palpite = !!um && trechos.some((t) => !tipoDoNo(t.no).confirmado);
+  // o texto volta a ter o foco antes de cada ação: o copiar e o recortar valem para a seleção dele
+  const noTexto = (f: () => void) => () => {
+    editor.view.focus();
+    f();
+  };
+  const ficha = (id: string) =>
+    noTexto(() => {
+      const comando = COMANDOS_DA_BARRA.find((c) => c.id === id);
+      const { from, to } = editor.state.selection;
+      if (comando) aplicarComando(editor, comando, { from, to, q: '' });
+    });
+  const podeColar = typeof navigator !== 'undefined' && !!navigator.clipboard?.readText;
+  const itens: ItemDoMenu[] = [
+    { nome: 'Recortar', icone: 'cortavel', atalho: atalho('Mod-x'), desligado: !sel, dica: sel ? undefined : SEM_SELECAO, fazer: noTexto(() => document.execCommand('cut')) },
+    { nome: 'Copiar', icone: 'copiar', atalho: atalho('Mod-c'), desligado: !sel, dica: sel ? undefined : SEM_SELECAO, fazer: noTexto(() => document.execCommand('copy')) },
+    { nome: 'Colar', icone: 'colar', atalho: atalho('Mod-v'), desligado: !podeColar, fazer: noTexto(() => void colar(editor, false)) },
+    { nome: 'Colar sem formatação', icone: 'texto', atalho: atalho('Mod-Shift-v'), desligado: !podeColar, dica: 'Só o texto: sem a arte do sublinhado', fazer: noTexto(() => void colar(editor, true)) },
+    { nome: 'Arte', icone: 'arte', tipo: 'arte', atalho: atalho('Mod-u'), separar: true, grupo: sel ? 'Marcar o selecionado' : 'No texto', dica: sel ? 'A arte no meio da frase' : 'O trecho todo vira (ou deixa de ser) arte', fazer: noTexto(() => arteNoSelecionadoOuNoTrecho(editor, programaDaEscrita(editor))) },
+    { nome: 'Comentar', icone: 'comentario', tipo: 'ficha', atalho: ATALHO_DE_COMENTAR, desligado: !sel, dica: sel ? 'A conversa no trecho; não vai no Enviar' : SEM_SELECAO, fazer: noTexto(comentar) },
+    { nome: 'Timecode', icone: 'relogio', tipo: 'edicao', dica: sel ? 'Troca o selecionado pela ficha do timecode' : 'Põe a ficha do timecode no cursor', fazer: ficha('timecode') },
+    { nome: 'Arquivo na rede', icone: 'arquivo', tipo: 'ficha', dica: sel ? 'Troca o selecionado pelo caminho da rede' : 'Põe o caminho da rede no cursor', fazer: ficha('arquivo') },
+    ...CICLO_DOS_TIPOS.map(
+      (t, i): ItemDoMenu => ({
+        nome: SOBRE_O_TIPO[t].nome,
+        icone: ICONE_DO_TIPO[t],
+        tipo: t,
+        separar: i === 0,
+        grupo: i === 0 ? (trechos.length > 1 ? `Tipo dos ${trechos.length} trechos` : 'Tipo do trecho') : undefined,
+        marcado: t === um,
+        palpite: t === um && palpite,
+        explica: SOBRE_O_TIPO[t].dica,
+        dados: { 'data-escolha-tipo': t },
+        fazer: noTexto(() => darTipoNaSelecao(editor, t)),
+      }),
+    ),
+    { nome: 'Selecionar tudo', icone: 'selecionarTudo', atalho: atalho('Mod-a'), separar: true, fazer: noTexto(() => editor.commands.selectAll()) },
+  ];
+  return <MenuDeContexto x={x} y={y} rotulo="Texto" itens={itens} ladrilho paraCima={paraCima} alinhar={paraCima ? 'direita' : 'esquerda'} classe="menu-da-folha" fechar={fechar} />;
 }
 
 /* ---------- a escolha do "/comentario" ---------- */
@@ -496,6 +602,33 @@ export function EscritaNaFolha({
     comentarOTexto();
   };
 
+  // o menu da folha (#460): o clique direito (e o segurar, no toque) no texto abre o menu do PROMeiro; o clique fora da
+  // seleção põe o cursor ali, como nos editores de texto. A barra da seleção do celular abre o mesmo menu pelo "mais"
+  const [menuDaFolha, setMenuDaFolha] = useState<{ x: number; y: number; paraCima?: boolean } | null>(null);
+  useEffect(() => {
+    if (!escreve) return;
+    const dom = editor.view.dom;
+    const clique = (e: MouseEvent) => {
+      e.preventDefault();
+      const p = editor.view.posAtCoords({ left: e.clientX, top: e.clientY });
+      const { from, to } = editor.state.selection;
+      if (p && (from === to || p.pos < from || p.pos > to)) editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, p.pos)));
+      setMenuDaFolha({ x: e.clientX, y: e.clientY });
+    };
+    const pedido = (e: Event) => setMenuDaFolha({ ...(e as CustomEvent<{ x: number; y: number }>).detail, paraCima: true });
+    dom.addEventListener('contextmenu', clique);
+    dom.addEventListener(ABRIR_O_MENU_DA_FOLHA, pedido);
+    return () => {
+      dom.removeEventListener('contextmenu', clique);
+      dom.removeEventListener(ABRIR_O_MENU_DA_FOLHA, pedido);
+    };
+  }, [editor, escreve]);
+  const fecharOMenuDaFolha = useCallback(() => {
+    // o Esc (e a escolha) devolve o foco ao texto; o clique fora deixa o foco ir aonde ele foi
+    if (document.activeElement?.closest('.menu-da-folha')) editor.view.focus();
+    setMenuDaFolha(null);
+  }, [editor]);
+
   // o menu do tipo (clique na margem) e os balões
   const [menuDoTipo, setMenuDoTipo] = useState<{ pos: number; x: number; y: number } | null>(null);
   const [ficha, setFicha] = useState<{ tipo: FichaNoTexto['tipo']; texto: string; x: number; y: number } | null>(null);
@@ -582,10 +715,12 @@ export function EscritaNaFolha({
     if (!menuAberto || !barra) return null;
     try {
       const c = editor.view.coordsAtPos(barra.from);
-      // no celular (#198), o menu abre para cima quando embaixo dele vem a barra do polegar (e o teclado)
-      const polegar = document.querySelector('.barra-do-polegar')?.getBoundingClientRect().top;
-      const acima = polegar !== undefined && c.bottom + 6 + ALTURA_DO_MENU > polegar - 8 && c.top - ALTURA_DO_MENU > 8;
-      return { ...naFolha(corpo(), c.left - 10, acima ? c.top - 6 : c.bottom + 6), acima };
+      // sem lugar embaixo, o menu abre para cima do cursor: o pé é o rodapé fixo, a barra do polegar (#198) ou a janela
+      const pe = Math.min(innerHeight, ...[...document.querySelectorAll('.rodape-da-escrita, .barra-do-polegar')].map((e) => e.getBoundingClientRect().top).filter((t) => t > 0)) - 8;
+      const embaixo = pe - c.bottom - 6;
+      const acima = embaixo < ALTURA_DO_MENU && c.top - 6 - 8 > embaixo;
+      const alturaMaxima = Math.max(160, Math.min(400, acima ? c.top - 14 : embaixo));
+      return { ...naFolha(corpo(), c.left - 10, acima ? c.top - 6 : c.bottom + 6), acima, alturaMaxima };
     } catch {
       return null;
     }
@@ -605,8 +740,9 @@ export function EscritaNaFolha({
         }}
       />
       {menuDoTipo && <MenuDoTipo key={menuDoTipo.pos} editor={editor} pos={menuDoTipo.pos} x={menuDoTipo.x} y={menuDoTipo.y} fechar={() => setMenuDoTipo(null)} />}
+      {menuDaFolha && <MenuDaFolha editor={editor} x={menuDaFolha.x} y={menuDaFolha.y} paraCima={menuDaFolha.paraCima} fechar={fecharOMenuDaFolha} comentar={comentarOTexto} />}
       {escolha && <MenuDoComentario x={escolha.x} y={escolha.y} acima={escolha.acima} escolher={escolherNoComentario} />}
-      {menuAberto && barra && posDaBarra && <MenuDaBarra q={barra.q} lista={lista} ativo={Math.min(ativo, lista.length - 1)} x={posDaBarra.x} y={posDaBarra.y} acima={posDaBarra.acima} escolher={escolherComando} apontar={setAtivo} />}
+      {menuAberto && barra && posDaBarra && <MenuDaBarra q={barra.q} lista={lista} ativo={Math.min(ativo, lista.length - 1)} x={posDaBarra.x} y={posDaBarra.y} acima={posDaBarra.acima} alturaMaxima={posDaBarra.alturaMaxima} escolher={escolherComando} apontar={setAtivo} />}
       {ficha && <BalaoDaFicha key={ficha.texto} ficha={ficha} x={ficha.x} y={ficha.y} />}
       {palpite && (
         <BalaoDoPalpite
@@ -648,8 +784,8 @@ export interface EnviarDaBarra {
 /**
  * No celular, a margem dos tipos sai e a escrita vem para o pé da tela, ao alcance do polegar, acima do teclado
  * (`useTecladoNaTela`): os tipos (o do trecho do cursor aceso, com o "?" do palpite), o "/" (o menu dos comandos), a
- * Arte (o Ctrl+U) e o Enviar. Com um trecho selecionado, os tipos dão lugar ao Comentar (a folha de baixo do #192). Os
- * toques não tiram o foco do texto: o teclado fica aberto. Quem só lê tem só o Comentar. Vai para o corpo da página: a
+ * Arte (o Ctrl+U) e o Enviar. Com um trecho selecionado, é a barra da seleção (#460): os tipos dos trechos selecionados,
+ * a Arte, o comentar (a folha de baixo do #192) e o "mais", que abre o menu da folha. Os toques não tiram o foco do texto: o teclado fica aberto. Quem só lê tem só o Comentar. Vai para o corpo da página: a
  * folha que anima prenderia o `position: fixed`.
  */
 export function BarraDoPolegar({ editor, escreve, pronto, programa, comentar, enviar }: { editor: Editor; escreve: boolean; pronto: boolean; programa: () => string; comentar: () => void; enviar?: EnviarDaBarra }) {
@@ -692,15 +828,27 @@ export function BarraDoPolegar({ editor, escreve, pronto, programa, comentar, en
   const comentarBotao = (
     <button type="button" className="botao polegar-comentar" onClick={comentar} aria-keyshortcuts="Control+Alt+M">
       <Icone nome="comentario" tam={15} traco={2} />
-      <span>{escreve ? 'Comentar o trecho' : 'Comentar'}</span>
+      <span>Comentar</span>
     </button>
   );
+  // #460: com um trecho selecionado, a barra vira a barra da seleção: os tipos valem para os trechos que a seleção toca,
+  // e as ações são a Arte, o comentar e o "mais" (o menu da folha)
+  const daSelecao = escreve && selecao;
+  const trechos = daSelecao ? trechosDaSelecao(editor.state) : [];
+  const tiposDaSelecao = [...new Set(trechos.map((t) => tipoDoNo(t.no).tipo))];
+  const tipoAceso = daSelecao ? (tiposDaSelecao.length === 1 ? tiposDaSelecao[0] : null) : (atual?.tipo ?? null);
+  const palpiteAceso = daSelecao ? trechos.some((t) => !tipoDoNo(t.no).confirmado) : !!atual && !atual.confirmado;
+  const darTipo = (t: TipoDoTrecho) => (daSelecao ? darTipoNaSelecao(editor, t) : darTipoNoCursor(editor, t));
+  const abrirOMenu = (e: EventoDoMouse<HTMLButtonElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    editor.view.dom.dispatchEvent(new CustomEvent(ABRIR_O_MENU_DA_FOLHA, { detail: { x: r.right, y: r.top - 6 } }));
+  };
   return createPortal(
     <div
       ref={barra}
-      className={`barra-do-polegar${escreve ? '' : ' so-comentar'}${teclado ? ' com-teclado' : ''}`}
+      className={`barra-do-polegar${escreve ? '' : ' so-comentar'}${daSelecao ? ' barra-da-selecao' : ''}${teclado ? ' com-teclado' : ''}`}
       role="toolbar"
-      aria-label={escreve ? 'Escrever' : 'Comentar'}
+      aria-label={daSelecao ? 'O trecho selecionado' : escreve ? 'Escrever' : 'Comentar'}
       style={teclado ? { bottom: `${teclado}px` } : undefined}
       // o toque não tira o foco do texto: o teclado fica aberto
       onMouseDown={(e) => e.preventDefault()}
@@ -712,50 +860,59 @@ export function BarraDoPolegar({ editor, escreve, pronto, programa, comentar, en
         </>
       ) : (
         <>
-          {selecao ? (
-            comentarBotao
-          ) : (
-            <div className="polegar-tipos" ref={caixaDosTipos} role="group" aria-label="O tipo do trecho">
-              {CICLO_DOS_TIPOS.map((t) => {
-                const aceso = atual?.tipo === t;
-                const palpite = aceso && !atual.confirmado;
-                return (
-                  <button
-                    key={t}
-                    type="button"
-                    className={`polegar-tipo${palpite ? ' palpite' : ''}`}
-                    data-tipo={t}
-                    aria-pressed={aceso}
-                    aria-label={`${SOBRE_O_TIPO[t].nome}${palpite ? ', adivinhado pelo texto: toque para confirmar' : ''}`}
-                    disabled={!pode || !trecho}
-                    onClick={() => darTipoNoCursor(editor, t)}
-                  >
-                    {SOBRE_O_TIPO[t].rotulo}
-                    {palpite && <i aria-hidden="true">?</i>}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-          <span className="polegar-acoes">
-            <button type="button" className="polegar-acao polegar-barra" aria-label="Comandos (/)" title="Comandos: o mesmo que digitar /" disabled={!pode || selecao} onClick={() => abrirBarraNoCursor(editor)}>
-              <code aria-hidden="true">/</code>
-            </button>
+          <div className="polegar-tipos" ref={caixaDosTipos} role="group" aria-label={trechos.length > 1 ? `O tipo dos ${trechos.length} trechos` : 'O tipo do trecho'}>
+            {CICLO_DOS_TIPOS.map((t) => {
+              const aceso = tipoAceso === t;
+              const palpite = aceso && palpiteAceso;
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  className={`polegar-tipo${palpite ? ' palpite' : ''}`}
+                  data-tipo={t}
+                  aria-pressed={aceso}
+                  aria-label={`${SOBRE_O_TIPO[t].nome}${palpite ? ', adivinhado pelo texto: toque para confirmar' : ''}`}
+                  disabled={!pode || (!daSelecao && !trecho)}
+                  onClick={() => darTipo(t)}
+                >
+                  {SOBRE_O_TIPO[t].rotulo}
+                  {palpite && <i aria-hidden="true">?</i>}
+                </button>
+              );
+            })}
+          </div>
+          <span className="polegar-acoes" key={daSelecao ? 'selecao' : 'cursor'}>
+            {!daSelecao && (
+              <button type="button" className="polegar-acao polegar-barra" aria-label="Comandos (/)" title="Comandos: o mesmo que digitar /" disabled={!pode} onClick={() => abrirBarraNoCursor(editor)}>
+                <code aria-hidden="true">/</code>
+              </button>
+            )}
             <button
               type="button"
               className="polegar-acao polegar-arte"
-              aria-pressed={atual?.tipo === 'arte'}
-              title={selecao ? 'Marcar o selecionado como arte' : 'O trecho todo vira arte (ou deixa de ser)'}
+              aria-pressed={!daSelecao && atual?.tipo === 'arte'}
+              title={daSelecao ? 'Marcar o selecionado como arte' : 'O trecho todo vira arte (ou deixa de ser)'}
               disabled={!pode}
               onClick={() => arteNoSelecionadoOuNoTrecho(editor, programa())}
             >
               Arte
             </button>
-            {enviar && (
-              <button type="button" className="botao primario polegar-enviar" aria-label={enviar.rotulo ?? (enviar.enviado ? 'Enviar a versão nova' : 'Enviar para a fila')} title={enviar.rotulo ?? (enviar.enviado ? 'Enviar a versão nova' : 'Enviar para a fila')} disabled={!enviar.pode} onClick={(e) => enviar.abrir(e.currentTarget)}>
-                <Icone nome="subir" tam={17} traco={2} />
-                <span>{enviar.nome ?? 'Enviar'}</span>
-              </button>
+            {daSelecao ? (
+              <>
+                <button type="button" className="polegar-acao polegar-comentar-icone" aria-label="Comentar o trecho" title="Comentar o trecho" aria-keyshortcuts="Control+Alt+M" onClick={comentar}>
+                  <Icone nome="comentario" tam={17} traco={2} />
+                </button>
+                <button type="button" className="polegar-acao polegar-mais" aria-label="Mais ações do trecho" title="Mais ações do trecho" aria-haspopup="menu" onClick={abrirOMenu}>
+                  <span aria-hidden="true">···</span>
+                </button>
+              </>
+            ) : (
+              enviar && (
+                <button type="button" className="botao primario polegar-enviar" aria-label={enviar.rotulo ?? (enviar.enviado ? 'Enviar a versão nova' : 'Enviar para a fila')} title={enviar.rotulo ?? (enviar.enviado ? 'Enviar a versão nova' : 'Enviar para a fila')} disabled={!enviar.pode} onClick={(e) => enviar.abrir(e.currentTarget)}>
+                  <Icone nome="subir" tam={17} traco={2} />
+                  <span>{enviar.nome ?? 'Enviar'}</span>
+                </button>
+              )
             )}
           </span>
         </>

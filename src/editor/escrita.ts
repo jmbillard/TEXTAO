@@ -69,12 +69,43 @@ export function definirTipo(editor: Editor, pos: number, tipo: TipoDoTrecho | nu
   const no = editor.state.doc.nodeAt(pos);
   if (!no || no.type.name !== 'paragraph') return false;
   const tr = editor.state.tr;
-  const novo = confirmado && tipo ? tipo : palpiteDoTipo(textoDoNo(no));
-  if (tipoDoNo(no).tipo === 'arte' && novo !== 'arte') tirarArteDoTrecho(tr, pos, no);
-  tr.setNodeMarkup(pos, undefined, { ...no.attrs, tipo: novo, confirmado: !!(confirmado && tipo) });
+  tipoNaTransacao(tr, pos, no, tipo, confirmado);
   editor.view.dispatch(tr);
   return true;
 }
+
+function tipoNaTransacao(tr: Transaction, pos: number, no: PMNode, tipo: TipoDoTrecho | null, confirmado: boolean) {
+  const novo = confirmado && tipo ? tipo : palpiteDoTipo(textoDoNo(no));
+  if (tipoDoNo(no).tipo === 'arte' && novo !== 'arte') tirarArteDoTrecho(tr, pos, no);
+  tr.setNodeMarkup(pos, undefined, { ...no.attrs, tipo: novo, confirmado: !!(confirmado && tipo) });
+}
+
+/** Os trechos (parágrafos) que a seleção toca, na ordem do texto; sem seleção, o do cursor. A seleção presa a uma
+    coluna (#193) tem um pedaço por trecho: só os daquele lado. */
+export function trechosDaSelecao(state: EditorState): { pos: number; no: PMNode }[] {
+  const achados: { pos: number; no: PMNode }[] = [];
+  for (const r of state.selection.ranges)
+    state.doc.nodesBetween(r.$from.pos, r.$to.pos, (no, pos) => {
+      if (no.type.name !== 'paragraph') return true;
+      if (!achados.some((t) => t.pos === pos)) achados.push({ pos, no });
+      return false;
+    });
+  return achados.sort((a, b) => a.pos - b.pos);
+}
+
+/** O tipo escolhido no menu da folha (#460) vai para cada trecho da seleção, numa transação só (um passo do desfazer). */
+export function darTipoNaSelecao(editor: Editor, tipo: TipoDoTrecho): boolean {
+  const trechos = trechosDaSelecao(editor.state);
+  if (!trechos.length) return false;
+  const tr = editor.state.tr;
+  for (const t of trechos) tipoNaTransacao(tr, tr.mapping.map(t.pos), tr.doc.nodeAt(tr.mapping.map(t.pos)) ?? t.no, tipo, true);
+  editor.view.dispatch(tr);
+  return true;
+}
+
+/** O programa que a extensão sabe (o da claquete), para a arte marcada fora do teclado (o menu da folha). */
+export const programaDaEscrita = (editor: Editor): string =>
+  (editor.extensionManager.extensions.find((e) => e.name === 'escrita')?.options as { programa?: () => string } | undefined)?.programa?.() ?? '';
 
 /** Tab (1) e Shift+Tab (-1): o palpite se confirma no primeiro Tab; o tipo confirmado troca pelo vizinho no ciclo. */
 export function confirmarOuTrocar(editor: Editor, sentido: 1 | -1): boolean {

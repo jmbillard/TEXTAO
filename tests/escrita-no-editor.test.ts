@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { Editor } from '@tiptap/core';
 import { TextSelection } from '@tiptap/pm/state';
 import { extensoesDoRoteiro } from '../src/editor/extensoes';
-import { abrirBarraNoCursor, aplicarComando, arteNoSelecionadoOuNoTrecho, barraNoCursor, confirmarOuTrocar, darTipoNoCursor, Escrita, tipoDoNo } from '../src/editor/escrita';
+import { abrirBarraNoCursor, aplicarComando, arteNoSelecionadoOuNoTrecho, barraNoCursor, confirmarOuTrocar, darTipoNaSelecao, darTipoNoCursor, Escrita, tipoDoNo, trechosDaSelecao } from '../src/editor/escrita';
 import { artesDoTexto, COMANDOS_DA_BARRA } from '../src/modelo/trecho';
 import type { NoJSON } from '../src/modelo/tipos';
 
@@ -170,5 +170,41 @@ describe('o trecho de tipo desconhecido (#436)', () => {
     e.commands.setTextSelection(3);
     confirmarOuTrocar(e, 1);
     expect(e.getJSON().content?.[0].attrs).toMatchObject({ tipo: 'texto', confirmado: true });
+  });
+});
+
+describe('o tipo pelo menu da folha (#460)', () => {
+  const tres = () => {
+    const editor = new Editor({
+      extensions: [...extensoesDoRoteiro(), Escrita],
+      content: { type: 'doc', content: ['NESTE SÁBADO', 'Ana, cozinheira: a brasa decide', 'Plano aberto da cozinha'].map((t) => ({ type: 'paragraph', content: [{ type: 'text', text: t }] })) },
+    });
+    criados.push(editor);
+    return editor;
+  };
+
+  it('os trechos que a seleção toca, com o tipo de cada um', () => {
+    const e = tres();
+    e.commands.setTextSelection({ from: 3, to: 20 });
+    expect(trechosDaSelecao(e.state).map((t) => t.no.textContent)).toEqual(['NESTE SÁBADO', 'Ana, cozinheira: a brasa decide']);
+    e.commands.setTextSelection(3);
+    expect(trechosDaSelecao(e.state)).toHaveLength(1);
+  });
+
+  it('o tipo vai para todos os trechos da seleção, e só para eles', () => {
+    const e = tres();
+    e.commands.setTextSelection({ from: 3, to: 20 });
+    darTipoNaSelecao(e, 'sonora');
+    expect(tipos(e).slice(0, 2)).toEqual(['sonora', 'sonora']);
+    expect(tipos(e)[2]).toMatch(/\?$/);
+  });
+
+  it('sair do tipo arte tira a arte do trecho', () => {
+    const e = tres();
+    e.commands.setTextSelection(3);
+    arteNoSelecionadoOuNoTrecho(e);
+    expect(artesDoTexto(e.getJSON() as NoJSON)).toHaveLength(1);
+    darTipoNaSelecao(e, 'locucao');
+    expect(artesDoTexto(e.getJSON() as NoJSON)).toHaveLength(0);
   });
 });
