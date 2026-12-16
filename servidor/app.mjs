@@ -89,6 +89,7 @@ import { ehAlteracao } from '../src/modelo/alteracoes.ts';
 import { LIMITE_DO_ANEXO, nomeDoAnexo, recusaDoAnexo, tamanhoEscrito, tipoAceito } from '../src/modelo/anexosDoCard.ts';
 import { ARQUIVOS_POR_COMENTARIO, LIMITE_DO_ARQUIVO_DA_CONVERSA, abreNaPagina, mimeNaConversa, recusaDaDuracao, recusaDoArquivoDaConversa } from '../src/modelo/arquivosDaConversa.ts';
 import { criarClaquetes } from './claquetes.mjs';
+import { criarClaquetesDoTitulo } from './claquetes-do-titulo.mjs';
 import { CHAVE_DO_CODIGO_DAS_VERSOES, recusaDoCodigoDasVersoes, versoesDaChamada } from '../src/modelo/versoesDoRoteiro.ts';
 import { criarAreas, deTodos, dosMeusRoteiros } from './areas.mjs';
 import { descarteDoEscrito, emBranco, metaDoNovo, regraDoEscrito, temTexto, tituloLimpo } from '../src/modelo/escrito.ts';
@@ -1275,6 +1276,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   // vêm dela quando ninguém as deu à mão; o nome da claquete não dá versão
   const planilhaDe = (claquete) => pauta?.claqueteDaPlanilha?.(claquete) ?? '';
   const claquetes = criarClaquetes(db, () => pracas, planilhaDe);
+  const claquetesDoTitulo = criarClaquetesDoTitulo(db);
   /** O card da tela de produções com as versões da chamada (#121), prontas: as à mão no apelido da Claquete (#152, #492),
       ou as da planilha da edição (#334), ou as do roteiro dele; o dia das etiquetas sem data na claquete é o da
       exibição (#222: o prazo é o deadline, não o dia em que vai ao ar). */
@@ -6587,6 +6589,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const doEnviar = /^\/api\/roteiros-escritos\/([^/]+)\/(enviar|envios|ultimo-envio)$/.exec(caminho);
     if (doEnviar?.[2] === 'ultimo-envio') return rotaDoUltimoEnvio(req, res, eu, doEnviar[1]);
     if (doEnviar) return rotaDoEnviar(req, res, eu, doEnviar[1], doEnviar[2]);
+    // o título da folha é a claquete (#460): as claquetes que já existem, para o autocompletar e o "a partir do último"
+    if (caminho === '/api/claquetes-do-titulo' && req.method === 'GET') return json(res, 200, { claquetes: claquetesDoTitulo.ler((id) => acesso(id, eu).ler) });
     if (caminho === '/api/roteiros-escritos') {
       // os Roteiros escritos no PROMeiro (#189): GET, os que a pessoa lê (a lista de "Roteiros", com as abas); POST
       // { id?, titulo? }, o Novo roteiro, que nasce sendo escrito, visível para a equipe e com a pessoa de redatora. Aberto

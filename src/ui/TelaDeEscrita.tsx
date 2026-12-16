@@ -17,6 +17,7 @@ import { ComentariosDaFolha } from './ComentariosDaFolha';
 import { ComentariosNoTexto } from '../editor/comentarios';
 import { BarraDoPolegar, EscritaNaFolha } from './EscritaNaFolha';
 import { CabecaDaFolha, type ExibicaoDaEscrita } from './CabecaDaFolha';
+import { useAPartirDoUltimo, useClaquetesDoTitulo } from './ClaqueteNoTitulo';
 import { LadoDaEscrita } from './LadoDaEscrita';
 import { RodapeDaEscrita } from './RodapeDaEscrita';
 import { AvisoDeLeitura, SairDaFolha, useExibicaoFolha } from './ModoDeLeitura';
@@ -253,6 +254,9 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   });
   const { nucleo, editor, meta, liberado, presentes, gravacao, marca } = aberto;
   const metaDeAgora = () => nucleo.ler().meta;
+  // o título é a claquete (#460): as que já existem, para o autocompletar e o "a partir do último" da folha vazia
+  const claquetes = useClaquetesDoTitulo(escreve);
+  const aPartirDoUltimo = useAPartirDoUltimo({ id: inicial.id, titulo: meta.titulo, existentes: claquetes, editor, mudarMeta: nucleo.mudarMeta, avisar });
 
   // o começo lido de um arquivo ou de um colado na folha vazia (#195): o texto com os tipos e as artes, o título (se
   // ainda não há) e os campos de fora da meta; o original fica guardado no roteiro
@@ -559,6 +563,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
             vendo={vendo}
             ver={ver}
             baixarDocx={() => void baixarDocx()}
+            claquetes={claquetes}
           />
           {/* a margem fica à esquerda do texto, com o tipo de cada trecho (e o "?" do palpite, #190); os balões de
               comentário (#192) ficam à direita */}
@@ -571,7 +576,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
             )}
             <EditorContent editor={editor} />
             {/* #195: na folha vazia, começar de um arquivo ou de um texto colado */}
-            {escreve && <ComecarNaFolha corpo={corpo} vazia={vazia} pode={liberado && !!editor} receber={receberDeFora} falhou={avisar} />}
+            {escreve && <ComecarNaFolha corpo={corpo} vazia={vazia} pode={liberado && !!editor} receber={receberDeFora} falhou={avisar} ultimo={aPartirDoUltimo} />}
             {comenta && <ComentariosDaFolha id={inicial.id} editor={editor} eu={pessoa} avisar={avisar} pedido={pedidoDeComentario} contar={setAbertos} contarSugestoes={setSugestoes} guardarAncoras={!envio} />}
             {editor && <EscritaNaFolha editor={editor} escreve={escreve} ponte={ponte} arteAberta={arteAberta} abrirArte={setArteAberta} comentarOTexto={comentarOTexto} />}
           </div>

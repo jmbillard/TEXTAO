@@ -86,7 +86,7 @@ async function oDaMarina(navegador, url) {
   assert.match(p.url(), /#\/roteiros\/[\w-]+$/);
   await p.waitForFunction(() => document.activeElement?.closest('.texto-escrita') !== null);
   assert.equal(await p.locator('.folha-escrita .claquete, .folha-escrita [class*="claquete"]').count(), 0, 'sem claquete');
-  assert.equal(await p.locator('.folha-escrita-titulo').getAttribute('placeholder'), 'Título do roteiro');
+  assert.equal(await p.locator('.folha-escrita-titulo').getAttribute('placeholder'), 'Claquete (ex.: NOVELA 11/4)');
   await p.keyboard.type('NESTE SÁBADO, A BRASA DECIDE.', { delay: 12 });
   await p.keyboard.press('Enter');
   await p.keyboard.type('Dona Zélia, de Pelotas: aqui ninguém leva carne crua pra casa.', { delay: 8 });
