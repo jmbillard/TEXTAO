@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { UltimoEnvio } from '../dados/armazenamento';
-import { marcaDaLetraEVersao } from '../modelo/letraEVersao';
 import { SeletorComIcones } from './IconeDoSeletor';
 import { Icone } from './icones';
-import { atalho, dataPorExtenso, trocarComTransicao } from './util';
+import { atalho, quandoFoiAprovado, trocarComTransicao } from './util';
 
 /* A leitura na folha de escrita (saiu da `TelaDeEscrita`, #460): a Folha (#193, #231), que esconde tudo menos a folha,
    com a barra de sair dela; e o aviso de quem lê, o "só lendo" e o último envio aberto pela Pauta (#197). */
@@ -53,29 +52,24 @@ export function SairDaFolha({ visao, trocarVisao, sair }: { visao: 'texto' | 'co
   );
 }
 
-/** "o 2º envio, V2, de 24 de novembro às 14:20, por Rita": o que a faixa do envio diz. */
-const sobreOEnvio = (e: UltimoEnvio['envio']) => {
-  const marca = marcaDaLetraEVersao(e);
-  const hora = new Date(e.em).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-  const dia = new Date(e.em).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
-  return { marca, quando: `${dataPorExtenso(dia)} às ${hora}` };
-};
-
-/** O aviso de quem lê: com o `envio`, o último envio aberto pela Pauta (#197); sem ele, quem só lê o roteiro e quem
-    escreve nele (`autor`). */
+/** O aviso de quem lê: com o `envio`, a edição, que lê o último aprovado (#197, #460), e o texto novo que ainda espera a
+    aprovação; sem ele, quem só lê o roteiro e quem escreve nele (`autor`). */
 export function AvisoDeLeitura({ envio, autor }: { envio?: UltimoEnvio; autor?: string }) {
-  if (envio) {
-    const { marca, quando } = sobreOEnvio(envio.envio);
+  if (envio)
     return (
       <p className="escrita-so-lendo escrita-do-envio" role="status">
         <Icone nome="olho" tam={15} traco={2} />
         <span>
-          Você está lendo <b>o último envio</b>
-          {marca && <> ({marca})</>}, de {quando}: a versão que vale para a edição. {envio.comenta ? 'Selecione um trecho para comentar.' : 'O roteiro está fechado: os comentários são de quem a redação convidou.'}
+          Você está lendo <b>o último aprovado</b>, {quandoFoiAprovado(envio.envio.em)}: a versão que vale para a edição.
+          {envio.emAprovacao && (
+            <>
+              {' '}
+              <b>Há um texto novo em aprovação</b>: ele chega aqui quando for aprovado.
+            </>
+          )}
         </span>
       </p>
     );
-  }
   return (
     <p className="escrita-so-lendo" role="status">
       <Icone nome="olho" tam={15} traco={2} />

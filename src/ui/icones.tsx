@@ -124,6 +124,8 @@ const D = {
   aspas: 'M6 7.2h4v4c0 2.6-1.6 4.6-4 5.6 M14 7.2h4v4c0 2.6-1.6 4.6-4 5.6',
   pino: 'M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z M12 8a2 2 0 1 0 0 4a2 2 0 1 0 0-4',
   relogio: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M12 7v5l3 2',
+  // os dois anéis da corrente: o vínculo entre o vídeo e o áudio da mesma linha nas colunas (#460)
+  elo: 'M9 17H7a5 5 0 0 1 0-10h2 M15 7h2a5 5 0 0 1 0 10h-2 M8.5 12h7',
   texto: 'M5 6h14 M5 12h14 M5 18h9',
   /** o tracejado da seleção: o "Selecionar tudo" do menu da folha (#460) */
   selecionarTudo: 'M4 7V5a1 1 0 0 1 1-1h2 M10 4h4 M17 4h2a1 1 0 0 1 1 1v2 M20 10v4 M20 17v2a1 1 0 0 1-1 1h-2 M14 20h-4 M7 20H5a1 1 0 0 1-1-1v-2 M4 14v-4',

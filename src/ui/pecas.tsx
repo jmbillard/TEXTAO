@@ -1083,8 +1083,8 @@ export interface NaEscrita {
   /** a lateral parada (D3a): só a pessoa abre e fecha */
   recolhida: boolean;
   alternar: () => void;
-  /** a claquete se escreve no título: o "trocar" leva a ele */
-  trocar: () => void;
+  /** a claquete se escreve no título: o "trocar" leva a ele (sem ele, a edição, a claquete só se lê) */
+  trocar?: () => void;
   /** a duração em `duracaoAlvoSeg` é o palpite do texto ("FECHAR COM 30''"), com o "?" que confirma */
   duracaoPalpite: boolean;
   mudarDuracao?: (seg: number) => void;
@@ -1140,9 +1140,11 @@ function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite,
           <Dobra dobrada={celular && recolhida}>
             <span className="claquete-nome">
               <span className={nome ? 'claquete-nome-texto' : 'claquete-nome-texto vago'}>{nome || 'escreva no título'}</span>
-              <button type="button" className="botao-texto claquete-trocar" onClick={trocar}>
-                {nome ? 'trocar' : 'escrever'}
-              </button>
+              {trocar && (
+                <button type="button" className="botao-texto claquete-trocar" onClick={trocar}>
+                  {nome ? 'trocar' : 'escrever'}
+                </button>
+              )}
             </span>
           </Dobra>
           {!celular && (

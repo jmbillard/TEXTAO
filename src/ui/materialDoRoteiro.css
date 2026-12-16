@@ -1,0 +1,43 @@
+/* O Material da edição (#460): o ponto de montagem do MC deste computador, as pastas e os arquivos do roteiro com o
+   copiar; e a Decupagem da edição, a tabela da decupagem da revisão em linhas, no cartão da lateral. */
+
+.ponto-de-montagem { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0 0 10px; font: 400 12.5px/1.35 var(--sans); color: var(--tinta2); }
+.ponto-de-montagem-valor { font: 500 12px var(--mono); color: var(--tinta); overflow-wrap: anywhere; min-width: 0; }
+.ponto-de-montagem-campo { align-items: flex-end; }
+.ponto-de-montagem-campo label { display: flex; flex-direction: column; gap: 6px; flex: 1 1 220px; min-width: 0; }
+.ponto-de-montagem-campo input { min-height: 34px; min-width: 0; padding: 0 10px; border: 1px solid var(--regua-forte); border-radius: 8px; background: var(--cartao); font: 500 13px var(--mono); color: var(--tinta); }
+.ponto-de-montagem-campo input:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
+
+.material-lista { list-style: none; margin: 0; padding: 0; display: grid; }
+.material-item { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.material-item + .material-item { border-top: 1px solid var(--regua); }
+.material-ir { all: unset; box-sizing: border-box; flex: 1; min-width: 0; display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; padding: 10px 0; cursor: pointer; color: var(--tinta); }
+.material-ir svg { grid-row: 1 / span 2; align-self: start; margin-top: 2px; color: var(--tinta3); }
+.material-ir:hover .material-nome { text-decoration: underline; }
+.material-ir:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; border-radius: 6px; }
+.material-nome { font: 500 13px/1.35 var(--mono); overflow-wrap: anywhere; min-width: 0; }
+.material-caminho { font: 400 11.5px/1.3 var(--mono); color: var(--tinta3); overflow-wrap: anywhere; min-width: 0; }
+.material-montagem { color: var(--tinta3); }
+.material-a-confirmar { margin-left: 8px; font: italic 500 11px/1.3 var(--sans); color: var(--ultra-tinta); white-space: nowrap; }
+.material-vazio { margin: 6px 0; }
+@media (max-width: 600px) { .material-ir { min-height: 44px; } }
+
+/* a decupagem da edição na largura do cartão: cada TC numa linha, a origem e a fala embaixo, um fio por linha */
+.decupagem-da-edicao .decupagem { padding: 0; border: 0; border-radius: 0; background: none; }
+.decupagem-da-edicao table, .decupagem-da-edicao tbody { display: block; width: 100%; min-width: 0; }
+.decupagem-da-edicao thead { display: none; }
+.decupagem-da-edicao tr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; padding: 8px 0; border-top: 1px solid var(--regua); }
+.decupagem-da-edicao .decupagem :is(td, th) { display: block; padding: 0; border: 0; min-width: 0; width: auto; overflow-wrap: anywhere; }
+.decupagem-da-edicao td.n { grid-row: span 3; }
+.decupagem-da-edicao tr.decupagem-grupo { display: block; border-top: 0; padding: 10px 0 2px; }
+.decupagem-da-edicao :is(tbody > tr:first-child, tr.decupagem-grupo + tr) { border-top: 0; }
+.decupagem-da-edicao tr.decupagem-grupo th { font: 600 10.5px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
+.decupagem-da-edicao .rola { max-height: 420px; overflow: hidden auto; overscroll-behavior: contain; }
+.decupagem-da-edicao .decupagem-imagem { font-style: italic; color: var(--tinta2); }
+.decupagem-da-edicao .decupagem-incerta { font: 700 13px/1 var(--mono); font-style: normal; color: var(--ultra); }
+.decupagem-da-edicao td.orig:empty::before { content: '—'; color: var(--tinta3); }
+
+/* a edição (#460): abaixo de 1000 px, a lateral (o Material primeiro) vem antes da folha */
+@media (max-width: 1000px) {
+  .pagina-escrita:not(.modo-folha) .escrita > .escrita-lado[data-edicao] > * { order: -1; }
+}

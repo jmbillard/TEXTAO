@@ -211,12 +211,19 @@ function corpoDaFolha(saida: Saida, visao: 'texto' | 'colunas', comentarios: Com
     trechos.map((p) => p.attrs?.divisao === true),
   );
   if (!grupos.length) return [cabeca];
+  // o degrau do trecho (#460): as linhas em branco que ele pula para começar ao lado do trecho do outro lado
+  const comDegrau = (lista: number[]) =>
+    lista.flatMap((i) => {
+      const degrau = trechos[i].attrs?.degrau;
+      return [...Array.from({ length: typeof degrau === 'number' && degrau > 0 ? degrau : 0 }, () => new Paragraph({})), um(i)];
+    });
   return [
     cabeca,
     new Table({
       width: { size: 100, type: WidthType.PERCENTAGE },
-      columnWidths: [4513, 4513],
-      rows: grupos.map((g) => new TableRow({ children: g.tipo === 'linha' ? [celulaLimpa([um(g.trecho)], 100, 2)] : [celulaLimpa(g.video.map(um), 50), celulaLimpa(g.audio.map(um), 50)] })),
+      // o vídeo e o áudio em 11:9, como na folha
+      columnWidths: [4964, 4062],
+      rows: grupos.map((g) => new TableRow({ children: g.tipo === 'linha' ? [celulaLimpa([um(g.trecho)], 100, 2)] : [celulaLimpa(comDegrau(g.video), 55), celulaLimpa(comDegrau(g.audio), 45)] })),
     }),
   ];
 }

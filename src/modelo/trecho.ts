@@ -213,12 +213,20 @@ export interface VazioNaGrade {
   depoisDo: number;
 }
 
+/** A altura (o degrau) de cada trecho de um lado da divisão: o de cima mais um, mais o degrau guardado nele (as alturas
+    do outro lado que ele pula, #460). */
+export function alturasDaPilha(degraus: readonly number[]): number[] {
+  let d = -1;
+  return degraus.map((r) => (d = d + 1 + Math.max(0, r || 0)));
+}
+
 /**
- * A grade das colunas na folha: cada trecho na linha e na coluna dele, um embaixo do outro dentro do grupo; o último
- * da coluna mais curta estica até o fim do grupo, e a coluna sem trecho vira uma célula vazia. Assim cada grupo é uma
- * linha da tabela, como no .docx.
+ * A grade das colunas na folha: cada trecho na linha e na coluna dele, um embaixo do outro dentro do grupo; cada um vai
+ * até o começo do seguinte do mesmo lado, e o último até o fim do grupo. O degrau guardado no trecho (`degraus[i]`, #460)
+ * o faz pular alturas e começar ao lado do trecho do outro lado que está ali. A coluna sem trecho (ou o alto dela, antes
+ * do primeiro) vira uma célula vazia. Assim cada grupo é uma linha da tabela, como no .docx.
  */
-export function gradeDasColunas(tipos: readonly TipoDoTrecho[], divisoes: readonly boolean[] = []): { lugares: LugarNaGrade[]; vazios: VazioNaGrade[] } {
+export function gradeDasColunas(tipos: readonly TipoDoTrecho[], divisoes: readonly boolean[] = [], degraus: readonly number[] = []): { lugares: LugarNaGrade[]; vazios: VazioNaGrade[] } {
   const lugares: LugarNaGrade[] = [];
   const vazios: VazioNaGrade[] = [];
   let linha = 1;
@@ -227,14 +235,16 @@ export function gradeDasColunas(tipos: readonly TipoDoTrecho[], divisoes: readon
       lugares[g.trecho] = { linha: linha++, coluna: 'linha', vao: 1, abre: true, fecha: true };
       continue;
     }
-    const altura = Math.max(g.video.length, g.audio.length);
+    const alturas = { video: alturasDaPilha(g.video.map((t) => degraus[t] ?? 0)), audio: alturasDaPilha(g.audio.map((t) => degraus[t] ?? 0)) };
+    const altura = Math.max(1, ...['video', 'audio'].flatMap((c) => alturas[c as 'video' | 'audio'].map((d) => d + 1)));
     const ultimo = Math.max(...g.video, ...g.audio);
     for (const coluna of ['video', 'audio'] as const) {
       const lista = g[coluna];
-      if (!lista.length) vazios.push({ linha, coluna, vao: altura, depoisDo: ultimo });
+      const d = alturas[coluna];
+      if (!lista.length || d[0] > 0) vazios.push({ linha, coluna, vao: lista.length ? d[0] : altura, depoisDo: ultimo });
       lista.forEach((t, k) => {
         const fecha = k === lista.length - 1;
-        lugares[t] = { linha: linha + k, coluna, vao: fecha ? altura - k : 1, abre: k === 0, fecha };
+        lugares[t] = { linha: linha + d[k], coluna, vao: (fecha ? altura : d[k + 1]) - d[k], abre: d[k] === 0, fecha };
       });
     }
     linha += altura;

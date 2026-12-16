@@ -77,6 +77,25 @@ describe('a grade das colunas na folha', () => {
       { linha: 4, coluna: 'audio', vao: 1, depoisDo: 3 },
     ]);
   });
+
+  it('o degrau do trecho (#460) pula alturas: ele começa ao lado do trecho do outro lado, e o alto vazio vira célula', () => {
+    // vídeo: três edições; áudio: a locução no degrau 1 (ao lado da segunda edição) e a sonora logo depois
+    const { lugares, vazios } = gradeDasColunas(['edicao', 'edicao', 'edicao', 'locucao', 'sonora'], [], [0, 0, 0, 1, 0]);
+    expect(lugares.map((l) => [l.linha, l.coluna, l.vao, l.abre])).toEqual([
+      [1, 'video', 1, true],
+      [2, 'video', 1, false],
+      [3, 'video', 1, false],
+      [2, 'audio', 1, false],
+      [3, 'audio', 1, false],
+    ]);
+    expect(vazios).toEqual([{ linha: 1, coluna: 'audio', vao: 1, depoisDo: 4 }]);
+    // o degrau no último do vídeo estica a divisão
+    expect(gradeDasColunas(['arte', 'locucao', 'locucao'], [], [2, 0, 0]).lugares.map((l) => [l.linha, l.vao])).toEqual([
+      [3, 1],
+      [1, 1],
+      [2, 2],
+    ]);
+  });
 });
 
 describe('a divisão e o TC da sonora (#460)', () => {

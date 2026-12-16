@@ -2,7 +2,9 @@ import { Extension, type Editor } from '@tiptap/core';
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { colunaDoTipo, COMANDOS_DA_BARRA, gradeDasColunas, palpiteDoTipo, timecodesDoTrecho, type TipoDoTrecho } from '../modelo/trecho';
+import { alturasDaPilha, colunaDoTipo, COMANDOS_DA_BARRA, gradeDasColunas, palpiteDoTipo, timecodesDoTrecho, type TipoDoTrecho } from '../modelo/trecho';
+import { caminhoDoIcone } from '../ui/icones';
+import { pluginDaSelecao, SelecaoDaColuna } from './selecaoDaColuna';
 import { aplicarComando, barraNoCursor, chaveDaCelulaNova, palpiteNaColuna, TIPOS_DA_CELULA, tipoDoNo, type CelulaNova } from './escrita';
 import { acharAncora, manterAncora } from './ancora';
 import { DURACAO_DA_TROCA } from '../modelo/trocaDaFolha';
@@ -20,7 +22,13 @@ import { DURACAO_DA_TROCA } from '../modelo/trocaDaFolha';
    #460: cada grupo é uma divisão, e a divisão nova nasce onde se pede (a "Nova divisão aqui", o Ctrl+Shift+Enter e o
    Alt+clique): o trecho guarda a `divisao`, e o vídeo e o áudio começam juntos nele. O Enter desce a linha dentro da
    célula; a célula vazia aceita o clique, e o trecho que nasce ali fica na coluna dela até o cursor sair. O menu
-   cruzado escreve do outro lado, na mesma altura (a divisão se parte ali), e o TC da sonora aparece no vídeo da linha. */
+   cruzado escreve do outro lado, na mesma altura, e o TC da sonora aparece no vídeo da linha, na altura da linha da
+   sonora em que ele está.
+
+   Dentro da divisão, cada lado é uma pilha de trechos, e cada trecho pode guardar um degrau (`degrau`): as alturas do
+   outro lado que ele pula para começar ao lado do trecho que está ali. O menu cruzado, o "Mover para" e o clique numa
+   altura vazia escrevem na altura certa sem partir a divisão; o que o menu cruzado cria fica ligado à origem (o
+   `vinculo`), com a marca do elo nela. */
 
 export type Visao = 'texto' | 'colunas';
 
@@ -35,9 +43,9 @@ const chave = new PluginKey<Estado>('colunasDaEscrita');
 
 /** Os trechos da folha (os parágrafos do primeiro nível), com a posição e o tipo. */
 function trechos(state: EditorState) {
-  const out: { pos: number; fim: number; tipo: TipoDoTrecho; divisao: boolean; texto: string }[] = [];
+  const out: { pos: number; fim: number; no: PMNode; tipo: TipoDoTrecho; divisao: boolean; texto: string }[] = [];
   state.doc.forEach((no, pos) => {
-    if (no.type.name === 'paragraph') out.push({ pos, fim: pos + no.nodeSize, tipo: tipoDoNo(no).tipo, divisao: no.attrs.divisao === true, texto: no.textBetween(0, no.content.size, '\n', '\n') });
+    if (no.type.name === 'paragraph') out.push({ pos, fim: pos + no.nodeSize, no, tipo: tipoDoNo(no).tipo, divisao: no.attrs.divisao === true, texto: no.textBetween(0, no.content.size, '\n', '\n') });
   });
   return out;
 }
@@ -52,22 +60,24 @@ const celulaVazia = (linha: number, coluna: string, vao: number) => () => {
   return el;
 };
 
-/** O TC da sonora no vídeo da mesma linha: a ficha inteira (HH:MM:SS:FF), com a origem embaixo. */
-const tcNoVideo = (linha: number, vao: number, tcs: ReturnType<typeof timecodesDoTrecho>) => () => {
+/** O TC da sonora no vídeo da mesma linha: a ficha inteira (HH:MM:SS:FF), com a origem embaixo. Cada TC fica na altura
+    da linha da sonora em que ele está (`alinharOsTcs`); o relógio que ficou na fala é o par dele (`data-par`). */
+const tcNoVideo = (linha: number, vao: number, pos: number, tcs: ReturnType<typeof timecodesDoTrecho>) => () => {
   const el = document.createElement('div');
   el.className = 'tc-no-video';
   el.dataset.coluna = 'video';
   el.style.gridRow = `${linha} / span ${vao}`;
   el.contentEditable = 'false';
-  for (const t of tcs) {
+  tcs.forEach((t, i) => {
     const linhaDoTc = document.createElement('span');
     linhaDoTc.className = 'tc-no-video-linha';
     const ficha = document.createElement('span');
     ficha.className = 'ficha-do-texto ficha-do-texto-timecode';
     ficha.dataset.tipoFicha = 'timecode';
     ficha.dataset.ficha = t.tc;
+    ficha.dataset.par = `tc:${pos}:${i}`;
     ficha.textContent = t.tc;
-    ficha.title = `TC ${t.tc}${t.origem ? ` · ${t.origem}` : ''} (a sonora ao lado)`;
+    ficha.title = `TC ${t.tc}${t.origem ? ` · ${t.origem}` : ''} (a sonora ao lado, nesta altura)`;
     linhaDoTc.append(ficha);
     if (t.origem) {
       const origem = document.createElement('small');
@@ -75,9 +85,35 @@ const tcNoVideo = (linha: number, vao: number, tcs: ReturnType<typeof timecodesD
       linhaDoTc.append(origem);
     }
     el.append(linhaDoTc);
-  }
+  });
   return el;
 };
+
+const SVG = 'http://www.w3.org/2000/svg';
+const NOME_DO_TIPO: Partial<Record<TipoDoTrecho, string>> = { arte: 'à arte', edicao: 'à edição', producao: 'à produção', comentario: 'ao recado', locucao: 'à locução', sonora: 'à sonora', trilha: 'à trilha', locutor: 'ao recado ao locutor' };
+
+/** A marca do elo, no fim do trecho de onde o menu cruzado criou o outro: o clique leva ao trecho criado. */
+const marcaDoElo = (vinculo: string, tipo: TipoDoTrecho) => () => {
+  const el = document.createElement('span');
+  el.className = 'marca-do-elo';
+  el.dataset.par = vinculo;
+  el.dataset.tipo = tipo;
+  el.contentEditable = 'false';
+  el.tabIndex = 0;
+  el.setAttribute('role', 'button');
+  const rotulo = `Ligado ${NOME_DO_TIPO[tipo] ?? 'a um trecho'} na coluna do ${colunaDoTipo(tipo) === 'video' ? 'vídeo' : 'áudio'}`;
+  el.title = rotulo;
+  el.setAttribute('aria-label', rotulo);
+  const svg = document.createElementNS(SVG, 'svg');
+  for (const [k, v] of Object.entries({ width: '13', height: '13', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2.2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(k, v);
+  const traco = document.createElementNS(SVG, 'path');
+  traco.setAttribute('d', caminhoDoIcone('elo'));
+  svg.append(traco);
+  el.append(svg);
+  return el;
+};
+
+const degrauDo = (no: PMNode): number => (typeof no.attrs.degrau === 'number' && no.attrs.degrau > 0 ? no.attrs.degrau : 0);
 
 function decorar(state: EditorState, ativo: boolean): Estado {
   if (!ativo) return { ativo, decos: DecorationSet.empty, assinatura: '' };
@@ -85,6 +121,7 @@ function decorar(state: EditorState, ativo: boolean): Estado {
   const { lugares, vazios } = gradeDasColunas(
     lista.map((t) => t.tipo),
     lista.map((t) => t.divisao),
+    lista.map((t) => degrauDo(t.no)),
   );
   const tcs = lista.map((t, i) => (lugares[i].coluna === 'audio' ? timecodesDoTrecho(t.texto) : []));
   // as linhas da grade com o TC de uma sonora: o vídeo ali abre o lugar do TC (na Folha)
@@ -92,26 +129,93 @@ function decorar(state: EditorState, ativo: boolean): Estado {
   tcs.forEach((x, i) => {
     if (x.length) for (let k = 0; k < lugares[i].vao; k++) linhasComTc.add(lugares[i].linha + k);
   });
+  // os vínculos que ainda têm os dois lados
+  const criados = new Map<string, PMNode>();
+  for (const t of lista) if (t.no.attrs.vinculo && !t.no.attrs.origemDoVinculo) criados.set(t.no.attrs.vinculo, t.no);
   const decos = lista.map((t, i) => {
     const l = lugares[i];
     const comTc = l.coluna === 'video' && Array.from({ length: l.vao }, (_, k) => l.linha + k).some((k) => linhasComTc.has(k));
+    const par = t.no.attrs.vinculo && !t.no.attrs.origemDoVinculo && lista.some((o) => o.no.attrs.origemDoVinculo && o.no.attrs.vinculo === t.no.attrs.vinculo) ? { 'data-par': t.no.attrs.vinculo } : {};
     return Decoration.node(t.pos, t.fim, {
       'data-coluna': l.coluna,
       class: ['na-grade', l.abre ? 'abre' : '', l.fecha ? 'fecha' : '', comTc ? 'com-tc' : ''].filter(Boolean).join(' '),
       style: `grid-row: ${l.linha} / span ${l.vao}`,
+      ...par,
     });
   });
   for (const v of vazios)
     decos.push(Decoration.widget(lista[v.depoisDo].fim, celulaVazia(v.linha, v.coluna, v.vao), { side: 1, key: `vazio:${v.linha}:${v.coluna}:${v.vao}`, ignoreSelection: true }));
   lista.forEach((t, i) => {
     const l = lugares[i];
+    const criado = t.no.attrs.origemDoVinculo ? criados.get(t.no.attrs.vinculo) : undefined;
+    if (criado) decos.push(Decoration.widget(t.fim - 1, marcaDoElo(t.no.attrs.vinculo, tipoDoNo(criado).tipo), { side: 1, key: `elo:${t.no.attrs.vinculo}:${tipoDoNo(criado).tipo}`, ignoreSelection: true }));
     if (!tcs[i].length) return;
-    const chave = `tc:${l.linha}:${l.vao}:${tcs[i].map((x) => x.origem + x.tc).join(',')}`;
-    decos.push(Decoration.widget(t.pos, tcNoVideo(l.linha, l.vao, tcs[i]), { side: -1, key: chave, ignoreSelection: true }));
+    const chave = `tc:${l.linha}:${l.vao}:${t.pos}:${tcs[i].map((x) => x.origem + x.tc).join(',')}`;
+    decos.push(Decoration.widget(t.pos, tcNoVideo(l.linha, l.vao, t.pos, tcs[i]), { side: -1, key: chave, ignoreSelection: true }));
     // na fala fica só o relógio: o TC foi para o vídeo
-    for (const x of tcs[i]) decos.push(Decoration.inline(t.pos + 1 + x.ini, t.pos + 1 + x.fim, { class: 'tc-no-video-ja' }));
+    tcs[i].forEach((x, k) => decos.push(Decoration.inline(t.pos + 1 + x.ini, t.pos + 1 + x.fim, { class: 'tc-no-video-ja', 'data-par': `tc:${t.pos}:${k}` })));
   });
   return { ativo, decos: DecorationSet.create(state.doc, decos), assinatura: JSON.stringify([lugares, vazios]) };
+}
+
+/* ---------- o TC na altura da linha da sonora ---------- */
+
+/**
+ * Cada TC do vídeo na altura da linha da sonora em que ele está: o meio da ficha no meio do relógio que ficou na fala.
+ * Medido sem as transformações (a troca de visão anima os trechos). Não passa por cima do rótulo do tipo do vídeo que
+ * começa na mesma linha (desce para baixo dele) nem do TC de cima. Sem o relógio (o cursor na ficha), fica onde estava.
+ */
+export function alinharOsTcs(dom: HTMLElement) {
+  const tcs = dom.querySelectorAll<HTMLElement>(':scope > .tc-no-video');
+  if (getComputedStyle(dom).display !== 'grid') {
+    for (const w of tcs) for (const l of w.querySelectorAll<HTMLElement>(':scope > .tc-no-video-linha')) l.style.top = '';
+    return;
+  }
+  for (const w of tcs) {
+    const base = w.offsetParent;
+    const topo = (el: HTMLElement) => {
+      let y = 0;
+      for (let e: Element | null = el; e instanceof HTMLElement && e !== base; e = e.offsetParent) y += e.offsetTop;
+      return y;
+    };
+    const rotulos = [...dom.querySelectorAll<HTMLElement>(':scope > p[data-coluna="video"]')].map((p) => topo(p) + parseFloat(getComputedStyle(p).paddingTop));
+    const topoDoTc = topo(w);
+    let baixo = -Infinity;
+    for (const l of w.querySelectorAll<HTMLElement>(':scope > .tc-no-video-linha')) {
+      const ficha = l.firstElementChild as HTMLElement | null;
+      const par = ficha?.dataset.par;
+      const relogio = par ? dom.querySelector<HTMLElement>(`.tc-no-video-ja[data-par="${CSS.escape(par)}"]`) : null;
+      if (!ficha || !relogio) continue;
+      let meio = topo(relogio) + relogio.offsetHeight / 2 - ficha.offsetHeight / 2;
+      // o rótulo do tipo do vídeo ocupa o alto da primeira linha dele
+      const rotulo = rotulos.find((r) => meio + ficha.offsetHeight > r - 2 && meio < r + ALTURA_DO_ROTULO + 2);
+      if (rotulo !== undefined) meio = rotulo + ALTURA_DO_ROTULO + 4;
+      const top = Math.round(Math.max(meio - topoDoTc, baixo + 4, 0));
+      if (l.style.top !== `${top}px`) l.style.top = `${top}px`;
+      baixo = top + l.offsetHeight;
+    }
+  }
+}
+/** A altura do rótulo do tipo na margem (`.tipo-na-margem`). */
+const ALTURA_DO_ROTULO = 20;
+
+/* ---------- o vínculo: acender os dois lados ---------- */
+
+/** Acende os dois lados de um vínculo (o elo e o trecho criado; o relógio da fala e o TC do vídeo): uma regra só, fora
+    do editor, para não mexer nos nós do ProseMirror. */
+export function acenderOPar(par: string | null) {
+  let st = document.getElementById('par-aceso') as HTMLStyleElement | null;
+  if (!st) {
+    st = document.createElement('style');
+    st.id = 'par-aceso';
+    document.head.append(st);
+  }
+  const q = par ? CSS.escape(par) : '';
+  st.textContent = par
+    ? `.texto-escrita .marca-do-elo[data-par="${q}"] { color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); opacity: 1; }
+.texto-escrita .ficha-do-texto[data-par="${q}"], .texto-escrita .tc-no-video-ja[data-par="${q}"] { box-shadow: 0 0 0 2px color-mix(in srgb, var(--edicao) 45%, transparent); }
+.folha-escrita .texto-escrita[data-visao='colunas'] > p.na-grade[data-par="${q}"][data-coluna] { background-color: color-mix(in srgb, var(--c) 8%, transparent); border-radius: 8px; }`
+    : '';
 }
 
 /* ---------- o FLIP ---------- */
@@ -194,12 +298,15 @@ function divisoesDoDoc(doc: PMNode): Divisao[] {
   return out;
 }
 
-/** A divisão do trecho em `pos`, o lado dele e a altura (o lugar dele na pilha do lado). */
-function ondeEsta(doc: PMNode, pos: number): { divisao: Divisao; lado: Lado; altura: number } | null {
+/** As alturas (os degraus) de um lado da divisão. */
+const alturas = (lista: readonly NoDaDivisao[]) => alturasDaPilha(lista.map((x) => degrauDo(x.no)));
+
+/** A divisão do trecho em `pos`, o lado dele, o lugar dele na pilha do lado e a altura em que ele começa. */
+function ondeEsta(doc: PMNode, pos: number): { divisao: Divisao; lado: Lado; k: number; altura: number } | null {
   for (const divisao of divisoesDoDoc(doc))
     for (const lado of ['video', 'audio'] as const) {
-      const altura = divisao[lado].findIndex((x) => x.pos === pos);
-      if (altura >= 0) return { divisao, lado, altura };
+      const k = divisao[lado].findIndex((x) => x.pos === pos);
+      if (k >= 0) return { divisao, lado, k, altura: alturas(divisao[lado])[k] };
     }
   return null;
 }
@@ -207,7 +314,9 @@ function ondeEsta(doc: PMNode, pos: number): { divisao: Divisao; lado: Lado; alt
 const ini = (d: Divisao) => Math.min(...[...d.video, ...d.audio].map((x) => x.pos));
 const fim = (d: Divisao) => Math.max(...[...d.video, ...d.audio].map((x) => x.pos + x.no.nodeSize));
 const primeiro = (d: Divisao) => [...d.video, ...d.audio].sort((a, b) => a.pos - b.pos)[0];
-const comDivisao = (no: PMNode, divisao: boolean) => (!!no.attrs.divisao === divisao ? no : no.type.create({ ...no.attrs, divisao: divisao || null }, no.content, no.marks));
+/** O mesmo trecho com outra divisão e outro degrau (o texto fica igual). */
+const comLugar = (no: PMNode, divisao: boolean, degrau: number) =>
+  !!no.attrs.divisao === divisao && degrauDo(no) === degrau ? no : no.type.create({ ...no.attrs, divisao: divisao || null, degrau: degrau || null }, no.content, no.marks);
 
 /** O vídeo logo depois de `pos` que se juntaria à divisão de cima (ela passou a acabar no vídeo) ganha a divisão. */
 function guardarASeguinte(tr: Transaction, pos: number) {
@@ -217,27 +326,73 @@ function guardarASeguinte(tr: Transaction, pos: number) {
 }
 
 /**
- * Parte a divisão na altura `altura`: o que está nela ou abaixo, dos dois lados, vai para uma divisão nova, e o vídeo e
- * o áudio começam juntos ali. Devolve onde cada trecho foi parar, ou null quando não há o que partir (nada em cima ou
- * nada embaixo).
+ * Parte a divisão na altura `altura`: o que começa nela ou abaixo, dos dois lados, vai para uma divisão nova, e o vídeo
+ * e o áudio começam juntos ali (o degrau de quem desce conta do alto da divisão nova). Devolve onde cada trecho foi
+ * parar, ou null quando não há o que partir (nada em cima ou nada embaixo).
  */
 function partir(tr: Transaction, divisao: Divisao, altura: number): Map<number, number> | null {
-  const cima = [...divisao.video.slice(0, altura), ...divisao.audio.slice(0, altura)];
-  const baixo = [...divisao.video.slice(altura), ...divisao.audio.slice(altura)];
-  if (!cima.length || !baixo.length) return null;
+  const dV = alturas(divisao.video);
+  const dA = alturas(divisao.audio);
+  const cima = [...divisao.video.filter((_, n) => dV[n] < altura), ...divisao.audio.filter((_, n) => dA[n] < altura)];
+  const baixoV = divisao.video.map((x, n) => ({ x, d: dV[n] })).filter((y) => y.d >= altura);
+  const baixoA = divisao.audio.map((x, n) => ({ x, d: dA[n] })).filter((y) => y.d >= altura);
+  if (!cima.length || (!baixoV.length && !baixoA.length)) return null;
   const abria = primeiro(divisao).no.attrs.divisao === true;
-  const ordem = [...cima, ...baixo];
-  const nos = ordem.map((x, i) => comDivisao(x.no, i === 0 ? abria : i === cima.length));
+  const desce = (lista: { x: NoDaDivisao; d: number }[], abre: boolean) => lista.map((y, n) => ({ x: y.x, no: n === 0 ? comLugar(y.x.no, abre, y.d - altura) : y.x.no }));
+  const ordem = [...cima.map((x, i) => ({ x, no: i === 0 ? comLugar(x.no, abria, degrauDo(x.no)) : x.no })), ...desce(baixoV, true), ...desce(baixoA, !baixoV.length)];
   const de = ini(divisao);
   const novaPos = new Map<number, number>();
   let p = de;
-  ordem.forEach((x, i) => {
-    novaPos.set(x.pos, p);
-    p += nos[i].nodeSize;
-  });
-  tr.replaceWith(de, fim(divisao), nos);
+  for (const o of ordem) {
+    novaPos.set(o.x.pos, p);
+    p += o.no.nodeSize;
+  }
+  tr.replaceWith(
+    de,
+    fim(divisao),
+    ordem.map((o) => o.no),
+  );
   guardarASeguinte(tr, p);
   return novaPos;
+}
+
+/**
+ * Põe `novo` no lado `lado` da divisão, começando na altura `altura`, sem partir a divisão: se a altura já tem trecho
+ * desse lado, ele entra logo depois dele. Os de baixo ficam na altura deles quando o degrau dá para isso. Devolve a
+ * posição do trecho novo.
+ */
+function criarNaAltura(tr: Transaction, divisao: Divisao, lado: Lado, altura: number, novo: PMNode): number {
+  const meus = divisao[lado];
+  const d = alturas(meus);
+  let i = -1;
+  d.forEach((x, n) => x <= altura && (i = n));
+  const alvo = i >= 0 && d[i] === altura ? altura + 1 : altura;
+  const p1 = primeiro(divisao);
+  const ultimoVideo = divisao.video.at(-1);
+  const pos = i >= 0 ? meus[i].pos + meus[i].no.nodeSize : lado === 'video' || !ultimoVideo ? p1.pos : ultimoVideo.pos + ultimoVideo.no.nodeSize;
+  const levaADivisao = pos === p1.pos && p1.no.attrs.divisao === true;
+  const prox = meus[i + 1];
+  // as trocas de atributo não mudam as posições: o de baixo guarda a altura, e a divisão passa para o trecho novo
+  if (prox) tr.setNodeMarkup(prox.pos, undefined, { ...prox.no.attrs, degrau: Math.max(0, d[i + 1] - alvo - 1) || null, divisao: prox === p1 && levaADivisao ? null : prox.no.attrs.divisao });
+  if (levaADivisao && prox !== p1) tr.setNodeMarkup(p1.pos, undefined, { ...p1.no.attrs, divisao: null });
+  tr.insert(pos, novo.type.create({ ...novo.attrs, divisao: levaADivisao || null, degrau: alvo - (i >= 0 ? d[i] : -1) - 1 || null }, novo.content, novo.marks));
+  return pos;
+}
+
+/**
+ * Tira o trecho em `pos` sem mexer no lugar dos outros: o de baixo, do mesmo lado, herda a altura dele (o degrau dos
+ * dois, mais um), e a divisão passa para o seguinte.
+ */
+function tirarDaPilha(tr: Transaction, pos: number) {
+  const no = tr.doc.nodeAt(pos);
+  if (!no) return;
+  const onde = ondeEsta(tr.doc, pos);
+  const prox = onde?.divisao[onde.lado][onde.k + 1];
+  if (prox) tr.setNodeMarkup(prox.pos, undefined, { ...prox.no.attrs, degrau: degrauDo(prox.no) + degrauDo(no) + 1 });
+  const abria = no.attrs.divisao === true || (!!onde && primeiro(onde.divisao).pos === pos && !!ladoDoNo(tr.doc.resolve(pos).nodeBefore));
+  tr.delete(pos, pos + no.nodeSize);
+  const seguinte = tr.doc.nodeAt(pos);
+  if (abria && ladoDoNo(seguinte)) tr.setNodeMarkup(pos, undefined, { ...seguinte!.attrs, divisao: true });
 }
 
 const emColunas = (editor: Editor) => chave.getState(editor.state)?.ativo === true;
@@ -256,7 +411,7 @@ function enterNaCelula(editor: Editor): boolean {
   if ($from.depth < 1 || !ladoDoNo($from.parent)) return false;
   const tr = state.tr.deleteSelection();
   const { tipo } = tipoDoNo($from.parent);
-  tr.split(tr.selection.from, 1, [{ type: state.schema.nodes.paragraph, attrs: { ...$from.parent.attrs, tipo, confirmado: true, divisao: null, semPalpiteDeArte: null } }]);
+  tr.split(tr.selection.from, 1, [{ type: state.schema.nodes.paragraph, attrs: { ...$from.parent.attrs, tipo, confirmado: true, divisao: null, degrau: null, vinculo: null, origemDoVinculo: null, semPalpiteDeArte: null } }]);
   editor.view.dispatch(tr.scrollIntoView());
   return true;
 }
@@ -280,6 +435,19 @@ export function novaDivisao(editor: Editor): boolean {
 /** O topo do trecho na grade, sem a animação do FLIP (o `transform` não conta no `offsetTop`). */
 const topoNaGrade = (view: EditorView, el: HTMLElement) => view.dom.getBoundingClientRect().top + el.offsetTop - (el.offsetParent === view.dom ? 0 : view.dom.offsetTop);
 
+/** A altura do clique na divisão: a do trecho mais baixo, dos dois lados, que começa acima do clique. */
+function alturaNoClique(view: EditorView, divisao: Divisao, y: number): number {
+  let altura = 0;
+  for (const lado of ['video', 'audio'] as const) {
+    const d = alturas(divisao[lado]);
+    divisao[lado].forEach((x, n) => {
+      const el = view.nodeDOM(x.pos) as HTMLElement | null;
+      if (el && topoNaGrade(view, el) <= y + 1) altura = Math.max(altura, d[n]);
+    });
+  }
+  return altura;
+}
+
 /** O Alt+clique: no texto de um trecho, ele se parte no ponto clicado; no vão, a divisão se parte na altura do clique
     (embaixo dos trechos daquela altura, se o clique foi na metade de baixo deles). */
 function divisaoNoClique(editor: Editor, e: MouseEvent): boolean {
@@ -295,67 +463,57 @@ function divisaoNoClique(editor: Editor, e: MouseEvent): boolean {
       return novaDivisao(editor);
     }
   }
-  // no vão: a divisão do último trecho que começa acima do clique, e a altura do mais baixo dela que começa acima
-  let achado: { divisao: Divisao; altura: number; els: HTMLElement[] } | null = null;
-  for (const divisao of divisoesDoDoc(view.state.doc))
-    for (const lado of ['video', 'audio'] as const)
-      divisao[lado].forEach((x, altura) => {
-        const el = view.nodeDOM(x.pos) as HTMLElement | null;
-        if (!el || topoNaGrade(view, el) > e.clientY + 1) return;
-        if (!achado || achado.divisao !== divisao || altura > achado.altura) achado = { divisao, altura, els: [] };
-      });
-  if (!achado) return false;
-  const { divisao, altura } = achado as { divisao: Divisao; altura: number };
-  const naAltura = (['video', 'audio'] as const).flatMap((lado) => (divisao[lado][altura] ? [view.nodeDOM(divisao[lado][altura].pos) as HTMLElement] : []));
+  // no vão: a divisão do último trecho que começa acima do clique
+  const divisao = divisoesDoDoc(view.state.doc)
+    .filter((d) => [...d.video, ...d.audio].some((x) => {
+      const el = view.nodeDOM(x.pos) as HTMLElement | null;
+      return !!el && topoNaGrade(view, el) <= e.clientY + 1;
+    }))
+    .at(-1);
+  if (!divisao) return false;
+  const altura = alturaNoClique(view, divisao, e.clientY);
+  const naAltura = (['video', 'audio'] as const).flatMap((lado) => {
+    const d = alturas(divisao[lado]);
+    return divisao[lado].filter((_, n) => d[n] === altura).map((x) => view.nodeDOM(x.pos) as HTMLElement);
+  });
   const meio = Math.max(...naAltura.map((el) => topoNaGrade(view, el) + el.offsetHeight / 2));
   const tr = view.state.tr;
-  if (partir(tr, divisao, altura + (e.clientY > meio ? 1 : 0))) view.dispatch(tr);
+  if (partir(tr, divisao, altura + (naAltura.length && e.clientY > meio ? 1 : 0))) view.dispatch(tr);
   view.focus();
   return true;
 }
 
-/** Insere o trecho novo no topo do `lado` da divisão (o vídeo abre a divisão e leva a marca dela; o áudio vem depois do
-    último vídeo). Devolve a posição do trecho novo. */
-function inserirNoTopo(tr: Transaction, divisao: Divisao, lado: Lado, novo: PMNode): number {
-  if (lado === 'audio') {
-    const ultimo = divisao.video.at(-1);
-    const pos = ultimo ? ultimo.pos + ultimo.no.nodeSize : ini(divisao);
-    tr.insert(pos, novo);
-    return pos;
-  }
-  const p1 = primeiro(divisao);
-  const pos = p1.pos;
-  if (p1.no.attrs.divisao) {
-    tr.setNodeMarkup(pos, undefined, { ...p1.no.attrs, divisao: null });
-    tr.insert(pos, comDivisao(novo, true));
-  } else tr.insert(pos, novo);
-  return pos;
-}
-
 /** O que sai da origem quando o trecho muda de coluna: o trecho inteiro ou só um pedaço do texto dele. */
 type Tirar = 'trecho' | { from: number; to: number };
+let vez = 0;
+const novoVinculo = () => `elo-${Date.now().toString(36)}-${++vez}`;
 
-/** O trecho novo do outro lado, na altura do trecho em `pos` (a divisão se parte ali: os dois começam juntos). Com
-    `tirar`, a origem sai (o "Mover para"); com `celula`, o trecho novo fica na coluna até o cursor sair dele. */
-function criarNoOutroLado(editor: Editor, pos: number, novo: (lado: Lado) => PMNode, { tirar, celula = false }: { tirar?: Tirar; celula?: boolean } = {}): number | null {
+/** O trecho novo do outro lado, na altura do trecho em `pos` (sem partir a divisão). Com `tirar`, a origem sai (o
+    "Mover para"; o trecho que fica sem texto some); com `celula`, a escolha do tipo abre para o trecho novo; com
+    `vinculo`, os dois ficam ligados (o menu cruzado). */
+function criarNoOutroLado(editor: Editor, pos: number, novo: (lado: Lado) => PMNode, { tirar, celula = false, vinculo = false }: { tirar?: Tirar; celula?: boolean; vinculo?: boolean } = {}): number | null {
   const tr = editor.state.tr;
   if (tirar && tirar !== 'trecho') tr.delete(tirar.from, tirar.to);
   const onde = ondeEsta(tr.doc, pos);
   if (!onde) return null;
   const lado = outroLado(onde.lado);
-  const aqui = (onde.altura > 0 ? partir(tr, onde.divisao, onde.altura)?.get(pos) : undefined) ?? pos;
-  const depois = ondeEsta(tr.doc, aqui)!;
-  const no = novo(lado);
-  let em = inserirNoTopo(tr, depois.divisao, lado, no);
-  if (tirar === 'trecho') {
-    const origem = em <= aqui ? aqui + no.nodeSize : aqui;
-    const velho = tr.doc.nodeAt(origem)!;
-    tr.delete(origem, origem + velho.nodeSize);
-    if (origem < em) em -= velho.nodeSize;
-    const seguinte = tr.doc.nodeAt(origem);
-    if (velho.attrs.divisao && ladoDoNo(seguinte)) tr.setNodeMarkup(origem, undefined, { ...seguinte!.attrs, divisao: true });
+  let no = novo(lado);
+  if (vinculo) {
+    const id = novoVinculo();
+    tr.setNodeMarkup(pos, undefined, { ...tr.doc.nodeAt(pos)!.attrs, vinculo: id, origemDoVinculo: true });
+    no = no.type.create({ ...no.attrs, vinculo: id }, no.content, no.marks);
   }
-  tr.setSelection(TextSelection.create(tr.doc, em + 1 + no.content.size));
+  const k0 = tr.steps.length;
+  let em = criarNaAltura(tr, onde.divisao, lado, onde.altura, no);
+  const origem = tr.mapping.slice(k0).map(pos, 1);
+  const velho = tr.doc.nodeAt(origem);
+  if (tirar === 'trecho' || (tirar && velho && !velho.textContent.trim())) {
+    const k1 = tr.steps.length;
+    tirarDaPilha(tr, origem);
+    em = tr.mapping.slice(k1).map(em);
+  }
+  const criado = tr.doc.nodeAt(em)!;
+  tr.setSelection(TextSelection.create(tr.doc, em + 1 + criado.content.size));
   if (celula) tr.setMeta(chaveDaCelulaNova, { pos: em, coluna: lado } satisfies CelulaNova);
   editor.view.dispatch(tr.scrollIntoView());
   editor.view.focus();
@@ -385,38 +543,61 @@ export const NO_OUTRO_LADO: Record<Lado, readonly NoOutroLado[]> = {
   ],
 };
 
-/** O menu cruzado: cria o item na outra coluna, na altura do trecho do cursor; o Timecode e o Arquivo já vêm com a
-    ficha para preencher. */
+/** O menu cruzado: cria o item na outra coluna, na altura do trecho do cursor, ligado a ele; o Timecode e o Arquivo já
+    vêm com a ficha para preencher. */
 export function escreverNoOutroLado(editor: Editor, item: NoOutroLado): boolean {
   const { $from } = editor.state.selection;
   if (!ladoNoCursor(editor)) return false;
   const { paragraph } = editor.state.schema.nodes;
-  const em = criarNoOutroLado(editor, $from.before(1), () => paragraph.create({ tipo: item.tipo, confirmado: true }));
+  const em = criarNoOutroLado(editor, $from.before(1), () => paragraph.create({ tipo: item.tipo, confirmado: true }), { vinculo: true });
   if (em === null) return false;
   const comando = COMANDOS_DA_BARRA.find((c) => c.id === item.id && !c.tipo);
   if (comando) aplicarComando(editor, comando, { from: em + 1, to: em + 1, q: '' });
   return true;
 }
 
-/** O texto selecionado no áudio (dentro de um trecho só), para a "Criar arte com este texto". */
-export function selecaoNoAudio(editor: Editor): string | null {
+/** O clique no elo: o cursor vai para o fim do trecho criado do outro lado. */
+function irAoPar(editor: Editor, par: string): boolean {
+  let em = -1;
+  editor.state.doc.forEach((no, pos) => {
+    if (no.attrs.vinculo === par && !no.attrs.origemDoVinculo) em = pos + no.nodeSize - 1;
+  });
+  if (em < 0) return false;
+  editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, em)).scrollIntoView());
+  editor.view.focus();
+  return true;
+}
+
+/** O texto selecionado no áudio (de um trecho, ou os pedaços da seleção presa à coluna) e o trecho onde ele começa,
+    para a "Criar arte com este texto". */
+export function selecaoNoAudio(editor: Editor): { texto: string; pos: number } | null {
   const s = editor.state.selection;
-  if (s.empty || !emColunas(editor) || s.$from.parent !== s.$to.parent || ladoDoNo(s.$from.parent) !== 'audio') return null;
-  const texto = editor.state.doc.textBetween(s.from, s.to, ' ').replace(/\s+/g, ' ').trim();
-  return texto || null;
+  if (s.empty || !emColunas(editor)) return null;
+  const { $from } = s.ranges[0];
+  if ($from.depth < 1 || ladoDoNo($from.parent) !== 'audio') return null;
+  if (!(s instanceof SelecaoDaColuna) && (s.$to.depth < 1 || ladoDoNo(s.$to.parent) !== 'audio')) return null;
+  const texto = (s instanceof SelecaoDaColuna ? s.texto() : editor.state.doc.textBetween(s.from, s.to, ' ', ' ')).replace(/\s+/g, ' ').trim();
+  return texto ? { texto, pos: $from.before(1) } : null;
+}
+
+/** Parece letreiro (a sugestão "Criar arte no vídeo?"): curto, em caixa alta, ou com reticências no fim. */
+export function pareceLetreiro(texto: string): boolean {
+  const letras = texto.replace(/[^\p{L}]/gu, '');
+  const caixaAlta = letras.length >= 3 && letras === letras.toLocaleUpperCase('pt-BR');
+  return (texto.length <= 48 && texto.split(/\s+/).length <= 7) || caixaAlta || /(\.\.\.|…)\s*$/.test(texto);
 }
 
 /** "Criar arte com este texto": um trecho de arte no vídeo, na altura do áudio selecionado, com o texto dele (o áudio
     fica como estava). */
 export function criarArteDoAudio(editor: Editor): boolean {
-  const texto = selecaoNoAudio(editor);
-  if (!texto) return false;
+  const sel = selecaoNoAudio(editor);
+  if (!sel) return false;
   const { schema } = editor.state;
-  return criarNoOutroLado(editor, editor.state.selection.$from.before(1), () => schema.nodes.paragraph.create({ tipo: 'arte', confirmado: true }, schema.text(texto))) !== null;
+  return criarNoOutroLado(editor, sel.pos, () => schema.nodes.paragraph.create({ tipo: 'arte', confirmado: true }, schema.text(sel.texto))) !== null;
 }
 
-/** "Mover para o vídeo/áudio": o selecionado (ou o trecho inteiro) vai para a outra coluna, na mesma altura, com o tipo
-    do palpite dela; o tipo fica para escolher até o cursor sair. */
+/** "Mover para o vídeo/áudio": o selecionado (ou o trecho inteiro) vai para a outra coluna, na mesma altura, com o
+    palpite do tipo preso a ela (o "?" fica até alguém confirmar); a escolha do tipo abre enquanto o cursor está nele. */
 export function moverParaAOutraColuna(editor: Editor): boolean {
   if (!ladoNoCursor(editor)) return false;
   const { selection, doc, schema } = editor.state;
@@ -425,20 +606,15 @@ export function moverParaAOutraColuna(editor: Editor): boolean {
   const conteudo = inteiro ? doc.nodeAt(pos)!.content : selection.$from.parent.slice(selection.$from.parentOffset, selection.$to.parentOffset).content;
   const texto = conteudo.textBetween(0, conteudo.size, ' ');
   const tirar: Tirar = inteiro ? 'trecho' : { from: selection.from, to: selection.to };
-  return criarNoOutroLado(editor, pos, (lado) => schema.nodes.paragraph.create({ tipo: palpiteNaColuna(palpiteDoTipo(texto), lado), confirmado: false }, conteudo), { tirar, celula: true }) !== null;
+  return criarNoOutroLado(editor, pos, (lado) => schema.nodes.paragraph.create({ tipo: palpiteNaColuna(palpiteDoTipo(texto), lado), confirmado: false, coluna: lado }, conteudo), { tirar, celula: true }) !== null;
 }
 
-/** O clique na célula vazia: o cursor vai para lá, num trecho que nasce no alto dela, na coluna dela. Se a pessoa sai
-    sem escrever, ele some. */
-function escreverNaCelula(editor: Editor, cel: HTMLElement): boolean {
+/** Escreve na altura `altura` do lado `lado` da divisão: o cursor vai para um trecho que nasce ali, com o palpite preso
+    à coluna. Se a pessoa sai sem escrever, ele some e os outros voltam ao lugar. */
+function escreverNaAltura(editor: Editor, divisao: Divisao, lado: Lado, altura: number): boolean {
   const { view } = editor;
-  const lado = cel.dataset.coluna as Lado;
-  // a célula vem logo depois do último trecho da divisão dela
-  const depois = view.posAtDOM(cel, 0);
-  const divisao = divisoesDoDoc(view.state.doc).find((d) => fim(d) === depois);
-  if (!divisao) return false;
   const tr = view.state.tr;
-  const em = inserirNoTopo(tr, divisao, lado, view.state.schema.nodes.paragraph.create({ tipo: TIPOS_DA_CELULA[lado][0], confirmado: false }));
+  const em = criarNaAltura(tr, divisao, lado, altura, view.state.schema.nodes.paragraph.create({ tipo: TIPOS_DA_CELULA[lado][0], confirmado: false, coluna: lado }));
   tr.setSelection(TextSelection.create(tr.doc, em + 1))
     .setMeta(chaveDaCelulaNova, { pos: em, coluna: lado } satisfies CelulaNova)
     .setMeta('addToHistory', false);
@@ -447,8 +623,32 @@ function escreverNaCelula(editor: Editor, cel: HTMLElement): boolean {
   return true;
 }
 
-/** A célula nova (#460): segue o trecho pelas transações; quando o cursor sai dele, o vazio some (e a divisão volta ao
-    vizinho) e o escrito fica com o tipo da coluna, confirmado. */
+/** O clique na célula vazia: o trecho nasce na altura do clique, na coluna dela. */
+function escreverNaCelula(editor: Editor, cel: HTMLElement, y: number): boolean {
+  const { view } = editor;
+  // a célula vem logo depois do último trecho da divisão dela
+  const depois = view.posAtDOM(cel, 0);
+  const divisao = divisoesDoDoc(view.state.doc).find((d) => fim(d) === depois);
+  if (!divisao) return false;
+  return escreverNaAltura(editor, divisao, cel.dataset.coluna as Lado, alturaNoClique(view, divisao, y));
+}
+
+/** O clique no vão de um trecho alto, bem abaixo do texto dele e ao lado de um trecho do outro lado que começa mais
+    embaixo: o trecho novo nasce ali, na altura daquele. */
+function escreverNoVao(editor: Editor, p: HTMLElement, y: number): boolean {
+  const { view } = editor;
+  const r = document.createRange();
+  r.selectNodeContents(p);
+  if (y < r.getBoundingClientRect().bottom + 8) return false;
+  const onde = ondeEsta(view.state.doc, view.posAtDOM(p, 0) - 1);
+  if (!onde) return false;
+  const altura = alturaNoClique(view, onde.divisao, y);
+  if (altura <= onde.altura) return false;
+  return escreverNaAltura(editor, onde.divisao, onde.lado, altura);
+}
+
+/** A célula nova (#460): segue o trecho pelas transações; quando o cursor sai dele, o vazio some (e os outros voltam à
+    altura de antes) e o escrito fica como está: o tipo em palpite, com o "?", preso à coluna. */
 const celulaNova = new Plugin<CelulaNova | null>({
   key: chaveDaCelulaNova,
   state: {
@@ -479,11 +679,8 @@ const celulaNova = new Plugin<CelulaNova | null>({
     if (no?.type.name !== 'paragraph') return state.tr.setMeta(chaveDaCelulaNova, null);
     if ($from.depth >= 1 && $from.before(1) === celula.pos && no.attrs.confirmado !== true) return null;
     const tr = state.tr.setMeta(chaveDaCelulaNova, null).setMeta('addToHistory', false);
-    if (no.attrs.confirmado === true) return tr;
-    if (no.content.size) return tr.setNodeMarkup(celula.pos, undefined, { ...no.attrs, confirmado: true });
-    tr.delete(celula.pos, celula.pos + no.nodeSize);
-    const seguinte = tr.doc.nodeAt(celula.pos);
-    if (no.attrs.divisao && ladoDoNo(seguinte)) tr.setNodeMarkup(celula.pos, undefined, { ...seguinte!.attrs, divisao: true });
+    if (no.attrs.confirmado === true || no.content.size) return tr;
+    tirarDaPilha(tr, celula.pos);
     return tr;
   },
 });
@@ -502,6 +699,7 @@ export const Colunas = Extension.create<{ inicial: Visao }>({
     const { editor } = this;
     return [
       celulaNova,
+      pluginDaSelecao(() => emColunas(editor)),
       new Plugin<Estado>({
         key: chave,
         state: {
@@ -532,9 +730,37 @@ export const Colunas = Extension.create<{ inicial: Visao }>({
                 e.preventDefault();
                 return divisaoNoClique(editor, e);
               }
-              if (!cel) return false;
+              if (cel) {
+                e.preventDefault();
+                return escreverNaCelula(editor, cel, e.clientY);
+              }
+              const elo = (e.target as HTMLElement).closest?.<HTMLElement>('.marca-do-elo');
+              if (elo) {
+                e.preventDefault();
+                return irAoPar(editor, elo.dataset.par!);
+              }
+              const p = (e.target as HTMLElement).closest?.<HTMLElement>('.texto-escrita > p.na-grade');
+              if (p && escreverNoVao(editor, p, e.clientY)) {
+                e.preventDefault();
+                return true;
+              }
+              return false;
+            },
+            // passar sobre o elo, o trecho ligado, o relógio da fala ou o TC acende os dois lados
+            mouseover: (_view, e) => {
+              const el = (e.target as HTMLElement).closest?.<HTMLElement>('[data-par]');
+              acenderOPar(el?.dataset.par ?? null);
+              return false;
+            },
+            mouseleave: () => {
+              acenderOPar(null);
+              return false;
+            },
+            keydown: (_view, e) => {
+              const elo = (e.target as HTMLElement).closest?.<HTMLElement>('.marca-do-elo');
+              if (!elo || (e.key !== 'Enter' && e.key !== ' ')) return false;
               e.preventDefault();
-              return escreverNaCelula(editor, cel);
+              return irAoPar(editor, elo.dataset.par!);
             },
           },
         },
@@ -542,17 +768,26 @@ export const Colunas = Extension.create<{ inicial: Visao }>({
         view: () => {
           let antes = new Map<HTMLElement, DOMRect>();
           let assinatura = '';
+          // o TC acompanha a linha da sonora também quando a largura muda (a quebra das linhas muda)
+          const tamanho = typeof ResizeObserver === 'function' ? new ResizeObserver(() => alinharOsTcs(editor.view.dom)) : null;
           return {
             update: (view) => {
               const st = chave.getState(view.state);
               if (!st?.ativo) {
                 antes = new Map();
                 assinatura = '';
+                tamanho?.disconnect();
                 return;
               }
               if (assinatura && st.assinatura !== assinatura) animar(antes);
               assinatura = st.assinatura;
               antes = medir(view);
+              alinharOsTcs(view.dom);
+              tamanho?.observe(view.dom);
+            },
+            destroy: () => {
+              tamanho?.disconnect();
+              acenderOPar(null);
             },
           };
         },

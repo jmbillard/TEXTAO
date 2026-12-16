@@ -56,9 +56,11 @@ interface Props {
   contarSugestoes?: (n: number) => void;
   /** quem escreve guarda as âncoras refeitas quando o texto muda; o envio lido pela Pauta (#197) não é o texto vivo */
   guardarAncoras?: boolean;
+  /** nas colunas (#460), a folha não guarda a margem dos balões: eles abrem por cima, como na tela estreita */
+  colunas?: boolean;
 }
 
-export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, contarSugestoes, guardarAncoras = true }: Props) {
+export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, contarSugestoes, guardarAncoras = true, colunas = false }: Props) {
   const [lidos, setLidos] = useState<ComentariosLidos | null>(null);
   const [novo, setNovo] = useState<{ ancora: Ancora } | null>(null);
   const [ativo, setAtivo] = useState<string | null>(null);
@@ -66,7 +68,7 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
   const [mexidos, setMexidos] = useState<Set<string>>(() => new Set());
   const [caixinha, setCaixinha] = useState<Desfazivel | null>(null);
   const [, redesenhar] = useState(0);
-  const larga = useMedia(TELA_LARGA);
+  const larga = useMedia(TELA_LARGA) && !colunas;
   // no celular, o balão aberto é a folha de baixo: vai para o corpo da página, fora da folha que anima (o transform dela
   // prenderia o position: fixed)
   const celular = useMedia(TELA_DE_CELULAR);

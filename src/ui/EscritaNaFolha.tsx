@@ -3,12 +3,13 @@ import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/core';
 import { TextSelection } from '@tiptap/pm/state';
 import type { Slice } from '@tiptap/pm/model';
-import { celulaNoCursor, criarArteDoAudio, escreverNoOutroLado, ladoNoCursor, moverParaAOutraColuna, NO_OUTRO_LADO, novaDivisao, selecaoNoAudio } from '../editor/colunas';
+import { celulaNoCursor, criarArteDoAudio, escreverNoOutroLado, ladoNoCursor, moverParaAOutraColuna, NO_OUTRO_LADO, novaDivisao, pareceLetreiro, selecaoNoAudio } from '../editor/colunas';
 import { abrirBarraNoCursor, aceitarPalpiteDeArte, aplicarComando, TIPOS_DA_CELULA, palpiteDeArteEm, programaDaEscrita, recusarPalpiteDeArte, arteNoSelecionadoOuNoTrecho, barraNoCursor, darTipoNaSelecao, darTipoNoCursor, definirTipo, tipoDoNo, trechoNoCursor, trechosDaSelecao, type PonteDaEscrita } from '../editor/escrita';
 import { listarMarcas, marcaEm } from '../editor/extensoes';
 import { CICLO_DOS_TIPOS, COMANDO_DO_COMENTARIO, COMANDOS_DA_BARRA, comandosQueBatem, ESCOLHAS_DO_COMENTARIO, type EscolhaDoComentario, nomeDoArquivo, SOBRE_O_TIPO, type ComandoDaBarra, type FichaNoTexto, type TipoDoTrecho } from '../modelo/trecho';
 import { Icone, Selo, type NomeIcone } from './icones';
 import { MenuDeContexto, type ItemDoMenu } from './MenuDeContexto';
+import { SugestoesEmBotoes } from './pecas';
 import { PopoverMarca } from './TelaEditor';
 import { ATALHO_DE_COMENTAR, atalho, copiarTexto, semMovimento } from './util';
 import { useTecladoNaTela } from './tecladoNaTela';
@@ -110,7 +111,7 @@ function trechosNaMargem(editor: Editor, corpo: HTMLElement): TrechoNaMargem[] {
   return out;
 }
 
-function MargemDosTipos({ editor, escreve, abrir, aberto }: { editor: Editor; escreve: boolean; abrir: (t: TrechoNaMargem, el: HTMLElement) => void; aberto: number | null }) {
+function MargemDosTipos({ editor, escreve, palpites, abrir, aberto }: { editor: Editor; escreve: boolean; palpites: boolean; abrir: (t: TrechoNaMargem, el: HTMLElement) => void; aberto: number | null }) {
   const versao = useVersaoDoEditor(editor);
   const [trechos, setTrechos] = useState<TrechoNaMargem[]>([]);
   const [medida, remedir] = useReducer((n: number) => n + 1, 0);
@@ -131,7 +132,8 @@ function MargemDosTipos({ editor, escreve, abrir, aberto }: { editor: Editor; es
   const noCursor = trechoNoCursor(editor.state)?.pos;
   return (
     <div className="margem-dos-tipos" aria-label="O tipo de cada trecho">
-      {trechos.map((t) => {
+      {/* o último aprovado (a edição, #460) não tem palpite: o tipo vale como está */}
+      {(palpites ? trechos : trechos.map((x) => ({ ...x, confirmado: true }))).map((t) => {
         const sobre = SOBRE_O_TIPO[t.tipo];
         const dica = `${sobre.nome}${t.confirmado ? '' : ', adivinhado pelo texto'}${escreve ? '. Clique para trocar (ou Tab no trecho)' : ''}`;
         return (
@@ -474,6 +476,71 @@ function EscolhaDaCelula({ editor }: { editor: Editor }) {
   );
 }
 
+/* ---------- a sugestão da arte a partir do áudio (#460) ---------- */
+
+/** A seleção no áudio que parece letreiro (curta, em caixa alta ou com reticências) ganha, logo embaixo, "Criar arte no
+    vídeo?". Aparece um instante depois que a seleção para (não enquanto o mouse está apertado) e some quando ela muda
+    ou a folha rola. */
+function SugestaoDaArte({ editor }: { editor: Editor }) {
+  const [aqui, setAqui] = useState<{ x: number; y: number; texto: string } | null>(null);
+  useEffect(() => {
+    let t = 0;
+    let apertado = false;
+    const olhar = () => {
+      window.clearTimeout(t);
+      setAqui(null);
+      t = window.setTimeout(() => {
+        if (apertado || editor.isDestroyed) return;
+        const sel = selecaoNoAudio(editor);
+        if (!sel || !pareceLetreiro(sel.texto)) return;
+        const { ranges } = editor.state.selection;
+        const c = editor.view.coordsAtPos(ranges[ranges.length - 1].$to.pos);
+        setAqui({ x: Math.max(8, Math.min(c.left - 20, innerWidth - 240)), y: c.bottom + 6, texto: sel.texto });
+      }, 350);
+    };
+    // o toque na própria sugestão não conta (ele escolhe)
+    const naSugestao = (e: Event) => e.target instanceof Element && !!e.target.closest('.sugestao-da-arte');
+    const baixo = (e: PointerEvent) => {
+      if (naSugestao(e)) return;
+      apertado = true;
+      setAqui(null);
+    };
+    const cima = (e: PointerEvent) => {
+      if (naSugestao(e)) return;
+      apertado = false;
+      olhar();
+    };
+    const rolou = () => setAqui(null);
+    // a seleção presa à coluna não aparece no navegador: a troca vem pelo editor
+    editor.on('selectionUpdate', olhar);
+    document.addEventListener('pointerdown', baixo, true);
+    document.addEventListener('pointerup', cima, true);
+    addEventListener('scroll', rolou, true);
+    return () => {
+      window.clearTimeout(t);
+      editor.off('selectionUpdate', olhar);
+      document.removeEventListener('pointerdown', baixo, true);
+      document.removeEventListener('pointerup', cima, true);
+      removeEventListener('scroll', rolou, true);
+    };
+  }, [editor]);
+  if (!aqui) return null;
+  return createPortal(
+    <div className="sugestao-da-arte" style={{ left: aqui.x, top: aqui.y }} onPointerDown={(e) => (e.preventDefault(), e.stopPropagation())}>
+      <SugestoesEmBotoes
+        rotulo="Criar arte com o texto selecionado"
+        pergunta="Letreiro?"
+        opcoes={[{ valor: 'arte', nome: 'Criar arte no vídeo', dica: `Um trecho de arte no vídeo, na mesma altura: "${aqui.texto.slice(0, 60)}"` }]}
+        escolher={() => {
+          criarArteDoAudio(editor);
+          setAqui(null);
+        }}
+      />
+    </div>,
+    document.body,
+  );
+}
+
 /* ---------- a escolha do "/comentario" ---------- */
 
 /** O trecho com texto mais perto antes de `pos` (o de cima do trecho vazio), para o comentário ter o que grifar. */
@@ -632,9 +699,12 @@ export function EscritaNaFolha({
   arteAberta,
   abrirArte,
   comentarOTexto,
+  palpites = true,
 }: {
   editor: Editor;
   escreve: boolean;
+  /** sem eles, a margem mostra o tipo sem o "?" (o último aprovado, que a edição lê) */
+  palpites?: boolean;
   ponte: MutableRefObject<PonteDaEscrita>;
   arteAberta: string | null;
   abrirArte: (id: string | null) => void;
@@ -820,6 +890,7 @@ export function EscritaNaFolha({
       <MargemDosTipos
         editor={editor}
         escreve={escreve}
+        palpites={palpites}
         aberto={menuDoTipo?.pos ?? null}
         abrir={(t, el) => {
           if (menuDoTipo?.pos === t.pos) return setMenuDoTipo(null);
@@ -831,6 +902,7 @@ export function EscritaNaFolha({
       {menuDoTipo && <MenuDoTipo key={menuDoTipo.pos} editor={editor} pos={menuDoTipo.pos} x={menuDoTipo.x} y={menuDoTipo.y} fechar={() => setMenuDoTipo(null)} />}
       {menuDaFolha && <MenuDaFolha editor={editor} x={menuDaFolha.x} y={menuDaFolha.y} paraCima={menuDaFolha.paraCima} toque={menuDaFolha.toque} fechar={fecharOMenuDaFolha} comentar={comentarOTexto} />}
       {escreve && <EscolhaDaCelula editor={editor} />}
+      {escreve && <SugestaoDaArte editor={editor} />}
       {escolha && <MenuDoComentario x={escolha.x} y={escolha.y} acima={escolha.acima} escolher={escolherNoComentario} />}
       {menuAberto && barra && posDaBarra && <MenuDaBarra q={barra.q} lista={lista} ativo={Math.min(ativo, lista.length - 1)} x={posDaBarra.x} y={posDaBarra.y} acima={posDaBarra.acima} alturaMaxima={posDaBarra.alturaMaxima} escolher={escolherComando} apontar={setAtivo} />}
       {ficha && <BalaoDaFicha key={ficha.texto} ficha={ficha} x={ficha.x} y={ficha.y} />}
