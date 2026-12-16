@@ -21,7 +21,7 @@ const { join } = require('node:path');
 const { escolherNoBalao, semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
 const { esquemasDaRodada } = require('../variantes.cjs');
 
-const { LIA, MARINA, mostrarOsCartoes, pracaDaClaquete, subirEscrita } = require('./comum.cjs');
+const { LIA, MARINA, artesAbertas, mostrarOsCartoes, pracaDaClaquete, subirEscrita } = require('./comum.cjs');
 let chromium, devices;
 try {
   ({ chromium, devices } = require('playwright'));
@@ -184,6 +184,7 @@ async function principal() {
   const navegador = await chromium.launch();
   try {
     for (const email of [MARINA, DAVI]) await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': email } });
+    await artesAbertas(s.api, [MARINA, DAVI]);
     const marina = await aMarinaEnvia(navegador, s.url);
     console.log('✔ aprovado, o roteiro vai sozinho para a fila: a folha mostra a claquete, o andamento e o envio, sem o Enviar');
     await oDaviNaFila(navegador, s.url, {}, '04');

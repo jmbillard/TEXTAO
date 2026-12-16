@@ -22,7 +22,7 @@ const { mkdirSync, readdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
 
-const { LIA, MARINA, mostrarOsCartoes, subirEscrita } = require('./comum.cjs');
+const { LIA, MARINA, artesAbertas, mostrarOsCartoes, subirEscrita } = require('./comum.cjs');
 let chromium, devices;
 try {
   ({ chromium, devices } = require('playwright'));
@@ -382,6 +382,7 @@ async function principal() {
   const navegador = await chromium.launch();
   try {
     for (const email of [LIA, MARINA]) await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': email } });
+    await artesAbertas(s.api, [LIA, MARINA]);
     const id = await aMarinaEscreve(navegador, s.url);
     console.log('✔ o palpite com "?", o Tab, o "/" que filtra, a locação, as fichas (copiar), o Ctrl+U, a lista das artes, o rodapé e o "?"');
     await aLateralParada(navegador, s.url, id);

@@ -124,9 +124,9 @@ async function rodada(navegador, url, id, tema) {
   const sonora = await caixaDe(pg, '(Cap.77');
   assert.deepEqual({ coluna: tc.coluna, tc: tc.tc, origem: tc.origem }, { coluna: 'video', tc: '00:03:59:00', origem: 'Cap.77/bl03' });
   assert.ok(tc.x < sonora.x, 'o TC fica no vídeo, à esquerda da sonora');
-  // o vídeo um pouco mais largo que o áudio
+  // o vídeo na metade, arredondado para baixo na entrelinha (30 px), como no protótipo
   const larguras = await pg.evaluate(() => getComputedStyle(document.querySelector('.texto-escrita')).gridTemplateColumns.split(' ').map(parseFloat));
-  assert.ok(larguras[0] > larguras[1], `o vídeo mais largo: ${larguras}`);
+  assert.ok(larguras[0] % 30 === 0 && larguras[0] <= larguras[1] && larguras[1] - larguras[0] < 60, `o vídeo na metade, em entrelinhas: ${larguras}`);
   // na fala fica só o relógio
   const naFala = await pg.locator('.texto-escrita > p[data-tipo="sonora"] .tc-no-video-ja').first().evaluate((f) => ({ ficha: f.classList.contains('ficha-do-texto'), tamanho: getComputedStyle(f).fontSize, largura: f.getBoundingClientRect().width }));
   assert.deepEqual({ ficha: naFala.ficha, tamanho: naFala.tamanho }, { ficha: true, tamanho: '0px' }, 'o TC some da fala');

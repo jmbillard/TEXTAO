@@ -483,7 +483,7 @@ async function escreverEMandar(navegador, url) {
   await p.keyboard.press('Enter');
   await p.keyboard.type('SÁBADO, 11H', { delay: 6 });
   await p.keyboard.press('ControlOrMeta+u');
-  await p.waitForSelector('.artes-da-escrita .arte-da-escrita >> nth=1');
+  await p.waitForSelector('.artes-da-escrita .arte-da-escrita >> nth=1', { state: 'attached' });
   // #433: a praça na folha, obrigatória para mandar para aprovar
   await escolherNoBalao(await pracaDaClaquete(p), 'RJ');
   await p.waitForSelector('.escrita-salvo[data-salvamento="salvo"]', { timeout: 10000 });
@@ -1114,7 +1114,7 @@ async function oLogoTemNomeNeutro(navegador, url) {
   await p.waitForSelector('.folha-escrita:not(.chegando)', { timeout: 20000 });
   const artes = p.locator('.artes-da-escrita');
   await artes.waitFor();
-  assert.match(await artes.innerText(), /Logo da emissora/, 'a lista de artes da folha diz "Logo da emissora"');
+  assert.match(await artes.textContent(), /Logo da emissora/, 'a lista de artes da folha diz "Logo da emissora"');
   await capturar(p, '15-folha-logo-da-emissora-escuro');
   assert.deepEqual(erros, []);
   await ctx.close();

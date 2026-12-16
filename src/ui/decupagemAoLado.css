@@ -56,9 +56,9 @@
   .pagina-escrita.com-decupagem .folha-escrita { --coluna-dos-comentarios: 0px; }
   .pagina-escrita.com-decupagem .folha-escrita-corpo { padding-right: 0; }
   .pagina-escrita.com-decupagem:not(.modo-folha, [data-visao='colunas']) .folha-escrita { padding-inline: 32px; }
-  /* nas Colunas, a cabeça na largura do protótipo (96 px da borda à esquerda e 24 px à direita, numa folha de 64 px de
-     recuo): a claquete cabe numa linha, sem quebrar no meio da data */
-  .pagina-escrita.com-decupagem[data-visao='colunas']:not(.modo-folha) .folha-escrita-cabeca { margin-inline: 12px -40px; padding-left: 20px; }
+  /* nas Colunas, a cabeça na largura do protótipo: a folha já tem o recuo dele (76 px à esquerda e 24 px à direita,
+     escrita.css), e a cabeça vai de ponta a ponta do texto; a claquete cabe numa linha, sem quebrar no meio da data */
+  .pagina-escrita.com-decupagem[data-visao='colunas']:not(.modo-folha) .folha-escrita-cabeca { margin-inline: 0; padding-left: 20px; }
 }
 /* o minimapa, de 1360 px para cima, é a primeira coluna; abaixo disso, sai (minimapa.css) e o espaço vai para as duas */
 @media (min-width: 1360px) {

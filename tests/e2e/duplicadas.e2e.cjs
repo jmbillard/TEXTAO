@@ -2,10 +2,10 @@
 //
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com a produção da arte, o
 // Trello e o acervo falsos (linhas e cards fictícios): as rotas /api/duplicadas são as de verdade. A lista e o caso
-// aberto saem só da produção (nenhum pedido ao Trello, ADR 0006). No computador, claro e escuro: a aba com o número de
+// aberto saem só da produção (do Trello, o caso aberto só confere que cada card existe). No computador, claro e escuro: a aba com o número de
 // casos, o período, "Lido da produção", a busca, as três seções; abrir um caso mostra os cards lado a lado com as
-// diferenças e a sugestão, que a pessoa troca; o card apagado no Trello, que continua na produção; o caso de três
-// cards. Ignorar (#66) pela linha,
+// diferenças e a sugestão, que a pessoa troca; o caso de três cards; no fim, o card apagado no Trello: o caso aberto diz
+// que a Produção saiu das Duplicadas, e o caso sai da lista. Ignorar (#66) pela linha,
 // com o motivo: o caso sai da lista e do contador, vai para Resolvidas e para o Registro; Reabrir devolve. Quem não é
 // administrador não vê a aba. No celular, claro e escuro: a lista e o caso aberto com os cards empilhados, Resolvidas e
 // o Registro, só consulta (sem Ignorar nem Reabrir). Apagar (#67): no modo só olhar (o padrão) não há Apagar; liberado
@@ -76,11 +76,11 @@ card(4795, 'Show da Noite 20/11', AGORA - 6.3 * DIA + 3 * HORA, { closed: true, 
 card(4840, 'Arena do Domingo 23/11', AGORA - 2.4 * DIA, { checkItems: 3, status: ['PRODUZINDO'], designers: ['Designer Três'], due: exibicao(4) });
 card(4843, 'Arena do Domingo 23/11', AGORA - 2.4 * DIA + 26 * 60_000, { closed: true, idMembers: [], checkItems: 3, due: exibicao(4) });
 card(4851, 'ARENA DO DOMINGO_23_11', AGORA - 2.4 * DIA + 8 * HORA, { closed: true, idMembers: [], checkItems: 2, anexos: [], due: exibicao(4) });
-// todos abertos; o segundo card do Jornal não existe mais no Trello
+// todos abertos; o segundo card do Jornal é apagado no Trello no fim (cardApagadoNoTrello)
 card(4700, 'Cozinha de Vó 18/11', AGORA - 9.5 * DIA, { status: ['FINALIZADO'], idList: 'saidaG5' });
 card(4702, 'Cozinha de Vo 18/11', AGORA - 9.2 * DIA, { status: ['ENTRADA'] });
 card(4760, 'Jornal da Tarde(Chamada)21/11 SP', AGORA - 5.5 * DIA, { idList: 'entradaSP', designers: ['Designer Dois'] });
-card(4763, 'JORNAL DA TARDE(CHAMADA)21/11 SP', AGORA - 5.3 * DIA, { idList: 'entradaSP', sumiu: true });
+card(4763, 'JORNAL DA TARDE(CHAMADA)21/11 SP', AGORA - 5.3 * DIA, { idList: 'entradaSP' });
 // todos arquivados
 card(4600, 'Novela Sinfonia 12/11', AGORA - 15.5 * DIA, { closed: true, idList: 'entregues', status: ['FINALIZADO'], entregue: true });
 card(4604, 'Novela Sinfonia 12/11', AGORA - 15.2 * DIA, { closed: true });
@@ -136,9 +136,11 @@ const LINHA_DO_SHOW = {
 const FRASES_DO_SHOW = [`entrou ${diaHoraLocal(CRIADO_SHOW).join(' ')}`, '2 de 4 artes'];
 const pedidosDaLinha = [];
 
-/** O Trello de mentira: a aba não lê o Trello (ADR 0006); o pedido que chegar fica anotado e o teste confere que não
-    chegou nenhum. Apagar (#67) só escreve: o comentário no card que fica e o DELETE do que sai. */
+/** O Trello de mentira: a lista não lê o Trello, e o caso aberto só confere que cada card existe (o GET do card); o
+    pedido que chegar fica anotado. Apagar (#67) só escreve: o comentário no card que fica e o DELETE do que sai. */
 const pedidosAoTrello = [];
+/** O que foi pedido ao Trello além da conferência de que o card existe. */
+const alemDeConferir = () => pedidosAoTrello.filter((x) => !/^GET \/1\/cards\/[0-9a-f]{24}$/.test(x));
 const ok = (dados = {}) => ({ ok: true, status: 200, json: async () => dados, text: async () => '' });
 /** Os cards que o PROMeiro criou (recriar da cópia, #68). */
 const CRIADOS = [];
@@ -299,7 +301,7 @@ async function noComputador(navegador, url, tema) {
   const tabela = caso(p, 'Show da Noite').locator('.tabela-dup');
   await tabela.waitFor();
   assert.equal(await caso(p, 'Show da Noite').locator('.linha-dup').getAttribute('aria-expanded'), 'true');
-  assert.deepEqual(pedidosAoTrello, [], 'o caso aberto não lê o Trello');
+  assert.deepEqual([...new Set(pedidosAoTrello)].sort(), [4790, 4795].map((n) => `GET /1/cards/${CARDS.find((x) => x.idShort === n).id}`).sort(), 'o caso aberto só confere que os cards existem');
   assert.deepEqual(await textos(tabela.locator('.cabeca .sugestao-dup')), ['Sugestão: fica. Não foi arquivado na entrada.', 'Provável duplicado. Arquivado sem sair da entrada.']);
   const rotulos = await textos(tabela.locator('[role=rowheader]'));
   for (const r of ['Nome no Trello', 'Lista', 'Membros', 'Anexos', 'Exibição']) assert.ok(!rotulos.includes(r), `sem a linha ${r} (era do Trello)`);
@@ -331,18 +333,6 @@ async function noComputador(navegador, url, tema) {
   // fechar o caso
   await caso(p, 'Show da Noite').locator('.linha-dup').click();
   assert.equal(await p.locator('.tabela-dup').count(), 0);
-
-  // o card apagado no Trello continua na produção: o caso mostra o que o Teable tem (o PROMeiro não lê o Trello)
-  await caso(p, 'Jornal da Tarde').locator('.linha-dup').click();
-  const sumido = caso(p, 'Jornal da Tarde').locator('.tabela-dup');
-  await sumido.waitFor();
-  assert.deepEqual(await textos(sumido.locator('.cabeca .sugestao-dup')), ['Sugestão: fica. Tem designers.', 'Provável duplicado. Sem designers.']);
-  const linhaDoSumido = async (rotulo) => textos(sumido.locator('[role=row]', { has: p.locator('[role=rowheader]', { hasText: new RegExp(`^${rotulo}$`) }) }).locator('[role=cell]'));
-  assert.deepEqual(await linhaDoSumido('Designers'), ['Designer Dois≠', '—≠']);
-  assert.deepEqual(pedidosAoTrello, [], 'nada lido no Trello');
-  await semRolagemDeLado(p, `computador ${nome}, card apagado no Trello`);
-  await capturar(p, `02b-detalhe-card-apagado-${nome}`);
-  await caso(p, 'Jornal da Tarde').locator('.linha-dup').click();
 
   // três cards: fica um, saem dois; com três, o último que fica não sai
   await caso(p, 'Arena do Domingo').locator('.linha-dup').click();
@@ -531,7 +521,7 @@ async function apagarNoComputador(navegador, url) {
   assert.equal(await botao.isDisabled(), true, 'com o código do outro card, apagado');
   await dialogo.locator('.codigo-dup input').fill(cod(primeiro).toUpperCase());
   assert.equal(await botao.isDisabled(), false);
-  assert.deepEqual(pedidosAoTrello, [], 'nada no Trello antes de confirmar');
+  assert.deepEqual(alemDeConferir(), [], 'nada no Trello antes de confirmar');
   await semRolagemDeLado(p, 'computador, confirmação de apagar');
   await capturar(p, '20-apagar-confirmacao-claro', { tela: true });
   await botao.click();
@@ -539,7 +529,7 @@ async function apagarNoComputador(navegador, url) {
   assert.equal((await dialogo.locator('h2').textContent()).trim(), `Card …${cod(primeiro)} apagado`);
   assert.match(await dialogo.locator('.feito-dup').textContent(), /3 artes do acervo passaram para o card que fica/);
   // no Trello, só escritas: o comentário no card que fica e o DELETE do que sai
-  assert.deepEqual(pedidosAoTrello, [`POST /1/cards/${segundo}/actions/comments`, `DELETE /1/cards/${primeiro}`]);
+  assert.deepEqual(alemDeConferir(), [`POST /1/cards/${segundo}/actions/comments`, `DELETE /1/cards/${primeiro}`]);
   assert.deepEqual(pedidosAoTeable, ['PATCH /api/table/tblAcervo/record']);
   assert.deepEqual(ACERVO.filter((a) => a.atracao[0].id === 'recShow').map((a) => a.claquete[0].id), ['rec4795', 'rec4795', 'rec4795']);
   await capturar(p, '21-apagar-resultado-claro', { tela: true });
@@ -573,7 +563,7 @@ async function apagarNoComputador(navegador, url) {
   assert.equal(await botaoRecriar.isDisabled(), true, 'sem o Entendi, apagado');
   await recriar.locator('.conferi-dup input').check();
   assert.equal(await botaoRecriar.isDisabled(), false);
-  assert.deepEqual(pedidosAoTrello, [], 'nada no Trello antes de confirmar');
+  assert.deepEqual(alemDeConferir(), [], 'nada no Trello antes de confirmar');
   await semRolagemDeLado(p, 'computador, confirmação de recriar');
   await capturar(p, '23-recriar-confirmacao-claro', { tela: true });
   await botaoRecriar.click();
@@ -612,6 +602,32 @@ async function apagarNoComputador(navegador, url) {
   console.log('ok: recriar: no Registro, a confirmação (o que volta, o que não volta, Entendi) faz o card novo sem ler o Trello, a linha e o acervo voltam, o caso volta à lista e não recria duas vezes');
 }
 
+/** O card apagado direto no Trello (404): o caso aberto diz que a Produção saiu das Duplicadas, e o caso sai da lista. */
+async function cardApagadoNoTrello(navegador, url) {
+  const sumido = CARDS.find((x) => x.idShort === 4763);
+  CARDS.splice(CARDS.indexOf(sumido), 1);
+  const tema = esquemasDaRodada()[0];
+  const nome = tema === 'dark' ? 'escuro' : 'claro';
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema });
+  const aba = p.locator('.abas-cad .aba-dup');
+  await aba.locator('.rot', { hasText: 'Duplicadas 6' }).waitFor();
+  await aba.click();
+  await p.locator('.secao-dup').first().waitFor();
+  await caso(p, 'Jornal da Tarde').locator('.linha-dup').click();
+  const aviso = caso(p, 'Jornal da Tarde').locator('.saiu-dup');
+  await aviso.waitFor();
+  assert.equal((await aviso.textContent()).trim(), `O card …${sumido.id.slice(-4)} não existe mais no Trello: a Produção dele saiu das Duplicadas.`);
+  await semRolagemDeLado(p, `computador ${nome}, card apagado no Trello`);
+  await capturar(p, `02b-card-apagado-no-trello-${nome}`);
+  // a lista se relê: o caso fecha a vaga e o contador cai
+  await p.waitForFunction(() => document.querySelectorAll('.linha-dup').length === 5, null, { timeout: 10000 });
+  assert.equal(await caso(p, 'Jornal da Tarde').count(), 0);
+  assert.equal((await aba.locator('.rot').textContent()).trim(), 'Duplicadas 5');
+  assert.deepEqual(erros, [], 'card apagado no Trello: erros na página');
+  await ctx.close();
+  console.log('ok: o card apagado no Trello (404): o caso aberto diz que a Produção saiu das Duplicadas, e o caso sai da lista');
+}
+
 async function principal() {
   const { criarAcervo } = await import(join(RAIZ, 'servidor', 'acervo.mjs'));
   const acervo = criarAcervo({ ...ENV_TRELLO, ...ACERVO_GRAVA }, { consultar, buscar: buscarNoTeable });
@@ -622,8 +638,9 @@ async function principal() {
     for (const tema of esquemasDaRodada()) await noComputador(navegador, s.url, tema);
     await semSerAdministrador(navegador, s.url);
     for (const tema of esquemasDaRodada()) await noCelular(navegador, s.url, tema);
-    assert.deepEqual(pedidosAoTrello, [], 'nada lido no Trello (ADR 0006)');
+    assert.deepEqual(alemDeConferir(), [], 'do Trello, só a conferência de que os cards existem');
     await apagarNoComputador(navegador, s.url);
+    await cardApagadoNoTrello(navegador, s.url);
   } finally {
     await navegador.close();
     await s.descer();

@@ -96,9 +96,12 @@ button.convite-da-folha-saida { color: var(--tinta); }
 /* deitado, o seletor volta para a linha do estado */
 @media (max-width: 1000px) and (max-height: 500px) and (orientation: landscape) {
   .folha-escrita-topo { flex-direction: row; align-items: center; }
-  /* #460: o celular deitado, nas colunas, com as margens do protótipo: a da esquerda (a dos tipos) maior, a da direita
-     curta (o vídeo e o áudio meio a meio: `pontosDaFolha.css`) */
+}
+/* #460: nas colunas, as margens do protótipo: a da esquerda (a dos tipos) maior, a da direita curta, e o título no recuo
+   dele (o vídeo e o áudio meio a meio: `pontosDaFolha.css`) */
+@media (min-width: 601px) {
   .folha-escrita:has(.texto-escrita[data-visao='colunas']):not(.modo-folha) { padding-left: 76px; padding-right: 24px; }
+  .folha-escrita:has(.texto-escrita[data-visao='colunas']):not(.modo-folha) .folha-escrita-cabeca { padding-left: 20px; }
 }
 
 /* #460: o autocompletar da claquete, embaixo do título (a lista do MenuLigar), por cima da página; sem lugar embaixo,
@@ -176,11 +179,16 @@ button.convite-da-folha-saida { color: var(--tinta); }
   animation: aparecer-fundo var(--medio) var(--suave) both;
 }
 .tipo-na-margem.palpite { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 38%, transparent); }
-.tipo-na-margem i { font-style: normal; margin-left: 1px; color: var(--ultra); }
+/* no toque, o rótulo guarda a cara e ganha a área de toque de 44 px em volta */
+@media (pointer: coarse) { .tipo-na-margem::after { content: ''; position: absolute; inset: -12px -4px; } }
+/* o "?" do palpite, discreto: cinza, como o resto do rótulo apagado */
+.tipo-na-margem i { font-style: normal; margin-left: 1px; color: var(--tinta3); }
 .tipo-na-margem.no-cursor, .tipo-na-margem:hover, .tipo-na-margem[aria-expanded='true'] { opacity: 1; }
 .tipo-na-margem:hover, .tipo-na-margem[aria-expanded='true'] { background: color-mix(in srgb, var(--c) 12%, transparent); }
 .tipo-na-margem:focus-visible { opacity: 1; outline: 2px solid var(--ultra); outline-offset: 1px; }
 .tipo-na-margem:disabled { cursor: default; background: none; }
+/* só para ler (a edição, o aprovado): o cursor não destaca o rótulo, todos iguais */
+.tipo-na-margem.no-cursor:disabled:not(:hover, :focus-visible) { opacity: 0.62; }
 /* o trecho vazio sem tipo não precisa de rótulo, só onde está o cursor */
 .tipo-na-margem.vazio:not(.no-cursor) { opacity: 0; }
 /* a troca do tipo reescreve o rótulo */
@@ -235,10 +243,12 @@ button.convite-da-folha-saida { color: var(--tinta); }
 /* o caminho inteiro numa pílula só: a pasta mais clara e o nome. O `<wbr>` depois de cada barra parte a pílula em
    pedaços; só o primeiro leva o ícone e o canto da esquerda, e só o último, o da direita (#460) */
 .texto-escrita .ficha-do-texto-pasta { margin-right: 0; padding-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; color: var(--tinta3); }
-.texto-escrita :is(.ficha-do-texto-pasta + .ProseMirror-widget + .ficha-do-texto-arquivo, .caminho-proposto + .ficha-do-texto-arquivo) { margin-left: 0; padding-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
-.texto-escrita :is(.ficha-do-texto-pasta + .ProseMirror-widget + .ficha-do-texto-arquivo, .caminho-proposto + .ficha-do-texto-arquivo)::before { display: none; }
+.texto-escrita :is(.ficha-do-texto-pasta + .ProseMirror-widget + .ficha-do-texto-arquivo, .caminho-proposto + .ficha-do-texto-arquivo, .caminho-proposto + .etq > .ficha-do-texto-arquivo:first-child) { margin-left: 0; padding-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.texto-escrita :is(.ficha-do-texto-pasta + .ProseMirror-widget + .ficha-do-texto-arquivo, .caminho-proposto + .ficha-do-texto-arquivo, .caminho-proposto + .etq > .ficha-do-texto-arquivo:first-child)::before { display: none; }
 /* o caminho quebra depois da barra (o `<wbr>` da decoração) e só no aperto, dentro do nome; nunca vaza da caixa */
-.texto-escrita .ficha-do-texto-arquivo { overflow-wrap: anywhere; }
+/* o nome longo quebra no meio sem passar da coluna: o pedaço que quebra não leva o recuo da direita (o recuo clonado não
+   entra na conta da quebra e vazava 2 px) */
+.texto-escrita .ficha-do-texto-arquivo { overflow-wrap: anywhere; -webkit-box-decoration-break: slice; box-decoration-break: slice; }
 .texto-escrita .ficha-do-texto-arquivo::before { top: calc(1px + 0.5em); }
 /* a ficha que o cursor toca guarda a fonte, o corpo e o recuo da ficha parada: só ganha o contorno de "em edição" */
 .texto-escrita .ficha-do-texto.ficha-em-edicao { cursor: text; animation: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 40%, transparent); }
@@ -289,6 +299,15 @@ html.com-cursor-do-texto .texto-escrita[contenteditable='true'] { caret-color: t
 .menu-da-barra .menu-item.ativo .selo, .menu-do-tipo .menu-item.ativo .selo { color: var(--c, var(--tinta)); background: color-mix(in srgb, var(--c, var(--tinta)) 20%, transparent); }
 .menu-da-barra mark { background: none; color: var(--ultra); font-weight: 700; }
 .menu-do-tipo kbd.menu-atalho { font: 600 10.5px var(--mono); }
+/* o "Recado para…" do /comentario: na largura do que escreve, sem caixa alta e sem rolar na caixa */
+.menu.menu-da-barra.menu-do-comentario { width: max-content; min-width: 300px; max-height: none; overflow: visible; padding: 4px; }
+.menu-do-comentario .menu-cab-escrita { padding: 8px 10px 4px; font: 600 12px var(--sans); letter-spacing: 0; text-transform: none; }
+.menu-do-comentario .menu-item { border-radius: 8px; padding: 6px 8px; }
+.menu-do-comentario .selo { border-radius: 6px; }
+.menu-do-comentario kbd.menu-atalho { padding: 0; background: none; border: 0; box-shadow: none; font: 500 12px var(--sans); }
+.menu-do-comentario .menu-sep { margin: 4px 8px; }
+/* no toque não há as teclas 1 a 4: sem o número, a dica do comentário cabe em duas linhas no celular */
+@media (pointer: coarse) { .menu-do-comentario kbd.menu-atalho { display: none; } }
 
 /* o balão da ficha: o nome, o caminho inteiro e o copiar */
 .balao-da-ficha { width: 340px; max-width: calc(100vw - 24px); gap: 6px; }
@@ -327,6 +346,8 @@ footer.rodape-da-escrita {
 .rodape-da-escrita .tempo-em-numero[data-passou] > b { color: var(--falta); }
 .rodape-da-escrita .atalhos-da-escrita { display: inline-flex; gap: 14px; align-items: center; }
 .rodape-da-escrita .atalhos-da-escrita > span { padding: 0; border: 0; gap: 6px; align-items: center; }
+/* no celular não há teclado de atalhos: o "? atalhos" sai do rodapé */
+@media (max-width: 600px) { .rodape-da-escrita .atalhos-da-escrita { display: none; } }
 .rodape-da-escrita kbd { font: 600 10.5px var(--mono); padding: 1px 5px; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -341,6 +362,12 @@ footer.rodape-da-escrita {
   .pagina-escrita:not(.modo-folha) .escrita > .escrita-lado:has(> .claquete-da-escrita) > * { width: auto; margin-inline: 12px; }
   .menu-do-tipo { min-width: 0; width: min(320px, calc(100vw - 24px)); }
   .menu.menu-da-barra { width: min(360px, calc(100vw - 24px)); }
+  .menu.menu-da-barra.menu-do-comentario { width: calc(100vw - 24px); min-width: 0; }
+}
+/* no celular e no tablet, o cadeado é o mesmo quadrado arredondado do Comentar ao lado (o mesmo raio e o mesmo fundo) */
+@media (max-width: 1100px) {
+  .escrita-visibilidade .visibilidade { border-radius: 9px; }
+  .escrita-visibilidade .visibilidade:not(.publico) { background: var(--cartao); }
 }
 
 /* ================= ver: Texto | Colunas | Folha e o .docx (#193, #231) ================= */
@@ -433,6 +460,8 @@ footer.rodape-da-escrita {
 .pagina-escrita.modo-folha > :not(.escrita, .sair-da-folha) { display: none; }
 body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { display: none; }
 .pagina-escrita.modo-folha .escrita { grid-template-columns: minmax(0, 1fr); max-width: 900px; padding-top: 72px; }
+/* a página da Folha na largura do protótipo (#460): estreita como a do .docx na tela, no começo da coluna, como lá */
+.pagina-escrita.modo-folha .escrita > .folha-escrita { width: 100%; max-width: 532px; }
 .pagina-escrita.modo-folha .escrita-lado { display: none; }
 .sair-da-folha { position: fixed; top: 14px; right: 18px; z-index: 40; display: flex; align-items: center; gap: 10px; animation: entrar-suave 0.35s 0.1s var(--suave) both; }
 .sair-da-folha .botao { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; }
@@ -467,6 +496,9 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
 .folha-escrita.modo-folha .texto-escrita > p[data-tipo='comentario'] { font-style: italic; }
 .folha-escrita.modo-folha .texto u.arte { font-weight: 700; color: inherit; text-decoration: underline; text-decoration-color: currentColor; text-decoration-thickness: 1px; text-underline-offset: 0.15em; background: none; }
 .folha-escrita.modo-folha .texto .etq { font: inherit; color: inherit; background: none; padding: 0; }
+/* o recado da produção na folha: o texto normal, na cor da produção (como o trecho de produção escrito), não a
+   etiqueta antiga em serifa itálica cinza */
+.folha-escrita .texto .etq[data-tipo='producao'] { font: inherit; letter-spacing: inherit; color: var(--producao) !important; padding: 0; }
 /* as fichas voltam a ser o texto, com o caminho inteiro, como no .docx */
 .folha-escrita.modo-folha .texto-escrita .ficha-do-texto { padding: 0; margin: 0; font: inherit; color: inherit; background: none; animation: none; }
 .folha-escrita.modo-folha .texto-escrita .ficha-do-texto::before { display: none; }
@@ -536,6 +568,12 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
   .texto-escrita .tc-no-video .ficha-do-texto { font-size: 12px; }
   .folha-escrita-corpo:has(.texto-escrita[data-visao='colunas']) .margem-dos-tipos { display: none; }
   .folha-escrita.modo-folha { padding: 40px 18px 60px; }
+  /* na Folha estreita, o TC da sonora fica dentro da caixa do vídeo de cima (a última linha dela), não solto entre as
+     caixas */
+  .folha-escrita.modo-folha .texto-escrita[data-visao='colunas'] > p.fecha:has(+ .tc-no-video) { border-bottom-width: 0; }
+  .folha-escrita.modo-folha .texto-escrita[data-visao='colunas'] > .tc-no-video { display: block; justify-self: stretch; width: auto; margin: -1px 0 0 -1px; padding: 0 8pt 6pt; border: 1px solid var(--folha-borda); border-top-width: 0; animation: none; }
+  .folha-escrita.modo-folha .texto-escrita .tc-no-video .ficha-do-texto { padding: 0; background: none; font: 400 8pt/1.5 var(--sans); color: inherit; }
+  .folha-escrita.modo-folha .texto-escrita .tc-no-video .ficha-do-texto::before { display: none; }
   .pagina-escrita.modo-folha .escrita { padding-top: 60px; }
   .sair-da-folha { top: 10px; right: 10px; }
 }
@@ -588,7 +626,7 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
 .polegar-barra code { font: 600 19px/1 var(--mono); color: var(--ultra); }
 .polegar-arte { color: var(--ultra); }
 .polegar-arte[aria-pressed='true'] { background: var(--ultra-suave); }
-.polegar-enviar { display: inline-flex; align-items: center; gap: 6px; min-width: 48px; height: 44px; padding: 0 14px 0 12px; border-radius: 10px; font-size: 14px; white-space: nowrap; }
+.polegar-enviar { display: inline-grid; place-items: center; min-width: 48px; height: 44px; padding: 0 12px; border-radius: 10px; }
 
 /* #460: com um trecho selecionado, a barra da seleção: os tipos dos trechos selecionados, a Arte, o comentar e o "mais"
    (as ações entram de novo, sem a barra saltar) */

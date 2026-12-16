@@ -1,13 +1,14 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { PRODUCOES_MUDARAM, useAoMudar } from './aoVivo';
-import { apagarProducao, devolverProducao } from '../dados/armazenamento';
+import { apagarProducao, apagarProducaoDaDuplicada, devolverProducao, devolverProducaoDaDuplicada } from '../dados/armazenamento';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
 
 /* Apagar no card aberto (#297), do lado da tela: a Produção apagada some na hora de todas as telas (as Produções, o
    Hoje, a Pauta, as contagens), antes de o servidor responder, e a caixinha do desfazer (60 s, a mesma de sempre com o
    prazo mais longo) fica no App, por cima de tudo: o card aberto fecha ao apagar, e a caixinha continua. Desfazer
    devolve a Produção (o servidor tira a marca) e as telas releem. Com "apagar também no Trello", é o servidor que apaga
-   lá depois do prazo: a tela não precisa esperar. */
+   lá depois do prazo: a tela não precisa esperar. A lixeira das Duplicadas usa o mesmo caminho e a mesma caixinha, com
+   as rotas dela (quem vê as Duplicadas apaga e desfaz). */
 
 /** O prazo da caixinha do apagar (o servidor espera um pouco mais para apagar no Trello). */
 export const PRAZO_DO_APAGAR = 60_000;
@@ -35,6 +36,8 @@ interface Caixinha {
   producao: string;
   claquete: string;
   trello: boolean;
+  /** apagada pela lixeira das Duplicadas: o desfazer vai pela rota delas */
+  daDuplicada?: boolean;
   desfazendo?: boolean;
   erro?: string;
 }
@@ -50,12 +53,12 @@ const mudouNoServidor = () => window.dispatchEvent(new Event(PRODUCOES_MUDARAM))
  * Apaga a Produção: some na hora, abre a caixinha e vai ao servidor. Recusado, volta e lança (o card aberto diz o
  * porquê).
  */
-export async function apagarOCard(producao: string, claquete: string, trello: boolean): Promise<void> {
+export async function apagarOCard(producao: string, claquete: string, trello: boolean, duplicada?: { fica: string | null }): Promise<void> {
   apagadas.add(producao);
   avisar();
   try {
-    const r = await apagarProducao(producao, trello);
-    mostrar({ id: Date.now(), producao, claquete, trello: r.trello });
+    const r = duplicada ? { ...(await apagarProducaoDaDuplicada(producao, duplicada.fica)), trello: false } : await apagarProducao(producao, trello);
+    mostrar({ id: Date.now(), producao, claquete, trello: r.trello, daDuplicada: !!duplicada });
     mudouNoServidor();
   } catch (e) {
     apagadas.delete(producao);
@@ -67,7 +70,7 @@ export async function apagarOCard(producao: string, claquete: string, trello: bo
 async function desfazer(c: Caixinha) {
   mostrar({ ...c, desfazendo: true });
   try {
-    await devolverProducao(c.producao);
+    await (c.daDuplicada ? devolverProducaoDaDuplicada : devolverProducao)(c.producao);
     apagadas.delete(c.producao);
     avisar();
     mostrar(null);

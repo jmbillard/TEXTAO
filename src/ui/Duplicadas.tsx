@@ -25,6 +25,7 @@ import { Icone } from './icones';
 import { plural } from './util';
 import { LinhaDoTempoDoCard } from './LinhaDoTempo';
 import { Vagas } from './vagas';
+import { apagarOCard, PRODUCOES_MUDARAM } from './apagarDoCard';
 
 /* Aba Duplicadas dos Cadastros (#65): as linhas da produção da arte (cada uma de um card) com a mesma claquete, praça
    e versão. A lista sai só da produção; só o caso aberto lê do Trello os cards dele. Só administradores: a lista por
@@ -34,6 +35,10 @@ import { Vagas } from './vagas';
    da direita), e Reabrir devolve. Nada muda no Trello nem no Teable. No celular, só consulta (sem os botões).
    Apagar (#67), no caso aberto e fora do modo só olhar: um card por vez, com a confirmação à prova de engano (os dois
    cards lado a lado, o que acontece em cada sistema, "Conferi" e o código do card que sai digitado).
+   A lixeira, ao lado do "Fica / Sai" de cada card (também no celular): apaga a Produção do PROMeiro (e, depois do
+   desfazer, a linha dela no Teable; o card do Trello fica), com a confirmação no lugar e a caixinha do desfazer do
+   apagar (apagarDoCard.tsx). A coluna fecha a vaga, e a dupla que fica com um card só sai da lista.
+   O card que não existe mais no Trello: o caso aberto diz que a Produção saiu das Duplicadas, e a lista se relê.
    Recriar (#68), no Registro, no computador e fora do modo só olhar: o card apagado vira um card novo, feito só da
    cópia, com a confirmação que diz o que volta e o que não volta (o que só existia no Trello). */
 
@@ -94,6 +99,15 @@ export function useDuplicadas(pode: boolean, aberta: boolean, busca: string) {
   useEffect(() => {
     if (pode && aberta) void lerRegistro();
   }, [pode, aberta]); // eslint-disable-line react-hooks/exhaustive-deps
+  // o desfazer da lixeira devolve a Produção: o caso volta à lista
+  const lerAgora = useRef(ler);
+  lerAgora.current = ler;
+  useEffect(() => {
+    if (!pode) return;
+    const reler = () => lerAgora.current();
+    window.addEventListener(PRODUCOES_MUDARAM, reler);
+    return () => window.removeEventListener(PRODUCOES_MUDARAM, reler);
+  }, [pode]);
   useEffect(() => {
     if (!pode) return;
     // a busca espera a pessoa parar de digitar
@@ -288,6 +302,7 @@ export function ListaDeDuplicadas({ lista, falha, lendo, dias, mudarDias, renova
                   celular={celular}
                   ignorar={pedirIgnorar && (() => pedirIgnorar(c))}
                   apagar={apagar}
+                  relerLista={() => void depoisDeApagar()}
                 />
                 )}
               </Vagas>
@@ -425,7 +440,7 @@ function DialogoIgnorar({ claquete, fechar, confirmar }: { claquete: string; fec
 /** O que o caso aberto precisa para apagar: depois de apagar (a lista e o registro de novo) e fechar o caso. */
 type ParaApagar = { depois: () => Promise<void>; fechar: () => void };
 
-function LinhaDoCaso({ caso, aberto, alternar, dias, celular, ignorar, apagar }: { caso: ResumoDaDuplicada; aberto: boolean; alternar: () => void; dias: number; celular: boolean; ignorar?: () => void; apagar?: ParaApagar }) {
+function LinhaDoCaso({ caso, aberto, alternar, dias, celular, ignorar, apagar, relerLista }: { caso: ResumoDaDuplicada; aberto: boolean; alternar: () => void; dias: number; celular: boolean; ignorar?: () => void; apagar?: ParaApagar; relerLista: () => void }) {
   return (
     <div className={`caso-dup${aberto ? ' aberto' : ''}${ignorar ? ' com-acao' : ''}`}>
       <div className="envolta-dup">
@@ -451,7 +466,7 @@ function LinhaDoCaso({ caso, aberto, alternar, dias, celular, ignorar, apagar }:
           </button>
         )}
       </div>
-      {aberto && <DetalheDoCaso id={caso.id} dias={dias} celular={celular} ignorar={ignorar} apagar={apagar} />}
+      {aberto && <DetalheDoCaso id={caso.id} dias={dias} celular={celular} ignorar={ignorar} apagar={apagar} relerLista={relerLista} />}
     </div>
   );
 }
@@ -506,27 +521,108 @@ function useEscolha(caso: CasoDaDuplicada | null) {
   return { saem, ficar, sair };
 }
 
-function DetalheDoCaso({ id, dias, celular, ignorar, apagar }: { id: string; dias: number; celular: boolean; ignorar?: () => void; apagar?: ParaApagar }) {
+/** Quanto a coluna (ou o card, no celular) leva para fechar a vaga: o `--medio` com folga; sem movimento, na hora. */
+const FECHAR_A_VAGA_MS = 260;
+const semMovimento = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * A lixeira de um card do caso: o ícone (o nome no `title`) e, no lugar dele, a confirmação ("Apagar esta Produção?",
+ * Cancelar e Apagar).
+ */
+function LixeiraDoCard({ confirmando, pedir, cancelar, apagar, indo }: { confirmando: boolean; pedir: () => void; cancelar: () => void; apagar: () => void; indo: boolean }) {
+  const sim = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (confirmando) sim.current?.focus();
+  }, [confirmando]);
+  if (!confirmando)
+    return (
+      <button type="button" className="botao-icone pequeno lixeira-dup" title="Apagar esta Produção" aria-label="Apagar esta Produção" onClick={pedir}>
+        <Icone nome="lixo" tam={15} />
+      </button>
+    );
+  return (
+    <div className="confirma-lixeira-dup" role="group" aria-label="Apagar esta Produção">
+      <span className="pergunta-dup">Apagar esta Produção? O card do Trello fica.</span>
+      <span className="botoes-dup">
+        <button type="button" className="botao" disabled={indo} onClick={cancelar}>
+          Cancelar
+        </button>
+        <button type="button" ref={sim} className="botao perigo-cheio" disabled={indo} onClick={apagar}>
+          {indo ? 'Apagando…' : 'Apagar'}
+        </button>
+      </span>
+    </div>
+  );
+}
+
+function DetalheDoCaso({ id, dias, celular, ignorar, apagar, relerLista }: { id: string; dias: number; celular: boolean; ignorar?: () => void; apagar?: ParaApagar; relerLista: () => void }) {
   const [caso, setCaso] = useState<CasoDaDuplicada | null>(null);
   const [falha, setFalha] = useState('');
+  // o card cujo Trello não existe mais desfez a dupla: a frase, e a lista se relê logo depois
+  const [saiu, setSaiu] = useState('');
   // o card que está sendo apagado (a confirmação aberta); `leitura` relê o caso depois de a confirmação fechar
   const [apagando, setApagando] = useState<string | null>(null);
   const [leitura, setLeitura] = useState(0);
+  // a lixeira: o card com a confirmação aberta, o que está saindo (a vaga fechando) e a recusa do servidor
+  const [confirmando, setConfirmando] = useState<string | null>(null);
+  const [saindo, setSaindo] = useState<string | null>(null);
+  const [recusa, setRecusa] = useState('');
+  const relerAgora = useRef(relerLista);
+  relerAgora.current = relerLista;
   useEffect(() => {
     let vivo = true;
     setCaso(null);
     setFalha('');
+    setSaiu('');
     lerCasoDeDuplicada(id, dias).then(
-      (c) => vivo && setCaso(c),
+      (c) => {
+        if (!vivo) return;
+        if ('saiuDasDuplicadas' in c) setSaiu(c.saiuDasDuplicadas);
+        else setCaso(c);
+      },
       (e: Error) => vivo && setFalha(e.message),
     );
     return () => {
       vivo = false;
     };
   }, [id, dias, leitura]);
+  useEffect(() => {
+    if (!saiu) return;
+    const t = setTimeout(() => relerAgora.current(), 3500);
+    return () => clearTimeout(t);
+  }, [saiu]);
   const { saem, ficar, sair } = useEscolha(caso);
   if (falha) return <p className="cad-falha dup-falha">{falha}</p>;
+  if (saiu) return <p className="cad-vazio detalhe-dup saiu-dup">{saiu}</p>;
   if (!caso) return <p className="cad-vazio detalhe-dup carregando">Lendo o caso na produção…</p>;
+  const lixeira = (c: CardDaDuplicada) => {
+    if (!c.producao) return null;
+    const producao = c.producao;
+    const apagarAgora = async () => {
+      const outros = caso.cards.filter((x) => x.id !== c.id);
+      const fica = caso.cards.find((x) => x.id === quemFica(caso, saem) && x.id !== c.id) ?? outros[0];
+      setRecusa('');
+      setSaindo(c.id);
+      const vaga = new Promise((ok) => setTimeout(ok, semMovimento() ? 0 : FECHAR_A_VAGA_MS));
+      try {
+        await apagarOCard(producao, c.claquete, false, { fica: fica?.producao ?? null });
+      } catch (e) {
+        setSaindo(null);
+        setConfirmando(null);
+        setRecusa(e instanceof Error ? e.message : 'O servidor não apagou a Produção.');
+        return;
+      }
+      await vaga;
+      setConfirmando(null);
+      // sobrou um card só: a dupla deixa de ser duplicada e sai da lista; com mais, o caso é lido de novo
+      if (outros.length < 2) relerAgora.current();
+      else {
+        setSaindo(null);
+        setLeitura((n) => n + 1);
+      }
+    };
+    return <LixeiraDoCard confirmando={confirmando === c.id} indo={saindo === c.id} pedir={() => (setRecusa(''), setConfirmando(c.id))} cancelar={() => setConfirmando(null)} apagar={() => void apagarAgora()} />;
+  };
   const sugestao = (c: CardDaDuplicada) => (
     <p className="sugestao-dup">
       <b>{caso.sugestao.fica === c.id ? 'Sugestão: fica.' : 'Provável duplicado.'}</b> {c.motivo === 'Sugestão: fica.' ? '' : c.motivo}
@@ -534,6 +630,7 @@ function DetalheDoCaso({ id, dias, celular, ignorar, apagar }: { id: string; dia
   );
   const rodape = (
     <div className="acoes-dup">
+      {recusa && <p className="cad-falha dup-falha">{recusa}</p>}
       <p className="explica-dup">
         A sugestão usa os sinais da produção da arte: arquivado na entrada, designers, quem entrou primeiro na produção, saída ou entregue.
         {celular ? ' Ignorar só no computador.' : ' Você pode trocar.'}
@@ -575,38 +672,51 @@ function DetalheDoCaso({ id, dias, celular, ignorar, apagar }: { id: string; dia
     return (
       <div className="detalhe-dup empilhado">
         {caso.cards.map((c, i) => (
-          <article key={c.id} className={`card-dup ${caso.sugestao.fica === c.id ? 'fica' : 'sai'}`} aria-label={`Card ${i + 1}: ${c.claquete}`}>
-            <span className="selo-dup">{caso.sugestao.fica === c.id ? 'Sugestão: fica' : 'Sugestão: duplicado'}</span>
-            {sugestao(c)}
-            <dl>
-              {LINHAS.map((l) => (
-                <div key={l.rotulo} className={difere(l, caso.cards) ? 'difere' : undefined}>
-                  <dt>{l.rotulo}</dt>
-                  <dd>{l.valor(c, i, caso.cards)}</dd>
-                </div>
-              ))}
-            </dl>
-          </article>
+          <div key={c.id} className={`vaga-card-dup${saindo === c.id ? ' saindo' : ''}`}>
+            <article className={`card-dup ${caso.sugestao.fica === c.id ? 'fica' : 'sai'}`} aria-label={`Card ${i + 1}: ${c.claquete}`}>
+              <div className="topo-card-dup">
+                <span className="selo-dup">{caso.sugestao.fica === c.id ? 'Sugestão: fica' : 'Sugestão: duplicado'}</span>
+                {lixeira(c)}
+              </div>
+              {sugestao(c)}
+              <dl>
+                {LINHAS.map((l) => (
+                  <div key={l.rotulo} className={difere(l, caso.cards) ? 'difere' : undefined}>
+                    <dt>{l.rotulo}</dt>
+                    <dd>{l.valor(c, i, caso.cards)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </article>
+          </div>
         ))}
         {rodape}
       </div>
     );
+  // a coluna que sai fecha a vaga (de 1fr a 0fr), e as outras se alargam
+  const colunas = caso.cards.map((c) => (saindo === c.id ? 'minmax(0, 0fr)' : 'minmax(0, 1fr)')).join(' ');
+  const naColuna = (c: CardDaDuplicada) => `col-dup ${saem.includes(c.id) ? 'sai' : 'fica'}${saindo === c.id ? ' saindo' : ''}`;
   return (
     <div className="detalhe-dup">
-      <div className="tabela-dup" role="table" aria-label={`Cards de ${caso.claquete}`} style={{ gridTemplateColumns: `minmax(120px, 0.8fr) repeat(${caso.cards.length}, minmax(0, 1fr))` }}>
+      <div className="tabela-dup" role="table" aria-label={`Cards de ${caso.claquete}`} style={{ gridTemplateColumns: `minmax(120px, 0.8fr) ${colunas}` }}>
         <div role="row" className="cabeca">
           <span role="columnheader" />
           {caso.cards.map((c, i) => {
             const sai = saem.includes(c.id);
             return (
-              <div key={c.id} role="columnheader" className={`col-dup ${sai ? 'sai' : 'fica'}`}>
-                <div className="fica-sai" role="radiogroup" aria-label={`O card ${i + 1}: ${c.claquete}`}>
-                  <button type="button" role="radio" aria-checked={!sai} onClick={() => ficar(c.id)}>
-                    Fica
-                  </button>
-                  <button type="button" role="radio" aria-checked={sai} onClick={() => sair(c.id)}>
-                    Sai
-                  </button>
+              <div key={c.id} role="columnheader" className={naColuna(c)}>
+                <div className="topo-col-dup">
+                  {confirmando !== c.id && (
+                    <div className="fica-sai" role="radiogroup" aria-label={`O card ${i + 1}: ${c.claquete}`}>
+                      <button type="button" role="radio" aria-checked={!sai} onClick={() => ficar(c.id)}>
+                        Fica
+                      </button>
+                      <button type="button" role="radio" aria-checked={sai} onClick={() => sair(c.id)}>
+                        Sai
+                      </button>
+                    </div>
+                  )}
+                  {lixeira(c)}
                 </div>
                 {sugestao(c)}
               </div>
@@ -619,7 +729,7 @@ function DetalheDoCaso({ id, dias, celular, ignorar, apagar }: { id: string; dia
             <div key={l.rotulo} role="row" className={d ? 'difere' : undefined}>
               <span role="rowheader">{l.rotulo}</span>
               {caso.cards.map((c, i) => (
-                <span key={c.id} role="cell" className={`col-dup ${saem.includes(c.id) ? 'sai' : 'fica'}`}>
+                <span key={c.id} role="cell" className={naColuna(c)}>
                   {l.valor(c, i, caso.cards)}
                   {d && <i className="ne" aria-label="diferente">≠</i>}
                 </span>
@@ -1147,7 +1257,7 @@ export function PainelDasDuplicadas({
       {recriando && <DialogoRecriar a={recriando} depois={depoisDeRecriar} fechar={() => setRecriando(null)} />}
       <p className="regra-dup">
         <b>Como o PROMeiro acha:</b> as linhas da produção da arte com card (sem as de filme) que entraram no período, abertas e arquivadas, agrupadas
-        pela claquete sem acento, caixa e pontuação, pela praça e pela versão. Nada é lido do Trello: apagar e recriar só escrevem nele. Versões diferentes (-2, V2, B, Opção) não contam como duplicadas. Só administradores veem esta aba.
+        pela claquete sem acento, caixa e pontuação, pela praça e pela versão. Do Trello, o caso aberto só confere se cada card existe: o card que não existe mais sai daqui, e a Produção fica. Versões diferentes (-2, V2, B, Opção) não contam como duplicadas. Só administradores veem esta aba.
       </p>
     </aside>
   );

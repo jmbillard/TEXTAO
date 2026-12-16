@@ -46,6 +46,11 @@ async function mostrarOsCartoes(p) {
   await p.waitForSelector('.coluna-da-decupagem.com-cartoes');
 }
 
+/** As Artes abertas de começo para `emails` (a escolha guardada no servidor): para o teste que lê a lista das artes. */
+async function artesAbertas(api, emails) {
+  for (const email of emails) await fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': email }, body: JSON.stringify({ 'artes.recolhida': false }) });
+}
+
 /**
  * A praça mora na claquete (#460, como no protótipo): mostra os cartões ao lado da Decupagem, abre a claquete recolhida
  * e devolve o seletor da praça.
@@ -69,4 +74,4 @@ async function pracaDaClaquete(p) {
   return praca;
 }
 
-module.exports = { LIA, MARINA, ENV_CADASTROS, buscarEm, mostrarOsCartoes, pracaDaClaquete, subirEscrita, RAIZ };
+module.exports = { LIA, MARINA, ENV_CADASTROS, artesAbertas, buscarEm, mostrarOsCartoes, pracaDaClaquete, subirEscrita, RAIZ };

@@ -195,7 +195,8 @@ describe('a aba Duplicadas pelas Produções do PROMeiro (#355)', () => {
       expect(semData(b), `${dias} dias`).toEqual(semData(a));
       for (const caso of a.casos) {
         const [da, db] = [await velha.detalhe(caso.id, { dias }), await nova.detalhe(caso.id, { dias })];
-        const sem = (d: { cards: Record<string, unknown>[] }) => ({ ...d, lidoEm: null, cards: d.cards.map((c) => ({ ...c, modificadoEm: null })) });
+        // a Produção do card (o Apagar da lixeira) só o PROMeiro tem
+        const sem = (d: { cards: Record<string, unknown>[] }) => ({ ...d, lidoEm: null, cards: d.cards.map((c) => ({ ...c, modificadoEm: null, producao: null })) });
         expect(sem(db), caso.id).toEqual(sem(da));
       }
     }
