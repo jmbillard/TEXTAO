@@ -184,7 +184,6 @@ export function useCabecaDoCard(area: RefObject<HTMLElement | null>, pronto: boo
     const fa = fotos();
     a.classList.add('encolhida');
     const fb = fotos();
-    a.classList.remove('medindo');
     const n = Math.max(0, fa.h - fb.h);
     m.formas = {
       cab,
@@ -207,6 +206,11 @@ export function useCabecaDoCard(area: RefObject<HTMLElement | null>, pronto: boo
     a.style.setProperty('--h2', `${fb.h}px`);
     void cab.offsetHeight;
     pintar(m.p);
+    // o "medindo" (sem transição) sai só com a cabeça já na forma de agora: saindo antes, a volta da encolhida (o título
+    // de 16 px para 19 px no celular) virava transição com o movimento reduzido (0,01 ms em tudo), o grifo da prioridade
+    // mudava de tamanho, a cabeça media de novo e a transição recomeçava, sem parar, com o texto grifado preso em 16 px
+    void cab.offsetHeight;
+    a.classList.remove('medindo');
   }, [area, pintar]);
 
   useLayoutEffect(() => {
