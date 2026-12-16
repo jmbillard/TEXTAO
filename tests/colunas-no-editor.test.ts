@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Editor } from '@tiptap/core';
+import History from '@tiptap/extension-history';
+import { redoDepth, undoDepth } from '@tiptap/pm/history';
 import { extensoesDoRoteiro, listarMarcas, marcarArte } from '../src/editor/extensoes';
 import { Escrita, definirTipo } from '../src/editor/escrita';
 import { Colunas, criarArteDoAudio, escreverNoOutroLado, moverParaAOutraColuna, mudarVisao, NO_OUTRO_LADO, novaDivisao, pareceLetreiro, selecaoNoAudio, visaoDe } from '../src/editor/colunas';
@@ -185,6 +187,22 @@ describe('as divisões e o menu cruzado das colunas (#460)', () => {
     expect(resumo(e)[1]).toBe('locucao? o locutor fala');
     e.commands.setTextSelection(2);
     expect(resumo(e)[1]).toBe('locucao? o locutor fala');
+  });
+
+  it('a célula nova entra no desfazer: o Ctrl+Z tira o escrito e a célula, e o documento volta ao de antes', () => {
+    const vizinho = { ...p('Fumaça no galpão', 'producao'), attrs: { tipo: 'producao', confirmado: true, degrau: 1 } };
+    editor = new Editor({ extensions: [...extensoesDoRoteiro(), History, Escrita, Colunas.configure({ inicial: 'colunas' })], content: { type: 'doc', content: [p('Abre no fogo.', 'edicao'), p('NESTE SÁBADO.', 'locucao'), p('OITO CHURRASQUEIROS.', 'locucao'), vizinho] } });
+    const e = editor;
+    const antes = e.getJSON();
+    const celula = e.view.dom.querySelector<HTMLElement>('.celula-vazia[data-coluna="video"]')!;
+    celula.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
+    e.commands.insertContent('Plano fechado');
+    expect(resumo(e)).toContain('edicao? Plano fechado');
+    while (undoDepth(e.state)) e.commands.undo();
+    expect(e.getJSON()).toEqual(antes);
+    // e o refazer traz a célula com o escrito, no mesmo lugar
+    while (redoDepth(e.state)) e.commands.redo();
+    expect(resumo(e)).toContain('edicao? Plano fechado');
   });
 
   it('o trecho que sai da coluna não tira os outros do lugar: o de baixo herda a altura dele', () => {

@@ -62,7 +62,8 @@ import { AVISO_DA_PONTUACAO, pontuacaoSobrando } from '../modelo/marcaDaArte';
 import { AvisoNaArte } from './ArteDaProducao';
 import { ArtesDaRevisao, CaminhosDaRevisao, InformacoesDaRevisao, PessoasDaRevisao, useProducaoDoRoteiro } from './InformacoesDaRevisao';
 import { abrirEscolhaDoRedator } from './redatorDaRevisao';
-import { BlocosDaDecupagem, BotaoDosCartoes, DivisorDaDecupagem, FolhaDaDecupagem, irALinha, useDecupagem } from './DecupagemDoRoteiro';
+import { BlocosDaDecupagem, BotaoDosCartoes, DivisorDaDecupagem, FolhaDaDecupagem, useDecupagem } from './DecupagemDoRoteiro';
+import { irAoTrecho } from './irAoTrecho';
 import { artesRecolhidas, escolhaDaFolha, funcaoDeQuemUsa, lembrarArtesRecolhidas, lembrarFolha } from '../dados/armazenamento';
 import type { FolhaDoRoteiro } from '../modelo/folhaDoRoteiro';
 import { FundoDasFolhas, SeletorDaFolha, useFolhasA4 } from './FolhasA4';
@@ -1678,11 +1679,11 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
     </>
   );
   // o clique num TC da Decupagem: no original, volta ao texto antes (a troca das vistas anima)
-  const irAoTrecho = (onde: number) => {
+  const irAoTrechoDoTexto = (onde: number) => {
     if (!editor) return;
-    if (!noOriginal) return irALinha(editor, onde);
+    if (!noOriginal) return irAoTrecho(editor, onde);
     setVista('texto');
-    setTimeout(() => irALinha(editor, onde), semMovimento() ? 0 : 320);
+    setTimeout(() => irAoTrecho(editor, onde), semMovimento() ? 0 : 320);
   };
   const menuMais = (
     <div className="exportar">
@@ -1969,7 +1970,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
               {artesNaLateral}
               {caminhosNaLateral}
               <BlocosDaDecupagem editor={editor} versao={docVersao} />
-              {decupagemAoLado && <BlocosDaDecupagem editor={editor} versao={decupagem} tcs={{ lida: decupagem, recolhida: decupagemRecolhida, alternar: () => setDecupagemRecolhida((v) => !v), porAqui: !!editor?.isEditable, ir: irAoTrecho }} />}
+              {decupagemAoLado && <BlocosDaDecupagem editor={editor} versao={decupagem} tcs={{ lida: decupagem, recolhida: decupagemRecolhida, alternar: () => setDecupagemRecolhida((v) => !v), porAqui: !!editor?.isEditable, ir: irAoTrechoDoTexto }} />}
             </aside>
           )}
 
@@ -2016,7 +2017,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
         {saida.comentarios.length > 0 && <p>Recados: {saida.comentarios.map((c) => c.texto).join(' · ')}</p>}
       </section>
 
-      {editor && !decupagemAoLado && <FolhaDaDecupagem editor={editor} lida={decupagem} aberta={decupagemAberta} fechar={() => setDecupagemAberta(false)} controle="roteiro-mais" ir={irAoTrecho} />}
+      {editor && !decupagemAoLado && <FolhaDaDecupagem editor={editor} lida={decupagem} aberta={decupagemAberta} fechar={() => setDecupagemAberta(false)} controle="roteiro-mais" ir={irAoTrechoDoTexto} />}
       {realce && <style>{`.texto u.arte[data-id="${CSS.escape(realce)}"]{position:relative;animation:selecionar-arte .5s cubic-bezier(.45,0,.3,1) forwards}.texto u.arte[data-id="${CSS.escape(realce)}"]::after{content:'';position:absolute;top:-.2em;width:.5em;height:1.4em;margin-left:-.25em;pointer-events:none;background:var(--ibeam-arte) no-repeat center/contain;animation:arrastar-cursor-arte .5s cubic-bezier(.45,0,.3,1) forwards}`}</style>}
       {/* #343: a marca com a pontuação sobrando, no texto: o sublinhado ondulado na cor da falta */}
       {sobraNasMarcas.size > 0 && <style>{`.texto u.arte:is(${[...sobraNasMarcas].map((id) => `[data-id="${CSS.escape(id)}"]`).join(',')}){text-decoration-style:wavy;text-decoration-color:var(--falta);text-decoration-skip-ink:none}`}</style>}

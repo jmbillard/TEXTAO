@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/core';
 import { confirmarOsPalpites, trechosEmPalpiteNoDoc } from '../editor/escrita';
-import { useVersaoDoEditor } from './EscritaNaFolha';
+import { useDocDoEditor } from './docDoEditor';
 import { Icone } from './icones';
+import { irAoTrecho } from './irAoTrecho';
 import { BolinhaDeEstado } from './pecas';
 import { atalho, plural, semMovimento } from './util';
 import { DURACAO_VAGA, Vagas } from './vagas';
@@ -75,20 +76,17 @@ export function LinhaDosPalpites({ n, aberta, verUmPorUm, confirmarTodos, fechar
  * trecho em palpite.
  */
 export function LinhaDosPalpitesDaFolha({ editor, pedido, avisar }: { editor: Editor; pedido: number; avisar: (t: string) => void }) {
-  useVersaoDoEditor(editor);
+  const { no } = useDocDoEditor(editor);
   const [fechada, setFechada] = useState(false);
   useEffect(() => setFechada(false), [pedido]);
-  const posicoes = trechosEmPalpiteNoDoc(editor.state.doc);
+  const n = useMemo(() => trechosEmPalpiteNoDoc(no).length, [no]);
   const verUmPorUm = () => {
-    if (!posicoes.length) return;
-    const pos = posicoes[0];
-    editor.chain().setTextSelection(pos + 1).focus(undefined, { scrollIntoView: false }).run();
-    const el = editor.view.nodeDOM(pos);
-    if (el instanceof HTMLElement) el.scrollIntoView({ block: 'center', behavior: semMovimento() ? 'auto' : 'smooth' });
+    const [pos] = trechosEmPalpiteNoDoc(editor.state.doc);
+    if (pos !== undefined) irAoTrecho(editor, pos, { cursor: pos + 1 });
   };
   const confirmarTodos = () => {
     const n = confirmarOsPalpites(editor);
     if (n) avisar(`${plural(n, 'tipo confirmado', 'tipos confirmados')}. ${atalho('Mod-z')} desfaz.`);
   };
-  return <LinhaDosPalpites n={posicoes.length} aberta={!fechada} verUmPorUm={verUmPorUm} confirmarTodos={confirmarTodos} fechar={() => setFechada(true)} />;
+  return <LinhaDosPalpites n={n} aberta={!fechada} verUmPorUm={verUmPorUm} confirmarTodos={confirmarTodos} fechar={() => setFechada(true)} />;
 }

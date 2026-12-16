@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { Editor } from '@tiptap/core';
 import { extensoesDoRoteiro } from '../src/editor/extensoes';
 import { marcarMudancas, pluginDasMudancas, quantasMudancas } from '../src/editor/mudancas';
+import { textoParaAprovar } from '../src/modelo/aprovacao';
+import { trechosDoTextoGuardado } from '../src/modelo/mudancasNoTexto';
 
 /* #460: as mudanças desde a leitura do aprovador, marcadas no texto da folha: o que entrou tingido, o que saiu
    riscado no lugar, o trecho novo e o trecho que saiu, cada marca com o número da mudança. Só decoração. */
@@ -39,6 +41,14 @@ describe('as mudanças marcadas no texto (#460)', () => {
     ]);
     // o texto do roteiro não muda
     expect(e.getText()).not.toContain('BRASA');
+  });
+
+  it('o texto lido pelo servidor e o de agora são contados pela mesma regra: o mesmo documento não tem mudança', () => {
+    const e = montar(par({ text: '  NESTE\tSÁBADO,\u00a0 A ' }, { text: 'BRASA', marks: [{ type: 'arte', attrs: { id: 'a1' } }] }, { text: '  DECIDE. ' }), par({ text: '   ' }), par({ text: 'FIM' }));
+    marcarMudancas(e.view, trechosDoTextoGuardado(textoParaAprovar(e.getJSON())));
+    expect(quantasMudancas(e.state)).toBe(0);
+    marcarMudancas(e.view, ['NESTE SÁBADO, A BRASA', 'FIM']);
+    expect(marcas(e)).toEqual([['1', 'span', 'mudou-entrou', 'DECIDE.']]);
   });
 
   it('a palavra que saiu fica riscada antes da que entrou; a marca anda com o texto e some sem a leitura', () => {
