@@ -7,6 +7,7 @@ import type { CampanhaDoCard } from './campanhas.ts';
 import { pracaSemOpcaoDoCard, pracasRegistradas, type Praca } from './pracas.ts';
 import type { VersoesDaChamada } from './versoesDoRoteiro.ts';
 import type { Versao } from './pauta.ts';
+import { nomeComparavel } from './ligarPeloNome.ts';
 
 /** As colunas do bloco, na ordem do fluxo. */
 export const COLUNAS_DO_BLOCO = ['entrada', 'produzindo', 'entregue'] as const;
@@ -190,6 +191,24 @@ export function blocosDasProducoes(cards: readonly CardDaProducao[], pracas: rea
   const todos = [...blocos.values()];
   for (const b of todos) for (const k of COLUNAS_DO_BLOCO) b.colunas[k].sort(ordemDosCards);
   return todos;
+}
+
+/**
+ * O card como fica depois de mudar de etapa, pelas mãos de `designer` (a mesma regra do servidor): para Produzindo,
+ * quem muda entra; a volta de Produzindo para a Entrada tira quem volta; a entrega é de agora (`entregaEm`, a data
+ * que ordena a Entregue). #520: `arrasto`, o card largado no quadro: da Entrada direto para a Entregue, as artes
+ * pendentes ficam feitas e, sem designer, quem arrastou entra. É o card da mudança na hora e o da vaga de chegada do
+ * quadro: a vaga abre onde o card fica depois de largado.
+ */
+export function cardNaEtapa(c: CardDaProducao, etapa: ColunaDoBloco, { designer, arrasto = false, agora = new Date() }: { designer: string | null; arrasto?: boolean; agora?: Date }): CardDaProducao {
+  const eu = designer && nomeComparavel(designer);
+  const outros = c.designers.filter((d) => nomeComparavel(d) !== eu);
+  const riscar = arrasto && c.etapa === 'entrada' && etapa === 'entregue' && c.artes.entregues < (c.artes.aProduzir ?? 0);
+  const entra = !!designer && (etapa === 'produzindo' || (riscar && !c.designers.length));
+  const designers = entra ? [...outros, designer] : etapa === 'entrada' && c.etapa === 'produzindo' ? outros : c.designers;
+  const artes = riscar ? { ...c.artes, entregues: c.artes.aProduzir ?? 0, lista: c.artes.lista?.map((a) => ({ ...a, feita: true })) } : c.artes;
+  const entregaEm = etapa === 'entregue' && c.etapa !== 'entregue' ? agora.toISOString() : c.entregaEm;
+  return { ...c, etapa, designers, artes, entregaEm };
 }
 
 /**

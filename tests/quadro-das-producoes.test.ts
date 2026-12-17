@@ -25,7 +25,7 @@ import {
   subgruposDoMenu,
   type ConjuntoDoQuadro,
 } from '../src/modelo/quadroDasProducoes.ts';
-import type { BlocoDaPraca, CardDaProducao } from '../src/modelo/producoesPorPraca.ts';
+import { cardNaEtapa, type BlocoDaPraca, type CardDaProducao } from '../src/modelo/producoesPorPraca.ts';
 
 /* #520: o quadro das Produções feito de conjuntos (a Filmes e as Praças), com as etapas automáticas, a ordem livre
    dos cards e das colunas (guardadas por pessoa), os subgrupos e as regras do arrasto. Tudo puro; a tela só desenha. */
@@ -277,5 +277,34 @@ describe('as preferências do quadro, guardadas por pessoa', () => {
 
   it('o que se guarda leva só os cards que ainda estão no quadro', () => {
     expect(podarAOrdemDosCards({ k: { livre: ['a', 'x', 'b'] }, vazia: { livre: ['x'] } }, new Set(['a', 'b']))).toEqual({ k: { livre: ['a', 'b'] } });
+  });
+});
+
+describe('a vaga de chegada do arrasto é o lugar do card largado (relato de 17/12/2026)', () => {
+  const AGORA = new Date('2026-12-08T15:00:00-03:00');
+  const primeiraDoHoje = (cards: CardDaProducao[]) => porDia(cards, {}, HOJE).find((s) => s.dia === HOJE)?.cards.map((c) => c.id);
+
+  it('o card largado na Entregue é entregue agora: no topo do hoje, também antes da resposta do servidor', () => {
+    const jogo = card('jogo', { etapa: 'entregue', entregaEm: '2026-12-08T14:59:00-03:00' });
+    const festa = cardNaEtapa(card('festa', { artes: { aProduzir: 1, entregues: 0 } }), 'entregue', { designer: 'Lia', arrasto: true, agora: AGORA });
+    expect(festa.entregaEm).toBe(AGORA.toISOString());
+    expect(primeiraDoHoje([jogo, festa])).toEqual(['festa', 'jogo']);
+    // o arrasto da Entrada direto para a Entregue continua riscando a arte e pondo quem arrastou
+    expect(festa.artes.entregues).toBe(1);
+    expect(festa.designers).toEqual(['Lia']);
+  });
+
+  it('as outras mudanças: Produzir põe quem muda, voltar de Produzindo tira, e a entrega antiga fica', () => {
+    expect(cardNaEtapa(card('a', { designers: ['Dora'] }), 'produzindo', { designer: 'Lia', agora: AGORA })).toMatchObject({ etapa: 'produzindo', designers: ['Dora', 'Lia'], entregaEm: null });
+    expect(cardNaEtapa(card('a', { etapa: 'produzindo', designers: ['Dora', 'Lia'] }), 'entrada', { designer: 'Lia', agora: AGORA }).designers).toEqual(['Dora']);
+    expect(cardNaEtapa(card('a', { etapa: 'entregue', designers: ['Lia'], entregaEm: '2026-12-07T10:00:00-03:00' }), 'entrada', { designer: 'Lia', agora: AGORA })).toMatchObject({ designers: ['Lia'], entregaEm: '2026-12-07T10:00:00-03:00' });
+  });
+
+  it('na mesma data, a ordem dos cards, e não a da lista: a cópia no fim da lista cai no mesmo lugar do card', () => {
+    const show = card('show', { claquete: 'Show', entradaEm: '2026-12-07T10:00:00-03:00' });
+    const festa = card('festa', { claquete: 'Festa', alta: true, entradaEm: '2026-12-07T10:00:00-03:00' });
+    const ids = (cs: CardDaProducao[]) => porDia(cs, {}, HOJE).flatMap((s) => s.cards.map((c) => c.id));
+    expect(ids([show, festa])).toEqual(['festa', 'show']);
+    expect(ids([festa, show])).toEqual(['festa', 'show']);
   });
 });
