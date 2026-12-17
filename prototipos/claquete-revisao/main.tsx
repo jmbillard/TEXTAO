@@ -42,7 +42,6 @@ function Lateral({ alt, cena }: { alt: string; cena: string }) {
       key={cena}
       dados={conflito ? { ...META, claquete: 'DONA 17/12', programa: '' } : META}
       recolhidaDeComeco={recolhida}
-      estimadaSeg={13}
       atracoes={['Novela do Vento', 'Dona da Casa', 'Dona do Morro', 'Cozinha de Exemplo']}
       conflito={conflito ? ['Dona da Casa', 'Dona do Morro'] : undefined}
       pessoas={pessoas}

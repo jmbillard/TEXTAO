@@ -2,15 +2,12 @@
 .pr-claquete-revisao :is(.pr-nome-linha, .pr-campo-texto) .pr-claquete-nome { flex: 1; min-width: 0; padding: 0; border: 0; background: none; font: 500 14px/1.3 var(--sans); color: inherit; }
 .pr-claquete-revisao .pr-claquete-nome:focus-visible { outline: 2px solid var(--claquete-falta); outline-offset: 2px; border-radius: 4px; }
 .pr-claquete-revisao .pr-nome-linha { display: flex; }
-.pr-claquete-revisao .pr-modo-tempo { padding: 0; border: 0; border-bottom: 1px dashed color-mix(in srgb, currentColor 35%, transparent); background: none; font: 500 12px var(--sans); color: inherit; opacity: 0.72; cursor: pointer; }
-.pr-claquete-revisao .pr-modo-tempo:is(:hover, :focus-visible) { opacity: 1; }
 .pr-claquete-revisao .pr-pessoas { padding: 0; }
+/* a revisão não pede o Editor: some da lista das pessoas (o app ganha a opção de não mostrar) */
+.pr-claquete-revisao .pr-pessoas > dl > :nth-child(2) { display: none; }
 .pr-claquete-revisao .pr-pessoas > * { border-bottom: 0; }
-.pr-claquete-revisao .pr-campo-texto input { width: 100%; padding: 0; border: 0; background: none; }
 @media (max-width: 600px) {
-  .pr-claquete-revisao .pr-campo-texto .pr-claquete-nome, .pr-claquete-revisao .pr-campo-texto input { text-align: right; font: 600 16px/1.3 var(--sans); }
-  .pr-claquete-revisao .pr-tempo { flex-wrap: wrap; }
-  .pr-claquete-revisao .pr-tempo .pr-estimada { flex-basis: 100%; text-align: right; }
+  .pr-claquete-revisao .pr-campo-texto .pr-claquete-nome { text-align: right; font: 600 16px/1.3 var(--sans); }
   .pr-claquete-revisao .pr-pessoas { display: block; padding: 0 14px; }
   .pr-claquete-revisao.pr-claquete-revisao .pr-pessoas.pr-pessoas.pr-pessoas > * { text-align: left; }
   .pr-claquete-revisao .pr-atracao { flex-wrap: wrap; }
