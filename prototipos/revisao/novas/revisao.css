@@ -24,12 +24,13 @@
 .pr-abas { flex-wrap: wrap; gap: 4px; min-width: 0; }
 /* as abas: a escolhida na cor de realce (a do topo; pedido do usuário em 17/12/2026, por cima da regra da aba sóbria)
    e no peso, sem fundo e sem risco. A contagem vai numa bolinha com o fio que a separa da mesa: na escolhida, cheia do
-   realce, com o número no `--no-ultra`; nas outras, no tom da falta enquanto há pendência e neutra no zero */
+   realce, com o número no `--no-ultra`; nas outras, sem cor: o número na tinta cheia enquanto há pendência e mais
+   claro no zero */
 .pr-abas > .pr-aba { flex: none; gap: 7px; padding: 7px 10px; white-space: nowrap; transition: color var(--rapido) var(--suave), background-color var(--rapido) var(--suave); }
 .pr-abas > .pr-aba[aria-selected='true'] { color: var(--ultra); }
 .pr-abas > .pr-aba :is(sup, b) { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 20px; height: 20px; margin: 0; padding: 0 6px; border: 1px solid var(--tinta3); border-radius: 10px; background: var(--papel); color: var(--tinta2); font: 600 11px var(--mono); vertical-align: 1px; align-self: center; transition: color var(--rapido) var(--suave), background-color var(--rapido) var(--suave), border-color var(--rapido) var(--suave); }
 .pr-abas > .pr-aba b { margin-left: 4px; }
-.pr-abas > .pr-aba-pendente :is(sup, b) { border-color: var(--falta); background: var(--falta-fundo); color: var(--falta); }
+.pr-abas > .pr-aba-pendente sup { color: var(--tinta); }
 .pr-abas > .pr-aba[aria-selected='true'] b { border-color: var(--ultra); background: var(--ultra); color: var(--no-ultra); }
 .pr-abas > .pr-aba-vazia:not([aria-selected='true']) { color: var(--tinta3); }
 .pr-abas > .pr-aba-vazia:not([aria-selected='true']) svg { opacity: 0.6; }
