@@ -14,7 +14,7 @@ const ENTENDI = 'Entendi: é um card novo, sem o que só existia no Trello';
 /**
  * A confirmação de recriar (#68): o que volta em cada sistema, o que não volta e a caixa "Entendi"; o botão só acende
  * com ela. Depois: o resultado (o card novo, com o link) ou o erro. Quem chama diz o card (`apagado`) e o caminho do
- * recriar (`recriar`): o Registro das Duplicadas e o desfazer dos Resolvidos das Pendências (#596) usam a mesma.
+ * recriar (`recriar`): o desfazer dos Resolvidos das Pendências (#596).
  */
 export function DialogoRecriar({ apagado: a, recriar, depois, fechar }: { apagado: CardParaRecriar; recriar: () => Promise<RecriarDuplicada>; depois: () => Promise<void> | void; fechar: () => void }) {
   const [entendi, setEntendi] = useState(false);
@@ -96,7 +96,6 @@ export function DialogoRecriar({ apagado: a, recriar, depois, fechar }: { apagad
               </div>
             )}
             <div className="rodape-dup">
-              <span className="quem-dup">Fica no Registro com o seu nome e a hora.</span>
               <button type="button" className="botao-texto" onClick={sair} disabled={indo}>
                 Cancelar
               </button>

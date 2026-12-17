@@ -569,19 +569,18 @@ async function administradora(navegador, url) {
   assert.ok(await p.locator('.barra-topo nav.caminhos-do-topo .topo-pauta').isVisible(), 'a Pauta nos caminhos, na Designer');
   await capturar(p, '17-caminhos-do-topo-claro');
 
-  // o menu do perfil: as áreas, administrador e, fora das áreas, as Duplicadas (#220) e a Configuração
+  // o menu do perfil: as áreas, administrador e, fora das áreas, a Configuração (as Duplicadas saíram do menu, #604:
+  // são uma aba das Pendências)
   await p.locator('.perfil-botao').click();
   assert.deepEqual(await p.locator('.perfil-areas span').allInnerTexts(), ['Designer', 'Redator', 'Editor', 'Administrador']);
   const fora = p.locator('.perfil-painel .perfil-fora');
   assert.equal((await fora.locator('.rotulo').innerText()).trim().toLowerCase(), 'fora das áreas');
   const links = (await fora.locator('.perfil-link').allInnerTexts()).map((t) => t.split('\n')[0].trim().split(/\s{2,}/)[0]);
-  assert.ok(links[0].startsWith('Duplicadas') && links[1].startsWith('Configuração'), `fora das áreas: ${links.join(' | ')}`);
-  // nenhum dos dois na navegação
+  assert.ok(links[0].startsWith('Configuração'), `fora das áreas: ${links.join(' | ')}`);
+  assert.ok(!links.some((l) => l.startsWith('Duplicadas')), `fora das áreas: ${links.join(' | ')}`);
+  // nem na navegação
   assert.equal(await p.locator('.barra-topo > a', { hasText: /Duplicadas|Configuração/ }).count(), 0);
   await capturar(p, '18-menu-do-perfil-claro');
-  await fora.locator('.perfil-link', { hasText: 'Duplicadas' }).click();
-  await p.locator('.pagina.cadastros').waitFor();
-  assert.match(hashDe(p), /^#\/cadastros\/duplicadas/);
   await p.goto(`${url}#/redator`);
   await p.locator('.barra-topo nav.caminhos-do-topo .topo-pauta').click();
   await p.locator('.pagina.pauta').waitFor();
@@ -589,12 +588,11 @@ async function administradora(navegador, url) {
   assert.deepEqual(erros, [], 'administradora: erros na página');
   assert.deepEqual(aoTrello, [], 'nada é lido do Trello');
   await ctx.close();
-  console.log('ok: as Duplicadas e a Configuração no menu do perfil, fora das áreas; os caminhos do topo levam à Pauta');
+  console.log('ok: a Configuração no menu do perfil, fora das áreas; os caminhos do topo levam à Pauta');
 }
 
 async function soOsSeus(navegador, url) {
-  // quem não é administrador vê só os seus, sem o filtro; no perfil, a Configuração (só as Atrações, #220), sem as
-  // Duplicadas
+  // quem não é administrador vê só os seus, sem o filtro; no perfil, a Configuração (só as Atrações, #220)
   const { ctx, p, erros } = await entrar(navegador, url, '#/redator', CAIO, { viewport: { width: 1440, height: 900 } });
   await p.locator('.meus-roteiros .ficha').first().waitFor();
   // o Redator é "Roteiros" (#189)
@@ -604,7 +602,6 @@ async function soOsSeus(navegador, url) {
   await p.locator('.perfil-botao').click();
   assert.deepEqual(await p.locator('.perfil-areas span').allInnerTexts(), ['Designer', 'Redator', 'Redator']);
   assert.equal(await p.locator('.perfil-painel .perfil-link', { hasText: 'Configuração' }).count(), 1);
-  assert.equal(await p.locator('.perfil-painel .perfil-link', { hasText: 'Duplicadas' }).count(), 0);
   // a rota recusa "de todos" para quem não é administrador
   const r = await p.evaluate(async () => (await fetch('/api/meus-roteiros?area=redator&de=todos')).status);
   assert.equal(r, 403);

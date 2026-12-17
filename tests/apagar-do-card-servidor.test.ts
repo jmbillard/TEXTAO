@@ -122,8 +122,8 @@ describe('apagar no card aberto (#297)', () => {
     expect(deletes()).toEqual([]);
   });
 
-  it('com o Trello: nada sai de lá antes do prazo; o desfazer cancela; passado o prazo, sai e a cópia vai ao Registro', async () => {
-    const { app, chefe, idDe, post, naTela, deletes, noTrello } = await preparado();
+  it('com o Trello: nada sai de lá antes do prazo; o desfazer cancela; passado o prazo, sai e a cópia vai ao registro', async () => {
+    const { app, db, chefe, idDe, post, naTela, deletes, noTrello } = await preparado();
     const sp = await idDe('SP');
     expect(await (await post(chefe, '/api/producoes/apagar', { producao: sp, trello: true })).json()).toMatchObject({ feito: true, trello: true });
     expect(deletes()).toEqual([]);
@@ -137,11 +137,10 @@ describe('apagar no card aberto (#297)', () => {
     expect(await app.apagarNoTrelloAgora(sp)).toMatchObject({ ok: true });
     expect(deletes()).toEqual([`DELETE /1/cards/${card(1)}`]);
     expect(noTrello.get(card(1))).toBe('apagado');
-    // a cópia no Registro das Duplicadas, recriável
-    const { registro } = (await (await chefe('/api/duplicadas/registro')).json()) as { registro: { acao: string; card: string; estado: string; fica: string | null; claquete: string }[] };
-    expect(registro[0]).toMatchObject({ acao: 'apagar', card: card(1), estado: 'feito', fica: null, claquete: 'Novela Sinfonia 20/12 SP' });
-    const copia = await (await chefe(`/api/duplicadas/copia?id=${(registro[0] as unknown as { id: number }).id}`)).json();
-    expect(copia.copia).toMatchObject({ card: card(1), praca: 'SP', fica: null, producaoDaArte: expect.anything() });
+    // a cópia no registro das Duplicadas, recriável
+    const apagado = db.prepare('SELECT acao, card, estado, fica, claquete, copia FROM duplicadas_registro ORDER BY id DESC').get() as { acao: string; card: string; estado: string; fica: string | null; claquete: string; copia: string };
+    expect(apagado).toMatchObject({ acao: 'apagar', card: card(1), estado: 'feito', fica: null, claquete: 'Novela Sinfonia 20/12 SP' });
+    expect(JSON.parse(apagado.copia)).toMatchObject({ card: card(1), praca: 'SP', fica: null, producaoDaArte: expect.anything() });
     // depois que saiu do Trello, o desfazer não volta mais por aqui
     expect((await post(chefe, '/api/producoes/devolver', { producao: sp })).status).toBe(409);
     expect((await naTela()).some((c) => c.id === sp)).toBe(false);

@@ -33,7 +33,7 @@ const CELULAR = 390;
 
 /** As telas de cada pessoa: o nome e o endereço. A administradora vê todos os caminhos e o seletor de área. */
 const TELAS = [
-  [CHEFE, 'admin', [['hoje', '#/'], ['fila', '#/designer'], ['producoes', '#/designer/producoes'], ['campanhas', '#/campanhas'], ['roteiros', '#/roteiros'], ['pauta', '#/pauta'], ['filmes', '#/filmes'], ['configuracao', '#/configuracao'], ['cadastros', '#/cadastros']]],
+  [CHEFE, 'admin', [['hoje', '#/'], ['fila', '#/designer'], ['producoes', '#/designer/producoes'], ['campanhas', '#/campanhas'], ['roteiros', '#/roteiros'], ['pauta', '#/pauta'], ['filmes', '#/filmes'], ['configuracao', '#/configuracao'], ['pendencias', '#/pendencias']]],
   [LIA, 'designer', [['hoje', '#/'], ['fila', '#/designer'], ['producoes', '#/designer/producoes'], ['campanhas', '#/campanhas'], ['roteiros', '#/roteiros'], ['pauta', '#/pauta']]],
   [BRUNO, 'editor', [['hoje', '#/'], ['producoes', '#/editor/producoes'], ['roteiros', '#/editor'], ['pauta', '#/pauta'], ['configuracao', '#/configuracao']]],
   [RITA, 'redator', [['hoje', '#/'], ['roteiros', '#/redator'], ['roteiros-da-designer', '#/roteiros'], ['pauta', '#/pauta']]],

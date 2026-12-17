@@ -52,7 +52,7 @@ describe('o alinhamento visual das telas (#264)', () => {
     const css = ler(join(RAIZ, 'src', 'estilos.css'));
     expect(css).toMatch(/--largura-leitura:\s*\d+px/);
     expect(css).toMatch(/--largura-quadro:\s*\d+px/);
-    for (const pagina of ['.biblioteca', '.cad', '.importar', '.barra-topo', '.secao-trello', '.previa'])
+    for (const pagina of ['.biblioteca', '.cad-topo', '.importar', '.barra-topo', '.secao-trello', '.previa'])
       expect(css, pagina).toMatch(new RegExp(`\\${pagina} \\{[^}]*max-width: var\\(--largura-(leitura|quadro)\\)`));
   });
 
