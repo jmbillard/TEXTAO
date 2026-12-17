@@ -13,7 +13,7 @@ import { HASH_DAS_CAMPANHAS, campanhaDoHash, hashDaCampanha } from './modelo/cam
 import { CaminhosDoTopo, SeletorDeArea } from './ui/SeletorDeArea';
 import { LupaDoTopo, ProvedorDaBuscaDaTela } from './ui/BuscaDaTela';
 import { ehAreaDosRoteiros, type Area, type AreaDosRoteiros } from './modelo/areas';
-import { armazenamento, leRoteirosDeTodos, marcarTourVisto, atracaoNoServidor, relatarSemAtracao, atualizarVocabulario, temCadastros, consultarAcervo, consultarPauta, palpitesDoRedator, consultarProducao, enviarOEscrito, type EnvioFeito, resumoDaProducao, guardarOriginal, mandarParaTrello, pode, souAdministrador, minhasPaginasDaConfiguracao, papeisParaVerComo, escolherVerComo, vendoComo, minhasAreasDeTrabalho, noMontar, temTrello, temFilmes, haTelaDeFilmes, permissoesDeQuemUsa, type TextoOriginal } from './dados/armazenamento';
+import { armazenamento, leRoteirosDeTodos, marcarTourVisto, atracaoNoServidor, relatarSemAtracao, atualizarVocabulario, temCadastros, consultarAcervo, consultarPauta, palpitesDoRedator, consultarProducao, enviarOEscrito, type EnvioFeito, resumoDaProducao, guardarOriginal, mandarParaTrello, pode, souAdministrador, souAdministradorDeVerdade, minhasPaginasDaConfiguracao, papeisParaVerComo, escolherVerComo, vendoComo, minhasAreasDeTrabalho, noMontar, temTrello, temFilmes, haTelaDeFilmes, permissoesDeQuemUsa, type TextoOriginal } from './dados/armazenamento';
 import { iniciarSessao, salvarPerfilLocal, type Identidade } from './dados/identidade';
 import { TelaDeEspera } from './ui/TelaDeEspera';
 import { ehDemonstracao, recomecaDaqui, type EstadoDaDemo } from './dados/demonstracao';
@@ -214,6 +214,16 @@ async function noCaminhoDaFila(roteiro: Roteiro, { arquivo, paragrafos, naFila, 
   }
 }
 
+const HOJE: Tela = { t: 'hoje' };
+const PAUTA: Tela = { t: 'pauta' };
+
+/** A tela que quem está usando não pode ver (ou que esta instância não tem): quem chega pelo endereço vai para `destino`, com o aviso. */
+function useTelaFechada(fechada: boolean, aviso: string, destino: Tela, levar: (aviso: string, destino: Tela) => void) {
+  useEffect(() => {
+    if (fechada) levar(aviso, destino);
+  }, [fechada, aviso, destino, levar]);
+}
+
 export function App() {
   const [tela, setTela] = useState<Tela>(telaDoHash);
   // o "ver como" do Administrador (#276; o app inteiro desde o #404): o papel escolhido no seletor ao lado do logo, que
@@ -313,6 +323,19 @@ export function App() {
   }, [pronto, identidade?.email]);
 
   const avisar = useCallback((texto: string) => setAviso({ texto, n: Date.now() }), []);
+  // a tela fechada para quem chega pelo endereço: o aviso e a tela de destino, sem a fechada no histórico
+  const levar = useCallback(
+    (aviso: string, destino: Tela) => {
+      avisar(aviso);
+      try {
+        history.replaceState(null, '', hashDaTela(destino));
+      } catch {
+        /* páginas embutidas podem não permitir mudar o endereço */
+      }
+      setTela(destino);
+    },
+    [avisar],
+  );
   // o descartar do Roteiro escrito (#231): o desfazer mora aqui, para continuar à vista quando a folha volta à lista
   const descarte = useDescarteDosRoteiros({ avisar });
   const definirPerfil = useCallback((p: Pessoa) => {
@@ -336,89 +359,27 @@ export function App() {
   // os Filmes (#436, ADR 0013): sem a prévia e sem o Teable (a demonstração), a tela não existe: quem chega pelo endereço
   // vai para o Hoje
   const filmesFechados = pronto && tela.t === 'filmes' && !haTelaDeFilmes();
-  useEffect(() => {
-    if (!filmesFechados) return;
-    avisar('Os Filmes não estão ligados por aqui.');
-    try {
-      history.replaceState(null, '', '#/');
-    } catch {
-      /* páginas embutidas podem não permitir mudar o endereço */
-    }
-    setTela({ t: 'hoje' });
-  }, [filmesFechados, avisar]);
+  useTelaFechada(filmesFechados, 'Os Filmes não estão ligados por aqui.', HOJE, levar);
   // as telas sem dado nem função na demonstração (#583: as Duplicadas, os Padeiros (#603) e os Roteiros do editor): quem chega
   // pelo endereço vai para o Hoje, como nos Filmes (a Correção de grafia, que mora na Configuração, fecha pelo aviso dela)
   const semTelaNaDemo = pronto && ehDemonstracao() && (tela.t === 'cadastros' || (tela.t === 'configuracao' && tela.pagina === 'padeiros') || (tela.t === 'area' && tela.area === 'editor' && !tela.roteiro));
-  useEffect(() => {
-    if (!semTelaNaDemo) return;
-    avisar(AVISO_DA_TELA_FORA_DA_DEMO);
-    try {
-      history.replaceState(null, '', '#/');
-    } catch {
-      /* páginas embutidas podem não permitir mudar o endereço */
-    }
-    setTela({ t: 'hoje' });
-  }, [semTelaNaDemo, avisar]);
-  // as Pendências (#594) são só do Administrador (no "ver como" outro papel, também não): quem não é vai para o Hoje
-  const pendenciasFechadas = pronto && tela.t === 'pendencias' && (!souAdministrador() || ehDemonstracao());
-  useEffect(() => {
-    if (!pendenciasFechadas) return;
-    avisar(ehDemonstracao() ? AVISO_DA_TELA_FORA_DA_DEMO : 'As Pendências são só do Administrador.');
-    try {
-      history.replaceState(null, '', '#/');
-    } catch {
-      /* páginas embutidas podem não permitir mudar o endereço */
-    }
-    setTela({ t: 'hoje' });
-  }, [pendenciasFechadas, avisar]);
+  useTelaFechada(semTelaNaDemo, AVISO_DA_TELA_FORA_DA_DEMO, HOJE, levar);
+  // as Pendências (#594) são só do Administrador (no "ver como" outro papel, também não; a mesma regra do servidor):
+  // quem não é vai para o Hoje
+  const pendenciasFechadas = pronto && tela.t === 'pendencias' && (!souAdministradorDeVerdade() || ehDemonstracao());
+  useTelaFechada(pendenciasFechadas, ehDemonstracao() ? AVISO_DA_TELA_FORA_DA_DEMO : 'As Pendências são só do Administrador.', HOJE, levar);
   // as Duplicadas são de quem tem a manutenção (#603: quem só cuida dos cadastros tem os Padeiros, na Configuração): quem
   // chega pelo endereço sem ela vai para o Hoje, com o aviso, em vez de uma tela vazia
   const cadastrosFechado = pronto && !ehDemonstracao() && tela.t === 'cadastros' && !manutencaoDosCadastros();
-  useEffect(() => {
-    if (!cadastrosFechado) return;
-    avisar('As Duplicadas são de quem tem a manutenção.');
-    try {
-      history.replaceState(null, '', '#/');
-    } catch {
-      /* páginas embutidas podem não permitir mudar o endereço */
-    }
-    setTela({ t: 'hoje' });
-  }, [cadastrosFechado, avisar]);
+  useTelaFechada(cadastrosFechado, 'As Duplicadas são de quem tem a manutenção.', HOJE, levar);
   // montar a pauta (#123) é só da coordenação: quem não é vai para a Pauta (o servidor também recusa)
   const montarFechado = pronto && tela.t === 'montar' && !noMontar().entra;
-  useEffect(() => {
-    if (!montarFechado) return;
-    avisar('Só a coordenação monta a pauta.');
-    try {
-      history.replaceState(null, '', '#/pauta');
-    } catch {
-      /* páginas embutidas podem não permitir mudar o endereço */
-    }
-    setTela({ t: 'pauta' });
-  }, [montarFechado, avisar]);
+  useTelaFechada(montarFechado, 'Só a coordenação monta a pauta.', PAUTA, levar);
   // a Vitrine (#445) é só do administrador (e do desenvolvimento): quem não é volta para o Hoje, com o aviso
   const vitrineAberta = podeVerAVitrine({ admin: souAdministrador(), dev: import.meta.env.DEV });
   const vitrineFechada = pronto && tela.t === 'vitrine' && !vitrineAberta;
-  useEffect(() => {
-    if (!vitrineFechada) return;
-    avisar('A Vitrine é só do administrador.');
-    try {
-      history.replaceState(null, '', '#/');
-    } catch {
-      /* páginas embutidas podem não permitir mudar o endereço */
-    }
-    setTela({ t: 'hoje' });
-  }, [vitrineFechada, avisar]);
-  useEffect(() => {
-    if (!configuracaoFechada) return;
-    avisar(configuracaoFechada);
-    try {
-      history.replaceState(null, '', '#/');
-    } catch {
-      /* páginas embutidas podem não permitir mudar o endereço */
-    }
-    setTela({ t: 'hoje' });
-  }, [configuracaoFechada, avisar]);
+  useTelaFechada(vitrineFechada, 'A Vitrine é só do administrador.', HOJE, levar);
+  useTelaFechada(!!configuracaoFechada, configuracaoFechada, HOJE, levar);
   // o endereço antigo de uma página da Configuração (#368: #/configuracao/pauta) vira o da página que tomou o lugar dela
   useEffect(() => {
     if (tela.t !== 'configuracao' || !tela.pagina) return;
