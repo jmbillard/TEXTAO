@@ -1,8 +1,8 @@
 /* A peça nova das Pendências: só tokens, classes com o prefixo pr-. Sem "unha": a linha escolhida se marca pelo peso
    do nome; o estado vai na bolinha, na etiqueta ou no texto. Nada rola por cima de canto arredondado: a
    página rola inteira, e o painel do contexto rola num filho de dentro, com o recuo do raio. Cada item é uma
-   superfície própria, separada das outras por espaço sobre a mesa (uma Atração, uma Produção, um caso, um aviso, um
-   passo resolvido), com o visual das seções da Configuração (.cfg-secao: o --papel, o fio --regua e o raio de 18 px).
+   superfície própria, separada das outras por espaço sobre a mesa (uma Atração com as faltas dela, uma Produção, um
+   caso, um aviso, um passo resolvido), com o visual das seções da Configuração (.cfg-secao: o --papel, o fio --regua e o raio de 18 px).
    Não há lista numa caixa só nem fio entre itens. Dentro do item, uma camada só. */
 .pr-tela { --pr-pe: 0px; --pr-barra: 100px; max-width: var(--largura-quadro); margin: 0 auto; padding: 0 32px; color: var(--tinta); font: 400 14px/1.45 var(--sans); }
 .pr-tela h1 { margin: 0; font: 400 40px/1.1 var(--serifa); letter-spacing: -0.01em; }
@@ -73,12 +73,6 @@
 .pr-etapa { display: inline-flex; align-items: center; gap: 6px; }
 
 /* a Falta: o campo, o valor com o motivo e as ações */
-/* a Atração: o nome em cima, sobre a mesa, e cada falta (keys, projeto, output…) num bloco próprio embaixo dele,
-   separado por espaço; a superfície é a de cada bloco, e a Atração não tem caixa em volta */
-.pr-atracao { grid-template-columns: minmax(0, 1fr); gap: 6px; margin-bottom: 22px; padding: 0; border: 0; border-radius: 0; background: none; }
-.pr-atracao > .pr-linha-nome { padding-inline: 4px; }
-.pr-atracao :is(.pr-falta, .pr-contexto) { padding: 10px 18px; border: 1px solid var(--regua); border-radius: 18px; background: var(--papel); }
-.pr-atracao .pr-contexto { margin-top: 8px; padding-block: 14px; }
 .pr-faltas { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .pr-falta { display: grid; grid-template-columns: 66px minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; min-width: 0; }
 .pr-falta-campo { font: 500 12.5px/34px var(--sans); color: var(--tinta2); }
