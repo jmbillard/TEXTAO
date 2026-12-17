@@ -63,7 +63,7 @@ export function criarMudancaDeArte({ producoes, trello, artesNoTeable = null, ma
    * alteração, o card sem roteiro). O que tem vínculo fica com o fogo e a IA do nome de origem (fogoDasArtes).
    */
   function semOrigem(id, renomear) {
-    const origens = producoes.origensDasArtes?.(id) ?? {};
+    const origens = producoes.origensDasArtes(id) ?? {};
     return renomear.filter((r) => origemDaArte([r.antes], origens) === undefined);
   }
 

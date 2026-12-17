@@ -540,13 +540,14 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
   await alteracoes.getByRole('button', { name: '+ alteração' }).click();
   await p.getByRole('textbox', { name: 'O texto da alteração nova' }).fill('placa do patrocinador');
   await p.keyboard.press('Enter');
-  await alteracoes.locator('.cu-alteracoes li', { hasText: 'PLACA DO PATROCINADOR' }).waitFor({ timeout: 5000 });
+  // #605: a alteração fica na caixa em que foi escrita
+  await alteracoes.locator('.cu-alteracoes li', { hasText: 'placa do patrocinador' }).waitFor({ timeout: 5000 });
   await p.waitForFunction((n) => new RegExp(`de ${n}\\b`).test(document.querySelector('.artes-da-revisao [data-parte="alteracoes"] .cu-conta')?.textContent ?? ''), jaTinha + 1, { timeout: 5000 }).catch(async (e) => {
     throw new Error(`a alteração não ficou: ${await blocoDasArtes.innerText()}`, { cause: e });
   });
-  assert.ok(chamadasAoTrello.slice(antes).some((c) => /ALTERA%C3%87%C3%83O%3A%20PLACA|ALTERAÇÃO: PLACA/.test(c)), `o checklist do Trello recebe a alteração: ${chamadasAoTrello.slice(antes).join(' | ')}`);
+  assert.ok(chamadasAoTrello.slice(antes).some((c) => /ALTERA%C3%87%C3%83O%3A%20placa|ALTERAÇÃO: placa/.test(c)), `o checklist do Trello recebe a alteração: ${chamadasAoTrello.slice(antes).join(' | ')}`);
   const lida = await (await fetch(`${api}/producoes/aberta?producao=${producao}`, { headers: { 'cf-access-authenticated-user-email': LIA } })).json();
-  assert.ok(lida.artesDoCard.some((a) => a.nome === 'ALTERAÇÃO: PLACA DO PATROCINADOR'), 'a alteração na Produção');
+  assert.ok(lida.artesDoCard.some((a) => a.nome === 'ALTERAÇÃO: placa do patrocinador'), 'a alteração na Produção');
   await capturar(p, 'revisao-computador-claro-alteracao');
   if (itensDe) await oChecklistEOTexto({ p, db, api, chamadasAoTrello, itensDe, ID, producao, blocoDasArtes });
   assert.deepEqual(erros, [], 'a revisão: erros na página');

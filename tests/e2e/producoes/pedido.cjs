@@ -201,19 +201,19 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
     await painel.getByRole('textbox', { name: 'O texto da alteração nova' }).fill(`selo ${tema}`);
     await p.keyboard.press('Enter');
     // a alteração aparece como na lista Alterações do card
-    await painel.locator('.cu-alteracoes li', { hasText: `SELO ${tema.toUpperCase()}` }).waitFor();
+    await painel.locator('.cu-alteracoes li', { hasText: `selo ${tema}` }).waitFor();
     await capturar(p, `211-pedido-juntar-alteracao-${tema === 'light' ? 'claro' : 'escuro'}`);
     await painel.getByRole('button', { name: `Juntar a ${festa}` }).click();
     await painel.waitFor({ state: 'detached' });
     await p.locator('.desfazer', { hasText: 'Juntou' }).waitFor();
     // no Trello de mentira: o item "ALTERAÇÃO: " no checklist do card da Festa, e nenhum card novo
-    assert.ok(itensDe(card(2)).some((i) => i.name === `ALTERAÇÃO: SELO ${tema.toUpperCase()}`), 'a alteração no checklist da Festa');
+    assert.ok(itensDe(card(2)).some((i) => i.name === `ALTERAÇÃO: selo ${tema}`), 'a alteração no checklist da Festa');
     assert.equal(cardsCriados.filter((c) => /FESTA/.test(c.nome)).length, 0, 'juntar não cria card');
     const festaNaTela = cardDe(p, 'Festa na Praça');
     await festaNaTela.locator('.prod-pedido-novo').waitFor();
     // no card aberto, a alteração na lista Alterações
     await festaNaTela.locator('.prod-claquete').click();
-    await p.getByRole('dialog').locator('.cu-alteracoes li', { hasText: `SELO ${tema.toUpperCase()}` }).waitFor();
+    await p.getByRole('dialog').locator('.cu-alteracoes li', { hasText: `selo ${tema}` }).waitFor();
     await capturar(p, `211-pedido-juntado-no-card-${tema === 'light' ? 'claro' : 'escuro'}`);
     await p.keyboard.press('Escape');
     await p.getByRole('dialog').waitFor({ state: 'detached' });
@@ -284,7 +284,7 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
     await painel.getByRole('button', { name: '+ alteração' }).click();
     await painel.getByRole('textbox', { name: 'O texto da alteração nova' }).fill('placar');
     await p.keyboard.press('Enter');
-    await painel.locator('.cu-alteracoes li', { hasText: 'PLACAR' }).waitFor();
+    await painel.locator('.cu-alteracoes li', { hasText: 'placar' }).waitFor();
     chamadasAoTrello.splice(0);
     await painel.getByRole('button', { name: `Juntar a Jogo Final ${dm(0)}` }).click();
     await painel.waitFor({ state: 'detached' });
@@ -347,7 +347,7 @@ async function oRascunhoDoPedido(navegador, url, db) {
     atracao: (await painel.locator('.pa-valor').textContent()).trim(),
     claquete: await claquete.inputValue(),
     artes: (await painel.locator('.pa-artes li .pa-arte-nome, .pa-artes li').allTextContents()).length,
-    nomes: await painel.locator('.pa-artes li').evaluateAll((l) => l.map((e) => (e.textContent.match(/TROCAR O SELO|NOVA VINHETA|CHROMA FINAL/) ?? [''])[0])),
+    nomes: await painel.locator('.pa-artes li').evaluateAll((l) => l.map((e) => (e.textContent.match(/trocar o selo|nova vinheta|chroma final/) ?? [''])[0])),
     anexos: await painel.locator('.cu-anexo:not(.subindo)').evaluateAll((l) => l.map((e) => e.getAttribute('data-anexo') ?? e.textContent.trim())),
   });
   /** Espera o rascunho ser guardado (o instante depois da última mudança). */
@@ -374,7 +374,8 @@ async function oRascunhoDoPedido(navegador, url, db) {
   for (const nome of ['trocar o selo', 'nova vinheta', 'chroma final']) {
     await p.keyboard.type(nome);
     await p.keyboard.press('Enter');
-    await painel.locator('.pa-artes li', { hasText: nome.toUpperCase() }).waitFor();
+    // #605: a alteração fica na caixa em que foi escrita
+    await painel.locator('.pa-artes li', { hasText: nome }).waitFor();
     assert.equal(await p.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'O texto da alteração nova', `depois de ${nome}, o foco no campo da próxima`);
     assert.equal(await painel.getByRole('textbox', { name: 'O texto da alteração nova' }).inputValue(), '');
   }
@@ -394,7 +395,7 @@ async function oRascunhoDoPedido(navegador, url, db) {
   await guardado().catch(() => {});
   await p.waitForLoadState('networkidle');
   const antes = await comoEsta();
-  assert.deepEqual({ ...antes, anexos: antes.anexos.length }, { praca: 'RJ', classificacao: 'alteracao', atracao: 'Domingo Show', claquete: 'DOMINGO SHOW RASCUNHO', artes: antes.artes, nomes: ['TROCAR O SELO', 'NOVA VINHETA', 'CHROMA FINAL'], anexos: 1 });
+  assert.deepEqual({ ...antes, anexos: antes.anexos.length }, { praca: 'RJ', classificacao: 'alteracao', atracao: 'Domingo Show', claquete: 'DOMINGO SHOW RASCUNHO', artes: antes.artes, nomes: ['trocar o selo', 'nova vinheta', 'chroma final'], anexos: 1 });
 
   // outra tela, e a volta: reaberto, igual
   await p.evaluate(() => (location.hash = '#/filmes'));

@@ -1971,9 +1971,9 @@ _Evitar_: pedido na Entrada, demanda, correção
 **Alteração** (no card aberto universal, #234):
 O pedido de mudança numa Produção, numa lista própria ("Alterações"), separada das artes do pedido, com a parte dela
 na **conta das artes** ("0 de 2"), a marca de pronta (com o desfazer) e uma **nota** opcional, escrita no mesmo balão de comentário da escrita.
-Não tem ligação com a arte alterada. Inclui quem atribui arte e quem edita as chamadas (o editor só inclui alteração).
+Não tem ligação com a arte alterada. Inclui quem atribui arte e quem edita as chamadas (o editor só inclui alteração, e edita o texto só da que ele incluiu, #605).
 No Trello, é um item do checklist das artes com "ALTERAÇÃO: " na frente, e é por esse prefixo que a leitura de volta a
-mantém na lista; o PROMeiro é o dono, e o Trello que falha só traz o aviso. O texto fica na caixa em que foi escrito e
+mantém na lista; o PROMeiro é o dono, e o Trello que falha só traz o aviso. O texto fica na caixa em que foi escrito, em todo caminho (também o Pedido avulso), e
 se edita na lista como o nome da arte (#605); a marca de pronta, o fogo, a IA e a nota vão junto com o texto novo. Na API das Produções, vem à parte das artes.
 Toda alteração nova num card entregue o volta para a Entrada pela regra do **Reabrir** (#568), por qualquer caminho: o
 "+ alteração" do card, o da Pauta e o **Pedido avulso** juntado. Os designers ficam, o card reaparece nas Demandas
