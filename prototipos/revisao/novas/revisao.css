@@ -23,15 +23,16 @@
 .pr-barra { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 8px 0; background: var(--mesa); border-bottom: 1px solid var(--regua); }
 .pr-abas { flex-wrap: wrap; gap: 4px; min-width: 0; }
 /* as abas: a escolhida na cor de realce (a do topo; pedido do usuário em 17/12/2026, por cima da regra da aba sóbria)
-   e no peso, sem fundo e sem risco; a contagem numa bolinha, na cor da falta enquanto há pendência e neutra no zero;
-   a lista vazia, apagada */
+   e no peso, sem fundo e sem risco. A contagem vai numa bolinha com o fio que a separa da mesa: na escolhida, cheia do
+   realce, com o número no `--no-ultra`; nas outras, no tom da falta enquanto há pendência e neutra no zero */
 .pr-abas > .pr-aba { flex: none; gap: 7px; padding: 7px 10px; white-space: nowrap; transition: color var(--rapido) var(--suave), background-color var(--rapido) var(--suave); }
 .pr-abas > .pr-aba[aria-selected='true'] { color: var(--ultra); }
-.pr-abas > .pr-aba :is(sup, b) { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 20px; height: 20px; margin: 0; padding: 0 6px; border-radius: 10px; background: color-mix(in srgb, var(--tinta) 7%, transparent); color: var(--tinta2); font: 600 11px var(--mono); vertical-align: 1px; align-self: center; transition: color var(--rapido) var(--suave), background-color var(--rapido) var(--suave); }
+.pr-abas > .pr-aba :is(sup, b) { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 20px; height: 20px; margin: 0; padding: 0 6px; border: 1px solid var(--tinta3); border-radius: 10px; background: var(--papel); color: var(--tinta2); font: 600 11px var(--mono); vertical-align: 1px; align-self: center; transition: color var(--rapido) var(--suave), background-color var(--rapido) var(--suave), border-color var(--rapido) var(--suave); }
 .pr-abas > .pr-aba b { margin-left: 4px; }
-.pr-abas > .pr-aba-pendente :is(sup, b) { background: var(--falta-fundo); color: var(--falta); }
+.pr-abas > .pr-aba-pendente :is(sup, b) { border-color: var(--falta); background: var(--falta-fundo); color: var(--falta); }
+.pr-abas > .pr-aba[aria-selected='true'] b { border-color: var(--ultra); background: var(--ultra); color: var(--no-ultra); }
 .pr-abas > .pr-aba-vazia:not([aria-selected='true']) { color: var(--tinta3); }
-.pr-abas > .pr-aba-vazia:not([aria-selected='true']) :is(sup, svg) { opacity: 0.6; }
+.pr-abas > .pr-aba-vazia:not([aria-selected='true']) svg { opacity: 0.6; }
 .pr-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; padding-top: 12px; }
 .pr-pracas { display: inline-flex; align-items: center; gap: 6px; }
 .pr-pilulas { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
