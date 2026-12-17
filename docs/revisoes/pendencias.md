@@ -21,6 +21,14 @@ achado.
 - [x] Agrupar é escolha de quem usa. A tela não junta itens sozinha. A pessoa marca vários itens, e só então eles se
   condensam num bloco para resolver juntos (aba Produções).
 
+- [x] Cada item numa superfície própria, separada; nada de lista numa caixa só. Uma Atração, uma Produção, um caso de
+  Duplicadas, um aviso de Manutenção e um passo resolvido são, cada um, um cartão com o visual da seção da Configuração
+  (`--papel`, fio `--regua`, raio de 18 px), com espaço sobre a `--mesa` entre eles e sem fio entre itens. O bloco das
+  Produções marcadas é outra superfície, separada da lista. Dentro de cada item há uma camada só. O item que sai fecha
+  a vaga, e os vizinhos deslizam.
+- [x] Cada caminho separado. Na Atração, o nome fica em cima, sobre a `--mesa`, e cada falta (keys, projeto, output,
+  acervo, categoria) é um bloco próprio embaixo dele, com o rótulo e o campo dentro, separado dos outros por espaço. A
+  Atração não tem caixa em volta dos blocos, e o espaço entre duas Atrações é maior que o espaço entre os blocos.
 - [x] O mesmo dado aparece uma vez só por vista. Quando ele se repete, fica o que está no lugar onde a pessoa age. O
   cabeçalho não tem o andamento "0 de N em dia" nem a barra: a contagem fica na bolinha da aba.
 
@@ -91,7 +99,6 @@ achado.
 - [x] A lista vem na ordem da entrega, da mais antiga para a mais nova. As sem data ficam no fim. (F14)
 - [x] A aba não tem grupo por key, "Ligar as N", "Cadastrar…" fora do seletor, "não precisa", palpite, check de aceitar,
   ficha que abre, "Também: está num caso de Duplicadas", conferência em lote nem painel de contexto.
-- [x] Uma camada só: a lista em `--papel` sobre a `--mesa`, com os itens separados por fio. Nenhum fundo dentro de outro.
 
 ## Aba Duplicadas
 
