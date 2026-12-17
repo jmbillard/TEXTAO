@@ -233,6 +233,20 @@ export function duplicadasDaProducao(linhas: LinhaDaProducao[], { desde, pracas 
     Sai do id, sem ler o Trello (o número do card só o Trello tem, ADR 0006). */
 export const codigoDoCard = (id: string) => String(id ?? '').trim().slice(-4).toLowerCase();
 
+/** O card apagado que se recria da cópia (#68), como a confirmação do Recriar mostra: o que volta e para onde. */
+export interface CardParaRecriar {
+  /** o código do card apagado */
+  codigo: string;
+  claquete: string;
+  praca: string;
+  /** o card que ficou no lugar dele (o id), quando ficou um */
+  fica: string | null;
+  /** quantas artes do acervo e roteiros passaram para o card que ficou, e quantos PDFs do roteiro estão guardados */
+  religadas: number;
+  roteiros: number;
+  pdfs: number;
+}
+
 /** O que a tela viu de um card quando o caso abriu, e o que o servidor relê na hora de apagar. */
 export interface CardVisto {
   claquete: string;

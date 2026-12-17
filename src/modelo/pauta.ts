@@ -140,7 +140,8 @@ const somarDias = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:
 
 /** O dia (AAAA-MM-DD) de um instante, em São Paulo. */
 export const diaEmSaoPaulo = (instante: Date | number = Date.now()) => new Date(instante).toLocaleDateString('en-CA', { timeZone: FUSO });
-const horaEmSaoPaulo = (instante: Date) => instante.toLocaleTimeString('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+/** A hora ("09:05") de um instante, em São Paulo. */
+export const horaEmSaoPaulo = (instante: Date) => instante.toLocaleTimeString('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 /** O dia (AAAA-MM-DD) pedido; um dia que não é data vale hoje. */
 export function diaOuHoje(dia: string, hoje = diaEmSaoPaulo()): string {

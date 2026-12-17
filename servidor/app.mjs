@@ -50,6 +50,7 @@ import { criarTempos, limiteDosTempos } from './tempos.mjs';
 import { criarMudancaDeArte } from './mudanca-de-arte.mjs';
 import { ESPERA_DO_TRELLO_MS, criarApagarDoCard } from './apagar-do-card.mjs';
 import { criarPendencias } from './pendencias.mjs';
+import { json, lerCorpo, LIMITE_CORPO } from './http.mjs';
 import { ENVIO_HERDADO, criarProducoes } from './producoes.mjs';
 import { ROTA_PUBLICA, criarAnexos, idDoCaminho, pedacoPedido, posterPublico } from './anexos.mjs';
 import { RecusaDoFilme, criarEdicaoDoFilme, criarHistoricoDosFilmes } from './edicao-do-filme.mjs';
@@ -204,7 +205,6 @@ const TIPOS = {
 const INTERVALO_VERSAO_MS = 5 * 60 * 1000;
 /** As páginas úteis de uma prévia de filmes, no máximo (a mensal tem umas 10; acima disto, não é a prévia). */
 const PAGINAS_DA_PREVIA = 60;
-const LIMITE_CORPO = 2 * 1024 * 1024;
 /** Arquivo original do roteiro (docx, rtf, pdf): guardado para o PDF do card do Trello. */
 const LIMITE_ORIGINAL = 30 * 1024 * 1024;
 // uma página da prévia: a imagem, o PDF e os recortes dos pôsteres, em base64
@@ -542,41 +542,12 @@ function debaixoDoCaminho(prefixo, cru, caminho) {
   return comeco(veio) || comeco(String(caminho ?? ''));
 }
 
-const json = (res, status, corpo) => {
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-  res.end(JSON.stringify(corpo));
-};
 /** O JSON grande (o índice do buscar do Padeiro, #143), comprimido em gzip para quem aceita. */
 const jsonComprimido = (req, res, status, corpo) => {
   if (!/\bgzip\b/i.test(String(req.headers['accept-encoding'] ?? ''))) return json(res, status, corpo);
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'content-encoding': 'gzip', vary: 'accept-encoding' });
   res.end(gzipSync(JSON.stringify(corpo)));
 };
-/** Corpo JSON. Grande demais: o resto é lido e descartado, sem derrubar a conexão, para a resposta 413 chegar. */
-const lerCorpo = (req, LIMITE = LIMITE_CORPO, oQue = 'Roteiro') =>
-  new Promise((ok, erro) => {
-    const grandeDemais = () => Object.assign(new Error(`${oQue} grande demais para guardar (até ${Math.round(LIMITE / 1048576)} MB).`), { status: 413 });
-    if (Number(req.headers['content-length']) > LIMITE) {
-      req.resume();
-      return erro(grandeDemais());
-    }
-    const partes = [];
-    let total = 0;
-    req.on('data', (p) => {
-      total += p.length;
-      if (total <= LIMITE) partes.push(p);
-    });
-    req.on('end', () => {
-      if (total > LIMITE) return erro(grandeDemais());
-      try {
-        ok(JSON.parse(Buffer.concat(partes).toString('utf8') || 'null'));
-      } catch {
-        erro(Object.assign(new Error('json inválido'), { status: 400 }));
-      }
-    });
-    req.on('error', erro);
-  });
-
 /** Corpo binário (o arquivo original). Grande demais: o resto é lido e descartado, sem derrubar a conexão,
     para a resposta 413 chegar a quem enviou. */
 const lerBinario = (req, limite) =>
@@ -1932,9 +1903,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   };
   const apagarDoCard = criarApagarDoCard({ producoes, duplicadas: () => geracao.duplicadas, teable: linhaDoTeable, prazoMs: esperaDoApagar });
   apagarDoCard.retomar();
-  // as Pendências (#594): o roteiro guardado que foi para o card (a coluna roteiro da tabela dos cards de um caso)
-  const envioDoCard = db.prepare('SELECT em FROM envios WHERE card_id = ? ORDER BY em DESC LIMIT 1');
-  const leituraDasPendencias = criarPendencias({ db, duplicadas: () => geracao.duplicadas, producoes, apagarDoCard, envioDoCard: (card) => envioDoCard.get(card) ?? null, administraDeVerdade, json, lerCorpo });
+  /** Quem fez, como o Registro e o apagar guardam: o nome de designer, se a pessoa é uma. */
+  const porDe = (eu) => ({ email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email });
+  const leituraDasPendencias = criarPendencias({ db, duplicadas: () => geracao.duplicadas, producoes, apagarDoCard, administraDeVerdade, porDe, relogio });
   const leituraDosChecklists = agendar(() => releituraPronta.then(() => checklistDoCard.releitura()), 5 * UM_MINUTO);
   leituraDosChecklists?.unref?.();
 
@@ -6126,12 +6097,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
       const id = typeof corpo.producao === 'string' ? corpo.producao.trim().slice(0, 100) : '';
       if (!id) return json(res, 400, { erro: 'Falta a Produção.' });
-      const por = { email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email };
       const fica = typeof corpo.fica === 'string' ? corpo.fica.trim().slice(0, 100) || null : null;
-      const apagar = caminho === '/api/duplicadas/apagar-producao';
-      const r = apagar ? apagarDoCard.apagar(id, { trello: true, linhaDoTeable: true, fica, por }) : apagarDoCard.desfazer(id, { por });
-      // os Resolvidos das Pendências (#596): o apagar vira um passo; o Desfazer da caixinha o tira de lá
-      if (r.status === 200) apagar ? leituraDasPendencias.anotarOApagar(id, { fica, quem: eu.email }) : leituraDasPendencias.devolveu(id);
+      const r = caminho === '/api/duplicadas/apagar-producao' ? apagarDoCard.apagar(id, { trello: true, linhaDoTeable: true, fica, por: porDe(eu) }) : apagarDoCard.desfazer(id, { por: porDe(eu) });
       return json(res, r.status, r.corpo);
     }
     const acao = caminho === '/api/duplicadas/ignorar' || caminho === '/api/duplicadas/reabrir';
@@ -7303,8 +7270,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!id) return json(res, 400, { erro: 'Falta a Produção.' });
       const naPraca = recusaNaPraca(eu, 'producoes', id);
       if (naPraca) return json(res, 403, { erro: naPraca });
-      const por = { email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email };
-      const r = caminho === '/api/producoes/apagar' ? apagarDoCard.apagar(id, { trello: corpo.trello === true, por }) : apagarDoCard.desfazer(id, { por });
+      const r = caminho === '/api/producoes/apagar' ? apagarDoCard.apagar(id, { trello: corpo.trello === true, por: porDe(eu) }) : apagarDoCard.desfazer(id, { por: porDe(eu) });
       return json(res, r.status, r.corpo);
     }
     if (caminho === '/api/producoes/aberta') {
@@ -7647,7 +7613,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!card && !producao) return json(res, 400, { erro: 'Falta o card ou a Produção.' });
       return json(res, 200, producoes.linhaDoTempo({ card, producao }));
     }
-    if (caminho === '/api/pendencias' || caminho === '/api/pendencias/desfazer') return leituraDasPendencias.rota(req, res, eu, caminho);
+    if (['/api/pendencias', '/api/pendencias/apagar', '/api/pendencias/desfazer'].includes(caminho)) return leituraDasPendencias.rota(req, res, eu, caminho);
     if (caminho === '/api/duplicadas' || ['caso', 'registro', 'ignorar', 'reabrir', 'apagar', 'modo', 'copia', 'recriar', 'apagar-producao', 'devolver-producao'].some((r) => caminho === `/api/duplicadas/${r}`)) return rotaDasDuplicadas(req, res, eu, caminho);
     if (caminho === '/api/cadastros/ilhas' || caminho.startsWith('/api/cadastros/ilhas/')) return rotaDasIlhas(req, res, eu, caminho);
     if (caminho === '/api/escala-da-arte' || caminho.startsWith('/api/escala-da-arte/')) return rotaDaEscalaDaArte(req, res, eu, caminho);
@@ -9686,6 +9652,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   app.cartaoDosFilmesEmDia = () => cartaoDosFilmes.emDia();
   // #297: o card apagado sai do Trello já, sem esperar o prazo do desfazer (os testes)
   app.apagarNoTrelloAgora = (id) => apagarDoCard.executar(id);
+  // #596: um passo com vários registros nos Resolvidos (os testes; nenhuma ação da tela faz um ainda)
+  app.registrarPassoDasPendencias = (passo) => leituraDasPendencias.registrar(passo);
   app.fechar = async () => {
     apagarDoCard.parar();
     clearInterval(olharDeTempoEmTempo);

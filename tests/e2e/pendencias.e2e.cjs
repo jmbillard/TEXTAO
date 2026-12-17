@@ -9,7 +9,8 @@
 // Shift + Enter apaga: o caso fechado passa o foco ao caso seguinte, e o caso que continua, à lixeira da linha seguinte.
 // Dois apagares em casos diferentes deixam dois Desfazer à vista, e cada um devolve o seu caso. O apagar vira um passo
 // nos Resolvidos (#596), com a lista e a hora; a aba conta o que se desfaz, e o desfazer de lá devolve o caso à aba
-// Duplicadas e tira a caixinha; o passo com vários registros abre a lista deles. A recusa do servidor
+// Duplicadas e tira a caixinha; o passo com vários registros abre a lista deles e desfaz um ou o resto, o que não se
+// desfaz diz por quê no lugar do botão, e o desfazer que recria o card abre a confirmação do recriar. A recusa do servidor
 // aparece no caso que volta. No modo só olhar, nenhuma lixeira; a aba desligada no servidor diz isso. Antes do prazo,
 // nada vai ao Trello além da leitura. Quem não é Administrador volta ao Hoje. No computador (1440) e no celular (390),
 // claro e escuro; sem unha, sem check verde, nada vaza para o lado.
@@ -217,6 +218,7 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
   await capturar(p, `${nome}-7-resolvidos-e-o-desfazer`);
 
   // o desfazer pelos Resolvidos: o passo fecha a vaga, a caixinha sai, a aba fica só com o ícone e o caso volta
+  assert.equal(await texto(passo.locator('.pd-passo-desfazer')), 'Devolver a Produção');
   await passo.locator('.pd-passo-desfazer').click();
   await p.locator('[data-fim]').waitFor({ timeout: 10000 });
   assert.equal(await texto(p.locator('[data-fim]')), 'Nada resolvido hoje ainda.');
@@ -232,20 +234,67 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
   await p.waitForTimeout(350);
   await capturar(p, `${nome}-9-de-volta-nas-duplicadas`);
 
-  // o passo com vários registros abre a lista deles; cada um tem o seu desfazer, e o que mudou diz por quê
-  const lote = { id: '900', lista: 'duplicadas', texto: 'Três cards apagados (teste)', verbo: 'Recriar a Produção', em: new Date().toISOString(), itens: [{ rotulo: `${TRES}: apagado o card 0005`, recusa: null }, { rotulo: `${TRES}: apagado o card 0006`, recusa: 'A Produção já voltou.' }, { rotulo: `${TRES}: apagado o card 0007`, recusa: null }] };
-  await p.route('**/api/pendencias', (r) => r.fulfill({ json: { itens: { duplicadas: [], resolvidos: [lote] }, desligadas: [], soOlhar: false } }));
-  await abaResolvidos.click();
+  // o passo com vários registros (o lote, #596), pelo servidor de verdade: três apagares num passo. A lista abre com
+  // um desfazer por registro; o de um registro fecha a vaga dele e devolve só aquele caso, e o "Desfazer os 2" devolve
+  // o resto e tira o passo
+  const api = (caminho, corpo) => fetch(`${servidor.api}${caminho}`, { method: corpo ? 'POST' : 'GET', headers: { 'cf-access-authenticated-user-email': CHEFE, 'content-type': 'application/json' }, body: corpo && JSON.stringify(corpo) }).then((r) => r.json());
+  const casos = (await api('/pendencias')).itens.duplicadas;
+  const apagadas = [];
+  for (const [titulo, codigo] of [[SP, '0002'], [RJ, '0003'], [TRES, '0005']]) {
+    const { cards } = casos.find((c) => c.titulo === titulo);
+    const sai = cards.find((c) => c.codigo === codigo);
+    const fica = cards.find((c) => c !== sai);
+    await api('/duplicadas/apagar-producao', { producao: sai.producao, fica: fica.producao });
+    const [producao] = (await api(`/producoes?card=${sai.card}`)).producoes;
+    apagadas.push({ tipo: 'apagar-da-duplicada', alvo: producao.id, marca: producao.apagada.em, contexto: { claquete: titulo, card: codigo, fica: fica.codigo } });
+  }
+  const lote = servidor.app.registrarPassoDasPendencias({ quem: CHEFE, lista: 'duplicadas', itens: apagadas });
   await p.reload();
-  const doLote = p.locator('.pd-linha', { hasText: 'Três cards apagados' });
+  await abaResolvidos.click();
+  const doLote = p.locator(`[data-linha="${lote}"]`);
   await doLote.waitFor();
-  assert.equal(await doLote.locator('.pd-passo-desfazer').count(), 0, 'com um registro que mudou, o lote não se desfaz inteiro');
+  assert.match(await texto(doLote.locator('.pd-passo-texto')), / e mais 2/);
+  assert.equal(await texto(doLote.locator('.pd-passo-desfazer')), 'Desfazer os 3');
   await doLote.getByRole('button', { name: 'ver os 3' }).click();
-  await doLote.locator('.pd-passo-itens li').nth(2).getByRole('button', { name: 'recriar a produção' }).waitFor();
-  assert.equal(await texto(doLote.locator('.pd-passo-itens li').nth(1).locator('.pd-passo-sub')), 'A Produção já voltou.');
+  const doItem = (n) => doLote.locator('.pd-passo-itens .vaga-y:not(.saindo) .pd-passo-item').nth(n);
+  await doItem(1).getByRole('button', { name: 'devolver a produção' }).waitFor();
   await p.waitForTimeout(350);
   await coerente(p, `${nome}, o lote aberto`);
   await capturar(p, `${nome}-10-resolvidos-lote`);
+  await doItem(1).getByRole('button', { name: 'devolver a produção' }).click();
+  await p.waitForFunction(() => document.querySelectorAll('.pd-passo-itens .vaga-y:not(.saindo) .pd-passo-item').length === 2, null, { timeout: 10000 });
+  assert.deepEqual((await api('/pendencias')).itens.duplicadas.map((c) => c.titulo).sort(), [RJ, TRES].sort(), 'só o caso daquele registro voltou (o de três cards continua com dois)');
+  await doLote.getByRole('button', { name: 'Desfazer os 2' }).click();
+  await p.locator('[data-fim]').waitFor({ timeout: 10000 });
+  assert.equal((await api('/pendencias')).itens.duplicadas.length, 3, 'o passo inteiro devolveu o resto');
+
+  // o que não se desfaz diz por quê no lugar do botão; o desfazer que recria o card (o card já saiu do Trello) passa
+  // pela mesma confirmação do Registro das Duplicadas. As duas respostas do servidor vêm prontas (o servidor tem os
+  // seus testes no vitest)
+  const rotulo = `${SP}: apagado o card 0002. Fica o card 0001`;
+  const cardDoRecriar = { codigo: '0002', claquete: SP, praca: 'SP', fica: card(1), religadas: 2, roteiros: 1, pdfs: 1 };
+  const passoDe = (id, item) => ({ id, lista: 'duplicadas', texto: item.rotulo, em: new Date().toISOString(), itens: [{ id, verbo: 'Recriar o card', naoDesfaz: null, confirma: null, ...item }] });
+  const resolvidos = [passoDe('901', { rotulo, confirma: cardDoRecriar }), passoDe('902', { rotulo: `${RJ}: apagado o card 0003. Fica o card 0004`, naoDesfaz: 'A aba está no modo só olhar: recriar fica desligado enquanto o PROMeiro é comparado com o relatório do n8n.' })];
+  await p.route('**/api/pendencias', (r) => r.fulfill({ json: { itens: { duplicadas: [], resolvidos }, desligadas: [], soOlhar: false } }));
+  await p.reload();
+  const semBotao = p.locator('.pd-linha', { hasText: 'apagado o card 0003' });
+  await semBotao.waitFor();
+  assert.equal(await semBotao.locator('button').count(), 0, 'sem o botão que falharia');
+  assert.match(await texto(semBotao), /modo só olhar: recriar fica desligado/);
+  assert.equal(await texto(abaResolvidos), 'Resolvidos 1', 'o que não se desfaz não conta na aba');
+  await p.locator('.pd-linha', { hasText: 'apagado o card 0002' }).getByRole('button', { name: 'Recriar o card' }).click();
+  const dialogo = p.getByRole('dialog', { name: 'Recriar o card …0002' });
+  await dialogo.waitFor();
+  assert.equal(await dialogo.getByRole('button', { name: 'Recriar o card' }).isDisabled(), true, 'só com o Entendi');
+  assert.match(await texto(dialogo), /2 artes voltam do card …0001 para o card novo/);
+  await p.waitForTimeout(350);
+  await coerente(p, `${nome}, a confirmação do recriar`);
+  await capturar(p, `${nome}-11-resolvidos-recriar`);
+  await dialogo.getByRole('button', { name: 'Cancelar' }).click();
+  await dialogo.waitFor({ state: 'detached' });
+  await p.waitForTimeout(350);
+  await coerente(p, `${nome}, a recusa no lugar do botão`);
+  await capturar(p, `${nome}-12-resolvidos-sem-o-botao`);
   await p.unroute('**/api/pendencias');
   await aba.first().click();
   await p.reload();
@@ -253,7 +302,7 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
 
   // a recusa do servidor: o caso de dois cards sai na hora e volta com o erro à vista
   const RECUSA = 'O servidor recusou o apagar (teste).';
-  await p.route('**/api/duplicadas/apagar-producao', (r) => r.fulfill({ status: 502, json: { erro: RECUSA } }));
+  await p.route('**/api/pendencias/apagar', (r) => r.fulfill({ status: 502, json: { erro: RECUSA } }));
   await caso(SP).locator('.pd-linha-nome').click();
   comparacao = comparacaoDe(SP);
   await comparacao.waitFor();
@@ -263,7 +312,7 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
   await erro.waitFor({ timeout: 10000 });
   assert.equal(await texto(erro), RECUSA, 'o erro aparece no caso que voltou');
   assert.equal(await linhas.count(), 3);
-  await p.unroute('**/api/duplicadas/apagar-producao');
+  await p.unroute('**/api/pendencias/apagar');
   await p.waitForTimeout(350);
   await coerente(p, `${nome}, a recusa`);
   await capturar(p, `${nome}-5-recusa`);
