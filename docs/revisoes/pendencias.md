@@ -18,8 +18,8 @@ achado.
   caminho que parece certo clica, e a tela o levou ao erro. A tela deve levar a pessoa a organizar e pôr o caminho certo.
 - [x] Onde não há uma parte certa, não há sugestão. Nas Produções, o seletor de atração vem sem palpite. A sugestão que
   o seletor do card já mostra por conta própria fica como no card.
-- [x] Agrupar é escolha de quem usa. A tela não junta itens sozinha. No futuro, a pessoa poderá marcar vários itens, e
-  só então eles se condensam num bloco para resolver juntos. Isso não entra agora.
+- [x] Agrupar é escolha de quem usa. A tela não junta itens sozinha. A pessoa marca vários itens, e só então eles se
+  condensam num bloco para resolver juntos (aba Produções).
 
 - [x] O mesmo dado aparece uma vez só por vista. Quando ele se repete, fica o que está no lugar onde a pessoa age. O
   cabeçalho não tem o andamento "0 de N em dia" nem a barra: a contagem fica na bolinha da aba.
@@ -33,6 +33,10 @@ achado.
 - [x] No celular, o seletor do card abre como folha no pé da tela, com o nome da Produção no título, e não cobre o
   item (a opção `tituloNoPe` do `SeletorFlutuante` e do `SeletorDeAtracao`). (F8)
 - [x] O "?" do caminho incompleto vem logo depois do texto, dentro do campo (a opção `depois` do `CampoDeCaminho`). (F1)
+- [x] O autocompletar do caminho é o do `CampoDeCaminho`, com duas opções novas: `primeiras` (as pastas que vêm no alto
+  da lista) e `sugerirNoFoco` (a lista abre quando o campo ganha o foco).
+- [x] A caixinha de marcar das Produções é a `cfg-marca` das Pessoas da Configuração. O bloco das marcadas
+  (`pr-marcadas`) é peça nova do protótipo, e falta a decisão do usuário sobre ela.
 - [x] Apagar um card usa o ícone de lixeira do app (`lixo`) num `botao-icone`, e o desfazer usa a
   `CaixinhaDoDesfazer`. (F2)
 - [x] O ícone da aba Produções é o que o app já usa para Produções no seletor de área (`colunas`).
@@ -55,7 +59,12 @@ achado.
   as propriedades que faltam, que já são os campos da linha.
 - [x] No projeto e no output, a sugestão para na pasta da categoria (`…\ESPORTES\`), seguida de um "?" pequeno. O
   check de gravar só aparece depois que a pessoa completa o caminho. Sem parte certa, o campo vem vazio. (F1)
-- [x] Embaixo do caminho com "?" não há frase. O "?" já diz que falta completar.
+- [x] Embaixo do caminho não há frase em nenhum estado (parado, com "?", completo, no computador e no celular). Só
+  aparece ali o aviso do caminho recusado, na cor de falta, depois que a pessoa tenta gravar.
+- [x] O campo de caminho tem o autocompletar do app (`CampoDeCaminho`), com as pastas dos caminhos de todas as
+  atrações. Ao ganhar o foco, o cursor vai para o fim do texto e a lista abre.
+- [x] A primeira sugestão depois da pasta da categoria é a pasta com o nome da própria atração, escrita como as pastas
+  vizinhas (caixa, acento e o que separa as palavras). Escolhida, o "?" some e o check de gravar aparece.
 - [x] A key sem palpite mostra só o campo, sem a linha "sem palpite" embaixo. (F12)
 - [x] Sem linha escolhida, não há painel ao lado, e a lista usa a largura toda. Vale também para as Duplicadas, onde o
   caso só abre ao clicar. A ficha não traz a frase do ano. (F13)
@@ -67,12 +76,21 @@ achado.
 - [x] Cada item mostra a claquete, a praça, a entrega e um "Abrir no Trello" discreto. Ao lado, o seletor do que falta.
   Com "sem atração", o seletor é o de atração. Com "sem redator", o de redator.
 - [x] O item resolvido sai da lista, e os vizinhos deslizam.
+- [x] Cada item tem uma caixinha de marcar (a `cfg-marca` do app). Com um item marcado, nada muda de lugar.
+- [x] Com dois ou mais marcados, eles saem da lista e se juntam num bloco no alto, com "N Produções marcadas", uma
+  linha por Produção e um seletor só para cada falta (atração e redator, ou só o do filtro ligado). Nada se junta
+  sozinho, e não há sugestão de grupo.
+- [x] Desmarcar uma linha do bloco devolve o item à lista. "Desmarcar todas" desfaz o bloco.
+- [x] A escolha no seletor do bloco grava em todas as marcadas que têm aquela falta. Elas saem com animação, e o
+  Desfazer da caixinha devolve o grupo inteiro, ainda marcado.
+- [x] No celular, a caixinha, as linhas do bloco e os botões têm alvos de 44 px, e o seletor do bloco abre como folha
+  no pé, com o título "Produções marcadas".
 - [x] A lista tem no máximo 860 px de largura. O seletor fica em colunas fixas depois do nome, com a atração sempre na
   primeira e o redator na segunda. (F5)
 - [x] Duas Produções com a mesma claquete mostram o código do card ao lado do nome, na lista e nos Resolvidos. (F6)
 - [x] A lista vem na ordem da entrega, da mais antiga para a mais nova. As sem data ficam no fim. (F14)
 - [x] A aba não tem grupo por key, "Ligar as N", "Cadastrar…" fora do seletor, "não precisa", palpite, check de aceitar,
-  ficha que abre, "Também: está num caso de Duplicadas", seleção de vários, conferência em lote nem painel de contexto.
+  ficha que abre, "Também: está num caso de Duplicadas", conferência em lote nem painel de contexto.
 - [x] Uma camada só: a lista em `--papel` sobre a `--mesa`, com os itens separados por fio. Nenhum fundo dentro de outro.
 
 ## Aba Duplicadas
@@ -86,7 +104,8 @@ achado.
 - [x] O card só mostra a claquete quando ela difere do título do caso ou da claquete dos outros cards.
 - [x] Não há "fica" nem "sai", coluna "sai?", dica nem palpite de qual card sai. Nenhum card vem marcado. (F2)
 - [x] Cada card tem uma lixeira, com o título "Apagar o card X". O clique abre embaixo do card a confirmação, que diz
-  qual card vai ser apagado e qual fica. Depois de confirmar, o card sai com animação, e a caixinha oferece Desfazer.
+  qual card vai ser apagado e qual fica, e que o card também sai do Trello ("Apaga a Produção X e o card do Trello.").
+  A caixinha diz que o card sai do Trello ao fim do Desfazer. Depois de confirmar, o card sai com animação, e a caixinha oferece Desfazer.
   (F2)
 - [x] A tabela dos cards não tem borda nem raio, só o fio entre os cards. O aviso é um texto na cor de falta, sem
   fundo. A confirmação do apagar não tem caixa própria. (F10)
