@@ -2,6 +2,9 @@ import { flushSync } from 'react-dom';
 import type { Meta } from '../modelo/tipos';
 import { periodoDaClaquete, semAcento } from '../modelo/vocabularios';
 
+/** A troca de um caminho para o sistema de quem vê (Windows ou Mac), para as peças que mostram ou sugerem caminho. */
+export { caminhoNoSistema, servidoresDosCaminhos } from '../modelo/caminhosDaArte';
+
 const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 

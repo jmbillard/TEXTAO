@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { caminhosDosRegistros, caminhosPorCard, nomeNoFim, nosDoisSistemas, pastaDoProjeto, servidoresDosCaminhos } from '../src/modelo/caminhosDaArte';
+import { caminhoNoSistema, caminhosDosRegistros, caminhosPorCard, nomeNoFim, nosDoisSistemas, pastaDoProjeto, servidoresDosCaminhos } from '../src/modelo/caminhosDaArte';
 
 /* Os caminhos da arte (#202): a pasta de saída e o projeto da Produção, em Windows e Mac, do registro do projeto do
    Padeiro (#144). Servidores, volumes, pastas e cards inventados. */
@@ -73,5 +73,26 @@ describe('os caminhos da arte de um card', () => {
       projeto: { win: '\\\\srv-falso\\ARTE\\FESTA\\01_PROJETOS\\FESTA.aep', mac: '/Volumes/ARTE/FESTA/01_PROJETOS/FESTA.aep' },
       saida: { win: '\\\\srv-saida\\SAIDA\\FESTA', mac: '/Volumes/SAIDA/FESTA' },
     });
+  });
+});
+
+describe('o caminho no sistema de quem vê', () => {
+  const servidores = servidoresDosCaminhos(['\\\\servidor-falso\\SAIDA\\SHOWS', '\\\\servidor-de-sp\\ARTE_SP\\SHOWS']);
+
+  it('troca o de rede pelo do Mac, de qualquer servidor, e guarda a barra do fim', () => {
+    expect(caminhoNoSistema('\\\\servidor-falso\\SAIDA\\SHOWS\\', 'mac')).toBe('/Volumes/SAIDA/SHOWS/');
+    expect(caminhoNoSistema('\\\\servidor-de-sp\\ARTE_SP\\SHOWS\\FESTA', 'mac')).toBe('/Volumes/ARTE_SP/SHOWS/FESTA');
+  });
+
+  it('troca o do Mac pelo de rede quando o servidor do volume é conhecido', () => {
+    expect(caminhoNoSistema('/Volumes/ARTE_SP/SHOWS/', 'win', servidores)).toBe('\\\\servidor-de-sp\\ARTE_SP\\SHOWS\\');
+    expect(caminhoNoSistema('/Volumes/SAIDA/SHOWS/FESTA', 'win', servidores)).toBe('\\\\servidor-falso\\SAIDA\\SHOWS\\FESTA');
+  });
+
+  it('deixa como veio o que não dá para trocar', () => {
+    expect(caminhoNoSistema('/Volumes/OUTRO/SHOWS/', 'win', servidores)).toBe('/Volumes/OUTRO/SHOWS/');
+    expect(caminhoNoSistema('Z:\\SHOWS\\FESTA', 'mac')).toBe('Z:\\SHOWS\\FESTA');
+    expect(caminhoNoSistema('SHOWS/FESTA', 'mac')).toBe('SHOWS/FESTA');
+    expect(caminhoNoSistema('\\\\servidor-falso\\SAIDA\\SHOWS', 'win')).toBe('\\\\servidor-falso\\SAIDA\\SHOWS');
   });
 });

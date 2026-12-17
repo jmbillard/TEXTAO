@@ -70,6 +70,17 @@ export function nosDoisSistemas(caminho: string, servidores: Record<string, stri
   return p.startsWith('/') ? { win: '', mac: p } : { win: String(caminho).trim(), mac: '' };
 }
 
+/**
+ * O caminho no sistema de quem vê, para mostrar e para sugerir: a troca do `nosDoisSistemas`, com a barra do fim de
+ * volta (a pasta que a pessoa ainda vai completar). O que não dá para trocar (a letra do disco, o volume do Mac sem
+ * servidor conhecido, o caminho solto) fica como veio.
+ */
+export function caminhoNoSistema(caminho: string, sistema: keyof NosDoisSistemas, servidores: Record<string, string> = {}): string {
+  const trocado = nosDoisSistemas(caminho, servidores)?.[sistema];
+  if (!trocado || !(sistema === 'win' ? /^\\\\/ : /^\/Volumes\//).test(trocado)) return caminho;
+  return /[\\/]$/.test(caminho.trim()) ? trocado + (sistema === 'win' ? '\\' : '/') : trocado;
+}
+
 const quando = (r: RegistroDoProjeto) => (Number.isFinite(Date.parse(r.data)) ? Date.parse(r.data) : -Infinity);
 
 /**
