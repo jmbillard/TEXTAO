@@ -4,10 +4,11 @@
 // TCs de fala e de imagem. No computador (1440 e 1000), a Decupagem é o último cartão da lateral, com a claquete e os
 // outros cartões sempre à vista (sem botão que os esconda e sem divisor); o clique num TC leva ao trecho; sem fonte de
 // takes de fora do roteiro, nenhum "Pôr aqui" (todo TC já está no texto). O minimapa fica à esquerda da folha a partir
-// de 1360 px e sai abaixo disso. Na vista Folha, a Decupagem no fim (nas páginas, dentro delas). No tablet em pé (820) e no celular (390), a
-// lista abre na folha que sobe pelo primeiro item do "···", sem o "trecho N de M". O roteiro sem TC mostra o vazio. A
-// tela do roteiro (a revisão) não põe a Decupagem ao lado, com ou sem TC: a claquete e os cartões ficam à vista (#248). No claro e no escuro, sem unha, sem ✓ verde, sem rolagem de lado e sem barra de rolagem sobre canto
-// arredondado.
+// de 1360 px e sai abaixo disso. Na vista Folha, a Decupagem no fim (nas páginas, dentro delas). No tablet em pé (820)
+// e no celular (390), a lista abre na folha que sobe pelo primeiro item do "···", sem o "trecho N de M". O roteiro sem
+// TC mostra o vazio. Na tela do roteiro (a revisão), com ou sem TC, a claquete e os cartões ficam na lateral e a
+// Decupagem embaixo do texto (#248). No claro e no escuro, sem unha, sem ✓ verde, sem rolagem de lado e sem barra de
+// rolagem sobre canto arredondado.
 //
 // Com CAPTURAS=pasta, grava as capturas (densidade 2).
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) PARTE=decupagem npm run e2e:escrita
