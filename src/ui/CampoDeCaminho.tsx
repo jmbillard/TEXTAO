@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useState, type ChangeEvent, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ChangeEvent, type FocusEvent, type KeyboardEvent } from 'react';
 import { partesDoPadrao, type ContextoDosTokens } from '../modelo/tokensDoCaminho';
 import { aplicarSugestao, sugestoesDoCaminho, type SugestoesDoCaminho } from '../modelo/sugestoesDoCaminho';
+import { MarcaDoPalpite, type MarcaDoPalpiteProps } from './MarcaDoPalpite';
 import './campoDeCaminho.css';
 
 /* O campo de caminho (#244): os tokens ({atracao}, {ano}…, os mesmos do Padeiro) aparecem como pílulas por cima do que
@@ -10,9 +11,9 @@ import './campoDeCaminho.css';
    servidor de arquivos: as sugestões vêm das referências.
    Com `emLinhas`, o caminho fica inteiro à vista: o campo quebra a linha como o texto que ele edita e cresce com o
    que se digita (as Pendências, onde o caminho se lê em várias linhas). O Enter continua gravando, nunca quebra.
-   Com `dentro`, o campo leva um botão dentro dele, na quina de cima à direita, como os ícones do caminho no card
-   aberto (o aceitar a sugestão das Pendências); o texto guarda o lugar do botão.
-   Com `depois`, uma marca vem logo depois do texto, sem entrar no valor (o "?" do caminho que falta completar).
+   Com `palpite` (a `MarcaDoPalpite` das Pendências), o incerto põe o "?" logo depois do texto, sem entrar no valor (o
+   caminho que falta completar); o firme põe o check de aceitar dentro do campo, na quina de cima à direita, como os
+   ícones do caminho no card aberto, e o texto guarda o lugar dele.
    Com `primeiras`, as pastas desses caminhos vêm no alto da lista (a pasta com o nome da própria atração). Com
    `sugerirNoFoco`, o campo que ganha o foco põe o cursor no fim do texto e já abre a lista (o campo que vem com o
    começo do caminho preenchido). */
@@ -32,8 +33,7 @@ export function CampoDeCaminho({
   rotulo,
   className = '',
   emLinhas = false,
-  dentro,
-  depois,
+  palpite,
   primeiras,
   sugerirNoFoco = false,
 }: {
@@ -47,10 +47,8 @@ export function CampoDeCaminho({
   className?: string;
   /** o caminho inteiro à vista, em várias linhas, no lugar da linha única que rola para o lado */
   emLinhas?: boolean;
-  /** o botão de dentro do campo (um `botao-icone`), fixo na quina de cima à direita */
-  dentro?: ReactNode;
-  /** a marca logo depois do texto, fora do valor (o "?" do caminho incompleto) */
-  depois?: ReactNode;
+  /** a marca do palpite: o "?" depois do texto (incerto) ou o check dentro do campo (firme) */
+  palpite?: MarcaDoPalpiteProps;
   /** caminhos cujas pastas vêm no alto da lista, antes das conhecidas */
   primeiras?: readonly string[];
   /** a lista abre quando o campo ganha o foco, com o cursor no fim do texto */
@@ -157,10 +155,15 @@ export function CampoDeCaminho({
       e.currentTarget.blur();
     },
   };
+  const dentro = palpite && !('aviso' in palpite);
   return (
     <span className={`campo-caminho${emLinhas ? ' em-linhas' : ''}${dentro ? ' com-botao' : ''} ${className}`.trim()}>
       {emLinhas ? <textarea rows={1} {...daEntrada} /> : <input {...daEntrada} />}
-      {dentro && <span className="campo-caminho-dentro">{dentro}</span>}
+      {dentro && (
+        <span className="campo-caminho-dentro">
+          <MarcaDoPalpite {...palpite} />
+        </span>
+      )}
       <span className="campo-caminho-espelho" aria-hidden="true">
         <span ref={espelho}>
           {partesDoPadrao(valor).map((p, i) =>
@@ -172,7 +175,11 @@ export function CampoDeCaminho({
               <span key={i}>{p.texto}</span>
             ),
           )}
-          {depois && <span className="campo-caminho-depois">{depois}</span>}
+          {palpite && 'aviso' in palpite && (
+            <span className="campo-caminho-depois">
+              <MarcaDoPalpite {...palpite} />
+            </span>
+          )}
         </span>
       </span>
       {lista.length > 0 && (

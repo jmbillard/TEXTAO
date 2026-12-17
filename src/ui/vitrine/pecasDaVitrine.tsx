@@ -36,13 +36,14 @@ import { BotaoDoGravador, GravadorDeVoz, PlayerDeVoz } from '../MensagemDeVoz';
 import { CaixinhaDoDesfazer } from '../desfazer';
 import { CartaoDaManutencao } from '../CartaoDaManutencao';
 import { ComparacaoDosCards } from '../ComparacaoDosCards';
-import { AtracaoComFalta } from '../AtracaoComFalta';
+import { AtracaoComFalta, type RespostaDaAtracao } from '../AtracaoComFalta';
+import { MarcaDoPalpite } from '../MarcaDoPalpite';
 import { Falta, FaltaDaCategoria, FaltaDasKeys, FaltaGravada, type Gravou } from '../Falta';
-import type { AtracaoDasPendencias } from '../../modelo/faltasDasAtracoes';
+import type { AtracaoDasPendencias, GravarNaAtracao } from '../../modelo/faltasDasAtracoes';
 import { ConfirmarApagar } from '../ConfirmarApagar';
 import { DialogoRecriar } from '../DialogoRecriar';
 import type { CardNaComparacao, ProducaoDasPendencias } from '../../modelo/pendencias';
-import { nomeDaProducao, ProducaoComFalta, SeletorDaFalta } from '../ProducaoComFalta';
+import { CampoQueFalta, nomeDaProducao, ProducaoComFalta } from '../ProducaoComFalta';
 import { BlocoDasMarcadas, useMarcar } from '../marcar';
 import { ValorDoSeletor } from '../ValorDoSeletor';
 import { EscolhaDoEstilo } from '../EstiloVisual';
@@ -548,7 +549,7 @@ function ProducoesQueMarcam({ iniciais = [] }: { iniciais?: string[] }) {
           <div className="pd-producao-seletores">
             {(['atracao', 'redator'] as const).map((c) => (
               <div key={c} className="pd-producao-coluna">
-                {marcadas.some((x) => x.faltas.includes(c)) && <SeletorDaFalta campo={c} de="Produções marcadas" opcoes={OPCOES_DA_VITRINE[c]} escolher={nada} />}
+                {marcadas.some((x) => x.faltas.includes(c)) && <CampoQueFalta campo={c} de="Produções marcadas" opcoes={OPCOES_DA_VITRINE[c]} escolher={nada} />}
               </div>
             ))}
           </div>
@@ -581,8 +582,12 @@ const cardNaComparacao = (codigo: string, o: Partial<CardNaComparacao> = {}): Ca
 /** A falta na Vitrine (#600): gravar só espera um pouco; a key ARENA é de outra atração. */
 const gravarNaVitrine = async (keys: string[] | string, mesmoAssim = false): Promise<Gravou> => {
   await new Promise((ok) => setTimeout(ok, 300));
-  if (!mesmoAssim && [keys].flat().includes('ARENA')) return { conferir: 'ARENA já é key de Torneio Inventado.' };
+  return !mesmoAssim && [keys].flat().includes('ARENA') ? { conferir: AVISO_DA_ARENA } : null;
 };
+const AVISO_DA_ARENA = 'ARENA já é key de Torneio Inventado. Com a key em duas atrações, as Produções dessa key ficam em dúvida até o "fica com" da Configuração.';
+/** O cartão na Vitrine: gravar espera um pouco e devolve um passo de mentira; desfazer sempre dá. */
+const gravarNoCartaoDaVitrine = async (g: GravarNaAtracao, mesmoAssim: boolean): Promise<RespostaDaAtracao> => (await gravarNaVitrine(g.valor, mesmoAssim)) ?? { passo: 'vitrine' };
+const desfazerNaVitrine = async () => true;
 const CATEGORIAS_DA_VITRINE = ['ESPORTES', 'FILMES', 'NOVELAS', 'SHOWS'];
 const ATRACAO_COM_FALTA: AtracaoDasPendencias = {
   id: 'recVitrine',
@@ -590,7 +595,7 @@ const ATRACAO_COM_FALTA: AtracaoDasPendencias = {
   categoria: '',
   keys: [],
   faltas: [
-    { campo: 'keys', palpite: { valor: 'COPA DAS RUAS' } },
+    { campo: 'keys', palpite: { valor: ['COPA DAS RUAS'] } },
     { campo: 'categoria', palpite: { valor: 'ESPORTES', aviso: '2 das 3 atrações parecidas são desta categoria.' } },
   ],
   claquetes: ['COPA DAS RUAS 12/12 RJ', 'COPA DAS RUAS (Final) 14/12 SP'],
@@ -1208,8 +1213,8 @@ export const VITRINE: Record<string, NaVitrine> = {
     grupo: 'listas',
     nota: 'Na Vitrine, gravar só espera um pouco; a key ARENA é de outra atração e pede o "Usar mesmo assim".',
     variacoes: [
-      v('as keys com o palpite firme', () => <FaltaDasKeys de="Copa das Ruas" palpite={{ valor: 'COPA DAS RUAS' }} gravar={gravarNaVitrine} />, { largo: true }),
-      v('as keys com o palpite incerto', () => <FaltaDasKeys de="Torneio da Laje" palpite={{ valor: 'LAJE', aviso: 'A key se parece com o nome, mas não é o começo dele: confira.' }} gravar={gravarNaVitrine} />, { largo: true }),
+      v('as keys com o palpite firme', () => <FaltaDasKeys de="Copa das Ruas" palpite={{ valor: ['COPA DAS RUAS'] }} gravar={gravarNaVitrine} />, { largo: true }),
+      v('as keys com o palpite incerto', () => <FaltaDasKeys de="Torneio da Laje" palpite={{ valor: ['LAJE'], aviso: 'LAJE se parece com o nome, mas não é o começo dele.' }} gravar={gravarNaVitrine} />, { largo: true }),
       v('as keys sem palpite (escreva ARENA)', () => <FaltaDasKeys de="Arena Fictícia" gravar={gravarNaVitrine} />, { largo: true }),
       v('a categoria com o palpite firme', () => <FaltaDaCategoria de="Copa das Ruas" palpite={{ valor: 'ESPORTES' }} categorias={CATEGORIAS_DA_VITRINE} gravar={(c) => gravarNaVitrine(c)} />, { largo: true }),
       v('a categoria com o palpite incerto', () => <FaltaDaCategoria de="Show da Laje" palpite={{ valor: 'SHOWS', aviso: 'Só uma atração parecida é desta categoria.' }} categorias={CATEGORIAS_DA_VITRINE} gravar={(c) => gravarNaVitrine(c)} />, { largo: true }),
@@ -1220,10 +1225,17 @@ export const VITRINE: Record<string, NaVitrine> = {
         </FaltaGravada>
       ), { largo: true }),
       v('a linha só com o rótulo e a resposta', () => (
-        <Falta rotulo="keys" campo="keys" aviso="ARENA já é key de Torneio Inventado.">
+        <Falta rotulo="keys" campo="keys" aviso={AVISO_DA_ARENA}>
           <span>ARENA</span>
         </Falta>
       ), { largo: true }),
+    ],
+  },
+  MarcaDoPalpite: {
+    grupo: 'listas',
+    variacoes: [
+      v('o palpite firme: o check que aceita', () => <MarcaDoPalpite aceitar={nada} rotulo="Aceitar a sugestão" />),
+      v('o palpite incerto: o "?" com o porquê', () => <MarcaDoPalpite aviso="LAJE se parece com o nome, mas não é o começo dele." />),
     ],
   },
   AtracaoComFalta: {
@@ -1232,17 +1244,17 @@ export const VITRINE: Record<string, NaVitrine> = {
     variacoes: [
       v('duas faltas, com o contexto', () => (
         <div className="pd-tela">
-          <AtracaoComFalta atracao={ATRACAO_COM_FALTA} categorias={CATEGORIAS_DA_VITRINE} gravar={(_c, valor, mesmoAssim) => gravarNaVitrine(valor, mesmoAssim)} corrigir={nada} />
+          <AtracaoComFalta atracao={ATRACAO_COM_FALTA} categorias={CATEGORIAS_DA_VITRINE} gravar={gravarNoCartaoDaVitrine} desfazer={desfazerNaVitrine} />
         </div>
       ), { largo: true }),
       v('uma gravada e uma que falta', () => (
         <div className="pd-tela">
-          <AtracaoComFalta atracao={{ ...ATRACAO_COM_FALTA, keys: ['COPA DAS RUAS'], faltas: ATRACAO_COM_FALTA.faltas.slice(1) }} categorias={CATEGORIAS_DA_VITRINE} gravados={[{ campo: 'keys', valor: 'COPA DAS RUAS', passo: '1' }]} gravar={(_c, valor, mesmoAssim) => gravarNaVitrine(valor, mesmoAssim)} corrigir={nada} />
+          <AtracaoComFalta atracao={{ ...ATRACAO_COM_FALTA, keys: ['COPA DAS RUAS'], faltas: ATRACAO_COM_FALTA.faltas.slice(1) }} categorias={CATEGORIAS_DA_VITRINE} jaGravados={[{ campo: 'keys', valor: ['COPA DAS RUAS'], passo: '1' }]} gravar={gravarNoCartaoDaVitrine} desfazer={desfazerNaVitrine} />
         </div>
       ), { largo: true }),
       v('sem contexto: o nome não abre', () => (
         <div className="pd-tela">
-          <AtracaoComFalta atracao={{ ...ATRACAO_COM_FALTA, nome: 'Novela Inventada', categoria: 'NOVELAS', claquetes: [], ligaveis: [], faltas: [{ campo: 'keys' }] }} categorias={CATEGORIAS_DA_VITRINE} gravar={(_c, valor, mesmoAssim) => gravarNaVitrine(valor, mesmoAssim)} corrigir={nada} />
+          <AtracaoComFalta atracao={{ ...ATRACAO_COM_FALTA, nome: 'Novela Inventada', categoria: 'NOVELAS', claquetes: [], ligaveis: [], faltas: [{ campo: 'keys' }] }} categorias={CATEGORIAS_DA_VITRINE} gravar={gravarNoCartaoDaVitrine} desfazer={desfazerNaVitrine} />
         </div>
       ), { largo: true }),
     ],
@@ -1500,7 +1512,8 @@ export const VITRINE: Record<string, NaVitrine> = {
     variacoes: [
       v('o campo', () => <ComValor inicial="{atracao}\\{claquete}">{(c, m) => <CampoDeCaminho rotulo="A saída da arte" valor={c} mudar={m} referencias={['atracao', 'claquete', 'praca']} />}</ComValor>, { largo: true }),
       v('em linhas', () => <ComValor inicial="\\servidor\PROMO\ARTE\2026\PROGRAMAS\{atracao}\{claquete}\SAIDA">{(c, m) => <CampoDeCaminho emLinhas rotulo="A saída da arte, em linhas" valor={c} mudar={m} referencias={['atracao', 'claquete', 'praca']} />}</ComValor>),
-      v('em linhas, com o botão dentro', () => <ComValor inicial="\\servidor\PROMO\ARTE\2026\PROGRAMAS\{atracao}\{claquete}\SAIDA">{(c, m) => <CampoDeCaminho emLinhas rotulo="A saída da arte, com o botão dentro" valor={c} mudar={m} referencias={['atracao', 'claquete', 'praca']} dentro={<button type="button" className="botao-icone" title="Aceitar a sugestão" aria-label="Aceitar a sugestão"><Icone nome="certo" tam={16} /></button>} />}</ComValor>),
+      v('em linhas, com o botão dentro', () => <ComValor inicial="\\servidor\PROMO\ARTE\2026\PROGRAMAS\{atracao}\{claquete}\SAIDA">{(c, m) => <CampoDeCaminho emLinhas rotulo="A saída da arte, com o botão dentro" valor={c} mudar={m} referencias={['atracao', 'claquete', 'praca']} palpite={{ aceitar: nada, rotulo: 'Aceitar a sugestão' }} />}</ComValor>),
+      v('com o palpite incerto', () => <ComValor inicial={'\\\\servidor\\PROMO\\ARTE\\ESPORTES\\'}>{(c, m) => <CampoDeCaminho emLinhas rotulo="O projeto, com o palpite incerto" valor={c} mudar={m} referencias={[]} palpite={{ aviso: 'O caminho para na pasta da categoria.' }} />}</ComValor>),
       v('em pílulas', () => <CaminhoEmPilulas padrao="ARTE\\{atracao}\\{claquete}" />, { largo: true }),
     ],
   },

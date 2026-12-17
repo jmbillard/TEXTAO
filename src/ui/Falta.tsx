@@ -1,24 +1,25 @@
-import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { keysDoTexto, type Palpite } from '../modelo/faltasDasAtracoes';
-import { EscolhaNoBalao, type OpcaoDaEscolha } from './BalaoDeEscolha';
-import { Icone } from './icones';
+import { useState, type KeyboardEvent, type ReactNode } from 'react';
+import type { Palpite } from '../modelo/faltasDasAtracoes';
+import { MarcaDoPalpite } from './MarcaDoPalpite';
 import { BolinhaDeEstado } from './pecas';
-import { Chips } from './pecasDosCadastros';
+import { Chips, MenuLigar, SeletorFlutuante } from './pecasDosCadastros';
+import { SeletorDaFalta } from './ValorDoSeletor';
 import './falta.css';
 
 /* A falta (#600, a peça nova das Pendências): o buraco de uma propriedade, sempre no mesmo formato, uma linha com o
    rótulo (sans, --tinta2), a resposta no controle que a edita e as ações. Sem lápis nem frase do motivo. O palpite firme
-   leva o check na mesma linha, para aceitar com um clique; o incerto, o "?" (com o porquê na dica) e nunca o check.
+   leva o check na mesma linha, para aceitar com um clique; o incerto, o "?" (com o porquê na dica) e nunca o check: só
+   se grava depois que a pessoa mexe (a `MarcaDoPalpite`). Quem chama diz se a falta está `ocupada` (o passo indo).
 
    - `FaltaDasKeys`: os chips das keys (a entrada de chips do app, `Chips`), já com o palpite. O clique no campo edita, a
-     vírgula separa, o Enter no campo vazio guarda e o Esc volta ao palpite. A key que já é de outra atração volta do
-     servidor como aviso na cor de falta, com "Usar mesmo assim".
-   - `FaltaDaCategoria`: a pílula que abre o seletor (a `EscolhaNoBalao`, a folha no pé no celular), com a resposta
-     sugerida no topo; escolher grava.
+     vírgula separa, o Enter no campo vazio guarda e o Esc volta ao palpite (e joga fora o que se digitava). As keys
+     que já são de outra atração voltam de quem grava como aviso na cor de falta, com "Usar mesmo assim".
+   - `FaltaDaCategoria`: o seletor da falta (o `SeletorDaFalta`, o mesmo das Produções: o valor e a lista do card
+     aberto, a folha no pé no celular), com a sugerida no topo; escolher grava.
    - `FaltaGravada`: o valor gravado agora, com "corrigir", que desfaz e devolve o campo. */
 
-/** O que a gravação respondeu: gravou, ou a conferência pede "Usar mesmo assim". */
-export type Gravou = { conferir: string } | void;
+/** O que a gravação respondeu: a conferência que pede "Usar mesmo assim", ou nada. */
+export type Gravou = { conferir: string } | null;
 
 /** A linha de uma falta: o rótulo, a resposta e as ações. */
 export function Falta({ rotulo, campo, gravada, children, acoes, aviso }: { rotulo: string; campo: string; gravada?: boolean; children: ReactNode; acoes?: ReactNode; aviso?: string }) {
@@ -38,52 +39,30 @@ export function Falta({ rotulo, campo, gravada, children, acoes, aviso }: { rotu
   );
 }
 
-/** O "?" do palpite incerto, com o porquê na dica. */
-const Incerto = ({ aviso }: { aviso: string }) => (
-  <span className="falta-incerto" title={aviso} aria-label={`Palpite incerto: ${aviso}`} role="img">
-    ?
-  </span>
-);
-
-/** O check que aceita o palpite firme. */
-const Aceitar = ({ rotulo, aceitar, ocupado }: { rotulo: string; aceitar: () => void; ocupado: boolean }) => (
-  <button type="button" className="botao-icone falta-aceitar" data-foco title="Aceitar a sugestão" aria-label={rotulo} disabled={ocupado} onClick={aceitar}>
-    <Icone nome="certo" tam={16} />
-  </button>
-);
-
 /**
  * As keys que faltam: os chips com o palpite. `gravar(keys, mesmoAssim)` vai ao servidor; a resposta com `conferir`
- * mostra o aviso e o "Usar mesmo assim". `inicial` (o "corrigir") começa o campo com o que foi gravado.
+ * mostra o aviso e o "Usar mesmo assim". `inicial` (o "corrigir") começa o campo com o que foi gravado. O palpite incerto
+ * só se guarda depois de uma edição.
  */
-export function FaltaDasKeys({ de, palpite, inicial, gravar }: { de: string; palpite?: Palpite; inicial?: string; gravar: (keys: string[], mesmoAssim: boolean) => Promise<Gravou> }) {
-  const comeco = inicial ?? palpite?.valor ?? '';
-  const [texto, setTexto] = useState(comeco);
-  const [solto, setSolto] = useState(false);
+export function FaltaDasKeys({ de, palpite, inicial, ocupado = false, gravar }: { de: string; palpite?: Palpite<string[]>; inicial?: readonly string[]; ocupado?: boolean; gravar: (keys: string[], mesmoAssim: boolean) => Promise<Gravou> }) {
+  const comeco = [...(inicial ?? palpite?.valor ?? [])];
+  const [keys, setKeys] = useState<string[]>(comeco);
+  const [editado, setEditado] = useState(false);
   const [conferir, setConferir] = useState('');
-  const [ocupado, setOcupado] = useState(false);
-  const indo = useRef(false);
-  const keys = keysDoTexto(texto);
-  const intacto = !!palpite && texto === palpite.valor && !solto;
-  const firme = !!palpite && !palpite.aviso;
+  // o palpite como veio, sem a pessoa ter mexido: o firme se aceita pelo check; o incerto não se guarda assim
+  const doPalpite = !!palpite && !inicial && !editado;
+  const firme = doPalpite && !palpite.aviso;
+  const incerto = doPalpite && !!palpite.aviso;
   const tentar = async (lista: string[], mesmoAssim = false) => {
-    if (!lista.length || indo.current) return;
-    indo.current = true;
-    setOcupado(true);
-    try {
-      const r = await gravar(lista, mesmoAssim);
-      setConferir(r?.conferir ?? '');
-    } finally {
-      indo.current = false;
-      setOcupado(false);
-    }
+    if (!lista.length || ocupado) return;
+    setConferir((await gravar(lista, mesmoAssim))?.conferir ?? '');
   };
-  const mudar = (ks: string[]) => (setTexto(ks.join(', ')), setConferir(''));
+  const mudar = (ks: string[]) => (setKeys(ks), setEditado(true), setConferir(''));
   const tecla = (e: KeyboardEvent<HTMLSpanElement>) => {
     const campo = e.target as HTMLInputElement;
-    if (e.key === 'Escape') return void (setTexto(comeco), setSolto(false), setConferir(''));
+    if (e.key === 'Escape') return void (setKeys(comeco), setEditado(false), setConferir(''));
     // com texto, o Enter cria o chip (a `Chips`); no campo vazio, guarda. Um Enter vale por uma decisão só
-    if (e.key === 'Enter' && !e.repeat && campo.value === '') void tentar(keys);
+    if (e.key === 'Enter' && !e.repeat && campo.value === '' && !incerto) void tentar(keys);
   };
   const nome = `keys de ${de}`;
   return (
@@ -97,8 +76,8 @@ export function FaltaDasKeys({ de, palpite, inicial, gravar }: { de: string; pal
             Usar mesmo assim
           </button>
         ) : (
-          (keys.length > 0 || solto) &&
-          !(intacto && firme) && (
+          !doPalpite &&
+          (keys.length > 0 || editado) && (
             <button type="button" className="botao falta-botao" disabled={ocupado || !keys.length} onClick={() => void tentar(keys)}>
               Guardar
             </button>
@@ -107,49 +86,31 @@ export function FaltaDasKeys({ de, palpite, inicial, gravar }: { de: string; pal
       }
     >
       <span className="falta-resposta">
-        <span className="falta-campo" {...(firme && intacto ? {} : { 'data-foco': '' })} onKeyDown={tecla} onInput={(e) => setSolto((e.target as HTMLInputElement).value.trim() !== '')}>
-          <Chips className="falta-chips" itens={keys} mudar={mudar} rotulo={nome} placeholder="key (várias com vírgula)" />
+        <span className="falta-campo" onKeyDown={tecla} onInput={() => setEditado(true)}>
+          <Chips className="falta-chips" itens={keys} mudar={mudar} rotulo={nome} placeholder="key (várias com vírgula)" foco={!firme} />
         </span>
-        {intacto && palpite?.aviso && <Incerto aviso={palpite.aviso} />}
-        {intacto && firme && <Aceitar rotulo={`Aceitar a sugestão: ${nome}`} ocupado={ocupado} aceitar={() => void tentar(keys)} />}
+        {incerto && <MarcaDoPalpite aviso={palpite.aviso!} />}
+        {firme && <MarcaDoPalpite rotulo={`Aceitar a sugestão: ${nome}`} ocupado={ocupado} aceitar={() => void tentar(keys)} />}
       </span>
     </Falta>
   );
 }
 
-/** A categoria que falta: a pílula que abre o seletor, com a sugerida no topo. Escolher grava. */
-export function FaltaDaCategoria({ de, palpite, categorias, gravar }: { de: string; palpite?: Palpite; categorias: readonly string[]; gravar: (categoria: string) => Promise<Gravou> }) {
-  const [ocupado, setOcupado] = useState(false);
+/** A categoria que falta: o seletor da falta, com a sugerida no topo. Escolher grava. */
+export function FaltaDaCategoria({ de, palpite, categorias, ocupado = false, gravar }: { de: string; palpite?: Palpite<string>; categorias: readonly string[]; ocupado?: boolean; gravar: (categoria: string) => void }) {
   const firme = !!palpite && !palpite.aviso;
-  const nomes = palpite && !categorias.includes(palpite.valor) ? [palpite.valor, ...categorias] : categorias;
-  const opcoes: OpcaoDaEscolha[] = [...nomes].sort((x, y) => Number(y === palpite?.valor) - Number(x === palpite?.valor)).map((n) => ({ id: n, nome: n, ...(n === palpite?.valor ? { nota: 'sugerida' } : {}) }));
-  const escolher = async (c: string) => {
-    if (ocupado) return;
-    setOcupado(true);
-    try {
-      await gravar(c);
-    } finally {
-      setOcupado(false);
-    }
-  };
+  const nomes = palpite ? [palpite.valor, ...categorias.filter((c) => c !== palpite.valor)] : [...categorias];
   return (
     <Falta rotulo="categoria" campo="categoria">
       <span className="falta-resposta">
-        <EscolhaNoBalao
-          className="falta-escolha"
-          valor={palpite?.valor ?? ''}
-          opcoes={opcoes}
-          escolher={(c) => void escolher(c)}
-          rotulo={palpite ? `Trocar a categoria de ${de}` : `Escolher a categoria de ${de}`}
-          titulo="Categoria"
-          vazio="escolher a categoria"
-          disabled={ocupado}
-          alvoDeToque
-          noPeNoCelular
-          dados={firme ? undefined : { 'data-foco': '' }}
-        />
-        {palpite?.aviso && <Incerto aviso={palpite.aviso} />}
-        {firme && <Aceitar rotulo={`Aceitar a sugestão: categoria de ${de}`} ocupado={ocupado} aceitar={() => void escolher(palpite.valor)} />}
+        <SeletorDaFalta campo="categoria" rotulo={palpite ? `Trocar a categoria de ${de}` : `Escolher a categoria de ${de}`} valor={palpite?.valor} convite="escolher a categoria" ocupado={ocupado} foco={!firme}>
+          {(aberto, fechar) => (
+            <SeletorFlutuante aberto={aberto} tituloNoPe={de}>
+              <MenuLigar atracoes={nomes} ligar={(c) => (fechar(), gravar(c))} fechar={fechar} dica="Buscar categoria" />
+            </SeletorFlutuante>
+          )}
+        </SeletorDaFalta>
+        {palpite && (firme ? <MarcaDoPalpite rotulo={`Aceitar a sugestão: categoria de ${de}`} ocupado={ocupado} aceitar={() => gravar(palpite.valor)} /> : <MarcaDoPalpite aviso={palpite.aviso!} />)}
       </span>
     </Falta>
   );

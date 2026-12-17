@@ -174,7 +174,7 @@ function puxadaPelasTelas(comp) {
     ['Revisão (TelaEditor)', /\/src\/ui\/TelaEditor\.tsx$/],
     ['Comparar', /\/src\/ui\/Comparar\.tsx$/],
     ['Filmes (agenda e banco)', /\/src\/ui\/Filmes\.tsx$/],
-    ['Cadastros', /\/src\/ui\/Cadastros\.tsx$/],
+    ['Pendências', /\/src\/ui\/Pendencias\.tsx$/],
     ['Configuração', /\/src\/ui\/Configuracao\.tsx$/],
     ['Vitrine (catálogo de peças)', /\/src\/ui\/Vitrine\.tsx$/],
     ['Tour', /\/src\/tour\/TourDaRevisao\.tsx$/],

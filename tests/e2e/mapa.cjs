@@ -39,7 +39,7 @@ const TELAS = {
     fontes: ui(
       'ProducaoAberta', 'CardAberto', 'ConversaDoCard', 'TextoDoCard', 'DescricaoDoCard', 'AnexosDoCard', 'ArquivosDaConversa', 'MensagemDeVoz', 'ImagemEmTelaCheia',
       'LinhaDoTempoDoCard', 'FichaDaAtracaoNoCard', 'VersoesDaClaquete', 'CodigoDasVersoes', 'pecasDoCard', 'cabecaDoCard', 'artesDoCard', 'apagarDoCard', 'useDicasNoCard',
-      'Dica', 'TextoParaLer', 'BarraDasArtes', 'BolinhasDaArte', 'CaminhosDaArte', 'CampoDeCaminho', 'ArtesQueRecolhem', 'arteAcesa', 'semRolagemLateral', 'Riscado', 'riscos', 'ValorDoSeletor',
+      'Dica', 'TextoParaLer', 'BarraDasArtes', 'BolinhasDaArte', 'CaminhosDaArte', 'CampoDeCaminho', 'MarcaDoPalpite', 'marcaDoPalpite', 'ArtesQueRecolhem', 'arteAcesa', 'semRolagemLateral', 'Riscado', 'riscos', 'ValorDoSeletor',
     ),
     baterias: [
       'abrir-o-card', 'card-texto', 'volta-da-revisao', 'cabeca-elastico', 'card-tela-cheia', 'conversa', 'dica', 'designer-do-card', 'designer-da-arte', 'seletor-do-card',
@@ -94,14 +94,14 @@ const TELAS = {
     fontes: ui(
       'Configuracao', 'AtracoesDaConfiguracao', 'CartaoDoTeamsDaConfiguracao', 'ColunaDaConfiguracao', 'EscalaDaArteDaConfiguracao', 'EtiquetasDaConfiguracao', 'HistoricoDaConfiguracao',
       'PapeisDaConfiguracao', 'PautaEEscalaDaConfiguracao', 'PessoasDaConfiguracao', 'PortainerDaConfiguracao', 'SistemaDaConfiguracao', 'TeamsDaConfiguracao', 'TrelloEPracasDaConfiguracao',
-      'TurnosDaConfiguracao', 'ViradaDaConfiguracao', 'estadoDaConfiguracao', 'FichaDaAtracao', 'ImagemDaAtracao', 'cadastroDeAtracao', 'Cadastros', 'CadastrosDaEquipe', 'Padeiros', 'PadeirosDaConfiguracao',
-      'Duplicadas', 'DialogoRecriar', 'IlhasNosCadastros', 'CampoDaIlha', 'pecasDosCadastros', 'pecasDaConfiguracao', 'manutencaoDosCadastros', 'CorrecaoDeGrafia', 'SenhaDaRede', 'ProtecaoDaTela', 'TelaDeEspera', 'PessoasDaDemo', 'correcoes', 'SeloDaPraca',
+      'TurnosDaConfiguracao', 'ViradaDaConfiguracao', 'estadoDaConfiguracao', 'FichaDaAtracao', 'ImagemDaAtracao', 'cadastroDeAtracao', 'CadastrosDaEquipe', 'Padeiros', 'PadeirosDaConfiguracao',
+      'DialogoRecriar', 'IlhasNosCadastros', 'CampoDaIlha', 'pecasDosCadastros', 'pecasDaConfiguracao', 'grafiaNoMenu', 'CorrecaoDeGrafia', 'SenhaDaRede', 'ProtecaoDaTela', 'TelaDeEspera', 'PessoasDaDemo', 'correcoes', 'SeloDaPraca',
     ),
-    baterias: ['configuracao', 'cadastros', 'ficha', 'entrar', 'duplicadas', 'duplicadas-lixeira', 'padeiros', 'correcoes', 'hoje', 'temas', 'ver-como', 'montar-pauta'],
+    baterias: ['configuracao', 'cadastros', 'ficha', 'entrar', 'padeiros', 'correcoes', 'hoje', 'temas', 'ver-como', 'montar-pauta'],
   },
   pendencias: {
     fontes: ui('Pendencias', 'pendencias', 'AtracaoComFalta', 'atracaoComFalta', 'Falta', 'falta', 'useMedia', 'ComparacaoDosCards', 'comparacaoDosCards', 'CartaoDaManutencao', 'cartaoDaManutencao', 'ConfirmarApagar', 'confirmarApagar', 'DialogoRecriar', 'ProducaoComFalta', 'passoDasPendencias', 'cadastroDeAtracao', 'marcar', 'loteDasProducoes'),
-    baterias: ['pendencias', 'pendencias-atracoes', 'pendencias-producoes', 'duplicadas-lixeira'],
+    baterias: ['pendencias', 'pendencias-atracoes', 'pendencias-producoes'],
   },
   vitrine: {
     fontes: ['src/ui/vitrine/'].concat(ui('Vitrine')),

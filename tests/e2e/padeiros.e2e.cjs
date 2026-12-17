@@ -51,8 +51,6 @@ async function abrir(navegador, url, opcoes, { email = LIA, admin = true } = {})
   await ctx.route((u) => u.pathname === '/api/cadastros', (r) => r.fulfill({ json: { ...CADASTROS, podeApagar: admin } }));
   await ctx.route((u) => u.pathname === '/api/cadastros/sem-cadastro', (r) => r.fulfill({ json: { keys: [], reconhecidas: { total: 0, amostra: [] } } }));
   await ctx.route((u) => u.pathname === '/api/eu/tour', (r) => r.fulfill({ json: { ok: true } }));
-  // a aba Duplicadas não é o assunto aqui
-  await ctx.route((u) => u.pathname.startsWith('/api/duplicadas'), (r) => r.fulfill({ json: { ligado: false } }));
   const p = await ctx.newPage();
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));

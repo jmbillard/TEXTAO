@@ -4,7 +4,7 @@ import { CAMPO_DA_PRODUCAO, CAMPOS_DA_PRODUCAO, doMesmoRoteiro, faltaResolvida, 
 import { BlocoDasMarcadas, useMarcar } from './marcar';
 import { BolinhaDeEstado } from './pecas';
 import type { OpcoesDoCadastro } from './pecasDosCadastros';
-import { nomeDaProducao, SeletorDaFalta, type CadastrarNaFalta, type OpcoesDaFalta } from './ProducaoComFalta';
+import { CampoQueFalta, nomeDaProducao, type CadastrarNaFalta, type OpcoesDaFalta } from './ProducaoComFalta';
 import type { usePassoDasPendencias } from './passoDasPendencias';
 import type { useCadastroDeAtracao } from './cadastroDeAtracao';
 
@@ -67,7 +67,7 @@ export function useLoteDasProducoes({ producoes, todas, filtro, repetidas, opcoe
     <div className="pd-producao-seletores">
       {CAMPOS_DA_PRODUCAO.map((c) => (
         <div key={c.id} className="pd-producao-coluna">
-          {campos.includes(c.id) && <SeletorDaFalta campo={c.id} de={ROTULO} opcoes={opcoes[c.id]} escolher={(valor) => void gravar(c.id, valor)} cadastrar={c.id === 'atracao' ? cadastrar : undefined} />}
+          {campos.includes(c.id) && <CampoQueFalta campo={c.id} de={ROTULO} opcoes={opcoes[c.id]} escolher={(valor) => void gravar(c.id, valor)} cadastrar={c.id === 'atracao' ? cadastrar : undefined} />}
         </div>
       ))}
     </div>

@@ -2,7 +2,9 @@
 import { createServer } from 'node:http';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
-import { abrirBanco, criarApp, keysSemCadastro, semCadastro, sugerirAtracao } from '../servidor/app.mjs';
+import { abrirBanco, criarApp } from '../servidor/app.mjs';
+// @ts-expect-error módulo JS sem tipos
+import { keysSemCadastro, semCadastro, sugerirAtracao } from '../servidor/sem-cadastro.mjs';
 
 const programas = [
   { nome: 'Sessão da Tarde', chaves: ['S.TARDE', 'S TARDE'] },
@@ -14,13 +16,13 @@ const programas = [
 const c = (claquete: string, em = '2026-11-01') => ({ claquete, em });
 
 describe('keys sem cadastro', () => {
-  it('agrupa as claquetes não reconhecidas pela key, com contagem, exemplos (os mais novos) e sugestão', () => {
+  it('agrupa as claquetes não reconhecidas pela key, com contagem, as claquetes (as mais novas) e sugestão', () => {
     const r = keysSemCadastro(
       [c('STARDE 25/11', '2026-11-20'), c('STARDE 21/11 RIO', '2026-11-18'), c('STARDE 2/11', '2026-11-01'), c('CHEF(MANUT) C'), c('ROQUE 23/10'), c('ROQUE(CAPITULO) 30/10', '2026-10-30'), c('TARJAS VERT DOMINGO'), c('UPFRONT(ABERTURA) 2/12'), c('12/11')],
       programas,
     );
     expect(r.map((x: { key: string }) => x.key)).toEqual(['STARDE', 'ROQUE', 'TARJAS VERT DOMINGO', 'UPFRONT']);
-    expect(r[0]).toEqual({ key: 'STARDE', roteiros: 3, exemplos: ['STARDE 25/11', 'STARDE 21/11 RIO'], claquetes: ['STARDE 25/11', 'STARDE 21/11 RIO', 'STARDE 2/11'], sugestao: 'Sessão da Tarde' });
+    expect(r[0]).toEqual({ key: 'STARDE', roteiros: 3, claquetes: ['STARDE 25/11', 'STARDE 21/11 RIO', 'STARDE 2/11'], sugestao: 'Sessão da Tarde' });
     expect(r.find((x: { key: string }) => x.key === 'ROQUE').sugestao).toBe('Roque Santeiro');
     expect(r.find((x: { key: string }) => x.key === 'TARJAS VERT DOMINGO').sugestao).toBe('Vertical');
     expect(r.find((x: { key: string }) => x.key === 'UPFRONT').sugestao).toBe('');
@@ -78,7 +80,7 @@ describe('a rota do Sem cadastro', () => {
     const url = `http://localhost:${(s.address() as { port: number }).port}/api/cadastros/sem-cadastro`;
     const pedir = (q = '') => fetch(url + q, { headers: { 'cf-access-authenticated-user-email': 'ana@empresa.com' } }).then((r) => r.json());
     try {
-      const keys = [{ key: 'UPFRONT', roteiros: 2, exemplos: ['UPFRONT 3/12', 'UPFRONT 2/12'], claquetes: ['UPFRONT 3/12', 'UPFRONT 2/12'], sugestao: '' }];
+      const keys = [{ key: 'UPFRONT', roteiros: 2, claquetes: ['UPFRONT 3/12', 'UPFRONT 2/12'], sugestao: '' }];
       expect(await pedir()).toEqual(keys);
       expect(await pedir('?com=reconhecidas')).toEqual({ keys, reconhecidas: { total: 0, amostra: [] } });
     } finally {

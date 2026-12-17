@@ -1,22 +1,22 @@
 /* A comemoração do Sem cadastro zerado: as regras puras (quando dispara, as tiras do confete, a linha do número).
    A cena desenhada fica em Comemoracao.tsx. */
 
-/** Uma linha do Sem cadastro: a key e as claquetes de exemplo dela. */
+/** Uma linha do Sem cadastro: a key e as claquetes dela, as mais novas primeiro. */
 export interface LinhaDoSem {
   key: string;
-  exemplos: string[];
+  claquetes: string[];
 }
 
 /**
  * A comemoração dispara quando o que sai agora (as keys que a pessoa acabou de cadastrar ou ligar nesta tela) leva
- * a última linha que ainda aparece no Sem cadastro. Devolve os exemplos dessas linhas, que viram as tiras
+ * a última linha que ainda aparece no Sem cadastro. Devolve as duas claquetes mais novas dessas linhas, que viram as tiras
  * destacadas; chame antes de tirar as linhas da lista. Null quando não dispara.
  * @param visiveis as linhas que aparecem agora (sem as que esperam o desfazer do ignorar, sem filtro de busca)
  * @param saem as keys que saem, já no formato das linhas
  */
 export function festaDoSemCadastro(visiveis: readonly LinhaDoSem[], saem: readonly string[]): { destacadas: string[] } | null {
   if (!visiveis.length || !visiveis.every((l) => saem.includes(l.key))) return null;
-  return { destacadas: visiveis.flatMap((l) => l.exemplos) };
+  return { destacadas: visiveis.flatMap((l) => l.claquetes.slice(0, 2)) };
 }
 
 /** Uma tira de papel do confete: uma claquete. As destacadas (as que acabaram de ganhar atração) voam por cima. */

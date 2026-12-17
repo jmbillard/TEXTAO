@@ -4,8 +4,8 @@ import { TourDestaTela } from '../tour/useTourDasTelas';
 import { Riscado } from './Riscado';
 import { useAoMudar } from './aoVivo';
 import type { Falha } from '../App';
-import { apagarAoSair, armazenamento, escolherMinhaCor, lembrarCodigoDasVersoes, mandarParaTrello, minhasAreasDeTrabalho, minhasPaginasDaConfiguracao, novidadesNoQuadro, papelDeQuemUsa, pode, roteiroDa, souAdministrador, temCadastros, temFilmes, temTrello, type Andamento, type Resumo, type TipoCadastro, versaoNova } from '../dados/armazenamento';
-import { haCorrecaoDeGrafia, manutencaoDosCadastros } from './manutencaoDosCadastros';
+import { apagarAoSair, armazenamento, escolherMinhaCor, lembrarCodigoDasVersoes, mandarParaTrello, minhasAreasDeTrabalho, minhasPaginasDaConfiguracao, novidadesNoQuadro, papelDeQuemUsa, pode, roteiroDa, souAdministrador, temCadastros, temFilmes, temTrello, type Andamento, type Resumo, versaoNova } from '../dados/armazenamento';
+import { haCorrecaoDeGrafia } from './grafiaNoMenu';
 import { corDe, iniciais, nomesCurtos as nomes, PALETA, primeiroNome as primeiro, registrarCores } from '../dados/cores';
 import { ouvirFila, type Fila } from '../dados/eventos';
 import { exportar, pendencias, pendenciasGuardadas, TEXTO_SEM_REDATOR, travamTrello } from '../modelo/exportar';
@@ -102,8 +102,8 @@ interface Props {
   chegou: number;
   /** Arquivo sendo lido agora, quando a leitura demora (OCR). */
   lendo: { nome: string; detalhe: string } | null;
-  /** Sem nada, abre as Duplicadas; com a claquete (ou o nome e a key), a atração nova na Configuração › Atrações (#220). */
-  cadastros: (inicio?: { aba?: TipoCadastro; claquete?: string } & Partial<AtracaoNova>) => void;
+  /** A atração nova na Configuração › Atrações (#220), com a claquete (ou o nome e a key). */
+  cadastrarAtracao: (inicio: { claquete?: string } & Partial<AtracaoNova>) => void;
   /** Abre a aba Filmes (as prévias de filmes). */
   filmes?: () => void;
   /** A Configuração (só administradores): o item no menu do perfil. */
@@ -270,7 +270,7 @@ function AreasDoPerfil() {
 }
 
 /** Quem está usando. Com login na porta, só mostra; sem ele, deixa a pessoa se identificar. */
-export function Perfil({ identidade, definirPerfil, cadastros, filmes, configuracao, correcoes, aoMudarCor }: Pick<Props, 'identidade' | 'definirPerfil'> & { cadastros?: () => void; filmes?: () => void; configuracao?: () => void; correcoes?: () => void; aoMudarCor?: () => void }) {
+export function Perfil({ identidade, definirPerfil, filmes, configuracao, correcoes, aoMudarCor }: Pick<Props, 'identidade' | 'definirPerfil'> & { filmes?: () => void; configuracao?: () => void; correcoes?: () => void; aoMudarCor?: () => void }) {
   const meuEmail = identidade?.email ?? '';
   const [minhaCor, setMinhaCor] = useState(() => corDe(meuEmail));
   useEffect(() => setMinhaCor(corDe(meuEmail)), [meuEmail]);
@@ -372,15 +372,10 @@ export function Perfil({ identidade, definirPerfil, cadastros, filmes, configura
               <Icone nome="filme" tam={16} /> Filmes <small>as prévias de filmes</small>
             </button>
           )}
-          {/* Cadastros e Configuração saem da navegação (#105): ficam aqui, fora das áreas de trabalho */}
-          {(cadastros || configuracao || correcoes || vitrine) && (
+          {/* a Configuração sai da navegação (#105): fica aqui, fora das áreas de trabalho */}
+          {(configuracao || correcoes || vitrine) && (
             <div className="perfil-fora" role="group" aria-label="Fora das áreas">
               <span className="rotulo">Fora das áreas</span>
-              {cadastros && (
-                <button type="button" className="perfil-link" onClick={cadastros}>
-                  <Icone nome="duplicar" tam={16} /> Duplicadas <small>a manutenção dos cadastros</small>
-                </button>
-              )}
               {configuracao && (
                 <button type="button" className="perfil-link" onClick={configuracao}>
                   <Icone nome="ajustes" tam={16} /> Configuração{novidade > 0 && <i className="ponto tem perfil-ponto" role="img" aria-label="há novidade nas Pessoas" />} <small>{novidade ? (novidade === 1 ? 'uma novidade nas Pessoas' : `${novidade} novidades nas Pessoas`) : souAdministrador() ? 'atrações, praças e ligações' : 'atrações e pauta'}</small>
@@ -1081,7 +1076,7 @@ const DA_SEMANA_NA_SANFONA = '.agenda-dia-aberto > li';
 
 /** As frases do convite ao lado do título: as de hoje, menos a que repetiria o título "Fila em dia". */
 
-export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, receberArquivos, criar, avisar, identidade, definirPerfil, novos, falhas, tirarFalha, chegou, lendo, cadastros, filmes, configuracao, correcoes, pauta, producoes, campanhas, roteiros: irAosRoteiros, buscaInicial = '', seletorDeArea, hoje }: Props) {
+export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, receberArquivos, criar, avisar, identidade, definirPerfil, novos, falhas, tirarFalha, chegou, lendo, cadastrarAtracao, filmes, configuracao, correcoes, pauta, producoes, campanhas, roteiros: irAosRoteiros, buscaInicial = '', seletorDeArea, hoje }: Props) {
   const [roteiros, setRoteiros] = useState<Resumo[] | null>(null);
   const [busca, setBusca] = useBuscaDaTela(buscaInicial);
   // a aba da Agenda: o critério ou, para quem vê a Configuração › Atrações, o banco de atrações (#510)
@@ -1398,7 +1393,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
         versao={anterior ? { anterior, comparar: () => comparar(r.id), substituir: (liberada) => substituir(r, liberada), manter: () => manterAsDuas(r) } : undefined}
         producao={r.meta.naProducao && (r.podeEditar || r.meu || aberto) ? { comparar: () => comparar(r.id) } : undefined}
         mandar={temTrello() && (r.podeEditar || r.meu || aberto) ? () => mandar(r) : undefined}
-        cadastrarAtracao={temCadastros() && r.meta.claquete ? (nova) => cadastros({ aba: 'atracoes', claquete: r.meta.claquete, ...nova }) : undefined}
+        cadastrarAtracao={temCadastros() && r.meta.claquete ? (nova) => cadastrarAtracao({ claquete: r.meta.claquete, ...nova }) : undefined}
         avisar={avisar}
         ligou={() => void carregar()}
         redator={(r.podeEditar || r.meu || aberto) && !ehDoTour(r.id) ? { mudar: (parte) => void mudarRedator(r, parte) } : undefined}
@@ -1471,7 +1466,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
         )}
         {/* a lupa (#209): na barra do topo, à esquerda do perfil, a mesma de todas as telas */}
         <LupaDoTopo />
-        <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={temCadastros() && manutencaoDosCadastros() ? () => cadastros() : undefined} configuracao={minhasPaginasDaConfiguracao().length > 0 && configuracao ? configuracao : undefined} correcoes={haCorrecaoDeGrafia() && correcoes ? correcoes : undefined} aoMudarCor={() => setCores((n) => n + 1)} />
+        <Perfil identidade={identidade} definirPerfil={definirPerfil} configuracao={minhasPaginasDaConfiguracao().length > 0 && configuracao ? configuracao : undefined} correcoes={haCorrecaoDeGrafia() && correcoes ? correcoes : undefined} aoMudarCor={() => setCores((n) => n + 1)} />
       </header>
       <RoteiroDaDemonstracao />
       <main className="biblioteca fila" data-ancora="pagina">

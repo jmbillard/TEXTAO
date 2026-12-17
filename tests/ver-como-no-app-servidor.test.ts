@@ -80,12 +80,12 @@ async function preparado() {
 describe('o "ver como" vale no app inteiro (#404)', () => {
   it('em cada rota, o Administrador vendo como Designer recebe a mesma resposta que a Designer de verdade', async () => {
     const { como } = await preparado();
-    for (const rota of ['/api/configuracao/papeis', '/api/duplicadas', '/api/configuracao', '/api/campanhas', '/api/producoes/campanhas']) {
+    for (const rota of ['/api/configuracao/papeis', '/api/pendencias', '/api/configuracao', '/api/campanhas', '/api/producoes/campanhas']) {
       const [visto, deVerdade] = await Promise.all([como(CHEFE, 'designer')(rota), como(DORA)(rota)]);
       expect([rota, visto.status]).toEqual([rota, deVerdade.status]);
     }
     // e como Editor, o mesmo que o Editor
-    for (const rota of ['/api/configuracao/papeis', '/api/duplicadas']) expect((await como(CHEFE, 'editor')(rota)).status).toBe((await como(EDU)(rota)).status);
+    for (const rota of ['/api/configuracao/papeis', '/api/pendencias']) expect((await como(CHEFE, 'editor')(rota)).status).toBe((await como(EDU)(rota)).status);
   });
 
   it('o servidor recusa o que o papel visto não pode: vendo como Designer, o Administrador não apaga o comentário dos outros', async () => {

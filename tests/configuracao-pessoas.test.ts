@@ -241,8 +241,8 @@ describe('os administradores', () => {
       { email: CHEFE, nome: 'Chefe', mestra: true },
     ]);
     expect(((await (await ana('/api/eu')).json()) as { admin: boolean }).admin).toBe(true);
-    // o resto do app também: as duplicadas e a Configuração, que são só de administradores
-    expect((await ana('/api/duplicadas')).status).not.toBe(403);
+    // o resto do app também: as Pendências e a Configuração, que são só de administradores
+    expect((await ana('/api/pendencias')).status).not.toBe(403);
     expect((await ana('/api/configuracao/pessoas')).status).toBe(200);
   });
 
