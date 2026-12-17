@@ -229,7 +229,7 @@ describe('a claquete gravada no padrão cruza com a grafia antiga', () => {
   it('nas Duplicadas: a mesma claquete com o código antigo e com o do padrão é caso', () => {
     const linha = (n: number, claquete: string): LinhaDaProducao => ({ registro: `rec${n}`, card: `card${n}`, claquete, praca: '', entrada: new Date(Date.UTC(2026, 10, 10, 12, n)).toISOString(), arquivado: false, filme: false, status: ['PRODUZINDO'], designers: ['Designer Um'], entregue: false });
     const casos = duplicadasDaProducao([linha(1, 'Terra 20/11 (MES)'), linha(2, 'Terra 20/11(M)'), linha(3, 'Mar 20/11(M)'), linha(4, 'Mar 20/11')], { desde: Date.UTC(2026, 7, 1) });
-    expect(casos.map((c) => c.cards)).toEqual([['card3', 'card4'], ['card1', 'card2']]);
+    expect(casos.map((c) => c.cards)).toEqual([['card1', 'card2'], ['card3', 'card4']]);
   });
 });
 

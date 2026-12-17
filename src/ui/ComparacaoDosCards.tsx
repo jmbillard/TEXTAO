@@ -51,7 +51,7 @@ function ClaqueteMarcada({ claquete, todas }: { claquete: string; todas: string[
 
 /**
  * @param titulo o título do caso: a claquete do card só aparece quando difere dele ou dos outros cards
- * @param apagar apaga o card (a Produção dele); sem ele, a tabela só compara (o modo só olhar)
+ * @param apagar apaga o card (a Produção dele); sem ele, a tabela só compara
  * @param recusa a recusa do servidor ao último apagar, embaixo da tabela (quem chama guarda: o caso pode ter saído e voltado)
  */
 export function ComparacaoDosCards({ titulo, cards, apagar, recusa }: { titulo: string; cards: CardNaComparacao[]; apagar?: (card: CardComProducao, ficam: CardNaComparacao[]) => void; recusa?: string }) {

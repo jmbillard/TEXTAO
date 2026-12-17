@@ -43,9 +43,6 @@ export const SALVAVEIS = new Set([
   // a chave da virada (#134): '1' liga a gravação da pauta publicada no Teable; sem valor (o padrão), desligada. Só o
   // administrador liga, na Configuração (servidor/pauta-no-teable.mjs)
   'PAUTA_NO_TEABLE',
-  // o modo só olhar das Duplicadas (#67), que vale nas Pendências: sem valor, ligado; '0' libera o apagar e o recriar
-  // (#604: nenhuma tela liga e desliga mais; o valor salvo vale por cima do Portainer)
-  'DUPLICADAS_SO_OLHAR',
   // Filmes
   'TEABLE_FILMES', 'TEABLE_FILMES_POSTER', 'TEABLE_EXIBICOES', 'TRELLO_LISTA_FILMES', 'TRELLO_FILMES_ETIQUETAS',
   'TRELLO_FILMES_ETIQUETAS_SESSAO', 'TRELLO_FILMES_PRACA', 'FILMES_INTERVALO_MS', 'FILMES_TEMPO_MS',

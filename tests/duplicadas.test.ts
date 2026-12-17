@@ -61,13 +61,13 @@ describe('agrupar as linhas da produção da arte', () => {
       linha('Rio Arena 09/11'),
       linha('Arena 09/11', { praca: 'RJ' }),
     ];
-    // na mesma seção, o caso mais recente primeiro; no caso, as linhas da que entrou primeiro à mais nova
+    // os casos na ordem da leitura; no caso, as linhas da que entrou primeiro à mais nova
     expect(grupos(linhas)).toEqual([
-      ['Rio Arena 09/11', 'Arena 09/11'],
-      ['Show da Noite 20/11', 'Show da Noite 20/11 REDE'],
       ['Show da Noite 20/11', 'Show da Noite 20/11 SP'],
+      ['Show da Noite 20/11', 'Show da Noite 20/11 REDE'],
+      ['Rio Arena 09/11', 'Arena 09/11'],
     ]);
-    expect(casos(linhas).map((c) => c.praca)).toEqual(['RJ', 'G5', 'SP']);
+    expect(casos(linhas).map((c) => c.praca)).toEqual(['SP', 'G5', 'RJ']);
   });
 
   it('versões diferentes não contam como duplicadas; a mesma versão escrita de outro jeito conta', () => {
@@ -115,23 +115,15 @@ describe('agrupar as linhas da produção da arte', () => {
 
   it('a praça escrita no nome vale sobre a coluna; a coluna vale quando o nome não diz nada', () => {
     const linhas = [linha('Briga 19/12 SP', { praca: 'G5' }), linha('Briga 19/12 SP', { praca: 'SP' }), linha('Mar 3/12', { praca: 'SP' }), linha('Mar 3/12 SP')];
-    expect(casos(linhas).map((c) => [c.chave, c.praca, c.cards.length])).toEqual([['MAR 3 12', 'SP', 2], ['BRIGA 19 12', 'SP', 2]]);
+    expect(casos(linhas).map((c) => [c.chave, c.praca, c.cards.length])).toEqual([['BRIGA 19 12', 'SP', 2], ['MAR 3 12', 'SP', 2]]);
   });
 
-  it('separa em com arquivado e aberto, todos abertos e todos arquivados (pela coluna arquivado)', () => {
-    const linhas = [
-      linha('Um 1/11'),
-      linha('Um 1/11', { arquivado: true }),
-      linha('Dois 2/11'),
-      linha('Dois 2/11'),
-      linha('Tres 3/11', { arquivado: true }),
-      linha('Tres 3/11', { arquivado: true }),
-    ];
-    expect(casos(linhas).map((c) => [c.chave, c.secao])).toEqual([
-      ['UM 1 11', 'misto'],
-      ['DOIS 2 11', 'abertos'],
-      ['TRES 3 11', 'arquivados'],
-    ]);
+  it('o caso traz as linhas dos cards, da que entrou primeiro à mais nova, abertas e arquivadas', () => {
+    const nova = linha('Um 1/11');
+    const velha = linha('Um 1/11', { arquivado: true, entrada: new Date(BASE).toISOString() });
+    const [caso] = casos([nova, velha]);
+    expect(caso.cards).toEqual([velha.card, nova.card]);
+    expect(caso.linhas).toEqual([velha, nova]);
   });
 });
 

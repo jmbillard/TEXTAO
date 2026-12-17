@@ -144,7 +144,7 @@ async function capturar(p, nome, inteira = true) {
 /** Os grupos de cada coluna do arranjo (o trabalho da pessoa, o que chega e o lado). */
 const arranjo = (p) => p.locator('.hoje-arranjo').evaluate((m) => [...m.children].map((c) => [...c.querySelectorAll('.hoje-grupo')].map((e) => e.dataset.bloco)));
 const claquetes = (p, bloco) => p.locator(`[data-bloco="${bloco}"] .prod-card`).evaluateAll((cs) => cs.filter((c) => !c.closest('.saindo')).map((c) => c.querySelector('.prod-claquete')?.textContent?.trim() ?? ''));
-const precisa = (p) => p.locator('.hoje-grupo[data-bloco="precisa"] .vaga-y:not(.saindo) .hoje-resumo-item').evaluateAll((ls) => ls.map((l) => l.innerText.replace(/\s+/g, ' ').trim()));
+const precisa = (p) => p.locator('.hoje-grupo[data-bloco="pendencias"] .vaga-y:not(.saindo) .hoje-resumo-item').evaluateAll((ls) => ls.map((l) => l.innerText.replace(/\s+/g, ' ').trim()));
 
 /** Escolhe um papel no seletor do "ver como" e espera o Hoje dele. */
 async function verComo(p, nome) {
@@ -225,10 +225,10 @@ async function rodar({ soOsEstilos = false } = {}) {
     /* ---------- 1. o Hoje da Administradora: o bloco Pendências e as coordenações ---------- */
     {
       const { ctx, p, erros } = await abrir(b, s);
-      await p.locator('.hoje-grupo[data-bloco="precisa"] [data-resumo="duplicadas"]').waitFor({ timeout: 15000 });
+      await p.locator('.hoje-grupo[data-bloco="pendencias"] [data-resumo="duplicadas"]').waitFor({ timeout: 15000 });
       const blocos = await arranjo(p);
       assert.equal(blocos[0][0], 'precisa', 'o bloco Pendências antes de todos os blocos');
-      assert.match(await p.locator('#hoje-grupo-precisa').innerText(), /^Pendências/, 'o bloco se chama Pendências');
+      assert.match(await p.locator('#hoje-grupo-pendencias').innerText(), /^Pendências/, 'o bloco se chama Pendências');
       for (const b of ['panorama', 'equipe', 'semdesigner', 'edicao', 'amanha']) assert.ok(blocos.flat().includes(b), `o bloco ${b} das coordenações`);
       // a linha das Duplicadas conta como a rota das Pendências conta
       const daRota = await p.evaluate(() => fetch('/api/pendencias').then((r) => r.json()));
@@ -243,23 +243,23 @@ async function rodar({ soOsEstilos = false } = {}) {
       // a busca na lupa do topo filtra o bloco Pendências
       await p.keyboard.press('/');
       await p.keyboard.type('caio');
-      await p.waitForFunction(() => document.querySelectorAll('.hoje-grupo[data-bloco="precisa"] .vaga-y:not(.saindo) .hoje-resumo-item').length === 1);
+      await p.waitForFunction(() => document.querySelectorAll('.hoje-grupo[data-bloco="pendencias"] .vaga-y:not(.saindo) .hoje-resumo-item').length === 1);
       assert.deepEqual(await precisa(p), ['Com OK, sem função 1 pessoa Caio Prado Ver →']);
       await p.keyboard.press('Escape');
-      await p.waitForFunction(() => document.querySelectorAll('.hoje-grupo[data-bloco="precisa"] .vaga-y:not(.saindo) .hoje-resumo-item').length === 4);
+      await p.waitForFunction(() => document.querySelectorAll('.hoje-grupo[data-bloco="pendencias"] .vaga-y:not(.saindo) .hoje-resumo-item').length === 4);
       ok('a busca na lupa do topo filtra o bloco Pendências');
 
       // o "Ver →" das Duplicadas abre a tela Pendências na aba delas
-      await p.locator('.hoje-grupo[data-bloco="precisa"] [data-resumo="duplicadas"]').getByRole('button', { name: 'Abrir a aba Duplicadas das Pendências' }).click();
+      await p.locator('.hoje-grupo[data-bloco="pendencias"] [data-resumo="duplicadas"]').getByRole('button', { name: 'Abrir a aba Duplicadas das Pendências' }).click();
       await p.waitForFunction(() => location.hash === '#/pendencias/duplicadas');
       await p.locator(`.pd-linha .pd-linha-nome`, { hasText: FEIRA }).waitFor();
       assert.equal(await p.locator('.pd-abas [aria-selected="true"]').innerText().then((t) => t.replace(/\s+/g, ' ').trim()), 'Duplicadas 1');
       ok('o "Ver →" das Duplicadas abre as Pendências na aba Duplicadas');
       await p.goBack();
-      await p.locator('.hoje-grupo[data-bloco="precisa"] [data-resumo="esperando"]').waitFor();
+      await p.locator('.hoje-grupo[data-bloco="pendencias"] [data-resumo="esperando"]').waitFor();
 
       // o "Ver →" leva às Pessoas e papéis
-      await p.locator('.hoje-grupo[data-bloco="precisa"] [data-resumo="esperando"]').getByRole('button', { name: /Ver as pessoas esperando/ }).click();
+      await p.locator('.hoje-grupo[data-bloco="pendencias"] [data-resumo="esperando"]').getByRole('button', { name: /Ver as pessoas esperando/ }).click();
       await p.waitForFunction(() => location.hash === '#/configuracao/pessoas');
       await p.locator('.cfg-precisa').waitFor();
       ok('o "Ver →" leva às Pessoas e papéis da Configuração');
@@ -329,7 +329,7 @@ async function rodar({ soOsEstilos = false } = {}) {
 
       // de volta à visão de sempre
       await verComo(p, 'Administrador');
-      await p.locator('.hoje-grupo[data-bloco="precisa"] .hoje-resumo-item').first().waitFor();
+      await p.locator('.hoje-grupo[data-bloco="pendencias"] .hoje-resumo-item').first().waitFor();
       assert.equal((await p.locator('.seletor-area-nome').innerText()).trim(), 'administrador');
       ok('"Administrador" volta à visão de sempre, com o bloco Pendências');
 

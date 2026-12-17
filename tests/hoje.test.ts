@@ -53,8 +53,8 @@ describe('os blocos do Hoje, pelas permissões', () => {
     expect(blocosDoHoje(['ver', 'pauta', 'escala-edicao']).colunas).toEqual([[], ['escalar', 'edicao', 'amanha', 'ausencias']]);
   });
 
-  it('quem atribui arte e edita (o Administrador) junta os blocos dos dois papéis, com o Precisa de você (#276) antes de todos', () => {
-    expect(blocosDoHoje(doPapel('admin'))).toEqual({ colunas: [['precisa', 'aprovar', 'meus', 'recado', 'pauta', 'escrevendo', 'voltou'], ['panorama', 'equipe', 'semdesigner', 'escalar', 'edicao', 'amanha', 'ausencias', 'proximos', 'ciclo']], lateral: ['avisos', 'escala'] });
+  it('quem atribui arte e edita (o Administrador) junta os blocos dos dois papéis, com o bloco Pendências (#276) antes de todos', () => {
+    expect(blocosDoHoje(doPapel('admin'))).toEqual({ colunas: [['pendencias', 'aprovar', 'meus', 'recado', 'pauta', 'escrevendo', 'voltou'], ['panorama', 'equipe', 'semdesigner', 'escalar', 'edicao', 'amanha', 'ausencias', 'proximos', 'ciclo']], lateral: ['avisos', 'escala'] });
   });
 
   it('um papel novo com a permissão das Produções ganha os blocos sozinho, sem o nome de papel nenhum', () => {
@@ -570,10 +570,10 @@ describe('as ausências que chegaram (#275)', () => {
 });
 
 describe('o Administrador e o Convidado no Hoje (#276)', () => {
-  it('o Precisa de você é de quem cuida da Configuração, pela permissão (não pelo nome do papel)', () => {
-    expect(blocosDoHoje(doPapel('admin')).colunas[0][0]).toBe('precisa');
-    expect(blocosDoHoje(['ver', 'configuracao']).colunas).toEqual([['precisa', 'noar'], []]);
-    for (const papel of ['designer', 'editor', 'redator', 'produtor', 'produtor-edicao']) expect(blocosDoHoje(doPapel(papel)).colunas.flat()).not.toContain('precisa');
+  it('o bloco Pendências é de quem cuida da Configuração, pela permissão (não pelo nome do papel)', () => {
+    expect(blocosDoHoje(doPapel('admin')).colunas[0][0]).toBe('pendencias');
+    expect(blocosDoHoje(['ver', 'configuracao']).colunas).toEqual([['pendencias', 'noar'], []]);
+    for (const papel of ['designer', 'editor', 'redator', 'produtor', 'produtor-edicao']) expect(blocosDoHoje(doPapel(papel)).colunas.flat()).not.toContain('pendencias');
   });
 
   it('o Convidado liberado (só ver) tem o No ar hoje e os Avisos; o sem OK não tem nada (fica na tela de espera)', () => {

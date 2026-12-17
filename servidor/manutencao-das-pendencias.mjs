@@ -8,13 +8,13 @@
  *     "Deixar no Teable".
  * Cada aviso diz o caso de Duplicadas ligado a ele (o "Também": um card do caso é o da Produção, pelo id, pelo card ou
  * pela linha do Teable) e, na Produção fora do Trello, o card que a pessoa apagou hoje nas Duplicadas deixando este.
- * No modo só olhar (o das Duplicadas), o Apagar e o "Tentar de novo" são recusados; o "Manter sem card" e o "Deixar no
- * Teable" só escrevem no PROMeiro e ficam. Nada aqui escreve no Teable nem no Trello: o que vai lá é do apagar.
+ * Nada aqui escreve no Teable nem no Trello: o que vai lá é do apagar.
  *
  * O módulo segue o contrato das listas das Pendências: { ler, tipos, acoes }. Cada ação devolve { status, corpo, passo? }
  * e quem guarda o passo é servidor/pendencias.mjs (o `junto` grava na mesma transação do passo).
  */
 import { codigoDoCard } from '../src/modelo/duplicadas.ts';
+import { ESPERA_DO_TRELLO_MS } from './apagar-do-card.mjs';
 import { diaDe } from './passos-das-pendencias.mjs';
 import { artesDoChecklist } from './producoes.mjs';
 
@@ -22,7 +22,6 @@ const MANTER_SEM_CARD = 'manter-sem-card';
 const DEIXAR_NO_TEABLE = 'deixar-no-teable';
 const TENTAR_DE_NOVO = 'tentar-de-novo';
 const APAGAR_FORA_DO_TRELLO = 'apagar-fora-do-trello';
-const SO_OLHAR = 'O modo só olhar está ligado: o que escreve no Trello ou no Teable fica desligado enquanto o PROMeiro é comparado com o relatório do n8n.';
 
 /** O id da Produção que veio no pedido ('' sem ele). */
 export const idDe = (producao) => (typeof producao === 'string' ? producao.trim().slice(0, 100) : '');
@@ -31,14 +30,13 @@ export const idDe = (producao) => (typeof producao === 'string' ? producao.trim(
  * @param deps.db o SQLite do PROMeiro
  * @param deps.producoes o módulo das Produções (`uma`, `dasVarias`, `saidaDoTrello`, `apagadasDesde`)
  * @param deps.apagarDoCard o apagar da Produção (servidor/apagar-do-card.mjs)
- * @param deps.soOlhar () => o modo só olhar das Duplicadas está ligado
  * @param deps.porDe (eu) => { email, nome }: quem fez
  * @param deps.relogio () => o instante de agora
  * @returns { ler, tipos, acoes, apagar }: `ler({ quem, casos, desde })` os avisos; `tipos` os passos dos Resolvidos;
  *   `acoes` as rotas POST (caminho → (corpo, eu) => { status, corpo, passo? }); `apagar` o Apagar da Produção fora do
  *   Trello (a lixeira das Pendências com `lista: 'manutencao'`)
  */
-export function criarManutencao({ db, producoes, apagarDoCard, soOlhar = () => false, porDe, relogio }) {
+export function criarManutencao({ db, producoes, apagarDoCard, porDe, relogio }) {
   db.exec(`CREATE TABLE IF NOT EXISTS pendencias_sem_card (
     producao TEXT PRIMARY KEY,
     fora_em TEXT NOT NULL,
@@ -142,6 +140,8 @@ export function criarManutencao({ db, producoes, apagarDoCard, soOlhar = () => f
       voltou: ({ alvo, marca }) => apagadaDe(alvo)?.em !== marca,
       conferir: ({ alvo, marca }) => apagarDoCard.mudouDesde(alvo, marca),
       desfazer: ({ alvo }, por) => apagarDoCard.desfazerOuRecriar(alvo, { por }),
+      // a caixinha do desfazer vale até o prazo dela, mesmo virando o dia
+      caixinhaMs: ESPERA_DO_TRELLO_MS,
     },
   };
 
@@ -158,7 +158,6 @@ export function criarManutencao({ db, producoes, apagarDoCard, soOlhar = () => f
 
   /** "Apagar a Produção": só no PROMeiro. O card que voltou ao Trello não se apaga por aqui. */
   function apagar({ producao }, eu) {
-    if (soOlhar()) return { status: 403, corpo: { erro: SO_OLHAR } };
     const id = idDe(producao);
     if (!id) return { status: 400, corpo: { erro: 'Falta a Produção.' } };
     const antes = producoes.uma(id);
@@ -170,7 +169,6 @@ export function criarManutencao({ db, producoes, apagarDoCard, soOlhar = () => f
 
   /** "Tentar de novo": o apagar que parou refaz o que falhou. */
   async function tentarDeNovo({ producao }) {
-    if (soOlhar()) return { status: 403, corpo: { erro: SO_OLHAR } };
     const id = idDe(producao);
     const r = await apagarDoCard.tentarDeNovo(id);
     if (r.status !== 200) return r;
