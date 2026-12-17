@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { RecriarDuplicada } from '../dados/armazenamento';
 import { desfazerPassoDasPendencias, gravarNaAtracaoPelasPendencias, lerPendencias, preencherNasPendencias } from '../dados/pendencias';
+import { caminhosNoSistema } from '../modelo/caminhoDasPendencias';
 import type { AtracaoDasPendencias, GravarNaAtracao } from '../modelo/faltasDasAtracoes';
 import { horaEmSaoPaulo } from '../modelo/pauta';
 import { pracaComDe, pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
@@ -23,6 +24,7 @@ import type { OpcoesDoCadastro } from './pecasDosCadastros';
 import { ProducaoComFalta } from './ProducaoComFalta';
 import { SeloDaPraca } from './SeloDaPraca';
 import { useMedia } from './useMedia';
+import { SISTEMA_DE_QUEM_VE } from './util';
 import { DURACAO_VAGA, Vagas } from './vagas';
 import './pendencias.css';
 
@@ -32,8 +34,9 @@ import './pendencias.css';
    As regras (a praça, a busca, a ordem, as contagens) moram no modelo puro (`modelo/pendencias.ts`); aqui, cada lista
    tem só a linha do item (`LinhasDasListas`).
 
-   Nas Atrações (#600), cada atração com falta num cartão (`AtracaoComFalta`): as keys e a categoria se gravam ali, e o
-   foco passa à falta seguinte do cartão ou ao cartão seguinte.
+   Nas Atrações (#600, #601), cada atração com falta num cartão (`AtracaoComFalta`): as keys, o projeto, o output e a
+   categoria se gravam ali, e o foco passa à falta seguinte do cartão ou ao cartão seguinte. Os caminhos aparecem no
+   sistema de quem vê.
    Nas Produções (#597, #598), cada Produção com falta com os seletores do card aberto (`ProducaoComFalta`); as pílulas
    filtram pelo que falta. Escolher grava, a falta sai na hora (o item sai quando não falta mais nada) e o foco passa ao
    seletor seguinte.
@@ -219,6 +222,7 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
   useRelerQuandoMudar(ler);
 
   const passo = usePassoDasPendencias(ler);
+  const caminhos = useMemo(() => caminhosNoSistema(entrada?.caminhos ?? [], SISTEMA_DE_QUEM_VE), [entrada?.caminhos]);
   const cadastro = useCadastroDeAtracao(setFalha);
 
   const p = pendencias(entrada ?? NADA, { praca, busca, apagadas, resolvidas: passo.saindo, filtro });
@@ -361,6 +365,7 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
       <AtracaoComFalta
         atracao={a}
         categorias={entrada?.categorias ?? []}
+        caminhos={caminhos}
         ocupado={passo.ocupados.has(a.id)}
         recusa={passo.recusas[a.id]}
         gravar={(g, mesmoAssim) => gravarNaAtracao(a, g, mesmoAssim)}

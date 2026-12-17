@@ -1,22 +1,46 @@
 /*
- * A aba Atrações das Pendências no servidor (#600): as atrações do cadastro com falta (sem key ou sem categoria), com os
- * palpites, montadas pela regra pura (src/modelo/faltasDasAtracoes.ts), e as gravações, que a casca
+ * A aba Atrações das Pendências no servidor (#600, #601): as atrações do cadastro com falta (sem key, sem projeto, sem
+ * output ou sem categoria), com os palpites, montadas pela regra pura (src/modelo/faltasDasAtracoes.ts), e as gravações, que a casca
  * (servidor/pendencias.mjs) guarda como passos dos Resolvidos.
  *
  * Gravar usa o cadastro de atrações de sempre (servidor/cadastros.mjs, as mesmas funções e validações das rotas da
- * Configuração › Atrações, e a mesma linha no log): as keys pelo `novasKeys`, a categoria pelo `mudarAtracao`. A key
+ * Configuração › Atrações, e a mesma linha no log): as keys pelo `novasKeys`, a categoria pelo `mudarAtracao`, e o
+ * projeto e o output (#601) também pelo `mudarAtracao`, no campo digitado da área (o mesmo da ficha da atração, de onde
+ * o cadastro calcula as pastas no Windows e no Mac), com as pastas que a pessoa muda. O caminho sem servidor, volume ou
+ * letra de disco é recusado. A key
  * gravada vale já para a leitura da claquete: as Produções sem atração com aquela key acham a atração na leitura
  * seguinte. As keys que já são de outra atração não gravam sem o "Usar mesmo assim" (`mesmoAssim`): a resposta traz
  * `conferir` com o aviso de todas elas, sem gravar nada.
  *
- * O desfazer volta o valor de antes: tira as keys que o passo deu, ou devolve a categoria de antes. Não se desfaz o que
+ * O desfazer volta o valor de antes: tira as keys que o passo deu, ou devolve a categoria ou o caminho de antes. Não se desfaz o que
  * mudou depois (a categoria trocada por outro caminho, a key em conflito que o "fica com" da Configuração resolveu); as
  * keys tiradas por fora contam como desfeitas. Os tipos leem o cadastro pelo `preparar`, só quando o passo tem item deles.
  */
-import { atracoesComFalta } from '../src/modelo/faltasDasAtracoes.ts';
+import { temRaiz } from '../src/modelo/caminhoDasPendencias.ts';
+import { atracoesComFalta, CAMPOS_DO_CAMINHO } from '../src/modelo/faltasDasAtracoes.ts';
 
 export const KEYS_DA_ATRACAO = 'keys-da-atracao';
 export const CATEGORIA_DA_ATRACAO = 'categoria-da-atracao';
+export const PASTA_DA_ATRACAO = 'pasta-da-atracao';
+
+/** O campo digitado de cada área das pastas (o que a ficha grava): só a área com um campo só. */
+const camposDigitados = (cadastro) => Object.fromEntries(CAMPOS_DO_CAMINHO.flatMap((area) => (cadastro.camposDasPastas?.[area]?.length === 1 ? [[area, cadastro.camposDasPastas[area][0]]] : [])));
+
+/** As atrações do cadastro como a regra lê: com o campo digitado de cada área das pastas. */
+function atracoesDoCadastro(cadastro) {
+  const campos = Object.entries(camposDigitados(cadastro));
+  return (cadastro.atracoes ?? []).map((a) => ({ ...a, pastas: Object.fromEntries(campos.map(([area, campo]) => [area, a.campos?.[campo] ?? ''])) }));
+}
+
+/**
+ * Os caminhos das pastas de todas as atrações: os digitados e os calculados de rede (o autocompletar e, pelos de rede, o
+ * servidor de cada volume, para mostrar no sistema de quem vê).
+ */
+export function caminhosDasAtracoes(cadastro) {
+  const digitados = Object.values(camposDigitados(cadastro));
+  const caminhos = (cadastro.atracoes ?? []).flatMap((a) => [...digitados.map((c) => a.campos?.[c] ?? ''), ...Object.values(a.caminhos ?? {}).filter((c) => /^(\\\\|\/\/)/.test(c ?? ''))]);
+  return [...new Set(caminhos.map((c) => String(c ?? '').trim()).filter(Boolean))];
+}
 
 /** O aviso do "Usar mesmo assim": todas as keys que já são de outra atração e o que acontece com as Produções delas. */
 export function avisoDasKeysDeOutra(donas) {
@@ -29,22 +53,23 @@ export function avisoDasKeysDeOutra(donas) {
 /**
  * @param deps.cadastros () => o cadastro de agora (servidor/cadastros.mjs: `ligado`, `ler`, `novasKeys`, `mudarAtracao`, `remover`)
  * @param deps.pracas () => as praças de agora
+ * @param deps.pastasDe (eu) => as pastas da atração que a pessoa muda (pastasQuePodeMudar)
  * @returns { ler, contar, gravar, tipos }: `ler({ cadastro, semCadastro, producoesSemAtracao })` dá os itens com os
  *   palpites; `contar(cadastro)`, só as faltas (a contagem); `gravar(corpo, eu)` grava e devolve os itens do passo;
  *   `tipos`, os tipos de passo
  */
-export function criarAtracoesDasPendencias({ cadastros, pracas }) {
+export function criarAtracoesDasPendencias({ cadastros, pracas, pastasDe = () => [] }) {
   /** O cadastro de agora (o desfazer e o gravar conferem o de agora, não o de 60 s atrás). */
   const lerAgora = async () => {
     const c = cadastros();
-    return c?.ligado ? ((await c.ler(true)).atracoes ?? []) : [];
+    return c?.ligado ? atracoesDoCadastro(await c.ler(true)) : [];
   };
   const daAtracao = (atracoes, id) => atracoes.find((a) => a.id === id) ?? null;
 
   /** Os itens da aba, com os palpites e as Produções que a key liga. `cadastro` é o que a casca leu neste pedido. */
-  const ler = ({ cadastro, semCadastro, producoesSemAtracao }) => atracoesComFalta({ atracoes: cadastro.atracoes ?? [], semCadastro, producoesSemAtracao, pracas: pracas() });
+  const ler = ({ cadastro, semCadastro, producoesSemAtracao }) => atracoesComFalta({ atracoes: atracoesDoCadastro(cadastro), semCadastro, producoesSemAtracao, pracas: pracas() });
   /** Só as faltas, sem palpites nem Produções: a contagem das portas. */
-  const contar = (cadastro) => atracoesComFalta({ atracoes: cadastro.atracoes ?? [], palpites: false });
+  const contar = (cadastro) => atracoesComFalta({ atracoes: atracoesDoCadastro(cadastro), palpites: false });
 
   const tipos = {
     [KEYS_DA_ATRACAO]: {
@@ -78,6 +103,24 @@ export function criarAtracoesDasPendencias({ cadastros, pracas }) {
       },
       async desfazer({ alvo, contexto: c }) {
         await cadastros().mudarAtracao(alvo, { categoria: c.antes });
+        return {};
+      },
+    },
+    [PASTA_DA_ATRACAO]: {
+      preparar: lerAgora,
+      rotulo: ({ contexto: c }) => `${c.nome}: ${c.area} ${c.depois}`,
+      verbo: ({ contexto: c }) => (c.antes ? 'Voltar ao caminho de antes' : `Voltar sem ${c.area}`),
+      voltou: () => false,
+      // a marca é o caminho gravado: trocado depois, não se desfaz
+      conferir({ alvo, marca, contexto: c }, atracoes) {
+        const a = daAtracao(atracoes, alvo);
+        if (!a) return 'A atração não está mais no cadastro.';
+        const agora = a.pastas?.[c.area] ?? '';
+        return agora === marca ? null : `O ${c.area} mudou desde então: agora é ${agora || 'nenhum'}.`;
+      },
+      // o passo foi dado nas Pendências, que só o Administrador vê: ele muda as pastas de todas as áreas
+      async desfazer({ alvo, contexto: c }) {
+        await cadastros().mudarAtracao(alvo, { campos: { [c.campo]: c.antes } }, { pastas: CAMPOS_DO_CAMINHO });
         return {};
       },
     },
@@ -117,7 +160,18 @@ export function criarAtracoesDasPendencias({ cadastros, pracas }) {
       console.log(`[cadastros] ${eu.email} mudou a atração ${feito.nome}: categoria`);
       return { itens: [{ tipo: CATEGORIA_DA_ATRACAO, alvo: atracao, marca: feito.categoria, contexto: { nome: a.nome, antes: a.categoria ?? '', depois: feito.categoria } }] };
     }
-    return { status: 400, corpo: { erro: 'Diga o que gravar: as keys ou a categoria.' } };
+    if (CAMPOS_DO_CAMINHO.includes(campo)) {
+      const caminho = typeof valor === 'string' ? valor.trim() : '';
+      if (!caminho) return { status: 400, corpo: { erro: `Escreva o caminho do ${campo}.` } };
+      if (!temRaiz(caminho)) return { status: 400, corpo: { erro: `O ${campo} é o caminho inteiro, desde o servidor, o volume ou a letra do disco.` } };
+      const digitado = camposDigitados(await c.ler())[campo];
+      if (!digitado) return { status: 409, corpo: { erro: `O cadastro das atrações não tem um campo só para o ${campo}.` } };
+      const feito = await c.mudarAtracao(atracao, { campos: { [digitado]: caminho } }, { pastas: pastasDe(eu) });
+      console.log(`[cadastros] ${eu.email} mudou a atração ${feito.nome}: campos`);
+      const gravado = daAtracao(await lerAgora(), atracao)?.pastas?.[campo] ?? caminho;
+      return { itens: [{ tipo: PASTA_DA_ATRACAO, alvo: atracao, marca: gravado, contexto: { nome: a.nome, area: campo, campo: digitado, antes: a.pastas?.[campo] ?? '', depois: gravado } }] };
+    }
+    return { status: 400, corpo: { erro: 'Diga o que gravar: as keys, o caminho ou a categoria.' } };
   }
 
   return { ler, contar, gravar, tipos };

@@ -703,7 +703,8 @@ Configuração, com a bolinha de quantos itens há.
 _Evitar_: Pendência (no singular, é do roteiro), Manutenção, alertas
 
 **Falta** (nas Pendências):
-O que um item das Pendências ainda não tem e um seletor resolve (o acervo, a categoria, a atração, o redator, a key). A
+O que um item das Pendências ainda não tem e um seletor ou um campo resolve (o acervo, a categoria, a atração, o redator,
+a key, o projeto e o output). A
 falta mostra só a resposta, na pílula que abre o seletor; sem resposta, a cor de falta.
 _Evitar_: erro, pendência
 

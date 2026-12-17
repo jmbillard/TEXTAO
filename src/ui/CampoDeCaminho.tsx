@@ -15,8 +15,14 @@ import './campoDeCaminho.css';
    caminho que falta completar); o firme põe o check de aceitar dentro do campo, na quina de cima à direita, como os
    ícones do caminho no card aberto, e o texto guarda o lugar dele.
    Com `primeiras`, as pastas desses caminhos vêm no alto da lista (a pasta com o nome da própria atração). Com
-   `sugerirNoFoco`, o campo que ganha o foco põe o cursor no fim do texto e já abre a lista (o campo que vem com o
-   começo do caminho preenchido). */
+   `sugerirNoFoco`, o campo que ganha o foco põe o cursor no fim do texto e, quando foi a pessoa que pôs o foco nele (o
+   clique, o toque ou o Tab), já abre a lista (o campo que vem com o começo do caminho preenchido); o foco que a tela
+   passa sozinha, depois de gravar, não abre nada (#601). */
+
+/** Quando a pessoa apertou o Tab pela última vez: o foco que chega logo depois é dela. */
+let ultimoTab = 0;
+if (typeof document !== 'undefined') document.addEventListener('keydown', (e) => e.key === 'Tab' && (ultimoTab = performance.now()), true);
+const veioDoTab = () => performance.now() - ultimoTab < 150;
 
 /** O campo em linhas tem a altura do texto: nem barra de rolagem, nem linha cortada. */
 function ajustarAltura(e: HTMLElement) {
@@ -59,6 +65,8 @@ export function CampoDeCaminho({
   const [sugestoes, setSugestoes] = useState<SugestoesDoCaminho | null>(null);
   const [marcada, setMarcada] = useState(0);
   const cursorDepois = useRef<number | null>(null);
+  /** o clique ou o toque no campo, que o foco seguinte consome */
+  const tocou = useRef(false);
 
   // o espelho anda junto com o texto quando o campo rola para o lado; o cursor vai para o fim da escolha
   useLayoutEffect(() => {
@@ -127,17 +135,21 @@ export function CampoDeCaminho({
     onScroll: rolou,
     onSelect: rolou,
     ...(sugerirNoFoco && {
+      onPointerDown: () => void (tocou.current = true),
       onFocus: (e: FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         const el = e.currentTarget;
+        const daPessoa = tocou.current || veioDoTab();
+        tocou.current = false;
         // o clique põe o cursor depois do foco: o fim do texto e a lista esperam por ele
         setTimeout(() => {
           if (document.activeElement !== el) return;
           el.setSelectionRange(el.value.length, el.value.length);
-          sugerir(el.value, el.value.length);
+          if (daPessoa) sugerir(el.value, el.value.length);
         });
       },
     }),
     onBlur: () => {
+      tocou.current = false;
       setSugestoes(null);
       gravar?.();
     },
