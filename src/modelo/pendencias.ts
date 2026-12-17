@@ -97,8 +97,12 @@ export interface ListaDasPendencias<T> {
   conta?: (item: T) => boolean;
   /** a praça do item; sem ela, a praça escolhida não vale para a lista */
   praca?: (item: T) => string;
-  /** o nome do item nas portas (#595: o bloco Pendências do Hoje) */
+  /** o que a lista conta, nas portas (#595: "1 caso", "3 casos" no bloco Pendências do Hoje) */
+  unidade: { um: string; varios: string };
+  /** o nome do item nas portas */
   titulo: (item: T) => string;
+  /** o título do item é uma claquete: as portas o mostram como claquete */
+  claquetes?: true;
   /** onde a busca procura */
   textos: (item: T) => string[];
   /** a ordem da fila */
@@ -115,6 +119,8 @@ export const LISTAS_DAS_PENDENCIAS: { [K in IdDaLista]: ListaDasPendencias<ItemD
   duplicadas: {
     nome: 'Duplicadas',
     icone: 'paginas',
+    unidade: { um: 'caso', varios: 'casos' },
+    claquetes: true,
     desligada: 'As Duplicadas estão desligadas: falta configurar no servidor a produção da arte (o TEABLE_PG_URL e a tabela ARTE_producao na base do Teable).',
     praca: (c) => c.praca,
     titulo: (c) => c.titulo,
@@ -132,6 +138,7 @@ export const LISTAS_DAS_PENDENCIAS: { [K in IdDaLista]: ListaDasPendencias<ItemD
     icone: 'historico',
     feitos: true,
     vazio: 'Nada resolvido hoje ainda.',
+    unidade: { um: 'passo', varios: 'passos' },
     titulo: (p) => p.texto,
     textos: (p) => [p.texto, ...p.itens.map((i) => i.rotulo)],
     // o passo mais novo primeiro
@@ -218,8 +225,11 @@ export interface ListaComPendencias {
   id: IdDaListaAResolver;
   nome: string;
   total: number;
+  unidade: ListaDasPendencias<unknown>['unidade'];
   /** os títulos dos itens, na ordem da fila */
   nomes: string[];
+  /** os títulos são claquetes */
+  claquetes: boolean;
 }
 
 const titulosDa = <K extends IdDaLista>(id: K, itens: readonly ItemDa<K>[]) => itens.map((i) => LISTAS_DAS_PENDENCIAS[id].titulo(i));
@@ -228,8 +238,19 @@ const titulosDa = <K extends IdDaLista>(id: K, itens: readonly ItemDa<K>[]) => i
     todas as praças, contada como a tela conta. */
 export function listasComPendencias(entrada: EntradaDasPendencias): ListaComPendencias[] {
   const { listas, itens } = pendencias(entrada);
-  return listas.filter((l) => !l.feitos && l.total > 0).map(({ id, nome, total }) => ({ id: id as IdDaListaAResolver, nome, total, nomes: titulosDa(id, itens[id]) }));
+  return listas.filter((l) => !l.feitos && l.total > 0).map(({ id, nome, total }) => {
+    const { unidade, claquetes } = LISTAS_DAS_PENDENCIAS[id];
+    return { id: id as IdDaListaAResolver, nome, total, unidade, nomes: titulosDa(id, itens[id]), claquetes: !!claquetes };
+  });
 }
+
+/** Quantos itens as portas contam: a soma das listas com o que resolver (a bolinha da Configuração). */
+export const quantasPendencias = (listas: readonly ListaComPendencias[]) => listas.reduce((soma, l) => soma + l.total, 0);
+
+/** Quem vê as Pendências e as portas delas (#594, #595), a mesma regra no servidor e no navegador: só o Administrador
+    agindo como ele mesmo (no "ver como", o papel visto não vê) e ninguém na demonstração, que não tem as listas (#583:
+    sem o Teable, não há Duplicadas). */
+export const veAsPendencias = ({ administradorDeVerdade, demonstracao }: { administradorDeVerdade: boolean; demonstracao: boolean }) => administradorDeVerdade && !demonstracao;
 
 /** A aba em que a tela abre: a pedida (o endereço), se existe; senão a primeira lista com o que resolver; sem nada, a primeira. */
 export function abaInicial(listas: readonly ContagemDaLista[], pedida?: string | null): IdDaLista {

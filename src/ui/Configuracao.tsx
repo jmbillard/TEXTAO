@@ -2,11 +2,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { SUAVE } from './cena';
 import { semMovimento } from './util';
 import { useTopoQueVolta } from './topoQueVolta';
-import { ignorarNomeNovo, instanciaDasPaginas, lerPendencias, pode, souAdministrador, temConector, type WebhookDoTeams } from '../dados/armazenamento';
+import { contarPendencias, ignorarNomeNovo, instanciaDasPaginas, pode, souAdministrador, temConector, type WebhookDoTeams } from '../dados/armazenamento';
 import { ehDemonstracao } from '../dados/demonstracao';
 import { haCorrecaoDeGrafia } from './manutencaoDosCadastros';
 import { ilhasRepetidas, rotuloDaIlha } from '../modelo/ilhas';
-import { listasComPendencias } from '../modelo/pendencias';
 import { PAGINAS_DA_CONFIGURACAO, paginaQueAbre, paginasQueVe, type IdDaPagina } from '../modelo/paginasDaConfiguracao';
 import { useTelaDeCelular } from './faixa';
 import { useIlhas } from './IlhasNosCadastros';
@@ -56,19 +55,19 @@ interface Props {
   topo?: ReactNode;
   /** a atração nova que o "+ Nova atração" do balão da fila pediu (#220: abre a página Atrações com ela) */
   atracaoNova?: Partial<AtracaoNova> & { claquete?: string };
-  /** abre a tela Pendências (#595): só para o Administrador de verdade; sem ele, a coluna não tem a porta */
+  /** abre a tela Pendências (#595): só para quem as vê (`veAsPendencias`); sem ele, a coluna não tem a porta */
   pendencias?: () => void;
 }
 
-/** Quantos itens as Pendências têm (#595), contados como a tela conta, para a bolinha da porta; 0 enquanto lê ou se a
-    leitura falha (a porta fica, sem bolinha). */
+/** Quantos itens as Pendências têm (#595), para a bolinha da porta; 0 enquanto conta ou se a contagem falha (a porta
+    fica, sem bolinha). */
 function useQuantasPendencias(le: boolean): number {
   const [n, setN] = useState(0);
   useEffect(() => {
     if (!le) return;
     let viva = true;
-    lerPendencias().then(
-      (e) => viva && setN(listasComPendencias(e).reduce((soma, l) => soma + l.total, 0)),
+    contarPendencias().then(
+      (total) => viva && setN(total),
       () => {},
     );
     return () => {

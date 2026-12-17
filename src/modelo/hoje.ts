@@ -698,22 +698,30 @@ export function noArHoje(cards: readonly CardDaProducao[], hoje: string): CardDa
     .sort((a, b) => (ORDEM_NO_AR[a.etapa] ?? 3) - (ORDEM_NO_AR[b.etapa] ?? 3) || a.claquete.localeCompare(b.claquete, 'pt-BR'));
 }
 
-/** Para onde leva cada linha do bloco Pendências: a aba da tela Pendências (#595), a aba Pessoas ou as páginas do
-    sistema da Configuração. */
-export type DestinoDoPrecisa = 'pendencias' | 'pessoas' | 'sistema' | 'trello';
+/** A página da Configuração que resolve uma linha de pessoas ou de sistema do bloco Pendências. */
+export type PaginaDoBlocoPendencias = 'pessoas' | 'sistema' | 'trello';
 
-/** Uma linha do Precisa de você (#276): o que é, quantos, os nomes (as pessoas, as claquetes), desde quando e o destino. */
-export interface ItemQuePrecisa {
+/** Para onde o "Ver →" de uma linha do bloco Pendências leva: a aba da tela Pendências (#595) ou a página da
+    Configuração. */
+export type DestinoDoBlocoPendencias = { t: 'pendencias'; aba: IdDaListaAResolver } | { t: 'configuracao'; pagina: PaginaDoBlocoPendencias };
+
+/** Uma linha do bloco Pendências (#276, #595): o que é, quantos, os nomes (as pessoas, os títulos da lista), desde
+    quando e o destino, com tudo o que o Hoje diz dela: o Hoje não conhece as listas pelo nome. */
+export interface LinhaDoBlocoPendencias {
   id: IdDaListaAResolver | 'esperando' | 'semfuncao' | 'mistura' | 'novidades' | 'teable' | 'trello';
   titulo: string;
   /** a bolinha: a "falta" (pede atenção) para o que está fora do ar; a da entrada para o que espera */
   estado: 'entrada' | 'falta';
   n: number;
+  /** o que se conta ao lado do título ("1 pessoa", "3 casos"); null: sem a contagem (o sistema fora do ar) */
+  unidade: { um: string; varios: string } | null;
   nomes: string[];
+  /** os nomes são claquetes (os títulos de uma lista como as Duplicadas) */
+  claquetes: boolean;
   desde: string | null;
-  ir: DestinoDoPrecisa;
-  /** a aba da tela Pendências, na linha de uma lista */
-  aba?: IdDaListaAResolver;
+  ir: DestinoDoBlocoPendencias;
+  /** o que o "Ver →" diz ao leitor de tela */
+  ver: string;
 }
 
 /** Uma pessoa como as Pessoas da Configuração mostram: o grupo diz se espera o OK ou a função. */
@@ -727,25 +735,30 @@ export interface PessoaQueEspera {
 }
 
 /**
- * O bloco Pendências do Administrador (#276, #595; era o Precisa de você): uma linha por assunto, só os que têm algo,
- * nesta ordem: as listas da tela Pendências (só do Administrador de verdade: quem chama manda vazio aos outros), as
+ * O bloco Pendências de quem cuida da Configuração (#276, #595; era o Precisa de você): uma linha por assunto, só os
+ * que têm algo, nesta ordem: as listas da tela Pendências (só para quem as vê, `veAsPendencias`: quem chama manda vazio
+ * aos outros), as
  * pessoas esperando o OK, as com o OK e sem função (as duas, a mais recente primeiro), quem tem um papel que mistura o
  * Redator (#326, o conflito de antes), as novidades nas Pessoas (o mesmo pontinho do menu do perfil) e o sistema (o
  * Teable e o Trello fora do ar, com desde quando). Sem nada, a lista vazia.
  */
-export function precisaDeVoce({ pessoas, novidades = 0, pendencias = [], foraDoAr = [] }: { pessoas: readonly PessoaQueEspera[]; novidades?: number; pendencias?: readonly ListaComPendencias[]; foraDoAr?: readonly { servico: string; desde: string }[] }): ItemQuePrecisa[] {
+export function blocoPendencias({ pessoas, novidades = 0, pendencias = [], foraDoAr = [] }: { pessoas: readonly PessoaQueEspera[]; novidades?: number; pendencias?: readonly ListaComPendencias[]; foraDoAr?: readonly { servico: string; desde: string }[] }): LinhaDoBlocoPendencias[] {
   const doGrupo = (grupo: string) => pessoas.filter((p) => p.grupo === grupo).sort((a, b) => (b.entrouEm || '').localeCompare(a.entrouEm || '')).map((p) => p.nome.trim() || p.email);
-  const itens: ItemQuePrecisa[] = pendencias.map((l) => ({ id: l.id, titulo: l.nome, estado: 'entrada', n: l.total, nomes: [...l.nomes], desde: null, ir: 'pendencias', aba: l.id }));
-  const esperando = doGrupo('esperando');
-  if (esperando.length) itens.push({ id: 'esperando', titulo: 'Esperando o seu OK', estado: 'entrada', n: esperando.length, nomes: esperando, desde: null, ir: 'pessoas' });
-  const semFuncao = doGrupo('comOk');
-  if (semFuncao.length) itens.push({ id: 'semfuncao', titulo: 'Com OK, sem função', estado: 'entrada', n: semFuncao.length, nomes: semFuncao, desde: null, ir: 'pessoas' });
-  const misturadas = pessoas.filter((p) => p.mistura).map((p) => p.nome.trim() || p.email);
-  if (misturadas.length) itens.push({ id: 'mistura', titulo: 'Redator junto de outra função', estado: 'entrada', n: misturadas.length, nomes: misturadas, desde: null, ir: 'pessoas' });
-  if (novidades > 0) itens.push({ id: 'novidades', titulo: 'Novidades nas Pessoas', estado: 'entrada', n: novidades, nomes: [], desde: null, ir: 'pessoas' });
+  const PESSOA = { um: 'pessoa', varios: 'pessoas' };
+  const nasPessoas = { t: 'configuracao', pagina: 'pessoas' } as const;
+  const linhas: LinhaDoBlocoPendencias[] = pendencias.map((l) => ({ id: l.id, titulo: l.nome, estado: 'entrada', n: l.total, unidade: l.unidade, nomes: [...l.nomes], claquetes: l.claquetes, desde: null, ir: { t: 'pendencias', aba: l.id }, ver: `Abrir a aba ${l.nome} das Pendências` }));
+  const daPessoa = (id: 'esperando' | 'semfuncao' | 'mistura', titulo: string, nomes: string[], ver: string) => {
+    if (nomes.length) linhas.push({ id, titulo, estado: 'entrada', n: nomes.length, unidade: PESSOA, nomes, claquetes: false, desde: null, ir: nasPessoas, ver });
+  };
+  daPessoa('esperando', 'Esperando o seu OK', doGrupo('esperando'), 'Ver as pessoas esperando o seu OK em Pessoas e papéis');
+  daPessoa('semfuncao', 'Com OK, sem função', doGrupo('comOk'), 'Dar a função em Pessoas e papéis');
+  daPessoa('mistura', 'Redator junto de outra função', pessoas.filter((p) => p.mistura).map((p) => p.nome.trim() || p.email), 'Escolher um papel só em Pessoas e papéis');
+  if (novidades > 0) linhas.push({ id: 'novidades', titulo: 'Novidades nas Pessoas', estado: 'entrada', n: novidades, unidade: { um: 'novidade', varios: 'novidades' }, nomes: [], claquetes: false, desde: null, ir: nasPessoas, ver: 'Ver as novidades em Pessoas e papéis' });
   for (const f of foraDoAr) {
     const id = nomeComparavel(f.servico).toLowerCase() === 'trello' ? 'trello' : 'teable';
-    if (!itens.some((i) => i.id === id)) itens.push({ id, titulo: `${id === 'trello' ? 'Trello' : 'Teable'} fora do ar`, estado: 'falta', n: 1, nomes: [], desde: f.desde || null, ir: id === 'trello' ? 'trello' : 'sistema' });
+    if (linhas.some((i) => i.id === id)) continue;
+    const doTrello = id === 'trello';
+    linhas.push({ id, titulo: `${doTrello ? 'Trello' : 'Teable'} fora do ar`, estado: 'falta', n: 1, unidade: null, nomes: [], claquetes: false, desde: f.desde || null, ir: { t: 'configuracao', pagina: doTrello ? 'trello' : 'sistema' }, ver: doTrello ? 'Ver o Trello e praças na Configuração' : 'Ver o Sistema na Configuração' });
   }
-  return itens;
+  return linhas;
 }

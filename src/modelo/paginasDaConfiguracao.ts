@@ -6,11 +6,13 @@ import type { Permissao } from './papeis';
 
 export type IdDaPagina = 'pessoas' | 'atracoes' | 'padeiros' | 'edicao' | 'arte' | 'filmes' | 'trello' | 'teams' | 'sistema';
 
+/** O ícone de cada página (o nome em icones.tsx). */
+export type IconeDaPagina = 'pessoas' | 'atracao' | 'chave' | 'edicao' | 'arte' | 'filme' | 'trello' | 'fala' | 'ajustes' | 'pino';
+
 export interface PaginaDaConfiguracao {
   id: IdDaPagina;
   nome: string;
-  /** o nome do ícone (icones.tsx) */
-  icone: string;
+  icone: IconeDaPagina;
   /** quem vê, na etiqueta do topo da página */
   quem: string;
   /** basta uma destas para ver a página */

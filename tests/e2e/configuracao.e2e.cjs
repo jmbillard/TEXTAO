@@ -1222,12 +1222,17 @@ async function semSerAdministrador(navegador, url) {
 
 /** As Pendências de mentira (#595): dois casos de Duplicadas, em praças diferentes. */
 const casoFalso = (id, titulo, praca) => ({ id, titulo, praca, cards: [1, 2].map((n) => ({ card: `c0ffee${id}${n}`.padEnd(24, '0'), producao: `p-${id}-${n}`, codigo: `${id}${n}`, claquete: titulo, entrada: new Date(Date.now() - (5 - n) * 86_400_000).toISOString(), etapa: 'entrada', designers: [], roteiro: null, artes: [], url: 'https://trello.com/c/falso' })) });
-const PENDENCIAS_FALSAS = { itens: { duplicadas: [casoFalso('k1', 'Feira Fictícia 20/12 SP', 'SP'), casoFalso('k2', 'Praia Fictícia 21/12 RJ', 'RJ')] }, desligadas: [], soOlhar: true };
+const PENDENCIAS_FALSAS = { itens: { duplicadas: [casoFalso('k1', 'Feira Fictícia 20/12 SP', 'SP'), casoFalso('k2', 'Praia Fictícia 21/12 RJ', 'RJ')], resolvidos: [] }, desligadas: [], soOlhar: true };
+
+/** A contagem da porta, de mentira, que responde depois de `espera` ms (a bolinha que chega depois). */
+const contagemFalsa = (total, espera = 0) => (r) => setTimeout(() => r.fulfill({ json: { total } }).catch(() => {}), espera);
 
 /**
  * #595: a porta das Pendências no alto da coluna, só do Administrador de verdade. Com itens, a bolinha diz quantos
- * (contados como a tela conta, pela rota de leitura) e o clique leva à tela; sem itens, a porta fica sem bolinha. No
- * "ver como" outro papel, a porta some. A rota vem de mentira (o Teable deste e2e não tem a produção da arte).
+ * (a contagem do servidor, que o teste do servidor confere contra o bloco do Hoje) e o clique leva à tela; sem itens, a
+ * porta fica sem bolinha. No celular, a bolinha que chega depois não tira da fila a pílula da página aberta (a do
+ * Sistema, na ponta: o mesmo defeito do #330). No "ver como" outro papel, a porta some. As rotas vêm de mentira (o
+ * Teable deste e2e não tem a produção da arte).
  */
 async function portaDasPendencias(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
@@ -1237,6 +1242,7 @@ async function portaDasPendencias(navegador, url, tema) {
   ]) {
     const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, { hash: '#/configuracao/pessoas' });
     await ctx.route('**/api/pendencias', (r) => r.fulfill({ json: PENDENCIAS_FALSAS }));
+    await ctx.route('**/api/pendencias/contagem', contagemFalsa(2));
     await p.reload();
     const porta = p.locator('.cfg-pags .cfg-pag').first();
     await porta.locator('.cfg-pag-n-num').waitFor();
@@ -1251,13 +1257,37 @@ async function portaDasPendencias(navegador, url, tema) {
     assert.deepEqual(erros, [], `porta ${aparelho} ${nome}: erros na página`);
     await ctx.close();
   }
+  // no celular, no Sistema (a pílula na ponta da fila), a bolinha chega depois e a pílula aberta continua inteira à vista
+  {
+    const iphone = (({ deviceScaleFactor, ...x }) => (void deviceScaleFactor, x))(devices['iPhone 13']);
+    const { ctx, p, erros } = await abrir(navegador, url, { ...iphone, colorScheme: tema }, { hash: '#/configuracao/sistema' });
+    await ctx.route('**/api/pendencias/contagem', contagemFalsa(12, 800));
+    await p.reload();
+    await p.locator('.cfg-pag[data-pagina="sistema"][aria-current="page"]').waitFor();
+    await p.locator('.cfg-pag[data-pagina="pendencias"] .cfg-pag-n-num').waitFor();
+    await p.waitForFunction(
+      () => {
+        const fila = document.querySelector('.cfg-coluna')?.getBoundingClientRect();
+        const pilula = document.querySelector('.cfg-pag[aria-current="page"]')?.getBoundingClientRect();
+        return !!fila && !!pilula && pilula.left >= fila.left - 1 && pilula.right <= fila.right + 1;
+      },
+      null,
+      { timeout: 3000 },
+    );
+    await capturar(p, `95-porta-das-pendencias-celular-sistema-${nome}`, false);
+    assert.deepEqual(erros, [], `porta no celular, no Sistema ${nome}: erros na página`);
+    await ctx.close();
+  }
   // sem nada nas Pendências, a porta fica, sem bolinha
   {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/pessoas' });
-    await ctx.route('**/api/pendencias', (r) => r.fulfill({ json: { itens: { duplicadas: [] }, desligadas: [], soOlhar: true } }));
+    await ctx.route('**/api/pendencias/contagem', contagemFalsa(0));
+    const contou = p.waitForResponse((r) => r.url().endsWith('/api/pendencias/contagem'));
     await p.reload();
     await p.locator('.cfg-pag[data-pagina="pendencias"]').waitFor();
-    await p.waitForTimeout(500);
+    await (await contou).finished();
+    // a resposta lida e a coluna desenhada de novo
+    await p.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
     assert.equal(await p.locator('.cfg-pag[data-pagina="pendencias"] .cfg-pag-n').count(), 0, 'sem itens, sem bolinha');
     await capturar(p, `95-porta-das-pendencias-vazia-${nome}`);
     // e o Hoje dela, sem itens nas Pendências (este e2e não tem a produção da arte): o bloco só com as linhas de pessoas
@@ -1271,7 +1301,7 @@ async function portaDasPendencias(navegador, url, tema) {
   // no "ver como" (o Produtor da edição, que tem páginas da Configuração), a porta some
   {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/edicao' });
-    await ctx.route('**/api/pendencias', (r) => r.fulfill({ json: PENDENCIAS_FALSAS }));
+    await ctx.route('**/api/pendencias/contagem', contagemFalsa(2));
     await p.evaluate(() => localStorage.setItem('promeiro.verComo', 'produtor-edicao'));
     await p.reload();
     await p.locator('.cfg-pag[data-pagina="edicao"]').waitFor();

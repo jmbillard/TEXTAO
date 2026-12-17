@@ -1644,7 +1644,7 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
 import type { SecaoDaDuplicada } from '../modelo/duplicadas';
 import type { Etapa, PainelDaMeta } from '../modelo/andamento';
 import { type ClaqueteParaEscolher, type DeForaDaPauta, type DiaDaPauta, type FiltroDaPauta, type LeituraDaPauta, type LinhaDaPauta, type SemanaDaPauta, type Turno } from '../modelo/pauta';
-import type { AusenciaMarcada, EdicaoDoDia, ItemQuePrecisa, PanoramaDoDia, PautaDeAmanha, PessoaDaEquipe, ProximoDoEditor, RoteirosDoRedator, TrabalhoNaEquipe } from '../modelo/hoje';
+import type { AusenciaMarcada, EdicaoDoDia, LinhaDoBlocoPendencias, PanoramaDoDia, PautaDeAmanha, PessoaDaEquipe, ProximoDoEditor, RoteirosDoRedator, TrabalhoNaEquipe } from '../modelo/hoje';
 import type { EquipeDaEscala, EscalaDaEquipe, MinhaEscala } from '../modelo/minhaEscala';
 import type { DiaDaEscala, PosicaoDaEscala, TurnoDaEscala } from '../modelo/escala';
 import type { EscalaDaArte, ExcecaoDaArte, PadraoDaArte } from '../modelo/escalaDaArte';
@@ -2405,7 +2405,7 @@ export interface LeituraDoHoje {
   amanha?: PautaDeAmanha;
   ausencias?: AusenciaMarcada[];
   /** o Precisa de você (#276), de quem cuida da Configuração: as pessoas esperando o OK, as duplicadas e o sistema */
-  precisa?: ItemQuePrecisa[];
+  precisa?: LinhaDoBlocoPendencias[];
   /** o No ar hoje (#276), de quem só vê (o Convidado liberado): as Produções que vão ao ar hoje, só para ler */
   noAr?: CardDaProducao[];
 }
@@ -2578,6 +2578,8 @@ export const apagarProducaoDaDuplicada = (producao: string, fica: string | null)
 /** As Pendências (#594), só do Administrador: os casos de Duplicadas de todas as praças (a tela filtra pela praça e pela
     busca) e os Resolvidos de hoje de quem lê (#596). */
 export const lerPendencias = () => pedir<EntradaDasPendencias>('/api/pendencias');
+/** Quantos itens as Pendências têm (#595), contados no servidor como a tela conta: a bolinha da porta da Configuração. */
+export const contarPendencias = () => pedir<{ total: number }>('/api/pendencias/contagem').then((r) => r.total);
 /** O desfazer dos Resolvidos (#596): o passo inteiro ou um registro dele (`item`); devolve as Produções que voltaram. */
 export const desfazerPassoDasPendencias = (passo: string, item?: number) => pedir<{ feito: true; producoes: string[] }>('/api/pendencias/desfazer', { method: 'POST', body: JSON.stringify({ passo, item }) });
 export const devolverProducaoDaDuplicada = (producao: string) => pedir<{ feito: true; producao: string }>('/api/duplicadas/devolver-producao', { method: 'POST', body: JSON.stringify({ producao }) });
