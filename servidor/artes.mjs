@@ -16,15 +16,13 @@ registerHooks?.({
   },
 });
 
-const { artesDoEnvio, artesForaDoCard, exportar, quantasAProduzir, subirComplexidade } = await import('../src/modelo/exportar.ts');
+const { artesDoEnvio, artesForaDoCard, exportar, pendencias, quantasAProduzir, subirComplexidade } = await import('../src/modelo/exportar.ts');
 const { metaVazia } = await import('../src/modelo/tipos.ts');
 const { artesDoRoteiro } = await import('../src/modelo/artesDoRoteiro.ts');
 const { versoesDoRoteiro } = await import('../src/modelo/versoesDoRoteiro.ts');
 // #401: o texto de cada versão guardada e as "editou o texto" iguais à anterior (depois do gancho: o módulo importa o exportar)
 export const { semAsIguais, textoDaVersao } = await import('../src/modelo/versoesDoTexto.ts');
 const { diaEmSaoPaulo } = await import('../src/modelo/pauta.ts');
-// #598: o redator gravado no Roteiro pelas Pendências, pela regra da revisão (depois do gancho: o módulo importa o exportar)
-export const { metaComRedator } = await import('../src/modelo/redator.ts');
 
 /** O clique no fogo da arte (BAIXA → MÉDIA → ALTA → BAIXA), pela regra do editor (#147: a janela do After também). */
 export { subirComplexidade };
@@ -57,6 +55,13 @@ export function artesComOEstado(meta, doc, producao) {
   const roteiro = { id: '', meta: { ...metaVazia(), ...meta }, doc, revisao: 1, criadoEm: '', atualizadoEm: '' };
   const daRevisao = artesDoEnvio(exportar(roteiro), roteiro.meta).map((a) => ({ texto: a.texto, tipos: a.tipos, existe: a.existe }));
   return artesDoRoteiro(daRevisao, producao);
+}
+
+/** O que revisar no roteiro (`meta.revisar`), pela regra de toda gravação da meta: as pendências do roteiro exportado
+    (#598: o redator dado pelas Pendências). */
+export function revisarDoRoteiro(meta, doc) {
+  const roteiro = { id: '', meta: { ...metaVazia(), ...meta }, doc, revisao: 1, criadoEm: '', atualizadoEm: '' };
+  return pendencias(exportar(roteiro));
 }
 
 /** Quantas artes a produzir o roteiro tem (sem as que já existem e as que não vão ser produzidas, cada uma uma vez):

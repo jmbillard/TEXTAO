@@ -3,7 +3,7 @@ import type { RecriarDuplicada } from '../dados/armazenamento';
 import { desfazerPassoDasPendencias, lerPendencias, preencherNasPendencias } from '../dados/pendencias';
 import { horaEmSaoPaulo } from '../modelo/pauta';
 import { pracaComDe, pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
-import { abaInicial, CAMPOS_DA_PRODUCAO, faltaResolvida, LISTAS_A_RESOLVER, pendencias, RESOLVIDOS, temProducao, vizinhosDe, type CampoDaProducao, type CardComProducao, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type IdDaLista, type ItemDa, type ItemDoPasso, type PassoResolvido, type ProducaoDasPendencias } from '../modelo/pendencias';
+import { abaInicial, CAMPO_DA_PRODUCAO, doMesmoRoteiro, faltaResolvida, LISTAS_A_RESOLVER, pendencias, RESOLVIDOS, temProducao, vizinhosDe, type CampoDaProducao, type CardComProducao, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type IdDaLista, type ItemDa, type ItemDoPasso, type PassoResolvido, type ProducaoDasPendencias } from '../modelo/pendencias';
 import { redatoresConhecidos } from '../modelo/vocabularios';
 import { apagarOCard, useApagadas, useRelerQuandoMudar, voltaram } from './apagarDoCard';
 import { AtracaoComFalta, useGravarNasAtracoes } from './AtracaoComFalta';
@@ -294,19 +294,22 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
     focarDepoisDe(raiz.current, p.itens.producoes.map((y) => y.id), x.id, seletorDa, outro);
   };
 
-  /** Escolhe o que falta: a falta sai na hora e a caixinha oferece o Desfazer (sem ela, no cadastro: a dele desfaz). */
-  const preencher = (x: ProducaoDasPendencias, campo: CampoDaProducao, valor: string, comCaixinha = true) =>
-    passo.dar({
+  /** Escolhe o que falta: a falta sai na hora e a caixinha oferece o Desfazer (sem ela, no cadastro: a dele desfaz). O
+      redator é do Roteiro: sai a falta de todas as Produções dele. */
+  const preencher = (x: ProducaoDasPendencias, campo: CampoDaProducao, valor: string, comCaixinha = true) => {
+    const juntas = campo === 'redator' ? doMesmoRoteiro((entrada?.itens.producoes ?? [x]).filter((y) => y.faltas.includes(campo)), x) : [x];
+    return passo.dar({
       item: x.id,
-      saem: [faltaResolvida(x.id, campo)],
-      pedir: () => preencherNasPendencias([x.id], campo, valor),
+      saem: juntas.map((y) => faltaResolvida(y.id, campo)),
+      pedir: () => preencherNasPendencias(juntas.map((y) => y.id), campo, valor),
       frase: comCaixinha ? (
         <>
-          <b>{x.claquete}</b> {CAMPOS_DA_PRODUCAO.find((c) => c.id === campo)?.feito(valor)}
+          <b>{juntas.map((y) => y.claquete).join(', ')}</b> {CAMPO_DA_PRODUCAO[campo].feito(valor)}
         </>
       ) : undefined,
       depois: () => focarDepoisDaFalta(x, campo),
     });
+  };
 
   /** O "Cadastrar «nome»" do seletor de atração: cadastra e liga; a caixinha do cadastro tira o cadastro, e o servidor
       volta a Produção a como estava. */
@@ -348,7 +351,7 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
         corrigir={(g) => void naAtracao.corrigir(a, g)}
       />
     ),
-    producoes: (x) => <ProducaoComFalta producao={x} repetida={p.repetidas.has(x.claquete)} opcoes={{ atracao: entrada?.atracoes ?? [], redator: redatoresConhecidos() }} escolher={(campo, valor) => void preencher(x, campo, valor)} cadastrar={{ atracao: cadastrarNaFalta(x) }} recusa={passo.recusas[x.id]} />,
+    producoes: (x) => <ProducaoComFalta producao={x} repetida={p.repetidas.has(x.claquete)} opcoes={{ atracao: entrada?.atracoes ?? [], redator: redatoresConhecidos }} escolher={(campo, valor) => void preencher(x, campo, valor)} cadastrar={{ atracao: cadastrarNaFalta(x) }} recusa={passo.recusas[x.id]} />,
     duplicadas: (c) => {
       const aberto = ativo === c.id;
       return (

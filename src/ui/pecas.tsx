@@ -1263,67 +1263,32 @@ export function PalpiteAMao({ sugestao, aceitar, recusar, comMotivo = true, esco
   );
 }
 
-/** Escolher um nome da lista do Teable (redatores, editores), com busca; vazio mostra os ??? à mão.
-    Também aceita um nome que não está na lista. Com `palpite` (o redator sugerido), o palpite à mão ocupa o lugar dos
-    ???, e os três estados (sugerido, aceito, recusado) trocam no mesmo lugar, com fade. `soLeitura`: o valor aceito é
-    só texto (a ficha da fila). `botao` e `envolver` trocam o botão e a caixa da lista (as Pendências, #598: o botão e o
-    balão do seletor do card aberto, que no celular vira a folha no pé). */
-export function EscolhaDeNome({
-  rotulo,
-  valor,
-  opcoes,
-  mudar,
-  semente,
-  palpite,
-  soLeitura = false,
-  vazio,
-  botao,
-  envolver,
-}: {
-  rotulo: string;
-  valor: string;
-  opcoes: () => string[];
-  mudar: (v: string) => void;
-  semente: string;
-  palpite?: PalpiteNoCampo;
-  soLeitura?: boolean;
-  /** o que o campo vazio mostra no lugar dos ??? à mão (o "escolher" do redator na revisão, #240) */
-  vazio?: React.ReactNode;
-  /** o botão que abre e fecha a lista, no lugar do de sempre (sem `palpite`) */
-  botao?: (aberta: boolean, alternar: () => void) => React.ReactNode;
-  /** a caixa em volta da lista, sempre montada: é ela que mostra a lista só quando `aberta` */
-  envolver?: (lista: React.ReactNode, aberta: boolean) => React.ReactNode;
-}) {
-  const [aberta, setAberta] = useState(false);
+/**
+ * A lista de nomes da `EscolhaDeNome` (redatores, editores), sem o botão: a busca, os `sugeridos` no topo (o palpite do
+ * redator, com o motivo), os nomes filtrados sem acento e o "Usar «nome»" para o que não está na lista; com `valor`, o
+ * "Deixar em branco". As setas marcam, o Enter escolhe (a tecla presa não repete: um Enter, uma escolha) e o Esc fecha.
+ * Montada só enquanto aberta: cada abertura começa da busca vazia. Também é a do redator nas Pendências (#598), no
+ * balão do card aberto (`SeletorFlutuante`).
+ */
+const SEM_SUGERIDOS: readonly SugestaoRedator[] = [];
+
+export function ListaDeNomes({ rotulo, valor, opcoes, sugeridos = SEM_SUGERIDOS, escolher, fechar }: { rotulo: string; valor: string; opcoes: () => string[]; sugeridos?: readonly SugestaoRedator[]; escolher: (v: string) => void; fechar: () => void }) {
   const [busca, setBusca] = useState('');
   const [marcado, setMarcado] = useState(0);
-  // o carimbo "ok!" só aparece no toque que aceitou o palpite, não em quem abre um roteiro já aceito
-  const [carimbo, setCarimbo] = useState(false);
-  const caixa = useRef<HTMLDivElement>(null);
   const lista = useRef<HTMLUListElement>(null);
-  const sugeridos = useMemo(() => (busca.trim() ? [] : (palpite?.sugeridos ?? [])), [busca, palpite?.sugeridos]);
+  // com a busca, os sugeridos entram na lista como os outros
+  const doTopo = busca.trim() ? SEM_SUGERIDOS : sugeridos;
   const filtradas = useMemo(() => {
     const t = semAcento(busca.trim());
-    const ja = new Set(sugeridos.map((s) => s.nome));
+    const ja = new Set(doTopo.map((s) => s.nome));
     return opcoes().filter((o) => (!t || semAcento(o).includes(t)) && !ja.has(o));
-  }, [busca, opcoes, aberta, sugeridos]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [busca, opcoes, doTopo]);
   const livre = busca.trim() && !filtradas.some((o) => o.toLowerCase() === busca.trim().toLowerCase()) ? busca.trim() : '';
-  const itens = [...sugeridos.map((s) => s.nome), ...filtradas, ...(livre ? [livre] : [])];
-  useEffect(() => {
-    if (!aberta) return;
-    const fora = (e: PointerEvent) => !caixa.current?.contains(e.target as Node) && setAberta(false);
-    window.addEventListener('pointerdown', fora, true);
-    return () => window.removeEventListener('pointerdown', fora, true);
-  }, [aberta]);
+  const itens = [...doTopo.map((s) => s.nome), ...filtradas, ...(livre ? [livre] : [])];
   useEffect(() => setMarcado(0), [busca]);
   useEffect(() => {
     lista.current?.querySelector<HTMLElement>(`[data-i="${marcado}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [marcado]);
-  const escolher = (v: string) => {
-    mudar(v);
-    setAberta(false);
-    setBusca('');
-  };
   const item = (o: string, i: number, por?: string) => (
     <li
       key={o + i}
@@ -1338,6 +1303,57 @@ export function EscolhaDeNome({
       {o === valor && <span className="atual">atual</span>}
     </li>
   );
+  return (
+    <div className="escolha-nome-menu" role="dialog" aria-label={`Escolher ${rotulo.toLowerCase()}`}>
+      <input
+        autoFocus
+        value={busca}
+        placeholder={`Buscar ${rotulo.toLowerCase()}`}
+        aria-label={`Buscar ${rotulo.toLowerCase()}`}
+        onChange={(e) => setBusca(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') { e.preventDefault(); setMarcado((m) => Math.min(itens.length - 1, m + 1)); }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); setMarcado((m) => Math.max(0, m - 1)); }
+          else if (e.key === 'Enter') { e.preventDefault(); if (!e.repeat && itens[marcado]) escolher(itens[marcado]); }
+          else if (e.key === 'Escape') { e.preventDefault(); fechar(); }
+        }}
+      />
+      <ul role="listbox" ref={lista}>
+        {doTopo.length > 0 && <li className="grupo" role="presentation">Sugeridos</li>}
+        {doTopo.map((s, i) => item(s.nome, i, s.motivo))}
+        {doTopo.length > 0 && filtradas.length > 0 && <li className="sep" role="presentation" />}
+        {filtradas.map((o, i) => item(o, doTopo.length + i))}
+        {livre && item(livre, doTopo.length + filtradas.length)}
+        {!itens.length && <Vazio como="li" pequeno className="nada">ninguém com esse nome</Vazio>}
+      </ul>
+      {valor && (
+        <button type="button" className="escolha-nome-limpar" onClick={() => escolher('')}>
+          Deixar em branco
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Escolher um nome da lista do Teable (redatores, editores), com busca (a `ListaDeNomes`); vazio mostra os ??? à mão.
+    Também aceita um nome que não está na lista. Com `palpite` (o redator sugerido), o palpite à mão ocupa o lugar dos
+    ???, e os três estados (sugerido, aceito, recusado) trocam no mesmo lugar, com fade. `soLeitura`: o valor aceito é
+    só texto (a ficha da fila). */
+export function EscolhaDeNome({ rotulo, valor, opcoes, mudar, semente, palpite, soLeitura = false, vazio }: { rotulo: string; valor: string; opcoes: () => string[]; mudar: (v: string) => void; semente: string; palpite?: PalpiteNoCampo; soLeitura?: boolean; /** o que o campo vazio mostra no lugar dos ??? à mão (o "escolher" do redator na revisão, #240) */ vazio?: React.ReactNode }) {
+  const [aberta, setAberta] = useState(false);
+  // o carimbo "ok!" só aparece no toque que aceitou o palpite, não em quem abre um roteiro já aceito
+  const [carimbo, setCarimbo] = useState(false);
+  const caixa = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!aberta) return;
+    const fora = (e: PointerEvent) => !caixa.current?.contains(e.target as Node) && setAberta(false);
+    window.addEventListener('pointerdown', fora, true);
+    return () => window.removeEventListener('pointerdown', fora, true);
+  }, [aberta]);
+  const escolher = (v: string) => {
+    mudar(v);
+    setAberta(false);
+  };
   const gatilho = (escondido = false) => (
     <button
       type="button"
@@ -1355,7 +1371,7 @@ export function EscolhaDeNome({
   return (
     <div className={`escolha-nome ${estado ? `com-palpite ${estado}` : ''}`} ref={caixa}>
       {!palpite ? (
-        (botao?.(aberta, () => setAberta((v) => !v)) ?? gatilho())
+        gatilho()
       ) : (
         // as três camadas ocupam a mesma célula: só a do estado aparece, e a troca é um fade no mesmo lugar
         <span className="troca">
@@ -1372,37 +1388,7 @@ export function EscolhaDeNome({
           </span>
         </span>
       )}
-      {(envolver ?? ((l, sim) => sim && l))(
-        <div className="escolha-nome-menu" role="dialog" aria-label={`Escolher ${rotulo.toLowerCase()}`}>
-          <input
-            autoFocus
-            value={busca}
-            placeholder={`Buscar ${rotulo.toLowerCase()}`}
-            aria-label={`Buscar ${rotulo.toLowerCase()}`}
-            onChange={(e) => setBusca(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'ArrowDown') { e.preventDefault(); setMarcado((m) => Math.min(itens.length - 1, m + 1)); }
-              else if (e.key === 'ArrowUp') { e.preventDefault(); setMarcado((m) => Math.max(0, m - 1)); }
-              else if (e.key === 'Enter') { e.preventDefault(); if (itens[marcado]) escolher(itens[marcado]); }
-              else if (e.key === 'Escape') { e.preventDefault(); setAberta(false); }
-            }}
-          />
-          <ul role="listbox" ref={lista}>
-            {sugeridos.length > 0 && <li className="grupo" role="presentation">Sugeridos</li>}
-            {sugeridos.map((s, i) => item(s.nome, i, s.motivo))}
-            {sugeridos.length > 0 && filtradas.length > 0 && <li className="sep" role="presentation" />}
-            {filtradas.map((o, i) => item(o, sugeridos.length + i))}
-            {livre && item(livre, sugeridos.length + filtradas.length)}
-            {!itens.length && <Vazio como="li" pequeno className="nada">ninguém com esse nome</Vazio>}
-          </ul>
-          {valor && (
-            <button type="button" className="escolha-nome-limpar" onClick={() => escolher('')}>
-              Deixar em branco
-            </button>
-          )}
-        </div>,
-        aberta,
-      )}
+      {aberta && <ListaDeNomes rotulo={rotulo} valor={valor} opcoes={opcoes} sugeridos={palpite?.sugeridos} escolher={escolher} fechar={() => setAberta(false)} />}
     </div>
   );
 }

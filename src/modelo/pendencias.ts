@@ -65,13 +65,31 @@ export interface ProducaoLida {
   redator: string;
 }
 
-/** Os campos que faltam nas Produções, na ordem das colunas e das pílulas: o nome, a pílula, o convite do seletor, a
-    frase do passo (depois da claquete) e quando o campo falta. */
-export const CAMPOS_DA_PRODUCAO: readonly { id: CampoDaProducao; nome: string; falta: string; convite: string; feito: (valor: string) => string; faltaEm: (p: ProducaoLida) => boolean }[] = [
-  { id: 'atracao', nome: 'Atração', falta: 'sem atração', convite: 'ligar uma atração', feito: (v) => `ligada a ${v}`, faltaEm: (p) => !p.atracao },
+/** Um campo que falta nas Produções: o nome, a pílula, o convite do seletor, o que falta (a frase da recusa), a frase do
+    passo (depois da claquete) e quando o campo falta. */
+export interface CampoQueFalta {
+  id: CampoDaProducao;
+  nome: string;
+  falta: string;
+  convite: string;
+  /** "a atração": a recusa sem o nome diz "Falta a atração." */
+  oQue: string;
+  feito: (valor: string) => string;
+  faltaEm: (p: ProducaoLida) => boolean;
+}
+
+/** Cada campo que falta nas Produções, pelo id. */
+export const CAMPO_DA_PRODUCAO: { readonly [C in CampoDaProducao]: CampoQueFalta & { id: C } } = {
+  atracao: { id: 'atracao', nome: 'Atração', falta: 'sem atração', convite: 'ligar uma atração', oQue: 'a atração', feito: (v) => `ligada a ${v}`, faltaEm: (p) => !p.atracao },
   // a Produção sem Roteiro não tem quem escreveu; a vertical pede o redator como as outras
-  { id: 'redator', nome: 'Redator', falta: 'sem redator', convite: 'escolher o redator', feito: (v) => `com o redator ${v}`, faltaEm: (p) => !!p.roteiro && !p.redator.trim() },
-];
+  redator: { id: 'redator', nome: 'Redator', falta: 'sem redator', convite: 'escolher o redator', oQue: 'o redator', feito: (v) => `com o redator ${v}`, faltaEm: (p) => !!p.roteiro && !p.redator.trim() },
+};
+
+/** Os campos que faltam nas Produções, na ordem das colunas e das pílulas. */
+export const CAMPOS_DA_PRODUCAO: readonly CampoQueFalta[] = [CAMPO_DA_PRODUCAO.atracao, CAMPO_DA_PRODUCAO.redator];
+
+/** A recusa do pedido que não diz um campo que falta: "Diga o que falta: a atração ou o redator." */
+export const DIGA_O_QUE_FALTA = `Diga o que falta: ${CAMPOS_DA_PRODUCAO.map((c) => c.oQue).join(' ou ')}.`;
 
 /** O que falta numa Produção, na ordem das colunas. */
 export const faltasDaProducao = (p: ProducaoLida): CampoDaProducao[] => CAMPOS_DA_PRODUCAO.filter((c) => c.faltaEm(p)).map((c) => c.id);
@@ -88,7 +106,13 @@ export interface ProducaoDasPendencias {
   /** a entrega (ISO): o dia em que saiu ou, antes disso, o prazo; null sem data */
   entrega: string | null;
   faltas: CampoDaProducao[];
+  /** o Roteiro ligado (o redator é dele: vale para todas as Produções do Roteiro, uma por praça); null sem Roteiro */
+  roteiro: string | null;
 }
+
+/** As Produções da `lista` com o Roteiro da `producao` (ela inclusa): o redator dado a uma vale para todas. Sem Roteiro,
+    só ela. */
+export const doMesmoRoteiro = <T extends { id: string; roteiro: string | null }>(lista: readonly T[], producao: T): T[] => (producao.roteiro ? lista.filter((p) => p.roteiro === producao.roteiro) : [producao]);
 
 /** Um registro mexido por um passo, como os Resolvidos mostram. */
 export interface ItemDoPasso {

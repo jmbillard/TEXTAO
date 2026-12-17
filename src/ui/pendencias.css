@@ -93,7 +93,7 @@
   .pd-linha-nome, .pd-abas > button { min-height: 44px; }
   .pd-praca > button { min-height: 44px; }
   .pd-passo-desfazer, .pd-passo-ver, .pd-passo-item .botao-texto { min-height: 44px; }
-  .pd-seletor .cu-valor, .pd-pilulas > button { min-height: 44px; }
+  .pd-seletor > button, .pd-pilulas > button { min-height: 44px; }
 }
 @media (max-width: 600px) {
   /* a folha do seletor (`--sobe-da-folha`) também guarda o lugar dela: o último cartão sobe para cima da folha */

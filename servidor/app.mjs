@@ -67,7 +67,7 @@ import { ehSessaoDaTarde } from './exibicao.mjs';
 import { chaveDaClaquete, registrarVocabulario } from '../src/modelo/vocabularios.ts';
 import { atracaoPelaEstrutura } from '../src/modelo/estruturaDaClaquete.ts';
 import { MARCA_TODAS, pracaDaSigla, pracaPadrao, pracasDaConfiguracao, pracasDoTrello, pracasParaONavegador, pracasRegistradas, semPracaNoComeco, semPracaNoFim, siglasDasPracas } from '../src/modelo/pracas.ts';
-import { acertarNArtesUmaVez, artesComOEstado, artesParaOCardDoTexto, contarArtes, espalhadasDoTexto, foraDoCardDoTexto, fogoNoNivel, itensDoTexto, metaComRedator, semAsIguais, textoDaVersao, textoDoRoteiro, versoesLidas } from './artes.mjs';
+import { acertarNArtesUmaVez, artesComOEstado, artesParaOCardDoTexto, contarArtes, espalhadasDoTexto, foraDoCardDoTexto, fogoNoNivel, itensDoTexto, semAsIguais, textoDaVersao, textoDoRoteiro, versoesLidas } from './artes.mjs';
 import { nivelDeUsoDeIa, usoDeIaNoNivel } from '../src/modelo/usoDeIa.ts';
 import { completarAsPracasSemOpcao, conferirSecaoPracas, criarOpcoesDasNovas, lerOQuadro, lerQuadro, lerSecaoPracas, mudancasDaSecao, pracasSalvas, secaoDoPedido } from './configuracao-pracas.mjs';
 import { criarPessoas } from './configuracao-pessoas.mjs';
@@ -602,6 +602,15 @@ const MARCAS_NA_TELA = {
   fogo: { tipo: 'fogo', niveis: [1, 2, 3], erroDoNivel: 'O nível do fogo é 1, 2 ou 3.', nome: 'o fogo' },
   ia: { tipo: 'ia', niveis: [0, 1, 2, 3, 4], erroDoNivel: 'O nível do uso de IA é de 0 a 4.', nome: 'o uso de IA' },
 };
+
+/** O JSON guardado numa coluna, ou `vazio` quando ele não se lê. */
+function lerJSON(texto, vazio) {
+  try {
+    return JSON.parse(texto) ?? vazio;
+  } catch {
+    return vazio;
+  }
+}
 
 /**
  * Copia os metadados para o mapa "meta" do documento compartilhado do roteiro. Devolve false, sem mexer, quando o
@@ -1929,9 +1938,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     nomesDasAtracoes: async () => (await atracoesDoCadastro()).map((a) => a.nome),
     ligarAtracao: (corpo, quem) => ligarAtracaoNaProducao(corpo, quem),
     cadastrouAgora: (nome, email) => cadastrosDesfaziveis.cadastrouAgora(nome, email),
-    // #598: o redator das Produções sem redator vai para o Roteiro ligado
-    redatorDoRoteiro,
-    gravarRedatorNoRoteiro,
+    // #598: o redator das Produções sem redator vai para o Roteiro ligado, como a revisão grava
+    metaDoRoteiro,
+    roteiroMudou: (id, quem) => {
+      if (!q.um.get(id)?.escrito) avisarFila('alterado', id, quem);
+      avisarAsTelas();
+    },
     veAsPendencias: veAsPendenciasDe,
     porDe,
     relogio,
@@ -2837,32 +2849,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     if (copiarMetaParaYdoc(doc, meta) && !sala) q.salvarYdoc.run(Y.encodeStateAsUpdate(doc), id);
   }
-  /** O redator guardado no Roteiro (#598, as Pendências): '' sem ele; null sem o Roteiro. */
-  function redatorDoRoteiro(id) {
-    const linha = id ? q.um.get(id) : null;
-    if (!linha) return null;
-    try {
-      return String(JSON.parse(linha.meta)?.redator ?? '').trim();
-    } catch {
-      return '';
-    }
-  }
-  /**
-   * O redator gravado no Roteiro por fora da revisão (#598, as Pendências), pela regra do Escolher da revisão
-   * (`metaComRedator`) e pelo caminho dos metadados mudados por fora do editor: a meta no banco e no documento
-   * compartilhado (quem está com o roteiro aberto vê na hora); a fila e as telas das Produções releem.
-   * @returns { tinhaARevisar }, ou null sem o Roteiro
-   */
-  function gravarRedatorNoRoteiro(id, redator, quem, voltaARevisar = false) {
-    const linha = id ? q.um.get(id) : null;
-    if (!linha) return null;
-    const { meta, tinhaARevisar } = metaComRedator(JSON.parse(linha.meta), redator, voltaARevisar);
-    q.soMeta.run(JSON.stringify(meta), new Date().toISOString(), id);
-    metaNoYdoc(id, meta);
-    if (!linha.escrito) avisarFila('alterado', id, quem);
-    avisarAsTelas();
-    return { tinhaARevisar };
-  }
   /** #548: as marcas de uso de IA da meta do Roteiro ({ chave: 1 a 4 }); {} sem o Roteiro ou sem marca. */
   function usoDeIaDoRoteiro(id) {
     try {
@@ -2894,33 +2880,46 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     return { antes, depois };
   }
   /**
-   * As marcas de um campo da meta do Roteiro (a `complexidade`, o `usoDeIa`): as do documento compartilhado (o da sala
-   * aberta ou o guardado), quando ele tem metadados, ou as da meta no banco. `gravar(novas)` grava nos dois (null ou
-   * vazio apaga o campo). null sem o roteiro.
+   * A meta do Roteiro como a revisão a vê agora (#598): a do banco com a do documento compartilhado por cima (o da sala
+   * aberta ou o guardado, quando ele tem metadados), e o texto guardado. `gravar(parte)` junta só as chaves de `parte`
+   * (undefined apaga) na meta do banco e no mapa "meta" do documento, numa transação: o resto do que quem está com o
+   * roteiro aberto mudou fica como está. null sem o roteiro.
+   * @returns { meta, banco, mapa (o do documento; null sem metadados nele), doc, gravar }
    */
-  function marcasDaMeta(id, campo) {
+  function metaDoRoteiro(id) {
     const linha = q.um.get(id);
     if (!linha) return null;
-    const meta = JSON.parse(linha.meta);
+    const banco = lerJSON(linha.meta, {});
     const sala = salas.get(id);
-    let doc = sala?.doc;
-    if (!doc) {
+    let ydoc = sala?.doc;
+    if (!ydoc) {
       const guardado = q.ydoc.get(id)?.ydoc;
-      if (guardado) Y.applyUpdate((doc = new Y.Doc()), guardado);
+      if (guardado) Y.applyUpdate((ydoc = new Y.Doc()), guardado);
     }
-    const m = doc?.getMap('meta');
-    const atual = m?.size ? m.get(campo) : meta[campo];
-    const gravar = (novas) => {
-      const tem = novas && Object.keys(novas).length;
-      if (tem) meta[campo] = novas;
-      else delete meta[campo];
-      q.soMeta.run(JSON.stringify(meta), new Date().toISOString(), id);
-      if (m?.size) {
-        doc.transact(() => (tem ? m.set(campo, novas) : m.delete(campo)));
-        // a sala aberta grava sozinha (o documento mudou); a fechada, aqui
-        if (!sala) q.salvarYdoc.run(Y.encodeStateAsUpdate(doc), id);
+    const m = ydoc?.getMap('meta');
+    const mapa = m?.size ? m.toJSON() : null;
+    const gravar = (parte) => {
+      for (const [k, v] of Object.entries(parte)) {
+        if (v === undefined) delete banco[k];
+        else banco[k] = v;
       }
+      q.soMeta.run(JSON.stringify(banco), new Date().toISOString(), id);
+      if (!mapa) return;
+      ydoc.transact(() => Object.entries(parte).forEach(([k, v]) => (v === undefined ? m.delete(k) : m.set(k, v))));
+      // a sala aberta grava sozinha (o documento mudou); a fechada, aqui
+      if (!sala) q.salvarYdoc.run(Y.encodeStateAsUpdate(ydoc), id);
     };
+    return { meta: { ...banco, ...mapa }, banco, mapa, doc: lerJSON(linha.doc, { type: 'doc', content: [] }), gravar };
+  }
+  /**
+   * As marcas de um campo da meta do Roteiro (a `complexidade`, o `usoDeIa`): as do documento compartilhado, quando ele
+   * tem metadados, ou as da meta no banco. `gravar(novas)` grava nos dois (null ou vazio apaga o campo). null sem o roteiro.
+   */
+  function marcasDaMeta(id, campo) {
+    const lida = metaDoRoteiro(id);
+    if (!lida) return null;
+    const atual = (lida.mapa ?? lida.banco)[campo];
+    const gravar = (novas) => lida.gravar({ [campo]: novas && Object.keys(novas).length ? novas : undefined });
     return { marcas: atual && typeof atual === 'object' ? atual : {}, gravar };
   }
   /**
