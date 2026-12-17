@@ -593,8 +593,9 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
   .pa-artes-grade .pa-titulo-arte { min-width: 0; }
   .pa-artes-grade li.pa-arte > .arte-linha { overflow: hidden; }
   .pa-artes-grade li.pa-arte .txt { min-width: 0; overflow: hidden; }
-  /* #605: o campo aberto mostra a borda inteira (ele sai 6px para cada lado do texto) */
-  .pa-artes-grade li.pa-arte.editando > .arte-linha, .pa-artes-grade li.pa-arte.editando .txt { overflow: clip; overflow-clip-margin: 8px; }
+  /* #605: o campo aberto sai do texto pela margem negativa (.pa-arte-campo): editando, a linha e o texto não recortam (o
+     texto longo, o motivo do recorte, dá lugar ao campo, que cabe na coluna), e a borda aparece inteira em todo navegador */
+  .pa-artes-grade li.pa-arte.editando > .arte-linha, .pa-artes-grade li.pa-arte.editando .txt { overflow: visible; }
   .pa-topo h2 { font-size: 19px; }
   .pa-campo.direita .menu { left: 0; right: auto; }
 }

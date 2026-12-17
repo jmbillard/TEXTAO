@@ -563,7 +563,19 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
             assert.equal((await nova.locator('.txt b').textContent()).trim(), 'sorteio dia 12', `${nome}: o texto novo, na caixa em que foi escrito`);
             await p.locator('.desfazer', { hasText: 'virou' }).waitFor();
             assert.match(await p.locator('.desfazer').textContent(), /sorteio dia 13 virou sorteio dia 12/, `${nome}: o desfazer sem o prefixo`);
-          } else assert.equal(await mudarOTexto.count(), 0, `${nome}: o editor não edita a alteração`);
+          } else {
+            // #605: o editor edita o texto da alteração que ele incluiu; a da designer, só vê
+            await tocar(mudarOTexto.first());
+            const campo = secao.getByRole('textbox', { name: /^Texto da alteração/ });
+            assert.equal(await campo.inputValue(), texto, `${nome}: o campo abre com o texto, sem o prefixo`);
+            await campo.fill('selo A12 da grade');
+            await campo.press('Enter');
+            nova = secao.locator('li.alteracao', { hasText: 'selo A12 da grade' });
+            await nova.waitFor();
+            const dosOutros = secao.locator('li.alteracao').filter({ hasNotText: 'selo A12 da grade' });
+            assert.ok((await dosOutros.count()) > 0, `${nome}: a alteração da designer na lista`);
+            assert.equal(await dosOutros.getByRole('button', { name: /^Mudar o texto da alteração/ }).count(), 0, `${nome}: o editor não edita a alteração dos outros`);
+          }
           assert.match(await secao.locator('.cu-conta').textContent(), /0 de \d/);
           assert.equal(await painel.getByRole('button', { name: '+ arte' }).count(), funcao === 'designer' ? 1 : 0, `${nome}: o editor não inclui arte do pedido`);
           // a nota: o balão de comentário da escrita, preso à alteração; escrita, o ícone fica cheio

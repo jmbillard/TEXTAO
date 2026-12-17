@@ -1799,6 +1799,23 @@ export const VITRINE: Record<string, NaVitrine> = {
           avisar={nada}
         />
       )),
+      // #605: quem edita chamadas edita só a alteração que incluiu (o selo); o sorteio, de outra pessoa, fica parado
+      v('quem edita chamadas', () => (
+        <ListaDeAlteracoes
+          alteracoes={[
+            { nome: 'ALTERAÇÃO: sorteio dia 13', itens: [], feita: false, fogo: 1 },
+            { nome: 'ALTERAÇÃO: Trocar o selo para A12', itens: [], feita: false, fogo: 1, incluidaPorVoce: true },
+          ]}
+          antes={2}
+          desde={new Map()}
+          fogo={false}
+          notas={{}}
+          renomear={nada}
+          podeEditar={(a) => !!a.incluidaPorVoce}
+          incluir={nada}
+          avisar={nada}
+        />
+      )),
     ],
   },
   InformacoesDaRevisao: { grupo: 'card', sem: SERVIDOR('a Produção do roteiro em revisão') },

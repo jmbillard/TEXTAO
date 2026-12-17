@@ -693,6 +693,9 @@ async function oJogoDeFotos(navegador, url, db, api, itensDe) {
         festaId,
       );
       await esperarAReleitura();
+      // #605: o editor incluiu o selo pelo PROMeiro (edita o texto dele); o sorteio veio do Trello (só vê)
+      const agoraIso = new Date().toISOString();
+      db.prepare("INSERT INTO eventos (id, producao_id, tipo, depois, quem_id, quem_nome, quando, origem, anotado_em) VALUES ('ev-e2e-605', ?, 'arte-incluida', 'ALTERAÇÃO: Trocar o selo para A12', ?, 'Edu Lopes', ?, 'PROMeiro', ?) ON CONFLICT (id) DO NOTHING").run(festaId, EDU, agoraIso, agoraIso);
       await enviarAnexo('roteiro-festa-na-praca-versao-final.pdf', 'application/pdf', PDF_DE_MENTIRA);
       await enviarAnexo('logo-novo-2026.pdf', 'application/pdf', PDF_DE_MENTIRA);
     },
@@ -745,6 +748,32 @@ async function oJogoDeFotos(navegador, url, db, api, itensDe) {
             await campo.press('End');
             await campo.pressSequentially(' e do dia 14');
             assert.equal(await campo.inputValue(), 'sorteio dia 13 e do dia 14', `${nome}: o campo não vira maiúsculas`);
+            // #605: a borda do campo inteira: nada entre ele e o item recorta (sem depender do overflow-clip-margin, que o
+            // WebKit do iPhone não tem)
+            const recortam = await campo.evaluate((c) => {
+              const r = c.getBoundingClientRect();
+              const fora = [];
+              for (let e = c.parentElement; e && !e.matches('ol'); e = e.parentElement) {
+                const s = getComputedStyle(e);
+                if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+                const a = e.getBoundingClientRect();
+                if (r.left < a.left || r.right > a.right || r.top < a.top || r.bottom > a.bottom) fora.push(`${e.tagName.toLowerCase()}.${e.className}`);
+              }
+              return fora;
+            });
+            assert.deepEqual(recortam, [], `${nome}: a borda do campo inteira`);
+            if (PASTA) await capturarOCardEm(p, join(PASTA, `${nome}-editando.png`));
+            await campo.press('Escape');
+          }
+          // #605: o editor edita o texto da alteração que ele incluiu (o selo); a do Trello (o sorteio), só vê
+          if (funcao === 'editor' && estado === 'completo') {
+            const mudar = (texto) => painel.locator('.cu-alteracoes li.alteracao', { hasText: texto }).getByRole('button', { name: /^Mudar o texto da alteração/ });
+            assert.equal(await mudar('sorteio dia 13').count(), 0, `${nome}: sem o lápis na alteração dos outros`);
+            await tocar(mudar('Trocar o selo').first());
+            const campo = painel.locator('.cu-alteracoes').getByRole('textbox', { name: /^Texto da alteração/ });
+            assert.equal(await campo.inputValue(), 'Trocar o selo para A12', `${nome}: o campo com o texto como foi escrito`);
+            await campo.press('End');
+            await campo.pressSequentially(' da grade');
             if (PASTA) await capturarOCardEm(p, join(PASTA, `${nome}-editando.png`));
             await campo.press('Escape');
           }
