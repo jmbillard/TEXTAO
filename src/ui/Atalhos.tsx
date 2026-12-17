@@ -96,7 +96,7 @@ const LINHAS: Record<Tela, { titulo: string; linhas: Linha[] }> = {
     ],
   },
   cadastros: {
-    titulo: 'Duplicadas e Padeiros',
+    titulo: 'Duplicadas',
     linhas: [['Esc', 'Fecha menus e balões']],
   },
   comparar: { titulo: 'Comparar', linhas: [['Esc', 'Fecha menus e balões']] },

@@ -569,17 +569,17 @@ async function administradora(navegador, url) {
   assert.ok(await p.locator('.barra-topo nav.caminhos-do-topo .topo-pauta').isVisible(), 'a Pauta nos caminhos, na Designer');
   await capturar(p, '17-caminhos-do-topo-claro');
 
-  // o menu do perfil: as áreas, administrador e, fora das áreas, as Duplicadas e os Padeiros (#220) e a Configuração
+  // o menu do perfil: as áreas, administrador e, fora das áreas, as Duplicadas (#220) e a Configuração
   await p.locator('.perfil-botao').click();
   assert.deepEqual(await p.locator('.perfil-areas span').allInnerTexts(), ['Designer', 'Redator', 'Editor', 'Administrador']);
   const fora = p.locator('.perfil-painel .perfil-fora');
   assert.equal((await fora.locator('.rotulo').innerText()).trim().toLowerCase(), 'fora das áreas');
   const links = (await fora.locator('.perfil-link').allInnerTexts()).map((t) => t.split('\n')[0].trim().split(/\s{2,}/)[0]);
-  assert.ok(links[0].startsWith('Duplicadas e Padeiros') && links[1].startsWith('Configuração'), `fora das áreas: ${links.join(' | ')}`);
+  assert.ok(links[0].startsWith('Duplicadas') && links[1].startsWith('Configuração'), `fora das áreas: ${links.join(' | ')}`);
   // nenhum dos dois na navegação
   assert.equal(await p.locator('.barra-topo > a', { hasText: /Duplicadas|Configuração/ }).count(), 0);
   await capturar(p, '18-menu-do-perfil-claro');
-  await fora.locator('.perfil-link', { hasText: 'Duplicadas e Padeiros' }).click();
+  await fora.locator('.perfil-link', { hasText: 'Duplicadas' }).click();
   await p.locator('.pagina.cadastros').waitFor();
   assert.match(hashDe(p), /^#\/cadastros\/duplicadas/);
   await p.goto(`${url}#/redator`);
@@ -589,7 +589,7 @@ async function administradora(navegador, url) {
   assert.deepEqual(erros, [], 'administradora: erros na página');
   assert.deepEqual(aoTrello, [], 'nada é lido do Trello');
   await ctx.close();
-  console.log('ok: as Duplicadas e Padeiros e a Configuração no menu do perfil, fora das áreas; os caminhos do topo levam à Pauta');
+  console.log('ok: as Duplicadas e a Configuração no menu do perfil, fora das áreas; os caminhos do topo levam à Pauta');
 }
 
 async function soOsSeus(navegador, url) {

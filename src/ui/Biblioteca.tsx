@@ -102,7 +102,7 @@ interface Props {
   chegou: number;
   /** Arquivo sendo lido agora, quando a leitura demora (OCR). */
   lendo: { nome: string; detalhe: string } | null;
-  /** Sem nada, abre as Duplicadas e os Padeiros; com a claquete (ou o nome e a key), a atração nova na Configuração › Atrações (#220). */
+  /** Sem nada, abre as Duplicadas; com a claquete (ou o nome e a key), a atração nova na Configuração › Atrações (#220). */
   cadastros: (inicio?: { aba?: TipoCadastro; claquete?: string } & Partial<AtracaoNova>) => void;
   /** Abre a aba Filmes (as prévias de filmes). */
   filmes?: () => void;
@@ -378,7 +378,7 @@ export function Perfil({ identidade, definirPerfil, cadastros, filmes, configura
               <span className="rotulo">Fora das áreas</span>
               {cadastros && (
                 <button type="button" className="perfil-link" onClick={cadastros}>
-                  <Icone nome="duplicar" tam={16} /> Duplicadas e Padeiros <small>a manutenção dos cadastros</small>
+                  <Icone nome="duplicar" tam={16} /> Duplicadas <small>a manutenção dos cadastros</small>
                 </button>
               )}
               {configuracao && (

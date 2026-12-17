@@ -22,6 +22,8 @@ import { PaginaDasPessoas } from './PessoasDaConfiguracao';
 import { PaginaDoAndamento } from './Andamento';
 import { PaginaDaCorrecaoDeGrafia } from './CorrecaoDeGrafia';
 import { PaginaDoHistorico } from './HistoricoDaConfiguracao';
+import { PaginaDosPadeiros, resumoDosPadeiros } from './PadeirosDaConfiguracao';
+import { usePadeiros } from './Padeiros';
 import { PaginaDoPortainer } from './PortainerDaConfiguracao';
 import { PaginaDasAtracoes, resumoDasAtracoes, useAtracoes } from './AtracoesDaConfiguracao';
 import type { AtracaoNova } from './pecasDosCadastros';
@@ -60,7 +62,7 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
   const celular = useTelaDeCelular();
   const admin = souAdministrador();
   // #396: os filmes abrem o Teams (o endereço do cartão dos filmes)
-  const permissoes = useMemo(() => (['configuracao', 'cadastrar', 'pauta', 'ilhas', 'escala-edicao', 'escala-arte', 'filmes'] as const).filter((p) => pode(p)), []);
+  const permissoes = useMemo(() => (['configuracao', 'cadastrar', 'cadastros', 'pauta', 'ilhas', 'escala-edicao', 'escala-arte', 'filmes'] as const).filter((p) => pode(p)), []);
   // #436: as páginas desta instância (sem o Trello, a das praças é só "Praças"; sem os Filmes, a deles sai)
   const instancia = instanciaDasPaginas();
   const paginas = paginasQueVe(permissoes, instancia);
@@ -75,6 +77,8 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
   const estado = useEstadoDaConfiguracao({ avisar, admin, permissoes, celular });
   const ilhas = useIlhas(paginas.some((p) => p.id === 'edicao'), avisar);
   const atracoes = useAtracoes(paginas.some((p) => p.id === 'atracoes'));
+  // os Padeiros (#603): lidos por quem vê a página, para a bolinha da coluna
+  const padeiros = usePadeiros(paginas.some((p) => p.id === 'padeiros'));
   // os endereços do Teams (#388): lidos à parte, por quem vê a página
   const teams = useWebhooksDoTeams(paginas.some((p) => p.id === 'teams'));
   // o endereço do cartão da pauta salvo agora na página Teams vale na Edição na hora (a linha de estado e a coluna),
@@ -101,6 +105,7 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
     ...base,
     atracoes: resumoDasAtracoes(atracoes),
     teams: resumoDoTeams(teams),
+    padeiros: resumoDosPadeiros(padeiros),
     edicao: nNomes ? { ...base.edicao, n: base.edicao.n + nNomes, cor: base.edicao.cor === 'falta' ? 'falta' : 'tem', destaque: [base.edicao.destaque, plural(nNomes, 'nome que a pauta não reconhece', 'nomes que a pauta não reconhece')].filter(Boolean).join(' · ') } : base.edicao,
   } satisfies Record<IdDaPagina, ResumoDaPagina>;
 
@@ -136,6 +141,8 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
             <PaginaDaCorrecaoDeGrafia celular={celular} />
           ) : aberta === 'teams' ? (
             <PaginaDoTeams t={teams} resumo={resumos.teams} celular={celular} avisar={avisar} />
+          ) : aberta === 'padeiros' ? (
+            <PaginaDosPadeiros p={padeiros} resumo={resumos.padeiros} />
           ) : aberta === 'atracoes' ? (
             <PaginaDasAtracoes a={atracoes} resumo={resumos.atracoes} celular={celular} avisar={avisar} inicio={atracaoNova} />
           ) : e.falha ? (
@@ -187,7 +194,7 @@ function comOEnderecoDaPauta(e: EstadoDaConfiguracao, cartoes: WebhookDoTeams[] 
 }
 
 /** A linha de resumo de cada página e a bolinha da coluna: o que precisa de atenção primeiro, e o resto. */
-function resumosDasPaginas(e: EstadoDaConfiguracao, ilhas: Parameters<typeof ilhasRepetidas>[0] | null): Record<Exclude<IdDaPagina, 'atracoes' | 'teams'>, ResumoDaPagina> {
+function resumosDasPaginas(e: EstadoDaConfiguracao, ilhas: Parameters<typeof ilhasRepetidas>[0] | null): Record<Exclude<IdDaPagina, 'atracoes' | 'teams' | 'padeiros'>, ResumoDaPagina> {
   const lendo: ResumoDaPagina = { n: 0, cor: 'ok', destaque: '', partes: ['lendo…'] };
   const { trello: comTrello, teams: comTeams } = instanciaDasPaginas();
   // Pessoas e papéis: quem espera o OK e as novidades da produção da arte

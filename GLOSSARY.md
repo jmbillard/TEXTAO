@@ -2378,7 +2378,7 @@ as abas "da equipe", "sendo escritos" e "enviados" vem dos estados do ciclo (que
 a bolinha e o resto (**Pauta da edição**; o **Montar a pauta** não é caminho do topo, #286: entra pelo "Montar a
 pauta →" na cabeça da Pauta, só para quem monta a pauta) (a bolinha de
 depois de Filmes fica laranja quando há filme esperando revisão na aba Filmes ou prévia por preparar); no Redator e no Editor, a Pauta da
-edição. A Configuração (e as Duplicadas e os Padeiros) ficam no menu do perfil, **fora das áreas**.
+edição. A Configuração (que inclui os Padeiros) e as Duplicadas ficam no menu do perfil, **fora das áreas**.
 _Evitar_: perfil, papel, permissão, De todo mundo (o grupo que virou os caminhos do topo)
 
 **Ciclo do roteiro**:

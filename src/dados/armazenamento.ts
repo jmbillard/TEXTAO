@@ -437,7 +437,7 @@ export const permissoesDeQuemUsa = (): readonly Permissao[] => (armazenamento.ti
 export const souAdministrador = () => armazenamento.tipo === 'servidor' && permissoesQueValem().includes('configuracao');
 /** As páginas da Configuração que quem está usando vê (#218): nenhuma, e a Configuração não aparece no menu. */
 /** O que esta instância tem, para as páginas da Configuração (#436): o Trello, a tela dos Filmes e (#437) o Teams. */
-export const instanciaDasPaginas = () => ({ trello: temConector('trello'), filmes: haTelaDeFilmes(), teams: temConector('teams') });
+export const instanciaDasPaginas = () => ({ trello: temConector('trello'), filmes: haTelaDeFilmes(), teams: temConector('teams'), padeiros: !ehDemonstracao() });
 export const minhasPaginasDaConfiguracao = () => (armazenamento.tipo === 'servidor' ? paginasQueVe(permissoesQueValem(), instanciaDasPaginas()) : []);
 /** Quem está usando monta a pauta (#123; o Produtor, #203): vê e usa o "Montar a pauta". */
 export const souCoordenacao = () => armazenamento.tipo === 'servidor' && permissoesQueValem().includes('pauta');
@@ -1576,7 +1576,7 @@ export interface Conexao {
 }
 
 /** Procura o servidor. `perfil` é o perfil local, usado só quando o servidor aceita esse modo (demonstração). */
-import { registrarDemonstracao, type EstadoDaDemo } from './demonstracao';
+import { ehDemonstracao, registrarDemonstracao, type EstadoDaDemo } from './demonstracao';
 import { conectoresLidos, haTelaDeFilmes as telaDeFilmesNaInstancia, TODOS_OS_CONECTORES, type Conectores } from '../modelo/conectores';
 
 export async function conectar(perfil: Pessoa | null): Promise<Conexao> {

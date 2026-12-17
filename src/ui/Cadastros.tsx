@@ -1,50 +1,26 @@
-import { useLayoutEffect, useRef } from 'react';
 import { pode as poder, temConector } from '../dados/armazenamento';
-import type { AbaDaManutencao } from './manutencaoDosCadastros';
-import { SUAVE } from './cena';
 import { Icone } from './icones';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { AbaDaLista, Marca } from './pecas';
-import { semMovimento } from './util';
 import { useTelaDeCelular } from './faixa';
 import { ListaDeDuplicadas, PainelDasDuplicadas, useDuplicadas } from './Duplicadas';
-import { ListaDePadeiros, PainelDosPadeiros, usePadeiros } from './Padeiros';
 
 /* O que sobrou da tela Cadastros (#220): as atrações viraram a página Atrações da Configuração, as ilhas ficam na Pauta e
    escala, e as keys e os apelidos das pessoas (redatores, editores, o e-mail e os nomes novos da pauta) só no Teable.
-   Aqui ficam as Duplicadas (quem tem a manutenção) e os Padeiros (quem cuida dos cadastros), até ganharem lugar. As
-   peças das atrações moram em pecasDosCadastros.tsx. */
+   Aqui ficam as Duplicadas (quem tem a manutenção), até o #604. Os Padeiros saíram para a página da Configuração (#603).
+   As peças das atrações moram em pecasDosCadastros.tsx. */
 
 interface Props {
-  aba: AbaDaManutencao;
-  mudarAba: (aba: AbaDaManutencao) => void;
   avisar: (t: string) => void;
   /** a barra do topo do app (#209): o logo, os caminhos, a lupa e o perfil */
   topo?: React.ReactNode;
 }
 
-export function Cadastros({ aba: pedida, mudarAba, topo }: Props) {
+export function Cadastros({ topo }: Props) {
   const [busca, setBusca] = useBuscaDaTela();
   const celular = useTelaDeCelular();
   const manutencao = poder('manutencao');
-  const cuida = poder('cadastros');
-  // a aba pedida, se a pessoa a vê; senão, a outra
-  const aba: AbaDaManutencao = pedida === 'duplicadas' ? (manutencao ? 'duplicadas' : 'padeiros') : cuida ? 'padeiros' : 'duplicadas';
-  const duplicadas = useDuplicadas(manutencao, aba === 'duplicadas', busca);
-  const padeiros = usePadeiros(cuida);
-  const listaEl = useRef<HTMLElement>(null);
-  // a troca de aba (#171): a lista nova sobe de leve, como as outras listas que chegam
-  const antes = useRef(aba);
-  useLayoutEffect(() => {
-    if (antes.current === aba) return;
-    antes.current = aba;
-    const el = listaEl.current;
-    if (!el || typeof el.animate !== 'function') return;
-    const partes = [...el.children].filter((c) => !c.classList.contains('lista-topo')) as HTMLElement[];
-    const vao = partes.map((c) => c.animate(semMovimento() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: SUAVE }));
-    return () => vao.forEach((x) => x.cancel());
-  }, [aba]);
-  const trocar = (a: AbaDaManutencao) => (setBusca(''), mudarAba(a));
+  const duplicadas = useDuplicadas(manutencao, true, busca);
 
   return (
     <div className="pagina cadastros">
@@ -56,26 +32,20 @@ export function Cadastros({ aba: pedida, mudarAba, topo }: Props) {
         </header>
       )}
       <main className="cad">
-        <h1>Duplicadas e Padeiros</h1>
+        <h1>Duplicadas</h1>
         <p className="sub">As atrações estão na Configuração › Atrações{temConector('teable') ? '; as keys e os apelidos das pessoas ficam no Teable' : ''}.</p>
-        {!manutencao && !cuida && <p className="cad-falha">As Duplicadas são de quem tem a manutenção, e os Padeiros de quem cuida dos cadastros.</p>}
+        {!manutencao && <p className="cad-falha">As Duplicadas são de quem tem a manutenção.</p>}
         <div className="cad-grade">
-          <section ref={listaEl} className="lista-cad" aria-label={aba === 'duplicadas' ? 'Duplicadas' : 'Padeiros'}>
+          <section className="lista-cad" aria-label="Duplicadas">
             <div className="lista-topo">
-              <div className="abas-cad" role="tablist" aria-label="Duplicadas e Padeiros">
-                {manutencao && <AbaDaLista nome="Duplicadas" icone={<Icone nome="duplicar" tam={18} />} aba={{ ativa: aba === 'duplicadas', total: duplicadas.lista?.pendentes ?? 0, abrir: () => trocar('duplicadas') }} classe="aba-dup" />}
-                {cuida && <AbaDaLista nome="Padeiros" icone={<Icone nome="chave" tam={18} />} aba={{ ativa: aba === 'padeiros', total: padeiros.pendentes, abrir: () => trocar('padeiros') }} classe="aba-pad" />}
+              <div className="abas-cad" role="tablist" aria-label="Duplicadas">
+                {manutencao && <AbaDaLista nome="Duplicadas" icone={<Icone nome="duplicar" tam={18} />} aba={{ ativa: true, total: duplicadas.lista?.pendentes ?? 0, abrir: () => {} }} classe="aba-dup" />}
               </div>
-              <BuscaDaTela valor={busca} mudar={setBusca} ativa rotulo="Buscar nas Duplicadas e nos Padeiros" dica={aba === 'padeiros' ? 'Buscar usuário, sigla ou designer' : 'Buscar claquete'} />
+              <BuscaDaTela valor={busca} mudar={setBusca} ativa rotulo="Buscar nas Duplicadas" dica="Buscar claquete" />
             </div>
-            {aba === 'duplicadas' && manutencao && <ListaDeDuplicadas {...duplicadas} busca={busca} celular={celular} />}
-            {aba === 'padeiros' && cuida && <ListaDePadeiros {...padeiros} busca={busca} />}
+            {manutencao && <ListaDeDuplicadas {...duplicadas} busca={busca} celular={celular} />}
           </section>
-          {aba === 'padeiros' && cuida ? (
-            <PainelDosPadeiros lista={padeiros.lista} />
-          ) : (
-            manutencao && <PainelDasDuplicadas registro={duplicadas.registro} recente={duplicadas.recente} reabrir={duplicadas.reabrir} celular={celular} soOlhar={duplicadas.lista?.ligado ? duplicadas.lista.soOlhar : null} mudarModo={duplicadas.mudarModo} depoisDeRecriar={duplicadas.depoisDeApagar} />
-          )}
+          {manutencao && <PainelDasDuplicadas registro={duplicadas.registro} recente={duplicadas.recente} reabrir={duplicadas.reabrir} celular={celular} soOlhar={duplicadas.lista?.ligado ? duplicadas.lista.soOlhar : null} mudarModo={duplicadas.mudarModo} depoisDeRecriar={duplicadas.depoisDeApagar} />}
         </div>
       </main>
     </div>

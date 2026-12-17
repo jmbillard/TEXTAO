@@ -32,3 +32,8 @@
   .aviso-pad { text-align: left; }
   .escolha-pad { flex: 1 1 100%; }
 }
+
+/* na página da Configuração (#603): o painel da chave desce com a página, sem grudar, e vem depois da lista */
+.cfg-padeiros > .form-cad { position: static; order: 0; }
+.cfg-padeiros .lista-cad { overflow: hidden; min-width: 0; }
+.cfg-padeiros .lista-cad .item-cad:first-child { border-top: 0; }
