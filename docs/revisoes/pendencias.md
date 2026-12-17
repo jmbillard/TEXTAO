@@ -25,6 +25,9 @@ achado.
   Produção, um caso de Duplicadas, um aviso de Manutenção e um passo resolvido são, cada um, um cartão com o visual da
   seção da Configuração (`--papel`, borda `--regua`, raio de 18 px), com espaço sobre a `--mesa` entre eles. O bloco
   das Produções marcadas é outra superfície, separada da lista. O item que sai fecha a vaga, e os vizinhos deslizam.
+- [x] Marcar várias Produções junta todas num cartão só, o bloco das marcadas. Dentro dele, um fio separa uma Produção
+  da outra, e esse é o único lugar em que o fio entre itens continua. Ao marcar a segunda, os cartões saem da lista e
+  entram no bloco com a animação da vaga. Ao desmarcar, cada uma volta a ser um cartão separado na lista.
 - [x] Dentro de um item há uma camada só, sem fundo dentro de fundo. As faltas de uma Atração (keys, projeto, output)
   ficam juntas no cartão dela. Dentro do item ainda há fio em três lugares: entre os cards de um caso de Duplicadas,
   entre as linhas de um passo resolvido com vários registros e acima do botão "Tirar a linha repetida".
