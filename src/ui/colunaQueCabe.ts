@@ -1,7 +1,9 @@
 /* A coluna lateral do Montar a pauta cabe na janela (#332): a altura máxima vai de onde ela começa até o pé (a regra
    em `modelo/colunaQueCabe.ts`), refeita ao rolar, ao mudar a janela e quando o que está nela muda; a reserva vai no
    corpo, para a página ter sempre a mesma altura. No tablet e no celular a coluna não rola por dentro e o CSS ignora
-   as duas medidas. */
+   as duas medidas. A largura da barra (`--coluna-barra`) vai na coluna: a da revisão e a da escrita guardam uma faixa
+   para ela à direita dos cartões, e a barra que ocupa lugar (a fina do Windows e do Linux) entra nessa faixa em vez de
+   estreitar os cartões; a de sobrepor (a do Mac) mede 0. */
 import { useLayoutEffect, type RefObject } from 'react';
 import { alturaDaColuna } from '../modelo/colunaQueCabe';
 
@@ -17,6 +19,8 @@ export function useColunaQueCabe(coluna: RefObject<HTMLElement | null>, corpo: R
       quadro = 0;
       const { maxima, reserva } = alturaDaColuna({ topo: el.getBoundingClientRect().top, janela: innerHeight, conteudo: el.scrollHeight, alto, pe });
       el.style.setProperty('--coluna-maxima', `${maxima}px`);
+      // lida depois da altura nova: é ela que decide se a coluna rola
+      el.style.setProperty('--coluna-barra', `${el.offsetWidth - el.clientWidth}px`);
       fora.style.setProperty('--coluna-reserva', `${reserva}px`);
     };
     const pedir = () => {
