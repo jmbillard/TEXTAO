@@ -4,7 +4,7 @@ import { herdarTipos, manterAsDuas, substituirVersao } from '../src/modelo/verso
 import { corrigirLiberacao, letraEVersaoDoRoteiro, marcaDaLetraEVersao, proximaLetraEVersao, versaoDoRoteiro } from '../src/modelo/letraEVersao';
 import { dataDaClaquete } from '../src/modelo/vocabularios';
 import { reconhecerPraca as pracaDaClaquete } from '../src/modelo/pracas';
-import { exportar, pendencias, pendenciasDaRevisao, pendenciasDetalhadas } from '../src/modelo/exportar';
+import { exportar, pendencias, pendenciasDetalhadas } from '../src/modelo/exportar';
 import { metaVazia, type Meta, type NoJSON, type Roteiro } from '../src/modelo/tipos';
 import type { Andamento, Resumo } from '../src/dados/armazenamento';
 
@@ -23,7 +23,7 @@ describe('fila por dia de exibição', () => {
   const agora = new Date(2026, 10, 19, 15, 0); // qui, 19/11
   it('próximos dias em ordem, revisar primeiro, sem data no fim, exibidos à parte', () => {
     const { proximos, exibidos } = agruparPorDia(
-      [resumo('a', '2026-11-21'), resumo('b', '2026-11-19'), resumo('c', '2026-11-19', ['Sem editor']), resumo('d', ''), resumo('e', '2026-11-18'), resumo('f', '2026-11-20')],
+      [resumo('a', '2026-11-21'), resumo('b', '2026-11-19'), resumo('c', '2026-11-19', ['Sem data']), resumo('d', ''), resumo('e', '2026-11-18'), resumo('f', '2026-11-20')],
       agora,
     );
     expect(proximos.map((g) => [g.titulo, g.itens.map((r) => r.id)])).toEqual([
@@ -216,13 +216,14 @@ describe('pendências conferidas', () => {
   it('"está certo" tira a pendência; o que falta preencher não dá para dispensar', () => {
     expect(pendencias(comArtes(12))).toEqual(['Muitas artes: 12']);
     expect(pendencias(comArtes(12, { conferidos: ['muitas-artes'] }))).toEqual([]);
-    expect(pendenciasDetalhadas(comArtes(2, { editor: '', conferidos: ['sem-editor'] })).map((p) => p.id)).toEqual(['sem-editor']);
+    expect(pendenciasDetalhadas(comArtes(2, { dataExibicao: '', conferidos: ['sem-data'] })).map((p) => p.id)).toEqual(['sem-data']);
   });
 });
 
 describe('o que segura o envio para o Trello', () => {
   it('sem editor não segura (o n8n preenche depois); o resto segura', async () => {
-    const { travamTrello, TEXTO_SEM_EDITOR } = await import('../src/modelo/exportar');
+    const { travamTrello } = await import('../src/modelo/exportar');
+    const TEXTO_SEM_EDITOR = 'Sem editor';
     expect(travamTrello([TEXTO_SEM_EDITOR])).toEqual([]);
     expect(travamTrello([TEXTO_SEM_EDITOR, 'Muitas artes: 13'])).toEqual(['Muitas artes: 13']);
     expect(travamTrello(undefined)).toEqual([]);
@@ -383,7 +384,7 @@ describe('o que a fila conta', () => {
   it('deixa de fora o que já foi ao ar e o que já está no Trello', () => {
     const agora = new Date(2026, 10, 19, 15);
     const lista = [
-      resumo('amanha', '2026-11-20', ['sem-editor']),
+      resumo('amanha', '2026-11-20', ['sem-data']),
       resumo('hoje', '2026-11-19'),
       resumo('ontem', '2026-11-18', ['data']),
       { ...resumo('mandado', '2026-11-21'), trello: { estado: 'enviado', url: 'https://trello.com/c/x', em: '2026-11-19T12:00:00Z' } },
@@ -402,8 +403,8 @@ describe('o que a fila conta', () => {
     expect(pendentes(lista, agora).map((r) => r.id)).toEqual(['na-entrada', 'produzindo', 'sem-producao']);
     // o entregue sai da conta e da tecla R, mas continua na fila (os dias mostram o que não está no Trello)
     expect(agruparPorDia(lista, agora).proximos.flatMap((g) => g.itens.map((r) => r.id))).toContain('entregue');
-    expect(proximoParaRevisar(lista.map((r) => ({ ...r, meta: { ...r.meta, revisar: ['Sem editor'] } })), {}, {}, agora)?.id).toBe('na-entrada');
-    expect(proximoParaRevisar([{ ...lista[2], meta: { ...lista[2].meta, revisar: ['Sem editor'] } }], {}, {}, agora)).toBeUndefined();
+    expect(proximoParaRevisar(lista.map((r) => ({ ...r, meta: { ...r.meta, revisar: ['Sem data'] } })), {}, {}, agora)?.id).toBe('na-entrada');
+    expect(proximoParaRevisar([{ ...lista[2], meta: { ...lista[2].meta, revisar: ['Sem data'] } }], {}, {}, agora)).toBeUndefined();
   });
 });
 
@@ -421,14 +422,14 @@ describe('claquete repetida fica marcada', () => {
 describe('sem redator', () => {
   const rot = (meta: Partial<Meta>) =>
     exportar({ id: 'x', meta: { ...metaVazia(), redator: 'Fulana Prado', editor: 'Jorge', dataExibicao: '2026-11-20', ...meta }, doc: { type: 'doc', content: [] }, revisao: 1, criadoEm: '', atualizadoEm: '' } as never);
-  it('vira pendência ao lado de "Sem editor", e não dá para dispensar', () => {
-    expect(pendenciasDetalhadas(rot({ redator: '', editor: '' })).map((p) => p.id).filter((id) => id.startsWith('sem-'))).toEqual(['sem-arte', 'sem-redator', 'sem-editor']);
+  it('vira pendência, e não dá para dispensar', () => {
+    expect(pendenciasDetalhadas(rot({ redator: '' })).map((p) => p.id).filter((id) => id.startsWith('sem-'))).toEqual(['sem-arte', 'sem-redator']);
     expect(pendenciasDetalhadas(rot({ redator: '', conferidos: ['sem-redator'] })).find((p) => p.id === 'sem-redator')).toMatchObject({ texto: 'Sem redator', dispensavel: false });
   });
-  it('o "Para revisar" da revisão não pede o editor (é da Pauta, não de quem revisa); a fila continua sabendo', () => {
-    const r = rot({ redator: '', editor: '' });
-    expect(pendenciasDaRevisao(r).map((p) => p.id)).toEqual(['sem-arte', 'sem-redator']);
-    expect(pendencias(r)).toContain('Sem editor');
+  it('roteiro sem editor não pede revisão: o editor é da Pauta, não de quem escreve ou revisa', () => {
+    const r = rot({ redator: 'Fulana Prado', editor: '' });
+    expect(pendenciasDetalhadas(r).map((p) => p.id)).not.toContain('sem-editor');
+    expect(pendencias(r).join('|')).not.toMatch(/editor/i);
   });
   it('com o redator preenchido (o palpite aceito), a pendência cai', () => {
     expect(pendencias(rot({ redator: 'Fulana Prado' }))).not.toContain('Sem redator');
@@ -436,12 +437,12 @@ describe('sem redator', () => {
   it('não segura o envio ao Trello', async () => {
     const { travamTrello, TEXTO_SEM_REDATOR } = await import('../src/modelo/exportar');
     expect(TEXTO_SEM_REDATOR).toBe('Sem redator');
-    expect(travamTrello(['Sem redator', 'Sem editor'])).toEqual([]);
+    expect(travamTrello(['Sem redator'])).toEqual([]);
   });
 });
 
 describe('nada impede o envio', () => {
-  it('sem editor e sem data não seguram (o n8n completa; VT de evento não tem data)', async () => {
+  it('sem data não segura (o n8n completa; VT de evento não tem data)', async () => {
     const { travamTrello } = await import('../src/modelo/exportar');
     expect(travamTrello(['Sem editor', 'Sem data', 'Sem data de exibição', 'Sem editor: a claquete não está na pauta'])).toEqual([]);
     expect(travamTrello(['Sem data', 'Muitas artes: 13'])).toEqual(['Muitas artes: 13']);
@@ -949,7 +950,7 @@ describe('o próximo para revisar (proximoParaRevisar)', () => {
   const EU = 'bia@exemplo.com';
   const comRevisor = (r: Resumo, email: string): Resumo => ({ ...r, revisadoPor: { nome: 'Caio Prado', email } });
   // a fila de hoje: 1, 2 e 3 pedem revisão, na ordem
-  const fila = [resumo('r1', '2026-11-19', ['Sem editor'], '2026-11-19T12:00:00Z'), resumo('r2', '2026-11-19', ['Sem editor'], '2026-11-19T11:00:00Z'), resumo('r3', '2026-11-20', ['Sem editor'])];
+  const fila = [resumo('r1', '2026-11-19', ['Sem data'], '2026-11-19T12:00:00Z'), resumo('r2', '2026-11-19', ['Sem data'], '2026-11-19T11:00:00Z'), resumo('r3', '2026-11-20', ['Sem data'])];
   const proximo = (lista: Resumo[], presenca: Record<string, { nome: string; email: string }[]> = {}, atual = 'r1') =>
     proximoParaRevisar(lista, { email: EU, roteiro: atual }, presenca, agora)?.id;
 
@@ -975,8 +976,8 @@ describe('o próximo para revisar (proximoParaRevisar)', () => {
     const lista = [
       fila[0],
       resumo('pronto', '2026-11-19'),
-      { ...resumo('enviado', '2026-11-19', ['Sem editor']), trello: { estado: 'enviado' as const, em: '2026-11-19T10:00:00Z' } },
-      resumo('ontem', '2026-11-18', ['Sem editor']),
+      { ...resumo('enviado', '2026-11-19', ['Sem data']), trello: { estado: 'enviado' as const, em: '2026-11-19T10:00:00Z' } },
+      resumo('ontem', '2026-11-18', ['Sem data']),
       fila[2],
     ];
     expect(proximo(lista)).toBe('r3');
@@ -1055,20 +1056,19 @@ describe('as artes mostradas no card da agenda', () => {
 });
 
 describe('o editor da Fila (#564): lido de onde a revisão e o card leem', () => {
-  it('o do roteiro vale; sem ele, o da Pauta; o "Sem editor" guardado some quando há editor', async () => {
+  it('o do roteiro vale; sem ele, o da Pauta; o "Sem editor" guardado nunca pede revisão', async () => {
     const { chaveDaClaquete, editorDoRoteiro, registrarVocabulario } = await import('../src/modelo/vocabularios');
-    const { pendenciasComOEditor, TEXTO_SEM_EDITOR } = await import('../src/modelo/exportar');
+    const { pendenciasGuardadas } = await import('../src/modelo/exportar');
     registrarVocabulario({ programas: [], redatores: [], pauta: [{ chave: chaveDaClaquete('Arena Total 20/12'), editor: 'Carla Noite', claquete: 'Arena Total 20/12' }] } as never);
     expect(editorDoRoteiro({ editor: 'Beto Tarde', claquete: 'Arena Total 20/12' })).toBe('Beto Tarde');
     expect(editorDoRoteiro({ editor: [{ id: 'x', title: 'Beto Tarde' }], claquete: '' })).toBe('Beto Tarde');
     expect(editorDoRoteiro({ editor: '', claquete: 'Arena Total 20/12' })).toBe('Carla Noite');
     expect(editorDoRoteiro({ editor: '', claquete: 'Outra 1/1' })).toBe('');
-    expect(pendenciasComOEditor([TEXTO_SEM_EDITOR, 'Sem data'], 'Carla Noite')).toEqual(['Sem data']);
-    expect(pendenciasComOEditor([TEXTO_SEM_EDITOR, 'Sem editor: a claquete não está na pauta'], 'Carla Noite')).toEqual([]);
-    expect(pendenciasComOEditor([TEXTO_SEM_EDITOR], '')).toEqual([TEXTO_SEM_EDITOR]);
-    const r = { ...resumo('a', '2026-11-20', [TEXTO_SEM_EDITOR]), meta: { ...metaVazia(), claquete: 'Arena Total 20/12', revisar: [TEXTO_SEM_EDITOR] } };
+    expect(pendenciasGuardadas(['Sem editor', 'Sem data'])).toEqual(['Sem data']);
+    expect(pendenciasGuardadas(['Sem editor: a claquete não está na pauta'])).toEqual([]);
+    const r = { ...resumo('a', '2026-11-20', ['Sem editor']), meta: { ...metaVazia(), claquete: 'Arena Total 20/12', revisar: ['Sem editor'] } };
     expect(pedeRevisao(r)).toBe(false);
     registrarVocabulario(null);
-    expect(pedeRevisao(r)).toBe(true);
+    expect(pedeRevisao(r)).toBe(false);
   });
 });

@@ -600,22 +600,19 @@ const arteLonga = (texto: string) => {
 };
 
 /** Pendências que fazem o roteiro esperar a revisão antes de ir sozinho ao Trello. Nada impede o envio de fato:
-    sem redator, sem editor e sem data não seguram (o n8n completa depois; VT de evento ou reunião interna não tem data). */
-export const TEXTO_SEM_EDITOR = 'Sem editor';
+    sem redator e sem data não seguram (o n8n completa depois; VT de evento ou reunião interna não tem data). */
 /** Sem redator também não segura: o PROMeiro sugere um nome e quem revisa aceita com um toque. */
 export const TEXTO_SEM_REDATOR = 'Sem redator';
-// o texto de antes, que roteiros já guardados ainda têm
-const SEM_EDITOR_ANTIGO = 'Sem editor: a claquete não está na pauta';
+// o "Sem editor" já não é pendência (o editor é da Pauta), mas roteiros já guardados ainda o têm em `revisar`
+const SEM_EDITOR_GUARDADO = new Set(['Sem editor', 'Sem editor: a claquete não está na pauta']);
 /** #342: a data do nome do arquivo que não caiu perto de hoje: quem revisa confirma. */
 export const TEXTO_CONFIRMAR_DATA = 'Confirme a data';
-const NAO_SEGURAM = new Set([TEXTO_SEM_REDATOR, 'Sem editor', SEM_EDITOR_ANTIGO, 'Sem data', 'Sem data de exibição', TEXTO_CONFIRMAR_DATA]);
-export const travamTrello = (revisar: string[] | undefined) => (revisar ?? []).filter((t) => !NAO_SEGURAM.has(t));
+const NAO_SEGURAM = new Set([TEXTO_SEM_REDATOR, 'Sem data', 'Sem data de exibição', TEXTO_CONFIRMAR_DATA]);
+/** As pendências guardadas em `revisar`, lidas sem o "Sem editor" que roteiros antigos ainda trazem. */
+export const pendenciasGuardadas = (revisar: string[] | undefined): string[] => (revisar ?? []).filter((t) => !SEM_EDITOR_GUARDADO.has(t));
+export const travamTrello = (revisar: string[] | undefined) => pendenciasGuardadas(revisar).filter((t) => !NAO_SEGURAM.has(t));
 
-/** #564: o "Sem editor" guardado na importação some quando o editor já está lá (no roteiro ou na Pauta). */
-export const pendenciasComOEditor = (revisar: string[] | undefined, editor: string): string[] =>
-  (revisar ?? []).filter((t) => !editor || (t !== TEXTO_SEM_EDITOR && t !== SEM_EDITOR_ANTIGO));
-
-export type IdPendencia = 'sem-arte' | 'muitas-artes' | 'arte-longa' | 'sem-redator' | 'sem-editor' | 'sem-data' | 'ocr' | 'v2' | 'repetida' | 'ja-existem';
+export type IdPendencia = 'sem-arte' | 'muitas-artes' | 'arte-longa' | 'sem-redator' | 'sem-data' | 'ocr' | 'v2' | 'repetida' | 'ja-existem';
 export interface Pendencia {
   id: IdPendencia;
   texto: string;
@@ -638,7 +635,6 @@ export function pendenciasDetalhadas(saida: Saida): Pendencia[] {
   if (aProduzir >= 10) p.push({ id: 'muitas-artes', texto: `Muitas artes: ${aProduzir}`, dispensavel: true });
   if (longa) p.push({ id: 'arte-longa', texto: 'Arte longa', dispensavel: true, arte: longa.id });
   if (!r.redator) p.push({ id: 'sem-redator', texto: TEXTO_SEM_REDATOR, dispensavel: false });
-  if (!r.editor) p.push({ id: 'sem-editor', texto: TEXTO_SEM_EDITOR, dispensavel: false });
   if (!r.dataExibicao) p.push({ id: 'sem-data', texto: r.dataAConfirmar ? TEXTO_CONFIRMAR_DATA : 'Sem data', dispensavel: false });
   if (r.lidoPorOcr) p.push({ id: 'ocr', texto: 'Lido por OCR', dispensavel: true });
   // claquete que já estava na produção da arte: fica marcada até alguém conferir
@@ -690,7 +686,3 @@ export function artesQueJaExistem(saida: Saida): string[] {
 }
 
 export const pendencias = (saida: Saida): string[] => pendenciasDetalhadas(saida).map((p) => p.texto);
-
-/** O "Para revisar" da tela de revisão: as pendências sem o "Sem editor". O editor é da Pauta, não de quem revisa (a
-    claquete da revisão não tem o campo); a fila continua guardando a pendência em `revisar`. */
-export const pendenciasDaRevisao = (saida: Saida): Pendencia[] => pendenciasDetalhadas(saida).filter((p) => p.id !== 'sem-editor');
