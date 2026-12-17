@@ -34,13 +34,13 @@ export function criarRedatorDasPendencias({ metaDoRoteiro, roteiroMudou }) {
     rotulo: ({ contexto: c }) => `${c.claquetes?.join(', ') ?? `${c.claquete}${c.repetida && c.codigo ? ` (${c.codigo})` : ''}`}: redator ${c.redator}`,
     verbo: () => 'Tirar o redator',
     // tirado por fora (a revisão): voltou à lista
-    voltou: (alvo) => redatorDe(alvo) === '',
-    conferir(alvo, marca) {
+    voltou: ({ alvo }) => redatorDe(alvo) === '',
+    conferir({ alvo, marca }) {
       const agora = redatorDe(alvo);
       if (agora === null) return 'O Roteiro não está mais no PROMeiro.';
       return agora === marca ? null : `O redator mudou depois: agora é ${agora}.`;
     },
-    desfazer: async (alvo, por) => (dar(alvo, '', por) ? {} : { erro: 'O Roteiro não está mais no PROMeiro.' }),
+    desfazer: async ({ alvo }, por) => (dar(alvo, '', por) ? {} : { erro: 'O Roteiro não está mais no PROMeiro.' }),
   };
   return { tipo, dar };
 }

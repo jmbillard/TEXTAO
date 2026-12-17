@@ -1,0 +1,6 @@
+/* A marca do palpite (#600): o "?" do incerto e o check do firme. */
+.palpite-incerto { flex: none; color: var(--falta); font-weight: 700; cursor: help; }
+.palpite-aceitar { justify-content: center; width: 34px; min-width: 34px; padding: 0; color: var(--tinta); }
+@media (max-width: 600px), (pointer: coarse) {
+  .palpite-aceitar { width: 44px; min-width: 44px; height: 44px; }
+}

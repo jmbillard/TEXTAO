@@ -96,24 +96,47 @@ function comparaveis(atracoes: readonly AtracaoComKeys[]): Comparaveis {
   return c;
 }
 
+/** Um trecho da claquete como a leitura compara: o texto e os começos onde a key vale (com e sem a praça na frente). */
+export interface TrechoComparavel {
+  n: string;
+  comecos: string[];
+}
+
+function trechoComparavel(trecho: string, pracas: readonly Praca[]): TrechoComparavel {
+  const n = comparavel(trecho);
+  // a praça escrita na frente ("Rio Fut(…)") não é a atração: a key vale também depois dela
+  return { n, comecos: n ? [n, comparavel(semPracaNoComeco(`${n} `, pracas))] : [] };
+}
+
+/** O tamanho da key (já comparável) que abre o trecho; 0 quando não abre. */
+export const tamanhoDaKeyQueAbre = (t: TrechoComparavel, key: string) => (key && t.comecos.some((x) => x === key || x.startsWith(`${key} `)) ? key.length : 0);
+
+/** A key como a leitura da claquete compara. */
+export const keyNaLeitura = (key: string) => comparavel(key);
+
+/** A atração do nome mais longo (8 letras ou mais) escrito no trecho, ou null. */
+function peloNomeNoTrecho(t: TrechoComparavel, lista: Comparaveis): string | null {
+  let peloNome: { nome: string; tam: number } | null = null;
+  for (const a of lista) if (a.n.length >= NOME_LONGO && ` ${t.n} `.includes(` ${a.n} `) && (!peloNome || a.n.length > peloNome.tam)) peloNome = { nome: a.nome, tam: a.n.length };
+  return peloNome?.nome ?? null;
+}
+
 /** As atrações de um trecho: as da key mais longa que o abre; sem key, a do nome mais longo escrito nele. */
 function atracoesDoTrecho(trecho: string, lista: Comparaveis, pracas: readonly Praca[]): string[] {
-  const n = comparavel(trecho);
-  if (!n) return [];
-  // a praça escrita na frente ("Rio Fut(…)") não é a atração: a key vale também depois dela
-  const comeco = [n, comparavel(semPracaNoComeco(`${n} `, pracas))];
+  const t = trechoComparavel(trecho, pracas);
+  if (!t.n) return [];
   let tam = 0;
   let pelaKey: string[] = [];
   for (const a of lista)
-    for (const c of a.chaves)
-      if (comeco.some((x) => x === c || x.startsWith(`${c} `))) {
-        if (c.length > tam) (tam = c.length), (pelaKey = [a.nome]);
-        else if (c.length === tam && !pelaKey.includes(a.nome)) pelaKey.push(a.nome);
-      }
+    for (const c of a.chaves) {
+      const n = tamanhoDaKeyQueAbre(t, c);
+      if (!n) continue;
+      if (n > tam) (tam = n), (pelaKey = [a.nome]);
+      else if (n === tam && !pelaKey.includes(a.nome)) pelaKey.push(a.nome);
+    }
   if (pelaKey.length) return pelaKey;
-  let peloNome: { nome: string; tam: number } | null = null;
-  for (const a of lista) if (a.n.length >= NOME_LONGO && ` ${n} `.includes(` ${a.n} `) && (!peloNome || a.n.length > peloNome.tam)) peloNome = { nome: a.nome, tam: a.n.length };
-  return peloNome ? [peloNome.nome] : [];
+  const nome = peloNomeNoTrecho(t, lista);
+  return nome ? [nome] : [];
 }
 
 /** Os trechos de dentro do complemento, de fora para dentro: a cabeça dele, cada atração separada pela barra
@@ -123,6 +146,32 @@ function trechosDeDentro(complemento: string): string[] {
   return [...cabeca.split('/'), ...complementos.flatMap(trechosDeDentro)].filter((t) => t.trim());
 }
 
+/** A cabeça (onde a key vale) e o que vem dentro. A cabeça que é só a praça ("Rio(Chef)Manut") leva o primeiro
+    parêntese, como na regra do n8n. */
+function partesDaClaquete(claquete: string, pracas: readonly Praca[]): { daCabeca: string; dentro: string[] } {
+  const { cabeca, complementos } = estruturaDaClaquete(claquete);
+  const soAPraca = !!cabeca && !comparavel(semPracaNoComeco(`${cabeca} `, pracas)) && complementos.length > 0;
+  const [daCabeca, ...dentro] = soAPraca ? [`${cabeca} ${complementos[0]}`, ...complementos.slice(1)] : [cabeca, ...complementos];
+  return { daCabeca, dentro };
+}
+
+/** A cabeça da claquete já em forma de comparar: para quem testa muitas atrações contra as mesmas claquetes (as
+    Pendências, #600) sem reler a claquete a cada uma. */
+export const cabecaComparavel = (claquete: string, pracas: readonly Praca[] = pracasRegistradas()) => trechoComparavel(partesDaClaquete(claquete, pracas).daCabeca, pracas);
+
+/** As atrações cujas keys abrem o trecho, cada uma com o tamanho da key mais longa dela, na ordem da lista. */
+export function keysQueAbrem(t: TrechoComparavel, atracoes: readonly AtracaoComKeys[]): { nome: string; tam: number }[] {
+  const abrem: { nome: string; tam: number }[] = [];
+  for (const a of comparaveis(atracoes)) {
+    const tam = Math.max(0, ...a.chaves.map((c) => tamanhoDaKeyQueAbre(t, c)));
+    if (tam) abrem.push({ nome: a.nome, tam });
+  }
+  return abrem;
+}
+
+/** A atração do nome mais longo (8 letras ou mais) escrito no trecho, ou null. */
+export const nomeNoTrecho = (t: TrechoComparavel, atracoes: readonly AtracaoComKeys[]) => (t.n ? peloNomeNoTrecho(t, comparaveis(atracoes)) : null);
+
 /**
  * A atração pela estrutura da claquete, de fora para dentro (GLOSSARY, "Estrutura da claquete"): vale a key da cabeça;
  * sem key, o nome da atração escrito nela. Sem nada na cabeça, o que está dentro do complemento é só sugerido. A cabeça
@@ -130,9 +179,7 @@ function trechosDeDentro(complemento: string): string[] {
  */
 export function atracaoPelaEstrutura(claquete: string, atracoes: readonly AtracaoComKeys[], pracas: readonly Praca[] = pracasRegistradas()): AtracaoLida {
   const lista = comparaveis(atracoes);
-  const { cabeca, complementos } = estruturaDaClaquete(claquete);
-  const soAPraca = !!cabeca && !comparavel(semPracaNoComeco(`${cabeca} `, pracas)) && complementos.length > 0;
-  const [daCabeca, ...dentro] = soAPraca ? [`${cabeca} ${complementos[0]}`, ...complementos.slice(1)] : [cabeca, ...complementos];
+  const { daCabeca, dentro } = partesDaClaquete(claquete, pracas);
   const naCabeca = atracoesDoTrecho(daCabeca, lista, pracas);
   if (naCabeca.length) return { naCabeca, sugeridas: [] };
   // a key que começa na cabeça e entra no parêntese ("Falas(Negras)", key FALAS NEGRAS) vem antes das de dentro
