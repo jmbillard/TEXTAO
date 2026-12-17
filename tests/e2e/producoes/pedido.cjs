@@ -69,7 +69,7 @@ async function asFotosDo296(navegador, url, db) {
     }
   }
   // a varredura: as telas do app, no celular e no computador
-  const HASHES = ['#/designer/producoes', '#/editor/producoes', '#/designer', '#/roteiros', '#/pauta/dia', '#/pauta/semana', '#/pauta/montar', '#/campanhas', '#/filmes', '#/cadastros', '#/correcoes', '#/andamento', '#/configuracao', '#/configuracao/pauta', '#/configuracao/sistema', '#/configuracao/filmes', '#/configuracao/atracoes', '#/configuracao/grafia', '#/redator'];
+  const HASHES = ['#/designer/producoes', '#/editor/producoes', '#/designer', '#/roteiros', '#/pauta/dia', '#/pauta/semana', '#/pauta/montar', '#/campanhas', '#/filmes', '#/pendencias', '#/correcoes', '#/andamento', '#/configuracao', '#/configuracao/pauta', '#/configuracao/sistema', '#/configuracao/filmes', '#/configuracao/atracoes', '#/configuracao/grafia', '#/redator'];
   const todos = [];
   for (const [tela, opcoes] of TELAS) {
     const { ctx, p } = await abrir(navegador, url, opcoes, HASHES[0], { email: CHEFE });

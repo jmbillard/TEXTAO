@@ -42,14 +42,15 @@ import { CAMPOS_DO_ESPELHO, ligarOEspelho, nomesDoEspelho, textoDoProblemaDoEspe
 import { criarRedatorProvavel } from './redator.mjs';
 import { criarFilmes } from './filmes.mjs';
 import { criarProducoesLocais } from './producoes-locais.mjs';
-import { criarDuplicadas, DIAS_MAXIMO, DIAS_PADRAO } from './duplicadas.mjs';
-import { criarRegistroDasDuplicadas, MOTIVO_MAXIMO } from './registro-das-duplicadas.mjs';
+import { criarDuplicadas } from './duplicadas.mjs';
+import { criarRegistroDasDuplicadas } from './registro-das-duplicadas.mjs';
 import { criarFilmeDoAnexo } from './filme-do-anexo.mjs';
 import { LEITURA_VELHA, criarChecklistDoCard } from './checklist-do-card.mjs';
 import { criarTempos, limiteDosTempos } from './tempos.mjs';
 import { criarMudancaDeArte } from './mudanca-de-arte.mjs';
 import { ESPERA_DO_TRELLO_MS, criarApagarDoCard } from './apagar-do-card.mjs';
 import { criarPendencias } from './pendencias.mjs';
+import { criarSemCadastro, sugerirAtracao } from './sem-cadastro.mjs';
 import { json, lerCorpo, LIMITE_CORPO } from './http.mjs';
 import { ENVIO_HERDADO, criarProducoes } from './producoes.mjs';
 import { ROTA_PUBLICA, criarAnexos, idDoCaminho, pedacoPedido, posterPublico } from './anexos.mjs';
@@ -449,76 +450,6 @@ export function atracaoPelaClaquete(claquete, programas, pracas = pracasRegistra
   return atracaoPelaEstrutura(String(claquete ?? ''), programas, pracas).naCabeca[0] ?? '';
 }
 
-/**
- * As keys das claquetes que nenhuma atração reconhece (a mesma regra do navegador: key no começo; senão, o nome
- * da atração no meio), com quantos roteiros, até dois exemplos e uma atração parecida, se houver.
- * @param claquetes [{ claquete, em }]  @param programas [{ nome, chaves }]  @param ignoradas Set de keys
- */
-/** A atração parecida com a key: a key (sem espaços) tem um bom pedaço em comum com o nome, ou uma palavra da key
-    começa uma do nome. Vazio quando nenhuma chega perto. */
-export function sugerirAtracao(key, programas) {
-  const k = semAcentoMin(key);
-  const kJunto = k.replace(/ /g, '');
-  let melhor = null;
-  for (const p of programas) {
-    const n = semAcentoMin(p.nome);
-    const nJunto = n.replace(/ /g, '');
-    let comum = 0;
-    for (let i = 0; i < kJunto.length; i++) for (let j = i + comum + 1; j <= kJunto.length; j++) if (nJunto.includes(kJunto.slice(i, j))) comum = j - i;
-    const porPalavra = k.split(' ').some((w) => w.length >= 4 && n.split(' ').some((x) => x.startsWith(w)));
-    const nota = Math.max(comum / Math.max(4, kJunto.length), porPalavra ? 0.75 : 0);
-    if (nota >= 0.7 && (!melhor || nota > melhor.nota)) melhor = { nome: p.nome, nota };
-  }
-  return melhor?.nome ?? '';
-}
-
-export function keysSemCadastro(claquetes, programas, ignoradas = new Set(), pracas = pracasRegistradas()) {
-  return semCadastro(claquetes, programas, ignoradas, pracas).keys;
-}
-
-/** Quantas claquetes reconhecidas a amostra leva (as mais recentes): as tiras da comemoração do Sem cadastro zerado. */
-const AMOSTRA_RECONHECIDAS = 20;
-
-/**
- * O Sem cadastro inteiro: as keys sem atração (keysSemCadastro) e as claquetes que têm atração, contadas uma vez
- * cada (a mesma claquete na fila e na produção conta uma vez, com a data mais recente). As claquetes das keys
- * ignoradas não são de nenhuma atração: ficam fora das duas.
- * @returns {{ keys: object[], reconhecidas: { total: number, amostra: string[] } }}
- */
-export function semCadastro(claquetes, programas, ignoradas = new Set(), pracas = pracasRegistradas()) {
-  const lista = programas.map((p) => ({ chaves: (p.chaves ?? []).map(semAcentoMin).filter(Boolean) }));
-  // a regra do navegador (a cabeça da claquete, #448) e também a key dela (sem a praça na frente: "Rio Fut(...)" → FUT)
-  const reconhece = (claquete) => {
-    if (atracaoPelaClaquete(claquete, programas, pracas)) return true;
-    const k = semAcentoMin(chaveDaAtracao(claquete, pracas));
-    return !!k && lista.some((p) => p.chaves.some((c) => k === c || k.startsWith(c + ' ')));
-  };
-  const grupos = new Map();
-  const reconhecidas = new Map();
-  for (const { claquete, em } of claquetes) {
-    const c = claquete.trim();
-    if (reconhece(claquete)) {
-      if (c && (!reconhecidas.has(c) || reconhecidas.get(c) < em)) reconhecidas.set(c, em);
-      continue;
-    }
-    const key = semAcentoMin(chaveDaAtracao(claquete, pracas)).toUpperCase();
-    if (!key || key.length < 2 || /^[\d ]+$/.test(key) || ignoradas.has(key)) continue;
-    const g = grupos.get(key) ?? { key, claquetes: new Map() };
-    if (!g.claquetes.has(c) || g.claquetes.get(c) < em) g.claquetes.set(c, em);
-    grupos.set(key, g);
-  }
-  const maisNovas = (m) => [...m].sort((a, b) => (a[1] < b[1] ? 1 : a[1] > b[1] ? -1 : 0));
-  const parecida = (key) => sugerirAtracao(key, programas);
-  const keys = [...grupos.values()]
-    .map((g) => {
-      const ordem = maisNovas(g.claquetes);
-      // as claquetes (até 10, as mais novas): o contexto da atração nas Pendências (#600)
-      return { key: g.key, roteiros: ordem.length, exemplos: ordem.slice(0, 2).map(([c]) => c), claquetes: ordem.slice(0, 10).map(([c]) => c), sugestao: parecida(g.key) };
-    })
-    .sort((a, b) => b.roteiros - a.roteiros || a.key.localeCompare(b.key));
-  return { keys, reconhecidas: { total: reconhecidas.size, amostra: maisNovas(reconhecidas).slice(0, AMOSTRA_RECONHECIDAS).map(([c]) => c) } };
-}
-
 /** A recusa de quem não é da arte, na tela e na API da escala da arte (#385). */
 const NAO_E_DA_ARTE = 'Essa pessoa não é da arte (o papel Designer ou o Produtor do design).';
 
@@ -646,7 +577,8 @@ const FABRICAS = {
 const RECRIADOS = ['edicaoDoFilme', 'trello', 'acervo', 'vocabulario', 'pauta', 'cadastros', 'redatorProvavel', 'duplicadas', 'correcoes', 'juntarAtracoes', 'indiceDoBuscar', 'caminhosDaArte', 'projetosRecentes'];
 const fazer = (f, env, deps) => (typeof f === 'function' ? f(env, deps) : f);
 /** O modo só olhar das Duplicadas (#67): ligado até alguém desligar (DUPLICADAS_SO_OLHAR=0), para os primeiros dias
-    da comparação com o relatório do n8n. */
+    da comparação com o relatório do n8n. Vale nas Pendências: a lixeira das Duplicadas, o Recriar e o Apagar e o
+    "Tentar de novo" da Manutenção (#602). */
 export const soOlharNasDuplicadas = (env) => !/^(0|nao|não|false|off)$/i.test(String(env?.DUPLICADAS_SO_OLHAR ?? '').trim());
 
 /** De quanto em quanto tempo o servidor olha os membros do quadro (a seção Pessoas, #77): uma vez por dia. */
@@ -795,7 +727,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const subpastas = subpastasDaSaida.de(a.id);
     return { ...pastasDaAtracao(a.caminhos ?? {}), ...(subpastas.length ? { subpastas } : {}) };
   };
-  // o registro da aba Duplicadas (#66) é do SQLite: o mesmo em todas as gerações da configuração
+  // o registro das Duplicadas (#66: os casos ignorados antes, os cards apagados e recriados) é do SQLite: o mesmo em
+  // todas as gerações da configuração
   const registroDasDuplicadas = criarRegistroDasDuplicadas(db);
   // #399: o membro do Trello dono do token (o id), da configuração ou do próprio token (descobrirOMembroDoToken)
   let membroDoToken = { token: '', id: membroDoTokenDaConfiguracao(configuracao.valores()) || null };
@@ -844,8 +777,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
   };
   const promeiroDasDuplicadas = {
-    /** O Trello disse que o card não existe: as Produções dele ganham a marca "fora do Trello" de apagado (#297). */
-    cardApagadoNoTrello: (card) => producoes.buscar({ card }).forEach((p) => producoes.marcarForaDoTrello(p.id, 'apagado')),
     doCard: (card) => ({
       roteiros: doCardNoPROMeiro.envios.all(card).map((e) => ({ id: String(e.roteiro_id), estado: e.estado, card: e.card_id, url: e.url ?? null, em: e.em, por: e.por_nome ?? '' })),
       anexos: doCardNoPROMeiro.anexos.all(card).map((a) => ({ id: a.id, tipo: a.tipo, chave: a.chave, nome: a.nome, mime: a.mime, em: a.em })),
@@ -1917,17 +1848,14 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   apagarDoCard.retomar();
   /** Quem fez, como o Registro e o apagar guardam: o nome de designer, se a pessoa é uma. */
   const porDe = (eu) => ({ email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email });
-  /** O Sem cadastro (a Configuração › Atrações e a aba Atrações das Pendências): as keys das claquetes dos últimos 90
-      dias (a fila e a produção) que nenhuma atração reconhece. */
-  async function lerSemCadastro() {
-    const desde = new Date(Date.now() - 90 * 86_400_000).toISOString();
-    const voc = await vocabulario.ler();
-    const claquetes = [
-      ...q.claquetesDaFila.all(desde).map((l) => ({ claquete: String(l.claquete ?? ''), em: String(l.em ?? '') })),
-      ...((await trello.claquetesRecentes?.(90).catch(() => [])) ?? []),
-    ].filter((c) => c.claquete.trim());
-    return semCadastro(claquetes, voc.programas ?? [], new Set(q.ignoradas.all().map((l) => l.key)), pracas);
-  }
+  /** O Sem cadastro (a Configuração › Atrações e a aba Atrações das Pendências, servidor/sem-cadastro.mjs). */
+  const lerSemCadastro = criarSemCadastro({
+    claquetesDaFila: (desde) => q.claquetesDaFila.all(desde).map((l) => ({ claquete: String(l.claquete ?? ''), em: String(l.em ?? '') })),
+    claquetesDaProducao: async (dias) => (await trello.claquetesRecentes?.(dias)) ?? [],
+    programas: async () => (await vocabulario.ler()).programas ?? [],
+    ignoradas: () => new Set(q.ignoradas.all().map((l) => l.key)),
+    pracas,
+  });
   const leituraDasPendencias = criarPendencias({
     db,
     duplicadas: () => geracao.duplicadas,
@@ -1935,7 +1863,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     apagarDoCard,
     // #597: as Produções sem atração, com a atração lida como na tela; ligar é a rota do card aberto
     atracaoDaClaquete: atracaoDaClaqueteAgora,
-    nomesDasAtracoes: async () => (await atracoesDoCadastro()).map((a) => a.nome),
     ligarAtracao: (corpo, quem) => ligarAtracaoNaProducao(corpo, quem),
     cadastrouAgora: (nome, email) => cadastrosDesfaziveis.cadastrouAgora(nome, email),
     // #598: o redator das Produções sem redator vai para o Roteiro ligado, como a revisão grava
@@ -2512,11 +2439,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     temAcesso: db.prepare('SELECT pode_editar FROM compartilhamentos WHERE roteiro_id = ? AND email = ?'),
     limparCompartilhamento: db.prepare('DELETE FROM compartilhamentos WHERE roteiro_id = ?'),
     compartilhar: db.prepare('INSERT OR REPLACE INTO compartilhamentos (roteiro_id, email, pode_editar) VALUES (?, ?, ?)'),
-    // o roteiro guardado que foi para este card (a aba Duplicadas)
-    roteiroDoCard: db.prepare(
-      `SELECT e.roteiro_id AS id, json_extract(r.meta, '$.claquete') AS claquete, e.por_nome AS por
-       FROM envios e JOIN roteiros r ON r.id = e.roteiro_id WHERE e.card_id = ? ORDER BY e.em DESC LIMIT 1`,
-    ),
   };
 
   // Por enquanto a ferramenta é da Arte: todo mundo que entra vê e edita todos os roteiros.
@@ -6111,15 +6033,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   }
 
   /**
-   * Aba Duplicadas dos Cadastros (#65), só para administradores: a lista dos casos do período (?dias=, 1 a 730, 90 sem
-   * dizer; ?busca=; ?renovar=1 lê a produção da arte de novo), o detalhe de um caso (?id=) e o registro; nada é lido
-   * do Trello. Ignorar e reabrir (#66, POST { id, dias, motivo }) só anotam no registro do PROMeiro: nada muda no Trello
-   * nem no Teable. Apagar (#67, POST { caso, dias, sai, fica, codigo, vistos }) relê os cards no Teable e só escreve no
-   * Trello (o comentário e o DELETE); a cópia fica em GET /api/duplicadas/copia?id=; POST /api/duplicadas/modo
-   * { soOlhar } liga ou desliga o modo só olhar (DUPLICADAS_SO_OLHAR). Recriar (#68, POST { id }, o apagar do
-   * registro) faz um card novo da cópia, sem ler o Trello.
-   */
-  /**
    * As Produções (#86), só para administradores, para conferir a carga: GET /api/producoes dá quantas há em cada etapa
    * (e com card, Roteiro e filme) e a última carga desta partida; com ?card= ou ?registro=, as Produções daquele card
    * ou daquele registro do Teable. POST /api/producoes/recarregar roda a carga, só com o PROMeiro vazio (#375): com
@@ -6151,102 +6064,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     return json(res, 200, { ligado, ...producoes.contagem(), podeRecarregar: ligado && producoes.vazia(), ultimaReleitura, ultimaRecuperacao });
   }
 
-  async function rotaDasDuplicadas(req, res, eu, caminho) {
-    if (caminho === '/api/duplicadas/apagar-producao' || caminho === '/api/duplicadas/devolver-producao') {
-      // a lixeira das Duplicadas: { producao, fica } apaga a Produção do PROMeiro e, depois do desfazer, o card no Trello
-      // (a linha do Teable sai junto); { producao } em /devolver-producao é o desfazer. Quem vê as Duplicadas
-      if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
-      if (!pode(eu, 'manutencao')) return json(res, 403, { erro: 'Quem não vê as Duplicadas não apaga Produções por elas.' });
-      const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
-      const id = typeof corpo.producao === 'string' ? corpo.producao.trim().slice(0, 100) : '';
-      if (!id) return json(res, 400, { erro: 'Falta a Produção.' });
-      const fica = typeof corpo.fica === 'string' ? corpo.fica.trim().slice(0, 100) || null : null;
-      const r = caminho === '/api/duplicadas/apagar-producao' ? apagarDoCard.apagar(id, { trello: true, linhaDoTeable: true, fica, por: porDe(eu) }) : apagarDoCard.desfazer(id, { por: porDe(eu) });
-      return json(res, r.status, r.corpo);
-    }
-    const acao = caminho === '/api/duplicadas/ignorar' || caminho === '/api/duplicadas/reabrir';
-    const escreve = acao || ['/api/duplicadas/apagar', '/api/duplicadas/modo', '/api/duplicadas/recriar'].includes(caminho);
-    if (req.method !== (escreve ? 'POST' : 'GET')) return json(res, 405, { erro: 'Método não permitido.' });
-    // as Duplicadas pedem a manutenção; apagar e recriar o card, também a permissão de apagar (#203)
-    const apaga = caminho === '/api/duplicadas/apagar' || caminho === '/api/duplicadas/recriar';
-    if (!pode(eu, 'manutencao') || (apaga && !pode(eu, 'apagar')))
-      return json(res, 403, { erro: caminho === '/api/duplicadas/apagar' ? 'Quem não tem a manutenção e o apagar não apaga duplicadas.' : caminho === '/api/duplicadas/recriar' ? 'Quem não tem a manutenção e o apagar não recria cards apagados.' : escreve ? 'Quem não tem a manutenção não ignora nem reabre duplicadas.' : 'Quem não tem a manutenção não vê as duplicadas.' });
-    if (caminho === '/api/duplicadas/registro') return json(res, 200, { registro: duplicadas.registro() });
-    const busca = new URL(req.url, 'http://x').searchParams;
-    // a cópia guardada de um card apagado (#67), para conferir e para o #68 recriar
-    if (caminho === '/api/duplicadas/copia') {
-      const copia = /^\d{1,12}$/.test(busca.get('id') ?? '') ? duplicadas.copia(Number(busca.get('id'))) : null;
-      return copia ? json(res, 200, { copia }) : json(res, 404, { erro: 'Não há cópia guardada com este número.' });
-    }
-    // o modo só olhar (#67): a chave DUPLICADAS_SO_OLHAR da configuração (vale na hora e entra no histórico)
-    if (caminho === '/api/duplicadas/modo') {
-      const corpo = (await lerCorpo(req).catch(() => null)) ?? {};
-      if (typeof corpo.soOlhar !== 'boolean') return json(res, 400, { erro: 'Diga se a aba fica só olhando (soOlhar: true ou false).' });
-      mudarConfiguracao({ DUPLICADAS_SO_OLHAR: corpo.soOlhar ? '1' : '0' }, { por: eu.email });
-      console.log(`[duplicadas] ${eu.email} ${corpo.soOlhar ? 'ligou o modo só olhar' : 'liberou o apagar'}`);
-      return json(res, 200, { soOlhar: corpo.soOlhar });
-    }
-    // recriar o card apagado da cópia (#68): o número do apagar no registro
-    if (caminho === '/api/duplicadas/recriar') {
-      const corpo = (await lerCorpo(req).catch(() => null)) ?? {};
-      if (!Number.isInteger(corpo.id) || corpo.id < 1) return json(res, 400, { erro: 'Diga qual apagar do Registro recriar.' });
-      try {
-        const r = await duplicadas.recriar(corpo.id, { por: { email: eu.email, nome: eu.nome } });
-        if (r.ok) return json(res, 200, r.resultado);
-        const { status, ...resto } = r;
-        return json(res, status, resto);
-      } catch (e) {
-        console.warn(`[duplicadas] ${e instanceof Error ? e.message : e}`);
-        return json(res, 502, { erro: `Não consegui recriar o card: ${e instanceof Error ? e.message : e}.` });
-      }
-    }
-    if (caminho === '/api/duplicadas/apagar') {
-      const corpo = (await lerCorpo(req).catch(() => null)) ?? {};
-      const textoDias = corpo.dias == null ? '' : String(corpo.dias);
-      const dias = textoDias === '' ? DIAS_PADRAO : /^\d{1,4}$/.test(textoDias) ? Number(textoDias) : NaN;
-      if (!(dias >= 1 && dias <= DIAS_MAXIMO)) return json(res, 400, { erro: `O período vai de 1 a ${DIAS_MAXIMO} dias.` });
-      const id24 = (v) => typeof v === 'string' && /^[0-9a-f]{24}$/i.test(v);
-      if (typeof corpo.caso !== 'string' || !corpo.caso || corpo.caso.length > 400) return json(res, 400, { erro: 'Falta o caso.' });
-      if (!id24(corpo.sai) || !id24(corpo.fica)) return json(res, 400, { erro: 'Falta o card que sai ou o card que fica.' });
-      const vistos = corpo.vistos && typeof corpo.vistos === 'object' && !Array.isArray(corpo.vistos) ? corpo.vistos : {};
-      try {
-        const r = await duplicadas.apagar(corpo.caso, { dias, sai: corpo.sai, fica: corpo.fica, codigo: typeof corpo.codigo === 'string' ? corpo.codigo : '', vistos, por: { email: eu.email, nome: eu.nome } });
-        if (r.ok) return json(res, 200, r.resultado);
-        const { status, ...resto } = r;
-        return json(res, status, resto);
-      } catch (e) {
-        console.warn(`[duplicadas] ${e instanceof Error ? e.message : e}`);
-        return json(res, 502, { erro: `Não consegui reler os cards na produção da arte: ${e instanceof Error ? e.message : e}. Nada foi apagado.` });
-      }
-    }
-    const corpo = acao ? ((await lerCorpo(req).catch(() => null)) ?? {}) : {};
-    const textoDias = acao ? (corpo.dias == null ? null : String(corpo.dias)) : busca.get('dias');
-    const dias = textoDias === null || textoDias === '' ? DIAS_PADRAO : /^\d{1,4}$/.test(textoDias) ? Number(textoDias) : NaN;
-    if (!(dias >= 1 && dias <= DIAS_MAXIMO)) return json(res, 400, { erro: `O período vai de 1 a ${DIAS_MAXIMO} dias.` });
-    if (acao) {
-      if (typeof corpo.id !== 'string' || !corpo.id || corpo.id.length > 400) return json(res, 400, { erro: 'Falta o caso.' });
-      if (corpo.motivo != null && typeof corpo.motivo !== 'string') return json(res, 400, { erro: 'O motivo é um texto.' });
-      if ((corpo.motivo ?? '').trim().length > MOTIVO_MAXIMO) return json(res, 400, { erro: `O motivo vai até ${MOTIVO_MAXIMO} letras.` });
-    }
-    try {
-      const por = { email: eu.email, nome: eu.nome };
-      if (acao) {
-        const r = caminho === '/api/duplicadas/ignorar' ? await duplicadas.ignorar(corpo.id, { dias, motivo: corpo.motivo ?? '', por }) : duplicadas.reabrir(corpo.id, { por });
-        return r.ok ? json(res, 200, { ok: true }) : json(res, r.status, { erro: r.erro });
-      }
-      if (caminho === '/api/duplicadas')
-        return json(res, 200, await duplicadas.listar({ dias, busca: (busca.get('busca') ?? '').slice(0, 200), renovar: busca.get('renovar') === '1' }));
-      const roteiroDoCard = (card) => {
-        const l = q.roteiroDoCard.get(card);
-        return l ? { id: String(l.id), claquete: String(l.claquete ?? ''), por: String(l.por ?? '') } : null;
-      };
-      const caso = await duplicadas.detalhe((busca.get('id') ?? '').slice(0, 400), { dias, roteiroDoCard });
-      return caso ? json(res, 200, caso) : json(res, 404, { erro: 'Este caso não está mais entre as duplicadas do período.' });
-    } catch (e) {
-      console.warn(`[duplicadas] ${e instanceof Error ? e.message : e}`);
-      return json(res, 502, { erro: `Não consegui ler as duplicadas (produção da arte ou Trello): ${e instanceof Error ? e.message : e}` });
-    }
-  }
 
   /* ---------- aba Filmes: as prévias de filmes ---------- */
   // Quem está em cada prévia: a tela aberta avisa a cada poucos segundos (e diz o card em que mexe); quem para de
@@ -7671,7 +7488,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       return json(res, 200, producoes.linhaDoTempo({ card, producao }));
     }
     if (leituraDasPendencias.caminhos.includes(caminho)) return leituraDasPendencias.rota(req, res, eu, caminho);
-    if (caminho === '/api/duplicadas' || ['caso', 'registro', 'ignorar', 'reabrir', 'apagar', 'modo', 'copia', 'recriar', 'apagar-producao', 'devolver-producao'].some((r) => caminho === `/api/duplicadas/${r}`)) return rotaDasDuplicadas(req, res, eu, caminho);
     if (caminho === '/api/cadastros/ilhas' || caminho.startsWith('/api/cadastros/ilhas/')) return rotaDasIlhas(req, res, eu, caminho);
     if (caminho === '/api/escala-da-arte' || caminho.startsWith('/api/escala-da-arte/')) return rotaDaEscalaDaArte(req, res, eu, caminho);
     if (caminho === '/api/cadastros/padeiros' || caminho.startsWith('/api/cadastros/padeiros/')) return rotaDosPadeiros(req, res, eu, caminho);

@@ -96,8 +96,8 @@
   .pd-seletor > button, .pd-pilulas > button { min-height: 44px; }
 }
 @media (max-width: 600px) {
-  /* a folha do seletor (`--sobe-da-folha`) também guarda o lugar dela: o último cartão sobe para cima da folha */
-  .pd-tela { --pd-pe: max(calc(var(--sobe-do-desfazer, 0px) + min(var(--sobe-do-desfazer, 0px), 16px)), var(--sobe-da-folha, 0px)); }
+  /* a folha do seletor (`--sobe-da-folha`, acima da caixinha) também guarda o lugar dela: o último cartão sobe para cima da folha */
+  .pd-tela { --pd-pe: max(calc(var(--sobe-do-desfazer, 0px) + min(var(--sobe-do-desfazer, 0px), 16px)), calc(var(--sobe-da-folha, 0px) + var(--sobe-do-desfazer, 0px))); }
   .pd-abas { flex-wrap: nowrap; gap: 0; overflow-x: auto; scrollbar-width: none; }
   .pd-pilulas { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding-inline: 16px; scrollbar-width: none; }
   .pd-pilulas > * { flex: none; }

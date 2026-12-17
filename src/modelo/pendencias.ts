@@ -159,10 +159,10 @@ export interface EntradaDasPendencias {
   itens: ItensDasPendencias;
   /** as listas que o servidor não monta (as Duplicadas sem a produção da arte) */
   desligadas: IdDaListaAResolver[];
-  /** o modo só olhar das Duplicadas (DUPLICADAS_SO_OLHAR, o mesmo da tela antiga): a lixeira fica escondida */
+  /** o modo só olhar das Duplicadas (DUPLICADAS_SO_OLHAR): a lixeira fica escondida */
   soOlhar: boolean;
   /** as categorias das atrações, na ordem do cadastro: as opções do seletor da categoria (#600) */
-  categorias?: string[];
+  categorias: string[];
   /** os nomes das atrações do cadastro (o seletor de atração das Produções) */
   atracoes: string[];
 }

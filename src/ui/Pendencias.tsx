@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { RecriarDuplicada } from '../dados/armazenamento';
-import { desfazerPassoDasPendencias, lerPendencias, preencherNasPendencias } from '../dados/pendencias';
+import { desfazerPassoDasPendencias, gravarNaAtracaoPelasPendencias, lerPendencias, preencherNasPendencias } from '../dados/pendencias';
+import type { AtracaoDasPendencias, GravarNaAtracao } from '../modelo/faltasDasAtracoes';
 import { horaEmSaoPaulo } from '../modelo/pauta';
 import { pracaComDe, pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
 import { abaInicial, CAMPO_DA_PRODUCAO, doMesmoRoteiro, faltaResolvida, LISTAS_A_RESOLVER, pendencias, RESOLVIDOS, temProducao, vizinhosDe, type CampoDaProducao, type CardComProducao, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type IdDaLista, type ItemDa, type ItemDoPasso, type PassoResolvido, type ProducaoDasPendencias } from '../modelo/pendencias';
 import { redatoresConhecidos } from '../modelo/vocabularios';
 import { apagarOCard, useApagadas, useRelerQuandoMudar, voltaram } from './apagarDoCard';
-import { AtracaoComFalta, useGravarNasAtracoes } from './AtracaoComFalta';
+import { AtracaoComFalta } from './AtracaoComFalta';
 import { Dobra } from './ArtesQueRecolhem';
 import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
@@ -58,10 +59,12 @@ import './pendencias.css';
 
 /** Os seletores das Produções com o foco: o primeiro de cada uma. */
 const seletorDa = (id: string) => `[data-linha="${id}"] .pd-seletor button`;
+/** O que leva o foco num cartão das Atrações e da Manutenção. */
+const comFoco = (id: string) => `[data-linha="${id}"] [data-foco]`;
 
 const TODAS_AS_PRACAS = 'todas';
 const LARGO = '(min-width: 1100px)';
-const NADA: EntradaDasPendencias = { itens: { atracoes: [], producoes: [], duplicadas: [], manutencao: [], resolvidos: [] }, desligadas: [], soOlhar: true, atracoes: [] };
+const NADA: EntradaDasPendencias = { itens: { atracoes: [], producoes: [], duplicadas: [], manutencao: [], resolvidos: [] }, desligadas: [], soOlhar: true, atracoes: [], categorias: [] };
 /** O foco espera a vaga que fecha e a que abre, com folga para a máquina ocupada. */
 const ESPERA_DO_FOCO = 4 * DURACAO_VAGA;
 
@@ -77,12 +80,19 @@ function Fila<K extends IdDaLista>({ id, itens, linhas, vazio }: { id: K; itens:
   );
 }
 
-/** O foco vai ao primeiro vivo (fora de uma vaga que fecha) entre os seletores, na ordem. */
+/** O que recebe o foco: o próprio elemento ou o primeiro de dentro dele. */
+const FOCAVEL = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]';
+
+/** O foco vai ao primeiro vivo (fora de uma vaga que fecha e não desligado) entre os seletores, na ordem; vale o que o
+    foco de fato alcançou. */
 function focarOPrimeiro(raiz: HTMLElement, seletores: string[]) {
-  for (const s of seletores) {
-    const el = [...raiz.querySelectorAll<HTMLElement>(s)].find((x) => !x.closest('.saindo'));
-    if (el) return el.focus(), true;
-  }
+  for (const s of seletores)
+    for (const x of raiz.querySelectorAll<HTMLElement>(s)) {
+      const el = x.matches(FOCAVEL) ? x : x.querySelector<HTMLElement>(FOCAVEL);
+      if (!el || el.closest('.saindo')) continue;
+      el.focus();
+      if (document.activeElement === el) return true;
+    }
   return false;
 }
 
@@ -95,7 +105,8 @@ function focarQuandoAparecer(raiz: HTMLElement, seletores: string[]) {
   const mo = new MutationObserver(() => {
     if (!solto() || focarOPrimeiro(raiz, seletores)) mo.disconnect();
   });
-  mo.observe(raiz, { childList: true, subtree: true });
+  // o controle desligado enquanto o passo vai religa sem mudar a árvore
+  mo.observe(raiz, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
   setTimeout(() => mo.disconnect(), ESPERA_DO_FOCO);
 }
 
@@ -210,18 +221,12 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
   const passo = usePassoDasPendencias(ler);
   const cadastro = useCadastroDeAtracao(setFalha);
 
-  /** Depois de gravar numa atração, o foco passa à falta seguinte do cartão ou ao cartão seguinte (ou ao fim da lista). */
-  const depoisDaAtracao = (atracao: { id: string }) => {
-    const falta = (id: string) => `[data-linha="${id}"] [data-foco]`;
-    focarDepoisDe(raiz.current, p.itens.atracoes.map((x) => x.id), atracao.id, falta, [falta(atracao.id)]);
-  };
-  const naAtracao = useGravarNasAtracoes(passo, depoisDaAtracao);
-
   const p = pendencias(entrada ?? NADA, { praca, busca, apagadas, resolvidas: passo.saindo, filtro });
   const abas = [...p.listas, p.resolvidos];
   const aba = abaInicial(p.listas, pedida);
   const lista = abas.find((l) => l.id === aba)!;
   const soOlhar = entrada?.soOlhar ?? true;
+
 
   /**
    * Apaga o card e passa o foco adiante: com o caso fechado, ao caso seguinte da fila (ou ao fim da lista); com o caso
@@ -320,6 +325,19 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
       return cadastro.cadastrar!(nome, { ...opcoes, ligar: async (cadastrada) => ((await preencher(x, 'atracao', cadastrada, false)) ? () => void ler() : undefined) });
     });
 
+  /** Grava a falta de uma atração; o foco passa à falta seguinte do cartão, ao cartão seguinte ou ao fim da lista. */
+  const gravarNaAtracao = (a: AtracaoDasPendencias, g: GravarNaAtracao, mesmoAssim: boolean) =>
+    passo.dar({
+      item: a.id,
+      pedir: () => gravarNaAtracaoPelasPendencias(a.id, g, mesmoAssim),
+      frase: (
+        <>
+          <b>{a.nome}</b>: {g.campo} {g.campo === 'keys' ? g.valor.join(', ') : g.valor}
+        </>
+      ),
+      depois: (r) => void (r && 'passo' in r && focarDepoisDe(raiz.current, p.itens.atracoes.map((x) => x.id), a.id, comFoco, [comFoco(a.id)])),
+    });
+
   /** O "ver" do Também: o caso abre nas Duplicadas, e o foco vai a ele quando a aba aparece (rola até ele). */
   const verOCaso = (caso: string) => {
     setAtivo(caso);
@@ -333,7 +351,7 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
     soOlhar,
     // o caso pode estar fora da busca de agora: vale o que o servidor mandou
     casos: new Set((entrada?.itens.duplicadas ?? []).map((c) => c.id)),
-    focarDepois: (id) => focarDepoisDe(raiz.current, p.itens.manutencao.map((a) => a.id), id, (x) => `[data-linha="${x}"] [data-foco]`),
+    focarDepois: (id) => focarDepoisDe(raiz.current, p.itens.manutencao.map((a) => a.id), id, comFoco),
     verOCaso,
   });
 
@@ -343,12 +361,10 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
       <AtracaoComFalta
         atracao={a}
         categorias={entrada?.categorias ?? []}
-        gravados={naAtracao.gravados[a.id]}
-        inicial={naAtracao.iniciais[a.id]}
-        corrigindo={passo.ocupados.has(a.id)}
+        ocupado={passo.ocupados.has(a.id)}
         recusa={passo.recusas[a.id]}
-        gravar={(campo, valor, mesmoAssim) => naAtracao.gravar(a, campo, valor, mesmoAssim)}
-        corrigir={(g) => void naAtracao.corrigir(a, g)}
+        gravar={(g, mesmoAssim) => gravarNaAtracao(a, g, mesmoAssim)}
+        desfazer={(feito) => passo.desfazer(a.id, feito)}
       />
     ),
     producoes: (x) => <ProducaoComFalta producao={x} repetida={p.repetidas.has(x.claquete)} opcoes={{ atracao: entrada?.atracoes ?? [], redator: redatoresConhecidos }} escolher={(campo, valor) => void preencher(x, campo, valor)} cadastrar={{ atracao: cadastrarNaFalta(x) }} recusa={passo.recusas[x.id]} />,
@@ -470,8 +486,7 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
             </aside>
           )}
         </div>
-        {passo.caixinha}
-        <CaixinhaDoDesfazer caixinha={cadastro.caixinha} />
+        <CaixinhaDoDesfazer caixinhas={[passo.caixinha, cadastro.caixinha].filter((c) => !!c)} />
         {recriando && <DialogoRecriar apagado={recriando.item.confirma} recriar={() => recriarPeloPasso(recriando)} depois={() => depoisDoDesfazer(recriando.passo, recriando.item)} fechar={() => setRecriando(null)} />}
         <div className="pd-pe" aria-hidden="true" />
       </main>

@@ -1,20 +1,19 @@
-import { useRef, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { CAMPO_DA_PRODUCAO, CAMPOS_DA_PRODUCAO, type CampoDaProducao, type ProducaoDasPendencias } from '../modelo/pendencias';
 import { hojeEmBrasilia } from '../modelo/vocabularios';
-import { useFecharFora } from './BalaoDeEscolha';
-import { umEnterPorDecisao } from './ConfirmarApagar';
 import { BolinhaDeEstado, BotaoDoTrello, ListaDeNomes } from './pecas';
 import { SeletorDeAtracao, SeletorFlutuante, type OpcoesDoCadastro } from './pecasDosCadastros';
 import { SeloDaPraca } from './SeloDaPraca';
 import { dataCurta } from './util';
-import { ValorDoSeletor } from './ValorDoSeletor';
+import { SeletorDaFalta } from './ValorDoSeletor';
 
 /* As Produções com falta das Pendências (#597, #598). Cada Produção é um cartão de uma linha no computador: a claquete,
    a praça, a entrega e o "Abrir no Trello" discreto, e um seletor por campo que falta, cada um na sua coluna fixa, na
    ordem de `CAMPOS_DA_PRODUCAO` (a atração sempre na primeira, o redator na segunda). Os dois abrem pelo botão do card
    aberto (`ValorDoSeletor`) e flutuam no balão dele (`SeletorFlutuante`); no celular, a folha no pé com a claquete no
    título. A atração usa o `SeletorDeAtracao` (a busca, as sugeridas pela claquete e o "Cadastrar «nome»"); o redator,
-   a lista de nomes da revisão (`ListaDeNomes`), sem o palpite. Escolher grava (pelas Pendências, que guardam o passo
+   a lista de nomes da revisão (`ListaDeNomes`), sem o palpite. O botão e o balão são o `SeletorDaFalta`, o mesmo da
+   categoria nas Atrações. Escolher grava (pelas Pendências, que guardam o passo
    nos Resolvidos), sem confirmar. A tecla presa não escolhe de novo no seletor seguinte: um Enter, uma escolha. */
 
 /** A entrega como a tela mostra: "entrega 18/12" (o dia de São Paulo); sem data, "sem prazo". */
@@ -49,19 +48,13 @@ const SELETORES: { [C in CampoDaProducao]: (s: SeletorDoCampo<C>) => ReactNode }
   ),
 };
 
-function SeletorDaFalta<C extends CampoDaProducao>({ campo, claquete, opcoes, escolher, cadastrar }: { campo: C; claquete: string; opcoes: OpcoesDaFalta[C]; escolher: (valor: string) => void; cadastrar?: CadastrarNaFalta }) {
-  const [aberto, setAberto] = useState(false);
-  const fechar = () => setAberto(false);
-  const caixa = useRef<HTMLDivElement>(null);
-  useFecharFora(caixa, aberto, fechar);
+function CampoQueFalta<C extends CampoDaProducao>({ campo, claquete, opcoes, escolher, cadastrar }: { campo: C; claquete: string; opcoes: OpcoesDaFalta[C]; escolher: (valor: string) => void; cadastrar?: CadastrarNaFalta }) {
   const { nome, convite } = CAMPO_DA_PRODUCAO[campo];
   const balao = SELETORES[campo] as (s: SeletorDoCampo<C>) => ReactNode;
   return (
-    // o Enter preso no botão não abre o seletor seguinte
-    <div className="cu-pessoa-lugar pd-seletor" data-campo={campo} ref={caixa} onKeyDown={umEnterPorDecisao}>
-      <ValorDoSeletor valor="" convite={convite} aberto={aberto} alternar={() => setAberto((a) => !a)} contorno={false} rotulo={`${nome} de ${claquete}`} />
-      {balao({ claquete, opcoes, escolher: (valor) => (fechar(), escolher(valor)), cadastrar, aberto, fechar })}
-    </div>
+    <SeletorDaFalta campo={campo} rotulo={`${nome} de ${claquete}`} convite={convite}>
+      {(aberto, fechar) => balao({ claquete, opcoes, escolher: (valor) => (fechar(), escolher(valor)), cadastrar, aberto, fechar })}
+    </SeletorDaFalta>
   );
 }
 
@@ -86,7 +79,7 @@ export function ProducaoComFalta({ producao: p, repetida = false, opcoes, escolh
       <div className="pd-producao-seletores">
         {CAMPOS_DA_PRODUCAO.map((c) => (
           <div key={c.id} className="pd-producao-coluna">
-            {p.faltas.includes(c.id) && <SeletorDaFalta campo={c.id} claquete={p.claquete} opcoes={opcoes[c.id]} escolher={(valor) => escolher(c.id, valor)} cadastrar={cadastrar[c.id]} />}
+            {p.faltas.includes(c.id) && <CampoQueFalta campo={c.id} claquete={p.claquete} opcoes={opcoes[c.id]} escolher={(valor) => escolher(c.id, valor)} cadastrar={cadastrar[c.id]} />}
           </div>
         ))}
       </div>

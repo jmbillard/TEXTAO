@@ -117,31 +117,31 @@ export function criarManutencao({ db, producoes, apagarDoCard, soOlhar = () => f
     [MANTER_SEM_CARD]: {
       rotulo: ({ contexto: c }) => `${c.claquete}: fica sem card${c.card ? ` (o card ${c.card} saiu do Trello)` : ''}`,
       verbo: () => 'Voltar a avisar',
-      voltou: (alvo, marca) => q.marca.get(alvo)?.em !== marca,
+      voltou: ({ alvo, marca }) => q.marca.get(alvo)?.em !== marca,
       conferir: () => null,
-      desfazer: (alvo) => (q.tirar.run(alvo, q.marca.get(alvo)?.em ?? '').changes ? {} : { erro: 'A Produção já voltou a avisar.' }),
+      desfazer: ({ alvo }) => (q.tirar.run(alvo, q.marca.get(alvo)?.em ?? '').changes ? {} : { erro: 'A Produção já voltou a avisar.' }),
     },
     [DEIXAR_NO_TEABLE]: {
       rotulo: ({ contexto: c }) => `${c.claquete}: a linha fica no Teable`,
       verbo: () => 'Voltar a avisar',
-      voltou: (alvo, marca) => apagadaDe(alvo)?.em !== marca || apagadaDe(alvo)?.teable !== 'deixada',
+      voltou: ({ alvo, marca }) => apagadaDe(alvo)?.em !== marca || apagadaDe(alvo)?.teable !== 'deixada',
       conferir: () => null,
-      desfazer: (alvo) => apagarDoCard.voltarAAvisar(alvo),
+      desfazer: ({ alvo }) => apagarDoCard.voltarAAvisar(alvo),
     },
     // o que faltava do apagar foi feito: sem desfazer
     [TENTAR_DE_NOVO]: {
       rotulo: ({ contexto: c }) => `${c.claquete}: o apagar terminou`,
       verbo: () => '',
-      voltou: (alvo, marca) => apagadaDe(alvo)?.em !== marca,
+      voltou: ({ alvo, marca }) => apagadaDe(alvo)?.em !== marca,
       conferir: () => 'O que faltava do apagar foi feito: não se desfaz por aqui.',
     },
     // a Produção apagada só no PROMeiro: o desfazer a devolve até o fim do dia
     [APAGAR_FORA_DO_TRELLO]: {
       rotulo: ({ contexto: c }) => `${c.claquete}: apagada a Produção${c.card ? ` do card ${c.card}` : ''}, que já tinha saído do Trello`,
       verbo: () => 'Devolver a Produção',
-      voltou: (alvo, marca) => apagadaDe(alvo)?.em !== marca,
-      conferir: (alvo, marca) => apagarDoCard.mudouDesde(alvo, marca),
-      desfazer: (alvo, por) => apagarDoCard.desfazerOuRecriar(alvo, { por }),
+      voltou: ({ alvo, marca }) => apagadaDe(alvo)?.em !== marca,
+      conferir: ({ alvo, marca }) => apagarDoCard.mudouDesde(alvo, marca),
+      desfazer: ({ alvo }, por) => apagarDoCard.desfazerOuRecriar(alvo, { por }),
     },
   };
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Atalhos } from './ui/Atalhos';
-import { haCorrecaoDeGrafia, manutencaoDosCadastros } from './ui/manutencaoDosCadastros';
+import { haCorrecaoDeGrafia } from './ui/grafiaNoMenu';
 import type { FiltrosDasProducoes } from './modelo/filmesEVts';
 import { ehAbaDasPendencias, veAsPendencias, type IdDaLista } from './modelo/pendencias';
 import type { AtracaoNova } from './ui/pecasDosCadastros';
@@ -37,7 +37,7 @@ import { aplicarCursorNoMouse, DesenhosDeCursor, meuCursor } from './ui/cursores
 import { corDe } from './dados/cores';
 import { TourDestaTela, useTourDasTelas } from './tour/useTourDasTelas';
 import { ProtecaoDaTela } from './ui/ProtecaoDaTela';
-import { Cadastros, Comparar, Pendencias, Configuracao, Filmes, ListaDasCampanhas, MeusRoteiros, MontarPauta, PaginaDaCampanha, TelaDeEscrita, TelaEditor, TourDaRevisao, Vitrine, adiantarTela, useAdiantarNoOcio, type TelaSobDemanda } from './ui/telasSobDemanda';
+import { Comparar, Pendencias, Configuracao, Filmes, ListaDasCampanhas, MeusRoteiros, MontarPauta, PaginaDaCampanha, TelaDeEscrita, TelaEditor, TourDaRevisao, Vitrine, adiantarTela, useAdiantarNoOcio, type TelaSobDemanda } from './ui/telasSobDemanda';
 import { hashDaVitrine, podeVerAVitrine, vitrineDoHash } from './modelo/vitrine';
 import { passoAtual, pular, recomecar, tourNaEntrada, type Tour } from './tour/passos';
 import { ehCelular } from './ui/util';
@@ -55,7 +55,7 @@ const ENVIO_AUTOMATICO = false;
     o Portainer (#330: dentro da Configuração, com o topo do app) e o Andamento. */
 const ehPaginaDoAdmin = (p: string | undefined) => p === 'historico' || p === 'portainer' || p === 'andamento';
 
-type Tela = { t: 'hoje' } | { t: 'biblioteca' } | { t: 'editor'; id: string } | { t: 'comparar'; id: string } | { t: 'cadastros' } | { t: 'filmes'; id?: string } | { t: 'configuracao'; pagina?: 'historico' | 'portainer' | 'andamento' | 'grafia' | IdDaPagina; atracaoNova?: Partial<AtracaoNova> & { claquete?: string } } | { t: 'pauta'; semana?: string; dia?: string } | { t: 'montar'; dia: string } | { t: 'area'; area: AreaDosRoteiros; roteiro?: string } | { t: 'producoes'; edicao?: true; /** #573: os filtros ligados na chegada (o número do Panorama) */ filtros?: FiltrosDasProducoes } | { t: 'campanhas'; id?: string } | { t: 'roteiros'; id?: string; envio?: boolean } | { t: 'vitrine'; peca?: string } | { t: 'pendencias'; aba?: IdDaLista };
+type Tela = { t: 'hoje' } | { t: 'biblioteca' } | { t: 'editor'; id: string } | { t: 'comparar'; id: string } | { t: 'filmes'; id?: string } | { t: 'configuracao'; pagina?: 'historico' | 'portainer' | 'andamento' | 'grafia' | IdDaPagina; atracaoNova?: Partial<AtracaoNova> & { claquete?: string } } | { t: 'pauta'; semana?: string; dia?: string } | { t: 'montar'; dia: string } | { t: 'area'; area: AreaDosRoteiros; roteiro?: string } | { t: 'producoes'; edicao?: true; /** #573: os filtros ligados na chegada (o número do Panorama) */ filtros?: FiltrosDasProducoes } | { t: 'campanhas'; id?: string } | { t: 'roteiros'; id?: string; envio?: boolean } | { t: 'vitrine'; peca?: string } | { t: 'pendencias'; aba?: IdDaLista };
 
 /** Um arquivo solto na fila que não deu para ler. Some ao recarregar. */
 export interface Falha {
@@ -124,15 +124,16 @@ const telaDoHash = (h: string = location.hash): Tela => {
   const pd = /^#\/pendencias(?:\/([a-z]+))?\/?$/.exec(h);
   if (pd) return { t: 'pendencias', ...(pd[1] && ehAbaDasPendencias(pd[1]) ? { aba: pd[1] } : {}) };
   // os Cadastros saíram (#220): as atrações são uma página da Configuração, as ilhas ficam na Edição (#368), as keys e
-  // os apelidos das pessoas só no Teable; as Duplicadas ficam na tela delas e os Padeiros são uma página da Configuração (#603)
+  // os apelidos das pessoas só no Teable; os Padeiros são uma página da Configuração (#603) e as Duplicadas, uma aba das
+  // Pendências (#604)
   const c = /^#\/cadastros(?:\/(atracoes|redatores|editores|ilhas|duplicadas|padeiros))?\/?$/.exec(h);
-  if (c?.[1] === 'duplicadas') return { t: 'cadastros' };
+  if (c?.[1] === 'duplicadas') return { t: 'pendencias', aba: 'duplicadas' };
   if (c?.[1] === 'padeiros') return { t: 'configuracao', pagina: 'padeiros' };
   if (c?.[1] === 'ilhas') return { t: 'configuracao', pagina: 'edicao' };
   return c ? { t: 'configuracao', pagina: 'atracoes' } : { t: 'hoje' };
 };
 /** A tela sob demanda de cada tela do app (#477): as outras (Hoje, Fila, Produções e Pauta) já estão no pacote. */
-const SOB_DEMANDA: Partial<Record<Tela['t'], TelaSobDemanda>> = { configuracao: 'configuracao', vitrine: 'vitrine', montar: 'montar', editor: 'revisao', comparar: 'comparar', campanhas: 'campanhas', cadastros: 'cadastros', pendencias: 'pendencias', filmes: 'filmes' };
+const SOB_DEMANDA: Partial<Record<Tela['t'], TelaSobDemanda>> = { configuracao: 'configuracao', vitrine: 'vitrine', montar: 'montar', editor: 'revisao', comparar: 'comparar', campanhas: 'campanhas', pendencias: 'pendencias', filmes: 'filmes' };
 const sobDemandaDaTela = (t: Tela): TelaSobDemanda | undefined =>
   t.t === 'roteiros' ? (t.id ? 'escrita' : 'roteiros') : t.t === 'area' ? (t.roteiro ? 'revisao' : 'roteiros') : SOB_DEMANDA[t.t];
 // #477: quem chega direto numa tela sob demanda (o link da folha, da revisão, da Configuração) não espera o app pintar
@@ -140,7 +141,7 @@ const sobDemandaDaTela = (t: Tela): TelaSobDemanda | undefined =>
 adiantarTela(sobDemandaDaTela(telaDoHash()));
 
 /** O endereço de cada tela (o caminho inverso de `telaDoHash`). */
-const hashDaTela = (nova: Tela) => nova.t === 'vitrine' ? hashDaVitrine(nova.peca) : nova.t === 'editor' ? `#/r/${encodeURIComponent(nova.id)}` : nova.t === 'comparar' ? `#/comparar/${encodeURIComponent(nova.id)}` : nova.t === 'cadastros' ? '#/cadastros/duplicadas' : nova.t === 'pendencias' ? `#/pendencias${nova.aba ? `/${nova.aba}` : ''}` : nova.t === 'filmes' ? `#/filmes${nova.id ? `/${encodeURIComponent(nova.id)}` : ''}` : nova.t === 'configuracao' ? `#/configuracao${nova.pagina ? `/${nova.pagina}` : ''}` : nova.t === 'pauta' ? hashDaPauta(nova) : nova.t === 'montar' ? `#/pauta/montar${nova.dia ? `/${nova.dia}` : ''}` : nova.t === 'area' ? `#/${nova.area}${nova.roteiro ? `/r/${encodeURIComponent(nova.roteiro)}` : ''}` : nova.t === 'producoes' ? (nova.edicao ? '#/editor/producoes' : '#/designer/producoes') : nova.t === 'campanhas' ? (nova.id ? hashDaCampanha(nova.id) : HASH_DAS_CAMPANHAS) : nova.t === 'roteiros' ? `#/roteiros${nova.id ? `/${encodeURIComponent(nova.id)}${nova.envio ? '/envio' : ''}` : ''}` : nova.t === 'hoje' ? '#/' : '#/designer';
+const hashDaTela = (nova: Tela) => nova.t === 'vitrine' ? hashDaVitrine(nova.peca) : nova.t === 'editor' ? `#/r/${encodeURIComponent(nova.id)}` : nova.t === 'comparar' ? `#/comparar/${encodeURIComponent(nova.id)}` : nova.t === 'pendencias' ? `#/pendencias${nova.aba ? `/${nova.aba}` : ''}` : nova.t === 'filmes' ? `#/filmes${nova.id ? `/${encodeURIComponent(nova.id)}` : ''}` : nova.t === 'configuracao' ? `#/configuracao${nova.pagina ? `/${nova.pagina}` : ''}` : nova.t === 'pauta' ? hashDaPauta(nova) : nova.t === 'montar' ? `#/pauta/montar${nova.dia ? `/${nova.dia}` : ''}` : nova.t === 'area' ? `#/${nova.area}${nova.roteiro ? `/r/${encodeURIComponent(nova.roteiro)}` : ''}` : nova.t === 'producoes' ? (nova.edicao ? '#/editor/producoes' : '#/designer/producoes') : nova.t === 'campanhas' ? (nova.id ? hashDaCampanha(nova.id) : HASH_DAS_CAMPANHAS) : nova.t === 'roteiros' ? `#/roteiros${nova.id ? `/${encodeURIComponent(nova.id)}${nova.envio ? '/envio' : ''}` : ''}` : nova.t === 'hoje' ? '#/' : '#/designer';
 /** O endereço aponta para uma tela que o app não conhece (e caiu no Hoje, #269). */
 const hashDesconhecido = () => telaDoHash().t === 'hoje' && !/^#?\/?$/.test(location.hash) && !pedeASuaSemana(location.hash);
 /** O aviso de quem chega pelo endereço a uma tela que a demonstração não tem (#583). */
@@ -360,19 +361,15 @@ export function App() {
   // vai para o Hoje
   const filmesFechados = pronto && tela.t === 'filmes' && !haTelaDeFilmes();
   useTelaFechada(filmesFechados, 'Os Filmes não estão ligados por aqui.', HOJE, levar);
-  // as telas sem dado nem função na demonstração (#583: as Duplicadas, os Padeiros (#603) e os Roteiros do editor): quem chega
-  // pelo endereço vai para o Hoje, como nos Filmes (a Correção de grafia, que mora na Configuração, fecha pelo aviso dela)
-  const semTelaNaDemo = pronto && ehDemonstracao() && (tela.t === 'cadastros' || (tela.t === 'configuracao' && tela.pagina === 'padeiros') || (tela.t === 'area' && tela.area === 'editor' && !tela.roteiro));
+  // as telas sem dado nem função na demonstração (#583: os Padeiros (#603) e os Roteiros do editor): quem chega pelo
+  // endereço vai para o Hoje, como nos Filmes (a Correção de grafia, que mora na Configuração, fecha pelo aviso dela)
+  const semTelaNaDemo = pronto && ehDemonstracao() && ((tela.t === 'configuracao' && tela.pagina === 'padeiros') || (tela.t === 'area' && tela.area === 'editor' && !tela.roteiro));
   useTelaFechada(semTelaNaDemo, AVISO_DA_TELA_FORA_DA_DEMO, HOJE, levar);
   // as Pendências (#594) e as portas delas (#595: o item da Configuração), pela mesma regra do servidor: quem não as vê
   // vai para o Hoje
   const vejoAsPendencias = veAsPendencias({ administradorDeVerdade: souAdministradorDeVerdade(), demonstracao: ehDemonstracao() });
   const pendenciasFechadas = pronto && tela.t === 'pendencias' && !vejoAsPendencias;
   useTelaFechada(pendenciasFechadas, ehDemonstracao() ? AVISO_DA_TELA_FORA_DA_DEMO : 'As Pendências são só do Administrador.', HOJE, levar);
-  // as Duplicadas são de quem tem a manutenção (#603: quem só cuida dos cadastros tem os Padeiros, na Configuração): quem
-  // chega pelo endereço sem ela vai para o Hoje, com o aviso, em vez de uma tela vazia
-  const cadastrosFechado = pronto && !ehDemonstracao() && tela.t === 'cadastros' && !manutencaoDosCadastros();
-  useTelaFechada(cadastrosFechado, 'As Duplicadas são de quem tem a manutenção.', HOJE, levar);
   // montar a pauta (#123) é só da coordenação: quem não é vai para a Pauta (o servidor também recusa)
   const montarFechado = pronto && tela.t === 'montar' && !noMontar().entra;
   useTelaFechada(montarFechado, 'Só a coordenação monta a pauta.', PAUTA, levar);
@@ -383,9 +380,10 @@ export function App() {
   useTelaFechada(!!configuracaoFechada, configuracaoFechada, HOJE, levar);
   // o endereço antigo de uma página da Configuração (#368: #/configuracao/pauta) vira o da página que tomou o lugar dela
   useEffect(() => {
-    if (tela.t !== 'configuracao' || !tela.pagina) return;
+    if (!((tela.t === 'configuracao' && tela.pagina) || tela.t === 'pendencias')) return;
     const novo = hashDaTela(tela);
-    // (#603: #/cadastros/padeiros também, que agora é a página Padeiros)
+    // (#603: #/cadastros/padeiros também, que agora é a página Padeiros; #604: #/cadastros/duplicadas, a aba Duplicadas
+    // das Pendências)
     if (/^#\/(configuracao|cadastros)\/[a-z]+\/?$/.test(location.hash) && location.hash.replace(/\/$/, '') !== novo)
       try {
         history.replaceState(null, '', novo);
@@ -793,7 +791,7 @@ export function App() {
       />
       <span className="espaco" />
       <LupaDoTopo />
-      <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={manutencaoDosCadastros() ? () => ir({ t: 'cadastros' }) : undefined} configuracao={minhasPaginasDaConfiguracao().length ? () => ir({ t: 'configuracao' }) : undefined} correcoes={haCorrecaoDeGrafia() ? () => ir({ t: 'configuracao', pagina: 'grafia' }) : undefined} />
+      <Perfil identidade={identidade} definirPerfil={definirPerfil} configuracao={minhasPaginasDaConfiguracao().length ? () => ir({ t: 'configuracao' }) : undefined} correcoes={haCorrecaoDeGrafia() ? () => ir({ t: 'configuracao', pagina: 'grafia' }) : undefined} />
     </header>
     <RoteiroDaDemonstracao />
     </>
@@ -809,7 +807,7 @@ export function App() {
       <CaminhosDoTopo atual={atual} dentro={dentro} hoje={irParaOHoje} producoes={area === 'editor' ? () => ir({ t: 'producoes', edicao: true }) : undefined} producoesEm="#/editor/producoes" roteiros={area === 'editor' && ehDemonstracao() ? undefined : () => ir({ t: 'area', area })} roteirosEm={`#/${area}`} pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })} />
       <span className="espaco" />
       <LupaDoTopo />
-      <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={manutencaoDosCadastros() ? () => ir({ t: 'cadastros' }) : undefined} filmes={temFilmes() ? () => ir({ t: 'filmes' }) : undefined} configuracao={minhasPaginasDaConfiguracao().length ? () => ir({ t: 'configuracao' }) : undefined} correcoes={haCorrecaoDeGrafia() ? () => ir({ t: 'configuracao', pagina: 'grafia' }) : undefined} />
+      <Perfil identidade={identidade} definirPerfil={definirPerfil} filmes={temFilmes() ? () => ir({ t: 'filmes' }) : undefined} configuracao={minhasPaginasDaConfiguracao().length ? () => ir({ t: 'configuracao' }) : undefined} correcoes={haCorrecaoDeGrafia() ? () => ir({ t: 'configuracao', pagina: 'grafia' }) : undefined} />
     </header>
     <RoteiroDaDemonstracao />
     </>
@@ -821,7 +819,7 @@ export function App() {
     const c = caminhoNaBarra(areaDoPapel, tela, daArea);
     return ehAreaDosRoteiros(areaDoPapel) ? topoDaArea(areaDoPapel, c.atual, dentro || c.dentro) : topoDaDesigner(c.atual, dentro || c.dentro);
   };
-  /** A barra do topo das telas fora dos caminhos (os Cadastros e a Configuração, #209), com a lupa no lugar de todas. */
+  /** A barra do topo das telas fora dos caminhos (a Configuração e as Pendências, #209), com a lupa no lugar de todas. */
   const topoComum = () => topoDoPapel();
   /** A barra do topo da tela em que a pessoa está, com o caminho dela marcado: a que fica quando a tela cai (#266). */
   const topoDoHoje = () => topoDoPapel('hoje');
@@ -853,7 +851,7 @@ export function App() {
       {/* #266: um dado inesperado derruba só a tela, não o app inteiro: a barra do topo e o aviso ficam no lugar */}
       <ProtecaoDaTela key={vistoNoSeletor?.id ?? 'eu'} chave={hashDaTela(tela)} topo={topoDaTela()}>
       {tela.t === 'hoje' && <Hoje topo={topoDoHoje()} volta={volta} roteiros={roteirosDoHoje} montar={montarNoDia} irDoBlocoPendencias={ir} producoes={(filtros) => ir({ t: 'producoes', filtros })} />}
-      {(tela.t === 'biblioteca' || tela.t === 'comparar') && <Biblioteca hoje={irParaOHoje} key={`${sessao}-${buscaNaFila?.n ?? 0}`} buscaInicial={buscaNaFila?.termo} aoFundo={tela.t === 'comparar'} novos={novos} falhas={falhas} chegou={chegou} lendo={lendo} tirarFalha={(nome) => setFalhas((f) => f.filter((x) => x.nome !== nome))} abrir={(id) => ir({ t: 'editor', id })} comparar={(id) => ir({ t: 'comparar', id })} abrirArquivo={abrirArquivo} receberArquivos={receberArquivos} criar={(claquete) => void colarComClaquete(claquete)} cadastros={(inicio) => (inicio ? ir({ t: 'configuracao', pagina: 'atracoes', atracaoNova: inicio }) : manutencaoDosCadastros() && ir({ t: 'cadastros' }))} filmes={() => ir({ t: 'filmes' })} configuracao={() => ir({ t: 'configuracao' })} correcoes={() => ir({ t: 'configuracao', pagina: 'grafia' })} pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })} producoes={() => ir({ t: 'producoes' })} campanhas={() => ir({ t: 'campanhas' })} roteiros={() => ir({ t: 'roteiros' })} avisar={avisar} identidade={identidade} definirPerfil={definirPerfil} seletorDeArea={seletorDeArea} />}
+      {(tela.t === 'biblioteca' || tela.t === 'comparar') && <Biblioteca hoje={irParaOHoje} key={`${sessao}-${buscaNaFila?.n ?? 0}`} buscaInicial={buscaNaFila?.termo} aoFundo={tela.t === 'comparar'} novos={novos} falhas={falhas} chegou={chegou} lendo={lendo} tirarFalha={(nome) => setFalhas((f) => f.filter((x) => x.nome !== nome))} abrir={(id) => ir({ t: 'editor', id })} comparar={(id) => ir({ t: 'comparar', id })} abrirArquivo={abrirArquivo} receberArquivos={receberArquivos} criar={(claquete) => void colarComClaquete(claquete)} cadastrarAtracao={(inicio) => ir({ t: 'configuracao', pagina: 'atracoes', atracaoNova: inicio })} filmes={() => ir({ t: 'filmes' })} configuracao={() => ir({ t: 'configuracao' })} correcoes={() => ir({ t: 'configuracao', pagina: 'grafia' })} pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })} producoes={() => ir({ t: 'producoes' })} campanhas={() => ir({ t: 'campanhas' })} roteiros={() => ir({ t: 'roteiros' })} avisar={avisar} identidade={identidade} definirPerfil={definirPerfil} seletorDeArea={seletorDeArea} />}
       {tela.t === 'area' && (
         <MeusRoteiros
           key={tela.area}
@@ -916,7 +914,6 @@ export function App() {
       {tela.t === 'pauta' && <Pauta semana={tela.semana} dia={tela.dia} volta={volta ?? undefined} irPara={(e) => ir({ t: 'pauta', ...e })} voltar={() => ir({ t: 'biblioteca' })} montar={montarNoDia} topo={topoDoPapel('pauta')} />}
       {tela.t === 'vitrine' && pronto && vitrineAberta && <Vitrine topo={topoComum()} peca={tela.peca} />}
       {tela.t === 'pendencias' && !pendenciasFechadas && <Pendencias topo={topoComum()} aba={tela.aba} mudarAba={(aba) => ir({ t: 'pendencias', aba })} />}
-      {tela.t === 'cadastros' && <Cadastros topo={topoComum()} avisar={avisar} />}
       </ProtecaoDaTela>
       </TourDestaTela.Provider>
 

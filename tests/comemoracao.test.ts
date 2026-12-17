@@ -3,7 +3,7 @@ import { festaDoSemCadastro, linhaDoTotal, montarTiras } from '../src/ui/regrasD
 
 /* A comemoração do Sem cadastro zerado: as regras puras. Claquetes e keys inventadas. */
 
-const linha = (key: string, ...exemplos: string[]) => ({ key, exemplos });
+const linha = (key: string, ...claquetes: string[]) => ({ key, claquetes });
 
 describe('quando a comemoração dispara', () => {
   it('a key cadastrada era a última linha: dispara, com os exemplos dela como tiras destacadas', () => {

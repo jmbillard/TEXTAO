@@ -1,13 +1,14 @@
 // Ponta a ponta da aba Atrações das Pendências (#600), rodado à parte do vitest: `npm run e2e:pendencias-atracoes`.
 //
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com o Teable falso: duas
-// claquetes "ARENA" que chegaram sem achar a atração e cinco atrações fictícias no cadastro do PROMeiro. Três têm falta:
-// a Arena Fictícia (sem key e sem categoria, com a key ARENA de palpite), a Copa do Morro (sem categoria, com ESPORTES
-// de palpite, das outras Copas) e a Praia Nova (sem key). O Administrador abre `#/pendencias` e a aba Atrações vem
-// primeiro. O nome abre o contexto (as claquetes e as Produções que a key liga). O check aceita a key, que fica gravada
-// com "corrigir"; o corrigir desfaz e devolve o campo. A categoria escolhida no seletor (a folha no pé, no celular) tira
-// o cartão, e o Desfazer da caixinha o devolve. A key que já é de outra atração pede a conferência e o "Usar mesmo
-// assim". No fim, a lista vazia, as keys no cadastro e o conflito para a Configuração resolver. No computador (1440) e
+// claquetes "ARENA" que chegaram sem achar a atração e seis atrações fictícias no cadastro do PROMeiro. Quatro têm
+// falta: a Arena Fictícia (sem key e sem categoria, com a key ARENA de palpite), a Copa do Morro e a Copa do Sertão (sem
+// categoria, com ESPORTES de palpite, das outras Copas) e a Praia Nova (sem key). O Administrador abre `#/pendencias` e
+// a aba Atrações vem primeiro. O nome abre o contexto (as claquetes e as Produções que a key liga). O check aceita a
+// key pelo teclado, que fica gravada com "corrigir", e o foco passa à categoria do mesmo cartão; o corrigir desfaz e
+// devolve o campo. A categoria escolhida no seletor (a folha no pé, no celular) tira o cartão, e o Desfazer da caixinha
+// o devolve. O Enter preso no check da Copa do Morro não aceita o palpite da Copa do Sertão, que recebe o foco. A key
+// que já é de outra atração pede a conferência e o "Usar mesmo assim". No fim, a lista vazia, as keys no cadastro e o conflito para a Configuração resolver. No computador (1440) e
 // no celular (390); com CAPTURAS, também no escuro. Sem unha, sem check verde, nada vaza para o lado.
 //
 // Precisa do Playwright com o Chromium, instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:pendencias-atracoes
@@ -35,6 +36,7 @@ const VOCAB = { programas: [], redatores: [], editores: [], pauta: [] };
 const ARENA = 'Arena Fictícia';
 const MORRO = 'Copa do Morro';
 const PRAIA = 'Praia Nova';
+const SERTAO = 'Copa do Sertão';
 const ontem = (h) => new Date(Date.now() - 86_400_000 + h * 3_600_000).toISOString();
 const arte = (id, n, claquete) => ({
   id,
@@ -70,6 +72,7 @@ async function semear(api) {
   await cadastrar('Copa do Bairro', ['COPA BAIRRO'], 'ESPORTES');
   await cadastrar('Copa da Praia', ['COPA PRAIA'], 'ESPORTES');
   await cadastrar(MORRO, ['COPA MORRO']);
+  await cadastrar(SERTAO, ['COPA SERTAO']);
   await cadastrar(ARENA, []);
   await cadastrar(PRAIA, [], 'SHOWS');
   return cadastro;
@@ -86,12 +89,14 @@ async function naTela(navegador, servidor, aparelho, tema) {
   const falta = (de, campo) => cartao(de).locator(`.falta[data-campo="${campo}"]:not([data-gravada])`);
   const gravada = (de, campo) => cartao(de).locator(`.falta[data-campo="${campo}"][data-gravada]`);
   const caixinha = p.locator('.desfazer:not(.saindo)');
+  const comFoco = () => p.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? '');
+  const focoEm = (rotulo) => p.waitForFunction((r) => document.activeElement?.getAttribute('aria-label') === r, rotulo, { timeout: 10000 });
 
-  // a aba Atrações vem primeiro, com as três atrações em ordem de nome
+  // a aba Atrações vem primeiro, com as quatro atrações em ordem de nome
   const aba = p.locator('.pd-abas [role="tab"]').first();
   assert.equal(await aba.getAttribute('aria-selected'), 'true');
-  assert.equal(await texto(aba), 'Atrações 3');
-  assert.deepEqual(await linhas.locator('.pd-linha-nome b').allTextContents(), [ARENA, MORRO, PRAIA]);
+  assert.equal(await texto(aba), 'Atrações 4');
+  assert.deepEqual(await linhas.locator('.pd-linha-nome b').allTextContents(), [ARENA, MORRO, SERTAO, PRAIA]);
   assert.equal(await falta(ARENA, 'keys').locator('.key').count() > 0, true, 'a key do palpite já no campo');
   assert.equal(await texto(cartao(PRAIA).locator('.pd-categoria')), 'SHOWS', 'a categoria ao lado do nome');
   await coerente(p, `${nome}, a lista`);
@@ -106,9 +111,12 @@ async function naTela(navegador, servidor, aparelho, tema) {
   await coerente(p, `${nome}, o contexto`);
   await capturar(p, `${nome}-2-contexto`);
 
-  // o check aceita a key: gravada, com "corrigir"; a atração segue com a categoria que falta
-  await p.getByRole('button', { name: `Aceitar a sugestão: keys de ${ARENA}` }).click();
+  // o check aceita a key pelo teclado: gravada, com "corrigir"; a atração segue com a categoria que falta, que recebe
+  // o foco
+  await p.getByRole('button', { name: `Aceitar a sugestão: keys de ${ARENA}` }).focus();
+  await p.keyboard.press('Enter');
   await gravada(ARENA, 'keys').waitFor();
+  await focoEm(`Escolher a categoria de ${ARENA}`);
   assert.match(await texto(gravada(ARENA, 'keys')), /ARENA.*gravado.*corrigir/);
   await caixinha.waitFor();
   assert.match(await texto(caixinha), new RegExp(`${ARENA}: keys ARENA`));
@@ -117,35 +125,48 @@ async function naTela(navegador, servidor, aparelho, tema) {
   await coerente(p, `${nome}, a key gravada`);
   await capturar(p, `${nome}-3-gravada`);
 
-  // o corrigir desfaz e devolve o campo com o que foi gravado; aceitar de novo grava outra vez
+  // o corrigir desfaz e devolve o campo com o que foi gravado (sem o check: o palpite já foi aceito); o Guardar grava
+  // outra vez
   await gravada(ARENA, 'keys').getByRole('button', { name: 'corrigir' }).click();
   await falta(ARENA, 'keys').waitFor();
   await p.waitForFunction(() => !document.querySelector('.falta[data-campo="keys"][data-gravada]'), null, { timeout: 10000 });
   assert.deepEqual((await cadastro()).find((a) => a.nome === ARENA).keys, [], 'o corrigir tirou a key');
-  await p.getByRole('button', { name: `Aceitar a sugestão: keys de ${ARENA}` }).click();
+  assert.deepEqual(await falta(ARENA, 'keys').locator('.key').allTextContents(), ['ARENA'], 'o campo volta com o gravado');
+  await falta(ARENA, 'keys').getByRole('button', { name: 'Guardar' }).click();
   await gravada(ARENA, 'keys').waitFor();
 
   // a categoria no seletor: escolher grava e o cartão sai; o Desfazer da caixinha o devolve
   await p.getByRole('button', { name: `Escolher a categoria de ${ARENA}` }).click();
-  const seletor = p.getByRole('dialog', { name: 'Categoria' });
+  const seletor = p.locator('.seletor-atracao:not(.saindo)');
   await seletor.waitFor();
   await coerente(p, `${nome}, o seletor`);
   await capturar(p, `${nome}-4-seletor`);
-  await seletor.locator('[data-valor="SHOWS"]').click();
-  await contar(2);
+  await seletor.getByRole('option', { name: 'SHOWS', exact: true }).click();
+  await contar(3);
   assert.match(await texto(caixinha), new RegExp(`${ARENA}: categoria SHOWS`));
   await caixinha.getByRole('button', { name: 'Desfazer' }).click();
-  await contar(3);
+  await contar(4);
   await falta(ARENA, 'categoria').waitFor();
   assert.equal((await cadastro()).find((a) => a.nome === ARENA).categoria, '', 'o desfazer voltou sem categoria');
   await p.getByRole('button', { name: `Escolher a categoria de ${ARENA}` }).click();
-  await seletor.locator('[data-valor="SHOWS"]').click();
-  await contar(2);
+  await seletor.getByRole('option', { name: 'SHOWS', exact: true }).click();
+  await contar(3);
 
-  // o palpite firme da categoria: o check aceita e o cartão sai
-  await p.getByRole('button', { name: `Aceitar a sugestão: categoria de ${MORRO}` }).click();
-  await contar(1);
+  // o palpite firme da categoria pelo teclado, com o Enter preso: o cartão sai, o foco passa ao check da Copa do Sertão
+  // e a repetição do Enter não o aceita
+  await p.getByRole('button', { name: `Aceitar a sugestão: categoria de ${MORRO}` }).focus();
+  await p.keyboard.down('Enter');
+  await contar(2);
+  await focoEm(`Aceitar a sugestão: categoria de ${SERTAO}`);
+  for (let i = 0; i < 5; i++) await p.keyboard.down('Enter');
+  await p.keyboard.up('Enter');
+  await p.waitForTimeout(600);
+  assert.equal(await linhas.count(), 2, 'o Enter preso não aceitou o palpite seguinte');
+  assert.equal(await comFoco(), `Aceitar a sugestão: categoria de ${SERTAO}`);
   assert.equal((await cadastro()).find((a) => a.nome === MORRO).categoria, 'ESPORTES');
+  assert.equal((await cadastro()).find((a) => a.nome === SERTAO).categoria, '', 'a Copa do Sertão segue sem categoria');
+  await p.keyboard.press('Enter');
+  await contar(1);
 
   // a key que já é de outra atração: pelo teclado, o Enter faz o chip e o Enter no campo vazio guarda; a conferência
   // pede o "Usar mesmo assim"
@@ -156,7 +177,7 @@ async function naTela(navegador, servidor, aparelho, tema) {
   await campo.press('Enter');
   const aviso = falta(PRAIA, 'keys').locator('[role="alert"]');
   await aviso.waitFor();
-  assert.equal(await texto(aviso), 'COPA PRAIA já é key de Copa da Praia.');
+  assert.equal(await texto(aviso), 'COPA PRAIA já é key de Copa da Praia. Com a key em duas atrações, as Produções dessa key ficam em dúvida até o "fica com" da Configuração.');
   assert.deepEqual((await cadastro()).find((a) => a.nome === PRAIA).keys, [], 'a conferência não grava');
   await coerente(p, `${nome}, a conferência`);
   await capturar(p, `${nome}-5-conferir`);
@@ -170,7 +191,7 @@ async function naTela(navegador, servidor, aparelho, tema) {
   await capturar(p, `${nome}-6-vazia`);
   assert.deepEqual(erros, [], `${nome}: erros na página`);
   await ctx.close();
-  console.log(`ok: ${nome}: a lista, o contexto, a key aceita, o corrigir, a categoria no seletor, o Desfazer, o palpite da categoria e a key de outra atração`);
+  console.log(`ok: ${nome}: a lista, o contexto, a key aceita, o corrigir, a categoria no seletor, o Desfazer, o palpite da categoria com o Enter preso, o foco e a key de outra atração`);
 }
 
 async function principal() {

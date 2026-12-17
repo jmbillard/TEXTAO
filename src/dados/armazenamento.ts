@@ -859,11 +859,16 @@ export const revogarPadeiro = (id: string) => pedir<{ padeiro: Padeiro }>(`/api/
 export interface KeySemCadastro {
   key: string;
   roteiros: number;
-  exemplos: string[];
+  /** as claquetes com a key, as mais novas primeiro (até 10) */
+  claquetes: string[];
+  /** outra atração se parece com a key tanto quanto a `sugestao` */
+  empate?: boolean;
   /** Uma atração cadastrada parecida (o nome), ou ''. */
   sugestao: string;
 }
 /** A key de uma claquete e a atração parecida (para ligar sem sair da revisão). */
+/** As claquetes de exemplo de uma key do Sem cadastro: as duas mais novas. */
+export const exemplosDaKey = (k: Pick<KeySemCadastro, 'claquetes'>) => k.claquetes.slice(0, 2);
 export const sugerirLigacao = (claquete: string) => pedir<{ key: string; sugestao: string }>(`/api/cadastros/sugerir?claquete=${encodeURIComponent(claquete)}`);
 /** As claquetes dos últimos 90 dias que têm atração: quantas (distintas) e as ~20 mais recentes. */
 export interface ReconhecidasDoSem {
@@ -1638,9 +1643,8 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
   }
 }
 
-/* ---------- aba Duplicadas dos Cadastros (só administradores) ---------- */
+/* ---------- o recriar do card apagado e a Linha do tempo ---------- */
 
-import type { SecaoDaDuplicada } from '../modelo/duplicadas';
 import type { Etapa, PainelDaMeta } from '../modelo/andamento';
 import { type ClaqueteParaEscolher, type DeForaDaPauta, type DiaDaPauta, type FiltroDaPauta, type LeituraDaPauta, type LinhaDaPauta, type SemanaDaPauta, type Turno } from '../modelo/pauta';
 import type { AusenciaMarcada, EdicaoDoDia, LinhaDoBlocoPendencias, PanoramaDoDia, PautaDeAmanha, PessoaDaEquipe, ProximoDoEditor, RoteirosDoRedator, TrabalhoNaEquipe } from '../modelo/hoje';
@@ -1666,159 +1670,6 @@ import { CHAVE_DO_ESTILO, estiloDe, type EstiloVisual } from '../modelo/estiloVi
 import { CHAVE_DOS_GRUPOS_RECOLHIDOS, comOsRecolhidos, gruposRecolhidosDe, type BancoEmGrade } from '../modelo/gradeDoBanco';
 import { CHAVE_DA_AGENDA_DE_FILMES, formaDaAgenda, type AgendaDeFilmes, type ExibicaoDoFilme, type FilmeDaAgenda, type FormaDaAgenda } from '../modelo/agendaDeFilmes';
 import type { CampoDoFilme, FilmeDoCadastro, FilmeNaBusca, MudancaDoFilme } from '../modelo/edicaoDoFilme';
-export type { SecaoDaDuplicada };
-/** Um caso na lista: as linhas da produção da arte (cada uma de um card) com a mesma claquete, praça e versão. */
-export interface ResumoDaDuplicada {
-  id: string;
-  /** a claquete (na produção) do card que a sugestão deixa ficar */
-  claquete: string;
-  praca: string;
-  versao: string;
-  secao: SecaoDaDuplicada;
-  cards: number;
-  /** pela coluna arquivado da produção */
-  abertos: number;
-  arquivados: number;
-  artesNoAcervo: number;
-  /** há quantos dias a linha mais nova do caso entrou na produção */
-  dias: number;
-}
-export interface ListaDasDuplicadas {
-  /** sem a produção da arte configurada (TEABLE_PG_URL e a ARTE_producao na base do Teable), false */
-  ligado: boolean;
-  /** o modo só olhar (#67): a aba não apaga, para comparar com o relatório do n8n nos primeiros dias */
-  soOlhar: boolean;
-  dias: number;
-  /** quando a produção da arte foi lida (a lista não lê o Trello) */
-  lidoEm: string | null;
-  /** as linhas da produção que contaram: com card, sem filme, no período */
-  linhasLidas: number;
-  /** todos os casos pendentes do período, sem a busca (os ignorados não contam) */
-  pendentes: number;
-  casos: ResumoDaDuplicada[];
-  /** os casos ignorados do período (com a busca), o mais recente primeiro */
-  resolvidas: ResolvidaDaDuplicada[];
-  /** todos os ignorados do período, sem a busca */
-  totalResolvidas: number;
-}
-/** Um caso ignorado ("não é duplicada"): sai da lista até alguém reabrir ou entrar card novo no grupo. */
-export interface ResolvidaDaDuplicada {
-  id: string;
-  claquete: string;
-  praca: string;
-  versao: string;
-  cards: number;
-  /** quem ignorou e quando */
-  por: string;
-  em: string;
-  motivo: string;
-}
-/** Uma ação do Registro: quem ignorou, reabriu, apagou ou recriou o quê e quando. */
-export interface AcaoDoRegistro {
-  id: number;
-  acao: 'ignorar' | 'reabrir' | 'apagar' | 'recriar';
-  caso: string;
-  claquete: string;
-  praca: string;
-  cards: string[];
-  /** apagar e recriar: o card que saiu e o que ficou */
-  card: string | null;
-  fica: string | null;
-  por: string;
-  em: string;
-  motivo: string;
-  /** a ignorada que vale agora: dá para reabrir */
-  podeReabrir: boolean;
-  /** apagar (#67): em curso, feito (o card saiu do Trello), falhou (nada foi apagado) ou recriado depois (#68);
-      recriar: em curso, feito ou falhou (nada ficou no Trello) */
-  estado?: 'em-curso' | 'feito' | 'falhou' | 'recriado';
-  apagado?: { codigo: string; religadas: number; roteiros: number; erro: string; naoDesfeito: string[]; pdfs: number } | null;
-  /** recriar (#68): o código do card apagado e o do card novo, o link dele e o que voltou para ele */
-  recriado?: { codigo: string; novo: string; url: string; religadas: number; roteiros: number; pdfs: number; erro: string; naoDesfeito: string[] } | null;
-}
-/** Um card do caso aberto, como o detalhe compara: só o que a produção da arte do Teable tem (nada é lido do Trello). */
-export interface CardDaDuplicada {
-  /** o card_ID */
-  id: string;
-  /** a claquete na produção da arte */
-  claquete: string;
-  /** a coluna arquivado */
-  arquivado: boolean;
-  /** quando o card foi criado (do próprio card_ID) */
-  criado: string | null;
-  entrada: string | null;
-  entrega: string | null;
-  status: string[];
-  designers: string[];
-  /** artes_quantidade (null sem a coluna preenchida) */
-  artes: number | null;
-  acervo: number;
-  roteiro: { id: string; claquete: string; por: string } | null;
-  /** o link do card no Trello, feito do card_ID */
-  url: string;
-  /** o motivo da sugestão para este card */
-  motivo: string;
-  /** o código que a confirmação de apagar pede: os 4 últimos caracteres do card_ID (o fim do link) */
-  codigo: string;
-  /** a última mudança da linha no Teable: apagar confere que não mudou desde que a tela abriu */
-  modificadoEm: string | null;
-  /** a Produção do card no PROMeiro (null na linha que só o Teable tem): a lixeira apaga por ela */
-  producao: string | null;
-}
-export interface CasoDaDuplicada {
-  id: string;
-  claquete: string;
-  praca: string;
-  versao: string;
-  secao: SecaoDaDuplicada;
-  lidoEm: string;
-  sugestao: { fica: string; saem: string[] };
-  cards: CardDaDuplicada[];
-}
-export const lerDuplicadas = (dias: number, busca = '', renovar = false) =>
-  pedir<ListaDasDuplicadas>(`/api/duplicadas?dias=${dias}${busca.trim() ? `&busca=${encodeURIComponent(busca.trim())}` : ''}${renovar ? '&renovar=1' : ''}`);
-/** O caso aberto; ou, quando um card dele não existe mais no Trello e a dupla se desfez, a frase que diz isso. */
-export type CasoAberto = CasoDaDuplicada | { saiuDasDuplicadas: string };
-export const lerCasoDeDuplicada = (id: string, dias: number) => pedir<CasoAberto>(`/api/duplicadas/caso?id=${encodeURIComponent(id)}&dias=${dias}`);
-export const lerRegistroDasDuplicadas = () => pedir<{ registro: AcaoDoRegistro[] }>('/api/duplicadas/registro').then((r) => r.registro);
-/** Ignora o caso: só o registro do PROMeiro muda (nada no Trello nem no Teable). */
-export const ignorarDuplicada = (id: string, dias: number, motivo: string) =>
-  pedir<{ ok: true }>('/api/duplicadas/ignorar', { method: 'POST', body: JSON.stringify({ id, dias, motivo }) });
-/** O que mudou num card desde que o caso abriu (apagar para e devolve isto). */
-export interface MudancaNaDuplicada {
-  card: string;
-  codigo: string;
-  campo: string;
-  antes: string;
-  depois: string;
-}
-/** O card apagado: quantas artes do acervo e roteiros passaram para o card que fica. */
-export interface ApagadoDaDuplicada {
-  registro: number;
-  card: string;
-  codigo: string;
-  fica: string;
-  religadas: number;
-  roteiros: number;
-  comentou: boolean;
-}
-export type ApagarDuplicada = { ok: true; apagado: ApagadoDaDuplicada } | { ok: false; erro: string; mudou?: MudancaNaDuplicada[]; bloqueado?: boolean };
-/**
- * Apaga um card do caso (#67): o servidor confere o código digitado e relê os cards na produção da arte; se algo mudou
- * desde que a tela abriu, para e devolve o que mudou (nada é apagado).
- */
-export async function apagarDuplicada(caso: CasoDaDuplicada, dias: number, sai: string, fica: string, codigo: string): Promise<ApagarDuplicada> {
-  const vistos = Object.fromEntries(caso.cards.map((c) => [c.id, c]));
-  const r = await fetch('/api/duplicadas/apagar', {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { 'content-type': 'application/json', ...cabecalhos },
-    body: JSON.stringify({ caso: caso.id, dias, sai, fica, codigo, vistos }),
-  });
-  const corpo = (await r.json().catch(() => null)) as (ApagadoDaDuplicada & { erro?: string; mudou?: MudancaNaDuplicada[]; bloqueado?: boolean }) | null;
-  if (r.ok && corpo) return { ok: true, apagado: corpo };
-  return { ok: false, erro: corpo?.erro ?? `O servidor não respondeu (${r.status}).`, mudou: corpo?.mudou, bloqueado: corpo?.bloqueado };
-}
 /** O card recriado da cópia (#68): o card novo e o que voltou para ele. */
 export interface RecriadoDaDuplicada {
   registro: number;
@@ -1837,27 +1688,12 @@ export interface RecriadoDaDuplicada {
   avisos: string[];
 }
 export type RecriarDuplicada = { ok: true; recriado: RecriadoDaDuplicada } | { ok: false; erro: string };
-/** Recria o card apagado pelo apagar `id` do Registro (#68): um card novo, feito só da cópia (nada é lido do Trello). */
-export async function recriarDuplicada(id: number): Promise<RecriarDuplicada> {
-  const r = await fetch('/api/duplicadas/recriar', {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { 'content-type': 'application/json', ...cabecalhos },
-    body: JSON.stringify({ id }),
-  });
-  const corpo = (await r.json().catch(() => null)) as (RecriadoDaDuplicada & { erro?: string }) | null;
-  if (r.ok && corpo) return { ok: true, recriado: corpo };
-  return { ok: false, erro: corpo?.erro ?? `O servidor não respondeu (${r.status}).` };
-}
-/** Liga ou desliga o modo só olhar das Duplicadas (a chave DUPLICADAS_SO_OLHAR da configuração). */
-export const mudarModoDasDuplicadas = (soOlhar: boolean) => pedir<{ soOlhar: boolean }>('/api/duplicadas/modo', { method: 'POST', body: JSON.stringify({ soOlhar }) });
 /** A Linha do tempo (#89) da Produção de um card: o estado de agora e os eventos. Sem Produção, producao é null. */
 export interface LinhaDoTempo {
   producao: (ProducaoDaLinha & { id: string; claquete: string }) | null;
   eventos: EventoDaLinha[];
 }
 export const lerLinhaDoTempo = (card: string) => pedir<LinhaDoTempo>(`/api/linha-do-tempo?card=${encodeURIComponent(card)}`);
-export const reabrirDuplicada = (id: string) => pedir<{ ok: true }>('/api/duplicadas/reabrir', { method: 'POST', body: JSON.stringify({ id }) });
 
 /* ---------- a tela de Configuração (só administradores) ---------- */
 
@@ -2403,7 +2239,8 @@ export interface LeituraDoHoje {
   edicao?: EdicaoDoDia & { erro?: string };
   amanha?: PautaDeAmanha;
   ausencias?: AusenciaMarcada[];
-  /** o Precisa de você (#276), de quem cuida da Configuração: as pessoas esperando o OK, as duplicadas e o sistema */
+  /** o bloco Pendências (#276, #595; o campo guarda o nome do Precisa de você): as listas das Pendências, as pessoas
+      esperando o OK e o sistema */
   precisa?: LinhaDoBlocoPendencias[];
   /** o No ar hoje (#276), de quem só vê (o Convidado liberado): as Produções que vão ao ar hoje, só para ler */
   noAr?: CardDaProducao[];
@@ -2571,10 +2408,6 @@ export const lerEscolhasDaArte = async () => (await pedir<{ escolhas: { nome: st
 /** Apagar a Produção no card aberto (#297): só no PROMeiro, ou também no Trello (depois do desfazer). */
 export const apagarProducao = (producao: string, trello: boolean) => pedir<{ feito: true; producao: string; trello: boolean }>('/api/producoes/apagar', { method: 'POST', body: JSON.stringify({ producao, trello }) });
 /** O desfazer do apagar (#297): a Produção volta como estava. */
-/** A lixeira das Duplicadas: a Produção sai do PROMeiro e, depois do desfazer, a linha dela sai do Teable (o acervo
-    passa para a Produção `fica`). */
-export const apagarProducaoDaDuplicada = (producao: string, fica: string | null) => pedir<{ feito: true; producao: string; trello: boolean; teable: boolean }>('/api/duplicadas/apagar-producao', { method: 'POST', body: JSON.stringify({ producao, fica }) });
-export const devolverProducaoDaDuplicada = (producao: string) => pedir<{ feito: true; producao: string }>('/api/duplicadas/devolver-producao', { method: 'POST', body: JSON.stringify({ producao }) });
 export const devolverProducao = (producao: string) => pedir<{ feito: true; producao: string }>('/api/producoes/devolver', { method: 'POST', body: JSON.stringify({ producao }) });
 export const mudarEtiquetaDaArte = (producao: string, etiqueta: string, poe: boolean) => pedir<RespostaDoCardAberto>('/api/producoes/etiqueta', { method: 'POST', body: JSON.stringify({ producao, etiqueta, poe }) });
 /** Pôr (ou tirar) uma etiqueta da edição (#237) na claquete daquela posição da Pauta. */

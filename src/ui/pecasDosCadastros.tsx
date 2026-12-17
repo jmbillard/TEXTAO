@@ -1,8 +1,9 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactNode, type Ref } from 'react';
 import { acentuar } from '../modelo/acento';
-import { atualizarVocabulario, lerCadastros, sugerirLigacao, temCadastros, zerarAcervo, type AcervoDaAtracao, type AtracaoCadastro, type KeyCadastro, type KeySemCadastro } from '../dados/armazenamento';
+import { atualizarVocabulario, exemplosDaKey, lerCadastros, sugerirLigacao, temCadastros, zerarAcervo, type AcervoDaAtracao, type AtracaoCadastro, type KeyCadastro, type KeySemCadastro } from '../dados/armazenamento';
 import { acharPrograma, atracoesDaKeyEmConflito, atracoesSugeridasPorDentro, categoriaDaAtracao, keysDaAtracao, quantasAtracoes, semAcento } from '../modelo/vocabularios';
 import { atracaoNaBusca, categoriaSugerida, sugeridasPelaClaquete } from '../modelo/ligarAtracao';
+import { keyComparavel } from '../modelo/atracoesDaConfiguracao';
 import { cadastroDaBusca } from '../modelo/cadastroNaBusca';
 import { semPracaNoComeco, semPracaNoFim } from '../modelo/pracas';
 import { Icone } from './icones';
@@ -16,13 +17,8 @@ import './cardUniversal.css';
    da atração pela claquete, a busca de ligar (MenuLigar), a linha do Sem cadastro, as keys (o chip, o "+ key"), o
    acervo e o novo pacote. A página Atrações da Configuração e o "Ligar a…" da fila usam as mesmas. */
 
-export const comoKey = (s: string) =>
-  semAcento(s)
-    .toUpperCase()
-    .replace(/&/g, 'E')
-    .replace(/[^A-Z0-9 ]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+/** A key como a pauta escreve: a regra única das keys (`keyComparavel`, a mesma do servidor). */
+export const comoKey = keyComparavel;
 
 const MINUSCULAS = new Set(['da', 'de', 'do', 'das', 'dos', 'na', 'no', 'nas', 'nos', 'e', 'a', 'o', 'em', 'com']);
 /** Claquete que veio do nome do arquivo está toda em maiúsculas: o nome da atração sai em caixa de título. */
@@ -227,7 +223,7 @@ export function MenuLigar({ atracoes, ligar, nova, cadastrar, fechar, dentro = f
     if (!oferta || !cadastrar) return;
     // #351: a categoria que as parecidas sugerem (as da claquete e as que a busca acha)
     const parecidas = [...doTopo, ...(oferta.parecida ? [oferta.parecida] : []), ...achadas];
-    setCadastro({ nome: oferta.nome, outra: !!oferta.parecida, categoria: categoriaSugerida(parecidas, categoriaDaAtracao) });
+    setCadastro({ nome: oferta.nome, outra: !!oferta.parecida, categoria: categoriaSugerida(parecidas, categoriaDaAtracao)?.valor ?? '' });
   };
   /** O "+ Nova": com o nome (a busca), cria; com a busca vazia e `pedirONome`, o campo passa a pedir o nome. */
   const fazerANova = () => {
@@ -578,7 +574,7 @@ export function LinhaSemCadastro({ k, abrir, ligar, ignorar }: { k: KeySemCadast
           Ligar…
         </button>
       </div>
-      <div className="exemplos">{k.exemplos.map((e) => <span key={e}>{e}</span>)}</div>
+      <div className="exemplos">{exemplosDaKey(k).map((e) => <span key={e}>{e}</span>)}</div>
       <button type="button" className="ignorar-key" title="Ignorar: não é atração" aria-label={`Ignorar ${k.key}`} onClick={ignorar}>
         <Icone nome="fechar" tam={11} traco={2.4} />
       </button>
@@ -588,10 +584,12 @@ export function LinhaSemCadastro({ k, abrir, ligar, ignorar }: { k: KeySemCadast
 
 /**
  * A entrada de chips: cada item é um chip com o tirar. O Enter, a vírgula e sair do campo criam o chip; o Backspace no
- * campo vazio tira o último; colar um texto com vírgulas (ou uma por linha) cria vários. Repetido não entra.
+ * campo vazio tira o último; colar um texto com vírgulas (ou uma por linha) cria vários. Repetido não entra. O Esc joga
+ * fora o que se digitava (não vira chip ao sair do campo).
  * @param comoItem como o texto vira item (padrão: a key, `comoKey`); o que fica vazio não entra
+ * @param foco o campo é para onde o foco vai depois de um passo nas Pendências (`data-foco`)
  */
-export function Chips({ itens, mudar, rotulo, placeholder, comoItem = comoKey, className = '' }: { itens: string[]; mudar: (k: string[]) => void; rotulo: string; placeholder: string; comoItem?: (t: string) => string; className?: string }) {
+export function Chips({ itens, mudar, rotulo, placeholder, comoItem = comoKey, className = '', foco = false }: { itens: string[]; mudar: (k: string[]) => void; rotulo: string; placeholder: string; comoItem?: (t: string) => string; className?: string; foco?: boolean }) {
   const [texto, setTexto] = useState('');
   const incluir = (partes: string[]) => {
     const novos = [...new Set(partes.map(comoItem).filter(Boolean))].filter((k) => !itens.includes(k));
@@ -610,6 +608,7 @@ export function Chips({ itens, mudar, rotulo, placeholder, comoItem = comoKey, c
       ))}
       <input
         aria-label={rotulo}
+        data-foco={foco || undefined}
         value={texto}
         placeholder={itens.length ? '' : placeholder}
         onChange={(e) => setTexto(e.target.value)}
@@ -624,6 +623,7 @@ export function Chips({ itens, mudar, rotulo, placeholder, comoItem = comoKey, c
             e.preventDefault();
             incluir([texto]);
           } else if (e.key === 'Backspace' && !texto && itens.length) mudar(itens.slice(0, -1));
+          else if (e.key === 'Escape') setTexto('');
         }}
         onBlur={() => incluir([texto])}
       />
