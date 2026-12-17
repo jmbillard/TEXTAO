@@ -1294,6 +1294,29 @@ describe('a tela de produções: os filtros "sem designer" e "meus cards", lembr
   });
 });
 
+/* As praças desligadas no filtro da Dock (#607): a lista das siglas, nas preferências da pessoa. */
+describe('a tela de produções: as praças desligadas no filtro, lembradas por pessoa', () => {
+  const CHAVE = 'producoes.pracasDesligadas';
+  type Servidor = Awaited<ReturnType<typeof comServidor>>;
+  const lembradas = async (s: Servidor, quem: 'ana' | 'chefe') => ((await (await s[quem]('/api/eu')).json()) as { preferencias: Record<string, unknown> }).preferencias;
+  const escolher = (s: Servidor, quem: 'ana' | 'chefe', corpo: unknown) => s[quem]('/api/eu/preferencias', { method: 'PUT', body: JSON.stringify(corpo) });
+
+  it('grava e lê as praças desligadas de cada pessoa, também a lista vazia; recusa o que não vale', async () => {
+    const s = await comServidor();
+    expect((await escolher(s, 'ana', { [CHAVE]: ['SP', 'RJ'] })).status).toBe(200);
+    expect(await lembradas(s, 'ana')).toMatchObject({ [CHAVE]: ['SP', 'RJ'] });
+    expect(await lembradas(s, 'chefe')).not.toHaveProperty(CHAVE);
+    expect((await escolher(s, 'ana', { [CHAVE]: [] })).status).toBe(200);
+    expect(await lembradas(s, 'ana')).toMatchObject({ [CHAVE]: [] });
+    for (const valor of [null, 'SP', { SP: true }, [1], ['x'.repeat(41)]]) {
+      const r = await escolher(s, 'chefe', { [CHAVE]: valor });
+      expect(r.status).toBe(400);
+      expect((await r.json()).erro).toBe('Praças desligadas inválidas: mande a lista das siglas das praças.');
+    }
+    expect(await lembradas(s, 'chefe')).not.toHaveProperty(CHAVE);
+  });
+});
+
 /* A visão das Produções (#223, #239): a visualização (Lista ou Kanban) e o agrupamento (praça, designer ou atração), nas
    preferências da pessoa. */
 describe('a tela de produções: a visão e o layout, lembrados por pessoa', () => {
