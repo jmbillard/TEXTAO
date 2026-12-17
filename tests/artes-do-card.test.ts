@@ -72,7 +72,7 @@ describe('Artes do card', () => {
     expect(await artes.incluir('  GC  ')).toEqual({ ok: true, aviso: 'O Trello não recebeu: ficou só no PROMeiro.' });
     expect(nomes(artes.ler().artes)).toEqual(['GC']);
     expect(await artes.incluirAlteracao(' trocar a cor ')).toEqual({ ok: true, aviso: '' });
-    expect(nomes(artes.ler().artes)).toEqual(['GC', 'ALTERAÇÃO: TROCAR A COR']);
+    expect(nomes(artes.ler().artes)).toEqual(['GC', 'ALTERAÇÃO: trocar a cor']);
     // o vazio não pede nada
     await artes.incluir('   ');
     expect(servidor.pedidos).toHaveLength(2);

@@ -1,0 +1,65 @@
+/* As Pendências (#594). Cada item é um cartão próprio, com o visual da seção da Configuração (o --papel, o fio --regua e
+   o raio de 18 px), com espaço sobre a mesa entre eles; dentro do item, uma camada só. A lista tem no máximo 860 px; só
+   o caso das Duplicadas abre ao lado, no computador, e rola num filho de dentro, com o recuo do raio. Sem unha: o caso
+   aberto se marca pelo peso do nome. */
+/* o pé guarda o lugar das caixinhas do desfazer: a altura delas (`--sobe-do-desfazer`, que a caixinha mede) mais a
+   distância delas até a borda de baixo; sem caixinha, nada */
+.pd-tela { --pd-pe: calc(var(--sobe-do-desfazer, 0px) + min(var(--sobe-do-desfazer, 0px), 24px)); max-width: var(--largura-quadro); margin: 0 auto; padding: 0 32px; color: var(--tinta); font: 400 14px/1.45 var(--sans); }
+.pd-tela h1 { margin: 0; font: 400 40px/1.1 var(--serifa); letter-spacing: -0.01em; }
+.pd-tela p { margin: 0; }
+.pd-linha, .pd-linha-nome { scroll-margin: 70px 0 calc(var(--pd-pe) + 14px); }
+
+/* o título e, ao lado, a praça: acima das abas, vale para todas */
+.pd-titulo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 6px 0 12px; }
+
+/* a barra das abas fica presa no alto ao rolar */
+.pd-barra { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 8px 0; background: var(--mesa); border-bottom: 1px solid var(--regua); }
+.pd-abas { flex-wrap: wrap; gap: 4px; min-width: 0; }
+.pd-abas > button { flex: none; white-space: nowrap; }
+.pd-aviso { padding-top: 12px; color: var(--falta); font-size: 12.5px; font-weight: 500; overflow-wrap: anywhere; }
+
+/* o corpo: a lista e, no computador, o caso aberto ao lado */
+.pd-corpo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; padding: 14px 0 28px; }
+.pd-corpo[data-painel] { grid-template-columns: minmax(300px, 0.62fr) minmax(0, 1fr); }
+.pd-lista { min-width: 0; }
+.pd-corpo:not([data-painel]) .pd-lista { max-width: 860px; }
+.pd-painel { position: sticky; top: 70px; display: flex; min-width: 0; max-height: calc(100vh - 98px - var(--pd-pe)); padding: 14px 0; border: 1px solid var(--regua); border-radius: 18px; background: var(--papel); transition: max-height var(--medio) var(--suave); }
+.pd-painel-rolo { flex: 1; min-width: 0; overflow-y: auto; padding: 4px 20px; display: flex; flex-direction: column; gap: 12px; scrollbar-width: thin; }
+.pd-caso-titulo { margin: 0; font: 500 21px/1.2 var(--serifa); overflow-wrap: anywhere; }
+
+/* o cartão do caso: o espaço entre os cartões fica dentro da vaga, para os vizinhos deslizarem quando um sai */
+.pd-linha { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px 16px; margin-bottom: 10px; padding: 12px 18px; border: 1px solid var(--regua); border-radius: 18px; background: var(--papel); }
+.pd-linha-nome { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; min-width: 0; min-height: 34px; padding: 4px 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pd-linha-nome b { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+.pd-corpo[data-painel] .pd-linha:not([data-ativa]) .pd-linha-nome b { font-weight: 500; }
+.pd-corpo[data-painel] .pd-linha[data-ativa] .pd-linha-nome b { font-weight: 700; }
+.pd-linha-nome[aria-expanded] { padding-right: 26px; }
+.pd-linha-nome > svg { position: absolute; right: 4px; top: 14px; color: var(--tinta3); transition: transform var(--rapido) var(--suave); }
+.pd-linha-nome[aria-expanded='true'] > svg { transform: rotate(180deg); }
+.pd-sub { flex: 1 1 100%; color: var(--tinta2); font-size: 12.5px; }
+.pd-dobra { min-width: 0; }
+
+/* o fim da lista */
+.pd-fim { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 20px; border: 1px solid var(--regua); border-radius: 18px; background: var(--papel); }
+
+/* o pé guarda o lugar da caixinha do desfazer: ela nunca fica por cima de um botão ou da lista */
+.pd-pe { position: sticky; bottom: 0; z-index: 15; height: var(--pd-pe); background: var(--mesa); transition: height var(--medio) var(--suave); }
+@media (prefers-reduced-motion: reduce) { .pd-pe, .pd-painel, .pd-linha-nome > svg { transition: none; } }
+
+@media (max-width: 1099px) {
+  .pd-tela { padding: 0 20px; }
+}
+@media (max-width: 700px) {
+  .pd-tela { padding: 0 16px; }
+  .pd-tela h1 { font-size: 30px; }
+  .pd-linha { padding: 12px 14px; }
+}
+/* o toque: alvos de 44 px; as abas numa linha só, que rola de lado sem barra */
+@media (max-width: 600px), (pointer: coarse) {
+  .pd-linha-nome, .pd-abas > button { min-height: 44px; }
+  .pd-praca > button { min-height: 44px; }
+}
+@media (max-width: 600px) {
+  .pd-tela { --pd-pe: calc(var(--sobe-do-desfazer, 0px) + min(var(--sobe-do-desfazer, 0px), 16px)); }
+  .pd-abas { flex-wrap: nowrap; gap: 0; overflow-x: auto; scrollbar-width: none; }
+}

@@ -3,6 +3,7 @@ import { contaDasArtes } from '../modelo/alteracoes';
 import { createContext, Fragment, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as PointerDoReact, type ReactNode } from 'react';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import { lembrarAOrdemDosCards, lembrarOQuadro, ordemDosCardsLembrada, quadroLembrado } from '../dados/armazenamento';
+import { useMedia } from './useMedia';
 import { podarAOrdemDosCards, type EscolhaDoQuadro, type OrdemDosCards } from '../modelo/quadroDasProducoes';
 import { QuadroDasProducoes } from './QuadroDasProducoes';
 import { blocosRecolhidos, filtrosDasProducoes, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, diasLembrados, lembrarOsDias, tamanhosDasPracas, lembrarOsTamanhos, pracasDesligadasLembradas, lembrarPracasDesligadas, lerProducoesPorPraca, mudarEtapaDaProducao, mudarDesignerDaProducao, ordemDasPracas, armazenamento, lerPautaDaEdicao, minhasPracasNoPapel, mudarEdicaoDaClaquete, pode, desfazerOPedido, lerORascunhoDoPedido, guardarORascunhoDoPedido, type RascunhoDoPedidoLido } from '../dados/armazenamento';
@@ -330,17 +331,7 @@ const fraseDoSair = (c: CardDaProducao) => `Você saiu de ${c.claquete || 'a Pro
 
 /** O celular (#112): ali, a mudança é só pelos botões. A mesma largura do CSS. */
 const NO_CELULAR = '(max-width: 600px)';
-function useNoCelular() {
-  const [sim, setSim] = useState(() => typeof matchMedia === 'function' && matchMedia(NO_CELULAR).matches);
-  useEffect(() => {
-    if (typeof matchMedia !== 'function') return;
-    const m = matchMedia(NO_CELULAR);
-    const mudou = () => setSim(m.matches);
-    m.addEventListener('change', mudou);
-    return () => m.removeEventListener('change', mudou);
-  }, []);
-  return sim;
-}
+const useNoCelular = () => useMedia(NO_CELULAR);
 
 /** Quanto dura a chegada de um bloco (as colunas em cascata, o nome girando). */
 const CHEGADA_MS = 600;

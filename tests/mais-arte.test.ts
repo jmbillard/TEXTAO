@@ -4,7 +4,7 @@
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MaisArte } from '../src/ui/pecasDoCard';
+import { CAMPO_DA_ALTERACAO, MaisArte } from '../src/ui/pecasDoCard';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -68,15 +68,16 @@ describe('o "+ arte" em sequência (#289)', () => {
     expect(incluir).not.toHaveBeenCalled();
   });
 
-  it('a alteração usa a mesma peça: o rótulo, o nome do campo e o tamanho', () => {
+  it('a alteração usa a mesma peça: o rótulo, o nome do campo e o tamanho; o texto fica na caixa em que foi escrito (#605)', () => {
     const incluir = vi.fn();
-    mostrar({ incluir, rotulo: '+ alteração', campo: { rotulo: 'O texto da alteração nova', dica: 'o texto da alteração', maximo: 100 } });
+    mostrar({ incluir, rotulo: '+ alteração', campo: CAMPO_DA_ALTERACAO });
     act(() => botao('+ alteração')!.click());
     expect(campo()!.getAttribute('aria-label')).toBe('O texto da alteração nova');
     expect(campo()!.maxLength).toBe(100);
-    escrever('trocar o selo');
+    escrever('trocar o selo da Globo');
+    expect(campo()!.value).toBe('trocar o selo da Globo');
     enter();
-    expect(incluir.mock.calls).toEqual([['TROCAR O SELO']]);
+    expect(incluir.mock.calls).toEqual([['trocar o selo da Globo']]);
     expect(campo()).not.toBeNull();
   });
 });

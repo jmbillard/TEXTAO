@@ -6,10 +6,12 @@ import { linhaDoTempoDoCard, type EventoDaLinha } from '../src/modelo/linhaDoTem
    é um item com "ALTERAÇÃO: " na frente; ao ler de volta, o prefixo a põe de novo na lista das alterações. */
 
 describe('o prefixo da alteração', () => {
-  it('a alteração vai ao checklist com "ALTERAÇÃO: " na frente, sem repetir', () => {
+  it('a alteração vai ao checklist com "ALTERAÇÃO: " na frente, sem repetir, e o texto na caixa em que foi escrito (#605)', () => {
     expect(PREFIXO_DA_ALTERACAO).toBe('ALTERAÇÃO: ');
-    expect(comOPrefixo('sorteio dia 13')).toBe('ALTERAÇÃO: SORTEIO DIA 13');
+    expect(comOPrefixo('sorteio dia 13')).toBe('ALTERAÇÃO: sorteio dia 13');
+    expect(comOPrefixo('Trocar o selo da Globo')).toBe('ALTERAÇÃO: Trocar o selo da Globo');
     expect(comOPrefixo('ALTERAÇÃO: SORTEIO')).toBe('ALTERAÇÃO: SORTEIO');
+    expect(comOPrefixo('alteração: sorteio')).toBe('ALTERAÇÃO: sorteio');
   });
   it('a leitura de volta reconhece o prefixo como o Trello o deixar (sem acento, minúsculas, sem espaço)', () => {
     for (const n of ['ALTERAÇÃO: SORTEIO', 'alteração: sorteio', 'ALTERACAO:SORTEIO', '  Alteracao :  sorteio']) {

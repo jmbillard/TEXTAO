@@ -1,0 +1,178 @@
+/* As Pendências (#593, #594): a tela só do Administrador que junta o que está errado nos dados, uma aba por lista. Este
+   é o modelo puro: recebe os itens de cada lista (a entrada que o servidor monta) e devolve, para a praça escolhida e a
+   busca, as abas na ordem com a contagem, os itens que a tela mostra e se há itens nas outras praças. A cerca de quem
+   vê é do servidor (o 403) e do App (a tela fechada).
+
+   As listas são dados: cada uma diz o nome, o ícone, a praça do item (quando a praça escolhida vale para ela), onde a
+   busca procura, a ordem da fila e como o que foi apagado nesta janela sai dela. Uma lista nova é uma linha em
+   `ItensDasPendencias` e uma em `LISTAS_DAS_PENDENCIAS`. Por enquanto, só as Duplicadas: a fila única dos casos dos
+   últimos 90 dias, sem classificação nem palpite de qual card sai. */
+import type { Etapa } from './producao.ts';
+import { semAcento } from './vocabularios.ts';
+
+export interface ArteDoCard {
+  nome: string;
+  entregue: boolean;
+}
+
+/** Um card de um caso de Duplicadas, com o que a comparação dos cards mostra. */
+export interface CardNaComparacao {
+  /** o id do card no Trello */
+  card: string;
+  /** a Produção do card no PROMeiro (null na linha que só o Teable tem: não tem lixeira) */
+  producao: string | null;
+  /** o fim do link do card, o que a tela mostra no lugar do número */
+  codigo: string;
+  claquete: string;
+  /** quando entrou (ISO) */
+  entrada: string | null;
+  etapa: Etapa;
+  designers: string[];
+  /** quando o roteiro guardado foi para o card (ISO); null: o card não tem roteiro */
+  roteiro: string | null;
+  artes: ArteDoCard[];
+  url: string;
+}
+
+/** O card que tem a Produção no PROMeiro: só ele tem lixeira. */
+export type CardComProducao = CardNaComparacao & { producao: string };
+export const temProducao = (c: CardNaComparacao): c is CardComProducao => c.producao !== null;
+
+/** Um caso de Duplicadas: os cards com a mesma claquete, praça e versão, do que entrou primeiro ao mais novo. */
+export interface CasoDasPendencias {
+  id: string;
+  titulo: string;
+  praca: string;
+  cards: CardNaComparacao[];
+}
+
+/** Os itens de cada lista. */
+export interface ItensDasPendencias {
+  duplicadas: CasoDasPendencias[];
+}
+export type IdDaLista = keyof ItensDasPendencias;
+export type ItemDa<K extends IdDaLista> = ItensDasPendencias[K][number];
+
+/** O que o servidor manda (GET /api/pendencias). */
+export interface EntradaDasPendencias {
+  itens: ItensDasPendencias;
+  /** as listas que o servidor não monta (as Duplicadas sem a produção da arte) */
+  desligadas: IdDaLista[];
+  /** o modo só olhar das Duplicadas (DUPLICADAS_SO_OLHAR, o mesmo da tela antiga): a lixeira fica escondida */
+  soOlhar: boolean;
+}
+
+export interface ListaDasPendencias<T> {
+  nome: string;
+  /** o nome do ícone do app (`Icone`) */
+  icone: 'paginas';
+  /** o que o fim da lista diz quando ela está desligada no servidor */
+  desligada: string;
+  /** a praça do item; sem ela, a praça escolhida não vale para a lista */
+  praca?: (item: T) => string;
+  /** onde a busca procura */
+  textos: (item: T) => string[];
+  /** a ordem da fila */
+  ordem: (a: T, b: T) => number;
+  /** o item sem o que foi apagado agora nesta janela (sai antes de o servidor responder); null: saiu da lista */
+  semApagadas?: (item: T, apagadas: ReadonlySet<string>) => T | null;
+}
+
+const quando = (iso: string | null | undefined) => (iso ? Date.parse(iso) : Infinity);
+/** Quando o caso começou: a entrada do segundo card. */
+const virouCaso = (c: CasoDasPendencias) => quando(c.cards[1]?.entrada);
+
+export const LISTAS_DAS_PENDENCIAS: { [K in IdDaLista]: ListaDasPendencias<ItemDa<K>> } = {
+  duplicadas: {
+    nome: 'Duplicadas',
+    icone: 'paginas',
+    desligada: 'As Duplicadas estão desligadas: falta configurar no servidor a produção da arte (o TEABLE_PG_URL e a tabela ARTE_producao na base do Teable).',
+    praca: (c) => c.praca,
+    textos: (c) => [c.titulo, ...c.cards.flatMap((x) => [x.claquete, x.codigo])],
+    // o caso que espera há mais tempo primeiro
+    ordem: (a, b) => virouCaso(a) - virouCaso(b) || a.id.localeCompare(b.id),
+    // com um card só, deixa de ser caso
+    semApagadas: (c, apagadas) => {
+      const cards = c.cards.filter((x) => !x.producao || !apagadas.has(x.producao));
+      return cards.length > 1 ? { ...c, cards } : null;
+    },
+  },
+};
+
+/** As abas na ordem. */
+export const ORDEM_DAS_LISTAS: readonly IdDaLista[] = ['duplicadas'];
+
+export interface ContagemDaLista {
+  id: IdDaLista;
+  nome: string;
+  icone: ListaDasPendencias<unknown>['icone'];
+  /** os itens na praça escolhida (a busca não muda o número) */
+  total: number;
+  /** a praça escolhida vale para a lista */
+  comPraca: boolean;
+  desligada: boolean;
+}
+
+export interface Pendencias {
+  listas: ContagemDaLista[];
+  /** os itens de cada lista na praça escolhida e com a busca, na ordem da fila */
+  itens: ItensDasPendencias;
+  /** com a praça escolhida, se a lista tem itens nas outras (o "Ver todas as praças" do fim da lista) */
+  noutrasPracas: Record<IdDaLista, boolean>;
+}
+
+interface Pedido {
+  /** a praça escolhida (nula: todas) */
+  praca?: string | null;
+  busca?: string;
+  /** as Produções apagadas agora nesta janela */
+  apagadas?: ReadonlySet<string>;
+}
+
+const comparavel = (t: string) => semAcento(t).toLowerCase().replace(/\s+/g, ' ').trim();
+
+function daLista<K extends IdDaLista>(id: K, todos: readonly ItemDa<K>[], { praca = null, busca = '', apagadas }: Pedido) {
+  const l: ListaDasPendencias<ItemDa<K>> = LISTAS_DAS_PENDENCIAS[id];
+  const tirar = l.semApagadas;
+  const vivos = [...todos].sort(l.ordem).flatMap((i) => (tirar && apagadas?.size ? (tirar(i, apagadas) ?? []) : [i]));
+  const pracaDe = l.praca;
+  const naPraca = vivos.filter((i) => !praca || !pracaDe || pracaDe(i) === praca);
+  const termo = comparavel(busca);
+  return {
+    total: naPraca.length,
+    itens: termo ? naPraca.filter((i) => l.textos(i).some((t) => comparavel(t).includes(termo))) : naPraca,
+    noutrasPracas: !!praca && !!pracaDe && vivos.some((i) => pracaDe(i) !== praca),
+  };
+}
+
+/** As Pendências na praça escolhida e com a busca, que procura sem acento nem caixa nos textos de cada lista. */
+export function pendencias(entrada: EntradaDasPendencias, pedido: Pedido = {}): Pendencias {
+  const itens = {} as ItensDasPendencias;
+  const noutrasPracas = {} as Record<IdDaLista, boolean>;
+  const listas = ORDEM_DAS_LISTAS.map((id): ContagemDaLista => {
+    const l = daLista(id, entrada.itens[id], pedido);
+    itens[id] = l.itens;
+    noutrasPracas[id] = l.noutrasPracas;
+    const { nome, icone, praca } = LISTAS_DAS_PENDENCIAS[id];
+    return { id, nome, icone, total: l.total, comPraca: !!praca, desligada: entrada.desligadas.includes(id) };
+  });
+  return { listas, itens, noutrasPracas };
+}
+
+/** A aba em que a tela abre: a pedida (o endereço), se existe; senão a primeira lista com o que resolver; sem nada, a primeira. */
+export function abaInicial(listas: readonly ContagemDaLista[], pedida?: string | null): IdDaLista {
+  return (listas.find((l) => l.id === pedida) ?? listas.find((l) => l.total > 0) ?? listas[0]).id;
+}
+
+/**
+ * O trecho de uma claquete que difere das outras do caso: o começo e o fim que todas têm iguais ficam fora. null quando
+ * todas são iguais. O meio vazio diz que outro card tem um trecho a mais naquele lugar.
+ */
+export function trechoQueDifere(texto: string, todos: readonly string[]): { antes: string; meio: string; depois: string } | null {
+  if (new Set(todos).size < 2) return null;
+  let ini = 0;
+  while (todos.every((t) => ini < t.length && t[ini] === todos[0][ini])) ini++;
+  let fim = 0;
+  while (todos.every((t) => fim < t.length - ini && t[t.length - 1 - fim] === todos[0][todos[0].length - 1 - fim])) fim++;
+  return { antes: texto.slice(0, ini), meio: texto.slice(ini, texto.length - fim), depois: texto.slice(texto.length - fim) };
+}

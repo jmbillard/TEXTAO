@@ -99,6 +99,10 @@ const TELAS = {
     ),
     baterias: ['configuracao', 'cadastros', 'ficha', 'entrar', 'duplicadas', 'duplicadas-lixeira', 'padeiros', 'correcoes', 'hoje', 'temas', 'ver-como', 'montar-pauta'],
   },
+  pendencias: {
+    fontes: ui('Pendencias', 'pendencias', 'ComparacaoDosCards', 'comparacaoDosCards', 'ConfirmarApagar', 'confirmarApagar'),
+    baterias: ['pendencias', 'duplicadas-lixeira'],
+  },
   vitrine: {
     fontes: ['src/ui/vitrine/'].concat(ui('Vitrine')),
     baterias: ['vitrine-fiel', 'menus-sem-sombra', 'sugestoes-risco', 'sem-sublinhado', 'seletor-do-card'],

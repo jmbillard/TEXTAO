@@ -474,8 +474,6 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 .artes.so-lista.pa-artes span.b[data-marca='produzir']:hover svg { display: none; }
 .pa-artes li.marcada .b svg { animation: pa-certo 0.3s var(--suave); }
 @keyframes pa-certo { from { transform: scale(0.4); opacity: 0; } }
-/* a feita: o fogo e o número na tinta de apoio, sem esmaecer (o nível continua legível, auditoria do card, F6) */
-.pa-artes li.marcada .cx .fogo, .pa-artes li.marcada .cx .numero-do-nivel { color: var(--tinta3); }
 .pa-artes .cx:disabled { cursor: default; }
 .pa-artes .tirar-arte { opacity: 0; transition: opacity var(--rapido) var(--suave), color var(--rapido) var(--suave); }
 .pa-artes li:hover .tirar-arte, .pa-artes .tirar-arte:focus-visible { opacity: 1; }
@@ -483,7 +481,7 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 /* #501: no toque, o item fechado numa linha só (o nome inteiro no campo do lápis); tocar no item marca */
 .pa-artes li.toque:not(.editando) .txt { min-width: 0; overflow: hidden; }
 .pa-artes li.toque:not(.editando) .txt b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* #565: a alteração não abre o campo (não tem o lápis): no toque, o texto longo quebra dentro da caixa, sem reticências */
+/* #565: no toque, o texto longo da alteração quebra dentro da caixa, sem reticências (#605: o lápis abre o campo, como na arte) */
 .pa-artes li.toque.alteracao .txt b { white-space: normal; overflow-wrap: anywhere; }
 .pa-artes li.toque button.txt { cursor: pointer; }
 /* a apagada sai para o lado enquanto a vaga fecha; a que volta (o desfazer) e a incluída chegam com o fundo tingido */
@@ -595,6 +593,8 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
   .pa-artes-grade .pa-titulo-arte { min-width: 0; }
   .pa-artes-grade li.pa-arte > .arte-linha { overflow: hidden; }
   .pa-artes-grade li.pa-arte .txt { min-width: 0; overflow: hidden; }
+  /* #605: o campo aberto mostra a borda inteira (ele sai 6px para cada lado do texto) */
+  .pa-artes-grade li.pa-arte.editando > .arte-linha, .pa-artes-grade li.pa-arte.editando .txt { overflow: clip; overflow-clip-margin: 8px; }
   .pa-topo h2 { font-size: 19px; }
   .pa-campo.direita .menu { left: 0; right: auto; }
 }

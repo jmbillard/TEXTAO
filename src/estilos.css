@@ -267,6 +267,9 @@ kbd {
 .botao.primario { background: var(--tinta); border-color: var(--tinta); color: var(--papel); font-weight: 600; }
 .botao.primario:hover { opacity: 0.9; }
 .botao:disabled { opacity: 0.5; cursor: default; }
+/* o botão que quebra o texto em vez de cortar (a frase longa, a coluna estreita): cresce para baixo; no toque, 44 px */
+.botao.quebra { height: auto; min-height: 34px; padding: 6px 13px; white-space: normal; text-align: left; line-height: 1.25; }
+@media (max-width: 600px), (pointer: coarse) { .botao.quebra { min-height: 44px; } }
 /* o primário desabilitado é o desabilitado de todos (#264): o contorno esmaecido, e não um bloco cinza chapado */
 .botao.primario:disabled { background: var(--cartao); border-color: var(--regua-forte); color: var(--tinta); font-weight: 600; }
 .botao-icone {
@@ -301,7 +304,7 @@ a.card-existente:is(:hover, :focus-visible) b { text-decoration-line: underline;
   min-width: 0; overflow-wrap: anywhere;
 }
 /* #489: com a caixinha do desfazer na tela, o aviso solto sobe e empilha acima dela, sem cobrir: a caixinha grava a altura
-   dela (mais 10px) em `--sobe-do-desfazer` na própria `.avisos`; sem a caixinha, a variável some e ele desce de volta */
+   dela (mais 10px) em `--sobe-do-desfazer`, na raiz; sem a caixinha, a variável some e ele desce de volta */
 @media (max-width: 600px) { .avisos { bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + var(--sobe-do-desfazer, 0px)); } }
 @keyframes subir { from { opacity: 0; transform: translateY(10px); } }
 .soltar {
@@ -1580,7 +1583,15 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .desfazer-trilho.parado { animation: none; opacity: 0.35; }
 @keyframes desfazer-trilho { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) { .desfazer-trilho { animation: none !important; } }
+/* a pilha (a opção `caixinhas`, #594): uma caixinha em cima da outra, cada uma na sua vaga, que abre e fecha (as Vagas) */
+.desfazer-pilha {
+  position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom, 0px)); translate: -50% 0; z-index: 70;
+  display: flex; flex-direction: column; align-items: center; width: max-content; max-width: min(560px, calc(100vw - 32px)); pointer-events: none;
+}
+.desfazer-pilha .vaga-dentro { padding-top: 8px; }
+.desfazer-pilha .desfazer { position: relative; inset: auto; translate: none; max-width: none; animation: none; pointer-events: auto; }
 @media (max-width: 600px) {
+  .desfazer-pilha { left: 16px; right: 16px; translate: none; width: auto; max-width: none; align-items: stretch; bottom: max(16px, env(safe-area-inset-bottom, 0px)); }
   .desfazer { left: 16px; right: 16px; translate: none; max-width: none; bottom: max(16px, env(safe-area-inset-bottom, 0px)); }
   .desfazer .desfazer-botao { min-height: 44px; padding: 0 8px; font-size: 14px; }
   .desfazer-fechar { width: 44px; height: 44px; }
