@@ -7,7 +7,8 @@ import './marcaDoPalpite.css';
    firme, o check (o ícone, na cor do texto) que aceita. O Enter preso não repete: aceitar este palpite não aceita o do
    item seguinte, que recebe o foco. */
 
-export type MarcaDoPalpiteProps = { aviso: string } | { aceitar: () => void; rotulo: string; ocupado?: boolean };
+/** `titulo`: a dica do check (sem ela, "Aceitar a sugestão"; o caminho completado pela pessoa, "Gravar o caminho"). */
+export type MarcaDoPalpiteProps = { aviso: string } | { aceitar: () => void; rotulo: string; titulo?: string; ocupado?: boolean };
 
 export function MarcaDoPalpite(p: MarcaDoPalpiteProps) {
   if ('aviso' in p)
@@ -17,7 +18,7 @@ export function MarcaDoPalpite(p: MarcaDoPalpiteProps) {
       </span>
     );
   return (
-    <button type="button" className="botao-icone palpite-aceitar" data-foco title="Aceitar a sugestão" aria-label={p.rotulo} disabled={p.ocupado} onKeyDown={umEnterPorDecisao} onClick={p.aceitar}>
+    <button type="button" className="botao-icone palpite-aceitar" data-foco title={p.titulo ?? 'Aceitar a sugestão'} aria-label={p.rotulo} disabled={p.ocupado} onKeyDown={umEnterPorDecisao} onClick={p.aceitar}>
       <Icone nome="certo" tam={16} />
     </button>
   );

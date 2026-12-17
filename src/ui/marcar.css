@@ -1,0 +1,38 @@
+/* Marcar vários itens (#599). O círculo aparece ao passar o mouse, com o foco do teclado no item e, com alguma
+   marcada, em todos os itens; preenchido no marcado, sem check. O item que marca (`.marcavel`, quem usa o `useMarcar`)
+   mostra o foco do teclado. */
+.marcar-circulo { display: grid; place-items: center; align-self: stretch; width: 28px; margin-left: -6px; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; cursor: pointer; opacity: 0; transition: opacity var(--rapido) var(--suave); }
+.marcar-circulo > span { width: 18px; height: 18px; border: 1.5px solid var(--tinta3); border-radius: 50%; transition: background-color var(--rapido) var(--suave), border-color var(--rapido) var(--suave), box-shadow var(--rapido) var(--suave); }
+.marcar-circulo[aria-pressed='true'] > span { border-color: var(--tinta); background: var(--tinta); box-shadow: inset 0 0 0 3px var(--papel); }
+.marcar-circulo:hover > span { border-color: var(--tinta); }
+.marcar-circulo:focus-visible { outline: 2px solid var(--ultra); outline-offset: -2px; }
+.marcavel:hover > .marcar-circulo, .marcavel:focus-visible > .marcar-circulo, .marcavel[data-selecionando] > .marcar-circulo, .bloco-marcada .marcar-circulo { opacity: 1; }
+.marcavel[data-selecionando] { cursor: pointer; }
+.marcavel:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
+
+/* as marcadas, juntas porque a pessoa marcou: um cartão no alto, numa superfície própria, com os seletores na linha do
+   título; é o único lugar em que um fio separa um item do outro */
+.bloco-marcadas { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 16px; margin-bottom: 18px; padding: 8px 18px; border: 1px solid var(--regua-forte); border-radius: 18px; background: var(--papel); }
+.bloco-marcadas > :not(.bloco-marcadas-cabeca, .bloco-marcadas-seletores) { grid-column: 1 / -1; }
+.bloco-marcadas-cabeca { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; min-width: 0; min-height: 38px; }
+.bloco-marcadas-cabeca b { font-weight: 600; overflow-wrap: anywhere; }
+.bloco-marcadas-seletores { min-width: 0; }
+.bloco-marcada { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 38px; border-top: 1px solid var(--regua); overflow-wrap: anywhere; }
+
+/* o toque: o segurar é da marcação (sem selecionar o texto nem abrir o menu do sistema), e os alvos têm 44 px */
+@media (pointer: coarse) {
+  .marcavel { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+}
+@media (max-width: 600px), (pointer: coarse) {
+  .bloco-marcada { min-height: 44px; }
+  .bloco-marcada .marcar-circulo { width: 44px; min-height: 44px; margin-left: -12px; }
+  .bloco-marcadas-cabeca .botao-texto { min-height: 44px; }
+}
+/* no celular, os seletores do bloco vão para o fim, embaixo das marcadas */
+@media (max-width: 600px) {
+  .bloco-marcadas { grid-template-columns: minmax(0, 1fr); padding-inline: 14px; }
+  .bloco-marcadas-seletores { order: 1; padding: 6px 0 4px; border-top: 1px solid var(--regua); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .marcar-circulo, .marcar-circulo > span { transition: none; }
+}

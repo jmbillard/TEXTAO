@@ -903,6 +903,41 @@ describe('as Produções sem redator (#598)', () => {
     expect((await ler()).itens.resolvidos[0].texto).toBe(`${VIRADA}, ${PRAIA}: redator Redatora Fictícia`);
   });
 
+  it('o lote das marcadas (#599): um passo só, um item por Roteiro (a irmã de praça vem junto), e o desfazer devolve todas', async () => {
+    const { ler, post, db } = await comRoteiros();
+    const [virada, praia, vertical] = [idDoCard(db, 2), idDoCard(db, 4), idDaClaquete(db, VERTICAL)];
+    // a Praia do card 4 é a outra praça do Roteiro da Virada: a tela marca a Virada e a vertical
+    db.prepare('UPDATE producoes SET roteiro_id = ? WHERE id = ?').run('rot-virada', praia);
+    const r = await post('/api/pendencias/ligar', { producoes: [virada, vertical], campo: 'redator', valor: 'Redatora Fictícia' });
+    expect(r.status).toBe(200);
+    let l = await ler();
+    expect(l.itens.producoes.filter((x) => x.faltas.includes('redator'))).toEqual([]);
+    expect(l.itens.resolvidos).toHaveLength(1);
+    const [passo] = l.itens.resolvidos;
+    expect(passo.itens.map((i) => i.rotulo)).toEqual([`${VIRADA}, ${PRAIA}: redator Redatora Fictícia`, `${VERTICAL}: redator Redatora Fictícia`]);
+    expect(passo.texto).toBe(`${VIRADA}, ${PRAIA}: redator Redatora Fictícia e mais 1`);
+    expect((await post('/api/pendencias/desfazer', { passo: passo.id })).status).toBe(200);
+    l = await ler();
+    expect(l.itens.producoes.filter((x) => x.faltas.includes('redator')).map((x) => x.id).sort()).toEqual([virada, praia, vertical].sort());
+    expect(l.itens.resolvidos).toEqual([]);
+  });
+
+  it('o lote da atração (#599): um item por Produção, e a que não tem mais a falta recusa o lote inteiro sem gravar nada', async () => {
+    const { ler, post, db } = await comRoteiros();
+    const [praia3, praia4, vertical, virada] = [idDoCard(db, 3), idDoCard(db, 4), idDaClaquete(db, VERTICAL), idDoCard(db, 2)];
+    // a Virada acha a atração: o lote que a inclui é recusado, e nada muda
+    expect((await post('/api/pendencias/ligar', { producoes: [praia3, virada], campo: 'atracao', valor: FESTIVAL })).status).toBe(409);
+    expect((await ler()).itens.resolvidos).toEqual([]);
+    const r = await post('/api/pendencias/ligar', { producoes: [praia3, praia4, vertical], campo: 'atracao', valor: FESTIVAL });
+    expect(r.status).toBe(200);
+    const l = await ler();
+    // a vertical continua sem redator: sai só a falta da atração
+    expect(l.itens.producoes.map((x) => [x.id, x.faltas])).toEqual(expect.arrayContaining([[vertical, ['redator']]]));
+    expect(l.itens.producoes.map((x) => x.id)).not.toContain(praia3);
+    expect(l.itens.resolvidos).toHaveLength(1);
+    expect(l.itens.resolvidos[0].itens).toHaveLength(3);
+  });
+
   it('o nome com quebra de linha fica numa linha só', async () => {
     const { post, db } = await comRoteiros();
     expect((await post('/api/pendencias/ligar', { producoes: [idDoCard(db, 2)], campo: 'redator', valor: ' Redatora\n\tFictícia ' })).status).toBe(200);

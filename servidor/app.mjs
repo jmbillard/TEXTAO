@@ -1874,7 +1874,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     veAsPendencias: veAsPendenciasDe,
     porDe,
     relogio,
-    atracoes: { cadastros: () => cadastros, semCadastro: async () => (await lerSemCadastro()).keys, pracas: () => pracas },
+    atracoes: { cadastros: () => cadastros, semCadastro: async () => (await lerSemCadastro()).keys, pracas: () => pracas, pastasDe: (eu) => minhasPastas(eu) },
   });
   const leituraDosChecklists = agendar(() => releituraPronta.then(() => checklistDoCard.releitura()), 5 * UM_MINUTO);
   leituraDosChecklists?.unref?.();

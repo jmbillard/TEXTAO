@@ -11,15 +11,19 @@ import type { EntradaDasPendencias } from '../src/modelo/pendencias';
 /* A aba Atrações das Pendências (#600), com o servidor de verdade, o banco na memória e o Teable de mentira (atrações,
    keys e claquetes inventadas): a rota lista as atrações sem key ou sem categoria, com os palpites; gravar usa o
    cadastro de atrações, vira um passo dos Resolvidos, e o desfazer volta o valor de antes. A key gravada faz as
-   Produções com aquela key acharem a atração. */
+   Produções com aquela key acharem a atração. O projeto e o output (#601) vêm com a parte certa, até a pasta da
+   categoria, e o caminho gravado vai ao campo digitado da atração, de onde saem as pastas que a ficha mostra. */
 
 const DIA = 86_400_000;
 const ha = (n: number) => new Date(Date.now() - n * DIA).toISOString();
 const card = (n: number) => `c0ffee${String(n).padStart(18, '0')}`;
 const NOMES = { ARTE_producao: 'arte_producao_pg', exibicoes: 'exibicoes_pg', designers: 'designers_pg', ARTES_acervo: 'acervo_pg' };
 const CHEFE = 'chefe@empresa.com';
-const ENV = { TRELLO_AVISO: '0', CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso', TRELLO_QUADRO: 'quadroFalso' };
+const ENV = { TRELLO_AVISO: '0', CADASTRO_ADMINS: CHEFE, PASTAS_SERVIDOR_VFX: 'srv-ficticio', ...TEABLE_FALSO, TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso', TRELLO_QUADRO: 'quadroFalso' };
 const ARENA = 'Arena Fictícia';
+const VALE = 'Copa do Vale';
+/** As pastas de uma atração que não falta nada. */
+const pastas = (pasta: string, categoria = 'ESPORTES') => ({ projeto: `\\\\srv-ficticio\\VFX\\PROJETOS\\${categoria}\\${pasta}`, output: `\\\\srv-ficticio\\EDIT_IN_PLACE\\OUTPUT\\${categoria}\\${pasta}` });
 
 let parar: (() => Promise<void>) | null = null;
 afterEach(async () => {
@@ -49,18 +53,18 @@ async function preparado() {
   const post = (caminho: string, corpo: unknown, method = 'POST') => chefe(caminho, { method, body: JSON.stringify(corpo) });
   const ler = async () => (await (await chefe('/api/pendencias')).json()) as EntradaDasPendencias;
   const daAtracao = async (nome = ARENA) => (await ler()).itens.atracoes.find((a) => a.nome === nome);
-  const cadastro = async () => (await (await chefe('/api/cadastros')).json()) as { atracoes: { id: string; nome: string; categoria: string; keys: { id: string; key: string }[] }[]; conflitos: { key: string }[] };
+  const cadastro = async () => (await (await chefe('/api/cadastros')).json()) as { atracoes: { id: string; nome: string; categoria: string; keys: { id: string; key: string }[]; campos: Record<string, string>; caminhos: Record<string, string> }[]; conflitos: { key: string }[] };
   /** Cadastra a atração; sem keys, a key de partida sai em seguida (o cadastro pede uma). */
-  const cadastrar = async (nome: string, keys: string[], categoria = '') => {
-    const feito = await (await post('/api/cadastros/atracoes', { nome, keys: keys.length ? keys : ['PROVISORIA'], categoria, outra: true })).json();
+  const cadastrar = async (nome: string, keys: string[], categoria = '', campos: Record<string, string> = {}) => {
+    const feito = await (await post('/api/cadastros/atracoes', { nome, keys: keys.length ? keys : ['PROVISORIA'], categoria, outra: true, campos })).json();
     if (!keys.length) for (const k of (await cadastro()).atracoes.find((a) => a.id === feito.id)!.keys) await chefe(`/api/cadastros/atracoes/${feito.id}/keys/${k.id}`, { method: 'DELETE' });
     return feito.id as string;
   };
-  await cadastrar('Copa do Bairro', ['COPA BAIRRO'], 'ESPORTES');
-  await cadastrar('Copa da Praia', ['COPA PRAIA'], 'ESPORTES');
-  await cadastrar('Completa Inventada', ['COMPLETA'], 'SHOWS');
-  const arena = await cadastrar(ARENA, []);
-  return { db, como, chefe, post, ler, daAtracao, cadastro, arena };
+  await cadastrar('Copa do Bairro', ['COPA BAIRRO'], 'ESPORTES', pastas('COPA_DO_BAIRRO'));
+  await cadastrar('Copa da Praia', ['COPA PRAIA'], 'ESPORTES', pastas('COPA_DA_PRAIA'));
+  await cadastrar('Completa Inventada', ['COMPLETA'], 'SHOWS', pastas('COMPLETA', 'SHOWS'));
+  const arena = await cadastrar(ARENA, [], '', pastas('ARENA', 'SEM'));
+  return { db, como, chefe, post, ler, daAtracao, cadastro, cadastrar, arena };
 }
 
 describe('a aba Atrações das Pendências', () => {
@@ -175,6 +179,67 @@ describe('a aba Atrações das Pendências', () => {
       const linhas = log.mock.calls.map((c) => String(c[0]));
       expect(linhas).toContain(`[cadastros] ${CHEFE} deu a key ARENA para ${arena}`);
       expect(linhas).toContain(`[cadastros] ${CHEFE} mudou a atração ${ARENA}: categoria`);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it('o projeto e o output que faltam vêm com a parte certa, até a pasta da categoria; sem categoria, vazios', async () => {
+    const { ler, daAtracao, cadastrar } = await preparado();
+    await cadastrar(VALE, ['COPA VALE'], 'ESPORTES', { output: '' });
+    await cadastrar('Festa Sem Categoria', ['FESTA SEM'], '', { projeto: '\\\\srv-ficticio\\VFX\\PROJETOS\\FESTA' });
+    expect((await daAtracao(VALE))!.faltas).toEqual([
+      { campo: 'projeto', certo: '\\\\srv-ficticio\\VFX\\PROJETOS\\ESPORTES\\' },
+      { campo: 'output', certo: '\\\\srv-ficticio\\EDIT_IN_PLACE\\OUTPUT\\ESPORTES\\' },
+    ]);
+    expect((await daAtracao('Festa Sem Categoria'))!.faltas).toEqual([{ campo: 'output' }, { campo: 'categoria' }]);
+    // os caminhos de todas as atrações vão na entrada: o autocompletar e o servidor de cada volume
+    expect((await ler()).caminhos).toContain('\\\\srv-ficticio\\VFX\\PROJETOS\\ESPORTES\\COPA_DO_BAIRRO');
+  });
+
+  it('o caminho gravado vai ao campo digitado, a ficha mostra as pastas novas, e o desfazer volta sem o caminho', async () => {
+    const { post, ler, daAtracao, cadastro, cadastrar } = await preparado();
+    const vale = await cadastrar(VALE, ['COPA VALE'], 'ESPORTES');
+    // no Mac: o cadastro calcula as pastas do Windows e do Mac
+    const r = await post('/api/pendencias/atracao', { atracao: vale, campo: 'projeto', valor: ' /Volumes/VFX/PROJETOS/ESPORTES/COPA_DO_VALE ' });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({ feito: true, passo: expect.any(String) });
+    expect((await daAtracao(VALE))!.faltas.map((f) => f.campo)).toEqual(['output']);
+    const ficha = (await cadastro()).atracoes.find((a) => a.id === vale)!;
+    expect(ficha.campos.projeto).toBe('/Volumes/VFX/PROJETOS/ESPORTES/COPA_DO_VALE');
+    expect(ficha.caminhos.projeto_win).toBe('\\\\srv-ficticio\\VFX\\PROJETOS\\ESPORTES\\COPA_DO_VALE');
+
+    const [passo] = (await ler()).itens.resolvidos;
+    expect(passo).toMatchObject({ lista: 'atracoes', texto: `${VALE}: projeto /Volumes/VFX/PROJETOS/ESPORTES/COPA_DO_VALE`, itens: [{ verbo: 'Voltar sem projeto', naoDesfaz: null }] });
+    expect((await post('/api/pendencias/desfazer', { passo: passo.id })).status).toBe(200);
+    expect((await daAtracao(VALE))!.faltas.map((f) => f.campo)).toEqual(['projeto', 'output']);
+    const desfeita = (await cadastro()).atracoes.find((a) => a.id === vale)!;
+    expect(desfeita.campos.projeto).toBe('');
+    expect(desfeita.caminhos.projeto_win).toBe('');
+  });
+
+  it('o caminho sem servidor, volume ou letra de disco é recusado; o mudado depois não se desfaz pelo passo', async () => {
+    const { post, ler, cadastrar, cadastro } = await preparado();
+    const vale = await cadastrar(VALE, ['COPA VALE'], 'ESPORTES');
+    const sem = await post('/api/pendencias/atracao', { atracao: vale, campo: 'output', valor: 'OUTPUT\\ESPORTES\\COPA' });
+    expect(sem.status).toBe(400);
+    expect((await sem.json()).erro).toMatch(/caminho inteiro/);
+    expect((await cadastro()).atracoes.find((a) => a.id === vale)!.campos.output).toBe('');
+
+    expect((await post('/api/pendencias/atracao', { atracao: vale, campo: 'output', valor: 'Z:\\OUTPUT\\ESPORTES\\COPA_DO_VALE' })).status).toBe(200);
+    expect((await post(`/api/cadastros/atracoes/${vale}`, { campos: { output: 'Z:\\OUTPUT\\OUTRA' } }, 'PATCH')).status).toBe(200);
+    const [passo] = (await ler()).itens.resolvidos;
+    expect(passo.itens[0].naoDesfaz).toMatch(/O output mudou desde então/);
+    expect((await post('/api/pendencias/desfazer', { passo: passo.id })).status).toBe(409);
+  });
+
+  it('gravar o caminho deixa no log a mesma linha que a ficha da atração deixa', async () => {
+    const { post, cadastrar } = await preparado();
+    const vale = await cadastrar(VALE, ['COPA VALE'], 'ESPORTES');
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      await post('/api/pendencias/atracao', { atracao: vale, campo: 'projeto', valor: '\\\\srv-ficticio\\VFX\\PROJETOS\\ESPORTES\\COPA_DO_VALE' });
+      expect(log.mock.calls.map((c) => String(c[0]))).toContain(`[cadastros] ${CHEFE} mudou a atração ${VALE}: campos`);
     } finally {
       log.mockRestore();
     }
