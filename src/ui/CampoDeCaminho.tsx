@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { partesDoPadrao, type ContextoDosTokens } from '../modelo/tokensDoCaminho';
 import { aplicarSugestao, sugestoesDoCaminho, type SugestoesDoCaminho } from '../modelo/sugestoesDoCaminho';
 import './campoDeCaminho.css';
@@ -9,7 +9,9 @@ import './campoDeCaminho.css';
    MenuLigar (a mesma aparência), pelas setas, pelo Enter e pelo Tab; o Esc fecha só a lista. O PROMeiro não lê o
    servidor de arquivos: as sugestões vêm das referências.
    Com `emLinhas`, o caminho fica inteiro à vista: o campo quebra a linha como o texto que ele edita e cresce com o
-   que se digita (as Pendências, onde o caminho se lê em várias linhas). O Enter continua gravando, nunca quebra. */
+   que se digita (as Pendências, onde o caminho se lê em várias linhas). O Enter continua gravando, nunca quebra.
+   Com `dentro`, o campo leva um botão dentro dele, na quina de cima à direita, como os ícones do caminho no card
+   aberto (o aceitar a sugestão das Pendências); o texto guarda o lugar do botão. */
 
 /** O campo em linhas tem a altura do texto: nem barra de rolagem, nem linha cortada. */
 function ajustarAltura(e: HTMLElement) {
@@ -26,6 +28,7 @@ export function CampoDeCaminho({
   rotulo,
   className = '',
   emLinhas = false,
+  dentro,
 }: {
   valor: string;
   mudar: (v: string) => void;
@@ -37,6 +40,8 @@ export function CampoDeCaminho({
   className?: string;
   /** o caminho inteiro à vista, em várias linhas, no lugar da linha única que rola para o lado */
   emLinhas?: boolean;
+  /** o botão de dentro do campo (um `botao-icone`), fixo na quina de cima à direita */
+  dentro?: ReactNode;
 }) {
   const entrada = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const espelho = useRef<HTMLSpanElement>(null);
@@ -129,8 +134,9 @@ export function CampoDeCaminho({
     },
   };
   return (
-    <span className={`campo-caminho${emLinhas ? ' em-linhas' : ''} ${className}`.trim()}>
+    <span className={`campo-caminho${emLinhas ? ' em-linhas' : ''}${dentro ? ' com-botao' : ''} ${className}`.trim()}>
       {emLinhas ? <textarea rows={1} {...daEntrada} /> : <input {...daEntrada} />}
+      {dentro && <span className="campo-caminho-dentro">{dentro}</span>}
       <span className="campo-caminho-espelho" aria-hidden="true">
         <span ref={espelho}>
           {partesDoPadrao(valor).map((p, i) =>

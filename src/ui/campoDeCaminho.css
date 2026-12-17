@@ -16,6 +16,17 @@
 .campo-caminho.em-linhas .campo-caminho-entrada { display: block; height: auto; min-height: 40px; padding-block: 9px; line-height: 1.5; resize: none; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
 .campo-caminho.em-linhas .campo-caminho-espelho { align-items: flex-start; padding-block: 9px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .campo-caminho.em-linhas .campo-caminho-espelho > span { display: block; min-width: 0; white-space: pre-wrap; }
+/* o botão de dentro do campo (`dentro`): na quina de cima à direita, com o recuo do texto guardando o lugar dele; no
+   toque, o botão tem 44 px e o campo cresce para ele caber */
+.campo-caminho-dentro { position: absolute; top: 3px; right: 3px; z-index: 1; display: flex; }
+.campo-caminho-dentro .botao-icone { width: 34px; height: 34px; border-radius: 7px; }
+.campo-caminho.com-botao :is(.campo-caminho-entrada, .campo-caminho-espelho) { padding-right: 42px; }
+@media (pointer: coarse) {
+  .campo-caminho-dentro .botao-icone { width: 44px; height: 44px; }
+  .campo-caminho.com-botao .campo-caminho-entrada { min-height: 50px; }
+  .campo-caminho.com-botao :is(.campo-caminho-entrada, .campo-caminho-espelho) { padding-right: 52px; }
+  .campo-caminho.com-botao:not(.em-linhas) .campo-caminho-entrada { height: 50px; }
+}
 .pilula-token {
   border-radius: 5px; background: color-mix(in srgb, var(--ultra) 16%, transparent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--ultra) 16%, transparent);
