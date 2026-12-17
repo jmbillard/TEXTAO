@@ -3,6 +3,9 @@
 Esta é a lista de revisões de UI das Pendências, tirada do protótipo `revisao`. Ela confere só o que se vê e o que se
 faz na tela. Onde ela e a spec discordam, vale a lista.
 
+Os itens que terminam com (F1) a (F16) vieram da crítica de 17/12/2026, com a saída que o usuário escolheu para cada
+achado.
+
 ## Decisões do usuário (17/12/2026)
 
 - [x] Primeiro o básico. A lista tem um item por Produção, com o seletor ao lado. Escolheu, gravou. O que for além disso
@@ -27,35 +30,62 @@ faz na tela. Onde ela e a spec discordam, vale a lista.
   no card ("ligar uma atração").
 - [ ] O card aberto não tem seletor de redator. No protótipo, o redator usa o mesmo botão e as peças do balão do card
   (`SeletorFlutuante` com o `MenuLigar`). Falta a decisão do usuário sobre essa peça.
+- [x] No celular, o seletor do card abre como folha no pé da tela, com o nome da Produção no título, e não cobre o
+  item (a opção `tituloNoPe` do `SeletorFlutuante` e do `SeletorDeAtracao`). (F8)
+- [x] O "?" do caminho incompleto vem logo depois do texto, dentro do campo (a opção `depois` do `CampoDeCaminho`). (F1)
+- [x] Apagar um card usa o ícone de lixeira do app (`lixo`) num `botao-icone`, e o desfazer usa a
+  `CaixinhaDoDesfazer`. (F2)
 - [x] O ícone da aba Produções é o que o app já usa para Produções no seletor de área (`colunas`).
-
-## Aba Atrações
-
-- [x] A ficha da atração mostra só o que a linha não mostra: sem a categoria, que já vem ao lado do nome, e sem as
-  propriedades que faltam, que já são os campos da linha.
-
-- [ ] Os caminhos seguem as decisões das sugestões acima. Isso entra na rodada seguinte, depois da aprovação das
-  Produções.
 
 ## Topo
 
-- [x] O cabeçalho tem o título e a frase de quem vê. A contagem de cada lista aparece só na bolinha da aba.
+- [x] O cabeçalho tem só o título e, ao lado dele, a praça. A frase de quem vê saiu. A contagem de cada lista aparece
+  só na bolinha da aba. (F9)
+- [x] A praça fica acima das abas e vale para todas. As bolinhas das abas contam a praça escolhida. Nenhuma aba tem
+  dropdown de praça dentro dela. (F3)
+- [x] As pílulas de filtro ficam embaixo das abas. No celular, elas ficam numa linha só, que rola de lado. (F9)
+- [x] No fim de uma lista com praça escolhida, quando há itens em outras praças, o botão é "Ver todas as praças". Sem
+  nada em praça nenhuma, fica só a frase. O botão que leva a outra aba não tem número. (F4)
+- [x] A linha escolhida se marca pelo peso do nome. Ela não ganha fundo. (F10)
+
+## Aba Atrações
+
+- [x] A ficha da atração mostra só o que a linha não mostra. Ela não traz a categoria, que já vem ao lado do nome, nem
+  as propriedades que faltam, que já são os campos da linha.
+- [x] No projeto e no output, a sugestão para na pasta da categoria (`…\ESPORTES\`), seguida de um "?" pequeno. O
+  check de gravar só aparece depois que a pessoa completa o caminho. Sem parte certa, o campo vem vazio. (F1)
+- [x] A key sem palpite mostra só o campo, sem a linha "sem palpite" embaixo. (F12)
+- [x] Sem linha escolhida, não há painel ao lado, e a lista usa a largura toda. A ficha não traz a frase do ano. (F13)
+- [x] O rótulo de cada campo (keys, projeto, output) vai na fonte do texto e em `--tinta2`. (F16)
 
 ## Aba Produções
 
-- [x] Os filtros de cima continuam: o dropdown de praça, "sem atração" e "sem redator".
+- [x] As pílulas são "sem atração" e "sem redator". Não há "desde ontem". (F7)
 - [x] Cada item mostra a claquete, a praça, a entrega e um "Abrir no Trello" discreto. Ao lado, o seletor do que falta.
   Com "sem atração", o seletor é o de atração. Com "sem redator", o de redator.
 - [x] O item resolvido sai da lista, e os vizinhos deslizam.
+- [x] A lista tem no máximo 860 px de largura. O seletor fica em colunas fixas depois do nome, com a atração sempre na
+  primeira e o redator na segunda. (F5)
+- [x] Duas Produções com a mesma claquete mostram o código do card ao lado do nome, na lista e nos Resolvidos. (F6)
+- [x] A lista vem na ordem da entrega, da mais antiga para a mais nova. As sem data ficam no fim. (F14)
 - [x] A aba não tem grupo por key, "Ligar as N", "Cadastrar…" fora do seletor, "não precisa", palpite, check de aceitar,
   ficha que abre, "Também: está num caso de Duplicadas", seleção de vários, conferência em lote nem painel de contexto.
 - [x] Uma camada só: a lista em `--papel` sobre a `--mesa`, com os itens separados por fio. Nenhum fundo dentro de outro.
 
 ## Aba Duplicadas
 
-- [x] Na linha do caso firme vem só "sairia o card tal". O motivo aparece uma vez, no caso aberto.
+- [x] A linha do caso mostra só a quantidade de cards. A etiqueta da certeza some quando o filtro da mesma certeza está
+  ligado. (F15)
 - [x] O caso aberto não repete a praça, a certeza nem "caso N de M". No computador, o painel ao lado leva só o título.
 - [x] O card só mostra a claquete quando ela difere do título do caso ou da claquete dos outros cards.
+- [x] Não há "fica" nem "sai", coluna "sai?", dica nem palpite de qual card sai. Nenhum card vem marcado. (F2)
+- [x] Cada card tem uma lixeira, com o título "Apagar o card X". O clique abre embaixo do card a confirmação, que diz
+  qual card vai ser apagado e qual fica. Depois de confirmar, o card sai com animação, e a caixinha oferece Desfazer.
+  (F2)
+- [x] A tabela dos cards não tem borda nem raio, só o fio entre os cards. O aviso é um texto na cor de falta, sem
+  fundo. A confirmação do apagar não tem caixa própria. (F10)
+- [x] O bloco das artes se chama "Artes de cada card". Os nomes das artes vão na cor do texto, e o "não tem" fica mais
+  apagado. (F11)
 
 ## Aba Resolvidos
 
