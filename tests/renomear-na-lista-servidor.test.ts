@@ -11,6 +11,7 @@ import { criarTrello } from '../servidor/trello.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { criarCadastros } from '../servidor/cadastros.mjs';
 import { darPapel } from './fixtures/papeis';
+import { chaveDeArte as chaveDaArte } from '../src/modelo/diferencas';
 
 /* A lista muda a cópia do card (#339; #487, ADR 0014: nada volta ao roteiro), pela API, com o Trello e o Teable de
    mentira: renomear a arte na lista (da revisão ou do card aberto) muda o card, o checklist do Trello, a coluna do Teable
@@ -287,6 +288,37 @@ describe('a lista muda a cópia do card (#339; #487: nada volta ao roteiro)', ()
       const r = await fetch((await chefe('/api/eu')).url.replace('/api/eu', '/api/producoes/renomear-arte'), { method: 'POST', body: JSON.stringify({ producao, arte: 'PRIMEIRA', nome: 'OUTRA' }), headers: { 'cf-access-authenticated-user-email': 'ana@empresa.com', 'content-type': 'application/json' } });
       expect(r.status, papel).toBe(403);
     }
+  });
+
+  it('#605: a alteração se edita na lista como a arte: o prefixo fica, a caixa fica, e a marca, o fogo, a IA e a nota vão junto', async () => {
+    const { chefe, producao, aberta, trello, teable, naArte } = await preparado({ noTrello: 'PRIMEIRA', noTeable: 'PRIMEIRA', primeira: 'PRIMEIRA' });
+    await aberta();
+    await naArte({ arte: 'sorteio dia 13', acao: 'incluir', alteracao: true });
+    const antes = 'ALTERAÇÃO: sorteio dia 13';
+    expect((await aberta()).artesDoCard.map((a) => a.nome)).toContain(antes);
+    const pedir = (rota: string, corpo: Record<string, unknown>) => chefe(rota, { method: 'POST', body: JSON.stringify({ producao, ...corpo }) });
+    expect((await pedir('/api/producoes/fogo', { arte: antes, nivel: 3 })).status).toBe(200);
+    expect((await pedir('/api/producoes/ia', { arte: antes, nivel: 2 })).status).toBe(200);
+    expect((await pedir('/api/producoes/nota', { arte: antes, texto: 'Era dia 12.' })).status).toBe(200);
+    await naArte({ arte: antes, acao: 'marcar' });
+    const escritas = trello.escritas.length;
+    const { aberta: a } = await renomear(chefe, producao, { arte: antes, nome: 'ALTERAÇÃO: sorteio dia 12 de Dezembro' });
+    const depois = a.artesDoCard.find((x) => x.nome === 'ALTERAÇÃO: sorteio dia 12 de Dezembro') as { nome: string; feita?: boolean; fogo?: number; ia?: number } | undefined;
+    expect(depois).toMatchObject({ feita: true, fogo: 3, ia: 2 });
+    expect(a.artesDoCard.some((x) => x.nome === antes)).toBe(false);
+    const notas = (a as unknown as { notas: Record<string, { texto: string }[]> }).notas;
+    expect(Object.values(notas).flat().map((n) => n.texto)).toEqual(['Era dia 12.']);
+    expect(Object.keys(notas)).toEqual([chaveDaArte('ALTERAÇÃO: sorteio dia 12 de Dezembro')]);
+    // o checklist do Trello leva o texto novo, com o prefixo e a caixa; a coluna das artes do Teable não tem alteração
+    expect(trello.itens.map((i) => i.name)).toContain('ALTERAÇÃO: sorteio dia 12 de Dezembro');
+    expect(trello.escritas.slice(escritas)).toEqual([`PUT /cards/${CARD}/checkItem/item3 ALTERAÇÃO: sorteio dia 12 de Dezembro`]);
+    expect(teable.fields.artes).toBe('PRIMEIRA | PAREDAO');
+    // só a caixa: a mesma alteração, com a marca, o fogo e a nota
+    const { aberta: b } = await renomear(chefe, producao, { arte: 'ALTERAÇÃO: sorteio dia 12 de Dezembro', nome: 'ALTERAÇÃO: Sorteio dia 12 de dezembro' });
+    expect(b.artesDoCard.find((x) => x.nome === 'ALTERAÇÃO: Sorteio dia 12 de dezembro')).toMatchObject({ feita: true, fogo: 3, ia: 2 });
+    // a arte não vira alteração, nem a alteração vira arte
+    await renomear(chefe, producao, { arte: 'ALTERAÇÃO: Sorteio dia 12 de dezembro', nome: 'SORTEIO' }, 400);
+    await renomear(chefe, producao, { arte: 'PRIMEIRA', nome: 'ALTERAÇÃO: PRIMEIRA' }, 400);
   });
 
   it('#391: o card aberto diz o que ficou fora do card: as do acervo, as marcadas ✓ e as ✕, com o "N no texto · M a produzir"', async () => {

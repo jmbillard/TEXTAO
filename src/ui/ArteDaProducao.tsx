@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import type { ArteDoCard } from '../dados/armazenamento';
 import { Riscado } from './Riscado';
 import { textoDoUsoDeIa } from '../modelo/usoDeIa';
+import { TEXTO_DA_ALTERACAO_NO_MAXIMO } from '../modelo/alteracoes';
 import { Fogo, FogoComTroca, IaComTroca, IconeDaIa, NumeroDoNivel } from './fogo';
 import { Icone } from './icones';
 import { BolinhaDeEstado } from './pecas';
@@ -12,7 +13,7 @@ import './producoes.css';
    e na ficha da claquete da Pauta (o mock-up: as artes da claquete), lá só para ler: sem `marcar`, `subirFogo` e
    `apagar`, nada é clicável. Sem `fogo` (o card aberto universal para quem não é da arte, #233), sem o fogo. A alteração
    (#234): `alteracao` (a bolinha da falta), o `rotulo` sem o prefixo e o balão da nota no `extra`, na linha do texto,
-   antes do fogo (#565: a alteração numa linha só, como a arte). Vai dentro
+   antes do fogo (#565: a alteração numa linha só, como a arte); o campo edita o `rotulo` (#605). Vai dentro
    da `ol.artes.so-lista.pa-artes`. Com `chip` (#269), a pílula dos blocos do Hoje: a bolinha numerada e o nome, lado a lado
    com as outras (sem o fogo nem o apagar, que ficam no card aberto). A IA (#301, #548) anda com o fogo: a estrelinha de cada
    arte sobe com `subirIa`, e cada ícone tem o número do nível ao lado. #487 (ADR 0014): a arte
@@ -23,8 +24,9 @@ import './producoes.css';
 
 const NIVEL = { 1: 'BAIXA', 2: 'MÉDIA', 3: 'ALTA' } as const;
 
-export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, pessoas, aviso, corrigirAviso, alteracao = false, chip = false, marcar, renomear, subirFogo, subirIa, apagar }: { arte: ArteDoCard; n: number; desde?: number; fogo?: boolean; chip?: boolean; rotulo?: string; extra?: ReactNode; pessoas?: ReactNode; /** #343: o aviso embaixo do nome ("pontuação sobrando") */ aviso?: string; /** a correção do aviso, ao lado dele ("tirar a pontuação") */ corrigirAviso?: CorrecaoDoAviso; alteracao?: boolean; marcar?: () => void; /** #339: o clique no texto abre o campo ali mesmo; o nome novo (já sem espaços sobrando) vem para cá */ renomear?: (nome: string) => void; subirFogo?: () => void; /** #548: sobe o uso de IA (do 4 volta a sem IA); sem ele, o nível sem clique */ subirIa?: () => void; apagar?: () => void }) {
+export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, pessoas, aviso, corrigirAviso, alteracao = false, chip = false, marcar, renomear, subirFogo, subirIa, apagar }: { arte: ArteDoCard; n: number; desde?: number; fogo?: boolean; chip?: boolean; rotulo?: string; extra?: ReactNode; pessoas?: ReactNode; /** #343: o aviso embaixo do nome ("pontuação sobrando") */ aviso?: string; /** a correção do aviso, ao lado dele ("tirar a pontuação") */ corrigirAviso?: CorrecaoDoAviso; alteracao?: boolean; marcar?: () => void; /** #339: o clique no texto abre o campo ali mesmo (com o `rotulo`, quando há); o texto novo (já sem espaços sobrando) vem para cá */ renomear?: (nome: string) => void; subirFogo?: () => void; /** #548: sobe o uso de IA (do 4 volta a sem IA); sem ele, o nível sem clique */ subirIa?: () => void; apagar?: () => void }) {
   const nome = rotulo ?? a.nome;
+  const item = alteracao ? 'alteração' : 'arte';
   const ia = a.ia ?? 0;
   const [editando, setEditando] = useState<string | null>(null);
   /* #501: no toque (o celular e o tablet), tocar no item marca a arte; o lápis fica no lugar da lixeira e abre o campo, e a
@@ -35,7 +37,7 @@ export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, 
     setEditando(null);
     if (voltarOFoco) requestAnimationFrame(() => textoRef.current?.focus());
     const novo = valor.replace(/\s+/g, ' ').trim();
-    if (novo && novo !== a.nome) renomear?.(novo);
+    if (novo && novo !== nome) renomear?.(novo);
   };
   const bolinha = (
     <>
@@ -92,10 +94,10 @@ export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, 
                 autoFocus
                 className="pa-arte-campo"
                 value={editando}
-                aria-label={`Texto da arte ${n}`}
+                aria-label={`Texto da ${item} ${n}`}
                 autoComplete="off"
                 spellCheck={false}
-                maxLength={120}
+                maxLength={alteracao ? TEXTO_DA_ALTERACAO_NO_MAXIMO : 120}
                 onChange={(e) => setEditando(e.target.value)}
                 onFocus={(e) => e.target.select()}
                 onBlur={() => guardar(editando)}
@@ -118,7 +120,7 @@ export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, 
               {texto}
             </button>
           ) : renomear && !toque ? (
-            <button type="button" ref={textoRef} className="txt" aria-label={`Mudar o texto da arte ${n}: ${nome}`} onClick={() => setEditando(a.nome)}>
+            <button type="button" ref={textoRef} className="txt" aria-label={`Mudar o texto da ${item} ${n}: ${nome}`} onClick={() => setEditando(nome)}>
               {texto}
             </button>
           ) : (
@@ -153,7 +155,7 @@ export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, 
           </button>
         )
       ) : toque && renomear ? (
-        <button type="button" ref={textoRef} className="tirar-arte lapis-da-arte" aria-label={`Mudar o texto da arte ${n}: ${nome}`} title="Mudar o texto da arte" onClick={() => setEditando(a.nome)}>
+        <button type="button" ref={textoRef} className="tirar-arte lapis-da-arte" aria-label={`Mudar o texto da ${item} ${n}: ${nome}`} title={`Mudar o texto da ${item}`} onClick={() => setEditando(nome)}>
           <Icone nome="lapis" tam={15} />
         </button>
       ) : (

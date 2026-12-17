@@ -376,6 +376,7 @@ function ArtesDoCardNaRevisao({ producao, recolhida, alternar, doTexto, avisos, 
           fogo={daArte}
           notas={lida?.notas ?? {}}
           marcar={podeMexer ? (a) => marcar(a) : undefined}
+          renomear={podeMexer ? (a, nome) => renomear(a.nome, nome) : undefined}
           incluir={podeAlteracao ? incluir : undefined}
           escreverNota={podeAlteracao ? escreverNota : undefined}
           avisar={setRecusa}
