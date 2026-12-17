@@ -2580,8 +2580,11 @@ export const apagarProducaoDaDuplicada = (producao: string, fica: string | null)
 export const lerPendencias = () => pedir<EntradaDasPendencias>('/api/pendencias');
 /** Quantos itens as Pendências têm (#595), contados no servidor como a tela conta: a bolinha da porta da Configuração. */
 export const contarPendencias = () => pedir<{ total: number }>('/api/pendencias/contagem').then((r) => r.total);
-/** O desfazer dos Resolvidos (#596): o passo inteiro ou um registro dele (`item`); devolve as Produções que voltaram. */
-export const desfazerPassoDasPendencias = (passo: string, item?: number) => pedir<{ feito: true; producoes: string[] }>('/api/pendencias/desfazer', { method: 'POST', body: JSON.stringify({ passo, item }) });
+/** A lixeira das Pendências (#596): o apagar da lixeira das Duplicadas, que vira um passo nos Resolvidos. */
+export const apagarProducaoPelasPendencias = (producao: string, fica: string | null) => pedir<{ feito: true; producao: string; trello: boolean; teable: boolean }>('/api/pendencias/apagar', { method: 'POST', body: JSON.stringify({ producao, fica }) });
+/** O desfazer dos Resolvidos (#596): o passo inteiro ou um registro dele (`item`, o id); devolve as Produções que voltaram
+    e os cards recriados. */
+export const desfazerPassoDasPendencias = (passo: string, item?: string) => pedir<{ feito: true; producoes: string[]; recriados: RecriadoDaDuplicada[] }>('/api/pendencias/desfazer', { method: 'POST', body: JSON.stringify({ passo, item }) });
 export const devolverProducaoDaDuplicada = (producao: string) => pedir<{ feito: true; producao: string }>('/api/duplicadas/devolver-producao', { method: 'POST', body: JSON.stringify({ producao }) });
 export const devolverProducao = (producao: string) => pedir<{ feito: true; producao: string }>('/api/producoes/devolver', { method: 'POST', body: JSON.stringify({ producao }) });
 export const mudarEtiquetaDaArte = (producao: string, etiqueta: string, poe: boolean) => pedir<RespostaDoCardAberto>('/api/producoes/etiqueta', { method: 'POST', body: JSON.stringify({ producao, etiqueta, poe }) });

@@ -27,7 +27,7 @@ import {
   atualizarMarca, dividirArte, limparMarcas, listarMarcas, marcaEm, marcarArte,
   marcarArte as marcarArteNoTexto, prepararColagem, Reconhecimento, SoMarcas, Teclado, tirarAPontaQueSobra, type MarcaNoDoc,
 } from '../editor/extensoes';
-import { artesDoEnvio, artesForaDoCard, artesForaDoTextoDaRevisao, artesUnicas, chavesQueExistem, complexidadeDaArte, exportar, listaDeArtes, NOME_DA_COMPLEXIDADE, pendencias, pendenciasDaRevisao, pendenciasDetalhadas, quantasAProduzir, TEXTO_CONFIRMAR_DATA, type Complexidade, type Saida } from '../modelo/exportar';
+import { artesDoEnvio, artesForaDoCard, artesForaDoTextoDaRevisao, artesUnicas, chavesQueExistem, complexidadeDaArte, exportar, listaDeArtes, NOME_DA_COMPLEXIDADE, pendencias, pendenciasDetalhadas, quantasAProduzir, TEXTO_CONFIRMAR_DATA, type Complexidade, type Saida } from '../modelo/exportar';
 import { complexidadeDoCard as complexidadeDasArtes, decidirNaLista, type GestoNaLista } from '../modelo/artesDaRevisao';
 import { claqueteParaMostrar, ordemDaRevisao, proximoParaRevisar } from './fila';
 import { avisoDoEnvio, decidirOBotao } from '../modelo/botaoDaRevisao';
@@ -1230,7 +1230,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   };
 
   const colunas = NOMES_COLUNAS[meta.layout];
-  const lista = pendenciasDaRevisao(saida);
+  const lista = pendenciasDetalhadas(saida);
 
 
   const original = inicial.original;

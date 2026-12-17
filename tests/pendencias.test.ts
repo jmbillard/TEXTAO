@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { abaInicial, horaDoPasso, listasComPendencias, pendencias, quantasPendencias, veAsPendencias, trechoQueDifere, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type PassoResolvido } from '../src/modelo/pendencias';
+import { abaInicial, listasComPendencias, pendencias, quantasPendencias, veAsPendencias, trechoQueDifere, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type PassoResolvido } from '../src/modelo/pendencias';
 
 /* O modelo puro das Pendências (#594, #596): as Duplicadas, os Resolvidos e as contagens. Claquetes e cards fictícios. */
 
@@ -24,15 +24,16 @@ const CASOS = [
   caso('k2', 'RJ', 'Rio Fictício 20/12 RJ', [card('bb01', dia(2)), card('bb02', dia(5)), card('bb03', dia(14))]),
   caso('k3', 'SP', 'Cozinha Ação 03/12 SP', [card('cc01', dia(7)), card('cc02', dia(8))]),
 ];
-const passo = (id: string, em: string, itens: PassoResolvido['itens'], texto = `Passo ${id}`): PassoResolvido => ({ id, lista: 'duplicadas', texto, verbo: 'Recriar a Produção', em, itens });
-const item = (rotulo: string, recusa: string | null = null) => ({ rotulo, recusa });
+const passo = (id: string, em: string, itens: PassoResolvido['itens'], texto = `Passo ${id}`): PassoResolvido => ({ id, lista: 'duplicadas', texto, em, itens });
+let itens = 0;
+const item = (rotulo: string, naoDesfaz: string | null = null) => ({ id: String(++itens), rotulo, verbo: 'Devolver a Produção', naoDesfaz, confirma: null });
 const entrada = (duplicadas = CASOS, o: Partial<EntradaDasPendencias> = {}, resolvidos: PassoResolvido[] = []): EntradaDasPendencias => ({ itens: { duplicadas, resolvidos }, desligadas: [], soOlhar: false, ...o });
 
 describe('as Pendências: a fila das Duplicadas e as contagens', () => {
   it('a fila única, do caso que espera há mais tempo ao mais novo, e a aba conta quantos são', () => {
     const p = pendencias(entrada());
     expect(p.itens.duplicadas.map((c) => c.id)).toEqual(['k2', 'k3', 'k1']);
-    expect(p.listas[0]).toEqual({ id: 'duplicadas', nome: 'Duplicadas', icone: 'paginas', total: 3, comPraca: true, desligada: false, feitos: false });
+    expect(p.listas).toEqual([{ id: 'duplicadas', nome: 'Duplicadas', icone: 'paginas', total: 3, comPraca: true, desligada: false }]);
   });
 
   it('a lista desligada no servidor vem marcada', () => {
@@ -79,10 +80,10 @@ describe('os Resolvidos', () => {
     passo('3', '2026-12-17T13:10:00.000Z', [item('Cozinha 1', 'A Produção já voltou.'), item('Cozinha 2')]),
   ];
 
-  it('é a última aba, do passo mais novo ao mais velho, e conta só os passos que ainda se desfazem', () => {
+  it('é a aba de depois das listas, do passo mais novo ao mais velho, e conta só os passos que ainda se desfazem', () => {
     const p = pendencias(entrada(CASOS, {}, HOJE));
-    expect(p.listas.map((l) => l.id)).toEqual(['duplicadas', 'resolvidos']);
-    expect(p.listas[1]).toEqual({ id: 'resolvidos', nome: 'Resolvidos', icone: 'historico', total: 2, comPraca: false, desligada: false, feitos: true });
+    expect(p.listas.map((l) => l.id)).toEqual(['duplicadas']);
+    expect(p.resolvidos).toEqual({ id: 'resolvidos', nome: 'Resolvidos', icone: 'historico', total: 2, comPraca: false, desligada: false });
     expect(p.itens.resolvidos.map((x) => x.id)).toEqual(['2', '3', '1']);
   });
 
@@ -90,10 +91,6 @@ describe('os Resolvidos', () => {
     expect(pendencias(entrada(CASOS, {}, HOJE), { praca: 'RJ' }).itens.resolvidos).toHaveLength(3);
     expect(pendencias(entrada(CASOS, {}, HOJE), { busca: 'cozinha 2' }).itens.resolvidos.map((x) => x.id)).toEqual(['3']);
     expect(pendencias(entrada(CASOS, {}, HOJE), { busca: 'aa02' }).itens.resolvidos.map((x) => x.id)).toEqual(['1']);
-  });
-
-  it('a hora do passo é a de São Paulo', () => {
-    expect(horaDoPasso('2026-12-17T12:05:00.000Z')).toBe('09:05');
   });
 });
 
@@ -109,7 +106,7 @@ describe('as portas das Pendências (#595): o bloco do Hoje e a bolinha da Confi
     expect(listasComPendencias(entrada([]))).toEqual([]);
     expect(listasComPendencias(entrada([], { desligadas: ['duplicadas'] }))).toEqual([]);
     // os Resolvidos são o que já foi feito: não viram porta
-    expect(listasComPendencias(entrada([], {}, [{ id: '1', lista: 'duplicadas', texto: 'Um passo', verbo: 'Recriar a Produção', em: '2026-12-17T12:05:00.000Z', itens: [{ rotulo: 'Um', recusa: null }] }]))).toEqual([]);
+    expect(listasComPendencias(entrada([], {}, [passo('1', '2026-12-17T12:05:00.000Z', [item('Um')])]))).toEqual([]);
   });
 });
 
@@ -132,7 +129,7 @@ describe('a aba em que a tela abre', () => {
 
   it('os Resolvidos não abrem a tela sozinhos, mesmo com o que desfazer', () => {
     const p = pendencias(entrada([], {}, [passo('1', '2026-12-17T12:05:00.000Z', [item('Um')])]));
-    expect(p.listas[1].total).toBe(1);
+    expect(p.resolvidos.total).toBe(1);
     expect(abaInicial(p.listas)).toBe('duplicadas');
   });
 });

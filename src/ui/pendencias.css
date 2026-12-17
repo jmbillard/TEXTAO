@@ -46,8 +46,8 @@
 .pd-passo-sub { color: var(--tinta2); font-size: 12.5px; overflow-wrap: anywhere; }
 .pd-passo-desfazer { height: auto; min-height: 34px; white-space: normal; text-align: left; }
 .pd-passo-itens { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; font-size: 13px; }
-.pd-passo-itens li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 14px; padding: 6px 0; border-top: 1px solid var(--regua); overflow-wrap: anywhere; }
-.pd-passo-itens li > span:first-child { min-width: 0; }
+.pd-passo-item { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 14px; padding: 6px 0; border-top: 1px solid var(--regua); overflow-wrap: anywhere; }
+.pd-passo-item > span:first-child { min-width: 0; }
 .pd-linha > .pd-aviso { padding-top: 0; }
 
 /* o fim da lista */
@@ -69,7 +69,7 @@
 @media (max-width: 600px), (pointer: coarse) {
   .pd-linha-nome, .pd-abas > button { min-height: 44px; }
   .pd-praca > button { min-height: 44px; }
-  .pd-passo-desfazer, .pd-passo-ver, .pd-passo-itens .botao-texto { min-height: 44px; }
+  .pd-passo-desfazer, .pd-passo-ver, .pd-passo-item .botao-texto { min-height: 44px; }
 }
 @media (max-width: 600px) {
   .pd-tela { --pd-pe: calc(var(--sobe-do-desfazer, 0px) + min(var(--sobe-do-desfazer, 0px), 16px)); }

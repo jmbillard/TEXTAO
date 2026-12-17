@@ -36,6 +36,7 @@ import { BotaoDoGravador, GravadorDeVoz, PlayerDeVoz } from '../MensagemDeVoz';
 import { CaixinhaDoDesfazer } from '../desfazer';
 import { ComparacaoDosCards } from '../ComparacaoDosCards';
 import { ConfirmarApagar } from '../ConfirmarApagar';
+import { DialogoRecriar } from '../DialogoRecriar';
 import type { CardNaComparacao } from '../../modelo/pendencias';
 import { EscolhaDoEstilo } from '../EstiloVisual';
 import { RecomecarADemo } from '../RecomecarADemo';
@@ -1122,6 +1123,19 @@ export const VITRINE: Record<string, NaVitrine> = {
         <ConfirmarApagar rotulo="Apagar o card ca5e" visto="Vi as 2 artes entregues que saem" saem={['VINHETA', 'HOJE']} apagar={nada} cancelar={nada}>
           Apaga o card <b>ca5e</b> e a Produção dele, também no Trello. Fica o card 9ddf.
         </ConfirmarApagar>
+      )),
+    ],
+  },
+  DialogoRecriar: {
+    grupo: 'botoes',
+    variacoes: [
+      v('o recriar de um card apagado', () => (
+        <DialogoRecriar
+          apagado={{ codigo: '9ddf', claquete: 'VINHETA DE NATAL', praca: 'SP', fica: 'ca5e', religadas: 2, roteiros: 1, pdfs: 1 }}
+          recriar={() => new Promise(() => {})}
+          depois={nada}
+          fechar={nada}
+        />
       )),
     ],
   },

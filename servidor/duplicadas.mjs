@@ -445,10 +445,13 @@ export function criarDuplicadas({ trello, acervo, registro = null, guardarMs = 5
    * o card que fica (nada é religado, reapontado nem comentado). Relê a linha do card no Teable para a cópia (sem ela,
    * a cópia leva o que o PROMeiro sabe: a claquete e a praça); guarda a cópia no Registro e só então apaga no Trello. Não
    * depende do modo só olhar (que é da aba).
-   * @param o { card, claquete, praca, por: { email, nome } }
+   * A lixeira das Duplicadas (#596) diz o card que fica (`fica`, com a linha dele, `registroQueFica`) e as artes do
+   * acervo que já passaram para ele (`religadas`): a cópia as guarda, e o roteiro guardado também passa ao card que
+   * fica, como no apagar das Duplicadas. O Recriar devolve os dois ao card novo.
+   * @param o { card, claquete, praca, por: { email, nome }, fica?, registroQueFica?, religadas? }
    * @returns { ok, resultado: { registro, card, codigo } } | { status, erro }
    */
-  async function apagarDoCard({ card, claquete, praca = '', por }) {
+  async function apagarDoCard({ card, claquete, praca = '', por, fica = null, registroQueFica = null, religadas = [] }) {
     if (!registro) return { status: 404, erro: 'O Registro das duplicadas não está configurado.' };
     if (!trello?.ligado || !trello.apagarCard) return { status: 503, erro: 'O Trello não está configurado neste servidor.' };
     if (!card) return { status: 400, erro: 'Falta o card.' };
@@ -459,15 +462,26 @@ export function criarDuplicadas({ trello, acervo, registro = null, guardarMs = 5
     } catch (e) {
       console.warn(`[duplicadas] não reli a linha do card apagado no card aberto: ${erroDe(e)}`);
     }
-    const copia = copiaDoCard({ card, linha: linha ?? { claquete }, praca: linha?.praca || praca });
+    const copia = copiaDoCard({ card, linha: linha ?? { claquete }, praca: linha?.praca || praca, fica, registroQueFica });
+    copia.feito.religadas = religadas;
     const doGrupo = grupoDoCard({ nome: copia.claquete, praca: copia.praca }, pracas);
     copia.versao = doGrupo.versao ?? '';
-    const anotado = registro.anotar({ acao: 'apagar', caso: doGrupo.id, claquete: copia.claquete, praca: copia.praca, cards: [card], card, fica: null, por, copia, estado: 'em-curso' });
+    const anotado = registro.anotar({ acao: 'apagar', caso: doGrupo.id, claquete: copia.claquete, praca: copia.praca, cards: fica ? [card, fica] : [card], card, fica, por, copia, estado: 'em-curso' });
     try {
+      if (fica && copia.roteiros.length) {
+        promeiro.reapontar(copia.roteiros, fica);
+        copia.feito.roteiros = copia.roteiros;
+      }
       await trello.apagarCard(card);
     } catch (e) {
       copia.erro = `apagar o card no Trello: ${erroDe(e)}`;
       copia.naoDesfeito = [];
+      if (copia.feito.roteiros.length)
+        try {
+          promeiro.devolver(copia.feito.roteiros);
+        } catch (e2) {
+          copia.naoDesfeito.push(`o roteiro guardado (${erroDe(e2)})`);
+        }
       registro.concluir(anotado.id, 'falhou', copia);
       console.warn(`[duplicadas] ${por.email} não apagou no Trello o card …${copia.codigo} (card aberto): ${copia.erro}`);
       return { status: 502, erro: `Parei ao ${copia.erro}.` };
@@ -484,11 +498,8 @@ export function criarDuplicadas({ trello, acervo, registro = null, guardarMs = 5
   /* ---------- recriar o card apagado da cópia (#68) ---------- */
   const recriando = new Set(); // os apagares sendo recriados agora nesta instância
 
-  /**
-   * Recria o card apagado pelo apagar `id` do registro: um card novo, com outro número e link.
-   * @returns { ok, resultado } | { status, erro, naoDesfeito? }
-   */
-  async function recriar(id, { por }) {
+  /** Por que o apagar `id` do registro não se recria agora ({ status, erro }), ou null. */
+  function recusaDoRecriar(id) {
     if (!registro?.acao || !promeiro) return { status: 404, erro: 'A aba Duplicadas não está configurada.' };
     if (soOlhar) return { status: 403, erro: 'A aba está no modo só olhar: recriar fica desligado enquanto o PROMeiro é comparado com o relatório do n8n.' };
     if (!trello?.ligado || !trello.recriarCard) return { status: 503, erro: 'O Trello não está configurado neste servidor.' };
@@ -496,6 +507,17 @@ export function criarDuplicadas({ trello, acervo, registro = null, guardarMs = 5
     if (!apagado || apagado.acao !== 'apagar' || !apagado.copia) return { status: 404, erro: 'Não há card apagado com este número no Registro.' };
     if (apagado.estado === 'recriado' || registro.recriando(apagado.card) || recriando.has(id)) return { status: 409, erro: 'Este card já foi recriado (ou está sendo recriado agora).' };
     if (apagado.estado !== 'feito') return { status: 409, erro: 'Só o card que o PROMeiro apagou de verdade pode ser recriado.' };
+    return null;
+  }
+
+  /**
+   * Recria o card apagado pelo apagar `id` do registro: um card novo, com outro número e link.
+   * @returns { ok, resultado } | { status, erro, naoDesfeito? }
+   */
+  async function recriar(id, { por }) {
+    const recusa = recusaDoRecriar(id);
+    if (recusa) return recusa;
+    const apagado = registro.acao(id);
     recriando.add(id);
     try {
       return await recriarDoApagado(apagado, por);
@@ -588,5 +610,5 @@ export function criarDuplicadas({ trello, acervo, registro = null, guardarMs = 5
     };
   }
 
-  return { ligado, soOlhar, listar, casosPendentes, detalhe, ignorar, reabrir, apagar, apagarDoCard, recriar, registro: () => registro?.lista() ?? [], copia: (id) => registro?.copiaDe?.(id) ?? null };
+  return { ligado, soOlhar, listar, casosPendentes, detalhe, ignorar, reabrir, apagar, apagarDoCard, recriar, recusaDoRecriar, registro: () => registro?.lista() ?? [], acao: (id) => registro?.acao?.(id) ?? null, copia: (id) => registro?.copiaDe?.(id) ?? null };
 }

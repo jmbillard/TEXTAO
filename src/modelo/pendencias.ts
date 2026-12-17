@@ -3,11 +3,12 @@
    busca, as abas na ordem com a contagem, os itens que a tela mostra e se há itens nas outras praças. A cerca de quem
    vê é do servidor (o 403) e do App (a tela fechada).
 
-   As listas são dados: cada uma diz o nome, o ícone, a praça do item (quando a praça escolhida vale para ela), onde a
-   busca procura, a ordem da fila e como o que foi apagado nesta janela sai dela. Uma lista nova é uma linha em
-   `ItensDasPendencias` e uma em `LISTAS_DAS_PENDENCIAS`. Por enquanto, as Duplicadas (a fila única dos casos dos
-   últimos 90 dias, sem classificação nem palpite de qual card sai) e os Resolvidos (os passos que a pessoa deu hoje, que
-   o servidor guarda, com o que ainda se desfaz). */
+   As listas a resolver são dados: cada uma diz o nome, o ícone, a praça do item (quando a praça escolhida vale para
+   ela), onde a busca procura, a ordem da fila e como o que foi apagado nesta janela sai dela. Uma lista nova é uma linha
+   em `ItensAResolver` e uma em `LISTAS_A_RESOLVER`. Por enquanto, só as Duplicadas (a fila única dos casos dos últimos
+   90 dias, sem classificação nem palpite de qual card sai). Depois delas, sempre, a aba dos Resolvidos (os passos que a
+   pessoa deu hoje, que o servidor guarda, com o que ainda se desfaz). */
+import type { CardParaRecriar } from './duplicadas.ts';
 import type { Etapa } from './producao.ts';
 import { semAcento } from './vocabularios.ts';
 
@@ -47,28 +48,37 @@ export interface CasoDasPendencias {
   cards: CardNaComparacao[];
 }
 
-/** Um registro mexido por um passo; `recusa`: por que não se desfaz mais (o registro mudou depois do passo). */
+/** Um registro mexido por um passo, como os Resolvidos mostram. */
 export interface ItemDoPasso {
+  /** fixo: o desfazer de um registro vai por ele */
+  id: string;
   rotulo: string;
-  recusa: string | null;
+  /** o que o desfazer faz agora ("Devolver a Produção", "Recriar o card") */
+  verbo: string;
+  /** por que não se desfaz mais (o registro mudou depois do passo, ou o desfazer falharia); null: se desfaz */
+  naoDesfaz: string | null;
+  /** o desfazer que pede confirmação antes (o recriar do card): o que a confirmação mostra */
+  confirma: CardParaRecriar | null;
 }
 
 /** Um passo dos Resolvidos: uma ação da tela, com um item por registro mexido (só os que não foram desfeitos). */
 export interface PassoResolvido {
   id: string;
   /** a lista em que o passo foi dado */
-  lista: IdDaLista;
+  lista: IdDaListaAResolver;
   texto: string;
-  /** o que o desfazer faz ("Recriar a Produção") */
-  verbo: string;
   /** quando (ISO) */
   em: string;
   itens: ItemDoPasso[];
 }
 
-/** Os itens de cada lista. */
-export interface ItensDasPendencias {
+/** Os itens das listas do que falta resolver. Uma lista nova é uma linha aqui e uma em `LISTAS_A_RESOLVER`. */
+export interface ItensAResolver {
   duplicadas: CasoDasPendencias[];
+}
+export type IdDaListaAResolver = keyof ItensAResolver;
+/** Os itens de cada aba: as listas a resolver e, no fim, os Resolvidos (o que a pessoa já resolveu hoje). */
+export interface ItensDasPendencias extends ItensAResolver {
   resolvidos: PassoResolvido[];
 }
 export type IdDaLista = keyof ItensDasPendencias;
@@ -78,23 +88,26 @@ export type ItemDa<K extends IdDaLista> = ItensDasPendencias[K][number];
 export interface EntradaDasPendencias {
   itens: ItensDasPendencias;
   /** as listas que o servidor não monta (as Duplicadas sem a produção da arte) */
-  desligadas: IdDaLista[];
+  desligadas: IdDaListaAResolver[];
   /** o modo só olhar das Duplicadas (DUPLICADAS_SO_OLHAR, o mesmo da tela antiga): a lixeira fica escondida */
   soOlhar: boolean;
 }
 
-export interface ListaDasPendencias<T> {
+/** O que toda aba diz: o nome, o ícone, onde a busca procura e a ordem da fila. */
+interface Aba<T> {
   nome: string;
   /** o nome do ícone do app (`Icone`) */
   icone: 'paginas' | 'historico';
+  /** onde a busca procura */
+  textos: (item: T) => string[];
+  /** a ordem da fila */
+  ordem: (a: T, b: T) => number;
+}
+
+/** Uma lista do que falta resolver. */
+export interface ListaAResolver<T> extends Aba<T> {
   /** o que o fim da lista diz quando ela está desligada no servidor */
-  desligada?: string;
-  /** a lista do que já foi feito (os Resolvidos): a tela não abre nela sozinha nem leva a ela no fim de outra */
-  feitos?: true;
-  /** o que o fim da lista diz quando ela está vazia (sem: "Acabou: nada mais em …") */
-  vazio?: string;
-  /** o item que a aba conta (sem: todos) */
-  conta?: (item: T) => boolean;
+  desligada: string;
   /** a praça do item; sem ela, a praça escolhida não vale para a lista */
   praca?: (item: T) => string;
   /** o que a lista conta, nas portas (#595: "1 caso", "3 casos" no bloco Pendências do Hoje) */
@@ -103,10 +116,6 @@ export interface ListaDasPendencias<T> {
   titulo: (item: T) => string;
   /** o título do item é uma claquete: as portas o mostram como claquete */
   claquetes?: true;
-  /** onde a busca procura */
-  textos: (item: T) => string[];
-  /** a ordem da fila */
-  ordem: (a: T, b: T) => number;
   /** o item sem o que foi apagado agora nesta janela (sai antes de o servidor responder); null: saiu da lista */
   semApagadas?: (item: T, apagadas: ReadonlySet<string>) => T | null;
 }
@@ -115,7 +124,7 @@ const quando = (iso: string | null | undefined) => (iso ? Date.parse(iso) : Infi
 /** Quando o caso começou: a entrada do segundo card. */
 const virouCaso = (c: CasoDasPendencias) => quando(c.cards[1]?.entrada);
 
-export const LISTAS_DAS_PENDENCIAS: { [K in IdDaLista]: ListaDasPendencias<ItemDa<K>> } = {
+export const LISTAS_A_RESOLVER: { [K in IdDaListaAResolver]: ListaAResolver<ItemDa<K>> } = {
   duplicadas: {
     nome: 'Duplicadas',
     icone: 'paginas',
@@ -133,45 +142,43 @@ export const LISTAS_DAS_PENDENCIAS: { [K in IdDaLista]: ListaDasPendencias<ItemD
       return cards.length > 1 ? { ...c, cards } : null;
     },
   },
-  resolvidos: {
-    nome: 'Resolvidos',
-    icone: 'historico',
-    feitos: true,
-    vazio: 'Nada resolvido hoje ainda.',
-    unidade: { um: 'passo', varios: 'passos' },
-    titulo: (p) => p.texto,
-    textos: (p) => [p.texto, ...p.itens.map((i) => i.rotulo)],
-    // o passo mais novo primeiro
-    ordem: (a, b) => b.em.localeCompare(a.em) || b.id.localeCompare(a.id),
-    conta: (p) => p.itens.some((i) => !i.recusa),
-  },
 };
 
-/** As abas na ordem. */
-export const ORDEM_DAS_LISTAS: readonly IdDaLista[] = ['duplicadas', 'resolvidos'];
+/** A aba dos Resolvidos, sempre a última: a tela não abre nela sozinha nem leva a ela no fim de outra. A aba conta só os
+    passos que ainda se desfazem. */
+export const RESOLVIDOS: Aba<PassoResolvido> & { vazio: string } = {
+  nome: 'Resolvidos',
+  icone: 'historico',
+  vazio: 'Nada resolvido hoje ainda.',
+  textos: (p) => [p.texto, ...p.itens.map((i) => i.rotulo)],
+  // o passo mais novo primeiro
+  ordem: (a, b) => b.em.localeCompare(a.em) || b.id.localeCompare(a.id),
+};
+const seDesfaz = (p: PassoResolvido) => p.itens.some((i) => !i.naoDesfaz);
 
-/** A hora do passo, em São Paulo ("09:05"). */
-export const horaDoPasso = (em: string) => new Date(em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+/** As listas a resolver, na ordem das abas (os Resolvidos vêm depois delas). */
+export const ORDEM_DAS_LISTAS: readonly IdDaListaAResolver[] = ['duplicadas'];
 
-export interface ContagemDaLista {
-  id: IdDaLista;
+export interface ContagemDaLista<K extends IdDaLista = IdDaLista> {
+  id: K;
   nome: string;
-  icone: ListaDasPendencias<unknown>['icone'];
-  /** os itens na praça escolhida (a busca não muda o número) */
+  icone: Aba<unknown>['icone'];
+  /** os itens na praça escolhida (a busca não muda o número); nos Resolvidos, os passos que ainda se desfazem */
   total: number;
   /** a praça escolhida vale para a lista */
   comPraca: boolean;
   desligada: boolean;
-  /** a lista do que já foi feito (os Resolvidos) */
-  feitos: boolean;
 }
 
 export interface Pendencias {
-  listas: ContagemDaLista[];
-  /** os itens de cada lista na praça escolhida e com a busca, na ordem da fila */
+  /** as listas a resolver, na ordem */
+  listas: ContagemDaLista<IdDaListaAResolver>[];
+  /** a aba dos Resolvidos, depois das listas */
+  resolvidos: ContagemDaLista<'resolvidos'>;
+  /** os itens de cada aba na praça escolhida e com a busca, na ordem da fila */
   itens: ItensDasPendencias;
   /** com a praça escolhida, se a lista tem itens nas outras (o "Ver todas as praças" do fim da lista) */
-  noutrasPracas: Record<IdDaLista, boolean>;
+  noutrasPracas: Record<IdDaListaAResolver, boolean>;
 }
 
 interface Pedido {
@@ -183,65 +190,60 @@ interface Pedido {
 }
 
 const comparavel = (t: string) => semAcento(t).toLowerCase().replace(/\s+/g, ' ').trim();
+const naBusca = <T>(aba: Aba<T>, itens: T[], busca: string) => {
+  const termo = comparavel(busca);
+  return termo ? itens.filter((i) => aba.textos(i).some((t) => comparavel(t).includes(termo))) : itens;
+};
 
-function daLista<K extends IdDaLista>(id: K, todos: readonly ItemDa<K>[], { praca = null, busca = '', apagadas }: Pedido) {
-  const l: ListaDasPendencias<ItemDa<K>> = LISTAS_DAS_PENDENCIAS[id];
+function daLista<K extends IdDaListaAResolver>(id: K, todos: readonly ItemDa<K>[], { praca = null, busca = '', apagadas }: Pedido) {
+  const l: ListaAResolver<ItemDa<K>> = LISTAS_A_RESOLVER[id];
   const tirar = l.semApagadas;
   const vivos = [...todos].sort(l.ordem).flatMap((i) => (tirar && apagadas?.size ? (tirar(i, apagadas) ?? []) : [i]));
   const pracaDe = l.praca;
   const naPraca = vivos.filter((i) => !praca || !pracaDe || pracaDe(i) === praca);
-  const termo = comparavel(busca);
-  return {
-    total: l.conta ? naPraca.filter(l.conta).length : naPraca.length,
-    itens: termo ? naPraca.filter((i) => l.textos(i).some((t) => comparavel(t).includes(termo))) : naPraca,
-    noutrasPracas: !!praca && !!pracaDe && vivos.some((i) => pracaDe(i) !== praca),
-  };
+  return { total: naPraca.length, itens: naBusca(l, naPraca, busca), noutrasPracas: !!praca && !!pracaDe && vivos.some((i) => pracaDe(i) !== praca) };
 }
 
 /** As Pendências na praça escolhida e com a busca, que procura sem acento nem caixa nos textos de cada lista. */
 export function pendencias(entrada: EntradaDasPendencias, pedido: Pedido = {}): Pendencias {
-  const itens = {} as ItensDasPendencias;
-  const noutrasPracas = {} as Record<IdDaLista, boolean>;
-  const listas = ORDEM_DAS_LISTAS.map((id): ContagemDaLista => {
+  const passos = [...entrada.itens.resolvidos].sort(RESOLVIDOS.ordem);
+  const itens = { resolvidos: naBusca(RESOLVIDOS, passos, pedido.busca ?? '') } as ItensDasPendencias;
+  const noutrasPracas = {} as Record<IdDaListaAResolver, boolean>;
+  const listas = ORDEM_DAS_LISTAS.map((id): ContagemDaLista<IdDaListaAResolver> => {
     const l = daLista(id, entrada.itens[id], pedido);
-    guardar(itens, id, l.itens);
+    itens[id] = l.itens;
     noutrasPracas[id] = l.noutrasPracas;
-    const { nome, icone, praca, feitos } = LISTAS_DAS_PENDENCIAS[id];
-    return { id, nome, icone, total: l.total, comPraca: !!praca, desligada: entrada.desligadas.includes(id), feitos: !!feitos };
+    const { nome, icone, praca } = LISTAS_A_RESOLVER[id];
+    return { id, nome, icone, total: l.total, comPraca: !!praca, desligada: entrada.desligadas.includes(id) };
   });
-  return { listas, itens, noutrasPracas };
+  const resolvidos: ContagemDaLista<'resolvidos'> = { id: 'resolvidos', nome: RESOLVIDOS.nome, icone: RESOLVIDOS.icone, total: passos.filter(seDesfaz).length, comPraca: false, desligada: false };
+  return { listas, resolvidos, itens, noutrasPracas };
 }
-
-/** Os itens filtrados de uma lista, no lugar dela. */
-function guardar<K extends IdDaLista>(itens: ItensDasPendencias, id: K, daLista: readonly ItemDa<K>[]) {
-  itens[id] = daLista as ItensDasPendencias[K];
-}
-
-/** As listas do que falta resolver (sem os Resolvidos, que são o que já foi feito): as que viram porta. */
-export type IdDaListaAResolver = Exclude<IdDaLista, 'resolvidos'>;
 
 /** Uma lista com itens, como as portas da tela a mostram. */
 export interface ListaComPendencias {
   id: IdDaListaAResolver;
   nome: string;
   total: number;
-  unidade: ListaDasPendencias<unknown>['unidade'];
+  unidade: ListaAResolver<unknown>['unidade'];
   /** os títulos dos itens, na ordem da fila */
   nomes: string[];
   /** os títulos são claquetes */
   claquetes: boolean;
 }
 
-const titulosDa = <K extends IdDaLista>(id: K, itens: readonly ItemDa<K>[]) => itens.map((i) => LISTAS_DAS_PENDENCIAS[id].titulo(i));
+const titulosDa = <K extends IdDaListaAResolver>(id: K, itens: readonly ItemDa<K>[]) => itens.map((i) => LISTAS_A_RESOLVER[id].titulo(i));
 
 /** As portas da tela (#595: o bloco Pendências do Hoje e a bolinha da Configuração): uma linha por lista com itens, em
     todas as praças, contada como a tela conta. */
 export function listasComPendencias(entrada: EntradaDasPendencias): ListaComPendencias[] {
   const { listas, itens } = pendencias(entrada);
-  return listas.filter((l) => !l.feitos && l.total > 0).map(({ id, nome, total }) => {
-    const { unidade, claquetes } = LISTAS_DAS_PENDENCIAS[id];
-    return { id: id as IdDaListaAResolver, nome, total, unidade, nomes: titulosDa(id, itens[id]), claquetes: !!claquetes };
-  });
+  return listas
+    .filter((l) => l.total > 0)
+    .map(({ id, nome, total }) => {
+      const { unidade, claquetes } = LISTAS_A_RESOLVER[id];
+      return { id, nome, total, unidade, nomes: titulosDa(id, itens[id]), claquetes: !!claquetes };
+    });
 }
 
 /** Quantos itens as portas contam: a soma das listas com o que resolver (a bolinha da Configuração). */
@@ -252,9 +254,11 @@ export const quantasPendencias = (listas: readonly ListaComPendencias[]) => list
     sem o Teable, não há Duplicadas). */
 export const veAsPendencias = ({ administradorDeVerdade, demonstracao }: { administradorDeVerdade: boolean; demonstracao: boolean }) => administradorDeVerdade && !demonstracao;
 
-/** A aba em que a tela abre: a pedida (o endereço), se existe; senão a primeira lista com o que resolver; sem nada, a primeira. */
-export function abaInicial(listas: readonly ContagemDaLista[], pedida?: string | null): IdDaLista {
-  return (listas.find((l) => l.id === pedida) ?? listas.find((l) => !l.feitos && l.total > 0) ?? listas[0]).id;
+/** A aba em que a tela abre: a pedida (o endereço), se existe; senão a primeira lista com o que resolver; sem nada, a
+    primeira. Os Resolvidos só abrem pedidos. */
+export function abaInicial(listas: readonly ContagemDaLista<IdDaListaAResolver>[], pedida?: string | null): IdDaLista {
+  if (pedida === 'resolvidos') return pedida;
+  return (listas.find((l) => l.id === pedida) ?? listas.find((l) => l.total > 0) ?? listas[0]).id;
 }
 
 /**

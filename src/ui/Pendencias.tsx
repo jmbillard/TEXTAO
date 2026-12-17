@@ -1,40 +1,43 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { desfazerPassoDasPendencias, lerPendencias } from '../dados/armazenamento';
+import { desfazerPassoDasPendencias, lerPendencias, type RecriarDuplicada } from '../dados/armazenamento';
+import { horaEmSaoPaulo } from '../modelo/pauta';
 import { pracaComDe, pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
-import { abaInicial, horaDoPasso, LISTAS_DAS_PENDENCIAS, pendencias, temProducao, type CardComProducao, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type IdDaLista, type ItemDa, type PassoResolvido } from '../modelo/pendencias';
+import { abaInicial, LISTAS_A_RESOLVER, pendencias, RESOLVIDOS, temProducao, type CardComProducao, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type IdDaLista, type ItemDa, type ItemDoPasso, type PassoResolvido } from '../modelo/pendencias';
 import { apagarOCard, useApagadas, useRelerQuandoMudar, voltaram } from './apagarDoCard';
 import { Dobra } from './ArtesQueRecolhem';
 import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { ComparacaoDosCards } from './ComparacaoDosCards';
+import { DialogoRecriar } from './DialogoRecriar';
 import { Icone } from './icones';
 import { AbaDaLista, BolinhaDeEstado, NadaNaBusca, Vazio } from './pecas';
 import { SeloDaPraca } from './SeloDaPraca';
 import { useMedia } from './useMedia';
-import { Vagas } from './vagas';
+import { DURACAO_VAGA, Vagas } from './vagas';
 import './pendencias.css';
 
 /* As Pendências (#593, #594): a tela só do Administrador que junta o que está errado nos dados, uma aba por lista. O
    título e, ao lado, a praça, que vale para todas as abas e para as contagens; as abas (a `AbaDaLista` sóbria, a vazia
    sem o zero); a lupa do topo; e o fim de lista que leva adiante. Cada item é um cartão próprio, com espaço entre eles.
    As regras (a praça, a busca, a ordem, as contagens) moram no modelo puro (`modelo/pendencias.ts`); aqui, cada lista
-   tem só a linha do item (`LinhasDasListas`) e, quando abre ao lado no computador, o painel (`PaineisDasListas`).
+   tem só a linha do item (`LinhasDasListas`).
 
    Nas Duplicadas, o caso só abre ao clicar: no computador, ao lado da lista, só com o título; no celular, dentro do
    próprio cartão. A lixeira de cada card apaga pela rota que já existe (escondida no modo só olhar), e cada apagar tem
    a sua caixinha do desfazer (60 s), que guarda o lugar dela no pé.
 
-   Nos Resolvidos (#596), um passo por cartão: o texto, a lista e a hora, e o desfazer com o verbo do passo; o passo com
-   vários registros abre a lista deles, e cada um se desfaz sozinho. O registro que mudou depois do passo mostra o porquê
-   no lugar do botão. O passo desfeito sai da lista, e o item volta à aba dele. */
+   Nos Resolvidos (#596), um passo por cartão: o texto, a lista e a hora, e o desfazer com o verbo do registro (devolver a
+   Produção, recriar o card); o passo com vários registros abre a lista deles, e cada um se desfaz sozinho. O registro
+   que não se desfaz mais mostra o porquê no lugar do botão. O recriar passa antes pela confirmação do Recriar das
+   Duplicadas. A lista segue o que o servidor diz: o registro desfeito sai na releitura, e o item volta à aba dele. */
 
 const TODAS_AS_PRACAS = 'todas';
 const LARGO = '(min-width: 1100px)';
 const NADA: EntradaDasPendencias = { itens: { duplicadas: [], resolvidos: [] }, desligadas: [], soOlhar: true };
+/** O foco espera a vaga que fecha e a que abre, com folga para a máquina ocupada. */
+const ESPERA_DO_FOCO = 4 * DURACAO_VAGA;
 
 type LinhasDasListas = { [K in IdDaLista]: (item: ItemDa<K>) => ReactNode };
-/** O painel ao lado, no computador: o nome dele (para o leitor de tela) e o que mostra. */
-type PaineisDasListas = { [K in IdDaLista]?: (item: ItemDa<K>) => { titulo: string; corpo: ReactNode } };
 
 /** A fila de uma lista, cada item na sua vaga. */
 function Fila<K extends IdDaLista>({ id, itens, linhas, vazio }: { id: K; itens: readonly ItemDa<K>[]; linhas: LinhasDasListas; vazio: ReactNode }) {
@@ -44,12 +47,6 @@ function Fila<K extends IdDaLista>({ id, itens, linhas, vazio }: { id: K; itens:
       {linha}
     </Vagas>
   );
-}
-
-/** O painel do item ativo, se a lista dele tem painel. */
-function abrirPainel<K extends IdDaLista>(id: K, item: ItemDa<K>, paineis: PaineisDasListas) {
-  const painel: ((item: ItemDa<K>) => { titulo: string; corpo: ReactNode }) | undefined = paineis[id];
-  return painel?.(item) ?? null;
 }
 
 /** O foco vai ao primeiro vivo (fora de uma vaga que fecha) entre os seletores, na ordem. */
@@ -71,22 +68,26 @@ function focarQuandoAparecer(raiz: HTMLElement, seletores: string[]) {
     if (!solto() || focarOPrimeiro(raiz, seletores)) mo.disconnect();
   });
   mo.observe(raiz, { childList: true, subtree: true });
-  // a vaga fecha e a lista relê: numa máquina lenta, passa das durações da animação
-  setTimeout(() => mo.disconnect(), 2000);
+  setTimeout(() => mo.disconnect(), ESPERA_DO_FOCO);
 }
 
-/** Um passo dos Resolvidos. `desfazer()` desfaz o passo inteiro; `desfazer(i)`, só o registro `i`. */
-function CartaoDoPasso({ passo, ocupado, recusa, desfazer }: { passo: PassoResolvido; ocupado: boolean; recusa?: string; desfazer: (item?: number) => void }) {
+/**
+ * Um passo dos Resolvidos. `desfazer()` desfaz o passo inteiro; `desfazer(item)`, só aquele registro. `recusa` é a
+ * resposta do servidor ao último desfazer; o `naoDesfaz` de cada registro, o porquê de ele não se desfazer mais.
+ */
+function CartaoDoPasso({ passo, ocupado, recusa, desfazer }: { passo: PassoResolvido; ocupado: boolean; recusa?: string; desfazer: (item?: ItemDoPasso) => void }) {
   const [aberto, setAberto] = useState(false);
   const varios = passo.itens.length > 1;
-  const recusaDoUnico = varios ? null : passo.itens[0].recusa;
+  const [unico] = passo.itens;
+  // o recriar confirma um por um: o passo com vários só se desfaz inteiro sem ele
+  const inteiro = passo.itens.every((i) => !i.naoDesfaz && !i.confirma);
   return (
     <div className="pd-linha" data-linha={passo.id} aria-busy={ocupado || undefined}>
       <div className="pd-passo">
         <p className="pd-passo-texto">
           {passo.texto}
           <span className="pd-passo-sub">
-            {LISTAS_DAS_PENDENCIAS[passo.lista].nome} · {horaDoPasso(passo.em)}
+            {LISTAS_A_RESOLVER[passo.lista].nome} · {horaEmSaoPaulo(new Date(passo.em))}
           </span>
         </p>
         {varios && (
@@ -94,12 +95,12 @@ function CartaoDoPasso({ passo, ocupado, recusa, desfazer }: { passo: PassoResol
             {aberto ? 'esconder' : `ver os ${passo.itens.length}`}
           </button>
         )}
-        {recusaDoUnico ? (
-          <span className="pd-passo-sub">{recusaDoUnico}</span>
+        {!varios && unico.naoDesfaz ? (
+          <span className="pd-passo-sub">{unico.naoDesfaz}</span>
         ) : (
-          passo.itens.every((i) => !i.recusa) && (
+          (!varios || inteiro) && (
             <button type="button" className="botao pd-passo-desfazer" disabled={ocupado} onClick={() => desfazer()}>
-              {varios ? `${passo.verbo} os ${passo.itens.length}` : passo.verbo}
+              {varios ? `Desfazer os ${passo.itens.length}` : unico.verbo}
             </button>
           )
         )}
@@ -107,18 +108,20 @@ function CartaoDoPasso({ passo, ocupado, recusa, desfazer }: { passo: PassoResol
       {varios && (
         <Dobra dobrada={!aberto} className="pd-dobra">
           <ul className="pd-passo-itens">
-            {passo.itens.map((item, i) => (
-              <li key={i}>
-                <span>{item.rotulo}</span>
-                {item.recusa ? (
-                  <span className="pd-passo-sub">{item.recusa}</span>
-                ) : (
-                  <button type="button" className="botao-texto" disabled={ocupado} onClick={() => desfazer(i)}>
-                    {passo.verbo.toLowerCase()}
-                  </button>
-                )}
-              </li>
-            ))}
+            <Vagas como="li" itens={passo.itens} chave={(i) => i.id}>
+              {(item) => (
+                <div className="pd-passo-item" data-item={item.id}>
+                  <span>{item.rotulo}</span>
+                  {item.naoDesfaz ? (
+                    <span className="pd-passo-sub">{item.naoDesfaz}</span>
+                  ) : (
+                    <button type="button" className="botao-texto" disabled={ocupado} onClick={() => desfazer(item)}>
+                      {item.verbo.toLowerCase()}
+                    </button>
+                  )}
+                </div>
+              )}
+            </Vagas>
           </ul>
         </Dobra>
       )}
@@ -131,6 +134,9 @@ function CartaoDoPasso({ passo, ocupado, recusa, desfazer }: { passo: PassoResol
   );
 }
 
+/** O recriar que espera a confirmação: o passo e o registro. */
+type RecriarDoPasso = { passo: PassoResolvido; item: ItemDoPasso & { confirma: NonNullable<ItemDoPasso['confirma']> } };
+
 export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; aba?: IdDaLista; mudarAba: (aba: IdDaLista) => void }) {
   const [entrada, setEntrada] = useState<EntradaDasPendencias | null>(null);
   const [falha, setFalha] = useState('');
@@ -140,26 +146,29 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
   /** a recusa do servidor por item (o caso, o passo): mora na tela, porque o caso de dois cards sai da lista na hora e
       volta remontado */
   const [recusas, setRecusas] = useState<Record<string, string>>({});
-  /** os passos dos Resolvidos que estão sendo desfeitos agora, e os já desfeitos nesta tela (saem antes de reler) */
+  /** os passos dos Resolvidos que estão sendo desfeitos agora */
   const [desfazendo, setDesfazendo] = useState<ReadonlySet<string>>(new Set());
-  const [desfeitos, setDesfeitos] = useState<ReadonlySet<string>>(new Set());
+  /** o recriar que espera a confirmação */
+  const [recriando, setRecriando] = useState<RecriarDoPasso | null>(null);
   const apagadas = useApagadas();
   const largo = useMedia(LARGO);
   const raiz = useRef<HTMLDivElement>(null);
 
-  const ler = useCallback(() => {
-    lerPendencias().then(
-      (e) => (setEntrada(e), setFalha('')),
-      (e: Error) => setFalha(e.message),
-    );
-  }, []);
-  useEffect(ler, [ler]);
+  const ler = useCallback(
+    () =>
+      lerPendencias().then(
+        (e) => (setEntrada(e), setFalha('')),
+        (e: Error) => setFalha(e.message),
+      ),
+    [],
+  );
+  useEffect(() => void ler(), [ler]);
   useRelerQuandoMudar(ler);
 
-  const lida = entrada ?? NADA;
-  const p = pendencias({ ...lida, itens: { ...lida.itens, resolvidos: lida.itens.resolvidos.filter((x) => !desfeitos.has(x.id)) } }, { praca, busca, apagadas });
+  const p = pendencias(entrada ?? NADA, { praca, busca, apagadas });
+  const abas = [...p.listas, p.resolvidos];
   const aba = abaInicial(p.listas, pedida);
-  const lista = p.listas.find((l) => l.id === aba)!;
+  const lista = abas.find((l) => l.id === aba)!;
   const soOlhar = entrada?.soOlhar ?? true;
 
   /**
@@ -175,7 +184,7 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
     const vizinhas = [...linhas.slice(n + 1), ...linhas.slice(0, n).reverse()];
     setRecusas(({ [caso.id]: _, ...outras }) => outras);
     try {
-      await apagarOCard(card.producao, (noTrello) => (noTrello ? <>Apagou o card <b>{card.codigo}</b>. Ele sai do Trello ao fim do Desfazer.</> : <>Apagou o card <b>{card.codigo}</b>.</>), { fica: ficam.find(temProducao)?.producao ?? null });
+      await apagarOCard(card.producao, (noTrello) => (noTrello ? <>Apagou o card <b>{card.codigo}</b>. Ele sai do Trello ao fim do Desfazer.</> : <>Apagou o card <b>{card.codigo}</b>.</>), { fica: ficam.find(temProducao)?.producao ?? null, pendencias: true });
     } catch (e) {
       setRecusas((r) => ({ ...r, [caso.id]: e instanceof Error ? e.message : 'O servidor não apagou o card.' }));
       return;
@@ -186,32 +195,50 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
     focarQuandoAparecer(el, [...depois.map((id) => `[data-linha="${id}"] .pd-linha-nome`), '[data-fim] button', '[data-fim]', ...antes.map((id) => `[data-linha="${id}"] .pd-linha-nome`)]);
   };
 
-  /**
-   * Desfaz o passo (ou um registro dele) pelos Resolvidos. O que voltou sai das apagadas desta janela e as telas releem;
-   * o passo que acabou fecha a vaga, e o foco passa ao passo seguinte (ou ao fim da lista). Recusado, o porquê fica no passo.
-   */
-  const desfazer = async (passo: PassoResolvido, item?: number) => {
-    const ids = p.itens.resolvidos.map((x) => x.id);
-    const n = ids.indexOf(passo.id);
-    const outros = [...ids.slice(n + 1), ...ids.slice(0, n).reverse()];
-    const acaba = item === undefined || passo.itens.filter((i) => !i.recusa).length === 1;
+  /** Pede o desfazer ao servidor; recusado, o porquê fica no passo. @returns a resposta, ou null */
+  const pedirODesfazer = async (passo: PassoResolvido, item?: ItemDoPasso) => {
     setRecusas(({ [passo.id]: _, ...outras }) => outras);
     setDesfazendo((s) => new Set([...s, passo.id]));
     try {
-      const r = await desfazerPassoDasPendencias(passo.id, item);
-      if (acaba) setDesfeitos((s) => new Set([...s, passo.id]));
+      const r = await desfazerPassoDasPendencias(passo.id, item?.id);
       voltaram(r.producoes);
+      return r;
     } catch (e) {
       setRecusas((r) => ({ ...r, [passo.id]: e instanceof Error ? e.message : 'O servidor não desfez.' }));
-      return;
+      return null;
     } finally {
       setDesfazendo((s) => new Set([...s].filter((x) => x !== passo.id)));
     }
+  };
+
+  /** Depois do desfazer, a lista relê, e o foco passa ao registro vizinho no passo, ao passo seguinte ou ao fim da lista. */
+  const depoisDoDesfazer = async (passo: PassoResolvido, item?: ItemDoPasso) => {
+    const ids = p.itens.resolvidos.map((x) => x.id);
+    const n = ids.indexOf(passo.id);
+    const outros = [...ids.slice(n + 1), ...ids.slice(0, n).reverse()];
+    const k = item ? passo.itens.findIndex((i) => i.id === item.id) : -1;
+    const vizinhos = k < 0 ? [] : [...passo.itens.slice(k + 1), ...passo.itens.slice(0, k).reverse()];
+    await ler();
     const el = raiz.current;
-    if (!el) return;
-    const daqui = `[data-linha="${passo.id}"]`;
-    if (!acaba) return void focarOPrimeiro(el, [`${daqui} .pd-passo-itens li:nth-child(n + ${item! + 2}) button`, `${daqui} .pd-passo-itens button`]);
-    focarQuandoAparecer(el, [...outros.map((id) => `[data-linha="${id}"] button`), '[data-fim]']);
+    if (el) focarQuandoAparecer(el, [...vizinhos.map((i) => `[data-item="${i.id}"] button`), ...outros.map((id) => `[data-linha="${id}"] button`), '[data-fim]']);
+  };
+
+  /** Desfaz o passo (ou um registro dele) pelos Resolvidos; o recriar do card passa antes pela confirmação. */
+  const desfazer = async (passo: PassoResolvido, item?: ItemDoPasso) => {
+    const alvo = item ?? (passo.itens.length === 1 ? passo.itens[0] : undefined);
+    if (alvo?.confirma) return void setRecriando({ passo, item: { ...alvo, confirma: alvo.confirma } });
+    if (await pedirODesfazer(passo, item)) await depoisDoDesfazer(passo, item);
+  };
+
+  /** O recriar confirmado: a resposta vai para a confirmação, que mostra o card novo ou o erro. */
+  const recriarPeloPasso = async ({ passo, item }: RecriarDoPasso): Promise<RecriarDuplicada> => {
+    try {
+      const r = await desfazerPassoDasPendencias(passo.id, item.id);
+      voltaram(r.producoes);
+      return { ok: true, recriado: r.recriados[0] };
+    } catch (e) {
+      return { ok: false, erro: e instanceof Error ? e.message : 'O servidor não recriou o card.' };
+    }
   };
 
   const comparacao = (c: CasoDasPendencias) => <ComparacaoDosCards key={c.id} titulo={c.titulo} cards={c.cards} recusa={recusas[c.id]} apagar={soOlhar ? undefined : (card, ficam) => void apagar(c, card, ficam)} />;
@@ -236,40 +263,30 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
     },
     resolvidos: (passo) => <CartaoDoPasso passo={passo} ocupado={desfazendo.has(passo.id)} recusa={recusas[passo.id]} desfazer={(item) => void desfazer(passo, item)} />,
   };
-  const paineis: PaineisDasListas = {
-    duplicadas: (c) => ({
-      titulo: c.titulo,
-      corpo: (
-        <>
-          <h2 className="pd-caso-titulo">{c.titulo}</h2>
-          {comparacao(c)}
-        </>
-      ),
-    }),
-  };
-  const itemAtivo = p.itens[aba].find((i) => i.id === ativo);
-  const painel = largo && itemAtivo ? abrirPainel(aba, itemAtivo, paineis) : null;
+  // no computador, o caso aberto fica ao lado da lista
+  const casoAberto = largo && aba === 'duplicadas' ? p.itens.duplicadas.find((c) => c.id === ativo) : undefined;
 
-  const { vazio, desligada } = LISTAS_DAS_PENDENCIAS[aba];
-  // a lista do que já foi feito não leva adiante, e ninguém é levado a ela
-  const proxima = lista.feitos ? undefined : p.listas.find((l) => l.id !== aba && !l.feitos && l.total > 0);
+  // os Resolvidos não levam adiante, e ninguém é levado a eles
+  const proxima = aba === 'resolvidos' ? undefined : p.listas.find((l) => l.id !== aba && l.total > 0);
   const fim = (
     <div className="pd-fim" data-fim tabIndex={-1}>
-      {lista.desligada ? (
-        <Vazio>{desligada}</Vazio>
+      {aba !== 'resolvidos' && lista.desligada ? (
+        <Vazio>{LISTAS_A_RESOLVER[aba].desligada}</Vazio>
       ) : busca.trim() ? (
         <NadaNaBusca termo={busca} onde={`em ${lista.nome}`} />
       ) : (
         <>
           <Vazio>
-            {vazio ?? (
+            {aba === 'resolvidos' ? (
+              RESOLVIDOS.vazio
+            ) : (
               <>
                 Acabou: nada mais em {lista.nome}
                 {praca && lista.comPraca ? ` ${pracaComDe(praca)}` : ''}.
               </>
             )}
           </Vazio>
-          {praca && p.noutrasPracas[aba] ? (
+          {aba !== 'resolvidos' && praca && p.noutrasPracas[aba] ? (
             <button type="button" className="botao primario quebra" onClick={() => setPraca(null)}>
               Ver todas as praças
             </button>
@@ -306,7 +323,7 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
         </div>
         <div className="pd-barra">
           <div className="abas-cad pd-abas" role="tablist" aria-label="As listas das Pendências">
-            {p.listas.map((l) => (
+            {abas.map((l) => (
               <AbaDaLista key={l.id} nome={l.nome} icone={<Icone nome={l.icone} tam={16} />} semZero aba={{ ativa: aba === l.id, total: l.total, abrir: () => mudarAba(l.id) }} />
             ))}
           </div>
@@ -316,16 +333,20 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
             {falha}
           </p>
         )}
-        <div className="pd-corpo" data-painel={painel ? true : undefined}>
+        <div className="pd-corpo" data-painel={casoAberto ? true : undefined}>
           <div className="pd-lista" aria-busy={!entrada || undefined}>
             {entrada && <Fila id={aba} itens={p.itens[aba]} linhas={linhas} vazio={fim} />}
           </div>
-          {painel && (
-            <aside className="pd-painel" aria-label={painel.titulo}>
-              <div className="pd-painel-rolo">{painel.corpo}</div>
+          {casoAberto && (
+            <aside className="pd-painel" aria-label={casoAberto.titulo}>
+              <div className="pd-painel-rolo">
+                <h2 className="pd-caso-titulo">{casoAberto.titulo}</h2>
+                {comparacao(casoAberto)}
+              </div>
             </aside>
           )}
         </div>
+        {recriando && <DialogoRecriar apagado={recriando.item.confirma} recriar={() => recriarPeloPasso(recriando)} depois={() => depoisDoDesfazer(recriando.passo, recriando.item)} fechar={() => setRecriando(null)} />}
         <div className="pd-pe" aria-hidden="true" />
       </main>
     </div>

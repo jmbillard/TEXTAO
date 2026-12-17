@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { tipoDaLinha } from '../src/modelo/pauta';
 import { alteracoesParaORedator, ausenciasQueChegaram, noArHoje, blocoPendencias, edicaoDoDia, pautaDeAmanha, areaDoHoje, caminhoNaBarra, caminhosDaBarra, equipeDoDia, panoramaDoDia, trabalhoDaEquipe, blocosDoHoje, roteirosDoRedator, type RoteiroNoHoje, caminhosDoPapel, cardsDoHoje, cardsQueMudaram, comOCardNoHoje, comPrazoHoje, pautaDoEditor, quandoChegou, type MudancaDoCard } from '../src/modelo/hoje';
-import { LISTAS_DAS_PENDENCIAS, type IdDaListaAResolver } from '../src/modelo/pendencias';
+import { LISTAS_A_RESOLVER, type IdDaListaAResolver } from '../src/modelo/pendencias';
 import { PAPEIS_INICIAIS, permissoesDoPapel, type Permissao } from '../src/modelo/papeis';
 import type { CardDaProducao } from '../src/modelo/producoesPorPraca';
 
@@ -619,7 +619,7 @@ describe('o Administrador e o Convidado no Hoje (#276)', () => {
     expect(blocoPendencias({ pessoas: [], pendencias: [nova] })).toEqual([{ id: 'nova', titulo: 'Lista Nova', estado: 'entrada', n: 1, unidade: { um: 'coisa', varios: 'coisas' }, nomes: ['Uma coisa'], claquetes: false, desde: null, ir: { t: 'pendencias', aba: 'nova' }, ver: 'Abrir a aba Lista Nova das Pendências' }]);
     // o Hoje desenha a linha só pelo que ela traz: nenhum id de lista no código dele
     const doHoje = readFileSync('src/ui/Hoje.tsx', 'utf8');
-    for (const id of Object.keys(LISTAS_DAS_PENDENCIAS)) expect(doHoje, `o Hoje cita a lista ${id}`).not.toMatch(new RegExp(`['"]${id}['"]`));
+    for (const id of Object.keys(LISTAS_A_RESOLVER)) expect(doHoje, `o Hoje cita a lista ${id}`).not.toMatch(new RegExp(`['"]${id}['"]`));
   });
 
   it('o bloco Pendências mostra quem tem um papel que mistura o Redator (#326), o conflito de antes, para o administrador resolver', () => {
