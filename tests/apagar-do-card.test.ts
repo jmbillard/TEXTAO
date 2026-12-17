@@ -88,7 +88,7 @@ describe('a lixeira das Duplicadas: o card sai do Trello depois do desfazer', ()
     await a.executar(id);
     expect(feito).toEqual(['religar recSai → recFica']);
     expect(apagados).toEqual([CARD]);
-    expect(producoes.uma(id).apagada).toMatchObject({ teable: 'feito', religadas: 2, trello: 'feito', registro: 7 });
+    expect(producoes.uma(id).apagada).toMatchObject({ teable: 'feito', religadas: ['recArte1', 'recArte2'], trello: 'feito', registro: 7 });
     expect(a.desfazer(id, { por: QUEM }).status).toBe(409);
   });
 

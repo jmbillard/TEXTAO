@@ -8,7 +8,7 @@ import { apagarAoSair, armazenamento, escolherMinhaCor, lembrarCodigoDasVersoes,
 import { haCorrecaoDeGrafia, manutencaoDosCadastros } from './manutencaoDosCadastros';
 import { corDe, iniciais, nomesCurtos as nomes, PALETA, primeiroNome as primeiro, registrarCores } from '../dados/cores';
 import { ouvirFila, type Fila } from '../dados/eventos';
-import { exportar, pendencias, pendenciasComOEditor, TEXTO_SEM_REDATOR, travamTrello } from '../modelo/exportar';
+import { exportar, pendencias, pendenciasGuardadas, TEXTO_SEM_REDATOR, travamTrello } from '../modelo/exportar';
 import { estadoDoRedator, recusarPalpite, sugeridosDoMenu } from '../modelo/redator';
 import type { Meta, Roteiro } from '../modelo/tipos';
 import { useDeslize, Vagas } from './vagas';
@@ -517,7 +517,7 @@ function Ficha({ r, andamento, nova, ordem, prioridade, abrir, acoes, agora, eu,
   // o que já está no Trello não vira ficha: vai para a seção No Trello
   // #564: o editor lido de onde a revisão e o card leem (o roteiro ou a Pauta)
   const editor = editorDoRoteiro(r.meta);
-  const revisarAgora = pendenciasComOEditor(r.meta.revisar, editor);
+  const revisarAgora = pendenciasGuardadas(r.meta.revisar);
   // aceito o palpite do redator, a etiqueta "Sem redator" recolhe no lugar antes de sair
   const semRedator = revisarAgora.includes(TEXTO_SEM_REDATOR);
   const lugarDoRedator = useRef(0);

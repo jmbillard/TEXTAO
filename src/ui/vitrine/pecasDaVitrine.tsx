@@ -36,7 +36,9 @@ import { BotaoDoGravador, GravadorDeVoz, PlayerDeVoz } from '../MensagemDeVoz';
 import { CaixinhaDoDesfazer } from '../desfazer';
 import { ComparacaoDosCards } from '../ComparacaoDosCards';
 import { ConfirmarApagar } from '../ConfirmarApagar';
-import type { CardNaComparacao } from '../../modelo/pendencias';
+import { DialogoRecriar } from '../DialogoRecriar';
+import type { CardNaComparacao, ProducaoDasPendencias } from '../../modelo/pendencias';
+import { ProducaoComFalta } from '../ProducaoComFalta';
 import { EscolhaDoEstilo } from '../EstiloVisual';
 import { RecomecarADemo } from '../RecomecarADemo';
 import { EtiquetaDaCampanha } from '../EtiquetaDaCampanha';
@@ -512,6 +514,10 @@ function VagasQueAbrem() {
 const v = (nome: string, Peca: () => ReactNode, extra: Partial<Variacao> = {}): Variacao => ({ nome, Peca, ...extra });
 
 /* Os cards de um caso de Duplicadas fictício (as Pendências, #594). */
+/** Uma Produção sem atração fictícia das Pendências (#597). */
+const producaoSemAtracao = (id: string, claquete: string, praca: string, o: Partial<ProducaoDasPendencias> = {}): ProducaoDasPendencias => ({ id, claquete, praca, codigo: id, url: 'https://trello.com/c/ficticio', entrega: '2026-12-18T21:00:00.000Z', faltas: ['atracao'], ...o });
+const ATRACOES_DA_VITRINE = ['Fim de Ano Exemplo', 'Show da Laje', 'Virada de Exemplo'];
+
 const cardNaComparacao = (codigo: string, o: Partial<CardNaComparacao> = {}): CardNaComparacao => ({
   card: `c0ffee00000000000000${codigo}`,
   producao: `p-${codigo}`,
@@ -1113,6 +1119,22 @@ export const VITRINE: Record<string, NaVitrine> = {
       ), { largo: true }),
     ],
   },
+  ProducaoComFalta: {
+    grupo: 'listas',
+    nota: 'Na Vitrine, escolher a atração não grava.',
+    variacoes: [
+      v('sem atração', () => (
+        <div className="pendencias">
+          <ProducaoComFalta producao={producaoSemAtracao('ca5e', 'Show da Laje 27/12 RJ', 'RJ')} atracoes={ATRACOES_DA_VITRINE} ligar={nada} />
+        </div>
+      ), { largo: true }),
+      v('a claquete repetida, sem prazo, com a recusa do servidor', () => (
+        <div className="pendencias">
+          <ProducaoComFalta producao={producaoSemAtracao('9ddf', 'Corrida da Virada 31/12 SP', 'SP', { entrega: null })} repetida atracoes={ATRACOES_DA_VITRINE} ligar={nada} recusa="O Teable recusou: fora do ar. Nada mudou no PROMeiro." />
+        </div>
+      ), { largo: true }),
+    ],
+  },
   ConfirmarApagar: {
     grupo: 'botoes',
     variacoes: [
@@ -1125,6 +1147,19 @@ export const VITRINE: Record<string, NaVitrine> = {
         <ConfirmarApagar rotulo="Apagar o card ca5e" visto="Vi as 2 artes entregues que saem" saem={['VINHETA', 'HOJE']} apagar={nada} cancelar={nada}>
           Apaga o card <b>ca5e</b> e a Produção dele, também no Trello. Fica o card 9ddf.
         </ConfirmarApagar>
+      )),
+    ],
+  },
+  DialogoRecriar: {
+    grupo: 'botoes',
+    variacoes: [
+      v('o recriar de um card apagado', () => (
+        <DialogoRecriar
+          apagado={{ codigo: '9ddf', claquete: 'VINHETA DE NATAL', praca: 'SP', fica: 'ca5e', religadas: 2, roteiros: 1, pdfs: 1 }}
+          recriar={() => new Promise(() => {})}
+          depois={nada}
+          fechar={nada}
+        />
       )),
     ],
   },

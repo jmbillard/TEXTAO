@@ -1,6 +1,6 @@
 import { useSyncExternalStore, type ReactNode } from 'react';
 import { PRODUCOES_MUDARAM, useAoMudar } from './aoVivo';
-import { apagarProducao, apagarProducaoDaDuplicada, devolverProducao, devolverProducaoDaDuplicada } from '../dados/armazenamento';
+import { apagarProducao, apagarProducaoDaDuplicada, apagarProducaoPelasPendencias, devolverProducao, devolverProducaoDaDuplicada } from '../dados/armazenamento';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
 
 /* Apagar no card aberto (#297), do lado da tela: a Produção apagada some na hora de todas as telas (as Produções, o
@@ -67,8 +67,9 @@ export function fraseDoApagar(claquete: string) {
   };
 }
 
-/** Como apagar: pelo card aberto (`trello`: também no Trello) ou pela lixeira das Duplicadas (`fica`: a Produção que fica no caso). */
-export type ComoApagar = { trello: boolean } | { fica: string | null };
+/** Como apagar: pelo card aberto (`trello`: também no Trello) ou pela lixeira das Duplicadas (`fica`: a Produção que fica
+    no caso; `pendencias`: pela tela das Pendências, onde o apagar vira um passo dos Resolvidos). */
+export type ComoApagar = { trello: boolean } | { fica: string | null; pendencias?: true };
 
 /**
  * Apaga a Produção: some na hora, vai ao servidor e abre a caixinha dela, com a `frase` (que sabe se o card sai do
@@ -78,7 +79,7 @@ export async function apagarOCard(producao: string, frase: (noTrello: boolean) =
   const daDuplicada = 'fica' in como;
   apagadas.mudar((s) => new Set([...s, producao]));
   try {
-    const r = daDuplicada ? await apagarProducaoDaDuplicada(producao, como.fica) : await apagarProducao(producao, como.trello);
+    const r = !daDuplicada ? await apagarProducao(producao, como.trello) : como.pendencias ? await apagarProducaoPelasPendencias(producao, como.fica) : await apagarProducaoDaDuplicada(producao, como.fica);
     const c: Caixinha = { vez: ++vezes, producao, texto: frase(r.trello), daDuplicada };
     caixinhas.mudar((l) => [...por(producao, null)(l), c]);
     mudouNoServidor();

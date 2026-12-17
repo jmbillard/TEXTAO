@@ -649,6 +649,10 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     // a tela de produções (#109): as abertas (Entrada e Produzindo) e as entregues desde a data, sem as arquivadas, com
     // a atração do Roteiro ligado
     naTela: db.prepare(`${DA_TELA} WHERE p.arquivada = 0 AND p.apagada IS NULL AND (p.etapa IN ('entrada', 'produzindo') OR (p.etapa = 'entregue' AND p.entrega_em >= ?))`),
+    // as Pendências (#597): as não arquivadas nem apagadas que entraram desde a data, de qualquer etapa
+    dasPendencias: db.prepare(`SELECT p.id, p.claquete, p.praca, p.etapa, p.card_id, p.prazo_em, p.entrega_em, p.atracao, p.filme_titulo, r.meta AS roteiro_meta
+      FROM producoes p LEFT JOIN roteiros r ON r.id = p.roteiro_id
+      WHERE p.arquivada = 0 AND p.apagada IS NULL AND p.etapa != 'arquivada' AND COALESCE(p.entrada_em, p.criada_em) >= ?`),
     // a lista do Padeiro (#138): as abertas (Entrada e Produzindo), sem as arquivadas, as mais novas primeiro, com o
     // Roteiro ligado (a atração, o redator e o editor)
     doPadeiro: db.prepare(
@@ -2094,6 +2098,22 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
   }
 
   /** Uma Produção como o card da tela de produções mostra (a de `naTela`); null sem ela ou arquivada. */
+  /**
+   * As Produções das Pendências (#597): as não arquivadas nem apagadas que entraram desde `desde` (ISO), de qualquer
+   * etapa, com a atração lida como na tela (`atracaoDaLinha`) e a entrega (o dia em que saiu ou, antes disso, o prazo).
+   * @returns [{ id, claquete, praca, cardId, entrega, atracao }]
+   */
+  function dasPendencias(desde, atracaoDaClaquete = () => '') {
+    return q.dasPendencias.all(desde).map((l) => ({
+      id: l.id,
+      claquete: l.claquete ?? '',
+      praca: l.praca ?? '',
+      cardId: l.card_id ?? null,
+      entrega: (l.etapa === 'entregue' ? l.entrega_em : l.prazo_em) || null,
+      atracao: atracaoDaLinha(l, atracaoDaClaquete),
+    }));
+  }
+
   function umaNaTela(id, atracaoDaClaquete = () => '') {
     const l = q.umaNaTela.get(id);
     return l ? paraATela(atracaoDaClaquete)(l) : null;
@@ -2371,6 +2391,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     andamentoDoRoteiro,
     andamentoDoCard,
     naTela,
+    dasPendencias,
     umaNaTela,
     sugerirPrazo,
     daCampanha,

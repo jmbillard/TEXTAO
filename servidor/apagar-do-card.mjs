@@ -19,7 +19,11 @@
  * n8n não tem card para recriá-la. Sem card no Trello (a Produção sem
  * card ou fora do Trello), é o PROMeiro que tira a linha; a que já sumiu (404) conta como tirada. Sem o Teable (ou sem
  * a linha), não há o que tirar lá ('sem-linha'). A Produção apagada assim não conta mais como a linha da produção da
- * arte (servidor/producoes-locais.mjs).
+ * arte (servidor/producoes-locais.mjs). Com o card, a cópia no Registro leva o card que fica, as artes que passaram para
+ * ele e o roteiro guardado, que também passa a ele: o Recriar devolve tudo ao card novo (#596).
+ *
+ * Os Resolvidos das Pendências (#596) desfazem pelo `desfazerOuRecriar`: antes de o card sair do Trello, a Produção
+ * volta (o desfazer); depois, o card é recriado pelo Registro (#68). O `mudouDesde` diz por que o desfazer não vale mais.
  */
 
 /** A caixinha do desfazer do apagar fica 60 s à vista (src/ui/apagarDoCard.tsx). */
@@ -35,7 +39,7 @@ export const ESPERA_DO_TRELLO_MS = PRAZO_DO_APAGAR_MS + 5_000;
  * @param deps.prazoMs quanto o Trello espera depois do apagar
  * @param deps.agendar (f, ms) => um cancelador (setTimeout, nos testes outro)
  * @param deps.relogio () => o instante de agora
- * @returns { apagar, desfazer, executar, retomar, parar }
+ * @returns { apagar, desfazer, desfazerOuRecriar, mudouDesde, executar, retomar, parar }
  */
 export function criarApagarDoCard({ producoes, duplicadas, teable = () => null, prazoMs = ESPERA_DO_TRELLO_MS, agendar = agendarComTimeout, relogio = () => new Date() }) {
   const agendados = new Map(); // id da Produção → cancelar
@@ -110,7 +114,12 @@ export function criarApagarDoCard({ producoes, duplicadas, teable = () => null, 
 
   async function tirarDoTrello(id, p) {
     try {
-      const r = await duplicadas().apagarDoCard({ card: p.cardId, claquete: p.claquete, praca: p.praca, por: p.apagada.por });
+      // a lixeira das Duplicadas: a cópia leva o card que fica e as artes que passaram para ele (o apagar de antes do
+      // #596 guardava só quantas)
+      const fica = 'teable' in p.apagada ? vivaQueFica(id) : null;
+      const religadas = producoes.uma(id)?.apagada?.religadas;
+      const queFica = fica?.cardId ? { fica: fica.cardId, registroQueFica: fica.teableRegistro ?? null, religadas: Array.isArray(religadas) ? religadas : [] } : {};
+      const r = await duplicadas().apagarDoCard({ card: p.cardId, claquete: p.claquete, praca: p.praca, por: p.apagada.por, ...queFica });
       anotar(id, { trello: r.ok ? 'feito' : 'falhou', ...(r.ok ? { registro: r.resultado.registro } : { erro: r.erro }) });
       return r;
     } catch (e) {
@@ -148,7 +157,7 @@ export function criarApagarDoCard({ producoes, duplicadas, teable = () => null, 
       const fica = vivaQueFica(id);
       const religadas = fica?.teableRegistro ? await t.religarAcervo({ de: p.teableRegistro, para: fica.teableRegistro }) : [];
       if (linha) await t.apagarLinha(p.teableRegistro);
-      anotar(id, { teable: 'feito', ...(religadas.length ? { religadas: religadas.length } : {}) });
+      anotar(id, { teable: 'feito', ...(religadas.length ? { religadas } : {}) });
       const passaram = religadas.length ? `${religadas.length} arte(s) do acervo de ${p.claquete} passaram para a que fica` : '';
       if (linha) console.log(`[apagar] a linha de ${p.claquete} saiu do Teable${passaram ? ` (${passaram})` : ''}`);
       else if (passaram) console.log(`[apagar] ${passaram}`);
@@ -159,6 +168,34 @@ export function criarApagarDoCard({ producoes, duplicadas, teable = () => null, 
       anotar(id, { teable: 'falhou', ...(p.apagada.trello === 'pendente' ? { trello: 'falhou' } : {}), erro });
       return { status: 502, erro };
     }
+  }
+
+  /**
+   * Por que o desfazer pelos Resolvidos não vale mais para o apagar de `marca` (a hora dele), ou null: a Produção foi
+   * apagada de novo, o card já foi recriado (ou o recriar está desligado), ou a linha já saiu do Teable.
+   */
+  function mudouDesde(id, marca) {
+    const a = producoes.uma(id)?.apagada;
+    if (!a) return 'A Produção já voltou.';
+    if (a.em !== marca) return 'A Produção foi apagada de novo depois deste passo.';
+    if (a.trello === 'feito') return duplicadas().recusaDoRecriar(a.registro)?.erro ?? null;
+    if (a.teable === 'feito' && a.trello !== 'pendente') return 'A linha já saiu do Teable: o desfazer passou do prazo.';
+    return null;
+  }
+
+  /**
+   * O desfazer dos Resolvidos: antes de o card sair do Trello, a Produção volta; depois, o card é recriado da cópia.
+   * @returns { producao } | { recriado } | { erro }
+   */
+  async function desfazerOuRecriar(id, { por }) {
+    if (executando.has(id)) return { erro: 'O card está saindo do Trello agora. Tente de novo daqui a pouco.' };
+    const a = producoes.uma(id)?.apagada;
+    if (a?.trello === 'feito') {
+      const r = await duplicadas().recriar(a.registro, { por });
+      return r.ok ? { recriado: r.resultado } : { erro: r.erro };
+    }
+    const r = desfazer(id, { por });
+    return r.status === 200 ? { producao: id } : { erro: r.corpo.erro };
   }
 
   /** Na subida: os apagares que esperam o Trello ou o Teable voltam a esperar (o que já passou do prazo vai já). */
@@ -173,7 +210,7 @@ export function criarApagarDoCard({ producoes, duplicadas, teable = () => null, 
     agendados.clear();
   }
 
-  return { apagar, desfazer, executar, retomar, parar };
+  return { apagar, desfazer, desfazerOuRecriar, mudouDesde, executar, retomar, parar };
 }
 
 function agendarComTimeout(f, ms) {

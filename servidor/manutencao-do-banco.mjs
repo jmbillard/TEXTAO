@@ -9,7 +9,8 @@
    - Os históricos sem leitura (S3): o aviso de comentário visto há mais de 30 dias (ninguém lê o visto), o aviso do
      Padeiro aberto há mais de 45 (o Padeiro só reenvia os dos últimos 30) e o envio do cartão do Teams com mais de 30
      dias, menos o último mandado de cada dia (é o que a "pauta alterada" compara) e o último de todos (a Configuração
-     mostra). Os roteiros, as versões e os originais ficam para sempre: nada aqui toca neles.
+     mostra). Os passos dos Resolvidos das Pendências (#596) com mais de 7 dias: o desfazer vale só até o fim do dia do
+     passo. Os roteiros, as versões e os originais ficam para sempre: nada aqui toca neles.
    - O backup (D7): uma cópia inteira por dia (VACUUM INTO), 7 dias, e a mesma cópia num destino fora da máquina
      (BACKUP_FORA, um caminho montado no volume), com a mesma retenção. Sem o destino, o backup fica só local, e a
      Configuração avisa. */
@@ -18,7 +19,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, statSync,
 import { join } from 'node:path';
 
 const DIA = 86_400_000;
-export const PRAZOS = { ydocParado: 30, avisoVisto: 30, avisoDoPadeiro: 45, cartaoDoTeams: 30 };
+export const PRAZOS = { ydocParado: 30, avisoVisto: 30, avisoDoPadeiro: 45, cartaoDoTeams: 30, passoDasPendencias: 7 };
 export const BACKUPS_DE_FABRICA = 7;
 /** As chaves da teable_copia que o PROMeiro não grava mais (a pauta por chave saía das linhas da pauta, #205). */
 const COPIAS_QUE_SAIRAM = ['pauta-pg'];
@@ -32,7 +33,7 @@ const mudou = (r) => Number(r.changes ?? 0);
  * @returns quantas linhas saíram de cada um
  */
 export function limparHistoricos(db, agora = new Date()) {
-  const feito = { avisosDeComentario: 0, avisosDoPadeiro: 0, cartoesDoTeams: 0, copias: 0 };
+  const feito = { avisosDeComentario: 0, avisosDoPadeiro: 0, cartoesDoTeams: 0, copias: 0, passosDasPendencias: 0 };
   if (temTabela(db, 'avisos_de_comentario'))
     feito.avisosDeComentario = mudou(db.prepare('DELETE FROM avisos_de_comentario WHERE visto_em IS NOT NULL AND visto_em < ?').run(antesDe(agora, PRAZOS.avisoVisto)));
   if (temTabela(db, 'avisos_do_padeiro'))
@@ -47,6 +48,11 @@ export function limparHistoricos(db, agora = new Date()) {
         )
         .run(antesDe(agora, PRAZOS.cartaoDoTeams)),
     );
+  if (temTabela(db, 'pendencias_passos_itens')) {
+    const antes = antesDe(agora, PRAZOS.passoDasPendencias);
+    db.prepare('DELETE FROM pendencias_passos_itens WHERE passo_id IN (SELECT id FROM pendencias_passos WHERE em < ?)').run(antes);
+    feito.passosDasPendencias = mudou(db.prepare('DELETE FROM pendencias_passos WHERE em < ?').run(antes));
+  }
   if (temTabela(db, 'teable_copia'))
     for (const chave of COPIAS_QUE_SAIRAM) feito.copias += mudou(db.prepare('DELETE FROM teable_copia WHERE chave = ?').run(chave));
   return feito;

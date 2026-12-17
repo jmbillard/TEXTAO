@@ -1,7 +1,7 @@
 import type { Andamento, PresencaNosRoteiros, Resumo } from '../dados/armazenamento';
 import type { Meta } from '../modelo/tipos';
-import { claquetePadrao, editorDoRoteiro } from '../modelo/vocabularios';
-import { pendenciasComOEditor } from '../modelo/exportar';
+import { claquetePadrao } from '../modelo/vocabularios';
+import { pendenciasGuardadas } from '../modelo/exportar';
 import { apelidoDoRoteiro } from '../dados/apelidos';
 import { dataPorExtenso } from './util';
 import { diaDeBrasilia, diaEHoraDoPrazo } from '../modelo/prazo';
@@ -51,7 +51,7 @@ const maiuscula = (s: string) => s[0].toUpperCase() + s.slice(1);
 export const noTrello = (r: Resumo) => r.trello?.estado === 'enviado' || r.trello?.estado === 'duplicado';
 
 /** Pede alguém olhar: tem pendência, ou falta responder se é uma v2 do que já está na produção. */
-export const pedeRevisao = (r: Resumo) => !!pendenciasComOEditor(r.meta.revisar, editorDoRoteiro(r.meta)).length || !!r.meta.naProducao;
+export const pedeRevisao = (r: Resumo) => !!pendenciasGuardadas(r.meta.revisar).length || !!r.meta.naProducao;
 
 // dentro do dia: o que pede revisão, depois os prontos, e por último o que já está no Trello
 const ordemNoDia = (a: Resumo, b: Resumo) =>

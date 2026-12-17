@@ -4,105 +4,174 @@
  * itens já desfeitos. O desfazer vale até o fim do dia, para o passo inteiro ou para um item, e só se o registro não
  * mudou desde o passo; o que mudou volta com o porquê.
  *
- * O que um item guarda, confere e desfaz depende do tipo dele (`tipos`, que quem cria passa): o item tem o `tipo`, o
- * `alvo` (o registro) e a `marca` (o que o registro tinha logo depois do passo). Cada tipo diz se o registro mudou
- * (`conferir`, que devolve o porquê ou null) e como desfazer (`desfazer`, que devolve { producao? } ou { erro }).
+ * O passo guarda só dados: o item tem o `tipo`, o `alvo` (o registro), a `marca` (o que o registro tinha logo depois do
+ * passo) e o `contexto` (o que a frase precisa e o registro pode não ter mais). O que se mostra e o que se faz vem do
+ * tipo, na hora da leitura (`tipos`, que quem cria passa):
+ *   - rotulo(item): a frase do item;
+ *   - verbo(alvo): o que o desfazer faz agora (muda com o estado do registro);
+ *   - voltou(alvo, marca): o registro voltou por fora (outro desfazer): o item conta como desfeito;
+ *   - conferir(alvo, marca): por que não se desfaz mais (o registro mudou, o desfazer sempre falharia), ou null;
+ *   - confirma(alvo)?: o que a tela mostra antes de desfazer, quando o desfazer pede confirmação, ou null;
+ *   - desfazer(alvo, por): Promise<{ erro } | { producao?, recriado? }>.
+ * O item cuja frase foi gravada pronta (a tabela de antes, com o `contexto.rotulo`) mostra a frase como veio.
  */
 import { hojeEmBrasilia } from '../src/modelo/vocabularios.ts';
 
 const HORAS_36 = 36 * 3_600_000;
+const ID = /^\d{1,12}$/;
 
-/**
- * @param deps.db o SQLite do PROMeiro
- * @param deps.tipos { [tipo]: { conferir(alvo, marca) → porquê | null, desfazer(alvo, por) → Promise<{ producao? } | { erro }> } }
- * @param deps.relogio () => o instante de agora
- * @returns { registrar, doDia, desfazer, desfeito }
- */
-export function criarPassosDasPendencias({ db, tipos, relogio = () => new Date() }) {
+/** A tabela de antes guardava a frase e os itens num JSON dentro do passo: passam para a tabela dos itens. */
+function migrarDaTabelaVelha(db, agora) {
+  const colunas = db.prepare('PRAGMA table_info(pendencias_passos)').all().map((c) => c.name);
+  if (!colunas.includes('itens')) return;
+  const inserir = db.prepare('INSERT INTO pendencias_passos_itens (passo_id, posicao, tipo, alvo, marca, contexto, desfeito_em) VALUES (?, ?, ?, ?, ?, ?, ?)');
+  db.exec('BEGIN');
+  try {
+    for (const l of db.prepare('SELECT * FROM pendencias_passos').all()) {
+      const itens = JSON.parse(l.itens);
+      itens.forEach((x, i) => {
+        // a frase pronta de antes: o passo de um item só mostrava a do passo (com o card que fica)
+        const rotulo = itens.length === 1 ? l.texto : x.rotulo;
+        // o desfeito era a hora ou, no mesmo desfazer, `true`
+        const desfeito = typeof x.desfeito === 'string' ? x.desfeito : x.desfeito ? agora : null;
+        inserir.run(l.id, i, x.tipo, x.alvo, x.marca, JSON.stringify({ rotulo }), desfeito);
+      });
+    }
+    db.exec(`CREATE TABLE pendencias_passos_nova (id INTEGER PRIMARY KEY AUTOINCREMENT, quem TEXT NOT NULL, lista TEXT NOT NULL, em TEXT NOT NULL)`);
+    db.exec('INSERT INTO pendencias_passos_nova (id, quem, lista, em) SELECT id, quem, lista, em FROM pendencias_passos');
+    db.exec('DROP TABLE pendencias_passos');
+    db.exec('ALTER TABLE pendencias_passos_nova RENAME TO pendencias_passos');
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+}
+
+function criarTabelas(db, agora) {
   db.exec(`CREATE TABLE IF NOT EXISTS pendencias_passos (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     quem TEXT NOT NULL,
     lista TEXT NOT NULL,
-    texto TEXT NOT NULL,
-    verbo TEXT NOT NULL,
-    em TEXT NOT NULL,
-    itens TEXT NOT NULL
+    em TEXT NOT NULL
   )`);
+  db.exec(`CREATE TABLE IF NOT EXISTS pendencias_passos_itens (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    passo_id INTEGER NOT NULL,
+    posicao INTEGER NOT NULL,
+    tipo TEXT NOT NULL,
+    alvo TEXT NOT NULL,
+    marca TEXT NOT NULL,
+    contexto TEXT NOT NULL DEFAULT '{}',
+    desfeito_em TEXT
+  )`);
+  migrarDaTabelaVelha(db, agora);
   db.exec('CREATE INDEX IF NOT EXISTS pendencias_passos_quem_em ON pendencias_passos (quem, em)');
+  db.exec('CREATE INDEX IF NOT EXISTS pendencias_passos_itens_passo ON pendencias_passos_itens (passo_id, posicao)');
+  db.exec('CREATE INDEX IF NOT EXISTS pendencias_passos_itens_alvo ON pendencias_passos_itens (tipo, alvo)');
+}
+
+/**
+ * @param deps.db o SQLite do PROMeiro
+ * @param deps.tipos { [tipo]: { rotulo, verbo, voltou, conferir, confirma?, desfazer } } (veja o começo do arquivo)
+ * @param deps.relogio () => o instante de agora
+ * @returns { registrar, doDia, desfazer }
+ */
+export function criarPassosDasPendencias({ db, tipos, relogio = () => new Date() }) {
+  criarTabelas(db, relogio().toISOString());
   const q = {
-    inserir: db.prepare('INSERT INTO pendencias_passos (quem, lista, texto, verbo, em, itens) VALUES (?, ?, ?, ?, ?, ?)'),
+    passo: db.prepare('INSERT INTO pendencias_passos (quem, lista, em) VALUES (?, ?, ?)'),
+    item: db.prepare('INSERT INTO pendencias_passos_itens (passo_id, posicao, tipo, alvo, marca, contexto) VALUES (?, ?, ?, ?, ?, ?)'),
     um: db.prepare('SELECT * FROM pendencias_passos WHERE id = ?'),
     recentes: db.prepare('SELECT * FROM pendencias_passos WHERE quem = ? AND em >= ? ORDER BY em DESC, id DESC'),
-    recentesDeTodos: db.prepare('SELECT * FROM pendencias_passos WHERE em >= ?'),
-    mudarItens: db.prepare('UPDATE pendencias_passos SET itens = ? WHERE id = ?'),
+    itensDe: db.prepare('SELECT * FROM pendencias_passos_itens WHERE passo_id = ? ORDER BY posicao'),
+    desfeito: db.prepare('UPDATE pendencias_passos_itens SET desfeito_em = ? WHERE id = ? AND desfeito_em IS NULL'),
   };
-  const ler = (l) => ({ ...l, itens: JSON.parse(l.itens) });
-  const deHoje = (l) => hojeEmBrasilia(new Date(l.em)) === hojeEmBrasilia(relogio());
-  /** As linhas de hoje (a consulta pega 36 h para trás e o dia de São Paulo decide). */
-  const linhasDeHoje = (quem) => {
-    const desde = new Date(relogio().getTime() - HORAS_36).toISOString();
-    return (quem ? q.recentes.all(quem, desde) : q.recentesDeTodos.all(desde)).map(ler).filter(deHoje);
-  };
-  const recusaDe = (item) => (tipos[item.tipo] ? tipos[item.tipo].conferir(item.alvo, item.marca) : 'O PROMeiro não sabe mais desfazer este registro.');
-  const marcarDesfeitos = (l, indices) => {
-    const em = relogio().toISOString();
-    q.mudarItens.run(JSON.stringify(l.itens.map((x, i) => (indices.includes(i) ? { ...x, desfeito: em } : x))), l.id);
-  };
+  /** os itens sendo desfeitos agora (o segundo pedido não espera o primeiro: recusa) */
+  const desfazendo = new Set();
+
+  const ehDeHoje = (p) => hojeEmBrasilia(new Date(p.em)) === hojeEmBrasilia(relogio());
+  const lerItem = (x) => ({ ...x, id: String(x.id), contexto: JSON.parse(x.contexto) });
+  const tipoDe = (x) => tipos[x.tipo] ?? null;
+  /** Os itens que ainda contam: nem desfeitos pelos Resolvidos, nem voltados por fora. */
+  const vivos = (passo) => q.itensDe.all(passo.id).map(lerItem).filter((x) => !x.desfeito_em && !tipoDe(x)?.voltou(x.alvo, x.marca));
+  const naoDesfaz = (x) => (tipoDe(x) ? tipoDe(x).conferir(x.alvo, x.marca) : 'O PROMeiro não sabe mais desfazer este registro.');
+  const rotulo = (x) => x.contexto.rotulo ?? tipoDe(x)?.rotulo(x) ?? x.alvo;
 
   /**
-   * Guarda um passo. @param p { quem (o e-mail), lista, texto, verbo, itens: [{ tipo, alvo, marca, rotulo }] }
+   * Guarda um passo. @param p { quem (o e-mail), lista, itens: [{ tipo, alvo, marca, contexto }] }
    * @returns o id do passo
    */
-  function registrar({ quem, lista, texto, verbo, itens }) {
-    const r = q.inserir.run(quem, lista, texto, verbo, relogio().toISOString(), JSON.stringify(itens.map(({ tipo, alvo, marca, rotulo }) => ({ tipo, alvo, marca, rotulo, desfeito: null }))));
-    return String(r.lastInsertRowid);
-  }
-
-  /** Os passos que a pessoa deu hoje, como a aba Resolvidos mostra (só os itens não desfeitos, cada um com a recusa). */
-  function doDia(quem) {
-    return linhasDeHoje(quem).flatMap((l) => {
-      const itens = l.itens.filter((x) => !x.desfeito).map((x) => ({ rotulo: x.rotulo, recusa: recusaDe(x) }));
-      return itens.length ? [{ id: String(l.id), lista: l.lista, texto: l.texto, verbo: l.verbo, em: l.em, itens }] : [];
-    });
+  function registrar({ quem, lista, itens }) {
+    db.exec('BEGIN');
+    try {
+      const id = q.passo.run(quem, lista, relogio().toISOString()).lastInsertRowid;
+      itens.forEach((x, i) => q.item.run(id, i, x.tipo, x.alvo, x.marca, JSON.stringify(x.contexto ?? {})));
+      db.exec('COMMIT');
+      return String(id);
+    } catch (e) {
+      db.exec('ROLLBACK');
+      throw e;
+    }
   }
 
   /**
-   * Desfaz o passo inteiro ou só o item `item` (a posição na lista do passo, contando só os não desfeitos). O passo
-   * inteiro só se desfaz se nenhum registro mudou; se um desfazer falha no meio, os anteriores ficam desfeitos.
-   * @returns { status, corpo }: 200 { producoes } (as Produções que voltaram) | 404 | 409 { erro }
+   * Os passos que a pessoa deu hoje, como a aba Resolvidos mostra: só os itens que ainda contam, cada um com a frase,
+   * o verbo, o porquê de não se desfazer (`naoDesfaz`) e, quando o desfazer pede confirmação, o que confirmar. A frase
+   * do passo é a do item; com vários, a do primeiro e quantos mais.
+   */
+  function doDia(quem) {
+    const desde = new Date(relogio().getTime() - HORAS_36).toISOString();
+    return q.recentes
+      .all(quem, desde)
+      .filter(ehDeHoje)
+      .flatMap((p) => {
+        const itens = vivos(p).map((x) => {
+          const t = tipoDe(x);
+          return { id: x.id, rotulo: rotulo(x), verbo: t?.verbo(x.alvo) ?? '', naoDesfaz: naoDesfaz(x), confirma: t?.confirma?.(x.alvo) ?? null };
+        });
+        if (!itens.length) return [];
+        const texto = itens.length === 1 ? itens[0].rotulo : `${itens[0].rotulo} e mais ${itens.length - 1}`;
+        return [{ id: String(p.id), lista: p.lista, texto, em: p.em, itens }];
+      });
+  }
+
+  /**
+   * Desfaz o passo inteiro ou só o item `item` (o id dele). O passo inteiro só se desfaz se nenhum registro mudou; se
+   * um desfazer falha no meio, os anteriores ficam desfeitos.
+   * @returns { status, corpo }: 200 { producoes, recriados } | 404 | 409 { erro }
    */
   async function desfazer(id, { item = null, quem, por }) {
-    const linha = /^\d{1,12}$/.test(String(id)) ? q.um.get(Number(id)) : null;
-    const l = linha && linha.quem === quem ? ler(linha) : null;
-    if (!l) return { status: 404, corpo: { erro: 'Este passo não está nos seus Resolvidos.' } };
-    if (!deHoje(l)) return { status: 409, corpo: { erro: 'Este passo é de outro dia: o desfazer vale só até o fim do dia do passo.' } };
-    const vivos = l.itens.flatMap((x, i) => (x.desfeito ? [] : [i]));
-    const alvos = item === null ? vivos : vivos.filter((_, n) => n === item);
+    const passo = ID.test(String(id)) ? q.um.get(Number(id)) : null;
+    if (!passo || passo.quem !== quem) return { status: 404, corpo: { erro: 'Este passo não está nos seus Resolvidos.' } };
+    if (!ehDeHoje(passo)) return { status: 409, corpo: { erro: 'Este passo é de outro dia: o desfazer vale só até o fim do dia do passo.' } };
+    const todos = vivos(passo);
+    if (item !== null && !q.itensDe.all(passo.id).some((x) => String(x.id) === item)) return { status: 404, corpo: { erro: 'Este registro não é deste passo.' } };
+    const alvos = item === null ? todos : todos.filter((x) => x.id === item);
     if (!alvos.length) return { status: 409, corpo: { erro: 'Este passo já foi desfeito.' } };
-    const recusas = alvos.flatMap((i) => {
-      const r = recusaDe(l.itens[i]);
-      return r ? [alvos.length > 1 ? `${l.itens[i].rotulo}: ${r}` : r] : [];
+    if (alvos.some((x) => desfazendo.has(x.id))) return { status: 409, corpo: { erro: 'Este passo já está sendo desfeito.' } };
+    const recusas = alvos.flatMap((x) => {
+      const r = naoDesfaz(x);
+      return r ? [alvos.length > 1 ? `${rotulo(x)}: ${r}` : r] : [];
     });
     if (recusas.length) return { status: 409, corpo: { erro: `Não desfiz. ${recusas.join(' ')}` } };
+    for (const x of alvos) desfazendo.add(x.id);
     const producoes = [];
-    for (const i of alvos) {
-      const x = l.itens[i];
-      const r = await tipos[x.tipo].desfazer(x.alvo, por);
-      if (r.erro) return { status: 409, corpo: { erro: producoes.length ? `Desfiz ${producoes.length} de ${alvos.length} e parei: ${r.erro}` : r.erro, producoes } };
-      marcarDesfeitos(l, [i]);
-      l.itens[i] = { ...x, desfeito: true };
-      if (r.producao) producoes.push(r.producao);
+    const recriados = [];
+    try {
+      for (const [n, x] of alvos.entries()) {
+        const r = await tipoDe(x).desfazer(x.alvo, por);
+        if (r.erro) return { status: 409, corpo: { erro: n ? `Desfiz ${n} de ${alvos.length} e parei: ${r.erro}` : r.erro, producoes, recriados } };
+        q.desfeito.run(relogio().toISOString(), Number(x.id));
+        if (r.producao) producoes.push(r.producao);
+        if (r.recriado) recriados.push(r.recriado);
+      }
+    } finally {
+      for (const x of alvos) desfazendo.delete(x.id);
     }
-    return { status: 200, corpo: { feito: true, producoes } };
+    return { status: 200, corpo: { feito: true, producoes, recriados } };
   }
 
-  /** O registro voltou por fora dos Resolvidos (a caixinha do desfazer): os itens de hoje dele saem da aba. */
-  function desfeito(tipo, alvo) {
-    for (const l of linhasDeHoje(null)) {
-      const indices = l.itens.flatMap((x, i) => (!x.desfeito && x.tipo === tipo && x.alvo === alvo ? [i] : []));
-      if (indices.length) marcarDesfeitos(l, indices);
-    }
-  }
-
-  return { registrar, doDia, desfazer, desfeito };
+  return { registrar, doDia, desfazer };
 }
+

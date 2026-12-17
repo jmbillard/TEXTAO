@@ -41,7 +41,7 @@ async function semear(api) {
     const id = `proximo${n}`;
     const dia = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + n);
     const claquete = `CHAMADA_PROXIMO_${n}_${dia.getDate()}/${dia.getMonth() + 1}`;
-    const meta = { claquete, titulo: `Próximo ${n}`, programa: 'Programa Fictício', tipoPrograma: 'variedades', dataExibicao: isoLocal(dia), capitulo: null, edicao: '', praca: 'RJ', redator: 'Redator Fictício', editor: '', locutor: '', selo: '', duracaoAlvoSeg: 30, duracaoModo: 'fechar', layout: 'padrao', status: 'rascunho', revisar: ['Sem editor'] };
+    const meta = { claquete, titulo: `Próximo ${n}`, programa: 'Programa Fictício', tipoPrograma: 'variedades', dataExibicao: isoLocal(dia), capitulo: null, edicao: '', praca: 'RJ', redator: 'Redator Fictício', editor: '', locutor: '', selo: '', duracaoAlvoSeg: 30, duracaoModo: 'fechar', layout: 'padrao', status: 'rascunho', revisar: ['Sem data'] };
     const doc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'LOC: ' }, { type: 'text', text: `ARTE ${n}`, marks: [{ type: 'arte', attrs: { id: `a${n}`, subtipo: '', sugerido: false } }] }] }] };
     const agora = new Date().toISOString();
     const r = await fetch(`${api}/roteiros/${id}`, { method: 'PUT', headers: cabecalho(DONO), body: JSON.stringify({ roteiro: { id, meta, doc, revisao: 1, criadoEm: agora, atualizadoEm: agora, publico: true }, nArtes: 1 }) });

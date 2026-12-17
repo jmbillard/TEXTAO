@@ -9,7 +9,7 @@ import { TEABLE_FALSO, teableFalso } from './fixtures/teable-falso.mjs';
 import { criarTrello } from '../servidor/trello.mjs';
 import { darPapel } from './fixtures/papeis';
 import { CABECALHO_DO_VER_COMO } from '../src/modelo/verComo';
-import type { EntradaDasPendencias } from '../src/modelo/pendencias';
+import { pendencias, type EntradaDasPendencias } from '../src/modelo/pendencias';
 
 /* A rota de leitura das Pendências (#594), com o servidor de verdade, o banco na memória e o Teable e o Trello de
    mentira (claquetes e cards inventados): só o Administrador lê; os casos ignorados antes continuam fora; a lixeira das
@@ -21,11 +21,13 @@ const DIA = 86_400_000;
 const ha = (n: number) => new Date(Date.now() - n * DIA).toISOString();
 const card = (n: number) => `c0ffee${String(n).padStart(18, '0')}`;
 const registro = (id: string, fields: Record<string, unknown>) => ({ id, fields });
-const NOMES = { ARTE_producao: 'arte_producao_pg', exibicoes: 'exibicoes_pg', designers: 'designers_pg' };
+const NOMES = { ARTE_producao: 'arte_producao_pg', exibicoes: 'exibicoes_pg', designers: 'designers_pg', ARTES_acervo: 'acervo_pg', atracoes: 'atracoes_pg', KEY_atracoes: 'key_atracoes_pg' };
 const CHEFE = 'chefe@empresa.com';
 const ENV = { TRELLO_AVISO: '0', CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso', TRELLO_KEY: 'chave-falsa', TRELLO_TOKEN: 'token-falso-do-trello', TRELLO_LISTA_SP: 'entradaSP', TRELLO_SAIDA_SP: 'saidaSP', TRELLO_QUADRO: 'quadroFalso' };
 const VIRADA = 'Virada na Avenida 31/12 SP';
 const PRAIA = 'Praia Fictícia 20/12 RJ';
+const SEM_CARD = 'Sem Card Fictício 22/12 SP';
+const FESTIVAL = 'Festival Inventado';
 
 let parar: (() => Promise<void>) | null = null;
 afterEach(async () => {
@@ -41,21 +43,46 @@ async function preparado(env: Record<string, string> = {}) {
     registro('recDois', { card_ID: card(2), claquete: VIRADA, praca: 'SP', status: '["ENTRADA"]', designers: '[]', artes: 'VINHETA', data_entrada: ha(2), __last_modified_time: ha(2) }),
     registro('recTres', { card_ID: card(3), claquete: PRAIA, praca: 'RJ', status: '["ENTRADA"]', designers: '[]', artes: 'HOJE', data_entrada: ha(4), __last_modified_time: ha(4) }),
     registro('recQuatro', { card_ID: card(4), claquete: PRAIA, praca: 'RJ', status: '["ENTRADA"]', designers: '[]', artes: 'HOJE', data_entrada: ha(1), __last_modified_time: ha(1) }),
+    // a Produção sem card no Trello
+    registro('recCinco', { card_ID: null, claquete: SEM_CARD, praca: 'SP', status: '["ENTRADA"]', designers: '[]', artes: 'HOJE', data_entrada: ha(1), __last_modified_time: ha(1) }),
   ];
-  const teable = teableFalso(NOMES, { registros: { ARTE_producao: linhas, exibicoes: [], designers: [] } });
+  // duas artes do acervo ligadas à linha do card 0001
+  const acervo = ['HOJE', 'VINHETA'].map((arte, i) => registro(`recArte${i}`, { arte, tipo: 'RDP', atracao: null, filme: null, claquete: [{ id: 'recUm', title: VIRADA }] }));
+  // as atrações (#597): a Virada tem a key da claquete (as Produções dela acham a atração); o Festival não tem key
+  const atracoes = [registro('recAtrVirada', { atracao: 'Virada na Avenida', categoria: 'SHOWS', pattern: ['VIRADA NA AVENIDA'] }), registro('recAtrFestival', { atracao: FESTIVAL, categoria: 'SHOWS', pattern: [] })];
+  const keys: ReturnType<typeof registro>[] = [];
+  const teable = teableFalso(NOMES, { registros: { ARTE_producao: linhas, exibicoes: [], designers: [], ARTES_acervo: acervo, atracoes, KEY_atracoes: keys } });
+  // o Trello que segura o DELETE do card até o teste soltar (o card saindo do Trello)
+  const trelloPreso = { sim: false, soltar: () => {}, chegou: Promise.resolve() };
+  let chegou = () => {};
+  trelloPreso.chegou = new Promise<void>((ok) => (chegou = ok));
   const buscar = async (endereco: string, init: RequestInit = {}) => {
     if (endereco.startsWith(TEABLE_FALSO.TEABLE_URL)) return teable(endereco, init);
     const url = new URL(endereco);
     const metodo = init.method ?? 'GET';
     pedidosAoTrello.push(`${metodo} ${url.pathname}`);
     const doCard = /^\/1\/cards\/([0-9a-f]{24})$/.exec(url.pathname);
+    if (doCard && metodo === 'DELETE' && trelloPreso.sim) {
+      chegou();
+      await new Promise<void>((ok) => (trelloPreso.soltar = ok));
+    }
     if (doCard) return metodo === 'DELETE' ? Response.json({}) : Response.json({ id: doCard[1], closed: false, checklists: [] });
     // o card recriado (#68): um card novo, com outro número
-    if (metodo === 'POST' && url.pathname === '/1/cards') return Response.json({ id: card(90 + pedidosAoTrello.length), url: 'https://trello.com/c/novo' });
+    if (metodo === 'POST' && url.pathname === '/1/cards') return Response.json({ id: card(90 + pedidosAoTrello.length), url: `https://trello.com/c/${card(90 + pedidosAoTrello.length)}` });
     if (metodo === 'POST' && url.pathname === '/1/checklists') return Response.json({ id: 'lista-falsa' });
     return Response.json(metodo === 'GET' ? [] : {});
   };
-  const app = criarApp({ db, env: { ...ENV, ...env }, buscarNoTeable: teable, abrirPg: teable.abrirPg, trello: (env: unknown, deps: Record<string, unknown>) => criarTrello(env, { ...deps, buscar }) });
+  // o relógio do servidor, que o teste adianta (o prazo do Trello, a virada do dia)
+  let adiante = 0;
+  const relogio = () => new Date(Date.now() + adiante);
+  // o Postgres de mentira com o filtro pelo card ou pelo id (o "= ANY" da linha do card recriado e da entrega das artes)
+  const consultar = async (sql: string, params: unknown[] = []) => {
+    const linhas = (await teable.consultar(sql, params)) as Record<string, unknown>[];
+    const coluna = /"(card_ID|__id)"\s*=\s*ANY/.exec(sql)?.[1];
+    return coluna ? linhas.filter((l) => (params[0] as unknown[]).includes(l[coluna])) : linhas;
+  };
+  const abrirPg = async () => ({ query: async (sql: string, params: unknown[]) => ({ rows: await consultar(sql, params) }), end: async () => {} });
+  const app = criarApp({ db, env: { ...ENV, ...env }, relogio, buscarNoTeable: teable, abrirPg, trello: (env: unknown, deps: Record<string, unknown>) => criarTrello(env, { ...deps, buscar }) });
   const servidor = createServer(app);
   await new Promise<void>((ok) => servidor.listen(0, ok));
   parar = async () => {
@@ -73,7 +100,7 @@ async function preparado(env: Record<string, string> = {}) {
   const chefe = como(CHEFE);
   const post = (caminho: string, corpo: unknown) => chefe(caminho, { method: 'POST', body: JSON.stringify(corpo) });
   const ler = async () => (await (await chefe('/api/pendencias')).json()) as EntradaDasPendencias;
-  return { app, db, como, chefe, post, ler, pedidosAoTrello };
+  return { app, db, como, chefe, post, ler, pedidosAoTrello, trelloPreso, acervo, atracoes, keys, teable, producao: linhas, andar: (ms: number) => void (adiante += ms) };
 }
 
 describe('a rota de leitura das Pendências', () => {
@@ -102,7 +129,7 @@ describe('a rota de leitura das Pendências', () => {
 
   it('sem a produção da arte, as Duplicadas vêm desligadas', async () => {
     const { ler } = await preparado({ TEABLE_PG_URL: '' });
-    expect(await ler()).toEqual({ itens: { duplicadas: [], resolvidos: [] }, desligadas: ['duplicadas'], soOlhar: true });
+    expect(await ler()).toMatchObject({ itens: { duplicadas: [], resolvidos: [] }, desligadas: ['duplicadas'], soOlhar: true });
   });
 
   it('recusa quem não é Administrador, e o Administrador no "ver como" outro papel', async () => {
@@ -135,84 +162,179 @@ describe('a rota de leitura das Pendências', () => {
 });
 
 describe('os Resolvidos das Pendências', () => {
-  const apagarOPrimeiro = async (s: Awaited<ReturnType<typeof preparado>>) => {
-    const virada = (await s.ler()).itens.duplicadas.find((c) => c.titulo === VIRADA)!;
-    const [sai, fica] = virada.cards;
-    expect((await s.post('/api/duplicadas/apagar-producao', { producao: sai.producao, fica: fica.producao })).status).toBe(200);
+  type S = Awaited<ReturnType<typeof preparado>>;
+  type Passo = EntradaDasPendencias['itens']['resolvidos'][number];
+  const apagar = async (s: S, titulo = VIRADA) => {
+    const caso = (await s.ler()).itens.duplicadas.find((c) => c.titulo === titulo)!;
+    const [sai, fica] = caso.cards;
+    expect((await s.post('/api/pendencias/apagar', { producao: sai.producao, fica: fica.producao })).status).toBe(200);
     return { sai, fica, passo: (await s.ler()).itens.resolvidos[0] };
   };
-  const titulos = async (s: Awaited<ReturnType<typeof preparado>>) => (await s.ler()).itens.duplicadas.map((c) => c.titulo).sort();
+  const titulos = async (s: S) => (await s.ler()).itens.duplicadas.map((c) => c.titulo).sort();
+  const desfazer = (s: S, passo: Passo, item?: unknown) => s.post('/api/pendencias/desfazer', { passo: passo.id, ...(item === undefined ? {} : { item }) });
+  const passoDe = async (s: S, id: string) => (await s.ler()).itens.resolvidos.find((p) => p.id === id);
+  /** Passa dos 65 s do apagar: o Trello que esperava vai já (o agendado do servidor, com o relógio adiante). */
+  const passarDoPrazo = async (s: S, producao: string) => {
+    s.andar(66_000);
+    expect(await s.app.apagarNoTrelloAgora(producao)).toMatchObject({ ok: true });
+  };
 
-  it('o apagar aparece como passo de hoje, com a lista, o verbo e o registro; desfeito antes dos 60 s, o caso volta e o passo sai', async () => {
+  it('o apagar pelas Pendências vira passo de hoje; antes do prazo, o desfazer devolve a Produção, o caso volta e o passo sai', async () => {
     const s = await preparado();
-    const { passo } = await apagarOPrimeiro(s);
-    expect(passo).toEqual({ id: expect.any(String), lista: 'duplicadas', texto: `${VIRADA}: apagado o card 0001. Fica o card 0002`, verbo: 'Recriar a Produção', em: expect.any(String), itens: [{ rotulo: `${VIRADA}: apagado o card 0001`, recusa: null }] });
-    const r = await s.post('/api/pendencias/desfazer', { passo: passo.id });
+    const { passo } = await apagar(s);
+    expect(passo).toEqual({ id: expect.any(String), lista: 'duplicadas', texto: `${VIRADA}: apagado o card 0001. Fica o card 0002`, em: expect.any(String), itens: [{ id: expect.any(String), rotulo: `${VIRADA}: apagado o card 0001. Fica o card 0002`, verbo: 'Devolver a Produção', naoDesfaz: null, confirma: null }] });
+    const r = await desfazer(s, passo);
     expect(r.status).toBe(200);
-    expect(await r.json()).toMatchObject({ producoes: [expect.any(String)] });
+    expect(await r.json()).toMatchObject({ producoes: [expect.any(String)], recriados: [] });
     expect(await titulos(s)).toEqual([PRAIA, VIRADA].sort());
     expect((await s.ler()).itens.resolvidos).toEqual([]);
     expect(s.pedidosAoTrello.filter((p) => !p.startsWith('GET '))).toEqual([]);
-    // o mesmo passo não se desfaz duas vezes
-    expect((await s.post('/api/pendencias/desfazer', { passo: passo.id })).status).toBe(409);
+    expect((await desfazer(s, passo)).status).toBe(409);
   });
 
-  it('depois dos 60 s, com o card fora do Trello, o desfazer recria o card pelo servidor', async () => {
+  it('a lixeira da tela antiga (a rota das Duplicadas) não grava passo', async () => {
+    const s = await preparado();
+    const [sai, fica] = (await s.ler()).itens.duplicadas.find((c) => c.titulo === VIRADA)!.cards;
+    expect((await s.post('/api/duplicadas/apagar-producao', { producao: sai.producao, fica: fica.producao })).status).toBe(200);
+    expect((await s.ler()).itens.resolvidos).toEqual([]);
+  });
+
+  it('entre os 60 e os 65 s, o desfazer ainda devolve; com o card saindo do Trello, diz para tentar daqui a pouco', async () => {
     const s = await preparado({ DUPLICADAS_SO_OLHAR: '0' });
-    const { sai, passo } = await apagarOPrimeiro(s);
-    expect(await s.app.apagarNoTrelloAgora(sai.producao)).toMatchObject({ ok: true });
+    const { sai, passo } = await apagar(s);
+    s.andar(62_000);
+    expect((await desfazer(s, passo)).status).toBe(200);
+    const outro = (await apagar(s)).passo;
+    s.trelloPreso.sim = true;
+    const saindo = s.app.apagarNoTrelloAgora(sai.producao);
+    await s.trelloPreso.chegou;
+    const r = await desfazer(s, outro);
+    expect(await r.json()).toEqual({ erro: 'O card está saindo do Trello agora. Tente de novo daqui a pouco.', producoes: [], recriados: [] });
+    s.trelloPreso.soltar();
+    await saindo;
+    expect((await passoDe(s, outro.id))?.itens[0]).toMatchObject({ verbo: 'Recriar o card', naoDesfaz: null });
+  });
+
+  it('depois dos 65 s, o desfazer recria o card com as artes do acervo e o roteiro guardado, e pede a confirmação antes', async () => {
+    const s = await preparado({ DUPLICADAS_SO_OLHAR: '0' });
+    await s.chefe('/api/roteiros/rot-virada', { method: 'PUT', body: JSON.stringify({ roteiro: { meta: { claquete: VIRADA }, doc: { type: 'doc', content: [] } }, nArtes: 1 }) });
+    await s.chefe('/api/roteiros/rot-virada/trello', { method: 'POST', body: JSON.stringify({ jaEsta: { card: card(1) } }) });
+    const { sai, passo } = await apagar(s);
+    await passarDoPrazo(s, sai.producao!);
     expect(s.pedidosAoTrello).toContain(`DELETE /1/cards/${card(1)}`);
-    expect((await s.ler()).itens.resolvidos[0]).toMatchObject({ id: passo.id, itens: [{ recusa: null }] });
-    const r = await s.post('/api/pendencias/desfazer', { passo: passo.id });
+    // o n8n tira a linha do card apagado
+    s.producao.splice(s.producao.findIndex((l) => l.id === 'recUm'), 1);
+    // as artes do acervo e o roteiro passaram ao card que fica
+    expect(s.acervo.map((a) => (a.fields.claquete as { id: string }[])[0].id)).toEqual(['recDois', 'recDois']);
+    expect(((await (await s.chefe('/api/roteiros/rot-virada/trello')).json()) as { url: string }).url).toBe(`https://trello.com/c/${card(2)}`);
+    const item = (await passoDe(s, passo.id))!.itens[0];
+    expect(item).toMatchObject({ verbo: 'Recriar o card', naoDesfaz: null, confirma: { codigo: '0001', claquete: VIRADA, praca: 'SP', fica: card(2), religadas: 2, roteiros: 1 } });
+    const r = await desfazer(s, passo, item.id);
     expect(r.status).toBe(200);
+    const { recriados } = (await r.json()) as { recriados: { card: string; religadas: number; roteiros: number }[] };
+    const novo = recriados[0].card;
+    expect(recriados[0]).toMatchObject({ religadas: 2, roteiros: 1 });
     expect(s.pedidosAoTrello).toContain('POST /1/cards');
-    expect((await s.ler()).itens.resolvidos).toEqual([]);
+    // as artes e o roteiro voltam ao card novo
+    const linhaNova = s.producao.find((l) => l.fields.card_ID === novo)!;
+    expect(s.acervo.map((a) => (a.fields.claquete as { id: string }[])[0].id)).toEqual([linhaNova.id, linhaNova.id]);
+    expect(((await (await s.chefe('/api/roteiros/rot-virada/trello')).json()) as { url: string }).url).toBe(`https://trello.com/c/${novo}`);
+    expect(await passoDe(s, passo.id)).toBeUndefined();
   });
 
-  it('o Desfazer da caixinha também tira o passo da aba', async () => {
-    const s = await preparado();
-    const { sai } = await apagarOPrimeiro(s);
-    expect((await s.post('/api/duplicadas/devolver-producao', { producao: sai.producao })).status).toBe(200);
-    expect((await s.ler()).itens.resolvidos).toEqual([]);
+  it('dois desfazer ao mesmo tempo depois dos 65 s: um card novo só', async () => {
+    const s = await preparado({ DUPLICADAS_SO_OLHAR: '0' });
+    const { sai, passo } = await apagar(s);
+    await passarDoPrazo(s, sai.producao!);
+    const [um, dois] = await Promise.all([desfazer(s, passo), desfazer(s, passo)]);
+    expect([um.status, dois.status].sort()).toEqual([200, 409]);
+    expect(s.pedidosAoTrello.filter((p) => p === 'POST /1/cards')).toHaveLength(1);
   });
 
-  it('o passo de ontem não aparece e não se desfaz', async () => {
+  it('o desfazer que sempre falharia não aparece: o porquê fica no lugar e o passo sai da conta', async () => {
+    // a Produção sem card: a linha já saiu do Teable
+    const s = await preparado({ DUPLICADAS_SO_OLHAR: '0' });
+    const semCard = ((await (await s.chefe('/api/producoes?registro=recCinco')).json()) as { producoes: { id: string }[] }).producoes[0].id;
+    expect((await s.post('/api/pendencias/apagar', { producao: semCard, fica: null })).status).toBe(200);
+    const linhaSaiu = (await s.ler()).itens.resolvidos[0];
+    await passarDoPrazo(s, semCard);
+    expect((await passoDe(s, linhaSaiu.id))!.itens[0].naoDesfaz).toBe('A linha já saiu do Teable: o desfazer passou do prazo.');
+    expect(await (await desfazer(s, linhaSaiu)).json()).toEqual({ erro: 'Não desfiz. A linha já saiu do Teable: o desfazer passou do prazo.' });
+    // o card que saiu do Trello, com o modo só olhar ligado
+    const { sai, passo } = await apagar(s);
+    await passarDoPrazo(s, sai.producao!);
+    expect((await s.post('/api/duplicadas/modo', { soOlhar: true })).status).toBe(200);
+    expect((await passoDe(s, passo.id))!.itens[0].naoDesfaz).toMatch(/^A aba está no modo só olhar: recriar fica desligado/);
+    expect((await desfazer(s, passo)).status).toBe(409);
+    // o mesmo card, recriado pelo Registro da tela antiga
+    expect((await s.post('/api/duplicadas/modo', { soOlhar: false })).status).toBe(200);
+    const { registro } = (await (await s.chefe('/api/duplicadas/registro')).json()) as { registro: { id: number; acao: string; card: string }[] };
+    expect((await s.post('/api/duplicadas/recriar', { id: registro.find((l) => l.acao === 'apagar' && l.card === card(1))!.id })).status).toBe(200);
+    expect((await passoDe(s, passo.id))!.itens[0].naoDesfaz).toBe('Este card já foi recriado (ou está sendo recriado agora).');
+    expect(pendencias(await s.ler()).resolvidos.total).toBe(0);
+  });
+
+  it('o Desfazer do card aberto também conta: o passo sai dos Resolvidos', async () => {
     const s = await preparado();
-    const { passo } = await apagarOPrimeiro(s);
-    s.db.prepare('UPDATE pendencias_passos SET em = ? WHERE id = ?').run(new Date(Date.now() - DIA - 3_600_000).toISOString(), Number(passo.id));
+    const { sai, passo } = await apagar(s);
+    expect((await s.post('/api/producoes/devolver', { producao: sai.producao })).status).toBe(200);
+    expect(await passoDe(s, passo.id)).toBeUndefined();
+    expect(await (await desfazer(s, passo)).json()).toEqual({ erro: 'Este passo já foi desfeito.' });
+  });
+
+  it('a Produção que voltou e foi apagada de novo: o passo velho não volta nem desfaz o apagar novo', async () => {
+    const s = await preparado();
+    const { sai, passo } = await apagar(s);
+    expect((await s.post('/api/producoes/devolver', { producao: sai.producao })).status).toBe(200);
+    expect((await s.post('/api/producoes/apagar', { producao: sai.producao })).status).toBe(200);
+    expect(await passoDe(s, passo.id)).toBeUndefined();
+    expect(await (await desfazer(s, passo)).json()).toEqual({ erro: 'Este passo já foi desfeito.' });
+    expect((await s.chefe(`/api/producoes/aberta?producao=${sai.producao}`)).status).toBe(404);
+  });
+
+  it('o passo de ontem (o relógio passou da meia-noite de São Paulo) não aparece e não se desfaz', async () => {
+    const s = await preparado();
+    const { passo } = await apagar(s);
+    s.andar(DIA);
     expect((await s.ler()).itens.resolvidos).toEqual([]);
-    const r = await s.post('/api/pendencias/desfazer', { passo: passo.id });
+    const r = await desfazer(s, passo);
     expect(r.status).toBe(409);
     expect(await r.json()).toEqual({ erro: 'Este passo é de outro dia: o desfazer vale só até o fim do dia do passo.' });
     expect(await titulos(s)).toEqual([PRAIA]);
   });
 
-  it('o registro que mudou depois do passo: a aba não o conta, e o desfazer recusa e diz por quê', async () => {
+  it('o lote de vários registros: um item sai pelo id, o resto pelo passo inteiro', async () => {
     const s = await preparado();
-    const { sai, passo } = await apagarOPrimeiro(s);
-    // a Produção voltou por outro caminho (o desfazer do card aberto) e foi apagada de novo
-    expect((await s.post('/api/producoes/devolver', { producao: sai.producao })).status).toBe(200);
-    expect((await s.ler()).itens.resolvidos[0].itens).toEqual([{ rotulo: `${VIRADA}: apagado o card 0001`, recusa: 'A Produção já voltou.' }]);
-    let r = await s.post('/api/pendencias/desfazer', { passo: passo.id });
-    expect(r.status).toBe(409);
-    expect(await r.json()).toEqual({ erro: 'Não desfiz. A Produção já voltou.' });
-    expect((await s.post('/api/producoes/apagar', { producao: sai.producao })).status).toBe(200);
-    r = await s.post('/api/pendencias/desfazer', { passo: passo.id, item: 0 });
-    expect(await r.json()).toEqual({ erro: 'Não desfiz. A Produção foi apagada de novo depois deste passo.' });
-    expect((await s.chefe(`/api/producoes/aberta?producao=${sai.producao}`)).status).toBe(404);
+    const apagadas = [];
+    for (const titulo of [VIRADA, PRAIA]) {
+      const [sai, fica] = (await s.ler()).itens.duplicadas.find((c) => c.titulo === titulo)!.cards;
+      expect((await s.post('/api/duplicadas/apagar-producao', { producao: sai.producao, fica: fica.producao })).status).toBe(200);
+      const [p] = ((await (await s.chefe(`/api/producoes?card=${sai.card}`)).json()) as { producoes: { id: string; apagada: { em: string } }[] }).producoes;
+      apagadas.push({ tipo: 'apagar-da-duplicada', alvo: p.id, marca: p.apagada.em, contexto: { claquete: titulo, card: sai.codigo, fica: fica.codigo } });
+    }
+    const id = s.app.registrarPassoDasPendencias({ quem: CHEFE, lista: 'duplicadas', itens: apagadas });
+    const lote = (await passoDe(s, id))!;
+    expect(lote.texto).toBe(`${VIRADA}: apagado o card 0001. Fica o card 0002 e mais 1`);
+    expect((await desfazer(s, lote, lote.itens[1].id)).status).toBe(200);
+    expect(await titulos(s)).toEqual([PRAIA]);
+    expect((await passoDe(s, id))!.itens.map((i) => i.id)).toEqual([lote.itens[0].id]);
+    expect((await desfazer(s, lote)).status).toBe(200);
+    expect(await titulos(s)).toEqual([PRAIA, VIRADA].sort());
+    expect(await passoDe(s, id)).toBeUndefined();
   });
 
-  it('só o Administrador desfaz, e só os passos dele', async () => {
-    const s = await preparado();
-    const { passo } = await apagarOPrimeiro(s);
+  it('só o Administrador desfaz, só os passos dele, e o item tem de ser o id de um item', async () => {
+    const s = await preparado({ CADASTRO_ADMINS: `${CHEFE},outro.chefe@empresa.com` });
+    const { passo } = await apagar(s);
     darPapel(s.db, 'ana@empresa.com', 'designer');
     const pedir = (quem: ReturnType<typeof s.como>) => quem('/api/pendencias/desfazer', { method: 'POST', body: JSON.stringify({ passo: passo.id }) });
     expect((await pedir(s.como('ana@empresa.com'))).status).toBe(403);
     expect((await pedir(s.como(CHEFE, 'designer'))).status).toBe(403);
     expect((await s.chefe('/api/pendencias/desfazer')).status).toBe(405);
-    s.db.prepare('UPDATE pendencias_passos SET quem = ? WHERE id = ?').run('outro.chefe@empresa.com', Number(passo.id));
-    expect((await pedir(s.chefe)).status).toBe(404);
-    expect((await s.ler()).itens.resolvidos).toEqual([]);
+    expect((await pedir(s.como('outro.chefe@empresa.com'))).status).toBe(404);
+    for (const item of [-1, 0, 1.5, 'abc', {}]) expect((await desfazer(s, passo, item)).status).toBe(400);
+    expect(await (await s.como('outro.chefe@empresa.com')('/api/pendencias')).json()).toMatchObject({ itens: { resolvidos: [] } });
+    expect((await s.ler()).itens.resolvidos).toHaveLength(1);
   });
 });
 
@@ -226,7 +348,7 @@ describe('o bloco Pendências do Hoje', () => {
     const { chefe, ler } = await preparado();
     const casos = (await ler()).itens.duplicadas;
     const linhas = await precisa(await chefe('/api/inicio'));
-    const daLista = linhas?.find((l) => l.ir.t === 'pendencias');
+    const daLista = linhas?.find((l) => l.ir.t === 'pendencias' && l.id === 'duplicadas');
     expect(daLista).toMatchObject({ id: 'duplicadas', ir: { aba: 'duplicadas' }, n: casos.length });
     expect([...(daLista?.nomes ?? [])].sort()).toEqual(casos.map((c) => c.titulo).sort());
   });
@@ -252,5 +374,83 @@ describe('o bloco Pendências do Hoje', () => {
       expect(linhas?.map((l) => l.id)).toContain('esperando');
       expect(linhas?.filter((l) => l.ir.t === 'pendencias')).toEqual([]);
     }
+  });
+});
+
+describe('as Produções sem atração (#597)', () => {
+  const doCard = (n: number) => card(n).slice(-4);
+
+  it('a rota lista as Produções dos últimos 90 dias sem atração, com o código, o card e a entrega; a que acha a atração pela key fica fora', async () => {
+    const { ler } = await preparado();
+    const l = await ler();
+    const ps = l.itens.producoes;
+    expect(ps.map((p) => p.claquete).sort()).toEqual([PRAIA, PRAIA, SEM_CARD]);
+    const praia = ps.find((p) => p.codigo === doCard(3))!;
+    expect(praia).toMatchObject({ praca: 'RJ', url: `https://trello.com/c/${card(3)}`, faltas: ['atracao'], entrega: null });
+    expect(ps.find((p) => p.claquete === SEM_CARD)).toMatchObject({ codigo: '', url: null });
+    expect(l.atracoes).toEqual(expect.arrayContaining([FESTIVAL, 'Virada na Avenida']));
+    // a aba das Produções vem antes das Duplicadas e abre a tela
+    expect(pendencias(l).listas.map((x) => [x.id, x.total])).toEqual([['producoes', 3], ['duplicadas', 2]]);
+  });
+
+  it('ligar grava pela rota do card: a Produção sai, o passo vai para os Resolvidos, e o desfazer a devolve', async () => {
+    const { ler, post } = await preparado();
+    const praia = (await ler()).itens.producoes.find((p) => p.codigo === doCard(3))!;
+    const r = await post('/api/pendencias/ligar', { producao: praia.id, atracao: FESTIVAL });
+    expect(r.status).toBe(200);
+    const { passo } = (await r.json()) as { passo: string };
+    let l = await ler();
+    expect(l.itens.producoes.map((p) => p.id)).not.toContain(praia.id);
+    expect(l.itens.producoes).toHaveLength(2);
+    // a claquete se repete na lista: o passo leva o código do card
+    expect(l.itens.resolvidos).toEqual([expect.objectContaining({ lista: 'producoes', texto: `${PRAIA} (${doCard(3)}): atração ${FESTIVAL}`, itens: [expect.objectContaining({ verbo: 'Desligar a atração', naoDesfaz: null })] })]);
+    expect(l.itens.resolvidos[0].id).toBe(passo);
+    const desfeito = await post('/api/pendencias/desfazer', { passo });
+    expect(desfeito.status).toBe(200);
+    l = await ler();
+    expect(l.itens.producoes.map((p) => p.id)).toContain(praia.id);
+    expect(l.itens.resolvidos).toEqual([]);
+  });
+
+  it('ligar a uma atração sem key liga só aquela Produção e não grava a key na atração', async () => {
+    const { ler, post, chefe, keys, atracoes } = await preparado();
+    const [praia, outra] = (await ler()).itens.producoes.filter((p) => p.claquete === PRAIA);
+    expect((await post('/api/pendencias/ligar', { producao: praia.id, atracao: FESTIVAL })).status).toBe(200);
+    expect(keys).toEqual([]);
+    expect(atracoes.find((a) => a.id === 'recAtrFestival')?.fields.pattern).toEqual([]);
+    const cadastro = (await (await chefe('/api/cadastros')).json()) as { atracoes: { nome: string; keys: unknown[] }[] };
+    expect(cadastro.atracoes.find((a) => a.nome === FESTIVAL)?.keys).toEqual([]);
+    // a outra Produção da mesma claquete continua sem atração
+    expect((await ler()).itens.producoes.map((p) => p.id)).toContain(outra.id);
+  });
+
+  it('recusa o que não dá: a atração fora do cadastro, a Produção que já tem atração, quem não é Administrador', async () => {
+    const { ler, post, db, como } = await preparado();
+    const [praia] = (await ler()).itens.producoes;
+    expect((await post('/api/pendencias/ligar', { producao: praia.id, atracao: 'Atração Que Não Existe' })).status).toBe(404);
+    expect((await post('/api/pendencias/ligar', { producao: praia.id, atracao: '' })).status).toBe(400);
+    expect((await post('/api/pendencias/ligar', { producao: '', atracao: FESTIVAL })).status).toBe(400);
+    expect((await post('/api/pendencias/ligar', { producao: praia.id, atracao: FESTIVAL })).status).toBe(200);
+    expect((await post('/api/pendencias/ligar', { producao: praia.id, atracao: FESTIVAL })).status).toBe(409);
+    expect((await ler()).itens.resolvidos).toHaveLength(1);
+    darPapel(db, 'ana@empresa.com', 'designer');
+    expect((await como('ana@empresa.com')('/api/pendencias/ligar', { method: 'POST', body: JSON.stringify({ producao: praia.id, atracao: FESTIVAL }) })).status).toBe(403);
+  });
+
+  it('a atração trocada depois (no card) não se desfaz pelo passo; desligada depois, o passo sai dos Resolvidos', async () => {
+    const { ler, post, db } = await preparado();
+    const [praia, outra] = (await ler()).itens.producoes.filter((p) => p.claquete === PRAIA);
+    // o card aberto de outra pessoa grava a atração da Produção no PROMeiro
+    const noCard = (id: string, atracao: string) => db.prepare('UPDATE producoes SET atracao = ? WHERE id = ?').run(atracao, id);
+    await post('/api/pendencias/ligar', { producao: praia.id, atracao: FESTIVAL });
+    noCard(praia.id, 'Virada na Avenida');
+    const [passo] = (await ler()).itens.resolvidos;
+    expect(passo.itens[0].naoDesfaz).toMatch(/Virada na Avenida/);
+    expect((await post('/api/pendencias/desfazer', { passo: passo.id })).status).toBe(409);
+
+    await post('/api/pendencias/ligar', { producao: outra.id, atracao: FESTIVAL });
+    expect((await ler()).itens.resolvidos).toHaveLength(2);
+    noCard(outra.id, '');
+    expect((await ler()).itens.resolvidos.map((x) => x.id)).toEqual([passo.id]);
   });
 });
