@@ -181,9 +181,9 @@ async function oApagar(navegador, s, trello) {
   const id = s.db.prepare('SELECT id FROM producoes WHERE card_id = ?').get(card(1)).id;
   assert.equal((await s.app.apagarNoTrelloAgora(id)).ok, true);
   assert.deepEqual(trello.apagados, [card(1)]);
-  const registro = await (await fetch(`${s.api}/duplicadas/registro`, { headers: { 'cf-access-authenticated-user-email': CHEFE } })).json();
-  assert.equal(registro.registro[0].card, card(1));
-  assert.equal(registro.registro[0].estado, 'feito');
+  const apagado = s.db.prepare("SELECT card, estado FROM duplicadas_registro WHERE acao = 'apagar' ORDER BY id DESC").get();
+  assert.equal(apagado.card, card(1));
+  assert.equal(apagado.estado, 'feito');
   await p.locator('.desfazer').getByRole('button', { name: 'Fechar' }).click();
   await p.reload();
   await p.locator('.prod-card').first().waitFor();

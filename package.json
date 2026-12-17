@@ -34,8 +34,6 @@
     "e2e:proximo": "node tests/e2e/proximo.e2e.cjs",
     "e2e:visor": "node tests/e2e/visor-docx.e2e.cjs",
     "e2e:ficha": "node tests/e2e/ficha-atracao.e2e.cjs",
-    "e2e:duplicadas": "node tests/e2e/duplicadas.e2e.cjs",
-    "e2e:duplicadas-lixeira": "node tests/e2e/duplicadas-lixeira.e2e.cjs",
     "e2e:pendencias": "node tests/e2e/pendencias.e2e.cjs",
     "e2e:pendencias-atracoes": "node tests/e2e/pendencias-atracoes.e2e.cjs",
     "e2e:pendencias-producoes": "node tests/e2e/pendencias-producoes.e2e.cjs",

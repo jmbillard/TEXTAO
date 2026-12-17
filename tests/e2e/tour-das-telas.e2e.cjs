@@ -63,8 +63,8 @@ async function principal() {
     assert.equal(await reabrirPeloInterrogacao(p), 'visoes', 'o "?" das Produções abre o tour das Produções');
     await p.locator('.tour-pe .botao-texto', { hasText: 'pular tour' }).click();
     await semTour(p);
-    // e a tela sem tour não tem o botão
-    await p.goto(`${s.url}#/cadastros/duplicadas`);
+    // e a tela sem tour (o Comparar) não tem o botão
+    await p.goto(`${s.url}#/comparar/cardficticio0`);
     await p.waitForSelector('.botao-atalhos');
     await p.locator('.botao-atalhos').click();
     await p.waitForSelector('.atalhos-cartao');

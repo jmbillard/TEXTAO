@@ -50,7 +50,8 @@ achado.
 - [x] O autocompletar do caminho é o do `CampoDeCaminho`, com duas opções novas: `primeiras` (as pastas que vêm no alto
   da lista) e `sugerirNoFoco` (a lista abre quando o campo ganha o foco).
 - [x] O bloco das marcadas (`pr-marcadas`) e o círculo de marcar (`pr-circulo`) são peças novas do protótipo. O app
-  não tinha marcação por toque longo nem por Ctrl + clique.
+  não tinha marcação por toque longo nem por Ctrl + clique. No app, são as peças genéricas `BlocoDasMarcadas` e
+  `CirculoDeMarcar` (com o `useMarcar`), em `marcar.tsx` (#599).
 - [x] Apagar um card usa o ícone de lixeira do app (`lixo`) num `botao-icone`, e o desfazer usa a
   `CaixinhaDoDesfazer`. (F2)
 - [x] O ícone da aba Produções é o que o app já usa para Produções no seletor de área (`colunas`).
@@ -145,8 +146,9 @@ daqui.
 - [x] F2. Parado, o campo de caminho mostra só o fim (`…\ESPORTES\ ?`), com o caminho inteiro no `title`. Com o foco,
   mostra o caminho inteiro, com o cursor no fim. O que se grava não muda. O corte não depende de servidor: qualquer
   raiz vira reticências (há projetos também num servidor de SP).
-- [x] F3. A decisão mudou em 17/12: a aba escolhida perde o laranja e a bolinha cheia. As abas são a `AbaDaLista` como
-  ela é, com a escolhida na cor do texto e no peso e as outras em `--tinta2`. Isso desfaz o pedido anterior do laranja.
+- [x] F3. A decisão voltou em 17/12, depois da implementação: a aba escolhida fica laranja, com o número na bolinha
+  laranja e o número branco; as outras ficam em `--tinta2`, com o número numa bolinha monocromática. Toda aba com número
+  leva a bolinha. Isso vale para toda `AbaDaLista` (a opção `escolhida` da `Conta`) e para o número da Fila no topo.
 - [x] F4. A aba sem nada fica só com o ícone, sem o zero. O número aparece quando há o que fazer, ou o que desfazer
   nos Resolvidos.
 - [x] F5. A linha do caso de Duplicadas só diz a quantidade quando passa de 2 ("3 cards").

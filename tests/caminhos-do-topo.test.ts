@@ -126,6 +126,8 @@ describe('os caminhos do topo', () => {
       ['caminho-conta no-icone', '2'],
       ['caminho-conta no-nome', '2'],
     ]);
+    // com o Hoje aberto, o número da Fila fica na bolinha monocromática (a laranja é só a da Fila aberta)
+    expect([...aba.querySelectorAll('.prod-conta')].map((c) => c.className)).toEqual(['prod-conta na-escolha', 'prod-conta na-escolha']);
     expect(aba.getAttribute('data-nome-do-caminho')).toBe('2 roteiros para revisar · o mais antigo chegou há 1 h');
     expect([aba.getAttribute('aria-label'), aba.getAttribute('aria-description')]).toEqual(['Fila', '2 roteiros para revisar · o mais antigo chegou há 1 h']);
     // sem roteiro para revisar, o número some (a tela nova lê a fila de novo)

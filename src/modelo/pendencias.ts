@@ -5,7 +5,7 @@
 
    As listas a resolver são dados: cada uma diz o nome, o ícone, a praça do item (quando a praça escolhida vale para
    ela), onde a busca procura, a ordem da fila e como o que foi apagado nesta janela sai dela. Uma lista nova é uma linha
-   em `ItensAResolver` e uma em `LISTAS_A_RESOLVER`. As Atrações (#600: as do cadastro sem key ou sem categoria,
+   em `ItensAResolver` e uma em `LISTAS_A_RESOLVER`. As Atrações (#600, #601: as do cadastro sem key, sem pasta ou sem categoria,
    `faltasDasAtracoes.ts`), as Produções (#597, #598: as dos últimos 90 dias sem atração ou, com Roteiro, sem redator, na
    ordem da entrega), as Duplicadas (a fila única dos casos dos últimos 90 dias, sem classificação nem palpite de qual
    card sai) e a Manutenção (#602, `modelo/avisosDaManutencao.ts`). A lista que filtra pelo que falta diz as faltas (as pílulas embaixo das abas); a
@@ -159,12 +159,15 @@ export interface EntradaDasPendencias {
   itens: ItensDasPendencias;
   /** as listas que o servidor não monta (as Duplicadas sem a produção da arte) */
   desligadas: IdDaListaAResolver[];
-  /** o modo só olhar das Duplicadas (DUPLICADAS_SO_OLHAR, o mesmo da tela antiga): a lixeira fica escondida */
+  /** o modo só olhar das Duplicadas (DUPLICADAS_SO_OLHAR): a lixeira fica escondida */
   soOlhar: boolean;
   /** as categorias das atrações, na ordem do cadastro: as opções do seletor da categoria (#600) */
-  categorias?: string[];
+  categorias: string[];
   /** os nomes das atrações do cadastro (o seletor de atração das Produções) */
   atracoes: string[];
+  /** os caminhos das pastas das atrações (#601): o autocompletar do projeto e do output, e os servidores, para mostrar
+      cada caminho no sistema de quem vê */
+  caminhos?: string[];
 }
 
 /** O que toda aba diz: o nome, o ícone, onde a busca procura e a ordem da fila. */
@@ -235,6 +238,8 @@ export const LISTAS_A_RESOLVER: { [K in IdDaListaAResolver]: ListaAResolver<Item
     faltas: {
       filtros: [
         { id: 'keys', nome: 'sem keys' },
+        { id: 'projeto', nome: 'sem projeto' },
+        { id: 'output', nome: 'sem output' },
         { id: 'categoria', nome: 'sem categoria' },
       ],
       de: (a) => a.faltas.map((f) => f.campo),

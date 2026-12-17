@@ -1,4 +1,5 @@
-import { semAcento } from './vocabularios';
+import type { Palpite } from './faltasDasAtracoes.ts';
+import { semAcento } from './vocabularios.ts';
 
 /* O "ligar uma atração" (#351): a busca que acha pelo nome e pelas keys, as atrações que a claquete sugere e a
    categoria que as parecidas sugerem para o cadastro rápido. Regras de tela: a leitura da claquete (a key no começo,
@@ -37,8 +38,12 @@ export function sugeridasPelaClaquete(claquete: string, atracoes: readonly strin
   return [...new Set([...lidas.filter((a) => existe.has(a)), ...pelasKeys])];
 }
 
-/** A categoria que as atrações parecidas sugerem: a mais comum entre elas (no empate, a da primeira); '' sem nenhuma. */
-export function categoriaSugerida(parecidas: readonly string[], categoriaDe: (nome: string) => string): string {
+/**
+ * A categoria que as atrações parecidas sugerem, a regra única das Pendências (#600) e do "Cadastrar «nome»" (#351): a
+ * mais comum entre elas (no empate, a da primeira, a mais parecida). É firme só quando duas ou mais concordam e nenhuma
+ * discorda; senão, incerta, com o porquê. Sem parecida com categoria, sem palpite.
+ */
+export function categoriaSugerida(parecidas: readonly string[], categoriaDe: (nome: string) => string): Palpite<string> | undefined {
   const contagem = new Map<string, number>();
   for (const a of parecidas) {
     const c = categoriaDe(a).trim();
@@ -46,5 +51,8 @@ export function categoriaSugerida(parecidas: readonly string[], categoriaDe: (no
   }
   let melhor = '';
   for (const [c, n] of contagem) if (n > (contagem.get(melhor) ?? 0)) melhor = c;
-  return melhor;
+  if (!melhor) return undefined;
+  const total = [...contagem.values()].reduce((s, n) => s + n, 0);
+  if (contagem.size === 1 && total >= 2) return { valor: melhor };
+  return { valor: melhor, aviso: total === 1 ? 'Só uma atração parecida é desta categoria.' : `${contagem.get(melhor)} das ${total} atrações parecidas são desta categoria.` };
 }

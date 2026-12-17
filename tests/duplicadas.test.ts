@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { codigoDoCard, duplicadasDaProducao, mudancasDoCard, sugestaoDoCaso, type CardDoCaso, type CardVisto, type LinhaDaProducao } from '../src/modelo/duplicadas';
+import { codigoDoCard, duplicadasDaProducao, type LinhaDaProducao } from '../src/modelo/duplicadas';
 
 /* Os casos fictícios das claquetes duplicadas: a função pura que agrupa as linhas da produção da arte (ARTE_producao)
-   e sugere quem sai. Nada do Trello (#65; ADR 0006): só a produção, também no caso aberto. */
+   (#604: a sugestão de quem sai foi com a tela antiga). Nada do Trello (#65; ADR 0006): só a produção. */
 
 let n = 0;
 const BASE = Date.UTC(2026, 10, 10, 12);
@@ -135,76 +135,8 @@ describe('agrupar as linhas da produção da arte', () => {
   });
 });
 
-describe('a sugestão de quem fica e quem sai, só com a linha', () => {
-  const sugestao = (linhas: LinhaDaProducao[]) => {
-    const [caso] = casos(linhas);
-    const nome = (id: string) => linhas.findIndex((c) => c.card === id);
-    return { fica: nome(caso.sugestao.fica), saem: caso.sugestao.saem.map(nome), motivos: caso.cards.map((id) => caso.sugestao.motivos[id]) };
-  };
-
-  it('a arquivada que não andou (sem status ou só ENTRADA) sai, mesmo tendo entrado antes e o outro sem designers', () => {
-    const s = sugestao([linha('Caso 5/11', { arquivado: true, status: ['ENTRADA'] }), linha('Caso 5/11', { designers: [], status: [] })]);
-    expect(s).toMatchObject({ fica: 1, saem: [0] });
-    expect(s.motivos).toEqual(['Arquivado sem sair da entrada.', 'Não foi arquivado na entrada.']);
-  });
-
-  it('a arquivada que já andou não conta como arquivada na entrada', () => {
-    const s = sugestao([linha('Caso 5/11', { arquivado: true, status: ['FINALIZADO'] }), linha('Caso 5/11', { designers: [] })]);
-    expect(s).toMatchObject({ fica: 0, saem: [1] });
-    expect(s.motivos[1]).toBe('Sem designers.');
-  });
-
-  it('depois, a que entrou depois; por fim, a que não saiu (nem entregue nem finalizada)', () => {
-    const depois = sugestao([linha('Caso 5/11', { entregue: true }), linha('Caso 5/11', { entregue: true })]);
-    expect(depois).toMatchObject({ fica: 0, saem: [1] });
-    expect(depois.motivos[1]).toBe('Entrou depois na produção.');
-    const mesmaHora = new Date(BASE).toISOString();
-    const saida = sugestao([linha('Caso 5/11', { entrada: mesmaHora }), linha('Caso 5/11', { entrada: mesmaHora, status: ['FINALIZADO'] })]);
-    expect(saida).toMatchObject({ fica: 1, saem: [0] });
-    expect(saida.motivos).toEqual(['Não saiu nem foi entregue.', 'Saiu ou foi entregue.']);
-  });
-
-  it('com três linhas, fica uma e saem duas, cada uma com o seu motivo', () => {
-    const s = sugestao([
-      linha('Arena do Domingo 23/11', { arquivado: true, status: [], designers: [] }),
-      linha('Arena do Domingo 23/11'),
-      linha('ARENA DO DOMINGO_23_11', { designers: [] }),
-    ]);
-    expect(s).toMatchObject({ fica: 1, saem: [0, 2] });
-    expect(s.motivos).toEqual(['Arquivado sem sair da entrada.', 'Não foi arquivado na entrada; tem designers.', 'Sem designers.']);
-  });
-});
-
-describe('a sugestão pelos sinais do card', () => {
-  const card = (id: string, o: Partial<CardDoCaso> = {}): CardDoCaso => ({ id, arquivado: false, naEntrada: false, pessoas: 1, entrada: BASE, saiu: false, ...o });
-
-  it('arquivado na entrada sai; arquivado depois de andar, não', () => {
-    expect(sugestaoDoCaso([card('a', { arquivado: true, naEntrada: true }), card('b', { pessoas: 0, entrada: BASE + 1 })]).fica).toBe('b');
-    expect(sugestaoDoCaso([card('a', { arquivado: true }), card('b', { pessoas: 0, entrada: BASE + 1 })]).fica).toBe('a');
-  });
-});
-
-describe('apagar um card (#67): o código e o que mudou desde que a tela abriu', () => {
-  const visto: CardVisto = { claquete: 'Show 20/11', arquivado: true, status: ['ENTRADA'], designers: [], entrada: '2026-11-20T12:00:00.000Z', entrega: null, artes: 3, modificadoEm: '2026-11-20T12:00:00.000Z' };
-
-  it('o código é o fim do card_ID, em minúsculas', () => {
+describe('o código do card (#67)', () => {
+  it('é o fim do card_ID, em minúsculas', () => {
     expect(codigoDoCard('6B0095840000000000000A9F')).toBe('0a9f');
-  });
-
-  it('nada mudou: nenhuma mudança', () => {
-    expect(mudancasDoCard('c1', visto, { ...visto })).toEqual([]);
-  });
-
-  it('cada campo que a tela mostrou e mudou, com o antes e o depois', () => {
-    expect(mudancasDoCard('c1', visto, { ...visto, arquivado: false, designers: ['Designer Um'], modificadoEm: '2026-11-21T09:00:00.000Z' })).toEqual([
-      { card: 'c1', campo: 'Estado', antes: 'arquivado', depois: 'aberto' },
-      { card: 'c1', campo: 'Designers', antes: '', depois: 'Designer Um' },
-    ]);
-  });
-
-  it('só a última mudança da linha é outra: ela mesma é a mudança', () => {
-    expect(mudancasDoCard('c1', visto, { ...visto, modificadoEm: '2026-11-21T09:00:00.000Z' })).toEqual([
-      { card: 'c1', campo: 'Linha da produção', antes: '2026-11-20T12:00:00.000Z', depois: '2026-11-21T09:00:00.000Z' },
-    ]);
   });
 });

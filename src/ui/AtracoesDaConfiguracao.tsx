@@ -5,6 +5,7 @@ import {
   cadastrar,
   darKey,
   desfazerImportacao,
+  exemplosDaKey,
   ficarComAKey,
   ignorarKey,
   lerAcervoDaFicha,
@@ -269,7 +270,7 @@ export function PaginaDasAtracoes({ a, celular, avisar, inicio }: { a: EstadoDas
   const grupos = gruposPorCategoria(naBusca, dados?.categorias ?? [], filtro);
   const contagens = contagemPorCategoria(atracoes, dados?.categorias ?? []);
   const keysEmConflito = new Set(conflitos.map((c) => c.key));
-  const semVisiveis = (sem ?? []).filter((k) => !escondidos.includes(`sem:${k.key}`) && casaComABusca(busca, k.key, ...k.exemplos));
+  const semVisiveis = (sem ?? []).filter((k) => !escondidos.includes(`sem:${k.key}`) && casaComABusca(busca, k.key, ...k.claquetes));
   const nomes = atracoes.map((x) => x.nome).sort((x, y) => x.localeCompare(y, 'pt-BR'));
 
   const ficar = (c: ConflitoDeKey) => (alvo: { id: string; nome: string }) =>
@@ -566,7 +567,7 @@ export function PaginaDasAtracoes({ a, celular, avisar, inicio }: { a: EstadoDas
             ligar={(n) => ligarKey(keyAberta.key, n)}
             nova={(b) => {
               const k = (sem ?? []).find((x) => x.key === keyAberta.key)!;
-              abrirNova(null, { nome: nomeDaAtracaoNova(b, k.key, k.exemplos, nomes), keys: [comoKey(k.key)] });
+              abrirNova(null, { nome: nomeDaAtracaoNova(b, k.key, exemplosDaKey(k), nomes), keys: [comoKey(k.key)] });
             }}
             ignorar={() => ignorar(keyAberta.key)}
           />
@@ -613,7 +614,7 @@ function CardDaKey({ k, atracoes, podeMudar, ligar: ligarJa, nova: novaJa, ignor
           Onde aparece <small>· {k.roteiros === 1 ? '1 roteiro começa' : `${k.roteiros} roteiros começam`} com ela</small>
         </span>
         <ul className="cfg-key-onde">
-          {k.exemplos.map((e) => (
+          {exemplosDaKey(k).map((e) => (
             <li key={e}>
               <code>{e}</code>
             </li>
