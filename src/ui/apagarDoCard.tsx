@@ -60,7 +60,7 @@ export async function apagarOCard(producao: string, claquete: string, trello: bo
   avisar();
   try {
     const r = duplicada ? await apagarProducaoDaDuplicada(producao, duplicada.fica) : await apagarProducao(producao, trello);
-    mostrar({ id: Date.now(), producao, claquete, trello: r.trello, daDuplicada: !!duplicada, ...(duplicada?.codigo ? { codigo: duplicada.codigo } : {}) });
+    mostrar({ id: Date.now(), producao, claquete, trello: r.trello, daDuplicada: !!duplicada, codigo: duplicada?.codigo });
     mudouNoServidor();
   } catch (e) {
     apagadas.delete(producao);
