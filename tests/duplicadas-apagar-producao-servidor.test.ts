@@ -11,7 +11,7 @@ import { darPapel } from './fixtures/papeis';
 
 /* As Duplicadas com as Produções do PROMeiro, pela API, com o Teable e o Trello de mentira (claquetes e cards
    inventados): o card que não existe mais no Trello sai das Duplicadas (a Produção fica), e o Apagar da Produção pela
-   lixeira da tela (a Produção sai do PROMeiro e, depois do desfazer, a linha dela sai do Teable; o card do Trello fica). */
+   lixeira da tela (a Produção sai do PROMeiro e, depois do desfazer, o card sai do Trello; a linha do Teable, o n8n tira). */
 
 const DIA = 86_400_000;
 const ha = (n: number) => new Date(Date.now() - n * DIA).toISOString();
@@ -126,12 +126,12 @@ describe('apagar a Produção pela lixeira das Duplicadas', () => {
     expect((await lista()).casos).toHaveLength(1);
   });
 
-  it('sai na hora das Duplicadas e das Produções; o desfazer devolve; passado o prazo, a linha sai do Teable e o card do Trello fica', async () => {
+  it('sai na hora das Duplicadas e das Produções; o desfazer devolve sem tocar no Trello; passado o prazo, o card sai do Trello', async () => {
     const { app, chefe, post, producaoDo, lista, deletes, linhas, noTrello } = await preparado();
     const um = await producaoDo(1);
     const r = await post(chefe, '/api/duplicadas/apagar-producao', { producao: um });
     expect(r.status).toBe(200);
-    expect(await r.json()).toMatchObject({ feito: true, producao: um, teable: true });
+    expect(await r.json()).toMatchObject({ feito: true, producao: um, trello: true, teable: true });
     // sobrou uma: a dupla deixa de ser duplicada
     expect((await lista()).casos).toEqual([]);
     expect((await chefe(`/api/producoes/aberta?producao=${um}`)).status).toBe(404);
@@ -140,16 +140,16 @@ describe('apagar a Produção pela lixeira das Duplicadas', () => {
     expect((await lista()).casos.map((c) => c.claquete)).toEqual([CLAQUETE]);
     expect(await app.apagarNoTrelloAgora(um)).toBeNull();
     expect(linhas.some((l) => l.id === 'recUm')).toBe(true);
+    expect(deletes()).toEqual([]);
 
     await post(chefe, '/api/duplicadas/apagar-producao', { producao: um });
     expect(linhas.some((l) => l.id === 'recUm')).toBe(true);
     expect(await app.apagarNoTrelloAgora(um)).toMatchObject({ ok: true });
-    expect(linhas.some((l) => l.id === 'recUm')).toBe(false);
-    expect(linhas.some((l) => l.id === 'recDois')).toBe(true);
-    // o Trello não é tocado
-    expect(deletes()).toEqual([]);
-    expect(noTrello.get(card(1))).toBe('aberto');
-    // depois que saiu do Teable, o desfazer não volta mais
+    expect(deletes()).toEqual([`DELETE /1/cards/${card(1)}`]);
+    expect(noTrello.get(card(1))).toBe('apagado');
+    // a linha quem tira é o fluxo PROMO: DB do n8n, quando o card some: o PROMeiro não apaga a mesma linha junto
+    expect(linhas.some((l) => l.id === 'recUm')).toBe(true);
+    // depois que saiu do Trello, o desfazer não volta mais
     expect((await post(chefe, '/api/duplicadas/devolver-producao', { producao: um })).status).toBe(409);
     // a releitura do Teable não a traz de volta
     await app.relerAProducao();

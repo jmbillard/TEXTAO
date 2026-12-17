@@ -3,10 +3,11 @@
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com o Teable e o Trello falsos:
 // duas linhas fictícias da produção da arte com a mesma claquete na mesma praça (uma arquivada, uma aberta), que viram
 // Produções do PROMeiro na carga. Quem vê as Duplicadas abre a dupla e acha a lixeira ao lado do "Fica / Sai" de cada
-// card (no celular, ao lado do selo). O clique troca a lixeira pela confirmação no lugar ("Apagar esta Produção?",
+// card (no celular, ao lado do selo). O clique troca a lixeira pela confirmação no lugar ("Apagar esta Produção aqui
+// e no Trello?",
 // Cancelar e Apagar, com o foco no Apagar); Cancelar volta. Apagar fecha a vaga da coluna, a dupla (agora com um card
-// só) sai da lista, e a caixinha do desfazer do apagar aparece; Desfazer devolve a dupla. Nada vai ao Trello além da
-// conferência de que os cards existem. No computador (1440) e no celular (390), claro e escuro; sem unha, sem check
+// só) sai da lista, e a caixinha do desfazer do apagar aparece; Desfazer devolve a dupla. Antes do prazo do desfazer,
+// nada vai ao Trello além da conferência de que os cards existem. No computador (1440) e no celular (390), claro e escuro; sem unha, sem check
 // verde, nada vaza para o lado.
 //
 // Precisa do Playwright com o Chromium, instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:duplicadas-lixeira
@@ -78,7 +79,7 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
   await lixeiras.first().click();
   const confirma = linha.locator('.confirma-lixeira-dup');
   await confirma.waitFor();
-  assert.equal((await confirma.locator('.pergunta-dup').textContent()).trim(), 'Apagar esta Produção? O card do Trello fica.');
+  assert.equal((await confirma.locator('.pergunta-dup').textContent()).trim(), 'Apagar esta Produção aqui e no Trello?');
   assert.equal(await p.evaluate(() => document.activeElement?.textContent?.trim()), 'Apagar', 'o foco no Apagar');
   await coerente(p, `${nome}, a confirmação`);
   await capturar(p, `${nome}-2-confirmacao`);
@@ -92,11 +93,11 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
   await confirma.getByRole('button', { name: 'Apagar' }).click();
   const caixinha = p.locator('.desfazer');
   await caixinha.waitFor();
-  assert.match((await caixinha.locator('.desfazer-texto').textContent()).replace(/\s+/g, ' '), /^Apagou Virada na Avenida 31\/12 SP$/);
+  assert.match((await caixinha.locator('.desfazer-texto').textContent()).replace(/\s+/g, ' '), /^Apagou Virada na Avenida 31\/12 SP aqui e no Trello$/);
   await p.waitForFunction(() => !document.querySelector('.claquete-dup'), null, { timeout: 10000 });
   await coerente(p, `${nome}, o desfazer`);
   await capturar(p, `${nome}-3-desfazer`);
-  assert.deepEqual(estado.pedidos.slice(antesDoTrello).filter((x) => !x.startsWith('GET ')), [], 'nada escrito no Trello');
+  assert.deepEqual(estado.pedidos.slice(antesDoTrello).filter((x) => !x.startsWith('GET ')), [], 'nada escrito no Trello antes do prazo');
 
   // Desfazer devolve a dupla
   await caixinha.locator('.desfazer-botao').click();

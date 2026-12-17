@@ -35,8 +35,8 @@ import { apagarOCard, PRODUCOES_MUDARAM } from './apagarDoCard';
    da direita), e Reabrir devolve. Nada muda no Trello nem no Teable. No celular, só consulta (sem os botões).
    Apagar (#67), no caso aberto e fora do modo só olhar: um card por vez, com a confirmação à prova de engano (os dois
    cards lado a lado, o que acontece em cada sistema, "Conferi" e o código do card que sai digitado).
-   A lixeira, ao lado do "Fica / Sai" de cada card (também no celular): apaga a Produção do PROMeiro (e, depois do
-   desfazer, a linha dela no Teable; o card do Trello fica), com a confirmação no lugar e a caixinha do desfazer do
+   A lixeira, ao lado do "Fica / Sai" de cada card (também no celular): apaga a Produção aqui e no Trello (o card sai
+   depois do desfazer, e a linha do Teable sai junto, pelo n8n), com a confirmação no lugar e a caixinha do desfazer do
    apagar (apagarDoCard.tsx). A coluna fecha a vaga, e a dupla que fica com um card só sai da lista.
    O card que não existe mais no Trello: o caso aberto diz que a Produção saiu das Duplicadas, e a lista se relê.
    Recriar (#68), no Registro, no computador e fora do modo só olhar: o card apagado vira um card novo, feito só da
@@ -542,7 +542,7 @@ function LixeiraDoCard({ confirmando, pedir, cancelar, apagar, indo }: { confirm
     );
   return (
     <div className="confirma-lixeira-dup" role="group" aria-label="Apagar esta Produção">
-      <span className="pergunta-dup">Apagar esta Produção? O card do Trello fica.</span>
+      <span className="pergunta-dup">Apagar esta Produção aqui e no Trello?</span>
       <span className="botoes-dup">
         <button type="button" className="botao" disabled={indo} onClick={cancelar}>
           Cancelar

@@ -1917,7 +1917,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     for (const pid of producoes.idsDoRoteiro(roteiroId)) void checklistDoCard.sincronizar(pid, { quem: quem ? { email: quem.email, nome: quem.nome || quem.email } : null, soTexto: true });
   };
   // apagar no card aberto (#297): o Trello espera o desfazer; o que esperava numa queda do servidor volta a esperar
-  // a lixeira das Duplicadas: a linha da produção da arte sai do Teable depois do desfazer, com o acervo para a que fica
+  // a lixeira das Duplicadas: depois do desfazer, o acervo passa para a que fica e o card sai do Trello (a linha, o n8n tira)
   const linhaDoTeable = () => {
     const t = geracao.trello?.config?.teable;
     return {
@@ -6083,8 +6083,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
 
   async function rotaDasDuplicadas(req, res, eu, caminho) {
     if (caminho === '/api/duplicadas/apagar-producao' || caminho === '/api/duplicadas/devolver-producao') {
-      // a lixeira das Duplicadas: { producao, fica } apaga a Produção do PROMeiro e, depois do desfazer, a linha dela no
-      // Teable (o card do Trello fica); { producao } em /devolver-producao é o desfazer. Quem vê as Duplicadas
+      // a lixeira das Duplicadas: { producao, fica } apaga a Produção do PROMeiro e, depois do desfazer, o card no Trello
+      // (a linha do Teable sai junto); { producao } em /devolver-producao é o desfazer. Quem vê as Duplicadas
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       if (!pode(eu, 'manutencao')) return json(res, 403, { erro: 'Quem não vê as Duplicadas não apaga Produções por elas.' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
@@ -6092,7 +6092,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!id) return json(res, 400, { erro: 'Falta a Produção.' });
       const por = { email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email };
       const fica = typeof corpo.fica === 'string' ? corpo.fica.trim().slice(0, 100) || null : null;
-      const r = caminho === '/api/duplicadas/apagar-producao' ? apagarDoCard.apagar(id, { linhaDoTeable: true, fica, por }) : apagarDoCard.desfazer(id, { por });
+      const r = caminho === '/api/duplicadas/apagar-producao' ? apagarDoCard.apagar(id, { trello: true, linhaDoTeable: true, fica, por }) : apagarDoCard.desfazer(id, { por });
       return json(res, r.status, r.corpo);
     }
     const acao = caminho === '/api/duplicadas/ignorar' || caminho === '/api/duplicadas/reabrir';

@@ -6,6 +6,8 @@ import { abrirBanco } from '../servidor/app.mjs';
 import { criarProducoes } from '../servidor/producoes.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { criarApagarDoCard } from '../servidor/apagar-do-card.mjs';
+// @ts-expect-error módulo JS sem tipos
+import { criarTrello } from '../servidor/trello.mjs';
 
 /* #297: o apagar com o Trello espera o prazo do desfazer, e o que esperava numa queda do servidor volta a esperar na
    subida (o que já passou do prazo vai já). O Trello é de mentira (as Duplicadas, só o `apagarDoCard`). */
@@ -56,7 +58,7 @@ describe('apagar no card aberto (#297)', () => {
   });
 });
 
-describe('a lixeira das Duplicadas: a linha do Teable sai depois do desfazer', () => {
+describe('a lixeira das Duplicadas: o card sai do Trello depois do desfazer', () => {
   function comDuas() {
     const m = montado();
     const outra = m.producoes.criarDoPedido({ claquete: 'Teste 30/11 G5', praca: 'G5', artes: ['HOJE'], cardId: 'c0ffee000000000000000298', classificacao: 'arte-nova', quem: QUEM });
@@ -76,27 +78,53 @@ describe('a lixeira das Duplicadas: a linha do Teable sai depois do desfazer', (
     return { ...m, outra, feito, falhar, teable };
   }
 
-  it('as artes do acervo passam para a que fica, e só então a linha sai; o Trello não é tocado', async () => {
+  it('as artes do acervo passam para a que fica e só então o card sai do Trello; a linha, o n8n tira', async () => {
     const { producoes, id, outra, duplicadas, apagados, agendados, agendar, feito, teable } = comDuas();
     const a = criarApagarDoCard({ producoes, duplicadas, teable: teable(), agendar, prazoMs: 65_000 });
-    expect(a.apagar(id, { linhaDoTeable: true, fica: outra, por: QUEM })).toMatchObject({ status: 200, corpo: { trello: false, teable: true } });
+    expect(a.apagar(id, { trello: true, linhaDoTeable: true, fica: outra, por: QUEM })).toMatchObject({ status: 200, corpo: { trello: true, teable: true } });
     expect(agendados[0].ms).toBe(65_000);
     expect(feito).toEqual([]);
-    await a.executar(id);
-    expect(feito).toEqual(['religar recSai → recFica', 'apagar recSai']);
-    expect(producoes.uma(id).apagada).toMatchObject({ teable: 'feito', religadas: 2, trello: null });
     expect(apagados).toEqual([]);
+    await a.executar(id);
+    expect(feito).toEqual(['religar recSai → recFica']);
+    expect(apagados).toEqual([CARD]);
+    expect(producoes.uma(id).apagada).toMatchObject({ teable: 'feito', religadas: 2, trello: 'feito', registro: 7 });
     expect(a.desfazer(id, { por: QUEM }).status).toBe(409);
   });
 
-  it('o acervo que falha para tudo: a linha fica no Teable e o apagar guarda o erro', async () => {
-    const { producoes, id, outra, duplicadas, agendar, feito, falhar, teable } = comDuas();
+  it('o desfazer antes do prazo não apaga nada no Trello nem no Teable', async () => {
+    const { producoes, id, outra, duplicadas, apagados, agendados, agendar, feito, teable } = comDuas();
+    const a = criarApagarDoCard({ producoes, duplicadas, teable: teable(), agendar });
+    a.apagar(id, { trello: true, linhaDoTeable: true, fica: outra, por: QUEM });
+    expect(a.desfazer(id, { por: QUEM }).status).toBe(200);
+    expect(agendados[0].cancelado).toBe(true);
+    expect(await a.executar(id)).toBeNull();
+    expect(apagados).toEqual([]);
+    expect(feito).toEqual([]);
+    expect(producoes.uma(id).apagada).toBeNull();
+  });
+
+  it('o acervo que falha para tudo: o card fica no Trello, a linha no Teable, e o apagar guarda o erro', async () => {
+    const { producoes, id, outra, duplicadas, apagados, agendar, feito, falhar, teable } = comDuas();
     falhar.add('religar');
     const a = criarApagarDoCard({ producoes, duplicadas, teable: teable(), agendar });
-    a.apagar(id, { linhaDoTeable: true, fica: outra, por: QUEM });
+    a.apagar(id, { trello: true, linhaDoTeable: true, fica: outra, por: QUEM });
     expect(await a.executar(id)).toMatchObject({ status: 502 });
     expect(feito).toEqual([]);
-    expect(producoes.uma(id).apagada).toMatchObject({ teable: 'falhou', erro: 'acervo fora' });
+    expect(apagados).toEqual([]);
+    expect(producoes.uma(id).apagada).toMatchObject({ teable: 'falhou', trello: 'falhou', erro: 'acervo fora' });
+    expect(producoes.apagadasPendentes()).toEqual([]);
+  });
+
+  it('o card fora do Trello: a linha sai do Teable pelo PROMeiro, e nada vai ao Trello', async () => {
+    const { db, producoes, id, outra, duplicadas, apagados, agendar, feito, teable } = comDuas();
+    db.prepare('UPDATE producoes SET fora_do_trello = ? WHERE id = ?').run(JSON.stringify({ como: 'apagado' }), id);
+    const a = criarApagarDoCard({ producoes, duplicadas, teable: teable(), agendar });
+    expect(a.apagar(id, { trello: true, linhaDoTeable: true, fica: outra, por: QUEM })).toMatchObject({ status: 200, corpo: { trello: false, teable: true } });
+    await a.executar(id);
+    expect(feito).toEqual(['religar recSai → recFica', 'apagar recSai']);
+    expect(apagados).toEqual([]);
+    expect(producoes.uma(id).apagada).toMatchObject({ teable: 'feito', trello: null });
   });
 
   it('sem o Teable configurado, a Produção sai só do PROMeiro e nada espera', () => {
@@ -106,5 +134,15 @@ describe('a lixeira das Duplicadas: a linha do Teable sai depois do desfazer', (
     expect(producoes.uma(id).apagada).toMatchObject({ teable: 'sem-linha' });
     expect(agendados).toEqual([]);
     expect(producoes.apagadasPendentes()).toEqual([]);
+  });
+});
+
+describe('a linha da produção da arte que já sumiu do Teable', () => {
+  const ENV = { TEABLE_URL: 'https://teable.exemplo', TEABLE_TOKEN: 'tok', TEABLE_ARTE_PRODUCAO: 'tblProducao' };
+  const com = (status: number) => criarTrello(ENV, { buscar: async () => ({ ok: status < 300, status, json: async () => ({}) }) });
+
+  it('o 404 conta como tirada (o n8n tirou quando o card saiu do Trello); o resto continua erro', async () => {
+    await expect(com(404).apagarLinhaDaProducao('recSai')).resolves.toBeUndefined();
+    await expect(com(500).apagarLinhaDaProducao('recSai')).rejects.toThrow('Teable respondeu 500');
   });
 });

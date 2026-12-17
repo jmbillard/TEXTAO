@@ -2562,7 +2562,7 @@ export const apagarProducao = (producao: string, trello: boolean) => pedir<{ fei
 /** O desfazer do apagar (#297): a Produção volta como estava. */
 /** A lixeira das Duplicadas: a Produção sai do PROMeiro e, depois do desfazer, a linha dela sai do Teable (o acervo
     passa para a Produção `fica`). */
-export const apagarProducaoDaDuplicada = (producao: string, fica: string | null) => pedir<{ feito: true; producao: string; teable: boolean }>('/api/duplicadas/apagar-producao', { method: 'POST', body: JSON.stringify({ producao, fica }) });
+export const apagarProducaoDaDuplicada = (producao: string, fica: string | null) => pedir<{ feito: true; producao: string; trello: boolean; teable: boolean }>('/api/duplicadas/apagar-producao', { method: 'POST', body: JSON.stringify({ producao, fica }) });
 export const devolverProducaoDaDuplicada = (producao: string) => pedir<{ feito: true; producao: string }>('/api/duplicadas/devolver-producao', { method: 'POST', body: JSON.stringify({ producao }) });
 export const devolverProducao = (producao: string) => pedir<{ feito: true; producao: string }>('/api/producoes/devolver', { method: 'POST', body: JSON.stringify({ producao }) });
 export const mudarEtiquetaDaArte = (producao: string, etiqueta: string, poe: boolean) => pedir<RespostaDoCardAberto>('/api/producoes/etiqueta', { method: 'POST', body: JSON.stringify({ producao, etiqueta, poe }) });

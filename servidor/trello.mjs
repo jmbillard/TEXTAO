@@ -981,7 +981,8 @@ export function criarTrello(env, deps = {}) {
       headers: { authorization: `Bearer ${c.teable.token}` },
       signal: AbortSignal.timeout(15_000),
     });
-    if (!r.ok) throw new Error(`Teable respondeu ${r.status} ao tirar a linha da produção da arte`);
+    // a linha que já sumiu (o n8n tirou quando o card saiu do Trello) já está como devia
+    if (!r.ok && r.status !== 404) throw new Error(`Teable respondeu ${r.status} ao tirar a linha da produção da arte`);
   }
 
   /** Versão nova: artes que faltam no checklist, o roteiro novo anexado, um comentário e a linha do Teable em dia. */

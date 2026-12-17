@@ -8,7 +8,7 @@ import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
    prazo mais longo) fica no App, por cima de tudo: o card aberto fecha ao apagar, e a caixinha continua. Desfazer
    devolve a Produção (o servidor tira a marca) e as telas releem. Com "apagar também no Trello", é o servidor que apaga
    lá depois do prazo: a tela não precisa esperar. A lixeira das Duplicadas usa o mesmo caminho e a mesma caixinha, com
-   as rotas dela (quem vê as Duplicadas apaga e desfaz). */
+   as rotas dela (quem vê as Duplicadas apaga e desfaz), e sempre apaga também no Trello. */
 
 /** O prazo da caixinha do apagar (o servidor espera um pouco mais para apagar no Trello). */
 export const PRAZO_DO_APAGAR = 60_000;
@@ -57,7 +57,7 @@ export async function apagarOCard(producao: string, claquete: string, trello: bo
   apagadas.add(producao);
   avisar();
   try {
-    const r = duplicada ? { ...(await apagarProducaoDaDuplicada(producao, duplicada.fica)), trello: false } : await apagarProducao(producao, trello);
+    const r = duplicada ? await apagarProducaoDaDuplicada(producao, duplicada.fica) : await apagarProducao(producao, trello);
     mostrar({ id: Date.now(), producao, claquete, trello: r.trello, daDuplicada: !!duplicada });
     mudouNoServidor();
   } catch (e) {
