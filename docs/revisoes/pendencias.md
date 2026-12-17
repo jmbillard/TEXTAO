@@ -28,6 +28,9 @@ achado.
 - [x] Marcar várias Produções junta todas num cartão só, o bloco das marcadas. Dentro dele, um fio separa uma Produção
   da outra, e esse é o único lugar em que o fio entre itens continua. Ao marcar a segunda, os cartões saem da lista e
   entram no bloco com a animação da vaga. Ao desmarcar, cada uma volta a ser um cartão separado na lista.
+- [x] A falta que um seletor resolve (acervo, categoria) mostra só a resposta, na pílula que abre o seletor. O lápis
+  e a frase do motivo saíram. O palpite firme leva o check na mesma linha, ao lado da resposta. O palpite incerto leva
+  o "?" do caminho, sem check.
 - [x] Dentro de um item há uma camada só, sem fundo dentro de fundo. As faltas de uma Atração (keys, projeto, output)
   ficam juntas no cartão dela. Dentro do item ainda há fio em três lugares: entre os cards de um caso de Duplicadas,
   entre as linhas de um passo resolvido com vários registros e acima do botão "Tirar a linha repetida".
@@ -45,8 +48,8 @@ achado.
 - [x] O "?" do caminho incompleto vem logo depois do texto, dentro do campo (a opção `depois` do `CampoDeCaminho`). (F1)
 - [x] O autocompletar do caminho é o do `CampoDeCaminho`, com duas opções novas: `primeiras` (as pastas que vêm no alto
   da lista) e `sugerirNoFoco` (a lista abre quando o campo ganha o foco).
-- [x] A caixinha de marcar das Produções é a `cfg-marca` das Pessoas da Configuração. O bloco das marcadas
-  (`pr-marcadas`) é peça nova do protótipo, e falta a decisão do usuário sobre ela.
+- [x] O bloco das marcadas (`pr-marcadas`) e o círculo de marcar (`pr-circulo`) são peças novas do protótipo. O app
+  não tinha marcação por toque longo nem por Ctrl + clique.
 - [x] Apagar um card usa o ícone de lixeira do app (`lixo`) num `botao-icone`, e o desfazer usa a
   `CaixinhaDoDesfazer`. (F2)
 - [x] O ícone da aba Produções é o que o app já usa para Produções no seletor de área (`colunas`).
@@ -86,7 +89,14 @@ achado.
 - [x] Cada item mostra a claquete, a praça, a entrega e um "Abrir no Trello" discreto. Ao lado, o seletor do que falta.
   Com "sem atração", o seletor é o de atração. Com "sem redator", o de redator.
 - [x] O item resolvido sai da lista, e os vizinhos deslizam.
-- [x] Cada item tem uma caixinha de marcar (a `cfg-marca` do app). Com um item marcado, nada muda de lugar.
+- [x] Marcar não usa caixinha. No celular, o toque longo num cartão começa a seleção e marca esse cartão. Daí em
+  diante, o toque simples marca e desmarca. No computador, Ctrl + clique (Cmd no Mac) marca e desmarca, e
+  Shift + clique marca o intervalo. Ao passar o mouse, um círculo aparece no cartão, e o clique nele marca. Com algum
+  item marcado, o círculo aparece em todos e o clique simples no cartão marca.
+- [x] O cartão marcado mostra o círculo preenchido, sem check. Desmarcar o último, o Esc e o "Desmarcar todas"
+  encerram a seleção. O clique no seletor, no "Abrir no Trello" e num campo nunca marca.
+- [x] O cartão recebe o foco do teclado, o Espaço marca e desmarca, e o `aria-selected` diz o estado. No celular, o
+  círculo tem alvo de 44 px. Com um item marcado, nada muda de lugar.
 - [x] Com dois ou mais marcados, eles saem da lista e se juntam num bloco no alto, com "N Produções marcadas", uma
   linha por Produção e um seletor só para cada falta (atração e redator, ou só o do filtro ligado). Nada se junta
   sozinho, e não há sugestão de grupo.
