@@ -5,14 +5,15 @@
 
    As listas a resolver são dados: cada uma diz o nome, o ícone, a praça do item (quando a praça escolhida vale para
    ela), onde a busca procura, a ordem da fila e como o que foi apagado nesta janela sai dela. Uma lista nova é uma linha
-   em `ItensAResolver` e uma em `LISTAS_A_RESOLVER`. As Produções (#597: as dos últimos 90 dias sem atração, na ordem da
-   entrega) as Duplicadas (a fila única dos casos dos últimos 90 dias, sem classificação nem palpite de qual card sai) e a
-   Manutenção (#602, `modelo/avisosDaManutencao.ts`).
-   A lista que filtra pelo que falta diz as faltas (as pílulas embaixo das abas); a falta resolvida nesta janela sai do
-   item na hora, e o item sai da lista quando não falta mais nada. Depois delas, sempre, a aba dos Resolvidos (os passos
-   que a pessoa deu hoje, que o servidor guarda, com o que ainda se desfaz). */
+   em `ItensAResolver` e uma em `LISTAS_A_RESOLVER`. As Atrações (#600: as do cadastro sem key ou sem categoria,
+   `faltasDasAtracoes.ts`), as Produções (#597: as dos últimos 90 dias sem atração, na ordem da entrega), as Duplicadas
+   (a fila única dos casos dos últimos 90 dias, sem classificação nem palpite de qual card sai) e a Manutenção (#602,
+   `modelo/avisosDaManutencao.ts`). A lista que filtra pelo que falta diz as faltas (as pílulas embaixo das abas); a
+   falta resolvida nesta janela sai do item na hora, e o item sai da lista quando não falta mais nada. Depois delas,
+   sempre, a aba dos Resolvidos (os passos que a pessoa deu hoje, que o servidor guarda, com o que ainda se desfaz). */
 import { MANUTENCAO, type AvisoDaManutencao } from './avisosDaManutencao.ts';
 import type { CardParaRecriar } from './duplicadas.ts';
+import type { AtracaoDasPendencias } from './faltasDasAtracoes.ts';
 import type { Etapa } from './producao.ts';
 import { semAcento } from './vocabularios.ts';
 
@@ -98,6 +99,8 @@ export interface PassoResolvido {
 
 /** Os itens das listas do que falta resolver. Uma lista nova é uma linha aqui e uma em `LISTAS_A_RESOLVER`. */
 export interface ItensAResolver {
+  /** as atrações do cadastro com falta (#600) */
+  atracoes: AtracaoDasPendencias[];
   producoes: ProducaoDasPendencias[];
   duplicadas: CasoDasPendencias[];
   manutencao: AvisoDaManutencao[];
@@ -117,6 +120,8 @@ export interface EntradaDasPendencias {
   desligadas: IdDaListaAResolver[];
   /** o modo só olhar das Duplicadas (DUPLICADAS_SO_OLHAR, o mesmo da tela antiga): a lixeira fica escondida */
   soOlhar: boolean;
+  /** as categorias das atrações, na ordem do cadastro: as opções do seletor da categoria (#600) */
+  categorias?: string[];
   /** os nomes das atrações do cadastro (o seletor de atração das Produções) */
   atracoes: string[];
 }
@@ -125,7 +130,7 @@ export interface EntradaDasPendencias {
 interface Aba<T> {
   nome: string;
   /** o nome do ícone do app (`Icone`) */
-  icone: 'paginas' | 'historico' | 'colunas' | 'ajustes';
+  icone: 'atracao' | 'paginas' | 'historico' | 'colunas' | 'ajustes';
   /** onde a busca procura */
   textos: (item: T) => string[];
   /** a ordem da fila */
@@ -173,10 +178,28 @@ const quando = (iso: string | null | undefined) => (iso ? Date.parse(iso) : Infi
 /** Quando o caso começou: a entrada do segundo card. */
 const virouCaso = (c: CasoDasPendencias) => quando(c.cards[1]?.entrada);
 
-/** A ordem da entrega: a mais antiga primeiro, e as sem data no fim. */
-const pelaEntrega = (a: ProducaoDasPendencias, b: ProducaoDasPendencias) => quando(a.entrega) - quando(b.entrega) || a.claquete.localeCompare(b.claquete) || a.id.localeCompare(b.id);
+/** A ordem da entrega: a mais antiga primeiro, e as sem data no fim; no empate, a claquete e o código do card (o id da
+    Produção é aleatório: a ordem não muda de uma leitura para a outra). */
+const pelaEntrega = (a: ProducaoDasPendencias, b: ProducaoDasPendencias) => quando(a.entrega) - quando(b.entrega) || a.claquete.localeCompare(b.claquete) || a.codigo.localeCompare(b.codigo) || a.id.localeCompare(b.id);
 
 export const LISTAS_A_RESOLVER: { [K in IdDaListaAResolver]: ListaAResolver<ItemDa<K>> } = {
+  atracoes: {
+    nome: 'Atrações',
+    icone: 'atracao',
+    unidade: { um: 'atração', varios: 'atrações' },
+    desligada: 'As Atrações estão desligadas: o servidor não leu o cadastro das atrações.',
+    titulo: (a) => a.nome,
+    textos: (a) => [a.nome, ...a.keys, ...a.claquetes],
+    ordem: (a, b) => a.nome.localeCompare(b.nome, 'pt-BR') || a.id.localeCompare(b.id),
+    faltas: {
+      filtros: [
+        { id: 'keys', nome: 'sem keys' },
+        { id: 'categoria', nome: 'sem categoria' },
+      ],
+      de: (a) => a.faltas.map((f) => f.campo),
+      sem: (a, resolvida) => ({ ...a, faltas: a.faltas.filter((f) => !resolvida(f.campo)) }),
+    },
+  },
   producoes: {
     nome: 'Produções',
     icone: 'colunas',
@@ -228,7 +251,7 @@ export const RESOLVIDOS: Aba<PassoResolvido> & { vazio: string } = {
 const seDesfaz = (p: PassoResolvido) => p.itens.some((i) => !i.naoDesfaz);
 
 /** As listas a resolver, na ordem das abas (os Resolvidos vêm depois delas). */
-export const ORDEM_DAS_LISTAS: readonly IdDaListaAResolver[] = ['producoes', 'duplicadas', 'manutencao'];
+export const ORDEM_DAS_LISTAS: readonly IdDaListaAResolver[] = ['atracoes', 'producoes', 'duplicadas', 'manutencao'];
 
 /** O endereço da aba (`#/pendencias/<aba>`) é uma lista ou os Resolvidos. */
 export const ehAbaDasPendencias = (aba: string): aba is IdDaLista => aba === 'resolvidos' || (ORDEM_DAS_LISTAS as readonly string[]).includes(aba);

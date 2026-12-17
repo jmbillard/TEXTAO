@@ -448,12 +448,14 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null, local 
       return { id, nome: a.nome, acervo: qual };
     },
 
-    async novaKey(tipo, alvoId, key) {
+    /** Dá a key. `conflito` (só na atração, o "Usar mesmo assim" das Pendências, #600) aceita a key que já é de outra
+        atração: o conflito aparece na Configuração › Atrações, com o "fica com". */
+    async novaKey(tipo, alvoId, key, { conflito = false } = {}) {
       const tabela = { atracao: t.keysAtracoes, redator: t.keysRedatores, editor: t.keysEditores }[tipo];
       exigir(tabela, 'Falta a tabela de keys no servidor.');
       key = normalizarKey(key);
       exigir(key, 'Escreva a key.');
-      await keyLivre(tabela, key);
+      if (!(conflito && tipo === 'atracao')) await keyLivre(tabela, key);
       const link = { atracao: campoKeyLink, redator: 'redator', editor: 'editor' }[tipo];
       const rec = await criar(tabela, { key, [link]: [{ id: alvoId }] });
       // a key nova de uma atração vale já para o reconhecimento (o nome vem da leitura que conferiu a key livre)

@@ -86,11 +86,12 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
   assert.equal(await linhas.count(), 3, `${nome}: os três casos`);
   assert.deepEqual(await linhas.locator('.pd-linha-nome b').allTextContents(), [SP, RJ, TRES], 'a fila, do caso mais antigo ao mais novo');
   const aba = p.locator('.pd-abas [role="tab"]');
-  assert.equal(await aba.count(), 4, 'as Produções, as Duplicadas, a Manutenção e os Resolvidos');
-  // a aba Produções vazia fica só com o ícone; a tela abre nas Duplicadas
-  assert.equal(await aba.first().getAttribute('aria-label'), 'Produções');
-  assert.equal(await aba.nth(1).getAttribute('aria-selected'), 'true');
-  assert.equal(await texto(aba.nth(1)), 'Duplicadas 3', 'a aba ativa com o nome e o número');
+  assert.equal(await aba.count(), 5, 'as Atrações, as Produções, as Duplicadas, a Manutenção e os Resolvidos');
+  // as abas Atrações e Produções vazias ficam só com o ícone; a tela abre nas Duplicadas
+  assert.equal(await aba.first().getAttribute('aria-label'), 'Atrações');
+  assert.equal(await aba.nth(1).getAttribute('aria-label'), 'Produções');
+  assert.equal(await aba.nth(2).getAttribute('aria-selected'), 'true');
+  assert.equal(await texto(aba.nth(2)), 'Duplicadas 3', 'a aba ativa com o nome e o número');
   assert.equal(await p.locator('.comparacao-cards').count(), 0, 'o caso abre só no clique');
   assert.equal(await p.locator('.lupa-da-barra').count(), 1, 'a lupa do topo');
   await coerente(p, `${nome}, o topo`);
@@ -102,7 +103,7 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
   await praca.locator('[data-valor="RJ"]').click();
   await contar(1);
   assert.match(await texto(linhas.first()), /Praia Fictícia/);
-  assert.equal(await texto(aba.nth(1)), 'Duplicadas 1');
+  assert.equal(await texto(aba.nth(2)), 'Duplicadas 1');
   await p.locator('.pd-praca').first().click();
   await praca.locator(`[data-valor="todas"]`).click();
   await contar(3);
@@ -231,7 +232,7 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
   await p.waitForTimeout(350);
   await coerente(p, `${nome}, os Resolvidos vazios`);
   await capturar(p, `${nome}-8-resolvidos-vazio`);
-  await aba.nth(1).click();
+  await aba.nth(2).click();
   await contar(3);
   assert.match(await texto(caso(SP)), new RegExp(SP), 'o caso voltou às Duplicadas');
   await p.waitForTimeout(350);
@@ -278,7 +279,7 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
   const cardDoRecriar = { codigo: '0002', claquete: SP, praca: 'SP', fica: card(1), religadas: 2, roteiros: 1, pdfs: 1 };
   const passoDe = (id, item) => ({ id, lista: 'duplicadas', texto: item.rotulo, em: new Date().toISOString(), itens: [{ id, verbo: 'Recriar o card', naoDesfaz: null, confirma: null, ...item }] });
   const resolvidos = [passoDe('901', { rotulo, confirma: cardDoRecriar }), passoDe('902', { rotulo: `${RJ}: apagado o card 0003. Fica o card 0004`, naoDesfaz: 'A aba está no modo só olhar: recriar fica desligado enquanto o PROMeiro é comparado com o relatório do n8n.' })];
-  await p.route('**/api/pendencias', (r) => r.fulfill({ json: { itens: { producoes: [], duplicadas: [], manutencao: [], resolvidos }, desligadas: [], soOlhar: false, atracoes: [] } }));
+  await p.route('**/api/pendencias', (r) => r.fulfill({ json: { itens: { atracoes: [], producoes: [], duplicadas: [], manutencao: [], resolvidos }, desligadas: [], soOlhar: false, atracoes: [] } }));
   await p.reload();
   const semBotao = p.locator('.pd-linha', { hasText: 'apagado o card 0003' });
   await semBotao.waitFor();
@@ -299,7 +300,7 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
   await coerente(p, `${nome}, a recusa no lugar do botão`);
   await capturar(p, `${nome}-12-resolvidos-sem-o-botao`);
   await p.unroute('**/api/pendencias');
-  await aba.nth(1).click();
+  await aba.nth(2).click();
   await p.reload();
   await contar(3);
 
@@ -330,7 +331,7 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
   assert.equal((await modo(false)).status, 200);
 
   // as Duplicadas desligadas no servidor: o fim da lista diz isso
-  await p.route('**/api/pendencias', (r) => r.fulfill({ json: { itens: { producoes: [], duplicadas: [], manutencao: [], resolvidos: [] }, desligadas: ['duplicadas'], soOlhar: true, atracoes: [] } }));
+  await p.route('**/api/pendencias', (r) => r.fulfill({ json: { itens: { atracoes: [], producoes: [], duplicadas: [], manutencao: [], resolvidos: [] }, desligadas: ['duplicadas'], soOlhar: true, atracoes: [] } }));
   await p.reload();
   await p.locator('[data-fim]').waitFor();
   assert.match(await texto(p.locator('[data-fim]')), /^As Duplicadas estão desligadas: /);
@@ -369,7 +370,7 @@ async function naManutencao(navegador, servidor, aparelho, tema) {
   const aviso = (id) => p.locator(`.am-aviso[data-linha="${id}"]`);
   const contar = (n) => p.waitForFunction((n) => document.querySelectorAll('.pd-lista .vaga-y:not(.saindo) .am-aviso').length === n, n, { timeout: 10000 });
   await avisos.first().waitFor({ timeout: 30000 });
-  const aba = p.locator('.pd-abas [role="tab"]').nth(2);
+  const aba = p.locator('.pd-abas [role="tab"]').nth(3);
   assert.equal(await texto(aba), 'Manutenção 2', 'a aba com o nome e o número');
   // o que espera há mais tempo primeiro: a saída do Trello (10 h de ontem) antes do apagar (11 h)
   assert.deepEqual(await avisos.evaluateAll((l) => l.map((x) => x.getAttribute('data-linha'))), [`fora:${movida}`, `apagar:${parada}`]);
@@ -390,7 +391,7 @@ async function naManutencao(navegador, servidor, aparelho, tema) {
   const casoAberto = aparelho === 'celular' ? p.locator('.pd-linha[data-ativa] .comparacao-cards, .pd-linha .pd-linha-nome[aria-expanded="true"]') : p.locator('.pd-painel .pd-caso-titulo');
   await casoAberto.first().waitFor({ timeout: 10000 });
   if (aparelho !== 'celular') assert.equal(await texto(casoAberto), SP, 'o caso ligado aberto');
-  await p.locator('.pd-abas [role="tab"]').nth(2).click();
+  await p.locator('.pd-abas [role="tab"]').nth(3).click();
   await contar(2);
 
   // "Manter sem card": o aviso sai, a caixinha oferece o Desfazer, e o Desfazer o traz de volta
@@ -472,7 +473,9 @@ async function principal() {
   const { comTabelas } = await import(join(RAIZ, 'servidor', 'tabelas-do-teable.mjs'));
   // as atrações com a key das claquetes: as Produções acham a atração e a aba Produções (#597) fica vazia
   const atracoes = [[SP, 'VIRADA NA AVENIDA'], [RJ, 'PRAIA FICTICIA'], [TRES, 'COZINHA FICTICIA']].map(([claquete, key], i) => ({ id: `recAtrPd${i}`, fields: { atracao: claquete.replace(/ \d.*$/, ''), categoria: 'SHOWS', pattern: [key] } }));
-  const teable = teableFalso({ ARTE_producao: 'arte_e2e', designers: 'designers_e2e', atracoes: 'atracoes_e2e' }, { registros: { ARTE_producao: ARTE, designers: [], atracoes } });
+  // as keys também no cadastro do PROMeiro (a carga inicial): sem elas, as atrações iriam para a aba Atrações (#600)
+  const keysAtracoes = atracoes.map((a) => ({ id: `${a.id}Key`, fields: { key: a.fields.pattern[0], atracoes: [{ id: a.id }] } }));
+  const teable = teableFalso({ ARTE_producao: 'arte_e2e', designers: 'designers_e2e', atracoes: 'atracoes_e2e', KEY_atracoes: 'keys_atracoes_e2e' }, { registros: { ARTE_producao: ARTE, designers: [], atracoes, KEY_atracoes: keysAtracoes } });
   const PG = { TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso' };
   // o Trello falso: os cards no quadro; o que chegar fica anotado
   const estado = { pedidos: [] };

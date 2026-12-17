@@ -548,8 +548,8 @@ describe('as Produções sem atração (#597)', () => {
     expect(praia).toMatchObject({ praca: 'RJ', url: `https://trello.com/c/${card(3)}`, faltas: ['atracao'], entrega: null });
     expect(ps.find((p) => p.claquete === SEM_CARD)).toMatchObject({ codigo: '', url: null });
     expect(l.atracoes).toEqual(expect.arrayContaining([FESTIVAL, 'Virada na Avenida']));
-    // a aba das Produções vem antes das Duplicadas e abre a tela
-    expect(pendencias(l).listas.map((x) => [x.id, x.total])).toEqual([['producoes', 3], ['duplicadas', 2], ['manutencao', 0]]);
+    // a aba das Produções vem antes das Duplicadas (as Atrações, #600, vêm antes: as do teste não têm categoria)
+    expect(pendencias(l).listas.map((x) => [x.id, x.total])).toEqual([['atracoes', 2], ['producoes', 3], ['duplicadas', 2], ['manutencao', 0]]);
   });
 
   it('ligar grava pela rota do card: a Produção sai, o passo vai para os Resolvidos, e o desfazer a devolve', async () => {
@@ -627,6 +627,16 @@ describe('as Produções sem atração (#597)', () => {
     expect((await post('/api/pendencias/desfazer', { passo })).status).toBe(200);
     expect(atracaoGuardada(db, praia.id)).toBeNull();
     expect(linksDaLinha(producao, 'recTres')).toEqual(['recAtrVirada']);
+  });
+
+  it('a Produção desfeita volta a ler a atração: a key gravada depois nas Atrações (#600) a tira da lista', async () => {
+    const { ler, post } = await preparado();
+    const [praia] = (await ler()).itens.producoes.filter((p) => p.claquete === PRAIA);
+    const { passo } = (await (await post('/api/pendencias/ligar', { producoes: [praia.id], campo: 'atracao', valor: FESTIVAL })).json()) as { passo: string };
+    expect((await post('/api/pendencias/desfazer', { passo })).status).toBe(200);
+    const festival = (await ler()).itens.atracoes.find((a) => a.nome === FESTIVAL)!;
+    expect((await post('/api/pendencias/atracao', { atracao: festival.id, campo: 'keys', valor: ['PRAIA FICTICIA'] })).status).toBe(200);
+    expect((await ler()).itens.producoes.map((p) => p.claquete)).not.toContain(PRAIA);
   });
 
   it('o link que já estava no Teable antes de ligar fica lá depois do Desfazer', async () => {

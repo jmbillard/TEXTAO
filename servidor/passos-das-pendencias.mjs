@@ -8,11 +8,12 @@
  * passo) e o `contexto` (o que a frase precisa e o registro pode não ter mais). O que se mostra e o que se faz vem do
  * tipo, na hora da leitura (`tipos`, que quem cria passa):
  *   - rotulo(item): a frase do item;
- *   - verbo(alvo): o que o desfazer faz agora (muda com o estado do registro);
+ *   - verbo(alvo, item): o que o desfazer faz agora (muda com o estado do registro);
  *   - voltou(alvo, marca): o registro voltou por fora (outro desfazer): o item conta como desfeito;
  *   - conferir(alvo, marca): por que não se desfaz mais (o registro mudou, o desfazer sempre falharia), ou null;
  *   - confirma(alvo)?: o que a tela mostra antes de desfazer, quando o desfazer pede confirmação, ou null;
- *   - desfazer(alvo, por, item): Promise<{ erro } | { producao?, recriado? }> (o `item` traz a marca e o contexto).
+ *   - desfazer(alvo, por, item): Promise<{ erro } | { producao?, recriado? }>.
+ * O `item` (com a `marca` e o `contexto`) vai junto para o tipo que precisa do que o passo guardou.
  * O item cuja frase foi gravada pronta (a tabela de antes, com o `contexto.rotulo`) mostra a frase como veio.
  */
 import { hojeEmBrasilia } from '../src/modelo/vocabularios.ts';
@@ -128,7 +129,7 @@ export function criarPassosDasPendencias({ db, tipos, relogio = () => new Date()
       .flatMap((p) => {
         const itens = vivos(p).map((x) => {
           const t = tipoDe(x);
-          return { id: x.id, rotulo: rotulo(x), verbo: t?.verbo(x.alvo) ?? '', naoDesfaz: naoDesfaz(x), confirma: t?.confirma?.(x.alvo) ?? null };
+          return { id: x.id, rotulo: rotulo(x), verbo: t?.verbo(x.alvo, x) ?? '', naoDesfaz: naoDesfaz(x), confirma: t?.confirma?.(x.alvo) ?? null };
         });
         if (!itens.length) return [];
         const texto = itens.length === 1 ? itens[0].rotulo : `${itens[0].rotulo} e mais ${itens.length - 1}`;

@@ -5,6 +5,7 @@ import { horaEmSaoPaulo } from '../modelo/pauta';
 import { pracaComDe, pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
 import { abaInicial, faltaResolvida, LISTAS_A_RESOLVER, pendencias, RESOLVIDOS, temProducao, vizinhosDe, type CampoDaProducao, type CardComProducao, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type IdDaLista, type ItemDa, type ItemDoPasso, type PassoResolvido, type ProducaoDasPendencias } from '../modelo/pendencias';
 import { apagarOCard, useApagadas, useRelerQuandoMudar, voltaram } from './apagarDoCard';
+import { AtracaoComFalta, useGravarNasAtracoes } from './AtracaoComFalta';
 import { Dobra } from './ArtesQueRecolhem';
 import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
@@ -29,12 +30,15 @@ import './pendencias.css';
    As regras (a praça, a busca, a ordem, as contagens) moram no modelo puro (`modelo/pendencias.ts`); aqui, cada lista
    tem só a linha do item (`LinhasDasListas`).
 
+   Nas Atrações (#600), cada atração com falta num cartão (`AtracaoComFalta`): as keys e a categoria se gravam ali, e o
+   foco passa à falta seguinte do cartão ou ao cartão seguinte.
    Nas Produções (#597), cada Produção com falta com os seletores do card aberto (`ProducaoComFalta`); as pílulas
    filtram pelo que falta. Escolher grava, a falta sai na hora (o item sai quando não falta mais nada) e o foco passa ao
    seletor seguinte.
 
-   Todo passo das listas (escolher nas Produções, as saídas da Manutenção) vai pelo `usePassoDasPendencias`: o servidor
-   guarda o passo nos Resolvidos, o item sai, a recusa fica nele e a caixinha oferece o Desfazer.
+   Todo passo das listas (gravar nas Atrações, escolher nas Produções, as saídas da Manutenção) vai pelo
+   `usePassoDasPendencias`: o servidor guarda o passo nos Resolvidos, o item sai, a recusa fica nele e a caixinha
+   oferece o Desfazer.
 
    Nas Duplicadas, o caso só abre ao clicar: no computador, ao lado da lista, só com o título; no celular, dentro do
    próprio cartão. A lixeira de cada card apaga pela rota que já existe (escondida no modo só olhar), e cada apagar tem
@@ -54,7 +58,7 @@ const seletorDa = (id: string) => `[data-linha="${id}"] .pd-seletor button`;
 
 const TODAS_AS_PRACAS = 'todas';
 const LARGO = '(min-width: 1100px)';
-const NADA: EntradaDasPendencias = { itens: { producoes: [], duplicadas: [], manutencao: [], resolvidos: [] }, desligadas: [], soOlhar: true, atracoes: [] };
+const NADA: EntradaDasPendencias = { itens: { atracoes: [], producoes: [], duplicadas: [], manutencao: [], resolvidos: [] }, desligadas: [], soOlhar: true, atracoes: [] };
 /** O foco espera a vaga que fecha e a que abre, com folga para a máquina ocupada. */
 const ESPERA_DO_FOCO = 4 * DURACAO_VAGA;
 
@@ -191,6 +195,15 @@ export function Pendencias({ topo, aba: pedida, caso, mudarAba }: { topo: ReactN
 
   const passo = usePassoDasPendencias(ler);
   const cadastro = useCadastroDeAtracao(setFalha);
+
+  /** Depois de gravar numa atração, o foco passa à falta seguinte do cartão ou ao cartão seguinte (ou ao fim da lista). */
+  const depoisDaAtracao = (atracao: { id: string }) => {
+    const { depois, antes } = vizinhosDe(p.itens.atracoes.map((x) => x.id), atracao.id);
+    const falta = (id: string) => `[data-linha="${id}"] [data-foco]`;
+    const el = raiz.current;
+    if (el) focarQuandoAparecer(el, [falta(atracao.id), ...depois.map(falta), ...antes.map(falta), '[data-fim] button', '[data-fim]']);
+  };
+  const naAtracao = useGravarNasAtracoes(passo, depoisDaAtracao);
 
   const p = pendencias(entrada ?? NADA, { praca, busca, apagadas, resolvidas: passo.saindo, filtro });
   const abas = [...p.listas, p.resolvidos];
@@ -334,6 +347,18 @@ export function Pendencias({ topo, aba: pedida, caso, mudarAba }: { topo: ReactN
 
   const comparacao = (c: CasoDasPendencias) => <ComparacaoDosCards key={c.id} titulo={c.titulo} cards={c.cards} recusa={recusas[c.id]} apagar={soOlhar ? undefined : (card, ficam) => void apagar(c, card, ficam)} />;
   const linhas: LinhasDasListas = {
+    atracoes: (a) => (
+      <AtracaoComFalta
+        atracao={a}
+        categorias={entrada?.categorias ?? []}
+        gravados={naAtracao.gravados[a.id]}
+        inicial={naAtracao.iniciais[a.id]}
+        corrigindo={passo.ocupados.has(a.id)}
+        recusa={passo.recusas[a.id]}
+        gravar={(campo, valor, mesmoAssim) => naAtracao.gravar(a, campo, valor, mesmoAssim)}
+        corrigir={(g) => void naAtracao.corrigir(a, g)}
+      />
+    ),
     producoes: (x) => <ProducaoComFalta producao={x} repetida={p.repetidas.has(x.claquete)} opcoes={{ atracao: entrada?.atracoes ?? [] }} escolher={(campo, valor) => void preencher(x, campo, valor)} cadastrar={{ atracao: cadastrarNaFalta(x) }} recusa={passo.recusas[x.id]} />,
     duplicadas: (c) => {
       const aberto = ativo === c.id;

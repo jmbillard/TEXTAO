@@ -20,7 +20,7 @@ describe('keys sem cadastro', () => {
       programas,
     );
     expect(r.map((x: { key: string }) => x.key)).toEqual(['STARDE', 'ROQUE', 'TARJAS VERT DOMINGO', 'UPFRONT']);
-    expect(r[0]).toEqual({ key: 'STARDE', roteiros: 3, exemplos: ['STARDE 25/11', 'STARDE 21/11 RIO'], sugestao: 'Sessão da Tarde' });
+    expect(r[0]).toEqual({ key: 'STARDE', roteiros: 3, exemplos: ['STARDE 25/11', 'STARDE 21/11 RIO'], claquetes: ['STARDE 25/11', 'STARDE 21/11 RIO', 'STARDE 2/11'], sugestao: 'Sessão da Tarde' });
     expect(r.find((x: { key: string }) => x.key === 'ROQUE').sugestao).toBe('Roque Santeiro');
     expect(r.find((x: { key: string }) => x.key === 'TARJAS VERT DOMINGO').sugestao).toBe('Vertical');
     expect(r.find((x: { key: string }) => x.key === 'UPFRONT').sugestao).toBe('');
@@ -78,7 +78,7 @@ describe('a rota do Sem cadastro', () => {
     const url = `http://localhost:${(s.address() as { port: number }).port}/api/cadastros/sem-cadastro`;
     const pedir = (q = '') => fetch(url + q, { headers: { 'cf-access-authenticated-user-email': 'ana@empresa.com' } }).then((r) => r.json());
     try {
-      const keys = [{ key: 'UPFRONT', roteiros: 2, exemplos: ['UPFRONT 3/12', 'UPFRONT 2/12'], sugestao: '' }];
+      const keys = [{ key: 'UPFRONT', roteiros: 2, exemplos: ['UPFRONT 3/12', 'UPFRONT 2/12'], claquetes: ['UPFRONT 3/12', 'UPFRONT 2/12'], sugestao: '' }];
       expect(await pedir()).toEqual(keys);
       expect(await pedir('?com=reconhecidas')).toEqual({ keys, reconhecidas: { total: 0, amostra: [] } });
     } finally {

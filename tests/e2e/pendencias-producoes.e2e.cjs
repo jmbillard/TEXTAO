@@ -2,8 +2,8 @@
 //
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com o Teable e o Trello falsos:
 // quatro Produções sem atração fictícias (uma entregue, com a data; duas com a mesma claquete; uma de uma atração sem
-// key) e uma que acha a atração pela key da claquete (fica fora). O Administrador abre `#/pendencias`: a tela abre na aba
-// Produções, na ordem da entrega, com o código do card nas claquetes repetidas e a pílula "sem atração". O seletor é o do
+// key) e uma que acha a atração pela key da claquete (fica fora). O Administrador abre `#/pendencias/producoes` (as atrações
+// sem key do cadastro vão para a aba Atrações, #600, que vem antes): a aba Produções, na ordem da entrega, com o código do card nas claquetes repetidas e a pílula "sem atração". O seletor é o do
 // card aberto (no celular, a folha no pé com a claquete no título) e oferece o "Cadastrar «nome»". Escolher grava: o
 // item sai (a vaga fecha), o foco passa ao seletor do item seguinte, a caixinha oferece o Desfazer, a atração sem key
 // continua sem key e o passo aparece nos Resolvidos, de onde também se desfaz. A recusa do servidor volta ao cartão. No
@@ -66,13 +66,13 @@ const texto = async (l) => ((await l.textContent()) ?? '').replace(/\s+/g, ' ').
 async function naTela(navegador, servidor, aparelho, tema) {
   const nome = `${aparelho}-${tema === 'dark' ? 'escuro' : 'claro'}`;
   const celular = aparelho === 'celular';
-  const { ctx, p, erros } = await abrirTela(navegador, servidor, '#/pendencias', { pessoa: CHEFE, vocab: VOCAB, aparelho, contexto: { colorScheme: tema } });
+  const { ctx, p, erros } = await abrirTela(navegador, servidor, '#/pendencias/producoes', { pessoa: CHEFE, vocab: VOCAB, aparelho, contexto: { colorScheme: tema } });
   const cartoes = p.locator('.pd-producao');
   await cartoes.first().waitFor({ timeout: 30000 });
   const contar = (n) => p.waitForFunction((n) => document.querySelectorAll('.vaga-y:not(.saindo) > .vaga-dentro > .pd-producao').length === n, n, { timeout: 10000 });
   const cartao = (claquete, codigo) => (codigo ? cartoes.filter({ hasText: codigo }) : cartoes.filter({ hasText: claquete }));
 
-  // a tela abre na aba Produções, com o número; a ordem da entrega (a entregue com a data, depois as sem data)
+  // a aba Produções, escolhida, com o número; a ordem da entrega (a entregue com a data, depois as sem data)
   const aba = p.locator('.pd-abas [role="tab"]');
   const abaProducoes = aba.and(p.locator('[aria-selected="true"]'));
   assert.equal(await texto(abaProducoes), 'Produções 4', `${nome}: a aba das Produções, escolhida, com o número`);

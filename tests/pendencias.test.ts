@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AvisoDaManutencao } from '../src/modelo/avisosDaManutencao';
 import { abaInicial, claquetesRepetidas, faltaResolvida, listasComPendencias, pendencias, quantasPendencias, veAsPendencias, trechoQueDifere, vizinhosDe, type CampoDaProducao, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type PassoResolvido, type ProducaoDasPendencias } from '../src/modelo/pendencias';
+import type { AtracaoDasPendencias } from '../src/modelo/faltasDasAtracoes';
 
 /* O modelo puro das Pendências (#594, #596, #597): as Produções, as Duplicadas, os Resolvidos e as contagens. Claquetes e
    cards fictícios. */
@@ -29,7 +30,7 @@ const CASOS = [
 const passo = (id: string, em: string, itens: PassoResolvido['itens'], texto = `Passo ${id}`): PassoResolvido => ({ id, lista: 'duplicadas', texto, em, itens });
 let itens = 0;
 const item = (rotulo: string, naoDesfaz: string | null = null) => ({ id: String(++itens), rotulo, verbo: 'Devolver a Produção', naoDesfaz, confirma: null });
-const entrada = (duplicadas = CASOS, o: Partial<EntradaDasPendencias> = {}, resolvidos: PassoResolvido[] = [], producoes: ProducaoDasPendencias[] = [], manutencao: AvisoDaManutencao[] = []): EntradaDasPendencias => ({ itens: { producoes, duplicadas, manutencao, resolvidos }, desligadas: [], soOlhar: false, atracoes: [], ...o });
+const entrada = (duplicadas = CASOS, o: Partial<EntradaDasPendencias> = {}, resolvidos: PassoResolvido[] = [], producoes: ProducaoDasPendencias[] = [], manutencao: AvisoDaManutencao[] = []): EntradaDasPendencias => ({ itens: { atracoes: [], producoes, duplicadas, manutencao, resolvidos }, desligadas: [], soOlhar: false, atracoes: [], ...o });
 const MANUTENCAO = { id: 'manutencao', nome: 'Manutenção', icone: 'ajustes', total: 0, comPraca: true, desligada: false };
 const daLista = (p: ReturnType<typeof pendencias>, id: string) => p.listas.find((l) => l.id === id)!;
 const dup = (p: ReturnType<typeof pendencias>) => daLista(p, 'duplicadas');
@@ -87,7 +88,7 @@ describe('os Resolvidos', () => {
 
   it('é a aba de depois das listas, do passo mais novo ao mais velho, e conta só os passos que ainda se desfazem', () => {
     const p = pendencias(entrada(CASOS, {}, HOJE));
-    expect(p.listas.map((l) => l.id)).toEqual(['producoes', 'duplicadas', 'manutencao']);
+    expect(p.listas.map((l) => l.id)).toEqual(['atracoes', 'producoes', 'duplicadas', 'manutencao']);
     expect(p.resolvidos).toEqual({ id: 'resolvidos', nome: 'Resolvidos', icone: 'historico', total: 2, comPraca: false, desligada: false });
     expect(p.itens.resolvidos.map((x) => x.id)).toEqual(['2', '3', '1']);
   });
@@ -153,13 +154,13 @@ describe('a aba em que a tela abre', () => {
     expect(abaInicial(listas, 'duplicadas')).toBe('duplicadas');
     expect(abaInicial(listas, 'resolvidos')).toBe('resolvidos');
     expect(abaInicial(listas, 'outra')).toBe('duplicadas');
-    expect(abaInicial(pendencias(entrada([])).listas)).toBe('producoes');
+    expect(abaInicial(pendencias(entrada([])).listas)).toBe('atracoes');
   });
 
   it('os Resolvidos não abrem a tela sozinhos, mesmo com o que desfazer', () => {
     const p = pendencias(entrada([], {}, [passo('1', '2026-12-17T12:05:00.000Z', [item('Um')])]));
     expect(p.resolvidos.total).toBe(1);
-    expect(abaInicial(p.listas)).toBe('producoes');
+    expect(abaInicial(p.listas)).toBe('atracoes');
   });
 });
 
@@ -188,8 +189,14 @@ describe('as Produções sem atração (#597)', () => {
   it('na ordem da entrega, da mais antiga para a mais nova, e as sem data no fim; a aba conta e vem antes das Duplicadas', () => {
     const p = pendencias(comProducoes());
     expect(p.itens.producoes.map((x) => x.id)).toEqual(['p3', 'p4', 'p1', 'p2']);
-    expect(p.listas[0]).toEqual({ id: 'producoes', nome: 'Produções', icone: 'colunas', total: 4, comPraca: true, desligada: false });
+    expect(daLista(p, 'producoes')).toEqual({ id: 'producoes', nome: 'Produções', icone: 'colunas', total: 4, comPraca: true, desligada: false });
     expect(abaInicial(p.listas)).toBe('producoes');
+  });
+
+  it('no empate da entrega e da claquete, o código do card decide (o id da Produção é aleatório)', () => {
+    const z = producao('z9', 'Bola na Rede 20/12 SP', 'SP', null, { codigo: 'aa01' });
+    const a = producao('a1', 'Bola na Rede 20/12 SP', 'SP', null, { codigo: 'bb02' });
+    expect(pendencias(entrada([], {}, [], [a, z])).itens.producoes.map((x) => x.id)).toEqual(['z9', 'a1']);
   });
 
   it('a praça escolhida, a busca na claquete e no código do card', () => {
@@ -238,5 +245,29 @@ describe('os vizinhos do item que sai', () => {
     expect(vizinhosDe(['a', 'b', 'c', 'd'], 'b')).toEqual({ depois: ['c', 'd'], antes: ['a'] });
     expect(vizinhosDe(['a', 'b', 'c'], 'c')).toEqual({ depois: [], antes: ['b', 'a'] });
     expect(vizinhosDe(['a'], 'x')).toEqual({ depois: ['a'], antes: [] });
+  });
+});
+
+describe('a aba Atrações (#600)', () => {
+  const atracao = (id: string, nome: string, campos: ('keys' | 'categoria')[]): AtracaoDasPendencias => ({ id, nome, categoria: campos.includes('categoria') ? '' : 'SHOWS', keys: campos.includes('keys') ? [] : ['KEY'], faltas: campos.map((campo) => ({ campo })), claquetes: [], ligaveis: [] });
+  const ATRACOES = [atracao('a1', 'Torneio Inventado', ['categoria']), atracao('a2', 'Arena Fictícia', ['keys', 'categoria']), atracao('a3', 'Show da Laje', ['keys'])];
+  const comAtracoes = (): EntradaDasPendencias => ({ ...entrada([]), itens: { ...entrada([]).itens, atracoes: ATRACOES } });
+
+  it('vem primeiro, na ordem do nome, e abre a tela', () => {
+    const p = pendencias(comAtracoes());
+    expect(p.itens.atracoes.map((a) => a.nome)).toEqual(['Arena Fictícia', 'Show da Laje', 'Torneio Inventado']);
+    expect(p.listas[0]).toMatchObject({ id: 'atracoes', total: 3, comPraca: false });
+    expect(abaInicial(p.listas)).toBe('atracoes');
+  });
+
+  it('as pílulas filtram pelo que falta sem mudar o número da aba', () => {
+    const p = pendencias(comAtracoes(), { filtro: 'keys' });
+    expect(p.pilulas.atracoes.map((f) => f.nome)).toEqual(['sem keys', 'sem categoria']);
+    expect(p.itens.atracoes.map((a) => a.id)).toEqual(['a2', 'a3']);
+    expect(daLista(p, 'atracoes').total).toBe(3);
+  });
+
+  it('a busca acha pelo nome', () => {
+    expect(pendencias(comAtracoes(), { busca: 'laje' }).itens.atracoes.map((a) => a.id)).toEqual(['a3']);
   });
 });
