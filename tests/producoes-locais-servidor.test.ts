@@ -183,44 +183,19 @@ describe('a pergunta de V2 e o "já entrou hoje" pelas Produções do PROMeiro (
   });
 });
 
-describe('a aba Duplicadas pelas Produções do PROMeiro (#355)', () => {
-  const semData = (r: Record<string, unknown>) => ({ ...r, lidoEm: null });
-
-  it('a lista e o caso aberto: o Teable (antigo) e o PROMeiro com o Teable fora (novo) dão os mesmos casos', async () => {
+describe('as Duplicadas pelas Produções do PROMeiro (#355)', () => {
+  it('os casos das Pendências: o Teable (antigo) e o PROMeiro com o Teable fora (novo) dão os mesmos', async () => {
     const { antigo, novo, local } = await preparar();
     const velha = criarDuplicadas({ trello: antigo, acervo: null });
     const nova = criarDuplicadas({ trello: novo, acervo: null, local });
-    for (const dias of [7, 30]) {
-      const [a, b] = [await velha.listar({ dias }), await nova.listar({ dias })];
-      expect(semData(b), `${dias} dias`).toEqual(semData(a));
-      for (const caso of a.casos) {
-        const [da, db] = [await velha.detalhe(caso.id, { dias }), await nova.detalhe(caso.id, { dias })];
-        // a Produção do card (o Apagar da lixeira) só o PROMeiro tem
-        const sem = (d: { cards: Record<string, unknown>[] }) => ({ ...d, lidoEm: null, cards: d.cards.map((c) => ({ ...c, modificadoEm: null, producao: null })) });
-        expect(sem(db), caso.id).toEqual(sem(da));
-      }
-    }
-    const lista = await nova.listar({ dias: 30 });
-    expect(lista.casos.map((c: { claquete: string; cards: number }) => [c.claquete, c.cards]).sort()).toEqual([
+    // o caso, a praça e os cards (a linha do PROMeiro traz a Produção e a praça dela, que o Teable não tem)
+    type Caso = { id: string; praca: string; linhas: { card: string; claquete: string }[] };
+    const resumo = (casos: Caso[]) => casos.map((c) => ({ id: c.id, praca: c.praca, cards: c.linhas.map((l) => [l.card, l.claquete]) }));
+    for (const dias of [7, 30]) expect(resumo(await nova.casosPendentes({ dias })), `${dias} dias`).toEqual(resumo(await velha.casosPendentes({ dias })));
+    const casos = await nova.casosPendentes({ dias: 30 });
+    expect(casos.map((c: Caso) => [c.linhas[0].claquete, c.linhas.length]).sort()).toEqual([
       ['Rio Novela 22/11', 2],
       ['Show 23/11 SP', 3],
     ]);
-  });
-
-  it('a releitura antes de apagar vem do PROMeiro: com o Teable fora, o apagar chega ao Trello (e a cópia fica sem a linha inteira)', async () => {
-    const { novo, local } = await preparar();
-    const apagados: string[] = [];
-    const trello = { ...novo, ligado: true, apagarCard: async (c: string) => void apagados.push(c), comentar: async () => 'comentario1', apagarComentario: async () => {} };
-    const anotados: Record<string, unknown>[] = [];
-    const registro = { apagados: () => new Set(), ignorados: () => new Map(), continuaIgnorado: () => false, anotar: (x: Record<string, unknown>) => (anotados.push(x), { id: 1 }), concluir: () => {} };
-    const nova = criarDuplicadas({ trello, acervo: null, local, registro, soOlhar: false, promeiro: { doCard: () => ({ roteiros: [], anexos: [], producoes: [] }), reapontar: () => {}, devolver: () => {} } });
-    const { casos } = await nova.listar({ dias: 30 });
-    const caso = casos.find((c: { claquete: string }) => c.claquete === 'Rio Novela 22/11');
-    const aberto = await nova.detalhe(caso.id, { dias: 30 });
-    const vistos = Object.fromEntries(aberto.cards.map((c: { id: string }) => [c.id, c]));
-    const r = await nova.apagar(caso.id, { dias: 30, sai: 'cardRio1', fica: 'cardRio2', codigo: 'rio1', vistos, por: { email: 'a@b.c', nome: 'A' } });
-    expect(r, JSON.stringify(r)).toMatchObject({ ok: true });
-    expect(apagados).toEqual(['cardRio1']);
-    expect(anotados[0]).toMatchObject({ copia: { registro: 'recRio1', producaoDaArte: null } });
   });
 });

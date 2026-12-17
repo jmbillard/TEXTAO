@@ -12,9 +12,8 @@ import { CABECALHO_DO_VER_COMO } from '../src/modelo/verComo';
 import { pendencias, type EntradaDasPendencias } from '../src/modelo/pendencias';
 
 /* A rota de leitura das Pendências (#594), com o servidor de verdade, o banco na memória e o Teable e o Trello de
-   mentira (claquetes e cards inventados): só o Administrador lê; os casos ignorados antes continuam fora; a lixeira das
-   Duplicadas tira o card e fecha o caso, e o desfazer devolve; o estado da aba (o modo só olhar, a aba desligada) vem
-   junto. Os Resolvidos (#596): o apagar vira um passo de hoje, que se desfaz até o fim do dia, antes e depois dos 60 s,
+   mentira (claquetes e cards inventados): só o Administrador lê; os casos que a tela antiga ignorou continuam fora
+   (#604); o estado da aba (o modo só olhar, a aba desligada) vem junto. Os Resolvidos (#596): o apagar vira um passo de hoje, que se desfaz até o fim do dia, antes e depois dos 60 s,
    se a Produção não mudou. */
 
 const DIA = 86_400_000;
@@ -56,6 +55,10 @@ async function preparado(env: Record<string, string> = {}) {
   const trelloPreso = { sim: false, soltar: () => {}, chegou: Promise.resolve() };
   // o Trello que recusa o DELETE do card (o apagar que parou no Trello, #602)
   const trelloRecusa = { sim: false, status: 500 };
+  // o Trello que recusa o comentário no card que fica (o recriar que para no último passo, #68) e o n8n que já criou a
+  // linha do card novo quando ele apareceu no quadro
+  const trelloComenta = { falha: false };
+  const n8n = { criaLinha: false };
   let chegou = () => {};
   trelloPreso.chegou = new Promise<void>((ok) => (chegou = ok));
   const buscar = async (endereco: string, init: RequestInit = {}) => {
@@ -70,8 +73,13 @@ async function preparado(env: Record<string, string> = {}) {
       await new Promise<void>((ok) => (trelloPreso.soltar = ok));
     }
     if (doCard) return metodo === 'DELETE' ? Response.json({}) : Response.json({ id: doCard[1], closed: false, checklists: [] });
+    if (metodo === 'POST' && /\/actions\/comments$/.test(url.pathname)) return trelloComenta.falha ? new Response('{"message":"falha de mentira"}', { status: 500 }) : Response.json({ id: `comentario${pedidosAoTrello.length}` });
     // o card recriado (#68): um card novo, com outro número
-    if (metodo === 'POST' && url.pathname === '/1/cards') return Response.json({ id: card(90 + pedidosAoTrello.length), url: `https://trello.com/c/${card(90 + pedidosAoTrello.length)}` });
+    if (metodo === 'POST' && url.pathname === '/1/cards') {
+      const novo = card(90 + pedidosAoTrello.length);
+      if (n8n.criaLinha) linhas.push(registro(`recDoN8n${pedidosAoTrello.length}`, { card_ID: novo, claquete: VIRADA, praca: 'SP', status: '[]', designers: '[]', data_entrada: ha(0), __last_modified_time: ha(0) }));
+      return Response.json({ id: novo, url: `https://trello.com/c/${novo}` });
+    }
     if (metodo === 'POST' && url.pathname === '/1/checklists') return Response.json({ id: 'lista-falsa' });
     return Response.json(metodo === 'GET' ? [] : {});
   };
@@ -103,7 +111,7 @@ async function preparado(env: Record<string, string> = {}) {
   const chefe = como(CHEFE);
   const post = (caminho: string, corpo: unknown) => chefe(caminho, { method: 'POST', body: JSON.stringify(corpo) });
   const ler = async () => (await (await chefe('/api/pendencias')).json()) as EntradaDasPendencias;
-  return { app, db, como, chefe, post, ler, pedidosAoTrello, trelloPreso, trelloRecusa, acervo, atracoes, keys, teable, producao: linhas, andar: (ms: number) => void (adiante += ms) };
+  return { app, db, como, chefe, post, ler, pedidosAoTrello, trelloPreso, trelloRecusa, trelloComenta, n8n, acervo, atracoes, keys, teable, producao: linhas, andar: (ms: number) => void (adiante += ms) };
 }
 
 describe('a rota de leitura das Pendências', () => {
@@ -121,12 +129,12 @@ describe('a rota de leitura das Pendências', () => {
     expect(virada.cards[0].producao).toEqual(expect.any(String));
   });
 
-  it('o modo só olhar é o da tela antiga: ligado até DUPLICADAS_SO_OLHAR=0, e muda junto com ela', async () => {
+  it('o modo só olhar: ligado até DUPLICADAS_SO_OLHAR=0; o valor salvo na configuração vale por cima do Portainer', async () => {
     expect((await (await preparado()).ler()).soOlhar).toBe(true);
     await parar?.();
-    const { ler, post } = await preparado({ DUPLICADAS_SO_OLHAR: '0' });
+    const { app, ler } = await preparado({ DUPLICADAS_SO_OLHAR: '0' });
     expect((await ler()).soOlhar).toBe(false);
-    expect((await post('/api/duplicadas/modo', { soOlhar: true })).status).toBe(200);
+    app.mudarConfiguracao({ DUPLICADAS_SO_OLHAR: '1' }, { por: CHEFE });
     expect((await ler()).soOlhar).toBe(true);
   });
 
@@ -143,24 +151,21 @@ describe('a rota de leitura das Pendências', () => {
     expect((await como(CHEFE)('/api/pendencias', { method: 'POST', body: '{}' })).status).toBe(405);
   });
 
-  it('os casos ignorados antes (na tela antiga) continuam fora da lista', async () => {
-    const { ler, post } = await preparado();
+  it('os casos que a tela antiga ignorou continuam fora da lista (#604); o reaberto e o que ganhou card novo voltam', async () => {
+    const { db, ler } = await preparado();
     const praia = (await ler()).itens.duplicadas.find((c) => c.titulo === PRAIA)!;
-    expect((await post('/api/duplicadas/ignorar', { id: praia.id, dias: 90, motivo: 'pedidos diferentes' })).status).toBe(200);
-    const l = await ler();
-    expect(l.itens.duplicadas.map((c) => c.titulo)).toEqual([VIRADA]);
-  });
-
-  it('a lixeira apaga pela rota que já existe e fecha o caso; o desfazer devolve o caso; nada vai ao Trello antes do prazo', async () => {
-    const { ler, post, pedidosAoTrello } = await preparado();
-    const virada = (await ler()).itens.duplicadas.find((c) => c.titulo === VIRADA)!;
-    const [sai, fica] = virada.cards;
-    const r = await post('/api/duplicadas/apagar-producao', { producao: sai.producao, fica: fica.producao });
-    expect(r.status).toBe(200);
-    expect((await ler()).itens.duplicadas.map((c) => c.titulo)).toEqual([PRAIA]);
-    expect((await post('/api/duplicadas/devolver-producao', { producao: sai.producao })).status).toBe(200);
+    // as linhas que a tela antiga gravou no registro (ninguém mais ignora nem reabre)
+    const anotar = db.prepare(
+      `INSERT INTO duplicadas_registro (acao, caso, claquete, praca, cards, por_email, por_nome, em, motivo) VALUES (?, ?, ?, 'RJ', ?, ?, 'Chefe', ?, 'pedidos diferentes')`,
+    );
+    const ignorar = (cards: string[]) => anotar.run('ignorar', praia.id, PRAIA, JSON.stringify(cards), CHEFE, ha(1));
+    ignorar(praia.cards.map((c) => c.card));
+    expect((await ler()).itens.duplicadas.map((c) => c.titulo)).toEqual([VIRADA]);
+    anotar.run('reabrir', praia.id, PRAIA, JSON.stringify(praia.cards.map((c) => c.card)), CHEFE, ha(0.5));
     expect((await ler()).itens.duplicadas.map((c) => c.titulo).sort()).toEqual([PRAIA, VIRADA].sort());
-    expect(pedidosAoTrello.filter((p) => !p.startsWith('GET '))).toEqual([]);
+    // ignorado só com um dos cards de agora: o outro entrou depois, e o caso volta
+    ignorar([praia.cards[0].card]);
+    expect((await ler()).itens.duplicadas.map((c) => c.titulo).sort()).toEqual([PRAIA, VIRADA].sort());
   });
 });
 
@@ -193,13 +198,6 @@ describe('os Resolvidos das Pendências', () => {
     expect((await s.ler()).itens.resolvidos).toEqual([]);
     expect(s.pedidosAoTrello.filter((p) => !p.startsWith('GET '))).toEqual([]);
     expect((await desfazer(s, passo)).status).toBe(409);
-  });
-
-  it('a lixeira da tela antiga (a rota das Duplicadas) não grava passo', async () => {
-    const s = await preparado();
-    const [sai, fica] = (await s.ler()).itens.duplicadas.find((c) => c.titulo === VIRADA)!.cards;
-    expect((await s.post('/api/duplicadas/apagar-producao', { producao: sai.producao, fica: fica.producao })).status).toBe(200);
-    expect((await s.ler()).itens.resolvidos).toEqual([]);
   });
 
   it('entre os 60 e os 65 s, o desfazer ainda devolve; com o card saindo do Trello, diz para tentar daqui a pouco', async () => {
@@ -254,6 +252,58 @@ describe('os Resolvidos das Pendências', () => {
     expect(s.pedidosAoTrello.filter((p) => p === 'POST /1/cards')).toHaveLength(1);
   });
 
+  /* O recriar (#68), que antes também se testava pelo Registro da tela antiga (#604): o comentário no card que ficou, a
+     linha que o n8n já criou e o recriar que falha no meio. */
+  const recriarDepoisDoPrazo = async (s: S) => {
+    await s.chefe('/api/roteiros/rot-virada', { method: 'PUT', body: JSON.stringify({ roteiro: { meta: { claquete: VIRADA }, doc: { type: 'doc', content: [] } }, nArtes: 1 }) });
+    await s.chefe('/api/roteiros/rot-virada/trello', { method: 'POST', body: JSON.stringify({ jaEsta: { card: card(1) } }) });
+    const { sai, passo } = await apagar(s);
+    await passarDoPrazo(s, sai.producao!);
+    s.producao.splice(s.producao.findIndex((l) => l.id === 'recUm'), 1);
+    s.pedidosAoTrello.length = 0;
+    return { passo, item: (await passoDe(s, passo.id))!.itens[0] };
+  };
+  const linhasDoCard = (s: S, id: string) => s.producao.filter((l) => l.fields.card_ID === id);
+
+  it('o recriar comenta no card que ficou, com o código do card novo', async () => {
+    const s = await preparado({ DUPLICADAS_SO_OLHAR: '0' });
+    const { passo, item } = await recriarDepoisDoPrazo(s);
+    const { recriados } = (await (await desfazer(s, passo, item.id)).json()) as { recriados: { card: string }[] };
+    const novo = recriados[0].card;
+    expect(s.pedidosAoTrello).toEqual(expect.arrayContaining(['POST /1/cards', `POST /1/cards/${card(2)}/actions/comments`]));
+    expect(s.pedidosAoTrello.indexOf(`POST /1/cards/${card(2)}/actions/comments`)).toBeGreaterThan(s.pedidosAoTrello.indexOf('POST /1/cards'));
+    expect(linhasDoCard(s, novo)).toHaveLength(1);
+  });
+
+  it('a linha que o n8n já criou para o card novo não nasce em dobro: o acervo vai para ela', async () => {
+    const s = await preparado({ DUPLICADAS_SO_OLHAR: '0' });
+    const { passo, item } = await recriarDepoisDoPrazo(s);
+    s.n8n.criaLinha = true;
+    const { recriados } = (await (await desfazer(s, passo, item.id)).json()) as { recriados: { card: string }[] };
+    const doCard = linhasDoCard(s, recriados[0].card);
+    expect(doCard.map((l) => l.id)).toEqual([expect.stringMatching(/^recDoN8n/)]);
+    expect(s.acervo.map((a) => (a.fields.claquete as { id: string }[])[0].id)).toEqual([doCard[0].id, doCard[0].id]);
+  });
+
+  it('o recriar que falha no comentário desfaz tudo: o card novo e a linha saem, o acervo e o roteiro voltam; dá para tentar de novo', async () => {
+    const s = await preparado({ DUPLICADAS_SO_OLHAR: '0' });
+    const { passo, item } = await recriarDepoisDoPrazo(s);
+    s.trelloComenta.falha = true;
+    const r = await desfazer(s, passo, item.id);
+    expect(r.status).not.toBe(200);
+    expect((await r.json()).erro).toMatch(/Nada ficou no Trello\. O que tinha sido feito foi desfeito\./);
+    // o card novo foi criado e saiu do Trello
+    expect(s.pedidosAoTrello).toContain('POST /1/cards');
+    expect(s.pedidosAoTrello.filter((p) => /^DELETE \/1\/cards\//.test(p))).toHaveLength(1);
+    expect(s.producao.map((l) => l.id).sort()).toEqual(['recCinco', 'recDois', 'recQuatro', 'recTres']);
+    expect(s.acervo.map((a) => (a.fields.claquete as { id: string }[])[0].id)).toEqual(['recDois', 'recDois']);
+    expect(((await (await s.chefe('/api/roteiros/rot-virada/trello')).json()) as { url: string }).url).toBe(`https://trello.com/c/${card(2)}`);
+    expect((await passoDe(s, passo.id))?.itens[0]).toMatchObject({ verbo: 'Recriar o card', naoDesfaz: null });
+    s.trelloComenta.falha = false;
+    expect((await desfazer(s, passo, item.id)).status).toBe(200);
+    expect(await passoDe(s, passo.id)).toBeUndefined();
+  });
+
   it('o desfazer que sempre falharia não aparece: o porquê fica no lugar e o passo sai da conta', async () => {
     // a Produção sem card: a linha já saiu do Teable
     const s = await preparado({ DUPLICADAS_SO_OLHAR: '0' });
@@ -266,13 +316,12 @@ describe('os Resolvidos das Pendências', () => {
     // o card que saiu do Trello, com o modo só olhar ligado
     const { sai, passo } = await apagar(s);
     await passarDoPrazo(s, sai.producao!);
-    expect((await s.post('/api/duplicadas/modo', { soOlhar: true })).status).toBe(200);
+    s.app.mudarConfiguracao({ DUPLICADAS_SO_OLHAR: '1' }, { por: CHEFE });
     expect((await passoDe(s, passo.id))!.itens[0].naoDesfaz).toMatch(/^A aba está no modo só olhar: recriar fica desligado/);
     expect((await desfazer(s, passo)).status).toBe(409);
-    // o mesmo card, recriado pelo Registro da tela antiga
-    expect((await s.post('/api/duplicadas/modo', { soOlhar: false })).status).toBe(200);
-    const { registro } = (await (await s.chefe('/api/duplicadas/registro')).json()) as { registro: { id: number; acao: string; card: string }[] };
-    expect((await s.post('/api/duplicadas/recriar', { id: registro.find((l) => l.acao === 'apagar' && l.card === card(1))!.id })).status).toBe(200);
+    // o mesmo card, já recriado (o registro marca o apagar como recriado)
+    s.app.mudarConfiguracao({ DUPLICADAS_SO_OLHAR: '0' }, { por: CHEFE });
+    s.db.prepare(`UPDATE duplicadas_registro SET estado = 'recriado' WHERE acao = 'apagar' AND card = ?`).run(card(1));
     expect((await passoDe(s, passo.id))!.itens[0].naoDesfaz).toBe('Este card já foi recriado (ou está sendo recriado agora).');
     expect(pendencias(await s.ler()).resolvidos.total).toBe(0);
   });
@@ -311,7 +360,7 @@ describe('os Resolvidos das Pendências', () => {
     const apagadas = [];
     for (const titulo of [VIRADA, PRAIA]) {
       const [sai, fica] = (await s.ler()).itens.duplicadas.find((c) => c.titulo === titulo)!.cards;
-      expect((await s.post('/api/duplicadas/apagar-producao', { producao: sai.producao, fica: fica.producao })).status).toBe(200);
+      expect((await s.post('/api/pendencias/apagar', { producao: sai.producao, fica: fica.producao })).status).toBe(200);
       const [p] = ((await (await s.chefe(`/api/producoes?card=${sai.card}`)).json()) as { producoes: { id: string; apagada: { em: string } }[] }).producoes;
       apagadas.push({ tipo: 'apagar-da-duplicada', alvo: p.id, marca: p.apagada.em, contexto: { claquete: titulo, card: sai.codigo, fica: fica.codigo } });
     }
