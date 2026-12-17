@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { abaInicial, pendencias, trechoQueDifere, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias } from '../src/modelo/pendencias';
+import { abaInicial, listasComPendencias, pendencias, trechoQueDifere, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias } from '../src/modelo/pendencias';
 
 /* O modelo puro das Pendências (#594): por enquanto, só as Duplicadas e as contagens. Claquetes e cards fictícios. */
 
@@ -67,6 +67,16 @@ describe('as Pendências: a fila das Duplicadas e as contagens', () => {
     const k = caso('k9', 'SP', 'Só no Teable 01/12 SP', [card('dd01', dia(1), { producao: null }), card('dd02', dia(2)), card('dd03', dia(3))]);
     const p = pendencias(entrada([k]), { apagadas: new Set(['p-dd02']) });
     expect(p.itens.duplicadas[0].cards.map((c) => c.codigo)).toEqual(['dd01', 'dd03']);
+  });
+});
+
+describe('as portas das Pendências (#595): o bloco do Hoje e a bolinha da Configuração', () => {
+  it('uma linha por lista com itens, contada em todas as praças como a tela conta, com os títulos na ordem da fila', () => {
+    expect(listasComPendencias(entrada())).toEqual([{ id: 'duplicadas', nome: 'Duplicadas', total: 3, nomes: ['Rio Fictício 20/12 RJ', 'Cozinha Ação 03/12 SP', 'Virada na Avenida 31/12 SP'] }]);
+  });
+  it('a lista sem itens não ganha linha', () => {
+    expect(listasComPendencias(entrada([]))).toEqual([]);
+    expect(listasComPendencias(entrada([], { desligadas: ['duplicadas'] }))).toEqual([]);
   });
 });
 

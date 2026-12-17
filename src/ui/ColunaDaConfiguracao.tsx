@@ -3,11 +3,19 @@ import { assinarPreferencias, colunaDaConfiguracaoRecolhida, lembrarColunaDaConf
 import type { IdDaPagina, PaginaDaConfiguracao } from '../modelo/paginasDaConfiguracao';
 import { Icone, type NomeIcone } from './icones';
 import { IconeDoSeletor } from './IconeDoSeletor';
+import { plural } from './util';
 
 /* A coluna das páginas da Configuração (#218): o título, uma linha por página (o ícone, o nome e, quando algo pede
    atenção, a bolinha com quantos) e o Sistema separado no pé, que só ganha a bolinha quando algo está errado. Recolhe
    até ficar só com os ícones e as bolinhas; a escolha é lembrada por pessoa (as preferências, `configuracao.recolhida`).
-   No celular, vira a fila de pílulas no topo, que rola de lado. */
+   No celular, vira a fila de pílulas no topo, que rola de lado. No alto, a porta das Pendências (#595), só do
+   Administrador: o mesmo item, com a bolinha de quantos itens há, que leva à tela em vez de abrir uma página. */
+
+/** A porta das Pendências na coluna: quantos itens há (0, sem bolinha) e o caminho até a tela. */
+export interface PortaDasPendencias {
+  n: number;
+  ir: () => void;
+}
 
 /** A linha de resumo de uma página: a cor da bolinha, o que pede atenção (em negrito) e o resto. */
 export interface ResumoDaPagina {
@@ -20,7 +28,7 @@ export interface ResumoDaPagina {
 
 const useColunaRecolhida = () => useSyncExternalStore(assinarPreferencias, colunaDaConfiguracaoRecolhida, colunaDaConfiguracaoRecolhida);
 
-export function ColunaDaConfiguracao({ paginas, aberta, resumos, irPara, celular }: { paginas: PaginaDaConfiguracao[]; aberta: IdDaPagina; resumos: Record<IdDaPagina, ResumoDaPagina>; irPara: (p: IdDaPagina) => void; celular: boolean }) {
+export function ColunaDaConfiguracao({ paginas, aberta, resumos, irPara, celular, pendencias }: { paginas: PaginaDaConfiguracao[]; aberta: IdDaPagina; resumos: Record<IdDaPagina, ResumoDaPagina>; irPara: (p: IdDaPagina) => void; celular: boolean; pendencias?: PortaDasPendencias }) {
   const lembrada = useColunaRecolhida();
   const nav = useRef<HTMLElement>(null);
   // no celular, a pílula da página aberta fica à vista na fila; também quando as bolinhas chegam e alargam as pílulas
@@ -36,38 +44,40 @@ export function ColunaDaConfiguracao({ paginas, aberta, resumos, irPara, celular
     fila.scrollLeft += b.left + b.width / 2 - (a.left + a.width / 2);
   }, [celular, aberta, larguras]);
   const recolhida = lembrada && !celular;
+  const linha = ({ id, nome, icone, href, escolhida, ir, destaque, bolinha }: { id: string; nome: string; icone: string; href: string; escolhida: boolean; ir: () => void; destaque: string; bolinha: { cor: ResumoDaPagina['cor']; n: number | null } | null }) => (
+    <li key={id}>
+      <a
+        href={href}
+        className="cfg-pag"
+        aria-current={escolhida ? 'page' : undefined}
+        data-pagina={id}
+        title={recolhida ? `${nome}${bolinha ? ` · ${destaque}` : ''}` : undefined}
+        onClick={(ev) => {
+          ev.preventDefault();
+          ir();
+        }}
+      >
+        <span className="cfg-pag-ico" aria-hidden>
+          <IconeDoSeletor escolhido={escolhida}>
+            <Icone nome={icone as NomeIcone} tam={17} />
+          </IconeDoSeletor>
+        </span>
+        <span className="cfg-pag-nome">{nome}</span>
+        {bolinha && (
+          <span className={`cfg-pag-n ${bolinha.cor}`} aria-label={bolinha.n === null ? 'algo está errado' : `${bolinha.n} pedindo atenção`}>
+            {bolinha.n !== null && <span className="cfg-pag-n-num">{bolinha.n}</span>}
+          </span>
+        )}
+      </a>
+    </li>
+  );
   const item = (p: PaginaDaConfiguracao) => {
     const r = resumos[p.id];
     // o Sistema só chama atenção quando algo está errado; as outras, quando algo pede você
     const atencao = p.noPe ? r.cor === 'falta' : r.n > 0;
-    return (
-      <li key={p.id}>
-        <a
-          href={`#/configuracao/${p.id}`}
-          className="cfg-pag"
-          aria-current={p.id === aberta ? 'page' : undefined}
-          data-pagina={p.id}
-          title={recolhida ? `${p.nome}${atencao ? ` · ${r.destaque}` : ''}` : undefined}
-          onClick={(ev) => {
-            ev.preventDefault();
-            irPara(p.id);
-          }}
-        >
-          <span className="cfg-pag-ico" aria-hidden>
-            <IconeDoSeletor escolhido={p.id === aberta}>
-              <Icone nome={p.icone as NomeIcone} tam={17} />
-            </IconeDoSeletor>
-          </span>
-          <span className="cfg-pag-nome">{p.nome}</span>
-          {atencao && (
-            <span className={`cfg-pag-n ${r.cor}`} aria-label={p.noPe ? 'algo está errado' : `${r.n} pedindo atenção`}>
-              {!p.noPe && <span className="cfg-pag-n-num">{r.n}</span>}
-            </span>
-          )}
-        </a>
-      </li>
-    );
+    return linha({ id: p.id, nome: p.nome, icone: p.icone, href: `#/configuracao/${p.id}`, escolhida: p.id === aberta, ir: () => irPara(p.id), destaque: r.destaque, bolinha: atencao ? { cor: r.cor, n: p.noPe ? null : r.n } : null });
   };
+  const porta = pendencias && linha({ id: 'pendencias', nome: 'Pendências', icone: 'atencao', href: '#/pendencias', escolhida: false, ir: pendencias.ir, destaque: plural(pendencias.n, 'item', 'itens'), bolinha: pendencias.n > 0 ? { cor: 'tem', n: pendencias.n } : null });
   return (
     <nav ref={nav} className="cfg-coluna" aria-label="Páginas da Configuração" data-recolhida={recolhida || undefined}>
       {!celular && (
@@ -78,7 +88,10 @@ export function ColunaDaConfiguracao({ paginas, aberta, resumos, irPara, celular
           </button>
         </div>
       )}
-      <ul className="cfg-pags">{paginas.filter((p) => !p.noPe).map(item)}</ul>
+      <ul className="cfg-pags">
+        {porta}
+        {paginas.filter((p) => !p.noPe).map(item)}
+      </ul>
       {paginas.some((p) => p.noPe) && <ul className="cfg-pags cfg-pags-pe">{paginas.filter((p) => p.noPe).map(item)}</ul>}
     </nav>
   );

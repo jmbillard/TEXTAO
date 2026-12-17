@@ -588,7 +588,7 @@ describe('o Administrador e o Convidado no Hoje (#276)', () => {
     expect(noArHoje(cards, '2026-12-03')).toEqual([]);
   });
 
-  it('o Precisa de você: só os assuntos com algo, na ordem, as pessoas mais recentes primeiro', () => {
+  it('o bloco Pendências (#595): só os assuntos com algo, as listas primeiro, as pessoas mais recentes primeiro', () => {
     const pessoas = [
       { email: 'ana@exemplo.com', nome: 'Ana', grupo: 'esperando', entrouEm: '2026-11-30T10:00:00Z' },
       { email: 'bia@exemplo.com', nome: '', grupo: 'esperando', entrouEm: '2026-12-01T09:00:00Z' },
@@ -596,17 +596,19 @@ describe('o Administrador e o Convidado no Hoje (#276)', () => {
       { email: 'duda@exemplo.com', nome: 'Duda', grupo: 'comPapel', entrouEm: '2026-11-01T09:00:00Z' },
       { email: 'eva@exemplo.com', nome: 'Eva', grupo: 'ignorada', entrouEm: '2026-11-01T09:00:00Z' },
     ];
-    const itens = precisaDeVoce({ pessoas, novidades: 2, duplicadas: { pendentes: 3, claquetes: ['Show 01/12 SP', 'Feira 02/12 RJ'] }, foraDoAr: [{ servico: 'Trello', desde: '2026-12-01T08:00:00Z' }] });
-    expect(itens.map((i) => [i.id, i.n, i.nomes, i.ir])).toEqual([
-      ['esperando', 2, ['bia@exemplo.com', 'Ana'], 'pessoas'],
-      ['semfuncao', 1, ['Caio'], 'pessoas'],
-      ['novidades', 2, [], 'pessoas'],
-      ['duplicadas', 3, ['Show 01/12 SP', 'Feira 02/12 RJ'], 'duplicadas'],
-      ['trello', 1, [], 'trello'],
+    const itens = precisaDeVoce({ pessoas, novidades: 2, pendencias: [{ id: 'duplicadas', nome: 'Duplicadas', total: 3, nomes: ['Show 01/12 SP', 'Feira 02/12 RJ'] }], foraDoAr: [{ servico: 'Trello', desde: '2026-12-01T08:00:00Z' }] });
+    // #595: as listas das Pendências primeiro, cada uma levando à aba dela; depois as pessoas e o sistema
+    expect(itens.map((i) => [i.id, i.n, i.nomes, i.ir, i.aba])).toEqual([
+      ['duplicadas', 3, ['Show 01/12 SP', 'Feira 02/12 RJ'], 'pendencias', 'duplicadas'],
+      ['esperando', 2, ['bia@exemplo.com', 'Ana'], 'pessoas', undefined],
+      ['semfuncao', 1, ['Caio'], 'pessoas', undefined],
+      ['novidades', 2, [], 'pessoas', undefined],
+      ['trello', 1, [], 'trello', undefined],
     ]);
+    expect(itens[0]).toMatchObject({ titulo: 'Duplicadas', estado: 'entrada' });
     expect(itens.at(-1)).toMatchObject({ titulo: 'Trello fora do ar', estado: 'falta', desde: '2026-12-01T08:00:00Z' });
     expect(precisaDeVoce({ pessoas: [], foraDoAr: [{ servico: 'Teable', desde: '' }] })).toEqual([{ id: 'teable', titulo: 'Teable fora do ar', estado: 'falta', n: 1, nomes: [], desde: null, ir: 'sistema' }]);
-    expect(precisaDeVoce({ pessoas: pessoas.slice(3), novidades: 0, duplicadas: { pendentes: 0, claquetes: [] } })).toEqual([]);
+    expect(precisaDeVoce({ pessoas: pessoas.slice(3), novidades: 0, pendencias: [] })).toEqual([]);
   });
 
   it('o Precisa de você mostra quem tem um papel que mistura o Redator (#326), o conflito de antes, para o administrador resolver', () => {

@@ -18,6 +18,7 @@ import type { Ausencia } from './ausencias.ts';
 import type { Permissao } from './papeis.ts';
 import { veOMotivoDaAusencia } from './permissoesDoMontar.ts';
 import type { CardDaProducao } from './producoesPorPraca.ts';
+import type { IdDaLista, ListaComPendencias } from './pendencias.ts';
 
 /** Os blocos do Hoje. Os Avisos (#270) moram na coluna da direita, antes da Fila. Os do Editor (#272): o Recado do dia,
     a Minha pauta e os Próximos dias. Os do Redator (#273): Escrevendo, Voltou para você e O resto do ciclo. Os do
@@ -697,12 +698,13 @@ export function noArHoje(cards: readonly CardDaProducao[], hoje: string): CardDa
     .sort((a, b) => (ORDEM_NO_AR[a.etapa] ?? 3) - (ORDEM_NO_AR[b.etapa] ?? 3) || a.claquete.localeCompare(b.claquete, 'pt-BR'));
 }
 
-/** Para onde leva cada linha do Precisa de você: a aba Pessoas, as Duplicadas ou as páginas do sistema da Configuração. */
-export type DestinoDoPrecisa = 'pessoas' | 'duplicadas' | 'sistema' | 'trello';
+/** Para onde leva cada linha do bloco Pendências: a aba da tela Pendências (#595), a aba Pessoas ou as páginas do
+    sistema da Configuração. */
+export type DestinoDoPrecisa = 'pendencias' | 'pessoas' | 'sistema' | 'trello';
 
 /** Uma linha do Precisa de você (#276): o que é, quantos, os nomes (as pessoas, as claquetes), desde quando e o destino. */
 export interface ItemQuePrecisa {
-  id: 'esperando' | 'semfuncao' | 'mistura' | 'novidades' | 'duplicadas' | 'teable' | 'trello';
+  id: IdDaLista | 'esperando' | 'semfuncao' | 'mistura' | 'novidades' | 'teable' | 'trello';
   titulo: string;
   /** a bolinha: a "falta" (pede atenção) para o que está fora do ar; a da entrada para o que espera */
   estado: 'entrada' | 'falta';
@@ -710,6 +712,8 @@ export interface ItemQuePrecisa {
   nomes: string[];
   desde: string | null;
   ir: DestinoDoPrecisa;
+  /** a aba da tela Pendências, na linha de uma lista */
+  aba?: IdDaLista;
 }
 
 /** Uma pessoa como as Pessoas da Configuração mostram: o grupo diz se espera o OK ou a função. */
@@ -723,15 +727,15 @@ export interface PessoaQueEspera {
 }
 
 /**
- * O Precisa de você do Administrador (#276, a spec #268, história 27): uma linha por assunto, só os que têm algo, nesta
- * ordem: as pessoas esperando o OK, as com o OK e sem função (as duas, a mais recente primeiro), quem tem um papel que
- * mistura o Redator (#326, o conflito de antes), as novidades nas Pessoas
- * (o mesmo pontinho do menu do perfil), os casos de duplicada pendentes e o sistema (o Teable e o Trello fora do ar, com
- * desde quando). Sem nada, a lista vazia.
+ * O bloco Pendências do Administrador (#276, #595; era o Precisa de você): uma linha por assunto, só os que têm algo,
+ * nesta ordem: as listas da tela Pendências (só do Administrador de verdade: quem chama manda vazio aos outros), as
+ * pessoas esperando o OK, as com o OK e sem função (as duas, a mais recente primeiro), quem tem um papel que mistura o
+ * Redator (#326, o conflito de antes), as novidades nas Pessoas (o mesmo pontinho do menu do perfil) e o sistema (o
+ * Teable e o Trello fora do ar, com desde quando). Sem nada, a lista vazia.
  */
-export function precisaDeVoce({ pessoas, novidades = 0, duplicadas = null, foraDoAr = [] }: { pessoas: readonly PessoaQueEspera[]; novidades?: number; duplicadas?: { pendentes: number; claquetes: readonly string[] } | null; foraDoAr?: readonly { servico: string; desde: string }[] }): ItemQuePrecisa[] {
+export function precisaDeVoce({ pessoas, novidades = 0, pendencias = [], foraDoAr = [] }: { pessoas: readonly PessoaQueEspera[]; novidades?: number; pendencias?: readonly ListaComPendencias[]; foraDoAr?: readonly { servico: string; desde: string }[] }): ItemQuePrecisa[] {
   const doGrupo = (grupo: string) => pessoas.filter((p) => p.grupo === grupo).sort((a, b) => (b.entrouEm || '').localeCompare(a.entrouEm || '')).map((p) => p.nome.trim() || p.email);
-  const itens: ItemQuePrecisa[] = [];
+  const itens: ItemQuePrecisa[] = pendencias.map((l) => ({ id: l.id, titulo: l.nome, estado: 'entrada', n: l.total, nomes: [...l.nomes], desde: null, ir: 'pendencias', aba: l.id }));
   const esperando = doGrupo('esperando');
   if (esperando.length) itens.push({ id: 'esperando', titulo: 'Esperando o seu OK', estado: 'entrada', n: esperando.length, nomes: esperando, desde: null, ir: 'pessoas' });
   const semFuncao = doGrupo('comOk');
@@ -739,7 +743,6 @@ export function precisaDeVoce({ pessoas, novidades = 0, duplicadas = null, foraD
   const misturadas = pessoas.filter((p) => p.mistura).map((p) => p.nome.trim() || p.email);
   if (misturadas.length) itens.push({ id: 'mistura', titulo: 'Redator junto de outra função', estado: 'entrada', n: misturadas.length, nomes: misturadas, desde: null, ir: 'pessoas' });
   if (novidades > 0) itens.push({ id: 'novidades', titulo: 'Novidades nas Pessoas', estado: 'entrada', n: novidades, nomes: [], desde: null, ir: 'pessoas' });
-  if (duplicadas && duplicadas.pendentes > 0) itens.push({ id: 'duplicadas', titulo: 'Duplicadas', estado: 'entrada', n: duplicadas.pendentes, nomes: [...duplicadas.claquetes], desde: null, ir: 'duplicadas' });
   for (const f of foraDoAr) {
     const id = nomeComparavel(f.servico).toLowerCase() === 'trello' ? 'trello' : 'teable';
     if (!itens.some((i) => i.id === id)) itens.push({ id, titulo: `${id === 'trello' ? 'Trello' : 'Teable'} fora do ar`, estado: 'falta', n: 1, nomes: [], desde: f.desde || null, ir: id === 'trello' ? 'trello' : 'sistema' });

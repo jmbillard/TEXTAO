@@ -70,6 +70,8 @@ export interface ListaDasPendencias<T> {
   desligada: string;
   /** a praça do item; sem ela, a praça escolhida não vale para a lista */
   praca?: (item: T) => string;
+  /** o nome do item nas portas (#595: o bloco Pendências do Hoje) */
+  titulo: (item: T) => string;
   /** onde a busca procura */
   textos: (item: T) => string[];
   /** a ordem da fila */
@@ -88,6 +90,7 @@ export const LISTAS_DAS_PENDENCIAS: { [K in IdDaLista]: ListaDasPendencias<ItemD
     icone: 'paginas',
     desligada: 'As Duplicadas estão desligadas: falta configurar no servidor a produção da arte (o TEABLE_PG_URL e a tabela ARTE_producao na base do Teable).',
     praca: (c) => c.praca,
+    titulo: (c) => c.titulo,
     textos: (c) => [c.titulo, ...c.cards.flatMap((x) => [x.claquete, x.codigo])],
     // o caso que espera há mais tempo primeiro
     ordem: (a, b) => virouCaso(a) - virouCaso(b) || a.id.localeCompare(b.id),
@@ -157,6 +160,24 @@ export function pendencias(entrada: EntradaDasPendencias, pedido: Pedido = {}): 
     return { id, nome, icone, total: l.total, comPraca: !!praca, desligada: entrada.desligadas.includes(id) };
   });
   return { listas, itens, noutrasPracas };
+}
+
+/** Uma lista com itens, como as portas da tela a mostram. */
+export interface ListaComPendencias {
+  id: IdDaLista;
+  nome: string;
+  total: number;
+  /** os títulos dos itens, na ordem da fila */
+  nomes: string[];
+}
+
+const titulosDa = <K extends IdDaLista>(id: K, itens: readonly ItemDa<K>[]) => itens.map((i) => LISTAS_DAS_PENDENCIAS[id].titulo(i));
+
+/** As portas da tela (#595: o bloco Pendências do Hoje e a bolinha da Configuração): uma linha por lista com itens, em
+    todas as praças, contada como a tela conta. */
+export function listasComPendencias(entrada: EntradaDasPendencias): ListaComPendencias[] {
+  const { listas, itens } = pendencias(entrada);
+  return listas.filter((l) => l.total > 0).map(({ id, nome, total }) => ({ id, nome, total, nomes: titulosDa(id, itens[id]) }));
 }
 
 /** A aba em que a tela abre: a pedida (o endereço), se existe; senão a primeira lista com o que resolver; sem nada, a primeira. */

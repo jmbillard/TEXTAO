@@ -129,3 +129,32 @@ describe('a rota de leitura das Pendências', () => {
     expect(pedidosAoTrello.filter((p) => !p.startsWith('GET '))).toEqual([]);
   });
 });
+
+/* As portas (#595): o bloco Pendências do Hoje conta como a rota conta, só para o Administrador de verdade. As linhas de
+   pessoas e de sistema continuam para quem cuida da Configuração. */
+describe('o bloco Pendências do Hoje', () => {
+  type Linha = { id: string; n: number; nomes: string[]; ir: string; aba?: string };
+  const precisa = async (r: Response) => ((await r.json()) as { precisa?: Linha[] }).precisa;
+
+  it('uma linha por lista com itens, com o número e os títulos da rota, levando à aba dela', async () => {
+    const { chefe, ler } = await preparado();
+    const casos = (await ler()).itens.duplicadas;
+    const linhas = await precisa(await chefe('/api/inicio'));
+    const daLista = linhas?.find((l) => l.ir === 'pendencias');
+    expect(daLista).toMatchObject({ id: 'duplicadas', aba: 'duplicadas', n: casos.length });
+    expect([...(daLista?.nomes ?? [])].sort()).toEqual(casos.map((c) => c.titulo).sort());
+  });
+
+  it('quem cuida da Configuração sem ser Administrador, e o Administrador no "ver como" esse papel, ficam com as linhas de pessoas e sem as das listas', async () => {
+    const { db, como } = await preparado();
+    db.prepare('INSERT INTO papeis (id, nome, ordem, permissoes, criado_em) VALUES (?, ?, ?, ?, ?)').run('cuida-da-config', 'Cuida da Configuração', 50, JSON.stringify(['ver', 'configuracao']), new Date().toISOString());
+    darPapel(db, 'ana@empresa.com', 'cuida-da-config', 'Ana');
+    await como('bia@empresa.com')('/api/eu');
+    darPapel(db, 'bia@empresa.com', 'convidado');
+    for (const pedir of [como('ana@empresa.com'), como(CHEFE, 'cuida-da-config')]) {
+      const linhas = await precisa(await pedir('/api/inicio'));
+      expect(linhas?.map((l) => l.id)).toContain('esperando');
+      expect(linhas?.filter((l) => l.ir === 'pendencias')).toEqual([]);
+    }
+  });
+});

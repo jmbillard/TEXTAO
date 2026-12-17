@@ -137,6 +137,7 @@ import { CHAVE_DA_COLUNA, podeSalvarSecoes, recusaDaColuna, veSecoesDaPauta } fr
 import { oQuePodeNoMontar, recusaDaAcaoNoMontar, recusaDoDiaNoMontar, veOMotivoDaAusencia } from '../src/modelo/permissoesDoMontar.ts';
 import { cardDeFilmeEntra, cardDeFilmePelaPraca, exibicaoDoCard, producaoDoCardDeFilme } from '../src/modelo/cardsDeFilme.ts';
 import { DIAS_DOS_PROXIMOS, alteracoesParaORedator, ausenciasQueChegaram, blocosDoHoje, noArHoje, precisaDeVoce, cardsDoHoje, cardsQueMudaram, edicaoDoDia, equipeDoDia, panoramaDoDia, pautaDeAmanha, pautaDoEditor, roteirosDoRedator, trabalhoDaEquipe } from '../src/modelo/hoje.ts';
+import { listasComPendencias } from '../src/modelo/pendencias.ts';
 import { producaoDaLinha as producaoDaClaqueteDaPauta } from '../src/modelo/producoesDaEdicao.ts';
 import { DIAS_DOS_AVISOS, alteracoesParaAvisar, avisosDoHoje, versoesParaAvisar } from '../src/modelo/avisosDoHoje.ts';
 import { CHAVE_DOS_DIAS_DA_AGENDA, recusaDosDiasDaAgenda } from '../src/modelo/agendaNaSanfona.ts';
@@ -4538,10 +4539,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * e o motivo em `erro`. Só lê; nada vai ao Trello.
    */
   /**
-   * O Precisa de você do Hoje (#276, `precisaDeVoce` em src/modelo/hoje.ts): as pessoas esperando o OK e as com o OK sem
-   * função (as Pessoas da Configuração), quem tem um papel que mistura o Redator (#326), as novidades nas Pessoas (o pontinho do menu do perfil), os casos de duplicada
-   * pendentes (para quem tem a manutenção; a leitura guardada da produção da arte, sem o Trello) e o Teable e o Trello
-   * fora do ar. O que não responde fica de fora, sem derrubar o Hoje. Só lê.
+   * O bloco Pendências do Hoje (#276, #595, `precisaDeVoce` em src/modelo/hoje.ts): as listas da tela Pendências com
+   * itens (só do Administrador de verdade, pela mesma leitura da rota, sem o Trello), as pessoas esperando o OK e as com o
+   * OK sem função (as Pessoas da Configuração), quem tem um papel que mistura o Redator (#326), as novidades nas Pessoas
+   * (o pontinho do menu do perfil) e o Teable e o Trello fora do ar. O que não responde fica de fora, sem derrubar o
+   * Hoje. Só lê.
    */
   async function precisaNoHoje(eu) {
     const lista = papeis.pessoas().map((p) => ({ email: p.email, nome: p.nome || nomeDoUsuario.get(p.email)?.nome || '', grupo: p.grupo, entrouEm: p.entrouEm, mistura: p.mistura }));
@@ -4551,18 +4553,19 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     } catch (e) {
       console.error('[inicio] as novidades nas Pessoas:', e instanceof Error ? e.message : e);
     }
-    let duplicadasPendentes = null;
-    if (pode(eu, 'manutencao')) {
+    // #595: as listas das Pendências, só do Administrador de verdade (fora do "ver como" e da demonstração); a leitura
+    // das Duplicadas fica guardada por alguns minutos, e a primeira, demorada, não segura o Hoje (fica para a próxima)
+    let comPendencias = [];
+    if (administraDeVerdade(eu) && !demo) {
       try {
-        // a leitura fica guardada por alguns minutos; a primeira, demorada, não segura o Hoje (fica para a próxima)
-        const d = await Promise.race([duplicadas.listar({ dias: DIAS_PADRAO }), new Promise((ok) => setTimeout(() => ok({ ligado: false }), 4000).unref?.())]);
-        if (d.ligado) duplicadasPendentes = { pendentes: d.pendentes, claquetes: d.casos.map((k) => k.claquete).filter(Boolean) };
+        const entrada = await Promise.race([leituraDasPendencias.ler(), new Promise((ok) => setTimeout(() => ok(null), 4000).unref?.())]);
+        if (entrada) comPendencias = listasComPendencias(entrada);
       } catch (e) {
-        console.error('[inicio] as duplicadas:', e instanceof Error ? e.message : e);
+        console.error('[inicio] as Pendências:', e instanceof Error ? e.message : e);
       }
     }
     const foraDoAr = ['teable', 'trello'].map((s) => fora.estado(s)).filter(Boolean);
-    return precisaDeVoce({ pessoas: lista, novidades, duplicadas: duplicadasPendentes, foraDoAr });
+    return precisaDeVoce({ pessoas: lista, novidades, pendencias: comPendencias, foraDoAr });
   }
 
   async function coordenacaoDaEdicao(eu, ondeMora, atracaoDaClaquete) {

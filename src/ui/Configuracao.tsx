@@ -1,11 +1,12 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { SUAVE } from './cena';
 import { semMovimento } from './util';
 import { useTopoQueVolta } from './topoQueVolta';
-import { ignorarNomeNovo, instanciaDasPaginas, pode, souAdministrador, temConector, type WebhookDoTeams } from '../dados/armazenamento';
+import { ignorarNomeNovo, instanciaDasPaginas, lerPendencias, pode, souAdministrador, temConector, type WebhookDoTeams } from '../dados/armazenamento';
 import { ehDemonstracao } from '../dados/demonstracao';
 import { haCorrecaoDeGrafia } from './manutencaoDosCadastros';
 import { ilhasRepetidas, rotuloDaIlha } from '../modelo/ilhas';
+import { listasComPendencias } from '../modelo/pendencias';
 import { PAGINAS_DA_CONFIGURACAO, paginaQueAbre, paginasQueVe, type IdDaPagina } from '../modelo/paginasDaConfiguracao';
 import { useTelaDeCelular } from './faixa';
 import { useIlhas } from './IlhasNosCadastros';
@@ -55,9 +56,29 @@ interface Props {
   topo?: ReactNode;
   /** a atração nova que o "+ Nova atração" do balão da fila pediu (#220: abre a página Atrações com ela) */
   atracaoNova?: Partial<AtracaoNova> & { claquete?: string };
+  /** abre a tela Pendências (#595): só para o Administrador de verdade; sem ele, a coluna não tem a porta */
+  pendencias?: () => void;
 }
 
-export function Configuracao({ pagina, irPara, historico, portainer, andamento, grafia, avisar, topo, atracaoNova }: Props) {
+/** Quantos itens as Pendências têm (#595), contados como a tela conta, para a bolinha da porta; 0 enquanto lê ou se a
+    leitura falha (a porta fica, sem bolinha). */
+function useQuantasPendencias(le: boolean): number {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (!le) return;
+    let viva = true;
+    lerPendencias().then(
+      (e) => viva && setN(listasComPendencias(e).reduce((soma, l) => soma + l.total, 0)),
+      () => {},
+    );
+    return () => {
+      viva = false;
+    };
+  }, [le]);
+  return n;
+}
+
+export function Configuracao({ pagina, irPara, historico, portainer, andamento, grafia, avisar, topo, atracaoNova, pendencias }: Props) {
   const celular = useTelaDeCelular();
   const admin = souAdministrador();
   // #396: os filmes abrem o Teams (o endereço do cartão dos filmes)
@@ -78,6 +99,7 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
   const atracoes = useAtracoes(paginas.some((p) => p.id === 'atracoes'));
   // os Padeiros (#603): lidos por quem vê a página, para a bolinha da coluna
   const padeiros = usePadeiros(paginas.some((p) => p.id === 'padeiros'));
+  const nPendencias = useQuantasPendencias(!!pendencias);
   // os endereços do Teams (#388): lidos à parte, por quem vê a página
   const teams = useWebhooksDoTeams(paginas.some((p) => p.id === 'teams'));
   // o endereço do cartão da pauta salvo agora na página Teams vale na Edição na hora (a linha de estado e a coluna),
@@ -128,7 +150,7 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
     <div className={`pagina configuracao ${celular ? 'no-celular' : ''}`} data-topo={topoDaPagina.estado} data-topo-anima={topoDaPagina.anima || undefined}>
       {topo}
       <div className="cfg-casca">
-        <ColunaDaConfiguracao paginas={paginas} aberta={aberta} resumos={resumos} irPara={irPara} celular={celular} />
+        <ColunaDaConfiguracao paginas={paginas} aberta={aberta} resumos={resumos} irPara={irPara} celular={celular} pendencias={pendencias && { n: nPendencias, ir: pendencias }} />
         <main className="cfg" data-pagina={vista} ref={principal}>
           {noAndamento ? (
             <PaginaDoAndamento celular={celular} />

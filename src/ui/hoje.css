@@ -230,7 +230,7 @@
   .prod-card.item > .prod-acoes .coluna-destino.mover-menu { margin-left: auto; }
 }
 
-/* o Precisa de você do Administrador (#276): o resumo de cada assunto, com os nomes das pessoas embaixo (quebram dentro
+/* o bloco Pendências do Administrador (#276, #595): o resumo de cada assunto, com os nomes das pessoas embaixo (quebram dentro
    do item); o resumo da cabeça em --falta, como as atrasadas */
 .hoje-precisa-nomes { font: 400 12px/1.35 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; min-width: 0; }
 
