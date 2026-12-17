@@ -38,7 +38,7 @@ import { CartaoDaManutencao } from '../CartaoDaManutencao';
 import { ComparacaoDosCards } from '../ComparacaoDosCards';
 import { AtracaoComFalta, type RespostaDaAtracao } from '../AtracaoComFalta';
 import { MarcaDoPalpite } from '../MarcaDoPalpite';
-import { Falta, FaltaDaCategoria, FaltaDasKeys, FaltaGravada, type Gravou } from '../Falta';
+import { Falta, FaltaDaCategoria, FaltaDasKeys, FaltaDoCaminho, FaltaGravada, type Gravou } from '../Falta';
 import type { AtracaoDasPendencias, GravarNaAtracao } from '../../modelo/faltasDasAtracoes';
 import { ConfirmarApagar } from '../ConfirmarApagar';
 import { DialogoRecriar } from '../DialogoRecriar';
@@ -589,6 +589,9 @@ const AVISO_DA_ARENA = 'ARENA já é key de Torneio Inventado. Com a key em duas
 const gravarNoCartaoDaVitrine = async (g: GravarNaAtracao, mesmoAssim: boolean): Promise<RespostaDaAtracao> => (await gravarNaVitrine(g.valor, mesmoAssim)) ?? { passo: 'vitrine' };
 const desfazerNaVitrine = async () => true;
 const CATEGORIAS_DA_VITRINE = ['ESPORTES', 'FILMES', 'NOVELAS', 'SHOWS'];
+/** Os caminhos da Vitrine (#601): a parte certa até a pasta da categoria e as pastas vizinhas. */
+const CERTO_DA_VITRINE = '\\\\srv-ficticio\\VFX\\PROJETOS\\ESPORTES\\';
+const CAMINHOS_DA_VITRINE = ['COPA_DO_BAIRRO', 'REMO_NA_LAGOA', 'TENIS_DE_MESA'].map((p) => CERTO_DA_VITRINE + p);
 const ATRACAO_COM_FALTA: AtracaoDasPendencias = {
   id: 'recVitrine',
   nome: 'Copa das Ruas',
@@ -1219,6 +1222,9 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('a categoria com o palpite firme', () => <FaltaDaCategoria de="Copa das Ruas" palpite={{ valor: 'ESPORTES' }} categorias={CATEGORIAS_DA_VITRINE} gravar={(c) => gravarNaVitrine(c)} />, { largo: true }),
       v('a categoria com o palpite incerto', () => <FaltaDaCategoria de="Show da Laje" palpite={{ valor: 'SHOWS', aviso: 'Só uma atração parecida é desta categoria.' }} categorias={CATEGORIAS_DA_VITRINE} gravar={(c) => gravarNaVitrine(c)} />, { largo: true }),
       v('a categoria sem palpite', () => <FaltaDaCategoria de="Novela Inventada" categorias={CATEGORIAS_DA_VITRINE} gravar={(c) => gravarNaVitrine(c)} />, { largo: true }),
+      v('o caminho com a parte certa: o "?" até completar (o foco abre a lista)', () => <FaltaDoCaminho de="Copa das Ruas" campo="projeto" certo={CERTO_DA_VITRINE} primeira={`${CERTO_DA_VITRINE}COPA_DAS_RUAS`} referencias={CAMINHOS_DA_VITRINE} gravar={nada} />, { largo: true }),
+      v('o caminho sem parte certa: vazio', () => <FaltaDoCaminho de="Novela Inventada" campo="output" referencias={CAMINHOS_DA_VITRINE} gravar={nada} />, { largo: true }),
+      v('o caminho completado: o check de gravar', () => <FaltaDoCaminho de="Copa das Ruas" campo="projeto" certo={CERTO_DA_VITRINE} inicial={`${CERTO_DA_VITRINE}COPA_DAS_RUAS`} referencias={CAMINHOS_DA_VITRINE} gravar={nada} />, { largo: true }),
       v('o valor gravado, com "corrigir"', () => (
         <FaltaGravada rotulo="categoria" campo="categoria" corrigir={nada}>
           ESPORTES
