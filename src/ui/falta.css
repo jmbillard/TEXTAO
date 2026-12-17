@@ -5,8 +5,8 @@
 .falta-valor { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
 .falta[data-gravada] .falta-valor { padding-top: 6px; }
 .falta-acoes { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 10px; min-width: 0; }
-.falta-resposta { display: flex; align-items: center; gap: 4px 8px; align-self: stretch; min-width: 0; }
-.falta-campo { display: block; flex: 0 1 360px; min-width: 0; }
+.falta-resposta { display: flex; align-items: center; gap: 4px 8px; align-self: stretch; width: 100%; min-width: 0; }
+.falta-campo { display: block; flex: 0 1 360px; min-width: 12em; }
 .falta-campo .falta-chips { margin: 0; min-height: 34px; background: var(--papel); }
 .falta-campo .falta-chips .key { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .falta-incerto { flex: none; color: var(--falta); font-weight: 700; cursor: help; }

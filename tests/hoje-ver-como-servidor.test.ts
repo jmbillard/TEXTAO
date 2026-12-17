@@ -79,7 +79,8 @@ describe('o Hoje do Administrador (#276)', () => {
   it('o Precisa de você traz quem espera o OK e quem tem o OK sem função; os blocos das coordenações vêm juntos', async () => {
     const { como } = await preparado();
     const h = (await (await como(CHEFE)('/api/inicio')).json()) as Inicio;
-    expect(h.precisa?.map((i) => [i.id, i.n, i.nomes])).toEqual([
+    // as listas das Pendências vêm antes (#597: as Produções sem atração destes cards fictícios)
+    expect(h.precisa?.filter((i) => i.id !== 'producoes').map((i) => [i.id, i.n, i.nomes])).toEqual([
       ['esperando', 1, ['Bia']],
       ['semfuncao', 1, ['Caio Prado']],
     ]);

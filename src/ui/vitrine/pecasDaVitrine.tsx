@@ -40,7 +40,8 @@ import { Falta, FaltaDaCategoria, FaltaDasKeys, FaltaGravada, type Gravou } from
 import type { AtracaoDasPendencias } from '../../modelo/faltasDasAtracoes';
 import { ConfirmarApagar } from '../ConfirmarApagar';
 import { DialogoRecriar } from '../DialogoRecriar';
-import type { CardNaComparacao } from '../../modelo/pendencias';
+import type { CardNaComparacao, ProducaoDasPendencias } from '../../modelo/pendencias';
+import { ProducaoComFalta } from '../ProducaoComFalta';
 import { EscolhaDoEstilo } from '../EstiloVisual';
 import { RecomecarADemo } from '../RecomecarADemo';
 import { EtiquetaDaCampanha } from '../EtiquetaDaCampanha';
@@ -513,6 +514,10 @@ function VagasQueAbrem() {
 const v = (nome: string, Peca: () => ReactNode, extra: Partial<Variacao> = {}): Variacao => ({ nome, Peca, ...extra });
 
 /* Os cards de um caso de Duplicadas fictício (as Pendências, #594). */
+/** Uma Produção sem atração fictícia das Pendências (#597). */
+const producaoSemAtracao = (id: string, claquete: string, praca: string, o: Partial<ProducaoDasPendencias> = {}): ProducaoDasPendencias => ({ id, claquete, praca, codigo: id, url: 'https://trello.com/c/ficticio', entrega: '2026-12-18T21:00:00.000Z', faltas: ['atracao'], ...o });
+const ATRACOES_DA_VITRINE = ['Fim de Ano Exemplo', 'Show da Laje', 'Virada de Exemplo'];
+
 const cardNaComparacao = (codigo: string, o: Partial<CardNaComparacao> = {}): CardNaComparacao => ({
   card: `c0ffee00000000000000${codigo}`,
   producao: `p-${codigo}`,
@@ -1171,6 +1176,22 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('sem contexto: o nome não abre', () => (
         <div className="pd-tela">
           <AtracaoComFalta atracao={{ ...ATRACAO_COM_FALTA, nome: 'Novela Inventada', categoria: 'NOVELAS', claquetes: [], ligaveis: [], faltas: [{ campo: 'keys' }] }} categorias={CATEGORIAS_DA_VITRINE} gravar={(_c, valor, mesmoAssim) => gravarNaVitrine(valor, mesmoAssim)} corrigir={nada} />
+        </div>
+      ), { largo: true }),
+    ],
+  },
+  ProducaoComFalta: {
+    grupo: 'listas',
+    nota: 'Na Vitrine, escolher a atração não grava.',
+    variacoes: [
+      v('sem atração', () => (
+        <div className="pendencias">
+          <ProducaoComFalta producao={producaoSemAtracao('ca5e', 'Show da Laje 27/12 RJ', 'RJ')} atracoes={ATRACOES_DA_VITRINE} ligar={nada} />
+        </div>
+      ), { largo: true }),
+      v('a claquete repetida, sem prazo, com a recusa do servidor', () => (
+        <div className="pendencias">
+          <ProducaoComFalta producao={producaoSemAtracao('9ddf', 'Corrida da Virada 31/12 SP', 'SP', { entrega: null })} repetida atracoes={ATRACOES_DA_VITRINE} ligar={nada} recusa="O Teable recusou: fora do ar. Nada mudou no PROMeiro." />
         </div>
       ), { largo: true }),
     ],

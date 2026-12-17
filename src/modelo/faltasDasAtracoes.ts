@@ -1,5 +1,5 @@
-/* A aba Atrações das Pendências (#600): as faltas de cada atração do cadastro e os palpites, regra pura, a mesma no
-   servidor (que monta a lista) e no navegador (que confere a key antes de gravar).
+/* A aba Atrações das Pendências (#600): as faltas de cada atração do cadastro e os palpites, regra pura: o servidor
+   monta a lista e confere a key antes de gravar; o navegador usa os tipos e lê as keys do campo.
 
    - Falta: a atração sem key ou sem categoria. O acervo vazio vale "próprio" e não é falta. O projeto e o output são do
      #601.
