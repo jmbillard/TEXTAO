@@ -35,6 +35,9 @@ import { ImagemEmTelaCheia } from '../ImagemEmTelaCheia';
 import { BotaoDoGravador, GravadorDeVoz, PlayerDeVoz } from '../MensagemDeVoz';
 import { CaixinhaDoDesfazer } from '../desfazer';
 import { ComparacaoDosCards } from '../ComparacaoDosCards';
+import { AtracaoComFalta } from '../AtracaoComFalta';
+import { Falta, FaltaDaCategoria, FaltaDasKeys, FaltaGravada, type Gravou } from '../Falta';
+import type { AtracaoDasPendencias } from '../../modelo/faltasDasAtracoes';
 import { ConfirmarApagar } from '../ConfirmarApagar';
 import { DialogoRecriar } from '../DialogoRecriar';
 import type { CardNaComparacao } from '../../modelo/pendencias';
@@ -523,6 +526,24 @@ const cardNaComparacao = (codigo: string, o: Partial<CardNaComparacao> = {}): Ca
   url: 'https://trello.com/c/ficticio',
   ...o,
 });
+/** A falta na Vitrine (#600): gravar só espera um pouco; a key ARENA é de outra atração. */
+const gravarNaVitrine = async (keys: string[] | string, mesmoAssim = false): Promise<Gravou> => {
+  await new Promise((ok) => setTimeout(ok, 300));
+  if (!mesmoAssim && [keys].flat().includes('ARENA')) return { conferir: 'ARENA já é key de Torneio Inventado.' };
+};
+const CATEGORIAS_DA_VITRINE = ['ESPORTES', 'FILMES', 'NOVELAS', 'SHOWS'];
+const ATRACAO_COM_FALTA: AtracaoDasPendencias = {
+  id: 'recVitrine',
+  nome: 'Copa das Ruas',
+  categoria: '',
+  keys: [],
+  faltas: [
+    { campo: 'keys', palpite: { valor: 'COPA DAS RUAS' } },
+    { campo: 'categoria', palpite: { valor: 'ESPORTES', aviso: '2 das 3 atrações parecidas são desta categoria.' } },
+  ],
+  claquetes: ['COPA DAS RUAS 12/12 RJ', 'COPA DAS RUAS (Final) 14/12 SP'],
+  ligaveis: [{ id: 'p1', claquete: 'COPA DAS RUAS (Final) 14/12 SP', praca: 'SP' }],
+};
 const ARTES_DO_CASO = ['VINHETA', 'HOJE', 'TARJA'];
 const CARDS_DO_CASO = [
   cardNaComparacao('ca5e', { etapa: 'entregue', designers: ['Ana Exemplo'], artes: ARTES_DO_CASO.map((nome) => ({ nome, entregue: true })) }),
@@ -1108,6 +1129,49 @@ export const VITRINE: Record<string, NaVitrine> = {
             cardNaComparacao('b003', { claquete: 'Rio Fictício (B) 20/12 RJ', etapa: 'arquivada', roteiro: null }),
           ]}
         />
+      ), { largo: true }),
+    ],
+  },
+  Falta: {
+    grupo: 'listas',
+    nota: 'Na Vitrine, gravar só espera um pouco; a key ARENA é de outra atração e pede o "Usar mesmo assim".',
+    variacoes: [
+      v('as keys com o palpite firme', () => <FaltaDasKeys de="Copa das Ruas" palpite={{ valor: 'COPA DAS RUAS' }} gravar={gravarNaVitrine} />, { largo: true }),
+      v('as keys com o palpite incerto', () => <FaltaDasKeys de="Torneio da Laje" palpite={{ valor: 'LAJE', aviso: 'A key se parece com o nome, mas não é o começo dele: confira.' }} gravar={gravarNaVitrine} />, { largo: true }),
+      v('as keys sem palpite (escreva ARENA)', () => <FaltaDasKeys de="Arena Fictícia" gravar={gravarNaVitrine} />, { largo: true }),
+      v('a categoria com o palpite firme', () => <FaltaDaCategoria de="Copa das Ruas" palpite={{ valor: 'ESPORTES' }} categorias={CATEGORIAS_DA_VITRINE} gravar={(c) => gravarNaVitrine(c)} />, { largo: true }),
+      v('a categoria com o palpite incerto', () => <FaltaDaCategoria de="Show da Laje" palpite={{ valor: 'SHOWS', aviso: 'Só uma atração parecida é desta categoria.' }} categorias={CATEGORIAS_DA_VITRINE} gravar={(c) => gravarNaVitrine(c)} />, { largo: true }),
+      v('a categoria sem palpite', () => <FaltaDaCategoria de="Novela Inventada" categorias={CATEGORIAS_DA_VITRINE} gravar={(c) => gravarNaVitrine(c)} />, { largo: true }),
+      v('o valor gravado, com "corrigir"', () => (
+        <FaltaGravada rotulo="categoria" campo="categoria" corrigir={nada}>
+          ESPORTES
+        </FaltaGravada>
+      ), { largo: true }),
+      v('a linha só com o rótulo e a resposta', () => (
+        <Falta rotulo="keys" campo="keys" aviso="ARENA já é key de Torneio Inventado.">
+          <span>ARENA</span>
+        </Falta>
+      ), { largo: true }),
+    ],
+  },
+  AtracaoComFalta: {
+    grupo: 'listas',
+    nota: 'O nome abre o contexto; na Vitrine, gravar só espera um pouco.',
+    variacoes: [
+      v('duas faltas, com o contexto', () => (
+        <div className="pd-tela">
+          <AtracaoComFalta atracao={ATRACAO_COM_FALTA} categorias={CATEGORIAS_DA_VITRINE} gravar={(_c, valor, mesmoAssim) => gravarNaVitrine(valor, mesmoAssim)} corrigir={nada} />
+        </div>
+      ), { largo: true }),
+      v('uma gravada e uma que falta', () => (
+        <div className="pd-tela">
+          <AtracaoComFalta atracao={{ ...ATRACAO_COM_FALTA, keys: ['COPA DAS RUAS'], faltas: ATRACAO_COM_FALTA.faltas.slice(1) }} categorias={CATEGORIAS_DA_VITRINE} gravados={[{ campo: 'keys', valor: 'COPA DAS RUAS', passo: '1' }]} gravar={(_c, valor, mesmoAssim) => gravarNaVitrine(valor, mesmoAssim)} corrigir={nada} />
+        </div>
+      ), { largo: true }),
+      v('sem contexto: o nome não abre', () => (
+        <div className="pd-tela">
+          <AtracaoComFalta atracao={{ ...ATRACAO_COM_FALTA, nome: 'Novela Inventada', categoria: 'NOVELAS', claquetes: [], ligaveis: [], faltas: [{ campo: 'keys' }] }} categorias={CATEGORIAS_DA_VITRINE} gravar={(_c, valor, mesmoAssim) => gravarNaVitrine(valor, mesmoAssim)} corrigir={nada} />
+        </div>
       ), { largo: true }),
     ],
   },

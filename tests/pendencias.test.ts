@@ -27,23 +27,25 @@ const CASOS = [
 const passo = (id: string, em: string, itens: PassoResolvido['itens'], texto = `Passo ${id}`): PassoResolvido => ({ id, lista: 'duplicadas', texto, em, itens });
 let itens = 0;
 const item = (rotulo: string, naoDesfaz: string | null = null) => ({ id: String(++itens), rotulo, verbo: 'Devolver a Produção', naoDesfaz, confirma: null });
-const entrada = (duplicadas = CASOS, o: Partial<EntradaDasPendencias> = {}, resolvidos: PassoResolvido[] = []): EntradaDasPendencias => ({ itens: { duplicadas, resolvidos }, desligadas: [], soOlhar: false, ...o });
+const entrada = (duplicadas = CASOS, o: Partial<EntradaDasPendencias> = {}, resolvidos: PassoResolvido[] = []): EntradaDasPendencias => ({ itens: { atracoes: [], duplicadas, resolvidos }, desligadas: [], soOlhar: false, ...o });
+
+const duplicadas = <T extends { id: string }>(p: { listas: T[] }) => p.listas.find((l) => l.id === 'duplicadas')!;
 
 describe('as Pendências: a fila das Duplicadas e as contagens', () => {
   it('a fila única, do caso que espera há mais tempo ao mais novo, e a aba conta quantos são', () => {
     const p = pendencias(entrada());
     expect(p.itens.duplicadas.map((c) => c.id)).toEqual(['k2', 'k3', 'k1']);
-    expect(p.listas).toEqual([{ id: 'duplicadas', nome: 'Duplicadas', icone: 'paginas', total: 3, comPraca: true, desligada: false }]);
+    expect(duplicadas(p)).toEqual({ id: 'duplicadas', nome: 'Duplicadas', icone: 'paginas', total: 3, comPraca: true, desligada: false });
   });
 
   it('a lista desligada no servidor vem marcada', () => {
-    expect(pendencias(entrada([], { desligadas: ['duplicadas'] })).listas[0]).toMatchObject({ total: 0, desligada: true });
+    expect(duplicadas(pendencias(entrada([], { desligadas: ['duplicadas'] })))).toMatchObject({ total: 0, desligada: true });
   });
 
   it('a praça escolhida vale para a lista e para a contagem, e diz se há casos nas outras', () => {
     const p = pendencias(entrada(), { praca: 'SP' });
     expect(p.itens.duplicadas.map((c) => c.id)).toEqual(['k3', 'k1']);
-    expect(p.listas[0].total).toBe(2);
+    expect(duplicadas(p).total).toBe(2);
     expect(p.noutrasPracas.duplicadas).toBe(true);
     expect(pendencias(entrada(CASOS.filter((c) => c.praca === 'SP')), { praca: 'SP' }).noutrasPracas.duplicadas).toBe(false);
     expect(pendencias(entrada()).noutrasPracas.duplicadas).toBe(false);
@@ -55,15 +57,15 @@ describe('as Pendências: a fila das Duplicadas e as contagens', () => {
     expect(achar('RIO FICTICIO')).toEqual(['k2']);
     expect(achar('bb03')).toEqual(['k2']);
     expect(achar('  ')).toEqual(['k2', 'k3', 'k1']);
-    expect(pendencias(entrada(), { busca: 'cozinha' }).listas[0].total).toBe(3);
-    expect(pendencias(entrada(), { busca: 'cozinha', praca: 'RJ' }).listas[0].total).toBe(1);
+    expect(duplicadas(pendencias(entrada(), { busca: 'cozinha' })).total).toBe(3);
+    expect(duplicadas(pendencias(entrada(), { busca: 'cozinha', praca: 'RJ' })).total).toBe(1);
   });
 
   it('o card apagado sai do caso na hora, o caso fecha quando sobra um card, e a fila não muda de ordem', () => {
     const p = pendencias(entrada(), { apagadas: new Set(['p-aa01', 'p-bb02']) });
     expect(p.itens.duplicadas.map((c) => c.id)).toEqual(['k2', 'k3']);
     expect(p.itens.duplicadas[0].cards.map((c) => c.codigo)).toEqual(['bb01', 'bb03']);
-    expect(p.listas[0].total).toBe(2);
+    expect(duplicadas(p).total).toBe(2);
   });
 
   it('a linha que só o Teable tem (sem Produção) fica no caso', () => {
@@ -82,7 +84,7 @@ describe('os Resolvidos', () => {
 
   it('é a aba de depois das listas, do passo mais novo ao mais velho, e conta só os passos que ainda se desfazem', () => {
     const p = pendencias(entrada(CASOS, {}, HOJE));
-    expect(p.listas.map((l) => l.id)).toEqual(['duplicadas']);
+    expect(p.listas.map((l) => l.id)).toEqual(['atracoes', 'duplicadas']);
     expect(p.resolvidos).toEqual({ id: 'resolvidos', nome: 'Resolvidos', icone: 'historico', total: 2, comPraca: false, desligada: false });
     expect(p.itens.resolvidos.map((x) => x.id)).toEqual(['2', '3', '1']);
   });
@@ -124,13 +126,13 @@ describe('a aba em que a tela abre', () => {
     expect(abaInicial(listas, 'duplicadas')).toBe('duplicadas');
     expect(abaInicial(listas, 'resolvidos')).toBe('resolvidos');
     expect(abaInicial(listas, 'outra')).toBe('duplicadas');
-    expect(abaInicial(pendencias(entrada([])).listas)).toBe('duplicadas');
+    expect(abaInicial(pendencias(entrada([])).listas)).toBe('atracoes');
   });
 
   it('os Resolvidos não abrem a tela sozinhos, mesmo com o que desfazer', () => {
     const p = pendencias(entrada([], {}, [passo('1', '2026-12-17T12:05:00.000Z', [item('Um')])]));
     expect(p.resolvidos.total).toBe(1);
-    expect(abaInicial(p.listas)).toBe('duplicadas');
+    expect(abaInicial(p.listas)).toBe('atracoes');
   });
 });
 

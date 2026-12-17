@@ -4,6 +4,7 @@ import { horaEmSaoPaulo } from '../modelo/pauta';
 import { pracaComDe, pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
 import { abaInicial, LISTAS_A_RESOLVER, pendencias, RESOLVIDOS, temProducao, type CardComProducao, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type IdDaLista, type ItemDa, type ItemDoPasso, type PassoResolvido } from '../modelo/pendencias';
 import { apagarOCard, useApagadas, useRelerQuandoMudar, voltaram } from './apagarDoCard';
+import { AtracaoComFalta, useGravarNasAtracoes } from './AtracaoComFalta';
 import { Dobra } from './ArtesQueRecolhem';
 import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
@@ -22,6 +23,9 @@ import './pendencias.css';
    As regras (a praça, a busca, a ordem, as contagens) moram no modelo puro (`modelo/pendencias.ts`); aqui, cada lista
    tem só a linha do item (`LinhasDasListas`).
 
+   Nas Atrações (#600), cada atração com falta num cartão (`AtracaoComFalta`): as keys e a categoria se gravam ali, e o
+   foco passa à falta seguinte do cartão ou ao cartão seguinte.
+
    Nas Duplicadas, o caso só abre ao clicar: no computador, ao lado da lista, só com o título; no celular, dentro do
    próprio cartão. A lixeira de cada card apaga pela rota que já existe (escondida no modo só olhar), e cada apagar tem
    a sua caixinha do desfazer (60 s), que guarda o lugar dela no pé.
@@ -33,7 +37,7 @@ import './pendencias.css';
 
 const TODAS_AS_PRACAS = 'todas';
 const LARGO = '(min-width: 1100px)';
-const NADA: EntradaDasPendencias = { itens: { duplicadas: [], resolvidos: [] }, desligadas: [], soOlhar: true };
+const NADA: EntradaDasPendencias = { itens: { atracoes: [], duplicadas: [], resolvidos: [] }, desligadas: [], soOlhar: true };
 /** O foco espera a vaga que fecha e a que abre, com folga para a máquina ocupada. */
 const ESPERA_DO_FOCO = 4 * DURACAO_VAGA;
 
@@ -165,6 +169,16 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
   useEffect(() => void ler(), [ler]);
   useRelerQuandoMudar(ler);
 
+  /** Depois de gravar numa atração, o foco passa à falta seguinte do cartão ou ao cartão seguinte (ou ao fim da lista). */
+  const depoisDaAtracao = (atracao: { id: string }) => {
+    const ids = p.itens.atracoes.map((x) => x.id);
+    const n = ids.indexOf(atracao.id);
+    const falta = (id: string) => `[data-linha="${id}"] [data-foco]`;
+    const el = raiz.current;
+    if (el) focarQuandoAparecer(el, [falta(atracao.id), ...ids.slice(n + 1).map(falta), ...ids.slice(0, n).reverse().map(falta), '[data-fim] button', '[data-fim]']);
+  };
+  const naAtracao = useGravarNasAtracoes({ reler: ler, depois: depoisDaAtracao, avisar: setFalha });
+
   const p = pendencias(entrada ?? NADA, { praca, busca, apagadas });
   const abas = [...p.listas, p.resolvidos];
   const aba = abaInicial(p.listas, pedida);
@@ -243,6 +257,17 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
 
   const comparacao = (c: CasoDasPendencias) => <ComparacaoDosCards key={c.id} titulo={c.titulo} cards={c.cards} recusa={recusas[c.id]} apagar={soOlhar ? undefined : (card, ficam) => void apagar(c, card, ficam)} />;
   const linhas: LinhasDasListas = {
+    atracoes: (a) => (
+      <AtracaoComFalta
+        atracao={a}
+        categorias={entrada?.categorias ?? []}
+        gravados={naAtracao.gravados[a.id]}
+        inicial={naAtracao.iniciais[a.id]}
+        corrigindo={naAtracao.corrigindo.has(a.id)}
+        gravar={(campo, valor, mesmoAssim) => naAtracao.gravar(a, campo, valor, mesmoAssim)}
+        corrigir={(g) => void naAtracao.corrigir(a, g)}
+      />
+    ),
     duplicadas: (c) => {
       const aberto = ativo === c.id;
       return (
@@ -347,6 +372,7 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
           )}
         </div>
         {recriando && <DialogoRecriar apagado={recriando.item.confirma} recriar={() => recriarPeloPasso(recriando)} depois={() => depoisDoDesfazer(recriando.passo, recriando.item)} fechar={() => setRecriando(null)} />}
+        {naAtracao.caixinha}
         <div className="pd-pe" aria-hidden="true" />
       </main>
     </div>

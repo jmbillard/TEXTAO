@@ -124,7 +124,7 @@ describe('a rota de leitura das Pendências', () => {
 
   it('sem a produção da arte, as Duplicadas vêm desligadas', async () => {
     const { ler } = await preparado({ TEABLE_PG_URL: '' });
-    expect(await ler()).toEqual({ itens: { duplicadas: [], resolvidos: [] }, desligadas: ['duplicadas'], soOlhar: true });
+    expect(await ler()).toEqual({ itens: { atracoes: [], duplicadas: [], resolvidos: [] }, desligadas: ['duplicadas'], soOlhar: true, categorias: [] });
   });
 
   it('recusa quem não é Administrador, e o Administrador no "ver como" outro papel', async () => {

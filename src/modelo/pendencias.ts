@@ -5,10 +5,12 @@
 
    As listas a resolver são dados: cada uma diz o nome, o ícone, a praça do item (quando a praça escolhida vale para
    ela), onde a busca procura, a ordem da fila e como o que foi apagado nesta janela sai dela. Uma lista nova é uma linha
-   em `ItensAResolver` e uma em `LISTAS_A_RESOLVER`. Por enquanto, só as Duplicadas (a fila única dos casos dos últimos
-   90 dias, sem classificação nem palpite de qual card sai). Depois delas, sempre, a aba dos Resolvidos (os passos que a
-   pessoa deu hoje, que o servidor guarda, com o que ainda se desfaz). */
+   em `ItensAResolver` e uma em `LISTAS_A_RESOLVER`. As Atrações (#600: as do cadastro sem key ou sem categoria,
+   `faltasDasAtracoes.ts`) e as Duplicadas (a fila única dos casos dos últimos 90 dias, sem classificação nem palpite de
+   qual card sai). Depois delas, sempre, a aba dos Resolvidos (os passos que a pessoa deu hoje, que o servidor guarda,
+   com o que ainda se desfaz). */
 import type { CardParaRecriar } from './duplicadas.ts';
+import type { AtracaoDasPendencias } from './faltasDasAtracoes.ts';
 import type { Etapa } from './producao.ts';
 import { semAcento } from './vocabularios.ts';
 
@@ -74,6 +76,8 @@ export interface PassoResolvido {
 
 /** Os itens das listas do que falta resolver. Uma lista nova é uma linha aqui e uma em `LISTAS_A_RESOLVER`. */
 export interface ItensAResolver {
+  /** as atrações do cadastro com falta (#600) */
+  atracoes: AtracaoDasPendencias[];
   duplicadas: CasoDasPendencias[];
 }
 export type IdDaListaAResolver = keyof ItensAResolver;
@@ -91,13 +95,15 @@ export interface EntradaDasPendencias {
   desligadas: IdDaListaAResolver[];
   /** o modo só olhar das Duplicadas (DUPLICADAS_SO_OLHAR, o mesmo da tela antiga): a lixeira fica escondida */
   soOlhar: boolean;
+  /** as categorias das atrações, na ordem do cadastro: as opções do seletor da categoria (#600) */
+  categorias?: string[];
 }
 
 /** O que toda aba diz: o nome, o ícone, onde a busca procura e a ordem da fila. */
 interface Aba<T> {
   nome: string;
   /** o nome do ícone do app (`Icone`) */
-  icone: 'paginas' | 'historico';
+  icone: 'atracao' | 'paginas' | 'historico';
   /** onde a busca procura */
   textos: (item: T) => string[];
   /** a ordem da fila */
@@ -125,6 +131,15 @@ const quando = (iso: string | null | undefined) => (iso ? Date.parse(iso) : Infi
 const virouCaso = (c: CasoDasPendencias) => quando(c.cards[1]?.entrada);
 
 export const LISTAS_A_RESOLVER: { [K in IdDaListaAResolver]: ListaAResolver<ItemDa<K>> } = {
+  atracoes: {
+    nome: 'Atrações',
+    icone: 'atracao',
+    unidade: { um: 'atração', varios: 'atrações' },
+    desligada: 'As Atrações estão desligadas: o servidor não leu o cadastro das atrações.',
+    titulo: (a) => a.nome,
+    textos: (a) => [a.nome, ...a.keys, ...a.claquetes],
+    ordem: (a, b) => a.nome.localeCompare(b.nome, 'pt-BR') || a.id.localeCompare(b.id),
+  },
   duplicadas: {
     nome: 'Duplicadas',
     icone: 'paginas',
@@ -157,7 +172,7 @@ export const RESOLVIDOS: Aba<PassoResolvido> & { vazio: string } = {
 const seDesfaz = (p: PassoResolvido) => p.itens.some((i) => !i.naoDesfaz);
 
 /** As listas a resolver, na ordem das abas (os Resolvidos vêm depois delas). */
-export const ORDEM_DAS_LISTAS: readonly IdDaListaAResolver[] = ['duplicadas'];
+export const ORDEM_DAS_LISTAS: readonly IdDaListaAResolver[] = ['atracoes', 'duplicadas'];
 
 export interface ContagemDaLista<K extends IdDaLista = IdDaLista> {
   id: K;
@@ -211,7 +226,7 @@ export function pendencias(entrada: EntradaDasPendencias, pedido: Pedido = {}): 
   const noutrasPracas = {} as Record<IdDaListaAResolver, boolean>;
   const listas = ORDEM_DAS_LISTAS.map((id): ContagemDaLista<IdDaListaAResolver> => {
     const l = daLista(id, entrada.itens[id], pedido);
-    itens[id] = l.itens;
+    (itens as Record<IdDaListaAResolver, unknown>)[id] = l.itens;
     noutrasPracas[id] = l.noutrasPracas;
     const { nome, icone, praca } = LISTAS_A_RESOLVER[id];
     return { id, nome, icone, total: l.total, comPraca: !!praca, desligada: entrada.desligadas.includes(id) };

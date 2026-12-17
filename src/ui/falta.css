@@ -1,0 +1,29 @@
+/* A falta (#600): uma linha por propriedade, o rótulo (sans, --tinta2), a resposta e as ações. Uma camada só: sem fundo
+   dentro do cartão. No celular, empilha, com alvos de 44 px. */
+.falta { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; min-width: 0; }
+.falta-rotulo { font: 500 12.5px/34px var(--sans); color: var(--tinta2); }
+.falta-valor { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.falta[data-gravada] .falta-valor { padding-top: 6px; }
+.falta-acoes { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 10px; min-width: 0; }
+.falta-resposta { display: flex; align-items: center; gap: 4px 8px; align-self: stretch; min-width: 0; }
+.falta-campo { display: block; flex: 0 1 360px; min-width: 0; }
+.falta-campo .falta-chips { margin: 0; min-height: 34px; background: var(--papel); }
+.falta-campo .falta-chips .key { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.falta-incerto { flex: none; color: var(--falta); font-weight: 700; cursor: help; }
+.falta-aceitar { justify-content: center; width: 34px; min-width: 34px; padding: 0; color: var(--tinta); }
+.falta-aviso { display: flex; align-items: baseline; gap: 6px; color: var(--falta); font-size: 12.5px; font-weight: 500; overflow-wrap: anywhere; min-width: 0; }
+.falta-botao { height: auto; min-height: 34px; padding: 6px 13px; font-weight: 600; white-space: normal; text-align: left; line-height: 1.25; }
+.falta-gravado { display: inline-flex; align-items: center; gap: 6px; color: var(--tinta2); font-size: 12.5px; }
+.falta-escolha { min-width: 0; max-width: 100%; }
+
+@media (max-width: 700px) {
+  .falta { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .falta-rotulo { line-height: 1.4; }
+  .falta[data-gravada] .falta-valor { padding-top: 0; }
+  .falta-campo { flex: 1 1 auto; }
+  .falta-acoes { justify-content: flex-start; }
+}
+@media (max-width: 600px), (pointer: coarse) {
+  .falta-campo .falta-chips, .falta-botao, .falta-corrigir { min-height: 44px; }
+  .falta-aceitar { width: 44px; min-width: 44px; height: 44px; }
+}

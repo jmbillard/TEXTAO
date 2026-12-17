@@ -296,8 +296,9 @@ export function BalaoDeEscolha({
     return () => void fora.style.removeProperty('--folga-do-balao');
   }, [dentro?.caixa, dentro?.de, largura, vistas.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const larguraNoPe = Math.min(largura, window.innerWidth - 2 * FOLGA_DO_BALAO);
+  // a folha que sobe para acima da caixinha do Desfazer aberta, em vez de ficar embaixo dela
   const lugar: CSSProperties = folhaQueSobe
-    ? { position: 'fixed', left: FOLGA_DO_BALAO, right: FOLGA_DO_BALAO, top: 'auto', bottom: FOLGA_DO_BALAO, width: 'auto', maxHeight: '70vh' }
+    ? { position: 'fixed', left: FOLGA_DO_BALAO, right: FOLGA_DO_BALAO, top: 'auto', bottom: `calc(${FOLGA_DO_BALAO}px + var(--sobe-do-desfazer, 0px))`, width: 'auto', maxHeight: '70vh' }
     : dentro
     ? naCaixa
     : aoLado

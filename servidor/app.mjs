@@ -512,7 +512,8 @@ export function semCadastro(claquetes, programas, ignoradas = new Set(), pracas 
   const keys = [...grupos.values()]
     .map((g) => {
       const ordem = maisNovas(g.claquetes);
-      return { key: g.key, roteiros: ordem.length, exemplos: ordem.slice(0, 2).map(([c]) => c), sugestao: parecida(g.key) };
+      // as claquetes (até 10, as mais novas): o contexto da atração nas Pendências (#600)
+      return { key: g.key, roteiros: ordem.length, exemplos: ordem.slice(0, 2).map(([c]) => c), claquetes: ordem.slice(0, 10).map(([c]) => c), sugestao: parecida(g.key) };
     })
     .sort((a, b) => b.roteiros - a.roteiros || a.key.localeCompare(b.key));
   return { keys, reconhecidas: { total: reconhecidas.size, amostra: maisNovas(reconhecidas).slice(0, AMOSTRA_RECONHECIDAS).map(([c]) => c) } };
@@ -1907,7 +1908,36 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   apagarDoCard.retomar();
   /** Quem fez, como o Registro e o apagar guardam: o nome de designer, se a pessoa é uma. */
   const porDe = (eu) => ({ email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email });
-  const leituraDasPendencias = criarPendencias({ db, duplicadas: () => geracao.duplicadas, producoes, apagarDoCard, veAsPendencias: veAsPendenciasDe, porDe, relogio });
+  /** O Sem cadastro (a Configuração › Atrações e a aba Atrações das Pendências): as keys das claquetes dos últimos 90
+      dias (a fila e a produção) que nenhuma atração reconhece. */
+  async function lerSemCadastro() {
+    const desde = new Date(Date.now() - 90 * 86_400_000).toISOString();
+    const voc = await vocabulario.ler();
+    const claquetes = [
+      ...q.claquetesDaFila.all(desde).map((l) => ({ claquete: String(l.claquete ?? ''), em: String(l.em ?? '') })),
+      ...((await trello.claquetesRecentes?.(90).catch(() => [])) ?? []),
+    ].filter((c) => c.claquete.trim());
+    return semCadastro(claquetes, voc.programas ?? [], new Set(q.ignoradas.all().map((l) => l.key)), pracas);
+  }
+  /** As Produções sem atração (o contexto da aba Atrações: as que a key liga), pela leitura de sempre da claquete. */
+  async function producoesSemAtracao() {
+    const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
+    const desde = new Date(Date.now() - 90 * 86_400_000).toISOString();
+    return producoes
+      .naTela(desde, (claquete) => atracaoPelaClaquete(claquete, programas, pracas))
+      .filter((p) => !p.atracao)
+      .map((p) => ({ id: p.id, claquete: p.claquete, praca: p.praca }));
+  }
+  const leituraDasPendencias = criarPendencias({
+    db,
+    duplicadas: () => geracao.duplicadas,
+    producoes,
+    apagarDoCard,
+    veAsPendencias: veAsPendenciasDe,
+    porDe,
+    relogio,
+    atracoes: { cadastros: () => cadastros, semCadastro: async () => (await lerSemCadastro()).keys, producoesSemAtracao, pracas: () => pracas },
+  });
   const leituraDosChecklists = agendar(() => releituraPronta.then(() => checklistDoCard.releitura()), 5 * UM_MINUTO);
   leituraDosChecklists?.unref?.();
 
@@ -7043,13 +7073,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // as keys que aparecem nas claquetes dos últimos 90 dias (produção e fila) e não são de nenhuma atração.
       // Com ?com=reconhecidas, vem também quantas claquetes têm atração (e uma amostra): { keys, reconhecidas }.
       // Sem pedir, a resposta continua a lista de keys (uma aba aberta com o app antigo segue funcionando).
-      const desde = new Date(Date.now() - 90 * 86_400_000).toISOString();
-      const voc = await vocabulario.ler();
-      const claquetes = [
-        ...q.claquetesDaFila.all(desde).map((l) => ({ claquete: String(l.claquete ?? ''), em: String(l.em ?? '') })),
-        ...((await trello.claquetesRecentes?.(90).catch(() => [])) ?? []),
-      ].filter((c) => c.claquete.trim());
-      const r = semCadastro(claquetes, voc.programas ?? [], new Set(q.ignoradas.all().map((l) => l.key)), pracas);
+      const r = await lerSemCadastro();
       const comReconhecidas = new URL(req.url, 'http://x').searchParams.get('com') === 'reconhecidas';
       return json(res, 200, comReconhecidas ? r : r.keys);
     }
@@ -7614,7 +7638,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!card && !producao) return json(res, 400, { erro: 'Falta o card ou a Produção.' });
       return json(res, 200, producoes.linhaDoTempo({ card, producao }));
     }
-    if (['/api/pendencias', '/api/pendencias/contagem', '/api/pendencias/apagar', '/api/pendencias/desfazer'].includes(caminho)) return leituraDasPendencias.rota(req, res, eu, caminho);
+    if (['/api/pendencias', '/api/pendencias/contagem', '/api/pendencias/apagar', '/api/pendencias/desfazer', '/api/pendencias/atracao'].includes(caminho)) return leituraDasPendencias.rota(req, res, eu, caminho);
     if (caminho === '/api/duplicadas' || ['caso', 'registro', 'ignorar', 'reabrir', 'apagar', 'modo', 'copia', 'recriar', 'apagar-producao', 'devolver-producao'].some((r) => caminho === `/api/duplicadas/${r}`)) return rotaDasDuplicadas(req, res, eu, caminho);
     if (caminho === '/api/cadastros/ilhas' || caminho.startsWith('/api/cadastros/ilhas/')) return rotaDasIlhas(req, res, eu, caminho);
     if (caminho === '/api/escala-da-arte' || caminho.startsWith('/api/escala-da-arte/')) return rotaDaEscalaDaArte(req, res, eu, caminho);

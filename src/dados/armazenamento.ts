@@ -19,6 +19,7 @@ import type { CicloDoRoteiro } from '../modelo/cicloDoRoteiro';
 import type { AvisoDoHoje } from '../modelo/avisosDoHoje';
 import type { ArtesDoRoteiro } from '../modelo/artesDoRoteiro';
 import type { EntradaDasPendencias } from '../modelo/pendencias';
+import type { CampoDaAtracao } from '../modelo/faltasDasAtracoes';
 import type { DicaNoCard } from '../modelo/copiaDasArtes';
 import type { RascunhoGuardado } from '../modelo/pedidoAvulso';
 import { redatorNoTexto, sugestoesDoRedator, type RedatorDoHistorico } from '../modelo/redator';
@@ -2584,6 +2585,10 @@ export const contarPendencias = () => pedir<{ total: number }>('/api/pendencias/
 export const apagarProducaoPelasPendencias = (producao: string, fica: string | null) => pedir<{ feito: true; producao: string; trello: boolean; teable: boolean }>('/api/pendencias/apagar', { method: 'POST', body: JSON.stringify({ producao, fica }) });
 /** O desfazer dos Resolvidos (#596): o passo inteiro ou um registro dele (`item`, o id); devolve as Produções que voltaram
     e os cards recriados. */
+/** A aba Atrações das Pendências (#600): grava as keys ou a categoria pelo cadastro de atrações e guarda o passo. A key
+    que já é de outra atração volta com `conferir`, sem gravar, até o `mesmoAssim`. */
+export const gravarNaAtracaoPelasPendencias = (atracao: string, campo: CampoDaAtracao, valor: string | string[], mesmoAssim = false) =>
+  pedir<{ feito: true; passo: string } | { conferir: string }>('/api/pendencias/atracao', { method: 'POST', body: JSON.stringify({ atracao, campo, valor, mesmoAssim }) });
 export const desfazerPassoDasPendencias = (passo: string, item?: string) => pedir<{ feito: true; producoes: string[]; recriados: RecriadoDaDuplicada[] }>('/api/pendencias/desfazer', { method: 'POST', body: JSON.stringify({ passo, item }) });
 export const devolverProducaoDaDuplicada = (producao: string) => pedir<{ feito: true; producao: string }>('/api/duplicadas/devolver-producao', { method: 'POST', body: JSON.stringify({ producao }) });
 export const devolverProducao = (producao: string) => pedir<{ feito: true; producao: string }>('/api/producoes/devolver', { method: 'POST', body: JSON.stringify({ producao }) });

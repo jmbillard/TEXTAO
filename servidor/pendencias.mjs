@@ -11,11 +11,15 @@
  * o card é recriado da cópia (#68), com a confirmação da tela. A Produção que voltou por fora (a caixinha do desfazer, o
  * Desfazer do card aberto) conta como desfeita, também quando é apagada de novo depois.
  *
+ * As Atrações (#600, servidor/atracoes-das-pendencias.mjs): as atrações do cadastro sem key ou sem categoria;
+ * POST /api/pendencias/atracao { atracao, campo, valor, mesmoAssim? } grava pelo cadastro de atrações e guarda o passo.
+ *
  * GET /api/pendencias/contagem { total } é a bolinha da porta da Configuração (#595): quantos itens as listas com o que
  * resolver têm, contados como a tela conta (`portas`, que o bloco Pendências do Hoje também usa).
  */
 import { codigoDoCard } from '../src/modelo/duplicadas.ts';
 import { listasComPendencias, quantasPendencias } from '../src/modelo/pendencias.ts';
+import { criarAtracoesDasPendencias } from './atracoes-das-pendencias.mjs';
 import { criarPassosDasPendencias } from './passos-das-pendencias.mjs';
 import { json, lerCorpo } from './http.mjs';
 import { artesDoChecklist } from './producoes.mjs';
@@ -49,12 +53,15 @@ function tipoDoApagar({ producoes, apagarDoCard, duplicadas }) {
  * @param deps.veAsPendencias (eu) => quem pede vê as Pendências
  * @param deps.porDe (eu) => { email, nome }: quem fez, como o Registro guarda
  * @param deps.relogio () => o instante de agora
+ * @param deps.atracoes o que a aba Atrações (#600, servidor/atracoes-das-pendencias.mjs) lê: { cadastros, semCadastro,
+ *   producoesSemAtracao, pracas }
  * @returns { ler, portas, rota, registrar }: `ler(eu)` monta a entrada ({ itens, desligadas, soOlhar }); `portas()`, as
  *   listas com itens (as linhas do bloco Pendências do Hoje); `rota` responde ao GET, à contagem,
  *   ao apagar e ao desfazer; `registrar` guarda um passo pronto (os testes: o lote de vários registros)
  */
-export function criarPendencias({ db, duplicadas, producoes, apagarDoCard, veAsPendencias, porDe, relogio }) {
-  const passos = criarPassosDasPendencias({ db, relogio, tipos: { [APAGAR_DA_DUPLICADA]: tipoDoApagar({ producoes, apagarDoCard, duplicadas }) } });
+export function criarPendencias({ db, duplicadas, producoes, apagarDoCard, veAsPendencias, porDe, relogio, atracoes: deAtracoes }) {
+  const atracoes = criarAtracoesDasPendencias({ ...deAtracoes, registrar: (p) => passos.registrar(p) });
+  const passos = criarPassosDasPendencias({ db, relogio, tipos: { [APAGAR_DA_DUPLICADA]: tipoDoApagar({ producoes, apagarDoCard, duplicadas }), ...atracoes.tipos } });
   const envioDoCard = db.prepare('SELECT em FROM envios WHERE card_id = ? ORDER BY em DESC LIMIT 1');
 
   function cardDoCaso(l, p) {
@@ -74,10 +81,11 @@ export function criarPendencias({ db, duplicadas, producoes, apagarDoCard, veAsP
 
   async function ler(eu) {
     const d = duplicadas();
-    const casos = await d.casosPendentes();
+    const [casos, daAtracao] = await Promise.all([d.casosPendentes(), atracoes.ler()]);
     const daProducao = producoes.dasVarias(casos.flatMap((k) => k.linhas.map((l) => l.producao).filter(Boolean)));
     return {
       itens: {
+        atracoes: daAtracao.itens,
         duplicadas: casos.map((k) => ({
           id: k.id,
           titulo: k.linhas[0].claquete,
@@ -87,8 +95,9 @@ export function criarPendencias({ db, duplicadas, producoes, apagarDoCard, veAsP
         // sem quem lê (a contagem de fora da tela), sem os passos de alguém
         resolvidos: eu ? passos.doDia(eu.email) : [],
       },
-      desligadas: d.ligado ? [] : ['duplicadas'],
+      desligadas: [...(daAtracao.desligada ? ['atracoes'] : []), ...(d.ligado ? [] : ['duplicadas'])],
       soOlhar: !!d.soOlhar,
+      categorias: daAtracao.categorias,
     };
   }
 
@@ -109,12 +118,14 @@ export function criarPendencias({ db, duplicadas, producoes, apagarDoCard, veAsP
   }
 
   /** O desfazer dos Resolvidos: `item`, quando vem, é o id de um item do passo. */
-  function desfazer({ passo, item = null }, eu) {
+  async function desfazer({ passo, item = null }, eu) {
     if (item !== null && !(typeof item === 'string' && /^\d{1,12}$/.test(item))) return { status: 400, corpo: { erro: 'Diga qual registro do passo desfazer.' } };
+    // o desfazer confere o cadastro de agora
+    await atracoes.renovar();
     return passos.desfazer(String(passo ?? ''), { item, quem: eu.email, por: porDe(eu) });
   }
 
-  const ACOES = { '/api/pendencias/apagar': apagar, '/api/pendencias/desfazer': desfazer };
+  const ACOES = { '/api/pendencias/apagar': apagar, '/api/pendencias/desfazer': desfazer, '/api/pendencias/atracao': atracoes.gravar };
 
   /** As listas com itens, em todas as praças e sem os passos de alguém: o que as portas mostram. */
   const portas = async () => listasComPendencias(await ler());
