@@ -1266,8 +1266,34 @@ export function PalpiteAMao({ sugestao, aceitar, recusar, comMotivo = true, esco
 /** Escolher um nome da lista do Teable (redatores, editores), com busca; vazio mostra os ??? à mão.
     Também aceita um nome que não está na lista. Com `palpite` (o redator sugerido), o palpite à mão ocupa o lugar dos
     ???, e os três estados (sugerido, aceito, recusado) trocam no mesmo lugar, com fade. `soLeitura`: o valor aceito é
-    só texto (a ficha da fila). */
-export function EscolhaDeNome({ rotulo, valor, opcoes, mudar, semente, palpite, soLeitura = false, vazio }: { rotulo: string; valor: string; opcoes: () => string[]; mudar: (v: string) => void; semente: string; palpite?: PalpiteNoCampo; soLeitura?: boolean; /** o que o campo vazio mostra no lugar dos ??? à mão (o "escolher" do redator na revisão, #240) */ vazio?: React.ReactNode }) {
+    só texto (a ficha da fila). `botao` e `envolver` trocam o botão e a caixa da lista (as Pendências, #598: o botão e o
+    balão do seletor do card aberto, que no celular vira a folha no pé). */
+export function EscolhaDeNome({
+  rotulo,
+  valor,
+  opcoes,
+  mudar,
+  semente,
+  palpite,
+  soLeitura = false,
+  vazio,
+  botao,
+  envolver,
+}: {
+  rotulo: string;
+  valor: string;
+  opcoes: () => string[];
+  mudar: (v: string) => void;
+  semente: string;
+  palpite?: PalpiteNoCampo;
+  soLeitura?: boolean;
+  /** o que o campo vazio mostra no lugar dos ??? à mão (o "escolher" do redator na revisão, #240) */
+  vazio?: React.ReactNode;
+  /** o botão que abre e fecha a lista, no lugar do de sempre (sem `palpite`) */
+  botao?: (aberta: boolean, alternar: () => void) => React.ReactNode;
+  /** a caixa em volta da lista, sempre montada: é ela que mostra a lista só quando `aberta` */
+  envolver?: (lista: React.ReactNode, aberta: boolean) => React.ReactNode;
+}) {
   const [aberta, setAberta] = useState(false);
   const [busca, setBusca] = useState('');
   const [marcado, setMarcado] = useState(0);
@@ -1329,7 +1355,7 @@ export function EscolhaDeNome({ rotulo, valor, opcoes, mudar, semente, palpite, 
   return (
     <div className={`escolha-nome ${estado ? `com-palpite ${estado}` : ''}`} ref={caixa}>
       {!palpite ? (
-        gatilho()
+        (botao?.(aberta, () => setAberta((v) => !v)) ?? gatilho())
       ) : (
         // as três camadas ocupam a mesma célula: só a do estado aparece, e a troca é um fade no mesmo lugar
         <span className="troca">
@@ -1346,7 +1372,7 @@ export function EscolhaDeNome({ rotulo, valor, opcoes, mudar, semente, palpite, 
           </span>
         </span>
       )}
-      {aberta && (
+      {(envolver ?? ((l, sim) => sim && l))(
         <div className="escolha-nome-menu" role="dialog" aria-label={`Escolher ${rotulo.toLowerCase()}`}>
           <input
             autoFocus
@@ -1374,7 +1400,8 @@ export function EscolhaDeNome({ rotulo, valor, opcoes, mudar, semente, palpite, 
               Deixar em branco
             </button>
           )}
-        </div>
+        </div>,
+        aberta,
       )}
     </div>
   );

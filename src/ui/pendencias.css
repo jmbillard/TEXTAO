@@ -39,8 +39,9 @@
 .pd-sub { flex: 1 1 100%; color: var(--tinta2); font-size: 12.5px; }
 .pd-dobra { min-width: 0; }
 
-/* as Produções (#597): no computador, uma linha só (a claquete, a praça, a entrega e o Trello), e o seletor do que
-   falta numa coluna fixa depois do nome, a atração na primeira; a claquete longa quebra para a segunda linha */
+/* as Produções (#597, #598): no computador, uma linha só (a claquete, a praça, a entrega e o Trello), e o seletor do que
+   falta numa coluna fixa depois do nome, a atração na primeira e o redator na segunda; a claquete longa quebra para a
+   segunda linha */
 .pd-producao { grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding-block: 6px; }
 .pd-producao-quem { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; min-width: 0; }
 .pd-producao-nome { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; min-width: 0; }
@@ -82,6 +83,7 @@
   .pd-tela h1 { font-size: 30px; }
   .pd-linha { padding: 12px 14px; }
   .pd-producao { grid-template-columns: minmax(0, 1fr); padding-block: 8px; }
+  .pd-producao-seletores { flex-wrap: wrap; }
   .pd-producao-coluna { width: auto; }
   .pd-producao-coluna:empty { display: none; }
   .pd-seletor { padding-left: 8px; }
@@ -91,7 +93,7 @@
   .pd-linha-nome, .pd-abas > button { min-height: 44px; }
   .pd-praca > button { min-height: 44px; }
   .pd-passo-desfazer, .pd-passo-ver, .pd-passo-item .botao-texto { min-height: 44px; }
-  .pd-seletor > button, .pd-pilulas > button { min-height: 44px; }
+  .pd-seletor .cu-valor, .pd-pilulas > button { min-height: 44px; }
 }
 @media (max-width: 600px) {
   /* a folha do seletor (`--sobe-da-folha`) também guarda o lugar dela: o último cartão sobe para cima da folha */

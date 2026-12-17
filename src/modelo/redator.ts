@@ -1,3 +1,4 @@
+import { TEXTO_SEM_REDATOR } from './exportar';
 import type { Meta, NoJSON, SugestaoRedator } from './tipos';
 
 /* A sugestão de redator. Quando o roteiro chega sem redator, o PROMeiro procura um nome em duas fontes: o texto do
@@ -144,6 +145,19 @@ export function recusarPalpite(meta: Pick<Meta, 'redator' | 'sugestoesRedator' |
   const ja = meta.redatorRecusado ?? [];
   if (!s || ja.some((n) => normal(n) === normal(s.nome))) return { redatorRecusado: ja };
   return { redatorRecusado: [...ja, s.nome] };
+}
+
+/**
+ * O redator gravado no Roteiro de fora da revisão (as Pendências, #598). Com o nome, o "Sem redator" sai do que revisar,
+ * como no Escolher da revisão. Com `undefined` (o desfazer), o campo sai, e o "Sem redator" volta se `voltaARevisar`.
+ * @returns a meta nova e se o "Sem redator" estava no que revisar
+ */
+export function metaComRedator<M extends Partial<Pick<Meta, 'redator' | 'revisar'>>>(meta: M, redator: string | undefined, voltaARevisar = false): { meta: M; tinhaARevisar: boolean } {
+  const revisar = meta.revisar ?? [];
+  const tinhaARevisar = revisar.includes(TEXTO_SEM_REDATOR);
+  const { redator: _, ...resto } = meta;
+  if (redator) return { meta: { ...resto, redator, ...(meta.revisar ? { revisar: revisar.filter((t) => t !== TEXTO_SEM_REDATOR) } : {}) } as M, tinhaARevisar };
+  return { meta: { ...resto, ...(voltaARevisar && !tinhaARevisar ? { revisar: [...revisar, TEXTO_SEM_REDATOR] } : {}) } as M, tinhaARevisar };
 }
 
 /** Os sugeridos que vão no topo do menu do Escolher: os palpites que ninguém recusou, com o motivo. */

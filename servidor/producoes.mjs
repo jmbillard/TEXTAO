@@ -469,7 +469,7 @@ export function andamentoDaProducao(l) {
 }
 
 /** O que as Pendências (#597) leem da Produção, com a atração do Roteiro ligado. */
-const DAS_PENDENCIAS = `SELECT p.id, p.claquete, p.praca, p.etapa, p.card_id, p.prazo_em, p.entrega_em, p.atracao, p.filme_titulo, r.meta AS roteiro_meta
+const DAS_PENDENCIAS = `SELECT p.id, p.claquete, p.praca, p.etapa, p.card_id, p.prazo_em, p.entrega_em, p.atracao, p.filme_titulo, p.roteiro_id, r.meta AS roteiro_meta
   FROM producoes p LEFT JOIN roteiros r ON r.id = p.roteiro_id`;
 
 /** O que o card da tela de produções (#109) lê da Produção, com a atração do Roteiro ligado. */
@@ -2112,12 +2112,16 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     entrega: (l.etapa === 'entregue' ? l.entrega_em : l.prazo_em) || null,
     atracao: atracaoDaLinha(l, atracaoDaClaquete),
     escolhida: l.atracao ?? null,
+    // o Roteiro que ainda está no PROMeiro
+    roteiro: l.roteiro_meta != null ? (l.roteiro_id ?? null) : null,
+    redator: metaDaLinha(l).redator,
   });
 
   /**
    * As Produções das Pendências (#597): as não arquivadas nem apagadas que entraram desde `desde` (ISO), de qualquer
-   * etapa, com a atração lida como na tela (`atracaoDaLinha`) e a entrega (o dia em que saiu ou, antes disso, o prazo).
-   * @returns [{ id, claquete, praca, cardId, entrega, atracao, escolhida }]
+   * etapa, com a atração lida como na tela (`atracaoDaLinha`), a entrega (o dia em que saiu ou, antes disso, o prazo) e o
+   * Roteiro ligado com o redator dele (#598).
+   * @returns [{ id, claquete, praca, cardId, entrega, atracao, escolhida, roteiro, redator }]
    */
   function dasPendencias(desde, atracaoDaClaquete = () => '') {
     return q.dasPendencias.all(desde).map(daPendencia(atracaoDaClaquete));

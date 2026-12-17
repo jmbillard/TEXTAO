@@ -715,7 +715,7 @@ describe('as Produções sem atração (#597)', () => {
   it('liga várias Produções num passo só, um item por Produção; o campo que não existe é recusado', async () => {
     const { ler, post } = await preparado();
     const [praia, outra] = (await ler()).itens.producoes.filter((p) => p.claquete === PRAIA);
-    expect((await post('/api/pendencias/ligar', { producoes: [praia.id], campo: 'redator', valor: FESTIVAL })).status).toBe(400);
+    expect((await post('/api/pendencias/ligar', { producoes: [praia.id], campo: 'designer', valor: FESTIVAL })).status).toBe(400);
     const r = await post('/api/pendencias/ligar', { producoes: [praia.id, outra.id], campo: 'atracao', valor: FESTIVAL });
     expect(r.status).toBe(200);
     const l = await ler();
@@ -733,5 +733,90 @@ describe('as Produções sem atração (#597)', () => {
     const evento = db.prepare("SELECT quem_id, quem_nome FROM eventos WHERE producao_id = ? AND campo = 'atracao'").get(praia.id) as { quem_id: string; quem_nome: string };
     expect(evento.quem_id).toBe(CHEFE);
     expect(evento.quem_nome).toBeTruthy();
+  });
+});
+
+describe('as Produções sem redator (#598)', () => {
+  const VERTICAL = 'Vert(Virada na Avenida/F1) 30/12 SP';
+  type Db = { prepare: (sql: string) => { run: (...a: unknown[]) => unknown; get: (...a: unknown[]) => unknown } };
+  const idDoCard = (db: Db, n: number) => (db.prepare('SELECT id FROM producoes WHERE card_id = ?').get(card(n)) as { id: string }).id;
+  const idDaClaquete = (db: Db, claquete: string) => (db.prepare('SELECT id FROM producoes WHERE claquete = ?').get(claquete) as { id: string }).id;
+  /** um Roteiro guardado (`meta` fictícia) ligado à Produção */
+  const ligarRoteiro = (db: Db, producao: string, roteiro: string, meta: Record<string, unknown>) => {
+    const em = new Date().toISOString();
+    db.prepare('INSERT INTO roteiros (id, dono_email, dono_nome, meta, doc, n_artes, criado_em, atualizado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(roteiro, CHEFE, 'Chefe', JSON.stringify(meta), JSON.stringify({ type: 'doc', content: [] }), 0, em, em);
+    db.prepare('UPDATE producoes SET roteiro_id = ? WHERE id = ?').run(roteiro, producao);
+  };
+  const metaDe = (db: Db, roteiro: string) => JSON.parse((db.prepare('SELECT meta FROM roteiros WHERE id = ?').get(roteiro) as { meta: string }).meta) as { redator?: string; revisar?: string[] };
+
+  /** a Virada (que acha a atração) com Roteiro sem redator; a vertical sem card, com Roteiro sem redator; a Praia do
+      card 3 com Roteiro e redator; a Praia do card 4 sem Roteiro */
+  async function comRoteiros() {
+    const t = await preparado();
+    t.db.prepare('UPDATE producoes SET claquete = ? WHERE card_id IS NULL').run(VERTICAL);
+    ligarRoteiro(t.db, idDoCard(t.db, 2), 'rot-virada', { claquete: VIRADA, redator: '', revisar: ['Sem redator', 'Sem data'] });
+    ligarRoteiro(t.db, idDaClaquete(t.db, VERTICAL), 'rot-vertical', { claquete: VERTICAL });
+    ligarRoteiro(t.db, idDoCard(t.db, 3), 'rot-praia', { claquete: PRAIA, redator: 'Redatora Fictícia' });
+    return t;
+  }
+
+  it('a rota lista as Produções com Roteiro e sem redator, a vertical também; a sem Roteiro não pede redator', async () => {
+    const { ler, db } = await comRoteiros();
+    const l = await ler();
+    const faltas = Object.fromEntries(l.itens.producoes.map((p) => [p.codigo || p.claquete, p.faltas]));
+    expect(faltas).toEqual({ [card(2).slice(-4)]: ['redator'], [VERTICAL]: ['atracao', 'redator'], [card(3).slice(-4)]: ['atracao'], [card(4).slice(-4)]: ['atracao'] });
+    expect(l.itens.producoes.find((p) => p.id === idDoCard(db, 2))?.claquete).toBe(VIRADA);
+    const p = pendencias(l, { filtro: 'redator' });
+    expect(p.pilulas.producoes.map((x) => x.nome)).toEqual(['sem atração', 'sem redator']);
+    expect(p.itens.producoes.map((x) => x.claquete).sort()).toEqual([VERTICAL, VIRADA].sort());
+  });
+
+  it('escolher grava o redator no Roteiro ligado: sai da lista, o card mostra o redator e o desfazer devolve', async () => {
+    const { ler, post, db, chefe } = await comRoteiros();
+    const virada = idDoCard(db, 2);
+    const r = await post('/api/pendencias/ligar', { producoes: [virada], campo: 'redator', valor: 'Redatora Fictícia' });
+    expect(r.status).toBe(200);
+    const { passo } = (await r.json()) as { passo: string };
+    expect(metaDe(db, 'rot-virada')).toMatchObject({ redator: 'Redatora Fictícia', revisar: ['Sem data'] });
+    let l = await ler();
+    expect(l.itens.producoes.map((x) => x.id)).not.toContain(virada);
+    expect(l.itens.resolvidos).toEqual([expect.objectContaining({ id: passo, lista: 'producoes', texto: `${VIRADA}: redator Redatora Fictícia`, itens: [expect.objectContaining({ verbo: 'Tirar o redator', naoDesfaz: null })] })]);
+    // o card aberto e o roteiro ligado
+    const busca = (await (await chefe(`/api/producoes/busca?q=${encodeURIComponent('Virada na Avenida')}`)).json()) as { cards: { id: string; redator?: string }[] };
+    expect(busca.cards.find((c) => c.id === virada)?.redator).toBe('Redatora Fictícia');
+    const roteiro = (await (await chefe('/api/roteiros/rot-virada')).json()) as { meta: { redator: string } };
+    expect(roteiro.meta.redator).toBe('Redatora Fictícia');
+
+    expect((await post('/api/pendencias/desfazer', { passo })).status).toBe(200);
+    expect(metaDe(db, 'rot-virada')).toEqual({ claquete: VIRADA, revisar: ['Sem data', 'Sem redator'] });
+    l = await ler();
+    expect(l.itens.producoes.find((x) => x.id === virada)?.faltas).toEqual(['redator']);
+    expect(l.itens.resolvidos).toEqual([]);
+  });
+
+  it('a vertical sem atração: o redator sai do item e a atração fica', async () => {
+    const { ler, post, db } = await comRoteiros();
+    const vertical = idDaClaquete(db, VERTICAL);
+    expect((await post('/api/pendencias/ligar', { producoes: [vertical], campo: 'redator', valor: 'Nome Novo Fictício' })).status).toBe(200);
+    expect(metaDe(db, 'rot-vertical').redator).toBe('Nome Novo Fictício');
+    expect((await ler()).itens.producoes.find((x) => x.id === vertical)?.faltas).toEqual(['atracao']);
+  });
+
+  it('recusa a Produção sem Roteiro ou que já tem redator, e o nome vazio; o redator mudado depois não se desfaz', async () => {
+    const { ler, post, db } = await comRoteiros();
+    expect((await post('/api/pendencias/ligar', { producoes: [idDoCard(db, 4)], campo: 'redator', valor: 'Redatora Fictícia' })).status).toBe(409);
+    expect((await post('/api/pendencias/ligar', { producoes: [idDoCard(db, 3)], campo: 'redator', valor: 'Redatora Fictícia' })).status).toBe(409);
+    expect((await post('/api/pendencias/ligar', { producoes: [idDoCard(db, 2)], campo: 'redator', valor: ' ' })).status).toBe(400);
+    expect(metaDe(db, 'rot-praia').redator).toBe('Redatora Fictícia');
+
+    await post('/api/pendencias/ligar', { producoes: [idDoCard(db, 2)], campo: 'redator', valor: 'Redatora Fictícia' });
+    // a revisão troca o redator depois
+    db.prepare('UPDATE roteiros SET meta = ? WHERE id = ?').run(JSON.stringify({ claquete: VIRADA, redator: 'Outro Redator' }), 'rot-virada');
+    const [passo] = (await ler()).itens.resolvidos;
+    expect(passo.itens[0].naoDesfaz).toMatch(/Outro Redator/);
+    expect((await post('/api/pendencias/desfazer', { passo: passo.id })).status).toBe(409);
+    // tirado depois pela revisão: o passo sai dos Resolvidos
+    db.prepare('UPDATE roteiros SET meta = ? WHERE id = ?').run(JSON.stringify({ claquete: VIRADA }), 'rot-virada');
+    expect((await ler()).itens.resolvidos).toEqual([]);
   });
 });
