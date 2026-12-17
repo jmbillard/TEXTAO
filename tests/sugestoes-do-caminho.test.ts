@@ -25,6 +25,13 @@ describe('as pastas, depois da barra', () => {
     expect(nomes(s)).toEqual(['PROJETOS', 'OUTPUT']);
   });
 
+  it('as primeiras vêm no alto da lista, antes das mais comuns, e não se repetem', () => {
+    const s = sugestoesDoCaminho({ texto: '\\\\arte-srv\\PROMO\\PROJETOS\\', cursor: 26, referencias: REFS, primeiras: ['\\\\arte-srv\\PROMO\\PROJETOS\\FESTA', '\\\\arte-srv\\PROMO\\PROJETOS\\NOVA DAQUI'] });
+    expect(nomes(s)).toEqual(['FESTA', 'NOVA DAQUI', 'ARENA', 'DONA DA CASA']);
+    // a primeira que não cabe no que se digitou não entra
+    expect(nomes(sugestoesDoCaminho({ texto: '\\\\arte-srv\\PROMO\\OUTPUT\\', cursor: 24, referencias: REFS, primeiras: ['\\\\arte-srv\\PROMO\\PROJETOS\\NOVA DAQUI'] }))).toEqual(['ARENA', 'DONA DA CASA']);
+  });
+
   it('a barra normal e a invertida valem igual, sem caixa', () => {
     expect(nomes(no('//arte-srv/promo/projetos/'))).toEqual(['ARENA', 'DONA DA CASA', 'FESTA']);
   });

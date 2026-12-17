@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ChangeEvent, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { partesDoPadrao, type ContextoDosTokens } from '../modelo/tokensDoCaminho';
 import { aplicarSugestao, sugestoesDoCaminho, type SugestoesDoCaminho } from '../modelo/sugestoesDoCaminho';
 import './campoDeCaminho.css';
@@ -12,7 +12,10 @@ import './campoDeCaminho.css';
    que se digita (as Pendências, onde o caminho se lê em várias linhas). O Enter continua gravando, nunca quebra.
    Com `dentro`, o campo leva um botão dentro dele, na quina de cima à direita, como os ícones do caminho no card
    aberto (o aceitar a sugestão das Pendências); o texto guarda o lugar do botão.
-   Com `depois`, uma marca vem logo depois do texto, sem entrar no valor (o "?" do caminho que falta completar). */
+   Com `depois`, uma marca vem logo depois do texto, sem entrar no valor (o "?" do caminho que falta completar).
+   Com `primeiras`, as pastas desses caminhos vêm no alto da lista (a pasta com o nome da própria atração). Com
+   `sugerirNoFoco`, o campo que ganha o foco põe o cursor no fim do texto e já abre a lista (o campo que vem com o
+   começo do caminho preenchido). */
 
 /** O campo em linhas tem a altura do texto: nem barra de rolagem, nem linha cortada. */
 function ajustarAltura(e: HTMLElement) {
@@ -31,6 +34,8 @@ export function CampoDeCaminho({
   emLinhas = false,
   dentro,
   depois,
+  primeiras,
+  sugerirNoFoco = false,
 }: {
   valor: string;
   mudar: (v: string) => void;
@@ -46,6 +51,10 @@ export function CampoDeCaminho({
   dentro?: ReactNode;
   /** a marca logo depois do texto, fora do valor (o "?" do caminho incompleto) */
   depois?: ReactNode;
+  /** caminhos cujas pastas vêm no alto da lista, antes das conhecidas */
+  primeiras?: readonly string[];
+  /** a lista abre quando o campo ganha o foco, com o cursor no fim do texto */
+  sugerirNoFoco?: boolean;
 }) {
   const entrada = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const espelho = useRef<HTMLSpanElement>(null);
@@ -82,7 +91,7 @@ export function CampoDeCaminho({
   };
 
   const sugerir = (texto: string, cursor: number) => {
-    setSugestoes(sugestoesDoCaminho({ texto, cursor, referencias, contexto }));
+    setSugestoes(sugestoesDoCaminho({ texto, cursor, referencias, contexto, primeiras }));
     setMarcada(0);
   };
   const escolher = (k: number) => {
@@ -119,6 +128,17 @@ export function CampoDeCaminho({
     },
     onScroll: rolou,
     onSelect: rolou,
+    ...(sugerirNoFoco && {
+      onFocus: (e: FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        const el = e.currentTarget;
+        // o clique põe o cursor depois do foco: o fim do texto e a lista esperam por ele
+        setTimeout(() => {
+          if (document.activeElement !== el) return;
+          el.setSelectionRange(el.value.length, el.value.length);
+          sugerir(el.value, el.value.length);
+        });
+      },
+    }),
     onBlur: () => {
       setSugestoes(null);
       gravar?.();
