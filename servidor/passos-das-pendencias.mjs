@@ -32,7 +32,7 @@ export const inicioDaJanela = (agora) => new Date(agora.getTime() - JANELA_EM_DI
  * O dia de `agora` em São Paulo: `desde` é o corte da consulta (36 h antes, folga para qualquer fuso) e `tem(iso)` diz se
  * o instante cai nesse dia.
  */
-export function diaEmSaoPaulo(agora) {
+export function diaDe(agora) {
   const hoje = hojeEmBrasilia(agora);
   return { desde: new Date(agora.getTime() - HORAS_36).toISOString(), tem: (iso) => hojeEmBrasilia(new Date(iso)) === hoje };
 }
@@ -107,7 +107,7 @@ export function criarPassosDasPendencias({ db, tipos, relogio = () => new Date()
   /** os itens sendo desfeitos agora (o segundo pedido não espera o primeiro: recusa) */
   const desfazendo = new Set();
 
-  const ehDeHoje = (p) => diaEmSaoPaulo(relogio()).tem(p.em);
+  const ehDeHoje = (p) => diaDe(relogio()).tem(p.em);
   const lerItem = (x) => ({ ...x, id: String(x.id), contexto: JSON.parse(x.contexto) });
   const tipoDe = (x) => tipos[x.tipo] ?? null;
   /** Os itens que ainda contam: nem desfeitos pelos Resolvidos, nem voltados por fora. */
@@ -144,7 +144,7 @@ export function criarPassosDasPendencias({ db, tipos, relogio = () => new Date()
    * do passo é a do item; com vários, a do primeiro e quantos mais.
    */
   function doDia(quem) {
-    const hoje = diaEmSaoPaulo(relogio());
+    const hoje = diaDe(relogio());
     return q.recentes
       .all(quem, hoje.desde)
       .filter((p) => hoje.tem(p.em))

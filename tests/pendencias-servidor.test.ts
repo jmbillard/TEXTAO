@@ -517,7 +517,7 @@ describe('a Manutenção das Pendências', () => {
     expect((await s.post('/api/pendencias/apagar', { producao: sem, fica: null })).status).toBe(200);
     s.teable.estado.falhar = (metodo: string) => metodo === 'DELETE';
     expect(await passarDoPrazo(s, sem)).toMatchObject({ status: 502 });
-    expect(await avisos(s)).toEqual([{ id: `apagar:${sem}`, tipo: 'apagar', producao: sem, titulo: 'Sem Card Fictício 22/12 SP', praca: 'SP', codigo: '', em: expect.any(String), por: expect.any(String), teable: true, trello: false, erro: expect.any(String), tambem: null }]);
+    expect(await avisos(s)).toEqual([{ id: `apagar:${sem}`, tipo: 'apagar', producao: sem, titulo: 'Sem Card Fictício 22/12 SP', praca: 'SP', codigo: '', em: expect.any(String), url: null, por: expect.any(String), teable: true, trello: false, erro: expect.any(String), tambem: null }]);
     const r = await s.post('/api/pendencias/deixar-no-teable', { producao: sem });
     expect(r.status).toBe(200);
     expect(await avisos(s)).toEqual([]);

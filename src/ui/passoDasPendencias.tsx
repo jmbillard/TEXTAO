@@ -39,16 +39,19 @@ export function usePassoDasPendencias(reler: () => Promise<unknown>) {
   const recusou = (item: string, e: unknown) => setRecusas((r) => ({ ...r, [item]: mensagem(e, 'O servidor não respondeu.') }));
   const ocupar = (item: string, sim: boolean) => setOcupados((s) => (sim ? new Set([...s, item]) : sem(s, [item])));
 
+  /** Fecha a caixinha do passo; a de um passo mais novo, que tomou o lugar dela, fica. */
+  const fecharA = (passo: string) => setCaixinha((c) => (c?.chave === passo ? null : c));
+
   /** Desfaz pela caixinha; recusado, o porquê fica na caixinha, que volta a esperar. */
   const desfazerNaCaixinha = async (passo: string, desfeito?: () => void) => {
-    setCaixinha((c) => c && { ...c, ocupado: true });
+    setCaixinha((c) => (c?.chave === passo ? { ...c, ocupado: true } : c));
     try {
       await desfazerPassoDasPendencias(passo);
-      setCaixinha(null);
+      fecharA(passo);
       desfeito?.();
       await reler();
     } catch (e) {
-      setCaixinha((c) => c && { ...c, id: `${passo}:${Date.now()}`, ocupado: false, texto: <>Não desfez: {mensagem(e, 'o servidor não respondeu.')}</> });
+      setCaixinha((c) => (c?.chave === passo ? { ...c, id: `${passo}:${Date.now()}`, ocupado: false, texto: <>Não desfez: {mensagem(e, 'o servidor não respondeu.')}</> } : c));
     }
   };
 
@@ -70,7 +73,7 @@ export function usePassoDasPendencias(reler: () => Promise<unknown>) {
     ocupar(item, false);
     if (r && !saem.length) depois?.(r);
     const passo = r && 'passo' in r && typeof r.passo === 'string' ? r.passo : null;
-    if (passo && frase) setCaixinha({ id: passo, texto: frase, desfazer: () => void desfazerNaCaixinha(passo, desfeito), fechar: () => setCaixinha(null) });
+    if (passo && frase) setCaixinha({ id: passo, chave: passo, texto: frase, desfazer: () => void desfazerNaCaixinha(passo, desfeito), fechar: () => fecharA(passo) });
     return r;
   }
 

@@ -1,28 +1,43 @@
 import { useRef, useState, type ReactNode } from 'react';
+import { agirNaManutencao, type AcaoDaManutencao } from '../dados/pendencias';
 import { podeDeixarNoTeable, type ApagarQueParou, type AvisoDaManutencao, type ForaDoTrello } from '../modelo/avisosDaManutencao';
 import { textoDaMistura } from '../modelo/papeis';
-import { horaEmSaoPaulo } from '../modelo/pauta';
+import { diaEHoraEmSaoPaulo } from '../modelo/pauta';
+import { apagarOCard } from './apagarDoCard';
 import { Dobra } from './ArtesQueRecolhem';
 import { ConfirmarApagar, umEnterPorDecisao } from './ConfirmarApagar';
 import { Icone } from './icones';
+import type { usePassoDasPendencias } from './passoDasPendencias';
 import { BolinhaDeEstado, BotaoDoTrello } from './pecas';
 import { SeloDaPraca } from './SeloDaPraca';
 import './cartaoDaManutencao.css';
 
-/* Um aviso da Manutenção das Pendências (#602), num cartão como os das outras listas: o tipo (fora do Trello, apagar que
-   parou), a claquete com a praça, o código do card com o Trello, o que aconteceu e as saídas. Na Produção fora do
-   Trello, "Manter sem card" e "Apagar a Produção…", que abre embaixo a confirmação de sempre (a `ConfirmarApagar`); no
-   apagar que parou, "Tentar de novo" e, quando só o Teable falta, "Deixar no Teable". O "Também" leva ao caso de
-   Duplicadas ligado; quando a pessoa apagou hoje a duplicada deste card, o aviso diz e a confirmação pede a conferência. */
+/* Um aviso da Manutenção das Pendências (#602), num cartão como os das outras listas. A casca é a mesma nos dois tipos:
+   o tipo (fora do Trello, apagar que parou), a claquete com a praça, o código do card com o Trello, o que aconteceu, o
+   "Também" que leva ao caso de Duplicadas ligado e a recusa do servidor. O miolo, com as saídas, é de cada tipo: na
+   Produção fora do Trello, "Manter sem card" e "Apagar a Produção…" (só no PROMeiro), que abre embaixo a confirmação de
+   sempre (a `ConfirmarApagar`), e o aviso de que a pessoa apagou hoje a duplicada deste card; no apagar que parou,
+   "Tentar de novo" e, quando só o Teable falta, "Deixar no Teable". No modo só olhar, o Apagar e o "Tentar de novo" não
+   vêm (o servidor também os recusa). */
 
-/** As saídas do aviso: cada uma devolve quando o servidor responde (a recusa vem de quem chama, em `recusa`). */
+/** As saídas da Produção fora do Trello. */
+export interface AcoesDoForaDoTrello {
+  manter: (a: ForaDoTrello) => void;
+  /** sem ele (o modo só olhar), sem o Apagar */
+  apagar?: (a: ForaDoTrello) => void;
+}
+
+/** As saídas do apagar que parou. */
+export interface AcoesDoApagarQueParou {
+  /** sem ele (o modo só olhar), sem o "Tentar de novo" */
+  tentarDeNovo?: (a: ApagarQueParou) => void;
+  deixar: (a: ApagarQueParou) => void;
+}
+
+/** As saídas de cada tipo de aviso: cada uma vai ao servidor, e a recusa volta de quem chama, em `recusa`. */
 export interface AcoesDoAviso {
-  manter: () => void;
-  apagar: () => void;
-  tentarDeNovo: () => void;
-  deixar: () => void;
-  /** o "ver" do Também; sem ele, o caso não está mais na lista */
-  verOCaso?: () => void;
+  fora: AcoesDoForaDoTrello;
+  apagar: AcoesDoApagarQueParou;
 }
 
 const TIPOS = {
@@ -30,12 +45,12 @@ const TIPOS = {
   apagar: { nome: 'apagar que parou', icone: 'lixo' },
 } as const;
 
-/** "14/12, às 18:40", em São Paulo. */
+/** " em 14/12, às 18:40", em São Paulo. */
 function quando(iso: string | null) {
   if (!iso) return '';
-  const d = new Date(iso);
-  const [, mes, dia] = d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }).split('-');
-  return ` em ${dia}/${mes}, às ${horaEmSaoPaulo(d)}`;
+  const { dia, hora } = diaEHoraEmSaoPaulo(iso);
+  const [, mes, d] = dia.split('-');
+  return ` em ${d}/${mes}, às ${hora}`;
 }
 const oCard = (codigos: readonly string[]) => (codigos.length === 1 ? `o card ${codigos[0]}` : `os cards ${textoDaMistura([...codigos])}`);
 
@@ -52,44 +67,68 @@ function fatosDoApagar(a: ApagarQueParou) {
   return [`${a.por || 'Alguém'} apagou a Produção${quando(a.em)}.`, a.erro ? `${parou} (${a.erro})` : parou];
 }
 
-export function CartaoDaManutencao({ aviso: a, acoes, ocupado = false, soOlhar = false, recusa }: { aviso: AvisoDaManutencao; acoes: AcoesDoAviso; ocupado?: boolean; soOlhar?: boolean; recusa?: string }) {
+/** O miolo da Produção fora do Trello: o aviso da duplicada apagada hoje, as saídas e a confirmação do Apagar. */
+function SaidasDoForaDoTrello({ aviso: a, acoes, ocupado }: { aviso: ForaDoTrello; acoes: AcoesDoForaDoTrello; ocupado: boolean }) {
   const [confirmando, setConfirmando] = useState(false);
   const abrir = useRef<HTMLButtonElement>(null);
-  const tipo = TIPOS[a.tipo];
-  const fatos = a.tipo === 'fora' ? fatosDaSaida(a) : fatosDoApagar(a);
-  const apagadaHoje = a.tipo === 'fora' ? a.apagadaHoje : null;
+  const { apagar } = acoes;
   const cancelar = () => {
     setConfirmando(false);
     abrir.current?.focus();
   };
-  let saidas: ReactNode;
-  if (a.tipo === 'fora')
-    saidas = (
-      <>
-        <button type="button" className="botao primario quebra" data-foco disabled={ocupado} onClick={acoes.manter}>
+  return (
+    <>
+      {a.apagadaHoje !== null && (
+        <p className="am-alerta">
+          <BolinhaDeEstado estado="falta" /> Você apagou hoje a duplicada dela{a.apagadaHoje ? `, o card ${a.apagadaHoje}` : ''}. Este é o card que ficou.
+        </p>
+      )}
+      <div className="am-acoes">
+        <button type="button" className="botao primario quebra" data-foco disabled={ocupado} onClick={() => acoes.manter(a)}>
           Manter sem card
         </button>
-        {!soOlhar && (
+        {apagar && (
           <button ref={abrir} type="button" className="botao quebra" disabled={ocupado} aria-expanded={confirmando} onKeyDown={umEnterPorDecisao} onClick={() => setConfirmando((c) => !c)}>
             Apagar a Produção…
           </button>
         )}
-      </>
-    );
-  else
-    saidas = (
-      <>
-        <button type="button" className="botao primario quebra" data-foco disabled={ocupado} onClick={acoes.tentarDeNovo}>
+      </div>
+      {apagar && (
+        <Dobra dobrada={!confirmando}>
+          {confirmando && (
+            <ConfirmarApagar rotulo="Apagar a Produção" visto={a.tambem || a.apagadaHoje !== null ? 'Conferi nas Duplicadas qual card deve ficar' : undefined} apagar={() => (setConfirmando(false), apagar(a))} cancelar={cancelar}>
+              Apaga a Produção <b>{a.titulo}</b> só no PROMeiro: a linha dela e as artes do acervo ficam no Teable. {a.como === 'movido' ? 'O card continua no outro quadro.' : 'O card já saiu do Trello.'}
+              {a.apagadaHoje !== null ? ' Sem ela, não sobra nenhuma Produção desta claquete.' : ''}
+            </ConfirmarApagar>
+          )}
+        </Dobra>
+      )}
+    </>
+  );
+}
+
+/** O miolo do apagar que parou: as saídas. */
+function SaidasDoApagarQueParou({ aviso: a, acoes, ocupado }: { aviso: ApagarQueParou; acoes: AcoesDoApagarQueParou; ocupado: boolean }) {
+  const { tentarDeNovo } = acoes;
+  return (
+    <div className="am-acoes">
+      {tentarDeNovo && (
+        <button type="button" className="botao primario quebra" data-foco disabled={ocupado} onClick={() => tentarDeNovo(a)}>
           {ocupado ? 'Tentando…' : 'Tentar de novo'}
         </button>
-        {podeDeixarNoTeable(a) && (
-          <button type="button" className="botao quebra" disabled={ocupado} onClick={acoes.deixar}>
-            Deixar no Teable
-          </button>
-        )}
-      </>
-    );
+      )}
+      {podeDeixarNoTeable(a) && (
+        <button type="button" className={`botao quebra${tentarDeNovo ? '' : ' primario'}`} data-foco={tentarDeNovo ? undefined : true} disabled={ocupado} onClick={() => acoes.deixar(a)}>
+          Deixar no Teable
+        </button>
+      )}
+    </div>
+  );
+}
 
+export function CartaoDaManutencao({ aviso: a, acoes, verOCaso, ocupado = false, recusa }: { aviso: AvisoDaManutencao; acoes: AcoesDoAviso; /** o "ver" do Também; sem ele, o caso não está mais na lista */ verOCaso?: () => void; ocupado?: boolean; recusa?: string }) {
+  const tipo = TIPOS[a.tipo];
+  const fatos = a.tipo === 'fora' ? fatosDaSaida(a) : fatosDoApagar(a);
   return (
     <div className="pd-linha am-aviso" data-linha={a.id} aria-busy={ocupado || undefined}>
       <div className="am-cabeca">
@@ -102,7 +141,7 @@ export function CartaoDaManutencao({ aviso: a, acoes, ocupado = false, soOlhar =
         {a.codigo && (
           <span className="am-card">
             <span className="am-codigo">{a.codigo}</span>
-            <BotaoDoTrello href={a.tipo === 'fora' ? (a.url ?? undefined) : undefined} pequeno fora={a.tipo === 'fora' ? !a.url : true} />
+            <BotaoDoTrello href={a.url ?? undefined} pequeno fora={!a.url} />
           </span>
         )}
       </div>
@@ -111,33 +150,18 @@ export function CartaoDaManutencao({ aviso: a, acoes, ocupado = false, soOlhar =
           <li key={f}>{f}</li>
         ))}
       </ul>
-      {a.tambem && acoes.verOCaso && (
+      {a.tambem && verOCaso && (
         <p className="am-tambem">
           <Icone nome="elo" tam={13} />
           <span>
             Também: duplicada com {oCard(a.tambem.codigos)}{' '}
-            <button type="button" className="botao-texto" onClick={acoes.verOCaso}>
+            <button type="button" className="botao-texto" onClick={verOCaso}>
               ver
             </button>
           </span>
         </p>
       )}
-      {apagadaHoje !== null && (
-        <p className="am-alerta">
-          <BolinhaDeEstado estado="falta" /> Você apagou hoje a duplicada dela{apagadaHoje ? `, o card ${apagadaHoje}` : ''}. Este é o card que ficou.
-        </p>
-      )}
-      <div className="am-acoes">{saidas}</div>
-      {a.tipo === 'fora' && (
-        <Dobra dobrada={!confirmando}>
-          {confirmando && (
-            <ConfirmarApagar rotulo="Apagar a Produção" visto={a.tambem || apagadaHoje !== null ? 'Conferi nas Duplicadas qual card deve ficar' : undefined} apagar={() => (setConfirmando(false), acoes.apagar())} cancelar={cancelar}>
-              Apaga a Produção <b>{a.titulo}</b> no PROMeiro e a linha dela no Teable. {a.como === 'movido' ? 'O card continua no outro quadro.' : 'O card já saiu do Trello.'}
-              {apagadaHoje !== null ? ' Sem ela, não sobra nenhuma Produção desta claquete.' : ''}
-            </ConfirmarApagar>
-          )}
-        </Dobra>
-      )}
+      {a.tipo === 'fora' ? <SaidasDoForaDoTrello aviso={a} acoes={acoes.fora} ocupado={ocupado} /> : <SaidasDoApagarQueParou aviso={a} acoes={acoes.apagar} ocupado={ocupado} />}
       {recusa && (
         <p className="am-alerta" role="alert">
           <BolinhaDeEstado estado="falta" /> {recusa}
@@ -145,4 +169,47 @@ export function CartaoDaManutencao({ aviso: a, acoes, ocupado = false, soOlhar =
       )}
     </div>
   );
+}
+
+/**
+ * A orquestração da aba Manutenção na tela das Pendências: cada saída é um passo (`usePassoDasPendencias`), com a
+ * caixinha do Desfazer no "Manter sem card" e no "Deixar no Teable"; o Apagar é o da lixeira (a caixinha de 60 s). Depois
+ * que o aviso sai, `focarDepois` passa o foco adiante.
+ * @returns a linha de cada aviso
+ */
+export function useManutencao({ passo, soOlhar, casos, focarDepois, verOCaso }: {
+  passo: ReturnType<typeof usePassoDasPendencias>;
+  soOlhar: boolean;
+  /** os casos de Duplicadas que o servidor mandou: o "ver" só vai a eles */
+  casos: ReadonlySet<string>;
+  focarDepois: (aviso: string) => void;
+  verOCaso: (caso: string) => void;
+}) {
+  const agir = (a: AvisoDaManutencao, acao: AcaoDaManutencao, frase?: ReactNode) => void passo.dar({ item: a.id, pedir: () => agirNaManutencao(acao, a.producao), frase, depois: () => focarDepois(a.id) });
+
+  const apagar = async (a: ForaDoTrello) => {
+    passo.semRecusa(a.id);
+    try {
+      await apagarOCard(a.producao, () => <>Apagou a Produção <b>{a.titulo}</b>.</>, { fica: null, lista: 'manutencao' });
+      focarDepois(a.id);
+    } catch (e) {
+      passo.recusou(a.id, e);
+    }
+  };
+
+  const acoes: AcoesDoAviso = {
+    fora: {
+      manter: (a) => agir(a, 'manter-sem-card', <><b>{a.titulo}</b> fica sem card.</>),
+      apagar: soOlhar ? undefined : (a) => void apagar(a),
+    },
+    apagar: {
+      tentarDeNovo: soOlhar ? undefined : (a) => agir(a, 'tentar-de-novo'),
+      deixar: (a) => agir(a, 'deixar-no-teable', <>A linha de <b>{a.titulo}</b> fica no Teable.</>),
+    },
+  };
+
+  return function linha(a: AvisoDaManutencao) {
+    const caso = a.tambem?.caso;
+    return <CartaoDaManutencao aviso={a} acoes={acoes} ocupado={passo.ocupados.has(a.id)} recusa={passo.recusas[a.id]} verOCaso={caso && casos.has(caso) ? () => verOCaso(caso) : undefined} />;
+  };
 }

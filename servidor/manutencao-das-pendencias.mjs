@@ -15,7 +15,7 @@
  * e quem guarda o passo é servidor/pendencias.mjs (o `junto` grava na mesma transação do passo).
  */
 import { codigoDoCard } from '../src/modelo/duplicadas.ts';
-import { diaEmSaoPaulo } from './passos-das-pendencias.mjs';
+import { diaDe } from './passos-das-pendencias.mjs';
 import { artesDoChecklist } from './producoes.mjs';
 
 const MANTER_SEM_CARD = 'manter-sem-card';
@@ -69,7 +69,7 @@ export function criarManutencao({ db, producoes, apagarDoCard, soOlhar = () => f
 
   /** As apagadas hoje pela pessoa que deixaram uma Produção (a `fica` do apagar): a que ficou → o código do card apagado. */
   function apagadasHoje(quem) {
-    const hoje = diaEmSaoPaulo(relogio());
+    const hoje = diaDe(relogio());
     const daPessoa = producoes.apagadasDesde(hoje.desde).filter(({ apagada: a }) => a.fica && a.por?.email === quem && hoje.tem(a.em));
     return new Map(daPessoa.map((x) => [x.apagada.fica, x.cardId ? codigoDoCard(x.cardId) : '']));
   }
@@ -88,7 +88,7 @@ export function criarManutencao({ db, producoes, apagarDoCard, soOlhar = () => f
     const paradas = apagarDoCard.paradas();
     const daProducao = producoes.dasVarias([...foras.map((f) => f.id), ...paradas.map((x) => x.id)]);
     const hoje = quem ? apagadasHoje(quem) : new Map();
-    const base = (p, tipo, em) => ({ id: `${tipo}:${p.id}`, producao: p.id, titulo: p.claquete, praca: p.praca ?? '', codigo: p.cardId ? codigoDoCard(p.cardId) : '', em: em ?? null, tambem: tambemDa(p, casos) });
+    const base = (p, tipo, em) => ({ id: `${tipo}:${p.id}`, producao: p.id, titulo: p.claquete, praca: p.praca ?? '', codigo: p.cardId ? codigoDoCard(p.cardId) : '', em: em ?? null, url: null, tambem: tambemDa(p, casos) });
     const avisos = [];
     for (const { id, saida } of foras) {
       const p = daProducao.get(id);
