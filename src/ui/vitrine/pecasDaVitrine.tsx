@@ -34,6 +34,7 @@ import { ArquivosDoComentario, ArquivosParaMandar } from '../ArquivosDaConversa'
 import { ImagemEmTelaCheia } from '../ImagemEmTelaCheia';
 import { BotaoDoGravador, GravadorDeVoz, PlayerDeVoz } from '../MensagemDeVoz';
 import { CaixinhaDoDesfazer } from '../desfazer';
+import { CartaoDaManutencao } from '../CartaoDaManutencao';
 import { ComparacaoDosCards } from '../ComparacaoDosCards';
 import { ConfirmarApagar } from '../ConfirmarApagar';
 import { DialogoRecriar } from '../DialogoRecriar';
@@ -541,6 +542,9 @@ function ComparacaoNaVitrine({ cards, titulo = 'Virada na Avenida 31/12 SP' }: {
     </div>
   );
 }
+
+const AVISO_BASE = { titulo: 'Virada na Avenida 31/12 SP', praca: 'SP', codigo: 'ca5e', em: '2026-12-14T21:40:00.000Z', tambem: null } as const;
+const ACOES_DO_AVISO = { manter: () => {}, apagar: () => {}, tentarDeNovo: () => {}, deixar: () => {} };
 
 const VAI_DE_EXEMPLO: OQueVai = { claquete: 'VENTO(CENAS)6/12', praca: 'G5', duracao: { seg: 30, palpite: true }, segundos: 29 };
 /** O botão do Mandar com o resumo que ele abre (#460). */
@@ -1092,6 +1096,22 @@ export const VITRINE: Record<string, NaVitrine> = {
           )}
         </ComValor>
       )),
+    ],
+  },
+  CartaoDaManutencao: {
+    grupo: 'listas',
+    nota: 'Na Vitrine, as saídas não fazem nada.',
+    variacoes: [
+      v('fora do Trello, com o caso de Duplicadas ligado', () => (
+        <CartaoDaManutencao
+          aviso={{ ...AVISO_BASE, id: 'fora:p1', producao: 'p1', tipo: 'fora', como: 'apagado', url: null, artes: { entregues: 2, total: 3 }, fica: 'p2', apagadaHoje: null, tambem: { caso: 'k1', codigos: ['9ddf'] } }}
+          acoes={{ ...ACOES_DO_AVISO, verOCaso: () => {} }}
+        />
+      ), { largo: true }),
+      v('fora do Trello, com a duplicada apagada hoje', () => <CartaoDaManutencao aviso={{ ...AVISO_BASE, id: 'fora:p3', producao: 'p3', tipo: 'fora', como: 'movido', url: 'https://trello.com/c/ficticio', artes: { entregues: 0, total: 0 }, fica: null, apagadaHoje: '9ddf' }} acoes={ACOES_DO_AVISO} />, { largo: true }),
+      v('o apagar que parou no Teable', () => (
+        <CartaoDaManutencao aviso={{ ...AVISO_BASE, id: 'apagar:p4', producao: 'p4', titulo: 'Giro do Bairro 02/12 RJ', praca: 'RJ', codigo: '4186', tipo: 'apagar', por: 'Ana Exemplo', teable: true, trello: false, erro: 'tempo esgotado' }} acoes={ACOES_DO_AVISO} recusa="Parou de novo: tempo esgotado." />
+      ), { largo: true }),
     ],
   },
   ComparacaoDosCards: {

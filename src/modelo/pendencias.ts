@@ -5,9 +5,10 @@
 
    As listas a resolver são dados: cada uma diz o nome, o ícone, a praça do item (quando a praça escolhida vale para
    ela), onde a busca procura, a ordem da fila e como o que foi apagado nesta janela sai dela. Uma lista nova é uma linha
-   em `ItensAResolver` e uma em `LISTAS_A_RESOLVER`. Por enquanto, só as Duplicadas (a fila única dos casos dos últimos
-   90 dias, sem classificação nem palpite de qual card sai). Depois delas, sempre, a aba dos Resolvidos (os passos que a
+   em `ItensAResolver` e uma em `LISTAS_A_RESOLVER`. As Duplicadas (a fila única dos casos dos últimos 90 dias, sem
+   classificação nem palpite de qual card sai) e a Manutenção (#602, `modelo/avisosDaManutencao.ts`). Depois delas, sempre, a aba dos Resolvidos (os passos que a
    pessoa deu hoje, que o servidor guarda, com o que ainda se desfaz). */
+import { MANUTENCAO, type AvisoDaManutencao } from './avisosDaManutencao.ts';
 import type { CardParaRecriar } from './duplicadas.ts';
 import type { Etapa } from './producao.ts';
 import { semAcento } from './vocabularios.ts';
@@ -75,6 +76,7 @@ export interface PassoResolvido {
 /** Os itens das listas do que falta resolver. Uma lista nova é uma linha aqui e uma em `LISTAS_A_RESOLVER`. */
 export interface ItensAResolver {
   duplicadas: CasoDasPendencias[];
+  manutencao: AvisoDaManutencao[];
 }
 export type IdDaListaAResolver = keyof ItensAResolver;
 /** Os itens de cada aba: as listas a resolver e, no fim, os Resolvidos (o que a pessoa já resolveu hoje). */
@@ -97,7 +99,7 @@ export interface EntradaDasPendencias {
 interface Aba<T> {
   nome: string;
   /** o nome do ícone do app (`Icone`) */
-  icone: 'paginas' | 'historico';
+  icone: 'paginas' | 'historico' | 'ajustes';
   /** onde a busca procura */
   textos: (item: T) => string[];
   /** a ordem da fila */
@@ -142,6 +144,7 @@ export const LISTAS_A_RESOLVER: { [K in IdDaListaAResolver]: ListaAResolver<Item
       return cards.length > 1 ? { ...c, cards } : null;
     },
   },
+  manutencao: MANUTENCAO,
 };
 
 /** A aba dos Resolvidos, sempre a última: a tela não abre nela sozinha nem leva a ela no fim de outra. A aba conta só os
@@ -157,7 +160,7 @@ export const RESOLVIDOS: Aba<PassoResolvido> & { vazio: string } = {
 const seDesfaz = (p: PassoResolvido) => p.itens.some((i) => !i.naoDesfaz);
 
 /** As listas a resolver, na ordem das abas (os Resolvidos vêm depois delas). */
-export const ORDEM_DAS_LISTAS: readonly IdDaListaAResolver[] = ['duplicadas'];
+export const ORDEM_DAS_LISTAS: readonly IdDaListaAResolver[] = ['duplicadas', 'manutencao'];
 
 export interface ContagemDaLista<K extends IdDaLista = IdDaLista> {
   id: K;
@@ -210,8 +213,10 @@ export function pendencias(entrada: EntradaDasPendencias, pedido: Pedido = {}): 
   const itens = { resolvidos: naBusca(RESOLVIDOS, passos, pedido.busca ?? '') } as ItensDasPendencias;
   const noutrasPracas = {} as Record<IdDaListaAResolver, boolean>;
   const listas = ORDEM_DAS_LISTAS.map((id): ContagemDaLista<IdDaListaAResolver> => {
-    const l = daLista(id, entrada.itens[id], pedido);
-    itens[id] = l.itens;
+    // a lista que o servidor (de antes) não mandou vale vazia
+    const l = daLista(id, entrada.itens[id] ?? [], pedido);
+    // a lista de cada id tem o tipo do id: o TypeScript não segue isso pela união das listas
+    (itens as Record<IdDaListaAResolver, unknown>)[id] = l.itens;
     noutrasPracas[id] = l.noutrasPracas;
     const { nome, icone, praca } = LISTAS_A_RESOLVER[id];
     return { id, nome, icone, total: l.total, comPraca: !!praca, desligada: entrada.desligadas.includes(id) };

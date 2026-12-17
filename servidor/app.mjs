@@ -7614,7 +7614,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!card && !producao) return json(res, 400, { erro: 'Falta o card ou a Produção.' });
       return json(res, 200, producoes.linhaDoTempo({ card, producao }));
     }
-    if (['/api/pendencias', '/api/pendencias/contagem', '/api/pendencias/apagar', '/api/pendencias/desfazer'].includes(caminho)) return leituraDasPendencias.rota(req, res, eu, caminho);
+    if (leituraDasPendencias.atende(caminho)) return leituraDasPendencias.rota(req, res, eu, caminho);
     if (caminho === '/api/duplicadas' || ['caso', 'registro', 'ignorar', 'reabrir', 'apagar', 'modo', 'copia', 'recriar', 'apagar-producao', 'devolver-producao'].some((r) => caminho === `/api/duplicadas/${r}`)) return rotaDasDuplicadas(req, res, eu, caminho);
     if (caminho === '/api/cadastros/ilhas' || caminho.startsWith('/api/cadastros/ilhas/')) return rotaDasIlhas(req, res, eu, caminho);
     if (caminho === '/api/escala-da-arte' || caminho.startsWith('/api/escala-da-arte/')) return rotaDaEscalaDaArte(req, res, eu, caminho);

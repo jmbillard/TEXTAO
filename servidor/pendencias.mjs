@@ -11,16 +11,23 @@
  * o card é recriado da cópia (#68), com a confirmação da tela. A Produção que voltou por fora (a caixinha do desfazer, o
  * Desfazer do card aberto) conta como desfeita, também quando é apagada de novo depois.
  *
+ * A Manutenção (#602, servidor/manutencao-das-pendencias.mjs): a Produção fora do Trello e o apagar que parou no meio,
+ * com POST /api/pendencias/manter-sem-card, /tentar-de-novo e /deixar-no-teable { producao } (cada um vira um passo); o
+ * apagar da Produção fora do Trello é o /apagar com { lista: 'manutencao' }.
+ *
  * GET /api/pendencias/contagem { total } é a bolinha da porta da Configuração (#595): quantos itens as listas com o que
  * resolver têm, contados como a tela conta (`portas`, que o bloco Pendências do Hoje também usa).
  */
 import { codigoDoCard } from '../src/modelo/duplicadas.ts';
 import { listasComPendencias, quantasPendencias } from '../src/modelo/pendencias.ts';
+import { criarManutencao } from './manutencao-das-pendencias.mjs';
 import { criarPassosDasPendencias } from './passos-das-pendencias.mjs';
 import { json, lerCorpo } from './http.mjs';
 import { artesDoChecklist } from './producoes.mjs';
 
 const APAGAR_DA_DUPLICADA = 'apagar-da-duplicada';
+/** o apagar da Produção fora do Trello, na Manutenção (#602): o mesmo apagar, com a frase dela */
+const APAGAR_FORA_DO_TRELLO = 'apagar-fora-do-trello';
 
 /** O apagar da lixeira das Duplicadas como item de um passo: o alvo é a Produção apagada; a marca, a hora do apagar. */
 function tipoDoApagar({ producoes, apagarDoCard, duplicadas }) {
@@ -49,12 +56,22 @@ function tipoDoApagar({ producoes, apagarDoCard, duplicadas }) {
  * @param deps.veAsPendencias (eu) => quem pede vê as Pendências
  * @param deps.porDe (eu) => { email, nome }: quem fez, como o Registro guarda
  * @param deps.relogio () => o instante de agora
- * @returns { ler, portas, rota, registrar }: `ler(eu)` monta a entrada ({ itens, desligadas, soOlhar }); `portas()`, as
- *   listas com itens (as linhas do bloco Pendências do Hoje); `rota` responde ao GET, à contagem,
+ * @returns { ler, portas, atende, rota, registrar }: `ler(eu)` monta a entrada ({ itens, desligadas, soOlhar }); `portas()`, as
+ *   listas com itens (as linhas do bloco Pendências do Hoje); `atende(caminho)`, se o caminho é das Pendências; `rota` responde ao GET, à contagem,
  *   ao apagar e ao desfazer; `registrar` guarda um passo pronto (os testes: o lote de vários registros)
  */
 export function criarPendencias({ db, duplicadas, producoes, apagarDoCard, veAsPendencias, porDe, relogio }) {
-  const passos = criarPassosDasPendencias({ db, relogio, tipos: { [APAGAR_DA_DUPLICADA]: tipoDoApagar({ producoes, apagarDoCard, duplicadas }) } });
+  const manutencao = criarManutencao({ db, producoes, apagarDoCard, registrar: (p) => passos.registrar(p), porDe, relogio });
+  const doApagar = tipoDoApagar({ producoes, apagarDoCard, duplicadas });
+  const passos = criarPassosDasPendencias({
+    db,
+    relogio,
+    tipos: {
+      [APAGAR_DA_DUPLICADA]: doApagar,
+      [APAGAR_FORA_DO_TRELLO]: { ...doApagar, rotulo: ({ contexto: c }) => `${c.claquete}: apagada a Produção${c.card ? ` do card ${c.card}` : ''}, que já tinha saído do Trello` },
+      ...manutencao.tipos,
+    },
+  });
   const envioDoCard = db.prepare('SELECT em FROM envios WHERE card_id = ? ORDER BY em DESC LIMIT 1');
 
   function cardDoCaso(l, p) {
@@ -84,6 +101,7 @@ export function criarPendencias({ db, duplicadas, producoes, apagarDoCard, veAsP
           praca: k.praca,
           cards: k.linhas.map((l) => cardDoCaso(l, l.producao ? daProducao.get(l.producao) : null)),
         })),
+        manutencao: manutencao.ler({ quem: eu?.email ?? null, casos }),
         // sem quem lê (a contagem de fora da tela), sem os passos de alguém
         resolvidos: eu ? passos.doDia(eu.email) : [],
       },
@@ -92,8 +110,10 @@ export function criarPendencias({ db, duplicadas, producoes, apagarDoCard, veAsP
     };
   }
 
-  /** A lixeira das Duplicadas: apaga a Produção (o card sai do Trello depois do desfazer) e guarda o passo. */
-  function apagar({ producao, fica }, eu) {
+  /** A lixeira das Duplicadas (e o apagar da Produção fora do Trello, com `lista: 'manutencao'`): apaga a Produção (o card
+      sai do Trello depois do desfazer, a linha do Teable também) e guarda o passo. */
+  function apagar({ producao, fica, lista }, eu) {
+    const daManutencao = lista === 'manutencao';
     const id = typeof producao === 'string' ? producao.trim().slice(0, 100) : '';
     if (!id) return { status: 400, corpo: { erro: 'Falta a Produção.' } };
     const queFica = typeof fica === 'string' ? fica.trim().slice(0, 100) || null : null;
@@ -103,7 +123,7 @@ export function criarPendencias({ db, duplicadas, producoes, apagarDoCard, veAsP
       const codigo = (x) => (x?.cardId ? codigoDoCard(x.cardId) : '');
       const daFica = queFica ? codigo(producoes.uma(queFica)) : '';
       const contexto = { claquete: p.claquete, card: codigo(p), fica: daFica || null };
-      passos.registrar({ quem: eu.email, lista: 'duplicadas', itens: [{ tipo: APAGAR_DA_DUPLICADA, alvo: id, marca: p.apagada.em, contexto }] });
+      passos.registrar({ quem: eu.email, lista: daManutencao ? 'manutencao' : 'duplicadas', itens: [{ tipo: daManutencao ? APAGAR_FORA_DO_TRELLO : APAGAR_DA_DUPLICADA, alvo: id, marca: p.apagada.em, contexto }] });
     }
     return r;
   }
@@ -114,7 +134,11 @@ export function criarPendencias({ db, duplicadas, producoes, apagarDoCard, veAsP
     return passos.desfazer(String(passo ?? ''), { item, quem: eu.email, por: porDe(eu) });
   }
 
-  const ACOES = { '/api/pendencias/apagar': apagar, '/api/pendencias/desfazer': desfazer };
+  const ACOES = { '/api/pendencias/apagar': apagar, '/api/pendencias/desfazer': desfazer, ...manutencao.acoes };
+
+  const LEITURAS = ['/api/pendencias', '/api/pendencias/contagem'];
+  /** Os caminhos das Pendências: as leituras e as ações. */
+  const atende = (caminho) => LEITURAS.includes(caminho) || caminho in ACOES;
 
   /** As listas com itens, em todas as praças e sem os passos de alguém: o que as portas mostram. */
   const portas = async () => listasComPendencias(await ler());
@@ -134,5 +158,5 @@ export function criarPendencias({ db, duplicadas, producoes, apagarDoCard, veAsP
     }
   }
 
-  return { ler, portas, rota, registrar: passos.registrar };
+  return { ler, portas, atende, rota, registrar: passos.registrar };
 }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Atalhos } from './ui/Atalhos';
 import { haCorrecaoDeGrafia, manutencaoDosCadastros } from './ui/manutencaoDosCadastros';
 import type { FiltrosDasProducoes } from './modelo/filmesEVts';
-import { veAsPendencias, type IdDaLista } from './modelo/pendencias';
+import { ORDEM_DAS_LISTAS, veAsPendencias, type IdDaLista } from './modelo/pendencias';
 import type { AtracaoNova } from './ui/pecasDosCadastros';
 import { avisoDaConfiguracaoFechada, paginaDoEndereco, type IdDaPagina } from './modelo/paginasDaConfiguracao';
 import { Pauta } from './ui/Pauta';
@@ -55,7 +55,7 @@ const ENVIO_AUTOMATICO = false;
     o Portainer (#330: dentro da Configuração, com o topo do app) e o Andamento. */
 const ehPaginaDoAdmin = (p: string | undefined) => p === 'historico' || p === 'portainer' || p === 'andamento';
 
-type Tela = { t: 'hoje' } | { t: 'biblioteca' } | { t: 'editor'; id: string } | { t: 'comparar'; id: string } | { t: 'cadastros' } | { t: 'filmes'; id?: string } | { t: 'configuracao'; pagina?: 'historico' | 'portainer' | 'andamento' | 'grafia' | IdDaPagina; atracaoNova?: Partial<AtracaoNova> & { claquete?: string } } | { t: 'pauta'; semana?: string; dia?: string } | { t: 'montar'; dia: string } | { t: 'area'; area: AreaDosRoteiros; roteiro?: string } | { t: 'producoes'; edicao?: true; /** #573: os filtros ligados na chegada (o número do Panorama) */ filtros?: FiltrosDasProducoes } | { t: 'campanhas'; id?: string } | { t: 'roteiros'; id?: string; envio?: boolean } | { t: 'vitrine'; peca?: string } | { t: 'pendencias'; aba?: IdDaLista };
+type Tela = { t: 'hoje' } | { t: 'biblioteca' } | { t: 'editor'; id: string } | { t: 'comparar'; id: string } | { t: 'cadastros' } | { t: 'filmes'; id?: string } | { t: 'configuracao'; pagina?: 'historico' | 'portainer' | 'andamento' | 'grafia' | IdDaPagina; atracaoNova?: Partial<AtracaoNova> & { claquete?: string } } | { t: 'pauta'; semana?: string; dia?: string } | { t: 'montar'; dia: string } | { t: 'area'; area: AreaDosRoteiros; roteiro?: string } | { t: 'producoes'; edicao?: true; /** #573: os filtros ligados na chegada (o número do Panorama) */ filtros?: FiltrosDasProducoes } | { t: 'campanhas'; id?: string } | { t: 'roteiros'; id?: string; envio?: boolean } | { t: 'vitrine'; peca?: string } | { t: 'pendencias'; aba?: IdDaLista; caso?: string };
 
 /** Um arquivo solto na fila que não deu para ler. Some ao recarregar. */
 export interface Falha {
@@ -121,8 +121,10 @@ const telaDoHash = (h: string = location.hash): Tela => {
   const p = enderecoDaPauta(h);
   if (p) return { t: 'pauta', ...p };
   // as Pendências (#594): a tela só do Administrador, com o endereço da aba
-  const pd = /^#\/pendencias(?:\/(duplicadas|resolvidos))?\/?$/.exec(h);
-  if (pd) return { t: 'pendencias', ...(pd[1] ? { aba: pd[1] as IdDaLista } : {}) };
+  // a aba de cada lista das Pendências e a dos Resolvidos
+  const pd = /^#\/pendencias(?:\/([a-z]+))?\/?$/.exec(h);
+  const abaPedida = [...ORDEM_DAS_LISTAS, 'resolvidos'].find((a) => a === pd?.[1]) as IdDaLista | undefined;
+  if (pd && (!pd[1] || abaPedida)) return { t: 'pendencias', ...(abaPedida ? { aba: abaPedida } : {}) };
   // os Cadastros saíram (#220): as atrações são uma página da Configuração, as ilhas ficam na Edição (#368), as keys e
   // os apelidos das pessoas só no Teable; as Duplicadas ficam na tela delas e os Padeiros são uma página da Configuração (#603)
   const c = /^#\/cadastros(?:\/(atracoes|redatores|editores|ilhas|duplicadas|padeiros))?\/?$/.exec(h);
@@ -915,7 +917,7 @@ export function App() {
       {tela.t === 'montar' && noMontar().entra && <MontarPauta topo={topoDoPapel('pauta', { dentro: true })} dia={tela.dia} pessoa={pessoa} irPara={(dia) => ir({ t: 'montar', dia })} voltar={() => ir({ t: 'pauta', ...entradaDaPauta() })} />}
       {tela.t === 'pauta' && <Pauta semana={tela.semana} dia={tela.dia} volta={volta ?? undefined} irPara={(e) => ir({ t: 'pauta', ...e })} voltar={() => ir({ t: 'biblioteca' })} montar={montarNoDia} topo={topoDoPapel('pauta')} />}
       {tela.t === 'vitrine' && pronto && vitrineAberta && <Vitrine topo={topoComum()} peca={tela.peca} />}
-      {tela.t === 'pendencias' && !pendenciasFechadas && <Pendencias topo={topoComum()} aba={tela.aba} mudarAba={(aba) => ir({ t: 'pendencias', aba })} />}
+      {tela.t === 'pendencias' && !pendenciasFechadas && <Pendencias topo={topoComum()} aba={tela.aba} caso={tela.caso} mudarAba={(aba, caso) => ir({ t: 'pendencias', aba, ...(caso ? { caso } : {}) })} />}
       {tela.t === 'cadastros' && <Cadastros topo={topoComum()} avisar={avisar} />}
       </ProtecaoDaTela>
       </TourDestaTela.Provider>

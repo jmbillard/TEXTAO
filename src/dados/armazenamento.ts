@@ -2581,7 +2581,10 @@ export const lerPendencias = () => pedir<EntradaDasPendencias>('/api/pendencias'
 /** Quantos itens as Pendências têm (#595), contados no servidor como a tela conta: a bolinha da porta da Configuração. */
 export const contarPendencias = () => pedir<{ total: number }>('/api/pendencias/contagem').then((r) => r.total);
 /** A lixeira das Pendências (#596): o apagar da lixeira das Duplicadas, que vira um passo nos Resolvidos. */
-export const apagarProducaoPelasPendencias = (producao: string, fica: string | null) => pedir<{ feito: true; producao: string; trello: boolean; teable: boolean }>('/api/pendencias/apagar', { method: 'POST', body: JSON.stringify({ producao, fica }) });
+export const apagarProducaoPelasPendencias = (producao: string, fica: string | null, lista?: 'manutencao') => pedir<{ feito: true; producao: string; trello: boolean; teable: boolean }>('/api/pendencias/apagar', { method: 'POST', body: JSON.stringify({ producao, fica, lista }) });
+/** As saídas da Manutenção das Pendências (#602): cada uma vira um passo dos Resolvidos (o `passo`, para o Desfazer). */
+export const agirNaManutencao = (acao: 'manter-sem-card' | 'tentar-de-novo' | 'deixar-no-teable', producao: string) =>
+  pedir<{ feito: true; producao: string; passo: string }>(`/api/pendencias/${acao}`, { method: 'POST', body: JSON.stringify({ producao }) });
 /** O desfazer dos Resolvidos (#596): o passo inteiro ou um registro dele (`item`, o id); devolve as Produções que voltaram
     e os cards recriados. */
 export const desfazerPassoDasPendencias = (passo: string, item?: string) => pedir<{ feito: true; producoes: string[]; recriados: RecriadoDaDuplicada[] }>('/api/pendencias/desfazer', { method: 'POST', body: JSON.stringify({ passo, item }) });

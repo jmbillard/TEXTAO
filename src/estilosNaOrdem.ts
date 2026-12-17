@@ -86,4 +86,5 @@ import './ui/vitrine/vitrine.css';
 import './ui/semRolagemLateral.css';
 import './ui/confirmarApagar.css';
 import './ui/comparacaoDosCards.css';
+import './ui/cartaoDaManutencao.css';
 import './ui/pendencias.css';
