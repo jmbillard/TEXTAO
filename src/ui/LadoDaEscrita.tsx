@@ -127,7 +127,7 @@ function ClaqueteDaFolha({ editor, meta, autor, trocar, mudarMeta, escolherPraca
     pracaPedida,
     mudarSelo: mudarMeta && ((selo) => mudarMeta({ selo })),
   };
-  return <Claquete dados={{ claquete: meta.titulo || meta.claquete, redator: autor, editor: meta.editor, dataExibicao: meta.dataExibicao, programa: meta.programa, praca, duracaoAlvoSeg: duracao?.seg ?? null, selo }} escrita={escrita} />;
+  return <Claquete dados={{ claquete: meta.titulo || meta.claquete, redator: autor, dataExibicao: meta.dataExibicao, programa: meta.programa, praca, duracaoAlvoSeg: duracao?.seg ?? null, selo }} escrita={escrita} />;
 }
 
 /** Onde o ponto de montagem do MC fica guardado: neste computador (cada ilha monta o MC num lugar). */

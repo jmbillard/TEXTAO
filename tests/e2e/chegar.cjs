@@ -86,6 +86,21 @@ const assentou = (p) =>
   });
 
 /**
+ * A claquete (#460) parada no estado pedido: o `data-recolhida` certo e a dobra dos campos sem transição correndo, com
+ * altura só quando aberta. Para depois do toque na cabeça, no lugar de esperar um tempo fixo.
+ */
+const claqueteParada = (p, { aberta }) =>
+  p.waitForFunction(
+    (aberta) => {
+      const claquete = document.querySelector('.claquete');
+      const dobra = claquete?.querySelector('.quadro > .artes-dobra');
+      return !!dobra && claquete.hasAttribute('data-recolhida') !== aberta && !dobra.getAnimations().length && dobra.getBoundingClientRect().height > 0 === aberta;
+    },
+    aberta,
+    { timeout: 5000 },
+  );
+
+/**
  * Um contexto novo do navegador, já na tela e pronto para conferir.
  *
  * `{ tema, aparelho, estilo }` é uma variante do `variantes.cjs` (`abrirTela(…, { ...v, pessoa })`).
@@ -216,4 +231,4 @@ async function fecharCard(telaOuPagina) {
   await esperar(p.locator('.card-aberto-camada'), { estado: 'detached', timeout: 5000, onde: TELAS[nome].rotulo, oQue: 'o card não fechou' });
 }
 
-module.exports = { abrirTela, abrirCard, fecharCard, cardDe, assentou, TELAS, PAGINAS, APARELHOS };
+module.exports = { abrirTela, abrirCard, fecharCard, cardDe, assentou, claqueteParada, TELAS, PAGINAS, APARELHOS };

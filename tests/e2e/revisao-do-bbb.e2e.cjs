@@ -29,7 +29,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { bolasCortadas } = require('./coerencia.cjs');
-const { abrirTela, abrirCard } = require('./chegar.cjs');
+const { abrirTela, abrirCard, claqueteParada } = require('./chegar.cjs');
 const { temasDaRodada, variantes, ESTILOS } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -325,9 +325,10 @@ async function naRevisao(navegador, s, { tema, celular }) {
   const lado = celular ? p.locator('.mesa') : p.locator('aside.lado');
   await capturar(p, `01-revisao-${nome}`);
   if (celular) {
-    // a claquete do celular abre e mostra os campos, com o redator
-    if (await p.locator('.claquete-cabeca[aria-expanded="false"]').count()) await p.locator('.claquete-cabeca').click();
-    await p.waitForTimeout(500);
+    // a claquete do celular começa recolhida; um toque abre e mostra os campos, com o redator
+    assert.equal(await p.locator('.claquete-cabeca').getAttribute('aria-expanded'), 'false', `${nome}: no celular, a claquete começa recolhida`);
+    await p.locator('.claquete-cabeca').click();
+    await claqueteParada(p, { aberta: true });
     await p.locator('.claquete').scrollIntoViewIfNeeded();
     await capturar(p, `02-claquete-${nome}`);
     await p.locator('.artes-da-revisao').scrollIntoViewIfNeeded();
@@ -402,7 +403,8 @@ async function naRevisao(navegador, s, { tema, celular }) {
   const claquete = p.locator('.claquete');
   assert.equal(await claquete.locator('.ir-redator .cu-pessoa').count(), 1, `${onde}: o redator na claquete`);
   assert.equal(await claquete.locator('.cu-pessoa').count(), 1, `${onde}: sem o editor e os designers`);
-  assert.doesNotMatch(await claquete.innerText(), /Editor|Designer|Locutor|Duração|Tempo|Classificação|Selo/i, `${onde}: a claquete sem os campos que a revisão não pede`);
+  const rotulos = await claquete.locator('.claquete-campos > .campo-c > small').allInnerTexts();
+  assert.deepEqual(rotulos.map((r) => r.trim().toLowerCase()), [...(celular ? ['claquete'] : []), 'exibição', 'atração', 'praça', 'redator'], `${onde}: só os campos que a revisão pede (sem o editor, o designer, o locutor, a duração e a classificação)`);
   const info = p.locator('.info-da-revisao');
   assert.equal(await info.locator('.ir-andamento').count(), 0, `${onde}: sem a linha corrida`);
   // #371: no computador, sempre aberta; no celular, a seção que recolhe do card (fechada, com o último evento)

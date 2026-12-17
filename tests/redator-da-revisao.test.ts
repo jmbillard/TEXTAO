@@ -6,6 +6,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RedatorDaRevisao, type ProducaoDoRoteiro } from '../src/ui/InformacoesDaRevisao';
+import { Claquete } from '../src/ui/pecas';
 import { abrirEscolhaDoRedator, CAMPO_DO_REDATOR } from '../src/ui/redatorDaRevisao';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -29,7 +30,9 @@ describe('o redator na revisão', () => {
     const abriu = vi.fn();
     // o campo como a TelaEditor o monta (a EscolhaDeNome): o botão com o nome do papel no aria-label
     const campo = createElement('div', { className: 'escolha-nome' }, createElement('button', { type: 'button', className: 'escolha-nome-valor vago', 'aria-label': 'Redator: não preenchido', onClick: abriu }));
-    await act(async () => raiz.render(createElement('section', { className: 'claquete' }, createElement('span', { className: 'ir-redator' }, createElement(RedatorDaRevisao, { producao, redator: { nome: '', podeTrocar: true, campo } })))));
+    const redator = createElement(RedatorDaRevisao, { producao, redator: { nome: '', podeTrocar: true, campo } });
+    const dados = { claquete: 'CHAMADA_FESTIVAL_20/12', redator: '', dataExibicao: '2026-12-20' };
+    await act(async () => raiz.render(createElement(Claquete, { dados, revisao: { recolhida: false, alternar: () => {}, mudar: () => {}, redator } })));
     expect(document.querySelector(CAMPO_DO_REDATOR)).not.toBeNull();
     act(() => abrirEscolhaDoRedator(false));
     expect(abriu).toHaveBeenCalledTimes(1);

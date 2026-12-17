@@ -24,11 +24,11 @@ import './lateralDoRoteiro.css';
 import { useDesdeDaMarca } from './riscos';
 
 /* A lateral do roteiro (#240, #248): a mesma na revisão e na leitura, à direita, com a claquete preta em cima. Aqui moram
-   as peças que vêm da Produção do roteiro (lida uma vez, `useProducaoDoRoteiro`): as informações (o status, o andamento e
-   as pessoas, com as bolinhas e o balão), as Artes num bloco só, "Do pedido" e "Alterações" (a arte pronta riscada, o
-   contador "3 de 4 prontas", a mesma regra do card aberto, com o espelho no Trello), e os caminhos (`CaminhosDoCard`,
-   pela atração). Antes de ir para a produção da arte, sem Produção: "na revisão", as pessoas que o roteiro já diz, a
-   lista das artes da revisão e os caminhos pela atração da claquete. */
+   as peças que vêm da Produção do roteiro (lida uma vez, `useProducaoDoRoteiro`): as informações (o estado e a linha do
+   tempo do card), o redator da claquete (`RedatorDaRevisao`, com a bolinha e o balão), as Artes num bloco só, "Do
+   pedido" e "Alterações" (a arte pronta riscada, o contador "3 de 4 prontas", a mesma regra do card aberto, com o
+   espelho no Trello), e os caminhos (`CaminhosDoCard`, pela atração). Antes de ir para a produção da arte, sem
+   Produção: "na revisão", a lista das artes da revisão e os caminhos pela atração da claquete. */
 
 /** A Produção do roteiro (a da praça da claquete) e, sem ela, o que o servidor sabe para os caminhos. */
 export interface ProducaoDoRoteiro {
@@ -410,11 +410,16 @@ export function RedatorDaRevisao({ producao, redator }: PropsDoRedator) {
     ver.observe(el, { childList: true, subtree: true });
     return () => ver.disconnect();
   }, [trocando]);
-  if (redator.nome && !trocando) return <PessoaNoCard p={pessoa} trocar={redator.podeTrocar ? { rotulo: 'Trocar o redator', fazer: () => setTrocando(true) } : undefined} />;
   return (
-    <span ref={lugar} className="ir-escolher-redator">
-      {!redator.nome && <span className="cu-bolinha vaga" aria-hidden="true" />}
-      {redator.campo}
+    <span className="ir-redator">
+      {redator.nome && !trocando ? (
+        <PessoaNoCard p={pessoa} trocar={redator.podeTrocar ? { rotulo: 'Trocar o redator', fazer: () => setTrocando(true) } : undefined} />
+      ) : (
+        <span ref={lugar} className="ir-escolher-redator">
+          {!redator.nome && <span className="cu-bolinha vaga" aria-hidden="true" />}
+          {redator.campo}
+        </span>
+      )}
     </span>
   );
 }
