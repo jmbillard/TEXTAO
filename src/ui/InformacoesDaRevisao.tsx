@@ -10,7 +10,7 @@ import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { chaveDeArte } from '../modelo/diferencas';
 import { ROTULO_DA_COLUNA, type CardDaProducao } from '../modelo/producoesPorPraca';
 import { CaixinhaDoDesfazer } from './desfazer';
-import { BolinhaDeEstado, Vazio } from './pecas';
+import { BolinhaDeEstado } from './pecas';
 import { tituloDoTexto, type ArtesForaDoCard as ArtesForaDoCardDoTexto } from '../modelo/exportar';
 import { ArtesForaDoCard, ArtesEmDuvida, ListaDeAlteracoes, MaisArte, PessoaNoCard, type PessoaDoCard } from './pecasDoCard';
 import { LinhaDoTempoDoCard, type ItemDoTempoComAcoes } from './LinhaDoTempoDoCard';
@@ -132,10 +132,8 @@ const semArtes = (): EstadoDasArtes | null => null;
 /** Quanto a lateral espera o texto se salvar antes de ler a Produção de novo (#255). */
 const RELER_DEPOIS_DO_TEXTO_MS = 4000;
 
-interface PropsDasPessoas {
+interface PropsDoRedator {
   producao: ProducaoDoRoteiro;
-  /** o editor que o roteiro sabe (da Pauta, sozinho) */
-  editor: string;
   /** o redator: o nome, se quem revisa pode trocar e o campo da escolha (o palpite e a lista), que abre pelo balão da
       pessoa ("Trocar o redator") ou, sem redator, ao lado da bolinha tracejada */
   redator: { nome: string; podeTrocar: boolean; campo: ReactNode };
@@ -205,38 +203,6 @@ function TempoComAsArtes({ lida, card, itens, alternar }: { lida: Lida; card: Ca
 /** #414: a seção que recolhe (o rótulo e a contagem, recolhida) e a linha do tempo dentro dela. */
 const ID_DO_TEMPO = 'tempo-da-revisao';
 const ID_DA_LINHA = 'tempo-da-revisao-linha';
-
-/**
- * As pessoas do roteiro (#240), dentro da claquete (#343), junto do locutor, do selo e do tempo: o redator (com o palpite
- * e o trocar), o editor da Pauta e os designers, com a `PessoaNoCard` (a bolinha e o balão), como no card aberto.
- */
-export function PessoasDaRevisao({ producao, editor, redator }: PropsDasPessoas) {
-  const { lida } = producao;
-  const card = lida?.card ?? null;
-  const ehVoce = (nome: string, quem?: string | null) => !!quem && nomeComparavel(nome) === nomeComparavel(quem);
-  const editores = [...new Set([...(lida?.naPauta ?? []).map((l) => l.editor).filter(Boolean), ...(lida?.naPauta?.length ? [] : [editor].filter(Boolean))])];
-  const designers = card?.designers ?? [];
-
-  return (
-    // o mesmo arranjo do locutor, do selo e do tempo (a `.trio` da claquete), em cada um dos cinco estilos
-    <dl className="trio ir-pessoas pessoas-c">
-      <div className="campo-c">
-        <dt><small>Redator</small></dt>
-        <dd className="ir-redator">
-          <RedatorNaRevisao redator={redator} pessoa={pessoaDe(lida, redator.nome, 'Redator')} />
-        </dd>
-      </div>
-      <div className="campo-c">
-        <dt><small>Editor</small></dt>
-        <dd>{editores.length ? editores.map((n) => <PessoaNoCard key={n} p={pessoaDe(lida, n, 'Editor')} voce={ehVoce(n, lida?.voceEditor)} />) : <Vazio pequeno como="span">fora da Pauta</Vazio>}</dd>
-      </div>
-      <div className="campo-c">
-        <dt><small>{designers.length > 1 ? 'Designers' : 'Designer'}</small></dt>
-        <dd>{designers.length ? designers.map((n) => <PessoaNoCard key={n} p={pessoaDe(lida, n, 'Designer')} voce={ehVoce(n, lida?.voce)} />) : <Vazio pequeno como="span">sem designer</Vazio>}</dd>
-      </div>
-    </dl>
-  );
-}
 
 /** As props das Artes do roteiro na lateral. */
 interface PropsDasArtes {
@@ -423,11 +389,12 @@ export function CaminhosDaRevisao({ producao, praca, claquete, recolhida, altern
 }
 
 /**
- * O redator na revisão (#240): a bolinha, como o editor e o designer (o clique abre o nome completo e a foto); quem pode
- * trocar vê "Trocar o redator" no balão, e a lista de nomes (com o palpite) abre ali mesmo. Sem redator, a bolinha
+ * O redator na revisão (#240), o último campo da claquete: a bolinha, como no card aberto (o clique abre o nome completo
+ * e a foto); quem pode trocar vê "Trocar o redator" no balão, e a lista de nomes (com o palpite) abre ali mesmo. Sem redator, a bolinha
  * tracejada e "escolher" (ou o palpite à mão).
  */
-function RedatorNaRevisao({ redator, pessoa }: { redator: PropsDasPessoas['redator']; pessoa: PessoaDoCard }) {
+export function RedatorDaRevisao({ producao, redator }: PropsDoRedator) {
+  const pessoa = pessoaDe(producao.lida, redator.nome, 'Redator');
   const [trocando, setTrocando] = useState(false);
   const lugar = useRef<HTMLSpanElement>(null);
   // escolhido o nome, a bolinha volta

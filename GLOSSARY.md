@@ -261,8 +261,9 @@ _Evitar_: corte, take, minutagem
 A lista dos TCs do texto do Roteiro, na ordem do material: cada TC uma vez por material, com o que é (a imagem, ou a
 fala e quem fala), a origem, a saída quando há e as vezes que se repete. O mesmo TC em materiais diferentes (dois
 capítulos) são dois TCs. É uma só (#460): de 1000 px para cima, o último cartão da lateral da escrita e da vista da
-edição, e a seção embaixo do texto na tela do roteiro; abaixo disso e no celular, na folha que sobe pelo "···". Na vista Folha, ela vem depois do texto, nas páginas.
-O clique leva ao trecho; quem escreve arrasta o TC para o texto para repeti-lo.
+edição, e a seção embaixo do texto na tela do roteiro; abaixo disso e no celular, na folha que sobe pelo "···". Na
+vista Folha, ela vem depois do texto, nas páginas. O clique leva ao trecho; quem escreve arrasta o TC para o texto para
+repeti-lo.
 O "aos 1'20''" do texto também é um TC (16/12/2026): entra na lista como o redator escreveu, na ordem do tempo com os
 outros. Sem o "aos", 1'20'' é a duração da chamada e fica fora.
 Quem decupa cola a decupagem na folha (#592), de um documento ou de uma planilha, e cada linha com TC vira um trecho
@@ -2438,7 +2439,7 @@ _Evitar_: status, fase
 O roteiro aberto de qualquer lugar (o card aberto, o card resumido, a Fila, a Pauta, as Produções da edição, "meus
 roteiros", com endereço próprio, `#/redator/r/<id>`): desde o #248, é a mesma tela da **revisão**, só com o que cada um
 pode fazer: quem revisa edita; quem é da edição e quem não pode editar só lê ("só leitura"). A lateral fica à direita,
-com a claquete preta, a Produção e as pessoas, as **Artes** num bloco só ("Do pedido" e "Alterações", a pronta
+com a claquete preta (o nome, a exibição, a atração, a praça e o redator), a Produção, as **Artes** num bloco só ("Do pedido" e "Alterações", a pronta
 riscada, a **conta das artes** "3 de 5"), os caminhos e os blocos de decupagem. O título mostra a claquete inteira, com o código das
 versões. O voltar leva para de onde a pessoa veio.
 _Evitar_: tela do roteiro, detalhe, leitura (a tela é uma só)

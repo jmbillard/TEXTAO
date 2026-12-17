@@ -337,11 +337,12 @@ async function oAnexadoPelaPauta(navegador, url, tema) {
   // o título inteiro, com o código das versões, sem "…"
   const titulo = p.locator('.topo .trilha strong');
   assert.ok(await titulo.evaluate((e) => e.scrollWidth <= e.clientWidth + 1 && getComputedStyle(e).textOverflow !== 'ellipsis'), 'o título inteiro, sem cortar');
-  // a lateral à direita da folha, com a claquete preta e os cartões à vista, mesmo com TC no texto (#248; a Decupagem não
-  // vai para o lado na revisão)
+  // a lateral à direita da folha, com a claquete preta e os cartões à vista, mesmo com TC no texto (#248; a Decupagem
+  // fica embaixo do texto, nunca na lateral)
   const lado = p.locator('aside.lado');
   await lado.locator('.claquete').waitFor();
-  assert.equal(await p.locator('.decupagem-ao-lado, .decupagem-cartoes').count(), 0, 'com TC, nada ao lado: a claquete à vista');
+  assert.ok(await lado.locator('.claquete').isVisible(), 'com TC, a claquete à vista');
+  assert.equal(await lado.locator('.decupagem-na-lateral').count(), 0, 'com TC, a Decupagem fora da lateral');
   const [caixaLado, caixaFolha] = await Promise.all([lado.boundingBox(), folha.boundingBox()]);
   assert.ok(caixaLado.x >= caixaFolha.x + caixaFolha.width, 'a lateral à direita da folha');
   await lado.locator('.info-da-revisao').waitFor();

@@ -140,10 +140,13 @@ async function naTelaDoRoteiro(navegador, s, tema) {
   const erros = [];
   pg.on('pageerror', (e) => erros.push(String(e)));
   await pg.goto(`${s.url}#/r/${id}`);
-  await pg.waitForSelector('.area .decupagem-ao-lado .decupagem-tc', { timeout: 45000 });
+  // a Decupagem da revisão fica na seção embaixo do texto (#248): lá e no texto, quem fala é nome
+  await pg.waitForSelector('.area article .decupagem td.fala', { timeout: 45000 });
   await pg.waitForTimeout(600);
-  const quem = await pg.locator('.area .quem').allInnerTexts();
-  assert.ok(quem.length && !quem.some((q) => /^\s*\d/.test(q)), `${sufixo}: quem fala é nome, nunca o TC (${quem.join(' | ')})`);
+  const naSecao = (await pg.locator('.area article .decupagem td.fala small').allInnerTexts()).filter((q) => q.trim());
+  assert.ok(naSecao.length && !naSecao.some((q) => /^\s*\d/.test(q)), `${sufixo}: na Decupagem embaixo do texto, quem fala é nome, nunca o TC (${naSecao.join(' | ')})`);
+  const noTexto = await pg.locator('.area .folha .quem').allInnerTexts();
+  assert.ok(noTexto.length && !noTexto.some((q) => /^\s*\d/.test(q)), `${sufixo}: no texto, o negrito de quem fala é o nome (${noTexto.join(' | ')})`);
   await coerente(pg, sufixo);
   await capturar(pg, `colar-roteiro-1440-${tema === 'light' ? 'claro' : 'escuro'}`);
   assert.deepEqual(erros, [], `${sufixo}: sem erros na página`);
@@ -171,12 +174,12 @@ async function noComputador(navegador, s, tema) {
   {
     const sufixo = `documento 1440 ${t}`;
     const { ctx, pg, erros } = await abrir(navegador, s.url, await novoRoteiro(s.api, COM_TEXTO), opcoes);
-    await pg.waitForSelector('.escrita-lado .decupagem-ao-lado');
+    await pg.waitForSelector('.escrita-lado .decupagem-na-lateral');
     await capturar(pg, `colar-documento-1440-${t}-antes`);
     await colar(pg, { texto: DO_DOCUMENTO });
     const t2 = (await trechos(pg)).slice(1);
     assert.deepEqual(t2.map(([tipo]) => tipo), ['edicao?', 'sonora?', 'sonora?', 'edicao?', 'texto?', 'sonora?', 'locucao?'], `${sufixo}: um trecho por linha, sem as linhas em branco, com o palpite (${JSON.stringify(t2)})`);
-    await listaDoDocumento(pg, '.decupagem-ao-lado', sufixo);
+    await listaDoDocumento(pg, '.decupagem-na-lateral', sufixo);
     await coerente(pg, sufixo);
     await capturar(pg, `colar-documento-1440-${t}-depois`);
     assert.deepEqual(erros, [], `${sufixo}: sem erros na página`);
@@ -188,7 +191,7 @@ async function noComputador(navegador, s, tema) {
     const { ctx, pg, erros } = await abrir(navegador, s.url, await novoRoteiro(s.api, doc), opcoes);
     await capturar(pg, `colar-planilha-${nome}-1440-${t}-antes`);
     await colar(pg, DA_PLANILHA);
-    await planilhaCerta(pg, '.decupagem-ao-lado', sufixo);
+    await planilhaCerta(pg, '.decupagem-na-lateral', sufixo);
     await coerente(pg, sufixo);
     await capturar(pg, `colar-planilha-${nome}-1440-${t}-depois`);
     assert.deepEqual(erros, [], `${sufixo}: sem erros na página`);
@@ -199,7 +202,7 @@ async function noComputador(navegador, s, tema) {
     const sufixo = `documento na folha vazia 1440 ${t}`;
     const { ctx, pg, erros } = await abrir(navegador, s.url, await novoRoteiro(s.api, VAZIA), opcoes);
     await colar(pg, { texto: DO_DOCUMENTO });
-    await listaDoDocumento(pg, '.decupagem-ao-lado', sufixo);
+    await listaDoDocumento(pg, '.decupagem-na-lateral', sufixo);
     assert.deepEqual(erros, [], `${sufixo}: sem erros na página`);
     await ctx.close();
   }

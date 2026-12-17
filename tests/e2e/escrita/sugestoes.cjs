@@ -183,6 +183,11 @@ async function principal() {
     assert.match(await balao.innerText(), /Davi Rocha[\s\S]*agora|Davi Rocha[\s\S]*min/i, 'o balão traz quem sugeriu e a hora');
     assert.match(await balao.locator('.sugestao-troca').innerText(), /CHURASQUEIROS\s*→\s*CHURRASQUEIROS/);
     assert.equal(await balao.locator('.bolinha-aviso').count(), 1, 'a bolinha de aviso no balão');
+    // o trecho sugerido está numa arte: o toque nele acende o balão da sugestão, na margem, e não abre o balão da arte
+    await m.p.locator('.texto-escrita .sugestao-inserido').first().click();
+    await m.p.waitForSelector('.balao-sugestao.ativo');
+    await m.p.waitForTimeout(300);
+    assert.equal(await m.p.locator('.popover[aria-label="Editar marcação"]').count(), 0, 'o toque no trecho sugerido não abre o balão da arte');
     await semUnha(m.p, 'a folha com a sugestão', '.folha-escrita *, .comentarios-da-folha *, .corpo *, .cadeado-do-texto');
     await semCheckVerde(m.p, 'a folha com a sugestão');
     await capturar(m.p, '03-sugestao-na-folha-claro');
