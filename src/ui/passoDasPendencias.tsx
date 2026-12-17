@@ -1,11 +1,12 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { desfazerPassoDasPendencias } from '../dados/pendencias';
-import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
+import type { Desfazivel } from './desfazer';
 
 /* O passo das Pendências, o mesmo em todas as abas (#597): gravar (pedir ao servidor, que guarda o passo nos
    Resolvidos), sair (o que resolve sai da lista na hora ou na releitura) e desfazer (a caixinha do Desfazer, que desfaz
-   o passo pelos Resolvidos). A recusa do servidor fica no item; a do desfazer da caixinha, na própria caixinha. */
-
+   o passo pelos Resolvidos). A recusa do servidor fica no item; a do desfazer da caixinha, na própria caixinha. Um item
+   dá um passo por vez: o segundo pedido no mesmo item, enquanto o primeiro vai, não sai. O `depois` (o foco) roda depois
+   que a tela se redesenha, para achar o que ficou no lugar e não o que estava saindo. */
 
 /** Um passo dado num item de uma lista; a resposta `R` traz o passo dos Resolvidos (sem ele: nada a desfazer). */
 export interface PassoNoItem<R extends object> {
@@ -19,7 +20,7 @@ export interface PassoNoItem<R extends object> {
   frase?: ReactNode;
   /** o servidor aceitou: antes da releitura (o que a tela guarda da resposta) */
   aceito?: (r: R) => void;
-  /** para onde vai o foco: com `saem`, logo ao pedir; sem, depois da releitura, com a resposta */
+  /** para onde vai o foco, depois do redesenho: com `saem`, logo ao pedir; sem, depois da releitura, com a resposta */
   depois?: (r?: R) => void;
   /** a caixinha desfez o passo */
   desfeito?: () => void;
@@ -34,6 +35,16 @@ export function usePassoDasPendencias(reler: () => Promise<unknown>) {
   const [saindo, setSaindo] = useState<ReadonlySet<string>>(new Set());
   const [recusas, setRecusas] = useState<Record<string, string>>({});
   const [caixinha, setCaixinha] = useState<Desfazivel | null>(null);
+  /** os itens com um passo indo (a trava, antes de o estado `ocupados` chegar à tela) */
+  const indo = useRef(new Set<string>());
+  /** o `depois` que espera o redesenho */
+  const [depoisDoRedesenho, setDepoisDoRedesenho] = useState<{ f: () => void } | null>(null);
+  useEffect(() => {
+    if (!depoisDoRedesenho) return;
+    setDepoisDoRedesenho(null);
+    depoisDoRedesenho.f();
+  }, [depoisDoRedesenho]);
+  const quandoRedesenhar = (f: () => void) => setDepoisDoRedesenho({ f });
 
   const semRecusa = (item: string) => setRecusas(({ [item]: _, ...outras }) => outras);
   const recusou = (item: string, e: unknown) => setRecusas((r) => ({ ...r, [item]: mensagem(e, 'O servidor não respondeu.') }));
@@ -54,10 +65,12 @@ export function usePassoDasPendencias(reler: () => Promise<unknown>) {
 
   /** Dá o passo. @returns a resposta do servidor, ou null (recusado: o porquê fica no item) */
   async function dar<R extends object>({ item, saem = [], pedir, frase, aceito, depois, desfeito }: PassoNoItem<R>): Promise<R | null> {
+    if (indo.current.has(item)) return null;
+    indo.current.add(item);
     semRecusa(item);
     ocupar(item, true);
     setSaindo((s) => new Set([...s, ...saem]));
-    if (saem.length) depois?.();
+    if (saem.length && depois) quandoRedesenhar(depois);
     let r: R | null = null;
     try {
       r = await pedir();
@@ -68,14 +81,18 @@ export function usePassoDasPendencias(reler: () => Promise<unknown>) {
     await reler();
     setSaindo((s) => sem(s, saem));
     ocupar(item, false);
-    if (r && !saem.length) depois?.(r);
+    indo.current.delete(item);
+    const resposta = r;
+    if (resposta && !saem.length && depois) quandoRedesenhar(() => depois(resposta));
     const passo = r && 'passo' in r && typeof r.passo === 'string' ? r.passo : null;
-    if (passo && frase) setCaixinha({ id: passo, texto: frase, desfazer: () => void desfazerNaCaixinha(passo, desfeito), fechar: () => setCaixinha(null) });
+    if (passo && frase) setCaixinha({ id: passo, chave: 'passo-das-pendencias', texto: frase, desfazer: () => void desfazerNaCaixinha(passo, desfeito), fechar: () => setCaixinha(null) });
     return r;
   }
 
   /** Desfaz um passo pedido no item (o "corrigir"), fora da caixinha; recusado, o porquê fica no item. */
   async function desfazer(item: string, passo: string): Promise<boolean> {
+    if (indo.current.has(item)) return false;
+    indo.current.add(item);
     semRecusa(item);
     ocupar(item, true);
     setCaixinha(null);
@@ -88,8 +105,10 @@ export function usePassoDasPendencias(reler: () => Promise<unknown>) {
     }
     await reler();
     ocupar(item, false);
+    indo.current.delete(item);
     return feito;
   }
 
-  return { dar, desfazer, ocupados, saindo, recusas, semRecusa, recusou, caixinha: <CaixinhaDoDesfazer caixinha={caixinha} /> };
+  /** @returns a caixinha do Desfazer do último passo (a tela a põe na pilha dela), ou null */
+  return { dar, desfazer, ocupados, saindo, recusas, semRecusa, recusou, caixinha };
 }

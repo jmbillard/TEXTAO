@@ -1,11 +1,11 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { CAMPOS_DA_PRODUCAO, type CampoDaProducao, type ProducaoDasPendencias } from '../modelo/pendencias';
 import { hojeEmBrasilia } from '../modelo/vocabularios';
 import { BolinhaDeEstado, BotaoDoTrello } from './pecas';
 import { SeletorDeAtracao, type OpcoesDoCadastro } from './pecasDosCadastros';
 import { SeloDaPraca } from './SeloDaPraca';
 import { dataCurta } from './util';
-import { ValorDoSeletor } from './ValorDoSeletor';
+import { SeletorDaFalta } from './ValorDoSeletor';
 
 /* As Produções com falta das Pendências (#597). Cada Produção é um cartão de uma linha no computador: a claquete, a
    praça, a entrega e o "Abrir no Trello" discreto, e um seletor por campo que falta, cada um na sua coluna fixa, na
@@ -34,17 +34,6 @@ const SELETORES: { [C in CampoDaProducao]: (s: SeletorDoCampo & { aberto: boolea
   ),
 };
 
-function SeletorDaFalta({ campo, nome, convite, ...s }: SeletorDoCampo & { campo: CampoDaProducao; nome: string; convite: string }) {
-  const [aberto, setAberto] = useState(false);
-  const fechar = () => setAberto(false);
-  return (
-    <span className="cu-pessoa-lugar pd-seletor" data-campo={campo}>
-      <ValorDoSeletor valor="" convite={convite} aberto={aberto} alternar={() => setAberto((a) => !a)} contorno={false} rotulo={`${nome} de ${s.claquete}`} />
-      {SELETORES[campo]({ ...s, aberto, fechar })}
-    </span>
-  );
-}
-
 /**
  * Uma Produção com falta, no cartão dela. `repetida`: outra Produção da lista tem a mesma claquete (o código do card vai
  * ao lado). `opcoes`: o que cada seletor oferece. `recusa`: a resposta do servidor ao último passo.
@@ -66,7 +55,11 @@ export function ProducaoComFalta({ producao: p, repetida = false, opcoes, escolh
       <div className="pd-producao-seletores">
         {CAMPOS_DA_PRODUCAO.map((c) => (
           <span key={c.id} className="pd-producao-coluna">
-            {p.faltas.includes(c.id) && <SeletorDaFalta campo={c.id} nome={c.nome} convite={c.convite} claquete={p.claquete} opcoes={opcoes[c.id]} escolher={(valor) => escolher(c.id, valor)} cadastrar={cadastrar[c.id]} />}
+            {p.faltas.includes(c.id) && (
+              <SeletorDaFalta campo={c.id} rotulo={`${c.nome} de ${p.claquete}`} convite={c.convite}>
+                {(aberto, fechar) => SELETORES[c.id]({ claquete: p.claquete, opcoes: opcoes[c.id], escolher: (valor) => escolher(c.id, valor), cadastrar: cadastrar[c.id], aberto, fechar })}
+              </SeletorDaFalta>
+            )}
           </span>
         ))}
       </div>
