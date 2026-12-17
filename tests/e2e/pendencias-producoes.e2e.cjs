@@ -11,9 +11,10 @@
 //
 // Depois, as Produções sem redator (#598): duas ganham um Roteiro sem redator (a Bola Rolando, também sem atração, e a
 // Mesa Posta, que acha a atração pela key). A pílula "sem redator" vem depois da "sem atração"; a atração fica sempre na
-// primeira coluna e o redator na segunda, nas mesmas colunas em todos os cartões. O redator se escolhe na `EscolhaDeNome`
-// da revisão, no balão do card (no celular, a folha no pé); escolher grava no Roteiro ligado, a falta sai do cartão, e
-// o Desfazer da caixinha devolve.
+// primeira coluna e o redator na segunda, nas mesmas colunas em todos os cartões. O redator se escolhe na lista de nomes
+// da revisão (`ListaDeNomes`), no balão do card (no celular, a folha no pé); escolher grava no Roteiro ligado, a falta
+// sai do cartão, e o Desfazer da caixinha devolve (o Roteiro fica com o redator vazio). O Roteiro de duas Produções
+// recebe o redator numa só escolha, e a falta sai das duas.
 //
 // Precisa do Playwright com o Chromium, instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:pendencias-producoes
 // Com CAPTURAS=pasta, grava as capturas (densidade 2). Com PARTE=atracao ou PARTE=redator, só uma das partes.
@@ -236,11 +237,11 @@ async function redatorNaTela(navegador, servidor, aparelho, tema) {
   await p.locator('.pd-pilulas .cfg-filtro', { hasText: 'sem redator' }).click();
   await contar(5);
 
-  // a EscolhaDeNome da revisão no balão do card, sem palpite; no celular, a folha no pé com a claquete no título
+  // a lista de nomes da revisão no balão do card, sem palpite; no celular, a folha no pé com a claquete no título
   await seletor(MESA, 'redator').click();
   const balao = p.locator('.seletor-atracao:not(.saindo)');
   await balao.waitFor();
-  assert.equal(await balao.locator('.escolha-nome-menu').count(), 1, 'a lista da EscolhaDeNome');
+  assert.equal(await balao.locator('.escolha-nome-menu').count(), 1, 'a lista de nomes da revisão');
   assert.equal(await balao.locator('.sugerido, .palpite-a-mao').count(), 0, 'sem o palpite');
   assert.deepEqual(await balao.getByRole('option').allTextContents(), [REDATORA, 'Redator Exemplo']);
   if (celular) {
@@ -264,7 +265,8 @@ async function redatorNaTela(navegador, servidor, aparelho, tema) {
   await caixinha.locator('.desfazer-botao').click();
   await contar(5);
   await p.waitForFunction(() => !document.querySelector('.desfazer:not(.saindo)'), null, { timeout: 10000 });
-  assert.equal(metaDoRoteiro(servidor, 'rot-mesa').redator, undefined);
+  // o redator vazio, como o "Deixar em branco" da revisão
+  assert.equal(metaDoRoteiro(servidor, 'rot-mesa').redator, '');
 
   // na Bola Rolando, o redator sai do cartão e a atração fica, na primeira coluna
   await seletor(BOLA, 'redator').click();
@@ -277,10 +279,32 @@ async function redatorNaTela(navegador, servidor, aparelho, tema) {
   await p.locator('.desfazer:not(.saindo) .desfazer-botao').click();
   await cartao(BOLA).locator('.pd-seletor[data-campo="redator"]').waitFor();
   await p.waitForFunction(() => !document.querySelector('.desfazer:not(.saindo)'), null, { timeout: 10000 });
-  assert.equal(metaDoRoteiro(servidor, 'rot-bola').redator, undefined);
+  assert.equal(metaDoRoteiro(servidor, 'rot-bola').redator, '');
+
+  // o Roteiro da Mesa Posta também é o de uma Corrida: escolher numa tira a falta das duas, num passo só
+  const corrida = cartoes.filter({ hasText: card(3).slice(-4) });
+  servidor.db.prepare('UPDATE producoes SET roteiro_id = ? WHERE card_id = ?').run('rot-mesa', card(3));
+  await p.reload();
+  await corrida.locator('.pd-seletor[data-campo="redator"]').waitFor({ timeout: 30000 });
+  await seletor(MESA, 'redator').click();
+  await p.locator('.seletor-atracao:not(.saindo)').getByRole('option', { name: REDATORA, exact: true }).click();
+  await contar(4);
+  await corrida.locator('.pd-seletor[data-campo="redator"]').waitFor({ state: 'detached' });
+  assert.equal(await corrida.locator('.pd-seletor[data-campo="atracao"]').count(), 1, 'a Corrida fica com a atração');
+  const juntas = await texto(p.locator('.desfazer:not(.saindo) .desfazer-texto'));
+  assert.ok(juntas.includes(MESA) && juntas.includes(CORRIDA), `${nome}: a caixinha diz as duas claquetes (${juntas})`);
+  assert.equal(metaDoRoteiro(servidor, 'rot-mesa').redator, REDATORA);
+  await p.waitForTimeout(350);
+  await coerente(p, `${nome}, o Roteiro de duas Produções`);
+  await capturar(p, `${nome}-5-roteiro-de-duas`);
+  await p.locator('.desfazer:not(.saindo) .desfazer-botao').click();
+  await corrida.locator('.pd-seletor[data-campo="redator"]').waitFor();
+  await contar(5);
+  await p.waitForFunction(() => !document.querySelector('.desfazer:not(.saindo)'), null, { timeout: 10000 });
+  servidor.db.prepare('UPDATE producoes SET roteiro_id = NULL WHERE card_id = ?').run(card(3));
   assert.deepEqual(erros, [], `${nome}: erros na página`);
   await ctx.close();
-  console.log(`ok: ${nome}: as duas colunas, a pílula "sem redator", a EscolhaDeNome no balão, o redator no Roteiro e o Desfazer`);
+  console.log(`ok: ${nome}: as duas colunas, a pílula "sem redator", a lista de nomes no balão, o redator no Roteiro, o Desfazer e o Roteiro de duas Produções`);
 }
 
 const metaDoRoteiro = (s, id) => JSON.parse(s.db.prepare('SELECT meta FROM roteiros WHERE id = ?').get(id).meta);

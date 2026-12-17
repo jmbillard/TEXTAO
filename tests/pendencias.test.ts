@@ -177,7 +177,7 @@ describe('o trecho da claquete que difere entre os cards', () => {
 });
 
 describe('as Produções sem atração (#597)', () => {
-  const producao = (id: string, claquete: string, praca: string, entrega: string | null, o: Partial<ProducaoDasPendencias> = {}): ProducaoDasPendencias => ({ id, claquete, praca, codigo: `${id}00`.slice(-4), url: `https://trello.com/c/${id}`, entrega, faltas: ['atracao'], ...o });
+  const producao = (id: string, claquete: string, praca: string, entrega: string | null, o: Partial<ProducaoDasPendencias> = {}): ProducaoDasPendencias => ({ id, claquete, praca, codigo: `${id}00`.slice(-4), url: `https://trello.com/c/${id}`, entrega, faltas: ['atracao'], roteiro: null, ...o });
   const PRODUCOES = [
     producao('p1', 'Show da Laje 27/12 RJ', 'RJ', dia(23)),
     producao('p2', 'Clássicos da Vila 19/12 RJ', 'RJ', null),

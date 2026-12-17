@@ -289,6 +289,8 @@ export function MenuLigar({ atracoes, ligar, nova, cadastrar, fechar, dentro = f
             onKeyDown={(e) => {
               if (e.key === 'Escape' && nomeando) (e.preventDefault(), e.stopPropagation(), setNomeando(false), setBusca(''));
               else if (e.key === 'Escape') fechar();
+              // a tecla presa não repete: um Enter, uma escolha (senão liga a primeira nas Produções seguintes)
+              else if (e.key === 'Enter' && e.repeat) e.preventDefault();
               else if (nomeando) {
                 if (e.key === 'Enter') (e.preventDefault(), fazerANova());
               }

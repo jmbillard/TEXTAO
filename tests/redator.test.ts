@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { autorEhRedator, estadoDoRedator, metaComRedator, motivoDoHistorico, recusarPalpite, redatorNoTexto, sugeridosDoMenu, sugestoesDoRedator, type RedatorVocab } from '../src/modelo/redator';
+import { autorEhRedator, estadoDoRedator, motivoDoHistorico, recusarPalpite, redatorNoTexto, sugeridosDoMenu, sugestoesDoRedator, type RedatorVocab } from '../src/modelo/redator';
 import { metaVazia, type Meta } from '../src/modelo/tipos';
 
 /* Sugestão de redator: o roteiro chega sem redator e o PROMeiro sugere um nome, sem preencher sozinho. */
@@ -142,17 +142,5 @@ describe('os estados do palpite e a recusa guardada', () => {
   it('sem sugestão, não há palpite', () => {
     expect(estadoDoRedator(metaVazia())).toBeNull();
     expect(sugeridosDoMenu(metaVazia())).toEqual([]);
-  });
-});
-
-describe('o redator gravado de fora da revisão (#598)', () => {
-  it('com o nome, o "Sem redator" sai do que revisar; o desfazer tira o campo e devolve o "Sem redator" que estava', () => {
-    const antes = { redator: '', revisar: ['Sem redator', 'Sem data'] };
-    const dado = metaComRedator(antes, 'Redatora Fictícia');
-    expect(dado).toEqual({ meta: { redator: 'Redatora Fictícia', revisar: ['Sem data'] }, tinhaARevisar: true });
-    expect(metaComRedator(dado.meta, undefined, true).meta).toEqual({ revisar: ['Sem data', 'Sem redator'] });
-    // sem o "Sem redator" antes, o desfazer não o põe
-    expect(metaComRedator({ redator: 'X' }, undefined, false).meta).toEqual({});
-    expect(metaComRedator({}, 'Y')).toEqual({ meta: { redator: 'Y' }, tinhaARevisar: false });
   });
 });
