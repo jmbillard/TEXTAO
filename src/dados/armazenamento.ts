@@ -18,6 +18,7 @@ import { areaDeEntrada, areasDaPessoa, chaveDaExibicao, ehArea, exibicaoDaArea, 
 import type { CicloDoRoteiro } from '../modelo/cicloDoRoteiro';
 import type { AvisoDoHoje } from '../modelo/avisosDoHoje';
 import type { ArtesDoRoteiro } from '../modelo/artesDoRoteiro';
+import type { EntradaDasPendencias } from '../modelo/pendencias';
 import type { DicaNoCard } from '../modelo/copiaDasArtes';
 import type { RascunhoGuardado } from '../modelo/pedidoAvulso';
 import { redatorNoTexto, sugestoesDoRedator, type RedatorDoHistorico } from '../modelo/redator';
@@ -2563,6 +2564,8 @@ export const apagarProducao = (producao: string, trello: boolean) => pedir<{ fei
 /** A lixeira das Duplicadas: a Produção sai do PROMeiro e, depois do desfazer, a linha dela sai do Teable (o acervo
     passa para a Produção `fica`). */
 export const apagarProducaoDaDuplicada = (producao: string, fica: string | null) => pedir<{ feito: true; producao: string; trello: boolean; teable: boolean }>('/api/duplicadas/apagar-producao', { method: 'POST', body: JSON.stringify({ producao, fica }) });
+/** As Pendências (#594), só do Administrador: os casos de Duplicadas de todas as praças (a tela filtra pela praça e pela busca). */
+export const lerPendencias = () => pedir<EntradaDasPendencias>('/api/pendencias');
 export const devolverProducaoDaDuplicada = (producao: string) => pedir<{ feito: true; producao: string }>('/api/duplicadas/devolver-producao', { method: 'POST', body: JSON.stringify({ producao }) });
 export const devolverProducao = (producao: string) => pedir<{ feito: true; producao: string }>('/api/producoes/devolver', { method: 'POST', body: JSON.stringify({ producao }) });
 export const mudarEtiquetaDaArte = (producao: string, etiqueta: string, poe: boolean) => pedir<RespostaDoCardAberto>('/api/producoes/etiqueta', { method: 'POST', body: JSON.stringify({ producao, etiqueta, poe }) });

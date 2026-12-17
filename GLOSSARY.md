@@ -190,7 +190,7 @@ _Evitar_: revisão (é da arte), validação, liberar
 O bloco do Hoje de quem tem "aprovar roteiro" (#425): os roteiros em aprovação, do que espera há mais tempo para o mais
 novo, com quem mandou, há quanto tempo e se é a primeira ida ("primeira ida"), a volta corrigida ("voltou corrigido") ou
 o texto mudado depois de aprovado. O toque abre a folha, com a faixa da aprovação.
-_Evitar_: fila de aprovação, pendências
+_Evitar_: fila de aprovação, pendências (as **Pendências** são a tela do Administrador)
 
 **Locação**:
 O lugar ou cenário onde a cena se passa, marcado no Roteiro; agrupa os trechos que vêm depois dele.
@@ -486,7 +486,7 @@ têm algo: as pessoas **esperando o seu OK**, as **com OK, sem função**, quem 
 **duplicada** pendentes e o **sistema** (o Teable ou o Trello fora do ar, desde quando). Cada linha diz quantos e quem,
 com o "Ver →" para a página que resolve (Pessoas e papéis, as Duplicadas, o Sistema). Não confundir com o "Precisa de
 você" do topo da aba Pessoas, de onde vêm as pessoas.
-_Evitar_: pendências, alertas
+_Evitar_: pendências (as **Pendências** são a tela que resolve), alertas
 
 **Ver como**:
 O seletor ao lado do logo ("PROMeiro / administrador ▾"), **só do Administrador** (#276): troca o **app inteiro** (#404:
@@ -534,7 +534,7 @@ do bloco. Não confundir com o filtro **meus cards** das Produções (a mesma id
 Os seus cards no Hoje do designer (#561), no lugar dos Meus cards: as Produções em que a pessoa é designer, ainda por
 entregar, como o card leve das Produções, empilhados direto no fundo da tela, na primeira coluna. Sem o Entregar no card: marcar as artes,
 copiar a saída e entregar ficam no card aberto. O Produzir do Chegou traz o card para as Demandas.
-_Evitar_: tarefas, pendências
+_Evitar_: tarefas, pendências (as **Pendências** são a tela do Administrador)
 
 **Chegou** (no Hoje):
 O bloco da Entrada sem designer, nas praças em que a pessoa pega, pelo prazo, com quando cada card chegou e o
@@ -685,8 +685,46 @@ que nenhuma outra pessoa está com aberto agora. Sem nenhum, volta para a fila. 
 continua livre (é a edição simultânea), com o aviso "Fulana está revisando este roteiro.".
 _Evitar_: seguinte (a seta que anda pela fila, sem pular ninguém)
 
-**Pendência**:
+**Pendência** (do roteiro):
 Algo que impede ou pede atenção antes do envio (sem editor, sem data, claquete repetida…); algumas são dispensáveis.
+No singular e sempre de um roteiro. Não confundir com as **Pendências**, a tela.
+_Evitar_: Pendências (é a tela)
+
+**Pendências** (a tela):
+A tela do Administrador (#593, #594), em `#/pendencias`, que junta o que espera alguém resolver nos dados: por enquanto,
+a aba **Duplicadas** (os casos de **duplicada** dos últimos 90 dias, fora os ignorados). A praça, acima das abas, vale
+para todas; a aba sem nada mostra só o ícone, sem o zero. Cada caso abre só no clique (no computador, no painel ao lado;
+no celular, dentro do cartão) com a tabela dos cards, o que difere em negrito, e a lixeira de cada card ("Apagar o card
+X"), com a confirmação embaixo dele: o Enter nunca apaga, o foco abre no Cancelar e a arte entregue que sai pede o
+visto. O card apagado sai do Trello ao fim do Desfazer (60 s); o caso fecha quando sobra um card. Sempre no plural.
+_Evitar_: Pendência (no singular, é do roteiro), Manutenção, alertas
+
+**Falta** (nas Pendências):
+O que um item das Pendências ainda não tem e um seletor resolve (o acervo, a categoria, a atração, o redator, a key). A
+falta mostra só a resposta, na pílula que abre o seletor; sem resposta, a cor de falta.
+_Evitar_: erro, pendência
+
+**Palpite firme** · **Palpite incerto** (nas Pendências):
+A sugestão para uma **falta**. O firme é a resposta inteira e certa, e leva o check na mesma linha para aceitar. O
+incerto só vai até onde é certo (o caminho até a pasta da categoria, `…\ESPORTES\`) e leva o "?": não se aceita com um
+clique, só depois que a pessoa completa. Onde não há parte certa, não há palpite.
+_Evitar_: sugestão automática, confira
+
+**Marcar** (nas Pendências):
+Escolher várias Produções da lista para resolver juntas: o clique no círculo do cartão (no celular, o toque longo
+começa). Marcado, o círculo fica cheio, sem check. A tela nunca junta itens sozinha.
+_Evitar_: selecionar, check
+
+**Produções marcadas**:
+O bloco no alto da aba Produções das **Pendências** com duas ou mais marcadas ("N Produções marcadas"): uma linha por
+Produção e um seletor só para cada **falta**; a escolha grava em todas as marcadas que têm aquela falta. Desmarcar uma
+linha a devolve à lista; "Desmarcar todas" desfaz o bloco.
+_Evitar_: seleção, lote
+
+**Resolvidos** (nas Pendências):
+A aba do que já foi resolvido nas **Pendências**, passo a passo, com o número de registros mexidos na frase de cima e o
+que se pode desfazer contado na aba. Não confundir com as **Resolvidas** das Duplicadas antigas (os casos ignorados).
+_Evitar_: histórico, concluídos
 
 **Palpite do redator**:
 Quando o roteiro chega sem redator, o nome que o PROMeiro sugere, à mão e com "?", no lugar do "???": pelo texto (a
@@ -1010,7 +1048,7 @@ _Evitar_: mapeamento, vínculo automático
 O que precisa de alguém numa seção: o que o nome não achou, o que achou em dobro, o id guardado que sumiu do quadro (ou
 cuja lista foi arquivada) e o que foi **ligado à mão**. É o que a seção mostra; o que foi achado pelo nome fica no "ver
 tudo", e a linha de estado diz "tudo ligado" quando não há nenhuma.
-_Evitar_: erro, pendência (a pendência é do roteiro)
+_Evitar_: erro, pendência (a **Pendência** é do roteiro; as **Pendências**, a tela)
 
 **Conexões**:
 O quadro do Trello e a **base** do Teable em que o PROMeiro trabalha, recolhidos no fim da **Configuração**. Trocar um
@@ -1251,7 +1289,7 @@ lido do Trello (ADR 0006), nem na lista (um card qualquer do quadro, que não é
 aberto, que mostra só o que a produção tem (claquete, estado, entrada, entrega, status, designers, artes) e o link do
 card, feito do card_ID. A sugestão de quem sai é a mesma nos dois: arquivado na entrada, sem designers, entrou depois,
 não saiu.
-Cada grupo é um **caso**, que a aba Duplicadas dos Cadastros mostra só para administradores. **Ignorar** ("não é
+Cada grupo é um **caso**, que a aba Duplicadas dos Cadastros e a aba Duplicadas das **Pendências** mostram só para administradores. **Ignorar** ("não é
 duplicada") tira o caso da lista sem mudar nada no Trello nem no Teable: ele vai para **Resolvidas** e para o
 **Registro** (quem fez o quê e quando, com o motivo), volta com **Reabrir** e volta sozinho quando entra card novo no
 grupo (a assinatura, os ids dos cards, mudou).

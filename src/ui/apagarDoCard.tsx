@@ -38,6 +38,8 @@ interface Caixinha {
   trello: boolean;
   /** apagada pela lixeira das Duplicadas: o desfazer vai pela rota delas */
   daDuplicada?: boolean;
+  /** o código do card apagado pelas Pendências (#594): a caixinha diz que ele sai do Trello ao fim do desfazer */
+  codigo?: string;
   desfazendo?: boolean;
   erro?: string;
 }
@@ -53,12 +55,12 @@ const mudouNoServidor = () => window.dispatchEvent(new Event(PRODUCOES_MUDARAM))
  * Apaga a Produção: some na hora, abre a caixinha e vai ao servidor. Recusado, volta e lança (o card aberto diz o
  * porquê).
  */
-export async function apagarOCard(producao: string, claquete: string, trello: boolean, duplicada?: { fica: string | null }): Promise<void> {
+export async function apagarOCard(producao: string, claquete: string, trello: boolean, duplicada?: { fica: string | null; codigo?: string }): Promise<void> {
   apagadas.add(producao);
   avisar();
   try {
     const r = duplicada ? await apagarProducaoDaDuplicada(producao, duplicada.fica) : await apagarProducao(producao, trello);
-    mostrar({ id: Date.now(), producao, claquete, trello: r.trello, daDuplicada: !!duplicada });
+    mostrar({ id: Date.now(), producao, claquete, trello: r.trello, daDuplicada: !!duplicada, ...(duplicada?.codigo ? { codigo: duplicada.codigo } : {}) });
     mudouNoServidor();
   } catch (e) {
     apagadas.delete(producao);
@@ -80,6 +82,17 @@ async function desfazer(c: Caixinha) {
   }
 }
 
+/** A caixinha do apagar à vista agora (o id dela), para a tela guardar o lugar dela no pé (as Pendências, #594). */
+export function useCaixinhaDoApagar(): number | null {
+  const [id, setId] = useState<number | null>(caixinha?.id ?? null);
+  useEffect(() => {
+    const ouvir = (c: Caixinha | null) => setId(c?.id ?? null);
+    ouvintesDaCaixinha.add(ouvir);
+    return () => void ouvintesDaCaixinha.delete(ouvir);
+  }, []);
+  return id;
+}
+
 /** A caixinha do apagar, uma só no App (sobrevive ao card aberto que fechou). */
 export function CaixinhaDoApagar() {
   const [c, setC] = useState<Caixinha | null>(caixinha);
@@ -92,6 +105,10 @@ export function CaixinhaDoApagar() {
     texto: c.erro ? (
       <>
         Não desfez: {c.erro}
+      </>
+    ) : c.codigo ? (
+      <>
+        Apagou o card <b>{c.codigo}</b>. Ele sai do Trello ao fim do Desfazer.
       </>
     ) : (
       <>

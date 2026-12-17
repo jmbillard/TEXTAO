@@ -195,6 +195,18 @@ export function criarDuplicadas({ trello, acervo, registro = null, guardarMs = 5
   }
 
   /**
+   * Os casos pendentes do período para as Pendências (#594): os não ignorados, cada um com as linhas dos cards, do que
+   * entrou primeiro ao mais novo. Não lê o Trello.
+   * @returns [{ id, praca, linhas }]
+   */
+  async function casosPendentes({ dias = DIAS_PADRAO } = {}) {
+    if (!ligado) return [];
+    const { casos, porId } = await casosDo(dias, false);
+    const ignorados = registro?.ignorados() ?? new Map();
+    return casos.filter((k) => !ignoradoAgora(k, ignorados)).map((k) => ({ id: k.id, praca: k.praca, linhas: k.cards.map((id) => porId.get(id)) }));
+  }
+
+  /**
    * Ignorar ("não é duplicada"): anota no registro a assinatura do grupo de agora (os ids dos cards), o motivo, quem e
    * quando. Nada muda no Trello nem no Teable.
    * @returns { ok: true } | { erro, status }
@@ -576,5 +588,5 @@ export function criarDuplicadas({ trello, acervo, registro = null, guardarMs = 5
     };
   }
 
-  return { ligado, soOlhar, listar, detalhe, ignorar, reabrir, apagar, apagarDoCard, recriar, registro: () => registro?.lista() ?? [], copia: (id) => registro?.copiaDe?.(id) ?? null };
+  return { ligado, soOlhar, listar, casosPendentes, detalhe, ignorar, reabrir, apagar, apagarDoCard, recriar, registro: () => registro?.lista() ?? [], copia: (id) => registro?.copiaDe?.(id) ?? null };
 }

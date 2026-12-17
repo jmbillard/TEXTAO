@@ -34,6 +34,9 @@ import { ArquivosDoComentario, ArquivosParaMandar } from '../ArquivosDaConversa'
 import { ImagemEmTelaCheia } from '../ImagemEmTelaCheia';
 import { BotaoDoGravador, GravadorDeVoz, PlayerDeVoz } from '../MensagemDeVoz';
 import { CaixinhaDoDesfazer } from '../desfazer';
+import { ComparacaoDosCards } from '../ComparacaoDosCards';
+import { ConfirmarApagar } from '../ConfirmarApagar';
+import type { CardDoCaso } from '../../modelo/pendencias';
 import { EscolhaDoEstilo } from '../EstiloVisual';
 import { RecomecarADemo } from '../RecomecarADemo';
 import { EtiquetaDaCampanha } from '../EtiquetaDaCampanha';
@@ -489,6 +492,39 @@ function VagasQueAbrem() {
 }
 
 const v = (nome: string, Peca: () => ReactNode, extra: Partial<Variacao> = {}): Variacao => ({ nome, Peca, ...extra });
+
+/* Os cards de um caso de Duplicadas fictício (as Pendências, #594). */
+const cardDoCaso = (codigo: string, o: Partial<CardDoCaso> = {}): CardDoCaso => ({
+  card: `c0ffee00000000000000${codigo}`,
+  producao: `p-${codigo}`,
+  codigo,
+  claquete: 'Virada na Avenida 31/12 SP',
+  entrada: '2026-12-10T13:15:00.000Z',
+  etapa: 'entrada',
+  designers: [],
+  roteiro: '2026-12-09T15:00:00.000Z',
+  artes: [],
+  url: 'https://trello.com/c/ficticio',
+  ...o,
+});
+const ARTES_DO_CASO = ['VINHETA', 'HOJE', 'TARJA'];
+const CARDS_DO_CASO = [
+  cardDoCaso('ca5e', { etapa: 'entregue', designers: ['Ana Exemplo'], artes: ARTES_DO_CASO.map((nome) => ({ nome, entregue: true })) }),
+  cardDoCaso('9ddf', { entrada: '2026-12-11T19:40:00.000Z', artes: ARTES_DO_CASO.map((nome) => ({ nome, entregue: false })) }),
+];
+function ComparacaoNaVitrine({ cards, titulo = 'Virada na Avenida 31/12 SP' }: { cards: CardDoCaso[]; titulo?: string }) {
+  const [restam, setRestam] = useState(cards);
+  return (
+    <div>
+      {restam.length < cards.length && (
+        <button type="button" className="botao-texto" onClick={() => setRestam(cards)}>
+          Devolver os cards
+        </button>
+      )}
+      <ComparacaoDosCards titulo={titulo} cards={restam} apagar={async (c) => setRestam((l) => l.filter((x) => x !== c))} />
+    </div>
+  );
+}
 
 const VAI_DE_EXEMPLO: OQueVai = { claquete: 'VENTO(CENAS)6/12', praca: 'G5', duracao: { seg: 30, palpite: true }, segundos: 29 };
 /** O botão do Mandar com o resumo que ele abre (#460). */
@@ -1023,6 +1059,48 @@ export const VITRINE: Record<string, NaVitrine> = {
             </div>
           )}
         </ComValor>
+      )),
+      v('a vazia sem o zero (semZero)', () => (
+        <ComValor inicial="duplicadas">
+          {(a, m) => (
+            <div className="abas-cad vitrine-abas" role="tablist">
+              <AbaDaLista nome="Duplicadas" icone={<Icone nome="paginas" tam={16} />} semZero aba={{ ativa: a === 'duplicadas', total: 4, abrir: () => m('duplicadas') }} />
+              <AbaDaLista nome="Manutenção" icone={<Icone nome="ajustes" tam={16} />} semZero aba={{ ativa: a === 'manutencao', total: 0, abrir: () => m('manutencao') }} />
+            </div>
+          )}
+        </ComValor>
+      )),
+    ],
+  },
+  ComparacaoDosCards: {
+    grupo: 'listas',
+    nota: 'A lixeira de cada card abre a confirmação embaixo dele; na Vitrine, apagar só tira o card daqui.',
+    variacoes: [
+      v('dois cards, com as artes de cada card', () => <ComparacaoNaVitrine cards={CARDS_DO_CASO} />, { largo: true }),
+      v('as claquetes diferentes, três cards', () => (
+        <ComparacaoNaVitrine
+          titulo="Rio Fictício (B) 20/12 RJ"
+          cards={[
+            cardDoCaso('b001', { claquete: 'Rio Fictício (B) 20/12 RJ', designers: ['Clara Modelo'], artes: [{ nome: 'HOJE', entregue: true }] }),
+            cardDoCaso('b002', { claquete: 'Rio Fictício (C) 20/12 RJ', roteiro: null }),
+            cardDoCaso('b003', { claquete: 'Rio Fictício (B) 20/12 RJ', etapa: 'arquivada', roteiro: null }),
+          ]}
+        />
+      ), { largo: true }),
+    ],
+  },
+  ConfirmarApagar: {
+    grupo: 'botoes',
+    variacoes: [
+      v('a confirmação', () => (
+        <ConfirmarApagar rotulo="Apagar o card 9ddf" apagar={nada} cancelar={nada}>
+          Apaga o card <b>9ddf</b> e a Produção dele, também no Trello. Fica o card ca5e.
+        </ConfirmarApagar>
+      )),
+      v('com as artes entregues que saem', () => (
+        <ConfirmarApagar rotulo="Apagar o card ca5e" visto="Vi as 2 artes entregues que saem" risco={<ul className="cc-saem"><li>VINHETA</li><li>HOJE</li></ul>} apagar={nada} cancelar={nada}>
+          Apaga o card <b>ca5e</b> e a Produção dele, também no Trello. Fica o card 9ddf.
+        </ConfirmarApagar>
       )),
     ],
   },
