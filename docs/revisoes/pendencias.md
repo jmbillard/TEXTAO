@@ -18,6 +18,9 @@ faz na tela. Onde ela e a spec discordam, vale a lista.
 - [x] Agrupar é escolha de quem usa. A tela não junta itens sozinha. No futuro, a pessoa poderá marcar vários itens, e
   só então eles se condensam num bloco para resolver juntos. Isso não entra agora.
 
+- [x] O mesmo dado aparece uma vez só por vista. Quando ele se repete, fica o que está no lugar onde a pessoa age. O
+  cabeçalho não tem o andamento "0 de N em dia" nem a barra: a contagem fica na bolinha da aba.
+
 ## Componentes
 
 - [x] A atração da Produção usa o seletor de atração do card aberto (`SeletorDeAtracao`), com o mesmo botão que o abre
@@ -28,8 +31,15 @@ faz na tela. Onde ela e a spec discordam, vale a lista.
 
 ## Aba Atrações
 
+- [x] A ficha da atração mostra só o que a linha não mostra: sem a categoria, que já vem ao lado do nome, e sem as
+  propriedades que faltam, que já são os campos da linha.
+
 - [ ] Os caminhos seguem as decisões das sugestões acima. Isso entra na rodada seguinte, depois da aprovação das
   Produções.
+
+## Topo
+
+- [x] O cabeçalho tem o título e a frase de quem vê. A contagem de cada lista aparece só na bolinha da aba.
 
 ## Aba Produções
 
@@ -40,3 +50,13 @@ faz na tela. Onde ela e a spec discordam, vale a lista.
 - [x] A aba não tem grupo por key, "Ligar as N", "Cadastrar…" fora do seletor, "não precisa", palpite, check de aceitar,
   ficha que abre, "Também: está num caso de Duplicadas", seleção de vários, conferência em lote nem painel de contexto.
 - [x] Uma camada só: a lista em `--papel` sobre a `--mesa`, com os itens separados por fio. Nenhum fundo dentro de outro.
+
+## Aba Duplicadas
+
+- [x] Na linha do caso firme vem só "sairia o card tal". O motivo aparece uma vez, no caso aberto.
+- [x] O caso aberto não repete a praça, a certeza nem "caso N de M". No computador, o painel ao lado leva só o título.
+- [x] O card só mostra a claquete quando ela difere do título do caso ou da claquete dos outros cards.
+
+## Aba Resolvidos
+
+- [x] A frase de cima diz quantos registros foram mexidos. O número de passos fica só na bolinha da aba.
