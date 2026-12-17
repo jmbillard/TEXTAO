@@ -89,14 +89,6 @@
 }
 @media print { .divisor-da-decupagem, .decupagem-cartoes, .folha-da-decupagem { display: none !important; } }
 
-/* ---------- a tela do roteiro (a revisão e a leitura) com a Decupagem ao lado, de 1000 px para cima ----------
-   a lateral vira a coluna da Decupagem: na altura que cabe (`--coluna-maxima`, do useColunaQueCabe), sem rolar por fora
-   (a lista rola por dentro do cartão) */
-@media (min-width: 1000px) {
-  .area.com-decupagem, .area.larga.com-decupagem { grid-template-columns: var(--colunas-da-decupagem, minmax(440px, 1fr) minmax(300px, 1fr)); }
-  .area.com-decupagem > .lado { height: var(--coluna-maxima, calc(100dvh - 118px)); max-height: none; overflow: visible; padding: 0; margin: 0; }
-}
-
 /* ---------- a Decupagem no fim da vista Folha (a que vai impressa) ----------
    a seção da revisão, sem o fundo: o fio em cima e a tabela na largura do texto, as colunas em proporção fixa */
 .decupagem-da-folha { display: flow-root; }
@@ -115,7 +107,7 @@
 /* com os cartões abertos, a coluna pode passar da altura: rola por dentro (como a lateral do #248), com a barra no vão da
    direita, fora dos cantos dos cartões, e o divisor no vão da esquerda, dentro da área que rola; a Decupagem guarda uma
    altura de ler */
-  :is(.area.com-decupagem > .lado, .pagina-escrita.com-decupagem:not(.modo-folha) .escrita > .escrita-lado).com-cartoes { overflow-y: auto; overscroll-behavior: contain; padding-inline: 19px 10px; margin-inline: -19px -10px; scrollbar-width: thin; scrollbar-color: transparent transparent; }
+  .pagina-escrita.com-decupagem:not(.modo-folha) .escrita > .escrita-lado.com-cartoes { overflow-y: auto; overscroll-behavior: contain; padding-inline: 19px 10px; margin-inline: -19px -10px; scrollbar-width: thin; scrollbar-color: transparent transparent; }
   .coluna-da-decupagem.com-cartoes:is(:hover, :focus-within) { scrollbar-color: var(--regua-forte) transparent; }
   .coluna-da-decupagem.com-cartoes > .divisor-da-decupagem { left: 0; }
   .coluna-da-decupagem.com-cartoes > .decupagem-ao-lado:not([data-recolhida]) { min-height: 240px; }
