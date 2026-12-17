@@ -161,7 +161,7 @@ describe('o Pedido avulso (#211)', () => {
     const novo = trello.estado.cards[0].id;
     const post = trello.pedidos.find((p) => p.metodo === 'POST' && p.caminho === '/cards')!;
     expect(post.corpo.due).toBe('2026-12-05T18:00:00.000Z');
-    expect(trello.estado.itens.filter((i) => i.card === novo).map((i) => i.name)).toEqual(['ALTERAÇÃO: CHROMA 1', 'ALTERAÇÃO: CHROMA 2']);
+    expect(trello.estado.itens.filter((i) => i.card === novo).map((i) => i.name)).toEqual(['ALTERAÇÃO: chroma 1', 'ALTERAÇÃO: chroma 2']);
     // a Produção na Entrada da praça, com a atração, o prazo e o card; quem pediu é quem criou
     expect(r.corpo.producao).toMatchObject({ claquete: 'NOVELA 05/12 CHROMA', praca: 'SP', etapa: 'entrada', atracao: 'Novela das Nove', prazo: '2026-12-05T18:00:00.000Z', semCard: false, criadaPor: 'edu@empresa.com' });
     // a etiqueta automática Alteração (#237), no PROMeiro e no card
@@ -200,8 +200,8 @@ describe('o Pedido avulso (#211)', () => {
     const nova = await pedir({ acao: 'juntar', producao: novela, artes: ['vinheta'], classificacao: 'nova' });
     expect(nova.status).toBe(200);
     expect(trello.estado.cards).toEqual([]);
-    expect(trello.estado.itens.filter((i) => i.card === card(41)).map((i) => i.name)).toEqual(['HOJE', 'AMANHÃ', 'ALTERAÇÃO: SELO', 'VINHETA']);
-    expect((await aberta(novela)).artesDoCard.map((a) => a.nome)).toEqual(expect.arrayContaining(['ALTERAÇÃO: SELO', 'VINHETA']));
+    expect(trello.estado.itens.filter((i) => i.card === card(41)).map((i) => i.name)).toEqual(['HOJE', 'AMANHÃ', 'ALTERAÇÃO: selo', 'VINHETA']);
+    expect((await aberta(novela)).artesDoCard.map((a) => a.nome)).toEqual(expect.arrayContaining(['ALTERAÇÃO: selo', 'VINHETA']));
     // as mesmas artes de novo: já estão
     expect((await pedir({ acao: 'juntar', producao: novela, artes: ['vinheta'], classificacao: 'nova' })).status).toBe(409);
   });
@@ -216,7 +216,7 @@ describe('o Pedido avulso (#211)', () => {
     expect(r.corpo.producao?.etapa).toBe('entrada');
     expect(escritas().map((p) => [p.metodo, p.caminho, p.consulta.idList ?? p.consulta.name ?? ''])).toEqual(
       expect.arrayContaining([
-        ['POST', '/checklists/lista42/checkItems', 'ALTERAÇÃO: SELO'],
+        ['POST', '/checklists/lista42/checkItems', 'ALTERAÇÃO: selo'],
         ['PUT', `/cards/${card(42)}`, 'entradaSP'],
       ]),
     );
@@ -230,7 +230,7 @@ describe('o Pedido avulso (#211)', () => {
     const j = await pedir({ acao: 'juntar', producao: novela, artes: ['selo'], classificacao: 'alteracao' });
     expect(j.status).toBe(200);
     expect(j.corpo.aviso).toMatch(/^O pedido ficou só no PROMeiro/);
-    expect((await aberta(novela)).artesDoCard.map((a) => a.nome)).toContain('ALTERAÇÃO: SELO');
+    expect((await aberta(novela)).artesDoCard.map((a) => a.nome)).toContain('ALTERAÇÃO: selo');
     const c = await pedir({ acao: 'criar', claquete: 'NOVELA 06/12', praca: 'SP', artes: ['chroma'], classificacao: 'nova' });
     expect(c.status).toBe(201);
     expect(c.corpo.aviso).toMatch(/^A Produção ficou só no PROMeiro, sem card/);
@@ -263,7 +263,7 @@ describe('o Pedido avulso (#211)', () => {
     // quem não está na Produção não recebe
     expect(await avisos(caio)).toEqual({});
     const conversa = (await (await ana(`/api/producoes/${novela}/conversa`)).json()) as { comentarios: { texto: string }[] };
-    expect(conversa.comentarios.map((c) => c.texto)).toEqual(['Pedido avulso: 2 alterações (SELO, DIA 13).']);
+    expect(conversa.comentarios.map((c) => c.texto)).toEqual(['Pedido avulso: 2 alterações (selo, dia 13).']);
   });
 
   it('desfazer o criar: o card sai do Trello e a Produção do PROMeiro; só quem pediu, e uma vez', async () => {
