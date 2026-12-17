@@ -168,16 +168,18 @@ export const caminhoDoIcone = (nome: NomeDoTraco): string => D[nome];
 const TRACO_FIXO: Partial<Record<NomeIcone, number>> = { lapis: 1.8 };
 
 /**
- * O logo do Trello (#538): o quadrado na cor do Trello (`--trello`) com as duas listas, a da esquerda mais comprida, no
- * fundo do Trello (`--trello-fundo`). Só no que é do Trello (abrir o card, mandar, a conexão); o quadro de colunas que não
+ * O logo do Trello (#538): o quadrado na cor do Trello (`--trello`) com as duas listas, a da esquerda mais comprida,
+ * recortadas: o fundo de quem leva o logo (o botão) aparece nelas. Só no que é do Trello (abrir o card, mandar, a conexão); o quadro de colunas que não
  * é do Trello é o ícone `quadro`. Dentro de um botão desligado, o quadrado fica na cor do texto dele.
  */
 export function LogoDoTrello({ tam = 16, style }: { tam?: number; style?: CSSProperties }) {
   return (
     <svg className="logo-do-trello" width={tam} height={tam} viewBox="0 0 24 24" aria-hidden="true" style={style}>
-      <rect className="logo-do-trello-fundo" x="2.5" y="2.5" width="19" height="19" rx="4" />
-      <rect className="logo-do-trello-lista" x="6" y="6" width="5" height="11.5" rx="1.2" />
-      <rect className="logo-do-trello-lista" x="13" y="6" width="5" height="7" rx="1.2" />
+      <path
+        className="logo-do-trello-fundo"
+        fillRule="evenodd"
+        d="M6.5 2.5H17.5A4 4 0 0 1 21.5 6.5V17.5A4 4 0 0 1 17.5 21.5H6.5A4 4 0 0 1 2.5 17.5V6.5A4 4 0 0 1 6.5 2.5ZM7.2 6H9.8A1.2 1.2 0 0 1 11 7.2V16.3A1.2 1.2 0 0 1 9.8 17.5H7.2A1.2 1.2 0 0 1 6 16.3V7.2A1.2 1.2 0 0 1 7.2 6ZM14.2 6H16.8A1.2 1.2 0 0 1 18 7.2V11.8A1.2 1.2 0 0 1 16.8 13H14.2A1.2 1.2 0 0 1 13 11.8V7.2A1.2 1.2 0 0 1 14.2 6Z"
+      />
     </svg>
   );
 }

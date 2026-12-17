@@ -684,6 +684,12 @@ export const VITRINE: Record<string, NaVitrine> = {
           {[12, 15, 17, 22].map((t) => <LogoDoTrello key={t} tam={t} />)}
         </span>
       )),
+      v('no botão principal (parado e desligado): as listas mostram o fundo do botão', () => (
+        <span style={{ display: 'inline-flex', gap: 12, alignItems: 'center' }}>
+          <button type="button" className="botao primario"><LogoDoTrello tam={15} /> Enviar</button>
+          <button type="button" className="botao primario" disabled><LogoDoTrello tam={15} /> Enviar</button>
+        </span>
+      )),
       v('desligado (num botão)', () => (
         <button type="button" className="botao" disabled>
           <LogoDoTrello tam={15} /> Enviar
