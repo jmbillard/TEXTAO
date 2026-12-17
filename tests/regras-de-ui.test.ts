@@ -42,7 +42,7 @@ describe('as regras de UI (#447)', () => {
 
   it('o rabisco só na barra do topo: as abas de dentro da página são sóbrias (a AbaDaLista, as AbasDeTexto)', () => {
     const achados = arquivos.flatMap((f) => acharRabiscosForaDoTopo(f.nome, f.conteudo));
-    expect(novos(achados, RABISCOS_FORA_DO_TOPO_CONHECIDOS), 'fora do topo, a aba vai sem rabisco e sem laranja: use a AbaDaLista ou as AbasDeTexto').toEqual([]);
+    expect(novos(achados, RABISCOS_FORA_DO_TOPO_CONHECIDOS), 'fora do topo, a aba vai sem rabisco: use a AbaDaLista ou as AbasDeTexto').toEqual([]);
   });
 
   it('nenhuma imagem com width/height em % dentro de caixa com aspect-ratio, fora do position: absolute (#537)', () => {

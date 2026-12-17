@@ -31,6 +31,8 @@ describe('o ícone do seletor', () => {
     act(() => raiz.render(createElement('div', null, aba(true, 'Pessoas'), aba(false, 'Papéis'))));
     expect(caixa.querySelectorAll('.icone-do-seletor')).toHaveLength(2);
     expect(escolhidos().map((e) => e.closest('button')!.textContent)).toEqual(['Pessoas 1']);
+    // o número de toda aba vai na bolinha da Conta: a laranja (`escolhida`) só na ativa
+    expect([...caixa.querySelectorAll('.prod-conta')].map((c) => c.className)).toEqual(['prod-conta na-escolha escolhida', 'prod-conta na-escolha']);
   });
 
   it('na coluna da Configuração: a página aberta, e o nome continua à vista', () => {

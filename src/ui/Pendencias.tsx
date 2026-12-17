@@ -26,7 +26,7 @@ import { DURACAO_VAGA, Vagas } from './vagas';
 import './pendencias.css';
 
 /* As Pendências (#593, #594): a tela só do Administrador que junta o que está errado nos dados, uma aba por lista. O
-   título e, ao lado, a praça, que vale para todas as abas e para as contagens; as abas (a `AbaDaLista` sóbria, a vazia
+   título e, ao lado, a praça, que vale para todas as abas e para as contagens; as abas (a `AbaDaLista`, a vazia
    sem o zero); a lupa do topo; e o fim de lista que leva adiante. Cada item é um cartão próprio, com espaço entre eles.
    As regras (a praça, a busca, a ordem, as contagens) moram no modelo puro (`modelo/pendencias.ts`); aqui, cada lista
    tem só a linha do item (`LinhasDasListas`).

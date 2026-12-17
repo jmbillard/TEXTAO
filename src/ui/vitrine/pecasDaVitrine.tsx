@@ -997,7 +997,18 @@ export const VITRINE: Record<string, NaVitrine> = {
     ],
   },
   NumeroCirculado: { grupo: 'estado', variacoes: [v('um número', () => <NumeroCirculado>3</NumeroCirculado>), v('outro traço', () => <NumeroCirculado traco={2}>12</NumeroCirculado>)] },
-  Conta: { grupo: 'estado', variacoes: [v('a conta', () => <Conta n={4} rotulo="4 cards" />)] },
+  Conta: {
+    grupo: 'estado',
+    variacoes: [
+      v('a conta', () => <Conta n={4} rotulo="4 cards" />),
+      v('na escolha', () => (
+        <span style={{ display: 'inline-flex', gap: 8 }}>
+          <Conta n={4} rotulo="4" escolhida />
+          <Conta n={12} rotulo="12" escolhida={false} />
+        </span>
+      )),
+    ],
+  },
   EtiquetaDeNovo: { grupo: 'estado', variacoes: [v('novo', () => <EtiquetaDeNovo texto="novo" />)] },
   SeloDaPraca: {
     grupo: 'estado',

@@ -1719,14 +1719,25 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .busca.lupa.cad-busca.aberta { width: min(300px, 100%); }
 
 .abas-cad { display: flex; align-items: center; gap: 2px; }
-/* a aba de dentro da página (`AbaDaLista`): sóbria, sem rabisco e sem laranja; a escolhida na cor do texto e no peso */
+/* a aba de dentro da página (`AbaDaLista`), sem rabisco: a escolhida em laranja e no peso, com o número na bolinha
+   laranja; as outras em `--tinta2`, com o número na bolinha monocromática (pedido do usuário em 17/12/2026) */
 .abas-cad button { position: relative; border: 0; background: none; color: var(--tinta2); display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; font: 500 15px var(--sans); cursor: pointer; transition: color var(--rapido) var(--suave); }
 .abas-cad button:hover { color: var(--tinta); }
 .abas-cad button:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
-.abas-cad button[aria-selected='true'] { color: var(--tinta); }
+.abas-cad button[aria-selected='true'] { color: var(--ultra); }
 .abas-cad .rot { display: inline-block; font-weight: 600; animation: aba-nome-entra var(--medio) var(--suave) both; }
-.abas-cad .rot b { font: 600 12px var(--mono); margin-left: 3px; }
-.abas-cad sup { font: 600 10.5px var(--mono); margin-left: -4px; align-self: flex-start; margin-top: 2px; }
+.abas-cad .rot .prod-conta { margin-left: 2px; }
+/* o número de uma escolha (a `Conta` com o `escolhida`: as abas, a Fila do topo), sempre numa bolinha com o fio:
+   monocromática na escolha que não está aberta, cheia do laranja com o número no `--no-ultra` na aberta. A troca
+   desliza nas cores (`--rapido`); o número que muda pula de leve */
+.prod-conta.na-escolha {
+  display: inline-grid; place-items: center; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 6px; border: 1px solid var(--tinta3); border-radius: 10px;
+  background: var(--papel); color: var(--tinta2); font: 600 11px/1 var(--mono); letter-spacing: 0; font-variant-numeric: tabular-nums;
+  transition: color var(--rapido) var(--suave), background-color var(--rapido) var(--suave), border-color var(--rapido) var(--suave);
+}
+.prod-conta.na-escolha.escolhida { border-color: var(--ultra); background: var(--ultra); color: var(--no-ultra); }
+.prod-conta.na-escolha.mudou { animation: pular-bolinha 0.24s var(--suave); }
+@keyframes pular-bolinha { 40% { transform: scale(1.18); } }
 @keyframes aba-nome-entra { from { opacity: 0; transform: translateX(-3px); } }
 .caminho-nome .sub path { fill: none; stroke: var(--ultra); stroke-width: 2.2; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1; animation: rabiscar-aba 0.5s 0.05s var(--suave) both; }
 @keyframes rabiscar-aba { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
@@ -1894,7 +1905,8 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
 .folha-rascunho.assentando .seta-form, .folha-rascunho.assentando .nota, .folha-rascunho.assentando .ibeam-cad { opacity: 0; transition: opacity 0.25s var(--suave); animation: none; }
 .folha-rascunho.assentando .digitando { background: transparent; transition: background 0.4s var(--suave); }
 @media (prefers-reduced-motion: reduce) {
-  .item-cad.rascunho, .folha-rascunho::before, .seta-form path, .item-cad.rascunho .nota, .abas-cad .rot, .ibeam-cad, .item-cad.chegou { animation: none; }
+  .item-cad.rascunho, .folha-rascunho::before, .seta-form path, .item-cad.rascunho .nota, .abas-cad .rot, .ibeam-cad, .item-cad.chegou, .prod-conta.na-escolha { animation: none; }
+  .prod-conta.na-escolha { transition: none; }
 }
 
 /* ---------- a comemoração de uma lista que zerou (ui/Comemoracao.tsx): o Sem cadastro zerado ----------
@@ -2107,7 +2119,7 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
    dos Cadastros), ao lado do resumo */
 .linha-criterio { display: inline-flex; align-items: baseline; gap: 16px; min-width: 0; }
 .abas-criterio { display: inline-flex; align-items: baseline; gap: 2px; margin-left: 4px; }
-/* sóbrias como a `AbaDaLista`: sem rabisco e sem laranja; a escolhida na cor do texto e no peso */
+/* sóbrias (sem número): sem rabisco e sem laranja; a escolhida na cor do texto e no peso */
 .abas-criterio button { position: relative; border: 0; background: none; padding: 4px 8px; border-radius: 8px; font: 500 14px var(--sans); color: var(--tinta2); white-space: nowrap; cursor: pointer; transition: color var(--rapido) var(--suave); }
 .abas-criterio button:hover { color: var(--tinta); }
 .abas-criterio button:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
