@@ -3142,8 +3142,8 @@ async function escalaDaArte(navegador, url, tema) {
   const secao = p.locator('.cfg-secao[data-secao="escala-arte"]');
   await secao.locator('.cfg-tabela-padrao').waitFor();
   // o Produtor do design vê a Arte pela escala da arte, e a Edição como via a antiga Pauta e escala (#368: as
-  // permissões ficam como estavam); as Atrações, por cadastrar
-  assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Atrações', 'Edição', 'Arte', 'Teams']);
+  // permissões ficam como estavam); as Atrações, por cadastrar, e os Padeiros (#603), por cuidar dos cadastros
+  assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Atrações', 'Padeiros', 'Edição', 'Arte', 'Teams']);
   assert.equal(await p.locator('.cfg-pag[aria-current="page"]').getAttribute('data-pagina'), 'arte');
   // os turnos da arte são da escala da arte (#373): ele os vê e muda; os da edição, só lê (#380); o cartão do Teams, não vê
   await p.locator('.cfg-secao[data-secao="turnos-arte"] input').first().waitFor();

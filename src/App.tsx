@@ -355,6 +355,19 @@ export function App() {
     }
     setTela({ t: 'hoje' });
   }, [semTelaNaDemo, avisar]);
+  // as Duplicadas são de quem tem a manutenção (#603: quem só cuida dos cadastros tem os Padeiros, na Configuração): quem
+  // chega pelo endereço sem ela vai para o Hoje, com o aviso, em vez de uma tela vazia
+  const cadastrosFechado = pronto && !ehDemonstracao() && tela.t === 'cadastros' && !manutencaoDosCadastros();
+  useEffect(() => {
+    if (!cadastrosFechado) return;
+    avisar('As Duplicadas são de quem tem a manutenção.');
+    try {
+      history.replaceState(null, '', '#/');
+    } catch {
+      /* páginas embutidas podem não permitir mudar o endereço */
+    }
+    setTela({ t: 'hoje' });
+  }, [cadastrosFechado, avisar]);
   // montar a pauta (#123) é só da coordenação: quem não é vai para a Pauta (o servidor também recusa)
   const montarFechado = pronto && tela.t === 'montar' && !noMontar().entra;
   useEffect(() => {

@@ -220,7 +220,7 @@ async function buscarNoTeable(url, init = {}) {
 
 /* ---------- o navegador ---------- */
 
-async function abrir(navegador, url, opcoes, { admin = true } = {}) {
+async function abrir(navegador, url, opcoes, { admin = true, semEsperar = false } = {}) {
   const ctx = await navegador.newContext({ extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA }, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}), ...opcoes });
   await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
   await ctx.route((u) => u.pathname === '/api/cadastros', (r) => r.fulfill({ json: { ...CADASTROS, podeApagar: admin } }));
@@ -241,6 +241,7 @@ async function abrir(navegador, url, opcoes, { admin = true } = {}) {
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));
   await p.goto(`${url}#/cadastros/duplicadas`);
+  if (semEsperar) return { ctx, p, erros };
   await p.waitForSelector('.abas-cad');
   return { ctx, p, erros };
 }
@@ -417,12 +418,14 @@ async function noComputador(navegador, url, tema) {
 }
 
 async function semSerAdministrador(navegador, url) {
-  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, { admin: false });
-  await p.waitForTimeout(400);
-  assert.equal(await p.locator('.abas-cad .aba-dup').count(), 0, 'quem não é administrador não vê a aba');
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, { admin: false, semEsperar: true });
+  // #603: sem a manutenção, a tela não abre vazia: vai para o Hoje, com o aviso
+  await p.waitForFunction(() => location.hash === '#/' || location.hash === '');
+  assert.equal(await p.locator('.pagina.cadastros').count(), 0, 'sem a manutenção, a tela das Duplicadas não abre');
+  assert.equal(await p.locator('.abas-cad').count(), 0, 'nem uma lista de abas vazia');
   assert.deepEqual(erros, []);
   await ctx.close();
-  console.log('ok: sem ser administrador, a aba Duplicadas não aparece');
+  console.log('ok: sem a manutenção, a tela Duplicadas não abre (vai para o Hoje)');
 }
 
 async function noCelular(navegador, url, tema) {
