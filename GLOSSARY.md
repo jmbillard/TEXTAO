@@ -2397,7 +2397,7 @@ _Evitar_: status, fase
 O roteiro aberto de qualquer lugar (o card aberto, o card resumido, a Fila, a Pauta, as Produções da edição, "meus
 roteiros", com endereço próprio, `#/redator/r/<id>`): desde o #248, é a mesma tela da **revisão**, só com o que cada um
 pode fazer: quem revisa edita; quem é da edição e quem não pode editar só lê ("só leitura"). A lateral fica à direita,
-com a claquete preta, a Produção e as pessoas, as **Artes** num bloco só ("Do pedido" e "Alterações", a pronta
+com a claquete preta (o nome, a exibição, a atração, a praça e o redator), a Produção, as **Artes** num bloco só ("Do pedido" e "Alterações", a pronta
 riscada, a **conta das artes** "3 de 5"), os caminhos e os blocos de decupagem. O título mostra a claquete inteira, com o código das
 versões. O voltar leva para de onde a pessoa veio.
 _Evitar_: tela do roteiro, detalhe, leitura (a tela é uma só)

@@ -1,9 +1,9 @@
 // Ponta a ponta da claquete da revisão sem texto por cima de texto (#463), rodado à parte do vitest:
 // NODE_PATH=$(npm root -g) node tests/e2e/claquete-sem-sobrepor.e2e.cjs
 //
-// Um roteiro fictício sem redator, com o palpite de um nome longo (e o motivo), editor de nome longo, tempo "fecha", no
-// computador e no celular, no claro e no escuro. Mede as caixas dos textos da claquete (rótulos, nomes, dicas, o palpite,
-// o tempo): nenhuma cruza outra, nenhuma passa da célula, e o palpite segue a tipografia das outras células (não cresce).
+// Um roteiro fictício sem redator, com o palpite de um nome longo (e o motivo), no computador e no celular, no claro e
+// no escuro. Mede as caixas dos textos da claquete (rótulos, nomes, dicas, o palpite): nenhuma cruza outra, nenhuma passa
+// da célula, e o palpite segue a tipografia das outras células (não cresce).
 // Com CAPTURAS=<pasta>, guarda as capturas da claquete.
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
@@ -56,8 +56,8 @@ const medir = () => {
     }
   };
   celulas.forEach((c, i) => andar(c, i));
-  // inputs (locutor, tempo): a caixa do próprio campo
-  claquete.querySelectorAll('.campo-c input:not([type=date]):not([aria-label="Selo"])').forEach((el) => {
+  // os campos de digitar (o nome da claquete): a caixa do próprio campo
+  claquete.querySelectorAll('.campo-c input:not([type=date])').forEach((el) => {
     if (el.closest('[inert]')) return;
     const c = el.getBoundingClientRect();
     if (c.width > 1) textos.push({ celula: celulas.indexOf(el.closest('.campo-c')), x: c.left, y: c.top, r: c.right, b: c.bottom, t: `[${el.getAttribute('aria-label') || el.placeholder}]`, corpo: 0 });
@@ -76,8 +76,7 @@ const medir = () => {
     return c && (t.r > c.right + T || t.x < c.left - T);
   }).map((t) => t.t);
   const palpite = claquete.querySelector('.palpite .sug');
-  const nome = claquete.querySelector('.ir-pessoas .cu-nome');
-  return { n: textos.length, cruza, vaza, palpite: palpite ? parseFloat(getComputedStyle(palpite).fontSize) : null, nome: nome ? parseFloat(getComputedStyle(nome).fontSize) : null };
+  return { n: textos.length, cruza, vaza, palpite: palpite ? parseFloat(getComputedStyle(palpite).fontSize) : null };
 };
 
 async function principal() {
@@ -103,8 +102,8 @@ async function principal() {
         await p.goto(`${s.url}#/r/${id}`);
         await p.waitForSelector('.claquete .palpite .sug', { state: 'attached', timeout: 45000 });
         if (celular) {
-          await p.locator('.claquete .ficha-resumo').click();
-          await p.waitForSelector('.claquete.aberta');
+          await p.locator('.claquete .claquete-cabeca[aria-expanded="false"]').click();
+          await p.waitForSelector('.claquete:not([data-recolhida])');
         }
         await p.waitForSelector('.claquete .palpite .sug', { state: 'visible', timeout: 10000 });
         await p.waitForTimeout(800);
@@ -113,7 +112,7 @@ async function principal() {
         assert.ok(m.n > 6, `${onde}: mediu os textos da claquete (${m.n})`);
         assert.deepEqual(m.cruza, [], `${onde}: nenhum texto da claquete cruza outro`);
         assert.deepEqual(m.vaza, [], `${onde}: nenhum texto passa da célula`);
-        assert.ok(m.palpite !== null && m.nome !== null && m.palpite <= 14.5, `${onde}: o palpite segue o corpo das outras células (${m.palpite}px)`);
+        assert.ok(m.palpite !== null && m.palpite <= 14.5, `${onde}: o palpite segue o corpo das outras células (${m.palpite}px)`);
         assert.deepEqual(erros, [], `${onde}: nenhum erro na página`);
         console.log(`ok: ${onde}`);
         await ctx.close();

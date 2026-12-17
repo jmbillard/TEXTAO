@@ -726,7 +726,7 @@
 /* a claquete: o gradiente fundo, com a ripa listrada */
 :root[data-estilo='gradientes'] .claquete { border-radius: 16px; background: var(--grad-claquete); color: #fff; }
 :root[data-estilo='gradientes'] .claquete .ripa { border-radius: 16px 16px 0 0; background: repeating-linear-gradient(115deg, #fff 0 12px, transparent 12px 24px), linear-gradient(90deg, #fb923c, #f472b6, #a78bfa); border-bottom: 0; box-shadow: none; }
-:root[data-estilo='gradientes'] .claquete :is(.campo-c, .trio, .dupla .campo-c + .campo-c, .trio .campo-c + .campo-c) { border-color: rgb(255 255 255 / 28%); }
+:root[data-estilo='gradientes'] .claquete .campo-c { border-color: rgb(255 255 255 / 28%); }
 :root[data-estilo='gradientes'] .claquete .campo-c small { color: rgb(255 255 255 / 82%); }
 /* o pôster da campanha e as telas vazias: o gradiente suave */
 :root[data-estilo='gradientes'] :is(.fila-vazia, .lq-pagina, .dia-vazio) { background-image: var(--grad-vazio); border-radius: 22px; }
@@ -754,16 +754,14 @@
 :root[data-estilo='careta'] .claquete { border-radius: 8px; background: var(--cartao); color: var(--tinta); box-shadow: 0 0 0 1px var(--regua-forte); }
 :root[data-estilo='careta'] .claquete .ripa { height: 0; border: 0; box-shadow: none; background: none; }
 :root[data-estilo='careta'] .claquete .quadro { padding-top: 8px; }
-:root[data-estilo='careta'] .claquete :is(.campo-c, .trio, .dupla .campo-c + .campo-c, .trio .campo-c + .campo-c) { border-color: var(--regua); }
+:root[data-estilo='careta'] .claquete .campo-c { border-color: var(--regua); }
 :root[data-estilo='careta'] .claquete .campo-c small { color: var(--tinta3); }
-:root[data-estilo='careta'] .claquete :is(.campo-c div, .campo-c input, .campo-c .campo-data button, .linha-tempo) { color: var(--tinta); }
-:root[data-estilo='careta'] .claquete .ir-pessoas :is(.cu-pessoa, .escolha-nome-valor) { color: var(--tinta); }
-:root[data-estilo='careta'] .claquete .ir-pessoas :is(.vazio-a-mao, .escolher-vago) { color: var(--tinta3); }
-:root[data-estilo='careta'] .claquete .ir-pessoas .cu-pessoa:hover { background: var(--neutro); }
-:root[data-estilo='careta'] .claquete .ir-pessoas .cu-pessoa.voce .cu-nome { color: var(--ultra-tinta); }
-:root[data-estilo='careta'] .claquete :is(.linha-tempo .modo-tempo, .tempo-c .estimada) { color: var(--tinta3); }
-:root[data-estilo='careta'] .claquete :is(.campo-c input::placeholder, .campo-c .campo-data button.vago, .campo-selo .duvida) { color: var(--tinta3); }
-:root[data-estilo='careta'] .ficha-celular .ripa-botao { color: var(--tinta2); }
+:root[data-estilo='careta'] .claquete :is(.campo-c div, .campo-c input, .campo-c .campo-data button) { color: var(--tinta); }
+:root[data-estilo='careta'] .claquete .ir-redator :is(.cu-pessoa, .escolha-nome-valor) { color: var(--tinta); }
+:root[data-estilo='careta'] .claquete .ir-redator :is(.vazio-a-mao, .escolher-vago) { color: var(--tinta3); }
+:root[data-estilo='careta'] .claquete .ir-redator .cu-pessoa:hover { background: var(--neutro); }
+:root[data-estilo='careta'] .claquete .ir-redator .cu-pessoa.voce .cu-nome { color: var(--ultra-tinta); }
+:root[data-estilo='careta'] .claquete :is(.campo-c input::placeholder, .campo-c .campo-data button.vago) { color: var(--tinta3); }
 /* a linha da ATRAÇÃO (#335): o nome, as praças, o "cadastrar" e o "qual é?" nos tokens, legíveis sobre o cartão */
 :root[data-estilo='careta'] .claquete .escolha-nome-valor { color: var(--tinta); }
 :root[data-estilo='careta'] .claquete .escolha-nome-valor:is(:hover, [aria-expanded='true']) { border-bottom-color: var(--regua-forte); }
@@ -876,7 +874,7 @@
 /* a claquete em pixel art: a ripa em listras duras, o corpo com a borda vazada */
 :root[data-estilo='retro'] .claquete { background: #1a1c2c; box-shadow: 0 -3px 0 0 #566c86, 0 3px 0 0 #566c86, -3px 0 0 0 #566c86, 3px 0 0 0 #566c86, 8px 8px 0 0 var(--px-sombra); }
 :root[data-estilo='retro'] .claquete .ripa { background: repeating-linear-gradient(90deg, #ffcd75 0 12px, #1a1c2c 12px 24px, #ef7d57 24px 36px, #1a1c2c 36px 48px); border-bottom: 3px solid #566c86; box-shadow: none; }
-:root[data-estilo='retro'] .claquete :is(.campo-c, .trio, .dupla .campo-c + .campo-c, .trio .campo-c + .campo-c) { border-color: #333c57; border-width: 2px; }
+:root[data-estilo='retro'] .claquete .campo-c { border-color: #333c57; border-width: 2px; }
 :root[data-estilo='retro'] .claquete .campo-c small { font-size: 9px; color: #94b0c2; }
 
 /* =========================================================
@@ -940,7 +938,7 @@
 /* a claquete: o painel escuro chanfrado, a ripa em listras ciano e magenta */
 :root[data-estilo='cyber'] .claquete { background: #0c0f18; color: #e8f4ff; box-shadow: inset 0 0 0 1px #00e5ff, inset 0 0 26px -8px rgb(0 229 255 / 35%); }
 :root[data-estilo='cyber'] .claquete .ripa { height: 18px; background: repeating-linear-gradient(115deg, #00e5ff 0 9px, #0c0f18 9px 15px, #ff3fd8 15px 24px, #0c0f18 24px 30px); border-bottom: 1px solid #00e5ff; box-shadow: none; }
-:root[data-estilo='cyber'] .claquete :is(.campo-c, .trio, .dupla .campo-c + .campo-c, .trio .campo-c + .campo-c) { border-color: rgb(0 229 255 / 22%); }
+:root[data-estilo='cyber'] .claquete .campo-c { border-color: rgb(0 229 255 / 22%); }
 :root[data-estilo='cyber'] .claquete .campo-c small { color: #7fdfff; letter-spacing: 0.18em; }
 :root[data-estilo='cyber'] .claquete :is(.campo-c.nome div, .campo-c.nome input) { color: #00e5ff; }
 

@@ -1,6 +1,6 @@
 /**
  * Onde mora o redator na revisão: o campo da escolha (a bolinha tracejada e o "escolher", ou o "Trocar o redator") fica
- * nas pessoas da claquete (`PessoasDaRevisao`, #343). O "Escolher" do "Sem redator" (Para revisar) e o tour da revisão
+ * no último campo da claquete (`RedatorDaRevisao`, #343). O "Escolher" do "Sem redator" (Para revisar) e o tour da revisão
  * acham o campo e a lista de nomes por estes seletores, que seguem a peça (#411).
  */
 import { semMovimento } from './util';
