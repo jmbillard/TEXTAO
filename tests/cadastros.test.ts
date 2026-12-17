@@ -423,7 +423,7 @@ describe('Sem cadastro depois de cadastrar a atração', () => {
     // @ts-expect-error módulo JS sem tipos
     const { criarVocabulario } = await import('../servidor/vocabulario.mjs');
     // @ts-expect-error módulo JS sem tipos
-    const { keysSemCadastro } = await import('../servidor/app.mjs');
+    const { keysSemCadastro } = await import('../servidor/sem-cadastro.mjs');
     const { buscar, tabelas } = falso();
     // o lado da atração no link: só muda quando o Teable "se ajeita"
     const espelho = new Map<string, { id: string; title: string }[]>();

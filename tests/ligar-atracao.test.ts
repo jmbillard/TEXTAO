@@ -51,12 +51,16 @@ describe('sugeridasPelaClaquete', () => {
 describe('categoriaSugerida', () => {
   const CATEGORIAS: Record<string, string> = { 'Big Brother Brasil': 'Reality', 'Cine BBB': 'Filme', 'Festa na Praça': 'Reality', 'Domingo Show': '' };
   const categoriaDe = (n: string) => CATEGORIAS[n] ?? '';
-  it('a mais comum entre as parecidas', () => {
-    expect(categoriaSugerida(['Cine BBB', 'Big Brother Brasil', 'Festa na Praça'], categoriaDe)).toBe('Reality');
+  it('a mais comum entre as parecidas; incerta quando alguma discorda', () => {
+    expect(categoriaSugerida(['Cine BBB', 'Big Brother Brasil', 'Festa na Praça'], categoriaDe)).toEqual({ valor: 'Reality', aviso: '2 das 3 atrações parecidas são desta categoria.' });
   });
-  it('no empate, a da primeira; sem categoria, vazio', () => {
-    expect(categoriaSugerida(['Cine BBB', 'Big Brother Brasil'], categoriaDe)).toBe('Filme');
-    expect(categoriaSugerida(['Domingo Show'], categoriaDe)).toBe('');
-    expect(categoriaSugerida([], categoriaDe)).toBe('');
+  it('firme quando duas ou mais concordam e nenhuma discorda', () => {
+    expect(categoriaSugerida(['Big Brother Brasil', 'Festa na Praça', 'Domingo Show'], categoriaDe)).toEqual({ valor: 'Reality' });
+  });
+  it('no empate, a da primeira; sem categoria, sem palpite', () => {
+    expect(categoriaSugerida(['Cine BBB', 'Big Brother Brasil'], categoriaDe)?.valor).toBe('Filme');
+    expect(categoriaSugerida(['Big Brother Brasil'], categoriaDe)).toEqual({ valor: 'Reality', aviso: 'Só uma atração parecida é desta categoria.' });
+    expect(categoriaSugerida(['Domingo Show'], categoriaDe)).toBeUndefined();
+    expect(categoriaSugerida([], categoriaDe)).toBeUndefined();
   });
 });

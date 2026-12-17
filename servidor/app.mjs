@@ -50,6 +50,7 @@ import { criarTempos, limiteDosTempos } from './tempos.mjs';
 import { criarMudancaDeArte } from './mudanca-de-arte.mjs';
 import { ESPERA_DO_TRELLO_MS, criarApagarDoCard } from './apagar-do-card.mjs';
 import { criarPendencias } from './pendencias.mjs';
+import { criarSemCadastro, sugerirAtracao } from './sem-cadastro.mjs';
 import { json, lerCorpo, LIMITE_CORPO } from './http.mjs';
 import { ENVIO_HERDADO, criarProducoes } from './producoes.mjs';
 import { ROTA_PUBLICA, criarAnexos, idDoCaminho, pedacoPedido, posterPublico } from './anexos.mjs';
@@ -447,76 +448,6 @@ const semAcentoMin = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g,
  */
 export function atracaoPelaClaquete(claquete, programas, pracas = pracasRegistradas()) {
   return atracaoPelaEstrutura(String(claquete ?? ''), programas, pracas).naCabeca[0] ?? '';
-}
-
-/**
- * As keys das claquetes que nenhuma atração reconhece (a mesma regra do navegador: key no começo; senão, o nome
- * da atração no meio), com quantos roteiros, até dois exemplos e uma atração parecida, se houver.
- * @param claquetes [{ claquete, em }]  @param programas [{ nome, chaves }]  @param ignoradas Set de keys
- */
-/** A atração parecida com a key: a key (sem espaços) tem um bom pedaço em comum com o nome, ou uma palavra da key
-    começa uma do nome. Vazio quando nenhuma chega perto. */
-export function sugerirAtracao(key, programas) {
-  const k = semAcentoMin(key);
-  const kJunto = k.replace(/ /g, '');
-  let melhor = null;
-  for (const p of programas) {
-    const n = semAcentoMin(p.nome);
-    const nJunto = n.replace(/ /g, '');
-    let comum = 0;
-    for (let i = 0; i < kJunto.length; i++) for (let j = i + comum + 1; j <= kJunto.length; j++) if (nJunto.includes(kJunto.slice(i, j))) comum = j - i;
-    const porPalavra = k.split(' ').some((w) => w.length >= 4 && n.split(' ').some((x) => x.startsWith(w)));
-    const nota = Math.max(comum / Math.max(4, kJunto.length), porPalavra ? 0.75 : 0);
-    if (nota >= 0.7 && (!melhor || nota > melhor.nota)) melhor = { nome: p.nome, nota };
-  }
-  return melhor?.nome ?? '';
-}
-
-export function keysSemCadastro(claquetes, programas, ignoradas = new Set(), pracas = pracasRegistradas()) {
-  return semCadastro(claquetes, programas, ignoradas, pracas).keys;
-}
-
-/** Quantas claquetes reconhecidas a amostra leva (as mais recentes): as tiras da comemoração do Sem cadastro zerado. */
-const AMOSTRA_RECONHECIDAS = 20;
-
-/**
- * O Sem cadastro inteiro: as keys sem atração (keysSemCadastro) e as claquetes que têm atração, contadas uma vez
- * cada (a mesma claquete na fila e na produção conta uma vez, com a data mais recente). As claquetes das keys
- * ignoradas não são de nenhuma atração: ficam fora das duas.
- * @returns {{ keys: object[], reconhecidas: { total: number, amostra: string[] } }}
- */
-export function semCadastro(claquetes, programas, ignoradas = new Set(), pracas = pracasRegistradas()) {
-  const lista = programas.map((p) => ({ chaves: (p.chaves ?? []).map(semAcentoMin).filter(Boolean) }));
-  // a regra do navegador (a cabeça da claquete, #448) e também a key dela (sem a praça na frente: "Rio Fut(...)" → FUT)
-  const reconhece = (claquete) => {
-    if (atracaoPelaClaquete(claquete, programas, pracas)) return true;
-    const k = semAcentoMin(chaveDaAtracao(claquete, pracas));
-    return !!k && lista.some((p) => p.chaves.some((c) => k === c || k.startsWith(c + ' ')));
-  };
-  const grupos = new Map();
-  const reconhecidas = new Map();
-  for (const { claquete, em } of claquetes) {
-    const c = claquete.trim();
-    if (reconhece(claquete)) {
-      if (c && (!reconhecidas.has(c) || reconhecidas.get(c) < em)) reconhecidas.set(c, em);
-      continue;
-    }
-    const key = semAcentoMin(chaveDaAtracao(claquete, pracas)).toUpperCase();
-    if (!key || key.length < 2 || /^[\d ]+$/.test(key) || ignoradas.has(key)) continue;
-    const g = grupos.get(key) ?? { key, claquetes: new Map() };
-    if (!g.claquetes.has(c) || g.claquetes.get(c) < em) g.claquetes.set(c, em);
-    grupos.set(key, g);
-  }
-  const maisNovas = (m) => [...m].sort((a, b) => (a[1] < b[1] ? 1 : a[1] > b[1] ? -1 : 0));
-  const parecida = (key) => sugerirAtracao(key, programas);
-  const keys = [...grupos.values()]
-    .map((g) => {
-      const ordem = maisNovas(g.claquetes);
-      // as claquetes (até 10, as mais novas): o contexto da atração nas Pendências (#600)
-      return { key: g.key, roteiros: ordem.length, exemplos: ordem.slice(0, 2).map(([c]) => c), claquetes: ordem.slice(0, 10).map(([c]) => c), sugestao: parecida(g.key) };
-    })
-    .sort((a, b) => b.roteiros - a.roteiros || a.key.localeCompare(b.key));
-  return { keys, reconhecidas: { total: reconhecidas.size, amostra: maisNovas(reconhecidas).slice(0, AMOSTRA_RECONHECIDAS).map(([c]) => c) } };
 }
 
 /** A recusa de quem não é da arte, na tela e na API da escala da arte (#385). */
@@ -1908,17 +1839,14 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   apagarDoCard.retomar();
   /** Quem fez, como o Registro e o apagar guardam: o nome de designer, se a pessoa é uma. */
   const porDe = (eu) => ({ email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email });
-  /** O Sem cadastro (a Configuração › Atrações e a aba Atrações das Pendências): as keys das claquetes dos últimos 90
-      dias (a fila e a produção) que nenhuma atração reconhece. */
-  async function lerSemCadastro() {
-    const desde = new Date(Date.now() - 90 * 86_400_000).toISOString();
-    const voc = await vocabulario.ler();
-    const claquetes = [
-      ...q.claquetesDaFila.all(desde).map((l) => ({ claquete: String(l.claquete ?? ''), em: String(l.em ?? '') })),
-      ...((await trello.claquetesRecentes?.(90).catch(() => [])) ?? []),
-    ].filter((c) => c.claquete.trim());
-    return semCadastro(claquetes, voc.programas ?? [], new Set(q.ignoradas.all().map((l) => l.key)), pracas);
-  }
+  /** O Sem cadastro (a Configuração › Atrações e a aba Atrações das Pendências, servidor/sem-cadastro.mjs). */
+  const lerSemCadastro = criarSemCadastro({
+    claquetesDaFila: (desde) => q.claquetesDaFila.all(desde).map((l) => ({ claquete: String(l.claquete ?? ''), em: String(l.em ?? '') })),
+    claquetesDaProducao: async (dias) => (await trello.claquetesRecentes?.(dias)) ?? [],
+    programas: async () => (await vocabulario.ler()).programas ?? [],
+    ignoradas: () => new Set(q.ignoradas.all().map((l) => l.key)),
+    pracas,
+  });
   const leituraDasPendencias = criarPendencias({
     db,
     duplicadas: () => geracao.duplicadas,
@@ -1926,7 +1854,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     apagarDoCard,
     // #597: as Produções sem atração, com a atração lida como na tela; ligar é a rota do card aberto
     atracaoDaClaquete: atracaoDaClaqueteAgora,
-    nomesDasAtracoes: async () => (await atracoesDoCadastro()).map((a) => a.nome),
     ligarAtracao: (corpo, quem) => ligarAtracaoNaProducao(corpo, quem),
     cadastrouAgora: (nome, email) => cadastrosDesfaziveis.cadastrouAgora(nome, email),
     veAsPendencias: veAsPendenciasDe,

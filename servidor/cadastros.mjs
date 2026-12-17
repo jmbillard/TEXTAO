@@ -25,16 +25,8 @@ const texto = (v) => (Array.isArray(v) ? v.map(texto).filter(Boolean).join(', ')
 const emailDe = (f) => texto(f.email).toLowerCase();
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const links = (v) => (Array.isArray(v) ? v : v ? [v] : []).map((x) => (typeof x === 'object' ? x?.id : null)).filter(Boolean);
-/** Key como o n8n e a pauta escrevem: maiúsculas, sem acento, espaços simples. */
-export const normalizarKey = (k) =>
-  String(k || '')
-    .toUpperCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/&/g, 'E')
-    .replace(/[^A-Z0-9 ]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+/** Key como o n8n e a pauta escrevem: a regra única das keys (`keyComparavel`, também nas telas). */
+export const normalizarKey = keyComparavel;
 
 /* ---------- o acervo da atração ---------- */
 /** O acervo de uma atração, por dentro: próprio (as artes são dela), do filme (sessão de filme: as artes são do filme
@@ -462,6 +454,34 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null, local 
       const dona = tipo === 'atracao' ? (await ler()).atracoes.find((a) => a.id === alvoId)?.nome : '';
       await depois(dona ? [{ nome: dona, chaves: [key] }] : []);
       return { id: rec.id, key };
+    },
+
+    /**
+     * Dá várias keys de uma vez à atração (as Pendências, #600). Confere todas antes de gravar a primeira: as que já são
+     * de outra atração recusam juntas (409, com `donas`: [{ key, dona }]), e com `conflito` entram assim mesmo (o "Usar
+     * mesmo assim"). A key que já é desta atração não entra de novo. Se uma falha no meio, as que já entraram saem.
+     * @returns [{ id, key }] as keys que entraram
+     */
+    async novasKeys(alvoId, keys, { conflito = false } = {}) {
+      exigir(t.keysAtracoes, 'Falta a tabela de keys no servidor.');
+      const lista = [...new Set((Array.isArray(keys) ? keys : []).map(normalizarKey).filter(Boolean))];
+      exigir(lista.length, 'Escreva a key.');
+      const { atracoes } = await ler();
+      const alvo = atracoes.find((a) => a.id === alvoId);
+      exigir(alvo, 'Esta atração não está mais no cadastro.');
+      const novas = lista.filter((k) => !alvo.keys.some((x) => x.key === k));
+      const donas = novas.flatMap((k) => atracoes.filter((a) => a.id !== alvoId && a.keys.some((x) => x.key === k)).map((a) => ({ key: k, dona: a.nome })));
+      if (donas.length && !conflito) throw Object.assign(erro(donas.map((d) => `A key ${d.key} já é de ${d.dona}.`).join(' '), 409), { donas });
+      const dadas = [];
+      try {
+        for (const key of novas) dadas.push({ id: (await criar(t.keysAtracoes, { key, [campoKeyLink]: [{ id: alvoId }] })).id, key });
+      } catch (e) {
+        for (const d of dadas) await apagarRegistro(t.keysAtracoes, d.id).catch(() => {});
+        await depois(null);
+        throw e;
+      }
+      await depois(dadas.length ? [{ nome: alvo.nome, chaves: novas }] : []);
+      return dadas;
     },
 
     async novoRedator({ nome, keys = [], user = '' }) {

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { createServer } from 'node:http';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
@@ -68,7 +68,7 @@ describe('a aba Atrações das Pendências', () => {
     const { ler, daAtracao } = await preparado();
     expect((await ler()).itens.atracoes.map((a) => a.nome)).toEqual([ARENA]);
     const a = (await daAtracao())!;
-    expect(a.faltas).toEqual([{ campo: 'keys', palpite: { valor: 'ARENA' } }, { campo: 'categoria' }]);
+    expect(a.faltas).toEqual([{ campo: 'keys', palpite: { valor: ['ARENA'] } }, { campo: 'categoria' }]);
     expect(a.claquetes.sort()).toEqual(['ARENA (Final) 20/12 SP', 'ARENA 19/12 SP']);
     expect(a.ligaveis.map((p) => p.claquete).sort()).toEqual(['ARENA (Final) 20/12 SP', 'ARENA 19/12 SP']);
   });
@@ -98,7 +98,7 @@ describe('a aba Atrações das Pendências', () => {
 
   it('a categoria gravada tira a atração da lista quando é a última falta; o desfazer volta a de antes', async () => {
     const { post, ler, daAtracao, arena } = await preparado();
-    await post('/api/pendencias/atracao', { atracao: arena, campo: 'keys', valor: 'ARENA' });
+    await post('/api/pendencias/atracao', { atracao: arena, campo: 'keys', valor: ['ARENA'] });
     expect((await post('/api/pendencias/atracao', { atracao: arena, campo: 'categoria', valor: 'ESPORTES' })).status).toBe(200);
     expect(await daAtracao()).toBeUndefined();
     const passo = (await ler()).itens.resolvidos.find((p) => p.texto.includes('categoria'))!;
@@ -119,7 +119,7 @@ describe('a aba Atrações das Pendências', () => {
   it('a key que já é de outra atração pede a conferência; com o "Usar mesmo assim", grava e o conflito aparece no cadastro', async () => {
     const { post, cadastro, arena } = await preparado();
     const r = await post('/api/pendencias/atracao', { atracao: arena, campo: 'keys', valor: ['COPA BAIRRO'] });
-    expect(await r.json()).toEqual({ conferir: 'COPA BAIRRO já é key de Copa do Bairro.' });
+    expect(await r.json()).toEqual({ conferir: 'COPA BAIRRO já é key de Copa do Bairro. Com a key em duas atrações, as Produções dessa key ficam em dúvida até o "fica com" da Configuração.' });
     expect((await cadastro()).atracoes.find((a) => a.id === arena)!.keys).toEqual([]);
     expect((await post('/api/pendencias/atracao', { atracao: arena, campo: 'keys', valor: ['COPA BAIRRO'], mesmoAssim: true })).status).toBe(200);
     expect((await cadastro()).conflitos.map((c) => c.key)).toEqual(['COPA BAIRRO']);
@@ -132,5 +132,57 @@ describe('a aba Atrações das Pendências', () => {
     expect((await post('/api/pendencias/atracao', { atracao: 'recNaoExiste', campo: 'categoria', valor: 'SHOWS' })).status).toBe(404);
     darPapel(db, 'ana@empresa.com', 'designer');
     expect((await como('ana@empresa.com')('/api/pendencias/atracao', { method: 'POST', body: JSON.stringify({ atracao: arena, campo: 'categoria', valor: 'SHOWS' }) })).status).toBe(403);
+  });
+  it('o "Usar mesmo assim" avisa todas as keys que já são de outra atração, e não grava nenhuma antes', async () => {
+    const { post, cadastro, arena } = await preparado();
+    const r = await post('/api/pendencias/atracao', { atracao: arena, campo: 'keys', valor: ['ARENA', 'COPA BAIRRO', 'COPA PRAIA'] });
+    expect(await r.json()).toEqual({ conferir: 'COPA BAIRRO já é key de Copa do Bairro; COPA PRAIA, de Copa da Praia. Com a key em duas atrações, as Produções dessas keys ficam em dúvida até o "fica com" da Configuração.' });
+    expect((await cadastro()).atracoes.find((a) => a.id === arena)!.keys).toEqual([]);
+  });
+
+  it('a key escrita com "&" se compara pela regra única: a que já é de outra atração cai no "Usar mesmo assim", não numa recusa', async () => {
+    const { post, chefe, cadastro, arena } = await preparado();
+    const outra = (await cadastro()).atracoes.find((a) => a.nome === 'Completa Inventada')!.id;
+    expect((await chefe(`/api/cadastros/atracoes/${outra}/keys`, { method: 'POST', body: JSON.stringify({ key: 'A&B' }) })).status).toBe(200);
+    const r = await post('/api/pendencias/atracao', { atracao: arena, campo: 'keys', valor: ['a&b'] });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ conferir: expect.stringMatching(/^AEB já é key de Completa Inventada\./) });
+  });
+
+  it('o passo guarda as keys como o cadastro gravou, não como foram escritas', async () => {
+    const { post, ler, arena } = await preparado();
+    await post('/api/pendencias/atracao', { atracao: arena, campo: 'keys', valor: ['arêna', ' ARENA '] });
+    const [passo] = (await ler()).itens.resolvidos;
+    expect(passo.texto).toBe(`${ARENA}: keys ARENA`);
+  });
+
+  it('depois do "fica com" da Configuração, o desfazer das keys gravadas em conflito não tira a key de todo mundo', async () => {
+    const { post, ler, cadastro, arena } = await preparado();
+    await post('/api/pendencias/atracao', { atracao: arena, campo: 'keys', valor: ['COPA BAIRRO'], mesmoAssim: true });
+    expect((await post('/api/cadastros/atracoes/ficar-com', { key: 'COPA BAIRRO', atracao: arena })).status).toBe(200);
+    const [passo] = (await ler()).itens.resolvidos;
+    expect(passo.itens[0].naoDesfaz).toMatch(/conflito da key COPA BAIRRO já foi resolvido/);
+    expect((await post('/api/pendencias/desfazer', { passo: passo.id })).status).toBe(409);
+    expect((await cadastro()).atracoes.find((a) => a.id === arena)!.keys.map((k) => k.key)).toEqual(['COPA BAIRRO']);
+  });
+
+  it('gravar pelas Pendências deixa no log a mesma linha que a Configuração deixa', async () => {
+    const { post, arena } = await preparado();
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      await post('/api/pendencias/atracao', { atracao: arena, campo: 'keys', valor: ['ARENA'] });
+      await post('/api/pendencias/atracao', { atracao: arena, campo: 'categoria', valor: 'ESPORTES' });
+      const linhas = log.mock.calls.map((c) => String(c[0]));
+      expect(linhas).toContain(`[cadastros] ${CHEFE} deu a key ARENA para ${arena}`);
+      expect(linhas).toContain(`[cadastros] ${CHEFE} mudou a atração ${ARENA}: categoria`);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it('a contagem conta as atrações com falta sem montar os palpites', async () => {
+    const { chefe } = await preparado();
+    // a Arena (sem key e sem categoria) e as três Produções sem atração
+    expect(await (await chefe('/api/pendencias/contagem')).json()).toEqual({ total: 4 });
   });
 });

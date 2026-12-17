@@ -859,11 +859,16 @@ export const revogarPadeiro = (id: string) => pedir<{ padeiro: Padeiro }>(`/api/
 export interface KeySemCadastro {
   key: string;
   roteiros: number;
-  exemplos: string[];
+  /** as claquetes com a key, as mais novas primeiro (até 10) */
+  claquetes: string[];
+  /** outra atração se parece com a key tanto quanto a `sugestao` */
+  empate?: boolean;
   /** Uma atração cadastrada parecida (o nome), ou ''. */
   sugestao: string;
 }
 /** A key de uma claquete e a atração parecida (para ligar sem sair da revisão). */
+/** As claquetes de exemplo de uma key do Sem cadastro: as duas mais novas. */
+export const exemplosDaKey = (k: Pick<KeySemCadastro, 'claquetes'>) => k.claquetes.slice(0, 2);
 export const sugerirLigacao = (claquete: string) => pedir<{ key: string; sugestao: string }>(`/api/cadastros/sugerir?claquete=${encodeURIComponent(claquete)}`);
 /** As claquetes dos últimos 90 dias que têm atração: quantas (distintas) e as ~20 mais recentes. */
 export interface ReconhecidasDoSem {
