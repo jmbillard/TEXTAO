@@ -1,34 +1,34 @@
 /* A peça nova das Pendências: uma tela só para corrigir o que está errado nos dados, com o contexto para decidir.
    O esqueleto é a fila: as listas da pessoa nas abas (a `AbaDaLista`), cada linha se resolve na linha, o contexto fica
    ao lado (no computador) ou abre embaixo da linha (no celular e no tablet). Onde é preciso comparar, vira grade: as
-   faltas da mesma atração na mesma linha, as Produções agrupadas pela key, um card por linha nas Duplicadas.
-   O que é novo por dentro: a Falta (o buraco com o palpite e o motivo à vista), o grupo da key, a comparação dos cards,
+   faltas da mesma atração na mesma linha, um card por linha nas Duplicadas. As Produções são o básico: um item por
+   Produção, com o seletor de atração do card aberto ao lado (o `SeletorDeAtracao`); escolheu, gravou.
+   O que é novo por dentro: a Falta (o buraco com o palpite e o motivo à vista), a comparação dos cards,
    a conferência do lote, o apagar que o Enter não dispara e o pé que guarda o lugar da caixinha do desfazer.
    O resto é peça do app: `AbaDaLista`, `PilulaDeFiltro`, `EscolhaNoBalao`, `BolinhaDeEstado`, `BolinhaDeAviso`,
-   `SeloDaPraca`, `BotaoDoTrello`, `CartaoDeAviso`, `EtiquetaDeNovo`, `CaixinhaDoDesfazer`, `Vagas`, `Dobra`, `Vazio`,
+   `SeloDaPraca`, `BotaoDoTrello`, `CartaoDeAviso`, `CaixinhaDoDesfazer`, `Vagas`, `Dobra`, `Vazio`,
    o `CampoDeCaminho` (em linhas, no lugar do caminho que se lê) e os `Chips` das keys. */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { AbaDaLista, BolinhaDeAviso, BolinhaDeEstado, BotaoDoTrello, CartaoDeAviso, PilulaDeFiltro, Vazio } from '../../../src/ui/pecas';
 import { Dobra } from '../../../src/ui/ArtesQueRecolhem';
 import { EscolhaNoBalao, type OpcaoDaEscolha } from '../../../src/ui/BalaoDeEscolha';
 import { CampoDeCaminho } from '../../../src/ui/CampoDeCaminho';
-import { EtiquetaDeNovo } from '../../../src/ui/ConversaDoCard';
 import { CaixinhaDoDesfazer } from '../../../src/ui/desfazer';
 import { Icone, type NomeIcone } from '../../../src/ui/icones';
-import { Chips } from '../../../src/ui/pecasDosCadastros';
+import { Chips, MenuLigar, SeletorDeAtracao, SeletorFlutuante } from '../../../src/ui/pecasDosCadastros';
 import { SeloDaPraca } from '../../../src/ui/SeloDaPraca';
 import { Vagas } from '../../../src/ui/vagas';
 import { pecaNova } from '../../base/PecaNova';
-import { ACERVOS, ATRACOES, ATRACOES_PARA_LIGAR, AVISOS, CAMPOS_DA_ATRACAO, CASOS, CATEGORIAS, MOTIVOS_DE_NAO_PRECISAR, NOME_DO_CAMPO, PESSOAS, PRACAS, PRODUCOES, REDATORES } from '../dados';
+import { ACERVOS, ATRACOES, ATRACOES_PARA_LIGAR, AVISOS, CAMPOS_DA_ATRACAO, CASOS, CATEGORIAS, NOME_DO_CAMPO, PESSOAS, PRACAS, PRODUCOES, REDATORES } from '../dados';
 import type { Atracao, Aviso, Campo, CampoDaAtracao, CampoDaProducao, Card, Caso, ListaId, Palpite, Praca, Producao, Tambem } from '../dados';
-import { NAO_PRECISA, useRevisao, type ItemDoPasso, type Passo, type Revisao } from '../estado';
+import { useRevisao, type ItemDoPasso, type Passo, type Revisao } from '../estado';
 import './revisao.css';
 
 type Aba = ListaId | 'resolvidos';
 /** As listas da tela. Um tipo novo de problema entra numa lista (uma pílula a mais) ou vira uma lista nova (uma linha aqui). */
 const LISTAS: readonly { id: ListaId; nome: string; icone: NomeIcone; comPraca: boolean }[] = [
   { id: 'atracoes', nome: 'Atrações', icone: 'atracao', comPraca: false },
-  { id: 'producoes', nome: 'Produções', icone: 'producao', comPraca: true },
+  { id: 'producoes', nome: 'Produções', icone: 'colunas', comPraca: true },
   { id: 'duplicadas', nome: 'Duplicadas', icone: 'paginas', comPraca: true },
   { id: 'manutencao', nome: 'Manutenção', icone: 'ajustes', comPraca: true },
 ];
@@ -102,17 +102,6 @@ function Tambens({ itens, ir }: { itens?: Tambem[]; ir: (t: Tambem) => void }) {
       </span>
     </p>
   );
-}
-
-/** "Não precisa": dispensa a falta e guarda o motivo. Com o motivo sugerido, um toque; sem ele, a lista dos motivos. */
-function NaoPrecisa({ campo, sugerido, de, dizer }: { campo: CampoDaProducao; sugerido?: string; de: string; dizer: (motivo: string) => void }) {
-  if (sugerido)
-    return (
-      <button type="button" className="botao pr-botao pr-quieto" onClick={() => dizer(sugerido)}>
-        Não precisa: {sugerido}
-      </button>
-    );
-  return <EscolhaNoBalao valor="" opcoes={MOTIVOS_DE_NAO_PRECISAR[campo].map((m) => ({ id: m, nome: m }))} escolher={dizer} rotulo={`Por que ${de} não precisa de ${NOME_DO_CAMPO[campo]}`} titulo="Não precisa porque…" vazio="não precisa" fixo noPeNoCelular className="pr-escolha pr-quieta" />;
 }
 
 interface Conferido {
@@ -415,45 +404,6 @@ function ContextoDaAtracao({ a, r, ligaveis }: { a: Atracao; r: Revisao; ligavei
       <p className="pr-motivo">O ano faz parte do caminho da pasta. A ficha completa da atração fica nos Cadastros.</p>
       <button type="button" className="botao-texto" title="No app, abre a ficha da atração nos Cadastros">
         Abrir a ficha
-      </button>
-    </div>
-  );
-}
-
-function ContextoDaProducao({ p, r, ir }: { p: Producao; r: Revisao; ir: (t: Tambem) => void }) {
-  const v = (c: CampoDaProducao) => r.valor(p.id, c) ?? p.tem[c];
-  return (
-    <div className="pr-contexto">
-      <Ficha
-        linhas={[
-          ['card', <span className="pr-com-trello"><span className="pr-codigo">{p.codigo}</span><BotaoDoTrello href="https://trello.com/c/ficticio" pequeno /></span>],
-          ['key', <Keys valor={p.key} />],
-          ['atração', v('atracao') ?? <Falta0 />],
-          ['redator', p.vertical ? 'vertical não leva redator' : (v('redator') ?? <Falta0 />)],
-          ['pedido por', p.pediu],
-          ['roteiro', p.roteiro || 'sem roteiro no PROMeiro'],
-          ['chegou', p.chegou],
-          ['entrega', p.entrega],
-          ['etapa', <Etapa etapa={p.etapa} />],
-          ['designers', p.designers],
-          ['artes', p.artes.join(', ')],
-        ]}
-      />
-      {p.redatoresDaAtracao && (
-        <div className="pr-bloco">
-          <h4>Quem escreveu as últimas desta atração</h4>
-          <ul className="pr-lista-simples">
-            {p.redatoresDaAtracao.map(([n, q]) => (
-              <li key={n}>
-                {n} <span className="pr-motivo">{plural(q, 'claquete', 'claquetes')}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      <Tambens itens={p.tambem} ir={ir} />
-      <button type="button" className="botao-texto" title="No app, abre o card da Produção">
-        Abrir o card
       </button>
     </div>
   );
@@ -871,93 +821,29 @@ function Conferencia({ itens, gravar, voltar }: { itens: DoLote[]; gravar: (marc
 
 type Agir = (linha: string | null, lista: ListaId, texto: string, itens: ItemDoPasso[], verbo?: string) => void;
 
-interface Grupo {
-  key: string;
-  membros: Producao[];
-  /** os membros à vista que esperam a atração */
-  esperam: Producao[];
-  /** as da mesma key que esperam a atração e estão fora desta lista (outra praça, fora do filtro) */
-  fora: Producao[];
-}
-
-function GrupoDaKey({ g, r, pessoa, ligar, naoPrecisa }: { g: Grupo; r: Revisao; pessoa: 'A' | 'B'; ligar: (g: Grupo, alvos: Producao[], nome: string, categoria?: string) => void; naoPrecisa: (g: Grupo, motivo: string) => void }) {
-  const [cadastrando, setCadastrando] = useState(false);
-  const [incluir, setIncluir] = useState(false);
-  const p0 = g.esperam[0];
-  const bruto = p0.palpites.atracao;
-  // a atração cadastrada há pouco (noutra praça) já existe: o verbo passa a ser "Ligar"
-  const jaCadastrada = bruto?.nova && r.marcas[`nova:${bruto.valor}`];
-  const palpite = bruto && jaCadastrada ? { ...bruto, nova: false, motivo: `a atração ${bruto.valor} foi cadastrada hoje com esta key` } : bruto;
-  const [categoria, setCategoria] = useState(palpite?.categoria ?? 'PROGRAMAS');
-  const podeIncluir = PESSOAS[pessoa].pracas === null;
-  const alvos = incluir && podeIncluir ? [...g.esperam, ...g.fora] : g.esperam;
-  const n = alvos.length;
-  const sugerido = g.esperam.find((p) => p.naoPrecisa?.atracao)?.naoPrecisa?.atracao;
+/**
+ * O seletor do card aberto, na linha da Produção: o mesmo botão do card ("ligar uma atração") e o mesmo balão por
+ * cima. A atração usa o `SeletorDeAtracao` (a busca, as sugeridas pela claquete e o "Cadastrar «nome»"). O card não tem
+ * seletor de redator: aqui ele usa as mesmas peças do balão (`SeletorFlutuante` e `MenuLigar`). Escolheu, gravou.
+ */
+function SeletorDaProducao({ campo, p, opcoes, escolher }: { campo: CampoDaProducao; p: Producao; opcoes: string[]; escolher: (nome: string, categoria?: string) => void }) {
+  const [aberto, setAberto] = useState(false);
+  const fechar = () => setAberto(false);
+  const ligar = (nome: string) => (fechar(), escolher(nome));
   return (
-    <div className="pr-grupo-cabeca" data-linha={`g:${g.key}`}>
-      <div className="pr-grupo-nome">
-        <Keys valor={g.key} />
-        <span className="pr-motivo">{plural(g.esperam.length, 'Produção espera', 'Produções esperam')} a atração</span>
-      </div>
-      {cadastrando && palpite ? (
-        <div className="pr-confirmar" role="group" aria-label={`Cadastrar ${palpite.valor}`}>
-          <p className="pr-confirmar-texto">
-            Cadastra a atração <b>{palpite.valor}</b> com a key <b>{g.key}</b> e liga {n === 1 ? 'a Produção' : `as ${n} Produções`}: {emLista(alvos.map((p) => p.claquete))}.
-          </p>
-          <div className="pr-acoes">
-            <span className="pr-falta-campo">categoria</span>
-            <EscolhaNoBalao valor={categoria} opcoes={CATEGORIAS.map((c) => ({ id: c, nome: c, nota: c === palpite.categoria ? 'sugerida' : undefined }))} escolher={setCategoria} rotulo={`Categoria de ${palpite.valor}`} noPeNoCelular className="pr-escolha" />
-            <button type="button" className="botao pr-botao pr-agir" data-foco onClick={() => (setCadastrando(false), ligar(g, alvos, palpite.valor, categoria))}>
-              Cadastrar e ligar {n > 1 ? `as ${n}` : ''}
-            </button>
-            <button type="button" className="botao pr-botao pr-botao" onClick={() => setCadastrando(false)}>
-              Cancelar
-            </button>
-          </div>
-        </div>
+    <span className="cu-pessoa-lugar pr-seletor" data-campo={campo}>
+      <button type="button" className="cu-valor pa-valor vazio" data-foco aria-label={`${campo === 'atracao' ? 'Atração' : 'Redator'} de ${p.claquete}`} aria-expanded={aberto} onClick={() => setAberto((a) => !a)}>
+        <span>{campo === 'atracao' ? 'ligar uma atração' : 'escolher o redator'}</span>
+        <Icone nome="baixo" tam={12} traco={2} />
+      </button>
+      {campo === 'atracao' ? (
+        <SeletorDeAtracao aberto={aberto} atracoes={opcoes} ligar={ligar} cadastrar={async (nome, o) => (fechar(), escolher(nome, o.categoria || 'PROGRAMAS'))} fechar={fechar} claquete={p.claquete} />
       ) : (
-        <div className="pr-falta" data-campo="atracao">
-          <div className="pr-falta-valor">
-            {palpite ? (
-              <>
-                <span className="pr-valor">
-                  {palpite.valor} {palpite.nova && <EtiquetaDeNovo texto="atração nova" titulo="Ainda não existe: o PROMeiro cadastra" />}
-                </span>
-                <span className="pr-motivo">{palpite.motivo}</span>
-              </>
-            ) : (
-              <span className="pr-motivo">sem palpite: nenhuma atração tem esta key nem um nome parecido</span>
-            )}
-          </div>
-          <div className="pr-falta-acoes">
-            {palpite &&
-              (palpite.nova ? (
-                <button type="button" className="botao pr-botao pr-agir" data-foco onClick={() => setCadastrando(true)}>
-                  Cadastrar {palpite.valor}…
-                </button>
-              ) : (
-                <button type="button" className="botao pr-botao pr-agir" data-foco onClick={() => ligar(g, alvos, palpite.valor)}>
-                  Ligar {n > 1 ? `as ${n} ` : ''}a {palpite.valor}
-                </button>
-              ))}
-            <EscolhaNoBalao valor="" opcoes={ATRACOES_PARA_LIGAR.map((a) => ({ id: a, nome: a }))} escolher={(nome) => ligar(g, alvos, nome)} rotulo={palpite ? `Ligar ${g.key} a outra atração` : `Escolher a atração de ${g.key}`} titulo={palpite ? 'Ligar a outra atração' : 'Escolher a atração'} vazio="escolher atração" fixo icone={palpite ? <Icone nome="lapis" tam={15} /> : undefined} noPeNoCelular className="pr-escolha" dados={palpite ? undefined : { 'data-foco': '' }} />
-            <NaoPrecisa campo="atracao" sugerido={sugerido} de={g.key} dizer={(m) => naoPrecisa(g, m)} />
-          </div>
-        </div>
+        <SeletorFlutuante aberto={aberto}>
+          <MenuLigar atracoes={opcoes} ligar={ligar} fechar={fechar} dica="Buscar redator" />
+        </SeletorFlutuante>
       )}
-      {g.fora.length > 0 && (
-        <p className="pr-fora">
-          <span>
-            Mais {porPraca(g.fora)} com esta key: {emLista(g.fora.map((p) => p.claquete), 2)}. {podeIncluir ? 'Estão fora do filtro e não entram.' : `Ficam para quem cuida ${g.fora.every((p) => p.praca === 'RJ') ? 'do RJ' : 'das outras praças'}.`}
-          </span>
-          {podeIncluir && (
-            <PilulaDeFiltro ligado={incluir} alternar={() => setIncluir((i) => !i)}>
-              ligar também {g.fora.length > 1 ? `as ${g.fora.length}` : 'ela'}
-            </PilulaDeFiltro>
-          )}
-        </p>
-      )}
-    </div>
+    </span>
   );
 }
 
@@ -1031,7 +917,7 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
       const agora = vivas();
       const aqui = agora.find((l) => l.dataset.linha === id);
       const proxima = aqui ?? depois.map((d) => agora.find((l) => l.dataset.linha === d)).find(Boolean) ?? null;
-      if (!aqui) setAtivo(largo && proxima ? proxima.dataset.linha!.replace(/^g:.*/, '') || null : null);
+      if (!aqui) setAtivo(largo && proxima ? proxima.dataset.linha! : null);
       if (!porTeclado) return;
       const marcado = proxima?.querySelector<HTMLElement>('[data-foco]') ?? el.querySelector<HTMLElement>('[data-fim]');
       const alvo = marcado?.matches('button, input') ? marcado : marcado?.querySelector<HTMLElement>('button, input, textarea');
@@ -1080,38 +966,17 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
 
   /* ── Produções ── */
   const producoesAVista = producoes.filter((p) => (pilula === 'novos' ? p.novo : !pilula || r.faltasDaProducao(p).includes(pilula as CampoDaProducao)));
-  const grupos = useMemo(() => {
-    const mapa = new Map<string, Grupo>();
-    for (const p of producoesAVista) {
-      const espera = r.faltasDaProducao(p).includes('atracao');
-      const k = espera ? p.key : `só:${p.id}`;
-      const g = mapa.get(k) ?? { key: p.key, membros: [], esperam: [], fora: [] };
-      g.membros.push(p);
-      if (espera) g.esperam.push(p);
-      mapa.set(k, g);
-    }
-    for (const g of mapa.values()) if (g.esperam.length) g.fora = PRODUCOES.filter((p) => p.key === g.key && !g.membros.includes(p) && p.faltas.includes('atracao') && r.valor(p.id, 'atracao') === undefined);
-    return [...mapa.entries()].map(([id, g]) => ({ id, ...g })).sort((x, y) => Number(!x.esperam.length) - Number(!y.esperam.length));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [r.marcas, pilula, praca, busca, quem]);
-  const ligar = (g: Grupo, alvos: Producao[], nome: string, categoria?: string) => {
-    const pares: [string, string][] = alvos.map((p) => [`${p.id}:atracao`, nome]);
+  const ligar = (p: Producao, nome: string, categoria?: string) => {
+    const pares: [string, string][] = [[`${p.id}:atracao`, nome]];
     if (categoria) pares.push([`nova:${nome}`, categoria]);
     // ligar a uma atração que ainda não tinha esta key grava a key nela também
     const semKey = ATRACOES.find((a) => a.nome === nome && r.faltasDaAtracao(a).includes('keys'));
-    if (semKey) pares.push([`${semKey.id}:keys`, g.key]);
-    const texto = `${nome}: ${categoria ? `cadastrada em ${categoria} e ` : ''}ligada a ${emLista(alvos.map((p) => p.claquete))}`;
-    agir(`g:${g.key}`, 'producoes', texto, [{ rotulo: texto, pares }]);
+    if (semKey) pares.push([`${semKey.id}:keys`, p.key]);
+    const texto = `${p.claquete}: ${categoria ? `${nome} cadastrada em ${categoria} e ligada` : `atração ${nome}`}`;
+    agir(p.id, 'producoes', texto, [{ rotulo: texto, pares }]);
   };
-  const dispensar = (ps: Producao[], campo: CampoDaProducao, motivo: string, linha: string) => {
-    const texto = `${emLista(ps.map((p) => p.claquete))}: não precisa de ${NOME_DO_CAMPO[campo]} (${motivo})`;
-    agir(linha, 'producoes', texto, [{ rotulo: texto, pares: ps.map((p) => [`${p.id}:${campo}`, `${NAO_PRECISA}${motivo}`]) }], 'Voltar a cobrar');
-  };
-  const opcoesDeRedator = (p: Producao): OpcaoDaEscolha[] => {
-    const daAtracao = p.redatoresDaAtracao ?? [];
-    return [...daAtracao.map(([n, q]) => ({ id: n, nome: n, nota: `${q} das últimas` })), ...REDATORES.filter((n) => !daAtracao.some(([x]) => x === n)).map((n) => ({ id: n, nome: n }))];
-  };
-  const verticaisDeFora = PRODUCOES.filter((p) => naPraca(p.praca) && p.vertical && p.faltas.includes('redator')).length;
+  const cadastradasHoje = Object.keys(r.marcas).filter((k) => k.startsWith('nova:')).map((k) => k.slice(5));
+  const atracoesParaLigar = [...new Set([...ATRACOES_PARA_LIGAR, ...cadastradasHoje])];
 
   /* ── Duplicadas ── */
   const certezaDe = (c: Caso) => analisar(c, r.cardsAbertos(c)).certeza;
@@ -1128,22 +993,6 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
         const liga = p && campo === 'keys' ? esperamPelaKey(p.valor) : [];
         doLote.push({ chave: `${a.id}:${campo}`, nome: a.nome, campo, valor: p?.valor ?? '', monte: !p ? 'sem' : p.aviso ? 'aviso' : 'pronto', nota: p?.aviso ?? (liga.length ? `liga ${plural(liga.length, 'Produção', 'Produções')}: ${porPraca(liga)}` : undefined), item: p ? itemDaAtracao(a, campo, p.valor) : undefined });
       }
-  if (aba === 'producoes') {
-    for (const g of grupos) {
-      if (g.esperam.length && (!pilula || pilula === 'atracao' || pilula === 'novos')) {
-        const p = g.esperam[0].palpites.atracao;
-        const nova = p?.nova && !r.marcas[`nova:${p.valor}`];
-        const semKey = p && ATRACOES.find((a) => a.nome === p.valor && r.faltasDaAtracao(a).includes('keys'));
-        const texto = p ? `${p.valor}: ligada a ${emLista(g.esperam.map((x) => x.claquete))}` : '';
-        doLote.push({ chave: `g:${g.key}`, nome: g.key, campo: 'atracao', valor: p?.valor ?? '', monte: !p ? 'sem' : nova ? 'aviso' : 'pronto', travado: !!nova, nota: nova ? 'cadastra uma atração nova: resolva na lista, onde ela pede a categoria' : p ? `liga ${emLista(g.esperam.map((x) => x.claquete))}` : undefined, item: p && !nova ? { rotulo: texto, pares: [...g.esperam.map((x) => [`${x.id}:atracao`, p.valor] as [string, string]), ...(semKey ? [[`${semKey.id}:keys`, g.key] as [string, string]] : [])] } : undefined });
-      }
-      for (const p of g.membros)
-        if (r.faltasDaProducao(p).includes('redator') && (!pilula || pilula === 'redator' || pilula === 'novos')) {
-          const pal = p.palpites.redator;
-          doLote.push({ chave: `${p.id}:redator`, nome: p.claquete, campo: 'redator', valor: pal?.valor ?? '', monte: pal ? 'pronto' : 'sem', nota: pal?.motivo, item: pal ? { rotulo: `${p.claquete}: redator ${pal.valor}`, pares: [[`${p.id}:redator`, pal.valor]] } : undefined });
-        }
-    }
-  }
   const gravarOLote = (marcados: DoLote[]) => {
     const campos = [...new Set(marcados.map((i) => i.campo))].map((c) => `${marcados.filter((i) => i.campo === c).length} de ${NOME_DO_CAMPO[c]}`);
     setConferindo(false);
@@ -1226,8 +1075,7 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
     </button>
   );
   const atracaoAtiva = aba === 'atracoes' ? atracoesAVista.find((a) => a.id === ativo) : undefined;
-  const producaoAtiva = aba === 'producoes' ? producoesAVista.find((p) => p.id === ativo) : undefined;
-  const comPainel = largo && !conferindo && (aba === 'atracoes' || aba === 'producoes' || aba === 'duplicadas');
+  const comPainel = largo && !conferindo && (aba === 'atracoes' || aba === 'duplicadas');
 
   return (
     <div
@@ -1290,7 +1138,7 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
       )}
 
       <div className="pr-corpo" data-painel={comPainel || undefined}>
-        <div className="pr-lista" data-superficie={(!conferindo && (aba === 'atracoes' || aba === 'duplicadas' || aba === 'resolvidos')) || undefined}>
+        <div className="pr-lista" data-superficie={(!conferindo && (aba === 'atracoes' || aba === 'producoes' || aba === 'duplicadas' || aba === 'resolvidos')) || undefined}>
           {conferindo ? (
             <Conferencia itens={doLote} gravar={gravarOLote} voltar={() => setConferindo(false)} />
           ) : aba === 'atracoes' ? (
@@ -1328,48 +1176,28 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
               }}
             </Vagas>
           ) : aba === 'producoes' ? (
-            <>
-              <Vagas itens={grupos} chave={(g) => g.id} vazio={fim}>
-                {(g) => (
-                  <div className="pr-grupo" data-solta={!g.esperam.length || undefined}>
-                    {g.esperam.length > 0 && <GrupoDaKey g={g} r={r} pessoa={quem} ligar={ligar} naoPrecisa={(gr, m) => dispensar(gr.esperam, 'atracao', m, `g:${gr.key}`)} />}
-                    <Vagas itens={g.membros} chave={(p) => p.id}>
-                      {(p) => {
-                        const semRedator = r.faltasDaProducao(p).includes('redator');
-                        return (
-                          <div className="pr-linha pr-membro" data-linha={p.id} data-ativa={linhaAtiva(p.id) || undefined}>
-                            {nomeDaLinha(
-                              p.id,
-                              <>
-                                <Novo novo={p.novo} />
-                                <b>{p.claquete}</b>
-                                <SeloDaPraca praca={p.praca} />
-                              </>,
-                            )}
-                            <p className="pr-frase">
-                              pedido por {p.pediu} · {p.roteiro ? `roteiro ${p.roteiro}` : p.chegou} · entrega {p.entrega} · <Etapa etapa={p.etapa} />
-                              {p.vertical && ' · vertical, não leva redator'}
-                            </p>
-                            {p.tambem && <Tambens itens={p.tambem} ir={ir} />}
-                            {semRedator && (
-                              <div className="pr-faltas">
-                                <Falta campo="redator" de={p.claquete} palpite={p.palpites.redator} opcoes={opcoesDeRedator(p)} gravar={(v) => agir(p.id, 'producoes', `${p.claquete}: redator ${v}`, [{ rotulo: `${p.claquete}: redator ${v}`, pares: [[`${p.id}:redator`, v]] }])} dica={p.redatoresDaAtracao ? `sem palpite: as últimas da atração foram de ${emLista(p.redatoresDaAtracao.map(([n]) => n.split(' ')[0]))}` : undefined} depois={<NaoPrecisa campo="redator" de={p.claquete} dizer={(m) => dispensar([p], 'redator', m, p.id)} />} />
-                              </div>
-                            )}
-                            {!largo && (
-                              <Dobra dobrada={!linhaAtiva(p.id)} className="pr-dobra">
-                                {linhaAtiva(p.id) && <ContextoDaProducao p={p} r={r} ir={ir} />}
-                              </Dobra>
-                            )}
-                          </div>
-                        );
-                      }}
-                    </Vagas>
+            <Vagas itens={producoesAVista} chave={(p) => p.id} vazio={fim}>
+              {(p) => {
+                const faltas = r.faltasDaProducao(p).filter((c) => !pilula || pilula === 'novos' || c === pilula);
+                return (
+                  <div className="pr-linha pr-producao" data-linha={p.id}>
+                    <div className="pr-producao-quem">
+                      <span className="pr-producao-nome">
+                        <b>{p.claquete}</b>
+                        <SeloDaPraca praca={p.praca} />
+                      </span>
+                      <span className="pr-frase">
+                        entrega {p.entrega} <BotaoDoTrello href="https://trello.com/c/ficticio" pequeno />
+                      </span>
+                    </div>
+                    <div className="pr-producao-seletores">
+                      {faltas.includes('atracao') && <SeletorDaProducao campo="atracao" p={p} opcoes={atracoesParaLigar} escolher={(nome, categoria) => ligar(p, nome, categoria)} />}
+                      {faltas.includes('redator') && <SeletorDaProducao campo="redator" p={p} opcoes={REDATORES} escolher={(v) => agir(p.id, 'producoes', `${p.claquete}: redator ${v}`, [{ rotulo: `${p.claquete}: redator ${v}`, pares: [[`${p.id}:redator`, v]] }])} />}
+                    </div>
                   </div>
-                )}
-              </Vagas>
-              {verticaisDeFora > 0 && (!pilula || pilula === 'redator') && <p className="pr-motivo pr-rodape">{plural(verticaisDeFora, 'vertical fica', 'verticais ficam')} de fora de “sem redator”: vertical não leva redator.</p>}
-            </>
+                );
+              }}
+            </Vagas>
           ) : aba === 'duplicadas' ? (
             <Vagas itens={casosAVista} chave={(c) => c.id} vazio={fim}>
               {(c) => {
@@ -1426,13 +1254,6 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
               <>
                 <h3>{atracaoAtiva.nome}</h3>
                 <ContextoDaAtracao a={atracaoAtiva} r={r} ligaveis={esperamPelaKey(r.valor(atracaoAtiva.id, 'keys') ?? atracaoAtiva.palpites.keys?.valor ?? '')} />
-              </>
-            ) : producaoAtiva ? (
-              <>
-                <h3>
-                  {producaoAtiva.claquete} <SeloDaPraca praca={producaoAtiva.praca} />
-                </h3>
-                <ContextoDaProducao p={producaoAtiva} r={r} ir={ir} />
               </>
             ) : (
               <div className="pr-contexto">
