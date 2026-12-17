@@ -328,10 +328,10 @@ async function recolherNaRevisao(navegador, s) {
   await p.keyboard.press('Escape');
 
   // #460: o "Para revisar" é um cartão próprio, antes das Artes, com a mesma cabeça (o estado e a seta na ponta)
-  const semEditor = 'rev-para-revisar';
-  const r2 = await fetch(`${s.api}/roteiros/${semEditor}`, { method: 'PUT', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': MARINA }, body: JSON.stringify({ roteiro: { id: semEditor, meta: { ...meta, editor: '' }, doc, revisao: 1, criadoEm: agora, atualizadoEm: agora }, nArtes: 3 }) });
-  assert.ok(r2.ok, `semear a revisão sem editor: ${r2.status}`);
-  await p.goto(`${s.url}#/r/${semEditor}`);
+  const semData = 'rev-para-revisar';
+  const r2 = await fetch(`${s.api}/roteiros/${semData}`, { method: 'PUT', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': MARINA }, body: JSON.stringify({ roteiro: { id: semData, meta: { ...meta, dataExibicao: '' }, doc, revisao: 1, criadoEm: agora, atualizadoEm: agora }, nArtes: 3 }) });
+  assert.ok(r2.ok, `semear a revisão sem data: ${r2.status}`);
+  await p.goto(`${s.url}#/r/${semData}`);
   await p.waitForSelector('.lado .para-revisar li');
   const ordem = await p.locator('.lado > .bloco-que-recolhe').evaluateAll((es) => es.map((e) => e.getAttribute('aria-label')));
   assert.ok(ordem.indexOf('Para revisar') >= 0 && ordem.indexOf('Para revisar') < ordem.indexOf('Artes'), `o Para revisar antes das Artes (${ordem.join(', ')})`);

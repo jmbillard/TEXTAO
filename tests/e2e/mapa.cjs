@@ -100,8 +100,8 @@ const TELAS = {
     baterias: ['configuracao', 'cadastros', 'ficha', 'entrar', 'duplicadas', 'duplicadas-lixeira', 'padeiros', 'correcoes', 'hoje', 'temas', 'ver-como', 'montar-pauta'],
   },
   pendencias: {
-    fontes: ui('Pendencias', 'pendencias', 'useMedia', 'ComparacaoDosCards', 'comparacaoDosCards', 'CartaoDaManutencao', 'cartaoDaManutencao', 'ConfirmarApagar', 'confirmarApagar', 'DialogoRecriar'),
-    baterias: ['pendencias', 'duplicadas-lixeira'],
+    fontes: ui('Pendencias', 'pendencias', 'useMedia', 'ComparacaoDosCards', 'comparacaoDosCards', 'CartaoDaManutencao', 'cartaoDaManutencao', 'ConfirmarApagar', 'confirmarApagar', 'DialogoRecriar', 'ProducaoComFalta'),
+    baterias: ['pendencias', 'pendencias-producoes', 'duplicadas-lixeira'],
   },
   vitrine: {
     fontes: ['src/ui/vitrine/'].concat(ui('Vitrine')),

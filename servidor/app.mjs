@@ -1907,7 +1907,27 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   apagarDoCard.retomar();
   /** Quem fez, como o Registro e o apagar guardam: o nome de designer, se a pessoa é uma. */
   const porDe = (eu) => ({ email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email });
-  const leituraDasPendencias = criarPendencias({ db, duplicadas: () => geracao.duplicadas, producoes, apagarDoCard, veAsPendencias: veAsPendenciasDe, porDe, relogio });
+  const leituraDasPendencias = criarPendencias({
+    db,
+    duplicadas: () => geracao.duplicadas,
+    producoes,
+    apagarDoCard,
+    // #597: as Produções sem atração, com a atração lida como na tela; ligar é a rota do card aberto
+    dasProducoes: async (desde) => {
+      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
+      return producoes.dasPendencias(desde, (claquete) => atracaoPelaClaquete(claquete, programas, pracas));
+    },
+    nomesDasAtracoes: async () => (await atracoesDoCadastro()).map((a) => a.nome),
+    // o Administrador sem a ligação de designer assina com o nome dele (como quem marca a arte, #339)
+    ligarAtracao: async (corpo, quem) => {
+      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
+      const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
+      return ligarAtracaoNaProducao(corpo, quem, { trello, pracas, email: quem.email, designer: pessoas.designerDoEmail(quem.email) ?? { nome: quem.nome || quem.email, membro: '' }, aTela });
+    },
+    veAsPendencias: veAsPendenciasDe,
+    porDe,
+    relogio,
+  });
   const leituraDosChecklists = agendar(() => releituraPronta.then(() => checklistDoCard.releitura()), 5 * UM_MINUTO);
   leituraDosChecklists?.unref?.();
 
@@ -7614,7 +7634,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!card && !producao) return json(res, 400, { erro: 'Falta o card ou a Produção.' });
       return json(res, 200, producoes.linhaDoTempo({ card, producao }));
     }
-    if (leituraDasPendencias.atende(caminho)) return leituraDasPendencias.rota(req, res, eu, caminho);
+    if (leituraDasPendencias.caminhos.includes(caminho)) return leituraDasPendencias.rota(req, res, eu, caminho);
     if (caminho === '/api/duplicadas' || ['caso', 'registro', 'ignorar', 'reabrir', 'apagar', 'modo', 'copia', 'recriar', 'apagar-producao', 'devolver-producao'].some((r) => caminho === `/api/duplicadas/${r}`)) return rotaDasDuplicadas(req, res, eu, caminho);
     if (caminho === '/api/cadastros/ilhas' || caminho.startsWith('/api/cadastros/ilhas/')) return rotaDasIlhas(req, res, eu, caminho);
     if (caminho === '/api/escala-da-arte' || caminho.startsWith('/api/escala-da-arte/')) return rotaDaEscalaDaArte(req, res, eu, caminho);
