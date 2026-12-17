@@ -7,8 +7,11 @@
  * sem os ignorados na tela antiga, cada card com o que a comparação mostra, lido das Produções do PROMeiro; desligadas
  * sem a produção da arte; o modo só olhar) e os Resolvidos (os passos que a pessoa deu hoje, servidor/passos-das-pendencias.mjs). Não lê o Trello.
  *
- * As ações das Pendências viram passos aqui: POST /api/pendencias/ligar { producao, atracao } liga a atração da Produção
- * pela rota do card aberto (a atração sem key fica sem key: só aquela Produção é ligada); POST /api/pendencias/apagar
+ * As ações das Pendências viram passos aqui: POST /api/pendencias/ligar { producoes: [id], campo, valor } preenche o que
+ * falta nas Produções (`CAMPOS`: a atração, pela rota do card aberto; a atração sem key fica sem key: só as Produções
+ * pedidas são ligadas), um passo com um item por Produção; o desfazer volta cada uma a como estava (sem escolha) e tira
+ * do Teable só o link que o ligar pôs. Logo depois de a pessoa cadastrar a atração pelo seletor, a Produção que passou a
+ * achar a atração pela claquete ainda se liga a ela. POST /api/pendencias/apagar
  * { producao, fica } é a lixeira das Duplicadas (o apagar de servidor/apagar-do-card.mjs, com o card que fica). POST /api/pendencias/desfazer { passo, item? } desfaz
  * pelos Resolvidos (o passo inteiro, ou o item pelo id dele): antes de o card sair do Trello, a Produção volta; depois,
  * o card é recriado da cópia (#68), com a confirmação da tela. A Produção que voltou por fora (a caixinha do desfazer, o
@@ -22,7 +25,8 @@
  * resolver têm, contados como a tela conta (`portas`, que o bloco Pendências do Hoje também usa).
  */
 import { codigoDoCard } from '../src/modelo/duplicadas.ts';
-import { listasComPendencias, quantasPendencias } from '../src/modelo/pendencias.ts';
+import { claquetesRepetidas, listasComPendencias, quantasPendencias } from '../src/modelo/pendencias.ts';
+import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
 import { criarManutencao } from './manutencao-das-pendencias.mjs';
 import { criarPassosDasPendencias } from './passos-das-pendencias.mjs';
 import { json, lerCorpo } from './http.mjs';
@@ -55,21 +59,24 @@ function tipoDoApagar({ producoes, apagarDoCard, duplicadas }) {
   };
 }
 
-/** A atração ligada pelas Produções sem atração como item de um passo: o alvo é a Produção; a marca, a atração ligada. */
-function tipoDoLigar({ producoes, ligarAtracao }) {
-  const atracaoDe = (alvo) => producoes.uma(alvo)?.atracao || '';
+/**
+ * A atração ligada pelas Produções sem atração como item de um passo: o alvo é a Produção; a marca, a atração ligada; o
+ * contexto diz se o link já estava no Teable. A atração de agora é lida como a lista lê (`atracaoLida`).
+ */
+function tipoDoLigar({ producoes, ligarAtracao, atracaoLida }) {
   return {
     rotulo: ({ contexto: c }) => `${c.claquete}${c.repetida && c.codigo ? ` (${c.codigo})` : ''}: atração ${c.atracao}`,
     verbo: () => 'Desligar a atração',
     // desligada por fora (o card aberto): voltou à lista
-    voltou: (alvo) => !atracaoDe(alvo),
+    voltou: (alvo) => !atracaoLida(alvo),
     conferir(alvo, marca) {
       const p = producoes.uma(alvo);
       if (!p || p.apagada) return 'A Produção não está mais no PROMeiro.';
-      return p.atracao === marca ? null : `A atração mudou depois: agora é ${p.atracao}.`;
+      return p.atracao === marca ? null : `A atração mudou depois: agora é ${atracaoLida(alvo) || 'nenhuma'}.`;
     },
-    async desfazer(alvo, por) {
-      const r = await ligarAtracao({ producao: alvo, atracao: '' }, por);
+    // volta a Produção a como estava antes de ligar: sem escolha, e sem o link que o ligar pôs no Teable
+    async desfazer(alvo, por, item) {
+      const r = await ligarAtracao({ producao: alvo, atracao: null, manterNoTeable: !!item?.contexto?.noTeableJaEstava }, por);
       return r.status === 200 ? {} : { erro: r.corpo?.erro ?? 'O PROMeiro não desligou a atração.' };
     },
   };
@@ -80,9 +87,10 @@ function tipoDoLigar({ producoes, ligarAtracao }) {
  * @param deps.duplicadas () => o módulo das Duplicadas de agora (`ligado`, `soOlhar`, `casosPendentes`, `acao`)
  * @param deps.producoes o módulo das Produções (`dasVarias`, `uma`)
  * @param deps.apagarDoCard o apagar da Produção (servidor/apagar-do-card.mjs)
- * @param deps.dasProducoes async (desde) => as Produções das Pendências (`producoes.dasPendencias`, com a atração da tela)
+ * @param deps.atracaoDaClaquete async () => (claquete) => a atração que a claquete acha, com o vocabulário de agora
  * @param deps.nomesDasAtracoes async () => os nomes das atrações do cadastro
- * @param deps.ligarAtracao async ({ producao, atracao }, quem) => { status, corpo }: a rota do card aberto
+ * @param deps.ligarAtracao async ({ producao, atracao, manterNoTeable? }, quem) => { status, corpo }: a rota do card aberto
+ * @param deps.cadastrouAgora (nome, email) => a pessoa acabou de cadastrar a atração pelo seletor
  * @param deps.veAsPendencias (eu) => quem pede vê as Pendências
  * @param deps.porDe (eu) => { email, nome }: quem fez, como o Registro guarda
  * @param deps.relogio () => o instante de agora
@@ -90,13 +98,17 @@ function tipoDoLigar({ producoes, ligarAtracao }) {
  *   listas com itens (as linhas do bloco Pendências do Hoje); `caminhos`, os caminhos das Pendências; `rota` responde ao GET, à contagem,
  *   ao apagar e ao desfazer; `registrar` guarda um passo pronto (os testes: o lote de vários registros)
  */
-export function criarPendencias({ db, duplicadas, producoes, apagarDoCard, dasProducoes, nomesDasAtracoes, ligarAtracao, veAsPendencias, porDe, relogio }) {
+export function criarPendencias({ db, duplicadas, producoes, apagarDoCard, atracaoDaClaquete = async () => () => '', nomesDasAtracoes, ligarAtracao, cadastrouAgora = () => false, veAsPendencias, porDe, relogio }) {
+  /** a leitura da claquete com o vocabulário do pedido de agora (cada pedido relê antes, `lerOVocabulario`) */
+  let daClaquete = () => '';
+  const lerOVocabulario = async () => void (daClaquete = await atracaoDaClaquete());
+  const atracaoLida = (id) => producoes.umaDasPendencias(id, daClaquete)?.atracao || '';
   const manutencao = criarManutencao({ db, producoes, apagarDoCard, registrar: (p) => passos.registrar(p), porDe, relogio });
   const doApagar = tipoDoApagar({ producoes, apagarDoCard, duplicadas });
   const tipos = {
     [APAGAR_DA_DUPLICADA]: doApagar,
     [APAGAR_FORA_DO_TRELLO]: { ...doApagar, rotulo: ({ contexto: c }) => `${c.claquete}: apagada a Produção${c.card ? ` do card ${c.card}` : ''}, que já tinha saído do Trello` },
-    [LIGAR_A_ATRACAO]: tipoDoLigar({ producoes, ligarAtracao }),
+    [LIGAR_A_ATRACAO]: tipoDoLigar({ producoes, ligarAtracao, atracaoLida }),
     ...manutencao.tipos,
   };
   const passos = criarPassosDasPendencias({ db, relogio, tipos });
@@ -117,16 +129,30 @@ export function criarPendencias({ db, duplicadas, producoes, apagarDoCard, dasPr
     };
   }
 
-  /** As Produções sem atração dos últimos 90 dias. */
-  async function semAtracao() {
-    const desde = new Date(relogio().getTime() - JANELA_EM_DIAS * DIA).toISOString();
-    return (await dasProducoes(desde)).filter((p) => !p.atracao);
-  }
+  /** As Produções dos últimos 90 dias, com a atração lida como na tela. */
+  const daJanela = () => producoes.dasPendencias(new Date(relogio().getTime() - JANELA_EM_DIAS * DIA).toISOString(), daClaquete);
+  /** O que pode faltar numa Produção, cada campo com a falta, o tipo do passo e o gravar (#597; o redator entra no #599). */
+  const CAMPOS = {
+    atracao: {
+      falta: (p) => !p.atracao,
+      tipo: LIGAR_A_ATRACAO,
+      // a Produção que passou a achar pela claquete a atração que a pessoa acabou de cadastrar ainda se liga a ela
+      aceitaSemFalta: (p, valor, eu) => p.escolhida === null && nomeComparavel(p.atracao) === nomeComparavel(valor) && cadastrouAgora(valor, eu.email),
+      async gravar(id, valor, eu) {
+        const r = await ligarAtracao({ producao: id, atracao: valor }, eu);
+        const ligada = r.status === 200 ? producoes.uma(id)?.atracao : null;
+        return ligada ? { marca: ligada, contexto: { atracao: ligada, ...(r.corpo.feito?.noTeableJaEstava ? { noTeableJaEstava: true } : {}) } } : { recusa: r };
+      },
+    },
+  };
+  const semAtracao = () => daJanela().filter(CAMPOS.atracao.falta);
   const producaoDaLista = (p) => ({ id: p.id, claquete: p.claquete, praca: p.praca, codigo: p.cardId ? codigoDoCard(p.cardId) : '', url: p.cardId ? `https://trello.com/c/${encodeURIComponent(p.cardId)}` : null, entrega: p.entrega, faltas: ['atracao'] });
 
   async function ler(eu) {
+    await lerOVocabulario();
     const d = duplicadas();
-    const [casos, producoesSemAtracao, atracoes] = await Promise.all([d.casosPendentes(), semAtracao(), nomesDasAtracoes()]);
+    const [casos, atracoes] = await Promise.all([d.casosPendentes(), nomesDasAtracoes()]);
+    const producoesSemAtracao = semAtracao();
     const daProducao = producoes.dasVarias(casos.flatMap((k) => k.linhas.map((l) => l.producao).filter(Boolean)));
     return {
       itens: {
@@ -147,21 +173,36 @@ export function criarPendencias({ db, duplicadas, producoes, apagarDoCard, dasPr
     };
   }
 
-  /** Liga a atração da Produção sem atração pela rota do card aberto e guarda o passo. A atração sem key continua sem key. */
-  async function ligar({ producao, atracao }, eu) {
-    const id = typeof producao === 'string' ? producao.trim().slice(0, 100) : '';
-    const nome = typeof atracao === 'string' ? atracao.trim().slice(0, 200) : '';
-    if (!id || !nome) return { status: 400, corpo: { erro: id ? 'Falta a atração.' : 'Falta a Produção.' } };
-    const lista = await semAtracao();
-    const p = lista.find((x) => x.id === id);
-    if (!p) return { status: 409, corpo: { erro: 'Esta Produção não está mais sem atração.' } };
-    const r = await ligarAtracao({ producao: id, atracao: nome }, eu);
-    const ligada = r.status === 200 ? producoes.uma(id)?.atracao : null;
-    if (!ligada) return r;
-    const repetida = lista.some((x) => x.id !== id && x.claquete === p.claquete);
-    const contexto = { claquete: p.claquete, codigo: p.cardId ? codigoDoCard(p.cardId) : '', repetida, atracao: ligada };
-    const passo = passos.registrar({ quem: eu.email, lista: 'producoes', itens: [{ tipo: LIGAR_A_ATRACAO, alvo: id, marca: ligada, contexto }] });
-    return { status: 200, corpo: { feito: r.corpo.feito, passo } };
+  /**
+   * Preenche o `campo` que falta nas Produções com o `valor` (pela rota do card aberto, na atração) e guarda um passo, um
+   * item por Produção. A atração sem key continua sem key. Se uma recusa no meio, as de antes ficam no passo.
+   */
+  async function ligar({ producoes: pedidas, campo, valor }, eu) {
+    const c = Object.hasOwn(CAMPOS, campo) ? CAMPOS[campo] : null;
+    if (!c) return { status: 400, corpo: { erro: 'Diga o que falta: a atração.' } };
+    const ids = Array.isArray(pedidas) ? [...new Set(pedidas.filter((x) => typeof x === 'string').map((x) => x.trim().slice(0, 100)).filter(Boolean))].slice(0, 200) : [];
+    const nome = typeof valor === 'string' ? valor.trim().slice(0, 200) : '';
+    if (!ids.length || !nome) return { status: 400, corpo: { erro: ids.length ? 'Falta a atração.' : 'Falta a Produção.' } };
+    await lerOVocabulario();
+    const janela = daJanela();
+    const lista = janela.filter(c.falta);
+    const repetidas = claquetesRepetidas(lista);
+    const alvos = ids.map((id) => lista.find((x) => x.id === id) ?? janela.find((x) => x.id === id && c.aceitaSemFalta(x, nome, eu)));
+    if (alvos.some((p) => !p)) return { status: 409, corpo: { erro: ids.length > 1 ? 'Alguma destas Produções não está mais sem atração.' : 'Esta Produção não está mais sem atração.' } };
+    const itens = [];
+    let recusa = null;
+    for (const p of alvos) {
+      const g = await c.gravar(p.id, nome, eu);
+      if (g.recusa) {
+        recusa = g.recusa;
+        break;
+      }
+      const contexto = { claquete: p.claquete, codigo: p.cardId ? codigoDoCard(p.cardId) : '', repetida: repetidas.has(p.claquete), ...g.contexto };
+      itens.push({ tipo: c.tipo, alvo: p.id, marca: g.marca, contexto });
+    }
+    const passo = itens.length ? passos.registrar({ quem: eu.email, lista: 'producoes', itens }) : null;
+    if (recusa) return itens.length ? { status: recusa.status, corpo: { erro: `Liguei ${itens.length} de ${alvos.length} e parei: ${recusa.corpo?.erro ?? 'o servidor recusou.'}`, passo } } : recusa;
+    return { status: 200, corpo: { passo } };
   }
 
   /** A lixeira das Duplicadas (e o apagar da Produção fora do Trello, com `lista: 'manutencao'`): apaga a Produção (o card
@@ -183,8 +224,9 @@ export function criarPendencias({ db, duplicadas, producoes, apagarDoCard, dasPr
   }
 
   /** O desfazer dos Resolvidos: `item`, quando vem, é o id de um item do passo. */
-  function desfazer({ passo, item = null }, eu) {
+  async function desfazer({ passo, item = null }, eu) {
     if (item !== null && !(typeof item === 'string' && /^\d{1,12}$/.test(item))) return { status: 400, corpo: { erro: 'Diga qual registro do passo desfazer.' } };
+    await lerOVocabulario();
     return passos.desfazer(String(passo ?? ''), { item, quem: eu.email, por: porDe(eu) });
   }
 

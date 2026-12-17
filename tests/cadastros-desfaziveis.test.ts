@@ -26,6 +26,12 @@ describe('cadastrosDesfaziveis', () => {
     c.roteiroMudou('r3', '', 'Outra Atração');
     c.producaoMudou('p1', 'Domingo Show', 'Festa Junina');
     expect(c.desfazer('recA')).toEqual({ nome: 'Festa Junina', roteiros: [{ id: 'r1', antes: '' }, { id: 'r2', antes: 'Show da Noite' }], producoes: [{ id: 'p1', antes: 'Domingo Show' }] });
+    // a Produção sem escolha (null) volta sem escolha
+    c.cadastrou('recB', 'Show da Laje', 'ana@x');
+    c.producaoMudou('p2', null, 'Show da Laje');
+    expect(c.cadastrouAgora('show da laje', 'ana@x')).toBe(true);
+    expect(c.cadastrouAgora('Show da Laje', 'bia@x')).toBe(false);
+    expect(c.desfazer('recB')?.producoes).toEqual([{ id: 'p2', antes: null }]);
     // desfeito, não há mais o que desfazer
     expect(c.desfazer('recA')).toBeNull();
     expect(c.podeDesfazer('recA', 'ana@x')).toBe(false);

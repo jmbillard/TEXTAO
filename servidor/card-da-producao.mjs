@@ -176,28 +176,36 @@ export function criarCardDaProducao({ producoes }) {
    * primeiro, as outras que a linha já tinha depois, menos a que sai; desligar tira todas (a que sobrasse voltaria nas
    * leituras do link). O Teable primeiro: recusando, a Produção não muda. Sem card, sem a linha na produção da arte, ou
    * com a tabela fora da base do PROMeiro (ou o Teable sem configurar), a atração muda só no PROMeiro.
+   * A volta (`atracao: null`, o desfazer das Pendências e o do cadastro) deixa a Produção sem escolha, como antes de
+   * ligar: a atração volta a ser lida do Roteiro e da claquete. No Teable, sai só o link da atração de agora, e com
+   * `manterNoTeable` (o link já estava lá antes de ligar) nada muda lá. `feito.noTeableJaEstava`: a atração ligada já
+   * tinha o link na linha.
    * @param ctx.atracoes as atrações do cadastro: [{ nome, id }]
-   * @param ctx.atracaoNoTeable (cardId, { nova, tira }) => '' gravou, 'fora' ou o motivo; lança quando o Teable recusa
+   * @param ctx.atracaoNoTeable (cardId, { nova, tira, viu }) => '' gravou, 'fora' ou o motivo; lança quando o Teable recusa
    */
-  async function atracao({ producao, atracao: nome }, ctx) {
+  async function atracao({ producao, atracao: nome, manterNoTeable = false }, ctx) {
     const { p, recusa } = daTela(producao, ctx.designer);
     if (recusa) return recusa;
-    if (typeof nome !== 'string') return { status: 400, corpo: { erro: 'Falta a atração (ou "" para desligar).' } };
-    const pedida = nome.trim();
+    if (typeof nome !== 'string' && nome !== null) return { status: 400, corpo: { erro: 'Falta a atração (ou "" para desligar).' } };
+    const volta = nome === null;
+    const pedida = volta ? '' : nome.trim();
     const cadastro = ctx.atracoes ?? [];
     const doCadastro = pedida ? cadastro.find((a) => nomeComparavel(a.nome) === nomeComparavel(pedida)) : null;
     if (doCadastro === undefined) return { status: 404, corpo: { erro: `A atração ${pedida} não está no cadastro das atrações.` } };
     const antes = ctx.aTela(p.id)?.atracao || null;
     const depois = doCadastro?.nome ?? '';
-    const mudancas = p.atracao === depois ? [] : [{ tipo: 'campo', campo: 'atracao', antes, depois: depois || null }];
+    const igual = volta ? p.atracao === null : p.atracao === depois;
+    const mudancas = igual ? [] : [{ tipo: 'campo', campo: 'atracao', antes, depois: depois || null, ...(volta ? { volta } : {}) }];
     const teable = [];
     let aviso = '';
-    if (mudancas.length && p.cardId && ctx.atracaoNoTeable) {
+    let jaEstava = false;
+    if (mudancas.length && p.cardId && ctx.atracaoNoTeable && !(volta && manterNoTeable)) {
       const idDaAntiga = antes ? cadastro.find((a) => nomeComparavel(a.nome) === nomeComparavel(antes))?.id : '';
       const saiu = (x) => (!!idDaAntiga && x.id === idDaAntiga) || (!!antes && nomeComparavel(x.title ?? '') === nomeComparavel(antes));
+      const nova = doCadastro?.id ?? '';
       let r;
       try {
-        r = await ctx.atracaoNoTeable(p.cardId, { nova: doCadastro?.id ?? '', tira: doCadastro ? saiu : () => true });
+        r = await ctx.atracaoNoTeable(p.cardId, { nova, tira: doCadastro || volta ? saiu : () => true, viu: (links) => void (jaEstava = !!nova && links.some((x) => x?.id === nova)) });
       } catch (e) {
         return { status: 502, corpo: { erro: `O Teable recusou: ${e instanceof Error ? e.message : e}. Nada mudou no PROMeiro.` } };
       }
@@ -209,6 +217,7 @@ export function criarCardDaProducao({ producoes }) {
     }
     const g = await gravar(p, mudancas, [], ctx);
     if (g.status === 200) g.corpo.feito.teable = teable;
+    if (jaEstava && g.status === 200) g.corpo.feito.noTeableJaEstava = true;
     if (aviso && g.status === 200) g.corpo.aviso = aviso;
     return g;
   }

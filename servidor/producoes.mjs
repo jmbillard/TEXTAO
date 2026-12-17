@@ -468,6 +468,10 @@ export function andamentoDaProducao(l) {
   };
 }
 
+/** O que as Pendências (#597) leem da Produção, com a atração do Roteiro ligado. */
+const DAS_PENDENCIAS = `SELECT p.id, p.claquete, p.praca, p.etapa, p.card_id, p.prazo_em, p.entrega_em, p.atracao, p.filme_titulo, r.meta AS roteiro_meta
+  FROM producoes p LEFT JOIN roteiros r ON r.id = p.roteiro_id`;
+
 /** O que o card da tela de produções (#109) lê da Produção, com a atração do Roteiro ligado. */
 export const DA_TELA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.complexidade, p.marcador, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.artes_ordem, p.artes_quantidade, p.designers_das_artes, p.prioridade, p.prioridade_a_mao, p.entrada_em, p.criada_em, p.entrega_em, p.exibicao_em, p.prazo_em, p.atracao, p.card_id, p.fora_do_trello, p.filme_id, p.filme_titulo, p.card_de_filme, p.etiquetas_trello, r.meta AS roteiro_meta, p.roteiro_id,
   -- #571: o envio do Roteiro ligado: "herdado" é a revisão que ainda falta (o "falta revisar" do card)
@@ -650,9 +654,8 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     // a atração do Roteiro ligado
     naTela: db.prepare(`${DA_TELA} WHERE p.arquivada = 0 AND p.apagada IS NULL AND (p.etapa IN ('entrada', 'produzindo') OR (p.etapa = 'entregue' AND p.entrega_em >= ?))`),
     // as Pendências (#597): as não arquivadas nem apagadas que entraram desde a data, de qualquer etapa
-    dasPendencias: db.prepare(`SELECT p.id, p.claquete, p.praca, p.etapa, p.card_id, p.prazo_em, p.entrega_em, p.atracao, p.filme_titulo, r.meta AS roteiro_meta
-      FROM producoes p LEFT JOIN roteiros r ON r.id = p.roteiro_id
-      WHERE p.arquivada = 0 AND p.apagada IS NULL AND p.etapa != 'arquivada' AND COALESCE(p.entrada_em, p.criada_em) >= ?`),
+    dasPendencias: db.prepare(`${DAS_PENDENCIAS} WHERE p.arquivada = 0 AND p.apagada IS NULL AND p.etapa != 'arquivada' AND COALESCE(p.entrada_em, p.criada_em) >= ?`),
+    umaDasPendencias: db.prepare(`${DAS_PENDENCIAS} WHERE p.id = ?`),
     // a lista do Padeiro (#138): as abertas (Entrada e Produzindo), sem as arquivadas, as mais novas primeiro, com o
     // Roteiro ligado (a atração, o redator e o editor)
     doPadeiro: db.prepare(
@@ -1055,7 +1058,8 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
       const apagadas = comOuSem(a.artes_apagadas, item, apagar);
       q.mudarArtesDoCard.run(novas, apagadas, em, id);
     } else if (ev.tipo === 'arte-renomeada') renomearNaProducao(id, ev.antes, ev.depois, em);
-    else if (ev.tipo === 'campo' && ev.campo === 'atracao') q.mudarAtracao.run(ev.depois ?? '', em, id);
+    // a volta (o desfazer das Pendências, o do cadastro) deixa a Produção sem escolha: a atração volta a ser lida
+    else if (ev.tipo === 'campo' && ev.campo === 'atracao') q.mudarAtracao.run(ev.volta ? null : (ev.depois ?? ''), em, id);
     else if (ev.tipo === 'campo' && ev.campo === 'prazo') q.mudarPrazo.run(ev.depois || null, em, id);
     else if (ev.tipo === 'campo' && ev.campo === 'caminhos') q.mudarCaminhos.run(ev.depois || null, em, id);
     else if (ev.tipo === 'campo' && ev.campo === 'descricao') q.mudarDescricao.run(ev.depois ?? '', em, id);
@@ -2097,23 +2101,33 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     return q.naTela.all(desde).map(paraATela(atracaoDaClaquete));
   }
 
-  /** Uma Produção como o card da tela de produções mostra (a de `naTela`); null sem ela ou arquivada. */
+  /** Uma Produção das Pendências: a atração lida como na tela (`atracaoDaLinha`) e a escolhida no card (null: nenhuma) */
+  const daPendencia = (atracaoDaClaquete) => (l) => ({
+    id: l.id,
+    claquete: l.claquete ?? '',
+    praca: l.praca ?? '',
+    cardId: l.card_id ?? null,
+    entrega: (l.etapa === 'entregue' ? l.entrega_em : l.prazo_em) || null,
+    atracao: atracaoDaLinha(l, atracaoDaClaquete),
+    escolhida: l.atracao ?? null,
+  });
+
   /**
    * As Produções das Pendências (#597): as não arquivadas nem apagadas que entraram desde `desde` (ISO), de qualquer
    * etapa, com a atração lida como na tela (`atracaoDaLinha`) e a entrega (o dia em que saiu ou, antes disso, o prazo).
-   * @returns [{ id, claquete, praca, cardId, entrega, atracao }]
+   * @returns [{ id, claquete, praca, cardId, entrega, atracao, escolhida }]
    */
   function dasPendencias(desde, atracaoDaClaquete = () => '') {
-    return q.dasPendencias.all(desde).map((l) => ({
-      id: l.id,
-      claquete: l.claquete ?? '',
-      praca: l.praca ?? '',
-      cardId: l.card_id ?? null,
-      entrega: (l.etapa === 'entregue' ? l.entrega_em : l.prazo_em) || null,
-      atracao: atracaoDaLinha(l, atracaoDaClaquete),
-    }));
+    return q.dasPendencias.all(desde).map(daPendencia(atracaoDaClaquete));
   }
 
+  /** Uma Produção como `dasPendencias` a lê, de qualquer jeito (arquivada, apagada); null sem ela. */
+  function umaDasPendencias(id, atracaoDaClaquete = () => '') {
+    const l = q.umaDasPendencias.get(id);
+    return l ? daPendencia(atracaoDaClaquete)(l) : null;
+  }
+
+  /** Uma Produção como o card da tela de produções mostra (a de `naTela`); null sem ela ou arquivada. */
   function umaNaTela(id, atracaoDaClaquete = () => '') {
     const l = q.umaNaTela.get(id);
     return l ? paraATela(atracaoDaClaquete)(l) : null;
@@ -2392,6 +2406,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     andamentoDoCard,
     naTela,
     dasPendencias,
+    umaDasPendencias,
     umaNaTela,
     sugerirPrazo,
     daCampanha,

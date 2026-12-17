@@ -1913,17 +1913,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     producoes,
     apagarDoCard,
     // #597: as Produções sem atração, com a atração lida como na tela; ligar é a rota do card aberto
-    dasProducoes: async (desde) => {
-      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
-      return producoes.dasPendencias(desde, (claquete) => atracaoPelaClaquete(claquete, programas, pracas));
-    },
+    atracaoDaClaquete: atracaoDaClaqueteAgora,
     nomesDasAtracoes: async () => (await atracoesDoCadastro()).map((a) => a.nome),
-    // o Administrador sem a ligação de designer assina com o nome dele (como quem marca a arte, #339)
-    ligarAtracao: async (corpo, quem) => {
-      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
-      const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
-      return ligarAtracaoNaProducao(corpo, quem, { trello, pracas, email: quem.email, designer: pessoas.designerDoEmail(quem.email) ?? { nome: quem.nome || quem.email, membro: '' }, aTela });
-    },
+    ligarAtracao: (corpo, quem) => ligarAtracaoNaProducao(corpo, quem),
+    cadastrouAgora: (nome, email) => cadastrosDesfaziveis.cadastrouAgora(nome, email),
     veAsPendencias: veAsPendenciasDe,
     porDe,
     relogio,
@@ -2772,22 +2765,30 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * com o Teable e a linha do tempo) e os roteiros voltam ao programa de antes. Um roteiro que aponta para a atração e
    * não foi anotado (gravado por outro caminho) fica sem atração: ela não existia antes do cadastro.
    */
+  /** A leitura da atração pela claquete (`atracaoPelaClaquete`) com o vocabulário de agora. */
+  async function atracaoDaClaqueteAgora() {
+    const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
+    return (claquete) => atracaoPelaClaquete(claquete, programas, pracas);
+  }
   /**
-   * Liga (ou desliga, com '') a atração de uma Produção, como o card aberto (#160): o Teable, o evento na linha do tempo e
-   * o card. A Produção que ganha uma atração recém-cadastrada fica anotada para o desfazer do cadastro (#281). Sem `ctx`,
-   * o de quem pede (o designer ligado ao e-mail).
+   * Liga (ou desliga, com '', ou volta à de antes de escolher, com null) a atração de uma Produção, como o card aberto
+   * (#160): o Teable, o evento na linha do tempo e o card. A Produção que ganha uma atração recém-cadastrada fica anotada
+   * para o desfazer do cadastro (#281). Sem `ctx`, o de quem pede. Quem assina é o designer ligado ao e-mail; o
+   * Administrador sem a ligação assina com o nome dele (como quem marca a arte, #339), no card aberto e nas Pendências.
    */
   async function ligarAtracaoNaProducao(corpo, eu, ctx = null) {
-    const programas = ctx ? null : ((await vocabulario.ler().catch(() => null))?.programas ?? []);
-    const base = ctx ?? { trello, email: eu.email, designer: pessoas.designerDoEmail(eu.email), aTela: (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas))) };
-    const antes = typeof corpo?.producao === 'string' ? (producoes.uma(corpo.producao.trim())?.atracao ?? '') : '';
+    const daClaquete = ctx ? null : await atracaoDaClaqueteAgora();
+    const base = ctx ?? { trello, email: eu.email, designer: pessoas.designerDoEmail(eu.email), aTela: (id) => comAsVersoes(producoes.umaNaTela(id, daClaquete)) };
+    const designer = base.designer ?? (administraDeVerdade(eu) ? { nome: eu.nome || eu.email, membro: '' } : null);
+    const antes = typeof corpo?.producao === 'string' ? (producoes.uma(corpo.producao.trim())?.atracao ?? null) : null;
     const r = await cardDaProducao.atracao(corpo, {
       ...base,
+      designer,
       atracoes: (await atracoesDoCadastro()).map((a) => ({ nome: a.nome, id: a.id })),
       // o link `atracao` da linha do card no Teable (#173), pela escrita do projeto do Padeiro (#144)
       atracaoNoTeable: (cardId, mudanca) => projetoDoPadeiro.ligarAAtracao(env, trello, cardId, mudanca),
     });
-    if (r.status === 200) cadastrosDesfaziveis.producaoMudou(String(corpo.producao).trim(), antes, typeof corpo.atracao === 'string' ? corpo.atracao : '');
+    if (r.status === 200) cadastrosDesfaziveis.producaoMudou(String(corpo.producao).trim(), antes, typeof corpo.atracao === 'string' ? corpo.atracao : null);
     return r;
   }
   async function voltarDoCadastro(volta, eu) {

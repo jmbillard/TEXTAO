@@ -555,7 +555,7 @@ describe('as Produções sem atração (#597)', () => {
   it('ligar grava pela rota do card: a Produção sai, o passo vai para os Resolvidos, e o desfazer a devolve', async () => {
     const { ler, post } = await preparado();
     const praia = (await ler()).itens.producoes.find((p) => p.codigo === doCard(3))!;
-    const r = await post('/api/pendencias/ligar', { producao: praia.id, atracao: FESTIVAL });
+    const r = await post('/api/pendencias/ligar', { producoes: [praia.id], campo: 'atracao', valor: FESTIVAL });
     expect(r.status).toBe(200);
     const { passo } = (await r.json()) as { passo: string };
     let l = await ler();
@@ -574,7 +574,7 @@ describe('as Produções sem atração (#597)', () => {
   it('ligar a uma atração sem key liga só aquela Produção e não grava a key na atração', async () => {
     const { ler, post, chefe, keys, atracoes } = await preparado();
     const [praia, outra] = (await ler()).itens.producoes.filter((p) => p.claquete === PRAIA);
-    expect((await post('/api/pendencias/ligar', { producao: praia.id, atracao: FESTIVAL })).status).toBe(200);
+    expect((await post('/api/pendencias/ligar', { producoes: [praia.id], campo: 'atracao', valor: FESTIVAL })).status).toBe(200);
     expect(keys).toEqual([]);
     expect(atracoes.find((a) => a.id === 'recAtrFestival')?.fields.pattern).toEqual([]);
     const cadastro = (await (await chefe('/api/cadastros')).json()) as { atracoes: { nome: string; keys: unknown[] }[] };
@@ -586,14 +586,14 @@ describe('as Produções sem atração (#597)', () => {
   it('recusa o que não dá: a atração fora do cadastro, a Produção que já tem atração, quem não é Administrador', async () => {
     const { ler, post, db, como } = await preparado();
     const [praia] = (await ler()).itens.producoes;
-    expect((await post('/api/pendencias/ligar', { producao: praia.id, atracao: 'Atração Que Não Existe' })).status).toBe(404);
-    expect((await post('/api/pendencias/ligar', { producao: praia.id, atracao: '' })).status).toBe(400);
-    expect((await post('/api/pendencias/ligar', { producao: '', atracao: FESTIVAL })).status).toBe(400);
-    expect((await post('/api/pendencias/ligar', { producao: praia.id, atracao: FESTIVAL })).status).toBe(200);
-    expect((await post('/api/pendencias/ligar', { producao: praia.id, atracao: FESTIVAL })).status).toBe(409);
+    expect((await post('/api/pendencias/ligar', { producoes: [praia.id], campo: 'atracao', valor: 'Atração Que Não Existe' })).status).toBe(404);
+    expect((await post('/api/pendencias/ligar', { producoes: [praia.id], campo: 'atracao', valor: '' })).status).toBe(400);
+    expect((await post('/api/pendencias/ligar', { producoes: [''], campo: 'atracao', valor: FESTIVAL })).status).toBe(400);
+    expect((await post('/api/pendencias/ligar', { producoes: [praia.id], campo: 'atracao', valor: FESTIVAL })).status).toBe(200);
+    expect((await post('/api/pendencias/ligar', { producoes: [praia.id], campo: 'atracao', valor: FESTIVAL })).status).toBe(409);
     expect((await ler()).itens.resolvidos).toHaveLength(1);
     darPapel(db, 'ana@empresa.com', 'designer');
-    expect((await como('ana@empresa.com')('/api/pendencias/ligar', { method: 'POST', body: JSON.stringify({ producao: praia.id, atracao: FESTIVAL }) })).status).toBe(403);
+    expect((await como('ana@empresa.com')('/api/pendencias/ligar', { method: 'POST', body: JSON.stringify({ producoes: [praia.id], campo: 'atracao', valor: FESTIVAL }) })).status).toBe(403);
   });
 
   it('a atração trocada depois (no card) não se desfaz pelo passo; desligada depois, o passo sai dos Resolvidos', async () => {
@@ -601,15 +601,77 @@ describe('as Produções sem atração (#597)', () => {
     const [praia, outra] = (await ler()).itens.producoes.filter((p) => p.claquete === PRAIA);
     // o card aberto de outra pessoa grava a atração da Produção no PROMeiro
     const noCard = (id: string, atracao: string) => db.prepare('UPDATE producoes SET atracao = ? WHERE id = ?').run(atracao, id);
-    await post('/api/pendencias/ligar', { producao: praia.id, atracao: FESTIVAL });
+    await post('/api/pendencias/ligar', { producoes: [praia.id], campo: 'atracao', valor: FESTIVAL });
     noCard(praia.id, 'Virada na Avenida');
     const [passo] = (await ler()).itens.resolvidos;
     expect(passo.itens[0].naoDesfaz).toMatch(/Virada na Avenida/);
     expect((await post('/api/pendencias/desfazer', { passo: passo.id })).status).toBe(409);
 
-    await post('/api/pendencias/ligar', { producao: outra.id, atracao: FESTIVAL });
+    await post('/api/pendencias/ligar', { producoes: [outra.id], campo: 'atracao', valor: FESTIVAL });
     expect((await ler()).itens.resolvidos).toHaveLength(2);
     noCard(outra.id, '');
     expect((await ler()).itens.resolvidos.map((x) => x.id)).toEqual([passo.id]);
+  });
+
+  const atracaoGuardada = (db: { prepare: (sql: string) => { get: (id: string) => unknown } }, id: string) => (db.prepare('SELECT atracao FROM producoes WHERE id = ?').get(id) as { atracao: string | null }).atracao;
+  const linksDaLinha = (producao: ReturnType<typeof registro>[], id: string) => ((producao.find((l) => l.id === id)!.fields.atracao ?? []) as { id: string }[]).map((x) => x.id);
+
+  it('o Desfazer volta a Produção a sem escolha (null) e tira do Teable só o link que o ligar pôs', async () => {
+    const { ler, post, db, producao } = await preparado();
+    // a linha do card já tinha um link a outra atração no Teable
+    producao.find((l) => l.id === 'recTres')!.fields.atracao = [{ id: 'recAtrVirada', title: 'Virada na Avenida' }];
+    const praia = (await ler()).itens.producoes.find((p) => p.codigo === doCard(3))!;
+    const r = await post('/api/pendencias/ligar', { producoes: [praia.id], campo: 'atracao', valor: FESTIVAL });
+    const { passo } = (await r.json()) as { passo: string };
+    expect(linksDaLinha(producao, 'recTres')).toEqual(['recAtrFestival', 'recAtrVirada']);
+    expect((await post('/api/pendencias/desfazer', { passo })).status).toBe(200);
+    expect(atracaoGuardada(db, praia.id)).toBeNull();
+    expect(linksDaLinha(producao, 'recTres')).toEqual(['recAtrVirada']);
+  });
+
+  it('o link que já estava no Teable antes de ligar fica lá depois do Desfazer', async () => {
+    const { ler, post, producao } = await preparado();
+    producao.find((l) => l.id === 'recTres')!.fields.atracao = [{ id: 'recAtrFestival', title: FESTIVAL }];
+    const praia = (await ler()).itens.producoes.find((p) => p.codigo === doCard(3))!;
+    const { passo } = (await (await post('/api/pendencias/ligar', { producoes: [praia.id], campo: 'atracao', valor: FESTIVAL })).json()) as { passo: string };
+    expect((await post('/api/pendencias/desfazer', { passo })).status).toBe(200);
+    expect(linksDaLinha(producao, 'recTres')).toEqual(['recAtrFestival']);
+  });
+
+  it('logo depois de cadastrar a atração pelo seletor, o ligar aceita a Produção que passou a achá-la pela claquete', async () => {
+    const { ler, post, chefe, db } = await preparado();
+    const [praia, outra] = (await ler()).itens.producoes.filter((p) => p.claquete === PRAIA);
+    const cadastro = await chefe('/api/cadastros/atracoes', { method: 'POST', body: JSON.stringify({ nome: 'Praia Fictícia', keys: ['PRAIA FICTICIA'], categoria: 'SHOWS', acervo: 'proprio', campos: {} }) });
+    expect(cadastro.status).toBe(200);
+    // a claquete agora acha a atração: as duas saem da lista
+    expect((await ler()).itens.producoes.map((p) => p.id)).not.toContain(praia.id);
+    const r = await post('/api/pendencias/ligar', { producoes: [praia.id], campo: 'atracao', valor: 'Praia Fictícia' });
+    expect(r.status).toBe(200);
+    expect(atracaoGuardada(db, praia.id)).toBe('Praia Fictícia');
+    // outra atração, que ela não acha pela claquete, continua recusada
+    expect((await post('/api/pendencias/ligar', { producoes: [outra.id], campo: 'atracao', valor: FESTIVAL })).status).toBe(409);
+  });
+
+  it('liga várias Produções num passo só, um item por Produção; o campo que não existe é recusado', async () => {
+    const { ler, post } = await preparado();
+    const [praia, outra] = (await ler()).itens.producoes.filter((p) => p.claquete === PRAIA);
+    expect((await post('/api/pendencias/ligar', { producoes: [praia.id], campo: 'redator', valor: FESTIVAL })).status).toBe(400);
+    const r = await post('/api/pendencias/ligar', { producoes: [praia.id, outra.id], campo: 'atracao', valor: FESTIVAL });
+    expect(r.status).toBe(200);
+    const l = await ler();
+    expect(l.itens.producoes.map((p) => p.claquete)).toEqual([SEM_CARD]);
+    expect(l.itens.resolvidos).toHaveLength(1);
+    expect(l.itens.resolvidos[0].itens).toHaveLength(2);
+  });
+
+  it('o Administrador sem a ligação de designer liga a atração no card aberto e assina com o nome dele', async () => {
+    const { ler, chefe, db } = await preparado();
+    const praia = (await ler()).itens.producoes.find((p) => p.codigo === doCard(3))!;
+    const r = await chefe('/api/producoes/atracao', { method: 'POST', body: JSON.stringify({ producao: praia.id, atracao: FESTIVAL }) });
+    expect(r.status).toBe(200);
+    expect(atracaoGuardada(db, praia.id)).toBe(FESTIVAL);
+    const evento = db.prepare("SELECT quem_id, quem_nome FROM eventos WHERE producao_id = ? AND campo = 'atracao'").get(praia.id) as { quem_id: string; quem_nome: string };
+    expect(evento.quem_id).toBe(CHEFE);
+    expect(evento.quem_nome).toBeTruthy();
   });
 });

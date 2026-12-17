@@ -32,8 +32,8 @@ export function criarCadastrosDesfaziveis({ prazo = PRAZO_DO_DESFAZER_DO_CADASTR
   const anotar = (mapa, id, antes, depois) => {
     const c = peloNome(depois);
     if (!c || chave(antes) === chave(depois)) return;
-    // o primeiro "antes" é o que vale (de lá para cá, só mudou por causa do cadastro)
-    if (!c[mapa].has(id)) c[mapa].set(id, antes ?? '');
+    // o primeiro "antes" é o que vale (de lá para cá, só mudou por causa do cadastro); null: a Produção sem escolha
+    if (!c[mapa].has(id)) c[mapa].set(id, antes ?? null);
   };
   return {
     /** A atração acabou de ser cadastrada por `email`. */
@@ -48,6 +48,10 @@ export function criarCadastrosDesfaziveis({ prazo = PRAZO_DO_DESFAZER_DO_CADASTR
     /** A Produção `id` mudou de atração (o ligar do card): se ganhou uma recém-cadastrada, fica anotada. */
     producaoMudou(id, antes, depois) {
       anotar('producoes', id, antes, depois);
+    },
+    /** `email` acabou de cadastrar a atração `nome` (o desfazer do cadastro ainda vale)? */
+    cadastrouAgora(nome, email) {
+      return peloNome(nome)?.email === email;
     },
     /** Quem cadastrou desfaz agora (dentro do prazo)? */
     podeDesfazer(id, email) {

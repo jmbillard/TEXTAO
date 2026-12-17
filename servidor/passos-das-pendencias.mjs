@@ -12,7 +12,7 @@
  *   - voltou(alvo, marca): o registro voltou por fora (outro desfazer): o item conta como desfeito;
  *   - conferir(alvo, marca): por que não se desfaz mais (o registro mudou, o desfazer sempre falharia), ou null;
  *   - confirma(alvo)?: o que a tela mostra antes de desfazer, quando o desfazer pede confirmação, ou null;
- *   - desfazer(alvo, por): Promise<{ erro } | { producao?, recriado? }>.
+ *   - desfazer(alvo, por, item): Promise<{ erro } | { producao?, recriado? }> (o `item` traz a marca e o contexto).
  * O item cuja frase foi gravada pronta (a tabela de antes, com o `contexto.rotulo`) mostra a frase como veio.
  */
 import { hojeEmBrasilia } from '../src/modelo/vocabularios.ts';
@@ -160,7 +160,7 @@ export function criarPassosDasPendencias({ db, tipos, relogio = () => new Date()
     const recriados = [];
     try {
       for (const [n, x] of alvos.entries()) {
-        const r = await tipoDe(x).desfazer(x.alvo, por);
+        const r = await tipoDe(x).desfazer(x.alvo, por, x);
         if (r.erro) return { status: 409, corpo: { erro: n ? `Desfiz ${n} de ${alvos.length} e parei: ${r.erro}` : r.erro, producoes, recriados } };
         q.desfeito.run(relogio().toISOString(), Number(x.id));
         if (r.producao) producoes.push(r.producao);

@@ -152,10 +152,11 @@ export function criarProjetoDoPadeiro({ buscar = fetch, reativar = null } = {}) 
    * do card aberto da tela de produções (#173: trocar, ligar e desligar a atração).
    * @param nova o id da atração no cadastro, ou '' (nenhuma: desligar)
    * @param tira ({ id, title }) => true para o link antigo que sai
+   * @param viu (links) => o que fazer com os links que a linha tinha antes (quem liga quer saber se a nova já estava)
    * @returns '' gravou; 'fora' o card não tem linha na produção da arte; ou o motivo de não poder gravar. Lança quando
    *   o Teable recusa
    */
-  async function ligarAAtracao(env, trello, cardId, { nova = '', tira = () => false } = {}) {
+  async function ligarAAtracao(env, trello, cardId, { nova = '', tira = () => false, viu = () => {} } = {}) {
     const tabela = idDaTabela(env, 'ARTE_producao');
     if (!tabela || !trello?.producaoDosCards) return 'a produção da arte não está configurada';
     const base = String(env.TEABLE_PG_ESQUEMA ?? '').trim();
@@ -164,6 +165,7 @@ export function criarProjetoDoPadeiro({ buscar = fetch, reativar = null } = {}) 
     const linha = ((await trello.producaoDosCards([cardId])) ?? []).find((l) => l.card === cardId);
     if (!linha) return 'fora';
     const antes = Array.isArray(linha.inteira?.atracao) ? linha.inteira.atracao : typeof linha.inteira?.atracao === 'string' ? JSON.parse(linha.inteira.atracao || '[]') : [];
+    viu(antes);
     const links = [...(nova ? [{ id: nova }] : []), ...antes.filter((x) => x?.id && x.id !== nova && !tira(x)).map((x) => ({ id: x.id }))];
     await teable(env, 'PATCH', `/table/${encodeURIComponent(tabela)}/record/${encodeURIComponent(linha.registro)}`, { fieldKeyType: 'name', typecast: true, record: { fields: { atracao: links } } });
     return '';
