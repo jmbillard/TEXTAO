@@ -636,6 +636,32 @@ const subgrupoDoMenu = (p) => menuAberto(p).locator('.quadro-menu-subgrupo');
 const opcoesDoSubgrupo = (p) =>
   subgrupoDoMenu(p).locator('[role="radio"]').evaluateAll((bs) => bs.map((b) => ({ id: b.dataset.subgrupo, escolhida: b.getAttribute('aria-checked') === 'true', nomeAVista: (b.querySelector('.seletor-com-icones-nome')?.getBoundingClientRect().width ?? 0) > 0, nome: b.getAttribute('aria-label'), icone: !!b.querySelector('.icone-do-seletor svg') })));
 const subgrupoDe = (l) => l.getAttribute('data-subgrupo');
+/** #607: o filtro de praças da Dock fica guardado por pessoa: a praça desligada continua desligada depois de recarregar. */
+async function oFiltroDasPracasFicaGuardado(m) {
+  const { ctx, p, erros } = await abrir(m.navegador, m.url, COMPUTADOR);
+  await pronto(p);
+  const pilulas = () => dock(p).locator('.dock-pracas .cfg-filtro');
+  const ligadas = () => dock(p).locator('.dock-pracas .cfg-filtro[aria-pressed="true"]');
+  const n = await pilulas().count();
+  assert.ok(n > 2, 'com todas as praças no layout');
+  assert.equal(await ligadas().count(), n, 'de início, todas ligadas');
+  const letras = await letrasDasPracas(p);
+  await pilulas().nth(1).click();
+  assert.equal(await pilulas().nth(1).getAttribute('aria-pressed'), 'false', 'a praça desligada');
+  await p.reload();
+  await pronto(p);
+  assert.equal(await pilulas().nth(1).getAttribute('aria-pressed'), 'false', 'a praça continua desligada depois de recarregar');
+  assert.equal(await ligadas().count(), n - 1, 'só ela desligada');
+  assert.deepEqual(await letrasDasPracas(p), letras, 'as outras praças como estavam');
+  await pilulas().nth(1).click();
+  await p.reload();
+  await pronto(p);
+  assert.equal(await ligadas().count(), n, 'ligada de novo, fica ligada depois de recarregar');
+  assert.deepEqual(erros, []);
+  await ctx.close();
+  ok('a praça desligada no filtro da Dock fica guardada por pessoa e volta ao recarregar');
+}
+
 const abrirOMenu = async (p, l, nome) => {
   await l.getByRole('button', { name: `Opções de ${nome}` }).click();
   await subgrupoDoMenu(p).waitFor();
@@ -1501,7 +1527,7 @@ async function oArrastoDaAuditoria(m) {
   const m = await montar();
   try {
     const so = process.env.SO ? process.env.SO.split(',') : null;
-    for (const f of [aAuditoria, oArrastoDaAuditoria, aAuditoriaDoCard, oCardDoFilme, oCardLeveDePerto, noComputador, aDock, oIconeNoFiltro, oSubgrupoNoMenu, noCelular, noDedo, naListaEntreGrupos, asSetasEOSubgrupo]) if (!so || so.includes(f.name)) await f(m);
+    for (const f of [oFiltroDasPracasFicaGuardado, aAuditoria, oArrastoDaAuditoria, aAuditoriaDoCard, oCardDoFilme, oCardLeveDePerto, noComputador, aDock, oIconeNoFiltro, oSubgrupoNoMenu, noCelular, noDedo, naListaEntreGrupos, asSetasEOSubgrupo]) if (!so || so.includes(f.name)) await f(m);
   } finally {
     await m.descer();
   }

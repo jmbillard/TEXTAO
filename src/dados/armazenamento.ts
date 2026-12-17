@@ -1245,6 +1245,12 @@ export const filtrosDasProducoes = (): FiltrosDasProducoes => filtrosDe(preferen
 /** A pessoa ligou ou desligou um dos filtros: como a campanha, vale na hora e o servidor guarda, por pessoa. */
 export const lembrarFiltrosDasProducoes = (f: FiltrosDasProducoes): Promise<boolean> => guardarPreferencia(CHAVE_DOS_FILTROS, { semDesigner: f.semDesigner, meus: f.meus });
 
+/** As praças que a pessoa desligou no filtro de praças da Dock das Produções (#607); sem escolha, todas ligadas. */
+export const pracasDesligadasLembradas = (): string[] => pracasDesligadasDe(preferencias());
+
+/** A pessoa ligou ou desligou uma praça no filtro: como os outros filtros, vale na hora e o servidor guarda, por pessoa. */
+export const lembrarPracasDesligadas = (pracas: readonly string[]): Promise<boolean> => guardarPreferencia(CHAVE_DAS_PRACAS_DESLIGADAS, [...pracas]);
+
 /** A visão da tela de produções (#223, #239): a visualização (Lista ou Kanban) e o agrupamento; sem escolha, o Kanban por praça. */
 export const visaoDasProducoes = (): EscolhaDaVisao => visaoDe(preferencias());
 
@@ -1645,7 +1651,7 @@ import type { HorarioDoCartao } from '../modelo/horariosDoCartao';
 import type { Ilha } from '../modelo/ilhas';
 import type { AplicacaoDaCorrecao, Desfeitas, GrupoDaPauta, JuncaoDeAtracoes, PaginaDaCorrecao, PaginaDasAtracoes, PaginaDoRegistro } from '../modelo/correcaoDeGrafia';
 import { CHAVE_DA_ORDEM_DOS_CARDS, CHAVE_DO_QUADRO, ordemDosCardsDe, quadroDe, type EscolhaDoQuadro, type OrdemDosCards } from '../modelo/quadroDasProducoes';
-import { CHAVE_DA_ORDEM, CHAVE_DOS_TAMANHOS_POR_PRACA, CHAVE_DOS_DIAS, CHAVE_DOS_RECOLHIDOS, tamanhosDasPracasDe, diasDe, ordemDe, recolhidosDe, type TamanhosDasPracas, type CardDaProducao, type TelaDeProducoes } from '../modelo/producoesPorPraca';
+import { CHAVE_DA_ORDEM, CHAVE_DOS_TAMANHOS_POR_PRACA, CHAVE_DOS_DIAS, CHAVE_DOS_RECOLHIDOS, CHAVE_DAS_PRACAS_DESLIGADAS, pracasDesligadasDe, tamanhosDasPracasDe, diasDe, ordemDe, recolhidosDe, type TamanhosDasPracas, type CardDaProducao, type TelaDeProducoes } from '../modelo/producoesPorPraca';
 import type { CampanhaDoCard, CampanhaNaLista, ContagensDaCampanha } from '../modelo/campanhas';
 import { CHAVE_DOS_FILTROS, filtrosDe, type FiltrosDasProducoes } from '../modelo/filmesEVts';
 import { CHAVE_DA_VISAO, visaoDe, type EscolhaDaVisao } from '../modelo/visoesDasProducoes';
