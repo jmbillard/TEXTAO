@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { ehCelular, TELA_DA_CLAQUETE_NO_TOPO, TELA_DA_DECUPAGEM_AO_LADO, TELA_DE_CELULAR, TELA_DE_TABLET, TELA_DEITADA } from './util';
+import { ehCelular, TELA_DA_DECUPAGEM_AO_LADO, TELA_DE_CELULAR, TELA_DE_TABLET, TELA_DEITADA } from './util';
 
 /* A tela de celular (até 600px), acompanhando a largura. A faixa de dois dias da Agenda, que morava aqui, saiu com a
    sanfona da semana (#379). */
@@ -41,7 +41,5 @@ function faixa(consulta: string) {
   const agora = () => typeof window !== 'undefined' && !!window.matchMedia?.(consulta).matches;
   return () => useSyncExternalStore(assinar, agora, () => false);
 }
-/** #460: a Decupagem cabe ao lado da folha (de 1000px para cima). */
+/** #460: a Decupagem vai num cartão da lateral (de 1000px para cima); abaixo, na folha que sobe. */
 export const useDecupagemAoLado = faixa(TELA_DA_DECUPAGEM_AO_LADO);
-/** #460: com a Decupagem ao lado, a claquete fica em cima da folha e da lista (de 1000 a 1180px). */
-export const useClaqueteNoTopo = faixa(TELA_DA_CLAQUETE_NO_TOPO);

@@ -33,35 +33,20 @@ async function subirEscrita(tabelas, { semAdministrador = false } = {}) {
   return subir(semAdministrador ? { cadastros } : { cadastros, env: { CADASTRO_ADMINS: LIA } });
 }
 
-/**
- * No computador (de 1000 px para cima), na escrita e na tela do roteiro, a Decupagem fica ao lado da folha e a claquete e os outros cartões da lateral
- * (as artes, os envios, o andamento), atrás do botão "Claquete e cartões": espera a coluna da Decupagem e mostra os
- * cartões (se já estão à vista, nada muda). Na tela do roteiro sem TC no texto, não há coluna: os cartões já estão à vista.
- */
-async function mostrarOsCartoes(p) {
-  await p.waitForSelector('.coluna-da-decupagem .decupagem-cartoes, .area:not(.com-decupagem) > aside.lado');
-  if (!(await p.locator('.coluna-da-decupagem').count())) return;
-  if (await p.locator('.coluna-da-decupagem.com-cartoes').count()) return;
-  await p.click('.coluna-da-decupagem .decupagem-cartoes');
-  await p.waitForSelector('.coluna-da-decupagem.com-cartoes');
-}
-
 /** As Artes abertas de começo para `emails` (a escolha guardada no servidor): para o teste que lê a lista das artes. */
 async function artesAbertas(api, emails) {
   for (const email of emails) await fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': email }, body: JSON.stringify({ 'artes.recolhida': false }) });
 }
 
 /**
- * A praça mora na claquete (#460, como no protótipo): mostra os cartões ao lado da Decupagem, abre a claquete recolhida
- * e devolve o seletor da praça.
+ * A praça mora na claquete (#460, como no protótipo): abre a claquete recolhida e devolve o seletor da praça.
  */
 async function pracaDaClaquete(p) {
-  if (await p.locator('.coluna-da-decupagem:not(.com-cartoes) .claquete-da-escrita').count()) await mostrarOsCartoes(p);
   const recolhida = p.locator('.claquete-da-escrita .claquete-cabeca[aria-expanded="false"]');
   if (await recolhida.count()) await recolhida.click();
   const praca = p.locator('.claquete-da-escrita .claquete-praca');
   await praca.waitFor({ state: 'visible' });
-  // a claquete e os cartões abrem animados: o balão da praça só abre com ela parada
+  // a claquete abre animada: o balão da praça só abre com ela parada
   await praca.scrollIntoViewIfNeeded();
   await p.waitForFunction(
     () =>
@@ -74,4 +59,4 @@ async function pracaDaClaquete(p) {
   return praca;
 }
 
-module.exports = { LIA, MARINA, ENV_CADASTROS, artesAbertas, buscarEm, mostrarOsCartoes, pracaDaClaquete, subirEscrita, RAIZ };
+module.exports = { LIA, MARINA, ENV_CADASTROS, artesAbertas, buscarEm, pracaDaClaquete, subirEscrita, RAIZ };

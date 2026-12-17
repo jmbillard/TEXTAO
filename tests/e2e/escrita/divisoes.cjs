@@ -135,12 +135,10 @@ async function rodada(navegador, url, id, tema) {
   const margem = await pg.evaluate(() => ({
     corpo: parseFloat(getComputedStyle(document.querySelector('.folha-escrita-corpo')).paddingRight),
     audio: getComputedStyle(document.querySelector('.texto-escrita')).gridTemplateColumns.split(' ').map(parseFloat)[1],
-    texto: document.querySelector('.texto-escrita').getBoundingClientRect().width,
     comentarios: document.querySelector('.comentarios-da-folha')?.className ?? '',
   }));
   assert.equal(margem.corpo, 0, `sem a margem dos comentários nas colunas: ${JSON.stringify(margem)}`);
-  // a 1440 px, a Decupagem fica ao lado (#460, F8) e a folha divide a largura com ela: o áudio fica com o resto do texto
-  assert.ok(margem.audio >= margem.texto * 0.4, `o áudio com a largura do texto, sem a margem: ${JSON.stringify(margem)}`);
+  assert.ok(margem.audio > 300, `o áudio com a largura (eram 210 px com a margem): ${margem.audio}`);
   assert.ok(!margem.comentarios.includes(' larga'), `os balões abrem por cima: ${margem.comentarios}`);
   // cada TC na altura da linha da sonora dele (o meio do TC no meio do relógio da fala)
   const tcs = await tcsEPares(pg);
@@ -224,8 +222,6 @@ async function rodada(navegador, url, id, tema) {
     });
     ed.chain().focus().setTextSelection({ from: de, to: de + 'NESTE SÁBADO'.length }).run();
   });
-  // na folha mais estreita (a Decupagem ao lado), o texto é mais alto: o trecho pode ter saído da tela
-  await pg.locator('.texto-escrita > p', { hasText: 'NESTE SÁBADO' }).first().scrollIntoViewIfNeeded();
   const neste = await caixaDe(pg, 'NESTE SÁBADO');
   await pg.mouse.click(neste.x + 60, neste.y + 14, { button: 'right' });
   await pg.waitForSelector('.menu-da-folha');
@@ -237,7 +233,8 @@ async function rodada(navegador, url, id, tema) {
   // a altura do áudio já tem o vídeo do começo: a arte entra logo embaixo dele, sem partir a divisão
   assert.equal(arte.linhaDaGrade, (await achar(pg, 'NESTE SÁBADO,')).linhaDaGrade + 1, 'a arte logo embaixo do vídeo daquela altura');
   assert.equal((await achar(pg, 'Abre no fogo')).linhaDaGrade, (await achar(pg, 'NESTE SÁBADO,')).linhaDaGrade, 'o vídeo do começo fica no lugar');
-  assert.equal(await pg.locator('.artes-da-escrita').first().innerText().then((t) => t.includes('NESTE SÁBADO')), true, 'a arte entra na lista das artes');
+  // a lista das artes nasce recolhida (#460): o texto da arte está nela, mesmo fora de vista
+  assert.equal(await pg.locator('.artes-da-escrita').first().textContent().then((t) => t.includes('NESTE SÁBADO')), true, 'a arte entra na lista das artes');
   console.log(`  ✔ ${tema}: "Criar arte com este texto" leva o texto do áudio para uma arte no vídeo`);
 
   // "Mover para o vídeo": o trecho vai para a outra coluna com o "?", e o "?" fica quando o cursor sai
