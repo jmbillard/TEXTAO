@@ -233,27 +233,28 @@ async function noCelular(navegador, url, nome, { id, enviar, pedidos }) {
   assert.ok(await barra.isVisible(), `${nome}: a barra de baixo aparece`);
   assert.equal(await p.locator('.topo .acao-principal').count(), 0, `${nome}: o Enviar sai do topo`);
 
-  // a ficha: recolhida mostra a exibição e o tempo; um toque abre inteira, editável, com as pessoas (#343: o redator, o
-  // editor e os designers voltaram para a claquete, com as bolinhas); a seta recolhe
+  // a claquete (#460, a cara da escrita): recolhida, só a cabeça com "praça · atração · exibição"; um toque abre, cada
+  // campo uma linha de toque, na ordem do computador (claquete, exibição, atração, praça e redator); a cabeça recolhe
   const claquete = p.locator('.claquete');
-  // a ficha inteira está à vista quando a dobra dela tem altura (recolhida, ela fica no DOM com altura zero)
-  const fichaInteira = () => p.locator('.claquete .dobra.inteira').evaluate((el) => el.getBoundingClientRect().height > 100);
-  assert.match(await p.locator('.ficha-resumo').innerText(), /EXIBIÇÃO[\s\S]*TEMPO/i);
-  assert.doesNotMatch(await p.locator('.ficha-resumo').innerText(), /REDATOR|EDITOR/i, `${nome}: o resumo sem as pessoas`);
-  assert.equal(await p.locator('.info-da-revisao .ir-pessoas').count(), 0, `${nome}: as pessoas saem das informações`);
-  // as pessoas na claquete: o redator do roteiro e o editor, que vem da Pauta (sem escolher)
-  // a bolinha com o primeiro nome; o nome inteiro na dica e no balão
+  const cabeca = claquete.locator('.claquete-cabeca');
+  // os campos estão à vista quando a dobra deles tem altura (recolhida, ela fica no DOM com altura zero)
+  const camposAVista = () => claquete.locator('.claquete-campos').evaluate((el) => el.closest('.artes-dobra').getBoundingClientRect().height > 100);
+  assert.equal(await cabeca.getAttribute('aria-expanded'), 'false', `${nome}: a claquete começa recolhida`);
+  assert.equal(await camposAVista(), false, `${nome}: recolhida, só a cabeça`);
+  assert.match(await claquete.locator('.claquete-resumo-na-cabeca').innerText(), /^RJ · Programa Fictício · \S+, \d+\/\d+$/, `${nome}: o resumo praça · atração · exibição`);
+  assert.equal(await p.locator('.info-da-revisao .ir-redator').count(), 0, `${nome}: o redator não fica nas informações`);
+  // o redator do roteiro, a bolinha com o primeiro nome; o nome inteiro na dica e no balão
   assert.equal(await p.locator('.claquete .ir-redator .cu-pessoa[data-dica="Redator Fictício"]').count(), 1, `${nome}: o redator do roteiro`);
-  assert.match(await p.locator('.claquete .ir-pessoas').textContent(), /fora da Pauta/);
-  assert.equal(await fichaInteira(), false, `${nome}: a ficha começa recolhida`);
-  await p.locator('.ficha-resumo').tap();
-  await p.waitForTimeout(400);
-  assert.ok(await fichaInteira(), `${nome}: a ficha abre inteira`);
-  await p.locator('.claquete .campo-c.nome input').fill(await p.locator('.claquete .campo-c.nome input').inputValue());
-  assert.equal(await claquete.evaluate((el) => el.classList.contains('aberta')), true);
-  await p.locator('.claquete .ripa-botao').tap();
-  await p.waitForTimeout(400);
-  assert.equal(await fichaInteira(), false, `${nome}: a seta recolhe a ficha`);
+  await cabeca.tap();
+  await p.waitForTimeout(500);
+  assert.ok(await camposAVista(), `${nome}: a claquete abre`);
+  const rotulos = await claquete.locator('.claquete-campos > .campo-c').evaluateAll((l) => l.map((c) => ({ rotulo: c.querySelector('small').textContent.trim(), topo: c.getBoundingClientRect().top })).sort((a, b) => a.topo - b.topo).map((c) => c.rotulo));
+  assert.deepEqual(rotulos, ['Claquete', 'Exibição', 'Atração', 'Praça', 'Redator'], `${nome}: os campos na ordem do computador`);
+  for (const alt of await claquete.locator('.claquete-campos > .campo-c').evaluateAll((l) => l.map((c) => c.getBoundingClientRect().height))) assert.ok(alt >= 44, `${nome}: cada campo uma linha de toque (${alt}px)`);
+  await claquete.locator('input[aria-label="Claquete"]').fill(await claquete.locator('input[aria-label="Claquete"]').inputValue());
+  await cabeca.tap();
+  await p.waitForTimeout(500);
+  assert.equal(await camposAVista(), false, `${nome}: a cabeça recolhe a claquete`);
 
   // "Para revisar": recolhido com as pendências numa linha; aberto, o "Sem editor" sem o "Escolher" (o editor vem da
   // Pauta, sozinho, #240)
@@ -494,7 +495,7 @@ async function versoesEApelido(navegador, url, api) {
   // a planilha da edição escreve a claquete com "(A)": é ela que vale
   VOCAB.pauta = [{ chave: `CHAMADA CANTA BRASIL ${dataDaClaquete.replace('/', ' ')}`, editor: 'Bruno Teixeira', claquete: `CHAMADA CANTA BRASIL ${dataDaClaquete} (A)` }];
   const { ctx, p, erros } = await abrirEditor(navegador, url, id, aparelho('Galaxy S24'));
-  await p.locator('.ficha-resumo').tap();
+  if ((await p.locator('.claquete-cabeca').getAttribute('aria-expanded')) === 'false') await p.locator('.claquete-cabeca').tap();
   await p.waitForTimeout(400);
   // a linha do apelido saiu da claquete (#240): o apelido fica no título
   assert.equal(await p.locator('.claquete .apelido-claquete').count(), 0, 'sem a linha do apelido na claquete');
@@ -519,7 +520,7 @@ async function versoesEApelido(navegador, url, api) {
   VOCAB.pauta = [];
   await p.reload();
   await p.waitForFunction((c) => document.querySelector('.topo .trilha')?.textContent?.includes(c), `(${letra}AH)`, { timeout: 5000 });
-  assert.equal(await p.locator('.claquete .campo-c.nome input').inputValue(), claquete, 'a claquete da ficha continua a original');
+  assert.equal(await p.locator('.claquete input[aria-label="Claquete"]').inputValue(), claquete, 'a claquete da ficha continua a original');
   assert.equal(((await topo()).match(/\(/g) ?? []).length, 1, 'o código não aparece duas vezes');
 
   // dar um apelido clicando no título, como no card aberto (#240): o código continua no fim, uma vez só

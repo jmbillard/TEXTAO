@@ -191,7 +191,7 @@ export const TELA_DEITADA = '(min-width: 601px) and (max-height: 500px)';
 export const TELA_DE_TABLET = '(min-width: 601px) and (max-width: 1100px)';
 /** A Decupagem na página (#460): de 1000px para cima, no cartão da lateral da escrita e embaixo do texto da revisão;
     abaixo, na folha que sobe pelo "···". */
-export const TELA_DA_DECUPAGEM_AO_LADO = '(min-width: 1000px)';
+export const TELA_DA_DECUPAGEM_NA_PAGINA = '(min-width: 1000px)';
 /** A tela é de celular agora? O tour e o "Tour desta tela" leem uma vez, na entrada: girar o aparelho ou estreitar a
     janela depois não muda o que já foi decidido. A agenda acompanha a largura (useTelaDeCelular, em faixa.ts). */
 export const ehCelular = () => typeof window !== 'undefined' && !!window.matchMedia?.(TELA_DE_CELULAR).matches;

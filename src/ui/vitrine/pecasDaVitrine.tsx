@@ -91,6 +91,7 @@ import {
   BotaoDoTrello,
   BotaoQueSeExpande,
   CartaoDeAviso,
+  Claquete,
   Conta,
   ConviteCompacto,
   BotaoColarDoWord,
@@ -158,6 +159,18 @@ import type { DiaNaEscala } from '../../modelo/minhaEscala';
 import { nada, HOJE, ANA, BETO, CLARA, POSTER, card } from './dadosFicticios';
 import { ConviteDaFolha } from '../ConviteDaFolha';
 import { ListaDaClaquete } from '../ClaqueteNoTitulo';
+import { RedatorDaRevisao } from '../InformacoesDaRevisao';
+
+/** A claquete de exemplo (o roteiro fictício da Novela do Vento). */
+const CLAQUETE_DE_EXEMPLO: Parameters<typeof Claquete>[0]['dados'] = { claquete: 'VENTO(CENAS)17/12', redator: 'Marina Teles', editor: 'Caio Prado', dataExibicao: '2026-12-17', programa: 'Novela do Vento', praca: 'SP', duracaoAlvoSeg: 30, selo: 'A12' };
+/** A claquete da revisão (#460) com o redator, recolhendo e abrindo na vitrine. */
+function ClaqueteDaRevisaoNaVitrine({ recolhidaDeComeco = false }: { recolhidaDeComeco?: boolean }) {
+  const [dados, setDados] = useState(CLAQUETE_DE_EXEMPLO);
+  const [recolhida, setRecolhida] = useState(recolhidaDeComeco);
+  const campo = <EscolhaDeNome rotulo="Redator" valor={dados.redator} opcoes={() => ['Marina Teles', 'Pedro Lins']} mudar={(redator) => setDados((d) => ({ ...d, redator }))} semente="vitrine-redator" />;
+  const redator = <RedatorDaRevisao producao={{ lida: null, setLida: nada, semProducao: null, registrados: [], comServidor: false }} redator={{ nome: dados.redator, podeTrocar: true, campo }} />;
+  return <Claquete dados={dados} revisao={{ recolhida, alternar: () => setRecolhida((r) => !r), mudar: (m) => setDados((d) => ({ ...d, ...m })), redator }} />;
+}
 
 /** O quadro das Produções (#520) com dados fictícios: a escolha, a ordem e as etapas mudam só na vitrine. */
 const CARDS_DO_QUADRO: CardDaProducao[] = [
@@ -1218,6 +1231,15 @@ export const VITRINE: Record<string, NaVitrine> = {
   MenuLigar: { grupo: 'baloes', dentro: 'SeletorDeAtracao' },
 
   // ---------------------------------------------------------------- campos
+  Claquete: {
+    grupo: 'campos',
+    nota: 'Na lateral do roteiro, na largura da coluna. A da escrita só se lê (o nome se escreve no título); a da revisão corrige o nome, a exibição, a atração, a praça e o redator.',
+    variacoes: [
+      v('a da revisão, aberta', () => <ClaqueteDaRevisaoNaVitrine />),
+      v('a da revisão, recolhida', () => <ClaqueteDaRevisaoNaVitrine recolhidaDeComeco />),
+      v('a da escrita', () => <ComValor inicial={false}>{(r, m) => <Claquete dados={CLAQUETE_DE_EXEMPLO} escrita={{ recolhida: r, alternar: () => m(!r), trocar: nada, duracaoPalpite: false }} />}</ComValor>),
+    ],
+  },
   ListaDaClaquete: {
     grupo: 'campos',
     nota: 'Embaixo do título da folha de escrita ela flutua por cima da página; aqui fica no lugar dela (emLinha).',

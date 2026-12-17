@@ -1,5 +1,6 @@
-/* A Decupagem da escrita (#460): a lista dos TCs (`ListaDosTcs`), o cartão da lateral (`CartaoDaDecupagem`) e a folha
-   que sobe abaixo de 1000 px (`FolhaDaDecupagem`). A lista rola por dentro, dentro do raio do cartão. */
+/* A Decupagem da escrita (#460): a lista dos TCs (`ListaDosTcs`), o cartão da lateral (`CartaoDaDecupagem`, sem
+   altura própria: quem rola é a lateral) e a folha que sobe abaixo de 1000 px (`FolhaDaDecupagem`, onde a lista rola por
+   dentro, dentro do raio do cartão). */
 
 /* ---------- a lista ---------- */
 .decupagem-tcs { list-style: none; margin: 0; padding: 8px 4px 4px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scroll-padding-top: 8px; }
@@ -19,17 +20,6 @@
 .decupagem-tc-oque small.decupagem-tc-origem { font: 11px/1.5 var(--mono); letter-spacing: 0.02em; color: var(--tinta2); }
 .decupagem-tc-origem .decupagem-incerta { font: 700 12px/1 var(--mono); font-style: normal; color: var(--ultra); }
 .decupagem-vazia { margin: 4px 8px 8px; }
-
-/* ---------- o cartão da lateral: ocupa a altura que sobra e a lista rola por dentro ---------- */
-.decupagem-ao-lado { order: 1; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-.decupagem-ao-lado[data-recolhida] { flex: none; }
-.decupagem-ao-lado > .artes-dobra { flex: 1 1 auto; min-height: 0; }
-.decupagem-ao-lado > .artes-dobra > div { min-height: 0; display: flex; flex-direction: column; }
-.decupagem-tcs-moldura { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-.decupagem-tcs-moldura > .decupagem-tcs { flex: 1 1 auto; }
-
-/* ---------- o cartão na lateral da escrita, de 1000 px para cima: a lista rola por dentro, numa altura de ler ---------- */
-.escrita-lado > .decupagem-ao-lado .decupagem-tcs { max-height: 360px; }
 
 /* ---------- a folha que sobe (abaixo de 1000 px e no celular) ----------
    a moldura tem o tamanho da tela e não pega o toque; a CaixaQueSobe mora nela, presa embaixo (acima da área segura),
