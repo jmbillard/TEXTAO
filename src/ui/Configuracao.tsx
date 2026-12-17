@@ -6,7 +6,7 @@ import { ignorarNomeNovo, instanciaDasPaginas, pode, souAdministrador, temConect
 import { ehDemonstracao } from '../dados/demonstracao';
 import { haCorrecaoDeGrafia } from './manutencaoDosCadastros';
 import { ilhasRepetidas, rotuloDaIlha } from '../modelo/ilhas';
-import { paginaQueAbre, paginasQueVe, type IdDaPagina } from '../modelo/paginasDaConfiguracao';
+import { PAGINAS_DA_CONFIGURACAO, paginaQueAbre, paginasQueVe, type IdDaPagina } from '../modelo/paginasDaConfiguracao';
 import { useTelaDeCelular } from './faixa';
 import { useIlhas } from './IlhasNosCadastros';
 import { resumoDoBanco } from './BancoDaConfiguracao';
@@ -22,8 +22,7 @@ import { PaginaDasPessoas } from './PessoasDaConfiguracao';
 import { PaginaDoAndamento } from './Andamento';
 import { PaginaDaCorrecaoDeGrafia } from './CorrecaoDeGrafia';
 import { PaginaDoHistorico } from './HistoricoDaConfiguracao';
-import { PaginaDosPadeiros, resumoDosPadeiros } from './PadeirosDaConfiguracao';
-import { usePadeiros } from './Padeiros';
+import { PaginaDosPadeiros, resumoDosPadeiros, usePadeiros } from './PadeirosDaConfiguracao';
 import { PaginaDoPortainer } from './PortainerDaConfiguracao';
 import { PaginaDasAtracoes, resumoDasAtracoes, useAtracoes } from './AtracoesDaConfiguracao';
 import type { AtracaoNova } from './pecasDosCadastros';
@@ -62,7 +61,7 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
   const celular = useTelaDeCelular();
   const admin = souAdministrador();
   // #396: os filmes abrem o Teams (o endereço do cartão dos filmes)
-  const permissoes = useMemo(() => (['configuracao', 'cadastrar', 'cadastros', 'pauta', 'ilhas', 'escala-edicao', 'escala-arte', 'filmes'] as const).filter((p) => pode(p)), []);
+  const permissoes = useMemo(() => [...new Set(PAGINAS_DA_CONFIGURACAO.flatMap((p) => p.permissoes))].filter((p) => pode(p)), []);
   // #436: as páginas desta instância (sem o Trello, a das praças é só "Praças"; sem os Filmes, a deles sai)
   const instancia = instanciaDasPaginas();
   const paginas = paginasQueVe(permissoes, instancia);

@@ -41,8 +41,8 @@ describe('as páginas da Configuração', () => {
   });
 
   it('os Padeiros (#603) saem na demonstração, que não tem de onde ligar o designer', () => {
-    expect(paginasQueVe(de('admin'), { trello: true, filmes: true, teams: true, padeiros: false }).map((p) => p.id)).not.toContain('padeiros');
-    expect(paginaQueAbre('padeiros', de('admin'), { trello: true, filmes: true, teams: true, padeiros: false })).toBe('pessoas');
+    expect(paginasQueVe(de('admin'), { trello: true, filmes: true, teams: true, demonstracao: true }).map((p) => p.id)).not.toContain('padeiros');
+    expect(paginaQueAbre('padeiros', de('admin'), { trello: true, filmes: true, teams: true, demonstracao: true })).toBe('pessoas');
     expect(paginaDoEndereco('padeiros')).toBe('padeiros');
   });
 

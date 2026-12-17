@@ -2,7 +2,7 @@
 //
 // Quem decupa cola na folha o texto que fez assistindo ao material: de um documento (uma linha por TC, com linhas em
 // branco entre os itens) ou de uma planilha (a tabela, com o TC, quem fala e o texto). Na folha com texto e na folha
-// vazia, cada linha vira um trecho com o palpite certo (a imagem na edição, quem fala na sonora) e a Decupagem ao lado
+// vazia, cada linha vira um trecho com o palpite certo (a imagem na edição, quem fala na sonora) e a Decupagem da lateral
 // mostra cada TC: a fala com quem fala, o intervalo pela entrada, a origem com o ponto que vale para a fala de baixo. O
 // número que não é TC ("10.000 PESSOAS") fica de fora, e o "00:" do TC de saída nunca vira o negrito de quem fala. No
 // computador (1440) e no celular (390, pela folha que sobe), no claro e no escuro, sem unha, sem ✓ verde e sem rolagem
@@ -171,7 +171,7 @@ async function noComputador(navegador, s, tema) {
   {
     const sufixo = `documento 1440 ${t}`;
     const { ctx, pg, erros } = await abrir(navegador, s.url, await novoRoteiro(s.api, COM_TEXTO), opcoes);
-    await pg.waitForSelector('.pagina-escrita.com-decupagem .decupagem-ao-lado');
+    await pg.waitForSelector('.escrita-lado .decupagem-ao-lado');
     await capturar(pg, `colar-documento-1440-${t}-antes`);
     await colar(pg, { texto: DO_DOCUMENTO });
     const t2 = (await trechos(pg)).slice(1);

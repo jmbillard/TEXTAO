@@ -1,7 +1,6 @@
 import { pode as poder, temConector } from '../dados/armazenamento';
-import { Icone } from './icones';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
-import { AbaDaLista, Marca } from './pecas';
+import { Marca } from './pecas';
 import { useTelaDeCelular } from './faixa';
 import { ListaDeDuplicadas, PainelDasDuplicadas, useDuplicadas } from './Duplicadas';
 
@@ -19,8 +18,7 @@ interface Props {
 export function Cadastros({ topo }: Props) {
   const [busca, setBusca] = useBuscaDaTela();
   const celular = useTelaDeCelular();
-  const manutencao = poder('manutencao');
-  const duplicadas = useDuplicadas(manutencao, true, busca);
+  const duplicadas = useDuplicadas(poder('manutencao'), true, busca);
 
   return (
     <div className="pagina cadastros">
@@ -32,20 +30,18 @@ export function Cadastros({ topo }: Props) {
         </header>
       )}
       <main className="cad">
-        <h1>Duplicadas</h1>
+        <h1>
+          Duplicadas{!!duplicadas.lista?.pendentes && <> <small className="cad-n">{duplicadas.lista.pendentes}</small></>}
+        </h1>
         <p className="sub">As atrações estão na Configuração › Atrações{temConector('teable') ? '; as keys e os apelidos das pessoas ficam no Teable' : ''}.</p>
-        {!manutencao && <p className="cad-falha">As Duplicadas são de quem tem a manutenção.</p>}
         <div className="cad-grade">
           <section className="lista-cad" aria-label="Duplicadas">
             <div className="lista-topo">
-              <div className="abas-cad" role="tablist" aria-label="Duplicadas">
-                {manutencao && <AbaDaLista nome="Duplicadas" icone={<Icone nome="duplicar" tam={18} />} aba={{ ativa: true, total: duplicadas.lista?.pendentes ?? 0, abrir: () => {} }} classe="aba-dup" />}
-              </div>
               <BuscaDaTela valor={busca} mudar={setBusca} ativa rotulo="Buscar nas Duplicadas" dica="Buscar claquete" />
             </div>
-            {manutencao && <ListaDeDuplicadas {...duplicadas} busca={busca} celular={celular} />}
+            <ListaDeDuplicadas {...duplicadas} busca={busca} celular={celular} />
           </section>
-          {manutencao && <PainelDasDuplicadas registro={duplicadas.registro} recente={duplicadas.recente} reabrir={duplicadas.reabrir} celular={celular} soOlhar={duplicadas.lista?.ligado ? duplicadas.lista.soOlhar : null} mudarModo={duplicadas.mudarModo} depoisDeRecriar={duplicadas.depoisDeApagar} />}
+          <PainelDasDuplicadas registro={duplicadas.registro} recente={duplicadas.recente} reabrir={duplicadas.reabrir} celular={celular} soOlhar={duplicadas.lista?.ligado ? duplicadas.lista.soOlhar : null} mudarModo={duplicadas.mudarModo} depoisDeRecriar={duplicadas.depoisDeApagar} />
         </div>
       </main>
     </div>

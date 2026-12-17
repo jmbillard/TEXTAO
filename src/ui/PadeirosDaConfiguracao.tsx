@@ -1,6 +1,8 @@
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import { ListaDePadeiros, PainelDosPadeiros, usePadeiros } from './Padeiros';
+
+export { usePadeiros };
 import { CabecaDaPagina, plural } from './pecasDaConfiguracao';
 import './configuracao.css';
 
@@ -14,12 +16,12 @@ export type EstadoDosPadeiros = ReturnType<typeof usePadeiros>;
 export function resumoDosPadeiros(p: EstadoDosPadeiros): ResumoDaPagina {
   if (p.falha && !p.lista) return { n: 0, cor: 'falta', destaque: 'não consegui ler os Padeiros', partes: [] };
   if (!p.lista) return { n: 0, cor: 'ok', destaque: '', partes: ['lendo…'] };
-  const n = (e: 'ligada' | 'revogada') => p.lista!.filter((x) => x.estado === e).length;
+  const { pendente, ligada, revogada } = p.contagem;
   return {
-    n: p.pendentes,
-    cor: p.pendentes ? 'tem' : 'ok',
-    destaque: p.pendentes ? plural(p.pendentes, 'pedido pede', 'pedidos pedem') + ' você' : '',
-    partes: [plural(n('ligada'), 'ligada', 'ligadas'), plural(n('revogada'), 'revogada', 'revogadas')],
+    n: pendente,
+    cor: pendente ? 'tem' : 'ok',
+    destaque: pendente ? `${plural(pendente, 'pedido pede', 'pedidos pedem')} você` : '',
+    partes: [plural(ligada, 'ligada', 'ligadas'), plural(revogada, 'revogada', 'revogadas')],
   };
 }
 
@@ -33,7 +35,7 @@ export function PaginaDosPadeiros({ p, resumo }: { p: EstadoDosPadeiros; resumo:
         <section className="lista-cad" aria-label="Padeiros">
           <ListaDePadeiros {...p} busca={busca} />
         </section>
-        <PainelDosPadeiros lista={p.lista} />
+        <PainelDosPadeiros />
       </div>
     </>
   );

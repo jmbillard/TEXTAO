@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/react';
 import type { Node as NoPM } from '@tiptap/pm/model';
@@ -11,12 +11,10 @@ import { tipoDoTrecho } from '../modelo/trecho';
 import { CartaoQueRecolhe } from './ArtesQueRecolhem';
 import { CaixaQueSobe } from './CaixaQueSobe';
 import { BotaoDeCopiar } from './CaminhosDaArte';
-import { useGuardadoNoNavegador } from './guardadoNoNavegador';
 import { Icone } from './icones';
 import { irAoTrecho, trechosComPosicao } from './irAoTrecho';
 import { BolinhaDeEstado } from './pecas';
-import { plural, semMovimento } from './util';
-import { SUAVE } from './cena';
+import { plural } from './util';
 import { Vagas } from './vagas';
 import './decupagemAoLado.css';
 
@@ -65,9 +63,8 @@ export function BlocosDaDecupagem({ editor, versao }: { editor: Editor | null; v
 }
 
 /**
- * A Decupagem ao lado da folha (#460, a C do protótipo), de 1000 px para cima, na escrita, na vista da edição e na tela
- * do roteiro: o relógio, "Decupagem", a conta dos TCs, o "?" e "N no roteiro" na cabeça; a lista ocupa a altura que sobra
- * e rola por dentro.
+ * A Decupagem no cartão da lateral (#460), de 1000 px para cima, na escrita e na vista da edição: o relógio,
+ * "Decupagem", a conta dos TCs, o "?" e "N no roteiro" na cabeça; a lista rola por dentro.
  * @param arrasta quem escreve arrasta o TC para a folha
  * @param origem a origem de cada TC (a vista da edição)
  */
@@ -281,7 +278,7 @@ export function DecupagemNoFimDaFolha({ editor, versao }: { editor: Editor; vers
   );
 }
 
-/* ---------- a Decupagem ao lado da folha (#460, a C do protótipo) ---------- */
+/* ---------- a lista dos TCs (#460): no cartão da lateral e na folha que sobe ---------- */
 
 const AJUDA_DA_DECUPAGEM = 'Todo TC do texto, de fala e de imagem, na ordem do material: em que trecho está e quantas vezes aparece. O clique leva ao trecho.';
 
@@ -329,11 +326,11 @@ export function useDecupagem(editor: Editor | null): DecupagemLida {
 export type OrigemDoTc = (t: TcDaDecupagem) => { origem: string; origemIncerta: boolean };
 
 /**
- * A lista dos TCs, a mesma ao lado da folha e na folha que sobe: a `BolinhaDeEstado` (verde, no roteiro), o TC, o que é
+ * A lista dos TCs, a mesma no cartão da lateral e na folha que sobe: a `BolinhaDeEstado` (verde, no roteiro), o TC, o que é
  * (a fala com quem fala, ou a imagem em itálico) e "2×" quando se repete; o clique leva ao trecho. O TC que entra abre a
  * vaga dele, o que sai fecha (as `Vagas`).
  * @param arrasta o arrasto do TC para a folha (quem escreve)
- * @param comTrecho "trecho N de M" (ao lado da folha; a folha que sobe não mostra)
+ * @param comTrecho "trecho N de M" (no cartão da lateral; a folha que sobe não mostra)
  * @param origem a origem embaixo do TC (a vista da edição)
  * @param depois roda antes de ir ao trecho (a folha que sobe fecha)
  */
@@ -429,164 +426,5 @@ export function FolhaDaDecupagem({ editor, lida, aberta, fechar, controle, ir }:
       </CaixaQueSobe>
     </div>,
     document.body,
-  );
-}
-
-/** Os cartões da coluna da Decupagem: tudo o que não é a Decupagem, o botão e o divisor. */
-const CARTOES_DA_COLUNA = ':scope > :not(.decupagem-ao-lado, .decupagem-cartoes, .divisor-da-decupagem)';
-/** O vão acima de cada cartão na coluna (o `margin-top` do decupagemAoLado.css). */
-const VAO_DOS_CARTOES = '14px';
-
-/**
- * A claquete e os outros cartões atrás do botão, na coluna da Decupagem: abertos ou não; `classe` vai na coluna. A vaga
- * de cada cartão abre e fecha na altura (no `--medio`, na curva `--suave`), e a Decupagem desce e sobe junto, sem saltar;
- * enquanto isso, a coluna leva `mexendo-os-cartoes` (o conteúdo fica dentro da vaga). O CSS esmaece os cartões e tira
- * do fluxo no fim; a altura anima aqui, porque o navegador não anima o `height: auto` de um item de flex.
- */
-export function useCartoesDaColuna(coluna: RefObject<HTMLElement | null>) {
-  const [abertos, setAbertos] = useState(false);
-  const [mexendo, setMexendo] = useState(false);
-  const espera = useRef(0);
-  /** As alturas dos cartões abertos, medidas antes de fechar (fechados, o CSS já os tira da conta). */
-  const antes = useRef<Map<Element, number> | null>(null);
-  useEffect(() => () => clearTimeout(espera.current), []);
-  useLayoutEffect(() => {
-    const el = coluna.current;
-    const alturas = antes.current;
-    antes.current = null;
-    if (!el || !alturas || semMovimento()) return;
-    const duracao = parseFloat(getComputedStyle(el).getPropertyValue('--medio')) * 1000 || 200;
-    for (const c of el.querySelectorAll<HTMLElement>(CARTOES_DA_COLUNA)) {
-      for (const a of c.getAnimations()) if (a.id === 'vaga-dos-cartoes') a.cancel();
-      const cheio = { height: `${abertos ? c.offsetHeight : (alturas.get(c) ?? 0)}px`, marginTop: VAO_DOS_CARTOES };
-      const vazio = { height: '0px', marginTop: '0px' };
-      // fechando, a vaga fica fechada até o CSS tirar o cartão do fluxo
-      const a = c.animate(abertos ? [vazio, cheio] : [cheio, vazio], { duration: duracao, easing: SUAVE, fill: abertos ? 'none' : 'forwards' });
-      a.id = 'vaga-dos-cartoes';
-    }
-  }, [abertos, coluna]);
-  const alternar = () => {
-    const el = coluna.current;
-    antes.current = new Map(el ? [...el.querySelectorAll<HTMLElement>(CARTOES_DA_COLUNA)].map((c) => [c, c.offsetHeight] as const) : []);
-    setAbertos((v) => !v);
-    setMexendo(true);
-    clearTimeout(espera.current);
-    espera.current = window.setTimeout(() => setMexendo(false), parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--medio')) * 1000 + 60 || 260);
-  };
-  return { abertos, alternar, classe: `${abertos ? ' com-cartoes' : ''}${mexendo ? ' mexendo-os-cartoes' : ''}` };
-}
-
-/** O botão em cima da Decupagem ao lado: mostra e esconde a claquete e os outros cartões da lateral. */
-export function BotaoDosCartoes({ abertos, alternar }: { abertos: boolean; alternar: () => void }) {
-  return (
-    <button type="button" className="botao decupagem-cartoes" aria-expanded={abertos} onClick={alternar}>
-      <Icone nome={abertos ? 'recolher' : 'expandir'} tam={14} traco={2} />
-      {abertos ? 'Esconder a claquete e os cartões' : 'Claquete e cartões'}
-    </button>
-  );
-}
-
-const CHAVE_DO_DIVISOR = 'promeiro:decupagem.divisor';
-/** O divisor anda entre estas frações da largura das duas colunas. */
-export const DIVISOR_MIN = 0.3;
-export const DIVISOR_MAX = 0.7;
-/** A folha nunca fica mais estreita que isto, nem a lista. */
-export const MINIMO_DA_FOLHA = 440;
-export const MINIMO_DA_LISTA = 300;
-const PASSO_DO_TECLADO = 0.05;
-
-const naFaixa = (f: number) => Math.min(DIVISOR_MAX, Math.max(DIVISOR_MIN, f));
-const lerDivisor = (guardado: string) => {
-  const v = Number(guardado);
-  return v >= DIVISOR_MIN && v <= DIVISOR_MAX ? v : null;
-};
-/** As duas colunas na fração: os mínimos em px seguram a folha e a lista na tela estreita (o grid corta onde o mínimo manda). */
-const colunasNa = (f: number) => `minmax(${MINIMO_DA_FOLHA}px, ${Math.round(f * 1000)}fr) minmax(${MINIMO_DA_LISTA}px, ${1000 - Math.round(f * 1000)}fr)`;
-
-/**
- * O divisor entre a folha e a Decupagem: arrasta (sem animar) entre 30% e 70% da largura das duas, com a folha nunca
- * abaixo de 440 px e a lista nunca abaixo de 300 px, e anda pelas setas, pelo Home e pelo End. A posição fica neste
- * navegador, a mesma na escrita e na tela do roteiro. Mora na coluna da lista, no vão à esquerda dela; a folha é a
- * coluna de antes, e a grade (o pai da coluna) recebe `--colunas-da-decupagem`.
- */
-export function DivisorDaDecupagem() {
-  const eu = useRef<HTMLDivElement>(null);
-  const [fracao, guardar] = useGuardadoNoNavegador(CHAVE_DO_DIVISOR, 0.5, lerDivisor);
-  const [puxando, setPuxando] = useState(false);
-  const arrasto = useRef<{ esq: number; larg: number } | null>(null);
-  const coluna = () => eu.current?.parentElement ?? null;
-  const colunas = (f: number) => coluna()?.parentElement?.style.setProperty('--colunas-da-decupagem', colunasNa(f));
-  useLayoutEffect(() => {
-    colunas(fracao);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fracao]);
-  useLayoutEffect(() => {
-    const grade = coluna()?.parentElement;
-    return () => void grade?.style.removeProperty('--colunas-da-decupagem');
-  }, []);
-  /** Da esquerda da folha à direita da lista, sem o vão (com os cartões abertos, a coluna leva os vãos no recuo). */
-  const medir = () => {
-    const c = coluna();
-    const f = c?.previousElementSibling?.getBoundingClientRect();
-    if (!c || !f) return null;
-    const r = c.getBoundingClientRect();
-    const cs = getComputedStyle(c);
-    const l = { left: r.left + parseFloat(cs.paddingLeft), right: r.right - parseFloat(cs.paddingRight) };
-    const vao = l.left - f.right;
-    return { esq: f.left + vao / 2, larg: l.right - f.left - vao };
-  };
-  const fracaoNo = (x: number) => {
-    const a = arrasto.current;
-    return a ? naFaixa((x - a.esq) / a.larg) : fracao;
-  };
-  const porTecla: Record<string, () => number> = {
-    ArrowLeft: () => fracao - PASSO_DO_TECLADO,
-    ArrowRight: () => fracao + PASSO_DO_TECLADO,
-    Home: () => DIVISOR_MIN,
-    End: () => DIVISOR_MAX,
-  };
-  return (
-    <div
-      ref={eu}
-      className={`divisor-da-decupagem${puxando ? ' puxando' : ''}`}
-      role="separator"
-      tabIndex={0}
-      aria-orientation="vertical"
-      aria-label="Arraste para dividir a folha e a decupagem"
-      title="Arraste para dividir a folha e a decupagem"
-      aria-valuemin={DIVISOR_MIN * 100}
-      aria-valuemax={DIVISOR_MAX * 100}
-      aria-valuenow={Math.round(fracao * 100)}
-      onPointerDown={(e) => {
-        const m = medir();
-        if (!m) return;
-        // sem isto, o navegador começa a arrastar a seleção do texto e cancela o ponteiro
-        e.preventDefault();
-        arrasto.current = m;
-        e.currentTarget.setPointerCapture(e.pointerId);
-        setPuxando(true);
-      }}
-      onPointerMove={(e) => {
-        if (arrasto.current) colunas(fracaoNo(e.clientX));
-      }}
-      onPointerUp={(e) => {
-        if (!arrasto.current) return;
-        const f = fracaoNo(e.clientX);
-        arrasto.current = null;
-        setPuxando(false);
-        guardar(f);
-      }}
-      onPointerCancel={() => {
-        arrasto.current = null;
-        setPuxando(false);
-        colunas(fracao);
-      }}
-      onKeyDown={(e: ReactKeyboardEvent) => {
-        const proxima = porTecla[e.key];
-        if (!proxima) return;
-        e.preventDefault();
-        guardar(naFaixa(Math.round(proxima() * 100) / 100));
-      }}
-    />
   );
 }

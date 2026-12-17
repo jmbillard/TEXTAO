@@ -18,7 +18,6 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { abrirTela } = require('./chegar.cjs');
-const { mostrarOsCartoes } = require('./escrita/comum.cjs');
 const { semCheckVerde, semUnha, semRolagemDeLado } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -150,8 +149,6 @@ async function principal() {
       const tela = await abrirTela(navegador, s, 'revisao', { pessoa: DORA, id: v.rot, tema: v.tema, aparelho: v.aparelho, vocab: VOCAB });
       const { p } = tela;
       const pedido = p.locator('.artes-da-revisao [data-parte="pedido"] >> visible=true').first();
-      // a 1440 px, as artes ficam atrás do botão "Claquete e cartões" (a Decupagem ao lado da folha)
-      if (v.aparelho === 'computador') await mostrarOsCartoes(p);
       await pedido.locator(`li.pa-arte[data-arte="${DATAS}"]`).waitFor({ timeout: 30000 });
       await p.waitForTimeout(800);
       const pasta = CAPTURAS ? join(CAPTURAS, v.nome) : '';
@@ -234,7 +231,6 @@ async function principal() {
     if (!SO_CAPTURAS) {
       const tela = await abrirTela(navegador, s, 'revisao', { pessoa: DORA, id: SEM_CARD.rot, vocab: VOCAB });
       const { p } = tela;
-      await mostrarOsCartoes(p);
       const tirar = p.getByRole('button', { name: `Tirar a pontuação sobrando de "${FESTA}."` }).first();
       await tirar.waitFor({ timeout: 30000 });
       if (CAPTURAS) await p.locator('.artes.so-lista >> visible=true').first().screenshot({ path: join(CAPTURAS, 'lista-da-revisao-sem-card-aviso.png') });

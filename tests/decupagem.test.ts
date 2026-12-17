@@ -3,7 +3,7 @@ import { decupagemDoTexto, tcCurto, temTcNoDoc, textoDoTc, trechosComTexto, type
 import { exportar } from '../src/modelo/exportar';
 import { palpiteDoTipo, type TipoDoTrecho } from '../src/modelo/trecho';
 
-/* A Decupagem do Roteiro (#460, a C do protótipo): cada TC do texto uma vez, na ordem do material, com o que é, quem
+/* A Decupagem do Roteiro (#460): cada TC do texto uma vez, na ordem do material, com o que é, quem
    fala, a origem e o trecho onde aparece. A mesma na folha de escrita, na vista da edição e na tela do roteiro. */
 
 type Dado = string | [string, TipoDoTrecho];

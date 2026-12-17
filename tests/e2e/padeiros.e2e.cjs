@@ -115,10 +115,8 @@ async function noComputador(navegador, s, tema, chaves) {
   // a chave nunca vem ao navegador
   assert.ok(!(await p.content()).includes(chaves[0]), 'a chave não aparece na tela');
   // o painel da direita
-  assert.match(await texto(p.locator('.painel-pad')), /Chave do Padeiro .* 3 pendentes 0 ligadas 0 revogadas/);
-  // #264: os pendentes no número simples, na cor do estado pendente, sem o círculo à caneta
-  assert.equal(await p.locator('.contagem-pad .pad-pendentes').textContent(), '3');
-  assert.equal(await p.locator('.contagem-pad svg').count(), 0, 'o 3 pendentes sem círculo');
+  assert.match(await texto(p.locator('.painel-pad')), /Chave do Padeiro/);
+  assert.equal(await p.locator('.painel-pad .contagem-pad').count(), 0, 'a contagem fica só na linha do topo (#603)');
   // a busca
   await p.locator('.lupa-da-barra input').focus();
   await p.locator('.lupa-da-barra input').fill('win-arte');
@@ -168,7 +166,7 @@ async function ligarERevogar(navegador, s, chaves) {
   const revogada = linha(p, 'dora.lima');
   assert.equal(await revogada.locator('.escolha-no-balao').count(), 0);
   assert.match(await texto(revogada), /era de Dora Lima .*o Padeiro pede outra chave/);
-  assert.match(await texto(p.locator('.painel-pad')), /1 pendente 1 ligada 1 revogada/);
+  assert.match(await texto(p.locator('.cfg-resumo')), /1 pedido pede você · 1 ligada · 1 revogada/);
   await capturar(p, '03-padeiro-revogado');
   // o Padeiro pede outra chave: a linha volta a pendente, e a antiga não vale mais
   const nova = await fetch(`${s.api}/padeiro/cadastro`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(PEDIDOS[0]) }).then((r) => r.json());
@@ -227,7 +225,10 @@ async function recadastroDoLigado(navegador, s, chaves) {
 async function semSerAdministrador(navegador, s) {
   const { ctx, p, erros } = await abrir(navegador, s.url, { viewport: { width: 1440, height: 1000 } }, { email: OUTRA, admin: false });
   await p.waitForTimeout(500);
+  // quem não cuida dos cadastros vê outras páginas da Configuração (as Atrações), mas não os Padeiros
+  await p.locator('.cfg-coluna .cfg-pag[data-pagina="atracoes"]').waitFor();
   assert.equal(await p.locator('.cfg-pag[data-pagina="padeiros"]').count(), 0, 'quem não cuida dos cadastros não vê a página na coluna');
+  assert.notEqual(await p.locator('.cfg-pag[aria-current="page"]').getAttribute('data-pagina'), 'padeiros', 'a Configuração abre em outra página');
   assert.equal(await p.locator('.item-pad').count(), 0, 'nem a lista, pelo endereço');
   const r = await fetch(`${s.api}/cadastros/padeiros`, { headers: { 'cf-access-authenticated-user-email': OUTRA } });
   assert.equal(r.status, 403);
