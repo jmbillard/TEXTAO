@@ -2573,8 +2573,11 @@ export const apagarProducao = (producao: string, trello: boolean) => pedir<{ fei
 /** A lixeira das Duplicadas: a Produção sai do PROMeiro e, depois do desfazer, a linha dela sai do Teable (o acervo
     passa para a Produção `fica`). */
 export const apagarProducaoDaDuplicada = (producao: string, fica: string | null) => pedir<{ feito: true; producao: string; trello: boolean; teable: boolean }>('/api/duplicadas/apagar-producao', { method: 'POST', body: JSON.stringify({ producao, fica }) });
-/** As Pendências (#594), só do Administrador: os casos de Duplicadas de todas as praças (a tela filtra pela praça e pela busca). */
+/** As Pendências (#594), só do Administrador: os casos de Duplicadas de todas as praças (a tela filtra pela praça e pela
+    busca) e os Resolvidos de hoje de quem lê (#596). */
 export const lerPendencias = () => pedir<EntradaDasPendencias>('/api/pendencias');
+/** O desfazer dos Resolvidos (#596): o passo inteiro ou um registro dele (`item`); devolve as Produções que voltaram. */
+export const desfazerPassoDasPendencias = (passo: string, item?: number) => pedir<{ feito: true; producoes: string[] }>('/api/pendencias/desfazer', { method: 'POST', body: JSON.stringify({ passo, item }) });
 export const devolverProducaoDaDuplicada = (producao: string) => pedir<{ feito: true; producao: string }>('/api/duplicadas/devolver-producao', { method: 'POST', body: JSON.stringify({ producao }) });
 export const devolverProducao = (producao: string) => pedir<{ feito: true; producao: string }>('/api/producoes/devolver', { method: 'POST', body: JSON.stringify({ producao }) });
 export const mudarEtiquetaDaArte = (producao: string, etiqueta: string, poe: boolean) => pedir<RespostaDoCardAberto>('/api/producoes/etiqueta', { method: 'POST', body: JSON.stringify({ producao, etiqueta, poe }) });

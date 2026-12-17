@@ -1931,7 +1931,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   apagarDoCard.retomar();
   // as Pendências (#594): o roteiro guardado que foi para o card (a coluna roteiro da tabela dos cards de um caso)
   const envioDoCard = db.prepare('SELECT em FROM envios WHERE card_id = ? ORDER BY em DESC LIMIT 1');
-  const leituraDasPendencias = criarPendencias({ duplicadas: () => geracao.duplicadas, producoes, envioDoCard: (card) => envioDoCard.get(card) ?? null, administraDeVerdade, json });
+  const leituraDasPendencias = criarPendencias({ db, duplicadas: () => geracao.duplicadas, producoes, apagarDoCard, envioDoCard: (card) => envioDoCard.get(card) ?? null, administraDeVerdade, json, lerCorpo });
   const leituraDosChecklists = agendar(() => releituraPronta.then(() => checklistDoCard.releitura()), 5 * UM_MINUTO);
   leituraDosChecklists?.unref?.();
 
@@ -6096,7 +6096,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!id) return json(res, 400, { erro: 'Falta a Produção.' });
       const por = { email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email };
       const fica = typeof corpo.fica === 'string' ? corpo.fica.trim().slice(0, 100) || null : null;
-      const r = caminho === '/api/duplicadas/apagar-producao' ? apagarDoCard.apagar(id, { trello: true, linhaDoTeable: true, fica, por }) : apagarDoCard.desfazer(id, { por });
+      const apagar = caminho === '/api/duplicadas/apagar-producao';
+      const r = apagar ? apagarDoCard.apagar(id, { trello: true, linhaDoTeable: true, fica, por }) : apagarDoCard.desfazer(id, { por });
+      // os Resolvidos das Pendências (#596): o apagar vira um passo; o Desfazer da caixinha o tira de lá
+      if (r.status === 200) apagar ? leituraDasPendencias.anotarOApagar(id, { fica, quem: eu.email }) : leituraDasPendencias.devolveu(id);
       return json(res, r.status, r.corpo);
     }
     const acao = caminho === '/api/duplicadas/ignorar' || caminho === '/api/duplicadas/reabrir';
@@ -7612,7 +7615,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!card && !producao) return json(res, 400, { erro: 'Falta o card ou a Produção.' });
       return json(res, 200, producoes.linhaDoTempo({ card, producao }));
     }
-    if (caminho === '/api/pendencias') return leituraDasPendencias.rota(req, res, eu);
+    if (caminho === '/api/pendencias' || caminho === '/api/pendencias/desfazer') return leituraDasPendencias.rota(req, res, eu, caminho);
     if (caminho === '/api/duplicadas' || ['caso', 'registro', 'ignorar', 'reabrir', 'apagar', 'modo', 'copia', 'recriar', 'apagar-producao', 'devolver-producao'].some((r) => caminho === `/api/duplicadas/${r}`)) return rotaDasDuplicadas(req, res, eu, caminho);
     if (caminho === '/api/cadastros/ilhas' || caminho.startsWith('/api/cadastros/ilhas/')) return rotaDasIlhas(req, res, eu, caminho);
     if (caminho === '/api/escala-da-arte' || caminho.startsWith('/api/escala-da-arte/')) return rotaDaEscalaDaArte(req, res, eu, caminho);

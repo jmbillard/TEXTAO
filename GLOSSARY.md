@@ -721,8 +721,10 @@ linha a devolve à lista; "Desmarcar todas" desfaz o bloco.
 _Evitar_: seleção, lote
 
 **Resolvidos** (nas Pendências):
-A aba do que já foi resolvido nas **Pendências**, passo a passo, com o número de registros mexidos na frase de cima e o
-que se pode desfazer contado na aba. Não confundir com as **Resolvidas** das Duplicadas antigas (os casos ignorados).
+A aba do que a pessoa resolveu hoje (o dia de São Paulo) nas **Pendências**, um passo por cartão, com a lista e a hora.
+Cada ação da tela é um passo guardado no banco do PROMeiro, com os registros que mexeu; o desfazer vale até o fim do
+dia, para o passo inteiro ou para um registro, se o registro não mudou desde o passo. A aba conta só os passos que
+ainda se desfazem. Não confundir com as **Resolvidas** das Duplicadas antigas (os casos ignorados).
 _Evitar_: histórico, concluídos
 
 **Palpite do redator**:

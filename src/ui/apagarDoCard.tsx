@@ -100,6 +100,16 @@ async function desfazer(c: Caixinha) {
   }
 }
 
+/** As Produções que voltaram por fora da caixinha (o desfazer dos Resolvidos das Pendências, #596): saem das apagadas
+    desta janela e perdem a caixinha; as telas releem. */
+export function voltaram(producoes: readonly string[]) {
+  for (const p of producoes) {
+    apagadas.mudar(semEla(p));
+    caixinhas.mudar(por(p, null));
+  }
+  mudouNoServidor();
+}
+
 /** As caixinhas do apagar, no App (sobrevivem ao card aberto que fechou): uma por apagar, até o prazo de cada uma. */
 export function CaixinhaDoApagar() {
   const lista = useSyncExternalStore(caixinhas.ouvir, caixinhas.ler, caixinhas.ler);

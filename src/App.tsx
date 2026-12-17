@@ -121,7 +121,7 @@ const telaDoHash = (h: string = location.hash): Tela => {
   const p = enderecoDaPauta(h);
   if (p) return { t: 'pauta', ...p };
   // as Pendências (#594): a tela só do Administrador, com o endereço da aba
-  const pd = /^#\/pendencias(?:\/(duplicadas))?\/?$/.exec(h);
+  const pd = /^#\/pendencias(?:\/(duplicadas|resolvidos))?\/?$/.exec(h);
   if (pd) return { t: 'pendencias', ...(pd[1] ? { aba: pd[1] as IdDaLista } : {}) };
   // os Cadastros saíram (#220): as atrações são uma página da Configuração, as ilhas ficam na Edição (#368), as keys e
   // os apelidos das pessoas só no Teable; as Duplicadas ficam na tela delas e os Padeiros são uma página da Configuração (#603)
