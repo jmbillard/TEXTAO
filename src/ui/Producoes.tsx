@@ -5,7 +5,7 @@ import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import { lembrarAOrdemDosCards, lembrarOQuadro, ordemDosCardsLembrada, quadroLembrado } from '../dados/armazenamento';
 import { podarAOrdemDosCards, type EscolhaDoQuadro, type OrdemDosCards } from '../modelo/quadroDasProducoes';
 import { QuadroDasProducoes } from './QuadroDasProducoes';
-import { blocosRecolhidos, filtrosDasProducoes, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, diasLembrados, lembrarOsDias, tamanhosDasPracas, lembrarOsTamanhos, lerProducoesPorPraca, mudarEtapaDaProducao, mudarDesignerDaProducao, ordemDasPracas, armazenamento, lerPautaDaEdicao, minhasPracasNoPapel, mudarEdicaoDaClaquete, pode, desfazerOPedido, lerORascunhoDoPedido, guardarORascunhoDoPedido, type RascunhoDoPedidoLido } from '../dados/armazenamento';
+import { blocosRecolhidos, filtrosDasProducoes, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, diasLembrados, lembrarOsDias, tamanhosDasPracas, lembrarOsTamanhos, pracasDesligadasLembradas, lembrarPracasDesligadas, lerProducoesPorPraca, mudarEtapaDaProducao, mudarDesignerDaProducao, ordemDasPracas, armazenamento, lerPautaDaEdicao, minhasPracasNoPapel, mudarEdicaoDaClaquete, pode, desfazerOPedido, lerORascunhoDoPedido, guardarORascunhoDoPedido, type RascunhoDoPedidoLido } from '../dados/armazenamento';
 import { podeMexerNaArte } from '../modelo/papeis';
 import { EDICAO_DA_COLUNA, contaDasMinhas, semanasDaEdicao, soAsMinhas, telaDaEdicao } from '../modelo/producoesDaEdicao';
 import { pracaNoFiltro, pracasRegistradas } from '../modelo/pracas';
@@ -1567,10 +1567,15 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
   const noCelular = useNoCelular();
   /* #520: o quadro das Produções (a arte; a edição fica com o Kanban de antes): a opção das colunas, o subgrupo, a ordem
      dos conjuntos e as etapas automáticas, e a ordem livre dos cards, por pessoa; as praças desligadas no controle do
-     topo, só nesta visita; o tom das etiquetas, para a pílula do card */
+     topo (#607, também por pessoa); o tom das etiquetas, para a pílula do card */
   const [quadroEscolhido, setQuadro] = useState<EscolhaDoQuadro>(quadroLembrado);
   const [ordemDosCards, setOrdemDosCards] = useState<OrdemDosCards>(ordemDosCardsLembrada);
-  const [pracasDesligadas, setPracasDesligadas] = useState<ReadonlySet<string>>(new Set());
+  const [pracasDesligadas, setPracasDesligadas] = useState<ReadonlySet<string>>(() => new Set(pracasDesligadasLembradas()));
+  // #607: as praças desligadas no filtro valem na hora e o servidor guarda, por pessoa
+  const mudarPracasDesligadas = (novas: ReadonlySet<string>) => {
+    setPracasDesligadas(novas);
+    void lembrarPracasDesligadas([...novas]);
+  };
   const tomDe = useTomDasEtiquetas(!edicao);
   const mudarOQuadro = (e: EscolhaDoQuadro, guardar = true) => {
     setQuadro(e);
@@ -1772,7 +1777,7 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
   const escondem = vistaNasPracas && filtrosQueEscondemTudo(vistaNasPracas, { semDesigner: !edicao && filtros.semDesigner, meus: filtros.meus && !!(edicao ? editor : designer), prioridades: prioridades.ligado, pracas: pracasDesligadas.size > 0 });
   const desligarOsFiltros = () => {
     prioridades.desligar();
-    setPracasDesligadas(new Set());
+    if (pracasDesligadas.size) mudarPracasDesligadas(new Set());
     if (filtros.meus || (!edicao && filtros.semDesigner)) mudarOsFiltros({ semDesigner: edicao ? filtros.semDesigner : false, meus: false });
   };
   const avisoDosFiltros = escondem && <NadaNoFiltro className="prod-nada-no-filtro" frase={fraseDoFiltroQueEsconde(escondem)} varios={Object.values(escondem).filter(Boolean).length > 1} desligar={desligarOsFiltros} />;
@@ -2158,11 +2163,7 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
                     return { id: b.praca, letras, nome: b.nome, n: COLUNAS_DO_BLOCO.reduce((n, k) => n + b.colunas[k].length, 0), ligada: !pracasDesligadas.has(b.praca), ...(icone ? { icone: iconeDoSelo(icone) } : {}) };
                   }),
                   alternar: (praca) =>
-                    setPracasDesligadas((d) => {
-                      const n = new Set(d);
-                      if (!n.delete(praca)) n.add(praca);
-                      return n;
-                    }),
+                    mudarPracasDesligadas(pracasDesligadas.has(praca) ? new Set([...pracasDesligadas].filter((x) => x !== praca)) : new Set([...pracasDesligadas, praca])),
                 }}
               >
                 <QuadroDasProducoes
