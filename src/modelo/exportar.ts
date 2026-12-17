@@ -690,3 +690,7 @@ export function artesQueJaExistem(saida: Saida): string[] {
 }
 
 export const pendencias = (saida: Saida): string[] => pendenciasDetalhadas(saida).map((p) => p.texto);
+
+/** O "Para revisar" da tela de revisão: as pendências sem o "Sem editor". O editor é da Pauta, não de quem revisa (a
+    claquete da revisão não tem o campo); a fila continua guardando a pendência em `revisar`. */
+export const pendenciasDaRevisao = (saida: Saida): Pendencia[] => pendenciasDetalhadas(saida).filter((p) => p.id !== 'sem-editor');
