@@ -284,7 +284,7 @@ export function PessoaNoCard({ p, voce = false, tirar, trocar, aberto, alternar,
  * mesma no card aberto e na revisão (#240).
  * @param antes quantas artes do pedido vêm antes (a numeração continua delas)
  */
-export function ListaDeAlteracoes({ alteracoes, antes, desde, fogo, notas, marcar, renomear, subirFogo, subirIa, apagar, incluir, escreverNota, avisar }: {
+export function ListaDeAlteracoes({ alteracoes, antes, desde, fogo, notas, marcar, renomear, podeEditar, subirFogo, subirIa, apagar, incluir, escreverNota, avisar }: {
   alteracoes: readonly ArteDoCard[];
   antes: number;
   desde: ReadonlyMap<string, number>;
@@ -293,6 +293,8 @@ export function ListaDeAlteracoes({ alteracoes, antes, desde, fogo, notas, marca
   marcar?: (a: ArteDoCard) => void;
   /** #605: o texto editado no item, como o nome da arte; o nome novo já vem com o prefixo do checklist */
   renomear?: (a: ArteDoCard, nome: string) => void;
+  /** #605: as que se editam (quem edita chamadas, a que ele incluiu); sem ele, todas */
+  podeEditar?: (a: ArteDoCard) => boolean;
   subirFogo?: (a: ArteDoCard) => void;
   subirIa?: (a: ArteDoCard) => void;
   apagar?: (a: ArteDoCard) => void;
@@ -322,7 +324,7 @@ export function ListaDeAlteracoes({ alteracoes, antes, desde, fogo, notas, marca
                     desde={desde.get(a.nome)}
                     fogo={fogo}
                     marcar={marcar ? () => marcar(a) : undefined}
-                    renomear={renomear ? (texto) => renomear(a, comOPrefixo(texto)) : undefined}
+                    renomear={renomear && (podeEditar?.(a) ?? true) ? (texto) => renomear(a, comOPrefixo(texto)) : undefined}
                     subirFogo={subirFogo ? () => subirFogo(a) : undefined}
                     subirIa={subirIa ? () => subirIa(a) : undefined}
                     apagar={apagar ? () => apagar(a) : undefined}

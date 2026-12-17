@@ -1,7 +1,7 @@
 import type { ArteDoCard, ArteEmDuvida, ProducaoAberta, RespostaDoCardAberto } from './armazenamento';
-import { comOPrefixo } from '../modelo/alteracoes';
+import { comOPrefixo, ehAlteracao } from '../modelo/alteracoes';
 import { ehMexida } from '../modelo/copiaDasArtes';
-import { podeMexerNaArte } from '../modelo/papeis';
+import { podeEditarOTexto, podeMexerNaArte } from '../modelo/papeis';
 import { porNaArte, tirarDaArte } from '../modelo/designerDaArte';
 import { proximoUsoDeIa } from '../modelo/usoDeIa';
 
@@ -120,14 +120,18 @@ type Lista = { artes: readonly ArteDoCard[]; emDuvida: readonly ArteEmDuvida[] }
  * Quem pode nas artes do card (#339, #395), a regra base em `podeMexerNaArte`:
  * - **mexer** (marcar e renomear): quem atribui arte na praça do card (o administrador também) ou o designer do card;
  * - **mudar** (apagar, o fogo, incluir, apontar a dúvida e o resto do card): quem atribui arte e tem a ligação de
- *   designer, ou o designer do card.
+ *   designer, ou o designer do card;
+ * - **editarOTexto** de um item (#605, `podeEditarOTexto`): quem mexe, qualquer um; quem edita chamadas, a alteração
+ *   que ele incluiu.
  * @param podeAtribuir a pessoa tem "atribuir arte" na praça do card
  * @param voce o nome de designer de quem usa (a ligação), ou null
  * @param designers os designers do card
+ * @param edita a pessoa edita chamadas
  */
-export function quemPodeNasArtes({ podeAtribuir, voce = null, designers = [] }: { podeAtribuir: boolean; voce?: string | null; designers?: readonly string[] }): { mexer: boolean; mudar: boolean } {
+export function quemPodeNasArtes({ podeAtribuir, voce = null, designers = [], edita = false }: { podeAtribuir: boolean; voce?: string | null; designers?: readonly string[]; edita?: boolean }): { mexer: boolean; mudar: boolean; editarOTexto: (a: ArteDoCard) => boolean } {
   const doCard = podeMexerNaArte({ podeAtribuir: false, voce, designers });
-  return { mexer: podeAtribuir || doCard, mudar: (!!voce && podeAtribuir) || doCard };
+  const mexer = podeAtribuir || doCard;
+  return { mexer, mudar: (!!voce && podeAtribuir) || doCard, editarOTexto: (a) => podeEditarOTexto({ mexe: mexer, edita, alteracao: ehAlteracao(a.nome), incluiu: !!a.incluidaPorVoce }) };
 }
 
 const proximoFogo = (f: ArteDoCard['fogo']): ArteDoCard['fogo'] => (f === 3 ? 1 : ((f + 1) as 2 | 3));

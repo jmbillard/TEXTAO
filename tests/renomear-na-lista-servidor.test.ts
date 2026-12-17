@@ -383,6 +383,28 @@ describe('a lista muda a cópia do card (#339; #487: nada volta ao roteiro)', ()
     expect(Object.keys(fim.notas)).toEqual([chaveDeArte(a)]);
   });
 
+  it('#605: quem edita chamadas edita o texto da alteração que ele incluiu, e só dela; o "ver como" editor segue a mesma regra', async () => {
+    const { db, chefe, producao, aberta, naArte } = await preparado({ noTrello: 'PRIMEIRA', noTeable: 'PRIMEIRA', primeira: 'PRIMEIRA' });
+    await aberta();
+    darPapel(db, 'ana@empresa.com', 'editor');
+    const base = (await chefe('/api/eu')).url.replace('/api/eu', '');
+    const comoAna = (caminho: string, corpo: Record<string, unknown>) => fetch(base + caminho, { method: 'POST', body: JSON.stringify({ producao, ...corpo }), headers: { 'cf-access-authenticated-user-email': 'ana@empresa.com', 'content-type': 'application/json' } });
+    await naArte({ arte: 'trocar o selo', acao: 'incluir', alteracao: true });
+    expect((await comoAna('/api/producoes/arte', { arte: 'sorteio dia 13', acao: 'incluir', alteracao: true })).status).toBe(200);
+    const daAna = (await (await fetch(`${base}/api/producoes/aberta?producao=${producao}`, { headers: { 'cf-access-authenticated-user-email': 'ana@empresa.com' } })).json()) as { artesDoCard: { nome: string; incluidaPorVoce?: boolean }[] };
+    expect(daAna.artesDoCard.filter((a) => a.incluidaPorVoce).map((a) => a.nome)).toEqual(['ALTERAÇÃO: sorteio dia 13']);
+    // a dela, também de novo depois de editada; a do outro e a arte, não
+    expect((await comoAna('/api/producoes/renomear-arte', { arte: 'ALTERAÇÃO: sorteio dia 13', nome: 'ALTERAÇÃO: sorteio dia 12' })).status).toBe(200);
+    expect((await comoAna('/api/producoes/renomear-arte', { arte: 'ALTERAÇÃO: sorteio dia 12', nome: 'ALTERAÇÃO: sorteio no domingo' })).status).toBe(200);
+    expect((await comoAna('/api/producoes/renomear-arte', { arte: 'ALTERAÇÃO: trocar o selo', nome: 'ALTERAÇÃO: outro selo' })).status).toBe(403);
+    expect((await comoAna('/api/producoes/renomear-arte', { arte: 'PRIMEIRA', nome: 'OUTRA' })).status).toBe(403);
+    expect((await aberta()).artesDoCard.map((a) => a.nome)).toEqual(['PRIMEIRA', 'PAREDAO', 'ALTERAÇÃO: trocar o selo', 'ALTERAÇÃO: sorteio no domingo']);
+    // o administrador vendo como editor: edita a que ele incluiu, não a da Ana
+    const comoEditor = (corpo: Record<string, unknown>) => chefe('/api/producoes/renomear-arte', { method: 'POST', body: JSON.stringify({ producao, ...corpo }), headers: { 'x-ver-como': 'editor' } });
+    expect((await comoEditor({ arte: 'ALTERAÇÃO: sorteio no domingo', nome: 'ALTERAÇÃO: sorteio' })).status).toBe(403);
+    expect((await comoEditor({ arte: 'ALTERAÇÃO: trocar o selo', nome: 'ALTERAÇÃO: trocar o selo da Globo' })).status).toBe(200);
+  });
+
   it('#391: o card aberto diz o que ficou fora do card: as do acervo, as marcadas ✓ e as ✕, com o "N no texto · M a produzir"', async () => {
     const { chefe, aberta, roteiroDaProducao } = await preparado({ noTrello: 'HOJE', noTeable: 'HOJE', primeira: 'HOJE' });
     const id = roteiroDaProducao();

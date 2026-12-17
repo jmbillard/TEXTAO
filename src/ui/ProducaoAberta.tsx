@@ -1037,7 +1037,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
             fogo={daArte}
             notas={lida?.notas ?? {}}
             marcar={podeMexer ? marcar : undefined}
-            renomear={podeMexer ? (a, nome) => renomear(a.nome, nome) : undefined}
+            renomear={(a, nome) => renomear(a.nome, nome)}
+            podeEditar={artesDoCard.pode.editarOTexto}
             subirFogo={podeNoCard && daArte && card.etapa !== 'entregue' ? subirFogo : undefined}
             subirIa={podeNoCard && daArte && card.etapa !== 'entregue' ? subirIa : undefined}
             apagar={podeNoCard && daArte ? apagar : undefined}

@@ -751,6 +751,8 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     // os nomes que as artes do card já tiveram e a hora da última mudança de cada uma (#338)
     // #399: com o quem_id, a origem e o app, para a autoria do Trello
     nomesDasArtes: db.prepare("SELECT tipo, campo, antes, depois, quando, de_onde, quem_id, quem_nome, origem, app_do_trello FROM eventos WHERE producao_id = ? AND tipo IN ('arte-renomeada', 'arte-incluida') AND desfaz IS NULL ORDER BY quando, anotado_em"),
+    // #605: quem incluiu cada item pelo PROMeiro, seguindo os nomes (também os do desfazer)
+    quemIncluiu: db.prepare("SELECT tipo, antes, depois, quem_id, origem, desfaz FROM eventos WHERE producao_id = ? AND tipo IN ('arte-renomeada', 'arte-incluida') ORDER BY quando, anotado_em"),
     // o Teable acompanhou (#338): a coluna das artes passa a ser a lista de agora, sem as renomeadas e as incluídas
     artesAcompanhadas: db.prepare("UPDATE producoes SET artes = ?, artes_quantidade = ?, artes_renomeadas = '{}', artes_novas = ?, atualizada_em = ? WHERE id = ?"),
     // as Produções do Roteiro (#338: a edição do texto chega na hora) e o reenvio que passa o Roteiro para a cópia nova
@@ -1486,6 +1488,28 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
       const { [ka]: nivel, ...resto } = marcas;
       gravarMarcas(id, marca, kd in resto ? resto : { ...resto, [kd]: nivel });
     }
+  }
+
+  /**
+   * Quem incluiu cada item do card pelo PROMeiro (#605: quem edita chamadas edita o texto da alteração que incluiu), pela
+   * linha do tempo: o e-mail de quem incluiu, no nome de agora (o renomeio leva junto). A devolução do item apagado (o
+   * desfazer) não troca quem incluiu. O item do Trello e o do roteiro não têm.
+   * @returns Map { chave do nome de agora: e-mail }
+   */
+  function quemIncluiu(id) {
+    const k = chaveDeArte;
+    const dono = new Map();
+    for (const e of q.quemIncluiu.all(id)) {
+      if (!e.depois) continue;
+      if (e.tipo === 'arte-incluida') {
+        if (e.origem === ORIGEM_PROMEIRO && e.quem_id && !(e.desfaz && dono.has(k(e.depois)))) dono.set(k(e.depois), String(e.quem_id).toLowerCase());
+      } else if (e.antes && dono.has(k(e.antes))) {
+        const email = dono.get(k(e.antes));
+        dono.delete(k(e.antes));
+        dono.set(k(e.depois), email);
+      }
+    }
+    return dono;
   }
 
   /** As dúvidas guardadas (#347), como estão na coluna. */
@@ -2363,6 +2387,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     designersDasArtes: (id) => designersDasArtesDaLinha(q.doId.get(id)),
     nomeDoAutorNoTrello,
     fogoComONome,
+    quemIncluiu,
     artesEmDuvida,
     semDuvida,
     duvidaDe,

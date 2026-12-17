@@ -346,10 +346,22 @@ describe('quem pode nas artes', () => {
 
   it('mudar (apagar, o fogo, incluir, apontar): quem atribui arte com a ligação de designer, ou o designer do card', () => {
     // o administrador sem a ligação de designer mexe, mas não muda
-    expect(quemPodeNasArtes({ podeAtribuir: true, voce: null, designers: [] })).toEqual({ mexer: true, mudar: false });
-    expect(quemPodeNasArtes({ podeAtribuir: true, voce: 'Caio Prates', designers: [] })).toEqual({ mexer: true, mudar: true });
-    expect(quemPodeNasArtes({ podeAtribuir: false, voce: 'Lia Moraes', designers: ['Lia Moraes'] })).toEqual({ mexer: true, mudar: true });
-    expect(quemPodeNasArtes({ podeAtribuir: false, voce: null, designers: ['Lia Moraes'] })).toEqual({ mexer: false, mudar: false });
+    expect(quemPodeNasArtes({ podeAtribuir: true, voce: null, designers: [] })).toMatchObject({ mexer: true, mudar: false });
+    expect(quemPodeNasArtes({ podeAtribuir: true, voce: 'Caio Prates', designers: [] })).toMatchObject({ mexer: true, mudar: true });
+    expect(quemPodeNasArtes({ podeAtribuir: false, voce: 'Lia Moraes', designers: ['Lia Moraes'] })).toMatchObject({ mexer: true, mudar: true });
+    expect(quemPodeNasArtes({ podeAtribuir: false, voce: null, designers: ['Lia Moraes'] })).toMatchObject({ mexer: false, mudar: false });
+  });
+
+  it('#605: editar o texto: quem mexe, qualquer item; quem edita chamadas, só a alteração que incluiu', () => {
+    const item = (nome: string, incluidaPorVoce?: boolean) => ({ nome, itens: [nome], feita: false, fogo: 1 as const, ...(incluidaPorVoce ? { incluidaPorVoce } : {}) });
+    const editor = quemPodeNasArtes({ podeAtribuir: false, voce: null, designers: ['Lia Moraes'], edita: true });
+    expect(editor.editarOTexto(item('ALTERAÇÃO: selo', true))).toBe(true);
+    expect(editor.editarOTexto(item('ALTERAÇÃO: sorteio'))).toBe(false);
+    expect(editor.editarOTexto(item('VINHETA', true))).toBe(false);
+    const designer = quemPodeNasArtes({ podeAtribuir: false, voce: 'Lia Moraes', designers: ['Lia Moraes'] });
+    expect(designer.editarOTexto(item('ALTERAÇÃO: sorteio'))).toBe(true);
+    expect(designer.editarOTexto(item('VINHETA'))).toBe(true);
+    expect(quemPodeNasArtes({ podeAtribuir: false, voce: null, designers: [] }).editarOTexto(item('ALTERAÇÃO: selo', true))).toBe(false);
   });
 });
 

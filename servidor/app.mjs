@@ -175,7 +175,7 @@ import { demandasQueEntram } from '../src/modelo/colarDaPlanilha.ts';
 import { conferirHorarios, horariosArrumados, horariosDaConfiguracao } from '../src/modelo/horariosDoCartao.ts';
 import { criarAndamento } from './andamento.mjs';
 import { administradoresSalvos } from '../src/modelo/pessoas.ts';
-import { ADMIN, CONVIDADO, PERMISSOES, PRODUTOR_DA_EDICAO, leOsRoteirosDeTodos, pode, podeMexerNaArte, recusaDaClaquete, recusaDaPraca, semPlantaoDe, semPontoDe } from '../src/modelo/papeis.ts';
+import { ADMIN, CONVIDADO, PERMISSOES, PRODUTOR_DA_EDICAO, leOsRoteirosDeTodos, pode, podeEditarOTexto, podeMexerNaArte, recusaDaClaquete, recusaDaPraca, semPlantaoDe, semPontoDe } from '../src/modelo/papeis.ts';
 import { CABECALHO_DO_VER_COMO, PARAMETRO_DO_VER_COMO, papeisParaVer, papelVisto, permissoesVistas } from '../src/modelo/verComo.ts';
 import { criarPapeis } from './papeis.mjs';
 import { areasDaPessoa, areaDeEntrada } from '../src/modelo/areas.ts';
@@ -2753,19 +2753,22 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /**
    * A cópia das artes do card como as telas mostram (#160, #487): o nome, os itens, feita, o fogo e o nome de origem (o
    * nome no roteiro; sem ele, a arte não tem vínculo com o roteiro: a de fora do texto, a alteração, o card sem roteiro).
-   * O fogo da arte renomeada no card, sem marca no nome novo, é o da arte do roteiro (o roteiro não é reescrito).
+   * O fogo da arte renomeada no card, sem marca no nome novo, é o da arte do roteiro (o roteiro não é reescrito). Com
+   * `eu`, a alteração que ele incluiu vem com `incluidaPorVoce` (#605: quem edita chamadas edita o texto dela).
    * @param j a Produção de producoes.naJanela
    */
-  function artesDaCopia(id, j) {
+  function artesDaCopia(id, j, eu = null) {
     const fogo = j ? fogoDasArtes(j) : () => null;
     const ia = j ? iaDasArtes(j) : () => 0;
     const origens = producoes.origensDasArtes(id) ?? {};
     // #541: os designers de cada arte
     const designers = producoes.designersDasArtes(id);
+    const donos = eu?.email ? producoes.quemIncluiu(id) : null;
+    const suas = (a) => !!donos && ehAlteracao(a.nome) && donos.get(chaveDeArte(a.nome)) === eu.email.toLowerCase();
     return (j?.artes ?? []).map((a) => {
       const origem = origemDaArte(a.itens ?? [a.nome], origens);
       const deles = designers[chaveDeArte(a.nome)];
-      return { nome: a.nome, itens: a.itens, feita: a.feita, fogo: fogo(a, origem), ia: ia(a, origem), ...(origem ? { origem } : {}), ...(deles?.length ? { designers: deles } : {}) };
+      return { nome: a.nome, itens: a.itens, feita: a.feita, fogo: fogo(a, origem), ia: ia(a, origem), ...(origem ? { origem } : {}), ...(deles?.length ? { designers: deles } : {}), ...(suas(a) ? { incluidaPorVoce: true } : {}) };
     });
   }
   /** Copia os metadados para o documento compartilhado do roteiro (na memória, se a sala estiver aberta, ou no banco). */
@@ -7928,9 +7931,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const p = producao ? producoes.uma(producao) : null;
       if (!p || p.arquivada) return json(res, 404, { erro: 'Essa Produção não existe mais.' });
       const designer = pessoas.designerDoEmail(eu.email);
-      if (!podeMexerNaArte({ podeAtribuir: pode(eu, 'producoes') && !recusaNaPraca(eu, 'producoes', p.id), voce: designer?.nome ?? null, designers: p.designers }))
-        return json(res, 403, { erro: 'Mexer nas artes é de quem atribui arte, do designer do card e do administrador.' });
+      const mexe = podeMexerNaArte({ podeAtribuir: pode(eu, 'producoes') && !recusaNaPraca(eu, 'producoes', p.id), voce: designer?.nome ?? null, designers: p.designers });
       const [arte, nome] = [corpo.arte, corpo.nome].map((x) => (typeof x === 'string' ? semEspacoSobrando(x) : ''));
+      // #605: quem edita chamadas edita o texto da alteração que ele incluiu
+      const incluiu = () => producoes.quemIncluiu(p.id).get(chaveDeArte(arte)) === eu.email.toLowerCase();
+      if (!podeEditarOTexto({ mexe, edita: pode(eu, 'editar'), alteracao: ehAlteracao(arte), incluiu: !mexe && incluiu() }))
+        return json(res, 403, { erro: 'Mexer nas artes é de quem atribui arte, do designer do card e do administrador; quem edita chamadas muda só a alteração que incluiu.' });
       if (!arte || !chaveDeArte(nome)) return json(res, 400, { erro: 'Falta a arte e o nome novo.' });
       const grande = recusaDoTamanho(nome);
       if (grande) return json(res, 400, { erro: grande });
@@ -9072,7 +9078,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const p = typeof id === 'string' ? producoes.uma(id) : null;
     if (!p) return null;
     return {
-      artesDoCard: artesDaCopia(id, producoes.naJanela(id)),
+      artesDoCard: artesDaCopia(id, producoes.naJanela(id), eu),
       artesEmDuvida: producoes.artesEmDuvida(id),
       descricao: p.descricao ?? '',
       voce: eu?.email ? (pessoas.designerDoEmail(eu.email)?.nome ?? null) : null,
@@ -9181,7 +9187,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         return daPauta?.escrito || daPauta?.roteiro ? { ler: { ...(daPauta.escrito ? { escrito: daPauta.escrito } : {}), ...(daPauta.roteiro ? { roteiro: daPauta.roteiro } : {}) } } : {};
       })(),
       // #418: sem a marca "fora do texto": a arte que não está no texto é como as outras. #487: com o nome de origem
-      artesDoCard: artesDaCopia(id, j),
+      artesDoCard: artesDaCopia(id, j, eu),
       // #347: as artes do texto que não casaram sozinhas com nenhuma do card: "qual arte é esta?"
       artesEmDuvida: producoes.artesEmDuvida(id),
       // a versão do Roteiro, pela regra de versaoDoRoteiro (src/modelo/versoes.ts): V1 sem versão nova

@@ -61,7 +61,7 @@ export function useArtesDoCard(producao: string, { lida, card, voce, avisar, aoR
   useEffect(() => nucleo.aoResponder((r) => responder.current?.(r)), [nucleo]);
   const aviso = useRef(avisar);
   aviso.current = avisar;
-  const pode = quemPodeNasArtes({ podeAtribuir: temAPermissao('producoes', card?.praca), voce, designers: card?.designers });
+  const pode = quemPodeNasArtes({ podeAtribuir: temAPermissao('producoes', card?.praca), voce, designers: card?.designers, edita: temAPermissao('editar') });
 
   return useMemo(() => {
     const comAviso =

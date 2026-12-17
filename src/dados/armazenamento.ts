@@ -2328,6 +2328,8 @@ export interface ArteDoCard {
   origem?: string;
   /** #541: os designers da arte, quem foi posto nela (sem ninguém, vale para todos os designers do card) */
   designers?: string[];
+  /** #605: a alteração que quem pede incluiu (quem edita chamadas edita o texto dela) */
+  incluidaPorVoce?: boolean;
 }
 /** A dica de leitura (#487, regra 2): a arte do roteiro (o nome dele) que tem outro nome na cópia do card. */
 export type { DicaNoCard };

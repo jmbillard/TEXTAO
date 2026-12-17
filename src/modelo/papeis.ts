@@ -356,6 +356,12 @@ export const podeMexerNaArte = ({ podeAtribuir, voce = null, designers = [] }: {
   podeAtribuir || (!!voce && designers.some((d) => nomeComparavel(d) === nomeComparavel(voce)));
 
 /**
+ * Quem edita o texto de um item do card (#339, #605): quem mexe nas artes (podeMexerNaArte), qualquer item; quem edita
+ * chamadas, só a alteração que ele mesmo incluiu. O resto só vê.
+ */
+export const podeEditarOTexto = ({ mexe, edita, alteracao, incluiu }: { mexe: boolean; edita: boolean; alteracao: boolean; incluiu: boolean }): boolean => mexe || (edita && alteracao && incluiu);
+
+/**
  * Mudar o papel de alguém sem trancar ninguém fora: ninguém muda o próprio papel, e o último administrador (fora a
  * chave-mestra do Portainer) não deixa de ser.
  * @param admins os e-mails com o papel de administrador agora

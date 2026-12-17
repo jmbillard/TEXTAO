@@ -91,6 +91,17 @@ describe('a alteração se edita no item, como a arte (#605)', () => {
     expect(campo()!.maxLength).toBe(120);
   });
 
+  it('com o podeEditar (quem edita chamadas), só a alteração que ele incluiu abre o campo; a dos outros fica parada', () => {
+    act(() =>
+      raiz.render(
+        createElement(ListaDeAlteracoes, { alteracoes: [{ ...alteracao('ALTERAÇÃO: selo'), incluidaPorVoce: true }, alteracao('ALTERAÇÃO: sorteio')], antes: 2, desde: new Map(), fogo: false, notas: {}, renomear: vi.fn(), podeEditar: (a: ArteDoCard) => !!a.incluidaPorVoce, avisar: () => undefined }),
+      ),
+    );
+    expect(textoDoItem(3)).not.toBeNull();
+    expect(textoDoItem(4)).toBeNull();
+    expect(caixa.querySelectorAll('li.alteracao span.txt b')[0]!.textContent).toBe('sorteio');
+  });
+
   it('quem não muda vê o texto parado, sem o campo', () => {
     mostrar([alteracao('ALTERAÇÃO: selo')]);
     expect(caixa.querySelector('li.alteracao button.txt')).toBeNull();
