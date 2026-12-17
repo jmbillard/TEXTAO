@@ -1,6 +1,5 @@
-/* A Decupagem ao lado da folha (#460, a C do protótipo): a lista dos TCs (`ListaDosTcs`), o cartão da lateral (o
-   `BlocosDaDecupagem` com `tcs`), a folha que sobe abaixo de 1000 px (`FolhaDaDecupagem`) e o divisor
-   (`DivisorDaDecupagem`). A lista rola por dentro, dentro do raio do cartão. */
+/* A Decupagem da escrita (#460): a lista dos TCs (`ListaDosTcs`), o cartão da lateral (`CartaoDaDecupagem`) e a folha
+   que sobe abaixo de 1000 px (`FolhaDaDecupagem`). A lista rola por dentro, dentro do raio do cartão. */
 
 /* ---------- a lista ---------- */
 .decupagem-tcs { list-style: none; margin: 0; padding: 8px 4px 4px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scroll-padding-top: 8px; }
@@ -29,43 +28,8 @@
 .decupagem-tcs-moldura { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .decupagem-tcs-moldura > .decupagem-tcs { flex: 1 1 auto; }
 
-/* ---------- a coluna da Decupagem (a lateral da escrita e a da tela do roteiro), de 1000 px para cima ----------
-   a lateral vira a Decupagem, em toda a altura e presa na rolagem; a claquete e os outros cartões ficam atrás do botão e
-   entram e saem esmaecendo (o display anima no fim). A vaga deles abre e fecha na altura (o useCartoesDaColuna; o vão
-   de cada um vai na margem, não no gap, que saltaria), e a Decupagem desce e sobe junto; durante o movimento, o
-   conteúdo fica dentro da vaga. O botão e o divisor só existem aqui */
-.coluna-da-decupagem { display: flex; flex-direction: column; gap: 0; }
-.coluna-da-decupagem > .decupagem-ao-lado { margin-top: 14px; }
-.coluna-da-decupagem > :not(.decupagem-ao-lado, .decupagem-cartoes, .divisor-da-decupagem) { flex: none; margin-block: 14px 0; transition: opacity var(--medio) var(--suave), translate var(--medio) var(--suave), display var(--medio) allow-discrete; }
-.coluna-da-decupagem:not(.com-cartoes) > :not(.decupagem-ao-lado, .decupagem-cartoes, .divisor-da-decupagem) { display: none; opacity: 0; translate: 0 -6px; }
-.coluna-da-decupagem.mexendo-os-cartoes > :not(.decupagem-ao-lado, .decupagem-cartoes, .divisor-da-decupagem) { overflow: clip; }
-@starting-style { .coluna-da-decupagem.com-cartoes > :not(.decupagem-ao-lado, .decupagem-cartoes, .divisor-da-decupagem) { opacity: 0; translate: 0 -6px; } }
-.decupagem-cartoes { display: inline-flex; order: -1; align-items: center; justify-content: center; gap: 8px; flex: none; min-height: 36px; }
-.divisor-da-decupagem { position: absolute; top: 0; bottom: 0; left: -19px; width: 14px; cursor: col-resize; touch-action: none; z-index: 2; border-radius: 7px; }
-.divisor-da-decupagem::after { content: ''; position: absolute; top: 50%; left: 5px; width: 4px; height: 44px; margin-top: -22px; border-radius: 2px; background: var(--regua-forte); transition: background var(--rapido) var(--suave), height var(--rapido) var(--suave), margin-top var(--rapido) var(--suave); }
-.divisor-da-decupagem:hover::after, .divisor-da-decupagem.puxando::after, .divisor-da-decupagem:focus-visible::after { background: var(--ultra); height: 72px; margin-top: -36px; }
-.divisor-da-decupagem:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
-
-/* ---------- a folha de escrita (a escrita, a vista da edição) com a Decupagem ao lado ----------
-   a folha não guarda a margem dos balões (eles abrem por cima) */
-@media (min-width: 1000px) {
-  .pagina-escrita.com-decupagem:not(.modo-folha) .escrita { grid-template-columns: var(--colunas-da-decupagem, minmax(440px, 1fr) minmax(300px, 1fr)); }
-  .pagina-escrita.com-decupagem:not(.modo-folha) .escrita > .claquete-no-topo { grid-column: 1 / -1; }
-  .pagina-escrita.com-decupagem:not(.modo-folha) .escrita > .folha-escrita { grid-column: -3 / -2; }
-  .pagina-escrita.com-decupagem:not(.modo-folha) .escrita > .escrita-lado { grid-column: -2 / -1; position: sticky; top: 16px; align-self: start; display: flex; height: var(--coluna-maxima, calc(100dvh - 16px - 34px - 56px)); max-height: none; padding: 0; }
-  .pagina-escrita.com-decupagem .folha-escrita { --coluna-dos-comentarios: 0px; }
-  .pagina-escrita.com-decupagem .folha-escrita-corpo { padding-right: 0; }
-  .pagina-escrita.com-decupagem:not(.modo-folha, [data-visao='colunas']) .folha-escrita { padding-inline: 32px; }
-  /* nas Colunas, a cabeça na largura do protótipo: a folha já tem o recuo dele (76 px à esquerda e 24 px à direita,
-     escrita.css), e a cabeça vai de ponta a ponta do texto; a claquete cabe numa linha, sem quebrar no meio da data */
-  .pagina-escrita.com-decupagem[data-visao='colunas']:not(.modo-folha) .folha-escrita-cabeca { margin-inline: 0; padding-left: 20px; }
-}
-/* o minimapa, de 1360 px para cima, é a primeira coluna; abaixo disso, sai (minimapa.css) e o espaço vai para as duas */
-@media (min-width: 1360px) {
-  .pagina-escrita.com-decupagem:not(.modo-folha) .escrita:has(> .minimapa-trilho) { grid-template-columns: 80px var(--colunas-da-decupagem, minmax(440px, 1fr) minmax(300px, 1fr)); }
-}
-/* no arrasto do divisor, as colunas seguem o ponteiro sem animar, e o texto não se seleciona */
-.puxando-o-divisor { user-select: none; cursor: col-resize; }
+/* ---------- o cartão na lateral da escrita, de 1000 px para cima: a lista rola por dentro, numa altura de ler ---------- */
+.escrita-lado > .decupagem-ao-lado .decupagem-tcs { max-height: 360px; }
 
 /* ---------- a folha que sobe (abaixo de 1000 px e no celular) ----------
    a moldura tem o tamanho da tela e não pega o toque; a CaixaQueSobe mora nela, presa embaixo (acima da área segura),
@@ -84,18 +48,9 @@
 .folha-da-decupagem .decupagem-tc-ir { padding: 10px; font-size: 14.5px; min-height: 44px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .decupagem-tc-ir, .divisor-da-decupagem::after, .folha-da-decupagem .caixa-que-sobe { transition: none; }
-  .coluna-da-decupagem > * { transition: none !important; }
+  .decupagem-tc-ir, .folha-da-decupagem .caixa-que-sobe { transition: none; }
 }
-@media print { .divisor-da-decupagem, .decupagem-cartoes, .folha-da-decupagem { display: none !important; } }
-
-/* ---------- a tela do roteiro (a revisão e a leitura) com a Decupagem ao lado, de 1000 px para cima ----------
-   a lateral vira a coluna da Decupagem: na altura que cabe (`--coluna-maxima`, do useColunaQueCabe), sem rolar por fora
-   (a lista rola por dentro do cartão) */
-@media (min-width: 1000px) {
-  .area.com-decupagem, .area.larga.com-decupagem { grid-template-columns: var(--colunas-da-decupagem, minmax(440px, 1fr) minmax(300px, 1fr)); }
-  .area.com-decupagem > .lado { height: var(--coluna-maxima, calc(100dvh - 118px)); max-height: none; overflow: visible; padding: 0; margin: 0; }
-}
+@media print { .folha-da-decupagem { display: none !important; } }
 
 /* ---------- a Decupagem no fim da vista Folha (a que vai impressa) ----------
    a seção da revisão, sem o fundo: o fio em cima e a tabela na largura do texto, as colunas em proporção fixa */
@@ -110,13 +65,3 @@
 .decupagem-da-folha .decupagem tr.decupagem-grupo th { padding-top: 14px; font: 600 10.5px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
 .decupagem-da-folha .decupagem-imagem { font-style: italic; color: var(--tinta2); }
 .decupagem-da-folha .decupagem-incerta { font: 700 12px/1 var(--mono); font-style: normal; color: var(--ultra); }
-
-@media (min-width: 1000px) {
-/* com os cartões abertos, a coluna pode passar da altura: rola por dentro (como a lateral do #248), com a barra no vão da
-   direita, fora dos cantos dos cartões, e o divisor no vão da esquerda, dentro da área que rola; a Decupagem guarda uma
-   altura de ler */
-  :is(.area.com-decupagem > .lado, .pagina-escrita.com-decupagem:not(.modo-folha) .escrita > .escrita-lado).com-cartoes { overflow-y: auto; overscroll-behavior: contain; padding-inline: 19px 10px; margin-inline: -19px -10px; scrollbar-width: thin; scrollbar-color: transparent transparent; }
-  .coluna-da-decupagem.com-cartoes:is(:hover, :focus-within) { scrollbar-color: var(--regua-forte) transparent; }
-  .coluna-da-decupagem.com-cartoes > .divisor-da-decupagem { left: 0; }
-  .coluna-da-decupagem.com-cartoes > .decupagem-ao-lado:not([data-recolhida]) { min-height: 240px; }
-}

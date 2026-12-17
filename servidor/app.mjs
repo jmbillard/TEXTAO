@@ -49,6 +49,8 @@ import { LEITURA_VELHA, criarChecklistDoCard } from './checklist-do-card.mjs';
 import { criarTempos, limiteDosTempos } from './tempos.mjs';
 import { criarMudancaDeArte } from './mudanca-de-arte.mjs';
 import { ESPERA_DO_TRELLO_MS, criarApagarDoCard } from './apagar-do-card.mjs';
+import { criarPendencias, pessoaDasPendencias } from './pendencias.mjs';
+import { pendencias } from '../src/modelo/pendencias.ts';
 import { ENVIO_HERDADO, criarProducoes } from './producoes.mjs';
 import { ROTA_PUBLICA, criarAnexos, idDoCaminho, pedacoPedido, posterPublico } from './anexos.mjs';
 import { RecusaDoFilme, criarEdicaoDoFilme, criarHistoricoDosFilmes } from './edicao-do-filme.mjs';
@@ -140,7 +142,7 @@ import { producaoDaLinha as producaoDaClaqueteDaPauta } from '../src/modelo/prod
 import { DIAS_DOS_AVISOS, alteracoesParaAvisar, avisosDoHoje, versoesParaAvisar } from '../src/modelo/avisosDoHoje.ts';
 import { CHAVE_DOS_DIAS_DA_AGENDA, recusaDosDiasDaAgenda } from '../src/modelo/agendaNaSanfona.ts';
 import { CHAVE_DA_ORDEM_DOS_CARDS, CHAVE_DO_QUADRO, recusaDaOrdemDosCards, recusaDoQuadro } from '../src/modelo/quadroDasProducoes.ts';
-import { CHAVE_DA_ORDEM, CHAVE_DAS_COMPACTAS, CHAVE_DOS_TAMANHOS, CHAVE_DOS_TAMANHOS_POR_PRACA, CHAVE_DOS_DIAS, CHAVE_DOS_RECOLHIDOS, DIAS_DO_ENTREGUE, blocosDasProducoes, diaDoPrazo, recusaDaOrdem, recusaDasCompactas, recusaDosTamanhos, recusaDosTamanhosPorPraca, recusaDosDias, recusaDosRecolhidos } from '../src/modelo/producoesPorPraca.ts';
+import { CHAVE_DA_ORDEM, CHAVE_DAS_COMPACTAS, CHAVE_DOS_TAMANHOS, CHAVE_DOS_TAMANHOS_POR_PRACA, CHAVE_DOS_DIAS, CHAVE_DOS_RECOLHIDOS, CHAVE_DAS_PRACAS_DESLIGADAS, recusaDasPracasDesligadas, DIAS_DO_ENTREGUE, blocosDasProducoes, diaDoPrazo, recusaDaOrdem, recusaDasCompactas, recusaDosTamanhos, recusaDosTamanhosPorPraca, recusaDosDias, recusaDosRecolhidos } from '../src/modelo/producoesPorPraca.ts';
 import { SEM_LIGACAO, SEM_LIGACAO_DO_ADMIN, criarEtapaDaProducao } from './etapa-da-producao.mjs';
 import { NOME_DA_ARTE, criarCardDaProducao } from './card-da-producao.mjs';
 import { chaveDoRascunho, criarPedidoAvulso } from './pedido-avulso.mjs';
@@ -1928,6 +1930,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   };
   const apagarDoCard = criarApagarDoCard({ producoes, duplicadas: () => geracao.duplicadas, teable: linhaDoTeable, prazoMs: esperaDoApagar });
   apagarDoCard.retomar();
+  // as Pendências (#594): o roteiro guardado que foi para o card (a coluna roteiro da tabela dos cards de um caso)
+  const envioDoCard = db.prepare('SELECT em FROM envios WHERE card_id = ? ORDER BY em DESC LIMIT 1');
+  const leituraDasPendencias = criarPendencias({ duplicadas: () => geracao.duplicadas, producoes, envioDoCard: (card) => envioDoCard.get(card) ?? null });
   const leituraDosChecklists = agendar(() => releituraPronta.then(() => checklistDoCard.releitura()), 5 * UM_MINUTO);
   leituraDosChecklists?.unref?.();
 
@@ -6609,8 +6614,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           if (recusa) return json(res, 400, { erro: recusa });
           continue;
         }
-        if (chave === CHAVE_DOS_RECOLHIDOS || chave === CHAVE_DA_ORDEM) {
-          const recusa = chave === CHAVE_DA_ORDEM ? recusaDaOrdem(valor) : recusaDosRecolhidos(valor);
+        if (chave === CHAVE_DOS_RECOLHIDOS || chave === CHAVE_DA_ORDEM || chave === CHAVE_DAS_PRACAS_DESLIGADAS) {
+          // #607: as praças desligadas no filtro da Dock, por pessoa, como os recolhidos: a lista das siglas
+          const recusa = chave === CHAVE_DA_ORDEM ? recusaDaOrdem(valor) : chave === CHAVE_DAS_PRACAS_DESLIGADAS ? recusaDasPracasDesligadas(valor) : recusaDosRecolhidos(valor);
           if (recusa) return json(res, 400, { erro: recusa });
           continue;
         }
@@ -7606,6 +7612,20 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const producao = (busca.get('producao') ?? '').trim().slice(0, 100);
       if (!card && !producao) return json(res, 400, { erro: 'Falta o card ou a Produção.' });
       return json(res, 200, producoes.linhaDoTempo({ card, producao }));
+    }
+    if (caminho === '/api/pendencias') {
+      // as Pendências (#594), só do Administrador agindo como ele mesmo (no "ver como", o papel visto não as vê): os
+      // casos de Duplicadas de todas as praças e as contagens das abas na praça do endereço (?praca=)
+      if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
+      if (!administraDeVerdade(eu)) return json(res, 403, { erro: 'As Pendências são só do Administrador.' });
+      try {
+        const entrada = await leituraDasPendencias.ler();
+        const praca = (new URL(req.url, 'http://x').searchParams.get('praca') ?? '').trim().slice(0, 20) || null;
+        return json(res, 200, { ...entrada, listas: pendencias(entrada, { pessoa: pessoaDasPendencias(true), praca }).listas });
+      } catch (e) {
+        console.warn(`[pendencias] ${e instanceof Error ? e.message : e}`);
+        return json(res, 502, { erro: `Não consegui ler as Pendências: ${e instanceof Error ? e.message : e}` });
+      }
     }
     if (caminho === '/api/duplicadas' || ['caso', 'registro', 'ignorar', 'reabrir', 'apagar', 'modo', 'copia', 'recriar', 'apagar-producao', 'devolver-producao'].some((r) => caminho === `/api/duplicadas/${r}`)) return rotaDasDuplicadas(req, res, eu, caminho);
     if (caminho === '/api/cadastros/ilhas' || caminho.startsWith('/api/cadastros/ilhas/')) return rotaDasIlhas(req, res, eu, caminho);

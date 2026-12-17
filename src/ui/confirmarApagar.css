@@ -1,0 +1,15 @@
+/* A confirmação do apagar (#594): sem caixa própria, abre no lugar de onde foi pedida; os botões quebram o texto, nunca
+   cortam. Só tokens. */
+.confirmar-apagar { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 2px 0 14px; animation: confirmar-apagar-surge var(--medio) var(--suave) both; }
+.confirmar-apagar-texto { margin: 0; overflow-wrap: anywhere; }
+.confirmar-apagar-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-width: 0; }
+.confirmar-apagar-acoes .botao { height: auto; min-height: 34px; padding: 6px 13px; white-space: normal; text-align: left; line-height: 1.25; }
+.confirmar-apagar-acoes .botao:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
+.confirmar-apagar-perigo { gap: 6px; color: var(--perigo); border-color: color-mix(in srgb, var(--perigo) 40%, var(--regua)); font-weight: 600; }
+.confirmar-apagar-visto { display: flex; align-items: center; gap: 10px; min-height: 34px; font-weight: 500; cursor: pointer; }
+.confirmar-apagar-visto input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--tinta); }
+@keyframes confirmar-apagar-surge { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .confirmar-apagar { animation: none; } }
+@media (max-width: 600px), (pointer: coarse) {
+  .confirmar-apagar-acoes .botao, .confirmar-apagar-visto { min-height: 44px; }
+}

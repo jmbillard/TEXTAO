@@ -1470,21 +1470,24 @@ export type EstadoDaAba = { ativa: boolean; total: number; abrir: () => void };
  * aria-label, #226); ativa, o ícone, o nome e o número na cor do texto, no peso (`abas-cad`). Sóbria: sem rabisco e
  * sem laranja, que ficam só nos caminhos do topo.
  * @param mostrarNome o nome também com a aba fechada (as abas com texto, sem ícone que as diga)
+ * @param semZero a aba sem nada fica sem o número (só o ícone fechada; o nome aberta): o número aparece só onde há o que
+ *   fazer (as Pendências, #594)
  */
-export function AbaDaLista({ nome, icone, aba, classe, mostrarNome = false }: { nome: string; icone?: React.ReactNode; aba: EstadoDaAba; classe?: string; mostrarNome?: boolean }) {
+export function AbaDaLista({ nome, icone, aba, classe, mostrarNome = false, semZero = false }: { nome: string; icone?: React.ReactNode; aba: EstadoDaAba; classe?: string; mostrarNome?: boolean; semZero?: boolean }) {
+  const semNumero = semZero && aba.total === 0;
   return (
-    <button role="tab" className={classe} aria-selected={aba.ativa} title={aba.ativa || mostrarNome ? undefined : nome} aria-label={aba.ativa || mostrarNome ? undefined : `${nome} ${aba.total}`} onClick={aba.abrir}>
+    <button role="tab" className={classe} aria-selected={aba.ativa} title={aba.ativa || mostrarNome ? undefined : nome} aria-label={aba.ativa || mostrarNome ? undefined : semNumero ? nome : `${nome} ${aba.total}`} onClick={aba.abrir}>
       {icone && <IconeDoSeletor escolhido={aba.ativa}>{icone}</IconeDoSeletor>}
       {aba.ativa ? (
         <span className="rot">
-          {nome} <b>{aba.total}</b>
+          {nome} {!semNumero && <b>{aba.total}</b>}
         </span>
       ) : mostrarNome ? (
         <span className="rot-fechada">
-          {nome} <sup>{aba.total}</sup>
+          {nome} {!semNumero && <sup>{aba.total}</sup>}
         </span>
       ) : (
-        <sup>{aba.total}</sup>
+        !semNumero && <sup>{aba.total}</sup>
       )}
     </button>
   );

@@ -1,0 +1,123 @@
+// @vitest-environment node
+import { createServer } from 'node:http';
+import { afterEach, describe, expect, it } from 'vitest';
+// @ts-expect-error módulo JS sem tipos
+import { abrirBanco, criarApp } from '../servidor/app.mjs';
+// @ts-expect-error módulo JS sem tipos
+import { TEABLE_FALSO, teableFalso } from './fixtures/teable-falso.mjs';
+// @ts-expect-error módulo JS sem tipos
+import { criarTrello } from '../servidor/trello.mjs';
+import { darPapel } from './fixtures/papeis';
+import { CABECALHO_DO_VER_COMO } from '../src/modelo/verComo';
+import type { CasoDasPendencias, ContagemDaLista } from '../src/modelo/pendencias';
+
+/* A rota de leitura das Pendências (#594), com o servidor de verdade, o banco na memória e o Teable e o Trello de
+   mentira (claquetes e cards inventados): só o Administrador lê; os casos ignorados antes continuam fora; a lixeira das
+   Duplicadas tira o card e fecha o caso, e o desfazer devolve. */
+
+const DIA = 86_400_000;
+const ha = (n: number) => new Date(Date.now() - n * DIA).toISOString();
+const card = (n: number) => `c0ffee${String(n).padStart(18, '0')}`;
+const registro = (id: string, fields: Record<string, unknown>) => ({ id, fields });
+const NOMES = { ARTE_producao: 'arte_producao_pg', exibicoes: 'exibicoes_pg', designers: 'designers_pg' };
+const CHEFE = 'chefe@empresa.com';
+const ENV = { TRELLO_AVISO: '0', CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso', TRELLO_KEY: 'chave-falsa', TRELLO_TOKEN: 'token-falso-do-trello', TRELLO_LISTA_SP: 'entradaSP', TRELLO_SAIDA_SP: 'saidaSP', TRELLO_QUADRO: 'quadroFalso' };
+const VIRADA = 'Virada na Avenida 31/12 SP';
+const PRAIA = 'Praia Fictícia 20/12 RJ';
+
+let parar: (() => Promise<void>) | null = null;
+afterEach(async () => {
+  await parar?.();
+  parar = null;
+});
+
+type Leitura = { duplicadas: CasoDasPendencias[]; listas: ContagemDaLista[] };
+
+async function preparado() {
+  const pedidosAoTrello: string[] = [];
+  const db = abrirBanco(':memory:');
+  const linhas = [
+    registro('recUm', { card_ID: card(1), claquete: VIRADA, praca: 'SP', status: '["ENTRADA"]', designers: '["Designer Fictícia"]', artes: 'VINHETA | HOJE', arquivado: true, data_entrada: ha(3), __last_modified_time: ha(3) }),
+    registro('recDois', { card_ID: card(2), claquete: VIRADA, praca: 'SP', status: '["ENTRADA"]', designers: '[]', artes: 'VINHETA', data_entrada: ha(2), __last_modified_time: ha(2) }),
+    registro('recTres', { card_ID: card(3), claquete: PRAIA, praca: 'RJ', status: '["ENTRADA"]', designers: '[]', artes: 'HOJE', data_entrada: ha(4), __last_modified_time: ha(4) }),
+    registro('recQuatro', { card_ID: card(4), claquete: PRAIA, praca: 'RJ', status: '["ENTRADA"]', designers: '[]', artes: 'HOJE', data_entrada: ha(1), __last_modified_time: ha(1) }),
+  ];
+  const teable = teableFalso(NOMES, { registros: { ARTE_producao: linhas, exibicoes: [], designers: [] } });
+  const buscar = async (endereco: string, init: RequestInit = {}) => {
+    if (endereco.startsWith(TEABLE_FALSO.TEABLE_URL)) return teable(endereco, init);
+    const url = new URL(endereco);
+    const metodo = init.method ?? 'GET';
+    pedidosAoTrello.push(`${metodo} ${url.pathname}`);
+    const doCard = /^\/1\/cards\/([0-9a-f]{24})$/.exec(url.pathname);
+    if (doCard) return metodo === 'DELETE' ? Response.json({}) : Response.json({ id: doCard[1], closed: false, checklists: [] });
+    return Response.json([]);
+  };
+  const app = criarApp({ db, env: ENV, buscarNoTeable: teable, abrirPg: teable.abrirPg, trello: (env: unknown, deps: Record<string, unknown>) => criarTrello(env, { ...deps, buscar }) });
+  const servidor = createServer(app);
+  await new Promise<void>((ok) => servidor.listen(0, ok));
+  parar = async () => {
+    await app.fechar();
+    await new Promise<void>((ok) => servidor.close(() => ok()));
+  };
+  await app.tabelasProntas;
+  await app.releituraPronta;
+  await app.pessoasProntas;
+  const base = `http://localhost:${(servidor.address() as { port: number }).port}`;
+  const como =
+    (email: string, verComo?: string) =>
+    (caminho: string, init: RequestInit = {}) =>
+      fetch(base + caminho, { ...init, headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json', ...(verComo ? { [CABECALHO_DO_VER_COMO]: verComo } : {}), ...init.headers } });
+  const chefe = como(CHEFE);
+  const post = (caminho: string, corpo: unknown) => chefe(caminho, { method: 'POST', body: JSON.stringify(corpo) });
+  const ler = async (praca = '') => (await (await chefe(`/api/pendencias${praca ? `?praca=${praca}` : ''}`)).json()) as Leitura;
+  return { db, como, chefe, post, ler, pedidosAoTrello };
+}
+
+describe('a rota de leitura das Pendências', () => {
+  it('devolve ao Administrador os casos de duplicada, com os cards que a tabela compara, e a contagem da aba', async () => {
+    const { ler } = await preparado();
+    const l = await ler();
+    expect(l.listas).toEqual([{ id: 'duplicadas', nome: 'Duplicadas', icone: 'paginas', comPraca: true, total: 2 }]);
+    const virada = l.duplicadas.find((c) => c.titulo === VIRADA)!;
+    expect(virada.praca).toBe('SP');
+    // do card que entrou primeiro ao mais novo
+    expect(virada.cards.map((c) => c.codigo)).toEqual([card(1).slice(-4), card(2).slice(-4)]);
+    expect(virada.cards[0]).toMatchObject({ card: card(1), claquete: VIRADA, designers: ['Designer Fictícia'], roteiro: null, url: `https://trello.com/c/${card(1)}` });
+    expect(virada.cards[0].artes.map((a) => a.nome)).toEqual(['VINHETA', 'HOJE']);
+    expect(virada.cards[0].producao).toEqual(expect.any(String));
+  });
+
+  it('a praça do endereço vale para a contagem', async () => {
+    const { ler } = await preparado();
+    expect((await ler('RJ')).listas[0].total).toBe(1);
+  });
+
+  it('recusa quem não é Administrador, e o Administrador no "ver como" outro papel', async () => {
+    const { db, como } = await preparado();
+    darPapel(db, 'ana@empresa.com', 'designer');
+    expect((await como('ana@empresa.com')('/api/pendencias')).status).toBe(403);
+    expect((await como(CHEFE, 'designer')('/api/pendencias')).status).toBe(403);
+    expect((await como(CHEFE)('/api/pendencias', { method: 'POST', body: '{}' })).status).toBe(405);
+  });
+
+  it('os casos ignorados antes (na tela antiga) continuam fora da lista', async () => {
+    const { ler, post } = await preparado();
+    const praia = (await ler()).duplicadas.find((c) => c.titulo === PRAIA)!;
+    expect((await post('/api/duplicadas/ignorar', { id: praia.id, dias: 90, motivo: 'pedidos diferentes' })).status).toBe(200);
+    const l = await ler();
+    expect(l.duplicadas.map((c) => c.titulo)).toEqual([VIRADA]);
+    expect(l.listas[0].total).toBe(1);
+  });
+
+  it('a lixeira apaga pela rota que já existe e fecha o caso; o desfazer devolve o caso; nada vai ao Trello antes do prazo', async () => {
+    const { ler, post, pedidosAoTrello } = await preparado();
+    const virada = (await ler()).duplicadas.find((c) => c.titulo === VIRADA)!;
+    const [sai, fica] = virada.cards;
+    const r = await post('/api/duplicadas/apagar-producao', { producao: sai.producao, fica: fica.producao });
+    expect(r.status).toBe(200);
+    expect((await ler()).duplicadas.map((c) => c.titulo)).toEqual([PRAIA]);
+    expect((await post('/api/duplicadas/devolver-producao', { producao: sai.producao })).status).toBe(200);
+    expect((await ler()).duplicadas.map((c) => c.titulo).sort()).toEqual([PRAIA, VIRADA].sort());
+    expect(pedidosAoTrello.filter((p) => !p.startsWith('GET '))).toEqual([]);
+  });
+});

@@ -84,3 +84,6 @@ import './ui/materialDoRoteiro.css';
 import './ui/decupagemAoLado.css';
 import './ui/vitrine/vitrine.css';
 import './ui/semRolagemLateral.css';
+import './ui/confirmarApagar.css';
+import './ui/comparacaoDosCards.css';
+import './ui/pendencias.css';

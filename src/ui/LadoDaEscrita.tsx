@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { Editor } from '@tiptap/core';
 import type { EnviosDoEscrito } from '../dados/armazenamento';
 import { tipoDoNo } from '../editor/escrita';
@@ -9,8 +9,7 @@ import { arquivosDoRoteiro, decupagemDaEdicao, origemPeloArquivo, type ArquivoDo
 import { artesDoTexto, SOBRE_O_TIPO } from '../modelo/trecho';
 import { nomesDosTipos, normalizarSubtipo, type Meta, type NoJSON } from '../modelo/tipos';
 import { AJUDA_DAS_ARTES, ArtesQueRecolhem, CartaoQueRecolhe } from './ArtesQueRecolhem';
-import { BotaoDosCartoes, CartaoDaDecupagem, DecupagemDaEdicao, DivisorDaDecupagem, useCartoesDaColuna, type DecupagemLida, type OrigemDoTc } from './DecupagemDoRoteiro';
-import { useColunaQueCabe } from './colunaQueCabe';
+import { CartaoDaDecupagem, DecupagemDaEdicao, type DecupagemLida, type OrigemDoTc } from './DecupagemDoRoteiro';
 import { useDocDoEditor, type DocLido } from './docDoEditor';
 import { EnviosDaEscrita } from './EnviarDaEscrita';
 import { useRecolhidoNoNavegador } from './guardadoNoNavegador';
@@ -27,11 +26,7 @@ import { Vagas } from './vagas';
    citados no texto; o andamento da arte com os envios (#194); e as Artes (#190). No tablet e no celular, a claquete sobe para cima da folha (CSS).
    A edição (#460), que lê o último aprovado: a claquete só para ler, o Material primeiro (com o ponto de montagem do MC
    deste computador), o Tempo, a Decupagem com todo TC e as Artes; abaixo de 1000 px, a lateral vem antes da folha.
-   De 1000 px para cima (#460, a C do protótipo), a lateral é a Decupagem, ao lado da folha, com o divisor; a claquete e os
-   outros cartões ficam atrás do botão "Claquete e cartões" (de 1000 a 1180 px, a claquete sobe para cima das duas). */
-
-/** O que fica livre embaixo da coluna da Decupagem: o rodapé da escrita e o respiro acima dele. */
-const PE_DA_COLUNA = 34 + 56;
+   De 1000 px para cima, a Decupagem é o último cartão da lateral. */
 
 /** O que a claquete da escrita mostra e muda (na edição, #460, só mostra). */
 export interface ClaqueteNoLado {
@@ -67,52 +62,35 @@ interface Props {
   edicao?: boolean;
   /** o aviso do copiar caminho */
   avisar: (texto: string) => void;
-  /** a Decupagem ao lado da folha (de 1000 px para cima) */
-  aoLado?: DecupagemAoLado;
-  /** a claquete fica em cima da folha (`ClaqueteNoTopo`), fora da lateral */
-  semClaquete?: boolean;
+  /** a Decupagem no cartão da lateral (de 1000 px para cima) */
+  decupagem?: DecupagemNaLateral;
 }
 
-/** A Decupagem ao lado: os TCs lidos e o arrasto de quem escreve. */
-export interface DecupagemAoLado {
+/** A Decupagem na lateral: os TCs lidos e o arrasto de quem escreve. */
+export interface DecupagemNaLateral {
   lida: DecupagemLida;
   arrasta: boolean;
 }
 
-export function LadoDaEscrita({ id, comEnvios, vezDosEnvios, aoLerEnvios, editor, escreve, arteAberta, abrirArte, claquete, duracaoAlvoSeg, edicao, avisar, aoLado, semClaquete = false }: Props) {
-  // a coluna da Decupagem cabe na tela já antes de rolar: vai de onde começa até acima do rodapé
-  const eu = useRef<HTMLElement>(null);
-  const cartoes = useCartoesDaColuna(eu);
-  useColunaQueCabe(eu, eu, aoLado ? 'coluna' : null, { alto: 16, pe: PE_DA_COLUNA });
+export function LadoDaEscrita({ id, comEnvios, vezDosEnvios, aoLerEnvios, editor, escreve, arteAberta, abrirArte, claquete, duracaoAlvoSeg, edicao, avisar, decupagem }: Props) {
   return (
-    <aside ref={eu} className={`escrita-lado${aoLado ? ` coluna-da-decupagem${cartoes.classe}` : ''}`} aria-label="Ao lado do roteiro" data-edicao={edicao ? '' : undefined}>
-      {aoLado && <BotaoDosCartoes abertos={cartoes.abertos} alternar={cartoes.alternar} />}
-      {aoLado && <DivisorDaDecupagem />}
-      {claquete && editor && !semClaquete && <ClaqueteDaFolha editor={editor} {...claquete} />}
+    <aside className="escrita-lado" aria-label="Ao lado do roteiro" data-edicao={edicao ? '' : undefined}>
+      {claquete && editor && <ClaqueteDaFolha editor={editor} {...claquete} />}
       {edicao && editor && <MaterialDoLado editor={editor} edicao avisar={avisar} />}
       {editor && <CartaoDoTempo editor={editor} duracaoAlvoSeg={duracaoAlvoSeg} />}
       {!edicao && editor && <MaterialDoLado editor={editor} avisar={avisar} />}
-      {/* ao lado da folha, a Decupagem é a da coluna (com a origem); abaixo de 1000 px, a tabela da edição */}
-      {edicao && editor && !aoLado && <DecupagemDoAprovado editor={editor} />}
+      {/* de 1000 px para cima, a Decupagem é o cartão dos TCs (com a origem); abaixo, a tabela da edição */}
+      {edicao && editor && !decupagem && <DecupagemDoAprovado editor={editor} />}
       {comEnvios && <EnviosDaEscrita id={id} vez={vezDosEnvios} aoLer={aoLerEnvios} />}
       {editor && <ArtesDaEscrita editor={editor} escreve={escreve} arteAberta={arteAberta} abrirArte={abrirArte} />}
-      {aoLado && <DecupagemDoLado editor={editor} edicao={!!edicao} {...aoLado} />}
+      {decupagem && <DecupagemDoLado editor={editor} edicao={!!edicao} {...decupagem} />}
     </aside>
   );
 }
 
-/** A claquete em cima da folha e da Decupagem (de 1000 a 1180 px), fora da lateral. */
-export function ClaqueteNoTopo({ editor, claquete }: { editor: Editor; claquete: ClaqueteNoLado }) {
-  return (
-    <div className="claquete-no-topo">
-      <ClaqueteDaFolha editor={editor} {...claquete} />
-    </div>
-  );
-}
-
-/** A Decupagem ao lado da folha: aberta de começo; o recolhido fica neste navegador. Na vista da edição, cada TC com a
+/** A Decupagem na lateral: aberta de começo; o recolhido fica neste navegador. Na vista da edição, cada TC com a
     origem, como na tabela da edição. */
-function DecupagemDoLado({ editor, lida, arrasta, edicao }: { editor: Editor | null; edicao: boolean } & DecupagemAoLado) {
+function DecupagemDoLado({ editor, lida, arrasta, edicao }: { editor: Editor | null; edicao: boolean } & DecupagemNaLateral) {
   const [recolhida, alternar] = useRecolhidoNoNavegador('promeiro:escrita.decupagem-ao-lado', true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const origem = useMemo(() => (edicao && editor ? origemNaEdicao(editor) : undefined), [edicao, editor, lida]);

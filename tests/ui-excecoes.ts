@@ -53,6 +53,7 @@ export const SEM_LINHA_NO_CATALOGO: Record<string, { motivo: string; nomes: stri
   'src/ui/BuscaDasProducoes.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['AchadoDaProducao'] },
   'src/ui/CabecaDaFolha.tsx': { motivo: 'seção da folha de escrita, saiu da TelaDeEscrita (#460); não é peça reaproveitada', nomes: ['CabecaDaFolha'] },
   'src/ui/Cadastros.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['Cadastros'] },
+  'src/ui/Pendencias.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['Pendencias'] },
   'src/ui/CadastrosDaEquipe.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['AbaDosCadastros'] },
   'src/ui/CadeadoDoTexto.tsx': { motivo: 'peça reaproveitável sem linha no catálogo: catalogar (e pôr na Vitrine)', nomes: ['CadeadoDoTexto'] },
   'src/ui/Campanhas.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['ListaDasCampanhas', 'PaginaDaCampanha'] },

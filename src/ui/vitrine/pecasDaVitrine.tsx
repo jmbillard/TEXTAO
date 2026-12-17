@@ -12,7 +12,7 @@ import { ArtesQueRecolhem, CabecaQueRecolhe, CartaoQueRecolhe, Dobra, MaisQueAbr
 import { ReguaDoTempo, TempoEmNumero } from '../ReguaDoTempo';
 import { LinhaDosPalpites } from '../LinhaDosPalpites';
 import { MaterialDoRoteiro, PontoDeMontagem } from '../MaterialDoRoteiro';
-import { BotaoDosCartoes, CartaoDaDecupagem, DecupagemDaEdicao, DivisorDaDecupagem, type DecupagemLida, type OrigemDoTc } from '../DecupagemDoRoteiro';
+import { CartaoDaDecupagem, DecupagemDaEdicao, type DecupagemLida, type OrigemDoTc } from '../DecupagemDoRoteiro';
 import { decupagemDoTexto, trechosComTexto, type TrechoDaFolha } from '../../modelo/decupagem';
 import { arquivosDoRoteiro, decupagemDaEdicao } from '../../modelo/materialDoRoteiro';
 import { ResumoDoMandar, type OQueVai } from '../ResumoDoMandar';
@@ -34,6 +34,9 @@ import { ArquivosDoComentario, ArquivosParaMandar } from '../ArquivosDaConversa'
 import { ImagemEmTelaCheia } from '../ImagemEmTelaCheia';
 import { BotaoDoGravador, GravadorDeVoz, PlayerDeVoz } from '../MensagemDeVoz';
 import { CaixinhaDoDesfazer } from '../desfazer';
+import { ComparacaoDosCards } from '../ComparacaoDosCards';
+import { ConfirmarApagar } from '../ConfirmarApagar';
+import type { CardDoCaso } from '../../modelo/pendencias';
 import { EscolhaDoEstilo } from '../EstiloVisual';
 import { RecomecarADemo } from '../RecomecarADemo';
 import { EtiquetaDaCampanha } from '../EtiquetaDaCampanha';
@@ -303,31 +306,11 @@ const TCS_DE_EXEMPLO: DecupagemLida = { de: null, tcs: decupagemDoTexto(TRECHOS_
 const SEM_TC: DecupagemLida = { de: null, tcs: [], trechos: 0 };
 /** Na vista da edição, a origem de cada TC: a dele ou o arquivo citado no roteiro. */
 const ORIGEM_DE_EXEMPLO: OrigemDoTc = (t) => ({ origem: t.origem || 'SERIE_EPISODIO_03_v2.mxf', origemIncerta: false });
-function DecupagemAoLadoDeExemplo({ lida, origem }: { lida: DecupagemLida; origem?: OrigemDoTc }) {
+function DecupagemNaLateralDeExemplo({ lida, origem }: { lida: DecupagemLida; origem?: OrigemDoTc }) {
   const [recolhida, setRecolhida] = useState(false);
   return (
     <div style={{ height: 420, display: 'flex', flexDirection: 'column' }}>
       <CartaoDaDecupagem editor={null} lida={lida} recolhida={recolhida} alternar={() => setRecolhida((r) => !r)} arrasta={false} origem={origem} />
-    </div>
-  );
-}
-/** O divisor entre uma folha e uma lista de mentira, na grade de duas colunas (arrasta de verdade; a posição fica no
-    navegador, como no editor). Em 80%: os mínimos das duas colunas (440 e 300 px) não cabem na largura da peça. */
-function DivisorNaVitrine() {
-  const [abertos, setAbertos] = useState(false);
-  return (
-    <div style={{ zoom: 0.8, display: 'grid', gridTemplateColumns: 'var(--colunas-da-decupagem, minmax(440px, 1fr) minmax(300px, 1fr))', gap: 24 }}>
-      <article className="cartao" style={{ minHeight: 220, padding: 24 }}>
-        <p style={{ margin: 0 }}>A folha</p>
-      </article>
-      <aside className={`coluna-da-decupagem${abertos ? ' com-cartoes' : ''}`} style={{ position: 'relative', height: 220 }}>
-        <BotaoDosCartoes abertos={abertos} alternar={() => setAbertos((a) => !a)} />
-        <DivisorDaDecupagem />
-        <section className="cartao" style={{ padding: 16 }}>Um cartão da lateral</section>
-        <section className="cartao decupagem-ao-lado" style={{ padding: 16 }}>
-          A Decupagem
-        </section>
-      </aside>
     </div>
   );
 }
@@ -489,6 +472,39 @@ function VagasQueAbrem() {
 }
 
 const v = (nome: string, Peca: () => ReactNode, extra: Partial<Variacao> = {}): Variacao => ({ nome, Peca, ...extra });
+
+/* Os cards de um caso de Duplicadas fictício (as Pendências, #594). */
+const cardDoCaso = (codigo: string, o: Partial<CardDoCaso> = {}): CardDoCaso => ({
+  card: `c0ffee00000000000000${codigo}`,
+  producao: `p-${codigo}`,
+  codigo,
+  claquete: 'Virada na Avenida 31/12 SP',
+  entrada: '2026-12-10T13:15:00.000Z',
+  etapa: 'entrada',
+  designers: [],
+  roteiro: '2026-12-09T15:00:00.000Z',
+  artes: [],
+  url: 'https://trello.com/c/ficticio',
+  ...o,
+});
+const ARTES_DO_CASO = ['VINHETA', 'HOJE', 'TARJA'];
+const CARDS_DO_CASO = [
+  cardDoCaso('ca5e', { etapa: 'entregue', designers: ['Ana Exemplo'], artes: ARTES_DO_CASO.map((nome) => ({ nome, entregue: true })) }),
+  cardDoCaso('9ddf', { entrada: '2026-12-11T19:40:00.000Z', artes: ARTES_DO_CASO.map((nome) => ({ nome, entregue: false })) }),
+];
+function ComparacaoNaVitrine({ cards, titulo = 'Virada na Avenida 31/12 SP' }: { cards: CardDoCaso[]; titulo?: string }) {
+  const [restam, setRestam] = useState(cards);
+  return (
+    <div>
+      {restam.length < cards.length && (
+        <button type="button" className="botao-texto" onClick={() => setRestam(cards)}>
+          Devolver os cards
+        </button>
+      )}
+      <ComparacaoDosCards titulo={titulo} cards={restam} apagar={async (c) => setRestam((l) => l.filter((x) => x !== c))} />
+    </div>
+  );
+}
 
 const VAI_DE_EXEMPLO: OQueVai = { claquete: 'VENTO(CENAS)6/12', praca: 'G5', duracao: { seg: 30, palpite: true }, segundos: 29 };
 /** O botão do Mandar com o resumo que ele abre (#460). */
@@ -682,6 +698,12 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('nos tamanhos do app (12, 15, 17 e 22 px)', () => (
         <span style={{ display: 'inline-flex', gap: 12, alignItems: 'center' }}>
           {[12, 15, 17, 22].map((t) => <LogoDoTrello key={t} tam={t} />)}
+        </span>
+      )),
+      v('no botão principal (parado e desligado): as listas mostram o fundo do botão', () => (
+        <span style={{ display: 'inline-flex', gap: 12, alignItems: 'center' }}>
+          <button type="button" className="botao primario"><LogoDoTrello tam={15} /> Enviar</button>
+          <button type="button" className="botao primario" disabled><LogoDoTrello tam={15} /> Enviar</button>
         </span>
       )),
       v('desligado (num botão)', () => (
@@ -1023,6 +1045,48 @@ export const VITRINE: Record<string, NaVitrine> = {
             </div>
           )}
         </ComValor>
+      )),
+      v('a vazia sem o zero (semZero)', () => (
+        <ComValor inicial="duplicadas">
+          {(a, m) => (
+            <div className="abas-cad vitrine-abas" role="tablist">
+              <AbaDaLista nome="Duplicadas" icone={<Icone nome="paginas" tam={16} />} semZero aba={{ ativa: a === 'duplicadas', total: 4, abrir: () => m('duplicadas') }} />
+              <AbaDaLista nome="Manutenção" icone={<Icone nome="ajustes" tam={16} />} semZero aba={{ ativa: a === 'manutencao', total: 0, abrir: () => m('manutencao') }} />
+            </div>
+          )}
+        </ComValor>
+      )),
+    ],
+  },
+  ComparacaoDosCards: {
+    grupo: 'listas',
+    nota: 'A lixeira de cada card abre a confirmação embaixo dele; na Vitrine, apagar só tira o card daqui.',
+    variacoes: [
+      v('dois cards, com as artes de cada card', () => <ComparacaoNaVitrine cards={CARDS_DO_CASO} />, { largo: true }),
+      v('as claquetes diferentes, três cards', () => (
+        <ComparacaoNaVitrine
+          titulo="Rio Fictício (B) 20/12 RJ"
+          cards={[
+            cardDoCaso('b001', { claquete: 'Rio Fictício (B) 20/12 RJ', designers: ['Clara Modelo'], artes: [{ nome: 'HOJE', entregue: true }] }),
+            cardDoCaso('b002', { claquete: 'Rio Fictício (C) 20/12 RJ', roteiro: null }),
+            cardDoCaso('b003', { claquete: 'Rio Fictício (B) 20/12 RJ', etapa: 'arquivada', roteiro: null }),
+          ]}
+        />
+      ), { largo: true }),
+    ],
+  },
+  ConfirmarApagar: {
+    grupo: 'botoes',
+    variacoes: [
+      v('a confirmação', () => (
+        <ConfirmarApagar rotulo="Apagar o card 9ddf" apagar={nada} cancelar={nada}>
+          Apaga o card <b>9ddf</b> e a Produção dele, também no Trello. Fica o card ca5e.
+        </ConfirmarApagar>
+      )),
+      v('com as artes entregues que saem', () => (
+        <ConfirmarApagar rotulo="Apagar o card ca5e" visto="Vi as 2 artes entregues que saem" risco={<ul className="cc-saem"><li>VINHETA</li><li>HOJE</li></ul>} apagar={nada} cancelar={nada}>
+          Apaga o card <b>ca5e</b> e a Produção dele, também no Trello. Fica o card 9ddf.
+        </ConfirmarApagar>
       )),
     ],
   },
@@ -1602,14 +1666,10 @@ export const VITRINE: Record<string, NaVitrine> = {
   CartaoDaDecupagem: {
     grupo: 'card',
     variacoes: [
-      v('ao lado da folha: os TCs do texto', () => <DecupagemAoLadoDeExemplo lida={TCS_DE_EXEMPLO} />, { largo: true }),
-      v('na vista da edição: com a origem', () => <DecupagemAoLadoDeExemplo lida={TCS_DE_EXEMPLO} origem={ORIGEM_DE_EXEMPLO} />, { largo: true }),
-      v('sem TC no texto', () => <DecupagemAoLadoDeExemplo lida={SEM_TC} />, { largo: true }),
+      v('na lateral da escrita: os TCs do texto', () => <DecupagemNaLateralDeExemplo lida={TCS_DE_EXEMPLO} />, { largo: true }),
+      v('na vista da edição: com a origem', () => <DecupagemNaLateralDeExemplo lida={TCS_DE_EXEMPLO} origem={ORIGEM_DE_EXEMPLO} />, { largo: true }),
+      v('sem TC no texto', () => <DecupagemNaLateralDeExemplo lida={SEM_TC} />, { largo: true }),
     ],
-  },
-  DivisorDaDecupagem: {
-    grupo: 'comportamento',
-    variacoes: [v('entre a folha e a lista, com o botão dos cartões', () => <DivisorNaVitrine />, { largo: true })],
   },
   TituloDoCard: { grupo: 'card', sem: SERVIDOR('o apelido da claquete (e grava o novo)') },
   SeloDaVersao: {

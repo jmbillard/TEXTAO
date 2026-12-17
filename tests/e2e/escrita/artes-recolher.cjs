@@ -4,7 +4,7 @@
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com os Cadastros sobre um Teable
 // falso (a Marina é redatora pelo e-mail). Nomes, servidores e textos fictícios.
 //
-// A lista das artes (a folha de escrita; no computador, atrás do botão "Claquete e cartões"): a cabeça do cartão recolhe e abre; recolhida, o cartão fica na largura da
+// A lista das artes (a folha de escrita): a cabeça do cartão recolhe e abre; recolhida, o cartão fica na largura da
 // lateral, que não muda (#460, a lateral parada), com a cabeça e o número. O Ctrl+Alt+A também. Ao recarregar, continua
 // como a pessoa deixou (as preferências). O modo Folha esconde a lista. A revisão (um roteiro da Marina na fila) usa a
 // mesma peça e a mesma escolha: chega recolhida e abre do mesmo jeito. No celular, a lista desce para baixo da folha e
@@ -23,7 +23,7 @@ const { mkdirSync, readdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { letraAMao, textosInclinados, semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
 
-const { LIA, MARINA, mostrarOsCartoes, subirEscrita } = require('./comum.cjs');
+const { LIA, MARINA, subirEscrita } = require('./comum.cjs');
 let chromium, devices;
 try {
   ({ chromium, devices } = require('playwright'));
@@ -105,7 +105,6 @@ async function recolherNaFolha(navegador, s) {
   await p.keyboard.press('Enter');
   await p.keyboard.type('Logo do Desafio da Brasa', devagar);
   await salvou(p);
-  await mostrarOsCartoes(p);
   // #460: na folha de escrita, sem escolha, a lista nasce recolhida (o protótipo); o clique na cabeça abre
   assert.equal((await comoEsta(p)).recolhida, true, 'sem escolha, a lista nasce recolhida');
   await p.click('.artes-da-escrita .hoje-bloco-cabeca');
@@ -163,7 +162,6 @@ async function recolherNaFolha(navegador, s) {
 
   // ao recarregar, continua recolhida
   await p.reload();
-  await mostrarOsCartoes(p);
   await p.waitForSelector('.artes-da-escrita');
   await assentar(p);
   assert.equal((await comoEsta(p)).recolhida, true, 'depois de recarregar, continua recolhida');
@@ -297,7 +295,6 @@ async function recolherNaRevisao(navegador, s) {
 
   const { ctx, p, erros } = await entrar(navegador, s.url, `#/r/${id}`, MARINA, { viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
   await p.waitForSelector('.texto u.arte[data-id="c3"]', { timeout: 45000 });
-  await mostrarOsCartoes(p);
   await p.waitForSelector('.lado .artes-que-recolhem');
   await assentar(p);
   const recolhida = await comoEsta(p, '.folha');
@@ -335,7 +332,6 @@ async function recolherNaRevisao(navegador, s) {
   const r2 = await fetch(`${s.api}/roteiros/${semEditor}`, { method: 'PUT', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': MARINA }, body: JSON.stringify({ roteiro: { id: semEditor, meta: { ...meta, editor: '' }, doc, revisao: 1, criadoEm: agora, atualizadoEm: agora }, nArtes: 3 }) });
   assert.ok(r2.ok, `semear a revisão sem editor: ${r2.status}`);
   await p.goto(`${s.url}#/r/${semEditor}`);
-  await mostrarOsCartoes(p);
   await p.waitForSelector('.lado .para-revisar li');
   const ordem = await p.locator('.lado > .bloco-que-recolhe').evaluateAll((es) => es.map((e) => e.getAttribute('aria-label')));
   assert.ok(ordem.indexOf('Para revisar') >= 0 && ordem.indexOf('Para revisar') < ordem.indexOf('Artes'), `o Para revisar antes das Artes (${ordem.join(', ')})`);
@@ -365,7 +361,6 @@ async function soLendo(navegador, s, id) {
   assert.doesNotMatch(cartao, /Comandos: \/locucao|Tab|Ctrl\+U/, 'o "?" só lendo, sem os atalhos de escrever');
   await capturar(p, '14-so-lendo-atalhos');
   await p.keyboard.press('Escape');
-  await mostrarOsCartoes(p);
   assert.doesNotMatch(await p.locator('.artes-da-escrita').innerText(), /Ctrl\+U/, 'a lista das artes também, sem o Ctrl+U');
   // e a lista das artes nasce recolhida para ele também (#460: a escolha é dele, sem escolha, recolhida)
   assert.equal((await comoEsta(p)).recolhida, true);
@@ -375,7 +370,6 @@ async function soLendo(navegador, s, id) {
 
 async function noEscuroSemMovimento(navegador, s, id) {
   const { ctx, p, erros } = await entrar(navegador, s.url, `#/roteiros/${id}`, MARINA, { viewport: { width: 1440, height: 900 }, colorScheme: 'dark', reducedMotion: 'reduce' });
-  await mostrarOsCartoes(p);
   await p.waitForSelector('.artes-da-escrita');
   await p.waitForTimeout(300);
   assert.equal((await comoEsta(p)).recolhida, true);
