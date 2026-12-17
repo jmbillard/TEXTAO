@@ -30,7 +30,7 @@ const TELAS = {
   producoes: {
     fontes: ui(
       'Producoes', 'QuadroDasProducoes', 'DockDasProducoes', 'GruposDasProducoes', 'BuscaDasProducoes', 'CargaDasProducoes', 'CardResumido', 'ArteDaProducao',
-      'PrazoDaProducao', 'adiantarProducao', 'movimentoDasProducoes', 'FilmeDoCard', 'cardUniversal', 'GrifoDaPrioridade', 'passadaDoGrifo', 'trocaDoFogo', 'fogo',
+      'PrazoDaProducao', 'adiantarProducao', 'useMedia', 'movimentoDasProducoes', 'FilmeDoCard', 'cardUniversal', 'GrifoDaPrioridade', 'passadaDoGrifo', 'trocaDoFogo', 'fogo',
       'PedidoAvulso', 'ordemPelaAlca', 'arrastar', 'Etiquetas', 'etiquetasQueCabem', 'EtiquetaDaCampanha', 'SeloDaPraca',
     ),
     baterias: ['producoes', 'quadro-das-producoes', 'producoes-da-edicao', 'busca-do-card', 'nascimento-da-producao', 'ver-como', 'usabilidade', 'cadastros', 'enfeites', 'apagar-do-card'],
@@ -60,7 +60,7 @@ const TELAS = {
   },
   escrita: {
     fontes: ui(
-      'TelaDeEscrita', 'EscritaNaFolha', 'CabecaDaFolha', 'ClaqueteNoTitulo', 'ConviteDaFolha', 'LadoDaEscrita', 'ReguaDoTempo', 'LinhaDosPalpites', 'ResumoDoMandar', 'RodapeDaEscrita', 'ModoDeLeitura', 'MaterialDoRoteiro', 'materialDoRoteiro', 'FolhasA4', 'MeusRoteiros', 'ComecarDeFora', 'EnviarDaEscrita', 'ComentariosDaFolha', 'FioDoComentario', 'AprovacaoDoRoteiro', 'ColarDaPlanilha',
+      'TelaDeEscrita', 'EscritaNaFolha', 'CabecaDaFolha', 'ClaqueteNoTitulo', 'ConviteDaFolha', 'LadoDaEscrita', 'ReguaDoTempo', 'LinhaDosPalpites', 'ResumoDoMandar', 'RodapeDaEscrita', 'ModoDeLeitura', 'MaterialDoRoteiro', 'materialDoRoteiro', 'FolhasA4', 'MeusRoteiros', 'ComecarDeFora', 'EnviarDaEscrita', 'ComentariosDaFolha', 'FioDoComentario', 'AprovacaoDoRoteiro', 'ColarDaPlanilha', 'useMedia',
       'TexturaDoPapel', 'ForaDaFolha', 'gradeDosPontos', 'pontosDaFolha', 'aprovacao', 'comentarios', 'enviar', 'escrita', 'exportarDocx', 'descartarRoteiro', 'roteiroAberto', 'editorDoRoteiro', 'lateralDoRoteiro', 'areas', 'SeletorDeArea', 'colunaQueCabe', 'ColunaDaPauta', 'DecupagemDoRoteiro', 'decupagemNaLateral', 'docDoEditor', 'irAoTrecho', 'guardadoNoNavegador',
     ).concat(['src/editor/']),
     baterias: [
@@ -100,7 +100,7 @@ const TELAS = {
     baterias: ['configuracao', 'cadastros', 'ficha', 'entrar', 'duplicadas', 'duplicadas-lixeira', 'padeiros', 'correcoes', 'hoje', 'temas', 'ver-como', 'montar-pauta'],
   },
   pendencias: {
-    fontes: ui('Pendencias', 'pendencias', 'ComparacaoDosCards', 'comparacaoDosCards', 'ConfirmarApagar', 'confirmarApagar'),
+    fontes: ui('Pendencias', 'pendencias', 'useMedia', 'ComparacaoDosCards', 'comparacaoDosCards', 'ConfirmarApagar', 'confirmarApagar'),
     baterias: ['pendencias', 'duplicadas-lixeira'],
   },
   vitrine: {
