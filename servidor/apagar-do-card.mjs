@@ -13,9 +13,10 @@
  *
  * A lixeira das Duplicadas (`linhaDoTeable`, com `trello`) apaga a Produção do PROMeiro, o card no Trello e a linha
  * dela no Teable (a cópia). Tudo espera o prazo do desfazer ('pendente'); passado o prazo, as artes do acervo ligadas à
- * linha passam para a linha da Produção que fica (`fica`), como no Apagar das Duplicadas (#67), e o card sai do
- * Trello. A linha quem tira é o fluxo PROMO: DB do n8n, quando o card some (como no Apagar das Duplicadas): o PROMeiro
- * não apaga a mesma linha junto, e a varredura do n8n não tem card para recriá-la. Sem card no Trello (a Produção sem
+ * linha passam para a linha da Produção que fica (`fica`; se ela também foi apagada, a que ficou no apagar dela, até
+ * uma viva), como no Apagar das Duplicadas (#67), e o card sai do Trello. A linha quem tira é o fluxo PROMO: DB do
+ * n8n, quando o card some (como no Apagar das Duplicadas): o PROMeiro não apaga a mesma linha junto, e a varredura do
+ * n8n não tem card para recriá-la. Sem card no Trello (a Produção sem
  * card ou fora do Trello), é o PROMeiro que tira a linha; a que já sumiu (404) conta como tirada. Sem o Teable (ou sem
  * a linha), não há o que tirar lá ('sem-linha'). A Produção apagada assim não conta mais como a linha da produção da
  * arte (servidor/producoes-locais.mjs).
@@ -121,6 +122,22 @@ export function criarApagarDoCard({ producoes, duplicadas, teable = () => null, 
   }
 
   /**
+   * A que fica de verdade: a `fica` do apagar, ou, se ela também foi apagada depois (o caso de três cards, apagados um
+   * depois do outro), a que ficou no apagar dela, até uma viva. Sem viva, nenhuma.
+   */
+  function vivaQueFica(id) {
+    const vistas = new Set([id]);
+    let fica = producoes.uma(id)?.apagada?.fica ?? null;
+    while (fica && !vistas.has(fica)) {
+      const p = producoes.uma(fica);
+      if (p && !p.apagada) return p;
+      vistas.add(fica);
+      fica = p?.apagada?.fica ?? null;
+    }
+    return null;
+  }
+
+  /**
    * A Produção apagada pela lixeira das Duplicadas: as artes do acervo passam para a que fica e, com `linha` (sem card
    * no Trello), a linha sai do Teable. Falhou, o card também fica no Trello: sem o acervo passado, a linha não pode sair.
    */
@@ -128,8 +145,8 @@ export function criarApagarDoCard({ producoes, duplicadas, teable = () => null, 
     try {
       const t = teable();
       if (!t?.pode) throw new Error('o Teable não está configurado');
-      const fica = p.apagada.fica ? producoes.uma(p.apagada.fica) : null;
-      const religadas = fica?.teableRegistro && !fica.apagada ? await t.religarAcervo({ de: p.teableRegistro, para: fica.teableRegistro }) : [];
+      const fica = vivaQueFica(id);
+      const religadas = fica?.teableRegistro ? await t.religarAcervo({ de: p.teableRegistro, para: fica.teableRegistro }) : [];
       if (linha) await t.apagarLinha(p.teableRegistro);
       anotar(id, { teable: 'feito', ...(religadas.length ? { religadas: religadas.length } : {}) });
       const passaram = religadas.length ? `${religadas.length} arte(s) do acervo de ${p.claquete} passaram para a que fica` : '';
