@@ -427,7 +427,7 @@ function analisar(c: Caso, abertos: Card[]): { certeza: Certeza; alertas: string
   const alertas: string[] = [];
   if (new Set(abertos.map((x) => x.claquete)).size > 1) alertas.push('As claquetes dos cards não são iguais (a diferença está marcada). Pode ser outra versão ou outro pedido.');
   const contra = abertos.includes(sai) && ficam.length > 0 && (ficam.some((f) => entregues(sai) > entregues(f)) || !!sai.designer || (ficam.every((f) => f.etapa === 'arquivada') && sai.etapa !== 'arquivada') || sai.artes.some((a) => !ficam.some((f) => f.artes.some((b) => b.nome === a.nome))));
-  if (c.cards.length > 2) alertas.push(`São ${c.cards.length} cards: decida cada um. O caso só fecha quando sobra um, ou quando você diz que os outros ficam.`);
+  if (abertos.length > 2) alertas.push(`São ${abertos.length} cards. O caso só fecha quando sobra um, ou quando você diz que os outros ficam.`);
   if (c.alertaDeFora) alertas.push(`${c.alertaDeFora}.`);
   return { certeza: alertas.length || contra ? 'confira' : 'firme', alertas };
 }
