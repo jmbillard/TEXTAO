@@ -21,11 +21,13 @@ const DIA = 86_400_000;
 const ha = (n: number) => new Date(Date.now() - n * DIA).toISOString();
 const card = (n: number) => `c0ffee${String(n).padStart(18, '0')}`;
 const registro = (id: string, fields: Record<string, unknown>) => ({ id, fields });
-const NOMES = { ARTE_producao: 'arte_producao_pg', exibicoes: 'exibicoes_pg', designers: 'designers_pg', ARTES_acervo: 'acervo_pg' };
+const NOMES = { ARTE_producao: 'arte_producao_pg', exibicoes: 'exibicoes_pg', designers: 'designers_pg', ARTES_acervo: 'acervo_pg', atracoes: 'atracoes_pg', KEY_atracoes: 'key_atracoes_pg' };
 const CHEFE = 'chefe@empresa.com';
 const ENV = { TRELLO_AVISO: '0', CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso', TRELLO_KEY: 'chave-falsa', TRELLO_TOKEN: 'token-falso-do-trello', TRELLO_LISTA_SP: 'entradaSP', TRELLO_SAIDA_SP: 'saidaSP', TRELLO_QUADRO: 'quadroFalso' };
 const VIRADA = 'Virada na Avenida 31/12 SP';
 const PRAIA = 'Praia Fictícia 20/12 RJ';
+const SEM_CARD = 'Sem Card Fictício 22/12 SP';
+const FESTIVAL = 'Festival Inventado';
 
 let parar: (() => Promise<void>) | null = null;
 afterEach(async () => {
@@ -42,11 +44,14 @@ async function preparado(env: Record<string, string> = {}) {
     registro('recTres', { card_ID: card(3), claquete: PRAIA, praca: 'RJ', status: '["ENTRADA"]', designers: '[]', artes: 'HOJE', data_entrada: ha(4), __last_modified_time: ha(4) }),
     registro('recQuatro', { card_ID: card(4), claquete: PRAIA, praca: 'RJ', status: '["ENTRADA"]', designers: '[]', artes: 'HOJE', data_entrada: ha(1), __last_modified_time: ha(1) }),
     // a Produção sem card no Trello
-    registro('recCinco', { card_ID: null, claquete: 'Sem Card Fictício 22/12 SP', praca: 'SP', status: '["ENTRADA"]', designers: '[]', artes: 'HOJE', data_entrada: ha(1), __last_modified_time: ha(1) }),
+    registro('recCinco', { card_ID: null, claquete: SEM_CARD, praca: 'SP', status: '["ENTRADA"]', designers: '[]', artes: 'HOJE', data_entrada: ha(1), __last_modified_time: ha(1) }),
   ];
   // duas artes do acervo ligadas à linha do card 0001
   const acervo = ['HOJE', 'VINHETA'].map((arte, i) => registro(`recArte${i}`, { arte, tipo: 'RDP', atracao: null, filme: null, claquete: [{ id: 'recUm', title: VIRADA }] }));
-  const teable = teableFalso(NOMES, { registros: { ARTE_producao: linhas, exibicoes: [], designers: [], ARTES_acervo: acervo } });
+  // as atrações (#597): a Virada tem a key da claquete (as Produções dela acham a atração); o Festival não tem key
+  const atracoes = [registro('recAtrVirada', { atracao: 'Virada na Avenida', categoria: 'SHOWS', pattern: ['VIRADA NA AVENIDA'] }), registro('recAtrFestival', { atracao: FESTIVAL, categoria: 'SHOWS', pattern: [] })];
+  const keys: ReturnType<typeof registro>[] = [];
+  const teable = teableFalso(NOMES, { registros: { ARTE_producao: linhas, exibicoes: [], designers: [], ARTES_acervo: acervo, atracoes, KEY_atracoes: keys } });
   // o Trello que segura o DELETE do card até o teste soltar (o card saindo do Trello)
   const trelloPreso = { sim: false, soltar: () => {}, chegou: Promise.resolve() };
   let chegou = () => {};
@@ -95,7 +100,7 @@ async function preparado(env: Record<string, string> = {}) {
   const chefe = como(CHEFE);
   const post = (caminho: string, corpo: unknown) => chefe(caminho, { method: 'POST', body: JSON.stringify(corpo) });
   const ler = async () => (await (await chefe('/api/pendencias')).json()) as EntradaDasPendencias;
-  return { app, db, como, chefe, post, ler, pedidosAoTrello, trelloPreso, acervo, producao: linhas, andar: (ms: number) => void (adiante += ms) };
+  return { app, db, como, chefe, post, ler, pedidosAoTrello, trelloPreso, acervo, atracoes, keys, teable, producao: linhas, andar: (ms: number) => void (adiante += ms) };
 }
 
 describe('a rota de leitura das Pendências', () => {
@@ -124,7 +129,7 @@ describe('a rota de leitura das Pendências', () => {
 
   it('sem a produção da arte, as Duplicadas vêm desligadas', async () => {
     const { ler } = await preparado({ TEABLE_PG_URL: '' });
-    expect(await ler()).toEqual({ itens: { duplicadas: [], resolvidos: [] }, desligadas: ['duplicadas'], soOlhar: true });
+    expect(await ler()).toMatchObject({ itens: { duplicadas: [], resolvidos: [] }, desligadas: ['duplicadas'], soOlhar: true });
   });
 
   it('recusa quem não é Administrador, e o Administrador no "ver como" outro papel', async () => {
@@ -343,7 +348,7 @@ describe('o bloco Pendências do Hoje', () => {
     const { chefe, ler } = await preparado();
     const casos = (await ler()).itens.duplicadas;
     const linhas = await precisa(await chefe('/api/inicio'));
-    const daLista = linhas?.find((l) => l.ir.t === 'pendencias');
+    const daLista = linhas?.find((l) => l.ir.t === 'pendencias' && l.id === 'duplicadas');
     expect(daLista).toMatchObject({ id: 'duplicadas', ir: { aba: 'duplicadas' }, n: casos.length });
     expect([...(daLista?.nomes ?? [])].sort()).toEqual(casos.map((c) => c.titulo).sort());
   });
@@ -369,5 +374,83 @@ describe('o bloco Pendências do Hoje', () => {
       expect(linhas?.map((l) => l.id)).toContain('esperando');
       expect(linhas?.filter((l) => l.ir.t === 'pendencias')).toEqual([]);
     }
+  });
+});
+
+describe('as Produções sem atração (#597)', () => {
+  const doCard = (n: number) => card(n).slice(-4);
+
+  it('a rota lista as Produções dos últimos 90 dias sem atração, com o código, o card e a entrega; a que acha a atração pela key fica fora', async () => {
+    const { ler } = await preparado();
+    const l = await ler();
+    const ps = l.itens.producoes;
+    expect(ps.map((p) => p.claquete).sort()).toEqual([PRAIA, PRAIA, SEM_CARD]);
+    const praia = ps.find((p) => p.codigo === doCard(3))!;
+    expect(praia).toMatchObject({ praca: 'RJ', url: `https://trello.com/c/${card(3)}`, faltas: ['atracao'], entrega: null });
+    expect(ps.find((p) => p.claquete === SEM_CARD)).toMatchObject({ codigo: '', url: null });
+    expect(l.atracoes).toEqual(expect.arrayContaining([FESTIVAL, 'Virada na Avenida']));
+    // a aba das Produções vem antes das Duplicadas e abre a tela
+    expect(pendencias(l).listas.map((x) => [x.id, x.total])).toEqual([['producoes', 3], ['duplicadas', 2]]);
+  });
+
+  it('ligar grava pela rota do card: a Produção sai, o passo vai para os Resolvidos, e o desfazer a devolve', async () => {
+    const { ler, post } = await preparado();
+    const praia = (await ler()).itens.producoes.find((p) => p.codigo === doCard(3))!;
+    const r = await post('/api/pendencias/ligar', { producao: praia.id, atracao: FESTIVAL });
+    expect(r.status).toBe(200);
+    const { passo } = (await r.json()) as { passo: string };
+    let l = await ler();
+    expect(l.itens.producoes.map((p) => p.id)).not.toContain(praia.id);
+    expect(l.itens.producoes).toHaveLength(2);
+    // a claquete se repete na lista: o passo leva o código do card
+    expect(l.itens.resolvidos).toEqual([expect.objectContaining({ lista: 'producoes', texto: `${PRAIA} (${doCard(3)}): atração ${FESTIVAL}`, itens: [expect.objectContaining({ verbo: 'Desligar a atração', naoDesfaz: null })] })]);
+    expect(l.itens.resolvidos[0].id).toBe(passo);
+    const desfeito = await post('/api/pendencias/desfazer', { passo });
+    expect(desfeito.status).toBe(200);
+    l = await ler();
+    expect(l.itens.producoes.map((p) => p.id)).toContain(praia.id);
+    expect(l.itens.resolvidos).toEqual([]);
+  });
+
+  it('ligar a uma atração sem key liga só aquela Produção e não grava a key na atração', async () => {
+    const { ler, post, chefe, keys, atracoes } = await preparado();
+    const [praia, outra] = (await ler()).itens.producoes.filter((p) => p.claquete === PRAIA);
+    expect((await post('/api/pendencias/ligar', { producao: praia.id, atracao: FESTIVAL })).status).toBe(200);
+    expect(keys).toEqual([]);
+    expect(atracoes.find((a) => a.id === 'recAtrFestival')?.fields.pattern).toEqual([]);
+    const cadastro = (await (await chefe('/api/cadastros')).json()) as { atracoes: { nome: string; keys: unknown[] }[] };
+    expect(cadastro.atracoes.find((a) => a.nome === FESTIVAL)?.keys).toEqual([]);
+    // a outra Produção da mesma claquete continua sem atração
+    expect((await ler()).itens.producoes.map((p) => p.id)).toContain(outra.id);
+  });
+
+  it('recusa o que não dá: a atração fora do cadastro, a Produção que já tem atração, quem não é Administrador', async () => {
+    const { ler, post, db, como } = await preparado();
+    const [praia] = (await ler()).itens.producoes;
+    expect((await post('/api/pendencias/ligar', { producao: praia.id, atracao: 'Atração Que Não Existe' })).status).toBe(404);
+    expect((await post('/api/pendencias/ligar', { producao: praia.id, atracao: '' })).status).toBe(400);
+    expect((await post('/api/pendencias/ligar', { producao: '', atracao: FESTIVAL })).status).toBe(400);
+    expect((await post('/api/pendencias/ligar', { producao: praia.id, atracao: FESTIVAL })).status).toBe(200);
+    expect((await post('/api/pendencias/ligar', { producao: praia.id, atracao: FESTIVAL })).status).toBe(409);
+    expect((await ler()).itens.resolvidos).toHaveLength(1);
+    darPapel(db, 'ana@empresa.com', 'designer');
+    expect((await como('ana@empresa.com')('/api/pendencias/ligar', { method: 'POST', body: JSON.stringify({ producao: praia.id, atracao: FESTIVAL }) })).status).toBe(403);
+  });
+
+  it('a atração trocada depois (no card) não se desfaz pelo passo; desligada depois, o passo sai dos Resolvidos', async () => {
+    const { ler, post, db } = await preparado();
+    const [praia, outra] = (await ler()).itens.producoes.filter((p) => p.claquete === PRAIA);
+    // o card aberto de outra pessoa grava a atração da Produção no PROMeiro
+    const noCard = (id: string, atracao: string) => db.prepare('UPDATE producoes SET atracao = ? WHERE id = ?').run(atracao, id);
+    await post('/api/pendencias/ligar', { producao: praia.id, atracao: FESTIVAL });
+    noCard(praia.id, 'Virada na Avenida');
+    const [passo] = (await ler()).itens.resolvidos;
+    expect(passo.itens[0].naoDesfaz).toMatch(/Virada na Avenida/);
+    expect((await post('/api/pendencias/desfazer', { passo: passo.id })).status).toBe(409);
+
+    await post('/api/pendencias/ligar', { producao: outra.id, atracao: FESTIVAL });
+    expect((await ler()).itens.resolvidos).toHaveLength(2);
+    noCard(outra.id, '');
+    expect((await ler()).itens.resolvidos.map((x) => x.id)).toEqual([passo.id]);
   });
 });

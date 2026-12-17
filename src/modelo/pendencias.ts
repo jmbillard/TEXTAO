@@ -5,9 +5,10 @@
 
    As listas a resolver são dados: cada uma diz o nome, o ícone, a praça do item (quando a praça escolhida vale para
    ela), onde a busca procura, a ordem da fila e como o que foi apagado nesta janela sai dela. Uma lista nova é uma linha
-   em `ItensAResolver` e uma em `LISTAS_A_RESOLVER`. Por enquanto, só as Duplicadas (a fila única dos casos dos últimos
-   90 dias, sem classificação nem palpite de qual card sai). Depois delas, sempre, a aba dos Resolvidos (os passos que a
-   pessoa deu hoje, que o servidor guarda, com o que ainda se desfaz). */
+   em `ItensAResolver` e uma em `LISTAS_A_RESOLVER`. As Produções (#597: as dos últimos 90 dias sem atração, na ordem da
+   entrega) e as Duplicadas (a fila única dos casos dos últimos 90 dias, sem classificação nem palpite de qual card sai).
+   A lista que filtra pelo que falta diz as faltas (as pílulas embaixo das abas). Depois delas, sempre, a aba dos
+   Resolvidos (os passos que a pessoa deu hoje, que o servidor guarda, com o que ainda se desfaz). */
 import type { CardParaRecriar } from './duplicadas.ts';
 import type { Etapa } from './producao.ts';
 import { semAcento } from './vocabularios.ts';
@@ -48,6 +49,23 @@ export interface CasoDasPendencias {
   cards: CardNaComparacao[];
 }
 
+/** O que falta numa Produção das Pendências (#597; o redator entra no #599). */
+export type CampoDaProducao = 'atracao';
+
+/** Uma Produção com falta (#597). */
+export interface ProducaoDasPendencias {
+  id: string;
+  claquete: string;
+  praca: string;
+  /** o fim do link do card ('' sem card), o que a tela mostra quando a claquete se repete */
+  codigo: string;
+  /** o card no Trello; null sem card */
+  url: string | null;
+  /** a entrega (ISO): o dia em que saiu ou, antes disso, o prazo; null sem data */
+  entrega: string | null;
+  faltas: CampoDaProducao[];
+}
+
 /** Um registro mexido por um passo, como os Resolvidos mostram. */
 export interface ItemDoPasso {
   /** fixo: o desfazer de um registro vai por ele */
@@ -74,6 +92,7 @@ export interface PassoResolvido {
 
 /** Os itens das listas do que falta resolver. Uma lista nova é uma linha aqui e uma em `LISTAS_A_RESOLVER`. */
 export interface ItensAResolver {
+  producoes: ProducaoDasPendencias[];
   duplicadas: CasoDasPendencias[];
 }
 export type IdDaListaAResolver = keyof ItensAResolver;
@@ -91,13 +110,15 @@ export interface EntradaDasPendencias {
   desligadas: IdDaListaAResolver[];
   /** o modo só olhar das Duplicadas (DUPLICADAS_SO_OLHAR, o mesmo da tela antiga): a lixeira fica escondida */
   soOlhar: boolean;
+  /** os nomes das atrações do cadastro (o seletor de atração das Produções) */
+  atracoes: string[];
 }
 
 /** O que toda aba diz: o nome, o ícone, onde a busca procura e a ordem da fila. */
 interface Aba<T> {
   nome: string;
   /** o nome do ícone do app (`Icone`) */
-  icone: 'paginas' | 'historico';
+  icone: 'paginas' | 'historico' | 'colunas';
   /** onde a busca procura */
   textos: (item: T) => string[];
   /** a ordem da fila */
@@ -118,13 +139,41 @@ export interface ListaAResolver<T> extends Aba<T> {
   claquetes?: true;
   /** o item sem o que foi apagado agora nesta janela (sai antes de o servidor responder); null: saiu da lista */
   semApagadas?: (item: T, apagadas: ReadonlySet<string>) => T | null;
+  /** as faltas que a lista filtra, na ordem das pílulas */
+  filtros?: readonly FiltroDaLista[];
+  /** as faltas do item (os ids dos `filtros`) */
+  faltasDe?: (item: T) => readonly string[];
+}
+
+/** Uma pílula de filtro de uma lista: só o que falta. */
+export interface FiltroDaLista {
+  id: string;
+  nome: string;
 }
 
 const quando = (iso: string | null | undefined) => (iso ? Date.parse(iso) : Infinity);
 /** Quando o caso começou: a entrada do segundo card. */
 const virouCaso = (c: CasoDasPendencias) => quando(c.cards[1]?.entrada);
 
+/** A ordem da entrega: a mais antiga primeiro, e as sem data no fim. */
+const pelaEntrega = (a: ProducaoDasPendencias, b: ProducaoDasPendencias) => quando(a.entrega) - quando(b.entrega) || a.claquete.localeCompare(b.claquete) || a.id.localeCompare(b.id);
+
 export const LISTAS_A_RESOLVER: { [K in IdDaListaAResolver]: ListaAResolver<ItemDa<K>> } = {
+  producoes: {
+    nome: 'Produções',
+    icone: 'colunas',
+    unidade: { um: 'Produção', varios: 'Produções' },
+    claquetes: true,
+    desligada: 'As Produções estão desligadas no servidor.',
+    praca: (p) => p.praca,
+    titulo: (p) => p.claquete,
+    textos: (p) => [p.claquete, p.codigo],
+    ordem: pelaEntrega,
+    filtros: [{ id: 'atracao', nome: 'sem atração' }],
+    faltasDe: (p) => p.faltas,
+    // a apagada nesta janela, e a ligada agora (antes de o servidor responder), saem
+    semApagadas: (p, apagadas) => (apagadas.has(p.id) ? null : p),
+  },
   duplicadas: {
     nome: 'Duplicadas',
     icone: 'paginas',
@@ -157,7 +206,10 @@ export const RESOLVIDOS: Aba<PassoResolvido> & { vazio: string } = {
 const seDesfaz = (p: PassoResolvido) => p.itens.some((i) => !i.naoDesfaz);
 
 /** As listas a resolver, na ordem das abas (os Resolvidos vêm depois delas). */
-export const ORDEM_DAS_LISTAS: readonly IdDaListaAResolver[] = ['duplicadas'];
+export const ORDEM_DAS_LISTAS: readonly IdDaListaAResolver[] = ['producoes', 'duplicadas'];
+
+/** O endereço da aba (`#/pendencias/<aba>`) é uma lista ou os Resolvidos. */
+export const ehAbaDasPendencias = (aba: string): aba is IdDaLista => aba === 'resolvidos' || (ORDEM_DAS_LISTAS as readonly string[]).includes(aba);
 
 export interface ContagemDaLista<K extends IdDaLista = IdDaLista> {
   id: K;
@@ -179,6 +231,8 @@ export interface Pendencias {
   itens: ItensDasPendencias;
   /** com a praça escolhida, se a lista tem itens nas outras (o "Ver todas as praças" do fim da lista) */
   noutrasPracas: Record<IdDaListaAResolver, boolean>;
+  /** as pílulas de cada lista: as faltas que têm itens na praça escolhida, na ordem */
+  pilulas: Record<IdDaListaAResolver, FiltroDaLista[]>;
 }
 
 interface Pedido {
@@ -187,6 +241,8 @@ interface Pedido {
   busca?: string;
   /** as Produções apagadas agora nesta janela */
   apagadas?: ReadonlySet<string>;
+  /** a pílula ligada (o id da falta): vale para a lista que filtra por ela */
+  filtro?: string | null;
 }
 
 const comparavel = (t: string) => semAcento(t).toLowerCase().replace(/\s+/g, ' ').trim();
@@ -195,13 +251,17 @@ const naBusca = <T>(aba: Aba<T>, itens: T[], busca: string) => {
   return termo ? itens.filter((i) => aba.textos(i).some((t) => comparavel(t).includes(termo))) : itens;
 };
 
-function daLista<K extends IdDaListaAResolver>(id: K, todos: readonly ItemDa<K>[], { praca = null, busca = '', apagadas }: Pedido) {
+function daLista<K extends IdDaListaAResolver>(id: K, todos: readonly ItemDa<K>[], { praca = null, busca = '', apagadas, filtro = null }: Pedido) {
   const l: ListaAResolver<ItemDa<K>> = LISTAS_A_RESOLVER[id];
   const tirar = l.semApagadas;
   const vivos = [...todos].sort(l.ordem).flatMap((i) => (tirar && apagadas?.size ? (tirar(i, apagadas) ?? []) : [i]));
   const pracaDe = l.praca;
   const naPraca = vivos.filter((i) => !praca || !pracaDe || pracaDe(i) === praca);
-  return { total: naPraca.length, itens: naBusca(l, naPraca, busca), noutrasPracas: !!praca && !!pracaDe && vivos.some((i) => pracaDe(i) !== praca) };
+  const faltasDe = l.faltasDe;
+  const pilulas = faltasDe ? (l.filtros ?? []).filter((f) => naPraca.some((i) => faltasDe(i).includes(f.id))) : [];
+  const filtrar = faltasDe && l.filtros?.some((f) => f.id === filtro);
+  const noFiltro = filtrar ? naPraca.filter((i) => faltasDe(i).includes(filtro!)) : naPraca;
+  return { total: naPraca.length, itens: naBusca(l, noFiltro, busca), noutrasPracas: !!praca && !!pracaDe && vivos.some((i) => pracaDe(i) !== praca), pilulas };
 }
 
 /** As Pendências na praça escolhida e com a busca, que procura sem acento nem caixa nos textos de cada lista. */
@@ -209,15 +269,25 @@ export function pendencias(entrada: EntradaDasPendencias, pedido: Pedido = {}): 
   const passos = [...entrada.itens.resolvidos].sort(RESOLVIDOS.ordem);
   const itens = { resolvidos: naBusca(RESOLVIDOS, passos, pedido.busca ?? '') } as ItensDasPendencias;
   const noutrasPracas = {} as Record<IdDaListaAResolver, boolean>;
+  const pilulas = {} as Record<IdDaListaAResolver, FiltroDaLista[]>;
   const listas = ORDEM_DAS_LISTAS.map((id): ContagemDaLista<IdDaListaAResolver> => {
     const l = daLista(id, entrada.itens[id], pedido);
-    itens[id] = l.itens;
+    (itens as Record<IdDaListaAResolver, unknown[]>)[id] = l.itens;
     noutrasPracas[id] = l.noutrasPracas;
+    pilulas[id] = l.pilulas;
     const { nome, icone, praca } = LISTAS_A_RESOLVER[id];
     return { id, nome, icone, total: l.total, comPraca: !!praca, desligada: entrada.desligadas.includes(id) };
   });
   const resolvidos: ContagemDaLista<'resolvidos'> = { id: 'resolvidos', nome: RESOLVIDOS.nome, icone: RESOLVIDOS.icone, total: passos.filter(seDesfaz).length, comPraca: false, desligada: false };
-  return { listas, resolvidos, itens, noutrasPracas };
+  return { listas, resolvidos, itens, noutrasPracas, pilulas };
+}
+
+/** As claquetes que se repetem entre os itens: a tela mostra o código do card ao lado delas (#597). */
+export function claquetesRepetidas(itens: readonly { claquete: string }[]): ReadonlySet<string> {
+  const vistas = new Set<string>();
+  const repetidas = new Set<string>();
+  for (const { claquete } of itens) (vistas.has(claquete) ? repetidas : vistas).add(claquete);
+  return repetidas;
 }
 
 /** Uma lista com itens, como as portas da tela a mostram. */

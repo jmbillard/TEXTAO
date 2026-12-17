@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { desfazerPassoDasPendencias, lerPendencias, type RecriarDuplicada } from '../dados/armazenamento';
 import { horaEmSaoPaulo } from '../modelo/pauta';
 import { pracaComDe, pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
-import { abaInicial, LISTAS_A_RESOLVER, pendencias, RESOLVIDOS, temProducao, type CardComProducao, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type IdDaLista, type ItemDa, type ItemDoPasso, type PassoResolvido } from '../modelo/pendencias';
+import { abaInicial, claquetesRepetidas, LISTAS_A_RESOLVER, pendencias, RESOLVIDOS, temProducao, type CardComProducao, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type IdDaLista, type ItemDa, type ItemDoPasso, type PassoResolvido } from '../modelo/pendencias';
 import { apagarOCard, useApagadas, useRelerQuandoMudar, voltaram } from './apagarDoCard';
 import { Dobra } from './ArtesQueRecolhem';
 import { EscolhaNoBalao } from './BalaoDeEscolha';
@@ -10,7 +10,8 @@ import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { ComparacaoDosCards } from './ComparacaoDosCards';
 import { DialogoRecriar } from './DialogoRecriar';
 import { Icone } from './icones';
-import { AbaDaLista, BolinhaDeEstado, NadaNaBusca, Vazio } from './pecas';
+import { AbaDaLista, BolinhaDeEstado, NadaNaBusca, NadaNoFiltro, PilulaDeFiltro, Vazio } from './pecas';
+import { ProducaoComFalta, useLigarNasPendencias } from './ProducaoComFalta';
 import { SeloDaPraca } from './SeloDaPraca';
 import { useMedia } from './useMedia';
 import { DURACAO_VAGA, Vagas } from './vagas';
@@ -21,6 +22,9 @@ import './pendencias.css';
    sem o zero); a lupa do topo; e o fim de lista que leva adiante. Cada item é um cartão próprio, com espaço entre eles.
    As regras (a praça, a busca, a ordem, as contagens) moram no modelo puro (`modelo/pendencias.ts`); aqui, cada lista
    tem só a linha do item (`LinhasDasListas`).
+
+   Nas Produções (#597), cada Produção sem atração com o seletor do card aberto (`ProducaoComFalta`); a pílula "sem
+   atração" filtra. Escolher grava, o item sai e o foco passa ao seletor do item seguinte.
 
    Nas Duplicadas, o caso só abre ao clicar: no computador, ao lado da lista, só com o título; no celular, dentro do
    próprio cartão. A lixeira de cada card apaga pela rota que já existe (escondida no modo só olhar), e cada apagar tem
@@ -33,7 +37,7 @@ import './pendencias.css';
 
 const TODAS_AS_PRACAS = 'todas';
 const LARGO = '(min-width: 1100px)';
-const NADA: EntradaDasPendencias = { itens: { duplicadas: [], resolvidos: [] }, desligadas: [], soOlhar: true };
+const NADA: EntradaDasPendencias = { itens: { producoes: [], duplicadas: [], resolvidos: [] }, desligadas: [], soOlhar: true, atracoes: [] };
 /** O foco espera a vaga que fecha e a que abre, com folga para a máquina ocupada. */
 const ESPERA_DO_FOCO = 4 * DURACAO_VAGA;
 
@@ -142,6 +146,8 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
   const [falha, setFalha] = useState('');
   const [busca, setBusca] = useBuscaDaTela();
   const [praca, setPraca] = useState<string | null>(null);
+  /** a pílula ligada (o id da falta) */
+  const [filtro, setFiltro] = useState<string | null>(null);
   const [ativo, setAtivo] = useState<string | null>(null);
   /** a recusa do servidor por item (o caso, o passo): mora na tela, porque o caso de dois cards sai da lista na hora e
       volta remontado */
@@ -165,7 +171,18 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
   useEffect(() => void ler(), [ler]);
   useRelerQuandoMudar(ler);
 
-  const p = pendencias(entrada ?? NADA, { praca, busca, apagadas });
+  /** Depois de ligar a atração, o foco passa ao seletor da Produção seguinte (ou da anterior, ou ao fim da lista). */
+  const depoisDeLigar = (producao: { id: string }) => {
+    const ids = p.itens.producoes.map((x) => x.id);
+    const n = ids.indexOf(producao.id);
+    const seletor = (id: string) => `[data-linha="${id}"] .pd-seletor button`;
+    const el = raiz.current;
+    if (el) focarQuandoAparecer(el, [...ids.slice(n + 1).map(seletor), ...ids.slice(0, n).reverse().map(seletor), '[data-fim] button', '[data-fim]']);
+  };
+  const ligacao = useLigarNasPendencias({ reler: ler, depois: depoisDeLigar, avisar: setFalha });
+  const tirarDaLista = ligacao.ligando.size ? new Set([...apagadas, ...ligacao.ligando]) : apagadas;
+
+  const p = pendencias(entrada ?? NADA, { praca, busca, apagadas: tirarDaLista, filtro });
   const abas = [...p.listas, p.resolvidos];
   const aba = abaInicial(p.listas, pedida);
   const lista = abas.find((l) => l.id === aba)!;
@@ -241,8 +258,10 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
     }
   };
 
+  const repetidas = claquetesRepetidas(p.itens.producoes);
   const comparacao = (c: CasoDasPendencias) => <ComparacaoDosCards key={c.id} titulo={c.titulo} cards={c.cards} recusa={recusas[c.id]} apagar={soOlhar ? undefined : (card, ficam) => void apagar(c, card, ficam)} />;
   const linhas: LinhasDasListas = {
+    producoes: (x) => <ProducaoComFalta producao={x} repetida={repetidas.has(x.claquete)} atracoes={entrada?.atracoes ?? []} ligar={(nome) => ligacao.ligar(x, nome)} cadastrar={ligacao.cadastrar?.(x)} recusa={ligacao.recusas[x.id]} />,
     duplicadas: (c) => {
       const aberto = ativo === c.id;
       return (
@@ -268,12 +287,16 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
 
   // os Resolvidos não levam adiante, e ninguém é levado a eles
   const proxima = aba === 'resolvidos' ? undefined : p.listas.find((l) => l.id !== aba && l.total > 0);
+  const pilulas = aba === 'resolvidos' ? [] : p.pilulas[aba];
+  const pilulaLigada = pilulas.find((f) => f.id === filtro);
   const fim = (
     <div className="pd-fim" data-fim tabIndex={-1}>
       {aba !== 'resolvidos' && lista.desligada ? (
         <Vazio>{LISTAS_A_RESOLVER[aba].desligada}</Vazio>
       ) : busca.trim() ? (
         <NadaNaBusca termo={busca} onde={`em ${lista.nome}`} />
+      ) : pilulaLigada && lista.total > 0 ? (
+        <NadaNoFiltro frase={`Nada ${pilulaLigada.nome} em ${lista.nome}.`} varios={false} desligar={() => setFiltro(null)} />
       ) : (
         <>
           <Vazio>
@@ -327,6 +350,15 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
               <AbaDaLista key={l.id} nome={l.nome} icone={<Icone nome={l.icone} tam={16} />} semZero aba={{ ativa: aba === l.id, total: l.total, abrir: () => mudarAba(l.id) }} />
             ))}
           </div>
+          {pilulas.length > 0 && (
+            <div className="pd-pilulas" role="group" aria-label="Filtrar pelo que falta">
+              {pilulas.map((f) => (
+                <PilulaDeFiltro key={f.id} ligado={filtro === f.id} alternar={() => setFiltro((x) => (x === f.id ? null : f.id))}>
+                  {f.nome}
+                </PilulaDeFiltro>
+              ))}
+            </div>
+          )}
         </div>
         {falha && (
           <p className="pd-aviso" role="alert">
@@ -347,6 +379,7 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
           )}
         </div>
         {recriando && <DialogoRecriar apagado={recriando.item.confirma} recriar={() => recriarPeloPasso(recriando)} depois={() => depoisDoDesfazer(recriando.passo, recriando.item)} fechar={() => setRecriando(null)} />}
+        {ligacao.caixinhas}
         <div className="pd-pe" aria-hidden="true" />
       </main>
     </div>
