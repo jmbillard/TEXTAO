@@ -1,8 +1,9 @@
 /* A peça nova das Pendências: só tokens, classes com o prefixo pr-. Sem "unha": a linha escolhida se marca pelo peso
    do nome; o estado vai na bolinha, na etiqueta ou no texto. Nada rola por cima de canto arredondado: a
-   página rola inteira, e o painel do contexto rola num filho de dentro, com o recuo do raio. Nada fica solto no fundo
-   da página (a --mesa): as listas, o contexto, os montes do lote, os grupos e os avisos ficam em superfícies, como as
-   seções da Configuração (.cfg-secao: o --papel, o fio --regua e o raio de 18 px). */
+   página rola inteira, e o painel do contexto rola num filho de dentro, com o recuo do raio. Cada item é uma
+   superfície própria, separada das outras por espaço sobre a mesa (uma Atração, uma Produção, um caso, um aviso, um
+   passo resolvido), com o visual das seções da Configuração (.cfg-secao: o --papel, o fio --regua e o raio de 18 px).
+   Não há lista numa caixa só nem fio entre itens. Dentro do item, uma camada só. */
 .pr-tela { --pr-pe: 0px; --pr-barra: 100px; max-width: var(--largura-quadro); margin: 0 auto; padding: 0 32px; color: var(--tinta); font: 400 14px/1.45 var(--sans); }
 .pr-tela h1 { margin: 0; font: 400 40px/1.1 var(--serifa); letter-spacing: -0.01em; }
 .pr-tela h2, .pr-tela h3 { margin: 0; font: 500 21px/1.2 var(--serifa); color: var(--tinta); overflow-wrap: anywhere; }
@@ -47,17 +48,14 @@
 .pr-corpo[data-painel] { grid-template-columns: minmax(0, 1fr) 380px; }
 .pr-tela[data-aba='duplicadas'] .pr-corpo[data-painel] { grid-template-columns: minmax(300px, 0.62fr) minmax(0, 1fr); }
 .pr-lista { min-width: 0; }
-/* a superfície da lista de linhas (Atrações, Duplicadas, Resolvidos), a mesma da seção da Configuração */
-.pr-lista[data-superficie] { padding: 6px 8px; border: 1px solid var(--regua); border-radius: 18px; background: var(--papel); }
-.pr-lista[data-superficie] > :last-child > * > .pr-linha::after { display: none; }
 .pr-tela:is([data-aba='producoes'], [data-aba='manutencao'], [data-aba='resolvidos']) .pr-lista { max-width: 860px; }
 .pr-painel { position: sticky; top: calc(var(--pr-barra) + 14px); display: flex; min-width: 0; max-height: calc(100vh - var(--pr-barra) - 28px - var(--pr-pe)); padding: 14px 0; border: 1px solid var(--regua); border-radius: 18px; background: var(--papel); transition: max-height var(--medio) var(--suave); }
 .pr-painel-rolo { flex: 1; min-width: 0; overflow-y: auto; padding: 4px 20px; display: flex; flex-direction: column; gap: 12px; scrollbar-width: thin; }
 
 /* a linha */
-.pr-linha { position: relative; display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 6px 16px; align-items: start; padding: 10px 12px; border-radius: 10px; transition: background-color var(--rapido) var(--suave); }
-.pr-linha::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 0; height: 1px; background: var(--regua); }
-/* uma camada só por bloco: a superfície `--papel` sobre a mesa e, dentro dela, as partes separadas por fio ou espaço.
+/* o espaço entre os itens fica dentro da vaga: quando o item sai, a vaga fecha com ele e os vizinhos deslizam */
+.pr-linha { position: relative; display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 6px 16px; align-items: start; margin-bottom: 10px; padding: 12px 18px; border: 1px solid var(--regua); border-radius: 18px; background: var(--papel); }
+/* uma camada só por item: dentro da superfície, as partes se separam por fio ou espaço.
    A linha escolhida não ganha fundo: o nome dela fica mais pesado
    (com o contexto ao lado, os outros nomes ficam mais leves) */
 .pr-corpo[data-painel] .pr-linha:not([data-ativa]) .pr-linha-nome b { font-weight: 500; }
@@ -75,6 +73,12 @@
 .pr-etapa { display: inline-flex; align-items: center; gap: 6px; }
 
 /* a Falta: o campo, o valor com o motivo e as ações */
+/* a Atração: o nome em cima, sobre a mesa, e cada falta (keys, projeto, output…) num bloco próprio embaixo dele,
+   separado por espaço; a superfície é a de cada bloco, e a Atração não tem caixa em volta */
+.pr-atracao { grid-template-columns: minmax(0, 1fr); gap: 6px; margin-bottom: 22px; padding: 0; border: 0; border-radius: 0; background: none; }
+.pr-atracao > .pr-linha-nome { padding-inline: 4px; }
+.pr-atracao :is(.pr-falta, .pr-contexto) { padding: 10px 18px; border: 1px solid var(--regua); border-radius: 18px; background: var(--papel); }
+.pr-atracao .pr-contexto { margin-top: 8px; padding-block: 14px; }
 .pr-faltas { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .pr-falta { display: grid; grid-template-columns: 66px minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; min-width: 0; }
 .pr-falta-campo { font: 500 12.5px/34px var(--sans); color: var(--tinta2); }
@@ -101,9 +105,8 @@
 .pr-producao { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
 /* marcar a Produção: a caixinha do app (`cfg-marca`), num alvo que cabe o dedo */
 .pr-marcar { display: grid; place-items: center; align-self: stretch; width: 28px; margin-left: -6px; cursor: pointer; }
-/* as marcadas, juntas porque a pessoa marcou: um bloco no alto da lista, com um seletor só; dentro da superfície, só
-   o fio o separa do resto */
-.pr-marcadas { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px 12px; border-bottom: 1px solid var(--regua); }
+/* as marcadas, juntas porque a pessoa marcou: um bloco no alto, numa superfície própria, com um seletor só */
+.pr-marcadas { display: flex; flex-direction: column; gap: 4px; margin-bottom: 18px; padding: 14px 18px; border: 1px solid var(--regua-forte); border-radius: 18px; background: var(--papel); }
 .pr-marcadas-cabeca { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 14px; }
 .pr-marcadas-cabeca b { font-weight: 600; }
 .pr-marcada { display: flex; align-items: center; gap: 10px; min-height: 32px; min-width: 0; cursor: pointer; }
@@ -211,15 +214,14 @@ label.pr-monte-linha:hover { background: var(--neutro); }
 @media (prefers-reduced-motion: reduce) { .pr-conferencia { animation: none; } }
 
 /* os Resolvidos e o fim da lista */
-.pr-resolvidos { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; }
-.pr-resolvidos > :last-child > * > .pr-passo { border-bottom: 0; }
-.pr-passo { padding: 10px 4px; border-bottom: 1px solid var(--regua); }
+.pr-resolvidos { display: flex; flex-direction: column; }
+.pr-resolvidos > .pr-motivo { padding: 0 4px 10px; }
+.pr-passo { margin-bottom: 10px; padding: 12px 18px; border: 1px solid var(--regua); border-radius: 18px; background: var(--papel); }
 .pr-passo-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .pr-passo-texto { flex: 1 1 260px; display: flex; flex-direction: column; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
 .pr-passo-itens { margin: 8px 0 0 18px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .pr-passo-itens li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 14px; padding: 4px 0; border-top: 1px solid var(--regua); overflow-wrap: anywhere; }
-.pr-fim { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 20px 8px; }
-.pr-lista:not([data-superficie]) .pr-fim { padding: 20px; border: 1px solid var(--regua); border-radius: 18px; background: var(--papel); }
+.pr-fim { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 20px; border: 1px solid var(--regua); border-radius: 18px; background: var(--papel); }
 
 /* o pé guarda o lugar da caixinha do desfazer: ela nunca fica por cima de um botão ou da lista */
 .pr-pe { position: sticky; bottom: 0; z-index: 15; height: var(--pr-pe); background: var(--mesa); transition: height var(--medio) var(--suave); }
@@ -232,10 +234,10 @@ label.pr-monte-linha:hover { background: var(--neutro); }
 @media (max-width: 700px) {
   .pr-tela { padding: 0 16px; }
   .pr-tela h1 { font-size: 30px; }
-  .pr-linha, .pr-producao { grid-template-columns: minmax(0, 1fr); padding: 10px 8px; }
+  .pr-linha, .pr-producao { grid-template-columns: minmax(0, 1fr); padding: 12px 14px; }
   .pr-producao { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
   .pr-producao > .pr-producao-seletores { grid-column: 2; }
-  .pr-marcadas { padding-inline: 8px; }
+  .pr-marcadas { padding-inline: 14px; }
   .pr-producao-seletores { flex-wrap: wrap; }
   .pr-producao-coluna { width: auto; }
   .pr-producao-coluna:empty { display: none; }
