@@ -50,7 +50,7 @@ import { CaixinhaDoDesfazer } from './desfazer';
 import { useMarcarVersao } from './VersoesDaClaquete';
 import { comUsarADoRoteiro, textoDoDesfazer, useArtesDoCard } from './artesDoCard';
 import { BotaoDaConversa, PainelDaConversa, useConversa } from './ConversaDoCard';
-import { apagarOCard } from './apagarDoCard';
+import { apagarOCard, fraseDoApagar } from './apagarDoCard';
 import { useFecharCardAberto } from './CardAberto';
 import type { ComentarioDoCard } from '../modelo/comentariosDoCard';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
@@ -1313,7 +1313,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     if (!confirmaApagar) return;
     const trello = confirmaApagar.trello && !!lida?.trello && !foraDoTrello;
     setConfirmaApagar({ ...confirmaApagar, indo: true });
-    apagarOCard(producao, apelido || card.claquete, trello).then(
+    apagarOCard(producao, fraseDoApagar(apelido || card.claquete), { trello }).then(
       () => fecharOCard(),
       (e) => {
         setConfirmaApagar(null);

@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 import { PRODUCOES_MUDARAM, useAoMudar } from './aoVivo';
 import { apagarProducao, apagarProducaoDaDuplicada, devolverProducao, devolverProducaoDaDuplicada } from '../dados/armazenamento';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
@@ -7,24 +7,33 @@ import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
    Hoje, a Pauta, as contagens), antes de o servidor responder, e a caixinha do desfazer (60 s, a mesma de sempre com o
    prazo mais longo) fica no App, por cima de tudo: o card aberto fecha ao apagar, e a caixinha continua. Desfazer
    devolve a Produção (o servidor tira a marca) e as telas releem. Com "apagar também no Trello", é o servidor que apaga
-   lá depois do prazo: a tela não precisa esperar. A lixeira das Duplicadas usa o mesmo caminho e a mesma caixinha, com
-   as rotas dela (quem vê as Duplicadas apaga e desfaz), e sempre apaga também no Trello. */
+   lá depois do prazo: a tela não precisa esperar. A lixeira das Duplicadas usa o mesmo caminho, com as rotas dela
+   (quem vê as Duplicadas apaga e desfaz), e sempre apaga também no Trello. Cada apagar tem a sua caixinha (a pilha da
+   `CaixinhaDoDesfazer`, #594): o segundo apagar não tira o Desfazer do primeiro. */
 
 /** O prazo da caixinha do apagar (o servidor espera um pouco mais para apagar no Trello). */
 export const PRAZO_DO_APAGAR = 60_000;
 export { PRODUCOES_MUDARAM };
 
-const apagadas = new Set<string>();
-let fotografia: ReadonlySet<string> = new Set();
-const ouvintes = new Set<() => void>();
-const avisar = () => {
-  fotografia = new Set(apagadas);
-  for (const f of ouvintes) f();
-};
-const ouvir = (f: () => void) => (ouvintes.add(f), () => void ouvintes.delete(f));
+/** Um conjunto que a tela assina (`useSyncExternalStore`): muda, avisa. */
+function guardado<T>(inicial: T) {
+  let valor = inicial;
+  const ouvintes = new Set<() => void>();
+  return {
+    ler: () => valor,
+    mudar: (f: (v: T) => T) => {
+      valor = f(valor);
+      for (const o of ouvintes) o();
+    },
+    ouvir: (o: () => void) => (ouvintes.add(o), () => void ouvintes.delete(o)),
+  };
+}
+
+const apagadas = guardado<ReadonlySet<string>>(new Set());
+const semEla = (producao: string) => (s: ReadonlySet<string>) => new Set([...s].filter((p) => p !== producao));
 
 /** As Produções apagadas agora nesta janela (para tirar das listas na hora). */
-export const useApagadas = (): ReadonlySet<string> => useSyncExternalStore(ouvir, () => fotografia, () => fotografia);
+export const useApagadas = (): ReadonlySet<string> => useSyncExternalStore(apagadas.ouvir, apagadas.ler, apagadas.ler);
 
 /** Relê as telas das Produções (as Produções, o Hoje, a Pauta) quando o apagar volta atrás (a recusa, o desfazer) e
     quando qualquer Produção, Roteiro ou dia da pauta publicada muda no servidor (#344: o evento único "mudou", também o
@@ -32,94 +41,78 @@ export const useApagadas = (): ReadonlySet<string> => useSyncExternalStore(ouvir
 export const useRelerQuandoMudar = (reler: () => void) => useAoMudar({ producoes: true, roteiros: true, pautas: true }, reler);
 
 interface Caixinha {
-  id: number;
+  /** novo a cada abertura (o prazo recomeça) */
+  vez: number;
   producao: string;
-  claquete: string;
-  trello: boolean;
+  texto: ReactNode;
   /** apagada pela lixeira das Duplicadas: o desfazer vai pela rota delas */
-  daDuplicada?: boolean;
-  /** o código do card apagado pelas Pendências (#594): a caixinha diz que ele sai do Trello ao fim do desfazer */
-  codigo?: string;
+  daDuplicada: boolean;
   desfazendo?: boolean;
   erro?: string;
 }
-let caixinha: Caixinha | null = null;
-const ouvintesDaCaixinha = new Set<(c: Caixinha | null) => void>();
-const mostrar = (c: Caixinha | null) => {
-  caixinha = c;
-  for (const f of ouvintesDaCaixinha) f(c);
-};
+const caixinhas = guardado<readonly Caixinha[]>([]);
+let vezes = 0;
+const por = (producao: string, c: Caixinha | null) => (l: readonly Caixinha[]) => (c ? l.map((x) => (x.producao === producao ? c : x)) : l.filter((x) => x.producao !== producao));
 const mudouNoServidor = () => window.dispatchEvent(new Event(PRODUCOES_MUDARAM));
 
+/** A frase de sempre da caixinha: "Apagou X" e, quando sai do Trello, "aqui e no Trello". */
+export function fraseDoApagar(claquete: string) {
+  return function frase(noTrello: boolean): ReactNode {
+    return (
+      <>
+        Apagou <b>{claquete || 'o card'}</b>
+        {noTrello ? ' aqui e no Trello' : ''}
+      </>
+    );
+  };
+}
+
+/** Como apagar: pelo card aberto (`trello`: também no Trello) ou pela lixeira das Duplicadas (`fica`: a Produção que fica no caso). */
+export type ComoApagar = { trello: boolean } | { fica: string | null };
+
 /**
- * Apaga a Produção: some na hora, abre a caixinha e vai ao servidor. Recusado, volta e lança (o card aberto diz o
- * porquê).
+ * Apaga a Produção: some na hora, vai ao servidor e abre a caixinha dela, com a `frase` (que sabe se o card sai do
+ * Trello). Recusado, volta e lança (quem pediu diz o porquê).
  */
-export async function apagarOCard(producao: string, claquete: string, trello: boolean, duplicada?: { fica: string | null; codigo?: string }): Promise<void> {
-  apagadas.add(producao);
-  avisar();
+export async function apagarOCard(producao: string, frase: (noTrello: boolean) => ReactNode, como: ComoApagar): Promise<void> {
+  const daDuplicada = 'fica' in como;
+  apagadas.mudar((s) => new Set([...s, producao]));
   try {
-    const r = duplicada ? await apagarProducaoDaDuplicada(producao, duplicada.fica) : await apagarProducao(producao, trello);
-    mostrar({ id: Date.now(), producao, claquete, trello: r.trello, daDuplicada: !!duplicada, codigo: duplicada?.codigo });
+    const r = daDuplicada ? await apagarProducaoDaDuplicada(producao, como.fica) : await apagarProducao(producao, como.trello);
+    const c: Caixinha = { vez: ++vezes, producao, texto: frase(r.trello), daDuplicada };
+    caixinhas.mudar((l) => [...por(producao, null)(l), c]);
     mudouNoServidor();
   } catch (e) {
-    apagadas.delete(producao);
-    avisar();
+    apagadas.mudar(semEla(producao));
     throw e;
   }
 }
 
 async function desfazer(c: Caixinha) {
-  mostrar({ ...c, desfazendo: true });
+  caixinhas.mudar(por(c.producao, { ...c, desfazendo: true }));
   try {
     await (c.daDuplicada ? devolverProducaoDaDuplicada : devolverProducao)(c.producao);
-    apagadas.delete(c.producao);
-    avisar();
-    mostrar(null);
+    apagadas.mudar(semEla(c.producao));
+    caixinhas.mudar(por(c.producao, null));
     mudouNoServidor();
   } catch (e) {
-    mostrar({ ...c, id: Date.now(), desfazendo: false, erro: e instanceof Error ? e.message : 'o servidor não respondeu.' });
+    caixinhas.mudar(por(c.producao, { ...c, vez: ++vezes, desfazendo: false, erro: e instanceof Error ? e.message : 'o servidor não respondeu.' }));
   }
 }
 
-/** A caixinha do apagar à vista agora (o id dela), para a tela guardar o lugar dela no pé (as Pendências, #594). */
-export function useCaixinhaDoApagar(): number | null {
-  const [id, setId] = useState<number | null>(caixinha?.id ?? null);
-  useEffect(() => {
-    const ouvir = (c: Caixinha | null) => setId(c?.id ?? null);
-    ouvintesDaCaixinha.add(ouvir);
-    return () => void ouvintesDaCaixinha.delete(ouvir);
-  }, []);
-  return id;
-}
-
-/** A caixinha do apagar, uma só no App (sobrevive ao card aberto que fechou). */
+/** As caixinhas do apagar, no App (sobrevivem ao card aberto que fechou): uma por apagar, até o prazo de cada uma. */
 export function CaixinhaDoApagar() {
-  const [c, setC] = useState<Caixinha | null>(caixinha);
-  useEffect(() => {
-    ouvintesDaCaixinha.add(setC);
-    return () => void ouvintesDaCaixinha.delete(setC);
-  }, []);
-  const d: Desfazivel | null = c && {
-    id: c.id,
-    texto: c.erro ? (
-      <>
-        Não desfez: {c.erro}
-      </>
-    ) : c.codigo ? (
-      <>
-        Apagou o card <b>{c.codigo}</b>. Ele sai do Trello ao fim do Desfazer.
-      </>
-    ) : (
-      <>
-        Apagou <b>{c.claquete || 'o card'}</b>
-        {c.trello ? ' aqui e no Trello' : ''}
-      </>
-    ),
-    desfazer: () => void desfazer(c),
-    fechar: () => mostrar(null),
-    ocupado: !!c.desfazendo,
-    prazo: PRAZO_DO_APAGAR,
-  };
-  return <CaixinhaDoDesfazer caixinha={d} />;
+  const lista = useSyncExternalStore(caixinhas.ouvir, caixinhas.ler, caixinhas.ler);
+  const d = lista.map(
+    (c): Desfazivel => ({
+      id: c.vez,
+      chave: c.producao,
+      texto: c.erro ? <>Não desfez: {c.erro}</> : c.texto,
+      desfazer: () => void desfazer(c),
+      fechar: () => caixinhas.mudar(por(c.producao, null)),
+      ocupado: !!c.desfazendo,
+      prazo: PRAZO_DO_APAGAR,
+    }),
+  );
+  return <CaixinhaDoDesfazer caixinhas={d} />;
 }

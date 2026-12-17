@@ -49,8 +49,7 @@ import { LEITURA_VELHA, criarChecklistDoCard } from './checklist-do-card.mjs';
 import { criarTempos, limiteDosTempos } from './tempos.mjs';
 import { criarMudancaDeArte } from './mudanca-de-arte.mjs';
 import { ESPERA_DO_TRELLO_MS, criarApagarDoCard } from './apagar-do-card.mjs';
-import { criarPendencias, pessoaDasPendencias } from './pendencias.mjs';
-import { pendencias } from '../src/modelo/pendencias.ts';
+import { criarPendencias } from './pendencias.mjs';
 import { ENVIO_HERDADO, criarProducoes } from './producoes.mjs';
 import { ROTA_PUBLICA, criarAnexos, idDoCaminho, pedacoPedido, posterPublico } from './anexos.mjs';
 import { RecusaDoFilme, criarEdicaoDoFilme, criarHistoricoDosFilmes } from './edicao-do-filme.mjs';
@@ -1932,7 +1931,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   apagarDoCard.retomar();
   // as Pendências (#594): o roteiro guardado que foi para o card (a coluna roteiro da tabela dos cards de um caso)
   const envioDoCard = db.prepare('SELECT em FROM envios WHERE card_id = ? ORDER BY em DESC LIMIT 1');
-  const leituraDasPendencias = criarPendencias({ duplicadas: () => geracao.duplicadas, producoes, envioDoCard: (card) => envioDoCard.get(card) ?? null });
+  const leituraDasPendencias = criarPendencias({ duplicadas: () => geracao.duplicadas, producoes, envioDoCard: (card) => envioDoCard.get(card) ?? null, administraDeVerdade, json });
   const leituraDosChecklists = agendar(() => releituraPronta.then(() => checklistDoCard.releitura()), 5 * UM_MINUTO);
   leituraDosChecklists?.unref?.();
 
@@ -7613,20 +7612,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!card && !producao) return json(res, 400, { erro: 'Falta o card ou a Produção.' });
       return json(res, 200, producoes.linhaDoTempo({ card, producao }));
     }
-    if (caminho === '/api/pendencias') {
-      // as Pendências (#594), só do Administrador agindo como ele mesmo (no "ver como", o papel visto não as vê): os
-      // casos de Duplicadas de todas as praças e as contagens das abas na praça do endereço (?praca=)
-      if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
-      if (!administraDeVerdade(eu)) return json(res, 403, { erro: 'As Pendências são só do Administrador.' });
-      try {
-        const entrada = await leituraDasPendencias.ler();
-        const praca = (new URL(req.url, 'http://x').searchParams.get('praca') ?? '').trim().slice(0, 20) || null;
-        return json(res, 200, { ...entrada, listas: pendencias(entrada, { pessoa: pessoaDasPendencias(true), praca }).listas });
-      } catch (e) {
-        console.warn(`[pendencias] ${e instanceof Error ? e.message : e}`);
-        return json(res, 502, { erro: `Não consegui ler as Pendências: ${e instanceof Error ? e.message : e}` });
-      }
-    }
+    if (caminho === '/api/pendencias') return leituraDasPendencias.rota(req, res, eu);
     if (caminho === '/api/duplicadas' || ['caso', 'registro', 'ignorar', 'reabrir', 'apagar', 'modo', 'copia', 'recriar', 'apagar-producao', 'devolver-producao'].some((r) => caminho === `/api/duplicadas/${r}`)) return rotaDasDuplicadas(req, res, eu, caminho);
     if (caminho === '/api/cadastros/ilhas' || caminho.startsWith('/api/cadastros/ilhas/')) return rotaDasIlhas(req, res, eu, caminho);
     if (caminho === '/api/escala-da-arte' || caminho.startsWith('/api/escala-da-arte/')) return rotaDaEscalaDaArte(req, res, eu, caminho);

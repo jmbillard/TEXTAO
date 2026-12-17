@@ -36,7 +36,7 @@ import { BotaoDoGravador, GravadorDeVoz, PlayerDeVoz } from '../MensagemDeVoz';
 import { CaixinhaDoDesfazer } from '../desfazer';
 import { ComparacaoDosCards } from '../ComparacaoDosCards';
 import { ConfirmarApagar } from '../ConfirmarApagar';
-import type { CardDoCaso } from '../../modelo/pendencias';
+import type { CardNaComparacao } from '../../modelo/pendencias';
 import { EscolhaDoEstilo } from '../EstiloVisual';
 import { RecomecarADemo } from '../RecomecarADemo';
 import { EtiquetaDaCampanha } from '../EtiquetaDaCampanha';
@@ -396,6 +396,27 @@ function CaixinhaNoLugar() {
     </div>
   );
 }
+/** A pilha (`caixinhas`): um Desfazer por apagar, cada um com o seu prazo; o Desfazer e o × tiram a caixinha, e ela fecha a vaga. */
+function PilhaNoLugar() {
+  const [lugar, setLugar] = useState<HTMLDivElement | null>(null);
+  const DIA = 24 * 3600 * 1000;
+  const todas = [
+    { id: 'ca5e', texto: <>Apagou o card <b>ca5e</b>. Ele sai do Trello ao fim do Desfazer.</> },
+    { id: 'b002', texto: <>Apagou o card <b>b002</b>.</> },
+  ];
+  const [abertas, setAbertas] = useState(todas.map((c) => c.id));
+  const tirar = (id: string) => setAbertas((l) => l.filter((x) => x !== id));
+  return (
+    <div ref={setLugar} className="vitrine-caixinha-lugar">
+      {abertas.length < todas.length && (
+        <button type="button" className="botao-texto" onClick={() => setAbertas(todas.map((c) => c.id))}>
+          Abrir as duas de novo
+        </button>
+      )}
+      <CaixinhaDoDesfazer onde={lugar} className="vitrine-no-lugar" caixinhas={todas.filter((c) => abertas.includes(c.id)).map((c) => ({ ...c, desfazer: () => tirar(c.id), fechar: () => tirar(c.id), prazo: DIA }))} />
+    </div>
+  );
+}
 
 function MenuNoClique() {
   const [onde, setOnde] = useState<{ x: number; y: number } | null>(null);
@@ -474,7 +495,7 @@ function VagasQueAbrem() {
 const v = (nome: string, Peca: () => ReactNode, extra: Partial<Variacao> = {}): Variacao => ({ nome, Peca, ...extra });
 
 /* Os cards de um caso de Duplicadas fictício (as Pendências, #594). */
-const cardDoCaso = (codigo: string, o: Partial<CardDoCaso> = {}): CardDoCaso => ({
+const cardNaComparacao = (codigo: string, o: Partial<CardNaComparacao> = {}): CardNaComparacao => ({
   card: `c0ffee00000000000000${codigo}`,
   producao: `p-${codigo}`,
   codigo,
@@ -489,10 +510,10 @@ const cardDoCaso = (codigo: string, o: Partial<CardDoCaso> = {}): CardDoCaso => 
 });
 const ARTES_DO_CASO = ['VINHETA', 'HOJE', 'TARJA'];
 const CARDS_DO_CASO = [
-  cardDoCaso('ca5e', { etapa: 'entregue', designers: ['Ana Exemplo'], artes: ARTES_DO_CASO.map((nome) => ({ nome, entregue: true })) }),
-  cardDoCaso('9ddf', { entrada: '2026-12-11T19:40:00.000Z', artes: ARTES_DO_CASO.map((nome) => ({ nome, entregue: false })) }),
+  cardNaComparacao('ca5e', { etapa: 'entregue', designers: ['Ana Exemplo'], artes: ARTES_DO_CASO.map((nome) => ({ nome, entregue: true })) }),
+  cardNaComparacao('9ddf', { entrada: '2026-12-11T19:40:00.000Z', artes: ARTES_DO_CASO.map((nome) => ({ nome, entregue: false })) }),
 ];
-function ComparacaoNaVitrine({ cards, titulo = 'Virada na Avenida 31/12 SP' }: { cards: CardDoCaso[]; titulo?: string }) {
+function ComparacaoNaVitrine({ cards, titulo = 'Virada na Avenida 31/12 SP' }: { cards: CardNaComparacao[]; titulo?: string }) {
   const [restam, setRestam] = useState(cards);
   return (
     <div>
@@ -501,7 +522,7 @@ function ComparacaoNaVitrine({ cards, titulo = 'Virada na Avenida 31/12 SP' }: {
           Devolver os cards
         </button>
       )}
-      <ComparacaoDosCards titulo={titulo} cards={restam} apagar={async (c) => setRestam((l) => l.filter((x) => x !== c))} />
+      <ComparacaoDosCards titulo={titulo} cards={restam} apagar={(c) => setRestam((l) => l.filter((x) => x !== c))} />
     </div>
   );
 }
@@ -1067,9 +1088,9 @@ export const VITRINE: Record<string, NaVitrine> = {
         <ComparacaoNaVitrine
           titulo="Rio Fictício (B) 20/12 RJ"
           cards={[
-            cardDoCaso('b001', { claquete: 'Rio Fictício (B) 20/12 RJ', designers: ['Clara Modelo'], artes: [{ nome: 'HOJE', entregue: true }] }),
-            cardDoCaso('b002', { claquete: 'Rio Fictício (C) 20/12 RJ', roteiro: null }),
-            cardDoCaso('b003', { claquete: 'Rio Fictício (B) 20/12 RJ', etapa: 'arquivada', roteiro: null }),
+            cardNaComparacao('b001', { claquete: 'Rio Fictício (B) 20/12 RJ', designers: ['Clara Modelo'], artes: [{ nome: 'HOJE', entregue: true }] }),
+            cardNaComparacao('b002', { claquete: 'Rio Fictício (C) 20/12 RJ', roteiro: null }),
+            cardNaComparacao('b003', { claquete: 'Rio Fictício (B) 20/12 RJ', etapa: 'arquivada', roteiro: null }),
           ]}
         />
       ), { largo: true }),
@@ -1084,7 +1105,7 @@ export const VITRINE: Record<string, NaVitrine> = {
         </ConfirmarApagar>
       )),
       v('com as artes entregues que saem', () => (
-        <ConfirmarApagar rotulo="Apagar o card ca5e" visto="Vi as 2 artes entregues que saem" risco={<ul className="cc-saem"><li>VINHETA</li><li>HOJE</li></ul>} apagar={nada} cancelar={nada}>
+        <ConfirmarApagar rotulo="Apagar o card ca5e" visto="Vi as 2 artes entregues que saem" saem={['VINHETA', 'HOJE']} apagar={nada} cancelar={nada}>
           Apaga o card <b>ca5e</b> e a Produção dele, também no Trello. Fica o card 9ddf.
         </ConfirmarApagar>
       )),
@@ -1324,7 +1345,7 @@ export const VITRINE: Record<string, NaVitrine> = {
   Vazio: { grupo: 'avisos', variacoes: [v('normal', () => <Vazio>Nada por aqui.</Vazio>), v('pequeno', () => <Vazio pequeno>Sem artes.</Vazio>)] },
   CaixinhaDoDesfazer: {
     grupo: 'avisos',
-    variacoes: [v('a caixinha', () => <CaixinhaNoLugar />, { largo: true })],
+    variacoes: [v('a caixinha', () => <CaixinhaNoLugar />, { largo: true }), v('a pilha: dois apagares, um Desfazer para cada', () => <PilhaNoLugar />, { largo: true })],
   },
   ConviteDeArrastar: { grupo: 'avisos', variacoes: [v('o convite', () => <ConviteDeArrastar frases={['Solte os roteiros aqui']} extra={<span className="suave">.docx, .rtf ou .pdf</span>} />, { largo: true, inerte: true })] },
   ConviteCompacto: { grupo: 'avisos', variacoes: [v('compacto', () => <ConviteCompacto titulo="Chegou roteiro novo?" rotulo="Mandar roteiros" escolher={nada} extra={<BotaoColarDoWord colar={nada} colando={false} />} />, { largo: true, inerte: true })] },

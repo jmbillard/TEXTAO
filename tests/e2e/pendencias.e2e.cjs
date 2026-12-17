@@ -1,13 +1,16 @@
 // Ponta a ponta da tela das Pendências (#594), rodado à parte do vitest: `npm run e2e:pendencias`.
 //
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com o Teable e o Trello falsos:
-// dois casos de duplicada fictícios, um de SP (um card entregue e um aberto, com designer) e um do RJ. O Administrador abre
-// `#/pendencias`: o título, a praça, a aba Duplicadas com o número; o filtro da praça; o caso abre só no clique (no
-// computador, no painel ao lado; no celular, dentro do card). A lixeira de cada card ("Apagar o card X") abre a confirmação
-// embaixo do card, com o foco no Cancelar; o Enter não apaga, nem no botão de apagar; o card entregue pede o visto. Apagar
-// fecha o caso (sobrou um card), a caixinha diz que o card sai do Trello ao fim do Desfazer, e Desfazer devolve o caso.
-// Antes do prazo, nada vai ao Trello além da leitura. Quem não é Administrador volta ao Hoje. No computador (1440) e no
-// celular (390), claro e escuro; sem unha, sem check verde, nada vaza para o lado.
+// três casos de duplicada fictícios, um de SP (um card entregue e um aberto, com designer), um do RJ e outro de SP com três
+// cards, na ordem do que espera há mais tempo. O Administrador abre `#/pendencias`: o título, a praça, a aba Duplicadas
+// com o número; o filtro da praça; o caso abre só no clique (no computador, no painel ao lado; no celular, dentro do
+// card). A lixeira de cada card ("Apagar o card X") abre a confirmação embaixo do card, com o foco no Cancelar e a dica do
+// Shift + Enter; o Enter não apaga; o Esc cancela e o foco volta à lixeira; o card entregue pede o visto. Pelo teclado, o
+// Shift + Enter apaga: o caso fechado passa o foco ao caso seguinte, e o caso que continua, à lixeira da linha seguinte.
+// Dois apagares em casos diferentes deixam dois Desfazer à vista, e cada um devolve o seu caso. A recusa do servidor
+// aparece no caso que volta. No modo só olhar, nenhuma lixeira; a aba desligada no servidor diz isso. Antes do prazo,
+// nada vai ao Trello além da leitura. Quem não é Administrador volta ao Hoje. No computador (1440) e no celular (390),
+// claro e escuro; sem unha, sem check verde, nada vaza para o lado.
 //
 // Precisa do Playwright com o Chromium, instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:pendencias
 // Com CAPTURAS=pasta, grava as capturas (densidade 2).
@@ -35,6 +38,7 @@ const VOCAB = { programas: [], redatores: [], editores: [], pauta: [] };
 const card = (n) => `c0ffee${String(n).padStart(18, '0')}`;
 const SP = 'Virada na Avenida 31/12 SP';
 const RJ = 'Praia Fictícia 20/12 RJ';
+const TRES = 'Cozinha Fictícia 05/12 SP';
 const ontem = (h) => new Date(Date.now() - 86_400_000 + h * 3_600_000).toISOString();
 const arte = (id, n, claquete, praca, o) => ({
   id,
@@ -45,6 +49,9 @@ const ARTE = [
   arte('recPdDois', 2, SP, 'SP', { designers: '["Designer Fictícia"]' }),
   arte('recPdTres', 3, RJ, 'RJ'),
   arte('recPdQuatro', 4, RJ, 'RJ'),
+  arte('recPdCinco', 5, TRES, 'SP'),
+  arte('recPdSeis', 6, TRES, 'SP'),
+  arte('recPdSete', 7, TRES, 'SP'),
 ];
 
 const capturar = async (p, nome) => {
@@ -60,39 +67,45 @@ async function coerente(p, onde) {
 }
 const texto = async (l) => ((await l.textContent()) ?? '').replace(/\s+/g, ' ').trim();
 
+const foco = (p) => p.evaluate(() => document.activeElement?.getAttribute('aria-label') || document.activeElement?.textContent?.replace(/\s+/g, ' ').trim() || '');
+
 async function naTela(navegador, servidor, estado, aparelho, tema) {
   const nome = `${aparelho}-${tema === 'dark' ? 'escuro' : 'claro'}`;
   const celular = aparelho === 'celular';
   const { ctx, p, erros } = await abrirTela(navegador, servidor, '#/pendencias', { pessoa: CHEFE, vocab: VOCAB, aparelho, contexto: { colorScheme: tema } });
   const linhas = p.locator('.pd-linha');
   await linhas.first().waitFor({ timeout: 30000 });
+  const contar = (n) => p.waitForFunction((n) => document.querySelectorAll('.pd-linha').length === n, n, { timeout: 10000 });
 
-  // o topo: o título, a praça e a aba Duplicadas com o número; nenhum caso aberto antes do clique
+  // o topo: o título, a praça e a aba Duplicadas com o número; a fila do caso que espera há mais tempo; nada aberto
   assert.equal(await texto(p.locator('.pd-titulo h1')), 'Pendências');
-  assert.equal(await linhas.count(), 2, `${nome}: os dois casos`);
+  assert.equal(await linhas.count(), 3, `${nome}: os três casos`);
+  assert.deepEqual(await linhas.locator('.pd-linha-nome b').allTextContents(), [SP, RJ, TRES], 'a fila, do caso mais antigo ao mais novo');
   const aba = p.locator('.pd-abas [role="tab"]');
   assert.equal(await aba.count(), 1, 'só a aba Duplicadas');
   assert.equal(await aba.first().getAttribute('aria-selected'), 'true');
-  assert.equal(await texto(aba.first()), 'Duplicadas 2', 'a aba ativa com o nome e o número');
+  assert.equal(await texto(aba.first()), 'Duplicadas 3', 'a aba ativa com o nome e o número');
   assert.equal(await p.locator('.comparacao-cards').count(), 0, 'o caso abre só no clique');
   assert.equal(await p.locator('.lupa-da-barra').count(), 1, 'a lupa do topo');
   await coerente(p, `${nome}, o topo`);
-  await capturar(p, `${nome}-1-topo`);
+  await capturar(p, `${nome}-1-lista`);
 
   // a praça filtra a lista e o número da aba; "Todas as praças" volta
+  const praca = p.getByRole('dialog', { name: 'Praça' });
   await p.locator('.pd-praca').first().click();
-  const opcao = (valor) => p.locator(`.escolha-no-balao-lista [data-valor="${valor}"], .cfg-escolher [data-valor="${valor}"]`).first();
-  await opcao('RJ').click();
-  await p.waitForFunction(() => document.querySelectorAll('.pd-linha').length === 1, null, { timeout: 10000 });
+  await praca.locator('[data-valor="RJ"]').click();
+  await contar(1);
   assert.match(await texto(linhas.first()), /Praia Fictícia/);
+  assert.equal(await texto(aba.first()), 'Duplicadas 1');
   await p.locator('.pd-praca').first().click();
-  await p.locator('.escolha-no-balao-lista button, .cfg-escolher button').filter({ hasText: 'Todas as praças' }).first().click();
-  await p.waitForFunction(() => document.querySelectorAll('.pd-linha').length === 2, null, { timeout: 10000 });
+  await praca.locator(`[data-valor="todas"]`).click();
+  await contar(3);
 
   // o caso abre no clique: no computador, no painel ao lado; no celular, dentro do card
-  const linha = p.locator('.pd-linha', { hasText: 'Virada na Avenida' });
-  await linha.locator('.pd-linha-nome').click();
-  const comparacao = celular ? linha.locator('.comparacao-cards') : p.locator('.pd-painel .comparacao-cards');
+  const caso = (titulo) => p.locator('.pd-linha', { hasText: titulo });
+  const comparacaoDe = (titulo) => (celular ? caso(titulo).locator('.comparacao-cards') : p.locator('.pd-painel .comparacao-cards'));
+  await caso(SP).locator('.pd-linha-nome').click();
+  let comparacao = comparacaoDe(SP);
   await comparacao.waitFor();
   if (!celular) assert.equal(await texto(p.locator('.pd-painel .pd-caso-titulo')), SP, 'o painel só com o título');
   assert.equal(await comparacao.locator('.cc-card').count(), 2, 'uma linha por card');
@@ -101,20 +114,21 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
   await capturar(p, `${nome}-2-caso-aberto`);
 
   // a lixeira de cada card: só o ícone, com "Apagar o card X"
-  const lixeiras = comparacao.locator('.cc-lixeira');
-  assert.equal(await lixeiras.count(), 2, `${nome}: uma lixeira por card`);
-  const rotulo = await lixeiras.first().getAttribute('aria-label');
-  assert.equal(rotulo, 'Apagar o card 0001');
-  assert.equal((await lixeiras.first().getAttribute('title')) ?? (await lixeiras.first().getAttribute('data-dica')), rotulo);
-  assert.equal(await texto(lixeiras.first()), '', 'só o ícone');
+  const lixeira = (codigo) => p.getByRole('button', { name: `Apagar o card ${codigo}`, exact: true }).and(p.locator('.cc-lixeira'));
+  assert.equal(await comparacao.locator('.cc-lixeira').count(), 2, `${nome}: uma lixeira por card`);
+  assert.equal(await lixeira('0001').getAttribute('data-dica'), 'Apagar o card 0001', 'o nome na Dica do app');
+  assert.equal(await texto(lixeira('0001')), '', 'só o ícone');
 
-  // a confirmação embaixo do card, com o foco no Cancelar; o Enter não apaga; o card entregue pede o visto
-  await lixeiras.first().click();
+  // a confirmação embaixo do card, com o foco no Cancelar e a dica do Shift + Enter; o card entregue pede o visto
+  await lixeira('0001').click();
   const confirma = comparacao.locator('.confirmar-apagar');
   await confirma.waitFor();
-  assert.equal(await p.evaluate(() => document.activeElement?.textContent?.trim()), 'Cancelar', 'o foco no Cancelar');
+  assert.equal(await foco(p), 'Cancelar', 'o foco no Cancelar');
   assert.match(await texto(confirma.locator('.confirmar-apagar-texto')), /^Apaga o card 0001 e a Produção dele, também no Trello\. Fica o card 0002\.$/);
   const botao = confirma.getByRole('button', { name: 'Apagar o card 0001' });
+  const dica = await botao.getAttribute('aria-describedby');
+  assert.equal(await texto(p.locator(`[id="${dica}"]`)), 'No teclado, Shift + Enter apaga.', 'a dica, à vista e no aria-describedby');
+  assert.ok(await p.locator(`[id="${dica}"]`).isVisible());
   assert.equal(await botao.isDisabled(), true, 'o visto antes do apagar');
   await confirma.locator('.confirmar-apagar-visto input').check();
   await coerente(p, `${nome}, a confirmação`);
@@ -127,25 +141,91 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
   assert.equal(await p.locator('.desfazer').count(), 0, 'o Enter não apaga');
   assert.equal(await confirma.count(), 1, 'a confirmação segue aberta');
 
-  // Esc cancela; de novo, e o clique apaga: o caso fecha (sobrou um card) e a caixinha avisa
+  // o Esc cancela, e o foco volta à lixeira
   await p.keyboard.press('Escape');
   await confirma.waitFor({ state: 'detached' });
-  await lixeiras.first().click();
+  assert.equal(await foco(p), 'Apagar o card 0001', 'o foco volta à lixeira');
+
+  // pelo teclado: o Enter na lixeira abre, o Shift + Enter apaga; o caso fecha e o foco passa ao caso seguinte
+  await p.keyboard.press('Enter');
+  await confirma.waitFor();
   await confirma.locator('.confirmar-apagar-visto input').check();
-  await botao.click();
-  const caixinha = p.locator('.desfazer');
-  await caixinha.waitFor();
-  assert.equal(await texto(caixinha.locator('.desfazer-texto')), 'Apagou o card 0001. Ele sai do Trello ao fim do Desfazer.');
-  await p.waitForFunction(() => ![...document.querySelectorAll('.pd-linha')].some((l) => l.textContent.includes('Virada na Avenida')), null, { timeout: 10000 });
-  await p.waitForTimeout(350);
-  await coerente(p, `${nome}, o desfazer`);
-  await capturar(p, `${nome}-4-desfazer`);
+  await botao.focus();
+  await p.keyboard.press('Shift+Enter');
+  const caixinhas = p.locator('.desfazer-pilha .vaga-y:not(.saindo) .desfazer');
+  await caixinhas.first().waitFor();
+  assert.equal(await texto(caixinhas.first().locator('.desfazer-texto')), 'Apagou o card 0001. Ele sai do Trello ao fim do Desfazer.');
+  await contar(2);
+  await p.waitForFunction((rj) => document.activeElement?.closest('.pd-linha')?.textContent?.includes(rj), RJ, { timeout: 5000 });
+
+  // o segundo apagar, noutro caso, antes do fim do primeiro: os dois Desfazer à vista; o foco passa ao caso seguinte
+  await p.keyboard.press('Enter');
+  comparacao = comparacaoDe(RJ);
+  await comparacao.waitFor();
+  await lixeira('0003').click();
+  await comparacao.getByRole('button', { name: 'Apagar o card 0003' }).and(p.locator('.confirmar-apagar button')).focus();
+  await p.keyboard.press('Shift+Enter');
+  await p.waitForFunction(() => document.querySelectorAll('.desfazer-pilha .vaga-y:not(.saindo) .desfazer').length === 2, null, { timeout: 10000 });
+  await contar(1);
+  await p.waitForFunction((t) => document.activeElement?.closest('.pd-linha')?.textContent?.includes(t), TRES, { timeout: 5000 });
+  await p.waitForTimeout(450);
+  await coerente(p, `${nome}, os dois Desfazer`);
+  await capturar(p, `${nome}-4-dois-desfazer`);
   assert.deepEqual(estado.pedidos.slice(antesDoTrello).filter((x) => !x.startsWith('GET ')), [], 'nada escrito no Trello antes do prazo');
 
-  // Desfazer devolve o caso
-  await caixinha.locator('.desfazer-botao').click();
-  await linha.waitFor({ timeout: 10000 });
-  await caixinha.waitFor({ state: 'detached' });
+  // cada Desfazer devolve o seu caso
+  await caixinhas.filter({ hasText: '0003' }).locator('.desfazer-botao').click();
+  await contar(2);
+  await caixinhas.filter({ hasText: '0001' }).locator('.desfazer-botao').click();
+  await contar(3);
+  await p.waitForFunction(() => !document.querySelector('.desfazer-pilha .desfazer'), null, { timeout: 10000 });
+
+  // o caso de três cards continua: o foco passa à lixeira da linha seguinte da tabela
+  await caso(TRES).locator('.pd-linha-nome').click();
+  comparacao = comparacaoDe(TRES);
+  await comparacao.waitFor();
+  await lixeira('0005').click();
+  await comparacao.getByRole('button', { name: 'Apagar o card 0005' }).and(p.locator('.confirmar-apagar button')).focus();
+  await p.keyboard.press('Shift+Enter');
+  await p.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Apagar o card 0006', null, { timeout: 5000 });
+  assert.equal(await comparacao.locator('.vaga-y:not(.saindo) .cc-card').count(), 2);
+  await caixinhas.first().locator('.desfazer-botao').click();
+  await comparacao.locator('.cc-card').nth(2).waitFor();
+  await p.waitForFunction(() => !document.querySelector('.desfazer-pilha .desfazer'), null, { timeout: 10000 });
+
+  // a recusa do servidor: o caso de dois cards sai na hora e volta com o erro à vista
+  const RECUSA = 'O servidor recusou o apagar (teste).';
+  await p.route('**/api/duplicadas/apagar-producao', (r) => r.fulfill({ status: 502, json: { erro: RECUSA } }));
+  await caso(SP).locator('.pd-linha-nome').click();
+  comparacao = comparacaoDe(SP);
+  await comparacao.waitFor();
+  await lixeira('0002').click();
+  await comparacao.getByRole('button', { name: 'Apagar o card 0002' }).and(p.locator('.confirmar-apagar button')).click();
+  const erro = comparacao.locator('[role="alert"]');
+  await erro.waitFor({ timeout: 10000 });
+  assert.equal(await texto(erro), RECUSA, 'o erro aparece no caso que voltou');
+  assert.equal(await linhas.count(), 3);
+  await p.unroute('**/api/duplicadas/apagar-producao');
+  await p.waitForTimeout(350);
+  await coerente(p, `${nome}, a recusa`);
+  await capturar(p, `${nome}-5-recusa`);
+
+  // o modo só olhar (o da tela antiga): nenhuma lixeira
+  const modo = (soOlhar) => fetch(`${servidor.api}/duplicadas/modo`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': CHEFE, 'content-type': 'application/json' }, body: JSON.stringify({ soOlhar }) });
+  assert.equal((await modo(true)).status, 200);
+  await p.reload();
+  await caso(SP).locator('.pd-linha-nome').click();
+  await comparacaoDe(SP).waitFor();
+  assert.equal(await p.locator('.cc-lixeira').count(), 0, 'no só olhar, sem lixeira');
+  assert.equal((await modo(false)).status, 200);
+
+  // as Duplicadas desligadas no servidor: o fim da lista diz isso
+  await p.route('**/api/pendencias', (r) => r.fulfill({ json: { itens: { duplicadas: [] }, desligadas: ['duplicadas'], soOlhar: true } }));
+  await p.reload();
+  await p.locator('[data-fim]').waitFor();
+  assert.match(await texto(p.locator('[data-fim]')), /^As Duplicadas estão desligadas: /);
+  await coerente(p, `${nome}, desligadas`);
+  await capturar(p, `${nome}-6-desligadas`);
   assert.deepEqual(erros, [], `${nome}: erros na página`);
   await ctx.close();
 
@@ -154,7 +234,7 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
   await outra.p.waitForFunction(() => !location.hash.startsWith('#/pendencias'), null, { timeout: 30000 });
   assert.equal(await outra.p.locator('.pendencias').count(), 0, 'a tela não abre para quem não é Administrador');
   await outra.ctx.close();
-  console.log(`ok: ${nome}: o topo, a praça, o caso no clique, a lixeira com a confirmação sem Enter, o caso que fecha e o Desfazer que o devolve`);
+  console.log(`ok: ${nome}: a fila, a praça, o caso no clique, a confirmação com a dica, o teclado e o foco, os dois Desfazer, a recusa, o só olhar e a aba desligada`);
 }
 
 async function principal() {
@@ -175,7 +255,7 @@ async function principal() {
   };
   const listas = { TRELLO_LISTA_SP: 'entradaSP', TRELLO_SAIDA_SP: 'saidaSP', TRELLO_LISTA_RJ: 'entradaRJ', TRELLO_SAIDA_RJ: 'saidaRJ' };
   const trello = { env: { ...PG, ...comTabelas({ ARTE_producao: 'arte_e2e' }), TRELLO_KEY: 'chave-falsa', TRELLO_TOKEN: 'token-falso', TRELLO_QUADRO: 'quadroE2e', ...listas }, consultar: teable.consultar, buscar };
-  const env = { TRELLO_AVISO: '0', CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, ...PG, ...listas };
+  const env = { TRELLO_AVISO: '0', CADASTRO_ADMINS: CHEFE, DUPLICADAS_SO_OLHAR: '0', ...TEABLE_FALSO, ...PG, ...listas };
   const s = await subir({ agendar: () => ({ unref() {} }), teable, pg: teable.abrirPg, trello, env });
   await s.app.pessoasProntas;
   await s.app.releituraPronta;

@@ -1,24 +1,40 @@
-import { useState } from 'react';
-import { trechoQueDifere, type CardDoCaso } from '../modelo/pendencias';
+import { useRef, useState, type ReactNode } from 'react';
+import { textoDaMistura } from '../modelo/papeis';
+import { temProducao, trechoQueDifere, type CardComProducao, type CardNaComparacao } from '../modelo/pendencias';
 import { Dobra } from './ArtesQueRecolhem';
-import { ConfirmarApagar } from './ConfirmarApagar';
+import { ConfirmarApagar, umEnterPorDecisao } from './ConfirmarApagar';
 import { Icone } from './icones';
 import { BolinhaDeEstado, BotaoDoTrello } from './pecas';
 import { Vagas } from './vagas';
 import './comparacaoDosCards.css';
 
 /* A comparação dos cards de um caso de Duplicadas (#594): uma tabela sem borda nem raio, um card por linha, com o fio
-   entre eles; a coluna em que os cards diferem vai no peso. Nenhum card vem marcado e nada diz qual sai: cada card tem
-   a lixeira, que abre embaixo dele a confirmação (o `ConfirmarApagar`), e o card apagado fecha a vaga. As artes aparecem
-   uma vez: no bloco "Artes de cada card" quando mais de um card tem arte; senão, numa frase no próprio card. */
+   entre eles; a coluna em que os cards diferem vai no peso. Nenhum card vem marcado e nada diz qual sai: cada card com
+   Produção tem a lixeira, que abre embaixo dele a confirmação (o `ConfirmarApagar`), e o card apagado fecha a vaga. As
+   artes aparecem uma vez: no bloco "Artes de cada card" quando mais de um card tem arte; senão, numa frase no próprio
+   card. */
 
 const ENTRADA = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
 const DIA = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' });
 const quando = (iso: string | null) => (iso ? ENTRADA.format(new Date(iso)).replace(', ', ' ') : 'sem data');
-const roteiroDe = (c: CardDoCaso) => (c.roteiro ? `de ${DIA.format(new Date(c.roteiro))}` : 'sem roteiro');
-const designersDe = (c: CardDoCaso) => (c.designers.length ? c.designers.join(', ') : 'sem designer');
-const entreguesDe = (c: CardDoCaso) => c.artes.filter((a) => a.entregue);
-const emLista = (nomes: string[]) => (nomes.length < 2 ? nomes.join('') : `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}`);
+const entreguesDe = (c: CardNaComparacao) => c.artes.filter((a) => a.entregue);
+
+/** As colunas da tabela: o valor (o que se compara) e, quando não é o próprio valor, a célula. */
+const COLUNAS: { nome: string; valor: (c: CardNaComparacao) => string; celula?: (c: CardNaComparacao) => ReactNode }[] = [
+  { nome: 'entrou', valor: (c) => quando(c.entrada) },
+  {
+    nome: 'etapa',
+    valor: (c) => c.etapa,
+    celula: (c) => (
+      <span className="cc-etapa">
+        <BolinhaDeEstado estado={c.etapa} />
+        {c.etapa}
+      </span>
+    ),
+  },
+  { nome: 'designer', valor: (c) => (c.designers.length ? c.designers.join(', ') : 'sem designer') },
+  { nome: 'roteiro', valor: (c) => (c.roteiro ? `de ${DIA.format(new Date(c.roteiro))}` : 'sem roteiro') },
+];
 
 /** A claquete do card com o trecho que difere dos outros cards marcado. */
 function ClaqueteMarcada({ claquete, todas }: { claquete: string; todas: string[] }) {
@@ -35,31 +51,25 @@ function ClaqueteMarcada({ claquete, todas }: { claquete: string; todas: string[
 
 /**
  * @param titulo o título do caso: a claquete do card só aparece quando difere dele ou dos outros cards
- * @param apagar apaga o card (a Produção dele); sem ele, a tabela só compara. A recusa (a promessa rejeitada) aparece embaixo da tabela.
+ * @param apagar apaga o card (a Produção dele); sem ele, a tabela só compara (o modo só olhar)
+ * @param recusa a recusa do servidor ao último apagar, embaixo da tabela (quem chama guarda: o caso pode ter saído e voltado)
  */
-export function ComparacaoDosCards({ titulo, cards, apagar }: { titulo: string; cards: CardDoCaso[]; apagar?: (card: CardDoCaso, ficam: CardDoCaso[]) => Promise<void> }) {
+export function ComparacaoDosCards({ titulo, cards, apagar, recusa }: { titulo: string; cards: CardNaComparacao[]; apagar?: (card: CardComProducao, ficam: CardNaComparacao[]) => void; recusa?: string }) {
   const [confirmando, setConfirmando] = useState<string | null>(null);
-  const [recusa, setRecusa] = useState('');
+  const lixeiras = useRef(new Map<string, HTMLButtonElement>());
   const claquetes = cards.map((c) => c.claquete);
-  const difere = (f: (c: CardDoCaso) => string) => new Set(cards.map(f)).size > 1;
+  const claquetesDiferem = new Set(claquetes).size > 1;
+  const diferem = new Set(COLUNAS.filter((col) => new Set(cards.map(col.valor)).size > 1).map((col) => col.nome));
   const comBloco = cards.filter((c) => c.artes.length).length > 1;
   const nomesDasArtes = [...new Set(cards.flatMap((c) => c.artes.map((a) => a.nome)))];
-  const pedirApagar = (c: CardDoCaso, ficam: CardDoCaso[]) => {
-    if (!apagar) return;
+  const cancelar = (card: string) => {
     setConfirmando(null);
-    setRecusa('');
-    apagar(c, ficam).catch((e: unknown) => setRecusa(e instanceof Error ? e.message : 'O servidor não apagou o card.'));
+    lixeiras.current.get(card)?.focus();
   };
-  const colunas: [string, (c: CardDoCaso) => string][] = [
-    ['entrou', (c) => quando(c.entrada)],
-    ['etapa', (c) => c.etapa],
-    ['designer', designersDe],
-    ['roteiro', roteiroDe],
-  ];
 
   return (
     <div className="comparacao-cards">
-      {difere((c) => c.claquete) && (
+      {claquetesDiferem && (
         <p className="cc-aviso">
           <BolinhaDeEstado estado="falta" /> As claquetes dos cards não são iguais (a diferença está marcada). Pode ser outra versão ou outro pedido.
         </p>
@@ -67,7 +77,7 @@ export function ComparacaoDosCards({ titulo, cards, apagar }: { titulo: string; 
       <div className="cc-tabela" role="table" aria-label={`Os cards de ${titulo}`}>
         <div className="cc-cabeca" role="row">
           <span role="columnheader">card</span>
-          {colunas.map(([nome]) => (
+          {COLUNAS.map(({ nome }) => (
             <span key={nome} role="columnheader">
               {nome}
             </span>
@@ -83,7 +93,7 @@ export function ComparacaoDosCards({ titulo, cards, apagar }: { titulo: string; 
               <div className="cc-vaga">
                 <div className="cc-card" role="row">
                   <span role="cell" className="cc-nome">
-                    {(difere((x) => x.claquete) || c.claquete !== titulo) && (
+                    {(claquetesDiferem || c.claquete !== titulo) && (
                       <b>
                         <ClaqueteMarcada claquete={c.claquete} todas={claquetes} />
                       </b>
@@ -94,44 +104,39 @@ export function ComparacaoDosCards({ titulo, cards, apagar }: { titulo: string; 
                     </span>
                     {!c.artes.length ? <span className="cc-frase">sem artes</span> : !comBloco && <span className="cc-frase">{entregues.length} de {c.artes.length} artes entregues</span>}
                   </span>
-                  {colunas.map(([nome, valor]) => (
-                    <span key={nome} role="cell" data-rotulo={nome} data-dif={difere(valor) || undefined}>
-                      {nome === 'etapa' ? (
-                        <span className="cc-etapa">
-                          <BolinhaDeEstado estado={c.etapa} />
-                          {c.etapa}
-                        </span>
-                      ) : (
-                        valor(c)
-                      )}
+                  {COLUNAS.map(({ nome, valor, celula }) => (
+                    <span key={nome} role="cell" data-rotulo={nome} data-dif={diferem.has(nome) || undefined}>
+                      {celula ? celula(c) : valor(c)}
                     </span>
                   ))}
                   <span role="cell" className="cc-lixo">
-                    {apagar && c.producao && (
-                      <button type="button" className="botao-icone cc-lixeira" title={`Apagar o card ${c.codigo}`} aria-label={`Apagar o card ${c.codigo}`} aria-expanded={aberta} onClick={() => (setRecusa(''), setConfirmando(aberta ? null : c.card))}>
+                    {apagar && temProducao(c) && (
+                      <button
+                        type="button"
+                        ref={(el) => void (el ? lixeiras.current.set(c.card, el) : lixeiras.current.delete(c.card))}
+                        className="botao-icone cc-lixeira"
+                        data-card={c.card}
+                        title={`Apagar o card ${c.codigo}`}
+                        aria-label={`Apagar o card ${c.codigo}`}
+                        aria-expanded={aberta}
+                        onKeyDown={umEnterPorDecisao}
+                        onClick={() => setConfirmando(aberta ? null : c.card)}
+                      >
                         <Icone nome="lixo" tam={16} />
                       </button>
                     )}
                   </span>
                 </div>
                 <Dobra dobrada={!aberta}>
-                  {aberta && (
+                  {aberta && apagar && temProducao(c) && (
                     <ConfirmarApagar
                       rotulo={`Apagar o card ${c.codigo}`}
                       visto={entregues.length === 1 ? 'Vi a arte entregue que sai' : entregues.length ? `Vi as ${entregues.length} artes entregues que saem` : undefined}
-                      risco={
-                        entregues.length > 0 ? (
-                          <ul className="cc-saem">
-                            {entregues.map((a) => (
-                              <li key={a.nome}>{a.nome}</li>
-                            ))}
-                          </ul>
-                        ) : undefined
-                      }
-                      apagar={() => pedirApagar(c, ficam)}
-                      cancelar={() => setConfirmando(null)}
+                      saem={entregues.map((a) => a.nome)}
+                      apagar={() => (setConfirmando(null), apagar(c, ficam))}
+                      cancelar={() => cancelar(c.card)}
                     >
-                      Apaga o card <b>{c.codigo}</b> e a Produção dele, também no Trello. {ficam.length === 1 ? 'Fica o card' : 'Ficam os cards'} {emLista(ficam.map((x) => x.codigo))}.
+                      Apaga o card <b>{c.codigo}</b> e a Produção dele, também no Trello. {ficam.length === 1 ? 'Fica o card' : 'Ficam os cards'} {textoDaMistura(ficam.map((x) => x.codigo))}.
                     </ConfirmarApagar>
                   )}
                 </Dobra>
