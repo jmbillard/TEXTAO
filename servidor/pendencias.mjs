@@ -1,15 +1,19 @@
 /*
- * As Pendências no servidor (#593, #594, #596), só do Administrador agindo como ele mesmo (no "ver como", o papel visto
- * não as vê). GET /api/pendencias devolve a entrada do modelo puro (src/modelo/pendencias.ts), que a tela filtra pela
- * praça e pela busca: as Duplicadas (os casos pendentes do período, sem os ignorados na tela antiga, cada card com o que
- * a comparação mostra, lido das Produções do PROMeiro; desligadas sem a produção da arte; o modo só olhar) e os
- * Resolvidos (os passos que a pessoa deu hoje, servidor/passos-das-pendencias.mjs). Não lê o Trello.
+ * As Pendências no servidor (#593, #594, #596), para quem as vê (`veAsPendencias` em src/modelo/pendencias.ts: o
+ * Administrador agindo como ele mesmo, fora da demonstração). GET /api/pendencias devolve a entrada do modelo puro
+ * (src/modelo/pendencias.ts), que a tela filtra pela praça e pela busca: as Duplicadas (os casos pendentes do período,
+ * sem os ignorados na tela antiga, cada card com o que a comparação mostra, lido das Produções do PROMeiro; desligadas
+ * sem a produção da arte; o modo só olhar) e os Resolvidos (os passos que a pessoa deu hoje, servidor/passos-das-pendencias.mjs). Não lê o Trello.
  *
  * O apagar da lixeira das Duplicadas vira um passo (`anotarOApagar`, na rota dele). POST /api/pendencias/desfazer
  * { passo, item? } desfaz pelos Resolvidos: antes do Trello, a Produção volta (o desfazer do apagar); depois que o card
  * saiu do Trello, pelo recriar do servidor (#68). O Desfazer da caixinha também tira o passo da aba (`devolveu`).
+ *
+ * GET /api/pendencias/contagem { total } é a bolinha da porta da Configuração (#595): quantos itens as listas com o que
+ * resolver têm, contados como a tela conta (`portas`, que o bloco Pendências do Hoje também usa).
  */
 import { codigoDoCard } from '../src/modelo/duplicadas.ts';
+import { listasComPendencias, quantasPendencias } from '../src/modelo/pendencias.ts';
 import { criarPassosDasPendencias } from './passos-das-pendencias.mjs';
 import { artesDoChecklist } from './producoes.mjs';
 
@@ -43,14 +47,15 @@ function tipoDoApagar({ producoes, apagarDoCard, duplicadas }) {
  * @param deps.producoes o módulo das Produções (`dasVarias`, `uma`)
  * @param deps.apagarDoCard o apagar da Produção (servidor/apagar-do-card.mjs: `desfazer`)
  * @param deps.envioDoCard (card) => { em } do roteiro guardado que foi para o card, ou null
- * @param deps.administraDeVerdade (eu) => o Administrador agindo como ele mesmo
+ * @param deps.veAsPendencias (eu) => quem pede vê as Pendências
  * @param deps.json (res, status, corpo) => a resposta
  * @param deps.lerCorpo (req) => o corpo JSON do pedido
  * @param deps.relogio () => o instante de agora
- * @returns { ler, rota, anotarOApagar, devolveu }: `ler(eu)` monta a entrada ({ itens, desligadas, soOlhar }); `rota`
- *   responde ao GET e ao desfazer
+ * @returns { ler, portas, rota, anotarOApagar, devolveu }: `ler(eu)` monta a entrada ({ itens, desligadas, soOlhar });
+ *   `portas()`, as listas com itens (as linhas do bloco Pendências do Hoje); `rota` responde ao GET, à contagem e ao
+ *   desfazer
  */
-export function criarPendencias({ db, duplicadas, producoes, apagarDoCard, envioDoCard = () => null, administraDeVerdade, json, lerCorpo, relogio }) {
+export function criarPendencias({ db, duplicadas, producoes, apagarDoCard, envioDoCard = () => null, veAsPendencias, json, lerCorpo, relogio }) {
   const passos = criarPassosDasPendencias({ db, relogio, tipos: { [APAGAR_DA_DUPLICADA]: tipoDoApagar({ producoes, apagarDoCard, duplicadas }) } });
 
   function cardDoCaso(l, p) {
@@ -88,11 +93,15 @@ export function criarPendencias({ db, duplicadas, producoes, apagarDoCard, envio
     };
   }
 
+  /** As listas com itens, em todas as praças e sem os passos de alguém: o que as portas mostram. */
+  const portas = async () => listasComPendencias(await ler());
+
   async function rota(req, res, eu, caminho = '/api/pendencias') {
     const desfazer = caminho === '/api/pendencias/desfazer';
     if (req.method !== (desfazer ? 'POST' : 'GET')) return json(res, 405, { erro: 'Método não permitido.' });
-    if (!administraDeVerdade(eu)) return json(res, 403, { erro: 'As Pendências são só do Administrador.' });
+    if (!veAsPendencias(eu)) return json(res, 403, { erro: 'As Pendências são só do Administrador.' });
     try {
+      if (caminho === '/api/pendencias/contagem') return json(res, 200, { total: quantasPendencias(await portas()) });
       if (!desfazer) return json(res, 200, await ler(eu));
       const corpo = (await lerCorpo(req).catch(() => null)) ?? {};
       const item = Number.isInteger(corpo.item) && corpo.item >= 0 ? corpo.item : null;
@@ -117,5 +126,5 @@ export function criarPendencias({ db, duplicadas, producoes, apagarDoCard, envio
   /** O Desfazer da caixinha devolveu a Produção: o passo dela sai dos Resolvidos. */
   const devolveu = (id) => passos.desfeito(APAGAR_DA_DUPLICADA, id);
 
-  return { ler, rota, anotarOApagar, devolveu };
+  return { ler, portas, rota, anotarOApagar, devolveu };
 }

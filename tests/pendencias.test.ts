@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { abaInicial, horaDoPasso, listasComPendencias, pendencias, trechoQueDifere, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type PassoResolvido } from '../src/modelo/pendencias';
+import { abaInicial, horaDoPasso, listasComPendencias, pendencias, quantasPendencias, veAsPendencias, trechoQueDifere, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type PassoResolvido } from '../src/modelo/pendencias';
 
 /* O modelo puro das Pendências (#594, #596): as Duplicadas, os Resolvidos e as contagens. Claquetes e cards fictícios. */
 
@@ -99,13 +99,25 @@ describe('os Resolvidos', () => {
 
 describe('as portas das Pendências (#595): o bloco do Hoje e a bolinha da Configuração', () => {
   it('uma linha por lista com itens, contada em todas as praças como a tela conta, com os títulos na ordem da fila', () => {
-    expect(listasComPendencias(entrada())).toEqual([{ id: 'duplicadas', nome: 'Duplicadas', total: 3, nomes: ['Rio Fictício 20/12 RJ', 'Cozinha Ação 03/12 SP', 'Virada na Avenida 31/12 SP'] }]);
+    const listas = listasComPendencias(entrada());
+    expect(listas).toEqual([{ id: 'duplicadas', nome: 'Duplicadas', total: 3, unidade: { um: 'caso', varios: 'casos' }, nomes: ['Rio Fictício 20/12 RJ', 'Cozinha Ação 03/12 SP', 'Virada na Avenida 31/12 SP'], claquetes: true }]);
+    // a bolinha da Configuração soma as listas
+    expect(quantasPendencias(listas)).toBe(3);
+    expect(quantasPendencias([])).toBe(0);
   });
   it('a lista sem itens não ganha linha', () => {
     expect(listasComPendencias(entrada([]))).toEqual([]);
     expect(listasComPendencias(entrada([], { desligadas: ['duplicadas'] }))).toEqual([]);
     // os Resolvidos são o que já foi feito: não viram porta
     expect(listasComPendencias(entrada([], {}, [{ id: '1', lista: 'duplicadas', texto: 'Um passo', verbo: 'Recriar a Produção', em: '2026-12-17T12:05:00.000Z', itens: [{ rotulo: 'Um', recusa: null }] }]))).toEqual([]);
+  });
+});
+
+describe('quem vê as Pendências e as portas (#594, #595)', () => {
+  it('só o Administrador de verdade, e ninguém na demonstração', () => {
+    expect(veAsPendencias({ administradorDeVerdade: true, demonstracao: false })).toBe(true);
+    expect(veAsPendencias({ administradorDeVerdade: false, demonstracao: false })).toBe(false);
+    expect(veAsPendencias({ administradorDeVerdade: true, demonstracao: true })).toBe(false);
   });
 });
 

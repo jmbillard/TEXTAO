@@ -3,7 +3,7 @@ import { useApagadas, useRelerQuandoMudar } from './apagarDoCard';
 import { temConector, lerAvisosDoHoje, lerHoje, lerProducaoAberta, marcarCardAberto, meuEmail, mudarDesignerDaProducao, permissoesDeQuemUsa, tirarAvisoDoHoje, type ExtrasDoCardNoHoje, type LeituraDoHoje, type PautaDoEditorNoHoje, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
 import { ouvirComentarios } from '../dados/comentarios';
 import { pedirConversa } from '../dados/conversaDoCard';
-import { alternarBlocoRecolhido, blocoRecolhido, deFolgaHoje, recolheNaFolga, blocosDoHoje, chaveDosBlocosRecolhidos, comOCardNoHoje, lerBlocosRecolhidos, type BlocosRecolhidos, type DestinoDoPrecisa, type ItemQuePrecisa, foraHoje, quandoChegou, quandoDoRoteiro, type AtrasadaNaEdicao, type AtrasadaNoPanorama, type AusenciaMarcada, type OndeMora, type PautaDeAmanha, type CardsDoHoje, type DiaDaPessoa, type IdDoBloco, type PessoaDaEquipe, type RoteiroNoHoje } from '../modelo/hoje';
+import { alternarBlocoRecolhido, blocoRecolhido, deFolgaHoje, recolheNaFolga, blocosDoHoje, chaveDosBlocosRecolhidos, comOCardNoHoje, lerBlocosRecolhidos, type BlocosRecolhidos, type DestinoDoBlocoPendencias, type LinhaDoBlocoPendencias, foraHoje, quandoChegou, quandoDoRoteiro, type AtrasadaNaEdicao, type AtrasadaNoPanorama, type AusenciaMarcada, type OndeMora, type PautaDeAmanha, type CardsDoHoje, type DiaDaPessoa, type IdDoBloco, type PessoaDaEquipe, type RoteiroNoHoje } from '../modelo/hoje';
 import { CICLO, type EstadoDoCiclo } from '../modelo/cicloDoRoteiro';
 import { fraseDaIda, type ParaAprovar } from '../modelo/aprovacao';
 import { oQueFez, quandoDoAviso, type AvisoDoHoje } from '../modelo/avisosDoHoje';
@@ -29,7 +29,6 @@ import { BolinhaDeEstado, NadaNaBusca, Vazio, VoceAMao } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { CargaNaBarra } from './GruposDasProducoes';
 import type { FiltrosDasProducoes } from '../modelo/filmesEVts';
-import type { IdDaLista } from '../modelo/pendencias';
 import { EtiquetaMudou } from './ConversaDoCard';
 import { NomeDaClaquete } from './Apelido';
 import { useTomDasEtiquetas } from './Etiquetas';
@@ -361,43 +360,31 @@ function AtribuirNoItem({ c, designers, equipe, atribuir }: { c: CardDaProducao;
 
 /* ---------- o Administrador e o Convidado (#276) ---------- */
 
-/** O que cada linha do bloco Pendências diz ao lado do título, e para onde o "Ver →" leva. */
-/** Leva ao que resolve a linha: a aba da tela Pendências (com a `aba`) ou a página da Configuração. */
-export type IrAoQuePrecisa = (destino: DestinoDoPrecisa, aba?: IdDaLista) => void;
-
-const NO_PRECISA: Record<ItemQuePrecisa['id'], { um: string; varios: string; ir: string }> = {
-  duplicadas: { um: 'caso', varios: 'casos', ir: 'Ver as Duplicadas nas Pendências' },
-  esperando: { um: 'pessoa', varios: 'pessoas', ir: 'Ver as pessoas esperando o seu OK em Pessoas e papéis' },
-  semfuncao: { um: 'pessoa', varios: 'pessoas', ir: 'Dar a função em Pessoas e papéis' },
-  mistura: { um: 'pessoa', varios: 'pessoas', ir: 'Escolher um papel só em Pessoas e papéis' },
-  novidades: { um: 'novidade', varios: 'novidades', ir: 'Ver as novidades em Pessoas e papéis' },
-  teable: { um: '', varios: '', ir: 'Ver o Sistema na Configuração' },
-  trello: { um: '', varios: '', ir: 'Ver o Trello e praças na Configuração' },
-};
+/** Leva ao que resolve a linha do bloco Pendências: a aba da tela Pendências ou a página da Configuração. */
+export type IrDoBlocoPendencias = (destino: DestinoDoBlocoPendencias) => void;
 
 /** A linha do bloco Pendências na busca da lupa: o título e os nomes. */
-const casaOQuePrecisa = (i: ItemQuePrecisa, termo: string) => {
+const casaComALinha = (i: LinhaDoBlocoPendencias, termo: string) => {
   const t = nomeComparavel(termo);
   return !t || [i.titulo, ...i.nomes].some((x) => nomeComparavel(x).includes(t));
 };
 
 /**
  * Uma linha do bloco Pendências (#276, #595): o `ResumoNoHoje` (a bolinha, o título com quantos, os nomes ou desde
- * quando embaixo) com o `IrAoAtalho` "Ver →" para a aba da tela Pendências ou a página que resolve. As pessoas pelo
- * nome; as duplicadas pela claquete.
+ * quando embaixo) com o `IrAoAtalho` "Ver →" para a aba da tela Pendências ou a página que resolve. Tudo vem da linha
+ * (`blocoPendencias`): os nomes como claquete quando a linha diz, senão pelo nome.
  */
-function ItemQuePrecisaNoHoje({ i, hoje, ir }: { i: ItemQuePrecisa; hoje: string; ir?: IrAoQuePrecisa }) {
-  const diz = NO_PRECISA[i.id];
+function LinhaDoBlocoPendenciasNoHoje({ i, hoje, ir }: { i: LinhaDoBlocoPendencias; hoje: string; ir?: IrDoBlocoPendencias }) {
   const desde = i.desde ? quandoDoAviso(i.desde, hoje) : '';
   return (
     <ResumoNoHoje
       id={i.id}
       titulo={i.titulo}
       estado={i.estado}
-      etiqueta={diz.um && <span className="hoje-chegou">{`${i.n} ${i.n === 1 ? diz.um : diz.varios}`}</span>}
-      botao={ir && <IrAoAtalho rotulo="Ver" descricao={diz.ir} ir={() => ir(i.ir, i.aba)} />}
+      etiqueta={i.unidade && <span className="hoje-chegou">{plural(i.n, i.unidade.um, i.unidade.varios)}</span>}
+      botao={ir && <IrAoAtalho rotulo="Ver" descricao={i.ver} ir={() => ir(i.ir)} />}
     >
-      {i.id === 'duplicadas' ? <ClaquetesDoResumo nomes={i.nomes} /> : i.nomes.length > 0 ? <span className="hoje-precisa-nomes">{i.nomes.slice(0, 3).join(', ')}{i.nomes.length > 3 ? ` e mais ${i.nomes.length - 3}` : ''}</span> : desde ? <span className="hoje-chegou">desde {desde}</span> : null}
+      {i.claquetes ? <ClaquetesDoResumo nomes={i.nomes} /> : i.nomes.length > 0 ? <span className="hoje-precisa-nomes">{i.nomes.slice(0, 3).join(', ')}{i.nomes.length > 3 ? ` e mais ${i.nomes.length - 3}` : ''}</span> : desde ? <span className="hoje-chegou">desde {desde}</span> : null}
     </ResumoNoHoje>
   );
 }
@@ -592,7 +579,7 @@ export interface RoteirosNoHoje {
   abrirRoteiro: (id: string) => void;
 }
 
-export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar, irAoQuePrecisa, producoes }: { topo: ReactNode; /** a volta da tela do roteiro aberta pelo card (#228, #252): a rolagem e o card aberto de novo */ volta?: Volta | null; roteiros?: RoteirosNoHoje; /** o Montar a pauta no dia (#275, #286): só para quem monta a pauta; sem ele, nenhum atalho */ montar?: (dia: string) => void; /** as linhas do bloco Pendências (#276, #595): a aba da tela Pendências, as Pessoas, o Sistema */ irAoQuePrecisa?: IrAoQuePrecisa; /** #573: as Produções com os filtros ligados (o número do Panorama) */ producoes?: (filtros: FiltrosDasProducoes) => void }) {
+export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar, irDoBlocoPendencias, producoes }: { topo: ReactNode; /** a volta da tela do roteiro aberta pelo card (#228, #252): a rolagem e o card aberto de novo */ volta?: Volta | null; roteiros?: RoteirosNoHoje; /** o Montar a pauta no dia (#275, #286): só para quem monta a pauta; sem ele, nenhum atalho */ montar?: (dia: string) => void; /** as linhas do bloco Pendências (#276, #595): a aba da tela Pendências, as Pessoas, o Sistema */ irDoBlocoPendencias?: IrDoBlocoPendencias; /** #573: as Produções com os filtros ligados (o número do Panorama) */ producoes?: (filtros: FiltrosDasProducoes) => void }) {
   const permissoes = permissoesDeQuemUsa();
   const blocos = blocosDoHoje(permissoes);
   const doTrabalho = [...blocos.colunas[0], ...blocos.colunas[1]];
@@ -605,11 +592,11 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   const temOsDaEdicao = doTrabalho.includes('edicao');
   const temAsAusencias = doTrabalho.includes('ausencias');
   // o do Administrador (#276, #595): o bloco Pendências; o do Convidado liberado: o No ar hoje
-  const temOPrecisa = doTrabalho.includes('precisa');
+  const temOBlocoPendencias = doTrabalho.includes('precisa');
   const temONoAr = doTrabalho.includes('noar');
   // o do aprovador (#425): o Para aprovar
   const temOAprovar = doTrabalho.includes('aprovar');
-  const temBlocos = temOsDoDesigner || temOsDoEditor || temOsDoRedator || temOsDaEdicao || temAsAusencias || temOPrecisa || temONoAr || temOAprovar;
+  const temBlocos = temOsDoDesigner || temOsDoEditor || temOsDoRedator || temOsDaEdicao || temAsAusencias || temOBlocoPendencias || temONoAr || temOAprovar;
   const [recusaDoRoteiro, setRecusaDoRoteiro] = useState('');
   const [hoje, setHoje] = useState(hojeEmSaoPaulo);
   // o Para escalar (#585), de quem monta a pauta, só na demonstração: o "para escalar" da Pauta, o "Pôr em…" e o que
@@ -1231,12 +1218,12 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
     }
     if (id === 'precisa') {
       const todos = lido?.precisa ?? [];
-      const itens = todos.filter((i) => casaOQuePrecisa(i, busca));
+      const itens = todos.filter((i) => casaComALinha(i, busca));
       return (
         <GrupoDoHoje key={id} id={id} icone="atencao" titulo="Pendências" n={todos.length} rotulo={`${todos.length} ${todos.length === 1 ? 'assunto' : 'assuntos'}`} recolhe={recolheDoBloco(id)} corpo="linhas">
           <ul className="hoje-lista">
             <Vagas itens={itens} chave={(i) => i.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nada a resolver</Vazio>}>
-              {(i) => <ItemQuePrecisaNoHoje i={i} hoje={hoje} ir={irAoQuePrecisa} />}
+              {(i) => <LinhaDoBlocoPendenciasNoHoje i={i} hoje={hoje} ir={irDoBlocoPendencias} />}
             </Vagas>
           </ul>
         </GrupoDoHoje>

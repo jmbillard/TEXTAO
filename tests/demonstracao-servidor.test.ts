@@ -78,6 +78,14 @@ describe('os dados de partida da demonstração (#428)', () => {
     expect(saidas).toBe(0);
   });
 
+  it('as Pendências ficam fechadas também para o administrador (#594, #595): a rota, a contagem da Configuração e as linhas das listas no Hoje', async () => {
+    const admin = como(inst, ADMIN_DA_DEMO);
+    expect((await admin('/api/pendencias')).status).toBe(403);
+    expect((await admin('/api/pendencias/contagem')).status).toBe(403);
+    const { precisa } = (await admin('/api/inicio')).corpo as { precisa?: { ir: { t: string } }[] };
+    expect(precisa?.filter((l) => l.ir.t === 'pendencias')).toEqual([]);
+  });
+
   it('os cadastros: as atrações com a categoria e as pastas, os redatores, os designers e os editores', async () => {
     const c = (await como(inst, ADMIN_DA_DEMO)('/api/cadastros')).corpo;
     expect(c.atracoes.map((a: { nome: string }) => a.nome).sort()).toEqual(ATRACOES_DA_DEMO.map((a: { nome: string }) => a.nome).sort());

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Atalhos } from './ui/Atalhos';
 import { haCorrecaoDeGrafia, manutencaoDosCadastros } from './ui/manutencaoDosCadastros';
 import type { FiltrosDasProducoes } from './modelo/filmesEVts';
-import type { IdDaLista } from './modelo/pendencias';
+import { veAsPendencias, type IdDaLista } from './modelo/pendencias';
 import type { AtracaoNova } from './ui/pecasDosCadastros';
 import { avisoDaConfiguracaoFechada, paginaDoEndereco, type IdDaPagina } from './modelo/paginasDaConfiguracao';
 import { Pauta } from './ui/Pauta';
@@ -27,7 +27,7 @@ import { textoDoTrecho } from './modelo/trecho';
 import { docVazio, metaVazia, novoId, type ArteDoAcervo, type Pessoa, type Roteiro } from './modelo/tipos';
 import { AvisoDeSoltar, MarcaDoTopo } from './ui/pecas';
 import { Hoje } from './ui/Hoje';
-import { areaDoHoje, caminhoNaBarra, type DestinoDoPrecisa, type IdDoCaminho } from './modelo/hoje';
+import { areaDoHoje, caminhoNaBarra, type IdDoCaminho } from './modelo/hoje';
 import { chaveDeArte } from './modelo/diferencas';
 import { Biblioteca, Perfil } from './ui/Biblioteca';
 import { useDescarteDosRoteiros } from './ui/descartarRoteiro';
@@ -364,11 +364,10 @@ export function App() {
   // pelo endereço vai para o Hoje, como nos Filmes (a Correção de grafia, que mora na Configuração, fecha pelo aviso dela)
   const semTelaNaDemo = pronto && ehDemonstracao() && (tela.t === 'cadastros' || (tela.t === 'configuracao' && tela.pagina === 'padeiros') || (tela.t === 'area' && tela.area === 'editor' && !tela.roteiro));
   useTelaFechada(semTelaNaDemo, AVISO_DA_TELA_FORA_DA_DEMO, HOJE, levar);
-  // as Pendências (#594) são só do Administrador (no "ver como" outro papel, também não; a mesma regra do servidor):
-  // quem não é vai para o Hoje
-  // as Pendências e as portas delas (#595: o bloco do Hoje e o item da Configuração): só do Administrador de verdade
-  const veAsPendencias = souAdministradorDeVerdade() && !ehDemonstracao();
-  const pendenciasFechadas = pronto && tela.t === 'pendencias' && !veAsPendencias;
+  // as Pendências (#594) e as portas delas (#595: o item da Configuração), pela mesma regra do servidor: quem não as vê
+  // vai para o Hoje
+  const vejoAsPendencias = veAsPendencias({ administradorDeVerdade: souAdministradorDeVerdade(), demonstracao: ehDemonstracao() });
+  const pendenciasFechadas = pronto && tela.t === 'pendencias' && !vejoAsPendencias;
   useTelaFechada(pendenciasFechadas, ehDemonstracao() ? AVISO_DA_TELA_FORA_DA_DEMO : 'As Pendências são só do Administrador.', HOJE, levar);
   // as Duplicadas são de quem tem a manutenção (#603: quem só cuida dos cadastros tem os Padeiros, na Configuração): quem
   // chega pelo endereço sem ela vai para o Hoje, com o aviso, em vez de uma tela vazia
@@ -774,8 +773,6 @@ export function App() {
     />
   );
   const irParaOHoje = () => ir({ t: 'hoje' });
-  /** As linhas do bloco Pendências (#276, #595): a aba da tela Pendências, as Pessoas, o Sistema e o Trello da Configuração. */
-  const irAoQuePrecisa = (destino: DestinoDoPrecisa, aba?: IdDaLista) => (destino === 'pendencias' ? ir({ t: 'pendencias', aba }) : ir({ t: 'configuracao', pagina: destino }));
   /** A linha do logo da Designer (#159): o logo, o seletor de área, os caminhos e o perfil, nos mesmos lugares, para nada
       pular ao trocar de tela; os caminhos todos e sempre no mesmo lugar, com o da tela em que a pessoa está aberto (#168). */
   const topoDaDesigner = (atual?: IdDoCaminho, dentro = false) => (
@@ -855,7 +852,7 @@ export function App() {
       <TourDestaTela.Provider value={abrirTourDaTela}>
       {/* #266: um dado inesperado derruba só a tela, não o app inteiro: a barra do topo e o aviso ficam no lugar */}
       <ProtecaoDaTela key={vistoNoSeletor?.id ?? 'eu'} chave={hashDaTela(tela)} topo={topoDaTela()}>
-      {tela.t === 'hoje' && <Hoje topo={topoDoHoje()} volta={volta} roteiros={roteirosDoHoje} montar={montarNoDia} irAoQuePrecisa={irAoQuePrecisa} producoes={(filtros) => ir({ t: 'producoes', filtros })} />}
+      {tela.t === 'hoje' && <Hoje topo={topoDoHoje()} volta={volta} roteiros={roteirosDoHoje} montar={montarNoDia} irDoBlocoPendencias={ir} producoes={(filtros) => ir({ t: 'producoes', filtros })} />}
       {(tela.t === 'biblioteca' || tela.t === 'comparar') && <Biblioteca hoje={irParaOHoje} key={`${sessao}-${buscaNaFila?.n ?? 0}`} buscaInicial={buscaNaFila?.termo} aoFundo={tela.t === 'comparar'} novos={novos} falhas={falhas} chegou={chegou} lendo={lendo} tirarFalha={(nome) => setFalhas((f) => f.filter((x) => x.nome !== nome))} abrir={(id) => ir({ t: 'editor', id })} comparar={(id) => ir({ t: 'comparar', id })} abrirArquivo={abrirArquivo} receberArquivos={receberArquivos} criar={(claquete) => void colarComClaquete(claquete)} cadastros={(inicio) => (inicio ? ir({ t: 'configuracao', pagina: 'atracoes', atracaoNova: inicio }) : manutencaoDosCadastros() && ir({ t: 'cadastros' }))} filmes={() => ir({ t: 'filmes' })} configuracao={() => ir({ t: 'configuracao' })} correcoes={() => ir({ t: 'configuracao', pagina: 'grafia' })} pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })} producoes={() => ir({ t: 'producoes' })} campanhas={() => ir({ t: 'campanhas' })} roteiros={() => ir({ t: 'roteiros' })} avisar={avisar} identidade={identidade} definirPerfil={definirPerfil} seletorDeArea={seletorDeArea} />}
       {tela.t === 'area' && (
         <MeusRoteiros
@@ -914,7 +911,7 @@ export function App() {
       {tela.t === 'producoes' && <Atalhos tela="producoes" />}
       {tela.t !== 'hoje' && tela.t !== 'vitrine' && tela.t !== 'area' && tela.t !== 'producoes' && tela.t !== 'campanhas' && tela.t !== 'roteiros' && tela.t !== 'pendencias' && <Atalhos tela={tela.t === 'biblioteca' ? 'fila' : tela.t === 'editor' ? 'revisao' : tela.t} />}
       {tela.t === 'filmes' && !filmesFechados && <Filmes key={tela.id ?? 'lista'} aberta={tela.id} abrir={(id) => ir({ t: 'filmes', id })} voltar={() => ir({ t: 'biblioteca' })} avisar={avisar} topo={topoDoPapel('filmes')} />}
-      {naConfiguracao && minhasPaginasDaConfiguracao().length > 0 && <Configuracao topo={topoComum()} key={tela.atracaoNova ? JSON.stringify(tela.atracaoNova) : 'cfg'} atracaoNova={tela.atracaoNova} pagina={tela.pagina as IdDaPagina | 'historico' | 'portainer' | 'andamento' | 'grafia' | undefined} irPara={(pagina) => ir({ t: 'configuracao', pagina })} historico={() => ir({ t: 'configuracao', pagina: 'historico' })} portainer={() => ir({ t: 'configuracao', pagina: 'portainer' })} andamento={() => ir({ t: 'configuracao', pagina: 'andamento' })} grafia={() => ir({ t: 'configuracao', pagina: 'grafia' })} pendencias={veAsPendencias ? () => ir({ t: 'pendencias' }) : undefined} avisar={avisar} />}
+      {naConfiguracao && minhasPaginasDaConfiguracao().length > 0 && <Configuracao topo={topoComum()} key={tela.atracaoNova ? JSON.stringify(tela.atracaoNova) : 'cfg'} atracaoNova={tela.atracaoNova} pagina={tela.pagina as IdDaPagina | 'historico' | 'portainer' | 'andamento' | 'grafia' | undefined} irPara={(pagina) => ir({ t: 'configuracao', pagina })} historico={() => ir({ t: 'configuracao', pagina: 'historico' })} portainer={() => ir({ t: 'configuracao', pagina: 'portainer' })} andamento={() => ir({ t: 'configuracao', pagina: 'andamento' })} grafia={() => ir({ t: 'configuracao', pagina: 'grafia' })} pendencias={vejoAsPendencias ? () => ir({ t: 'pendencias' }) : undefined} avisar={avisar} />}
       {tela.t === 'montar' && noMontar().entra && <MontarPauta topo={topoDoPapel('pauta', { dentro: true })} dia={tela.dia} pessoa={pessoa} irPara={(dia) => ir({ t: 'montar', dia })} voltar={() => ir({ t: 'pauta', ...entradaDaPauta() })} />}
       {tela.t === 'pauta' && <Pauta semana={tela.semana} dia={tela.dia} volta={volta ?? undefined} irPara={(e) => ir({ t: 'pauta', ...e })} voltar={() => ir({ t: 'biblioteca' })} montar={montarNoDia} topo={topoDoPapel('pauta')} />}
       {tela.t === 'vitrine' && pronto && vitrineAberta && <Vitrine topo={topoComum()} peca={tela.peca} />}
