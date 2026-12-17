@@ -44,6 +44,7 @@ achado.
 - [x] A praça fica acima das abas e vale para todas. As bolinhas das abas contam a praça escolhida. Nenhuma aba tem
   dropdown de praça dentro dela. (F3)
 - [x] As pílulas de filtro ficam embaixo das abas. No celular, elas ficam numa linha só, que rola de lado. (F9)
+- [x] As pílulas são só filtros do que falta. Nenhuma aba tem a pílula "desde ontem".
 - [x] No fim de uma lista com praça escolhida, quando há itens em outras praças, o botão é "Ver todas as praças". Sem
   nada em praça nenhuma, fica só a frase. O botão que leva a outra aba não tem número. (F4)
 - [x] A linha escolhida se marca pelo peso do nome. Ela não ganha fundo. (F10)
@@ -54,13 +55,15 @@ achado.
   as propriedades que faltam, que já são os campos da linha.
 - [x] No projeto e no output, a sugestão para na pasta da categoria (`…\ESPORTES\`), seguida de um "?" pequeno. O
   check de gravar só aparece depois que a pessoa completa o caminho. Sem parte certa, o campo vem vazio. (F1)
+- [x] Embaixo do caminho com "?" não há frase. O "?" já diz que falta completar.
 - [x] A key sem palpite mostra só o campo, sem a linha "sem palpite" embaixo. (F12)
-- [x] Sem linha escolhida, não há painel ao lado, e a lista usa a largura toda. A ficha não traz a frase do ano. (F13)
+- [x] Sem linha escolhida, não há painel ao lado, e a lista usa a largura toda. Vale também para as Duplicadas, onde o
+  caso só abre ao clicar. A ficha não traz a frase do ano. (F13)
 - [x] O rótulo de cada campo (keys, projeto, output) vai na fonte do texto e em `--tinta2`. (F16)
 
 ## Aba Produções
 
-- [x] As pílulas são "sem atração" e "sem redator". Não há "desde ontem". (F7)
+- [x] As pílulas são "sem atração" e "sem redator". (F7)
 - [x] Cada item mostra a claquete, a praça, a entrega e um "Abrir no Trello" discreto. Ao lado, o seletor do que falta.
   Com "sem atração", o seletor é o de atração. Com "sem redator", o de redator.
 - [x] O item resolvido sai da lista, e os vizinhos deslizam.
@@ -74,8 +77,11 @@ achado.
 
 ## Aba Duplicadas
 
-- [x] A linha do caso mostra só a quantidade de cards. A etiqueta da certeza some quando o filtro da mesma certeza está
-  ligado. (F15)
+- [x] Todos os casos ficam numa fila só, sem classificação. Não há pílulas nem etiqueta de certeza ("palpite firme",
+  "confira", "sem palpite").
+- [x] A linha do caso mostra o título, a praça e a quantidade de cards. (F15)
+- [x] O caso só sai da lista pela lixeira, quando sobra um card. Não há botão "Não é duplicada" nem "Os outros ficam".
+  Com três cards ou mais, o aviso diz "São N cards. O caso fecha quando sobra um."
 - [x] O caso aberto não repete a praça, a certeza nem "caso N de M". No computador, o painel ao lado leva só o título.
 - [x] O card só mostra a claquete quando ela difere do título do caso ou da claquete dos outros cards.
 - [x] Não há "fica" nem "sai", coluna "sai?", dica nem palpite de qual card sai. Nenhum card vem marcado. (F2)
