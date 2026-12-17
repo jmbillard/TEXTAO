@@ -7,10 +7,10 @@ afterEach(() => vi.resetModules());
 
 async function carregar(demo: boolean) {
   vi.resetModules();
-  vi.doMock('../src/dados/armazenamento', () => ({ pode: () => true }));
+  // fora do servidor, o armazenamento deixa tudo: quem tem a permissão
   const { registrarDemonstracao } = await import('../src/dados/demonstracao');
   registrarDemonstracao(demo ? { passou: true, pessoas: [] } : null);
-  return import('../src/ui/grafiaNoMenu');
+  return import('../src/dados/armazenamento');
 }
 
 describe('o menu na demonstração (#583)', () => {

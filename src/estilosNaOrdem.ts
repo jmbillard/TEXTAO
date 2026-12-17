@@ -87,6 +87,7 @@ import './ui/semRolagemLateral.css';
 import './ui/confirmarApagar.css';
 import './ui/comparacaoDosCards.css';
 import './ui/cartaoDaManutencao.css';
+import './ui/dialogoRecriar.css';
 import './ui/pendencias.css';
 import './ui/marcaDoPalpite.css';
 import './ui/falta.css';

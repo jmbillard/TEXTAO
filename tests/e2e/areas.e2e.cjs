@@ -36,7 +36,7 @@
 // todos os redatores"), cada um com o redator e a edição, e o filtro "de quem" (de todos, com quantos, e cada pessoa,
 // pelo nome do cadastro); escolher a Marina mostra só os dela, também na navegação do roteiro aberto, e o filtro
 // continua ao voltar. Os caminhos do topo levam à Pauta em todas as áreas; o menu do perfil mostra as áreas e, fora
-// delas, as Duplicadas e a Configuração. Quem não é administrador vê só os seus, sem o filtro, e a rota recusa "de todos". No
+// delas, a Configuração. Quem não é administrador vê só os seus, sem o filtro, e a rota recusa "de todos". No
 // celular (escuro), o filtro e o perfil cabem na tela.
 //
 // Os caminhos do topo (#156), sem o "De todo mundo" e sem o traço que o separava: na Designer, "Produções · Filmes ·

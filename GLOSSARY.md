@@ -692,16 +692,19 @@ No singular e sempre de um roteiro. Não confundir com as **Pendências**, a tel
 _Evitar_: Pendências (é a tela)
 
 **Pendências** (a tela):
-A tela do Administrador (#593, #594), em `#/pendencias`, que junta o que espera alguém resolver nos dados: por enquanto,
-a aba **Duplicadas** (os casos de **duplicada** dos últimos 90 dias, fora os que a tela antiga ignorou; o endereço
-antigo, `#/cadastros/duplicadas`, leva a ela, #604). A praça, acima das abas, vale
-para todas; a aba sem nada mostra só o ícone, sem o zero. Cada caso abre só no clique (no computador, no painel ao lado;
-no celular, dentro do cartão) com a tabela dos cards, o que difere em negrito, e a lixeira de cada card ("Apagar o card
-X"), com a confirmação embaixo dele: o Enter nunca apaga, o foco abre no Cancelar e a arte entregue que sai pede o
-visto. O card apagado sai do Trello ao fim do Desfazer (60 s); o caso fecha quando sobra um card. Sempre no plural. As portas
-(#595), só do Administrador de verdade: o **bloco Pendências** do Hoje e o item Pendências no alto da coluna da
-Configuração, com a bolinha de quantos itens há.
-_Evitar_: Pendência (no singular, é do roteiro), Manutenção, alertas
+A tela do Administrador (#593, #594), em `#/pendencias`, que junta o que espera alguém resolver nos dados, em cinco
+abas: **Atrações** (as do cadastro sem key ou sem categoria, #600), **Produções** (sem atração ou sem redator, #597,
+#598), **Duplicadas** (os casos de **duplicada** dos últimos 90 dias, fora os que a tela antiga ignorou; o endereço
+antigo, `#/cadastros/duplicadas`, leva a ela, #604), **Manutenção** (a Produção fora do Trello e o apagar que parou,
+#602) e **Resolvidos**. A praça, acima das abas, vale para todas; a aba sem nada mostra só o ícone, sem o zero. Nas
+Duplicadas, cada caso abre só no clique (no computador, no painel ao lado; no celular, dentro do cartão) com a tabela
+dos cards, o que difere em negrito, e a lixeira de cada card ("Apagar o card X"), com a confirmação embaixo dele: o
+Enter nunca apaga, o foco abre no Cancelar e a arte entregue que sai pede o visto. Antes de apagar, o PROMeiro confere
+no Trello o card que sai e o que fica: o que não existe mais lá ganha a marca **fora do Trello** e nada se apaga (com o
+Trello fora do ar, apaga sem conferir e diz). O card apagado sai do Trello ao fim do Desfazer (60 s); o caso fecha
+quando sobra um card. Sempre no plural. As portas (#595), só do Administrador de verdade: o **bloco Pendências** do
+Hoje e o item Pendências no alto da coluna da Configuração, com a bolinha de quantos itens há.
+_Evitar_: Pendência (no singular, é do roteiro), alertas
 
 **Falta** (nas Pendências):
 O que um item das Pendências ainda não tem e um seletor resolve (o acervo, a categoria, a atração, o redator, a key). A
@@ -727,8 +730,9 @@ _Evitar_: seleção, lote
 
 **Resolvidos** (nas Pendências):
 A aba do que a pessoa resolveu hoje (o dia de São Paulo) nas **Pendências**, um passo por cartão, com a lista e a hora.
-Cada ação da tela é um passo guardado no banco do PROMeiro, com os registros que mexeu; o desfazer vale até o fim do
-dia, para o passo inteiro ou para um registro, se o registro não mudou desde o passo. A aba conta só os passos que
+Cada ação da tela é um passo guardado no banco do PROMeiro, com os registros que mexeu, e também o **Apagar (no card)**
+com o Trello; o desfazer vale até o fim do dia (a caixinha do apagar, até o fim dos 60 s dela, mesmo virando o dia),
+para o passo inteiro ou para um registro, se o registro não mudou desde o passo. A aba conta só os passos que
 ainda se desfazem. Não confundir com as **Resolvidas** da tela antiga das Duplicadas (os casos ignorados), que saiu
 (#604).
 _Evitar_: histórico, concluídos
@@ -1291,32 +1295,25 @@ _Evitar_: membro novo, alerta, novidade no quadro
 Duas ou mais linhas da produção da arte (ARTE_producao), cada uma de um card, com a mesma claquete (pela key, sem
 acento, caixa e pontuação), a mesma praça (a da coluna da linha; sem ela, a que a claquete indica) e a mesma versão: um
 reenvio, um card criado à mão em cima de outro. Versões diferentes (-2, V2, B, Opção N) não são duplicadas. Só contam
-as linhas com card_ID, que não são de filme e que entraram no período (data_entrada), abertas e arquivadas: nada é
-lido do Trello (ADR 0006): um card qualquer do quadro, que não é de roteiro, não é duplicada. O **código do card** é o
-fim do card_ID (os 4 últimos caracteres, o fim do link; o número do card só o Trello tem).
-Cada grupo é um **caso**, que a aba Duplicadas das **Pendências** mostra só para o Administrador. A tela antiga das
-Duplicadas (nos Cadastros, no menu do perfil) saiu (#604), com o **Registro**, o **Recriar** pelo Registro, o
-**Ignorar** ("não é duplicada"), as **Resolvidas**, o **Reabrir**, o modo só olhar na tela e o período; os Resolvidos e
-o Desfazer das Pendências ficam no lugar deles, e o endereço antigo leva à aba Duplicadas das Pendências. Os casos que
-ela ignorou continuam fora da lista enquanto não entra card novo no grupo (a assinatura, os ids dos cards, mudou);
-ninguém mais ignora nem reabre.
-**Apagar**, pela lixeira das Pendências (fora do **modo só olhar**), tira um card do grupo por vez: a Produção sai na
-hora e o card sai do Trello ao fim do Desfazer, pelo mesmo caminho do Apagar no card. Antes, a **cópia** vai para o
-registro das Duplicadas (a linha da produção inteira e o que o PROMeiro tem do card), e as artes do acervo e o roteiro
-guardado passam ao card que fica. A linha da produção sai pelo n8n.
-Desde o #355, a lista lê as **Produções** do PROMeiro (a linha da produção é a Produção: claquete, praça, entrada,
-arquivada, etiquetas como status, designers), pelos mesmos critérios; o Teable fica de reserva (sem nenhuma Produção) e
-dá só a linha inteira para a cópia, quando responde.
-O **modo só olhar** (DUPLICADAS_SO_OLHAR: ligado até alguém pôr 0) esconde a lixeira e desliga o recriar; vale no
-servidor. Desde o #604, nenhuma tela o liga ou desliga.
-**Recriar** (o desfazer dos Resolvidos das Pendências depois que o card saiu do Trello, #596; fora do modo só olhar, uma
-vez por cópia) faz um card
-novo da cópia, com outro código e link, pelo caminho do envio (o card na entrada da praça, a checklist das artes, os
-campos e o PDF guardado) e sem ler o Trello: a descrição editada à mão, as etiquetas, os comentários e os membros não
-voltam. A linha da produção nasce como no envio (a que o n8n já criou vale); as artes do acervo, o roteiro guardado e
-o PDF voltam ao card novo, e o card que tinha ficado ganha um comentário. A cópia passa a **recriado**.
+as linhas com card_ID, que não são de filme e que entraram nos últimos 90 dias (data_entrada), abertas e arquivadas:
+nada é lido do Trello para montar a lista (ADR 0006), e um card qualquer do quadro, que não é de roteiro, não é
+duplicada. A lista lê as **Produções** do PROMeiro (#355); o Teable fica de reserva. O **código do card** é o fim do
+card_ID (os 4 últimos caracteres, o fim do link; o número do card só o Trello tem).
+Cada grupo é um **caso**, na aba Duplicadas das **Pendências**. Os casos que a tela antiga das Duplicadas ignorou (ela
+saiu no #604) continuam fora enquanto não entra card novo no grupo.
+**Apagar**, pela lixeira das Pendências, tira um card do grupo por vez: a Produção sai na hora e o card sai do Trello
+ao fim do Desfazer, pelo mesmo caminho do **Apagar (no card)**, e as artes do acervo e o roteiro guardado passam ao card
+que fica. A linha da produção sai pelo n8n.
+**Cópia** (do card): o que o PROMeiro guarda do card antes de ele sair do Trello (a linha da produção inteira e o que o
+PROMeiro tem do card, com o card que fica). **Recriar** (o desfazer dos **Resolvidos** depois que o card saiu do Trello,
+#596; uma vez por cópia) faz um card novo da cópia, com outro código e link, pelo caminho do envio (o card na entrada
+da praça, a checklist das artes, os campos e o PDF guardado) e sem ler o Trello: a descrição editada à mão, as
+etiquetas, os comentários e os membros não voltam. A linha da produção nasce como no envio (a que o n8n já criou
+vale); as artes do acervo, o roteiro guardado e o PDF voltam ao card novo, e o card que tinha ficado ganha um
+comentário. A cópia passa a **recriado**.
 _Evitar_: card repetido, claquete duplicada (no envio, "duplicado" é a claquete que já tinha entrado hoje na produção:
-desde o #355, uma Produção do PROMeiro com a entrada de hoje; o Teable, de reserva)
+desde o #355, uma Produção do PROMeiro com a entrada de hoje; o Teable, de reserva); Registro, Resolvidas, Ignorar e
+Reabrir (da tela antiga, que saiu no #604)
 
 **Associar e juntar cards** (decisão do usuário, 05/12/2026; ADR 0015, item 8):
 Quando a mesma chamada acaba com dois cards, na mesma praça ou em praças diferentes (o card do filme, na praça
@@ -1342,8 +1339,9 @@ arte, na praça da Produção; o servidor recusa os outros). A confirmação fic
 (desligado de início; só quando o card ainda está no Trello). Apagada, a Produção sai na hora das Produções, do Hoje,
 da Pauta e das contagens, e a caixinha do desfazer fica 60 s: o desfazer devolve tudo igual. Só no PROMeiro, a linha da
 produção da arte fica no Teable: o PROMeiro guarda que a Produção foi apagada e não a mostra mais. Com o Trello, o card
-sai de lá só **depois** que a caixinha some, pelo mesmo caminho do Apagar das Duplicadas: a **cópia** vai para o
-registro das Duplicadas (de onde se recria) e o card é apagado no Trello, sem card que fica (nada é religado nem comentado).
+sai de lá só **depois** que a caixinha some: o PROMeiro guarda a **cópia** e apaga o card no Trello, sem card que fica
+(nada é religado nem comentado). O apagar com o Trello vira um passo nos **Resolvidos** de quem apagou: até o fim do
+dia, o desfazer de lá devolve a Produção ou, com o card já fora do Trello, o **Recriar** faz um card novo da cópia.
 _Evitar_: excluir, arquivar (arquivar é no Trello)
 
 **Fora do Trello**:

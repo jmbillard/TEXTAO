@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { RecriadoDaDuplicada, RecriarDuplicada } from '../dados/armazenamento';
 import { codigoDoCard, type CardParaRecriar } from '../modelo/duplicadas';
 import { plural } from './util';
+import './dialogoRecriar.css';
 
 /** O que só existia no Trello e não volta no card recriado (a cópia é do PROMeiro e do Teable, ADR 0006). */
 const NAO_VOLTA = [
@@ -47,18 +48,18 @@ export function DialogoRecriar({ apagado: a, recriar, depois, fechar }: { apagad
     );
   };
   return (
-    <div className="veu-dup" onMouseDown={(e) => e.target === e.currentTarget && sair()} onKeyDown={(e) => e.key === 'Escape' && sair()}>
-      <div className="dialogo-dup largo recriar-dup" role="dialog" aria-modal="true" aria-labelledby="titulo-recriar">
+    <div className="recriar-veu" onMouseDown={(e) => e.target === e.currentTarget && sair()} onKeyDown={(e) => e.key === 'Escape' && sair()}>
+      <div className="recriar-dialogo" role="dialog" aria-modal="true" aria-labelledby="titulo-recriar">
         {recriado ? (
           <ResultadoDoRecriar recriado={recriado} codigo={codigo} claquete={a.claquete} fechar={sair} />
         ) : (
           <>
             <h2 id="titulo-recriar">Recriar o card …{codigo}</h2>
             <p className="dica">
-              <b className="claquete-dup">{a.claquete}</b> {a.praca && <span className="praca-dup">{a.praca}</span>} O card apagado não volta: o PROMeiro faz um card novo só com a cópia guardada e o que ele e o Teable sabem. Nada é lido do Trello.
+              <b className="recriar-claquete">{a.claquete}</b> {a.praca && <span className="recriar-praca">{a.praca}</span>} O card apagado não volta: o PROMeiro faz um card novo só com a cópia guardada e o que ele e o Teable sabem. Nada é lido do Trello.
             </p>
-            <h3 className="sub-dup">O que volta</h3>
-            <table className="efeitos-dup">
+            <h3 className="recriar-sub">O que volta</h3>
+            <table className="recriar-efeitos">
               <tbody>
                 <tr>
                   <th scope="row">Trello</th>
@@ -80,22 +81,22 @@ export function DialogoRecriar({ apagado: a, recriar, depois, fechar }: { apagad
                 </tr>
               </tbody>
             </table>
-            <h3 className="sub-dup">O que não volta</h3>
-            <ul className="aviso-dup nao-volta-dup">
+            <h3 className="recriar-sub">O que não volta</h3>
+            <ul className="recriar-aviso recriar-nao-volta">
               {NAO_VOLTA.map((t) => (
                 <li key={t}>{t}</li>
               ))}
             </ul>
-            <label className="conferi-dup">
+            <label className="recriar-conferi">
               <input ref={caixa} type="checkbox" checked={entendi} onChange={(e) => setEntendi(e.target.checked)} disabled={indo} />
               <span>{ENTENDI}</span>
             </label>
             {erro && (
-              <div className="cad-falha recusa-dup" role="alert">
+              <div className="cad-falha recriar-recusa" role="alert">
                 <p>{erro}</p>
               </div>
             )}
-            <div className="rodape-dup">
+            <div className="recriar-rodape">
               <button type="button" className="botao-texto" onClick={sair} disabled={indo}>
                 Cancelar
               </button>
@@ -115,15 +116,15 @@ function ResultadoDoRecriar({ recriado, codigo, claquete, fechar }: { recriado: 
   const fechar1 = useRef<HTMLButtonElement>(null);
   useEffect(() => fechar1.current?.focus(), []);
   return (
-    <div className="resultado-dup" role="status">
+    <div className="recriar-resultado" role="status">
       <h2 id="titulo-recriar">Card novo …{recriado.codigo} criado</h2>
       <p className="dica">
-        <b className="claquete-dup">{claquete}</b> No lugar do card …{codigo}.{' '}
+        <b className="recriar-claquete">{claquete}</b> No lugar do card …{codigo}.{' '}
         <a href={recriado.url} target="_blank" rel="noreferrer">
           Abrir no Trello
         </a>
       </p>
-      <ul className="feito-dup">
+      <ul className="recriar-feito">
         <li>O card novo está na entrada{recriado.comentou ? `, e o card …${codigoDoCard(recriado.fica)} ganhou o comentário.` : '.'}</li>
         <li>{recriado.linha ? 'A linha da produção do card novo está no Teable.' : 'Sem a linha da produção do card novo: ela aparece quando o n8n ler o card.'}</li>
         <li>
@@ -136,7 +137,7 @@ function ResultadoDoRecriar({ recriado, codigo, claquete, fechar }: { recriado: 
         <li>{recriado.roteiros || recriado.pdfs ? 'O roteiro guardado e o PDF apontam para o card novo.' : 'Nenhum roteiro guardado para reapontar.'}</li>
       </ul>
       {!!recriado.avisos.length && (
-        <div className="aviso-dup avisos-recriar-dup">
+        <div className="recriar-aviso recriar-avisos">
           <b>Não entrou no card:</b>
           <ul>
             {recriado.avisos.map((t) => (
@@ -145,7 +146,7 @@ function ResultadoDoRecriar({ recriado, codigo, claquete, fechar }: { recriado: 
           </ul>
         </div>
       )}
-      <div className="rodape-dup">
+      <div className="recriar-rodape">
         <button ref={fechar1} type="button" className="botao primario" onClick={fechar}>
           Fechar
         </button>

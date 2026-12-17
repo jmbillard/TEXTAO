@@ -440,6 +440,8 @@ export const souAdministradorDeVerdade = () => armazenamento.tipo === 'servidor'
 /** O que esta instância tem, para as páginas da Configuração (#436): o Trello, a tela dos Filmes e (#437) o Teams. */
 export const instanciaDasPaginas = () => ({ trello: temConector('trello'), filmes: haTelaDeFilmes(), teams: temConector('teams'), demonstracao: ehDemonstracao() });
 export const minhasPaginasDaConfiguracao = () => (armazenamento.tipo === 'servidor' ? paginasQueVe(permissoesQueValem(), instanciaDasPaginas()) : []);
+/** Quem vê a Correção de grafia (#114): quem tem a manutenção, fora da demonstração (#583: ela lê a pauta do Teable). */
+export const haCorrecaoDeGrafia = () => !ehDemonstracao() && pode('manutencao');
 /** Quem está usando monta a pauta (#123; o Produtor, #203): vê e usa o "Montar a pauta". */
 export const souCoordenacao = () => armazenamento.tipo === 'servidor' && permissoesQueValem().includes('pauta');
 /** O que quem está usando pode no Montar a pauta (#373): entrar (com a pauta ou a Escala da edição), a pauta, a escala

@@ -3,7 +3,7 @@
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com o Teable falso
 // (tests/fixtures/teable-falso.mjs): a tabela EDICAO_producao achada pelo nome e o Postgres dele respondendo a pauta
 // inteira, fictícia, de vários meses. No computador, claro e escuro: o item "Correção de grafia" no menu do perfil,
-// junto de Cadastros e Configuração; o endereço próprio; o resumo no topo; as claquetes fora do padrão "de → para",
+// junto da Configuração; o endereço próprio; o resumo no topo; as claquetes fora do padrão "de → para",
 // com o dia e o editor e o código destacado; os códigos que a pauta não reconhece, à parte; nada é gravado no Teable.
 // As páginas: com mais propostas do que cabem, "Próximas" pede a página seguinte. Quem não é administrador não vê o
 // item nem abre a página. No celular, claro e escuro: só mostra, cada linha um cartão, sem rolar para o lado.

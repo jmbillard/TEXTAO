@@ -6,7 +6,8 @@
 // - A Dora (Designer do SP) abre o Show: o Apagar no fim do card (só o ícone, discreto); o clique troca o pé pela
 //   confirmação, com "também no Trello" desligado. Apagar fecha o card, o Show sai da coluna e da contagem na hora, e a
 //   caixinha do desfazer (60 s) o devolve igual. De novo, com o Trello ligado: nada sai do Trello até o prazo passar;
-//   passado, o card sai do Trello e a cópia vai para o Registro das Duplicadas, e o Show não volta ao recarregar.
+//   passado, o card sai do Trello com a cópia guardada, e o Show não volta ao recarregar; o apagar vira um passo nos
+//   Resolvidos das Pendências, com o Recriar.
 // - A Novela foi apagada direto no Trello: abrir o card mostra o mesmo botão do Trello, desativado (sem link, sem texto à
 //   vista), com "Fora do Trello" só no title e no aria-label; não há etiqueta. O Apagar não oferece o Trello.
 // - A Carla (Editor do SP) abre os mesmos cards pela edição: sem o Apagar (não mexe nos cards da arte).
@@ -170,7 +171,7 @@ async function oApagar(navegador, s, trello) {
   assert.equal(await contagem(), antes, 'o desfazer devolve igual');
   assert.deepEqual(trello.apagados, [], 'nada sai do Trello');
 
-  // com o Trello: só depois do prazo, pelo Apagar das Duplicadas (a cópia no Registro)
+  // com o Trello: só depois do prazo, com a cópia guardada
   dialogo = await abrirOCard(p, 'Show da Tarde');
   await noMenuDoCard(dialogo, 'Apagar');
   await dialogo.getByRole('switch', { name: /também no Trello/ }).click();
@@ -184,6 +185,9 @@ async function oApagar(navegador, s, trello) {
   const apagado = s.db.prepare("SELECT card, estado FROM duplicadas_registro WHERE acao = 'apagar' ORDER BY id DESC").get();
   assert.equal(apagado.card, card(1));
   assert.equal(apagado.estado, 'feito');
+  // o passo nos Resolvidos de quem apagou, com o Recriar até o fim do dia
+  const passo = s.db.prepare('SELECT p.quem, p.lista, i.tipo FROM pendencias_passos p JOIN pendencias_passos_itens i ON i.passo_id = p.id ORDER BY p.id DESC').get();
+  assert.deepEqual({ ...passo }, { quem: DORA, lista: 'producoes', tipo: 'apagar-da-duplicada' });
   await p.locator('.desfazer').getByRole('button', { name: 'Fechar' }).click();
   await p.reload();
   await p.locator('.prod-card').first().waitFor();
@@ -191,7 +195,7 @@ async function oApagar(navegador, s, trello) {
   assert.deepEqual(await naColuna(p, 'entrada'), [NOVELA], 'o apagado não volta');
   assert.deepEqual(erros, []);
   await ctx.close();
-  console.log('ok: apagar só no PROMeiro (com o desfazer) e no Trello depois do prazo, com a cópia no Registro');
+  console.log('ok: apagar só no PROMeiro (com o desfazer) e no Trello depois do prazo, com a cópia guardada e o passo nos Resolvidos');
 }
 
 /** A designer e o editor lado a lado (o mesmo card, no computador claro). */
