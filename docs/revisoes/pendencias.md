@@ -21,14 +21,13 @@ achado.
 - [x] Agrupar é escolha de quem usa. A tela não junta itens sozinha. A pessoa marca vários itens, e só então eles se
   condensam num bloco para resolver juntos (aba Produções).
 
-- [x] Cada item numa superfície própria, separada; nada de lista numa caixa só. Uma Atração, uma Produção, um caso de
-  Duplicadas, um aviso de Manutenção e um passo resolvido são, cada um, um cartão com o visual da seção da Configuração
-  (`--papel`, fio `--regua`, raio de 18 px), com espaço sobre a `--mesa` entre eles e sem fio entre itens. O bloco das
-  Produções marcadas é outra superfície, separada da lista. Dentro de cada item há uma camada só. O item que sai fecha
-  a vaga, e os vizinhos deslizam.
-- [x] Cada caminho separado. Na Atração, o nome fica em cima, sobre a `--mesa`, e cada falta (keys, projeto, output,
-  acervo, categoria) é um bloco próprio embaixo dele, com o rótulo e o campo dentro, separado dos outros por espaço. A
-  Atração não tem caixa em volta dos blocos, e o espaço entre duas Atrações é maior que o espaço entre os blocos.
+- [x] Cada item numa superfície própria; o fio entre itens vira espaço. Nada de lista numa caixa só. Uma Atração, uma
+  Produção, um caso de Duplicadas, um aviso de Manutenção e um passo resolvido são, cada um, um cartão com o visual da
+  seção da Configuração (`--papel`, borda `--regua`, raio de 18 px), com espaço sobre a `--mesa` entre eles. O bloco
+  das Produções marcadas é outra superfície, separada da lista. O item que sai fecha a vaga, e os vizinhos deslizam.
+- [x] Dentro de um item há uma camada só, sem fundo dentro de fundo. As faltas de uma Atração (keys, projeto, output)
+  ficam juntas no cartão dela. Dentro do item ainda há fio em três lugares: entre os cards de um caso de Duplicadas,
+  entre as linhas de um passo resolvido com vários registros e acima do botão "Tirar a linha repetida".
 - [x] O mesmo dado aparece uma vez só por vista. Quando ele se repete, fica o que está no lugar onde a pessoa age. O
   cabeçalho não tem o andamento "0 de N em dia" nem a barra: a contagem fica na bolinha da aba.
 
