@@ -1,7 +1,7 @@
 /* Peça nova (protótipo): a claquete da revisão com a cara da claquete da folha de escrita (#460). Em cima, "CLAQUETE"
    com a seta, o nome (aqui editável) e, recolhida, o resumo "praça · atração · exibição". Aberta, os campos no arranjo
    da escrita, com o que só a revisão corrige: a Exibição com o calendário, a Atração com o "+ cadastrar" e a key em
-   conflito, a Praça e as pessoas (sem Locutor, Duração, Classificação e Editor: a revisão não pede).
+   conflito, a Praça e as pessoas (sem Locutor, Duração, Classificação, Editor e Designer: a revisão não pede; o Designer é de quem pega o card na produção).
    Por dentro, as peças reais; o CSS que falta fica em `claqueteDaRevisao.css`. */
 import { useRef, useState, type ReactNode } from 'react';
 import { BotaoDeIncluir, EscolhaDeNome, SeletorDePraca, SugestoesEmBotoes } from '../../../src/ui/pecas';

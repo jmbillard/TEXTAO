@@ -3,8 +3,11 @@
 .pr-claquete-revisao .pr-claquete-nome:focus-visible { outline: 2px solid var(--claquete-falta); outline-offset: 2px; border-radius: 4px; }
 .pr-claquete-revisao .pr-nome-linha { display: flex; }
 .pr-claquete-revisao .pr-pessoas { padding: 0; }
-/* a revisão não pede o Editor: some da lista das pessoas (o app ganha a opção de não mostrar) */
-.pr-claquete-revisao .pr-pessoas > dl > :nth-child(2) { display: none; }
+/* a revisão não pede o Editor nem o Designer (quem pega o card na produção): somem da lista das pessoas (o app ganha a opção de não mostrar) */
+.pr-claquete-revisao .pr-pessoas > dl > :nth-child(2),
+.pr-claquete-revisao .pr-pessoas > dl > :nth-child(3) { display: none; }
+/* sobrou só o Redator: ele ocupa a linha toda, sem coluna vazia nem divisória */
+.pr-claquete-revisao .pr-pessoas > dl { grid-template-columns: minmax(0, 1fr); }
 .pr-claquete-revisao .pr-pessoas > * { border-bottom: 0; }
 @media (max-width: 600px) {
   .pr-claquete-revisao .pr-campo-texto .pr-claquete-nome { text-align: right; font: 600 16px/1.3 var(--sans); }
