@@ -40,6 +40,7 @@ import { ConfirmarApagar } from '../ConfirmarApagar';
 import { DialogoRecriar } from '../DialogoRecriar';
 import type { CardNaComparacao, ProducaoDasPendencias } from '../../modelo/pendencias';
 import { ProducaoComFalta } from '../ProducaoComFalta';
+import { ValorDoSeletor } from '../ValorDoSeletor';
 import { EscolhaDoEstilo } from '../EstiloVisual';
 import { RecomecarADemo } from '../RecomecarADemo';
 import { EtiquetaDaCampanha } from '../EtiquetaDaCampanha';
@@ -514,10 +515,11 @@ function VagasQueAbrem() {
 
 const v = (nome: string, Peca: () => ReactNode, extra: Partial<Variacao> = {}): Variacao => ({ nome, Peca, ...extra });
 
-/* Os cards de um caso de Duplicadas fictício (as Pendências, #594). */
 /** Uma Produção sem atração fictícia das Pendências (#597). */
 const producaoSemAtracao = (id: string, claquete: string, praca: string, o: Partial<ProducaoDasPendencias> = {}): ProducaoDasPendencias => ({ id, claquete, praca, codigo: id, url: 'https://trello.com/c/ficticio', entrega: '2026-12-18T21:00:00.000Z', faltas: ['atracao'], ...o });
-const ATRACOES_DA_VITRINE = ['Fim de Ano Exemplo', 'Show da Laje', 'Virada de Exemplo'];
+const OPCOES_DA_VITRINE = { atracao: ['Fim de Ano Exemplo', 'Show da Laje', 'Virada de Exemplo'] };
+
+/* Os cards de um caso de Duplicadas fictício (as Pendências, #594). */
 
 const cardNaComparacao = (codigo: string, o: Partial<CardNaComparacao> = {}): CardNaComparacao => ({
   card: `c0ffee00000000000000${codigo}`,
@@ -1145,14 +1147,24 @@ export const VITRINE: Record<string, NaVitrine> = {
     variacoes: [
       v('sem atração', () => (
         <div className="pendencias">
-          <ProducaoComFalta producao={producaoSemAtracao('ca5e', 'Show da Laje 27/12 RJ', 'RJ')} atracoes={ATRACOES_DA_VITRINE} ligar={nada} />
+          <ProducaoComFalta producao={producaoSemAtracao('ca5e', 'Show da Laje 27/12 RJ', 'RJ')} opcoes={OPCOES_DA_VITRINE} escolher={nada} />
         </div>
       ), { largo: true }),
       v('a claquete repetida, sem prazo, com a recusa do servidor', () => (
         <div className="pendencias">
-          <ProducaoComFalta producao={producaoSemAtracao('9ddf', 'Corrida da Virada 31/12 SP', 'SP', { entrega: null })} repetida atracoes={ATRACOES_DA_VITRINE} ligar={nada} recusa="O Teable recusou: fora do ar. Nada mudou no PROMeiro." />
+          <ProducaoComFalta producao={producaoSemAtracao('9ddf', 'Corrida da Virada 31/12 SP', 'SP', { entrega: null })} repetida opcoes={OPCOES_DA_VITRINE} escolher={nada} recusa="O Teable recusou: fora do ar. Nada mudou no PROMeiro." />
         </div>
       ), { largo: true }),
+    ],
+  },
+  ValorDoSeletor: {
+    grupo: 'seletores',
+    nota: 'Na Vitrine, o clique não abre o seletor.',
+    variacoes: [
+      v('com o valor', () => <ValorDoSeletor valor="Show da Laje" convite="ligar uma atração" aberto={false} alternar={nada} rotulo="Atração" />),
+      v('vazio', () => <ValorDoSeletor valor="" convite="ligar uma atração" aberto={false} alternar={nada} rotulo="Atração" />),
+      v('sem contorno (as Pendências)', () => <ValorDoSeletor valor="" convite="ligar uma atração" aberto={false} alternar={nada} contorno={false} rotulo="Atração" />),
+      v('quem só vê', () => <ValorDoSeletor valor="" convite="sem atração" aberto={false} alternar={nada} muda={false} rotulo="Atração" />),
     ],
   },
   ConfirmarApagar: {

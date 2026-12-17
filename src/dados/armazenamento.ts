@@ -18,7 +18,7 @@ import { areaDeEntrada, areasDaPessoa, chaveDaExibicao, ehArea, exibicaoDaArea, 
 import type { CicloDoRoteiro } from '../modelo/cicloDoRoteiro';
 import type { AvisoDoHoje } from '../modelo/avisosDoHoje';
 import type { ArtesDoRoteiro } from '../modelo/artesDoRoteiro';
-import type { EntradaDasPendencias } from '../modelo/pendencias';
+import type { CampoDaProducao, EntradaDasPendencias } from '../modelo/pendencias';
 import type { DicaNoCard } from '../modelo/copiaDasArtes';
 import type { RascunhoGuardado } from '../modelo/pedidoAvulso';
 import { redatorNoTexto, sugestoesDoRedator, type RedatorDoHistorico } from '../modelo/redator';
@@ -2580,8 +2580,9 @@ export const apagarProducaoDaDuplicada = (producao: string, fica: string | null)
 export const lerPendencias = () => pedir<EntradaDasPendencias>('/api/pendencias');
 /** Quantos itens as Pendências têm (#595), contados no servidor como a tela conta: a bolinha da porta da Configuração. */
 export const contarPendencias = () => pedir<{ total: number }>('/api/pendencias/contagem').then((r) => r.total);
-/** O seletor de atração das Produções sem atração (#597): liga pela rota do card aberto e vira um passo nos Resolvidos. */
-export const ligarAtracaoPelasPendencias = (producao: string, atracao: string) => pedir<{ feito: unknown; passo: string | null }>('/api/pendencias/ligar', { method: 'POST', body: JSON.stringify({ producao, atracao }) });
+/** O que falta nas Produções das Pendências (#597): preenche o `campo` das Produções com o `valor` (a atração, pela rota do
+    card aberto) e vira um passo nos Resolvidos, um item por Produção. */
+export const preencherNasPendencias = (producoes: string[], campo: CampoDaProducao, valor: string) => pedir<{ passo: string | null }>('/api/pendencias/ligar', { method: 'POST', body: JSON.stringify({ producoes, campo, valor }) });
 /** A lixeira das Pendências (#596): o apagar da lixeira das Duplicadas, que vira um passo nos Resolvidos. */
 export const apagarProducaoPelasPendencias = (producao: string, fica: string | null, lista?: 'manutencao') => pedir<{ feito: true; producao: string; trello: boolean; teable: boolean }>('/api/pendencias/apagar', { method: 'POST', body: JSON.stringify({ producao, fica, lista }) });
 /** As saídas da Manutenção das Pendências (#602): cada uma vira um passo dos Resolvidos (o `passo`, para o Desfazer). */

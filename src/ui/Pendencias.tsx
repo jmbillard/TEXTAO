@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { agirNaManutencao, desfazerPassoDasPendencias, lerPendencias, type RecriarDuplicada } from '../dados/armazenamento';
+import { agirNaManutencao, desfazerPassoDasPendencias, lerPendencias, preencherNasPendencias, type RecriarDuplicada } from '../dados/armazenamento';
 import type { AvisoDaManutencao, ForaDoTrello } from '../modelo/avisosDaManutencao';
 import { horaEmSaoPaulo } from '../modelo/pauta';
 import { pracaComDe, pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
-import { abaInicial, claquetesRepetidas, LISTAS_A_RESOLVER, pendencias, RESOLVIDOS, temProducao, type CardComProducao, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type IdDaLista, type ItemDa, type ItemDoPasso, type PassoResolvido } from '../modelo/pendencias';
+import { abaInicial, faltaResolvida, LISTAS_A_RESOLVER, pendencias, RESOLVIDOS, temProducao, vizinhosDe, type CampoDaProducao, type CardComProducao, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type IdDaLista, type ItemDa, type ItemDoPasso, type PassoResolvido, type ProducaoDasPendencias } from '../modelo/pendencias';
 import { apagarOCard, useApagadas, useRelerQuandoMudar, voltaram } from './apagarDoCard';
 import { Dobra } from './ArtesQueRecolhem';
 import { EscolhaNoBalao } from './BalaoDeEscolha';
@@ -11,10 +11,13 @@ import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { CartaoDaManutencao } from './CartaoDaManutencao';
 import { ComparacaoDosCards } from './ComparacaoDosCards';
 import { DialogoRecriar } from './DialogoRecriar';
-import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
+import { CaixinhaDoDesfazer } from './desfazer';
 import { Icone } from './icones';
 import { AbaDaLista, BolinhaDeEstado, NadaNaBusca, NadaNoFiltro, PilulaDeFiltro, Vazio } from './pecas';
-import { ProducaoComFalta, useLigarNasPendencias } from './ProducaoComFalta';
+import { useCadastroDeAtracao } from './cadastroDeAtracao';
+import { usePassoDasPendencias } from './passoDasPendencias';
+import type { OpcoesDoCadastro } from './pecasDosCadastros';
+import { ProducaoComFalta } from './ProducaoComFalta';
 import { SeloDaPraca } from './SeloDaPraca';
 import { useMedia } from './useMedia';
 import { DURACAO_VAGA, Vagas } from './vagas';
@@ -26,8 +29,12 @@ import './pendencias.css';
    As regras (a praça, a busca, a ordem, as contagens) moram no modelo puro (`modelo/pendencias.ts`); aqui, cada lista
    tem só a linha do item (`LinhasDasListas`).
 
-   Nas Produções (#597), cada Produção sem atração com o seletor do card aberto (`ProducaoComFalta`); a pílula "sem
-   atração" filtra. Escolher grava, o item sai e o foco passa ao seletor do item seguinte.
+   Nas Produções (#597), cada Produção com falta com os seletores do card aberto (`ProducaoComFalta`); as pílulas
+   filtram pelo que falta. Escolher grava, a falta sai na hora (o item sai quando não falta mais nada) e o foco passa ao
+   seletor seguinte.
+
+   Todo passo das listas (escolher nas Produções, as saídas da Manutenção) vai pelo `usePassoDasPendencias`: o servidor
+   guarda o passo nos Resolvidos, o item sai, a recusa fica nele e a caixinha oferece o Desfazer.
 
    Nas Duplicadas, o caso só abre ao clicar: no computador, ao lado da lista, só com o título; no celular, dentro do
    próprio cartão. A lixeira de cada card apaga pela rota que já existe (escondida no modo só olhar), e cada apagar tem
@@ -41,6 +48,9 @@ import './pendencias.css';
    Na Manutenção (#602), um aviso por cartão (o `CartaoDaManutencao`): o que a pessoa escolhe vai ao servidor, o aviso
    sai na releitura e o foco passa ao seguinte. "Manter sem card" e "Deixar no Teable" têm a caixinha do desfazer; o
    apagar é o da lixeira (a caixinha de 60 s); o "ver" do Também abre o caso nas Duplicadas. */
+
+/** Os seletores das Produções com o foco: o primeiro de cada uma. */
+const seletorDa = (id: string) => `[data-linha="${id}"] .pd-seletor button`;
 
 const TODAS_AS_PRACAS = 'todas';
 const LARGO = '(min-width: 1100px)';
@@ -164,10 +174,6 @@ export function Pendencias({ topo, aba: pedida, caso, mudarAba }: { topo: ReactN
   const [desfazendo, setDesfazendo] = useState<ReadonlySet<string>>(new Set());
   /** o recriar que espera a confirmação */
   const [recriando, setRecriando] = useState<RecriarDoPasso | null>(null);
-  /** os avisos da Manutenção esperando o servidor */
-  const [agindo, setAgindo] = useState<ReadonlySet<string>>(new Set());
-  /** o Desfazer de "Manter sem card" e de "Deixar no Teable": o passo dos Resolvidos */
-  const [desfazivel, setDesfazivel] = useState<Desfazivel | null>(null);
   const apagadas = useApagadas();
   const largo = useMedia(LARGO);
   const raiz = useRef<HTMLDivElement>(null);
@@ -183,18 +189,10 @@ export function Pendencias({ topo, aba: pedida, caso, mudarAba }: { topo: ReactN
   useEffect(() => void ler(), [ler]);
   useRelerQuandoMudar(ler);
 
-  /** Depois de ligar a atração, o foco passa ao seletor da Produção seguinte (ou da anterior, ou ao fim da lista). */
-  const depoisDeLigar = (producao: { id: string }) => {
-    const ids = p.itens.producoes.map((x) => x.id);
-    const n = ids.indexOf(producao.id);
-    const seletor = (id: string) => `[data-linha="${id}"] .pd-seletor button`;
-    const el = raiz.current;
-    if (el) focarQuandoAparecer(el, [...ids.slice(n + 1).map(seletor), ...ids.slice(0, n).reverse().map(seletor), '[data-fim] button', '[data-fim]']);
-  };
-  const ligacao = useLigarNasPendencias({ reler: ler, depois: depoisDeLigar, avisar: setFalha });
-  const tirarDaLista = ligacao.ligando.size ? new Set([...apagadas, ...ligacao.ligando]) : apagadas;
+  const passo = usePassoDasPendencias(ler);
+  const cadastro = useCadastroDeAtracao(setFalha);
 
-  const p = pendencias(entrada ?? NADA, { praca, busca, apagadas: tirarDaLista, filtro });
+  const p = pendencias(entrada ?? NADA, { praca, busca, apagadas, resolvidas: passo.saindo, filtro });
   const abas = [...p.listas, p.resolvidos];
   const aba = abaInicial(p.listas, pedida);
   const lista = abas.find((l) => l.id === aba)!;
@@ -205,12 +203,9 @@ export function Pendencias({ topo, aba: pedida, caso, mudarAba }: { topo: ReactN
    * aberto, à lixeira da linha seguinte da tabela. A ordem é a de antes do apagar. Recusado, o erro fica no caso.
    */
   const apagar = async (caso: CasoDasPendencias, card: CardComProducao, ficam: CardNaComparacao[]) => {
-    const casos = p.itens.duplicadas.map((c) => c.id);
-    const depois = casos.slice(casos.indexOf(caso.id) + 1);
-    const antes = casos.slice(0, casos.indexOf(caso.id)).reverse();
-    const linhas = caso.cards.map((c) => c.card);
-    const n = linhas.indexOf(card.card);
-    const vizinhas = [...linhas.slice(n + 1), ...linhas.slice(0, n).reverse()];
+    const { depois, antes } = vizinhosDe(p.itens.duplicadas.map((c) => c.id), caso.id);
+    const linhas = vizinhosDe(caso.cards.map((c) => c.card), card.card);
+    const vizinhas = [...linhas.depois, ...linhas.antes];
     setRecusas(({ [caso.id]: _, ...outras }) => outras);
     try {
       await apagarOCard(card.producao, (noTrello) => (noTrello ? <>Apagou o card <b>{card.codigo}</b>. Ele sai do Trello ao fim do Desfazer.</> : <>Apagou o card <b>{card.codigo}</b>.</>), { fica: ficam.find(temProducao)?.producao ?? null, pendencias: true });
@@ -242,14 +237,13 @@ export function Pendencias({ topo, aba: pedida, caso, mudarAba }: { topo: ReactN
 
   /** Depois do desfazer, a lista relê, e o foco passa ao registro vizinho no passo, ao passo seguinte ou ao fim da lista. */
   const depoisDoDesfazer = async (passo: PassoResolvido, item?: ItemDoPasso) => {
-    const ids = p.itens.resolvidos.map((x) => x.id);
-    const n = ids.indexOf(passo.id);
-    const outros = [...ids.slice(n + 1), ...ids.slice(0, n).reverse()];
-    const k = item ? passo.itens.findIndex((i) => i.id === item.id) : -1;
-    const vizinhos = k < 0 ? [] : [...passo.itens.slice(k + 1), ...passo.itens.slice(0, k).reverse()];
+    const passos = vizinhosDe(p.itens.resolvidos.map((x) => x.id), passo.id);
+    const outros = [...passos.depois, ...passos.antes];
+    const registros = item ? vizinhosDe(passo.itens.map((i) => i.id), item.id) : null;
+    const vizinhos = registros ? [...registros.depois, ...registros.antes] : [];
     await ler();
     const el = raiz.current;
-    if (el) focarQuandoAparecer(el, [...vizinhos.map((i) => `[data-item="${i.id}"] button`), ...outros.map((id) => `[data-linha="${id}"] button`), '[data-fim]']);
+    if (el) focarQuandoAparecer(el, [...vizinhos.map((i) => `[data-item="${i}"] button`), ...outros.map((id) => `[data-linha="${id}"] button`), '[data-fim]']);
   };
 
   /** Desfaz o passo (ou um registro dele) pelos Resolvidos; o recriar do card passa antes pela confirmação. */
@@ -270,53 +264,63 @@ export function Pendencias({ topo, aba: pedida, caso, mudarAba }: { topo: ReactN
     }
   };
 
+  /** Depois que a falta sai, o foco passa ao seletor seguinte: o do próximo campo que falta na mesma Produção, os das
+      Produções seguintes, os das anteriores e, sem nenhum, o fim da lista. */
+  const focarDepoisDaFalta = (x: ProducaoDasPendencias, campo: CampoDaProducao) => {
+    const { depois, antes } = vizinhosDe(p.itens.producoes.map((y) => y.id), x.id);
+    const outro = x.faltas.some((f) => f !== campo) ? [`[data-linha="${x.id}"] .pd-seletor:not([data-campo="${campo}"]) button`] : [];
+    const el = raiz.current;
+    if (el) focarQuandoAparecer(el, [...outro, ...depois.map(seletorDa), ...antes.map(seletorDa), '[data-fim] button', '[data-fim]']);
+  };
+
+  /** Escolhe o que falta: a falta sai na hora e a caixinha oferece o Desfazer (sem ela, no cadastro: a dele desfaz). */
+  const preencher = (x: ProducaoDasPendencias, campo: CampoDaProducao, valor: string, comCaixinha = true) =>
+    passo.dar({
+      item: x.id,
+      saem: [faltaResolvida(x.id, campo)],
+      pedir: () => preencherNasPendencias([x.id], campo, valor),
+      frase: comCaixinha ? (
+        <>
+          <b>{x.claquete}</b> ligada a {valor}
+        </>
+      ) : undefined,
+      depois: () => focarDepoisDaFalta(x, campo),
+    });
+
+  /** O "Cadastrar «nome»" do seletor de atração: cadastra e liga; a caixinha do cadastro tira o cadastro, e o servidor
+      volta a Produção a como estava. */
+  const cadastrarNaFalta = (x: ProducaoDasPendencias) =>
+    cadastro.cadastrar &&
+    ((nome: string, opcoes: OpcoesDoCadastro) => {
+      passo.semRecusa(x.id);
+      return cadastro.cadastrar!(nome, { ...opcoes, ligar: async (cadastrada) => ((await preencher(x, 'atracao', cadastrada, false)) ? () => void ler() : undefined) });
+    });
+
   /** Depois que o aviso sai, o foco passa ao seguinte, ao fim da lista ou ao anterior (a ordem de antes). */
   const focarDepoisDoAviso = (id: string) => {
-    const ids = p.itens.manutencao.map((a) => a.id);
-    const n = ids.indexOf(id);
+    const { depois, antes } = vizinhosDe(p.itens.manutencao.map((a) => a.id), id);
     const el = raiz.current;
     const foco = (x: string) => `[data-linha="${x}"] [data-foco]`;
-    if (el) focarQuandoAparecer(el, [...ids.slice(n + 1).map(foco), '[data-fim] button', '[data-fim]', ...ids.slice(0, n).reverse().map(foco)]);
-  };
-  const semRecusa = (id: string) => setRecusas(({ [id]: _, ...outras }) => outras);
-  const recusou = (id: string, e: unknown) => setRecusas((r) => ({ ...r, [id]: e instanceof Error ? e.message : 'O servidor não respondeu.' }));
-
-  const desfazerOAviso = async (passo: string) => {
-    setDesfazivel((c) => c && { ...c, ocupado: true });
-    try {
-      await desfazerPassoDasPendencias(passo);
-      setDesfazivel(null);
-      await ler();
-    } catch (e) {
-      setDesfazivel((c) => c && { ...c, id: `${passo}:${Date.now()}`, ocupado: false, texto: <>Não desfez: {e instanceof Error ? e.message : 'o servidor não respondeu.'}</> });
-    }
+    if (el) focarQuandoAparecer(el, [...depois.map(foco), '[data-fim] button', '[data-fim]', ...antes.map(foco)]);
   };
 
   /** Uma saída da Manutenção: vai ao servidor, relê, e o aviso sai; recusada, o porquê fica no aviso. */
-  const agirNoAviso = async (a: AvisoDaManutencao, acao: Parameters<typeof agirNaManutencao>[0]) => {
-    semRecusa(a.id);
-    setAgindo((s) => new Set([...s, a.id]));
-    try {
-      const { passo } = await agirNaManutencao(acao, a.producao);
-      const texto = acao === 'manter-sem-card' ? <><b>{a.titulo}</b> fica sem card.</> : acao === 'deixar-no-teable' ? <>A linha de <b>{a.titulo}</b> fica no Teable.</> : null;
-      if (texto) setDesfazivel({ id: passo, texto, desfazer: () => void desfazerOAviso(passo), fechar: () => setDesfazivel(null) });
-      await ler();
-      focarDepoisDoAviso(a.id);
-    } catch (e) {
-      recusou(a.id, e);
-    } finally {
-      setAgindo((s) => new Set([...s].filter((x) => x !== a.id)));
-    }
-  };
+  const agirNoAviso = (a: AvisoDaManutencao, acao: Parameters<typeof agirNaManutencao>[0]) =>
+    passo.dar({
+      item: a.id,
+      pedir: () => agirNaManutencao(acao, a.producao),
+      frase: acao === 'manter-sem-card' ? <><b>{a.titulo}</b> fica sem card.</> : acao === 'deixar-no-teable' ? <>A linha de <b>{a.titulo}</b> fica no Teable.</> : undefined,
+      depois: () => focarDepoisDoAviso(a.id),
+    });
 
   /** "Apagar a Produção" fora do Trello: a lixeira de sempre, com o passo na Manutenção. */
   const apagarDoAviso = async (a: ForaDoTrello) => {
-    semRecusa(a.id);
+    passo.semRecusa(a.id);
     try {
       await apagarOCard(a.producao, () => <>Apagou a Produção <b>{a.titulo}</b>.</>, { fica: a.fica, pendencias: true, manutencao: true });
       focarDepoisDoAviso(a.id);
     } catch (e) {
-      recusou(a.id, e);
+      passo.recusou(a.id, e);
     }
   };
 
@@ -328,10 +332,9 @@ export function Pendencias({ topo, aba: pedida, caso, mudarAba }: { topo: ReactN
   // o caso pode estar fora da busca de agora: vale o que o servidor mandou
   const casosNaLista = new Set((entrada?.itens.duplicadas ?? []).map((c) => c.id));
 
-  const repetidas = claquetesRepetidas(p.itens.producoes);
   const comparacao = (c: CasoDasPendencias) => <ComparacaoDosCards key={c.id} titulo={c.titulo} cards={c.cards} recusa={recusas[c.id]} apagar={soOlhar ? undefined : (card, ficam) => void apagar(c, card, ficam)} />;
   const linhas: LinhasDasListas = {
-    producoes: (x) => <ProducaoComFalta producao={x} repetida={repetidas.has(x.claquete)} atracoes={entrada?.atracoes ?? []} ligar={(nome) => ligacao.ligar(x, nome)} cadastrar={ligacao.cadastrar?.(x)} recusa={ligacao.recusas[x.id]} />,
+    producoes: (x) => <ProducaoComFalta producao={x} repetida={p.repetidas.has(x.claquete)} opcoes={{ atracao: entrada?.atracoes ?? [] }} escolher={(campo, valor) => void preencher(x, campo, valor)} cadastrar={{ atracao: cadastrarNaFalta(x) }} recusa={passo.recusas[x.id]} />,
     duplicadas: (c) => {
       const aberto = ativo === c.id;
       return (
@@ -353,9 +356,9 @@ export function Pendencias({ topo, aba: pedida, caso, mudarAba }: { topo: ReactN
     manutencao: (a) => (
       <CartaoDaManutencao
         aviso={a}
-        ocupado={agindo.has(a.id)}
+        ocupado={passo.ocupados.has(a.id)}
         soOlhar={soOlhar}
-        recusa={recusas[a.id]}
+        recusa={passo.recusas[a.id]}
         acoes={{
           manter: () => void agirNoAviso(a, 'manter-sem-card'),
           tentarDeNovo: () => void agirNoAviso(a, 'tentar-de-novo'),
@@ -463,9 +466,9 @@ export function Pendencias({ topo, aba: pedida, caso, mudarAba }: { topo: ReactN
             </aside>
           )}
         </div>
-        <CaixinhaDoDesfazer caixinha={desfazivel} />
+        {passo.caixinha}
+        <CaixinhaDoDesfazer caixinha={cadastro.caixinha} />
         {recriando && <DialogoRecriar apagado={recriando.item.confirma} recriar={() => recriarPeloPasso(recriando)} depois={() => depoisDoDesfazer(recriando.passo, recriando.item)} fechar={() => setRecriando(null)} />}
-        {ligacao.caixinhas}
         <div className="pd-pe" aria-hidden="true" />
       </main>
     </div>

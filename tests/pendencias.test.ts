@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AvisoDaManutencao } from '../src/modelo/avisosDaManutencao';
-import { abaInicial, claquetesRepetidas, listasComPendencias, pendencias, quantasPendencias, veAsPendencias, trechoQueDifere, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type PassoResolvido, type ProducaoDasPendencias } from '../src/modelo/pendencias';
+import { abaInicial, claquetesRepetidas, faltaResolvida, listasComPendencias, pendencias, quantasPendencias, veAsPendencias, trechoQueDifere, vizinhosDe, type CampoDaProducao, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type PassoResolvido, type ProducaoDasPendencias } from '../src/modelo/pendencias';
 
 /* O modelo puro das Pendências (#594, #596, #597): as Produções, as Duplicadas, os Resolvidos e as contagens. Claquetes e
    cards fictícios. */
@@ -216,5 +216,27 @@ describe('as Produções sem atração (#597)', () => {
   it('a claquete que se repete na lista ganha o código do card', () => {
     expect([...claquetesRepetidas(PRODUCOES)]).toEqual(['Corrida da Virada 31/12 SP']);
     expect(claquetesRepetidas(PRODUCOES.slice(0, 3)).size).toBe(0);
+    // a tela conta sobre a lista inteira, como o servidor: a praça e a busca não mudam
+    expect([...pendencias(comProducoes(), { praca: 'SP', busca: 'ab12' }).repetidas]).toEqual(['Corrida da Virada 31/12 SP']);
+  });
+
+  it('a falta resolvida agora sai do item; o item sai da lista só quando não falta mais nada', () => {
+    // a Produção com duas faltas (o redator entra no #599)
+    const duas = producao('p5', 'Festa no Morro 30/12 RJ', 'RJ', dia(1), { faltas: ['atracao', 'redator' as CampoDaProducao] });
+    const lista = entrada([], {}, [], [...PRODUCOES, duas]);
+    const uma = pendencias(lista, { resolvidas: new Set([faltaResolvida('p5', 'atracao'), faltaResolvida('p1', 'atracao')]) });
+    expect(uma.itens.producoes.map((x) => x.id)).toEqual(['p5', 'p3', 'p4', 'p2']);
+    expect(uma.itens.producoes[0].faltas).toEqual(['redator']);
+    expect(daLista(uma, 'producoes').total).toBe(4);
+    const todas = pendencias(lista, { resolvidas: new Set([faltaResolvida('p5', 'atracao'), faltaResolvida('p5', 'redator')]) });
+    expect(todas.itens.producoes.map((x) => x.id)).not.toContain('p5');
+  });
+});
+
+describe('os vizinhos do item que sai', () => {
+  it('os de depois, do mais perto ao mais longe, e os de antes, também do mais perto', () => {
+    expect(vizinhosDe(['a', 'b', 'c', 'd'], 'b')).toEqual({ depois: ['c', 'd'], antes: ['a'] });
+    expect(vizinhosDe(['a', 'b', 'c'], 'c')).toEqual({ depois: [], antes: ['b', 'a'] });
+    expect(vizinhosDe(['a'], 'x')).toEqual({ depois: ['a'], antes: [] });
   });
 });

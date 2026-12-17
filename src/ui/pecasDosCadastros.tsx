@@ -6,7 +6,7 @@ import { atracaoNaBusca, categoriaSugerida, sugeridasPelaClaquete } from '../mod
 import { cadastroDaBusca } from '../modelo/cadastroNaBusca';
 import { semPracaNoComeco, semPracaNoFim } from '../modelo/pracas';
 import { Icone } from './icones';
-import { plural } from './util';
+import { plural, semMovimento } from './util';
 import { usePresenca } from './BuscaDasProducoes';
 import { linhaDoTotal } from './regrasDaComemoracao';
 // o balão do `SeletorFlutuante` (`.seletor-atracao`) mora no CSS do card: quem usa o seletor fora dele o traz junto
@@ -461,7 +461,10 @@ export function SeletorDeAtracao({ aberto, atracoes, ligar, cadastrar, desligar,
  * por cima de tudo, preso embaixo do botão que abriu, sem mover nada da página. Abre e fecha animado; não passa da
  * janela nem do card aberto (desliza de lado para caber e, sem lugar embaixo, abre para cima).
  */
-export function SeletorFlutuante({ aberto, children, className = '', tituloNoPe }: { aberto: boolean; children: ReactNode; className?: string; /** no celular (até 600px), o seletor é a folha que sobe do pé da tela, com este título (de quem é a escolha), e não cobre o item */ tituloNoPe?: string }) {
+/** O pé da tela crescendo (o `--medio`), antes de o item subir para cima da folha. */
+const DURACAO_DO_PE = 220;
+
+export function SeletorFlutuante({ aberto, children, className = '', tituloNoPe }: { aberto: boolean; children: ReactNode; className?: string; /** no celular (até 600px), o seletor é a folha que sobe do pé da tela, com este título (de quem é a escolha), e não cobre o item (`--sobe-da-folha`) */ tituloNoPe?: string }) {
   const noPe = !!tituloNoPe && typeof window !== 'undefined' && window.innerWidth <= 600;
   // a saída animada: montado um pouco além do fechar (a mesma presença da busca das Produções)
   const { montado: visivel } = usePresenca(aberto, SAIDA_DO_SELETOR_MS);
@@ -471,6 +474,19 @@ export function SeletorFlutuante({ aberto, children, className = '', tituloNoPe 
   useEffect(() => {
     if (aberto) setVez((v) => v + 1);
   }, [aberto]);
+  /** A folha no pé: a altura dela vai em `--sobe-da-folha`, na raiz (a tela que a usa cresce o pé, e o fim da lista
+      continua alcançável), e o item que pediu a escolha sobe para cima dela depois que o pé cresce. */
+  const folhaNoPe = (el: HTMLDivElement) => {
+    const raiz = document.documentElement;
+    raiz.style.setProperty('--sobe-da-folha', `${el.offsetHeight + 12}px`);
+    const item = el.parentElement?.closest<HTMLElement>('[data-linha]') ?? el.parentElement;
+    const rapido = semMovimento();
+    const t = setTimeout(() => item?.scrollIntoView({ block: 'nearest', behavior: rapido ? 'auto' : 'smooth' }), rapido ? 0 : DURACAO_DO_PE);
+    return () => {
+      clearTimeout(t);
+      raiz.style.removeProperty('--sobe-da-folha');
+    };
+  };
   /** O lugar do seletor: dentro do card e da janela, de lado; sem lugar embaixo, para cima. */
   const arrumar = (el: HTMLDivElement) => {
     if (noPe) return;
@@ -498,6 +514,7 @@ export function SeletorFlutuante({ aberto, children, className = '', tituloNoPe 
   useLayoutEffect(() => {
     const el = caixa.current;
     if (!aberto || !el) return;
+    if (noPe) return folhaNoPe(el);
     arrumar(el);
     // #351: o miniformulário do cadastro tem outra altura: o lugar se arruma de novo quando ele entra ou sai (a busca,
     // que muda a altura da lista enquanto se digita, não mexe no lugar)

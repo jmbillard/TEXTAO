@@ -8,8 +8,9 @@
    em `ItensAResolver` e uma em `LISTAS_A_RESOLVER`. As Produções (#597: as dos últimos 90 dias sem atração, na ordem da
    entrega) as Duplicadas (a fila única dos casos dos últimos 90 dias, sem classificação nem palpite de qual card sai) e a
    Manutenção (#602, `modelo/avisosDaManutencao.ts`).
-   A lista que filtra pelo que falta diz as faltas (as pílulas embaixo das abas). Depois delas, sempre, a aba dos
-   Resolvidos (os passos que a pessoa deu hoje, que o servidor guarda, com o que ainda se desfaz). */
+   A lista que filtra pelo que falta diz as faltas (as pílulas embaixo das abas); a falta resolvida nesta janela sai do
+   item na hora, e o item sai da lista quando não falta mais nada. Depois delas, sempre, a aba dos Resolvidos (os passos
+   que a pessoa deu hoje, que o servidor guarda, com o que ainda se desfaz). */
 import { MANUTENCAO, type AvisoDaManutencao } from './avisosDaManutencao.ts';
 import type { CardParaRecriar } from './duplicadas.ts';
 import type { Etapa } from './producao.ts';
@@ -53,6 +54,9 @@ export interface CasoDasPendencias {
 
 /** O que falta numa Produção das Pendências (#597; o redator entra no #599). */
 export type CampoDaProducao = 'atracao';
+
+/** Os campos que faltam nas Produções, na ordem das colunas e das pílulas: o nome, a pílula e o convite do seletor. */
+export const CAMPOS_DA_PRODUCAO: readonly { id: CampoDaProducao; nome: string; falta: string; convite: string }[] = [{ id: 'atracao', nome: 'Atração', falta: 'sem atração', convite: 'ligar uma atração' }];
 
 /** Uma Produção com falta (#597). */
 export interface ProducaoDasPendencias {
@@ -142,10 +146,8 @@ export interface ListaAResolver<T> extends Aba<T> {
   claquetes?: true;
   /** o item sem o que foi apagado agora nesta janela (sai antes de o servidor responder); null: saiu da lista */
   semApagadas?: (item: T, apagadas: ReadonlySet<string>) => T | null;
-  /** as faltas que a lista filtra, na ordem das pílulas */
-  filtros?: readonly FiltroDaLista[];
-  /** as faltas do item (os ids dos `filtros`) */
-  faltasDe?: (item: T) => readonly string[];
+  /** a lista que filtra pelo que falta em cada item */
+  faltas?: FaltasDaLista<T>;
 }
 
 /** Uma pílula de filtro de uma lista: só o que falta. */
@@ -153,6 +155,19 @@ export interface FiltroDaLista {
   id: string;
   nome: string;
 }
+
+/** O que falta em cada item de uma lista: as pílulas, as faltas do item e o item sem as já resolvidas. */
+export interface FaltasDaLista<T> {
+  /** na ordem das pílulas */
+  filtros: readonly FiltroDaLista[];
+  /** as faltas do item (os ids dos `filtros`) */
+  de: (item: T) => readonly string[];
+  /** o item sem as faltas que `resolvida` diz que já foram resolvidas */
+  sem: (item: T, resolvida: (falta: string) => boolean) => T;
+}
+
+/** A falta `campo` do item `id` resolvida nesta janela: o que vai no `resolvidas` do pedido. */
+export const faltaResolvida = (id: string, campo: string) => `${id}\u0000${campo}`;
 
 const quando = (iso: string | null | undefined) => (iso ? Date.parse(iso) : Infinity);
 /** Quando o caso começou: a entrada do segundo card. */
@@ -172,9 +187,12 @@ export const LISTAS_A_RESOLVER: { [K in IdDaListaAResolver]: ListaAResolver<Item
     titulo: (p) => p.claquete,
     textos: (p) => [p.claquete, p.codigo],
     ordem: pelaEntrega,
-    filtros: [{ id: 'atracao', nome: 'sem atração' }],
-    faltasDe: (p) => p.faltas,
-    // a apagada nesta janela, e a ligada agora (antes de o servidor responder), saem
+    faltas: {
+      filtros: CAMPOS_DA_PRODUCAO.map((c) => ({ id: c.id, nome: c.falta })),
+      de: (p) => p.faltas,
+      sem: (p, resolvida) => ({ ...p, faltas: p.faltas.filter((f) => !resolvida(f)) }),
+    },
+    // a apagada nesta janela sai
     semApagadas: (p, apagadas) => (apagadas.has(p.id) ? null : p),
   },
   duplicadas: {
@@ -237,6 +255,8 @@ export interface Pendencias {
   noutrasPracas: Record<IdDaListaAResolver, boolean>;
   /** as pílulas de cada lista: as faltas que têm itens na praça escolhida, na ordem */
   pilulas: Record<IdDaListaAResolver, FiltroDaLista[]>;
+  /** as claquetes que se repetem nas Produções, na lista inteira (todas as praças, sem a busca): as mesmas do servidor */
+  repetidas: ReadonlySet<string>;
 }
 
 interface Pedido {
@@ -245,6 +265,8 @@ interface Pedido {
   busca?: string;
   /** as Produções apagadas agora nesta janela */
   apagadas?: ReadonlySet<string>;
+  /** as faltas resolvidas agora nesta janela (`faltaResolvida`), antes de o servidor responder */
+  resolvidas?: ReadonlySet<string>;
   /** a pílula ligada (o id da falta): vale para a lista que filtra por ela */
   filtro?: string | null;
 }
@@ -255,16 +277,24 @@ const naBusca = <T>(aba: Aba<T>, itens: T[], busca: string) => {
   return termo ? itens.filter((i) => aba.textos(i).some((t) => comparavel(t).includes(termo))) : itens;
 };
 
-function daLista<K extends IdDaListaAResolver>(id: K, todos: readonly ItemDa<K>[], { praca = null, busca = '', apagadas, filtro = null }: Pedido) {
+/** O item sem o que saiu agora nesta janela (apagado, ou com todas as faltas resolvidas); null: saiu da lista. */
+function semOQueSaiu<T extends { id: string }>(l: ListaAResolver<T>, item: T, { apagadas, resolvidas }: Pedido): T | null {
+  const vivo = l.semApagadas && apagadas?.size ? l.semApagadas(item, apagadas) : item;
+  const f = l.faltas;
+  if (!vivo || !f || !resolvidas?.size) return vivo;
+  const resto = f.sem(vivo, (falta) => resolvidas.has(faltaResolvida(vivo.id, falta)));
+  return f.de(resto).length ? resto : null;
+}
+
+function daLista<K extends IdDaListaAResolver>(id: K, todos: readonly ItemDa<K>[], pedido: Pedido) {
+  const { praca = null, busca = '', filtro = null } = pedido;
   const l: ListaAResolver<ItemDa<K>> = LISTAS_A_RESOLVER[id];
-  const tirar = l.semApagadas;
-  const vivos = [...todos].sort(l.ordem).flatMap((i) => (tirar && apagadas?.size ? (tirar(i, apagadas) ?? []) : [i]));
+  const vivos = [...todos].sort(l.ordem).flatMap((i) => semOQueSaiu(l, i, pedido) ?? []);
   const pracaDe = l.praca;
   const naPraca = vivos.filter((i) => !praca || !pracaDe || pracaDe(i) === praca);
-  const faltasDe = l.faltasDe;
-  const pilulas = faltasDe ? (l.filtros ?? []).filter((f) => naPraca.some((i) => faltasDe(i).includes(f.id))) : [];
-  const filtrar = faltasDe && l.filtros?.some((f) => f.id === filtro);
-  const noFiltro = filtrar ? naPraca.filter((i) => faltasDe(i).includes(filtro!)) : naPraca;
+  const f = l.faltas;
+  const pilulas = f ? f.filtros.filter((x) => naPraca.some((i) => f.de(i).includes(x.id))) : [];
+  const noFiltro = f && filtro && f.filtros.some((x) => x.id === filtro) ? naPraca.filter((i) => f.de(i).includes(filtro)) : naPraca;
   return { total: naPraca.length, itens: naBusca(l, noFiltro, busca), noutrasPracas: !!praca && !!pracaDe && vivos.some((i) => pracaDe(i) !== praca), pilulas };
 }
 
@@ -284,15 +314,22 @@ export function pendencias(entrada: EntradaDasPendencias, pedido: Pedido = {}): 
     return { id, nome, icone, total: l.total, comPraca: !!praca, desligada: entrada.desligadas.includes(id) };
   });
   const resolvidos: ContagemDaLista<'resolvidos'> = { id: 'resolvidos', nome: RESOLVIDOS.nome, icone: RESOLVIDOS.icone, total: passos.filter(seDesfaz).length, comPraca: false, desligada: false };
-  return { listas, resolvidos, itens, noutrasPracas, pilulas };
+  return { listas, resolvidos, itens, noutrasPracas, pilulas, repetidas: claquetesRepetidas(entrada.itens.producoes ?? []) };
 }
 
-/** As claquetes que se repetem entre os itens: a tela mostra o código do card ao lado delas (#597). */
+/** As claquetes que se repetem entre os itens: a tela mostra o código do card ao lado delas (#597). O servidor conta
+    sobre a mesma lista, a frase do passo também leva o código. */
 export function claquetesRepetidas(itens: readonly { claquete: string }[]): ReadonlySet<string> {
   const vistas = new Set<string>();
   const repetidas = new Set<string>();
   for (const { claquete } of itens) (vistas.has(claquete) ? repetidas : vistas).add(claquete);
   return repetidas;
+}
+
+/** Os vizinhos do item que sai, para onde vai o foco: os que vêm depois dele e os de antes, do mais perto ao mais longe. */
+export function vizinhosDe(ids: readonly string[], id: string): { depois: string[]; antes: string[] } {
+  const n = ids.indexOf(id);
+  return n < 0 ? { depois: [...ids], antes: [] } : { depois: ids.slice(n + 1), antes: ids.slice(0, n).reverse() };
 }
 
 /** Uma lista com itens, como as portas da tela a mostram. */

@@ -54,7 +54,7 @@ const capturar = async (p, nome) => {
   if (!CAPTURAS) return;
   mkdirSync(CAPTURAS, { recursive: true });
   await p.waitForTimeout(450);
-  await p.screenshot({ path: join(CAPTURAS, `${nome}.png`), fullPage: true });
+  await p.screenshot({ path: join(CAPTURAS, `${nome}.png`) });
 };
 async function coerente(p, onde) {
   await semCheckVerde(p, onde);
@@ -111,6 +111,21 @@ async function naTela(navegador, servidor, aparelho, tema) {
   if (celular) {
     assert.equal(await seletor.evaluate((el) => el.classList.contains('no-pe')), true, 'no celular, a folha no pé');
     assert.equal(await texto(seletor.locator('.seletor-atracao-titulo')), BOLA, 'com a claquete no título');
+  }
+  if (celular) {
+    // o último cartão também sobe para cima da folha: o fim da lista continua alcançável
+    await seletor.locator('input').press('Escape');
+    await p.locator('.seletor-atracao').waitFor({ state: 'detached' });
+    const ultimo = cartoes.last();
+    await ultimo.locator('.pd-seletor > button').click();
+    await seletor.waitFor();
+    await p.waitForTimeout(700);
+    const [fundo, topo] = await Promise.all([ultimo.evaluate((el) => el.getBoundingClientRect().bottom), seletor.evaluate((el) => el.getBoundingClientRect().top)]);
+    assert.ok(fundo <= topo + 1, `${nome}: o último cartão fica acima da folha (${fundo} > ${topo})`);
+    await seletor.locator('input').press('Escape');
+    await p.locator('.seletor-atracao').waitFor({ state: 'detached' });
+    await botaoDe(BOLA).click();
+    await seletor.waitFor();
   }
   await seletor.locator('input').fill('Laje Inventada');
   await seletor.getByRole('option', { name: /Cadastrar «Laje Inventada»/ }).waitFor();

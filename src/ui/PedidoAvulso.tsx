@@ -12,6 +12,7 @@ import { ArteDaProducao, ListaDasArtes } from './ArteDaProducao';
 import { CardAberto, FecharOCardAberto, useFecharCardAberto } from './CardAberto';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { Icone } from './icones';
+import { ValorDoSeletor } from './ValorDoSeletor';
 import { CAMPO_DA_ALTERACAO } from './ArteDaProducao';
 import { MaisArte } from './pecasDoCard';
 import { SeletorDeAtracao, comoKey } from './pecasDosCadastros';
@@ -390,10 +391,7 @@ function RascunhoDoPedido({ daColuna, jaLido, fechou, salvou, descartou }: { daC
               <dt id="pedido-rotulo-atracao">Atração</dt>
               <dd>
                 <span className="cu-pessoa-lugar">
-                  <button type="button" className={`cu-valor pa-valor${atracao ? '' : ' vazio'}`} aria-labelledby="pedido-rotulo-atracao" aria-expanded={menuAtracao} disabled={!lido} onClick={() => setMenuAtracao((m) => !m)}>
-                    <span>{atracao || 'ligar uma atração'}</span>
-                    <Icone nome="baixo" tam={12} traco={2} />
-                  </button>
+                  <ValorDoSeletor valor={atracao} convite="ligar uma atração" aberto={menuAtracao} alternar={() => setMenuAtracao((m) => !m)} esperando={!lido} rotuloPor="pedido-rotulo-atracao" />
                 </span>
                 {/* #281: o mesmo seletor do card, por cima, com o "Cadastrar «nome»" */}
                 <SeletorDeAtracao

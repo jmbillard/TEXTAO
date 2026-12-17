@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { lerBancoDeFilmes, type FilmeDaProducao } from '../dados/armazenamento';
 import type { FilmeDaAgenda } from '../modelo/agendaDeFilmes';
-import { Icone } from './icones';
+import { ValorDoSeletor } from './ValorDoSeletor';
 import { MenuLigar, SeletorFlutuante } from './pecasDosCadastros';
 
 /* O Filme no card aberto (#441): na Produção de uma sessão de filme, embaixo do pôster (a linha começa na borda
@@ -38,10 +38,7 @@ export function FilmeDoCard({ filme, pode, aberto, abrir, fechar, mudar }: { fil
         Filme
       </span>
       <span className="cu-pessoa-lugar">
-        <button type="button" className={`cu-valor pa-valor cu-valor-filme${filme ? '' : ' vazio'}`} aria-labelledby="pa-rotulo-filme" aria-expanded={aberto} disabled={!pode} onClick={abrir}>
-          <span>{filme ? <TituloComAno titulo={filme.titulo} /> : 'escolher o filme'}</span>
-          {pode && <Icone nome="baixo" tam={12} traco={2} />}
-        </button>
+        <ValorDoSeletor valor={filme ? <TituloComAno titulo={filme.titulo} /> : null} convite="escolher o filme" aberto={aberto} alternar={abrir} muda={pode} classe="cu-valor-filme" rotuloPor="pa-rotulo-filme" />
         <SeletorFlutuante aberto={aberto} className="pa-menu-filme">
           <MenuLigar
             atracoes={nomes}
