@@ -5,6 +5,7 @@ const { join } = require('node:path');
 const { areaDeToque, contrasteNoFundo, letraAMao, textosInclinados, riscosRetos, rolagemNosCantos, sobreposicoes, semCheckVerde } = require('../coerencia.cjs');
 const { montar, CAPTURAS, COMPUTADOR, DEDO, DIA, EDU, LIA, PDF_DE_MENTIRA, VIDEO, VOCAB, abrir, abrirOTempo, agora, assentou, calmo, capturar, designersDe, INDO, capturarOCardEm, card, cardDe, devices, dm, frasesDoTempo, ladoALado, nomeDoDia, semRolagemDeLado, textos } = require('./comum.cjs');
 const { esquemasDaRodada, temasDaRodada } = require('../variantes.cjs');
+const { claqueteParada } = require('../chegar.cjs');
 
 /**
  * A vaga do item passa pelo `estado` (`saindo` ou `entrando`) durante a `acao` (#307). O estado dura o tempo da
@@ -421,7 +422,12 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
       const titulo = (await p.locator('.topo .trilha').innerText()).trim();
       assert.ok(!titulo.endsWith('?'), `${onde}: o título sem o "?" (${titulo})`);
       assert.ok(!/prioridade/.test(titulo), `${onde}: a prioridade saiu do topo`);
-      if (celular) await p.locator('.claquete-cabeca[aria-expanded="false"]').tap();
+      // a claquete começa aberta no computador e recolhida no celular, onde um toque abre
+      assert.equal(await p.locator('.claquete-cabeca').getAttribute('aria-expanded'), String(!celular), `${onde}: a claquete começa ${celular ? 'recolhida' : 'aberta'}`);
+      if (celular) {
+        await p.locator('.claquete-cabeca').tap();
+        await claqueteParada(p, { aberta: true });
+      }
       // a prioridade (#247): só o grifo no título do topo; nenhuma palavra de prioridade na claquete preta
       await p.locator('.topo .trilha .grifo-prioridade[data-prioridade="com"] .marca-texto').waitFor({ timeout: 5000 });
       assert.equal(await p.locator('.prio-nota, .cu-prioridade').count(), 0, `${onde}: nenhum texto de prioridade, só o grifo`);
@@ -449,7 +455,8 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
       await p.keyboard.press('Escape');
       await p.mouse.click(5, 5);
       assert.equal(await p.getByText(/incluir editor/i).count(), 0, `${onde}: sem o "incluir editor"`);
-      assert.equal(await p.locator('.pendencias-editor li', { hasText: 'Sem editor' }).getByRole('button', { name: 'Escolher' }).count(), 0, `${onde}: o editor não se escolhe na revisão`);
+      // o "Para revisar" não pede o editor: ele é da Pauta, não de quem revisa (decisão do usuário)
+      assert.equal(await p.locator(':is(.pendencias-editor, .pendencias-celular)', { hasText: 'Sem editor' }).count(), 0, `${onde}: sem o "Sem editor" na revisão`);
       // o botão do Trello: a peça única, no azul do Trello
       const trello = p.locator('.botao-do-trello').first();
       assert.equal(await trello.getAttribute('aria-label'), 'Abrir no Trello', `${onde}: o botão do Trello`);

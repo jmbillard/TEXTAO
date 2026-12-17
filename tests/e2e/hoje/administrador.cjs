@@ -250,7 +250,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       ok('a busca na lupa do topo filtra o bloco Pendências');
 
       // o "Ver →" das Duplicadas abre a tela Pendências na aba delas
-      await p.locator('.hoje-grupo[data-bloco="precisa"] [data-resumo="duplicadas"]').getByRole('button', { name: 'Ver as Duplicadas nas Pendências' }).click();
+      await p.locator('.hoje-grupo[data-bloco="precisa"] [data-resumo="duplicadas"]').getByRole('button', { name: 'Abrir a aba Duplicadas das Pendências' }).click();
       await p.waitForFunction(() => location.hash === '#/pendencias/duplicadas');
       await p.locator(`.pd-linha .pd-linha-nome`, { hasText: FEIRA }).waitFor();
       assert.equal(await p.locator('.pd-abas [aria-selected="true"]').innerText().then((t) => t.replace(/\s+/g, ' ').trim()), 'Duplicadas 1');

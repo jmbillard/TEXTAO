@@ -336,16 +336,26 @@ describe('os Resolvidos das Pendências', () => {
 /* As portas (#595): o bloco Pendências do Hoje conta como a rota conta, só para o Administrador de verdade. As linhas de
    pessoas e de sistema continuam para quem cuida da Configuração. */
 describe('o bloco Pendências do Hoje', () => {
-  type Linha = { id: string; n: number; nomes: string[]; ir: string; aba?: string };
+  type Linha = { id: string; n: number; nomes: string[]; ir: { t: string; aba?: string } };
   const precisa = async (r: Response) => ((await r.json()) as { precisa?: Linha[] }).precisa;
 
   it('uma linha por lista com itens, com o número e os títulos da rota, levando à aba dela', async () => {
     const { chefe, ler } = await preparado();
     const casos = (await ler()).itens.duplicadas;
     const linhas = await precisa(await chefe('/api/inicio'));
-    const daLista = linhas?.find((l) => l.ir === 'pendencias');
-    expect(daLista).toMatchObject({ id: 'duplicadas', aba: 'duplicadas', n: casos.length });
+    const daLista = linhas?.find((l) => l.ir.t === 'pendencias');
+    expect(daLista).toMatchObject({ id: 'duplicadas', ir: { aba: 'duplicadas' }, n: casos.length });
     expect([...(daLista?.nomes ?? [])].sort()).toEqual(casos.map((c) => c.titulo).sort());
+  });
+
+  it('a contagem da porta da Configuração soma o que o bloco do Hoje conta, e só o Administrador de verdade a lê', async () => {
+    const { chefe, como } = await preparado();
+    const linhas = await precisa(await chefe('/api/inicio'));
+    const contagem = await chefe('/api/pendencias/contagem');
+    expect(contagem.status).toBe(200);
+    expect(await contagem.json()).toEqual({ total: (linhas ?? []).filter((l) => l.ir.t === 'pendencias').reduce((soma, l) => soma + l.n, 0) });
+    expect((await como(CHEFE, 'designer')('/api/pendencias/contagem')).status).toBe(403);
+    expect((await como('ana@empresa.com')('/api/pendencias/contagem')).status).toBe(403);
   });
 
   it('quem cuida da Configuração sem ser Administrador, e o Administrador no "ver como" esse papel, ficam com as linhas de pessoas e sem as das listas', async () => {
@@ -357,7 +367,7 @@ describe('o bloco Pendências do Hoje', () => {
     for (const pedir of [como('ana@empresa.com'), como(CHEFE, 'cuida-da-config')]) {
       const linhas = await precisa(await pedir('/api/inicio'));
       expect(linhas?.map((l) => l.id)).toContain('esperando');
-      expect(linhas?.filter((l) => l.ir === 'pendencias')).toEqual([]);
+      expect(linhas?.filter((l) => l.ir.t === 'pendencias')).toEqual([]);
     }
   });
 });

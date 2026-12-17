@@ -9,6 +9,8 @@
 // traz o texto, a praça e a duração do último, com a data de hoje. Escolhida a data de uma claquete que já existe, a
 // lista propõe o "-2" e o final que a atração usa, nada marcado: o Enter deixa a claquete como está e vai ao texto.
 //
+// Aberta a claquete, os campos ficam na mesma ordem no computador e no celular (o nome, só no celular, vem antes).
+//
 // Com CAPTURAS=pasta (densidade 2): 1440 e 390 px, claro e escuro.
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) PARTE=claquete npm run e2e:escrita
 const assert = require('node:assert/strict');
@@ -149,6 +151,14 @@ async function naFolhaVazia(navegador, s, { tema, sufixo, celular }) {
   assert.equal(await titulo(p), `VENTO(CENAS)${HOJE}`);
   assert.deepEqual(await p.locator('.texto-escrita > p').allInnerTexts(), ['NESTA SEMANA, O VENTO MUDA DE LADO.', 'Dona Rosa: eu avisei que ia ventar.']);
   assert.match(await (await pracaDaClaquete(p)).innerText(), /SP/);
+  // a mesma ordem dos campos no celular e no computador (decisão do usuário): a atração em cima, nunca no fim
+  const ordem = await p.locator('.claquete-da-escrita .claquete-campos > .campo-c').evaluateAll((l) =>
+    l
+      .map((c) => ({ rotulo: c.querySelector('small').textContent.trim(), caixa: c.getBoundingClientRect() }))
+      .sort((a, b) => a.caixa.top - b.caixa.top || a.caixa.left - b.caixa.left)
+      .map((c) => c.rotulo),
+  );
+  assert.deepEqual(ordem, [...(celular ? ['Claquete'] : []), 'Atração', 'Redator', 'Praça', 'Duração'], `${sufixo}: os campos na ordem do computador`);
   await capturar(p, `07-a-partir-do-ultimo-feito-${sufixo}`);
   assert.deepEqual(erros, []);
   await ctx.close();

@@ -137,8 +137,8 @@ import { CHAVE_DA_LISTA_DE_ARTES, recusaDaListaDeArtes } from '../src/modelo/lis
 import { CHAVE_DA_COLUNA, podeSalvarSecoes, recusaDaColuna, veSecoesDaPauta } from '../src/modelo/paginasDaConfiguracao.ts';
 import { oQuePodeNoMontar, recusaDaAcaoNoMontar, recusaDoDiaNoMontar, veOMotivoDaAusencia } from '../src/modelo/permissoesDoMontar.ts';
 import { cardDeFilmeEntra, cardDeFilmePelaPraca, exibicaoDoCard, producaoDoCardDeFilme } from '../src/modelo/cardsDeFilme.ts';
-import { DIAS_DOS_PROXIMOS, alteracoesParaORedator, ausenciasQueChegaram, blocosDoHoje, noArHoje, precisaDeVoce, cardsDoHoje, cardsQueMudaram, edicaoDoDia, equipeDoDia, panoramaDoDia, pautaDeAmanha, pautaDoEditor, roteirosDoRedator, trabalhoDaEquipe } from '../src/modelo/hoje.ts';
-import { listasComPendencias } from '../src/modelo/pendencias.ts';
+import { DIAS_DOS_PROXIMOS, alteracoesParaORedator, ausenciasQueChegaram, blocosDoHoje, noArHoje, blocoPendencias, cardsDoHoje, cardsQueMudaram, edicaoDoDia, equipeDoDia, panoramaDoDia, pautaDeAmanha, pautaDoEditor, roteirosDoRedator, trabalhoDaEquipe } from '../src/modelo/hoje.ts';
+import { veAsPendencias } from '../src/modelo/pendencias.ts';
 import { producaoDaLinha as producaoDaClaqueteDaPauta } from '../src/modelo/producoesDaEdicao.ts';
 import { DIAS_DOS_AVISOS, alteracoesParaAvisar, avisosDoHoje, versoesParaAvisar } from '../src/modelo/avisosDoHoje.ts';
 import { CHAVE_DOS_DIAS_DA_AGENDA, recusaDosDiasDaAgenda } from '../src/modelo/agendaNaSanfona.ts';
@@ -1643,6 +1643,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const ehAdministrador = (email) => papeis.daPessoa(email).papel.id === ADMIN;
   /** O Administrador agindo como ele mesmo: no "ver como" (#404), o que é só dele (apagar o comentário dos outros) não vale. */
   const administraDeVerdade = (eu) => !eu.verComo && ehAdministrador(eu.email);
+  /** Quem vê as Pendências e as portas delas (#594, #595): a regra do modelo, com a demonstração desta instância. */
+  const veAsPendenciasDe = (eu) => veAsPendencias({ administradorDeVerdade: administraDeVerdade(eu), demonstracao: !!demo });
   /**
    * O "ver como" do Administrador (#276, #404, src/modelo/verComo.ts), em todas as rotas e no tempo real: com o papel
    * pedido (o cabeçalho, ou `ver-como` na URL do WebSocket, que não leva cabeçalho), quem pede fica com as permissões
@@ -1905,7 +1907,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   apagarDoCard.retomar();
   /** Quem fez, como o Registro e o apagar guardam: o nome de designer, se a pessoa é uma. */
   const porDe = (eu) => ({ email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email });
-  const leituraDasPendencias = criarPendencias({ db, duplicadas: () => geracao.duplicadas, producoes, apagarDoCard, administraDeVerdade, porDe, relogio });
+  const leituraDasPendencias = criarPendencias({ db, duplicadas: () => geracao.duplicadas, producoes, apagarDoCard, veAsPendencias: veAsPendenciasDe, porDe, relogio });
   const leituraDosChecklists = agendar(() => releituraPronta.then(() => checklistDoCard.releitura()), 5 * UM_MINUTO);
   leituraDosChecklists?.unref?.();
 
@@ -4529,6 +4531,35 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   }
 
   /**
+   * O bloco Pendências do Hoje (#276, #595, `blocoPendencias` em src/modelo/hoje.ts): as listas da tela Pendências com
+   * itens (só de quem vê as Pendências, pela mesma leitura da rota, sem o Trello), as pessoas esperando o OK e as com o
+   * OK sem função (as Pessoas da Configuração), quem tem um papel que mistura o Redator (#326), as novidades nas Pessoas
+   * (o pontinho do menu do perfil) e o Teable e o Trello fora do ar. O que não responde fica de fora, sem derrubar o
+   * Hoje. Só lê.
+   */
+  async function blocoPendenciasNoHoje(eu) {
+    const lista = papeis.pessoas().map((p) => ({ email: p.email, nome: p.nome || nomeDoUsuario.get(p.email)?.nome || '', grupo: p.grupo, entrouEm: p.entrouEm, mistura: p.mistura }));
+    let novidades = 0;
+    try {
+      novidades = estadoDasPessoas(eu, pessoas.guardada()).novidades.length;
+    } catch (e) {
+      console.error('[inicio] as novidades nas Pessoas:', e instanceof Error ? e.message : e);
+    }
+    // #595: as listas das Pendências, só de quem as vê; a leitura das Duplicadas fica guardada por alguns minutos, e a
+    // primeira, demorada, não segura o Hoje (fica para a próxima)
+    let comPendencias = [];
+    if (veAsPendenciasDe(eu)) {
+      try {
+        comPendencias = (await Promise.race([leituraDasPendencias.portas(), new Promise((ok) => setTimeout(() => ok(null), 4000).unref?.())])) ?? [];
+      } catch (e) {
+        console.error('[inicio] as Pendências:', e instanceof Error ? e.message : e);
+      }
+    }
+    const foraDoAr = ['teable', 'trello'].map((s) => fora.estado(s)).filter(Boolean);
+    return blocoPendencias({ pessoas: lista, novidades, pendencias: comPendencias, foraDoAr });
+  }
+
+  /**
    * Os blocos do Produtor da edição no Hoje (#275, src/modelo/hoje.ts), para quem monta a pauta. **Hoje na edição**
    * (`edicaoDoDia`): a pauta de hoje inteira, pela mesma junção e o mesmo cruzamento com a Produção da Pauta (a do
    * Teable e a publicada), e as Produções que vão ao ar hoje: as de arte atrasada e as claquetes que sobraram sem
@@ -4538,36 +4569,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * (`ausenciasQueChegaram`), com o nome de quem marcou. Com a Pauta fora do ar, a edição de hoje só com o que vai ao ar
    * e o motivo em `erro`. Só lê; nada vai ao Trello.
    */
-  /**
-   * O bloco Pendências do Hoje (#276, #595, `precisaDeVoce` em src/modelo/hoje.ts): as listas da tela Pendências com
-   * itens (só do Administrador de verdade, pela mesma leitura da rota, sem o Trello), as pessoas esperando o OK e as com o
-   * OK sem função (as Pessoas da Configuração), quem tem um papel que mistura o Redator (#326), as novidades nas Pessoas
-   * (o pontinho do menu do perfil) e o Teable e o Trello fora do ar. O que não responde fica de fora, sem derrubar o
-   * Hoje. Só lê.
-   */
-  async function precisaNoHoje(eu) {
-    const lista = papeis.pessoas().map((p) => ({ email: p.email, nome: p.nome || nomeDoUsuario.get(p.email)?.nome || '', grupo: p.grupo, entrouEm: p.entrouEm, mistura: p.mistura }));
-    let novidades = 0;
-    try {
-      novidades = estadoDasPessoas(eu, pessoas.guardada()).novidades.length;
-    } catch (e) {
-      console.error('[inicio] as novidades nas Pessoas:', e instanceof Error ? e.message : e);
-    }
-    // #595: as listas das Pendências, só do Administrador de verdade (fora do "ver como" e da demonstração); a leitura
-    // das Duplicadas fica guardada por alguns minutos, e a primeira, demorada, não segura o Hoje (fica para a próxima)
-    let comPendencias = [];
-    if (administraDeVerdade(eu) && !demo) {
-      try {
-        const entrada = await Promise.race([leituraDasPendencias.ler(), new Promise((ok) => setTimeout(() => ok(null), 4000).unref?.())]);
-        if (entrada) comPendencias = listasComPendencias(entrada);
-      } catch (e) {
-        console.error('[inicio] as Pendências:', e instanceof Error ? e.message : e);
-      }
-    }
-    const foraDoAr = ['teable', 'trello'].map((s) => fora.estado(s)).filter(Boolean);
-    return precisaDeVoce({ pessoas: lista, novidades, pendencias: comPendencias, foraDoAr });
-  }
-
   async function coordenacaoDaEdicao(eu, ondeMora, atracaoDaClaquete) {
     const hoje = diaEmSaoPaulo(Date.now());
     const amanha = diaVizinho(hoje, 1);
@@ -7163,7 +7164,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const montaAPauta = pode(eu, 'pauta');
       // o Precisa de você (#276), de quem cuida da Configuração; o No ar hoje, de quem vê e não tem bloco de trabalho
       const blocos = blocosDoHoje(eu.permissoes ?? []).colunas.flat();
-      const precisa = blocos.includes('precisa') ? { precisa: await precisaNoHoje(eu) } : {};
+      const precisa = blocos.includes('precisa') ? { precisa: await blocoPendenciasNoHoje(eu) } : {};
       const noAr = blocos.includes('noar') ? { noAr: comAsVersoesDeTodos(noArHoje(producoes.naTela(new Date(Date.now() - 86_400_000).toISOString(), atracaoDaClaquete), diaEmSaoPaulo(Date.now()))) } : {};
       // as Ausências (#380): também de quem tem só a Escala da edição, sem Hoje na edição nem Amanhã
       const veAusencias = blocos.includes('ausencias');
@@ -7613,7 +7614,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!card && !producao) return json(res, 400, { erro: 'Falta o card ou a Produção.' });
       return json(res, 200, producoes.linhaDoTempo({ card, producao }));
     }
-    if (['/api/pendencias', '/api/pendencias/apagar', '/api/pendencias/desfazer'].includes(caminho)) return leituraDasPendencias.rota(req, res, eu, caminho);
+    if (['/api/pendencias', '/api/pendencias/contagem', '/api/pendencias/apagar', '/api/pendencias/desfazer'].includes(caminho)) return leituraDasPendencias.rota(req, res, eu, caminho);
     if (caminho === '/api/duplicadas' || ['caso', 'registro', 'ignorar', 'reabrir', 'apagar', 'modo', 'copia', 'recriar', 'apagar-producao', 'devolver-producao'].some((r) => caminho === `/api/duplicadas/${r}`)) return rotaDasDuplicadas(req, res, eu, caminho);
     if (caminho === '/api/cadastros/ilhas' || caminho.startsWith('/api/cadastros/ilhas/')) return rotaDasIlhas(req, res, eu, caminho);
     if (caminho === '/api/escala-da-arte' || caminho.startsWith('/api/escala-da-arte/')) return rotaDaEscalaDaArte(req, res, eu, caminho);

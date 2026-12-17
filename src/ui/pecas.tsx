@@ -716,7 +716,8 @@ export function SeletorDePraca({ valor, escolher, travada, atencao = false, clas
   );
 }
 
-type DadosClaquete = Pick<Meta, 'claquete' | 'redator' | 'editor' | 'dataExibicao'> & Partial<Pick<Meta, 'dataAConfirmar' | 'programa' | 'praca' | 'locutor' | 'selo' | 'duracaoAlvoSeg' | 'duracaoModo'>>;
+/** O que as duas claquetes mostram do roteiro. */
+export type DadosClaquete = Pick<Meta, 'claquete' | 'redator' | 'dataExibicao'> & Partial<Pick<Meta, 'dataAConfirmar' | 'programa' | 'praca' | 'selo' | 'duracaoAlvoSeg'>>;
 
 /** O traço único (#470): um `M` e curvas, da primeira opção ao fim da última, passando pelos vãos entre elas. Cada opção
     é um trecho de 3 pontos: o início e o fim na linha de base e, entre eles, o ponto do meio, levemente fora da linha (a
@@ -873,11 +874,16 @@ export function SugestoesEmBotoes({ rotulo, pergunta, opcoes, escolher, escolhid
  * @param revisao a claquete da revisão: o nome, a exibição, a atração e a praça se corrigem ali (`ClaqueteDaRevisao`)
  */
 export function Claquete({ dados, escrita, revisao }: { dados: DadosClaquete } & ({ escrita: NaEscrita; revisao?: never } | { revisao: NaRevisao; escrita?: never })) {
-  return escrita ? <ClaqueteDaEscrita dados={dados} {...escrita} /> : <ClaqueteDaRevisao dados={dados} {...revisao!} />;
+  if (revisao) return <ClaqueteDaRevisao dados={dados} {...revisao} />;
+  return <ClaqueteDaEscrita dados={dados} {...escrita} />;
 }
 
-/** A moldura das duas claquetes: a ripa, a cabeça que recolhe, o nome (no computador) e o resumo; os campos são de cada uma. */
-function MolduraDaClaquete({ classe, recolhida, alternar, resumo, nome, children }: { classe: string; recolhida: boolean; alternar: () => void; resumo: string; nome: React.ReactNode; children: React.ReactNode }) {
+/**
+ * A moldura das duas claquetes: a ripa, a cabeça que recolhe, o nome e o resumo; os campos são de cada uma. O nome vai
+ * na cabeça no computador e, no celular, é o primeiro campo ("Claquete").
+ * @param nomeNoCelular o nome no campo do celular, quando ele muda de cara ali (sem ele, o mesmo da cabeça)
+ */
+function MolduraDaClaquete({ classe, recolhida, alternar, resumo, nome, nomeNoCelular = nome, children }: { classe: string; recolhida: boolean; alternar: () => void; resumo: string; nome: React.ReactNode; nomeNoCelular?: React.ReactNode; children: React.ReactNode }) {
   const celular = useTelaDeCelular();
   const campos = useId();
   return (
@@ -898,16 +904,33 @@ function MolduraDaClaquete({ classe, recolhida, alternar, resumo, nome, children
           )}
         </div>
         <Dobra dobrada={recolhida} id={campos}>
-          <div className="claquete-campos">{children}</div>
+          <div className="claquete-campos">
+            {celular && (
+              <label className="campo-c largo claquete-nome-no-celular">
+                <small>Claquete</small>
+                {nomeNoCelular}
+              </label>
+            )}
+            {children}
+          </div>
         </Dobra>
       </div>
     </section>
   );
 }
 
+/** O campo da praça, o mesmo nas duas claquetes: o `SeletorDePraca` (no celular, a folha que sobe). */
+function PracaDaClaquete({ valor, escolher, travada, atencao, inert }: { valor: string; escolher?: (praca: string) => void; travada?: string; atencao?: boolean; inert?: boolean }) {
+  return (
+    <div className="campo-c" inert={inert}>
+      <small>Praça</small>
+      <SeletorDePraca className="praca-c claquete-praca" atencao={atencao} valor={valor} escolher={escolher} travada={travada} noPeNoCelular />
+    </div>
+  );
+}
+
 /** A claquete da revisão: o que a `ClaqueteDaRevisao` precisa além dos dados. */
 export interface NaRevisao {
-  /** a escolha fica guardada neste navegador, como na escrita */
   recolhida: boolean;
   alternar: () => void;
   mudar: (m: Partial<Meta>) => void;
@@ -922,14 +945,13 @@ export interface NaRevisao {
 }
 
 /**
- * A claquete da revisão (#460, o protótipo `claquete-revisao`): a cara da claquete da escrita, com o que a revisão
+ * A claquete da revisão (#460): a cara da claquete da escrita, com o que a revisão
  * corrige, nesta ordem no computador e no celular: o nome, a exibição (o calendário), a atração (o "+ cadastrar" e, com
  * a key em conflito, a pergunta no lugar da escolha), a praça e o redator. Recolhida, "praça · atração · exibição". O
  * locutor, a duração, a classificação, o editor e o designer não entram (decidem o redator e o editor de texto, e o
  * designer é de quem pega o card na produção): ficam no roteiro como estão.
  */
 function ClaqueteDaRevisao({ dados, recolhida, alternar, mudar, redator, cadastrarAtracao, balaoLigar, pracaTravada, travada = false }: { dados: DadosClaquete } & NaRevisao) {
-  const celular = useTelaDeCelular();
   const [ligando, setLigando] = useState(false);
   const data = useRef<HTMLInputElement>(null);
   const programa = (dados.programa ?? '').trim();
@@ -958,12 +980,6 @@ function ClaqueteDaRevisao({ dados, recolhida, alternar, mudar, redator, cadastr
   );
   return (
     <MolduraDaClaquete classe="claquete-da-revisao" recolhida={recolhida} alternar={alternar} resumo={resumo} nome={nome}>
-      {celular && (
-        <label className="campo-c largo">
-          <small>Claquete</small>
-          {nome}
-        </label>
-      )}
       <div className="campo-c largo" inert={travar}>
         <small>Exibição</small>
         <span className="campo-data">
@@ -990,13 +1006,10 @@ function ClaqueteDaRevisao({ dados, recolhida, alternar, mudar, redator, cadastr
           )}
         </span>
       </div>
-      <div className="campo-c" inert={travar}>
-        <small>Praça</small>
-        <SeletorDePraca className="praca-c claquete-praca" valor={dados.praca ?? ''} escolher={(p) => mudar({ praca: p })} travada={pracaTravada} noPeNoCelular />
-      </div>
+      <PracaDaClaquete valor={dados.praca ?? ''} escolher={(p) => mudar({ praca: p })} travada={pracaTravada} inert={travar} />
       <div className="campo-c largo">
         <small>Redator</small>
-        <span className="ir-redator">{redator}</span>
+        {redator}
       </div>
     </MolduraDaClaquete>
   );
@@ -1042,20 +1055,20 @@ function SeloDaClassificacao({ selo }: { selo: string }) {
 
 /**
  * A claquete da folha de escrita (#460): a claquete preta da revisão, só para ler. Em cima, "CLAQUETE", o nome com o
- * "trocar" (a claquete se escreve no título) e, recolhida, a linha "praça · duração · atração". Aberta, a atração e a
- * redação (só para ler), a praça, a duração (qualquer valor, como no roteiro: 37'', 1'15'') e a classificação, que só
+ * "trocar" (a claquete se escreve no título) e, recolhida, a linha "praça · duração · atração". Aberta, a atração e o
+ * redator (só para ler), a praça, a duração (qualquer valor, como no roteiro: 37'', 1'15'') e a classificação, que só
  * aparece com o selo. No celular, recolhida, fica só a cabeça com o resumo.
  */
 function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite, mudarDuracao, escolherPraca, pracaTravada, pracaPedida, mudarSelo }: { dados: DadosClaquete } & NaEscrita) {
-  const celular = useTelaDeCelular();
   const nome = dados.claquete.trim();
   const duracao = dados.duracaoAlvoSeg ?? null;
   const selo = dados.selo ?? '';
   const resumo = [dados.praca, duracao ? `${comoDuracao(duracao)}${duracaoPalpite ? ' ?' : ''}` : '', dados.programa].filter(Boolean).join(' · ');
   const opcoesDaDuracao = [...DURACOES, ...(duracao && !DURACOES.includes(duracao) ? [duracao] : [])].sort((a, b) => a - b).map((d) => ({ id: String(d), nome: comoDuracao(d) }));
+  const texto = <span className={nome ? 'claquete-nome-texto' : 'claquete-nome-texto vago'}>{nome || 'escreva no título'}</span>;
   const nomeNaCabeca = (
     <>
-      <span className={nome ? 'claquete-nome-texto' : 'claquete-nome-texto vago'}>{nome || 'escreva no título'}</span>
+      {texto}
       {trocar && (
         <button type="button" className="botao-texto claquete-trocar" onClick={trocar}>
           {nome ? 'trocar' : 'escrever'}
@@ -1064,32 +1077,32 @@ function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite,
     </>
   );
   return (
-    <MolduraDaClaquete classe="claquete-da-escrita" recolhida={recolhida} alternar={alternar} resumo={resumo} nome={nomeNaCabeca}>
-      {celular && (
-        <div className="campo-c largo claquete-nome-no-celular">
-          <small>Claquete</small>
-          {trocar ? (
-            <button type="button" className="claquete-linha-de-toque" onClick={trocar}>
-              <span className={nome ? 'claquete-nome-texto' : 'claquete-nome-texto vago'}>{nome || 'escreva no título'}</span>
-              <Icone nome="direita" tam={14} />
-            </button>
-          ) : (
-            <span className={nome ? 'claquete-nome-texto' : 'claquete-nome-texto vago'}>{nome || 'escreva no título'}</span>
-          )}
-        </div>
-      )}
+    <MolduraDaClaquete
+      classe="claquete-da-escrita"
+      recolhida={recolhida}
+      alternar={alternar}
+      resumo={resumo}
+      nome={nomeNaCabeca}
+      nomeNoCelular={
+        trocar ? (
+          <button type="button" className="claquete-linha-de-toque" onClick={trocar}>
+            {texto}
+            <Icone nome="direita" tam={14} />
+          </button>
+        ) : (
+          texto
+        )
+      }
+    >
       <div className="campo-c largo claquete-atracao">
         <small>Atração</small>
         <div className={dados.programa ? '' : 'vago'}>{dados.programa || 'pelo título'}</div>
       </div>
       <div className="campo-c">
-        <small>Redação</small>
-        <div className="claquete-redacao">{dados.redator || 'quem escreve?'}</div>
+        <small>Redator</small>
+        <div className="claquete-redator">{dados.redator || 'quem escreve?'}</div>
       </div>
-      <div className="campo-c">
-        <small>Praça</small>
-        <SeletorDePraca className="praca-c claquete-praca" atencao={pracaPedida} valor={dados.praca ?? ''} escolher={escolherPraca} travada={pracaTravada} noPeNoCelular />
-      </div>
+      <PracaDaClaquete valor={dados.praca ?? ''} escolher={escolherPraca} travada={pracaTravada} atencao={pracaPedida} />
       <div className="campo-c" data-palpite={duracaoPalpite || undefined}>
         <small>Duração</small>
         <span className="claquete-linha">

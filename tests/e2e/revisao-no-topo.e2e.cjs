@@ -5,8 +5,11 @@
 // 1. a barra do topo do app (o logo, os caminhos, a lupa e o perfil) em cima da barra do roteiro, com um logo só;
 // 2. o salvo na `BolinhaDeEstado` (a marca de salvo da folha de escrita), sem o ✓: "salvando" e depois "salvo";
 // a lateral cabe na janela, sem cortar o último cartão no pé (o `useColunaQueCabe`);
-// 3. o "LOC:" do texto e o nome da claquete com pelo menos 4,5:1 sobre o fundo de cada um;
-// 4. os atalhos da revisão como antes: o Ctrl+Alt+A recolhe e mostra a lista das artes, o "?" abre os atalhos da
+// 3. o "LOC:" do texto, o nome da claquete e a cor do que falta nela (o "NOME DA CHAMADA" do nome vazio) com pelo menos
+//    4,5:1 sobre o fundo de cada um;
+// 4. as listas da claquete (a da Atração e a do Redator) abrem inteiras, sem nada que as corte, e abrir não rola os
+//    campos para fora (#460);
+// 5. os atalhos da revisão como antes: o Ctrl+Alt+A recolhe e mostra a lista das artes, o "?" abre os atalhos da
 //    Revisão e o Esc fecha.
 // Com CAPTURAS=<pasta>, guarda as capturas da tela inteira.
 //
@@ -16,6 +19,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { temasDaRodada } = require('./variantes.cjs');
+const { claqueteParada } = require('./chegar.cjs');
 
 let chromium;
 try {
@@ -57,7 +61,7 @@ async function semear(api, id) {
 
 async function abrir(navegador, s, id, { tema, celular }) {
   const ctx = await navegador.newContext({
-    ...(celular ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { viewport: { width: 1440, height: 900 } }),
+    ...(celular ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { viewport: { width: 1440, height: 900 }, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) }),
     colorScheme: tema === 'escuro' ? 'dark' : 'light',
     extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA },
   });
@@ -107,9 +111,63 @@ const contrasteNaPagina = () => {
   return {
     loc: loc ? razao(getComputedStyle(loc).color, fundo(loc.closest('.folha'))) : null,
     nome: nome ? razao(getComputedStyle(nome).color, fundo(nome)) : null,
+    // a cor da falta (#331) é a do placeholder, que o Chromium calcula mesmo com o campo preenchido
+    falta: nome ? razao(getComputedStyle(nome, '::placeholder').color, fundo(nome)) : null,
     salvo: bolinha ? { cor: getComputedStyle(bolinha).backgroundColor, ok, razao: razao(getComputedStyle(bolinha).backgroundColor, fundo(bolinha.parentElement)) } : null,
   };
 };
+
+/**
+ * A lista que abre na claquete fica inteira à vista: nenhum ancestral que corta (o `overflow` que não é `visible`) a
+ * recorta, o alto e o pé dela respondem no ponto deles, e abrir não rola os campos (o primeiro, a Exibição, segue à
+ * vista). Fecha no Esc.
+ */
+async function listaSemCorte(p, onde, qual, abrirALista, seletor) {
+  const campos = p.locator('.claquete .claquete-campos');
+  await abrirALista();
+  const lista = p.locator(seletor);
+  await lista.waitFor({ timeout: 5000 });
+  await lista.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  // a dobra dos campos não rola, e nada dentro da claquete corta o primeiro campo (a Exibição); a página e a lateral
+  // podem rolar até a busca, como em qualquer campo que ganha o foco
+  const primeiro = await campos.evaluate((c) => {
+    const campo = c.querySelector('.campo-c:not(.claquete-nome-no-celular)');
+    const r = campo.getBoundingClientRect();
+    const cortes = [];
+    for (let a = campo.parentElement; a && !a.classList.contains('lado-ficha'); a = a.parentElement) {
+      const s = getComputedStyle(a);
+      if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+      const k = a.getBoundingClientRect();
+      if (r.top < k.top - 0.5 || r.bottom > k.bottom + 0.5) cortes.push(a.className);
+    }
+    return { rolou: c.parentElement.scrollTop, rotulo: campo.querySelector('small').textContent.trim(), cortes };
+  });
+  assert.equal(primeiro.rolou, 0, `${onde}: ${qual} não rola os campos da claquete`);
+  assert.deepEqual(primeiro.cortes, [], `${onde}: com ${qual} aberta, nada corta a ${primeiro.rotulo}`);
+  const medida = await lista.evaluate((el) => {
+    el.scrollIntoView({ block: 'nearest' });
+    const caixa = el.getBoundingClientRect();
+    const cortes = [];
+    for (let a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) {
+      const s = getComputedStyle(a);
+      if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+      const c = a.getBoundingClientRect();
+      if (caixa.top < c.top - 0.5 || caixa.bottom > c.bottom + 0.5 || caixa.left < c.left - 0.5 || caixa.right > c.right + 0.5) cortes.push(`${a.tagName.toLowerCase()}.${[...a.classList].join('.')} [${Math.round(c.top)}, ${Math.round(c.bottom)}]`);
+    }
+    const dentro = (x, y) => el.contains(document.elementFromPoint(x, y));
+    const meio = caixa.left + caixa.width / 2;
+    return { caixa: [Math.round(caixa.top), Math.round(caixa.bottom)], cortes, alto: dentro(meio, caixa.top + 4), pe: dentro(meio, caixa.bottom - 4), itens: el.querySelectorAll('li').length };
+  });
+  assert.ok(medida.itens > 0, `${onde}: ${qual} com os nomes`);
+  assert.deepEqual(medida.cortes, [], `${onde}: nada corta ${qual} ${JSON.stringify(medida.caixa)}`);
+  assert.ok(medida.alto && medida.pe, `${onde}: ${qual} à vista do alto ao pé (${JSON.stringify(medida)})`);
+  if (CAPTURAS) {
+    mkdirSync(CAPTURAS, { recursive: true });
+    await p.screenshot({ path: join(CAPTURAS, `revisao-${onde.replace(/,\s*/, '-')}-${qual.replace(/\s+/g, '-').toLowerCase()}.png`) });
+  }
+  await p.keyboard.press('Escape');
+  await lista.waitFor({ state: 'detached', timeout: 5000 });
+}
 
 async function naRevisao(navegador, s, { tema, celular }) {
   const onde = `${celular ? 'celular' : 'computador'}, ${tema}`;
@@ -152,16 +210,33 @@ async function naRevisao(navegador, s, { tema, celular }) {
     assert.equal(await p.locator('.pagina.editor > .topo .marca-de-salvo').isVisible(), false, `${onde}: o salvo fica de fora no celular`);
   }
 
-  // 3. o LOC: e o nome da claquete com contraste (no celular, a claquete começa recolhida: abre)
-  if (celular) await p.locator('.claquete-cabeca[aria-expanded="false"]').click().catch(() => {});
-  await p.waitForTimeout(400);
+  // 3. o LOC:, o nome da claquete e a falta com contraste (no celular, a claquete começa recolhida: abre)
+  assert.equal(await p.locator('.claquete-cabeca').getAttribute('aria-expanded'), String(!celular), `${onde}: a claquete começa ${celular ? 'recolhida' : 'aberta'}`);
+  if (celular) {
+    await p.locator('.claquete-cabeca').click();
+    await claqueteParada(p, { aberta: true });
+  }
   const c = await p.evaluate(contrasteNaPagina);
   assert.ok(c.loc >= 4.5, `${onde}: o LOC: com ${c.loc?.toFixed(2)}:1`);
   assert.ok(c.nome >= 4.5, `${onde}: o nome da claquete com ${c.nome?.toFixed(2)}:1`);
+  assert.ok(c.falta >= 4.5, `${onde}: a falta na claquete com ${c.falta?.toFixed(2)}:1`);
   if (!celular) {
     assert.equal(c.salvo?.cor, c.salvo?.ok, `${onde}: o salvo com a bolinha verde, o --ok (${JSON.stringify(c.salvo)})`);
     assert.ok(c.salvo.razao >= 3, `${onde}: a bolinha do salvo com contraste sobre a barra (${c.salvo.razao.toFixed(2)}:1)`);
   }
+
+  // 4. as listas da claquete inteiras: a da Atração e a do Redator (pelo "Trocar o redator" do balão)
+  await listaSemCorte(p, onde, 'a lista da Atração', () => p.locator('.claquete .atracao-c .escolha-nome-valor').click(), '.claquete .atracao-c .escolha-nome-menu');
+  await listaSemCorte(
+    p,
+    onde,
+    'a lista do Redator',
+    async () => {
+      await p.locator('.claquete .ir-redator .cu-pessoa').click();
+      await p.locator('.cu-balao-pessoa').getByRole('button', { name: 'Trocar o redator' }).click();
+    },
+    '.claquete .ir-redator .escolha-nome-menu',
+  );
 
   if (CAPTURAS) {
     mkdirSync(CAPTURAS, { recursive: true });

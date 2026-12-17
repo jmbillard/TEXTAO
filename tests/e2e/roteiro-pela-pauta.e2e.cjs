@@ -314,7 +314,7 @@ async function noCelular(navegador, url, tema) {
 }
 
 /** O roteiro anexado aberto pela ficha da Festa (#228, #248): a mesma tela da revisão, só para ler, com a lateral à
-    direita (a claquete preta, as pessoas, as Artes, os caminhos e a decupagem), o original e o voltar. */
+    direita (a claquete preta com o redator, as Artes, os caminhos e a decupagem), o original e o voltar. */
 async function oAnexadoPelaPauta(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const eva = await entrar(navegador, url, `#/pauta/dia/${hoje}`, EVA, { colorScheme: tema, viewport: { width: 1440, height: 700 }, permissions: ['clipboard-read', 'clipboard-write'] });

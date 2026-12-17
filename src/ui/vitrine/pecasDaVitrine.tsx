@@ -114,6 +114,7 @@ import {
   TituloQueSeEscreve,
   Vazio,
   VoceAMao,
+  type DadosClaquete,
 } from '../pecas';
 
 /* As peças da Vitrine (#445): para cada entrada do catálogo (`docs/componentes.md`, pelo id da âncora), o grupo em que
@@ -163,7 +164,7 @@ import { ListaDaClaquete } from '../ClaqueteNoTitulo';
 import { RedatorDaRevisao } from '../InformacoesDaRevisao';
 
 /** A claquete de exemplo (o roteiro fictício da Novela do Vento). */
-const CLAQUETE_DE_EXEMPLO: Parameters<typeof Claquete>[0]['dados'] = { claquete: 'VENTO(CENAS)17/12', redator: 'Marina Teles', editor: 'Caio Prado', dataExibicao: '2026-12-17', programa: 'Novela do Vento', praca: 'SP', duracaoAlvoSeg: 30, selo: 'A12' };
+const CLAQUETE_DE_EXEMPLO: DadosClaquete = { claquete: 'VENTO(CENAS)17/12', redator: 'Marina Teles', dataExibicao: '2026-12-17', programa: 'Novela do Vento', praca: 'SP', duracaoAlvoSeg: 30, selo: 'A12' };
 /** A claquete da revisão (#460) com o redator, recolhendo e abrindo na vitrine. */
 function ClaqueteDaRevisaoNaVitrine({ recolhidaDeComeco = false }: { recolhidaDeComeco?: boolean }) {
   const [dados, setDados] = useState(CLAQUETE_DE_EXEMPLO);

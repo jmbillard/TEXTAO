@@ -1,9 +1,11 @@
 /* O Hoje (#269): a tela inicial, montada por blocos escolhidos pelas permissões (nunca pelo nome do papel), e os
    caminhos do topo que cada papel usa no celular. Os cards do Designer: os Meus cards (os dele, ainda por entregar) e
    o que Chegou (a Entrada sem designer, nas praças em que ele pega). Claquetes e nomes inventados. */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { tipoDaLinha } from '../src/modelo/pauta';
-import { alteracoesParaORedator, ausenciasQueChegaram, noArHoje, precisaDeVoce, edicaoDoDia, pautaDeAmanha, areaDoHoje, caminhoNaBarra, caminhosDaBarra, equipeDoDia, panoramaDoDia, trabalhoDaEquipe, blocosDoHoje, roteirosDoRedator, type RoteiroNoHoje, caminhosDoPapel, cardsDoHoje, cardsQueMudaram, comOCardNoHoje, comPrazoHoje, pautaDoEditor, quandoChegou, type MudancaDoCard } from '../src/modelo/hoje';
+import { alteracoesParaORedator, ausenciasQueChegaram, noArHoje, blocoPendencias, edicaoDoDia, pautaDeAmanha, areaDoHoje, caminhoNaBarra, caminhosDaBarra, equipeDoDia, panoramaDoDia, trabalhoDaEquipe, blocosDoHoje, roteirosDoRedator, type RoteiroNoHoje, caminhosDoPapel, cardsDoHoje, cardsQueMudaram, comOCardNoHoje, comPrazoHoje, pautaDoEditor, quandoChegou, type MudancaDoCard } from '../src/modelo/hoje';
+import { LISTAS_A_RESOLVER, type IdDaListaAResolver } from '../src/modelo/pendencias';
 import { PAPEIS_INICIAIS, permissoesDoPapel, type Permissao } from '../src/modelo/papeis';
 import type { CardDaProducao } from '../src/modelo/producoesPorPraca';
 
@@ -596,31 +598,40 @@ describe('o Administrador e o Convidado no Hoje (#276)', () => {
       { email: 'duda@exemplo.com', nome: 'Duda', grupo: 'comPapel', entrouEm: '2026-11-01T09:00:00Z' },
       { email: 'eva@exemplo.com', nome: 'Eva', grupo: 'ignorada', entrouEm: '2026-11-01T09:00:00Z' },
     ];
-    const itens = precisaDeVoce({ pessoas, novidades: 2, pendencias: [{ id: 'duplicadas', nome: 'Duplicadas', total: 3, nomes: ['Show 01/12 SP', 'Feira 02/12 RJ'] }], foraDoAr: [{ servico: 'Trello', desde: '2026-12-01T08:00:00Z' }] });
+    const duplicadas = { id: 'duplicadas', nome: 'Duplicadas', total: 3, unidade: { um: 'caso', varios: 'casos' }, nomes: ['Show 01/12 SP', 'Feira 02/12 RJ'], claquetes: true } as const;
+    const itens = blocoPendencias({ pessoas, novidades: 2, pendencias: [{ ...duplicadas, nomes: [...duplicadas.nomes] }], foraDoAr: [{ servico: 'Trello', desde: '2026-12-01T08:00:00Z' }] });
     // #595: as listas das Pendências primeiro, cada uma levando à aba dela; depois as pessoas e o sistema
-    expect(itens.map((i) => [i.id, i.n, i.nomes, i.ir, i.aba])).toEqual([
-      ['duplicadas', 3, ['Show 01/12 SP', 'Feira 02/12 RJ'], 'pendencias', 'duplicadas'],
-      ['esperando', 2, ['bia@exemplo.com', 'Ana'], 'pessoas', undefined],
-      ['semfuncao', 1, ['Caio'], 'pessoas', undefined],
-      ['novidades', 2, [], 'pessoas', undefined],
-      ['trello', 1, [], 'trello', undefined],
+    expect(itens.map((i) => [i.id, i.n, i.nomes, i.ir])).toEqual([
+      ['duplicadas', 3, ['Show 01/12 SP', 'Feira 02/12 RJ'], { t: 'pendencias', aba: 'duplicadas' }],
+      ['esperando', 2, ['bia@exemplo.com', 'Ana'], { t: 'configuracao', pagina: 'pessoas' }],
+      ['semfuncao', 1, ['Caio'], { t: 'configuracao', pagina: 'pessoas' }],
+      ['novidades', 2, [], { t: 'configuracao', pagina: 'pessoas' }],
+      ['trello', 1, [], { t: 'configuracao', pagina: 'trello' }],
     ]);
-    expect(itens[0]).toMatchObject({ titulo: 'Duplicadas', estado: 'entrada' });
-    expect(itens.at(-1)).toMatchObject({ titulo: 'Trello fora do ar', estado: 'falta', desde: '2026-12-01T08:00:00Z' });
-    expect(precisaDeVoce({ pessoas: [], foraDoAr: [{ servico: 'Teable', desde: '' }] })).toEqual([{ id: 'teable', titulo: 'Teable fora do ar', estado: 'falta', n: 1, nomes: [], desde: null, ir: 'sistema' }]);
-    expect(precisaDeVoce({ pessoas: pessoas.slice(3), novidades: 0, pendencias: [] })).toEqual([]);
+    expect(itens[0]).toMatchObject({ titulo: 'Duplicadas', estado: 'entrada', unidade: { um: 'caso', varios: 'casos' }, claquetes: true, ver: 'Abrir a aba Duplicadas das Pendências' });
+    expect(itens.at(-1)).toMatchObject({ titulo: 'Trello fora do ar', estado: 'falta', desde: '2026-12-01T08:00:00Z', unidade: null });
+    expect(blocoPendencias({ pessoas: [], foraDoAr: [{ servico: 'Teable', desde: '' }] })).toEqual([{ id: 'teable', titulo: 'Teable fora do ar', estado: 'falta', n: 1, unidade: null, nomes: [], claquetes: false, desde: null, ir: { t: 'configuracao', pagina: 'sistema' }, ver: 'Ver o Sistema na Configuração' }]);
+    expect(blocoPendencias({ pessoas: pessoas.slice(3), novidades: 0, pendencias: [] })).toEqual([]);
   });
 
-  it('o Precisa de você mostra quem tem um papel que mistura o Redator (#326), o conflito de antes, para o administrador resolver', () => {
+  it('uma lista nova das Pendências vira linha no bloco sozinha (#595): a linha traz o que o Hoje diz, e o Hoje não conhece lista pelo nome', () => {
+    const nova = { id: 'nova' as IdDaListaAResolver, nome: 'Lista Nova', total: 1, unidade: { um: 'coisa', varios: 'coisas' }, nomes: ['Uma coisa'], claquetes: false };
+    expect(blocoPendencias({ pessoas: [], pendencias: [nova] })).toEqual([{ id: 'nova', titulo: 'Lista Nova', estado: 'entrada', n: 1, unidade: { um: 'coisa', varios: 'coisas' }, nomes: ['Uma coisa'], claquetes: false, desde: null, ir: { t: 'pendencias', aba: 'nova' }, ver: 'Abrir a aba Lista Nova das Pendências' }]);
+    // o Hoje desenha a linha só pelo que ela traz: nenhum id de lista no código dele
+    const doHoje = readFileSync('src/ui/Hoje.tsx', 'utf8');
+    for (const id of Object.keys(LISTAS_A_RESOLVER)) expect(doHoje, `o Hoje cita a lista ${id}`).not.toMatch(new RegExp(`['"]${id}['"]`));
+  });
+
+  it('o bloco Pendências mostra quem tem um papel que mistura o Redator (#326), o conflito de antes, para o administrador resolver', () => {
     const pessoas = [
       { email: 'caio@exemplo.com', nome: 'Caio', grupo: 'comPapel', entrouEm: '2026-11-30T10:00:00Z', mistura: 'Redator e Editor' },
       { email: 'duda@exemplo.com', nome: 'Duda', grupo: 'comPapel', entrouEm: '2026-11-01T09:00:00Z' },
       { email: 'ana@exemplo.com', nome: 'Ana', grupo: 'esperando', entrouEm: '2026-11-30T10:00:00Z' },
     ];
-    expect(precisaDeVoce({ pessoas, novidades: 1 }).map((i) => [i.id, i.titulo, i.n, i.nomes, i.ir])).toEqual([
-      ['esperando', 'Esperando o seu OK', 1, ['Ana'], 'pessoas'],
-      ['mistura', 'Redator junto de outra função', 1, ['Caio'], 'pessoas'],
-      ['novidades', 'Novidades nas Pessoas', 1, [], 'pessoas'],
+    expect(blocoPendencias({ pessoas, novidades: 1 }).map((i) => [i.id, i.titulo, i.n, i.nomes, i.ir.t])).toEqual([
+      ['esperando', 'Esperando o seu OK', 1, ['Ana'], 'configuracao'],
+      ['mistura', 'Redator junto de outra função', 1, ['Caio'], 'configuracao'],
+      ['novidades', 'Novidades nas Pessoas', 1, [], 'configuracao'],
     ]);
   });
 });

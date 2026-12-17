@@ -272,7 +272,7 @@ async function aLateralParada(navegador, url, id) {
   await p.click('.claquete-cabeca');
   await p.waitForFunction(() => !document.querySelector('.claquete-da-escrita')?.hasAttribute('data-recolhida'));
   const campos = await p.locator('.claquete-campos').innerText();
-  assert.match(campos, /Atração[\s\S]*Redação[\s\S]*Praça[\s\S]*Duração/i);
+  assert.match(campos, /Atração[\s\S]*Redator[\s\S]*Praça[\s\S]*Duração/i);
   assert.doesNotMatch(campos, /Locutor|Classificação/i, 'sem o Locutor; a classificação só com o selo');
 
   // a duração livre: o número digitado vira opção ("usar 37''"), e o rodapé passa a medir contra ela

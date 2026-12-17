@@ -27,7 +27,7 @@ import {
   atualizarMarca, dividirArte, limparMarcas, listarMarcas, marcaEm, marcarArte,
   marcarArte as marcarArteNoTexto, prepararColagem, Reconhecimento, SoMarcas, Teclado, tirarAPontaQueSobra, type MarcaNoDoc,
 } from '../editor/extensoes';
-import { artesDoEnvio, artesForaDoCard, artesForaDoTextoDaRevisao, artesUnicas, chavesQueExistem, complexidadeDaArte, exportar, listaDeArtes, NOME_DA_COMPLEXIDADE, pendencias, pendenciasDetalhadas, quantasAProduzir, TEXTO_CONFIRMAR_DATA, type Complexidade, type Saida } from '../modelo/exportar';
+import { artesDoEnvio, artesForaDoCard, artesForaDoTextoDaRevisao, artesUnicas, chavesQueExistem, complexidadeDaArte, exportar, listaDeArtes, NOME_DA_COMPLEXIDADE, pendencias, pendenciasDaRevisao, pendenciasDetalhadas, quantasAProduzir, TEXTO_CONFIRMAR_DATA, type Complexidade, type Saida } from '../modelo/exportar';
 import { complexidadeDoCard as complexidadeDasArtes, decidirNaLista, type GestoNaLista } from '../modelo/artesDaRevisao';
 import { claqueteParaMostrar, ordemDaRevisao, proximoParaRevisar } from './fila';
 import { avisoDoEnvio, decidirOBotao } from '../modelo/botaoDaRevisao';
@@ -556,7 +556,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
     }
   }, [sonorasNoTexto]);
   const [medida, setMedida] = useState(0);
-  // o celular (até 600px): uma página só, com a ficha e o "Para revisar" recolhíveis e o texto só de leitura
+  // o celular (até 600px): uma página só, com a claquete e o "Para revisar" recolhíveis e o texto só de leitura
   const celular = useTelaDeCelular();
   // a claquete recolhe como a da escrita; a escolha fica neste navegador (de começo, aberta no computador e recolhida no celular)
   const [claqueteRecolhida, alternarAClaquete] = useRecolhidoNoNavegador('promeiro:revisao.claquete', !celular);
@@ -1230,7 +1230,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   };
 
   const colunas = NOMES_COLUNAS[meta.layout];
-  const lista = pendenciasDetalhadas(saida);
+  const lista = pendenciasDaRevisao(saida);
 
 
   const original = inicial.original;
@@ -1323,9 +1323,13 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
 
   /* ---------- as peças: o computador e o celular arrumam cada um do seu jeito ---------- */
   const travado = leitura || !liberado || undefined;
-  /** "Escolher" na pendência: abre o campo na claquete, abrindo-a antes se estiver recolhida. No celular, leva até ela. */
-  const escolherNaFicha = (seletor: string) => {
+  /** A claquete recolhida abre já, antes de o "Escolher" de uma pendência procurar o campo dentro dela. */
+  const abrirAClaquete = () => {
     if (claqueteRecolhida) flushSync(alternarAClaquete);
+  };
+  /** "Escolher" na pendência: abre o campo na claquete, abrindo-a antes se estiver recolhida. No celular, leva até ela. */
+  const escolherNaClaquete = (seletor: string) => {
+    abrirAClaquete();
     if (celular) document.querySelector('.claquete')?.scrollIntoView({ block: 'start', behavior: semMovimento() ? 'auto' : 'smooth' });
     document.querySelector<HTMLButtonElement>(`.claquete ${seletor}`)?.click();
   };
@@ -1388,7 +1392,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
     const feitas = new Set((artesDoCardLidas ?? []).filter((a) => a.feita && !ehAlteracao(a.nome)).map((a) => chaveDeArte(a.nome)));
     setFeitasNoCard((antes) => (antes.size === feitas.size && [...feitas].every((k) => antes.has(k)) ? antes : feitas));
   }, [artesDoCardLidas]);
-  const ficha = (
+  const claquete = (
     <Claquete
       dados={meta}
       revisao={{
@@ -1474,7 +1478,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const redatorSaindo = useSaida(semRedatorNaLista, 1000);
   const listaNaTela = redatorSaindo ? [...lista.slice(0, lugarDoRedator.current), { id: 'sem-redator' as const, texto: 'Sem redator', dispensavel: false }, ...lista.slice(lugarDoRedator.current)] : lista;
   const escolherRedator = () => {
-    if (claqueteRecolhida) flushSync(alternarAClaquete);
+    abrirAClaquete();
     abrirEscolhaDoRedator(celular);
   };
   const acoesDoRedator = () => {
@@ -1506,7 +1510,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
               />
             )}
             {p.id === 'sem-data' && (
-              <button className="botao-texto" onClick={() => escolherNaFicha('.campo-data button')}>Escolher</button>
+              <button className="botao-texto" onClick={() => escolherNaClaquete('.campo-data button')}>Escolher</button>
             )}
             {p.id === 'arte-longa' && p.arte && (
               <button className="botao-texto" onClick={() => verArte(p.arte)}>Ver</button>
@@ -1848,12 +1852,12 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
 
       <div className="mesa">
         <div className={`area${colunas ? ' larga' : ''}`} ref={area}>
-          {/* no celular, uma página só: a ficha e o "Para revisar" antes do texto e a lista de artes depois dele.
+          {/* no celular, uma página só: a claquete e o "Para revisar" antes do texto e a lista de artes depois dele.
               O texto fica no mesmo lugar da árvore nos dois arranjos, para o editor não ser montado de novo */}
           {celular && (
             <div className="antes-do-texto">
               <div className="lado-ficha">
-                {ficha}
+                {claquete}
               </div>
               {informacoes}
               {avisosDoTrello}
@@ -1973,11 +1977,11 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
               <BlocosDaDecupagem editor={editor} versao={docVersao} />
             </div>
           ) : (
-            /* a lateral, à direita, a mesma na revisão e na leitura (#248): a claquete preta, a Produção e as pessoas, as
+            /* a lateral, à direita, a mesma na revisão e na leitura (#248): a claquete preta, as informações da Produção, as
                Artes (Do pedido + Alterações), os caminhos e os blocos de decupagem. Só o que se muda trava (inert) */
             <aside className="lado" ref={lado} data-ancora="lado" aria-label="Claquete e artes">
               <div className="lado-ficha">
-                {ficha}
+                {claquete}
               </div>
               {informacoes}
               {avisosDoTrello}

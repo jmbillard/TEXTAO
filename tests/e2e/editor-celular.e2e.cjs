@@ -17,6 +17,7 @@
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:editor
 const assert = require('node:assert/strict');
 const { subir } = require('./tour.e2e.cjs');
+const { claqueteParada } = require('./chegar.cjs');
 
 let chromium, devices;
 try {
@@ -61,8 +62,8 @@ function trelloFalso() {
   return { env, buscar, pedidos };
 }
 
-/** O roteiro fictício do rascunho: sete artes (uma delas sublinhada de novo no fim, com outra caixa e pontuação) e duas
-    pendências (sem editor e uma arte longa). */
+/** O roteiro fictício do rascunho: sete artes (uma delas sublinhada de novo no fim, com outra caixa e pontuação) e, no
+    "Para revisar", a arte longa (o roteiro está sem editor, que a revisão não pede). */
 const P = (...partes) => ({
   type: 'paragraph',
   content: partes.map((x) => (typeof x === 'string' ? { type: 'text', text: x } : { type: 'text', text: x.a, marks: [{ type: 'arte', attrs: { id: x.id, subtipo: '', sugerido: false } }] })),
@@ -246,22 +247,32 @@ async function noCelular(navegador, url, nome, { id, enviar, pedidos }) {
   // o redator do roteiro, a bolinha com o primeiro nome; o nome inteiro na dica e no balão
   assert.equal(await p.locator('.claquete .ir-redator .cu-pessoa[data-dica="Redator Fictício"]').count(), 1, `${nome}: o redator do roteiro`);
   await cabeca.tap();
-  await p.waitForTimeout(500);
+  await claqueteParada(p, { aberta: true });
   assert.ok(await camposAVista(), `${nome}: a claquete abre`);
   const rotulos = await claquete.locator('.claquete-campos > .campo-c').evaluateAll((l) => l.map((c) => ({ rotulo: c.querySelector('small').textContent.trim(), topo: c.getBoundingClientRect().top })).sort((a, b) => a.topo - b.topo).map((c) => c.rotulo));
   assert.deepEqual(rotulos, ['Claquete', 'Exibição', 'Atração', 'Praça', 'Redator'], `${nome}: os campos na ordem do computador`);
   for (const alt of await claquete.locator('.claquete-campos > .campo-c').evaluateAll((l) => l.map((c) => c.getBoundingClientRect().height))) assert.ok(alt >= 44, `${nome}: cada campo uma linha de toque (${alt}px)`);
+  // a linha inteira é o alvo: no ponto do rótulo, à esquerda, quem responde é o controle da linha
+  const alvos = await claquete.locator('.claquete-campos > .campo-c').evaluateAll((l) =>
+    l.map((c) => {
+      const r = c.querySelector('small').getBoundingClientRect();
+      const alvo = document.elementFromPoint(r.left + 2, r.top + r.height / 2)?.closest('button, input, label');
+      return { rotulo: c.querySelector('small').textContent.trim(), responde: !!alvo && c.contains(alvo) };
+    }),
+  );
+  assert.deepEqual(alvos.filter((a) => !a.responde).map((a) => a.rotulo), [], `${nome}: toda linha da claquete responde no rótulo`);
   await claquete.locator('input[aria-label="Claquete"]').fill(await claquete.locator('input[aria-label="Claquete"]').inputValue());
   await cabeca.tap();
-  await p.waitForTimeout(500);
+  await claqueteParada(p, { aberta: false });
   assert.equal(await camposAVista(), false, `${nome}: a cabeça recolhe a claquete`);
 
-  // "Para revisar": recolhido com as pendências numa linha; aberto, o "Sem editor" sem o "Escolher" (o editor vem da
-  // Pauta, sozinho, #240)
-  assert.match(await p.locator('.pendencias-celular .pend-linha').innerText(), /Sem editor/);
+  // "Para revisar": recolhido com as pendências numa linha; aberto, cada uma com a ação. Sem o "Sem editor": o editor é
+  // da Pauta, não de quem revisa (decisão do usuário)
+  assert.match(await p.locator('.pendencias-celular .pend-linha').innerText(), /Arte longa/);
+  assert.equal(await p.locator('.pendencias-celular', { hasText: 'Sem editor' }).count(), 0, `${nome}: o "Para revisar" não pede o editor`);
   await p.locator('.pend-topo').tap();
   await p.waitForTimeout(400);
-  assert.equal(await p.locator('.pendencias-celular li', { hasText: 'Sem editor' }).getByRole('button', { name: 'Escolher' }).count(), 0, `${nome}: o editor não se escolhe`);
+  assert.equal(await p.locator('.pendencias-celular li', { hasText: 'Arte longa' }).getByRole('button', { name: 'Ver' }).count(), 1, `${nome}: a arte longa com o "Ver"`);
   await p.locator('.pend-topo').tap();
   await p.waitForTimeout(400);
 
@@ -495,8 +506,9 @@ async function versoesEApelido(navegador, url, api) {
   // a planilha da edição escreve a claquete com "(A)": é ela que vale
   VOCAB.pauta = [{ chave: `CHAMADA CANTA BRASIL ${dataDaClaquete.replace('/', ' ')}`, editor: 'Bruno Teixeira', claquete: `CHAMADA CANTA BRASIL ${dataDaClaquete} (A)` }];
   const { ctx, p, erros } = await abrirEditor(navegador, url, id, aparelho('Galaxy S24'));
-  if ((await p.locator('.claquete-cabeca').getAttribute('aria-expanded')) === 'false') await p.locator('.claquete-cabeca').tap();
-  await p.waitForTimeout(400);
+  assert.equal(await p.locator('.claquete-cabeca').getAttribute('aria-expanded'), 'false', 'no celular, a claquete começa recolhida');
+  await p.locator('.claquete-cabeca').tap();
+  await claqueteParada(p, { aberta: true });
   // a linha do apelido saiu da claquete (#240): o apelido fica no título
   assert.equal(await p.locator('.claquete .apelido-claquete').count(), 0, 'sem a linha do apelido na claquete');
   // as versões que a claquete sabe (#152, #334): as da planilha valem; o roteiro dizer outra coisa é transformação, não

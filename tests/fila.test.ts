@@ -4,7 +4,7 @@ import { herdarTipos, manterAsDuas, substituirVersao } from '../src/modelo/verso
 import { corrigirLiberacao, letraEVersaoDoRoteiro, marcaDaLetraEVersao, proximaLetraEVersao, versaoDoRoteiro } from '../src/modelo/letraEVersao';
 import { dataDaClaquete } from '../src/modelo/vocabularios';
 import { reconhecerPraca as pracaDaClaquete } from '../src/modelo/pracas';
-import { exportar, pendencias, pendenciasDetalhadas } from '../src/modelo/exportar';
+import { exportar, pendencias, pendenciasDaRevisao, pendenciasDetalhadas } from '../src/modelo/exportar';
 import { metaVazia, type Meta, type NoJSON, type Roteiro } from '../src/modelo/tipos';
 import type { Andamento, Resumo } from '../src/dados/armazenamento';
 
@@ -424,6 +424,11 @@ describe('sem redator', () => {
   it('vira pendência ao lado de "Sem editor", e não dá para dispensar', () => {
     expect(pendenciasDetalhadas(rot({ redator: '', editor: '' })).map((p) => p.id).filter((id) => id.startsWith('sem-'))).toEqual(['sem-arte', 'sem-redator', 'sem-editor']);
     expect(pendenciasDetalhadas(rot({ redator: '', conferidos: ['sem-redator'] })).find((p) => p.id === 'sem-redator')).toMatchObject({ texto: 'Sem redator', dispensavel: false });
+  });
+  it('o "Para revisar" da revisão não pede o editor (é da Pauta, não de quem revisa); a fila continua sabendo', () => {
+    const r = rot({ redator: '', editor: '' });
+    expect(pendenciasDaRevisao(r).map((p) => p.id)).toEqual(['sem-arte', 'sem-redator']);
+    expect(pendencias(r)).toContain('Sem editor');
   });
   it('com o redator preenchido (o palpite aceito), a pendência cai', () => {
     expect(pendencias(rot({ redator: 'Fulana Prado' }))).not.toContain('Sem redator');
