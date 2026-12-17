@@ -85,8 +85,10 @@ function tokensQueCombinam(fragmento: string, contexto: ContextoDosTokens): Suge
  * há o que sugerir.
  * @param referencias os caminhos conhecidos (inteiros ou pedaços), de onde saem as pastas
  * @param contexto a atração aberta, para o valor de exemplo dos tokens
+ * @param primeiras caminhos cujas pastas vêm no alto da lista, antes das conhecidas, na ordem dada (a pasta com o
+ *   nome da própria atração)
  */
-export function sugestoesDoCaminho({ texto, cursor, referencias, contexto = {}, limite = 12 }: { texto: string; cursor: number; referencias: readonly string[]; contexto?: ContextoDosTokens; limite?: number }): SugestoesDoCaminho | null {
+export function sugestoesDoCaminho({ texto, cursor, referencias, contexto = {}, limite = 12, primeiras = [] }: { texto: string; cursor: number; referencias: readonly string[]; contexto?: ContextoDosTokens; limite?: number; primeiras?: readonly string[] }): SugestoesDoCaminho | null {
   const antes = texto.slice(0, cursor);
   const chave = antes.lastIndexOf('{');
   if (chave > antes.lastIndexOf('}') && /^\w*$/.test(antes.slice(chave + 1))) {
@@ -100,7 +102,9 @@ export function sugestoesDoCaminho({ texto, cursor, referencias, contexto = {}, 
     const opcoes = comecosConhecidos(antes, referencias).slice(0, limite);
     return opcoes.length ? { tipo: 'pastas', de: 0, opcoes } : null;
   }
-  const opcoes = proximasPastas(antes.slice(0, barra + 1), antes.slice(barra + 1), referencias, contexto).slice(0, limite);
+  const [digitado, fragmento] = [antes.slice(0, barra + 1), antes.slice(barra + 1)];
+  const noAlto = primeiras.flatMap((p) => proximasPastas(digitado, fragmento, [p], contexto));
+  const opcoes = [...noAlto, ...proximasPastas(digitado, fragmento, referencias, contexto).filter((o) => !noAlto.some((a) => igual(a.valor, o.valor)))].slice(0, limite);
   return opcoes.length ? { tipo: 'pastas', de: barra + 1, opcoes } : null;
 }
 
