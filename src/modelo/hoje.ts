@@ -18,7 +18,7 @@ import type { Ausencia } from './ausencias.ts';
 import type { Permissao } from './papeis.ts';
 import { veOMotivoDaAusencia } from './permissoesDoMontar.ts';
 import type { CardDaProducao } from './producoesPorPraca.ts';
-import type { IdDaLista, ListaComPendencias } from './pendencias.ts';
+import type { IdDaListaAResolver, ListaComPendencias } from './pendencias.ts';
 
 /** Os blocos do Hoje. Os Avisos (#270) moram na coluna da direita, antes da Fila. Os do Editor (#272): o Recado do dia,
     a Minha pauta e os Próximos dias. Os do Redator (#273): Escrevendo, Voltou para você e O resto do ciclo. Os do
@@ -704,7 +704,7 @@ export type DestinoDoPrecisa = 'pendencias' | 'pessoas' | 'sistema' | 'trello';
 
 /** Uma linha do Precisa de você (#276): o que é, quantos, os nomes (as pessoas, as claquetes), desde quando e o destino. */
 export interface ItemQuePrecisa {
-  id: IdDaLista | 'esperando' | 'semfuncao' | 'mistura' | 'novidades' | 'teable' | 'trello';
+  id: IdDaListaAResolver | 'esperando' | 'semfuncao' | 'mistura' | 'novidades' | 'teable' | 'trello';
   titulo: string;
   /** a bolinha: a "falta" (pede atenção) para o que está fora do ar; a da entrada para o que espera */
   estado: 'entrada' | 'falta';
@@ -713,7 +713,7 @@ export interface ItemQuePrecisa {
   desde: string | null;
   ir: DestinoDoPrecisa;
   /** a aba da tela Pendências, na linha de uma lista */
-  aba?: IdDaLista;
+  aba?: IdDaListaAResolver;
 }
 
 /** Uma pessoa como as Pessoas da Configuração mostram: o grupo diz se espera o OK ou a função. */

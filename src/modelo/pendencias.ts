@@ -1,12 +1,13 @@
-/* As Pendências (#593, #594): a tela só do Administrador que junta o que está errado nos dados, uma aba por lista. Este
+/* As Pendências (#593, #594, #596): a tela só do Administrador que junta o que está errado nos dados, uma aba por lista. Este
    é o modelo puro: recebe os itens de cada lista (a entrada que o servidor monta) e devolve, para a praça escolhida e a
    busca, as abas na ordem com a contagem, os itens que a tela mostra e se há itens nas outras praças. A cerca de quem
    vê é do servidor (o 403) e do App (a tela fechada).
 
    As listas são dados: cada uma diz o nome, o ícone, a praça do item (quando a praça escolhida vale para ela), onde a
    busca procura, a ordem da fila e como o que foi apagado nesta janela sai dela. Uma lista nova é uma linha em
-   `ItensDasPendencias` e uma em `LISTAS_DAS_PENDENCIAS`. Por enquanto, só as Duplicadas: a fila única dos casos dos
-   últimos 90 dias, sem classificação nem palpite de qual card sai. */
+   `ItensDasPendencias` e uma em `LISTAS_DAS_PENDENCIAS`. Por enquanto, as Duplicadas (a fila única dos casos dos
+   últimos 90 dias, sem classificação nem palpite de qual card sai) e os Resolvidos (os passos que a pessoa deu hoje, que
+   o servidor guarda, com o que ainda se desfaz). */
 import type { Etapa } from './producao.ts';
 import { semAcento } from './vocabularios.ts';
 
@@ -46,9 +47,29 @@ export interface CasoDasPendencias {
   cards: CardNaComparacao[];
 }
 
+/** Um registro mexido por um passo; `recusa`: por que não se desfaz mais (o registro mudou depois do passo). */
+export interface ItemDoPasso {
+  rotulo: string;
+  recusa: string | null;
+}
+
+/** Um passo dos Resolvidos: uma ação da tela, com um item por registro mexido (só os que não foram desfeitos). */
+export interface PassoResolvido {
+  id: string;
+  /** a lista em que o passo foi dado */
+  lista: IdDaLista;
+  texto: string;
+  /** o que o desfazer faz ("Recriar a Produção") */
+  verbo: string;
+  /** quando (ISO) */
+  em: string;
+  itens: ItemDoPasso[];
+}
+
 /** Os itens de cada lista. */
 export interface ItensDasPendencias {
   duplicadas: CasoDasPendencias[];
+  resolvidos: PassoResolvido[];
 }
 export type IdDaLista = keyof ItensDasPendencias;
 export type ItemDa<K extends IdDaLista> = ItensDasPendencias[K][number];
@@ -65,9 +86,15 @@ export interface EntradaDasPendencias {
 export interface ListaDasPendencias<T> {
   nome: string;
   /** o nome do ícone do app (`Icone`) */
-  icone: 'paginas';
+  icone: 'paginas' | 'historico';
   /** o que o fim da lista diz quando ela está desligada no servidor */
-  desligada: string;
+  desligada?: string;
+  /** a lista do que já foi feito (os Resolvidos): a tela não abre nela sozinha nem leva a ela no fim de outra */
+  feitos?: true;
+  /** o que o fim da lista diz quando ela está vazia (sem: "Acabou: nada mais em …") */
+  vazio?: string;
+  /** o item que a aba conta (sem: todos) */
+  conta?: (item: T) => boolean;
   /** a praça do item; sem ela, a praça escolhida não vale para a lista */
   praca?: (item: T) => string;
   /** o nome do item nas portas (#595: o bloco Pendências do Hoje) */
@@ -100,10 +127,24 @@ export const LISTAS_DAS_PENDENCIAS: { [K in IdDaLista]: ListaDasPendencias<ItemD
       return cards.length > 1 ? { ...c, cards } : null;
     },
   },
+  resolvidos: {
+    nome: 'Resolvidos',
+    icone: 'historico',
+    feitos: true,
+    vazio: 'Nada resolvido hoje ainda.',
+    titulo: (p) => p.texto,
+    textos: (p) => [p.texto, ...p.itens.map((i) => i.rotulo)],
+    // o passo mais novo primeiro
+    ordem: (a, b) => b.em.localeCompare(a.em) || b.id.localeCompare(a.id),
+    conta: (p) => p.itens.some((i) => !i.recusa),
+  },
 };
 
 /** As abas na ordem. */
-export const ORDEM_DAS_LISTAS: readonly IdDaLista[] = ['duplicadas'];
+export const ORDEM_DAS_LISTAS: readonly IdDaLista[] = ['duplicadas', 'resolvidos'];
+
+/** A hora do passo, em São Paulo ("09:05"). */
+export const horaDoPasso = (em: string) => new Date(em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
 
 export interface ContagemDaLista {
   id: IdDaLista;
@@ -114,6 +155,8 @@ export interface ContagemDaLista {
   /** a praça escolhida vale para a lista */
   comPraca: boolean;
   desligada: boolean;
+  /** a lista do que já foi feito (os Resolvidos) */
+  feitos: boolean;
 }
 
 export interface Pendencias {
@@ -142,7 +185,7 @@ function daLista<K extends IdDaLista>(id: K, todos: readonly ItemDa<K>[], { prac
   const naPraca = vivos.filter((i) => !praca || !pracaDe || pracaDe(i) === praca);
   const termo = comparavel(busca);
   return {
-    total: naPraca.length,
+    total: l.conta ? naPraca.filter(l.conta).length : naPraca.length,
     itens: termo ? naPraca.filter((i) => l.textos(i).some((t) => comparavel(t).includes(termo))) : naPraca,
     noutrasPracas: !!praca && !!pracaDe && vivos.some((i) => pracaDe(i) !== praca),
   };
@@ -154,17 +197,25 @@ export function pendencias(entrada: EntradaDasPendencias, pedido: Pedido = {}): 
   const noutrasPracas = {} as Record<IdDaLista, boolean>;
   const listas = ORDEM_DAS_LISTAS.map((id): ContagemDaLista => {
     const l = daLista(id, entrada.itens[id], pedido);
-    itens[id] = l.itens;
+    guardar(itens, id, l.itens);
     noutrasPracas[id] = l.noutrasPracas;
-    const { nome, icone, praca } = LISTAS_DAS_PENDENCIAS[id];
-    return { id, nome, icone, total: l.total, comPraca: !!praca, desligada: entrada.desligadas.includes(id) };
+    const { nome, icone, praca, feitos } = LISTAS_DAS_PENDENCIAS[id];
+    return { id, nome, icone, total: l.total, comPraca: !!praca, desligada: entrada.desligadas.includes(id), feitos: !!feitos };
   });
   return { listas, itens, noutrasPracas };
 }
 
+/** Os itens filtrados de uma lista, no lugar dela. */
+function guardar<K extends IdDaLista>(itens: ItensDasPendencias, id: K, daLista: readonly ItemDa<K>[]) {
+  itens[id] = daLista as ItensDasPendencias[K];
+}
+
+/** As listas do que falta resolver (sem os Resolvidos, que são o que já foi feito): as que viram porta. */
+export type IdDaListaAResolver = Exclude<IdDaLista, 'resolvidos'>;
+
 /** Uma lista com itens, como as portas da tela a mostram. */
 export interface ListaComPendencias {
-  id: IdDaLista;
+  id: IdDaListaAResolver;
   nome: string;
   total: number;
   /** os títulos dos itens, na ordem da fila */
@@ -177,12 +228,12 @@ const titulosDa = <K extends IdDaLista>(id: K, itens: readonly ItemDa<K>[]) => i
     todas as praças, contada como a tela conta. */
 export function listasComPendencias(entrada: EntradaDasPendencias): ListaComPendencias[] {
   const { listas, itens } = pendencias(entrada);
-  return listas.filter((l) => l.total > 0).map(({ id, nome, total }) => ({ id, nome, total, nomes: titulosDa(id, itens[id]) }));
+  return listas.filter((l) => !l.feitos && l.total > 0).map(({ id, nome, total }) => ({ id: id as IdDaListaAResolver, nome, total, nomes: titulosDa(id, itens[id]) }));
 }
 
 /** A aba em que a tela abre: a pedida (o endereço), se existe; senão a primeira lista com o que resolver; sem nada, a primeira. */
 export function abaInicial(listas: readonly ContagemDaLista[], pedida?: string | null): IdDaLista {
-  return (listas.find((l) => l.id === pedida) ?? listas.find((l) => l.total > 0) ?? listas[0]).id;
+  return (listas.find((l) => l.id === pedida) ?? listas.find((l) => !l.feitos && l.total > 0) ?? listas[0]).id;
 }
 
 /**

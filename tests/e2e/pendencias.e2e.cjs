@@ -7,7 +7,9 @@
 // card). A lixeira de cada card ("Apagar o card X") abre a confirmação embaixo do card, com o foco no Cancelar e a dica do
 // Shift + Enter; o Enter não apaga; o Esc cancela e o foco volta à lixeira; o card entregue pede o visto. Pelo teclado, o
 // Shift + Enter apaga: o caso fechado passa o foco ao caso seguinte, e o caso que continua, à lixeira da linha seguinte.
-// Dois apagares em casos diferentes deixam dois Desfazer à vista, e cada um devolve o seu caso. A recusa do servidor
+// Dois apagares em casos diferentes deixam dois Desfazer à vista, e cada um devolve o seu caso. O apagar vira um passo
+// nos Resolvidos (#596), com a lista e a hora; a aba conta o que se desfaz, e o desfazer de lá devolve o caso à aba
+// Duplicadas e tira a caixinha; o passo com vários registros abre a lista deles. A recusa do servidor
 // aparece no caso que volta. No modo só olhar, nenhuma lixeira; a aba desligada no servidor diz isso. Antes do prazo,
 // nada vai ao Trello além da leitura. Quem não é Administrador volta ao Hoje. No computador (1440) e no celular (390),
 // claro e escuro; sem unha, sem check verde, nada vaza para o lado.
@@ -82,7 +84,7 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
   assert.equal(await linhas.count(), 3, `${nome}: os três casos`);
   assert.deepEqual(await linhas.locator('.pd-linha-nome b').allTextContents(), [SP, RJ, TRES], 'a fila, do caso mais antigo ao mais novo');
   const aba = p.locator('.pd-abas [role="tab"]');
-  assert.equal(await aba.count(), 1, 'só a aba Duplicadas');
+  assert.equal(await aba.count(), 2, 'as Duplicadas e os Resolvidos');
   assert.equal(await aba.first().getAttribute('aria-selected'), 'true');
   assert.equal(await texto(aba.first()), 'Duplicadas 3', 'a aba ativa com o nome e o número');
   assert.equal(await p.locator('.comparacao-cards').count(), 0, 'o caso abre só no clique');
@@ -193,6 +195,62 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
   await comparacao.locator('.cc-card').nth(2).waitFor();
   await p.waitForFunction(() => !document.querySelector('.desfazer-pilha .desfazer'), null, { timeout: 10000 });
 
+  // os Resolvidos: sem passo, só o ícone; o apagar vira um passo com a lista e a hora, e a aba conta
+  const abaResolvidos = aba.nth(1);
+  assert.equal(await abaResolvidos.getAttribute('aria-label'), 'Resolvidos', 'sem passo, só o ícone');
+  await caso(SP).locator('.pd-linha-nome').click();
+  comparacao = comparacaoDe(SP);
+  await comparacao.waitFor();
+  await lixeira('0002').click();
+  await comparacao.getByRole('button', { name: 'Apagar o card 0002' }).and(p.locator('.confirmar-apagar button')).click();
+  await caixinhas.first().waitFor();
+  await p.waitForFunction(() => document.querySelectorAll('.pd-abas [role="tab"]')[1]?.getAttribute('aria-label') === 'Resolvidos 1', null, { timeout: 10000 });
+  await abaResolvidos.click();
+  await p.waitForFunction(() => location.hash === '#/pendencias/resolvidos');
+  const passo = p.locator('.pd-linha', { hasText: 'apagado o card 0002' });
+  await passo.waitFor();
+  assert.equal(await linhas.count(), 1, 'um passo');
+  assert.match(await texto(passo.locator('.pd-passo-texto')), new RegExp(`^${SP}: apagado o card 0002\\. Fica o card 0001 ?Duplicadas · \\d\\d:\\d\\d$`));
+  assert.equal(await texto(abaResolvidos), 'Resolvidos 1', 'a aba escolhida com o nome e o número');
+  await p.waitForTimeout(350);
+  await coerente(p, `${nome}, os Resolvidos`);
+  await capturar(p, `${nome}-7-resolvidos-e-o-desfazer`);
+
+  // o desfazer pelos Resolvidos: o passo fecha a vaga, a caixinha sai, a aba fica só com o ícone e o caso volta
+  await passo.locator('.pd-passo-desfazer').click();
+  await p.locator('[data-fim]').waitFor({ timeout: 10000 });
+  assert.equal(await texto(p.locator('[data-fim]')), 'Nada resolvido hoje ainda.');
+  await p.waitForFunction(() => !document.querySelector('.desfazer-pilha .desfazer'), null, { timeout: 10000 });
+  assert.equal(await texto(abaResolvidos), 'Resolvidos', 'sem o que desfazer, sem o número');
+  await p.waitForFunction(() => document.activeElement?.closest('[data-fim]'), null, { timeout: 5000 });
+  await p.waitForTimeout(350);
+  await coerente(p, `${nome}, os Resolvidos vazios`);
+  await capturar(p, `${nome}-8-resolvidos-vazio`);
+  await aba.first().click();
+  await contar(3);
+  assert.match(await texto(caso(SP)), new RegExp(SP), 'o caso voltou às Duplicadas');
+  await p.waitForTimeout(350);
+  await capturar(p, `${nome}-9-de-volta-nas-duplicadas`);
+
+  // o passo com vários registros abre a lista deles; cada um tem o seu desfazer, e o que mudou diz por quê
+  const lote = { id: '900', lista: 'duplicadas', texto: 'Três cards apagados (teste)', verbo: 'Recriar a Produção', em: new Date().toISOString(), itens: [{ rotulo: `${TRES}: apagado o card 0005`, recusa: null }, { rotulo: `${TRES}: apagado o card 0006`, recusa: 'A Produção já voltou.' }, { rotulo: `${TRES}: apagado o card 0007`, recusa: null }] };
+  await p.route('**/api/pendencias', (r) => r.fulfill({ json: { itens: { duplicadas: [], resolvidos: [lote] }, desligadas: [], soOlhar: false } }));
+  await abaResolvidos.click();
+  await p.reload();
+  const doLote = p.locator('.pd-linha', { hasText: 'Três cards apagados' });
+  await doLote.waitFor();
+  assert.equal(await doLote.locator('.pd-passo-desfazer').count(), 0, 'com um registro que mudou, o lote não se desfaz inteiro');
+  await doLote.getByRole('button', { name: 'ver os 3' }).click();
+  await doLote.locator('.pd-passo-itens li').nth(2).getByRole('button', { name: 'recriar a produção' }).waitFor();
+  assert.equal(await texto(doLote.locator('.pd-passo-itens li').nth(1).locator('.pd-passo-sub')), 'A Produção já voltou.');
+  await p.waitForTimeout(350);
+  await coerente(p, `${nome}, o lote aberto`);
+  await capturar(p, `${nome}-10-resolvidos-lote`);
+  await p.unroute('**/api/pendencias');
+  await aba.first().click();
+  await p.reload();
+  await contar(3);
+
   // a recusa do servidor: o caso de dois cards sai na hora e volta com o erro à vista
   const RECUSA = 'O servidor recusou o apagar (teste).';
   await p.route('**/api/duplicadas/apagar-producao', (r) => r.fulfill({ status: 502, json: { erro: RECUSA } }));
@@ -220,7 +278,7 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
   assert.equal((await modo(false)).status, 200);
 
   // as Duplicadas desligadas no servidor: o fim da lista diz isso
-  await p.route('**/api/pendencias', (r) => r.fulfill({ json: { itens: { duplicadas: [] }, desligadas: ['duplicadas'], soOlhar: true } }));
+  await p.route('**/api/pendencias', (r) => r.fulfill({ json: { itens: { duplicadas: [], resolvidos: [] }, desligadas: ['duplicadas'], soOlhar: true } }));
   await p.reload();
   await p.locator('[data-fim]').waitFor();
   assert.match(await texto(p.locator('[data-fim]')), /^As Duplicadas estão desligadas: /);
@@ -234,7 +292,7 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
   await outra.p.waitForFunction(() => !location.hash.startsWith('#/pendencias'), null, { timeout: 30000 });
   assert.equal(await outra.p.locator('.pendencias').count(), 0, 'a tela não abre para quem não é Administrador');
   await outra.ctx.close();
-  console.log(`ok: ${nome}: a fila, a praça, o caso no clique, a confirmação com a dica, o teclado e o foco, os dois Desfazer, a recusa, o só olhar e a aba desligada`);
+  console.log(`ok: ${nome}: a fila, a praça, o caso no clique, a confirmação com a dica, o teclado e o foco, os dois Desfazer, os Resolvidos, a recusa, o só olhar e a aba desligada`);
 }
 
 async function principal() {
