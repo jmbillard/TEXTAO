@@ -70,11 +70,13 @@ describe('o rascunho', () => {
     expect(oQueFalta({ claquete: 'ALTAS 05/12', praca: 'RJ', artes: ['  '], classificacao: 'nova' })).toEqual(['ao menos uma arte']);
     expect(oQueFalta({ claquete: 'ALTAS 05/12', praca: 'RJ', artes: ['chroma'], classificacao: 'alteracao' })).toEqual([]);
   });
-  it('as artes limpas: maiúsculas, sem repetir e sem o prefixo', () => {
+  it('as artes limpas: sem repetir e sem o prefixo; a Arte nova em maiúsculas, a Alteração como foi escrita (#605)', () => {
     expect(artesLimpas(['chroma  1', 'CHROMA 1', 'alteração: selo', '', 3])).toEqual(['CHROMA 1', 'SELO']);
+    expect(artesLimpas(['trocar  o Selo', 'TROCAR O SELO', 'alteração: sorteio dia 12'], 'alteracao')).toEqual(['trocar o Selo', 'sorteio dia 12']);
+    expect(artesLimpas([`  ${'a'.repeat(130)}`], 'alteracao')).toEqual(['a'.repeat(100)]);
   });
-  it('no checklist, a Alteração com "ALTERAÇÃO: " e a Nova pelo nome', () => {
-    expect(artesDoChecklistDoPedido(['chroma 1', 'selo'], 'alteracao')).toEqual(['ALTERAÇÃO: CHROMA 1', 'ALTERAÇÃO: SELO']);
+  it('no checklist, a Alteração com "ALTERAÇÃO: " e o texto como foi escrito, e a Nova pelo nome', () => {
+    expect(artesDoChecklistDoPedido(['chroma 1', 'selo'], 'alteracao')).toEqual(['ALTERAÇÃO: chroma 1', 'ALTERAÇÃO: selo']);
     expect(artesDoChecklistDoPedido(['chroma 1'], 'nova')).toEqual(['CHROMA 1']);
   });
   it('a frase das artes', () => {
@@ -95,5 +97,10 @@ describe('o rascunho guardado (#289)', () => {
     expect(rascunhoVazio({ ...base, artes: ['VINHETA'] })).toBe(false);
     expect(rascunhoVazio({ ...base, atracao: 'Domingo Show' })).toBe(false);
     expect(rascunhoVazio(base, 1)).toBe(false);
+  });
+  it('#605: a alteração guardada fica como foi escrita; a guardada antes em maiúsculas volta igual', () => {
+    expect(rascunhoLimpo({ classificacao: 'alteracao', artes: ['trocar o Selo'] }).artes).toEqual(['trocar o Selo']);
+    expect(rascunhoLimpo({ classificacao: 'alteracao', artes: ['TROCAR O SELO'] }).artes).toEqual(['TROCAR O SELO']);
+    expect(rascunhoLimpo({ classificacao: 'nova', artes: ['vinheta'] }).artes).toEqual(['VINHETA']);
   });
 });

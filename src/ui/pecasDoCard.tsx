@@ -3,9 +3,9 @@ import { mudarApelido } from '../dados/apelidos';
 import { pode, type AlvoDoApelido, type ArteDoCard, type ArteEmDuvida } from '../dados/armazenamento';
 import type { Comentario } from '../modelo/comentarios';
 import { corDe, iniciais, primeiroNome } from '../dados/cores';
-import { comOPrefixo, semOPrefixo, TEXTO_DA_ALTERACAO_NO_MAXIMO } from '../modelo/alteracoes';
+import { comOPrefixo, semEspacoSobrando, semOPrefixo } from '../modelo/alteracoes';
 import { chaveDeArte } from '../modelo/diferencas';
-import { ArteDaProducao, ListaDasArtes } from './ArteDaProducao';
+import { ArteDaProducao, CAMPO_DA_ALTERACAO, CAMPO_DA_ARTE, ListaDasArtes, type CampoDoItem } from './ArteDaProducao';
 import { BalaoDeEscolha, EscolhaNoBalao } from './BalaoDeEscolha';
 import { BalaoDaNota } from './FioDoComentario';
 import { CapaReserva } from './GradeDoBanco';
@@ -278,17 +278,6 @@ export function PessoaNoCard({ p, voce = false, tirar, trocar, aberto, alternar,
   );
 }
 
-/** O campo do "+ arte" quando ele é de outro item (o "+ alteração"): o nome para o leitor de tela, a dica, o tamanho e
-    se o texto vira maiúsculas (o nome da arte vira; o texto da alteração fica como foi escrito, #605). */
-export interface CampoDoMaisArte {
-  rotulo: string;
-  dica: string;
-  maximo: number;
-  caixaAlta: boolean;
-}
-const CAMPO_DA_ARTE: CampoDoMaisArte = { rotulo: 'O nome da arte nova', dica: 'o nome da arte', maximo: 120, caixaAlta: true };
-export const CAMPO_DA_ALTERACAO: CampoDoMaisArte = { rotulo: 'O texto da alteração nova', dica: 'o texto da alteração', maximo: TEXTO_DA_ALTERACAO_NO_MAXIMO, caixaAlta: false };
-
 /**
  * A lista das Alterações (#234): cada uma como a arte da Produção (a bolinha numerada depois das artes, a pronta riscada,
  * o fogo para quem é da arte), com a nota no balão de comentário da escrita, e o "+ alteração" para quem inclui. A
@@ -363,14 +352,15 @@ export function ListaDeAlteracoes({ alteracoes, antes, desde, fogo, notas, marca
 }
 
 /**
- * O "+ arte" do card (#160): o botão que vira o campo do nome (em maiúsculas), com "incluir" e "cancelar". Em sequência
+ * O "+ arte" do card (#160): o botão que vira o campo do nome (na caixa do item: a arte em maiúsculas), com "incluir" e
+ * "cancelar". Em sequência
  * (#289): o Enter (e o "incluir") grava o item e já deixa o campo do próximo aberto, vazio e com o foco; o Enter no
  * campo vazio, o Esc e o "cancelar" encerram, sem item vazio. A mesma peça nas artes e nas alterações do card aberto e
  * no rascunho do Pedido avulso (#211).
  * @param incluir recebe o nome (já sem espaço sobrando; o vazio só fecha o campo)
  * @param campo o do "+ alteração" (sem ele, o da arte)
  */
-export function MaisArte({ incluir, rotulo = '+ arte', campo = CAMPO_DA_ARTE, className = '' }: { incluir: (nome: string) => void; rotulo?: string; campo?: CampoDoMaisArte; className?: string }) {
+export function MaisArte({ incluir, rotulo = '+ arte', campo = CAMPO_DA_ARTE, className = '' }: { incluir: (nome: string) => void; rotulo?: string; campo?: CampoDoItem; className?: string }) {
   const [nova, setNova] = useState<string | null>(null);
   const entrada = useRef<HTMLInputElement>(null);
   if (nova === null)
@@ -384,7 +374,7 @@ export function MaisArte({ incluir, rotulo = '+ arte', campo = CAMPO_DA_ARTE, cl
       className="pa-nova-arte-campo"
       onSubmit={(e) => {
         e.preventDefault();
-        const n = nova.trim();
+        const n = semEspacoSobrando(nova);
         if (!n) return setNova(null);
         incluir(n);
         // o campo do próximo: o mesmo, vazio, com o foco (o "incluir" clicado também volta para ele)
@@ -397,9 +387,9 @@ export function MaisArte({ incluir, rotulo = '+ arte', campo = CAMPO_DA_ARTE, cl
         autoFocus
         value={nova}
         maxLength={campo.maximo}
-        placeholder={campo.dica}
+        placeholder={campo.nome}
         aria-label={campo.rotulo}
-        onChange={(e) => setNova(campo.caixaAlta ? e.target.value.toUpperCase() : e.target.value)}
+        onChange={(e) => setNova(campo.naCaixa(e.target.value))}
         onKeyDown={(e) => {
           if (e.key !== 'Escape') return;
           e.preventDefault();

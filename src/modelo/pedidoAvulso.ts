@@ -4,7 +4,7 @@
    sugerida, as Produções parecidas que a sugestão mostra enquanto a pessoa digita, a claquete igual (que trava o
    "criar card novo"), o que falta no rascunho e as artes como vão ao checklist. O mesmo módulo serve ao servidor e ao
    navegador: só sintaxe que o Node apaga. */
-import { comOPrefixo, semOPrefixo } from './alteracoes.ts';
+import { ITEM_ALTERACAO, ITEM_ARTE, comOPrefixo, semEspacoSobrando, semOPrefixo } from './alteracoes.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
 import { ehPrazo } from './prazo.ts';
 
@@ -18,9 +18,8 @@ export const ehClassificacao = (x: unknown): x is Classificacao => CLASSIFICACOE
 export const SUGESTOES_NO_MAXIMO = 6;
 /** Quantos dias para trás a sugestão olha (as entradas recentes); as que ainda vão ao ar entram sempre. */
 export const DIAS_DA_SUGESTAO = 14;
-/** O tamanho máximo da claquete e do nome de cada arte. */
+/** O tamanho máximo da claquete (o de cada arte é o do item do card, src/modelo/alteracoes.ts). */
 export const CLAQUETE_NO_MAXIMO = 120;
-export const ARTE_NO_MAXIMO = 120;
 /** Quantas artes um pedido leva no máximo. */
 export const ARTES_NO_MAXIMO = 30;
 
@@ -116,13 +115,17 @@ export interface RascunhoDoPedido {
   prazo?: string | null;
 }
 
-/** As artes do rascunho, limpas: sem espaço sobrando, em maiúsculas, sem o prefixo da alteração, sem repetir. */
-export function artesLimpas(artes: readonly unknown[]): string[] {
+/**
+ * As artes do rascunho, limpas: sem espaço sobrando, sem o prefixo da alteração, sem repetir, na caixa e no tamanho do
+ * item (#605): a Arte nova em maiúsculas; a Alteração como foi escrita.
+ */
+export function artesLimpas(artes: readonly unknown[], classificacao: Classificacao | '' = 'nova'): string[] {
+  const item = classificacao === 'alteracao' ? ITEM_ALTERACAO : ITEM_ARTE;
   const vistas = new Set<string>();
   const limpas: string[] = [];
   for (const a of artes ?? []) {
     if (typeof a !== 'string') continue;
-    const nome = semOPrefixo(a.replace(/\s+/g, ' ').trim()).toUpperCase().slice(0, ARTE_NO_MAXIMO);
+    const nome = item.naCaixa(semOPrefixo(semEspacoSobrando(a))).slice(0, item.maximo);
     const k = nomeComparavel(nome);
     if (!k || vistas.has(k)) continue;
     vistas.add(k);
@@ -153,14 +156,15 @@ const texto = (x: unknown, max: number) => (typeof x === 'string' ? x.replace(/\
 /** O rascunho como fica guardado, do que veio (o que sobra sai, o estragado vira o padrão). */
 export function rascunhoLimpo(x: unknown): RascunhoGuardado {
   const r = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
+  const classificacao = ehClassificacao(r.classificacao) ? r.classificacao : 'nova';
   return {
     praca: texto(r.praca, 20),
     prazo: ehPrazo(r.prazo) ? r.prazo : null,
     claquete: texto(r.claquete, CLAQUETE_NO_MAXIMO).toUpperCase(),
     claqueteAMao: r.claqueteAMao === true,
     atracao: texto(r.atracao, 120),
-    classificacao: ehClassificacao(r.classificacao) ? r.classificacao : 'nova',
-    artes: artesLimpas(Array.isArray(r.artes) ? r.artes.slice(0, ARTES_NO_MAXIMO) : []),
+    classificacao,
+    artes: artesLimpas(Array.isArray(r.artes) ? r.artes.slice(0, ARTES_NO_MAXIMO) : [], classificacao),
     aberto: r.aberto === true,
   };
 }
@@ -179,7 +183,7 @@ export function oQueFalta(r: Pick<RascunhoDoPedido, 'claquete' | 'praca' | 'arte
 }
 
 /** As artes como vão ao checklist: a Nova pelo nome; a Alteração com "ALTERAÇÃO: " na frente (a lista Alterações, #234). */
-export const artesDoChecklistDoPedido = (artes: readonly string[], classificacao: Classificacao): string[] => artesLimpas(artes).map((a) => (classificacao === 'alteracao' ? comOPrefixo(a) : a));
+export const artesDoChecklistDoPedido = (artes: readonly string[], classificacao: Classificacao): string[] => artesLimpas(artes, classificacao).map((a) => (classificacao === 'alteracao' ? comOPrefixo(a) : a));
 
 /** A frase do pedido para a caixinha do desfazer e o aviso ao designer: "2 alterações", "1 arte nova". */
 export function fraseDasArtes(n: number, classificacao: Classificacao): string {

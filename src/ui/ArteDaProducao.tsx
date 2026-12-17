@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import type { ArteDoCard } from '../dados/armazenamento';
 import { Riscado } from './Riscado';
 import { textoDoUsoDeIa } from '../modelo/usoDeIa';
-import { TEXTO_DA_ALTERACAO_NO_MAXIMO } from '../modelo/alteracoes';
+import { ITEM_ALTERACAO, ITEM_ARTE, semEspacoSobrando, type TipoDoItem } from '../modelo/alteracoes';
 import { Fogo, FogoComTroca, IaComTroca, IconeDaIa, NumeroDoNivel } from './fogo';
 import { Icone } from './icones';
 import { BolinhaDeEstado } from './pecas';
@@ -24,9 +24,18 @@ import './producoes.css';
 
 const NIVEL = { 1: 'BAIXA', 2: 'MÉDIA', 3: 'ALTA' } as const;
 
+/** O campo do texto de um item do card (#605), o mesmo no "+ arte" e na edição no item: o tipo do item (o tamanho e a
+    caixa, do modelo) e o nome do campo para o leitor de tela. */
+export interface CampoDoItem extends TipoDoItem {
+  rotulo: string;
+}
+export const CAMPO_DA_ARTE: CampoDoItem = { ...ITEM_ARTE, rotulo: 'O nome da arte nova' };
+export const CAMPO_DA_ALTERACAO: CampoDoItem = { ...ITEM_ALTERACAO, rotulo: 'O texto da alteração nova' };
+
 export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, pessoas, aviso, corrigirAviso, alteracao = false, chip = false, marcar, renomear, subirFogo, subirIa, apagar }: { arte: ArteDoCard; n: number; desde?: number; fogo?: boolean; chip?: boolean; rotulo?: string; extra?: ReactNode; pessoas?: ReactNode; /** #343: o aviso embaixo do nome ("pontuação sobrando") */ aviso?: string; /** a correção do aviso, ao lado dele ("tirar a pontuação") */ corrigirAviso?: CorrecaoDoAviso; alteracao?: boolean; marcar?: () => void; /** #339: o clique no texto abre o campo ali mesmo (com o `rotulo`, quando há); o texto novo (já sem espaços sobrando) vem para cá */ renomear?: (nome: string) => void; subirFogo?: () => void; /** #548: sobe o uso de IA (do 4 volta a sem IA); sem ele, o nível sem clique */ subirIa?: () => void; apagar?: () => void }) {
   const nome = rotulo ?? a.nome;
   const item = alteracao ? 'alteração' : 'arte';
+  const campo = alteracao ? CAMPO_DA_ALTERACAO : CAMPO_DA_ARTE;
   const ia = a.ia ?? 0;
   const [editando, setEditando] = useState<string | null>(null);
   /* #501: no toque (o celular e o tablet), tocar no item marca a arte; o lápis fica no lugar da lixeira e abre o campo, e a
@@ -36,8 +45,8 @@ export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, 
   const guardar = (valor: string, voltarOFoco = false) => {
     setEditando(null);
     if (voltarOFoco) requestAnimationFrame(() => textoRef.current?.focus());
-    const novo = valor.replace(/\s+/g, ' ').trim();
-    if (novo && novo !== nome) renomear?.(novo);
+    const novo = semEspacoSobrando(valor);
+    if (novo && novo !== semEspacoSobrando(nome)) renomear?.(novo);
   };
   const bolinha = (
     <>
@@ -97,8 +106,8 @@ export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, 
                 aria-label={`Texto da ${item} ${n}`}
                 autoComplete="off"
                 spellCheck={false}
-                maxLength={alteracao ? TEXTO_DA_ALTERACAO_NO_MAXIMO : 120}
-                onChange={(e) => setEditando(e.target.value)}
+                maxLength={campo.maximo}
+                onChange={(e) => setEditando(campo.naCaixa(e.target.value))}
                 onFocus={(e) => e.target.select()}
                 onBlur={() => guardar(editando)}
                 onKeyDown={(e) => {
