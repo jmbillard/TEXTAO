@@ -41,8 +41,9 @@ achado.
 
 - [x] A atração da Produção usa o seletor de atração do card aberto (`SeletorDeAtracao`), com o mesmo botão que o abre
   no card ("ligar uma atração").
-- [ ] O card aberto não tem seletor de redator. No protótipo, o redator usa o mesmo botão e as peças do balão do card
-  (`SeletorFlutuante` com o `MenuLigar`). Falta a decisão do usuário sobre essa peça.
+- [x] O redator da Produção se escolhe só nas Pendências, com o mesmo botão do card aberto (`ValorDoSeletor`, "escolher
+  o redator") e o balão dele (`SeletorFlutuante`), com a lista de nomes da revisão (`ListaDeNomes`). O card aberto
+  continua sem seletor de redator (decisão do usuário, 17/12/2026).
 - [x] No celular, o seletor do card abre como folha no pé da tela, com o nome da Produção no título, e não cobre o
   item (a opção `tituloNoPe` do `SeletorFlutuante` e do `SeletorDeAtracao`). (F8)
 - [x] O "?" do caminho incompleto vem logo depois do texto, dentro do campo (a opção `depois` do `CampoDeCaminho`). (F1)

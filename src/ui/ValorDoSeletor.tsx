@@ -1,4 +1,6 @@
-import { type MouseEvent, type ReactNode } from 'react';
+import { useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useFecharFora } from './BalaoDeEscolha';
+import { umEnterPorDecisao } from './ConfirmarApagar';
 import { Icone } from './icones';
 
 /**
@@ -48,19 +50,22 @@ export function ValorDoSeletor({
   );
 }
 
-/** O botão que abre o seletor, desenhado por quem guarda o `aberto` (o seletor da atração, a `EscolhaDeNome`). */
-export type BotaoDoSeletor = (aberto: boolean, alternar: () => void) => ReactNode;
-
 /**
  * O seletor de uma falta das Pendências (#597, #598, #600), o mesmo em todas as abas: o `ValorDoSeletor` sem contorno (o
- * valor, ou o convite) que `children` põe onde quiser, com o seletor do card aberto por cima.
+ * valor, ou o convite) e, por cima, o balão que `children` desenha com o `aberto` e o `fechar`. Fecha no clique fora; o
+ * Enter preso no botão não abre o seletor seguinte.
  * @param valor o que o botão mostra (o palpite, nas Atrações); vazio, o `convite`
+ * @param foco o botão é para onde o foco vai depois de gravar (o `data-foco`)
  */
-export function SeletorDaFalta({ campo, rotulo, valor = '', convite, ocupado = false, foco = false, children }: { campo: string; rotulo: string; valor?: string; convite: string; ocupado?: boolean; foco?: boolean; children: (botao: BotaoDoSeletor) => ReactNode }) {
-  const botao: BotaoDoSeletor = (aberto, alternar) => <ValorDoSeletor valor={valor} convite={convite} aberto={aberto} alternar={alternar} contorno={false} esperando={ocupado} rotulo={rotulo} foco={foco} />;
+export function SeletorDaFalta({ campo, rotulo, valor = '', convite, ocupado = false, foco = false, children }: { campo: string; rotulo: string; valor?: string; convite: string; ocupado?: boolean; foco?: boolean; children: (aberto: boolean, fechar: () => void) => ReactNode }) {
+  const [aberto, setAberto] = useState(false);
+  const fechar = () => setAberto(false);
+  const caixa = useRef<HTMLDivElement>(null);
+  useFecharFora(caixa, aberto, fechar);
   return (
-    <span className="cu-pessoa-lugar pd-seletor" data-campo={campo}>
-      {children(botao)}
-    </span>
+    <div className="cu-pessoa-lugar pd-seletor" data-campo={campo} ref={caixa} onKeyDown={umEnterPorDecisao}>
+      <ValorDoSeletor valor={valor} convite={convite} aberto={aberto} alternar={() => setAberto((a) => !a)} contorno={false} esperando={ocupado} rotulo={rotulo} foco={foco} />
+      {children(aberto, fechar)}
+    </div>
   );
 }

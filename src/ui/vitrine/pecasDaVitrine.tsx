@@ -73,7 +73,7 @@ import { BotaoNovoRoteiro } from '../MeusRoteiros';
 import { RetratoDaPauta } from '../pecasDaPauta';
 import { CartaoDeExcecao, ValorDeAntes } from '../pecasDaConfiguracao';
 import { Bolinha, FaltaRevisar, ListaDeAlteracoes, MaisArte, PessoaNoCard, PosterDoFilme, ComPosterDoFilme } from '../pecasDoCard';
-import { Chips, SeletorDeAtracao } from '../pecasDosCadastros';
+import { Chips, SeletorDeAtracao, SeletorFlutuante } from '../pecasDosCadastros';
 import { IconeDaCampanha } from '../PosterDaCampanha';
 import { PrazoDoCard, Exibe } from '../PrazoDaProducao';
 import { CardDaTela } from '../Producoes';
@@ -106,6 +106,7 @@ import {
   ConviteDeArrastar,
   DivisoriaRecolhivel,
   EscolhaDeNome,
+  ListaDeNomes,
   Interruptor,
   Marca,
   MarcaDeSalvo,
@@ -520,8 +521,8 @@ function VagasQueAbrem() {
 const v = (nome: string, Peca: () => ReactNode, extra: Partial<Variacao> = {}): Variacao => ({ nome, Peca, ...extra });
 
 /** Uma Produção sem atração fictícia das Pendências (#597). */
-const producaoSemAtracao = (id: string, claquete: string, praca: string, o: Partial<ProducaoDasPendencias> = {}): ProducaoDasPendencias => ({ id, claquete, praca, codigo: id, url: 'https://trello.com/c/ficticio', entrega: '2026-12-18T21:00:00.000Z', faltas: ['atracao'], ...o });
-const OPCOES_DA_VITRINE = { atracao: ['Fim de Ano Exemplo', 'Show da Laje', 'Virada de Exemplo'], redator: ['Redatora Exemplo', 'Redator Fictício'] };
+const producaoSemAtracao = (id: string, claquete: string, praca: string, o: Partial<ProducaoDasPendencias> = {}): ProducaoDasPendencias => ({ id, claquete, praca, codigo: id, url: 'https://trello.com/c/ficticio', entrega: '2026-12-18T21:00:00.000Z', faltas: ['atracao'], roteiro: null, ...o });
+const OPCOES_DA_VITRINE = { atracao: ['Fim de Ano Exemplo', 'Show da Laje', 'Virada de Exemplo'], redator: () => ['Redatora Exemplo', 'Redator Fictício'] };
 
 /* Os cards de um caso de Duplicadas fictício (as Pendências, #594). */
 
@@ -1469,6 +1470,18 @@ export const VITRINE: Record<string, NaVitrine> = {
     variacoes: [
       v('escolher', () => <ComValor inicial="">{(n, m) => <EscolhaDeNome rotulo="Redator" valor={n} mudar={m} semente="vitrine" opcoes={() => [ANA.nome, BETO.nome, CLARA.nome]} />}</ComValor>),
       v('só leitura', () => <EscolhaDeNome rotulo="Editor" valor={CLARA.nome} mudar={nada} semente="vitrine" opcoes={() => []} soLeitura />),
+      v('a lista no balão do card (ListaDeNomes), como nas Pendências', () => (
+        <ComAlternar>
+          {(a, alt) => (
+            <span className="vitrine-ancora">
+              <button type="button" className="botao" onClick={alt}>Escolher o redator</button>
+              <SeletorFlutuante aberto={a}>
+                <ListaDeNomes rotulo="Redator" valor={BETO.nome} opcoes={() => [ANA.nome, BETO.nome, CLARA.nome]} escolher={alt} fechar={alt} />
+              </SeletorFlutuante>
+            </span>
+          )}
+        </ComAlternar>
+      )),
     ],
   },
   Compartilhar: {
