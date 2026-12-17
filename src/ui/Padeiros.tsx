@@ -8,7 +8,7 @@ import { NadaNaBusca } from './pecas';
 import { instanteDaAgenda } from './util';
 import { Vagas } from './vagas';
 
-/* Aba Padeiros dos Cadastros (#137), só para administradores: os Padeiros que pediram a chave do Padeiro (um por
+/* Os Padeiros (#137), de quem cuida dos cadastros, na página Padeiros da Configuração (#603): os Padeiros que pediram a chave do Padeiro (um por
    usuário e por computador), com a sigla, o designer ligado e o último aviso. O pendente se liga a um designer
    cadastrado (a sigla sugere qual); o ligado troca de designer ou é revogado. A revogada não volta: o Padeiro pede
    outra chave, que chega pendente. O Padeiro ligado que pede outra chave (o mesmo usuário no mesmo computador) vira um
@@ -20,7 +20,7 @@ const ROTULOS: Record<EstadoDaChave, string> = { pendente: 'pendente', ligada: '
 /** "sex 27/11 23h35", no padrão da agenda (#171) */
 const quando = (iso: string | null) => (iso ? instanteDaAgenda(iso) : '');
 
-/** Os Padeiros: lidos quando a pessoa é administradora (o número de pendentes vai na aba mesmo com ela fechada). */
+/** Os Padeiros: lidos quando a pessoa cuida dos cadastros (a contagem vai na coluna da Configuração mesmo com a página fechada). */
 export function usePadeiros(pode: boolean) {
   const [lista, setLista] = useState<Padeiro[] | null>(null);
   const [designers, setDesigners] = useState<DesignerDoPadeiro[]>([]);
@@ -47,11 +47,12 @@ export function usePadeiros(pode: boolean) {
     }
     await ler();
   };
+  const contar = (e: EstadoDaChave) => lista?.filter((p) => p.estado === e).length ?? 0;
   return {
     lista,
     designers,
     falha,
-    pendentes: lista?.filter((p) => p.estado === 'pendente').length ?? 0,
+    contagem: { pendente: contar('pendente'), ligada: contar('ligada'), revogada: contar('revogada') } satisfies Record<EstadoDaChave, number>,
     ligar: (id: string, designer: string) => fazer(() => ligarPadeiro(id, designer)),
     revogar: (id: string) => fazer(() => revogarPadeiro(id)),
   };
@@ -163,9 +164,8 @@ function LinhaDoPadeiro({ p, antes, designers, ligar, revogar }: { p: Padeiro; a
   );
 }
 
-/** O painel da direita: o que é a chave do Padeiro e o resumo dos estados. */
-export function PainelDosPadeiros({ lista }: { lista: Padeiro[] | null }) {
-  const n = (e: EstadoDaChave) => lista?.filter((p) => p.estado === e).length ?? 0;
+/** O painel da direita: o que é a chave do Padeiro (a contagem dos estados vai no resumo da página). */
+export function PainelDosPadeiros() {
   return (
     <aside className="form-cad painel-pad" aria-label="Sobre a chave do Padeiro">
       <h2>
@@ -177,20 +177,6 @@ export function PainelDosPadeiros({ lista }: { lista: Padeiro[] | null }) {
       <p className="dica">
         Cada Padeiro (um usuário num computador) pede a chave sozinho, com a sigla do designer. Ela chega <b>pendente</b> e só passa a avisar o PROMeiro depois de <b>ligada</b> a um designer cadastrado. Revogada, não volta: o Padeiro pede outra.
       </p>
-      {lista && (
-        <ul className="contagem-pad">
-          <li>
-            {/* os pendentes são a tarefa de quem administra: o número na cor do estado pendente (#264: sem o círculo) */}
-            <b className={n('pendente') ? 'pad-pendentes' : undefined}>{n('pendente')}</b> {n('pendente') === 1 ? 'pendente' : 'pendentes'}
-          </li>
-          <li>
-            <b>{n('ligada')}</b> {n('ligada') === 1 ? 'ligada' : 'ligadas'}
-          </li>
-          <li>
-            <b>{n('revogada')}</b> {n('revogada') === 1 ? 'revogada' : 'revogadas'}
-          </li>
-        </ul>
-      )}
       <p className="dica">O designer vem {temConector('teable') ? 'da tabela designers do Teable (a mesma da Configuração · Pessoas)' : 'da Configuração · Pessoas'}. A chave nunca aparece aqui: o PROMeiro só guarda o hash dela.</p>
     </aside>
   );
