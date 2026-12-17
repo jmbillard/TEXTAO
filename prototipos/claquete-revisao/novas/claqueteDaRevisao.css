@@ -14,4 +14,6 @@
   .pr-claquete-revisao .pr-pessoas { display: block; padding: 0 14px; }
   .pr-claquete-revisao.pr-claquete-revisao .pr-pessoas.pr-pessoas.pr-pessoas > * { text-align: left; }
   .pr-claquete-revisao .pr-atracao { flex-wrap: wrap; }
+  /* a escrita põe a Atração por último no celular (order: 1); na revisão ela fica na terceira posição, como no computador */
+  .pr-claquete-revisao .pr-atracao.pr-atracao { order: 0; }
 }
