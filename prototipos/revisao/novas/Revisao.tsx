@@ -6,10 +6,10 @@
    O que é novo por dentro: a Falta (o buraco com o palpite e o motivo à vista), a comparação dos cards,
    a conferência do lote, o apagar que o Enter não dispara e o pé que guarda o lugar da caixinha do desfazer.
    O resto é peça do app: `AbaDaLista`, `PilulaDeFiltro`, `EscolhaNoBalao`, `BolinhaDeEstado`, `BolinhaDeAviso`,
-   `SeloDaPraca`, `BotaoDoTrello`, `CartaoDeAviso`, `CaixinhaDoDesfazer`, `Vagas`, `Dobra`, `Vazio`,
+   `SeloDaPraca`, `BotaoDoTrello`, `CaixinhaDoDesfazer`, `Vagas`, `Dobra`, `Vazio`,
    o `CampoDeCaminho` (em linhas, no lugar do caminho que se lê) e os `Chips` das keys. */
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { AbaDaLista, BolinhaDeAviso, BolinhaDeEstado, BotaoDoTrello, CartaoDeAviso, PilulaDeFiltro, Vazio } from '../../../src/ui/pecas';
+import { AbaDaLista, BolinhaDeAviso, BolinhaDeEstado, BotaoDoTrello, PilulaDeFiltro, Vazio } from '../../../src/ui/pecas';
 import { Dobra } from '../../../src/ui/ArtesQueRecolhem';
 import { EscolhaNoBalao, type OpcaoDaEscolha } from '../../../src/ui/BalaoDeEscolha';
 import { CampoDeCaminho } from '../../../src/ui/CampoDeCaminho';
@@ -42,6 +42,16 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
 const norm = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const emLista = (nomes: string[], max = 3) => (nomes.length <= max ? nomes.join(', ') : `${nomes.slice(0, max).join(', ')} e mais ${nomes.length - max}`);
 const porPraca = (ps: readonly Producao[]) => PRACAS.map((s) => [s, ps.filter((p) => p.praca === s).length] as const).filter(([, n]) => n).map(([s, n]) => `${n} ${s === 'RJ' ? 'do' : 'de'} ${s}`).join(' e ');
+/** "o card PR-4120": o código já vem com "card" nos dados de verdade. */
+const oCard = (codigo: string) => (/^card /i.test(codigo) ? `o ${codigo}` : `o card ${codigo}`);
+/** A parte certa de um caminho sugerido: até a pasta da categoria, com a barra no fim. Sem essa pasta, não há sugestão. */
+function parteCerta(valor: string | undefined, categoria: string | undefined): string | undefined {
+  if (!valor || !categoria) return undefined;
+  const barra = valor.includes('\\') ? '\\' : '/';
+  const partes = valor.split(barra);
+  const i = partes.map(norm).lastIndexOf(norm(categoria));
+  return i < 0 ? undefined : partes.slice(0, i + 1).join(barra) + barra;
+}
 const entregues = (c: Card) => c.artes.filter((a) => a.entregue).length;
 const resumoDasArtes = (c: Card) => (c.artes.length ? `${entregues(c)} de ${c.artes.length}` : 'nenhuma');
 const TODAS_AS_PRACAS = 'todas';
@@ -117,11 +127,11 @@ interface Conferido {
  * (escrever) ou a lista (escolher). O valor escrito à mão passa pela conferência antes de gravar (a key que já é de
  * outra atração, a pasta fora da raiz).
  */
-function Falta({ campo, de, palpite, opcoes, gravar, conferir, extra, dica, depois, semRotulo }: { campo: Campo; de: string; palpite?: Palpite; opcoes?: OpcaoDaEscolha[]; gravar: (valor: string) => void; conferir?: (valor: string) => Conferido | null; extra?: ReactNode; dica?: string; depois?: ReactNode; semRotulo?: boolean }) {
+function Falta({ campo, de, palpite, certo, opcoes, gravar, conferir, extra, dica, depois, semRotulo }: { campo: Campo; de: string; palpite?: Palpite; /** no caminho, a parte certa da sugestão (até a pasta da categoria) */ certo?: string; opcoes?: OpcaoDaEscolha[]; gravar: (valor: string) => void; conferir?: (valor: string) => Conferido | null; extra?: ReactNode; dica?: string; depois?: ReactNode; semRotulo?: boolean }) {
   const [escrevendo, setEscrevendo] = useState(false);
   const caminho = campo === 'projeto' || campo === 'output';
-  // o caminho é sempre o campo, como no card: com palpite, o campo já vem com ele
-  const [texto, setTexto] = useState(caminho ? (palpite?.valor ?? '') : '');
+  // o caminho é sempre o campo, como no card: a sugestão vai só até a parte certa, e a pessoa completa
+  const [texto, setTexto] = useState(caminho ? (certo ?? '') : '');
   const [pendente, setPendente] = useState<Conferido | null>(null);
   /** nas keys, o que está digitado e ainda não virou chip */
   const [solto, setSolto] = useState(false);
@@ -158,19 +168,19 @@ function Falta({ campo, de, palpite, opcoes, gravar, conferir, extra, dica, depo
     setSolto(false);
     gravar(v);
   };
-  /** Sair do campo de caminho ou o Enter, como no card: grava o que mudou. O palpite sem mudança espera o aceitar, e o
-      campo esvaziado volta ao palpite. */
+  /** Sair do campo de caminho ou o Enter, como no card: grava o que a pessoa completou. A sugestão sem mudança não se
+      grava, e o campo esvaziado volta a ela. */
   const sairDoCaminho = () => {
     if (desistiu.current) return;
-    if (palpite && (!texto.trim() || texto.trim() === palpite.valor)) return setTexto(palpite.valor);
+    if (!texto.trim() || texto.trim() === certo) return setTexto(certo ?? '');
     tentar(texto);
   };
   const tecla = (e: KeyboardEvent) => {
     if (caminho) {
       if (e.key !== 'Escape') return;
-      // o Esc desiste: o campo volta ao palpite (ou ao vazio) e perde o foco, sem gravar
+      // o Esc desiste: o campo volta à sugestão (ou ao vazio) e perde o foco, sem gravar
       desistiu.current = true;
-      setTexto(palpite?.valor ?? '');
+      setTexto(certo ?? '');
       setPendente(null);
       (e.target as HTMLElement).blur();
       desistiu.current = false;
@@ -181,14 +191,14 @@ function Falta({ campo, de, palpite, opcoes, gravar, conferir, extra, dica, depo
     if (campo === 'keys' && e.key === 'Enter' && !e.repeat && (e.target as HTMLInputElement).value === '') tentar(texto);
   };
   const comPalpite = !!palpite && !escrevendo;
-  const mudado = caminho && !!palpite && texto.trim() !== palpite.valor;
+  const completo = caminho && !!texto.trim() && texto.trim() !== certo;
   return (
     <div className="pr-falta" data-campo={campo}>
       {!semRotulo && <span className="pr-falta-campo">{nome}</span>}
       <div className="pr-falta-valor">
         {caminho ? (
           <>
-            <span className="pr-campo" {...(palpite && !palpite.aviso ? {} : { 'data-foco': '' })} onKeyDown={tecla}>
+            <span className="pr-campo" data-foco onKeyDown={tecla}>
               <CampoDeCaminho
                 emLinhas
                 rotulo={`${nome} de ${de}`}
@@ -196,9 +206,10 @@ function Falta({ campo, de, palpite, opcoes, gravar, conferir, extra, dica, depo
                 mudar={mudar}
                 gravar={sairDoCaminho}
                 referencias={PASTAS_CONHECIDAS}
+                depois={certo && !completo ? <span className="pr-incompleto" title="Complete o caminho">?</span> : undefined}
                 dentro={
-                  palpite && !palpite.aviso ? (
-                    <button type="button" className="botao-icone pr-aceitar-dentro" data-foco data-mudado={mudado || undefined} tabIndex={mudado ? -1 : undefined} title="Aceitar a sugestão" aria-label={`Aceitar a sugestão: ${nome} de ${de}`} onClick={() => tentar(palpite.valor, true)}>
+                  completo ? (
+                    <button type="button" className="botao-icone pr-aceitar-dentro" title="Gravar o caminho" aria-label={`Gravar: ${nome} de ${de}`} onClick={() => tentar(texto)}>
                       <Icone nome="certo" tam={16} />
                     </button>
                   ) : undefined
@@ -210,15 +221,7 @@ function Falta({ campo, de, palpite, opcoes, gravar, conferir, extra, dica, depo
                 <BolinhaDeEstado estado="falta" /> {pendente.aviso}
               </span>
             ) : (
-              <span className="pr-motivo">
-                {palpite ? palpite.motivo : (dica ?? 'sem palpite')}
-                {palpite && extra}
-              </span>
-            )}
-            {palpite?.aviso && !mudado && (
-              <span className="pr-aviso">
-                <BolinhaDeEstado estado="falta" /> {palpite.aviso}
-              </span>
+              certo && !completo && <span className="pr-motivo">{dica}</span>
             )}
           </>
         ) : comPalpite ? (
@@ -246,16 +249,18 @@ function Falta({ campo, de, palpite, opcoes, gravar, conferir, extra, dica, depo
                 <BolinhaDeEstado estado="falta" /> {pendente.aviso}
               </span>
             ) : (
-              <span className="pr-motivo">
-                {palpite ? palpite.motivo : (dica ?? 'sem palpite: nenhuma claquete chegou com este nome em 90 dias')}
-                {palpite && extra}
-              </span>
+              palpite && (
+                <span className="pr-motivo">
+                  {palpite.motivo}
+                  {extra}
+                </span>
+              )
             )}
           </>
         )}
       </div>
       <div className="pr-falta-acoes">
-        {palpite?.aviso && (comPalpite || (caminho && !mudado)) && (
+        {palpite?.aviso && comPalpite && !caminho && (
           <button type="button" className="botao pr-botao pr-agir" onClick={() => tentar(palpite.valor, true)}>
             Usar mesmo assim
           </button>
@@ -399,7 +404,6 @@ function ContextoDaAtracao({ a, r, ligaveis }: { a: Atracao; r: Revisao; ligavei
           </ul>
         </div>
       )}
-      <p className="pr-motivo">O ano faz parte do caminho da pasta. A ficha completa da atração fica nos Cadastros.</p>
       <button type="button" className="botao-texto" title="No app, abre a ficha da atração nos Cadastros">
         Abrir a ficha
       </button>
@@ -413,24 +417,19 @@ type Certeza = 'firme' | 'confira' | 'sem';
 const NOME_DA_CERTEZA: Record<Certeza, string> = { firme: 'palpite firme', confira: 'confira', sem: 'sem palpite' };
 const BOLINHA_DA_CERTEZA: Record<Certeza, string> = { firme: 'ok', confira: 'falta', sem: 'palpite' };
 
-/** O palpite diz o quanto é seguro: firme só quando todos os sinais concordam; um sinal contra vira "confira". */
+/** O quanto o caso é seguro (firme só quando nenhum sinal pesa contra) e os avisos do caso, que não dependem de qual
+    card sai. */
 function analisar(c: Caso, abertos: Card[]): { certeza: Certeza; alertas: string[] } {
   if (c.mesmoCard) return { certeza: 'confira', alertas: [`As duas linhas são do mesmo card (${c.cards[0].codigo}). Apagar a Produção tiraria o card: tire só a linha repetida.`] };
-  if (c.palpite === null) return { certeza: 'sem', alertas: [`Sem palpite: ${c.motivo}.${c.nota ? ` ${c.nota}` : ''}`] };
+  if (c.palpite === null) return { certeza: 'sem', alertas: [] };
   const sai = c.cards[c.palpite];
   const ficam = abertos.filter((x) => x !== sai);
   const alertas: string[] = [];
   if (new Set(abertos.map((x) => x.claquete)).size > 1) alertas.push('As claquetes dos cards não são iguais (a diferença está marcada). Pode ser outra versão ou outro pedido.');
-  if (abertos.includes(sai) && ficam.length) {
-    if (ficam.some((f) => entregues(sai) > entregues(f))) alertas.push(`O palpite de hoje tiraria o ${sai.codigo}, que tem ${plural(entregues(sai), 'arte entregue', 'artes entregues')}.`);
-    if (sai.designer) alertas.push(`O ${sai.codigo} tem designer (${sai.designer}).`);
-    if (ficam.every((f) => f.etapa === 'arquivada') && sai.etapa !== 'arquivada') alertas.push('O card que ficaria está arquivado.');
-    const soDele = sai.artes.filter((a) => !ficam.some((f) => f.artes.some((b) => b.nome === a.nome)));
-    if (soDele.length) alertas.push(`${plural(soDele.length, 'arte só existe', 'artes só existem')} no ${sai.codigo}.`);
-  }
+  const contra = abertos.includes(sai) && ficam.length > 0 && (ficam.some((f) => entregues(sai) > entregues(f)) || !!sai.designer || (ficam.every((f) => f.etapa === 'arquivada') && sai.etapa !== 'arquivada') || sai.artes.some((a) => !ficam.some((f) => f.artes.some((b) => b.nome === a.nome))));
   if (c.cards.length > 2) alertas.push(`São ${c.cards.length} cards: decida cada um. O caso só fecha quando sobra um, ou quando você diz que os outros ficam.`);
   if (c.alertaDeFora) alertas.push(`${c.alertaDeFora}.`);
-  return { certeza: alertas.length ? 'confira' : 'firme', alertas };
+  return { certeza: alertas.length || contra ? 'confira' : 'firme', alertas };
 }
 
 /** A parte da claquete que difere entre os cards, marcada no texto. */
@@ -454,65 +453,41 @@ function ClaqueteExata({ card, todos }: { card: Card; todos: Card[] }) {
 
 function PainelDoCaso({ c, r, agir, ir }: { c: Caso; r: Revisao; agir: Agir; ir: (t: Tambem) => void }) {
   const abertos = r.cardsAbertos(c);
-  const { certeza, alertas } = analisar(c, abertos);
-  const palpite = c.palpite !== null && abertos.includes(c.cards[c.palpite]) ? c.cards[c.palpite] : null;
-  const [sai, setSai] = useState<string[]>(certeza === 'firme' && palpite ? [palpite.codigo] : []);
-  const [confirmando, setConfirmando] = useState(false);
+  const { alertas } = analisar(c, abertos);
+  const [apagando, setApagando] = useState<string | null>(null);
   const [tempo, setTempo] = useState(false);
-  const saem = abertos.filter((x) => sai.includes(x.codigo));
-  const ficam = abertos.filter((x) => !sai.includes(x.codigo));
-  const marcar = (codigo: string) => (setConfirmando(false), setSai((s) => (s.includes(codigo) ? s.filter((x) => x !== codigo) : s.length < abertos.length - 1 ? [...s, codigo] : [...s.slice(1), codigo])));
-  const arriscado = certeza !== 'firme' || saem.some((x) => x !== palpite);
-  const artesQueSaem = saem.flatMap((x) => x.artes.filter((a) => a.entregue).map((a) => `${a.nome} (${x.codigo})`));
   const nomes = [...new Set(abertos.flatMap((x) => x.artes.map((a) => a.nome)))];
   const difere = (f: (x: Card) => string) => new Set(abertos.map(f)).size > 1;
-  const apagar = () => {
-    const codigos = saem.map((x) => x.codigo);
-    setConfirmando(false);
-    setSai([]);
-    agir(c.id, 'duplicadas', `${c.titulo}: ${codigos.length === 1 ? 'apagada a Produção' : 'apagadas as Produções'} ${codigos.join(' e ')}. Fica ${ficam.map((x) => `o ${x.codigo}`).join(' e ')}`, codigos.map((k) => ({ rotulo: `${c.titulo}: apagado o ${k}`, pares: [[`card:${k}`, 'apagado']] })), 'Recriar a Produção');
+  const apagar = (card: Card) => {
+    setApagando(null);
+    agir(c.id, 'duplicadas', `${c.titulo}: apagada a Produção ${card.codigo}. Fica ${abertos.filter((x) => x !== card).map((x) => `o ${x.codigo}`).join(' e ')}`, [{ rotulo: `${c.titulo}: apagado o ${card.codigo}`, pares: [[`card:${card.codigo}`, 'apagado']] }], 'Recriar a Produção');
   };
   const naoE = (motivo: string) => agir(c.id, 'duplicadas', `${c.titulo}: ${motivo}`, [{ rotulo: `${c.titulo}: ${motivo}`, pares: [[`fim:${c.id}`, motivo]] }], 'Voltar a cobrar');
   return (
     <div className="pr-caso">
       <h3 className="pr-caso-titulo">{c.titulo}</h3>
-      {certeza === 'firme' && palpite ? (
-        <p className="pr-motivo pr-porque">
-          Por que o palpite: o {palpite.codigo} {c.motivo}. As artes são as mesmas nos dois.
+      {alertas.map((a) => (
+        <p key={a} className="pr-aviso">
+          <BolinhaDeEstado estado="falta" /> {a}
         </p>
-      ) : (
-        <CartaoDeAviso rotulo={certeza === 'sem' ? 'Sem palpite' : 'Confira antes de apagar'} como="div" className="pr-alerta">
-          <ul className="pr-lista-simples">
-            {alertas.map((a) => (
-              <li key={a}>{a}</li>
-            ))}
-          </ul>
-        </CartaoDeAviso>
-      )}
+      ))}
       <div className="pr-cards" role="table" aria-label={`Os cards de ${c.titulo}`}>
         <div className="pr-cards-cabeca" role="row">
-          <span role="columnheader">sai?</span>
           <span role="columnheader">card (a claquete como está nele)</span>
           <span role="columnheader">entrou</span>
           <span role="columnheader">etapa</span>
           <span role="columnheader">designer</span>
           <span role="columnheader">artes</span>
           <span role="columnheader">roteiro</span>
+          <span />
         </div>
         <Vagas itens={abertos.map((card, i) => ({ card, i }))} chave={(x) => `${x.card.codigo}:${x.i}`}>
           {({ card }) => {
-            const marcado = sai.includes(card.codigo);
+            const entreguesDele = card.artes.filter((a) => a.entregue).map((a) => a.nome);
+            const ficam = abertos.filter((x) => x !== card);
             return (
-              <div className="pr-card" role="row" data-sai={marcado || undefined}>
-                <span role="cell" className="pr-card-marca">
-                  {c.mesmoCard ? (
-                    <span className="pr-motivo">mesma linha</span>
-                  ) : (
-                    <button type="button" className="pr-marca" aria-pressed={marcado} aria-label={`${card.codigo}: ${marcado ? 'sai' : 'fica'}. Trocar`} onClick={() => marcar(card.codigo)}>
-                      {marcado ? 'sai' : 'fica'}
-                    </button>
-                  )}
-                </span>
+              <div className="pr-card-vaga">
+              <div className="pr-card" role="row">
                 <span role="cell" className="pr-card-nome">
                   {(difere((x) => x.claquete) || card.claquete !== c.titulo) && (
                     <b>
@@ -539,6 +514,40 @@ function PainelDoCaso({ c, r, agir, ir }: { c: Caso; r: Revisao; agir: Agir; ir:
                 <span role="cell" data-rotulo="roteiro" data-dif={difere((x) => x.roteiro) || undefined}>
                   {card.roteiro || 'sem roteiro'}
                 </span>
+                <span role="cell" className="pr-card-lixo">
+                  {!c.mesmoCard && (
+                    <button type="button" className="botao-icone pr-lixo" title={`Apagar ${oCard(card.codigo)}`} aria-label={`Apagar ${oCard(card.codigo)}`} aria-expanded={apagando === card.codigo} onClick={() => setApagando((a) => (a === card.codigo ? null : card.codigo))}>
+                      <Icone nome="lixo" tam={16} />
+                    </button>
+                  )}
+                </span>
+              </div>
+              <Dobra dobrada={apagando !== card.codigo}>
+                {apagando === card.codigo && (
+                  <ConfirmarApagar
+                    rotulo={`Apagar ${oCard(card.codigo)}`}
+                    visto={entreguesDele.length === 1 ? 'Vi a arte entregue que sai' : entreguesDele.length ? `Vi as ${entreguesDele.length} artes entregues que saem` : undefined}
+                    risco={
+                      entreguesDele.length > 0 ? (
+                        <ul className="pr-lista-simples pr-saem">
+                          {entreguesDele.map((a) => (
+                            <li key={a}>{a}</li>
+                          ))}
+                        </ul>
+                      ) : undefined
+                    }
+                    apagar={() => apagar(card)}
+                    cancelar={() => setApagando(null)}
+                  >
+                    Apaga a Produção <b>{card.codigo}</b> e a linha do Teable. O card do Trello fica.{' '}
+                    {ficam.map((x) => (
+                      <span key={x.codigo}>
+                        Fica o <b>{x.codigo}</b> ({x.designer || 'sem designer'}, {resumoDasArtes(x)} artes).{' '}
+                      </span>
+                    ))}
+                  </ConfirmarApagar>
+                )}
+              </Dobra>
               </div>
             );
           }}
@@ -546,7 +555,7 @@ function PainelDoCaso({ c, r, agir, ir }: { c: Caso; r: Revisao; agir: Agir; ir:
       </div>
       {nomes.length > 0 && !c.mesmoCard && (
         <div className="pr-bloco">
-          <h4>As artes pelo nome</h4>
+          <p className="pr-bloco-titulo">Artes de cada card</p>
           <div className="pr-artes" data-cards={abertos.length}>
             <span className="pr-artes-cabeca" />
             {abertos.map((x) => (
@@ -555,9 +564,8 @@ function PainelDoCaso({ c, r, agir, ir }: { c: Caso; r: Revisao; agir: Agir; ir:
               </span>
             ))}
             {nomes.map((nome) => {
-              const so = abertos.filter((x) => x.artes.some((a) => a.nome === nome)).length < abertos.length;
               return [
-                <span key={nome} className="pr-arte-nome" data-so={so || undefined}>
+                <span key={nome} className="pr-arte-nome">
                   {nome}
                 </span>,
                 ...abertos.map((x) => {
@@ -569,7 +577,7 @@ function PainelDoCaso({ c, r, agir, ir }: { c: Caso; r: Revisao; agir: Agir; ir:
                           <BolinhaDeEstado estado={arte.entregue ? 'entregue' : 'entrada'} /> {arte.entregue ? 'entregue' : 'por fazer'}
                         </>
                       ) : (
-                        <span className="pr-motivo">não tem</span>
+                        <span className="pr-nao-tem">não tem</span>
                       )}
                     </span>
                   );
@@ -597,30 +605,8 @@ function PainelDoCaso({ c, r, agir, ir }: { c: Caso; r: Revisao; agir: Agir; ir:
         </Dobra>
       </div>
       <div className="pr-caso-acoes">
-        {confirmando ? (
-          <ConfirmarApagar
-            rotulo={`Apagar ${saem.map((x) => `o ${x.codigo}`).join(' e ')}`}
-            visto={arriscado ? (artesQueSaem.length ? `Vi as ${artesQueSaem.length} artes entregues que saem` : 'Conferi: nenhuma arte entregue sai') : undefined}
-            risco={
-              arriscado && artesQueSaem.length > 0 ? (
-                <ul className="pr-lista-simples pr-saem">
-                  {artesQueSaem.map((a) => (
-                    <li key={a}>{a}</li>
-                  ))}
-                </ul>
-              ) : undefined
-            }
-            apagar={apagar}
-            cancelar={() => setConfirmando(false)}
-          >
-            Apaga {saem.length === 1 ? 'a Produção' : 'as Produções'} <b>{saem.map((x) => x.codigo).join(' e ')}</b> e a linha do Teable. O card do Trello fica.{' '}
-            {ficam.map((x) => (
-              <span key={x.codigo}>
-                Fica o <b>{x.codigo}</b> ({x.designer || 'sem designer'}, {resumoDasArtes(x)} artes).{' '}
-              </span>
-            ))}
-          </ConfirmarApagar>
-        ) : c.mesmoCard ? (
+        {c.mesmoCard ? (
+
           <div className="pr-acoes">
             <button type="button" className="botao pr-botao pr-agir" onClick={() => agir(c.id, 'duplicadas', `${c.titulo}: tirada a linha repetida do ${c.cards[0].codigo}. O card fica`, [{ rotulo: `${c.titulo}: tirada a linha repetida`, pares: [[`card:${c.id}:1`, 'linha']] }], 'Devolver a linha')}>
               Tirar a linha repetida
@@ -629,13 +615,9 @@ function PainelDoCaso({ c, r, agir, ir }: { c: Caso; r: Revisao; agir: Agir; ir:
           </div>
         ) : (
           <div className="pr-acoes">
-            <button type="button" className="botao pr-botao pr-agir" disabled={!saem.length} onClick={() => setConfirmando(true)}>
-              {saem.length ? `Apagar ${saem.map((x) => `o ${x.codigo}`).join(' e ')}…` : 'Marque o card que sai'}
-            </button>
             <button type="button" className="botao pr-botao pr-botao" onClick={() => naoE(abertos.length < c.cards.length ? 'os outros ficam' : 'não é duplicada (pedidos diferentes)')}>
               {abertos.length < c.cards.length ? 'Os outros ficam' : 'Não é duplicada'}
             </button>
-            {!saem.length && <span className="pr-motivo">Toque em “fica” no card que deve sair.</span>}
           </div>
         )}
       </div>
@@ -827,9 +809,9 @@ function SeletorDaProducao({ campo, p, opcoes, escolher }: { campo: CampoDaProdu
         <Icone nome="baixo" tam={12} traco={2} />
       </button>
       {campo === 'atracao' ? (
-        <SeletorDeAtracao aberto={aberto} atracoes={opcoes} ligar={ligar} cadastrar={async (nome, o) => (fechar(), escolher(nome, o.categoria || 'PROGRAMAS'))} fechar={fechar} claquete={p.claquete} />
+        <SeletorDeAtracao aberto={aberto} atracoes={opcoes} ligar={ligar} cadastrar={async (nome, o) => (fechar(), escolher(nome, o.categoria || 'PROGRAMAS'))} fechar={fechar} claquete={p.claquete} tituloNoPe={p.claquete} />
       ) : (
-        <SeletorFlutuante aberto={aberto}>
+        <SeletorFlutuante aberto={aberto} tituloNoPe={p.claquete}>
           <MenuLigar atracoes={opcoes} ligar={ligar} fechar={fechar} dica="Buscar redator" />
         </SeletorFlutuante>
       )}
@@ -954,14 +936,22 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
   const atracoesAVista = atracoes.filter((a) => (pilula === 'novos' ? a.novo : !pilula || r.faltasDaAtracao(a).includes(pilula as CampoDaAtracao) || ficam.has(a.id)));
 
   /* ── Produções ── */
-  const producoesAVista = producoes.filter((p) => (pilula === 'novos' ? p.novo : !pilula || r.faltasDaProducao(p).includes(pilula as CampoDaProducao)));
+  /** "18/12" vira 1218, para ordenar; sem data, vai para o fim. */
+  const diaDaEntrega = (e: string) => {
+    const m = /^(\d{1,2})\/(\d{1,2})/.exec(e);
+    return m ? Number(m[2]) * 100 + Number(m[1]) : 9999;
+  };
+  const producoesAVista = producoes.filter((p) => !pilula || r.faltasDaProducao(p).includes(pilula as CampoDaProducao)).sort((a, b) => diaDaEntrega(a.entrega) - diaDaEntrega(b.entrega));
+  // duas Produções com a mesma claquete à vista: o código do card diz qual é qual
+  const repetida = (p: Producao) => producoesAVista.some((q) => q !== p && q.claquete === p.claquete);
+  const nomeDe = (p: Producao) => (repetida(p) ? `${p.claquete} (${p.codigo})` : p.claquete);
   const ligar = (p: Producao, nome: string, categoria?: string) => {
     const pares: [string, string][] = [[`${p.id}:atracao`, nome]];
     if (categoria) pares.push([`nova:${nome}`, categoria]);
     // ligar a uma atração que ainda não tinha esta key grava a key nela também
     const semKey = ATRACOES.find((a) => a.nome === nome && r.faltasDaAtracao(a).includes('keys'));
     if (semKey) pares.push([`${semKey.id}:keys`, p.key]);
-    const texto = `${p.claquete}: ${categoria ? `${nome} cadastrada em ${categoria} e ligada` : `atração ${nome}`}`;
+    const texto = `${nomeDe(p)}: ${categoria ? `${nome} cadastrada em ${categoria} e ligada` : `atração ${nome}`}`;
     agir(p.id, 'producoes', texto, [{ rotulo: texto, pares }]);
   };
   const cadastradasHoje = Object.keys(r.marcas).filter((k) => k.startsWith('nova:')).map((k) => k.slice(5));
@@ -978,7 +968,8 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
     for (const a of atracoesAVista)
       for (const campo of r.faltasDaAtracao(a)) {
         if (pilula && pilula !== 'novos' && campo !== pilula) continue;
-        const p = a.palpites[campo];
+        // o caminho não vai no lote: a sugestão dele é incompleta, e a pessoa completa na linha
+        const p = campo === 'projeto' || campo === 'output' ? undefined : a.palpites[campo];
         const liga = p && campo === 'keys' ? esperamPelaKey(p.valor) : [];
         doLote.push({ chave: `${a.id}:${campo}`, nome: a.nome, campo, valor: p?.valor ?? '', monte: !p ? 'sem' : p.aviso ? 'aviso' : 'pronto', nota: p?.aviso ?? (liga.length ? `liga ${plural(liga.length, 'Produção', 'Produções')}: ${porPraca(liga)}` : undefined), item: p ? itemDaAtracao(a, campo, p.valor) : undefined });
       }
@@ -1001,6 +992,8 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
   const daPraca = pessoa.pracas ? ` de ${pessoa.pracas.join(' e ')}` : praca ? ` ${praca === 'RJ' ? 'do' : 'de'} ${praca}` : '';
   const proxima = minhas.find((l) => l.id !== aba && total[l.id] > 0);
   const filtrando = !!pilula || !!busca.trim();
+  // com a praça escolhida, o que ainda há desta lista nas outras praças
+  const noutrasPracas = !!praca && (aba === 'producoes' ? PRODUCOES.some((p) => p.praca !== praca && r.faltasDaProducao(p).length > 0) : aba === 'duplicadas' ? CASOS.some((c) => c.praca !== praca && r.casoAberto(c)) : aba === 'manutencao' ? AVISOS.some((a) => a.praca !== praca && r.avisoAberto(a)) : false);
   const fim = (
     <div className="pr-fim">
       {filtrando && lista && total[lista.id] > 0 ? (
@@ -1013,12 +1006,16 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
       ) : (
         <>
           <Vazio>{busca.trim() ? `Nada com “${busca.trim()}”.` : `Acabou: nada mais em ${lista?.nome ?? ''}${lista?.comPraca ? daPraca : ''}.`}</Vazio>
-          {proxima ? (
-            <button type="button" className="botao pr-botao primario" data-fim onClick={() => abrir(proxima.id)}>
-              Ir para {proxima.nome} ({total[proxima.id]})
+          {praca && noutrasPracas ? (
+            <button type="button" className="botao pr-botao primario" data-fim onClick={() => setPraca(null)}>
+              Ver todas as praças
             </button>
           ) : (
-            !busca.trim() && <p className="pr-motivo">Tudo o que é seu está em dia.</p>
+            proxima && (
+              <button type="button" className="botao pr-botao primario" data-fim onClick={() => abrir(proxima.id)}>
+                Ir para {proxima.nome}
+              </button>
+            )
           )}
         </>
       )}
@@ -1049,7 +1046,7 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
     aba === 'atracoes'
       ? [...CAMPOS_DA_ATRACAO.map((c) => ({ id: c, nome: `sem ${NOME_DO_CAMPO[c]}`, n: atracoes.filter((a) => r.faltasDaAtracao(a).includes(c)).length })), { id: 'novos', nome: 'desde ontem', n: atracoes.filter((a) => a.novo).length }]
       : aba === 'producoes'
-        ? [{ id: 'atracao', nome: 'sem atração', n: producoes.filter((p) => r.faltasDaProducao(p).includes('atracao')).length }, { id: 'redator', nome: 'sem redator', n: producoes.filter((p) => r.faltasDaProducao(p).includes('redator')).length }, { id: 'novos', nome: 'desde ontem', n: producoes.filter((p) => p.novo).length }]
+        ? [{ id: 'atracao', nome: 'sem atração', n: producoes.filter((p) => r.faltasDaProducao(p).includes('atracao')).length }, { id: 'redator', nome: 'sem redator', n: producoes.filter((p) => r.faltasDaProducao(p).includes('redator')).length }]
         : aba === 'duplicadas'
           ? [{ id: 'firme', nome: 'palpite firme', n: casos.filter((c) => certezaDe(c) === 'firme').length }, { id: 'confira', nome: 'confira', n: casos.filter((c) => certezaDe(c) === 'confira').length }, { id: 'sem', nome: 'sem palpite', n: casos.filter((c) => certezaDe(c) === 'sem').length }, { id: 'novos', nome: 'desde ontem', n: casos.filter((c) => c.novo).length }]
           : [];
@@ -1063,7 +1060,7 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
     </button>
   );
   const atracaoAtiva = aba === 'atracoes' ? atracoesAVista.find((a) => a.id === ativo) : undefined;
-  const comPainel = largo && !conferindo && (aba === 'atracoes' || aba === 'duplicadas');
+  const comPainel = largo && !conferindo && ((aba === 'atracoes' && !!atracaoAtiva) || (aba === 'duplicadas' && !!casoAtivo));
 
   return (
     <div
@@ -1079,9 +1076,15 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
     >
       <div className="pr-titulo">
         <h1>Pendências</h1>
-        <p className="pr-quem">
-          {pessoa.nome}, {pessoa.papel}. {pessoa.pracas ? `Você resolve as Produções ${daPraca.trim()}.` : 'Você resolve tudo, em todas as praças.'}
-        </p>
+        {pessoa.pracas ? (
+          <span className="pr-pracas">
+            {pessoa.pracas.map((s) => (
+              <SeloDaPraca key={s} praca={s} />
+            ))}
+          </span>
+        ) : (
+          <EscolhaNoBalao className="pr-praca" valor={praca ?? TODAS_AS_PRACAS} opcoes={[{ id: TODAS_AS_PRACAS, nome: 'Todas as praças' }, ...PRACAS.map((s) => ({ id: s, nome: s }))]} escolher={(id) => (setPraca(id === TODAS_AS_PRACAS ? null : (id as Praca)), setAtivo(null))} rotulo="Filtrar pela praça" titulo="Praça" largura={200} alvoDeToque noPeNoCelular />
+        )}
       </div>
 
       <div className="pr-barra" ref={barra}>
@@ -1092,18 +1095,8 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
           <AbaDaLista nome="Resolvidos" icone={<Icone nome="historico" tam={16} />} classe={passos.length ? 'pr-aba' : 'pr-aba pr-aba-vazia'} aba={{ ativa: aba === 'resolvidos', total: passos.length, abrir: () => abrir('resolvidos') }} />
         </div>
       </div>
-      {lista && !conferindo && (pilulas.some((p) => p.n > 0) || lista.comPraca) && (
+      {lista && !conferindo && pilulas.some((p) => p.n > 0) && (
         <div className="pr-filtros">
-          {lista.comPraca &&
-            (pessoa.pracas ? (
-              <span className="pr-pracas">
-                {pessoa.pracas.map((s) => (
-                  <SeloDaPraca key={s} praca={s} />
-                ))}
-              </span>
-            ) : (
-              <EscolhaNoBalao className="pr-praca" valor={praca ?? TODAS_AS_PRACAS} opcoes={[{ id: TODAS_AS_PRACAS, nome: 'Todas as praças' }, ...PRACAS.map((s) => ({ id: s, nome: s }))]} escolher={(id) => (setPraca(id === TODAS_AS_PRACAS ? null : (id as Praca)), setAtivo(null))} rotulo="Filtrar pela praça" titulo="Praça" largura={200} alvoDeToque noPeNoCelular />
-            ))}
           <span className="pr-pilulas" role="group" aria-label="Filtrar pelo que falta">
             {pilulas.filter((p) => p.n > 0 || pilula === p.id).map((p) => (
               <PilulaDeFiltro key={p.id} ligado={pilula === p.id} n={p.n} alternar={() => (setPilula((x) => (x === p.id ? null : p.id)), setFicam(new Set()), setAtivo(null))}>
@@ -1140,7 +1133,9 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
                       {faltas.map((c) => {
                         const p = a.palpites[c];
                         const liga = p && c === 'keys' ? esperamPelaKey(p.valor) : [];
-                        return <Falta key={c} campo={c} de={a.nome} palpite={p} opcoes={opcoesDaAtracao(c, p)} gravar={(v) => gravarNaAtracao(a, c, v)} conferir={conferirNaAtracao(a, c)} extra={liga.length ? ` · liga ${plural(liga.length, 'Produção', 'Produções')}: ${porPraca(liga)}` : undefined} dica={c === 'projeto' || c === 'output' ? (p ? undefined : 'sem palpite') : undefined} />;
+                        const categoria = r.valor(a.id, 'categoria') ?? a.categoria;
+                        const caminho = c === 'projeto' || c === 'output';
+                        return <Falta key={c} campo={c} de={a.nome} palpite={caminho ? undefined : p} certo={caminho ? parteCerta(p?.valor, categoria) : undefined} opcoes={opcoesDaAtracao(c, p)} gravar={(v) => gravarNaAtracao(a, c, v)} conferir={conferirNaAtracao(a, c)} extra={liga.length ? ` · liga ${plural(liga.length, 'Produção', 'Produções')}: ${porPraca(liga)}` : undefined} dica={caminho ? `A sugestão vai até a pasta de ${categoria}. Complete o caminho.` : undefined} />;
                       })}
                     </div>
                     {!largo && (
@@ -1155,21 +1150,22 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
           ) : aba === 'producoes' ? (
             <Vagas itens={producoesAVista} chave={(p) => p.id} vazio={fim}>
               {(p) => {
-                const faltas = r.faltasDaProducao(p).filter((c) => !pilula || pilula === 'novos' || c === pilula);
+                const faltas = r.faltasDaProducao(p).filter((c) => !pilula || c === pilula);
                 return (
                   <div className="pr-linha pr-producao" data-linha={p.id}>
                     <div className="pr-producao-quem">
                       <span className="pr-producao-nome">
                         <b>{p.claquete}</b>
                         <SeloDaPraca praca={p.praca} />
+                        {repetida(p) && <span className="pr-codigo">{p.codigo}</span>}
                       </span>
                       <span className="pr-frase">
                         entrega {p.entrega} <BotaoDoTrello href="https://trello.com/c/ficticio" pequeno />
                       </span>
                     </div>
                     <div className="pr-producao-seletores">
-                      {faltas.includes('atracao') && <SeletorDaProducao campo="atracao" p={p} opcoes={atracoesParaLigar} escolher={(nome, categoria) => ligar(p, nome, categoria)} />}
-                      {faltas.includes('redator') && <SeletorDaProducao campo="redator" p={p} opcoes={REDATORES} escolher={(v) => agir(p.id, 'producoes', `${p.claquete}: redator ${v}`, [{ rotulo: `${p.claquete}: redator ${v}`, pares: [[`${p.id}:redator`, v]] }])} />}
+                      <span className="pr-producao-coluna">{faltas.includes('atracao') && <SeletorDaProducao campo="atracao" p={p} opcoes={atracoesParaLigar} escolher={(nome, categoria) => ligar(p, nome, categoria)} />}</span>
+                      <span className="pr-producao-coluna">{faltas.includes('redator') && <SeletorDaProducao campo="redator" p={p} opcoes={REDATORES} escolher={(v) => agir(p.id, 'producoes', `${nomeDe(p)}: redator ${v}`, [{ rotulo: `${nomeDe(p)}: redator ${v}`, pares: [[`${p.id}:redator`, v]] }])} />}</span>
                     </div>
                   </div>
                 );
@@ -1187,10 +1183,12 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
                       <Novo novo={c.novo} />
                       <b>{c.titulo}</b>
                       <SeloDaPraca praca={c.praca} />
-                      <span className="pr-certeza" data-certeza={certeza}>
-                        <BolinhaDeEstado estado={BOLINHA_DA_CERTEZA[certeza]} /> {NOME_DA_CERTEZA[certeza]}
-                      </span>
-                      <span className="pr-sub">{certeza === 'firme' && c.palpite !== null ? `sairia o ${c.cards[c.palpite].codigo}` : c.mesmoCard ? `o ${abertos[0].codigo}, duas vezes` : abertos.length > 2 ? `${abertos.length} cards: ${abertos.map((x) => x.codigo).join(', ')}` : abertos.map((x) => x.codigo).join(' e ')}</span>
+                      {pilula !== certeza && (
+                        <span className="pr-certeza" data-certeza={certeza}>
+                          <BolinhaDeEstado estado={BOLINHA_DA_CERTEZA[certeza]} /> {NOME_DA_CERTEZA[certeza]}
+                        </span>
+                      )}
+                      <span className="pr-sub">{c.mesmoCard ? 'o mesmo card, duas vezes' : plural(abertos.length, 'card', 'cards')}</span>
                       {!largo && <Icone nome="baixo" tam={13} />}
                     </button>
                     {!largo && (
@@ -1220,23 +1218,15 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
         {comPainel && (
           <aside className="pr-painel" aria-label="O contexto para decidir">
             <div className="pr-painel-rolo">
-            {aba === 'duplicadas' ? (
-              casoAtivo ? (
-                <PainelDoCaso key={`${casoAtivo.id}${r.cardsAbertos(casoAtivo).length}`} c={casoAtivo} r={r} agir={agir} ir={ir} />
-              ) : (
-                <Vazio pequeno>Nenhum caso aberto.</Vazio>
-              )
-            ) : atracaoAtiva ? (
-              <>
-                <h3>{atracaoAtiva.nome}</h3>
-                <ContextoDaAtracao a={atracaoAtiva} r={r} ligaveis={esperamPelaKey(r.valor(atracaoAtiva.id, 'keys') ?? atracaoAtiva.palpites.keys?.valor ?? '')} />
-              </>
+            {casoAtivo && aba === 'duplicadas' ? (
+              <PainelDoCaso key={`${casoAtivo.id}${r.cardsAbertos(casoAtivo).length}`} c={casoAtivo} r={r} agir={agir} ir={ir} />
             ) : (
-              <div className="pr-contexto">
-                <h3>O contexto</h3>
-                <p className="pr-motivo">Clique no nome de uma linha para ver aqui o que ajuda a decidir. O clique no nome só mostra: nada é gravado sem um botão.</p>
-                <p className="pr-motivo">Cada palpite traz o motivo embaixo.</p>
-              </div>
+              atracaoAtiva && (
+                <>
+                  <h3>{atracaoAtiva.nome}</h3>
+                  <ContextoDaAtracao a={atracaoAtiva} r={r} ligaveis={esperamPelaKey(r.valor(atracaoAtiva.id, 'keys') ?? atracaoAtiva.palpites.keys?.valor ?? '')} />
+                </>
+              )
             )}
             </div>
           </aside>

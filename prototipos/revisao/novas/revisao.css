@@ -1,5 +1,5 @@
-/* A peça nova das Pendências: só tokens, classes com o prefixo pr-. Sem "unha": a linha escolhida ganha o fundo
-   levemente tingido; o estado vai na bolinha, na etiqueta ou no texto. Nada rola por cima de canto arredondado: a
+/* A peça nova das Pendências: só tokens, classes com o prefixo pr-. Sem "unha": a linha escolhida se marca pelo peso
+   do nome; o estado vai na bolinha, na etiqueta ou no texto. Nada rola por cima de canto arredondado: a
    página rola inteira, e o painel do contexto rola num filho de dentro, com o recuo do raio. Nada fica solto no fundo
    da página (a --mesa): as listas, o contexto, os montes do lote, os grupos e os avisos ficam em superfícies, como as
    seções da Configuração (.cfg-secao: o --papel, o fio --regua e o raio de 18 px). */
@@ -11,11 +11,10 @@
 .pr-tela [data-foco], .pr-linha, .pr-aviso-cartao { scroll-margin: calc(var(--pr-barra) + 14px) 0 calc(var(--pr-pe) + 14px); }
 @keyframes pr-surgir { from { opacity: 0; transform: translateY(6px); } }
 
-/* o título e quem vê */
-.pr-titulo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; padding: 6px 0 12px; }
-.pr-quem { color: var(--tinta2); min-width: 0; overflow-wrap: anywhere; }
+/* o título e, ao lado dele, a praça: fica acima das listas e vale para todas */
+.pr-titulo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 6px 0 12px; }
 
-/* a barra que fica: as listas; a praça e as pílulas rolam com a página, juntas, à esquerda */
+/* a barra que fica: as listas; as pílulas rolam com a página */
 .pr-barra { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 8px 0; background: var(--mesa); border-bottom: 1px solid var(--regua); }
 .pr-abas { flex-wrap: wrap; gap: 4px; min-width: 0; }
 /* as abas: a escolhida na cor de realce (a do topo; pedido do usuário em 17/12/2026, por cima da regra da aba sóbria)
@@ -36,7 +35,7 @@
 
 /* os botões da peça: o texto pode quebrar, nunca cortar */
 .pr-botao { height: auto; min-height: 34px; padding: 6px 13px; white-space: normal; text-align: left; line-height: 1.25; font-size: 13.5px; }
-.pr-botao:focus-visible, .pr-linha-nome:focus-visible, .pr-marca:focus-visible, .pr-lapis:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
+.pr-botao:focus-visible, .pr-linha-nome:focus-visible, .pr-lixo:focus-visible, .pr-lapis:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
 .pr-agir { font-weight: 600; }
 .pr-quieto { color: var(--tinta2); font-weight: 500; }
 .pr-perigo { color: var(--perigo); border-color: color-mix(in srgb, var(--perigo) 40%, var(--regua)); font-weight: 600; }
@@ -51,7 +50,7 @@
 /* a superfície da lista de linhas (Atrações, Duplicadas, Resolvidos), a mesma da seção da Configuração */
 .pr-lista[data-superficie] { padding: 6px 8px; border: 1px solid var(--regua); border-radius: 18px; background: var(--papel); }
 .pr-lista[data-superficie] > :last-child > * > .pr-linha::after { display: none; }
-.pr-tela[data-aba='manutencao'] .pr-lista, .pr-tela[data-aba='resolvidos'] .pr-lista { max-width: 860px; }
+.pr-tela:is([data-aba='producoes'], [data-aba='manutencao'], [data-aba='resolvidos']) .pr-lista { max-width: 860px; }
 .pr-painel { position: sticky; top: calc(var(--pr-barra) + 14px); display: flex; min-width: 0; max-height: calc(100vh - var(--pr-barra) - 28px - var(--pr-pe)); padding: 14px 0; border: 1px solid var(--regua); border-radius: 18px; background: var(--papel); transition: max-height var(--medio) var(--suave); }
 .pr-painel-rolo { flex: 1; min-width: 0; overflow-y: auto; padding: 4px 20px; display: flex; flex-direction: column; gap: 12px; scrollbar-width: thin; }
 
@@ -59,8 +58,10 @@
 .pr-linha { position: relative; display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 6px 16px; align-items: start; padding: 10px 12px; border-radius: 10px; transition: background-color var(--rapido) var(--suave); }
 .pr-linha::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 0; height: 1px; background: var(--regua); }
 /* uma camada só por bloco: a superfície `--papel` sobre a mesa e, dentro dela, as partes separadas por fio ou espaço.
-   A linha escolhida só se tinge no computador, onde o contexto dela fica ao lado; no celular, ela abre embaixo */
-.pr-corpo[data-painel] .pr-linha[data-ativa] { background: var(--neutro); }
+   A linha escolhida não ganha fundo: o nome dela fica mais pesado
+   (com o contexto ao lado, os outros nomes ficam mais leves) */
+.pr-corpo[data-painel] .pr-linha:not([data-ativa]) .pr-linha-nome b { font-weight: 500; }
+.pr-corpo[data-painel] .pr-linha[data-ativa] .pr-linha-nome b { font-weight: 700; }
 .pr-linha-nome { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; min-width: 0; min-height: 34px; padding: 4px 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .pr-linha-nome b { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
 .pr-linha-nome[aria-expanded] { position: relative; padding-right: 26px; }
@@ -76,13 +77,12 @@
 /* a Falta: o campo, o valor com o motivo e as ações */
 .pr-faltas { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .pr-falta { display: grid; grid-template-columns: 66px minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; min-width: 0; }
-.pr-falta-campo { font: 500 11.5px/34px var(--mono); color: var(--falta); letter-spacing: 0.02em; }
-.pr-falta[data-gravado] .pr-falta-campo { color: var(--tinta3); }
+.pr-falta-campo { font: 500 12.5px/34px var(--sans); color: var(--tinta2); }
 .pr-falta-valor { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding-top: 7px; }
 .pr-falta-acoes { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
 .pr-valor { overflow-wrap: anywhere; min-width: 0; }
 .pr-motivo { color: var(--tinta2); font-size: 12.5px; overflow-wrap: anywhere; min-width: 0; }
-.pr-aviso { display: inline-flex; align-items: baseline; gap: 6px; margin: 0; color: var(--falta); font-size: 12.5px; font-weight: 500; overflow-wrap: anywhere; min-width: 0; }
+.pr-aviso { display: flex; align-items: baseline; gap: 6px; margin: 0; color: var(--falta); font-size: 12.5px; font-weight: 500; overflow-wrap: anywhere; min-width: 0; }
 .pr-keys { display: inline-flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .pr-key { padding: 1px 7px; border: 1px solid var(--regua-forte); border-radius: var(--raio-etiqueta); background: var(--papel); font: 500 12px/1.6 var(--mono); overflow-wrap: anywhere; min-width: 0; }
 /* escrever o valor: o caminho é sempre o campo de caminho do app, em linhas (clicar nele edita, como no card); as keys,
@@ -93,17 +93,19 @@
 /* aceitar a sugestão: o check neutro, uma ação (o estado continua na bolinha) */
 .pr-aceitar { justify-content: center; width: 34px; min-width: 34px; padding: 0; color: var(--tinta); }
 .pr-aceitar-dentro { color: var(--tinta); }
-.pr-aceitar-dentro[data-mudado] { visibility: hidden; }
+.pr-incompleto { cursor: help; }
 .pr-tela .pr-chips { max-width: 360px; margin: -4px 0 2px; background: var(--papel); }
 
-/* as Produções: o grupo da key e os membros */
-/* a Produção: quem é à esquerda, o seletor do card ao lado; no celular, um embaixo do outro */
+/* a Produção: quem é à esquerda e, logo depois, o seletor do card em colunas fixas (a atração sempre na primeira, o
+   redator na segunda); no celular, um embaixo do outro */
 .pr-producao { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.pr-producao-coluna { display: flex; flex: none; width: 190px; min-width: 0; }
+.pr-producao-coluna:empty { visibility: hidden; }
 .pr-producao-quem { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
 .pr-producao-nome { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; min-width: 0; }
 .pr-producao-nome b { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
 .pr-producao .pr-frase { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
-.pr-producao-seletores { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-width: 0; }
+.pr-producao-seletores { display: flex; align-items: center; gap: 6px 14px; min-width: 0; }
 .pr-seletor { flex: none; max-width: 100%; padding-left: 8px; }
 .pr-frase { color: var(--tinta2); font-size: 12.5px; overflow-wrap: anywhere; }
 .pr-tambem { display: flex; align-items: baseline; gap: 6px; color: var(--tinta2); font-size: 12.5px; overflow-wrap: anywhere; }
@@ -130,35 +132,42 @@
 .pr-caso-titulo { display: none; }
 .pr-painel .pr-caso-titulo { display: block; }
 .pr-conta { font: 500 12px var(--mono); color: var(--tinta3); }
-.pr-alerta { padding: 10px 14px; }
-.pr-cards { container-type: inline-size; display: flex; flex-direction: column; min-width: 0; padding: 2px 0; border: 1px solid var(--regua); border-radius: 12px; }
-.pr-cards-cabeca, .pr-card { display: grid; grid-template-columns: 50px minmax(0, 2.3fr) minmax(0, 1.25fr) minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(0, 1fr); gap: 2px 12px; align-items: start; padding: 9px 12px; font-size: 13px; }
+/* a tabela dos cards não é uma caixa: dentro da superfície, só o fio entre os cards */
+.pr-cards { container-type: inline-size; display: flex; flex-direction: column; min-width: 0; }
+.pr-cards-cabeca, .pr-card { display: grid; grid-template-columns: minmax(0, 2.3fr) minmax(0, 1.25fr) minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(0, 1fr) 34px; gap: 2px 12px; align-items: start; padding: 9px 0; font-size: 13px; }
 .pr-cards-cabeca { font: 500 11px var(--mono); color: var(--tinta3); padding-block: 6px; }
-.pr-card { border-top: 1px solid var(--regua); transition: background-color var(--rapido) var(--suave); overflow-wrap: anywhere; }
+.pr-card { overflow-wrap: anywhere; }
+.pr-card-vaga { border-top: 1px solid var(--regua); }
+/* a confirmação do card abre dentro da vaga dele, sem caixa própria */
+.pr-card-vaga .pr-confirmar { padding: 2px 0 14px; border: 0; border-radius: 0; }
 .pr-card > * { min-width: 0; }
-.pr-card[data-sai] { background: var(--falta-fundo); }
 .pr-card [data-dif] { font-weight: 600; }
 .pr-card-nome { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .pr-card-nome b { font-weight: 600; }
-.pr-marca { min-width: 50px; height: 32px; border: 1px solid var(--regua-forte); border-radius: 8px; background: var(--papel); color: var(--tinta2); font: 600 12.5px var(--sans); cursor: pointer; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave), border-color var(--rapido) var(--suave); }
-.pr-marca[aria-pressed='true'] { background: var(--tinta); border-color: var(--tinta); color: var(--papel); }
+/* a lixeira de cada card: apagar pede a confirmação, que abre embaixo do card */
+.pr-card-lixo { display: flex; justify-content: flex-end; }
+.pr-lixo { width: 34px; height: 34px; margin: -6px 0; color: var(--tinta2); }
+.pr-lixo:hover, .pr-lixo[aria-expanded='true'] { color: var(--perigo); }
 .pr-dif { padding: 0 3px; border-radius: 3px; background: var(--falta-fundo); color: var(--falta); box-shadow: inset 0 0 0 1px var(--falta); }
 .pr-dif-vazia { display: inline-block; width: 9px; height: 0.9em; margin: 0 1px; border-radius: 2px; box-shadow: inset 0 0 0 1px var(--falta); vertical-align: -1px; }
 @container (max-width: 620px) {
   .pr-cards-cabeca { display: none; }
-  .pr-cards-cabeca + * .pr-card { border-top: 0; }
-  .pr-card { grid-template-columns: 50px minmax(0, 1fr) minmax(0, 1fr); gap: 8px 12px; }
-  .pr-card-marca { grid-row: 1 / span 4; }
-  .pr-card-nome { grid-column: 2 / -1; }
+  .pr-cards-cabeca + * .pr-card-vaga { border-top: 0; }
+  .pr-card { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 8px 12px; }
+  .pr-card-nome { grid-column: 1 / span 2; }
+  .pr-card-lixo { grid-column: 3; grid-row: 1; }
+  .pr-card > [data-rotulo]:nth-child(even) { grid-column: 1; }
+  .pr-card > [data-rotulo]:nth-child(odd) { grid-column: 2 / -1; }
+  .pr-lixo { margin: 0; }
   .pr-card [data-rotulo]::before { content: attr(data-rotulo); display: block; font: 500 11px var(--mono); color: var(--tinta3); }
 }
 .pr-artes { display: grid; grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr)); gap: 3px 12px; width: 100%; font-size: 13px; }
 .pr-artes[data-cards='3'] { grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr)); }
 .pr-arte-nome { overflow-wrap: anywhere; min-width: 0; }
-.pr-arte-nome[data-so] { font-weight: 600; color: var(--falta); }
+.pr-bloco-titulo { font-weight: 600; font-size: 13px; }
+.pr-nao-tem { color: var(--tinta3); }
 .pr-arte-estado { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .pr-tempo { padding-top: 6px; color: var(--tinta2); }
-.pr-porque { padding: 0 2px; }
 .pr-painel .pr-caso-acoes { position: sticky; bottom: -4px; margin: 0 -4px; padding: 12px 4px 4px; background: var(--papel); border-top: 1px solid var(--regua); }
 
 /* o apagar: a confirmação no lugar dos botões */
@@ -218,6 +227,9 @@ label.pr-monte-linha:hover { background: var(--neutro); }
   .pr-tela h1 { font-size: 30px; }
   .pr-linha, .pr-producao { grid-template-columns: minmax(0, 1fr); padding: 10px 8px; }
   .pr-producao { align-items: start; }
+  .pr-producao-seletores { flex-wrap: wrap; }
+  .pr-producao-coluna { width: auto; }
+  .pr-producao-coluna:empty { display: none; }
   .pr-falta { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .pr-falta-campo { line-height: 1.4; }
   .pr-falta-valor { padding-top: 0; }
@@ -231,16 +243,19 @@ label.pr-monte-linha:hover { background: var(--neutro); }
 }
 /* o toque: alvos de 44 px */
 @media (max-width: 600px), (pointer: coarse) {
-  .pr-botao, .pr-linha-nome, .pr-marca, .pr-chips, .pr-visto, .pr-monte-linha { min-height: 44px; }
-  .pr-marca { height: 44px; }
-  .pr-lapis, .pr-aceitar { width: 44px; height: 44px; }
+  .pr-botao, .pr-linha-nome, .pr-chips, .pr-visto, .pr-monte-linha { min-height: 44px; }
+  .pr-lapis, .pr-aceitar, .pr-lixo { width: 44px; height: 44px; }
   .pr-seletor button { min-height: 44px; }
   .pr-abas > button, .pr-pilulas > button { min-height: 44px; }
   .pr-escolha > button { min-height: 44px; min-width: 44px; }
   .pr-tela [class~='botao-texto'] { min-height: 44px; padding-inline: 6px; }
 }
-/* no celular, as cinco listas cabem numa linha só; se a contagem crescer, a linha rola de lado, sem barra */
+/* no celular, as cinco listas cabem numa linha só; se a contagem crescer, a linha rola de lado, sem barra. As pílulas
+   também ficam numa linha que rola de lado, até a beira da tela */
 @media (max-width: 600px) {
+  .pr-filtros { margin-inline: -16px; padding-top: 8px; }
+  .pr-pilulas { flex-wrap: nowrap; overflow-x: auto; padding-inline: 16px; scrollbar-width: none; }
+  .pr-pilulas > * { flex: none; }
   .pr-abas { flex-wrap: nowrap; gap: 0; overflow-x: auto; scrollbar-width: none; }
   .pr-abas > .pr-aba { gap: 4px; padding-inline: 5px; }
   .pr-abas > .pr-aba :is(sup, b) { min-width: 18px; padding: 0 5px; }
