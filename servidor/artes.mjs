@@ -23,6 +23,8 @@ const { versoesDoRoteiro } = await import('../src/modelo/versoesDoRoteiro.ts');
 // #401: o texto de cada versão guardada e as "editou o texto" iguais à anterior (depois do gancho: o módulo importa o exportar)
 export const { semAsIguais, textoDaVersao } = await import('../src/modelo/versoesDoTexto.ts');
 const { diaEmSaoPaulo } = await import('../src/modelo/pauta.ts');
+// #598: o redator gravado no Roteiro pelas Pendências, pela regra da revisão (depois do gancho: o módulo importa o exportar)
+export const { metaComRedator } = await import('../src/modelo/redator.ts');
 
 /** O clique no fogo da arte (BAIXA → MÉDIA → ALTA → BAIXA), pela regra do editor (#147: a janela do After também). */
 export { subirComplexidade };

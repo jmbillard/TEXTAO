@@ -1,17 +1,19 @@
 import { useState, type ReactNode } from 'react';
 import { CAMPOS_DA_PRODUCAO, type CampoDaProducao, type ProducaoDasPendencias } from '../modelo/pendencias';
 import { hojeEmBrasilia } from '../modelo/vocabularios';
-import { BolinhaDeEstado, BotaoDoTrello } from './pecas';
-import { SeletorDeAtracao, type OpcoesDoCadastro } from './pecasDosCadastros';
+import { BolinhaDeEstado, BotaoDoTrello, EscolhaDeNome } from './pecas';
+import { SeletorDeAtracao, SeletorFlutuante, type OpcoesDoCadastro } from './pecasDosCadastros';
 import { SeloDaPraca } from './SeloDaPraca';
 import { dataCurta } from './util';
 import { ValorDoSeletor } from './ValorDoSeletor';
 
-/* As Produções com falta das Pendências (#597). Cada Produção é um cartão de uma linha no computador: a claquete, a
-   praça, a entrega e o "Abrir no Trello" discreto, e um seletor por campo que falta, cada um na sua coluna fixa, na
-   ordem de `CAMPOS_DA_PRODUCAO`. O seletor é o do card aberto (o `ValorDoSeletor` e o `SeletorDeAtracao` com a busca,
-   as sugeridas pela claquete e o "Cadastrar «nome»"); no celular, a folha no pé com a claquete no título. Escolher
-   grava (pelas Pendências, que guardam o passo nos Resolvidos), sem confirmar. */
+/* As Produções com falta das Pendências (#597, #598). Cada Produção é um cartão de uma linha no computador: a claquete,
+   a praça, a entrega e o "Abrir no Trello" discreto, e um seletor por campo que falta, cada um na sua coluna fixa, na
+   ordem de `CAMPOS_DA_PRODUCAO` (a atração sempre na primeira, o redator na segunda). Os dois abrem pelo botão do card
+   aberto (`ValorDoSeletor`) e flutuam no balão dele (`SeletorFlutuante`); no celular, a folha no pé com a claquete no
+   título. A atração usa o `SeletorDeAtracao` (a busca, as sugeridas pela claquete e o "Cadastrar «nome»"); o redator,
+   a `EscolhaDeNome` da revisão, sem o palpite. Escolher grava (pelas Pendências, que guardam o passo nos Resolvidos),
+   sem confirmar. */
 
 /** A entrega como a tela mostra: "entrega 18/12" (o dia de São Paulo); sem data, "sem prazo". */
 const textoDaEntrega = (iso: string | null) => (iso ? `entrega ${dataCurta(hojeEmBrasilia(new Date(iso)))}` : 'sem prazo');
@@ -27,20 +29,45 @@ interface SeletorDoCampo {
   cadastrar?: CadastrarNaFalta;
 }
 
-/** O seletor de cada campo: o botão do card aberto e o balão por cima, que fecha ao escolher. */
-const SELETORES: { [C in CampoDaProducao]: (s: SeletorDoCampo & { aberto: boolean; fechar: () => void }) => ReactNode } = {
-  atracao: ({ claquete, opcoes, escolher, cadastrar, aberto, fechar }) => (
-    <SeletorDeAtracao aberto={aberto} atracoes={opcoes} ligar={(nome) => (fechar(), escolher(nome))} cadastrar={cadastrar} fechar={fechar} claquete={claquete} tituloNoPe={claquete} />
+/** O botão do card aberto que abre o seletor. */
+type BotaoDoSeletor = (aberto: boolean, alternar: () => void) => ReactNode;
+
+/** O seletor de cada campo: o botão e o balão por cima, que fecha ao escolher. */
+const SELETORES: { [C in CampoDaProducao]: (s: SeletorDoCampo & { botao: BotaoDoSeletor }) => ReactNode } = {
+  atracao: (s) => <SeletorDaAtracao {...s} />,
+  redator: ({ claquete, opcoes, escolher, botao }) => (
+    <EscolhaDeNome
+      rotulo="Redator"
+      valor=""
+      opcoes={() => opcoes}
+      mudar={escolher}
+      semente={`${claquete}redator`}
+      botao={botao}
+      envolver={(lista, aberta) => (
+        <SeletorFlutuante aberto={aberta} tituloNoPe={claquete}>
+          {lista}
+        </SeletorFlutuante>
+      )}
+    />
   ),
 };
 
-function SeletorDaFalta({ campo, nome, convite, ...s }: SeletorDoCampo & { campo: CampoDaProducao; nome: string; convite: string }) {
+function SeletorDaAtracao({ claquete, opcoes, escolher, cadastrar, botao }: SeletorDoCampo & { botao: BotaoDoSeletor }) {
   const [aberto, setAberto] = useState(false);
   const fechar = () => setAberto(false);
   return (
+    <>
+      {botao(aberto, () => setAberto((a) => !a))}
+      <SeletorDeAtracao aberto={aberto} atracoes={opcoes} ligar={(nome) => (fechar(), escolher(nome))} cadastrar={cadastrar} fechar={fechar} claquete={claquete} tituloNoPe={claquete} />
+    </>
+  );
+}
+
+function SeletorDaFalta({ campo, nome, convite, ...s }: SeletorDoCampo & { campo: CampoDaProducao; nome: string; convite: string }) {
+  const botao: BotaoDoSeletor = (aberto, alternar) => <ValorDoSeletor valor="" convite={convite} aberto={aberto} alternar={alternar} contorno={false} rotulo={`${nome} de ${s.claquete}`} />;
+  return (
     <span className="cu-pessoa-lugar pd-seletor" data-campo={campo}>
-      <ValorDoSeletor valor="" convite={convite} aberto={aberto} alternar={() => setAberto((a) => !a)} contorno={false} rotulo={`${nome} de ${s.claquete}`} />
-      {SELETORES[campo]({ ...s, aberto, fechar })}
+      {SELETORES[campo]({ ...s, botao })}
     </span>
   );
 }

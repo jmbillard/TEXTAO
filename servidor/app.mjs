@@ -67,7 +67,7 @@ import { ehSessaoDaTarde } from './exibicao.mjs';
 import { chaveDaClaquete, registrarVocabulario } from '../src/modelo/vocabularios.ts';
 import { atracaoPelaEstrutura } from '../src/modelo/estruturaDaClaquete.ts';
 import { MARCA_TODAS, pracaDaSigla, pracaPadrao, pracasDaConfiguracao, pracasDoTrello, pracasParaONavegador, pracasRegistradas, semPracaNoComeco, semPracaNoFim, siglasDasPracas } from '../src/modelo/pracas.ts';
-import { acertarNArtesUmaVez, artesComOEstado, artesParaOCardDoTexto, contarArtes, espalhadasDoTexto, foraDoCardDoTexto, fogoNoNivel, itensDoTexto, semAsIguais, textoDaVersao, textoDoRoteiro, versoesLidas } from './artes.mjs';
+import { acertarNArtesUmaVez, artesComOEstado, artesParaOCardDoTexto, contarArtes, espalhadasDoTexto, foraDoCardDoTexto, fogoNoNivel, itensDoTexto, metaComRedator, semAsIguais, textoDaVersao, textoDoRoteiro, versoesLidas } from './artes.mjs';
 import { nivelDeUsoDeIa, usoDeIaNoNivel } from '../src/modelo/usoDeIa.ts';
 import { completarAsPracasSemOpcao, conferirSecaoPracas, criarOpcoesDasNovas, lerOQuadro, lerQuadro, lerSecaoPracas, mudancasDaSecao, pracasSalvas, secaoDoPedido } from './configuracao-pracas.mjs';
 import { criarPessoas } from './configuracao-pessoas.mjs';
@@ -1929,6 +1929,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     nomesDasAtracoes: async () => (await atracoesDoCadastro()).map((a) => a.nome),
     ligarAtracao: (corpo, quem) => ligarAtracaoNaProducao(corpo, quem),
     cadastrouAgora: (nome, email) => cadastrosDesfaziveis.cadastrouAgora(nome, email),
+    // #598: o redator das Produções sem redator vai para o Roteiro ligado
+    redatorDoRoteiro,
+    gravarRedatorNoRoteiro,
     veAsPendencias: veAsPendenciasDe,
     porDe,
     relogio,
@@ -2833,6 +2836,32 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       Y.applyUpdate(doc, guardado);
     }
     if (copiarMetaParaYdoc(doc, meta) && !sala) q.salvarYdoc.run(Y.encodeStateAsUpdate(doc), id);
+  }
+  /** O redator guardado no Roteiro (#598, as Pendências): '' sem ele; null sem o Roteiro. */
+  function redatorDoRoteiro(id) {
+    const linha = id ? q.um.get(id) : null;
+    if (!linha) return null;
+    try {
+      return String(JSON.parse(linha.meta)?.redator ?? '').trim();
+    } catch {
+      return '';
+    }
+  }
+  /**
+   * O redator gravado no Roteiro por fora da revisão (#598, as Pendências), pela regra do Escolher da revisão
+   * (`metaComRedator`) e pelo caminho dos metadados mudados por fora do editor: a meta no banco e no documento
+   * compartilhado (quem está com o roteiro aberto vê na hora); a fila e as telas das Produções releem.
+   * @returns { tinhaARevisar }, ou null sem o Roteiro
+   */
+  function gravarRedatorNoRoteiro(id, redator, quem, voltaARevisar = false) {
+    const linha = id ? q.um.get(id) : null;
+    if (!linha) return null;
+    const { meta, tinhaARevisar } = metaComRedator(JSON.parse(linha.meta), redator, voltaARevisar);
+    q.soMeta.run(JSON.stringify(meta), new Date().toISOString(), id);
+    metaNoYdoc(id, meta);
+    if (!linha.escrito) avisarFila('alterado', id, quem);
+    avisarAsTelas();
+    return { tinhaARevisar };
   }
   /** #548: as marcas de uso de IA da meta do Roteiro ({ chave: 1 a 4 }); {} sem o Roteiro ou sem marca. */
   function usoDeIaDoRoteiro(id) {

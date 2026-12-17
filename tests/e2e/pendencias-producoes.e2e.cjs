@@ -9,8 +9,14 @@
 // continua sem key e o passo aparece nos Resolvidos, de onde também se desfaz. A recusa do servidor volta ao cartão. No
 // computador (1440) e no celular (390), claro e escuro; sem unha, sem check verde, nada vaza para o lado.
 //
+// Depois, as Produções sem redator (#598): duas ganham um Roteiro sem redator (a Bola Rolando, também sem atração, e a
+// Mesa Posta, que acha a atração pela key). A pílula "sem redator" vem depois da "sem atração"; a atração fica sempre na
+// primeira coluna e o redator na segunda, nas mesmas colunas em todos os cartões. O redator se escolhe na `EscolhaDeNome`
+// da revisão, no balão do card (no celular, a folha no pé); escolher grava no Roteiro ligado, a falta sai do cartão, e
+// o Desfazer da caixinha devolve.
+//
 // Precisa do Playwright com o Chromium, instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:pendencias-producoes
-// Com CAPTURAS=pasta, grava as capturas (densidade 2).
+// Com CAPTURAS=pasta, grava as capturas (densidade 2). Com PARTE=atracao ou PARTE=redator, só uma das partes.
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
@@ -30,7 +36,8 @@ try {
 
 const CHEFE = 'chefe.ficticia@exemplo.com';
 const CAPTURAS = process.env.CAPTURAS || '';
-const VOCAB = { programas: [], redatores: [], editores: [], pauta: [] };
+const REDATORA = 'Redatora Fictícia';
+const VOCAB = { programas: [], redatores: [REDATORA, 'Redator Exemplo'], editores: [], pauta: [] };
 const card = (n) => `c0ffee${String(n).padStart(18, '0')}`;
 const LAJE = 'Show da Laje 27/12 RJ';
 const BOLA = 'Bola Rolando 14/12 RJ';
@@ -191,6 +198,99 @@ async function naTela(navegador, servidor, aparelho, tema) {
   console.log(`ok: ${nome}: a ordem da entrega, o código nas repetidas, a pílula, o seletor do card, o ligar com o foco e o Desfazer, os Resolvidos e a recusa`);
 }
 
+/** As Produções sem redator (#598): a Bola Rolando e a Mesa Posta com um Roteiro sem redator. */
+async function redatorNaTela(navegador, servidor, aparelho, tema) {
+  const nome = `${aparelho}-${tema === 'dark' ? 'escuro' : 'claro'}-redator`;
+  const celular = aparelho === 'celular';
+  const { ctx, p, erros } = await abrirTela(navegador, servidor, '#/pendencias/producoes', { pessoa: CHEFE, vocab: VOCAB, aparelho, contexto: { colorScheme: tema } });
+  const cartoes = p.locator('.pd-producao');
+  await cartoes.first().waitFor({ timeout: 30000 });
+  const contar = (n) => p.waitForFunction((n) => document.querySelectorAll('.vaga-y:not(.saindo) > .vaga-dentro > .pd-producao').length === n, n, { timeout: 10000 });
+  const cartao = (claquete) => cartoes.filter({ hasText: claquete });
+  const colunas = (claquete) => cartao(claquete).locator('.pd-producao-coluna');
+  const seletor = (claquete, campo) => cartao(claquete).locator(`.pd-seletor[data-campo="${campo}"] .cu-valor`);
+
+  // a Mesa Posta entra só pelo redator; a Bola Rolando tem as duas faltas
+  await contar(5);
+  assert.deepEqual(await cartoes.locator('.pd-producao-nome b').allTextContents(), [LAJE, BOLA, CORRIDA, CORRIDA, MESA]);
+  assert.deepEqual(await p.locator('.pd-pilulas .cfg-filtro').allTextContents(), ['sem atração', 'sem redator']);
+  // as duas colunas, a atração sempre na primeira e o redator na segunda
+  assert.deepEqual(await colunas(BOLA).evaluateAll((cs) => cs.map((c) => c.querySelector('.pd-seletor')?.getAttribute('data-campo') ?? '')), ['atracao', 'redator']);
+  assert.deepEqual(await colunas(MESA).evaluateAll((cs) => cs.map((c) => c.querySelector('.pd-seletor')?.getAttribute('data-campo') ?? '')), ['', 'redator']);
+  assert.equal(await seletor(BOLA, 'redator').textContent(), 'escolher o redator');
+  const [atracaoDaBola, redatorDaBola, redatorDaMesa] = await Promise.all([seletor(BOLA, 'atracao'), seletor(BOLA, 'redator'), seletor(MESA, 'redator')].map((l) => l.evaluate((el) => el.getBoundingClientRect())));
+  if (celular) assert.ok(atracaoDaBola.top <= redatorDaBola.top && (atracaoDaBola.top < redatorDaBola.top || atracaoDaBola.left < redatorDaBola.left), `${nome}: no celular, a atração antes do redator`);
+  else {
+    assert.ok(atracaoDaBola.right <= redatorDaBola.left, `${nome}: a atração na primeira coluna, o redator na segunda`);
+    assert.equal(Math.round(redatorDaBola.left), Math.round(redatorDaMesa.left), `${nome}: o redator na mesma coluna em todos os cartões`);
+    const altura = await cartao(BOLA).evaluate((el) => el.getBoundingClientRect().height);
+    assert.ok(altura < 70, `${nome}: as duas faltas numa linha só (${altura}px)`);
+  }
+  await coerente(p, `${nome}, as duas colunas`);
+  await capturar(p, `${nome}-1-colunas`);
+
+  // a pílula "sem redator" filtra
+  await p.locator('.pd-pilulas .cfg-filtro', { hasText: 'sem redator' }).click();
+  await contar(2);
+  assert.deepEqual(await p.locator('.vaga-y:not(.saindo) > .vaga-dentro > .pd-producao .pd-producao-nome b').allTextContents(), [BOLA, MESA]);
+  await p.locator('.pd-pilulas .cfg-filtro', { hasText: 'sem redator' }).click();
+  await contar(5);
+
+  // a EscolhaDeNome da revisão no balão do card, sem palpite; no celular, a folha no pé com a claquete no título
+  await seletor(MESA, 'redator').click();
+  const balao = p.locator('.seletor-atracao:not(.saindo)');
+  await balao.waitFor();
+  assert.equal(await balao.locator('.escolha-nome-menu').count(), 1, 'a lista da EscolhaDeNome');
+  assert.equal(await balao.locator('.sugerido, .palpite-a-mao').count(), 0, 'sem o palpite');
+  assert.deepEqual(await balao.getByRole('option').allTextContents(), [REDATORA, 'Redator Exemplo']);
+  if (celular) {
+    assert.equal(await balao.evaluate((el) => el.classList.contains('no-pe')), true, 'no celular, a folha no pé');
+    assert.equal(await texto(balao.locator('.seletor-atracao-titulo')), MESA);
+  }
+  await p.waitForTimeout(300);
+  await coerente(p, `${nome}, o seletor do redator`);
+  await capturar(p, `${nome}-2-seletor`);
+
+  // escolher grava no Roteiro ligado: a Mesa Posta sai, e a caixinha oferece o Desfazer
+  await balao.getByRole('option', { name: REDATORA, exact: true }).click();
+  await contar(4);
+  const caixinha = p.locator('.desfazer:not(.saindo)');
+  await caixinha.waitFor();
+  assert.equal(await texto(caixinha.locator('.desfazer-texto')), `${MESA} com o redator ${REDATORA}`);
+  assert.equal(metaDoRoteiro(servidor, 'rot-mesa').redator, REDATORA);
+  await p.waitForTimeout(350);
+  await coerente(p, `${nome}, o redator dado`);
+  await capturar(p, `${nome}-3-redator-dado`);
+  await caixinha.locator('.desfazer-botao').click();
+  await contar(5);
+  await p.waitForFunction(() => !document.querySelector('.desfazer:not(.saindo)'), null, { timeout: 10000 });
+  assert.equal(metaDoRoteiro(servidor, 'rot-mesa').redator, undefined);
+
+  // na Bola Rolando, o redator sai do cartão e a atração fica, na primeira coluna
+  await seletor(BOLA, 'redator').click();
+  await p.locator('.seletor-atracao:not(.saindo)').getByRole('option', { name: REDATORA, exact: true }).click();
+  await cartao(BOLA).locator('.pd-seletor[data-campo="redator"]').waitFor({ state: 'detached' });
+  assert.equal(await cartao(BOLA).locator('.pd-seletor[data-campo="atracao"]').count(), 1);
+  await p.locator('.desfazer:not(.saindo)').waitFor();
+  await p.waitForTimeout(350);
+  await capturar(p, `${nome}-4-so-a-atracao`);
+  await p.locator('.desfazer:not(.saindo) .desfazer-botao').click();
+  await cartao(BOLA).locator('.pd-seletor[data-campo="redator"]').waitFor();
+  await p.waitForFunction(() => !document.querySelector('.desfazer:not(.saindo)'), null, { timeout: 10000 });
+  assert.equal(metaDoRoteiro(servidor, 'rot-bola').redator, undefined);
+  assert.deepEqual(erros, [], `${nome}: erros na página`);
+  await ctx.close();
+  console.log(`ok: ${nome}: as duas colunas, a pílula "sem redator", a EscolhaDeNome no balão, o redator no Roteiro e o Desfazer`);
+}
+
+const metaDoRoteiro = (s, id) => JSON.parse(s.db.prepare('SELECT meta FROM roteiros WHERE id = ?').get(id).meta);
+/** Um Roteiro fictício sem redator, ligado à Produção do card `n`. */
+function ligarRoteiroSemRedator(s, n, id, claquete) {
+  const em = new Date().toISOString();
+  s.db.prepare('INSERT INTO roteiros (id, dono_email, dono_nome, meta, doc, n_artes, criado_em, atualizado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(id, CHEFE, 'Chefe', JSON.stringify({ claquete, revisar: ['Sem redator'] }), JSON.stringify({ type: 'doc', content: [] }), 0, em, em);
+  s.db.prepare('UPDATE producoes SET roteiro_id = ? WHERE card_id = ?').run(id, card(n));
+}
+
 async function principal() {
   const { TEABLE_FALSO, teableFalso } = await import(join(RAIZ, 'tests', 'fixtures', 'teable-falso.mjs'));
   const { comTabelas } = await import(join(RAIZ, 'servidor', 'tabelas-do-teable.mjs'));
@@ -214,7 +314,11 @@ async function principal() {
   const navegador = await chromium.launch();
   let falhou = false;
   try {
-    for (const aparelho of ['computador', 'celular']) for (const tema of esquemasDaRodada()) await naTela(navegador, s, aparelho, tema);
+    const so = process.env.PARTE;
+    if (so !== 'redator') for (const aparelho of ['computador', 'celular']) for (const tema of esquemasDaRodada()) await naTela(navegador, s, aparelho, tema);
+    ligarRoteiroSemRedator(s, 2, 'rot-bola', BOLA);
+    ligarRoteiroSemRedator(s, 5, 'rot-mesa', MESA);
+    if (so !== 'atracao') for (const aparelho of ['computador', 'celular']) for (const tema of esquemasDaRodada()) await redatorNaTela(navegador, s, aparelho, tema);
   } catch (e) {
     falhou = true;
     console.error(e);

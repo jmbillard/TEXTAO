@@ -4,7 +4,8 @@ import { agirNaManutencao, desfazerPassoDasPendencias, lerPendencias, preencherN
 import type { AvisoDaManutencao, ForaDoTrello } from '../modelo/avisosDaManutencao';
 import { horaEmSaoPaulo } from '../modelo/pauta';
 import { pracaComDe, pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
-import { abaInicial, faltaResolvida, LISTAS_A_RESOLVER, pendencias, RESOLVIDOS, temProducao, vizinhosDe, type CampoDaProducao, type CardComProducao, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type IdDaLista, type ItemDa, type ItemDoPasso, type PassoResolvido, type ProducaoDasPendencias } from '../modelo/pendencias';
+import { abaInicial, CAMPOS_DA_PRODUCAO, faltaResolvida, LISTAS_A_RESOLVER, pendencias, RESOLVIDOS, temProducao, vizinhosDe, type CampoDaProducao, type CardComProducao, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type IdDaLista, type ItemDa, type ItemDoPasso, type PassoResolvido, type ProducaoDasPendencias } from '../modelo/pendencias';
+import { redatoresConhecidos } from '../modelo/vocabularios';
 import { apagarOCard, useApagadas, useRelerQuandoMudar, voltaram } from './apagarDoCard';
 import { AtracaoComFalta, useGravarNasAtracoes } from './AtracaoComFalta';
 import { Dobra } from './ArtesQueRecolhem';
@@ -33,7 +34,7 @@ import './pendencias.css';
 
    Nas Atrações (#600), cada atração com falta num cartão (`AtracaoComFalta`): as keys e a categoria se gravam ali, e o
    foco passa à falta seguinte do cartão ou ao cartão seguinte.
-   Nas Produções (#597), cada Produção com falta com os seletores do card aberto (`ProducaoComFalta`); as pílulas
+   Nas Produções (#597, #598), cada Produção com falta com os seletores do card aberto (`ProducaoComFalta`); as pílulas
    filtram pelo que falta. Escolher grava, a falta sai na hora (o item sai quando não falta mais nada) e o foco passa ao
    seletor seguinte.
 
@@ -295,7 +296,7 @@ export function Pendencias({ topo, aba: pedida, caso, mudarAba }: { topo: ReactN
       pedir: () => preencherNasPendencias([x.id], campo, valor),
       frase: comCaixinha ? (
         <>
-          <b>{x.claquete}</b> ligada a {valor}
+          <b>{x.claquete}</b> {CAMPOS_DA_PRODUCAO.find((c) => c.id === campo)?.feito(valor)}
         </>
       ) : undefined,
       depois: () => focarDepoisDaFalta(x, campo),
@@ -360,7 +361,7 @@ export function Pendencias({ topo, aba: pedida, caso, mudarAba }: { topo: ReactN
         corrigir={(g) => void naAtracao.corrigir(a, g)}
       />
     ),
-    producoes: (x) => <ProducaoComFalta producao={x} repetida={p.repetidas.has(x.claquete)} opcoes={{ atracao: entrada?.atracoes ?? [] }} escolher={(campo, valor) => void preencher(x, campo, valor)} cadastrar={{ atracao: cadastrarNaFalta(x) }} recusa={passo.recusas[x.id]} />,
+    producoes: (x) => <ProducaoComFalta producao={x} repetida={p.repetidas.has(x.claquete)} opcoes={{ atracao: entrada?.atracoes ?? [], redator: redatoresConhecidos() }} escolher={(campo, valor) => void preencher(x, campo, valor)} cadastrar={{ atracao: cadastrarNaFalta(x) }} recusa={passo.recusas[x.id]} />,
     duplicadas: (c) => {
       const aberto = ativo === c.id;
       return (
