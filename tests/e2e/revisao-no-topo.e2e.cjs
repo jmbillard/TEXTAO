@@ -5,7 +5,7 @@
 // 1. a barra do topo do app (o logo, os caminhos, a lupa e o perfil) em cima da barra do roteiro, com um logo só;
 // 2. o salvo na `BolinhaDeEstado` (a marca de salvo da folha de escrita), sem o ✓: "salvando" e depois "salvo";
 // a lateral cabe na janela, sem cortar o último cartão no pé (o `useColunaQueCabe`);
-// 3. o "LOC:" do texto e os "???" que faltam na claquete com pelo menos 4,5:1 sobre o fundo de cada um;
+// 3. o "LOC:" do texto e o nome da claquete com pelo menos 4,5:1 sobre o fundo de cada um;
 // 4. os atalhos da revisão como antes: o Ctrl+Alt+A recolhe e mostra a lista das artes, o "?" abre os atalhos da
 //    Revisão e o Esc fecha.
 // Com CAPTURAS=<pasta>, guarda as capturas da tela inteira.
@@ -103,12 +103,10 @@ const contrasteNaPagina = () => {
     t.remove();
     return c;
   })();
-  const locutor = document.querySelector('.claquete input[aria-label="Locutor"]');
-  const selo = document.querySelector('.claquete .campo-selo .duvida');
+  const nome = document.querySelector('.claquete input[aria-label="Claquete"]');
   return {
     loc: loc ? razao(getComputedStyle(loc).color, fundo(loc.closest('.folha'))) : null,
-    locutor: locutor ? razao(getComputedStyle(locutor, '::placeholder').color, fundo(locutor)) : null,
-    selo: selo ? razao(getComputedStyle(selo).color, fundo(selo)) : null,
+    nome: nome ? razao(getComputedStyle(nome).color, fundo(nome)) : null,
     salvo: bolinha ? { cor: getComputedStyle(bolinha).backgroundColor, ok, razao: razao(getComputedStyle(bolinha).backgroundColor, fundo(bolinha.parentElement)) } : null,
   };
 };
@@ -154,13 +152,12 @@ async function naRevisao(navegador, s, { tema, celular }) {
     assert.equal(await p.locator('.pagina.editor > .topo .marca-de-salvo').isVisible(), false, `${onde}: o salvo fica de fora no celular`);
   }
 
-  // 3. o LOC: e os ??? com contraste
-  if (celular) await p.locator('.ficha-celular .ripa-botao').click().catch(() => {});
+  // 3. o LOC: e o nome da claquete com contraste (no celular, a claquete começa recolhida: abre)
+  if (celular) await p.locator('.claquete-cabeca[aria-expanded="false"]').click().catch(() => {});
   await p.waitForTimeout(400);
   const c = await p.evaluate(contrasteNaPagina);
   assert.ok(c.loc >= 4.5, `${onde}: o LOC: com ${c.loc?.toFixed(2)}:1`);
-  assert.ok(c.locutor >= 4.5, `${onde}: os ??? do locutor com ${c.locutor?.toFixed(2)}:1`);
-  if (c.selo !== null) assert.ok(c.selo >= 4.5, `${onde}: os ?? do selo com ${c.selo.toFixed(2)}:1`);
+  assert.ok(c.nome >= 4.5, `${onde}: o nome da claquete com ${c.nome?.toFixed(2)}:1`);
   if (!celular) {
     assert.equal(c.salvo?.cor, c.salvo?.ok, `${onde}: o salvo com a bolinha verde, o --ok (${JSON.stringify(c.salvo)})`);
     assert.ok(c.salvo.razao >= 3, `${onde}: a bolinha do salvo com contraste sobre a barra (${c.salvo.razao.toFixed(2)}:1)`);
@@ -168,21 +165,20 @@ async function naRevisao(navegador, s, { tema, celular }) {
 
   if (CAPTURAS) {
     mkdirSync(CAPTURAS, { recursive: true });
-    if (celular) await p.locator('.ficha-celular .ripa-botao').click().catch(() => {});
     await p.evaluate(() => window.scrollTo(0, 0));
     await p.waitForTimeout(600);
     await p.screenshot({ path: join(CAPTURAS, `revisao-${celular ? 'celular' : 'computador'}-${tema}.png`) });
   }
 
   if (!celular) {
-    // o salvo anda: mudar o locutor grava, com "salvando" e depois "salvo"
+    // o salvo anda: mudar a exibição grava, com "salvando" e depois "salvo"
     const salvo = p.locator('.pagina.editor > .topo .marca-de-salvo');
-    await p.locator('.claquete input[aria-label="Locutor"]').fill('LOCUTOR FICTÍCIO');
+    await p.locator('.claquete input[aria-label="Data de exibição"]').fill('2027-01-15');
     await p.waitForFunction(() => document.querySelector('.topo .marca-de-salvo')?.getAttribute('data-salvamento') === 'salvando', null, { timeout: 3000 });
     assert.equal(await salvo.locator('svg').count(), 0, `${onde}: salvando, sem o ✓`);
     await p.waitForFunction(() => document.querySelector('.topo .marca-de-salvo')?.getAttribute('data-salvamento') === 'salvo', null, { timeout: 10000 });
     const lido = await (await fetch(`${s.api}/roteiros/${id}`, { headers: h(LIA) })).json();
-    assert.equal(lido.meta.locutor, 'LOCUTOR FICTÍCIO', `${onde}: gravou no servidor`);
+    assert.equal(lido.meta.dataExibicao, '2027-01-15', `${onde}: gravou no servidor`);
 
     // 4. os atalhos da revisão: o Ctrl+Alt+A recolhe e mostra a lista das artes
     await p.evaluate(() => document.activeElement?.blur());

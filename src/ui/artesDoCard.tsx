@@ -34,7 +34,7 @@ export function textoDoDesfazer(d: DesfazerDasArtes): ReactNode {
     case 'renomeou':
       return (
         <>
-          <b>{d.antes}</b> virou <b>{d.depois}</b>
+          <b>{semOPrefixo(d.antes)}</b> virou <b>{semOPrefixo(d.depois)}</b>
         </>
       );
     case 'apontou':

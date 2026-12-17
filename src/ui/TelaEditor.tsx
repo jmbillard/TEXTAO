@@ -61,7 +61,8 @@ import { ehAlteracao } from '../modelo/alteracoes';
 import { AVISO_DA_PONTUACAO, partesDaArte, pontuacaoSobrando } from '../modelo/marcaDaArte';
 import { cssDaOnda, useCorDaFalta } from './ondaDaArte';
 import { AvisoNaArte } from './ArteDaProducao';
-import { ArtesDaRevisao, CaminhosDaRevisao, InformacoesDaRevisao, PessoasDaRevisao, useProducaoDoRoteiro } from './InformacoesDaRevisao';
+import { useRecolhidoNoNavegador } from './guardadoNoNavegador';
+import { ArtesDaRevisao, CaminhosDaRevisao, InformacoesDaRevisao, RedatorDaRevisao, useProducaoDoRoteiro } from './InformacoesDaRevisao';
 import { abrirEscolhaDoRedator } from './redatorDaRevisao';
 import { BlocosDaDecupagem, FolhaDaDecupagem, useDecupagem } from './DecupagemDoRoteiro';
 import { irAoTrecho } from './irAoTrecho';
@@ -557,7 +558,8 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const [medida, setMedida] = useState(0);
   // o celular (até 600px): uma página só, com a ficha e o "Para revisar" recolhíveis e o texto só de leitura
   const celular = useTelaDeCelular();
-  const [fichaAberta, setFichaAberta] = useState(false);
+  // a claquete recolhe como a da escrita; a escolha fica neste navegador (de começo, aberta no computador e recolhida no celular)
+  const [claqueteRecolhida, alternarAClaquete] = useRecolhidoNoNavegador('promeiro:revisao.claquete', !celular);
   const [pendenciasAbertas, setPendenciasAbertas] = useState(false);
   const [paraRevisarRecolhido, setParaRevisarRecolhido] = useState(false);
 
@@ -1321,12 +1323,10 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
 
   /* ---------- as peças: o computador e o celular arrumam cada um do seu jeito ---------- */
   const travado = leitura || !liberado || undefined;
-  /** "Escolher" na pendência: abre o campo na ficha. No celular, abre a ficha antes, para o campo estar na tela. */
+  /** "Escolher" na pendência: abre o campo na claquete, abrindo-a antes se estiver recolhida. No celular, leva até ela. */
   const escolherNaFicha = (seletor: string) => {
-    if (celular) {
-      flushSync(() => setFichaAberta(true));
-      document.querySelector('.claquete')?.scrollIntoView({ block: 'start', behavior: semMovimento() ? 'auto' : 'smooth' });
-    }
+    if (claqueteRecolhida) flushSync(alternarAClaquete);
+    if (celular) document.querySelector('.claquete')?.scrollIntoView({ block: 'start', behavior: semMovimento() ? 'auto' : 'smooth' });
     document.querySelector<HTMLButtonElement>(`.claquete ${seletor}`)?.click();
   };
   /** "Ver" na pendência: no computador, seleciona a arte no texto (o foco fica onde está); no celular, leva até ela. */
@@ -1378,11 +1378,11 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const palpiteRedator: PalpiteNoCampo | undefined = estadoRedator && !leitura ? { ...estadoRedator, sugeridos: sugeridosDoMenu(meta), recusar: recusarRedator } : undefined;
   // a Produção do roteiro (#248), lida uma vez para a lateral: as informações, as Artes (Do pedido + Alterações) e os caminhos
   const producaoDoRoteiro = useProducaoDoRoteiro({ roteiro: inicial.id, praca: meta.praca ?? '', vez: estadoTrello?.estado ?? '', ler: !doTour, artesDoTexto: artesUnicas(saida.artes).map((a) => a.texto).join('\n') });
-  /* as pessoas (#240), dentro da claquete (#343): o redator, que a revisão corrige, o editor da Pauta e os designers */
+  /* o redator (#240), o último campo da claquete: a revisão corrige */
   const campoDoRedator = (
     <EscolhaDeNome rotulo="Redator" valor={meta.redator ?? ''} opcoes={redatoresConhecidos} mudar={(v) => mudarMeta({ redator: v })} semente={(meta.claquete || '') + 'redator'} palpite={palpiteRedator} soLeitura={!!travado} vazio={<span className="escolher-vago">escolher</span>} />
   );
-  const pessoasDaRevisao = <PessoasDaRevisao producao={producaoDoRoteiro} editor={meta.editor ?? ''} redator={{ nome: meta.redator ?? '', podeTrocar: !travado, campo: campoDoRedator }} />;
+  const redatorDaRevisao = <RedatorDaRevisao producao={producaoDoRoteiro} redator={{ nome: meta.redator ?? '', podeTrocar: !travado, campo: campoDoRedator }} />;
   const artesDoCardLidas = producaoDoRoteiro.lida?.artesDoCard;
   useEffect(() => {
     const feitas = new Set((artesDoCardLidas ?? []).filter((a) => a.feita && !ehAlteracao(a.nome)).map((a) => chaveDeArte(a.nome)));
@@ -1391,35 +1391,35 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const ficha = (
     <Claquete
       dados={meta}
-      pessoas={pessoasDaRevisao}
-      travada={!!travado}
-      mudar={mudarMeta}
-      estimadaSeg={saida.roteiro.duracaoEstimadaSeg}
-      comAtracao
-      cadastrarAtracao={cadastrarAtracao && meta.claquete ? () => cadastrarAtracao(meta.programa.trim() || meta.claquete) : undefined}
-      balaoLigar={
-        cadastrarAtracao && meta.claquete
-          ? (fechar) => (
-              <BalaoLigar
-                claquete={meta.claquete}
-                aberto={inicial.id}
-                avisar={avisar}
-                fechar={fechar}
-                nova={(n) => (fechar(), cadastrarAtracao(meta.programa.trim() || meta.claquete, n))}
-                cadastrar={cadastroDaAtracao.cadastrar}
-                ligado={(nome) => {
-                  fechar();
-                  const antes = metaDeAgora();
-                  const p = programasConhecidos().find((x) => x.nome === nome);
-                  mudarMeta({ programa: nome, ...(p ? { tipoPrograma: p.tipo } : {}) });
-                  return () => mudarMeta({ programa: antes.programa, tipoPrograma: antes.tipoPrograma });
-                }}
-              />
-            )
-          : undefined
-      }
-      recolhivel={celular ? { aberta: fichaAberta, mudar: setFichaAberta } : undefined}
-      pracaTravada={pracaNaRevisao(inicial).motivo}
+      revisao={{
+        recolhida: claqueteRecolhida,
+        alternar: alternarAClaquete,
+        mudar: mudarMeta,
+        redator: redatorDaRevisao,
+        travada: !!travado,
+        pracaTravada: pracaNaRevisao(inicial).motivo,
+        cadastrarAtracao: cadastrarAtracao && meta.claquete ? () => cadastrarAtracao(meta.programa.trim() || meta.claquete) : undefined,
+        balaoLigar:
+          cadastrarAtracao && meta.claquete
+            ? (fechar) => (
+                <BalaoLigar
+                  claquete={meta.claquete}
+                  aberto={inicial.id}
+                  avisar={avisar}
+                  fechar={fechar}
+                  nova={(n) => (fechar(), cadastrarAtracao(meta.programa.trim() || meta.claquete, n))}
+                  cadastrar={cadastroDaAtracao.cadastrar}
+                  ligado={(nome) => {
+                    fechar();
+                    const antes = metaDeAgora();
+                    const p = programasConhecidos().find((x) => x.nome === nome);
+                    mudarMeta({ programa: nome, ...(p ? { tipoPrograma: p.tipo } : {}) });
+                    return () => mudarMeta({ programa: antes.programa, tipoPrograma: antes.tipoPrograma });
+                  }}
+                />
+              )
+            : undefined,
+      }}
     />
   );
   /* as informações da revisão (#240, #343): o estado e a linha do tempo do card */
@@ -1473,7 +1473,10 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   if (semRedatorNaLista) lugarDoRedator.current = lista.findIndex((p) => p.id === 'sem-redator');
   const redatorSaindo = useSaida(semRedatorNaLista, 1000);
   const listaNaTela = redatorSaindo ? [...lista.slice(0, lugarDoRedator.current), { id: 'sem-redator' as const, texto: 'Sem redator', dispensavel: false }, ...lista.slice(lugarDoRedator.current)] : lista;
-  const escolherRedator = () => abrirEscolhaDoRedator(celular);
+  const escolherRedator = () => {
+    if (claqueteRecolhida) flushSync(alternarAClaquete);
+    abrirEscolhaDoRedator(celular);
+  };
   const acoesDoRedator = () => {
     const sugerido = estadoRedator?.estado === 'sugerido' && !leitura;
     // aceito: o nome aparece no lugar do palpite enquanto a linha recolhe

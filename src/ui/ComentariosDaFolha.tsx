@@ -10,6 +10,7 @@ import type { Pessoa } from '../modelo/tipos';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
 import { Icone } from './icones';
 import { TELA_DE_CELULAR } from './util';
+import { useMedia } from './useMedia';
 import { CaixaDeComentario, ItemDoFio } from './FioDoComentario';
 import './areas.css';
 import './comentarios.css';
@@ -30,18 +31,6 @@ const TELA_LARGA = '(min-width: 1440px)';
 const VAO = 10;
 /** Quanto a folha espera, depois da última tecla, para guardar as âncoras refeitas. */
 const ANCORAS_MS = 1500;
-
-function useMedia(consulta: string) {
-  const [bate, setBate] = useState(() => typeof matchMedia === 'function' && matchMedia(consulta).matches);
-  useEffect(() => {
-    if (typeof matchMedia !== 'function') return;
-    const m = matchMedia(consulta);
-    const mudou = () => setBate(m.matches);
-    m.addEventListener('change', mudou);
-    return () => m.removeEventListener('change', mudou);
-  }, [consulta]);
-  return bate;
-}
 
 interface Props {
   id: string;

@@ -19,11 +19,8 @@
 .cc-lixo { display: flex; justify-content: flex-end; }
 .cc-lixeira { width: 34px; height: 34px; margin: -6px 0; color: var(--tinta2); }
 .cc-lixeira:hover, .cc-lixeira[aria-expanded='true'] { color: var(--perigo); }
-.cc-lixeira:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
 .cc-dif { padding: 0 3px; border-radius: 3px; background: var(--falta-fundo); color: var(--falta); box-shadow: inset 0 0 0 1px var(--falta); }
 .cc-dif-vazia { display: inline-block; width: 9px; height: 0.9em; margin: 0 1px; border-radius: 2px; box-shadow: inset 0 0 0 1px var(--falta); vertical-align: -1px; }
-.cc-saem { display: flex; flex-wrap: wrap; gap: 2px 16px; max-height: 132px; overflow-y: auto; margin: 0; padding: 0 2px; list-style: none; }
-.cc-saem li { padding: 1px 0; overflow-wrap: anywhere; min-width: 0; }
 .cc-artes-bloco { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .cc-artes-titulo { margin: 0; font-weight: 600; }
 .cc-artes { display: grid; gap: 3px 12px; width: 100%; }

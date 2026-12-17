@@ -92,6 +92,29 @@ describe('a lixeira das Duplicadas: o card sai do Trello depois do desfazer', ()
     expect(a.desfazer(id, { por: QUEM }).status).toBe(409);
   });
 
+  it('dois apagares seguidos no mesmo caso: a que ficou no primeiro também foi apagada, e o acervo segue até a viva', async () => {
+    const { db, producoes, id, outra, duplicadas, apagados, agendar, feito, teable } = comDuas();
+    const terceira = producoes.criarDoPedido({ claquete: 'Teste 30/11 G5', praca: 'G5', artes: ['HOJE'], cardId: 'c0ffee000000000000000299', classificacao: 'arte-nova', quem: QUEM });
+    db.prepare('UPDATE producoes SET teable_registro = ? WHERE id = ?').run('recTerceira', terceira);
+    const a = criarApagarDoCard({ producoes, duplicadas, teable: teable(), agendar });
+    a.apagar(id, { trello: true, linhaDoTeable: true, fica: outra, por: QUEM });
+    a.apagar(outra, { trello: true, linhaDoTeable: true, fica: terceira, por: QUEM });
+    await a.executar(id);
+    await a.executar(outra);
+    expect(feito).toEqual(['religar recSai → recTerceira', 'religar recFica → recTerceira']);
+    expect(apagados).toEqual([CARD, 'c0ffee000000000000000298']);
+  });
+
+  it('a que fica apagada sem nenhuma viva depois: o acervo não passa para uma apagada', async () => {
+    const { producoes, id, outra, duplicadas, agendar, feito, teable } = comDuas();
+    const a = criarApagarDoCard({ producoes, duplicadas, teable: teable(), agendar });
+    a.apagar(id, { trello: true, linhaDoTeable: true, fica: outra, por: QUEM });
+    a.apagar(outra, { trello: true, linhaDoTeable: true, fica: id, por: QUEM });
+    await a.executar(id);
+    expect(feito).toEqual([]);
+    expect(producoes.uma(id).apagada).toMatchObject({ teable: 'feito', trello: 'feito' });
+  });
+
   it('o desfazer antes do prazo não apaga nada no Trello nem no Teable', async () => {
     const { producoes, id, outra, duplicadas, apagados, agendados, agendar, feito, teable } = comDuas();
     const a = criarApagarDoCard({ producoes, duplicadas, teable: teable(), agendar });

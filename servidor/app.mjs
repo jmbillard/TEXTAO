@@ -49,8 +49,7 @@ import { LEITURA_VELHA, criarChecklistDoCard } from './checklist-do-card.mjs';
 import { criarTempos, limiteDosTempos } from './tempos.mjs';
 import { criarMudancaDeArte } from './mudanca-de-arte.mjs';
 import { ESPERA_DO_TRELLO_MS, criarApagarDoCard } from './apagar-do-card.mjs';
-import { criarPendencias, pessoaDasPendencias } from './pendencias.mjs';
-import { pendencias } from '../src/modelo/pendencias.ts';
+import { criarPendencias } from './pendencias.mjs';
 import { ENVIO_HERDADO, criarProducoes } from './producoes.mjs';
 import { ROTA_PUBLICA, criarAnexos, idDoCaminho, pedacoPedido, posterPublico } from './anexos.mjs';
 import { RecusaDoFilme, criarEdicaoDoFilme, criarHistoricoDosFilmes } from './edicao-do-filme.mjs';
@@ -1932,7 +1931,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   apagarDoCard.retomar();
   // as Pendências (#594): o roteiro guardado que foi para o card (a coluna roteiro da tabela dos cards de um caso)
   const envioDoCard = db.prepare('SELECT em FROM envios WHERE card_id = ? ORDER BY em DESC LIMIT 1');
-  const leituraDasPendencias = criarPendencias({ duplicadas: () => geracao.duplicadas, producoes, envioDoCard: (card) => envioDoCard.get(card) ?? null });
+  const leituraDasPendencias = criarPendencias({ duplicadas: () => geracao.duplicadas, producoes, envioDoCard: (card) => envioDoCard.get(card) ?? null, administraDeVerdade, json });
   const leituraDosChecklists = agendar(() => releituraPronta.then(() => checklistDoCard.releitura()), 5 * UM_MINUTO);
   leituraDosChecklists?.unref?.();
 
@@ -7613,20 +7612,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!card && !producao) return json(res, 400, { erro: 'Falta o card ou a Produção.' });
       return json(res, 200, producoes.linhaDoTempo({ card, producao }));
     }
-    if (caminho === '/api/pendencias') {
-      // as Pendências (#594), só do Administrador agindo como ele mesmo (no "ver como", o papel visto não as vê): os
-      // casos de Duplicadas de todas as praças e as contagens das abas na praça do endereço (?praca=)
-      if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
-      if (!administraDeVerdade(eu)) return json(res, 403, { erro: 'As Pendências são só do Administrador.' });
-      try {
-        const entrada = await leituraDasPendencias.ler();
-        const praca = (new URL(req.url, 'http://x').searchParams.get('praca') ?? '').trim().slice(0, 20) || null;
-        return json(res, 200, { ...entrada, listas: pendencias(entrada, { pessoa: pessoaDasPendencias(true), praca }).listas });
-      } catch (e) {
-        console.warn(`[pendencias] ${e instanceof Error ? e.message : e}`);
-        return json(res, 502, { erro: `Não consegui ler as Pendências: ${e instanceof Error ? e.message : e}` });
-      }
-    }
+    if (caminho === '/api/pendencias') return leituraDasPendencias.rota(req, res, eu);
     if (caminho === '/api/duplicadas' || ['caso', 'registro', 'ignorar', 'reabrir', 'apagar', 'modo', 'copia', 'recriar', 'apagar-producao', 'devolver-producao'].some((r) => caminho === `/api/duplicadas/${r}`)) return rotaDasDuplicadas(req, res, eu, caminho);
     if (caminho === '/api/cadastros/ilhas' || caminho.startsWith('/api/cadastros/ilhas/')) return rotaDasIlhas(req, res, eu, caminho);
     if (caminho === '/api/escala-da-arte' || caminho.startsWith('/api/escala-da-arte/')) return rotaDaEscalaDaArte(req, res, eu, caminho);
@@ -7921,7 +7907,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const [arte, nome] = [corpo.arte, corpo.nome].map((x) => (typeof x === 'string' ? x.replace(/\s+/g, ' ').trim() : ''));
       if (!arte || !chaveDeArte(nome)) return json(res, 400, { erro: 'Falta a arte e o nome novo.' });
       if (nome.length > NOME_DA_ARTE) return json(res, 400, { erro: `O nome da arte tem no máximo ${NOME_DA_ARTE} letras.` });
-      if (ehAlteracao(arte) || ehAlteracao(nome)) return json(res, 400, { erro: 'A alteração não se renomeia na lista das artes.' });
+      // #605: a alteração também se edita na lista, e continua alteração (com o prefixo); a arte não vira alteração
+      if (ehAlteracao(arte) !== ehAlteracao(nome)) return json(res, 400, { erro: 'A arte não vira alteração, nem a alteração vira arte.' });
       const k = chaveDeArte;
       // #364: a linha da arte de vários tipos ("HOJE", com os itens "HOJE (RDP)" e "HOJE (CRT)") renomeia os itens dela
       const grupo = artesAgrupadas(p.artes).find((g) => g.itens.length > 1 && k(g.nome) === k(arte) && !p.artes.some((a) => k(a) === k(arte)));
@@ -7932,7 +7919,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         const quem = { email: eu.email, nome: designer?.nome || eu.nome || eu.email };
         const renomear = grupo ? grupo.itens.map((i) => ({ antes: i, depois: `${nome} (${/\(([^()]*)\)\s*$/.exec(i)?.[1] ?? ''})` })) : [{ antes: atual, depois: nome }];
         const desfaz = corpo.desfazer === true && !grupo ? producoes.ultimaApontada(p.id, nome, atual) : null;
+        const alteracao = ehAlteracao(atual) && k(atual) !== k(nome);
+        const marcas = alteracao ? marcasDaArte(p.id, atual) : null;
         const r = await mudancaDeArte.aplicar(p.id, { deOnde: 'lista', quem, quando: new Date().toISOString(), renomear, desfaz });
+        if (alteracao) {
+          notasDasAlteracoes.renomear(p.id, atual, nome);
+          marcasComONome(p.id, atual, nome, marcas);
+        }
         avisarAsTelas();
         if (r.avisos.length) return json(res, 200, { ok: true, aviso: r.avisos.join(' '), aberta: await abertaNaTela(p.id, eu) });
       }
@@ -8966,6 +8959,25 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   };
   /** #548: o uso de IA de cada arte (0 a 4), pelo caminho do fogo; sem marca, sem IA. */
   const iaDasArtes = (j) => fogoDasArtes(j, 'ia');
+  /** O fogo e o uso de IA de uma arte agora: { fogo, ia }, ou null sem a Produção. */
+  function marcasDaArte(id, nome) {
+    const j = producoes.naJanela(id);
+    return j ? { fogo: fogoDasArtes(j)({ nome }), ia: iaDasArtes(j)({ nome }) } : null;
+  }
+  /**
+   * O fogo e o uso de IA da alteração editada na lista (#605) vão para o texto novo. Sem Roteiro, a marca guardada na
+   * Produção já foi junto (producoes.fogoComONome); com ele, a marca está na meta do Roteiro, pela chave do nome.
+   * @param marcas o { fogo, ia } de antes da edição (marcasDaArte)
+   */
+  function marcasComONome(id, antes, depois, marcas) {
+    const j = producoes.naJanela(id);
+    if (!marcas || !j?.producao.roteiroId) return;
+    for (const [marca, nivel, sem] of [['fogo', marcas.fogo, 1], ['ia', marcas.ia, 0]]) {
+      if (nivel === sem) continue;
+      fogoDaArte(j, depois, { nivel, marca });
+      fogoDaArte(j, antes, { nivel: sem, marca });
+    }
+  }
 
   /**
    * O fogo da arte mudado (#147, #160, #174): com Roteiro ligado, no Roteiro (fogoNoRoteiro), e a marca dela que a

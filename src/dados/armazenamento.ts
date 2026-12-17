@@ -12,7 +12,7 @@ import type { ConflitoDeKey, PastaDaArea } from '../modelo/atracoesDaConfiguraca
 import { chaveDaClaquete, naPauta, redatoresDoCadastro, registrarVocabulario, type VocabularioExterno } from '../modelo/vocabularios';
 import { registrarPracas } from '../modelo/pracas';
 import { registrarCodigosDeVersao, type CodigoDeVersao } from '../modelo/codigosDeVersao';
-import { TODAS, ehPermissao, leOsRoteirosDeTodos, pode as podeNoPapel, recusaDaClaquete, recusaDaPraca, type Permissao } from '../modelo/papeis';
+import { ADMIN, TODAS, ehPermissao, leOsRoteirosDeTodos, pode as podeNoPapel, recusaDaClaquete, recusaDaPraca, type Permissao } from '../modelo/papeis';
 import { CABECALHO_DO_VER_COMO, PARAMETRO_DO_VER_COMO, permissoesVistas, type PapelParaVer } from '../modelo/verComo';
 import { areaDeEntrada, areasDaPessoa, chaveDaExibicao, ehArea, exibicaoDaArea, type Area, type AreaDosRoteiros, type Exibicao } from '../modelo/areas';
 import type { CicloDoRoteiro } from '../modelo/cicloDoRoteiro';
@@ -381,7 +381,7 @@ let vista: PapelParaVer | null = null;
 /** As permissões que valem agora: as de verdade, ou, no "ver como", só as que o papel visto também tem. */
 const permissoesQueValem = (): string[] => (vista ? permissoesVistas(minhasPermissoes, vista.permissoes) : minhasPermissoes);
 /** Os papéis que o seletor do "ver como" mostra (#276): vazio para quem não é Administrador (sem o seletor). */
-export const papeisParaVerComo = (): readonly PapelParaVer[] => (armazenamento.tipo === 'servidor' && meuPapel?.id === 'admin' ? papeisDoVerComo : []);
+export const papeisParaVerComo = (): readonly PapelParaVer[] => (armazenamento.tipo === 'servidor' && meuPapel?.id === ADMIN ? papeisDoVerComo : []);
 /** O papel que o app está mostrando no "ver como", ou null (a visão de sempre). */
 export const vendoComo = () => vista;
 /** Onde o navegador lembra o papel escolhido no "ver como" (#404): vale ao recarregar, até voltar para "Administrador". */
@@ -436,6 +436,9 @@ export const naEspera = () => armazenamento.tipo === 'servidor' && !minhasPermis
 /** As permissões de quem usa (#269: os blocos do Hoje e os caminhos do celular); sem o servidor, todas. */
 export const permissoesDeQuemUsa = (): readonly Permissao[] => (armazenamento.tipo === 'servidor' ? (permissoesQueValem().filter(ehPermissao) as Permissao[]) : TODAS);
 export const souAdministrador = () => armazenamento.tipo === 'servidor' && permissoesQueValem().includes('configuracao');
+/** O Administrador de verdade (o papel, não a permissão), agindo como ele mesmo (fora do "ver como"): a regra do
+    `administraDeVerdade` do servidor, para o que é só dele (as Pendências, #594). */
+export const souAdministradorDeVerdade = () => armazenamento.tipo === 'servidor' && !vista && meuPapel?.id === ADMIN;
 /** As páginas da Configuração que quem está usando vê (#218): nenhuma, e a Configuração não aparece no menu. */
 /** O que esta instância tem, para as páginas da Configuração (#436): o Trello, a tela dos Filmes e (#437) o Teams. */
 export const instanciaDasPaginas = () => ({ trello: temConector('trello'), filmes: haTelaDeFilmes(), teams: temConector('teams'), demonstracao: ehDemonstracao() });

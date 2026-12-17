@@ -545,9 +545,25 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
           await secao.getByRole('button', { name: '+ alteração' }).click();
           await secao.getByRole('textbox', { name: 'O texto da alteração nova' }).fill(texto);
           await p.keyboard.press('Enter');
-          const nova = secao.locator('li.alteracao', { hasText: texto.toUpperCase() });
+          // #605: o texto na caixa em que foi escrito
+          let nova = secao.locator('li.alteracao', { hasText: texto });
           await nova.waitFor();
+          assert.equal((await nova.locator('.txt b').textContent()).trim(), texto, `${nome}: a alteração na caixa em que foi escrita`);
           assert.doesNotMatch(await nova.textContent(), /ALTERAÇÃO:/, 'a lista mostra a alteração sem o prefixo do checklist');
+          // #605: quem mexe nas artes edita a alteração no item, como o nome da arte (no toque, pelo lápis); o editor não
+          const mudarOTexto = nova.getByRole('button', { name: /^Mudar o texto da alteração/ });
+          if (funcao === 'designer') {
+            await tocar(mudarOTexto.first());
+            const campo = secao.getByRole('textbox', { name: /^Texto da alteração/ });
+            assert.equal(await campo.inputValue(), texto, `${nome}: o campo abre com o texto, sem o prefixo`);
+            await campo.fill('sorteio dia 12');
+            await campo.press('Enter');
+            nova = secao.locator('li.alteracao', { hasText: 'sorteio dia 12' });
+            await nova.waitFor();
+            assert.equal((await nova.locator('.txt b').textContent()).trim(), 'sorteio dia 12', `${nome}: o texto novo, na caixa em que foi escrito`);
+            await p.locator('.desfazer', { hasText: 'virou' }).waitFor();
+            assert.match(await p.locator('.desfazer').textContent(), /sorteio dia 13 virou sorteio dia 12/, `${nome}: o desfazer sem o prefixo`);
+          } else assert.equal(await mudarOTexto.count(), 0, `${nome}: o editor não edita a alteração`);
           assert.match(await secao.locator('.cu-conta').textContent(), /0 de \d/);
           assert.equal(await painel.getByRole('button', { name: '+ arte' }).count(), funcao === 'designer' ? 1 : 0, `${nome}: o editor não inclui arte do pedido`);
           // a nota: o balão de comentário da escrita, preso à alteração; escrita, o ícone fica cheio

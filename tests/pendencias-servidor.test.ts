@@ -9,11 +9,12 @@ import { TEABLE_FALSO, teableFalso } from './fixtures/teable-falso.mjs';
 import { criarTrello } from '../servidor/trello.mjs';
 import { darPapel } from './fixtures/papeis';
 import { CABECALHO_DO_VER_COMO } from '../src/modelo/verComo';
-import type { CasoDasPendencias, ContagemDaLista } from '../src/modelo/pendencias';
+import type { EntradaDasPendencias } from '../src/modelo/pendencias';
 
 /* A rota de leitura das Pendências (#594), com o servidor de verdade, o banco na memória e o Teable e o Trello de
    mentira (claquetes e cards inventados): só o Administrador lê; os casos ignorados antes continuam fora; a lixeira das
-   Duplicadas tira o card e fecha o caso, e o desfazer devolve. */
+   Duplicadas tira o card e fecha o caso, e o desfazer devolve; o estado da aba (o modo só olhar, a aba desligada) vem
+   junto. */
 
 const DIA = 86_400_000;
 const ha = (n: number) => new Date(Date.now() - n * DIA).toISOString();
@@ -31,9 +32,7 @@ afterEach(async () => {
   parar = null;
 });
 
-type Leitura = { duplicadas: CasoDasPendencias[]; listas: ContagemDaLista[] };
-
-async function preparado() {
+async function preparado(env: Record<string, string> = {}) {
   const pedidosAoTrello: string[] = [];
   const db = abrirBanco(':memory:');
   const linhas = [
@@ -52,7 +51,7 @@ async function preparado() {
     if (doCard) return metodo === 'DELETE' ? Response.json({}) : Response.json({ id: doCard[1], closed: false, checklists: [] });
     return Response.json([]);
   };
-  const app = criarApp({ db, env: ENV, buscarNoTeable: teable, abrirPg: teable.abrirPg, trello: (env: unknown, deps: Record<string, unknown>) => criarTrello(env, { ...deps, buscar }) });
+  const app = criarApp({ db, env: { ...ENV, ...env }, buscarNoTeable: teable, abrirPg: teable.abrirPg, trello: (env: unknown, deps: Record<string, unknown>) => criarTrello(env, { ...deps, buscar }) });
   const servidor = createServer(app);
   await new Promise<void>((ok) => servidor.listen(0, ok));
   parar = async () => {
@@ -69,16 +68,17 @@ async function preparado() {
       fetch(base + caminho, { ...init, headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json', ...(verComo ? { [CABECALHO_DO_VER_COMO]: verComo } : {}), ...init.headers } });
   const chefe = como(CHEFE);
   const post = (caminho: string, corpo: unknown) => chefe(caminho, { method: 'POST', body: JSON.stringify(corpo) });
-  const ler = async (praca = '') => (await (await chefe(`/api/pendencias${praca ? `?praca=${praca}` : ''}`)).json()) as Leitura;
+  const ler = async () => (await (await chefe('/api/pendencias')).json()) as EntradaDasPendencias;
   return { db, como, chefe, post, ler, pedidosAoTrello };
 }
 
 describe('a rota de leitura das Pendências', () => {
-  it('devolve ao Administrador os casos de duplicada, com os cards que a tabela compara, e a contagem da aba', async () => {
+  it('devolve ao Administrador os casos de duplicada, com os cards que a tabela compara', async () => {
     const { ler } = await preparado();
     const l = await ler();
-    expect(l.listas).toEqual([{ id: 'duplicadas', nome: 'Duplicadas', icone: 'paginas', comPraca: true, total: 2 }]);
-    const virada = l.duplicadas.find((c) => c.titulo === VIRADA)!;
+    expect(l.itens.duplicadas).toHaveLength(2);
+    expect(l.desligadas).toEqual([]);
+    const virada = l.itens.duplicadas.find((c) => c.titulo === VIRADA)!;
     expect(virada.praca).toBe('SP');
     // do card que entrou primeiro ao mais novo
     expect(virada.cards.map((c) => c.codigo)).toEqual([card(1).slice(-4), card(2).slice(-4)]);
@@ -87,9 +87,18 @@ describe('a rota de leitura das Pendências', () => {
     expect(virada.cards[0].producao).toEqual(expect.any(String));
   });
 
-  it('a praça do endereço vale para a contagem', async () => {
-    const { ler } = await preparado();
-    expect((await ler('RJ')).listas[0].total).toBe(1);
+  it('o modo só olhar é o da tela antiga: ligado até DUPLICADAS_SO_OLHAR=0, e muda junto com ela', async () => {
+    expect((await (await preparado()).ler()).soOlhar).toBe(true);
+    await parar?.();
+    const { ler, post } = await preparado({ DUPLICADAS_SO_OLHAR: '0' });
+    expect((await ler()).soOlhar).toBe(false);
+    expect((await post('/api/duplicadas/modo', { soOlhar: true })).status).toBe(200);
+    expect((await ler()).soOlhar).toBe(true);
+  });
+
+  it('sem a produção da arte, as Duplicadas vêm desligadas', async () => {
+    const { ler } = await preparado({ TEABLE_PG_URL: '' });
+    expect(await ler()).toEqual({ itens: { duplicadas: [] }, desligadas: ['duplicadas'], soOlhar: true });
   });
 
   it('recusa quem não é Administrador, e o Administrador no "ver como" outro papel', async () => {
@@ -102,22 +111,21 @@ describe('a rota de leitura das Pendências', () => {
 
   it('os casos ignorados antes (na tela antiga) continuam fora da lista', async () => {
     const { ler, post } = await preparado();
-    const praia = (await ler()).duplicadas.find((c) => c.titulo === PRAIA)!;
+    const praia = (await ler()).itens.duplicadas.find((c) => c.titulo === PRAIA)!;
     expect((await post('/api/duplicadas/ignorar', { id: praia.id, dias: 90, motivo: 'pedidos diferentes' })).status).toBe(200);
     const l = await ler();
-    expect(l.duplicadas.map((c) => c.titulo)).toEqual([VIRADA]);
-    expect(l.listas[0].total).toBe(1);
+    expect(l.itens.duplicadas.map((c) => c.titulo)).toEqual([VIRADA]);
   });
 
   it('a lixeira apaga pela rota que já existe e fecha o caso; o desfazer devolve o caso; nada vai ao Trello antes do prazo', async () => {
     const { ler, post, pedidosAoTrello } = await preparado();
-    const virada = (await ler()).duplicadas.find((c) => c.titulo === VIRADA)!;
+    const virada = (await ler()).itens.duplicadas.find((c) => c.titulo === VIRADA)!;
     const [sai, fica] = virada.cards;
     const r = await post('/api/duplicadas/apagar-producao', { producao: sai.producao, fica: fica.producao });
     expect(r.status).toBe(200);
-    expect((await ler()).duplicadas.map((c) => c.titulo)).toEqual([PRAIA]);
+    expect((await ler()).itens.duplicadas.map((c) => c.titulo)).toEqual([PRAIA]);
     expect((await post('/api/duplicadas/devolver-producao', { producao: sai.producao })).status).toBe(200);
-    expect((await ler()).duplicadas.map((c) => c.titulo).sort()).toEqual([PRAIA, VIRADA].sort());
+    expect((await ler()).itens.duplicadas.map((c) => c.titulo).sort()).toEqual([PRAIA, VIRADA].sort());
     expect(pedidosAoTrello.filter((p) => !p.startsWith('GET '))).toEqual([]);
   });
 });

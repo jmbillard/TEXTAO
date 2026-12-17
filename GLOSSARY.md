@@ -1970,7 +1970,8 @@ O pedido de mudança numa Produção, numa lista própria ("Alterações"), sepa
 na **conta das artes** ("0 de 2"), a marca de pronta (com o desfazer) e uma **nota** opcional, escrita no mesmo balão de comentário da escrita.
 Não tem ligação com a arte alterada. Inclui quem atribui arte e quem edita as chamadas (o editor só inclui alteração).
 No Trello, é um item do checklist das artes com "ALTERAÇÃO: " na frente, e é por esse prefixo que a leitura de volta a
-mantém na lista; o PROMeiro é o dono, e o Trello que falha só traz o aviso. Na API das Produções, vem à parte das artes.
+mantém na lista; o PROMeiro é o dono, e o Trello que falha só traz o aviso. O texto fica na caixa em que foi escrito e
+se edita na lista como o nome da arte (#605); a marca de pronta, o fogo, a IA e a nota vão junto com o texto novo. Na API das Produções, vem à parte das artes.
 Toda alteração nova num card entregue o volta para a Entrada pela regra do **Reabrir** (#568), por qualquer caminho: o
 "+ alteração" do card, o da Pauta e o **Pedido avulso** juntado. Os designers ficam, o card reaparece nas Demandas
 deles com o aviso da alteração, e a alteração nova fica aberta, sem riscar. No card que não está entregue, a etapa não
@@ -2435,7 +2436,7 @@ _Evitar_: status, fase
 O roteiro aberto de qualquer lugar (o card aberto, o card resumido, a Fila, a Pauta, as Produções da edição, "meus
 roteiros", com endereço próprio, `#/redator/r/<id>`): desde o #248, é a mesma tela da **revisão**, só com o que cada um
 pode fazer: quem revisa edita; quem é da edição e quem não pode editar só lê ("só leitura"). A lateral fica à direita,
-com a claquete preta, a Produção e as pessoas, as **Artes** num bloco só ("Do pedido" e "Alterações", a pronta
+com a claquete preta (o nome, a exibição, a atração, a praça e o redator), a Produção, as **Artes** num bloco só ("Do pedido" e "Alterações", a pronta
 riscada, a **conta das artes** "3 de 5"), os caminhos e os blocos de decupagem. O título mostra a claquete inteira, com o código das
 versões. O voltar leva para de onde a pessoa veio.
 _Evitar_: tela do roteiro, detalhe, leitura (a tela é uma só)

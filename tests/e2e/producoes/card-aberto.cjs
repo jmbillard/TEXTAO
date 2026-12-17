@@ -371,8 +371,8 @@ async function filmarOCardAberto(navegador, url, db) {
  * #240, a revisão informativa como o card: o roteiro (fictício) da Festa na Praça, que veio da redação (a praça travada),
  * já no Trello e com a Produção. O topo: o voltar com o destino (a Fila, pelo link direto), o título que dá o apelido
  * ali mesmo (como o card aberto) e o botão do Trello, a peça única no azul do Trello. A claquete preta: sem o "?" no fim,
- * a prioridade logo depois do nome, sem as pessoas e sem a linha do apelido. As informações: o status (a etapa), o
- * andamento, o redator, o editor (da Pauta, sem "incluir") e o designer com as bolinhas e o balão. A alteração incluída
+ * a prioridade logo depois do nome, sem a linha do apelido, com o redator (a bolinha e o balão) e sem o editor e o
+ * designer (a revisão não pede). As informações: o status (a etapa) e o andamento. A alteração incluída
  * na revisão vai para a lista própria e para o checklist do Trello com "ALTERAÇÃO: ". O Marcações | Original e o cadeado no
  * canto da folha não se sobrepõem, nada se cruza e nenhum risco é reto. No computador e no celular, no claro e no escuro,
  * com as capturas.
@@ -399,8 +399,8 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
     { onde: 'o topo', filhos: '.topo-esq' },
     { onde: 'o lado', filhos: 'aside.lado' },
     { onde: 'as informações', itens: '.ir-status > *', bloco: '.info-da-revisao' },
-    { onde: 'as pessoas', filhos: '.ir-pessoas dd' },
-    { onde: 'a claquete', filhos: '.claquete .nome-e-depois' },
+    { onde: 'o redator', filhos: '.claquete .ir-redator' },
+    { onde: 'a claquete', filhos: '.claquete .claquete-campos' },
   ];
   for (const [onde, opcoes] of [['computador', { viewport: { width: COMPUTADOR, height: 1000 } }], ['celular', { ...devices['iPhone 13'], deviceScaleFactor: undefined }]]) {
     for (const tema of esquemasDaRodada()) {
@@ -421,12 +421,12 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
       const titulo = (await p.locator('.topo .trilha').innerText()).trim();
       assert.ok(!titulo.endsWith('?'), `${onde}: o título sem o "?" (${titulo})`);
       assert.ok(!/prioridade/.test(titulo), `${onde}: a prioridade saiu do topo`);
-      if (celular) await p.locator('.ficha-resumo').tap();
+      if (celular) await p.locator('.claquete-cabeca[aria-expanded="false"]').tap();
       // a prioridade (#247): só o grifo no título do topo; nenhuma palavra de prioridade na claquete preta
       await p.locator('.topo .trilha .grifo-prioridade[data-prioridade="com"] .marca-texto').waitFor({ timeout: 5000 });
       assert.equal(await p.locator('.prio-nota, .cu-prioridade').count(), 0, `${onde}: nenhum texto de prioridade, só o grifo`);
-      // sem a linha do apelido na claquete; as pessoas (#343) dentro dela, com as bolinhas
-      assert.equal(await p.locator('.claquete .dupla, .claquete .apelido-claquete').count(), 0, `${onde}: a claquete sem o apelido`);
+      // sem a linha do apelido na claquete
+      assert.equal(await p.locator('.claquete .apelido-claquete').count(), 0, `${onde}: a claquete sem o apelido`);
       // a praça veio com o roteiro da redação: o seletor compacto (#343) travado, com o porquê
       const praca = p.locator('.claquete .praca-c .escolha-no-balao');
       assert.equal(await praca.count(), 1, `${onde}: a praça`);
@@ -437,10 +437,10 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
       assert.match(await info.locator('.ir-status').innerText(), /no Trello/i, `${onde}: o status da Produção`);
       // (#371: no celular, a linha do tempo é a seção do card aberto, fechada, com o último evento)
       assert.equal(await info.locator('.ir-status + .ir-tempo-recolhe').count(), 1, `${onde}: o andamento embaixo do estado, na linha do tempo (sem evento, o "nada ainda" do card)`);
-      // o redator, o editor e o designer com as bolinhas, na claquete; o balão do redator tem a troca (o palpite e a lista)
-      const pessoas = p.locator('.claquete .ir-pessoas');
-      assert.equal(await pessoas.locator('.cu-pessoa').count(), 3, `${onde}: o redator, o editor e o designer com as bolinhas`);
-      await pessoas.locator('.ir-redator .cu-pessoa').click();
+      // só o redator com a bolinha, na claquete (o editor e o designer não entram na revisão); o balão dele tem a troca
+      // (o palpite e a lista)
+      assert.equal(await p.locator('.claquete .cu-pessoa').count(), 1, `${onde}: só o redator com a bolinha`);
+      await p.locator('.claquete .ir-redator .cu-pessoa').click();
       await p.locator('.cu-balao-pessoa').waitFor({ timeout: 5000 });
       assert.match(await p.locator('.cu-balao-pessoa').innerText(), /Rita Sousa[\s\S]*Redator/, `${onde}: o balão do redator com o nome completo`);
       await p.locator('.cu-balao-pessoa').getByRole('button', { name: 'Trocar o redator' }).click();
@@ -450,13 +450,6 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
       await p.mouse.click(5, 5);
       assert.equal(await p.getByText(/incluir editor/i).count(), 0, `${onde}: sem o "incluir editor"`);
       assert.equal(await p.locator('.pendencias-editor li', { hasText: 'Sem editor' }).getByRole('button', { name: 'Escolher' }).count(), 0, `${onde}: o editor não se escolhe na revisão`);
-      await pessoas.locator('.cu-pessoa', { hasText: 'Lia' }).click();
-      await p.locator('.cu-balao-pessoa').waitFor({ timeout: 5000 });
-      assert.match(await p.locator('.cu-balao-pessoa').innerText(), /Lia Moraes/, `${onde}: o balão com o nome completo`);
-      await p.evaluate(() => scrollTo(0, 0));
-      await capturar(p, `revisao-${onde}-${tema === 'light' ? 'claro' : 'escuro'}-balao`);
-      await p.keyboard.press('Escape');
-      await p.locator('.cu-balao-pessoa').waitFor({ state: 'detached', timeout: 5000 }).catch(() => p.mouse.click(5, 300));
       // o botão do Trello: a peça única, no azul do Trello
       const trello = p.locator('.botao-do-trello').first();
       assert.equal(await trello.getAttribute('aria-label'), 'Abrir no Trello', `${onde}: o botão do Trello`);
@@ -689,8 +682,15 @@ async function oJogoDeFotos(navegador, url, db, api, itensDe) {
         { ...(lista.find((i) => i.name === 'HOJE') ?? { id: 'itF1', name: 'HOJE' }), state: 'complete' },
         { id: 'itF2', name: 'AMANHÃ', state: 'incomplete' },
         { id: 'itF3', name: 'DOMINGO', state: 'incomplete' },
-        { id: 'itF4', name: 'ALTERAÇÃO: SORTEIO DIA 13', state: 'incomplete' },
-        { id: 'itF5', name: 'ALTERAÇÃO: TROCAR O SELO PARA A12', state: 'complete' },
+        // #605: o texto da alteração na caixa em que foi escrito
+        { id: 'itF4', name: 'ALTERAÇÃO: sorteio dia 13', state: 'incomplete' },
+        { id: 'itF5', name: 'ALTERAÇÃO: Trocar o selo para A12', state: 'complete' },
+      );
+      // #605: o fogo e a IA com e sem valor, nas feitas e nas que faltam (a HOJE e o selo estão feitos)
+      db.prepare('UPDATE producoes SET fogo_das_artes = ?, ia_das_artes = ? WHERE id = ?').run(
+        JSON.stringify({ HOJE: 3, AMANHA: 2, 'ALTERACAO TROCAR O SELO PARA A12': 2 }),
+        JSON.stringify({ HOJE: 2, DOMINGO: 4, 'ALTERACAO TROCAR O SELO PARA A12': 1 }),
+        festaId,
       );
       await esperarAReleitura();
       await enviarAnexo('roteiro-festa-na-praca-versao-final.pdf', 'application/pdf', PDF_DE_MENTIRA);
@@ -736,6 +736,18 @@ async function oJogoDeFotos(navegador, url, db, api, itensDe) {
           await conferirOCard({ p, painel, nome, funcao, estado, celular }).catch((e) => falhas.push(e.message));
           if (PASTA) await capturarOCardEm(p, join(PASTA, `${nome}.png`));
           tirou.set(nome, true);
+          // #605: a designer editando a alteração no item (no toque, pelo lápis), o texto em minúsculas
+          if (funcao === 'designer' && estado === 'completo') {
+            const alteracao = painel.locator('.cu-alteracoes li.alteracao', { hasText: 'sorteio dia 13' });
+            await tocar(alteracao.getByRole('button', { name: /^Mudar o texto da alteração/ }).first());
+            const campo = painel.locator('.cu-alteracoes').getByRole('textbox', { name: /^Texto da alteração/ });
+            assert.equal(await campo.inputValue(), 'sorteio dia 13', `${nome}: o campo da alteração com o texto como foi escrito`);
+            await campo.press('End');
+            await campo.pressSequentially(' e do dia 14');
+            assert.equal(await campo.inputValue(), 'sorteio dia 13 e do dia 14', `${nome}: o campo não vira maiúsculas`);
+            if (PASTA) await capturarOCardEm(p, join(PASTA, `${nome}-editando.png`));
+            await campo.press('Escape');
+          }
           assert.deepEqual(erros, [], `${nome}: sem erro na página`);
           await ctx.close();
         }
@@ -898,6 +910,34 @@ async function conferirOCard({ p, painel, nome, funcao, estado, celular }) {
   for (const a of alteracoes) {
     assert.deepEqual(a.fora, [], `${nome}: a alteração ${a.arte} numa linha só`);
     if (a.linhas === 1 && alturaDaArte) assert.ok(Math.abs(a.altura - alturaDaArte) <= 1, `${nome}: a alteração ${a.arte} na altura da arte (${a.altura}, ${alturaDaArte})`);
+  }
+  // #605: o fogo segue a IA: com valor, na cor do nível, feito ou não; sem valor, no cinza. Nas artes e nas alterações
+  if (funcao === 'designer') {
+    const cores = await painel.evaluate((raiz) => {
+      const cor = (v) => {
+        const e = document.createElement('i');
+        e.style.color = `var(${v})`;
+        raiz.append(e);
+        const c = getComputedStyle(e).color;
+        e.remove();
+        return c;
+      };
+      const esperada = { fogo: (n) => (n > 1 ? cor('--ultra') : cor('--tinta3')), ia: (n) => (n > 0 ? cor('--ia') : cor('--tinta3')) };
+      return [...raiz.querySelectorAll('li.pa-arte')].flatMap((l) =>
+        [
+          ['fogo', l.querySelector('.cx .fogo'), l.querySelector('.cx .numero-do-nivel')],
+          ['ia', l.querySelector('.pa-ia .ia'), l.querySelector('.pa-ia .numero-do-nivel')],
+        ]
+          .filter(([, icone]) => icone)
+          .map(([de, icone, numero]) => {
+            const n = Number(numero.textContent);
+            return { arte: l.dataset.arte, feita: l.classList.contains('marcada'), de, n, icone: getComputedStyle(icone).color, numero: getComputedStyle(numero).color, esperada: esperada[de](n) };
+          }),
+      );
+    });
+    const fora = cores.filter((c) => c.icone !== c.esperada || c.numero !== c.esperada);
+    assert.deepEqual(fora, [], `${nome}: o fogo e a IA na cor do nível, feitos ou não`);
+    if (estado === 'completo') assert.ok(cores.some((c) => c.de === 'fogo' && c.feita && c.n > 1) && cores.some((c) => c.de === 'fogo' && !c.feita && c.n > 1), `${nome}: o fogo com valor nas feitas e nas que faltam (${JSON.stringify(cores)})`);
   }
   // o risco da arte feita cobre o texto inteiro
   for (const b of await painel.locator('li.pa-arte.marcada .riscado-mao').all()) {

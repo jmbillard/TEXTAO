@@ -25,7 +25,7 @@ import { Icone } from './icones';
 import { plural } from './util';
 import { LinhaDoTempoDoCard } from './LinhaDoTempo';
 import { Vagas } from './vagas';
-import { apagarOCard, PRODUCOES_MUDARAM } from './apagarDoCard';
+import { apagarOCard, fraseDoApagar, PRODUCOES_MUDARAM } from './apagarDoCard';
 
 /* Aba Duplicadas dos Cadastros (#65): as linhas da produção da arte (cada uma de um card) com a mesma claquete, praça
    e versão. A lista sai só da produção; só o caso aberto lê do Trello os cards dele. Só administradores: a lista por
@@ -605,7 +605,7 @@ function DetalheDoCaso({ id, dias, celular, ignorar, apagar, relerLista }: { id:
       setSaindo(c.id);
       const vaga = new Promise((ok) => setTimeout(ok, semMovimento() ? 0 : FECHAR_A_VAGA_MS));
       try {
-        await apagarOCard(producao, c.claquete, false, { fica: fica?.producao ?? null });
+        await apagarOCard(producao, fraseDoApagar(c.claquete), { fica: fica?.producao ?? null });
       } catch (e) {
         setSaindo(null);
         setConfirmando(null);

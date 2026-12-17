@@ -2,11 +2,15 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icone } from './icones';
 import { semMovimento } from './util';
+import { Vagas } from './vagas';
 
 /* A caixinha do desfazer, uma só em todas as telas (#171): a caixinha preta embaixo, no meio da janela, com a frase do
    que acabou de acontecer, o "Desfazer" em texto sublinhado e o × que fecha. Fica 8 s à vista (também onde a ação vai
    ao Trello ou ao Teable), com o trilho do tempo embaixo encolhendo até o fim; no fim do prazo, ou no ×, chama
-   `fechar`. Sobe com o `surgir` e desce esmaecendo. Vai para o corpo da página, por cima do card aberto. */
+   `fechar`. Sobe com o `surgir` e desce esmaecendo. Vai para o corpo da página, por cima do card aberto.
+
+   A opção `caixinhas` (a pilha, #594) mostra várias de uma vez, uma em cima da outra, cada uma com o seu prazo e o seu
+   Desfazer: a que chega abre a vaga dela e a que sai fecha a vaga (as `Vagas`), e as outras deslizam. */
 
 /** Quanto tempo a caixinha fica à vista, esperando o desfazer. */
 export const PRAZO_DO_DESFAZER = 8000;
@@ -16,6 +20,8 @@ const SAIDA_MS = 180;
 /** A caixinha aberta: `id` novo a cada abertura (o prazo e o trilho recomeçam). */
 export interface Desfazivel {
   id: string | number;
+  /** Na pilha, o que identifica a caixinha de uma abertura para a outra (sem ela, o `id`): o prazo recomeça sem a vaga fechar e abrir. */
+  chave?: string;
   texto: ReactNode;
   desfazer: () => void;
   /** O ×, e o fim do prazo. */
@@ -26,9 +32,57 @@ export interface Desfazivel {
   prazo?: number;
 }
 
-/** A caixinha do desfazer; `caixinha` nula fecha (com a descida). */
-/** @param onde onde ela se monta (o corpo da página, por padrão; nulo, ainda sem lugar, não desenha); a Vitrine a põe dentro do palco da peça */
-export function CaixinhaDoDesfazer({ caixinha, className = '', onde }: { caixinha: Desfazivel | null; className?: string; onde?: Element | null }) {
+/**
+ * A altura do que a caixinha ocupa no pé (mais 10px) vai em `--sobe-do-desfazer`, na raiz: o aviso solto do App (#489)
+ * sobe acima dela, e a tela que guarda o lugar dela no pé (as Pendências) cresce o pé. Medida com a caixinha, que no
+ * celular pode quebrar a frase; sem caixinha, a variável some.
+ */
+function useSobeDoDesfazer(caixa: HTMLElement | null, medir: boolean) {
+  useEffect(() => {
+    if (!caixa || !medir) return;
+    const raiz = document.documentElement;
+    const atualizar = () => (caixa.offsetHeight ? raiz.style.setProperty('--sobe-do-desfazer', `${caixa.offsetHeight + 10}px`) : raiz.style.removeProperty('--sobe-do-desfazer'));
+    atualizar();
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(atualizar);
+    ro?.observe(caixa);
+    return () => {
+      ro?.disconnect();
+      raiz.style.removeProperty('--sobe-do-desfazer');
+    };
+  }, [caixa, medir]);
+}
+
+/** Uma caixinha: a frase, o Desfazer, o × e o trilho. O prazo corre aqui: recomeça a cada `id` e para enquanto desfaz. */
+function Caixinha({ c, saindo = false, className = '', caixaRef }: { c: Desfazivel; saindo?: boolean; className?: string; caixaRef?: (el: HTMLDivElement | null) => void }) {
+  const fechar = useRef(c.fechar);
+  fechar.current = c.fechar;
+  const prazo = c.prazo ?? PRAZO_DO_DESFAZER;
+  useEffect(() => {
+    if (saindo || c.ocupado) return;
+    const t = setTimeout(() => fechar.current(), prazo);
+    return () => clearTimeout(t);
+  }, [c.id, c.ocupado, prazo, saindo]);
+  return (
+    <div ref={caixaRef} className={`desfazer${saindo ? ' saindo' : ''} ${className}`.trim()} role="status" inert={saindo || undefined}>
+      <span className="desfazer-texto">{c.texto}</span>
+      <button type="button" className="botao-texto desfazer-botao" disabled={c.ocupado} onClick={c.desfazer}>
+        {c.ocupado ? 'Desfazendo…' : 'Desfazer'}
+      </button>
+      <button type="button" className="desfazer-fechar" aria-label="Fechar" onClick={c.fechar}>
+        <Icone nome="fechar" tam={14} traco={2} />
+      </button>
+      {/* o trilho do tempo: recomeça quando o prazo recomeça (depois de um desfazer que não deu) */}
+      <i key={`${c.id}-${String(c.ocupado)}`} className={`desfazer-trilho${c.ocupado ? ' parado' : ''}`} style={{ animationDuration: `${prazo}ms` }} aria-hidden="true" />
+    </div>
+  );
+}
+
+/**
+ * A caixinha do desfazer; `caixinha` nula fecha (com a descida). Com `caixinhas`, a pilha: todas à vista, cada uma com o
+ * seu prazo.
+ * @param onde onde ela se monta (o corpo da página, por padrão; nulo, ainda sem lugar, não desenha); a Vitrine a põe dentro do palco da peça
+ */
+export function CaixinhaDoDesfazer({ caixinha = null, caixinhas, className = '', onde }: { caixinha?: Desfazivel | null; caixinhas?: readonly Desfazivel[]; className?: string; onde?: Element | null }) {
   // a última aberta continua à vista enquanto desce
   const ultima = useRef<{ c: Desfazivel; className: string } | null>(null);
   if (caixinha) ultima.current = { c: caixinha, className };
@@ -39,50 +93,21 @@ export function CaixinhaDoDesfazer({ caixinha, className = '', onde }: { caixinh
     const t = setTimeout(() => ((ultima.current = null), redesenhar((n) => n + 1)), semMovimento() ? 0 : SAIDA_MS);
     return () => clearTimeout(t);
   }, [saindo]);
-  // o prazo: recomeça a cada abertura e para enquanto desfaz
-  const fechar = useRef(caixinha?.fechar);
-  fechar.current = caixinha?.fechar;
-  const id = caixinha?.id;
-  const ocupado = !!caixinha?.ocupado;
-  const prazo = caixinha?.prazo ?? PRAZO_DO_DESFAZER;
-  useEffect(() => {
-    if (id === undefined || ocupado) return;
-    const t = setTimeout(() => fechar.current?.(), prazo);
-    return () => clearTimeout(t);
-  }, [id, ocupado, prazo]);
-  const mostrada = ultima.current;
-  // #489: o aviso solto do App (a dica) sobe acima da caixinha enquanto ela está na tela: a altura (medida com a caixinha, que no celular
-  // pode quebrar a frase) vai na variável `--sobe-do-desfazer` da própria `.avisos`, não da raiz: assim só ela recalcula
   const [caixa, setCaixa] = useState<HTMLElement | null>(null);
-  useEffect(() => {
-    if (!caixa || onde !== undefined) return;
-    const avisos = document.querySelector<HTMLElement>('.avisos');
-    if (!avisos) return;
-    const medir = () => avisos.style.setProperty('--sobe-do-desfazer', `${caixa.offsetHeight + 10}px`);
-    medir();
-    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(medir);
-    ro?.observe(caixa);
-    return () => {
-      ro?.disconnect();
-      avisos.style.removeProperty('--sobe-do-desfazer');
-    };
-  }, [caixa, onde]);
-  if (!mostrada || typeof document === 'undefined' || onde === null) return null;
-  const { c } = mostrada;
-  return createPortal(
-    <div key={c.id} ref={setCaixa} className={`desfazer${saindo ? ' saindo' : ''} ${mostrada.className}`.trim()} role="status" inert={saindo || undefined}>
-      <span className="desfazer-texto">{c.texto}</span>
-      <button type="button" className="botao-texto desfazer-botao" disabled={c.ocupado} onClick={c.desfazer}>
-        {c.ocupado ? 'Desfazendo…' : 'Desfazer'}
-      </button>
-      <button type="button" className="desfazer-fechar" aria-label="Fechar" onClick={c.fechar}>
-        <Icone nome="fechar" tam={14} traco={2} />
-      </button>
-      {/* o trilho do tempo: recomeça quando o prazo recomeça (depois de um desfazer que não deu) */}
-      <i key={String(c.ocupado)} className={`desfazer-trilho${c.ocupado ? ' parado' : ''}`} style={{ animationDuration: `${c.prazo ?? PRAZO_DO_DESFAZER}ms` }} aria-hidden="true" />
-    </div>,
-    onde ?? document.body,
-  );
+  useSobeDoDesfazer(caixa, onde === undefined);
+  if (typeof document === 'undefined' || onde === null) return null;
+  if (caixinhas)
+    return createPortal(
+      <div ref={setCaixa} className={`desfazer-pilha ${className}`.trim()}>
+        <Vagas itens={caixinhas} chave={(c) => c.chave ?? String(c.id)}>
+          {(c) => <Caixinha c={c} />}
+        </Vagas>
+      </div>,
+      onde ?? document.body,
+    );
+  const mostrada = ultima.current;
+  if (!mostrada) return null;
+  return createPortal(<Caixinha key={mostrada.c.id} c={mostrada.c} saindo={saindo} className={mostrada.className} caixaRef={setCaixa} />, onde ?? document.body);
 }
 
 type Pendente = { id: string; executar: () => Promise<void> };

@@ -164,10 +164,10 @@ describe('a linha da atração da claquete no Careta (#335)', () => {
   // o texto de cada peça, sobre o cartão da claquete (a praça escolhida: o texto sobre o fundo dela)
   const pecas: [string, string][] = [
     ['.claquete .escolha-nome-valor', 'cartao'],
-    // a praça no seletor compacto (#343), sem fundo próprio, e as pessoas na claquete (#343)
+    // a praça no seletor compacto (#343), sem fundo próprio, e o redator na claquete (#343)
     // (#435: a tinta da praça é a `--praca-tinta` do `SeletorDePraca`, que a claquete do Careta troca)
     ['.claquete .praca-c', 'cartao'],
-    ['.claquete .ir-pessoas :is(.cu-pessoa, .escolha-nome-valor)', 'cartao'],
+    ['.claquete .ir-redator :is(.cu-pessoa, .escolha-nome-valor)', 'cartao'],
     ['.claquete .cadastrar-c', 'cartao'],
     ['.claquete .qual-atracao-c small', 'cartao'],
   ];

@@ -9,6 +9,7 @@ import { MinimapaDoRoteiro } from './MinimapaDoRoteiro';
 import { useGradeDosPontos } from './gradeDosPontos';
 import { Icone, type NomeIcone } from './icones';
 import { trocarAFolha } from './trocaDaFolha';
+import { useMedia } from './useMedia';
 
 /* O que fica fora do texto na folha de escrita (#460), com as peças da revisão: o minimapa (`MinimapaDoRoteiro`) na
    coluna à esquerda da folha, cobrindo a folha inteira, as páginas A4 (`useFolhasA4` e `FundoDasFolhas`: o corte, o
@@ -19,18 +20,6 @@ import { trocarAFolha } from './trocaDaFolha';
 /** Abaixo do computador (a A4 encolhida dava páginas de poucas linhas) e no toque: a folha é sempre contínua. */
 const SEM_PAGINAS = '(max-width: 1279px), (pointer: coarse)';
 const SEM_PENDENTES: ReadonlySet<string> = new Set();
-
-function useMedia(consulta: string) {
-  const [bate, setBate] = useState(() => typeof matchMedia === 'function' && matchMedia(consulta).matches);
-  useEffect(() => {
-    if (typeof matchMedia !== 'function') return;
-    const m = matchMedia(consulta);
-    const mudou = () => setBate(m.matches);
-    m.addEventListener('change', mudou);
-    return () => m.removeEventListener('change', mudou);
-  }, [consulta]);
-  return bate;
-}
 
 /** A folha que a pessoa escolheu (a única, que na escrita se chama Contínua, ou as páginas A4), ao vivo. */
 const useFolhaEscolhida = (): FolhaDoRoteiro => useSyncExternalStore(assinarPreferencias, escolhaDaFolha, escolhaDaFolha);

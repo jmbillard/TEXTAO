@@ -200,7 +200,7 @@ describe('os Avisos do Hoje (#270)', () => {
     const lista = await avisos(ana);
     expect(lista.map((a) => [a.tipo, a.quem.nome, a.texto, a.producao, a.claquete])).toEqual([
       ['mencao', 'Dora Lima', '@Ana o bloco 2 entra antes do intervalo?', id, 'Novela Sinfonia 20/12 SP'],
-      ['alteracao', 'Dora Lima', 'TROCAR 21H POR 22H', id, 'Novela Sinfonia 20/12 SP'],
+      ['alteracao', 'Dora Lima', 'trocar 21h por 22h', id, 'Novela Sinfonia 20/12 SP'],
     ]);
     expect(lista.every((a) => typeof a.quando === 'string' && a.quando.includes('T'))).toBe(true);
     expect(pedidosAoTrello.slice(antes)).toEqual([]);
@@ -444,7 +444,7 @@ describe('os blocos do Redator no Hoje (#273)', () => {
     expect(h.roteiros?.voltou.map((r) => [r.id, r.escrito, r.producao])).toEqual([['fila-riso', 'esc-riso', producao]]);
     const voltou = h.roteiros!.voltou[0];
     expect(voltou.comentario).toMatchObject({ quem: { email: 'dora@empresa.com' }, texto: 'A locução do bloco 2 mudou?', n: 1 });
-    expect(voltou.alteracao).toMatchObject({ texto: 'TROCAR QUARTA POR AMANHÃ', n: 1 });
+    expect(voltou.alteracao).toMatchObject({ texto: 'trocar quarta por amanhã', n: 1 });
     expect(h.roteiros?.ciclo.map((r) => [r.id, r.claquete, r.atracao, r.estado])).toEqual([['fila-viagem', 'Viagem Sonora 03/12 RJ', 'Viagem Sonora', 'revisao']]);
     expect(pedidosAoTrello.filter((p) => !p.startsWith('GET')).length).toBe(antes);
 

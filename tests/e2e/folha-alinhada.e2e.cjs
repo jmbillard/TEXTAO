@@ -432,15 +432,17 @@ async function principal() {
     const naFolhaDoCelular = await medidasDaPraca(await praca(celM.p));
     await capturar(celM.p, 'praca-escolhida-celular');
     const celR = await abrir(navegador, s.url, `#/r/${ID_REVISAO}`, LIA, { ...devices['iPhone 13'], colorScheme: 'dark' });
-    await celR.p.waitForSelector('.ficha-resumo, .claquete .praca-c .escolha-no-balao', { timeout: 45000 });
-    if (!(await celR.p.locator('.claquete .praca-c .escolha-no-balao').isVisible().catch(() => false))) await celR.p.locator('.ficha-resumo').tap();
+    await celR.p.waitForSelector('.claquete-cabeca', { timeout: 45000 });
+    if ((await celR.p.locator('.claquete-cabeca').getAttribute('aria-expanded')) === 'false') await celR.p.locator('.claquete-cabeca').tap();
     await celR.p.locator('.claquete .praca-c .escolha-no-balao').waitFor({ timeout: 8000 });
+    await celR.p.waitForTimeout(500);
     const naClaqueteDoCelular = await medidasDaPraca(celR.p.locator('.claquete .praca-c'));
-    // #460: na claquete da escrita do celular, a praça é uma linha de toque, sem a pílula (o protótipo); a claquete da
-    // revisão segue com a pílula de 44 px. As duas são o SeletorDePraca
+    // #460: na claquete do celular, a da escrita e a da revisão, a praça é uma linha de toque, sem a pílula (os
+    // protótipos); as duas são o SeletorDePraca
     confere(naFolhaDoCelular.peca && naClaqueteDoCelular.peca, 'no celular, as duas praças são o SeletorDePraca');
-    confere(naFolhaDoCelular.medidas.borderTopStyle === 'none' && naFolhaDoCelular.medidas.backgroundColor === 'rgba(0, 0, 0, 0)', `no celular, a praça da escrita sem a pílula (${naFolhaDoCelular.medidas.borderTopStyle}, ${naFolhaDoCelular.medidas.backgroundColor})`);
-    confere(parseFloat(naClaqueteDoCelular.medidas.height) >= 44, `no celular, a pílula da praça da revisão com 44 px (${naClaqueteDoCelular.medidas.height})`);
+    for (const [onde, m] of [['escrita', naFolhaDoCelular], ['revisão', naClaqueteDoCelular]]) confere(m.medidas.borderTopStyle === 'none' && m.medidas.backgroundColor === 'rgba(0, 0, 0, 0)', `no celular, a praça da ${onde} sem a pílula (${m.medidas.borderTopStyle}, ${m.medidas.backgroundColor})`);
+    const linhaDaPraca = await celR.p.locator('.claquete .campo-c', { has: celR.p.locator('.praca-c') }).boundingBox();
+    confere(linhaDaPraca.height >= 44, `no celular, a linha da praça da revisão com 44 px ou mais (${linhaDaPraca.height})`);
     await capturar(celR.p, 'praca-claquete-celular');
     confere(celM.erros.length === 0 && celR.erros.length === 0, `sem erros na página do celular (${[...celM.erros, ...celR.erros].join(' | ')})`);
     await celR.ctx.close();

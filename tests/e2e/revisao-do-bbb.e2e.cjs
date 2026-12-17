@@ -10,7 +10,7 @@
 // 2. o endereço inteiro numa arte só no "N no texto" (8, não 9; #391: no title do contador), e o card já enviado não muda sozinho (as 9 do card);
 // 3. a coluna da lateral sem barra de rolagem quando cabe, e nenhuma barra por cima de canto arredondado;
 // 4. as Artes e os caminhos recolhidos na largura da coluna, com a cabeça dos blocos do Hoje (a `CabecaQueRecolhe`);
-// 5. as pessoas (redator, editor e designers) dentro da claquete e o andamento como a linha do tempo vertical do card,
+// 5. só o redator dentro da claquete (sem o editor, os designers, o locutor, a duração e a classificação) e o andamento como a linha do tempo vertical do card,
 //    com o estado no topo;
 // 6. as bolas do logo (as de Natal) inteiras na revisão, sem corte;
 // 7. a praça da claquete num seletor compacto (o `BalaoDeEscolha`) que funciona pelo teclado, e o "+ cadastrar" no
@@ -325,8 +325,8 @@ async function naRevisao(navegador, s, { tema, celular }) {
   const lado = celular ? p.locator('.mesa') : p.locator('aside.lado');
   await capturar(p, `01-revisao-${nome}`);
   if (celular) {
-    // a ficha do celular abre e mostra a claquete inteira, com as pessoas
-    if (await p.locator('.ficha-resumo').count()) await p.locator('.ficha-resumo').click();
+    // a claquete do celular abre e mostra os campos, com o redator
+    if (await p.locator('.claquete-cabeca[aria-expanded="false"]').count()) await p.locator('.claquete-cabeca').click();
     await p.waitForTimeout(500);
     await p.locator('.claquete').scrollIntoViewIfNeeded();
     await capturar(p, `02-claquete-${nome}`);
@@ -358,8 +358,16 @@ async function naRevisao(navegador, s, { tema, celular }) {
   await p.waitForTimeout(700);
   assert.ok((await caminhosDoBloco.locator('.cda-caminho').count()) >= 2, `${onde}: os caminhos`);
   assert.deepEqual(await contornosCortados(p, '.caminhos-da-revisao', '.cda-caminho'), [], `${onde}: os caminhos com o contorno inteiro`);
-  assert.deepEqual(await contornosCortados(p, '.artes-da-revisao', '.cda-caminho, .pa-arte, .ar-parte'), [], `${onde}: as artes com o contorno inteiro`);
   await capturar(p, `11-caminhos-${nome}`);
+  // as artes inteiras à vista na lateral (com a claquete mais curta, o começo delas fica acima da rolagem dos caminhos)
+  if (!celular) {
+    await p.locator('aside.lado').evaluate((l) => {
+      const a = l.querySelector('.artes-da-revisao');
+      l.scrollTo(0, a.offsetTop + a.offsetHeight - l.clientHeight + 24);
+    });
+    await p.waitForTimeout(400);
+  }
+  assert.deepEqual(await contornosCortados(p, '.artes-da-revisao', '.cda-caminho, .pa-arte, .ar-parte'), [], `${onde}: as artes com o contorno inteiro`);
   if (!celular) await p.locator('aside.lado').evaluate((l) => l.scrollTo(0, 0));
 
   // 1. a pontuação sobrando: na lista (a do card e a da revisão) e na marca do texto
@@ -389,10 +397,12 @@ async function naRevisao(navegador, s, { tema, celular }) {
   assert.match(await artes.locator('.cabeca-extra .ar-conta').getAttribute('data-dica'), /^8 no texto · 8 a produzir$/, `${onde}: o endereço numa arte só no texto`);
   assert.equal(await artes.locator('[data-parte="pedido"] li.pa-arte').count(), 9, `${onde}: o card não muda sozinho`);
 
-  // 5. as pessoas na claquete e o andamento como a linha do tempo do card, com o estado no topo
+  // 5. só o redator na claquete (o editor e os designers não entram na revisão) e o andamento como a linha do tempo do
+  // card, com o estado no topo
   const claquete = p.locator('.claquete');
-  assert.equal(await claquete.locator('.ir-pessoas .cu-pessoa').count(), 4, `${onde}: o redator, o editor e os dois designers na claquete`);
-  assert.equal(await p.locator('.info-da-revisao .ir-pessoas').count(), 0, `${onde}: as pessoas saem das informações`);
+  assert.equal(await claquete.locator('.ir-redator .cu-pessoa').count(), 1, `${onde}: o redator na claquete`);
+  assert.equal(await claquete.locator('.cu-pessoa').count(), 1, `${onde}: sem o editor e os designers`);
+  assert.doesNotMatch(await claquete.innerText(), /Editor|Designer|Locutor|Duração|Tempo|Classificação|Selo/i, `${onde}: a claquete sem os campos que a revisão não pede`);
   const info = p.locator('.info-da-revisao');
   assert.equal(await info.locator('.ir-andamento').count(), 0, `${onde}: sem a linha corrida`);
   // #371: no computador, sempre aberta; no celular, a seção que recolhe do card (fechada, com o último evento)
@@ -446,13 +456,13 @@ async function naRevisao(navegador, s, { tema, celular }) {
   assert.equal(await praca.count(), 1, `${onde}: o seletor da praça`);
   assert.equal(await claquete.locator('.pracas-c button[role="radio"]').count(), 0, `${onde}: sem as pílulas`);
   assert.match(await praca.innerText(), /G5/, `${onde}: mostra a praça escolhida`);
-  // #401: a pílula maior, mais fácil de ver e de tocar, sem cortar o nome
+  // #401: a pílula maior, mais fácil de ver e de tocar, sem cortar o nome; no celular (#460), a linha de toque inteira
   {
-    const m = await praca.locator('.escolha-no-balao').evaluate((b) => {
+    const m = await praca.locator('.escolha-no-balao').evaluate((b, celular) => {
       const v = b.querySelector('.escolha-no-balao-valor');
-      return { altura: b.getBoundingClientRect().height, fonte: parseFloat(getComputedStyle(b).fontSize), cortado: !!v && v.scrollWidth > v.clientWidth + 1 };
-    });
-    assert.ok(m.altura >= (celular ? 40 : 32), `${onde}: a praça com ${m.altura} px de altura`);
+      return { altura: (celular ? b.closest('.campo-c') : b).getBoundingClientRect().height, fonte: parseFloat(getComputedStyle(b).fontSize), cortado: !!v && v.scrollWidth > v.clientWidth + 1 };
+    }, celular);
+    assert.ok(m.altura >= (celular ? 44 : 32), `${onde}: a praça com ${m.altura} px de altura`);
     assert.ok(m.fonte >= 14, `${onde}: a praça com a letra de ${m.fonte} px`);
     assert.equal(m.cortado, false, `${onde}: o nome da praça inteiro`);
   }
@@ -535,10 +545,10 @@ async function naRevisao(navegador, s, { tema, celular }) {
   }
   assert.deepEqual(erros, [], `${onde}: sem erros na página`);
   await ctx.close();
-  console.log(`ok (${onde}): o aviso, o endereço inteiro, a rolagem, os recolhidos, as pessoas na claquete, a linha do tempo, as bolas e a praça`);
+  console.log(`ok (${onde}): o aviso, o endereço inteiro, a rolagem, os recolhidos, o redator na claquete, a linha do tempo, as bolas e a praça`);
 }
 
-/** A claquete nos 5 estilos (#343; na conferência, só o Clássico; os 5 rodam no modo visual, #554): as pessoas, o "+ cadastrar" e a praça no seletor compacto, legíveis em cada um
+/** A claquete nos 5 estilos (#343; na conferência, só o Clássico; os 5 rodam no modo visual, #554): o redator, o "+ cadastrar" e a praça no seletor compacto, legíveis em cada um
     (no Careta, a claquete é o cartão branco), e o seletor abre e escolhe pelo teclado. */
 async function nosEstilos(navegador, s) {
   const h = { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' };
@@ -551,7 +561,7 @@ async function nosEstilos(navegador, s) {
       await p.waitForFunction((e) => document.documentElement.dataset.estilo === e || e === 'classico', estilo, { timeout: 5000 }).catch(() => {});
       const claquete = p.locator('.claquete');
       if (!SO_CAPTURAS) {
-        // legível: a cor do texto da pílula, do nome das pessoas e do "+ cadastrar" longe da do fundo da claquete
+        // legível: a cor do texto da pílula, do nome do redator e do "+ cadastrar" longe da do fundo da claquete
         const contrastes = await claquete.evaluate((c) => {
           const rgb = (x) => (x.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
           const luz = ([r, g, b]) => [r, g, b].map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
@@ -571,7 +581,7 @@ async function nosEstilos(navegador, s) {
             const [x, y] = [luz(rgb(getComputedStyle(el).color)), luz(rgb(f))].sort((a, b) => b - a);
             return (x + 0.05) / (y + 0.05);
           };
-          return ['.praca-c .escolha-no-balao-valor', '.ir-pessoas .cu-nome', '.cadastrar-c'].map((sel) => [sel, razao(c.querySelector(sel))]);
+          return ['.praca-c .escolha-no-balao-valor', '.ir-redator .cu-nome', '.cadastrar-c'].map((sel) => [sel, razao(c.querySelector(sel))]);
         });
         for (const [sel, r] of contrastes) assert.ok(r >= 3, `${estilo}: ${sel} legível na claquete (${r.toFixed(2)})`);
         const pilula = claquete.locator('.praca-c .escolha-no-balao');
@@ -585,7 +595,7 @@ async function nosEstilos(navegador, s) {
       assert.deepEqual(erros, [], `${estilo}: sem erros`);
       await ctx.close();
     }
-    if (!SO_CAPTURAS) console.log('ok: nos estilos da rodada, as pessoas, o "+ cadastrar" e a praça legíveis na claquete, e a praça pelo teclado');
+    if (!SO_CAPTURAS) console.log('ok: nos estilos da rodada, o redator, o "+ cadastrar" e a praça legíveis na claquete, e a praça pelo teclado');
   } finally {
     await fetch(`${s.api}/eu/preferencias`, { method: 'PUT', headers: h, body: JSON.stringify({ 'tema.estilo': 'classico' }) });
   }
