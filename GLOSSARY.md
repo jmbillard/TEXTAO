@@ -687,7 +687,7 @@ continua livre (é a edição simultânea), com o aviso "Fulana está revisando 
 _Evitar_: seguinte (a seta que anda pela fila, sem pular ninguém)
 
 **Pendência** (do roteiro):
-Algo que impede ou pede atenção antes do envio (sem editor, sem data, claquete repetida…); algumas são dispensáveis.
+Algo que impede ou pede atenção antes do envio (sem data, claquete repetida…; o editor não é pendência, é da Pauta); algumas são dispensáveis.
 No singular e sempre de um roteiro. Não confundir com as **Pendências**, a tela.
 _Evitar_: Pendências (é a tela)
 

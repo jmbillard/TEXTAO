@@ -73,7 +73,7 @@ describe('o documento que vai para a fila', () => {
     expect(r.meta).toMatchObject({ claquete: 'BRASA 21/11', programa: 'Brasa na Panela', titulo: 'A final da brasa', redator: 'Marina Teles', status: 'revisao', layout: 'coluna_unica' });
     expect(r.meta.substitui).toBeUndefined();
     expect(r.meta.letra).toBeUndefined();
-    expect(r.meta.revisar).toEqual(['Sem editor']);
+    expect(r.meta.revisar).not.toContain('Sem editor');
   });
 });
 
