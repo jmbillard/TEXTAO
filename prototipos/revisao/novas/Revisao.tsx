@@ -363,7 +363,6 @@ function Ficha({ linhas }: { linhas: [string, ReactNode][] }) {
     </dl>
   );
 }
-const Falta0 = () => <span className="pr-falta-texto">falta</span>;
 
 function ContextoDaAtracao({ a, r, ligaveis }: { a: Atracao; r: Revisao; ligaveis: Producao[] }) {
   const v = (c: CampoDaAtracao) => r.valor(a.id, c) ?? a.tem[c];
@@ -371,11 +370,10 @@ function ContextoDaAtracao({ a, r, ligaveis }: { a: Atracao; r: Revisao; ligavei
     <div className="pr-contexto">
       <Ficha
         linhas={[
-          ['categoria', v('categoria') ?? <Falta0 />],
-          ['keys', v('keys') ? <Keys valor={v('keys')!} /> : <Falta0 />],
-          ['projeto', v('projeto') ? <span className="pr-valor" data-mono>{v('projeto')}</span> : <Falta0 />],
-          ['output', v('output') ? <span className="pr-valor" data-mono>{v('output')}</span> : <Falta0 />],
-          ['acervo', v('acervo') ?? <Falta0 />],
+          ...(v('keys') ? [['keys', <Keys valor={v('keys')!} />] as [string, ReactNode]] : []),
+          ...(v('projeto') ? [['projeto', <span className="pr-valor" data-mono>{v('projeto')}</span>] as [string, ReactNode]] : []),
+          ...(v('output') ? [['output', <span className="pr-valor" data-mono>{v('output')}</span>] as [string, ReactNode]] : []),
+          ...(v('acervo') ? [['acervo', v('acervo')] as [string, ReactNode]] : []),
           ['em 90 dias', plural(a.producoesEm90Dias, 'Produção', 'Produções')],
         ]}
       />
@@ -454,7 +452,7 @@ function ClaqueteExata({ card, todos }: { card: Card; todos: Card[] }) {
   );
 }
 
-function PainelDoCaso({ c, r, n, de, agir, ir }: { c: Caso; r: Revisao; n: number; de: number; agir: Agir; ir: (t: Tambem) => void }) {
+function PainelDoCaso({ c, r, agir, ir }: { c: Caso; r: Revisao; agir: Agir; ir: (t: Tambem) => void }) {
   const abertos = r.cardsAbertos(c);
   const { certeza, alertas } = analisar(c, abertos);
   const palpite = c.palpite !== null && abertos.includes(c.cards[c.palpite]) ? c.cards[c.palpite] : null;
@@ -477,17 +475,7 @@ function PainelDoCaso({ c, r, n, de, agir, ir }: { c: Caso; r: Revisao; n: numbe
   const naoE = (motivo: string) => agir(c.id, 'duplicadas', `${c.titulo}: ${motivo}`, [{ rotulo: `${c.titulo}: ${motivo}`, pares: [[`fim:${c.id}`, motivo]] }], 'Voltar a cobrar');
   return (
     <div className="pr-caso">
-      <div className="pr-caso-cabeca">
-        <h3>
-          {c.titulo} <SeloDaPraca praca={c.praca} />
-        </h3>
-        <span className="pr-certeza" data-certeza={certeza}>
-          <BolinhaDeEstado estado={BOLINHA_DA_CERTEZA[certeza]} /> {NOME_DA_CERTEZA[certeza]}
-        </span>
-        <span className="pr-conta">
-          caso {n} de {de}
-        </span>
-      </div>
+      <h3 className="pr-caso-titulo">{c.titulo}</h3>
       {certeza === 'firme' && palpite ? (
         <p className="pr-motivo pr-porque">
           Por que o palpite: o {palpite.codigo} {c.motivo}. As artes são as mesmas nos dois.
@@ -526,9 +514,11 @@ function PainelDoCaso({ c, r, n, de, agir, ir }: { c: Caso; r: Revisao; n: numbe
                   )}
                 </span>
                 <span role="cell" className="pr-card-nome">
-                  <b>
-                    <ClaqueteExata card={card} todos={abertos} />
-                  </b>
+                  {(difere((x) => x.claquete) || card.claquete !== c.titulo) && (
+                    <b>
+                      <ClaqueteExata card={card} todos={abertos} />
+                    </b>
+                  )}
                   <span className="pr-com-trello">
                     <span className="pr-codigo">{card.codigo}</span>
                     <BotaoDoTrello href="https://trello.com/c/ficticio" pequeno />
@@ -866,7 +856,6 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
   const casos = CASOS.filter((c) => naPraca(c.praca) && r.casoAberto(c) && casa(`${c.titulo} ${c.cards.map((x) => `${x.codigo} ${x.claquete}`).join(' ')}`));
   const avisos = AVISOS.filter((a) => naPraca(a.praca) && r.avisoAberto(a) && casa(`${a.titulo} ${a.codigo}`));
   const total: Record<ListaId, number> = { atracoes: atracoes.length, producoes: producoes.length, duplicadas: casos.length, manutencao: avisos.length };
-  const noComeco: Record<ListaId, number> = { atracoes: ATRACOES.length, producoes: PRODUCOES.filter((p) => naPraca(p.praca) && p.faltas.some((c) => !(c === 'redator' && p.vertical))).length, duplicadas: CASOS.filter((c) => naPraca(c.praca)).length, manutencao: AVISOS.filter((a) => naPraca(a.praca)).length };
   const minhas = LISTAS.filter((l) => pessoa.listas.includes(l.id));
   const passos = r.passos.filter((p) => pessoa.listas.includes(p.lista));
 
@@ -1007,9 +996,8 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
     }, 120);
   };
 
-  /* ── o andamento e o fim da lista ── */
+  /* ── o fim da lista ── */
   const lista = LISTAS.find((l) => l.id === aba);
-  const feitas = lista ? noComeco[lista.id] - (lista.id === 'atracoes' ? ATRACOES.filter((a) => r.faltasDaAtracao(a).length > 0).length : lista.id === 'producoes' ? PRODUCOES.filter((p) => naPraca(p.praca) && r.faltasDaProducao(p).length > 0).length : lista.id === 'duplicadas' ? CASOS.filter((c) => naPraca(c.praca) && r.casoAberto(c)).length : AVISOS.filter((a) => naPraca(a.praca) && r.avisoAberto(a)).length) : 0;
   const daPraca = pessoa.pracas ? ` de ${pessoa.pracas.join(' e ')}` : praca ? ` ${praca === 'RJ' ? 'do' : 'de'} ${praca}` : '';
   const proxima = minhas.find((l) => l.id !== aba && total[l.id] > 0);
   const filtrando = !!pilula || !!busca.trim();
@@ -1094,17 +1082,6 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
         <p className="pr-quem">
           {pessoa.nome}, {pessoa.papel}. {pessoa.pracas ? `Você resolve as Produções ${daPraca.trim()}.` : 'Você resolve tudo, em todas as praças.'}
         </p>
-        {lista && (
-          <p className="pr-andamento" aria-live="polite">
-            <b>
-              {feitas} de {noComeco[lista.id]}
-            </b>{' '}
-            {lista.id === 'duplicadas' ? 'casos resolvidos' : lista.id === 'manutencao' ? 'avisos resolvidos' : `${lista.nome} em dia`}
-            <span className="pr-andamento-trilho" aria-hidden="true">
-              <i style={{ width: `${noComeco[lista.id] ? (100 * feitas) / noComeco[lista.id] : 100}%` }} />
-            </span>
-          </p>
-        )}
       </div>
 
       <div className="pr-barra" ref={barra}>
@@ -1204,7 +1181,6 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
                 const abertos = r.cardsAbertos(c);
                 const certeza = certezaDe(c);
                 const ativa = casoAtivo?.id === c.id;
-                const i = casosAVista.indexOf(c);
                 return (
                   <div className="pr-linha pr-linha-caso" data-linha={c.id} data-ativa={ativa || undefined}>
                     <button type="button" className="pr-linha-nome" data-foco aria-expanded={largo ? undefined : ativa} aria-current={largo && ativa ? 'true' : undefined} onClick={() => escolher(c.id)}>
@@ -1214,12 +1190,12 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
                       <span className="pr-certeza" data-certeza={certeza}>
                         <BolinhaDeEstado estado={BOLINHA_DA_CERTEZA[certeza]} /> {NOME_DA_CERTEZA[certeza]}
                       </span>
-                      <span className="pr-sub">{certeza === 'firme' && c.palpite !== null ? `sairia o ${c.cards[c.palpite].codigo}: ${c.motivo}` : c.mesmoCard ? `o ${abertos[0].codigo}, duas vezes` : abertos.length > 2 ? `${abertos.length} cards: ${abertos.map((x) => x.codigo).join(', ')}` : abertos.map((x) => x.codigo).join(' e ')}</span>
+                      <span className="pr-sub">{certeza === 'firme' && c.palpite !== null ? `sairia o ${c.cards[c.palpite].codigo}` : c.mesmoCard ? `o ${abertos[0].codigo}, duas vezes` : abertos.length > 2 ? `${abertos.length} cards: ${abertos.map((x) => x.codigo).join(', ')}` : abertos.map((x) => x.codigo).join(' e ')}</span>
                       {!largo && <Icone nome="baixo" tam={13} />}
                     </button>
                     {!largo && (
                       <Dobra dobrada={!ativa} className="pr-dobra">
-                        {ativa && <PainelDoCaso key={`${c.id}${abertos.length}`} c={c} r={r} n={i + 1} de={casosAVista.length} agir={agir} ir={ir} />}
+                        {ativa && <PainelDoCaso key={`${c.id}${abertos.length}`} c={c} r={r} agir={agir} ir={ir} />}
                       </Dobra>
                     )}
                   </div>
@@ -1233,7 +1209,7 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
           ) : (
             <div className="pr-resolvidos">
               <p className="pr-motivo">
-                {passos.length ? `${plural(passos.reduce((s, p) => s + p.itens.reduce((t, i) => t + i.pares.filter(([k]) => !k.startsWith('nova:')).length, 0), 0), 'registro mexido', 'registros mexidos')} em ${plural(passos.length, 'passo', 'passos')}. Dá para desfazer qualquer um, sem prazo.` : 'Nada resolvido hoje ainda.'}
+                {passos.length ? `${plural(passos.reduce((s, p) => s + p.itens.reduce((t, i) => t + i.pares.filter(([k]) => !k.startsWith('nova:')).length, 0), 0), 'registro mexido', 'registros mexidos')}. Dá para desfazer qualquer um, sem prazo.` : 'Nada resolvido hoje ainda.'}
               </p>
               <Vagas itens={passos} chave={(p) => String(p.n)}>
                 {(p) => <PassoResolvido p={p} r={r} />}
@@ -1246,7 +1222,7 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
             <div className="pr-painel-rolo">
             {aba === 'duplicadas' ? (
               casoAtivo ? (
-                <PainelDoCaso key={`${casoAtivo.id}${r.cardsAbertos(casoAtivo).length}`} c={casoAtivo} r={r} n={casosAVista.indexOf(casoAtivo) + 1} de={casosAVista.length} agir={agir} ir={ir} />
+                <PainelDoCaso key={`${casoAtivo.id}${r.cardsAbertos(casoAtivo).length}`} c={casoAtivo} r={r} agir={agir} ir={ir} />
               ) : (
                 <Vazio pequeno>Nenhum caso aberto.</Vazio>
               )

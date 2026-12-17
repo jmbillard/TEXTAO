@@ -11,13 +11,9 @@
 .pr-tela [data-foco], .pr-linha, .pr-aviso-cartao { scroll-margin: calc(var(--pr-barra) + 14px) 0 calc(var(--pr-pe) + 14px); }
 @keyframes pr-surgir { from { opacity: 0; transform: translateY(6px); } }
 
-/* o título, quem vê e o andamento */
+/* o título e quem vê */
 .pr-titulo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; padding: 6px 0 12px; }
 .pr-quem { color: var(--tinta2); min-width: 0; overflow-wrap: anywhere; }
-.pr-andamento { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; color: var(--tinta2); font-size: 13px; }
-.pr-andamento b { font: 600 13px var(--mono); color: var(--tinta); }
-.pr-andamento-trilho { width: 120px; height: 4px; border-radius: 2px; background: var(--regua); overflow: hidden; }
-.pr-andamento-trilho i { display: block; height: 100%; border-radius: 2px; background: var(--tinta); transition: width var(--medio) var(--suave); }
 
 /* a barra que fica: as listas; a praça e as pílulas rolam com a página, juntas, à esquerda */
 .pr-barra { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 8px 0; background: var(--mesa); border-bottom: 1px solid var(--regua); }
@@ -87,7 +83,6 @@
 .pr-valor { overflow-wrap: anywhere; min-width: 0; }
 .pr-motivo { color: var(--tinta2); font-size: 12.5px; overflow-wrap: anywhere; min-width: 0; }
 .pr-aviso { display: inline-flex; align-items: baseline; gap: 6px; margin: 0; color: var(--falta); font-size: 12.5px; font-weight: 500; overflow-wrap: anywhere; min-width: 0; }
-.pr-falta-texto { color: var(--falta); }
 .pr-keys { display: inline-flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .pr-key { padding: 1px 7px; border: 1px solid var(--regua-forte); border-radius: var(--raio-etiqueta); background: var(--papel); font: 500 12px/1.6 var(--mono); overflow-wrap: anywhere; min-width: 0; }
 /* escrever o valor: o caminho é sempre o campo de caminho do app, em linhas (clicar nele edita, como no card); as keys,
@@ -132,10 +127,9 @@
 .pr-linha-caso .pr-sub { flex: 1 1 100%; }
 .pr-caso { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 /* aberto dentro da linha, o caso não repete o nome: a linha já diz */
-.pr-caso-cabeca { display: none; }
-.pr-painel .pr-caso-cabeca { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.pr-caso-titulo { display: none; }
+.pr-painel .pr-caso-titulo { display: block; }
 .pr-conta { font: 500 12px var(--mono); color: var(--tinta3); }
-.pr-caso-cabeca .pr-conta { margin-left: auto; }
 .pr-alerta { padding: 10px 14px; }
 .pr-cards { container-type: inline-size; display: flex; flex-direction: column; min-width: 0; padding: 2px 0; border: 1px solid var(--regua); border-radius: 12px; }
 .pr-cards-cabeca, .pr-card { display: grid; grid-template-columns: 50px minmax(0, 2.3fr) minmax(0, 1.25fr) minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(0, 1fr); gap: 2px 12px; align-items: start; padding: 9px 12px; font-size: 13px; }
@@ -222,8 +216,6 @@ label.pr-monte-linha:hover { background: var(--neutro); }
 @media (max-width: 700px) {
   .pr-tela { padding: 0 16px; }
   .pr-tela h1 { font-size: 30px; }
-  .pr-andamento { margin-left: 0; flex: 1 1 100%; }
-  .pr-andamento-trilho { flex: 1; width: auto; }
   .pr-linha, .pr-producao { grid-template-columns: minmax(0, 1fr); padding: 10px 8px; }
   .pr-producao { align-items: start; }
   .pr-falta { grid-template-columns: minmax(0, 1fr); gap: 4px; }
