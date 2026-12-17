@@ -158,22 +158,25 @@ export const ATRACOES: readonly Atracao[] = NOMES.map(([nome, cat], i) => {
   if (i === 30 || i === 32) faltas.push('acervo');
   if (i === 32) faltas.push('categoria');
   const key = semAcento(nome);
-  const pasta = `${i === 32 ? 'ESPORTES' : cat}/${key.replace(/\s+/g, '_')}`;
+  const pasta = `${i === 32 ? 'ESPORTES' : cat}\\${key.replace(/\s+/g, '_')}`;
+  // as pastas ficam em mais de um servidor (o de SP na 27), e a sugestão da 28 veio de um Mac
+  const projeto = `${i === 27 ? '\\\\servidor-sp\\PROMO_SP' : '\\\\servidor-rj\\VFX'}\\PROJETOS\\2026\\${pasta}`;
+  const output = `${i === 27 ? '\\\\servidor-sp\\PROMO_SP' : '\\\\servidor-rj\\EDIT_IN_PLACE'}\\OUTPUT\\2026\\${pasta}`;
   const n = 2 + ((i * 7) % 11);
   const palpites: Atracao['palpites'] = {};
   if (faltas.includes('keys') && !SEM_PALPITE.has(i)) palpites.keys = { valor: key, motivo: `${n} claquetes chegaram com esta key e não acharam atração` };
   // a key curta que já é de outra atração: o palpite vem com o aviso e fica fora do lote
   if (i === 7) palpites.keys = { valor: 'ARENA', motivo: '4 claquetes chegaram com esta key e não acharam atração', aviso: 'ARENA já é key do Torneio de Verão' };
-  if (faltas.includes('projeto')) palpites.projeto = { valor: `PROJETOS/2026/${pasta}`, motivo: `é onde ficam as outras de ${cat}` };
-  if (faltas.includes('output')) palpites.output = { valor: `OUTPUT/2026/${pasta}`, motivo: `é onde ficam as outras de ${cat}` };
+  if (faltas.includes('projeto')) palpites.projeto = { valor: i === 28 ? `/Volumes/VFX/PROJETOS/2026/${pasta.replace(/\\/g, '/')}` : projeto, motivo: `é onde ficam as outras de ${cat}` };
+  if (faltas.includes('output')) palpites.output = { valor: output, motivo: `é onde ficam as outras de ${cat}` };
   if (i === 29) palpites.projeto = { ...palpites.projeto!, aviso: 'o Padeiro não achou esta pasta no disco' };
   if (faltas.includes('acervo')) palpites.acervo = { valor: 'próprio', motivo: '174 das 199 atrações usam o acervo próprio' };
   if (faltas.includes('categoria')) palpites.categoria = { valor: 'ESPORTES', motivo: 'as claquetes dela saem na grade do esporte' };
   const tem: Atracao['tem'] = {};
   if (!faltas.includes('categoria')) tem.categoria = cat;
   if (!faltas.includes('keys')) tem.keys = i === 32 ? `${key}, ARENA` : key;
-  if (!faltas.includes('projeto')) tem.projeto = `PROJETOS/2026/${pasta}`;
-  if (!faltas.includes('output')) tem.output = `OUTPUT/2026/${pasta}`;
+  if (!faltas.includes('projeto')) tem.projeto = projeto;
+  if (!faltas.includes('output')) tem.output = output;
   if (!faltas.includes('acervo')) tem.acervo = i % 9 === 5 ? 'do filme' : 'próprio';
   return {
     id: `a${i}`,
@@ -247,7 +250,7 @@ const DIFICEIS: Caso[] = [
       { codigo: 'PR-4120', claquete: 'Rei e Rainha da Vila (B) 13/12 RJ', etapa: 'entregue', entrou: '07/12 10:10', chegou: 'pelo roteiro', designer: 'Ivo Teste', artes: artes(TRES, 3), roteiro: 'de 05/12' },
       { codigo: 'PR-4127', claquete: 'Rei e Rainha da Vila (B) 13/12 RJ', etapa: 'entrada', entrou: '08/12 16:20', chegou: 'pelo n8n', designer: '', artes: artes(TRES, 0), roteiro: 'de 05/12' },
     ],
-    tambem: [{ lista: 'producoes', alvo: 'p5', texto: 'o PR-4120 também está sem atração' }],
+    tambem: [{ lista: 'producoes', alvo: 'p5', texto: 'o card PR-4120 também está sem atração' }],
   },
   {
     id: 'd1', titulo: 'Favela Modelo (Tarja) 11/12 RJ', praca: 'RJ', palpite: null, motivo: 'os dois têm trabalho feito e as artes são diferentes', nota: 'Podem ser dois pedidos com o mesmo nome.',
@@ -286,7 +289,7 @@ const DIFICEIS: Caso[] = [
       { codigo: 'PR-4199', claquete: 'Tarde Aberta 05/12-V2 SP', etapa: 'produzindo', entrou: '01/12 16:28', chegou: 'pelo roteiro', designer: 'Ivo Teste', artes: artes(['Chamada 30s', 'Tarja'], 0), roteiro: 'V2 de 01/12' },
     ],
     alertaDeFora: 'O PR-4192 saiu do Trello ontem',
-    tambem: [{ lista: 'manutencao', alvo: 'f2', texto: 'o PR-4192 está fora do Trello' }],
+    tambem: [{ lista: 'manutencao', alvo: 'f2', texto: 'o card PR-4192 está fora do Trello' }],
   },
   {
     id: 'd6', titulo: 'Sessão do Sofá 06/12 RJ', praca: 'RJ', palpite: 1, motivo: 'entrou depois e está sem designer',
@@ -309,7 +312,7 @@ const DIFICEIS: Caso[] = [
       { codigo: 'PR-4231', claquete: 'Cozinha de Exemplo 03/12 SP', etapa: 'arquivada', entrou: '28/11 16:25', chegou: 'pelo n8n', designer: '', artes: artes(TRES, 0), roteiro: 'de 26/11' },
     ],
     alertaDeFora: 'O PR-4224, o card que ficaria, foi apagado no Trello',
-    tambem: [{ lista: 'manutencao', alvo: 'f1', texto: 'o PR-4224 está fora do Trello' }],
+    tambem: [{ lista: 'manutencao', alvo: 'f1', texto: 'o card PR-4224 está fora do Trello' }],
   },
   {
     id: 'd9', titulo: 'Manhã Modelo 15/12 SP', praca: 'SP', palpite: 1, motivo: 'entrou depois, está sem designer e sem arte entregue',

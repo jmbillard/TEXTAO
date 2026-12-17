@@ -3,7 +3,6 @@
   "telas": [{ "id": "pendencias", "rotulo": "Pendências" }],
   "cenas": [
     { "id": "atracoes", "tela": "pendencias", "rotulo": "Atrações" },
-    { "id": "conferencia", "tela": "pendencias", "rotulo": "A conferência do lote" },
     { "id": "producoes", "tela": "pendencias", "rotulo": "Produções" },
     { "id": "duplicadas", "tela": "pendencias", "rotulo": "Duplicadas" },
     { "id": "manutencao", "tela": "pendencias", "rotulo": "Manutenção" },
