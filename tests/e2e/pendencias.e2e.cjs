@@ -249,7 +249,7 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
     const { cards } = casos.find((c) => c.titulo === titulo);
     const sai = cards.find((c) => c.codigo === codigo);
     const fica = cards.find((c) => c !== sai);
-    await api('/duplicadas/apagar-producao', { producao: sai.producao, fica: fica.producao });
+    await api('/pendencias/apagar', { producao: sai.producao, fica: fica.producao });
     const [producao] = (await api(`/producoes?card=${sai.card}`)).producoes;
     apagadas.push({ tipo: 'apagar-da-duplicada', alvo: producao.id, marca: producao.apagada.em, contexto: { claquete: titulo, card: codigo, fica: fica.codigo } });
   }
@@ -274,7 +274,7 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
   assert.equal((await api('/pendencias')).itens.duplicadas.length, 3, 'o passo inteiro devolveu o resto');
 
   // o que não se desfaz diz por quê no lugar do botão; o desfazer que recria o card (o card já saiu do Trello) passa
-  // pela mesma confirmação do Registro das Duplicadas. As duas respostas do servidor vêm prontas (o servidor tem os
+  // pela confirmação do Recriar (o DialogoRecriar). As duas respostas do servidor vêm prontas (o servidor tem os
   // seus testes no vitest)
   const rotulo = `${SP}: apagado o card 0002. Fica o card 0001`;
   const cardDoRecriar = { codigo: '0002', claquete: SP, praca: 'SP', fica: card(1), religadas: 2, roteiros: 1, pdfs: 1 };
