@@ -12,14 +12,30 @@
  *   - voltou(alvo, marca): o registro voltou por fora (outro desfazer): o item conta como desfeito;
  *   - conferir(alvo, marca): por que não se desfaz mais (o registro mudou, o desfazer sempre falharia), ou null;
  *   - confirma(alvo)?: o que a tela mostra antes de desfazer, quando o desfazer pede confirmação, ou null;
- *   - desfazer(alvo, por, item): Promise<{ erro } | { producao?, recriado? }>.
+ *   - desfazer(alvo, por, item)?: Promise<{ erro } | { producao?, recriado? }>; o tipo sem ele não se desfaz (o
+ *     `conferir` diz por quê).
  * O `item` (com a `marca` e o `contexto`) vai junto para o tipo que precisa do que o passo guardou.
  * O item cuja frase foi gravada pronta (a tabela de antes, com o `contexto.rotulo`) mostra a frase como veio.
  */
 import { hojeEmBrasilia } from '../src/modelo/vocabularios.ts';
 
 const HORAS_36 = 36 * 3_600_000;
+const DIA = 86_400_000;
 const ID = /^\d{1,12}$/;
+
+/** As Produções, os casos e os avisos das Pendências são os dos últimos 90 dias. */
+export const JANELA_EM_DIAS = 90;
+/** O começo da janela das Pendências (ISO), a partir de `agora`. */
+export const inicioDaJanela = (agora) => new Date(agora.getTime() - JANELA_EM_DIAS * DIA).toISOString();
+
+/**
+ * O dia de `agora` em São Paulo: `desde` é o corte da consulta (36 h antes, folga para qualquer fuso) e `tem(iso)` diz se
+ * o instante cai nesse dia.
+ */
+export function diaEmSaoPaulo(agora) {
+  const hoje = hojeEmBrasilia(agora);
+  return { desde: new Date(agora.getTime() - HORAS_36).toISOString(), tem: (iso) => hojeEmBrasilia(new Date(iso)) === hoje };
+}
 
 /** A tabela de antes guardava a frase e os itens num JSON dentro do passo: passam para a tabela dos itens. */
 function migrarDaTabelaVelha(db, agora) {
@@ -91,21 +107,27 @@ export function criarPassosDasPendencias({ db, tipos, relogio = () => new Date()
   /** os itens sendo desfeitos agora (o segundo pedido não espera o primeiro: recusa) */
   const desfazendo = new Set();
 
-  const ehDeHoje = (p) => hojeEmBrasilia(new Date(p.em)) === hojeEmBrasilia(relogio());
+  const ehDeHoje = (p) => diaEmSaoPaulo(relogio()).tem(p.em);
   const lerItem = (x) => ({ ...x, id: String(x.id), contexto: JSON.parse(x.contexto) });
   const tipoDe = (x) => tipos[x.tipo] ?? null;
   /** Os itens que ainda contam: nem desfeitos pelos Resolvidos, nem voltados por fora. */
   const vivos = (passo) => q.itensDe.all(passo.id).map(lerItem).filter((x) => !x.desfeito_em && !tipoDe(x)?.voltou(x.alvo, x.marca));
-  const naoDesfaz = (x) => (tipoDe(x) ? tipoDe(x).conferir(x.alvo, x.marca) : 'O PROMeiro não sabe mais desfazer este registro.');
+  const naoDesfaz = (x) => {
+    const t = tipoDe(x);
+    if (!t) return 'O PROMeiro não sabe mais desfazer este registro.';
+    return t.conferir(x.alvo, x.marca) ?? (t.desfazer ? null : 'Este registro não se desfaz.');
+  };
   const rotulo = (x) => x.contexto.rotulo ?? tipoDe(x)?.rotulo(x) ?? x.alvo;
 
   /**
    * Guarda um passo. @param p { quem (o e-mail), lista, itens: [{ tipo, alvo, marca, contexto }] }
+   * @param junto () => o que a ação grava no PROMeiro, na mesma transação do passo
    * @returns o id do passo
    */
-  function registrar({ quem, lista, itens }) {
+  function registrar({ quem, lista, itens }, junto) {
     db.exec('BEGIN');
     try {
+      junto?.();
       const id = q.passo.run(quem, lista, relogio().toISOString()).lastInsertRowid;
       itens.forEach((x, i) => q.item.run(id, i, x.tipo, x.alvo, x.marca, JSON.stringify(x.contexto ?? {})));
       db.exec('COMMIT');
@@ -122,10 +144,10 @@ export function criarPassosDasPendencias({ db, tipos, relogio = () => new Date()
    * do passo é a do item; com vários, a do primeiro e quantos mais.
    */
   function doDia(quem) {
-    const desde = new Date(relogio().getTime() - HORAS_36).toISOString();
+    const hoje = diaEmSaoPaulo(relogio());
     return q.recentes
-      .all(quem, desde)
-      .filter(ehDeHoje)
+      .all(quem, hoje.desde)
+      .filter((p) => hoje.tem(p.em))
       .flatMap((p) => {
         const itens = vivos(p).map((x) => {
           const t = tipoDe(x);
