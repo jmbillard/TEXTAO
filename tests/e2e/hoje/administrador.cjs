@@ -5,8 +5,10 @@
 // mentira e pessoas fictícias. A Chefe é a Administradora (a chave-mestra); a Lia, designer; a Vera, Produtora do
 // design; a Bia chegou e espera o OK; o Caio tem o OK, sem função (o Convidado liberado). Dois cards vão ao ar hoje.
 // Confere, no navegador:
-// 1. a Chefe cai no Hoje com o Precisa de você antes de todos os blocos: quem espera o OK (a Bia) e quem tem o OK sem
-//    função (o Caio), cada um com o "Ver →" que leva às Pessoas e papéis; e os blocos das duas coordenações;
+// 1. a Chefe cai no Hoje com o bloco Pendências (#595, era o Precisa de você) antes de todos os blocos: a linha das
+//    Duplicadas, contada como a rota das Pendências conta, com o "Ver →" que abre a tela na aba Duplicadas; quem espera
+//    o OK (a Bia) e quem tem o OK sem função (o Caio), cada um com o "Ver →" que leva às Pessoas e papéis; e os blocos
+//    das duas coordenações;
 // 2. o seletor ao lado do logo é só dela: abre a lista "Ver o PROMeiro como" (Administrador e cada papel, com o que o Hoje
 //    dele mostra); ver como Designer, Editor, Redator e Convidado troca o Hoje (os blocos daquele papel, o topo do
 //    papel no celular), sem trocar o endereço nem o perfil; os pedidos levam o papel no cabeçalho e o servidor responde
@@ -15,7 +17,7 @@
 //    marcado com o papel e, ao recarregar, a escolha fica lembrada;
 // 4. a Lia (designer) e a Vera (Produtora do design, que antes via as três áreas) não veem o seletor;
 // 5. o Caio (Convidado liberado) vê o No ar hoje, só para ler (sem botão de etapa), e a Bia (sem OK), a tela de espera;
-// 6. a busca na lupa do topo filtra o Precisa de você;
+// 6. a busca na lupa do topo filtra o bloco Pendências;
 // 7. as checagens do coerencia.cjs (nada de check verde, risco reto, letra à mão, unha, barra sobre canto arredondado,
 //    nada sai do bloco) e nada vaza, no Clássico claro e no celular (os 5 estilos, no claro e no escuro, rodam na volta do `e2e:temas` no modo visual, pelo `estilos.cjs`).
 //
@@ -61,12 +63,16 @@ const COZINHA = `Cozinha de Vó ${dm(0)} SP`;
 const SHOW = `Show da Noite ${dm(0)} SP`;
 const RIO = `Rio Verão ${dm(3)} SP`;
 const NOVELA = `Novela Sinfonia ${dm(1)} SP`;
+// #595: um caso de duplicada, dois cards já entregues da mesma claquete (fora dos blocos do trabalho)
+const FEIRA = `Feira Fictícia ${dm(-6)} SP`;
 
 const ARTE = [
   linha('recA1', { card_ID: card(1), claquete: COZINHA, artes: 'HOJE | AMANHÃ', status: '["PRODUZINDO"]', designers: '["Lia Moraes"]', data_entrada: ha(2) }),
   linha('recA2', { card_ID: card(2), claquete: SHOW, artes: 'VINHETA', data_entrada: ha(1) }),
   linha('recA3', { card_ID: card(3), claquete: RIO, artes: 'VINHETA', data_entrada: ha(0.2) }),
   linha('recA4', { card_ID: card(4), claquete: NOVELA, artes: 'HOJE', status: '["PRODUZINDO"]', designers: '["Vera Antunes"]', data_entrada: ha(1) }),
+  linha('recA5', { card_ID: card(5), claquete: FEIRA, praca: 'SP', artes: 'VINHETA', entregue: true, data_entrada: ha(9) }),
+  linha('recA6', { card_ID: card(6), claquete: FEIRA, praca: 'SP', artes: 'VINHETA', entregue: true, data_entrada: ha(8) }),
 ];
 const DESIGNERS = [
   { id: 'recDesLia', fields: { designer: 'Lia Moraes', email: LIA, designer_ID: 'membroLia', status: 'ativo' } },
@@ -216,28 +222,41 @@ async function rodar({ soOsEstilos = false } = {}) {
       return;
     }
 
-    /* ---------- 1. o Hoje da Administradora: o Precisa de você e as coordenações ---------- */
+    /* ---------- 1. o Hoje da Administradora: o bloco Pendências e as coordenações ---------- */
     {
       const { ctx, p, erros } = await abrir(b, s);
-      await p.locator('.hoje-grupo[data-bloco="precisa"] .hoje-resumo-item').first().waitFor();
+      await p.locator('.hoje-grupo[data-bloco="precisa"] [data-resumo="duplicadas"]').waitFor({ timeout: 15000 });
       const blocos = await arranjo(p);
-      assert.equal(blocos[0][0], 'precisa', 'o Precisa de você antes de todos os blocos');
+      assert.equal(blocos[0][0], 'precisa', 'o bloco Pendências antes de todos os blocos');
+      assert.match(await p.locator('#hoje-grupo-precisa').innerText(), /^Pendências/, 'o bloco se chama Pendências');
       for (const b of ['panorama', 'equipe', 'semdesigner', 'edicao', 'amanha']) assert.ok(blocos.flat().includes(b), `o bloco ${b} das coordenações`);
+      // a linha das Duplicadas conta como a rota das Pendências conta
+      const daRota = await p.evaluate(() => fetch('/api/pendencias').then((r) => r.json()));
+      assert.equal(daRota.itens.duplicadas.length, 1);
       // (a Chefe, designer ativa sem produção nos 60 dias, é a novidade nas Pessoas, a mesma do pontinho do perfil)
-      assert.deepEqual(await precisa(p), ['Esperando o seu OK 1 pessoa Bia Campos Ver →', 'Com OK, sem função 1 pessoa Caio Prado Ver →', 'Novidades nas Pessoas 1 novidade Ver →']);
+      assert.deepEqual(await precisa(p), [`Duplicadas ${daRota.itens.duplicadas.length} caso ${FEIRA} Ver →`, 'Esperando o seu OK 1 pessoa Bia Campos Ver →', 'Com OK, sem função 1 pessoa Caio Prado Ver →', 'Novidades nas Pessoas 1 novidade Ver →']);
       assert.equal(await p.locator('.hoje-resumo').count(), 0, 'sem a linha de resumo na cabeça');
-      ok('a Administradora vê o Precisa de você antes de todos (quem espera o OK e quem tem o OK sem função) e as coordenações');
+      ok('a Administradora vê o bloco Pendências antes de todos (as Duplicadas como a rota conta, quem espera o OK e quem tem o OK sem função) e as coordenações');
       await coerente(p, 'o Hoje da Administradora');
       await capturar(p, 'hoje-administrador-computador-claro-inteira');
 
-      // a busca na lupa do topo filtra o Precisa de você
+      // a busca na lupa do topo filtra o bloco Pendências
       await p.keyboard.press('/');
       await p.keyboard.type('caio');
       await p.waitForFunction(() => document.querySelectorAll('.hoje-grupo[data-bloco="precisa"] .vaga-y:not(.saindo) .hoje-resumo-item').length === 1);
       assert.deepEqual(await precisa(p), ['Com OK, sem função 1 pessoa Caio Prado Ver →']);
       await p.keyboard.press('Escape');
-      await p.waitForFunction(() => document.querySelectorAll('.hoje-grupo[data-bloco="precisa"] .vaga-y:not(.saindo) .hoje-resumo-item').length === 3);
-      ok('a busca na lupa do topo filtra o Precisa de você');
+      await p.waitForFunction(() => document.querySelectorAll('.hoje-grupo[data-bloco="precisa"] .vaga-y:not(.saindo) .hoje-resumo-item').length === 4);
+      ok('a busca na lupa do topo filtra o bloco Pendências');
+
+      // o "Ver →" das Duplicadas abre a tela Pendências na aba delas
+      await p.locator('.hoje-grupo[data-bloco="precisa"] [data-resumo="duplicadas"]').getByRole('button', { name: 'Ver as Duplicadas nas Pendências' }).click();
+      await p.waitForFunction(() => location.hash === '#/pendencias/duplicadas');
+      await p.locator(`.pd-linha .pd-linha-nome`, { hasText: FEIRA }).waitFor();
+      assert.equal(await p.locator('.pd-abas [aria-selected="true"]').innerText().then((t) => t.replace(/\s+/g, ' ').trim()), 'Duplicadas 1');
+      ok('o "Ver →" das Duplicadas abre as Pendências na aba Duplicadas');
+      await p.goBack();
+      await p.locator('.hoje-grupo[data-bloco="precisa"] [data-resumo="esperando"]').waitFor();
 
       // o "Ver →" leva às Pessoas e papéis
       await p.locator('.hoje-grupo[data-bloco="precisa"] [data-resumo="esperando"]').getByRole('button', { name: /Ver as pessoas esperando/ }).click();
@@ -278,7 +297,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.equal((await p.locator('.seletor-area-nome').innerText()).trim(), 'designer');
       assert.deepEqual((await claquetes(p, 'chegou')).sort(), [SHOW, RIO].sort());
       assert.ok(cabecalhos.some(([c, v]) => c === '/api/inicio' && v === 'designer'), 'a leitura do Hoje leva o papel visto');
-      ok('ver como Designer: Demandas e Chegou em colunas, sem a Fila no corpo nem o Precisa de você; o pedido leva o papel');
+      ok('ver como Designer: Demandas e Chegou em colunas, sem a Fila no corpo nem o bloco Pendências; o pedido leva o papel');
       await coerente(p, 'ver como Designer');
       await capturar(p, 'ver-como-designer-computador-claro');
 
@@ -312,7 +331,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       await verComo(p, 'Administrador');
       await p.locator('.hoje-grupo[data-bloco="precisa"] .hoje-resumo-item').first().waitFor();
       assert.equal((await p.locator('.seletor-area-nome').innerText()).trim(), 'administrador');
-      ok('"Administrador" volta à visão de sempre, com o Precisa de você');
+      ok('"Administrador" volta à visão de sempre, com o bloco Pendências');
 
       /* ---------- 3. fora do Hoje, o "ver como" continua (#404) ---------- */
       await verComo(p, 'Designer');

@@ -366,7 +366,9 @@ export function App() {
   useTelaFechada(semTelaNaDemo, AVISO_DA_TELA_FORA_DA_DEMO, HOJE, levar);
   // as Pendências (#594) são só do Administrador (no "ver como" outro papel, também não; a mesma regra do servidor):
   // quem não é vai para o Hoje
-  const pendenciasFechadas = pronto && tela.t === 'pendencias' && (!souAdministradorDeVerdade() || ehDemonstracao());
+  // as Pendências e as portas delas (#595: o bloco do Hoje e o item da Configuração): só do Administrador de verdade
+  const veAsPendencias = souAdministradorDeVerdade() && !ehDemonstracao();
+  const pendenciasFechadas = pronto && tela.t === 'pendencias' && !veAsPendencias;
   useTelaFechada(pendenciasFechadas, ehDemonstracao() ? AVISO_DA_TELA_FORA_DA_DEMO : 'As Pendências são só do Administrador.', HOJE, levar);
   // as Duplicadas são de quem tem a manutenção (#603: quem só cuida dos cadastros tem os Padeiros, na Configuração): quem
   // chega pelo endereço sem ela vai para o Hoje, com o aviso, em vez de uma tela vazia
@@ -772,8 +774,8 @@ export function App() {
     />
   );
   const irParaOHoje = () => ir({ t: 'hoje' });
-  /** As linhas do Precisa de você (#276): as Pessoas, as Duplicadas, o Sistema e o Trello da Configuração. */
-  const irAoQuePrecisa = (destino: DestinoDoPrecisa) => (destino === 'duplicadas' ? ir({ t: 'cadastros' }) : ir({ t: 'configuracao', pagina: destino }));
+  /** As linhas do bloco Pendências (#276, #595): a aba da tela Pendências, as Pessoas, o Sistema e o Trello da Configuração. */
+  const irAoQuePrecisa = (destino: DestinoDoPrecisa, aba?: IdDaLista) => (destino === 'pendencias' ? ir({ t: 'pendencias', aba }) : ir({ t: 'configuracao', pagina: destino }));
   /** A linha do logo da Designer (#159): o logo, o seletor de área, os caminhos e o perfil, nos mesmos lugares, para nada
       pular ao trocar de tela; os caminhos todos e sempre no mesmo lugar, com o da tela em que a pessoa está aberto (#168). */
   const topoDaDesigner = (atual?: IdDoCaminho, dentro = false) => (
@@ -912,7 +914,7 @@ export function App() {
       {tela.t === 'producoes' && <Atalhos tela="producoes" />}
       {tela.t !== 'hoje' && tela.t !== 'vitrine' && tela.t !== 'area' && tela.t !== 'producoes' && tela.t !== 'campanhas' && tela.t !== 'roteiros' && tela.t !== 'pendencias' && <Atalhos tela={tela.t === 'biblioteca' ? 'fila' : tela.t === 'editor' ? 'revisao' : tela.t} />}
       {tela.t === 'filmes' && !filmesFechados && <Filmes key={tela.id ?? 'lista'} aberta={tela.id} abrir={(id) => ir({ t: 'filmes', id })} voltar={() => ir({ t: 'biblioteca' })} avisar={avisar} topo={topoDoPapel('filmes')} />}
-      {naConfiguracao && minhasPaginasDaConfiguracao().length > 0 && <Configuracao topo={topoComum()} key={tela.atracaoNova ? JSON.stringify(tela.atracaoNova) : 'cfg'} atracaoNova={tela.atracaoNova} pagina={tela.pagina as IdDaPagina | 'historico' | 'portainer' | 'andamento' | 'grafia' | undefined} irPara={(pagina) => ir({ t: 'configuracao', pagina })} historico={() => ir({ t: 'configuracao', pagina: 'historico' })} portainer={() => ir({ t: 'configuracao', pagina: 'portainer' })} andamento={() => ir({ t: 'configuracao', pagina: 'andamento' })} grafia={() => ir({ t: 'configuracao', pagina: 'grafia' })} avisar={avisar} />}
+      {naConfiguracao && minhasPaginasDaConfiguracao().length > 0 && <Configuracao topo={topoComum()} key={tela.atracaoNova ? JSON.stringify(tela.atracaoNova) : 'cfg'} atracaoNova={tela.atracaoNova} pagina={tela.pagina as IdDaPagina | 'historico' | 'portainer' | 'andamento' | 'grafia' | undefined} irPara={(pagina) => ir({ t: 'configuracao', pagina })} historico={() => ir({ t: 'configuracao', pagina: 'historico' })} portainer={() => ir({ t: 'configuracao', pagina: 'portainer' })} andamento={() => ir({ t: 'configuracao', pagina: 'andamento' })} grafia={() => ir({ t: 'configuracao', pagina: 'grafia' })} pendencias={veAsPendencias ? () => ir({ t: 'pendencias' }) : undefined} avisar={avisar} />}
       {tela.t === 'montar' && noMontar().entra && <MontarPauta topo={topoDoPapel('pauta', { dentro: true })} dia={tela.dia} pessoa={pessoa} irPara={(dia) => ir({ t: 'montar', dia })} voltar={() => ir({ t: 'pauta', ...entradaDaPauta() })} />}
       {tela.t === 'pauta' && <Pauta semana={tela.semana} dia={tela.dia} volta={volta ?? undefined} irPara={(e) => ir({ t: 'pauta', ...e })} voltar={() => ir({ t: 'biblioteca' })} montar={montarNoDia} topo={topoDoPapel('pauta')} />}
       {tela.t === 'vitrine' && pronto && vitrineAberta && <Vitrine topo={topoComum()} peca={tela.peca} />}

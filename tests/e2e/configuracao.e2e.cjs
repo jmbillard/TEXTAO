@@ -1207,7 +1207,9 @@ async function semSerAdministrador(navegador, url) {
   // dela continuam fechados
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, { email: OUTRA, hash: '#/configuracao/sistema' });
   await p.locator('.cfg-cabeca h1', { hasText: 'Atrações' }).waitFor();
+  // (#595: sem a porta das Pendências, que é só do Administrador)
   assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Atrações', 'Teams']);
+  assert.equal(await p.locator('.cfg-pag[data-pagina="pendencias"]').count(), 0);
   assert.equal(await p.locator('.cfg-secao[data-secao="conexoes"]').count(), 0);
   await p.locator('.perfil-botao').click();
   await p.locator('.perfil-painel').waitFor();
@@ -1216,6 +1218,70 @@ async function semSerAdministrador(navegador, url) {
   assert.deepEqual(erros, []);
   await ctx.close();
   console.log('ok: sem ser administrador, só as Atrações e o Teams (#396); sem as outras páginas e sem a API');
+}
+
+/** As Pendências de mentira (#595): dois casos de Duplicadas, em praças diferentes. */
+const casoFalso = (id, titulo, praca) => ({ id, titulo, praca, cards: [1, 2].map((n) => ({ card: `c0ffee${id}${n}`.padEnd(24, '0'), producao: `p-${id}-${n}`, codigo: `${id}${n}`, claquete: titulo, entrada: new Date(Date.now() - (5 - n) * 86_400_000).toISOString(), etapa: 'entrada', designers: [], roteiro: null, artes: [], url: 'https://trello.com/c/falso' })) });
+const PENDENCIAS_FALSAS = { itens: { duplicadas: [casoFalso('k1', 'Feira Fictícia 20/12 SP', 'SP'), casoFalso('k2', 'Praia Fictícia 21/12 RJ', 'RJ')] }, desligadas: [], soOlhar: true };
+
+/**
+ * #595: a porta das Pendências no alto da coluna, só do Administrador de verdade. Com itens, a bolinha diz quantos
+ * (contados como a tela conta, pela rota de leitura) e o clique leva à tela; sem itens, a porta fica sem bolinha. No
+ * "ver como" outro papel, a porta some. A rota vem de mentira (o Teable deste e2e não tem a produção da arte).
+ */
+async function portaDasPendencias(navegador, url, tema) {
+  const nome = tema === 'dark' ? 'escuro' : 'claro';
+  for (const [aparelho, opcoes] of [
+    ['computador', { viewport: { width: 1440, height: 1000 } }],
+    ['celular', (({ deviceScaleFactor, ...x }) => (void deviceScaleFactor, x))(devices['iPhone 13'])],
+  ]) {
+    const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, { hash: '#/configuracao/pessoas' });
+    await ctx.route('**/api/pendencias', (r) => r.fulfill({ json: PENDENCIAS_FALSAS }));
+    await p.reload();
+    const porta = p.locator('.cfg-pags .cfg-pag').first();
+    await porta.locator('.cfg-pag-n-num').waitFor();
+    assert.equal(await porta.getAttribute('data-pagina'), 'pendencias', `${aparelho}: a porta no alto da coluna`);
+    assert.equal((await porta.innerText()).replace(/\s+/g, ' ').trim(), 'Pendências 2', `${aparelho}: o nome e a bolinha`);
+    await semRolagemDeLado(p, `porta das Pendências ${aparelho} ${nome}`);
+    assert.deepEqual(await rolagemNosCantos(p), [], `porta das Pendências ${aparelho} ${nome}: a barra fora dos cantos`);
+    await capturar(p, `95-porta-das-pendencias-${aparelho}-${nome}`);
+    await porta.click();
+    await p.waitForFunction(() => location.hash === '#/pendencias');
+    await p.locator('.pd-linha-nome', { hasText: 'Feira Fictícia' }).waitFor();
+    assert.deepEqual(erros, [], `porta ${aparelho} ${nome}: erros na página`);
+    await ctx.close();
+  }
+  // sem nada nas Pendências, a porta fica, sem bolinha
+  {
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/pessoas' });
+    await ctx.route('**/api/pendencias', (r) => r.fulfill({ json: { itens: { duplicadas: [] }, desligadas: [], soOlhar: true } }));
+    await p.reload();
+    await p.locator('.cfg-pag[data-pagina="pendencias"]').waitFor();
+    await p.waitForTimeout(500);
+    assert.equal(await p.locator('.cfg-pag[data-pagina="pendencias"] .cfg-pag-n').count(), 0, 'sem itens, sem bolinha');
+    await capturar(p, `95-porta-das-pendencias-vazia-${nome}`);
+    // e o Hoje dela, sem itens nas Pendências (este e2e não tem a produção da arte): o bloco só com as linhas de pessoas
+    await p.goto(`${url}#/`);
+    await p.locator('.hoje-grupo[data-bloco="precisa"]').waitFor();
+    assert.equal(await p.locator('.hoje-grupo[data-bloco="precisa"] [data-resumo="duplicadas"]').count(), 0, 'o Hoje sem a linha das Duplicadas');
+    await capturar(p, `95-hoje-sem-pendencias-${nome}`);
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+  // no "ver como" (o Produtor da edição, que tem páginas da Configuração), a porta some
+  {
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/edicao' });
+    await ctx.route('**/api/pendencias', (r) => r.fulfill({ json: PENDENCIAS_FALSAS }));
+    await p.evaluate(() => localStorage.setItem('promeiro.verComo', 'produtor-edicao'));
+    await p.reload();
+    await p.locator('.cfg-pag[data-pagina="edicao"]').waitFor();
+    assert.equal(await p.locator('.seletor-area.vendo-como').count(), 1, 'vendo como outro papel');
+    assert.equal(await p.locator('.cfg-pag[data-pagina="pendencias"]').count(), 0, 'no "ver como", sem a porta');
+    await p.evaluate(() => localStorage.removeItem('promeiro.verComo'));
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+  console.log(`ok: a porta das Pendências ${nome} (#595): no alto da coluna, com a bolinha, levando à tela; sem itens, sem bolinha; no "ver como", some`);
 }
 
 /** #282: a praça nova sem opção no Trello (só o bloco das Produções): a criação mostra isso, a regra pode ser "tem a
@@ -2568,7 +2634,8 @@ async function paginasPorAssunto(navegador, url, tema) {
   {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/sistema' });
     await p.locator('.cfg-secao[data-secao="conexoes"]').waitFor();
-    assert.deepEqual(await coluna(p), ['Pessoas e papéis', 'Atrações', 'Padeiros', 'Edição', 'Arte', 'Filmes', 'Trello e praças', 'Teams', 'Sistema']);
+    // (#595: a porta das Pendências no alto, que leva à tela)
+    assert.deepEqual(await coluna(p), ['Pendências', 'Pessoas e papéis', 'Atrações', 'Padeiros', 'Edição', 'Arte', 'Filmes', 'Trello e praças', 'Teams', 'Sistema']);
     assert.deepEqual(await textos(p.locator('.cfg-pags-pe .cfg-pag-nome')), ['Sistema']);
     for (const [pagina, titulo] of [['pessoas', 'Pessoas e papéis'], ['atracoes', 'Atrações'], ['padeiros', 'Padeiros'], ['edicao', 'Edição'], ['arte', 'Arte'], ['filmes', 'Filmes'], ['trello', 'Trello e praças'], ['teams', 'Teams'], ['sistema', 'Sistema']]) {
       await p.locator(`.cfg-pag[data-pagina="${pagina}"]`).click();
@@ -3974,6 +4041,7 @@ async function principal() {
     if (rodar('rolagemSemPulo')) for (const tema of esquemasDaRodada()) await rolagemSemPulo(navegador, s.url, tema);
     if (rodar('transicoes')) for (const tema of esquemasDaRodada()) await transicoes(navegador, s.url, tema);
     if (rodar('paginasPorAssunto')) for (const tema of esquemasDaRodada()) await paginasPorAssunto(navegador, s.url, tema);
+    if (rodar('portaDasPendencias')) for (const tema of esquemasDaRodada()) await portaDasPendencias(navegador, s.url, tema);
     if (rodar('escalaDaArte')) for (const tema of esquemasDaRodada()) await escalaDaArte(navegador, s.url, tema);
     if (rodar('semPonto')) for (const tema of esquemasDaRodada()) await semPonto(navegador, s.url, tema);
     if (rodar('fazPlantao')) for (const tema of esquemasDaRodada()) await fazPlantao(navegador, s.url, tema);

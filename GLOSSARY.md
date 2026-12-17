@@ -479,14 +479,15 @@ computador). Os do Designer (de quem atribui arte): **Demandas** e **Chegou**. A
 semana**.
 _Evitar_: início, dashboard, painel, tela inicial (como nome da tela)
 
-**Precisa de você** (no Hoje):
-O bloco do Administrador no Hoje (#276), antes de todos, de quem cuida da Configuração: uma linha por assunto, só os que
-têm algo: as pessoas **esperando o seu OK**, as **com OK, sem função**, quem tem um papel que mistura o **Redator**
-(#326, ver **Papel**), as **novidades nas Pessoas**, os casos de
-**duplicada** pendentes e o **sistema** (o Teable ou o Trello fora do ar, desde quando). Cada linha diz quantos e quem,
-com o "Ver →" para a página que resolve (Pessoas e papéis, as Duplicadas, o Sistema). Não confundir com o "Precisa de
-você" do topo da aba Pessoas, de onde vêm as pessoas.
-_Evitar_: pendências (as **Pendências** são a tela que resolve), alertas
+**Bloco Pendências** (no Hoje):
+O bloco de quem cuida da Configuração no Hoje (#276, #595; era o "Precisa de você"), antes de todos: uma linha por
+assunto, só os que têm algo. Primeiro as listas da tela **Pendências** com itens (só para o Administrador de verdade,
+fora do "ver como" e da demonstração), contadas como a tela conta, com os primeiros títulos e o "Ver →" que abre a tela
+naquela aba; depois as pessoas **esperando o seu OK**, as **com OK, sem função**, quem tem um papel que mistura o
+**Redator** (#326, ver **Papel**), as **novidades nas Pessoas** e o **sistema** (o Teable ou o Trello fora do ar, desde
+quando), com o "Ver →" para a página da Configuração que resolve. Não confundir com o "Precisa de você" do topo da aba
+Pessoas, de onde vêm as pessoas.
+_Evitar_: Precisa de você (no Hoje), alertas
 
 **Ver como**:
 O seletor ao lado do logo ("PROMeiro / administrador ▾"), **só do Administrador** (#276): troca o **app inteiro** (#404:
@@ -696,7 +697,9 @@ a aba **Duplicadas** (os casos de **duplicada** dos últimos 90 dias, fora os ig
 para todas; a aba sem nada mostra só o ícone, sem o zero. Cada caso abre só no clique (no computador, no painel ao lado;
 no celular, dentro do cartão) com a tabela dos cards, o que difere em negrito, e a lixeira de cada card ("Apagar o card
 X"), com a confirmação embaixo dele: o Enter nunca apaga, o foco abre no Cancelar e a arte entregue que sai pede o
-visto. O card apagado sai do Trello ao fim do Desfazer (60 s); o caso fecha quando sobra um card. Sempre no plural.
+visto. O card apagado sai do Trello ao fim do Desfazer (60 s); o caso fecha quando sobra um card. Sempre no plural. As portas
+(#595), só do Administrador de verdade: o **bloco Pendências** do Hoje e o item Pendências no alto da coluna da
+Configuração, com a bolinha de quantos itens há.
 _Evitar_: Pendência (no singular, é do roteiro), Manutenção, alertas
 
 **Falta** (nas Pendências):
@@ -1177,7 +1180,7 @@ Designer (atribuir arte). Nenhum papel junta essas permissões, nem pela base; o
 Produtores herdam só os da sua equipe, e o Administrador continua com tudo. Em Configuração › Pessoas e papéis, o
 interruptor e a base que misturariam ficam travados com o motivo, e o servidor recusa. O papel que já misturava antes
 fica como está, com quem o tem (nada muda sozinho): a cabeça dele diz "junta Redator e Editor", ele não se dá a mais
-ninguém, e as pessoas dele aparecem no **Precisa de você** (o das Pessoas e o do Hoje) até o administrador escolher um
+ninguém, e as pessoas dele aparecem no "Precisa de você" das Pessoas e no **bloco Pendências** do Hoje até o administrador escolher um
 papel só ou desligar uma das permissões.
 _Evitar_: perfil, cargo (no PROMeiro, o cargo da empresa é o papel), grupo
 

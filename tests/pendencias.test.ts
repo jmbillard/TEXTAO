@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { abaInicial, horaDoPasso, pendencias, trechoQueDifere, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type PassoResolvido } from '../src/modelo/pendencias';
+import { abaInicial, horaDoPasso, listasComPendencias, pendencias, trechoQueDifere, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type PassoResolvido } from '../src/modelo/pendencias';
 
 /* O modelo puro das Pendências (#594, #596): as Duplicadas, os Resolvidos e as contagens. Claquetes e cards fictícios. */
 
@@ -94,6 +94,18 @@ describe('os Resolvidos', () => {
 
   it('a hora do passo é a de São Paulo', () => {
     expect(horaDoPasso('2026-12-17T12:05:00.000Z')).toBe('09:05');
+  });
+});
+
+describe('as portas das Pendências (#595): o bloco do Hoje e a bolinha da Configuração', () => {
+  it('uma linha por lista com itens, contada em todas as praças como a tela conta, com os títulos na ordem da fila', () => {
+    expect(listasComPendencias(entrada())).toEqual([{ id: 'duplicadas', nome: 'Duplicadas', total: 3, nomes: ['Rio Fictício 20/12 RJ', 'Cozinha Ação 03/12 SP', 'Virada na Avenida 31/12 SP'] }]);
+  });
+  it('a lista sem itens não ganha linha', () => {
+    expect(listasComPendencias(entrada([]))).toEqual([]);
+    expect(listasComPendencias(entrada([], { desligadas: ['duplicadas'] }))).toEqual([]);
+    // os Resolvidos são o que já foi feito: não viram porta
+    expect(listasComPendencias(entrada([], {}, [{ id: '1', lista: 'duplicadas', texto: 'Um passo', verbo: 'Recriar a Produção', em: '2026-12-17T12:05:00.000Z', itens: [{ rotulo: 'Um', recusa: null }] }]))).toEqual([]);
   });
 });
 
