@@ -56,8 +56,7 @@ interface Props {
   contarSugestoes?: (n: number) => void;
   /** quem escreve guarda as âncoras refeitas quando o texto muda; o envio lido pela Pauta (#197) não é o texto vivo */
   guardarAncoras?: boolean;
-  /** a folha não guarda a margem dos balões (nas colunas e com a Decupagem ao lado, #460): eles abrem por cima, como
-      na tela estreita */
+  /** a folha não guarda a margem dos balões (nas colunas, #460): eles abrem por cima, como na tela estreita */
   semMargem?: boolean;
 }
 

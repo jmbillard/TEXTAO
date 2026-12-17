@@ -19,11 +19,11 @@ import { ComentariosNoTexto } from '../editor/comentarios';
 import { BarraDoPolegar, EscritaNaFolha } from './EscritaNaFolha';
 import { CabecaDaFolha, type ExibicaoDaEscrita } from './CabecaDaFolha';
 import { useAPartirDoUltimo, useClaquetesDoTitulo } from './ClaqueteNoTitulo';
-import { ClaqueteNoTopo, LadoDaEscrita, type ClaqueteNoLado } from './LadoDaEscrita';
+import { LadoDaEscrita, type ClaqueteNoLado } from './LadoDaEscrita';
 import { DecupagemNoFimDaFolha, FolhaDaDecupagem, useDecupagem } from './DecupagemDoRoteiro';
 import { RodapeDaEscrita } from './RodapeDaEscrita';
 import { AvisoDeLeitura, SairDaFolha, useExibicaoFolha } from './ModoDeLeitura';
-import { useClaqueteNoTopo, useDecupagemAoLado, useTelaDeCelular } from './faixa';
+import { useDecupagemAoLado, useTelaDeCelular } from './faixa';
 import { BotaoDeVoltar, MarcaDeSalvo } from './pecas';
 import { Icone } from './icones';
 import { atalho, ATALHO_DE_COMENTAR, baixar, copiarTexto, nomeDoArquivoDoEscrito, plural } from './util';
@@ -128,12 +128,10 @@ async function lerOEnvio(id: string): Promise<{ leitura: Leitura; envio?: Ultimo
 /** O Enviar da folha (#194): o roteiro como está, a claquete conferida, o motivo e, no reenvio, a resposta da liberação. */
 export type EnviarDaFolha = (escrito: Roteiro, conferida: ClaqueteConferida, opcoes: { motivo: string; liberada?: boolean; jaEnviado: boolean }) => Promise<EnvioFeito>;
 
-/** "Falta a praça" no resumo do Mandar: a lista da praça já aberta. A praça mora na claquete, que pode estar recolhida
-    ou atrás do "Claquete e cartões": os dois abrem antes, e a lista abre quando a claquete já está no lugar. */
+/** "Falta a praça" no resumo do Mandar: a lista da praça já aberta. A praça mora na claquete, que pode estar recolhida:
+    ela abre antes, e a lista abre quando a claquete já está no lugar. */
 function abrirAPraca() {
-  const cartoes = document.querySelector<HTMLButtonElement>('.coluna-da-decupagem:not(.com-cartoes) .decupagem-cartoes');
   const claquete = document.querySelector<HTMLButtonElement>('.claquete-da-escrita .claquete-cabeca[aria-expanded="false"]');
-  cartoes?.click();
   claquete?.click();
   setTimeout(
     () => {
@@ -143,7 +141,7 @@ function abrirAPraca() {
       botao.focus();
       botao.click();
     },
-    cartoes || claquete ? 320 : 0,
+    claquete ? 320 : 0,
   );
 }
 
@@ -226,7 +224,6 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   const origemDoEnviar = useRef<HTMLElement | null>(null);
   const celular = useTelaDeCelular();
   const telaDaDecupagem = useDecupagemAoLado();
-  const telaDaClaqueteNoTopo = useClaqueteNoTopo();
   // #460: Páginas | Contínua, no "···" do computador
   const paginasNoMenu = usePaginasNaEscrita();
   // ver (#193): a visão (texto ou colunas) e a Folha (#231, antes o modo limpo) são de cada um, não do roteiro
@@ -341,8 +338,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
     setResumoDoMandar(celular || !r?.width ? new DOMRect(window.innerWidth - 12, 58, 0, 0) : r);
   };
   const mandarDeVez = () => void aprovacao.agir('mandar').then((ok) => ok && avisar(`${tituloParaMostrar(metaDeAgora())} foi para aprovação.`));
-  /** A praça mora na claquete, como no protótipo: o que falta abre os cartões ao lado da Decupagem e a claquete
-      recolhida, e leva o foco ao seletor dela. */
+  /** A praça mora na claquete, como no protótipo: o que falta abre a claquete recolhida e leva o foco ao seletor dela. */
   /** Cada linha do resumo leva ao lugar dela; o que barra fica pedindo atenção na folha até ser preenchido. */
   const irAoQueFalta = (linha: LinhaDoMandar) => {
     if (linha === 'titulo' || linha === 'praca') {
@@ -450,7 +446,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   // App, e a folha volta à lista
   const comoDescarta = descartar ? descarteDoEscrito({ autor: meu, estado: estadoDoEscrito, apaga: descartar.apaga }) : null;
   const [menuAberto, setMenuAberto] = useState(false);
-  // a Decupagem (#460): os TCs do texto; o botão dos outros cartões ao lado e a folha que sobe na tela estreita
+  // a Decupagem (#460): os TCs do texto; o cartão da lateral e a folha que sobe na tela estreita
   const decupagem = useDecupagem(editor);
   const [decupagemAberta, setDecupagemAberta] = useState(false);
   const caixaDoMenu = useRef<HTMLDivElement>(null);
@@ -538,14 +534,13 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         pracaTravada: jaFoiAprovado ? 'fica travada depois da aprovação' : undefined,
         pracaPedida: pedidas.includes('praca') && faltas.includes('praca'),
       };
-  // #460 (a C do protótipo): de 1000 px para cima, a Decupagem ao lado da folha, com a claquete e os outros cartões atrás
-  // do botão (até 1180 px, a claquete em cima das duas); abaixo, na folha que sobe pelo "···"
-  const aoLado = telaDaDecupagem && !celular && !naFolha;
-  const claqueteNoTopo = aoLado && telaDaClaqueteNoTopo;
+  // a Decupagem (#460): de 1000 px para cima, um cartão na lateral, com a claquete e os outros cartões sempre à vista;
+  // abaixo, na folha que sobe pelo "···"
+  const decupagemNaLateral = telaDaDecupagem && !celular && !naFolha;
   const visibilidade = publico ? 'Visível para a equipe' : pessoas.length ? `Fechado · ${pessoas.length === 1 ? '1 convidado' : `${pessoas.length} convidados`}` : 'Fechado';
 
   return (
-    <div className={`pagina pagina-escrita${naFolha ? ' modo-folha' : ''}${aoLado ? ' com-decupagem' : ''}${celular && !naFolha && (escreve || comenta) ? ' com-polegar' : ''}`} data-visao={visao}>
+    <div className={`pagina pagina-escrita${naFolha ? ' modo-folha' : ''}${celular && !naFolha && (escreve || comenta) ? ' com-polegar' : ''}`} data-visao={visao}>
       {naFolha && <SairDaFolha visao={visao} trocarVisao={trocarVisao} sair={alternarFolha} />}
       {topo}
       <div className="escrita-barra" role="toolbar" aria-label="O roteiro">
@@ -599,7 +594,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
           {menuAberto && (
             <div className="menu menu-exportar" role="menu" aria-label="O roteiro">
               {/* abaixo de 1000 px e no celular, a Decupagem abre daqui, na folha que sobe; é o primeiro item */}
-              {!aoLado && editor && (
+              {!decupagemNaLateral && editor && (
                 <button type="button" role="menuitem" className="menu-item escrita-item-decupagem" onClick={() => (setMenuAberto(false), setDecupagemAberta(true))}>
                   <span className="selo">
                     <Icone nome="relogio" tam={14} traco={2} />
@@ -607,7 +602,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
                   <span className="menu-texto">Decupagem</span>
                 </button>
               )}
-              {!aoLado && editor && <div className="menu-sep" />}
+              {!decupagemNaLateral && editor && <div className="menu-sep" />}
               {/* no envio (#197), o caminho para o texto de agora, para quem escreve no roteiro (#460: no "···") */}
               {envio?.escreve && abrirOEscrito && (
                 <button type="button" role="menuitem" className="menu-item alto escrita-ao-vivo" onClick={() => abrirOEscrito(inicial.id)}>
@@ -667,7 +662,6 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
       {(envio || !escreve) && <AvisoDeLeitura envio={envio} autor={autor} />}
       {editor && escreve && !naFolha && <LinhaDosPalpitesDaFolha editor={editor} pedido={colou} avisar={avisar} />}
       <main className="escrita">
-        {claqueteNoTopo && editor && <ClaqueteNoTopo editor={editor} claquete={claquete} />}
         <article data-visao={visao} className={`folha-escrita${naFolha ? ' modo-folha' : ''}${vazia ? ' vazia' : ''}${escreve ? '' : ' so-leitura'}${liberado ? '' : ' chegando'}`} aria-label={envio ? 'O último envio do roteiro' : 'Roteiro sendo escrito'} aria-busy={!liberado}>
           <CabecaDaFolha
             meta={meta}
@@ -698,7 +692,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
             <EditorContent editor={editor} />
             {/* #195: na folha vazia, começar de um arquivo ou de um texto colado */}
             {escreve && <ComecarNaFolha corpo={corpo} vazia={vazia} pode={liberado && !!editor} receber={receberDeFora} falhou={avisar} ultimo={aPartirDoUltimo} />}
-            {comenta && <ComentariosDaFolha id={inicial.id} editor={editor} eu={pessoa} avisar={avisar} pedido={pedidoDeComentario} contar={setAbertos} contarSugestoes={setSugestoes} guardarAncoras={!envio} semMargem={visao === 'colunas' || aoLado} />}
+            {comenta && <ComentariosDaFolha id={inicial.id} editor={editor} eu={pessoa} avisar={avisar} pedido={pedidoDeComentario} contar={setAbertos} contarSugestoes={setSugestoes} guardarAncoras={!envio} semMargem={visao === 'colunas'} />}
             {editor && <EscritaNaFolha editor={editor} escreve={escreve} palpites={!envio} ponte={ponte} arteAberta={arteAberta} abrirArte={setArteAberta} comentarOTexto={comentarOTexto} />}
           </div>
           {/* #460: na vista Folha, a Decupagem depois do texto, nas páginas */}
@@ -717,11 +711,10 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
           edicao={!!envio}
           avisar={avisar}
           claquete={claquete}
-          aoLado={aoLado ? { lida: decupagem, arrasta: escreve } : undefined}
-          semClaquete={claqueteNoTopo}
+          decupagem={decupagemNaLateral ? { lida: decupagem, arrasta: escreve } : undefined}
         />
       </main>
-      {editor && !aoLado && <FolhaDaDecupagem editor={editor} lida={decupagem} aberta={decupagemAberta} fechar={() => setDecupagemAberta(false)} controle="escrita-mais" />}
+      {editor && !decupagemNaLateral && <FolhaDaDecupagem editor={editor} lida={decupagem} aberta={decupagemAberta} fechar={() => setDecupagemAberta(false)} controle="escrita-mais" />}
       {editor && <RodapeDaEscrita editor={editor} duracaoAlvoSeg={meta.duracaoAlvoSeg} escreve={escreve} comenta={comenta} />}
       {/* #460: o minimapa, as páginas A4 e a grade dos pontos, fora do texto */}
       {editor && <ForaDaFolha editor={editor} visao={visao} naFolha={naFolha} celular={celular} />}

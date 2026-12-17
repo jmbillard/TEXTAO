@@ -16,7 +16,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { MARINA, mostrarOsCartoes, subirEscrita } = require('./comum.cjs');
+const { MARINA, subirEscrita } = require('./comum.cjs');
 
 const CAPTURAS = process.env.CAPTURAS || '';
 const TABELAS = { tblRed: [{ id: 'recR1', fields: { redator: 'Marina Teles', email: MARINA } }], tblKeyRed: [], tblEdi: [], tblKeyEdi: [] };
@@ -165,7 +165,6 @@ async function noComputador(navegador, url) {
   await p.keyboard.press('Control+z');
 
   // a claquete: o nome em sans, como os outros valores; as Artes nascem recolhidas
-  await mostrarOsCartoes(p);
   const lado = await p.evaluate(() => {
     const n = document.querySelector('.claquete-da-escrita .claquete-nome-texto');
     return { fonte: getComputedStyle(n).fontFamily, artes: !!document.querySelector('.artes-da-escrita[data-recolhida]') };

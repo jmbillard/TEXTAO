@@ -47,7 +47,7 @@ interface Props {
 
 export function CabecaDaFolha({ meta, estadoDoEscrito, estadoDaAprovacao, campoDoTitulo, tituloEditavel, pedeOTitulo, mudarTitulo, irParaOTexto, naFolha, ultimoAprovado, vendo, ver, claquetes, roteiro }: Props) {
   const claquete = useClaqueteNoTitulo(campoDoTitulo, claquetes, roteiro, mudarTitulo);
-  // o título cresce com o texto, sem barra de rolagem, e acompanha a largura da folha (o divisor da Decupagem a muda)
+  // o título cresce com o texto, sem barra de rolagem, e acompanha a largura da folha
   useLayoutEffect(() => {
     const t = campoDoTitulo.current;
     if (!t) return;

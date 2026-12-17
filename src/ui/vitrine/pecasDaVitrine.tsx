@@ -12,7 +12,7 @@ import { ArtesQueRecolhem, CabecaQueRecolhe, CartaoQueRecolhe, Dobra, MaisQueAbr
 import { ReguaDoTempo, TempoEmNumero } from '../ReguaDoTempo';
 import { LinhaDosPalpites } from '../LinhaDosPalpites';
 import { MaterialDoRoteiro, PontoDeMontagem } from '../MaterialDoRoteiro';
-import { BotaoDosCartoes, CartaoDaDecupagem, DecupagemDaEdicao, DivisorDaDecupagem, type DecupagemLida, type OrigemDoTc } from '../DecupagemDoRoteiro';
+import { CartaoDaDecupagem, DecupagemDaEdicao, type DecupagemLida, type OrigemDoTc } from '../DecupagemDoRoteiro';
 import { decupagemDoTexto, trechosComTexto, type TrechoDaFolha } from '../../modelo/decupagem';
 import { arquivosDoRoteiro, decupagemDaEdicao } from '../../modelo/materialDoRoteiro';
 import { ResumoDoMandar, type OQueVai } from '../ResumoDoMandar';
@@ -303,31 +303,11 @@ const TCS_DE_EXEMPLO: DecupagemLida = { de: null, tcs: decupagemDoTexto(TRECHOS_
 const SEM_TC: DecupagemLida = { de: null, tcs: [], trechos: 0 };
 /** Na vista da edição, a origem de cada TC: a dele ou o arquivo citado no roteiro. */
 const ORIGEM_DE_EXEMPLO: OrigemDoTc = (t) => ({ origem: t.origem || 'SERIE_EPISODIO_03_v2.mxf', origemIncerta: false });
-function DecupagemAoLadoDeExemplo({ lida, origem }: { lida: DecupagemLida; origem?: OrigemDoTc }) {
+function DecupagemNaLateralDeExemplo({ lida, origem }: { lida: DecupagemLida; origem?: OrigemDoTc }) {
   const [recolhida, setRecolhida] = useState(false);
   return (
     <div style={{ height: 420, display: 'flex', flexDirection: 'column' }}>
       <CartaoDaDecupagem editor={null} lida={lida} recolhida={recolhida} alternar={() => setRecolhida((r) => !r)} arrasta={false} origem={origem} />
-    </div>
-  );
-}
-/** O divisor entre uma folha e uma lista de mentira, na grade de duas colunas (arrasta de verdade; a posição fica no
-    navegador, como no editor). Em 80%: os mínimos das duas colunas (440 e 300 px) não cabem na largura da peça. */
-function DivisorNaVitrine() {
-  const [abertos, setAbertos] = useState(false);
-  return (
-    <div style={{ zoom: 0.8, display: 'grid', gridTemplateColumns: 'var(--colunas-da-decupagem, minmax(440px, 1fr) minmax(300px, 1fr))', gap: 24 }}>
-      <article className="cartao" style={{ minHeight: 220, padding: 24 }}>
-        <p style={{ margin: 0 }}>A folha</p>
-      </article>
-      <aside className={`coluna-da-decupagem${abertos ? ' com-cartoes' : ''}`} style={{ position: 'relative', height: 220 }}>
-        <BotaoDosCartoes abertos={abertos} alternar={() => setAbertos((a) => !a)} />
-        <DivisorDaDecupagem />
-        <section className="cartao" style={{ padding: 16 }}>Um cartão da lateral</section>
-        <section className="cartao decupagem-ao-lado" style={{ padding: 16 }}>
-          A Decupagem
-        </section>
-      </aside>
     </div>
   );
 }
@@ -1608,14 +1588,10 @@ export const VITRINE: Record<string, NaVitrine> = {
   CartaoDaDecupagem: {
     grupo: 'card',
     variacoes: [
-      v('ao lado da folha: os TCs do texto', () => <DecupagemAoLadoDeExemplo lida={TCS_DE_EXEMPLO} />, { largo: true }),
-      v('na vista da edição: com a origem', () => <DecupagemAoLadoDeExemplo lida={TCS_DE_EXEMPLO} origem={ORIGEM_DE_EXEMPLO} />, { largo: true }),
-      v('sem TC no texto', () => <DecupagemAoLadoDeExemplo lida={SEM_TC} />, { largo: true }),
+      v('na lateral da escrita: os TCs do texto', () => <DecupagemNaLateralDeExemplo lida={TCS_DE_EXEMPLO} />, { largo: true }),
+      v('na vista da edição: com a origem', () => <DecupagemNaLateralDeExemplo lida={TCS_DE_EXEMPLO} origem={ORIGEM_DE_EXEMPLO} />, { largo: true }),
+      v('sem TC no texto', () => <DecupagemNaLateralDeExemplo lida={SEM_TC} />, { largo: true }),
     ],
-  },
-  DivisorDaDecupagem: {
-    grupo: 'comportamento',
-    variacoes: [v('entre a folha e a lista, com o botão dos cartões', () => <DivisorNaVitrine />, { largo: true })],
   },
   TituloDoCard: { grupo: 'card', sem: SERVIDOR('o apelido da claquete (e grava o novo)') },
   SeloDaVersao: {
