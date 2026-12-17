@@ -134,3 +134,46 @@ achado.
 ## Aba Resolvidos
 
 - [x] A frase de cima diz quantos registros foram mexidos. O número de passos fica só na bolinha da aba.
+
+## Segunda crítica: simplificar (17/12/2026)
+
+Os 22 achados da segunda crítica, com a escolha do usuário. Onde uma linha daqui contradiz uma linha de cima, vale a
+daqui.
+
+- [x] F1. Gravar um item só passa o foco ao seguinte. Nada abre sem a pessoa clicar, e a lista não muda de largura.
+- [x] F2. Parado, o campo de caminho mostra só o fim (`…\ESPORTES\ ?`), com o caminho inteiro no `title`. Com o foco,
+  mostra o caminho inteiro, com o cursor no fim. O que se grava não muda. O corte não depende de servidor: qualquer
+  raiz vira reticências (há projetos também num servidor de SP).
+- [x] F3. A decisão mudou em 17/12: a aba escolhida perde o laranja e a bolinha cheia. As abas são a `AbaDaLista` como
+  ela é, com a escolhida na cor do texto e no peso e as outras em `--tinta2`. Isso desfaz o pedido anterior do laranja.
+- [x] F4. A aba sem nada fica só com o ícone, sem o zero. O número aparece quando há o que fazer, ou o que desfazer
+  nos Resolvidos.
+- [x] F5. A linha do caso de Duplicadas só diz a quantidade quando passa de 2 ("3 cards").
+- [x] F6. O aviso "São 3 cards. O caso fecha quando sobra um." saiu.
+- [x] F7. As artes aparecem uma vez. A coluna "artes" saiu da tabela. O bloco "Artes de cada card" fica, e só aparece
+  quando mais de um card tem arte. Sem o bloco, o próprio card diz "N de M artes entregues". O card sem arte diz "sem
+  artes".
+- [x] F8. "Ver a linha do tempo" saiu.
+- [x] F9. A frase que explica o Enter ao lado dos botões de apagar saiu. A trava do Enter continua.
+- [x] F10. O código do card aparece sem a palavra "card" na frente ("ca5e"). A confirmação diz "Apaga o card ca5e e a
+  Produção dele. Fica o card 9ddf."
+- [x] F11. Todo rótulo vai em sans e `--tinta2` (os cabeçalhos da tabela dos cards, os rótulos da ficha, o tipo do
+  aviso). O primeiro cabeçalho da tabela é só "card". Mono fica para claquete, caminho e código.
+- [x] F12. Quando a categoria é uma falta, o nome da Atração fica sozinho, sem "sem categoria" ao lado.
+- [x] F13. O contexto da Atração abre dentro do cartão também no computador, e o painel ao lado saiu. O bloco só tem
+  o que ajuda a decidir: as keys de hoje, as claquetes que chegaram sem achar a atração e as Produções que a key liga.
+  Sem nada disso, o nome não abre. Só o caso das Duplicadas, que compara cards, ainda abre ao lado no computador.
+- [x] F14. A lista tem a mesma largura máxima (860 px) em todas as abas.
+- [x] F15. No computador, o cartão da Produção tem uma linha só: a claquete, a praça, a entrega, o Trello e os
+  seletores nas colunas. A claquete longa quebra para a segunda linha.
+- [x] F16. Todo caminho, sugerido ou mostrado, passa para o sistema de quem vê (Windows ou Mac) antes de ser cortado. A
+  troca é a do app (`caminhoNoSistema`, sobre o `nosDoisSistemas` de `modelo/caminhosDaArte.ts`), sem outro conversor. O
+  protótipo usa a detecção do app (`ehMac`) e aceita `sistema=mac` ou `sistema=win` no endereço, para testar o outro.
+- [x] F17. As keys com palpite têm o formato do acervo: os chips no campo, o check na mesma linha e nada embaixo. O
+  clique no campo edita. O lápis e a frase do motivo saíram.
+- [x] F18. A conferência do lote saiu do protótipo: a cena, a tela e o código.
+- [x] F19. Nos Resolvidos, a bolinha de cada linha e a frase de cima saíram.
+- [x] F20. As pílulas de filtro não levam número.
+- [x] F21. A bolinha "Chegou desde ontem" saiu.
+- [x] F22. No bloco das marcadas, os seletores ficam nas mesmas colunas dos seletores da lista, na linha do título do
+  bloco. No celular, eles vão para o fim do bloco.
