@@ -45,6 +45,10 @@
 //   vaga abre na coluna de destino, a de origem fecha, e as duas trocam ao sair; largado, o card desce do ar até a vaga;
 //   o Esc cancela o arrasto sem mudar nada; com o movimento reduzido, a vaga aparece direto; no dedo, o card continua
 //   no dedo depois que a vaga de origem fecha.
+// - o pouso entre colunas (`oPousoEntreColunas`, relato de 17/12/2026): da Entrada direto para a Entregue, a vaga de
+//   chegada abre no topo do hoje (o entregue agora), onde o card fica depois de largado, e o card desliza do ar até
+//   ela sem trocar de vaga no caminho; o mesmo da Entrada para a Produzindo, da Produzindo para a Entregue e da
+//   Entregue de volta para a Entrada. Com QUADROS=pasta, a sequência de capturas do primeiro pouso.
 // Com SO=nome (o nome de uma das funções abaixo, ou vários separados por vírgula), só elas.
 // Com CAPTURAS=pasta, as capturas (claro e escuro, computador e celular em pé). Nenhum pedido ao Trello de verdade.
 const assert = require('node:assert/strict');
@@ -1523,11 +1527,119 @@ async function oArrastoDaAuditoria(m) {
   }
 }
 
+/** Arrasta o card `nome` da coluna `de` para a `para` (embaixo dela, longe do topo) e confere o pouso: a vaga de chegada
+    abre onde o card fica depois de largado, e o card largado desliza de onde estava no ar até ali, por quadros
+    intermediários, sem sumir e sem trocar de vaga no caminho. As animações a 1/8 da velocidade durante o pouso: a trilha tem quadros mesmo
+    no navegador sem tela. Com `quadros` (uma pasta), a sequência de capturas do pouso. */
+async function pousoNoQuadro(p, ctx, { nome, de, para, quadros = '' }) {
+  const destino = coluna(p, `promeiro:pracas/${para}`);
+  const card = cardEm(coluna(p, `promeiro:pracas/${de}`), nome);
+  const id = await card.getAttribute('data-producao');
+  await card.locator('.prod-leve-titulo').scrollIntoViewIfNeeded();
+  const b = await card.locator('.prod-leve-titulo').boundingBox();
+  await p.mouse.move(b.x + 10, b.y + b.height / 2);
+  await p.mouse.down();
+  await p.mouse.move(b.x + 24, b.y + b.height / 2 + 6, { steps: 3 });
+  await p.locator('.quadro-fantasma').waitFor();
+  // sobre a coluna (a recolhida abre com o card em cima), e depois embaixo dela
+  const alvo = await meioDe(destino)();
+  await p.mouse.move(alvo.x, alvo.y, { steps: 8 });
+  await p.waitForTimeout(500);
+  await assentou(p);
+  const col = await destino.boundingBox();
+  await p.mouse.move(alvo.x, Math.min(col.y + col.height - 20, 860), { steps: 6 });
+  const chegada = destino.locator('.vaga-y:not(.saindo) > .vaga-dentro > .quadro-lugar[data-chegada]');
+  await chegada.waitFor();
+  await assentou(p);
+  const vaga = await chegada.boundingBox();
+  if (quadros) {
+    mkdirSync(quadros, { recursive: true });
+    await p.screenshot({ path: join(quadros, '00-no-ar.png') });
+  }
+  // de cada quadro, desde o soltar: o topo do card na coluna de destino; null, quando não está na tela
+  await p.evaluate(
+    ({ id, alvo }) => {
+      window.__trilha = [];
+      const t0 = performance.now();
+      const ler = () => {
+        const el = document.querySelector(`.quadro-coluna[data-alvo="${alvo}"] .vaga-y:not(.saindo) > .vaga-dentro > .quadro-lugar[data-de="${id}"]`);
+        // y: onde o card está na tela (com o deslize); lugar: o lugar dele no layout (a vaga, sem o deslize)
+        window.__trilha.push({ t: performance.now() - t0, y: el ? Math.round(el.getBoundingClientRect().top) : null, lugar: el ? Math.round(el.parentElement.getBoundingClientRect().top) : null });
+        if (performance.now() - t0 < 4000) requestAnimationFrame(ler);
+      };
+      addEventListener('pointerup', () => requestAnimationFrame(ler), { once: true, capture: true });
+    },
+    { id, alvo: `promeiro:pracas/${para}` },
+  );
+  const noAr = await p.locator('.quadro-fantasma').boundingBox();
+  const cdp = await ctx.newCDPSession(p);
+  await cdp.send('Animation.enable');
+  await cdp.send('Animation.setPlaybackRate', { playbackRate: 0.125 });
+  await p.mouse.up();
+  for (let i = 1; i <= 12; i++) {
+    await p.waitForTimeout(300);
+    if (quadros) await p.screenshot({ path: join(quadros, `${String(i).padStart(2, '0')}-pouso.png`) });
+  }
+  await p.waitForFunction(() => window.__trilha.at(-1)?.t >= 4000, null, { timeout: 15000 });
+  await cdp.send('Animation.setPlaybackRate', { playbackRate: 1 });
+  await cdp.detach();
+  await assentou(p);
+  const caiu = await destino.locator(`.vaga-y:not(.saindo) > .vaga-dentro > .quadro-lugar[data-de="${id}"]`).boundingBox();
+  const onde = `${nome}, da ${de} para a ${para}`;
+  assert.ok(Math.abs(caiu.y - vaga.y) <= 2 && Math.abs(caiu.x - vaga.x) <= 2, `${onde}: o card fica onde a vaga abriu (${JSON.stringify({ vaga, caiu })})`);
+  const trilha = await p.evaluate(() => window.__trilha);
+  const ys = trilha.map((q) => q.y);
+  assert.ok(ys.length > 20, `${onde}: a trilha tem quadros (${ys.length})`);
+  assert.ok(ys.every((y) => y !== null), `${onde}: o card não some no pouso (${ys})`);
+  assert.ok(Math.abs(ys[0] - noAr.y) < 40, `${onde}: começa onde estava no ar (${ys[0]}, ${noAr.y})`);
+  // o lugar do card não muda depois de largado: o card não salta de uma vaga para outra (o teletransporte); só o
+  // deslize o leva de onde estava no ar até ali, sempre no mesmo sentido (o tempo da animação no navegador sem tela
+  // anda aos saltos, então o passo entre quadros não diz nada)
+  const lugares = trilha.map((q) => q.lugar);
+  assert.ok(lugares.every((y) => Math.abs(y - caiu.y) <= 2), `${onde}: o lugar do card não muda depois de largado (${lugares})`);
+  const sentido = Math.sign(caiu.y - ys[0]);
+  assert.ok(ys.slice(1).every((y, i) => (y - ys[i]) * sentido >= -1), `${onde}: o card vai sempre na direção da vaga (${ys})`);
+  const distancia = Math.abs(noAr.y - caiu.y);
+  assert.ok(distancia < 12 || ys.filter((y) => Math.abs(y - caiu.y) > 4 && Math.abs(y - noAr.y) > 4).length >= 5, `${onde}: passa por posições intermediárias (${ys})`);
+  assert.ok(Math.abs(ys.at(-1) - caiu.y) <= 2, `${onde}: termina na vaga (${ys.at(-1)}, ${caiu.y})`);
+  // a mudança chegou ao servidor (o próximo arrasto do mesmo card não é recusado por "ainda está mudando")
+  await p.waitForFunction((id) => !document.querySelector(`.prod-card[data-producao="${id}"][aria-busy="true"]`), id);
+  ok(`${onde}: a vaga abre onde o card fica, e o card desliza até ela`);
+}
+
+/** O pouso nos arrastos entre colunas (relato de 17/12/2026: "da Entrada direto para a Entregue, a vaga abre no fim do
+    hoje e o card cai no topo, com um teletransporte"). A Entregue tem o subgrupo do dia: o entregue agora vai ao topo
+    do hoje. Também Entrada → Produzindo, Produzindo → Entregue e a volta da Entregue para a Entrada. Com
+    QUADROS=pasta, a sequência de capturas do primeiro. */
+async function oPousoEntreColunas(m) {
+  // um entregue de hoje, de minutos atrás: o hoje da Entregue já tem card quando a Festa chega
+  const jogo = m.db.prepare("SELECT id, entrega_em FROM producoes WHERE claquete LIKE 'Jogo Final%'").get();
+  // (a Festa e a Cozinha voltam como estavam no fim, para as outras partes)
+  const antes = m.db.prepare("SELECT id, etapa, designers, artes_marcadas, entrega_em FROM producoes WHERE claquete LIKE 'Festa na Praça%' OR claquete LIKE 'Cozinha de Vó%'").all();
+  m.db.prepare('UPDATE producoes SET entrega_em = ? WHERE id = ?').run(new Date(Date.now() - 60000).toISOString(), jogo.id);
+  const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: 'light' });
+  try {
+    await pronto(p);
+    await pousoNoQuadro(p, ctx, { nome: 'Festa na Praça', de: 'entrada', para: 'entregue', quadros: process.env.QUADROS || '' });
+    const hoje = await coluna(p, 'promeiro:pracas/entregue').locator('.quadro-subgrupo').first().locator('.prod-leve-titulo').allTextContents();
+    assert.match(hoje[0] ?? '', /Festa na Praça/, `o entregue agora, no topo do hoje (${hoje})`);
+    assert.equal(await cardEm(coluna(p, 'promeiro:pracas/entregue'), 'Festa na Praça').locator('.prod-sair').count(), 1, 'a bolinha da Lia, que arrastou');
+    await pousoNoQuadro(p, ctx, { nome: 'Cozinha de Vó', de: 'entrada', para: 'produzindo' });
+    await pousoNoQuadro(p, ctx, { nome: 'Cozinha de Vó', de: 'produzindo', para: 'entregue' });
+    await pousoNoQuadro(p, ctx, { nome: 'Festa na Praça', de: 'entregue', para: 'entrada' });
+    assert.deepEqual(erros, []);
+  } finally {
+    await ctx.close();
+    for (const a of antes) m.db.prepare('UPDATE producoes SET etapa = ?, designers = ?, artes_marcadas = ?, entrega_em = ? WHERE id = ?').run(a.etapa, a.designers, a.artes_marcadas, a.entrega_em, a.id);
+    m.db.prepare('UPDATE producoes SET entrega_em = ? WHERE id = ?').run(jogo.entrega_em, jogo.id);
+  }
+}
+
 (async () => {
   const m = await montar();
   try {
     const so = process.env.SO ? process.env.SO.split(',') : null;
-    for (const f of [oFiltroDasPracasFicaGuardado, aAuditoria, oArrastoDaAuditoria, aAuditoriaDoCard, oCardDoFilme, oCardLeveDePerto, noComputador, aDock, oIconeNoFiltro, oSubgrupoNoMenu, noCelular, noDedo, naListaEntreGrupos, asSetasEOSubgrupo]) if (!so || so.includes(f.name)) await f(m);
+    for (const f of [oPousoEntreColunas, oFiltroDasPracasFicaGuardado, aAuditoria, oArrastoDaAuditoria, aAuditoriaDoCard, oCardDoFilme, oCardLeveDePerto, noComputador, aDock, oIconeNoFiltro, oSubgrupoNoMenu, noCelular, noDedo, naListaEntreGrupos, asSetasEOSubgrupo]) if (!so || so.includes(f.name)) await f(m);
   } finally {
     await m.descer();
   }

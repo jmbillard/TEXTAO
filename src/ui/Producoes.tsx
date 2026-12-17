@@ -13,7 +13,7 @@ import { pracaNoFiltro, pracasRegistradas } from '../modelo/pracas';
 import type { LinhaDaPauta } from '../modelo/pauta';
 import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { ClaqueteAberta, versoesDaClaqueteNaPauta, type ClaqueteNaTela } from './pecasDaPauta';
-import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, NOME_DO_TAMANHO, PRACAS_ABERTAS_NO_CELULAR, ROTULO_DA_COLUNA, TAMANHOS_DE_INICIO, larguraDasColunas, larguraDaPraca, girarNaPraca, tamanhosDaPraca, proximoTamanho, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, blocoDoCard, blocoVazio, comOCard, semOsApagados, siglaDoBloco, diasDaColuna, diaRecolhido, lembrarODia, SECAO_EM_APROVACAO, naFrente, naOrdem, naOrdemDaPilha, ordemComAsAbertas, type CardDaProducao, type BlocoDaPraca, type ColunaDoBloco, type TamanhoDoCard, type TamanhosDasColunas, type TamanhosDasPracas, type TelaDeProducoes } from '../modelo/producoesPorPraca';
+import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, NOME_DO_TAMANHO, PRACAS_ABERTAS_NO_CELULAR, ROTULO_DA_COLUNA, TAMANHOS_DE_INICIO, larguraDasColunas, larguraDaPraca, girarNaPraca, tamanhosDaPraca, proximoTamanho, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, blocoDoCard, blocoVazio, cardNaEtapa, comOCard, semOsApagados, siglaDoBloco, diasDaColuna, diaRecolhido, lembrarODia, SECAO_EM_APROVACAO, naFrente, naOrdem, naOrdemDaPilha, ordemComAsAbertas, type CardDaProducao, type BlocoDaPraca, type ColunaDoBloco, type TamanhoDoCard, type TamanhosDasColunas, type TamanhosDasPracas, type TelaDeProducoes } from '../modelo/producoesPorPraca';
 import { contaAsProntas, oQueFaltava, textoDoQueFaltava } from '../modelo/alteracoes';
 import { criarMudancasNaHora } from '../modelo/mudancasNaHora';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
@@ -1245,19 +1245,13 @@ export function useEtapaDoCard({ designer, aplicar, reler }: { designer: string 
       }),
     [],
   );
-  /** Pegar, voltar ou entregar, como o designer ligado à pessoa. #520: `arrasto`, o card largado no quadro: da Entrada
-      direto para a Entregue, as artes pendentes ficam feitas e, sem designer, quem arrastou entra. A volta de Produzindo
-      tira você; a de Entregue é o Reabrir (#567), com os designers no lugar. `frase`, a da caixinha, quando não é a da
-      etapa (o Sair do card). */
+  /** Pegar, voltar ou entregar, como o designer ligado à pessoa: o card muda na hora para o que `cardNaEtapa` diz (o
+      mesmo da vaga de chegada do quadro). A de Entregue é o Reabrir (#567), com os designers no lugar. `frase`, a da
+      caixinha, quando não é a da etapa (o Sair do card). */
   const mudar = useCallback(
     (c: CardDaProducao, etapa: ColunaDoBloco, { arrasto = false, frase }: { arrasto?: boolean; frase?: string } = {}) => {
       if (!designer) return;
-      const eu = nomeComparavel(designer);
-      const outros = c.designers.filter((d) => nomeComparavel(d) !== eu);
-      const riscar = arrasto && c.etapa === 'entrada' && etapa === 'entregue' && c.artes.entregues < (c.artes.aProduzir ?? 0);
-      const designers = etapa === 'produzindo' || (riscar && !c.designers.length) ? [...outros, designer] : etapa === 'entrada' && c.etapa === 'produzindo' ? outros : c.designers;
-      const artes = riscar ? { ...c.artes, entregues: c.artes.aProduzir ?? 0, lista: c.artes.lista?.map((a) => ({ ...a, feita: true })) } : c.artes;
-      const naHora: CardDaProducao = { ...c, etapa, designers, artes };
+      const naHora = cardNaEtapa(c, etapa, { designer, arrasto });
       setRecusa('');
       setDesfazivel(null);
       comIndo(c.id, true);
@@ -1385,7 +1379,9 @@ export function useEtapaDoCard({ designer, aplicar, reler }: { designer: string 
   };
   /** A caixinha do desfazer da última mudança, para a `CaixinhaDoDesfazer`. */
   const caixinha = desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => desfazer(desfazivel), fechar: () => setDesfazivel(null) };
-  return { recusa, setRecusa, indo, comIndo, desfazivel, setDesfazivel, mudar, juntar, sairDoCard, reabrir, desfazer, acoes, caixinha };
+  /** O card largado no quadro como vai ficar (a vaga de chegada abre onde ele fica). */
+  const noArrasto = (c: CardDaProducao, etapa: ColunaDoBloco) => cardNaEtapa(c, etapa, { designer, arrasto: true });
+  return { recusa, setRecusa, indo, comIndo, desfazivel, setDesfazivel, mudar, noArrasto, juntar, sairDoCard, reabrir, desfazer, acoes, caixinha };
 }
 
 export function Producoes({ topo, edicao = false, volta = null, filtros: filtrosDaChegada }: Props) {
@@ -2170,6 +2166,7 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
                   card={cardDoQuadro}
                   recusaDeMudar={recusaDeMudar}
                   mudar={(c, para) => etapa.mudar(c, para, { arrasto: true })}
+                  naEtapa={etapa.noArrasto}
                   abrir={abrirAProducao}
                   pedir={pedir}
                   aviso={(nadaNaBusca && <NadaNaBusca termo={naBusca.termo} onde="nem nas entregues há mais tempo" className="prod-nada-na-busca" />) || avisoDosFiltros || undefined}

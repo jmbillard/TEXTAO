@@ -73,7 +73,7 @@ import { BarraDasArtes } from '../BarraDasArtes';
 import { MenuDaColuna, OrdenarPelaData, QuadroDasProducoes } from '../QuadroDasProducoes';
 import { DockDasProducoes } from '../DockDasProducoes';
 import { QUADRO_DE_FABRICA, escolherOSubgrupo, mudarOSeparar, subgrupoDaColuna, subgruposDoMenu, type EscolhaDoQuadro, type OrdemDosCards, type Sentido } from '../../modelo/quadroDasProducoes';
-import type { BlocoDaPraca, CardDaProducao } from '../../modelo/producoesPorPraca';
+import { cardNaEtapa, type BlocoDaPraca, type CardDaProducao } from '../../modelo/producoesPorPraca';
 import { Riscado } from '../Riscado';
 import { NomeDaClaquete, SeloDaVersao } from '../Apelido';
 import { CaminhosDoTopo, SeletorDeArea } from '../SeletorDeArea';
@@ -183,6 +183,8 @@ const CARDS_DO_QUADRO: CardDaProducao[] = [
 ];
 const blocosDoQuadro = (cards: CardDaProducao[]): BlocoDaPraca[] =>
   ['SP', 'RJ', 'FILMES'].map((praca) => ({ praca, nome: praca, colunas: { entrada: cards.filter((c) => c.praca === praca && c.etapa === 'entrada'), produzindo: cards.filter((c) => c.praca === praca && c.etapa === 'produzindo'), entregue: cards.filter((c) => c.praca === praca && c.etapa === 'entregue') } }));
+/** Na vitrine, o arrasto de ninguém (sem designer ligado). */
+const NA_VITRINE = { designer: null, arrasto: true };
 function QuadroNaVitrine({ linhas = false, inicial = QUADRO_DE_FABRICA }: { linhas?: boolean; inicial?: EscolhaDoQuadro }) {
   const [cards, setCards] = useState(CARDS_DO_QUADRO);
   const [escolha, setEscolha] = useState(inicial);
@@ -199,7 +201,8 @@ function QuadroNaVitrine({ linhas = false, inicial = QUADRO_DE_FABRICA }: { linh
       linhas={linhas}
       card={(c, o) => <CardDaTela c={c} hoje={HOJE} acoes={null} abrir={nada} como="div" forma={{ forma: 'leve', ...o }} />}
       recusaDeMudar={() => null}
-      mudar={(c, etapa) => setCards((l) => l.map((x) => (x.id === c.id ? { ...x, etapa } : x)))}
+      mudar={(c, etapa) => setCards((l) => l.map((x) => (x.id === c.id ? cardNaEtapa(x, etapa, NA_VITRINE) : x)))}
+      naEtapa={(c, etapa) => cardNaEtapa(c, etapa, NA_VITRINE)}
       abrir={nada}
       pedir={nada}
     />

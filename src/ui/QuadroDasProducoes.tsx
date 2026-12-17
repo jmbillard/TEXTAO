@@ -55,6 +55,9 @@ export interface PropsDoQuadro {
   recusaDeMudar: (c: CardDaProducao) => string | null;
   /** muda a etapa (o arrasto aceito), com a caixinha do desfazer de quem usa */
   mudar: (c: CardDaProducao, etapa: ColunaDoBloco) => void;
+  /** o card largado como vai ficar na etapa nova (o mesmo do `mudar`): a vaga de chegada é dele, no lugar que a ordem da
+      coluna dá (na Entregue, a entrega de agora no topo do hoje) */
+  naEtapa: (c: CardDaProducao, etapa: ColunaDoBloco) => CardDaProducao;
   abrir: (c: CardDaProducao, el: HTMLElement) => void;
   /** o "+ pedido" no topo da Entrada (a praça do conjunto, '' nas Praças juntas) */
   pedir?: (praca: string, el: HTMLElement) => void;
@@ -742,7 +745,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     const doFiltro = (marcadas ? col.cards.filter((c) => marcadas.includes(c.atracao || SEM_ATRACAO)) : col.cards).filter((c) => !saiuDaColuna(k, c));
     const ordem = ordemDe(k);
     // a vaga de chegada: a cópia do card no ar, já na etapa nova, onde ele vai cair
-    const chegaAqui = noAr && sobre && aceita && sobre.k === k ? { ...noAr.c, id: `${noAr.c.id}${CHEGADA}`, etapa: 'etapa' in sobre.resultado ? sobre.resultado.etapa : noAr.c.etapa } : null;
+    const chegaAqui = noAr && sobre && aceita && sobre.k === k ? { ...('etapa' in sobre.resultado ? p.naEtapa(noAr.c, sobre.resultado.etapa) : noAr.c), id: `${noAr.c.id}${CHEGADA}` } : null;
     const livre = naOrdemLivre(doFiltro, ordem, hoje);
     listas.current.set(
       k,

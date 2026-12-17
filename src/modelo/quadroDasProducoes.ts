@@ -6,7 +6,7 @@
    reordena uma vez), os subgrupos (o dia, o status e a etapa), as regras do arrasto e as preferências da pessoa (o
    subgrupo de cada coluna, a ordem dos conjuntos, as etapas automáticas desligadas e a ordem dos cards). A tela só
    desenha. */
-import { ARRASTA_PARA, ROTULO_DA_COLUNA, diaDoPrazo, type BlocoDaPraca, type CardDaProducao, type ColunaDoBloco } from './producoesPorPraca.ts';
+import { ARRASTA_PARA, ROTULO_DA_COLUNA, diaDoPrazo, ordemDosCards, type BlocoDaPraca, type CardDaProducao, type ColunaDoBloco } from './producoesPorPraca.ts';
 import { ehCardDeFilme } from './filmeNoCard.ts';
 
 /** Os subgrupos de antes do menu da coluna, os do quadro todo (o padrão das colunas). */
@@ -81,7 +81,9 @@ const SO_O_DIA = /^\d{4}-\d{2}-\d{2}$/;
 const instante = (iso: string) => Date.parse(SO_O_DIA.test(iso) ? `${iso}T12:00:00-03:00` : iso);
 
 /** Os cards na ordem da data. O decrescente vai do mais perto de hoje ao mais longe, dos dois lados (o que entrou por
-    último primeiro; o prazo mais perto primeiro); o crescente, o contrário. Sem data, sempre no fim. */
+    último primeiro; o prazo mais perto primeiro); o crescente, o contrário. Sem data, sempre no fim. Na mesma data, a
+    ordem dos cards (`ordemDosCards`), e não a da lista que chegou: a vaga de chegada do arrasto (o card posto no fim da
+    lista) fica no lugar em que o card fica depois de largado. */
 export function naOrdemDaData(cards: readonly CardDaProducao[], sentido: Sentido | undefined, hoje: string): CardDaProducao[] {
   const agora = Date.parse(`${hoje}T23:59:59-03:00`);
   const perto = (c: CardDaProducao) => {
@@ -93,8 +95,8 @@ export function naOrdemDaData(cards: readonly CardDaProducao[], sentido: Sentido
   return [...cards].sort((a, b) => {
     const x = perto(a);
     const y = perto(b);
-    if (x === null || y === null) return x === null ? (y === null ? 0 : 1) : -1;
-    return sentido === 'cresc' ? x - y : y - x;
+    if (x === null || y === null) return x === null ? (y === null ? ordemDosCards(a, b) : 1) : -1;
+    return (sentido === 'cresc' ? x - y : y - x) || ordemDosCards(a, b);
   });
 }
 
