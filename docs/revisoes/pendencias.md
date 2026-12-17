@@ -7,10 +7,14 @@ faz na tela. Onde ela e a spec discordam, vale a lista.
 
 - [x] Primeiro o básico. A lista tem um item por Produção, com o seletor ao lado. Escolheu, gravou. O que for além disso
   entra depois, em cima do básico aprovado.
-- [x] Sem sugestão automática na lista. Os nomes, as keys e as pastas de hoje são falhos, então o palpite sai errado
-  (os palpites de pasta de ESPORTES eram todos de futebol, que tem pasta própria dentro de esporte, e nenhum servia).
-  Nenhum campo vem preenchido com palpite. A sugestão que o seletor do card já mostra por conta própria fica como no
-  card.
+- [x] A sugestão só vai até onde é certa. Os nomes, as keys e as pastas de hoje são falhos, então o palpite inteiro
+  sai errado (os palpites de pasta de ESPORTES eram todos de futebol, que tem pasta própria dentro de esporte, e nenhum
+  servia). Num caminho, a sugestão para na pasta da categoria (`…\ESPORTES\`), e em seguida vem um "?" pequeno, que
+  mostra que o caminho está incompleto e precisa ser completado.
+- [x] A sugestão incompleta não se aceita com um clique. O check só aparece depois que a pessoa completa. Quem vê um
+  caminho que parece certo clica, e a tela o levou ao erro. A tela deve levar a pessoa a organizar e pôr o caminho certo.
+- [x] Onde não há uma parte certa, não há sugestão. Nas Produções, o seletor de atração vem sem palpite. A sugestão que
+  o seletor do card já mostra por conta própria fica como no card.
 - [x] Agrupar é escolha de quem usa. A tela não junta itens sozinha. No futuro, a pessoa poderá marcar vários itens, e
   só então eles se condensam num bloco para resolver juntos. Isso não entra agora.
 
@@ -21,6 +25,11 @@ faz na tela. Onde ela e a spec discordam, vale a lista.
 - [ ] O card aberto não tem seletor de redator. No protótipo, o redator usa o mesmo botão e as peças do balão do card
   (`SeletorFlutuante` com o `MenuLigar`). Falta a decisão do usuário sobre essa peça.
 - [x] O ícone da aba Produções é o que o app já usa para Produções no seletor de área (`colunas`).
+
+## Aba Atrações
+
+- [ ] Os caminhos seguem as decisões das sugestões acima. Isso entra na rodada seguinte, depois da aprovação das
+  Produções.
 
 ## Aba Produções
 
