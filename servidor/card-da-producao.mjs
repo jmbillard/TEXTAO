@@ -35,7 +35,7 @@ import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
 import { chaveDeArte } from '../src/modelo/diferencas.ts';
 import { ehPrazo } from '../src/modelo/prazo.ts';
 import { CAMINHOS_DO_AJUSTE, ajusteCom, lerSubpastas } from '../src/modelo/caminhosDoCard.ts';
-import { comOPrefixo, ehAlteracao } from '../src/modelo/alteracoes.ts';
+import { comOPrefixo, ehAlteracao, recusaDoTamanho } from '../src/modelo/alteracoes.ts';
 import { SEM_LIGACAO, SEM_MEMBRO, executar, passoDoMembro, reabrir, semONadaMudou } from './etapa-da-producao.mjs';
 
 /** O tamanho máximo da Descrição (#253), em letras do markdown. */
@@ -46,8 +46,6 @@ const SEM_TRELLO = { status: 503, corpo: { erro: 'O Trello não está configurad
 export const TITULO_DO_FILME = 200;
 /** As ações das artes no card aberto. */
 export const ACOES_DA_ARTE = ['marcar', 'desmarcar', 'apagar', 'voltar', 'incluir'];
-/** O tamanho máximo do nome da arte incluída. */
-export const NOME_DA_ARTE = 120;
 
 
 /**
@@ -283,7 +281,8 @@ export function criarCardDaProducao({ producoes }) {
     // quem só inclui alteração (o editor, #234) não mexe nas artes do pedido nem marca
     if (ctx.soAlteracao && !(acao === 'incluir' && ehAlteracao(nome))) return { status: 403, corpo: { erro: 'Mexer nas artes é de quem atribui arte: quem edita inclui alteração.' } };
     const dono = ehAlteracao(nome);
-    if (acao === 'incluir' && nome.trim().length > NOME_DA_ARTE) return { status: 400, corpo: { erro: `O nome da arte tem no máximo ${NOME_DA_ARTE} letras.` } };
+    const grande = acao === 'incluir' ? recusaDoTamanho(nome) : null;
+    if (grande) return { status: 400, corpo: { erro: grande } };
     const m = producoes.mudancasDaArte(p.id, nome, acao);
     if (!m) return acao === 'incluir' ? { status: 409, corpo: { erro: 'Essa arte já está na Produção.' } } : { status: 404, corpo: { erro: acao === 'voltar' ? 'Essa arte não está apagada.' : 'Essa arte não está na Produção.' } };
     let passos = [];

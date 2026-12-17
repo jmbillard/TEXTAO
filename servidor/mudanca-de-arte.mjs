@@ -18,7 +18,8 @@
  * Teable que falha não desfaz nada: fica no log e no `avisos` da resposta.
  */
 import { chaveDeArte } from '../src/modelo/diferencas.ts';
-import { irmaosRenomeados } from '../src/modelo/arteNoTexto.ts';
+import { irmaosRenomeados, renomeioNoTexto } from '../src/modelo/arteNoTexto.ts';
+import { origemDaArte } from '../src/modelo/copiaDasArtes.ts';
 
 /**
  * @param producoes o módulo das Produções (servidor/producoes.mjs)
@@ -26,9 +27,12 @@ import { irmaosRenomeados } from '../src/modelo/arteNoTexto.ts';
  *   posicionarItemDoCard, config)
  * @param artesNoTeable (cardId, { artes, quantidade }) => '' gravou, 'fora' (o card sem linha na produção da arte) ou o
  *   motivo de não ter gravado; lança quando o Teable recusa. Sem ela, o Teable fica de fora
+ * @param marcasNoRoteiro (roteiroId, chave de antes, chave de depois) => o fogo e o uso de IA que a meta do Roteiro
+ *   guarda pela chave de antes passam para a de depois (síncrono). Sem ela, a meta do Roteiro fica como está
+ * @param notas as notas das alterações (servidor/notas-das-alteracoes.mjs: renomear). Sem elas, as notas ficam
  * @returns { aplicar(id, pedido, opcoes), noTeable(id), irmaosDoTrello(id, renomear, o) }
  */
-export function criarMudancaDeArte({ producoes, trello, artesNoTeable = null }) {
+export function criarMudancaDeArte({ producoes, trello, artesNoTeable = null, marcasNoRoteiro = null, notas = null }) {
   /**
    * A mudança de arte, em todo lugar menos no roteiro. Nunca lança pelo Trello ou pelo Teable (o PROMeiro já gravou).
    * @param pedido o de producoes.mudancaDeArte: { deOnde, quem, tipo, quando, renomear, incluir, apagar, mantidas,
@@ -43,14 +47,38 @@ export function criarMudancaDeArte({ producoes, trello, artesNoTeable = null }) 
       const p = producoes.uma(id);
       if (p) pedido = { ...pedido, renomear: [...pedido.renomear, ...irmaosRenomeados(p.artes, pedido.renomear)] };
     }
+    const levam = pedido.deOnde === 'lista' ? semOrigem(id, pedido.renomear ?? []) : [];
     const feito = producoes.mudancaDeArte(id, pedido, opcoes);
+    // antes do primeiro await: o pedido seguinte (o desfazer, a segunda edição) já acha as marcas no nome novo
+    for (const r of levam) comONome(id, r);
     const avisos = [];
     if (!feito.renomear.length && !feito.incluir.length && !feito.apagar?.length && !feito.ordem) return { ...feito, avisos };
     if (pedido.deOnde !== 'trello' || opcoes.aoTrello) await noTrello(id, feito, avisos);
-    // #364: o fogo da arte do card sem roteiro (guardado na Produção) acompanha o nome novo
-    if (pedido.deOnde === 'lista') for (const r of feito.renomear) producoes.fogoComONome?.(id, r.antes, r.depois);
     await noTeable(id, avisos);
     return { ...feito, avisos };
+  }
+
+  /**
+   * Os renomeios da lista que levam as marcas (#364, #605): o item sem vínculo com o roteiro (a arte de fora do texto, a
+   * alteração, o card sem roteiro). O que tem vínculo fica com o fogo e a IA do nome de origem (fogoDasArtes).
+   */
+  function semOrigem(id, renomear) {
+    const origens = producoes.origensDasArtes?.(id) ?? {};
+    return renomear.filter((r) => origemDaArte([r.antes], origens) === undefined);
+  }
+
+  /**
+   * O fogo, o uso de IA e as notas do item renomeado na lista vão para o nome novo, com ou sem Roteiro: as marcas
+   * guardadas na Produção, as da meta do Roteiro e as notas da alteração. O nome de antes fica sem marca.
+   */
+  function comONome(id, { antes, depois }) {
+    producoes.fogoComONome?.(id, antes, depois);
+    const roteiroId = producoes.uma(id)?.roteiroId;
+    // os irmãos de vários tipos guardam as marcas pelo nome sem o tipo (o da linha da arte)
+    const linha = renomeioNoTexto({ antes: String(antes), depois: String(depois) });
+    const [ka, kd] = [chaveDeArte(linha.antes), chaveDeArte(linha.depois)];
+    if (roteiroId && ka && kd && ka !== kd) marcasNoRoteiro?.(roteiroId, ka, kd);
+    notas?.renomear(id, antes, depois);
   }
 
   /**

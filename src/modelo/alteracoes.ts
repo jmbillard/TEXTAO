@@ -18,8 +18,36 @@ export const semOPrefixo = (nome: string): string => nome.replace(PREFIXO, '').t
 /** O nome da alteração como vai ao checklist: o prefixo uma vez só e o texto na caixa em que foi escrito (#605). */
 export const comOPrefixo = (texto: string): string => `${PREFIXO_DA_ALTERACAO}${semOPrefixo(texto)}`;
 
-/** O tamanho máximo do texto da alteração, sem o prefixo (o nome inteiro cabe nas 120 letras da arte). */
-export const TEXTO_DA_ALTERACAO_NO_MAXIMO = 100;
+/** O nome do item com os espaços sobrando tirados (o que a lista e o servidor comparam e guardam). */
+export const semEspacoSobrando = (nome: string): string => nome.replace(/\s+/g, ' ').trim();
+
+/** Um tipo de item do card: como a tela o chama, o tamanho máximo do texto e a caixa em que ele fica. */
+export interface TipoDoItem {
+  nome: string;
+  maximo: number;
+  naCaixa: (texto: string) => string;
+}
+
+/**
+ * Os itens do card (#605), um descritor por tipo, o mesmo no navegador e no servidor. A arte vai em maiúsculas, com até
+ * 120 letras (o checklist do card e a coluna das artes do Teable). A alteração fica na caixa em que foi escrita, em todo
+ * caminho (o card, a revisão e o Pedido avulso), com até 100 letras sem o prefixo: o nome inteiro cabe nas 120.
+ */
+export const ITEM_ARTE: TipoDoItem = { nome: 'o nome da arte', maximo: 120, naCaixa: (texto) => texto.toUpperCase() };
+export const ITEM_ALTERACAO: TipoDoItem = { nome: 'o texto da alteração', maximo: 100, naCaixa: (texto) => texto };
+
+/** O tipo do item pelo nome no checklist (a alteração tem o prefixo). */
+export const tipoDoItem = (nome: string): TipoDoItem => (ehAlteracao(nome) ? ITEM_ALTERACAO : ITEM_ARTE);
+
+/** O nome grande demais: a recusa ("O texto da alteração tem no máximo 100 letras."), ou null. A alteração conta sem o
+    prefixo. */
+export function recusaDoTamanho(nome: string): string | null {
+  const tipo = tipoDoItem(nome);
+  const texto = semOPrefixo(semEspacoSobrando(nome));
+  if (texto.length <= tipo.maximo) return null;
+  const frase = `${tipo.nome[0].toUpperCase()}${tipo.nome.slice(1)}`;
+  return `${frase} tem no máximo ${tipo.maximo} letras.`;
+}
 
 /** As artes do pedido e as alterações, cada uma na ordem em que veio. */
 export function separarAsAlteracoes<T extends { nome?: string }>(artes: readonly T[]): { artes: T[]; alteracoes: T[] } {

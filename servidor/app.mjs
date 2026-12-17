@@ -86,7 +86,7 @@ import { criarCardsAbertos } from './cards-abertos.mjs';
 import { areaDoComentario, avisosDaConversa, podeMexerNoComentario } from '../src/modelo/comentariosDoCard.ts';
 import { criarEtiquetas } from './etiquetas.mjs';
 import { automaticasDaArte, escolhasDaArte, etiquetaComparavel, etiquetasDaArte, recusaDaListaDaEdicao, tomDaCorDoTrello } from '../src/modelo/etiquetas.ts';
-import { ehAlteracao } from '../src/modelo/alteracoes.ts';
+import { ehAlteracao, recusaDoTamanho, semEspacoSobrando, semOPrefixo } from '../src/modelo/alteracoes.ts';
 import { LIMITE_DO_ANEXO, nomeDoAnexo, recusaDoAnexo, tamanhoEscrito, tipoAceito } from '../src/modelo/anexosDoCard.ts';
 import { ARQUIVOS_POR_COMENTARIO, LIMITE_DO_ARQUIVO_DA_CONVERSA, abreNaPagina, mimeNaConversa, recusaDaDuracao, recusaDoArquivoDaConversa } from '../src/modelo/arquivosDaConversa.ts';
 import { criarClaquetes } from './claquetes.mjs';
@@ -143,7 +143,7 @@ import { CHAVE_DOS_DIAS_DA_AGENDA, recusaDosDiasDaAgenda } from '../src/modelo/a
 import { CHAVE_DA_ORDEM_DOS_CARDS, CHAVE_DO_QUADRO, recusaDaOrdemDosCards, recusaDoQuadro } from '../src/modelo/quadroDasProducoes.ts';
 import { CHAVE_DA_ORDEM, CHAVE_DAS_COMPACTAS, CHAVE_DOS_TAMANHOS, CHAVE_DOS_TAMANHOS_POR_PRACA, CHAVE_DOS_DIAS, CHAVE_DOS_RECOLHIDOS, CHAVE_DAS_PRACAS_DESLIGADAS, recusaDasPracasDesligadas, DIAS_DO_ENTREGUE, blocosDasProducoes, diaDoPrazo, recusaDaOrdem, recusaDasCompactas, recusaDosTamanhos, recusaDosTamanhosPorPraca, recusaDosDias, recusaDosRecolhidos } from '../src/modelo/producoesPorPraca.ts';
 import { SEM_LIGACAO, SEM_LIGACAO_DO_ADMIN, criarEtapaDaProducao } from './etapa-da-producao.mjs';
-import { NOME_DA_ARTE, criarCardDaProducao } from './card-da-producao.mjs';
+import { criarCardDaProducao } from './card-da-producao.mjs';
 import { chaveDoRascunho, criarPedidoAvulso } from './pedido-avulso.mjs';
 import { SEM_PERMISSAO_DA_PRIORIDADE, criarPrioridade } from './prioridade.mjs';
 import { CHAVE_DOS_FILTROS, recusaDosFiltros } from '../src/modelo/filmesEVts.ts';
@@ -1903,6 +1903,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const mudancaDeArte = criarMudancaDeArte({
     producoes,
     trello: () => trello,
+    marcasNoRoteiro: marcasComONomeNoRoteiro,
+    notas: notasDasAlteracoes,
     async artesNoTeable(cardId, { artes, quantidade }) {
       const tabela = trello?.config?.teable?.producao;
       if (!tabela || !trello.producaoDosCards || !trello.teableAtualizar) return 'a produção da arte não está configurada';
@@ -2842,6 +2844,21 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    */
   function fogoNoRoteiro(id, chave, { nivel: desejado = null, gravar = true, seVago = false, marca = 'fogo' } = {}) {
     const { campo, noNivel, marcada } = MARCAS_NO_ROTEIRO[marca];
+    const lidas = marcasDaMeta(id, campo);
+    if (!lidas) return null;
+    const { marcas } = lidas;
+    // #174: o fogo que passa da Produção não pisa no que o Roteiro já marcou
+    if (seVago && marcada(marcas[chave])) return { antes: marcas[chave], depois: marcas[chave] };
+    const { marcas: novas, antes, depois } = noNivel(marcas, chave, desejado);
+    if (gravar) lidas.gravar(novas);
+    return { antes, depois };
+  }
+  /**
+   * As marcas de um campo da meta do Roteiro (a `complexidade`, o `usoDeIa`): as do documento compartilhado (o da sala
+   * aberta ou o guardado), quando ele tem metadados, ou as da meta no banco. `gravar(novas)` grava nos dois (null ou
+   * vazio apaga o campo). null sem o roteiro.
+   */
+  function marcasDaMeta(id, campo) {
     const linha = q.um.get(id);
     if (!linha) return null;
     const meta = JSON.parse(linha.meta);
@@ -2853,21 +2870,30 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     const m = doc?.getMap('meta');
     const atual = m?.size ? m.get(campo) : meta[campo];
-    const marcas = atual && typeof atual === 'object' ? atual : {};
-    // #174: o fogo que passa da Produção não pisa no que o Roteiro já marcou
-    if (seVago && marcada(marcas[chave])) return { antes: marcas[chave], depois: marcas[chave] };
-    const { marcas: novas, antes, depois } = noNivel(marcas, chave, desejado);
-    if (gravar) {
-      if (novas) meta[campo] = novas;
+    const gravar = (novas) => {
+      const tem = novas && Object.keys(novas).length;
+      if (tem) meta[campo] = novas;
       else delete meta[campo];
       q.soMeta.run(JSON.stringify(meta), new Date().toISOString(), id);
       if (m?.size) {
-        doc.transact(() => (novas ? m.set(campo, novas) : m.delete(campo)));
+        doc.transact(() => (tem ? m.set(campo, novas) : m.delete(campo)));
         // a sala aberta grava sozinha (o documento mudou); a fechada, aqui
         if (!sala) q.salvarYdoc.run(Y.encodeStateAsUpdate(doc), id);
       }
+    };
+    return { marcas: atual && typeof atual === 'object' ? atual : {}, gravar };
+  }
+  /**
+   * O item do card renomeado na lista (#364, #605, servidor/mudanca-de-arte.mjs): o fogo e o uso de IA que a meta do
+   * Roteiro guarda pela chave de antes passam para a de depois; a de antes sai. A de depois que já tem marca fica com ela.
+   */
+  function marcasComONomeNoRoteiro(id, antes, depois) {
+    for (const { campo, marcada } of Object.values(MARCAS_NO_ROTEIRO)) {
+      const lidas = marcasDaMeta(id, campo);
+      if (!lidas || !(antes in lidas.marcas)) continue;
+      const { [antes]: nivel, ...resto } = lidas.marcas;
+      lidas.gravar(marcada(resto[depois]) || !marcada(nivel) ? resto : { ...resto, [depois]: nivel });
     }
-    return { antes, depois };
   }
   function fecharSala(id, motivo, filtro = () => true) {
     const sala = salas.get(id);
@@ -7904,9 +7930,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const designer = pessoas.designerDoEmail(eu.email);
       if (!podeMexerNaArte({ podeAtribuir: pode(eu, 'producoes') && !recusaNaPraca(eu, 'producoes', p.id), voce: designer?.nome ?? null, designers: p.designers }))
         return json(res, 403, { erro: 'Mexer nas artes é de quem atribui arte, do designer do card e do administrador.' });
-      const [arte, nome] = [corpo.arte, corpo.nome].map((x) => (typeof x === 'string' ? x.replace(/\s+/g, ' ').trim() : ''));
+      const [arte, nome] = [corpo.arte, corpo.nome].map((x) => (typeof x === 'string' ? semEspacoSobrando(x) : ''));
       if (!arte || !chaveDeArte(nome)) return json(res, 400, { erro: 'Falta a arte e o nome novo.' });
-      if (nome.length > NOME_DA_ARTE) return json(res, 400, { erro: `O nome da arte tem no máximo ${NOME_DA_ARTE} letras.` });
+      const grande = recusaDoTamanho(nome);
+      if (grande) return json(res, 400, { erro: grande });
       // #605: a alteração também se edita na lista, e continua alteração (com o prefixo); a arte não vira alteração
       if (ehAlteracao(arte) !== ehAlteracao(nome)) return json(res, 400, { erro: 'A arte não vira alteração, nem a alteração vira arte.' });
       const k = chaveDeArte;
@@ -7915,17 +7942,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const atual = grupo ? grupo.nome : (p.artes.find((a) => a === arte) ?? p.artes.find((a) => k(a) === k(arte)));
       if (!atual) return json(res, 404, { erro: 'Essa arte não está mais na Produção.' });
       if (atual !== nome) {
-        if (k(atual) !== k(nome) && (p.artes.some((a) => k(a) === k(nome)) || artesAgrupadas(p.artes).some((g) => k(g.nome) === k(nome)))) return json(res, 409, { erro: `O card já tem a arte ${nome}.` });
+        if (k(atual) !== k(nome) && (p.artes.some((a) => k(a) === k(nome)) || artesAgrupadas(p.artes).some((g) => k(g.nome) === k(nome)))) return json(res, 409, { erro: ehAlteracao(nome) ? `O card já tem a alteração ${semOPrefixo(nome)}.` : `O card já tem a arte ${nome}.` });
         const quem = { email: eu.email, nome: designer?.nome || eu.nome || eu.email };
         const renomear = grupo ? grupo.itens.map((i) => ({ antes: i, depois: `${nome} (${/\(([^()]*)\)\s*$/.exec(i)?.[1] ?? ''})` })) : [{ antes: atual, depois: nome }];
         const desfaz = corpo.desfazer === true && !grupo ? producoes.ultimaApontada(p.id, nome, atual) : null;
-        const alteracao = ehAlteracao(atual) && k(atual) !== k(nome);
-        const marcas = alteracao ? marcasDaArte(p.id, atual) : null;
         const r = await mudancaDeArte.aplicar(p.id, { deOnde: 'lista', quem, quando: new Date().toISOString(), renomear, desfaz });
-        if (alteracao) {
-          notasDasAlteracoes.renomear(p.id, atual, nome);
-          marcasComONome(p.id, atual, nome, marcas);
-        }
         avisarAsTelas();
         if (r.avisos.length) return json(res, 200, { ok: true, aviso: r.avisos.join(' '), aberta: await abertaNaTela(p.id, eu) });
       }
@@ -8959,26 +8980,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   };
   /** #548: o uso de IA de cada arte (0 a 4), pelo caminho do fogo; sem marca, sem IA. */
   const iaDasArtes = (j) => fogoDasArtes(j, 'ia');
-  /** O fogo e o uso de IA de uma arte agora: { fogo, ia }, ou null sem a Produção. */
-  function marcasDaArte(id, nome) {
-    const j = producoes.naJanela(id);
-    return j ? { fogo: fogoDasArtes(j)({ nome }), ia: iaDasArtes(j)({ nome }) } : null;
-  }
-  /**
-   * O fogo e o uso de IA da alteração editada na lista (#605) vão para o texto novo. Sem Roteiro, a marca guardada na
-   * Produção já foi junto (producoes.fogoComONome); com ele, a marca está na meta do Roteiro, pela chave do nome.
-   * @param marcas o { fogo, ia } de antes da edição (marcasDaArte)
-   */
-  function marcasComONome(id, antes, depois, marcas) {
-    const j = producoes.naJanela(id);
-    if (!marcas || !j?.producao.roteiroId) return;
-    for (const [marca, nivel, sem] of [['fogo', marcas.fogo, 1], ['ia', marcas.ia, 0]]) {
-      if (nivel === sem) continue;
-      fogoDaArte(j, depois, { nivel, marca });
-      fogoDaArte(j, antes, { nivel: sem, marca });
-    }
-  }
-
   /**
    * O fogo da arte mudado (#147, #160, #174): com Roteiro ligado, no Roteiro (fogoNoRoteiro), e a marca dela que a
    * Produção ainda guardava sai; sem ele, na Produção (producoes.fogoNaProducao). Com `nivel`, fica nesse nível; sem
