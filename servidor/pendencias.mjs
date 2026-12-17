@@ -100,15 +100,15 @@ function tipoDoRedator({ redatorDoRoteiro, gravarRedatorNoRoteiro }) {
     rotulo: ({ contexto: c }) => `${c.claquete}${c.repetida && c.codigo ? ` (${c.codigo})` : ''}: redator ${c.redator}`,
     verbo: () => 'Tirar o redator',
     // tirado por fora (a revisão): voltou à lista
-    voltou: (alvo) => redatorDoRoteiro(alvo) === '',
-    conferir(alvo, marca) {
+    voltou: ({ alvo }) => redatorDoRoteiro(alvo) === '',
+    conferir({ alvo, marca }) {
       const agora = redatorDoRoteiro(alvo);
       if (agora === null) return 'O Roteiro não está mais no PROMeiro.';
       return agora === marca ? null : `O redator mudou depois: agora é ${agora}.`;
     },
     // volta o Roteiro a sem redator, com o "Sem redator" no que revisar se ele estava lá
-    async desfazer(alvo, por, item) {
-      return gravarRedatorNoRoteiro(alvo, undefined, por, !!item?.contexto?.aRevisar) ? {} : { erro: 'O Roteiro não está mais no PROMeiro.' };
+    async desfazer({ alvo, contexto }, por) {
+      return gravarRedatorNoRoteiro(alvo, undefined, por, !!contexto?.aRevisar) ? {} : { erro: 'O Roteiro não está mais no PROMeiro.' };
     },
   };
 }

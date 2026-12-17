@@ -1,4 +1,4 @@
-import type { CampoDaAtracao } from '../modelo/faltasDasAtracoes';
+import type { GravarNaAtracao } from '../modelo/faltasDasAtracoes';
 import type { CampoDaProducao, EntradaDasPendencias } from '../modelo/pendencias';
 import { pedir, type RecriadoDaDuplicada } from './armazenamento';
 
@@ -21,7 +21,7 @@ export const agirNaManutencao = (acao: AcaoDaManutencao, producao: string) =>
   pedir<{ feito: true; producao: string; passo: string }>(`/api/pendencias/${acao}`, { method: 'POST', body: JSON.stringify({ producao }) });
 /** A aba Atrações das Pendências (#600): grava as keys ou a categoria pelo cadastro de atrações e guarda o passo. A key
     que já é de outra atração volta com `conferir`, sem gravar, até o `mesmoAssim`. */
-export const gravarNaAtracaoPelasPendencias = (atracao: string, campo: CampoDaAtracao, valor: string | string[], mesmoAssim = false) =>
+export const gravarNaAtracaoPelasPendencias = (atracao: string, { campo, valor }: GravarNaAtracao, mesmoAssim = false) =>
   pedir<{ feito: true; passo: string } | { conferir: string }>('/api/pendencias/atracao', { method: 'POST', body: JSON.stringify({ atracao, campo, valor, mesmoAssim }) });
 /** O desfazer dos Resolvidos (#596): o passo inteiro ou um registro dele (`item`, o id); devolve as Produções que voltaram
     e os cards recriados. */

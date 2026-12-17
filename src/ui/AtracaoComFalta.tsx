@@ -17,7 +17,7 @@ import './atracaoComFalta.css';
    servidor (o passo das Pendências). */
 
 /** Uma gravação desta janela: o que foi gravado e o passo dos Resolvidos que a desfaz. */
-type Gravado = GravarNaAtracao & { passo: string };
+export type Gravado = GravarNaAtracao & { passo: string };
 
 /** O que o servidor respondeu à gravação: o passo, a conferência do "Usar mesmo assim", ou nada (recusado). */
 export type RespostaDaAtracao = { passo: string } | { conferir: string } | null;
@@ -70,11 +70,11 @@ function ContextoDaAtracao({ atracao: a }: { atracao: AtracaoDasPendencias }) {
 /**
  * O cartão da atração com falta. `gravar` vai ao servidor (o passo das Pendências); `desfazer` desfaz um passo dele (o
  * "corrigir", que devolve o campo com o que tinha sido gravado). `ocupado`: um passo do cartão está indo; `recusa`, a
- * resposta do servidor ao último.
+ * resposta do servidor ao último. `jaGravados`: o que o cartão começa mostrando como gravado (a Vitrine).
  */
-export function AtracaoComFalta({ atracao: a, categorias, ocupado = false, recusa, gravar, desfazer }: { atracao: AtracaoDasPendencias; categorias: readonly string[]; ocupado?: boolean; recusa?: string; gravar: (g: GravarNaAtracao, mesmoAssim: boolean) => Promise<RespostaDaAtracao>; desfazer: (passo: string) => Promise<boolean> }) {
+export function AtracaoComFalta({ atracao: a, categorias, ocupado = false, recusa, gravar, desfazer, jaGravados = [] }: { atracao: AtracaoDasPendencias; categorias: readonly string[]; ocupado?: boolean; recusa?: string; jaGravados?: Gravado[]; gravar: (g: GravarNaAtracao, mesmoAssim: boolean) => Promise<RespostaDaAtracao>; desfazer: (passo: string) => Promise<boolean> }) {
   const [aberta, setAberta] = useState(false);
-  const [gravados, setGravados] = useState<Gravado[]>([]);
+  const [gravados, setGravados] = useState<Gravado[]>(jaGravados);
   const [inicial, setInicial] = useState<readonly string[] | undefined>();
   const temContexto = a.keys.length > 0 || a.claquetes.length > 0 || a.ligaveis.length > 0;
   const faltam = a.faltas.map((f) => f.campo);
