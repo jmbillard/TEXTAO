@@ -94,7 +94,7 @@ const TELAS = {
     fontes: ui(
       'Configuracao', 'AtracoesDaConfiguracao', 'CartaoDoTeamsDaConfiguracao', 'ColunaDaConfiguracao', 'EscalaDaArteDaConfiguracao', 'EtiquetasDaConfiguracao', 'HistoricoDaConfiguracao',
       'PapeisDaConfiguracao', 'PautaEEscalaDaConfiguracao', 'PessoasDaConfiguracao', 'PortainerDaConfiguracao', 'SistemaDaConfiguracao', 'TeamsDaConfiguracao', 'TrelloEPracasDaConfiguracao',
-      'TurnosDaConfiguracao', 'ViradaDaConfiguracao', 'estadoDaConfiguracao', 'FichaDaAtracao', 'ImagemDaAtracao', 'cadastroDeAtracao', 'Cadastros', 'CadastrosDaEquipe', 'Padeiros',
+      'TurnosDaConfiguracao', 'ViradaDaConfiguracao', 'estadoDaConfiguracao', 'FichaDaAtracao', 'ImagemDaAtracao', 'cadastroDeAtracao', 'Cadastros', 'CadastrosDaEquipe', 'Padeiros', 'PadeirosDaConfiguracao',
       'Duplicadas', 'IlhasNosCadastros', 'CampoDaIlha', 'pecasDosCadastros', 'pecasDaConfiguracao', 'manutencaoDosCadastros', 'CorrecaoDeGrafia', 'SenhaDaRede', 'ProtecaoDaTela', 'TelaDeEspera', 'PessoasDaDemo', 'correcoes', 'SeloDaPraca',
     ),
     baterias: ['configuracao', 'cadastros', 'ficha', 'entrar', 'duplicadas', 'duplicadas-lixeira', 'padeiros', 'correcoes', 'hoje', 'temas', 'ver-como', 'montar-pauta'],

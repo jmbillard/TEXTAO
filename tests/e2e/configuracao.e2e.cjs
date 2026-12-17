@@ -332,7 +332,7 @@ async function noComputador(navegador, url, app, tema) {
   // a Configuração por assunto (#218): abre na primeira página da coluna; as praças ficam em "Trello e praças"
   await p.locator('.cfg-coluna .cfg-pag[aria-current="page"]', { hasText: 'Pessoas e papéis' }).waitFor();
   assert.equal(new URL(p.url()).hash, '#/configuracao');
-  assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Pessoas e papéis', 'Atrações', 'Edição', 'Arte', 'Filmes', 'Trello e praças', 'Teams', 'Sistema']);
+  assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Pessoas e papéis', 'Atrações', 'Padeiros', 'Edição', 'Arte', 'Filmes', 'Trello e praças', 'Teams', 'Sistema']);
   await p.locator('.cfg-coluna .cfg-pag', { hasText: 'Trello e praças' }).click();
   await p.locator('.cfg-praca').first().waitFor();
   assert.equal(new URL(p.url()).hash, '#/configuracao/trello');
@@ -2568,9 +2568,9 @@ async function paginasPorAssunto(navegador, url, tema) {
   {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/sistema' });
     await p.locator('.cfg-secao[data-secao="conexoes"]').waitFor();
-    assert.deepEqual(await coluna(p), ['Pessoas e papéis', 'Atrações', 'Edição', 'Arte', 'Filmes', 'Trello e praças', 'Teams', 'Sistema']);
+    assert.deepEqual(await coluna(p), ['Pessoas e papéis', 'Atrações', 'Padeiros', 'Edição', 'Arte', 'Filmes', 'Trello e praças', 'Teams', 'Sistema']);
     assert.deepEqual(await textos(p.locator('.cfg-pags-pe .cfg-pag-nome')), ['Sistema']);
-    for (const [pagina, titulo] of [['pessoas', 'Pessoas e papéis'], ['atracoes', 'Atrações'], ['edicao', 'Edição'], ['arte', 'Arte'], ['filmes', 'Filmes'], ['trello', 'Trello e praças'], ['teams', 'Teams'], ['sistema', 'Sistema']]) {
+    for (const [pagina, titulo] of [['pessoas', 'Pessoas e papéis'], ['atracoes', 'Atrações'], ['padeiros', 'Padeiros'], ['edicao', 'Edição'], ['arte', 'Arte'], ['filmes', 'Filmes'], ['trello', 'Trello e praças'], ['teams', 'Teams'], ['sistema', 'Sistema']]) {
       await p.locator(`.cfg-pag[data-pagina="${pagina}"]`).click();
       await p.locator('.cfg-cabeca h1', { hasText: titulo }).waitFor();
       assert.equal(new URL(p.url()).hash, `#/configuracao/${pagina}`);

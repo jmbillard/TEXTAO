@@ -1220,7 +1220,7 @@ async function osFilmesNaoAparecem(navegador, url) {
 }
 
 /**
- * #583: as telas sem dado nem função (Duplicadas e Padeiros, Correção de grafia, Roteiros do editor) não aparecem no menu
+ * #583: as telas sem dado nem função (Duplicadas, Correção de grafia, Roteiros do editor) não aparecem no menu
  * nem no topo, e o endereço delas leva ao Hoje; e nenhum caminho do topo ou do menu de quem usa leva a uma tela vazia.
  */
 async function semTelaSemFuncao(navegador, url) {
@@ -1229,7 +1229,7 @@ async function semTelaSemFuncao(navegador, url) {
   const vazia = ['.fila-vazia', '.meus-vazio', '.camp-nada', '.cad-vazio'].map((c) => `${c}:not(.vitrine ${c})`).join(', ');
   const noHoje = (p) => p.waitForFunction(() => location.hash === '#/' || location.hash === '');
   // o endereço das três telas leva ao Hoje, com o aviso
-  for (const [quem, hash] of [[BENTO, '#/cadastros/duplicadas'], [BENTO, '#/cadastros/padeiros'], [BENTO, '#/configuracao/grafia'], [RUI, '#/editor']]) {
+  for (const [quem, hash] of [[BENTO, '#/cadastros/duplicadas'], [BENTO, '#/configuracao/grafia'], [RUI, '#/editor']]) {
     const { ctx, p, erros } = await abrir(navegador, url, hash, quem);
     await noHoje(p);
     await p.waitForSelector('.hoje-grupo', { timeout: 20000 });
@@ -1268,7 +1268,7 @@ async function semTelaSemFuncao(navegador, url) {
     await p.click('.perfil-botao');
     await p.waitForSelector('.perfil-painel');
     const itens = await p.locator('.perfil-painel .perfil-link').allInnerTexts();
-    for (const t of itens) assert.doesNotMatch(t, /Duplicadas e Padeiros|Correção de grafia/, `${quem}: o menu do perfil`);
+    for (const t of itens) assert.doesNotMatch(t, /Duplicadas|Correção de grafia/, `${quem}: o menu do perfil`);
     const seguem = itens.filter((t) => !/Tour desta tela/.test(t));
     for (let i = 0; i < seguem.length; i++) {
       await p.locator('.perfil-painel .perfil-link:not([data-tour="desta-tela"])').nth(i).click();

@@ -124,9 +124,10 @@ const telaDoHash = (h: string = location.hash): Tela => {
   const pd = /^#\/pendencias(?:\/(duplicadas))?\/?$/.exec(h);
   if (pd) return { t: 'pendencias', ...(pd[1] ? { aba: pd[1] as IdDaLista } : {}) };
   // os Cadastros saíram (#220): as atrações são uma página da Configuração, as ilhas ficam na Edição (#368), as keys e
-  // os apelidos das pessoas só no Teable; as Duplicadas e os Padeiros ficam na tela deles
+  // os apelidos das pessoas só no Teable; as Duplicadas ficam na tela delas e os Padeiros são uma página da Configuração (#603)
   const c = /^#\/cadastros(?:\/(atracoes|redatores|editores|ilhas|duplicadas|padeiros))?\/?$/.exec(h);
-  if (c?.[1] === 'duplicadas' || c?.[1] === 'padeiros') return { t: 'cadastros', aba: c[1] };
+  if (c?.[1] === 'duplicadas') return { t: 'cadastros', aba: c[1] };
+  if (c?.[1] === 'padeiros') return { t: 'configuracao', pagina: 'padeiros' };
   if (c?.[1] === 'ilhas') return { t: 'configuracao', pagina: 'edicao' };
   return c ? { t: 'configuracao', pagina: 'atracoes' } : { t: 'hoje' };
 };
@@ -941,7 +942,7 @@ export function App() {
       {tela.t === 'pauta' && <Pauta semana={tela.semana} dia={tela.dia} volta={volta ?? undefined} irPara={(e) => ir({ t: 'pauta', ...e })} voltar={() => ir({ t: 'biblioteca' })} montar={montarNoDia} topo={topoDoPapel('pauta')} />}
       {tela.t === 'vitrine' && pronto && vitrineAberta && <Vitrine topo={topoComum()} peca={tela.peca} />}
       {tela.t === 'pendencias' && !pendenciasFechadas && <Pendencias topo={topoComum()} aba={tela.aba} mudarAba={(aba) => ir({ t: 'pendencias', aba })} />}
-      {tela.t === 'cadastros' && <Cadastros topo={topoComum()} aba={tela.aba} mudarAba={(aba) => ir({ t: 'cadastros', aba })} avisar={avisar} />}
+      {tela.t === 'cadastros' && <Cadastros topo={topoComum()} avisar={avisar} />}
       </ProtecaoDaTela>
       </TourDestaTela.Provider>
 

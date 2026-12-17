@@ -1,13 +1,13 @@
-// Ponta a ponta da aba Padeiros dos Cadastros (#137), rodado à parte do vitest: `npm run e2e:padeiros`.
+// Ponta a ponta da página Padeiros da Configuração (#137, #603), rodado à parte do vitest: `npm run e2e:padeiros`.
 //
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com o Teable de mentira só
 // para a tabela designers (os designers fictícios que a Configuração · Pessoas lê). Os Padeiros pedem a chave pela rota
 // de verdade (/api/padeiro/cadastro, sem login) e conferem o estado dela em /api/padeiro/eu. No computador, claro e
-// escuro: a aba com o número de pendentes, a lista (usuário, computador, sigla, designer e último aviso), a sugestão de
+// escuro: a bolinha da coluna com o número de pendentes, a lista (usuário, computador, sigla, designer e último aviso), a sugestão de
 // designer pela sigla, a busca; ligar (o Padeiro passa a ver "ligada", com o designer), trocar o designer e revogar
 // com a confirmação (o Padeiro vê "revogada"; a linha não oferece ligar de novo). O recadastro de um Padeiro ligado
 // não derruba a chave: o pedido novo aparece logo acima da ligada, recusar mantém a de agora, aprovar troca (a de
-// antes cai). Quem não é administrador não vê a aba. No celular: a lista sem rolar para o lado.
+// antes cai). Quem não cuida dos cadastros não vê a página. No celular: a lista sem rolar para o lado.
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:padeiros
 // Com CAPTURAS=pasta, grava as capturas de cada tela (densidade 2).
@@ -56,8 +56,8 @@ async function abrir(navegador, url, opcoes, { email = LIA, admin = true } = {})
   const p = await ctx.newPage();
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));
-  await p.goto(`${url}#/cadastros/padeiros`);
-  await p.waitForSelector('.abas-cad', { state: 'attached' });
+  await p.goto(`${url}#/configuracao/padeiros`);
+  await p.waitForSelector('.cfg-coluna', { state: 'attached' });
   return { ctx, p, erros };
 }
 const fundoEscuro = (p) =>
@@ -80,23 +80,24 @@ async function quemSou(api, chave) {
   return r.status === 200 ? r.json() : { status: r.status };
 }
 
-async function abrirAAba(p) {
-  await p.locator('.abas-cad .aba-pad').click();
+async function abrirAPagina(p) {
+  await p.locator('.cfg-pag[aria-current="page"][data-pagina="padeiros"]').waitFor();
   await p.locator('.item-pad').first().waitFor();
 }
+const pendentesNaColuna = async (p) => (await p.locator('.cfg-pag[data-pagina="padeiros"] .cfg-pag-n-num').textContent()).trim();
 
 async function noComputador(navegador, s, tema, chaves) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const { ctx, p, erros } = await abrir(navegador, s.url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema });
   assert.equal(await fundoEscuro(p), tema === 'dark');
-  // #220: os Padeiros abrem direto (a tela das Duplicadas e dos Padeiros), com o número de pendentes na aba
-  const aba = p.locator('.abas-cad .aba-pad');
-  await aba.locator('.rot', { hasText: 'Padeiros 3' }).waitFor();
-  await abrirAAba(p);
-  assert.equal((await aba.locator('.rot').textContent()).trim(), 'Padeiros 3');
+  // #603: a página Padeiros da Configuração, com a bolinha de pendentes na coluna
+  await abrirAPagina(p);
+  assert.equal(await pendentesNaColuna(p), '3');
+  assert.equal((await p.locator('.cfg-pag[data-pagina="padeiros"] .cfg-pag-nome').textContent()).trim(), 'Padeiros');
+  assert.match(await texto(p.locator('.cfg-resumo')), /3 pedidos pedem você · 0 ligadas · 0 revogadas/);
   assert.equal(await p.locator('.lupa-da-barra input').getAttribute('placeholder'), 'Buscar usuário, sigla ou designer');
-  // #171: a busca dos Cadastros é a lupa das outras telas (BuscaNaLupa): recolhida, abre com o "/"
-  assert.ok(await p.locator('.lupa-da-barra').evaluate((l) => l.matches('.busca.lupa:not(.aberta)')), 'a busca dos Cadastros é a lupa recolhida');
+  // #171: a busca da página é a lupa das outras telas (BuscaNaLupa): recolhida, abre com o "/"
+  assert.ok(await p.locator('.lupa-da-barra').evaluate((l) => l.matches('.busca.lupa:not(.aberta)')), 'a busca da página é a lupa recolhida');
   await p.keyboard.press('/');
   await p.locator('.lupa-da-barra.aberta').waitFor();
   await p.keyboard.press('Escape');
@@ -134,13 +135,13 @@ async function noComputador(navegador, s, tema, chaves) {
 
 async function ligarERevogar(navegador, s, chaves) {
   const { ctx, p, erros } = await abrir(navegador, s.url, { viewport: { width: 1440, height: 1000 } });
-  await abrirAAba(p);
+  await abrirAPagina(p);
   // ligar a Dora (a sugestão): a linha fica "ligada", com o botão Trocar; o Padeiro passa a ver ligada, com o designer
   await linha(p, 'dora.lima').getByRole('button', { name: 'Ligar' }).click();
   await linha(p, 'dora.lima').locator('.estado-pad.ligada').waitFor();
   assert.deepEqual(await p.locator('.item-pad .usuario-pad').allTextContents(), ['eprado', 'visita', 'dora.lima'], 'os pendentes primeiro');
   assert.match(await texto(linha(p, 'dora.lima')), new RegExp(`ligada por ${LIA.replace('.', '\\.')}`));
-  assert.equal((await p.locator('.abas-cad .aba-pad .rot').textContent()).trim(), 'Padeiros 2');
+  assert.equal(await pendentesNaColuna(p), '2');
   assert.deepEqual(await quemSou(s.api, chaves[0]), { estado: 'ligada', usuario: 'dora.lima', computador: 'MAC-ARTE-07', sigla: 'DORA', designer: { nome: 'Dora Lima' } });
   // ligar o computador emprestado escolhendo à mão
   await escolherNoBalao(linha(p, 'visita'), { label: 'Enzo Prado' });
@@ -174,7 +175,7 @@ async function ligarERevogar(navegador, s, chaves) {
   assert.equal((await quemSou(s.api, chaves[0])).status, 401);
   assert.equal((await quemSou(s.api, nova.chave)).estado, 'pendente');
   await p.reload();
-  await abrirAAba(p);
+  await abrirAPagina(p);
   await linha(p, 'dora.lima').locator('.estado-pad.pendente').waitFor();
   assert.deepEqual(erros, []);
   await ctx.close();
@@ -188,9 +189,9 @@ async function recadastroDoLigado(navegador, s, chaves) {
   const primeiro = await pedirAChave(s.api, { ...PEDIDOS[2], sistema: 'macOS 15.0' });
   assert.equal(primeiro.estado, 'pendente');
   assert.equal((await quemSou(s.api, chaves[2])).estado, 'ligada', 'a chave ligada não cai com o recadastro');
-  // #220: a tela já abriu nos Padeiros, antes do pedido novo: relê
+  // a página já abriu antes do pedido novo: relê
   await p.reload();
-  await abrirAAba(p);
+  await abrirAPagina(p);
   const visitas = p.locator('.item-pad', { has: p.locator('.usuario-pad', { hasText: 'visita' }) });
   await p.waitForFunction(() => document.querySelectorAll('.item-pad.pad-novo').length === 1);
   assert.equal(await visitas.count(), 2);
@@ -210,7 +211,7 @@ async function recadastroDoLigado(navegador, s, chaves) {
   // pede de novo e o administrador aprova: a nova fica ligada, a de antes cai, e sobra uma linha
   const segundo = await pedirAChave(s.api, { ...PEDIDOS[2], sistema: 'macOS 15.0' });
   await p.reload();
-  await abrirAAba(p);
+  await abrirAPagina(p);
   await p.locator('.item-pad.pad-novo .estado-pad.pendente').waitFor();
   await p.locator('.item-pad.pad-novo').getByRole('button', { name: 'Aprovar' }).click();
   // a linha de antes fecha a vaga (#261): conta depois que ela sai
@@ -226,19 +227,21 @@ async function recadastroDoLigado(navegador, s, chaves) {
 async function semSerAdministrador(navegador, s) {
   const { ctx, p, erros } = await abrir(navegador, s.url, { viewport: { width: 1440, height: 1000 } }, { email: OUTRA, admin: false });
   await p.waitForTimeout(500);
-  assert.equal(await p.locator('.abas-cad .aba-pad').count(), 0, 'quem não é administrador não vê a aba');
+  assert.equal(await p.locator('.cfg-pag[data-pagina="padeiros"]').count(), 0, 'quem não cuida dos cadastros não vê a página na coluna');
+  assert.equal(await p.locator('.item-pad').count(), 0, 'nem a lista, pelo endereço');
   const r = await fetch(`${s.api}/cadastros/padeiros`, { headers: { 'cf-access-authenticated-user-email': OUTRA } });
   assert.equal(r.status, 403);
   assert.deepEqual(erros, []);
   await ctx.close();
 }
 
-async function noCelular(navegador, s) {
-  const { ctx, p, erros } = await abrir(navegador, s.url, { ...devices['iPhone 13'], colorScheme: 'dark' });
-  await abrirAAba(p);
+async function noCelular(navegador, s, tema) {
+  const nome = tema === 'dark' ? 'escuro' : 'claro';
+  const { ctx, p, erros } = await abrir(navegador, s.url, { ...devices['iPhone 13'], colorScheme: tema });
+  await abrirAPagina(p);
   assert.equal(await p.locator('.item-pad').count(), 3);
   await semRolagemDeLado(p, 'celular');
-  await capturar(p, '04-padeiros-celular');
+  await capturar(p, `04-padeiros-celular-${nome}`);
   assert.deepEqual(erros, []);
   await ctx.close();
 }
@@ -264,10 +267,10 @@ async function principal() {
   const navegador = await chromium.launch();
   try {
     for (const tema of esquemasDaRodada()) await noComputador(navegador, s, tema, chaves);
-    console.log('ok: a aba Padeiros: o número de pendentes, a lista, a sugestão pela sigla, a busca, claro e escuro');
+    console.log('ok: a página Padeiros: a bolinha de pendentes na coluna, a lista, a sugestão pela sigla, a busca, claro e escuro');
     await semSerAdministrador(navegador, s);
-    console.log('ok: quem não é administrador não vê a aba (e a rota recusa)');
-    await noCelular(navegador, s);
+    console.log('ok: quem não cuida dos cadastros não vê a página (e a rota recusa)');
+    for (const tema of esquemasDaRodada()) await noCelular(navegador, s, tema);
     console.log('ok: no celular, a lista sem rolar para o lado');
     await ligarERevogar(navegador, s, chaves);
     console.log('ok: ligar, trocar o designer e revogar com a confirmação; o Padeiro vê cada estado; o cadastro novo volta a pendente');

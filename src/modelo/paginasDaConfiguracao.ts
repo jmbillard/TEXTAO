@@ -4,7 +4,7 @@
    servidor (que confere a preferência) e no navegador. */
 import type { Permissao } from './papeis';
 
-export type IdDaPagina = 'pessoas' | 'atracoes' | 'edicao' | 'arte' | 'filmes' | 'trello' | 'teams' | 'sistema';
+export type IdDaPagina = 'pessoas' | 'atracoes' | 'padeiros' | 'edicao' | 'arte' | 'filmes' | 'trello' | 'teams' | 'sistema';
 
 export interface PaginaDaConfiguracao {
   id: IdDaPagina;
@@ -29,6 +29,8 @@ export const PAGINAS_DA_CONFIGURACAO: readonly PaginaDaConfiguracao[] = [
   { id: 'pessoas', nome: 'Pessoas e papéis', icone: 'pessoas', quem: 'só o admin', permissoes: ['configuracao'] },
   // as Atrações (#220): comuns a redação, design e edição; cada área muda só as pastas dela
   { id: 'atracoes', nome: 'Atrações', icone: 'atracao', quem: 'quem tem cadastrar', permissoes: ['cadastrar'] },
+  // os Padeiros (#603): a lista que morava com as Duplicadas, de quem cuida dos cadastros
+  { id: 'padeiros', nome: 'Padeiros', icone: 'chave', quem: 'quem cuida dos cadastros', permissoes: ['cadastros'] },
   { id: 'edicao', nome: 'Edição', icone: 'edicao', quem: 'quem tem pauta ou escala', permissoes: ['pauta', 'ilhas', 'escala-edicao', 'escala-arte'] },
   { id: 'arte', nome: 'Arte', icone: 'arte', quem: 'quem tem pauta ou escala', permissoes: ['pauta', 'ilhas', 'escala-edicao', 'escala-arte'] },
   { id: 'filmes', nome: 'Filmes', icone: 'filme', quem: 'só o admin', permissoes: ['configuracao'] },
@@ -43,8 +45,10 @@ export interface InstanciaDasPaginas {
   trello: boolean;
   filmes: boolean;
   teams: boolean;
+  /** os Padeiros (#603): fora da demonstração, que não tem o Teable de onde ligar o designer (#583) */
+  padeiros?: boolean;
 }
-const COM_TUDO: InstanciaDasPaginas = { trello: true, filmes: true, teams: true };
+const COM_TUDO: InstanciaDasPaginas = { trello: true, filmes: true, teams: true, padeiros: true };
 
 /** O nome da página nesta instância: sem o Trello, a "Trello e praças" é só "Praças" (as praças são do PROMeiro), e o
     ícone (`paginasQueVe`) deixa de ser o logo do Trello (#582). */
@@ -54,7 +58,7 @@ export const nomeDaPagina = (p: Pick<PaginaDaConfiguracao, 'id' | 'nome'>, { tre
     ela. Sem o Trello e sem a tela dos Filmes (#436), a página dos Filmes não tem o que configurar e sai; sem o Teams
     (#437), a dele. */
 export const paginasQueVe = (permissoes: readonly string[], instancia: InstanciaDasPaginas = COM_TUDO): PaginaDaConfiguracao[] =>
-  PAGINAS_DA_CONFIGURACAO.filter((p) => p.permissoes.some((x) => permissoes.includes(x)) && (p.id !== 'filmes' || instancia.trello || instancia.filmes) && (p.id !== 'teams' || instancia.teams)).map((p) => (nomeDaPagina(p, instancia) === p.nome ? p : { ...p, nome: nomeDaPagina(p, instancia), icone: p.id === 'trello' ? 'pino' : p.icone }));
+  PAGINAS_DA_CONFIGURACAO.filter((p) => p.permissoes.some((x) => permissoes.includes(x)) && (p.id !== 'filmes' || instancia.trello || instancia.filmes) && (p.id !== 'teams' || instancia.teams) && (p.id !== 'padeiros' || instancia.padeiros !== false)).map((p) => (nomeDaPagina(p, instancia) === p.nome ? p : { ...p, nome: nomeDaPagina(p, instancia), icone: p.id === 'trello' ? 'pino' : p.icone }));
 
 /** A página que abre: a pedida, se a pessoa a vê; senão, a primeira dela; null quando não vê nenhuma. */
 export function paginaQueAbre(pedida: string | undefined, permissoes: readonly string[], instancia: InstanciaDasPaginas = COM_TUDO): IdDaPagina | null {

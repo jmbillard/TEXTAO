@@ -1,5 +1,5 @@
 // @vitest-environment node
-/* As telas sem dado nem função na demonstração (#583): Duplicadas e Padeiros e a Correção de grafia saem do menu; fora da
+/* As telas sem dado nem função na demonstração (#583): Duplicadas e a Correção de grafia saem do menu; fora da
    demonstração, ficam para quem tem a permissão. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -14,7 +14,7 @@ async function carregar(demo: boolean) {
 }
 
 describe('o menu na demonstração (#583)', () => {
-  it('sem a demonstração, quem tem a permissão vê as Duplicadas e Padeiros e a Correção de grafia', async () => {
+  it('sem a demonstração, quem tem a permissão vê as Duplicadas e a Correção de grafia', async () => {
     const m = await carregar(false);
     expect(m.manutencaoDosCadastros()).toBe(true);
     expect(m.haCorrecaoDeGrafia()).toBe(true);

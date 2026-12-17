@@ -128,11 +128,11 @@ async function noComputador(navegador, url, teable, tema) {
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '' });
   assert.equal(await fundoEscuro(p), tema === 'dark');
 
-  // o item no menu do perfil, junto dos Cadastros (hoje "Duplicadas e Padeiros") e da Configuração
+  // o item no menu do perfil, junto dos Cadastros (hoje "Duplicadas") e da Configuração
   await p.locator('.perfil-botao').click();
   const itens = await textos(p.locator('.perfil-painel .perfil-link'));
   const i = itens.findIndex((t) => t.startsWith('Correção de grafia'));
-  assert.ok(i > 0 && itens.slice(0, i).some((t) => t.startsWith('Configuração')) && itens.some((t) => t.startsWith('Duplicadas e Padeiros')), `Correção de grafia junto dos Cadastros e da Configuração: ${itens.join(' | ')}`);
+  assert.ok(i > 0 && itens.slice(0, i).some((t) => t.startsWith('Configuração')) && itens.some((t) => t.startsWith('Duplicadas')), `Correção de grafia junto dos Cadastros e da Configuração: ${itens.join(' | ')}`);
   await p.locator('.perfil-painel .perfil-link', { hasText: 'Correção de grafia' }).click();
   await grupo(p, 'corrigir').locator('.cor-tabela').waitFor();
   await grupo(p, 'atracoes').locator('.cor-grupo').first().waitFor();
