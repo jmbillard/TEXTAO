@@ -3,6 +3,7 @@ import { interpretar } from '../src/importar/interpretar';
 import { grupoDoCard } from '../src/modelo/duplicadas';
 import {
   MARCA_TODAS,
+  pracaComDe,
   PRACAS_DE_FABRICA,
   comoAsPracasAparecem,
   normalizarPraca,
@@ -320,5 +321,13 @@ describe('a chave das Duplicadas tira a praça escrita', () => {
     ]);
     expect(g('Festa 19/11 MG', COM_MG)).toBe('FESTA 19 11|MG|');
     expect(g('Festa 19/11', COM_MG)).toBe('FESTA 19 11|G5|');
+  });
+});
+
+describe('a praça na frase', () => {
+  it('o Rio vai com "do", as outras com "de"', () => {
+    expect(pracaComDe('RJ')).toBe('do RJ');
+    expect(pracaComDe('SP')).toBe('de SP');
+    expect(pracaComDe('G5')).toBe('de G5');
   });
 });
