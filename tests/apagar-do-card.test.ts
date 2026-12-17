@@ -139,6 +139,39 @@ describe('a lixeira das Duplicadas: o card sai do Trello depois do desfazer', ()
     expect(producoes.apagadasPendentes()).toEqual([]);
   });
 
+  it('o religar que parou no meio: o Tentar de novo religa o resto, e o apagar guarda as artes das duas vezes', async () => {
+    const { producoes, id, outra, agendar, teable } = comDuas();
+    const levadas: unknown[] = [];
+    const duplicadas = () => ({ apagarDoCard: async ({ religadas }: { religadas: unknown }) => (levadas.push(religadas), { ok: true, resultado: { registro: 7 } }) });
+    let vez = 0;
+    const comFalha = () => ({
+      ...teable()(),
+      // o primeiro religar passa a primeira arte e cai no lote seguinte, como o acervo.religar faz
+      religarAcervo: async () => {
+        if (vez++ === 0) throw Object.assign(new Error('acervo caiu no meio'), { religadas: ['recArte1'] });
+        return ['recArte2'];
+      },
+    });
+    const a = criarApagarDoCard({ producoes, duplicadas, teable: comFalha, agendar });
+    a.apagar(id, { trello: true, linhaDoTeable: true, fica: outra, por: QUEM });
+    expect(await a.executar(id)).toMatchObject({ status: 502 });
+    expect(producoes.uma(id).apagada).toMatchObject({ teable: 'falhou', religadas: ['recArte1'] });
+    expect(a.paradas()).toEqual([expect.objectContaining({ id, falhou: { teable: true, trello: true } })]);
+    expect(await a.tentarDeNovo(id)).toMatchObject({ status: 200 });
+    expect(producoes.uma(id).apagada).toMatchObject({ teable: 'feito', trello: 'feito', religadas: ['recArte1', 'recArte2'] });
+    expect(levadas).toEqual([['recArte1', 'recArte2']]);
+    expect(a.paradas()).toEqual([]);
+  });
+
+  it('o Tentar de novo que para de novo diz o erro com um ponto só', async () => {
+    const { producoes, id, outra, duplicadas, agendar, teable } = comDuas();
+    const semResposta = () => ({ ...teable()(), religarAcervo: async () => Promise.reject(new Error('o Teable não está configurado.')) });
+    const a = criarApagarDoCard({ producoes, duplicadas, teable: semResposta, agendar });
+    a.apagar(id, { trello: true, linhaDoTeable: true, fica: outra, por: QUEM });
+    await a.executar(id);
+    expect((await a.tentarDeNovo(id)).corpo.erro).toBe('Parou de novo: o Teable não está configurado.');
+  });
+
   it('o card fora do Trello: a linha sai do Teable pelo PROMeiro, e nada vai ao Trello', async () => {
     const { db, producoes, id, outra, duplicadas, apagados, agendar, feito, teable } = comDuas();
     db.prepare('UPDATE producoes SET fora_do_trello = ? WHERE id = ?').run(JSON.stringify({ como: 'apagado' }), id);
@@ -167,5 +200,11 @@ describe('a linha da produção da arte que já sumiu do Teable', () => {
   it('o 404 conta como tirada (o n8n tirou quando o card saiu do Trello); o resto continua erro', async () => {
     await expect(com(404).apagarLinhaDaProducao('recSai')).resolves.toBeUndefined();
     await expect(com(500).apagarLinhaDaProducao('recSai')).rejects.toThrow('Teable respondeu 500');
+  });
+
+  it('o card que já sumiu do Trello (404) conta como apagado; o resto continua erro', async () => {
+    const doTrello = (status: number) => criarTrello({ TRELLO_KEY: 'chave', TRELLO_TOKEN: 'token' }, { buscar: async () => new Response('{}', { status }) });
+    await expect(doTrello(404).apagarCard(CARD)).resolves.toBeUndefined();
+    await expect(doTrello(500).apagarCard(CARD)).rejects.toThrow('Trello respondeu 500');
   });
 });

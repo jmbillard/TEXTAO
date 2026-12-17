@@ -1351,8 +1351,14 @@ export function criarTrello(env, deps = {}) {
     return acao?.id ? String(acao.id) : null;
   }
   const apagarComentario = (acao) => trello('DELETE', `/actions/${encodeURIComponent(acao)}`);
-  /** Apaga o card do Trello (não volta: recriar faz um card novo). */
-  const apagarCard = (card) => trello('DELETE', `/cards/${encodeURIComponent(card)}`);
+  /** Apaga o card do Trello (não volta: recriar faz um card novo); o que o Trello já não tem (404) conta como apagado. */
+  async function apagarCard(card) {
+    try {
+      await trello('DELETE', `/cards/${encodeURIComponent(card)}`);
+    } catch (e) {
+      if (!/^Trello respondeu 404 /.test(e instanceof Error ? e.message : '')) throw e;
+    }
+  }
 
   /* ---------- a tela de produções (#110): pegar e voltar para a Entrada, só escrevendo no Trello ---------- */
   /** O Trello disse que já estava assim (o membro já no card, ou já fora dele): não é recusa. */
