@@ -48,7 +48,7 @@ export interface EscalaDaArte {
   padroes: readonly PadraoDaArte[];
   excecoes: readonly ExcecaoDaArte[];
   semPonto?: readonly string[];
-  /** os turnos de plantão da Configuração › Arte (#384): os horários do plantão, que ainda estão em teste */
+  /** os turnos de plantão da Configuração › Design (#384): os horários do plantão, que ainda estão em teste */
   turnosDePlantao?: readonly TurnoDaEscala[];
   /** #394: os e-mails de quem tem um papel que não faz plantão: a escala não lhes oferece o plantão */
   semPlantao?: readonly string[];

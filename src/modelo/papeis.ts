@@ -21,7 +21,7 @@ export const PERMISSOES = [
   { id: 'ilhas', nome: 'Ilhas', oque: 'cadastrar, mudar, juntar e remover as ilhas da escala da edição' },
   { id: 'pauta', nome: 'Montar e publicar a pauta', oque: 'o que cada editor edita (as claquetes, as infos e os avisos), o recado do dia, o rascunho, publicar e o que ficou de fora; não as posições da escala da edição' },
   { id: 'escala-edicao', nome: 'Escala da edição', oque: 'as posições do dia no Montar (o editor, o turno, a ilha e o horário), as ausências (com o motivo), o Repetir e os turnos da edição' },
-  { id: 'escala-arte', nome: 'Escala da arte', oque: 'o padrão de cada designer (o turno e os dias) e as exceções: folga, férias, troca e plantão' },
+  { id: 'escala-arte', nome: 'Escala do design', oque: 'o padrão de cada designer (o turno e os dias) e as exceções: folga, férias, troca e plantão' },
   { id: 'cadastros', nome: 'Cuidar dos cadastros', oque: 'o e-mail dos cadastros, ligar pessoas e cadastros, os nomes novos da pauta e os Padeiros' },
   { id: 'apagar', nome: 'Apagar', oque: 'remover cadastros e keys, apagar o Roteiro de outra pessoa, apagar e recriar duplicadas' },
   { id: 'acervo', nome: 'Acervo', oque: 'importar, desfazer e retomar a importação, as regras da atração e o pacote gráfico' },

@@ -392,6 +392,7 @@ button.cfg-nome-da-praca:focus-visible { outline: 2px solid var(--ultra); outlin
 
 .cfg-lista-topo { display: flex; align-items: center; gap: 12px; min-height: 40px; }
 .cfg-lista-topo .cfg-grupo { margin: 0; flex: 1; }
+.cfg-lista-topo .espaco { flex: 1; }
 .cfg-papel-da-pessoa, .cfg-pracas-da-pessoa { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 11px; border: 0; border-radius: 99px; background: var(--neutro); color: var(--tinta); font: 600 12.5px var(--sans); white-space: nowrap; cursor: pointer; transition: background-color var(--rapido) var(--suave); }
 .cfg-papel-da-pessoa:hover:not(:disabled), .cfg-pracas-da-pessoa:hover:not(:disabled) { background: color-mix(in srgb, var(--neutro) 70%, var(--ultra) 14%); }
 .cfg-papel-da-pessoa:disabled, .cfg-pracas-da-pessoa:disabled { cursor: default; color: var(--tinta2); }
@@ -597,6 +598,9 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
 .cfg-filtro.quadrado[aria-pressed='true'] { background: var(--tinta); border-color: var(--tinta); color: var(--papel); }
 .cfg-filtro.quadrado[aria-pressed='true']::after { content: none; }
 .cfg-filtros-praca .cfg-filtro { height: 28px; font-size: 12.5px; padding: 0 11px; }
+/* os filtros não encostam na lista que filtram */
+.cfg-pessoas-aba .cfg-filtros + .cfg-tabela-pessoas { margin-top: 8px; }
+.cfg-filtros + .cfg-tabela-atracoes { margin-top: 16px; }
 
 /* a tabela densa: uma grade só para o cabeçalho e as linhas (as linhas nas vagas animadas) */
 .cfg-tabela-pessoas { --colunas: minmax(160px, 1.3fr) minmax(150px, 1.2fr) minmax(120px, auto) minmax(90px, auto) 76px; position: relative; background: var(--papel); border: 1px solid var(--regua); border-radius: 14px; }
@@ -771,6 +775,8 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 .cfg-ta-titulo { padding: 16px 16px 6px; font: 600 11.5px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); border-bottom: 1px solid var(--regua); }
 .cfg-ta-titulo b { margin-left: 6px; font: 600 12px var(--mono); letter-spacing: 0; color: var(--tinta2); }
 .cfg-ta-grupo > .vaga-y + .vaga-y .cfg-ta-linha { border-top: 1px solid var(--regua); }
+/* cada categoria se separa da anterior: a régua forte e um respiro antes do título */
+.cfg-ta-grupo + .cfg-ta-grupo { margin-top: 12px; border-top: 1px solid var(--regua-forte); }
 .cfg-ta-linha { min-height: 44px; padding-top: 5px; padding-bottom: 5px; font: 400 13.5px var(--sans); cursor: pointer; transition: background-color var(--rapido) var(--suave); }
 .cfg-ta-linha:hover, .cfg-ta-linha.aberta { background: color-mix(in srgb, var(--neutro) 45%, transparent); }
 .cfg-ta-linha:focus-visible { outline: 2px solid var(--ultra); outline-offset: -2px; }
@@ -787,7 +793,6 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 .cfg-atr-pastas { display: inline-flex; gap: 10px; }
 .cfg-atr-pasta { display: inline-flex; align-items: center; gap: 4px; font: 600 11.5px var(--mono); color: var(--tinta2); }
 .cfg-atr-pasta.falta { color: var(--falta); }
-.cfg-filtro.sem { font-style: italic; }
 
 /* a ficha da atração, no card aberto */
 .cfg-ficha-atracao { padding: 22px 26px 24px; display: flex; flex-direction: column; gap: 16px; }

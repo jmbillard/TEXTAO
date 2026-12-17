@@ -15,17 +15,20 @@
 .cfg-etiqueta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .cfg-etiqueta > .etiqueta-do-card { min-width: 130px; }
 .cfg-etiqueta-nome { flex: 1 1 160px; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--regua-forte); border-radius: 8px; background: var(--cartao); color: var(--tinta); font: 400 13.5px var(--sans); }
-.cfg-etiqueta-tons { display: inline-flex; gap: 4px; }
-.cfg-etiqueta-tom { --tom: var(--campanha-0); width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: var(--tom); cursor: pointer; transition: box-shadow var(--rapido) var(--suave); }
+.cfg-etiqueta-tons { display: inline-flex; align-items: center; gap: 6px; min-height: 22px; }
+/* as cores: bolinhas pequenas, a escolhida maior, sem contorno (o protótipo "Configuração nova") */
+.cfg-etiqueta-tom { --tom: var(--campanha-0); flex: none; width: 14px; height: 14px; padding: 0; border: 0; border-radius: 50%; background: var(--tom); cursor: pointer; transition: width var(--rapido) var(--suave), height var(--rapido) var(--suave); }
+.cfg-etiqueta-tom:hover { width: 17px; height: 17px; }
 .cfg-etiqueta-tom[data-tom='1'] { --tom: var(--campanha-1); }
 .cfg-etiqueta-tom[data-tom='2'] { --tom: var(--campanha-2); }
 .cfg-etiqueta-tom[data-tom='3'] { --tom: var(--campanha-3); }
 .cfg-etiqueta-tom[data-tom='4'] { --tom: var(--campanha-4); }
 .cfg-etiqueta-tom[data-tom='5'] { --tom: var(--campanha-5); }
-.cfg-etiqueta-tom[aria-checked='true'] { box-shadow: 0 0 0 2px var(--papel), 0 0 0 4px var(--tom); }
+.cfg-etiqueta-tom[aria-checked='true'] { width: 22px; height: 22px; cursor: default; }
 .cfg-etiqueta-auto { font: 500 12px/1 var(--sans); color: var(--tinta3); }
 .cfg-etiquetas-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 10px; }
-@media (max-width: 600px) { .cfg-etiqueta-tom { width: 32px; height: 32px; } .cfg-etiqueta-nome { height: 44px; } }
+@media (max-width: 600px) { .cfg-etiqueta-tons { gap: 10px; min-height: 32px; } .cfg-etiqueta-tom, .cfg-etiqueta-tom:hover { width: 22px; height: 22px; } .cfg-etiqueta-tom[aria-checked='true'] { width: 32px; height: 32px; } .cfg-etiqueta-nome { height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .cfg-etiqueta-tom { transition: none; } }
 /* a pílula só de cor (#520): no topo do card das Produções, alongada, na cor da etiqueta; sem o tom, na tinta de apoio. A
    cor puxada para a tinta fica a 3:1 ou mais do fundo do card em todos os temas (auditoria do card, S1); o nome fica na
    Dica (o hover e o toque longo) */

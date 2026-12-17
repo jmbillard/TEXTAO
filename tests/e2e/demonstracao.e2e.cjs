@@ -1065,7 +1065,7 @@ const TELAS_DA_VARREDURA = [
   ['o Montar a pauta', PAULA, '#/pauta/montar'],
   ['a conferência do publicar', PAULA, '#/pauta/montar', async (p) => (await p.getByRole('button', { name: /Conferir e publicar/ }).click(), p.waitForSelector('.conferir', { timeout: 20000 }))],
   ['o endereço dos Filmes', TEO, '#/filmes'],
-  ...['pessoas', 'atracoes', 'edicao', 'arte', 'filmes', 'trello', 'teams', 'sistema', 'historico', 'portainer', 'andamento'].map((pagina) => [`a Configuração › ${pagina}`, BENTO, `#/configuracao/${pagina}`]),
+  ...['pessoas', 'atracoes', 'edicao', 'design', 'filmes', 'trello', 'teams', 'sistema', 'historico', 'portainer', 'andamento'].map((pagina) => [`a Configuração › ${pagina}`, BENTO, `#/configuracao/${pagina}`]),
   ['o menu do perfil', TEO, '', async (p) => (await p.click('.perfil-botao'), p.waitForSelector('.perfil-painel'))],
   ['o cartão dos atalhos', TEO, '#/designer', async (p) => (await p.locator('.botao-atalhos').click(), p.waitForSelector('.atalhos-cartao'))],
 ];

@@ -28,7 +28,8 @@ export function resumoDoBanco(banco: BancoDaConfiguracao): { cor: 'ok' | 'tem' |
 
 export function EstadoDoBanco({ banco }: { banco: BancoDaConfiguracao }) {
   const b = banco.backup;
-  if (!b) return <p className="cfg-teams-estado" role="status">Este servidor não faz backup.</p>;
+  // sem backup, o topo da seção já diz ("sem backup")
+  if (!b) return null;
   return (
     <>
       <p className="cfg-teams-estado" role="status" data-backup="local">

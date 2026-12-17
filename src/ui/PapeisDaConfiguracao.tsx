@@ -26,8 +26,8 @@ import { Vagas } from './vagas';
     (#394). Não são permissões: dizem como a escala conta o dia e se oferece o plantão. Nascem ligadas. */
 const TEMA_DAS_MARCAS = 'Ponto e plantão';
 const MARCAS_DO_PAPEL = [
-  { id: 'bate-ponto', acao: 'ponto', campo: 'batePonto', nome: 'Bate ponto', oque: 'o turno e o horário na escala da arte; sem ponto, só os dias, e cada dia trabalhado conta uma diária inteira' },
-  { id: 'faz-plantao', acao: 'plantao', campo: 'fazPlantao', nome: 'Faz plantão', oque: 'a escala da arte oferece o plantão; sem ela, não oferece, e o servidor recusa' },
+  { id: 'bate-ponto', acao: 'ponto', campo: 'batePonto', nome: 'Bate ponto', oque: 'o turno e o horário na escala do design; sem ponto, só os dias, e cada dia trabalhado conta uma diária inteira' },
+  { id: 'faz-plantao', acao: 'plantao', campo: 'fazPlantao', nome: 'Faz plantão', oque: 'a escala do design oferece o plantão; sem ela, não oferece, e o servidor recusa' },
 ] as const;
 type MarcaDoPapel = (typeof MARCAS_DO_PAPEL)[number];
 const marcasNaBusca = (busca: string) => (casaComABusca(busca, TEMA_DAS_MARCAS) ? [...MARCAS_DO_PAPEL] : MARCAS_DO_PAPEL.filter((m) => casaComABusca(busca, m.nome, m.oque)));

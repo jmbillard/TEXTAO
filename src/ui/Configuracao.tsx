@@ -10,11 +10,10 @@ import { ilhasRepetidas, rotuloDaIlha } from '../modelo/ilhas';
 import { PAGINAS_DA_CONFIGURACAO, paginaQueAbre, paginasQueVe, type IdDaPagina } from '../modelo/paginasDaConfiguracao';
 import { useTelaDeCelular } from './faixa';
 import { useIlhas } from './IlhasNosCadastros';
-import { resumoDoBanco } from './BancoDaConfiguracao';
 import { ColunaDaConfiguracao, type ResumoDaPagina } from './ColunaDaConfiguracao';
 import { useEstadoDaConfiguracao, type EstadoDaConfiguracao } from './estadoDaConfiguracao';
 import { DialogoDeConferir, plural } from './pecasDaConfiguracao';
-import { PaginaDaArte, PaginaDaEdicao } from './PautaEEscalaDaConfiguracao';
+import { PaginaDaEdicao, PaginaDoDesign } from './PautaEEscalaDaConfiguracao';
 import { PaginaDosFilmes } from './FilmesDaConfiguracao';
 import { PaginaDoTrello } from './TrelloEPracasDaConfiguracao';
 import { PaginaDoTeams, resumoDoTeams, useWebhooksDoTeams } from './TeamsDaConfiguracao';
@@ -31,10 +30,10 @@ import './configuracao.css';
 
 /* A Configuração (#72), por assunto (#218): uma página por assunto, numa coluna à esquerda que recolhe até ficar só
    com os ícones e as bolinhas de atenção (lembrada por pessoa). Cada página só aparece para quem tem a permissão
-   dela e abre com uma linha do que precisa de atenção: Pessoas e papéis, Atrações (#220), Edição e Arte (#368: eram
-   a Pauta e escala), Filmes, Trello e praças, Teams (#388) e,
-   no pé, o Sistema, que só chama atenção quando algo está errado. O que muda fica num rascunho até "Conferir e
-   salvar", na barra de baixo, que vale para todas as páginas (estadoDaConfiguracao.ts). No celular, só consulta, e a
+   dela: Pessoas e papéis, Atrações (#220), Edição e Design (#368: eram a Pauta e escala; a Arte virou Design em
+   12/12/2026), Filmes, Trello e praças, Teams (#388) e, no pé, o Sistema, que só chama atenção quando algo está errado.
+   O que pede atenção vai na bolinha da coluna e na seção que cuida dele; a contagem, na `Conta` de cada seção. O que
+   muda fica num rascunho até "Conferir e salvar", na barra de baixo, que vale para todas as páginas (estadoDaConfiguracao.ts). No celular, só consulta, e a
    coluna vira uma fila de pílulas no topo. A lupa do topo busca na página aberta. */
 
 interface Props {
@@ -161,11 +160,11 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
           ) : naGrafia ? (
             <PaginaDaCorrecaoDeGrafia celular={celular} />
           ) : aberta === 'teams' ? (
-            <PaginaDoTeams t={teams} resumo={resumos.teams} celular={celular} avisar={avisar} />
+            <PaginaDoTeams t={teams} celular={celular} avisar={avisar} />
           ) : aberta === 'padeiros' ? (
             <PaginaDosPadeiros p={padeiros} resumo={resumos.padeiros} />
           ) : aberta === 'atracoes' ? (
-            <PaginaDasAtracoes a={atracoes} resumo={resumos.atracoes} celular={celular} avisar={avisar} inicio={atracaoNova} />
+            <PaginaDasAtracoes a={atracoes} celular={celular} avisar={avisar} inicio={atracaoNova} />
           ) : e.falha ? (
             <p className="cfg-falha" role="alert">
               {e.falha}{' '}
@@ -174,15 +173,15 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
               </button>
             </p>
           ) : aberta === 'edicao' ? (
-            <PaginaDaEdicao e={e} ilhas={ilhas} resumo={resumos.edicao} celular={celular} nomesNovos={nomesNovos ?? undefined} avisar={avisar} grafia={haCorrecaoDeGrafia() ? grafia : undefined} />
-          ) : aberta === 'arte' ? (
-            <PaginaDaArte e={e} resumo={resumos.arte} celular={celular} avisar={avisar} />
+            <PaginaDaEdicao e={e} ilhas={ilhas} celular={celular} nomesNovos={nomesNovos ?? undefined} avisar={avisar} grafia={haCorrecaoDeGrafia() ? grafia : undefined} />
+          ) : aberta === 'design' ? (
+            <PaginaDoDesign e={e} celular={celular} avisar={avisar} />
           ) : aberta === 'pessoas' ? (
-            <PaginaDasPessoas e={e} resumo={resumos.pessoas} celular={celular} avisar={avisar} />
+            <PaginaDasPessoas e={e} celular={celular} avisar={avisar} />
           ) : aberta === 'filmes' ? (
-            <PaginaDosFilmes e={e} resumo={resumos.filmes} celular={celular} />
+            <PaginaDosFilmes e={e} celular={celular} />
           ) : aberta === 'trello' ? (
-            <PaginaDoTrello e={e} resumo={resumos.trello} celular={celular} />
+            <PaginaDoTrello e={e} celular={celular} />
           ) : (
             <PaginaDoSistema e={e} resumo={resumos.sistema} celular={celular} historico={historico} portainer={portainer} andamento={andamento} />
           )}
@@ -214,9 +213,10 @@ function comOEnderecoDaPauta(e: EstadoDaConfiguracao, cartoes: WebhookDoTeams[] 
   return { ...e, daPauta: { ...e.daPauta, teams: { ...e.daPauta.teams, falta } } };
 }
 
-/** A linha de resumo de cada página e a bolinha da coluna: o que precisa de atenção primeiro, e o resto. */
+/** A bolinha de cada página na coluna (quantos pedem atenção e o que é, na dica da coluna recolhida). O Sistema leva
+    também a linha do topo, só com o que está errado. */
 function resumosDasPaginas(e: EstadoDaConfiguracao, ilhas: Parameters<typeof ilhasRepetidas>[0] | null): Record<Exclude<IdDaPagina, 'atracoes' | 'teams' | 'padeiros'>, ResumoDaPagina> {
-  const lendo: ResumoDaPagina = { n: 0, cor: 'ok', destaque: '', partes: ['lendo…'] };
+  const lendo: ResumoDaPagina = { n: 0, cor: 'ok', destaque: '', partes: [] };
   const { trello: comTrello, teams: comTeams } = instanciaDasPaginas();
   // Pessoas e papéis: quem espera o OK e as novidades da produção da arte
   const p = e.pessoas;
@@ -230,7 +230,7 @@ function resumosDasPaginas(e: EstadoDaConfiguracao, ilhas: Parameters<typeof ilh
           n: esperam + novidades,
           cor: esperam + novidades ? 'tem' : 'ok',
           destaque: [esperam && `${plural(esperam, 'pessoa espera', 'pessoas esperam')} o seu OK`, novidades && plural(novidades, 'novidade', 'novidades')].filter(Boolean).join(' · '),
-          partes: [plural((p.pessoas ?? []).filter((x) => x.grupo === 'comPapel').length, 'pessoa', 'pessoas'), plural(p.papeis?.length ?? 0, 'papel', 'papéis')],
+          partes: [],
         };
 
   // Edição (#368, era a Pauta e escala): as ilhas repetidas e o cartão do Teams que não foi
@@ -242,11 +242,11 @@ function resumosDasPaginas(e: EstadoDaConfiguracao, ilhas: Parameters<typeof ilh
     n: repetidas.length + (teamsFalhou ? 1 : 0),
     cor: repetidas.length || teamsFalhou ? 'tem' : 'ok',
     destaque: [...repetidas.map((g) => `${rotuloDaIlha(g[0])} ${g.length === 2 ? 'duas vezes' : `${g.length} vezes`}`), teamsFalhou && (t!.teams.falta.length ? 'o cartão do Teams sem o endereço' : 'o último cartão do Teams não foi')].filter(Boolean).join(' · '),
-    partes: [t && plural(t.turnos.salvo.length, 'turno da edição', 'turnos da edição'), ilhas && plural(ilhas.length, 'ilha', 'ilhas'), comTeams && t && plural(t.teams.horarios.length, 'horário do cartão', 'horários do cartão')].filter((x): x is string => !!x),
+    partes: [],
   };
 
-  // Arte (#368): os turnos da arte; a escala da arte não pede atenção na coluna
-  const arte: ResumoDaPagina = { n: 0, cor: 'ok', destaque: '', partes: [t ? plural(t.turnosDaArte.salvo.length, 'turno da arte', 'turnos da arte') : 'a escala da arte'] };
+  // Design (#368): os turnos e a escala do design não pedem atenção na coluna
+  const design: ResumoDaPagina = { n: 0, cor: 'ok', destaque: '', partes: [] };
 
   // Filmes: as exceções (o ligado à mão não pede nada)
   const f = e.estadoFilmes;
@@ -257,7 +257,7 @@ function resumosDasPaginas(e: EstadoDaConfiguracao, ilhas: Parameters<typeof ilh
         n: fe,
         cor: (comTrello && e.secoes.filmes.erro) || e.secoes.filmes.foraDoAr ? 'falta' : fe ? 'tem' : 'ok',
         destaque: e.secoes.filmes.foraDoAr ? 'o Trello não responde' : fe ? `${plural(fe, 'ligação pede', 'ligações pedem')} você` : '',
-        partes: [f && plural(f.sessoes.length, 'sessão', 'sessões'), e.rascunhoFilmes?.praca && `os cards vão para a praça ${e.rascunhoFilmes.praca}`, f?.lista.nome && `lista ${f.lista.nome}`].filter((x): x is string => !!x),
+        partes: [],
       };
 
   // Trello e praças: as exceções das praças e do card
@@ -271,15 +271,12 @@ function resumosDasPaginas(e: EstadoDaConfiguracao, ilhas: Parameters<typeof ilh
         // #436: sem o Trello nesta instância, a falta dele não acende a página
         cor: fora || (comTrello && e.secoes.pracas.erro) ? 'falta' : pe + ce ? 'tem' : 'ok',
         destaque: fora ? 'o Trello não responde' : pe + ce ? plural(pe + ce, 'exceção', 'exceções') : '',
-        partes: [e.secoes.conexoes.quadro && `quadro ${e.secoes.conexoes.quadro.nome || e.secoes.conexoes.quadro.id}`, e.completo && plural(e.completo.pracas.length, 'praça', 'praças'), e.estadoCard && comTrello && plural(e.estadoCard.itens.length, 'campo do card', 'campos do card')].filter((x): x is string => !!x),
+        partes: [],
       };
 
   // Sistema: só chama atenção quando algo está errado
   const erros = e.secoes ? errosDoSistema(e.secoes) : [];
-  const banco = e.secoes?.banco ? resumoDoBanco(e.secoes.banco) : null;
-  const sistema: ResumoDaPagina = !e.secoes
-    ? lendo
-    : { n: erros.length, cor: erros.length ? 'falta' : 'ok', destaque: erros.join(' · '), partes: erros.length ? [] : ['tudo respondendo', banco?.texto ?? ''].filter(Boolean) };
+  const sistema: ResumoDaPagina = !e.secoes ? lendo : { n: erros.length, cor: erros.length ? 'falta' : 'ok', destaque: erros.join(' · '), partes: [] };
 
-  return { pessoas, edicao, arte, filmes, trello, sistema };
+  return { pessoas, edicao, design, filmes, trello, sistema };
 }
