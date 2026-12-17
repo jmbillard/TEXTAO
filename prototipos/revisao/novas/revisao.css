@@ -62,7 +62,9 @@
 /* a linha */
 .pr-linha { position: relative; display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 6px 16px; align-items: start; padding: 10px 12px; border-radius: 10px; transition: background-color var(--rapido) var(--suave); }
 .pr-linha::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 0; height: 1px; background: var(--regua); }
-.pr-linha[data-ativa] { background: var(--neutro); }
+/* uma camada só por bloco: a superfície `--papel` sobre a mesa e, dentro dela, as partes separadas por fio ou espaço.
+   A linha escolhida só se tinge no computador, onde o contexto dela fica ao lado; no celular, ela abre embaixo */
+.pr-corpo[data-painel] .pr-linha[data-ativa] { background: var(--neutro); }
 .pr-linha-nome { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; min-width: 0; min-height: 34px; padding: 4px 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .pr-linha-nome b { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
 .pr-linha-nome[aria-expanded] { position: relative; padding-right: 26px; }
@@ -95,12 +97,14 @@
 .pr-falta:is([data-campo='projeto'], [data-campo='output']) .pr-falta-valor { padding-top: 0; }
 /* aceitar a sugestão: o check neutro, uma ação (o estado continua na bolinha) */
 .pr-aceitar { justify-content: center; width: 34px; min-width: 34px; padding: 0; color: var(--tinta); }
-.pr-aceitar[data-mudado] { visibility: hidden; }
+.pr-aceitar-dentro { color: var(--tinta); }
+.pr-aceitar-dentro[data-mudado] { visibility: hidden; }
 .pr-tela .pr-chips { max-width: 360px; margin: -4px 0 2px; background: var(--papel); }
 
 /* as Produções: o grupo da key e os membros */
 .pr-grupo { display: flex; flex-direction: column; margin-bottom: 12px; padding: 6px; border: 1px solid var(--regua); border-radius: 18px; background: var(--papel); }
-.pr-grupo-cabeca { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; border-radius: 12px; background: var(--neutro); }
+.pr-grupo-cabeca { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 14px; }
+.pr-grupo-cabeca::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 0; height: 1px; background: var(--regua); }
 .pr-grupo-nome { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .pr-grupo-cabeca .pr-falta { grid-template-columns: minmax(0, 1fr) auto; }
 .pr-grupo-cabeca .pr-falta-valor { padding-top: 5px; }
@@ -151,6 +155,7 @@
 .pr-dif-vazia { display: inline-block; width: 9px; height: 0.9em; margin: 0 1px; border-radius: 2px; box-shadow: inset 0 0 0 1px var(--falta); vertical-align: -1px; }
 @container (max-width: 620px) {
   .pr-cards-cabeca { display: none; }
+  .pr-cards-cabeca + * .pr-card { border-top: 0; }
   .pr-card { grid-template-columns: 50px minmax(0, 1fr) minmax(0, 1fr); gap: 8px 12px; }
   .pr-card-marca { grid-row: 1 / span 4; }
   .pr-card-nome { grid-column: 2 / -1; }
@@ -166,7 +171,7 @@
 .pr-painel .pr-caso-acoes { position: sticky; bottom: -4px; margin: 0 -4px; padding: 12px 4px 4px; background: var(--papel); border-top: 1px solid var(--regua); }
 
 /* o apagar: a confirmação no lugar dos botões */
-.pr-confirmar { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--neutro); animation: pr-surgir var(--medio) var(--suave) both; }
+.pr-confirmar { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid var(--regua-forte); border-radius: 12px; animation: pr-surgir var(--medio) var(--suave) both; }
 .pr-confirmar-texto { overflow-wrap: anywhere; }
 .pr-saem { max-height: 132px; overflow-y: auto; padding: 0 2px; columns: 2; column-gap: 16px; display: block; }
 .pr-saem li { break-inside: avoid; padding: 1px 0; }

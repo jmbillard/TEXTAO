@@ -123,8 +123,8 @@ interface Conferido {
 
 /**
  * A Falta: o buraco de uma propriedade. Com palpite, mostra o valor, o motivo e o aviso à vista, e o check aceita. O
- * caminho (projeto, output) é sempre o campo de caminho do app, como no card: clicar nele edita, sair ou o Enter grava
- * o que mudou, o Esc desiste. Nas keys, o lápis troca o palpite pelos chips. Sem palpite, o campo já vem aberto
+ * caminho (projeto, output) é sempre o campo de caminho do app, com o check dentro dele, como os ícones do caminho no
+ * card: clicar nele edita, sair ou o Enter grava o que mudou, o Esc desiste. Nas keys, o lápis troca o palpite pelos chips. Sem palpite, o campo já vem aberto
  * (escrever) ou a lista (escolher). O valor escrito à mão passa pela conferência antes de gravar (a key que já é de
  * outra atração, a pasta fora da raiz).
  */
@@ -200,7 +200,21 @@ function Falta({ campo, de, palpite, opcoes, gravar, conferir, extra, dica, depo
         {caminho ? (
           <>
             <span className="pr-campo" {...(palpite && !palpite.aviso ? {} : { 'data-foco': '' })} onKeyDown={tecla}>
-              <CampoDeCaminho emLinhas rotulo={`${nome} de ${de}`} valor={texto} mudar={mudar} gravar={sairDoCaminho} referencias={PASTAS_CONHECIDAS} />
+              <CampoDeCaminho
+                emLinhas
+                rotulo={`${nome} de ${de}`}
+                valor={texto}
+                mudar={mudar}
+                gravar={sairDoCaminho}
+                referencias={PASTAS_CONHECIDAS}
+                dentro={
+                  palpite && !palpite.aviso ? (
+                    <button type="button" className="botao-icone pr-aceitar-dentro" data-foco data-mudado={mudado || undefined} tabIndex={mudado ? -1 : undefined} title="Aceitar a sugestão" aria-label={`Aceitar a sugestão: ${nome} de ${de}`} onClick={() => tentar(palpite.valor, true)}>
+                      <Icone nome="certo" tam={16} />
+                    </button>
+                  ) : undefined
+                }
+              />
             </span>
             {pendente ? (
               <span className="pr-aviso" role="alert">
@@ -257,8 +271,8 @@ function Falta({ campo, de, palpite, opcoes, gravar, conferir, extra, dica, depo
             Usar mesmo assim
           </button>
         )}
-        {palpite && !palpite.aviso && (comPalpite || caminho) && (
-          <button type="button" className="botao pr-botao pr-aceitar" data-foco data-mudado={mudado || undefined} tabIndex={mudado ? -1 : undefined} title="Aceitar a sugestão" aria-label={`Aceitar a sugestão: ${nome} de ${de}`} onClick={() => tentar(palpite.valor, true)}>
+        {palpite && !palpite.aviso && comPalpite && !caminho && (
+          <button type="button" className="botao pr-botao pr-aceitar" data-foco title="Aceitar a sugestão" aria-label={`Aceitar a sugestão: ${nome} de ${de}`} onClick={() => tentar(palpite.valor, true)}>
             <Icone nome="certo" tam={16} />
           </button>
         )}
