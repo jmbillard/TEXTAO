@@ -242,7 +242,7 @@ async function abrir(navegador, url, opcoes, { admin = true, semEsperar = false 
   p.on('pageerror', (e) => erros.push(String(e)));
   await p.goto(`${url}#/cadastros/duplicadas`);
   if (semEsperar) return { ctx, p, erros };
-  await p.waitForSelector('.abas-cad');
+  await p.waitForSelector('.cad h1');
   return { ctx, p, erros };
 }
 const fundoEscuro = (p) =>
@@ -269,12 +269,11 @@ async function noComputador(navegador, url, tema) {
   pedidosDaLinha.length = 0;
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema });
   assert.equal(await fundoEscuro(p), tema === 'dark');
-  // o número de casos já vem na aba, antes de abrir
-  const aba = p.locator('.abas-cad .aba-dup');
-  await aba.locator('.rot', { hasText: 'Duplicadas 6' }).waitFor(); // #220: a tela abre nas Duplicadas
-  await aba.click();
+  // o número de casos já vem no título, antes de abrir
+  const aba = p.locator('.cad h1'); // #603: o número das pendentes vai no título
+  await aba.filter({ hasText: 'Duplicadas 6' }).waitFor();
   await p.locator('.secao-dup').first().waitFor();
-  assert.equal((await aba.locator('.rot').textContent()).trim(), 'Duplicadas 6');
+  assert.equal((await aba.textContent()).trim(), 'Duplicadas 6');
   assert.equal(await p.locator('.lupa-da-barra input').getAttribute('placeholder'), 'Buscar claquete');
   assert.deepEqual(await p.locator('.periodo-dup button').allTextContents(), ['30 dias', '60', '90', '180', '365']);
   assert.equal(await p.locator('.periodo-dup [aria-checked=true]').textContent(), '90');
@@ -351,7 +350,7 @@ async function noComputador(navegador, url, tema) {
   await p.locator('.lupa-da-barra input').fill('cozinha de vo');
   await p.waitForFunction(() => document.querySelectorAll('.linha-dup').length === 1);
   assert.deepEqual(await claquetes(p), ['Cozinha de Vó 18/11']);
-  assert.equal((await aba.locator('.rot').textContent()).trim(), 'Duplicadas 6');
+  assert.equal((await aba.textContent()).trim(), 'Duplicadas 6');
   await p.locator('.lupa-da-barra input').focus();
   await p.locator('.lupa-da-barra input').fill('');
   await p.waitForFunction(() => document.querySelectorAll('.linha-dup').length === 6);
@@ -359,7 +358,7 @@ async function noComputador(navegador, url, tema) {
   // o período: 180 dias pega o caso antigo; a escolha fica guardada no navegador
   await p.locator('.periodo-dup button', { hasText: '180' }).click();
   await p.waitForFunction(() => document.querySelectorAll('.linha-dup').length === 7);
-  assert.equal((await aba.locator('.rot').textContent()).trim(), 'Duplicadas 7');
+  assert.equal((await aba.textContent()).trim(), 'Duplicadas 7');
   assert.match((await p.locator('.lido-dup').textContent()).replace(/\s+/g, ' '), /· 17 linhas/);
   await p.locator('.periodo-dup button', { hasText: '90' }).click();
   await p.waitForFunction(() => document.querySelectorAll('.linha-dup').length === 6);
@@ -382,7 +381,7 @@ async function noComputador(navegador, url, tema) {
   // o diálogo fecha logo depois de a lista chegar (o registro é lido antes): espera, sem corrida
   await p.locator('.dialogo-dup').waitFor({ state: 'detached' });
   assert.equal(await caso(p, 'Cozinha de Vó').count(), 0, 'o caso saiu da lista');
-  assert.equal((await aba.locator('.rot').textContent()).trim(), 'Duplicadas 5', 'o contador da aba caiu');
+  assert.equal((await aba.textContent()).trim(), 'Duplicadas 5', 'o contador da aba caiu');
   assert.deepEqual(await textos(p.locator('.vista-dup button')), ['Para olhar5', 'Resolvidas1']);
   // o Registro: quem ignorou o quê e quando, com o motivo
   const primeira = p.locator('.registro-dup li').first();
@@ -404,7 +403,7 @@ async function noComputador(navegador, url, tema) {
   await resolvida.locator('button', { hasText: 'Reabrir' }).click();
   await p.waitForFunction(() => document.querySelectorAll('.resolvida-dup').length === 0);
   assert.deepEqual(await textos(p.locator('.vista-dup button')), ['Para olhar6', 'Resolvidas0']);
-  assert.equal((await aba.locator('.rot').textContent()).trim(), 'Duplicadas 6');
+  assert.equal((await aba.textContent()).trim(), 'Duplicadas 6');
   assert.match((await p.locator('.registro-dup li').first().textContent()).replace(/\s+/g, ' '), /reabriu Cozinha de Vó 18\/11\.agora$/);
   assert.equal(await p.locator('.registro-dup button', { hasText: 'Reabrir' }).count(), 0, 'o reaberto não reabre de novo');
   await capturar(p, `06-registro-${nome}`);
@@ -422,7 +421,7 @@ async function semSerAdministrador(navegador, url) {
   // #603: sem a manutenção, a tela não abre vazia: vai para o Hoje, com o aviso
   await p.waitForFunction(() => location.hash === '#/' || location.hash === '');
   assert.equal(await p.locator('.pagina.cadastros').count(), 0, 'sem a manutenção, a tela das Duplicadas não abre');
-  assert.equal(await p.locator('.abas-cad').count(), 0, 'nem uma lista de abas vazia');
+  
   assert.deepEqual(erros, []);
   await ctx.close();
   console.log('ok: sem a manutenção, a tela Duplicadas não abre (vai para o Hoje)');
@@ -433,9 +432,8 @@ async function noCelular(navegador, url, tema) {
   const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
   const { ctx, p, erros } = await abrir(navegador, url, { ...iphone, colorScheme: tema });
   assert.equal(await fundoEscuro(p), tema === 'dark');
-  const aba = p.locator('.abas-cad .aba-dup');
-  await aba.locator('.rot', { hasText: 'Duplicadas 6' }).waitFor(); // #220: a tela abre nas Duplicadas
-  await aba.tap();
+  const aba = p.locator('.cad h1'); // #603: o número das pendentes vai no título
+  await aba.filter({ hasText: 'Duplicadas 6' }).waitFor();
   await p.locator('.secao-dup').first().waitFor();
   assert.equal(await p.locator('.linha-dup').count(), 6);
   await semRolagemDeLado(p, `celular ${nome}, lista`);
@@ -460,9 +458,8 @@ async function noCelular(navegador, url, tema) {
   const novela = lista.casos.find((c) => c.claquete.startsWith('Novela Sinfonia'));
   assert.equal((await ctx.request.post(new URL('/api/duplicadas/ignorar', url).href, { data: { id: novela.id, dias: 90, motivo: 'Pedido de propósito' } })).status(), 200);
   await p.reload();
-  await p.waitForSelector('.abas-cad');
-  await aba.locator('.rot', { hasText: 'Duplicadas 5' }).waitFor(); // #220: a tela abre nas Duplicadas
-  await aba.tap();
+  await p.waitForSelector('.cad h1');
+  await aba.filter({ hasText: 'Duplicadas 5' }).waitFor();
   await p.locator('.vista-dup button', { hasText: 'Resolvidas' }).tap();
   await p.locator('.resolvida-dup').first().waitFor();
   assert.equal(await p.locator('.resolvida-dup button').count(), 0, 'no celular, sem Reabrir em Resolvidas');
@@ -481,9 +478,8 @@ async function noCelular(navegador, url, tema) {
 async function apagarNoComputador(navegador, url) {
   pedidosAoTrello.length = 0;
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1500 }, colorScheme: 'light' });
-  const aba = p.locator('.abas-cad .aba-dup');
-  await aba.locator('.rot', { hasText: 'Duplicadas 6' }).waitFor(); // #220: a tela abre nas Duplicadas
-  await aba.click();
+  const aba = p.locator('.cad h1'); // #603: o número das pendentes vai no título
+  await aba.filter({ hasText: 'Duplicadas 6' }).waitFor();
   await p.locator('.secao-dup').first().waitFor();
   // no modo só olhar (sem a chave na configuração), o caso aberto não tem Apagar
   const modo = p.locator('.painel-dup .modo-dup');
@@ -540,7 +536,7 @@ async function apagarNoComputador(navegador, url) {
   // o caso sai da lista e o contador cai (a linha ainda está na produção: o n8n tira depois); o Registro mostra quem apagou
   await p.waitForFunction(() => document.querySelectorAll('.linha-dup').length === 5);
   assert.equal(await caso(p, 'Show da Noite').count(), 0);
-  assert.equal((await aba.locator('.rot').textContent()).trim(), 'Duplicadas 5');
+  assert.equal((await aba.textContent()).trim(), 'Duplicadas 5');
   const primeira = p.locator('.registro-dup li').first();
   await primeira.locator('text=apagou').waitFor();
   assert.match((await primeira.textContent()).replace(/\s+/g, ' '), new RegExp(`apagou o card …${cod(primeiro)} de Show da Noite 20/11 SP \\(ficou …${cod(segundo)}, que recebeu 3 artes\\)\\.agora · Recriar$`));
@@ -585,7 +581,7 @@ async function apagarNoComputador(navegador, url) {
   await recriar.locator('button', { hasText: 'Fechar' }).click();
   // o caso volta à lista (o card novo e o que ficou); o Registro mostra quem recriou, e o apagado não recria de novo
   await p.waitForFunction(() => document.querySelectorAll('.linha-dup').length === 6);
-  assert.equal((await aba.locator('.rot').textContent()).trim(), 'Duplicadas 6');
+  assert.equal((await aba.textContent()).trim(), 'Duplicadas 6');
   await primeira.locator('text=recriou').waitFor();
   assert.match((await primeira.textContent()).replace(/\s+/g, ' '), new RegExp(`recriou o card …${cod(primeiro)} de Show da Noite 20/11 SP: card novo …${cod(novo.id)}, com 3 artes\\.agora$`));
   assert.match((await p.locator('.registro-dup li').nth(1).textContent()).replace(/\s+/g, ' '), /Já foi recriado\./);
@@ -612,9 +608,8 @@ async function cardApagadoNoTrello(navegador, url) {
   const tema = esquemasDaRodada()[0];
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema });
-  const aba = p.locator('.abas-cad .aba-dup');
-  await aba.locator('.rot', { hasText: 'Duplicadas 6' }).waitFor();
-  await aba.click();
+  const aba = p.locator('.cad h1'); // #603: o número das pendentes vai no título
+  await aba.filter({ hasText: 'Duplicadas 6' }).waitFor();
   await p.locator('.secao-dup').first().waitFor();
   await caso(p, 'Jornal da Tarde').locator('.linha-dup').click();
   const aviso = caso(p, 'Jornal da Tarde').locator('.saiu-dup');
@@ -625,7 +620,7 @@ async function cardApagadoNoTrello(navegador, url) {
   // a lista se relê: o caso fecha a vaga e o contador cai
   await p.waitForFunction(() => document.querySelectorAll('.linha-dup').length === 5, null, { timeout: 10000 });
   assert.equal(await caso(p, 'Jornal da Tarde').count(), 0);
-  assert.equal((await aba.locator('.rot').textContent()).trim(), 'Duplicadas 5');
+  assert.equal((await aba.textContent()).trim(), 'Duplicadas 5');
   assert.deepEqual(erros, [], 'card apagado no Trello: erros na página');
   await ctx.close();
   console.log('ok: o card apagado no Trello (404): o caso aberto diz que a Produção saiu das Duplicadas, e o caso sai da lista');

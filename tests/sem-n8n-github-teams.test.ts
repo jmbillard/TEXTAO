@@ -63,7 +63,7 @@ describe('os conectores como o navegador lê', () => {
 
 describe('a página Teams da Configuração', () => {
   const admin = permissoesDoPapel('admin', PAPEIS_INICIAIS);
-  const ids = (teams: boolean) => paginasQueVe(admin, { trello: true, filmes: true, teams }).map((p) => p.id);
+  const ids = (teams: boolean) => paginasQueVe(admin, { trello: true, filmes: true, teams, demonstracao: false }).map((p) => p.id);
 
   it('com o Teams, está na coluna, como sempre', () => {
     expect(ids(true)).toContain('teams');
@@ -72,7 +72,7 @@ describe('a página Teams da Configuração', () => {
 
   it('sem o Teams, sai da coluna, e o endereço dela leva à primeira página', () => {
     expect(ids(false)).toEqual(ids(true).filter((id) => id !== 'teams'));
-    expect(paginaQueAbre('teams', admin, { trello: true, filmes: true, teams: false })).toBe('pessoas');
+    expect(paginaQueAbre('teams', admin, { trello: true, filmes: true, teams: false, demonstracao: false })).toBe('pessoas');
   });
 });
 

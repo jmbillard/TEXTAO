@@ -1228,8 +1228,8 @@ async function semTelaSemFuncao(navegador, url) {
   // (a Vitrine mostra essas peças como amostra do catálogo: não conta)
   const vazia = ['.fila-vazia', '.meus-vazio', '.camp-nada', '.cad-vazio'].map((c) => `${c}:not(.vitrine ${c})`).join(', ');
   const noHoje = (p) => p.waitForFunction(() => location.hash === '#/' || location.hash === '');
-  // o endereço das três telas leva ao Hoje, com o aviso
-  for (const [quem, hash] of [[BENTO, '#/cadastros/duplicadas'], [BENTO, '#/configuracao/grafia'], [RUI, '#/editor']]) {
+  // o endereço dessas telas leva ao Hoje, com o aviso
+  for (const [quem, hash] of [[BENTO, '#/cadastros/duplicadas'], [BENTO, '#/cadastros/padeiros'], [BENTO, '#/configuracao/padeiros'], [BENTO, '#/configuracao/grafia'], [RUI, '#/editor']]) {
     const { ctx, p, erros } = await abrir(navegador, url, hash, quem);
     await noHoje(p);
     await p.waitForSelector('.hoje-grupo', { timeout: 20000 });

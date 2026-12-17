@@ -437,7 +437,7 @@ export const permissoesDeQuemUsa = (): readonly Permissao[] => (armazenamento.ti
 export const souAdministrador = () => armazenamento.tipo === 'servidor' && permissoesQueValem().includes('configuracao');
 /** As páginas da Configuração que quem está usando vê (#218): nenhuma, e a Configuração não aparece no menu. */
 /** O que esta instância tem, para as páginas da Configuração (#436): o Trello, a tela dos Filmes e (#437) o Teams. */
-export const instanciaDasPaginas = () => ({ trello: temConector('trello'), filmes: haTelaDeFilmes(), teams: temConector('teams'), padeiros: !ehDemonstracao() });
+export const instanciaDasPaginas = () => ({ trello: temConector('trello'), filmes: haTelaDeFilmes(), teams: temConector('teams'), demonstracao: ehDemonstracao() });
 export const minhasPaginasDaConfiguracao = () => (armazenamento.tipo === 'servidor' ? paginasQueVe(permissoesQueValem(), instanciaDasPaginas()) : []);
 /** Quem está usando monta a pauta (#123; o Produtor, #203): vê e usa o "Montar a pauta". */
 export const souCoordenacao = () => armazenamento.tipo === 'servidor' && permissoesQueValem().includes('pauta');
@@ -822,7 +822,7 @@ export const removerDesigner = (registro: string) => pedir<{ ok: true; antes: De
 export const removerCadastro = (tipo: TipoCadastro, id: string, keyId?: string) =>
   pedir<{ ok: true }>(`/api/cadastros/${tipo}/${encodeURIComponent(id)}${keyId ? `/keys/${encodeURIComponent(keyId)}` : ''}`, { method: 'DELETE' });
 
-/* ---------- a aba Padeiros (#137): a chave do Padeiro, só para administradores ---------- */
+/* ---------- a página Padeiros (#137): a chave do Padeiro, só para administradores ---------- */
 export type EstadoDaChave = 'pendente' | 'ligada' | 'revogada';
 export interface DesignerDoPadeiro {
   registro: string;

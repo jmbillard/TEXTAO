@@ -1,4 +1,4 @@
-/* A chave do Padeiro (#137): as regras sem rede. A sugestão de designer da aba Padeiros sai da sigla que o Padeiro
+/* A chave do Padeiro (#137): as regras sem rede. A sugestão de designer da página Padeiros sai da sigla que o Padeiro
    mandou (a que vai no nome dos projetos: um nome, um apelido, as iniciais ou o usuário do computador) e do usuário do
    computador, comparados com os designers cadastrados. */
 import { nomeComparavel } from './ligarPeloNome.ts';
