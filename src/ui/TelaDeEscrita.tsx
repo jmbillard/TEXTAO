@@ -23,7 +23,7 @@ import { LadoDaEscrita, type ClaqueteNoLado } from './LadoDaEscrita';
 import { DecupagemNoFimDaFolha, FolhaDaDecupagem, useDecupagem } from './DecupagemDoRoteiro';
 import { RodapeDaEscrita } from './RodapeDaEscrita';
 import { AvisoDeLeitura, SairDaFolha, useExibicaoFolha } from './ModoDeLeitura';
-import { useDecupagemAoLado, useTelaDeCelular } from './faixa';
+import { useDecupagemNaPagina, useTelaDeCelular } from './faixa';
 import { BotaoDeVoltar, MarcaDeSalvo } from './pecas';
 import { Icone } from './icones';
 import { atalho, ATALHO_DE_COMENTAR, baixar, copiarTexto, nomeDoArquivoDoEscrito, plural } from './util';
@@ -223,7 +223,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   // de onde o painel cresce: o botão da barra de cima ou o da barra do polegar, no celular (#198)
   const origemDoEnviar = useRef<HTMLElement | null>(null);
   const celular = useTelaDeCelular();
-  const telaDaDecupagem = useDecupagemAoLado();
+  const decupagemNaPagina = useDecupagemNaPagina();
   // #460: Páginas | Contínua, no "···" do computador
   const paginasNoMenu = usePaginasNaEscrita();
   // ver (#193): a visão (texto ou colunas) e a Folha (#231, antes o modo limpo) são de cada um, não do roteiro
@@ -447,7 +447,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   const comoDescarta = descartar ? descarteDoEscrito({ autor: meu, estado: estadoDoEscrito, apaga: descartar.apaga }) : null;
   const [menuAberto, setMenuAberto] = useState(false);
   // a Decupagem (#460): os TCs do texto; o cartão da lateral e a folha que sobe na tela estreita
-  const decupagem = useDecupagem(editor);
+  const lida = useDecupagem(editor);
   const [decupagemAberta, setDecupagemAberta] = useState(false);
   const caixaDoMenu = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -536,7 +536,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
       };
   // a Decupagem (#460): de 1000 px para cima, um cartão na lateral, com a claquete e os outros cartões sempre à vista;
   // abaixo, na folha que sobe pelo "···"
-  const decupagemNaLateral = telaDaDecupagem && !celular && !naFolha;
+  const decupagemNaLateral = decupagemNaPagina && !celular && !naFolha;
   const visibilidade = publico ? 'Visível para a equipe' : pessoas.length ? `Fechado · ${pessoas.length === 1 ? '1 convidado' : `${pessoas.length} convidados`}` : 'Fechado';
 
   return (
@@ -696,7 +696,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
             {editor && <EscritaNaFolha editor={editor} escreve={escreve} palpites={!envio} ponte={ponte} arteAberta={arteAberta} abrirArte={setArteAberta} comentarOTexto={comentarOTexto} />}
           </div>
           {/* #460: na vista Folha, a Decupagem depois do texto, nas páginas */}
-          {naFolha && editor && <DecupagemNoFimDaFolha editor={editor} versao={decupagem} />}
+          {naFolha && editor && <DecupagemNoFimDaFolha editor={editor} versao={lida} />}
         </article>
         <LadoDaEscrita
           id={inicial.id}
@@ -711,10 +711,10 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
           edicao={!!envio}
           avisar={avisar}
           claquete={claquete}
-          decupagem={decupagemNaLateral ? { lida: decupagem, arrasta: escreve } : undefined}
+          decupagem={decupagemNaLateral ? { lida, arrasta: escreve } : undefined}
         />
       </main>
-      {editor && !decupagemNaLateral && <FolhaDaDecupagem editor={editor} lida={decupagem} aberta={decupagemAberta} fechar={() => setDecupagemAberta(false)} controle="escrita-mais" />}
+      {editor && !decupagemNaLateral && <FolhaDaDecupagem editor={editor} lida={lida} aberta={decupagemAberta} fechar={() => setDecupagemAberta(false)} controle="escrita-mais" />}
       {editor && <RodapeDaEscrita editor={editor} duracaoAlvoSeg={meta.duracaoAlvoSeg} escreve={escreve} comenta={comenta} />}
       {/* #460: o minimapa, as páginas A4 e a grade dos pontos, fora do texto */}
       {editor && <ForaDaFolha editor={editor} visao={visao} naFolha={naFolha} celular={celular} />}

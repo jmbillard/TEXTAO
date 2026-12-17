@@ -16,7 +16,7 @@ import { irAoTrecho, trechosComPosicao } from './irAoTrecho';
 import { BolinhaDeEstado } from './pecas';
 import { plural } from './util';
 import { Vagas } from './vagas';
-import './decupagemAoLado.css';
+import './decupagemNaLateral.css';
 
 /* Os blocos de decupagem do roteiro (#228), na lateral da tela do roteiro (#248: a mesma na revisão e na leitura, à
    direita): o bloco, a entrada e a saída (cada uma com o copiar) e a observação; o clique no bloco leva à linha dele na
@@ -64,7 +64,7 @@ export function BlocosDaDecupagem({ editor, versao }: { editor: Editor | null; v
 
 /**
  * A Decupagem no cartão da lateral (#460), de 1000 px para cima, na escrita e na vista da edição: o relógio,
- * "Decupagem", a conta dos TCs, o "?" e "N no roteiro" na cabeça; a lista rola por dentro.
+ * "Decupagem", a conta dos TCs, o "?" e "N no roteiro" na cabeça; a lista cresce com os TCs, e quem rola é a lateral.
  * @param arrasta quem escreve arrasta o TC para a folha
  * @param origem a origem de cada TC (a vista da edição)
  */
@@ -72,7 +72,7 @@ export function CartaoDaDecupagem({ editor, lida, recolhida, alternar, arrasta, 
   const usados = lida.tcs.filter((t) => t.vezes > 0).length;
   return (
     <CartaoQueRecolhe
-      className="decupagem-ao-lado"
+      className="decupagem-na-lateral"
       n={lida.tcs.length}
       palavras={['TC', 'TCs']}
       rotulo="Decupagem"
@@ -81,9 +81,7 @@ export function CartaoDaDecupagem({ editor, lida, recolhida, alternar, arrasta, 
       recolhida={recolhida}
       alternar={alternar}
     >
-      <div className="decupagem-tcs-moldura">
-        <ListaDosTcs editor={editor} lida={lida} arrasta={arrasta} ir={ir} origem={origem} comTrecho vazio={<p className="suave pequeno decupagem-vazia">{arrasta ? 'Os TCs do texto aparecem aqui, com o trecho de cada um.' : 'Nenhum TC no texto ainda.'}</p>} />
-      </div>
+      <ListaDosTcs editor={editor} lida={lida} arrasta={arrasta} ir={ir} origem={origem} comTrecho vazio={<p className="suave pequeno decupagem-vazia">{arrasta ? 'Os TCs do texto aparecem aqui, com o trecho de cada um.' : 'Nenhum TC no texto ainda.'}</p>} />
     </CartaoQueRecolhe>
   );
 }

@@ -37,7 +37,7 @@ import {
 } from '../modelo/tipos';
 import { BotaoDeVoltar, BotaoDoTrello, Claquete, EscolhaDeNome, MarcaDeSalvo, MenuDeOpcoes, PalpiteAMao, SugestoesEmBotoes, TextoDaClaquete, tracoDe, useSaida, type PalpiteNoCampo } from './pecas';
 import { estadoDoRedator, paragrafosDoDoc, recusarPalpite, sugeridosDoMenu } from '../modelo/redator';
-import { useDecupagemAoLado, useTelaDeCelular } from './faixa';
+import { useDecupagemNaPagina, useTelaDeCelular } from './faixa';
 import { Icone, LogoDoTrello, Selo, type NomeIcone } from './icones';
 import { Riscado } from './Riscado';
 import { useCamadaDeRiscos, useDesdeDaMarca } from './riscos';
@@ -623,7 +623,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   // cima, a claquete e os cartões ficam à vista e a Decupagem segue embaixo do texto, como no #248; abaixo, ela também
   // abre na folha que sobe pelo "···"
   const decupagem = useDecupagem(editor);
-  const larga = useDecupagemAoLado() && !celular;
+  const larga = useDecupagemNaPagina() && !celular;
   const [decupagemAberta, setDecupagemAberta] = useState(false);
   const metaDeAgora = () => nucleo.ler().meta;
   /** `silencioso`: o app atualizando sozinho (ex.: o acervo); não conta como alguém ter mexido no roteiro. */

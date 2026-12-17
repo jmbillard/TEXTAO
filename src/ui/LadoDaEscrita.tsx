@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/core';
 import type { EnviosDoEscrito } from '../dados/armazenamento';
 import { tipoDoNo } from '../editor/escrita';
@@ -10,6 +10,7 @@ import { artesDoTexto, SOBRE_O_TIPO } from '../modelo/trecho';
 import { nomesDosTipos, normalizarSubtipo, type Meta, type NoJSON } from '../modelo/tipos';
 import { AJUDA_DAS_ARTES, ArtesQueRecolhem, CartaoQueRecolhe } from './ArtesQueRecolhem';
 import { CartaoDaDecupagem, DecupagemDaEdicao, type DecupagemLida, type OrigemDoTc } from './DecupagemDoRoteiro';
+import { useColunaQueCabe } from './colunaQueCabe';
 import { useDocDoEditor, type DocLido } from './docDoEditor';
 import { EnviosDaEscrita } from './EnviarDaEscrita';
 import { useRecolhidoNoNavegador } from './guardadoNoNavegador';
@@ -25,8 +26,14 @@ import { Vagas } from './vagas';
    lembra). Na ordem: a claquete preta, só para ler (a claquete se escreve no título); o Tempo, com a régua; os Arquivos
    citados no texto; o andamento da arte com os envios (#194); e as Artes (#190). No tablet e no celular, a claquete sobe para cima da folha (CSS).
    A edição (#460), que lê o último aprovado: a claquete só para ler, o Material primeiro (com o ponto de montagem do MC
-   deste computador), o Tempo, a Decupagem com todo TC e as Artes; abaixo de 1000 px, a lateral vem antes da folha.
-   De 1000 px para cima, a Decupagem é o último cartão da lateral. */
+   deste computador), o Tempo e as Artes; abaixo de 1000 px, a lateral vem antes da folha.
+   A Decupagem é sempre o último cartão (o protótipo do editor de texto): de 1000 px para cima, os TCs do texto; abaixo,
+   na edição, a tabela com todo TC (na escrita, ela fica no "···").
+   De 1180 px para cima, a lateral cabe entre o alto da janela e o rodapé e rola por dentro (o `useColunaQueCabe`). */
+
+/** O que fica livre embaixo da lateral: o rodapé da escrita (34 px) e o respiro acima dele. É também o pé da grade da
+    escrita (escrita.css): no fim da página, a lateral não sobe além do alto da janela. */
+const PE_DA_LATERAL = 34 + 32;
 
 /** O que a claquete da escrita mostra e muda (na edição, #460, só mostra). */
 export interface ClaqueteNoLado {
@@ -62,36 +69,30 @@ interface Props {
   edicao?: boolean;
   /** o aviso do copiar caminho */
   avisar: (texto: string) => void;
-  /** a Decupagem no cartão da lateral (de 1000 px para cima) */
-  decupagem?: DecupagemNaLateral;
-}
-
-/** A Decupagem na lateral: os TCs lidos e o arrasto de quem escreve. */
-export interface DecupagemNaLateral {
-  lida: DecupagemLida;
-  arrasta: boolean;
+  /** a Decupagem no cartão da lateral (de 1000 px para cima): os TCs lidos e o arrasto de quem escreve */
+  decupagem?: { lida: DecupagemLida; arrasta: boolean };
 }
 
 export function LadoDaEscrita({ id, comEnvios, vezDosEnvios, aoLerEnvios, editor, escreve, arteAberta, abrirArte, claquete, duracaoAlvoSeg, edicao, avisar, decupagem }: Props) {
+  const eu = useRef<HTMLElement>(null);
+  useColunaQueCabe(eu, eu, 'lateral', { alto: 16, pe: PE_DA_LATERAL });
   return (
-    <aside className="escrita-lado" aria-label="Ao lado do roteiro" data-edicao={edicao ? '' : undefined}>
+    <aside ref={eu} className="escrita-lado" aria-label="Ao lado do roteiro" data-edicao={edicao ? '' : undefined}>
       {claquete && editor && <ClaqueteDaFolha editor={editor} {...claquete} />}
       {edicao && editor && <MaterialDoLado editor={editor} edicao avisar={avisar} />}
       {editor && <CartaoDoTempo editor={editor} duracaoAlvoSeg={duracaoAlvoSeg} />}
       {!edicao && editor && <MaterialDoLado editor={editor} avisar={avisar} />}
-      {/* de 1000 px para cima, a Decupagem é o cartão dos TCs (com a origem); abaixo, a tabela da edição */}
-      {edicao && editor && !decupagem && <DecupagemDoAprovado editor={editor} />}
       {comEnvios && <EnviosDaEscrita id={id} vez={vezDosEnvios} aoLer={aoLerEnvios} />}
       {editor && <ArtesDaEscrita editor={editor} escreve={escreve} arteAberta={arteAberta} abrirArte={abrirArte} />}
-      {decupagem && <DecupagemDoLado editor={editor} edicao={!!edicao} {...decupagem} />}
+      {decupagem ? <DecupagemNaLateral editor={editor} edicao={!!edicao} {...decupagem} /> : edicao && editor && <DecupagemDoAprovado editor={editor} />}
     </aside>
   );
 }
 
-/** A Decupagem na lateral: aberta de começo; o recolhido fica neste navegador. Na vista da edição, cada TC com a
-    origem, como na tabela da edição. */
-function DecupagemDoLado({ editor, lida, arrasta, edicao }: { editor: Editor | null; edicao: boolean } & DecupagemNaLateral) {
-  const [recolhida, alternar] = useRecolhidoNoNavegador('promeiro:escrita.decupagem-ao-lado', true);
+/** A Decupagem na lateral: aberta de começo; o recolhido fica neste navegador (a chave antiga, de quando ela se dizia
+    "ao lado", ainda vale). Na vista da edição, cada TC com a origem, como na tabela da edição. */
+function DecupagemNaLateral({ editor, lida, arrasta, edicao }: { editor: Editor | null; lida: DecupagemLida; arrasta: boolean; edicao: boolean }) {
+  const [recolhida, alternar] = useRecolhidoNoNavegador('promeiro:escrita.decupagem-na-lateral', true, 'promeiro:escrita.decupagem-ao-lado');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const origem = useMemo(() => (edicao && editor ? origemNaEdicao(editor) : undefined), [edicao, editor, lida]);
   return <CartaoDaDecupagem editor={editor} lida={lida} recolhida={recolhida} alternar={alternar} arrasta={arrasta} origem={origem} />;

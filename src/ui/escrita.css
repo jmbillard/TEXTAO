@@ -156,6 +156,19 @@ button.convite-da-folha-saida { color: var(--tinta); }
    sobe para cima dela, inteira (a lateral vira itens da grade, e a claquete vem primeiro) */
 .escrita { display: grid; grid-template-columns: minmax(0, 1fr) clamp(280px, calc(280px + (100vw - 1280px) * 0.375), 340px); gap: 24px; align-items: start; }
 .escrita-lado { position: sticky; top: 16px; min-width: 0; display: flex; flex-direction: column; gap: 14px; animation: entrar-suave 0.4s 0.2s var(--suave) both; }
+/* a lateral cabe entre o alto da janela e o rodapé (o `useColunaQueCabe` mede `--coluna-maxima`) e rola por dentro,
+   como a da revisão: a barra numa faixa só dela, à direita dos cartões, longe dos cantos arredondados, transparente
+   até o mouse passar ou o foco entrar; o recuo de 2 px guarda o contorno da claquete. O pé da grade é o mesmo que fica
+   livre embaixo da lateral (o `PE_DA_LATERAL`): no fim da página, ela não sobe além do alto da janela */
+@media (min-width: 1180.02px) {
+  .pagina-escrita:not(.modo-folha) .escrita { padding-bottom: 66px; }
+  .escrita-lado {
+    max-height: var(--coluna-maxima, calc(100dvh - 82px)); overflow-y: auto; overscroll-behavior: contain;
+    padding: 2px 10px 4px 2px; margin: -2px -10px 0 -2px; scrollbar-width: thin; scrollbar-color: transparent transparent;
+  }
+  .escrita-lado:hover, .escrita-lado:focus-within { scrollbar-color: var(--regua-forte) transparent; }
+  .escrita-lado > * { flex-shrink: 0; }
+}
 @media (max-width: 1180px) {
   .pagina-escrita { --largura-da-escrita: 980px; }
   .escrita { grid-template-columns: minmax(0, 1fr); }

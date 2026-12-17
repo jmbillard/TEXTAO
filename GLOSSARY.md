@@ -261,8 +261,9 @@ _Evitar_: corte, take, minutagem
 A lista dos TCs do texto do Roteiro, na ordem do material: cada TC uma vez por material, com o que é (a imagem, ou a
 fala e quem fala), a origem, a saída quando há e as vezes que se repete. O mesmo TC em materiais diferentes (dois
 capítulos) são dois TCs. É uma só (#460): de 1000 px para cima, o último cartão da lateral da escrita e da vista da
-edição, e a seção embaixo do texto na tela do roteiro; abaixo disso e no celular, na folha que sobe pelo "···". Na vista Folha, ela vem depois do texto, nas páginas.
-O clique leva ao trecho; quem escreve arrasta o TC para o texto para repeti-lo.
+edição, e a seção embaixo do texto na tela do roteiro; abaixo disso e no celular, na folha que sobe pelo "···". Na
+vista Folha, ela vem depois do texto, nas páginas. O clique leva ao trecho; quem escreve arrasta o TC para o texto para
+repeti-lo.
 O "aos 1'20''" do texto também é um TC (16/12/2026): entra na lista como o redator escreveu, na ordem do tempo com os
 outros. Sem o "aos", 1'20'' é a duração da chamada e fica fora.
 Quem decupa cola a decupagem na folha (#592), de um documento ou de uma planilha, e cada linha com TC vira um trecho

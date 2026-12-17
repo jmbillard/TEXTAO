@@ -6,16 +6,16 @@
 // - a linha do topo diz "o último aprovado, de hoje às HH:MM" e que há um texto novo em aprovação; a cabeça diz
 //   "Roteiro · aprovado"; o texto é o aprovado, no texto corrido, sem o "?" dos palpites e sem o Mandar para aprovar;
 // - na lateral, a claquete só para ler (sem o "trocar"), o Material primeiro, o Tempo, as Artes e, por último, a
-//   Decupagem com os TCs do texto (#460);
+//   Decupagem com os TCs do texto (#460); a 900 px e no celular, a mesma ordem, com a tabela da edição por último;
 // - na primeira vez, o Material pergunta onde o MC está montado neste computador; guardado, a resposta fica (também
 //   depois de recarregar), e o copiar leva o caminho com o ponto na frente; o caminho a confirmar avisa no "Copiado";
-// - a Decupagem é uma só: ao lado da folha, todo TC, o de fala e o de imagem, cada um com a origem (a tabela da edição
+// - a Decupagem é uma só: na lateral, todo TC, o de fala e o de imagem, cada um com a origem (a tabela da edição
 //   não fica escondida atrás dela); no celular, a tabela da edição, com a origem;
 // - o minimapa à esquerda da folha no computador; no celular, nenhum;
 // - no celular, a lateral vem antes da folha, com o Material logo depois do aviso e a claquete colada na folha, sem a
 //   barra do polegar e sem rolar para o lado. Sem "unha" e sem ✓ verde.
 //
-// Com CAPTURAS=pasta (densidade 2): 1440 e 390 px, claro e escuro.
+// Com CAPTURAS=pasta (densidade 2): 1440 e 390 px, claro e escuro; 900 px, claro.
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) PARTE=edicao npm run e2e:escrita
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
@@ -56,8 +56,8 @@ const APROVADO = {
 };
 const VIVO = { type: 'doc', content: [...APROVADO.content, trecho('locucao', 'TEXTO NOVO, AINDA EM APROVAÇÃO.')] };
 
-async function entrar(navegador, url, { tema = 'light', celular = false, contexto } = {}) {
-  const aparelho = celular ? { ...devices['iPhone 13'], viewport: { width: 390, height: 844 } } : { viewport: { width: 1440, height: 900 } };
+async function entrar(navegador, url, { tema = 'light', celular = false, largura = 1440, contexto } = {}) {
+  const aparelho = celular ? { ...devices['iPhone 13'], viewport: { width: 390, height: 844 } } : { viewport: { width: largura, height: 900 } };
   const ctx = contexto ?? (await navegador.newContext({ ...aparelho, colorScheme: tema, permissions: ['clipboard-read', 'clipboard-write'], extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA }, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) }));
   if (!contexto) {
     await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(LIA), url }]);
@@ -78,13 +78,16 @@ const capturar = async (p, nome, inteira = false) => {
   await p.waitForTimeout(450);
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`), fullPage: inteira });
 };
-/** Os cartões à vista na lateral, na ordem da tela. */
+/** Os cartões à vista na lateral, na ordem da tela (de cima para baixo), sem o número da conta. */
 const titulosDaLateral = (p) =>
   p.locator('.escrita-lado > *').evaluateAll((els) =>
     els
       .filter((e) => e.getBoundingClientRect().height > 0)
-      .map((e) => (e.classList.contains('claquete-da-escrita') ? 'Claquete' : (e.querySelector('.hoje-bloco-titulo, h2, h3')?.textContent ?? '').trim())),
+      .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
+      .map((e) => (e.classList.contains('claquete-da-escrita') ? 'Claquete' : (e.querySelector('.hoje-bloco-titulo, h2, h3')?.textContent ?? '').trim().replace(/\s*\d+$/, ''))),
   );
+/** A ordem dos cartões da edição, a mesma em toda largura (a claquete, que muda de lugar com a largura, fica de fora). */
+const CARTOES_DA_EDICAO = ['Material', 'Tempo', 'Artes', 'Decupagem'];
 
 async function noComputador(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
@@ -97,7 +100,7 @@ async function noComputador(navegador, url, tema) {
   assert.doesNotMatch(await p.locator('.texto-escrita').innerText(), /AINDA EM APROVAÇÃO/, 'o texto aprovado, não o novo');
   assert.equal(await p.locator('.tipo-na-margem.palpite').count(), 0, 'sem o "?" dos palpites');
   assert.equal(await p.locator('.escrita-mandar, .escrita-enviar, .linha-dos-palpites').count(), 0, 'sem o Mandar e sem a linha dos palpites');
-  assert.deepEqual((await titulosDaLateral(p)).map((t) => t.replace(/\s*\d+$/, '')), ['Claquete', 'Material', 'Tempo', 'Artes', 'Decupagem']);
+  assert.deepEqual(await titulosDaLateral(p), ['Claquete', ...CARTOES_DA_EDICAO]);
   assert.equal(await p.locator('.claquete-da-escrita .claquete-trocar').count(), 0, 'a claquete só se lê');
   // o minimapa, à esquerda da folha, também para quem lê o aprovado
   await p.waitForFunction(() => Number(document.querySelector('.minimapa-roteiro-tela')?.dataset.desenhos ?? 0) > 0, null, { timeout: 15000 });
@@ -129,10 +132,10 @@ async function noComputador(navegador, url, tema) {
 
   // a Decupagem da lateral, uma só: todo TC, o de imagem e o de fala, com a origem (a tabela da edição fica para a
   // tela estreita, e nem existe aqui)
-  assert.deepEqual(await p.locator('.decupagem-ao-lado .decupagem-tc').evaluateAll((l) => l.map((e) => e.dataset.tc)), ['00:00:02:00', '00:03:00:00', '00:13:13:00']);
-  assert.equal(await p.locator('.decupagem-da-edicao').count(), 0, 'ao lado, uma Decupagem só');
-  assert.deepEqual(await p.locator('.decupagem-ao-lado .decupagem-tc-origem').allInnerTexts(), Array(3).fill('SERIE_EPISODIO_03_v2.mxf ?'), 'cada TC com a origem (o roteiro cita mais de um arquivo: "?"), como na tabela da edição');
-  assert.equal(await p.locator('.decupagem-ao-lado .decupagem-tc[draggable]').count(), 0, 'quem lê o aprovado não arrasta TC para o texto');
+  assert.deepEqual(await p.locator('.decupagem-na-lateral .decupagem-tc').evaluateAll((l) => l.map((e) => e.dataset.tc)), ['00:00:02:00', '00:03:00:00', '00:13:13:00']);
+  assert.equal(await p.locator('.decupagem-da-edicao').count(), 0, 'na lateral, uma Decupagem só');
+  assert.deepEqual(await p.locator('.decupagem-na-lateral .decupagem-tc-origem').allInnerTexts(), Array(3).fill('SERIE_EPISODIO_03_v2.mxf ?'), 'cada TC com a origem (o roteiro cita mais de um arquivo: "?"), como na tabela da edição');
+  assert.equal(await p.locator('.decupagem-na-lateral .decupagem-tc[draggable]').count(), 0, 'quem lê o aprovado não arrasta TC para o texto');
 
   await semUnha(p, `a edição no ${nome}`, '.escrita *, .escrita-so-lendo');
   await semCheckVerde(p, `a edição no ${nome}`);
@@ -164,6 +167,7 @@ async function noCelular(navegador, url, tema) {
       .map((e) => (e.classList.contains('claquete-da-escrita') ? 'Claquete' : e.classList.contains('folha-escrita') ? 'Folha' : (e.querySelector('.hoje-bloco-titulo, h2, h3')?.textContent ?? '').trim().replace(/\s*\d+$/, ''))),
   );
   assert.equal(ordem[0], 'Material', `o Material primeiro (${ordem.join(', ')})`);
+  assert.deepEqual(ordem.filter((t) => CARTOES_DA_EDICAO.includes(t)), CARTOES_DA_EDICAO, `a mesma ordem do computador (${ordem.join(', ')})`);
   assert.deepEqual(ordem.slice(-2), ['Claquete', 'Folha'], `a claquete colada em cima da folha (${ordem.join(', ')})`);
   assert.match(await p.locator('.decupagem-da-edicao .cabeca-estado').innerText(), /3 TCs com a origem/);
   assert.equal(await p.locator('.barra-do-polegar').count(), 0, 'sem a barra de escrever');
@@ -182,6 +186,23 @@ async function noCelular(navegador, url, tema) {
   assert.deepEqual(erros, []);
   await ctx.close();
   console.log(`ok (${nome}): no celular, a lateral da edição vem antes da folha`);
+}
+
+/** A 900 px (abaixo de 1000, a tabela da edição no lugar dos TCs): os cartões na mesma ordem do computador, com a
+    Decupagem por último. */
+async function naJanelaEstreita(navegador, url) {
+  const { ctx, p, erros } = await entrar(navegador, url, { largura: 900 });
+  await p.waitForSelector('.decupagem-da-edicao');
+  await p.waitForTimeout(500);
+  const ordem = (await titulosDaLateral(p)).filter((t) => t !== 'Claquete');
+  assert.deepEqual(ordem, CARTOES_DA_EDICAO, `a 900 px, a mesma ordem, a Decupagem por último (${ordem.join(', ')})`);
+  await semRolagemDeLado(p, 'a edição a 900 px');
+  await capturar(p, 'edicao-900-claro');
+  await p.locator('.decupagem-da-edicao').evaluate((e) => scrollTo(0, e.getBoundingClientRect().top + scrollY - 300));
+  await capturar(p, 'edicao-900-decupagem-claro');
+  assert.deepEqual(erros, []);
+  await ctx.close();
+  console.log('ok: a 900 px, os cartões da edição na mesma ordem do computador');
 }
 
 async function principal() {
@@ -206,6 +227,7 @@ async function principal() {
   const navegador = await chromium.launch();
   try {
     for (const tema of visual() ? ['light', 'dark'] : ['light']) await noComputador(navegador, s.url, tema);
+    await naJanelaEstreita(navegador, s.url);
     for (const tema of visual() ? ['light', 'dark'] : ['dark']) await noCelular(navegador, s.url, tema);
   } finally {
     await navegador.close();
