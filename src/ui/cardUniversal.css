@@ -200,6 +200,11 @@ button.cu-titulo:hover { background: var(--neutro); }
 @keyframes seletor-atracao-fecha { to { opacity: 0; transform: translateY(-4px) scale(0.98); } }
 .seletor-atracao.para-cima { animation-name: seletor-atracao-abre-cima; }
 @keyframes seletor-atracao-abre-cima { from { opacity: 0; transform: translateY(6px) scale(0.97); } }
+/* `tituloNoPe`: no celular, o seletor é a folha que sobe do pé da tela, com o título de quem é a escolha em cima;
+   a folha é a caixa, e a lista de dentro fica lisa */
+.seletor-atracao.no-pe { position: fixed; top: auto; left: 12px; right: 12px; bottom: 12px; width: auto; max-width: none; z-index: 60; padding: 14px 6px 6px; border-radius: 18px; background: var(--cartao); box-shadow: var(--sombra-menu); transform-origin: bottom center; animation-name: seletor-atracao-abre-cima; }
+.seletor-atracao.no-pe .escolha-nome-menu { border: 0; background: none; box-shadow: none; }
+.seletor-atracao-titulo { margin: 0 14px 8px; font: 600 15px/1.3 var(--sans); color: var(--tinta); overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { .seletor-atracao, .seletor-atracao.saindo { animation-duration: 0.01s; } }
 .cu-ficha .pa-menu-campanha { position: absolute; top: calc(100% + 4px); left: 0; z-index: 5; }
 .cu-mais-texto { display: inline-flex; align-items: center; gap: 5px; padding: 4px 6px; border: 0; border-radius: 8px; background: none; color: var(--tinta2); font-size: 12.5px; font-weight: 500; }

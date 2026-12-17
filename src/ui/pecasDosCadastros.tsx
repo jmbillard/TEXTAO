@@ -434,9 +434,9 @@ const SAIDA_DO_SELETOR_MS = 140;
  * página. Abre e fecha animado; não passa da janela nem do card aberto (desliza de lado para caber e, sem lugar
  * embaixo, abre para cima). Com `cadastrar`, o "Cadastrar «nome»"; com `desligar`, o "Desligar a atração" no pé.
  */
-export function SeletorDeAtracao({ aberto, atracoes, ligar, cadastrar, desligar, fechar, claquete = '' }: { aberto: boolean; atracoes: string[]; ligar: (nome: string) => void; cadastrar?: (nome: string, opcoes: OpcoesDoCadastro) => Promise<unknown>; desligar?: () => void; fechar: () => void; claquete?: string }) {
+export function SeletorDeAtracao({ aberto, atracoes, ligar, cadastrar, desligar, fechar, claquete = '', tituloNoPe }: { aberto: boolean; atracoes: string[]; ligar: (nome: string) => void; cadastrar?: (nome: string, opcoes: OpcoesDoCadastro) => Promise<unknown>; desligar?: () => void; fechar: () => void; claquete?: string; /** o `tituloNoPe` do `SeletorFlutuante` */ tituloNoPe?: string }) {
   return (
-    <SeletorFlutuante aberto={aberto}>
+    <SeletorFlutuante aberto={aberto} tituloNoPe={tituloNoPe}>
       <MenuLigar
         atracoes={atracoes}
         ligar={ligar}
@@ -461,7 +461,8 @@ export function SeletorDeAtracao({ aberto, atracoes, ligar, cadastrar, desligar,
  * por cima de tudo, preso embaixo do botão que abriu, sem mover nada da página. Abre e fecha animado; não passa da
  * janela nem do card aberto (desliza de lado para caber e, sem lugar embaixo, abre para cima).
  */
-export function SeletorFlutuante({ aberto, children, className = '' }: { aberto: boolean; children: ReactNode; className?: string }) {
+export function SeletorFlutuante({ aberto, children, className = '', tituloNoPe }: { aberto: boolean; children: ReactNode; className?: string; /** no celular (até 600px), o seletor é a folha que sobe do pé da tela, com este título (de quem é a escolha), e não cobre o item */ tituloNoPe?: string }) {
+  const noPe = !!tituloNoPe && typeof window !== 'undefined' && window.innerWidth <= 600;
   // a saída animada: montado um pouco além do fechar (a mesma presença da busca das Produções)
   const { montado: visivel } = usePresenca(aberto, SAIDA_DO_SELETOR_MS);
   const caixa = useRef<HTMLDivElement>(null);
@@ -472,6 +473,7 @@ export function SeletorFlutuante({ aberto, children, className = '' }: { aberto:
   }, [aberto]);
   /** O lugar do seletor: dentro do card e da janela, de lado; sem lugar embaixo, para cima. */
   const arrumar = (el: HTMLDivElement) => {
+    if (noPe) return;
     el.style.translate = '';
     el.classList.remove('para-cima');
     // as medidas sem a animação de abrir (a escala e o deslize): o canto de cima à esquerda e o tamanho de verdade
@@ -511,7 +513,8 @@ export function SeletorFlutuante({ aberto, children, className = '' }: { aberto:
   }, [aberto]);
   if (!visivel) return null;
   return (
-    <div className={`seletor-atracao${className ? ` ${className}` : ''}${aberto ? '' : ' saindo'}`} ref={caixa} inert={!aberto || undefined}>
+    <div className={`seletor-atracao${noPe ? ' no-pe' : ''}${className ? ` ${className}` : ''}${aberto ? '' : ' saindo'}`} ref={caixa} inert={!aberto || undefined}>
+      {noPe && <p className="seletor-atracao-titulo">{tituloNoPe}</p>}
       <Fragment key={vez}>{children}</Fragment>
     </div>
   );

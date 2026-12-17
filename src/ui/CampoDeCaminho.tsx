@@ -11,7 +11,8 @@ import './campoDeCaminho.css';
    Com `emLinhas`, o caminho fica inteiro à vista: o campo quebra a linha como o texto que ele edita e cresce com o
    que se digita (as Pendências, onde o caminho se lê em várias linhas). O Enter continua gravando, nunca quebra.
    Com `dentro`, o campo leva um botão dentro dele, na quina de cima à direita, como os ícones do caminho no card
-   aberto (o aceitar a sugestão das Pendências); o texto guarda o lugar do botão. */
+   aberto (o aceitar a sugestão das Pendências); o texto guarda o lugar do botão.
+   Com `depois`, uma marca vem logo depois do texto, sem entrar no valor (o "?" do caminho que falta completar). */
 
 /** O campo em linhas tem a altura do texto: nem barra de rolagem, nem linha cortada. */
 function ajustarAltura(e: HTMLElement) {
@@ -29,6 +30,7 @@ export function CampoDeCaminho({
   className = '',
   emLinhas = false,
   dentro,
+  depois,
 }: {
   valor: string;
   mudar: (v: string) => void;
@@ -42,6 +44,8 @@ export function CampoDeCaminho({
   emLinhas?: boolean;
   /** o botão de dentro do campo (um `botao-icone`), fixo na quina de cima à direita */
   dentro?: ReactNode;
+  /** a marca logo depois do texto, fora do valor (o "?" do caminho incompleto) */
+  depois?: ReactNode;
 }) {
   const entrada = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const espelho = useRef<HTMLSpanElement>(null);
@@ -148,6 +152,7 @@ export function CampoDeCaminho({
               <span key={i}>{p.texto}</span>
             ),
           )}
+          {depois && <span className="campo-caminho-depois">{depois}</span>}
         </span>
       </span>
       {lista.length > 0 && (
