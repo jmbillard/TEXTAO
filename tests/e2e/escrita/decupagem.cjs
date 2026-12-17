@@ -7,9 +7,8 @@
 // a claquete e os cartões ficam atrás do botão, e a Decupagem desce e sobe junto com a vaga deles, sem saltar; os balões
 // de comentário abrem por cima da folha. O minimapa fica à esquerda da folha a partir de 1360 px e sai entre 1000 e
 // 1359. Na vista Folha, a Decupagem no fim (nas páginas, dentro delas). No tablet em pé (820) e no celular (390), a
-// lista abre na folha que sobe pelo primeiro item do "···", sem o "trecho N de M". O roteiro sem TC mostra o vazio; a
-// tela do roteiro (a revisão) também põe a Decupagem ao lado, mas a revisão sem TC deixa a claquete e os cartões à
-// vista (#248). No claro e no escuro, sem unha, sem ✓ verde, sem rolagem de lado e sem barra de rolagem sobre canto
+// lista abre na folha que sobe pelo primeiro item do "···", sem o "trecho N de M". O roteiro sem TC mostra o vazio. A
+// tela do roteiro (a revisão) não põe a Decupagem ao lado, com ou sem TC: a claquete e os cartões ficam à vista (#248). No claro e no escuro, sem unha, sem ✓ verde, sem rolagem de lado e sem barra de rolagem sobre canto
 // arredondado.
 //
 // Com CAPTURAS=pasta, grava as capturas (densidade 2).
@@ -318,7 +317,8 @@ async function semTc(navegador, url, tema) {
   await ctx.close();
 }
 
-/** A tela do roteiro (a revisão): a Decupagem ao lado do texto, com o divisor; a 1000 px, sem o minimapa. */
+/** A tela do roteiro (a revisão), com TC: a Decupagem não vai para o lado (o usuário pediu para desfazer, 17/12/2026);
+ * a claquete e os cartões ficam à vista na lateral e a Decupagem segue na seção embaixo do texto, como no #248. */
 async function naTelaDoRoteiro(navegador, url, largura, tema) {
   const sufixo = `roteiro-${largura}-${tema === 'light' ? 'claro' : 'escuro'}`;
   const ctx = await navegador.newContext({ extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA }, viewport: { width: largura, height: 900 }, colorScheme: tema, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) });
@@ -327,23 +327,13 @@ async function naTelaDoRoteiro(navegador, url, largura, tema) {
   const erros = [];
   pg.on('pageerror', (e) => erros.push(String(e)));
   await pg.goto(`${url}#/r/${REVISAO}`);
-  await pg.waitForSelector('.area.com-decupagem .decupagem-ao-lado .decupagem-tc', { timeout: 45000 });
-  await pg.waitForTimeout(600);
-  assert.equal(await pg.locator('.area .decupagem-ao-lado .decupagem-tc').count(), TCS, `${sufixo}: os TCs do texto`);
-  assert.equal(await pg.locator('.area .divisor-da-decupagem').count(), 1, `${sufixo}: o divisor`);
-  assert.equal(await pg.locator('.roteiro-item-decupagem').count(), 0, `${sufixo}: ao lado, o "···" não tem a decupagem`);
-  const texto = await pg.locator('.area .folha').first().boundingBox();
-  const lado = await pg.locator('.area .decupagem-ao-lado').boundingBox();
-  assert.ok(texto.width >= 440 && lado.width >= 300 && texto.x + texto.width <= lado.x, `${sufixo}: o texto e a lista lado a lado (${JSON.stringify({ texto, lado })})`);
-  assert.ok(lado.x + lado.width <= largura, `${sufixo}: nada vaza à direita`);
-  const coluna = await pg.locator('aside.lado').boundingBox();
-  assert.ok(coluna.y + coluna.height <= 900, `${sufixo}: a coluna cabe na tela antes de rolar (${Math.round(coluna.y + coluna.height)})`);
-  if (largura >= 1360) {
-    const abrindo = await trajetoDaDecupagem(pg, 'aside.lado');
-    semSalto(abrindo, `${sufixo}: ao abrir os cartões`);
-    await pg.waitForTimeout(300);
-    semSalto(await trajetoDaDecupagem(pg, 'aside.lado'), `${sufixo}: ao fechar os cartões`);
-  }
+  await pg.waitForSelector('.area .folha .texto p', { timeout: 45000 });
+  await pg.locator('aside.lado .claquete').waitFor({ timeout: 15000 });
+  await pg.waitForTimeout(400);
+  assert.equal(await pg.locator('.area.com-decupagem, .coluna-da-decupagem, .decupagem-cartoes, .divisor-da-decupagem, .decupagem-ao-lado').count(), 0, `${sufixo}: com TC, nada ao lado`);
+  assert.ok(await pg.locator('aside.lado .claquete').isVisible(), `${sufixo}: a claquete à vista`);
+  assert.ok(await pg.locator('aside.lado section[aria-label="Artes"]').isVisible(), `${sufixo}: os cartões à vista`);
+  assert.equal(await pg.locator('.area article .decupagem').count(), 1, `${sufixo}: a Decupagem embaixo do texto`);
   await coerente(pg, sufixo);
   await capturar(pg, `decupagem-${sufixo}`);
   assert.deepEqual(erros, [], `${sufixo}: sem erros na página`);

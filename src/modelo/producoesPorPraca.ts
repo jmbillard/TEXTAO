@@ -227,6 +227,19 @@ export const recolhidosDe = (preferencias: Record<string, unknown> | undefined):
   return ehListaDeSiglas(lembrados) ? lembrados : [];
 };
 
+/** A chave das preferências da pessoa com as siglas das praças que ela desligou no filtro de praças da Dock (#607);
+    sem a chave, todas ligadas. */
+export const CHAVE_DAS_PRACAS_DESLIGADAS = 'producoes.pracasDesligadas';
+
+/** A recusa da lista de praças desligadas: '' quando vale (uma lista de siglas, também vazia). */
+export const recusaDasPracasDesligadas = (valor: unknown): string => (ehListaDeSiglas(valor) ? '' : 'Praças desligadas inválidas: mande a lista das siglas das praças.');
+
+/** As praças que a pessoa deixou desligadas no filtro; a lembrada que já não vale conta como nenhuma. */
+export const pracasDesligadasDe = (preferencias: Record<string, unknown> | undefined): string[] => {
+  const lembradas = preferencias?.[CHAVE_DAS_PRACAS_DESLIGADAS];
+  return ehListaDeSiglas(lembradas) ? lembradas : [];
+};
+
 /* ---------- as praças abertas (#159; #412: todas no computador) ---------- */
 
 /** No celular (#159), quantas praças ficam abertas ao mesmo tempo: abrir mais uma fecha a que foi aberta há mais tempo.

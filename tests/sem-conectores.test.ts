@@ -152,23 +152,23 @@ describe('as páginas da Configuração sem conectores', () => {
 
   it('com tudo, as de sempre', () => {
     expect(nomes()).toEqual(['Pessoas e papéis', 'Atrações', 'Padeiros', 'Edição', 'Arte', 'Filmes', 'Trello e praças', 'Teams', 'Sistema']);
-    expect(nomes({ trello: true, filmes: true, teams: true })).toEqual(nomes());
+    expect(nomes({ trello: true, filmes: true, teams: true, demonstracao: false })).toEqual(nomes());
   });
 
   it('sem o Trello, a página das praças se chama só "Praças"', () => {
-    expect(nomes({ trello: false, filmes: true, teams: true })).toEqual(['Pessoas e papéis', 'Atrações', 'Padeiros', 'Edição', 'Arte', 'Filmes', 'Praças', 'Teams', 'Sistema']);
+    expect(nomes({ trello: false, filmes: true, teams: true, demonstracao: false })).toEqual(['Pessoas e papéis', 'Atrações', 'Padeiros', 'Edição', 'Arte', 'Filmes', 'Praças', 'Teams', 'Sistema']);
   });
 
   it('sem o Trello e sem a tela dos Filmes, a página dos Filmes não aparece', () => {
-    expect(nomes({ trello: false, filmes: false, teams: true })).toEqual(['Pessoas e papéis', 'Atrações', 'Padeiros', 'Edição', 'Arte', 'Praças', 'Teams', 'Sistema']);
+    expect(nomes({ trello: false, filmes: false, teams: true, demonstracao: false })).toEqual(['Pessoas e papéis', 'Atrações', 'Padeiros', 'Edição', 'Arte', 'Praças', 'Teams', 'Sistema']);
     // com o Trello, a página continua (para onde vai o card do filme), como sempre
-    expect(nomes({ trello: true, filmes: false, teams: true })).toEqual(nomes());
+    expect(nomes({ trello: true, filmes: false, teams: true, demonstracao: false })).toEqual(nomes());
   });
 });
 
 describe('o ícone da página das praças (#582)', () => {
   const admin = permissoesDoPapel('admin', PAPEIS_INICIAIS);
-  const pagina = (trello: boolean) => paginasQueVe(admin, { trello, filmes: true, teams: true }).find((p) => p.id === 'trello')!;
+  const pagina = (trello: boolean) => paginasQueVe(admin, { trello, filmes: true, teams: true, demonstracao: false }).find((p) => p.id === 'trello')!;
 
   it('com o Trello, o logo dele; sem ele, o ícone do lugar', () => {
     expect(pagina(true).icone).toBe('trello');
