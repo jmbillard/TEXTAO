@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { gravarNaAtracaoPelasPendencias } from '../dados/armazenamento';
+import { gravarNaAtracaoPelasPendencias } from '../dados/pendencias';
 import { NOME_DO_CAMPO, type AtracaoDasPendencias, type CampoDaAtracao } from '../modelo/faltasDasAtracoes';
 import { Dobra } from './ArtesQueRecolhem';
 import { FaltaDaCategoria, FaltaDasKeys, FaltaGravada, type Gravou } from './Falta';

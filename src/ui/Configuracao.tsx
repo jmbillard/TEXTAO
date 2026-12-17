@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { SUAVE } from './cena';
 import { semMovimento } from './util';
 import { useTopoQueVolta } from './topoQueVolta';
-import { contarPendencias, ignorarNomeNovo, instanciaDasPaginas, pode, souAdministrador, temConector, type WebhookDoTeams } from '../dados/armazenamento';
+import { ignorarNomeNovo, instanciaDasPaginas, pode, souAdministrador, temConector, type WebhookDoTeams } from '../dados/armazenamento';
+import { contarPendencias } from '../dados/pendencias';
 import { ehDemonstracao } from '../dados/demonstracao';
 import { haCorrecaoDeGrafia } from './manutencaoDosCadastros';
 import { ilhasRepetidas, rotuloDaIlha } from '../modelo/ilhas';

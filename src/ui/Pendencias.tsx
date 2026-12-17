@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { agirNaManutencao, desfazerPassoDasPendencias, lerPendencias, preencherNasPendencias, type RecriarDuplicada } from '../dados/armazenamento';
+import type { RecriarDuplicada } from '../dados/armazenamento';
+import { agirNaManutencao, desfazerPassoDasPendencias, lerPendencias, preencherNasPendencias } from '../dados/pendencias';
 import type { AvisoDaManutencao, ForaDoTrello } from '../modelo/avisosDaManutencao';
 import { horaEmSaoPaulo } from '../modelo/pauta';
 import { pracaComDe, pracasRegistradas, siglasDasPracas } from '../modelo/pracas';

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { desfazerPassoDasPendencias } from '../dados/armazenamento';
+import { desfazerPassoDasPendencias } from '../dados/pendencias';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
 
 /* O passo das Pendências, o mesmo em todas as abas (#597): gravar (pedir ao servidor, que guarda o passo nos

@@ -1,6 +1,7 @@
 import { useSyncExternalStore, type ReactNode } from 'react';
 import { PRODUCOES_MUDARAM, useAoMudar } from './aoVivo';
-import { apagarProducao, apagarProducaoDaDuplicada, apagarProducaoPelasPendencias, devolverProducao, devolverProducaoDaDuplicada } from '../dados/armazenamento';
+import { apagarProducao, apagarProducaoDaDuplicada, devolverProducao, devolverProducaoDaDuplicada } from '../dados/armazenamento';
+import { apagarProducaoPelasPendencias } from '../dados/pendencias';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
 
 /* Apagar no card aberto (#297), do lado da tela: a Produção apagada some na hora de todas as telas (as Produções, o
