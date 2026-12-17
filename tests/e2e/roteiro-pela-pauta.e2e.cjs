@@ -337,13 +337,11 @@ async function oAnexadoPelaPauta(navegador, url, tema) {
   // o título inteiro, com o código das versões, sem "…"
   const titulo = p.locator('.topo .trilha strong');
   assert.ok(await titulo.evaluate((e) => e.scrollWidth <= e.clientWidth + 1 && getComputedStyle(e).textOverflow !== 'ellipsis'), 'o título inteiro, sem cortar');
-  // a lateral à direita da folha. Com TC no texto (os blocos de decupagem), a Decupagem fica ao lado (#460) e a claquete
-  // preta e os cartões, atrás do botão "Claquete e cartões"; sem TC, a claquete fica em cima, como no #248
+  // a lateral à direita da folha, com a claquete preta e os cartões à vista, mesmo com TC no texto (#248; a Decupagem não
+  // vai para o lado na revisão)
   const lado = p.locator('aside.lado');
-  await lado.locator('.decupagem-ao-lado .decupagem-tc').first().waitFor();
-  assert.ok(!(await lado.locator('.claquete').isVisible()), 'com TC, a claquete atrás do botão');
-  await lado.locator('.decupagem-cartoes').click();
   await lado.locator('.claquete').waitFor();
+  assert.equal(await p.locator('.decupagem-ao-lado, .decupagem-cartoes').count(), 0, 'com TC, nada ao lado: a claquete à vista');
   const [caixaLado, caixaFolha] = await Promise.all([lado.boundingBox(), folha.boundingBox()]);
   assert.ok(caixaLado.x >= caixaFolha.x + caixaFolha.width, 'a lateral à direita da folha');
   await lado.locator('.info-da-revisao').waitFor();

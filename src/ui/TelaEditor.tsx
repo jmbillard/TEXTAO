@@ -63,8 +63,7 @@ import { cssDaOnda, useCorDaFalta } from './ondaDaArte';
 import { AvisoNaArte } from './ArteDaProducao';
 import { ArtesDaRevisao, CaminhosDaRevisao, InformacoesDaRevisao, PessoasDaRevisao, useProducaoDoRoteiro } from './InformacoesDaRevisao';
 import { abrirEscolhaDoRedator } from './redatorDaRevisao';
-import { BlocosDaDecupagem, BotaoDosCartoes, CartaoDaDecupagem, DivisorDaDecupagem, FolhaDaDecupagem, useCartoesDaColuna, useDecupagem } from './DecupagemDoRoteiro';
-import { temTcNoDoc } from '../modelo/decupagem';
+import { BlocosDaDecupagem, FolhaDaDecupagem, useDecupagem } from './DecupagemDoRoteiro';
 import { irAoTrecho } from './irAoTrecho';
 import { artesRecolhidas, escolhaDaFolha, funcaoDeQuemUsa, lembrarArtesRecolhidas, lembrarFolha } from '../dados/armazenamento';
 import type { FolhaDoRoteiro } from '../modelo/folhaDoRoteiro';
@@ -620,18 +619,12 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
     },
   });
   const { nucleo, sala, editor, meta, salvamento, volta, sincronizado, liberado, presentes } = aberto;
-  // a Decupagem (#460, a C do protótipo), a mesma da folha de escrita: de 1000 px para cima, ao lado da folha, com o mesmo
-  // divisor e a mesma posição guardada, e a lateral atrás do botão; abaixo, na folha que sobe pelo "···". O texto sem
-  // TC (a revisão, o anexado à pauta) não tem o que pôr ao lado: a claquete e os cartões ficam à vista, como no #248
+  // a Decupagem na revisão não vai para o lado da folha (o usuário pediu para desfazer, 17/12/2026): de 1000 px para
+  // cima, a claquete e os cartões ficam à vista e a Decupagem segue embaixo do texto, como no #248; abaixo, ela também
+  // abre na folha que sobe pelo "···"
   const decupagem = useDecupagem(editor);
   const larga = useDecupagemAoLado() && !celular;
-  // o texto como chegou decide já na abertura (a coluna não troca quando a sala entrega o texto); o TC escrito depois
-  // também traz a Decupagem para o lado
-  const tcNaChegada = useMemo(() => temTcNoDoc(inicial.doc), [inicial.doc]);
-  const decupagemAoLado = larga && (tcNaChegada || decupagem.tcs.length > 0);
-  const cartoes = useCartoesDaColuna(lado);
   const [decupagemAberta, setDecupagemAberta] = useState(false);
-  const [decupagemRecolhida, setDecupagemRecolhida] = useState(false);
   const metaDeAgora = () => nucleo.ler().meta;
   /** `silencioso`: o app atualizando sozinho (ex.: o acervo); não conta como alguém ter mexido no roteiro. */
   const mudarMeta = useCallback(
@@ -1851,7 +1844,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       </header>
 
       <div className="mesa">
-        <div className={`area${colunas ? ' larga' : ''}${decupagemAoLado ? ' com-decupagem' : ''}`} ref={area}>
+        <div className={`area${colunas ? ' larga' : ''}`} ref={area}>
           {/* no celular, uma página só: a ficha e o "Para revisar" antes do texto e a lista de artes depois dele.
               O texto fica no mesmo lugar da árvore nos dois arranjos, para o editor não ser montado de novo */}
           {celular && (
@@ -1967,7 +1960,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
                 </div>
               </div>
             )}
-            {!decupagemAoLado && <Decupagem saida={saida} />}
+            <Decupagem saida={saida} />
           </article>
 
           {celular ? (
@@ -1979,9 +1972,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
           ) : (
             /* a lateral, à direita, a mesma na revisão e na leitura (#248): a claquete preta, a Produção e as pessoas, as
                Artes (Do pedido + Alterações), os caminhos e os blocos de decupagem. Só o que se muda trava (inert) */
-            <aside className={`lado${decupagemAoLado ? ` coluna-da-decupagem${cartoes.classe}` : ''}`} ref={lado} data-ancora="lado" aria-label="Claquete e artes">
-              {decupagemAoLado && <BotaoDosCartoes abertos={cartoes.abertos} alternar={cartoes.alternar} />}
-              {decupagemAoLado && <DivisorDaDecupagem />}
+            <aside className="lado" ref={lado} data-ancora="lado" aria-label="Claquete e artes">
               <div className="lado-ficha">
                 {ficha}
               </div>
@@ -1991,7 +1982,6 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
               {artesNaLateral}
               {caminhosNaLateral}
               <BlocosDaDecupagem editor={editor} versao={docVersao} />
-              {decupagemAoLado && <CartaoDaDecupagem editor={editor} lida={decupagem} recolhida={decupagemRecolhida} alternar={() => setDecupagemRecolhida((v) => !v)} arrasta={!!editor?.isEditable} ir={irAoTrechoDoTexto} />}
             </aside>
           )}
 
