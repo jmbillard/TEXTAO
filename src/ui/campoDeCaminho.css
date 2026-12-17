@@ -16,8 +16,9 @@
 .campo-caminho.em-linhas .campo-caminho-entrada { display: block; height: auto; min-height: 40px; padding-block: 9px; line-height: 1.5; resize: none; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
 .campo-caminho.em-linhas .campo-caminho-espelho { align-items: flex-start; padding-block: 9px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .campo-caminho.em-linhas .campo-caminho-espelho > span { display: block; min-width: 0; white-space: pre-wrap; }
-/* a marca depois do texto (`depois`): no espelho, que é transparente, ela traz a própria cor */
-.campo-caminho-depois { margin-left: 3px; color: var(--falta); font-weight: 700; }
+/* a marca depois do texto (`depois`): no espelho, que é transparente, ela traz a própria cor. Fora do fluxo, ela fica
+   colada no fim do texto e nunca cai sozinha para uma linha que o campo não tem */
+.campo-caminho-depois { position: absolute; margin-left: 3px; color: var(--falta); font-weight: 700; }
 /* o botão de dentro do campo (`dentro`): na quina de cima à direita, com o recuo do texto guardando o lugar dele; no
    toque, o botão tem 44 px e o campo cresce para ele caber */
 .campo-caminho-dentro { position: absolute; top: 3px; right: 3px; z-index: 1; display: flex; }
