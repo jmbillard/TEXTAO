@@ -9,6 +9,8 @@ import { Icone } from './icones';
 import { plural } from './util';
 import { usePresenca } from './BuscaDasProducoes';
 import { linhaDoTotal } from './regrasDaComemoracao';
+// o balão do `SeletorFlutuante` (`.seletor-atracao`) mora no CSS do card: quem usa o seletor fora dele o traz junto
+import './cardUniversal.css';
 
 /* As peças dos cadastros das atrações (#220: vieram da tela Cadastros, que saiu): a key como a pauta escreve, o nome
    da atração pela claquete, a busca de ligar (MenuLigar), a linha do Sem cadastro, as keys (o chip, o "+ key"), o
