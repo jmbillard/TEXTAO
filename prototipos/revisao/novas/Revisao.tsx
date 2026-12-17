@@ -127,7 +127,7 @@ interface Conferido {
  * (escrever) ou a lista (escolher). O valor escrito à mão passa pela conferência antes de gravar (a key que já é de
  * outra atração, a pasta fora da raiz).
  */
-function Falta({ campo, de, palpite, certo, opcoes, gravar, conferir, extra, dica, depois, semRotulo }: { campo: Campo; de: string; palpite?: Palpite; /** no caminho, a parte certa da sugestão (até a pasta da categoria) */ certo?: string; opcoes?: OpcaoDaEscolha[]; gravar: (valor: string) => void; conferir?: (valor: string) => Conferido | null; extra?: ReactNode; dica?: string; depois?: ReactNode; semRotulo?: boolean }) {
+function Falta({ campo, de, palpite, certo, opcoes, gravar, conferir, extra, depois, semRotulo }: { campo: Campo; de: string; palpite?: Palpite; /** no caminho, a parte certa da sugestão (até a pasta da categoria) */ certo?: string; opcoes?: OpcaoDaEscolha[]; gravar: (valor: string) => void; conferir?: (valor: string) => Conferido | null; extra?: ReactNode; depois?: ReactNode; semRotulo?: boolean }) {
   const [escrevendo, setEscrevendo] = useState(false);
   const caminho = campo === 'projeto' || campo === 'output';
   // o caminho é sempre o campo, como no card: a sugestão vai só até a parte certa, e a pessoa completa
@@ -220,9 +220,7 @@ function Falta({ campo, de, palpite, certo, opcoes, gravar, conferir, extra, dic
               <span className="pr-aviso" role="alert">
                 <BolinhaDeEstado estado="falta" /> {pendente.aviso}
               </span>
-            ) : (
-              certo && !completo && <span className="pr-motivo">{dica}</span>
-            )}
+            ) : null}
           </>
         ) : comPalpite ? (
           <>
@@ -238,7 +236,7 @@ function Falta({ campo, de, palpite, certo, opcoes, gravar, conferir, extra, dic
             )}
           </>
         ) : opcoes ? (
-          <span className="pr-motivo">{dica ?? 'sem palpite: escolha na lista'}</span>
+          <span className="pr-motivo">sem palpite: escolha na lista</span>
         ) : (
           <>
             <span ref={lugar} className="pr-campo" data-foco onKeyDown={tecla} onInput={(e) => setSolto((e.target as HTMLInputElement).value.trim() !== '')}>
@@ -413,23 +411,14 @@ function ContextoDaAtracao({ a, r, ligaveis }: { a: Atracao; r: Revisao; ligavei
 
 /* ─────────────────────────── as Duplicadas ─────────────────────────── */
 
-type Certeza = 'firme' | 'confira' | 'sem';
-const NOME_DA_CERTEZA: Record<Certeza, string> = { firme: 'palpite firme', confira: 'confira', sem: 'sem palpite' };
-const BOLINHA_DA_CERTEZA: Record<Certeza, string> = { firme: 'ok', confira: 'falta', sem: 'palpite' };
-
-/** O quanto o caso é seguro (firme só quando nenhum sinal pesa contra) e os avisos do caso, que não dependem de qual
-    card sai. */
-function analisar(c: Caso, abertos: Card[]): { certeza: Certeza; alertas: string[] } {
-  if (c.mesmoCard) return { certeza: 'confira', alertas: [`As duas linhas são do mesmo card (${c.cards[0].codigo}). Apagar a Produção tiraria o card: tire só a linha repetida.`] };
-  if (c.palpite === null) return { certeza: 'sem', alertas: [] };
-  const sai = c.cards[c.palpite];
-  const ficam = abertos.filter((x) => x !== sai);
+/** Os avisos do caso. Nenhum deles diz qual card sai. */
+function analisar(c: Caso, abertos: Card[]): string[] {
+  if (c.mesmoCard) return [`As duas linhas são do mesmo card (${c.cards[0].codigo}). Apagar a Produção tiraria o card: tire só a linha repetida.`];
   const alertas: string[] = [];
   if (new Set(abertos.map((x) => x.claquete)).size > 1) alertas.push('As claquetes dos cards não são iguais (a diferença está marcada). Pode ser outra versão ou outro pedido.');
-  const contra = abertos.includes(sai) && ficam.length > 0 && (ficam.some((f) => entregues(sai) > entregues(f)) || !!sai.designer || (ficam.every((f) => f.etapa === 'arquivada') && sai.etapa !== 'arquivada') || sai.artes.some((a) => !ficam.some((f) => f.artes.some((b) => b.nome === a.nome))));
-  if (abertos.length > 2) alertas.push(`São ${abertos.length} cards. O caso só fecha quando sobra um, ou quando você diz que os outros ficam.`);
+  if (abertos.length > 2) alertas.push(`São ${abertos.length} cards. O caso fecha quando sobra um.`);
   if (c.alertaDeFora) alertas.push(`${c.alertaDeFora}.`);
-  return { certeza: alertas.length || contra ? 'confira' : 'firme', alertas };
+  return alertas;
 }
 
 /** A parte da claquete que difere entre os cards, marcada no texto. */
@@ -453,7 +442,7 @@ function ClaqueteExata({ card, todos }: { card: Card; todos: Card[] }) {
 
 function PainelDoCaso({ c, r, agir, ir }: { c: Caso; r: Revisao; agir: Agir; ir: (t: Tambem) => void }) {
   const abertos = r.cardsAbertos(c);
-  const { alertas } = analisar(c, abertos);
+  const alertas = analisar(c, abertos);
   const [apagando, setApagando] = useState<string | null>(null);
   const [tempo, setTempo] = useState(false);
   const nomes = [...new Set(abertos.flatMap((x) => x.artes.map((a) => a.nome)))];
@@ -462,7 +451,6 @@ function PainelDoCaso({ c, r, agir, ir }: { c: Caso; r: Revisao; agir: Agir; ir:
     setApagando(null);
     agir(c.id, 'duplicadas', `${c.titulo}: apagada a Produção ${card.codigo}. Fica ${abertos.filter((x) => x !== card).map((x) => `o ${x.codigo}`).join(' e ')}`, [{ rotulo: `${c.titulo}: apagado o ${card.codigo}`, pares: [[`card:${card.codigo}`, 'apagado']] }], 'Recriar a Produção');
   };
-  const naoE = (motivo: string) => agir(c.id, 'duplicadas', `${c.titulo}: ${motivo}`, [{ rotulo: `${c.titulo}: ${motivo}`, pares: [[`fim:${c.id}`, motivo]] }], 'Voltar a cobrar');
   return (
     <div className="pr-caso">
       <h3 className="pr-caso-titulo">{c.titulo}</h3>
@@ -604,23 +592,16 @@ function PainelDoCaso({ c, r, agir, ir }: { c: Caso; r: Revisao; agir: Agir; ir:
           </ul>
         </Dobra>
       </div>
-      <div className="pr-caso-acoes">
-        {c.mesmoCard ? (
-
+      {c.mesmoCard && (
+        <div className="pr-caso-acoes">
           <div className="pr-acoes">
             <button type="button" className="botao pr-botao pr-agir" onClick={() => agir(c.id, 'duplicadas', `${c.titulo}: tirada a linha repetida do ${c.cards[0].codigo}. O card fica`, [{ rotulo: `${c.titulo}: tirada a linha repetida`, pares: [[`card:${c.id}:1`, 'linha']] }], 'Devolver a linha')}>
               Tirar a linha repetida
             </button>
             <span className="pr-motivo">O card e as artes não mudam.</span>
           </div>
-        ) : (
-          <div className="pr-acoes">
-            <button type="button" className="botao pr-botao pr-botao" onClick={() => naoE(abertos.length < c.cards.length ? 'os outros ficam' : 'não é duplicada (pedidos diferentes)')}>
-              {abertos.length < c.cards.length ? 'Os outros ficam' : 'Não é duplicada'}
-            </button>
-          </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -933,7 +914,7 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
     const nomes = campo === 'acervo' ? ACERVOS : CATEGORIAS;
     return [...nomes].sort((x, y) => Number(y === palpite?.valor) - Number(x === palpite?.valor)).map((n) => ({ id: n, nome: n, nota: n === palpite?.valor ? 'sugerido' : undefined }));
   };
-  const atracoesAVista = atracoes.filter((a) => (pilula === 'novos' ? a.novo : !pilula || r.faltasDaAtracao(a).includes(pilula as CampoDaAtracao) || ficam.has(a.id)));
+  const atracoesAVista = atracoes.filter((a) => (!pilula || r.faltasDaAtracao(a).includes(pilula as CampoDaAtracao) || ficam.has(a.id)));
 
   /* ── Produções ── */
   /** "18/12" vira 1218, para ordenar; sem data, vai para o fim. */
@@ -958,16 +939,14 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
   const atracoesParaLigar = [...new Set([...ATRACOES_PARA_LIGAR, ...cadastradasHoje])];
 
   /* ── Duplicadas ── */
-  const certezaDe = (c: Caso) => analisar(c, r.cardsAbertos(c)).certeza;
-  const casosAVista = casos.filter((c) => (pilula === 'novos' ? c.novo : !pilula || certezaDe(c) === pilula));
-  const casoAtivo = casosAVista.find((c) => c.id === ativo) ?? (largo ? casosAVista[0] : undefined);
+  const casoAtivo = casos.find((c) => c.id === ativo);
 
   /* ── o lote: só o que está à vista, com o palpite ── */
   const doLote: DoLote[] = [];
   if (aba === 'atracoes')
     for (const a of atracoesAVista)
       for (const campo of r.faltasDaAtracao(a)) {
-        if (pilula && pilula !== 'novos' && campo !== pilula) continue;
+        if (pilula && campo !== pilula) continue;
         // o caminho não vai no lote: a sugestão dele é incompleta, e a pessoa completa na linha
         const p = campo === 'projeto' || campo === 'output' ? undefined : a.palpites[campo];
         const liga = p && campo === 'keys' ? esperamPelaKey(p.valor) : [];
@@ -1044,12 +1023,10 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
   /* ── as pílulas de cada lista: cada uma conta o que mostra ── */
   const pilulas: { id: string; nome: string; n: number }[] =
     aba === 'atracoes'
-      ? [...CAMPOS_DA_ATRACAO.map((c) => ({ id: c, nome: `sem ${NOME_DO_CAMPO[c]}`, n: atracoes.filter((a) => r.faltasDaAtracao(a).includes(c)).length })), { id: 'novos', nome: 'desde ontem', n: atracoes.filter((a) => a.novo).length }]
+      ? [...CAMPOS_DA_ATRACAO.map((c) => ({ id: c, nome: `sem ${NOME_DO_CAMPO[c]}`, n: atracoes.filter((a) => r.faltasDaAtracao(a).includes(c)).length }))]
       : aba === 'producoes'
         ? [{ id: 'atracao', nome: 'sem atração', n: producoes.filter((p) => r.faltasDaProducao(p).includes('atracao')).length }, { id: 'redator', nome: 'sem redator', n: producoes.filter((p) => r.faltasDaProducao(p).includes('redator')).length }]
-        : aba === 'duplicadas'
-          ? [{ id: 'firme', nome: 'palpite firme', n: casos.filter((c) => certezaDe(c) === 'firme').length }, { id: 'confira', nome: 'confira', n: casos.filter((c) => certezaDe(c) === 'confira').length }, { id: 'sem', nome: 'sem palpite', n: casos.filter((c) => certezaDe(c) === 'sem').length }, { id: 'novos', nome: 'desde ontem', n: casos.filter((c) => c.novo).length }]
-          : [];
+        : [];
 
   const linhaAtiva = (id: string) => ativo === id;
   const escolher = (id: string) => setAtivo((a) => (a === id && !largo ? null : id));
@@ -1135,7 +1112,7 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
                         const liga = p && c === 'keys' ? esperamPelaKey(p.valor) : [];
                         const categoria = r.valor(a.id, 'categoria') ?? a.categoria;
                         const caminho = c === 'projeto' || c === 'output';
-                        return <Falta key={c} campo={c} de={a.nome} palpite={caminho ? undefined : p} certo={caminho ? parteCerta(p?.valor, categoria) : undefined} opcoes={opcoesDaAtracao(c, p)} gravar={(v) => gravarNaAtracao(a, c, v)} conferir={conferirNaAtracao(a, c)} extra={liga.length ? ` · liga ${plural(liga.length, 'Produção', 'Produções')}: ${porPraca(liga)}` : undefined} dica={caminho ? `A sugestão vai até a pasta de ${categoria}. Complete o caminho.` : undefined} />;
+                        return <Falta key={c} campo={c} de={a.nome} palpite={caminho ? undefined : p} certo={caminho ? parteCerta(p?.valor, categoria) : undefined} opcoes={opcoesDaAtracao(c, p)} gravar={(v) => gravarNaAtracao(a, c, v)} conferir={conferirNaAtracao(a, c)} extra={liga.length ? ` · liga ${plural(liga.length, 'Produção', 'Produções')}: ${porPraca(liga)}` : undefined} />;
                       })}
                     </div>
                     {!largo && (
@@ -1172,10 +1149,9 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
               }}
             </Vagas>
           ) : aba === 'duplicadas' ? (
-            <Vagas itens={casosAVista} chave={(c) => c.id} vazio={fim}>
+            <Vagas itens={casos} chave={(c) => c.id} vazio={fim}>
               {(c) => {
                 const abertos = r.cardsAbertos(c);
-                const certeza = certezaDe(c);
                 const ativa = casoAtivo?.id === c.id;
                 return (
                   <div className="pr-linha pr-linha-caso" data-linha={c.id} data-ativa={ativa || undefined}>
@@ -1183,11 +1159,6 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
                       <Novo novo={c.novo} />
                       <b>{c.titulo}</b>
                       <SeloDaPraca praca={c.praca} />
-                      {pilula !== certeza && (
-                        <span className="pr-certeza" data-certeza={certeza}>
-                          <BolinhaDeEstado estado={BOLINHA_DA_CERTEZA[certeza]} /> {NOME_DA_CERTEZA[certeza]}
-                        </span>
-                      )}
                       <span className="pr-sub">{c.mesmoCard ? 'o mesmo card, duas vezes' : plural(abertos.length, 'card', 'cards')}</span>
                       {!largo && <Icone nome="baixo" tam={13} />}
                     </button>

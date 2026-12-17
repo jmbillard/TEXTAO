@@ -124,8 +124,6 @@
 
 /* as Duplicadas: a linha do caso e a comparação, um card por linha */
 .pr-linha-caso { grid-template-columns: minmax(0, 1fr); }
-.pr-certeza { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--tinta2); white-space: nowrap; }
-.pr-certeza[data-certeza='confira'] { color: var(--falta); }
 .pr-linha-caso .pr-sub { flex: 1 1 100%; }
 .pr-caso { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 /* aberto dentro da linha, o caso não repete o nome: a linha já diz */
