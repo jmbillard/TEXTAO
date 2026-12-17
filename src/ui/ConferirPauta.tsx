@@ -4,7 +4,7 @@ import { Riscado } from './Riscado';
 import { NomeComVersoes } from './CodigoDasVersoes';
 import { horarioNoPadrao, lerDemanda, type DiaDaEscala, type PosicaoDaEscala, type PublicacaoDoDia } from '../modelo/escala';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
-import { diaVizinho } from '../modelo/pauta';
+import { diaEHoraEmSaoPaulo, diaVizinho, horaEmSaoPaulo } from '../modelo/pauta';
 import { partes } from './pecasDaPauta';
 import { dataPorExtenso } from './util';
 import './conferirPauta.css';
@@ -32,9 +32,13 @@ function NoTeable({ dados }: { dados: DiaDaEscala }) {
 
 const diaMes = (iso: string) => `${partes(iso).dia}/${partes(iso).mes + 1}`;
 /** "18h42", no horário de São Paulo. */
-const hora = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).replace(':', 'h');
+const comH = (hora: string) => hora.replace(':', 'h');
+const hora = (iso: string) => comH(horaEmSaoPaulo(new Date(iso)));
 /** "27/11 às 18h42". */
-const quando = (iso: string) => `${diaMes(new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }))} às ${hora(iso)}`;
+function quando(iso: string) {
+  const q = diaEHoraEmSaoPaulo(iso);
+  return `${diaMes(q.dia)} às ${comH(q.hora)}`;
+}
 const quantas = (n: number, uma: string, varias: string) => `${n} ${n === 1 ? uma : varias}`;
 
 /** As posições como o servidor grava: sem as linhas de demanda e de aviso vazias. */

@@ -351,9 +351,10 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
 /**
  * A aba Manutenção (#602), com o servidor de verdade: o card 0002 movido para outro quadro (a Produção fora do Trello,
  * ligada ao caso de SP) e o apagar do card 0007 que parou no Teable. Os dois avisos aparecem; o "ver" do Também abre o
- * caso nas Duplicadas; "Manter sem card" e "Deixar no Teable" tiram o aviso, e o Desfazer da caixinha o devolve; "Apagar
- * a Produção…" abre a confirmação com a conferência, e o Desfazer devolve; a recusa do "Tentar de novo" (o servidor do
- * e2e não tem o Teable para apagar a linha) fica no aviso; o passo vai aos Resolvidos. No fim, o banco volta como estava.
+ * caso nas Duplicadas sem remontar a tela; "Manter sem card" e "Deixar no Teable" tiram o aviso, e o Desfazer da
+ * caixinha o devolve; "Apagar a Produção…" (só no PROMeiro) abre a confirmação com a conferência, e o Desfazer devolve;
+ * a recusa do "Tentar de novo" (o servidor do e2e não tem o Teable para apagar a linha) fica no aviso; o passo vai aos
+ * Resolvidos; no modo só olhar, o Apagar e o "Tentar de novo" não aparecem. No fim, o banco volta como estava.
  */
 async function naManutencao(navegador, servidor, aparelho, tema) {
   const nome = `${aparelho}-${tema === 'dark' ? 'escuro' : 'claro'}-manutencao`;
@@ -366,6 +367,8 @@ async function naManutencao(navegador, servidor, aparelho, tema) {
   mudar('apagada', JSON.stringify(parou), parada);
 
   const { ctx, p, erros } = await abrirTela(navegador, servidor, '#/pendencias/manutencao', { pessoa: CHEFE, vocab: VOCAB, aparelho, contexto: { colorScheme: tema } });
+  // a tela que cai e a proteção remonta (#266) não é erro de página: conta aqui
+  p.on('console', (m) => m.type() === 'error' && /não abriu/.test(m.text()) && erros.push(m.text()));
   const avisos = p.locator('.pd-lista .vaga-y:not(.saindo) .am-aviso');
   const aviso = (id) => p.locator(`.am-aviso[data-linha="${id}"]`);
   const contar = (n) => p.waitForFunction((n) => document.querySelectorAll('.pd-lista .vaga-y:not(.saindo) .am-aviso').length === n, n, { timeout: 10000 });
@@ -385,12 +388,15 @@ async function naManutencao(navegador, servidor, aparelho, tema) {
   await coerente(p, `${nome}, a lista`);
   await capturar(p, `${nome}-1-lista`);
 
-  // o "ver" do Também abre o caso nas Duplicadas
+  // o "ver" do Também abre o caso nas Duplicadas, na mesma tela (a troca de aba não remonta), com o foco no caso
+  await p.evaluate(() => void (window.__telaDasPendencias = document.querySelector('.pendencias')));
   await fora.locator('.am-tambem button').click();
   await p.waitForFunction(() => location.hash === '#/pendencias/duplicadas');
   const casoAberto = aparelho === 'celular' ? p.locator('.pd-linha[data-ativa] .comparacao-cards, .pd-linha .pd-linha-nome[aria-expanded="true"]') : p.locator('.pd-painel .pd-caso-titulo');
   await casoAberto.first().waitFor({ timeout: 10000 });
   if (aparelho !== 'celular') assert.equal(await texto(casoAberto), SP, 'o caso ligado aberto');
+  assert.equal(await p.evaluate(() => window.__telaDasPendencias === document.querySelector('.pendencias')), true, 'a troca de aba não remonta a tela');
+  await p.waitForFunction(() => document.activeElement?.closest('.pd-linha')?.querySelector('.pd-linha-nome b')?.textContent === document.querySelector('.pd-linha[data-ativa] .pd-linha-nome b')?.textContent, null, { timeout: 5000 });
   await p.locator('.pd-abas [role="tab"]').nth(3).click();
   await contar(2);
 
@@ -412,7 +418,7 @@ async function naManutencao(navegador, servidor, aparelho, tema) {
   const confirma = fora.locator('.confirmar-apagar');
   await confirma.waitFor();
   assert.equal(await foco(p), 'Cancelar', 'o foco no Cancelar');
-  assert.equal(await texto(confirma.locator('.confirmar-apagar-texto')), `Apaga a Produção ${SP} no PROMeiro e a linha dela no Teable. O card continua no outro quadro.`);
+  assert.equal(await texto(confirma.locator('.confirmar-apagar-texto')), `Apaga a Produção ${SP} só no PROMeiro: a linha dela e as artes do acervo ficam no Teable. O card continua no outro quadro.`);
   const apagar = confirma.getByRole('button', { name: 'Apagar a Produção' });
   assert.equal(await apagar.isDisabled(), true, 'a conferência antes do apagar');
   await confirma.locator('.confirmar-apagar-visto input').check();
@@ -456,6 +462,14 @@ async function naManutencao(navegador, servidor, aparelho, tema) {
   await p.waitForTimeout(350);
   await coerente(p, `${nome}, os Resolvidos`);
   await capturar(p, `${nome}-5-resolvidos`);
+
+  // no modo só olhar, a Produção fora do Trello fica só com "Manter sem card"
+  await api('/duplicadas/modo', { soOlhar: true });
+  await p.reload();
+  await p.locator('.pd-abas [role="tab"]').nth(3).click();
+  await fora.waitFor({ timeout: 30000 });
+  assert.deepEqual(await fora.locator('.am-acoes button').allTextContents(), ['Manter sem card'], 'o só olhar esconde o Apagar');
+  await api('/duplicadas/modo', { soOlhar: false });
   assert.deepEqual(erros, [], `${nome}: erros na página`);
   await ctx.close();
 

@@ -864,7 +864,9 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     ),
     /* ---------- apagar no card aberto e o card fora do Trello (#297) ---------- */
     mudarApagada: db.prepare('UPDATE producoes SET apagada = ? WHERE id = ?'),
-    apagadasPendentes: db.prepare("SELECT id, apagada FROM producoes WHERE apagada IS NOT NULL AND apagada LIKE '%\"pendente\"%'"),
+    apagadasCom: db.prepare("SELECT id, apagada FROM producoes WHERE apagada IS NOT NULL AND apagada LIKE '%\"' || ? || '\"%'"),
+    apagadasDesde: db.prepare("SELECT id, card_id, apagada FROM producoes WHERE apagada IS NOT NULL AND json_extract(apagada, '$.em') >= ?"),
+    saidaDoTrello: db.prepare('SELECT fora_do_trello FROM producoes WHERE id = ?'),
     mudarForaDoTrello: db.prepare('UPDATE producoes SET fora_do_trello = ? WHERE id = ?'),
     /* ---------- o aviso do Trello em dia (#322) ---------- */
     // o último evento da família, inteiro: o aviso que só repete o estado dela (o espelho do que o PROMeiro fez) não entra
@@ -2383,6 +2385,8 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     return l ? { ...andamentoDaProducao(l), ignorar: ignorarCard({ etiquetas: etiquetasDaLinha(l), claquete: l.claquete }) } : null;
   }
 
+  const apagadasCom = (estado) => q.apagadasCom.all(estado).map((l) => ({ id: l.id, apagada: lerApagada(l.apagada) })).filter((x) => x.apagada);
+
   return {
     /** Os ids das Produções que podem ter estado no período da API das Produções (#185): entraram antes de `antesDe` e
         não foram entregues antes de `desde` (ISO), sem as arquivadas. */
@@ -2579,7 +2583,17 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     /** Muda o apagar guardado (#297: o Trello feito ou que falhou, com o número do Registro). */
     mudarApagada: (id, apagada) => void q.mudarApagada.run(JSON.stringify(apagada), id),
     /** As apagadas que esperam sair do Trello (#297) ou do Teable (a lixeira das Duplicadas): [{ id, apagada }]. */
-    apagadasPendentes: () => q.apagadasPendentes.all().map((l) => ({ id: l.id, apagada: lerApagada(l.apagada) })).filter((x) => x.apagada?.trello === 'pendente' || x.apagada?.teable === 'pendente'),
+    apagadasPendentes: () => apagadasCom('pendente').filter((x) => x.apagada.trello === 'pendente' || x.apagada.teable === 'pendente'),
+    /** As apagadas com algum passo do apagar no `estado` ('pendente', 'falhou'…): [{ id, apagada }]; quem chama confere
+        qual passo. */
+    apagadasCom,
+    /** As apagadas desde `iso` (a hora do apagar): [{ id, cardId, apagada }]. */
+    apagadasDesde: (iso) => q.apagadasDesde.all(iso).map((l) => ({ id: l.id, cardId: l.card_id ?? null, apagada: lerApagada(l.apagada) })).filter((x) => x.apagada),
+    /** A saída do Trello de agora, inteira ({ como, em }), ou null no Trello (#297, #602). */
+    saidaDoTrello(id) {
+      const texto = typeof id === 'string' && id ? q.saidaDoTrello.get(id)?.fora_do_trello : null;
+      return lerForaDoTrello(texto) ? { como: lerForaDoTrello(texto), em: lerApagada(texto).em ?? null } : null;
+    },
     /** Liga ao Roteiro do envio a Produção do card que ainda não tem (#322: o aviso do card novo chega antes de o envio
         terminar). @returns se ligou */
     ligarORoteiroDoCard(cardId) {

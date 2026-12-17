@@ -21,6 +21,8 @@ interface AvisoBase {
   codigo: string;
   /** quando aconteceu (ISO): a saída do Trello, ou o apagar */
   em: string | null;
+  /** o card que ainda abre no Trello (o movido para outro quadro); null sem ele */
+  url: string | null;
   tambem: CasoLigado | null;
 }
 
@@ -29,10 +31,7 @@ export interface ForaDoTrello extends AvisoBase {
   tipo: 'fora';
   /** apagado no quadro, ou movido para outro quadro (o link ainda abre) */
   como: 'apagado' | 'movido';
-  url: string | null;
   artes: { entregues: number; total: number };
-  /** a Produção que recebe o acervo no apagar: a outra do caso de Duplicadas ligado */
-  fica: string | null;
   /** o código do card que a pessoa apagou hoje nas Duplicadas deixando este (o "Você apagou hoje a duplicada") */
   apagadaHoje: string | null;
 }

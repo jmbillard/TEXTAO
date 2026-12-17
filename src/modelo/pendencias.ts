@@ -341,20 +341,16 @@ function daLista<K extends IdDaListaAResolver>(id: K, todos: readonly ItemDa<K>[
 /** As Pendências na praça escolhida e com a busca, que procura sem acento nem caixa nos textos de cada lista. */
 export function pendencias(entrada: EntradaDasPendencias, pedido: Pedido = {}): Pendencias {
   const passos = [...entrada.itens.resolvidos].sort(RESOLVIDOS.ordem);
-  const itens = { resolvidos: naBusca(RESOLVIDOS, passos, pedido.busca ?? '') } as ItensDasPendencias;
-  const noutrasPracas = {} as Record<IdDaListaAResolver, boolean>;
-  const pilulas = {} as Record<IdDaListaAResolver, FiltroDaLista[]>;
+  const da = <K extends IdDaListaAResolver>(id: K) => daLista(id, entrada.itens[id], pedido);
+  const l = { atracoes: da('atracoes'), producoes: da('producoes'), duplicadas: da('duplicadas'), manutencao: da('manutencao') };
+  const itens: ItensDasPendencias = { atracoes: l.atracoes.itens, producoes: l.producoes.itens, duplicadas: l.duplicadas.itens, manutencao: l.manutencao.itens, resolvidos: naBusca(RESOLVIDOS, passos, pedido.busca ?? '') };
+  const porLista = <T>(f: (x: (typeof l)[IdDaListaAResolver]) => T): Record<IdDaListaAResolver, T> => ({ atracoes: f(l.atracoes), producoes: f(l.producoes), duplicadas: f(l.duplicadas), manutencao: f(l.manutencao) });
   const listas = ORDEM_DAS_LISTAS.map((id): ContagemDaLista<IdDaListaAResolver> => {
-    // a lista que o servidor (de antes) não mandou vale vazia
-    const l = daLista(id, entrada.itens[id] ?? [], pedido);
-    (itens as Record<IdDaListaAResolver, unknown[]>)[id] = l.itens;
-    noutrasPracas[id] = l.noutrasPracas;
-    pilulas[id] = l.pilulas;
     const { nome, icone, praca } = LISTAS_A_RESOLVER[id];
-    return { id, nome, icone, total: l.total, comPraca: !!praca, desligada: entrada.desligadas.includes(id) };
+    return { id, nome, icone, total: l[id].total, comPraca: !!praca, desligada: entrada.desligadas.includes(id) };
   });
   const resolvidos: ContagemDaLista<'resolvidos'> = { id: 'resolvidos', nome: RESOLVIDOS.nome, icone: RESOLVIDOS.icone, total: passos.filter(seDesfaz).length, comPraca: false, desligada: false };
-  return { listas, resolvidos, itens, noutrasPracas, pilulas, repetidas: claquetesRepetidas(entrada.itens.producoes ?? []) };
+  return { listas, resolvidos, itens, noutrasPracas: porLista((x) => x.noutrasPracas), pilulas: porLista((x) => x.pilulas), repetidas: claquetesRepetidas(entrada.itens.producoes) };
 }
 
 /** As claquetes que se repetem entre os itens: a tela mostra o código do card ao lado delas (#597). O servidor conta

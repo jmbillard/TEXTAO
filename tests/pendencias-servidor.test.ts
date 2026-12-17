@@ -55,7 +55,7 @@ async function preparado(env: Record<string, string> = {}) {
   // o Trello que segura o DELETE do card até o teste soltar (o card saindo do Trello)
   const trelloPreso = { sim: false, soltar: () => {}, chegou: Promise.resolve() };
   // o Trello que recusa o DELETE do card (o apagar que parou no Trello, #602)
-  const trelloRecusa = { sim: false };
+  const trelloRecusa = { sim: false, status: 500 };
   let chegou = () => {};
   trelloPreso.chegou = new Promise<void>((ok) => (chegou = ok));
   const buscar = async (endereco: string, init: RequestInit = {}) => {
@@ -64,7 +64,7 @@ async function preparado(env: Record<string, string> = {}) {
     const metodo = init.method ?? 'GET';
     pedidosAoTrello.push(`${metodo} ${url.pathname}`);
     const doCard = /^\/1\/cards\/([0-9a-f]{24})$/.exec(url.pathname);
-    if (doCard && metodo === 'DELETE' && trelloRecusa.sim) return new Response('{"message":"falha de mentira"}', { status: 500 });
+    if (doCard && metodo === 'DELETE' && trelloRecusa.sim) return new Response('{"message":"falha de mentira"}', { status: trelloRecusa.status });
     if (doCard && metodo === 'DELETE' && trelloPreso.sim) {
       chegou();
       await new Promise<void>((ok) => (trelloPreso.soltar = ok));
@@ -396,9 +396,11 @@ describe('a Manutenção das Pendências', () => {
     return s.app.apagarNoTrelloAgora(producao);
   };
   const naoGet = (pedidos: string[]) => pedidos.filter((p) => !p.startsWith('GET '));
+  /** Com o modo só olhar desligado: o Apagar e o "Tentar de novo" escrevem. */
+  const livre = () => preparado({ DUPLICADAS_SO_OLHAR: '0' });
 
   it('a Produção fora do Trello aparece com o caso de Duplicadas ligado; o arquivado não é aviso', async () => {
-    const s = await preparado();
+    const s = await livre();
     const [um, dois] = [await idDoRegistro(s, 'recUm'), await idDoRegistro(s, 'recDois')];
     // a Produção arquivada (a do card 0001) não é aviso, nem o card arquivado no Trello
     foraDoTrello(s, um, 'movido');
@@ -406,13 +408,13 @@ describe('a Manutenção das Pendências', () => {
     foraDoTrello(s, await idDoRegistro(s, 'recTres'), 'arquivado');
     const caso = (await s.ler()).itens.duplicadas.find((c) => c.titulo === VIRADA)!;
     expect(await avisos(s)).toEqual([
-      { id: `fora:${dois}`, tipo: 'fora', producao: dois, titulo: VIRADA, praca: 'SP', codigo: '0002', em: expect.any(String), como: 'movido', url: `https://trello.com/c/${card(2)}`, artes: { entregues: 0, total: 1 }, tambem: { caso: caso.id, codigos: ['0001'] }, fica: um, apagadaHoje: null },
+      { id: `fora:${dois}`, tipo: 'fora', producao: dois, titulo: VIRADA, praca: 'SP', codigo: '0002', em: expect.any(String), como: 'movido', url: `https://trello.com/c/${card(2)}`, artes: { entregues: 0, total: 1 }, tambem: { caso: caso.id, codigos: ['0001'] }, apagadaHoje: null },
     ]);
     expect(pendencias(await s.ler()).listas.find((l) => l.id === 'manutencao')).toMatchObject({ nome: 'Manutenção', icone: 'ajustes', total: 1 });
   });
 
   it('"Manter sem card" tira o aviso, vira um passo, e o desfazer traz o aviso de volta; o card que sai de novo avisa de novo', async () => {
-    const s = await preparado();
+    const s = await livre();
     const sem = await idDoRegistro(s, 'recTres');
     foraDoTrello(s, sem, 'apagado');
     const r = await s.post('/api/pendencias/manter-sem-card', { producao: sem });
@@ -432,26 +434,74 @@ describe('a Manutenção das Pendências', () => {
     expect((await s.post('/api/pendencias/manter-sem-card', { producao: await idDoRegistro(s, 'recQuatro') })).status).toBe(404);
   });
 
-  it('"Apagar a Produção" fora do Trello: sai do PROMeiro, nada vai ao Trello, a linha sai do Teable; o desfazer devolve antes do prazo', async () => {
-    const s = await preparado();
+  it('"Apagar a Produção" fora do Trello é só no PROMeiro: nada vai ao Trello nem ao Teable, e o desfazer vale depois dos 60 s', async () => {
+    const s = await livre();
     const sem = await idDoRegistro(s, 'recTres');
     foraDoTrello(s, sem, 'apagado');
-    expect(await (await s.post('/api/pendencias/apagar', { producao: sem, fica: null, lista: 'manutencao' })).json()).toMatchObject({ feito: true, trello: false, teable: true });
+    const r = await s.post('/api/pendencias/apagar', { producao: sem, fica: null, lista: 'manutencao' });
+    expect(await r.json()).toMatchObject({ feito: true, trello: false, passo: expect.any(String) });
     expect(await avisos(s)).toEqual([]);
     const passo = await ultimoPasso(s);
     expect(passo).toMatchObject({ lista: 'manutencao', texto: `${PRAIA}: apagada a Produção do card 0003, que já tinha saído do Trello`, itens: [{ verbo: 'Devolver a Produção', naoDesfaz: null }] });
+    // passado o prazo da caixinha, nada sai: a linha (com as artes do acervo) fica no Teable
+    expect(await passarDoPrazo(s, sem)).toBeNull();
+    expect(s.teable.estado.pedidos.filter((p: string) => p.startsWith('DELETE'))).toEqual([]);
+    expect(naoGet(s.pedidosAoTrello)).toEqual([]);
+    expect((await ultimoPasso(s)).itens[0].naoDesfaz).toBeNull();
     expect((await desfazer(s, passo)).status).toBe(200);
     expect((await avisos(s)).map((a) => a.id)).toEqual([`fora:${sem}`]);
-    // apagado de novo, passa do prazo: a linha sai do Teable e o card não vai ao Trello
-    expect((await s.post('/api/pendencias/apagar', { producao: sem, fica: null, lista: 'manutencao' })).status).toBe(200);
-    expect(await passarDoPrazo(s, sem)).toMatchObject({ ok: true });
-    expect(s.teable.estado.pedidos).toContain('DELETE /api/table/tblFalso_bseFalso_ARTE_producao/record/recTres');
+  });
+
+  it('o card que voltou ao Trello não se apaga pela Manutenção', async () => {
+    const s = await livre();
+    const sem = await idDoRegistro(s, 'recTres');
+    foraDoTrello(s, sem, 'apagado');
+    expect((await avisos(s)).map((a) => a.id)).toEqual([`fora:${sem}`]);
+    // o card volta ao quadro antes do clique
+    s.db.prepare('UPDATE producoes SET fora_do_trello = NULL WHERE id = ?').run(sem);
+    const r = await s.post('/api/pendencias/apagar', { producao: sem, fica: null, lista: 'manutencao' });
+    expect(r.status).toBe(409);
+    expect((await r.json()).erro).toMatch(/voltou ao Trello/);
+    await passarDoPrazo(s, sem);
     expect(naoGet(s.pedidosAoTrello)).toEqual([]);
+    expect((await s.ler()).itens.resolvidos).toEqual([]);
+  });
+
+  it('o modo só olhar vale no servidor: o Apagar e o "Tentar de novo" são recusados; manter sem card e deixar no Teable ficam', async () => {
+    const s = await preparado();
+    const sem = await idDoRegistro(s, 'recTres');
+    foraDoTrello(s, sem, 'apagado');
+    const apagar = await s.post('/api/pendencias/apagar', { producao: sem, fica: null, lista: 'manutencao' });
+    expect(apagar.status).toBe(403);
+    expect((await apagar.json()).erro).toMatch(/só olhar/);
+    expect((await s.post('/api/pendencias/manter-sem-card', { producao: sem })).status).toBe(200);
+    // o apagar que parou no Teable (pela lixeira das Duplicadas, que o só olhar não tranca)
+    const cinco = await idDoRegistro(s, 'recCinco');
+    expect((await s.post('/api/pendencias/apagar', { producao: cinco, fica: null })).status).toBe(200);
+    s.teable.estado.falhar = (metodo: string) => metodo === 'DELETE';
+    await passarDoPrazo(s, cinco);
+    s.teable.estado.falhar = null;
+    const deletes = s.teable.estado.pedidos.filter((p: string) => p.startsWith('DELETE')).length;
+    expect((await s.post('/api/pendencias/tentar-de-novo', { producao: cinco })).status).toBe(403);
+    expect(s.teable.estado.pedidos.filter((p: string) => p.startsWith('DELETE')).length).toBe(deletes);
+    expect((await s.post('/api/pendencias/deixar-no-teable', { producao: cinco })).status).toBe(200);
+  });
+
+  it('o apagar que parou no Trello com o card que já sumiu de lá (404): o "Tentar de novo" termina e o aviso some', async () => {
+    const s = await livre();
+    const [um, dois] = [await idDoRegistro(s, 'recUm'), await idDoRegistro(s, 'recDois')];
+    expect((await s.post('/api/pendencias/apagar', { producao: um, fica: dois })).status).toBe(200);
+    s.trelloRecusa.sim = true;
+    await passarDoPrazo(s, um);
+    expect((await avisos(s)).map((a) => a.id)).toEqual([`apagar:${um}`]);
+    // alguém apaga o card à mão no Trello: o DELETE seguinte responde 404
+    s.trelloRecusa.status = 404;
+    expect((await s.post('/api/pendencias/tentar-de-novo', { producao: um })).status).toBe(200);
     expect(await avisos(s)).toEqual([]);
   });
 
   it('o aviso diz que a pessoa apagou hoje a duplicada dele nas Duplicadas', async () => {
-    const s = await preparado();
+    const s = await livre();
     const [um, dois] = [await idDoRegistro(s, 'recUm'), await idDoRegistro(s, 'recDois')];
     expect((await s.post('/api/pendencias/apagar', { producao: um, fica: dois })).status).toBe(200);
     foraDoTrello(s, dois, 'movido');
@@ -462,12 +512,12 @@ describe('a Manutenção das Pendências', () => {
   });
 
   it('o apagar que parou no Teable aparece; "Deixar no Teable" tira o aviso e o desfazer o traz de volta', async () => {
-    const s = await preparado();
+    const s = await livre();
     const sem = await idDoRegistro(s, 'recCinco');
     expect((await s.post('/api/pendencias/apagar', { producao: sem, fica: null })).status).toBe(200);
     s.teable.estado.falhar = (metodo: string) => metodo === 'DELETE';
     expect(await passarDoPrazo(s, sem)).toMatchObject({ status: 502 });
-    expect(await avisos(s)).toEqual([{ id: `apagar:${sem}`, tipo: 'apagar', producao: sem, titulo: 'Sem Card Fictício 22/12 SP', praca: 'SP', codigo: '', em: expect.any(String), por: expect.any(String), teable: true, trello: false, erro: expect.any(String), tambem: null }]);
+    expect(await avisos(s)).toEqual([{ id: `apagar:${sem}`, tipo: 'apagar', producao: sem, titulo: 'Sem Card Fictício 22/12 SP', praca: 'SP', codigo: '', em: expect.any(String), url: null, por: expect.any(String), teable: true, trello: false, erro: expect.any(String), tambem: null }]);
     const r = await s.post('/api/pendencias/deixar-no-teable', { producao: sem });
     expect(r.status).toBe(200);
     expect(await avisos(s)).toEqual([]);
@@ -479,7 +529,7 @@ describe('a Manutenção das Pendências', () => {
   });
 
   it('"Tentar de novo" no Teable: falhou de novo, o aviso fica; respondeu, a linha sai e o aviso some', async () => {
-    const s = await preparado();
+    const s = await livre();
     const sem = await idDoRegistro(s, 'recCinco');
     expect((await s.post('/api/pendencias/apagar', { producao: sem, fica: null })).status).toBe(200);
     s.teable.estado.falhar = (metodo: string) => metodo === 'DELETE';
@@ -495,7 +545,7 @@ describe('a Manutenção das Pendências', () => {
   });
 
   it('"Tentar de novo" refaz só o que falhou: com o acervo já passado, só o card vai ao Trello', async () => {
-    const s = await preparado();
+    const s = await livre();
     const [um, dois] = [await idDoRegistro(s, 'recUm'), await idDoRegistro(s, 'recDois')];
     expect((await s.post('/api/pendencias/apagar', { producao: um, fica: dois })).status).toBe(200);
     s.trelloRecusa.sim = true;
@@ -514,7 +564,7 @@ describe('a Manutenção das Pendências', () => {
   });
 
   it('"Tentar de novo" depois do acervo que falhou refaz o acervo e o Trello', async () => {
-    const s = await preparado();
+    const s = await livre();
     const [um, dois] = [await idDoRegistro(s, 'recUm'), await idDoRegistro(s, 'recDois')];
     expect((await s.post('/api/pendencias/apagar', { producao: um, fica: dois })).status).toBe(200);
     s.teable.estado.falhar = (metodo: string) => metodo === 'PATCH';
@@ -529,7 +579,7 @@ describe('a Manutenção das Pendências', () => {
   });
 
   it('só o Administrador age na Manutenção', async () => {
-    const s = await preparado();
+    const s = await livre();
     darPapel(s.db, 'ana@empresa.com', 'designer');
     for (const caminho of ['/api/pendencias/manter-sem-card', '/api/pendencias/tentar-de-novo', '/api/pendencias/deixar-no-teable'])
       for (const pedir of [s.como('ana@empresa.com'), s.como(CHEFE, 'designer')]) expect((await pedir(caminho, { method: 'POST', body: '{}' })).status).toBe(403);

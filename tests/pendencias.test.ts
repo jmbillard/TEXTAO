@@ -102,7 +102,7 @@ describe('os Resolvidos', () => {
 
 describe('a Manutenção (#602)', () => {
   const base = { tambem: null, codigo: '', url: null };
-  const fora = (id: string, praca: string, em: string, o: Partial<AvisoDaManutencao> = {}): AvisoDaManutencao => ({ ...base, id: `fora:${id}`, tipo: 'fora', producao: id, titulo: `Fora ${id} 01/12 ${praca}`, praca, em, como: 'apagado', artes: { entregues: 0, total: 0 }, fica: null, apagadaHoje: null, ...o }) as AvisoDaManutencao;
+  const fora = (id: string, praca: string, em: string, o: Partial<AvisoDaManutencao> = {}): AvisoDaManutencao => ({ ...base, id: `fora:${id}`, tipo: 'fora', producao: id, titulo: `Fora ${id} 01/12 ${praca}`, praca, em, como: 'apagado', artes: { entregues: 0, total: 0 }, apagadaHoje: null, ...o }) as AvisoDaManutencao;
   const parou = (id: string, praca: string, em: string): AvisoDaManutencao => ({ ...base, id: `apagar:${id}`, tipo: 'apagar', producao: id, titulo: `Parou ${id} 02/12 ${praca}`, praca, codigo: `cc${id}`, em, por: 'Pessoa Fictícia', teable: true, trello: false, erro: null });
   const AVISOS = [fora('p1', 'SP', dia(9)), parou('p2', 'RJ', dia(3)), fora('p3', 'SP', dia(5))];
 

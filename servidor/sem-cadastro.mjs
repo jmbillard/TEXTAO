@@ -5,10 +5,9 @@
  */
 import { atracaoPelaEstrutura } from '../src/modelo/estruturaDaClaquete.ts';
 import { pracasRegistradas } from '../src/modelo/pracas.ts';
-import { JANELA_EM_DIAS } from './pendencias.mjs';
+import { inicioDaJanela, JANELA_EM_DIAS } from './passos-das-pendencias.mjs';
 import { chaveDaAtracao } from './trello.mjs';
 
-const DIA = 86_400_000;
 /** Quantas claquetes reconhecidas a amostra leva (as mais recentes): as tiras da comemoração do Sem cadastro zerado. */
 const AMOSTRA_RECONHECIDAS = 20;
 /** Quantas claquetes de cada key vão junto (as mais novas). */
@@ -97,7 +96,7 @@ export const keysSemCadastro = (claquetes, programas, ignoradas = new Set(), pra
  */
 export function criarSemCadastro({ claquetesDaFila, claquetesDaProducao, programas, ignoradas, pracas, relogio = () => new Date() }) {
   return async function lerSemCadastro() {
-    const desde = new Date(relogio().getTime() - JANELA_EM_DIAS * DIA).toISOString();
+    const desde = inicioDaJanela(relogio());
     const claquetes = [...claquetesDaFila(desde), ...((await claquetesDaProducao(JANELA_EM_DIAS).catch(() => [])) ?? [])].filter((c) => c.claquete.trim());
     return semCadastro(claquetes, await programas(), ignoradas(), pracas);
   };

@@ -43,7 +43,7 @@ export const ESPERA_DO_TRELLO_MS = PRAZO_DO_APAGAR_MS + 5_000;
  * @param deps.prazoMs quanto o Trello espera depois do apagar
  * @param deps.agendar (f, ms) => um cancelador (setTimeout, nos testes outro)
  * @param deps.relogio () => o instante de agora
- * @returns { apagar, desfazer, desfazerOuRecriar, mudouDesde, tentarDeNovo, deixarNoTeable, voltarAAvisar, executar, retomar, parar }
+ * @returns { apagar, desfazer, desfazerOuRecriar, mudouDesde, queFalhou, paradas, tentarDeNovo, deixarNoTeable, voltarAAvisar, executar, retomar, parar }
  */
 export function criarApagarDoCard({ producoes, duplicadas, teable = () => null, prazoMs = ESPERA_DO_TRELLO_MS, agendar = agendarComTimeout, relogio = () => new Date() }) {
   const agendados = new Map(); // id da Produção → cancelar
@@ -150,6 +150,12 @@ export function criarApagarDoCard({ producoes, duplicadas, teable = () => null, 
     return null;
   }
 
+  /** As artes do acervo já religadas num apagar anterior que parou, mais as de agora. */
+  function comAsDeAntes(id, agora) {
+    const antes = producoes.uma(id)?.apagada?.religadas;
+    return [...new Set([...(Array.isArray(antes) ? antes : []), ...agora])];
+  }
+
   /**
    * A Produção apagada pela lixeira das Duplicadas: as artes do acervo passam para a que fica e, com `linha` (sem card
    * no Trello), a linha sai do Teable. Falhou, o card também fica no Trello: sem o acervo passado, a linha não pode sair.
@@ -161,7 +167,8 @@ export function criarApagarDoCard({ producoes, duplicadas, teable = () => null, 
       const fica = vivaQueFica(id);
       const religadas = fica?.teableRegistro ? await t.religarAcervo({ de: p.teableRegistro, para: fica.teableRegistro }) : [];
       if (linha) await t.apagarLinha(p.teableRegistro);
-      anotar(id, { teable: 'feito', ...(religadas.length ? { religadas } : {}) });
+      const todas = comAsDeAntes(id, religadas);
+      anotar(id, { teable: 'feito', ...(todas.length ? { religadas: todas } : {}) });
       const passaram = religadas.length ? `${religadas.length} arte(s) do acervo de ${p.claquete} passaram para a que fica` : '';
       if (linha) console.log(`[apagar] a linha de ${p.claquete} saiu do Teable${passaram ? ` (${passaram})` : ''}`);
       else if (passaram) console.log(`[apagar] ${passaram}`);
@@ -169,7 +176,9 @@ export function criarApagarDoCard({ producoes, duplicadas, teable = () => null, 
     } catch (e) {
       const erro = e instanceof Error ? e.message : String(e);
       console.warn(`[apagar] a linha de ${p.claquete} não saiu do Teable: ${erro}`);
-      anotar(id, { teable: 'falhou', ...(p.apagada.trello === 'pendente' ? { trello: 'falhou' } : {}), erro });
+      // o religar que parou no meio já passou parte do acervo: o Tentar de novo religa só o resto, e a cópia leva todas
+      const todas = comAsDeAntes(id, Array.isArray(e?.religadas) ? e.religadas : []);
+      anotar(id, { teable: 'falhou', ...(p.apagada.trello === 'pendente' ? { trello: 'falhou' } : {}), ...(todas.length ? { religadas: todas } : {}), erro });
       return { status: 502, erro };
     }
   }
@@ -205,6 +214,9 @@ export function criarApagarDoCard({ producoes, duplicadas, teable = () => null, 
   /** O que falhou no apagar ({ teable, trello }), ou null quando nada falhou. */
   const queFalhou = (a) => (a && (a.teable === 'falhou' || a.trello === 'falhou') ? { teable: a.teable === 'falhou', trello: a.trello === 'falhou' } : null);
 
+  /** Os apagares que pararam no meio: [{ id, apagada, falhou }] (o `falhou` do `queFalhou`). */
+  const paradas = () => producoes.apagadasCom('falhou').flatMap((x) => (queFalhou(x.apagada) ? [{ ...x, falhou: queFalhou(x.apagada) }] : []));
+
   /**
    * Refaz já o que falhou no apagar: o Teable que falhou volta a 'pendente' (e, com ele, o Trello que esperava por ele),
    * o Trello que falhou depois do Teable feito vai sozinho.
@@ -220,14 +232,14 @@ export function criarApagarDoCard({ producoes, duplicadas, teable = () => null, 
     producoes.mudarApagada(id, { ...semErro, ...(falhou.teable ? { teable: 'pendente' } : {}), ...(falhou.trello ? { trello: 'pendente' } : {}) });
     await executar(id);
     const depois = producoes.uma(id)?.apagada;
-    if (queFalhou(depois)) return { status: 502, corpo: { erro: `Parou de novo: ${depois.erro ?? 'sem resposta'}.` } };
+    if (queFalhou(depois)) return { status: 502, corpo: { erro: `Parou de novo: ${(depois.erro ?? 'sem resposta').replace(/\.$/, '')}.` } };
     return { status: 200, corpo: { feito: true, producao: id } };
   }
 
   /**
    * A linha fica no Teable: o apagar que parou só no Teable termina assim. Com o card ainda no Trello, não (sair dele
    * tira a linha pelo n8n).
-   * @returns { status, corpo }: 200 { feito, producao, marca } (a marca é a hora do apagar) | 404 | 409
+   * @returns { status, corpo, marca? }: 200 { feito, producao }, com a marca (a hora do apagar) | 404 | 409
    */
   function deixarNoTeable(id) {
     const a = typeof id === 'string' && id ? producoes.uma(id)?.apagada : null;
@@ -235,7 +247,7 @@ export function criarApagarDoCard({ producoes, duplicadas, teable = () => null, 
     if (!falhou) return { status: 409, corpo: { erro: 'Este apagar não parou no Teable.' } };
     if (!falhou.teable || falhou.trello) return { status: 409, corpo: { erro: 'O card ainda espera sair do Trello: tente de novo.' } };
     producoes.mudarApagada(id, { ...a, teable: 'deixada' });
-    return { status: 200, corpo: { feito: true, producao: id, marca: a.em } };
+    return { status: 200, corpo: { feito: true, producao: id }, marca: a.em };
   }
 
   /** O desfazer do `deixarNoTeable`: o apagar volta a ter parado no Teable. @returns { producao } | { erro } */
@@ -258,7 +270,7 @@ export function criarApagarDoCard({ producoes, duplicadas, teable = () => null, 
     agendados.clear();
   }
 
-  return { apagar, desfazer, desfazerOuRecriar, mudouDesde, queFalhou, tentarDeNovo, deixarNoTeable, voltarAAvisar, executar, retomar, parar };
+  return { apagar, desfazer, desfazerOuRecriar, mudouDesde, queFalhou, paradas, tentarDeNovo, deixarNoTeable, voltarAAvisar, executar, retomar, parar };
 }
 
 function agendarComTimeout(f, ms) {

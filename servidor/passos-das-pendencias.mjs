@@ -12,7 +12,8 @@
  *   - voltou(item, lido): o registro voltou por fora (outro desfazer): o item conta como desfeito;
  *   - conferir(item, lido): por que não se desfaz mais (o registro mudou, o desfazer sempre falharia), ou null;
  *   - confirma(item, lido)?: o que a tela mostra antes de desfazer, quando o desfazer pede confirmação, ou null;
- *   - desfazer(item, por, lido): Promise<{ erro } | { producao?, recriado? }>;
+ *   - desfazer(item, por, lido)?: Promise<{ erro } | { producao?, recriado? }>; o tipo sem ele não se desfaz (o
+ *     `conferir` diz por quê);
  *   - preparar()?: Promise<lido>, o que o tipo precisa ler antes (o cadastro das atrações): roda uma vez por leitura ou
  *     desfazer, e só quando há item daquele tipo; o `lido` vai às outras funções.
  * O item cuja frase foi gravada pronta (a tabela de antes, com o `contexto.rotulo`) mostra a frase como veio.
@@ -20,7 +21,22 @@
 import { hojeEmBrasilia } from '../src/modelo/vocabularios.ts';
 
 const HORAS_36 = 36 * 3_600_000;
+const DIA = 86_400_000;
 const ID = /^\d{1,12}$/;
+
+/** As Produções, os casos e os avisos das Pendências são os dos últimos 90 dias. */
+export const JANELA_EM_DIAS = 90;
+/** O começo da janela das Pendências (ISO), a partir de `agora`. */
+export const inicioDaJanela = (agora) => new Date(agora.getTime() - JANELA_EM_DIAS * DIA).toISOString();
+
+/**
+ * O dia de `agora` em São Paulo: `desde` é o corte da consulta (36 h antes, folga para qualquer fuso) e `tem(iso)` diz se
+ * o instante cai nesse dia.
+ */
+export function diaDe(agora) {
+  const hoje = hojeEmBrasilia(agora);
+  return { desde: new Date(agora.getTime() - HORAS_36).toISOString(), tem: (iso) => hojeEmBrasilia(new Date(iso)) === hoje };
+}
 
 /** A tabela de antes guardava a frase e os itens num JSON dentro do passo: passam para a tabela dos itens. */
 function migrarDaTabelaVelha(db, agora) {
@@ -92,7 +108,7 @@ export function criarPassosDasPendencias({ db, tipos, relogio = () => new Date()
   /** os itens sendo desfeitos agora (o segundo pedido não espera o primeiro: recusa) */
   const desfazendo = new Set();
 
-  const ehDeHoje = (p) => hojeEmBrasilia(new Date(p.em)) === hojeEmBrasilia(relogio());
+  const ehDeHoje = (p) => diaDe(relogio()).tem(p.em);
   const lerItem = (x) => ({ ...x, id: String(x.id), contexto: JSON.parse(x.contexto) });
   const tipoDe = (x) => tipos[x.tipo] ?? null;
   /** O que os tipos destes itens leem antes (o `preparar` de cada tipo presente, uma vez só). */
@@ -102,16 +118,22 @@ export function criarPassosDasPendencias({ db, tipos, relogio = () => new Date()
   }
   /** Os itens que ainda contam: nem desfeitos pelos Resolvidos, nem voltados por fora. */
   const vivos = (itens, lidos) => itens.filter((x) => !x.desfeito_em && !tipoDe(x)?.voltou(x, lidos.get(x.tipo)));
-  const naoDesfaz = (x, lidos) => (tipoDe(x) ? tipoDe(x).conferir(x, lidos.get(x.tipo)) : 'O PROMeiro não sabe mais desfazer este registro.');
+  const naoDesfaz = (x, lidos) => {
+    const t = tipoDe(x);
+    if (!t) return 'O PROMeiro não sabe mais desfazer este registro.';
+    return t.conferir(x, lidos.get(x.tipo)) ?? (t.desfazer ? null : 'Este registro não se desfaz.');
+  };
   const rotulo = (x) => x.contexto.rotulo ?? tipoDe(x)?.rotulo(x) ?? x.alvo;
 
   /**
    * Guarda um passo. @param p { quem (o e-mail), lista, itens: [{ tipo, alvo, marca, contexto }] }
+   * @param junto () => o que a ação grava no PROMeiro, na mesma transação do passo
    * @returns o id do passo
    */
-  function registrar({ quem, lista, itens }) {
+  function registrar({ quem, lista, itens }, junto) {
     db.exec('BEGIN');
     try {
+      junto?.();
       const id = q.passo.run(quem, lista, relogio().toISOString()).lastInsertRowid;
       itens.forEach((x, i) => q.item.run(id, i, x.tipo, x.alvo, x.marca, JSON.stringify(x.contexto ?? {})));
       db.exec('COMMIT');
@@ -128,19 +150,22 @@ export function criarPassosDasPendencias({ db, tipos, relogio = () => new Date()
    * do passo é a do item; com vários, a do primeiro e quantos mais.
    */
   async function doDia(quem) {
-    const desde = new Date(relogio().getTime() - HORAS_36).toISOString();
-    const passos = q.recentes.all(quem, desde).filter(ehDeHoje).map((p) => ({ p, itens: q.itensDe.all(p.id).map(lerItem) }));
+    const hoje = diaDe(relogio());
+    const passos = q.recentes
+      .all(quem, hoje.desde)
+      .filter((p) => hoje.tem(p.em))
+      .map((p) => ({ p, itens: q.itensDe.all(p.id).map(lerItem) }));
     const lidos = await preparados(passos.flatMap((x) => x.itens.filter((i) => !i.desfeito_em)));
     return passos.flatMap(({ p, itens: todos }) => {
-        const itens = vivos(todos, lidos).map((x) => {
-          const t = tipoDe(x);
-          const lido = lidos.get(x.tipo);
-          return { id: x.id, rotulo: rotulo(x), verbo: t?.verbo(x, lido) ?? '', naoDesfaz: naoDesfaz(x, lidos), confirma: t?.confirma?.(x, lido) ?? null };
-        });
-        if (!itens.length) return [];
-        const texto = itens.length === 1 ? itens[0].rotulo : `${itens[0].rotulo} e mais ${itens.length - 1}`;
-        return [{ id: String(p.id), lista: p.lista, texto, em: p.em, itens }];
+      const itens = vivos(todos, lidos).map((x) => {
+        const t = tipoDe(x);
+        const lido = lidos.get(x.tipo);
+        return { id: x.id, rotulo: rotulo(x), verbo: t?.verbo(x, lido) ?? '', naoDesfaz: naoDesfaz(x, lidos), confirma: t?.confirma?.(x, lido) ?? null };
       });
+      if (!itens.length) return [];
+      const texto = itens.length === 1 ? itens[0].rotulo : `${itens[0].rotulo} e mais ${itens.length - 1}`;
+      return [{ id: String(p.id), lista: p.lista, texto, em: p.em, itens }];
+    });
   }
 
   /**
