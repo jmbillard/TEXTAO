@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { AvisoDaManutencao } from '../src/modelo/avisosDaManutencao';
 import { abaInicial, claquetesRepetidas, listasComPendencias, pendencias, quantasPendencias, veAsPendencias, trechoQueDifere, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type PassoResolvido, type ProducaoDasPendencias } from '../src/modelo/pendencias';
 import type { AtracaoDasPendencias } from '../src/modelo/faltasDasAtracoes';
 
@@ -29,7 +30,8 @@ const CASOS = [
 const passo = (id: string, em: string, itens: PassoResolvido['itens'], texto = `Passo ${id}`): PassoResolvido => ({ id, lista: 'duplicadas', texto, em, itens });
 let itens = 0;
 const item = (rotulo: string, naoDesfaz: string | null = null) => ({ id: String(++itens), rotulo, verbo: 'Devolver a Produção', naoDesfaz, confirma: null });
-const entrada = (duplicadas = CASOS, o: Partial<EntradaDasPendencias> = {}, resolvidos: PassoResolvido[] = [], producoes: ProducaoDasPendencias[] = []): EntradaDasPendencias => ({ itens: { atracoes: [], producoes, duplicadas, resolvidos }, desligadas: [], soOlhar: false, atracoes: [], ...o });
+const entrada = (duplicadas = CASOS, o: Partial<EntradaDasPendencias> = {}, resolvidos: PassoResolvido[] = [], producoes: ProducaoDasPendencias[] = [], manutencao: AvisoDaManutencao[] = []): EntradaDasPendencias => ({ itens: { atracoes: [], producoes, duplicadas, manutencao, resolvidos }, desligadas: [], soOlhar: false, atracoes: [], ...o });
+const MANUTENCAO = { id: 'manutencao', nome: 'Manutenção', icone: 'ajustes', total: 0, comPraca: true, desligada: false };
 const daLista = (p: ReturnType<typeof pendencias>, id: string) => p.listas.find((l) => l.id === id)!;
 const dup = (p: ReturnType<typeof pendencias>) => daLista(p, 'duplicadas');
 
@@ -86,7 +88,7 @@ describe('os Resolvidos', () => {
 
   it('é a aba de depois das listas, do passo mais novo ao mais velho, e conta só os passos que ainda se desfazem', () => {
     const p = pendencias(entrada(CASOS, {}, HOJE));
-    expect(p.listas.map((l) => l.id)).toEqual(['atracoes', 'producoes', 'duplicadas']);
+    expect(p.listas.map((l) => l.id)).toEqual(['atracoes', 'producoes', 'duplicadas', 'manutencao']);
     expect(p.resolvidos).toEqual({ id: 'resolvidos', nome: 'Resolvidos', icone: 'historico', total: 2, comPraca: false, desligada: false });
     expect(p.itens.resolvidos.map((x) => x.id)).toEqual(['2', '3', '1']);
   });
@@ -95,6 +97,30 @@ describe('os Resolvidos', () => {
     expect(pendencias(entrada(CASOS, {}, HOJE), { praca: 'RJ' }).itens.resolvidos).toHaveLength(3);
     expect(pendencias(entrada(CASOS, {}, HOJE), { busca: 'cozinha 2' }).itens.resolvidos.map((x) => x.id)).toEqual(['3']);
     expect(pendencias(entrada(CASOS, {}, HOJE), { busca: 'aa02' }).itens.resolvidos.map((x) => x.id)).toEqual(['1']);
+  });
+});
+
+describe('a Manutenção (#602)', () => {
+  const base = { tambem: null, codigo: '', url: null };
+  const fora = (id: string, praca: string, em: string, o: Partial<AvisoDaManutencao> = {}): AvisoDaManutencao => ({ ...base, id: `fora:${id}`, tipo: 'fora', producao: id, titulo: `Fora ${id} 01/12 ${praca}`, praca, em, como: 'apagado', artes: { entregues: 0, total: 0 }, fica: null, apagadaHoje: null, ...o }) as AvisoDaManutencao;
+  const parou = (id: string, praca: string, em: string): AvisoDaManutencao => ({ ...base, id: `apagar:${id}`, tipo: 'apagar', producao: id, titulo: `Parou ${id} 02/12 ${praca}`, praca, codigo: `cc${id}`, em, por: 'Pessoa Fictícia', teable: true, trello: false, erro: null });
+  const AVISOS = [fora('p1', 'SP', dia(9)), parou('p2', 'RJ', dia(3)), fora('p3', 'SP', dia(5))];
+
+  it('uma fila só dos dois tipos, do que espera há mais tempo ao mais novo, com a praça e a busca pelo código', () => {
+    const p = pendencias(entrada([], {}, [], [], AVISOS));
+    expect(p.itens.manutencao.map((a) => a.id)).toEqual(['apagar:p2', 'fora:p3', 'fora:p1']);
+    expect(daLista(p, 'manutencao')).toEqual({ ...MANUTENCAO, total: 3 });
+    expect(pendencias(entrada([], {}, [], [], AVISOS), { praca: 'SP' }).itens.manutencao.map((a) => a.producao)).toEqual(['p3', 'p1']);
+    expect(pendencias(entrada([], {}, [], [], AVISOS), { busca: 'CCP2' }).itens.manutencao.map((a) => a.producao)).toEqual(['p2']);
+  });
+
+  it('a Produção fora do Trello apagada agora nesta janela sai na hora; o apagar que parou fica', () => {
+    const p = pendencias(entrada([], {}, [], [], AVISOS), { apagadas: new Set(['p1', 'p2']) });
+    expect(p.itens.manutencao.map((a) => a.id)).toEqual(['apagar:p2', 'fora:p3']);
+  });
+
+  it('entra nas portas com a unidade dela e os títulos como claquetes', () => {
+    expect(listasComPendencias(entrada([], {}, [], [], AVISOS))).toEqual([{ id: 'manutencao', nome: 'Manutenção', total: 3, unidade: { um: 'aviso', varios: 'avisos' }, nomes: ['Parou p2 02/12 RJ', 'Fora p3 01/12 SP', 'Fora p1 01/12 SP'], claquetes: true }]);
   });
 });
 

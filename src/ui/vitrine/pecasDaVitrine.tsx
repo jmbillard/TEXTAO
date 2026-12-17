@@ -34,6 +34,7 @@ import { ArquivosDoComentario, ArquivosParaMandar } from '../ArquivosDaConversa'
 import { ImagemEmTelaCheia } from '../ImagemEmTelaCheia';
 import { BotaoDoGravador, GravadorDeVoz, PlayerDeVoz } from '../MensagemDeVoz';
 import { CaixinhaDoDesfazer } from '../desfazer';
+import { CartaoDaManutencao } from '../CartaoDaManutencao';
 import { ComparacaoDosCards } from '../ComparacaoDosCards';
 import { AtracaoComFalta } from '../AtracaoComFalta';
 import { Falta, FaltaDaCategoria, FaltaDasKeys, FaltaGravada, type Gravou } from '../Falta';
@@ -78,7 +79,7 @@ import { BarraDasArtes } from '../BarraDasArtes';
 import { MenuDaColuna, OrdenarPelaData, QuadroDasProducoes } from '../QuadroDasProducoes';
 import { DockDasProducoes } from '../DockDasProducoes';
 import { QUADRO_DE_FABRICA, escolherOSubgrupo, mudarOSeparar, subgrupoDaColuna, subgruposDoMenu, type EscolhaDoQuadro, type OrdemDosCards, type Sentido } from '../../modelo/quadroDasProducoes';
-import type { BlocoDaPraca, CardDaProducao } from '../../modelo/producoesPorPraca';
+import { cardNaEtapa, type BlocoDaPraca, type CardDaProducao } from '../../modelo/producoesPorPraca';
 import { Riscado } from '../Riscado';
 import { NomeDaClaquete, SeloDaVersao } from '../Apelido';
 import { CaminhosDoTopo, SeletorDeArea } from '../SeletorDeArea';
@@ -188,6 +189,8 @@ const CARDS_DO_QUADRO: CardDaProducao[] = [
 ];
 const blocosDoQuadro = (cards: CardDaProducao[]): BlocoDaPraca[] =>
   ['SP', 'RJ', 'FILMES'].map((praca) => ({ praca, nome: praca, colunas: { entrada: cards.filter((c) => c.praca === praca && c.etapa === 'entrada'), produzindo: cards.filter((c) => c.praca === praca && c.etapa === 'produzindo'), entregue: cards.filter((c) => c.praca === praca && c.etapa === 'entregue') } }));
+/** Na vitrine, o arrasto de ninguém (sem designer ligado). */
+const NA_VITRINE = { designer: null, arrasto: true };
 function QuadroNaVitrine({ linhas = false, inicial = QUADRO_DE_FABRICA }: { linhas?: boolean; inicial?: EscolhaDoQuadro }) {
   const [cards, setCards] = useState(CARDS_DO_QUADRO);
   const [escolha, setEscolha] = useState(inicial);
@@ -204,7 +207,8 @@ function QuadroNaVitrine({ linhas = false, inicial = QUADRO_DE_FABRICA }: { linh
       linhas={linhas}
       card={(c, o) => <CardDaTela c={c} hoje={HOJE} acoes={null} abrir={nada} como="div" forma={{ forma: 'leve', ...o }} />}
       recusaDeMudar={() => null}
-      mudar={(c, etapa) => setCards((l) => l.map((x) => (x.id === c.id ? { ...x, etapa } : x)))}
+      mudar={(c, etapa) => setCards((l) => l.map((x) => (x.id === c.id ? cardNaEtapa(x, etapa, NA_VITRINE) : x)))}
+      naEtapa={(c, etapa) => cardNaEtapa(c, etapa, NA_VITRINE)}
       abrir={nada}
       pedir={nada}
     />
@@ -567,6 +571,9 @@ function ComparacaoNaVitrine({ cards, titulo = 'Virada na Avenida 31/12 SP' }: {
     </div>
   );
 }
+
+const AVISO_BASE = { titulo: 'Virada na Avenida 31/12 SP', praca: 'SP', codigo: 'ca5e', em: '2026-12-14T21:40:00.000Z', tambem: null } as const;
+const ACOES_DO_AVISO = { manter: () => {}, apagar: () => {}, tentarDeNovo: () => {}, deixar: () => {} };
 
 const VAI_DE_EXEMPLO: OQueVai = { claquete: 'VENTO(CENAS)6/12', praca: 'G5', duracao: { seg: 30, palpite: true }, segundos: 29 };
 /** O botão do Mandar com o resumo que ele abre (#460). */
@@ -1118,6 +1125,22 @@ export const VITRINE: Record<string, NaVitrine> = {
           )}
         </ComValor>
       )),
+    ],
+  },
+  CartaoDaManutencao: {
+    grupo: 'listas',
+    nota: 'Na Vitrine, as saídas não fazem nada.',
+    variacoes: [
+      v('fora do Trello, com o caso de Duplicadas ligado', () => (
+        <CartaoDaManutencao
+          aviso={{ ...AVISO_BASE, id: 'fora:p1', producao: 'p1', tipo: 'fora', como: 'apagado', url: null, artes: { entregues: 2, total: 3 }, fica: 'p2', apagadaHoje: null, tambem: { caso: 'k1', codigos: ['9ddf'] } }}
+          acoes={{ ...ACOES_DO_AVISO, verOCaso: () => {} }}
+        />
+      ), { largo: true }),
+      v('fora do Trello, com a duplicada apagada hoje', () => <CartaoDaManutencao aviso={{ ...AVISO_BASE, id: 'fora:p3', producao: 'p3', tipo: 'fora', como: 'movido', url: 'https://trello.com/c/ficticio', artes: { entregues: 0, total: 0 }, fica: null, apagadaHoje: '9ddf' }} acoes={ACOES_DO_AVISO} />, { largo: true }),
+      v('o apagar que parou no Teable', () => (
+        <CartaoDaManutencao aviso={{ ...AVISO_BASE, id: 'apagar:p4', producao: 'p4', titulo: 'Giro do Bairro 02/12 RJ', praca: 'RJ', codigo: '4186', tipo: 'apagar', por: 'Ana Exemplo', teable: true, trello: false, erro: 'tempo esgotado' }} acoes={ACOES_DO_AVISO} recusa="Parou de novo: tempo esgotado." />
+      ), { largo: true }),
     ],
   },
   ComparacaoDosCards: {

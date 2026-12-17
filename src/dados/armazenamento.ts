@@ -2584,7 +2584,10 @@ export const contarPendencias = () => pedir<{ total: number }>('/api/pendencias/
 /** O seletor de atração das Produções sem atração (#597): liga pela rota do card aberto e vira um passo nos Resolvidos. */
 export const ligarAtracaoPelasPendencias = (producao: string, atracao: string) => pedir<{ feito: unknown; passo: string | null }>('/api/pendencias/ligar', { method: 'POST', body: JSON.stringify({ producao, atracao }) });
 /** A lixeira das Pendências (#596): o apagar da lixeira das Duplicadas, que vira um passo nos Resolvidos. */
-export const apagarProducaoPelasPendencias = (producao: string, fica: string | null) => pedir<{ feito: true; producao: string; trello: boolean; teable: boolean }>('/api/pendencias/apagar', { method: 'POST', body: JSON.stringify({ producao, fica }) });
+export const apagarProducaoPelasPendencias = (producao: string, fica: string | null, lista?: 'manutencao') => pedir<{ feito: true; producao: string; trello: boolean; teable: boolean }>('/api/pendencias/apagar', { method: 'POST', body: JSON.stringify({ producao, fica, lista }) });
+/** As saídas da Manutenção das Pendências (#602): cada uma vira um passo dos Resolvidos (o `passo`, para o Desfazer). */
+export const agirNaManutencao = (acao: 'manter-sem-card' | 'tentar-de-novo' | 'deixar-no-teable', producao: string) =>
+  pedir<{ feito: true; producao: string; passo: string }>(`/api/pendencias/${acao}`, { method: 'POST', body: JSON.stringify({ producao }) });
 /** O desfazer dos Resolvidos (#596): o passo inteiro ou um registro dele (`item`, o id); devolve as Produções que voltaram
     e os cards recriados. */
 /** A aba Atrações das Pendências (#600): grava as keys ou a categoria pelo cadastro de atrações e guarda o passo. A key

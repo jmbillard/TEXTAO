@@ -16,7 +16,8 @@
 // claro e escuro; sem unha, sem check verde, nada vaza para o lado.
 //
 // Precisa do Playwright com o Chromium, instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:pendencias
-// Com CAPTURAS=pasta, grava as capturas (densidade 2).
+// Com CAPTURAS=pasta, grava as capturas (densidade 2). A aba Manutenção (#602) roda depois de cada rodada da tela; com
+// SO_MANUTENCAO=1, só ela.
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
@@ -85,7 +86,7 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
   assert.equal(await linhas.count(), 3, `${nome}: os três casos`);
   assert.deepEqual(await linhas.locator('.pd-linha-nome b').allTextContents(), [SP, RJ, TRES], 'a fila, do caso mais antigo ao mais novo');
   const aba = p.locator('.pd-abas [role="tab"]');
-  assert.equal(await aba.count(), 4, 'as Atrações, as Produções, as Duplicadas e os Resolvidos');
+  assert.equal(await aba.count(), 5, 'as Atrações, as Produções, as Duplicadas, a Manutenção e os Resolvidos');
   // as abas Atrações e Produções vazias ficam só com o ícone; a tela abre nas Duplicadas
   assert.equal(await aba.first().getAttribute('aria-label'), 'Atrações');
   assert.equal(await aba.nth(1).getAttribute('aria-label'), 'Produções');
@@ -200,7 +201,7 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
   await p.waitForFunction(() => !document.querySelector('.desfazer-pilha .desfazer'), null, { timeout: 10000 });
 
   // os Resolvidos: sem passo, só o ícone; o apagar vira um passo com a lista e a hora, e a aba conta
-  const abaResolvidos = aba.nth(3);
+  const abaResolvidos = aba.last();
   assert.equal(await abaResolvidos.getAttribute('aria-label'), 'Resolvidos', 'sem passo, só o ícone');
   await caso(SP).locator('.pd-linha-nome').click();
   comparacao = comparacaoDe(SP);
@@ -208,7 +209,7 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
   await lixeira('0002').click();
   await comparacao.getByRole('button', { name: 'Apagar o card 0002' }).and(p.locator('.confirmar-apagar button')).click();
   await caixinhas.first().waitFor();
-  await p.waitForFunction(() => document.querySelectorAll('.pd-abas [role="tab"]')[3]?.getAttribute('aria-label') === 'Resolvidos 1', null, { timeout: 10000 });
+  await p.waitForFunction(() => [...document.querySelectorAll('.pd-abas [role="tab"]')].at(-1)?.getAttribute('aria-label') === 'Resolvidos 1', null, { timeout: 10000 });
   await abaResolvidos.click();
   await p.waitForFunction(() => location.hash === '#/pendencias/resolvidos');
   const passo = p.locator('.pd-linha', { hasText: 'apagado o card 0002' });
@@ -278,7 +279,7 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
   const cardDoRecriar = { codigo: '0002', claquete: SP, praca: 'SP', fica: card(1), religadas: 2, roteiros: 1, pdfs: 1 };
   const passoDe = (id, item) => ({ id, lista: 'duplicadas', texto: item.rotulo, em: new Date().toISOString(), itens: [{ id, verbo: 'Recriar o card', naoDesfaz: null, confirma: null, ...item }] });
   const resolvidos = [passoDe('901', { rotulo, confirma: cardDoRecriar }), passoDe('902', { rotulo: `${RJ}: apagado o card 0003. Fica o card 0004`, naoDesfaz: 'A aba está no modo só olhar: recriar fica desligado enquanto o PROMeiro é comparado com o relatório do n8n.' })];
-  await p.route('**/api/pendencias', (r) => r.fulfill({ json: { itens: { atracoes: [], producoes: [], duplicadas: [], resolvidos }, desligadas: [], soOlhar: false, atracoes: [] } }));
+  await p.route('**/api/pendencias', (r) => r.fulfill({ json: { itens: { atracoes: [], producoes: [], duplicadas: [], manutencao: [], resolvidos }, desligadas: [], soOlhar: false, atracoes: [] } }));
   await p.reload();
   const semBotao = p.locator('.pd-linha', { hasText: 'apagado o card 0003' });
   await semBotao.waitFor();
@@ -330,7 +331,7 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
   assert.equal((await modo(false)).status, 200);
 
   // as Duplicadas desligadas no servidor: o fim da lista diz isso
-  await p.route('**/api/pendencias', (r) => r.fulfill({ json: { itens: { atracoes: [], producoes: [], duplicadas: [], resolvidos: [] }, desligadas: ['duplicadas'], soOlhar: true, atracoes: [] } }));
+  await p.route('**/api/pendencias', (r) => r.fulfill({ json: { itens: { atracoes: [], producoes: [], duplicadas: [], manutencao: [], resolvidos: [] }, desligadas: ['duplicadas'], soOlhar: true, atracoes: [] } }));
   await p.reload();
   await p.locator('[data-fim]').waitFor();
   assert.match(await texto(p.locator('[data-fim]')), /^As Duplicadas estão desligadas: /);
@@ -345,6 +346,126 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
   assert.equal(await outra.p.locator('.pendencias').count(), 0, 'a tela não abre para quem não é Administrador');
   await outra.ctx.close();
   console.log(`ok: ${nome}: a fila, a praça, o caso no clique, a confirmação com a dica, o teclado e o foco, os dois Desfazer, os Resolvidos, a recusa, o só olhar e a aba desligada`);
+}
+
+/**
+ * A aba Manutenção (#602), com o servidor de verdade: o card 0002 movido para outro quadro (a Produção fora do Trello,
+ * ligada ao caso de SP) e o apagar do card 0007 que parou no Teable. Os dois avisos aparecem; o "ver" do Também abre o
+ * caso nas Duplicadas; "Manter sem card" e "Deixar no Teable" tiram o aviso, e o Desfazer da caixinha o devolve; "Apagar
+ * a Produção…" abre a confirmação com a conferência, e o Desfazer devolve; a recusa do "Tentar de novo" (o servidor do
+ * e2e não tem o Teable para apagar a linha) fica no aviso; o passo vai aos Resolvidos. No fim, o banco volta como estava.
+ */
+async function naManutencao(navegador, servidor, aparelho, tema) {
+  const nome = `${aparelho}-${tema === 'dark' ? 'escuro' : 'claro'}-manutencao`;
+  const api = (caminho, corpo) => fetch(`${servidor.api}${caminho}`, { method: corpo ? 'POST' : 'GET', headers: { 'cf-access-authenticated-user-email': CHEFE, 'content-type': 'application/json' }, body: corpo && JSON.stringify(corpo) }).then((r) => r.json());
+  const producaoDo = async (n) => (await api(`/producoes?card=${card(n)}`)).producoes[0].id;
+  const [movida, parada] = [await producaoDo(2), await producaoDo(7)];
+  const mudar = (coluna, valor, id) => servidor.db.prepare(`UPDATE producoes SET ${coluna} = ? WHERE id = ?`).run(valor, id);
+  mudar('fora_do_trello', JSON.stringify({ como: 'movido', em: ontem(10) }), movida);
+  const parou = { em: ontem(11), por: { email: OUTRA, nome: 'Designer Fictícia' }, trello: null, teable: 'falhou', erro: 'tempo esgotado' };
+  mudar('apagada', JSON.stringify(parou), parada);
+
+  const { ctx, p, erros } = await abrirTela(navegador, servidor, '#/pendencias/manutencao', { pessoa: CHEFE, vocab: VOCAB, aparelho, contexto: { colorScheme: tema } });
+  const avisos = p.locator('.pd-lista .vaga-y:not(.saindo) .am-aviso');
+  const aviso = (id) => p.locator(`.am-aviso[data-linha="${id}"]`);
+  const contar = (n) => p.waitForFunction((n) => document.querySelectorAll('.pd-lista .vaga-y:not(.saindo) .am-aviso').length === n, n, { timeout: 10000 });
+  await avisos.first().waitFor({ timeout: 30000 });
+  const aba = p.locator('.pd-abas [role="tab"]').nth(3);
+  assert.equal(await texto(aba), 'Manutenção 2', 'a aba com o nome e o número');
+  // o que espera há mais tempo primeiro: a saída do Trello (10 h de ontem) antes do apagar (11 h)
+  assert.deepEqual(await avisos.evaluateAll((l) => l.map((x) => x.getAttribute('data-linha'))), [`fora:${movida}`, `apagar:${parada}`]);
+  const fora = aviso(`fora:${movida}`);
+  assert.match(await texto(fora.locator('.am-tipo')), /^fora do Trello$/);
+  assert.match((await fora.locator('.am-fatos li').allTextContents()).join(' '), /^O card 0002 foi movido para outro quadro em \d\d\/\d\d, às \d\d:\d\d\. A Produção continua no PROMeiro, com 0 de 2 artes entregues\.$/);
+  assert.equal(await texto(fora.locator('.am-tambem')), 'Também: duplicada com o card 0001 ver');
+  const parado = aviso(`apagar:${parada}`);
+  assert.match((await parado.locator('.am-fatos li').allTextContents()).join(' '), /^Designer Fictícia apagou a Produção em .+\. A linha continua no Teable: ele não respondeu\. \(tempo esgotado\)$/);
+  assert.deepEqual(await parado.locator('.am-acoes button').allTextContents(), ['Tentar de novo', 'Deixar no Teable']);
+  await p.waitForTimeout(350);
+  await coerente(p, `${nome}, a lista`);
+  await capturar(p, `${nome}-1-lista`);
+
+  // o "ver" do Também abre o caso nas Duplicadas
+  await fora.locator('.am-tambem button').click();
+  await p.waitForFunction(() => location.hash === '#/pendencias/duplicadas');
+  const casoAberto = aparelho === 'celular' ? p.locator('.pd-linha[data-ativa] .comparacao-cards, .pd-linha .pd-linha-nome[aria-expanded="true"]') : p.locator('.pd-painel .pd-caso-titulo');
+  await casoAberto.first().waitFor({ timeout: 10000 });
+  if (aparelho !== 'celular') assert.equal(await texto(casoAberto), SP, 'o caso ligado aberto');
+  await p.locator('.pd-abas [role="tab"]').nth(3).click();
+  await contar(2);
+
+  // "Manter sem card": o aviso sai, a caixinha oferece o Desfazer, e o Desfazer o traz de volta
+  await fora.getByRole('button', { name: 'Manter sem card' }).click();
+  await contar(1);
+  const caixinha = p.locator('.desfazer:not(.saindo)').filter({ hasText: 'fica sem card' });
+  await caixinha.waitFor();
+  assert.equal(await texto(caixinha.locator('.desfazer-texto')), `${SP} fica sem card.`);
+  await p.waitForFunction(() => document.activeElement?.closest('.am-aviso')?.getAttribute('data-linha')?.startsWith('apagar:'), null, { timeout: 5000 });
+  await p.waitForTimeout(350);
+  await coerente(p, `${nome}, mantida sem card`);
+  await capturar(p, `${nome}-2-manter-sem-card`);
+  await caixinha.locator('.desfazer-botao').click();
+  await contar(2);
+
+  // "Apagar a Produção…": a confirmação embaixo, com a conferência (o caso de Duplicadas ligado); o Desfazer devolve
+  await fora.getByRole('button', { name: 'Apagar a Produção…' }).click();
+  const confirma = fora.locator('.confirmar-apagar');
+  await confirma.waitFor();
+  assert.equal(await foco(p), 'Cancelar', 'o foco no Cancelar');
+  assert.equal(await texto(confirma.locator('.confirmar-apagar-texto')), `Apaga a Produção ${SP} no PROMeiro e a linha dela no Teable. O card continua no outro quadro.`);
+  const apagar = confirma.getByRole('button', { name: 'Apagar a Produção' });
+  assert.equal(await apagar.isDisabled(), true, 'a conferência antes do apagar');
+  await confirma.locator('.confirmar-apagar-visto input').check();
+  await p.waitForTimeout(350);
+  await coerente(p, `${nome}, a confirmação`);
+  await capturar(p, `${nome}-3-confirmacao`);
+  await apagar.click();
+  await contar(1);
+  const doApagar = p.locator('.desfazer-pilha .vaga-y:not(.saindo) .desfazer');
+  await doApagar.first().waitFor();
+  assert.equal(await texto(doApagar.first().locator('.desfazer-texto')), `Apagou a Produção ${SP}.`);
+  await doApagar.first().locator('.desfazer-botao').click();
+  await contar(2);
+  await p.waitForFunction(() => !document.querySelector('.desfazer-pilha .desfazer'), null, { timeout: 10000 });
+
+  // "Deixar no Teable": o aviso sai e o Desfazer o devolve
+  await parado.getByRole('button', { name: 'Deixar no Teable' }).click();
+  await contar(1);
+  const deixada = p.locator('.desfazer:not(.saindo)').filter({ hasText: 'fica no Teable' });
+  await deixada.waitFor();
+  await deixada.locator('.desfazer-botao').click();
+  await contar(2);
+
+  // "Tentar de novo": aqui o servidor não tem o Teable para apagar a linha, e a recusa fica no aviso, que continua
+  await parado.getByRole('button', { name: 'Tentar de novo' }).click();
+  await parado.locator('[role="alert"]').waitFor({ timeout: 10000 });
+  assert.equal(await texto(parado.locator('[role="alert"]')), 'Parou de novo: o Teable não está configurado.');
+  assert.equal(await avisos.count(), 2);
+  await p.waitForTimeout(350);
+  await coerente(p, `${nome}, a recusa`);
+  await capturar(p, `${nome}-4-recusa`);
+
+  // deixado no Teable de vez: o passo vai aos Resolvidos, com a lista
+  await parado.getByRole('button', { name: 'Deixar no Teable' }).click();
+  await contar(1);
+  await p.locator('.pd-abas [role="tab"]').last().click();
+  const passo = p.locator('.pd-linha', { hasText: 'a linha fica no Teable' });
+  await passo.waitFor();
+  assert.match(await texto(passo.locator('.pd-passo-texto')), /Manutenção · \d\d:\d\d$/);
+  assert.equal(await texto(passo.locator('.pd-passo-desfazer')), 'Voltar a avisar');
+  await p.waitForTimeout(350);
+  await coerente(p, `${nome}, os Resolvidos`);
+  await capturar(p, `${nome}-5-resolvidos`);
+  assert.deepEqual(erros, [], `${nome}: erros na página`);
+  await ctx.close();
+
+  // o banco volta como estava, para a rodada seguinte
+  mudar('fora_do_trello', null, movida);
+  mudar('apagada', null, parada);
+  servidor.db.prepare('DELETE FROM pendencias_sem_card').run();
+  servidor.db.prepare('DELETE FROM pendencias_passos_itens').run();
+  servidor.db.prepare('DELETE FROM pendencias_passos').run();
+  console.log(`ok: ${nome}: os dois avisos, o Também, manter sem card, o apagar com a conferência, deixar no Teable, a recusa do tentar de novo e os Resolvidos`);
 }
 
 async function principal() {
@@ -377,7 +498,11 @@ async function principal() {
   const navegador = await chromium.launch();
   let falhou = false;
   try {
-    for (const aparelho of ['computador', 'celular']) for (const tema of esquemasDaRodada()) await naTela(navegador, s, estado, aparelho, tema);
+    for (const aparelho of ['computador', 'celular'])
+      for (const tema of esquemasDaRodada()) {
+        if (!process.env.SO_MANUTENCAO) await naTela(navegador, s, estado, aparelho, tema);
+        await naManutencao(navegador, s, aparelho, tema);
+      }
   } catch (e) {
     falhou = true;
     console.error(e);

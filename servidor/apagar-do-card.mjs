@@ -24,6 +24,10 @@
  *
  * Os Resolvidos das Pendências (#596) desfazem pelo `desfazerOuRecriar`: antes de o card sair do Trello, a Produção
  * volta (o desfazer); depois, o card é recriado pelo Registro (#68). O `mudouDesde` diz por que o desfazer não vale mais.
+ *
+ * O apagar que parou no meio (o Teable ou o Trello falhou, #602) aparece na Manutenção das Pendências: o `tentarDeNovo`
+ * refaz só o que falhou, e o `deixarNoTeable` aceita que a linha fique lá (só quando o card não espera mais o Trello);
+ * o `voltarAAvisar` desfaz o deixar.
  */
 
 /** A caixinha do desfazer do apagar fica 60 s à vista (src/ui/apagarDoCard.tsx). */
@@ -39,7 +43,7 @@ export const ESPERA_DO_TRELLO_MS = PRAZO_DO_APAGAR_MS + 5_000;
  * @param deps.prazoMs quanto o Trello espera depois do apagar
  * @param deps.agendar (f, ms) => um cancelador (setTimeout, nos testes outro)
  * @param deps.relogio () => o instante de agora
- * @returns { apagar, desfazer, desfazerOuRecriar, mudouDesde, executar, retomar, parar }
+ * @returns { apagar, desfazer, desfazerOuRecriar, mudouDesde, tentarDeNovo, deixarNoTeable, voltarAAvisar, executar, retomar, parar }
  */
 export function criarApagarDoCard({ producoes, duplicadas, teable = () => null, prazoMs = ESPERA_DO_TRELLO_MS, agendar = agendarComTimeout, relogio = () => new Date() }) {
   const agendados = new Map(); // id da Produção → cancelar
@@ -198,6 +202,50 @@ export function criarApagarDoCard({ producoes, duplicadas, teable = () => null, 
     return r.status === 200 ? { producao: id } : { erro: r.corpo.erro };
   }
 
+  /** O que falhou no apagar ({ teable, trello }), ou null quando nada falhou. */
+  const queFalhou = (a) => (a && (a.teable === 'falhou' || a.trello === 'falhou') ? { teable: a.teable === 'falhou', trello: a.trello === 'falhou' } : null);
+
+  /**
+   * Refaz já o que falhou no apagar: o Teable que falhou volta a 'pendente' (e, com ele, o Trello que esperava por ele),
+   * o Trello que falhou depois do Teable feito vai sozinho.
+   * @returns { status, corpo }: 200 { feito, producao } | 404 | 409 | 502 { erro }
+   */
+  async function tentarDeNovo(id) {
+    const a = typeof id === 'string' && id ? producoes.uma(id)?.apagada : null;
+    if (!a) return { status: 404, corpo: { erro: 'Essa Produção não está apagada.' } };
+    const falhou = queFalhou(a);
+    if (!falhou) return { status: 409, corpo: { erro: 'Este apagar não parou no meio.' } };
+    if (executando.has(id)) return { status: 409, corpo: { erro: 'O apagar já está sendo refeito.' } };
+    const { erro: _, ...semErro } = a;
+    producoes.mudarApagada(id, { ...semErro, ...(falhou.teable ? { teable: 'pendente' } : {}), ...(falhou.trello ? { trello: 'pendente' } : {}) });
+    await executar(id);
+    const depois = producoes.uma(id)?.apagada;
+    if (queFalhou(depois)) return { status: 502, corpo: { erro: `Parou de novo: ${depois.erro ?? 'sem resposta'}.` } };
+    return { status: 200, corpo: { feito: true, producao: id } };
+  }
+
+  /**
+   * A linha fica no Teable: o apagar que parou só no Teable termina assim. Com o card ainda no Trello, não (sair dele
+   * tira a linha pelo n8n).
+   * @returns { status, corpo }: 200 { feito, producao, marca } (a marca é a hora do apagar) | 404 | 409
+   */
+  function deixarNoTeable(id) {
+    const a = typeof id === 'string' && id ? producoes.uma(id)?.apagada : null;
+    const falhou = queFalhou(a);
+    if (!falhou) return { status: 409, corpo: { erro: 'Este apagar não parou no Teable.' } };
+    if (!falhou.teable || falhou.trello) return { status: 409, corpo: { erro: 'O card ainda espera sair do Trello: tente de novo.' } };
+    producoes.mudarApagada(id, { ...a, teable: 'deixada' });
+    return { status: 200, corpo: { feito: true, producao: id, marca: a.em } };
+  }
+
+  /** O desfazer do `deixarNoTeable`: o apagar volta a ter parado no Teable. @returns { producao } | { erro } */
+  function voltarAAvisar(id) {
+    const a = producoes.uma(id)?.apagada;
+    if (a?.teable !== 'deixada') return { erro: 'Este apagar não está mais deixado no Teable.' };
+    producoes.mudarApagada(id, { ...a, teable: 'falhou' });
+    return {};
+  }
+
   /** Na subida: os apagares que esperam o Trello ou o Teable voltam a esperar (o que já passou do prazo vai já). */
   function retomar() {
     const agora = relogio().getTime();
@@ -210,7 +258,7 @@ export function criarApagarDoCard({ producoes, duplicadas, teable = () => null, 
     agendados.clear();
   }
 
-  return { apagar, desfazer, desfazerOuRecriar, mudouDesde, executar, retomar, parar };
+  return { apagar, desfazer, desfazerOuRecriar, mudouDesde, queFalhou, tentarDeNovo, deixarNoTeable, voltarAAvisar, executar, retomar, parar };
 }
 
 function agendarComTimeout(f, ms) {
