@@ -7,7 +7,7 @@
    O resto é peça do app: `AbaDaLista`, `PilulaDeFiltro`, `EscolhaNoBalao`, `BolinhaDeEstado`, `BolinhaDeAviso`,
    `SeloDaPraca`, `BotaoDoTrello`, `CartaoDeAviso`, `EtiquetaDeNovo`, `CaixinhaDoDesfazer`, `Vagas`, `Dobra`, `Vazio`,
    o `CampoDeCaminho` (em linhas, no lugar do caminho que se lê) e os `Chips` das keys. */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { AbaDaLista, BolinhaDeAviso, BolinhaDeEstado, BotaoDoTrello, CartaoDeAviso, PilulaDeFiltro, Vazio } from '../../../src/ui/pecas';
 import { Dobra } from '../../../src/ui/ArtesQueRecolhem';
 import { EscolhaNoBalao, type OpcaoDaEscolha } from '../../../src/ui/BalaoDeEscolha';
@@ -122,21 +122,24 @@ interface Conferido {
 }
 
 /**
- * A Falta: o buraco de uma propriedade. Com palpite, mostra o valor, o motivo e o aviso à vista, e um botão aceita;
- * o lápis troca. Sem palpite, o campo já vem aberto (escrever) ou a lista (escolher). O valor escrito à mão passa pela
- * conferência antes de gravar (a key que já é de outra atração, a pasta fora da raiz).
+ * A Falta: o buraco de uma propriedade. Com palpite, mostra o valor, o motivo e o aviso à vista, e o check aceita. O
+ * caminho (projeto, output) é sempre o campo de caminho do app, como no card: clicar nele edita, sair ou o Enter grava
+ * o que mudou, o Esc desiste. Nas keys, o lápis troca o palpite pelos chips. Sem palpite, o campo já vem aberto
+ * (escrever) ou a lista (escolher). O valor escrito à mão passa pela conferência antes de gravar (a key que já é de
+ * outra atração, a pasta fora da raiz).
  */
-function Falta({ campo, de, palpite, opcoes, gravar, conferir, verbo = 'Aceitar', extra, dica, depois, semRotulo }: { campo: Campo; de: string; palpite?: Palpite; opcoes?: OpcaoDaEscolha[]; gravar: (valor: string) => void; conferir?: (valor: string) => Conferido | null; verbo?: string; extra?: ReactNode; dica?: string; depois?: ReactNode; semRotulo?: boolean }) {
+function Falta({ campo, de, palpite, opcoes, gravar, conferir, extra, dica, depois, semRotulo }: { campo: Campo; de: string; palpite?: Palpite; opcoes?: OpcaoDaEscolha[]; gravar: (valor: string) => void; conferir?: (valor: string) => Conferido | null; extra?: ReactNode; dica?: string; depois?: ReactNode; semRotulo?: boolean }) {
   const [escrevendo, setEscrevendo] = useState(false);
-  const [texto, setTexto] = useState('');
+  const caminho = campo === 'projeto' || campo === 'output';
+  // o caminho é sempre o campo, como no card: com palpite, o campo já vem com ele
+  const [texto, setTexto] = useState(caminho ? (palpite?.valor ?? '') : '');
   const [pendente, setPendente] = useState<Conferido | null>(null);
   /** nas keys, o que está digitado e ainda não virou chip */
   const [solto, setSolto] = useState(false);
   const desistiu = useRef(false);
   const lugar = useRef<HTMLSpanElement>(null);
   const nome = NOME_DO_CAMPO[campo];
-  const caminho = campo === 'projeto' || campo === 'output';
-  // o lápis abre o campo já com o foco, o cursor no fim
+  // o lápis das keys abre os chips já com o foco
   useEffect(() => {
     const el = escrevendo ? lugar.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>('input, textarea') : null;
     if (!el) return;
@@ -166,25 +169,56 @@ function Falta({ campo, de, palpite, opcoes, gravar, conferir, verbo = 'Aceitar'
     setSolto(false);
     gravar(v);
   };
-  /** Sair do campo de caminho ou o Enter, como no card: grava o que mudou; o palpite sem mudança só fecha. */
+  /** Sair do campo de caminho ou o Enter, como no card: grava o que mudou. O palpite sem mudança espera o aceitar, e o
+      campo esvaziado volta ao palpite. */
   const sairDoCaminho = () => {
     if (desistiu.current) return;
-    if (palpite && texto.trim() === palpite.valor) return desistir();
+    if (palpite && (!texto.trim() || texto.trim() === palpite.valor)) return setTexto(palpite.valor);
     tentar(texto);
   };
   const tecla = (e: KeyboardEvent) => {
+    if (caminho) {
+      if (e.key !== 'Escape') return;
+      // o Esc desiste: o campo volta ao palpite (ou ao vazio) e perde o foco, sem gravar
+      desistiu.current = true;
+      setTexto(palpite?.valor ?? '');
+      setPendente(null);
+      (e.target as HTMLElement).blur();
+      desistiu.current = false;
+      return;
+    }
     if (e.key === 'Escape' && palpite) return desistir();
     // nas keys, o Enter no campo vazio guarda os chips (com texto, o Enter cria o chip)
     if (campo === 'keys' && e.key === 'Enter' && !e.repeat && (e.target as HTMLInputElement).value === '') tentar(texto);
   };
   const comPalpite = !!palpite && !escrevendo;
-  // no caminho, sair do campo grava: o clique num botão da linha não pode tirar o foco antes da hora
-  const ficarNoCampo = caminho ? (e: MouseEvent) => e.preventDefault() : undefined;
+  const mudado = caminho && !!palpite && texto.trim() !== palpite.valor;
   return (
     <div className="pr-falta" data-campo={campo}>
       {!semRotulo && <span className="pr-falta-campo">{nome}</span>}
       <div className="pr-falta-valor">
-        {comPalpite ? (
+        {caminho ? (
+          <>
+            <span className="pr-campo" {...(palpite && !palpite.aviso ? {} : { 'data-foco': '' })} onKeyDown={tecla}>
+              <CampoDeCaminho emLinhas rotulo={`${nome} de ${de}`} valor={texto} mudar={mudar} gravar={sairDoCaminho} referencias={PASTAS_CONHECIDAS} />
+            </span>
+            {pendente ? (
+              <span className="pr-aviso" role="alert">
+                <BolinhaDeEstado estado="falta" /> {pendente.aviso}
+              </span>
+            ) : (
+              <span className="pr-motivo">
+                {palpite ? palpite.motivo : (dica ?? 'sem palpite')}
+                {palpite && extra}
+              </span>
+            )}
+            {palpite?.aviso && !mudado && (
+              <span className="pr-aviso">
+                <BolinhaDeEstado estado="falta" /> {palpite.aviso}
+              </span>
+            )}
+          </>
+        ) : comPalpite ? (
           <>
             <Valor campo={campo} valor={palpite.valor} />
             <span className="pr-motivo">
@@ -201,12 +235,8 @@ function Falta({ campo, de, palpite, opcoes, gravar, conferir, verbo = 'Aceitar'
           <span className="pr-motivo">{dica ?? 'sem palpite: escolha na lista'}</span>
         ) : (
           <>
-            <span ref={lugar} className="pr-campo" data-foco onKeyDown={tecla} onInput={campo === 'keys' ? (e) => setSolto((e.target as HTMLInputElement).value.trim() !== '') : undefined}>
-              {caminho ? (
-                <CampoDeCaminho emLinhas className="pr-caminho" rotulo={`${nome} de ${de}`} valor={texto} mudar={mudar} gravar={sairDoCaminho} referencias={PASTAS_CONHECIDAS} />
-              ) : (
-                <Chips className="pr-chips" itens={texto.split(',').map((k) => k.trim()).filter(Boolean)} mudar={(ks) => mudar(ks.join(', '))} rotulo={`${nome} de ${de}`} placeholder="key (várias com vírgula)" />
-              )}
+            <span ref={lugar} className="pr-campo" data-foco onKeyDown={tecla} onInput={(e) => setSolto((e.target as HTMLInputElement).value.trim() !== '')}>
+              <Chips className="pr-chips" itens={texto.split(',').map((k) => k.trim()).filter(Boolean)} mudar={(ks) => mudar(ks.join(', '))} rotulo={`${nome} de ${de}`} placeholder="key (várias com vírgula)" />
             </span>
             {pendente ? (
               <span className="pr-aviso" role="alert">
@@ -222,12 +252,17 @@ function Falta({ campo, de, palpite, opcoes, gravar, conferir, verbo = 'Aceitar'
         )}
       </div>
       <div className="pr-falta-acoes">
-        {comPalpite && (
-          <button type="button" className="botao pr-botao pr-agir" {...(palpite.aviso ? {} : { 'data-foco': '' })} onClick={() => tentar(palpite.valor, true)}>
-            {palpite.aviso ? 'Usar mesmo assim' : verbo}
+        {palpite?.aviso && (comPalpite || (caminho && !mudado)) && (
+          <button type="button" className="botao pr-botao pr-agir" onClick={() => tentar(palpite.valor, true)}>
+            Usar mesmo assim
           </button>
         )}
-        {opcoes ? (
+        {palpite && !palpite.aviso && (comPalpite || caminho) && (
+          <button type="button" className="botao pr-botao pr-aceitar" data-foco data-mudado={mudado || undefined} tabIndex={mudado ? -1 : undefined} title="Aceitar a sugestão" aria-label={`Aceitar a sugestão: ${nome} de ${de}`} onClick={() => tentar(palpite.valor, true)}>
+            <Icone nome="certo" tam={16} />
+          </button>
+        )}
+        {caminho ? null : opcoes ? (
           <EscolhaNoBalao valor={palpite?.valor ?? ''} opcoes={opcoes} escolher={(v) => tentar(v, true)} rotulo={palpite ? `Trocar ${nome} de ${de}` : `Escolher ${nome} de ${de}`} titulo={palpite ? `Trocar ${nome}` : `Escolher ${nome}`} vazio={`escolher ${nome}`} fixo icone={palpite ? <Icone nome="lapis" tam={15} /> : undefined} noPeNoCelular className="pr-escolha" dados={palpite && !palpite.aviso ? undefined : { 'data-foco': '' }} />
         ) : comPalpite ? (
           <button type="button" className="botao-icone pr-lapis" {...(palpite.aviso ? { 'data-foco': '' } : {})} title={`Escrever outro valor para ${nome}`} aria-label={`Escrever outro valor para ${nome} de ${de}`} onClick={() => escrever(palpite.valor)}>
@@ -236,17 +271,17 @@ function Falta({ campo, de, palpite, opcoes, gravar, conferir, verbo = 'Aceitar'
         ) : (
           <>
             {pendente && !pendente.barra && (
-              <button type="button" className="botao pr-botao pr-agir" onMouseDown={ficarNoCampo} onClick={() => tentar(texto, true)}>
+              <button type="button" className="botao pr-botao pr-agir" onClick={() => tentar(texto, true)}>
                 Usar mesmo assim
               </button>
             )}
             {(texto.trim() !== '' || solto) && !pendente && (
-              <button type="button" className="botao pr-botao pr-agir" onMouseDown={ficarNoCampo} onClick={() => tentar(texto)}>
+              <button type="button" className="botao pr-botao pr-agir" onClick={() => tentar(texto)}>
                 Guardar
               </button>
             )}
             {palpite && (
-              <button type="button" className="botao pr-botao pr-quieto" onMouseDown={ficarNoCampo} onClick={desistir}>
+              <button type="button" className="botao pr-botao pr-quieto" onClick={desistir}>
                 Cancelar
               </button>
             )}
