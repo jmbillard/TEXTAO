@@ -6,9 +6,9 @@
    As listas a resolver são dados: cada uma diz o nome, o ícone, a praça do item (quando a praça escolhida vale para
    ela), onde a busca procura, a ordem da fila e como o que foi apagado nesta janela sai dela. Uma lista nova é uma linha
    em `ItensAResolver` e uma em `LISTAS_A_RESOLVER`. As Atrações (#600: as do cadastro sem key ou sem categoria,
-   `faltasDasAtracoes.ts`), as Produções (#597: as dos últimos 90 dias sem atração, na ordem da entrega), as Duplicadas
-   (a fila única dos casos dos últimos 90 dias, sem classificação nem palpite de qual card sai) e a Manutenção (#602,
-   `modelo/avisosDaManutencao.ts`). A lista que filtra pelo que falta diz as faltas (as pílulas embaixo das abas); a
+   `faltasDasAtracoes.ts`), as Produções (#597, #598: as dos últimos 90 dias sem atração ou, com Roteiro, sem redator, na
+   ordem da entrega), as Duplicadas (a fila única dos casos dos últimos 90 dias, sem classificação nem palpite de qual
+   card sai) e a Manutenção (#602, `modelo/avisosDaManutencao.ts`). A lista que filtra pelo que falta diz as faltas (as pílulas embaixo das abas); a
    falta resolvida nesta janela sai do item na hora, e o item sai da lista quando não falta mais nada. Depois delas,
    sempre, a aba dos Resolvidos (os passos que a pessoa deu hoje, que o servidor guarda, com o que ainda se desfaz). */
 import { MANUTENCAO, type AvisoDaManutencao } from './avisosDaManutencao.ts';
@@ -53,11 +53,28 @@ export interface CasoDasPendencias {
   cards: CardNaComparacao[];
 }
 
-/** O que falta numa Produção das Pendências (#597; o redator entra no #599). */
-export type CampoDaProducao = 'atracao';
+/** O que falta numa Produção das Pendências: a atração (#597) e o redator (#598). */
+export type CampoDaProducao = 'atracao' | 'redator';
 
-/** Os campos que faltam nas Produções, na ordem das colunas e das pílulas: o nome, a pílula e o convite do seletor. */
-export const CAMPOS_DA_PRODUCAO: readonly { id: CampoDaProducao; nome: string; falta: string; convite: string }[] = [{ id: 'atracao', nome: 'Atração', falta: 'sem atração', convite: 'ligar uma atração' }];
+/** Uma Produção como o servidor a lê para as Pendências: a atração lida como na tela, o Roteiro ligado e o redator dele. */
+export interface ProducaoLida {
+  atracao: string;
+  /** o Roteiro ligado; null sem Roteiro */
+  roteiro: string | null;
+  /** o redator do Roteiro ligado ('' sem ele) */
+  redator: string;
+}
+
+/** Os campos que faltam nas Produções, na ordem das colunas e das pílulas: o nome, a pílula, o convite do seletor, a
+    frase do passo (depois da claquete) e quando o campo falta. */
+export const CAMPOS_DA_PRODUCAO: readonly { id: CampoDaProducao; nome: string; falta: string; convite: string; feito: (valor: string) => string; faltaEm: (p: ProducaoLida) => boolean }[] = [
+  { id: 'atracao', nome: 'Atração', falta: 'sem atração', convite: 'ligar uma atração', feito: (v) => `ligada a ${v}`, faltaEm: (p) => !p.atracao },
+  // a Produção sem Roteiro não tem quem escreveu; a vertical pede o redator como as outras
+  { id: 'redator', nome: 'Redator', falta: 'sem redator', convite: 'escolher o redator', feito: (v) => `com o redator ${v}`, faltaEm: (p) => !!p.roteiro && !p.redator.trim() },
+];
+
+/** O que falta numa Produção, na ordem das colunas. */
+export const faltasDaProducao = (p: ProducaoLida): CampoDaProducao[] => CAMPOS_DA_PRODUCAO.filter((c) => c.faltaEm(p)).map((c) => c.id);
 
 /** Uma Produção com falta (#597). */
 export interface ProducaoDasPendencias {

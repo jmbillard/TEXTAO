@@ -100,14 +100,19 @@ export function FaltaDasKeys({ de, palpite, inicial, ocupado = false, gravar }: 
 export function FaltaDaCategoria({ de, palpite, categorias, ocupado = false, gravar }: { de: string; palpite?: Palpite<string>; categorias: readonly string[]; ocupado?: boolean; gravar: (categoria: string) => void }) {
   const firme = !!palpite && !palpite.aviso;
   const nomes = palpite ? [palpite.valor, ...categorias.filter((c) => c !== palpite.valor)] : [...categorias];
+  const [aberto, setAberto] = useState(false);
+  const fechar = () => setAberto(false);
   return (
     <Falta rotulo="categoria" campo="categoria">
       <span className="falta-resposta">
         <SeletorDaFalta campo="categoria" rotulo={palpite ? `Trocar a categoria de ${de}` : `Escolher a categoria de ${de}`} valor={palpite?.valor} convite="escolher a categoria" ocupado={ocupado} foco={!firme}>
-          {(aberto, fechar) => (
-            <SeletorFlutuante aberto={aberto} tituloNoPe={de}>
-              <MenuLigar atracoes={nomes} ligar={(c) => (fechar(), gravar(c))} fechar={fechar} dica="Buscar categoria" />
-            </SeletorFlutuante>
+          {(botao) => (
+            <>
+              {botao(aberto, () => setAberto((a) => !a))}
+              <SeletorFlutuante aberto={aberto} tituloNoPe={de}>
+                <MenuLigar atracoes={nomes} ligar={(c) => (fechar(), gravar(c))} fechar={fechar} dica="Buscar categoria" />
+              </SeletorFlutuante>
+            </>
           )}
         </SeletorDaFalta>
         {palpite && (firme ? <MarcaDoPalpite rotulo={`Aceitar a sugestão: categoria de ${de}`} ocupado={ocupado} aceitar={() => gravar(palpite.valor)} /> : <MarcaDoPalpite aviso={palpite.aviso!} />)}

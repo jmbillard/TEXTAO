@@ -520,7 +520,7 @@ const v = (nome: string, Peca: () => ReactNode, extra: Partial<Variacao> = {}): 
 
 /** Uma Produção sem atração fictícia das Pendências (#597). */
 const producaoSemAtracao = (id: string, claquete: string, praca: string, o: Partial<ProducaoDasPendencias> = {}): ProducaoDasPendencias => ({ id, claquete, praca, codigo: id, url: 'https://trello.com/c/ficticio', entrega: '2026-12-18T21:00:00.000Z', faltas: ['atracao'], ...o });
-const OPCOES_DA_VITRINE = { atracao: ['Fim de Ano Exemplo', 'Show da Laje', 'Virada de Exemplo'] };
+const OPCOES_DA_VITRINE = { atracao: ['Fim de Ano Exemplo', 'Show da Laje', 'Virada de Exemplo'], redator: ['Redatora Exemplo', 'Redator Fictício'] };
 
 /* Os cards de um caso de Duplicadas fictício (as Pendências, #594). */
 
@@ -1207,11 +1207,17 @@ export const VITRINE: Record<string, NaVitrine> = {
   },
   ProducaoComFalta: {
     grupo: 'listas',
-    nota: 'Na Vitrine, escolher a atração não grava.',
+    nota: 'Na Vitrine, escolher não grava.',
     variacoes: [
       v('sem atração', () => (
         <div className="pendencias">
           <ProducaoComFalta producao={producaoSemAtracao('ca5e', 'Show da Laje 27/12 RJ', 'RJ')} opcoes={OPCOES_DA_VITRINE} escolher={nada} />
+        </div>
+      ), { largo: true }),
+      v('sem atração e sem redator, e só sem redator: cada um na sua coluna', () => (
+        <div className="pendencias">
+          <ProducaoComFalta producao={producaoSemAtracao('b7a1', 'Vert(Show da Laje/F1) 27/12 RJ', 'RJ', { faltas: ['atracao', 'redator'] })} opcoes={OPCOES_DA_VITRINE} escolher={nada} />
+          <ProducaoComFalta producao={producaoSemAtracao('c3d2', 'Mesa Posta 12/12 SP', 'SP', { faltas: ['redator'] })} opcoes={OPCOES_DA_VITRINE} escolher={nada} />
         </div>
       ), { largo: true }),
       v('a claquete repetida, sem prazo, com a recusa do servidor', () => (

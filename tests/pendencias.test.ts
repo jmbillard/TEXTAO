@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AvisoDaManutencao } from '../src/modelo/avisosDaManutencao';
-import { abaInicial, claquetesRepetidas, faltaResolvida, listasComPendencias, pendencias, quantasPendencias, veAsPendencias, trechoQueDifere, vizinhosDe, type CampoDaProducao, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type PassoResolvido, type ProducaoDasPendencias } from '../src/modelo/pendencias';
+import { abaInicial, claquetesRepetidas, faltaResolvida, listasComPendencias, pendencias, quantasPendencias, veAsPendencias, trechoQueDifere, vizinhosDe, CAMPOS_DA_PRODUCAO, faltasDaProducao, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type PassoResolvido, type ProducaoDasPendencias } from '../src/modelo/pendencias';
 import type { AtracaoDasPendencias } from '../src/modelo/faltasDasAtracoes';
 
 /* O modelo puro das Pendências (#594, #596, #597): as Produções, as Duplicadas, os Resolvidos e as contagens. Claquetes e
@@ -228,8 +228,8 @@ describe('as Produções sem atração (#597)', () => {
   });
 
   it('a falta resolvida agora sai do item; o item sai da lista só quando não falta mais nada', () => {
-    // a Produção com duas faltas (o redator entra no #599)
-    const duas = producao('p5', 'Festa no Morro 30/12 RJ', 'RJ', dia(1), { faltas: ['atracao', 'redator' as CampoDaProducao] });
+    // a Produção com duas faltas
+    const duas = producao('p5', 'Festa no Morro 30/12 RJ', 'RJ', dia(1), { faltas: ['atracao', 'redator'] });
     const lista = entrada([], {}, [], [...PRODUCOES, duas]);
     const uma = pendencias(lista, { resolvidas: new Set([faltaResolvida('p5', 'atracao'), faltaResolvida('p1', 'atracao')]) });
     expect(uma.itens.producoes.map((x) => x.id)).toEqual(['p5', 'p3', 'p4', 'p2']);
@@ -237,6 +237,26 @@ describe('as Produções sem atração (#597)', () => {
     expect(daLista(uma, 'producoes').total).toBe(4);
     const todas = pendencias(lista, { resolvidas: new Set([faltaResolvida('p5', 'atracao'), faltaResolvida('p5', 'redator')]) });
     expect(todas.itens.producoes.map((x) => x.id)).not.toContain('p5');
+  });
+
+  it('#598: o redator falta só na Produção com Roteiro; a vertical pede como as outras', () => {
+    expect(faltasDaProducao({ atracao: '', roteiro: 'r1', redator: '' })).toEqual(['atracao', 'redator']);
+    expect(faltasDaProducao({ atracao: 'Show da Laje', roteiro: 'r2', redator: ' ' })).toEqual(['redator']);
+    // sem Roteiro, ninguém escreveu
+    expect(faltasDaProducao({ atracao: '', roteiro: null, redator: '' })).toEqual(['atracao']);
+    expect(faltasDaProducao({ atracao: 'Show da Laje', roteiro: 'r3', redator: 'Redatora Fictícia' })).toEqual([]);
+  });
+
+  it('#598: a pílula "sem redator" vem depois da "sem atração" e filtra; a coluna do redator é a segunda', () => {
+    const vertical = producao('v1', 'Vert(Show da Laje/F1) 27/12 RJ', 'RJ', dia(2), { faltas: ['redator'] });
+    const lista = entrada([], {}, [], [producao('r1', 'Show da Laje 27/12 RJ', 'RJ', dia(5), { faltas: ['atracao', 'redator'] }), producao('s1', 'Corrida da Virada 31/12 SP', 'SP', null), vertical]);
+    expect(CAMPOS_DA_PRODUCAO.map((c) => c.id)).toEqual(['atracao', 'redator']);
+    expect(pendencias(lista).pilulas.producoes).toEqual([
+      { id: 'atracao', nome: 'sem atração' },
+      { id: 'redator', nome: 'sem redator' },
+    ]);
+    expect(pendencias(lista, { filtro: 'redator' }).itens.producoes.map((x) => x.id)).toEqual(['v1', 'r1']);
+    expect(pendencias(lista, { praca: 'SP' }).pilulas.producoes).toEqual([{ id: 'atracao', nome: 'sem atração' }]);
   });
 });
 
