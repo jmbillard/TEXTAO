@@ -144,7 +144,7 @@ async function capturar(p, nome, inteira = true) {
 /** Os grupos de cada coluna do arranjo (o trabalho da pessoa, o que chega e o lado). */
 const arranjo = (p) => p.locator('.hoje-arranjo').evaluate((m) => [...m.children].map((c) => [...c.querySelectorAll('.hoje-grupo')].map((e) => e.dataset.bloco)));
 const claquetes = (p, bloco) => p.locator(`[data-bloco="${bloco}"] .prod-card`).evaluateAll((cs) => cs.filter((c) => !c.closest('.saindo')).map((c) => c.querySelector('.prod-claquete')?.textContent?.trim() ?? ''));
-const precisa = (p) => p.locator('.hoje-grupo[data-bloco="pendencias"] .vaga-y:not(.saindo) .hoje-resumo-item').evaluateAll((ls) => ls.map((l) => l.innerText.replace(/\s+/g, ' ').trim()));
+const pendencias = (p) => p.locator('.hoje-grupo[data-bloco="pendencias"] .vaga-y:not(.saindo) .hoje-resumo-item').evaluateAll((ls) => ls.map((l) => l.innerText.replace(/\s+/g, ' ').trim()));
 
 /** Escolhe um papel no seletor do "ver como" e espera o Hoje dele. */
 async function verComo(p, nome) {
@@ -227,14 +227,14 @@ async function rodar({ soOsEstilos = false } = {}) {
       const { ctx, p, erros } = await abrir(b, s);
       await p.locator('.hoje-grupo[data-bloco="pendencias"] [data-resumo="duplicadas"]').waitFor({ timeout: 15000 });
       const blocos = await arranjo(p);
-      assert.equal(blocos[0][0], 'precisa', 'o bloco Pendências antes de todos os blocos');
+      assert.equal(blocos[0][0], 'pendencias', 'o bloco Pendências antes de todos os blocos');
       assert.match(await p.locator('#hoje-grupo-pendencias').innerText(), /^Pendências/, 'o bloco se chama Pendências');
       for (const b of ['panorama', 'equipe', 'semdesigner', 'edicao', 'amanha']) assert.ok(blocos.flat().includes(b), `o bloco ${b} das coordenações`);
       // a linha das Duplicadas conta como a rota das Pendências conta
       const daRota = await p.evaluate(() => fetch('/api/pendencias').then((r) => r.json()));
       assert.equal(daRota.itens.duplicadas.length, 1);
       // (a Chefe, designer ativa sem produção nos 60 dias, é a novidade nas Pessoas, a mesma do pontinho do perfil)
-      assert.deepEqual(await precisa(p), [`Duplicadas ${daRota.itens.duplicadas.length} caso ${FEIRA} Ver →`, 'Esperando o seu OK 1 pessoa Bia Campos Ver →', 'Com OK, sem função 1 pessoa Caio Prado Ver →', 'Novidades nas Pessoas 1 novidade Ver →']);
+      assert.deepEqual(await pendencias(p), [`Duplicadas ${daRota.itens.duplicadas.length} caso ${FEIRA} Ver →`, 'Esperando o seu OK 1 pessoa Bia Campos Ver →', 'Com OK, sem função 1 pessoa Caio Prado Ver →', 'Novidades nas Pessoas 1 novidade Ver →']);
       assert.equal(await p.locator('.hoje-resumo').count(), 0, 'sem a linha de resumo na cabeça');
       ok('a Administradora vê o bloco Pendências antes de todos (as Duplicadas como a rota conta, quem espera o OK e quem tem o OK sem função) e as coordenações');
       await coerente(p, 'o Hoje da Administradora');
@@ -244,7 +244,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       await p.keyboard.press('/');
       await p.keyboard.type('caio');
       await p.waitForFunction(() => document.querySelectorAll('.hoje-grupo[data-bloco="pendencias"] .vaga-y:not(.saindo) .hoje-resumo-item').length === 1);
-      assert.deepEqual(await precisa(p), ['Com OK, sem função 1 pessoa Caio Prado Ver →']);
+      assert.deepEqual(await pendencias(p), ['Com OK, sem função 1 pessoa Caio Prado Ver →']);
       await p.keyboard.press('Escape');
       await p.waitForFunction(() => document.querySelectorAll('.hoje-grupo[data-bloco="pendencias"] .vaga-y:not(.saindo) .hoje-resumo-item').length === 4);
       ok('a busca na lupa do topo filtra o bloco Pendências');

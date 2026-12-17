@@ -211,12 +211,10 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
    aria-label). A medida é a da barra (useNomesDoTopo, com a folga da histerese), não um ponto de quebra. Com todos à
    vista, a dica só aparece quando há aviso (ela diz o que chegou) */
 .caminhos-do-topo[data-nomes='todos'] > a:not(:has(.caminho-aviso, .caminho-conta))::after { display: none; }
-/* o número da Fila (hoje-colunas): a Conta na cor de destaque, só para quem revisa. Com o nome à vista, logo depois de
-   "Fila"; só com o ícone, no canto dele, com o contorno do fundo. A frase vai na dica do caminho */
-.caminho-conta .prod-conta {
-  display: inline-block; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--ultra); color: var(--no-ultra);
-  font: 600 10.5px/16px var(--sans); letter-spacing: 0; text-align: center; font-variant-numeric: tabular-nums;
-}
+/* o número da Fila (hoje-colunas), só para quem revisa: a Conta da escolha, na bolinha monocromática e, com a Fila
+   aberta, na laranja. Com o nome à vista, logo depois de "Fila"; só com o ícone, no canto dele, com o contorno do
+   fundo. A frase vai na dica do caminho */
+.caminho-conta .prod-conta.na-escolha { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; font-size: 10.5px; }
 .caminho-conta.no-nome { display: inline-block; margin-left: 5px; vertical-align: 1px; }
 .caminho-conta.no-icone { position: absolute; top: -8px; left: calc(100% - 7px); line-height: 0; pointer-events: none; transition: opacity var(--rapido) var(--suave); }
 .caminho-conta.no-icone .prod-conta { box-shadow: 0 0 0 2px var(--papel); }
@@ -420,8 +418,7 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
 .aviso-meus.lendo-de-fora { animation: surgir var(--rapido) var(--suave); }
 @media (prefers-reduced-motion: reduce) { .aviso-meus.lendo-de-fora { animation: none; } }
 .abas-roteiros { margin: -2px 0 22px; flex-wrap: wrap; }
-.abas-cad .rot-fechada { display: inline-flex; align-items: baseline; gap: 2px; }
-.abas-cad .rot-fechada sup { margin-left: 0; }
+.abas-cad .rot-fechada { display: inline-flex; align-items: center; gap: 6px; }
 .titulo-escrito { font-family: var(--serifa); font-weight: 500; }
 .meus-vazio { margin: 26px 0; }
 /* o Escrevendo (#189) é o agora de quem escreve: o nome em laranja */

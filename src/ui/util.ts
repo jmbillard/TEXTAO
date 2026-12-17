@@ -132,6 +132,10 @@ export const chaveDeBusca = (s: string) =>
 export const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 /** O sistema de quem usa é o do Mac (o iPhone e o iPad também): os atalhos se escrevem com ⌘ ⌥ ⇧ ⌃ e ↩. */
 export const ehMac = typeof navigator !== 'undefined' && /mac|iphone|ipad/i.test((navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform || navigator.platform || navigator.userAgent || '');
+const SISTEMA_NO_ENDERECO = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('sistema');
+/** O sistema dos caminhos de quem vê: o Mac no Mac; sem saber, o Windows. Para conferir o outro, `?sistema=mac` ou
+    `?sistema=win` no endereço (#601). */
+export const SISTEMA_DE_QUEM_VE: 'win' | 'mac' = SISTEMA_NO_ENDERECO === 'mac' || SISTEMA_NO_ENDERECO === 'win' ? SISTEMA_NO_ENDERECO : ehMac ? 'mac' : 'win';
 const MODIFICADORES_DO_MAC: Record<string, string> = { Mod: '⌘', Shift: '⇧', Alt: '⌥', Ctrl: '⌃' };
 const MODIFICADORES_DO_PC: Record<string, string> = { Mod: 'Ctrl', Shift: 'Shift', Alt: 'Alt', Ctrl: 'Ctrl' };
 /**

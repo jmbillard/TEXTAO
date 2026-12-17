@@ -23,9 +23,10 @@
  * é recriado da cópia (#68, servidor/copia-do-card.mjs), com a confirmação da tela. A Produção que voltou por fora (a
  * caixinha do desfazer, o Desfazer do card aberto) conta como desfeita, também quando é apagada de novo depois.
  *
- * As Atrações (#600, servidor/atracoes-das-pendencias.mjs): as atrações do cadastro sem key ou sem categoria;
- * POST /api/pendencias/atracao { atracao, campo, valor, mesmoAssim? } grava pelo cadastro de atrações (as keys numa
- * lista, a categoria num nome) e guarda o passo.
+ * As Atrações (#600, #601, servidor/atracoes-das-pendencias.mjs): as atrações do cadastro sem key, sem projeto, sem output
+ * ou sem categoria; POST /api/pendencias/atracao { atracao, campo, valor, mesmoAssim? } grava pelo cadastro de atrações
+ * (as keys numa lista, o caminho ou a categoria num texto) e guarda o passo. A entrada leva os caminhos das pastas de
+ * todas as atrações (`caminhos`), para o autocompletar e o sistema de quem vê.
  * A Manutenção (#602, servidor/manutencao-das-pendencias.mjs): a Produção fora do Trello e o apagar que parou no meio,
  * com POST /api/pendencias/manter-sem-card, /tentar-de-novo e /deixar-no-teable { producao } (cada um vira um passo); o
  * apagar da Produção fora do Trello (só no PROMeiro) é o /apagar com { lista: 'manutencao' }. Cada ação devolve o passo
@@ -38,7 +39,7 @@
 import { codigoDoCard } from '../src/modelo/duplicadas.ts';
 import { CAMPO_DA_PRODUCAO, claquetesRepetidas, DIGA_O_QUE_FALTA, doMesmoRoteiro, faltasDaProducao, listasComPendencias, quantasPendencias } from '../src/modelo/pendencias.ts';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
-import { criarAtracoesDasPendencias } from './atracoes-das-pendencias.mjs';
+import { caminhosDasAtracoes, criarAtracoesDasPendencias } from './atracoes-das-pendencias.mjs';
 import { criarManutencao, idDe } from './manutencao-das-pendencias.mjs';
 import { criarPassosDasPendencias, inicioDaJanela } from './passos-das-pendencias.mjs';
 import { criarRedatorDasPendencias, DAR_O_REDATOR } from './redator-das-pendencias.mjs';
@@ -110,7 +111,7 @@ function tipoDoLigar({ producoes, ligarAtracao, atracaoLida }) {
  * @param deps.porDe (eu) => { email, nome }: quem fez, como o Registro guarda
  * @param deps.relogio () => o instante de agora
  * @param deps.atracoes o que a aba Atrações (#600, servidor/atracoes-das-pendencias.mjs) lê: { cadastros, semCadastro,
- *   pracas }; o cadastro também dá os nomes do seletor das Produções, e as Produções que a key liga são as sem atração
+ *   pracas, pastasDe }; o cadastro também dá os nomes do seletor das Produções, e as Produções que a key liga são as sem atração
  *   da aba Produções
  * @returns { ler, portas, rota, registrar, apagarNoCard, caminhos }: `ler(eu)` monta a entrada ({ itens, desligadas });
  *   `portas()`, as listas com itens (as linhas do bloco Pendências do Hoje); `caminhos`, os caminhos das Pendências;
@@ -123,7 +124,7 @@ export function criarPendencias({ db, casosDasDuplicadas, cardParaRecriar, cardN
   const lerOVocabulario = async () => void (daClaquete = await atracaoDaClaquete());
   const atracaoLida = (id) => producoes.umaDasPendencias(id, daClaquete)?.atracao || '';
   const manutencao = criarManutencao({ db, producoes, apagarDoCard, porDe, relogio });
-  const atracoes = criarAtracoesDasPendencias({ cadastros: deAtracoes.cadastros, pracas: deAtracoes.pracas });
+  const atracoes = criarAtracoesDasPendencias({ cadastros: deAtracoes.cadastros, pracas: deAtracoes.pracas, pastasDe: deAtracoes.pastasDe });
   /** O cadastro das atrações, lido uma vez por pedido (os nomes do seletor das Produções e a aba Atrações). */
   const lerCadastro = async () => {
     const c = deAtracoes.cadastros();
@@ -211,6 +212,7 @@ export function criarPendencias({ db, casosDasDuplicadas, cardParaRecriar, cardN
       desligadas: [...(cadastro ? [] : ['atracoes']), ...(dasDuplicadas ? [] : ['duplicadas'])],
       atracoes: (cadastro?.atracoes ?? []).map((a) => a.nome),
       categorias: cadastro?.categorias ?? [],
+      ...(cadastro && !contar ? { caminhos: caminhosDasAtracoes(cadastro) } : {}),
     };
   }
 

@@ -443,7 +443,7 @@ export function CaminhosDoTopo({ hoje, agenda, producoes, producoesEm = '#/desig
               {/* só com os ícones, o número da Fila no canto do ícone; com o nome à vista, logo depois do nome */}
               {daFila && (
                 <span className="caminho-conta no-icone" aria-hidden="true">
-                  <Conta n={daFila.n} rotulo={daFila.frase} />
+                  <Conta n={daFila.n} rotulo={daFila.frase} escolhida={c.id === aberto} />
                 </span>
               )}
             </span>
@@ -453,7 +453,7 @@ export function CaminhosDoTopo({ hoje, agenda, producoes, producoesEm = '#/desig
                   {c.curto ?? c.nome}
                   {daFila && (
                     <span className="caminho-conta no-nome">
-                      <Conta n={daFila.n} rotulo={daFila.frase} />
+                      <Conta n={daFila.n} rotulo={daFila.frase} escolhida={c.id === aberto} />
                     </span>
                   )}
                   {c.id === aberto && (

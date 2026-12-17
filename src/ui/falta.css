@@ -13,14 +13,19 @@
 .falta-botao { height: auto; min-height: 34px; padding: 6px 13px; font-weight: 600; white-space: normal; text-align: left; line-height: 1.25; }
 .falta-gravado { display: inline-flex; align-items: center; gap: 6px; color: var(--tinta2); font-size: 12.5px; }
 .falta-resposta .pd-seletor { min-width: 0; max-width: 100%; }
+/* o caminho (#601): o campo de caminho em linhas, até a largura de um caminho comprido; o gravado em mono, como todo
+   caminho */
+.falta-caminho { display: block; width: min(100%, 460px); }
+.falta-caminho-gravado { font: 500 13px var(--mono); color: var(--tinta); }
 
 @media (max-width: 700px) {
   .falta { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .falta-rotulo { line-height: 1.4; }
   .falta[data-gravada] .falta-valor { padding-top: 0; }
   .falta-campo { flex: 1 1 auto; }
+  .falta-caminho { width: 100%; }
   .falta-acoes { justify-content: flex-start; }
 }
 @media (max-width: 600px), (pointer: coarse) {
-  .falta-campo .falta-chips, .falta-botao, .falta-corrigir { min-height: 44px; }
+  .falta-campo .falta-chips, .falta-botao, .falta-corrigir, .falta-caminho .campo-caminho-entrada { min-height: 44px; }
 }

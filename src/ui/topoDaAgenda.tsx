@@ -221,7 +221,7 @@ export function ResumoQueConta({ total, entregues, aEntregar = 0, criterio = 'ex
 
 /** As abas de texto de uma tela (#510: a peça única do "exibição · entrada · entrega" da Agenda (com o "banco" na da
     Fila) e do "por data · por sessão · banco" dos Filmes): o nome de cada opção em texto, a escolhida na cor do texto e
-    no peso, sem rabisco e sem laranja (como a `AbaDaLista`). As setas do teclado trocam de aba (a da esquerda volta), o Home vai à
+    no peso, sem rabisco e sem laranja (abas sem número; a `AbaDaLista` leva o laranja na escolhida). As setas do teclado trocam de aba (a da esquerda volta), o Home vai à
     primeira e o End à última. Cada botão leva o `data-<dado>` com a opção. */
 export function AbasDeTexto<T extends string>({ opcoes, nomes, atual, mudar, rotulo, dado }: { opcoes: readonly T[]; nomes: Record<T, string>; atual: T; mudar: (o: T) => void; rotulo: string; dado: string }) {
   const abas = useRef<HTMLSpanElement>(null);

@@ -4,7 +4,8 @@
 // cores. A cor da aba e a etiqueta dos novos moram em CSS que depende do lugar onde a peça fica (`.abas-cad`,
 // `.espera-frase`); se a vitrine esquece o lugar, o traço sai preto e grosso. Confere, no claro e no escuro, no
 // computador e no celular:
-// (a) a aba escolhida (`AbaDaLista`) é sóbria: na cor `--tinta`, sem rabisco e sem laranja no número;
+// (a) a aba escolhida (`AbaDaLista`) fica em `--ultra`, sem rabisco, com o número na bolinha laranja (o `--no-ultra`
+//     no `--ultra`); a fechada, com o número na bolinha monocromática;
 // (b) o rabisco da `FraseAMao` é fino e na cor `--ultra`;
 // (c) a etiqueta dos novos e a "mudou" têm o fundo `--tinta` e a letra `--papel`, como na regra do app;
 // (d) nenhum elemento de nenhuma peça passa da caixa do cartão (nada vaza; numa área que rola de lado, conta a parte à
@@ -121,7 +122,10 @@ const medir = (p) =>
       tinta: tok('--tinta'),
       papel: tok('--papel'),
       abaCor: cor(aba, 'color'),
-      abaConta: cor(aba?.querySelector('.rot b'), 'color'),
+      abaConta: cor(aba?.querySelector('.rot .prod-conta'), 'color'),
+      abaContaFundo: cor(aba?.querySelector('.rot .prod-conta'), 'backgroundColor'),
+      fechadaContaFundo: cor(document.querySelector('#peca-AbaDaLista .abas-cad button[aria-selected="false"] .prod-conta'), 'backgroundColor'),
+      noUltra: tok('--no-ultra'),
       abaRisco: !!aba?.querySelector('svg.sub'),
       fraseTraco: cor(frase, 'stroke'),
       fraseLargura: cor(frase, 'strokeWidth'),
@@ -151,8 +155,10 @@ const medir = (p) =>
         const m = await medir(p);
         const onde = `${modo}, ${celular ? 'celular' : 'computador'}`;
         assert.ok(m.abaCor, `a aba escolhida existe (${onde})`);
-        assert.equal(m.abaCor, m.tinta, `a aba escolhida na cor --tinta (${onde})`);
-        assert.equal(m.abaConta, m.tinta, `a conta da aba escolhida sem laranja (${onde})`);
+        assert.equal(m.abaCor, m.ultra, `a aba escolhida na cor --ultra (${onde})`);
+        assert.equal(m.abaConta, m.noUltra, `o número da aba escolhida no --no-ultra (${onde})`);
+        assert.equal(m.abaContaFundo, m.ultra, `a bolinha da aba escolhida cheia do --ultra (${onde})`);
+        assert.equal(m.fechadaContaFundo, m.papel, `a bolinha da aba fechada monocromática, no --papel (${onde})`);
         assert.equal(m.abaRisco, false, `a aba escolhida sem rabisco (${onde})`);
         assert.equal(m.fraseTraco, m.ultra, `o risco da FraseAMao na cor --ultra (${onde})`);
         assert.equal(parseFloat(m.fraseLargura), 2.2, `o risco da FraseAMao fino (${onde})`);

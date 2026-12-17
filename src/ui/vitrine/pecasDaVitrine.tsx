@@ -38,12 +38,13 @@ import { CartaoDaManutencao } from '../CartaoDaManutencao';
 import { ComparacaoDosCards } from '../ComparacaoDosCards';
 import { AtracaoComFalta, type RespostaDaAtracao } from '../AtracaoComFalta';
 import { MarcaDoPalpite } from '../MarcaDoPalpite';
-import { Falta, FaltaDaCategoria, FaltaDasKeys, FaltaGravada, type Gravou } from '../Falta';
+import { Falta, FaltaDaCategoria, FaltaDasKeys, FaltaDoCaminho, FaltaGravada, type Gravou } from '../Falta';
 import type { AtracaoDasPendencias, GravarNaAtracao } from '../../modelo/faltasDasAtracoes';
 import { ConfirmarApagar } from '../ConfirmarApagar';
 import { DialogoRecriar } from '../DialogoRecriar';
 import type { CardNaComparacao, ProducaoDasPendencias } from '../../modelo/pendencias';
-import { ProducaoComFalta } from '../ProducaoComFalta';
+import { CampoQueFalta, nomeDaProducao, ProducaoComFalta } from '../ProducaoComFalta';
+import { BlocoDasMarcadas, useMarcar } from '../marcar';
 import { ValorDoSeletor } from '../ValorDoSeletor';
 import { EscolhaDoEstilo } from '../EstiloVisual';
 import { RecomecarADemo } from '../RecomecarADemo';
@@ -524,6 +525,45 @@ const v = (nome: string, Peca: () => ReactNode, extra: Partial<Variacao> = {}): 
 const producaoSemAtracao = (id: string, claquete: string, praca: string, o: Partial<ProducaoDasPendencias> = {}): ProducaoDasPendencias => ({ id, claquete, praca, codigo: id, url: 'https://trello.com/c/ficticio', entrega: '2026-12-18T21:00:00.000Z', faltas: ['atracao'], roteiro: null, ...o });
 const OPCOES_DA_VITRINE = { atracao: ['Fim de Ano Exemplo', 'Show da Laje', 'Virada de Exemplo'], redator: () => ['Redatora Exemplo', 'Redator Fictício'] };
 
+/** As Produções que se marcam, como nas Pendências (#599): Ctrl + clique, Shift + clique, o círculo, o Espaço e o Esc;
+    com duas ou mais, o bloco no alto. `iniciais`: as que já vêm marcadas. Na Vitrine, escolher não grava. */
+const PRODUCOES_QUE_MARCAM = [
+  producaoSemAtracao('m1', 'Show da Laje 27/12 RJ', 'RJ', { faltas: ['atracao', 'redator'] }),
+  producaoSemAtracao('m2', 'Corrida da Virada 31/12 SP', 'SP'),
+  producaoSemAtracao('m3', 'Mesa Posta 12/12 SP', 'SP', { faltas: ['redator'], entrega: null }),
+];
+function ProducoesQueMarcam({ iniciais = [] }: { iniciais?: string[] }) {
+  const marca = useMarcar(PRODUCOES_QUE_MARCAM.map((x) => x.id), iniciais);
+  const marcadas = PRODUCOES_QUE_MARCAM.filter((x) => marca.marcadas.includes(x.id));
+  const emBloco = marcadas.length > 1;
+  return (
+    <div className="pendencias">
+      <BlocoDasMarcadas
+        itens={marcadas}
+        chave={(x) => x.id}
+        nome={(x) => x.claquete}
+        linha={(x) => nomeDaProducao(x, false)}
+        titulo={(n) => `${n} Produções marcadas`}
+        rotulo="Produções marcadas"
+        seletores={
+          <div className="pd-producao-seletores">
+            {(['atracao', 'redator'] as const).map((c) => (
+              <div key={c} className="pd-producao-coluna">
+                {marcadas.some((x) => x.faltas.includes(c)) && <CampoQueFalta campo={c} de="Produções marcadas" opcoes={OPCOES_DA_VITRINE[c]} escolher={nada} />}
+              </div>
+            ))}
+          </div>
+        }
+        desmarcar={(x) => marca.alternar(x.id)}
+        desmarcarTodas={marca.desmarcarTodas}
+      />
+      <Vagas itens={emBloco ? PRODUCOES_QUE_MARCAM.filter((x) => !marcadas.includes(x)) : PRODUCOES_QUE_MARCAM} chave={(x) => x.id}>
+        {(x) => <ProducaoComFalta producao={x} opcoes={OPCOES_DA_VITRINE} escolher={nada} marca={marca.doItem(x.id, x.claquete)} />}
+      </Vagas>
+    </div>
+  );
+}
+
 /* Os cards de um caso de Duplicadas fictício (as Pendências, #594). */
 
 const cardNaComparacao = (codigo: string, o: Partial<CardNaComparacao> = {}): CardNaComparacao => ({
@@ -549,6 +589,9 @@ const AVISO_DA_ARENA = 'ARENA já é key de Torneio Inventado. Com a key em duas
 const gravarNoCartaoDaVitrine = async (g: GravarNaAtracao, mesmoAssim: boolean): Promise<RespostaDaAtracao> => (await gravarNaVitrine(g.valor, mesmoAssim)) ?? { passo: 'vitrine' };
 const desfazerNaVitrine = async () => true;
 const CATEGORIAS_DA_VITRINE = ['ESPORTES', 'FILMES', 'NOVELAS', 'SHOWS'];
+/** Os caminhos da Vitrine (#601): a parte certa até a pasta da categoria e as pastas vizinhas. */
+const CERTO_DA_VITRINE = '\\\\srv-ficticio\\VFX\\PROJETOS\\ESPORTES\\';
+const CAMINHOS_DA_VITRINE = ['COPA_DO_BAIRRO', 'REMO_NA_LAGOA', 'TENIS_DE_MESA'].map((p) => CERTO_DA_VITRINE + p);
 const ATRACAO_COM_FALTA: AtracaoDasPendencias = {
   id: 'recVitrine',
   nome: 'Copa das Ruas',
@@ -1002,7 +1045,18 @@ export const VITRINE: Record<string, NaVitrine> = {
     ],
   },
   NumeroCirculado: { grupo: 'estado', variacoes: [v('um número', () => <NumeroCirculado>3</NumeroCirculado>), v('outro traço', () => <NumeroCirculado traco={2}>12</NumeroCirculado>)] },
-  Conta: { grupo: 'estado', variacoes: [v('a conta', () => <Conta n={4} rotulo="4 cards" />)] },
+  Conta: {
+    grupo: 'estado',
+    variacoes: [
+      v('a conta', () => <Conta n={4} rotulo="4 cards" />),
+      v('na escolha', () => (
+        <span style={{ display: 'inline-flex', gap: 8 }}>
+          <Conta n={4} rotulo="4" escolhida />
+          <Conta n={12} rotulo="12" escolhida={false} />
+        </span>
+      )),
+    ],
+  },
   EtiquetaDeNovo: { grupo: 'estado', variacoes: [v('novo', () => <EtiquetaDeNovo texto="novo" />)] },
   SeloDaPraca: {
     grupo: 'estado',
@@ -1179,6 +1233,9 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('a categoria com o palpite firme', () => <FaltaDaCategoria de="Copa das Ruas" palpite={{ valor: 'ESPORTES' }} categorias={CATEGORIAS_DA_VITRINE} gravar={(c) => gravarNaVitrine(c)} />, { largo: true }),
       v('a categoria com o palpite incerto', () => <FaltaDaCategoria de="Show da Laje" palpite={{ valor: 'SHOWS', aviso: 'Só uma atração parecida é desta categoria.' }} categorias={CATEGORIAS_DA_VITRINE} gravar={(c) => gravarNaVitrine(c)} />, { largo: true }),
       v('a categoria sem palpite', () => <FaltaDaCategoria de="Novela Inventada" categorias={CATEGORIAS_DA_VITRINE} gravar={(c) => gravarNaVitrine(c)} />, { largo: true }),
+      v('o caminho com a parte certa: o "?" até completar (o foco abre a lista)', () => <FaltaDoCaminho de="Copa das Ruas" campo="projeto" certo={CERTO_DA_VITRINE} primeira={`${CERTO_DA_VITRINE}COPA_DAS_RUAS`} referencias={CAMINHOS_DA_VITRINE} gravar={nada} />, { largo: true }),
+      v('o caminho sem parte certa: vazio', () => <FaltaDoCaminho de="Novela Inventada" campo="output" referencias={CAMINHOS_DA_VITRINE} gravar={nada} />, { largo: true }),
+      v('o caminho completado: o check de gravar', () => <FaltaDoCaminho de="Copa das Ruas" campo="projeto" certo={CERTO_DA_VITRINE} inicial={`${CERTO_DA_VITRINE}COPA_DAS_RUAS`} referencias={CAMINHOS_DA_VITRINE} gravar={nada} />, { largo: true }),
       v('o valor gravado, com "corrigir"', () => (
         <FaltaGravada rotulo="categoria" campo="categoria" corrigir={nada}>
           ESPORTES
@@ -1240,6 +1297,19 @@ export const VITRINE: Record<string, NaVitrine> = {
         </div>
       ), { largo: true }),
     ],
+  },
+  CirculoDeMarcar: {
+    grupo: 'listas',
+    nota: 'Ctrl + clique (Cmd no Mac) marca, Shift + clique marca o intervalo, o Espaço marca o cartão com o foco e o Esc desmarca todas. Na Vitrine, escolher não grava.',
+    variacoes: [
+      v('uma marcada: o círculo preenchido, e o vazio em todos', () => <ProducoesQueMarcam iniciais={['m2']} />, { largo: true }),
+      v('nenhuma marcada: o círculo aparece ao passar o mouse', () => <ProducoesQueMarcam />, { largo: true }),
+    ],
+  },
+  BlocoDasMarcadas: {
+    grupo: 'listas',
+    nota: 'Desmarcar uma linha a devolve à lista; "Desmarcar todas" desfaz o bloco. Na Vitrine, escolher não grava.',
+    variacoes: [v('duas marcadas: o bloco no alto, com um seletor por falta nas colunas da lista', () => <ProducoesQueMarcam iniciais={['m1', 'm3']} />, { largo: true })],
   },
   ValorDoSeletor: {
     grupo: 'seletores',

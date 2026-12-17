@@ -194,8 +194,10 @@ const PULO_DA_CONTA_MS = 600;
 /** A contagem da coluna das Produções (#159): quando muda, o número pula de leve, para o olho ver onde o card foi. A
     etiqueta de contagem do app (#264): o número pequeno numa pílula tingida, sem o círculo à caneta (que fica para um
     número por tela, o `NumeroCirculado`). A mesma nas colunas, nos blocos recolhidos, nos cartões das campanhas e na
-    cabeça dos grupos das visões (#223). */
-export function Conta({ n, rotulo }: { n: number; rotulo: string }) {
+    cabeça dos grupos das visões (#223).
+    @param escolhida o número de uma escolha (a `AbaDaLista`, a Fila nos `CaminhosDoTopo`): numa bolinha com o fio,
+      monocromática enquanto a escolha não é a aberta; cheia do laranja, com o número no `--no-ultra`, na aberta */
+export function Conta({ n, rotulo, escolhida }: { n: number; rotulo: string; escolhida?: boolean }) {
   const antes = useRef(n);
   const [vez, setVez] = useState(0);
   const [pulando, setPulando] = useState(false);
@@ -209,7 +211,7 @@ export function Conta({ n, rotulo }: { n: number; rotulo: string }) {
     return () => clearTimeout(t);
   }, [n]);
   return (
-    <span key={vez} className={`prod-conta${pulando ? ' mudou' : ''}`} aria-label={rotulo}>
+    <span key={vez} className={`prod-conta${escolhida === undefined ? '' : ` na-escolha${escolhida ? ' escolhida' : ''}`}${pulando ? ' mudou' : ''}`} aria-label={rotulo}>
       {n}
     </span>
   );
@@ -1396,28 +1398,29 @@ export function EscolhaDeNome({ rotulo, valor, opcoes, mudar, semente, palpite, 
 /** Uma aba das listas com abas (os Cadastros, os Roteiros, #189). */
 export type EstadoDaAba = { ativa: boolean; total: number; abrir: () => void };
 /**
- * A aba de dentro da página (#189): fechada, o ícone e o número pequeno em `--tinta2` (o nome no title e no
- * aria-label, #226); ativa, o ícone, o nome e o número na cor do texto, no peso (`abas-cad`). Sóbria: sem rabisco e
- * sem laranja, que ficam só nos caminhos do topo.
+ * A aba de dentro da página (#189): fechada, o ícone e o número numa bolinha monocromática (o nome no title e no
+ * aria-label, #226); ativa, o ícone e o nome em laranja, no peso, e o número na bolinha laranja (a `Conta` com o
+ * `escolhida`; pedido do usuário em 17/12/2026). Sem rabisco, que fica só nos caminhos do topo.
  * @param mostrarNome o nome também com a aba fechada (as abas com texto, sem ícone que as diga)
  * @param semZero a aba sem nada fica sem o número (só o ícone fechada; o nome aberta): o número aparece só onde há o que
  *   fazer (as Pendências, #594)
  */
 export function AbaDaLista({ nome, icone, aba, classe, mostrarNome = false, semZero = false }: { nome: string; icone?: React.ReactNode; aba: EstadoDaAba; classe?: string; mostrarNome?: boolean; semZero?: boolean }) {
   const semNumero = semZero && aba.total === 0;
+  const numero = !semNumero && <Conta n={aba.total} rotulo={`${aba.total}`} escolhida={aba.ativa} />;
   return (
     <button role="tab" className={classe} aria-selected={aba.ativa} title={aba.ativa || mostrarNome ? undefined : nome} aria-label={aba.ativa || mostrarNome ? undefined : semNumero ? nome : `${nome} ${aba.total}`} onClick={aba.abrir}>
       {icone && <IconeDoSeletor escolhido={aba.ativa}>{icone}</IconeDoSeletor>}
       {aba.ativa ? (
         <span className="rot">
-          {nome} {!semNumero && <b>{aba.total}</b>}
+          {nome} {numero}
         </span>
       ) : mostrarNome ? (
         <span className="rot-fechada">
-          {nome} {!semNumero && <sup>{aba.total}</sup>}
+          {nome} {numero}
         </span>
       ) : (
-        !semNumero && <sup>{aba.total}</sup>
+        numero
       )}
     </button>
   );
