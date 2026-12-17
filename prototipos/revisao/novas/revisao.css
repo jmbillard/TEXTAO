@@ -100,11 +100,15 @@
 /* marcar a Produção: a caixinha do app (`cfg-marca`), num alvo que cabe o dedo */
 .pr-marcar { display: grid; place-items: center; align-self: stretch; width: 28px; margin-left: -6px; cursor: pointer; }
 /* as marcadas, juntas porque a pessoa marcou: um bloco no alto, numa superfície própria, com um seletor só */
-.pr-marcadas { display: flex; flex-direction: column; gap: 4px; margin-bottom: 18px; padding: 14px 18px; border: 1px solid var(--regua-forte); border-radius: 18px; background: var(--papel); }
+.pr-marcadas { display: flex; flex-direction: column; gap: 0; margin-bottom: 18px; padding: 14px 18px; border: 1px solid var(--regua-forte); border-radius: 18px; background: var(--papel); }
 .pr-marcadas-cabeca { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 14px; }
 .pr-marcadas-cabeca b { font-weight: 600; }
-.pr-marcada { display: flex; align-items: center; gap: 10px; min-height: 32px; min-width: 0; cursor: pointer; }
+.pr-marcada { display: flex; align-items: center; gap: 10px; min-height: 38px; min-width: 0; cursor: pointer; }
+/* os marcados se juntam num cartão só: é o único lugar em que um fio separa um item do outro */
+.pr-marcadas > :nth-child(n + 3) .pr-marcada { border-top: 1px solid var(--regua); }
 .pr-marcadas .pr-seletor { padding-left: 0; }
+.pr-marcadas > .pr-producao-seletores { margin-top: 8px; }
+.pr-marcadas-cabeca { margin-bottom: 4px; }
 .pr-producao-coluna { display: flex; flex: none; width: 190px; min-width: 0; }
 .pr-producao-coluna:empty { visibility: hidden; }
 .pr-producao-quem { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
