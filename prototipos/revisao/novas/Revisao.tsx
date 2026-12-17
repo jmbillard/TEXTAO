@@ -8,7 +8,7 @@
    O resto é peça do app: `AbaDaLista`, `PilulaDeFiltro`, `EscolhaNoBalao`, `BolinhaDeEstado`, `BolinhaDeAviso`,
    `SeloDaPraca`, `BotaoDoTrello`, `CaixinhaDoDesfazer`, `Vagas`, `Dobra`, `Vazio`,
    o `CampoDeCaminho` (em linhas, no lugar do caminho que se lê) e os `Chips` das keys. */
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { AbaDaLista, BolinhaDeAviso, BolinhaDeEstado, BotaoDoTrello, PilulaDeFiltro, Vazio } from '../../../src/ui/pecas';
 import { Dobra } from '../../../src/ui/ArtesQueRecolhem';
 import { EscolhaNoBalao, type OpcaoDaEscolha } from '../../../src/ui/BalaoDeEscolha';
@@ -76,6 +76,16 @@ function pastaDaAtracao(certo: string, nome: string): string {
     para quem está no teclado, e um Enter nunca vale por duas decisões. */
 const uso = { teclado: false, gravou: 0 };
 const TRAVA_DO_ENTER = 350;
+const TOQUE_LONGO = 450;
+/** onde o clique faz só o que já fazia, e nunca marca o cartão */
+const NUNCA_MARCA = 'button:not(.pr-circulo), a, input, textarea, select, label, [role="dialog"], [role="listbox"], [role="menu"]';
+
+/** O círculo que marca um cartão: vazio à espera, preenchido no cartão marcado. */
+const Circulo = ({ marcado, rotulo, marcar }: { marcado: boolean; rotulo: string; marcar: () => void }) => (
+  <button type="button" className="pr-circulo" tabIndex={-1} aria-pressed={marcado} aria-label={rotulo} title={rotulo} onClick={(e) => (e.stopPropagation(), marcar())}>
+    <span />
+  </button>
+);
 
 function useLargo() {
   const [largo, setLargo] = useState(() => window.matchMedia('(min-width: 1100px)').matches);
@@ -238,6 +248,22 @@ function Falta({ campo, de, palpite, certo, opcoes, gravar, conferir, extra, dep
               </span>
             ) : null}
           </>
+        ) : opcoes ? (
+          /* a falta que um seletor resolve: só a resposta, que abre o seletor; o palpite firme leva o check ao lado, e o
+             incerto, o "?" do caminho */
+          <span className="pr-resposta">
+            <EscolhaNoBalao valor={palpite?.valor ?? ''} opcoes={opcoes} escolher={(v) => tentar(v, true)} rotulo={palpite ? `Trocar ${nome} de ${de}` : `Escolher ${nome} de ${de}`} titulo={palpite ? `Trocar ${nome}` : `Escolher ${nome}`} vazio={`escolher ${nome}`} noPeNoCelular className="pr-escolha" dados={palpite && !palpite.aviso ? undefined : { 'data-foco': '' }} />
+            {palpite?.aviso && (
+              <span className="pr-incompleto" title={palpite.aviso}>
+                ?
+              </span>
+            )}
+            {palpite && !palpite.aviso && (
+              <button type="button" className="botao-icone pr-aceitar" data-foco title="Aceitar a sugestão" aria-label={`Aceitar a sugestão: ${nome} de ${de}`} onClick={() => tentar(palpite.valor, true)}>
+                <Icone nome="certo" tam={16} />
+              </button>
+            )}
+          </span>
         ) : comPalpite ? (
           <>
             <Valor campo={campo} valor={palpite.valor} />
@@ -251,8 +277,6 @@ function Falta({ campo, de, palpite, certo, opcoes, gravar, conferir, extra, dep
               </span>
             )}
           </>
-        ) : opcoes ? (
-          <span className="pr-motivo">sem palpite: escolha na lista</span>
         ) : (
           <>
             <span ref={lugar} className="pr-campo" data-foco onKeyDown={tecla} onInput={(e) => setSolto((e.target as HTMLInputElement).value.trim() !== '')}>
@@ -274,19 +298,17 @@ function Falta({ campo, de, palpite, certo, opcoes, gravar, conferir, extra, dep
         )}
       </div>
       <div className="pr-falta-acoes">
-        {palpite?.aviso && comPalpite && !caminho && (
+        {palpite?.aviso && comPalpite && !caminho && !opcoes && (
           <button type="button" className="botao pr-botao pr-agir" onClick={() => tentar(palpite.valor, true)}>
             Usar mesmo assim
           </button>
         )}
-        {palpite && !palpite.aviso && comPalpite && !caminho && (
+        {palpite && !palpite.aviso && comPalpite && !caminho && !opcoes && (
           <button type="button" className="botao pr-botao pr-aceitar" data-foco title="Aceitar a sugestão" aria-label={`Aceitar a sugestão: ${nome} de ${de}`} onClick={() => tentar(palpite.valor, true)}>
             <Icone nome="certo" tam={16} />
           </button>
         )}
-        {caminho ? null : opcoes ? (
-          <EscolhaNoBalao valor={palpite?.valor ?? ''} opcoes={opcoes} escolher={(v) => tentar(v, true)} rotulo={palpite ? `Trocar ${nome} de ${de}` : `Escolher ${nome} de ${de}`} titulo={palpite ? `Trocar ${nome}` : `Escolher ${nome}`} vazio={`escolher ${nome}`} fixo icone={palpite ? <Icone nome="lapis" tam={15} /> : undefined} noPeNoCelular className="pr-escolha" dados={palpite && !palpite.aviso ? undefined : { 'data-foco': '' }} />
-        ) : comPalpite ? (
+        {caminho || opcoes ? null : comPalpite ? (
           <button type="button" className="botao-icone pr-lapis" {...(palpite.aviso ? { 'data-foco': '' } : {})} title={`Escrever outro valor para ${nome}`} aria-label={`Escrever outro valor para ${nome} de ${de}`} onClick={() => escrever(palpite.valor)}>
             <Icone nome="lapis" tam={15} />
           </button>
@@ -957,7 +979,67 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
   /* marcar é escolha de quem usa: com duas ou mais marcadas, elas se juntam num bloco com um seletor só */
   const marcadasAVista = producoesAVista.filter((p) => marcadas.has(p.id));
   const emBloco = marcadasAVista.length > 1;
-  const marcar = (id: string) => setMarcadas((m) => new Set(m.has(id) ? [...m].filter((x) => x !== id) : [...m, id]));
+  const selecionando = marcadasAVista.length > 0;
+  /** de onde parte o intervalo do Shift + clique: a última que a pessoa marcou */
+  const ancora = useRef<string | null>(null);
+  const marcar = (id: string) => {
+    ancora.current = id;
+    setMarcadas((m) => new Set(m.has(id) ? [...m].filter((x) => x !== id) : [...m, id]));
+  };
+  const marcarAte = (id: string) => {
+    const ids = producoesAVista.map((p) => p.id);
+    const de = ids.indexOf(ancora.current ?? id);
+    const ate = ids.indexOf(id);
+    if (de < 0) return marcar(id);
+    setMarcadas((m) => new Set([...m, ...ids.slice(Math.min(de, ate), Math.max(de, ate) + 1)]));
+  };
+  /** O toque longo começa a seleção no celular. O clique que vem depois dele não desmarca. */
+  const toque = useRef<{ espera: number; x: number; y: number; longo: boolean }>({ espera: 0, x: 0, y: 0, longo: false });
+  const soltar = () => clearTimeout(toque.current.espera);
+  const noCartao = (id: string) => ({
+    tabIndex: 0,
+    role: 'row',
+    'aria-selected': marcadas.has(id),
+    onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
+      toque.current.longo = false;
+      if (e.pointerType === 'mouse' || !e.currentTarget.contains(e.target as Node) || (e.target as HTMLElement).closest(NUNCA_MARCA)) return;
+      toque.current = { x: e.clientX, y: e.clientY, longo: false, espera: window.setTimeout(() => ((toque.current.longo = true), marcar(id)), TOQUE_LONGO) };
+    },
+    onPointerMove: (e: ReactPointerEvent<HTMLElement>) => {
+      if (Math.hypot(e.clientX - toque.current.x, e.clientY - toque.current.y) > 10) soltar();
+    },
+    onPointerUp: soltar,
+    onPointerCancel: soltar,
+    onContextMenu: (e: ReactMouseEvent<HTMLElement>) => {
+      if (toque.current.longo) e.preventDefault();
+    },
+    // o Shift + clique marca o intervalo, sem selecionar o texto no caminho
+    onMouseDown: (e: ReactMouseEvent<HTMLElement>) => {
+      if (e.shiftKey && !(e.target as HTMLElement).closest(NUNCA_MARCA)) e.preventDefault();
+    },
+    onClick: (e: ReactMouseEvent<HTMLElement>) => {
+      if (toque.current.longo) return void (toque.current.longo = false);
+      // o seletor, o Trello e os campos fazem só o que já faziam (o menu aberto fora do cartão também não marca)
+      if (!e.currentTarget.contains(e.target as Node) || (e.target as HTMLElement).closest(NUNCA_MARCA)) return;
+      if (e.shiftKey) return marcarAte(id);
+      if (e.ctrlKey || e.metaKey || selecionando) marcar(id);
+    },
+    onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
+      if (e.key !== ' ' || e.target !== e.currentTarget) return;
+      e.preventDefault();
+      marcar(id);
+    },
+  });
+  // o Esc encerra a seleção, a não ser que esteja fechando um menu ou saindo de um campo
+  useEffect(() => {
+    if (!selecionando) return;
+    const esc = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || (e.target as HTMLElement).closest?.('input, textarea, [role="dialog"], [role="listbox"], [role="menu"]')) return;
+      setMarcadas(new Set());
+    };
+    addEventListener('keydown', esc);
+    return () => removeEventListener('keydown', esc);
+  }, [selecionando]);
   const camposDoBloco = (['atracao', 'redator'] as const).filter((c) => (!pilula || c === pilula) && marcadasAVista.some((p) => r.faltasDaProducao(p).includes(c)));
   /** Grava o mesmo valor em todas as marcadas que não têm o campo: um passo só, que o Desfazer desfaz inteiro. A
       marca fica: a que ainda tem outra falta continua marcada, e a que o Desfazer devolve volta ao bloco. */
@@ -1172,14 +1254,14 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
                     </div>
                     <Vagas itens={marcadasAVista} chave={(p) => p.id}>
                       {(p) => (
-                        <label className="pr-marcada">
-                          <input type="checkbox" className="cfg-marca" checked onChange={() => marcar(p.id)} aria-label={`Desmarcar ${nomeDe(p)}`} />
+                        <div className="pr-marcada">
+                          <Circulo marcado rotulo={`Desmarcar ${nomeDe(p)}`} marcar={() => marcar(p.id)} />
                           <span className="pr-producao-nome">
                             <span>{p.claquete}</span>
                             <SeloDaPraca praca={p.praca} />
                             {repetida(p) && <span className="pr-codigo">{p.codigo}</span>}
                           </span>
-                        </label>
+                        </div>
                       )}
                     </Vagas>
                     <div className="pr-producao-seletores">
@@ -1194,10 +1276,8 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
                 {(p) => {
                   const faltas = r.faltasDaProducao(p).filter((c) => !pilula || c === pilula);
                   return (
-                    <div className="pr-linha pr-producao" data-linha={p.id}>
-                      <label className="pr-marcar">
-                        <input type="checkbox" className="cfg-marca" checked={marcadas.has(p.id)} onChange={() => marcar(p.id)} aria-label={`Marcar ${nomeDe(p)}`} />
-                      </label>
+                    <div className="pr-linha pr-producao" data-linha={p.id} data-selecionando={selecionando || undefined} {...noCartao(p.id)}>
+                      <Circulo marcado={marcadas.has(p.id)} rotulo={`${marcadas.has(p.id) ? 'Desmarcar' : 'Marcar'} ${nomeDe(p)}`} marcar={() => marcar(p.id)} />
                       <div className="pr-producao-quem">
                         <span className="pr-producao-nome">
                           <b>{p.claquete}</b>

@@ -87,23 +87,33 @@
    os chips */
 .pr-valor[data-mono] { font: 500 13px/1.5 var(--mono); }
 .pr-campo { display: block; align-self: stretch; min-width: 0; }
-.pr-falta:is([data-campo='projeto'], [data-campo='output']) .pr-falta-valor { padding-top: 0; }
+.pr-falta:is([data-campo='projeto'], [data-campo='output'], [data-campo='acervo'], [data-campo='categoria']) .pr-falta-valor { padding-top: 0; }
 /* aceitar a sugestão: o check neutro, uma ação (o estado continua na bolinha) */
 .pr-aceitar { justify-content: center; width: 34px; min-width: 34px; padding: 0; color: var(--tinta); }
 .pr-aceitar-dentro { color: var(--tinta); }
 .pr-incompleto { cursor: help; }
+.pr-resposta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.pr-resposta > .pr-incompleto { color: var(--falta); font-weight: 700; }
 .pr-tela .pr-chips { max-width: 360px; margin: -4px 0 2px; background: var(--papel); }
 
 /* a Produção: quem é à esquerda e, logo depois, o seletor do card em colunas fixas (a atração sempre na primeira, o
    redator na segunda); no celular, um embaixo do outro */
 .pr-producao { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
-/* marcar a Produção: a caixinha do app (`cfg-marca`), num alvo que cabe o dedo */
-.pr-marcar { display: grid; place-items: center; align-self: stretch; width: 28px; margin-left: -6px; cursor: pointer; }
+/* marcar sem caixinha: o círculo aparece ao passar o mouse, com o foco do teclado no cartão e, com alguma marcada, em
+   todos os cartões; preenchido no cartão marcado */
+.pr-circulo { display: grid; place-items: center; align-self: stretch; width: 28px; margin-left: -6px; padding: 0; border: 0; background: none; cursor: pointer; opacity: 0; transition: opacity var(--rapido); }
+.pr-circulo > span { width: 18px; height: 18px; border: 1.5px solid var(--tinta3); border-radius: 50%; transition: background var(--rapido), border-color var(--rapido); }
+.pr-circulo[aria-pressed='true'] > span { border-color: var(--tinta); background: var(--tinta); box-shadow: inset 0 0 0 3px var(--papel); }
+.pr-circulo:hover > span { border-color: var(--tinta); }
+.pr-circulo:focus-visible { outline: 2px solid var(--ultra); outline-offset: -2px; border-radius: 8px; }
+.pr-producao:hover .pr-circulo, .pr-producao:focus-visible .pr-circulo, .pr-producao[data-selecionando] .pr-circulo, .pr-marcada .pr-circulo { opacity: 1; }
+.pr-producao:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
+.pr-producao[data-selecionando] { cursor: pointer; }
 /* as marcadas, juntas porque a pessoa marcou: um bloco no alto, numa superfície própria, com um seletor só */
 .pr-marcadas { display: flex; flex-direction: column; gap: 0; margin-bottom: 18px; padding: 14px 18px; border: 1px solid var(--regua-forte); border-radius: 18px; background: var(--papel); }
 .pr-marcadas-cabeca { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 14px; }
 .pr-marcadas-cabeca b { font-weight: 600; }
-.pr-marcada { display: flex; align-items: center; gap: 10px; min-height: 38px; min-width: 0; cursor: pointer; }
+.pr-marcada { display: flex; align-items: center; gap: 10px; min-height: 38px; min-width: 0; }
 /* os marcados se juntam num cartão só: é o único lugar em que um fio separa um item do outro */
 .pr-marcadas > :nth-child(n + 3) .pr-marcada { border-top: 1px solid var(--regua); }
 .pr-marcadas .pr-seletor { padding-left: 0; }
@@ -233,8 +243,13 @@ label.pr-monte-linha:hover { background: var(--neutro); }
   .pr-tela { padding: 0 16px; }
   .pr-tela h1 { font-size: 30px; }
   .pr-linha, .pr-producao { grid-template-columns: minmax(0, 1fr); padding: 12px 14px; }
-  .pr-producao { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+  /* no celular o toque longo começa a seleção: o círculo só ocupa lugar com alguma marcada, e a coluna dele abre */
+  .pr-producao { grid-template-columns: 0fr minmax(0, 1fr); column-gap: 0; align-items: start; transition: grid-template-columns var(--medio) var(--suave); -webkit-touch-callout: none; user-select: none; }
+  .pr-producao[data-selecionando] { grid-template-columns: 40px minmax(0, 1fr); }
+  .pr-producao > .pr-circulo { width: 44px; min-height: 44px; margin-left: -12px; align-self: start; overflow: hidden; min-width: 0; }
+  .pr-producao:not([data-selecionando]) > .pr-circulo { width: 0; margin: 0; opacity: 0; pointer-events: none; }
   .pr-producao > .pr-producao-seletores { grid-column: 2; }
+  .pr-marcada .pr-circulo { width: 44px; min-height: 44px; margin-left: -12px; }
   .pr-marcadas { padding-inline: 14px; }
   .pr-producao-seletores { flex-wrap: wrap; }
   .pr-producao-coluna { width: auto; }
@@ -255,7 +270,6 @@ label.pr-monte-linha:hover { background: var(--neutro); }
   .pr-botao, .pr-linha-nome, .pr-chips, .pr-visto, .pr-monte-linha { min-height: 44px; }
   .pr-lapis, .pr-aceitar, .pr-lixo { width: 44px; height: 44px; }
   .pr-seletor button { min-height: 44px; }
-  .pr-marcar { width: 44px; min-height: 44px; margin-left: -12px; align-self: start; }
   .pr-marcada { min-height: 44px; }
   .pr-abas > button, .pr-pilulas > button { min-height: 44px; }
   .pr-escolha > button { min-height: 44px; min-width: 44px; }
