@@ -50,7 +50,8 @@ achado.
 - [x] O autocompletar do caminho é o do `CampoDeCaminho`, com duas opções novas: `primeiras` (as pastas que vêm no alto
   da lista) e `sugerirNoFoco` (a lista abre quando o campo ganha o foco).
 - [x] O bloco das marcadas (`pr-marcadas`) e o círculo de marcar (`pr-circulo`) são peças novas do protótipo. O app
-  não tinha marcação por toque longo nem por Ctrl + clique.
+  não tinha marcação por toque longo nem por Ctrl + clique. No app, são as peças genéricas `BlocoDasMarcadas` e
+  `CirculoDeMarcar` (com o `useMarcar`), em `marcar.tsx` (#599).
 - [x] Apagar um card usa o ícone de lixeira do app (`lixo`) num `botao-icone`, e o desfazer usa a
   `CaixinhaDoDesfazer`. (F2)
 - [x] O ícone da aba Produções é o que o app já usa para Produções no seletor de área (`colunas`).

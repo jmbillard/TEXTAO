@@ -17,6 +17,7 @@ import { CaixinhaDoDesfazer } from './desfazer';
 import { Icone } from './icones';
 import { AbaDaLista, BolinhaDeEstado, NadaNaBusca, NadaNoFiltro, PilulaDeFiltro, Vazio } from './pecas';
 import { useCadastroDeAtracao } from './cadastroDeAtracao';
+import { useLoteDasProducoes } from './loteDasProducoes';
 import { usePassoDasPendencias } from './passoDasPendencias';
 import type { OpcoesDoCadastro } from './pecasDosCadastros';
 import { ProducaoComFalta } from './ProducaoComFalta';
@@ -35,7 +36,8 @@ import './pendencias.css';
    foco passa à falta seguinte do cartão ou ao cartão seguinte.
    Nas Produções (#597, #598), cada Produção com falta com os seletores do card aberto (`ProducaoComFalta`); as pílulas
    filtram pelo que falta. Escolher grava, a falta sai na hora (o item sai quando não falta mais nada) e o foco passa ao
-   seletor seguinte.
+   seletor seguinte. A pessoa marca várias (#599, o `useLoteDasProducoes`), e com duas ou mais elas se juntam no bloco
+   das marcadas, no alto, que grava em todas num passo só.
 
    Todo passo das listas (gravar nas Atrações, escolher nas Produções, as saídas da Manutenção) vai pelo
    `usePassoDasPendencias`: o servidor guarda o passo nos Resolvidos, o item sai, a recusa fica nele e a caixinha
@@ -320,6 +322,19 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
       return cadastro.cadastrar!(nome, { ...opcoes, ligar: async (cadastrada) => ((await preencher(x, 'atracao', cadastrada, false)) ? () => void ler() : undefined) });
     });
 
+  const opcoesDaFalta = { atracao: entrada?.atracoes ?? [], redator: redatoresConhecidos };
+  const lote = useLoteDasProducoes({
+    producoes: p.itens.producoes,
+    todas: entrada?.itens.producoes ?? [],
+    filtro,
+    repetidas: p.repetidas,
+    opcoes: opcoesDaFalta,
+    passo,
+    cadastro,
+    ler,
+    focar: (seletores) => raiz.current && focarQuandoAparecer(raiz.current, seletores),
+  });
+
   /** O "ver" do Também: o caso abre nas Duplicadas, e o foco vai a ele quando a aba aparece (rola até ele). */
   const verOCaso = (caso: string) => {
     setAtivo(caso);
@@ -351,7 +366,7 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
         corrigir={(g) => void naAtracao.corrigir(a, g)}
       />
     ),
-    producoes: (x) => <ProducaoComFalta producao={x} repetida={p.repetidas.has(x.claquete)} opcoes={{ atracao: entrada?.atracoes ?? [], redator: redatoresConhecidos }} escolher={(campo, valor) => void preencher(x, campo, valor)} cadastrar={{ atracao: cadastrarNaFalta(x) }} recusa={passo.recusas[x.id]} />,
+    producoes: (x) => <ProducaoComFalta producao={x} repetida={p.repetidas.has(x.claquete)} opcoes={opcoesDaFalta} escolher={(campo, valor) => void preencher(x, campo, valor)} cadastrar={{ atracao: cadastrarNaFalta(x) }} recusa={passo.recusas[x.id]} marca={lote.doItem(x)} />,
     duplicadas: (c) => {
       const aberto = ativo === c.id;
       return (
@@ -444,7 +459,7 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
           {pilulas.length > 0 && (
             <div className="pd-pilulas" role="group" aria-label="Filtrar pelo que falta">
               {pilulas.map((f) => (
-                <PilulaDeFiltro key={f.id} ligado={filtro === f.id} alternar={() => setFiltro((x) => (x === f.id ? null : f.id))}>
+                <PilulaDeFiltro key={f.id} ligado={filtro === f.id} alternar={() => (setFiltro((x) => (x === f.id ? null : f.id)), lote.desmarcarTodas())}>
                   {f.nome}
                 </PilulaDeFiltro>
               ))}
@@ -459,7 +474,8 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
         <div className="pd-corpo" data-painel={casoAberto ? true : undefined}>
           <div className="pd-lista" aria-busy={!entrada || undefined}>
             {/* uma fila por aba: o item que fecha a vaga é desenhado pela linha da lista dele */}
-            {entrada && <Fila key={aba} id={aba} itens={p.itens[aba]} linhas={linhas} vazio={fim} />}
+            {entrada && aba === 'producoes' && lote.bloco}
+            {entrada && <Fila key={aba} id={aba} itens={aba === 'producoes' ? lote.naLista : p.itens[aba]} linhas={linhas} vazio={aba === 'producoes' && lote.emBloco ? undefined : fim} />}
           </div>
           {casoAberto && (
             <aside className="pd-painel" aria-label={casoAberto.titulo}>

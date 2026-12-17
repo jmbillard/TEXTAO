@@ -42,7 +42,8 @@ import type { AtracaoDasPendencias } from '../../modelo/faltasDasAtracoes';
 import { ConfirmarApagar } from '../ConfirmarApagar';
 import { DialogoRecriar } from '../DialogoRecriar';
 import type { CardNaComparacao, ProducaoDasPendencias } from '../../modelo/pendencias';
-import { ProducaoComFalta } from '../ProducaoComFalta';
+import { nomeDaProducao, ProducaoComFalta, SeletorDaFalta } from '../ProducaoComFalta';
+import { BlocoDasMarcadas, useMarcar } from '../marcar';
 import { ValorDoSeletor } from '../ValorDoSeletor';
 import { EscolhaDoEstilo } from '../EstiloVisual';
 import { RecomecarADemo } from '../RecomecarADemo';
@@ -522,6 +523,45 @@ const v = (nome: string, Peca: () => ReactNode, extra: Partial<Variacao> = {}): 
 /** Uma Produção sem atração fictícia das Pendências (#597). */
 const producaoSemAtracao = (id: string, claquete: string, praca: string, o: Partial<ProducaoDasPendencias> = {}): ProducaoDasPendencias => ({ id, claquete, praca, codigo: id, url: 'https://trello.com/c/ficticio', entrega: '2026-12-18T21:00:00.000Z', faltas: ['atracao'], roteiro: null, ...o });
 const OPCOES_DA_VITRINE = { atracao: ['Fim de Ano Exemplo', 'Show da Laje', 'Virada de Exemplo'], redator: () => ['Redatora Exemplo', 'Redator Fictício'] };
+
+/** As Produções que se marcam, como nas Pendências (#599): Ctrl + clique, Shift + clique, o círculo, o Espaço e o Esc;
+    com duas ou mais, o bloco no alto. `iniciais`: as que já vêm marcadas. Na Vitrine, escolher não grava. */
+const PRODUCOES_QUE_MARCAM = [
+  producaoSemAtracao('m1', 'Show da Laje 27/12 RJ', 'RJ', { faltas: ['atracao', 'redator'] }),
+  producaoSemAtracao('m2', 'Corrida da Virada 31/12 SP', 'SP'),
+  producaoSemAtracao('m3', 'Mesa Posta 12/12 SP', 'SP', { faltas: ['redator'], entrega: null }),
+];
+function ProducoesQueMarcam({ iniciais = [] }: { iniciais?: string[] }) {
+  const marca = useMarcar(PRODUCOES_QUE_MARCAM.map((x) => x.id), iniciais);
+  const marcadas = PRODUCOES_QUE_MARCAM.filter((x) => marca.marcadas.includes(x.id));
+  const emBloco = marcadas.length > 1;
+  return (
+    <div className="pendencias">
+      <BlocoDasMarcadas
+        itens={marcadas}
+        chave={(x) => x.id}
+        nome={(x) => x.claquete}
+        linha={(x) => nomeDaProducao(x, false)}
+        titulo={(n) => `${n} Produções marcadas`}
+        rotulo="Produções marcadas"
+        seletores={
+          <div className="pd-producao-seletores">
+            {(['atracao', 'redator'] as const).map((c) => (
+              <div key={c} className="pd-producao-coluna">
+                {marcadas.some((x) => x.faltas.includes(c)) && <SeletorDaFalta campo={c} de="Produções marcadas" opcoes={OPCOES_DA_VITRINE[c]} escolher={nada} />}
+              </div>
+            ))}
+          </div>
+        }
+        desmarcar={(x) => marca.alternar(x.id)}
+        desmarcarTodas={marca.desmarcarTodas}
+      />
+      <Vagas itens={emBloco ? PRODUCOES_QUE_MARCAM.filter((x) => !marcadas.includes(x)) : PRODUCOES_QUE_MARCAM} chave={(x) => x.id}>
+        {(x) => <ProducaoComFalta producao={x} opcoes={OPCOES_DA_VITRINE} escolher={nada} marca={marca.doItem(x.id, x.claquete)} />}
+      </Vagas>
+    </div>
+  );
+}
 
 /* Os cards de um caso de Duplicadas fictício (as Pendências, #594). */
 
@@ -1228,6 +1268,19 @@ export const VITRINE: Record<string, NaVitrine> = {
         </div>
       ), { largo: true }),
     ],
+  },
+  CirculoDeMarcar: {
+    grupo: 'listas',
+    nota: 'Ctrl + clique (Cmd no Mac) marca, Shift + clique marca o intervalo, o Espaço marca o cartão com o foco e o Esc desmarca todas. Na Vitrine, escolher não grava.',
+    variacoes: [
+      v('uma marcada: o círculo preenchido, e o vazio em todos', () => <ProducoesQueMarcam iniciais={['m2']} />, { largo: true }),
+      v('nenhuma marcada: o círculo aparece ao passar o mouse', () => <ProducoesQueMarcam />, { largo: true }),
+    ],
+  },
+  BlocoDasMarcadas: {
+    grupo: 'listas',
+    nota: 'Desmarcar uma linha a devolve à lista; "Desmarcar todas" desfaz o bloco. Na Vitrine, escolher não grava.',
+    variacoes: [v('duas marcadas: o bloco no alto, com um seletor por falta nas colunas da lista', () => <ProducoesQueMarcam iniciais={['m1', 'm3']} />, { largo: true })],
   },
   ValorDoSeletor: {
     grupo: 'seletores',
