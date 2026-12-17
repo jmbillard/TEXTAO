@@ -1333,7 +1333,7 @@ export const VITRINE: Record<string, NaVitrine> = {
     grupo: 'card',
     variacoes: [
       v('a fazer', () => <ListaDasArtes n={1} fogo><ArteDaProducao arte={{ nome: 'AMANHÃ', itens: ['AMANHÃ'], feita: false, fogo: 2 }} n={0} marcar={nada} subirFogo={nada} /></ListaDasArtes>),
-      v('feita', () => <ListaDasArtes n={1} fogo><ArteDaProducao arte={{ nome: 'HOJE', itens: ['HOJE'], feita: true, fogo: 1 }} n={1} marcar={nada} subirFogo={nada} /></ListaDasArtes>),
+      v('feita', () => <ListaDasArtes n={1} fogo><ArteDaProducao arte={{ nome: 'HOJE', itens: ['HOJE'], feita: true, fogo: 2, ia: 1 }} n={1} marcar={nada} subirFogo={nada} /></ListaDasArtes>),
       v('com aviso', () => <ListaDasArtes n={1} fogo><ArteDaProducao arte={{ nome: 'DOMINGO 22H.', itens: [], feita: false, fogo: 3 }} n={2} aviso="pontuação sobrando" marcar={nada} /></ListaDasArtes>),
       v('o uso de IA (clique)', () => <ComValor<UsoDeIa> inicial={0}>{(ia, m) => <ListaDasArtes n={1} fogo><ArteDaProducao arte={{ nome: 'SÁBADO', itens: ['SÁBADO'], feita: false, fogo: 2, ia }} n={3} marcar={nada} subirFogo={nada} subirIa={() => m(proximoUsoDeIa(ia))} /></ListaDasArtes>}</ComValor>),
     ],
@@ -1675,19 +1675,21 @@ export const VITRINE: Record<string, NaVitrine> = {
   ListaDeAlteracoes: {
     grupo: 'card',
     variacoes: [
-      // #565: cada alteração numa linha só (o texto, o balão da nota, o fogo e a IA), o texto longo quebrando na caixa
+      // #565: cada alteração numa linha só (o texto, o balão da nota, o fogo e a IA), o texto longo quebrando na caixa.
+      // #605: o texto na caixa em que foi escrito, editado no item; a feita com o fogo e a IA na cor do nível
       v('as alterações', () => (
         <ListaDeAlteracoes
           alteracoes={[
-            { nome: 'ALTERAÇÃO: SORTEIO DIA 13', itens: [], feita: false, fogo: 1 },
-            { nome: 'ALTERAÇÃO: TROCAR O SELO PARA A12 E O HORÁRIO DA CHAMADA NO FIM DA ARTE DE DOMINGO', itens: [], feita: false, fogo: 2, ia: 1 },
-            { nome: 'ALTERAÇÃO: TROCAR O SELO', itens: [], feita: true, fogo: 1 },
+            { nome: 'ALTERAÇÃO: sorteio dia 13', itens: [], feita: false, fogo: 1 },
+            { nome: 'ALTERAÇÃO: Trocar o selo para A12 e o horário da chamada no fim da arte de domingo', itens: [], feita: false, fogo: 2, ia: 1 },
+            { nome: 'ALTERAÇÃO: trocar o selo', itens: [], feita: true, fogo: 3, ia: 2 },
           ]}
           antes={2}
           desde={new Map()}
           fogo
           notas={{}}
           marcar={nada}
+          renomear={nada}
           subirFogo={nada}
           subirIa={nada}
           incluir={nada}

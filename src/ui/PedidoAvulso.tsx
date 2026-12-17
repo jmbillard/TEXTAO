@@ -377,7 +377,8 @@ function RascunhoDoPedido({ daColuna, jaLido, fechou, salvou, descartou }: { daC
             ) : (
               <Vazio pequeno>nenhuma arte ainda</Vazio>
             )}
-            {classificacao === 'alteracao' ? <MaisArte incluir={incluir} rotulo="+ alteração" campo={CAMPO_DA_ALTERACAO} /> : <MaisArte incluir={incluir} />}
+            {/* o rascunho guarda as artes em maiúsculas (artesLimpas), também a alteração: o campo escreve como vai ficar */}
+            {classificacao === 'alteracao' ? <MaisArte incluir={incluir} rotulo="+ alteração" campo={{ ...CAMPO_DA_ALTERACAO, caixaAlta: true }} /> : <MaisArte incluir={incluir} />}
           </Secao>
           <Secao id="pedido-anexos" titulo="Anexos" extra={anexos.length ? <span className="cu-conta">{anexos.length === 1 ? '1 anexo' : `${anexos.length} anexos`}</span> : undefined} fixa>
             <AnexosDoCard anexos={anexos} subindo={subindo} anexar={(a) => void anexar(a)} tirar={tirarAnexo} />

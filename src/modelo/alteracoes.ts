@@ -15,8 +15,11 @@ export const ehAlteracao = (nome: string | null | undefined): boolean => PREFIXO
 /** O nome sem o prefixo (o que o card mostra); o que não é alteração fica como está. */
 export const semOPrefixo = (nome: string): string => nome.replace(PREFIXO, '').trim();
 
-/** O nome da alteração como vai ao checklist: em maiúsculas, com o prefixo uma vez só. */
-export const comOPrefixo = (texto: string): string => `${PREFIXO_DA_ALTERACAO}${semOPrefixo(texto).toUpperCase()}`;
+/** O nome da alteração como vai ao checklist: o prefixo uma vez só e o texto na caixa em que foi escrito (#605). */
+export const comOPrefixo = (texto: string): string => `${PREFIXO_DA_ALTERACAO}${semOPrefixo(texto)}`;
+
+/** O tamanho máximo do texto da alteração, sem o prefixo (o nome inteiro cabe nas 120 letras da arte). */
+export const TEXTO_DA_ALTERACAO_NO_MAXIMO = 100;
 
 /** As artes do pedido e as alterações, cada uma na ordem em que veio. */
 export function separarAsAlteracoes<T extends { nome?: string }>(artes: readonly T[]): { artes: T[]; alteracoes: T[] } {

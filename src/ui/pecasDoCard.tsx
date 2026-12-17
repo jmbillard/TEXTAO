@@ -3,7 +3,7 @@ import { mudarApelido } from '../dados/apelidos';
 import { pode, type AlvoDoApelido, type ArteDoCard, type ArteEmDuvida } from '../dados/armazenamento';
 import type { Comentario } from '../modelo/comentarios';
 import { corDe, iniciais, primeiroNome } from '../dados/cores';
-import { semOPrefixo } from '../modelo/alteracoes';
+import { comOPrefixo, semOPrefixo, TEXTO_DA_ALTERACAO_NO_MAXIMO } from '../modelo/alteracoes';
 import { chaveDeArte } from '../modelo/diferencas';
 import { ArteDaProducao, ListaDasArtes } from './ArteDaProducao';
 import { BalaoDeEscolha, EscolhaNoBalao } from './BalaoDeEscolha';
@@ -278,14 +278,16 @@ export function PessoaNoCard({ p, voce = false, tirar, trocar, aberto, alternar,
   );
 }
 
-/** O campo do "+ arte" quando ele é de outro item (o "+ alteração"): o nome para o leitor de tela, a dica e o tamanho. */
+/** O campo do "+ arte" quando ele é de outro item (o "+ alteração"): o nome para o leitor de tela, a dica, o tamanho e
+    se o texto vira maiúsculas (o nome da arte vira; o texto da alteração fica como foi escrito, #605). */
 export interface CampoDoMaisArte {
   rotulo: string;
   dica: string;
   maximo: number;
+  caixaAlta: boolean;
 }
-const CAMPO_DA_ARTE: CampoDoMaisArte = { rotulo: 'O nome da arte nova', dica: 'o nome da arte', maximo: 120 };
-export const CAMPO_DA_ALTERACAO: CampoDoMaisArte = { rotulo: 'O texto da alteração nova', dica: 'o texto da alteração', maximo: 100 };
+const CAMPO_DA_ARTE: CampoDoMaisArte = { rotulo: 'O nome da arte nova', dica: 'o nome da arte', maximo: 120, caixaAlta: true };
+export const CAMPO_DA_ALTERACAO: CampoDoMaisArte = { rotulo: 'O texto da alteração nova', dica: 'o texto da alteração', maximo: TEXTO_DA_ALTERACAO_NO_MAXIMO, caixaAlta: false };
 
 /**
  * A lista das Alterações (#234): cada uma como a arte da Produção (a bolinha numerada depois das artes, a pronta riscada,
@@ -293,13 +295,15 @@ export const CAMPO_DA_ALTERACAO: CampoDoMaisArte = { rotulo: 'O texto da altera�
  * mesma no card aberto e na revisão (#240).
  * @param antes quantas artes do pedido vêm antes (a numeração continua delas)
  */
-export function ListaDeAlteracoes({ alteracoes, antes, desde, fogo, notas, marcar, subirFogo, subirIa, apagar, incluir, escreverNota, avisar }: {
+export function ListaDeAlteracoes({ alteracoes, antes, desde, fogo, notas, marcar, renomear, subirFogo, subirIa, apagar, incluir, escreverNota, avisar }: {
   alteracoes: readonly ArteDoCard[];
   antes: number;
   desde: ReadonlyMap<string, number>;
   fogo: boolean;
   notas: Record<string, Comentario[]>;
   marcar?: (a: ArteDoCard) => void;
+  /** #605: o texto editado no item, como o nome da arte; o nome novo já vem com o prefixo do checklist */
+  renomear?: (a: ArteDoCard, nome: string) => void;
   subirFogo?: (a: ArteDoCard) => void;
   subirIa?: (a: ArteDoCard) => void;
   apagar?: (a: ArteDoCard) => void;
@@ -329,6 +333,7 @@ export function ListaDeAlteracoes({ alteracoes, antes, desde, fogo, notas, marca
                     desde={desde.get(a.nome)}
                     fogo={fogo}
                     marcar={marcar ? () => marcar(a) : undefined}
+                    renomear={renomear ? (texto) => renomear(a, comOPrefixo(texto)) : undefined}
                     subirFogo={subirFogo ? () => subirFogo(a) : undefined}
                     subirIa={subirIa ? () => subirIa(a) : undefined}
                     apagar={apagar ? () => apagar(a) : undefined}
@@ -394,7 +399,7 @@ export function MaisArte({ incluir, rotulo = '+ arte', campo = CAMPO_DA_ARTE, cl
         maxLength={campo.maximo}
         placeholder={campo.dica}
         aria-label={campo.rotulo}
-        onChange={(e) => setNova(e.target.value.toUpperCase())}
+        onChange={(e) => setNova(campo.caixaAlta ? e.target.value.toUpperCase() : e.target.value)}
         onKeyDown={(e) => {
           if (e.key !== 'Escape') return;
           e.preventDefault();

@@ -203,22 +203,22 @@ describe('o card aberto da tela de produções (#160)', () => {
     darPapel(db, 'ana@empresa.com', 'designer');
     const r = await pedir('arte', { producao: novela, arte: 'sorteio dia 13', acao: 'incluir', alteracao: true });
     expect(r.status).toBe(200);
-    expect(trello.pedidos.filter((x) => x.metodo === 'POST').map((x) => x.consulta.name)).toEqual(['ALTERAÇÃO: SORTEIO DIA 13']);
-    expect((await aberta(novela)).artesDoCard.map((a) => a.nome)).toContain('ALTERAÇÃO: SORTEIO DIA 13');
+    expect(trello.pedidos.filter((x) => x.metodo === 'POST').map((x) => x.consulta.name)).toEqual(['ALTERAÇÃO: sorteio dia 13']);
+    expect((await aberta(novela)).artesDoCard.map((a) => a.nome)).toContain('ALTERAÇÃO: sorteio dia 13');
     // a leitura de volta: o item do checklist com o prefixo continua alteração (a marca é pelo nome inteiro)
-    expect((await pedir('arte', { producao: novela, arte: 'ALTERAÇÃO: SORTEIO DIA 13', acao: 'marcar' })).status).toBe(200);
-    expect(trello.estado.itens.find((i) => i.name === 'ALTERAÇÃO: SORTEIO DIA 13')?.state).toBe('complete');
+    expect((await pedir('arte', { producao: novela, arte: 'ALTERAÇÃO: sorteio dia 13', acao: 'marcar' })).status).toBe(200);
+    expect(trello.estado.itens.find((i) => i.name === 'ALTERAÇÃO: sorteio dia 13')?.state).toBe('complete');
     // o Trello recusa: a alteração fica no PROMeiro, com o aviso; a arte do pedido continua não mudando
     trello.estado.recusar = (x) => x.metodo !== 'GET';
     const falhou = (await (await pedir('arte', { producao: novela, arte: 'selo a12', acao: 'incluir', alteracao: true })).json()) as { aviso?: string };
     expect(falhou.aviso).toMatch(/^A alteração ficou só no PROMeiro/);
-    expect((await aberta(novela)).artesDoCard.map((a) => a.nome)).toContain('ALTERAÇÃO: SELO A12');
+    expect((await aberta(novela)).artesDoCard.map((a) => a.nome)).toContain('ALTERAÇÃO: selo a12');
     expect((await pedir('arte', { producao: novela, arte: 'vinheta', acao: 'incluir' })).status).toBe(502);
     // (as automáticas da "Alteração", #237, entram e saem no meio: aqui, só as das artes)
     expect((await doPROMeiro(novela)).filter((e) => e[0] !== 'etiqueta').map((e) => e.slice(0, 4))).toEqual([
-      ['arte-incluida', '', null, 'ALTERAÇÃO: SORTEIO DIA 13'],
-      ['arte-marcada', '', null, 'ALTERAÇÃO: SORTEIO DIA 13'],
-      ['arte-incluida', '', null, 'ALTERAÇÃO: SELO A12'],
+      ['arte-incluida', '', null, 'ALTERAÇÃO: sorteio dia 13'],
+      ['arte-marcada', '', null, 'ALTERAÇÃO: sorteio dia 13'],
+      ['arte-incluida', '', null, 'ALTERAÇÃO: selo a12'],
     ]);
   });
 
@@ -234,16 +234,16 @@ describe('o card aberto da tela de produções (#160)', () => {
     const c = (await daClaquete('Novela Sinfonia')) as unknown as { etapa: string; designers: string[] };
     expect([c.etapa, c.designers]).toEqual(['entrada', ['Ana Souza']]);
     expect(escritas().map((x) => [x.metodo, x.caminho, x.consulta.idList ?? x.consulta.name ?? ''])).toEqual([
-      ['POST', `/checklists/listaArtes/checkItems`, 'ALTERAÇÃO: TROCA O DIA'],
+      ['POST', `/checklists/listaArtes/checkItems`, 'ALTERAÇÃO: troca o dia'],
       ['PUT', `/cards/${card(31)}`, 'entradaSP'],
     ]);
-    expect((await aberta(novela)).artesDoCard.find((a) => a.nome === 'ALTERAÇÃO: TROCA O DIA')?.feita).toBe(false);
+    expect((await aberta(novela)).artesDoCard.find((a) => a.nome === 'ALTERAÇÃO: troca o dia')?.feita).toBe(false);
     // o aviso da alteração chega à designer do card
     const avisos = ((await (await ana('/api/inicio/avisos')).json()) as { avisos: { tipo: string; texto: string }[] }).avisos;
-    expect(avisos.map((a) => [a.tipo, a.texto])).toEqual([['alteracao', 'TROCA O DIA']]);
+    expect(avisos.map((a) => [a.tipo, a.texto])).toEqual([['alteracao', 'troca o dia']]);
     // fora da Entregue, a automática "Alteração" (#237, #391) volta
     expect((await doPROMeiro(novela)).slice(-3).map((e) => e.slice(0, 4))).toEqual([
-      ['arte-incluida', '', null, 'ALTERAÇÃO: TROCA O DIA'],
+      ['arte-incluida', '', null, 'ALTERAÇÃO: troca o dia'],
       ['etapa', '', 'entregue', 'entrada'],
       ['etiqueta', 'Alteração', null, 'automatica'],
     ]);
@@ -263,7 +263,7 @@ describe('o card aberto da tela de produções (#160)', () => {
     expect(r.aviso).toMatch(/^A alteração ficou só no PROMeiro/);
     expect(((await daClaquete('Novela Sinfonia')) as unknown as { etapa: string }).etapa).toBe('entrada');
     // o item posto antes do card recusado sai de novo do checklist
-    expect(trello.estado.itens.map((i) => i.name)).not.toContain('ALTERAÇÃO: TROCA O DIA');
+    expect(trello.estado.itens.map((i) => i.name)).not.toContain('ALTERAÇÃO: troca o dia');
   });
 
   it('o editor (#234) inclui alteração e escreve a nota; as artes do pedido continuam fora do alcance dele', async () => {
@@ -842,7 +842,7 @@ describe('#395: o designer do card mexe em tudo o que é do card, mesmo sem a pe
     expect((await nota(caio)).status).toBe(403);
     expect(await status(await nota(ana))).toEqual([200, '']);
     const a = await aberta(novela);
-    expect(a.artesDoCard.map((x) => x.nome)).toEqual(['HOJE', 'AMANHÃ', 'DOMINGO', 'VINHETA', 'ALTERAÇÃO: DIA 13']);
+    expect(a.artesDoCard.map((x) => x.nome)).toEqual(['HOJE', 'AMANHÃ', 'DOMINGO', 'VINHETA', 'ALTERAÇÃO: dia 13']);
     expect(a.artesDoCard.find((x) => x.nome === 'AMANHÃ')?.fogo).toBe(3);
     // "qual arte é esta?" (#347): a dúvida de uma arte do texto entre duas do card
     db.prepare('UPDATE producoes SET artes_em_duvida = ? WHERE id = ?').run(JSON.stringify([{ texto: 'AMANHÃ CEDO', antes: 'AMANHÃ ANTES', opcoes: ['AMANHÃ', 'DOMINGO'], quem: null, quando: new Date().toISOString() }]), novela);
