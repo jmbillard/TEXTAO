@@ -1,4 +1,4 @@
-/* A Decupagem do Roteiro (#460, a C do protótipo): cada TC que o texto aponta, uma vez só, na ordem do material. A fala
+/* A Decupagem do Roteiro (#460): cada TC que o texto aponta, uma vez só, na ordem do material. A fala
    (a sonora, com quem fala, a imagem e a origem) e a imagem (o TC com a descrição, na edição). A mesma lista na folha de
    escrita, na vista da edição e na tela do roteiro. Uma regra pura: quem usa passa o texto de cada trecho, o tipo dele e
    onde está na folha. As sonoras se reconhecem como no `exportar` (a mesma `analisarSonoras`, com o contexto da linha de

@@ -63,9 +63,8 @@ export function BlocosDaDecupagem({ editor, versao }: { editor: Editor | null; v
 }
 
 /**
- * A Decupagem ao lado da folha (#460, a C do protótipo), de 1000 px para cima, na escrita, na vista da edição e na tela
- * do roteiro: o relógio, "Decupagem", a conta dos TCs, o "?" e "N no roteiro" na cabeça; a lista ocupa a altura que sobra
- * e rola por dentro.
+ * A Decupagem no cartão da lateral (#460), de 1000 px para cima, na escrita e na vista da edição: o relógio,
+ * "Decupagem", a conta dos TCs, o "?" e "N no roteiro" na cabeça; a lista rola por dentro.
  * @param arrasta quem escreve arrasta o TC para a folha
  * @param origem a origem de cada TC (a vista da edição)
  */
@@ -279,7 +278,7 @@ export function DecupagemNoFimDaFolha({ editor, versao }: { editor: Editor; vers
   );
 }
 
-/* ---------- a Decupagem ao lado da folha (#460, a C do protótipo) ---------- */
+/* ---------- a lista dos TCs (#460): no cartão da lateral e na folha que sobe ---------- */
 
 const AJUDA_DA_DECUPAGEM = 'Todo TC do texto, de fala e de imagem, na ordem do material: em que trecho está e quantas vezes aparece. O clique leva ao trecho.';
 
@@ -327,11 +326,11 @@ export function useDecupagem(editor: Editor | null): DecupagemLida {
 export type OrigemDoTc = (t: TcDaDecupagem) => { origem: string; origemIncerta: boolean };
 
 /**
- * A lista dos TCs, a mesma ao lado da folha e na folha que sobe: a `BolinhaDeEstado` (verde, no roteiro), o TC, o que é
+ * A lista dos TCs, a mesma no cartão da lateral e na folha que sobe: a `BolinhaDeEstado` (verde, no roteiro), o TC, o que é
  * (a fala com quem fala, ou a imagem em itálico) e "2×" quando se repete; o clique leva ao trecho. O TC que entra abre a
  * vaga dele, o que sai fecha (as `Vagas`).
  * @param arrasta o arrasto do TC para a folha (quem escreve)
- * @param comTrecho "trecho N de M" (ao lado da folha; a folha que sobe não mostra)
+ * @param comTrecho "trecho N de M" (no cartão da lateral; a folha que sobe não mostra)
  * @param origem a origem embaixo do TC (a vista da edição)
  * @param depois roda antes de ir ao trecho (a folha que sobe fecha)
  */
