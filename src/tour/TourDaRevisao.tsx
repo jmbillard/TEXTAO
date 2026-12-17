@@ -48,7 +48,7 @@ interface Desenho extends LugarDoBalao {
 const conviteDeSoltar = () => document.querySelector('.convite-compacto, .fila-vazia');
 const fichaDoExemplo = () => document.querySelector(`.ficha[data-ancora="ficha:${ID_DO_EXEMPLO}"]`);
 // no editor do exemplo
-// o redator, nas pessoas da claquete (#240, #343; os seletores seguem a peça, #411)
+// o redator, no último campo da claquete (#240, #343; os seletores seguem a peça, #411)
 const cartaoDasArtes = () => document.querySelector('ol.artes')?.closest('.cartao') ?? null;
 const linhaDaArte = (texto: string) => [...document.querySelectorAll('ol.artes li')].find((li) => li.querySelector('.txt')?.textContent === texto) ?? null;
 const fogoDaArteComplexa = () => linhaDaArte(ARTE_COMPLEXA)?.querySelector('.cx') ?? null;
