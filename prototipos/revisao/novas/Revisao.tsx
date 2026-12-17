@@ -19,7 +19,7 @@ import { Chips, MenuLigar, SeletorDeAtracao, SeletorFlutuante } from '../../../s
 import { SeloDaPraca } from '../../../src/ui/SeloDaPraca';
 import { Vagas } from '../../../src/ui/vagas';
 import { pecaNova } from '../../base/PecaNova';
-import { ACERVOS, ATRACOES, ATRACOES_PARA_LIGAR, AVISOS, CAMPOS_DA_ATRACAO, CASOS, CATEGORIAS, NOME_DO_CAMPO, PESSOAS, PRACAS, PRODUCOES, REDATORES } from '../dados';
+import { ACERVOS, ATRACOES, ATRACOES_PARA_LIGAR, AVISOS, CAMPOS_DA_ATRACAO, CASOS, CATEGORIAS, NOME_DO_CAMPO, PASTAS_CONHECIDAS, PESSOAS, PRACAS, PRODUCOES, REDATORES } from '../dados';
 import type { Atracao, Aviso, Campo, CampoDaAtracao, CampoDaProducao, Card, Caso, ListaId, Palpite, Praca, Producao, Tambem } from '../dados';
 import { useRevisao, type ItemDoPasso, type Passo, type Revisao } from '../estado';
 import './revisao.css';
@@ -55,8 +55,22 @@ function parteCerta(valor: string | undefined, categoria: string | undefined): s
 const entregues = (c: Card) => c.artes.filter((a) => a.entregue).length;
 const resumoDasArtes = (c: Card) => (c.artes.length ? `${entregues(c)} de ${c.artes.length}` : 'nenhuma');
 const TODAS_AS_PRACAS = 'todas';
-/** As pastas que o PROMeiro já conhece (as das atrações e as dos palpites): o autocompletar do campo de caminho. */
-const PASTAS_CONHECIDAS = [...new Set(ATRACOES.flatMap((a) => (['projeto', 'output'] as const).flatMap((c) => [a.tem[c], a.palpites[c]?.valor])).filter((v): v is string => !!v))];
+/** A pasta com o nome da própria atração, logo depois da parte certa do caminho, escrita como as pastas vizinhas (a
+    caixa, o acento e o que separa as palavras). Sem vizinhas, vai em maiúsculas, sem acento e com espaço. */
+function pastaDaAtracao(certo: string, nome: string): string {
+  const barra = certo.includes('\\') ? '\\' : '/';
+  const vizinhas = PASTAS_CONHECIDAS.filter((p) => p.toUpperCase().startsWith(certo.toUpperCase())).map((p) => p.slice(certo.length).split(barra)[0]).filter(Boolean);
+  const maioria = (teste: (v: string) => boolean, de = vizinhas) => de.filter(teste).length * 2 >= de.length;
+  const semAcento = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  let pasta = nome.replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (maioria((v) => v === v.toUpperCase())) pasta = pasta.toUpperCase();
+  if (maioria((v) => v === semAcento(v))) pasta = semAcento(pasta);
+  // sem vizinha de mais de uma palavra, vale o costume das outras pastas conhecidas
+  const deVarias = (vs: string[]) => vs.filter((v) => /[ _]/.test(v));
+  const compostas = deVarias(vizinhas).length ? deVarias(vizinhas) : deVarias(PASTAS_CONHECIDAS.map((p) => p.split(/[\\/]/).filter(Boolean).pop() ?? ''));
+  if (compostas.length && maioria((v) => !v.includes(' '), compostas)) pasta = pasta.replace(/ /g, '_');
+  return certo + pasta;
+}
 
 /** O que a pessoa usou por último (teclado ou toque) e quando a tela gravou pela última vez: o foco só anda sozinho
     para quem está no teclado, e um Enter nunca vale por duas decisões. */
@@ -206,6 +220,8 @@ function Falta({ campo, de, palpite, certo, opcoes, gravar, conferir, extra, dep
                 mudar={mudar}
                 gravar={sairDoCaminho}
                 referencias={PASTAS_CONHECIDAS}
+                primeiras={certo ? [pastaDaAtracao(certo, de)] : undefined}
+                sugerirNoFoco
                 depois={certo && !completo ? <span className="pr-incompleto" title="Complete o caminho">?</span> : undefined}
                 dentro={
                   completo ? (
@@ -449,7 +465,7 @@ function PainelDoCaso({ c, r, agir, ir }: { c: Caso; r: Revisao; agir: Agir; ir:
   const difere = (f: (x: Card) => string) => new Set(abertos.map(f)).size > 1;
   const apagar = (card: Card) => {
     setApagando(null);
-    agir(c.id, 'duplicadas', `${c.titulo}: apagada a Produção ${card.codigo}. Fica ${abertos.filter((x) => x !== card).map((x) => `o ${x.codigo}`).join(' e ')}`, [{ rotulo: `${c.titulo}: apagado o ${card.codigo}`, pares: [[`card:${card.codigo}`, 'apagado']] }], 'Recriar a Produção');
+    agir(c.id, 'duplicadas', `${c.titulo}: apagada a Produção ${card.codigo}. O card sai do Trello ao fim do Desfazer. Fica ${abertos.filter((x) => x !== card).map((x) => `o ${x.codigo}`).join(' e ')}`, [{ rotulo: `${c.titulo}: apagado o ${card.codigo}`, pares: [[`card:${card.codigo}`, 'apagado']] }], 'Recriar a Produção');
   };
   return (
     <div className="pr-caso">
@@ -527,7 +543,7 @@ function PainelDoCaso({ c, r, agir, ir }: { c: Caso; r: Revisao; agir: Agir; ir:
                     apagar={() => apagar(card)}
                     cancelar={() => setApagando(null)}
                   >
-                    Apaga a Produção <b>{card.codigo}</b> e a linha do Teable. O card do Trello fica.{' '}
+                    Apaga a Produção <b>{card.codigo}</b> e o card do Trello.{' '}
                     {ficam.map((x) => (
                       <span key={x.codigo}>
                         Fica o <b>{x.codigo}</b> ({x.designer || 'sem designer'}, {resumoDasArtes(x)} artes).{' '}
@@ -779,20 +795,20 @@ type Agir = (linha: string | null, lista: ListaId, texto: string, itens: ItemDoP
  * cima. A atração usa o `SeletorDeAtracao` (a busca, as sugeridas pela claquete e o "Cadastrar «nome»"). O card não tem
  * seletor de redator: aqui ele usa as mesmas peças do balão (`SeletorFlutuante` e `MenuLigar`). Escolheu, gravou.
  */
-function SeletorDaProducao({ campo, p, opcoes, escolher }: { campo: CampoDaProducao; p: Producao; opcoes: string[]; escolher: (nome: string, categoria?: string) => void }) {
+function SeletorDaProducao({ campo, de, claquete = '', opcoes, escolher }: { campo: CampoDaProducao; /** de quem é a escolha: a claquete, ou as marcadas */ de: string; claquete?: string; opcoes: string[]; escolher: (nome: string, categoria?: string) => void }) {
   const [aberto, setAberto] = useState(false);
   const fechar = () => setAberto(false);
   const ligar = (nome: string) => (fechar(), escolher(nome));
   return (
     <span className="cu-pessoa-lugar pr-seletor" data-campo={campo}>
-      <button type="button" className="cu-valor pa-valor vazio" data-foco aria-label={`${campo === 'atracao' ? 'Atração' : 'Redator'} de ${p.claquete}`} aria-expanded={aberto} onClick={() => setAberto((a) => !a)}>
+      <button type="button" className="cu-valor pa-valor vazio" data-foco aria-label={`${campo === 'atracao' ? 'Atração' : 'Redator'} de ${de}`} aria-expanded={aberto} onClick={() => setAberto((a) => !a)}>
         <span>{campo === 'atracao' ? 'ligar uma atração' : 'escolher o redator'}</span>
         <Icone nome="baixo" tam={12} traco={2} />
       </button>
       {campo === 'atracao' ? (
-        <SeletorDeAtracao aberto={aberto} atracoes={opcoes} ligar={ligar} cadastrar={async (nome, o) => (fechar(), escolher(nome, o.categoria || 'PROGRAMAS'))} fechar={fechar} claquete={p.claquete} tituloNoPe={p.claquete} />
+        <SeletorDeAtracao aberto={aberto} atracoes={opcoes} ligar={ligar} cadastrar={async (nome, o) => (fechar(), escolher(nome, o.categoria || 'PROGRAMAS'))} fechar={fechar} claquete={claquete} tituloNoPe={de} />
       ) : (
-        <SeletorFlutuante aberto={aberto} tituloNoPe={p.claquete}>
+        <SeletorFlutuante aberto={aberto} tituloNoPe={de}>
           <MenuLigar atracoes={opcoes} ligar={ligar} fechar={fechar} dica="Buscar redator" />
         </SeletorFlutuante>
       )}
@@ -810,6 +826,8 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
   const [ativo, setAtivo] = useState<string | null>(null);
   const [conferindo, setConferindo] = useState(cena === 'conferencia' && quem === 'A');
   const [ficam, setFicam] = useState<ReadonlySet<string>>(new Set());
+  /** as Produções que a pessoa marcou para resolver juntas */
+  const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(new Set());
 
   /* o que cada lista mostra: a praça da pessoa, o filtro de praça e a busca valem para os números também */
   const naPraca = (p?: Praca) => (!pessoa.pracas || (!!p && pessoa.pracas.includes(p))) && (!praca || p === praca);
@@ -833,6 +851,7 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
     setPilula(null);
     setConferindo(false);
     setFicam(new Set());
+    setMarcadas(new Set());
     setAtivo(alvo);
     scrollTo({ top: 0 });
   };
@@ -934,6 +953,22 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
     if (semKey) pares.push([`${semKey.id}:keys`, p.key]);
     const texto = `${nomeDe(p)}: ${categoria ? `${nome} cadastrada em ${categoria} e ligada` : `atração ${nome}`}`;
     agir(p.id, 'producoes', texto, [{ rotulo: texto, pares }]);
+  };
+  /* marcar é escolha de quem usa: com duas ou mais marcadas, elas se juntam num bloco com um seletor só */
+  const marcadasAVista = producoesAVista.filter((p) => marcadas.has(p.id));
+  const emBloco = marcadasAVista.length > 1;
+  const marcar = (id: string) => setMarcadas((m) => new Set(m.has(id) ? [...m].filter((x) => x !== id) : [...m, id]));
+  const camposDoBloco = (['atracao', 'redator'] as const).filter((c) => (!pilula || c === pilula) && marcadasAVista.some((p) => r.faltasDaProducao(p).includes(c)));
+  /** Grava o mesmo valor em todas as marcadas que não têm o campo: um passo só, que o Desfazer desfaz inteiro. A
+      marca fica: a que ainda tem outra falta continua marcada, e a que o Desfazer devolve volta ao bloco. */
+  const gravarNasMarcadas = (campo: CampoDaProducao, valor: string, categoria?: string) => {
+    const alvo = marcadasAVista.filter((p) => r.faltasDaProducao(p).includes(campo));
+    const oQue = campo === 'atracao' ? `atração ${valor}` : `redator ${valor}`;
+    const itens: ItemDoPasso[] = alvo.map((p) => ({ rotulo: `${nomeDe(p)}: ${oQue}`, pares: [[`${p.id}:${campo}`, valor]] }));
+    if (categoria) itens[0].pares.push([`nova:${valor}`, categoria]);
+    const semKey = campo === 'atracao' ? ATRACOES.find((a) => a.nome === valor && r.faltasDaAtracao(a).includes('keys')) : undefined;
+    if (semKey) itens[0].pares.push([`${semKey.id}:keys`, [...new Set(alvo.map((p) => p.key))].join(', ')]);
+    agir(null, 'producoes', `${plural(alvo.length, 'Produção', 'Produções')}: ${oQue}`, itens);
   };
   const cadastradasHoje = Object.keys(r.marcas).filter((k) => k.startsWith('nova:')).map((k) => k.slice(5));
   const atracoesParaLigar = [...new Set([...ATRACOES_PARA_LIGAR, ...cadastradasHoje])];
@@ -1076,7 +1111,7 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
         <div className="pr-filtros">
           <span className="pr-pilulas" role="group" aria-label="Filtrar pelo que falta">
             {pilulas.filter((p) => p.n > 0 || pilula === p.id).map((p) => (
-              <PilulaDeFiltro key={p.id} ligado={pilula === p.id} n={p.n} alternar={() => (setPilula((x) => (x === p.id ? null : p.id)), setFicam(new Set()), setAtivo(null))}>
+              <PilulaDeFiltro key={p.id} ligado={pilula === p.id} n={p.n} alternar={() => (setPilula((x) => (x === p.id ? null : p.id)), setFicam(new Set()), setMarcadas(new Set()), setAtivo(null))}>
                 {p.nome}
               </PilulaDeFiltro>
             ))}
@@ -1125,29 +1160,63 @@ function Tela({ pessoa: quem, busca, cena }: { pessoa: 'A' | 'B'; busca: string;
               }}
             </Vagas>
           ) : aba === 'producoes' ? (
-            <Vagas itens={producoesAVista} chave={(p) => p.id} vazio={fim}>
-              {(p) => {
-                const faltas = r.faltasDaProducao(p).filter((c) => !pilula || c === pilula);
-                return (
-                  <div className="pr-linha pr-producao" data-linha={p.id}>
-                    <div className="pr-producao-quem">
-                      <span className="pr-producao-nome">
-                        <b>{p.claquete}</b>
-                        <SeloDaPraca praca={p.praca} />
-                        {repetida(p) && <span className="pr-codigo">{p.codigo}</span>}
-                      </span>
-                      <span className="pr-frase">
-                        entrega {p.entrega} <BotaoDoTrello href="https://trello.com/c/ficticio" pequeno />
-                      </span>
+            <>
+              <Dobra dobrada={!emBloco}>
+                {emBloco && (
+                  <div className="pr-marcadas" role="group" aria-label="Produções marcadas">
+                    <div className="pr-marcadas-cabeca">
+                      <b>{marcadasAVista.length} Produções marcadas</b>
+                      <button type="button" className="botao-texto" onClick={() => setMarcadas(new Set())}>
+                        Desmarcar todas
+                      </button>
                     </div>
+                    <Vagas itens={marcadasAVista} chave={(p) => p.id}>
+                      {(p) => (
+                        <label className="pr-marcada">
+                          <input type="checkbox" className="cfg-marca" checked onChange={() => marcar(p.id)} aria-label={`Desmarcar ${nomeDe(p)}`} />
+                          <span className="pr-producao-nome">
+                            <span>{p.claquete}</span>
+                            <SeloDaPraca praca={p.praca} />
+                            {repetida(p) && <span className="pr-codigo">{p.codigo}</span>}
+                          </span>
+                        </label>
+                      )}
+                    </Vagas>
                     <div className="pr-producao-seletores">
-                      <span className="pr-producao-coluna">{faltas.includes('atracao') && <SeletorDaProducao campo="atracao" p={p} opcoes={atracoesParaLigar} escolher={(nome, categoria) => ligar(p, nome, categoria)} />}</span>
-                      <span className="pr-producao-coluna">{faltas.includes('redator') && <SeletorDaProducao campo="redator" p={p} opcoes={REDATORES} escolher={(v) => agir(p.id, 'producoes', `${nomeDe(p)}: redator ${v}`, [{ rotulo: `${nomeDe(p)}: redator ${v}`, pares: [[`${p.id}:redator`, v]] }])} />}</span>
+                      {camposDoBloco.map((c) => (
+                        <SeletorDaProducao key={c} campo={c} de="Produções marcadas" opcoes={c === 'atracao' ? atracoesParaLigar : REDATORES} escolher={(v, categoria) => gravarNasMarcadas(c, v, categoria)} />
+                      ))}
                     </div>
                   </div>
-                );
-              }}
-            </Vagas>
+                )}
+              </Dobra>
+              <Vagas itens={emBloco ? producoesAVista.filter((p) => !marcadas.has(p.id)) : producoesAVista} chave={(p) => p.id} vazio={emBloco ? undefined : fim}>
+                {(p) => {
+                  const faltas = r.faltasDaProducao(p).filter((c) => !pilula || c === pilula);
+                  return (
+                    <div className="pr-linha pr-producao" data-linha={p.id}>
+                      <label className="pr-marcar">
+                        <input type="checkbox" className="cfg-marca" checked={marcadas.has(p.id)} onChange={() => marcar(p.id)} aria-label={`Marcar ${nomeDe(p)}`} />
+                      </label>
+                      <div className="pr-producao-quem">
+                        <span className="pr-producao-nome">
+                          <b>{p.claquete}</b>
+                          <SeloDaPraca praca={p.praca} />
+                          {repetida(p) && <span className="pr-codigo">{p.codigo}</span>}
+                        </span>
+                        <span className="pr-frase">
+                          entrega {p.entrega} <BotaoDoTrello href="https://trello.com/c/ficticio" pequeno />
+                        </span>
+                      </div>
+                      <div className="pr-producao-seletores">
+                        <span className="pr-producao-coluna">{faltas.includes('atracao') && <SeletorDaProducao campo="atracao" de={p.claquete} claquete={p.claquete} opcoes={atracoesParaLigar} escolher={(nome, categoria) => ligar(p, nome, categoria)} />}</span>
+                        <span className="pr-producao-coluna">{faltas.includes('redator') && <SeletorDaProducao campo="redator" de={p.claquete} opcoes={REDATORES} escolher={(v) => agir(p.id, 'producoes', `${nomeDe(p)}: redator ${v}`, [{ rotulo: `${nomeDe(p)}: redator ${v}`, pares: [[`${p.id}:redator`, v]] }])} />}</span>
+                      </div>
+                    </div>
+                  );
+                }}
+              </Vagas>
+            </>
           ) : aba === 'duplicadas' ? (
             <Vagas itens={casos} chave={(c) => c.id} vazio={fim}>
               {(c) => {

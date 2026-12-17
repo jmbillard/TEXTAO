@@ -353,4 +353,6 @@ export const AVISOS: readonly Aviso[] = [
 ];
 
 /** Todas as atrações que dá para escolher ao ligar uma Produção. */
+/** Os caminhos de projeto e de output de todas as atrações: de onde saem as pastas do autocompletar. */
+export const PASTAS_CONHECIDAS: readonly string[] = [...new Set(ATRACOES.flatMap((a) => [a.tem.projeto, a.tem.output]).filter((v): v is string => !!v))];
 export const ATRACOES_PARA_LIGAR = NOMES.map(([n]) => n).sort((a, b) => a.localeCompare(b, 'pt-BR'));
