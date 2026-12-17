@@ -3,9 +3,10 @@
 // Sobe o servidor e o Vite como os outros e2e (banco e pasta temporários, portas livres, nada sai para a rede). Mede,
 // no navegador de verdade:
 //  1. a faixa da página (a `FaixaDaAprovacao` e as outras `escrita-so-lendo`): as bordas esquerda e direita coincidem
-//     com as do conteúdo abaixo dela (a folha e a coluna das artes), com 1 px de tolerância, em todos os estados (em
+//     com as do conteúdo abaixo dela (a folha e os cartões da lateral), com 1 px de tolerância, em todos os estados (em
 //     aprovação, com e sem os botões; para corrigir; aprovado; a pergunta da liberação; só lendo), em três larguras do
-//     computador; no celular, com as dos cartões abaixo da folha;
+//     computador; com a barra de rolagem que ocupa lugar (a do Windows e do Linux), com a lateral rolando; no celular,
+//     com as dos cartões abaixo da folha;
 //  2. a praça da folha é o `SeletorDePraca`, o mesmo da claquete preta da revisão: as mesmas medidas (altura, borda,
 //     letra, recuo), só a tinta muda com o fundo; o estado que pede atenção (o Mandar barrado) não tem contorno;
 //  3. a etiqueta do cursor do colega (o nome, na escrita e na revisão) é um retângulo de cantos pequenos, colado ao
@@ -102,7 +103,8 @@ const capturar = async (p, nome, opcoes = {}) => {
 /** As bordas de cada faixa da página e as do conteúdo abaixo dela (os filhos à vista da `.escrita`). */
 const bordas = (p) =>
   p.evaluate(() => {
-    const filhos = [...document.querySelectorAll('.escrita > *')].flatMap((e) => (e.matches('.escrita-lado') && innerWidth <= 600 ? [...e.children] : [e])).map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
+    // da lateral valem os cartões: de 1180 px para cima ela rola por dentro e a caixa dela leva, à direita, a faixa da barra
+    const filhos = [...document.querySelectorAll('.escrita > *')].flatMap((e) => (e.matches('.escrita-lado') ? [...e.children] : [e])).map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
     // no celular, a folha sangra até as bordas da tela: valem os cartões abaixo dela
     const caixas = innerWidth <= 600 ? filhos.filter((r) => r.left > 0.5) : filhos;
     return {
@@ -353,6 +355,22 @@ async function principal() {
     await lia.ctx.close();
     await marina.ctx.close();
     console.log('ok: a faixa, em todos os estados, com as bordas do conteúdo abaixo dela (computador, três larguras)');
+
+    // ---- a barra que ocupa lugar: o Playwright esconde as barras; sem isso, a lateral que rola estreitava os cartões ----
+    const comBarra = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
+    try {
+      const baixa = await abrir(comBarra, s.url, `#/roteiros/${ID}`, MARINA, { viewport: { width: 1280, height: 420 } });
+      await liberada(baixa.p);
+      await faixa(baixa.p).waitFor();
+      await baixa.p.waitForTimeout(400);
+      const lado = await baixa.p.locator('.escrita-lado').evaluate((e) => ({ rola: e.scrollHeight > e.clientHeight, barra: e.offsetWidth - e.clientWidth }));
+      confere(lado.rola && lado.barra > 0, `com a barra à vista, a lateral rola e a barra ocupa lugar (${JSON.stringify(lado)})`);
+      await faixaAlinhada(baixa.p, 'com a barra à vista, a lateral rolando', { larguras: [1280] });
+      await baixa.ctx.close();
+    } finally {
+      await comBarra.close();
+    }
+    console.log('ok: com a barra à vista, os cartões da lateral que rola alinhados com a faixa');
 
     // ---- o celular: a faixa do aprovador, a praça que pede atenção e o cursor ----
     const celL = await abrir(navegador, s.url, `#/roteiros/${ID}`, LIA, { ...devices['iPhone 13'], colorScheme: 'dark' });
