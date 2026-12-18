@@ -1,10 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import { assinarPreferencias, copiarPreferenciaNoNavegador, estiloVisual, lembrarEstiloVisual } from '../dados/armazenamento';
 import { ESTILOS_VISUAIS, type EstiloVisual } from '../modelo/estiloVisual';
-import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
-import { Icone, type NomeIcone } from './icones';
+import { EscolhaNoBalao, type OpcaoDaEscolha } from './BalaoDeEscolha';
+import type { NomeIcone } from './icones';
 
-/* O tema visual (#265): a escolha da pessoa no perfil, ao lado do claro/escuro e da textura, lembrada no servidor (a
+/* O tema visual (#265): a escolha da pessoa nas Preferências, ao lado do Tema (claro/escuro), lembrada no servidor (a
    preferência `tema.estilo`). Fora do Clássico, a raiz leva `data-estilo` (gradientes, careta, retro ou cyber) e os
    tokens daquele tema valem por cima dos de sempre (estilosVisuais.css); no Clássico, a raiz fica sem o atributo e nada
    muda. As peças que mudam de forma (o rabisco, o grifo, a claquete, as ilustrações) leem o tema com `useEstiloVisual`.
@@ -44,17 +44,17 @@ export function useEstiloVisual(): EstiloVisual {
 }
 
 const ICONES: Record<EstiloVisual, NomeIcone> = { classico: 'pena', gradientes: 'brilho', careta: 'quadrado', retro: 'controle', cyber: 'chip' };
-/** As opções do estilo, com o ícone de cada um: as do perfil e as da Vitrine (#445). */
-export const OPCOES_DO_ESTILO: OpcaoDoSeletor<EstiloVisual>[] = ESTILOS_VISUAIS.map((e) => ({ id: e.id, nome: e.nome, icone: <Icone nome={ICONES[e.id]} tam={16} /> }));
+/** As opções do estilo, com o ícone de cada um: as das Preferências e as da Vitrine (#445). */
+export const OPCOES_DO_ESTILO: OpcaoDaEscolha[] = ESTILOS_VISUAIS.map((e) => ({ id: e.id, nome: e.nome, icone: ICONES[e.id] }));
 
-/** "Estilo", no perfil, logo depois do tema (claro/escuro) e da textura do papel: o SeletorComIcones (a opção que não
-    está escolhida mostra só o ícone, com o nome no title e no aria-label). */
+/** "Estilo", nas Preferências, ao lado do Tema: a `EscolhaNoBalao` (cinco opções não cabem no `SeletorComIcones`, que
+    serve para até três). A pílula mostra o ícone e o nome do estilo; o balão, cada um com o ícone e o nome. */
 export function EscolhaDoEstilo() {
   const atual = useSyncExternalStore(assinarPreferencias, estiloVisual, estiloVisual);
   return (
-    <div className="escolha-tema escolha-estilo">
+    <div className="escolha-estilo">
       <div className="rotulo">Estilo</div>
-      <SeletorComIcones className="escolha-estilo-opcoes" rotulo="Estilo" dado="estilo" opcoes={OPCOES_DO_ESTILO} escolhida={atual} escolher={(e) => void lembrarEstiloVisual(e)} />
+      <EscolhaNoBalao rotulo="Estilo" valor={atual} opcoes={OPCOES_DO_ESTILO} escolher={(e) => void lembrarEstiloVisual(e as EstiloVisual)} largura={220} alvoDeToque />
     </div>
   );
 }

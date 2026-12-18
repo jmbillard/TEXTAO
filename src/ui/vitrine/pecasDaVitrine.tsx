@@ -1414,8 +1414,8 @@ export const VITRINE: Record<string, NaVitrine> = {
       )),
     ],
   },
-  EscolhaDoEstilo: { grupo: 'seletores', nota: 'Escolher aqui muda a sua preferência, como no perfil.', variacoes: [v('no perfil', () => <EscolhaDoEstilo />)] },
-  EscolhaDaTextura: { grupo: 'seletores', nota: 'Escolher aqui muda a sua preferência, como no perfil.', variacoes: [v('no perfil', () => <EscolhaDaTextura />)] },
+  EscolhaDoEstilo: { grupo: 'campos', nota: 'Escolher aqui muda a sua preferência, como nas Preferências.', variacoes: [v('nas Preferências', () => <EscolhaDoEstilo />)] },
+  EscolhaDaTextura: { grupo: 'botoes', nota: 'Ligar ou desligar aqui muda a sua preferência, como nas Preferências.', variacoes: [v('nas Preferências', () => <EscolhaDaTextura />)] },
   SugestoesEmBotoes: {
     grupo: 'campos',
     variacoes: [

@@ -7,7 +7,7 @@
 .vitrine-titulo { min-width: 0; max-width: 760px; }
 .vitrine-titulo h1 { font: 600 32px/1.1 var(--serifa); color: var(--tinta); }
 .vitrine-titulo p { margin-top: 8px; font: 400 14px/1.5 var(--sans); overflow-wrap: anywhere; }
-.vitrine-pele { display: flex; flex-wrap: wrap; gap: 10px; }
+.vitrine-pele { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 
 .vitrine-corpo { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 40px; margin-top: 24px; }
 .vitrine-indice { position: sticky; top: 16px; align-self: start; max-height: calc(100vh - 32px); display: flex; flex-direction: column; }

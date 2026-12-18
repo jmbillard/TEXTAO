@@ -1235,7 +1235,10 @@ async function preferencias(navegador, url, tema) {
     assert.equal(await p.locator('.cfg-pag[aria-current="page"]').getAttribute('data-pagina'), 'preferencias');
     assert.equal((await p.locator('.cfg-cabeca .cfg-so-admin').textContent()).trim(), 'cada pessoa, as suas');
     assert.deepEqual(await p.locator('.cfg .cfg-secao').evaluateAll((ss) => ss.map((s) => s.dataset.secao)), ['aparencia', 'na-tela', 'cor-e-cursor']);
-    assert.deepEqual(await p.locator('.cfg [role="radiogroup"]').evaluateAll((gs) => gs.map((g) => g.getAttribute('aria-label'))), ['Tema', 'Textura do papel', 'Estilo', 'Sua cor de destaque', 'Seu cursor']);
+    assert.deepEqual(await p.locator('.cfg [role="radiogroup"]').evaluateAll((gs) => gs.map((g) => g.getAttribute('aria-label'))), ['Tema', 'Sua cor de destaque', 'Seu cursor']);
+    // o Estilo, com cinco opções, na EscolhaNoBalao ao lado do Tema; a Textura do papel no Interruptor
+    assert.equal(await valorDoBalao(p.locator('.cfg .escolha-estilo')), 'Clássico');
+    assert.equal(await p.getByRole('switch', { name: 'Textura do papel' }).getAttribute('aria-checked'), 'true');
     assert.equal(await p.locator('.cfg .escolha-cursor-grade [role="radio"]').count(), 16, 'os 16 cursores');
     assert.equal(await p.locator('.cfg .escolha-cursor-grade [role="radio"] span').evaluateAll((ns) => ns.filter((n) => n.textContent.trim()).length), 16, 'cada cursor com o nome');
     assert.equal(await p.locator('.cfg .no-mouse input[type="checkbox"]').count(), 2);

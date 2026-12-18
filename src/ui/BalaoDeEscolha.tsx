@@ -97,6 +97,8 @@ export interface OpcaoDoBalao {
   desligada: boolean;
   /** a etiqueta discreta ao lado do nome (#293: "plantão" no sábado e no domingo, "sugerido" no prazo sugerido) */
   marca?: string;
+  /** o ícone antes do nome (o Estilo nas Preferências) */
+  icone?: NomeIcone;
 }
 
 export function BalaoDeEscolha({
@@ -346,6 +348,7 @@ export function BalaoDeEscolha({
                   {atual.has(o.id) && <Icone nome="certo" tam={12} traco={2.6} />}
                 </span>
               )}
+              {o.icone && <Icone nome={o.icone} tam={16} />}
               <span className="n">
                 {o.nome}
                 {o.marca && <span className="cfg-escolher-marca">{o.marca}</span>}
@@ -373,8 +376,8 @@ export function BalaoDeEscolha({
   );
 }
 
-/** Uma opção da `EscolhaNoBalao`: o valor, o nome e, se quiser, a nota (o grupo, o horário) e o desligada; na `grade`,
-    o ícone. */
+/** Uma opção da `EscolhaNoBalao`: o valor, o nome e, se quiser, a nota (o grupo, o horário), o desligada e o ícone (na
+    `grade`, só ele; na lista, antes do nome). */
 export interface OpcaoDaEscolha {
   id: string;
   nome: string;
@@ -411,7 +414,8 @@ function GradeDeIcones({ opcoes, valor, rotulo, escolher }: { opcoes: readonly O
  * @param dados os `data-*` da caixa, para o estado que a peça de fora desenha (a praça que pede atenção, #435)
  * @param abrir abre sozinha ao aparecer, com o foco nas opções (a pergunta que a escolha responde, na ficha do filme)
  * @param grade as opções são ícones (o ícone da praça, #560): a pílula mostra o ícone e o nome da escolhida, e o balão,
- *   a grade dos ícones (`subtitulo` ao lado do título)
+ *   a grade dos ícones (`subtitulo` ao lado do título). Sem a `grade`, as opções com ícone (o Estilo) levam o ícone na
+ *   pílula e em cada linha da lista, e a escolhida fica no fundo levemente tingido
  * @param dentro o seletor da caixa em volta de onde a lista não sai (`.ficha-da-previa`): a lista abre nela, logo embaixo
  *   da pílula e alinhada pela esquerda; o Tab passa ao campo seguinte da caixa (o `dentro` do `BalaoDeEscolha`)
  * @param alvoDeToque no celular (até 600px), a pílula com 44px de altura, como os campos em volta e o `SeletorDePraca`
@@ -455,7 +459,7 @@ export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio 
       >
         {icone ?? (
           <>
-            {grade && atual?.icone && <Icone nome={atual.icone} tam={15} traco={2} />}
+            {atual?.icone && <Icone nome={atual.icone} tam={15} traco={2} />}
             <span className="escolha-no-balao-valor">{atual?.nome ?? vazio}</span>
             <Icone nome="baixo" tam={11} />
           </>
@@ -492,7 +496,7 @@ export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio 
         <BalaoDeEscolha
           titulo={titulo ?? rotulo}
           ancora={ancora}
-          opcoes={opcoes.map((o) => ({ id: o.id, nome: o.nome, nota: o.nota ?? '', desligada: !!o.desligada }))}
+          opcoes={opcoes.map((o) => ({ id: o.id, nome: o.nome, nota: o.nota ?? '', desligada: !!o.desligada, icone: o.icone }))}
           candidatos={[]}
           atuais={atual ? [atual.id] : []}
           escolher={(id) => {
@@ -508,7 +512,7 @@ export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio 
           noPeNoCelular={noPeNoCelular}
           emOrdem={emOrdem}
           largura={Math.min(largura, window.innerWidth - 24)}
-          className="escolha-no-balao-lista"
+          className={`escolha-no-balao-lista${opcoes.some((o) => o.icone) ? ' com-icones' : ''}`}
           teclado
           dentro={naCaixa}
         />

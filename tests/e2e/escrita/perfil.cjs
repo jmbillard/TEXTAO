@@ -2,10 +2,12 @@
 //
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com os Cadastros sobre um Teable
 // falso. A Marina (redatora) abre o menu do perfil, que tem só o Tema, sem o título, e vai às Preferências da
-// Configuração: o Tema, a Textura do papel e o Estilo são a mesma peça, o `SeletorComIcones`
-// (a opção que não está escolhida mostra só o ícone, com o nome no title e no aria-label; a escolhida mostra o ícone e o
-// nome, que entra com a mesma animação). Pelo teclado (Tab até a opção e Enter), ela escolhe o tema Escuro e a textura
-// Sem; o leitor de tela acha cada opção pelo nome. Nada vaza da seção. No computador e no celular, no claro e no escuro.
+// Configuração. O Tema é o `SeletorComIcones` (a opção que não está escolhida mostra só o ícone, com o nome no title e
+// no aria-label; a escolhida mostra o ícone e o nome, que entra animado), com as opções juntas à esquerda, no menu e na
+// página. O Estilo, com cinco opções, é a `EscolhaNoBalao` ao lado do Tema: a pílula com o ícone e o nome, o balão com
+// cada estilo (ícone e nome), a escolhida no fundo tingido, sem check. A Textura do papel é o `Interruptor`. Pelo teclado,
+// ela escolhe o tema Escuro, desliga a textura e escolhe o Gradientes no balão; o leitor de tela acha cada um pelo nome.
+// Nada vaza da seção. No computador e no celular, no claro e no escuro.
 //
 // Nomes e e-mails fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
 // NODE_PATH=$(npm root -g) PARTE=perfil npm run e2e:escrita
@@ -30,12 +32,17 @@ const VOCAB = { programas: [], redatores: [], editores: [], pauta: [] };
 const ID = 'perfil-seletores-1';
 
 const TABELAS = { tblRed: [{ id: 'recR1', fields: { redator: 'Marina Teles', email: MARINA } }], tblKeyRed: [], tblEdi: [], tblKeyEdi: [] };
-/** Os três seletores das Preferências, na ordem, e as opções de cada um. */
-const SELETORES = [
-  { rotulo: 'Tema', opcoes: ['Sistema', 'Claro', 'Escuro'], fabrica: 'Sistema' },
-  { rotulo: 'Textura do papel', opcoes: ['Com', 'Sem'], fabrica: 'Com' },
-  { rotulo: 'Estilo', opcoes: ['Clássico', 'Gradientes', 'Careta', 'Retrô 8-bit', 'Cyberpunk'], fabrica: 'Clássico' },
-];
+const TEMA = { rotulo: 'Tema', opcoes: ['Sistema', 'Claro', 'Escuro'], fabrica: 'Sistema' };
+const ESTILOS = ['Clássico', 'Gradientes', 'Careta', 'Retrô 8-bit', 'Cyberpunk'];
+/** O vão maior aceito entre duas opções vizinhas do Tema: juntas, sem se espalhar pela largura do trilho. */
+const VAO_MAXIMO = 8;
+
+/** Os vãos, em px, entre as opções vizinhas de um seletor com ícones. */
+const vaosDoSeletor = (grupo) =>
+  grupo.evaluate((g) => {
+    const r = [...g.querySelectorAll('[role="radio"]')].map((b) => b.getBoundingClientRect());
+    return r.slice(1).map((b, i) => Math.round(b.left - r[i].right));
+  });
 
 async function abrir(navegador, url, opcoes) {
   const ctx = await navegador.newContext({ extraHTTPHeaders: { 'cf-access-authenticated-user-email': MARINA }, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}), ...opcoes });
@@ -55,6 +62,8 @@ async function abrirPreferencias(p, sufixo) {
   await painel.waitFor();
   assert.deepEqual(await painel.getByRole('radiogroup').evaluateAll((gs) => gs.map((g) => g.getAttribute('aria-label'))), ['Tema'], `${sufixo}: no menu, só o Tema`);
   assert.equal(await painel.locator('.escolha-tema .rotulo').count(), 0, `${sufixo}: o Tema do menu sem o título`);
+  const vaos = await vaosDoSeletor(painel.getByRole('radiogroup', { name: 'Tema' }));
+  assert.ok(vaos.every((v) => v <= VAO_MAXIMO), `${sufixo}: no menu, as opções do Tema juntas (vãos ${vaos.join(', ')} px)`);
   await painel.locator('.perfil-link', { hasText: 'Preferências' }).click();
   await p.locator('.cfg[data-pagina="preferencias"] .escolha-tema').first().waitFor();
 }
@@ -90,23 +99,62 @@ const lerSeletor = (grupo) =>
   });
 
 async function conferirPeca(p, sufixo) {
-  const animacoes = [];
-  for (const s of SELETORES) {
-    const grupo = p.getByRole('radiogroup', { name: s.rotulo, exact: true });
-    await grupo.waitFor();
-    const l = await lerSeletor(grupo);
-    assert.ok(l.peca, `${sufixo}: ${s.rotulo} é o SeletorComIcones`);
-    assert.deepEqual(l.rotulos, s.opcoes.map((o) => [o, o]), `${sufixo}: ${s.rotulo}, o nome de cada opção no aria-label e no title`);
-    assert.ok(l.icones.every(Boolean), `${sufixo}: ${s.rotulo}, cada opção com o ícone`);
-    assert.equal(l.nomesAVista, 0, `${sufixo}: ${s.rotulo}, as opções não escolhidas só com o ícone`);
-    assert.equal(l.vaza, false, `${sufixo}: ${s.rotulo} cabe na seção`);
-    animacoes.push(l.animacao);
-  }
-  assert.ok(animacoes[0] && animacoes[0] !== 'none', `${sufixo}: o nome da escolhida entra animado (${animacoes[0]})`);
-  assert.deepEqual(new Set(animacoes).size, 1, `${sufixo}: a mesma animação nos três (${animacoes.join(', ')})`);
-  // o mesmo tamanho: a altura dos botões e o desenho do segmento iguais nos três
-  const alturas = await p.locator('.cfg .escolha-tema .seletor-com-icones').evaluateAll((gs) => gs.map((g) => Math.round(g.getBoundingClientRect().height)));
-  assert.equal(new Set(alturas).size, 1, `${sufixo}: os três segmentos com a mesma altura (${alturas.join(', ')})`);
+  const grupo = p.getByRole('radiogroup', { name: TEMA.rotulo, exact: true });
+  await grupo.waitFor();
+  const l = await lerSeletor(grupo);
+  assert.ok(l.peca, `${sufixo}: o Tema é o SeletorComIcones`);
+  assert.deepEqual(l.rotulos, TEMA.opcoes.map((o) => [o, o]), `${sufixo}: Tema, o nome de cada opção no aria-label e no title`);
+  assert.ok(l.icones.every(Boolean), `${sufixo}: Tema, cada opção com o ícone`);
+  assert.equal(l.nomesAVista, 0, `${sufixo}: Tema, as opções não escolhidas só com o ícone`);
+  assert.equal(l.vaza, false, `${sufixo}: o Tema cabe na seção`);
+  assert.ok(l.animacao && l.animacao !== 'none', `${sufixo}: o nome da escolhida entra animado (${l.animacao})`);
+  const vaos = await vaosDoSeletor(grupo);
+  assert.ok(vaos.every((v) => v <= VAO_MAXIMO), `${sufixo}: nas Preferências, as opções do Tema juntas (vãos ${vaos.join(', ')} px)`);
+
+  // o Estilo: a pílula da EscolhaNoBalao, ao lado do Tema (no celular, se não couber, embaixo)
+  const estilo = p.locator('.cfg .escolha-estilo .escolha-no-balao');
+  const lugar = await estilo.evaluate((b) => {
+    const t = document.querySelector('.cfg [role="radiogroup"][aria-label="Tema"]').getBoundingClientRect();
+    const e = b.getBoundingClientRect();
+    const secao = b.closest('.cfg-secao').getBoundingClientRect();
+    return { aoLado: e.left >= t.right && e.top < t.bottom && e.bottom > t.top, embaixo: e.top >= t.bottom, icone: Boolean(b.querySelector('svg')), nome: b.querySelector('.escolha-no-balao-valor')?.textContent.trim(), rotulo: b.getAttribute('aria-label'), vaza: e.right > secao.right + 1 || b.scrollWidth > b.clientWidth + 1 };
+  });
+  assert.equal(lugar.rotulo, 'Estilo', `${sufixo}: a pílula do Estilo tem o nome para o leitor de tela`);
+  assert.ok(lugar.icone, `${sufixo}: a pílula do Estilo com o ícone`);
+  assert.ok(lugar.aoLado || (sufixo.startsWith('celular') && lugar.embaixo), `${sufixo}: o Estilo ao lado do Tema (${JSON.stringify(lugar)})`);
+  assert.equal(lugar.vaza, false, `${sufixo}: a pílula do Estilo cabe na seção`);
+  if (sufixo.startsWith('computador')) assert.ok(lugar.aoLado, `${sufixo}: no computador, o Estilo na linha do Tema`);
+  assert.equal(await p.getByRole('radiogroup', { name: 'Estilo' }).count(), 0, `${sufixo}: o Estilo não é mais um segmento`);
+
+  // a Textura do papel: o Interruptor
+  const textura = p.getByRole('switch', { name: 'Textura do papel' });
+  assert.equal(await textura.count(), 1, `${sufixo}: a Textura do papel é o Interruptor`);
+  return lugar.nome;
+}
+
+/** O balão do Estilo, pelo teclado: o Enter abre, o foco vai à escolhida, as setas andam e o Enter escolhe e fecha. */
+async function escolherEstiloPeloTeclado(p, sufixo, nome) {
+  const pilula = p.locator('.cfg .escolha-estilo .escolha-no-balao');
+  await pilula.focus();
+  await p.keyboard.press('Enter');
+  const balao = p.locator('.escolha-no-balao-lista');
+  await balao.waitFor();
+  const linhas = await balao.locator('li button').evaluateAll((bs) =>
+    bs.map((b) => ({ nome: b.querySelector('.n').textContent.trim(), icone: Boolean(b.querySelector('svg')), escolhida: b.hasAttribute('aria-current'), fundo: getComputedStyle(b).backgroundColor })),
+  );
+  assert.deepEqual(linhas.map((l) => l.nome), ESTILOS, `${sufixo}: o balão com os cinco estilos`);
+  assert.ok(linhas.every((l) => l.icone), `${sufixo}: cada estilo com o ícone`);
+  const escolhida = linhas.find((l) => l.escolhida);
+  assert.ok(escolhida, `${sufixo}: a escolhida marcada no balão`);
+  assert.ok(linhas.filter((l) => !l.escolhida).every((l) => l.fundo !== escolhida.fundo), `${sufixo}: a escolhida com o fundo tingido`);
+  await semCheckVerde(p, `${sufixo}, balão do Estilo`);
+  if (CAPTURAS) await p.screenshot({ path: join(CAPTURAS, `depois-perfil-estilo-aberto-${sufixo}.png`) });
+  const de = linhas.findIndex((l) => l.escolhida);
+  const para = ESTILOS.indexOf(nome);
+  for (let i = de; i !== para; i += para > de ? 1 : -1) await p.keyboard.press(para > de ? 'ArrowDown' : 'ArrowUp');
+  await p.keyboard.press('Enter');
+  await balao.waitFor({ state: 'detached' });
+  await p.waitForFunction((n) => document.querySelector('.cfg .escolha-estilo .escolha-no-balao-valor')?.textContent.trim() === n, nome);
 }
 
 /** Pelo teclado: Tab até a opção pelo nome e Enter; confere que ela virou a escolhida. */
@@ -138,11 +186,11 @@ async function principal() {
         const { ctx, p, erros } = await abrir(navegador, s.url, { ...tela.opcoes, colorScheme: tema });
         await abrirPreferencias(p, sufixo);
         if (!ANTES) {
-          await conferirPeca(p, sufixo);
-          for (const sel of SELETORES) {
-            const escolhida = await p.getByRole('radiogroup', { name: sel.rotulo, exact: true }).locator('[aria-checked="true"]').getAttribute('aria-label');
-            assert.equal(escolhida, sel.fabrica, `${sufixo}: ${sel.rotulo}, "${sel.fabrica}" de fábrica`);
-          }
+          const estilo = await conferirPeca(p, sufixo);
+          const tema = await p.getByRole('radiogroup', { name: TEMA.rotulo, exact: true }).locator('[aria-checked="true"]').getAttribute('aria-label');
+          assert.equal(tema, TEMA.fabrica, `${sufixo}: Tema, "${TEMA.fabrica}" de fábrica`);
+          assert.equal(estilo, 'Clássico', `${sufixo}: Estilo, "Clássico" de fábrica`);
+          assert.equal(await p.getByRole('switch', { name: 'Textura do papel' }).getAttribute('aria-checked'), 'true', `${sufixo}: a textura ligada de fábrica`);
           await semCheckVerde(p, `${sufixo}`);
         }
         await capturar(p, `${ANTES ? 'antes' : 'depois'}-perfil-${sufixo}`);
@@ -152,20 +200,28 @@ async function principal() {
           const escuro = tema === 'light' ? 'Escuro' : 'Claro';
           await escolherPeloTeclado(p, 'Tema', escuro);
           assert.equal(await p.evaluate(() => document.documentElement.getAttribute('data-theme')), escuro === 'Escuro' ? 'dark' : 'light', `${sufixo}: o tema ${escuro} vale na raiz`);
-          await escolherPeloTeclado(p, 'Textura do papel', 'Sem');
-          assert.equal(await p.evaluate(() => document.documentElement.getAttribute('data-textura')), 'sem', `${sufixo}: a textura Sem vale na raiz`);
+          const textura = p.getByRole('switch', { name: 'Textura do papel' });
+          await textura.focus();
+          await p.keyboard.press('Space');
+          await p.waitForFunction(() => document.documentElement.getAttribute('data-textura') === 'sem');
+          assert.equal(await textura.getAttribute('aria-checked'), 'false', `${sufixo}: a textura desligada`);
+          await escolherEstiloPeloTeclado(p, sufixo, 'Gradientes');
+          await p.waitForFunction(() => document.documentElement.getAttribute('data-estilo') === 'gradientes');
           await conferirPeca(p, `${sufixo}, depois da troca`);
           await capturar(p, `depois-perfil-trocado-${sufixo}`);
           // volta ao de fábrica, para a próxima tela
           await escolherPeloTeclado(p, 'Tema', 'Sistema');
-          await escolherPeloTeclado(p, 'Textura do papel', 'Com');
+          await textura.click();
+          await p.waitForFunction(() => !document.documentElement.hasAttribute('data-textura'));
+          await escolherEstiloPeloTeclado(p, sufixo, 'Clássico');
+          await p.waitForFunction(() => !document.documentElement.hasAttribute('data-estilo'));
           await p.waitForTimeout(300);
         }
         assert.deepEqual(erros, [], `${sufixo}: sem erros na página`);
         await ctx.close();
       }
     }
-    console.log(ANTES ? 'ok: as capturas de antes' : 'ok: o Tema, a Textura e o Estilo das Preferências são a mesma peça, no teclado e no leitor de tela, no computador e no celular, no claro e no escuro');
+    console.log(ANTES ? 'ok: as capturas de antes' : 'ok: o Tema (o segmento, com as opções juntas), o Estilo (a EscolhaNoBalao, ao lado do Tema) e a Textura (o Interruptor) das Preferências, no teclado e no leitor de tela, no computador e no celular, no claro e no escuro');
   } finally {
     await navegador.close();
     await s.descer();

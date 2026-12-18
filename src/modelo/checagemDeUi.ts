@@ -3,11 +3,12 @@
    - "unha" (borda colorida grossa na esquerda do item);
    - check verde (o ícone check com a cor de sucesso);
    - imagem com width/height em % dentro de caixa com aspect-ratio (#537: no WebKit, trava a rolagem);
-   - o `Rabisco` fora da barra do topo (as abas de dentro da página são sóbrias).
+   - o `Rabisco` fora da barra do topo (as abas de dentro da página são sóbrias);
+   - o `SeletorComIcones` com mais de 3 opções (com mais, a escolha vai na `EscolhaNoBalao`).
    A lista de exceções conhecidas mora em `tests/ui-excecoes.ts`: o que já existe e quebra a regra fica lá, com o
    motivo, e a checagem só falha com coisa nova. Aqui só a leitura, sem arquivo. */
 
-export type TipoDeAchado = 'cor-solta' | 'unha' | 'check-verde' | 'imagem-em-porcentagem' | 'rabisco-fora-do-topo';
+export type TipoDeAchado = 'cor-solta' | 'unha' | 'check-verde' | 'imagem-em-porcentagem' | 'rabisco-fora-do-topo' | 'seletor-com-mais-de-3';
 
 export interface Achado {
   tipo: TipoDeAchado;
@@ -122,6 +123,72 @@ export function acharRabiscosForaDoTopo(arquivo: string, conteudo: string): Acha
   if (!arquivo.endsWith('.tsx') || ARQUIVOS_DO_TOPO.includes(arquivo)) return [];
   const texto = semComentarios(conteudo, false);
   return [...texto.matchAll(/<Rabisco\b[^>]*>/g)].map((m): Achado => ({ tipo: 'rabisco-fora-do-topo', arquivo, linha: texto.slice(0, m.index ?? 0).split('\n').length, trecho: m[0].slice(0, 60) }));
+}
+
+/** Quantos itens tem a lista literal que abre em `texto[inicio]` (`[a, b, c]`): as vírgulas do primeiro nível, sem as
+    de dentro de chaves, parênteses e textos; null se ali não abre uma lista. */
+function itensDaLista(texto: string, inicio: number): number | null {
+  if (texto[inicio] !== '[') return null;
+  let fundo = 0;
+  let virgulas = 0;
+  let algo = false;
+  for (let i = inicio; i < texto.length; i++) {
+    const c = texto[i];
+    if (c === "'" || c === '"' || c === '`') {
+      const fim = texto.indexOf(c, i + 1);
+      if (fim < 0) return null;
+      i = fim;
+      algo = true;
+      continue;
+    }
+    if ('[({'.includes(c)) fundo++;
+    else if (')]}'.includes(c)) {
+      fundo--;
+      if (fundo === 0) return algo ? virgulas + 1 : 0;
+    } else if (fundo === 1 && c === ',') {
+      // a vírgula do fim (`[a, b,]`) não abre item
+      if (/^\s*\]/.test(texto.slice(i + 1))) continue;
+      virgulas++;
+    } else if (fundo === 1 && !/\s/.test(c)) algo = true;
+    if (fundo > 1) algo = true;
+  }
+  return null;
+}
+
+/** As opções que a expressão dá, quando dá para saber sem rodar: a lista escrita ali, a constante do mesmo arquivo que
+    guarda uma lista, ou o `.map(` de uma delas. Fora isso (o que vem de outro arquivo, o `.filter`), null. */
+function opcoesDaExpressao(texto: string, expressao: string, fundo = 0): number | null {
+  const e = expressao.trim();
+  if (e.startsWith('[')) return itensDaLista(e, 0);
+  const m = /^([A-Za-z_$][\w$]*)(\.map\()?/.exec(e);
+  if (!m || fundo > 3 || (e.length > m[1].length && !m[2])) return null;
+  const def = new RegExp(`(?:const|let)\\s+${m[1]}\\b[^=]*=\\s*`).exec(texto);
+  if (!def) return null;
+  const valor = texto.slice(def.index + def[0].length);
+  return valor.startsWith('[') ? itensDaLista(valor, 0) : opcoesDaExpressao(texto, valor.split(/[;\n]/)[0], fundo + 1);
+}
+
+/** O `SeletorComIcones` serve para até 3 opções; com mais, a escolha vai na `EscolhaNoBalao`. Conta as opções que dá
+    para contar sem rodar (veja `opcoesDaExpressao`). */
+export function acharSeletoresComMaisDeTres(arquivo: string, conteudo: string): Achado[] {
+  if (!arquivo.endsWith('.tsx')) return [];
+  const texto = semComentarios(conteudo, false);
+  const achados: Achado[] = [];
+  for (const m of texto.matchAll(/<SeletorComIcones\b/g)) {
+    const i = m.index ?? 0;
+    const abre = texto.indexOf('opcoes={', i);
+    const fimDaTag = texto.indexOf('/>', i);
+    if (abre < 0 || (fimDaTag >= 0 && abre > fimDaTag)) continue;
+    let fundo = 0;
+    let fim = abre + 'opcoes='.length;
+    for (; fim < texto.length; fim++) {
+      if (texto[fim] === '{') fundo++;
+      else if (texto[fim] === '}' && --fundo === 0) break;
+    }
+    const n = opcoesDaExpressao(texto, texto.slice(abre + 'opcoes={'.length, fim));
+    if (n !== null && n > 3) achados.push({ tipo: 'seletor-com-mais-de-3', arquivo, linha: texto.slice(0, i).split('\n').length, trecho: `${n} opções: ${texto.slice(abre, fim + 1).slice(0, 50)}` });
+  }
+  return achados;
 }
 
 /** "Check verde": o ícone `certo` (ou o glifo ✓) na cor de sucesso. No CSS, a regra que fala do certo/✓ e põe `--ok`

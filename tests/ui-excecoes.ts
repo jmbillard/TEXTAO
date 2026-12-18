@@ -34,6 +34,9 @@ export const UNHAS_CONHECIDAS: Record<string, ExcecaoDeArquivo> = {
   'src/estilos.css': { max: 3, motivo: 'o cursor de quem escreve junto (o border-left de 2px é o próprio cursor), o desenho .mini do rodapé (miniatura do tipo de arte, com a faixa no desenho) e o triângulo da vinheta (o border-left de 6px é o truque do triângulo)' },
 };
 
+/** O `SeletorComIcones` com mais de 3 opções (contadas sem rodar): nenhum hoje (o Estilo foi para a `EscolhaNoBalao`). */
+export const SELETORES_COM_MAIS_DE_TRES_CONHECIDOS: Record<string, ExcecaoDeArquivo> = {};
+
 /** Check verde: nenhum hoje. */
 export const CHECKS_VERDES_CONHECIDOS: Record<string, ExcecaoDeArquivo> = {};
 

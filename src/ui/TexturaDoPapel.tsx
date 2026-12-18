@@ -1,10 +1,9 @@
 import { useSyncExternalStore } from 'react';
 import { assinarPreferencias, copiarPreferenciaNoNavegador, lembrarTexturaDoPapel, texturaDoPapel } from '../dados/armazenamento';
 import type { TexturaDoPapel } from '../modelo/texturaDoPapel';
-import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
-import { Icone } from './icones';
+import { Interruptor } from './pecas';
 
-/* A textura do papel (#262): a escolha da pessoa no perfil, junto do tema, lembrada no servidor. Sem a textura, a raiz
+/* A textura do papel (#262): a escolha da pessoa nas Preferências, junto do tema, lembrada no servidor. Sem a textura, a raiz
    leva `data-textura="sem"` e os tokens das fibras, do grão e dos pontos (#460: a folha de escrita e a da revisão)
    viram nada: toda folha fica lisa, com o fundo e a sombra.
    O navegador guarda só uma cópia da última escolha, para a folha não piscar com a textura antes do servidor responder
@@ -29,20 +28,13 @@ export function useTexturaDoPapel(): TexturaDoPapel {
   return useSyncExternalStore(assinarPreferencias, texturaDoPapel, texturaDoPapel);
 }
 
-/* #329: a folha com os pontos (Com, #460) e a folha lisa (Sem) */
-const OPCOES: OpcaoDoSeletor<TexturaDoPapel>[] = [
-  { id: 'com', nome: 'Com', icone: <Icone nome="papel" tam={16} /> },
-  { id: 'sem', nome: 'Sem', icone: <Icone nome="lisa" tam={16} /> },
-];
-
-/** "Textura do papel: com / sem", no perfil, logo depois do tema: o mesmo SeletorComIcones do tema e do Estilo (#329: a
-    opção que não está escolhida mostra só o ícone, com o nome no title e no aria-label). */
+/** "Textura do papel" nas Preferências, na Aparência: o `Interruptor`, ligado com a textura e desligado sem ela, como o
+    código das versões e os enfeites. */
 export function EscolhaDaTextura() {
-  const atual = useTexturaDoPapel();
+  const com = useTexturaDoPapel() === 'com';
   return (
-    <div className="escolha-tema escolha-textura">
-      <div className="rotulo">Textura do papel</div>
-      <SeletorComIcones rotulo="Textura do papel" dado="textura" opcoes={OPCOES} escolhida={atual} escolher={(t) => void lembrarTexturaDoPapel(t)} />
-    </div>
+    <Interruptor className="escolha-textura" ligado={com} mudar={(v) => void lembrarTexturaDoPapel(v ? 'com' : 'sem')}>
+      Textura do papel
+    </Interruptor>
   );
 }

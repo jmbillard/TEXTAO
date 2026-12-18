@@ -1,12 +1,12 @@
 /* A checagem das regras de UI (#447): as regras do `CLAUDE.md` viram teste. Falha com cor solta fora dos tokens, "unha",
-   check verde, o `Rabisco` fora da barra do topo e componente novo em `src/ui` sem linha no catálogo. O que já existia e quebra a regra está nas listas de
+   check verde, o `Rabisco` fora da barra do topo, o `SeletorComIcones` com mais de 3 opções e componente novo em `src/ui` sem linha no catálogo. O que já existia e quebra a regra está nas listas de
    `tests/ui-excecoes.ts` (cada uma com o motivo): só coisa nova falha. A prova de que a checagem pega fica no fim: um CSS
    e um TSX de exemplo, montados aqui, em memória. */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { acharChecksVerdes, acharCoresSoltas, acharImagensEmPorcentagem, acharRabiscosForaDoTopo, acharUnhas, caixasComProporcao, componentesExportados, nomesDoCatalogo, semComentarios, type Achado } from '../src/modelo/checagemDeUi';
-import { CHECKS_VERDES_CONHECIDOS, CORES_SOLTAS_CONHECIDAS, RABISCOS_FORA_DO_TOPO_CONHECIDOS, SEM_LINHA_NO_CATALOGO, UNHAS_CONHECIDAS, type ExcecaoDeArquivo } from './ui-excecoes';
+import { acharChecksVerdes, acharCoresSoltas, acharImagensEmPorcentagem, acharRabiscosForaDoTopo, acharSeletoresComMaisDeTres, acharUnhas, caixasComProporcao, componentesExportados, nomesDoCatalogo, semComentarios, type Achado } from '../src/modelo/checagemDeUi';
+import { CHECKS_VERDES_CONHECIDOS, CORES_SOLTAS_CONHECIDAS, RABISCOS_FORA_DO_TOPO_CONHECIDOS, SELETORES_COM_MAIS_DE_TRES_CONHECIDOS, SEM_LINHA_NO_CATALOGO, UNHAS_CONHECIDAS, type ExcecaoDeArquivo } from './ui-excecoes';
 
 const RAIZ = join(__dirname, '..');
 const listar = (dir: string): string[] => readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? listar(join(dir, n)) : [join(dir, n)]));
@@ -45,6 +45,11 @@ describe('as regras de UI (#447)', () => {
     expect(novos(achados, RABISCOS_FORA_DO_TOPO_CONHECIDOS), 'fora do topo, a aba vai sem rabisco: use a AbaDaLista ou as AbasDeTexto').toEqual([]);
   });
 
+  it('o SeletorComIcones com até 3 opções: com mais, a escolha vai na EscolhaNoBalao', () => {
+    const achados = arquivos.flatMap((f) => acharSeletoresComMaisDeTres(f.nome, f.conteudo));
+    expect(novos(achados, SELETORES_COM_MAIS_DE_TRES_CONHECIDOS), 'com mais de 3 opções, use a EscolhaNoBalao (com o ícone em cada opção)').toEqual([]);
+  });
+
   it('nenhuma imagem com width/height em % dentro de caixa com aspect-ratio, fora do position: absolute (#537)', () => {
     const caixas = new Set(arquivos.filter((f) => f.nome.endsWith('.css')).flatMap((f) => caixasComProporcao(f.conteudo)));
     const achados = arquivos.filter((f) => f.nome.endsWith('.css')).flatMap((f) => acharImagensEmPorcentagem(f.nome, f.conteudo, caixas));
@@ -69,7 +74,7 @@ describe('as regras de UI (#447)', () => {
     const existentes = new Set(arquivos.map((a) => a.nome));
     const velhas = Object.entries(SEM_LINHA_NO_CATALOGO).flatMap(([arq, e]) => e.nomes.filter((n) => catalogo.has(n)).map((n) => `${arq}: ${n}`));
     expect(velhas, 'já está no catálogo: tire da lista').toEqual([]);
-    for (const lista of [CORES_SOLTAS_CONHECIDAS, UNHAS_CONHECIDAS, CHECKS_VERDES_CONHECIDOS, RABISCOS_FORA_DO_TOPO_CONHECIDOS, SEM_LINHA_NO_CATALOGO]) {
+    for (const lista of [CORES_SOLTAS_CONHECIDAS, UNHAS_CONHECIDAS, CHECKS_VERDES_CONHECIDOS, RABISCOS_FORA_DO_TOPO_CONHECIDOS, SELETORES_COM_MAIS_DE_TRES_CONHECIDOS, SEM_LINHA_NO_CATALOGO]) {
       for (const [arq, e] of Object.entries(lista)) {
         expect(existentes.has(arq), `${arq} sumiu: tire a exceção`).toBe(true);
         expect(e.motivo.length, `${arq}: falta o motivo`).toBeGreaterThan(15);
@@ -132,6 +137,31 @@ export function Abas() {
     expect(acharRabiscosForaDoTopo('src/ui/Exemplo.tsx', tsx).map((a) => a.linha)).toEqual([3]);
     expect(acharRabiscosForaDoTopo('src/ui/SeletorDeArea.tsx', tsx)).toEqual([]);
     expect(acharRabiscosForaDoTopo('src/ui/Exemplo.tsx', '<RabiscoGrande />')).toEqual([]);
+  });
+
+  it('acusa o SeletorComIcones com mais de 3 opções que dá para contar, e deixa passar o de 3 e o que vem de fora', () => {
+    const tsx = `
+const TRES = [
+  { id: 'a', nome: 'A, primeira', icone: <Icone nome="lista" tam={14} /> },
+  { id: 'b', nome: 'B', icone: <Icone nome="quadro" tam={14} /> },
+  { id: 'c', nome: 'C', icone: <Icone nome="semana" tam={14} /> },
+];
+const QUATRO: readonly OpcaoDoSeletor<X>[] = [...TRES.slice(0, 1), { id: 'd' }, { id: 'e' }, { id: 'f' }];
+const CINCO = ['a', 'b', 'c', 'd', 'e',].map((id) => ({ id, nome: id }));
+export function Exemplo() {
+  return (
+    <>
+      <SeletorComIcones rotulo="Tres" opcoes={TRES} escolhida="a" escolher={f} />
+      <SeletorComIcones rotulo="Quatro" opcoes={QUATRO} escolhida="a" escolher={f} />
+      <SeletorComIcones rotulo="Cinco" opcoes={CINCO} escolhida="a" escolher={f} />
+      <SeletorComIcones rotulo="Solta" opcoes={[{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }]} escolhida="a" escolher={f} />
+      <SeletorComIcones rotulo="De fora" opcoes={OPCOES_DE_FORA} escolhida="a" escolher={f} />
+      <SeletorComIcones rotulo="Filtrada" opcoes={CINCO.filter((o) => o.id !== 'a')} escolhida="a" escolher={f} />
+    </>
+  );
+}
+`;
+    expect(acharSeletoresComMaisDeTres('src/ui/Exemplo.tsx', tsx).map((a) => `${a.linha} ${a.trecho.split(':')[0]}`)).toEqual(['13 4 opções', '14 5 opções', '15 4 opções']);
   });
 
   it('acusa o componente exportado que o catálogo não cita', () => {

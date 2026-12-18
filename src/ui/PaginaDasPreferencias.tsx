@@ -18,7 +18,7 @@ import './paginaDasPreferencias.css';
    onde sempre foi: o tema, os enfeites e o cursor neste navegador; a textura, o estilo e o código das versões nas
    preferências da pessoa, no servidor; a cor, no servidor (`/api/eu/cor`). */
 
-/* #329: o Tema segue a regra do seletor com ícone, na mesma peça do Estilo e da textura: a tela (Sistema), o sol e a lua */
+/* #329: o Tema segue a regra do seletor com ícone: a tela (Sistema), o sol e a lua */
 const TEMAS: OpcaoDoSeletor<Tema>[] = [
   { id: 'sistema', nome: 'Sistema', icone: <Icone nome="tela" tam={16} /> },
   { id: 'claro', nome: 'Claro', icone: <Icone nome="sol" tam={16} /> },
@@ -148,10 +148,12 @@ export function PaginaDasPreferencias({ email }: { email: string }) {
     <>
       <CabecaDaPagina titulo="Preferências" quem="cada pessoa, as suas" />
       <div className="cfg-grade">
-        <SecaoDaConfiguracao id="cfg-aparencia" className="preferencias-aparencia" titulo="Aparência" icone="sol" ajuda="O tema, a textura do papel e o estilo do PROMeiro.">
-          <EscolhaDoTema comRotulo />
+        <SecaoDaConfiguracao id="cfg-aparencia" className="preferencias-aparencia" titulo="Aparência" icone="sol" ajuda="O tema, o estilo e a textura do papel do PROMeiro.">
+          <div className="preferencias-tema-e-estilo">
+            <EscolhaDoTema comRotulo />
+            <EscolhaDoEstilo />
+          </div>
           <EscolhaDaTextura />
-          <EscolhaDoEstilo />
         </SecaoDaConfiguracao>
         <NaTela />
         <CorECursor email={email} />

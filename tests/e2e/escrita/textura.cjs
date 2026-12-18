@@ -1,9 +1,9 @@
 // Ponta a ponta da textura do papel (#262), rodado à parte do vitest: `PARTE=textura npm run e2e:escrita`.
 //
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com os Cadastros sobre um Teable
-// falso. A Marina (redatora) abre um roteiro: a folha vem com a textura (os pontos, #460), e o perfil, logo depois do
-// tema, mostra "Textura do papel" com "Com" escolhido. Ela escolhe "Sem": a folha fica lisa na hora (o fundo e a sombra
-// ficam) e, depois de recarregar, continua lisa e o perfil diz "Sem" (a preferência no servidor). Volta para "Com" e,
+// falso. A Marina (redatora) abre um roteiro: a folha vem com a textura (os pontos, #460), e as Preferências, embaixo do
+// Tema e do Estilo, mostram o Interruptor "Textura do papel" ligado. Ela desliga: a folha fica lisa na hora (o fundo e a
+// sombra ficam) e, depois de recarregar, continua lisa e o interruptor desligado (a preferência no servidor). Liga de novo e,
 // recarregando, a textura volta. A escolha é dela: o Rui, no mesmo roteiro, continua com a textura. No computador e no
 // celular, no claro e no escuro, sem a letra à mão nem texto torto.
 //
@@ -61,10 +61,11 @@ async function voltarAFolha(p) {
   await p.goBack();
   await liberada(p);
 }
-const escolhida = (p) => p.locator('.escolha-textura [aria-checked="true"]').innerText();
+/** O Interruptor da textura: "Com" ligado, "Sem" desligado. */
+const escolhida = async (p) => ((await p.getByRole('switch', { name: 'Textura do papel' }).getAttribute('aria-checked')) === 'true' ? 'Com' : 'Sem');
 async function escolher(p, nome) {
-  await p.getByRole('radiogroup', { name: 'Textura do papel' }).getByRole('radio', { name: nome, exact: true }).click();
-  await p.waitForFunction((v) => document.querySelector('.escolha-textura [aria-checked="true"]')?.textContent?.trim() === v, nome);
+  if ((await escolhida(p)) !== nome) await p.getByRole('switch', { name: 'Textura do papel' }).click();
+  await p.waitForFunction((v) => document.querySelector('.escolha-textura')?.getAttribute('aria-checked') === v, String(nome === 'Com'));
 }
 async function capturar(p, nome) {
   if (!CAPTURAS) return;
@@ -98,9 +99,9 @@ async function principal() {
         assert.ok(comTextura(await folha(p)), `${sufixo}: a folha vem com a textura (${(await folha(p)).imagem})`);
         const antes = await folha(p);
         await abrirPreferencias(p);
-        // a opção fica logo depois do tema
-        const ordem = await p.locator('.cfg .escolha-tema .rotulo').allInnerTexts();
-        assert.deepEqual(ordem.slice(0, 2).map((t) => t.trim().toLowerCase()), ['tema', 'textura do papel'], `${sufixo}: a textura logo depois do tema (${ordem.join(', ')})`);
+        // a textura é o Interruptor da Aparência, embaixo do Tema e do Estilo
+        const ordem = await p.locator('.cfg-secao[data-secao="aparencia"]').locator('.escolha-tema .rotulo, .escolha-estilo .rotulo, .escolha-textura').allInnerTexts();
+        assert.deepEqual(ordem.map((t) => t.trim().toLowerCase()), ['tema', 'estilo', 'textura do papel'], `${sufixo}: a textura embaixo do Tema e do Estilo (${ordem.join(', ')})`);
         assert.equal((await escolhida(p)).trim(), 'Com', `${sufixo}: "Com" escolhido de fábrica`);
         await sobrio(p, `${sufixo}, as Preferências`);
         await capturar(p, `preferencias-com-${sufixo}`);

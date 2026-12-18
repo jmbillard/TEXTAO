@@ -4,7 +4,12 @@
 .preferencias-bloco + .preferencias-bloco { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--regua); }
 .preferencias-bloco .escolha-cor-grade { max-width: 360px; }
 @media (max-width: 600px) { .escolha-cursor-grade button { min-height: 44px; } }
-/* na página larga, os seletores com ícone não se esticam até a ponta: as opções ficam juntas, como no menu */
-.preferencias-aparencia .escolha-tema .seletor-com-icones { max-width: 420px; }
-/* o primeiro seletor já tem a régua da cabeça da seção em cima */
-.preferencias-aparencia .escolha-tema:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+/* o Tema e o Estilo na mesma linha, cada um com o rótulo em cima; sem espaço, o Estilo desce para baixo do Tema. A
+   régua da cabeça da seção já fica em cima deles */
+.preferencias-tema-e-estilo { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 28px; }
+.preferencias-tema-e-estilo .escolha-tema { border-top: 0; margin-top: 0; padding-top: 0; }
+.escolha-estilo { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+/* a pílula na altura do segmento do Tema; no celular, os 44 px do toque */
+.escolha-estilo .escolha-no-balao { height: 36px; }
+@media (max-width: 600px) { .escolha-estilo .escolha-no-balao.alvo-de-toque { height: 44px; } }
+.preferencias-aparencia .escolha-textura { margin-top: 18px; }

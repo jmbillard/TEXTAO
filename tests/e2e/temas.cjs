@@ -25,7 +25,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { areaDeToque, contrasteNoFundo, semCheckVerde, semUnha, letraAMao, riscosRetos, rolagemNosCantos, textoCortadoNosBotoes, textosInclinados } = require('./coerencia.cjs');
+const { areaDeToque, contrasteNoFundo, escolherNoBalao, semCheckVerde, semUnha, letraAMao, riscosRetos, rolagemNosCantos, textoCortadoNosBotoes, textosInclinados, valorDoBalao } = require('./coerencia.cjs');
 const { visual } = require('./variantes.cjs');
 const { PARTES: PARTES_DO_HOJE } = require('./hoje/partes.cjs');
 const RAIZ = join(__dirname, '..', '..');
@@ -491,19 +491,17 @@ async function umaCombinacao(b, s, estilo, modo) {
     });
     await coerente(p, `${nome}: Preferências`, estilo);
     if (!ANTES) {
-      const seletor = p.getByRole('radiogroup', { name: 'Estilo' });
-      await seletor.waitFor();
-      assert.equal(await seletor.locator('[aria-checked="true"]').getAttribute('aria-label'), NOMES[estilo], `${nome}: as Preferências mostram o tema escolhido`);
-      // o SeletorComIcones: a opção não escolhida mostra só o ícone (o nome fica no title e no aria-label)
-      const nomesAVista = await seletor.locator('button[aria-checked="false"] .seletor-com-icones-nome').evaluateAll((es) => es.filter((e) => e.getBoundingClientRect().width > 1).length);
-      assert.equal(nomesAVista, 0, `${nome}: as opções não escolhidas só com o ícone`);
-      // nada vaza da seção: o seletor e o nome da escolhida cabem nela
-      const vaza = await seletor.evaluate((e) => {
+      // o Estilo é a EscolhaNoBalao (cinco opções não cabem no segmento): a pílula com o ícone e o nome do escolhido
+      const pilula = p.locator('.cfg .escolha-estilo .escolha-no-balao');
+      await pilula.waitFor();
+      assert.equal(await valorDoBalao(pilula), NOMES[estilo], `${nome}: as Preferências mostram o tema escolhido`);
+      assert.ok(await pilula.locator('svg').first().isVisible(), `${nome}: a pílula do Estilo com o ícone`);
+      // nada vaza da seção: a pílula e o nome cabem nela
+      const vaza = await pilula.evaluate((e) => {
         const painel = e.closest('.cfg-secao').getBoundingClientRect();
-        const nome = e.querySelector('[aria-checked="true"] .seletor-com-icones-nome');
-        return e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > painel.right + 1 || nome.scrollWidth > nome.clientWidth + 1;
+        return e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > painel.right + 1;
       });
-      assert.equal(vaza, false, `${nome}: o seletor do tema cabe na seção`);
+      assert.equal(vaza, false, `${nome}: a pílula do Estilo cabe na seção`);
     }
     await capturar(p, `outras/preferencias-${nome}`);
     assert.deepEqual(erros, [], `${nome}: perfil e Preferências sem erro na página`);
@@ -975,7 +973,7 @@ async function escolhaLembrada(b, s) {
   assert.equal(await estiloNaRaiz(p), null, 'sem escolha, o Clássico: nenhum data-estilo');
   await abrirPreferencias(p);
   for (const estilo of ['careta', 'cyber']) {
-    await p.getByRole('radiogroup', { name: 'Estilo' }).getByRole('radio', { name: NOMES[estilo], exact: true }).click();
+    await escolherNoBalao(p.locator('.cfg .escolha-estilo'), estilo);
     await p.waitForFunction((e) => document.documentElement.getAttribute('data-estilo') === e, estilo);
   }
   // a escolha chega ao servidor
@@ -997,7 +995,7 @@ async function escolhaLembrada(b, s) {
   // de volta ao Clássico pelas Preferências: a raiz fica sem o atributo
   const volta = await abrir(b, s, LIA, '#/designer/producoes', { modo: 'claro' });
   await abrirPreferencias(volta.p);
-  await volta.p.getByRole('radiogroup', { name: 'Estilo' }).getByRole('radio', { name: 'Clássico', exact: true }).click();
+  await escolherNoBalao(volta.p.locator('.cfg .escolha-estilo'), 'classico');
   await volta.p.waitForFunction(() => !document.documentElement.hasAttribute('data-estilo'));
   await volta.ctx.close();
   console.log('  ✓ a escolha nas Preferências fica lembrada depois de recarregar, por pessoa');

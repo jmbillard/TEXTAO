@@ -5,6 +5,7 @@ import { OPCOES_DO_ESTILO } from './EstiloVisual';
 import { hashDaVitrine, lerCatalogo, type EntradaDoCatalogo } from '../modelo/vitrine';
 import { semAcento } from '../modelo/vocabularios';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
+import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { Icone } from './icones';
 import { NadaNaBusca } from './pecas';
@@ -157,7 +158,7 @@ export function Vitrine({ topo, peca }: { topo: ReactNode; peca?: string }) {
           </div>
           <div className="vitrine-pele" role="group" aria-label="A pele da Vitrine">
             <SeletorComIcones rotulo="Tema" dado="tema" opcoes={OPCOES_DO_TEMA} escolhida={pele.tema} escolher={pele.setTema} />
-            <SeletorComIcones rotulo="Estilo" dado="estilo" opcoes={OPCOES_DO_ESTILO} escolhida={pele.estilo} escolher={pele.setEstilo} />
+            <EscolhaNoBalao rotulo="Estilo" valor={pele.estilo} opcoes={OPCOES_DO_ESTILO} escolher={(e) => pele.setEstilo(e as EstiloVisual)} largura={220} />
           </div>
         </header>
         <div className="vitrine-corpo">

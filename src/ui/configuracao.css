@@ -404,6 +404,10 @@ button.cfg-nome-da-praca:focus-visible { outline: 2px solid var(--ultra); outlin
 /* `alvoDeToque`: no celular, a pílula com a altura dos campos em volta */
 @media (max-width: 600px) { .escolha-no-balao.alvo-de-toque { height: 44px; } }
 .escolha-no-balao-lista li button .nota { margin-left: auto; }
+/* as opções com ícone (o Estilo): o ícone antes do nome e a escolhida no fundo levemente tingido, sem check */
+.escolha-no-balao-lista.com-icones li button svg { flex: none; color: var(--tinta3); transition: color var(--rapido) var(--suave); }
+.escolha-no-balao-lista.com-icones li button[aria-current], .escolha-no-balao-lista.com-icones li button[aria-current]:hover:not(:disabled) { background: var(--ultra-suave); }
+.escolha-no-balao-lista.com-icones li button[aria-current] svg { color: var(--ultra-tinta); }
 /* a grade de ícones (#560, o ícone da praça): a escolhida no fundo levemente tingido, sem check */
 .escolha-no-balao-grade { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 6px 10px 10px; }
 .escolha-no-balao-grade button { height: 40px; border: 0; border-radius: 9px; background: none; color: var(--tinta2); display: grid; place-items: center; cursor: pointer; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave); }
