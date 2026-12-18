@@ -109,8 +109,7 @@ export function criarClaquetes(db, lerPracas = pracasRegistradas, planilhaDe = (
     // as leituras
     comApelido: db.prepare("SELECT * FROM claquetes WHERE apelido <> '' OR versoes IS NOT NULL ORDER BY criada_em, id"),
     roteirosDe: db.prepare('SELECT id, meta, versoes_lidas, criado_em, claquete_id FROM roteiros WHERE claquete_id IN (SELECT value FROM json_each(?)) ORDER BY criado_em, id'),
-    producoesDe: db.prepare('SELECT id, claquete, card_id, claquete_id, COALESCE(entrada_em, criada_em) AS quando FROM producoes WHERE claquete_id IN (SELECT value FROM json_each(?)) ORDER BY id'),
-    cardsDosRoteiros: db.prepare("SELECT e.card_id, r.claquete_id FROM envios e JOIN roteiros r ON r.id = e.roteiro_id WHERE e.card_id IS NOT NULL AND e.card_id <> '' AND r.claquete_id IN (SELECT value FROM json_each(?))"),
+    producoesDe: db.prepare('SELECT id, claquete, claquete_id, COALESCE(entrada_em, criada_em) AS quando FROM producoes WHERE claquete_id IN (SELECT value FROM json_each(?)) ORDER BY id'),
     producao: db.prepare('SELECT id, claquete, roteiro_id, claquete_id FROM producoes WHERE id = ?'),
     roteiro: db.prepare('SELECT id, meta, versoes_lidas, claquete_id FROM roteiros WHERE id = ?'),
     roteiroMaisNovo: db.prepare('SELECT meta FROM roteiros WHERE claquete_id = ? ORDER BY criado_em DESC, id DESC LIMIT 1'),
@@ -238,9 +237,8 @@ export function criarClaquetes(db, lerPracas = pracasRegistradas, planilhaDe = (
     acertar,
     /**
      * As Claquetes com apelido ou versões à mão, como a rota devolve: { id, original, apelido, versoes,
-     * versoesDaChamada, por, em, roteiros, producoes, cards }: o nome que ela mostra (o do roteiro mais novo), as
-     * versões à mão ('' sem elas), as que valem (#334), os roteiros, as Produções e os cards dela (os das Produções e
-     * os do envio dos roteiros). O apelido só com as versões tem o nome ''.
+     * versoesDaChamada, por, em, roteiros, producoes }: o nome que ela mostra (o do roteiro mais novo), as
+     * versões à mão ('' sem elas), as que valem (#334), os roteiros e as Produções dela. O apelido só com as versões tem o nome ''.
      * @param podeLer (id) => a pessoa lê o roteiro: o roteiro que ela não vê fica fora da lista, e a Claquete que só tem
      *   roteiros que ela não vê também (a que tem Produção fica, sem esses roteiros)
      */
@@ -253,12 +251,7 @@ export function criarClaquetes(db, lerPracas = pracasRegistradas, planilhaDe = (
       const roteiros = new Map();
       for (const r of q.roteirosDe.all(ids)) juntar(roteiros, r.claquete_id, r);
       const producoes = new Map();
-      const cards = new Map();
-      for (const p of q.producoesDe.all(ids)) {
-        juntar(producoes, p.claquete_id, p);
-        if (p.card_id) juntar(cards, p.claquete_id, p.card_id);
-      }
-      for (const e of q.cardsDosRoteiros.all(ids)) juntar(cards, e.claquete_id, e.card_id);
+      for (const p of q.producoesDe.all(ids)) juntar(producoes, p.claquete_id, p);
       return linhas.flatMap((l) => {
         const todosOsRoteiros = roteiros.get(l.id) ?? [];
         const vistos = todosOsRoteiros.filter((r) => podeLer(r.id));
@@ -275,7 +268,7 @@ export function criarClaquetes(db, lerPracas = pracasRegistradas, planilhaDe = (
             id: l.id, original, apelido: l.apelido, versoes,
             versoesDaChamada: versoesDaChamada({ lidas: lidasDe(r?.versoes_lidas), claquete: semPracaNoFim(original, lerPracas()), planilha: planilhaDe(original), apelido: l.apelido, mao: versoes, dia: String(meta?.dataExibicao ?? '') }),
             por: l.apelido_por_nome ?? '', em: l.apelido_em ?? '',
-            roteiros: vistos.map((x) => x.id), producoes: (producoes.get(l.id) ?? []).map((p) => p.id), cards: [...new Set(cards.get(l.id) ?? [])].sort(),
+            roteiros: vistos.map((x) => x.id), producoes: (producoes.get(l.id) ?? []).map((p) => p.id),
           },
         ];
       });

@@ -23,8 +23,8 @@ import type { IdDaListaAResolver, ListaComPendencias } from './pendencias.ts';
 /** Os blocos do Hoje. Os Avisos (#270) moram na coluna da direita, antes da Fila. Os do Editor (#272): o Recado do dia,
     a Minha pauta e os Próximos dias. Os do Redator (#273): Escrevendo, Voltou para você e O resto do ciclo. Os do
     Produtor do design (#274): o Panorama, A equipe hoje e o Sem designer. Os do Produtor da edição (#275): Hoje na
-    edição, Amanhã e as Ausências. O do Administrador (#276): o Precisa de você; o do Convidado liberado: o No ar hoje. */
-export type IdDoBloco = 'precisa' | 'noar' | 'meus' | 'chegou' | 'panorama' | 'equipe' | 'semdesigner' | 'recado' | 'pauta' | 'escalar' | 'edicao' | 'amanha' | 'ausencias' | 'proximos' | 'escrevendo' | 'voltou' | 'ciclo' | 'aprovar' | 'avisos' | 'escala';
+    edição, Amanhã e as Ausências. O do Administrador (#276, #595): o bloco Pendências; o do Convidado liberado: o No ar hoje. */
+export type IdDoBloco = 'pendencias' | 'noar' | 'meus' | 'chegou' | 'panorama' | 'equipe' | 'semdesigner' | 'recado' | 'pauta' | 'escalar' | 'edicao' | 'amanha' | 'ausencias' | 'proximos' | 'escrevendo' | 'voltou' | 'ciclo' | 'aprovar' | 'avisos' | 'escala';
 
 /** Os blocos do Hoje em colunas (hoje-colunas): na primeira, o trabalho da pessoa; na segunda, o que chega para ela; no
     lado, os Avisos. A escala (#320) não vira grupo: é a Sua semana, na data do título. A Fila não mora no corpo: é o
@@ -43,8 +43,8 @@ export interface BlocosDoHoje {
  * mostra só na demonstração, Hoje na edição, Amanhã e as Ausências, antes dos Próximos dias), de quem monta a pauta
  * (`pauta`), e as Ausências também de quem tem a Escala da edição (`escala-edicao`, #380); quem tem mais de um junta
  * todos, na ordem Designer, Editor, Redator. O Para aprovar (#425) é de quem aprova roteiros (`aprovar-roteiro`), logo depois do
- * Precisa de você. O Precisa de você (#276) é de quem cuida da Configuração (`configuracao`: as pessoas
- * esperando o OK, as duplicadas e o sistema) e vem antes de todos; o No ar hoje (#276), de quem vê o PROMeiro e não
+ * bloco Pendências. O bloco Pendências (#276, #595) é de quem cuida da Configuração (`configuracao`: as listas das
+ * Pendências, as pessoas esperando o OK e o sistema) e vem antes de todos; o No ar hoje (#276), de quem vê o PROMeiro e não
  * tem bloco de trabalho nenhum (o Convidado com o OK), só para ler. Os Avisos, de todos; a escala (#320, a Sua semana da data do título), de
  * quem atribui arte ou edita (o servidor não manda nada sem a escala da pessoa, e o bloco não aparece).
  */
@@ -65,7 +65,7 @@ export function blocosDoHoje(permissoes: readonly Permissao[]): BlocosDoHoje {
   const soVe = tem('ver') && !arte && !edita && !cuidaDasAusencias && !escreve;
   return {
     colunas: [
-      [...(tem('configuracao') ? (['precisa'] as const) : []), ...(tem('aprovar-roteiro') ? (['aprovar'] as const) : []), ...(soVe ? (['noar'] as const) : []), ...(arte ? (['meus'] as const) : []), ...(edita ? (['recado', 'pauta'] as const) : []), ...(escreve ? (['escrevendo', 'voltou'] as const) : [])],
+      [...(tem('configuracao') ? (['pendencias'] as const) : []), ...(tem('aprovar-roteiro') ? (['aprovar'] as const) : []), ...(soVe ? (['noar'] as const) : []), ...(arte ? (['meus'] as const) : []), ...(edita ? (['recado', 'pauta'] as const) : []), ...(escreve ? (['escrevendo', 'voltou'] as const) : [])],
       [...(coordena ? (['panorama', 'equipe', 'semdesigner'] as const) : arte ? (['chegou'] as const) : []), ...(montaAPauta ? (['escalar', 'edicao', 'amanha'] as const) : []), ...(cuidaDasAusencias ? (['ausencias'] as const) : []), ...(edita ? (['proximos'] as const) : []), ...(escreve ? (['ciclo'] as const) : [])],
     ],
     // a escala (#320): de quem é de uma equipe com escala (a arte ou a edição); na tela, a Sua semana da data do título
@@ -74,7 +74,7 @@ export function blocosDoHoje(permissoes: readonly Permissao[]): BlocosDoHoje {
 }
 
 /** Todos os blocos do Hoje, para conferir o que veio guardado. */
-const TODOS_OS_BLOCOS: readonly IdDoBloco[] = ['precisa', 'noar', 'meus', 'chegou', 'panorama', 'equipe', 'semdesigner', 'recado', 'pauta', 'escalar', 'edicao', 'amanha', 'ausencias', 'proximos', 'escrevendo', 'voltou', 'ciclo', 'aprovar', 'avisos', 'escala'];
+const TODOS_OS_BLOCOS: readonly IdDoBloco[] = ['pendencias', 'noar', 'meus', 'chegou', 'panorama', 'equipe', 'semdesigner', 'recado', 'pauta', 'escalar', 'edicao', 'amanha', 'ausencias', 'proximos', 'escrevendo', 'voltou', 'ciclo', 'aprovar', 'avisos', 'escala'];
 
 /** Os blocos que a pessoa recolheu ou abriu (#333): só os que ela mexeu; o resto segue o começo de cada um. */
 export type BlocosRecolhidos = Partial<Record<IdDoBloco, boolean>>;
@@ -88,6 +88,9 @@ export const chaveDosBlocosRecolhidos = (email: string) => {
   return quem ? `promeiro.hoje.recolhidos:${quem}` : 'promeiro.hoje.recolhidos';
 };
 
+/** O id do bloco Pendências guardado antes do #604 (o do Precisa de você): lido como o de agora, e gravado com o novo. */
+const ID_ANTIGO: Partial<Record<string, IdDoBloco>> = { precisa: 'pendencias' };
+
 /** O que veio guardado: o estragado ou de outro formato vira nada guardado; só valem os blocos conhecidos. */
 export function lerBlocosRecolhidos(texto: string | null): BlocosRecolhidos {
   if (!texto) return {};
@@ -99,7 +102,10 @@ export function lerBlocosRecolhidos(texto: string | null): BlocosRecolhidos {
   }
   if (!lido || typeof lido !== 'object' || Array.isArray(lido)) return {};
   const certo: BlocosRecolhidos = {};
-  for (const [id, v] of Object.entries(lido)) if ((TODOS_OS_BLOCOS as readonly string[]).includes(id) && typeof v === 'boolean') certo[id as IdDoBloco] = v;
+  for (const [guardado, v] of Object.entries(lido)) {
+    const id = ID_ANTIGO[guardado] ?? guardado;
+    if ((TODOS_OS_BLOCOS as readonly string[]).includes(id) && typeof v === 'boolean' && !(guardado !== id && id in lido)) certo[id as IdDoBloco] = v;
+  }
   return certo;
 }
 

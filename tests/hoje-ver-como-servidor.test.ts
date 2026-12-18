@@ -11,7 +11,7 @@ import { criarTrello } from '../servidor/trello.mjs';
 import { criarCadastros } from '../servidor/cadastros.mjs';
 import { darPapel } from './fixtures/papeis';
 
-/* O Hoje do Administrador e do Convidado (#276): o Precisa de você (as pessoas esperando o OK e o sistema), o "ver como"
+/* O Hoje do Administrador e do Convidado (#276): o bloco Pendências (as pessoas esperando o OK e o sistema), o "ver como"
    (o pedido com o cabeçalho vale com as permissões do papel visto, nunca uma a mais, e só o Administrador pede) e o No
    ar hoje do Convidado liberado. Trello e Teable de mentira; claquetes e pessoas inventadas. */
 
@@ -31,7 +31,7 @@ afterEach(async () => {
 });
 
 type Card = { id: string; claquete: string; etapa: string };
-type Inicio = { voce: { designer: string | null }; meus: Card[]; chegou: Card[]; panorama?: unknown; edicao?: unknown; roteiros?: unknown; precisa?: { id: string; n: number; nomes: string[] }[]; noAr?: Card[] };
+type Inicio = { voce: { designer: string | null }; meus: Card[]; chegou: Card[]; panorama?: unknown; edicao?: unknown; roteiros?: unknown; pendencias?: { id: string; n: number; nomes: string[] }[]; noAr?: Card[] };
 
 async function preparado() {
   const pedidosAoTrello: string[] = [];
@@ -76,11 +76,11 @@ async function preparado() {
 }
 
 describe('o Hoje do Administrador (#276)', () => {
-  it('o Precisa de você traz quem espera o OK e quem tem o OK sem função; os blocos das coordenações vêm juntos', async () => {
+  it('o bloco Pendências traz quem espera o OK e quem tem o OK sem função; os blocos das coordenações vêm juntos', async () => {
     const { como } = await preparado();
     const h = (await (await como(CHEFE)('/api/inicio')).json()) as Inicio;
     // as listas das Pendências vêm antes (#597: as Produções sem atração destes cards fictícios)
-    expect(h.precisa?.filter((i) => i.id !== 'producoes').map((i) => [i.id, i.n, i.nomes])).toEqual([
+    expect(h.pendencias?.filter((i) => i.id !== 'producoes').map((i) => [i.id, i.n, i.nomes])).toEqual([
       ['esperando', 1, ['Bia']],
       ['semfuncao', 1, ['Caio Prado']],
     ]);
@@ -100,12 +100,12 @@ describe('o Hoje do Administrador (#276)', () => {
 });
 
 describe('o "ver como" (#276): só a visão muda, e o servidor confere', () => {
-  it('vendo como Designer, o Hoje é o do Designer: sem o Precisa de você e sem as coordenações', async () => {
+  it('vendo como Designer, o Hoje é o do Designer: sem o bloco Pendências e sem as coordenações', async () => {
     const { como } = await preparado();
     const h = (await (await como(CHEFE, 'designer')('/api/inicio')).json()) as Inicio;
     expect(h.voce.designer).toBe('Chefe Fictícia');
     expect(h.meus.map((c) => c.claquete)).toEqual([`Novela Sinfonia ${dm(0)} SP`]);
-    expect(h.precisa).toBeUndefined();
+    expect(h.pendencias).toBeUndefined();
     expect(h.panorama).toBeUndefined();
     expect(h.edicao).toBeUndefined();
     expect(h.roteiros).toBeUndefined();
@@ -115,9 +115,9 @@ describe('o "ver como" (#276): só a visão muda, e o servidor confere', () => {
     const { como } = await preparado();
     const convidado = (await (await como(CHEFE, 'convidado')('/api/inicio')).json()) as Inicio;
     expect(convidado.noAr?.map((c) => c.claquete).sort()).toEqual([`Novela Sinfonia ${dm(0)} SP`, `Show da Noite ${dm(0)} SP`].sort());
-    expect([convidado.meus, convidado.chegou, convidado.precisa]).toEqual([[], [], undefined]);
+    expect([convidado.meus, convidado.chegou, convidado.pendencias]).toEqual([[], [], undefined]);
     const editor = (await (await como(CHEFE, 'editor')('/api/inicio')).json()) as Inicio;
-    expect([editor.voce.designer, editor.meus, editor.precisa, editor.noAr]).toEqual([null, [], undefined, undefined]);
+    expect([editor.voce.designer, editor.meus, editor.pendencias, editor.noAr]).toEqual([null, [], undefined, undefined]);
   });
 
   it('as ações também: vendo como Convidado, o Administrador não mexe nas Produções nem na Configuração', async () => {
@@ -146,7 +146,7 @@ describe('o Convidado (#276)', () => {
     const { como } = await preparado();
     const caio = (await (await como('caio@empresa.com')('/api/inicio')).json()) as Inicio;
     expect(caio.noAr?.map((c) => c.claquete).sort()).toEqual([`Novela Sinfonia ${dm(0)} SP`, `Show da Noite ${dm(0)} SP`].sort());
-    expect(caio.precisa).toBeUndefined();
+    expect(caio.pendencias).toBeUndefined();
     expect((await como('bia@empresa.com')('/api/inicio')).status).toBe(403);
   });
 });

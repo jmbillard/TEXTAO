@@ -78,7 +78,7 @@ describe('o apelido da Claquete, pelo id (#492)', () => {
     await guardar(ana, 'rot-apelido-1', 'Show Fictício 25/11 (A)');
     expect(await (await ana('/api/apelidos')).json()).toEqual([]);
     expect((await darApelido(beto, 'rot-apelido-1', 'Show Fictício 25/11 (H)')).status).toBe(200);
-    expect(await (await ana('/api/apelidos')).json()).toMatchObject([{ id: expect.any(String), roteiros: ['rot-apelido-1'], original: 'Show Fictício 25/11 (A)', apelido: 'Show Fictício 25/11 (H)', por: 'Beto', producoes: [], cards: [] }]);
+    expect(await (await ana('/api/apelidos')).json()).toMatchObject([{ id: expect.any(String), roteiros: ['rot-apelido-1'], original: 'Show Fictício 25/11 (A)', apelido: 'Show Fictício 25/11 (H)', por: 'Beto', producoes: [] }]);
     expect((await fetch(`${base}/api/apelidos`)).status).toBe(401);
   });
 
@@ -168,9 +168,9 @@ describe('o apelido da Claquete, pelo id (#492)', () => {
     expect(card.url.searchParams.get('name') ?? (card.corpo as { name: string }).name).toMatch(/19\/11 ?\(A\)$/);
     const registro = f.pedidos.find((p) => p.url.pathname === '/api/table/tblProducao/record')!.corpo as { records: { fields: { claquete: string } }[] };
     expect(registro.records[0].fields.claquete).toMatch(/^Festa Fictícia 19\/11 ?\(A\)$/);
-    // o apelido continua só no PROMeiro, e vale também para o card do envio
+    // o apelido continua só no PROMeiro
     expect(JSON.stringify(f.pedidos)).not.toContain('19/11 (H)');
-    expect((await (await ana('/api/apelidos')).json())[0]).toMatchObject({ roteiros: ['rot-apelido-1'], cards: ['card1'] });
+    expect((await (await ana('/api/apelidos')).json())[0]).toMatchObject({ roteiros: ['rot-apelido-1'] });
   });
 });
 

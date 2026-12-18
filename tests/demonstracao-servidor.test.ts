@@ -82,8 +82,8 @@ describe('os dados de partida da demonstração (#428)', () => {
     const admin = como(inst, ADMIN_DA_DEMO);
     expect((await admin('/api/pendencias')).status).toBe(403);
     expect((await admin('/api/pendencias/contagem')).status).toBe(403);
-    const { precisa } = (await admin('/api/inicio')).corpo as { precisa?: { ir: { t: string } }[] };
-    expect(precisa?.filter((l) => l.ir.t === 'pendencias')).toEqual([]);
+    const { pendencias } = (await admin('/api/inicio')).corpo as { pendencias?: { ir: { t: string } }[] };
+    expect(pendencias?.filter((l) => l.ir.t === 'pendencias')).toEqual([]);
   });
 
   it('os cadastros: as atrações com a categoria e as pastas, os redatores, os designers e os editores', async () => {

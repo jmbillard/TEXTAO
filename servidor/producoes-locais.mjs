@@ -1,6 +1,7 @@
 /* #355 (a virada de um quarto de volta, parte 2): a pergunta de V2, o "já entrou hoje" do envio e a aba Duplicadas leem
    primeiro as Produções do PROMeiro (o SQLite), pelas MESMAS regras com que liam a produção da arte do Teable. O Teable
-   fica como reserva, quando a Produção não existe (servidor/trello.mjs e servidor/duplicadas.mjs decidem isso).
+   fica como reserva, quando a Produção não existe (servidor/trello.mjs e servidor/duplicadas-das-pendencias.mjs decidem
+   isso).
 
    O que a linha do Teable tinha e a Produção guarda:
    - a claquete, o card (card_id), o registro (teable_registro), a entrada (entrada_em), arquivada, os designers, as
@@ -68,7 +69,6 @@ export function criarProducoesLocais(db, { agora = () => new Date() } = {}) {
     doPeriodo: db.prepare(
       `SELECT p.* FROM producoes p WHERE p.entrada_em >= ? AND p.card_id IS NOT NULL AND p.card_id <> '' AND ${CONTA} ORDER BY p.entrada_em DESC, p.criada_em DESC`,
     ),
-    dosCards: db.prepare(`SELECT p.* FROM producoes p, json_each(?) c WHERE p.card_id = c.value AND ${CONTA}`),
     roteiro: db.prepare('SELECT meta, doc FROM roteiros WHERE id = ?'),
     // a etapa de antes de arquivar (a última "arquivada" da linha do tempo)
     antesDeArquivar: db.prepare("SELECT antes FROM eventos WHERE producao_id = ? AND tipo = 'arquivada' ORDER BY quando DESC LIMIT 1"),
@@ -158,12 +158,5 @@ export function criarProducoesLocais(db, { agora = () => new Date() } = {}) {
     return q.doPeriodo.all(desde).filter((p) => !ignorarCard({ claquete: p.claquete })).map(linhaDa);
   }
 
-  /** A releitura antes de apagar uma duplicada (`producaoDosCards` do Teable): as Produções destes cards. */
-  function dosCards(ids) {
-    const cards = [...new Set((ids ?? []).map((id) => String(id ?? '').trim()).filter(Boolean))];
-    if (!cards.length) return [];
-    return q.dosCards.all(JSON.stringify(cards)).filter((p) => !ignorarCard({ claquete: p.claquete })).map(linhaDa);
-  }
-
-  return { vazia: () => Number(q.total.get().n) === 0, naProducao, jaEntrouHoje, deHojeComCard, doPeriodo, dosCards };
+  return { vazia: () => Number(q.total.get().n) === 0, naProducao, jaEntrouHoje, deHojeComCard, doPeriodo };
 }

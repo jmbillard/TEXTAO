@@ -1,6 +1,6 @@
 /* Juntar atrações (#117), da correção de grafia: o administrador escolhe, num grupo de atrações parecidas (#116), a
-   ficha que fica e o nome final; as outras fichas do grupo saem. É o caminho que as Duplicadas usam para religar o
-   acervo (servidor/duplicadas.mjs), na mesma ordem:
+   ficha que fica e o nome final; as outras fichas do grupo saem. É o caminho que a cópia do card usa para religar o
+   acervo (servidor/copia-do-card.mjs), na mesma ordem:
      1. guarda uma cópia de cada ficha que sai (os campos dela, lidos do Teable, para recriar);
      2. passa para a que fica as artes do acervo (acervo.religar, pelo vínculo atracao), as keys das claquetes, as
         ligações (os roteiros da produção da arte, pelo vínculo atracao, e os filmes das exibições, pelo vínculo sessao)

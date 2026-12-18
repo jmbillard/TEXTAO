@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Atalhos } from './ui/Atalhos';
-import { haCorrecaoDeGrafia } from './ui/grafiaNoMenu';
 import type { FiltrosDasProducoes } from './modelo/filmesEVts';
 import { ehAbaDasPendencias, veAsPendencias, type IdDaLista } from './modelo/pendencias';
 import type { AtracaoNova } from './ui/pecasDosCadastros';
@@ -13,7 +12,7 @@ import { HASH_DAS_CAMPANHAS, campanhaDoHash, hashDaCampanha } from './modelo/cam
 import { CaminhosDoTopo, SeletorDeArea } from './ui/SeletorDeArea';
 import { LupaDoTopo, ProvedorDaBuscaDaTela } from './ui/BuscaDaTela';
 import { ehAreaDosRoteiros, type Area, type AreaDosRoteiros } from './modelo/areas';
-import { armazenamento, leRoteirosDeTodos, marcarTourVisto, atracaoNoServidor, relatarSemAtracao, atualizarVocabulario, temCadastros, consultarAcervo, consultarPauta, palpitesDoRedator, consultarProducao, enviarOEscrito, type EnvioFeito, resumoDaProducao, guardarOriginal, mandarParaTrello, pode, souAdministrador, souAdministradorDeVerdade, minhasPaginasDaConfiguracao, papeisParaVerComo, escolherVerComo, vendoComo, minhasAreasDeTrabalho, noMontar, temTrello, temFilmes, haTelaDeFilmes, permissoesDeQuemUsa, type TextoOriginal } from './dados/armazenamento';
+import { armazenamento, haCorrecaoDeGrafia, leRoteirosDeTodos, marcarTourVisto, atracaoNoServidor, relatarSemAtracao, atualizarVocabulario, temCadastros, consultarAcervo, consultarPauta, palpitesDoRedator, consultarProducao, enviarOEscrito, type EnvioFeito, resumoDaProducao, guardarOriginal, mandarParaTrello, pode, souAdministrador, souAdministradorDeVerdade, minhasPaginasDaConfiguracao, papeisParaVerComo, escolherVerComo, vendoComo, minhasAreasDeTrabalho, noMontar, temTrello, temFilmes, haTelaDeFilmes, permissoesDeQuemUsa, type TextoOriginal } from './dados/armazenamento';
 import { iniciarSessao, salvarPerfilLocal, type Identidade } from './dados/identidade';
 import { TelaDeEspera } from './ui/TelaDeEspera';
 import { ehDemonstracao, recomecaDaqui, type EstadoDaDemo } from './dados/demonstracao';
@@ -72,6 +71,22 @@ const lerLocal = (chave: string) => {
   }
 };
 
+/**
+ * Os endereços das telas que saíram e a tela que tomou o lugar de cada um; o app troca o endereço pelo novo. Os
+ * Cadastros (#220): as atrações são uma página da Configuração, as ilhas ficam na Edição (#368), as keys e os apelidos
+ * das pessoas só no Teable; os Padeiros são uma página da Configuração (#603) e as Duplicadas, uma aba das Pendências
+ * (#604).
+ */
+const ENDERECOS_ANTIGOS: Record<string, Tela> = {
+  '#/cadastros': { t: 'configuracao', pagina: 'atracoes' },
+  '#/cadastros/atracoes': { t: 'configuracao', pagina: 'atracoes' },
+  '#/cadastros/redatores': { t: 'configuracao', pagina: 'atracoes' },
+  '#/cadastros/editores': { t: 'configuracao', pagina: 'atracoes' },
+  '#/cadastros/ilhas': { t: 'configuracao', pagina: 'edicao' },
+  '#/cadastros/padeiros': { t: 'configuracao', pagina: 'padeiros' },
+  '#/cadastros/duplicadas': { t: 'pendencias', aba: 'duplicadas' },
+};
+
 const telaDoHash = (h: string = location.hash): Tela => {
   // o Hoje (#269): a raiz é a tela inicial de todos; a Fila é #/designer
   // com #/semana (o link do Teams), o Hoje abre a Sua semana
@@ -123,14 +138,7 @@ const telaDoHash = (h: string = location.hash): Tela => {
   // as Pendências (#594): a tela só do Administrador, com o endereço da aba
   const pd = /^#\/pendencias(?:\/([a-z]+))?\/?$/.exec(h);
   if (pd) return { t: 'pendencias', ...(pd[1] && ehAbaDasPendencias(pd[1]) ? { aba: pd[1] } : {}) };
-  // os Cadastros saíram (#220): as atrações são uma página da Configuração, as ilhas ficam na Edição (#368), as keys e
-  // os apelidos das pessoas só no Teable; os Padeiros são uma página da Configuração (#603) e as Duplicadas, uma aba das
-  // Pendências (#604)
-  const c = /^#\/cadastros(?:\/(atracoes|redatores|editores|ilhas|duplicadas|padeiros))?\/?$/.exec(h);
-  if (c?.[1] === 'duplicadas') return { t: 'pendencias', aba: 'duplicadas' };
-  if (c?.[1] === 'padeiros') return { t: 'configuracao', pagina: 'padeiros' };
-  if (c?.[1] === 'ilhas') return { t: 'configuracao', pagina: 'edicao' };
-  return c ? { t: 'configuracao', pagina: 'atracoes' } : { t: 'hoje' };
+  return ENDERECOS_ANTIGOS[h.replace(/\/$/, '')] ?? { t: 'hoje' };
 };
 /** A tela sob demanda de cada tela do app (#477): as outras (Hoje, Fila, Produções e Pauta) já estão no pacote. */
 const SOB_DEMANDA: Partial<Record<Tela['t'], TelaSobDemanda>> = { configuracao: 'configuracao', vitrine: 'vitrine', montar: 'montar', editor: 'revisao', comparar: 'comparar', campanhas: 'campanhas', pendencias: 'pendencias', filmes: 'filmes' };
@@ -378,13 +386,13 @@ export function App() {
   const vitrineFechada = pronto && tela.t === 'vitrine' && !vitrineAberta;
   useTelaFechada(vitrineFechada, 'A Vitrine é só do administrador.', HOJE, levar);
   useTelaFechada(!!configuracaoFechada, configuracaoFechada, HOJE, levar);
-  // o endereço antigo de uma página da Configuração (#368: #/configuracao/pauta) vira o da página que tomou o lugar dela
+  // o endereço antigo de uma página da Configuração (#368: #/configuracao/pauta) e os de ENDERECOS_ANTIGOS viram o da
+  // tela que tomou o lugar
   useEffect(() => {
     if (!((tela.t === 'configuracao' && tela.pagina) || tela.t === 'pendencias')) return;
     const novo = hashDaTela(tela);
-    // (#603: #/cadastros/padeiros também, que agora é a página Padeiros; #604: #/cadastros/duplicadas, a aba Duplicadas
-    // das Pendências)
-    if (/^#\/(configuracao|cadastros)\/[a-z]+\/?$/.test(location.hash) && location.hash.replace(/\/$/, '') !== novo)
+    const atual = location.hash.replace(/\/$/, '');
+    if ((/^#\/configuracao\/[a-z]+$/.test(atual) || atual in ENDERECOS_ANTIGOS) && atual !== novo)
       try {
         history.replaceState(null, '', novo);
       } catch {

@@ -345,9 +345,13 @@ async function roteiroAVista(p, onde) {
   const textos = await passos.allInnerTexts();
   assert.equal(textos.length, ROTEIRO.passos.length, `${onde}: os passos do roteiro`);
   ROTEIRO.passos.forEach((x, i) => assert.ok(textos[i].includes(x.faz), `${onde}: o passo ${i + 1} diz "${x.faz}" (${textos[i]})`));
-  const topo = await p.locator('.barra-topo').first().boundingBox();
-  const caixa = await roteiro.boundingBox();
-  assert.ok(caixa && topo && caixa.y >= topo.y + topo.height - 1 && caixa.y < topo.y + topo.height + 40, `${onde}: o roteiro logo embaixo da barra do topo`);
+  // as duas medidas numa leitura só: os Roteiros, ao carregar, trocam a barra do topo por outra igual, e a medida
+  // separada da barra pegava a troca no meio (sem caixa); com a máquina carregada, isso acontecia quase sempre
+  const m = await p.evaluate(() => ({
+    fimDoTopo: document.querySelector('.barra-topo')?.getBoundingClientRect().bottom,
+    roteiro: document.querySelector('.roteiro-da-demonstracao:not([data-fechado])')?.getBoundingClientRect().top,
+  }));
+  assert.ok(m.roteiro >= m.fimDoTopo - 1 && m.roteiro < m.fimDoTopo + 40, `${onde}: o roteiro logo embaixo da barra do topo (${JSON.stringify(m)})`);
   return passos;
 }
 
@@ -364,7 +368,8 @@ async function oRoteiroDaDemonstracao(navegador, url) {
   }
   // fechado, ele fecha a vaga; continua fechado em outra tela e depois de recarregar; o botão ao lado da etiqueta reabre
   await p.locator('.roteiro-da-demonstracao-fechar').click();
-  await p.locator('.roteiro-da-demonstracao[data-fechado]').waitFor();
+  // fechado, ele recolhe até a altura zero e deixa de estar à vista: espera a marca no DOM, não a vista
+  await p.locator('.roteiro-da-demonstracao[data-fechado]').waitFor({ state: 'attached' });
   await p.waitForFunction(() => document.querySelector('.roteiro-da-demonstracao').getBoundingClientRect().height < 2, null, { timeout: 5000 });
   await p.goto(`${url}#/`);
   await p.reload();
@@ -597,7 +602,10 @@ async function oPrimeiroRoteiro(navegador, url) {
     const mais = p.locator('.escrita-menu .mais-acoes');
     assert.doesNotMatch((await mais.getAttribute('aria-label')) ?? '', /mandar|aprovar/i, `${onde}: o "···" não se chama mandar`);
     await mais.click();
-    assert.deepEqual(await p.locator('.escrita-menu [role="menuitem"]').allInnerTexts().then((t) => t.map((x) => x.split('\n')[0].trim())), ['Descartar o roteiro'], `${onde}: o "···" só tem o descartar`);
+    // desde o #460 (F10) o "···" também exporta; o que importa é ele não ter o mandar
+    const itens = await p.locator('.escrita-menu [role="menuitem"]').allInnerTexts().then((t) => t.map((x) => x.split('\n')[0].trim()));
+    assert.equal(itens.at(-1), 'Descartar o roteiro', `${onde}: o "···" termina no descartar (${itens})`);
+    assert.ok(!itens.some((x) => /mandar|aprovar/i.test(x)), `${onde}: o "···" não tem o mandar (${itens})`);
     await mais.click();
     await capturar(p, '07-mandar-no-celular-escuro');
     await mandarSemTituloNemPraca(p, onde, '.barra-do-polegar .polegar-enviar');
@@ -784,8 +792,17 @@ async function recomecar(navegador, url, partida) {
 /** Os tours que a pessoa fictícia viu, no servidor: na demonstração, sempre nenhum (#579). */
 const vistosDe = async (pedir) => (await pedir('/eu')).corpo.toursDasTelas;
 
-/** O "Tour desta tela": pelo "?" no computador, pelo menu do perfil no celular (onde o "?" não aparece). */
+/** O "Tour desta tela": pelo "?" no computador, pelo menu do perfil no celular (onde o "?" não aparece). Desde o #460,
+    quem aprova abre o roteiro na Folha, sem o botão "?" e sem as Artes e o comentar: a tecla "?" mostra o cartão dos
+    atalhos, e o tour se confere fora da Folha, com a tela inteira. */
 async function abrirOTourDaTela(p, { celular = false } = {}) {
+  if (!celular && (await p.locator('.pagina-escrita.modo-folha').count())) {
+    await p.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+    await p.keyboard.press('?');
+    await p.locator('.atalhos-cartao').waitFor({ timeout: 3000 });
+    await p.keyboard.press('Escape');
+    await p.locator('.sair-da-folha .botao.primario').click();
+  }
   if (!celular) return reabrirPeloInterrogacao(p);
   await p.waitForLoadState('networkidle').catch(() => {});
   await p.click('.perfil-botao');
@@ -929,6 +946,7 @@ async function osPassosDeCadaTela(navegador, url, soDe = null) {
       // o card e a revisão chegam depois do clique do `antes`: o menu aberto antes disso fecharia na troca
       if (tela === 'card') await p.waitForSelector('.card-aberto', { timeout: 20000 });
       if (tela === 'revisao') await p.waitForSelector('.info-da-revisao', { timeout: 20000 });
+      if (tela === 'escrita') await p.waitForSelector('.folha-escrita:not(.chegando)', { timeout: 20000 });
       // com o card aberto por cima, o botão "?" fica atrás dele: a tecla "?" abre o mesmo cartão (fora do campo da
       // conversa, que o card do editor abre com o foco)
       if (tela === 'card') {
@@ -956,7 +974,7 @@ async function oTourSegueOPapel(navegador, url) {
     const { ctx, p } = await abrir(navegador, url, '#/roteiros/demo-cozinha-aberta', quem);
     await p.waitForSelector('.folha-escrita:not(.chegando)', { timeout: 20000 });
     const cat = await catalogo(p);
-    assert.equal(await reabrirPeloInterrogacao(p), primeiro, `o "?" da folha reabre o tour (${quem})`);
+    assert.equal(await abrirOTourDaTela(p), primeiro, `o "?" da folha reabre o tour (${quem})`);
     const ids = await andarPeloTour(p, cat.escrita, `a folha · ${quem}`);
     const temOBotao = await p.locator('.escrita-aprovar').count();
     await ctx.close();
