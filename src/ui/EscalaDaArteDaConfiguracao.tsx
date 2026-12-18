@@ -90,7 +90,10 @@ function useEscalaDaArte(inicio: string, avisar: (t: string) => void) {
 /** A seção Escala da arte da página Design (#368). */
 export function SecaoDaEscalaDaArte({ busca, celular, avisar, aoAchar }: { busca: string; celular: boolean; avisar: (t: string) => void; aoAchar?: (achou: boolean) => void }) {
   const hoje = diaEmSaoPaulo();
-  const [inicio, setInicio] = useState(hoje);
+  // no celular, a semana vai de segunda a domingo, as sete colunas na largura da tela; no computador, de hoje em diante
+  const casa = celular ? segundaDaSemana(hoje, hoje) : hoje;
+  const [escolhido, setInicio] = useState<string | null>(null);
+  const inicio = escolhido ?? casa;
   const { semanas, ultima, falha, fazer } = useEscalaDaArte(inicio, avisar);
   const [caixinha, setCaixinha] = useState<Desfazivel | null>(null);
   const comDesfazer = (texto: ReactNode, desfazer: () => Promise<unknown>) => {
@@ -150,6 +153,8 @@ export function SecaoDaEscalaDaArte({ busca, celular, avisar, aoAchar }: { busca
           <SemanaDaArte
             inicio={inicio}
             hoje={hoje}
+            casa={casa}
+            celular={celular}
             irPara={setInicio}
             semanas={semanas}
             pessoas={pessoas}
@@ -279,6 +284,8 @@ function TabelaDoPadrao({ pessoas, dados, podeMudar, busca, mudar }: { pessoas: 
 function SemanaDaArte({
   inicio,
   hoje,
+  casa,
+  celular,
   irPara,
   semanas,
   pessoas,
@@ -292,6 +299,8 @@ function SemanaDaArte({
 }: {
   inicio: string;
   hoje: string;
+  casa: string;
+  celular: boolean;
   irPara: (s: string) => void;
   semanas: Record<string, SemanaDaEscalaDaArte>;
   pessoas: Pessoa[];
@@ -349,7 +358,7 @@ function SemanaDaArte({
   const sup = daSupervisao && semanas[segundaDaSemana(daSupervisao.dia, hoje)]?.supervisao;
   return (
     <>
-      <SemanaDaEscala inicio={inicio} hoje={hoje} irPara={irPara} linhasDe={linhasDe} rotulo="A escala do design na semana" vazio={<Vazio pequeno>ninguém</Vazio>} />
+      <SemanaDaEscala inicio={inicio} hoje={hoje} casa={casa} irPara={irPara} linhasDe={linhasDe} rotulo="A escala do design na semana" vazio={<Vazio pequeno>ninguém</Vazio>} className={celular ? 'sua-semana' : ''} pastilhas={celular ? 'empilhadas' : undefined} />
       {balao && semana && dados && (
         <BalaoDaCelula
           {...balao}

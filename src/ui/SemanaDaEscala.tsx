@@ -82,7 +82,7 @@ function TopoDoDia({ dia, hoje }: { dia: string; hoje: boolean }) {
  * @param titulo o rótulo pequeno antes das setas ("Semana"); sem ele, nada
  * @param vazio o que vai no lugar das linhas quando não há ninguém
  */
-export function SemanaDaEscala({ inicio, hoje, irPara, linhasDe, rotulo, titulo, quem = 'Pessoa', vazio, className = '' }: { inicio: string; hoje: string; irPara: (inicio: string) => void; linhasDe: (segunda: string) => LinhaDaSemana[] | null; rotulo: string; titulo?: string; quem?: string; vazio: ReactNode; className?: string }) {
+export function SemanaDaEscala({ inicio, hoje, casa = hoje, irPara, linhasDe, rotulo, titulo, quem = 'Pessoa', vazio, className = '', pastilhas }: { inicio: string; hoje: string; /** o começo a que o "voltar para hoje" volta (padrão: hoje; a segunda da semana, quando a semana começa nela) */ casa?: string; irPara: (inicio: string) => void; linhasDe: (segunda: string) => LinhaDaSemana[] | null; rotulo: string; titulo?: string; quem?: string; vazio: ReactNode; className?: string; pastilhas?: 'deitadas' | 'empilhadas' }) {
   const raiz = useRef<HTMLDivElement>(null);
   const mostrada = diaDoNumero(useTrocaDaPauta(raiz, numeroDoDia(inicio)));
   const sentido = useSentidoDaTroca(inicio);
@@ -106,9 +106,9 @@ export function SemanaDaEscala({ inicio, hoje, irPara, linhasDe, rotulo, titulo,
         <button type="button" className="botao-icone" aria-label="Próxima semana" title="Próxima semana" onClick={() => irPara(semanaVizinha(inicio, 1))}>
           <Icone nome="direita" tam={15} traco={2.2} />
         </button>
-        <VoltarParaHoje ver={inicio !== hoje} sentido={sentido} voltar={() => irPara(hoje)} abreVaga />
+        <VoltarParaHoje ver={inicio !== casa} sentido={sentido} voltar={() => irPara(casa)} abreVaga />
       </div>
-      <GradeDaEscala dias={dias} hoje={hoje} linhas={linhas} rotulo={rotulo} quem={quem} vazio={vazio} />
+      <GradeDaEscala dias={dias} hoje={hoje} linhas={linhas} rotulo={rotulo} quem={quem} vazio={vazio} pastilhas={pastilhas} />
     </div>
   );
 }
