@@ -70,6 +70,11 @@
   --ia: var(--trello);
   /* #267: o perigo mais sóbrio (menos saturado), com o texto acima de 4,5:1 */
   --perigo: #934034;
+  /* os quatro tons a mais das etiquetas da edição (os seis primeiros ficam em ui/etiquetaDaCampanha.css) */
+  --campanha-6: #a3163a;
+  --campanha-7: #0f766e;
+  --campanha-8: #5f6b1a;
+  --campanha-9: #57606a;
   /* as camadas que dependem uma da outra (#599): a vaga com um balão aberto fica por cima das vizinhas; a barra presa
      de uma tela (as abas das Pendências), por cima dela ao rolar; e a barra do topo, com o menu do perfil e o seletor
      de área, por cima de todas */
@@ -141,6 +146,10 @@
     --trello: #579dff;
     --trello-fundo: #1c2b41;
     --perigo: #e0a89f;
+    --campanha-6: #f3788f;
+    --campanha-7: #6fd3c7;
+    --campanha-8: #c3cf7a;
+    --campanha-9: #b6bec8;
     --claquete-borda: 0 0 0 1px #34312b;
     --contorno-cursor: #8a867d;
     --orelha-linha: #5c5850;
@@ -189,6 +198,10 @@
   --trello: #579dff;
   --trello-fundo: #1c2b41;
   --perigo: #e0a89f;
+  --campanha-6: #f3788f;
+  --campanha-7: #6fd3c7;
+  --campanha-8: #c3cf7a;
+  --campanha-9: #b6bec8;
   --claquete-borda: 0 0 0 1px #34312b;
   --contorno-cursor: #8a867d;
   --orelha-linha: #5c5850;

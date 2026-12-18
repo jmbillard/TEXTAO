@@ -2670,6 +2670,96 @@ async function turnosAlinhados(navegador, url, app, tema) {
   console.log(`ok: turnos alinhados ${nome}: o nome e o horário na mesma linha, os botões centrados e a última linha dentro do raio, na Edição e na Arte, no computador e no celular`);
 }
 
+/** O que sai das colunas fixas nas etiquetas da edição: cada parte da linha (a etiqueta, o campo, cada cor e a lixeira)
+ *  começa e termina no mesmo x em todas as linhas; a cor escolhida, maior, fica centrada na vaga da mesma cor. */
+async function desalinhadosNasEtiquetas(s) {
+  return s.locator('.cfg-etiqueta').evaluateAll((linhas) => {
+    const ruins = [];
+    const medir = (l) => {
+      const m = {};
+      const parte = (nome, el) => {
+        if (!el) return;
+        const r = el.getBoundingClientRect();
+        m[nome] = { ini: Math.round(r.left), fim: Math.round(r.right), meio: Math.round(r.left + r.width / 2) };
+      };
+      const etiqueta = l.querySelector('.etiqueta-do-card').getBoundingClientRect();
+      m.etiqueta = { ini: Math.round(etiqueta.left) };
+      parte('campo', l.querySelector('.cfg-etiqueta-nome'));
+      parte('cores', l.querySelector('.cfg-etiqueta-tons'));
+      l.querySelectorAll('.cfg-etiqueta-tom').forEach((b) => parte(`cor ${b.dataset.tom}`, b));
+      parte('lixeira', l.querySelector('.cfg-etiqueta-tirar'));
+      // a etiqueta não passa da coluna dela (o campo começa depois)
+      if (m.campo && etiqueta.right > m.campo.ini - 4) ruins.push(`${l.dataset.etiqueta}: a etiqueta invade o campo`);
+      // a cor e a lixeira contam pelo meio (a escolhida é maior, na mesma vaga); o resto, pelas bordas
+      for (const [nome, x] of Object.entries(m)) if (nome.startsWith('cor ') || nome === 'lixeira') m[nome] = { meio: x.meio };
+      return m;
+    };
+    const medidas = linhas.map(medir);
+    for (const nome of new Set(medidas.flatMap((m) => Object.keys(m)))) {
+      for (const chave of ['ini', 'fim', 'meio']) {
+        const xs = medidas.map((m) => m[nome]?.[chave]).filter((x) => x !== undefined);
+        if (Math.max(...xs) - Math.min(...xs) > 1) ruins.push(`${nome} (${chave}): ${xs.join(', ')}`);
+      }
+    }
+    return ruins;
+  });
+}
+
+/* As etiquetas da edição em colunas fixas: as automáticas no alto, a etiqueta, o campo do mesmo tamanho, cada cor na
+   mesma vaga (a escolhida maior, sem empurrar as vizinhas; o hover só muda a bolinha) e a lixeira em todas as linhas,
+   desativada nas automáticas; no celular, só para ler. */
+async function etiquetasAlinhadas(navegador, url, tema) {
+  const nome = tema === 'dark' ? 'escuro' : 'claro';
+  for (const [aparelho, opcoes] of [
+    ['computador', { viewport: { width: 1440, height: 1000 } }],
+    ['celular', (({ deviceScaleFactor, ...x }) => (void deviceScaleFactor, x))(devices['iPhone 13'])],
+  ]) {
+    const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, { hash: '#/configuracao/edicao' });
+    const s = p.locator('.cfg-secao[data-secao="etiquetas-da-edicao"]');
+    const linhas = s.locator('.cfg-etiqueta');
+    await linhas.first().waitFor();
+    assert.deepEqual(await linhas.evaluateAll((ls) => ls.map((l) => l.dataset.etiqueta)), ['aguardando-arte', 'alteracao', 'aguardando-locucao', 'em-aprovacao'], `etiquetas ${aparelho} ${nome}: as automáticas no alto`);
+    if (aparelho === 'computador') {
+      assert.equal(await s.locator('.cfg-etiqueta-tom').count(), 40, 'dez cores em cada linha');
+      // a lixeira da automática fica, desativada, com o porquê; o clique não tira nada
+      const travada = linhas.first().locator('.cfg-etiqueta-tirar');
+      assert.equal(await travada.getAttribute('aria-disabled'), 'true');
+      assert.match(await travada.evaluate((b) => b.getAttribute('data-dica') ?? b.title), /automática/);
+      await travada.click({ force: true });
+      assert.equal(await linhas.count(), 4, 'a automática não sai');
+      assert.equal(await s.locator('.cfg-etiqueta-tirar:not([aria-disabled])').count(), 2);
+      // a escolhida em lugares diferentes em cada linha (a primeira cor numa, a última noutra) e uma etiqueta de nome longo
+      await linhas.nth(2).locator('.cfg-etiqueta-tom[data-tom="0"]').click();
+      await linhas.nth(3).locator('.cfg-etiqueta-tom[data-tom="9"]').click();
+      await linhas.nth(3).locator('.cfg-etiqueta-nome').fill('Aguardando a aprovação do cliente final');
+      await p.waitForTimeout(300);
+      // o hover só muda a bolinha: o campo e o resto da linha ficam onde estavam
+      const posicoes = () =>
+        linhas.nth(2).evaluate((l) => [...l.querySelectorAll('.cfg-etiqueta-nome, .cfg-etiqueta-tons, .cfg-etiqueta-tirar, .cfg-etiqueta-tom')].map((el) => {
+          const r = el.getBoundingClientRect();
+          return el.matches('.cfg-etiqueta-tom') ? Math.round(r.left + r.width / 2) : `${Math.round(r.left)} ${Math.round(r.width)}`;
+        }));
+      const antes = await posicoes();
+      await linhas.nth(2).locator('.cfg-etiqueta-tom[data-tom="6"]').hover();
+      await p.waitForTimeout(300);
+      assert.ok((await linhas.nth(2).locator('.cfg-etiqueta-tom[data-tom="6"]').boundingBox()).width > 14, 'o hover aumenta a bolinha');
+      assert.deepEqual(await posicoes(), antes, `etiquetas ${nome}: o hover nas cores não mexe no campo nem nas vizinhas`);
+      await p.mouse.move(0, 0);
+    }
+    if (CAPTURAS) {
+      await s.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await p.waitForTimeout(200);
+      await s.screenshot({ path: join(CAPTURAS, `97-etiquetas-${aparelho}-${nome}.png`) });
+    }
+    assert.deepEqual(await desalinhadosNasEtiquetas(s), [], `etiquetas ${aparelho} ${nome}: as colunas fixas`);
+    assert.deepEqual(await rolagemNosCantos(p), [], `etiquetas ${aparelho} ${nome}: a barra fora dos cantos`);
+    await semRolagemDeLado(p, `etiquetas ${aparelho} ${nome}`);
+    assert.deepEqual(erros, [], `etiquetas ${aparelho} ${nome}: erros na página`);
+    await ctx.close();
+  }
+  console.log(`ok: etiquetas da edição alinhadas ${nome}: as automáticas no alto, a etiqueta, o campo, cada cor e a lixeira (desativada nas automáticas) nas mesmas colunas em todas as linhas, o hover só na bolinha, no computador e no celular`);
+}
+
 /* ---------- as páginas por assunto (#218): a coluna recolhível, a linha de resumo e quem vê cada página ---------- */
 
 const PRODUTORA = 'pri.produtora@exemplo.com';
@@ -4113,6 +4203,7 @@ async function principal() {
     if (rodar('secaoCodigos')) for (const tema of esquemasDaRodada()) await secaoCodigos(navegador, s.url, s.app, tema);
     if (rodar('secaoTurnosDaArte')) for (const tema of esquemasDaRodada()) await secaoTurnosDaArte(navegador, s.url, s.app, tema);
     if (rodar('turnosAlinhados')) for (const tema of esquemasDaRodada()) await turnosAlinhados(navegador, s.url, s.app, tema);
+    if (rodar('etiquetasAlinhadas')) for (const tema of esquemasDaRodada()) await etiquetasAlinhadas(navegador, s.url, tema);
     if (rodar('conexoes')) for (const tema of esquemasDaRodada()) await conexoes(navegador, s.url, s.app, teable, tema);
     if (rodar('pessoas')) for (const tema of esquemasDaRodada()) await pessoas(navegador, s.url, s.app, tema);
     if (rodar('pessoasNoCelular')) for (const tema of esquemasDaRodada()) await pessoasNoCelular(navegador, s.url, s.app, tema);
