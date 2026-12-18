@@ -1,6 +1,7 @@
-import { useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { fimDoCaminho, temRaiz } from '../modelo/caminhoDasPendencias';
-import type { CampoDoCaminho, Palpite } from '../modelo/faltasDasAtracoes';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import type { PastaDaArea } from '../modelo/atracoesDaConfiguracao';
+import { caminhoInteiro, fimDoCaminho, recusaDoCaminho } from '../modelo/caminhosDoCard';
+import type { Palpite } from '../modelo/faltasDasAtracoes';
 import { CampoDeCaminho } from './CampoDeCaminho';
 import { MarcaDoPalpite, type MarcaDoPalpiteProps } from './MarcaDoPalpite';
 import { BolinhaDeEstado } from './pecas';
@@ -16,11 +17,13 @@ import './falta.css';
    - `FaltaDasKeys`: os chips das keys (a entrada de chips do app, `Chips`), já com o palpite. O clique no campo edita, a
      vírgula separa, o Enter no campo vazio guarda e o Esc volta ao palpite (e joga fora o que se digitava). As keys
      que já são de outra atração voltam de quem grava como aviso na cor de falta, com "Usar mesmo assim".
-   - `FaltaDoCaminho` (#601): o projeto ou o output, no campo de caminho do app em linhas, com a parte certa (até a pasta
-     da categoria) e o "?" logo depois do texto; o check de gravar só aparece quando a pessoa completa. Sem parte certa,
-     o campo vem vazio. Parado, mostra só o fim, com o caminho inteiro na dica; com o foco, o caminho inteiro. Sair do
-     campo ou o Enter grava o que a pessoa completou; o Esc desiste e volta à sugestão. O caminho sem raiz é recusado,
-     com o aviso na cor de falta, só depois da tentativa.
+   - `FaltaDoCaminho` (#601): o projeto ou o output, no campo de caminho do app em linhas, com o palpite (a parte certa,
+     até a pasta da categoria) e o "?" logo depois do texto; o check de gravar só aparece quando a pessoa completa. Sem
+     parte certa, o campo vem vazio. Parado, mostra só o fim, com o caminho inteiro na dica; com o foco, o caminho
+     inteiro. Sair do campo ou o Enter grava o caminho diferente da parte certa (também o devolvido pelo "corrigir",
+     sem mudar nada); o Esc desiste e volta ao começo. O caminho que não é inteiro é recusado, com o aviso na cor de
+     falta, só depois da tentativa. Sair enquanto outro caminho do cartão grava espera a vez e grava em seguida. A
+     parte certa que chega depois (a categoria gravada no mesmo cartão) entra no campo que a pessoa não mexeu.
    - `FaltaDaCategoria`: o seletor da falta (o `SeletorDaFalta`, o mesmo das Produções: o valor e a lista do card
      aberto, a folha no pé no celular), com a sugerida no topo; escolher grava.
    - `FaltaGravada`: o valor gravado agora, com "corrigir", que desfaz e devolve o campo. */
@@ -104,47 +107,62 @@ export function FaltaDasKeys({ de, palpite, inicial, ocupado = false, gravar }: 
 }
 
 /**
- * O caminho que falta (o projeto ou o output), já no sistema de quem vê. `certo`: a parte certa (o campo começa com
+ * O caminho que falta (o projeto ou o output), já no sistema de quem vê. `palpite`: a parte certa (o campo começa com
  * ela, com o "?"); `primeira`: a pasta com o nome da atração, no alto da lista; `inicial` (o "corrigir"): o que foi
- * gravado. `gravar(caminho)` vai ao servidor.
+ * gravado. `gravar(caminho)` vai ao servidor e diz se gravou; `ocupado`: outro passo do cartão está indo.
  */
-export function FaltaDoCaminho({ de, campo, certo, primeira, referencias, inicial, ocupado = false, gravar }: { de: string; campo: CampoDoCaminho; certo?: string; primeira?: string; referencias: readonly string[]; inicial?: string; ocupado?: boolean; gravar: (caminho: string) => void }) {
-  const comeco = inicial ?? certo ?? '';
+export function FaltaDoCaminho({ de, campo, palpite, primeira, referencias, inicial, ocupado = false, gravar }: { de: string; campo: PastaDaArea; palpite?: Palpite<string>; primeira?: string; referencias: readonly string[]; inicial?: string; ocupado?: boolean; gravar: (caminho: string) => Promise<boolean> }) {
+  const certo = palpite?.valor ?? '';
+  const comeco = inicial ?? certo;
   const [texto, setTexto] = useState(comeco);
-  const [focado, setFocado] = useState(false);
   const [recusa, setRecusa] = useState('');
-  /** o Esc: o sair do campo que vem com ele não grava */
-  const desistiu = useRef(false);
-  const completo = !!texto.trim() && texto.trim() !== (certo ?? '');
+  const [esperando, setEsperando] = useState(false);
+  /** a pessoa mexeu no texto: o começo que muda depois não o atropela (#335) */
+  const mexido = useRef(false);
+  /** o caminho que foi ao servidor: o sair que vem depois do check não grava de novo (o "corrigir" muda o começo e
+      libera) */
+  const enviado = useRef<string | null>(null);
+  useEffect(() => {
+    enviado.current = null;
+    if (!mexido.current) setTexto(comeco);
+  }, [comeco]);
+  const completo = !!texto.trim() && texto.trim() !== certo.trim();
   const nome = `${campo} de ${de}`;
+  const enviar = async (caminho: string) => {
+    enviado.current = caminho;
+    if (!(await gravar(caminho))) enviado.current = null;
+  };
+  useEffect(() => {
+    if (!esperando || ocupado) return;
+    setEsperando(false);
+    void enviar(texto.trim());
+  });
   const tentar = () => {
     const caminho = texto.trim();
-    if (!caminho || ocupado) return;
-    if (!temRaiz(caminho)) return setRecusa(`O ${campo} é o caminho inteiro, desde o servidor, o volume ou a letra do disco.`);
+    if (!caminho || caminho === enviado.current) return;
+    if (!caminhoInteiro(caminho)) return setRecusa(recusaDoCaminho(campo));
     setRecusa('');
-    gravar(caminho);
+    if (ocupado) return setEsperando(true);
+    void enviar(caminho);
   };
-  const sair = (e: FocusEvent<HTMLSpanElement>) => {
-    // o foco que vai para o check de dentro do campo não é sair: o clique nele grava
-    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
-    setFocado(false);
-    if (desistiu.current) return void (desistiu.current = false);
-    if (!completo) return setTexto(comeco);
-    if (texto.trim() !== comeco.trim()) tentar();
+  const mudar = (v: string) => {
+    mexido.current = true;
+    setTexto(v);
+    setRecusa('');
+    setEsperando(false);
   };
-  const tecla = (e: KeyboardEvent<HTMLSpanElement>) => {
-    if (e.key !== 'Escape') return;
-    // com a lista aberta, o Esc do campo fecha só a lista e não chega aqui
-    desistiu.current = true;
+  const desistir = () => {
+    mexido.current = false;
     setTexto(comeco);
     setRecusa('');
-    (e.target as HTMLElement).blur();
+    setEsperando(false);
   };
-  const marca: MarcaDoPalpiteProps | undefined = completo ? { aceitar: tentar, rotulo: `Gravar: ${nome}`, titulo: 'Gravar o caminho', ocupado } : certo ? { aviso: 'Complete o caminho' } : undefined;
+  const sair = () => (completo ? tentar() : desistir());
+  const marca: MarcaDoPalpiteProps | undefined = completo ? { aceitar: tentar, rotulo: `Gravar: ${nome}`, titulo: 'Gravar o caminho', ocupado: ocupado || esperando } : palpite?.aviso ? { aviso: palpite.aviso } : undefined;
   return (
     <Falta rotulo={campo} campo={campo} aviso={recusa}>
-      <span className="falta-caminho" data-foco title={focado ? undefined : texto || undefined} onFocus={() => setFocado(true)} onBlur={sair} onKeyDown={tecla}>
-        <CampoDeCaminho emLinhas rotulo={nome} valor={focado ? texto : fimDoCaminho(texto)} mudar={(v) => (setTexto(v), setRecusa(''))} referencias={referencias} primeiras={primeira ? [primeira] : undefined} sugerirNoFoco palpite={marca} />
+      <span className="falta-caminho" data-foco>
+        <CampoDeCaminho emLinhas rotulo={nome} valor={texto} mudar={mudar} gravar={sair} desistir={desistir} parado={fimDoCaminho} referencias={referencias} primeiras={primeira ? [primeira] : undefined} sugerirNoFoco palpite={marca} />
       </span>
     </Falta>
   );

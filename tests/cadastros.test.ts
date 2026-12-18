@@ -249,7 +249,7 @@ describe('cadastros no Teable', () => {
     const { buscar, pedidos, tabelas } = falso(null, { saida: true });
     const c = criarCadastros(ENV, { buscar });
     const r = await c.mudarAtracao('recA1', { nome: ' Show  da Noite Nova ', categoria: 'Esportes', campos: { pasta: 'SHOW2', saida: 'SAIDA2' } }, { pastas: ['projeto', 'output'] });
-    expect(r).toEqual({ id: 'recA1', nome: 'Show da Noite Nova', categoria: 'Esportes' });
+    expect(r).toEqual({ id: 'recA1', nome: 'Show da Noite Nova', categoria: 'Esportes', campos: { pasta: 'SHOW2', saida: 'SAIDA2' } });
     const patch = pedidos.filter((p) => p.metodo === 'PATCH');
     expect(patch.map((p) => p.url)).toEqual(['http://teable:3000/api/table/tblAtr/record/recA1']);
     expect(patch[0].corpo).toEqual({ fieldKeyType: 'name', typecast: true, record: { fields: { atracao: 'Show da Noite Nova', categoria: 'Esportes', pasta: 'SHOW2', saida: 'SAIDA2' } } });
@@ -400,7 +400,7 @@ describe('rotas da ficha da atração (#220)', () => {
   it('PATCH muda o nome, a categoria e as pastas; o acervo continua pelo mesmo PATCH', async () => {
     const r = await chefe('/api/cadastros/atracoes/recA1', { method: 'PATCH', body: JSON.stringify({ categoria: 'Novelas', campos: { saida: 'NOITE' } }) });
     expect(r.status).toBe(200);
-    expect(await r.json()).toEqual({ id: 'recA1', nome: 'Show da Noite', categoria: 'Novelas' });
+    expect(await r.json()).toEqual({ id: 'recA1', nome: 'Show da Noite', categoria: 'Novelas', campos: { saida: 'NOITE' } });
     expect(tabelas.tblAtr[0].fields).toMatchObject({ categoria: 'Novelas', saida: 'NOITE' });
     const outra = await chefe('/api/cadastros/atracoes/recA1', { method: 'PATCH', body: JSON.stringify({ campos: { inventado: 'x' } }) });
     expect(outra.status).toBe(403);

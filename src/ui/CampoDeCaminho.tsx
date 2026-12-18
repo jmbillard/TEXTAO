@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type ChangeEvent, type FocusEvent, t
 import { partesDoPadrao, type ContextoDosTokens } from '../modelo/tokensDoCaminho';
 import { aplicarSugestao, sugestoesDoCaminho, type SugestoesDoCaminho } from '../modelo/sugestoesDoCaminho';
 import { MarcaDoPalpite, type MarcaDoPalpiteProps } from './MarcaDoPalpite';
+import { focoPelaTela } from './util';
 import './campoDeCaminho.css';
 
 /* O campo de caminho (#244): os tokens ({atracao}, {ano}…, os mesmos do Padeiro) aparecem como pílulas por cima do que
@@ -9,20 +10,19 @@ import './campoDeCaminho.css';
    pastas que o PROMeiro já conhece; depois de {, os tokens com o valor de exemplo da atração aberta. A lista é a do
    MenuLigar (a mesma aparência), pelas setas, pelo Enter e pelo Tab; o Esc fecha só a lista. O PROMeiro não lê o
    servidor de arquivos: as sugestões vêm das referências.
+   Sair do campo ou o Enter (um por aperto: o Enter preso não tira o foco) chama o `gravar`; o foco que vai para o
+   check de dentro do campo não é sair. Com `desistir`, o Esc com a lista fechada desiste: quem chama volta o texto, e
+   o campo perde o foco sem gravar. Com `parado`, o campo fora do foco mostra outro texto (o fim do caminho), com o
+   valor inteiro na dica.
    Com `emLinhas`, o caminho fica inteiro à vista: o campo quebra a linha como o texto que ele edita e cresce com o
    que se digita (as Pendências, onde o caminho se lê em várias linhas). O Enter continua gravando, nunca quebra.
    Com `palpite` (a `MarcaDoPalpite` das Pendências), o incerto põe o "?" logo depois do texto, sem entrar no valor (o
    caminho que falta completar); o firme põe o check de aceitar dentro do campo, na quina de cima à direita, como os
    ícones do caminho no card aberto, e o texto guarda o lugar dele.
    Com `primeiras`, as pastas desses caminhos vêm no alto da lista (a pasta com o nome da própria atração). Com
-   `sugerirNoFoco`, o campo que ganha o foco põe o cursor no fim do texto e, quando foi a pessoa que pôs o foco nele (o
-   clique, o toque ou o Tab), já abre a lista (o campo que vem com o começo do caminho preenchido); o foco que a tela
-   passa sozinha, depois de gravar, não abre nada (#601). */
-
-/** Quando a pessoa apertou o Tab pela última vez: o foco que chega logo depois é dela. */
-let ultimoTab = 0;
-if (typeof document !== 'undefined') document.addEventListener('keydown', (e) => e.key === 'Tab' && (ultimoTab = performance.now()), true);
-const veioDoTab = () => performance.now() - ultimoTab < 150;
+   `sugerirNoFoco`, o campo que ganha o foco põe o cursor no fim do texto e já abre a lista (o campo que vem com o
+   começo do caminho preenchido); o foco que a tela passa sozinha (`focarPelaTela`, depois de gravar) não abre nada
+   (#601). */
 
 /** O campo em linhas tem a altura do texto: nem barra de rolagem, nem linha cortada. */
 function ajustarAltura(e: HTMLElement) {
@@ -42,6 +42,8 @@ export function CampoDeCaminho({
   palpite,
   primeiras,
   sugerirNoFoco = false,
+  desistir,
+  parado,
 }: {
   valor: string;
   mudar: (v: string) => void;
@@ -59,14 +61,19 @@ export function CampoDeCaminho({
   primeiras?: readonly string[];
   /** a lista abre quando o campo ganha o foco, com o cursor no fim do texto */
   sugerirNoFoco?: boolean;
+  /** o Esc com a lista fechada: quem chama volta o texto; o campo sai sem gravar */
+  desistir?: () => void;
+  /** o texto do campo fora do foco (o valor inteiro fica na dica) */
+  parado?: (valor: string) => string;
 }) {
   const entrada = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const espelho = useRef<HTMLSpanElement>(null);
   const [sugestoes, setSugestoes] = useState<SugestoesDoCaminho | null>(null);
   const [marcada, setMarcada] = useState(0);
   const cursorDepois = useRef<number | null>(null);
-  /** o clique ou o toque no campo, que o foco seguinte consome */
-  const tocou = useRef(false);
+  const [focado, setFocado] = useState(false);
+  /** o Esc do `desistir`: o sair do campo que vem com ele não grava */
+  const desistiu = useRef(false);
 
   // o espelho anda junto com o texto quando o campo rola para o lado; o cursor vai para o fim da escolha
   useLayoutEffect(() => {
@@ -119,7 +126,7 @@ export function CampoDeCaminho({
       entrada.current = e;
     },
     className: 'entrada-cad campo-caminho-entrada',
-    value: valor,
+    value: parado && !focado ? parado(valor) : valor,
     'aria-label': rotulo,
     role: 'combobox',
     'aria-expanded': !!lista.length,
@@ -135,11 +142,9 @@ export function CampoDeCaminho({
     onScroll: rolou,
     onSelect: rolou,
     ...(sugerirNoFoco && {
-      onPointerDown: () => void (tocou.current = true),
       onFocus: (e: FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         const el = e.currentTarget;
-        const daPessoa = tocou.current || veioDoTab();
-        tocou.current = false;
+        const daPessoa = !focoPelaTela(el);
         // o clique põe o cursor depois do foco: o fim do texto e a lista esperam por ele
         setTimeout(() => {
           if (document.activeElement !== el) return;
@@ -148,11 +153,7 @@ export function CampoDeCaminho({
         });
       },
     }),
-    onBlur: () => {
-      tocou.current = false;
-      setSugestoes(null);
-      gravar?.();
-    },
+    onBlur: () => setSugestoes(null),
     onKeyDown: (e: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       if (lista.length) {
         if (e.key === 'ArrowDown') return (e.preventDefault(), setMarcada((m) => (m + 1) % lista.length));
@@ -161,15 +162,27 @@ export function CampoDeCaminho({
         // o Esc fecha só a lista (o card aberto continua)
         if (e.key === 'Escape') return (e.preventDefault(), e.stopPropagation(), setSugestoes(null));
       }
+      if (e.key === 'Escape' && desistir) {
+        desistiu.current = true;
+        desistir();
+        return e.currentTarget.blur();
+      }
       if (e.key !== 'Enter') return;
       // em linhas, o Enter grava como na linha única: não entra quebra no caminho
       if (emLinhas) e.preventDefault();
-      e.currentTarget.blur();
+      if (!e.repeat) e.currentTarget.blur();
     },
+  };
+  /** O foco que sai do campo inteiro (o check de dentro conta como campo): grava, a não ser depois do `desistir`. */
+  const sair = (e: FocusEvent<HTMLSpanElement>) => {
+    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+    setFocado(false);
+    if (desistiu.current) return void (desistiu.current = false);
+    gravar?.();
   };
   const dentro = palpite && !('aviso' in palpite);
   return (
-    <span className={`campo-caminho${emLinhas ? ' em-linhas' : ''}${dentro ? ' com-botao' : ''} ${className}`.trim()}>
+    <span className={`campo-caminho${emLinhas ? ' em-linhas' : ''}${dentro ? ' com-botao' : ''} ${className}`.trim()} title={parado && !focado ? valor || undefined : undefined} onFocus={() => setFocado(true)} onBlur={sair}>
       {emLinhas ? <textarea rows={1} {...daEntrada} /> : <input {...daEntrada} />}
       {dentro && (
         <span className="campo-caminho-dentro">
@@ -178,7 +191,7 @@ export function CampoDeCaminho({
       )}
       <span className="campo-caminho-espelho" aria-hidden="true">
         <span ref={espelho}>
-          {partesDoPadrao(valor).map((p, i) =>
+          {partesDoPadrao(daEntrada.value).map((p, i) =>
             p.token ? (
               <span key={i} className={`pilula-token${p.desconhecido ? ' desconhecido' : ''}`}>
                 {p.texto}

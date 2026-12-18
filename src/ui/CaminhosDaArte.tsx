@@ -3,7 +3,7 @@ import { BotaoDeIncluir } from './pecas';
 import { nomeNoFim, pastaDoProjeto, type CaminhosDaArte as Caminhos, type NosDoisSistemas } from '../modelo/caminhosDaArte';
 import { REGRA_DAS_BASES, baseDaEdicao, pastaDaEdicao } from '../modelo/basesDaEdicao';
 import { categoriaDaAtracao } from '../modelo/vocabularios';
-import { caminhosDoCard, caminhosVazios, partesQueCabem, pastasQueValem, pedacoConhecido, referenciasSobABase, subpastaDoTexto, type AjusteDosCaminhos, type ParteDoCaminho, type PastasDaAtracao, type QualCaminho, type SubpastaDaSaida, type SubpastaDoCard } from '../modelo/caminhosDoCard';
+import { caminhosDoCard, caminhosVazios, partesQueCabem, pastasQueValem, pedacoConhecido, referenciasSobABase, subpastaDoTexto, type AjusteDosCaminhos, type ParteDoCaminho, type PastasDaAtracao, type QualCaminho, type Sistema, type SubpastaDaSaida, type SubpastaDoCard } from '../modelo/caminhosDoCard';
 import type { ContextoDosTokens } from '../modelo/tokensDoCaminho';
 import type { CaminhosDoFilme as CaminhosDeUmFilme, QualCaminhoDoFilme } from '../modelo/caminhosDoFilme';
 import { CampoDeCaminho } from './CampoDeCaminho';
@@ -17,14 +17,8 @@ import './caminhosDaArte.css';
    de uma Produção, cada um com o copiar, no sistema de quem vê (#233). A mesma peça na ficha da claquete da Pauta e no card aberto
    de Produções. Sem caminho, quem usa não põe a peça: nada aparece. */
 
-type Sistema = 'win' | 'mac';
 const NOME_DO_SISTEMA: Record<Sistema, string> = { win: 'Windows', mac: 'Mac' };
 const outro = (s: Sistema): Sistema => (s === 'win' ? 'mac' : 'win');
-
-/* O sistema dos caminhos é o de quem vê (#233: a troca Windows / Mac saiu): o Mac no Mac; sem saber, o Windows. Vale
-   para todo caminho à vista (o card aberto, a ficha da atração, o roteiro aberto); a pasta que só existe no outro
-   sistema aparece nele, com o "só no …". */
-export { SISTEMA_DE_QUEM_VE };
 
 /**
  * O botão de copiar um caminho: copia e troca o texto por "Copiado" (em laranja, nunca um ✓) por um instante; a falha

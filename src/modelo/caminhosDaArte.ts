@@ -37,7 +37,8 @@ const REDE = /^\/\/([^/]+)\/([^/]+)(\/.*)?$/;
 const VOLUME = /^\/Volumes\/([^/]+?)(?:-[1-5])?(\/.*)?$/i;
 const DISCO = /^[A-Za-z]:\//;
 
-const comBarras = (s: string) => String(s ?? '').trim().replace(/\\/g, '/');
+/** O caminho com a barra do Mac, para comparar e cortar nos dois sistemas. */
+export const comBarras = (s: string) => String(s ?? '').trim().replace(/\\/g, '/');
 const semBarraNoFim = (s: string) => (s.length > 1 ? s.replace(/\/+$/, '') : s);
 const doWindows = (servidor: string, volume: string, resto: string) => `\\\\${servidor}\\${volume}${resto.replace(/\//g, '\\')}`;
 

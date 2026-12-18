@@ -34,7 +34,7 @@ import {
 import { reconhecerNaFila } from '../dados/reconhecer';
 import { SEM_CATEGORIA, areaDaPasta, camposQuePodeMudar, conflitosDasKeys, contagemPorCategoria, gruposPorCategoria, keyComparavel, type ConflitoDeKey, type PastaDaArea } from '../modelo/atracoesDaConfiguracao';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
-import { BasesDaEdicao, BotaoDeCopiar, SISTEMA_DE_QUEM_VE, SubpastasEditaveis } from './CaminhosDaArte';
+import { BasesDaEdicao, BotaoDeCopiar, SubpastasEditaveis } from './CaminhosDaArte';
 import { caminhosDoCard, pastasDaAtracao, referenciasSobABase, type SubpastaDaSaida } from '../modelo/caminhosDoCard';
 import { CaminhoEmPilulas, CampoDeCaminho } from './CampoDeCaminho';
 import { REGRA_DAS_BASES } from '../modelo/basesDaEdicao';
@@ -52,6 +52,7 @@ import { CabecaDaPagina, casaComABusca, plural } from './pecasDaConfiguracao';
 import { keysDaAtracao } from '../modelo/vocabularios';
 import { ACERVOS, ChipKey, Chips, EscolhaDaCategoria, EscolhaDoAcervo, LinhaSemCadastro, MenuLigar, NovaKey, NovoPacote, comoKey, nomeDaAtracaoNova, rotuloDoAcervo, type AtracaoNova } from './pecasDosCadastros';
 import { Vagas } from './vagas';
+import { SISTEMA_DE_QUEM_VE } from './util';
 import './configuracao.css';
 
 /* A página Atrações da Configuração (#220), comum a redação, design e edição (quem tem "cadastrar"): a linha do que
