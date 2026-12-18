@@ -352,6 +352,9 @@ function acaoDoEvento(e: EventoDaLinha, itens: string): QuemEAcao | null {
       if (e.campo === 'desfeito') return por('desfez o pedido avulso');
       return null;
     }
+    case 'cards-juntados':
+      // juntar cards (#495): o card de destino recebeu as artes do outro; o que saiu foi juntado a ele
+      return por(e.campo === 'saiu' ? `juntou este card a ${e.depois ?? 'outro card'}` : `juntou o card ${e.depois ?? ''} a este`);
     case 'aprovacao':
       // a aprovação do roteiro escrito no PROMeiro (#426): a que fez a Produção nascer, o texto mudado depois (volta para
       // aprovação, e o card fica onde está) e a versão nova aprovada

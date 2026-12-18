@@ -2407,6 +2407,14 @@ export const lerEscolhasDaArte = async () => (await pedir<{ escolhas: { nome: st
 /** Pôr (ou tirar) uma etiqueta da arte (#237): o PROMeiro grava e o card do Trello recebe; a recusa traz o aviso. */
 /** Apagar a Produção no card aberto (#297): só no PROMeiro, ou também no Trello (depois do desfazer). */
 export const apagarProducao = (producao: string, trello: boolean) => pedir<{ feito: true; producao: string; trello: boolean }>('/api/producoes/apagar', { method: 'POST', body: JSON.stringify({ producao, trello }) });
+/** Juntar cards (#495): os cards de destino do card `producao`, os sugeridos (a mesma claquete pela key, a mesma atração)
+    e os outros da praça; com `busca`, os da praça que batem com ela. */
+export const lerDestinosDoJuntar = (producao: string, busca = '', sinal?: AbortSignal) =>
+  pedir<{ sugeridos: CardDaProducao[]; outros: CardDaProducao[] }>(`/api/producoes/juntar?${new URLSearchParams({ producao, ...(busca ? { busca } : {}) }).toString()}`, sinal ? { signal: sinal } : undefined);
+/** Juntar o card `producao` no card `destino` (#495); responde o destino como a tela mostra. */
+export const juntarProducao = (producao: string, destino: string) => pedir<{ feito: true; producao: string; destino: CardDaProducao | null }>('/api/producoes/juntar', { method: 'POST', body: JSON.stringify({ producao, destino }) });
+/** O desfazer de juntar cards (#495): o card que saiu volta, e o de destino fica como estava. */
+export const desfazerOJuntar = (producao: string) => pedir<{ feito: true; producao: string }>('/api/producoes/juntar/desfazer', { method: 'POST', body: JSON.stringify({ producao }) });
 /** O desfazer do apagar (#297): a Produção volta como estava. */
 export const devolverProducao = (producao: string) => pedir<{ feito: true; producao: string }>('/api/producoes/devolver', { method: 'POST', body: JSON.stringify({ producao }) });
 export const mudarEtiquetaDaArte = (producao: string, etiqueta: string, poe: boolean) => pedir<RespostaDoCardAberto>('/api/producoes/etiqueta', { method: 'POST', body: JSON.stringify({ producao, etiqueta, poe }) });

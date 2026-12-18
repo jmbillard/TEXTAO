@@ -106,6 +106,13 @@ describe('a linha do tempo do card aberto (#160)', () => {
     expect(itens.map((i) => i.texto)).toEqual(['Caio Prates saiu', 'Ana Souza mudou o prazo para sex 4/12', 'Ana Souza ligou a atração Novela das Nove', 'Ana Souza atribuiu Caio Prates', 'Ana Souza pegou', 'entrou na Entrada']);
     expect(itens.map((i) => i.doPROMeiro)).toEqual([false, true, true, true, true, false]);
   });
+  it('juntar cards (#495): o card de destino diz qual card recebeu; o que saiu, a qual foi juntado', () => {
+    const itens = linhaDoTempoDoCard([
+      ev('cards-juntados', '2026-11-26T14:00:00Z', { campo: 'recebeu', depois: 'NOVELA 20-12 SP', quem: 'Ana Souza', origem: 'PROMeiro' }),
+      ev('cards-juntados', '2026-11-26T14:00:00Z', { campo: 'saiu', depois: 'Novela 20/12 SP', quem: 'Ana Souza', origem: 'PROMeiro' }),
+    ]);
+    expect(itens.map((i) => i.texto)).toEqual(['Ana Souza juntou este card a Novela 20/12 SP', 'Ana Souza juntou o card NOVELA 20-12 SP a este']);
+  });
   it('o filme da sessão escolhido no card (#441): o título, e tirar', () => {
     const itens = linhaDoTempoDoCard([
       ev('campo', '2026-11-26T14:00:00Z', { campo: 'filme', depois: JSON.stringify({ id: 'recFilmeFalso', titulo: 'SHREK (2001)' }), quem: 'Ana Souza', origem: 'PROMeiro' }),

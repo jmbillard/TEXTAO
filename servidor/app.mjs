@@ -49,6 +49,8 @@ import { LEITURA_VELHA, criarChecklistDoCard } from './checklist-do-card.mjs';
 import { criarTempos, limiteDosTempos } from './tempos.mjs';
 import { criarMudancaDeArte } from './mudanca-de-arte.mjs';
 import { ESPERA_DO_TRELLO_MS, criarApagarDoCard } from './apagar-do-card.mjs';
+import { criarJuntarCards } from './juntar-cards.mjs';
+import { destinosDoJuntar } from '../src/modelo/juntarCards.ts';
 import { criarPendencias } from './pendencias.mjs';
 import { criarSemCadastro, sugerirAtracao } from './sem-cadastro.mjs';
 import { json, lerCorpo, LIMITE_CORPO } from './http.mjs';
@@ -1843,6 +1845,14 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   };
   const apagarDoCard = criarApagarDoCard({ producoes, copia: copiaDoCard, teable: linhaDoTeable, prazoMs: esperaDoApagar });
   apagarDoCard.retomar();
+  // juntar cards (#495): o Trello tudo ou nada, antes do PROMeiro; o desfazer volta os dois
+  const juntarCards = criarJuntarCards({
+    producoes,
+    anexos,
+    trello: () => trello,
+    pracas: () => pracas,
+    membroDe: (nome) => pessoas.designersAtivos().find((d) => d.membro && nomeComparavel(d.nome) === nomeComparavel(nome))?.membro ?? null,
+  });
   /** Quem fez, como o Registro e o apagar guardam: o nome de designer, se a pessoa é uma. */
   const porDe = (eu) => ({ email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email });
   /** O Sem cadastro (a Configuração › Atrações e a aba Atrações das Pendências, servidor/sem-cadastro.mjs). */
@@ -7146,6 +7156,37 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (naPraca) return json(res, 403, { erro: naPraca });
       const r = caminho === '/api/producoes/apagar' ? await leituraDasPendencias.apagarNoCard(id, corpo.trello === true, eu) : apagarDoCard.desfazer(id, { por: porDe(eu) });
       return json(res, r.status, r.corpo);
+    }
+    if (caminho === '/api/producoes/juntar' || caminho === '/api/producoes/juntar/desfazer') {
+      // juntar cards (#495): GET ?producao&busca? os destinos (a mesma praça; primeiro a mesma claquete pela key e a
+      // mesma atração; a busca acha qualquer card da praça); POST { producao, destino } junta; …/desfazer { producao }
+      // volta. A permissão de atribuir arte, na praça dos dois cards
+      if (!pode(eu, 'producoes')) return json(res, 403, { erro: 'Quem não tem a permissão de atribuir arte não junta cards.' });
+      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
+      const atracaoDaClaquete = (claquete) => atracaoPelaClaquete(claquete, programas, pracas);
+      if (req.method === 'GET' && caminho === '/api/producoes/juntar') {
+        const busca = new URL(req.url, 'http://x').searchParams;
+        const sai = producoes.umaNaTela((busca.get('producao') ?? '').trim().slice(0, 100), atracaoDaClaquete);
+        if (!sai) return json(res, 404, { erro: 'Esse card não está mais na tela.' });
+        const termo = (busca.get('busca') ?? '').trim().slice(0, 120);
+        const desde = new Date(Date.now() - 90 * 86_400_000).toISOString();
+        const lista = termo ? producoes.naBusca(termo, { porPagina: 500, atracaoDaClaquete }).cards : producoes.paraOPedido(desde, diaEmSaoPaulo(Date.now()), atracaoDaClaquete);
+        const { sugeridos, outros } = destinosDoJuntar(sai, lista, pracas);
+        return json(res, 200, { sugeridos: comAsVersoesDeTodos(sugeridos), outros: comAsVersoesDeTodos(outros) });
+      }
+      if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+      const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
+      const id = typeof corpo.producao === 'string' ? corpo.producao.trim().slice(0, 100) : '';
+      const destino = typeof corpo.destino === 'string' ? corpo.destino.trim().slice(0, 100) : '';
+      const fica = destino || producoes.uma(id)?.apagada?.juntada?.fica;
+      for (const x of [id, fica].filter(Boolean)) {
+        const naPraca = recusaNaPraca(eu, 'producoes', x);
+        if (naPraca) return json(res, 403, { erro: naPraca });
+      }
+      const r = caminho === '/api/producoes/juntar' ? await juntarCards.juntar({ producao: id, destino }, { por: porDe(eu) }) : await juntarCards.desfazer({ producao: id });
+      if (r.status !== 200) return json(res, r.status, r.corpo);
+      await sincronizarAutomaticas(r.corpo.destino);
+      return json(res, 200, { ...r.corpo, destino: comAsVersoes(producoes.umaNaTela(r.corpo.destino, atracaoDaClaquete)) });
     }
     if (caminho === '/api/producoes/aberta') {
       // abrir a Produção na tela de produções (#113): a linha do tempo, as artes do checklist e o link do card no Trello,

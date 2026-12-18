@@ -50,7 +50,8 @@ import { CaixinhaDoDesfazer } from './desfazer';
 import { useMarcarVersao } from './VersoesDaClaquete';
 import { comUsarADoRoteiro, textoDoDesfazer, useArtesDoCard } from './artesDoCard';
 import { BotaoDaConversa, PainelDaConversa, useConversa } from './ConversaDoCard';
-import { apagarOCard, fraseDoApagar } from './apagarDoCard';
+import { apagarOCard, fraseDoApagar, fraseDoJuntar } from './apagarDoCard';
+import { DialogoDeJuntar } from './JuntarCards';
 import { useFecharCardAberto } from './CardAberto';
 import type { ComentarioDoCard } from '../modelo/comentariosDoCard';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
@@ -326,6 +327,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   // desfazer (a do App, 60 s) continua
   const [confirmaApagar, setConfirmaApagar] = useState<{ trello: boolean; indo?: boolean } | null>(null);
   const fecharOCard = useFecharCardAberto();
+  // juntar a outro card da praça (#495): o diálogo escolhe o destino e confirma; juntado, o card fecha como no apagar
+  const [juntando, setJuntando] = useState(false);
   // o foco vai para o "Apagar" da confirmação quando ela abre (só então: ligar o Trello não o tira do interruptor)
   const botaoDeApagar = useRef<HTMLButtonElement>(null);
   const confirmando = !!confirmaApagar;
@@ -1425,7 +1428,12 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       ? [{ nome: 'Abrir na Pauta', icone: 'edicao', href: hashDaPauta({ dia: posicao.dia }), mesmaAba: true, fazer: () => undefined }]
       : [];
   const entregasNoMenu: ItemDoMenu[] = entregasPorVersao.menu.map((letra) => ({ nome: nomeDaEntrega(letra, rotuloDaVersao(letra)), icone: 'seta', fazer: () => entregarAVersao(letra) }));
-  const apagarNoMenu: ItemDoMenu[] = podeApagar ? [{ nome: 'Apagar', icone: 'lixo', fazer: () => (setRecusa(''), setConfirmaApagar({ trello: false })) }] : [];
+  const apagarNoMenu: ItemDoMenu[] = podeApagar
+    ? [
+        { nome: 'Juntar a outro card', icone: 'importar', fazer: () => (setRecusa(''), setJuntando(true)) },
+        { nome: 'Apagar', icone: 'lixo', fazer: () => (setRecusa(''), setConfirmaApagar({ trello: false })) },
+      ]
+    : [];
   const itensDoMenu: ItemDoMenu[] = [etiquetasNoMenu, entregasNoMenu, origemNoMenu, apagarNoMenu]
     .filter((g) => g.length)
     .flatMap((g, i) => g.map((it, j) => (i > 0 && j === 0 ? { ...it, separar: true } : it)));
@@ -1540,6 +1548,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
               </button>
             )}
             {menuDoCard && <MenuDeContexto x={menuDoCard.x} y={menuDoCard.y} alinhar="direita" rotulo="Mais ações do card" itens={itensDoMenu} fechar={() => setMenuDoCard(null)} />}
+            {juntando && <DialogoDeJuntar sai={card} juntar={(fica) => apagarOCard(producao, fraseDoJuntar(apelido || card.claquete, fica.claquete), { juntarEm: fica.id }).then(() => fecharOCard())} fechar={() => setJuntando(false)} />}
             <ExpandirOCardAberto />
             <FecharOCardAberto rotulo="Fechar a Produção" />
           </div>

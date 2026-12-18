@@ -44,6 +44,8 @@ import { Falta, FaltaDaCategoria, FaltaDasKeys, FaltaDoCaminho, FaltaGravada, ty
 import type { AtracaoDasPendencias, GravarNaAtracao } from '../../modelo/faltasDasAtracoes';
 import { ConfirmarApagar } from '../ConfirmarApagar';
 import { DialogoRecriar } from '../DialogoRecriar';
+import { ConfirmarJuntar } from '../JuntarCards';
+import { EscolhaDaProducao } from '../EscolhaDaProducao';
 import type { CardNaComparacao, ProducaoDasPendencias } from '../../modelo/pendencias';
 import { ProducaoComFalta } from '../ProducaoComFalta';
 import { useMarcar } from '../marcar';
@@ -1322,6 +1324,21 @@ export const VITRINE: Record<string, NaVitrine> = {
           Apaga o card <b>ca5e</b> e a Produção dele, também no Trello. Fica o card 9ddf.
         </ConfirmarApagar>
       )),
+    ],
+  },
+  ConfirmarJuntar: {
+    grupo: 'botoes',
+    variacoes: [
+      v('o juntar de dois cards', () => (
+        <ConfirmarJuntar sai={{ claquete: 'SHOW DA NOITE 05-12 SP', etapa: 'produzindo', artes: '0 de 1 artes feitas' }} fica={{ claquete: 'Show da Noite 05/12 SP', etapa: 'entregue', artes: '2 de 2 artes feitas' }} confirmar={nada} cancelar={nada} />
+      ), { largo: true }),
+    ],
+  },
+  DialogoDeJuntar: { grupo: 'card', sem: SERVIDOR('os cards da praça para escolher o destino') },
+  EscolhaDaProducao: {
+    grupo: 'card',
+    variacoes: [
+      v('um card escolhido', () => <EscolhaDaProducao cards={[card({ id: 'v-j1', etapa: 'entregue' }), card({ id: 'v-j2', etapa: 'entrada', designers: [] })]} escolhida="v-j1" escolher={nada} hoje={HOJE} rotulo="Os cards da mesma chamada" />, { largo: true }),
     ],
   },
   DialogoRecriar: {

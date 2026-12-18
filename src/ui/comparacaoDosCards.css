@@ -4,7 +4,7 @@
 .comparacao-cards { display: flex; flex-direction: column; gap: 14px; min-width: 0; font-size: 13px; }
 .cc-aviso { display: flex; align-items: baseline; gap: 6px; margin: 0; color: var(--falta); font-size: 12.5px; font-weight: 500; overflow-wrap: anywhere; min-width: 0; }
 .cc-tabela { container-type: inline-size; display: flex; flex-direction: column; min-width: 0; }
-.cc-cabeca, .cc-card { display: grid; grid-template-columns: minmax(0, 2.3fr) minmax(0, 1.25fr) minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 1fr) 34px; gap: 2px 12px; align-items: start; padding: 9px 0; }
+.cc-cabeca, .cc-card { display: grid; grid-template-columns: minmax(0, 2.3fr) minmax(0, 1.25fr) minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 1fr) auto; gap: 2px 12px; align-items: start; padding: 9px 0; }
 .cc-cabeca { padding-block: 6px; font: 500 12.5px var(--sans); color: var(--tinta2); }
 .cc-card { overflow-wrap: anywhere; }
 .cc-card > * { min-width: 0; }
@@ -16,9 +16,14 @@
 .cc-codigo { font: 500 12px var(--mono); color: var(--tinta2); white-space: nowrap; }
 .cc-frase { color: var(--tinta2); font-size: 12.5px; }
 .cc-etapa { display: inline-flex; align-items: center; gap: 6px; }
-.cc-lixo { display: flex; justify-content: flex-end; }
-.cc-lixeira { width: 34px; height: 34px; margin: -6px 0; color: var(--tinta2); }
+.cc-lixo { display: flex; justify-content: flex-end; gap: 2px; }
+.cc-lixeira, .cc-juntar { width: 34px; height: 34px; margin: -6px 0; color: var(--tinta2); }
 .cc-lixeira:hover, .cc-lixeira[aria-expanded='true'] { color: var(--perigo); }
+.cc-juntar:hover, .cc-juntar[aria-expanded='true'] { color: var(--tinta); }
+/* o Juntar (#495): a escolha do card que fica, quando há mais de um, em cima da confirmação */
+.cc-juntar-confirma { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 12px; }
+.cc-fica { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; color: var(--tinta2); }
+.cc-fica .botao { font-family: var(--mono); }
 .cc-dif { padding: 0 3px; border-radius: 3px; background: var(--falta-fundo); color: var(--falta); box-shadow: inset 0 0 0 1px var(--falta); }
 .cc-dif-vazia { display: inline-block; width: 9px; height: 0.9em; margin: 0 1px; border-radius: 2px; box-shadow: inset 0 0 0 1px var(--falta); vertical-align: -1px; }
 .cc-artes-bloco { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -30,14 +35,14 @@
 @container (max-width: 620px) {
   .cc-cabeca { display: none; }
   .cc-cabeca + * .cc-vaga { border-top: 0; }
-  .cc-card { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 8px 12px; }
+  .cc-card { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px 12px; }
   .cc-nome { grid-column: 1 / span 2; }
   .cc-lixo { grid-column: 3; grid-row: 1; }
   .cc-card > [data-rotulo]:nth-child(even) { grid-column: 1; }
   .cc-card > [data-rotulo]:nth-child(odd) { grid-column: 2 / -1; }
-  .cc-lixeira { margin: 0; }
+  .cc-lixeira, .cc-juntar { margin: 0; }
   .cc-card [data-rotulo]::before { content: attr(data-rotulo); display: block; font: 500 12.5px var(--sans); color: var(--tinta2); }
 }
 @media (max-width: 600px), (pointer: coarse) {
-  .cc-lixeira { width: 44px; height: 44px; }
+  .cc-lixeira, .cc-juntar { width: 44px; height: 44px; }
 }

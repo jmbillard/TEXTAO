@@ -7,7 +7,7 @@ import { horaEmSaoPaulo } from '../modelo/pauta';
 import { pracaComDe, pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
 import { abaInicial, CAMPO_DA_PRODUCAO, doMesmoRoteiro, faltaResolvida, LISTAS_A_RESOLVER, MAXIMO_DO_LOTE, pendencias, RESOLVIDOS, temProducao, vizinhosDe, type CampoDaProducao, type CardComProducao, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type IdDaLista, type ItemDa, type ItemDoPasso, type PassoResolvido, type ProducaoDasPendencias } from '../modelo/pendencias';
 import { redatoresConhecidos } from '../modelo/vocabularios';
-import { apagarOCard, useApagadas, useRelerQuandoMudar, voltaram } from './apagarDoCard';
+import { apagarOCard, fraseDoJuntar, useApagadas, useRelerQuandoMudar, voltaram } from './apagarDoCard';
 import { AtracaoComFalta } from './AtracaoComFalta';
 import { BLOCO_DAS_MARCADAS, BlocoDasProducoes } from './BlocoDasProducoes';
 import { Dobra } from './ArtesQueRecolhem';
@@ -255,6 +255,16 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
     focarDepoisDe(el, casos, caso.id, (id) => `[data-linha="${id}"] .pd-linha-nome`);
   };
 
+  /** Junta o card a outro do caso (#495): some como no apagar, e a caixinha desfaz; recusado, o erro fica no caso. */
+  const juntar = async (caso: CasoDasPendencias, sai: CardComProducao, fica: CardComProducao) => {
+    setRecusas(({ [caso.id]: _, ...outras }) => outras);
+    try {
+      await apagarOCard(sai.producao, fraseDoJuntar(sai.codigo, fica.codigo), { juntarEm: fica.producao });
+    } catch (e) {
+      setRecusas((r) => ({ ...r, [caso.id]: `Não juntou: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}` }));
+    }
+  };
+
   /** Pede o desfazer ao servidor; recusado, o porquê fica no passo. @returns a resposta, ou null */
   const pedirODesfazer = async (passo: PassoResolvido, item?: ItemDoPasso) => {
     setRecusas(({ [passo.id]: _, ...outras }) => outras);
@@ -406,7 +416,7 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
     verOCaso,
   });
 
-  const comparacao = (c: CasoDasPendencias) => <ComparacaoDosCards key={c.id} titulo={c.titulo} cards={c.cards} recusa={recusas[c.id]} apagar={(card, ficam) => void apagar(c, card, ficam)} />;
+  const comparacao = (c: CasoDasPendencias) => <ComparacaoDosCards key={c.id} titulo={c.titulo} cards={c.cards} recusa={recusas[c.id]} apagar={(card, ficam) => void apagar(c, card, ficam)} juntar={(sai, fica) => void juntar(c, sai, fica)} />;
   const linhas: LinhasDasListas = {
     atracoes: (a) => (
       <AtracaoComFalta

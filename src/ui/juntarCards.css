@@ -1,0 +1,33 @@
+/* Juntar cards (#495, JuntarCards): a confirmação (os dois cards lado a lado e o que acontece em cada sistema) e o
+   diálogo do card aberto (a busca e a escolha do destino). Sem faixa na borda; só tokens. */
+.juntar-confirma { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 2px 0 14px; animation: juntar-surge var(--medio) var(--suave) both; }
+.juntar-par { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: 8px; }
+.juntar-card { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px; border-radius: 10px; background: var(--neutro); }
+.juntar-papel { font: 600 10px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
+.juntar-claquete { font: 600 12px/1.35 var(--mono); text-transform: uppercase; color: var(--tinta); min-width: 0; overflow-wrap: anywhere; }
+.juntar-sobre { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--tinta2); }
+.juntar-seta { align-self: center; display: inline-flex; color: var(--tinta3); }
+.juntar-efeitos { display: grid; gap: 0; margin: 0; font: 400 13px/1.45 var(--sans); }
+.juntar-efeitos > div { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 10px; padding: 6px 0; border-top: 1px solid var(--regua); }
+.juntar-efeitos dt { font-weight: 600; color: var(--tinta); }
+.juntar-efeitos dd { margin: 0; color: var(--tinta2); overflow-wrap: anywhere; }
+.juntar-acoes { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px 10px; }
+.juntar-veu { position: fixed; inset: 0; z-index: 80; display: flex; align-items: flex-start; justify-content: center; padding: 5vh 16px 24px; overflow: auto; background: var(--card-aberto-veu); animation: surgir 0.18s; }
+.juntar-dialogo { display: flex; flex-direction: column; gap: 12px; width: min(560px, 100%); background: var(--papel); color: var(--tinta); border-radius: 16px; box-shadow: var(--sombra-menu); padding: 20px 22px 16px; }
+.juntar-dialogo h2 { font: 400 24px/1.2 var(--serifa); margin: 0; }
+.juntar-dica { margin: 0; font: 400 13.5px/1.5 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
+.juntar-busca { display: flex; align-items: center; gap: 8px; color: var(--tinta3); border-bottom: 1px solid var(--regua); padding: 4px 0; }
+.juntar-busca:focus-within { border-bottom-color: var(--ultra); }
+.juntar-busca input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--tinta); font: 400 14px var(--sans); padding: 4px 0; outline: none; }
+.juntar-busca input::placeholder { color: var(--tinta3); opacity: 1; }
+.juntar-grupo { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.juntar-grupo h3 { margin: 0; font: 600 11px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta2); }
+.juntar-erro { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--tinta); font-size: 13px; overflow-wrap: anywhere; }
+@keyframes juntar-surge { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .juntar-confirma, .juntar-veu { animation: none; } }
+@media (max-width: 520px) {
+  .juntar-par { grid-template-columns: minmax(0, 1fr); }
+  .juntar-seta { transform: rotate(90deg); justify-self: center; }
+  .juntar-efeitos > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .juntar-acoes .botao { flex: 1 1 auto; }
+}
