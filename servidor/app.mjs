@@ -50,7 +50,6 @@ import { criarTempos, limiteDosTempos } from './tempos.mjs';
 import { criarMudancaDeArte } from './mudanca-de-arte.mjs';
 import { ESPERA_DO_TRELLO_MS, criarApagarDoCard } from './apagar-do-card.mjs';
 import { criarJuntarCards } from './juntar-cards.mjs';
-import { destinosDoJuntar } from '../src/modelo/juntarCards.ts';
 import { criarPendencias } from './pendencias.mjs';
 import { criarSemCadastro, sugerirAtracao } from './sem-cadastro.mjs';
 import { json, lerCorpo, LIMITE_CORPO } from './http.mjs';
@@ -1828,7 +1827,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       return '';
     },
   });
-  const checklistDoCard = criarChecklistDoCard({ producoes, trello: () => trello, anexados: filmeDoAnexo.ligar, mudanca: mudancaDeArte });
+  // as leituras do card esperam a junção em andamento (#495): o checklist pela metade não vira evento do Trello
+  const checklistDoCard = criarChecklistDoCard({ producoes, trello: () => trello, anexados: filmeDoAnexo.ligar, mudanca: mudancaDeArte, emCurso: (id) => juntarCards.emCurso(id) });
   /** O texto do Roteiro mudou (#338): as Produções dele recebem a mudança de arte na hora, com quem mudou. */
   const textoMudou = (roteiroId, quem) => {
     for (const pid of producoes.idsDoRoteiro(roteiroId)) void checklistDoCard.sincronizar(pid, { quem: quem ? { email: quem.email, nome: quem.nome || quem.email } : null, soTexto: true });
@@ -1847,12 +1847,29 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   apagarDoCard.retomar();
   // juntar cards (#495): o Trello tudo ou nada, antes do PROMeiro; o desfazer volta os dois
   const juntarCards = criarJuntarCards({
+    db,
     producoes,
     anexos,
+    notas: notasDasAlteracoes,
     trello: () => trello,
     pracas: () => pracas,
-    membroDe: (nome) => pessoas.designersAtivos().find((d) => d.membro && nomeComparavel(d.nome) === nomeComparavel(nome))?.membro ?? null,
+    designers: () => pessoas.designersAtivos(),
+    depois: sincronizarAutomaticas,
+    tela: {
+      pode: (eu) => pode(eu, 'producoes'),
+      recusaNaPraca: (eu, id) => recusaNaPraca(eu, 'producoes', id),
+      porDe: (eu) => porDe(eu),
+      async leitura() {
+        const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
+        return { atracaoDaClaquete: (claquete) => atracaoPelaClaquete(claquete, programas, pracas), keysDe: (atracao) => programas.find((p) => p.nome === atracao)?.chaves ?? [] };
+      },
+      apelidoDe: (id) => claquetes.roteiroDaProducao(id).apelido,
+      claqueteDe: (id) => claquetes.claqueteDaProducao(id),
+      umCard: (card) => comAsVersoes(card),
+      cards: (cards) => comAsVersoesDeTodos(cards),
+    },
   });
+  void juntarCards.retomar();
   /** Quem fez, como o Registro e o apagar guardam: o nome de designer, se a pessoa é uma. */
   const porDe = (eu) => ({ email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email });
   /** O Sem cadastro (a Configuração › Atrações e a aba Atrações das Pendências, servidor/sem-cadastro.mjs). */
@@ -2046,6 +2063,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * @returns { anotados, repetidos, ignorados }
    */
   async function aplicarAsAcoes(acoes, doQuadro, pracasDeAgora, { criar, tempos: t = null, chegou = null }) {
+    // #495: o eco do que a junção em andamento escreve no Trello espera ela gravar no PROMeiro
+    await juntarCards.emCurso();
     const eventos = acoes.flatMap((a) => eventosDoAviso(a, doQuadro));
     // #355: o card novo que é card de filme (pela regra das praças) nasce já como card de filme, pela leitura dos cards
     // de filme (as regras dele), agora: o "criada" do aviso não faz a Produção comum
@@ -7163,37 +7182,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const r = caminho === '/api/producoes/apagar' ? await leituraDasPendencias.apagarNoCard(id, corpo.trello === true, eu) : apagarDoCard.desfazer(id, { por: porDe(eu) });
       return json(res, r.status, r.corpo);
     }
-    if (caminho === '/api/producoes/juntar' || caminho === '/api/producoes/juntar/desfazer') {
-      // juntar cards (#495): GET ?producao&busca? os destinos (a mesma praça; primeiro a mesma claquete pela key e a
-      // mesma atração; a busca acha qualquer card da praça); POST { producao, destino } junta; …/desfazer { producao }
-      // volta. A permissão de atribuir arte, na praça dos dois cards
-      if (!pode(eu, 'producoes')) return json(res, 403, { erro: 'Quem não tem a permissão de atribuir arte não junta cards.' });
-      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
-      const atracaoDaClaquete = (claquete) => atracaoPelaClaquete(claquete, programas, pracas);
-      if (req.method === 'GET' && caminho === '/api/producoes/juntar') {
-        const busca = new URL(req.url, 'http://x').searchParams;
-        const sai = producoes.umaNaTela((busca.get('producao') ?? '').trim().slice(0, 100), atracaoDaClaquete);
-        if (!sai) return json(res, 404, { erro: 'Esse card não está mais na tela.' });
-        const termo = (busca.get('busca') ?? '').trim().slice(0, 120);
-        const desde = new Date(Date.now() - 90 * 86_400_000).toISOString();
-        const lista = termo ? producoes.naBusca(termo, { porPagina: 500, atracaoDaClaquete }).cards : producoes.paraOPedido(desde, diaEmSaoPaulo(Date.now()), atracaoDaClaquete);
-        const { sugeridos, outros } = destinosDoJuntar(sai, lista, pracas);
-        return json(res, 200, { sugeridos: comAsVersoesDeTodos(sugeridos), outros: comAsVersoesDeTodos(outros) });
-      }
-      if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
-      const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
-      const id = typeof corpo.producao === 'string' ? corpo.producao.trim().slice(0, 100) : '';
-      const destino = typeof corpo.destino === 'string' ? corpo.destino.trim().slice(0, 100) : '';
-      const fica = destino || producoes.uma(id)?.apagada?.juntada?.fica;
-      for (const x of [id, fica].filter(Boolean)) {
-        const naPraca = recusaNaPraca(eu, 'producoes', x);
-        if (naPraca) return json(res, 403, { erro: naPraca });
-      }
-      const r = caminho === '/api/producoes/juntar' ? await juntarCards.juntar({ producao: id, destino }, { por: porDe(eu) }) : await juntarCards.desfazer({ producao: id });
-      if (r.status !== 200) return json(res, r.status, r.corpo);
-      await sincronizarAutomaticas(r.corpo.destino);
-      return json(res, 200, { ...r.corpo, destino: comAsVersoes(producoes.umaNaTela(r.corpo.destino, atracaoDaClaquete)) });
-    }
+    // juntar cards (#495): a rota mora no módulo (servidor/juntar-cards.mjs)
+    if (juntarCards.caminhos.includes(caminho)) return juntarCards.rota(req, res, eu, caminho);
     if (caminho === '/api/producoes/aberta') {
       // abrir a Produção na tela de produções (#113): a linha do tempo, as artes do checklist e o link do card no Trello,
       // para qualquer pessoa logada (é o trabalho que a equipe toda vê no card). Antes, o checklist do card é lido (#255):

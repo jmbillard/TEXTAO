@@ -56,12 +56,13 @@ export const PENDENTES_MS = 120_000;
 /**
  * @param producoes o módulo das Produções (servidor/producoes.mjs)
  * @param trello () => o módulo do Trello de agora (servidor/trello.mjs: itensDoCard, ler, config)
+ * @param emCurso (id) => a junção de cards em andamento na Produção (#495), que a leitura espera, ou undefined
  * @param anexados (id, cards) => o que fazer com os cards do Trello anexados ao card, da mesma leitura (#283: o filme
  *   do card de atração da sessão, servidor/filme-do-anexo.mjs)
  * @param mudanca a mudança de arte (servidor/mudanca-de-arte.mjs, #338): por onde o texto e o checklist mudam as artes
  * @returns { sincronizar(id), releitura() }
  */
-export function criarChecklistDoCard({ producoes, trello, anexados = null, relogio = () => new Date(), mudanca = criarMudancaDeArte({ producoes, trello }) }) {
+export function criarChecklistDoCard({ producoes, trello, anexados = null, relogio = () => new Date(), mudanca = criarMudancaDeArte({ producoes, trello }), emCurso = () => undefined }) {
   const lidas = new Map();
   // o texto sendo levado ao card (#338): a leitura seguinte da mesma Produção espera, para não ver o card pela metade
   const textoEmCurso = new Map();
@@ -91,6 +92,7 @@ export function criarChecklistDoCard({ producoes, trello, anexados = null, relog
     const t = trello();
     const medir = (trecho, promessa) => (tempos ? tempos.medir(trecho, promessa) : promessa);
     await textoEmCurso.get(id);
+    await emCurso(id);
     let p = typeof id === 'string' && id ? producoes.uma(id) : null;
     if (!p || p.arquivada) return null;
     const comTrello = !!(p.cardId && t?.itensDoCard && t.config?.chave && t.config?.token);
@@ -149,6 +151,7 @@ export function criarChecklistDoCard({ producoes, trello, anexados = null, relog
     try {
       const t = trello();
       await textoEmCurso.get(id);
+      await emCurso(id);
       const p = typeof id === 'string' && id ? producoes.uma(id) : null;
       if (!p || p.arquivada || p.foraDoTrello || !p.cardId || !t?.config?.chave || !t.config?.token) return null;
       const visto = producoes.checklistVisto(id);

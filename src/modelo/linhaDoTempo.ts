@@ -353,7 +353,8 @@ function acaoDoEvento(e: EventoDaLinha, itens: string): QuemEAcao | null {
       return null;
     }
     case 'cards-juntados':
-      // juntar cards (#495): o card de destino recebeu as artes do outro; o que saiu foi juntado a ele
+      // juntar cards (#495): o card de destino recebeu as artes do outro; o que saiu foi juntado a ele; e o desfazer
+      if (e.campo === 'desfeita') return por(`desfez a junção com ${e.depois ?? 'o outro card'}`);
       return por(e.campo === 'saiu' ? `juntou este card a ${e.depois ?? 'outro card'}` : `juntou o card ${e.depois ?? ''} a este`);
     case 'aprovacao':
       // a aprovação do roteiro escrito no PROMeiro (#426): a que fez a Produção nascer, o texto mudado depois (volta para
