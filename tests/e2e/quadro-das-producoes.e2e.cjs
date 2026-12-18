@@ -14,7 +14,7 @@
 // - a Lista: as colunas uma embaixo da outra;
 // - o celular em pé: as colunas empilhadas, sem rolar para o lado; na Lista, a linha compacta do card;
 // - no dedo: o toque rápido abre o card, o dedo que desliza rola a página sem levantar o card, e segurar 400 ms levanta o
-//   card, que muda de coluna;
+//   card, que muda de coluna sem a página rolar, com a regra do toque do WebKit (o iPhone e o iPad);
 // - o card do filme (#522): "Título (ano)" com o ano do cadastro, o pôster pequeno ao lado do título (a imagem, ou a capa
 //   reserva sem imagem), e na Lista do celular o pôster pequeno ou nenhum;
 // - na Lista, arrastar de um grupo para outro muda a etapa;
@@ -323,9 +323,34 @@ async function umaEntradaComCard(p) {
 }
 const naColuna = (col, nome) => col.locator('.prod-card.leve').filter({ has: col.page().locator('.prod-leve-titulo', { hasText: nome }) });
 
+/* O toque do WebKit (iPhone e iPad, bug 184250 do WebKit) no Chromium: a página só impede a rolagem no touchmove quando,
+   no touchstart, já havia um ouvinte de toque não passivo no caminho do dedo; o posto depois é ignorado, a página rola e
+   o arrasto cai no pointercancel. Sem isto, o Chromium aceita o ouvinte tardio e o teste passa onde o iPhone falha. */
+const TOQUE_DO_WEBKIT = `(() => {
+  const bloqueantes = new WeakMap();
+  const ouvir = EventTarget.prototype.addEventListener;
+  const deixar = EventTarget.prototype.removeEventListener;
+  const doToque = (tipo) => tipo === 'touchmove' || tipo === 'touchstart';
+  const passivo = (alvo, o) => (typeof o === 'object' && o && 'passive' in o ? !!o.passive : alvo === window || alvo === document || alvo === document.documentElement || alvo === document.body);
+  EventTarget.prototype.addEventListener = function (tipo, f, o) {
+    // o ouvinte do próprio Playwright (o que confere o alvo do clique) não conta: no iPhone, ele não existe
+    if (doToque(tipo) && !passivo(this, o) && !String(new Error().stack).includes('InjectedScript')) bloqueantes.set(this, (bloqueantes.get(this) || 0) + 1);
+    return ouvir.call(this, tipo, f, o);
+  };
+  EventTarget.prototype.removeEventListener = function (tipo, f, o) {
+    if (doToque(tipo) && bloqueantes.get(this)) bloqueantes.set(this, bloqueantes.get(this) - 1);
+    return deixar.call(this, tipo, f, o);
+  };
+  let sincrono = false;
+  ouvir.call(window, 'touchstart', (e) => { sincrono = e.composedPath().some((n) => bloqueantes.get(n) > 0); }, { capture: true, passive: true });
+  ouvir.call(window, 'touchmove', (e) => { if (!sincrono) e.preventDefault = () => {}; }, { capture: true, passive: true });
+})();`;
+
 async function noDedo(m) {
   cozinhaNaEntrada(m);
   const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...CELULAR, colorScheme: 'light' });
+  await p.addInitScript(TOQUE_DO_WEBKIT);
+  await p.reload();
   await pronto(p);
   const { entrada, produzindo, nome, card } = await umaEntradaComCard(p);
   await card.scrollIntoViewIfNeeded();
@@ -356,11 +381,13 @@ async function noDedo(m) {
   const ponto = { x: caixaDoCard.x + caixaDoCard.width - 24, y: caixaDoCard.y + caixaDoCard.height - 8 };
   const alvo = await produzindo.boundingBox();
   assert.ok(alvo.y + 40 < 844 - 40, 'a Produzindo à vista');
+  const rolagem = await p.evaluate(() => scrollY);
   await dedo(p, ponto, {
     segurar: 550,
     ate: { x: alvo.x + alvo.width / 2, y: alvo.y + 40 },
     antes: async () => {
-      assert.equal(await p.evaluate(() => document.documentElement.classList.contains('quadro-arrastando-toque')), true, 'segurar levanta o card');
+      assert.equal(await p.evaluate(() => document.documentElement.classList.contains('quadro-arrastando-toque')), true, 'segurar levanta o card, e ele fica no ar (no WebKit também)');
+      assert.equal(await p.evaluate(() => scrollY), rolagem, 'com o card no ar, o dedo não rola a página');
       await p.waitForFunction(() => document.querySelector('.quadro-coluna[data-sobre]')?.dataset.alvo?.endsWith('/produzindo'));
     },
   });

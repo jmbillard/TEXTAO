@@ -97,6 +97,8 @@
    no tom do perigo (recusa) */
 :root.quadro-arrastando, :root.quadro-arrastando * { cursor: grabbing !important; user-select: none; }
 :root.quadro-arrastando-toque { user-select: none; }
+/* com o card no ar pelo dedo, a página não estica nem puxa (o "puxar para fechar" de quem mostra a página por fora) */
+:root.quadro-arrastando-toque, :root.quadro-arrastando-toque body, :root.quadro-arrastando-toque .quadro-grade { overscroll-behavior: none; }
 /* com o card no ar, nenhuma dica aberta pelo hover fica por cima do quadro */
 :root:is(.quadro-arrastando, .quadro-arrastando-toque) .dica-lugar { visibility: hidden !important; }
 .quadro-coluna[data-sobre='aceita'] { --fundo-da-coluna: color-mix(in srgb, var(--ultra) 9%, var(--mesa)); background: var(--fundo-da-coluna); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ultra) 40%, transparent); }

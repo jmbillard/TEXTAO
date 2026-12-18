@@ -22,6 +22,8 @@ interface Sinal {
   alvo: string;
   caixa: { x: number; y: number; w: number; h: number };
   ponteiro: { x: number; y: number };
+  /** pelo dedo: a pílula vai acima dele, onde a mão não cobre */
+  toque: boolean;
   /** quanto já contou quando o sinal apareceu (ms) */
   contou: number;
   pronto: boolean;
@@ -42,6 +44,7 @@ function JuntarNoArrastoSemMarca({ cards, juntar, congelar, children }: { cards:
     let arrastado: string | null = null;
     let ancora: { alvo: string; x: number; y: number; t: number } | null = null;
     let pronto = false;
+    let toque = false;
     let timers: ReturnType<typeof setTimeout>[] = [];
     const zerar = () => {
       timers.forEach(clearTimeout);
@@ -67,9 +70,12 @@ function JuntarNoArrastoSemMarca({ cards, juntar, congelar, children }: { cards:
     const comecar = (e: PointerEvent) => {
       zerar();
       arrastado = (e.target as HTMLElement).closest?.<HTMLElement>('.quadro-lugar[data-de]')?.dataset.de ?? null;
+      toque = e.pointerType === 'touch';
     };
     const mover = (e: PointerEvent) => {
-      if (!arrastado || !document.documentElement.classList.contains('quadro-arrastando')) return;
+      // o quadro marca o card no ar: 'quadro-arrastando' no mouse, 'quadro-arrastando-toque' no dedo (depois de segurar)
+      const noAr = document.documentElement.classList;
+      if (!arrastado || !(noAr.contains('quadro-arrastando') || noAr.contains('quadro-arrastando-toque'))) return;
       const alvo = alvoEm(e.clientX, e.clientY);
       const longe = !ancora || ancora.alvo !== alvo || Math.hypot(e.clientX - ancora.x, e.clientY - ancora.y) > FOLGA;
       if (!longe) {
@@ -86,7 +92,7 @@ function JuntarNoArrastoSemMarca({ cards, juntar, congelar, children }: { cards:
         if (!el || !ancora) return;
         pronto = congelar !== undefined ? congelar >= SEGURAR : false;
         document.documentElement.setAttribute('data-pr-juntar', pronto ? 'pronto' : 'contando');
-        setSinal({ alvo, caixa: caixaDe(el), ponteiro: { x: ancora.x, y: ancora.y }, contou: congelar ?? APARECE, pronto });
+        setSinal({ alvo, caixa: caixaDe(el), ponteiro: { x: ancora.x, y: ancora.y }, contou: congelar ?? APARECE, pronto, toque });
       };
       if (congelar !== undefined) return aparecer();
       timers.push(setTimeout(aparecer, APARECE));
@@ -131,7 +137,7 @@ function JuntarNoArrastoSemMarca({ cards, juntar, congelar, children }: { cards:
       {sinal && (
         <>
           <span className="pr-juntar-alvo" aria-hidden="true" style={{ left: sinal.caixa.x, top: sinal.caixa.y, width: sinal.caixa.w, height: sinal.caixa.h }} />
-          <span className="pr-juntar-pilula" data-pronto={sinal.pronto || undefined} role="status" style={{ left: sinal.ponteiro.x + 18, top: sinal.ponteiro.y + 22 }}>
+          <span className="pr-juntar-pilula" data-pronto={sinal.pronto || undefined} role="status" style={sinal.toque ? { left: sinal.ponteiro.x, top: sinal.ponteiro.y - 64, translate: '-50% 0' } : { left: sinal.ponteiro.x + 18, top: sinal.ponteiro.y + 22 }}>
             {sinal.pronto ? (
               <Icone nome="importar" tam={14} traco={2} />
             ) : (

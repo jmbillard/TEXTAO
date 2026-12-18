@@ -509,6 +509,19 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     return r;
   };
 
+  // A trava da rolagem no toque: com o card no ar, o dedo arrasta o card, e nem o quadro nem a página rolam. O ouvinte
+  // fica posto desde o começo porque o WebKit (iPhone e iPad) só deixa impedir a rolagem quando o ouvinte não passivo já
+  // existia no começo do toque; posto ao levantar o card, ele é ignorado, e o dedo rola o quadro ou puxa a página.
+  const travado = useRef(false);
+  useEffect(() => {
+    const q = quadro.current;
+    const trava = (ev: TouchEvent) => {
+      if (travado.current && ev.cancelable) ev.preventDefault();
+    };
+    q?.addEventListener('touchmove', trava, { passive: false });
+    return () => q?.removeEventListener('touchmove', trava);
+  }, []);
+
   const comecar = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || noAr) return;
     const alvo = e.target as HTMLElement;
@@ -541,9 +554,9 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     const segurou = toque
       ? setTimeout(() => {
           subir();
-          addEventListener('touchmove', travaToque, { passive: false });
+          travado.current = true;
           // o card sai da coluna (a vaga fecha) quando passa sobre outra: o toque continua mirando o elemento que saiu da
-          // tela, e o que vem dele não chega mais à janela. A trava fica nele também, e o ponteiro passa para o quadro
+          // tela, e o que vem dele não chega mais ao quadro. A trava fica nele também, e o ponteiro passa para o quadro
           alvo.addEventListener('touchmove', travaToque, { passive: false });
           try {
             quadro.current?.setPointerCapture(e.pointerId);
@@ -578,7 +591,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     const largar = () => {
       clearTimeout(segurou);
       clearInterval(rolar);
-      removeEventListener('touchmove', travaToque);
+      travado.current = false;
       alvo.removeEventListener('touchmove', travaToque);
       removeEventListener('pointermove', mover);
       removeEventListener('pointerup', soltar);
