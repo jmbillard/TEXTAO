@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
+import { useTelaDeCelular } from './faixa';
 import { lerEtiquetasDaEdicao, pode, salvarEtiquetasDaEdicao } from '../dados/armazenamento';
 import { TONS, etiquetaComparavel, recusaDaListaDaEdicao, type EtiquetaDaEdicao } from '../modelo/etiquetas';
 import { EtiquetaDoCard } from './Etiquetas';
-import { TopoDaSecao, casaComABusca } from './pecasDaConfiguracao';
+import { SecaoDaConfiguracao, casaComABusca } from './pecasDaConfiguracao';
 import { Icone } from './icones';
 import { plural } from './util';
 import { Vagas } from './vagas';
@@ -25,7 +26,9 @@ export function SecaoDasEtiquetasDaEdicao({ busca, avisar }: { busca: string; av
       (e) => setFalha(e instanceof Error ? e.message : 'Não consegui ler as etiquetas.'),
     );
   }, []);
-  const podeMudar = pode('pauta');
+  // no celular, só leitura (a etiqueta e a cor), como os turnos
+  const celular = useTelaDeCelular();
+  const podeMudar = pode('pauta') && !celular;
   if (busca && !casaComABusca(busca, 'etiquetas da edição', ...(salva ?? []).map((e) => e.nome))) return null;
   const mudou = !!rascunho && JSON.stringify(rascunho) !== JSON.stringify(salva);
   const recusa = rascunho ? recusaDaListaDaEdicao(rascunho) : '';
@@ -47,18 +50,17 @@ export function SecaoDasEtiquetasDaEdicao({ busca, avisar }: { busca: string; av
     );
   };
   return (
-    <section className="cfg-secao" aria-labelledby="cfg-etiquetas-edicao" data-secao="etiquetas-da-edicao">
-      <TopoDaSecao
+    <SecaoDaConfiguracao
         id="cfg-etiquetas-edicao"
+        secao="etiquetas-da-edicao"
+        icone="etiqueta"
         titulo="Etiquetas da edição"
         ajuda="As etiquetas que quem edita põe em cada claquete da Pauta, no card aberto. Aguardando arte e Alteração são automáticas: aparecem e somem pela regra (as artes da Produção). Ficam no PROMeiro."
         cor={falha ? 'falta' : 'ok'}
         conta={salva ? { n: salva.length, rotulo: plural(salva.length, 'etiqueta', 'etiquetas') } : undefined}
         resumo={salva ? '' : falha ? 'não consegui ler' : 'lendo…'}
-        verTudo={null}
-        alternarVerTudo={() => {}}
-      />
-      <div className="cfg-secao-corpo">
+        mudaNoComputador
+    >
         {falha && <p className="cfg-falha">{falha}</p>}
         <ul className="cfg-etiquetas">
           {/* a etiqueta nova abre a vaga e a tirada fecha (#261) */}
@@ -108,7 +110,6 @@ export function SecaoDasEtiquetasDaEdicao({ busca, avisar }: { busca: string; av
           </div>
         )}
         {rascunho && rascunho.some((e) => !etiquetaComparavel(e.nome)) && <p className="cfg-nota">Dê um nome à etiqueta nova antes de salvar.</p>}
-      </div>
-    </section>
+    </SecaoDaConfiguracao>
   );
 }

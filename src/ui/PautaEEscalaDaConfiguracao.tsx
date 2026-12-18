@@ -13,7 +13,9 @@ import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { FormDaIlha, ICONE_DAS_ILHAS, IlhasRepetidas, type EstadoDasIlhas } from './IlhasNosCadastros';
 import { emOrdem, ilhasRepetidas, rotuloDaIlha } from '../modelo/ilhas';
 import { BotaoDeIncluir, NadaNaBusca } from './pecas';
-import { CabecaDaPagina, SecaoCurta, TopoDaSecao, casaComABusca, plural } from './pecasDaConfiguracao';
+import { CabecaDaPagina, SecaoDaConfiguracao, casaComABusca, plural } from './pecasDaConfiguracao';
+import type { ResumoDaPagina } from './ColunaDaConfiguracao';
+import type { NomeIcone } from './icones';
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
 import './configuracao.css';
 
@@ -30,7 +32,7 @@ const AJUDA_DOS_TURNOS: Record<QualTurno, string> = {
 };
 
 /** O id e o nome da seção de cada lista de turnos. */
-const ID_DA_SECAO: Record<QualTurno, { id: string; secao: string }> = { edicao: { id: 'cfg-turnos', secao: 'turnos' }, arte: { id: 'cfg-turnos-arte', secao: 'turnos-arte' }, plantao: { id: 'cfg-turnos-plantao', secao: 'turnos-plantao' } };
+const ID_DA_SECAO: Record<QualTurno, { id: string; secao: string; icone: NomeIcone }> = { edicao: { id: 'cfg-turnos', secao: 'turnos', icone: 'relogio' }, arte: { id: 'cfg-turnos-arte', secao: 'turnos-arte', icone: 'relogio' }, plantao: { id: 'cfg-turnos-plantao', secao: 'turnos-plantao', icone: 'sirene' } };
 
 /** Quantas mudanças o rascunho de uma lista de turnos tem diante da salva (0: nenhuma). */
 export function mudancasNosTurnos(rascunho: TurnoDaEscala[] | null, salvo: TurnoDaEscala[] | undefined) {
@@ -42,23 +44,11 @@ export function mudancasNosTurnos(rascunho: TurnoDaEscala[] | null, salvo: Turno
 
 /** Uma das seções de turnos (#124, #175, #384): o mesmo topo e a mesma lista, com o nome e a ajuda de cada uma. */
 export function SecaoDosTurnos({ qual, secao, rascunho, podeMudar, mudar }: { qual: QualTurno; secao: { salvo: TurnoDaEscala[]; deFabrica: boolean }; rascunho: TurnoDaEscala[]; podeMudar: boolean; mudar: (t: TurnoDaEscala[]) => void }) {
-  const { id, secao: nome } = ID_DA_SECAO[qual];
+  const { id, secao: nome, icone } = ID_DA_SECAO[qual];
   return (
-    <section className="cfg-secao" aria-labelledby={id} data-secao={nome}>
-      <TopoDaSecao
-        id={id}
-        titulo={DOS_TURNOS[qual].titulo}
-        ajuda={AJUDA_DOS_TURNOS[qual]}
-        conta={{ n: secao.salvo.length, rotulo: plural(secao.salvo.length, 'turno', 'turnos') }}
-        cor="ok"
-        resumo={secao.deFabrica ? 'os de fábrica' : ''}
-        verTudo={null}
-        alternarVerTudo={() => {}}
-      />
-      <div className="cfg-secao-corpo">
-        <ListaDosTurnos qual={qual} turnos={rascunho} podeMudar={podeMudar} mudar={mudar} />
-      </div>
-    </section>
+    <SecaoDaConfiguracao id={id} secao={nome} icone={icone} titulo={DOS_TURNOS[qual].titulo} ajuda={AJUDA_DOS_TURNOS[qual]} conta={{ n: secao.salvo.length, rotulo: plural(secao.salvo.length, 'turno', 'turnos') }} resumo={secao.deFabrica ? 'os de fábrica' : ''} mudaNoComputador>
+      <ListaDosTurnos qual={qual} turnos={rascunho} podeMudar={podeMudar} mudar={mudar} />
+    </SecaoDaConfiguracao>
   );
 }
 
@@ -73,21 +63,9 @@ const deLinhas = (linhas: readonly TurnoDaEscala[]): CodigoDeVersao[] => linhas.
 /** O universo dos códigos de versão (#442): todos da página leem; só o admin muda. */
 function SecaoDosCodigos({ secao, rascunho, podeMudar, mudar }: { secao: { salvo: CodigoDeVersao[]; deFabrica: boolean }; rascunho: CodigoDeVersao[]; podeMudar: boolean; mudar: (c: CodigoDeVersao[]) => void }) {
   return (
-    <section className="cfg-secao" aria-labelledby="cfg-versoes" data-secao="versoes">
-      <TopoDaSecao
-        id="cfg-versoes"
-        titulo="Códigos de versão"
-        ajuda={AJUDA_DOS_CODIGOS}
-        conta={{ n: secao.salvo.length, rotulo: plural(secao.salvo.length, 'código', 'códigos') }}
-        cor="ok"
-        resumo={secao.deFabrica ? 'os de fábrica' : ''}
-        verTudo={null}
-        alternarVerTudo={() => {}}
-      />
-      <div className="cfg-secao-corpo">
-        <ListaDosTurnos qual="versoes" turnos={comoLinhas(rascunho)} podeMudar={podeMudar} mudar={(linhas) => mudar(deLinhas(linhas))} />
-      </div>
-    </section>
+    <SecaoDaConfiguracao id="cfg-versoes" icone="etapas" titulo="Códigos de versão" ajuda={AJUDA_DOS_CODIGOS} conta={{ n: secao.salvo.length, rotulo: plural(secao.salvo.length, 'código', 'códigos') }} resumo={secao.deFabrica ? 'os de fábrica' : ''} mudaNoComputador>
+      <ListaDosTurnos qual="versoes" turnos={comoLinhas(rascunho)} podeMudar={podeMudar} mudar={(linhas) => mudar(deLinhas(linhas))} />
+    </SecaoDaConfiguracao>
   );
 }
 
@@ -115,18 +93,16 @@ function SecaoDasIlhas({ estado, busca, podeMudar }: { estado: EstadoDasIlhas; b
   const tipos = [...new Set(ilhas.map((i) => i.tipo))];
   const pode = podeMudar && !!dados?.podeCadastrar;
   return (
-    <section className="cfg-secao" aria-labelledby="cfg-ilhas" data-secao="ilhas">
-      <TopoDaSecao
-        id="cfg-ilhas"
-        titulo="Ilhas"
-        ajuda="As salas de edição, para escolher a ilha de cada posição da escala da edição (no Montar a pauta). AVID 46, ILHA 46 e só 46 são a mesma sala. Ficam no PROMeiro, não vão ao Teable nem ao Trello. Remover não tira a ilha das posições que já a tinham."
-        conta={dados ? { n: dados.ilhas.length, rotulo: plural(dados.ilhas.length, 'sala', 'salas') } : undefined}
-        cor={falha ? 'falta' : repetidas.size ? 'tem' : 'ok'}
-        resumo={dados ? '' : falha ? 'não consegui ler' : 'lendo…'}
-        verTudo={null}
-        alternarVerTudo={() => {}}
-      />
-      <div className="cfg-secao-corpo">
+    <SecaoDaConfiguracao
+      id="cfg-ilhas"
+      icone="tela"
+      titulo="Ilhas"
+      ajuda="As salas de edição, para escolher a ilha de cada posição da escala da edição (no Montar a pauta). AVID 46, ILHA 46 e só 46 são a mesma sala. Ficam no PROMeiro, não vão ao Teable nem ao Trello. Remover não tira a ilha das posições que já a tinham."
+      conta={dados ? { n: dados.ilhas.length, rotulo: plural(dados.ilhas.length, 'sala', 'salas') } : undefined}
+      cor={falha ? 'falta' : repetidas.size ? 'tem' : 'ok'}
+      resumo={dados ? '' : falha ? 'não consegui ler' : 'lendo…'}
+      mudaNoComputador
+    >
         {falha && <p className="cfg-falha">{falha}</p>}
         {!busca && <IlhasRepetidas estado={estado} />}
         {dados && !dados.ilhas.length && <p className="cfg-nota">Nenhuma ilha cadastrada ainda.</p>}
@@ -163,8 +139,7 @@ function SecaoDasIlhas({ estado, busca, podeMudar }: { estado: EstadoDasIlhas; b
           </div>
         )}
         {pode && aberto && <FormDaIlha estado={estado} desenho={<DesenhoDaIlha />} fechar={() => setAberto(false)} />}
-      </div>
-    </section>
+    </SecaoDaConfiguracao>
   );
 }
 
@@ -218,7 +193,7 @@ export function NomesQueAPautaNaoReconhece({ nomes, teable, ignorar }: { nomes: 
 /** A página Edição (#368, era a Pauta e escala do #218), de quem monta a pauta: os turnos da edição, as ilhas (de quem
     cuida delas), as etiquetas da edição, o cartão do Teams e a Correção de grafia ao lado. A busca da lupa acha o
     turno, a ilha, a etiqueta ou o horário. */
-export function PaginaDaEdicao({ e, ilhas, celular, nomesNovos, avisar = () => {}, grafia }: { e: EstadoDaConfiguracao; ilhas: EstadoDasIlhas; celular: boolean; nomesNovos?: { nomes: NomeNovoDaPauta[]; teable: string; ignorar?: (nome: string) => void }; avisar?: (texto: string) => void; grafia?: () => void }) {
+export function PaginaDaEdicao({ e, ilhas, resumo, celular, nomesNovos, avisar = () => {}, grafia }: { e: EstadoDaConfiguracao; resumo: ResumoDaPagina; ilhas: EstadoDasIlhas; celular: boolean; nomesNovos?: { nomes: NomeNovoDaPauta[]; teable: string; ignorar?: (nome: string) => void }; avisar?: (texto: string) => void; grafia?: () => void }) {
   const [busca, setBusca] = useBuscaDaTela();
   const p = e.daPauta;
   // os turnos da edição, da Escala da edição (os outros os leem, #380); o cartão do Teams, da pauta (#373)
@@ -230,7 +205,7 @@ export function PaginaDaEdicao({ e, ilhas, celular, nomesNovos, avisar = () => {
   const veCodigos = !!p && !!e.rascunhoVersoes && (casaComABusca(busca, 'códigos de versão') || e.rascunhoVersoes.some((c) => casaComABusca(busca, c.codigo, c.significado)));
   return (
     <>
-      <CabecaDaPagina titulo="Edição" quem="quem tem pauta ou escala" celular={celular} />
+      <CabecaDaPagina titulo="Edição" quem="quem tem pauta ou escala" resumo={resumo} />
       <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar turno, ilha, etiqueta, horário ou código" rotulo="Buscar na Edição" />
       {nomesNovos && !busca && <NomesQueAPautaNaoReconhece nomes={nomesNovos.nomes} teable={nomesNovos.teable} ignorar={celular ? undefined : nomesNovos.ignorar} />}
       {turnos && !p ? (
@@ -242,40 +217,35 @@ export function PaginaDaEdicao({ e, ilhas, celular, nomesNovos, avisar = () => {
           {/* as etiquetas da edição (#237): quem monta a pauta edita a lista */}
           <SecaoDasEtiquetasDaEdicao busca={busca} avisar={avisar} />
           {veTeams && p && e.rascunhoTeams && (
-            <section className="cfg-secao" aria-labelledby="cfg-teams" data-secao="teams">
-              <TopoDaSecao
-                id="cfg-teams"
-                titulo="Cartão do Teams"
-                ajuda={AJUDA_DO_TEAMS}
-                conta={{ n: p.teams.horarios.length, rotulo: plural(p.teams.horarios.length, 'horário', 'horários') }}
-                cor={p.teams.falta.length || (p.teams.ultimo && !p.teams.ultimo.ok) ? 'falta' : 'ok'}
-                resumo={p.teams.deFabrica ? 'os do n8n' : ''}
-                verTudo={null}
-                alternarVerTudo={() => {}}
-              />
-              <div className="cfg-secao-corpo">
-                <EstadoDoCartao teams={p.teams} />
-                <ListaDosHorarios horarios={e.rascunhoTeams} podeMudar={e.podeMudarSecao.teams} mudar={e.setRascunhoTeams} />
-              </div>
-            </section>
+            <SecaoDaConfiguracao
+              id="cfg-teams"
+              icone="fala"
+              titulo="Cartão do Teams"
+              ajuda={AJUDA_DO_TEAMS}
+              conta={{ n: p.teams.horarios.length, rotulo: plural(p.teams.horarios.length, 'horário', 'horários') }}
+              cor={p.teams.falta.length || (p.teams.ultimo && !p.teams.ultimo.ok) ? 'falta' : 'ok'}
+              resumo={p.teams.deFabrica ? 'os do n8n' : ''}
+              mudaNoComputador
+            >
+              <EstadoDoCartao teams={p.teams} />
+              <ListaDosHorarios horarios={e.rascunhoTeams} podeMudar={e.podeMudarSecao.teams} mudar={e.setRascunhoTeams} />
+            </SecaoDaConfiguracao>
           )}
           {veCodigos && p && e.rascunhoVersoes && <SecaoDosCodigos secao={p.versoes} rascunho={e.rascunhoVersoes} podeMudar={e.podeMudarSecao.versoes} mudar={e.setRascunhoVersoes} />}
           {/* a Correção de grafia (#267): a página ao lado, de quem tem a manutenção */}
           {veGrafia && (
-            <SecaoCurta
-              id="grafia"
+            <SecaoDaConfiguracao
+              id="cfg-grafia"
+              icone="borracha"
               titulo="Correção de grafia"
               ajuda="As claquetes da pauta da edição com o código de versão fora do padrão, de → para, e as atrações que parecem ser a mesma. Marque, aplique e desfaça."
-              cor="ok"
               resumo="o padrão das versões"
-              acao={
+              extra={
                 <button type="button" className="botao-texto cfg-abrir" onClick={grafia}>
                   Abrir
                 </button>
               }
-            >
-              {null}
-            </SecaoCurta>
+            />
           )}
           {busca && !veEdicao && !veIlhas && !veTeams && !veCodigos && !veGrafia && <NadaNaBusca termo={busca} onde="na Edição" />}
         </div>
@@ -287,7 +257,7 @@ export function PaginaDaEdicao({ e, ilhas, celular, nomesNovos, avisar = () => {
 /** A página Design (#368, era parte da Pauta e escala; chamava Arte até 12/12/2026): os turnos do design (de quem tem a
     escala do design, #373) e a escala do design (#224: todos veem, quem tem a escala do design muda), com a folga, as
     férias, a troca e o plantão. A busca da lupa acha o turno, o horário ou a pessoa do design. */
-export function PaginaDoDesign({ e, celular, avisar = () => {} }: { e: EstadoDaConfiguracao; celular: boolean; avisar?: (texto: string) => void }) {
+export function PaginaDoDesign({ e, resumo, celular, avisar = () => {} }: { e: EstadoDaConfiguracao; resumo: ResumoDaPagina; celular: boolean; avisar?: (texto: string) => void }) {
   const [busca, setBusca] = useBuscaDaTela();
   const [achouNaArte, setAchouNaArte] = useState(true);
   const p = e.daPauta;
@@ -298,7 +268,7 @@ export function PaginaDoDesign({ e, celular, avisar = () => {} }: { e: EstadoDaC
   const vePlantao = e.veSecao.turnosDePlantao && veOsTurnos(busca, e.rascunhoDePlantao, 'turnos de plantão');
   return (
     <>
-      <CabecaDaPagina titulo="Design" quem="quem tem pauta ou escala" celular={celular} />
+      <CabecaDaPagina titulo="Design" quem="quem tem pauta ou escala" resumo={resumo} />
       <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar turno, horário ou designer" rotulo="Buscar no Design" />
       {turnos && !p ? (
         <p className="cfg-lendo">Lendo…</p>

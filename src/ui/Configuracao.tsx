@@ -8,6 +8,7 @@ import { ehDemonstracao } from '../dados/demonstracao';
 import { ilhasRepetidas, rotuloDaIlha } from '../modelo/ilhas';
 import { PAGINAS_DA_CONFIGURACAO, paginaQueAbre, paginasQueVe, type IdDaPagina } from '../modelo/paginasDaConfiguracao';
 import { useTelaDeCelular } from './faixa';
+import { BotaoDeVoltar } from './pecas';
 import { useIlhas } from './IlhasNosCadastros';
 import { ColunaDaConfiguracao, type ResumoDaPagina } from './ColunaDaConfiguracao';
 import { useEstadoDaConfiguracao, type EstadoDaConfiguracao } from './estadoDaConfiguracao';
@@ -91,6 +92,8 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
   const doSistema = (pagina === 'historico' || (pagina === 'portainer' && !ehDemonstracao())) && admin ? pagina : null;
   // a Correção de grafia (#267) mora ao lado da Edição: a coluna marca a Edição (ou a primeira que a pessoa vê)
   const naGrafia = pagina === 'grafia' && haCorrecaoDeGrafia();
+  // no celular, #/configuracao é a lista das páginas
+  const naLista = celular && !pagina;
   const aberta = (noAndamento || doSistema ? 'sistema' : naGrafia ? paginaQueAbre('edicao', permissoes, instancia) : paginaQueAbre(pagina, permissoes, instancia)) ?? 'edicao';
   const estado = useEstadoDaConfiguracao({ avisar, admin, permissoes, celular });
   const ilhas = useIlhas(paginas.some((p) => p.id === 'edicao'), avisar);
@@ -148,22 +151,26 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
     <div className={`pagina configuracao ${celular ? 'no-celular' : ''}`} data-topo={topoDaPagina.estado} data-topo-anima={topoDaPagina.anima || undefined}>
       {topo}
       <div className="cfg-casca">
-        <ColunaDaConfiguracao paginas={paginas} aberta={aberta} resumos={resumos} irPara={irPara} celular={celular} pendencias={pendencias && { n: nPendencias, ir: pendencias }} />
+        {(!celular || naLista) && <ColunaDaConfiguracao paginas={paginas} aberta={aberta} resumos={resumos} irPara={irPara} celular={celular} pendencias={pendencias && { n: nPendencias, ir: pendencias }} />}
+        {!naLista && (
         <main className="cfg" data-pagina={vista} ref={principal}>
+          {celular && (
+            <BotaoDeVoltar className="cfg-voltar" rotulo="Configuração" voltar={() => (window.location.hash = '#/configuracao')} />
+          )}
           {noAndamento ? (
-            <PaginaDoAndamento celular={celular} />
+            <PaginaDoAndamento />
           ) : doSistema === 'historico' ? (
             <PaginaDoHistorico celular={celular} avisar={avisar} />
           ) : doSistema === 'portainer' ? (
-            <PaginaDoPortainer celular={celular} avisar={avisar} />
+            <PaginaDoPortainer avisar={avisar} />
           ) : naGrafia ? (
             <PaginaDaCorrecaoDeGrafia celular={celular} />
           ) : aberta === 'teams' ? (
-            <PaginaDoTeams t={teams} celular={celular} avisar={avisar} />
+            <PaginaDoTeams t={teams} resumo={resumos.teams} celular={celular} avisar={avisar} />
           ) : aberta === 'padeiros' ? (
             <PaginaDosPadeiros p={padeiros} resumo={resumos.padeiros} />
           ) : aberta === 'atracoes' ? (
-            <PaginaDasAtracoes a={atracoes} celular={celular} avisar={avisar} inicio={atracaoNova} />
+            <PaginaDasAtracoes a={atracoes} resumo={resumos.atracoes} celular={celular} avisar={avisar} inicio={atracaoNova} />
           ) : e.falha ? (
             <p className="cfg-falha" role="alert">
               {e.falha}{' '}
@@ -172,19 +179,20 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
               </button>
             </p>
           ) : aberta === 'edicao' ? (
-            <PaginaDaEdicao e={e} ilhas={ilhas} celular={celular} nomesNovos={nomesNovos ?? undefined} avisar={avisar} grafia={haCorrecaoDeGrafia() ? grafia : undefined} />
+            <PaginaDaEdicao e={e} ilhas={ilhas} resumo={resumos.edicao} celular={celular} nomesNovos={nomesNovos ?? undefined} avisar={avisar} grafia={haCorrecaoDeGrafia() ? grafia : undefined} />
           ) : aberta === 'design' ? (
-            <PaginaDoDesign e={e} celular={celular} avisar={avisar} />
+            <PaginaDoDesign e={e} resumo={resumos.design} celular={celular} avisar={avisar} />
           ) : aberta === 'pessoas' ? (
-            <PaginaDasPessoas e={e} celular={celular} avisar={avisar} />
+            <PaginaDasPessoas e={e} resumo={resumos.pessoas} celular={celular} avisar={avisar} />
           ) : aberta === 'filmes' ? (
-            <PaginaDosFilmes e={e} celular={celular} />
+            <PaginaDosFilmes e={e} resumo={resumos.filmes} celular={celular} />
           ) : aberta === 'trello' ? (
-            <PaginaDoTrello e={e} celular={celular} />
+            <PaginaDoTrello e={e} resumo={resumos.trello} />
           ) : (
             <PaginaDoSistema e={e} resumo={resumos.sistema} celular={celular} historico={historico} portainer={portainer} andamento={andamento} />
           )}
         </main>
+        )}
       </div>
 
       {((e.podeMudar && e.nMudancas > 0) || (e.podeMudarTurnos && e.semTrello > 0)) && !e.conferencia && (
@@ -229,7 +237,7 @@ function resumosDasPaginas(e: EstadoDaConfiguracao, ilhas: Parameters<typeof ilh
           n: esperam + novidades,
           cor: esperam + novidades ? 'tem' : 'ok',
           destaque: [esperam && `${plural(esperam, 'pessoa espera', 'pessoas esperam')} o seu OK`, novidades && plural(novidades, 'novidade', 'novidades')].filter(Boolean).join(' · '),
-          partes: [],
+          partes: [plural((p.pessoas ?? []).filter((x) => x.grupo === 'comPapel').length, 'pessoa', 'pessoas'), plural(p.papeis?.length ?? 0, 'papel', 'papéis')],
         };
 
   // Edição (#368, era a Pauta e escala): as ilhas repetidas e o cartão do Teams que não foi
@@ -241,11 +249,11 @@ function resumosDasPaginas(e: EstadoDaConfiguracao, ilhas: Parameters<typeof ilh
     n: repetidas.length + (teamsFalhou ? 1 : 0),
     cor: repetidas.length || teamsFalhou ? 'tem' : 'ok',
     destaque: [...repetidas.map((g) => `${rotuloDaIlha(g[0])} ${g.length === 2 ? 'duas vezes' : `${g.length} vezes`}`), teamsFalhou && (t!.teams.falta.length ? 'o cartão do Teams sem o endereço' : 'o último cartão do Teams não foi')].filter(Boolean).join(' · '),
-    partes: [],
+    partes: [t && plural(t.turnos.salvo.length, 'turno da edição', 'turnos da edição'), ilhas && plural(ilhas.length, 'ilha', 'ilhas'), comTeams && t && plural(t.teams.horarios.length, 'horário do cartão', 'horários do cartão')].filter((x): x is string => !!x),
   };
 
   // Design (#368): os turnos e a escala do design não pedem atenção na coluna
-  const design: ResumoDaPagina = { n: 0, cor: 'ok', destaque: '', partes: [] };
+  const design: ResumoDaPagina = { n: 0, cor: 'ok', destaque: '', partes: t ? [plural(t.turnosDaArte.salvo.length, 'turno do design', 'turnos do design')] : [] };
 
   // Filmes: as exceções (o ligado à mão não pede nada)
   const f = e.estadoFilmes;
@@ -256,7 +264,7 @@ function resumosDasPaginas(e: EstadoDaConfiguracao, ilhas: Parameters<typeof ilh
         n: fe,
         cor: (comTrello && e.secoes.filmes.erro) || e.secoes.filmes.foraDoAr ? 'falta' : fe ? 'tem' : 'ok',
         destaque: e.secoes.filmes.foraDoAr ? 'o Trello não responde' : fe ? `${plural(fe, 'ligação pede', 'ligações pedem')} você` : '',
-        partes: [],
+        partes: [f && plural(f.sessoes.length, 'sessão', 'sessões'), e.rascunhoFilmes?.praca && `os cards vão para a praça ${e.rascunhoFilmes.praca}`, f?.lista.nome && `lista ${f.lista.nome}`].filter((x): x is string => !!x),
       };
 
   // Trello e praças: as exceções das praças e do card
@@ -270,7 +278,7 @@ function resumosDasPaginas(e: EstadoDaConfiguracao, ilhas: Parameters<typeof ilh
         // #436: sem o Trello nesta instância, a falta dele não acende a página
         cor: fora || (comTrello && e.secoes.pracas.erro) ? 'falta' : pe + ce ? 'tem' : 'ok',
         destaque: fora ? 'o Trello não responde' : pe + ce ? plural(pe + ce, 'exceção', 'exceções') : '',
-        partes: [],
+        partes: [e.secoes.conexoes.quadro && `quadro ${e.secoes.conexoes.quadro.nome || e.secoes.conexoes.quadro.id}`, e.completo && plural(e.completo.pracas.length, 'praça', 'praças'), e.estadoCard && comTrello && plural(e.estadoCard.itens.length, 'campo do card', 'campos do card')].filter((x): x is string => !!x),
       };
 
   // Sistema: só chama atenção quando algo está errado

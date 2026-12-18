@@ -46,7 +46,8 @@ export interface OpcoesDaCabeca {
   icone?: NomeIcone;
   ajuda?: string;
   estado?: ReactNode;
-  seta?: 'antes' | 'na-ponta';
+  /** 'nenhuma': o grupo sem corpo (a cabeça não recolhe nem leva a seta) */
+  seta?: 'antes' | 'na-ponta' | 'nenhuma';
 }
 
 export function ArtesQueRecolhem({ n, extra, antes, className = '', rotulo = 'As artes do roteiro', inert, bloco, cabeca, recolhidaSemEscolha = false, children }: Props) {
@@ -150,7 +151,7 @@ export function CabecaQueRecolhe({ id, corpo, titulo, icone, sub, n, rotuloDaCon
     </button>
   );
   return (
-    <header className="hoje-bloco-cabeca recolhe" data-recolhido={recolhido || undefined} data-seta={seta} onClick={alternar}>
+    <header className={`hoje-bloco-cabeca${seta === 'nenhuma' ? '' : ' recolhe'}`} data-recolhido={recolhido || undefined} data-seta={seta} onClick={seta === 'nenhuma' ? undefined : alternar}>
       {seta === 'antes' && botao}
       {icone ? (
         <TituloDaAgenda id={id} icone={icone}>

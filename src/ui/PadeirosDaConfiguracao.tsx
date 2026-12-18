@@ -29,7 +29,7 @@ export function PaginaDosPadeiros({ p, resumo }: { p: EstadoDosPadeiros; resumo:
   const [busca, setBusca] = useBuscaDaTela();
   return (
     <>
-      <CabecaDaPagina titulo="Padeiros" quem="quem cuida dos cadastros" resumo={resumo} celular={false} />
+      <CabecaDaPagina titulo="Padeiros" quem="quem cuida dos cadastros" resumo={resumo} />
       <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar usuário, sigla ou designer" rotulo="Buscar nos Padeiros" />
       <div className="cfg-grade cfg-padeiros">
         <section className="lista-cad" aria-label="Padeiros">

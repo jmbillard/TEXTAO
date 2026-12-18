@@ -14,8 +14,9 @@ import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { BolinhaDeEstado } from './pecas';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { NadaNaBusca } from './pecas';
-import { CabecaDaPagina, CartaoDeExcecao, ListaDeExcecoes, COMO_FOI, COR_DA_OPCAO, LinhaForaDoAr, TopoDaSecao, casaComABusca, comForaDoAr, plural } from './pecasDaConfiguracao';
+import { CabecaDaPagina, CartaoDeExcecao, ListaDeExcecoes, COMO_FOI, COR_DA_OPCAO, LinhaForaDoAr, SecaoDaConfiguracao, casaComABusca, comForaDoAr, plural } from './pecasDaConfiguracao';
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
+import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import './configuracao.css';
 
 /* A página Filmes da Configuração (#218; a seção de antes, #75): para onde vai o card de filme, a etiqueta de cada
@@ -97,17 +98,15 @@ export function SecaoDosFilmes(props: PropsDosFilmes) {
   const ligacoes = estado?.excecoes.filter((l) => l.chave !== estado.praca.chave && (l.problema || !sessoes.has(l.chave))) ?? [];
   const temProblema = !!estado?.praca.problema || ligacoes.length > 0;
   return (
-    <section className="cfg-secao" aria-labelledby="cfg-filmes" data-secao="filmes">
-      <TopoDaSecao
-        id="cfg-filmes"
-        titulo="Para onde vai o card"
-        ajuda={AJUDA_DOS_FILMES}
-        cor={secao.erro || secao.foraDoAr ? 'falta' : estado?.excecoes.some((l) => l.problema) ? 'tem' : 'ok'}
-        resumo={comForaDoAr(estado?.resumo ?? 'sem o quadro do Trello', secao.foraDoAr)}
-        verTudo={null}
-        alternarVerTudo={() => {}}
-      />
-      <div className="cfg-secao-corpo">
+    <SecaoDaConfiguracao
+      mudaNoComputador
+      id="cfg-filmes"
+      icone="noCard"
+      titulo="Para onde vai o card"
+      ajuda={AJUDA_DOS_FILMES}
+      cor={secao.erro || secao.foraDoAr ? 'falta' : estado?.excecoes.some((l) => l.problema) ? 'tem' : 'ok'}
+      resumo={comForaDoAr(estado?.resumo ?? 'sem o quadro do Trello', secao.foraDoAr)}
+    >
         {secao.foraDoAr && <LinhaForaDoAr f={secao.foraDoAr} />}
         {secao.erro && !secao.estado && <p className="cfg-falha">{secao.erro}</p>}
         <div className="cfg-filmes-praca">
@@ -155,8 +154,7 @@ export function SecaoDosFilmes(props: PropsDosFilmes) {
           </ListaDeExcecoes>
         )}
         {secao.avisoDasSessoes && <p className="cfg-nota">{secao.avisoDasSessoes}</p>}
-      </div>
-    </section>
+    </SecaoDaConfiguracao>
   );
 }
 
@@ -206,9 +204,15 @@ function SecaoDasSessoes({ estado, podeMudar, escolher, desfazer, busca }: Props
     );
   };
   return (
-    <section className="cfg-secao" aria-labelledby="cfg-sessoes" data-secao="sessoes">
-      <TopoDaSecao id="cfg-sessoes" titulo="Etiqueta de cada sessão" ajuda="A etiqueta que vai no card de cada sessão de filme, além da de todos. O PROMeiro liga pelo nome da sessão; a ligada à mão (como a IGNORAR, que deixa a sessão sem etiqueta de propósito) fica junta, numa linha só." cor="ok" resumo="agrupadas pela etiqueta" verTudo={null} alternarVerTudo={() => {}} />
-      <div className="cfg-secao-corpo">
+    <SecaoDaConfiguracao
+      mudaNoComputador
+      id="cfg-sessoes"
+      icone="etiqueta"
+      titulo="Etiqueta de cada sessão"
+      ajuda="A etiqueta que vai no card de cada sessão de filme, além da de todos. O PROMeiro liga pelo nome da sessão; a ligada à mão (como a IGNORAR, que deixa a sessão sem etiqueta de propósito) fica junta, numa linha só."
+      cor="ok"
+      resumo="agrupadas pela etiqueta"
+    >
         {!estado.sessoes.length && <p className="cfg-nota">Nenhuma sessão de filme no cadastro de atrações.</p>}
         {grupos.map((g) => (
           <div key={g.chave} className="cfg-grupo-sessoes" data-grupo={g.mao ? g.etiqueta : g.chave === 'sem' ? 'sem etiqueta própria' : 'pelo nome'}>
@@ -233,8 +237,7 @@ function SecaoDasSessoes({ estado, podeMudar, escolher, desfazer, busca }: Props
             <div className="cfg-sessoes">{g.sessoes.map((s) => pill(s, g.chave === 'nome'))}</div>
           </div>
         ))}
-      </div>
-    </section>
+    </SecaoDaConfiguracao>
   );
 }
 
@@ -281,16 +284,21 @@ function NumeroDaLeitura({ rotulo, chave, valor, numero, padrao, podeMudar, muda
 /** A leitura da prévia: a pausa entre as páginas e a espera por página, e os pôsteres das prévias. */
 function SecaoDaPrevia({ estado, rascunho, podeMudar, mudar }: PropsDosFilmes & { estado: EstadoDosFilmes }) {
   return (
-    <section className="cfg-secao" aria-labelledby="cfg-previa" data-secao="previa">
-      <TopoDaSecao id="cfg-previa" titulo="Leitura da prévia" ajuda="Quanto o PROMeiro espera entre as páginas da prévia do filme e por cada página, em segundos. Vazio, vale o padrão. E os pôsteres das prévias, num pacote .zip." cor="ok" resumo={estado.pausa.como === 'padrao' && estado.espera.como === 'padrao' ? 'os padrões' : 'configurada'} verTudo={null} alternarVerTudo={() => {}} />
-      <div className="cfg-secao-corpo">
+    <SecaoDaConfiguracao
+      mudaNoComputador
+      id="cfg-previa"
+      icone="olho"
+      titulo="Leitura da prévia"
+      ajuda="Quanto o PROMeiro espera entre as páginas da prévia do filme e por cada página, em segundos. Vazio, vale o padrão. E os pôsteres das prévias, num pacote .zip."
+      cor="ok"
+      resumo={estado.pausa.como === 'padrao' && estado.espera.como === 'padrao' ? 'os padrões' : 'configurada'}
+    >
         <div className="cfg-tudo">
           <NumeroDaLeitura rotulo="Pausa entre páginas" chave="filmes.pausa" valor={rascunho.pausaMs} numero={estado.pausa} padrao={PAUSA_PADRAO_MS} podeMudar={podeMudar} mudar={(ms) => mudar({ pausaMs: ms })} />
           <NumeroDaLeitura rotulo="Espera por página" chave="filmes.espera" valor={rascunho.esperaMs} numero={estado.espera} padrao={ESPERA_PADRAO_MS} podeMudar={podeMudar} mudar={(ms) => mudar({ esperaMs: ms })} />
         </div>
         <PosteresDaPrevia podeMudar={podeMudar} />
-      </div>
-    </section>
+    </SecaoDaConfiguracao>
   );
 }
 
@@ -327,17 +335,16 @@ function SecaoDosCaminhos({ podeMudar }: { podeMudar: boolean }) {
   const exemplo = regra ? caminhosAutomaticos(FILME_DE_EXEMPLO, regra) : null;
   const escritas = regra ? OS_CAMINHOS.filter((c) => regra[c.id]).length : 0;
   return (
-    <section className="cfg-secao" aria-labelledby="cfg-caminhos-dos-filmes" data-secao="caminhos-dos-filmes">
-      <TopoDaSecao
-        id="cfg-caminhos-dos-filmes"
-        titulo="Caminhos dos filmes"
-        ajuda="O Projeto e a Saída de todos os filmes, com os tokens, como o tipo FILME do Padeiro: seguem o título e o ano de cada filme, e mudar o título muda o caminho. Só o caminho posto à mão na ficha do filme não segue a regra; apagá-lo volta a ela. O card do filme, o card da sessão ligada ao filme e o Padeiro usam esses caminhos. O PROMeiro não cria nem renomeia pastas no servidor."
-        cor={falha ? 'falta' : escritas === 2 ? 'ok' : 'tem'}
-        resumo={!regra ? 'lendo' : escritas === 2 ? 'vale para todos os filmes sem caminho à mão' : escritas ? 'falta uma das pastas' : 'sem regra: só valem os caminhos à mão'}
-        verTudo={null}
-        alternarVerTudo={() => {}}
-      />
-      <div className="cfg-secao-corpo cfg-caminhos-dos-filmes">
+    <SecaoDaConfiguracao
+      mudaNoComputador
+      id="cfg-caminhos-dos-filmes"
+      className="cfg-caminhos-dos-filmes"
+      icone="pasta"
+      titulo="Caminhos dos filmes"
+      ajuda="O Projeto e a Saída de todos os filmes, com os tokens, como o tipo FILME do Padeiro: seguem o título e o ano de cada filme, e mudar o título muda o caminho. Só o caminho posto à mão na ficha do filme não segue a regra; apagá-lo volta a ela. O card do filme, o card da sessão ligada ao filme e o Padeiro usam esses caminhos. O PROMeiro não cria nem renomeia pastas no servidor."
+      cor={falha ? 'falta' : escritas === 2 ? 'ok' : 'tem'}
+      resumo={!regra ? 'lendo' : escritas === 2 ? 'vale para todos os filmes sem caminho à mão' : escritas ? 'falta uma das pastas' : 'sem regra: só valem os caminhos à mão'}
+    >
         {falha && <p className="cfg-nota">{falha}</p>}
         {regra &&
           OS_CAMINHOS.map((c) => {
@@ -360,8 +367,7 @@ function SecaoDosCaminhos({ podeMudar }: { podeMudar: boolean }) {
               </div>
             );
           })}
-      </div>
-    </section>
+    </SecaoDaConfiguracao>
   );
 }
 
@@ -387,17 +393,16 @@ function SecaoDoEspelho({ podeMudar }: { podeMudar: boolean }) {
   const ligados = campos.filter((c) => c.campo).length;
   const comProblema = campos.some((c) => c.problema);
   return (
-    <section className="cfg-secao" aria-labelledby="cfg-espelho-dos-filmes" data-secao="espelho-dos-filmes">
-      <TopoDaSecao
-        id="cfg-espelho-dos-filmes"
-        titulo="Espelho no Teable"
-        ajuda="O Projeto e a Saída de cada filme também vão para dois campos de texto da tabela filmes do Teable, criados à mão lá. Ligue cada um pelo nome: o PROMeiro confere se o campo existe e é de texto. Ao ligar, todos os filmes vão uma vez; depois, cada filme gravado vai junto. O que o PROMeiro grava vale: o Teable é espelho."
-        cor={falha || comProblema ? 'falta' : ligados === 2 ? 'ok' : 'tem'}
-        resumo={!espelho ? (falha ? 'não li' : 'lendo') : comProblema ? 'um campo não confere' : ligados === 2 ? 'o Projeto e a Saída vão ao Teable' : ligados ? (campos.find((c) => c.campo)?.id === 'projeto' ? 'só o Projeto vai ao Teable' : 'só a Saída vai ao Teable') : 'desligado: nada vai ao Teable'}
-        verTudo={null}
-        alternarVerTudo={() => {}}
-      />
-      <div className="cfg-secao-corpo cfg-caminhos-dos-filmes">
+    <SecaoDaConfiguracao
+      mudaNoComputador
+      id="cfg-espelho-dos-filmes"
+      className="cfg-caminhos-dos-filmes"
+      icone="duplicar"
+      titulo="Espelho no Teable"
+      ajuda="O Projeto e a Saída de cada filme também vão para dois campos de texto da tabela filmes do Teable, criados à mão lá. Ligue cada um pelo nome: o PROMeiro confere se o campo existe e é de texto. Ao ligar, todos os filmes vão uma vez; depois, cada filme gravado vai junto. O que o PROMeiro grava vale: o Teable é espelho."
+      cor={falha || comProblema ? 'falta' : ligados === 2 ? 'ok' : 'tem'}
+      resumo={!espelho ? (falha ? 'não li' : 'lendo') : comProblema ? 'um campo não confere' : ligados === 2 ? 'o Projeto e a Saída vão ao Teable' : ligados ? (campos.find((c) => c.campo)?.id === 'projeto' ? 'só o Projeto vai ao Teable' : 'só a Saída vai ao Teable') : 'desligado: nada vai ao Teable'}
+    >
         {falha && <p className="cfg-nota">{falha}</p>}
         {espelho &&
           CAMPOS_DO_ESPELHO.map((c) => {
@@ -423,13 +428,12 @@ function SecaoDoEspelho({ podeMudar }: { podeMudar: boolean }) {
             {plural(espelho.inteiro.filmes, 'filme espelhado', 'filmes espelhados')} de uma vez em {quandoFoi(espelho.inteiro.em)}
           </p>
         )}
-      </div>
-    </section>
+    </SecaoDaConfiguracao>
   );
 }
 
 /** A página Filmes (#218): para onde vai o card, a etiqueta de cada sessão (agrupadas) e a leitura da prévia. */
-export function PaginaDosFilmes({ e, celular }: { e: EstadoDaConfiguracao; celular: boolean }) {
+export function PaginaDosFilmes({ e, resumo, celular }: { e: EstadoDaConfiguracao; resumo: ResumoDaPagina; celular: boolean }) {
   const [busca, setBusca] = useBuscaDaTela();
   const pronto = e.secoes && e.rascunhoFilmes && e.completo;
   const props: PropsDosFilmes | null = pronto
@@ -446,7 +450,7 @@ export function PaginaDosFilmes({ e, celular }: { e: EstadoDaConfiguracao; celul
   const veSessoes = !!estado && estado.sessoes.some((s) => casaComABusca(busca, s.sessao, s.nome));
   return (
     <>
-      <CabecaDaPagina titulo="Filmes" quem="só o admin" celular={celular} />
+      <CabecaDaPagina titulo="Filmes" quem="só o admin" resumo={resumo} />
       <BuscaDaTela valor={busca} mudar={setBusca} ativa={!e.escolhaFilmes} dica="Buscar sessão ou etiqueta" rotulo="Buscar nos Filmes" />
       {!props ? (
         <p className="cfg-lendo">{comTrello ? 'Lendo o quadro do Trello…' : 'Lendo…'}</p>

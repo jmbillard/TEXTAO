@@ -76,7 +76,7 @@ const Link = ({ url, children }: { url: string; children: string }) =>
 const BOLINHA: Record<TicketDoPainel['situacao'], string> = { 'em andamento': 'produzindo', aberto: 'entrada', fechado: 'entregue' };
 const ESPERA: Record<NonNullable<TicketDoPainel['espera']>, string> = { 'precisa-info': 'precisa de informação', 'precisa-triagem': 'precisa de triagem', 'pronto-para-humano': 'pronto para você' };
 
-export function PaginaDoAndamento({ celular }: { celular: boolean }) {
+export function PaginaDoAndamento() {
   const { dados, falha, lendo, carregar } = useAndamento();
   const [busca, setBusca] = useBuscaDaTela();
   // o "lido há N min" anda sozinho
@@ -93,7 +93,7 @@ export function PaginaDoAndamento({ celular }: { celular: boolean }) {
 
   return (
     <div className="andamento">
-      <CabecaDaPagina titulo="Andamento" quem="só o admin" resumo={resumoDoAndamento(dados, falha)} celular={celular} />
+      <CabecaDaPagina titulo="Andamento" quem="só o admin" resumo={resumoDoAndamento(dados, falha)} />
       <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar um ticket ou um critério" rotulo="Buscar no Andamento" />
       {falha ? (
         <p className="cfg-falha" role="alert">

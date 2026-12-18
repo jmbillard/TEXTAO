@@ -13,8 +13,9 @@ import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { BotaoDeIncluir, NadaNaBusca } from './pecas';
 import { Chips } from './pecasDosCadastros';
-import { AvisoDoN8n, CabecaDaPagina, CartaoDeExcecao, ListaDeExcecoes, COMO_FOI, COR_DA_OPCAO, LinhaForaDoAr, TopoDaSecao, casaComABusca, comForaDoAr, plural } from './pecasDaConfiguracao';
+import { AvisoDoN8n, CabecaDaPagina, CartaoDeExcecao, ListaDeExcecoes, COMO_FOI, COR_DA_OPCAO, LinhaForaDoAr, SecaoDaConfiguracao, VerTudo, casaComABusca, comForaDoAr, plural } from './pecasDaConfiguracao';
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
+import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import './configuracao.css';
 import { useDeslize } from './movimentoDasProducoes';
 
@@ -139,19 +140,17 @@ export function SecaoDasPracas(props: PropsDaSecao) {
   const comTrello = temConector('trello');
   const erro = comTrello ? secao.erro : undefined;
   return (
-    <section className="cfg-secao" aria-labelledby="cfg-pracas">
-      <TopoDaSecao
-        id="cfg-pracas"
-        // sem o Trello, a página já se chama Praças: a seção não repete o nome
-        titulo={comTrello ? 'Praças' : 'Regras das praças'}
-        ajuda={comTrello ? AJUDA_DAS_PRACAS : AJUDA_DAS_PRACAS_SEM_TRELLO}
-        cor={erro || secao.foraDoAr ? 'falta' : temProblema ? 'tem' : 'ok'}
-        conta={{ n: rascunho.pracas.length, rotulo: plural(rascunho.pracas.length, 'praça', 'praças') }}
-        resumo={comForaDoAr(estado?.resumo ?? (comTrello ? 'sem o quadro do Trello' : ''), secao.foraDoAr)}
-        verTudo={estado ? verTudo : null}
-        alternarVerTudo={alternarVerTudo}
-      />
-      <div className="cfg-secao-corpo">
+    <SecaoDaConfiguracao
+      mudaNoComputador
+      id="cfg-pracas"
+      icone="pino"
+      titulo={comTrello ? 'Praças' : 'Regras das praças'}
+      ajuda={comTrello ? AJUDA_DAS_PRACAS : AJUDA_DAS_PRACAS_SEM_TRELLO}
+      cor={erro || secao.foraDoAr ? 'falta' : temProblema ? 'tem' : 'ok'}
+      conta={{ n: rascunho.pracas.length, rotulo: plural(rascunho.pracas.length, 'praça', 'praças') }}
+      resumo={comForaDoAr(estado?.resumo ?? (comTrello ? 'sem o quadro do Trello' : ''), secao.foraDoAr)}
+      extra={estado && <VerTudo aberto={verTudo} alternar={alternarVerTudo} />}
+    >
         {secao.foraDoAr && <LinhaForaDoAr f={secao.foraDoAr} />}
         {erro && <p className="cfg-falha">{erro}</p>}
         {estado && estado.excecoes.length > 0 && <Excecoes {...props} estado={estado} />}
@@ -165,8 +164,7 @@ export function SecaoDasPracas(props: PropsDaSecao) {
           </div>
         )}
         {verTudo && estado && <TudoDasPracas {...props} estado={estado} />}
-      </div>
-    </section>
+    </SecaoDaConfiguracao>
   );
 }
 
@@ -696,18 +694,18 @@ export function SecaoDoCard(props: PropsDoCard) {
   const sumiuDoFilme = estado?.doFilme.some((l) => l.problema) ?? false;
   const corpo = !!secao.erro || !!secao.foraDoAr || temProblema || sumiuDoFilme || (verTudo && !!estado);
   return (
-    <section className="cfg-secao" aria-labelledby="cfg-card" data-secao="card">
-      <TopoDaSecao
-        id="cfg-card"
-        titulo="Card"
-        ajuda={AJUDA_DO_CARD}
-        cor={secao.erro || secao.foraDoAr ? 'falta' : temProblema || sumiuDoFilme ? 'tem' : 'ok'}
-        resumo={comForaDoAr(estado?.resumo ?? 'sem o quadro do Trello', secao.foraDoAr)}
-        verTudo={estado ? verTudo : null}
-        alternarVerTudo={alternarVerTudo}
-      />
+    <SecaoDaConfiguracao
+      id="cfg-card"
+      icone="noCard"
+      titulo="Card"
+      ajuda={AJUDA_DO_CARD}
+      cor={secao.erro || secao.foraDoAr ? 'falta' : temProblema || sumiuDoFilme ? 'tem' : 'ok'}
+      resumo={comForaDoAr(estado?.resumo ?? 'sem o quadro do Trello', secao.foraDoAr)}
+      extra={estado && <VerTudo aberto={verTudo} alternar={alternarVerTudo} />}
+      mudaNoComputador
+    >
       {corpo && (
-        <div className="cfg-secao-corpo">
+        <>
           {secao.foraDoAr && <LinhaForaDoAr f={secao.foraDoAr} />}
           {secao.erro && !secao.estado && <p className="cfg-falha">{secao.erro}</p>}
           {estado && (temProblema || sumiuDoFilme) && (
@@ -740,9 +738,9 @@ export function SecaoDoCard(props: PropsDoCard) {
             </ListaDeExcecoes>
           )}
           {verTudo && estado && <TudoDoCard {...props} estado={estado} />}
-        </div>
+        </>
       )}
-    </section>
+    </SecaoDaConfiguracao>
   );
 }
 
@@ -868,7 +866,7 @@ export function Escolher({ escolha, quadro, rascunho, estado, ligar, fechar }: {
 /** A página Trello e praças (#218): as Praças, na ordem em que as regras valem, e os campos do Card. A busca da lupa
     mostra só a seção que tem o que se busca (a sigla, o nome ou a palavra de uma praça; o campo do card, com tudo à
     vista). A lista das praças fica inteira: a ordem é a delas. */
-export function PaginaDoTrello({ e, celular }: { e: EstadoDaConfiguracao; celular: boolean }) {
+export function PaginaDoTrello({ e, resumo }: { e: EstadoDaConfiguracao; resumo: ResumoDaPagina }) {
   const [verTudo, setVerTudo] = useState(false);
   const [verTudoCard, setVerTudoCard] = useState(false);
   const [busca, setBusca] = useBuscaDaTela();
@@ -881,7 +879,7 @@ export function PaginaDoTrello({ e, celular }: { e: EstadoDaConfiguracao; celula
   const titulo = nomeDaPagina({ id: 'trello', nome: 'Trello e praças' }, { trello: comTrello });
   return (
     <>
-      <CabecaDaPagina titulo={titulo} quem="só o admin" celular={celular} />
+      <CabecaDaPagina titulo={titulo} quem="só o admin" resumo={resumo} />
       <BuscaDaTela valor={busca} mudar={setBusca} ativa={!e.escolha && !e.escolhaCard} dica={comTrello ? 'Buscar praça ou campo do card' : 'Buscar praça'} rotulo={comTrello ? 'Buscar no Trello e praças' : 'Buscar nas Praças'} />
       {!pronto ? (
         <p className="cfg-lendo">{comTrello ? 'Lendo o quadro do Trello…' : 'Lendo…'}</p>

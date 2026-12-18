@@ -6,12 +6,11 @@
 .cfg-cabeca { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin: 8px 0 26px; }
 .cfg-cabeca h1 { font: 400 46px/1.05 var(--serifa); letter-spacing: -0.01em; margin: 0; color: var(--tinta); }
 .cfg-so-admin { display: inline-flex; align-items: center; gap: 5px; font: 500 12.5px var(--sans); color: var(--tinta2); background: var(--neutro); border-radius: 99px; padding: 4px 10px; }
-.cfg-so-consulta { margin: -14px 0 18px; font: 500 13px var(--sans); color: var(--tinta3); }
 .cfg-lendo, .cfg-falha { font: 500 14px var(--sans); color: var(--tinta3); }
 .cfg-falha { margin: 0 0 12px; }
 
 /* ---------- a seção ---------- */
-.cfg-secao { background: var(--papel); border: 1px solid var(--regua); border-radius: 18px; padding: 20px 20px 18px; margin-bottom: 16px; }
+.cfg-secao { margin-bottom: 16px; }
 .cfg-secao-topo { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .cfg-secao-topo h2 { font: 400 26px/1.1 var(--serifa); margin: 0; color: var(--tinta); }
 .cfg-secao-topo .espaco { flex: 1; }
@@ -479,10 +478,9 @@ button.cfg-nome-da-praca:focus-visible { outline: 2px solid var(--ultra); outlin
 .cfg-resumo.tem::before { background: var(--ultra); }
 .cfg-resumo.falta::before { background: var(--falta); }
 .cfg-resumo b { color: var(--tinta); font-weight: 600; }
-.cfg-casca .cfg-so-consulta { margin: -12px 0 18px; }
 
-/* as seções em duas colunas, quando cabem (a Edição, a Arte, o Sistema) */
-.cfg-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; align-items: start; }
+/* os grupos numa coluna só: em duas, um grupo alto ao lado de um baixo deixava um buraco do tamanho de um cartão */
+.cfg-grade { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
 .cfg-grade > .cfg-secao { margin: 0; min-width: 0; }
 .cfg-grade > .nada-na-busca { grid-column: 1 / -1; }
 
@@ -538,15 +536,20 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
   .cfg-casca { grid-template-columns: 224px minmax(0, 1fr); gap: 20px; }
   .cfg-pag { font-size: 14.5px; gap: 10px; padding: 0 10px 0 12px; }
 }
-/* no celular, a coluna vira a fila de pílulas no topo, que rola de lado */
+/* no celular, a coluna é a lista das páginas (#/configuracao), uma linha por página com a seta; a página aberta
+   volta a ela pelo "‹ Configuração" */
 @media (max-width: 600px) {
   .cfg-casca, .cfg-casca:has(.cfg-coluna[data-recolhida]) { display: block; padding: 0 16px; }
-  .cfg-coluna { position: static; padding-top: 12px; }
-  .cfg-pags, .cfg-pags-pe { flex-direction: row; flex: none; gap: 8px; margin: 0; padding: 0; border: 0; }
-  .cfg-coluna { flex-direction: row; overflow-x: auto; scrollbar-width: none; gap: 8px; margin: 0 -16px; padding-left: 16px; padding-right: 16px; }
-  .cfg-pag { height: 40px; border-radius: 99px; padding: 0 14px; border: 1px solid var(--regua); background: var(--papel); }
-  .cfg-pag-ico { display: none; }
-  .cfg-pag[aria-current='page'] { background: var(--tinta); color: var(--papel); box-shadow: none; border-color: var(--tinta); }
+  .cfg-coluna { position: static; padding-top: 18px; gap: 6px; }
+  .cfg-coluna-topo { padding: 0 0 12px 2px; }
+  .cfg-coluna-titulo { font-size: 34px; overflow: visible; }
+  .cfg-pags { gap: 2px; }
+  .cfg-pags-pe { margin-top: 12px; padding-top: 12px; }
+  .cfg-pag { height: 52px; gap: 14px; padding: 0 6px 0 12px; font-size: 16px; color: var(--tinta); }
+  .cfg-pag:active { background: var(--neutro); }
+  .cfg-pag-seta { display: grid; place-items: center; flex: none; width: 24px; color: var(--tinta3); }
+  .cfg-casca > .cfg { padding-top: 8px; }
+  .cfg-voltar { min-height: 44px; margin-left: -2px; }
   .cfg-casca .cfg-cabeca h1 { font-size: 34px; }
   .cfg-resumo { font-size: 14.5px; }
   .cfg-grupo-sessoes, .cfg-ilhas-tipo { grid-template-columns: minmax(0, 1fr); }
@@ -956,3 +959,69 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 .cfg-escolher.folha-que-sobe li button { min-height: 44px; }
 @keyframes folha-que-sobe { from { opacity: 0; transform: translateY(24px); } }
 @media (prefers-reduced-motion: reduce) { .cfg-escolher.folha-que-sobe { animation: none; } }
+
+/* ---------- o grupo (a SecaoDaConfiguracao): o cartão de grupo do Hoje com a CabecaQueRecolhe ---------- */
+.cfg-secao.cartao-do-grupo { --recuo-do-cartao: 18px; padding: 0 var(--recuo-do-cartao) 16px; margin: 0 0 20px; overflow: visible; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; transition: grid-template-rows var(--dobra) var(--suave), padding-bottom var(--dobra) var(--suave); }
+.cfg-grade > .cfg-secao { margin: 0; }
+.cfg-secao[data-recolhido] { grid-template-rows: auto 0fr; padding-bottom: 0; }
+.cfg-secao:not(:has(> .cfg-secao-corpo)) { padding-bottom: 0; }
+.cfg-secao:not(:has(> .cfg-secao-corpo)) > .hoje-bloco-cabeca { border-bottom-color: transparent; }
+.cfg-secao > .hoje-bloco-cabeca { box-sizing: border-box; min-height: 60px; margin-inline: calc(-1 * var(--recuo-do-cartao)); padding: 12px var(--recuo-do-cartao); border-radius: 13px 13px 0 0; flex-wrap: wrap; row-gap: 4px; align-items: center; }
+.cfg-secao > .hoje-bloco-cabeca[data-recolhido], .cfg-secao:not(:has(> .cfg-secao-corpo)) > .hoje-bloco-cabeca { border-radius: 13px; }
+.cfg-secao > .hoje-bloco-cabeca h2.titulo-da-agenda { font-size: 24px; min-width: 0; }
+.cfg-secao > .hoje-bloco-cabeca > .prod-grupo-chev { margin: 0 -6px 0 auto; }
+/* a ação e a seta ficam na ponta direita */
+.cfg-secao > .hoje-bloco-cabeca > .cabeca-extra { margin-left: auto; }
+.cfg-secao > .hoje-bloco-cabeca > .cabeca-extra ~ .prod-grupo-chev { margin-left: 4px; }
+.cfg-secao > .hoje-bloco-cabeca .cabeca-estado { flex-basis: 100%; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+.cfg-secao > .hoje-bloco-cabeca .cabeca-estado:empty { display: none; }
+.cfg-secao > .hoje-bloco-cabeca .cabeca-estado > .cfg-estado { margin: 0; font-size: 14px; }
+.cfg-cabeca-acao { display: inline-flex; align-items: center; gap: 10px; }
+.cfg-cabeca-acao .botao, .cfg-ver-tudo { white-space: nowrap; }
+.cfg-no-computador { color: var(--tinta3); }
+.cfg-secao > .cfg-secao-corpo { margin-top: 14px; min-height: 0; opacity: 1; overflow: visible; transition: opacity var(--medio) var(--suave), overflow 0s var(--dobra), visibility 0s, margin-top var(--dobra) var(--suave); transition-behavior: allow-discrete; }
+.cfg-secao[data-recolhido] > .cfg-secao-corpo { opacity: 0; visibility: hidden; margin-top: 0; overflow: hidden; transition: opacity var(--rapido) var(--suave), overflow 0s, visibility 0s var(--dobra), margin-top var(--dobra) var(--suave); }
+@media (max-width: 700px) {
+  .cfg-secao.cartao-do-grupo { --recuo-do-cartao: 14px; }
+  .cfg-secao > .hoje-bloco-cabeca { column-gap: 8px; }
+  .cfg-secao > .hoje-bloco-cabeca h2.titulo-da-agenda { font-size: 22px; flex: 0 1 auto; order: 1; max-width: calc(100% - 140px); }
+  .cfg-secao > .hoje-bloco-cabeca > .prod-conta { order: 2; }
+  .cfg-secao > .hoje-bloco-cabeca > .cabeca-ajuda { order: 3; }
+  /* a seta e o "?" nunca saem da primeira linha; a ação desce para a linha do estado */
+  .cfg-secao > .hoje-bloco-cabeca > .prod-grupo-chev { order: 5; margin-left: auto; }
+  .cfg-secao > .hoje-bloco-cabeca::after { content: ''; flex-basis: 100%; height: 0; order: 6; }
+  .cfg-secao > .hoje-bloco-cabeca > .cabeca-estado { order: 7; flex: 1 1 0; }
+  .cfg-secao > .hoje-bloco-cabeca > .cabeca-extra { order: 8; flex: none; margin-left: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cfg-secao, .cfg-secao > .cfg-secao-corpo { transition: none; }
+}
+
+/* nada de caixa dentro do cartão: as listas do grupo viram linhas com o fio */
+.cfg-secao .cfg-turnos, .cfg-secao .cfg-teams, .cfg-secao .cfg-pracas, .cfg-secao .cfg-checks { background: none; border: 0; border-radius: 0; }
+.cfg-secao .cfg-turnos .cfg-turno.cfg-turno { border-radius: 0; padding-inline: 0; }
+.cfg-secao .cfg-teams-h.cfg-teams-h, .cfg-secao .cfg-teams-w.cfg-teams-w, .cfg-secao .cfg-checks li { padding-inline: 0; }
+.cfg-secao .cfg-praca.nova { border-radius: 0; }
+.cfg-secao .cfg-etiquetas { --vaga-gap: 0px; gap: 0; }
+.cfg-secao .cfg-etiquetas .cfg-etiqueta { padding: 10px 0; }
+.cfg-secao .cfg-etiquetas > * + * .cfg-etiqueta, .cfg-secao .cfg-etiquetas > .cfg-etiqueta + .cfg-etiqueta { border-top: 1px solid var(--regua); }
+.cfg-secao .cfg-exc { background: none; border: 0; border-radius: 10px; padding: 10px 0; }
+.cfg-secao .cfg-exc.problema { background: color-mix(in srgb, var(--ultra) 7%, transparent); padding-inline: 12px; }
+.cfg-secao .cfg-tabela-pessoas, .cfg-secao .cfg-matriz-caixa, .cfg-secao .cfg-tabela-atracoes { background: none; border: 0; border-radius: 0; }
+.cfg-secao .cfg-tp-cabeca { border-bottom: 1px solid var(--regua); background: none; border-radius: 0; }
+.cfg-secao .cfg-tp-corpo > .vaga-y:last-child .cfg-tp-linha { border-radius: 0; }
+.cfg-secao-corpo > .cfg-lig:first-child { border-top: 0; }
+.cfg-secao .cfg-tudo { border-top: 0; padding-top: 0; }
+.cfg-secao .cfg-tudo-l { border-bottom: 1px solid var(--regua); padding: 9px 0; }
+.cfg-secao .cfg-tudo-l:last-child { border-bottom: 0; }
+.cfg-secao .cfg-escala-arte table, .cfg-secao .cfg-arte-grade, .cfg-escala-arte .cfg-arte-grade, .cfg-escala-arte table { background: none; border: 0; border-radius: 0; }
+.cfg-secao .cfg-papeis .cfg-papel.cfg-papel { box-shadow: none; background: none; border: 0; border-radius: 0; padding-inline: 0; }
+.cfg-secao .conferencia, .cfg-secao .resultado-importacao { background: none; border: 0; border-radius: 0; }
+
+/* o alvo de toque: 24 px no computador e 44 px no celular, sem mudar o desenho */
+.cfg-ajuda > button, .cfg-abrir, .cfg-ver-tudo, .cfg-etiqueta-tom, .cfg-etiqueta-tirar { position: relative; }
+.cfg-ajuda > button::after, .cfg-abrir::after, .cfg-ver-tudo::after, .cfg-etiqueta-tom::after, .cfg-etiqueta-tirar::after { content: ''; position: absolute; top: 50%; left: 50%; width: max(100%, 24px); height: max(100%, 24px); transform: translate(-50%, -50%); }
+@media (max-width: 700px) {
+  .cfg-ajuda > button::after, .cfg-abrir::after, .cfg-ver-tudo::after { width: max(100%, 44px); height: max(100%, 44px); }
+}
+.cfg-etiqueta-tons { gap: 10px; }

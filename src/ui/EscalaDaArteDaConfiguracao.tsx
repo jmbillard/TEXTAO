@@ -9,7 +9,7 @@ import { BalaoDeEscolha, type OpcaoDoBalao } from './BalaoDeEscolha';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
 import { Icone } from './icones';
 import { Vazio } from './pecas';
-import { TopoDaSecao, casaComABusca, plural, quandoFoi } from './pecasDaConfiguracao';
+import { SecaoDaConfiguracao, casaComABusca, plural, quandoFoi } from './pecasDaConfiguracao';
 import { SemanaDaEscala, type CelulaDaSemana, type LinhaDaSemana } from './SemanaDaEscala';
 import { Vagas } from './vagas';
 import './configuracao.css';
@@ -108,18 +108,18 @@ export function SecaoDaEscalaDaArte({ busca, celular, avisar, aoAchar }: { busca
   useEffect(() => aoAchar?.(achou), [achou, aoAchar]);
   if (!achou) return <CaixinhaDoDesfazer caixinha={caixinha} />;
   return (
-    <section className="cfg-secao cfg-escala-arte" aria-labelledby="cfg-escala-arte" data-secao="escala-arte">
-      <TopoDaSecao
+    <>
+    <SecaoDaConfiguracao
         id="cfg-escala-arte"
+        className="cfg-escala-arte"
+        icone="calendario"
         titulo="Escala do design"
         conta={ultima ? { n: ultima.pessoas.length, rotulo: plural(ultima.pessoas.length, 'pessoa do design', 'pessoas do design') } : undefined}
         ajuda={AJUDA}
         cor={falha ? 'falta' : 'ok'}
         resumo={ultima ? plural(nDaSemana, 'exceção na semana', 'exceções na semana') : falha ? 'não consegui ler' : 'lendo…'}
-        verTudo={null}
-        alternarVerTudo={() => {}}
-      />
-      <div className="cfg-secao-corpo">
+        mudaNoComputador
+    >
         {falha && <p className="cfg-falha">{falha}</p>}
         {ultima && (
           <TabelaDoPadrao
@@ -184,9 +184,9 @@ export function SecaoDaEscalaDaArte({ busca, celular, avisar, aoAchar }: { busca
             tirar={(p, x) => void fazer(() => tirarExcecaoDaArte(x.id)).then((ok) => ok && comDesfazer(`${p.nome}: sem a ${nomeDaExcecao(x.tipo)} de ${diaCurto(x.de)}.`, () => voltarExcecaoDaArte(x.id)))}
           />
         )}
-      </div>
-      <CaixinhaDoDesfazer caixinha={caixinha} />
-    </section>
+    </SecaoDaConfiguracao>
+    <CaixinhaDoDesfazer caixinha={caixinha} />
+    </>
   );
 }
 

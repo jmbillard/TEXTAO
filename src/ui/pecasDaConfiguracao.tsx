@@ -3,9 +3,11 @@ import { Riscado } from './Riscado';
 import { temConector, type ForaDoAr } from '../dados/armazenamento';
 import { FLUXOS_DO_N8N, nomeComparavel, type ConferenciaDasPracas } from '../modelo/ligarPeloNome';
 import { useFecharFora } from './BalaoDeEscolha';
-import { Icone } from './icones';
+import { Icone, type NomeIcone } from './icones';
+import { CabecaQueRecolhe } from './ArtesQueRecolhem';
+import { useTelaDeCelular } from './faixa';
 import { ICONES_DA_PRACA, iconeDoSelo } from './SeloDaPraca';
-import { BolinhaDeEstado, Conta } from './pecas';
+import { BolinhaDeEstado } from './pecas';
 import { Vagas } from './vagas';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import './configuracao.css';
@@ -45,22 +47,64 @@ export function LinhaForaDoAr({ f, travado = 'Mudar fica travado' }: { f: { serv
   );
 }
 
-/** O topo de cada seção: o título, a `Conta` dos itens, o "?", a linha de estado e o "ver tudo" (null: sem o que
-    mostrar). A contagem fica só na `Conta`: o estado diz o resto ("os de fábrica"); sem nada a dizer, não aparece. */
-export function TopoDaSecao({ id, titulo, conta, ajuda, cor, resumo = '', verTudo, alternarVerTudo }: { id: string; titulo: string; conta?: { n: number; rotulo: string }; ajuda: string; cor: 'ok' | 'tem' | 'falta'; resumo?: string; verTudo: boolean | null; alternarVerTudo: () => void }) {
+/** A linha de estado de um grupo (a bolinha e o texto); no celular, o grupo que se muda no computador diz isso nela. */
+function EstadoDoGrupo({ cor, resumo, noComputador }: { cor: 'ok' | 'tem' | 'falta'; resumo: string; noComputador: boolean }) {
+  if (!resumo && !noComputador) return null;
   return (
-    <header className="cfg-secao-topo">
-      <h2 id={id}>{titulo}</h2>
-      {conta && <Conta n={conta.n} rotulo={conta.rotulo} />}
-      <Ajuda texto={ajuda} />
-      {resumo && <span className={`cfg-estado ${cor}`}>{resumo}</span>}
-      <span className="espaco" />
-      {verTudo !== null && (
-        <button type="button" className="cfg-ver-tudo" aria-expanded={verTudo} onClick={alternarVerTudo}>
-          {verTudo ? 'esconder' : 'ver tudo'} <Icone nome="baixo" tam={13} style={{ transform: verTudo ? 'rotate(180deg)' : undefined }} />
-        </button>
+    <span className={`cfg-estado ${cor}`}>
+      {resumo}
+      {noComputador && <span className="cfg-no-computador">{resumo ? ' · ' : ''}mudar no computador</span>}
+    </span>
+  );
+}
+
+/** Um grupo da Configuração: o cartão de grupo do Hoje (`cartao-do-grupo`) com a `CabecaQueRecolhe` (o ícone, o
+    título, a `Conta`, o "?", o `extra` na ponta, a seta e a linha de estado) e o corpo que dobra. Sem corpo, sem seta:
+    a cabeça fica só com o estado e o `extra` (o "Abrir" de uma página à parte). `mudaNoComputador`: no celular, a
+    linha de estado diz que mudar é no computador. */
+export function SecaoDaConfiguracao({ id, secao, titulo, icone, conta, ajuda, cor = 'ok', resumo = '', extra, mudaNoComputador = false, className, rotulo, children }: { id: string; secao?: string; titulo: string; icone: NomeIcone; conta?: { n: number; rotulo: string }; ajuda: string; cor?: 'ok' | 'tem' | 'falta'; resumo?: string; extra?: ReactNode; mudaNoComputador?: boolean; className?: string; rotulo?: string; children?: ReactNode }) {
+  const [recolhido, setRecolhido] = useState(false);
+  const celular = useTelaDeCelular();
+  const temCorpo = Children.toArray(children).some(Boolean);
+  const corpo = `${id}-corpo`;
+  return (
+    <section className={`cfg-secao cartao-do-grupo${className ? ` ${className}` : ''}`} aria-labelledby={rotulo ? undefined : id} aria-label={rotulo} data-secao={secao ?? id.replace(/^cfg-/, '')} data-recolhido={(temCorpo && recolhido) || undefined}>
+      <CabecaQueRecolhe
+        id={id}
+        corpo={corpo}
+        titulo={titulo}
+        icone={icone}
+        n={conta?.n}
+        rotuloDaConta={conta?.rotulo}
+        ajuda={ajuda}
+        extra={
+          extra && (
+            // a ação na ponta não recolhe o cartão
+            <span className="cfg-cabeca-acao" onClick={(e) => e.stopPropagation()}>
+              {extra}
+            </span>
+          )
+        }
+        estado={<EstadoDoGrupo cor={cor} resumo={resumo} noComputador={celular && mudaNoComputador} />}
+        seta={temCorpo ? 'na-ponta' : 'nenhuma'}
+        recolhido={temCorpo && recolhido}
+        alternar={() => setRecolhido((r) => !r)}
+      />
+      {temCorpo && (
+        <div className="cfg-secao-corpo" id={corpo} inert={recolhido || undefined}>
+          {children}
+        </div>
       )}
-    </header>
+    </section>
+  );
+}
+
+/** O "ver tudo" na ponta da cabeça de um grupo (null: sem o que mostrar). */
+export function VerTudo({ aberto, alternar }: { aberto: boolean; alternar: () => void }) {
+  return (
+    <button type="button" className="cfg-ver-tudo" aria-expanded={aberto} onClick={alternar}>
+      {aberto ? 'esconder' : 'ver tudo'} <Icone nome="baixo" tam={13} style={{ transform: aberto ? 'rotate(180deg)' : undefined }} />
+    </button>
   );
 }
 
@@ -235,11 +279,9 @@ export function DialogoDeConferir({
 }
 
 
-/** O topo de cada página (#218): o título e quem a vê. A linha de resumo só nas páginas que não têm seções para dizer
-    o que pede atenção (o Histórico, o Portainer, o Andamento, a Correção de grafia, os Padeiros) e no Sistema, que só
-    fala do que está errado: nas outras, cada seção conta os seus itens e mostra o que pede você, e a coluna leva a
-    bolinha. Vazia, a linha não aparece. No celular, a nota de que é só consulta. */
-export function CabecaDaPagina({ titulo, quem, resumo, celular, children }: { titulo: string; quem: string; resumo?: ResumoDaPagina; celular: boolean; children?: ReactNode }) {
+/** O topo de cada página (#218): o título, quem a vê e a linha do resumo: o que pede atenção (em negrito) e o resto
+    ("12 pessoas · 10 papéis"). Vazia, a linha não aparece. */
+export function CabecaDaPagina({ titulo, quem, resumo, children }: { titulo: string; quem: string; resumo?: ResumoDaPagina; children?: ReactNode }) {
   return (
     <>
       <div className="cfg-cabeca">
@@ -257,7 +299,6 @@ export function CabecaDaPagina({ titulo, quem, resumo, celular, children }: { ti
           {resumo.partes.join(' · ')}
         </p>
       )}
-      {celular && <p className="cfg-so-consulta">No celular, só consulta. Mudar é no computador.</p>}
     </>
   );
 }
@@ -267,23 +308,6 @@ export const casaComABusca = (busca: string, ...textos: (string | null | undefin
   const q = nomeComparavel(busca.trim());
   return !q || textos.some((t) => !!t && nomeComparavel(t).includes(q));
 };
-
-/** Uma seção curta (o Sistema; a Correção de grafia na Edição, #267): o título, o "?", o estado e, à direita, a ação (abrir a página inteira). */
-export function SecaoCurta({ id, titulo, conta, ajuda, cor, resumo, acao, children }: { id: string; titulo: string; conta?: { n: number; rotulo: string }; ajuda: string; cor: 'ok' | 'tem' | 'falta'; resumo: string; acao?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="cfg-secao" aria-labelledby={`cfg-${id}`} data-secao={id}>
-      <header className="cfg-secao-topo">
-        <h2 id={`cfg-${id}`}>{titulo}</h2>
-        {conta && <Conta n={conta.n} rotulo={conta.rotulo} />}
-        <Ajuda texto={ajuda} />
-        {resumo && <span className={`cfg-estado ${cor}`}>{resumo}</span>}
-        <span className="espaco" />
-        {acao}
-      </header>
-      <div className="cfg-secao-corpo">{children}</div>
-    </section>
-  );
-}
 
 /** O valor de antes de uma mudança, riscado; sem valor (vazio ou "—", o que não existia), só o "—" apagado, sem o risco
     solto no meio da linha. O mesmo no "o que muda" e no Histórico. */

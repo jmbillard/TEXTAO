@@ -11,7 +11,8 @@ import { Icone } from './icones';
 import { TabelaDosPapeis } from './PapeisDaConfiguracao';
 import { AbaDosCadastros } from './CadastrosDaEquipe';
 import { AbaDaLista, BolinhaDeAviso, BotaoDeIncluir, Interruptor, NadaNaBusca, PilulaDeFiltro, useSaida, Vazio } from './pecas';
-import { CabecaDaPagina, LinhaForaDoAr, plural } from './pecasDaConfiguracao';
+import { CabecaDaPagina, LinhaForaDoAr, SecaoDaConfiguracao, plural } from './pecasDaConfiguracao';
+import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import { Vagas, useDeslize } from './vagas';
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
 import './configuracao.css';
@@ -48,7 +49,7 @@ const nomeDe = (p: { nome: string; email: string }) => p.nome || p.email;
 type Mudar = (a: AcaoNasPessoas, feito: string) => Promise<boolean>;
 
 /** A página Pessoas e papéis (#218, #219): as abas, a lupa e a aba aberta. */
-export function PaginaDasPessoas({ e, celular, avisar }: { e: EstadoDaConfiguracao; celular: boolean; avisar: (t: string) => void }) {
+export function PaginaDasPessoas({ e, resumo, celular, avisar }: { e: EstadoDaConfiguracao; resumo: ResumoDaPagina; celular: boolean; avisar: (t: string) => void }) {
   const { pessoas } = e;
   const [aba, setAba] = useState<'pessoas' | 'papeis' | 'cadastros'>('pessoas');
   const [busca, setBusca] = useBuscaDaTela();
@@ -59,7 +60,7 @@ export function PaginaDasPessoas({ e, celular, avisar }: { e: EstadoDaConfigurac
   const nCadastros = contados ?? pessoas?.cadastros ?? 0;
   return (
     <>
-      <CabecaDaPagina titulo="Pessoas e papéis" quem="só o admin" celular={celular} />
+      <CabecaDaPagina titulo="Pessoas e papéis" quem="só o admin" resumo={resumo} />
       <div className="abas-cad cfg-abas-da-pagina" role="tablist" aria-label="Pessoas e papéis">
         <AbaDaLista nome="Pessoas" icone={<Icone nome="pessoas" tam={16} />} aba={{ ativa: aba === 'pessoas', total: nPessoas, abrir: () => setAba('pessoas') }} />
         <AbaDaLista nome="Papéis" icone={<Icone nome="cadeado" tam={16} />} aba={{ ativa: aba === 'papeis', total: nPapeis, abrir: () => setAba('papeis') }} />
@@ -344,7 +345,24 @@ function AbaDasPessoas({ pessoas, podeMudar, mudar, busca, recarregar, avisar }:
   const pracasComGente = [...(pessoas.pracas ?? []), ...Object.keys(contagens.porPraca).filter((s) => s !== 'todas' && !(pessoas.pracas ?? []).includes(s))].filter((s) => contagens.porPraca[s]);
 
   return (
-    <section className="cfg-secao cfg-pessoas-aba" aria-label="Pessoas" data-secao="pessoas">
+    <SecaoDaConfiguracao
+      id="cfg-quem-usa"
+      secao="pessoas"
+      className="cfg-pessoas-aba"
+      icone="pessoas"
+      titulo="Quem usa o PROMeiro"
+      conta={{ n: comPapel.length, rotulo: plural(comPapel.length, 'pessoa', 'pessoas') }}
+      ajuda={ajudaDasPessoas()}
+      resumo="uma pessoa, um papel e as praças em que ele vale"
+      mudaNoComputador
+      extra={
+        podeMudar && (
+          <BotaoDeIncluir className="cfg-mais-pessoa" onClick={(e) => setAdicionando(e.currentTarget)}>
+            + Adicionar pelo e-mail
+          </BotaoDeIncluir>
+        )
+      }
+    >
       {pessoas.foraDoAr ? (
         <LinhaForaDoAr f={{ ...pessoas.foraDoAr, lidoEm: pessoas.verificadoEm }} travado="As novidades da produção ficam paradas" />
       ) : (
@@ -368,15 +386,6 @@ function AbaDasPessoas({ pessoas, podeMudar, mudar, busca, recarregar, avisar }:
         )}
       </Vagas>
 
-      {/* o nome e a conta já estão na aba (Pessoas) e no "Todos" dos filtros */}
-      <div className="cfg-lista-topo">
-        <span className="espaco" />
-        {podeMudar && (
-          <BotaoDeIncluir className="cfg-mais-pessoa" onClick={(e) => setAdicionando(e.currentTarget)}>
-            + Adicionar pelo e-mail
-          </BotaoDeIncluir>
-        )}
-      </div>
       <div className="cfg-filtros" role="group" aria-label="Filtrar por papel">
         {chip(!filtro.papel, 'Todos', comPapel.length, () => filtrar({ papel: null }), 'todos')}
         {papeis.filter((p) => contagens.porPapel[p.id]).map((p) => chip(filtro.papel === p.id, p.nome, contagens.porPapel[p.id], () => filtrar({ papel: filtro.papel === p.id ? null : p.id }), p.id))}
@@ -505,7 +514,6 @@ function AbaDasPessoas({ pessoas, podeMudar, mudar, busca, recarregar, avisar }:
           {pessoas.verificadoEm && <p className="cfg-nota">A produção da arte foi olhada em {quando(pessoas.verificadoEm)}; o PROMeiro olha de novo uma vez por dia.</p>}
         </details>
       )}
-      <p className="cfg-nota cfg-ajuda-pessoas">{ajudaDasPessoas()}</p>
 
       {adicionando && (
         <CardAberto origem={adicionando} titulo="cfg-nova-pessoa-titulo" fechar={() => setAdicionando(null)}>
@@ -539,7 +547,7 @@ function AbaDasPessoas({ pessoas, podeMudar, mudar, busca, recarregar, avisar }:
         />
       )}
       <CaixinhaDoDesfazer caixinha={desfazerAdiado ?? caixinha} />
-    </section>
+    </SecaoDaConfiguracao>
   );
 }
 

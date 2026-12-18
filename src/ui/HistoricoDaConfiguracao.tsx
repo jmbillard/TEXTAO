@@ -61,7 +61,7 @@ export function PaginaDoHistorico({ celular, avisar }: Props) {
 
   return (
     <div className="cfg-historico-pagina">
-      <CabecaDaPagina titulo="Histórico" quem="só o admin" resumo={resumoDoHistorico(entradas, falha)} celular={celular} />
+      <CabecaDaPagina titulo="Histórico" quem="só o admin" resumo={resumoDoHistorico(entradas, falha)} />
       <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar por quem, o quê ou o valor" rotulo="Buscar no Histórico" />
       {falha ? (
         <p className="cfg-falha" role="alert">

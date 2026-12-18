@@ -13,7 +13,6 @@ import type { ResumoDaPagina } from './ColunaDaConfiguracao';
    o Portainer tem com valor. A lupa do topo busca pelo nome e pelo porquê. */
 
 interface Props {
-  celular: boolean;
   avisar: (texto: string) => void;
 }
 
@@ -39,7 +38,7 @@ async function copiar(texto: string) {
   if (!ok) throw new Error('Não consegui copiar.');
 }
 
-export function PaginaDoPortainer({ celular, avisar }: Props) {
+export function PaginaDoPortainer({ avisar }: Props) {
   const [busca, setBusca] = useBuscaDaTela();
   const [lista, setLista] = useState<ListaDoPortainer | null>(null);
   const [falha, setFalha] = useState('');
@@ -65,7 +64,7 @@ export function PaginaDoPortainer({ celular, avisar }: Props) {
 
   return (
     <div className="cfg-portainer-pagina">
-      <CabecaDaPagina titulo="Portainer" quem="só o admin" resumo={resumoDoPortainer(lista, falha)} celular={celular} />
+      <CabecaDaPagina titulo="Portainer" quem="só o admin" resumo={resumoDoPortainer(lista, falha)} />
       <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar uma variável" rotulo="Buscar no Portainer" />
       {falha ? (
         <p className="cfg-falha" role="alert">

@@ -272,7 +272,7 @@ export function PaginaDaCorrecaoDeGrafia({ celular }: Props) {
 
   return (
     <div className="correcoes">
-      <CabecaDaPagina titulo="Correção de grafia" quem="quem tem a manutenção" resumo={resumoDaCorrecao(falha, resumo, atracoes)} celular={celular} />
+      <CabecaDaPagina titulo="Correção de grafia" quem="quem tem a manutenção" resumo={resumoDaCorrecao(falha, resumo, atracoes)} />
       <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar claquete, editor ou atração" rotulo="Buscar na Correção de grafia" />
         {falha ? (
           <p className="cfg-falha" role="alert">

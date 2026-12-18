@@ -227,7 +227,7 @@ export async function retomarComAviso(id: string, atracao: string, avisar: (t: s
 /** A importação do acervo da atração aberta: lendo o CSV, a conferência ou o resultado gravado. */
 type Importacao = { atracao: string; lendo: boolean; falha: string; previa?: PreviaDaImportacao; resultado?: ResultadoDaImportacao; desfazendo?: boolean; desfeita?: ImportacaoDesfeita };
 
-export function PaginaDasAtracoes({ a, celular, avisar, inicio }: { a: EstadoDasAtracoes; celular: boolean; avisar: (t: string) => void; inicio?: Partial<AtracaoNova> & { claquete?: string } }) {
+export function PaginaDasAtracoes({ a, resumo, celular, avisar, inicio }: { a: EstadoDasAtracoes; resumo: ResumoDaPagina; celular: boolean; avisar: (t: string) => void; inicio?: Partial<AtracaoNova> & { claquete?: string } }) {
   const [busca, setBusca] = useBuscaDaTela();
   const [filtro, setFiltro] = useState<string | null>(null);
   const [semAberto, setSemAberto] = useState(false);
@@ -368,7 +368,7 @@ export function PaginaDasAtracoes({ a, celular, avisar, inicio }: { a: EstadoDas
 
   return (
     <>
-      <CabecaDaPagina titulo="Atrações" quem="quem tem cadastrar" celular={celular} />
+      <CabecaDaPagina titulo="Atrações" quem="quem tem cadastrar" resumo={resumo} />
       <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar atração, key ou categoria" rotulo="Buscar nas Atrações" />
       {a.falha && <p className="cfg-falha">{a.falha}</p>}
       {dados && !dados.ligado && <p className="cfg-falha">As atrações vêm do Teable, e este servidor ainda não está ligado a ele (TEABLE_URL, TEABLE_TOKEN e as tabelas).</p>}

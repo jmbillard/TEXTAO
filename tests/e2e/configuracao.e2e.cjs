@@ -292,9 +292,10 @@ const textos = async (l) => (await l.allTextContents()).map((t) => t.replace(/\s
 // a seção Praças e a seção Card (#74)
 const PRACAS = '.cfg-secao[aria-labelledby="cfg-pracas"]';
 const CARD = '.cfg-secao[data-secao="card"]';
-const resumo = async (p, secao = PRACAS) => (await p.locator(`${secao} .cfg-estado`).textContent()).trim();
+// a linha de estado do grupo, sem o " · mudar no computador" do celular (conferido à parte)
+const resumo = async (p, secao = PRACAS) => (await p.locator(`${secao} .cfg-estado`).textContent()).replace(/(?: · )?mudar no computador$/, '').trim();
 /** A `Conta` ao lado do título da seção: a contagem fica só ali, não repete na linha de estado nem no topo da página. */
-const conta = async (p, secao) => (await p.locator(`${secao} .cfg-secao-topo .prod-conta`).textContent()).trim();
+const conta = async (p, secao) => (await p.locator(`${secao} .hoje-bloco-cabeca .prod-conta`).textContent()).trim();
 // o cartão resolvido fecha a vaga (#261): os que estão saindo ficam de fora (:not(.saindo .cfg-exc))
 const excecoes = (p, secao = PRACAS) => textos(p.locator(`${secao} .cfg-exc:not(.saindo .cfg-exc) .cfg-exc-texto strong`));
 const barra = async (p) => ((await p.locator('.cfg-barra').count()) ? (await p.locator('.cfg-barra-n').textContent()).trim() : '');
@@ -339,7 +340,8 @@ async function noComputador(navegador, url, app, tema) {
   await p.locator('.cfg-praca').first().waitFor();
   assert.equal(new URL(p.url()).hash, '#/configuracao/trello');
   assert.equal(await conta(p, PRACAS), '6');
-  assert.equal(await p.locator('.cfg-resumo').count(), 0, 'a contagem fica na seção, sem a linha no topo da página');
+  // o resumo da página volta, como no protótipo: o estado e as partes (o quadro, as praças, os campos)
+  assert.match(await p.locator('.cfg-resumo').textContent(), /6 praças/);
 
   // tudo ligado: a tela quase vazia, só a linha de estado e as regras; sem barra
   assert.equal(await resumo(p), 'tudo ligado');
@@ -734,7 +736,6 @@ async function secaoFilmes(navegador, url, app, tema) {
   await filmes.scrollIntoViewIfNeeded();
   await capturar(p, `30-filmes-tudo-ligado-${nome}`);
   // tudo à vista (#218): a lista e a etiqueta de todos, as sessões agrupadas pela etiqueta e a leitura da prévia
-  assert.equal(await p.locator('.cfg-resumo').count(), 0, 'o que as seções dizem não repete no topo da página');
   assert.deepEqual(await ligacaoDosFilmes(p, 'filmes.lista'), ['Lista dos cards', 'FILMES · achada pelo nome']);
   assert.deepEqual(await ligacaoDosFilmes(p, 'filmes.etiqueta'), ['Etiqueta de todos', 'FILME · achada pelo nome']);
   const grupos = await gruposDasSessoes(p);
@@ -1233,8 +1234,8 @@ const contagemFalsa = (total, espera = 0) => (r) => setTimeout(() => r.fulfill({
 /**
  * #595: a porta das Pendências no alto da coluna, só do Administrador de verdade. Com itens, a bolinha diz quantos
  * (a contagem do servidor, que o teste do servidor confere contra o bloco do Hoje) e o clique leva à tela; sem itens, a
- * porta fica sem bolinha. No celular, a bolinha que chega depois não tira da fila a pílula da página aberta (a do
- * Sistema, na ponta: o mesmo defeito do #330). No "ver como" outro papel, a porta some. As rotas vêm de mentira (o
+ * porta fica sem bolinha. No celular, a porta é a primeira linha da lista das páginas (#/configuracao), e a bolinha
+ * que chega depois não tira o Sistema, na ponta da lista, da tela. No "ver como" outro papel, a porta some. As rotas vêm de mentira (o
  * Teable deste e2e não tem a produção da arte).
  */
 async function portaDasPendencias(navegador, url, tema) {
@@ -1243,7 +1244,8 @@ async function portaDasPendencias(navegador, url, tema) {
     ['computador', { viewport: { width: 1440, height: 1000 } }],
     ['celular', (({ deviceScaleFactor, ...x }) => (void deviceScaleFactor, x))(devices['iPhone 13'])],
   ]) {
-    const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, { hash: '#/configuracao/pessoas' });
+    const hash = aparelho === 'celular' ? '#/configuracao' : '#/configuracao/pessoas';
+    const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, { hash });
     await ctx.route('**/api/pendencias', (r) => r.fulfill({ json: PENDENCIAS_FALSAS }));
     await ctx.route('**/api/pendencias/contagem', contagemFalsa(2));
     await p.reload();
@@ -1260,19 +1262,19 @@ async function portaDasPendencias(navegador, url, tema) {
     assert.deepEqual(erros, [], `porta ${aparelho} ${nome}: erros na página`);
     await ctx.close();
   }
-  // no celular, no Sistema (a pílula na ponta da fila), a bolinha chega depois e a pílula aberta continua inteira à vista
+  // no celular, na lista das páginas, a bolinha chega depois e o Sistema, na ponta, continua inteiro à vista
   {
     const iphone = (({ deviceScaleFactor, ...x }) => (void deviceScaleFactor, x))(devices['iPhone 13']);
-    const { ctx, p, erros } = await abrir(navegador, url, { ...iphone, colorScheme: tema }, { hash: '#/configuracao/sistema' });
+    const { ctx, p, erros } = await abrir(navegador, url, { ...iphone, colorScheme: tema }, { hash: '#/configuracao' });
     await ctx.route('**/api/pendencias/contagem', contagemFalsa(12, 800));
     await p.reload();
-    await p.locator('.cfg-pag[data-pagina="sistema"][aria-current="page"]').waitFor();
+    await p.locator('.cfg-pag[data-pagina="sistema"]').waitFor();
     await p.locator('.cfg-pag[data-pagina="pendencias"] .cfg-pag-n-num').waitFor();
     await p.waitForFunction(
       () => {
-        const fila = document.querySelector('.cfg-coluna')?.getBoundingClientRect();
-        const pilula = document.querySelector('.cfg-pag[aria-current="page"]')?.getBoundingClientRect();
-        return !!fila && !!pilula && pilula.left >= fila.left - 1 && pilula.right <= fila.right + 1;
+        const lista = document.querySelector('.cfg-coluna')?.getBoundingClientRect();
+        const linha = document.querySelector('.cfg-pag[data-pagina="sistema"]')?.getBoundingClientRect();
+        return !!lista && !!linha && linha.left >= lista.left - 1 && linha.right <= lista.right + 1;
       },
       null,
       { timeout: 3000 },
@@ -1369,7 +1371,9 @@ async function noCelular(navegador, url, tema) {
   const { ctx, p, erros } = await abrir(navegador, url, { ...iphone, colorScheme: tema }, { hash: '#/configuracao/trello' });
   assert.equal(await fundoEscuro(p), tema === 'dark');
   await p.locator(`${PRACAS} .cfg-exc:not(.saindo .cfg-exc)`).first().waitFor();
-  assert.match(await p.locator('.cfg-so-consulta').textContent(), /só consulta/);
+  // a página aberta volta à lista pelo "‹ Configuração"; mudar é no computador, dito na linha de estado do grupo
+  assert.equal(await p.locator('.cfg-voltar').count(), 1);
+  assert.match(await p.locator(`${PRACAS} .cfg-no-computador`).textContent(), /mudar no computador/);
   assert.equal(await resumo(p), 'tudo ligado · 3 à mão');
   assert.deepEqual(await excecoes(p), ['G5 usa as listas do RJ', 'IN usa "IN ENTREGUE" na saída']);
   // só consulta: nada de Escolher, desfazer, alça, regra que abre ou barra
@@ -2094,12 +2098,14 @@ async function prepararHistorico(app, url, teable) {
 }
 
 /** #330: o Histórico e o Portainer são páginas do Sistema, dentro da Configuração: o topo do app (nada de "‹
-    Configuração" com o logo no meio), a coluna (no celular, as pílulas) marcando o Sistema. */
+    Configuração" com o logo no meio), a coluna marcando o Sistema (no celular, o "‹ Configuração" de volta à lista). */
 async function dentroDaConfiguracao(p, onde) {
   assert.equal(await p.locator('.barra-topo').count(), 1, `${onde}: o topo padrão do app`);
   assert.equal(await p.locator('.cad-topo, .voltar-cad').count(), 0, `${onde}: sem o "‹ Configuração" e o logo no centro`);
   assert.equal(await p.locator('.cfg-casca main.cfg .cfg-cabeca').count(), 1, `${onde}: dentro da casca da Configuração`);
-  assert.equal(await p.locator('.cfg-pag[data-pagina="sistema"][aria-current="page"]').count(), 1, `${onde}: a coluna marca o Sistema`);
+  // no celular, a lista das páginas dá lugar à página, com o "‹ Configuração"
+  if (await p.locator('.cfg-voltar').count()) assert.equal(await p.locator('.cfg-coluna').count(), 0, `${onde}: no celular, sem a lista`);
+  else assert.equal(await p.locator('.cfg-pag[data-pagina="sistema"][aria-current="page"]').count(), 1, `${onde}: a coluna marca o Sistema`);
 }
 
 /** Escreve na lupa do topo; vazio limpa. */
@@ -2180,7 +2186,6 @@ async function historicoNoCelular(navegador, url, app, teable, tema) {
   assert.equal(await fundoEscuro(p), tema === 'dark');
   await p.locator(`${HIST} tr`).first().waitFor();
   await dentroDaConfiguracao(p, 'Histórico no celular');
-  assert.match(await p.locator('.cfg-so-consulta').textContent(), /só consulta/);
   assert.deepEqual(await textos(linhaDoHistorico(p, 0).locator('.cfg-hist-l')), ['Praças · Ordem G5, FILMES, VTS, RJ, SP, IN → G5, FILMES, VTS, SP, RJ, IN']);
   // só consulta: nada de voltar
   assert.equal(await p.locator(`${HIST} button, .cfg-hist-acao`).count(), 0);
@@ -2217,9 +2222,8 @@ async function foraDoAr(navegador, url, app, teable, tema) {
     assert.match((await p.locator(`${secao} .cfg-fora`).textContent()).replace(/\s+/g, ' '), /^O Trello não responde desde hoje, \d\d:\d\d\. Vale a última leitura \(hoje, \d\d:\d\d\)\. Mudar fica travado até ele voltar\.$/);
   };
   for (const secao of [PRACAS, CARD]) await foraDoArNa(secao);
-  // a bolinha da coluna diz também (#218); a página não repete numa linha no topo o que as seções já dizem
+  // a bolinha da coluna diz também (#218)
   assert.equal(await p.locator('.cfg-pag[data-pagina="trello"] .cfg-pag-n.falta').count(), 1);
-  assert.equal(await p.locator('.cfg-resumo').count(), 0);
   // nada para mudar: sem "+ Nova praça", sem Escolher, regras que não abrem, a praça dos filmes parada, sem barra
   assert.equal(await p.locator('.cfg-mais', { hasText: 'Nova praça' }).count(), 0);
   assert.equal(await p.locator('.cfg-secao:not([data-secao="pessoas"]) .cfg-exc:not(.saindo .cfg-exc) .botao', { hasText: 'Escolher' }).count(), 0);
@@ -2683,10 +2687,7 @@ async function paginasPorAssunto(navegador, url, tema) {
       await p.locator(`.cfg-pag[data-pagina="${pagina}"]`).click();
       await p.locator('.cfg-cabeca h1', { hasText: titulo }).waitFor();
       assert.equal(new URL(p.url()).hash, `#/configuracao/${pagina}`);
-      // a página por assunto não tem a linha de resumo no topo: a contagem e o estado ficam nas seções
       await p.locator('main :is(.cfg-secao, .cfg-tabela-atracoes, .cfg-padeiros)').first().waitFor();
-      // o Sistema fica com a linha só dos erros (o e2e tem o Teable com falta)
-      if (pagina !== 'padeiros' && pagina !== 'sistema') assert.equal(await p.locator('.cfg-resumo').count(), 0, `${titulo}: sem a linha de resumo`);
       if (pagina === 'edicao') {
         // as cores das etiquetas: bolinhas pequenas, a escolhida maior, sem o anel em volta
         const tons = p.locator('.cfg-secao[data-secao="etiquetas-da-edicao"] .cfg-etiqueta').first().locator('.cfg-etiqueta-tom');
@@ -2721,7 +2722,7 @@ async function paginasPorAssunto(navegador, url, tema) {
     assert.deepEqual(erros, [], `páginas ${nome}: erros na página`);
     await ctx.close();
   }
-  // no tablet e no celular, as mesmas páginas (no celular, as pílulas no topo)
+  // no tablet e no celular, as mesmas páginas (no celular, a lista das páginas e o "‹ Configuração" de volta a ela)
   for (const [aparelho, opcoes] of [
     ['tablet', { viewport: { width: 834, height: 1112 }, hasTouch: true }],
     ['celular', (({ deviceScaleFactor, ...x }) => (void deviceScaleFactor, x))(devices['iPhone 13'])],
@@ -2730,8 +2731,13 @@ async function paginasPorAssunto(navegador, url, tema) {
     const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, { hash: '#/configuracao/pauta' });
     await p.locator('.cfg-secao[data-secao="turnos"]').waitFor();
     assert.equal(new URL(p.url()).hash, '#/configuracao/edicao', `${aparelho}: a rota antiga vira a da Edição`);
-    assert.equal(await p.locator('.cfg-pag[aria-current="page"]').getAttribute('data-pagina'), 'edicao');
+    const celular = aparelho === 'celular';
+    if (!celular) assert.equal(await p.locator('.cfg-pag[aria-current="page"]').getAttribute('data-pagina'), 'edicao');
     for (const pagina of ['edicao', 'design', 'atracoes', 'filmes', 'trello', 'teams', 'sistema', 'pessoas']) {
+      if (celular) {
+        await p.locator('.cfg-voltar').click();
+        await p.waitForFunction(() => location.hash === '#/configuracao');
+      }
       await p.locator(`.cfg-pag[data-pagina="${pagina}"]`).click();
       await p.locator('main :is(.cfg-secao, .cfg-tabela-atracoes)').first().waitFor();
       await p.waitForTimeout(400);
@@ -2798,7 +2804,7 @@ async function paginasPorAssunto(navegador, url, tema) {
     assert.deepEqual(erros, [], `produtora ${nome}: erros na página`);
     await ctx.close();
   }
-  console.log(`ok: páginas por assunto ${nome}: a coluna (oito páginas, com o Teams, o Sistema no pé), sem a linha de resumo nas páginas com seções, recolher lembrado, tablet e celular; o Produtor da edição com as Atrações, a Edição e o Design (ilha nova e removida, turno salvo)`);
+  console.log(`ok: páginas por assunto ${nome}: a coluna (oito páginas, com o Teams, o Sistema no pé), recolher lembrado, tablet e celular; o Produtor da edição com as Atrações, a Edição e o Design (ilha nova e removida, turno salvo)`);
 }
 
 /* ---------- as Atrações (#220): o Teable falso das atrações e das keys (nomes inventados) ---------- */
@@ -2874,8 +2880,7 @@ async function atracoes(navegador, url, tema) {
     await p.locator('.cfg-tabela-atracoes').waitFor();
     assert.ok((await textos(p.locator('.cfg-coluna .cfg-pag-nome'))).includes('Atrações'));
     assert.equal(await p.locator('.cfg-cabeca .cfg-so-admin').textContent().then((t) => t.trim()), 'quem tem cadastrar');
-    // sem a linha de resumo no topo: o conflito acende a bolinha da coluna (e tem o aviso dele), a sem categoria tem o filtro
-    assert.equal(await p.locator('.cfg-resumo').count(), 0);
+    // o conflito acende a bolinha da coluna (e tem o aviso dele), a sem categoria tem o filtro
     assert.equal(await p.locator('.cfg-pag[data-pagina="atracoes"] .cfg-pag-n-num').textContent(), '1');
     assert.equal(await p.locator('.cfg-filtros .cfg-filtro i').textContent(), 'sem categoria');
     // o aviso do conflito, com o "fica com"
@@ -3768,14 +3773,14 @@ async function andamento(navegador, url, github, tema) {
   assert.deepEqual(erros, [], `andamento ${nome}: erros na página`);
   await ctx.close();
 
-  // no celular: só consulta, a trilha em pé, sem rolar para o lado
+  // no celular: o "‹ Configuração", a trilha em pé, sem rolar para o lado
   {
     const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
     void deviceScaleFactor;
     const { ctx, p, erros } = await abrir(navegador, url, { ...iphone, colorScheme: tema }, { hash: '#/configuracao/andamento' });
     await p.locator(`${ANDAMENTO('fechados')} .and-ticket`).first().waitFor();
     assert.equal(await fundoEscuro(p), tema === 'dark');
-    await p.locator('.cfg-so-consulta').waitFor();
+    await p.locator('.cfg-voltar').waitFor();
     const [a, b] = await p.locator('.and-etapa').evaluateAll((xs) => xs.slice(0, 2).map((x) => x.getBoundingClientRect().top));
     assert.ok(b > a, 'a trilha em pé');
     await semRolagemDeLado(p, `andamento no celular ${nome}`);
@@ -3943,7 +3948,7 @@ async function teamsNaConfiguracao(navegador, url, teams, tema) {
     const { ctx, p, erros } = await abrir(navegador, url, { ...iphone, colorScheme: tema }, { hash: '#/configuracao/teams' });
     vigiar(p);
     await p.locator('.cfg-secao[data-secao="teams-webhooks"]').waitFor();
-    await p.locator('.cfg-so-consulta').waitFor();
+    await p.locator('.cfg-voltar').waitFor();
     assert.equal(await p.locator('.cfg-teams-w button').count(), 0);
     await semRolagemDeLado(p, `teams no celular ${nome}`);
     await capturar(p, `98-teams-celular-${nome}`);

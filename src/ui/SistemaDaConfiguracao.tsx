@@ -14,7 +14,7 @@ import { Icone, LogoDoTrello } from './icones';
 import { lidoHa, resumoDoAndamento, useAndamento } from './Andamento';
 import { lerHistoricoDaConfiguracao, lerListaDoPortainer, type EntradaDoHistorico, type ListaDoPortainer } from '../dados/armazenamento';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
-import { Ajuda, CabecaDaPagina, CartaoDeExcecao, LinhaForaDoAr, SecaoCurta, TopoDaSecao, casaComABusca, plural, quandoFoi } from './pecasDaConfiguracao';
+import { Ajuda, CabecaDaPagina, CartaoDeExcecao, LinhaForaDoAr, SecaoDaConfiguracao, VerTudo, casaComABusca, plural, quandoFoi } from './pecasDaConfiguracao';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
 import './configuracao.css';
@@ -248,8 +248,7 @@ export function resumoDoAviso(a: AvisoDoTrelloNoSistema): { cor: 'ok' | 'tem' | 
 export function AvisoDoTrelloCurto({ aviso }: { aviso: AvisoDoTrelloNoSistema }) {
   const r = resumoDoAviso(aviso);
   return (
-    <SecaoCurta
-      id="aviso-do-trello"
+    <SecaoDaConfiguracao id="cfg-aviso-do-trello" icone="quadro"
       titulo="Aviso do Trello"
       ajuda="O webhook do quadro: as mudanças do Trello chegam ao PROMeiro na hora e são a única fonte dos eventos das Produções. Vem ligado; só TRELLO_AVISO=0 desliga. Para o webhook, o Portainer precisa do TRELLO_SEGREDO (o Secret da API key) e do PROMEIRO_URL (o endereço público)."
       cor={r.cor}
@@ -267,7 +266,7 @@ export function AvisoDoTrelloCurto({ aviso }: { aviso: AvisoDoTrelloNoSistema })
           </ul>
         </div>
       )}
-    </SecaoCurta>
+    </SecaoDaConfiguracao>
   );
 }
 
@@ -314,8 +313,7 @@ export function resumoDaCopia(c: CopiaDosCadastros): { cor: 'ok' | 'tem' | 'falt
 function CopiaDosCadastrosCurta({ copia }: { copia: CopiaDosCadastros }) {
   const r = resumoDaCopia(copia);
   return (
-    <SecaoCurta
-      id="copia-dos-cadastros"
+    <SecaoDaConfiguracao id="cfg-copia-dos-cadastros" icone="duplicar"
       titulo="Cópia dos cadastros"
       ajuda="Os designers, os editores, os redatores e as atrações vivem no PROMeiro; o Teable conectado recebe uma cópia de cada mudança. A que falha (o Teable fora do ar) fica numa fila e vai sozinha quando ele volta, na ordem. Depois de algumas tentativas sem sucesso, ela fica presa: confira o Teable (o endereço, o token e as tabelas)."
       cor={r.cor}
@@ -327,7 +325,7 @@ function CopiaDosCadastrosCurta({ copia }: { copia: CopiaDosCadastros }) {
           {copia.erro && ` · ${copia.erro}`}
         </p>
       )}
-    </SecaoCurta>
+    </SecaoDaConfiguracao>
   );
 }
 
@@ -337,13 +335,12 @@ function AndamentoCurto({ abrir }: { abrir: () => void }) {
   const r = resumoDoAndamento(dados, falha);
   const e = dados?.painel?.etapas.find((x) => x.atual);
   return (
-    <SecaoCurta
-      id="andamento"
+    <SecaoDaConfiguracao id="cfg-andamento" icone="andamento"
       titulo="Andamento"
       ajuda="O painel da meta (ADR 0006), lido do GitHub: as etapas, os critérios de saída da etapa atual, o que espera você, o que está em andamento e o que fechou na semana."
       cor={r.cor}
       resumo={falha ? 'não consegui ler' : !dados ? 'lendo…' : r.destaque || (e ? `etapa ${e.ordem}, ${e.etapa}` : 'tudo pronto')}
-      acao={
+      extra={
         <button type="button" className="botao-texto cfg-abrir" onClick={abrir}>
           Abrir
         </button>
@@ -356,7 +353,7 @@ function AndamentoCurto({ abrir }: { abrir: () => void }) {
           {dados.lidoEm && ` · lido do GitHub ${lidoHa(dados.lidoEm)}`}
         </p>
       )}
-    </SecaoCurta>
+    </SecaoDaConfiguracao>
   );
 }
 
@@ -365,15 +362,14 @@ function ProducoesCurto({ podeMudar }: { podeMudar: boolean }) {
   const [estado, setEstado] = useState<{ c: ContagemDasProducoes | null; falha: string }>({ c: null, falha: '' });
   const mudou = useCallback((c: ContagemDasProducoes | null, falha: string) => setEstado((e) => ({ c: c ?? e.c, falha })), []);
   return (
-    <SecaoCurta
-      id="producoes"
+    <SecaoDaConfiguracao id="cfg-producoes" icone="producao"
       titulo="Carga das Produções"
       ajuda="A carga lê a produção da arte inteira do Teable e faz uma Produção por linha. Serve só para começar do zero: com Produções guardadas, quem as mantém em dia é o aviso do Trello, e a carga não roda."
       cor={estado.c && !estado.c.ligado ? 'falta' : 'ok'}
       resumo={resumoDaCarga(estado.c, estado.falha)}
     >
       <CargaDasProducoes mudou={mudou} podeMudar={podeMudar} />
-    </SecaoCurta>
+    </SecaoDaConfiguracao>
   );
 }
 
@@ -385,13 +381,12 @@ function PortainerEmNumeros({ abrir }: { abrir: () => void }) {
     lerListaDoPortainer().then(setLista, (e) => setFalha(e instanceof Error ? e.message : String(e)));
   }, []);
   return (
-    <SecaoCurta
-      id="portainer"
+    <SecaoDaConfiguracao id="cfg-portainer" icone="chip"
       titulo="Pode apagar do Portainer"
       ajuda="As variáveis que o Portainer ainda tem: as que podem sair (o valor já está salvo na tela, ou o PROMeiro não lê mais), as que ainda não e as que ficam (segredos e infraestrutura). Os endereços do Teams saíram do Portainer (#388): ficam na Configuração › Teams, um por cartão; a antiga TEAMS_PAUTA_URL foi para o cartão da pauta na primeira subida e pode sair."
       cor={lista?.podeApagar.length ? 'tem' : 'ok'}
       resumo={lista ? (lista.podeApagar.length ? 'há o que apagar' : 'nada para apagar') : falha ? 'não consegui ler' : 'lendo…'}
-      acao={
+      extra={
         <button type="button" className="botao-texto cfg-abrir" onClick={abrir}>
           Abrir
         </button>
@@ -414,7 +409,7 @@ function PortainerEmNumeros({ abrir }: { abrir: () => void }) {
           </div>
         </dl>
       )}
-    </SecaoCurta>
+    </SecaoDaConfiguracao>
   );
 }
 
@@ -427,14 +422,13 @@ function HistoricoCurto({ abrir, busca }: { abrir: () => void; busca: string }) 
   }, []);
   const linhas = (entradas ?? []).flatMap((e) => e.linhas.map((l, i) => ({ chave: `${e.id}-${i}`, em: e.em, quem: e.quem, ...l }))).filter((l) => casaComABusca(busca, l.oque, l.quem, l.antes, l.depois));
   return (
-    <SecaoCurta
-      id="historico"
+    <SecaoDaConfiguracao id="cfg-historico" icone="historico"
       titulo="Histórico"
       ajuda="Quem mudou o quê na Configuração, e quando. Na página inteira, voltar aos valores de antes de uma mudança."
       cor="ok"
       conta={entradas ? { n: entradas.length, rotulo: plural(entradas.length, 'mudança', 'mudanças') } : undefined}
       resumo={entradas ? '' : falha ? 'não consegui ler' : 'lendo…'}
-      acao={
+      extra={
         <button type="button" className="botao-texto cfg-abrir" onClick={abrir}>
           Ver o histórico
         </button>
@@ -455,7 +449,7 @@ function HistoricoCurto({ abrir, busca }: { abrir: () => void; busca: string }) 
           )}
         </Vagas>
       </ul>
-    </SecaoCurta>
+    </SecaoDaConfiguracao>
   );
 }
 
@@ -463,9 +457,9 @@ function HistoricoCurto({ abrir, busca }: { abrir: () => void; busca: string }) 
     celular, e também no menu do perfil). */
 function DemonstracaoCurta() {
   return (
-    <SecaoCurta id="demonstracao" titulo="Demonstração" ajuda="Esta é a instância de demonstração: o PROMeiro sozinho, sem conectores, com programas, pessoas e roteiros inventados. Recomeçar apaga o que foi feito nela e põe os dados de partida de novo, contados a partir de hoje." cor="tem" resumo="dados fictícios · sem conectores">
+    <SecaoDaConfiguracao id="cfg-demonstracao" icone="ajustes" titulo="Demonstração" ajuda="Esta é a instância de demonstração: o PROMeiro sozinho, sem conectores, com programas, pessoas e roteiros inventados. Recomeçar apaga o que foi feito nela e põe os dados de partida de novo, contados a partir de hoje." cor="tem" resumo="dados fictícios · sem conectores">
       <RecomecarADemo />
-    </SecaoCurta>
+    </SecaoDaConfiguracao>
   );
 }
 
@@ -497,7 +491,7 @@ export function PaginaDoSistema({ e, resumo, celular, historico, portainer, anda
     : null;
   return (
     <>
-      <CabecaDaPagina titulo="Sistema" quem="só o admin" resumo={resumo} celular={celular} />
+      <CabecaDaPagina titulo="Sistema" quem="só o admin" resumo={resumo} />
       <BuscaDaTela valor={busca} mudar={setBusca} ativa={!e.trocando} dica="Buscar no sistema ou no histórico" rotulo="Buscar no Sistema" />
       {secoes && <AvisoDoTopo conexoes={secoes.conexoes} />}
       {!secoes || !vistas ? (
@@ -507,29 +501,30 @@ export function PaginaDoSistema({ e, resumo, celular, historico, portainer, anda
           {vistas.demo && <DemonstracaoCurta />}
           {vistas.conexoes && <SecaoDasConexoes conexoes={secoes.conexoes} aberta={conexoesAbertas} alternar={() => setConexoesAbertas((v) => !v)} podeMudar={!celular} trocar={e.setTrocando} />}
           {vistas.banco && secoes.banco && (
-            <section className="cfg-secao" aria-labelledby="cfg-banco" data-secao="banco">
-              <TopoDaSecao id="cfg-banco" titulo="Banco e backup" ajuda={AJUDA_DO_BANCO} cor={resumoDoBanco(secoes.banco).cor} resumo={resumoDoBanco(secoes.banco).texto} verTudo={verTudoBanco} alternarVerTudo={() => setVerTudoBanco((v) => !v)} />
-              <div className="cfg-secao-corpo">
+            <SecaoDaConfiguracao
+              id="cfg-banco"
+              icone="arquivo"
+              titulo="Banco e backup"
+              ajuda={AJUDA_DO_BANCO}
+              cor={resumoDoBanco(secoes.banco).cor}
+              resumo={resumoDoBanco(secoes.banco).texto}
+              extra={<VerTudo aberto={verTudoBanco} alternar={() => setVerTudoBanco((v) => !v)} />}
+            >
                 <EstadoDoBanco banco={secoes.banco} />
                 {verTudoBanco && <TamanhosDoBancoNaTela />}
-              </div>
-            </section>
+            </SecaoDaConfiguracao>
           )}
           {vistas.virada && secoes.virada && (
-            <section className="cfg-secao" aria-labelledby="cfg-virada" data-secao="virada">
-              <TopoDaSecao
-                id="cfg-virada"
-                titulo="Pauta no Teable"
-                ajuda={AJUDA_DA_VIRADA}
-                cor={secoes.virada.ligada ? 'ok' : secoes.virada.tabela ? 'tem' : 'falta'}
-                resumo={secoes.virada.ligada ? 'ligada · o PROMeiro grava' : 'desligada · o n8n grava'}
-                verTudo={null}
-                alternarVerTudo={() => {}}
-              />
-              <div className="cfg-secao-corpo">
+            <SecaoDaConfiguracao
+              id="cfg-virada"
+              icone="chave"
+              titulo="Pauta no Teable"
+              ajuda={AJUDA_DA_VIRADA}
+              cor={secoes.virada.ligada ? 'ok' : secoes.virada.tabela ? 'tem' : 'falta'}
+              resumo={secoes.virada.ligada ? 'ligada · o PROMeiro grava' : 'desligada · o n8n grava'}
+            >
                 <ChaveDaVirada virada={secoes.virada} podeMudar={!celular} mudou={(virada) => e.setSecoes((s) => (s ? { ...s, virada } : s))} />
-              </div>
-            </section>
+            </SecaoDaConfiguracao>
           )}
           {vistas.andamento && <AndamentoCurto abrir={andamento} />}
           {vistas.aviso && secoes.avisoDoTrello && <AvisoDoTrelloCurto aviso={secoes.avisoDoTrello} />}
@@ -537,9 +532,9 @@ export function PaginaDoSistema({ e, resumo, celular, historico, portainer, anda
           {vistas.producoes && <ProducoesCurto podeMudar={!celular} />}
           {vistas.portainer && <PortainerEmNumeros abrir={portainer} />}
           {vistas.senha && (
-            <SecaoCurta id="senha" titulo="Senha da rede local" ajuda="A sua senha para entrar pelo IP ou pelo nome da máquina, sem o Cloudflare Access. O servidor guarda só o hash." cor="ok" resumo="só para o acesso pela rede">
+            <SecaoDaConfiguracao id="cfg-senha" icone="cadeado" titulo="Senha da rede local" ajuda="A sua senha para entrar pelo IP ou pelo nome da máquina, sem o Cloudflare Access. O servidor guarda só o hash." cor="ok" resumo="só para o acesso pela rede">
               <SenhaDaRede podeMudar={!celular} />
-            </SecaoCurta>
+            </SecaoDaConfiguracao>
           )}
           <HistoricoCurto abrir={historico} busca={busca} />
         </div>

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { lerWebhooksDoTeams, salvarHoraDoPlantao, salvarWebhookDoTeams, testarWebhookDoTeams, type WebhookDoTeams } from '../dados/armazenamento';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { BolinhaDeEstado, NadaNaBusca } from './pecas';
-import { CabecaDaPagina, TopoDaSecao, casaComABusca, plural, quandoFoi } from './pecasDaConfiguracao';
+import { CabecaDaPagina, SecaoDaConfiguracao, casaComABusca, plural, quandoFoi } from './pecasDaConfiguracao';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import './configuracao.css';
 import './cartaoDoTeamsDaConfiguracao.css';
@@ -206,12 +206,12 @@ function LinhaDoCartao({ c, celular, mudou, avisar }: { c: WebhookDoTeams; celul
 }
 
 /** A página Teams (#388): a seção "Teams", com um cartão por linha. A busca da lupa acha o cartão pelo nome. */
-export function PaginaDoTeams({ t, celular, avisar }: { t: EstadoDoTeams; celular: boolean; avisar: (texto: string) => void }) {
+export function PaginaDoTeams({ t, resumo, celular, avisar }: { t: EstadoDoTeams; resumo: ResumoDaPagina; celular: boolean; avisar: (texto: string) => void }) {
   const [busca, setBusca] = useBuscaDaTela();
   const vistos = (t.cartoes ?? []).filter((c) => casaComABusca(busca, c.nome, O_QUE_LEVA[c.cartao], 'teams'));
   return (
     <>
-      <CabecaDaPagina titulo="Teams" quem="quem tem a pauta, os filmes ou a escala do design" celular={celular} />
+      <CabecaDaPagina titulo="Teams" quem="quem tem a pauta, os filmes ou a escala do design" resumo={resumo} />
       <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar cartão" rotulo="Buscar no Teams" />
       {t.falha ? (
         <p className="cfg-falha" role="alert">
@@ -225,16 +225,21 @@ export function PaginaDoTeams({ t, celular, avisar }: { t: EstadoDoTeams; celula
       ) : (
         <div className="cfg-grade">
           {vistos.length > 0 && (
-            <section className="cfg-secao" aria-labelledby="cfg-teams-webhooks" data-secao="teams-webhooks">
-              <TopoDaSecao id="cfg-teams-webhooks" titulo="Cartões do Teams" conta={{ n: t.cartoes.length, rotulo: plural(t.cartoes.length, 'cartão', 'cartões') }} ajuda={AJUDA} cor="ok" verTudo={null} alternarVerTudo={() => {}} />
-              <div className="cfg-secao-corpo">
+            <SecaoDaConfiguracao
+              mudaNoComputador
+              id="cfg-teams-webhooks"
+              icone="fala"
+              titulo="Cartões do Teams"
+              conta={{ n: t.cartoes.length, rotulo: plural(t.cartoes.length, 'cartão', 'cartões') }}
+              ajuda={AJUDA}
+              cor="ok"
+            >
                 <ul className="cfg-teams" aria-label="Cartões do Teams">
                   {vistos.map((c) => (
                     <LinhaDoCartao key={c.cartao} c={c} celular={celular} mudou={t.setCartoes} avisar={avisar} />
                   ))}
                 </ul>
-              </div>
-            </section>
+            </SecaoDaConfiguracao>
           )}
           {busca && !vistos.length && <NadaNaBusca termo={busca} onde="no Teams" />}
         </div>
