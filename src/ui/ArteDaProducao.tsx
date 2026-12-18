@@ -208,30 +208,29 @@ export interface CorrecaoDoAviso {
 
 /**
  * A lista das artes (#301): a `ol` das artes e das alterações do card aberto, da revisão e do Pedido avulso, com a linha
- * dos títulos das colunas em cima ("arte", "complexidade" e "IA"), no estilo dos rótulos das seções. Os títulos só vêm
- * para quem tem as colunas (o fogo e a IA, quem é da arte) e com ao menos um item. Sem espaço (a coluna estreita), o
- * título das colunas vira só o ícone, com o nome no `title`.
+ * dos títulos das colunas em cima ("CPX" e "I.A."), no estilo dos rótulos das seções. A coluna do nome não tem título:
+ * o rótulo da lista ("Artes", "Alterações") já diz o que ela é. Os títulos só vêm para quem tem as colunas (o fogo e a
+ * IA, quem é da arte) e com ao menos um item. Sem espaço (a coluna estreita), o título das colunas vira só o ícone, com
+ * o nome no `title`.
  * @param n quantos itens a lista tem agora
  * @param apagar a lista tem o apagar em cada linha (a coluna dele fica vazia no título)
- * @param primeira o título da primeira coluna ("arte"; "alteração" nas alterações)
  */
-export function ListaDasArtes({ n, fogo, apagar = false, primeira = 'arte', className = '', children }: { n: number; fogo: boolean; apagar?: boolean; primeira?: string; className?: string; children: ReactNode }) {
+export function ListaDasArtes({ n, fogo, apagar = false, className = '', children }: { n: number; fogo: boolean; apagar?: boolean; className?: string; children: ReactNode }) {
   const lista = <ol className={`artes so-lista pa-artes cu-artes${fogo ? '' : ' sem-fogo'}${className ? ` ${className}` : ''}`}>{children}</ol>;
   // #441: com os títulos, a grade: os títulos e as linhas nas mesmas colunas
   if (!fogo || n === 0) return lista;
   return (
     <div className="pa-artes-grade">
-      <TitulosDasArtes apagar={apagar} primeira={primeira} />
+      <TitulosDasArtes apagar={apagar} />
       {lista}
     </div>
   );
 }
 
-function TitulosDasArtes({ apagar, primeira }: { apagar: boolean; primeira: string }) {
+function TitulosDasArtes({ apagar }: { apagar: boolean }) {
   return (
     <div className="pa-titulos" aria-hidden="true">
       <div className="pa-titulos-linha">
-        <span className="pa-titulo pa-titulo-arte">{primeira}</span>
         <span className="pa-titulo pa-titulo-cx" title="complexidade">
           {/* #501: "CPX" (a complexidade inteira no title) */}
           <span className="pa-titulo-texto">cpx</span>
@@ -240,7 +239,7 @@ function TitulosDasArtes({ apagar, primeira }: { apagar: boolean; primeira: stri
           </span>
         </span>
         <span className="pa-titulo pa-titulo-ia" title="uso de IA">
-          <span className="pa-titulo-texto">IA</span>
+          <span className="pa-titulo-texto">I.A.</span>
           <span className="pa-titulo-icone">
             <IconeDaIa n={2} tam={13} />
           </span>

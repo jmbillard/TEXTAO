@@ -799,15 +799,15 @@ async function oJogoDeFotos(navegador, url, db, api, itensDe) {
 }
 
 /**
- * #301: a linha dos títulos das colunas das artes ("arte", "cpx", #501, e "IA"), alinhada às colunas; sem alterações, a
- * lista delas não tem títulos. #548: a IA de cada arte com o número do nível; o clique sobe um nível (do 4 volta a sem
+ * #301: a linha dos títulos das colunas das artes ("cpx", #501, e "I.A."), alinhada às colunas, sem o "arte" sobre o nome;
+ * sem alterações, a lista delas não tem títulos. #548: a IA de cada arte com o número do nível; o clique sobe um nível (do 4 volta a sem
  * IA), fica na Produção sem Roteiro, não chama o Trello e volta igual depois de recarregar (`abrirDeNovo` reabre o card).
  */
 async function asColunasDasArtes(painel, nome, chamadasAoTrello, db, abrirDeNovo) {
   const secao = painel.locator('.cu-secao[data-secao="artes"]');
   const titulos = secao.locator('.pa-titulos');
   assert.equal(await titulos.count(), 1, `${nome}: a linha dos títulos das artes`);
-  assert.deepEqual((await titulos.locator('.pa-titulo').allInnerTexts()).map((t) => t.trim().toLowerCase()), ['arte', 'cpx', 'ia'], `${nome}: os títulos das colunas`);
+  assert.deepEqual((await titulos.locator('.pa-titulo').allInnerTexts()).map((t) => t.trim().toLowerCase()), ['cpx', 'i.a.'], `${nome}: os títulos das colunas, sem o "arte"`);
   assert.equal(await painel.locator('.cu-sub-alteracoes .pa-titulos').count(), 0, `${nome}: sem alterações, sem títulos`);
   const ias = secao.locator('.pa-arte .pa-ia');
   assert.equal(await ias.count(), await secao.locator('.pa-arte').count(), `${nome}: a IA em cada arte`);
@@ -821,19 +821,17 @@ async function asColunasDasArtes(painel, nome, chamadasAoTrello, db, abrirDeNovo
   // o número do fogo ao lado dele (a arte sem marcação é BAIXA, 1), e o nível no aria-label
   const fogos = await secao.locator('.pa-arte .cx').evaluateAll((l) => l.map((b) => [b.getAttribute('aria-label'), b.querySelector('.numero-do-nivel')?.textContent]));
   assert.ok(fogos.every(([rotulo, numero]) => rotulo === `complexidade: ${numero} de 3`), `${nome}: o número do fogo (${JSON.stringify(fogos)})`);
-  // alinhados às colunas: o "arte" no começo da bolinha; #441: na grade, o "complexidade" e o "IA" centrados sobre o fogo e
-  // o brilho.
+  // alinhados às colunas (#441): na grade, o "cpx" e o "I.A." centrados sobre o fogo e o brilho.
   // A medida espera o fim do movimento do card (#307): o card que ainda cresce do card da lista (a escala) desalinhava
   // as medidas em até 2 px, conforme o instante (as animações sem fim, como o fogo, não contam)
   await painel.evaluate(() => Promise.all(document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)).map((a) => a.finished.catch(() => {}))));
   const linha = secao.locator('.pa-arte').first();
-  const [arte, cx, ia, b, fogo, brilho] = await Promise.all([titulos.locator('.pa-titulo-arte'), titulos.locator('.pa-titulo-cx'), titulos.locator('.pa-titulo-ia'), linha.locator('.b'), linha.locator('.cx'), linha.locator('.pa-ia')].map((l) => l.boundingBox()));
-  assert.ok(Math.abs(arte.x + 4 - b.x) <= 2, `${nome}: "arte" sobre a bolinha (${arte.x}, ${b.x})`);
+  const [cx, ia, fogo, brilho] = await Promise.all([titulos.locator('.pa-titulo-cx'), titulos.locator('.pa-titulo-ia'), linha.locator('.cx'), linha.locator('.pa-ia')].map((l) => l.boundingBox()));
   assert.ok(Math.abs(cx.x + cx.width / 2 - (fogo.x + fogo.width / 2)) <= 1, `${nome}: "complexidade" sobre o fogo (${cx.x + cx.width / 2}, ${fogo.x + fogo.width / 2})`);
-  assert.ok(Math.abs(ia.x + ia.width / 2 - (brilho.x + brilho.width / 2)) <= 1, `${nome}: "IA" sobre o brilho`);
-  // os títulos não se encostam: o texto do "complexidade" termina antes do "IA" e começa depois do "arte"
-  const [txtArte, txtCx, txtIa] = await titulos.locator('.pa-titulo').evaluateAll((l) => l.map((e) => { const r = document.createRange(); r.selectNodeContents(e); const c = r.getBoundingClientRect(); return { x: c.left, fim: c.right }; }));
-  assert.ok(txtArte.fim < txtCx.x && txtCx.fim < txtIa.x, `${nome}: os títulos sem encostar (${JSON.stringify([txtArte, txtCx, txtIa])})`);
+  assert.ok(Math.abs(ia.x + ia.width / 2 - (brilho.x + brilho.width / 2)) <= 1, `${nome}: "I.A." sobre o brilho`);
+  // os títulos não se encostam: o texto do "cpx" termina antes do "I.A."
+  const [txtCx, txtIa] = await titulos.locator('.pa-titulo').evaluateAll((l) => l.map((e) => { const r = document.createRange(); r.selectNodeContents(e); const c = r.getBoundingClientRect(); return { x: c.left, fim: c.right }; }));
+  assert.ok(txtCx.fim < txtIa.x, `${nome}: os títulos sem encostar (${JSON.stringify([txtCx, txtIa])})`);
   // no celular: a linha cabe na largura do card (nada passa da borda nem rola para o lado) e a primeira começa no x do "+ arte"
   if (painel.page().viewportSize().width <= 600) {
     const cel = await painel.evaluate((c) => {
@@ -916,8 +914,10 @@ async function conferirOCard({ p, painel, nome, funcao, estado, celular }) {
   assert.equal(await painel.locator('.pa-titulos').count(), funcao === 'designer' ? listas : 0, `${nome}: os títulos das colunas`);
   assert.equal(await painel.locator('.pa-ia').count(), funcao === 'designer' ? await painel.locator('.pa-arte').count() : 0, `${nome}: a IA em cada arte`);
   for (const t of await painel.locator('.pa-titulos').all()) {
-    const fora = await t.evaluate((e) => { const c = e.getBoundingClientRect(); return [...e.querySelectorAll('.pa-titulo > *, .pa-titulo-arte')].filter((x) => { const r = x.getBoundingClientRect(); return r.width && (r.left < c.left - 0.5 || r.right > c.right + 0.5); }).map((x) => x.textContent); });
+    const fora = await t.evaluate((e) => { const c = e.getBoundingClientRect(); return [...e.querySelectorAll('.pa-titulo > *')].filter((x) => { const r = x.getBoundingClientRect(); return r.width && (r.left < c.left - 0.5 || r.right > c.right + 0.5); }).map((x) => x.textContent); });
     assert.deepEqual(fora, [], `${nome}: os títulos das colunas não vazam`);
+    // nem "arte" nem "alteração" sobre a coluna do nome: o rótulo da lista já diz
+    assert.deepEqual((await t.locator('.pa-titulo').allInnerTexts()).map((x) => x.trim().toLowerCase()), ['cpx', 'i.a.'], `${nome}: só "cpx" e "I.A." nos títulos das colunas`);
   }
   // #441: as seções numa coluna só (a da direita, ou a rolagem do celular), na ordem de cada função; Anexos em lista
   const ordem = await painel.locator(':is(.cu-lado-rola, .cu-rola) > .cu-secao[data-secao]').evaluateAll((l) => l.map((e) => e.dataset.secao));

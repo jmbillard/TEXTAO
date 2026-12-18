@@ -308,7 +308,7 @@ export function ListaDeAlteracoes({ alteracoes, antes, desde, fogo, notas, marca
   return (
     <>
       {alteracoes.length ? (
-        <ListaDasArtes n={alteracoes.length} fogo={fogo} apagar={!!apagar} primeira="alteração" className="cu-alteracoes">
+        <ListaDasArtes n={alteracoes.length} fogo={fogo} apagar={!!apagar} className="cu-alteracoes">
           <Vagas itens={[...alteracoes]} chave={(a) => a.nome}>
             {(a) => {
               const n = antes + alteracoes.findIndex((x) => x.nome === a.nome) + 1;
