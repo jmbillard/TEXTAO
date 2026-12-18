@@ -1,6 +1,6 @@
 import { useSyncExternalStore, type ReactNode } from 'react';
 import { PRODUCOES_MUDARAM, useAoMudar } from './aoVivo';
-import { apagarProducao, desfazerOJuntar, devolverProducao, juntarProducao } from '../dados/armazenamento';
+import { apagarProducao, devolverProducao } from '../dados/armazenamento';
 import { apagarProducaoPelasPendencias, desfazerPassoDasPendencias } from '../dados/pendencias';
 import type { IdDaListaAResolver } from '../modelo/pendencias';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
@@ -12,8 +12,8 @@ import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
    lá depois do prazo: a tela não precisa esperar. A lixeira das Duplicadas e o apagar da Manutenção, nas Pendências,
    usam o mesmo caminho: o apagar vira um passo dos Resolvidos, e o Desfazer da caixinha desfaz o passo (#604). Cada
    apagar tem a sua caixinha (a pilha da `CaixinhaDoDesfazer`, #594): o segundo apagar não tira o Desfazer do
-   primeiro. Juntar cards (#495) também passa por aqui: o card que sai some como o apagado, e a caixinha desfaz a
-   junção. */
+   primeiro. Cada caixinha leva o próprio desfazer: quem tira o card com outra ação (o Juntar cards, #495) usa o
+   `sairComCaixinha` com o desfazer dela. */
 
 /** O prazo da caixinha do apagar (o servidor espera um pouco mais para apagar no Trello). */
 export const PRAZO_DO_APAGAR = 60_000;
@@ -49,10 +49,8 @@ interface Caixinha {
   vez: number;
   producao: string;
   texto: ReactNode;
-  /** apagada pelas Pendências: o passo dos Resolvidos, que o desfazer desfaz; pelo card aberto, null */
-  passo: string | null;
-  /** juntada a outro card (#495): o desfazer é o do juntar */
-  juntada?: boolean;
+  /** o desfazer da ação que tirou o card (devolver a Produção, desfazer o passo dos Resolvidos, desfazer a junção) */
+  desfazer: () => Promise<unknown>;
   desfazendo?: boolean;
   erro?: string;
 }
@@ -73,40 +71,26 @@ export function fraseDoApagar(claquete: string) {
   };
 }
 
-/** A frase da caixinha do juntar (#495): "Juntou X a Y". */
-export function fraseDoJuntar(sai: string, fica: string) {
-  return function frase(): ReactNode {
-    return (
-      <>
-        Juntou <b>{sai || 'o card'}</b> a <b>{fica || 'outro card'}</b>
-      </>
-    );
-  };
-}
-
-/** Como apagar: pelo card aberto (`trello`: também no Trello), pelas Pendências (`lista`: a lista do item, onde o
+/** Como apagar: pelo card aberto (`trello`: também no Trello) ou pelas Pendências (`lista`: a lista do item, onde o
     apagar vira um passo dos Resolvidos; `fica`: nas Duplicadas, a Produção que fica no caso; na Manutenção, #602, a
-    Produção fora do Trello sai só do PROMeiro) ou juntando a outro card (#495, `juntarEm`: o card de destino). */
-export type ComoApagar = { trello: boolean } | { fica: string | null; lista: IdDaListaAResolver } | { juntarEm: string };
+    Produção fora do Trello sai só do PROMeiro). */
+export type ComoApagar = { trello: boolean } | { fica: string | null; lista: IdDaListaAResolver };
 
-async function apagarNoServidor(producao: string, como: ComoApagar) {
-  if ('juntarEm' in como) return { ...(await juntarProducao(producao, como.juntarEm)), trello: false, passo: null, aviso: undefined };
-  if ('lista' in como) return apagarProducaoPelasPendencias(producao, como.fica, como.lista);
-  return { ...(await apagarProducao(producao, como.trello)), passo: null, aviso: undefined };
+/** O que a ação que tirou o card devolve: a frase da caixinha e o desfazer dela. */
+export interface Saida {
+  texto: ReactNode;
+  desfazer: () => Promise<unknown>;
 }
 
 /**
- * Apaga a Produção: some na hora, vai ao servidor e abre a caixinha dela, com a `frase` (que sabe se o card sai do
- * Trello). Recusado, volta e lança (quem pediu diz o porquê).
+ * Tira o card da tela com uma ação (`fazer`, no servidor): some na hora e, feito, abre a caixinha dele com a frase e o
+ * desfazer que a ação devolve. Recusado, volta e lança (quem pediu diz o porquê).
  */
-export async function apagarOCard(producao: string, frase: (noTrello: boolean) => ReactNode, como: ComoApagar): Promise<void> {
+export async function sairComCaixinha(producao: string, fazer: () => Promise<Saida>): Promise<void> {
   apagadas.mudar((s) => new Set([...s, producao]));
   try {
-    const r = await apagarNoServidor(producao, como);
-    // a lixeira que apagou sem conferir os cards no Trello (fora do ar) diz isso junto
-    const texto = r.aviso ? <>{frase(r.trello)} {r.aviso}</> : frase(r.trello);
-    const c: Caixinha = { vez: ++vezes, producao, texto, passo: r.passo, juntada: 'juntarEm' in como };
-    caixinhas.mudar((l) => [...por(producao, null)(l), c]);
+    const { texto, desfazer } = await fazer();
+    caixinhas.mudar((l) => [...por(producao, null)(l), { vez: ++vezes, producao, texto, desfazer }]);
     mudouNoServidor();
   } catch (e) {
     apagadas.mudar(semEla(producao));
@@ -114,10 +98,26 @@ export async function apagarOCard(producao: string, frase: (noTrello: boolean) =
   }
 }
 
+/**
+ * Apaga a Produção pelo `sairComCaixinha`, com a `frase` (que sabe se o card sai do Trello). Pelas Pendências, o
+ * desfazer é o do passo dos Resolvidos; pelo card aberto, devolver a Produção.
+ */
+export function apagarOCard(producao: string, frase: (noTrello: boolean) => ReactNode, como: ComoApagar): Promise<void> {
+  return sairComCaixinha(producao, async () => {
+    if ('lista' in como) {
+      const r = await apagarProducaoPelasPendencias(producao, como.fica, como.lista);
+      // a lixeira que apagou sem conferir os cards no Trello (fora do ar) diz isso junto
+      return { texto: r.aviso ? <>{frase(r.trello)} {r.aviso}</> : frase(r.trello), desfazer: () => desfazerPassoDasPendencias(r.passo) };
+    }
+    const r = await apagarProducao(producao, como.trello);
+    return { texto: frase(r.trello), desfazer: () => devolverProducao(producao) };
+  });
+}
+
 async function desfazer(c: Caixinha) {
   caixinhas.mudar(por(c.producao, { ...c, desfazendo: true }));
   try {
-    await (c.passo ? desfazerPassoDasPendencias(c.passo) : c.juntada ? desfazerOJuntar(c.producao) : devolverProducao(c.producao));
+    await c.desfazer();
     apagadas.mudar(semEla(c.producao));
     caixinhas.mudar(por(c.producao, null));
     mudouNoServidor();

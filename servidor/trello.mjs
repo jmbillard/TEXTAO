@@ -1482,13 +1482,15 @@ export function criarTrello(env, deps = {}) {
   /**
    * Põe o item no checklist das artes do card (no fim), marcado ou não; sem checklist, cria o das artes.
    * @param lista o checklist onde entra (null: o primeiro do card, ou um novo)
-   * @returns { lista, id } do item
+   * @returns { lista, id, listaCriada? } do item (`listaCriada`: o checklist foi criado agora)
    */
   async function incluirItemNoCard(card, lista, nome, feito = false) {
     const destino = lista ?? (await trello('POST', '/checklists', { consulta: { idCard: card, name: CHECKLIST_DAS_ARTES } }))?.id;
     const item = await trello('POST', `/checklists/${encodeURIComponent(destino)}/checkItems`, { consulta: { name: nome, pos: 'bottom', ...(feito ? { checked: 'true' } : {}) } });
-    return { lista: String(destino), id: String(item?.id ?? '') };
+    return { lista: String(destino), id: String(item?.id ?? ''), ...(lista ? {} : { listaCriada: true }) };
   }
+  /** Apaga o checklist inteiro (o desfazer do que o PROMeiro criou, juntar cards, #495). */
+  const apagarChecklist = (lista) => trello('DELETE', `/checklists/${encodeURIComponent(lista)}`);
 
   /** A linha da produção da arte como a carga e a releitura leem (src/modelo/eventosDoTeable.ts, LinhaRelida). */
   const linhaDaCarga = (l) => ({
@@ -1956,5 +1958,5 @@ export function criarTrello(env, deps = {}) {
     apagar: (id) => trello('DELETE', `/webhooks/${encodeURIComponent(id)}`),
   };
 
-  return { ligado: c.ligado, config: c, webhooks, ler: (rota, consulta) => trello('GET', rota, { consulta }), lerSeExistir, criarOpcao, temProducao: !!(t.producao && consultar), producaoDoPeriodo, producaoDosCards, comentar, apagarComentario, cardNoTrello, apagarCard, arquivarCard, entrarNoCard, sairDoCard, moverCard, moverCardEmSegundo, mudarPrazoDoCard, mudarPrioridadeDoCard, listaDePrioridade, itensDoCard, cardComItens, idDoCard, renomearItemDoCard, posicionarItemDoCard, porEtiquetaNoCard, tirarEtiquetaDoCard, anexarNoCard, tirarAnexoDoCard, marcarItemDoCard, apagarItemDoCard, incluirItemNoCard, recriarCard, criarCardDoPedido, linhaDoCardRecriado, apagarLinhaDaProducao, producaoInteira, producaoAlteradaDesde, designersDaProducao, exibicoesDosCards, exibicoesDoDia, cardsDeFilme, cardsDeFilmePorId, enviar, criarCard, lerCard, mudarCard, teableCriar, teableAtualizar, teableAtualizarVarios, teableAnexar, andamento, atracoesDosCards, filmesProximos, linhasDosFilmesRecentes, linhasDasExibicoesDoFilme, projetosDosFilmes, filmesParaAsPastas, artesDoCard, atracaoDaClaquete, diagnosticarAtracao, conferir, ultimasClaquetes, claquetesRecentes, naProducao, pdfDaProducao, pdfDoRoteiro: emPdf, parar: () => (abrindo ?? Promise.resolve(null)).then((b) => b?.end?.()).catch(() => {}) };
+  return { ligado: c.ligado, config: c, webhooks, ler: (rota, consulta) => trello('GET', rota, { consulta }), lerSeExistir, criarOpcao, temProducao: !!(t.producao && consultar), producaoDoPeriodo, producaoDosCards, comentar, apagarComentario, cardNoTrello, apagarCard, arquivarCard, entrarNoCard, sairDoCard, moverCard, moverCardEmSegundo, mudarPrazoDoCard, mudarPrioridadeDoCard, listaDePrioridade, itensDoCard, cardComItens, idDoCard, renomearItemDoCard, posicionarItemDoCard, porEtiquetaNoCard, tirarEtiquetaDoCard, anexarNoCard, tirarAnexoDoCard, marcarItemDoCard, apagarItemDoCard, incluirItemNoCard, apagarChecklist, recriarCard, criarCardDoPedido, linhaDoCardRecriado, apagarLinhaDaProducao, producaoInteira, producaoAlteradaDesde, designersDaProducao, exibicoesDosCards, exibicoesDoDia, cardsDeFilme, cardsDeFilmePorId, enviar, criarCard, lerCard, mudarCard, teableCriar, teableAtualizar, teableAtualizarVarios, teableAnexar, andamento, atracoesDosCards, filmesProximos, linhasDosFilmesRecentes, linhasDasExibicoesDoFilme, projetosDosFilmes, filmesParaAsPastas, artesDoCard, atracaoDaClaquete, diagnosticarAtracao, conferir, ultimasClaquetes, claquetesRecentes, naProducao, pdfDaProducao, pdfDoRoteiro: emPdf, parar: () => (abrindo ?? Promise.resolve(null)).then((b) => b?.end?.()).catch(() => {}) };
 }

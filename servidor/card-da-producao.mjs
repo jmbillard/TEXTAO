@@ -319,41 +319,55 @@ export function criarCardDaProducao({ producoes }) {
     return gravar(p, volta ? [...m.mudancas, volta.mudanca] : m.mudancas, passos, ctx, { desfaz, donoPROMeiro: dono });
   }
 
-  /** Os passos no checklist do card para os eventos das artes; o item que o checklist não tem fica de fora. */
-  function passosDoChecklist(p, mudancas, itens, trello) {
-    const usados = new Set();
-    const achar = (nome) => {
-      const i = itens.find((x) => !usados.has(x.id) && chaveDeArte(x.nome) === chaveDeArte(nome));
-      if (i) usados.add(i.id);
-      return i;
-    };
-    const marcadas = new Set(p.artesMarcadas.map(chaveDeArte));
-    // o checklist das artes: o primeiro que tem item (ou o primeiro do card); sem nenhum, o incluir cria
-    const lista = itens[0]?.lista ?? null;
-    return mudancas.flatMap((m) => {
-      if (m.tipo === 'arte-marcada' || m.tipo === 'arte-desmarcada') {
-        const feito = m.tipo === 'arte-marcada';
-        const i = achar(m.depois ?? m.antes);
-        if (!i || i.feito === feito) return [];
-        return [{ nome: feito ? 'item-marcado' : 'item-desmarcado', fazer: () => trello.marcarItemDoCard(p.cardId, i.id, feito), desfazer: () => trello.marcarItemDoCard(p.cardId, i.id, !feito) }];
-      }
-      if (m.tipo === 'arte-apagada') {
-        const i = achar(m.antes);
-        if (!i) return [];
-        return [{ nome: 'item-apagado', fazer: () => trello.apagarItemDoCard(i.lista, i.id), desfazer: () => trello.incluirItemNoCard(p.cardId, i.lista, i.nome, i.feito) }];
-      }
-      // arte-incluida: o item que já está no checklist não entra de novo
-      if (achar(m.depois)) return [];
-      let posto = null;
-      return [
-        {
-          nome: 'item-incluido',
-          fazer: async () => (posto = await trello.incluirItemNoCard(p.cardId, lista, m.depois, marcadas.has(chaveDeArte(m.depois)))),
-          desfazer: () => (posto?.id ? trello.apagarItemDoCard(posto.lista, posto.id) : Promise.reject(new Error('o item não voltou'))),
-        },
-      ];
-    });
-  }
-
   return { prazo, caminhos, descricao, filme, atracao, designer, designerDaArte, arte };
+}
+
+/**
+ * Os passos no checklist do card para os eventos das artes; o item que o checklist não tem fica de fora. O item incluído
+ * entra marcado quando a arte já está marcada (ou é marcada nas mesmas mudanças: juntar cards, #495). Sem checklist, o
+ * primeiro item cria o das artes, e os seguintes entram nele. Cada passo diz o contrário dele em dados (`volta()`,
+ * depois de feito), para o desfazer guardado (juntar cards).
+ */
+export function passosDoChecklist(p, mudancas, itens, trello) {
+  const usados = new Set();
+  const achar = (nome) => {
+    const i = itens.find((x) => !usados.has(x.id) && chaveDeArte(x.nome) === chaveDeArte(nome));
+    if (i) usados.add(i.id);
+    return i;
+  };
+  const marcadas = new Set([...p.artesMarcadas, ...mudancas.filter((m) => m.tipo === 'arte-marcada').map((m) => m.depois)].map(chaveDeArte));
+  // o checklist das artes: o primeiro que tem item (ou o primeiro do card); sem nenhum, o primeiro incluir cria
+  let lista = itens[0]?.lista ?? null;
+  return mudancas.flatMap((m) => {
+    if (m.tipo === 'arte-marcada' || m.tipo === 'arte-desmarcada') {
+      const feito = m.tipo === 'arte-marcada';
+      const i = achar(m.depois ?? m.antes);
+      if (!i || i.feito === feito) return [];
+      return [{ nome: feito ? 'item-marcado' : 'item-desmarcado', fazer: () => trello.marcarItemDoCard(p.cardId, i.id, feito), desfazer: () => trello.marcarItemDoCard(p.cardId, i.id, !feito), volta: () => [{ tipo: 'item-marcado', card: p.cardId, item: i.id, feito: !feito }] }];
+    }
+    if (m.tipo === 'arte-apagada') {
+      const i = achar(m.antes);
+      if (!i) return [];
+      return [{ nome: 'item-apagado', fazer: () => trello.apagarItemDoCard(i.lista, i.id), desfazer: () => trello.incluirItemNoCard(p.cardId, i.lista, i.nome, i.feito) }];
+    }
+    if (m.tipo !== 'arte-incluida') return [];
+    // o item que já está no checklist não entra de novo
+    if (achar(m.depois)) return [];
+    let posto = null;
+    return [
+      {
+        nome: 'item-incluido',
+        fazer: async () => {
+          posto = await trello.incluirItemNoCard(p.cardId, lista, m.depois, marcadas.has(chaveDeArte(m.depois)));
+          lista ??= posto.lista;
+        },
+        desfazer: () => {
+          if (!posto?.id) return Promise.reject(new Error('o item não voltou'));
+          if (posto.listaCriada && trello.apagarChecklist) return trello.apagarChecklist(posto.lista);
+          return trello.apagarItemDoCard(posto.lista, posto.id);
+        },
+        volta: () => [...(posto.listaCriada ? [{ tipo: 'checklist-apagado', lista: posto.lista }] : []), { tipo: 'item-apagado', lista: posto.lista, item: posto.id }],
+      },
+    ];
+  });
 }

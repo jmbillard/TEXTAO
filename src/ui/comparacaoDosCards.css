@@ -23,7 +23,6 @@
 /* o Juntar (#495): a escolha do card que fica, quando há mais de um, em cima da confirmação */
 .cc-juntar-confirma { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 12px; }
 .cc-fica { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; color: var(--tinta2); }
-.cc-fica .botao { font-family: var(--mono); }
 .cc-dif { padding: 0 3px; border-radius: 3px; background: var(--falta-fundo); color: var(--falta); box-shadow: inset 0 0 0 1px var(--falta); }
 .cc-dif-vazia { display: inline-block; width: 9px; height: 0.9em; margin: 0 1px; border-radius: 2px; box-shadow: inset 0 0 0 1px var(--falta); vertical-align: -1px; }
 .cc-artes-bloco { display: flex; flex-direction: column; gap: 4px; min-width: 0; }

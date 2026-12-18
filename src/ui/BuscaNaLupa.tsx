@@ -10,8 +10,9 @@ export const emCampo = (e: KeyboardEvent) => !!(e.target as HTMLElement | null)?
  * @param ativa o "/" vale (a tela está à vista, sem nada por cima)
  * @param className o lugar dela na tela (o resto do desenho e do comportamento é o mesmo em todas)
  * @param focar já abre com o foco (a lista que acabou de abrir para buscar, como o acervo da ficha)
+ * @param fixa fica sempre aberta, sem recolher (o diálogo que é para buscar, como a escolha do outro card, #495)
  */
-export function BuscaNaLupa({ valor, mudar, ativa, dica = 'Buscar claquete, atração ou redator', rotulo = 'Buscar roteiros', className = '', focar = false }: { valor: string; mudar: (v: string) => void; ativa: boolean; dica?: string; rotulo?: string; className?: string; focar?: boolean }) {
+export function BuscaNaLupa({ valor, mudar, ativa, dica = 'Buscar claquete, atração ou redator', rotulo = 'Buscar roteiros', className = '', focar = false, fixa = false }: { valor: string; mudar: (v: string) => void; ativa: boolean; dica?: string; rotulo?: string; className?: string; focar?: boolean; fixa?: boolean }) {
   const campo = useRef<HTMLInputElement>(null);
   const [aberta, setAberta] = useState(false);
   useEffect(() => {
@@ -25,7 +26,7 @@ export function BuscaNaLupa({ valor, mudar, ativa, dica = 'Buscar claquete, atra
     return () => window.removeEventListener('keydown', tecla);
   }, [ativa]);
   return (
-    <label className={`busca lupa ${aberta || valor ? 'aberta' : ''}${className ? ` ${className}` : ''}`} title="Buscar (/)">
+    <label className={`busca lupa ${aberta || valor || fixa ? 'aberta' : ''}${className ? ` ${className}` : ''}`} title="Buscar (/)">
       <Icone nome="lupa" tam={15} traco={2} />
       <input
         ref={campo}

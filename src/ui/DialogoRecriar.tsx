@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RecriadoDaDuplicada, RecriarDuplicada } from '../dados/armazenamento';
 import { codigoDoCard, type CardParaRecriar } from '../modelo/duplicadas';
+import { JanelaDoDialogo } from './JanelaDoDialogo';
 import { plural } from './util';
 import './dialogoRecriar.css';
 
@@ -48,66 +49,64 @@ export function DialogoRecriar({ apagado: a, recriar, depois, fechar }: { apagad
     );
   };
   return (
-    <div className="recriar-veu" onMouseDown={(e) => e.target === e.currentTarget && sair()} onKeyDown={(e) => e.key === 'Escape' && sair()}>
-      <div className="recriar-dialogo" role="dialog" aria-modal="true" aria-labelledby="titulo-recriar">
-        {recriado ? (
-          <ResultadoDoRecriar recriado={recriado} codigo={codigo} claquete={a.claquete} fechar={sair} />
-        ) : (
-          <>
-            <h2 id="titulo-recriar">Recriar o card …{codigo}</h2>
-            <p className="dica">
-              <b className="recriar-claquete">{a.claquete}</b> {a.praca && <span className="recriar-praca">{a.praca}</span>} O card apagado não volta: o PROMeiro faz um card novo só com a cópia guardada e o que ele e o Teable sabem. Nada é lido do Trello.
-            </p>
-            <h3 className="recriar-sub">O que volta</h3>
-            <table className="recriar-efeitos">
-              <tbody>
-                <tr>
-                  <th scope="row">Trello</th>
-                  <td>
-                    Um card novo na entrada{a.praca ? ` de ${a.praca}` : ''}, com a claquete, a checklist das artes, os campos que o envio preenche{a.pdfs ? ' e o PDF do roteiro guardado' : ''}.{fica ? ` O card …${fica}, que tinha ficado, ganha o comentário “Card …${codigo} recriado por você pelo PROMeiro”.` : ''}
-                  </td>
-                </tr>
-                <tr>
-                  <th scope="row">Produção da arte</th>
-                  <td>A linha do card novo nasce como no envio, com a entrada de antes (se o n8n já tiver criado a linha, vale a dele). O caso volta à lista das duplicadas.</td>
-                </tr>
-                <tr>
-                  <th scope="row">Acervo</th>
-                  <td>{a.religadas ? `${plural(a.religadas, 'arte volta', 'artes voltam')} do card …${fica} para o card novo.` : 'Nenhuma arte do acervo tinha passado para o card que ficou.'}</td>
-                </tr>
-                <tr>
-                  <th scope="row">Roteiro no PROMeiro</th>
-                  <td>{a.roteiros || a.pdfs ? 'O roteiro guardado e o PDF dele voltam a apontar para o card novo.' : 'Nenhum roteiro guardado apontava para o card apagado.'}</td>
-                </tr>
-              </tbody>
-            </table>
-            <h3 className="recriar-sub">O que não volta</h3>
-            <ul className="recriar-aviso recriar-nao-volta">
-              {NAO_VOLTA.map((t) => (
-                <li key={t}>{t}</li>
-              ))}
-            </ul>
-            <label className="recriar-conferi">
-              <input ref={caixa} type="checkbox" checked={entendi} onChange={(e) => setEntendi(e.target.checked)} disabled={indo} />
-              <span>{ENTENDI}</span>
-            </label>
-            {erro && (
-              <div className="cad-falha recriar-recusa" role="alert">
-                <p>{erro}</p>
-              </div>
-            )}
-            <div className="recriar-rodape">
-              <button type="button" className="botao-texto" onClick={sair} disabled={indo}>
-                Cancelar
-              </button>
-              <button type="button" className="botao primario" onClick={ir} disabled={!entendi || indo}>
-                {indo ? 'Recriando…' : 'Recriar o card'}
-              </button>
+    <JanelaDoDialogo titulo="titulo-recriar" largura={820} fechar={sair} className="recriar-dialogo">
+      {recriado ? (
+        <ResultadoDoRecriar recriado={recriado} codigo={codigo} claquete={a.claquete} fechar={sair} />
+      ) : (
+        <>
+          <h2 id="titulo-recriar">Recriar o card …{codigo}</h2>
+          <p className="dica">
+            <b className="recriar-claquete">{a.claquete}</b> {a.praca && <span className="recriar-praca">{a.praca}</span>} O card apagado não volta: o PROMeiro faz um card novo só com a cópia guardada e o que ele e o Teable sabem. Nada é lido do Trello.
+          </p>
+          <h3 className="recriar-sub">O que volta</h3>
+          <table className="recriar-efeitos">
+            <tbody>
+              <tr>
+                <th scope="row">Trello</th>
+                <td>
+                  Um card novo na entrada{a.praca ? ` de ${a.praca}` : ''}, com a claquete, a checklist das artes, os campos que o envio preenche{a.pdfs ? ' e o PDF do roteiro guardado' : ''}.{fica ? ` O card …${fica}, que tinha ficado, ganha o comentário “Card …${codigo} recriado por você pelo PROMeiro”.` : ''}
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Produção da arte</th>
+                <td>A linha do card novo nasce como no envio, com a entrada de antes (se o n8n já tiver criado a linha, vale a dele). O caso volta à lista das duplicadas.</td>
+              </tr>
+              <tr>
+                <th scope="row">Acervo</th>
+                <td>{a.religadas ? `${plural(a.religadas, 'arte volta', 'artes voltam')} do card …${fica} para o card novo.` : 'Nenhuma arte do acervo tinha passado para o card que ficou.'}</td>
+              </tr>
+              <tr>
+                <th scope="row">Roteiro no PROMeiro</th>
+                <td>{a.roteiros || a.pdfs ? 'O roteiro guardado e o PDF dele voltam a apontar para o card novo.' : 'Nenhum roteiro guardado apontava para o card apagado.'}</td>
+              </tr>
+            </tbody>
+          </table>
+          <h3 className="recriar-sub">O que não volta</h3>
+          <ul className="recriar-aviso recriar-nao-volta">
+            {NAO_VOLTA.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+          <label className="recriar-conferi">
+            <input ref={caixa} type="checkbox" checked={entendi} onChange={(e) => setEntendi(e.target.checked)} disabled={indo} />
+            <span>{ENTENDI}</span>
+          </label>
+          {erro && (
+            <div className="cad-falha recriar-recusa" role="alert">
+              <p>{erro}</p>
             </div>
-          </>
-        )}
-      </div>
-    </div>
+          )}
+          <div className="recriar-rodape">
+            <button type="button" className="botao-texto" onClick={sair} disabled={indo}>
+              Cancelar
+            </button>
+            <button type="button" className="botao primario" onClick={ir} disabled={!entendi || indo}>
+              {indo ? 'Recriando…' : 'Recriar o card'}
+            </button>
+          </div>
+        </>
+      )}
+    </JanelaDoDialogo>
   );
 }
 

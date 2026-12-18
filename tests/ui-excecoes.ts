@@ -23,7 +23,7 @@ export const CORES_SOLTAS_CONHECIDAS: Record<string, ExcecaoDeArquivo> = {
   'src/ui/sanfona.css': { max: 4, motivo: '#000 só de máscara (mask-image com esmaecer): conta o alfa, não é cor' },
   'src/ui/cardAberto.css': { max: 3, motivo: 'o véu atrás do card aberto (--card-aberto-veu): preto com alfa, definido no próprio arquivo' },
   'src/ui/ausenciasDaPauta.css': { max: 1, motivo: 'preto com alfa na mistura do fundo do diálogo' },
-  'src/ui/dialogoRecriar.css': { max: 1, motivo: 'preto com alfa na mistura do véu do diálogo (saiu do estilos.css, #604)' },
+  'src/ui/janelaDoDialogo.css': { max: 1, motivo: 'preto com alfa na mistura do véu do diálogo (saiu do estilos.css, #604; era do dialogoRecriar.css, #495)' },
   'src/ui/montarPauta.css': { max: 1, motivo: 'letra #fff sobre a bolinha colorida da pessoa' },
   'src/ui/telaDeEspera.css': { max: 1, motivo: 'o mostrador do elevador é fixo nos dois temas (#264)' },
   'src/ui/FilaZerada.tsx': { max: 1, motivo: 'a máscara do desenho da cena (traço #fff na máscara SVG)' },

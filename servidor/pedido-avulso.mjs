@@ -29,6 +29,7 @@ import { chaveDeArte } from '../src/modelo/diferencas.ts';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
 import { ehPrazo } from '../src/modelo/prazo.ts';
 import { executar, passoDoCardMovido, reabrir, semONadaMudou } from './etapa-da-producao.mjs';
+import { passosDoChecklist } from './card-da-producao.mjs';
 import { claqueteDaPraca, pracaDasListas, pracaDaSigla, reconhecerPraca } from '../src/modelo/pracas.ts';
 import { blocoDoCard } from '../src/modelo/producoesPorPraca.ts';
 
@@ -156,27 +157,11 @@ export function criarPedidoAvulso({ db, producoes }) {
       try {
         if (semTrello(ctx.trello)) throw new Error('o Trello não está configurado');
         const itens = await ctx.trello.itensDoCard(p.cardId);
-        const lista = itens[0]?.lista ?? null;
-        const existe = new Set(itens.map((i) => chaveDeArte(i.nome)));
-        const passos = novos
-          .filter((item) => !existe.has(chaveDeArte(item)))
-          .map((item) => {
-            let posto = null;
-            return {
-              nome: 'item-incluido',
-              fazer: async () => {
-                posto = await ctx.trello.incluirItemNoCard(p.cardId, lista, item, false);
-                itensTrello.push(posto);
-              },
-              desfazer: () => (posto?.id ? ctx.trello.apagarItemDoCard(posto.lista, posto.id) : Promise.resolve()),
-            };
-          });
+        const passos = passosDoChecklist(p, mudancas, itens, ctx.trello);
         if (volta) passos.push(volta.passo);
         const r = await executar(p, passos);
-        if (r.erro) {
-          itensTrello.length = 0;
-          throw new Error(semONadaMudou(r.erro));
-        }
+        if (r.erro) throw new Error(semONadaMudou(r.erro));
+        itensTrello.push(...passos.filter((x) => x.nome === 'item-incluido').flatMap((x) => x.volta()).filter((v) => v.tipo === 'item-apagado').map((v) => ({ lista: v.lista, id: v.item })));
         feito.trello = r.feito;
       } catch (e) {
         aviso = `O pedido ficou só no PROMeiro: ${motivo(e).replace(/^O Trello recusou: /, 'o Trello recusou: ')}`;

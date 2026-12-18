@@ -18,6 +18,7 @@
    linha que ficou no Teable (#297). O card que não existe mais no Trello (a marca "fora do Trello" de apagado) vai à
    linha (`cardApagadoNoTrello`): não conta nas Duplicadas. Só leitura: nada muda no SQLite. */
 import { chaveN8n, mesmaClaquete } from './trello.mjs';
+import { apagadaConta } from './producoes.mjs';
 import { claqueteNoPadrao } from '../src/modelo/correcaoDeGrafia.ts';
 import { ignorarCard } from '../src/modelo/ignorarCard.ts';
 import { textoDoRoteiro } from './artes.mjs';
@@ -39,9 +40,9 @@ const objeto = (json) => {
   }
 };
 
-/** A Produção que conta como a linha da produção da arte: não apagada com o card no Trello nem com a linha do Teable,
-    não juntada a outro card (#495) e não ignorada (#214). */
-const CONTA = `(p.apagada IS NULL OR (json_extract(p.apagada, '$.trello') IS NULL AND json_extract(p.apagada, '$.teable') IS NULL AND json_extract(p.apagada, '$.juntada') IS NULL))`;
+/** A Produção que conta como a linha da produção da arte (`apagadaConta`, a mesma regra do JS): não apagada com o card
+    no Trello nem com a linha do Teable, não juntada a outro card (#495) e não ignorada (#214). */
+const CONTA = 'apagada_conta(p.apagada) = 1';
 
 /** "hoje" no dia de Brasília: o começo do dia em UTC (São Paulo sem horário de verão). */
 export const comecoDeHojeEmSaoPaulo = (agora = new Date()) => `${new Date(agora.getTime() - 3 * 3_600_000).toISOString().slice(0, 10)}T03:00:00.000Z`;
@@ -57,6 +58,7 @@ const mesesAntes = (agora, n) => {
  * @param o.agora () => o instante de agora (os testes param o relógio)
  */
 export function criarProducoesLocais(db, { agora = () => new Date() } = {}) {
+  db.function('apagada_conta', { deterministic: true }, (apagada) => (apagadaConta(apagada) ? 1 : 0));
   const q = {
     total: db.prepare('SELECT COUNT(*) AS n FROM producoes'),
     // a pergunta de V2: as dos últimos 3 meses, a mais nova primeiro (como o ORDER BY data_entrada DESC do Teable)

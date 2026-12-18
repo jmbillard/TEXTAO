@@ -25,6 +25,8 @@ export function criarNotasDasAlteracoes(db) {
     escrever: db.prepare('INSERT INTO notas_das_alteracoes (id, producao, arte, autor_email, autor_nome, papel, texto, em) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
     daProducao: db.prepare('SELECT * FROM notas_das_alteracoes WHERE producao = ? ORDER BY em, id'),
     renomear: db.prepare('UPDATE notas_das_alteracoes SET arte = ? WHERE producao = ? AND arte = ?'),
+    daArte: db.prepare('SELECT id FROM notas_das_alteracoes WHERE producao = ? AND arte = ?'),
+    mudarDeProducao: db.prepare('UPDATE notas_das_alteracoes SET producao = ? WHERE id = ?'),
   };
   return {
     /** Escreve uma nota na alteração (a primeira abre o fio; as outras respondem). */
@@ -35,6 +37,16 @@ export function criarNotasDasAlteracoes(db) {
     /** A alteração editada na lista (#605): as notas dela passam para o texto novo. */
     renomear(producao, antes, depois) {
       q.renomear.run(chaveDeArte(depois), producao, chaveDeArte(antes));
+    },
+    /** Juntar cards (#495): as notas das alterações `artes` passam da Produção `de` para `para`. @returns os ids que passaram */
+    passar(de, para, artes) {
+      const ids = [...new Set(artes.map(chaveDeArte))].flatMap((arte) => q.daArte.all(de, arte).map((l) => l.id));
+      for (const id of ids) q.mudarDeProducao.run(para, id);
+      return ids;
+    },
+    /** O desfazer do `passar`: as notas `ids` voltam para a Produção `para`. */
+    voltar(ids, para) {
+      for (const id of ids) q.mudarDeProducao.run(para, id);
     },
     /** As notas da Produção, por alteração ({ chave: [comentário] }), no formato dos comentários da escrita. */
     daProducao(producao) {

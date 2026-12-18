@@ -349,8 +349,6 @@ const DO_DESFAZER = [...DA_ETAPA, ...DO_DESIGNER];
 
 /** As artes apagadas e incluídas no card aberto (#160): `campo` é o item do checklist. */
 const DAS_ARTES_DO_CARD = ['arte-apagada', 'arte-incluida'];
-/** As colunas do card de destino que juntar cards (#495) muda: o desfazer as devolve como estavam. */
-const DO_JUNTAR = ['etapa', 'arquivada', 'entrega_em', 'designers', 'artes_novas', 'artes_apagadas', 'artes_marcadas', 'designers_das_artes', 'fogo_das_artes', 'ia_das_artes', 'checklist_visto'];
 
 /** Uma lista guardada em JSON ([] quando não é). */
 const lista = (json) => {
@@ -546,6 +544,17 @@ function comALetraEVersao(l) {
   }
   const marca = meta ? marcaDaLetraEVersao(letraEVersaoDoRoteiro(meta)) : '';
   return marca ? { letraEVersao: marca } : {};
+}
+
+/**
+ * A Produção apagada que ainda conta como a linha da produção da arte (#297, #495): a apagada só no PROMeiro, pela
+ * lixeira, conta (a linha ficou no Teable); a que sai do Trello ou do Teable, e a juntada a outro card, não. A mesma
+ * regra no SQL (`apagada_conta`, servidor/producoes-locais.mjs) e no JS.
+ * @param apagada o apagar guardado (o objeto ou o texto da coluna), ou null
+ */
+export function apagadaConta(apagada) {
+  const a = typeof apagada === 'string' ? lerApagada(apagada) : apagada;
+  return !a || (a.como !== 'juntada' && a.trello == null && a.teable == null);
 }
 
 /** O apagar do card aberto (#297) guardado na Produção, ou null. */
@@ -866,11 +875,9 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     ),
     /* ---------- apagar no card aberto e o card fora do Trello (#297) ---------- */
     mudarApagada: db.prepare('UPDATE producoes SET apagada = ? WHERE id = ?'),
-    /* ---------- juntar cards (#495) ---------- */
-    fotoDoJuntar: db.prepare(`SELECT ${DO_JUNTAR.join(', ')} FROM producoes WHERE id = ?`),
-    voltarDoJuntar: db.prepare(`UPDATE producoes SET ${DO_JUNTAR.map((c) => `${c} = ?`).join(', ')}, atualizada_em = ? WHERE id = ?`),
-    mudarMarcas: db.prepare('UPDATE producoes SET designers_das_artes = ?, fogo_das_artes = ?, ia_das_artes = ?, atualizada_em = ? WHERE id = ?'),
-    apagarEvento: db.prepare('DELETE FROM eventos WHERE id = ?'),
+    /* ---------- juntar cards (#495): o desfazer confere se a Produção mudou depois ---------- */
+    // as etiquetas automáticas (as que o próprio PROMeiro acerta depois de toda mudança, sem autor) não contam
+    eventosDepois: db.prepare("SELECT COUNT(*) AS n FROM eventos WHERE producao_id = ? AND anotado_em > ? AND NOT (tipo = 'etiqueta' AND COALESCE(quem_id, '') = '')"),
     apagadasCom: db.prepare("SELECT id, apagada FROM producoes WHERE apagada IS NOT NULL AND apagada LIKE '%\"' || ? || '\"%'"),
     apagadasDesde: db.prepare("SELECT id, card_id, apagada FROM producoes WHERE apagada IS NOT NULL AND json_extract(apagada, '$.em') >= ?"),
     saidaDoTrello: db.prepare('SELECT fora_do_trello FROM producoes WHERE id = ?'),
@@ -1179,7 +1186,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
       return trello === 'pendente' || trello === 'feito';
     }
     // o card que saiu ao juntar cards (#495) é arquivado pelo próprio PROMeiro
-    if (ev.tipo === 'arquivada' && lerApagada(atual?.apagada)?.juntada) return true;
+    if (ev.tipo === 'arquivada' && lerApagada(atual?.apagada)?.como === 'juntada') return true;
     if (ev.tipo === 'campo' && ev.campo === 'praca' && ev.depois && nomeComparavel(ev.depois) === nomeComparavel(atual?.praca ?? '')) return true;
     const t = Date.parse(ev.quando);
     if (Number.isNaN(t)) return false;
@@ -1615,21 +1622,27 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
    * As mudanças de uma vez têm o mesmo instante, sempre depois do último evento do PROMeiro na Produção (o desfazer
    * acha a mudança pelo instante). Dentro da transação de quem chama (#515: o reenvio passa o roteiro e anota a versão
    * na dele), vale como parte dela (o savepoint).
-   * @param mudancas [{ tipo: 'etapa' | 'designer-entrou' | 'designer-saiu', antes, depois }]
+   * @param mudancas [{ tipo: 'etapa' | 'designer-entrou' | 'designer-saiu', antes, depois, por? }]; `por` ({ email, nome })
+   *   é o autor daquela mudança, quando não é `quem` (juntar cards, #495: a marca de quem marcou no card que saiu)
    * @param quem { email, nome } (o nome do designer)
+   * @returns { em, ids }: o instante e os ids dos eventos, na ordem das mudanças
    */
   function doPROMeiro(id, mudancas, quem, { desfaz = null } = {}) {
     let em = new Date().toISOString();
     const ultimo = q.ultimoDoPROMeiro.get(id, ORIGEM_PROMEIRO)?.quando;
     if (ultimo && ultimo >= em) em = new Date(Date.parse(ultimo) + 1).toISOString();
+    const ids = [];
     db.exec('SAVEPOINT do_promeiro');
     try {
-      for (const ev of mudancas) {
-        q.anotarDoPROMeiro.run(randomUUID(), id, ev.tipo, ev.campo ?? null, ev.antes ?? null, ev.depois ?? null, quem.email, quem.nome, em, ORIGEM_PROMEIRO, desfaz, em);
+      for (const { por = quem, ...ev } of mudancas) {
+        const novo = randomUUID();
+        q.anotarDoPROMeiro.run(novo, id, ev.tipo, ev.campo ?? null, ev.antes ?? null, ev.depois ?? null, por.email, por.nome, em, ORIGEM_PROMEIRO, desfaz, em);
+        ids.push(novo);
         mudarAProducao(id, { ...ev, quando: em }, em, []);
         if (ev.tipo === 'etapa' && ev.depois === 'entregue' && !desfaz) q.entregueAgora.run(em, id);
       }
       db.exec('RELEASE do_promeiro');
+      return { em, ids };
     } catch (e) {
       db.exec('ROLLBACK TO do_promeiro');
       db.exec('RELEASE do_promeiro');
@@ -1814,7 +1827,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     if (!e) return null;
     const junto = e.origem === ORIGEM_PROMEIRO && e.quem_id ? q.juntoCom.all(id, ORIGEM_PROMEIRO, e.quem_id, e.quando) : [e];
     const doEv = (x) => ({ tipo: x.tipo, antes: x.antes ?? null, depois: x.depois ?? null });
-    return { id: e.id, ...doEv(e), quem: e.quem_id ?? null, origem: e.origem ?? null, desfaz: e.desfaz ?? null, quando: e.quando, junto: junto.map(doEv) };
+    return { id: e.id, ...doEv(e), quem: e.quem_id ?? null, quemNome: e.quem_nome ?? null, origem: e.origem ?? null, desfaz: e.desfaz ?? null, quando: e.quando, junto: junto.map(doEv) };
   }
 
   /**
@@ -2396,106 +2409,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
 
   const apagadasCom = (estado) => q.apagadasCom.all(estado).map((l) => ({ id: l.id, apagada: lerApagada(l.apagada) })).filter((x) => x.apagada);
 
-  /**
-   * O que juntar o card `sai` no card `fica` leva (#495), sem gravar nada: as artes de `sai` que `fica` ainda não tem
-   * (cada item, feito ou não), os designers que faltam e se `fica`, entregue, reabre (a arte por fazer reabre o card,
-   * a regra do Reabrir, e as artes dela que eram feitas por ela estar entregue ganham a marca). null sem uma das duas, ou
-   * com uma apagada.
-   * @returns { sai, fica, artes: [{ item, feita }], designers, reabre, ficaFeitas }
-   */
-  function planoDoJuntar(sai, fica) {
-    const ls = q.doId.get(sai);
-    const lf = q.doId.get(fica);
-    if (!ls || !lf || ls.apagada || lf.apagada) return null;
-    const de = daLinha(ls);
-    const para = daLinha(lf);
-    const jaTem = new Set(para.artes.map(chaveDeArte));
-    const marcadas = new Set(de.artesMarcadas.map(chaveDeArte));
-    const artes = artesFeitas(de).flatMap((a) => a.itens.filter((i) => !jaTem.has(chaveDeArte(i))).map((item) => ({ item, feita: a.feita || marcadas.has(chaveDeArte(item)) })));
-    const designers = de.designers.filter((n) => !para.designers.some((x) => nomeComparavel(x) === nomeComparavel(n)));
-    const reabre = para.etapa === 'entregue' && artes.some((a) => !a.feita);
-    const jaMarcadas = new Set(para.artesMarcadas.map(chaveDeArte));
-    // reaberta, as artes de `fica` (feitas por ela estar entregue) ganham a marca
-    const ficaFeitas = reabre ? [...new Set(artesAgrupadas(para.artes).flatMap((a) => a.itens))].filter((i) => !jaMarcadas.has(chaveDeArte(i))) : [];
-    return { sai: de, fica: para, artes, designers, reabre, ficaFeitas };
-  }
-
-  /**
-   * Junta o card `sai` no card `fica` (#495), numa transação, como eventos do PROMeiro: as artes do plano entram nas de
-   * `fica` (a feita marcada em nome de quem a marcou em `sai`), com os designers de cada arte, o fogo e o uso de IA; os
-   * designers que faltam entram; `fica` entregue reabre; a linha do tempo das duas registra; e `sai` é apagada (não
-   * conta duas vezes), com o que o desfazer precisa (`juntada`: a foto das colunas de `fica` e os eventos novos, mais o
-   * `trello` de quem chama).
-   * @param plano o de `planoDoJuntar`
-   * @returns a apagada de `sai`
-   */
-  function juntar(plano, { quem, trello = null }) {
-    const { sai, fica } = plano;
-    const em = new Date().toISOString();
-    const foto = q.fotoDoJuntar.get(fica.id);
-    const eventos = [];
-    const voce = { id: quem.email, nome: quem.nome };
-    /** O evento do PROMeiro, agora: muda a Produção e é o que o eco do Trello reconhece (#325). */
-    const anotar = (id, ev, por = voce) => {
-      const novo = randomUUID();
-      q.anotarDoPROMeiro.run(novo, id, ev.tipo, ev.campo ?? null, ev.antes ?? null, ev.depois ?? null, por.id, por.nome, em, ORIGEM_PROMEIRO, null, em);
-      eventos.push(novo);
-      mudarAProducao(id, { ...ev, quando: em }, em, []);
-    };
-    const chaves = new Set(plano.artes.map((a) => chaveDeArte(a.item)));
-    // quem fez: a marca de cada arte que passou leva quem a marcou no card que sai
-    const quemMarcou = new Map(q.marcadasDe.all(sai.id).map((e) => [chaveDeArte(String(e.depois ?? '')), { id: e.quem_id, nome: e.quem_nome }]));
-    const ls = q.doId.get(sai.id);
-    db.exec('BEGIN');
-    try {
-      for (const { item, feita } of plano.artes) {
-        anotar(fica.id, { tipo: 'arte-incluida', depois: item });
-        if (feita) anotar(fica.id, { tipo: 'arte-marcada', depois: item }, quemMarcou.get(chaveDeArte(item))?.id ? quemMarcou.get(chaveDeArte(item)) : voce);
-      }
-      for (const nome of plano.designers) anotar(fica.id, { tipo: 'designer-entrou', depois: nome });
-      // os designers de cada arte, o fogo e o uso de IA das artes que passaram (o que `fica` já tem fica)
-      const lf = q.doId.get(fica.id);
-      const somar = (deSai, deFica) => ({ ...Object.fromEntries(Object.entries(deSai).filter(([k]) => chaves.has(k))), ...deFica });
-      q.mudarMarcas.run(JSON.stringify(somar(designersDasArtesDaLinha(ls), designersDasArtesDaLinha(lf))), JSON.stringify(somar(marcasDaLinha(ls, 'fogo'), marcasDaLinha(lf, 'fogo'))), JSON.stringify(somar(marcasDaLinha(ls, 'ia'), marcasDaLinha(lf, 'ia'))), em, fica.id);
-      if (plano.reabre) {
-        // as artes de `fica` eram feitas por ela estar entregue: ficam marcadas ao reabrir
-        for (const item of plano.ficaFeitas) anotar(fica.id, { tipo: 'arte-marcada', depois: item });
-        anotar(fica.id, { tipo: 'etapa', antes: 'entregue', depois: 'entrada' });
-      }
-      anotar(fica.id, { tipo: 'cards-juntados', campo: 'recebeu', depois: sai.claquete });
-      anotar(sai.id, { tipo: 'cards-juntados', campo: 'saiu', depois: fica.claquete });
-      const apagada = { em, por: { email: quem.email, nome: quem.nome }, trello: null, juntada: { fica: fica.id, foto, eventos, trello } };
-      q.mudarApagada.run(JSON.stringify(apagada), sai.id);
-      db.exec('COMMIT');
-      return apagada;
-    } catch (e) {
-      db.exec('ROLLBACK');
-      throw e;
-    }
-  }
-
-  /** O desfazer de juntar cards (#495): `fica` volta como estava, os eventos da junção saem e `sai` volta às listas.
-      @returns a junção desfeita ({ fica, trello }), ou null quando `sai` não foi juntada */
-  function desfazerOJuntar(sai) {
-    const juntada = lerApagada(q.doId.get(sai)?.apagada)?.juntada;
-    if (!juntada) return null;
-    db.exec('BEGIN');
-    try {
-      q.voltarDoJuntar.run(...DO_JUNTAR.map((c) => juntada.foto[c] ?? null), new Date().toISOString(), juntada.fica);
-      for (const ev of juntada.eventos) q.apagarEvento.run(ev);
-      q.mudarApagada.run(null, sai);
-      db.exec('COMMIT');
-      return juntada;
-    } catch (e) {
-      db.exec('ROLLBACK');
-      throw e;
-    }
-  }
-
   return {
-    planoDoJuntar,
-    juntar,
-    desfazerOJuntar,
     /** Os ids das Produções que podem ter estado no período da API das Produções (#185): entraram antes de `antesDe` e
         não foram entregues antes de `desde` (ISO), sem as arquivadas. */
     candidatasDaApi: ({ desde, antesDe }) => q.daApi.all(antesDe, desde).map((l) => l.id),
@@ -2537,6 +2451,14 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     origensDasArtes,
     /** Os designers da arte da Produção (#541): { chave da arte: [nomes] }. */
     designersDasArtes: (id) => designersDasArtesDaLinha(q.doId.get(id)),
+    /** O fogo e o uso de IA guardados na Produção (#174, #548): { fogo, ia }, cada um { chave: nível }. */
+    marcasDasArtes: (id) => ({ fogo: marcasDaLinha(q.doId.get(id), 'fogo'), ia: marcasDaLinha(q.doId.get(id), 'ia') }),
+    /** Grava o fogo (ou o uso de IA, `marca: 'ia'`) guardado na Produção, inteiro. */
+    gravarMarcasDasArtes: gravarMarcas,
+    /** Quem marcou cada arte por último, pela autoria do Trello (#399): Map(chave → { email, nome }). */
+    quemMarcou: (id) => new Map(comAutoria(q.marcadasDe.all(id).map(doEvento)).filter((e) => e.quem).map((e) => [chaveDeArte(String(e.depois ?? '')), { email: e.quem.id, nome: e.quem.nome }])),
+    /** Há evento na Produção anotado depois de `iso` (juntar cards, #495: o desfazer não passa por cima). */
+    mudouDepois: (id, iso) => q.eventosDepois.get(id, iso).n > 0,
     nomeDoAutorNoTrello,
     fogoComONome,
     quemIncluiu,
@@ -2679,10 +2601,10 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
      * `teable` ('pendente' ou 'sem-linha') diz que a linha do Teable sai junto, e `fica`, a Produção que recebe o acervo.
      * @returns o apagar guardado, ou null sem a Produção (ou já apagada)
      */
-    apagar(id, { quem, trello = false, teable = null, fica = null }) {
+    apagar(id, { quem, trello = false, teable = null, fica = null, como = 'lixeira' }) {
       const l = typeof id === 'string' && id ? q.doId.get(id) : null;
       if (!l || l.apagada) return null;
-      const apagada = { em: new Date().toISOString(), por: { email: quem.email, nome: quem.nome }, trello: trello ? 'pendente' : null, ...(teable ? { teable } : {}), ...(fica ? { fica } : {}) };
+      const apagada = { em: new Date().toISOString(), por: { email: quem.email, nome: quem.nome }, como, trello: trello ? 'pendente' : null, ...(teable ? { teable } : {}), ...(fica ? { fica } : {}) };
       q.mudarApagada.run(JSON.stringify(apagada), id);
       return apagada;
     },

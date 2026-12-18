@@ -42,9 +42,10 @@ import { AtracaoComFalta, type RespostaDaAtracao } from '../AtracaoComFalta';
 import { MarcaDoPalpite } from '../MarcaDoPalpite';
 import { Falta, FaltaDaCategoria, FaltaDasKeys, FaltaDoCaminho, FaltaGravada, type Gravou } from '../Falta';
 import type { AtracaoDasPendencias, GravarNaAtracao } from '../../modelo/faltasDasAtracoes';
-import { ConfirmarApagar } from '../ConfirmarApagar';
+import { ConfirmacaoNoLugar, ConfirmarApagar } from '../ConfirmarApagar';
 import { DialogoRecriar } from '../DialogoRecriar';
-import { ConfirmarJuntar } from '../JuntarCards';
+import { ConfirmarEntreCards } from '../EntreCards';
+import { JanelaDoDialogo } from '../JanelaDoDialogo';
 import { EscolhaDaProducao } from '../EscolhaDaProducao';
 import type { CardNaComparacao, ProducaoDasPendencias } from '../../modelo/pendencias';
 import { ProducaoComFalta } from '../ProducaoComFalta';
@@ -1361,15 +1362,39 @@ export const VITRINE: Record<string, NaVitrine> = {
       )),
     ],
   },
-  ConfirmarJuntar: {
+  ConfirmacaoNoLugar: {
+    grupo: 'botoes',
+    variacoes: [
+      v('a base das confirmações', () => (
+        <ConfirmacaoNoLugar rotulo="Juntar os cards" acao="Juntar" noTeclado="junta" confirmar={nada} cancelar={nada}>
+          <p>O que a ação faz, antes dos botões.</p>
+        </ConfirmacaoNoLugar>
+      )),
+    ],
+  },
+  ConfirmarEntreCards: {
     grupo: 'botoes',
     variacoes: [
       v('o juntar de dois cards', () => (
-        <ConfirmarJuntar sai={{ claquete: 'SHOW DA NOITE 05-12 SP', etapa: 'produzindo', artes: '0 de 1 artes feitas' }} fica={{ claquete: 'Show da Noite 05/12 SP', etapa: 'entregue', artes: '2 de 2 artes feitas' }} confirmar={nada} cancelar={nada} />
+        <ConfirmarEntreCards um={{ claquete: 'SHOW DA NOITE 05-12 SP', etapa: 'produzindo', artes: '0 de 1 artes feitas' }} outro={{ claquete: 'Show da Noite 05/12 SP', etapa: 'entregue', artes: '2 de 2 artes feitas' }} confirmar={nada} cancelar={nada} />
+      ), { largo: true }),
+      v('o card que sai está fora do Trello', () => (
+        <ConfirmarEntreCards um={{ claquete: 'SHOW DA NOITE 05-12 SP', etapa: 'produzindo', artes: '0 de 1 artes feitas', semCard: true }} outro={{ claquete: 'Show da Noite 05/12 SP', etapa: 'produzindo', artes: '1 de 2 artes feitas' }} confirmar={nada} cancelar={nada} />
       ), { largo: true }),
     ],
   },
-  DialogoDeJuntar: { grupo: 'card', sem: SERVIDOR('os cards da praça para escolher o destino') },
+  DialogoEntreCards: { grupo: 'card', sem: SERVIDOR('os cards da praça para escolher o outro card') },
+  JanelaDoDialogo: {
+    grupo: 'botoes',
+    variacoes: [
+      v('a janela com o título', () => (
+        <JanelaDoDialogo titulo="vitrine-janela" fechar={nada}>
+          <h2 id="vitrine-janela">Um diálogo</h2>
+          <p>O conteúdo de quem usa a janela.</p>
+        </JanelaDoDialogo>
+      )),
+    ],
+  },
   EscolhaDaProducao: {
     grupo: 'card',
     variacoes: [

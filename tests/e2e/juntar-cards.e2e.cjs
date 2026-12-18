@@ -1,15 +1,16 @@
 // Ponta a ponta do Juntar cards (#495), rodado à parte do vitest: `npm run e2e:juntar-cards`.
 //
-// Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com o Teable e o Trello falsos:
-// no SP, a Novela entregue (HOJE e AMANHÃ feitas, da Ana) e a mesma chamada escrita de outro jeito, num segundo card
-// (CHROMA por fazer, do Caio), e um Jornal que não tem nada com elas. Tudo fictício.
+// Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com o Teable e o Trello falsos
+// (o Trello de tests/fixtures/trello-falso.mjs): no SP, a Novela entregue (HOJE e AMANHÃ sem marca, da Ana) e a mesma
+// chamada escrita de outro jeito, num segundo card (CHROMA por fazer, do Caio), e um Jornal que não tem nada com elas.
+// Tudo fictício.
 // - No card aberto: a Ana abre o segundo card e escolhe "Juntar a outro card" no menu "…". O diálogo sugere a Novela
 //   (a mesma chamada) e a busca acha o Jornal; escolher a Novela mostra os dois cards lado a lado e o que acontece em
-//   cada sistema. Juntar fecha o card, o segundo card sai do quadro, a Novela fica com as três artes e volta para a
-//   Entrada; no Trello, o segundo card fica arquivado, com o comentário, e a Novela ganha o item. O Desfazer da caixinha
-//   devolve tudo.
-// - Nas Duplicadas: o Administrador abre o caso; o Juntar do segundo card abre a confirmação embaixo dele; juntar fecha
-//   o caso, e o Desfazer o devolve.
+//   cada sistema. O Enter no Juntar não faz nada; o clique junta. Juntar fecha o card, o segundo card sai do quadro, a
+//   Novela fica com as três artes e volta para a Entrada (sem marcar as dela: o Reabrir); no Trello, o segundo card fica
+//   arquivado, com o comentário, a Novela ganha o item, o Caio e volta à entrada. O Desfazer da caixinha devolve tudo.
+// - Nas Duplicadas: o Administrador abre o caso; o Juntar do segundo card abre a confirmação embaixo dele; o
+//   Shift + Enter junta, o caso fecha e o foco passa adiante; o Desfazer da caixinha desfaz o passo dos Resolvidos.
 // - Sem unha, sem check verde, nada vaza para o lado. Com CAPTURAS=pasta, no computador (1440) e no celular (390), no
 //   claro e no escuro: o menu com a ação, a escolha do destino, a confirmação, o quadro depois e o desfeito.
 //
@@ -51,50 +52,12 @@ const ARTE = [
   arte('recJnJornal', 3, JORNAL, { artes: 'VINHETA' }),
 ];
 
-/** O Trello falso: o checklist de cada card, os arquivados, os comentários e os membros, mudados de verdade. */
-function trelloFalso() {
-  let n = 0;
-  const estado = {
-    itens: [
-      { id: `item${++n}`, name: 'HOJE', state: 'complete', card: card(1) },
-      { id: `item${++n}`, name: 'AMANHÃ', state: 'complete', card: card(1) },
-      { id: `item${++n}`, name: 'CHROMA', state: 'incomplete', card: card(2) },
-      { id: `item${++n}`, name: 'VINHETA', state: 'incomplete', card: card(3) },
-    ],
-    arquivados: new Set(),
-    comentarios: [],
-  };
-  const checklist = (c) => `lista${c}`;
-  const buscar = async (u, init = {}) => {
-    const url = new URL(u);
-    const metodo = init.method ?? 'GET';
-    const caminho = url.pathname.replace(/^\/1/, '');
-    const q = Object.fromEntries(url.searchParams);
-    let m;
-    if ((m = /^\/cards\/([0-9a-f]{24})\/checklists$/.exec(caminho)) && metodo === 'GET') return Response.json([{ id: checklist(m[1]), name: 'ARTES PRODUZIDAS', checkItems: estado.itens.filter((i) => i.card === m[1]) }]);
-    if ((m = /^\/cards\/([0-9a-f]{24})$/.exec(caminho))) {
-      if (metodo === 'PUT' && q.closed === 'true') estado.arquivados.add(m[1]);
-      if (metodo === 'PUT' && q.closed === 'false') estado.arquivados.delete(m[1]);
-      return Response.json({ id: m[1], closed: estado.arquivados.has(m[1]), idBoard: 'quadroE2e', checklists: [], attachments: [] });
-    }
-    if ((m = /^\/cards\/([0-9a-f]{24})\/actions\/comments$/.exec(caminho)) && metodo === 'POST') {
-      const c = { id: `acao${++n}`, card: m[1], texto: q.text };
-      estado.comentarios.push(c);
-      return Response.json({ id: c.id });
-    }
-    if ((m = /^\/actions\/([^/]+)$/.exec(caminho)) && metodo === 'DELETE') estado.comentarios = estado.comentarios.filter((c) => c.id !== m[1]);
-    if ((m = /^\/checklists\/lista([0-9a-f]{24})\/checkItems$/.exec(caminho)) && metodo === 'POST') {
-      const item = { id: `item${++n}`, name: q.name, state: q.checked === 'true' ? 'complete' : 'incomplete', card: m[1] };
-      estado.itens.push(item);
-      return Response.json(item);
-    }
-    if ((m = /\/checkItem(?:s)?\/([^/]+)$/.exec(caminho)) && metodo === 'DELETE') estado.itens = estado.itens.filter((i) => i.id !== m[1]);
-    if ((m = /\/checkItem\/([^/]+)$/.exec(caminho)) && metodo === 'PUT' && q.state) estado.itens = estado.itens.map((i) => (i.id === m[1] ? { ...i, state: q.state } : i));
-    if (metodo === 'GET') return Response.json(/\/boards\/[^/]+$/.test(caminho) ? { name: 'Quadro fictício' } : []);
-    return Response.json({});
-  };
-  return { estado, buscar };
-}
+/** Os cards no Trello falso: a Novela na saída, com a Ana e as artes sem marca; o segundo card e o Jornal na entrada. */
+const CARDS = {
+  [card(1)]: { lista: 'saidaSP', membros: ['membroAna'], checklists: [{ itens: [{ nome: 'HOJE' }, { nome: 'AMANHÃ' }] }] },
+  [card(2)]: { lista: 'entradaSP', membros: ['membroCaio'], checklists: [{ itens: [{ nome: 'CHROMA' }] }] },
+  [card(3)]: { lista: 'entradaSP', checklists: [{ itens: [{ nome: 'VINHETA' }] }] },
+};
 
 const capturar = async (p, nome) => {
   if (!CAPTURAS) return;
@@ -105,18 +68,19 @@ const capturar = async (p, nome) => {
 async function coerente(p, onde) {
   await semCheckVerde(p, onde);
   await semRolagemDeLado(p, onde);
-  await semUnha(p, onde, '.prod-pagina *, .card-aberto *, .juntar-dialogo *, .pendencias *, .desfazer *');
+  await semUnha(p, onde, '.prod-pagina *, .card-aberto *, .janela-dialogo *, .pendencias *, .desfazer *');
 }
 const texto = async (l) => ((await l.textContent()) ?? '').replace(/\s+/g, ' ').trim();
 const noQuadro = (p, t) => p.waitForFunction((t) => [...document.querySelectorAll('.quadro-coluna .prod-leve-titulo')].some((e) => !e.closest('.saindo') && e.textContent.includes(t)), t);
 const foraDoQuadro = (p, t) => p.waitForFunction((t) => ![...document.querySelectorAll('.quadro-coluna .prod-leve-titulo')].some((e) => !e.closest('.saindo') && e.textContent.includes(t)), t);
-const itensDe = (t, n) => t.estado.itens.filter((i) => i.card === card(n)).map((i) => `${i.name}:${i.state}`);
+const arquivados = (t) => [1, 2, 3].filter((n) => t.cardDe(card(n)).arquivado).map(card);
 
 /** O Trello e o PROMeiro como no começo: os três cards, nada arquivado, nada comentado. */
 function comoNoComeco(s, t, onde) {
-  assert.deepEqual([...t.estado.arquivados], [], `${onde}: nada arquivado no Trello`);
+  assert.deepEqual(arquivados(t), [], `${onde}: nada arquivado no Trello`);
   assert.deepEqual(t.estado.comentarios, [], `${onde}: sem comentário`);
-  assert.deepEqual(itensDe(t, 1), ['HOJE:complete', 'AMANHÃ:complete'], `${onde}: a Novela com os itens dela`);
+  assert.deepEqual(t.itensDe(card(1)), ['HOJE:incomplete', 'AMANHÃ:incomplete'], `${onde}: a Novela com os itens dela`);
+  assert.deepEqual(t.cardDe(card(1)), { ...t.cardDe(card(1)), lista: 'saidaSP', membros: ['membroAna'] }, `${onde}: a Novela na saída, só com a Ana`);
   const apagadas = s.db.prepare('SELECT card_id FROM producoes WHERE apagada IS NOT NULL').all();
   assert.deepEqual(apagadas, [], `${onde}: nenhuma Produção apagada`);
 }
@@ -137,42 +101,53 @@ async function peloCardAberto(navegador, s, t, aparelho, tema) {
   await noMenuDoCard(painel, 'Juntar a outro card');
 
   // a escolha do destino: a mesma chamada sugerida; a busca acha qualquer card da praça
-  const dialogo = p.locator('.juntar-dialogo');
-  await dialogo.locator('.juntar-grupo').first().waitFor();
-  assert.equal(await texto(dialogo.locator('.juntar-grupo').first().locator('h3')), 'Da mesma chamada');
-  assert.match(await texto(dialogo.locator('.juntar-grupo').first()), new RegExp(NOVELA.replace(/[/]/g, '\\/')), 'a Novela sugerida');
+  const dialogo = p.locator('.entre-dialogo');
+  await dialogo.locator('.entre-grupo').first().waitFor();
+  assert.equal(await texto(dialogo.locator('.entre-grupo').first().locator('h3')), 'Da mesma chamada');
+  assert.match(await texto(dialogo.locator('.entre-grupo').first()), new RegExp(NOVELA.replace(/[/]/g, '\\/')), 'a Novela sugerida');
   await coerente(p, `${nome}, a escolha`);
   await capturar(p, `${nome}-2-escolha-do-destino`);
   await dialogo.getByRole('searchbox').fill('jornal');
-  await p.waitForFunction(() => document.querySelector('.juntar-grupo h3')?.textContent === 'Achados na praça');
-  assert.match(await texto(dialogo.locator('.juntar-grupo')), /Jornal da Noite/);
+  await p.waitForFunction(() => document.querySelector('.entre-grupo h3')?.textContent === 'Achados do SP');
+  assert.match(await texto(dialogo.locator('.entre-grupo')), /Jornal da Noite/);
+  await dialogo.getByRole('searchbox').fill('nada parecido');
+  await dialogo.locator('.nada-na-busca').waitFor();
   await dialogo.getByRole('searchbox').fill('');
-  await p.waitForFunction(() => document.querySelector('.juntar-grupo h3')?.textContent === 'Da mesma chamada');
+  await p.waitForFunction(() => document.querySelector('.entre-grupo h3')?.textContent === 'Da mesma chamada');
 
   // a confirmação: os dois lado a lado e o que acontece em cada sistema
-  await dialogo.locator('.juntar-grupo').first().getByRole('radio').first().click();
-  const confirma = dialogo.locator('.juntar-confirma');
+  await dialogo.locator('.entre-grupo').first().getByRole('radio').first().click();
+  const confirma = dialogo.locator('.entre-confirma');
   await confirma.waitFor();
   assert.equal(await p.evaluate(() => document.activeElement?.textContent?.trim()), 'Cancelar', 'o foco no Cancelar');
-  assert.deepEqual(await confirma.locator('.juntar-efeitos dt').allTextContents(), ['PROMeiro', 'Trello', 'Teable']);
-  assert.match(await texto(confirma.locator('.juntar-card').first()), new RegExp(`sai ?${OUTRA}`));
-  assert.match(await texto(confirma.locator('.juntar-card').last()), new RegExp(`fica ?${NOVELA.replace(/[/]/g, '\\/')}`));
+  assert.deepEqual(await confirma.locator('.entre-efeitos dt').allTextContents(), ['PROMeiro', 'Trello', 'Teable']);
+  assert.match(await texto(confirma.locator('.entre-card').first()), new RegExp(`sai ?${OUTRA}`));
+  assert.match(await texto(confirma.locator('.entre-card').last()), new RegExp(`fica ?${NOVELA.replace(/[/]/g, '\\/')}`));
+  assert.match(await texto(confirma.locator('.confirmacao-dica')), /Shift \+ Enter junta/);
   await coerente(p, `${nome}, a confirmação`);
   await capturar(p, `${nome}-3-confirmacao`);
 
-  // juntar: o card fecha, o segundo card sai do quadro e a caixinha diz o que houve
-  await confirma.getByRole('button', { name: 'Juntar', exact: true }).click();
+  // o Enter no Juntar não junta (só o clique ou o Shift + Enter); o clique junta: o card fecha, o segundo card sai do
+  // quadro e a caixinha diz o que houve
+  const botaoJuntar = confirma.getByRole('button', { name: 'Juntar', exact: true });
+  await botaoJuntar.focus();
+  await p.keyboard.press('Enter');
+  await p.waitForTimeout(300);
+  assert.equal(await confirma.count(), 1, 'o Enter não junta');
+  await botaoJuntar.click();
   await p.locator('.card-aberto-camada').waitFor({ state: 'detached' });
   const caixinha = p.locator('.desfazer', { hasText: 'Juntou' });
   await caixinha.waitFor();
   assert.match(await texto(caixinha), new RegExp(`Juntou ${OUTRA} a ${NOVELA.replace(/[/]/g, '\\/')}`));
   await foraDoQuadro(p, OUTRA);
-  assert.deepEqual([...t.estado.arquivados], [card(2)], 'o segundo card arquivado no Trello');
+  assert.deepEqual(arquivados(t), [card(2)], 'o segundo card arquivado no Trello');
   assert.equal(t.estado.comentarios.length, 1, 'com um comentário');
   assert.match(t.estado.comentarios[0].texto, new RegExp(`https://trello.com/c/${card(1)}`));
-  assert.deepEqual(itensDe(t, 1), ['HOJE:complete', 'AMANHÃ:complete', 'CHROMA:incomplete'], 'a Novela com o item novo');
+  assert.deepEqual(t.itensDe(card(1)), ['HOJE:incomplete', 'AMANHÃ:incomplete', 'CHROMA:incomplete'], 'a Novela com o item novo');
+  assert.deepEqual([t.cardDe(card(1)).lista, t.cardDe(card(1)).membros], ['entradaSP', ['membroAna', 'membroCaio']], 'a Novela de volta à entrada, com o Caio');
   const aberta = await (await fetch(`${s.api}/producoes/aberta?producao=${s.db.prepare('SELECT id FROM producoes WHERE card_id = ?').get(card(1)).id}&sincronizar=0`, { headers: { 'cf-access-authenticated-user-email': ANA } })).json();
-  assert.deepEqual(aberta.artesDoCard.map((a) => `${a.nome}:${a.feita}`), ['HOJE:true', 'AMANHÃ:true', 'CHROMA:false'], 'as artes dos dois, com o estado');
+  // a Novela reaberta conta o que foi marcado (nada): o Reabrir não marca as artes dela (#382)
+  assert.deepEqual(aberta.artesDoCard.map((a) => `${a.nome}:${a.feita}`), ['HOJE:false', 'AMANHÃ:false', 'CHROMA:false'], 'as artes dos dois, com o estado');
   await coerente(p, `${nome}, juntado`);
   await capturar(p, `${nome}-4-quadro-depois-de-juntar`);
 
@@ -199,7 +174,7 @@ async function pelasDuplicadas(navegador, s, t, aparelho, tema) {
   const botao = comparacao.getByRole('button', { name: 'Juntar o card 0002 a outro', exact: true });
   assert.equal(await comparacao.locator('.cc-juntar').count(), 2, 'um Juntar por card');
   await botao.click();
-  const confirma = comparacao.locator('.juntar-confirma');
+  const confirma = comparacao.locator('.entre-confirma');
   await confirma.waitFor();
   assert.equal(await p.evaluate(() => document.activeElement?.textContent?.trim()), 'Cancelar', 'o foco no Cancelar');
   await p.keyboard.press('Escape');
@@ -209,11 +184,17 @@ async function pelasDuplicadas(navegador, s, t, aparelho, tema) {
   await confirma.waitFor();
   await coerente(p, `${nome}, a confirmação nas Duplicadas`);
   await capturar(p, `${nome}-6-duplicadas-confirmacao`);
-  await confirma.getByRole('button', { name: 'Juntar', exact: true }).click();
+  // pelo teclado, o Shift + Enter no Juntar junta; o caso fecha e o foco passa adiante
+  await confirma.getByRole('button', { name: 'Juntar', exact: true }).focus();
+  await p.keyboard.press('Shift+Enter');
   const caixinha = p.locator('.desfazer', { hasText: 'Juntou' });
   await caixinha.waitFor();
   await linha.first().waitFor({ state: 'detached' });
-  assert.deepEqual([...t.estado.arquivados], [card(2)], 'o segundo card arquivado no Trello');
+  assert.deepEqual(arquivados(t), [card(2)], 'o segundo card arquivado no Trello');
+  await p.waitForFunction(() => document.activeElement && document.activeElement !== document.body, null, { timeout: 5000 });
+  // o juntar das Duplicadas é um passo dos Resolvidos
+  const resolvidos = await (await fetch(`${s.api}/pendencias`, { headers: { 'cf-access-authenticated-user-email': CHEFE } })).json();
+  assert.ok(JSON.stringify(resolvidos).includes('juntado a'), 'o passo nos Resolvidos');
   await coerente(p, `${nome}, juntado nas Duplicadas`);
   await capturar(p, `${nome}-7-duplicadas-depois-de-juntar`);
   await caixinha.getByRole('button', { name: 'Desfazer' }).click();
@@ -235,7 +216,8 @@ async function principal() {
   ];
   const teable = teableFalso({ ARTE_producao: 'arte_e2e', designers: 'designers_e2e' }, { registros: { ARTE_producao: ARTE, designers } });
   const PG = { TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso' };
-  const t = trelloFalso();
+  const { trelloFalso } = await import(join(RAIZ, 'tests', 'fixtures', 'trello-falso.mjs'));
+  const t = trelloFalso(CARDS, { quadro: 'quadroE2e' });
   const listas = { TRELLO_LISTA_SP: 'entradaSP', TRELLO_SAIDA_SP: 'saidaSP' };
   const trello = { env: { ...PG, ...comTabelas({ ARTE_producao: 'arte_e2e' }), TRELLO_KEY: 'chave-falsa', TRELLO_TOKEN: 'token-falso', TRELLO_QUADRO: 'quadroE2e', ...listas }, consultar: teable.consultar, buscar: t.buscar };
   const env = { TRELLO_AVISO: '0', CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, ...PG, ...listas };
