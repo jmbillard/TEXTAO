@@ -177,7 +177,7 @@ async function noComputador(navegador, url, teable, tema) {
 
   // as atrações parecidas: cada grupo com o motivo e as fichas, com as contas; os nomes curtos e diferentes, não
   const atracoes = grupo(p, 'atracoes');
-  assert.equal((await atracoes.locator('.cor-conta').textContent()).trim(), '2');
+  assert.equal((await atracoes.locator('.hoje-bloco-cabeca .prod-conta').textContent()).trim(), '2');
   assert.deepEqual(await textos(atracoes.locator('.cor-grupo .cor-motivo')), ['O mesmo nome sem maiúsculas, acentos e artigos', 'Uma letra de diferença no nome']);
   assert.deepEqual(await fichasDe(grupoDeAtracoes(p, 'recAtrE2e1+recAtrE2e2')), ['A Clínica 2 0 1', 'Clinica 0 0 0']);
   assert.deepEqual(await fichasDe(grupoDeAtracoes(p, 'recAtrE2e3+recAtrE2e4')), ['Antartica 0 0 0', 'Antártida 1 0 0']);
@@ -202,7 +202,7 @@ async function naoSaoAMesma(navegador, url, teable) {
   await antartida.getByRole('button', { name: 'Não são a mesma' }).click();
   await antartida.waitFor({ state: 'detached' });
   assert.equal((await p.locator('.cor-guardado').textContent()).trim(), 'Guardado: Antartica, Antártida não são a mesma atração.');
-  assert.equal((await grupo(p, 'atracoes').locator('.cor-conta').textContent()).trim(), '1');
+  assert.equal((await grupo(p, 'atracoes').locator('.hoje-bloco-cabeca .prod-conta').textContent()).trim(), '1');
   await capturar(p, '03-nao-sao-a-mesma');
   await p.reload();
   await grupoDeAtracoes(p, 'recAtrE2e1+recAtrE2e2').waitFor();
@@ -329,12 +329,12 @@ async function aBusca(navegador, url, opcoes, sufixo) {
   });
   if (sufixo === 'computador') assert.deepEqual(vagaSemSalto(medida), [], `${sufixo}: o "nada com" entra pela vaga (${JSON.stringify(medida.tamanhos)})`);
   const corrigir = grupo(p, 'corrigir');
-  await corrigir.locator('.cor-conta', { hasText: /^1$/ }).waitFor();
+  await corrigir.locator('.hoje-bloco-cabeca .prod-conta', { hasText: /^1$/ }).waitFor();
   assert.deepEqual(await textos(corrigir.locator('.cor-tabela tbody tr .cor-de-para')), ['Jogo Final 4/12 Dp → Jogo Final 4/12 (DP)']);
   assert.deepEqual(await textos(grupo(p, 'nao-reconhecido').locator('.cor-tabela tbody tr .cor-de-para')), ['Show Extra 28/11 (A/H)']);
   assert.equal((await p.locator(nadaNasAtracoes).textContent()).trim(), 'nada com “bruno” nas Atrações');
   assert.equal(await p.locator(nadaNasAtracoes).evaluate((e) => !!e.closest('.vaga-y')), true, 'o vazio dentro da vaga');
-  assert.equal((await atracoes.locator('.cor-conta').textContent()).trim(), '0');
+  assert.equal((await atracoes.locator('.hoje-bloco-cabeca .prod-conta').textContent()).trim(), '0');
   assert.equal(await atracoes.locator('.cor-grupo').count(), 0);
   // a cabeça continua com o resumo da pauta inteira (o grupo das Antárticas já saiu, no "Não são a mesma")
   assert.equal((await p.locator('.cfg-resumo').textContent()).replace(/\s+/g, ' ').trim(), '3 propostas de correção · 1 grupo de atrações parecidas · 1 código não reconhecido');
@@ -347,12 +347,12 @@ async function aBusca(navegador, url, opcoes, sufixo) {
   // pela atração: a pauta fica sem nada (o vazio de cada tabela) e as atrações, só o grupo que casa
   await campo.fill('clinica');
   await corrigir.locator('.nada-na-busca').waitFor();
-  await atracoes.locator('.cor-conta', { hasText: /^1$/ }).waitFor();
+  await atracoes.locator('.hoje-bloco-cabeca .prod-conta', { hasText: /^1$/ }).waitFor();
   assert.deepEqual(await atracoes.locator('.cor-grupo').evaluateAll((g) => g.map((x) => x.dataset.id)), ['recAtrE2e1+recAtrE2e2']);
   await corrigir.locator('.nada-na-busca').waitFor();
   assert.equal((await corrigir.locator('.nada-na-busca').textContent()).trim(), 'nada com “clinica” na Pauta da edição');
   assert.equal(await corrigir.locator('.cor-tabela').count(), 0);
-  assert.equal((await corrigir.locator('.cor-conta').textContent()).trim(), '0');
+  assert.equal((await corrigir.locator('.hoje-bloco-cabeca .prod-conta').textContent()).trim(), '0');
   await capturar(p, `21-busca-${sufixo}-atracao`);
 
   // o Esc limpa, e tudo volta
@@ -361,8 +361,8 @@ async function aBusca(navegador, url, opcoes, sufixo) {
     await p.keyboard.press('Escape');
   } else await campo.fill('');
   assert.equal(await campo.inputValue(), '', `${sufixo}: limpa`);
-  await corrigir.locator('.cor-conta', { hasText: /^3$/ }).waitFor();
-  await atracoes.locator('.cor-conta', { hasText: /^1$/ }).waitFor();
+  await corrigir.locator('.hoje-bloco-cabeca .prod-conta', { hasText: /^3$/ }).waitFor();
+  await atracoes.locator('.hoje-bloco-cabeca .prod-conta', { hasText: /^1$/ }).waitFor();
   assert.equal(await atracoes.locator('.cor-grupo').count(), 1);
   assert.equal(await corrigir.locator('.cor-tabela tbody tr').count(), 3);
   await p.locator('.cor-secao .nada-na-busca').first().waitFor({ state: 'detached' });

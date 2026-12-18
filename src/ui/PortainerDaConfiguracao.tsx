@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { lerListaDoPortainer, type ListaDoPortainer, type VariavelDoPortainer } from '../dados/armazenamento';
-import { Icone } from './icones';
+import { Icone, type NomeIcone } from './icones';
 import { BolinhaDeEstado } from './pecas';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
-import { CabecaDaPagina, casaComABusca, plural } from './pecasDaConfiguracao';
+import { CabecaDaPagina, SecaoDaConfiguracao, casaComABusca, plural } from './pecasDaConfiguracao';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 
 /* "Pode apagar do Portainer" (#79), uma página do Sistema (#330: dentro da Configuração, com o topo do app e a coluna
@@ -73,31 +73,28 @@ export function PaginaDoPortainer({ avisar }: Props) {
       ) : !lista ? (
         <p className="cfg-lendo">Lendo as variáveis…</p>
       ) : (
-        <section className="cfg-secao cfg-port" aria-label="Variáveis do Portainer">
-          <Grupo id="cfg-port-pode" titulo="Pode apagar" variaveis={lista.podeApagar.filter(ve)} linha="O valor já está salvo na tela, ou o PROMeiro não lê mais." vazio={vazio('Nada para apagar agora.')} classe="pode">
+        <div className="cfg-grade cfg-port" aria-label="Variáveis do Portainer">
+          <Grupo id="cfg-port-pode" titulo="Pode apagar" variaveis={lista.podeApagar.filter(ve)} linha="O valor já está salvo na tela, ou o PROMeiro não lê mais." vazio={vazio('Nada para apagar agora.')} classe="pode" icone="lixo" comPorque>
             {lista.podeApagar.length > 0 && (
               <button type="button" className="botao cfg-port-copiar" onClick={copiarOsNomes}>
                 <Icone nome="copiar" tam={14} /> Copiar os nomes
               </button>
             )}
           </Grupo>
-          <Grupo id="cfg-port-ainda" titulo="Ainda não" variaveis={lista.aindaNao.filter(ve)} linha="Sem valor salvo na tela: a do Portainer continua valendo." vazio={vazio('Nenhuma: tudo o que a tela guarda já está salvo.')} classe="nao-ainda" comPorque />
-          <Grupo id="cfg-port-ficam" titulo="Ficam" variaveis={lista.ficam.filter(ve)} linha="Segredos e infraestrutura: o lugar delas é o Portainer." vazio={vazio('Nenhuma.')} classe="fica" />
-        </section>
+          <Grupo id="cfg-port-ainda" titulo="Ainda não" variaveis={lista.aindaNao.filter(ve)} linha="Sem valor salvo na tela: a do Portainer continua valendo." vazio={vazio('Nenhuma: tudo o que a tela guarda já está salvo.')} classe="nao-ainda" icone="relogio" comPorque />
+          <Grupo id="cfg-port-ficam" titulo="Ficam" variaveis={lista.ficam.filter(ve)} linha="Segredos e infraestrutura: o lugar delas é o Portainer." vazio={vazio('Nenhuma.')} classe="fica" icone="cadeado" />
+        </div>
       )}
     </div>
   );
 }
 
-function Grupo({ id, titulo, variaveis, linha, vazio, classe, comPorque = false, children }: { id: string; titulo: string; variaveis: VariavelDoPortainer[]; linha: string; vazio: string; classe: string; comPorque?: boolean; children?: ReactNode }) {
+/** Cada grupo do Portainer é um grupo da Configuração (F5): o ícone, o nome e a conta na cabeça, o porquê na linha de
+    estado e a ação ("Copiar os nomes") na ponta. */
+function Grupo({ id, titulo, variaveis, linha, vazio, classe, icone, comPorque = false, children }: { id: string; titulo: string; variaveis: VariavelDoPortainer[]; linha: string; vazio: string; classe: string; icone: NomeIcone; comPorque?: boolean; children?: ReactNode }) {
   return (
-    <div className="cfg-port-grupo" aria-labelledby={id} data-grupo={classe}>
-      <h3 id={id}>
-        {titulo} · {variaveis.length}
-        <span className="espaco" />
-        {children}
-      </h3>
-      <p className="cfg-port-linha">{variaveis.length ? linha : vazio}</p>
+    <div className="cfg-port-grupo" data-grupo={classe}>
+      <SecaoDaConfiguracao id={id} icone={icone} titulo={titulo} conta={{ n: variaveis.length, rotulo: plural(variaveis.length, 'variável', 'variáveis') }} ajuda={linha} cor={classe === 'pode' && variaveis.length ? 'tem' : 'ok'} resumo={variaveis.length ? linha : vazio} extra={children}>
       {variaveis.length > 0 &&
         (comPorque ? (
           // juntas pelo porquê: "sem valor salvo em Card", a reserva de quem não tem entrada…
@@ -128,6 +125,7 @@ function Grupo({ id, titulo, variaveis, linha, vazio, classe, comPorque = false,
             ))}
           </div>
         ))}
+      </SecaoDaConfiguracao>
     </div>
   );
 }

@@ -62,13 +62,13 @@ function EstadoDoGrupo({ cor, resumo, noComputador }: { cor: 'ok' | 'tem' | 'fal
     título, a `Conta`, o "?", o `extra` na ponta, a seta e a linha de estado) e o corpo que dobra. Sem corpo, sem seta:
     a cabeça fica só com o estado e o `extra` (o "Abrir" de uma página à parte). `mudaNoComputador`: no celular, a
     linha de estado diz que mudar é no computador. */
-export function SecaoDaConfiguracao({ id, secao, titulo, icone, conta, ajuda, cor = 'ok', resumo = '', extra, mudaNoComputador = false, className, rotulo, children }: { id: string; secao?: string; titulo: string; icone: NomeIcone; conta?: { n: number; rotulo: string }; ajuda: string; cor?: 'ok' | 'tem' | 'falta'; resumo?: string; extra?: ReactNode; mudaNoComputador?: boolean; className?: string; rotulo?: string; children?: ReactNode }) {
+export function SecaoDaConfiguracao({ id, secao, grupo, titulo, icone, conta, ajuda, cor = 'ok', resumo = '', extra, mudaNoComputador = false, className, rotulo, children }: { id: string; secao?: string; /** o `data-grupo` (os grupos da Correção de grafia) */ grupo?: string; titulo: string; icone: NomeIcone; conta?: { n: number; rotulo: string }; ajuda: string; cor?: 'ok' | 'tem' | 'falta'; resumo?: string; extra?: ReactNode; mudaNoComputador?: boolean; className?: string; rotulo?: string; children?: ReactNode }) {
   const [recolhido, setRecolhido] = useState(false);
   const celular = useTelaDeCelular();
   const temCorpo = Children.toArray(children).some(Boolean);
   const corpo = `${id}-corpo`;
   return (
-    <section className={`cfg-secao cartao-do-grupo${className ? ` ${className}` : ''}`} aria-labelledby={rotulo ? undefined : id} aria-label={rotulo} data-secao={secao ?? id.replace(/^cfg-/, '')} data-recolhido={(temCorpo && recolhido) || undefined}>
+    <section className={`cfg-secao cartao-do-grupo${className ? ` ${className}` : ''}`} aria-labelledby={rotulo ? undefined : id} aria-label={rotulo} data-secao={secao ?? id.replace(/^cfg-/, '')} data-grupo={grupo} data-recolhido={(temCorpo && recolhido) || undefined}>
       <CabecaQueRecolhe
         id={id}
         corpo={corpo}

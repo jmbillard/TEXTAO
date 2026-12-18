@@ -4,7 +4,8 @@ import { tituloCurto, type Etapa, type EtapaDoPainel, type PainelDaMeta, type Ti
 import { Icone } from './icones';
 import { BolinhaDeEstado, Vazio } from './pecas';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
-import { CabecaDaPagina, CartaoDeExcecao, casaComABusca, plural } from './pecasDaConfiguracao';
+import { CabecaDaPagina, CartaoDeExcecao, SecaoDaConfiguracao, casaComABusca, plural } from './pecasDaConfiguracao';
+import type { NomeIcone } from './icones';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import './configuracao.css';
 import './andamento.css';
@@ -147,23 +148,17 @@ export function PaginaDoAndamento() {
             </p>
           )}
 
-          <section className="cfg-secao and-secao" aria-labelledby="and-meta" data-secao="meta">
-            <header className="cfg-secao-topo">
-              <h2 id="and-meta">A meta</h2>
-            </header>
-            <div className="cfg-secao-corpo">
-              <p className="and-linha">O PROMeiro vira a ferramenta de gestão da arte, no lugar do Trello, do Teable e do n8n, por etapas e sem dia de virada (ADR 0006). Uma etapa fica pronta quando todos os critérios de saída dela estão marcados.</p>
-              <Trilha etapas={p?.etapas ?? null} fixas={dados.etapas} />
-            </div>
-          </section>
+          <SecaoDaConfiguracao id="and-meta" secao="meta" className="and-secao" icone="etapas" titulo="A meta" ajuda="O PROMeiro vira a ferramenta de gestão da arte, no lugar do Trello, do Teable e do n8n, por etapas e sem dia de virada (ADR 0006)." resumo="pronta é a etapa com todos os critérios de saída marcados">
+            <Trilha etapas={p?.etapas ?? null} fixas={dados.etapas} />
+          </SecaoDaConfiguracao>
 
           {p && (
             <>
               <Criterios p={p} atual={atual} busca={busca} ve={ve} />
-              <Secao id="esperando" titulo="Esperando você" n={p.esperando.length}>
+              <Secao id="esperando" icone="pessoa" titulo="Esperando você" n={p.esperando.length}>
                 <Tickets tickets={p.esperando.filter(ve)} busca={busca} comEspera vazio="Nada esperando você." />
               </Secao>
-              <Secao id="em-andamento" titulo="Em andamento e próximos" n={p.emAndamento.length}>
+              <Secao id="em-andamento" icone="andamento" titulo="Em andamento e próximos" n={p.emAndamento.length}>
                 <Tickets tickets={p.emAndamento.filter(ve)} busca={busca} vazio={atual ? `Nada aberto na etapa ${atual.ordem}.` : 'Todas as etapas estão prontas.'} />
                 {p.semEtapa.length > 0 && (
                   <details className="and-sem-etapa">
@@ -174,7 +169,7 @@ export function PaginaDoAndamento() {
                   </details>
                 )}
               </Secao>
-              <Secao id="fechados" titulo="Fechados na semana" n={p.fechadosNaSemana.length}>
+              <Secao id="fechados" icone="historico" titulo="Fechados na semana" n={p.fechadosNaSemana.length}>
                 <Tickets tickets={p.fechadosNaSemana.filter(ve)} busca={busca} comData vazio="Nada fechou nos últimos 7 dias." />
               </Secao>
             </>
@@ -185,18 +180,20 @@ export function PaginaDoAndamento() {
   );
 }
 
-function Secao({ id, titulo, n, children }: { id: string; titulo: string; n: number; children: React.ReactNode }) {
+function Secao({ id, icone, titulo, n, children }: { id: string; icone: NomeIcone; titulo: string; n: number; children: React.ReactNode }) {
+  // #267: a lista fica montada também vazia, e o vazio entra pela vaga dela (as Vagas), sem aparecer de estalo
   return (
-    <section className="cfg-secao and-secao" aria-labelledby={`and-${id}`} data-secao={id}>
-      <header className="cfg-secao-topo">
-        <h2 id={`and-${id}`}>{titulo}</h2>
-        <span className="and-n">{n}</span>
-      </header>
-      {/* #267: a lista fica montada também vazia, e o vazio entra pela vaga dela (as Vagas), sem aparecer de estalo */}
-      <div className="cfg-secao-corpo">{children}</div>
-    </section>
+    <SecaoDaConfiguracao id={`and-${id}`} secao={id} className="and-secao" icone={icone} titulo={titulo} conta={{ n, rotulo: plural(n, 'ticket', 'tickets') }} ajuda={AJUDA_DAS_SECOES[id] ?? ''}>
+      {children}
+    </SecaoDaConfiguracao>
   );
 }
+
+const AJUDA_DAS_SECOES: Record<string, string> = {
+  esperando: 'Os tickets da etapa que esperam uma resposta sua (o rótulo pronto-para-humano ou precisa-info).',
+  'em-andamento': 'Os tickets abertos da etapa atual e os das próximas.',
+  fechados: 'Os tickets fechados nos últimos 7 dias.',
+};
 
 function Trilha({ etapas, fixas }: { etapas: EtapaDoPainel[] | null; fixas: Etapa[] }) {
   const lista = etapas ?? fixas.map((e) => ({ ...e, pronta: false, atual: false, criterios: { feitos: 0, total: 0 }, issue: null }));
@@ -221,18 +218,22 @@ function Trilha({ etapas, fixas }: { etapas: EtapaDoPainel[] | null; fixas: Etap
 function Criterios({ p, atual, busca, ve }: { p: PainelDaMeta; atual: EtapaDoPainel | null; busca: string; ve: (t: TicketDoPainel) => boolean }) {
   const vistos = p.criterios.filter((c) => casaComABusca(busca, c.texto, String(c.n)) || c.tickets.some(ve));
   return (
-    <section className="cfg-secao and-secao" aria-labelledby="and-criterios" data-secao="criterios">
-      <header className="cfg-secao-topo">
-        <h2 id="and-criterios">{atual ? `Critérios de saída da etapa ${atual.ordem}` : 'Critérios de saída'}</h2>
-        {atual && <span className="and-n">{`${atual.criterios.feitos} de ${atual.criterios.total}`}</span>}
-        <span className="espaco" />
-        {atual?.issue && (
+    <SecaoDaConfiguracao
+      id="and-criterios"
+      secao="criterios"
+      className="and-secao"
+      icone="lista"
+      titulo={atual ? `Critérios de saída da etapa ${atual.ordem}` : 'Critérios de saída'}
+      ajuda="A lista de tarefas da issue da etapa: cada critério marcado no GitHub conta aqui."
+      resumo={atual ? `${atual.criterios.feitos} de ${atual.criterios.total} feitos` : ''}
+      extra={
+        atual?.issue && (
           <a className="botao-texto cfg-abrir" href={atual.issue.url} target="_blank" rel="noopener noreferrer">
             #{atual.issue.numero} no GitHub
           </a>
-        )}
-      </header>
-      <div className="cfg-secao-corpo">
+        )
+      }
+    >
         {!atual ? (
           <Vazio>Todas as etapas estão prontas.</Vazio>
         ) : !p.criterios.length ? (
@@ -257,8 +258,7 @@ function Criterios({ p, atual, busca, ve }: { p: PainelDaMeta; atual: EtapaDoPai
             </Vagas>
           </ol>
         )}
-      </div>
-    </section>
+    </SecaoDaConfiguracao>
   );
 }
 

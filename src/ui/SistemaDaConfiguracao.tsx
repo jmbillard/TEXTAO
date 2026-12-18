@@ -385,30 +385,15 @@ function PortainerEmNumeros({ abrir }: { abrir: () => void }) {
       titulo="Pode apagar do Portainer"
       ajuda="As variáveis que o Portainer ainda tem: as que podem sair (o valor já está salvo na tela, ou o PROMeiro não lê mais), as que ainda não e as que ficam (segredos e infraestrutura). Os endereços do Teams saíram do Portainer (#388): ficam na Configuração › Teams, um por cartão; a antiga TEAMS_PAUTA_URL foi para o cartão da pauta na primeira subida e pode sair."
       cor={lista?.podeApagar.length ? 'tem' : 'ok'}
-      resumo={lista ? (lista.podeApagar.length ? 'há o que apagar' : 'nada para apagar') : falha ? 'não consegui ler' : 'lendo…'}
+      resumo={lista ? `${lista.podeApagar.length ? `há ${lista.podeApagar.length} para apagar` : 'nada para apagar'} · ${lista.aindaNao.length} ainda não · ${lista.ficam.length} ${lista.ficam.length === 1 ? 'fica' : 'ficam'}` : falha ? 'não consegui ler' : 'lendo…'}
       extra={
         <button type="button" className="botao-texto cfg-abrir" onClick={abrir}>
           Abrir
         </button>
       }
     >
+      {/* S3: os números vão só na linha de estado, sem o painel de números grandes */}
       {falha && <p className="cfg-falha">{falha}</p>}
-      {lista && (
-        <dl className="cfg-numeros">
-          <div>
-            <dt>podem sair</dt>
-            <dd>{lista.podeApagar.length}</dd>
-          </div>
-          <div>
-            <dt>ainda não</dt>
-            <dd>{lista.aindaNao.length}</dd>
-          </div>
-          <div>
-            <dt>ficam</dt>
-            <dd>{lista.ficam.length}</dd>
-          </div>
-        </dl>
-      )}
     </SecaoDaConfiguracao>
   );
 }

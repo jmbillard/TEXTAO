@@ -26,7 +26,7 @@ import { BuscaDaTela, useBuscaDaTela } from "./BuscaDaTela";
 import { NadaNaBusca } from "./pecas";
 import { Vagas } from "./vagas";
 import { diaDaAgenda, instanteDaAgenda } from "./util";
-import { CabecaDaPagina } from "./pecasDaConfiguracao";
+import { CabecaDaPagina, SecaoDaConfiguracao } from "./pecasDaConfiguracao";
 import type { ResumoDaPagina } from "./ColunaDaConfiguracao";
 import "./configuracao.css";
 import "./correcoes.css";
@@ -578,26 +578,16 @@ function Atracoes({
     ? Math.max(1, Math.ceil(total / dados.porPagina))
     : 1;
   return (
-    <section
-      className="cfg-secao cor-secao"
-      aria-labelledby="cor-atracoes"
-      data-grupo="atracoes"
+    <SecaoDaConfiguracao
+      id="cor-atracoes"
+      grupo="atracoes"
+      className="cor-secao"
+      icone="atracao"
+      titulo="Atrações"
+      conta={dados ? { n: total, rotulo: plural(total, "ficha", "fichas") } : undefined}
+      ajuda={`As fichas que parecem ser a mesma atração: o mesmo nome sem maiúsculas, acentos e artigos, ou uma letra de diferença numa palavra longa. Cada ficha mostra quantas artes do acervo, Produções e regras ela tem.${celular ? "" : " Quando forem a mesma, junte: escolha a ficha que fica e o nome final, e as artes, as keys, as regras e as ligações das outras passam para ela. Quando não forem, diga “Não são a mesma”, e o grupo não volta."}`}
+      resumo="fichas que parecem ser a mesma atração"
     >
-      <div className="cfg-secao-topo">
-        <h2 id="cor-atracoes">Atrações</h2>
-        {dados && (
-          <span className="cor-conta">
-            {total.toLocaleString("pt-BR")}
-          </span>
-        )}
-      </div>
-      <p className="cor-linha">
-        As fichas que parecem ser a mesma atração: o mesmo nome sem maiúsculas,
-        acentos e artigos, ou uma letra de diferença numa palavra longa. Cada
-        ficha mostra quantas artes do acervo, Produções e regras ela tem.
-        {!celular &&
-          " Quando forem a mesma, junte: escolha a ficha que fica e o nome final, e as artes, as keys, as regras e as ligações das outras passam para ela. Quando não forem, diga “Não são a mesma”, e o grupo não volta."}
-      </p>
       {guardado && (
         <p className="cor-guardado" role="status">
           {guardado}
@@ -779,7 +769,7 @@ function Atracoes({
           />
         </>
       )}
-    </section>
+    </SecaoDaConfiguracao>
   );
 }
 
@@ -831,16 +821,16 @@ function Grupo({
   const paginas = dados ? Math.max(1, Math.ceil(total / dados.porPagina)) : 1;
   const pagina = dados?.pagina ?? 1;
   return (
-    <section
-      className="cfg-secao cor-secao"
-      aria-labelledby={id}
-      data-grupo={grupo}
+    <SecaoDaConfiguracao
+      id={id}
+      grupo={grupo}
+      className="cor-secao"
+      icone={grupo === "corrigir" ? "edicao" : "atencao"}
+      titulo={titulo}
+      conta={{ n: total, rotulo: plural(total, "claquete", "claquetes") }}
+      ajuda={explicacao ?? "As claquetes da pauta da edição com o código da versão fora do padrão, e como ficam."}
+      resumo={grupo === "corrigir" ? "claquetes com o código fora do padrão" : "o código no fim não é uma versão conhecida"}
     >
-      <div className="cfg-secao-topo">
-        <h2 id={id}>{titulo}</h2>
-        <span className="cor-conta">{total.toLocaleString("pt-BR")}</span>
-      </div>
-      {explicacao && <p className="cor-linha">{explicacao}</p>}
       <NadaNaSecao termo={termo} onde={grupo === "corrigir" ? "na Pauta da edição" : "no Não reconhecido"} nada={!!termo && !total} />
       {!total ? (
         !termo && <p className="cor-linha cor-vazio">{vazio}</p>
@@ -977,7 +967,7 @@ function Grupo({
           />
         </>
       )}
-    </section>
+    </SecaoDaConfiguracao>
   );
 }
 
@@ -1026,15 +1016,16 @@ function Registro({
   const total = dados ? (dados.achados ?? dados.total) : 0;
   const paginas = dados ? Math.max(1, Math.ceil(total / dados.porPagina)) : 1;
   return (
-    <section className="cfg-secao cor-secao" aria-labelledby="cor-registro" data-grupo="registro">
-      <div className="cfg-secao-topo">
-        <h2 id="cor-registro">Correções aplicadas</h2>
-        {dados && <span className="cor-conta">{total.toLocaleString("pt-BR")}</span>}
-      </div>
-      <p className="cor-linha">
-        O registro de cada correção gravada no Teable: o que era, o que ficou, quem aplicou e quando.
-        {!celular && " Desfazer grava o valor antigo de volta, se a linha não mudou desde então; numa junção de atrações, recria a ficha que saiu e religa as artes."}
-      </p>
+    <SecaoDaConfiguracao
+      id="cor-registro"
+      grupo="registro"
+      className="cor-secao"
+      icone="historico"
+      titulo="Correções aplicadas"
+      conta={dados ? { n: total, rotulo: plural(total, "correção", "correções") } : undefined}
+      ajuda={`O registro de cada correção gravada no Teable: o que era, o que ficou, quem aplicou e quando.${celular ? "" : " Desfazer grava o valor antigo de volta, se a linha não mudou desde então; numa junção de atrações, recria a ficha que saiu e religa as artes."}`}
+      resumo="o que mudou, quem aplicou e quando"
+    >
       <NadaNaSecao termo={termo} onde="nas Correções aplicadas" nada={!falha && buscou && !total} />
       {falha ? (
         <p className="cfg-falha" role="alert">
@@ -1107,6 +1098,6 @@ function Registro({
           <Paginas titulo="Correções aplicadas" pagina={dados.pagina} paginas={paginas} irPara={setPagina} />
         </>
       )}
-    </section>
+    </SecaoDaConfiguracao>
   );
 }

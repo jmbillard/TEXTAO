@@ -4,7 +4,7 @@ import { Icone } from './icones';
 import { NadaNaBusca } from './pecas';
 import { useDeslize } from './movimentoDasProducoes';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
-import { CabecaDaPagina, ValorDeAntes, casaComABusca, plural, quandoFoi } from './pecasDaConfiguracao';
+import { CabecaDaPagina, SecaoDaConfiguracao, ValorDeAntes, casaComABusca, plural, quandoFoi } from './pecasDaConfiguracao';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 
 /* O Histórico da Configuração (#78), uma página do Sistema (#330: dentro da Configuração, com o topo do app e a coluna
@@ -74,7 +74,7 @@ export function PaginaDoHistorico({ celular, avisar }: Props) {
       ) : !vistas.length ? (
         <NadaNaBusca termo={busca} onde="no histórico" />
       ) : (
-        <section className="cfg-secao cfg-historico" aria-label="Histórico">
+        <SecaoDaConfiguracao id="cfg-mudancas" secao="mudancas" className="cfg-historico" icone="historico" titulo="Mudanças" conta={{ n: vistas.length, rotulo: plural(vistas.length, 'mudança', 'mudanças') }} ajuda="O que mudou na Configuração, quem mudou e quando. Voltar desfaz uma mudança e entra como mudança nova." resumo="a mais recente primeiro">
           <table className="cfg-hist">
             <tbody ref={corpo}>
               {vistas.map((e) => {
@@ -126,7 +126,7 @@ export function PaginaDoHistorico({ celular, avisar }: Props) {
               })}
             </tbody>
           </table>
-        </section>
+        </SecaoDaConfiguracao>
       )}
       {travadas && !celular && (
         <p className="cfg-hist-nota">

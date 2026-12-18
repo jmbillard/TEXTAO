@@ -2305,8 +2305,8 @@ async function portainer(navegador, url, app, teable, tema) {
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema, permissions: ['clipboard-read', 'clipboard-write'] }, { hash: '#/configuracao/sistema' });
   assert.equal(await fundoEscuro(p), tema === 'dark');
   // ligado pelo rodapé da Configuração
-  // ligado pelo Sistema (#218): os três números e o "Abrir"
-  await p.locator('.cfg-secao[data-secao="portainer"] .cfg-numeros').waitFor();
+  // ligado pelo Sistema (#218): os três números na linha de estado (S3) e o "Abrir"
+  await p.locator('.cfg-secao[data-secao="portainer"] .cfg-estado', { hasText: 'ainda não' }).waitFor();
   await p.locator('.cfg-secao[data-secao="portainer"] .cfg-abrir', { hasText: 'Abrir' }).click();
   await p.locator(PORT).waitFor();
   assert.equal(new URL(p.url()).hash, '#/configuracao/portainer');
@@ -2324,7 +2324,7 @@ async function portainer(navegador, url, app, teable, tema) {
   // #385: o token de escrita da API da escala da arte é um segredo
   for (const v of ['TRELLO_KEY', 'TRELLO_TOKEN', 'TEABLE_TOKEN', 'CADASTRO_ADMINS', 'ESCALA_DA_ARTE_API_TOKEN']) assert.ok(ficam.includes(v), `fica ${v}`);
   assert.equal(await p.locator(`${PORT} [data-grupo="fica"] code`, { hasText: 'ESCALA_DA_ARTE_API_TOKEN' }).getAttribute('data-dica'), 'segredo');
-  assert.deepEqual(await textos(p.locator(`${PORT} .cfg-port-linha`)), [
+  assert.deepEqual(await textos(p.locator(`${PORT} .cfg-estado`)), [
     'O valor já está salvo na tela, ou o PROMeiro não lê mais.',
     'Sem valor salvo na tela: a do Portainer continua valendo.',
     'Segredos e infraestrutura: o lugar delas é o Portainer.',
@@ -2339,10 +2339,10 @@ async function portainer(navegador, url, app, teable, tema) {
   await buscarNoTopo(p, 'TRELLO_TOKEN');
   assert.deepEqual(await doGrupo(p, 'fica'), ['TRELLO_TOKEN']);
   assert.deepEqual(await doGrupo(p, 'pode'), []);
-  assert.match(await p.locator(`${PORT} [data-grupo="pode"] .cfg-port-linha`).textContent(), /^nada com “TRELLO_TOKEN”$/);
+  assert.match(await p.locator(`${PORT} [data-grupo="pode"] .cfg-estado`).textContent(), /^nada com “TRELLO_TOKEN”$/);
   await buscarNoTopo(p, '');
   await p.locator('.cfg-pag[data-pagina="sistema"]').click();
-  await p.locator('.cfg-secao[data-secao="portainer"] .cfg-numeros').waitFor();
+  await p.locator('.cfg-secao[data-secao="portainer"] .cfg-estado', { hasText: 'ainda não' }).waitFor();
   assert.equal(new URL(p.url()).hash, '#/configuracao/sistema');
   assert.deepEqual(erros, [], `portainer ${nome}: erros na página`);
   await ctx.close();
