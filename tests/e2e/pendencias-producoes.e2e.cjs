@@ -333,6 +333,8 @@ async function camadasNaTela(p, nome, celular) {
   await p.locator('.perfil-botao').click();
   await p.locator('.perfil-painel').waitFor();
   assert.equal(await porCima('.perfil-painel'), '', `${nome}: o menu do perfil por cima da barra das abas`);
+  await p.waitForTimeout(200);
+  await capturar(p, `${nome}-0-menu-do-perfil`);
   await p.keyboard.press('Escape');
   await p.locator('.perfil-painel').waitFor({ state: 'detached' });
   if (await p.locator('.barra-topo .seletor-area').count()) {
