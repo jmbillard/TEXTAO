@@ -168,7 +168,7 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
           ) : naGrafia ? (
             <PaginaDaCorrecaoDeGrafia celular={celular} />
           ) : aberta === 'preferencias' ? (
-            <PaginaDasPreferencias email={email} />
+            <PaginaDasPreferencias email={email} avisar={avisar} />
           ) : aberta === 'teams' ? (
             <PaginaDoTeams t={teams} resumo={resumos.teams} celular={celular} avisar={avisar} />
           ) : aberta === 'padeiros' ? (
@@ -223,6 +223,9 @@ function comOEnderecoDaPauta(e: EstadoDaConfiguracao, cartoes: WebhookDoTeams[] 
   if (falta.join() === e.daPauta.teams.falta.join()) return e;
   return { ...e, daPauta: { ...e.daPauta, teams: { ...e.daPauta.teams, falta } } };
 }
+
+/** O resumo da página que nunca pede atenção (as Preferências): sem bolinha e sem nada a dizer. */
+const SEM_ATENCAO: ResumoDaPagina = { n: 0, cor: 'ok', destaque: '', partes: [] };
 
 /** A bolinha de cada página na coluna (quantos pedem atenção e o que é, na dica da coluna recolhida). O Sistema leva
     também a linha do topo, só com o que está errado. */
@@ -289,6 +292,5 @@ function resumosDasPaginas(e: EstadoDaConfiguracao, ilhas: Parameters<typeof ilh
   const erros = e.secoes ? errosDoSistema(e.secoes) : [];
   const sistema: ResumoDaPagina = !e.secoes ? lendo : { n: erros.length, cor: erros.length ? 'falta' : 'ok', destaque: erros.join(' · '), partes: [] };
 
-  // as Preferências nunca pedem atenção
-  return { preferencias: lendo, pessoas, edicao, design, filmes, trello, sistema };
+  return { preferencias: SEM_ATENCAO, pessoas, edicao, design, filmes, trello, sistema };
 }

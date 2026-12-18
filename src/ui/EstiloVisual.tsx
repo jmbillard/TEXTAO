@@ -48,13 +48,14 @@ const ICONES: Record<EstiloVisual, NomeIcone> = { classico: 'pena', gradientes: 
 export const OPCOES_DO_ESTILO: OpcaoDaEscolha[] = ESTILOS_VISUAIS.map((e) => ({ id: e.id, nome: e.nome, icone: ICONES[e.id] }));
 
 /** "Estilo", nas Preferências, ao lado do Tema: a `EscolhaNoBalao` (cinco opções não cabem no `SeletorComIcones`, que
-    serve para até três). A pílula mostra o ícone e o nome do estilo; o balão, cada um com o ícone e o nome. */
+    serve para até três). A pílula mostra o ícone e o nome do estilo, na altura do Tema ao lado (sem o `alvoDeToque`,
+    que a deixaria mais alta no celular); o balão abre alinhado à pílula, com cada estilo com o ícone e o nome. */
 export function EscolhaDoEstilo() {
   const atual = useSyncExternalStore(assinarPreferencias, estiloVisual, estiloVisual);
   return (
     <div className="escolha-estilo">
       <div className="rotulo">Estilo</div>
-      <EscolhaNoBalao rotulo="Estilo" valor={atual} opcoes={OPCOES_DO_ESTILO} escolher={(e) => void lembrarEstiloVisual(e as EstiloVisual)} largura={220} alvoDeToque />
+      <EscolhaNoBalao rotulo="Estilo" valor={atual} opcoes={OPCOES_DO_ESTILO} escolher={(e) => void lembrarEstiloVisual(e as EstiloVisual)} largura={220} pelaEsquerda />
     </div>
   );
 }

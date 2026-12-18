@@ -108,7 +108,7 @@ const TELAS = {
     baterias: ['vitrine-fiel', 'menus-sem-sombra', 'sugestoes-risco', 'sem-sublinhado', 'seletor-do-card'],
   },
   'topo-e-perfil': {
-    fontes: ui('BuscaDaTela', 'BuscaNaLupa', 'Apelido', 'EstiloVisual', 'tema', 'Atalhos', 'MenuDoPerfil'),
+    fontes: ui('BuscaDaTela', 'BuscaNaLupa', 'Apelido', 'EstiloVisual', 'tema', 'EscolhaDoTema', 'Atalhos', 'MenuDoPerfil', 'caminhosDoMenu'),
     baterias: ['busca-no-topo', 'escrita', 'temas'],
   },
   enfeites: {

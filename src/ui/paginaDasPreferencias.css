@@ -9,7 +9,6 @@
 .preferencias-tema-e-estilo { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 28px; }
 .preferencias-tema-e-estilo .escolha-tema { border-top: 0; margin-top: 0; padding-top: 0; }
 .escolha-estilo { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
-/* a pílula na altura do segmento do Tema; no celular, os 44 px do toque */
+/* a pílula na altura do segmento do Tema ao lado, também no celular: as duas na mesma linha, da mesma altura */
 .escolha-estilo .escolha-no-balao { height: 36px; }
-@media (max-width: 600px) { .escolha-estilo .escolha-no-balao.alvo-de-toque { height: 44px; } }
 .preferencias-aparencia .escolha-textura { margin-top: 18px; }

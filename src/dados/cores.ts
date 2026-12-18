@@ -25,9 +25,12 @@ export function registrarCores(lista: { email: string; cor: string | null }[]) {
   }
 }
 
+/** A cor que a pessoa escolheu, ou null sem escolha (a sorteada). */
+export const corEscolhida = (email: string): string | null => escolhidas.get(email.toLowerCase()) ?? null;
+
 /** A cor da pessoa: a que ela escolheu ou, sem escolha, sempre a mesma pelo e-mail, em qualquer computador. */
 export function corDe(email: string): string {
-  const escolhida = escolhidas.get(email.toLowerCase());
+  const escolhida = corEscolhida(email);
   if (escolhida) return escolhida;
   let h = 0;
   for (const c of email) h = (h * 31 + c.charCodeAt(0)) >>> 0;

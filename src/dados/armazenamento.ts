@@ -29,7 +29,7 @@ import { CHAVE_DO_CODIGO_DAS_VERSOES, mostraOCodigoDasVersoes, type VersoesDaCha
 import { CHAVE_DA_LISTA_DE_ARTES, listaDeArtesRecolhida } from '../modelo/listaDeArtes';
 import { CHAVE_DO_TEMPO_DA_REVISAO, tempoDaRevisaoAbertoDe } from '../modelo/tempoDaRevisao';
 import { CHAVE_DA_COLUNA, colunaRecolhida, paginasQueVe } from '../modelo/paginasDaConfiguracao';
-import { registrarCores } from './cores';
+import { corEscolhida, registrarCores } from './cores';
 import { comExemplo, ehDoTour } from '../tour/exemplo';
 import type { AvisosDaImportacao, Escolhas, LinhaDaImportacao, LinhaDoAcervo, PlacarDaImportacao, RegraLembrada } from '../../servidor/importacao-do-acervo.mjs';
 import { novoId, type ArteDoAcervo, type Meta, type NaProducao, type NoJSON, type Pessoa, type ProducaoCompleta, type Roteiro, type SugestaoRedator } from '../modelo/tipos';
@@ -443,8 +443,9 @@ export const instanciaDasPaginas = () => ({ trello: temConector('trello'), filme
 export const permissoesDaConfiguracao = () => (armazenamento.tipo === 'servidor' ? permissoesQueValem() : []);
 /** As páginas da Configuração que quem está usando vê (#218): as Preferências sempre, até sem servidor. */
 export const minhasPaginasDaConfiguracao = () => paginasQueVe(permissoesDaConfiguracao(), instanciaDasPaginas());
-/** Quem vê a Correção de grafia (#114): quem tem a manutenção, fora da demonstração (#583: ela lê a pauta do Teable). */
-export const haCorrecaoDeGrafia = () => !ehDemonstracao() && pode('manutencao');
+/** Quem vê a Correção de grafia (#114): quem tem a manutenção, com o servidor (ela só pede a ele) e fora da
+    demonstração (#583: ela lê a pauta do Teable). */
+export const haCorrecaoDeGrafia = () => armazenamento.tipo === 'servidor' && !ehDemonstracao() && pode('manutencao');
 /** Quem está usando monta a pauta (#123; o Produtor, #203): vê e usa o "Montar a pauta". */
 export const souCoordenacao = () => armazenamento.tipo === 'servidor' && permissoesQueValem().includes('pauta');
 /** O que quem está usando pode no Montar a pauta (#373): entrar (com a pauta ou a Escala da edição), a pauta, a escala
@@ -775,8 +776,16 @@ export type TipoCadastro = 'atracoes' | 'redatores' | 'editores';
 
 /** Minha cor de destaque, para os colegas ('' volta para a sorteada). */
 export async function escolherMinhaCor(email: string, cor: string) {
+  const antes = corEscolhida(email);
   registrarCores([{ email, cor }]);
-  if (armazenamento.tipo === 'servidor') await pedir('/api/eu/cor', { method: 'PUT', body: JSON.stringify({ cor }) });
+  if (armazenamento.tipo !== 'servidor') return;
+  try {
+    await pedir('/api/eu/cor', { method: 'PUT', body: JSON.stringify({ cor }) });
+  } catch (erro) {
+    // o servidor não guardou: a cor de antes volta, aqui também
+    registrarCores([{ email, cor: antes }]);
+    throw erro;
+  }
 }
 
 /** Há servidor para guardar os cadastros (o Teable em si é conferido na tela). */

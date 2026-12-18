@@ -1250,6 +1250,30 @@ async function preferencias(navegador, url, tema) {
     await p.waitForFunction(async () => ((await (await fetch('/api/eu')).json()).preferencias ?? {})['versoes.codigo'] === false);
     await codigo.click();
     await p.waitForFunction(async () => ((await (await fetch('/api/eu')).json()).preferencias ?? {})['versoes.codigo'] === true);
+    // o Tema escolhido no menu, com as Preferências abertas, aparece na página na hora
+    const outro = tema === 'dark' ? 'Claro' : 'Escuro';
+    await p.locator('.perfil-botao').click();
+    await p.locator('.perfil-painel').getByRole('radio', { name: outro, exact: true }).click();
+    await p.waitForFunction((n) => document.querySelector('.cfg [role="radiogroup"][aria-label="Tema"] [aria-checked="true"]')?.getAttribute('aria-label') === n, outro);
+    await p.keyboard.press('Escape');
+    await p.locator('.perfil-painel').waitFor({ state: 'detached' });
+    await p.locator('.cfg').getByRole('radio', { name: 'Sistema', exact: true }).click();
+    // a cor e o cursor ficam guardados: a cor no servidor (/api/eu/cor), o cursor no navegador; depois de recarregar,
+    // a página mostra os dois
+    const grade = p.getByRole('radiogroup', { name: 'Sua cor de destaque' });
+    const cor = grade.locator('[role="radio"][aria-checked="false"]').first();
+    const nomeDaCor = await cor.getAttribute('aria-label');
+    const guardou = p.waitForResponse((r) => r.url().endsWith('/api/eu/cor') && r.request().method() === 'PUT');
+    await cor.click();
+    assert.equal((await guardou).ok(), true, 'a cor foi guardada no servidor');
+    const cursores = p.getByRole('radiogroup', { name: 'Seu cursor' });
+    const cursor = cursores.locator('[role="radio"][aria-checked="false"]').nth(2);
+    const nomeDoCursor = (await cursor.locator('span').textContent()).trim();
+    await cursor.click();
+    await p.reload();
+    await p.locator('.cfg[data-pagina="preferencias"] .escolha-cor-grade').waitFor();
+    await p.waitForFunction((n) => document.querySelector('.escolha-cor-grade [aria-checked="true"]')?.getAttribute('aria-label') === n, nomeDaCor);
+    assert.equal((await cursores.locator('[role="radio"][aria-checked="true"] span').textContent()).trim(), nomeDoCursor, 'o cursor continua o escolhido depois de recarregar');
     await semRolagemDeLado(p, `Preferências ${nome}`);
     assert.deepEqual(await rolagemNosCantos(p), [], `Preferências ${nome}: a barra fora dos cantos`);
     await semCheckVerde(p, `Preferências ${nome}`);
@@ -1637,8 +1661,10 @@ async function pessoas(navegador, url, app, tema) {
   // o papel de quem usa no perfil (#203)
   assert.ok((await p.locator('.perfil-painel .perfil-areas').textContent()).includes('Administrador'));
   await capturar(p, `50-pessoas-pontinho-${nome}`);
+  // a bolinha leva às Pessoas, onde está a novidade
   await item.click();
-  await p.locator('.cfg-pag[data-pagina="pessoas"]').click();
+  await p.waitForFunction(() => location.hash === '#/configuracao/pessoas');
+  assert.equal(await p.locator('.cfg-pag[aria-current="page"]').getAttribute('data-pagina'), 'pessoas', 'com a novidade, o item Configuração abre as Pessoas');
 
   // as abas da página (#219): a AbaDaLista com o ícone; a fechada mostra só o ícone, com o nome no title
   const abas = p.locator('.cfg-abas-da-pagina [role="tab"]');

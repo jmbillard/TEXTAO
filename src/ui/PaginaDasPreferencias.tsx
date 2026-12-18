@@ -1,50 +1,21 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { escolherMinhaCor, lembrarCodigoDasVersoes } from '../dados/armazenamento';
 import { corDe, PALETA } from '../dados/cores';
 import { useCodigoDasVersoes } from './CodigoDasVersoes';
 import { avisarCursorMudou, CURSORES, Cursor, cursorNoMouse, escolherCursor, meuCursor, usarCursorNoMouse, usarVerPonteiros, verPonteiros } from './cursores';
 import { useEnfeitesLigados, useTemaDaData } from './Enfeites';
 import { EscolhaDoEstilo } from './EstiloVisual';
-import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
+import { EscolhaDoTema } from './EscolhaDoTema';
 import { Icone } from './icones';
 import { Interruptor } from './pecas';
 import { CabecaDaPagina, SecaoDaConfiguracao } from './pecasDaConfiguracao';
 import { ligarEnfeites } from './regrasDosEnfeites';
-import { aplicarTema, temaSalvo, type Tema } from './tema';
 import { EscolhaDaTextura } from './TexturaDoPapel';
 import './paginaDasPreferencias.css';
 
 /* Configuração › Preferências: as escolhas de cada pessoa, que moravam no menu do perfil. Cada uma continua guardada
    onde sempre foi: o tema, os enfeites e o cursor neste navegador; a textura, o estilo e o código das versões nas
    preferências da pessoa, no servidor; a cor, no servidor (`/api/eu/cor`). */
-
-/* #329: o Tema segue a regra do seletor com ícone: a tela (Sistema), o sol e a lua */
-const TEMAS: OpcaoDoSeletor<Tema>[] = [
-  { id: 'sistema', nome: 'Sistema', icone: <Icone nome="tela" tam={16} /> },
-  { id: 'claro', nome: 'Claro', icone: <Icone nome="sol" tam={16} /> },
-  { id: 'escuro', nome: 'Escuro', icone: <Icone nome="lua" tam={16} /> },
-];
-
-/** O Tema (sistema, claro, escuro), guardado neste navegador. `comRotulo`: com o título "Tema" (nas Preferências; no
-    menu do perfil, sem). */
-export function EscolhaDoTema({ comRotulo = false }: { comRotulo?: boolean }) {
-  const [atual, setAtual] = useState<Tema>(temaSalvo);
-  return (
-    <div className="escolha-tema">
-      {comRotulo && <div className="rotulo">Tema</div>}
-      <SeletorComIcones
-        rotulo="Tema"
-        dado="tema"
-        opcoes={TEMAS}
-        escolhida={atual}
-        escolher={(t) => {
-          aplicarTema(t);
-          setAtual(t);
-        }}
-      />
-    </div>
-  );
-}
 
 /** "Mostrar o código das versões" (#152), lembrado no servidor, e os enfeites de fim de ano (#310), neste navegador, só
     quando a data tem tema. */
@@ -68,13 +39,15 @@ function NaTela() {
   );
 }
 
+/** O que a página faz com a cor escolhida: guarda (`escolherMinhaCor`) e avisa a falha. A Vitrine passa um que não
+    grava, para a cor de quem olha não mudar. */
+export type EscolherCor = (email: string, cor: string) => Promise<void>;
+
 /** A cor de destaque (o grifo na claquete, a orelha, o "tá vendo", o cursor e a edição junto) e o desenho do ponteiro. A
-    cor só com o e-mail, que é a quem ela pertence. */
-function CorECursor({ email }: { email: string }) {
+    cor só com o e-mail, que é a quem ela pertence. Quem usa troca o `key` quando o e-mail muda. */
+function CorECursor({ email, escolherCor, avisar }: { email: string; escolherCor: EscolherCor; avisar: (texto: string) => void }) {
   const [cor, setCor] = useState(() => corDe(email));
-  useEffect(() => setCor(corDe(email)), [email]);
   const [cursor, setCursor] = useState(() => meuCursor(email));
-  useEffect(() => setCursor(meuCursor(email)), [email]);
   const [noMouse, setNoMouse] = useState(cursorNoMouse);
   const [ver, setVer] = useState(verPonteiros);
   const primeiroNome = (email.split('@')[0].split(/[._-]/)[0] || 'você').replace(/^./, (c) => c.toUpperCase());
@@ -98,9 +71,14 @@ function CorECursor({ email }: { email: string }) {
                 aria-label={p.nome}
                 style={{ '--cor': p.cor } as CSSProperties}
                 onClick={() => {
+                  const antes = cor;
                   setCor(p.cor);
                   avisarCursorMudou();
-                  void escolherMinhaCor(email, p.cor).catch(() => {});
+                  escolherCor(email, p.cor).catch(() => {
+                    setCor(antes);
+                    avisarCursorMudou();
+                    avisar('Não consegui guardar a sua cor. Tente de novo.');
+                  });
                 }}
               >
                 <Icone nome="certo" tam={13} traco={3} />
@@ -142,8 +120,8 @@ function CorECursor({ email }: { email: string }) {
   );
 }
 
-/** A página Preferências da Configuração: de todo mundo, cada um muda só as suas. */
-export function PaginaDasPreferencias({ email }: { email: string }) {
+/** A página Preferências da Configuração: toda pessoa vê, e cada uma muda só as suas. */
+export function PaginaDasPreferencias({ email, avisar, escolherCor = escolherMinhaCor }: { email: string; avisar: (texto: string) => void; escolherCor?: EscolherCor }) {
   return (
     <>
       <CabecaDaPagina titulo="Preferências" quem="cada pessoa, as suas" />
@@ -156,7 +134,7 @@ export function PaginaDasPreferencias({ email }: { email: string }) {
           <EscolhaDaTextura />
         </SecaoDaConfiguracao>
         <NaTela />
-        <CorECursor email={email} />
+        <CorECursor key={email} email={email} escolherCor={escolherCor} avisar={avisar} />
       </div>
     </>
   );

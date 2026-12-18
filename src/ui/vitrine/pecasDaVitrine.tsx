@@ -1,5 +1,7 @@
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { caminhosNoSistema } from '../../modelo/caminhoDasPendencias';
+import { paginasQueVe } from '../../modelo/paginasDaConfiguracao';
+import { PAPEIS_INICIAIS, permissoesDoPapel } from '../../modelo/papeis';
 import { SISTEMA_DE_QUEM_VE } from '../util';
 import { useTelaDeCelular } from '../faixa';
 import type { ItemDoTempoComAcoes } from '../LinhaDoTempoDoCard';
@@ -53,8 +55,10 @@ import { useMarcar } from '../marcar';
 import { BlocoDasProducoes } from '../BlocoDasProducoes';
 import { ValorDoSeletor } from '../ValorDoSeletor';
 import { EscolhaDoEstilo } from '../EstiloVisual';
+import { EscolhaDoTema } from '../EscolhaDoTema';
 import { RecomecarADemo } from '../RecomecarADemo';
-import { MenuDoPerfil, type CaminhoDoMenu } from '../MenuDoPerfil';
+import { caminhosDoMenu, type CaminhoDoMenu } from '../caminhosDoMenu';
+import { MenuDoPerfil } from '../MenuDoPerfil';
 import { PaginaDasPreferencias } from '../PaginaDasPreferencias';
 import { EtiquetaDaCampanha } from '../EtiquetaDaCampanha';
 import { EtiquetaDoCard, EtiquetasDoCard } from '../Etiquetas';
@@ -533,12 +537,11 @@ function VagasQueAbrem() {
 const v = (nome: string, Peca: () => ReactNode, extra: Partial<Variacao> = {}): Variacao => ({ nome, Peca, ...extra });
 
 /** O menu do perfil aberto, no painel do avatar, com uma pessoa fictícia. */
-const CAMINHOS_DO_MENU: CaminhoDoMenu[] = [
-  { nome: 'Tour desta tela', icone: 'etapas', ir: nada },
-  { nome: 'Preferências', icone: 'pessoa', ir: nada },
-  { nome: 'Configuração', icone: 'ajustes', ir: nada, ponto: 'há novidade nas Pessoas' },
-  { nome: 'Vitrine', icone: 'paginas', ir: nada },
-];
+/** A cor escolhida na Vitrine fica só na amostra: nada vai ao servidor. */
+const naoGravarCor = async () => {};
+/** Os caminhos do menu pela mesma regra do menu de verdade (`caminhosDoMenu`), com as páginas do papel de fábrica. */
+const caminhosDoPapel = (papel: string, extra: { novidade: number; vitrine: boolean }): CaminhoDoMenu[] =>
+  caminhosDoMenu({ tour: nada, configuracao: nada, paginas: paginasQueVe(permissoesDoPapel(papel, PAPEIS_INICIAIS)), ...extra });
 function PainelDoPerfil({ areas, papel, caminhos }: { areas?: string[]; papel: string; caminhos: CaminhoDoMenu[] }) {
   return (
     <div className="perfil-painel" style={{ position: 'static' }}>
@@ -1100,14 +1103,14 @@ export const VITRINE: Record<string, NaVitrine> = {
     grupo: 'topo',
     nota: 'O miolo do menu, no painel do avatar. O Tema muda a sua preferência, como no menu de verdade.',
     variacoes: [
-      v('do administrador', () => <PainelDoPerfil areas={['Designer', 'Redator', 'Editor']} papel="Administrador" caminhos={CAMINHOS_DO_MENU} />),
-      v('do Convidado', () => <PainelDoPerfil papel="Convidado · só vê" caminhos={CAMINHOS_DO_MENU.filter((c) => c.nome === 'Preferências')} />),
+      v('do administrador', () => <PainelDoPerfil areas={['Designer', 'Redator', 'Editor']} papel="Administrador" caminhos={caminhosDoPapel('admin', { novidade: 1, vitrine: true })} />),
+      v('do Convidado', () => <PainelDoPerfil papel="Convidado · só vê" caminhos={caminhosDoPapel('convidado', { novidade: 0, vitrine: false })} />),
     ],
   },
   PaginaDasPreferencias: {
     grupo: 'configuracao',
-    nota: 'Escolher aqui muda a sua preferência, como na Configuração.',
-    variacoes: [v('a página', () => <div className="cfg"><PaginaDasPreferencias email="ana.exemplo@exemplo.com" /></div>, { largo: true })],
+    nota: 'O Tema, o Estilo, a Textura, os enfeites e o cursor escolhidos aqui mudam a sua preferência, como na Configuração; a cor só muda na amostra, sem gravar.',
+    variacoes: [v('a página', () => <div className="cfg"><PaginaDasPreferencias email="ana.exemplo@exemplo.com" avisar={nada} escolherCor={naoGravarCor} /></div>, { largo: true })],
   },
   RecomecarADemo: {
     grupo: 'botoes',
@@ -1439,6 +1442,7 @@ export const VITRINE: Record<string, NaVitrine> = {
       )),
     ],
   },
+  EscolhaDoTema: { grupo: 'campos', nota: 'Escolher aqui muda o seu Tema, como no menu do perfil.', variacoes: [v('no menu do perfil', () => <EscolhaDoTema />), v('nas Preferências', () => <EscolhaDoTema comRotulo />)] },
   EscolhaDoEstilo: { grupo: 'campos', nota: 'Escolher aqui muda a sua preferência, como nas Preferências.', variacoes: [v('nas Preferências', () => <EscolhaDoEstilo />)] },
   EscolhaDaTextura: { grupo: 'botoes', nota: 'Ligar ou desligar aqui muda a sua preferência, como nas Preferências.', variacoes: [v('nas Preferências', () => <EscolhaDaTextura />)] },
   SugestoesEmBotoes: {

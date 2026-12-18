@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { TourDestaTela } from '../tour/useTourDasTelas';
 import { minhasAreasDeTrabalho, minhasPaginasDaConfiguracao, novidadesNoQuadro, papelDeQuemUsa, souAdministrador } from '../dados/armazenamento';
 import { iniciais } from '../dados/cores';
@@ -6,27 +6,17 @@ import { sair, type Identidade } from '../dados/identidade';
 import type { IdDaPagina } from '../modelo/paginasDaConfiguracao';
 import type { Pessoa } from '../modelo/tipos';
 import { AREAS } from '../modelo/areas';
-import { hashDaVitrine, podeVerAVitrine } from '../modelo/vitrine';
-import { Icone, type NomeIcone } from './icones';
-import { EscolhaDoTema } from './PaginaDasPreferencias';
+import { podeVerAVitrine } from '../modelo/vitrine';
+import { useFecharFora } from './BalaoDeEscolha';
+import { caminhosDoMenu, type CaminhoDoMenu } from './caminhosDoMenu';
+import { Icone } from './icones';
+import { EscolhaDoTema } from './EscolhaDoTema';
 import { RecomecarADemo } from './RecomecarADemo';
 import './menuDoPerfil.css';
 
 /* O menu do perfil (o avatar da barra do topo), enxuto: quem é (o nome, o e-mail e o Sair na mesma linha), os papéis, o
-   Tema e os caminhos (o Tour desta tela, as Preferências, a Configuração e a Vitrine). As outras escolhas de cada pessoa
-   moram na Configuração › Preferências (`PaginaDasPreferencias`). */
-
-/** Uma linha dos caminhos do menu: um botão (`ir`) ou um link (`href`). */
-export interface CaminhoDoMenu {
-  nome: string;
-  icone: NomeIcone;
-  ir?: () => void;
-  href?: string;
-  /** o `data-tour` da linha (o "Tour desta tela", #436) */
-  tour?: string;
-  /** a bolinha de novidade, com o que ela diz (as novidades nas Pessoas, #77) */
-  ponto?: string;
-}
+   Tema e os caminhos (`caminhosDoMenu`: o Tour desta tela, os Filmes, as Preferências, a Configuração e a Vitrine). As
+   outras escolhas de cada pessoa moram na Configuração › Preferências (`PaginaDasPreferencias`). */
 
 /** O miolo do menu: sem `pessoa`, o `children` (o formulário de quem ainda não se identificou) no lugar dela. Na
     demonstração, o Sair desce para o `pe` (#577). */
@@ -101,46 +91,33 @@ function areasEPapel(): { areas: string[]; papel?: string } {
 }
 
 /** Quem está usando, no avatar da barra do topo. Com login na porta, só mostra; sem ele, deixa a pessoa se identificar.
-    `configuracao` abre a Configuração (sem página, a primeira; com ela, as Preferências). */
-export function Perfil({ identidade, definirPerfil, filmes, configuracao }: { identidade: Identidade | null; definirPerfil: (p: Pessoa) => void; filmes?: () => void; configuracao?: (pagina?: IdDaPagina) => void }) {
+    `configuracao` abre a Configuração (sem página, a primeira; com ela, aquela página). */
+export function Perfil({ identidade, definirPerfil, filmes, configuracao }: { identidade: Identidade | null; definirPerfil: (p: Pessoa) => void; filmes?: () => void; configuracao: (pagina?: IdDaPagina) => void }) {
   const [aberto, setAberto] = useState(false);
   const tourDestaTela = useContext(TourDestaTela);
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
   const caixa = useRef<HTMLDivElement>(null);
-  const vitrine = podeVerAVitrine({ admin: souAdministrador(), dev: import.meta.env.DEV });
-  // a Configuração além das Preferências (que são de todo mundo)
-  const temConfiguracao = !!configuracao && minhasPaginasDaConfiguracao().length > 1;
   // o pontinho: há novidade no quadro (quem entrou, quem saiu), só para administradores (#77)
-  const novidade = temConfiguracao ? novidadesNoQuadro() : 0;
+  const novidade = novidadesNoQuadro();
   useEffect(() => {
     setNome(identidade?.nome ?? '');
     setEmail(identidade?.email ?? '');
   }, [identidade]);
-  useEffect(() => {
-    if (!aberto) return;
-    const fora = (e: PointerEvent) => !caixa.current?.contains(e.target as Node) && setAberto(false);
-    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && setAberto(false);
-    window.addEventListener('pointerdown', fora, true);
-    window.addEventListener('keydown', tecla);
-    return () => {
-      window.removeEventListener('pointerdown', fora, true);
-      window.removeEventListener('keydown', tecla);
-    };
-  }, [aberto]);
+  const fechar = useCallback(() => setAberto(false), []);
+  useFecharFora(caixa, aberto, fechar);
 
   const logada = identidade?.origem === 'acesso' || identidade?.origem === 'senha' || identidade?.origem === 'demo' ? identidade : null;
   const demo = logada?.origem === 'demo';
   const sairDoPerfil = logada ? () => void sair(logada.origem) : undefined;
-  const caminhos: CaminhoDoMenu[] = [
-    // #436: o "Tour desta tela" também aqui, o mesmo do "?" (que não aparece no celular)
-    ...(tourDestaTela ? [{ nome: 'Tour desta tela', icone: 'etapas' as const, ir: tourDestaTela, tour: 'desta-tela' }] : []),
-    ...(filmes ? [{ nome: 'Filmes', icone: 'filme' as const, ir: filmes }] : []),
-    ...(configuracao ? [{ nome: 'Preferências', icone: 'pessoa' as const, ir: () => configuracao('preferencias') }] : []),
-    ...(temConfiguracao ? [{ nome: 'Configuração', icone: 'ajustes' as const, ir: () => configuracao(), ponto: novidade ? 'há novidade nas Pessoas' : undefined }] : []),
-    // #445: a Vitrine, o catálogo das peças com as variações: só o administrador (e no desenvolvimento)
-    ...(vitrine ? [{ nome: 'Vitrine', icone: 'paginas' as const, href: hashDaVitrine() }] : []),
-  ];
+  const caminhos = caminhosDoMenu({
+    tour: tourDestaTela ?? undefined,
+    filmes,
+    configuracao,
+    paginas: minhasPaginasDaConfiguracao(),
+    novidade,
+    vitrine: podeVerAVitrine({ admin: souAdministrador(), dev: import.meta.env.DEV }),
+  });
 
   return (
     <div className="perfil" ref={caixa}>

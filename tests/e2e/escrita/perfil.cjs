@@ -117,13 +117,15 @@ async function conferirPeca(p, sufixo) {
     const t = document.querySelector('.cfg [role="radiogroup"][aria-label="Tema"]').getBoundingClientRect();
     const e = b.getBoundingClientRect();
     const secao = b.closest('.cfg-secao').getBoundingClientRect();
-    return { aoLado: e.left >= t.right && e.top < t.bottom && e.bottom > t.top, embaixo: e.top >= t.bottom, icone: Boolean(b.querySelector('svg')), nome: b.querySelector('.escolha-no-balao-valor')?.textContent.trim(), rotulo: b.getAttribute('aria-label'), vaza: e.right > secao.right + 1 || b.scrollWidth > b.clientWidth + 1 };
+    return { alturaDoTema: Math.round(t.height), alturaDaPilula: Math.round(e.height), aoLado: e.left >= t.right && e.top < t.bottom && e.bottom > t.top, embaixo: e.top >= t.bottom, icone: Boolean(b.querySelector('svg')), nome: b.querySelector('.escolha-no-balao-valor')?.textContent.trim(), rotulo: b.getAttribute('aria-label'), vaza: e.right > secao.right + 1 || b.scrollWidth > b.clientWidth + 1 };
   });
   assert.equal(lugar.rotulo, 'Estilo', `${sufixo}: a pílula do Estilo tem o nome para o leitor de tela`);
   assert.ok(lugar.icone, `${sufixo}: a pílula do Estilo com o ícone`);
   assert.ok(lugar.aoLado || (sufixo.startsWith('celular') && lugar.embaixo), `${sufixo}: o Estilo ao lado do Tema (${JSON.stringify(lugar)})`);
   assert.equal(lugar.vaza, false, `${sufixo}: a pílula do Estilo cabe na seção`);
   if (sufixo.startsWith('computador')) assert.ok(lugar.aoLado, `${sufixo}: no computador, o Estilo na linha do Tema`);
+  // a pílula do Estilo na altura do segmento do Tema, também no celular (as duas na mesma linha se alinham)
+  assert.ok(Math.abs(lugar.alturaDaPilula - lugar.alturaDoTema) <= 1, `${sufixo}: a pílula do Estilo (${lugar.alturaDaPilula} px) na altura do Tema (${lugar.alturaDoTema} px)`);
   assert.equal(await p.getByRole('radiogroup', { name: 'Estilo' }).count(), 0, `${sufixo}: o Estilo não é mais um segmento`);
 
   // a Textura do papel: o Interruptor
@@ -139,6 +141,10 @@ async function escolherEstiloPeloTeclado(p, sufixo, nome) {
   await p.keyboard.press('Enter');
   const balao = p.locator('.escolha-no-balao-lista');
   await balao.waitFor();
+  // o balão abre alinhado à pílula: pela esquerda dela, ou pela direita quando não cabe na tela
+  const [ePilula, eBalao] = [await pilula.evaluate((b) => b.getBoundingClientRect().toJSON()), await balao.evaluate((b) => b.getBoundingClientRect().toJSON())];
+  const alinhado = Math.abs(ePilula.left - eBalao.left) <= 1 || Math.abs(ePilula.right - eBalao.right) <= 1;
+  assert.ok(alinhado, `${sufixo}: o balão do Estilo alinhado à pílula (pílula ${Math.round(ePilula.left)}–${Math.round(ePilula.right)} px, balão ${Math.round(eBalao.left)}–${Math.round(eBalao.right)} px)`);
   const linhas = await balao.locator('li button').evaluateAll((bs) =>
     bs.map((b) => ({ nome: b.querySelector('.n').textContent.trim(), icone: Boolean(b.querySelector('svg')), escolhida: b.hasAttribute('aria-current'), fundo: getComputedStyle(b).backgroundColor })),
   );

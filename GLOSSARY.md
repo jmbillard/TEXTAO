@@ -128,13 +128,13 @@ _Evitar_: modo limpo, limpo (o nome de antes)
 O que as folhas do PROMeiro levam por cima do papel: na folha de escrita e na folha da revisão, os **pontos** finos na grade do
 texto (#460: o passo é a entrelinha, e cada linha cai numa fileira); nas outras (a ficha da fila, a tira de rascunho, a
 prévia), as fibras e o grão.
-Cada pessoa escolhe **com** ou **sem** no perfil, junto do tema; fica lembrada no servidor e vem **com** de fábrica. Sem
+Cada pessoa escolhe **com** ou **sem** em Configuração › Preferências, junto do tema; fica lembrada no servidor e vem **com** de fábrica. Sem
 a textura, a folha fica **lisa**: o mesmo fundo claro e a mesma sombra. Vale no **estilo** Clássico; nos outros, a folha
 é lisa.
 _Evitar_: fundo de papel, granulado
 
 **Estilo** (o tema visual, #265):
-A pele do PROMeiro, escolhida por pessoa no perfil, ao lado do **tema** (claro ou escuro) e da **textura do papel**:
+A pele do PROMeiro, escolhida por pessoa em Configuração › Preferências, ao lado do **tema** (claro ou escuro) e da **textura do papel**:
 **Clássico** (o de sempre e o de fábrica), **Gradientes**, **Careta**, **Retrô 8-bit** e **Cyberpunk**. Fica lembrado no
 servidor. O estilo muda as cores, as letras e a forma das peças, nunca o layout das telas. Fora do Clássico, a folha fica
 lisa. Cada estilo funciona no claro e no escuro: são as 10 combinações.
@@ -2451,10 +2451,16 @@ riscada, a **conta das artes** "3 de 5"), os caminhos e os blocos de decupagem. 
 versões. O voltar leva para de onde a pessoa veio.
 _Evitar_: tela do roteiro, detalhe, leitura (a tela é uma só)
 
-**Preferências da pessoa**:
-O que o PROMeiro lembra por pessoa, em qualquer aparelho (a última área usada, a **exibição** de cada área, e a visão
-da Pauta da edição, os blocos recolhidos da tela de produções): no SQLite, uma chave por
-linha, gravada pela rota de quem está logado.
-O tema, a textura do papel, o estilo, o código das versões, os enfeites, a cor e o cursor mudam na página Preferências
-da Configuração; o tema, os enfeites e o cursor ficam só no navegador.
+**Preferências** (a página):
+A primeira página da **Configuração**, que toda pessoa vê (até o Convidado e sem servidor): o tema, o estilo, a textura
+do papel, o código das versões, os enfeites, a cor e o cursor de quem usa. Cada escolha fica guardada num lugar: o
+tema, os enfeites e o cursor só neste navegador; a textura, o estilo e o código das versões nas **preferências da
+pessoa**; a cor no servidor, à parte (`/api/eu/cor`). O menu do perfil tem só o tema e o caminho até ela.
 _Evitar_: configurações (a Configuração é a tela; as Preferências, uma página dela)
+
+**Preferências da pessoa**:
+O que o PROMeiro lembra por pessoa no servidor e vale em qualquer aparelho: a última área usada, a **exibição** de cada
+área, a visão da Pauta da edição, os blocos recolhidos da tela de produções, a coluna da Configuração recolhida, a
+textura do papel, o estilo e o código das versões. No SQLite, uma chave por linha, gravada pela rota de quem está
+logado. Não confundir com a página **Preferências**, onde algumas delas se escolhem.
+_Evitar_: configurações

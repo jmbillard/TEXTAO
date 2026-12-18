@@ -127,6 +127,7 @@ export function BalaoDeEscolha({
   dentro,
   livre,
   noPeNoCelular = false,
+  pelaEsquerda = false,
 }: {
   titulo: string;
   ancora: DOMRect;
@@ -174,6 +175,9 @@ export function BalaoDeEscolha({
   livre?: (busca: string) => OpcaoDoBalao | null;
   /** #460: na janela de até 600px, a folha de opções que sobe do pé da tela, na largura dela */
   noPeNoCelular?: boolean;
+  /** o balão abre alinhado pela esquerda da âncora (a pílula à esquerda da página, como o Estilo nas Preferências),
+      quando cabe; sem ele, ou sem espaço à direita, pela direita */
+  pelaEsquerda?: boolean;
 }) {
   const [busca, setBusca] = useState('');
   const caixa = useRef<HTMLDivElement>(null);
@@ -307,7 +311,7 @@ export function BalaoDeEscolha({
     ? { left: aoLado.left, top: topoAoLado, width: aoLado.width, maxHeight: piso - 2 * FOLGA_DO_BALAO }
     : noPe && evitar
       ? { position: 'fixed', left: (window.innerWidth - larguraNoPe) / 2, top: 'auto', bottom: FOLGA_DO_BALAO, width: larguraNoPe, maxHeight: Math.max(180, window.innerHeight - FOLGA_DO_BALAO - evitar.bottom - 8) }
-      : { left: Math.max(12, Math.min(ancora.right - largura, window.innerWidth - largura - 12)), top: ancora.bottom + 6 + window.scrollY, width: largura };
+      : { left: Math.max(12, Math.min(pelaEsquerda && ancora.left + largura <= window.innerWidth - 12 ? ancora.left : ancora.right - largura, window.innerWidth - largura - 12)), top: ancora.bottom + 6 + window.scrollY, width: largura };
   const conteudo = (
     <>
       {comBusca && (
@@ -419,8 +423,10 @@ function GradeDeIcones({ opcoes, valor, rotulo, escolher }: { opcoes: readonly O
  * @param dentro o seletor da caixa em volta de onde a lista não sai (`.ficha-da-previa`): a lista abre nela, logo embaixo
  *   da pílula e alinhada pela esquerda; o Tab passa ao campo seguinte da caixa (o `dentro` do `BalaoDeEscolha`)
  * @param alvoDeToque no celular (até 600px), a pílula com 44px de altura, como os campos em volta e o `SeletorDePraca`
+ * @param pelaEsquerda a lista abre alinhada pela esquerda da pílula (a pílula à esquerda da página, o Estilo nas
+ *   Preferências), quando cabe; sem ele, ou sem espaço à direita, pela direita
  */
-export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio = 'Escolha…', fixo = false, icone, disabled = false, className = '', largura = 280, emOrdem = true, dados, grade, subtitulo, abrir = false, dentro, alvoDeToque = false, livre, noPeNoCelular }: { valor: string; opcoes: readonly OpcaoDaEscolha[]; escolher: (id: string) => void; rotulo: string; titulo?: string; vazio?: string; fixo?: boolean; icone?: ReactNode; disabled?: boolean; className?: string; largura?: number; emOrdem?: boolean; dados?: Record<`data-${string}`, string>; grade?: boolean; subtitulo?: string; abrir?: boolean; dentro?: string; alvoDeToque?: boolean; /** #460: o valor fora das opções, escrito na busca (a busca fica sempre à vista; o `livre` do `BalaoDeEscolha`) */ livre?: (busca: string) => OpcaoDaEscolha | null; /** #460: no celular, a folha de opções que sobe (o `noPeNoCelular` do `BalaoDeEscolha`) */ noPeNoCelular?: boolean }) {
+export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio = 'Escolha…', fixo = false, icone, disabled = false, className = '', largura = 280, emOrdem = true, dados, grade, subtitulo, abrir = false, dentro, alvoDeToque = false, livre, noPeNoCelular, pelaEsquerda }: { valor: string; opcoes: readonly OpcaoDaEscolha[]; escolher: (id: string) => void; rotulo: string; titulo?: string; vazio?: string; fixo?: boolean; icone?: ReactNode; disabled?: boolean; className?: string; largura?: number; emOrdem?: boolean; dados?: Record<`data-${string}`, string>; grade?: boolean; subtitulo?: string; abrir?: boolean; dentro?: string; alvoDeToque?: boolean; /** #460: o valor fora das opções, escrito na busca (a busca fica sempre à vista; o `livre` do `BalaoDeEscolha`) */ livre?: (busca: string) => OpcaoDaEscolha | null; /** #460: no celular, a folha de opções que sobe (o `noPeNoCelular` do `BalaoDeEscolha`) */ noPeNoCelular?: boolean; pelaEsquerda?: boolean }) {
   const [ancora, setAncora] = useState<DOMRect | null>(null);
   const fechouEm = useRef(0);
   const botao = useRef<HTMLButtonElement>(null);
@@ -477,6 +483,7 @@ export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio 
           fechar={fechar}
           busca={false}
           semLista
+          pelaEsquerda={pelaEsquerda}
           largura={Math.min(largura, window.innerWidth - 24)}
           className="escolha-no-balao-lista"
           antes={
@@ -510,6 +517,7 @@ export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio 
             return o && { id: o.id, nome: o.nome, nota: o.nota ?? '', desligada: false };
           })}
           noPeNoCelular={noPeNoCelular}
+          pelaEsquerda={pelaEsquerda}
           emOrdem={emOrdem}
           largura={Math.min(largura, window.innerWidth - 24)}
           className={`escolha-no-balao-lista${opcoes.some((o) => o.icone) ? ' com-icones' : ''}`}

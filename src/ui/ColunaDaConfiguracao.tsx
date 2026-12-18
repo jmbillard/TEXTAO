@@ -9,8 +9,8 @@ import { plural } from './util';
    atenção, a bolinha com quantos) e o Sistema separado no pé, que só ganha a bolinha quando algo está errado. Recolhe
    até ficar só com os ícones e as bolinhas; a escolha é lembrada por pessoa (as preferências, `configuracao.recolhida`).
    No celular, é a lista das páginas (a página `#/configuracao`), uma linha por página com a seta; a página aberta
-   volta a ela pelo "‹ Configuração". No alto, as Preferências, de todo mundo, e logo abaixo a porta das Pendências (#595), só de quem as
-   vê: o mesmo item, com a bolinha de quantos itens há, que leva à tela em vez de abrir uma página. */
+   volta a ela pelo "‹ Configuração". No alto, as Preferências, que toda pessoa vê, e logo abaixo a porta das Pendências
+   (#595), só de quem as vê: o mesmo item, com a bolinha de quantos itens há, que leva à tela em vez de abrir uma página. */
 
 /** A porta das Pendências na coluna: quantos itens há (0, sem bolinha) e o caminho até a tela. */
 export interface PortaDasPendencias {
@@ -72,10 +72,11 @@ export function ColunaDaConfiguracao({ paginas, aberta, resumos, irPara, celular
     const r = resumos[p.id];
     // o Sistema só chama atenção quando algo está errado; as outras, quando algo pede você ou está errado (o Trello fora
     // do ar, a leitura que falhou): sem a linha de resumo no topo da página, é a bolinha que avisa
-    const atencao = p.noPe ? r.cor === 'falta' : r.n > 0 || r.cor === 'falta';
-    const bolinha: BolinhaDaLinha = p.noPe || !r.n ? { cor: 'falta', algoErrado: true } : { cor: r.cor, n: r.n };
+    const atencao = p.lugar === 'pe' ? r.cor === 'falta' : r.n > 0 || r.cor === 'falta';
+    const bolinha: BolinhaDaLinha = p.lugar === 'pe' || !r.n ? { cor: 'falta', algoErrado: true } : { cor: r.cor, n: r.n };
     return linha({ id: p.id, nome: p.nome, icone: p.icone, href: `#/configuracao/${p.id}`, escolhida: p.id === aberta, ir: () => irPara(p.id), destaque: r.destaque, bolinha: atencao ? bolinha : null });
   };
+  const noLugar = (lugar: 'topo' | 'meio' | 'pe') => paginas.filter((p) => (p.lugar ?? 'meio') === lugar);
   const porta = pendencias && linha({ id: 'pendencias', nome: 'Pendências', icone: 'atencao', href: '#/pendencias', escolhida: false, ir: pendencias.ir, destaque: plural(pendencias.n, 'item', 'itens'), bolinha: pendencias.n > 0 ? { cor: 'tem', n: pendencias.n } : null });
   return (
     <nav className="cfg-coluna" aria-label="Páginas da Configuração" data-recolhida={recolhida || undefined}>
@@ -88,11 +89,11 @@ export function ColunaDaConfiguracao({ paginas, aberta, resumos, irPara, celular
         )}
       </div>
       <ul className="cfg-pags">
-        {paginas.filter((p) => p.deTodos).map(item)}
+        {noLugar('topo').map(item)}
         {porta}
-        {paginas.filter((p) => !p.noPe && !p.deTodos).map(item)}
+        {noLugar('meio').map(item)}
       </ul>
-      {paginas.some((p) => p.noPe) && <ul className="cfg-pags cfg-pags-pe">{paginas.filter((p) => p.noPe).map(item)}</ul>}
+      {noLugar('pe').length > 0 && <ul className="cfg-pags cfg-pags-pe">{noLugar('pe').map(item)}</ul>}
     </nav>
   );
 }

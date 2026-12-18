@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react';
+
 /* Tema claro ou escuro. "sistema" segue o computador; a escolha fica só neste navegador.
    O index.html aplica a mesma chave antes do app carregar, para a tela não piscar. */
 
@@ -13,6 +15,20 @@ export function temaSalvo(): Tema {
   }
 }
 
+// o tema escolhido nesta aba (sem o armazenamento do navegador, vale até recarregar), e quem acompanha a troca
+let atual: Tema | null = null;
+const agora = () => (atual ??= temaSalvo());
+const quemOuve = new Set<() => void>();
+function assinarTema(f: () => void) {
+  quemOuve.add(f);
+  return () => void quemOuve.delete(f);
+}
+
+/** O tema de agora, que acompanha a escolha feita em qualquer lugar (o menu do perfil e as Preferências abertos juntos). */
+export function useTema(): Tema {
+  return useSyncExternalStore(assinarTema, agora, agora);
+}
+
 export function aplicarTema(tema: Tema) {
   const raiz = document.documentElement;
   if (tema === 'sistema') raiz.removeAttribute('data-theme');
@@ -23,4 +39,6 @@ export function aplicarTema(tema: Tema) {
   } catch {
     /* sem armazenamento: vale só até recarregar */
   }
+  atual = tema;
+  quemOuve.forEach((f) => f());
 }

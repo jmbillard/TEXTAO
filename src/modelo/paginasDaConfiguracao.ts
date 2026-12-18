@@ -1,6 +1,6 @@
 /* As páginas da Configuração (#218): uma por assunto, numa coluna à esquerda que recolhe até ficar só com os ícones e
-   as bolinhas de atenção. Cada página só aparece para quem tem a permissão dela; as Preferências, de todo mundo, abrem
-   a coluna, e o Sistema fica no pé. A
+   as bolinhas de atenção. Cada página só aparece para quem tem a permissão dela; as Preferências, que não pedem
+   permissão, abrem a coluna, e o Sistema fica no pé. A
    coluna recolhida é lembrada por pessoa, em qualquer aparelho (as preferências, #101). Regras puras, as mesmas no
    servidor (que confere a preferência) e no navegador. */
 import type { Permissao } from './papeis';
@@ -16,12 +16,11 @@ export interface PaginaDaConfiguracao {
   icone: IconeDaPagina;
   /** quem vê, na etiqueta do topo da página */
   quem: string;
-  /** basta uma destas para ver a página */
-  permissoes: readonly Permissao[];
-  /** toda pessoa vê, sem permissão (as Preferências) */
-  deTodos?: true;
-  /** no pé da coluna, separada das outras (o Sistema) */
-  noPe?: boolean;
+  /** basta uma destas para ver a página; `'nenhuma'`: a página não pede permissão (as Preferências) */
+  permissoes: readonly Permissao[] | 'nenhuma';
+  /** o lugar na coluna: no topo, antes da porta das Pendências (as Preferências), ou no pé, separada das outras (o
+      Sistema); sem dizer, no meio */
+  lugar?: 'topo' | 'pe';
   /** a página existe nesta instância? Sem dizer, existe sempre. */
   existe?: (instancia: InstanciaDasPaginas) => boolean;
 }
@@ -35,8 +34,8 @@ export interface PaginaDaConfiguracao {
     filmes, #396; a permissão vem na base de todo mundo). */
 export const PAGINAS_DA_CONFIGURACAO: readonly PaginaDaConfiguracao[] = [
   // as Preferências: as escolhas de cada pessoa que moravam no menu do perfil (o tema, a textura, o estilo, o código das
-  // versões, os enfeites, a cor e o cursor); de todo mundo, até do Convidado e sem servidor
-  { id: 'preferencias', nome: 'Preferências', icone: 'pessoa', quem: 'cada pessoa, as suas', permissoes: [], deTodos: true },
+  // versões, os enfeites, a cor e o cursor); sem permissão: toda pessoa vê, até o Convidado e sem servidor
+  { id: 'preferencias', nome: 'Preferências', icone: 'pessoa', quem: 'cada pessoa, as suas', permissoes: 'nenhuma', lugar: 'topo' },
   { id: 'pessoas', nome: 'Pessoas e papéis', icone: 'pessoas', quem: 'só o admin', permissoes: ['configuracao'] },
   // as Atrações (#220): comuns a redação, design e edição; cada área muda só as pastas dela
   { id: 'atracoes', nome: 'Atrações', icone: 'atracao', quem: 'quem tem cadastrar', permissoes: ['cadastrar'] },
@@ -47,7 +46,7 @@ export const PAGINAS_DA_CONFIGURACAO: readonly PaginaDaConfiguracao[] = [
   { id: 'filmes', nome: 'Filmes', icone: 'filme', quem: 'só o admin', permissoes: ['configuracao'], existe: (i) => i.trello || i.filmes },
   { id: 'trello', nome: 'Trello e praças', icone: 'trello', quem: 'só o admin', permissoes: ['configuracao'] },
   { id: 'teams', nome: 'Teams', icone: 'fala', quem: 'quem tem a pauta, os filmes ou a escala do design', permissoes: ['configuracao', 'pauta', 'escala-arte', 'filmes'], existe: (i) => i.teams },
-  { id: 'sistema', nome: 'Sistema', icone: 'ajustes', quem: 'só o admin', permissoes: ['configuracao'], noPe: true },
+  { id: 'sistema', nome: 'Sistema', icone: 'ajustes', quem: 'só o admin', permissoes: ['configuracao'], lugar: 'pe' },
 ];
 
 /** O que esta instância tem (#436, ADR 0013): o Trello configurado, a tela dos Filmes e (#437) o Teams. Sem dizer, tem
@@ -65,10 +64,13 @@ const COM_TUDO: InstanciaDasPaginas = { trello: true, filmes: true, teams: true,
     ícone (`paginasQueVe`) deixa de ser o logo do Trello (#582). */
 export const nomeDaPagina = (p: Pick<PaginaDaConfiguracao, 'id' | 'nome'>, { trello }: Pick<InstanciaDasPaginas, 'trello'> = COM_TUDO): string => (p.id === 'trello' && !trello ? 'Praças' : p.nome);
 
+/** A página pede permissão? As Preferências não pedem. */
+export const pedePermissao = (p: Pick<PaginaDaConfiguracao, 'permissoes'>): p is { permissoes: readonly Permissao[] } => p.permissoes !== 'nenhuma';
+
 /** As páginas que a pessoa vê, na ordem da coluna, com o nome desta instância: as Preferências sempre. Sem o Trello e sem a tela dos Filmes (#436), a página dos Filmes não tem o que configurar e sai; sem o Teams
     (#437), a dele. */
 export const paginasQueVe = (permissoes: readonly string[], instancia: InstanciaDasPaginas = COM_TUDO): PaginaDaConfiguracao[] =>
-  PAGINAS_DA_CONFIGURACAO.filter((p) => (p.deTodos || p.permissoes.some((x) => permissoes.includes(x))) && (p.existe?.(instancia) ?? true)).map((p) => (nomeDaPagina(p, instancia) === p.nome ? p : { ...p, nome: nomeDaPagina(p, instancia), icone: p.id === 'trello' ? 'pino' : p.icone }));
+  PAGINAS_DA_CONFIGURACAO.filter((p) => (!pedePermissao(p) || p.permissoes.some((x) => permissoes.includes(x))) && (p.existe?.(instancia) ?? true)).map((p) => (nomeDaPagina(p, instancia) === p.nome ? p : { ...p, nome: nomeDaPagina(p, instancia), icone: p.id === 'trello' ? 'pino' : p.icone }));
 
 /** A página que abre: a pedida, se a pessoa a vê; senão, a primeira dela (as Preferências). */
 export function paginaQueAbre(pedida: string | undefined, permissoes: readonly string[], instancia: InstanciaDasPaginas = COM_TUDO): IdDaPagina {

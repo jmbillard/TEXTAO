@@ -100,7 +100,7 @@ interface Props {
   /** Abre a aba Filmes (as prévias de filmes). */
   filmes?: () => void;
   /** A Configuração (sem página, a primeira; com ela, a pedida): as Preferências e a Configuração do menu do perfil. */
-  configuracao?: (pagina?: IdDaPagina) => void;
+  configuracao: (pagina?: IdDaPagina) => void;
   /** Abre a Pauta da edição (#94): no topo, para qualquer pessoa logada. */
   pauta?: () => void;
   /** montar a pauta (#123): só para a coordenação */

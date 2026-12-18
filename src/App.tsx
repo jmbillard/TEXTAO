@@ -155,6 +155,18 @@ const hashDaTela = (nova: Tela) => nova.t === 'vitrine' ? hashDaVitrine(nova.pec
 const hashDesconhecido = () => telaDoHash().t === 'hoje' && !/^#?\/?$/.test(location.hash) && !pedeASuaSemana(location.hash);
 /** O aviso de quem chega pelo endereço a uma tela que a demonstração não tem (#583). */
 const AVISO_DA_TELA_FORA_DA_DEMO = 'Essa tela não está na demonstração. Você está no Hoje.';
+
+/** O aviso de quem pede uma página da Configuração que não vê, ou '' quando pode ver: a Correção de grafia sem o
+    servidor, na demonstração ou sem a manutenção; o Histórico, o Portainer e o Andamento a quem não é admin. */
+function avisoDaPaginaFechada(pagina: string | undefined): string {
+  if (pagina === 'grafia' && !haCorrecaoDeGrafia()) {
+    if (ehDemonstracao()) return AVISO_DA_TELA_FORA_DA_DEMO;
+    if (armazenamento.tipo !== 'servidor') return 'A correção de grafia precisa do servidor.';
+    return 'Quem não tem a manutenção não vê a correção de grafia.';
+  }
+  if (ehPaginaDoAdmin(pagina) && !souAdministrador()) return avisoDaConfiguracaoFechada(pagina);
+  return '';
+}
 const AVISO_DO_HASH = 'Esse endereço não existe mais. Você está no Hoje.';
 
 /** O texto do arquivo como chegou, parágrafo a parágrafo, com o sublinhado do redator (para o PDF do card). */
@@ -366,7 +378,7 @@ export function App() {
   // quem tem a manutenção: quem não é volta para a fila (o servidor também recusa)
   const naConfiguracao = tela.t === 'configuracao';
   const paginaPedida = tela.t === 'configuracao' ? tela.pagina : undefined;
-  const configuracaoFechada = !pronto ? '' : paginaPedida === 'grafia' && !haCorrecaoDeGrafia() ? (ehDemonstracao() ? AVISO_DA_TELA_FORA_DA_DEMO : 'Quem não tem a manutenção não vê a correção de grafia.') : ehPaginaDoAdmin(paginaPedida) && !souAdministrador() ? avisoDaConfiguracaoFechada(paginaPedida) : '';
+  const configuracaoFechada = pronto ? avisoDaPaginaFechada(paginaPedida) : '';
   // os Filmes (#436, ADR 0013): sem a prévia e sem o Teable (a demonstração), a tela não existe: quem chega pelo endereço
   // vai para o Hoje
   const filmesFechados = pronto && tela.t === 'filmes' && !haTelaDeFilmes();
