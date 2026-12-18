@@ -216,7 +216,7 @@ describe('a API da escala da arte (#385)', () => {
     expect(db.prepare('SELECT por FROM arte_excecoes WHERE id = ?').get(f.excecao.id).por).toBe(ORIGEM_DA_API);
     const historico = async () => (await (await chefe('/api/configuracao/historico')).json()).entradas as { quem: string; por: string; em: string; linhas: { oque: string; antes: string; depois: string }[] }[];
     const ultima = (await historico())[0];
-    expect(ultima).toMatchObject({ por: 'API', quem: 'API', linhas: [{ oque: 'Escala da arte · Ana Lima', antes: '—', depois: 'folga 1/12' }] });
+    expect(ultima).toMatchObject({ por: 'API', quem: 'API', linhas: [{ oque: 'Escala do design · Ana Lima', antes: '—', depois: 'folga 1/12' }] });
     expect(ultima.em).toEqual(expect.any(String));
     // mudar: a exceção vira outra (com o mesmo pedido da tela); a de antes sai
     const naoExiste = await api('/excecoes/nao-existe', { method: 'PUT', body: JSON.stringify({ tipo: 'folga', de: '2026-12-02' }) });
@@ -231,8 +231,8 @@ describe('a API da escala da arte (#385)', () => {
     expect(m.excecao.id).not.toBe(f.excecao.id);
     expect(m.antes).toMatchObject({ id: f.excecao.id, tipo: 'folga' });
     // #389: o plantão marcado pela API confirma o plantão do fim de semana (a linha logo depois da mudança)
-    expect((await historico())[1]).toMatchObject({ quem: 'API', linhas: [{ oque: 'Escala da arte · Ana Lima', antes: 'folga 1/12', depois: 'plantão (9h às 18h) 5/12' }] });
-    expect((await historico())[0]).toMatchObject({ quem: 'API', linhas: [{ oque: 'Escala da arte · Supervisão do plantão', antes: '—', depois: 'plantão de 5 e 6/12 confirmado' }] });
+    expect((await historico())[1]).toMatchObject({ quem: 'API', linhas: [{ oque: 'Escala do design · Ana Lima', antes: 'folga 1/12', depois: 'plantão (9h às 18h) 5/12' }] });
+    expect((await historico())[0]).toMatchObject({ quem: 'API', linhas: [{ oque: 'Escala do design · Supervisão do plantão', antes: '—', depois: 'plantão de 5 e 6/12 confirmado' }] });
     const semana = async () => (await (await api('?de=2026-11-30&ate=2026-12-06')).json()).excecoes as { id: string; tipo: string }[];
     expect((await semana()).map((x) => x.tipo)).toEqual(['plantao']);
     // a apagada não se muda
@@ -258,7 +258,7 @@ describe('a API da escala da arte (#385)', () => {
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({ rodizio: { ordem: [ANA, PRI], inicio: '2026-12-12' }, antes: { ordem: [PRI, ANA], inicio: '2026-12-05' } });
     const historico = async () => (await (await chefe('/api/configuracao/historico')).json()).entradas[0];
-    expect(await historico()).toMatchObject({ quem: 'API', linhas: [{ oque: 'Escala da arte · Supervisão do plantão', antes: 'Pri Produtora, Ana Lima, a partir de 5/12', depois: 'Ana Lima, Pri Produtora, a partir de 12/12' }] });
+    expect(await historico()).toMatchObject({ quem: 'API', linhas: [{ oque: 'Escala do design · Supervisão do plantão', antes: 'Pri Produtora, Ana Lima, a partir de 5/12', depois: 'Ana Lima, Pri Produtora, a partir de 12/12' }] });
     // as exceções: só quem está marcado; o domingo vira o sábado; o feriado
     const trocar = (x: object) => api('/supervisao/trocas', corpo(x));
     expect((await trocar({ dia: '2026-12-13', email: RUI })).status).toBe(400);

@@ -432,7 +432,8 @@ function HistoricoCurto({ abrir, busca }: { abrir: () => void; busca: string }) 
       titulo="Histórico"
       ajuda="Quem mudou o quê na Configuração, e quando. Na página inteira, voltar aos valores de antes de uma mudança."
       cor="ok"
-      resumo={entradas ? plural(entradas.length, 'mudança', 'mudanças') : falha ? 'não consegui ler' : 'lendo…'}
+      conta={entradas ? { n: entradas.length, rotulo: plural(entradas.length, 'mudança', 'mudanças') } : undefined}
+      resumo={entradas ? '' : falha ? 'não consegui ler' : 'lendo…'}
       acao={
         <button type="button" className="botao-texto cfg-abrir" onClick={abrir}>
           Ver o histórico

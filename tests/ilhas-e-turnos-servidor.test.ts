@@ -250,7 +250,7 @@ describe('montar a pauta: ilhas e turnos (#124)', () => {
       expect((await chefe('/api/configuracao/salvar', { method: 'POST', body: JSON.stringify({ turnosDaArte: 'manhã' }) })).status).toBe(400);
       const ruim = await (await chefe('/api/configuracao/conferir', { method: 'POST', body: JSON.stringify({ turnosDaArte: [{ id: '', nome: 'Tarde', horario: 'cedo' }] }) })).json();
       expect(ruim.ok).toBe(false);
-      expect(ruim.itens[0]).toMatchObject({ tipo: 'erro', titulo: 'Turnos da arte' });
+      expect(ruim.itens[0]).toMatchObject({ tipo: 'erro', titulo: 'Turnos do design' });
       const novos = [
         { id: 'manha', nome: 'Manhã', horario: '7 as 16' },
         { id: '', nome: 'Tarde', horario: '12 às 21' },
@@ -271,7 +271,7 @@ describe('montar a pauta: ilhas e turnos (#124)', () => {
       expect(salva.turnos.salvo).toEqual(daEdicao);
       expect((await ler()).turnos).toEqual(daEdicao);
       const hist = await (await chefe('/api/configuracao/historico')).json();
-      expect(hist.entradas[0].linhas).toEqual([{ oque: 'Turnos da arte · Tarde', antes: '—', depois: '12h às 21h' }]);
+      expect(hist.entradas[0].linhas).toEqual([{ oque: 'Turnos do design · Tarde', antes: '—', depois: '12h às 21h' }]);
       expect(hist.entradas[0].voltar).toEqual({ pode: true });
     });
 

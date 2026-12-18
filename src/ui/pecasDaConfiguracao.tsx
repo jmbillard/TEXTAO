@@ -5,7 +5,7 @@ import { FLUXOS_DO_N8N, nomeComparavel, type ConferenciaDasPracas } from '../mod
 import { useFecharFora } from './BalaoDeEscolha';
 import { Icone } from './icones';
 import { ICONES_DA_PRACA, iconeDoSelo } from './SeloDaPraca';
-import { BolinhaDeEstado } from './pecas';
+import { BolinhaDeEstado, Conta } from './pecas';
 import { Vagas } from './vagas';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import './configuracao.css';
@@ -45,13 +45,15 @@ export function LinhaForaDoAr({ f, travado = 'Mudar fica travado' }: { f: { serv
   );
 }
 
-/** O topo de cada seção: o título, o "?", a linha de estado e o "ver tudo" (null: sem o que mostrar). */
-export function TopoDaSecao({ id, titulo, ajuda, cor, resumo, verTudo, alternarVerTudo }: { id: string; titulo: string; ajuda: string; cor: 'ok' | 'tem' | 'falta'; resumo: string; verTudo: boolean | null; alternarVerTudo: () => void }) {
+/** O topo de cada seção: o título, a `Conta` dos itens, o "?", a linha de estado e o "ver tudo" (null: sem o que
+    mostrar). A contagem fica só na `Conta`: o estado diz o resto ("os de fábrica"); sem nada a dizer, não aparece. */
+export function TopoDaSecao({ id, titulo, conta, ajuda, cor, resumo = '', verTudo, alternarVerTudo }: { id: string; titulo: string; conta?: { n: number; rotulo: string }; ajuda: string; cor: 'ok' | 'tem' | 'falta'; resumo?: string; verTudo: boolean | null; alternarVerTudo: () => void }) {
   return (
     <header className="cfg-secao-topo">
       <h2 id={id}>{titulo}</h2>
+      {conta && <Conta n={conta.n} rotulo={conta.rotulo} />}
       <Ajuda texto={ajuda} />
-      <span className={`cfg-estado ${cor}`}>{resumo}</span>
+      {resumo && <span className={`cfg-estado ${cor}`}>{resumo}</span>}
       <span className="espaco" />
       {verTudo !== null && (
         <button type="button" className="cfg-ver-tudo" aria-expanded={verTudo} onClick={alternarVerTudo}>
@@ -233,9 +235,11 @@ export function DialogoDeConferir({
 }
 
 
-/** O topo de cada página (#218): o título, quem a vê e a linha do que precisa de atenção (em negrito) e do resto. No
-    celular, a nota de que é só consulta. */
-export function CabecaDaPagina({ titulo, quem, resumo, celular, children }: { titulo: string; quem: string; resumo: ResumoDaPagina; celular: boolean; children?: ReactNode }) {
+/** O topo de cada página (#218): o título e quem a vê. A linha de resumo só nas páginas que não têm seções para dizer
+    o que pede atenção (o Histórico, o Portainer, o Andamento, a Correção de grafia, os Padeiros) e no Sistema, que só
+    fala do que está errado: nas outras, cada seção conta os seus itens e mostra o que pede você, e a coluna leva a
+    bolinha. Vazia, a linha não aparece. No celular, a nota de que é só consulta. */
+export function CabecaDaPagina({ titulo, quem, resumo, celular, children }: { titulo: string; quem: string; resumo?: ResumoDaPagina; celular: boolean; children?: ReactNode }) {
   return (
     <>
       <div className="cfg-cabeca">
@@ -246,11 +250,13 @@ export function CabecaDaPagina({ titulo, quem, resumo, celular, children }: { ti
         <span className="espaco" />
         {children}
       </div>
-      <p className={`cfg-resumo ${resumo.cor}`} role="status">
-        {resumo.destaque && <b>{resumo.destaque}</b>}
-        {resumo.destaque && resumo.partes.length > 0 && ' · '}
-        {resumo.partes.join(' · ')}
-      </p>
+      {resumo && (resumo.destaque || resumo.partes.length > 0) && (
+        <p className={`cfg-resumo ${resumo.cor}`} role="status">
+          {resumo.destaque && <b>{resumo.destaque}</b>}
+          {resumo.destaque && resumo.partes.length > 0 && ' · '}
+          {resumo.partes.join(' · ')}
+        </p>
+      )}
       {celular && <p className="cfg-so-consulta">No celular, só consulta. Mudar é no computador.</p>}
     </>
   );
@@ -263,13 +269,14 @@ export const casaComABusca = (busca: string, ...textos: (string | null | undefin
 };
 
 /** Uma seção curta (o Sistema; a Correção de grafia na Edição, #267): o título, o "?", o estado e, à direita, a ação (abrir a página inteira). */
-export function SecaoCurta({ id, titulo, ajuda, cor, resumo, acao, children }: { id: string; titulo: string; ajuda: string; cor: 'ok' | 'tem' | 'falta'; resumo: string; acao?: ReactNode; children: ReactNode }) {
+export function SecaoCurta({ id, titulo, conta, ajuda, cor, resumo, acao, children }: { id: string; titulo: string; conta?: { n: number; rotulo: string }; ajuda: string; cor: 'ok' | 'tem' | 'falta'; resumo: string; acao?: ReactNode; children: ReactNode }) {
   return (
     <section className="cfg-secao" aria-labelledby={`cfg-${id}`} data-secao={id}>
       <header className="cfg-secao-topo">
         <h2 id={`cfg-${id}`}>{titulo}</h2>
+        {conta && <Conta n={conta.n} rotulo={conta.rotulo} />}
         <Ajuda texto={ajuda} />
-        <span className={`cfg-estado ${cor}`}>{resumo}</span>
+        {resumo && <span className={`cfg-estado ${cor}`}>{resumo}</span>}
         <span className="espaco" />
         {acao}
       </header>

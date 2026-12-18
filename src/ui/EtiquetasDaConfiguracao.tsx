@@ -53,7 +53,8 @@ export function SecaoDasEtiquetasDaEdicao({ busca, avisar }: { busca: string; av
         titulo="Etiquetas da edição"
         ajuda="As etiquetas que quem edita põe em cada claquete da Pauta, no card aberto. Aguardando arte e Alteração são automáticas: aparecem e somem pela regra (as artes da Produção). Ficam no PROMeiro."
         cor={falha ? 'falta' : 'ok'}
-        resumo={salva ? plural(salva.length, 'etiqueta', 'etiquetas') : falha ? 'não consegui ler' : 'lendo…'}
+        conta={salva ? { n: salva.length, rotulo: plural(salva.length, 'etiqueta', 'etiquetas') } : undefined}
+        resumo={salva ? '' : falha ? 'não consegui ler' : 'lendo…'}
         verTudo={null}
         alternarVerTudo={() => {}}
       />

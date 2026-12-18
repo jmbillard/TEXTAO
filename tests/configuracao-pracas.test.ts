@@ -180,7 +180,7 @@ describe('a seção Praças: o estado', () => {
       ['G5.saida', 'mao', '', 'RJ', ''],
       ['IN.saida', '', 'dobro', '', 'lINs,lINs2'],
     ]);
-    expect(s.estado.resumo).toBe('6 praças · 1 em dobro · 2 à mão');
+    expect(s.estado.resumo).toBe('1 em dobro · 2 à mão');
     expect(app.modulos().env.PRACAS).toBeUndefined();
   });
 
@@ -236,7 +236,7 @@ describe('a seção Praças: conferir e salvar', () => {
     const depois = await lerSecao(chefe);
     expect(depois.primeiraVez).toBe(false);
     expect(depois.estado.excecoes.map((l) => `${l.chave}:${l.como}`)).toEqual(['G5.entrada:mao', 'G5.saida:mao', 'IN.saida:mao']);
-    expect(depois.estado.resumo).toBe('6 praças · tudo ligado · 3 à mão');
+    expect(depois.estado.resumo).toBe('tudo ligado · 3 à mão');
   });
 
   it('conferir com erro (lista arquivada, opção que não existe) não salva nada; salvar também recusa', async () => {

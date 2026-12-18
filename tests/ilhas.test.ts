@@ -199,13 +199,13 @@ describe('os turnos da Configuração', () => {
 
   it('a conferência dos turnos da arte: as mesmas regras, com o nome da seção; tirar não avisa (nenhum dia usa)', () => {
     const fabrica = turnosDaConfiguracao({}, 'arte');
-    expect(conferirTurnos([{ id: 'x', nome: 'Extra', horario: 'cedo' }], fabrica, 'arte').itens[0]).toEqual({ tipo: 'erro', titulo: 'Turnos da arte', detalhe: 'o horário do turno Extra não é um horário ("cedo").' });
+    expect(conferirTurnos([{ id: 'x', nome: 'Extra', horario: 'cedo' }], fabrica, 'arte').itens[0]).toEqual({ tipo: 'erro', titulo: 'Turnos do design', detalhe: 'o horário do turno Extra não é um horário ("cedo").' });
     const c = conferirTurnos([{ ...fabrica[0], horario: '8h às 17h' }], fabrica, 'arte');
     expect(c.ok).toBe(true);
     expect(c.itens.map((i) => i.tipo)).toEqual(['ok']);
     expect(c.muda).toEqual([
-      { oque: 'Turnos da arte · Manhã', antes: '7h às 16h', depois: '8h às 17h' },
-      { oque: 'Turnos da arte · Noite', antes: '16h às 0h30', depois: '—' },
+      { oque: 'Turnos do design · Manhã', antes: '7h às 16h', depois: '8h às 17h' },
+      { oque: 'Turnos do design · Noite', antes: '16h às 0h30', depois: '—' },
     ]);
     // os da edição ficam como eram, com o nome novo da seção
     expect(conferirTurnos([], turnosDaConfiguracao()).itens[0].titulo).toBe('Turnos da edição');

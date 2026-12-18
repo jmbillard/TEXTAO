@@ -15,7 +15,6 @@ import { BolinhaDeEstado } from './pecas';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { NadaNaBusca } from './pecas';
 import { CabecaDaPagina, CartaoDeExcecao, ListaDeExcecoes, COMO_FOI, COR_DA_OPCAO, LinhaForaDoAr, TopoDaSecao, casaComABusca, comForaDoAr, plural } from './pecasDaConfiguracao';
-import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
 import './configuracao.css';
 
@@ -430,7 +429,7 @@ function SecaoDoEspelho({ podeMudar }: { podeMudar: boolean }) {
 }
 
 /** A página Filmes (#218): para onde vai o card, a etiqueta de cada sessão (agrupadas) e a leitura da prévia. */
-export function PaginaDosFilmes({ e, resumo, celular }: { e: EstadoDaConfiguracao; resumo: ResumoDaPagina; celular: boolean }) {
+export function PaginaDosFilmes({ e, celular }: { e: EstadoDaConfiguracao; celular: boolean }) {
   const [busca, setBusca] = useBuscaDaTela();
   const pronto = e.secoes && e.rascunhoFilmes && e.completo;
   const props: PropsDosFilmes | null = pronto
@@ -447,7 +446,7 @@ export function PaginaDosFilmes({ e, resumo, celular }: { e: EstadoDaConfiguraca
   const veSessoes = !!estado && estado.sessoes.some((s) => casaComABusca(busca, s.sessao, s.nome));
   return (
     <>
-      <CabecaDaPagina titulo="Filmes" quem="só o admin" resumo={resumo} celular={celular} />
+      <CabecaDaPagina titulo="Filmes" quem="só o admin" celular={celular} />
       <BuscaDaTela valor={busca} mudar={setBusca} ativa={!e.escolhaFilmes} dica="Buscar sessão ou etiqueta" rotulo="Buscar nos Filmes" />
       {!props ? (
         <p className="cfg-lendo">{comTrello ? 'Lendo o quadro do Trello…' : 'Lendo…'}</p>

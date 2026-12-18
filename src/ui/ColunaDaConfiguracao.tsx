@@ -77,9 +77,10 @@ export function ColunaDaConfiguracao({ paginas, aberta, resumos, irPara, celular
   );
   const item = (p: PaginaDaConfiguracao) => {
     const r = resumos[p.id];
-    // o Sistema só chama atenção quando algo está errado; as outras, quando algo pede você
-    const atencao = p.noPe ? r.cor === 'falta' : r.n > 0;
-    const bolinha: BolinhaDaLinha = p.noPe ? { cor: 'falta', algoErrado: true } : { cor: r.cor, n: r.n };
+    // o Sistema só chama atenção quando algo está errado; as outras, quando algo pede você ou está errado (o Trello fora
+    // do ar, a leitura que falhou): sem a linha de resumo no topo da página, é a bolinha que avisa
+    const atencao = p.noPe ? r.cor === 'falta' : r.n > 0 || r.cor === 'falta';
+    const bolinha: BolinhaDaLinha = p.noPe || !r.n ? { cor: 'falta', algoErrado: true } : { cor: r.cor, n: r.n };
     return linha({ id: p.id, nome: p.nome, icone: p.icone, href: `#/configuracao/${p.id}`, escolhida: p.id === aberta, ir: () => irPara(p.id), destaque: r.destaque, bolinha: atencao ? bolinha : null });
   };
   const porta = pendencias && linha({ id: 'pendencias', nome: 'Pendências', icone: 'atencao', href: '#/pendencias', escolhida: false, ir: pendencias.ir, destaque: plural(pendencias.n, 'item', 'itens'), bolinha: pendencias.n > 0 ? { cor: 'tem', n: pendencias.n } : null });

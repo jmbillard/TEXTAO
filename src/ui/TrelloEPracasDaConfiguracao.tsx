@@ -14,7 +14,6 @@ import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { BotaoDeIncluir, NadaNaBusca } from './pecas';
 import { Chips } from './pecasDosCadastros';
 import { AvisoDoN8n, CabecaDaPagina, CartaoDeExcecao, ListaDeExcecoes, COMO_FOI, COR_DA_OPCAO, LinhaForaDoAr, TopoDaSecao, casaComABusca, comForaDoAr, plural } from './pecasDaConfiguracao';
-import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
 import './configuracao.css';
 import { useDeslize } from './movimentoDasProducoes';
@@ -143,10 +142,12 @@ export function SecaoDasPracas(props: PropsDaSecao) {
     <section className="cfg-secao" aria-labelledby="cfg-pracas">
       <TopoDaSecao
         id="cfg-pracas"
-        titulo="Praças"
+        // sem o Trello, a página já se chama Praças: a seção não repete o nome
+        titulo={comTrello ? 'Praças' : 'Regras das praças'}
         ajuda={comTrello ? AJUDA_DAS_PRACAS : AJUDA_DAS_PRACAS_SEM_TRELLO}
         cor={erro || secao.foraDoAr ? 'falta' : temProblema ? 'tem' : 'ok'}
-        resumo={comForaDoAr(estado?.resumo ?? `${plural(rascunho.pracas.length, 'praça', 'praças')}${comTrello ? ' · sem o quadro do Trello' : ''}`, secao.foraDoAr)}
+        conta={{ n: rascunho.pracas.length, rotulo: plural(rascunho.pracas.length, 'praça', 'praças') }}
+        resumo={comForaDoAr(estado?.resumo ?? (comTrello ? 'sem o quadro do Trello' : ''), secao.foraDoAr)}
         verTudo={estado ? verTudo : null}
         alternarVerTudo={alternarVerTudo}
       />
@@ -867,7 +868,7 @@ export function Escolher({ escolha, quadro, rascunho, estado, ligar, fechar }: {
 /** A página Trello e praças (#218): as Praças, na ordem em que as regras valem, e os campos do Card. A busca da lupa
     mostra só a seção que tem o que se busca (a sigla, o nome ou a palavra de uma praça; o campo do card, com tudo à
     vista). A lista das praças fica inteira: a ordem é a delas. */
-export function PaginaDoTrello({ e, resumo, celular }: { e: EstadoDaConfiguracao; resumo: ResumoDaPagina; celular: boolean }) {
+export function PaginaDoTrello({ e, celular }: { e: EstadoDaConfiguracao; celular: boolean }) {
   const [verTudo, setVerTudo] = useState(false);
   const [verTudoCard, setVerTudoCard] = useState(false);
   const [busca, setBusca] = useBuscaDaTela();
@@ -880,7 +881,7 @@ export function PaginaDoTrello({ e, resumo, celular }: { e: EstadoDaConfiguracao
   const titulo = nomeDaPagina({ id: 'trello', nome: 'Trello e praças' }, { trello: comTrello });
   return (
     <>
-      <CabecaDaPagina titulo={titulo} quem="só o admin" resumo={resumo} celular={celular} />
+      <CabecaDaPagina titulo={titulo} quem="só o admin" celular={celular} />
       <BuscaDaTela valor={busca} mudar={setBusca} ativa={!e.escolha && !e.escolhaCard} dica={comTrello ? 'Buscar praça ou campo do card' : 'Buscar praça'} rotulo={comTrello ? 'Buscar no Trello e praças' : 'Buscar nas Praças'} />
       {!pronto ? (
         <p className="cfg-lendo">{comTrello ? 'Lendo o quadro do Trello…' : 'Lendo…'}</p>

@@ -13,7 +13,6 @@ import { AbaDosCadastros } from './CadastrosDaEquipe';
 import { AbaDaLista, BolinhaDeAviso, BotaoDeIncluir, Interruptor, NadaNaBusca, PilulaDeFiltro, useSaida, Vazio } from './pecas';
 import { CabecaDaPagina, LinhaForaDoAr, plural } from './pecasDaConfiguracao';
 import { Vagas, useDeslize } from './vagas';
-import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
 import './configuracao.css';
 
@@ -49,7 +48,7 @@ const nomeDe = (p: { nome: string; email: string }) => p.nome || p.email;
 type Mudar = (a: AcaoNasPessoas, feito: string) => Promise<boolean>;
 
 /** A página Pessoas e papéis (#218, #219): as abas, a lupa e a aba aberta. */
-export function PaginaDasPessoas({ e, resumo, celular, avisar }: { e: EstadoDaConfiguracao; resumo: ResumoDaPagina; celular: boolean; avisar: (t: string) => void }) {
+export function PaginaDasPessoas({ e, celular, avisar }: { e: EstadoDaConfiguracao; celular: boolean; avisar: (t: string) => void }) {
   const { pessoas } = e;
   const [aba, setAba] = useState<'pessoas' | 'papeis' | 'cadastros'>('pessoas');
   const [busca, setBusca] = useBuscaDaTela();
@@ -60,7 +59,7 @@ export function PaginaDasPessoas({ e, resumo, celular, avisar }: { e: EstadoDaCo
   const nCadastros = contados ?? pessoas?.cadastros ?? 0;
   return (
     <>
-      <CabecaDaPagina titulo="Pessoas e papéis" quem="só o admin" resumo={resumo} celular={celular} />
+      <CabecaDaPagina titulo="Pessoas e papéis" quem="só o admin" celular={celular} />
       <div className="abas-cad cfg-abas-da-pagina" role="tablist" aria-label="Pessoas e papéis">
         <AbaDaLista nome="Pessoas" icone={<Icone nome="pessoas" tam={16} />} aba={{ ativa: aba === 'pessoas', total: nPessoas, abrir: () => setAba('pessoas') }} />
         <AbaDaLista nome="Papéis" icone={<Icone nome="cadeado" tam={16} />} aba={{ ativa: aba === 'papeis', total: nPapeis, abrir: () => setAba('papeis') }} />
@@ -369,10 +368,9 @@ function AbaDasPessoas({ pessoas, podeMudar, mudar, busca, recarregar, avisar }:
         )}
       </Vagas>
 
+      {/* o nome e a conta já estão na aba (Pessoas) e no "Todos" dos filtros */}
       <div className="cfg-lista-topo">
-        <h3 className="cfg-grupo">
-          as pessoas <b>{comPapel.length}</b>
-        </h3>
+        <span className="espaco" />
         {podeMudar && (
           <BotaoDeIncluir className="cfg-mais-pessoa" onClick={(e) => setAdicionando(e.currentTarget)}>
             + Adicionar pelo e-mail
