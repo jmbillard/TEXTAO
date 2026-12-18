@@ -11,8 +11,8 @@ import { darPapel } from './fixtures/papeis';
 
 /* Apagar no card aberto e a marca "fora do Trello" (#297), pela API, com o Teable e o Trello de mentira (nomes, cards
    e praças inventados). Apagar vale para quem mexe nos cards da praça; só no PROMeiro, a linha do Teable fica e o card
-   sai da tela; o desfazer devolve. Com o Trello, o card sai de lá só depois do prazo do desfazer, pelo Apagar das
-   Duplicadas (a cópia no Registro). O card apagado ou arquivado direto no Trello ganha a marca, sem webhook. */
+   sai da tela; o desfazer devolve. Com o Trello, o card sai de lá só depois do prazo do desfazer, com a cópia guardada
+   para o Recriar dos Resolvidos das Pendências. O card apagado ou arquivado direto no Trello ganha a marca, sem webhook. */
 
 const DIA = 86_400_000;
 const ha = (n: number) => new Date(Date.now() - n * DIA).toISOString();
@@ -137,7 +137,7 @@ describe('apagar no card aberto (#297)', () => {
     expect(await app.apagarNoTrelloAgora(sp)).toMatchObject({ ok: true });
     expect(deletes()).toEqual([`DELETE /1/cards/${card(1)}`]);
     expect(noTrello.get(card(1))).toBe('apagado');
-    // a cópia no registro das Duplicadas, recriável
+    // a cópia guardada, recriável
     const apagado = db.prepare('SELECT acao, card, estado, fica, claquete, copia FROM duplicadas_registro ORDER BY id DESC').get() as { acao: string; card: string; estado: string; fica: string | null; claquete: string; copia: string };
     expect(apagado).toMatchObject({ acao: 'apagar', card: card(1), estado: 'feito', fica: null, claquete: 'Novela Sinfonia 20/12 SP' });
     expect(JSON.parse(apagado.copia)).toMatchObject({ card: card(1), praca: 'SP', fica: null, producaoDaArte: expect.anything() });

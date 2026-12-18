@@ -49,7 +49,7 @@ const BARRA = {
   redator: ['topo-hoje', 'topo-roteiros', 'topo-pauta'],
 };
 
-/** O caminho aberto em cada tela; a Configuração e os Cadastros não são caminho. */
+/** O caminho aberto em cada tela; a Configuração não é caminho. */
 const ABERTO = { hoje: 'topo-hoje', fila: 'topo-agenda', producoes: 'topo-producoes', campanhas: 'topo-campanhas', roteiros: 'topo-roteiros', 'roteiros-da-designer': 'topo-roteiros', pauta: 'topo-pauta' };
 
 /** Os caminhos da barra à vista e o aberto. */
@@ -143,7 +143,7 @@ async function abrirContexto(b, s, email, { modo, celular = false }) {
 
 async function irPara(p, s, hash) {
   await p.goto(s.url + hash);
-  // a Configuração e os Cadastros não são caminho: a barra fica sem aberto
+  // a Configuração não é caminho: a barra fica sem aberto
   await p.locator('.barra-topo nav.caminhos-do-topo').first().waitFor({ timeout: 20000 });
   await p.locator('.barra-topo .perfil').first().waitFor({ timeout: 20000 });
   await quieta(p);

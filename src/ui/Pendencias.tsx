@@ -48,7 +48,7 @@ import './pendencias.css';
    oferece o Desfazer.
 
    Nas Duplicadas, o caso só abre ao clicar: no computador, ao lado da lista, só com o título; no celular, dentro do
-   próprio cartão. A lixeira de cada card apaga pela rota que já existe (escondida no modo só olhar), e cada apagar tem
+   próprio cartão. A lixeira de cada card apaga pela rota que já existe, e cada apagar tem
    a sua caixinha do desfazer (60 s), que guarda o lugar dela no pé.
 
    Nos Resolvidos (#596), um passo por cartão: o texto, a lista e a hora, e o desfazer com o verbo do registro (devolver a
@@ -69,7 +69,7 @@ const comFoco = (id: string) => `[data-linha="${id}"] [data-foco]`;
 
 const TODAS_AS_PRACAS = 'todas';
 const LARGO = '(min-width: 1100px)';
-const NADA: EntradaDasPendencias = { itens: { atracoes: [], producoes: [], duplicadas: [], manutencao: [], resolvidos: [] }, desligadas: [], soOlhar: true, atracoes: [], categorias: [], caminhos: [] };
+const NADA: EntradaDasPendencias = { itens: { atracoes: [], producoes: [], duplicadas: [], manutencao: [], resolvidos: [] }, desligadas: [], atracoes: [], categorias: [], caminhos: [] };
 /** O foco espera a vaga que fecha e a que abre, com folga para a máquina ocupada. */
 const ESPERA_DO_FOCO = 4 * DURACAO_VAGA;
 
@@ -232,7 +232,6 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
   const abas = [...p.listas, p.resolvidos];
   const aba = abaInicial(p.listas, pedida);
   const lista = abas.find((l) => l.id === aba)!;
-  const soOlhar = entrada?.soOlhar ?? true;
 
 
   /**
@@ -373,14 +372,13 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
   };
   const linhaDoAviso = useManutencao({
     passo,
-    soOlhar,
     // o caso pode estar fora da busca de agora: vale o que o servidor mandou
     casos: new Set((entrada?.itens.duplicadas ?? []).map((c) => c.id)),
     focarDepois: (id) => focarDepoisDe(raiz.current, p.itens.manutencao.map((a) => a.id), id, comFoco),
     verOCaso,
   });
 
-  const comparacao = (c: CasoDasPendencias) => <ComparacaoDosCards key={c.id} titulo={c.titulo} cards={c.cards} recusa={recusas[c.id]} apagar={soOlhar ? undefined : (card, ficam) => void apagar(c, card, ficam)} />;
+  const comparacao = (c: CasoDasPendencias) => <ComparacaoDosCards key={c.id} titulo={c.titulo} cards={c.cards} recusa={recusas[c.id]} apagar={(card, ficam) => void apagar(c, card, ficam)} />;
   const linhas: LinhasDasListas = {
     atracoes: (a) => (
       <AtracaoComFalta

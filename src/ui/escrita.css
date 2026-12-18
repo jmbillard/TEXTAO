@@ -646,7 +646,7 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
 .polegar-barra code { font: 600 19px/1 var(--mono); color: var(--ultra); }
 .polegar-arte { color: var(--ultra); }
 .polegar-arte[aria-pressed='true'] { background: var(--ultra-suave); }
-.polegar-enviar { display: inline-grid; place-items: center; min-width: 48px; height: 44px; padding: 0 12px; border-radius: 10px; }
+.polegar-enviar { display: inline-flex; align-items: center; gap: 6px; min-width: 48px; height: 44px; padding: 0 14px 0 12px; border-radius: 10px; font-size: 14px; white-space: nowrap; }
 
 /* #460: com um trecho selecionado, a barra da seleção: os tipos dos trechos selecionados, a Arte, o comentar e o "mais"
    (as ações entram de novo, sem a barra saltar) */

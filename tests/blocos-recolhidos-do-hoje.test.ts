@@ -17,7 +17,7 @@ describe("os blocos recolhidos do Hoje", () => {
       "meus",
       "chegou",
       "avisos",
-      "precisa",
+      "pendencias",
       "escala",
       "panorama",
     ] as const)
@@ -52,6 +52,11 @@ describe("os blocos recolhidos do Hoje", () => {
         '{"meus":true,"ciclo":false,"outro":true,"fila":"sim"}',
       ),
     ).toEqual({ meus: true, ciclo: false });
+  });
+
+  it("o bloco Pendências guardado com o id de antes do #604 (precisa) vale como o de agora; o novo vence", () => {
+    expect(lerBlocosRecolhidos('{"precisa":true}')).toEqual({ pendencias: true });
+    expect(lerBlocosRecolhidos('{"precisa":true,"pendencias":false}')).toEqual({ pendencias: false });
   });
 });
 

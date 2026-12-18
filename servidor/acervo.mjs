@@ -137,12 +137,6 @@ export function criarAcervo(env, deps = {}) {
     return m;
   }
   const esquecer = () => (memo = { em: 0, linhas: null });
-  /** Quantas artes do acervo estão ligadas a cada linha da produção da arte (o vínculo claquete): { registro: n }. */
-  async function artesPorRegistro() {
-    const n = {};
-    for (const l of await todas()) if (l.registro) n[l.registro] = (n[l.registro] ?? 0) + 1;
-    return n;
-  }
   // #401: a origem da arte (o balão da revisão): a claquete, quando a produção foi entregue e desde quando está no acervo
   const publica = ({ arte, chave, tipo, claquete, entregue, noAcervo }) => ({ arte, chave, tipo, claquete, ...(entregue ? { entregue } : {}), ...(noAcervo ? { noAcervo } : {}) });
   // a mesma arte pode estar em mais de um tipo (HOJE em rodapé e em cartão): uma entrada só, com os tipos juntos
@@ -689,5 +683,5 @@ export function criarAcervo(env, deps = {}) {
     return ids.length;
   }
 
-  return { ligado, grava, artesPorRegistro, religar, acervoDe, previaDaImportacao, gravarImportacao, retomarImportacao, desfazerImportacao, semAcervo, ehSessao, esquecerAcervos, filmeDe, doFilme, daAtracao, fichaDa, totais, totaisPorFicha, paraRevisao, registrar, zerar, parar: () => banco?.end?.().catch(() => {}) };
+  return { ligado, grava, religar, acervoDe, previaDaImportacao, gravarImportacao, retomarImportacao, desfazerImportacao, semAcervo, ehSessao, esquecerAcervos, filmeDe, doFilme, daAtracao, fichaDa, totais, totaisPorFicha, paraRevisao, registrar, zerar, parar: () => banco?.end?.().catch(() => {}) };
 }

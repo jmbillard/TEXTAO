@@ -34,19 +34,6 @@ export interface LinhaDaProducao {
   cardApagadoNoTrello?: boolean;
 }
 
-/** Um card do caso, como sai da linha da produção. */
-interface CardDoCaso {
-  /** o card_ID */
-  id: string;
-  arquivado: boolean;
-  /** quando entrou na produção (ms) */
-  entrada: number;
-}
-
-/** A ordem da fila: com arquivado e aberto (o caso de sempre), todos abertos, todos arquivados. */
-type SecaoDaDuplicada = 'misto' | 'abertos' | 'arquivados';
-const SECOES: SecaoDaDuplicada[] = ['misto', 'abertos', 'arquivados'];
-
 export interface CasoDeDuplicada {
   /** chave + praça + versão: o que identifica o caso */
   id: string;
@@ -56,9 +43,8 @@ export interface CasoDeDuplicada {
   versao: string;
   /** os card_IDs, da linha que entrou primeiro à mais nova */
   cards: string[];
-  secao: SecaoDaDuplicada;
-  /** quando a linha mais nova do caso entrou na produção (ms) */
-  recente: number;
+  /** as linhas dos cards, na mesma ordem */
+  linhas: LinhaDaProducao[];
 }
 
 const semAcentoMaiusculo = (s: string) =>
@@ -125,11 +111,9 @@ export function grupoDoCard(card: { nome: string; praca: string }, pracas: reado
 
 const quando = (iso: string | null) => (iso ? Date.parse(iso) : NaN);
 
-const cardDaLinha = (l: LinhaDaProducao): CardDoCaso => ({ id: l.card, arquivado: l.arquivado, entrada: quando(l.entrada) });
-
 /** As linhas que contam: com card que ainda existe no Trello, que não são de filme e que entraram desde `desde`; uma por
     card (a primeira). */
-export function linhasDoPeriodo(linhas: LinhaDaProducao[], desde: number): LinhaDaProducao[] {
+function linhasDoPeriodo(linhas: LinhaDaProducao[], desde: number): LinhaDaProducao[] {
   const vistos = new Set<string>();
   return linhas.filter((l) => {
     // o card que só separa (#214) não é duplicada de nada
@@ -141,8 +125,8 @@ export function linhasDoPeriodo(linhas: LinhaDaProducao[], desde: number): Linha
 
 /**
  * Os casos de duplicada da produção da arte: as linhas com card, que não são de filme e que entraram desde `desde`,
- * com o mesmo grupo (chave + praça + versão), duas ou mais. Em ordem: as seções (com arquivado e aberto, todos
- * abertos, todos arquivados) e, em cada uma, o caso mais recente primeiro.
+ * com o mesmo grupo (chave + praça + versão), duas ou mais; cada caso com as linhas, da que entrou primeiro à mais nova.
+ * A ordem dos casos é a da leitura: quem mostra ordena (as Pendências, pelo `virouCaso`).
  */
 export function duplicadasDaProducao(linhas: LinhaDaProducao[], { desde, pracas = pracasRegistradas() }: { desde: number; pracas?: readonly Praca[] }): CasoDeDuplicada[] {
   const porGrupo = new Map<string, { grupo: ReturnType<typeof grupoDoCard>; linhas: LinhaDaProducao[] }>();
@@ -153,19 +137,12 @@ export function duplicadasDaProducao(linhas: LinhaDaProducao[], { desde, pracas 
     if (ja) ja.linhas.push(l);
     else porGrupo.set(grupo.id, { grupo, linhas: [l] });
   }
-  const casos: CasoDeDuplicada[] = [];
-  for (const { grupo, linhas: doGrupo } of porGrupo.values()) {
-    if (doGrupo.length < 2) continue;
-    const ordem = doGrupo.map(cardDaLinha).sort((a, b) => a.entrada - b.entrada || a.id.localeCompare(b.id));
-    const arquivados = ordem.filter((c) => c.arquivado).length;
-    casos.push({
-      ...grupo,
-      cards: ordem.map((c) => c.id),
-      secao: arquivados === 0 ? 'abertos' : arquivados === ordem.length ? 'arquivados' : 'misto',
-      recente: ordem[ordem.length - 1].entrada,
+  return [...porGrupo.values()]
+    .filter((g) => g.linhas.length >= 2)
+    .map(({ grupo, linhas: doGrupo }) => {
+      const ordem = [...doGrupo].sort((a, b) => quando(a.entrada) - quando(b.entrada) || a.card.localeCompare(b.card));
+      return { ...grupo, cards: ordem.map((l) => l.card), linhas: ordem };
     });
-  }
-  return casos.sort((a, b) => SECOES.indexOf(a.secao) - SECOES.indexOf(b.secao) || b.recente - a.recente);
 }
 
 /* ---------- o card apagado (#67) e o recriar (#68) ---------- */

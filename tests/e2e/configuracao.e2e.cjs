@@ -1222,7 +1222,7 @@ async function semSerAdministrador(navegador, url) {
 
 /** As Pendências de mentira (#595): dois casos de Duplicadas, em praças diferentes. */
 const casoFalso = (id, titulo, praca) => ({ id, titulo, praca, cards: [1, 2].map((n) => ({ card: `c0ffee${id}${n}`.padEnd(24, '0'), producao: `p-${id}-${n}`, codigo: `${id}${n}`, claquete: titulo, entrada: new Date(Date.now() - (5 - n) * 86_400_000).toISOString(), etapa: 'entrada', designers: [], roteiro: null, artes: [], url: 'https://trello.com/c/falso' })) });
-const PENDENCIAS_FALSAS = { itens: { duplicadas: [casoFalso('k1', 'Feira Fictícia 20/12 SP', 'SP'), casoFalso('k2', 'Praia Fictícia 21/12 RJ', 'RJ')], resolvidos: [] }, desligadas: [], soOlhar: true };
+const PENDENCIAS_FALSAS = { itens: { duplicadas: [casoFalso('k1', 'Feira Fictícia 20/12 SP', 'SP'), casoFalso('k2', 'Praia Fictícia 21/12 RJ', 'RJ')], resolvidos: [] }, desligadas: [] };
 
 /** A contagem da porta, de mentira, que responde depois de `espera` ms (a bolinha que chega depois). */
 const contagemFalsa = (total, espera = 0) => (r) => setTimeout(() => r.fulfill({ json: { total } }).catch(() => {}), espera);
@@ -1292,8 +1292,8 @@ async function portaDasPendencias(navegador, url, tema) {
     await capturar(p, `95-porta-das-pendencias-vazia-${nome}`);
     // e o Hoje dela, sem itens nas Pendências (este e2e não tem a produção da arte): o bloco só com as linhas de pessoas
     await p.goto(`${url}#/`);
-    await p.locator('.hoje-grupo[data-bloco="precisa"]').waitFor();
-    assert.equal(await p.locator('.hoje-grupo[data-bloco="precisa"] [data-resumo="duplicadas"]').count(), 0, 'o Hoje sem a linha das Duplicadas');
+    await p.locator('.hoje-grupo[data-bloco="pendencias"]').waitFor();
+    assert.equal(await p.locator('.hoje-grupo[data-bloco="pendencias"] [data-resumo="duplicadas"]').count(), 0, 'o Hoje sem a linha das Duplicadas');
     await capturar(p, `95-hoje-sem-pendencias-${nome}`);
     assert.deepEqual(erros, []);
     await ctx.close();
@@ -1976,7 +1976,7 @@ async function misturaDoRedator(navegador, s, tema) {
   assert.match((await outra.json()).erro, /O Redator junta Redator e Editor/);
   // no Hoje da administradora: a linha no Precisa de você, com a Rita
   await p.goto(`${s.url}#/`);
-  const noHoje = p.locator('.hoje-grupo[data-bloco="precisa"] [data-resumo="mistura"]');
+  const noHoje = p.locator('.hoje-grupo[data-bloco="pendencias"] [data-resumo="mistura"]');
   await noHoje.waitFor();
   assert.match(await noHoje.innerText(), new RegExp(`Redator junto de outra função[\\s\\S]*Rita ${nome}`));
   await capturar(p, `69-mistura-no-hoje-${nome}`);

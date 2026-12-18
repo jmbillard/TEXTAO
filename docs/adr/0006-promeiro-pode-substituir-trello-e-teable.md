@@ -206,7 +206,7 @@ O PROMeiro ainda lê do Teable nestes pontos. Nenhum muda agora; cada um sai dep
 1. **As novidades das Pessoas:** os designers que aparecem na produção da arte (e o "saiu", o designer ativo sem
    produção há 60 dias).
 2. **A sugestão de redator** (`servidor/redator.mjs`).
-3. **As Duplicadas com o PROMeiro vazio** (`servidor/duplicadas.mjs`: com Produções guardadas, elas vêm do PROMeiro).
+3. **As Duplicadas com o PROMeiro vazio** (`servidor/duplicadas-das-pendencias.mjs`: com Produções guardadas, elas vêm do PROMeiro).
 4. **A complexidade na versão nova:** a da linha da produção da arte (`servidor/trello.mjs`).
 5. **O documento antigo do PDF:** a Produção sem o PDF guardado continua com o doc do Teable (#355,
    `servidor/trello.mjs`).
