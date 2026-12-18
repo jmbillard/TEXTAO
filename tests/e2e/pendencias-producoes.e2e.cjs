@@ -315,6 +315,62 @@ async function redatorNaTela(navegador, servidor, aparelho, tema) {
   console.log(`ok: ${nome}: as duas colunas, a pílula "sem redator", a lista de nomes no balão, o redator no Roteiro, o Desfazer e o Roteiro de duas Produções`);
 }
 
+/** As camadas (#599): o menu do perfil e o seletor de área se abrem por cima da barra das abas (o clique cai neles, não
+    nela); a vaga com o seletor aberto fica por cima dos cartões vizinhos e, ao rolar, por baixo da barra das abas. */
+async function camadasNaTela(p, nome, celular) {
+  const porCima = (menu) =>
+    p.evaluate((menu) => {
+      const m = document.querySelector(menu).getBoundingClientRect();
+      const b = document.querySelector('.pd-barra').getBoundingClientRect();
+      const y = (Math.max(m.top, b.top) + Math.min(m.bottom, b.bottom)) / 2;
+      if (y <= Math.max(m.top, b.top)) return `${menu} não passa sobre a barra das abas`;
+      const el = document.elementFromPoint((m.left + m.right) / 2, y);
+      return el?.closest(menu) ? '' : `no ponto, ${el?.className}`;
+    }, menu);
+  await p.locator('.perfil-botao').click();
+  await p.locator('.perfil-painel').waitFor();
+  assert.equal(await porCima('.perfil-painel'), '', `${nome}: o menu do perfil por cima da barra das abas`);
+  await p.keyboard.press('Escape');
+  await p.locator('.perfil-painel').waitFor({ state: 'detached' });
+  if (await p.locator('.barra-topo .seletor-area').count()) {
+    await p.locator('.barra-topo .seletor-area').click();
+    await p.locator('.areas-menu').waitFor();
+    assert.equal(await porCima('.areas-menu'), '', `${nome}: o seletor de área por cima da barra das abas`);
+    await p.keyboard.press('Escape');
+    await p.locator('.areas-menu').waitFor({ state: 'detached' });
+  }
+  // o seletor aberto na primeira Produção: por cima da segunda (no celular, a folha no pé por cima dos cartões)
+  const primeira = p.locator('.vaga-y:not(.saindo) > .vaga-dentro > .pd-producao').first();
+  await primeira.locator('.pd-seletor[data-campo="atracao"] > button').click();
+  const balao = p.locator('.seletor-atracao:not(.saindo)');
+  await balao.waitFor();
+  await p.waitForTimeout(300);
+  const noBalao = () => balao.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return !!document.elementFromPoint(r.left + 12, r.bottom - 12)?.closest('.seletor-atracao');
+  });
+  assert.ok(await noBalao(), `${nome}: o seletor aberto por cima dos cartões vizinhos`);
+  if (!celular) {
+    // ao rolar, o cartão com o seletor passa por baixo da barra das abas
+    await p.evaluate(() => {
+      const b = document.querySelector('.pd-barra').getBoundingClientRect();
+      const c = document.querySelector('.seletor-atracao:not(.saindo)').closest('.pd-producao').getBoundingClientRect();
+      scrollBy(0, c.top - b.bottom + c.height / 2);
+    });
+    await p.waitForTimeout(200);
+    const naBarra = await p.evaluate(() => {
+      const b = document.querySelector('.pd-barra').getBoundingClientRect();
+      return !!document.elementFromPoint(b.left + 4, b.bottom - 2)?.closest('.pd-barra');
+    });
+    assert.ok(naBarra, `${nome}: a barra das abas por cima do cartão com o seletor aberto`);
+  }
+  await balao.locator('input').press('Escape');
+  await p.locator('.seletor-atracao').waitFor({ state: 'detached' });
+  await p.evaluate(() => scrollTo(0, 0));
+  await p.mouse.move(1, 1);
+  await p.waitForTimeout(300);
+}
+
 /** Marcar várias (#599), no computador e no celular. Na lista: a Laje, a Bola (sem atração e sem redator), as duas
     Corridas e a Mesa (sem redator). */
 async function marcarNaTela(navegador, servidor, aparelho, tema) {
@@ -355,6 +411,7 @@ async function marcarNaTela(navegador, servidor, aparelho, tema) {
   /** marcar com o gesto do aparelho: o Ctrl + clique no computador, o toque (depois do longo) no celular */
   const marcarCom = async (l) => (celular ? tocar(l) : noNome(l).click({ modifiers: ['ControlOrMeta'] }));
 
+  await camadasNaTela(p, nome, celular);
   const antes = await cartao(LAJE).boundingBox();
   if (celular) {
     // sem nada marcado, o toque simples não marca, e o círculo não ocupa lugar

@@ -12,8 +12,10 @@
 /* o título e, ao lado, a praça: acima das abas, vale para todas */
 .pd-titulo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 6px 0 12px; }
 
-/* a barra das abas fica presa no alto ao rolar, por cima do cartão com o seletor aberto (a vaga dele sobe a 50) */
-.pd-barra { position: sticky; top: 0; z-index: 60; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 8px 0; background: var(--mesa); border-bottom: 1px solid var(--regua); }
+/* a barra do topo fica por cima da barra das abas: o menu do perfil e o seletor de área se abrem sobre ela */
+.pendencias > .barra-topo { position: relative; z-index: var(--camada-topo); }
+/* a barra das abas fica presa no alto ao rolar, por cima do cartão com o seletor aberto */
+.pd-barra { position: sticky; top: 0; z-index: var(--camada-barra-presa); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 8px 0; background: var(--mesa); border-bottom: 1px solid var(--regua); }
 .pd-abas { flex-wrap: wrap; gap: 4px; min-width: 0; }
 .pd-abas > button { flex: none; white-space: nowrap; }
 .pd-aviso { padding-top: 12px; color: var(--falta); font-size: 12.5px; font-weight: 500; overflow-wrap: anywhere; }
