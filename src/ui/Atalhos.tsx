@@ -1,4 +1,5 @@
 import { useContext, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ETIQUETAS } from '../modelo/tipos';
 import { ATALHO_DAS_ARTES, ATALHO_DE_COMENTAR, atalho } from './util';
 import { TourDestaTela } from '../tour/useTourDasTelas';
@@ -153,46 +154,49 @@ export function Atalhos({ tela, comenta = true }: { tela: Tela; /** sem ele, a l
       <button type="button" className="botao-atalhos" aria-label="Atalhos do teclado" title="Atalhos (?)" onClick={() => setAberto((x) => !x)}>
         ?
       </button>
-      {aberto && (
-        <div className="atalhos-fundo" onClick={() => setAberto(false)}>
-          <div className="atalhos-cartao" role="dialog" aria-label={`Atalhos: ${t.titulo}`} onClick={(e) => e.stopPropagation()}>
-            <h2>
-              Atalhos <span>{t.titulo}</span>
-            </h2>
-            <dl>
-              {t.linhas.map(([k, o]) => (
-                <div key={k + o}>
+      {/* no body: na Folha o rodapé da escrita, onde o botão mora, sai, e o cartão do "?" continua à vista */}
+      {aberto &&
+        createPortal(
+          <div className="atalhos-fundo" onClick={() => setAberto(false)}>
+            <div className="atalhos-cartao" role="dialog" aria-label={`Atalhos: ${t.titulo}`} onClick={(e) => e.stopPropagation()}>
+              <h2>
+                Atalhos <span>{t.titulo}</span>
+              </h2>
+              <dl>
+                {t.linhas.map(([k, o]) => (
+                  <div key={k + o}>
+                    <dt>
+                      <kbd>{k}</kbd>
+                    </dt>
+                    <dd>{o}</dd>
+                  </div>
+                ))}
+                <div>
                   <dt>
-                    <kbd>{k}</kbd>
+                    <kbd>?</kbd>
                   </dt>
-                  <dd>{o}</dd>
+                  <dd>Mostra ou esconde este cartão</dd>
                 </div>
-              ))}
-              <div>
-                <dt>
-                  <kbd>?</kbd>
-                </dt>
-                <dd>Mostra ou esconde este cartão</dd>
-              </div>
-            </dl>
-            {tourDestaTela && (
-              <div className="atalhos-pe">
-                <button
-                  type="button"
-                  className="botao-texto"
-                  data-tour="desta-tela"
-                  onClick={() => {
-                    setAberto(false);
-                    tourDestaTela();
-                  }}
-                >
-                  Tour desta tela
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+              </dl>
+              {tourDestaTela && (
+                <div className="atalhos-pe">
+                  <button
+                    type="button"
+                    className="botao-texto"
+                    data-tour="desta-tela"
+                    onClick={() => {
+                      setAberto(false);
+                      tourDestaTela();
+                    }}
+                  >
+                    Tour desta tela
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>,
+          document.body,
+        )}
     </>
   );
 }

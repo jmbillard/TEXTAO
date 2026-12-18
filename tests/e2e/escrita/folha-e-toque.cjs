@@ -6,7 +6,7 @@
 // "Mandar para aprovar" fica preto com o que falta, e o "Falta a praça" abre a lista das praças; nas colunas, o fio
 // embaixo da cabeça e a coluna do vídeo da cabeça igual à do texto; o menu de contexto não passa do rodapé; a claquete
 // escreve o nome em sans; as Artes nascem recolhidas; a Folha em colunas guarda o "12:19" do texto e a página tem a largura do protótipo. No celular: o cadeado
-// arredondado, o Mandar só com a seta, os alvos de 44 px, o aviso que quebra o caminho, a claquete em linhas com a folha
+// arredondado, o Mandar com a seta e o nome (#590), os alvos de 44 px, o aviso que quebra o caminho, a claquete em linhas com a folha
 // que sobe, sem o "? atalhos" e o TC da sonora dentro da caixa do vídeo, na Folha. Deitado, com toque: os rótulos da
 // margem e o seletor Texto · Colunas · Folha com a área de 44 px. A ficha do arquivo não passa da coluna a 1000 e 1180.
 //
@@ -265,11 +265,11 @@ async function noCelular(navegador, url) {
   });
   confere(aviso.cabe && aviso.direita <= aviso.tela, `o aviso quebra o caminho dentro da pílula (${JSON.stringify(aviso)})`);
 
-  // a barra do polegar: o Mandar só com a seta
+  // a barra do polegar: o Mandar com a seta e o nome à vista (#590)
   await p.locator('.texto-escrita > p').nth(3).click();
   await p.waitForSelector('.barra-do-polegar');
   const enviar = await p.locator('.barra-do-polegar .polegar-enviar').evaluate((b) => b.textContent.trim());
-  confere(enviar === '', `o Mandar da barra só com a seta (${enviar})`);
+  confere(enviar === 'Mandar', `o Mandar da barra com a seta e o nome (${enviar})`);
   await p.keyboard.press('Escape');
   await p.evaluate(() => document.activeElement?.blur());
 
