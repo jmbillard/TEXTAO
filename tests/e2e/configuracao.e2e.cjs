@@ -2891,6 +2891,11 @@ async function atracoes(navegador, url, tema) {
     assert.match(await p.locator('.cfg-secao[data-secao="cadastro-das-atracoes"]').textContent(), /key em duas atrações · no Banco de atrações/);
     // os grupos: as categorias (com quantas atrações cada uma tem), as raízes, as bases da edição e os compartilhamentos
     assert.deepEqual(await p.locator('.cfg-atr-categoria').evaluateAll((l) => l.map((x) => x.dataset.categoria)), ['Novela', 'Esporte', 'Filme', 'sem categoria']);
+    // a lupa do topo busca nas categorias; as outras fecham a vaga
+    await lupa(p).fill('nove');
+    await p.waitForFunction(() => [...document.querySelectorAll('.cfg-atr-categoria')].map((x) => x.dataset.categoria).join() === 'Novela');
+    await lupa(p).fill('');
+    await p.waitForFunction(() => document.querySelectorAll('.cfg-atr-categorias > li:not(.saindo)').length === 4);
     assert.deepEqual(await textos(p.locator('.cfg-secao[data-secao="bases-da-edicao"] .cfg-atr-raiz b')), ['EDIT RJ', 'EDIT SP']);
     assert.deepEqual(await textos(p.locator('.cfg-secao[data-secao="bases-da-edicao"] .cfg-atr-regra .pilula-token')), ['{edit}', '{categoria}', '{atracao}', '{claquete}']);
     for (const id of ['cfg-raizes', 'cfg-compartilhamentos']) await p.locator(`#${id}`).waitFor();
