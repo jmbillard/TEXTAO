@@ -1171,6 +1171,16 @@ describe('a tela de produções: o quadro e a ordem dos cards, lembrados por pes
     expect(await lembradas(s, 'chefe')).not.toHaveProperty('producoes.quadro');
   });
 
+  it('grava e lê as colunas recolhidas ou abertas de cada pessoa, e recusa o que não é do formato', async () => {
+    const s = await comServidor();
+    const colunas = { 'promeiro:pracas/entregue': false, 'promeiro:pracas/entrada': true };
+    expect((await guardar(s, 'ana', { 'producoes.colunasRecolhidas': colunas })).status).toBe(200);
+    expect(await lembradas(s, 'ana')).toMatchObject({ 'producoes.colunasRecolhidas': colunas });
+    expect(await lembradas(s, 'chefe')).not.toHaveProperty('producoes.colunasRecolhidas');
+    for (const valor of [null, [], { a: 'sim' }]) expect((await guardar(s, 'ana', { 'producoes.colunasRecolhidas': valor })).status).toBe(400);
+    expect(await lembradas(s, 'ana')).toMatchObject({ 'producoes.colunasRecolhidas': colunas });
+  });
+
   it('aceita o quadro de antes, com o layout "trello" guardado (a tela o ignora)', async () => {
     const s = await comServidor();
     const antigo = { colunas: 'trello', subgrupo: 'dia', ordem: { trello: ['trello:RJ', 'trello:SP'] }, semSeparar: [] };

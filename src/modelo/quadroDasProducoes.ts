@@ -260,6 +260,21 @@ export const quadroDe = (preferencias: Record<string, unknown> | undefined): Esc
   return { subgrupo, subgrupos, ordem: ordem.promeiro ? { promeiro: ordem.promeiro } : {}, semSeparar };
 };
 
+/** A chave das preferências com as colunas do quadro que a pessoa recolheu ou abriu: { "promeiro:pracas/entregue": false }
+    (true, recolhida); a coluna sem escolha fica como começa (a Entregue recolhida). */
+export const CHAVE_DAS_COLUNAS_RECOLHIDAS = 'producoes.colunasRecolhidas';
+export type ColunasRecolhidas = Readonly<Record<string, boolean>>;
+const ehMapaDeColunas = (v: unknown): v is Record<string, boolean> => objeto(v) && Object.entries(v).length <= 200 && Object.entries(v).every(([k, b]) => k.length <= 200 && typeof b === 'boolean');
+
+/** A recusa das colunas lembradas: '' quando vale (o mapa da coluna para recolhida, também vazio). */
+export const recusaDasColunasRecolhidas = (v: unknown): string => (ehMapaDeColunas(v) ? '' : 'Colunas inválidas: mande o mapa de cada coluna ("conjunto/coluna") para recolhida (true) ou aberta (false).');
+
+/** As colunas que a pessoa recolheu ou abriu; a lembrada que já não vale conta como nenhuma. */
+export const colunasRecolhidasDe = (preferencias: Record<string, unknown> | undefined): ColunasRecolhidas => {
+  const v = preferencias?.[CHAVE_DAS_COLUNAS_RECOLHIDAS];
+  return ehMapaDeColunas(v) ? { ...v } : {};
+};
+
 /** A chave da coluna nas preferências ("conjunto/coluna"; a inteira é a da Entrada). */
 export const chaveDaColuna = (conjunto: string, coluna: ColunaDoBloco) => `${conjunto}/${coluna}`;
 

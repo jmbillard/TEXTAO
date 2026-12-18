@@ -14,9 +14,9 @@
      pelo anexo ou pela grade, #324, que o Teable não tinha);
    - o texto, o redator e o editor: os do Roteiro ligado.
    A Produção apagada com o card no Trello (a linha sai do Teable pelo n8n) não conta; nem a apagada pela lixeira das
-   Duplicadas, que tira a linha do Teable; a apagada só no PROMeiro conta, como a linha que ficou no Teable (#297). O
-   card que não existe mais no Trello (a marca "fora do Trello" de apagado) vai à linha (`cardApagadoNoTrello`): não conta
-   nas Duplicadas. Só leitura: nada muda no SQLite. */
+   Duplicadas, que tira a linha do Teable; nem a juntada a outro card (#495). A apagada só no PROMeiro conta, como a
+   linha que ficou no Teable (#297). O card que não existe mais no Trello (a marca "fora do Trello" de apagado) vai à
+   linha (`cardApagadoNoTrello`): não conta nas Duplicadas. Só leitura: nada muda no SQLite. */
 import { chaveN8n, mesmaClaquete } from './trello.mjs';
 import { claqueteNoPadrao } from '../src/modelo/correcaoDeGrafia.ts';
 import { ignorarCard } from '../src/modelo/ignorarCard.ts';
@@ -39,9 +39,9 @@ const objeto = (json) => {
   }
 };
 
-/** A Produção que conta como a linha da produção da arte: não apagada com o card no Trello nem com a linha do Teable, e
-    não ignorada (#214). */
-const CONTA = `(p.apagada IS NULL OR (json_extract(p.apagada, '$.trello') IS NULL AND json_extract(p.apagada, '$.teable') IS NULL))`;
+/** A Produção que conta como a linha da produção da arte: não apagada com o card no Trello nem com a linha do Teable,
+    não juntada a outro card (#495) e não ignorada (#214). */
+const CONTA = `(p.apagada IS NULL OR (json_extract(p.apagada, '$.trello') IS NULL AND json_extract(p.apagada, '$.teable') IS NULL AND json_extract(p.apagada, '$.juntada') IS NULL))`;
 
 /** "hoje" no dia de Brasília: o começo do dia em UTC (São Paulo sem horário de verão). */
 export const comecoDeHojeEmSaoPaulo = (agora = new Date()) => `${new Date(agora.getTime() - 3 * 3_600_000).toISOString().slice(0, 10)}T03:00:00.000Z`;

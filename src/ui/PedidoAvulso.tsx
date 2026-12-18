@@ -21,7 +21,7 @@ import { CaixinhaDoDesfazer } from './desfazer';
 import { BolinhaDeEstado, Vazio } from './pecas';
 import { PrazoDoCard } from './PrazoDaProducao';
 import { Secao } from './ProducaoAberta';
-import { CardDaTela } from './Producoes';
+import { EscolhaDaProducao } from './EscolhaDaProducao';
 import { Vagas } from './vagas';
 import './cardUniversal.css';
 import './pedidoAvulso.css';
@@ -417,13 +417,7 @@ function RascunhoDoPedido({ daColuna, jaLido, fechou, salvou, descartou }: { daC
           </div>
           <Secao id="pedido-parecidas" titulo="Juntar a uma Produção" extra={parecidas.length ? <span className="cu-conta">{parecidas.length}</span> : undefined} fixa>
             {parecidas.length ? (
-              <ul className="pedido-parecidas" role="radiogroup" aria-label="As Produções parecidas: escolha uma para juntar">
-                {parecidas.map((c) => (
-                  <li key={c.id} className={`pedido-parecida${juntarA?.id === c.id ? ' escolhida' : ''}`} role="radio" aria-checked={juntarA?.id === c.id}>
-                    <CardDaTela como="div" c={c} hoje={hoje} acoes={null} abrir={() => setJuntarA((j) => (j?.id === c.id && !igual ? null : c))} forma={{ status: true }} />
-                  </li>
-                ))}
-              </ul>
+              <EscolhaDaProducao cards={parecidas} escolhida={juntarA?.id ?? null} escolher={(c) => setJuntarA((j) => (j?.id === c.id && !igual ? null : c))} hoje={hoje} rotulo="As Produções parecidas: escolha uma para juntar" />
             ) : (
               <Vazio pequeno>{praca ? 'nenhuma parecida: escolha a atração ou escreva a claquete' : 'escolha a praça'}</Vazio>
             )}

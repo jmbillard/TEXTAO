@@ -1,5 +1,5 @@
 /* A etiqueta da campanha (#178): a pílula com a bolinha no tom da campanha e o fundo levemente tingido. Nada de faixa
-   na borda esquerda. Os seis tons, no claro e no escuro. */
+   na borda esquerda. Os seis tons, no claro e no escuro (do 6 ao 9, só das etiquetas da edição, ficam em estilos.css). */
 :root {
   --campanha-0: #c2410c;
   --campanha-1: #2f6b9a;

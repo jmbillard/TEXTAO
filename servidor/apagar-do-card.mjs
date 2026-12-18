@@ -79,6 +79,8 @@ export function criarApagarDoCard({ producoes, copia, teable = () => null, prazo
   function desfazer(id, { por }) {
     const p = typeof id === 'string' && id ? producoes.uma(id) : null;
     if (!p?.apagada) return { status: 404, corpo: { erro: 'Essa Produção não está apagada.' } };
+    // a juntada a outro card (#495) volta pelo desfazer do juntar, que devolve também o card de destino
+    if (p.apagada.juntada) return { status: 409, corpo: { erro: 'Esse card foi juntado a outro: desfaça a junção.' } };
     if (executando.has(id) || p.apagada.trello === 'feito') return { status: 409, corpo: { erro: 'O card já saiu do Trello: recrie pelos Resolvidos das Pendências.' } };
     if (p.apagada.teable === 'feito') return { status: 409, corpo: { erro: 'A linha já saiu do Teable: o desfazer passou do prazo.' } };
     agendados.get(id)?.();

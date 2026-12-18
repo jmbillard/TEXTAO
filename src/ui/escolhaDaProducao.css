@@ -1,0 +1,7 @@
+/* A escolha de uma Produção (EscolhaDaProducao): os cards da tela numa lista; a escolhida, com o contorno. */
+.pedido-parecidas { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.pedido-parecida { border-radius: 10px; outline: 2px solid transparent; outline-offset: 1px; transition: outline-color var(--rapido) var(--suave), background-color var(--rapido) var(--suave); }
+.pedido-parecida .prod-card { cursor: pointer; }
+/* a escolhida para juntar: o contorno em laranja em volta do card (nada de faixa na borda) */
+.pedido-parecida.escolhida { outline-color: var(--ultra); }
+.pedido-parecida .prod-card { min-width: 0; max-width: 100%; }

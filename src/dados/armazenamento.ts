@@ -1231,6 +1231,10 @@ export const lembrarOrdemDasPracas = (pracas: readonly string[]): Promise<boolea
 /** O quadro das Produções (#520): a opção das colunas, o subgrupo, a ordem dos conjuntos e as etapas automáticas
     desligadas, por pessoa; sem escolha, o de fábrica. */
 export const quadroLembrado = (): EscolhaDoQuadro => quadroDe(preferencias());
+/** As colunas do quadro que a pessoa recolheu ou abriu (a Entregue, sobretudo); sem escolha, como cada uma começa. */
+export const colunasRecolhidasLembradas = (): ColunasRecolhidas => colunasRecolhidasDe(preferencias());
+/** A pessoa recolheu ou abriu uma coluna: como o quadro, vale na hora e o servidor guarda, por pessoa. */
+export const lembrarColunasRecolhidas = (c: ColunasRecolhidas): Promise<boolean> => guardarPreferencia(CHAVE_DAS_COLUNAS_RECOLHIDAS, { ...c });
 export const lembrarOQuadro = (q: EscolhaDoQuadro): Promise<boolean> => guardarPreferencia(CHAVE_DO_QUADRO, q);
 /** A ordem livre dos cards de cada coluna do quadro (#520), por pessoa. */
 export const ordemDosCardsLembrada = (): OrdemDosCards => ordemDosCardsDe(preferencias());
@@ -1660,7 +1664,7 @@ import type { DeOndeRepetir } from '../modelo/repetir';
 import type { HorarioDoCartao } from '../modelo/horariosDoCartao';
 import type { Ilha } from '../modelo/ilhas';
 import type { AplicacaoDaCorrecao, Desfeitas, GrupoDaPauta, JuncaoDeAtracoes, PaginaDaCorrecao, PaginaDasAtracoes, PaginaDoRegistro } from '../modelo/correcaoDeGrafia';
-import { CHAVE_DA_ORDEM_DOS_CARDS, CHAVE_DO_QUADRO, ordemDosCardsDe, quadroDe, type EscolhaDoQuadro, type OrdemDosCards } from '../modelo/quadroDasProducoes';
+import { CHAVE_DAS_COLUNAS_RECOLHIDAS, CHAVE_DA_ORDEM_DOS_CARDS, CHAVE_DO_QUADRO, colunasRecolhidasDe, ordemDosCardsDe, quadroDe, type ColunasRecolhidas, type EscolhaDoQuadro, type OrdemDosCards } from '../modelo/quadroDasProducoes';
 import { CHAVE_DA_ORDEM, CHAVE_DOS_TAMANHOS_POR_PRACA, CHAVE_DOS_DIAS, CHAVE_DOS_RECOLHIDOS, CHAVE_DAS_PRACAS_DESLIGADAS, pracasDesligadasDe, tamanhosDasPracasDe, diasDe, ordemDe, recolhidosDe, type TamanhosDasPracas, type CardDaProducao, type TelaDeProducoes } from '../modelo/producoesPorPraca';
 import type { CampanhaDoCard, CampanhaNaLista, ContagensDaCampanha } from '../modelo/campanhas';
 import { CHAVE_DOS_FILTROS, filtrosDe, type FiltrosDasProducoes } from '../modelo/filmesEVts';
@@ -2409,6 +2413,14 @@ export const lerEscolhasDaArte = async () => (await pedir<{ escolhas: { nome: st
 /** Pôr (ou tirar) uma etiqueta da arte (#237): o PROMeiro grava e o card do Trello recebe; a recusa traz o aviso. */
 /** Apagar a Produção no card aberto (#297): só no PROMeiro, ou também no Trello (depois do desfazer). */
 export const apagarProducao = (producao: string, trello: boolean) => pedir<{ feito: true; producao: string; trello: boolean }>('/api/producoes/apagar', { method: 'POST', body: JSON.stringify({ producao, trello }) });
+/** Juntar cards (#495): os cards de destino do card `producao`, os sugeridos (a mesma claquete pela key, a mesma atração)
+    e os outros da praça; com `busca`, os da praça que batem com ela. */
+export const lerDestinosDoJuntar = (producao: string, busca = '', sinal?: AbortSignal) =>
+  pedir<{ sugeridos: CardDaProducao[]; outros: CardDaProducao[] }>(`/api/producoes/juntar?${new URLSearchParams({ producao, ...(busca ? { busca } : {}) }).toString()}`, sinal ? { signal: sinal } : undefined);
+/** Juntar o card `producao` no card `destino` (#495); responde o destino como a tela mostra. */
+export const juntarProducao = (producao: string, destino: string) => pedir<{ feito: true; producao: string; destino: CardDaProducao | null }>('/api/producoes/juntar', { method: 'POST', body: JSON.stringify({ producao, destino }) });
+/** O desfazer de juntar cards (#495): o card que saiu volta, e o de destino fica como estava. */
+export const desfazerOJuntar = (producao: string) => pedir<{ feito: true; producao: string }>('/api/producoes/juntar/desfazer', { method: 'POST', body: JSON.stringify({ producao }) });
 /** O desfazer do apagar (#297): a Produção volta como estava. */
 export const devolverProducao = (producao: string) => pedir<{ feito: true; producao: string }>('/api/producoes/devolver', { method: 'POST', body: JSON.stringify({ producao }) });
 export const mudarEtiquetaDaArte = (producao: string, etiqueta: string, poe: boolean) => pedir<RespostaDoCardAberto>('/api/producoes/etiqueta', { method: 'POST', body: JSON.stringify({ producao, etiqueta, poe }) });

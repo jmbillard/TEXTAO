@@ -2099,7 +2099,8 @@ _Evitar_: versão editada, versão pronta (a pronta é a arte)
 
 **Card aberto**:
 O painel de 720 px no centro, sobre um véu leve, que cresce do card clicado e volta para ele ao fechar; no celular,
-ocupa a tela toda. A tela de Produções, a Pauta da edição, os Filmes e o card da Agenda abrem nele (#171).
+ocupa a tela toda. A tela de Produções, a Pauta da edição, os Filmes e o card da Agenda abrem nele (#171); as
+Pendências também (a Produção com falta e a Produção fora do Trello da Manutenção), sem sair da lista.
 
 **Card aberto universal** (#233):
 O card aberto de uma Produção, o mesmo na Pauta (a claquete abre a Produção dela; com uma por praça, a troca de praça no

@@ -15,7 +15,9 @@ import { SeletorDaFalta } from './ValorDoSeletor';
    título. A atração usa o `SeletorDeAtracao` (a busca, as sugeridas pela claquete e o "Cadastrar «nome»"); o redator,
    a lista de nomes da revisão (`ListaDeNomes`), sem o palpite. O botão e o balão são o `SeletorDaFalta`, o mesmo da
    categoria nas Atrações. Escolher grava (pelas Pendências, que guardam o passo
-   nos Resolvidos), sem confirmar. A tecla presa não escolhe de novo no seletor seguinte: um Enter, uma escolha. */
+   nos Resolvidos), sem confirmar. A tecla presa não escolhe de novo no seletor seguinte: um Enter, uma escolha.
+   Com `abrir`, o clique no cartão (fora dos seletores e do Trello) abre o card aberto da Produção, o mesmo das
+   Produções; a claquete vira o botão que abre, para o teclado. */
 
 /** A entrega como a tela mostra: "entrega 18/12" (o dia de São Paulo); sem data, "sem prazo". */
 const textoDaEntrega = (iso: string | null) => (iso ? `entrega ${dataCurta(hojeEmBrasilia(new Date(iso)))}` : 'sem prazo');
@@ -89,14 +91,21 @@ export const nomeDaProducao = (p: ProducaoDasPendencias, repetida: boolean) => (
 /**
  * Uma Produção com falta, no cartão dela. `repetida`: outra Produção da lista tem a mesma claquete (o código do card vai
  * ao lado). `opcoes`: o que cada seletor oferece. `recusa`: a resposta do servidor ao último passo. `marca`: o que o
- * `useMarcar` dá ao item (o círculo, o foco e os gestos de marcar).
+ * `useMarcar` dá ao item (o círculo, o foco e os gestos de marcar). `abrir`: abre o card da Produção, crescendo do
+ * cartão (`origem`); com `marca`, o clique chega pelo `abrir` do `useMarcar`, que decide entre abrir e marcar.
  */
-export function ProducaoComFalta({ producao: p, repetida = false, opcoes, escolher, cadastrar = {}, recusa, marca }: { producao: ProducaoDasPendencias; repetida?: boolean; opcoes: OpcoesDaFalta; escolher: (campo: CampoDaProducao, valor: string) => void; cadastrar?: { [C in CampoDaProducao]?: CadastrarNaFalta }; recusa?: string; marca?: MarcaDoItem }) {
+export function ProducaoComFalta({ producao: p, repetida = false, opcoes, escolher, cadastrar = {}, recusa, marca, abrir }: { producao: ProducaoDasPendencias; repetida?: boolean; opcoes: OpcoesDaFalta; escolher: (campo: CampoDaProducao, valor: string) => void; cadastrar?: { [C in CampoDaProducao]?: CadastrarNaFalta }; recusa?: string; marca?: MarcaDoItem; abrir?: (origem: HTMLElement) => void }) {
   return (
-    <div className={`pd-linha pd-producao${marca ? ' marcavel' : ''}`} data-linha={p.id} {...marca?.props}>
+    <div className={`pd-linha pd-producao${marca ? ' marcavel' : ''}${abrir ? ' abre' : ''}`} data-linha={p.id} {...marca?.props}>
       {marca?.circulo}
       <div className="pd-producao-quem">
-        {nomeDaProducao(p, repetida)}
+        {abrir ? (
+          <button type="button" className="pd-producao-abrir" data-abre title="Abrir o card" onClick={marca ? undefined : (e) => abrir(e.currentTarget.closest<HTMLElement>('.pd-linha') ?? e.currentTarget)}>
+            {nomeDaProducao(p, repetida)}
+          </button>
+        ) : (
+          nomeDaProducao(p, repetida)
+        )}
         <span className="pd-producao-frase">
           {textoDaEntrega(p.entrega)}
           {p.url && <BotaoDoTrello href={p.url} pequeno />}

@@ -12,8 +12,11 @@
 /* o título e, ao lado, a praça: acima das abas, vale para todas */
 .pd-titulo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 6px 0 12px; }
 
-/* a barra do topo fica por cima da barra das abas: o menu do perfil e o seletor de área se abrem sobre ela */
-.pendencias > .barra-topo { position: relative; z-index: var(--camada-topo); }
+/* a barra do topo fica por cima da barra das abas: o menu do perfil e o seletor de área se abrem sobre ela. As camadas
+   de dentro da tela (a barra presa, a vaga com o balão aberto) ficam na camada da tela, e a do topo, logo acima: as
+   duas abaixo do card aberto, que se abre por cima de tudo (o véu e o X cobrem também a barra do topo) */
+.pd-tela { position: relative; isolation: isolate; }
+.pendencias > .barra-topo { position: relative; z-index: 1; }
 /* a barra das abas fica presa no alto ao rolar, por cima do cartão com o seletor aberto */
 .pd-barra { position: sticky; top: 0; z-index: var(--camada-barra-presa); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 8px 0; background: var(--mesa); border-bottom: 1px solid var(--regua); }
 .pd-abas { flex-wrap: wrap; gap: 4px; min-width: 0; }
@@ -55,6 +58,12 @@
 .pd-seletor { flex: none; max-width: 100%; padding-left: 8px; }
 .pd-codigo { font: 500 12px var(--mono); color: var(--tinta2); white-space: nowrap; }
 .pd-producao > .pd-aviso { grid-column: 1 / -1; }
+/* o cartão que abre o card aberto (o mesmo das Produções): o clique fora dos seletores e do Trello abre; a claquete é o
+   botão do teclado. O hover muda a borda, como o card das Produções (sem subir e sem mudar nada de lugar) */
+.pd-producao.abre { cursor: pointer; transition: border-color var(--rapido) var(--suave); }
+@media (hover: hover) { .pd-producao.abre:hover { border-color: var(--regua-forte); } }
+.pd-producao-abrir { display: flex; min-width: 0; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pd-producao-abrir:focus-visible { outline: 2px solid var(--ultra); outline-offset: 3px; }
 /* marcar (#599): o círculo vem antes da claquete e sempre ocupa o lugar dele (marcar uma não muda nada de lugar); no
    bloco das marcadas, o nome sem o peso do cartão, e os seletores nas mesmas colunas da lista */
 .pd-producao.marcavel { grid-template-columns: auto minmax(0, 1fr) auto; }
