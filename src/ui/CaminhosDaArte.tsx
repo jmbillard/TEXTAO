@@ -9,7 +9,7 @@ import type { CaminhosDoFilme as CaminhosDeUmFilme, QualCaminhoDoFilme } from '.
 import { CampoDeCaminho } from './CampoDeCaminho';
 import { depoisDoClique } from './depoisDoClique';
 import { Icone, type NomeIcone } from './icones';
-import { copiarTexto, ehMac } from './util';
+import { copiarTexto, SISTEMA_DE_QUEM_VE } from './util';
 import { Vagas } from './vagas';
 import './caminhosDaArte.css';
 
@@ -24,7 +24,7 @@ const outro = (s: Sistema): Sistema => (s === 'win' ? 'mac' : 'win');
 /* O sistema dos caminhos é o de quem vê (#233: a troca Windows / Mac saiu): o Mac no Mac; sem saber, o Windows. Vale
    para todo caminho à vista (o card aberto, a ficha da atração, o roteiro aberto); a pasta que só existe no outro
    sistema aparece nele, com o "só no …". */
-export const SISTEMA_DE_QUEM_VE: Sistema = ehMac ? 'mac' : 'win';
+export { SISTEMA_DE_QUEM_VE };
 
 /**
  * O botão de copiar um caminho: copia e troca o texto por "Copiado" (em laranja, nunca um ✓) por um instante; a falha

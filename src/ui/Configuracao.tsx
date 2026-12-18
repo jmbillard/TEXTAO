@@ -5,7 +5,7 @@ import { useTopoQueVolta } from './topoQueVolta';
 import { ignorarNomeNovo, instanciaDasPaginas, pode, souAdministrador, temConector, type WebhookDoTeams } from '../dados/armazenamento';
 import { contarPendencias } from '../dados/pendencias';
 import { ehDemonstracao } from '../dados/demonstracao';
-import { haCorrecaoDeGrafia } from './manutencaoDosCadastros';
+import { haCorrecaoDeGrafia } from './grafiaNoMenu';
 import { ilhasRepetidas, rotuloDaIlha } from '../modelo/ilhas';
 import { PAGINAS_DA_CONFIGURACAO, paginaQueAbre, paginasQueVe, type IdDaPagina } from '../modelo/paginasDaConfiguracao';
 import { useTelaDeCelular } from './faixa';

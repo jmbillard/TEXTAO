@@ -12,8 +12,9 @@
 // Duplicadas e tira a caixinha; o passo com vários registros abre a lista deles e desfaz um ou o resto, o que não se
 // desfaz diz por quê no lugar do botão, e o desfazer que recria o card abre a confirmação do recriar. A recusa do servidor
 // aparece no caso que volta. No modo só olhar, nenhuma lixeira; a aba desligada no servidor diz isso. Antes do prazo,
-// nada vai ao Trello além da leitura. Quem não é Administrador volta ao Hoje. No computador (1440) e no celular (390),
-// claro e escuro; sem unha, sem check verde, nada vaza para o lado.
+// nada vai ao Trello além da leitura. O endereço da tela antiga das Duplicadas (#604) abre a aba Duplicadas. Quem não é
+// Administrador volta ao Hoje. No computador (1440) e no celular (390), claro e escuro; sem unha, sem check verde,
+// nada vaza para o lado.
 //
 // Precisa do Playwright com o Chromium, instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:pendencias
 // Com CAPTURAS=pasta, grava as capturas (densidade 2). A aba Manutenção (#602) roda depois de cada rodada da tela; com
@@ -248,7 +249,7 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
     const { cards } = casos.find((c) => c.titulo === titulo);
     const sai = cards.find((c) => c.codigo === codigo);
     const fica = cards.find((c) => c !== sai);
-    await api('/duplicadas/apagar-producao', { producao: sai.producao, fica: fica.producao });
+    await api('/pendencias/apagar', { producao: sai.producao, fica: fica.producao });
     const [producao] = (await api(`/producoes?card=${sai.card}`)).producoes;
     apagadas.push({ tipo: 'apagar-da-duplicada', alvo: producao.id, marca: producao.apagada.em, contexto: { claquete: titulo, card: codigo, fica: fica.codigo } });
   }
@@ -273,7 +274,7 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
   assert.equal((await api('/pendencias')).itens.duplicadas.length, 3, 'o passo inteiro devolveu o resto');
 
   // o que não se desfaz diz por quê no lugar do botão; o desfazer que recria o card (o card já saiu do Trello) passa
-  // pela mesma confirmação do Registro das Duplicadas. As duas respostas do servidor vêm prontas (o servidor tem os
+  // pela confirmação do Recriar (o DialogoRecriar). As duas respostas do servidor vêm prontas (o servidor tem os
   // seus testes no vitest)
   const rotulo = `${SP}: apagado o card 0002. Fica o card 0001`;
   const cardDoRecriar = { codigo: '0002', claquete: SP, praca: 'SP', fica: card(1), religadas: 2, roteiros: 1, pdfs: 1 };
@@ -321,14 +322,14 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
   await coerente(p, `${nome}, a recusa`);
   await capturar(p, `${nome}-5-recusa`);
 
-  // o modo só olhar (o da tela antiga): nenhuma lixeira
-  const modo = (soOlhar) => fetch(`${servidor.api}/duplicadas/modo`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': CHEFE, 'content-type': 'application/json' }, body: JSON.stringify({ soOlhar }) });
-  assert.equal((await modo(true)).status, 200);
+  // o modo só olhar (DUPLICADAS_SO_OLHAR, salvo na configuração): nenhuma lixeira
+  const modo = (soOlhar) => servidor.app.mudarConfiguracao({ DUPLICADAS_SO_OLHAR: soOlhar ? '1' : '0' }, { por: CHEFE });
+  modo(true);
   await p.reload();
   await caso(SP).locator('.pd-linha-nome').click();
   await comparacaoDe(SP).waitFor();
   assert.equal(await p.locator('.cc-lixeira').count(), 0, 'no só olhar, sem lixeira');
-  assert.equal((await modo(false)).status, 200);
+  modo(false);
 
   // as Duplicadas desligadas no servidor: o fim da lista diz isso
   await p.route('**/api/pendencias', (r) => r.fulfill({ json: { itens: { atracoes: [], producoes: [], duplicadas: [], manutencao: [], resolvidos: [] }, desligadas: ['duplicadas'], soOlhar: true, atracoes: [] } }));
@@ -340,12 +341,22 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
   assert.deepEqual(erros, [], `${nome}: erros na página`);
   await ctx.close();
 
-  // quem não é Administrador não fica na tela
-  const outra = await abrirTela(navegador, servidor, '#/pendencias', { pessoa: OUTRA, vocab: VOCAB, aparelho, contexto: { colorScheme: tema } });
-  await outra.p.waitForFunction(() => !location.hash.startsWith('#/pendencias'), null, { timeout: 30000 });
-  assert.equal(await outra.p.locator('.pendencias').count(), 0, 'a tela não abre para quem não é Administrador');
-  await outra.ctx.close();
-  console.log(`ok: ${nome}: a fila, a praça, o caso no clique, a confirmação com a dica, o teclado e o foco, os dois Desfazer, os Resolvidos, a recusa, o só olhar e a aba desligada`);
+  // o endereço da tela antiga das Duplicadas (#604) leva à aba Duplicadas das Pendências
+  const antiga = await abrirTela(navegador, servidor, '#/cadastros/duplicadas', { pessoa: CHEFE, vocab: VOCAB, aparelho, contexto: { colorScheme: tema } });
+  await antiga.p.waitForFunction(() => location.hash === '#/pendencias/duplicadas', null, { timeout: 30000 });
+  await antiga.p.locator('.pd-linha').first().waitFor({ timeout: 30000 });
+  assert.equal(await antiga.p.locator('.pd-abas [role="tab"]').nth(2).getAttribute('aria-selected'), 'true', 'o endereço antigo abre a aba Duplicadas');
+  assert.deepEqual(antiga.erros, [], `${nome}: erros no endereço antigo`);
+  await antiga.ctx.close();
+
+  // quem não é Administrador não fica na tela, nem pelo endereço antigo
+  for (const hash of ['#/pendencias', '#/cadastros/duplicadas']) {
+    const outra = await abrirTela(navegador, servidor, hash, { pessoa: OUTRA, vocab: VOCAB, aparelho, contexto: { colorScheme: tema } });
+    await outra.p.waitForFunction(() => !/^#\/(pendencias|cadastros)/.test(location.hash), null, { timeout: 30000 });
+    assert.equal(await outra.p.locator('.pendencias').count(), 0, `${hash}: a tela não abre para quem não é Administrador`);
+    await outra.ctx.close();
+  }
+  console.log(`ok: ${nome}: a fila, a praça, o caso no clique, a confirmação com a dica, o teclado e o foco, os dois Desfazer, os Resolvidos, a recusa, o só olhar, a aba desligada e o endereço antigo das Duplicadas`);
 }
 
 /**
@@ -464,12 +475,12 @@ async function naManutencao(navegador, servidor, aparelho, tema) {
   await capturar(p, `${nome}-5-resolvidos`);
 
   // no modo só olhar, a Produção fora do Trello fica só com "Manter sem card"
-  await api('/duplicadas/modo', { soOlhar: true });
+  servidor.app.mudarConfiguracao({ DUPLICADAS_SO_OLHAR: '1' }, { por: CHEFE });
   await p.reload();
   await p.locator('.pd-abas [role="tab"]').nth(3).click();
   await fora.waitFor({ timeout: 30000 });
   assert.deepEqual(await fora.locator('.am-acoes button').allTextContents(), ['Manter sem card'], 'o só olhar esconde o Apagar');
-  await api('/duplicadas/modo', { soOlhar: false });
+  servidor.app.mudarConfiguracao({ DUPLICADAS_SO_OLHAR: '0' }, { por: CHEFE });
   assert.deepEqual(erros, [], `${nome}: erros na página`);
   await ctx.close();
 

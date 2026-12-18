@@ -5,11 +5,10 @@ import { ignorarCard } from './ignorarCard.ts';
 /* Claquetes duplicadas: as linhas da produção da arte (ARTE_producao) com a mesma claquete, praça e versão. A regra do
    relatório "PROMO: CLAQUETES DUPLICADAS" do n8n, com a chave da claquete do PROMeiro (`chaveDaClaqueteNoPadrao`, a da
    fórmula do Teable, com o (M) do padrão das versões como o (MES)). Versões diferentes (-2, V2, B, Opção N) não contam
-   como duplicadas. A lista e o caso aberto saem só da produção (não do quadro do Trello: um card qualquer do quadro,
-   que não é de roteiro, não é caso; e o PROMeiro não lê o Trello, ADR 0006). Módulo puro: o servidor lê a produção
-   e chama daqui. */
+   como duplicadas. Os casos saem só da produção (não do quadro do Trello: um card qualquer do quadro, que não é de
+   roteiro, não é caso; e o PROMeiro não lê o Trello, ADR 0006). Módulo puro: o servidor lê a produção e chama daqui. */
 
-/** Uma linha da produção da arte, com o que o agrupamento e a sugestão precisam. */
+/** Uma linha da produção da arte, com o que o agrupamento precisa. */
 export interface LinhaDaProducao {
   /** o id da linha no Teable (liga as artes do acervo) */
   registro: string;
@@ -35,24 +34,18 @@ export interface LinhaDaProducao {
   cardApagadoNoTrello?: boolean;
 }
 
-/** Um card do caso, com os sinais da sugestão: saem da linha da produção. */
-export interface CardDoCaso {
+/** Um card do caso, como sai da linha da produção. */
+interface CardDoCaso {
   /** o card_ID */
   id: string;
   arquivado: boolean;
-  /** ainda na entrada: a linha sem andamento (sem status ou só ENTRADA/AGUARDANDO MATERIAL) */
-  naEntrada: boolean;
-  /** quantos designers (da linha) */
-  pessoas: number;
   /** quando entrou na produção (ms) */
   entrada: number;
-  /** saiu: entregue ou finalizado */
-  saiu: boolean;
 }
 
-/** As três seções da lista: com arquivado e aberto (o caso de sempre), todos abertos, todos arquivados. */
-export type SecaoDaDuplicada = 'misto' | 'abertos' | 'arquivados';
-export const SECOES: SecaoDaDuplicada[] = ['misto', 'abertos', 'arquivados'];
+/** A ordem da fila: com arquivado e aberto (o caso de sempre), todos abertos, todos arquivados. */
+type SecaoDaDuplicada = 'misto' | 'abertos' | 'arquivados';
+const SECOES: SecaoDaDuplicada[] = ['misto', 'abertos', 'arquivados'];
 
 export interface CasoDeDuplicada {
   /** chave + praça + versão: o que identifica o caso */
@@ -66,8 +59,6 @@ export interface CasoDeDuplicada {
   secao: SecaoDaDuplicada;
   /** quando a linha mais nova do caso entrou na produção (ms) */
   recente: number;
-  /** qual fica e quais saem, com o motivo de cada um; a pessoa pode trocar */
-  sugestao: { fica: string; saem: string[]; motivos: Record<string, string> };
 }
 
 const semAcentoMaiusculo = (s: string) =>
@@ -132,58 +123,9 @@ export function grupoDoCard(card: { nome: string; praca: string }, pracas: reado
   return { id: `${chave}|${praca}|${versao}`, chave, praca, versao };
 }
 
-/* ---------- a sugestão: do sinal mais forte ao mais fraco ---------- */
-
-type Sinal = { sai: (c: CardDoCaso, outro: CardDoCaso) => boolean; motivo: string; fica: string };
-const SINAIS: Sinal[] = [
-  { sai: (c) => c.arquivado && c.naEntrada, motivo: 'Arquivado sem sair da entrada.', fica: 'não foi arquivado na entrada' },
-  { sai: (c) => c.pessoas === 0, motivo: 'Sem designers.', fica: 'tem designers' },
-  { sai: (c, outro) => c.entrada > outro.entrada, motivo: 'Entrou depois na produção.', fica: 'entrou primeiro na produção' },
-  { sai: (c) => !c.saiu, motivo: 'Não saiu nem foi entregue.', fica: 'saiu ou foi entregue' },
-];
-/** O primeiro sinal (o mais forte) em que `a` e `b` se separam, e qual dos dois ele manda sair. */
-function decisivo(a: CardDoCaso, b: CardDoCaso): { sinal: Sinal; sai: CardDoCaso } | null {
-  for (const sinal of SINAIS) {
-    const saiA = sinal.sai(a, b);
-    const saiB = sinal.sai(b, a);
-    if (saiA !== saiB) return { sinal, sai: saiA ? a : b };
-  }
-  return null;
-}
-const frase = (partes: string[]) => (partes.length ? `${partes.join('; ').replace(/^./, (l) => l.toUpperCase())}.` : 'Sugestão: fica.');
-
-/** Qual card fica e quais saem, com o motivo de cada um. `cards` na ordem do caso: no empate, fica o primeiro. */
-export function sugestaoDoCaso(cards: CardDoCaso[]): CasoDeDuplicada['sugestao'] {
-  // fica o card que nenhum outro manda sair; no empate, o primeiro
-  const fica = cards.reduce((melhor, c) => (decisivo(melhor, c)?.sai === melhor ? c : melhor));
-  const saem = cards.filter((c) => c !== fica);
-  const motivos: Record<string, string> = {};
-  const aFavor: Sinal[] = [];
-  for (const c of saem) {
-    const d = decisivo(c, fica);
-    motivos[c.id] = d ? d.sinal.motivo : 'Igual ao que fica em todos os sinais.';
-    if (d && !aFavor.includes(d.sinal)) aFavor.push(d.sinal);
-  }
-  motivos[fica.id] = frase(SINAIS.filter((s) => aFavor.includes(s)).map((s) => s.fica));
-  return { fica: fica.id, saem: saem.map((c) => c.id), motivos };
-}
-
-// o andamento que ainda é a entrada: a linha sem status, ou só com estes
-const STATUS_DA_ENTRADA = new Set(['ENTRADA', 'AGUARDANDO MATERIAL']);
 const quando = (iso: string | null) => (iso ? Date.parse(iso) : NaN);
 
-/** Os sinais da linha, para a sugestão (sem o Trello). */
-export function cardDaLinha(l: LinhaDaProducao): CardDoCaso {
-  const status = l.status.map((s) => semAcentoMaiusculo(s).trim()).map((s) => (s === 'EM APROVACAO' ? 'EM APROVAÇÃO' : s));
-  return {
-    id: l.card,
-    arquivado: l.arquivado,
-    naEntrada: !l.entregue && status.every((s) => STATUS_DA_ENTRADA.has(s)),
-    pessoas: l.designers.length,
-    entrada: quando(l.entrada),
-    saiu: l.entregue || status.includes('FINALIZADO'),
-  };
-}
+const cardDaLinha = (l: LinhaDaProducao): CardDoCaso => ({ id: l.card, arquivado: l.arquivado, entrada: quando(l.entrada) });
 
 /** As linhas que contam: com card que ainda existe no Trello, que não são de filme e que entraram desde `desde`; uma por
     card (a primeira). */
@@ -221,13 +163,12 @@ export function duplicadasDaProducao(linhas: LinhaDaProducao[], { desde, pracas 
       cards: ordem.map((c) => c.id),
       secao: arquivados === 0 ? 'abertos' : arquivados === ordem.length ? 'arquivados' : 'misto',
       recente: ordem[ordem.length - 1].entrada,
-      sugestao: sugestaoDoCaso(ordem),
     });
   }
   return casos.sort((a, b) => SECOES.indexOf(a.secao) - SECOES.indexOf(b.secao) || b.recente - a.recente);
 }
 
-/* ---------- apagar um card do caso (#67) ---------- */
+/* ---------- o card apagado (#67) e o recriar (#68) ---------- */
 
 /** O código do card, que a confirmação pede para digitar: os 4 últimos caracteres do card_ID (o fim do link do card).
     Sai do id, sem ler o Trello (o número do card só o Trello tem, ADR 0006). */
@@ -245,42 +186,4 @@ export interface CardParaRecriar {
   religadas: number;
   roteiros: number;
   pdfs: number;
-}
-
-/** O que a tela viu de um card quando o caso abriu, e o que o servidor relê na hora de apagar. */
-export interface CardVisto {
-  claquete: string;
-  arquivado: boolean;
-  status: string[];
-  designers: string[];
-  entrada: string | null;
-  entrega?: string | null;
-  artes?: number | null;
-  /** a última mudança da linha no Teable */
-  modificadoEm: string | null;
-}
-export interface Mudanca {
-  card: string;
-  campo: string;
-  antes: string;
-  depois: string;
-}
-const CAMPOS_VISTOS: { campo: string; valor: (c: CardVisto) => string }[] = [
-  { campo: 'Claquete', valor: (c) => c.claquete ?? '' },
-  { campo: 'Estado', valor: (c) => (c.arquivado ? 'arquivado' : 'aberto') },
-  { campo: 'Status', valor: (c) => (c.status ?? []).join(', ') },
-  { campo: 'Designers', valor: (c) => (c.designers ?? []).join(', ') },
-  { campo: 'Entrada', valor: (c) => c.entrada ?? '' },
-  { campo: 'Entrega', valor: (c) => c.entrega ?? '' },
-  { campo: 'Artes', valor: (c) => (c.artes == null ? '' : String(c.artes)) },
-];
-
-/**
- * O que mudou num card desde que a tela abriu o caso: cada campo que a tela mostrou e está diferente agora. Se só a
- * última mudança da linha no Teable é outra (mexeram em algo que a tela não mostra), ela mesma é a mudança.
- */
-export function mudancasDoCard(card: string, visto: CardVisto, agora: CardVisto): Mudanca[] {
-  const mudou = CAMPOS_VISTOS.filter((c) => c.valor(visto) !== c.valor(agora)).map((c) => ({ card, campo: c.campo, antes: c.valor(visto), depois: c.valor(agora) }));
-  if (!mudou.length && (visto.modificadoEm ?? '') !== (agora.modificadoEm ?? '')) mudou.push({ card, campo: 'Linha da produção', antes: visto.modificadoEm ?? '', depois: agora.modificadoEm ?? '' });
-  return mudou;
 }

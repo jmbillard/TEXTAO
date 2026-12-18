@@ -8,10 +8,12 @@ import { TEABLE_FALSO, teableFalso } from './fixtures/teable-falso.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { criarTrello } from '../servidor/trello.mjs';
 import { darPapel } from './fixtures/papeis';
+import type { EntradaDasPendencias } from '../src/modelo/pendencias';
 
-/* As Duplicadas com as Produções do PROMeiro, pela API, com o Teable e o Trello de mentira (claquetes e cards
-   inventados): o card que não existe mais no Trello sai das Duplicadas (a Produção fica), e o Apagar da Produção pela
-   lixeira da tela (a Produção sai do PROMeiro e, depois do desfazer, o card sai do Trello; a linha do Teable, o n8n tira). */
+/* As Duplicadas das Pendências com as Produções do PROMeiro, pela API, com o Teable e o Trello de mentira (claquetes e
+   cards inventados): o card que não existe mais no Trello sai das Duplicadas (a Produção fica), e o Apagar da Produção
+   pela lixeira (a Produção sai do PROMeiro e, depois do desfazer, o card sai do Trello; a linha do Teable, o n8n tira).
+   Antes pela tela antiga das Duplicadas, que saiu (#604). */
 
 const DIA = 86_400_000;
 const ha = (n: number) => new Date(Date.now() - n * DIA).toISOString();
@@ -27,9 +29,6 @@ afterEach(async () => {
   parar = null;
 });
 
-type Resumo = { id: string; claquete: string; cards: number };
-type Lista = { pendentes: number; casos: Resumo[] };
-type CardDoCaso = { id: string; producao: string | null; url: string };
 
 async function preparado(env: Record<string, string> = ENV) {
   const pedidosAoTrello: string[] = [];
@@ -74,75 +73,55 @@ async function preparado(env: Record<string, string> = ENV) {
   const como = (email: string) => (caminho: string, init: RequestInit = {}) => fetch(base + caminho, { ...init, headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json', ...init.headers } });
   const chefe = como('chefe@empresa.com');
   const post = (quem: ReturnType<typeof como>, caminho: string, corpo: unknown) => quem(caminho, { method: 'POST', body: JSON.stringify(corpo) });
-  const lista = async () => (await (await chefe('/api/duplicadas')).json()) as Lista;
-  const caso = async () => {
-    const id = (await lista()).casos.find((c) => c.claquete === CLAQUETE)!.id;
-    return (await (await chefe(`/api/duplicadas/caso?id=${encodeURIComponent(id)}`)).json()) as { cards?: CardDoCaso[]; saiuDasDuplicadas?: string };
-  };
-  const producaoDo = async (n: number) => (await caso()).cards!.find((c) => c.id === card(n))!.producao!;
+  const casos = async () => ((await (await chefe('/api/pendencias')).json()) as EntradaDasPendencias).itens.duplicadas;
+  const producaoDo = async (n: number) => (await casos()).find((c) => c.titulo === CLAQUETE)!.cards.find((c) => c.card === card(n))!.producao!;
   const deletes = () => pedidosAoTrello.filter((p) => p.startsWith('DELETE'));
-  return { app, db, como, chefe, post, lista, caso, producaoDo, deletes, noTrello, linhas, pedidosAoTrello };
+  return { app, db, como, chefe, post, casos, producaoDo, deletes, noTrello, linhas, pedidosAoTrello };
 }
 
 describe('o card que não existe mais no Trello sai das Duplicadas', () => {
   it('a marca "fora do Trello" de card apagado (do aviso, da releitura, do card aberto) tira a Produção da dupla', async () => {
-    const { chefe, lista, producaoDo, noTrello, app } = await preparado();
-    expect((await lista()).casos.map((c) => c.claquete)).toEqual([CLAQUETE]);
+    const { chefe, casos, producaoDo, noTrello, app } = await preparado();
+    expect((await casos()).map((c) => c.titulo)).toEqual([CLAQUETE]);
     const dois = await producaoDo(2);
     noTrello.set(card(2), 'apagado');
     // a leitura de abrir o card (a que já existia) põe a marca
     await chefe(`/api/producoes/aberta?producao=${dois}`);
     await app.releituraDosChecklists();
-    expect((await lista()).casos).toEqual([]);
+    expect(await casos()).toEqual([]);
     // a Produção continua no PROMeiro, sem o link do Trello
     expect(await (await chefe(`/api/producoes/aberta?producao=${dois}`)).json()).toMatchObject({ trello: null, foraDoTrello: true });
   });
-
-  it('o arquivado que a releitura não lê: o caso aberto confere, o 404 vira a marca na Produção e a dupla some', async () => {
-    const { chefe, caso, lista, producaoDo, noTrello } = await preparado();
-    const um = await producaoDo(1);
-    noTrello.set(card(1), 'apagado');
-    expect(await caso()).toEqual({ saiuDasDuplicadas: `O card …${card(1).slice(-4)} não existe mais no Trello: a Produção dele saiu das Duplicadas.` });
-    expect((await lista()).casos).toEqual([]);
-    expect(await (await chefe(`/api/producoes/aberta?producao=${um}`)).json()).toMatchObject({ trello: null, foraDoTrello: true });
-  });
-
-  it('sem o Trello configurado, nada muda (nenhuma conferência)', async () => {
-    // sem a chave e o token: o PROMeiro sem o conector do Trello (ADR 0013)
-    const { caso, noTrello, pedidosAoTrello } = await preparado({ ...ENV, TRELLO_KEY: '', TRELLO_TOKEN: '' });
-    noTrello.set(card(1), 'apagado');
-    expect((await caso()).cards?.map((c) => c.id)).toEqual([card(1), card(2)]);
-    expect(pedidosAoTrello).toEqual([]);
-  });
 });
 
-describe('apagar a Produção pela lixeira das Duplicadas', () => {
-  it('qualquer um que vê as Duplicadas (a manutenção) apaga; o servidor recusa quem não vê', async () => {
-    const { db, como, post, producaoDo, lista } = await preparado();
+describe('apagar a Produção pela lixeira das Duplicadas (Pendências)', () => {
+  it('só o Administrador apaga; o servidor recusa os outros', async () => {
+    const { db, como, post, producaoDo, casos } = await preparado();
     darPapel(db, 'ana@empresa.com', 'designer');
     const um = await producaoDo(1);
-    const recusa = await post(como('ana@empresa.com'), '/api/duplicadas/apagar-producao', { producao: um });
+    const recusa = await post(como('ana@empresa.com'), '/api/pendencias/apagar', { producao: um, fica: null });
     expect(recusa.status).toBe(403);
-    expect((await lista()).casos).toHaveLength(1);
+    expect(await casos()).toHaveLength(1);
   });
 
   it('sai na hora das Duplicadas e das Produções; o desfazer devolve sem tocar no Trello; passado o prazo, o card sai do Trello', async () => {
-    const { app, chefe, post, producaoDo, lista, deletes, linhas, noTrello } = await preparado();
+    const { app, chefe, post, producaoDo, casos, deletes, linhas, noTrello } = await preparado();
     const um = await producaoDo(1);
-    const r = await post(chefe, '/api/duplicadas/apagar-producao', { producao: um });
+    const dois = await producaoDo(2);
+    const r = await post(chefe, '/api/pendencias/apagar', { producao: um, fica: dois });
     expect(r.status).toBe(200);
-    expect(await r.json()).toMatchObject({ feito: true, producao: um, trello: true, teable: true });
+    expect(await r.json()).toMatchObject({ feito: true, producao: um, trello: true, teable: true, passo: expect.any(String) });
     // sobrou uma: a dupla deixa de ser duplicada
-    expect((await lista()).casos).toEqual([]);
+    expect(await casos()).toEqual([]);
     expect((await chefe(`/api/producoes/aberta?producao=${um}`)).status).toBe(404);
     // o desfazer devolve
-    expect((await post(chefe, '/api/duplicadas/devolver-producao', { producao: um })).status).toBe(200);
-    expect((await lista()).casos.map((c) => c.claquete)).toEqual([CLAQUETE]);
+    expect((await post(chefe, '/api/producoes/devolver', { producao: um })).status).toBe(200);
+    expect((await casos()).map((c) => c.titulo)).toEqual([CLAQUETE]);
     expect(await app.apagarNoTrelloAgora(um)).toBeNull();
     expect(linhas.some((l) => l.id === 'recUm')).toBe(true);
     expect(deletes()).toEqual([]);
 
-    await post(chefe, '/api/duplicadas/apagar-producao', { producao: um });
+    await post(chefe, '/api/pendencias/apagar', { producao: um, fica: dois });
     expect(linhas.some((l) => l.id === 'recUm')).toBe(true);
     expect(await app.apagarNoTrelloAgora(um)).toMatchObject({ ok: true });
     expect(deletes()).toEqual([`DELETE /1/cards/${card(1)}`]);
@@ -150,9 +129,9 @@ describe('apagar a Produção pela lixeira das Duplicadas', () => {
     // a linha quem tira é o fluxo PROMO: DB do n8n, quando o card some: o PROMeiro não apaga a mesma linha junto
     expect(linhas.some((l) => l.id === 'recUm')).toBe(true);
     // depois que saiu do Trello, o desfazer não volta mais
-    expect((await post(chefe, '/api/duplicadas/devolver-producao', { producao: um })).status).toBe(409);
+    expect((await post(chefe, '/api/producoes/devolver', { producao: um })).status).toBe(409);
     // a releitura do Teable não a traz de volta
     await app.relerAProducao();
-    expect((await lista()).casos).toEqual([]);
+    expect(await casos()).toEqual([]);
   });
 });

@@ -6,15 +6,16 @@
  *
  * O passo guarda só dados: o item tem o `tipo`, o `alvo` (o registro), a `marca` (o que o registro tinha logo depois do
  * passo) e o `contexto` (o que a frase precisa e o registro pode não ter mais). O que se mostra e o que se faz vem do
- * tipo, na hora da leitura (`tipos`, que quem cria passa):
+ * tipo, na hora da leitura (`tipos`, que quem cria passa). Cada função recebe o item ({ alvo, marca, contexto }):
  *   - rotulo(item): a frase do item;
- *   - verbo(alvo, item): o que o desfazer faz agora (muda com o estado do registro);
- *   - voltou(alvo, marca): o registro voltou por fora (outro desfazer): o item conta como desfeito;
- *   - conferir(alvo, marca): por que não se desfaz mais (o registro mudou, o desfazer sempre falharia), ou null;
- *   - confirma(alvo)?: o que a tela mostra antes de desfazer, quando o desfazer pede confirmação, ou null;
- *   - desfazer(alvo, por, item)?: Promise<{ erro } | { producao?, recriado? }>; o tipo sem ele não se desfaz (o
- *     `conferir` diz por quê).
- * O `item` (com a `marca` e o `contexto`) vai junto para o tipo que precisa do que o passo guardou.
+ *   - verbo(item, lido): o que o desfazer faz agora (muda com o estado do registro);
+ *   - voltou(item, lido): o registro voltou por fora (outro desfazer): o item conta como desfeito;
+ *   - conferir(item, lido): por que não se desfaz mais (o registro mudou, o desfazer sempre falharia), ou null;
+ *   - confirma(item, lido)?: o que a tela mostra antes de desfazer, quando o desfazer pede confirmação, ou null;
+ *   - desfazer(item, por, lido)?: Promise<{ erro } | { producao?, recriado? }>; o tipo sem ele não se desfaz (o
+ *     `conferir` diz por quê);
+ *   - preparar()?: Promise<lido>, o que o tipo precisa ler antes (o cadastro das atrações): roda uma vez por leitura ou
+ *     desfazer, e só quando há item daquele tipo; o `lido` vai às outras funções.
  * O item cuja frase foi gravada pronta (a tabela de antes, com o `contexto.rotulo`) mostra a frase como veio.
  */
 import { hojeEmBrasilia } from '../src/modelo/vocabularios.ts';
@@ -90,7 +91,7 @@ function criarTabelas(db, agora) {
 
 /**
  * @param deps.db o SQLite do PROMeiro
- * @param deps.tipos { [tipo]: { rotulo, verbo, voltou, conferir, confirma?, desfazer } } (veja o começo do arquivo)
+ * @param deps.tipos { [tipo]: { rotulo, verbo, voltou, conferir, confirma?, desfazer, preparar? } } (veja o começo do arquivo)
  * @param deps.relogio () => o instante de agora
  * @returns { registrar, doDia, desfazer }
  */
@@ -110,12 +111,17 @@ export function criarPassosDasPendencias({ db, tipos, relogio = () => new Date()
   const ehDeHoje = (p) => diaDe(relogio()).tem(p.em);
   const lerItem = (x) => ({ ...x, id: String(x.id), contexto: JSON.parse(x.contexto) });
   const tipoDe = (x) => tipos[x.tipo] ?? null;
+  /** O que os tipos destes itens leem antes (o `preparar` de cada tipo presente, uma vez só). */
+  async function preparados(itens) {
+    const presentes = [...new Set(itens.map((x) => x.tipo))].filter((t) => tipos[t]?.preparar);
+    return new Map(await Promise.all(presentes.map(async (t) => [t, await tipos[t].preparar()])));
+  }
   /** Os itens que ainda contam: nem desfeitos pelos Resolvidos, nem voltados por fora. */
-  const vivos = (passo) => q.itensDe.all(passo.id).map(lerItem).filter((x) => !x.desfeito_em && !tipoDe(x)?.voltou(x.alvo, x.marca));
-  const naoDesfaz = (x) => {
+  const vivos = (itens, lidos) => itens.filter((x) => !x.desfeito_em && !tipoDe(x)?.voltou(x, lidos.get(x.tipo)));
+  const naoDesfaz = (x, lidos) => {
     const t = tipoDe(x);
     if (!t) return 'O PROMeiro não sabe mais desfazer este registro.';
-    return t.conferir(x.alvo, x.marca) ?? (t.desfazer ? null : 'Este registro não se desfaz.');
+    return t.conferir(x, lidos.get(x.tipo)) ?? (t.desfazer ? null : 'Este registro não se desfaz.');
   };
   const rotulo = (x) => x.contexto.rotulo ?? tipoDe(x)?.rotulo(x) ?? x.alvo;
 
@@ -143,20 +149,23 @@ export function criarPassosDasPendencias({ db, tipos, relogio = () => new Date()
    * o verbo, o porquê de não se desfazer (`naoDesfaz`) e, quando o desfazer pede confirmação, o que confirmar. A frase
    * do passo é a do item; com vários, a do primeiro e quantos mais.
    */
-  function doDia(quem) {
+  async function doDia(quem) {
     const hoje = diaDe(relogio());
-    return q.recentes
+    const passos = q.recentes
       .all(quem, hoje.desde)
       .filter((p) => hoje.tem(p.em))
-      .flatMap((p) => {
-        const itens = vivos(p).map((x) => {
-          const t = tipoDe(x);
-          return { id: x.id, rotulo: rotulo(x), verbo: t?.verbo(x.alvo, x) ?? '', naoDesfaz: naoDesfaz(x), confirma: t?.confirma?.(x.alvo) ?? null };
-        });
-        if (!itens.length) return [];
-        const texto = itens.length === 1 ? itens[0].rotulo : `${itens[0].rotulo} e mais ${itens.length - 1}`;
-        return [{ id: String(p.id), lista: p.lista, texto, em: p.em, itens }];
+      .map((p) => ({ p, itens: q.itensDe.all(p.id).map(lerItem) }));
+    const lidos = await preparados(passos.flatMap((x) => x.itens.filter((i) => !i.desfeito_em)));
+    return passos.flatMap(({ p, itens: todos }) => {
+      const itens = vivos(todos, lidos).map((x) => {
+        const t = tipoDe(x);
+        const lido = lidos.get(x.tipo);
+        return { id: x.id, rotulo: rotulo(x), verbo: t?.verbo(x, lido) ?? '', naoDesfaz: naoDesfaz(x, lidos), confirma: t?.confirma?.(x, lido) ?? null };
       });
+      if (!itens.length) return [];
+      const texto = itens.length === 1 ? itens[0].rotulo : `${itens[0].rotulo} e mais ${itens.length - 1}`;
+      return [{ id: String(p.id), lista: p.lista, texto, em: p.em, itens }];
+    });
   }
 
   /**
@@ -168,13 +177,15 @@ export function criarPassosDasPendencias({ db, tipos, relogio = () => new Date()
     const passo = ID.test(String(id)) ? q.um.get(Number(id)) : null;
     if (!passo || passo.quem !== quem) return { status: 404, corpo: { erro: 'Este passo não está nos seus Resolvidos.' } };
     if (!ehDeHoje(passo)) return { status: 409, corpo: { erro: 'Este passo é de outro dia: o desfazer vale só até o fim do dia do passo.' } };
-    const todos = vivos(passo);
-    if (item !== null && !q.itensDe.all(passo.id).some((x) => String(x.id) === item)) return { status: 404, corpo: { erro: 'Este registro não é deste passo.' } };
+    const doPasso = q.itensDe.all(passo.id).map(lerItem);
+    if (item !== null && !doPasso.some((x) => x.id === item)) return { status: 404, corpo: { erro: 'Este registro não é deste passo.' } };
+    const lidos = await preparados(doPasso.filter((x) => !x.desfeito_em));
+    const todos = vivos(doPasso, lidos);
     const alvos = item === null ? todos : todos.filter((x) => x.id === item);
     if (!alvos.length) return { status: 409, corpo: { erro: 'Este passo já foi desfeito.' } };
     if (alvos.some((x) => desfazendo.has(x.id))) return { status: 409, corpo: { erro: 'Este passo já está sendo desfeito.' } };
     const recusas = alvos.flatMap((x) => {
-      const r = naoDesfaz(x);
+      const r = naoDesfaz(x, lidos);
       return r ? [alvos.length > 1 ? `${rotulo(x)}: ${r}` : r] : [];
     });
     if (recusas.length) return { status: 409, corpo: { erro: `Não desfiz. ${recusas.join(' ')}` } };
@@ -183,7 +194,7 @@ export function criarPassosDasPendencias({ db, tipos, relogio = () => new Date()
     const recriados = [];
     try {
       for (const [n, x] of alvos.entries()) {
-        const r = await tipoDe(x).desfazer(x.alvo, por, x);
+        const r = await tipoDe(x).desfazer(x, por, lidos.get(x.tipo));
         if (r.erro) return { status: 409, corpo: { erro: n ? `Desfiz ${n} de ${alvos.length} e parei: ${r.erro}` : r.erro, producoes, recriados } };
         q.desfeito.run(relogio().toISOString(), Number(x.id));
         if (r.producao) producoes.push(r.producao);

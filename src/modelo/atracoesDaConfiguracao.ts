@@ -23,12 +23,15 @@ export interface ConflitoDeKey {
   atracoes: { id: string; nome: string; keyId: string }[];
 }
 
-/** A key como se compara: maiúsculas, sem acento, espaço simples. */
+/** A key como a pauta e o n8n escrevem e como se compara, a regra única do servidor e das telas: maiúsculas, sem
+    acento, o "&" vira "E", a pontuação vira espaço, espaço simples. */
 export const keyComparavel = (k: string) =>
-  k
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+  String(k ?? '')
     .toUpperCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/&/g, 'E')
+    .replace(/[^A-Z0-9 ]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 

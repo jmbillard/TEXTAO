@@ -1,4 +1,6 @@
-import type { MouseEvent, ReactNode } from 'react';
+import { useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useFecharFora } from './BalaoDeEscolha';
+import { umEnterPorDecisao } from './ConfirmarApagar';
 import { Icone } from './icones';
 
 /**
@@ -6,6 +8,7 @@ import { Icone } from './icones';
  * avulso e nas Pendências. Sem valor, o `convite` em itálico. Quem não muda vê o valor sem a seta e não abre.
  * @param contorno com a borda do card aberto (`pa-valor`); sem ela, o valor solto na linha (as Pendências)
  * @param trocou o valor acabou de mudar: o texto entra animado
+ * @param foco o botão é para onde o foco vai depois de um passo nas Pendências (`data-foco`)
  */
 export function ValorDoSeletor({
   valor,
@@ -20,6 +23,7 @@ export function ValorDoSeletor({
   rotulo,
   rotuloPor,
   titulo,
+  foco = false,
 }: {
   valor: ReactNode;
   convite: string;
@@ -35,12 +39,33 @@ export function ValorDoSeletor({
   rotulo?: string;
   rotuloPor?: string;
   titulo?: string;
+  foco?: boolean;
 }) {
   const classes = ['cu-valor', contorno && 'pa-valor', classe, !valor && 'vazio', trocou && 'trocou'].filter(Boolean).join(' ');
   return (
-    <button type="button" className={classes} aria-label={rotulo} aria-labelledby={rotuloPor} title={titulo} aria-expanded={aberto} disabled={!muda || esperando} onClick={alternar}>
+    <button type="button" className={classes} aria-label={rotulo} aria-labelledby={rotuloPor} title={titulo} aria-expanded={aberto} disabled={!muda || esperando} data-foco={foco || undefined} onClick={alternar}>
       <span>{valor || convite}</span>
       {muda && <Icone nome="baixo" tam={12} traco={2} />}
     </button>
+  );
+}
+
+/**
+ * O seletor de uma falta das Pendências (#597, #598, #600), o mesmo em todas as abas: o `ValorDoSeletor` sem contorno (o
+ * valor, ou o convite) e, por cima, o balão que `children` desenha com o `aberto` e o `fechar`. Fecha no clique fora; o
+ * Enter preso no botão não abre o seletor seguinte.
+ * @param valor o que o botão mostra (o palpite, nas Atrações); vazio, o `convite`
+ * @param foco o botão é para onde o foco vai depois de gravar (o `data-foco`)
+ */
+export function SeletorDaFalta({ campo, rotulo, valor = '', convite, ocupado = false, foco = false, children }: { campo: string; rotulo: string; valor?: string; convite: string; ocupado?: boolean; foco?: boolean; children: (aberto: boolean, fechar: () => void) => ReactNode }) {
+  const [aberto, setAberto] = useState(false);
+  const fechar = () => setAberto(false);
+  const caixa = useRef<HTMLDivElement>(null);
+  useFecharFora(caixa, aberto, fechar);
+  return (
+    <div className="cu-pessoa-lugar pd-seletor" data-campo={campo} ref={caixa} onKeyDown={umEnterPorDecisao}>
+      <ValorDoSeletor valor={valor} convite={convite} aberto={aberto} alternar={() => setAberto((a) => !a)} contorno={false} esperando={ocupado} rotulo={rotulo} foco={foco} />
+      {children(aberto, fechar)}
+    </div>
   );
 }

@@ -1246,7 +1246,7 @@ async function semTelaSemFuncao(navegador, url) {
   // (a Vitrine mostra essas peças como amostra do catálogo: não conta)
   const vazia = ['.fila-vazia', '.meus-vazio', '.camp-nada', '.cad-vazio'].map((c) => `${c}:not(.vitrine ${c})`).join(', ');
   const noHoje = (p) => p.waitForFunction(() => location.hash === '#/' || location.hash === '');
-  // o endereço dessas telas leva ao Hoje, com o aviso
+  // o endereço dessas telas leva ao Hoje, com o aviso (o antigo das Duplicadas passa pelas Pendências, #604)
   for (const [quem, hash] of [[BENTO, '#/cadastros/duplicadas'], [BENTO, '#/cadastros/padeiros'], [BENTO, '#/configuracao/padeiros'], [BENTO, '#/configuracao/grafia'], [RUI, '#/editor']]) {
     const { ctx, p, erros } = await abrir(navegador, url, hash, quem);
     await noHoje(p);
