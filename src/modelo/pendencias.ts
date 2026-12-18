@@ -88,6 +88,9 @@ export const CAMPO_DA_PRODUCAO: { readonly [C in CampoDaProducao]: CampoQueFalta
 /** Os campos que faltam nas Produções, na ordem das colunas e das pílulas. */
 export const CAMPOS_DA_PRODUCAO: readonly CampoQueFalta[] = [CAMPO_DA_PRODUCAO.atracao, CAMPO_DA_PRODUCAO.redator];
 
+/** Quantas Produções um passo grava de uma vez (as marcadas, #599): o servidor recusa o pedido com mais. */
+export const MAXIMO_DO_LOTE = 200;
+
 /** A recusa do pedido que não diz um campo que falta: "Diga o que falta: a atração ou o redator." */
 export const DIGA_O_QUE_FALTA = `Diga o que falta: ${CAMPOS_DA_PRODUCAO.map((c) => c.oQue).join(' ou ')}.`;
 

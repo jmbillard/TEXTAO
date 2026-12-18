@@ -1,5 +1,7 @@
 /* As respostas e os corpos dos pedidos da API: o JSON da resposta e o corpo JSON do pedido, com o limite de tamanho. */
 
+import { tamanhoEscrito } from '../src/modelo/anexosDoCard.ts';
+
 /** O limite padrão do corpo de um pedido (o roteiro inteiro). */
 export const LIMITE_CORPO = 2 * 1024 * 1024;
 
@@ -11,7 +13,7 @@ export const json = (res, status, corpo) => {
 /** Corpo JSON. Grande demais: o resto é lido e descartado, sem derrubar a conexão, para a resposta 413 chegar. */
 export const lerCorpo = (req, LIMITE = LIMITE_CORPO, oQue = 'Roteiro') =>
   new Promise((ok, erro) => {
-    const grandeDemais = () => Object.assign(new Error(`${oQue} grande demais para guardar (até ${Math.round(LIMITE / 1048576)} MB).`), { status: 413 });
+    const grandeDemais = () => Object.assign(new Error(`${oQue} grande demais para guardar (até ${tamanhoEscrito(LIMITE)}).`), { status: 413 });
     if (Number(req.headers['content-length']) > LIMITE) {
       req.resume();
       return erro(grandeDemais());

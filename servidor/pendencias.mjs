@@ -34,7 +34,7 @@
  * os palpites das Atrações nem lê o Sem cadastro.
  */
 import { codigoDoCard } from '../src/modelo/duplicadas.ts';
-import { CAMPO_DA_PRODUCAO, claquetesRepetidas, DIGA_O_QUE_FALTA, doMesmoRoteiro, faltasDaProducao, listasComPendencias, quantasPendencias } from '../src/modelo/pendencias.ts';
+import { CAMPO_DA_PRODUCAO, claquetesRepetidas, DIGA_O_QUE_FALTA, doMesmoRoteiro, faltasDaProducao, listasComPendencias, MAXIMO_DO_LOTE, quantasPendencias } from '../src/modelo/pendencias.ts';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
 import { caminhosDasAtracoes, criarAtracoesDasPendencias } from './atracoes-das-pendencias.mjs';
 import { criarManutencao, idDe } from './manutencao-das-pendencias.mjs';
@@ -42,6 +42,9 @@ import { criarPassosDasPendencias, inicioDaJanela } from './passos-das-pendencia
 import { criarRedatorDasPendencias, DAR_O_REDATOR } from './redator-das-pendencias.mjs';
 import { json, lerCorpo } from './http.mjs';
 import { artesDoChecklist } from './producoes.mjs';
+
+/** O corpo do ligar: o lote cheio, com cada id no tamanho máximo que o servidor lê (100 letras). */
+const CORPO_DO_LOTE = MAXIMO_DO_LOTE * 128 + 1024;
 
 const APAGAR_DA_DUPLICADA = 'apagar-da-duplicada';
 const LIGAR_A_ATRACAO = 'ligar-a-atracao';
@@ -216,7 +219,8 @@ export function criarPendencias({ db, duplicadas, producoes, apagarDoCard, atrac
     const c = Object.hasOwn(CAMPOS, campo) ? CAMPOS[campo] : null;
     if (!c) return { status: 400, corpo: { erro: DIGA_O_QUE_FALTA } };
     const { oQue, falta: aFalta } = CAMPO_DA_PRODUCAO[campo];
-    const ids = Array.isArray(pedidas) ? [...new Set(pedidas.filter((x) => typeof x === 'string').map((x) => x.trim().slice(0, 100)).filter(Boolean))].slice(0, 200) : [];
+    const ids = Array.isArray(pedidas) ? [...new Set(pedidas.filter((x) => typeof x === 'string').map((x) => x.trim().slice(0, 100)).filter(Boolean))] : [];
+    if (ids.length > MAXIMO_DO_LOTE) return { status: 400, corpo: { erro: `Até ${MAXIMO_DO_LOTE} Produções de uma vez.` } };
     // o nome numa linha só, com um espaço entre as palavras
     const nome = typeof valor === 'string' ? valor.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
     if (!ids.length || !nome) return { status: 400, corpo: { erro: ids.length ? `Falta ${oQue}.` : 'Falta a Produção.' } };
@@ -302,7 +306,7 @@ export function criarPendencias({ db, duplicadas, producoes, apagarDoCard, atrac
     try {
       if (caminho === '/api/pendencias/contagem') return json(res, 200, { total: quantasPendencias(await portas()) });
       if (!acao) return json(res, 200, await ler(eu));
-      const r = await agir(acao, (await lerCorpo(req, 4096, 'Pedido')) ?? {}, eu);
+      const r = await agir(acao, (await lerCorpo(req, caminho === '/api/pendencias/ligar' ? CORPO_DO_LOTE : 4096, 'Pedido')) ?? {}, eu);
       return json(res, r.status, r.corpo);
     } catch (e) {
       console.warn(`[pendencias] ${e instanceof Error ? e.message : e}`);
