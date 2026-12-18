@@ -1,0 +1,14 @@
+{
+  "nome": "O menu do perfil e as Preferências na Configuração",
+  "telas": [
+    { "id": "menu", "rotulo": "O menu do perfil" },
+    { "id": "preferencias", "rotulo": "Configuração › Preferências" },
+    { "id": "configuracao", "rotulo": "Configuração (a lista, no celular)" }
+  ],
+  "alternativas": [
+    { "id": "A", "rotulo": "Hoje" },
+    { "id": "B", "rotulo": "Novo, com o Tema" },
+    { "id": "C", "rotulo": "Novo, sem o Tema" },
+    { "id": "D", "rotulo": "Novo, como Designer" }
+  ]
+}

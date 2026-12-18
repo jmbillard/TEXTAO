@@ -55,7 +55,8 @@ import { Icone } from './icones';
 import { ImagemDaAtracao } from './ImagemDaAtracao';
 import { AreaDeImportar, ConferenciaDaImportacao, HistoricoDasImportacoes, RegrasDaAtracaoNaFicha, ResultadoDaImportacaoNaTela } from './ImportarAcervo';
 import { BolinhaDeEstado, BotaoDeIncluir, PilulaDeFiltro, Vazio } from './pecas';
-import { CabecaDaPagina, SecaoDaConfiguracao, plural } from './pecasDaConfiguracao';
+import { CabecaDaPagina, SecaoDaConfiguracao, casaComABusca, plural } from './pecasDaConfiguracao';
+import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { keysDaAtracao, semAcento } from '../modelo/vocabularios';
 import { ACERVOS, ChipKey, Chips, EscolhaDaCategoria, EscolhaDoAcervo, LinhaSemCadastro, MenuLigar, NovaKey, NovoPacote, comoKey, nomeDaAtracaoNova, rotuloDoAcervo, type AtracaoNova } from './pecasDosCadastros';
 import { Vagas } from './vagas';
@@ -785,9 +786,12 @@ export function PaginaDasAtracoes({ a, resumo, abrirOBanco }: { a: EstadoDasAtra
     { pasta: pastaDaEdicao('SP'), pracas: siglas.filter((s) => pastaDaEdicao(s) === 'EDIT SP') },
   ];
   const exemplo = atracoes.find((x) => x.categoria.trim()) ?? atracoes[0];
+  // a lupa do topo busca nas categorias
+  const [busca, setBusca] = useBuscaDaTela();
   return (
     <>
       <CabecaDaPagina titulo="Atrações" quem="quem tem cadastrar" resumo={resumo} />
+      <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar categoria" rotulo="Buscar nas Atrações" />
       {a.falha && <p className="cfg-falha">{a.falha}</p>}
       {dados && !dados.ligado && <p className="cfg-falha">As atrações vêm do Teable, e este servidor ainda não está ligado a ele (TEABLE_URL, TEABLE_TOKEN e as tabelas).</p>}
       {!dados && !a.falha && <p className="cfg-lendo">Lendo…</p>}
@@ -818,12 +822,14 @@ export function PaginaDasAtracoes({ a, resumo, abrirOBanco }: { a: EstadoDasAtra
             resumo={semCategoria ? plural(semCategoria, 'atração sem categoria', 'atrações sem categoria') : 'toda atração tem categoria'}
           >
             <ul className="cfg-atr-categorias">
-              {contagens.map((c) => (
-                <li key={c.categoria} className="cfg-atr-categoria" data-categoria={c.categoria}>
-                  <span className="cfg-atr-categoria-nome">{c.categoria === SEM_CATEGORIA ? <i>{c.categoria}</i> : c.categoria}</span>
-                  <span className="cfg-atr-categoria-n">{plural(c.n, 'atração', 'atrações')}</span>
-                </li>
-              ))}
+              <Vagas como="li" itens={contagens.filter((c) => casaComABusca(busca, c.categoria))} chave={(c) => c.categoria}>
+                {(c) => (
+                  <div className="cfg-atr-categoria" data-categoria={c.categoria}>
+                    <span className="cfg-atr-categoria-nome">{c.categoria === SEM_CATEGORIA ? <i>{c.categoria}</i> : c.categoria}</span>
+                    <span className="cfg-atr-categoria-n">{plural(c.n, 'atração', 'atrações')}</span>
+                  </div>
+                )}
+              </Vagas>
             </ul>
           </SecaoDaConfiguracao>
 

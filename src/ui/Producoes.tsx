@@ -4,9 +4,9 @@ import { createContext, Fragment, useCallback, useContext, useEffect, useId, use
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import { lembrarAOrdemDosCards, lembrarOQuadro, ordemDosCardsLembrada, quadroLembrado } from '../dados/armazenamento';
 import { useMedia } from './useMedia';
-import { podarAOrdemDosCards, type EscolhaDoQuadro, type OrdemDosCards } from '../modelo/quadroDasProducoes';
+import { podarAOrdemDosCards, type ColunasRecolhidas, type EscolhaDoQuadro, type OrdemDosCards } from '../modelo/quadroDasProducoes';
 import { QuadroDasProducoes } from './QuadroDasProducoes';
-import { blocosRecolhidos, filtrosDasProducoes, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, diasLembrados, lembrarOsDias, tamanhosDasPracas, lembrarOsTamanhos, pracasDesligadasLembradas, lembrarPracasDesligadas, lerProducoesPorPraca, mudarEtapaDaProducao, mudarDesignerDaProducao, ordemDasPracas, armazenamento, lerPautaDaEdicao, minhasPracasNoPapel, mudarEdicaoDaClaquete, pode, desfazerOPedido, lerORascunhoDoPedido, guardarORascunhoDoPedido, type RascunhoDoPedidoLido } from '../dados/armazenamento';
+import { blocosRecolhidos, filtrosDasProducoes, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, diasLembrados, lembrarOsDias, tamanhosDasPracas, lembrarOsTamanhos, pracasDesligadasLembradas, lembrarPracasDesligadas, colunasRecolhidasLembradas, lembrarColunasRecolhidas, lerProducoesPorPraca, mudarEtapaDaProducao, mudarDesignerDaProducao, ordemDasPracas, armazenamento, lerPautaDaEdicao, minhasPracasNoPapel, mudarEdicaoDaClaquete, pode, desfazerOPedido, lerORascunhoDoPedido, guardarORascunhoDoPedido, type RascunhoDoPedidoLido } from '../dados/armazenamento';
 import { podeMexerNaArte } from '../modelo/papeis';
 import { EDICAO_DA_COLUNA, contaDasMinhas, semanasDaEdicao, soAsMinhas, telaDaEdicao } from '../modelo/producoesDaEdicao';
 import { pracaNoFiltro, pracasRegistradas } from '../modelo/pracas';
@@ -1563,6 +1563,12 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
     setPracasDesligadas(novas);
     void lembrarPracasDesligadas([...novas]);
   };
+  // as colunas do quadro recolhidas ou abertas (a Entregue, sobretudo) vêm como a pessoa as deixou e o servidor guarda
+  const [colunasRecolhidas, setColunasRecolhidas] = useState<ColunasRecolhidas>(colunasRecolhidasLembradas);
+  const mudarColunasRecolhidas = (novas: ColunasRecolhidas) => {
+    setColunasRecolhidas(novas);
+    void lembrarColunasRecolhidas(novas);
+  };
   const tomDe = useTomDasEtiquetas(!edicao);
   const mudarOQuadro = (e: EscolhaDoQuadro, guardar = true) => {
     setQuadro(e);
@@ -2162,6 +2168,8 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
                   mudarEscolha={mudarOQuadro}
                   ordem={ordemDosCards}
                   mudarOrdem={mudarAOrdemDosCards}
+                  colunas={colunasRecolhidas}
+                  mudarColunas={mudarColunasRecolhidas}
                   linhas={!kanban}
                   card={cardDoQuadro}
                   recusaDeMudar={recusaDeMudar}

@@ -19,6 +19,9 @@ import {
   porEtapa,
   porStatus,
   quadroDe,
+  CHAVE_DAS_COLUNAS_RECOLHIDAS,
+  colunasRecolhidasDe,
+  recusaDasColunasRecolhidas,
   recusaDaOrdemDosCards,
   recusaDoQuadro,
   subgrupoDaColuna,
@@ -238,6 +241,24 @@ describe('os associados lado a lado', () => {
 
   it('o associado cujo primeiro não está na coluna fica sozinho', () => {
     expect(emBlocosDosAssociados([card('b', { associadoA: 'x' })], true).map((x) => x.id)).toEqual(['b']);
+  });
+});
+
+describe('as colunas recolhidas ou abertas, guardadas por pessoa', () => {
+  it('sem nada guardado, nenhuma escolha (cada coluna como começa)', () => {
+    expect(colunasRecolhidasDe(undefined)).toEqual({});
+    expect(colunasRecolhidasDe({})).toEqual({});
+  });
+
+  it('o guardado vale (a Entregue aberta, a Entrada recolhida); o que não é do formato, não', () => {
+    const c = { 'promeiro:pracas/entregue': false, 'promeiro:pracas/entrada': true };
+    expect(recusaDasColunasRecolhidas(c)).toBe('');
+    expect(recusaDasColunasRecolhidas({})).toBe('');
+    expect(colunasRecolhidasDe({ [CHAVE_DAS_COLUNAS_RECOLHIDAS]: c })).toEqual(c);
+    for (const ruim of [null, [], 'sim', { a: 'sim' }, { a: 1 }]) {
+      expect(recusaDasColunasRecolhidas(ruim)).not.toBe('');
+      expect(colunasRecolhidasDe({ [CHAVE_DAS_COLUNAS_RECOLHIDAS]: ruim })).toEqual({});
+    }
   });
 });
 

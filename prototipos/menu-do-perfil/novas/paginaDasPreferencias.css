@@ -1,0 +1,13 @@
+/* Configuração › Preferências (peça nova): só tokens, classes pr-. */
+.pr-pref-interruptores { display: flex; flex-direction: column; gap: 14px; }
+.pr-pref-bloco { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.pr-pref-bloco + .pr-pref-bloco { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--regua); }
+.pr-pref-cores { max-width: 360px; }
+.pr-pref-cursores { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 2px 6px; }
+.pr-pref-cursores button { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 34px; padding: 2px 8px; border: 0; border-radius: 8px; background: none; color: var(--tinta2); font: 500 13px var(--sans); text-align: left; cursor: pointer; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave); }
+.pr-pref-cursores button span { min-width: 0; overflow-wrap: anywhere; }
+.pr-pref-cursores button svg { flex: none; }
+.pr-pref-cursores button:hover { background: var(--neutro); color: var(--tinta); }
+.pr-pref-cursores button[aria-checked='true'] { background: var(--ultra-suave); color: var(--tinta); }
+.pr-pref-cursores button:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
+@media (max-width: 600px) { .pr-pref-cursores button { min-height: 44px; } }
