@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { RecriarDuplicada } from '../dados/armazenamento';
+import { lerProducaoAberta, type ProducaoAberta as ProducaoLida, type RecriarDuplicada } from '../dados/armazenamento';
 import { desfazerPassoDasPendencias, gravarNaAtracaoPelasPendencias, lerPendencias, preencherNasPendencias } from '../dados/pendencias';
 import { caminhosNoSistema } from '../modelo/caminhoDasPendencias';
 import type { AtracaoDasPendencias, GravarNaAtracao } from '../modelo/faltasDasAtracoes';
 import { horaEmSaoPaulo } from '../modelo/pauta';
+import { hojeEmSaoPaulo } from '../modelo/prazo';
 import { pracaComDe, pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
 import { abaInicial, CAMPO_DA_PRODUCAO, doMesmoRoteiro, faltaResolvida, LISTAS_A_RESOLVER, MAXIMO_DO_LOTE, pendencias, RESOLVIDOS, temProducao, vizinhosDe, type CampoDaProducao, type CardComProducao, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type IdDaLista, type ItemDa, type ItemDoPasso, type PassoResolvido, type ProducaoDasPendencias } from '../modelo/pendencias';
 import { redatoresConhecidos } from '../modelo/vocabularios';
@@ -22,6 +23,7 @@ import { useMarcar } from './marcar';
 import { AbaDaLista, BolinhaDeEstado, NadaNaBusca, NadaNoFiltro, PilulaDeFiltro, Vazio } from './pecas';
 import { useCadastroDeAtracao } from './cadastroDeAtracao';
 import { usePassoDasPendencias } from './passoDasPendencias';
+import { ProducaoAberta } from './ProducaoAberta';
 import { ProducaoComFalta, type CadastrarNaFalta } from './ProducaoComFalta';
 import { SeloDaPraca } from './SeloDaPraca';
 import { useMedia } from './useMedia';
@@ -41,7 +43,11 @@ import './pendencias.css';
    Nas Produções (#597, #598), cada Produção com falta com os seletores do card aberto (`ProducaoComFalta`); as pílulas
    filtram pelo que falta. Escolher grava, a falta sai na hora (o item sai quando não falta mais nada) e o foco passa ao
    seletor seguinte. A pessoa marca várias (#599, o `useMarcar`), e com duas ou mais elas se juntam no bloco das
-   marcadas (`BlocoDasProducoes`), no alto, que grava em todas num passo só: uma Produção é um lote de uma.
+   marcadas (`BlocoDasProducoes`), no alto, que grava em todas num passo só: uma Produção é um lote de uma. O clique no
+   cartão (fora dos seletores e do Trello) abre o card aberto da Produção, o mesmo das Produções, crescendo do cartão;
+   enquanto ele está aberto, a lista não relê, e ao fechar ela relê: o card volta ao cartão, e o cartão mostra o que
+   mudou (ou sai, se a falta foi resolvida no card). Na Manutenção, o aviso da Produção fora do Trello abre o card do
+   mesmo jeito.
 
    Todo passo das listas (gravar nas Atrações, escolher nas Produções, as saídas da Manutenção) vai pelo
    `usePassoDasPendencias`: o servidor guarda o passo nos Resolvidos, o item sai, a recusa fica nele e a caixinha
@@ -64,6 +70,10 @@ import './pendencias.css';
 
 /** Os seletores das Produções com o foco: o primeiro de cada uma. */
 const seletorDa = (id: string) => `[data-linha="${id}"] .pd-seletor button`;
+/** O botão que abre o card (a claquete), onde o foco volta quando ele fecha. */
+const abrirDa = (id: string) => `[data-linha="${id}"] [data-abre]`;
+/** O instante que o card espera a leitura da Produção antes de abrir (o mesmo das Produções e da Pauta). */
+const ESPERA_PARA_ABRIR_MS = 350;
 /** O que leva o foco num cartão das Atrações e da Manutenção. */
 const comFoco = (id: string) => `[data-linha="${id}"] [data-foco]`;
 
@@ -209,6 +219,10 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
   const [desfazendo, setDesfazendo] = useState<ReadonlySet<string>>(new Set());
   /** o recriar que espera a confirmação */
   const [recriando, setRecriando] = useState<RecriarDoPasso | null>(null);
+  /** a Produção no card aberto: o cartão de onde ele cresce e a leitura de antes de abrir */
+  const [aberta, setAberta] = useState<{ producao: string; lista: 'producoes' | 'manutencao'; linha: string; origem: HTMLElement; inicial: ProducaoLida | null } | null>(null);
+  const comCardAberto = useRef(false);
+  comCardAberto.current = !!aberta;
   const apagadas = useApagadas();
   const largo = useMedia(LARGO);
   const raiz = useRef<HTMLDivElement>(null);
@@ -222,7 +236,8 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
     [],
   );
   useEffect(() => void ler(), [ler]);
-  useRelerQuandoMudar(ler);
+  // com o card aberto, a lista espera: relê quando ele fecha, e o cartão muda (ou sai) já com o card de volta nele
+  useRelerQuandoMudar(useCallback(() => void (comCardAberto.current || ler()), [ler]));
 
   const passo = usePassoDasPendencias(ler);
   const caminhos = useMemo(() => caminhosNoSistema(entrada?.caminhos ?? [], SISTEMA_DE_QUEM_VE), [entrada?.caminhos]);
@@ -355,7 +370,28 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
   /** Escolhe o que falta numa Produção; o foco passa ao seletor seguinte. */
   const preencher = (x: ProducaoDasPendencias, campo: CampoDaProducao, valor: string, comCaixinha = true) => gravarNasProducoes([x], campo, valor, { item: x.id, comCaixinha, depois: () => focarDepoisDaFalta(x, campo) });
 
-  const marca = useMarcar({ itens: p.itens.producoes, chave: (x) => x.id, nome: (x) => x.claquete, ativa: aba === 'producoes', maximo: MAXIMO_DO_LOTE });
+  /** Abre a `producao` do item `linha` da `lista` no card aberto, lida antes (até um instante), como nas Produções. */
+  const abrirAProducao = (producao: string, lista: 'producoes' | 'manutencao', linha: string, origem: HTMLElement) => {
+    let inicial: ProducaoLida | null = null;
+    const pedido = lerProducaoAberta(producao, { rapida: true }).then((l) => (inicial = l), () => null);
+    void Promise.race([pedido, new Promise((ok) => setTimeout(ok, ESPERA_PARA_ABRIR_MS))]).then(() => setAberta({ producao, lista, linha, origem, inicial }));
+  };
+  /** O card voltou ao cartão: a lista relê, e o foco fica na claquete; se o cartão saiu, passa ao seguinte. */
+  const fecharAberta = () => {
+    if (!aberta) return;
+    const { linha: id, lista: daLista } = aberta;
+    const ids = p.itens[daLista].map((x) => x.id);
+    setAberta(null);
+    const el = raiz.current;
+    // o card aberto devolve o foco ao primeiro botão do cartão (o círculo de marcar): vale a claquete
+    requestAnimationFrame(() => {
+      const claquete = el?.querySelector<HTMLElement>(abrirDa(id));
+      if (claquete) focarPelaTela(claquete);
+    });
+    void ler().then(() => requestAnimationFrame(() => focoSolto() && focarDepoisDe(el, ids, id, abrirDa)));
+  };
+
+  const marca = useMarcar({ itens: p.itens.producoes, chave: (x) => x.id, nome: (x) => x.claquete, ativa: aba === 'producoes', maximo: MAXIMO_DO_LOTE, abrir: (x, el) => abrirAProducao(x.id, 'producoes', x.id, el) });
 
   /** Escolhe no bloco: grava nas marcadas que têm a falta. As que saem da lista deixam de estar marcadas (a que ainda
       tem outra falta continua), e o Desfazer da caixinha devolve o grupo marcado. O foco passa ao outro seletor do
@@ -414,6 +450,7 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
     casos: new Set((entrada?.itens.duplicadas ?? []).map((c) => c.id)),
     focarDepois: (id) => focarDepoisDe(raiz.current, p.itens.manutencao.map((a) => a.id), id, comFoco),
     verOCaso,
+    abrir: (a, el) => abrirAProducao(a.producao, 'manutencao', a.id, el),
   });
 
   const comparacao = (c: CasoDasPendencias) => <ComparacaoDosCards key={c.id} titulo={c.titulo} cards={c.cards} recusa={recusas[c.id]} apagar={(card, ficam) => void apagar(c, card, ficam)} juntar={(sai, fica) => void juntar(c, sai, fica)} />;
@@ -429,7 +466,7 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
         desfazer={(feito) => passo.desfazer(a.id, feito)}
       />
     ),
-    producoes: (x) => <ProducaoComFalta producao={x} repetida={p.repetidas.has(x.claquete)} opcoes={opcoesDaFalta} escolher={(campo, valor) => void preencher(x, campo, valor)} cadastrar={{ atracao: cadastrarELigar(x.id, (atracao) => preencher(x, 'atracao', atracao, false)) }} recusa={passo.recusas[x.id]} marca={marca.doItem(x)} />,
+    producoes: (x) => <ProducaoComFalta producao={x} repetida={p.repetidas.has(x.claquete)} opcoes={opcoesDaFalta} escolher={(campo, valor) => void preencher(x, campo, valor)} cadastrar={{ atracao: cadastrarELigar(x.id, (atracao) => preencher(x, 'atracao', atracao, false)) }} recusa={passo.recusas[x.id]} marca={marca.doItem(x)} abrir={(el) => abrirAProducao(x.id, 'producoes', x.id, el)} />,
     duplicadas: (c) => {
       const aberto = ativo === c.id;
       return (
@@ -550,6 +587,7 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
             </aside>
           )}
         </div>
+        {aberta && <ProducaoAberta producao={aberta.producao} origem={aberta.origem} inicial={aberta.inicial} hoje={hojeEmSaoPaulo()} fechar={fecharAberta} />}
         <CaixinhaDoDesfazer caixinhas={[passo.caixinha, cadastro.caixinha].filter((c) => !!c)} />
         {recriando && <DialogoRecriar apagado={recriando.item.confirma} recriar={() => recriarPeloPasso(recriando)} depois={() => depoisDoDesfazer(recriando.passo, recriando.item)} fechar={() => setRecriando(null)} />}
         <div className="pd-pe" aria-hidden="true" />

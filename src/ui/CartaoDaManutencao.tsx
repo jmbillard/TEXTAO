@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { agirNaManutencao, type AcaoDaManutencao } from '../dados/pendencias';
 import { podeDeixarNoTeable, type ApagarQueParou, type AvisoDaManutencao, type ForaDoTrello } from '../modelo/avisosDaManutencao';
 import { textoDaMistura } from '../modelo/papeis';
@@ -17,7 +17,9 @@ import './cartaoDaManutencao.css';
    "Também" que leva ao caso de Duplicadas ligado e a recusa do servidor. O miolo, com as saídas, é de cada tipo: na
    Produção fora do Trello, "Manter sem card" e "Apagar a Produção…" (só no PROMeiro), que abre embaixo a confirmação de
    sempre (a `ConfirmarApagar`), e o aviso de que a pessoa apagou hoje a duplicada deste card; no apagar que parou,
-   "Tentar de novo" e, quando só o Teable falta, "Deixar no Teable". */
+   "Tentar de novo" e, quando só o Teable falta, "Deixar no Teable".
+   Com `abrir` (a Produção fora do Trello, que continua no PROMeiro), o clique no cartão, fora dos botões, abre o card
+   aberto dela, o mesmo das Produções; a claquete é o botão que abre, para o teclado. */
 
 /** As saídas da Produção fora do Trello. */
 export interface AcoesDoForaDoTrello {
@@ -115,17 +117,34 @@ function SaidasDoApagarQueParou({ aviso: a, acoes, ocupado }: { aviso: ApagarQue
   );
 }
 
-export function CartaoDaManutencao({ aviso: a, acoes, verOCaso, ocupado = false, recusa }: { aviso: AvisoDaManutencao; acoes: AcoesDoAviso; /** o "ver" do Também; sem ele, o caso não está mais na lista */ verOCaso?: () => void; ocupado?: boolean; recusa?: string }) {
+export function CartaoDaManutencao({ aviso: a, acoes, verOCaso, ocupado = false, recusa, abrir }: { aviso: AvisoDaManutencao; acoes: AcoesDoAviso; /** o "ver" do Também; sem ele, o caso não está mais na lista */ verOCaso?: () => void; ocupado?: boolean; recusa?: string; /** abre o card aberto da Produção, crescendo do cartão */ abrir?: (origem: HTMLElement) => void }) {
   const tipo = TIPOS[a.tipo];
   const fatos = a.tipo === 'fora' ? fatosDaSaida(a) : fatosDoApagar(a);
+  const titulo = (
+    <>
+      <b>{a.titulo}</b> {a.praca && <SeloDaPraca praca={a.praca} />}
+    </>
+  );
+  // o clique no cartão abre o card; nos botões, nos links e na confirmação (o grupo), faz só o que já fazia
+  const clique = abrir && ((e: MouseEvent<HTMLDivElement>) => {
+    const alvo = e.target as Element;
+    if (!e.currentTarget.contains(alvo) || alvo.closest('a, input, textarea, label, [role="dialog"], [role="group"], button:not([data-abre])')) return;
+    abrir(e.currentTarget);
+  });
   return (
-    <div className="pd-linha am-aviso" data-linha={a.id} aria-busy={ocupado || undefined}>
+    <div className={`pd-linha am-aviso${abrir ? ' abre' : ''}`} data-linha={a.id} aria-busy={ocupado || undefined} onClick={clique}>
       <div className="am-cabeca">
         <span className="am-tipo">
           <Icone nome={tipo.icone} tam={15} /> {tipo.nome}
         </span>
         <h3 className="am-titulo">
-          <b>{a.titulo}</b> {a.praca && <SeloDaPraca praca={a.praca} />}
+          {abrir ? (
+            <button type="button" className="am-abrir" data-abre title="Abrir o card">
+              {titulo}
+            </button>
+          ) : (
+            titulo
+          )}
         </h3>
         {a.codigo && (
           <span className="am-card">
@@ -166,12 +185,14 @@ export function CartaoDaManutencao({ aviso: a, acoes, verOCaso, ocupado = false,
  * que o aviso sai, `focarDepois` passa o foco adiante.
  * @returns a linha de cada aviso
  */
-export function useManutencao({ passo, casos, focarDepois, verOCaso }: {
+export function useManutencao({ passo, casos, focarDepois, verOCaso, abrir }: {
   passo: ReturnType<typeof usePassoDasPendencias>;
   /** os casos de Duplicadas que o servidor mandou: o "ver" só vai a eles */
   casos: ReadonlySet<string>;
   focarDepois: (aviso: string) => void;
   verOCaso: (caso: string) => void;
+  /** abre o card aberto da Produção fora do Trello (a do apagar que parou pode já não existir) */
+  abrir?: (aviso: AvisoDaManutencao, origem: HTMLElement) => void;
 }) {
   const agir = (a: AvisoDaManutencao, acao: AcaoDaManutencao, frase?: ReactNode) => void passo.dar({ item: a.id, pedir: () => agirNaManutencao(acao, a.producao), frase, depois: () => focarDepois(a.id) });
 
@@ -198,6 +219,6 @@ export function useManutencao({ passo, casos, focarDepois, verOCaso }: {
 
   return function linha(a: AvisoDaManutencao) {
     const caso = a.tambem?.caso;
-    return <CartaoDaManutencao aviso={a} acoes={acoes} ocupado={passo.ocupados.has(a.id)} recusa={passo.recusas[a.id]} verOCaso={caso && casos.has(caso) ? () => verOCaso(caso) : undefined} />;
+    return <CartaoDaManutencao aviso={a} acoes={acoes} ocupado={passo.ocupados.has(a.id)} recusa={passo.recusas[a.id]} verOCaso={caso && casos.has(caso) ? () => verOCaso(caso) : undefined} abrir={abrir && a.tipo === 'fora' ? (el) => abrir(a, el) : undefined} />;
   };
 }

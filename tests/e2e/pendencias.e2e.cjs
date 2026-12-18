@@ -358,7 +358,10 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
  * a recusa do "Tentar de novo" (o servidor do e2e não tem o Teable para apagar a linha) fica no aviso; o passo vai aos
  * Resolvidos. No fim, o banco volta como estava.
  */
+/** os cards que o Trello falso diz estarem em outro quadro (só na Manutenção) */
+const MOVIDOS = new Set();
 async function naManutencao(navegador, servidor, aparelho, tema) {
+  MOVIDOS.add(card(2));
   const nome = `${aparelho}-${tema === 'dark' ? 'escuro' : 'claro'}-manutencao`;
   const api = (caminho, corpo) => fetch(`${servidor.api}${caminho}`, { method: corpo ? 'POST' : 'GET', headers: { 'cf-access-authenticated-user-email': CHEFE, 'content-type': 'application/json' }, body: corpo && JSON.stringify(corpo) }).then((r) => r.json());
   const producaoDo = async (n) => (await api(`/producoes?card=${card(n)}`)).producoes[0].id;
@@ -400,6 +403,18 @@ async function naManutencao(navegador, servidor, aparelho, tema) {
   assert.equal(await p.evaluate(() => window.__telaDasPendencias === document.querySelector('.pendencias')), true, 'a troca de aba não remonta a tela');
   await p.waitForFunction(() => document.activeElement?.closest('.pd-linha')?.querySelector('.pd-linha-nome b')?.textContent === document.querySelector('.pd-linha[data-ativa] .pd-linha-nome b')?.textContent, null, { timeout: 5000 });
   await p.locator('.pd-abas [role="tab"]').nth(3).click();
+  await contar(2);
+
+  // o clique no aviso da Produção fora do Trello abre o card aberto dela, sem sair da tela; o do apagar que parou não abre
+  assert.equal(await parado.locator('[data-abre]').count(), 0, `${nome}: o apagar que parou não abre o card`);
+  await fora.locator('.am-fatos').click();
+  const painel = p.locator('.card-aberto');
+  await painel.locator('#prod-aberta-titulo').waitFor({ timeout: 10000 });
+  assert.equal(await p.evaluate(() => location.hash), '#/pendencias/manutencao', `${nome}: o card abre sem sair da tela`);
+  await capturar(p, `${nome}-2-card`);
+  await p.keyboard.press('Escape');
+  await painel.waitFor({ state: 'detached' });
+  await p.waitForFunction((id) => document.activeElement?.closest('.am-aviso')?.getAttribute('data-linha') === id && document.activeElement.matches('[data-abre]'), `fora:${movida}`, { timeout: 5000 });
   await contar(2);
 
   // "Manter sem card": o aviso sai, a caixinha oferece o Desfazer, e o Desfazer o traz de volta
@@ -471,10 +486,11 @@ async function naManutencao(navegador, servidor, aparelho, tema) {
   // o banco volta como estava, para a rodada seguinte
   mudar('fora_do_trello', null, movida);
   mudar('apagada', null, parada);
+  MOVIDOS.delete(card(2));
   servidor.db.prepare('DELETE FROM pendencias_sem_card').run();
   servidor.db.prepare('DELETE FROM pendencias_passos_itens').run();
   servidor.db.prepare('DELETE FROM pendencias_passos').run();
-  console.log(`ok: ${nome}: os dois avisos, o Também, manter sem card, o apagar com a conferência, deixar no Teable, a recusa do tentar de novo e os Resolvidos`);
+  console.log(`ok: ${nome}: os dois avisos, o Também, o card aberto da fora do Trello, manter sem card, o apagar com a conferência, deixar no Teable, a recusa do tentar de novo e os Resolvidos`);
 }
 
 async function principal() {
@@ -493,7 +509,8 @@ async function principal() {
     const caminho = new URL(u).pathname;
     estado.pedidos.push(`${metodo} ${caminho}`);
     const doCard = /^\/1\/cards\/([0-9a-f]{24})(\/checklists)?$/.exec(caminho);
-    if (doCard && metodo === 'GET') return Response.json(doCard[2] ? [] : { id: doCard[1], closed: false, checklists: [] });
+    // o card movido para outro quadro (a Manutenção): a leitura do card aberto confirma que ele saiu
+    if (doCard && metodo === 'GET') return Response.json(doCard[2] ? [] : { id: doCard[1], closed: false, checklists: [], ...(MOVIDOS.has(doCard[1]) ? { idBoard: 'outroQuadro' } : {}) });
     if (metodo === 'GET') return Response.json(/\/boards\/[^/]+$/.test(caminho) ? { name: 'Quadro fictício' } : []);
     return Response.json({});
   };
