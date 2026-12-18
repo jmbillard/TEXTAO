@@ -349,7 +349,7 @@ function SemanaDaArte({
   const sup = daSupervisao && semanas[segundaDaSemana(daSupervisao.dia, hoje)]?.supervisao;
   return (
     <>
-      <SemanaDaEscala inicio={inicio} hoje={hoje} irPara={irPara} linhasDe={linhasDe} titulo="Semana" rotulo="A escala do design na semana" vazio={<Vazio pequeno>ninguém</Vazio>} />
+      <SemanaDaEscala inicio={inicio} hoje={hoje} irPara={irPara} linhasDe={linhasDe} rotulo="A escala do design na semana" vazio={<Vazio pequeno>ninguém</Vazio>} />
       {balao && semana && dados && (
         <BalaoDaCelula
           {...balao}

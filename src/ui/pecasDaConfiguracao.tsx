@@ -52,8 +52,11 @@ function EstadoDoGrupo({ cor, resumo, noComputador }: { cor: 'ok' | 'tem' | 'fal
   if (!resumo && !noComputador) return null;
   return (
     <span className={`cfg-estado ${cor}`}>
-      {resumo}
-      {noComputador && <span className="cfg-no-computador">{resumo ? ' · ' : ''}mudar no computador</span>}
+      {/* o texto num só bloco, para quebrar como uma frase ao lado da bolinha */}
+      <span>
+        {resumo}
+        {noComputador && <span className="cfg-no-computador">{resumo ? ' · ' : ''}mudar no computador</span>}
+      </span>
     </span>
   );
 }
