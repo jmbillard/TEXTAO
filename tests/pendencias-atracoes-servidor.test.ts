@@ -189,8 +189,8 @@ describe('a aba Atrações das Pendências', () => {
     await cadastrar(VALE, ['COPA VALE'], 'ESPORTES', { output: '' });
     await cadastrar('Festa Sem Categoria', ['FESTA SEM'], '', { projeto: '\\\\srv-ficticio\\VFX\\PROJETOS\\FESTA' });
     expect((await daAtracao(VALE))!.faltas).toEqual([
-      { campo: 'projeto', certo: '\\\\srv-ficticio\\VFX\\PROJETOS\\ESPORTES\\' },
-      { campo: 'output', certo: '\\\\srv-ficticio\\EDIT_IN_PLACE\\OUTPUT\\ESPORTES\\' },
+      { campo: 'projeto', palpite: { valor: '\\\\srv-ficticio\\VFX\\PROJETOS\\ESPORTES\\', aviso: 'Complete o caminho' } },
+      { campo: 'output', palpite: { valor: '\\\\srv-ficticio\\EDIT_IN_PLACE\\OUTPUT\\ESPORTES\\', aviso: 'Complete o caminho' } },
     ]);
     expect((await daAtracao('Festa Sem Categoria'))!.faltas).toEqual([{ campo: 'output' }, { campo: 'categoria' }]);
     // os caminhos de todas as atrações vão na entrada: o autocompletar e o servidor de cada volume
@@ -203,7 +203,8 @@ describe('a aba Atrações das Pendências', () => {
     // no Mac: o cadastro calcula as pastas do Windows e do Mac
     const r = await post('/api/pendencias/atracao', { atracao: vale, campo: 'projeto', valor: ' /Volumes/VFX/PROJETOS/ESPORTES/COPA_DO_VALE ' });
     expect(r.status).toBe(200);
-    expect(await r.json()).toMatchObject({ feito: true, passo: expect.any(String) });
+    // o cartão mostra o caminho de rede que o cadastro calculou
+    expect(await r.json()).toMatchObject({ feito: true, passo: expect.any(String), gravado: '\\\\srv-ficticio\\VFX\\PROJETOS\\ESPORTES\\COPA_DO_VALE' });
     expect((await daAtracao(VALE))!.faltas.map((f) => f.campo)).toEqual(['output']);
     const ficha = (await cadastro()).atracoes.find((a) => a.id === vale)!;
     expect(ficha.campos.projeto).toBe('/Volumes/VFX/PROJETOS/ESPORTES/COPA_DO_VALE');
@@ -231,6 +232,38 @@ describe('a aba Atrações das Pendências', () => {
     const [passo] = (await ler()).itens.resolvidos;
     expect(passo.itens[0].naoDesfaz).toMatch(/O output mudou desde então/);
     expect((await post('/api/pendencias/desfazer', { passo: passo.id })).status).toBe(409);
+  });
+
+  it('a pasta local e o caminho que começa numa pasta são recusados, como na tela', async () => {
+    const { post, cadastrar } = await preparado();
+    const vale = await cadastrar(VALE, ['COPA VALE'], 'ESPORTES');
+    for (const valor of ['/Users/fulano/Desktop/COPA_DO_VALE', '/VFX/PROJETOS/ESPORTES/COPA_DO_VALE', '\\VFX\\PROJETOS\\ESPORTES\\COPA_DO_VALE']) {
+      const r = await post('/api/pendencias/atracao', { atracao: vale, campo: 'projeto', valor });
+      expect(r.status, valor).toBe(400);
+      expect((await r.json()).erro).toBe('O projeto é o caminho inteiro, desde o servidor, o volume ou a letra do disco.');
+    }
+  });
+
+  it('não grava por cima do caminho que outra pessoa gravou na ficha com a tela aberta', async () => {
+    const { post, cadastrar, cadastro } = await preparado();
+    const vale = await cadastrar(VALE, ['COPA VALE'], 'ESPORTES');
+    const daFicha = '\\\\srv-ficticio\\VFX\\PROJETOS\\ESPORTES\\COPA_VALE_DA_FICHA';
+    expect((await post(`/api/cadastros/atracoes/${vale}`, { campos: { projeto: daFicha } }, 'PATCH')).status).toBe(200);
+    const r = await post('/api/pendencias/atracao', { atracao: vale, campo: 'projeto', valor: '\\\\srv-ficticio\\VFX\\PROJETOS\\ESPORTES\\COPA_DO_VALE' });
+    expect(r.status).toBe(409);
+    expect((await r.json()).erro).toBe(`A atração já tem projeto: ${daFicha}.`);
+    expect((await cadastro()).atracoes.find((a) => a.id === vale)!.campos.projeto).toBe(daFicha);
+  });
+
+  it('o caminho vai como veio, com os dois espaços de dentro; o longo demais é recusado, sem cortar', async () => {
+    const { post, cadastrar, cadastro } = await preparado();
+    const vale = await cadastrar(VALE, ['COPA VALE'], 'ESPORTES');
+    const comDois = '\\\\srv-ficticio\\EDIT_IN_PLACE\\OUTPUT\\ESPORTES\\C#  ABERTA';
+    expect((await post('/api/pendencias/atracao', { atracao: vale, campo: 'output', valor: comDois })).status).toBe(200);
+    expect((await cadastro()).atracoes.find((a) => a.id === vale)!.campos.output).toBe(comDois);
+    const longo = await post('/api/pendencias/atracao', { atracao: vale, campo: 'projeto', valor: `\\\\srv-ficticio\\VFX\\${'X'.repeat(200)}` });
+    expect(longo.status).toBe(400);
+    expect((await cadastro()).atracoes.find((a) => a.id === vale)!.campos.projeto).toBe('');
   });
 
   it('gravar o caminho deixa no log a mesma linha que a ficha da atração deixa', async () => {

@@ -10,16 +10,18 @@
    - O palpite da categoria: o das atrações com uma palavra marcante do nome em comum (o ano, o número e a palavra
      genérica não contam), pela regra única do `categoriaSugerida` (a mesma do "Cadastrar «nome»").
    - O palpite do caminho (#601): só a parte certa, até a pasta da categoria (`caminhoDasPendencias.ts`), tirada dos
-     caminhos das outras atrações da mesma categoria; sem categoria ou sem a parte certa, nenhum.
+     caminhos de rede calculados das outras atrações da mesma categoria (o digitado pode ser uma letra de disco, que
+     não vira o caminho do Mac). Sempre incerto, com "Complete o caminho"; sem categoria ou sem a parte certa, nenhum.
    - As Produções que a key liga: as Produções sem atração cuja claquete acha esta atração com as keys dela somadas às
      de todas (a mesma leitura da cabeça da claquete do servidor, `atracaoPelaEstrutura`).
    Só sintaxe que o Node apaga. */
-import { keyComparavel } from './atracoesDaConfiguracao.ts';
+import { keyComparavel, type PastaDaArea } from './atracoesDaConfiguracao.ts';
 import { parteCerta } from './caminhoDasPendencias.ts';
 import { palavrasDaBusca } from './buscaDoCard.ts';
 import { cabecaComparavel, keyNaLeitura, keysQueAbrem, nomeNoTrecho, tamanhoDaKeyQueAbre, type AtracaoComKeys } from './estruturaDaClaquete.ts';
 import { categoriaSugerida } from './ligarAtracao.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
+import { PASTAS_DAS_ATRACOES } from './pastasDasAtracoes.ts';
 import type { Praca } from './pracas.ts';
 
 /** A sugestão para uma falta. Com aviso, o palpite é incerto: leva o "?" e nunca o check. */
@@ -28,26 +30,24 @@ export interface Palpite<V> {
   aviso?: string;
 }
 
-/** As pastas da atração que as Pendências completam (#601): o projeto e o output. */
-export type CampoDoCaminho = 'projeto' | 'output';
-export const CAMPOS_DO_CAMINHO: readonly CampoDoCaminho[] = ['projeto', 'output'];
-
-/** O caminho que falta: só a parte certa (`certo`, até a pasta da categoria, com a barra no fim); sem ela, nenhuma
-    sugestão. */
-export interface FaltaDoCaminho {
-  campo: CampoDoCaminho;
-  certo?: string;
+/** O valor de cada campo que as Pendências completam numa atração: as keys são uma lista; o caminho de cada área das
+    pastas (#601) e a categoria, um texto. */
+export interface ValoresDaAtracao extends Record<PastaDaArea, string> {
+  keys: string[];
+  categoria: string;
 }
 
-/** O que falta numa atração, com o palpite: as keys são uma lista, a categoria um nome, o caminho a parte certa. */
-export type FaltaDaAtracao = { campo: 'keys'; palpite?: Palpite<string[]> } | FaltaDoCaminho | { campo: 'categoria'; palpite?: Palpite<string> };
+export type CampoDaAtracao = keyof ValoresDaAtracao;
 
-export type CampoDaAtracao = FaltaDaAtracao['campo'];
+/** O que falta numa atração, com o palpite: as keys, uma lista; o caminho, só a parte certa (até a pasta da categoria,
+    com a barra no fim); a categoria, um nome. */
+export type FaltaDaAtracao = { [C in CampoDaAtracao]: { campo: C; palpite?: Palpite<ValoresDaAtracao[C]> } }[CampoDaAtracao];
 
-export const ehFaltaDoCaminho = (f: FaltaDaAtracao): f is FaltaDoCaminho => (CAMPOS_DO_CAMINHO as readonly string[]).includes(f.campo);
+/** O que se grava numa atração pelas Pendências. */
+export type GravarNaAtracao = { [C in CampoDaAtracao]: { campo: C; valor: ValoresDaAtracao[C] } }[CampoDaAtracao];
 
-/** O que se grava numa atração pelas Pendências: as keys (a lista), o caminho ou a categoria. */
-export type GravarNaAtracao = { campo: 'keys'; valor: string[] } | { campo: CampoDoCaminho; valor: string } | { campo: 'categoria'; valor: string };
+/** As áreas das pastas, na ordem do cartão. */
+const AREAS: readonly PastaDaArea[] = PASTAS_DAS_ATRACOES.map((p) => p.area);
 
 /** Uma Produção sem atração, como o contexto da atração mostra. */
 export interface ProducaoSemAtracao {
@@ -80,7 +80,9 @@ export interface AtracaoDoCadastro {
   acervo?: string;
   keys: readonly { key: string }[];
   /** o campo digitado de cada área das pastas ('' vazio); a área sem campo digitado não vem, e não falta */
-  pastas?: Partial<Record<CampoDoCaminho, string>>;
+  pastasDigitadas?: Partial<Record<PastaDaArea, string>>;
+  /** o caminho de rede calculado de cada área (o do Windows, `\\servidor\…`), de onde sai a parte certa */
+  pastasDeRede?: Partial<Record<PastaDaArea, string>>;
 }
 
 /** Uma key do Sem cadastro: a key das claquetes que não acharam atração, as claquetes e a atração parecida. */
@@ -94,21 +96,28 @@ export interface KeySemCadastro {
 }
 
 /** O que falta na atração, na ordem dos campos do cartão. O acervo nunca falta: vazio vale "próprio". */
-export function faltasDaAtracao(a: Pick<AtracaoDoCadastro, 'categoria' | 'keys' | 'pastas'>): CampoDaAtracao[] {
-  const caminhos = CAMPOS_DO_CAMINHO.filter((c) => a.pastas?.[c] !== undefined && !a.pastas[c]!.trim());
+export function faltasDaAtracao(a: Pick<AtracaoDoCadastro, 'categoria' | 'keys' | 'pastasDigitadas'>): CampoDaAtracao[] {
+  const caminhos = AREAS.filter((c) => a.pastasDigitadas?.[c] !== undefined && !a.pastasDigitadas[c]!.trim());
   return [...(a.keys.some((k) => k.key.trim()) ? [] : (['keys'] as const)), ...caminhos, ...((a.categoria ?? '').trim() ? [] : (['categoria'] as const))];
 }
 
-/** Os caminhos de cada área, por categoria: de onde sai a parte certa. */
-function caminhosPorCategoria(atracoes: readonly AtracaoDoCadastro[]): Map<string, Record<CampoDoCaminho, string[]>> {
-  const indice = new Map<string, Record<CampoDoCaminho, string[]>>();
+/** Os caminhos de rede de cada área, por categoria: de onde sai a parte certa. */
+function caminhosPorCategoria(atracoes: readonly AtracaoDoCadastro[]): Map<string, Record<PastaDaArea, string[]>> {
+  const indice = new Map<string, Record<PastaDaArea, string[]>>();
   for (const a of atracoes) {
     const categoria = (a.categoria ?? '').trim();
     if (!categoria) continue;
     const daCategoria = indice.get(categoria) ?? indice.set(categoria, { projeto: [], output: [] }).get(categoria)!;
-    for (const c of CAMPOS_DO_CAMINHO) if (a.pastas?.[c]?.trim()) daCategoria[c].push(a.pastas[c]!.trim());
+    for (const c of AREAS) if (a.pastasDeRede?.[c]?.trim()) daCategoria[c].push(a.pastasDeRede[c]!.trim());
   }
   return indice;
+}
+
+/** O palpite do caminho de uma área: só a parte certa, sempre incerto (falta completar). */
+function palpiteDoCaminho(porCategoria: Map<string, Record<PastaDaArea, string[]>>, categoria: string | undefined, area: PastaDaArea): Palpite<string> | undefined {
+  const c = (categoria ?? '').trim();
+  const certo = c ? parteCerta(porCategoria.get(c)?.[area] ?? [], c) : undefined;
+  return certo ? { valor: certo, aviso: 'Complete o caminho' } : undefined;
 }
 
 /** O nome começa pela key, palavra por palavra. */
@@ -197,21 +206,19 @@ export function atracoesComFalta({ atracoes, semCadastro = [], producoesSemAtrac
   const indice = indiceDasPalavras(atracoes);
   const caminhos = caminhosPorCategoria(atracoes);
   const montadas = comFalta.map((x) => {
-    const faltas = x.campos.map((campo): FaltaDaAtracao => {
-      if (campo === 'keys') {
-        const palpite = palpiteDasKeys(x.a.nome, semCadastro, nomes);
-        return palpite ? { campo, palpite } : { campo };
-      }
-      if (campo === 'projeto' || campo === 'output') {
-        const daCategoria = caminhos.get((x.a.categoria ?? '').trim())?.[campo];
-        const certo = daCategoria && parteCerta(daCategoria, x.a.categoria!);
-        return certo ? { campo, certo } : { campo };
-      }
-      const palpite = palpiteDaCategoria(x.a.nome, atracoes, indice);
-      return palpite ? { campo, palpite } : { campo };
+    // sem key de hoje, a falta das keys sempre está lá: o palpite dela também testa as Produções que a key liga
+    const dasKeys = x.keys.length ? undefined : palpiteDasKeys(x.a.nome, semCadastro, nomes);
+    const palpite: { [C in CampoDaAtracao]: () => Palpite<ValoresDaAtracao[C]> | undefined } = {
+      keys: () => dasKeys,
+      projeto: () => palpiteDoCaminho(caminhos, x.a.categoria, 'projeto'),
+      output: () => palpiteDoCaminho(caminhos, x.a.categoria, 'output'),
+      categoria: () => palpiteDaCategoria(x.a.nome, atracoes, indice),
+    };
+    const faltas = x.campos.map((campo) => {
+      const p = palpite[campo]();
+      return (p ? { campo, palpite: p } : { campo }) as FaltaDaAtracao;
     });
-    const palpiteDeKeys = faltas.find((f): f is Extract<FaltaDaAtracao, { campo: 'keys' }> => f.campo === 'keys')?.palpite?.valor;
-    return { x, faltas, testadas: x.keys.length ? x.keys : ((palpiteDeKeys ?? []) as readonly string[]) };
+    return { x, faltas, testadas: x.keys.length ? x.keys : (dasKeys?.valor ?? []) };
   });
   const todas: AtracaoComKeys[] = atracoes.map((a) => ({ nome: a.nome, chaves: a.keys.map((k) => k.key).filter((k) => k.trim()) }));
   const ligadas = producoesQueAsKeysLigam(new Map(montadas.map((m) => [m.x.a.nome, m.testadas])), todas, producoesSemAtracao, pracas);

@@ -5,10 +5,11 @@ import { caminhosNoSistema } from '../modelo/caminhoDasPendencias';
 import type { AtracaoDasPendencias, GravarNaAtracao } from '../modelo/faltasDasAtracoes';
 import { horaEmSaoPaulo } from '../modelo/pauta';
 import { pracaComDe, pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
-import { abaInicial, CAMPO_DA_PRODUCAO, doMesmoRoteiro, faltaResolvida, LISTAS_A_RESOLVER, pendencias, RESOLVIDOS, temProducao, vizinhosDe, type CampoDaProducao, type CardComProducao, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type IdDaLista, type ItemDa, type ItemDoPasso, type PassoResolvido, type ProducaoDasPendencias } from '../modelo/pendencias';
+import { abaInicial, CAMPO_DA_PRODUCAO, doMesmoRoteiro, faltaResolvida, LISTAS_A_RESOLVER, MAXIMO_DO_LOTE, pendencias, RESOLVIDOS, temProducao, vizinhosDe, type CampoDaProducao, type CardComProducao, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type IdDaLista, type ItemDa, type ItemDoPasso, type PassoResolvido, type ProducaoDasPendencias } from '../modelo/pendencias';
 import { redatoresConhecidos } from '../modelo/vocabularios';
 import { apagarOCard, useApagadas, useRelerQuandoMudar, voltaram } from './apagarDoCard';
 import { AtracaoComFalta } from './AtracaoComFalta';
+import { BLOCO_DAS_MARCADAS, BlocoDasProducoes } from './BlocoDasProducoes';
 import { Dobra } from './ArtesQueRecolhem';
 import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
@@ -17,15 +18,14 @@ import { ComparacaoDosCards } from './ComparacaoDosCards';
 import { DialogoRecriar } from './DialogoRecriar';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { Icone } from './icones';
+import { useMarcar } from './marcar';
 import { AbaDaLista, BolinhaDeEstado, NadaNaBusca, NadaNoFiltro, PilulaDeFiltro, Vazio } from './pecas';
 import { useCadastroDeAtracao } from './cadastroDeAtracao';
-import { useLoteDasProducoes } from './loteDasProducoes';
 import { usePassoDasPendencias } from './passoDasPendencias';
-import type { OpcoesDoCadastro } from './pecasDosCadastros';
-import { ProducaoComFalta } from './ProducaoComFalta';
+import { ProducaoComFalta, type CadastrarNaFalta } from './ProducaoComFalta';
 import { SeloDaPraca } from './SeloDaPraca';
 import { useMedia } from './useMedia';
-import { SISTEMA_DE_QUEM_VE } from './util';
+import { focarPelaTela, SISTEMA_DE_QUEM_VE } from './util';
 import { DURACAO_VAGA, Vagas } from './vagas';
 import './pendencias.css';
 
@@ -40,8 +40,8 @@ import './pendencias.css';
    sistema de quem vê.
    Nas Produções (#597, #598), cada Produção com falta com os seletores do card aberto (`ProducaoComFalta`); as pílulas
    filtram pelo que falta. Escolher grava, a falta sai na hora (o item sai quando não falta mais nada) e o foco passa ao
-   seletor seguinte. A pessoa marca várias (#599, o `useLoteDasProducoes`), e com duas ou mais elas se juntam no bloco
-   das marcadas, no alto, que grava em todas num passo só.
+   seletor seguinte. A pessoa marca várias (#599, o `useMarcar`), e com duas ou mais elas se juntam no bloco das
+   marcadas (`BlocoDasProducoes`), no alto, que grava em todas num passo só: uma Produção é um lote de uma.
 
    Todo passo das listas (gravar nas Atrações, escolher nas Produções, as saídas da Manutenção) vai pelo
    `usePassoDasPendencias`: o servidor guarda o passo nos Resolvidos, o item sai, a recusa fica nele e a caixinha
@@ -69,7 +69,7 @@ const comFoco = (id: string) => `[data-linha="${id}"] [data-foco]`;
 
 const TODAS_AS_PRACAS = 'todas';
 const LARGO = '(min-width: 1100px)';
-const NADA: EntradaDasPendencias = { itens: { atracoes: [], producoes: [], duplicadas: [], manutencao: [], resolvidos: [] }, desligadas: [], atracoes: [], categorias: [] };
+const NADA: EntradaDasPendencias = { itens: { atracoes: [], producoes: [], duplicadas: [], manutencao: [], resolvidos: [] }, desligadas: [], atracoes: [], categorias: [], caminhos: [] };
 /** O foco espera a vaga que fecha e a que abre, com folga para a máquina ocupada. */
 const ESPERA_DO_FOCO = 4 * DURACAO_VAGA;
 
@@ -95,20 +95,21 @@ function focarOPrimeiro(raiz: HTMLElement, seletores: string[]) {
     for (const x of raiz.querySelectorAll<HTMLElement>(s)) {
       const el = x.matches(FOCAVEL) ? x : x.querySelector<HTMLElement>(FOCAVEL);
       if (!el || el.closest('.saindo')) continue;
-      el.focus();
+      focarPelaTela(el);
       if (document.activeElement === el) return true;
     }
   return false;
 }
 
+/** O foco de ninguém: no corpo da página ou no item que sai (a vaga que fecha). */
+const focoSolto = () => !document.activeElement || document.activeElement === document.body || !!document.activeElement.closest('.saindo');
+
 /** Como o `focarOPrimeiro`; sem nenhum na tela ainda (o fim da lista só entra quando a última vaga fecha), espera ele
     aparecer, enquanto ninguém pôs o foco em outro lugar. */
 function focarQuandoAparecer(raiz: HTMLElement, seletores: string[]) {
   if (focarOPrimeiro(raiz, seletores)) return;
-  // o foco que ficou no item que sai (a vaga que fecha) também está solto
-  const solto = () => !document.activeElement || document.activeElement === document.body || !!document.activeElement.closest('.saindo');
   const mo = new MutationObserver(() => {
-    if (!solto() || focarOPrimeiro(raiz, seletores)) mo.disconnect();
+    if (!focoSolto() || focarOPrimeiro(raiz, seletores)) mo.disconnect();
   });
   // o controle desligado enquanto o passo vai religa sem mudar a árvore
   mo.observe(raiz, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
@@ -304,33 +305,74 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
     focarDepoisDe(raiz.current, p.itens.producoes.map((y) => y.id), x.id, seletorDa, outro);
   };
 
-  /** Escolhe o que falta: a falta sai na hora e a caixinha oferece o Desfazer (sem ela, no cadastro: a dele desfaz). O
-      redator é do Roteiro: sai a falta de todas as Produções dele. */
-  const preencher = (x: ProducaoDasPendencias, campo: CampoDaProducao, valor: string, comCaixinha = true) => {
-    const juntas = campo === 'redator' ? doMesmoRoteiro((entrada?.itens.producoes ?? [x]).filter((y) => y.faltas.includes(campo)), x) : [x];
+  /**
+   * Grava o `valor` no `campo` das Produções `alvo`, num passo só (uma Produção é um lote de uma): a falta sai na hora,
+   * e a caixinha oferece o Desfazer (sem ela, no cadastro: a dele desfaz). O redator é do Roteiro: o servidor grava em
+   * todas as Produções dele, e a falta sai de todas. `item`: onde ficam a recusa e o "ocupado".
+   */
+  const gravarNasProducoes = (alvo: readonly ProducaoDasPendencias[], campo: CampoDaProducao, valor: string, { item, comCaixinha = true, depois, desfeito }: { item: string; comCaixinha?: boolean; depois?: () => void; desfeito?: () => void }) => {
+    const comFalta = (entrada?.itens.producoes ?? alvo).filter((y) => y.faltas.includes(campo));
+    const juntas = campo === 'redator' ? [...new Map(alvo.flatMap((x) => doMesmoRoteiro(comFalta, x)).map((y) => [y.id, y])).values()] : alvo;
     return passo.dar({
-      item: x.id,
+      item,
       saem: juntas.map((y) => faltaResolvida(y.id, campo)),
-      pedir: () => preencherNasPendencias(juntas.map((y) => y.id), campo, valor),
+      pedir: () => preencherNasPendencias(alvo.map((x) => x.id), campo, valor),
       frase: comCaixinha ? (
-        <>
-          <b>{juntas.map((y) => y.claquete).join(', ')}</b> {CAMPO_DA_PRODUCAO[campo].feito(valor)}
-        </>
+        alvo.length > 1 ? (
+          <>
+            <b>{juntas.length} Produções</b>: {CAMPO_DA_PRODUCAO[campo].nome.toLowerCase()} {valor}
+          </>
+        ) : (
+          <>
+            <b>{juntas.map((y) => y.claquete).join(', ')}</b> {CAMPO_DA_PRODUCAO[campo].feito(valor)}
+          </>
+        )
       ) : undefined,
-      depois: () => focarDepoisDaFalta(x, campo),
+      depois,
+      desfeito,
     });
   };
 
-  /** O "Cadastrar «nome»" do seletor de atração: cadastra e liga; a caixinha do cadastro tira o cadastro, e o servidor
-      volta a Produção a como estava. */
-  const cadastrarNaFalta = (x: ProducaoDasPendencias) =>
+  /** O "Cadastrar «nome»" do seletor de atração: cadastra e liga pelo `ligar`; a caixinha do cadastro tira o cadastro, e
+      o servidor volta as Produções a como estavam. */
+  const cadastrarELigar = (item: string, ligar: (atracao: string) => Promise<unknown>): CadastrarNaFalta | undefined =>
     cadastro.cadastrar &&
-    ((nome: string, opcoes: OpcoesDoCadastro) => {
-      passo.semRecusa(x.id);
-      return cadastro.cadastrar!(nome, { ...opcoes, ligar: async (cadastrada) => ((await preencher(x, 'atracao', cadastrada, false)) ? () => void ler() : undefined) });
+    ((nome, opcoes) => {
+      passo.semRecusa(item);
+      return cadastro.cadastrar!(nome, { ...opcoes, ligar: async (cadastrada) => ((await ligar(cadastrada)) ? () => void ler() : undefined) });
     });
 
-  /** Grava a falta de uma atração; o foco passa à falta seguinte do cartão, ao cartão seguinte ou ao fim da lista. */
+  /** Escolhe o que falta numa Produção; o foco passa ao seletor seguinte. */
+  const preencher = (x: ProducaoDasPendencias, campo: CampoDaProducao, valor: string, comCaixinha = true) => gravarNasProducoes([x], campo, valor, { item: x.id, comCaixinha, depois: () => focarDepoisDaFalta(x, campo) });
+
+  const marca = useMarcar({ itens: p.itens.producoes, chave: (x) => x.id, nome: (x) => x.claquete, ativa: aba === 'producoes', maximo: MAXIMO_DO_LOTE });
+
+  /** Escolhe no bloco: grava nas marcadas que têm a falta. As que saem da lista deixam de estar marcadas (a que ainda
+      tem outra falta continua), e o Desfazer da caixinha devolve o grupo marcado. O foco passa ao outro seletor do
+      bloco, aos seletores da lista ou ao fim dela. */
+  const gravarNoBloco = async (campo: CampoDaProducao, valor: string, comCaixinha = true) => {
+    const alvo = marca.marcadas.filter((x) => x.faltas.includes(campo));
+    const ids = alvo.map((x) => x.id);
+    const outro = `[data-linha="${BLOCO_DAS_MARCADAS}"] .pd-seletor:not([data-campo="${campo}"]) button`;
+    const r = await gravarNasProducoes(alvo, campo, valor, {
+      item: BLOCO_DAS_MARCADAS,
+      comCaixinha,
+      depois: () => focarDepoisDe(raiz.current, [BLOCO_DAS_MARCADAS, ...marca.naLista.map((x) => x.id)], BLOCO_DAS_MARCADAS, seletorDa, [outro]),
+      desfeito: () => marca.juntar(ids),
+    });
+    marca.soltarAsQueSairem(ids);
+    return r;
+  };
+
+  /** A pílula liga ou desliga o filtro, e a marcação recomeça. */
+  const trocarFiltro = (id: string) => {
+    setFiltro((x) => (x === id ? null : id));
+    marca.desmarcarTodas();
+  };
+
+  /** Grava a falta de uma atração; o foco passa à falta seguinte do cartão, ao cartão seguinte ou ao fim da lista, só se
+      ele estiver solto ou na falta que gravou: quem já foi para outro campo (o output, a lupa) segue nele, e o campo
+      que perderia o foco não grava o que está pela metade. */
   const gravarNaAtracao = (a: AtracaoDasPendencias, g: GravarNaAtracao, mesmoAssim: boolean) =>
     passo.dar({
       item: a.id,
@@ -340,21 +382,13 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
           <b>{a.nome}</b>: {g.campo} {g.campo === 'keys' ? g.valor.join(', ') : g.valor}
         </>
       ),
-      depois: (r) => void (r && 'passo' in r && focarDepoisDe(raiz.current, p.itens.atracoes.map((x) => x.id), a.id, comFoco, [comFoco(a.id)])),
+      depois: (r) => {
+        const naFalta = !!document.activeElement?.closest(`[data-linha="${a.id}"] [data-campo="${g.campo}"]`);
+        if (r && 'passo' in r && (focoSolto() || naFalta)) focarDepoisDe(raiz.current, p.itens.atracoes.map((x) => x.id), a.id, comFoco, [comFoco(a.id)]);
+      },
     });
 
   const opcoesDaFalta = { atracao: entrada?.atracoes ?? [], redator: redatoresConhecidos };
-  const lote = useLoteDasProducoes({
-    producoes: p.itens.producoes,
-    todas: entrada?.itens.producoes ?? [],
-    filtro,
-    repetidas: p.repetidas,
-    opcoes: opcoesDaFalta,
-    passo,
-    cadastro,
-    ler,
-    focar: (seletores) => raiz.current && focarQuandoAparecer(raiz.current, seletores),
-  });
 
   /** O "ver" do Também: o caso abre nas Duplicadas, e o foco vai a ele quando a aba aparece (rola até ele). */
   const verOCaso = (caso: string) => {
@@ -385,7 +419,7 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
         desfazer={(feito) => passo.desfazer(a.id, feito)}
       />
     ),
-    producoes: (x) => <ProducaoComFalta producao={x} repetida={p.repetidas.has(x.claquete)} opcoes={opcoesDaFalta} escolher={(campo, valor) => void preencher(x, campo, valor)} cadastrar={{ atracao: cadastrarNaFalta(x) }} recusa={passo.recusas[x.id]} marca={lote.doItem(x)} />,
+    producoes: (x) => <ProducaoComFalta producao={x} repetida={p.repetidas.has(x.claquete)} opcoes={opcoesDaFalta} escolher={(campo, valor) => void preencher(x, campo, valor)} cadastrar={{ atracao: cadastrarELigar(x.id, (atracao) => preencher(x, 'atracao', atracao, false)) }} recusa={passo.recusas[x.id]} marca={marca.doItem(x)} />,
     duplicadas: (c) => {
       const aberto = ativo === c.id;
       return (
@@ -478,7 +512,7 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
           {pilulas.length > 0 && (
             <div className="pd-pilulas" role="group" aria-label="Filtrar pelo que falta">
               {pilulas.map((f) => (
-                <PilulaDeFiltro key={f.id} ligado={filtro === f.id} alternar={() => (setFiltro((x) => (x === f.id ? null : f.id)), lote.desmarcarTodas())}>
+                <PilulaDeFiltro key={f.id} ligado={filtro === f.id} alternar={() => trocarFiltro(f.id)}>
                   {f.nome}
                 </PilulaDeFiltro>
               ))}
@@ -493,8 +527,9 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
         <div className="pd-corpo" data-painel={casoAberto ? true : undefined}>
           <div className="pd-lista" aria-busy={!entrada || undefined}>
             {/* uma fila por aba: o item que fecha a vaga é desenhado pela linha da lista dele */}
-            {entrada && aba === 'producoes' && lote.bloco}
-            {entrada && <Fila key={aba} id={aba} itens={aba === 'producoes' ? lote.naLista : p.itens[aba]} linhas={linhas} vazio={aba === 'producoes' && lote.emBloco ? undefined : fim} />}
+            {entrada && aba === 'producoes' && <BlocoDasProducoes marca={marca} filtro={filtro} repetidas={p.repetidas} opcoes={opcoesDaFalta} gravar={(campo, valor) => void gravarNoBloco(campo, valor)} cadastrar={cadastrarELigar(BLOCO_DAS_MARCADAS, (atracao) => gravarNoBloco('atracao', atracao, false))} recusa={passo.recusas[BLOCO_DAS_MARCADAS]} />}
+            {/* com todas no bloco, a lista fica vazia sem o fim: ainda há o que resolver */}
+            {entrada && <Fila key={aba} id={aba} itens={aba === 'producoes' ? marca.naLista : p.itens[aba]} linhas={linhas} vazio={aba === 'producoes' && marca.emBloco ? undefined : fim} />}
           </div>
           {casoAberto && (
             <aside className="pd-painel" aria-label={casoAberto.titulo}>

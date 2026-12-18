@@ -1,4 +1,5 @@
 import { flushSync } from 'react-dom';
+import type { Sistema } from '../modelo/caminhosDoCard';
 import type { Meta } from '../modelo/tipos';
 import { periodoDaClaquete, semAcento } from '../modelo/vocabularios';
 
@@ -129,13 +130,27 @@ export const chaveDeBusca = (s: string) =>
     .replace(/[^A-Z0-9]+/g, ' ')
     .trim();
 
+/** Os elementos que estão recebendo o foco da tela, não da pessoa (#601). */
+const focadosPelaTela = new WeakSet<Element>();
+/** O foco que a tela passa sozinha (depois de gravar, o seguinte da fila): marcado enquanto chega, para quem abre algo
+    no foco da pessoa (a lista do `CampoDeCaminho`) não abrir nele. */
+export function focarPelaTela(el: HTMLElement) {
+  focadosPelaTela.add(el);
+  el.focus();
+  focadosPelaTela.delete(el);
+}
+/** O foco que chega agora veio da tela (`focarPelaTela`), não da pessoa. */
+export const focoPelaTela = (el: Element) => focadosPelaTela.has(el);
+
 export const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 /** O sistema de quem usa é o do Mac (o iPhone e o iPad também): os atalhos se escrevem com ⌘ ⌥ ⇧ ⌃ e ↩. */
 export const ehMac = typeof navigator !== 'undefined' && /mac|iphone|ipad/i.test((navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform || navigator.platform || navigator.userAgent || '');
-const SISTEMA_NO_ENDERECO = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('sistema');
-/** O sistema dos caminhos de quem vê: o Mac no Mac; sem saber, o Windows. Para conferir o outro, `?sistema=mac` ou
-    `?sistema=win` no endereço (#601). */
-export const SISTEMA_DE_QUEM_VE: 'win' | 'mac' = SISTEMA_NO_ENDERECO === 'mac' || SISTEMA_NO_ENDERECO === 'win' ? SISTEMA_NO_ENDERECO : ehMac ? 'mac' : 'win';
+// só no Vite de desenvolvimento (o e2e e a Vitrine): em produção, um link com o ?sistema= não troca o sistema de ninguém
+const SISTEMA_NO_ENDERECO = import.meta.env.DEV && typeof location !== 'undefined' ? new URLSearchParams(location.search).get('sistema') : null;
+/** O sistema dos caminhos de quem vê (#233: a troca Windows / Mac saiu): o Mac no Mac; sem saber, o Windows. Vale para
+    todo caminho à vista; a pasta que só existe no outro sistema aparece nele, com o "só no …". No e2e e na Vitrine,
+    `?sistema=mac` ou `?sistema=win` no endereço confere o outro (#601). */
+export const SISTEMA_DE_QUEM_VE: Sistema = SISTEMA_NO_ENDERECO === 'mac' || SISTEMA_NO_ENDERECO === 'win' ? SISTEMA_NO_ENDERECO : ehMac ? 'mac' : 'win';
 const MODIFICADORES_DO_MAC: Record<string, string> = { Mod: '⌘', Shift: '⇧', Alt: '⌥', Ctrl: '⌃' };
 const MODIFICADORES_DO_PC: Record<string, string> = { Mod: 'Ctrl', Shift: 'Shift', Alt: 'Alt', Ctrl: 'Ctrl' };
 /**

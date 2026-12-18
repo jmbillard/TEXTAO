@@ -1,4 +1,6 @@
 import { useState, type ComponentProps, type ReactNode } from 'react';
+import { caminhosNoSistema } from '../../modelo/caminhoDasPendencias';
+import { SISTEMA_DE_QUEM_VE } from '../util';
 import { useTelaDeCelular } from '../faixa';
 import type { ItemDoTempoComAcoes } from '../LinhaDoTempoDoCard';
 import type { PessoaDoCard } from '../pecasDoCard';
@@ -43,8 +45,9 @@ import type { AtracaoDasPendencias, GravarNaAtracao } from '../../modelo/faltasD
 import { ConfirmarApagar } from '../ConfirmarApagar';
 import { DialogoRecriar } from '../DialogoRecriar';
 import type { CardNaComparacao, ProducaoDasPendencias } from '../../modelo/pendencias';
-import { CampoQueFalta, nomeDaProducao, ProducaoComFalta } from '../ProducaoComFalta';
-import { BlocoDasMarcadas, useMarcar } from '../marcar';
+import { ProducaoComFalta } from '../ProducaoComFalta';
+import { useMarcar } from '../marcar';
+import { BlocoDasProducoes } from '../BlocoDasProducoes';
 import { ValorDoSeletor } from '../ValorDoSeletor';
 import { EscolhaDoEstilo } from '../EstiloVisual';
 import { RecomecarADemo } from '../RecomecarADemo';
@@ -533,32 +536,12 @@ const PRODUCOES_QUE_MARCAM = [
   producaoSemAtracao('m3', 'Mesa Posta 12/12 SP', 'SP', { faltas: ['redator'], entrega: null }),
 ];
 function ProducoesQueMarcam({ iniciais = [] }: { iniciais?: string[] }) {
-  const marca = useMarcar(PRODUCOES_QUE_MARCAM.map((x) => x.id), iniciais);
-  const marcadas = PRODUCOES_QUE_MARCAM.filter((x) => marca.marcadas.includes(x.id));
-  const emBloco = marcadas.length > 1;
+  const marca = useMarcar({ itens: PRODUCOES_QUE_MARCAM, chave: (x) => x.id, nome: (x) => x.claquete, iniciais });
   return (
     <div className="pendencias">
-      <BlocoDasMarcadas
-        itens={marcadas}
-        chave={(x) => x.id}
-        nome={(x) => x.claquete}
-        linha={(x) => nomeDaProducao(x, false)}
-        titulo={(n) => `${n} Produções marcadas`}
-        rotulo="Produções marcadas"
-        seletores={
-          <div className="pd-producao-seletores">
-            {(['atracao', 'redator'] as const).map((c) => (
-              <div key={c} className="pd-producao-coluna">
-                {marcadas.some((x) => x.faltas.includes(c)) && <CampoQueFalta campo={c} de="Produções marcadas" opcoes={OPCOES_DA_VITRINE[c]} escolher={nada} />}
-              </div>
-            ))}
-          </div>
-        }
-        desmarcar={(x) => marca.alternar(x.id)}
-        desmarcarTodas={marca.desmarcarTodas}
-      />
-      <Vagas itens={emBloco ? PRODUCOES_QUE_MARCAM.filter((x) => !marcadas.includes(x)) : PRODUCOES_QUE_MARCAM} chave={(x) => x.id}>
-        {(x) => <ProducaoComFalta producao={x} opcoes={OPCOES_DA_VITRINE} escolher={nada} marca={marca.doItem(x.id, x.claquete)} />}
+      <BlocoDasProducoes marca={marca} filtro={null} repetidas={new Set()} opcoes={OPCOES_DA_VITRINE} gravar={nada} />
+      <Vagas itens={marca.naLista} chave={(x) => x.id}>
+        {(x) => <ProducaoComFalta producao={x} opcoes={OPCOES_DA_VITRINE} escolher={nada} marca={marca.doItem(x)} />}
       </Vagas>
     </div>
   );
@@ -592,6 +575,11 @@ const CATEGORIAS_DA_VITRINE = ['ESPORTES', 'FILMES', 'NOVELAS', 'SHOWS'];
 /** Os caminhos da Vitrine (#601): a parte certa até a pasta da categoria e as pastas vizinhas. */
 const CERTO_DA_VITRINE = '\\\\srv-ficticio\\VFX\\PROJETOS\\ESPORTES\\';
 const CAMINHOS_DA_VITRINE = ['COPA_DO_BAIRRO', 'REMO_NA_LAGOA', 'TENIS_DE_MESA'].map((p) => CERTO_DA_VITRINE + p);
+const PALPITE_DA_VITRINE = { valor: CERTO_DA_VITRINE, aviso: 'Complete o caminho' };
+/** Os caminhos no sistema de quem vê, na Vitrine. */
+const CAMINHOS_DE_QUEM_VE = caminhosNoSistema(CAMINHOS_DA_VITRINE, SISTEMA_DE_QUEM_VE);
+/** O caminho na Vitrine: gravar espera um pouco e sempre grava. */
+const gravarCaminhoNaVitrine = async () => (await gravarNaVitrine(''), true);
 const ATRACAO_COM_FALTA: AtracaoDasPendencias = {
   id: 'recVitrine',
   nome: 'Copa das Ruas',
@@ -1233,9 +1221,9 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('a categoria com o palpite firme', () => <FaltaDaCategoria de="Copa das Ruas" palpite={{ valor: 'ESPORTES' }} categorias={CATEGORIAS_DA_VITRINE} gravar={(c) => gravarNaVitrine(c)} />, { largo: true }),
       v('a categoria com o palpite incerto', () => <FaltaDaCategoria de="Show da Laje" palpite={{ valor: 'SHOWS', aviso: 'Só uma atração parecida é desta categoria.' }} categorias={CATEGORIAS_DA_VITRINE} gravar={(c) => gravarNaVitrine(c)} />, { largo: true }),
       v('a categoria sem palpite', () => <FaltaDaCategoria de="Novela Inventada" categorias={CATEGORIAS_DA_VITRINE} gravar={(c) => gravarNaVitrine(c)} />, { largo: true }),
-      v('o caminho com a parte certa: o "?" até completar (o foco abre a lista)', () => <FaltaDoCaminho de="Copa das Ruas" campo="projeto" certo={CERTO_DA_VITRINE} primeira={`${CERTO_DA_VITRINE}COPA_DAS_RUAS`} referencias={CAMINHOS_DA_VITRINE} gravar={nada} />, { largo: true }),
-      v('o caminho sem parte certa: vazio', () => <FaltaDoCaminho de="Novela Inventada" campo="output" referencias={CAMINHOS_DA_VITRINE} gravar={nada} />, { largo: true }),
-      v('o caminho completado: o check de gravar', () => <FaltaDoCaminho de="Copa das Ruas" campo="projeto" certo={CERTO_DA_VITRINE} inicial={`${CERTO_DA_VITRINE}COPA_DAS_RUAS`} referencias={CAMINHOS_DA_VITRINE} gravar={nada} />, { largo: true }),
+      v('o caminho com a parte certa: o "?" até completar (o foco abre a lista)', () => <FaltaDoCaminho de="Copa das Ruas" campo="projeto" palpite={PALPITE_DA_VITRINE} primeira={`${CERTO_DA_VITRINE}COPA_DAS_RUAS`} referencias={CAMINHOS_DA_VITRINE} gravar={gravarCaminhoNaVitrine} />, { largo: true }),
+      v('o caminho sem parte certa: vazio', () => <FaltaDoCaminho de="Novela Inventada" campo="output" referencias={CAMINHOS_DA_VITRINE} gravar={gravarCaminhoNaVitrine} />, { largo: true }),
+      v('o caminho completado: o check de gravar', () => <FaltaDoCaminho de="Copa das Ruas" campo="projeto" palpite={PALPITE_DA_VITRINE} inicial={`${CERTO_DA_VITRINE}COPA_DAS_RUAS`} referencias={CAMINHOS_DA_VITRINE} gravar={gravarCaminhoNaVitrine} />, { largo: true }),
       v('o valor gravado, com "corrigir"', () => (
         <FaltaGravada rotulo="categoria" campo="categoria" corrigir={nada}>
           ESPORTES
@@ -1261,17 +1249,17 @@ export const VITRINE: Record<string, NaVitrine> = {
     variacoes: [
       v('duas faltas, com o contexto', () => (
         <div className="pd-tela">
-          <AtracaoComFalta atracao={ATRACAO_COM_FALTA} categorias={CATEGORIAS_DA_VITRINE} gravar={gravarNoCartaoDaVitrine} desfazer={desfazerNaVitrine} />
+          <AtracaoComFalta atracao={ATRACAO_COM_FALTA} categorias={CATEGORIAS_DA_VITRINE} caminhos={CAMINHOS_DE_QUEM_VE} gravar={gravarNoCartaoDaVitrine} desfazer={desfazerNaVitrine} />
         </div>
       ), { largo: true }),
       v('uma gravada e uma que falta', () => (
         <div className="pd-tela">
-          <AtracaoComFalta atracao={{ ...ATRACAO_COM_FALTA, keys: ['COPA DAS RUAS'], faltas: ATRACAO_COM_FALTA.faltas.slice(1) }} categorias={CATEGORIAS_DA_VITRINE} jaGravados={[{ campo: 'keys', valor: ['COPA DAS RUAS'], passo: '1' }]} gravar={gravarNoCartaoDaVitrine} desfazer={desfazerNaVitrine} />
+          <AtracaoComFalta atracao={{ ...ATRACAO_COM_FALTA, keys: ['COPA DAS RUAS'], faltas: ATRACAO_COM_FALTA.faltas.slice(1) }} categorias={CATEGORIAS_DA_VITRINE} caminhos={CAMINHOS_DE_QUEM_VE} jaGravados={[{ campo: 'keys', valor: ['COPA DAS RUAS'], passo: '1' }]} gravar={gravarNoCartaoDaVitrine} desfazer={desfazerNaVitrine} />
         </div>
       ), { largo: true }),
       v('sem contexto: o nome não abre', () => (
         <div className="pd-tela">
-          <AtracaoComFalta atracao={{ ...ATRACAO_COM_FALTA, nome: 'Novela Inventada', categoria: 'NOVELAS', claquetes: [], ligaveis: [], faltas: [{ campo: 'keys' }] }} categorias={CATEGORIAS_DA_VITRINE} gravar={gravarNoCartaoDaVitrine} desfazer={desfazerNaVitrine} />
+          <AtracaoComFalta atracao={{ ...ATRACAO_COM_FALTA, nome: 'Novela Inventada', categoria: 'NOVELAS', claquetes: [], ligaveis: [], faltas: [{ campo: 'keys' }] }} categorias={CATEGORIAS_DA_VITRINE} caminhos={CAMINHOS_DE_QUEM_VE} gravar={gravarNoCartaoDaVitrine} desfazer={desfazerNaVitrine} />
         </div>
       ), { largo: true }),
     ],

@@ -9,7 +9,7 @@ import { TEABLE_FALSO, teableFalso } from './fixtures/teable-falso.mjs';
 import { criarTrello } from '../servidor/trello.mjs';
 import { darPapel } from './fixtures/papeis';
 import { CABECALHO_DO_VER_COMO } from '../src/modelo/verComo';
-import { pendencias, type EntradaDasPendencias } from '../src/modelo/pendencias';
+import { MAXIMO_DO_LOTE, pendencias, type EntradaDasPendencias } from '../src/modelo/pendencias';
 import { grupoDoCard } from '../src/modelo/duplicadas';
 // @ts-expect-error módulo JS sem tipos
 import { criarTabelaDoRegistro } from '../servidor/copia-do-card.mjs';
@@ -954,6 +954,19 @@ describe('as Produções sem redator (#598)', () => {
     l = await ler();
     expect(l.itens.producoes.filter((x) => x.faltas.includes('redator')).map((x) => x.id).sort()).toEqual([virada, praia, vertical].sort());
     expect(l.itens.resolvidos).toEqual([]);
+  });
+
+  it('o lote cheio (#599): o corpo com 200 ids longos chega; com 201 o servidor diz o máximo; o grande demais diz o limite em KB', async () => {
+    const { post } = await comRoteiros();
+    const ids = (n: number) => Array.from({ length: n }, (_, i) => `rec${String(i).padStart(97, '0')}`);
+    // os ids não existem: o pedido passa do corpo e chega à conferência das Produções
+    const cheio = await post('/api/pendencias/ligar', { producoes: ids(MAXIMO_DO_LOTE), campo: 'atracao', valor: FESTIVAL });
+    expect(cheio.status).toBe(409);
+    const demais = await post('/api/pendencias/ligar', { producoes: ids(MAXIMO_DO_LOTE + 1), campo: 'atracao', valor: FESTIVAL });
+    expect([demais.status, (await demais.json()).erro]).toEqual([400, `Até ${MAXIMO_DO_LOTE} Produções de uma vez.`]);
+    const grande = await post('/api/pendencias/ligar', { producoes: ids(400), campo: 'atracao', valor: FESTIVAL });
+    expect(grande.status).toBe(413);
+    expect((await grande.json()).erro).toMatch(/^Não consegui terminar: Pedido grande demais para guardar \(até 26 KB\)\.$/);
   });
 
   it('o lote da atração (#599): um item por Produção, e a que não tem mais a falta recusa o lote inteiro sem gravar nada', async () => {

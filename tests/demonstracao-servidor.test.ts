@@ -14,6 +14,9 @@ import { abrirBanco, criarApp } from '../servidor/app.mjs';
 import { ADMIN_DA_DEMO, MARCA_DA_DEMO, PESSOAS_DA_DEMO } from '../servidor/demonstracao.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { ATRACOES_DA_DEMO } from '../servidor/demonstracao-dados.mjs';
+import { exportar, pendencias } from '../src/modelo/exportar';
+import type { Roteiro } from '../src/modelo/tipos';
+import { pedeRevisao } from '../src/ui/fila';
 // @ts-expect-error módulo JS sem tipos
 import { comORelogioAndando, criarInstanciaDaDemo, pedirAoApp } from '../servidor/demonstracao-instancia.mjs';
 
@@ -179,6 +182,15 @@ describe('os dados de partida da demonstração (#428)', () => {
     const { campanhas } = (await como(inst, NARA)('/api/campanhas')).corpo as { campanhas: { nome: string; producoes: number }[] };
     expect(campanhas.length).toBeGreaterThanOrEqual(1);
     expect(campanhas[0].producoes).toBeGreaterThanOrEqual(2);
+  });
+
+  it('um roteiro pede revisão, com a pendência que a revisão recalcula do próprio texto (o tour da revisão no celular)', async () => {
+    const teo = como(inst, TEO);
+    const fila = (await teo('/api/roteiros')).corpo as Parameters<typeof pedeRevisao>[0][];
+    const pedem = fila.filter(pedeRevisao);
+    expect(pedem.map((r) => r.id)).toEqual(['demo-de-fora-primeira-pagina']);
+    const roteiro = (await teo('/api/roteiros/demo-de-fora-primeira-pagina')).corpo as Roteiro;
+    expect(roteiro.meta.revisar).toEqual(pendencias(exportar(roteiro)));
   });
 
   it('a Pauta: dias publicados (com hoje), o rascunho de amanhã e o "para escalar"', async () => {

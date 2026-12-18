@@ -18,8 +18,6 @@ export interface PassoNoItem<R extends object> {
   pedir: () => Promise<R>;
   /** a frase da caixinha do Desfazer; sem ela, sem caixinha */
   frase?: ReactNode;
-  /** o servidor aceitou: antes da releitura (o que a tela guarda da resposta) */
-  aceito?: (r: R) => void;
   /** para onde vai o foco, depois do redesenho: com `saem`, logo ao pedir; sem, depois da releitura, com a resposta */
   depois?: (r?: R) => void;
   /** a caixinha desfez o passo */
@@ -28,6 +26,11 @@ export interface PassoNoItem<R extends object> {
 
 const sem = (s: ReadonlySet<string>, fora: readonly string[]) => new Set([...s].filter((x) => !fora.includes(x)));
 const mensagem = (e: unknown, padrao: string) => (e instanceof Error ? e.message : padrao);
+/** o id do passo que a resposta do servidor traz */
+const passoDe = (r: unknown) => {
+  const p = (r as { passo?: unknown } | null)?.passo;
+  return typeof p === 'string' ? p : null;
+};
 
 /** @param reler relê as Pendências (o que o servidor diz depois do passo) */
 export function usePassoDasPendencias(reler: () => Promise<unknown>) {
@@ -67,7 +70,7 @@ export function usePassoDasPendencias(reler: () => Promise<unknown>) {
   };
 
   /** Dá o passo. @returns a resposta do servidor, ou null (recusado: o porquê fica no item) */
-  async function dar<R extends object>({ item, saem = [], pedir, frase, aceito, depois, desfeito }: PassoNoItem<R>): Promise<R | null> {
+  async function dar<R extends object>({ item, saem = [], pedir, frase, depois, desfeito }: PassoNoItem<R>): Promise<R | null> {
     if (indo.current.has(item)) return null;
     indo.current.add(item);
     semRecusa(item);
@@ -75,11 +78,16 @@ export function usePassoDasPendencias(reler: () => Promise<unknown>) {
     setSaindo((s) => new Set([...s, ...saem]));
     if (saem.length && depois) quandoRedesenhar(depois);
     let r: R | null = null;
+    let passo: string | null = null;
+    let texto = frase;
     try {
       r = await pedir();
-      aceito?.(r);
+      passo = passoDe(r);
     } catch (e) {
       recusou(item, e);
+      // parou no meio: o passo traz o que já gravou, e a caixinha diz o que o servidor disse
+      passo = passoDe((e as { corpo?: unknown }).corpo);
+      texto = mensagem(e, '');
     }
     await reler();
     setSaindo((s) => sem(s, saem));
@@ -87,8 +95,7 @@ export function usePassoDasPendencias(reler: () => Promise<unknown>) {
     indo.current.delete(item);
     const resposta = r;
     if (resposta && !saem.length && depois) quandoRedesenhar(() => depois(resposta));
-    const passo = r && 'passo' in r && typeof r.passo === 'string' ? r.passo : null;
-    if (passo && frase) setCaixinha({ id: passo, chave: passo, texto: frase, desfazer: () => void desfazerNaCaixinha(passo, desfeito), fechar: () => fecharA(passo) });
+    if (passo && frase) setCaixinha({ id: passo, chave: passo, texto, desfazer: () => void desfazerNaCaixinha(passo, desfeito), fechar: () => fecharA(passo) });
     return r;
   }
 

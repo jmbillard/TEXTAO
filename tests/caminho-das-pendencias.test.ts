@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { ateACategoria, caminhosNoSistema, fimDoCaminho, parteCerta, pastaDaAtracao, temRaiz } from '../src/modelo/caminhoDasPendencias';
+import { ateACategoria, caminhosNoSistema, parteCerta, pastaDaAtracao } from '../src/modelo/caminhoDasPendencias';
+import { caminhoInteiro, fimDoCaminho } from '../src/modelo/caminhosDoCard';
 
 /* Os caminhos da aba Atrações das Pendências (#601), com os casos do protótipo: a parte certa (até a pasta da
-   categoria), a pasta com o nome da atração, o caminho sem raiz e o fim do caminho parado. Servidores, volumes e
+   categoria), a pasta com o nome da atração, o caminho inteiro e o fim do caminho parado. Servidores, volumes e
    atrações inventados. */
 
 const ESPORTES = ['\\\\srv-ficticio\\VFX\\PROJETOS\\ESPORTES\\COPA_DO_BAIRRO', '\\\\srv-ficticio\\VFX\\PROJETOS\\ESPORTES\\FUTEBOL\\COPA_DA_PRAIA', '\\\\srv-ficticio\\VFX\\PROJETOS\\ESPORTES\\TENIS_DE_MESA'];
@@ -61,15 +62,31 @@ describe('a pasta com o nome da atração', () => {
   it('sem os caracteres que o Windows recusa', () => {
     expect(pastaDaAtracao(certo, 'Quem: Eu? <Sim>/Não.', ESPORTES)).toBe(`${certo}QUEM_EU_SIM_NAO`);
   });
+
+  it('as vizinhas com hífen entre as palavras dão o hífen', () => {
+    const vizinhas = ['/Volumes/VFX/ESPORTES/COPA-DO-BAIRRO', '/Volumes/VFX/ESPORTES/TENIS-DE-MESA', '/Volumes/VFX/ESPORTES/REMO_NA_LAGOA'];
+    expect(pastaDaAtracao('/Volumes/VFX/ESPORTES/', 'Copa do Vale', vizinhas)).toBe('/Volumes/VFX/ESPORTES/COPA-DO-VALE');
+  });
+
+  it('o nome que não deixa pasta nenhuma não sugere a parte certa sozinha', () => {
+    expect(pastaDaAtracao(certo, '???', ESPORTES)).toBeUndefined();
+  });
 });
 
-describe('o caminho sem raiz e o fim do caminho', () => {
-  it('só o caminho com servidor, volume ou letra de disco tem raiz', () => {
-    expect(temRaiz('\\\\srv\\VFX\\X')).toBe(true);
-    expect(temRaiz('/Volumes/VFX/X')).toBe(true);
-    expect(temRaiz('Z:\\VFX\\X')).toBe(true);
-    expect(temRaiz('VFX\\PROJETOS\\X')).toBe(false);
-    expect(temRaiz('\\VFX\\X')).toBe(false);
+describe('o caminho inteiro e o fim do caminho', () => {
+  it('só o caminho com servidor, volume ou letra de disco é inteiro', () => {
+    expect(caminhoInteiro('\\\\srv\\VFX\\X')).toBe(true);
+    expect(caminhoInteiro('//srv/VFX/X')).toBe(true);
+    expect(caminhoInteiro(' /Volumes/VFX/X')).toBe(true);
+    expect(caminhoInteiro('Z:\\VFX\\X')).toBe(true);
+    expect(caminhoInteiro('VFX\\PROJETOS\\X')).toBe(false);
+  });
+
+  it('a pasta local e o caminho que começa numa pasta não são inteiros, nos dois sistemas', () => {
+    expect(caminhoInteiro('/Users/fulano/Desktop/COPA')).toBe(false);
+    expect(caminhoInteiro('/PROJETOS/ESPORTES/X')).toBe(false);
+    expect(caminhoInteiro('\\VFX\\X')).toBe(false);
+    expect(caminhoInteiro('/VFX/X')).toBe(false);
   });
 
   it('parado, a raiz de qualquer servidor vira reticências e fica a última pasta', () => {

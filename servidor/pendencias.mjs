@@ -37,7 +37,7 @@
  * os palpites das Atrações nem lê o Sem cadastro.
  */
 import { codigoDoCard } from '../src/modelo/duplicadas.ts';
-import { CAMPO_DA_PRODUCAO, claquetesRepetidas, DIGA_O_QUE_FALTA, doMesmoRoteiro, faltasDaProducao, listasComPendencias, quantasPendencias } from '../src/modelo/pendencias.ts';
+import { CAMPO_DA_PRODUCAO, claquetesRepetidas, DIGA_O_QUE_FALTA, doMesmoRoteiro, faltasDaProducao, listasComPendencias, MAXIMO_DO_LOTE, quantasPendencias } from '../src/modelo/pendencias.ts';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
 import { caminhosDasAtracoes, criarAtracoesDasPendencias } from './atracoes-das-pendencias.mjs';
 import { criarManutencao, idDe } from './manutencao-das-pendencias.mjs';
@@ -46,6 +46,9 @@ import { criarRedatorDasPendencias, DAR_O_REDATOR } from './redator-das-pendenci
 import { json, lerCorpo } from './http.mjs';
 import { artesDoChecklist } from './producoes.mjs';
 import { ESPERA_DO_TRELLO_MS } from './apagar-do-card.mjs';
+
+/** O corpo do ligar: o lote cheio, com cada id no tamanho máximo que o servidor lê (100 letras). */
+const CORPO_DO_LOTE = MAXIMO_DO_LOTE * 128 + 1024;
 
 const APAGAR_DA_DUPLICADA = 'apagar-da-duplicada';
 const LIGAR_A_ATRACAO = 'ligar-a-atracao';
@@ -111,7 +114,7 @@ function tipoDoLigar({ producoes, ligarAtracao, atracaoLida }) {
  * @param deps.porDe (eu) => { email, nome }: quem fez, como o Registro guarda
  * @param deps.relogio () => o instante de agora
  * @param deps.atracoes o que a aba Atrações (#600, servidor/atracoes-das-pendencias.mjs) lê: { cadastros, semCadastro,
- *   pracas, pastasDe }; o cadastro também dá os nomes do seletor das Produções, e as Produções que a key liga são as sem atração
+ *   pracas }; o cadastro também dá os nomes do seletor das Produções, e as Produções que a key liga são as sem atração
  *   da aba Produções
  * @returns { ler, portas, rota, registrar, apagarNoCard, caminhos }: `ler(eu)` monta a entrada ({ itens, desligadas });
  *   `portas()`, as listas com itens (as linhas do bloco Pendências do Hoje); `caminhos`, os caminhos das Pendências;
@@ -124,7 +127,7 @@ export function criarPendencias({ db, casosDasDuplicadas, cardParaRecriar, cardN
   const lerOVocabulario = async () => void (daClaquete = await atracaoDaClaquete());
   const atracaoLida = (id) => producoes.umaDasPendencias(id, daClaquete)?.atracao || '';
   const manutencao = criarManutencao({ db, producoes, apagarDoCard, porDe, relogio });
-  const atracoes = criarAtracoesDasPendencias({ cadastros: deAtracoes.cadastros, pracas: deAtracoes.pracas, pastasDe: deAtracoes.pastasDe });
+  const atracoes = criarAtracoesDasPendencias({ cadastros: deAtracoes.cadastros, pracas: deAtracoes.pracas });
   /** O cadastro das atrações, lido uma vez por pedido (os nomes do seletor das Produções e a aba Atrações). */
   const lerCadastro = async () => {
     const c = deAtracoes.cadastros();
@@ -212,7 +215,7 @@ export function criarPendencias({ db, casosDasDuplicadas, cardParaRecriar, cardN
       desligadas: [...(cadastro ? [] : ['atracoes']), ...(dasDuplicadas ? [] : ['duplicadas'])],
       atracoes: (cadastro?.atracoes ?? []).map((a) => a.nome),
       categorias: cadastro?.categorias ?? [],
-      ...(cadastro && !contar ? { caminhos: caminhosDasAtracoes(cadastro) } : {}),
+      caminhos: cadastro && !contar ? caminhosDasAtracoes(cadastro) : [],
     };
   }
 
@@ -225,7 +228,8 @@ export function criarPendencias({ db, casosDasDuplicadas, cardParaRecriar, cardN
     const c = Object.hasOwn(CAMPOS, campo) ? CAMPOS[campo] : null;
     if (!c) return { status: 400, corpo: { erro: DIGA_O_QUE_FALTA } };
     const { oQue, falta: aFalta } = CAMPO_DA_PRODUCAO[campo];
-    const ids = Array.isArray(pedidas) ? [...new Set(pedidas.filter((x) => typeof x === 'string').map((x) => x.trim().slice(0, 100)).filter(Boolean))].slice(0, 200) : [];
+    const ids = Array.isArray(pedidas) ? [...new Set(pedidas.filter((x) => typeof x === 'string').map((x) => x.trim().slice(0, 100)).filter(Boolean))] : [];
+    if (ids.length > MAXIMO_DO_LOTE) return { status: 400, corpo: { erro: `Até ${MAXIMO_DO_LOTE} Produções de uma vez.` } };
     // o nome numa linha só, com um espaço entre as palavras
     const nome = typeof valor === 'string' ? valor.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
     if (!ids.length || !nome) return { status: 400, corpo: { erro: ids.length ? `Falta ${oQue}.` : 'Falta a Produção.' } };
@@ -319,7 +323,7 @@ export function criarPendencias({ db, casosDasDuplicadas, cardParaRecriar, cardN
     const r = await atracoes.gravar(corpo, eu);
     if (r.conferir) return { status: 200, corpo: { conferir: r.conferir } };
     if (!r.itens) return r;
-    return { status: 200, corpo: { feito: true }, passo: { lista: 'atracoes', itens: r.itens } };
+    return { status: 200, corpo: { feito: true, ...(r.gravado ? { gravado: r.gravado } : {}) }, passo: { lista: 'atracoes', itens: r.itens } };
   }
 
   const ACOES = { '/api/pendencias/ligar': ligar, '/api/pendencias/apagar': apagar, '/api/pendencias/desfazer': desfazer, '/api/pendencias/atracao': gravarNaAtracao, ...manutencao.acoes };
@@ -354,7 +358,7 @@ export function criarPendencias({ db, casosDasDuplicadas, cardParaRecriar, cardN
     try {
       if (caminho === '/api/pendencias/contagem') return json(res, 200, { total: quantasPendencias(await portas()) });
       if (!acao) return json(res, 200, await ler(eu));
-      const r = await agir(acao, (await lerCorpo(req, 4096, 'Pedido')) ?? {}, eu);
+      const r = await agir(acao, (await lerCorpo(req, caminho === '/api/pendencias/ligar' ? CORPO_DO_LOTE : 4096, 'Pedido')) ?? {}, eu);
       return json(res, r.status, r.corpo);
     } catch (e) {
       console.warn(`[pendencias] ${e instanceof Error ? e.message : e}`);

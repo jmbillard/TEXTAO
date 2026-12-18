@@ -88,6 +88,9 @@ export const CAMPO_DA_PRODUCAO: { readonly [C in CampoDaProducao]: CampoQueFalta
 /** Os campos que faltam nas Produções, na ordem das colunas e das pílulas. */
 export const CAMPOS_DA_PRODUCAO: readonly CampoQueFalta[] = [CAMPO_DA_PRODUCAO.atracao, CAMPO_DA_PRODUCAO.redator];
 
+/** Quantas Produções um passo grava de uma vez (as marcadas, #599): o servidor recusa o pedido com mais. */
+export const MAXIMO_DO_LOTE = 200;
+
 /** A recusa do pedido que não diz um campo que falta: "Diga o que falta: a atração ou o redator." */
 export const DIGA_O_QUE_FALTA = `Diga o que falta: ${CAMPOS_DA_PRODUCAO.map((c) => c.oQue).join(' ou ')}.`;
 
@@ -164,8 +167,8 @@ export interface EntradaDasPendencias {
   /** os nomes das atrações do cadastro (o seletor de atração das Produções) */
   atracoes: string[];
   /** os caminhos das pastas das atrações (#601): o autocompletar do projeto e do output, e os servidores, para mostrar
-      cada caminho no sistema de quem vê */
-  caminhos?: string[];
+      cada caminho no sistema de quem vê ([] sem o cadastro e na contagem) */
+  caminhos: string[];
 }
 
 /** O que toda aba diz: o nome, o ícone, onde a busca procura e a ordem da fila. */

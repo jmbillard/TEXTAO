@@ -320,7 +320,9 @@ export async function semearADemonstracao({ pedir, irPara, hoje = new Date() }) 
   feito.Produções += 1;
 
   // um roteiro de fora (o Word que chegou pela Fila, não escrito aqui): na revisão da Fila, com a atração, a data, o redator,
-  // o editor e as artes; ele existe para a Fila mostrar de onde vêm os roteiros de fora (#583)
+  // o editor e as artes; ele existe para a Fila mostrar de onde vêm os roteiros de fora (#583). O lettering do Word veio
+  // longo: a "Arte longa" que a importação guardaria faz dele o roteiro da demonstração que pede revisão, a âncora do
+  // "+N para revisar" no tour da revisão (quem revisa confere e diz que está certo, ou encurta)
   em(0, '09:40');
   const dataDeFora = diaIso(2);
   await p(TEO, 'PUT', '/api/roteiros/demo-de-fora-primeira-pagina', {
@@ -329,9 +331,9 @@ export async function semearADemonstracao({ pedir, irPara, hoje = new Date() }) 
       publico: true,
       meta: {
         claquete: `PRIMEIRA PAGINA ${diaMes(2)}`, titulo: `Jornal Primeira Página ${diaMes(2)}`, programa: 'Jornal Primeira Página', tipoPrograma: 'outro', dataExibicao: dataDeFora, capitulo: null, edicao: '', praca: 'G5',
-        redator: nomeDe(MARINA), editor: nomeDe(RUI), locutor: '', selo: '', duracaoAlvoSeg: 20, duracaoModo: 'fechar', layout: 'coluna_unica', status: 'revisao', revisar: [],
+        redator: nomeDe(MARINA), editor: nomeDe(RUI), locutor: '', selo: '', duracaoAlvoSeg: 20, duracaoModo: 'fechar', layout: 'coluna_unica', status: 'revisao', revisar: ['Arte longa'],
       },
-      doc: doc(tec('Redação ao fundo, a apresentadora de pé ao lado da bancada.'), loc('A SEMANA TEVE MUITA COISA ACONTECENDO NAS CIDADES DO INTERIOR.'), arte('RESUMO DA SEMANA', 'pe1'), loc('NO SÁBADO, UM JORNAL ESPECIAL PARA REVER OS MELHORES MOMENTOS.'), arte('SÁBADO, 20H', 'pe2', 'assinatura')),
+      doc: doc(tec('Redação ao fundo, a apresentadora de pé ao lado da bancada.'), loc('A SEMANA TEVE MUITA COISA ACONTECENDO NAS CIDADES DO INTERIOR.'), arte('OS MELHORES MOMENTOS DA SEMANA NAS CIDADES DO INTERIOR', 'pe1'), loc('NO SÁBADO, UM JORNAL ESPECIAL PARA REVER OS MELHORES MOMENTOS.'), arte('SÁBADO, 20H', 'pe2', 'assinatura')),
     },
     nArtes: 2,
   });

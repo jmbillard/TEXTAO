@@ -70,6 +70,12 @@
   --ia: var(--trello);
   /* #267: o perigo mais sóbrio (menos saturado), com o texto acima de 4,5:1 */
   --perigo: #934034;
+  /* as camadas que dependem uma da outra (#599): a vaga com um balão aberto fica por cima das vizinhas; a barra presa
+     de uma tela (as abas das Pendências), por cima dela ao rolar; e a barra do topo, com o menu do perfil e o seletor
+     de área, por cima de todas */
+  --camada-vaga-aberta: 50;
+  --camada-barra-presa: 60;
+  --camada-topo: 70;
   --sombra-menu: 0 0 0 1px rgb(26 25 22 / 8%), 0 6px 14px rgb(26 25 22 / 8%), 0 18px 40px rgb(26 25 22 / 14%);
   --sombra-folha: 0 1px 2px rgb(26 25 22 / 4%), 0 12px 32px rgb(26 25 22 / 5%);
   /* a sombra curta do que se ergue um pouco do fundo (#264): a opção escolhida do segmento, a bolinha do interruptor */
@@ -2907,7 +2913,7 @@ html.com-cursor-meu { min-height: 100%; }
 .claquete .ancora-balao { position: static; }
 .claquete .balao-ligar { left: auto; right: 0; }
 /* a vaga que tem um balão aberto fica por cima das vizinhas (a animação das vagas isola cada uma numa camada) */
-.vaga-y:has(.balao-ligar, .escolha-nome-menu, .menu-ligar) { position: relative; z-index: 50; }
+.vaga-y:has(.balao-ligar, .escolha-nome-menu, .menu-ligar) { position: relative; z-index: var(--camada-vaga-aberta); }
 .balao-topo input.key { border-color: var(--regua-forte); box-shadow: none; }
 .balao-topo input.key:focus { border-color: var(--ultra); }
 /* "R revisar o próximo", ao lado das contas da fila */

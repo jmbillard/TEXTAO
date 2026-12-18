@@ -32,7 +32,7 @@ export interface OpcoesDaFalta {
 /** O que o seletor de um campo recebe: o balão aberto ou fechado, e o escolher que já fecha. */
 interface SeletorDoCampo<C extends CampoDaProducao> {
   de: string;
-  claquete: string;
+  sugestao?: string;
   opcoes: OpcoesDaFalta[C];
   escolher: (valor: string) => void;
   cadastrar?: CadastrarNaFalta;
@@ -42,7 +42,7 @@ interface SeletorDoCampo<C extends CampoDaProducao> {
 
 /** O balão de cada campo, por cima do botão. */
 const SELETORES: { [C in CampoDaProducao]: (s: SeletorDoCampo<C>) => ReactNode } = {
-  atracao: ({ de, claquete, opcoes, escolher, cadastrar, aberto, fechar }) => <SeletorDeAtracao aberto={aberto} atracoes={opcoes} ligar={escolher} cadastrar={cadastrar} fechar={fechar} claquete={claquete} tituloNoPe={de} />,
+  atracao: ({ de, sugestao, opcoes, escolher, cadastrar, aberto, fechar }) => <SeletorDeAtracao aberto={aberto} atracoes={opcoes} ligar={escolher} cadastrar={cadastrar} fechar={fechar} claquete={sugestao} tituloNoPe={de} />,
   redator: ({ de, opcoes, escolher, aberto, fechar }) => (
     <SeletorFlutuante aberto={aberto} tituloNoPe={de}>
       <ListaDeNomes rotulo="Redator" valor="" opcoes={opcoes} escolher={escolher} fechar={fechar} />
@@ -51,14 +51,29 @@ const SELETORES: { [C in CampoDaProducao]: (s: SeletorDoCampo<C>) => ReactNode }
 };
 
 /** O seletor de um campo que falta: o `SeletorDaFalta` com o balão do campo. `de`: de quem é a escolha (a claquete, ou
-    "Produções marcadas" no bloco), no rótulo e no título da folha do celular; `claquete`: a que sugere a atração. */
-export function CampoQueFalta<C extends CampoDaProducao>({ campo, de, claquete = '', opcoes, escolher, cadastrar }: { campo: C; de: string; claquete?: string; opcoes: OpcoesDaFalta[C]; escolher: (valor: string) => void; cadastrar?: CadastrarNaFalta }) {
+    "Produções marcadas" no bloco), no rótulo e no título da folha do celular; `sugestao`: a claquete que sugere a
+    atração (o bloco, com várias claquetes, não sugere). */
+export function CampoQueFalta<C extends CampoDaProducao>({ campo, de, sugestao, opcoes, escolher, cadastrar }: { campo: C; de: string; sugestao?: string; opcoes: OpcoesDaFalta[C]; escolher: (valor: string) => void; cadastrar?: CadastrarNaFalta }) {
   const { nome, convite } = CAMPO_DA_PRODUCAO[campo];
   const balao = SELETORES[campo] as (s: SeletorDoCampo<C>) => ReactNode;
   return (
     <SeletorDaFalta campo={campo} rotulo={`${nome} de ${de}`} convite={convite}>
-      {(aberto, fechar) => balao({ de, claquete, opcoes, escolher: (valor) => (fechar(), escolher(valor)), cadastrar, aberto, fechar })}
+      {(aberto, fechar) => balao({ de, sugestao, opcoes, escolher: (valor) => (fechar(), escolher(valor)), cadastrar, aberto, fechar })}
     </SeletorDaFalta>
+  );
+}
+
+/** Os seletores do que falta, um por campo de `campos`, cada um na sua coluna fixa, na ordem de `CAMPOS_DA_PRODUCAO`:
+    a coluna sem falta fica vazia, e os seletores ficam nas mesmas colunas em todos os cartões e no bloco das marcadas. */
+export function ColunasDaFalta({ campos, seletor }: { campos: readonly CampoDaProducao[]; seletor: (campo: CampoDaProducao) => ReactNode }) {
+  return (
+    <div className="pd-producao-seletores">
+      {CAMPOS_DA_PRODUCAO.map((c) => (
+        <div key={c.id} className="pd-producao-coluna">
+          {campos.includes(c.id) && seletor(c.id)}
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -87,13 +102,7 @@ export function ProducaoComFalta({ producao: p, repetida = false, opcoes, escolh
           {p.url && <BotaoDoTrello href={p.url} pequeno />}
         </span>
       </div>
-      <div className="pd-producao-seletores">
-        {CAMPOS_DA_PRODUCAO.map((c) => (
-          <div key={c.id} className="pd-producao-coluna">
-            {p.faltas.includes(c.id) && <CampoQueFalta campo={c.id} de={p.claquete} claquete={p.claquete} opcoes={opcoes[c.id]} escolher={(valor) => escolher(c.id, valor)} cadastrar={cadastrar[c.id]} />}
-          </div>
-        ))}
-      </div>
+      <ColunasDaFalta campos={p.faltas} seletor={(c) => <CampoQueFalta campo={c} de={p.claquete} sugestao={p.claquete} opcoes={opcoes[c]} escolher={(valor) => escolher(c, valor)} cadastrar={cadastrar[c]} />} />
       {recusa && (
         <p className="pd-aviso" role="alert">
           <BolinhaDeEstado estado="falta" /> {recusa}

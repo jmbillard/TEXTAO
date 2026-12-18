@@ -20,7 +20,7 @@ import { BotoesDaEtapa, CardDaTela, PessoasNasProducoes, SEM_PESSOAS, VoceNasPro
 import { PrazoNaTela, useDefinirPrazo } from './PrazoDaProducao';
 import { ProducaoAberta } from './ProducaoAberta';
 import { artesDosCards } from '../dados/artesDoCardNoServidor';
-import { BotaoDeCopiar, SISTEMA_DE_QUEM_VE } from './CaminhosDaArte';
+import { BotaoDeCopiar } from './CaminhosDaArte';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
 import { Bolinha, FaltaRevisar } from './pecasDoCard';
@@ -38,7 +38,7 @@ import { NumeroQueConta } from './topoDaAgenda';
 import { Vagas } from './vagas';
 import { rolarQuandoCouber, useFichaParaAVolta, type Volta } from './volta';
 import { LER_ANDAMENTO_MS } from './fila';
-import { dataPorExtenso, haQuantoTempo, plural, semMovimento } from './util';
+import { dataPorExtenso, haQuantoTempo, plural, semMovimento, SISTEMA_DE_QUEM_VE } from './util';
 import { Enfeites, useEnfeite } from './Enfeites';
 import { RecadoDoDia } from './MesaDaPauta';
 import { ehDemonstracao } from '../dados/demonstracao';
