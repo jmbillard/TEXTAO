@@ -1,7 +1,5 @@
-/* A confirmação do Recriar (#68, DialogoRecriar): o véu, o diálogo, o que volta e o que não volta, e o resultado */
-.recriar-veu { position: fixed; inset: 0; z-index: 80; display: flex; align-items: flex-start; justify-content: center; padding: 5vh 16px 24px; overflow: auto; background: color-mix(in srgb, var(--mesa) 70%, rgb(0 0 0 / 35%)); animation: surgir 0.18s; }
-.recriar-dialogo { width: min(820px, 100%); background: var(--papel); color: var(--tinta); border-radius: 16px; box-shadow: var(--sombra-menu); padding: 22px 24px 20px; }
-.recriar-dialogo h2 { font: 400 26px/1.2 var(--serifa); margin: 0 0 6px; }
+/* A confirmação do Recriar (#68, DialogoRecriar), na JanelaDoDialogo: o que volta e o que não volta, e o resultado */
+.recriar-dialogo { display: block; padding: 22px 24px 20px; }
 .recriar-dialogo .dica { font: 400 13.5px/1.55 var(--sans); color: var(--tinta2); margin: 0 0 16px; }
 .recriar-dialogo .dica a { color: var(--ultra); font-weight: 600; }
 .recriar-dialogo code { font: 600 12.5px var(--mono); }

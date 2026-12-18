@@ -317,6 +317,25 @@ describe('juntar cards (#495)', () => {
     expect(apagadas).toHaveLength(1);
   });
 
+  it('nas Duplicadas, o Juntar vira um passo dos Resolvidos, e o desfazer do passo desfaz a junção', async () => {
+    const { como, post, a, b, linha, artes, duplicadas } = await preparado();
+    const chefe = como('chefe@empresa.com');
+    const r = await post(chefe, '/api/pendencias/juntar', { producao: b, fica: a });
+    const corpo = (await r.json()) as { passo?: string; erro?: string };
+    expect(r.status, JSON.stringify(corpo)).toBe(200);
+    expect(corpo.passo).toBeTruthy();
+    expect(await duplicadas()).toEqual([]);
+    const d = await post(chefe, '/api/pendencias/desfazer', { passo: corpo.passo });
+    expect(d.status, await d.clone().text()).toBe(200);
+    expect(await d.json()).toMatchObject({ producoes: [b] });
+    expect(linha(b).apagada).toBeNull();
+    expect(await artes(a)).toEqual(['HOJE:true', 'AMANHÃ:true']);
+    // desfeito pela caixinha (o desfazer do juntar), o passo conta como desfeito
+    const outra = (await (await post(chefe, '/api/pendencias/juntar', { producao: b, fica: a })).json()) as { passo: string };
+    expect((await post(chefe, '/api/producoes/juntar/desfazer', { producao: b })).status).toBe(200);
+    expect((await post(chefe, '/api/pendencias/desfazer', { passo: outra.passo })).status).toBe(409);
+  });
+
   it('o card fora do Trello junta só no PROMeiro: nada é comentado nem arquivado', async () => {
     const { juntar, desfazer, db, trello, a, b, artes, linha } = await preparado();
     db.prepare('UPDATE producoes SET fora_do_trello = ? WHERE id = ?').run(JSON.stringify({ como: 'apagado', em: new Date().toISOString() }), b);

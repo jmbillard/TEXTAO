@@ -1888,6 +1888,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     cardNoTrello: async (card) => (geracao.trello?.ligado && geracao.trello.cardNoTrello ? geracao.trello.cardNoTrello(card) : null),
     producoes,
     apagarDoCard,
+    juntarCards,
     // #597: as Produções sem atração, com a atração lida como na tela; ligar é a rota do card aberto
     atracaoDaClaquete: atracaoDaClaqueteAgora,
     ligarAtracao: (corpo, quem) => ligarAtracaoNaProducao(corpo, quem),

@@ -1,7 +1,7 @@
-/* A escolha de uma Produção (EscolhaDaProducao): os cards da tela numa lista; a escolhida, com o contorno. */
-.pedido-parecidas { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.pedido-parecida { border-radius: 10px; outline: 2px solid transparent; outline-offset: 1px; transition: outline-color var(--rapido) var(--suave), background-color var(--rapido) var(--suave); }
-.pedido-parecida .prod-card { cursor: pointer; }
-/* a escolhida para juntar: o contorno em laranja em volta do card (nada de faixa na borda) */
-.pedido-parecida.escolhida { outline-color: var(--ultra); }
-.pedido-parecida .prod-card { min-width: 0; max-width: 100%; }
+/* A escolha de uma Produção (EscolhaDaProducao): os cards da tela numa lista; a escolhida, no fundo levemente tingido
+   (sem contorno, sem faixa na borda e sem check), como a escolhida do BalaoDeEscolha. */
+.escolha-producao { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.escolha-producao-item { min-width: 0; border-radius: 10px; }
+.escolha-producao-item .prod-card { min-width: 0; max-width: 100%; cursor: pointer; transition: background-color var(--rapido) var(--suave); }
+.escolha-producao-item.escolhida .prod-card { background: var(--ultra-suave); }
+@media (prefers-reduced-motion: reduce) { .escolha-producao-item .prod-card { transition: none; } }

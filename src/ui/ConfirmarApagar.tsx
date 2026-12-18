@@ -11,14 +11,12 @@ export function umEnterPorDecisao(e: KeyboardEvent) {
 }
 
 /**
- * A confirmação do apagar que o Enter não dispara (#594): abre no lugar, sem caixa própria, com a frase do que sai e do
- * que fica. O foco abre no Cancelar; o botão de apagar aceita o clique e, pelo teclado, só o Shift + Enter nele (o Enter e
- * o Espaço não fazem nada), e a dica diz isso. O Esc cancela. Com `visto`, pede antes a marca de que a pessoa viu o que
- * vai embora (`saem`, a lista das artes entregues).
+ * A base das confirmações no lugar (#594, #495): abre onde foi pedida, sem caixa própria; o foco abre no Cancelar e o Esc
+ * cancela. O botão da ação (`acao`, o conteúdo dele; `perigo`, no vermelho) aceita o clique e, pelo teclado, só o
+ * Shift + Enter nele (o Enter e o Espaço não fazem nada), e a dica diz isso (`noTeclado`: "apaga", "junta"). Com
+ * `liberado` falso, o botão fica apagado. O conteúdo vem antes da fileira dos botões.
  */
-export function ConfirmarApagar({ rotulo, children, saem, visto, apagar, cancelar, className = '' }: { rotulo: string; children: ReactNode; saem?: readonly string[]; visto?: string; apagar: () => void; cancelar: () => void; className?: string }) {
-  const [viu, setViu] = useState(false);
-  const liberado = !visto || viu;
+export function ConfirmacaoNoLugar({ rotulo, acao, noTeclado, perigo = false, liberado = true, confirmar, cancelar, className = '', children }: { rotulo: string; acao: ReactNode; noTeclado: string; perigo?: boolean; liberado?: boolean; confirmar: () => void; cancelar: () => void; className?: string; children: ReactNode }) {
   const voltar = useRef<HTMLButtonElement>(null);
   const dica = useId();
   useEffect(() => voltar.current?.focus({ preventScroll: true }), []);
@@ -26,15 +24,53 @@ export function ConfirmarApagar({ rotulo, children, saem, visto, apagar, cancela
     umEnterPorDecisao(e);
     if (e.key !== 'Escape') return;
     e.preventDefault();
+    e.stopPropagation();
     cancelar();
   };
   const noBotao = (e: KeyboardEvent) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     e.preventDefault();
-    if (e.key === 'Enter' && e.shiftKey && liberado && !e.repeat) apagar();
+    if (e.key === 'Enter' && e.shiftKey && liberado && !e.repeat) confirmar();
   };
   return (
-    <div className={`confirmar-apagar ${className}`.trim()} role="group" aria-label={rotulo} onKeyDown={tecla}>
+    <div className={`confirmacao-no-lugar ${className}`.trim()} role="group" aria-label={rotulo} onKeyDown={tecla}>
+      {children}
+      <div className="confirmacao-acoes">
+        <button ref={voltar} type="button" className="botao quebra" onClick={cancelar}>
+          Cancelar
+        </button>
+        <button type="button" className={`botao quebra ${perigo ? 'perigo' : 'primario'}`} disabled={!liberado} aria-describedby={dica} onKeyDown={noBotao} onKeyUp={(e) => e.key === ' ' && e.preventDefault()} onClick={confirmar}>
+          {acao}
+        </button>
+        <span id={dica} className="confirmacao-dica">
+          No teclado, <kbd>Shift</kbd> + <kbd>Enter</kbd> {noTeclado}.
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A confirmação do apagar que o Enter não dispara (#594), na `ConfirmacaoNoLugar`: a frase do que sai e do que fica. Com
+ * `visto`, pede antes a marca de que a pessoa viu o que vai embora (`saem`, a lista das artes entregues).
+ */
+export function ConfirmarApagar({ rotulo, children, saem, visto, apagar, cancelar, className = '' }: { rotulo: string; children: ReactNode; saem?: readonly string[]; visto?: string; apagar: () => void; cancelar: () => void; className?: string }) {
+  const [viu, setViu] = useState(false);
+  return (
+    <ConfirmacaoNoLugar
+      rotulo={rotulo}
+      acao={
+        <>
+          <Icone nome="lixo" tam={15} /> {rotulo}
+        </>
+      }
+      noTeclado="apaga"
+      perigo
+      liberado={!visto || viu}
+      confirmar={apagar}
+      cancelar={cancelar}
+      className={`confirmar-apagar ${className}`.trim()}
+    >
       <p className="confirmar-apagar-texto">{children}</p>
       {!!saem?.length && (
         <ul className="confirmar-apagar-saem">
@@ -49,17 +85,6 @@ export function ConfirmarApagar({ rotulo, children, saem, visto, apagar, cancela
           <span>{visto}</span>
         </label>
       )}
-      <div className="confirmar-apagar-acoes">
-        <button ref={voltar} type="button" className="botao quebra" onClick={cancelar}>
-          Cancelar
-        </button>
-        <button type="button" className="botao quebra perigo" disabled={!liberado} aria-describedby={dica} onKeyDown={noBotao} onKeyUp={(e) => e.key === ' ' && e.preventDefault()} onClick={apagar}>
-          <Icone nome="lixo" tam={15} /> {rotulo}
-        </button>
-        <span id={dica} className="confirmar-apagar-dica">
-          No teclado, <kbd>Shift</kbd> + <kbd>Enter</kbd> apaga.
-        </span>
-      </div>
-    </div>
+    </ConfirmacaoNoLugar>
   );
 }

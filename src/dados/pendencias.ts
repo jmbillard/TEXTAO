@@ -16,6 +16,9 @@ export const preencherNasPendencias = (producoes: string[], campo: CampoDaProduc
     PROMeiro (a Manutenção, #602). Vira um passo nos Resolvidos. */
 export const apagarProducaoPelasPendencias = (producao: string, fica: string | null, lista: IdDaListaAResolver) =>
   pedir<{ feito: true; producao: string; trello: boolean; teable?: boolean; passo: string; aviso?: string }>('/api/pendencias/apagar', { method: 'POST', body: JSON.stringify({ producao, fica, lista }) });
+/** O Juntar das Duplicadas (#495): o card `producao` entra no `fica`, e o juntar vira um passo dos Resolvidos (o `passo`,
+    para o Desfazer). */
+export const juntarPelasPendencias = (producao: string, fica: string) => pedir<{ feito: true; producao: string; passo: string }>('/api/pendencias/juntar', { method: 'POST', body: JSON.stringify({ producao, fica }) });
 /** As ações da Manutenção que escrevem pela própria rota (o Apagar vai pelo `apagarProducaoPelasPendencias`). */
 export type AcaoDaManutencao = 'manter-sem-card' | 'tentar-de-novo' | 'deixar-no-teable';
 /** As saídas da Manutenção das Pendências (#602): cada uma vira um passo dos Resolvidos (o `passo`, para o Desfazer). */

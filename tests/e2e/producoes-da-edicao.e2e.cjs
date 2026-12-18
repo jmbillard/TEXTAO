@@ -191,7 +191,7 @@ async function aEditora(navegador, url, api) {
   await pedido.locator('.pedido-avulso').waitFor();
   assert.equal(await pedido.locator('.pedido-classificacao [data-classificacao="alteracao"]').getAttribute('aria-checked'), 'true');
   await pedido.getByRole('textbox', { name: 'A claquete do pedido' }).fill('novela');
-  await pedido.locator('.pedido-parecida', { hasText: 'Novela Sinfonia' }).waitFor();
+  await pedido.locator('.escolha-producao-item', { hasText: 'Novela Sinfonia' }).waitFor();
   await coerente(p, 'o pedido da editora');
   await capturar(p, '06-editora-pedido');
   await p.keyboard.press('Escape');

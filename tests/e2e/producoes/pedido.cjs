@@ -193,7 +193,7 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
     await abrirOPedido(p);
     await painel.locator('.pedido-classificacao [data-classificacao="alteracao"]').click();
     await claquete.fill('festa');
-    const parecida = painel.locator('.pedido-parecida', { hasText: 'Festa na Praça' });
+    const parecida = painel.locator('.escolha-producao-item', { hasText: 'Festa na Praça' });
     await parecida.waitFor();
     await parecida.locator('.prod-card').click();
     assert.equal(await parecida.getAttribute('aria-checked'), 'true');
@@ -278,7 +278,7 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
     await painel.locator('.cu-pracas [role="radio"]', { hasText: 'G5' }).click();
     await painel.locator('.pedido-classificacao [data-classificacao="alteracao"]').click();
     await painel.getByRole('textbox', { name: 'A claquete do pedido' }).fill('jogo final');
-    const entregue = painel.locator('.pedido-parecida', { hasText: 'Jogo Final' });
+    const entregue = painel.locator('.escolha-producao-item', { hasText: 'Jogo Final' });
     await entregue.waitFor();
     await entregue.locator('.prod-card').click();
     await painel.getByRole('button', { name: '+ alteração' }).click();

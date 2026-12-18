@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { lerProducaoAberta, type ProducaoAberta as ProducaoLida, type RecriarDuplicada } from '../dados/armazenamento';
-import { desfazerPassoDasPendencias, gravarNaAtracaoPelasPendencias, lerPendencias, preencherNasPendencias } from '../dados/pendencias';
+import { desfazerPassoDasPendencias, gravarNaAtracaoPelasPendencias, juntarPelasPendencias, lerPendencias, preencherNasPendencias } from '../dados/pendencias';
 import { caminhosNoSistema } from '../modelo/caminhoDasPendencias';
 import type { AtracaoDasPendencias, GravarNaAtracao } from '../modelo/faltasDasAtracoes';
 import { horaEmSaoPaulo } from '../modelo/pauta';
@@ -8,7 +8,7 @@ import { hojeEmSaoPaulo } from '../modelo/prazo';
 import { pracaComDe, pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
 import { abaInicial, CAMPO_DA_PRODUCAO, doMesmoRoteiro, faltaResolvida, LISTAS_A_RESOLVER, MAXIMO_DO_LOTE, pendencias, RESOLVIDOS, temProducao, vizinhosDe, type CampoDaProducao, type CardComProducao, type CardNaComparacao, type CasoDasPendencias, type EntradaDasPendencias, type IdDaLista, type ItemDa, type ItemDoPasso, type PassoResolvido, type ProducaoDasPendencias } from '../modelo/pendencias';
 import { redatoresConhecidos } from '../modelo/vocabularios';
-import { apagarOCard, fraseDoJuntar, useApagadas, useRelerQuandoMudar, voltaram } from './apagarDoCard';
+import { apagarOCard, sairComCaixinha, useApagadas, useRelerQuandoMudar, voltaram } from './apagarDoCard';
 import { AtracaoComFalta } from './AtracaoComFalta';
 import { BLOCO_DAS_MARCADAS, BlocoDasProducoes } from './BlocoDasProducoes';
 import { Dobra } from './ArtesQueRecolhem';
@@ -17,6 +17,7 @@ import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { useManutencao } from './CartaoDaManutencao';
 import { ComparacaoDosCards } from './ComparacaoDosCards';
 import { DialogoRecriar } from './DialogoRecriar';
+import { fraseDoJuntar } from './EntreCards';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { Icone } from './icones';
 import { useMarcar } from './marcar';
@@ -250,35 +251,49 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
 
 
   /**
-   * Apaga o card e passa o foco adiante: com o caso fechado, ao caso seguinte da fila (ou ao fim da lista); com o caso
-   * aberto, à lixeira da linha seguinte da tabela. A ordem é a de antes do apagar. Recusado, o erro fica no caso.
+   * Tira o card do caso (`tirar`: o apagar ou o juntar) e passa o foco adiante: com o caso fechado, ao caso seguinte da
+   * fila (ou ao fim da lista); com o caso aberto, à mesma ação na linha seguinte da tabela. A ordem é a de antes. Recusado,
+   * o erro fica no caso.
    */
-  const apagar = async (caso: CasoDasPendencias, card: CardComProducao, ficam: CardNaComparacao[]) => {
+  const tirarDoCaso = async (caso: CasoDasPendencias, card: CardComProducao, acao: 'lixeira' | 'juntar', tirar: () => Promise<void>, recusa: (motivo: string) => string) => {
     const casos = p.itens.duplicadas.map((c) => c.id);
     const linhas = vizinhosDe(caso.cards.map((c) => c.card), card.card);
     const vizinhas = [...linhas.depois, ...linhas.antes];
     setRecusas(({ [caso.id]: _, ...outras }) => outras);
     try {
-      await apagarOCard(card.producao, (noTrello) => (noTrello ? <>Apagou o card <b>{card.codigo}</b>. Ele sai do Trello ao fim do Desfazer.</> : <>Apagou o card <b>{card.codigo}</b>.</>), { fica: ficam.find(temProducao)?.producao ?? null, lista: 'duplicadas' });
+      await tirar();
     } catch (e) {
-      setRecusas((r) => ({ ...r, [caso.id]: e instanceof Error ? e.message : 'O servidor não apagou o card.' }));
+      setRecusas((r) => ({ ...r, [caso.id]: recusa(e instanceof Error ? e.message : 'o servidor não respondeu.') }));
       return;
     }
     const el = raiz.current;
     if (!el) return;
-    if (ficam.length > 1) return void focarOPrimeiro(el, vizinhas.map((c) => `.cc-lixeira[data-card="${c}"]`));
+    if (caso.cards.length > 2) return void focarOPrimeiro(el, vizinhas.map((c) => `.cc-${acao}[data-card="${c}"]`));
     focarDepoisDe(el, casos, caso.id, (id) => `[data-linha="${id}"] .pd-linha-nome`);
   };
 
-  /** Junta o card a outro do caso (#495): some como no apagar, e a caixinha desfaz; recusado, o erro fica no caso. */
-  const juntar = async (caso: CasoDasPendencias, sai: CardComProducao, fica: CardComProducao) => {
-    setRecusas(({ [caso.id]: _, ...outras }) => outras);
-    try {
-      await apagarOCard(sai.producao, fraseDoJuntar(sai.codigo, fica.codigo), { juntarEm: fica.producao });
-    } catch (e) {
-      setRecusas((r) => ({ ...r, [caso.id]: `Não juntou: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}` }));
-    }
-  };
+  const apagar = (caso: CasoDasPendencias, card: CardComProducao, ficam: CardNaComparacao[]) =>
+    tirarDoCaso(
+      caso,
+      card,
+      'lixeira',
+      () => apagarOCard(card.producao, (noTrello) => (noTrello ? <>Apagou o card <b>{card.codigo}</b>. Ele sai do Trello ao fim do Desfazer.</> : <>Apagou o card <b>{card.codigo}</b>.</>), { fica: ficam.find(temProducao)?.producao ?? null, lista: 'duplicadas' }),
+      (motivo) => motivo,
+    );
+
+  /** Junta o card a outro do caso (#495): o juntar vira um passo dos Resolvidos, e a caixinha desfaz o passo. */
+  const juntar = (caso: CasoDasPendencias, sai: CardComProducao, fica: CardComProducao) =>
+    tirarDoCaso(
+      caso,
+      sai,
+      'juntar',
+      () =>
+        sairComCaixinha(sai.producao, async () => {
+          const r = await juntarPelasPendencias(sai.producao, fica.producao);
+          return { texto: fraseDoJuntar(sai.codigo, fica.codigo), desfazer: () => desfazerPassoDasPendencias(r.passo) };
+        }),
+      (motivo) => `Não juntou: ${motivo}`,
+    );
 
   /** Pede o desfazer ao servidor; recusado, o porquê fica no passo. @returns a resposta, ou null */
   const pedirODesfazer = async (passo: PassoResolvido, item?: ItemDoPasso) => {

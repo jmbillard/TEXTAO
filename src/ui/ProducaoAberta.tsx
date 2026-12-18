@@ -50,8 +50,8 @@ import { CaixinhaDoDesfazer } from './desfazer';
 import { useMarcarVersao } from './VersoesDaClaquete';
 import { comUsarADoRoteiro, textoDoDesfazer, useArtesDoCard } from './artesDoCard';
 import { BotaoDaConversa, PainelDaConversa, useConversa } from './ConversaDoCard';
-import { apagarOCard, fraseDoApagar, fraseDoJuntar } from './apagarDoCard';
-import { DialogoDeJuntar } from './JuntarCards';
+import { apagarOCard, fraseDoApagar } from './apagarDoCard';
+import { DialogoEntreCards, juntarOCard } from './EntreCards';
 import { useFecharCardAberto } from './CardAberto';
 import type { ComentarioDoCard } from '../modelo/comentariosDoCard';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
@@ -1548,7 +1548,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
               </button>
             )}
             {menuDoCard && <MenuDeContexto x={menuDoCard.x} y={menuDoCard.y} alinhar="direita" rotulo="Mais ações do card" itens={itensDoMenu} fechar={() => setMenuDoCard(null)} />}
-            {juntando && <DialogoDeJuntar sai={card} juntar={(fica) => apagarOCard(producao, fraseDoJuntar(apelido || card.claquete, fica.claquete), { juntarEm: fica.id }).then(() => fecharOCard())} fechar={() => setJuntando(false)} />}
+            {juntando && <DialogoEntreCards card={card} fazer={(fica) => juntarOCard(producao, apelido || card.claquete, fica).then(() => fecharOCard())} fechar={() => setJuntando(false)} />}
             <ExpandirOCardAberto />
             <FecharOCardAberto rotulo="Fechar a Produção" />
           </div>

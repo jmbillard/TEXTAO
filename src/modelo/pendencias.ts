@@ -39,6 +39,8 @@ export interface CardNaComparacao {
   roteiro: string | null;
   artes: ArteDoCard[];
   url: string;
+  /** o card saiu do Trello (a marca "fora do Trello" da Produção): o que muda só no PROMeiro */
+  foraDoTrello?: boolean;
 }
 
 /** O card que tem a Produção no PROMeiro: só ele tem lixeira. */
