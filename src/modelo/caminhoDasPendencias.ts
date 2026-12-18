@@ -6,15 +6,14 @@
    - A pasta da atração: a primeira pasta oferecida depois da parte certa é a pasta com o nome da própria atração,
      escrita como as pastas vizinhas (a caixa, o acento e o que separa as palavras), sem os caracteres que o Windows
      recusa.
-   - O caminho sem raiz (sem servidor, volume ou letra de disco) não se grava.
+   - Só o caminho inteiro se grava (`caminhoInteiro`, a regra do card aberto).
    - Todo caminho, sugerido ou mostrado, passa para o sistema de quem vê (a troca do app, `caminhoNoSistema`), com o
      servidor de cada volume tirado dos caminhos de rede das atrações.
-   - Parado, o campo mostra só o fim do caminho: qualquer raiz vira reticências.
    Só sintaxe que o Node apaga (o servidor usa). */
-import { caminhoNoSistema, nosDoisSistemas, servidoresDosCaminhos, type NosDoisSistemas } from './caminhosDaArte.ts';
+import { caminhoNoSistema, comBarras, nomeNoFim, nosDoisSistemas, servidoresDosCaminhos, type NosDoisSistemas } from './caminhosDaArte.ts';
+import { caminhoInteiro } from './caminhosDoCard.ts';
 
 const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-const comBarras = (c: string) => c.trim().replace(/\\/g, '/');
 /** A pasta comparável: sem caixa nem acento; o espaço, o sublinhado e o hífen contam igual. */
 const pastaComparavel = (p: string) => semAcento(p).toUpperCase().replace(/[\s_-]+/g, ' ').trim();
 /** O mesmo lugar no Windows e no Mac dá a mesma chave (o jeito do Mac, que sai de qualquer um dos dois). */
@@ -54,35 +53,31 @@ export function parteCerta(caminhos: readonly string[], categoria: string): stri
 /** Os caracteres que o Windows recusa no nome de uma pasta. */
 const RECUSADOS_NO_WINDOWS = /[\\/:*?"<>|]/g;
 
-/**
- * O caminho da pasta com o nome da atração, logo depois da parte certa (`certo`), escrito como as pastas vizinhas (as
- * que vêm logo depois de `certo` nos `conhecidos`): em maiúsculas e sem acento quando a maioria delas é assim, e com
- * o sublinhado no lugar do espaço quando a maioria das de mais de uma palavra usa o sublinhado. Sem vizinha de mais de
- * uma palavra, vale o costume das últimas pastas dos outros caminhos. Sem vizinha nenhuma, em maiúsculas e sem acento.
- */
-export function pastaDaAtracao(certo: string, nome: string, conhecidos: readonly string[]): string {
-  const base = comBarras(certo).toLowerCase();
-  const vizinhas = [...new Set(conhecidos.map(comBarras).filter((c) => c.toLowerCase().startsWith(base)).map((c) => c.slice(base.length).split('/')[0]).filter(Boolean))];
-  const maioria = (de: readonly string[], teste: (v: string) => boolean) => de.filter(teste).length * 2 >= de.length;
-  let pasta = nome.replace(RECUSADOS_NO_WINDOWS, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');
-  if (maioria(vizinhas, (v) => v === v.toUpperCase())) pasta = pasta.toUpperCase();
-  if (maioria(vizinhas, (v) => v === semAcento(v))) pasta = semAcento(pasta);
-  const compostas = (vs: readonly string[]) => vs.filter((v) => /[ _]/.test(v));
-  const ultimas = conhecidos.map((c) => comBarras(c).replace(/\/+$/, '').split('/').pop() ?? '');
-  const deVarias = compostas(vizinhas).length ? compostas(vizinhas) : compostas(ultimas);
-  if (deVarias.length && maioria(deVarias, (v) => !v.includes(' '))) pasta = pasta.replace(/ /g, '_');
-  return certo + pasta;
+/** O que separa as palavras na maioria das pastas de mais de uma palavra (no empate, o primeiro da lista). */
+function separadorDe(pastas: readonly string[]): string | undefined {
+  const compostas = pastas.filter((p) => /[ _-]/.test(p));
+  const usam = (s: string) => compostas.filter((p) => p.includes(s)).length;
+  return compostas.length ? [' ', '_', '-'].sort((a, b) => usam(b) - usam(a))[0] : undefined;
 }
 
-/** O caminho começa num servidor (`\\servidor`), num volume (`/Volumes/…`) ou numa letra de disco (`Z:`). */
-export const temRaiz = (caminho: string) => /^(\\\\|\/|[A-Za-z]:)/.test(caminho.trim());
-
-/** O fim do caminho, para o campo parado: a raiz, de qualquer servidor, vira reticências, e fica a última pasta. */
-export function fimDoCaminho(caminho: string): string {
-  const barra = caminho.includes('\\') ? '\\' : '/';
-  const partes = caminho.split(/[\\/]/).filter(Boolean);
-  if (partes.length < 3) return caminho;
-  return `…${barra}${partes[partes.length - 1]}${/[\\/]$/.test(caminho) ? barra : ''}`;
+/**
+ * O caminho da pasta com o nome da atração, logo depois da parte certa (`certo`), escrito como as pastas vizinhas (as
+ * que vêm logo depois de `certo` nos `conhecidos`): em maiúsculas e sem acento quando a maioria delas é assim, e com o
+ * espaço, o sublinhado ou o hífen entre as palavras, o que a maioria das de mais de uma palavra usa. Sem vizinha de
+ * mais de uma palavra, vale o costume das últimas pastas dos outros caminhos. Sem vizinha nenhuma, em maiúsculas e sem
+ * acento. undefined quando do nome não sobra nada (só caracteres que o Windows recusa).
+ */
+export function pastaDaAtracao(certo: string, nome: string, conhecidos: readonly string[]): string | undefined {
+  const base = comBarras(certo).toLowerCase();
+  const vizinhas = [...new Set(conhecidos.map(comBarras).filter((c) => c.toLowerCase().startsWith(base)).map((c) => c.slice(base.length).split('/')[0]).filter(Boolean))];
+  const maioria = (teste: (v: string) => boolean) => vizinhas.filter(teste).length * 2 >= vizinhas.length;
+  let pasta = nome.replace(RECUSADOS_NO_WINDOWS, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');
+  if (!pasta) return undefined;
+  if (maioria((v) => v === v.toUpperCase())) pasta = pasta.toUpperCase();
+  if (maioria((v) => v === semAcento(v))) pasta = semAcento(pasta);
+  const separador = separadorDe(vizinhas) ?? separadorDe(conhecidos.map(nomeNoFim));
+  if (separador) pasta = pasta.replace(/ /g, separador);
+  return certo + pasta;
 }
 
 /**
@@ -92,6 +87,6 @@ export function fimDoCaminho(caminho: string): string {
 export function caminhosNoSistema(caminhos: readonly string[], sistema: keyof NosDoisSistemas) {
   const servidores = servidoresDosCaminhos(caminhos);
   const noSistema = (c: string) => caminhoNoSistema(c, sistema, servidores);
-  const referencias = [...new Map(caminhos.filter(temRaiz).map(noSistema).map((c) => [c.toLowerCase(), c])).values()];
+  const referencias = [...new Map(caminhos.filter(caminhoInteiro).map(noSistema).map((c) => [c.toLowerCase(), c])).values()];
   return { noSistema, referencias };
 }

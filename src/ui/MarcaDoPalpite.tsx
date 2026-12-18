@@ -7,7 +7,7 @@ import './marcaDoPalpite.css';
    firme, o check (o ícone, na cor do texto) que aceita. O Enter preso não repete: aceitar este palpite não aceita o do
    item seguinte, que recebe o foco. */
 
-/** `titulo`: a dica do check (sem ela, "Aceitar a sugestão"; o caminho completado pela pessoa, "Gravar o caminho"). */
+/** `titulo`: a dica do check (sem ela, "Aceitar a sugestão"). */
 export type MarcaDoPalpiteProps = { aviso: string } | { aceitar: () => void; rotulo: string; titulo?: string; ocupado?: boolean };
 
 export function MarcaDoPalpite(p: MarcaDoPalpiteProps) {

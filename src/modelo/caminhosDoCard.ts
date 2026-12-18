@@ -267,14 +267,19 @@ export function fraseDoAjuste(antes: string | null, depois: string | null): stri
   return 'ajustou os caminhos deste card';
 }
 
-/** O caminho inteiro (a rede, o volume do Mac, a letra do disco): o que vira saída solta, e não subpasta (#254). */
+/** O caminho inteiro (#254, #601): começa num servidor (`\\servidor`, `//servidor`), num volume do Mac (`/Volumes/…`) ou
+    numa letra de disco (`Z:\`). A pasta local (`/Users/…`) e o caminho que começa numa pasta (`\VFX\…` ou `/VFX/…`,
+    nos dois sistemas) não são. É o que vira saída solta, e não subpasta, e o único caminho que as Pendências gravam. */
 const CAMINHO_INTEIRO = /^(\\\\|\/\/|\/Volumes\/|[A-Za-z]:[\\/])/i;
+export const caminhoInteiro = (caminho: string) => CAMINHO_INTEIRO.test(caminho.trim());
+/** A recusa do caminho que não é inteiro (`oque`: o projeto, o output). */
+export const recusaDoCaminho = (oque: string) => `O ${oque} é o caminho inteiro, desde o servidor, o volume ou a letra do disco.`;
 
 /** A subpasta pelo que se digita no campo (#254): `/NOME DA PASTA` (ou `\`, ou várias pastas) fica embaixo da base, com
     o rótulo no nome da última pasta; o caminho inteiro (`\\servidor…`, `/Volumes/…`) vira a saída solta. null sem nada. */
 export function subpastaDoTexto(texto: string): SubpastaDaSaida | null {
   const t = texto.trim();
-  if (CAMINHO_INTEIRO.test(t)) return lerSubpastas([{ caminho: t, solta: true }])[0] ?? null;
+  if (caminhoInteiro(t)) return lerSubpastas([{ caminho: t, solta: true }])[0] ?? null;
   const caminho = t.split(/[\\/]+/).filter(Boolean).join('\\');
   return caminho ? (lerSubpastas([{ caminho }])[0] ?? null) : null;
 }
@@ -306,6 +311,15 @@ export function partesQueCabem(larguras: readonly number[], reticencias: number,
   if (soma > largura) return { desde, quebra: true };
   while (desde > 1 && soma + larguras[desde - 1] <= largura) soma += larguras[--desde];
   return { desde, quebra: false };
+}
+
+/** O fim do caminho no campo parado (#601), sem medir: a mesma ideia do `partesQueCabem` (a raiz é a primeira a virar o
+    "…"), mas sempre só a última pasta, com a barra do fim quando o caminho tem. */
+export function fimDoCaminho(caminho: string): string {
+  const barra = caminho.includes('\\') ? '\\' : '/';
+  const partes = caminho.split(/[\\/]/).filter(Boolean);
+  if (partes.length < 3) return caminho;
+  return `…${barra}${partes[partes.length - 1]}${/[\\/]$/.test(caminho) ? barra : ''}`;
 }
 
 /** O pedaço do caminho que já se conhece (#266): as partes até a primeira que falta (a atração, a categoria), com a

@@ -293,6 +293,8 @@ const textos = async (l) => (await l.allTextContents()).map((t) => t.replace(/\s
 const PRACAS = '.cfg-secao[aria-labelledby="cfg-pracas"]';
 const CARD = '.cfg-secao[data-secao="card"]';
 const resumo = async (p, secao = PRACAS) => (await p.locator(`${secao} .cfg-estado`).textContent()).trim();
+/** A `Conta` ao lado do título da seção: a contagem fica só ali, não repete na linha de estado nem no topo da página. */
+const conta = async (p, secao) => (await p.locator(`${secao} .cfg-secao-topo .prod-conta`).textContent()).trim();
 // o cartão resolvido fecha a vaga (#261): os que estão saindo ficam de fora (:not(.saindo .cfg-exc))
 const excecoes = (p, secao = PRACAS) => textos(p.locator(`${secao} .cfg-exc:not(.saindo .cfg-exc) .cfg-exc-texto strong`));
 const barra = async (p) => ((await p.locator('.cfg-barra').count()) ? (await p.locator('.cfg-barra-n').textContent()).trim() : '');
@@ -332,14 +334,15 @@ async function noComputador(navegador, url, app, tema) {
   // a Configuração por assunto (#218): abre na primeira página da coluna; as praças ficam em "Trello e praças"
   await p.locator('.cfg-coluna .cfg-pag[aria-current="page"]', { hasText: 'Pessoas e papéis' }).waitFor();
   assert.equal(new URL(p.url()).hash, '#/configuracao');
-  assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Pessoas e papéis', 'Atrações', 'Padeiros', 'Edição', 'Arte', 'Filmes', 'Trello e praças', 'Teams', 'Sistema']);
+  assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Pendências', 'Pessoas e papéis', 'Atrações', 'Padeiros', 'Edição', 'Design', 'Filmes', 'Trello e praças', 'Teams', 'Sistema']);
   await p.locator('.cfg-coluna .cfg-pag', { hasText: 'Trello e praças' }).click();
   await p.locator('.cfg-praca').first().waitFor();
   assert.equal(new URL(p.url()).hash, '#/configuracao/trello');
-  assert.match(await p.locator('.cfg-resumo').textContent(), /6 praças/);
+  assert.equal(await conta(p, PRACAS), '6');
+  assert.equal(await p.locator('.cfg-resumo').count(), 0, 'a contagem fica na seção, sem a linha no topo da página');
 
   // tudo ligado: a tela quase vazia, só a linha de estado e as regras; sem barra
-  assert.equal(await resumo(p), '6 praças · tudo ligado');
+  assert.equal(await resumo(p), 'tudo ligado');
   assert.equal(await p.locator(`${PRACAS} .cfg-exc:not(.saindo .cfg-exc)`).count(), 0);
   assert.deepEqual(await ordem(p), ['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'IN']);
   assert.deepEqual(await textos(regra(p, 'G5').locator('.cfg-regra > *')), ['G5', 'quando a claquete não diz', 'também REDE, MG, DF, PE', 'FESTA 3/11 → G5']);
@@ -382,7 +385,7 @@ async function noComputador(navegador, url, app, tema) {
   await recomecar(app, { excecoes: true });
   await p.reload();
   await p.locator(`${PRACAS} .cfg-exc:not(.saindo .cfg-exc)`).first().waitFor();
-  assert.equal(await resumo(p), '6 praças · 1 em dobro · 2 à mão');
+  assert.equal(await resumo(p), '1 em dobro · 2 à mão');
   assert.deepEqual(await excecoes(p), ['G5 usa as listas do RJ', 'IN: duas listas de saída']);
   assert.deepEqual(await textos(p.locator(`${PRACAS} .cfg-exc:not(.saindo .cfg-exc) .cfg-exc-texto span`)), ['ligada à mão · dividida com RJ', '"IN ENTREGUE" e "IN ENTREGUE (2025)". Qual vale?']);
   assert.equal(await regra(p, 'G5').locator('.cfg-marca.mao').count(), 1);
@@ -404,7 +407,7 @@ async function noComputador(navegador, url, app, tema) {
   await escolher.locator('li button', { hasText: /^IN ENTREGUE$/ }).click();
   assert.equal(await escolher.count(), 0);
   assert.deepEqual(await excecoes(p), ['G5 usa as listas do RJ', 'IN usa "IN ENTREGUE" na saída']);
-  assert.equal(await resumo(p), '6 praças · tudo ligado · 3 à mão');
+  assert.equal(await resumo(p), 'tudo ligado · 3 à mão');
   assert.equal(await barra(p), '1 mudança');
 
   // as regras editáveis: SP também termina em PAULISTA; o RJ é arrastado para depois de SP
@@ -463,7 +466,7 @@ async function noComputador(navegador, url, app, tema) {
   assert.deepEqual(eu.pracas.find((x) => x.sigla === 'SP').regra, { onde: 'fim', palavras: ['SP', 'PAULISTA'] });
   await p.reload();
   await p.locator(`${PRACAS} .cfg-exc:not(.saindo .cfg-exc)`).first().waitFor();
-  assert.equal(await resumo(p), '6 praças · tudo ligado · 3 à mão');
+  assert.equal(await resumo(p), 'tudo ligado · 3 à mão');
   assert.deepEqual(await ordem(p), ['G5', 'FILMES', 'VTS', 'SP', 'RJ', 'IN']);
   await capturar(p, `08-salvo-${nome}`);
 
@@ -477,7 +480,7 @@ async function novaPraca(navegador, url, app, tema) {
   await recomecar(app, { excecoes: false });
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/trello' });
   await p.locator('.cfg-praca').first().waitFor();
-  assert.equal(await resumo(p), '6 praças · tudo ligado');
+  assert.equal(await resumo(p), 'tudo ligado');
 
   // + Nova praça: a sigla (as palavras da regra seguem a sigla), o nome; as listas ligam pelo nome
   await p.locator('.cfg-mais .botao-texto', { hasText: '+ Nova praça' }).click();
@@ -505,7 +508,7 @@ async function novaPraca(navegador, url, app, tema) {
   assert.deepEqual(await textos(regra(p, 'G5').locator('.cfg-exemplo')), ['FESTA 3/11 → G5']);
   assert.deepEqual(await textos(p.locator('.cfg-n8n strong')), ['O n8n ainda não conhece MG']);
   assert.match(await p.locator('.cfg-n8n').textContent(), /PROMO: UPLOAD ROTEIROS · BATCH: TRELLO CARDS → DB · PROMO: DB · PROMO: CLAQUETES DUPLICADAS/);
-  assert.equal(await resumo(p), '7 praças · tudo ligado');
+  assert.equal(await resumo(p), 'tudo ligado');
   assert.equal(await p.locator(`${PRACAS} .cfg-exc:not(.saindo .cfg-exc)`).count(), 1, 'só o aviso do n8n: entrada e saída ligadas pelo nome');
   await p.locator(`${PRACAS} .cfg-ver-tudo`).click();
   assert.deepEqual(await textos(p.locator('.cfg-tudo-l[data-chave="MG.entrada"] > span')), ['Entrada', 'MG ENTRADA', 'achado pelo nome · trocar']);
@@ -543,7 +546,7 @@ async function novaPraca(navegador, url, app, tema) {
   assert.equal(await p.locator('.cfg-praca.nova').count(), 0);
   assert.deepEqual(await ordem(p), ['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'IN', 'MG']);
   assert.deepEqual(await textos(regra(p, 'MG').locator('.cfg-regra > *')), ['Minas', 'termina em MG', 'FESTA 3/11 MG → MG']);
-  assert.equal(await resumo(p), '7 praças · tudo ligado');
+  assert.equal(await resumo(p), 'tudo ligado');
   // o aviso do n8n continua na tela depois de salvar
   assert.deepEqual(await textos(p.locator('.cfg-n8n strong')), ['O n8n ainda não conhece MG']);
   const eu = await p.evaluate(() => fetch('/api/eu').then((r) => r.json()));
@@ -731,7 +734,7 @@ async function secaoFilmes(navegador, url, app, tema) {
   await filmes.scrollIntoViewIfNeeded();
   await capturar(p, `30-filmes-tudo-ligado-${nome}`);
   // tudo à vista (#218): a lista e a etiqueta de todos, as sessões agrupadas pela etiqueta e a leitura da prévia
-  assert.match(await p.locator('.cfg-resumo').textContent(), /4 sessões · os cards vão para a praça G5 · lista FILMES/);
+  assert.equal(await p.locator('.cfg-resumo').count(), 0, 'o que as seções dizem não repete no topo da página');
   assert.deepEqual(await ligacaoDosFilmes(p, 'filmes.lista'), ['Lista dos cards', 'FILMES · achada pelo nome']);
   assert.deepEqual(await ligacaoDosFilmes(p, 'filmes.etiqueta'), ['Etiqueta de todos', 'FILME · achada pelo nome']);
   const grupos = await gruposDasSessoes(p);
@@ -1367,7 +1370,7 @@ async function noCelular(navegador, url, tema) {
   assert.equal(await fundoEscuro(p), tema === 'dark');
   await p.locator(`${PRACAS} .cfg-exc:not(.saindo .cfg-exc)`).first().waitFor();
   assert.match(await p.locator('.cfg-so-consulta').textContent(), /só consulta/);
-  assert.equal(await resumo(p), '6 praças · tudo ligado · 3 à mão');
+  assert.equal(await resumo(p), 'tudo ligado · 3 à mão');
   assert.deepEqual(await excecoes(p), ['G5 usa as listas do RJ', 'IN usa "IN ENTREGUE" na saída']);
   // só consulta: nada de Escolher, desfazer, alça, regra que abre ou barra
   assert.equal(await p.locator('.cfg-exc:not(.saindo .cfg-exc) button, .cfg-alca, button.cfg-ed, .cfg-barra').count(), 0);
@@ -2214,8 +2217,9 @@ async function foraDoAr(navegador, url, app, teable, tema) {
     assert.match((await p.locator(`${secao} .cfg-fora`).textContent()).replace(/\s+/g, ' '), /^O Trello não responde desde hoje, \d\d:\d\d\. Vale a última leitura \(hoje, \d\d:\d\d\)\. Mudar fica travado até ele voltar\.$/);
   };
   for (const secao of [PRACAS, CARD]) await foraDoArNa(secao);
-  // a linha de resumo da página e a bolinha da coluna dizem também (#218)
-  assert.match(await p.locator('.cfg-resumo b').textContent(), /o Trello não responde/);
+  // a bolinha da coluna diz também (#218); a página não repete numa linha no topo o que as seções já dizem
+  assert.equal(await p.locator('.cfg-pag[data-pagina="trello"] .cfg-pag-n.falta').count(), 1);
+  assert.equal(await p.locator('.cfg-resumo').count(), 0);
   // nada para mudar: sem "+ Nova praça", sem Escolher, regras que não abrem, a praça dos filmes parada, sem barra
   assert.equal(await p.locator('.cfg-mais', { hasText: 'Nova praça' }).count(), 0);
   assert.equal(await p.locator('.cfg-secao:not([data-secao="pessoas"]) .cfg-exc:not(.saindo .cfg-exc) .botao', { hasText: 'Escolher' }).count(), 0);
@@ -2415,7 +2419,8 @@ async function secaoTurnos(navegador, url, app, tema) {
   const turnos = p.locator(TURNOS);
   await turnos.waitFor();
   // sem nada salvo: os de fábrica, na ordem da grade
-  assert.equal(await resumo(p, TURNOS), '4 turnos · os de fábrica');
+  assert.equal(await conta(p, TURNOS), '4');
+  assert.equal(await resumo(p, TURNOS), 'os de fábrica');
   assert.equal((await turnos.locator('h2').textContent()).trim(), 'Turnos da edição', 'a seção dos turnos da edição tem esse nome (#175)');
   assert.deepEqual(await linhasDosTurnos(p), ['Madrugada | 22h às 6h', 'Manhã | 6h às 15h', 'Tarde | 14h às 23h', 'Noite | 20h às 2h']);
   assert.equal(await barra(p), '');
@@ -2447,7 +2452,8 @@ async function secaoTurnos(navegador, url, app, tema) {
   await dialogo.locator('.botao.primario', { hasText: 'Salvar' }).click();
   await p.locator('.aviso', { hasText: 'Salvo. Já vale.' }).waitFor();
   assert.equal(await barra(p), '');
-  assert.equal(await resumo(p, TURNOS), '4 turnos');
+  assert.equal(await conta(p, TURNOS), '4');
+  assert.equal(await p.locator(`${TURNOS} .cfg-estado`).count(), 0, 'salvos, sem o "os de fábrica"');
   assert.deepEqual(JSON.parse(app.modulos().env.TURNOS).map((t) => t.id), ['madrugada', 'manha', 'plantao', 'tarde']);
   await p.reload();
   await turnos.waitFor();
@@ -2474,7 +2480,8 @@ async function secaoCodigos(navegador, url, app, tema) {
   const codigos = p.locator(CODIGOS);
   await codigos.waitFor();
   // sem nada salvo: os de fábrica, M D P N A H, MNT e PRO, sem as setas da ordem
-  assert.equal(await resumo(p, CODIGOS), '8 códigos · os de fábrica');
+  assert.equal(await conta(p, CODIGOS), '8');
+  assert.equal(await resumo(p, CODIGOS), 'os de fábrica');
   assert.deepEqual((await linhasDosCodigos(p)).slice(-2), ['MNT | manutenção da grade', 'PRO | prólogo']);
   assert.equal(await codigos.locator('.cfg-turno-ordem').count(), 0, 'os códigos não têm ordem');
   await codigos.scrollIntoViewIfNeeded();
@@ -2501,7 +2508,8 @@ async function secaoCodigos(navegador, url, app, tema) {
   await dialogo.locator('.botao.primario', { hasText: 'Salvar' }).click();
   await p.locator('.aviso', { hasText: 'Salvo. Já vale.' }).waitFor();
   assert.equal(await barra(p), '');
-  assert.equal(await resumo(p, CODIGOS), '8 códigos');
+  assert.equal(await conta(p, CODIGOS), '8');
+  assert.equal(await p.locator(`${CODIGOS} .cfg-estado`).count(), 0, 'salvos, sem o "os de fábrica"');
   assert.deepEqual(JSON.parse(app.modulos().env.CODIGOS_DE_VERSAO).map((c) => c.codigo), ['M', 'D', 'P', 'N', 'A', 'H', 'PRO', 'ESP']);
   const eu = await p.evaluate(() => fetch('/api/eu').then((r) => r.json()));
   assert.ok(eu.codigosDeVersao.some((c) => c.codigo === 'ESP'), 'o /api/eu manda o universo novo');
@@ -2527,11 +2535,14 @@ async function secaoTurnosDaArte(navegador, url, app, tema) {
   await arte.waitFor();
   // na página Arte (#368), a primeira seção, com o mesmo componente dos da edição: a Manhã e a Noite de fábrica, a
   // Noite virando o dia; os da edição ficam na página Edição
-  assert.equal((await p.locator('.cfg-cabeca h1').textContent()).trim(), 'Arte');
-  assert.equal((await arte.locator('h2').textContent()).trim(), 'Turnos da arte');
-  assert.equal(await p.locator('.cfg-grade > .cfg-secao').first().getAttribute('data-secao'), 'turnos-arte', 'os turnos da arte abrem a página Arte');
-  assert.equal(await p.locator(TURNOS).count(), 0, 'os turnos da edição não ficam na Arte');
-  assert.equal(await resumo(p, ARTE), '2 turnos · os de fábrica');
+  assert.equal((await p.locator('.cfg-cabeca h1').textContent()).trim(), 'Design');
+  // o endereço antigo (…/arte) vai para o Design
+  assert.equal(new URL(p.url()).hash, '#/configuracao/design', 'o endereço da Arte vira o do Design');
+  assert.equal((await arte.locator('h2').textContent()).trim(), 'Turnos do design');
+  assert.equal(await p.locator('.cfg-grade > .cfg-secao').first().getAttribute('data-secao'), 'turnos-arte', 'os turnos do design abrem a página Design');
+  assert.equal(await p.locator(TURNOS).count(), 0, 'os turnos da edição não ficam no Design');
+  assert.equal(await conta(p, ARTE), '2');
+  assert.equal(await resumo(p, ARTE), 'os de fábrica');
   assert.deepEqual(await linhasDaArte(p), ['Manhã | 7h às 16h', 'Noite | 16h às 0h30']);
   await arte.locator('.cfg-turno', { has: p.locator('input[value="Noite"]') }).getByText('vira o dia').waitFor();
   assert.equal(await barra(p), '');
@@ -2555,7 +2566,7 @@ async function secaoTurnosDaArte(navegador, url, app, tema) {
   await p.locator(TURNOS).waitFor();
   assert.deepEqual(await linhasDosTurnos(p), ['Madrugada | 22h às 6h', 'Manhã | 6h às 15h', 'Tarde | 14h às 23h', 'Noite | 20h às 2h']);
   assert.equal(await barra(p), '2 mudanças');
-  await p.locator('.cfg-pag[data-pagina="arte"]').click();
+  await p.locator('.cfg-pag[data-pagina="design"]').click();
   await arte.waitFor();
   assert.deepEqual(await linhasDaArte(p), ['Manhã | 8h às 17h', 'Tarde | 12h às 21h', 'Noite | 16h às 0h30']);
   await semRolagemDeLado(p, `turnos da arte ${nome}`);
@@ -2564,12 +2575,13 @@ async function secaoTurnosDaArte(navegador, url, app, tema) {
   await p.locator('.cfg-barra-salvar').click();
   const dialogo = p.locator('.cfg-modal');
   await dialogo.locator('h2', { hasText: 'Tudo confere' }).waitFor();
-  assert.deepEqual(await linhasDoQueMuda(dialogo), ['Turnos da arte · Manhã | 7h às 16h | 8h às 17h', 'Turnos da arte · Tarde | — | 12h às 21h']);
+  assert.deepEqual(await linhasDoQueMuda(dialogo), ['Turnos do design · Manhã | 7h às 16h | 8h às 17h', 'Turnos do design · Tarde | — | 12h às 21h']);
   await capturar(p, `39-turnos-da-arte-conferir-${nome}`);
   await dialogo.locator('.botao.primario', { hasText: 'Salvar' }).click();
   await p.locator('.aviso', { hasText: 'Salvo. Já vale.' }).waitFor();
   assert.equal(await barra(p), '');
-  assert.equal(await resumo(p, ARTE), '3 turnos');
+  assert.equal(await conta(p, ARTE), '3');
+  assert.equal(await p.locator(`${ARTE} .cfg-estado`).count(), 0, 'salvos, sem o "os de fábrica"');
   assert.deepEqual(JSON.parse(app.modulos().env.TURNOS_DA_ARTE).map((t) => t.id), ['manha', 'tarde', 'noite']);
   assert.equal(app.modulos().env.TURNOS ?? null, null, 'os turnos da edição continuam os de fábrica');
   await p.reload();
@@ -2627,7 +2639,7 @@ async function turnosAlinhados(navegador, url, app, tema) {
   ]) {
     for (const [pagina, secao] of [
       ['edicao', 'turnos'],
-      ['arte', 'turnos-arte'],
+      ['design', 'turnos-arte'],
     ]) {
       const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, { hash: `#/configuracao/${pagina}` });
       const s = p.locator(`.cfg-secao[data-secao="${secao}"]`);
@@ -2665,14 +2677,23 @@ async function paginasPorAssunto(navegador, url, tema) {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/sistema' });
     await p.locator('.cfg-secao[data-secao="conexoes"]').waitFor();
     // (#595: a porta das Pendências no alto, que leva à tela)
-    assert.deepEqual(await coluna(p), ['Pendências', 'Pessoas e papéis', 'Atrações', 'Padeiros', 'Edição', 'Arte', 'Filmes', 'Trello e praças', 'Teams', 'Sistema']);
+    assert.deepEqual(await coluna(p), ['Pendências', 'Pessoas e papéis', 'Atrações', 'Padeiros', 'Edição', 'Design', 'Filmes', 'Trello e praças', 'Teams', 'Sistema']);
     assert.deepEqual(await textos(p.locator('.cfg-pags-pe .cfg-pag-nome')), ['Sistema']);
-    for (const [pagina, titulo] of [['pessoas', 'Pessoas e papéis'], ['atracoes', 'Atrações'], ['padeiros', 'Padeiros'], ['edicao', 'Edição'], ['arte', 'Arte'], ['filmes', 'Filmes'], ['trello', 'Trello e praças'], ['teams', 'Teams'], ['sistema', 'Sistema']]) {
+    for (const [pagina, titulo] of [['pessoas', 'Pessoas e papéis'], ['atracoes', 'Atrações'], ['padeiros', 'Padeiros'], ['edicao', 'Edição'], ['design', 'Design'], ['filmes', 'Filmes'], ['trello', 'Trello e praças'], ['teams', 'Teams'], ['sistema', 'Sistema']]) {
       await p.locator(`.cfg-pag[data-pagina="${pagina}"]`).click();
       await p.locator('.cfg-cabeca h1', { hasText: titulo }).waitFor();
       assert.equal(new URL(p.url()).hash, `#/configuracao/${pagina}`);
-      await p.locator('.cfg-resumo:not(:empty)').waitFor();
-      assert.ok(!(await p.locator('.cfg-resumo').textContent()).includes('lendo'), `${titulo}: a linha de resumo`);
+      // a página por assunto não tem a linha de resumo no topo: a contagem e o estado ficam nas seções
+      await p.locator('main :is(.cfg-secao, .cfg-tabela-atracoes, .cfg-padeiros)').first().waitFor();
+      // o Sistema fica com a linha só dos erros (o e2e tem o Teable com falta)
+      if (pagina !== 'padeiros' && pagina !== 'sistema') assert.equal(await p.locator('.cfg-resumo').count(), 0, `${titulo}: sem a linha de resumo`);
+      if (pagina === 'edicao') {
+        // as cores das etiquetas: bolinhas pequenas, a escolhida maior, sem o anel em volta
+        const tons = p.locator('.cfg-secao[data-secao="etiquetas-da-edicao"] .cfg-etiqueta').first().locator('.cfg-etiqueta-tom');
+        await tons.first().waitFor();
+        const medidas = await tons.evaluateAll((bs) => bs.map((b) => ({ escolhida: b.getAttribute('aria-checked') === 'true', lado: b.getBoundingClientRect().width, sombra: getComputedStyle(b).boxShadow })));
+        assert.deepEqual([...new Set(medidas.map((m) => `${m.escolhida ? 'escolhida' : 'outra'} ${Math.round(m.lado)} ${m.sombra}`))].sort(), ['escolhida 22 none', 'outra 14 none'], 'as cores das etiquetas');
+      }
       await semRolagemDeLado(p, `${titulo} ${nome}`);
       // #254: nenhuma barra de rolagem por cima de um canto arredondado
       assert.deepEqual(await rolagemNosCantos(p), [], `${titulo} ${nome}: a barra fora dos cantos`);
@@ -2710,9 +2731,9 @@ async function paginasPorAssunto(navegador, url, tema) {
     await p.locator('.cfg-secao[data-secao="turnos"]').waitFor();
     assert.equal(new URL(p.url()).hash, '#/configuracao/edicao', `${aparelho}: a rota antiga vira a da Edição`);
     assert.equal(await p.locator('.cfg-pag[aria-current="page"]').getAttribute('data-pagina'), 'edicao');
-    for (const pagina of ['edicao', 'arte', 'atracoes', 'filmes', 'trello', 'teams', 'sistema', 'pessoas']) {
+    for (const pagina of ['edicao', 'design', 'atracoes', 'filmes', 'trello', 'teams', 'sistema', 'pessoas']) {
       await p.locator(`.cfg-pag[data-pagina="${pagina}"]`).click();
-      await p.locator('.cfg-resumo:not(:empty)').waitFor();
+      await p.locator('main :is(.cfg-secao, .cfg-tabela-atracoes)').first().waitFor();
       await p.waitForTimeout(400);
       await semRolagemDeLado(p, `${aparelho} ${pagina} ${nome}`);
       await capturar(p, `92-${aparelho}-${pagina}-${nome}`);
@@ -2734,8 +2755,8 @@ async function paginasPorAssunto(navegador, url, tema) {
     await p.locator('.cfg-cabeca h1', { hasText: 'Atrações' }).waitFor();
     // as Atrações (#220) são de todos que cadastram; a Edição e a Arte, de quem monta a pauta
     // e o Teams (#388): o endereço do cartão da pauta é dela
-    assert.deepEqual(await coluna(p), ['Atrações', 'Edição', 'Arte', 'Teams']);
-    await p.locator('.cfg-pag[data-pagina="arte"]').click();
+    assert.deepEqual(await coluna(p), ['Atrações', 'Edição', 'Design', 'Teams']);
+    await p.locator('.cfg-pag[data-pagina="design"]').click();
     await p.locator('.cfg-secao[data-secao="escala-arte"]').waitFor();
     assert.equal(await p.locator('.cfg-cabeca .cfg-so-admin').textContent().then((t) => t.trim()), 'quem tem pauta ou escala');
     // a Arte: a escala da arte (com o plantão) e os turnos da arte, que são da escala da arte (#373): ela os lê, sem
@@ -2777,7 +2798,7 @@ async function paginasPorAssunto(navegador, url, tema) {
     assert.deepEqual(erros, [], `produtora ${nome}: erros na página`);
     await ctx.close();
   }
-  console.log(`ok: páginas por assunto ${nome}: a coluna (oito páginas, com o Teams, o Sistema no pé), a linha de resumo de cada uma, recolher lembrado, tablet e celular; o Produtor da edição com as Atrações, a Edição e a Arte (ilha nova e removida, turno salvo)`);
+  console.log(`ok: páginas por assunto ${nome}: a coluna (oito páginas, com o Teams, o Sistema no pé), sem a linha de resumo nas páginas com seções, recolher lembrado, tablet e celular; o Produtor da edição com as Atrações, a Edição e o Design (ilha nova e removida, turno salvo)`);
 }
 
 /* ---------- as Atrações (#220): o Teable falso das atrações e das keys (nomes inventados) ---------- */
@@ -2853,10 +2874,10 @@ async function atracoes(navegador, url, tema) {
     await p.locator('.cfg-tabela-atracoes').waitFor();
     assert.ok((await textos(p.locator('.cfg-coluna .cfg-pag-nome'))).includes('Atrações'));
     assert.equal(await p.locator('.cfg-cabeca .cfg-so-admin').textContent().then((t) => t.trim()), 'quem tem cadastrar');
-    // a linha de resumo: o conflito em negrito, e o resto
-    const resumoDaPagina = (await p.locator('.cfg-resumo').textContent()).replace(/\s+/g, ' ');
-    assert.match(resumoDaPagina, /1 key em duas atrações/);
-    assert.match(resumoDaPagina, /1 atração sem categoria/);
+    // sem a linha de resumo no topo: o conflito acende a bolinha da coluna (e tem o aviso dele), a sem categoria tem o filtro
+    assert.equal(await p.locator('.cfg-resumo').count(), 0);
+    assert.equal(await p.locator('.cfg-pag[data-pagina="atracoes"] .cfg-pag-n-num').textContent(), '1');
+    assert.equal(await p.locator('.cfg-filtros .cfg-filtro i').textContent(), 'sem categoria');
     // o aviso do conflito, com o "fica com"
     const conflito = p.locator('.cfg-conflito[data-key="DONA"]');
     await conflito.waitFor();
@@ -3084,7 +3105,7 @@ async function atracoes(navegador, url, tema) {
     assert.deepEqual(erros, [], `atrações no celular ${nome}: erros na página`);
     await ctx.close();
   }
-  console.log(`ok: Atrações ${nome}: a linha de resumo, o conflito da key com o "fica com", os grupos e o filtro da categoria, a ficha (a base da edição RJ e SP, a pasta da área gravada, a categoria que completa a base), a lupa, a atração nova; o Editor só com o Output; o celular`);
+  console.log(`ok: Atrações ${nome}: a bolinha da coluna, o conflito da key com o "fica com", os grupos e o filtro da categoria, a ficha (a base da edição RJ e SP, a pasta da área gravada, a categoria que completa a base), a lupa, a atração nova; o Editor só com o Output; o celular`);
 }
 const EDITORA = 'eva.editora@exemplo.com';
 
@@ -3235,13 +3256,13 @@ async function escalaDaArte(navegador, url, tema) {
   for (const s of [segunda, maisDias(segunda, 7)]) for (const t of (await (await api(LIA, `/api/escala-da-arte?semana=${s}`)).json()).supervisao.trocas) await api(LIA, `/api/escala-da-arte/supervisao/trocas/${t.id}`, { method: 'DELETE' });
   const noDia = async (dia) => (await api(ARTE_LEO, `/api/escala-da-arte/dia?email=${ARTE_ANA}&dia=${dia}`)).json();
 
-  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { email: PRODUTORA_DO_DESIGN, hash: '#/configuracao/arte' });
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { email: PRODUTORA_DO_DESIGN, hash: '#/configuracao/design' });
   const secao = p.locator('.cfg-secao[data-secao="escala-arte"]');
   await secao.locator('.cfg-tabela-padrao').waitFor();
   // o Produtor do design vê a Arte pela escala da arte, e a Edição como via a antiga Pauta e escala (#368: as
   // permissões ficam como estavam); as Atrações, por cadastrar, e os Padeiros (#603), por cuidar dos cadastros
-  assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Atrações', 'Padeiros', 'Edição', 'Arte', 'Teams']);
-  assert.equal(await p.locator('.cfg-pag[aria-current="page"]').getAttribute('data-pagina'), 'arte');
+  assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Atrações', 'Padeiros', 'Edição', 'Design', 'Teams']);
+  assert.equal(await p.locator('.cfg-pag[aria-current="page"]').getAttribute('data-pagina'), 'design');
   // os turnos da arte são da escala da arte (#373): ele os vê e muda; os da edição, só lê (#380); o cartão do Teams, não vê
   await p.locator('.cfg-secao[data-secao="turnos-arte"] input').first().waitFor();
   assert.equal(await p.locator('.cfg-secao[data-secao="turnos-arte"] input').first().isEditable(), true, 'o Produtor do design muda os turnos da arte');
@@ -3253,7 +3274,7 @@ async function escalaDaArte(navegador, url, tema) {
   assert.equal(await daEdicao.locator('.cfg-secao-corpo :is(input, button)').count(), 0, 'o Produtor do design só lê os turnos da edição');
   assert.equal(await p.locator('.cfg-secao[data-secao="teams"]').count(), 0, 'o Produtor do design sem o cartão do Teams');
   await capturar(p, `99e-produtor-do-design-turnos-da-edicao-${nome}`);
-  await p.locator('.cfg-pag[data-pagina="arte"]').click();
+  await p.locator('.cfg-pag[data-pagina="design"]').click();
   // as pessoas da arte: as do Designer e a do Produtor do design
   for (const email of [ARTE_ANA, ARTE_LEO, PRODUTORA_DO_DESIGN]) await secao.locator(`.cfg-tabela-padrao [data-email="${email}"]`).waitFor();
 
@@ -3417,7 +3438,7 @@ async function escalaDaArte(navegador, url, tema) {
 
   // no celular, só consulta
   {
-    const { ctx, p, erros } = await abrir(navegador, url, { ...(({ deviceScaleFactor, ...x }) => (void deviceScaleFactor, x))(devices['iPhone 13']), colorScheme: tema }, { email: PRODUTORA_DO_DESIGN, hash: '#/configuracao/arte' });
+    const { ctx, p, erros } = await abrir(navegador, url, { ...(({ deviceScaleFactor, ...x }) => (void deviceScaleFactor, x))(devices['iPhone 13']), colorScheme: tema }, { email: PRODUTORA_DO_DESIGN, hash: '#/configuracao/design' });
     const secao = p.locator('.cfg-secao[data-secao="escala-arte"]');
     await secao.locator('.cfg-arte-celula').first().waitFor();
     assert.equal(await secao.locator('.cfg-arte-celula button').count(), 0, 'no celular, só consulta');
@@ -3476,7 +3497,7 @@ async function semPonto(navegador, url, tema) {
   }
 
   // 2. a escala da arte: o Estagiário só com os dias ("sem horário" no lugar do turno; o dia, "trabalha")
-  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { email: PRODUTORA_DO_DESIGN, hash: '#/configuracao/arte' });
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { email: PRODUTORA_DO_DESIGN, hash: '#/configuracao/design' });
   const secao = p.locator('.cfg-secao[data-secao="escala-arte"]');
   const est = secao.locator(`.cfg-tabela-padrao [data-email="${ESTAGIO}"]`);
   await est.waitFor();
@@ -3576,7 +3597,7 @@ async function fazPlantao(navegador, url, tema) {
   assert.equal((await marcar({ email: PRODUTORA_DO_DESIGN, tipo: 'folga', de: domingo })).status, 201);
   // o rodízio começa no sábado do fim de semana do domingo (#574: num domingo, esse sábado fica antes dos sete dias)
   assert.equal((await api(LIA, '/api/escala-da-arte/supervisao', { method: 'PUT', body: JSON.stringify({ ordem: [PRODUTORA_DO_DESIGN, ARTE_ANA], inicio: maisDias(domingo, -1) }) })).status, 200);
-  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { email: PRODUTORA_DO_DESIGN, hash: '#/configuracao/arte' });
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { email: PRODUTORA_DO_DESIGN, hash: '#/configuracao/design' });
   const secao = p.locator('.cfg-secao[data-secao="escala-arte"]');
   const celula = (email, dia) => secao.locator(`.cfg-arte-linha[data-email="${email}"] .cfg-arte-celula[data-dia="${dia}"]`);
   await celula(PRODUTORA_DO_DESIGN, sabado).locator('small', { hasText: '8h–21h' }).waitFor();

@@ -88,6 +88,22 @@ describe('o palpite da categoria', () => {
   });
 });
 
+describe('o palpite do caminho (#601)', () => {
+  const rede = (pasta: string) => ({ projeto: `\\\\srv-ficticio\\VFX\\PROJETOS\\ESPORTES\\${pasta}`, output: '' });
+  const daCategoria = (id: string, pasta: string, digitada: string) => atracao(id, pasta, { categoria: 'ESPORTES', keys: keys(pasta), pastasDigitadas: { projeto: digitada, output: 'X' }, pastasDeRede: rede(pasta) });
+
+  it('a parte certa sai dos caminhos de rede calculados, não do digitado (a letra do disco), e é sempre incerta', () => {
+    const atracoes = [daCategoria('r1', 'COPA_DO_BAIRRO', 'Z:\\VFX\\PROJETOS\\ESPORTES\\COPA_DO_BAIRRO'), daCategoria('r2', 'REMO', 'Z:\\VFX\\PROJETOS\\ESPORTES\\REMO'), atracao('r3', 'Copa do Vale', { categoria: 'ESPORTES', keys: keys('COPA VALE'), pastasDigitadas: { projeto: '', output: 'X' } })];
+    const [vale] = atracoesComFalta({ atracoes });
+    expect(vale.faltas).toEqual([{ campo: 'projeto', palpite: { valor: '\\\\srv-ficticio\\VFX\\PROJETOS\\ESPORTES\\', aviso: 'Complete o caminho' } }]);
+  });
+
+  it('sem categoria, o caminho falta sem palpite; a área sem campo digitado não falta', () => {
+    const [sem] = atracoesComFalta({ atracoes: [daCategoria('r1', 'REMO', 'Z:\\X'), atracao('r2', 'Copa do Vale', { keys: keys('COPA VALE'), pastasDigitadas: { projeto: '' } })] });
+    expect(sem.faltas).toEqual([{ campo: 'projeto' }, { campo: 'categoria' }]);
+  });
+});
+
 describe('a contagem', () => {
   it('sem palpites: só as faltas, sem claquetes nem Produções', () => {
     const lista = atracoesComFalta({ atracoes: [atracao('r1', 'Copa das Ruas'), atracao('r2', 'Copa do Bairro', { categoria: 'ESPORTES', keys: keys('COPA BAIRRO') })], semCadastro: [{ key: 'COPA RUAS', claquetes: ['COPA RUAS 1/12 SP'], sugestao: 'Copa das Ruas' }], palpites: false });

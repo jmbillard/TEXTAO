@@ -34,7 +34,7 @@ import {
 import { reconhecerNaFila } from '../dados/reconhecer';
 import { SEM_CATEGORIA, areaDaPasta, camposQuePodeMudar, conflitosDasKeys, contagemPorCategoria, gruposPorCategoria, keyComparavel, type ConflitoDeKey, type PastaDaArea } from '../modelo/atracoesDaConfiguracao';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
-import { BasesDaEdicao, BotaoDeCopiar, SISTEMA_DE_QUEM_VE, SubpastasEditaveis } from './CaminhosDaArte';
+import { BasesDaEdicao, BotaoDeCopiar, SubpastasEditaveis } from './CaminhosDaArte';
 import { caminhosDoCard, pastasDaAtracao, referenciasSobABase, type SubpastaDaSaida } from '../modelo/caminhosDoCard';
 import { CaminhoEmPilulas, CampoDeCaminho } from './CampoDeCaminho';
 import { REGRA_DAS_BASES } from '../modelo/basesDaEdicao';
@@ -47,11 +47,12 @@ import { FichaNoCelular, ListaDoAcervo, SecaoAcervo } from './FichaDaAtracao';
 import { Icone } from './icones';
 import { ImagemDaAtracao } from './ImagemDaAtracao';
 import { AreaDeImportar, ConferenciaDaImportacao, HistoricoDasImportacoes, RegrasDaAtracaoNaFicha, ResultadoDaImportacaoNaTela } from './ImportarAcervo';
-import { BolinhaDeEstado, BotaoDeIncluir, NadaNaBusca, Vazio } from './pecas';
+import { BolinhaDeEstado, BotaoDeIncluir, NadaNaBusca, PilulaDeFiltro, Vazio } from './pecas';
 import { CabecaDaPagina, casaComABusca, plural } from './pecasDaConfiguracao';
 import { keysDaAtracao } from '../modelo/vocabularios';
 import { ACERVOS, ChipKey, Chips, EscolhaDaCategoria, EscolhaDoAcervo, LinhaSemCadastro, MenuLigar, NovaKey, NovoPacote, comoKey, nomeDaAtracaoNova, rotuloDoAcervo, type AtracaoNova } from './pecasDosCadastros';
 import { Vagas } from './vagas';
+import { SISTEMA_DE_QUEM_VE } from './util';
 import './configuracao.css';
 
 /* A página Atrações da Configuração (#220), comum a redação, design e edição (quem tem "cadastrar"): a linha do que
@@ -110,19 +111,13 @@ export function useAtracoes(ligada: boolean): EstadoDasAtracoes {
   return { dados, falha, sem, noAcervo, carregar, carregarSem, carregarTotais, setSem };
 }
 
-/** A linha de resumo da página e a bolinha da coluna: os conflitos de key pedem atenção; o resto só conta. */
+/** A bolinha da página na coluna: os conflitos de key pedem atenção (cada um tem o seu aviso na página; as claquetes
+    sem atração, a faixa delas; as sem categoria, o filtro "sem categoria"). */
 export function resumoDasAtracoes(a: EstadoDasAtracoes): ResumoDaPagina {
   if (a.falha) return { n: 0, cor: 'falta', destaque: 'não consegui ler as atrações', partes: [] };
-  if (!a.dados) return { n: 0, cor: 'ok', destaque: '', partes: ['lendo…'] };
+  if (!a.dados) return { n: 0, cor: 'ok', destaque: '', partes: [] };
   const conflitos = a.dados.conflitos ?? conflitosDasKeys(a.dados.atracoes);
-  const semCategoria = a.dados.atracoes.filter((x) => !x.categoria.trim()).length;
-  const semAtracao = a.sem?.length ?? 0;
-  return {
-    n: conflitos.length,
-    cor: conflitos.length ? 'tem' : 'ok',
-    destaque: conflitos.length ? plural(conflitos.length, 'key em duas atrações', 'keys em mais de uma atração') : '',
-    partes: [semCategoria ? plural(semCategoria, 'atração sem categoria', 'atrações sem categoria') : '', semAtracao ? plural(semAtracao, 'claquete sem atração', 'claquetes sem atração') : '', plural(a.dados.atracoes.length, 'atração', 'atrações')].filter(Boolean),
-  };
+  return { n: conflitos.length, cor: conflitos.length ? 'tem' : 'ok', destaque: conflitos.length ? plural(conflitos.length, 'key em duas atrações', 'keys em mais de uma atração') : '', partes: [] };
 }
 
 /** A área de cada pasta, como a ficha mostra. */
@@ -233,7 +228,7 @@ export async function retomarComAviso(id: string, atracao: string, avisar: (t: s
 /** A importação do acervo da atração aberta: lendo o CSV, a conferência ou o resultado gravado. */
 type Importacao = { atracao: string; lendo: boolean; falha: string; previa?: PreviaDaImportacao; resultado?: ResultadoDaImportacao; desfazendo?: boolean; desfeita?: ImportacaoDesfeita };
 
-export function PaginaDasAtracoes({ a, resumo, celular, avisar, inicio }: { a: EstadoDasAtracoes; resumo: ResumoDaPagina; celular: boolean; avisar: (t: string) => void; inicio?: Partial<AtracaoNova> & { claquete?: string } }) {
+export function PaginaDasAtracoes({ a, celular, avisar, inicio }: { a: EstadoDasAtracoes; celular: boolean; avisar: (t: string) => void; inicio?: Partial<AtracaoNova> & { claquete?: string } }) {
   const [busca, setBusca] = useBuscaDaTela();
   const [filtro, setFiltro] = useState<string | null>(null);
   const [semAberto, setSemAberto] = useState(false);
@@ -374,7 +369,7 @@ export function PaginaDasAtracoes({ a, resumo, celular, avisar, inicio }: { a: E
 
   return (
     <>
-      <CabecaDaPagina titulo="Atrações" quem="quem tem cadastrar" resumo={resumo} celular={celular} />
+      <CabecaDaPagina titulo="Atrações" quem="quem tem cadastrar" celular={celular} />
       <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar atração, key ou categoria" rotulo="Buscar nas Atrações" />
       {a.falha && <p className="cfg-falha">{a.falha}</p>}
       {dados && !dados.ligado && <p className="cfg-falha">As atrações vêm do Teable, e este servidor ainda não está ligado a ele (TEABLE_URL, TEABLE_TOKEN e as tabelas).</p>}
@@ -454,14 +449,13 @@ export function PaginaDasAtracoes({ a, resumo, celular, avisar, inicio }: { a: E
               )}
             </div>
             <div className="cfg-filtros" role="group" aria-label="Filtrar por categoria">
-              <button type="button" className="cfg-filtro" aria-pressed={!filtro} onClick={() => setFiltro(null)}>
-                Todas<b>{atracoes.length}</b>
-              </button>
+              <PilulaDeFiltro ligado={!filtro} n={atracoes.length} alternar={() => setFiltro(null)}>
+                Todas
+              </PilulaDeFiltro>
               {contagens.map((c) => (
-                <button key={c.categoria} type="button" className={`cfg-filtro${c.categoria === SEM_CATEGORIA ? ' sem' : ''}`} aria-pressed={filtro === c.categoria} onClick={() => setFiltro((f) => (f === c.categoria ? null : c.categoria))}>
-                  {c.categoria}
-                  <b>{c.n}</b>
-                </button>
+                <PilulaDeFiltro key={c.categoria} ligado={filtro === c.categoria} n={c.n} alternar={() => setFiltro((f) => (f === c.categoria ? null : c.categoria))}>
+                  {c.categoria === SEM_CATEGORIA ? <i>{c.categoria}</i> : c.categoria}
+                </PilulaDeFiltro>
               ))}
             </div>
 

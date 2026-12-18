@@ -243,7 +243,7 @@ export function estadoDasPracas(c: LigacoesDasPracas, quadro: QuadroLido, novas:
   });
   const todas = [campo, ...pracas.flatMap((p) => [p.entrada, p.saida, p.opcao])].filter((l) => l.id || l.problema || l.como);
   const excecoes = todas.filter((l) => l.problema || l.como === 'mao');
-  return { campo, pracas, excecoes, resumo: [plural(c.pracas.length, 'praça', 'praças'), ...resumoDasLigacoes(todas)].join(' · ') };
+  return { campo, pracas, excecoes, resumo: resumoDasLigacoes(todas).join(' · ') };
 }
 
 /* ---------- conferir antes de salvar ---------- */

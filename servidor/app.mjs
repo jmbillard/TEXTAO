@@ -1874,7 +1874,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     veAsPendencias: veAsPendenciasDe,
     porDe,
     relogio,
-    atracoes: { cadastros: () => cadastros, semCadastro: async () => (await lerSemCadastro()).keys, pracas: () => pracas, pastasDe: (eu) => minhasPastas(eu) },
+    atracoes: { cadastros: () => cadastros, semCadastro: async () => (await lerSemCadastro()).keys, pracas: () => pracas },
   });
   const leituraDosChecklists = agendar(() => releituraPronta.then(() => checklistDoCard.releitura()), 5 * UM_MINUTO);
   leituraDosChecklists?.unref?.();
@@ -4760,7 +4760,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // #383: quem não bate ponto tem só os dias
       const nomeDoTurno = (id) => turnos.find((t) => t.id === id)?.nome ?? id ?? '';
       const texto = (p) => (p?.turno ? `${nomeDoTurno(p.turno)}, ${diasEscritos(p.dias)}` : p?.dias?.length && semPontoDaArte().includes(pessoa.email) ? diasEscritos(p.dias) : 'sem padrão');
-      if (texto(antes) !== texto(depois)) configuracao.anotar([{ oque: `Escala da arte · ${pessoa.nome}`, antes: texto(antes), depois: texto(depois) }], { por: eu.email });
+      if (texto(antes) !== texto(depois)) configuracao.anotar([{ oque: `Escala do design · ${pessoa.nome}`, antes: texto(antes), depois: texto(depois) }], { por: eu.email });
       return json(res, 200, { padrao: depois, antes });
     }
     if (caminho === '/api/escala-da-arte/supervisao' || caminho.startsWith('/api/escala-da-arte/supervisao/')) return rotaDaSupervisao(req, res, caminho, escrita);
@@ -4829,8 +4829,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const nomeDoTurnoDaExcecao = (x) => (x.tipo === 'plantao' ? (dePlantao.find((t) => t.id === x.turno)?.nome ?? (x.horario || nomeDoTurno(x.turno))) : nomeDoTurno(x.turno));
     const escrita = (x) => `${nomeDaExcecao(x.tipo)}${x.turno || x.horario ? ` (${nomeDoTurnoDaExcecao(x)})` : ''} ${x.de === x.ate ? diaCurto(x.de) : `${diaCurto(x.de)} a ${diaCurto(x.ate)}`}`;
     const anotar = (oque, antes, depois) => configuracao.anotar([{ oque, antes, depois }], { por });
-    const daEscala = (email) => `Escala da arte · ${nome(email)}`;
-    const SUPERVISAO = 'Escala da arte · Supervisão do plantão';
+    const daEscala = (email) => `Escala do design · ${nome(email)}`;
+    const SUPERVISAO = 'Escala do design · Supervisão do plantão';
     const daTroca = (t) => `${nome(t.email)} em ${diaCurto(t.dia)}`;
     /** #389: o plantão do dia (o fim de semana ou o feriado), ou null. */
     const plantaoDoDia = (dia) => {

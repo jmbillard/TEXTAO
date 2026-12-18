@@ -16,7 +16,10 @@
 // da parte certa (`…\ESPORTES\`) com o "?", e o caminho inteiro na dica; o da novela vem vazio. O clique mostra o
 // caminho inteiro, com o cursor no fim, e abre a lista, com a pasta COPA_DO_VALE no alto. O Esc fecha a lista e, de
 // novo, desiste sem gravar. Escolhida a pasta, o "?" sai e o check grava no campo digitado da atração; o foco passa ao
-// output sem abrir a lista. O caminho sem raiz é recusado com o aviso. O "corrigir" desfaz e devolve o gravado.
+// output sem abrir a lista. O caminho que não é inteiro é recusado com o aviso. O "corrigir" desfaz e devolve o
+// gravado, que o Enter grava de novo sem mudar nada. Com o servidor lento: quem digita o output da novela enquanto o
+// projeto grava segue no campo dele, sem o foco roubado e sem gravar a metade; o output do mesmo cartão, deixado
+// enquanto o projeto grava, espera a vez e grava em seguida.
 //
 // Precisa do Playwright com o Chromium, instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:pendencias-atracoes
 // Com CAPTURAS=pasta, grava as capturas (densidade 2).
@@ -240,7 +243,7 @@ async function caminhosNaTela(navegador, servidor, aparelho, tema, sistema) {
   // parado: só o fim da parte certa, com o "?" e sem o check; o caminho inteiro na dica (o title vira a Dica do app). Sem
   // parte certa, vazio
   assert.equal(await campo(VALE, 'projeto').inputValue(), `…${barra}ESPORTES${barra}`);
-  assert.equal(await falta(VALE, 'projeto').locator('.falta-caminho').getAttribute('data-dica'), certo);
+  assert.equal(await falta(VALE, 'projeto').locator('.campo-caminho').getAttribute('data-dica'), certo);
   assert.equal(await falta(VALE, 'projeto').locator('.palpite-incerto').count(), 1, 'o "?" do caminho incompleto');
   assert.equal(await p.getByRole('button', { name: `Gravar: projeto de ${VALE}` }).count(), 0, 'sem o check antes de completar');
   assert.equal(await campo(NOVELA, 'output').inputValue(), '', 'sem parte certa, o campo vem vazio');
@@ -286,7 +289,7 @@ async function caminhosNaTela(navegador, servidor, aparelho, tema, sistema) {
   await coerente(p, `${nome}, gravado`);
   await capturar(p, `${nome}-4-gravado`);
 
-  // o caminho sem raiz é recusado, com o aviso, só depois da tentativa
+  // o caminho que não é inteiro é recusado, com o aviso, só depois da tentativa
   await campo(VALE, 'output').fill('PASTA SOLTA');
   assert.equal(await falta(VALE, 'output').locator('.falta-aviso').count(), 0);
   await campo(VALE, 'output').press('Enter');
@@ -306,11 +309,63 @@ async function caminhosNaTela(navegador, servidor, aparelho, tema, sistema) {
   await falta(VALE, 'projeto').waitFor();
   await p.waitForFunction(() => !document.querySelector('.falta[data-campo="projeto"][data-gravada]'), null, { timeout: 10000 });
   assert.equal((await daAtracao(VALE)).campos.projeto, '', 'o corrigir tirou o caminho');
-  assert.equal(await falta(VALE, 'projeto').locator('.falta-caminho').getAttribute('data-dica'), `${certo}COPA_DO_VALE`);
+  assert.equal(await falta(VALE, 'projeto').locator('.campo-caminho').getAttribute('data-dica'), `${certo}COPA_DO_VALE`);
   await gravar.waitFor();
+
+  // o gravado que o "corrigir" devolve grava de novo com o Enter, sem mudar nada
+  const fecharALista = async (de, c) => {
+    if (await lista(de, c).count()) await p.keyboard.press('Escape');
+    await lista(de, c).waitFor({ state: 'detached' });
+  };
+  await campo(VALE, 'projeto').click();
+  await fecharALista(VALE, 'projeto');
+  await p.keyboard.press('Enter');
+  await gravada(VALE, 'projeto').waitFor();
+  assert.equal((await daAtracao(VALE)).campos.projeto, `${certo}COPA_DO_VALE`, 'o Enter gravou o que o corrigir devolveu');
+
+  // com o servidor lento: o projeto grava enquanto a pessoa digita o output da novela, que segue com o foco e sem gravar
+  const corrigirOProjeto = async () => {
+    // o foco que a tela passa rola a página no celular: o clique espera ela parar
+    await p.waitForTimeout(500);
+    await gravada(VALE, 'projeto').getByRole('button', { name: 'corrigir' }).click();
+    await falta(VALE, 'projeto').waitFor();
+    await p.waitForFunction(() => !document.querySelector('.falta[data-campo="projeto"][data-gravada]'), null, { timeout: 10000 });
+  };
+  await p.route('**/api/pendencias/atracao', async (r) => {
+    await new Promise((ok) => setTimeout(ok, 2500));
+    await r.continue();
+  });
+  await corrigirOProjeto();
+  await campo(VALE, 'projeto').click();
+  await fecharALista(VALE, 'projeto');
+  const metade = mac ? '/Volumes/EDIT_IN_PLACE/OUTPUT/NOVELAS/NOV' : '\\\\srv-ficticio\\EDIT_IN_PLACE\\OUTPUT\\NOVELAS\\NOV';
+  await campo(NOVELA, 'output').click();
+  await campo(NOVELA, 'output').pressSequentially(metade);
+  await gravada(VALE, 'projeto').waitFor({ timeout: 15000 });
+  await p.waitForTimeout(600);
+  assert.equal(await p.evaluate(() => document.activeElement?.getAttribute('aria-label')), `output de ${NOVELA}`, 'o foco segue no campo de quem digita');
+  assert.equal(await campo(NOVELA, 'output').inputValue(), metade);
+  assert.equal((await daAtracao(NOVELA)).campos.output, '', 'a metade não foi gravada');
+  await fecharALista(NOVELA, 'output');
+  await p.keyboard.press('Escape');
+
+  // o output do mesmo cartão, deixado enquanto o projeto grava, espera a vez e grava em seguida
+  await corrigirOProjeto();
+  await campo(VALE, 'projeto').click();
+  await fecharALista(VALE, 'projeto');
+  const outputDoVale = `${mac ? '/Volumes/EDIT_IN_PLACE/OUTPUT/ESPORTES/' : '\\\\srv-ficticio\\EDIT_IN_PLACE\\OUTPUT\\ESPORTES\\'}COPA_DO_VALE`;
+  await campo(VALE, 'output').click();
+  await campo(VALE, 'output').fill(outputDoVale);
+  await fecharALista(VALE, 'output');
+  await p.keyboard.press('Enter');
+  // com as duas gravadas, o cartão sai da lista: confere o cadastro
+  for (let i = 0; i < 40 && (await daAtracao(VALE)).campos.output !== outputDoVale; i++) await p.waitForTimeout(250);
+  assert.equal((await daAtracao(VALE)).campos.output, outputDoVale, 'o output esperou o projeto e gravou');
+  assert.equal((await daAtracao(VALE)).campos.projeto, `${certo}COPA_DO_VALE`);
+  await p.unroute('**/api/pendencias/atracao');
   assert.deepEqual(erros, [], `${nome}: erros na página`);
   await ctx.close();
-  console.log(`ok: ${nome}: a parte certa com o "?", o vazio, a lista no clique, o Esc, a pasta da atração, o check, o foco sem lista, o sem raiz e o corrigir`);
+  console.log(`ok: ${nome}: a parte certa com o "?", o vazio, a lista no clique, o Esc, a pasta da atração, o check, o foco sem lista, o que não é inteiro, o corrigir, o Enter depois do corrigir, o foco de quem digita e o output que espera a vez`);
 }
 
 async function principal() {

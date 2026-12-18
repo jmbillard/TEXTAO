@@ -10,31 +10,31 @@ const ids = (permissoes: readonly string[]) => paginasQueVe(permissoes).map((p) 
 
 describe('as páginas da Configuração', () => {
   it('na ordem da coluna, com o Sistema no pé', () => {
-    expect(PAGINAS_DA_CONFIGURACAO.map((p) => p.nome)).toEqual(['Pessoas e papéis', 'Atrações', 'Padeiros', 'Edição', 'Arte', 'Filmes', 'Trello e praças', 'Teams', 'Sistema']);
+    expect(PAGINAS_DA_CONFIGURACAO.map((p) => p.nome)).toEqual(['Pessoas e papéis', 'Atrações', 'Padeiros', 'Edição', 'Design', 'Filmes', 'Trello e praças', 'Teams', 'Sistema']);
     expect(PAGINAS_DA_CONFIGURACAO.filter((p) => p.noPe).map((p) => p.id)).toEqual(['sistema']);
   });
 
   it('cada página só aparece para quem tem a permissão dela', () => {
-    expect(ids(de('admin'))).toEqual(['pessoas', 'atracoes', 'padeiros', 'edicao', 'arte', 'filmes', 'trello', 'teams', 'sistema']);
+    expect(ids(de('admin'))).toEqual(['pessoas', 'atracoes', 'padeiros', 'edicao', 'design', 'filmes', 'trello', 'teams', 'sistema']);
     // o Produtor da edição monta a pauta e cuida das ilhas: as Atrações (todos cadastram), a Edição e a Arte (#368: as
     // duas, como a antiga Pauta e escala; os turnos da arte são de quem monta a pauta)
     // o Teams (#388): o endereço do cartão da pauta é de quem monta a pauta
-    expect(ids(de('produtor-edicao'))).toEqual(['atracoes', 'edicao', 'arte', 'teams']);
+    expect(ids(de('produtor-edicao'))).toEqual(['atracoes', 'edicao', 'design', 'teams']);
     // quem cuida só das ilhas vê as duas, como via a antiga (a escala da arte, todos veem)
-    expect(ids(['ver', 'ilhas'])).toEqual(['edicao', 'arte']);
+    expect(ids(['ver', 'ilhas'])).toEqual(['edicao', 'design']);
     // as Atrações (#220) são de quem tem "cadastrar": comuns a redação, design e edição
     // e o Teams (#396): o endereço do cartão dos filmes é de quem tem a permissão "filmes", que vem na base
     for (const papel of ['designer', 'redator', 'editor']) expect(ids(de(papel)), papel).toEqual(['atracoes', 'teams']);
     // o Produtor do design cuida da escala da arte (#224), que fica na Arte (#368)
     // e o endereço do cartão do plantão (#388), no Teams
     // e os Padeiros (#603): quem cuida dos cadastros, que o Produtor do design tem
-    expect(ids(de('produtor'))).toEqual(['atracoes', 'padeiros', 'edicao', 'arte', 'teams']);
+    expect(ids(de('produtor'))).toEqual(['atracoes', 'padeiros', 'edicao', 'design', 'teams']);
     expect(ids(['ver', 'cadastros'])).toEqual(['padeiros']);
     for (const papel of ['designer', 'redator', 'editor', 'produtor-edicao']) expect(ids(de(papel)), papel).not.toContain('padeiros');
-    expect(ids(['ver', 'escala-arte'])).toEqual(['edicao', 'arte', 'teams']);
+    expect(ids(['ver', 'escala-arte'])).toEqual(['edicao', 'design', 'teams']);
     // quem tem só a Escala da edição (#373) vê as duas também; quem via antes continua vendo
-    expect(ids(['ver', 'escala-edicao'])).toEqual(['edicao', 'arte']);
-    expect(ids(['ver', 'pauta'])).toEqual(['edicao', 'arte', 'teams']);
+    expect(ids(['ver', 'escala-edicao'])).toEqual(['edicao', 'design']);
+    expect(ids(['ver', 'pauta'])).toEqual(['edicao', 'design', 'teams']);
     // #396: a permissão "filmes" abre o Teams (o cartão dos filmes é de quem a tem, "como uma pasta de projeto")
     expect(ids(['ver', 'filmes'])).toEqual(['teams']);
     expect(ids(de('convidado'))).toEqual([]);
@@ -51,15 +51,16 @@ describe('as páginas da Configuração', () => {
     expect(paginaQueAbre(undefined, de('admin'))).toBe('pessoas');
     expect(paginaQueAbre('sistema', de('produtor-edicao'))).toBe('atracoes');
     expect(paginaQueAbre('edicao', de('produtor-edicao'))).toBe('edicao');
-    expect(paginaQueAbre('arte', de('produtor'))).toBe('arte');
+    expect(paginaQueAbre('design', de('produtor'))).toBe('design');
     expect(paginaQueAbre('edicao', de('editor'))).toBe('atracoes');
-    expect(paginaQueAbre('arte', de('convidado'))).toBeNull();
+    expect(paginaQueAbre('design', de('convidado'))).toBeNull();
   });
 
-  it('o endereço antigo da Pauta e escala leva à Edição (#368)', () => {
+  it('o endereço antigo da Pauta e escala leva à Edição (#368), e o da Arte ao Design', () => {
     expect(paginaDoEndereco('pauta')).toBe('edicao');
     expect(paginaDoEndereco('edicao')).toBe('edicao');
-    expect(paginaDoEndereco('arte')).toBe('arte');
+    expect(paginaDoEndereco('design')).toBe('design');
+    expect(paginaDoEndereco('arte')).toBe('design');
     expect(paginaDoEndereco('sistema')).toBe('sistema');
     expect(paginaDoEndereco('outra')).toBeNull();
   });
@@ -88,7 +89,7 @@ describe('as páginas da Configuração', () => {
 
 describe('o aviso de quem não pode abrir (#219: "só administradores" não é mais verdade)', () => {
   it('sem nenhuma página: diz quem abre a Configuração', () => {
-    expect(avisoDaConfiguracaoFechada()).toBe('A Configuração é de quem cadastra atrações, monta a pauta ou cuida das ilhas ou da escala da arte; o resto, só do admin.');
+    expect(avisoDaConfiguracaoFechada()).toBe('A Configuração é de quem cadastra atrações, monta a pauta ou cuida das ilhas ou da escala do design; o resto, só do admin.');
   });
   it('o Histórico e o Portainer: só do admin', () => {
     expect(avisoDaConfiguracaoFechada('historico')).toBe('O Histórico da Configuração é só do admin.');

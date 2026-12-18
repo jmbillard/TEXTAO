@@ -25,7 +25,7 @@ import { usePassoDasPendencias } from './passoDasPendencias';
 import { ProducaoComFalta, type CadastrarNaFalta } from './ProducaoComFalta';
 import { SeloDaPraca } from './SeloDaPraca';
 import { useMedia } from './useMedia';
-import { SISTEMA_DE_QUEM_VE } from './util';
+import { focarPelaTela, SISTEMA_DE_QUEM_VE } from './util';
 import { DURACAO_VAGA, Vagas } from './vagas';
 import './pendencias.css';
 
@@ -69,7 +69,7 @@ const comFoco = (id: string) => `[data-linha="${id}"] [data-foco]`;
 
 const TODAS_AS_PRACAS = 'todas';
 const LARGO = '(min-width: 1100px)';
-const NADA: EntradaDasPendencias = { itens: { atracoes: [], producoes: [], duplicadas: [], manutencao: [], resolvidos: [] }, desligadas: [], atracoes: [], categorias: [] };
+const NADA: EntradaDasPendencias = { itens: { atracoes: [], producoes: [], duplicadas: [], manutencao: [], resolvidos: [] }, desligadas: [], atracoes: [], categorias: [], caminhos: [] };
 /** O foco espera a vaga que fecha e a que abre, com folga para a máquina ocupada. */
 const ESPERA_DO_FOCO = 4 * DURACAO_VAGA;
 
@@ -95,20 +95,21 @@ function focarOPrimeiro(raiz: HTMLElement, seletores: string[]) {
     for (const x of raiz.querySelectorAll<HTMLElement>(s)) {
       const el = x.matches(FOCAVEL) ? x : x.querySelector<HTMLElement>(FOCAVEL);
       if (!el || el.closest('.saindo')) continue;
-      el.focus();
+      focarPelaTela(el);
       if (document.activeElement === el) return true;
     }
   return false;
 }
 
+/** O foco de ninguém: no corpo da página ou no item que sai (a vaga que fecha). */
+const focoSolto = () => !document.activeElement || document.activeElement === document.body || !!document.activeElement.closest('.saindo');
+
 /** Como o `focarOPrimeiro`; sem nenhum na tela ainda (o fim da lista só entra quando a última vaga fecha), espera ele
     aparecer, enquanto ninguém pôs o foco em outro lugar. */
 function focarQuandoAparecer(raiz: HTMLElement, seletores: string[]) {
   if (focarOPrimeiro(raiz, seletores)) return;
-  // o foco que ficou no item que sai (a vaga que fecha) também está solto
-  const solto = () => !document.activeElement || document.activeElement === document.body || !!document.activeElement.closest('.saindo');
   const mo = new MutationObserver(() => {
-    if (!solto() || focarOPrimeiro(raiz, seletores)) mo.disconnect();
+    if (!focoSolto() || focarOPrimeiro(raiz, seletores)) mo.disconnect();
   });
   // o controle desligado enquanto o passo vai religa sem mudar a árvore
   mo.observe(raiz, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
@@ -369,7 +370,9 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
     marca.desmarcarTodas();
   };
 
-  /** Grava a falta de uma atração; o foco passa à falta seguinte do cartão, ao cartão seguinte ou ao fim da lista. */
+  /** Grava a falta de uma atração; o foco passa à falta seguinte do cartão, ao cartão seguinte ou ao fim da lista, só se
+      ele estiver solto ou na falta que gravou: quem já foi para outro campo (o output, a lupa) segue nele, e o campo
+      que perderia o foco não grava o que está pela metade. */
   const gravarNaAtracao = (a: AtracaoDasPendencias, g: GravarNaAtracao, mesmoAssim: boolean) =>
     passo.dar({
       item: a.id,
@@ -379,7 +382,10 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
           <b>{a.nome}</b>: {g.campo} {g.campo === 'keys' ? g.valor.join(', ') : g.valor}
         </>
       ),
-      depois: (r) => void (r && 'passo' in r && focarDepoisDe(raiz.current, p.itens.atracoes.map((x) => x.id), a.id, comFoco, [comFoco(a.id)])),
+      depois: (r) => {
+        const naFalta = !!document.activeElement?.closest(`[data-linha="${a.id}"] [data-campo="${g.campo}"]`);
+        if (r && 'passo' in r && (focoSolto() || naFalta)) focarDepoisDe(raiz.current, p.itens.atracoes.map((x) => x.id), a.id, comFoco, [comFoco(a.id)]);
+      },
     });
 
   const opcoesDaFalta = { atracao: entrada?.atracoes ?? [], redator: redatoresConhecidos };

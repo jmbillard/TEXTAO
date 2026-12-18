@@ -73,7 +73,7 @@ describe('o `por` da escrita pela API (#396), no servidor', () => {
     const { excecao } = await r.json();
     const [ultima] = await historico();
     expect(ultima.quem).toMatch(/ \(pela API\)$/);
-    expect(ultima.linhas).toEqual([{ oque: expect.stringMatching(/^Escala da arte · /), antes: '—', depois: 'folga 1/12' }]);
+    expect(ultima.linhas).toEqual([{ oque: expect.stringMatching(/^Escala do design · /), antes: '—', depois: 'folga 1/12' }]);
     expect(db.prepare('SELECT por FROM arte_excecoes WHERE id = ?').get(excecao.id).por).toBe(`${PRI} (pela API)`);
     // o DELETE também leva o `por` no corpo
     expect((await api(`/excecoes/${excecao.id}`, 'DELETE', { por: PRI })).status).toBe(200);
