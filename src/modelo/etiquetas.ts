@@ -9,7 +9,7 @@ export interface EtiquetaNoCard {
   nome: string;
   automatica: boolean;
 }
-/** Uma etiqueta da lista da edição: `cor` é um dos seis tons da paleta do app (os das campanhas). */
+/** Uma etiqueta da lista da edição: `cor` é um dos dez tons da paleta (os seis das campanhas e mais quatro). */
 export interface EtiquetaDaEdicao {
   id: string;
   nome: string;
@@ -98,7 +98,8 @@ export const ETIQUETAS_DA_EDICAO_INICIAIS: readonly EtiquetaDaEdicao[] = [
   { id: 'em-aprovacao', nome: EM_APROVACAO, cor: 5 },
   { id: 'alteracao', nome: ALTERACAO, cor: 0, automatica: true },
 ];
-export const TONS = 6;
+/** Os tons que a etiqueta escolhe: os seis das campanhas e mais quatro (`--campanha-6` … `--campanha-9`). */
+export const TONS = 10;
 
 /** Por que a Configuração recusa a lista ('' quando aceita): o nome vazio ou repetido, a cor fora da paleta, e as
     automáticas, que ficam (a regra depende delas). */

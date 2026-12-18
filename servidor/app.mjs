@@ -145,7 +145,7 @@ import { veAsPendencias } from '../src/modelo/pendencias.ts';
 import { producaoDaLinha as producaoDaClaqueteDaPauta } from '../src/modelo/producoesDaEdicao.ts';
 import { DIAS_DOS_AVISOS, alteracoesParaAvisar, avisosDoHoje, versoesParaAvisar } from '../src/modelo/avisosDoHoje.ts';
 import { CHAVE_DOS_DIAS_DA_AGENDA, recusaDosDiasDaAgenda } from '../src/modelo/agendaNaSanfona.ts';
-import { CHAVE_DA_ORDEM_DOS_CARDS, CHAVE_DO_QUADRO, recusaDaOrdemDosCards, recusaDoQuadro } from '../src/modelo/quadroDasProducoes.ts';
+import { CHAVE_DAS_COLUNAS_RECOLHIDAS, CHAVE_DA_ORDEM_DOS_CARDS, CHAVE_DO_QUADRO, recusaDaOrdemDosCards, recusaDasColunasRecolhidas, recusaDoQuadro } from '../src/modelo/quadroDasProducoes.ts';
 import { CHAVE_DA_ORDEM, CHAVE_DAS_COMPACTAS, CHAVE_DOS_TAMANHOS, CHAVE_DOS_TAMANHOS_POR_PRACA, CHAVE_DOS_DIAS, CHAVE_DOS_RECOLHIDOS, CHAVE_DAS_PRACAS_DESLIGADAS, recusaDasPracasDesligadas, DIAS_DO_ENTREGUE, blocosDasProducoes, diaDoPrazo, recusaDaOrdem, recusaDasCompactas, recusaDosTamanhos, recusaDosTamanhosPorPraca, recusaDosDias, recusaDosRecolhidos } from '../src/modelo/producoesPorPraca.ts';
 import { SEM_LIGACAO, SEM_LIGACAO_DO_ADMIN, criarEtapaDaProducao } from './etapa-da-producao.mjs';
 import { criarCardDaProducao } from './card-da-producao.mjs';
@@ -6495,6 +6495,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           // a chave antiga dos dias da Agenda abertos ou fechados (#413), que a tela de agora (#455, as colunas) não usa:
           // a aba aberta antes da troca ainda a manda
           const recusa = recusaDosDiasDaAgenda(valor);
+          if (recusa) return json(res, 400, { erro: recusa });
+          continue;
+        }
+        if (chave === CHAVE_DAS_COLUNAS_RECOLHIDAS) {
+          // as colunas do quadro recolhidas ou abertas pela pessoa: { 'producoes.colunasRecolhidas': { 'promeiro:pracas/entregue': false } }
+          const recusa = recusaDasColunasRecolhidas(valor);
           if (recusa) return json(res, 400, { erro: recusa });
           continue;
         }

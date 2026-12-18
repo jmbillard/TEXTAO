@@ -1028,7 +1028,6 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 @media (max-width: 700px) {
   .cfg-ajuda > button::after, .cfg-abrir::after, .cfg-ver-tudo::after { width: max(100%, 44px); height: max(100%, 44px); }
 }
-.cfg-etiqueta-tons { gap: 10px; }
 
 /* F14: a matriz das permissões esmaece na borda direita enquanto há o que rolar; no fim da rolagem, a borda fica nítida */
 @property --cfg-esmaece { syntax: '<length>'; inherits: false; initial-value: 0px; }
