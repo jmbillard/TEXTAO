@@ -2712,6 +2712,7 @@ async function etiquetasAlinhadas(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   for (const [aparelho, opcoes] of [
     ['computador', { viewport: { width: 1440, height: 1000 } }],
+    ['notebook', { viewport: { width: 1024, height: 900 } }],
     ['celular', (({ deviceScaleFactor, ...x }) => (void deviceScaleFactor, x))(devices['iPhone 13'])],
   ]) {
     const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, { hash: '#/configuracao/edicao' });
@@ -2746,6 +2747,18 @@ async function etiquetasAlinhadas(navegador, url, tema) {
       assert.deepEqual(await posicoes(), antes, `etiquetas ${nome}: o hover nas cores não mexe no campo nem nas vizinhas`);
       await p.mouse.move(0, 0);
     }
+    if (aparelho !== 'celular') {
+      // a lixeira (também a desativada) encosta na direita da linha, em todas as linhas
+      const folgas = await linhas.evaluateAll((ls) => ls.map((l) => Math.round(l.getBoundingClientRect().right - l.querySelector('.cfg-etiqueta-tirar').getBoundingClientRect().right)));
+      assert.ok(folgas.every((f) => f <= 1), `etiquetas ${aparelho} ${nome}: a lixeira encosta na direita da linha (${folgas.join(', ')})`);
+      // os vãos entre as colunas (etiqueta, campo, cores, lixeira) são iguais, em todas as linhas
+      const vaos = await linhas.evaluateAll((ls) => ls.map((l) => {
+        const r = (c) => l.querySelector(c).getBoundingClientRect();
+        const [n, t, x] = ['.cfg-etiqueta-nome', '.cfg-etiqueta-tons', '.cfg-etiqueta-tirar'].map(r);
+        return [n.left - (l.getBoundingClientRect().left + 150), x.left - t.right, t.left - n.right].map(Math.round);
+      }));
+      for (const v of vaos) assert.ok(Math.max(...v) - Math.min(...v) <= 4 && v[1] >= 12, `etiquetas ${aparelho} ${nome}: os vãos entre as colunas são iguais (${v.join(', ')})`);
+    }
     if (CAPTURAS) {
       await s.evaluate((el) => el.scrollIntoView({ block: 'center' }));
       await p.waitForTimeout(200);
@@ -2757,7 +2770,7 @@ async function etiquetasAlinhadas(navegador, url, tema) {
     assert.deepEqual(erros, [], `etiquetas ${aparelho} ${nome}: erros na página`);
     await ctx.close();
   }
-  console.log(`ok: etiquetas da edição alinhadas ${nome}: as automáticas no alto, a etiqueta, o campo, cada cor e a lixeira (desativada nas automáticas) nas mesmas colunas em todas as linhas, o hover só na bolinha, no computador e no celular`);
+  console.log(`ok: etiquetas da edição alinhadas ${nome}: as automáticas no alto, a etiqueta, o campo, cada cor e a lixeira (desativada nas automáticas) nas mesmas colunas em todas as linhas, o hover só na bolinha, os vãos iguais entre as colunas e a lixeira encostada na direita, no computador, no notebook e no celular`);
 }
 
 /* ---------- as páginas por assunto (#218): a coluna recolhível, a linha de resumo e quem vê cada página ---------- */

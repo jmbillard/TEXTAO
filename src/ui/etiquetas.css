@@ -21,7 +21,7 @@
 .cfg-etiqueta { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'etiqueta fim' 'nome nome' 'tons tons'; align-items: center; gap: 8px 12px; }
 .cfg-etiqueta:not(:has(.cfg-etiqueta-nome)) { grid-template-areas: 'etiqueta fim'; }
 @container (min-width: 640px) {
-  .cfg-etiqueta, .cfg-etiqueta:not(:has(.cfg-etiqueta-nome)) { grid-template-columns: 150px minmax(0, 280px) auto 24px; grid-template-areas: 'etiqueta nome tons fim'; justify-content: start; }
+  .cfg-etiqueta, .cfg-etiqueta:not(:has(.cfg-etiqueta-nome)) { grid-template-columns: 150px minmax(0, 320px) max-content max-content; grid-template-areas: 'etiqueta nome tons fim'; justify-content: space-between; }
 }
 .cfg-etiqueta > .etiqueta-do-card { grid-area: etiqueta; justify-self: start; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .cfg-etiqueta > .cfg-etiqueta-nome { grid-area: nome; }
