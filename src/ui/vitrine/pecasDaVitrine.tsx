@@ -84,7 +84,7 @@ import { CardDaTela } from '../Producoes';
 import { BarraDasArtes } from '../BarraDasArtes';
 import { MenuDaColuna, OrdenarPelaData, QuadroDasProducoes } from '../QuadroDasProducoes';
 import { DockDasProducoes } from '../DockDasProducoes';
-import { QUADRO_DE_FABRICA, escolherOSubgrupo, mudarOSeparar, subgrupoDaColuna, subgruposDoMenu, type EscolhaDoQuadro, type OrdemDosCards, type Sentido } from '../../modelo/quadroDasProducoes';
+import { QUADRO_DE_FABRICA, escolherOSubgrupo, mudarOSeparar, subgrupoDaColuna, subgruposDoMenu, type ColunasRecolhidas, type EscolhaDoQuadro, type OrdemDosCards, type Sentido } from '../../modelo/quadroDasProducoes';
 import { cardNaEtapa, type BlocoDaPraca, type CardDaProducao } from '../../modelo/producoesPorPraca';
 import { Riscado } from '../Riscado';
 import { NomeDaClaquete, SeloDaVersao } from '../Apelido';
@@ -202,6 +202,7 @@ function QuadroNaVitrine({ linhas = false, inicial = QUADRO_DE_FABRICA }: { linh
   const [cards, setCards] = useState(CARDS_DO_QUADRO);
   const [escolha, setEscolha] = useState(inicial);
   const [ordem, setOrdem] = useState<OrdemDosCards>({});
+  const [colunas, setColunas] = useState<ColunasRecolhidas>({});
   return (
     <QuadroDasProducoes
       blocos={blocosDoQuadro(cards)}
@@ -211,6 +212,8 @@ function QuadroNaVitrine({ linhas = false, inicial = QUADRO_DE_FABRICA }: { linh
       mudarEscolha={setEscolha}
       ordem={ordem}
       mudarOrdem={setOrdem}
+      colunas={colunas}
+      mudarColunas={setColunas}
       linhas={linhas}
       card={(c, o) => <CardDaTela c={c} hoje={HOJE} acoes={null} abrir={nada} como="div" forma={{ forma: 'leve', ...o }} />}
       recusaDeMudar={() => null}

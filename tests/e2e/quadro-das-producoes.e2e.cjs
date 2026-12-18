@@ -76,6 +76,18 @@ const titulos = (l) => l.locator('.prod-card.leve .prod-leve-titulo').evaluateAl
 const alvos = (p) => p.locator('.quadro-coluna').evaluateAll((cs) => cs.filter((c) => !c.closest('.saindo')).map((c) => c.dataset.alvo));
 /** Espera as colunas à vista ficarem `n` no conjunto (a troca anima). */
 const colunasNoConjunto = (p, conjunto, n) => p.waitForFunction(([j, n]) => [...document.querySelectorAll('.quadro-coluna')].filter((c) => !c.closest('.saindo') && c.dataset.alvo.startsWith(`${j}/`)).length === n, [conjunto, n]);
+/** Abre a Entregue se ela está recolhida (a escolha fica guardada por pessoa: uma tela anterior pode tê-la deixado aberta). */
+const abrirAEntregue = async (p, { toque = false } = {}) => {
+  const nome = coluna(p, 'promeiro:pracas/entregue');
+  if ((await nome.getAttribute('data-recolhida')) === null) return;
+  await (toque ? nome.locator('.quadro-coluna-nome').tap() : nome.locator('.quadro-coluna-nome').click());
+};
+/** Apaga as colunas recolhidas ou abertas que a pessoa deixou (cada coluna volta a como começa) e relê a tela. */
+const esquecerAsColunas = async (p) => {
+  assert.equal(await p.evaluate(async () => (await fetch('/api/eu/preferencias', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ 'producoes.colunasRecolhidas': {} }) })).status), 200);
+  await p.reload();
+  await pronto(p);
+};
 const pronto = async (p) => {
   await p.locator('.quadro-grade .quadro-coluna').first().waitFor({ timeout: 20000 });
   await assentou(p);
@@ -119,7 +131,9 @@ async function noComputador(m) {
       await ctx.close();
       continue;
     }
-    // PROMeiro: a Filmes e a Praças separada nas três etapas, a Entregue recolhida
+    // PROMeiro: a Filmes e a Praças separada nas três etapas, a Entregue recolhida (sem escolha guardada: as telas de antes
+    // podem tê-la aberto)
+    await esquecerAsColunas(p);
     assert.deepEqual(await alvos(p), ['promeiro:filmes/entrada', 'promeiro:pracas/entrada', 'promeiro:pracas/produzindo', 'promeiro:pracas/entregue']);
     assert.equal(await coluna(p, 'promeiro:pracas/entregue').getAttribute('data-recolhida'), 'true');
     assert.equal(await coluna(p, 'promeiro:pracas/entrada').locator('.quadro-coluna-origem').count(), 1, 'o ícone da coluna de origem');
@@ -184,6 +198,23 @@ async function noComputador(m) {
     await pronto(p);
     assert.deepEqual(await titulos(coluna(p, 'promeiro:pracas/entrada')), depois, 'a ordem volta depois de recarregar');
     ok('arrastar dentro da coluna: a ordem nova fica guardada');
+
+    // a Entregue lembrada: aberta de volta como a pessoa deixou, já assentada na volta (sem animar de um estado ao outro)
+    const entregueNome = () => coluna(p, 'promeiro:pracas/entregue').locator('.quadro-coluna-nome');
+    assert.equal(await coluna(p, 'promeiro:pracas/entregue').getAttribute('data-recolhida'), 'true', 'a Entregue começa recolhida');
+    await entregueNome().click();
+    await assentou(p);
+    assert.equal(await coluna(p, 'promeiro:pracas/entregue').getAttribute('data-recolhida'), null, 'aberta');
+    await p.reload();
+    await pronto(p);
+    assert.equal(await coluna(p, 'promeiro:pracas/entregue').getAttribute('data-recolhida'), null, 'a Entregue aberta volta aberta depois de recarregar');
+    assert.equal(await coluna(p, 'promeiro:pracas/entregue').evaluate((e) => e.getAnimations({ subtree: true }).length), 0, 'a coluna volta assentada, sem animar');
+    await entregueNome().click();
+    await assentou(p);
+    await p.reload();
+    await pronto(p);
+    assert.equal(await coluna(p, 'promeiro:pracas/entregue').getAttribute('data-recolhida'), 'true', 'a Entregue recolhida volta recolhida');
+    ok('a Entregue aberta ou recolhida fica guardada por pessoa e volta assentada');
 
     // entre colunas: a Cozinha (sem card) vai para Produzindo, sem o Trello
     const chamadas = m.chamadasAoTrello.length;
@@ -1052,7 +1083,7 @@ async function oCardLeveDePerto(m) {
   await p.emulateMedia({ colorScheme: 'light' });
   // o "+" no Entregue: para quem não está no card, põe você e o card fica no Entregue; para quem está, some
   const entregue = coluna(p, 'promeiro:pracas/entregue');
-  await entregue.locator('.quadro-coluna-nome').click();
+  await abrirAEntregue(p);
   const jogo = cardEm(entregue, 'Jogo Final');
   await jogo.waitFor();
   await jogo.scrollIntoViewIfNeeded();
@@ -1071,7 +1102,7 @@ async function oCardLeveDePerto(m) {
   assert.equal(await jogo.getAttribute('data-etapa'), 'entregue', 'o card fica no Entregue');
   await p.reload();
   await pronto(p);
-  await p.locator('.quadro-coluna[data-alvo="promeiro:pracas/entregue"] .quadro-coluna-nome').click();
+  await abrirAEntregue(p);
   const relido = cardEm(coluna(p, 'promeiro:pracas/entregue'), 'Jogo Final');
   await relido.locator('.prod-sair').waitFor();
   assert.equal(await relido.locator('.prod-pegar').count(), 0, 'depois de reler, sem o "+"');
@@ -1099,7 +1130,7 @@ async function oCardLeveDePerto(m) {
   const festaNoCelular = cardEm(coluna(cel.p, 'promeiro:pracas/entrada'), 'Festa na Praça');
   await festaNoCelular.locator('.barra-das-artes-botao').tap();
   await festaNoCelular.locator('.prod-leve-artes .pa-bolinhas-da-arte').first().waitFor();
-  await coluna(cel.p, 'promeiro:pracas/entregue').locator('.quadro-coluna-nome').tap();
+  await abrirAEntregue(cel.p, { toque: true });
   await cardEm(coluna(cel.p, 'promeiro:pracas/entregue'), 'Jogo Final').waitFor();
   for (const tema of ['light', 'dark']) {
     await cel.p.emulateMedia({ colorScheme: tema });

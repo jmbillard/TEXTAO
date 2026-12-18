@@ -12,7 +12,7 @@
    lugar com o aviso. A Lista é o mesmo quadro em linhas, uma coluna embaixo da outra. */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ROTULO_DA_COLUNA, diaRecolhidoDeInicio, type BlocoDaPraca, type CardDaProducao, type ColunaDoBloco } from '../modelo/producoesPorPraca';
-import { avaliarArrasto, colunasDoConjunto, comOCardAntes, conjuntosDoQuadro, emBlocosDosAssociados, escolherOSubgrupo, mudarAOrdemDosConjuntos, mudarOSeparar, naOrdemDosConjuntos, naOrdemLivre, ordenarPelaData, porDia, porEtapa, porStatus, subgrupoDaColuna, subgruposDoMenu, type CardComAssociados, type ColunaDoQuadro, type ConjuntoDoQuadro, type EscolhaDoQuadro, type OrdemDaColuna, type OrdemDosCards, type ResultadoDoArrasto, type Sentido, type Subgrupo, type SubgrupoNaColuna } from '../modelo/quadroDasProducoes';
+import { avaliarArrasto, colunasDoConjunto, comOCardAntes, conjuntosDoQuadro, emBlocosDosAssociados, escolherOSubgrupo, mudarAOrdemDosConjuntos, mudarOSeparar, naOrdemDosConjuntos, naOrdemLivre, ordenarPelaData, porDia, porEtapa, porStatus, subgrupoDaColuna, subgruposDoMenu, type CardComAssociados, type ColunaDoQuadro, type ColunasRecolhidas, type ConjuntoDoQuadro, type EscolhaDoQuadro, type OrdemDaColuna, type OrdemDosCards, type ResultadoDoArrasto, type Sentido, type Subgrupo, type SubgrupoNaColuna } from '../modelo/quadroDasProducoes';
 import { diaEscrito } from '../modelo/prazo';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { Dobra } from './ArtesQueRecolhem';
@@ -63,6 +63,9 @@ export interface PropsDoQuadro {
   pedir?: (praca: string, el: HTMLElement) => void;
   /** o aviso dos filtros que escondem tudo, no lugar do quadro */
   aviso?: ReactNode;
+  /** as colunas que a pessoa recolheu ou abriu (lembradas por pessoa); sem escolha, como cada uma começa */
+  colunas: ColunasRecolhidas;
+  mudarColunas: (colunas: ColunasRecolhidas) => void;
   /** na busca, a Entregue não começa recolhida: o achado fica à vista */
   buscando?: boolean;
   /** a volta da revisão: o card que estava aberto (o id) fica à vista, com a coluna e o subgrupo dele abertos e a tela rolada até ele */
@@ -449,11 +452,16 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     return [...vistos.values()];
   };
 
-  // as colunas recolhidas (a Entregue começa recolhida), os subgrupos recolhidos e o filtro das atrações de cada coluna:
-  // só nesta visita
+  // as colunas recolhidas ou abertas pela pessoa vêm lembradas (a Entregue começa recolhida); `recolhidas` são as abertas
+  // de passagem (a volta da revisão, o arrasto) e as mexidas na busca, que não ficam guardadas. Os subgrupos recolhidos e
+  // o filtro das atrações de cada coluna: só nesta visita
   const [recolhidas, setRecolhidas] = useState<Readonly<Record<string, boolean>>>({});
-  const recolhida = (k: string, col: ColunaDoQuadro) => recolhidas[k] ?? (col.id === 'entregue' && !p.buscando);
-  const alternarColuna = (k: string, col: ColunaDoQuadro) => setRecolhidas((r) => ({ ...r, [k]: !recolhida(k, col) }));
+  const recolhida = (k: string, col: ColunaDoQuadro) => recolhidas[k] ?? (p.buscando ? false : (p.colunas[k] ?? col.id === 'entregue'));
+  const alternarColuna = (k: string, col: ColunaDoQuadro) => {
+    const nova = !recolhida(k, col);
+    setRecolhidas((r) => ({ ...r, [k]: nova }));
+    if (!p.buscando) p.mudarColunas({ ...p.colunas, [k]: nova });
+  };
   // os subgrupos que a pessoa recolheu ou abriu nesta visita; sem escolha, como começam (no Entregue, os dias de mais de
   // uma semana recolhidos, #284; na busca, tudo aberto)
   const [subEscolhidos, setSubEscolhidos] = useState<Readonly<Record<string, boolean>>>({});
