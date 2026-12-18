@@ -528,7 +528,8 @@ export function SeletorFlutuante({ aberto, children, className = '', tituloNoPe 
   }, [aberto]);
   if (!visivel) return null;
   return (
-    <div className={`seletor-atracao${noPe ? ' no-pe' : ''}${className ? ` ${className}` : ''}${aberto ? '' : ' saindo'}`} ref={caixa} inert={!aberto || undefined}>
+    // o grupo do balão: o clique nele faz só o que já fazia, nunca marca o item em que ele mora (o `useMarcar`)
+    <div className={`seletor-atracao${noPe ? ' no-pe' : ''}${className ? ` ${className}` : ''}${aberto ? '' : ' saindo'}`} role="group" aria-label={tituloNoPe} ref={caixa} inert={!aberto || undefined}>
       {noPe && <p className="seletor-atracao-titulo">{tituloNoPe}</p>}
       <Fragment key={vez}>{children}</Fragment>
     </div>

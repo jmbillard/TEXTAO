@@ -243,7 +243,8 @@ export async function pedir<T>(caminho: string, init: RequestInit = {}): Promise
   const r = await fetch(caminho, { ...init, credentials: 'same-origin', headers: { 'content-type': 'application/json', ...cabecalhos, ...init.headers } });
   if (!r.ok) {
     const erro = (await r.json().catch(() => null)) as { erro?: string } | null;
-    throw Object.assign(new Error(erro?.erro ?? `O servidor não respondeu (${r.status}${r.status === 524 ? ', demorou demais' : ''}).`), { status: r.status });
+    // o corpo vai junto: a recusa que parou no meio traz o passo do que já gravou
+    throw Object.assign(new Error(erro?.erro ?? `O servidor não respondeu (${r.status}${r.status === 524 ? ', demorou demais' : ''}).`), { status: r.status, corpo: erro });
   }
   return (await r.json()) as T;
 }

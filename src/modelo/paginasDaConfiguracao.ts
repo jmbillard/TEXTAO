@@ -4,7 +4,7 @@
    servidor (que confere a preferência) e no navegador. */
 import type { Permissao } from './papeis';
 
-export type IdDaPagina = 'pessoas' | 'atracoes' | 'padeiros' | 'edicao' | 'arte' | 'filmes' | 'trello' | 'teams' | 'sistema';
+export type IdDaPagina = 'pessoas' | 'atracoes' | 'padeiros' | 'edicao' | 'design' | 'filmes' | 'trello' | 'teams' | 'sistema';
 
 /** O ícone de cada página (o nome em icones.tsx). */
 export type IconeDaPagina = 'pessoas' | 'atracao' | 'chave' | 'edicao' | 'arte' | 'filme' | 'trello' | 'fala' | 'ajustes' | 'pino';
@@ -25,10 +25,11 @@ export interface PaginaDaConfiguracao {
 
 /** As páginas, na ordem da coluna. Pessoas e papéis, Filmes, Trello e praças e Sistema são do administrador; Atrações,
     de quem cadastra (#220). A Pauta e escala virou duas (#368): Edição (os turnos da edição, as ilhas, as etiquetas, o
-    cartão do Teams) e Arte (os turnos da arte e a escala da arte, com o plantão). As duas, como a antiga, de quem monta
-    a pauta e de quem cuida das ilhas ou da escala da arte (#224), e mais de quem tem a Escala da edição (#373). O Teams
-    (#388), os endereços dos cartões que vão ao canal: de quem monta a pauta (o cartão da pauta), cuida da escala da
-    arte (o do plantão) ou tem os filmes (o dos filmes, #396; a permissão vem na base de todo mundo). */
+    cartão do Teams) e Design (os turnos do design e a escala do design, com o plantão; chamava Arte até o pedido do
+    usuário de 12/12/2026). As duas, como a antiga, de quem monta a pauta e de quem cuida das ilhas ou da escala do
+    design (#224), e mais de quem tem a Escala da edição (#373). O Teams (#388), os endereços dos cartões que vão ao
+    canal: de quem monta a pauta (o cartão da pauta), cuida da escala do design (o do plantão) ou tem os filmes (o dos
+    filmes, #396; a permissão vem na base de todo mundo). */
 export const PAGINAS_DA_CONFIGURACAO: readonly PaginaDaConfiguracao[] = [
   { id: 'pessoas', nome: 'Pessoas e papéis', icone: 'pessoas', quem: 'só o admin', permissoes: ['configuracao'] },
   // as Atrações (#220): comuns a redação, design e edição; cada área muda só as pastas dela
@@ -36,10 +37,10 @@ export const PAGINAS_DA_CONFIGURACAO: readonly PaginaDaConfiguracao[] = [
   // os Padeiros (#603): a lista que morava com as Duplicadas, de quem cuida dos cadastros
   { id: 'padeiros', nome: 'Padeiros', icone: 'chave', quem: 'quem cuida dos cadastros', permissoes: ['cadastros'], existe: (i) => !i.demonstracao },
   { id: 'edicao', nome: 'Edição', icone: 'edicao', quem: 'quem tem pauta ou escala', permissoes: ['pauta', 'ilhas', 'escala-edicao', 'escala-arte'] },
-  { id: 'arte', nome: 'Arte', icone: 'arte', quem: 'quem tem pauta ou escala', permissoes: ['pauta', 'ilhas', 'escala-edicao', 'escala-arte'] },
+  { id: 'design', nome: 'Design', icone: 'arte', quem: 'quem tem pauta ou escala', permissoes: ['pauta', 'ilhas', 'escala-edicao', 'escala-arte'] },
   { id: 'filmes', nome: 'Filmes', icone: 'filme', quem: 'só o admin', permissoes: ['configuracao'], existe: (i) => i.trello || i.filmes },
   { id: 'trello', nome: 'Trello e praças', icone: 'trello', quem: 'só o admin', permissoes: ['configuracao'] },
-  { id: 'teams', nome: 'Teams', icone: 'fala', quem: 'quem tem a pauta, os filmes ou a escala da arte', permissoes: ['configuracao', 'pauta', 'escala-arte', 'filmes'], existe: (i) => i.teams },
+  { id: 'teams', nome: 'Teams', icone: 'fala', quem: 'quem tem a pauta, os filmes ou a escala do design', permissoes: ['configuracao', 'pauta', 'escala-arte', 'filmes'], existe: (i) => i.teams },
   { id: 'sistema', nome: 'Sistema', icone: 'ajustes', quem: 'só o admin', permissoes: ['configuracao'], noPe: true },
 ];
 
@@ -76,13 +77,14 @@ export function avisoDaConfiguracaoFechada(pagina?: string): string {
   if (pagina === 'historico') return 'O Histórico da Configuração é só do admin.';
   if (pagina === 'portainer') return 'O "Pode apagar do Portainer" é só do admin.';
   if (pagina === 'andamento') return 'O Andamento é só do admin.';
-  return 'A Configuração é de quem cadastra atrações, monta a pauta ou cuida das ilhas ou da escala da arte; o resto, só do admin.';
+  return 'A Configuração é de quem cadastra atrações, monta a pauta ou cuida das ilhas ou da escala do design; o resto, só do admin.';
 }
 
 export const ehPaginaDaConfiguracao = (x: unknown): x is IdDaPagina => PAGINAS_DA_CONFIGURACAO.some((p) => p.id === x);
 
-/** Os endereços antigos das páginas (#368): a Pauta e escala (#/configuracao/pauta) leva à Edição, onde a pauta mora. */
-const PAGINAS_ANTIGAS: Readonly<Record<string, IdDaPagina>> = { pauta: 'edicao' };
+/** Os endereços antigos das páginas: a Pauta e escala (#/configuracao/pauta, #368) leva à Edição, onde a pauta mora, e
+    a Arte (#/configuracao/arte) ao Design, o nome novo dela. */
+const PAGINAS_ANTIGAS: Readonly<Record<string, IdDaPagina>> = { pauta: 'edicao', arte: 'design' };
 
 /** A página do endereço (#/configuracao/<x>): a de agora, ou a que tomou o lugar da antiga; null quando não é página. */
 export const paginaDoEndereco = (x: string): IdDaPagina | null => (ehPaginaDaConfiguracao(x) ? x : (PAGINAS_ANTIGAS[x] ?? null));

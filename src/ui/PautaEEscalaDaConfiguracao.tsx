@@ -14,19 +14,19 @@ import { FormDaIlha, ICONE_DAS_ILHAS, IlhasRepetidas, type EstadoDasIlhas } from
 import { emOrdem, ilhasRepetidas, rotuloDaIlha } from '../modelo/ilhas';
 import { BotaoDeIncluir, NadaNaBusca } from './pecas';
 import { CabecaDaPagina, SecaoCurta, TopoDaSecao, casaComABusca, plural } from './pecasDaConfiguracao';
-import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
 import './configuracao.css';
 
-/* As páginas Edição e Arte da Configuração (#368, eram a Pauta e escala do #218): na Edição, os turnos da edição, as
-   ilhas, as etiquetas, o cartão do Teams e os códigos de versão (#442); na Arte, os turnos da arte e a escala da arte. */
+/* As páginas Edição e Design da Configuração (#368, eram a Pauta e escala do #218; a Arte virou Design, pedido do
+   usuário em 12/12/2026): na Edição, os turnos da edição, as ilhas, as etiquetas, o cartão do Teams e os códigos de
+   versão (#442); no Design, os turnos do design e a escala do design. */
 
 const AJUDA_DOS_TURNOS: Record<QualTurno, string> = {
   edicao:
     'Os turnos da edição: os da escala, do Montar a pauta e da Pauta, na ordem da grade, cada um com o horário padrão de uma posição nova (a posição pode ter o seu). Sem nada salvo, valem os de fábrica. Tirar um turno não apaga nada: os dias já montados continuam com as posições dele.',
-  arte: 'Os turnos da arte, que são outros: cada um com o seu horário. Sem nada salvo, valem os de fábrica (Manhã, das 7h às 16h, e Noite, das 16h às 0h30). São os da escala da arte, logo abaixo.',
+  arte: 'Os turnos do design, que são outros: cada um com o seu horário. Sem nada salvo, valem os de fábrica (Manhã, das 7h às 16h, e Noite, das 16h às 0h30). São os da escala do design, logo abaixo.',
   plantao:
-    'Os horários do plantão da arte: no plantão, cada pessoa tem o seu no dia, escolhido daqui (ou escrito à mão, enquanto o padrão não fecha). Ainda estão em teste: quando o padrão fechar, basta ajustar a lista. Tirar um não muda os plantões já marcados.',
+    'Os horários do plantão do design: no plantão, cada pessoa tem o seu no dia, escolhido daqui (ou escrito à mão, enquanto o padrão não fecha). Ainda estão em teste: quando o padrão fechar, basta ajustar a lista. Tirar um não muda os plantões já marcados.',
 };
 
 /** O id e o nome da seção de cada lista de turnos. */
@@ -49,8 +49,9 @@ export function SecaoDosTurnos({ qual, secao, rascunho, podeMudar, mudar }: { qu
         id={id}
         titulo={DOS_TURNOS[qual].titulo}
         ajuda={AJUDA_DOS_TURNOS[qual]}
+        conta={{ n: secao.salvo.length, rotulo: plural(secao.salvo.length, 'turno', 'turnos') }}
         cor="ok"
-        resumo={`${plural(secao.salvo.length, 'turno', 'turnos')}${secao.deFabrica ? ' · os de fábrica' : ''}`}
+        resumo={secao.deFabrica ? 'os de fábrica' : ''}
         verTudo={null}
         alternarVerTudo={() => {}}
       />
@@ -77,8 +78,9 @@ function SecaoDosCodigos({ secao, rascunho, podeMudar, mudar }: { secao: { salvo
         id="cfg-versoes"
         titulo="Códigos de versão"
         ajuda={AJUDA_DOS_CODIGOS}
+        conta={{ n: secao.salvo.length, rotulo: plural(secao.salvo.length, 'código', 'códigos') }}
         cor="ok"
-        resumo={`${plural(secao.salvo.length, 'código', 'códigos')}${secao.deFabrica ? ' · os de fábrica' : ''}`}
+        resumo={secao.deFabrica ? 'os de fábrica' : ''}
         verTudo={null}
         alternarVerTudo={() => {}}
       />
@@ -118,8 +120,9 @@ function SecaoDasIlhas({ estado, busca, podeMudar }: { estado: EstadoDasIlhas; b
         id="cfg-ilhas"
         titulo="Ilhas"
         ajuda="As salas de edição, para escolher a ilha de cada posição da escala da edição (no Montar a pauta). AVID 46, ILHA 46 e só 46 são a mesma sala. Ficam no PROMeiro, não vão ao Teable nem ao Trello. Remover não tira a ilha das posições que já a tinham."
+        conta={dados ? { n: dados.ilhas.length, rotulo: plural(dados.ilhas.length, 'sala', 'salas') } : undefined}
         cor={falha ? 'falta' : repetidas.size ? 'tem' : 'ok'}
-        resumo={dados ? plural(dados.ilhas.length, 'sala', 'salas') : falha ? 'não consegui ler' : 'lendo…'}
+        resumo={dados ? '' : falha ? 'não consegui ler' : 'lendo…'}
         verTudo={null}
         alternarVerTudo={() => {}}
       />
@@ -215,7 +218,7 @@ export function NomesQueAPautaNaoReconhece({ nomes, teable, ignorar }: { nomes: 
 /** A página Edição (#368, era a Pauta e escala do #218), de quem monta a pauta: os turnos da edição, as ilhas (de quem
     cuida delas), as etiquetas da edição, o cartão do Teams e a Correção de grafia ao lado. A busca da lupa acha o
     turno, a ilha, a etiqueta ou o horário. */
-export function PaginaDaEdicao({ e, ilhas, resumo, celular, nomesNovos, avisar = () => {}, grafia }: { e: EstadoDaConfiguracao; ilhas: EstadoDasIlhas; resumo: ResumoDaPagina; celular: boolean; nomesNovos?: { nomes: NomeNovoDaPauta[]; teable: string; ignorar?: (nome: string) => void }; avisar?: (texto: string) => void; grafia?: () => void }) {
+export function PaginaDaEdicao({ e, ilhas, celular, nomesNovos, avisar = () => {}, grafia }: { e: EstadoDaConfiguracao; ilhas: EstadoDasIlhas; celular: boolean; nomesNovos?: { nomes: NomeNovoDaPauta[]; teable: string; ignorar?: (nome: string) => void }; avisar?: (texto: string) => void; grafia?: () => void }) {
   const [busca, setBusca] = useBuscaDaTela();
   const p = e.daPauta;
   // os turnos da edição, da Escala da edição (os outros os leem, #380); o cartão do Teams, da pauta (#373)
@@ -227,7 +230,7 @@ export function PaginaDaEdicao({ e, ilhas, resumo, celular, nomesNovos, avisar =
   const veCodigos = !!p && !!e.rascunhoVersoes && (casaComABusca(busca, 'códigos de versão') || e.rascunhoVersoes.some((c) => casaComABusca(busca, c.codigo, c.significado)));
   return (
     <>
-      <CabecaDaPagina titulo="Edição" quem="quem tem pauta ou escala" resumo={resumo} celular={celular} />
+      <CabecaDaPagina titulo="Edição" quem="quem tem pauta ou escala" celular={celular} />
       <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar turno, ilha, etiqueta, horário ou código" rotulo="Buscar na Edição" />
       {nomesNovos && !busca && <NomesQueAPautaNaoReconhece nomes={nomesNovos.nomes} teable={nomesNovos.teable} ignorar={celular ? undefined : nomesNovos.ignorar} />}
       {turnos && !p ? (
@@ -244,8 +247,9 @@ export function PaginaDaEdicao({ e, ilhas, resumo, celular, nomesNovos, avisar =
                 id="cfg-teams"
                 titulo="Cartão do Teams"
                 ajuda={AJUDA_DO_TEAMS}
+                conta={{ n: p.teams.horarios.length, rotulo: plural(p.teams.horarios.length, 'horário', 'horários') }}
                 cor={p.teams.falta.length || (p.teams.ultimo && !p.teams.ultimo.ok) ? 'falta' : 'ok'}
-                resumo={`${plural(p.teams.horarios.length, 'horário', 'horários')}${p.teams.deFabrica ? ' · os do n8n' : ''}`}
+                resumo={p.teams.deFabrica ? 'os do n8n' : ''}
                 verTudo={null}
                 alternarVerTudo={() => {}}
               />
@@ -280,22 +284,22 @@ export function PaginaDaEdicao({ e, ilhas, resumo, celular, nomesNovos, avisar =
   );
 }
 
-/** A página Arte (#368, era parte da Pauta e escala): os turnos da arte (de quem tem a escala da arte, #373) e a escala da arte
-    (#224: todos veem, quem tem a escala da arte muda), com a folga, as férias, a troca e o plantão. A busca da lupa acha
-    o turno, o horário ou a pessoa da arte. */
-export function PaginaDaArte({ e, resumo, celular, avisar = () => {} }: { e: EstadoDaConfiguracao; resumo: ResumoDaPagina; celular: boolean; avisar?: (texto: string) => void }) {
+/** A página Design (#368, era parte da Pauta e escala; chamava Arte até 12/12/2026): os turnos do design (de quem tem a
+    escala do design, #373) e a escala do design (#224: todos veem, quem tem a escala do design muda), com a folga, as
+    férias, a troca e o plantão. A busca da lupa acha o turno, o horário ou a pessoa do design. */
+export function PaginaDoDesign({ e, celular, avisar = () => {} }: { e: EstadoDaConfiguracao; celular: boolean; avisar?: (texto: string) => void }) {
   const [busca, setBusca] = useBuscaDaTela();
   const [achouNaArte, setAchouNaArte] = useState(true);
   const p = e.daPauta;
   // os turnos da arte são da escala da arte (#373); quem tem a pauta ou a Escala da edição os lê (#380)
   const turnos = e.veSecao.turnosDaArte;
-  const veArte = turnos && veOsTurnos(busca, e.rascunhoDaArte, 'turnos da arte');
+  const veArte = turnos && veOsTurnos(busca, e.rascunhoDaArte, 'turnos do design');
   // os turnos de plantão (#384): da escala da arte, como os turnos da arte
   const vePlantao = e.veSecao.turnosDePlantao && veOsTurnos(busca, e.rascunhoDePlantao, 'turnos de plantão');
   return (
     <>
-      <CabecaDaPagina titulo="Arte" quem="quem tem pauta ou escala" resumo={resumo} celular={celular} />
-      <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar turno, horário ou designer" rotulo="Buscar na Arte" />
+      <CabecaDaPagina titulo="Design" quem="quem tem pauta ou escala" celular={celular} />
+      <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar turno, horário ou designer" rotulo="Buscar no Design" />
       {turnos && !p ? (
         <p className="cfg-lendo">Lendo…</p>
       ) : (
@@ -303,7 +307,7 @@ export function PaginaDaArte({ e, resumo, celular, avisar = () => {} }: { e: Est
           {veArte && p && e.rascunhoDaArte && <SecaoDosTurnos qual="arte" secao={p.turnosDaArte} rascunho={e.rascunhoDaArte} podeMudar={e.podeMudarSecao.turnosDaArte} mudar={e.setRascunhoDaArte} />}
           {vePlantao && p && e.rascunhoDePlantao && <SecaoDosTurnos qual="plantao" secao={p.turnosDePlantao} rascunho={e.rascunhoDePlantao} podeMudar={e.podeMudarSecao.turnosDePlantao} mudar={e.setRascunhoDePlantao} />}
           <SecaoDaEscalaDaArte busca={busca} celular={celular} avisar={avisar} aoAchar={setAchouNaArte} />
-          {busca && !achouNaArte && !veArte && !vePlantao && <NadaNaBusca termo={busca} onde="na Arte" />}
+          {busca && !achouNaArte && !veArte && !vePlantao && <NadaNaBusca termo={busca} onde="no Design" />}
         </div>
       )}
     </>

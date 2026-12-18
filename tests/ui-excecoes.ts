@@ -95,7 +95,7 @@ export const SEM_LINHA_NO_CATALOGO: Record<string, { motivo: string; nomes: stri
   'src/ui/PadeirosDaConfiguracao.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['PaginaDosPadeiros'] },
   'src/ui/ParaEscalarNaPauta.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['ParaEscalarNaPauta'] },
   'src/ui/Pauta.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['Pauta'] },
-  'src/ui/PautaEEscalaDaConfiguracao.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['SecaoDosTurnos', 'NomesQueAPautaNaoReconhece', 'PaginaDaEdicao', 'PaginaDaArte'] },
+  'src/ui/PautaEEscalaDaConfiguracao.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['SecaoDosTurnos', 'NomesQueAPautaNaoReconhece', 'PaginaDaEdicao', 'PaginaDoDesign'] },
   'src/ui/PautaNaSanfona.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['DiaAbertoDaPauta', 'DiaFechadoDaPauta'] },
   'src/ui/PessoasDaConfiguracao.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['PaginaDasPessoas'] },
   'src/ui/PortainerDaConfiguracao.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['PaginaDoPortainer'] },

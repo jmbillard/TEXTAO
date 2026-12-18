@@ -14,17 +14,17 @@ import { SemanaDaEscala, type CelulaDaSemana, type LinhaDaSemana } from './Seman
 import { Vagas } from './vagas';
 import './configuracao.css';
 
-/* A escala da arte (#224), na Configuração › Arte: o padrão de cada pessoa da arte (o turno da arte e os dias
+/* A escala da arte (#224), na Configuração › Design: o padrão de cada pessoa da arte (o turno da arte e os dias
    da semana), na tabela das pessoas, e as exceções por data (folga, férias, troca e plantão), num calendário curto por
    semana. Todos veem; quem tem a permissão "escala da arte" muda (o servidor confere), e cada mudança vai na hora, com
    a caixinha do desfazer. A semana anda como a da Pauta: as setas, o gesto de lado, o período que conta e o "voltar
    para hoje". As regras ficam em modelo/escalaDaArte.ts. A supervisão do plantão (#384): a marca de quem supervisiona e
    a ordem do rodízio, com o início, logo abaixo do padrão; na semana, a linha da supervisão (quem supervisiona cada fim
    de semana; a troca à mão e o feriado pelo balão da célula). No plantão, o horário da pessoa no dia: um dos turnos de
-   plantão (Configuração › Arte) ou escrito à mão. */
+   plantão (Configuração › Design) ou escrito à mão. */
 
 const AJUDA =
-  'Quais dias e em que turno da arte cada designer trabalha. O padrão é fixo: o turno e os dias da semana. Por cima dele entram as exceções por data: a folga, as férias (um período), a troca de turno e o plantão (trabalhar num dia fora do padrão, num dos turnos de plantão ou num horário escrito à mão). A supervisão do plantão é um rodízio por fim de semana entre as pessoas marcadas, na ordem escolhida; a troca de um fim de semana e o supervisor de um feriado vão à mão, na linha da supervisão, sem deslocar o rodízio. Quem tem um papel que não bate ponto (a marca fica nos Papéis) tem só os dias, sem turno e sem horário, e cada dia trabalhado conta uma diária inteira. Quem tem um papel que não faz plantão (a marca também fica nos Papéis) não fica de plantão. O rodízio da supervisão não pula sozinho: o supervisor de folga ou de férias vem avisado na linha da supervisão, para a troca à mão; supervisionar num dia de folga conta como dia trabalhado. As pessoas da arte são as do papel Designer e as do Produtor do design. Muda quem tem a permissão "escala da arte". As diárias contam por aqui.';
+  'Quais dias e em que turno do design cada designer trabalha. O padrão é fixo: o turno e os dias da semana. Por cima dele entram as exceções por data: a folga, as férias (um período), a troca de turno e o plantão (trabalhar num dia fora do padrão, num dos turnos de plantão ou num horário escrito à mão). A supervisão do plantão é um rodízio por fim de semana entre as pessoas marcadas, na ordem escolhida; a troca de um fim de semana e o supervisor de um feriado vão à mão, na linha da supervisão, sem deslocar o rodízio. Quem tem um papel que não bate ponto (a marca fica nos Papéis) tem só os dias, sem turno e sem horário, e cada dia trabalhado conta uma diária inteira. Quem tem um papel que não faz plantão (a marca também fica nos Papéis) não fica de plantão. O rodízio da supervisão não pula sozinho: o supervisor de folga ou de férias vem avisado na linha da supervisão, para a troca à mão; supervisionar num dia de folga conta como dia trabalhado. As pessoas do design são as do papel Designer e as do Produtor do design. Muda quem tem a permissão "escala do design". As diárias contam por aqui.';
 
 type Pessoa = SemanaDaEscalaDaArte['pessoas'][number];
 /** O que a célula marca: o tipo, o dia (e o fim, nas férias), o turno e, no plantão à mão (#384), o horário. */
@@ -56,7 +56,7 @@ function useEscalaDaArte(inicio: string, avisar: (t: string) => void) {
         setUltima(r);
         setFalha('');
       },
-      (e: Error) => setFalha(e.message || 'Não consegui ler a escala da arte.'),
+      (e: Error) => setFalha(e.message || 'Não consegui ler a escala do design.'),
     );
   }, []);
   // os sete dias a partir de `inicio` tocam uma ou duas semanas de segunda a domingo
@@ -76,7 +76,7 @@ function useEscalaDaArte(inicio: string, avisar: (t: string) => void) {
         await acao();
         return true;
       } catch (e) {
-        avisar((e as Error).message || 'Não consegui mudar a escala da arte.');
+        avisar((e as Error).message || 'Não consegui mudar a escala do design.');
         return false;
       } finally {
         reler();
@@ -87,7 +87,7 @@ function useEscalaDaArte(inicio: string, avisar: (t: string) => void) {
   return { semanas, ultima, falha, fazer };
 }
 
-/** A seção Escala da arte da página Arte (#368). */
+/** A seção Escala da arte da página Design (#368). */
 export function SecaoDaEscalaDaArte({ busca, celular, avisar, aoAchar }: { busca: string; celular: boolean; avisar: (t: string) => void; aoAchar?: (achou: boolean) => void }) {
   const hoje = diaEmSaoPaulo();
   const [inicio, setInicio] = useState(hoje);
@@ -99,22 +99,23 @@ export function SecaoDaEscalaDaArte({ busca, celular, avisar, aoAchar }: { busca
   };
   const podeMudar = !!ultima?.podeMudar && !celular;
   const todas = ultima?.pessoas ?? [];
-  const pessoas = casaComABusca(busca, 'escala da arte', 'folga', 'férias', 'plantão') ? todas : todas.filter((p) => casaComABusca(busca, p.nome, p.email));
+  const pessoas = casaComABusca(busca, 'escala do design', 'folga', 'férias', 'plantão') ? todas : todas.filter((p) => casaComABusca(busca, p.nome, p.email));
   const turnos = ultima?.turnos ?? [];
   const nomeDoTurno = (id: string | null) => turnos.find((t) => t.id === id)?.nome ?? id ?? '';
   const nDaSemana = new Set(segundasDosDias(diasDaEscalaDesde(inicio)).flatMap((s) => semanas[s]?.excecoes.map((x) => x.id) ?? [])).size;
   // com a busca, a seção só fica quando acha alguém (ou o nome dela); a página diz "nada" quando nenhuma acha
-  const achou = !busca.trim() || !ultima || pessoas.length > 0 || casaComABusca(busca, 'escala da arte', 'folga', 'férias', 'plantão');
+  const achou = !busca.trim() || !ultima || pessoas.length > 0 || casaComABusca(busca, 'escala do design', 'folga', 'férias', 'plantão');
   useEffect(() => aoAchar?.(achou), [achou, aoAchar]);
   if (!achou) return <CaixinhaDoDesfazer caixinha={caixinha} />;
   return (
     <section className="cfg-secao cfg-escala-arte" aria-labelledby="cfg-escala-arte" data-secao="escala-arte">
       <TopoDaSecao
         id="cfg-escala-arte"
-        titulo="Escala da arte"
+        titulo="Escala do design"
+        conta={ultima ? { n: ultima.pessoas.length, rotulo: plural(ultima.pessoas.length, 'pessoa do design', 'pessoas do design') } : undefined}
         ajuda={AJUDA}
         cor={falha ? 'falta' : 'ok'}
-        resumo={ultima ? `${plural(ultima.pessoas.length, 'pessoa da arte', 'pessoas da arte')} · ${plural(nDaSemana, 'exceção na semana', 'exceções na semana')}` : falha ? 'não consegui ler' : 'lendo…'}
+        resumo={ultima ? plural(nDaSemana, 'exceção na semana', 'exceções na semana') : falha ? 'não consegui ler' : 'lendo…'}
         verTudo={null}
         alternarVerTudo={() => {}}
       />
@@ -197,14 +198,14 @@ function TabelaDoPadrao({ pessoas, dados, podeMudar, busca, mudar }: { pessoas: 
   const aberta = balao && pessoas.find((p) => p.email === balao.email);
   const opcoes: OpcaoDoBalao[] = [...dados.turnos.map((t) => ({ id: t.id, nome: t.nome, nota: t.horario, desligada: false })), { id: '', nome: 'Sem turno', nota: 'fora da escala', desligada: false }];
   return (
-    <div className="cfg-tabela-pessoas cfg-tabela-padrao" role="table" aria-label="O padrão de cada pessoa da arte">
+    <div className="cfg-tabela-pessoas cfg-tabela-padrao" role="table" aria-label="O padrão de cada pessoa do design">
       <div className="cfg-tp-cabeca" role="row">
         <span role="columnheader">Pessoa</span>
         <span role="columnheader">Turno</span>
         <span role="columnheader">Dias</span>
       </div>
       <div className="cfg-tp-corpo" role="rowgroup">
-        <Vagas itens={pessoas} chave={(p) => p.email} vazio={busca.trim() ? <Vazio pequeno>ninguém com “{busca.trim()}”</Vazio> : <Vazio pequeno>ninguém da arte ainda</Vazio>}>
+        <Vagas itens={pessoas} chave={(p) => p.email} vazio={busca.trim() ? <Vazio pequeno>ninguém com “{busca.trim()}”</Vazio> : <Vazio pequeno>ninguém do design ainda</Vazio>}>
           {(p) => {
             const padrao = padraoDe(p.email);
             // #383: quem não bate ponto tem só os dias: sem o turno
@@ -348,7 +349,7 @@ function SemanaDaArte({
   const sup = daSupervisao && semanas[segundaDaSemana(daSupervisao.dia, hoje)]?.supervisao;
   return (
     <>
-      <SemanaDaEscala inicio={inicio} hoje={hoje} irPara={irPara} linhasDe={linhasDe} titulo="Semana" rotulo="A escala da arte na semana" vazio={<Vazio pequeno>ninguém</Vazio>} />
+      <SemanaDaEscala inicio={inicio} hoje={hoje} irPara={irPara} linhasDe={linhasDe} titulo="Semana" rotulo="A escala do design na semana" vazio={<Vazio pequeno>ninguém</Vazio>} />
       {balao && semana && dados && (
         <BalaoDaCelula
           {...balao}

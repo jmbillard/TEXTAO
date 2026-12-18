@@ -280,6 +280,13 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null, local 
     if (!cond) throw erro(msg);
   };
   const nomeLimpo = (s, max = 80) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+  /** Um pedaço de caminho como vai à atração: sem o espaço das pontas, e o de dentro como veio (há pastas de verdade
+      com dois espaços); o longo demais é recusado, nunca cortado. null vazio. */
+  const caminhoLimpo = (s) => {
+    const c = String(s ?? '').trim();
+    exigir(c.length <= 200, 'O caminho passa de 200 caracteres.');
+    return c || null;
+  };
   async function keyLivre(tabelaKeys, key) {
     const atual = await ler();
     const lista = tabelaKeys === t.keysAtracoes ? atual.atracoes : tabelaKeys === t.keysRedatores ? atual.redatores : atual.editores;
@@ -333,7 +340,7 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null, local 
       const fields = { [campoAtracao]: nome };
       if (categoria) fields[campoCategoria] = nomeLimpo(categoria, 40);
       if (temAcervo) fields.acervo = OPCOES_DO_ACERVO[qual];
-      for (const c of atual.camposCaminho) if (extra[c.nome] != null && String(extra[c.nome]).trim()) fields[c.nome] = nomeLimpo(extra[c.nome], 200);
+      for (const c of atual.camposCaminho) if (extra[c.nome] != null && String(extra[c.nome]).trim()) fields[c.nome] = caminhoLimpo(extra[c.nome]);
       const rec = await criar(t.atracoes, fields);
       for (const k of lista) await criar(t.keysAtracoes, { key: k, [campoKeyLink]: [{ id: rec.id }] });
       await depois([{ nome, chaves: lista }]);
@@ -377,7 +384,8 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null, local 
     /**
      * Muda a atração (#220), só nos campos dela na tabela de atrações: o nome, a categoria ('' a deixa sem) e os campos
      * das pastas da área de quem muda (`pastas`: as que a pessoa muda, de pastasQuePodeMudar). O campo que uma pasta de
-     * outra área também usa é recusado; as keys ficam no "+ key" e no "fica com".
+     * outra área também usa é recusado; as keys ficam no "+ key" e no "fica com". Devolve { id, nome, categoria, campos }:
+     * `campos`, os das pastas como foram gravados ('' vazio).
      */
     async mudarAtracao(id, { nome, categoria, campos: extra } = {}, { pastas = [] } = {}) {
       exigir(t.atracoes, 'Falta a tabela de atrações no servidor (TEABLE_CADASTRO).');
@@ -397,7 +405,7 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null, local 
         const podem = camposQuePodeMudar(atual.camposDasPastas ?? {}, pastas);
         for (const [campo, valor] of Object.entries(extra)) {
           if (!podem.includes(campo)) throw erro(`A pasta que usa ${campo} é de outra área: cada área muda só as pastas dela.`, 403);
-          fields[campo] = String(valor ?? '').trim() ? nomeLimpo(valor, 200) : null;
+          fields[campo] = caminhoLimpo(valor);
         }
       }
       if (Object.keys(fields).length) {
@@ -406,7 +414,8 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null, local 
         await depois(fields[campoAtracao] ? [{ nome: fields[campoAtracao], chaves: a.keys.map((k) => k.key) }] : null);
       }
       const novo = fields[campoAtracao] ?? a.nome;
-      return { id, nome: novo, categoria: categoria !== undefined ? (fields[campoCategoria] ?? '') : a.categoria };
+      const campos = extra && typeof extra === 'object' ? Object.fromEntries(Object.keys(extra).map((c) => [c, fields[c] ?? ''])) : {};
+      return { id, nome: novo, categoria: categoria !== undefined ? (fields[campoCategoria] ?? '') : a.categoria, campos };
     },
 
     /** "Fica com" (#220): a key em conflito fica só na atração escolhida; os registros dela nas outras saem da tabela

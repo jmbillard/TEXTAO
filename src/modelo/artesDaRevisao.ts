@@ -1,5 +1,6 @@
 import { chaveDeArte } from './diferencas';
 import { chavesQueExistem, complexidadeDaArte, NOME_DA_COMPLEXIDADE, subirComplexidade, type Complexidade } from './exportar';
+import { alternarMarca, marcarTrecho } from './marcacao';
 import type { Meta } from './tipos';
 
 /* A lista das Artes da revisão antes da Produção (#484, a spec #478): o núcleo das decisões, sem React. A tela manda o
@@ -171,17 +172,6 @@ function incluirForaDoTexto(meta: MarcasDaLista, nome: string): Pick<Meta, 'arte
   return { artesForaDoTexto: [...atuais, n] };
 }
 
-const alternar = (ids: readonly string[], id: string) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
-
-/** O Shift+clique: o trecho da lista da última clicada até a arte, somado à seleção. */
-function trecho(lista: ListaDaRevisao, id: string): string[] {
-  if (!lista.ancora) return alternar(lista.selecionadas, id);
-  const i = lista.artes.findIndex((x) => x.id === lista.ancora);
-  const j = lista.artes.findIndex((x) => x.id === id);
-  const [de, ate] = i < 0 ? [j, j] : [Math.min(i, j), Math.max(i, j)];
-  return [...new Set([...lista.selecionadas, ...lista.artes.slice(de, ate + 1).map((x) => x.id)])];
-}
-
 /**
  * O gesto na lista vira uma ação só, a mesma no clique, na tecla e no lote: devolve as marcas novas, a seleção, a
  * última clicada e o aviso; null quando o gesto não pega nenhuma arte (a tecla segue para quem mais a ouve). A ação que
@@ -215,13 +205,13 @@ export function decidirNaLista(lista: ListaDaRevisao, gesto: GestoNaLista): Deci
     case 'tirar':
       return { ...fica, meta: { artesForaDoTexto: (lista.meta.artesForaDoTexto ?? []).filter((a) => chaveDeArte(a) !== chaveDeArte(gesto.nome)) }, aviso: '' };
     case 'clicar': {
-      const selecionadas = gesto.modo === 'ir' ? [] : gesto.modo === 'somar' ? alternar(lista.selecionadas, gesto.id) : trecho(lista, gesto.id);
+      const selecionadas = gesto.modo === 'ir' ? [] : gesto.modo === 'somar' ? alternarMarca(lista.selecionadas, gesto.id) : marcarTrecho(lista.selecionadas, lista.artes.map((x) => x.id), lista.ancora, gesto.id);
       return { meta: null, selecionadas, ancora: gesto.id, aviso: '' };
     }
     case 'segurar':
       return { ...fica, meta: null, selecionadas: [gesto.id], aviso: '' };
     case 'tocar':
-      return { ...fica, meta: null, selecionadas: alternar(lista.selecionadas, gesto.id), aviso: '' };
+      return { ...fica, meta: null, selecionadas: alternarMarca(lista.selecionadas, gesto.id), aviso: '' };
     case 'limpar':
       return { ...fica, meta: null, selecionadas: [], aviso: '' };
   }

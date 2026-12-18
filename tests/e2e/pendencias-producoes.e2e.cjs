@@ -16,11 +16,14 @@
 // sai do cartão, e o Desfazer da caixinha devolve (o Roteiro fica com o redator vazio). O Roteiro de duas Produções
 // recebe o redator numa só escolha, e a falta sai das duas.
 //
-// Por fim, marcar várias (#599): o círculo ao passar o mouse, o Ctrl + clique, o Shift + clique, o Espaço com o foco e o
-// toque longo no celular; o clique no seletor e no Trello não marca, e com uma marcada nada muda de lugar. Com duas ou
-// mais, o bloco no alto ("N Produções marcadas"), com os seletores nas colunas da lista; desmarcar uma linha a devolve,
-// e o Esc e o "Desmarcar todas" desfazem o bloco. A escolha no bloco grava só nas marcadas que têm a falta, num passo só,
-// elas saem, e o Desfazer devolve o grupo marcado. No celular, alvos de 44 px e o seletor do bloco como folha no pé.
+// Por fim, marcar várias (#599): o menu do perfil e o seletor de área por cima da barra das abas, e o cartão com o
+// seletor aberto por cima dos vizinhos; o círculo ao passar o mouse, o Ctrl + clique, o Shift + clique, os círculos numa
+// parada só do Tab (as setas, o Espaço) e o toque longo no celular; o clique no seletor e no Trello não marca, e com uma
+// marcada nenhum cartão sai do lugar. Com duas ou mais, o bloco no alto ("N Produções marcadas"), com os seletores nas
+// colunas da lista; desmarcar uma linha a devolve, e o Esc e o "Desmarcar todas" desfazem o bloco. A escolha no bloco
+// grava só nas marcadas que têm a falta, num passo só, elas saem, e o Desfazer devolve o grupo marcado. O lote que parou
+// no meio tira da marcação a que gravou e mostra a caixinha; o Esc em outra aba não desmarca. No celular, alvos de 44 px
+// e o seletor do bloco como folha no pé.
 //
 // Precisa do Playwright com o Chromium, instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:pendencias-producoes
 // Com CAPTURAS=pasta, grava as capturas (densidade 2). Com PARTE=atracao, PARTE=redator ou PARTE=marcar, só uma das partes;
@@ -315,6 +318,64 @@ async function redatorNaTela(navegador, servidor, aparelho, tema) {
   console.log(`ok: ${nome}: as duas colunas, a pílula "sem redator", a lista de nomes no balão, o redator no Roteiro, o Desfazer e o Roteiro de duas Produções`);
 }
 
+/** As camadas (#599): o menu do perfil e o seletor de área se abrem por cima da barra das abas (o clique cai neles, não
+    nela); a vaga com o seletor aberto fica por cima dos cartões vizinhos e, ao rolar, por baixo da barra das abas. */
+async function camadasNaTela(p, nome, celular) {
+  const porCima = (menu) =>
+    p.evaluate((menu) => {
+      const m = document.querySelector(menu).getBoundingClientRect();
+      const b = document.querySelector('.pd-barra').getBoundingClientRect();
+      const y = (Math.max(m.top, b.top) + Math.min(m.bottom, b.bottom)) / 2;
+      if (y <= Math.max(m.top, b.top)) return `${menu} não passa sobre a barra das abas`;
+      const el = document.elementFromPoint((m.left + m.right) / 2, y);
+      return el?.closest(menu) ? '' : `no ponto, ${el?.className}`;
+    }, menu);
+  await p.locator('.perfil-botao').click();
+  await p.locator('.perfil-painel').waitFor();
+  assert.equal(await porCima('.perfil-painel'), '', `${nome}: o menu do perfil por cima da barra das abas`);
+  await p.waitForTimeout(200);
+  await capturar(p, `${nome}-0-menu-do-perfil`);
+  await p.keyboard.press('Escape');
+  await p.locator('.perfil-painel').waitFor({ state: 'detached' });
+  if (await p.locator('.barra-topo .seletor-area').count()) {
+    await p.locator('.barra-topo .seletor-area').click();
+    await p.locator('.areas-menu').waitFor();
+    assert.equal(await porCima('.areas-menu'), '', `${nome}: o seletor de área por cima da barra das abas`);
+    await p.keyboard.press('Escape');
+    await p.locator('.areas-menu').waitFor({ state: 'detached' });
+  }
+  // o seletor aberto na primeira Produção: por cima da segunda (no celular, a folha no pé por cima dos cartões)
+  const primeira = p.locator('.vaga-y:not(.saindo) > .vaga-dentro > .pd-producao').first();
+  await primeira.locator('.pd-seletor[data-campo="atracao"] > button').click();
+  const balao = p.locator('.seletor-atracao:not(.saindo)');
+  await balao.waitFor();
+  await p.waitForTimeout(300);
+  const noBalao = () => balao.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return !!document.elementFromPoint(r.left + 12, r.bottom - 12)?.closest('.seletor-atracao');
+  });
+  assert.ok(await noBalao(), `${nome}: o seletor aberto por cima dos cartões vizinhos`);
+  if (!celular) {
+    // ao rolar, o cartão com o seletor passa por baixo da barra das abas
+    await p.evaluate(() => {
+      const b = document.querySelector('.pd-barra').getBoundingClientRect();
+      const c = document.querySelector('.seletor-atracao:not(.saindo)').closest('.pd-producao').getBoundingClientRect();
+      scrollBy(0, c.top - b.bottom + c.height / 2);
+    });
+    await p.waitForTimeout(200);
+    const naBarra = await p.evaluate(() => {
+      const b = document.querySelector('.pd-barra').getBoundingClientRect();
+      return !!document.elementFromPoint(b.left + 4, b.bottom - 2)?.closest('.pd-barra');
+    });
+    assert.ok(naBarra, `${nome}: a barra das abas por cima do cartão com o seletor aberto`);
+  }
+  await balao.locator('input').press('Escape');
+  await p.locator('.seletor-atracao').waitFor({ state: 'detached' });
+  await p.evaluate(() => scrollTo(0, 0));
+  await p.mouse.move(1, 1);
+  await p.waitForTimeout(300);
+}
+
 /** Marcar várias (#599), no computador e no celular. Na lista: a Laje, a Bola (sem atração e sem redator), as duas
     Corridas e a Mesa (sem redator). */
 async function marcarNaTela(navegador, servidor, aparelho, tema) {
@@ -330,7 +391,7 @@ async function marcarNaTela(navegador, servidor, aparelho, tema) {
   await contar(5);
   const cartao = (claquete) => naLista.filter({ hasText: claquete });
   const corrida = (n) => naLista.filter({ hasText: card(n).slice(-4) });
-  const marcado = async (l) => (await l.getAttribute('aria-selected')) === 'true';
+  const marcado = async (l) => (await l.locator('.marcar-circulo').getAttribute('aria-pressed')) === 'true';
   const bloco = p.locator('.vaga-y:not(.saindo) > .vaga-dentro > .bloco-marcadas');
   const linhasDoBloco = bloco.locator('.vaga-y:not(.saindo) .bloco-marcada');
   const semBloco = () => p.waitForFunction(() => !document.querySelector('.vaga-y:not(.saindo) > .vaga-dentro > .bloco-marcadas'), null, { timeout: 10000 });
@@ -355,12 +416,15 @@ async function marcarNaTela(navegador, servidor, aparelho, tema) {
   /** marcar com o gesto do aparelho: o Ctrl + clique no computador, o toque (depois do longo) no celular */
   const marcarCom = async (l) => (celular ? tocar(l) : noNome(l).click({ modifiers: ['ControlOrMeta'] }));
 
-  const antes = await cartao(LAJE).boundingBox();
+  await camadasNaTela(p, nome, celular);
+  /** onde estão os nomes de todos os cartões */
+  const lugares = () => naLista.locator('.pd-producao-nome b').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect()).map((r) => [Math.round(r.x), Math.round(r.y)]));
+  const antes = await lugares();
   if (celular) {
-    // sem nada marcado, o toque simples não marca, e o círculo não ocupa lugar
+    // sem nada marcado, o toque simples não marca, e o círculo não aparece nem recebe o toque
     await tocar(cartao(LAJE));
     assert.equal(await marcado(cartao(LAJE)), false, `${nome}: o toque simples não começa a seleção`);
-    assert.equal(await cartao(LAJE).locator('.marcar-circulo').evaluate((el) => getComputedStyle(el).visibility), 'hidden');
+    assert.deepEqual(await cartao(LAJE).locator('.marcar-circulo').evaluate((el) => [getComputedStyle(el).opacity, getComputedStyle(el).pointerEvents]), ['0', 'none']);
     await segurar(cartao(LAJE));
   } else {
     // o círculo aparece ao passar o mouse, e o clique nele marca
@@ -375,9 +439,8 @@ async function marcarNaTela(navegador, servidor, aparelho, tema) {
   assert.equal(await cartao(LAJE).locator('.marcar-circulo').getAttribute('aria-pressed'), 'true');
   // com uma marcada, o círculo em todos e nada muda de lugar (no celular, a coluna do círculo abre)
   await p.waitForTimeout(400);
-  assert.equal(await naLista.locator('.marcar-circulo').evaluateAll((cs) => cs.every((c) => getComputedStyle(c).opacity === '1' && getComputedStyle(c).visibility === 'visible')), true, `${nome}: o círculo em todos`);
-  const depois = await cartao(LAJE).boundingBox();
-  assert.equal(Math.round(depois.y), Math.round(antes.y), `${nome}: com uma marcada, o cartão fica no lugar`);
+  assert.equal(await naLista.locator('.marcar-circulo').evaluateAll((cs) => cs.every((c) => getComputedStyle(c).opacity === '1' && getComputedStyle(c).pointerEvents !== 'none')), true, `${nome}: o círculo em todos`);
+  assert.deepEqual(await lugares(), antes, `${nome}: com uma marcada, nenhum cartão sai do lugar, nem de lado`);
   assert.equal(await bloco.count(), 0, 'uma marcada não faz bloco');
   await p.mouse.move(1, 1);
   await coerente(p, `${nome}, uma marcada`);
@@ -430,7 +493,7 @@ async function marcarNaTela(navegador, servidor, aparelho, tema) {
   await bloco.getByRole('button', { name: 'Desmarcar todas' }).click();
   await semBloco();
   await contar(5);
-  assert.equal(await naLista.locator('[aria-selected="true"]').count(), 0);
+  assert.equal(await naLista.locator('.marcar-circulo[aria-pressed="true"]').count(), 0);
 
   if (celular) {
     // o toque longo começa de novo; daí em diante, o toque marca e desmarca
@@ -495,14 +558,24 @@ async function marcarNaTela(navegador, servidor, aparelho, tema) {
     await p.keyboard.press('Escape');
     await semBloco();
     await contar(5);
-    // o teclado: o cartão recebe o foco, o Espaço marca e desmarca, e o aria-selected diz o estado
-    await cartao(MESA).focus();
+    // o teclado: os círculos são uma parada só do Tab, as setas passam de um ao outro, o Espaço marca e desmarca, e o
+    // aria-pressed diz o estado
+    assert.equal(await naLista.locator('.marcar-circulo[tabindex="0"]').count(), 1, `${nome}: uma parada do Tab para os círculos`);
+    await naLista.locator('.marcar-circulo[tabindex="0"]').focus();
+    /** as setas até o círculo do cartão com o `texto` */
+    const andarAte = async (tecla, texto) => {
+      for (let i = 0; i < 6 && !(await p.evaluate((t) => document.activeElement?.closest('.pd-producao')?.textContent.includes(t), texto)); i++) await p.keyboard.press(tecla);
+      assert.equal(await p.evaluate(() => document.activeElement?.className), 'marcar-circulo', `${nome}: o foco num círculo`);
+    };
+    await andarAte('ArrowDown', MESA);
+    // o círculo com o foco aparece
+    await p.waitForFunction(() => getComputedStyle(document.activeElement).opacity === '1', null, { timeout: 3000 });
     await p.keyboard.press('Space');
     assert.equal(await marcado(cartao(MESA)), true, `${nome}: o Espaço marca`);
     await p.keyboard.press('Space');
     assert.equal(await marcado(cartao(MESA)), false, `${nome}: o Espaço desmarca`);
     await p.keyboard.press('Space');
-    await cartao(BOLA).focus();
+    await andarAte('ArrowUp', BOLA);
     await p.keyboard.press('Space');
     await bloco.waitFor();
     // o redator no bloco: um item por Roteiro, e a Mesa sai
@@ -518,13 +591,43 @@ async function marcarNaTela(navegador, servidor, aparelho, tema) {
     assert.equal(metaDoRoteiro(servidor, 'rot-mesa').redator, '');
     await p.keyboard.press('Escape');
     await semBloco();
+
+    // o lote que parou no meio: a Corrida gravada sai e deixa de estar marcada, a outra continua marcada, e a caixinha
+    // desfaz o que gravou, com o que o servidor disse
+    teableDoTeste.estado.falhar = (metodo, caminho, corpo) => metodo !== 'GET' && `${caminho} ${JSON.stringify(corpo)}`.includes('recPrQuatro');
+    await noNome(corrida(3)).click({ modifiers: ['ControlOrMeta'] });
+    await noNome(corrida(4)).click({ modifiers: ['ControlOrMeta'] });
+    await bloco.waitFor();
+    await bloco.locator('.pd-seletor[data-campo="atracao"] > button').click();
+    await p.locator('.seletor-atracao:not(.saindo)').getByRole('option', { name: SEM_KEY, exact: true }).click();
+    const parcial = p.locator('.desfazer:not(.saindo)');
+    await parcial.waitFor();
+    assert.match(await texto(parcial.locator('.desfazer-texto')), /^Gravei 1 de 2 e parei/, `${nome}: a caixinha da gravação parcial`);
+    await semBloco();
+    await contar(4);
+    // sozinha na lista, a Corrida fica sem o código do card
+    assert.equal(await marcado(cartao(CORRIDA)), true, `${nome}: a Corrida que não gravou continua marcada`);
+    teableDoTeste.estado.falhar = null;
+    // o Esc em outra aba não desmarca as Produções; o desfazer pelos Resolvidos devolve a Corrida sem a marca
+    await p.locator('.pd-abas [role="tab"]').last().click();
+    await p.keyboard.press('Escape');
+    await p.locator('.pd-linha', { hasText: card(3).slice(-4) }).locator('.pd-passo-desfazer').click();
+    await p.locator('.pd-linha', { hasText: card(3).slice(-4) }).waitFor({ state: 'detached' });
+    await p.locator('.pd-abas [role="tab"][aria-label^="Produções"]').click();
+    await contar(5);
+    assert.equal(await marcado(corrida(4)), true, `${nome}: o Esc na aba Resolvidos não desmarca as Produções`);
+    assert.equal(await marcado(corrida(3)), false, `${nome}: a Corrida que voltou pelos Resolvidos volta sem a marca`);
+    await p.keyboard.press('Escape');
+    await p.waitForFunction(() => !document.querySelector('.pd-producao .marcar-circulo[aria-pressed="true"]'), null, { timeout: 5000 });
   }
   await contar(5);
   assert.deepEqual(erros, [], `${nome}: erros na página`);
   await ctx.close();
-  console.log(`ok: ${nome}: o círculo, ${celular ? 'o toque longo e o toque' : 'o Ctrl + clique, o Shift + clique, o Espaço e o Esc'}, o seletor e o Trello que não marcam, o bloco nas colunas, desmarcar, o lote num passo só e o Desfazer marcado`);
+  console.log(`ok: ${nome}: as camadas, o círculo, ${celular ? 'o toque longo e o toque' : 'o Ctrl + clique, o Shift + clique, o Tab e as setas, o Espaço e o Esc'}, nada sai do lugar, o seletor e o Trello que não marcam, o bloco nas colunas, desmarcar, o lote num passo só e o Desfazer marcado${celular ? '' : ', o lote que parou no meio e o Esc em outra aba'}`);
 }
 
+/** o Teable falso: o lote que parou no meio faz um pedido falhar */
+let teableDoTeste = null;
 const metaDoRoteiro = (s, id) => JSON.parse(s.db.prepare('SELECT meta FROM roteiros WHERE id = ?').get(id).meta);
 /** Um Roteiro fictício sem redator, ligado à Produção do card `n`. */
 function ligarRoteiroSemRedator(s, n, id, claquete) {
@@ -553,6 +656,7 @@ async function principal() {
   await s.app.pessoasProntas;
   await s.app.releituraPronta;
 
+  teableDoTeste = teable;
   const navegador = await chromium.launch();
   let falhou = false;
   try {

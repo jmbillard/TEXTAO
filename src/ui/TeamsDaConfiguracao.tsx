@@ -21,7 +21,7 @@ const AJUDA =
 const O_QUE_LEVA: Record<WebhookDoTeams['cartao'], string> = {
   pauta: 'a pauta publicada, nos horários da Edição',
   filmes: 'o aviso da prévia de filmes',
-  plantao: 'o plantão da arte, na véspera',
+  plantao: 'o plantão do design, na véspera',
 };
 
 /** Os cartões do Teams da página: lidos uma vez; mudar e testar devolvem a lista de novo. */
@@ -38,12 +38,10 @@ export function useWebhooksDoTeams(ativo: boolean) {
 }
 export type EstadoDoTeams = ReturnType<typeof useWebhooksDoTeams>;
 
-/** A linha de resumo da página: quantos cartões têm endereço. Não pede atenção na coluna (a Edição já avisa do da pauta). */
+/** A bolinha da página na coluna: nunca pede atenção (a Edição já avisa do cartão da pauta; cada cartão sem endereço
+    diz isso na linha dele). */
 export function resumoDoTeams(t: EstadoDoTeams): ResumoDaPagina {
-  if (t.falha) return { n: 0, cor: 'falta', destaque: 'não consegui ler os cartões', partes: [] };
-  if (!t.cartoes) return { n: 0, cor: 'ok', destaque: '', partes: ['lendo…'] };
-  const com = t.cartoes.filter((c) => c.salvo).length;
-  return { n: 0, cor: 'ok', destaque: '', partes: [`${com} de ${plural(t.cartoes.length, 'cartão', 'cartões')} com endereço`] };
+  return { n: 0, cor: t.falha ? 'falta' : 'ok', destaque: t.falha ? 'não consegui ler os cartões' : '', partes: [] };
 }
 
 /** "14h", "14h30". */
@@ -208,12 +206,12 @@ function LinhaDoCartao({ c, celular, mudou, avisar }: { c: WebhookDoTeams; celul
 }
 
 /** A página Teams (#388): a seção "Teams", com um cartão por linha. A busca da lupa acha o cartão pelo nome. */
-export function PaginaDoTeams({ t, resumo, celular, avisar }: { t: EstadoDoTeams; resumo: ResumoDaPagina; celular: boolean; avisar: (texto: string) => void }) {
+export function PaginaDoTeams({ t, celular, avisar }: { t: EstadoDoTeams; celular: boolean; avisar: (texto: string) => void }) {
   const [busca, setBusca] = useBuscaDaTela();
   const vistos = (t.cartoes ?? []).filter((c) => casaComABusca(busca, c.nome, O_QUE_LEVA[c.cartao], 'teams'));
   return (
     <>
-      <CabecaDaPagina titulo="Teams" quem="quem tem a pauta, os filmes ou a escala da arte" resumo={resumo} celular={celular} />
+      <CabecaDaPagina titulo="Teams" quem="quem tem a pauta, os filmes ou a escala do design" celular={celular} />
       <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar cartão" rotulo="Buscar no Teams" />
       {t.falha ? (
         <p className="cfg-falha" role="alert">
@@ -228,7 +226,7 @@ export function PaginaDoTeams({ t, resumo, celular, avisar }: { t: EstadoDoTeams
         <div className="cfg-grade">
           {vistos.length > 0 && (
             <section className="cfg-secao" aria-labelledby="cfg-teams-webhooks" data-secao="teams-webhooks">
-              <TopoDaSecao id="cfg-teams-webhooks" titulo="Teams" ajuda={AJUDA} cor="ok" resumo={resumo.partes.join(' · ')} verTudo={null} alternarVerTudo={() => {}} />
+              <TopoDaSecao id="cfg-teams-webhooks" titulo="Cartões do Teams" conta={{ n: t.cartoes.length, rotulo: plural(t.cartoes.length, 'cartão', 'cartões') }} ajuda={AJUDA} cor="ok" verTudo={null} alternarVerTudo={() => {}} />
               <div className="cfg-secao-corpo">
                 <ul className="cfg-teams" aria-label="Cartões do Teams">
                   {vistos.map((c) => (

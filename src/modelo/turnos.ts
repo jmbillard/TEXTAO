@@ -27,7 +27,7 @@ export const TURNOS_DE_PLANTAO_DE_FABRICA: readonly TurnoDaEscala[] = [
 /** O que muda de uma lista para a outra: a variável da Configuração, o nome da seção e os de fábrica. */
 export const DOS_TURNOS: Record<QualTurno, { variavel: string; titulo: string; fabrica: readonly TurnoDaEscala[] }> = {
   edicao: { variavel: 'TURNOS', titulo: 'Turnos da edição', fabrica: TURNOS_DE_FABRICA },
-  arte: { variavel: 'TURNOS_DA_ARTE', titulo: 'Turnos da arte', fabrica: TURNOS_DA_ARTE_DE_FABRICA },
+  arte: { variavel: 'TURNOS_DA_ARTE', titulo: 'Turnos do design', fabrica: TURNOS_DA_ARTE_DE_FABRICA },
   plantao: { variavel: 'TURNOS_DE_PLANTAO_DA_ARTE', titulo: 'Turnos de plantão', fabrica: TURNOS_DE_PLANTAO_DE_FABRICA },
 };
 

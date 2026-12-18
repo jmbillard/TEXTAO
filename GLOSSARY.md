@@ -1006,7 +1006,8 @@ _Evitar_: região, emissora; bloco a mais (os Filmes e os VTs são praças)
 
 **Configuração**:
 A tela, no menu do perfil, em páginas por assunto (#218): as Atrações (#220) são de todos que cadastram, a Edição e
-a Arte (eram a Pauta e escala, #368) de quem monta a pauta ou cuida das ilhas, da Escala da edição ou da escala da
+o **Design** (eram a Pauta e escala, #368; o Design se chamava Arte até 12/12/2026, pedido do usuário, e o endereço
+antigo `#/configuracao/arte` leva a ele) de quem monta a pauta ou cuida das ilhas, da Escala da edição ou da escala da
 arte, e o resto só de administradores; nelas, cada seção muda pela sua permissão (os turnos da edição pela Escala da
 edição, os da arte pela escala da arte, o cartão do Teams pela pauta, #373); as duas seções de turnos aparecem para
 quem tem a pauta, a Escala da edição ou a escala da arte, e a que não é sua fica só para ler (#380). É onde se muda o que antes só mudava no Portainer: onde as coisas
@@ -1158,7 +1159,7 @@ com a sua chave, a sua supervisão e a sua confirmação; o card sai com todas c
 (`servidor/cartao-do-plantao.mjs`).
 _Evitar_: plantão longo, feriadão (o feriadão é do calendário; o emendado é o card)
 
-**Turnos de plantão** (#384): os horários do plantão da arte, uma lista da Configuração › Arte como os turnos (a
+**Turnos de plantão** (#384): os horários do plantão da arte, uma lista da Configuração › Design como os turnos (a
 `ListaDosTurnos`), de quem tem a escala da arte. No plantão, cada pessoa tem um **horário próprio no dia** (no mesmo
 sábado, uma das 8h às 17h e outra das 12h às 21h): escolhe um da lista ou, enquanto o padrão não fecha, escreve o
 horário à mão. **Ainda não há padrão**: os horários estão em teste, na transição para a 5x2; a lista nasce com os
@@ -2312,7 +2313,8 @@ _Evitar_: turno da arte (é outro)
 O expediente da equipe de arte, que é outro: a Manhã, das 7h às 16h, e a Noite, das 16h às 0h30, que vira o dia
 (confirmado pelo usuário em 27/11/2026). É uma segunda lista na **Configuração** (a seção "Turnos da arte"), com as
 mesmas regras e a mesma edição dos turnos da edição, guardada à parte, que muda quem tem a permissão "escala da arte"
-(#373; antes, a pauta). É o turno da **escala da arte**.
+(#373; antes, a pauta). É o turno da **escala da arte**. Na tela, a seção se chama "Turnos do design" (antes
+"Turnos da arte"), na página Design.
 _Evitar_: turno da edição, período
 
 **Escala da arte**:
@@ -2323,7 +2325,8 @@ por cima dele, as **exceções** por data: a **folga** (não trabalha num dia do
 **troca** de turno (trabalha no dia, em outro turno) e o **plantão** (trabalha num dia fora do padrão). A exceção de um
 dia vale por cima das férias, e as férias por cima do padrão. Uma função só responde "trabalhou no dia D? em que turno,
 de que hora a que hora?" (`turnoDaArteNoDia`), e é ela que as diárias usam; a Noite começa no dia D e termina 0h30 do
-dia seguinte, e conta no dia em que começou. Fica na Configuração › Arte, guardada no PROMeiro; todos veem, e
+dia seguinte, e conta no dia em que começou. Fica na Configuração › Design (antes Arte), guardada no PROMeiro; na
+tela, a seção e a permissão se chamam "Escala do design"; todos veem, e
 muda quem tem a permissão "escala da arte" (o Produtor do design e o administrador). Quem tem um papel que não **bate
 ponto** (#383, ver **Papel**) tem o padrão só com os dias, sem turno e sem horário; a folga, as férias e o plantão (sem
 turno) continuam, e a troca de turno não existe para ela. Na escala e na Minha escala, o dia dela aparece sem horário

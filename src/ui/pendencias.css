@@ -12,8 +12,10 @@
 /* o título e, ao lado, a praça: acima das abas, vale para todas */
 .pd-titulo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 6px 0 12px; }
 
-/* a barra das abas fica presa no alto ao rolar, por cima do cartão com o seletor aberto (a vaga dele sobe a 50) */
-.pd-barra { position: sticky; top: 0; z-index: 60; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 8px 0; background: var(--mesa); border-bottom: 1px solid var(--regua); }
+/* a barra do topo fica por cima da barra das abas: o menu do perfil e o seletor de área se abrem sobre ela */
+.pendencias > .barra-topo { position: relative; z-index: var(--camada-topo); }
+/* a barra das abas fica presa no alto ao rolar, por cima do cartão com o seletor aberto */
+.pd-barra { position: sticky; top: 0; z-index: var(--camada-barra-presa); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 8px 0; background: var(--mesa); border-bottom: 1px solid var(--regua); }
 .pd-abas { flex-wrap: wrap; gap: 4px; min-width: 0; }
 .pd-abas > button { flex: none; white-space: nowrap; }
 .pd-aviso { padding-top: 12px; color: var(--falta); font-size: 12.5px; font-weight: 500; overflow-wrap: anywhere; }
@@ -87,11 +89,11 @@
   .pd-tela h1 { font-size: 30px; }
   .pd-linha { padding: 12px 14px; }
   .pd-producao { grid-template-columns: minmax(0, 1fr); padding-block: 8px; }
-  /* o toque longo começa a seleção: o círculo só ocupa lugar com alguma marcada, e a coluna dele abre */
-  .pd-producao.marcavel { grid-template-columns: 0px minmax(0, 1fr); column-gap: 0; transition: grid-template-columns var(--medio) var(--suave); }
-  .pd-producao.marcavel[data-selecionando] { grid-template-columns: 34px minmax(0, 1fr); }
-  .pd-producao > .marcar-circulo { grid-row: 1 / span 2; width: 44px; min-width: 0; min-height: 44px; margin-left: -12px; align-self: start; overflow: hidden; }
-  .pd-producao:not([data-selecionando]) > .marcar-circulo { visibility: hidden; }
+  /* o círculo tem o lugar dele sempre, como no computador: marcar a primeira não muda nada de lugar. O alvo de 44 px
+     começa na borda do cartão; o círculo só aparece (e só recebe o toque) com alguma marcada */
+  .pd-producao.marcavel { grid-template-columns: 26px minmax(0, 1fr); column-gap: 4px; }
+  .pd-producao > .marcar-circulo { grid-row: 1 / span 2; width: 44px; min-height: 44px; margin-left: -14px; align-self: start; }
+  .pd-producao:not([data-selecionando]) > .marcar-circulo { pointer-events: none; }
   .pd-producao.marcavel > :not(.marcar-circulo) { grid-column: 2; }
   .pd-producao-seletores { flex-wrap: wrap; }
   .pd-producao-coluna { width: auto; }
@@ -112,4 +114,3 @@
   .pd-pilulas { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding-inline: 16px; scrollbar-width: none; }
   .pd-pilulas > * { flex: none; }
 }
-@media (prefers-reduced-motion: reduce) { .pd-producao.marcavel { transition: none; } }

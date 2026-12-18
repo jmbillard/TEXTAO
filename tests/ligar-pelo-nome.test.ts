@@ -146,9 +146,9 @@ describe('o estado: só as exceções à mostra', () => {
 
   it('as exceções: o problema e o ligado à mão; a linha de estado conta', () => {
     expect(e.excecoes.map((l) => l.chave)).toEqual(['G5.entrada', 'G5.saida', 'SP.entrada', 'SP.saida', 'IN.saida']);
-    expect(e.resumo).toBe('4 praças · 2 sumiram · 1 em dobro · 2 à mão');
+    expect(e.resumo).toBe('2 sumiram · 1 em dobro · 2 à mão');
     const tudo = estadoDasPracas(ligarPeloNome({ ...salvo, pracas: comIds({ G5: { entrada: 'lRJ', saida: 'lRJs' }, SP: { entrada: 'lSP' } }) }, { ...QUADRO, listas: QUADRO.listas.filter((l) => l.id !== 'lINs2') }, { primeiraVez: false }), QUADRO);
-    expect(tudo.resumo).toBe('4 praças · tudo ligado · 2 à mão');
+    expect(tudo.resumo).toBe('tudo ligado · 2 à mão');
   });
 
   it('sem o campo Praça, a opção de cada praça não acha nada', () => {
@@ -255,7 +255,7 @@ describe('a praça sem opção no Trello (#282: os Filmes, os VTs)', () => {
     const e = estadoDasPracas(comElas, QUADRO);
     expect(e.excecoes.filter((l) => /^(FILMES|VTS)\./.test(l.chave))).toEqual([]);
     expect(e.pracas.find((p) => p.sigla === 'VTS')!.opcao).toMatchObject({ id: '', problema: '', como: '' });
-    expect(e.resumo).toMatch(/^6 praças/);
+    expect(e.resumo).toMatch(/^tudo ligado/);
   });
 
   it('ligar pelo nome não procura opção para ela', () => {

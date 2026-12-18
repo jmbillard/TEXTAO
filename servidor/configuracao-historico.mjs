@@ -68,7 +68,7 @@ export function descreverMudanca(antes, depois, nomes, { quadro = null, nomeDaPe
     linhas.push(...prefixar('Filmes', oQueMudaNosFilmes(filmes(depois), filmes(antes), q)));
   }
   if (s.turnos) linhas.push(...prefixar('Turnos da edição', oQueMudaNosTurnos(turnosDaConfiguracao(depois), turnosDaConfiguracao(antes))));
-  if (s.turnosDaArte) linhas.push(...prefixar('Turnos da arte', oQueMudaNosTurnos(turnosDaConfiguracao(depois, 'arte'), turnosDaConfiguracao(antes, 'arte'))));
+  if (s.turnosDaArte) linhas.push(...prefixar('Turnos do design', oQueMudaNosTurnos(turnosDaConfiguracao(depois, 'arte'), turnosDaConfiguracao(antes, 'arte'))));
   if (s.turnosDePlantao) linhas.push(...prefixar('Turnos de plantão', oQueMudaNosTurnos(turnosDaConfiguracao(depois, 'plantao'), turnosDaConfiguracao(antes, 'plantao'))));
   if (s.teams) linhas.push(...prefixar('Cartão do Teams', oQueMudaNosHorarios(horariosDaConfiguracao(depois), horariosDaConfiguracao(antes))));
   if (s.versoes) linhas.push(...prefixar('Códigos de versão', oQueMudaNosCodigos(codigosDaConfiguracao(depois), codigosDaConfiguracao(antes))));

@@ -68,7 +68,7 @@ const TELAS = [
   { nome: 'configuracao-pessoas', hash: '#/configuracao', pronta: '.cfg-secao[data-secao="pessoas"] .cfg-lista-topo', busca: 'chefe' },
   // as outras páginas da Configuração (#218): a lupa busca na página aberta
   { nome: 'configuracao-edicao', hash: '#/configuracao/edicao', pronta: '.cfg-secao[data-secao="turnos"]', busca: 'manhã' },
-  { nome: 'configuracao-arte', hash: '#/configuracao/arte', pronta: '.cfg-secao[data-secao="turnos-arte"]', busca: 'manhã' },
+  { nome: 'configuracao-design', hash: '#/configuracao/design', pronta: '.cfg-secao[data-secao="turnos-arte"]', busca: 'manhã' },
   // a Correção de grafia (#277): a lupa busca nas tabelas dela
   { nome: 'configuracao-grafia', hash: '#/configuracao/grafia', pronta: '.cor-secao[data-grupo="corrigir"]', busca: 'aurora' },
   { nome: 'configuracao-sistema', hash: '#/configuracao/sistema', pronta: '.cfg-secao[data-secao="historico"]', busca: 'banco' },
