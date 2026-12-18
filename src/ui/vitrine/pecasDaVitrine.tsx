@@ -43,8 +43,9 @@ import type { AtracaoDasPendencias, GravarNaAtracao } from '../../modelo/faltasD
 import { ConfirmarApagar } from '../ConfirmarApagar';
 import { DialogoRecriar } from '../DialogoRecriar';
 import type { CardNaComparacao, ProducaoDasPendencias } from '../../modelo/pendencias';
-import { CampoQueFalta, nomeDaProducao, ProducaoComFalta } from '../ProducaoComFalta';
-import { BlocoDasMarcadas, useMarcar } from '../marcar';
+import { ProducaoComFalta } from '../ProducaoComFalta';
+import { useMarcar } from '../marcar';
+import { BlocoDasProducoes } from '../BlocoDasProducoes';
 import { ValorDoSeletor } from '../ValorDoSeletor';
 import { EscolhaDoEstilo } from '../EstiloVisual';
 import { RecomecarADemo } from '../RecomecarADemo';
@@ -533,32 +534,12 @@ const PRODUCOES_QUE_MARCAM = [
   producaoSemAtracao('m3', 'Mesa Posta 12/12 SP', 'SP', { faltas: ['redator'], entrega: null }),
 ];
 function ProducoesQueMarcam({ iniciais = [] }: { iniciais?: string[] }) {
-  const marca = useMarcar(PRODUCOES_QUE_MARCAM.map((x) => x.id), iniciais);
-  const marcadas = PRODUCOES_QUE_MARCAM.filter((x) => marca.marcadas.includes(x.id));
-  const emBloco = marcadas.length > 1;
+  const marca = useMarcar({ itens: PRODUCOES_QUE_MARCAM, chave: (x) => x.id, nome: (x) => x.claquete, iniciais });
   return (
     <div className="pendencias">
-      <BlocoDasMarcadas
-        itens={marcadas}
-        chave={(x) => x.id}
-        nome={(x) => x.claquete}
-        linha={(x) => nomeDaProducao(x, false)}
-        titulo={(n) => `${n} Produções marcadas`}
-        rotulo="Produções marcadas"
-        seletores={
-          <div className="pd-producao-seletores">
-            {(['atracao', 'redator'] as const).map((c) => (
-              <div key={c} className="pd-producao-coluna">
-                {marcadas.some((x) => x.faltas.includes(c)) && <CampoQueFalta campo={c} de="Produções marcadas" opcoes={OPCOES_DA_VITRINE[c]} escolher={nada} />}
-              </div>
-            ))}
-          </div>
-        }
-        desmarcar={(x) => marca.alternar(x.id)}
-        desmarcarTodas={marca.desmarcarTodas}
-      />
-      <Vagas itens={emBloco ? PRODUCOES_QUE_MARCAM.filter((x) => !marcadas.includes(x)) : PRODUCOES_QUE_MARCAM} chave={(x) => x.id}>
-        {(x) => <ProducaoComFalta producao={x} opcoes={OPCOES_DA_VITRINE} escolher={nada} marca={marca.doItem(x.id, x.claquete)} />}
+      <BlocoDasProducoes marca={marca} filtro={null} repetidas={new Set()} opcoes={OPCOES_DA_VITRINE} gravar={nada} />
+      <Vagas itens={marca.naLista} chave={(x) => x.id}>
+        {(x) => <ProducaoComFalta producao={x} opcoes={OPCOES_DA_VITRINE} escolher={nada} marca={marca.doItem(x)} />}
       </Vagas>
     </div>
   );

@@ -97,8 +97,9 @@ achado.
   item marcado, o círculo aparece em todos e o clique simples no cartão marca.
 - [x] O cartão marcado mostra o círculo preenchido, sem check. Desmarcar o último, o Esc e o "Desmarcar todas"
   encerram a seleção. O clique no seletor, no "Abrir no Trello" e num campo nunca marca.
-- [x] O cartão recebe o foco do teclado, o Espaço marca e desmarca, e o `aria-selected` diz o estado. No celular, o
-  círculo tem alvo de 44 px. Com um item marcado, nada muda de lugar.
+- [x] No teclado, os círculos são uma parada só do Tab, as setas passam de um ao outro, o Espaço marca e desmarca, e o
+  `aria-pressed` do círculo diz o estado. No celular, o círculo tem alvo de 44 px e o lugar dele sempre, como no
+  computador: com um item marcado, nenhum cartão sai do lugar, nem de lado.
 - [x] Com dois ou mais marcados, eles saem da lista e se juntam num bloco no alto, com "N Produções marcadas", uma
   linha por Produção e um seletor só para cada falta (atração e redator, ou só o do filtro ligado). Nada se junta
   sozinho, e não há sugestão de grupo.
