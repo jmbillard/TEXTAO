@@ -1,0 +1,19 @@
+{
+  "nome": "Arrastar um card sobre outro para juntar (#608)",
+  "telas": [{ "id": "producoes", "rotulo": "As Produções (Kanban)" }],
+  "cenas": [
+    { "id": "passando", "tela": "producoes", "rotulo": "Arrasto entre colunas, sem parar" },
+    { "id": "parado", "tela": "producoes", "rotulo": "Parado sobre outro card (começa a contar)" },
+    { "id": "contando", "tela": "producoes", "rotulo": "Os 2 s contando" },
+    { "id": "pronto", "tela": "producoes", "rotulo": "2 s: solte para juntar" },
+    { "id": "confirmacao", "tela": "producoes", "rotulo": "O Juntar com as escolhas" },
+    { "id": "escolhas", "tela": "producoes", "rotulo": "Escolhas mudadas" },
+    { "id": "invertido", "tela": "producoes", "rotulo": "Quem fica invertido" },
+    { "id": "juntou", "tela": "producoes", "rotulo": "Depois de juntar" }
+  ],
+  "alternativas": [
+    { "id": "A", "rotulo": "Tabela: clicar no valor" },
+    { "id": "B", "rotulo": "Comparação e seletor" },
+    { "id": "C", "rotulo": "O card como vai ficar" }
+  ]
+}
