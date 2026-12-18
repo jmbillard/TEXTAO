@@ -34,7 +34,7 @@
 .cfg-arte-conteudo { display: flex; flex-direction: column; gap: 1px; min-width: 0; font: 400 12.5px var(--sans); }
 .cfg-arte-conteudo b { font-weight: 600; font-size: 13px; }
 .cfg-arte-conteudo small { font: 400 11.5px var(--mono); color: var(--tinta3); }
-.cfg-arte-nada { color: var(--tinta3); opacity: 0.6; }
+.cfg-arte-nada { color: var(--tinta2); }
 /* a exceção vai no fundo levemente tingido e na etiqueta; nunca numa faixa na borda */
 .cfg-arte-celula.excecao { background: color-mix(in srgb, var(--ultra-suave) 55%, transparent); }
 .cfg-arte-celula.ausente { background: color-mix(in srgb, var(--falta) 9%, transparent); }

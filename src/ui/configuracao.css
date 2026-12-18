@@ -686,7 +686,7 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 .cfg-papeis-topo { display: flex; justify-content: flex-end; align-items: center; min-height: 36px; margin: -46px 0 10px; }
 .cfg-papel-novo-acoes { display: flex; align-items: center; gap: 8px; }
 /* a coluna das permissões fica parada quando a tabela rola para o lado (no próprio contêiner) */
-.cfg-matriz-perm { text-align: left; min-width: 140px; max-width: 230px; position: sticky; left: 0; z-index: 1; background: var(--papel); }
+.cfg-matriz-perm { text-align: left; min-width: 190px; max-width: 230px; position: sticky; left: 0; z-index: 1; background: var(--papel); }
 .cfg-matriz thead th.cfg-matriz-perm { z-index: 3; text-align: left; vertical-align: bottom; padding-bottom: 10px; border-bottom: 1px solid var(--regua-forte); }
 .cfg-matriz tbody th.cfg-matriz-perm { padding: 9px 12px 9px 18px; font-weight: 400; }
 .cfg-matriz thead th.cfg-matriz-perm { padding-left: 18px; }
@@ -747,7 +747,7 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 .cfg-conflito-linha { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin-top: 12px; }
 .cfg-conflito-atracoes { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .cfg-conflito-atracao { display: inline-block; padding: 5px 12px; border-radius: 99px; background: color-mix(in srgb, var(--tinta) 6%, var(--papel)); font: 500 13.5px var(--sans); color: var(--tinta); }
-.cfg-conflito-x { margin: 0 6px; color: var(--ultra); font-weight: 600; }
+.cfg-conflito-x { margin: 0 6px; color: var(--tinta2); font-weight: 600; }
 .cfg-conflito-acoes { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .cfg-conflito-fica { font: 400 13px var(--sans); color: var(--tinta3); }
 
@@ -1015,3 +1015,19 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
   .cfg-ajuda > button::after, .cfg-abrir::after, .cfg-ver-tudo::after { width: max(100%, 44px); height: max(100%, 44px); }
 }
 .cfg-etiqueta-tons { gap: 10px; }
+
+/* F14: a matriz das permissões esmaece na borda direita enquanto há o que rolar; no fim da rolagem, a borda fica nítida */
+@property --cfg-esmaece { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes cfg-rolo-esmaece { 0%, 92% { --cfg-esmaece: 48px; } to { --cfg-esmaece: 0px; } }
+.cfg-matriz-rolo { -webkit-mask-image: linear-gradient(to right, black calc(100% - var(--cfg-esmaece)), transparent); mask-image: linear-gradient(to right, black calc(100% - var(--cfg-esmaece)), transparent); animation: cfg-rolo-esmaece linear both; animation-timeline: scroll(self inline); }
+
+/* S2: dentro do grupo da Escala do design, a semana fica sem o título "Semana" (o grupo já tem o dele); S9: no
+   celular, a célula mostra só o turno */
+.cfg-secao .sua-semana > .secao-trello-topo > .titulo-da-agenda { display: none; }
+@media (max-width: 700px) {
+  .cfg-secao .sua-semana .cfg-arte-conteudo small { display: none; }
+}
+.sua-semana .cfg-arte-celula > button { text-align: center; border: 1px solid transparent; border-radius: 8px; justify-content: center; align-items: center; margin: 3px 4px; padding: 4px 1px; }
+.sua-semana .cfg-arte-celula > button:hover { background: color-mix(in srgb, var(--neutro) 70%, transparent); }
+.sua-semana .cfg-arte-celula.excecao > * { background: color-mix(in srgb, var(--ultra) 7%, transparent); border-color: color-mix(in srgb, var(--ultra) 40%, transparent); }
+.sua-semana .cfg-arte-conteudo small { font-size: 10.5px; }
