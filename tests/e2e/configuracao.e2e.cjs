@@ -2566,7 +2566,7 @@ async function secaoTurnosDaArte(navegador, url, app, tema) {
   await p.locator(TURNOS).waitFor();
   assert.deepEqual(await linhasDosTurnos(p), ['Madrugada | 22h às 6h', 'Manhã | 6h às 15h', 'Tarde | 14h às 23h', 'Noite | 20h às 2h']);
   assert.equal(await barra(p), '2 mudanças');
-  await p.locator('.cfg-pag[data-pagina="arte"]').click();
+  await p.locator('.cfg-pag[data-pagina="design"]').click();
   await arte.waitFor();
   assert.deepEqual(await linhasDaArte(p), ['Manhã | 8h às 17h', 'Tarde | 12h às 21h', 'Noite | 16h às 0h30']);
   await semRolagemDeLado(p, `turnos da arte ${nome}`);
@@ -2685,7 +2685,15 @@ async function paginasPorAssunto(navegador, url, tema) {
       assert.equal(new URL(p.url()).hash, `#/configuracao/${pagina}`);
       // a página por assunto não tem a linha de resumo no topo: a contagem e o estado ficam nas seções
       await p.locator('main :is(.cfg-secao, .cfg-tabela-atracoes, .cfg-padeiros)').first().waitFor();
-      if (pagina !== 'padeiros') assert.equal(await p.locator('.cfg-resumo').count(), 0, `${titulo}: sem a linha de resumo`);
+      // o Sistema fica com a linha só dos erros (o e2e tem o Teable com falta)
+      if (pagina !== 'padeiros' && pagina !== 'sistema') assert.equal(await p.locator('.cfg-resumo').count(), 0, `${titulo}: sem a linha de resumo`);
+      if (pagina === 'edicao') {
+        // as cores das etiquetas: bolinhas pequenas, a escolhida maior, sem o anel em volta
+        const tons = p.locator('.cfg-secao[data-secao="etiquetas-da-edicao"] .cfg-etiqueta').first().locator('.cfg-etiqueta-tom');
+        await tons.first().waitFor();
+        const medidas = await tons.evaluateAll((bs) => bs.map((b) => ({ escolhida: b.getAttribute('aria-checked') === 'true', lado: b.getBoundingClientRect().width, sombra: getComputedStyle(b).boxShadow })));
+        assert.deepEqual([...new Set(medidas.map((m) => `${m.escolhida ? 'escolhida' : 'outra'} ${Math.round(m.lado)} ${m.sombra}`))].sort(), ['escolhida 22 none', 'outra 14 none'], 'as cores das etiquetas');
+      }
       await semRolagemDeLado(p, `${titulo} ${nome}`);
       // #254: nenhuma barra de rolagem por cima de um canto arredondado
       assert.deepEqual(await rolagemNosCantos(p), [], `${titulo} ${nome}: a barra fora dos cantos`);
@@ -2748,7 +2756,7 @@ async function paginasPorAssunto(navegador, url, tema) {
     // as Atrações (#220) são de todos que cadastram; a Edição e a Arte, de quem monta a pauta
     // e o Teams (#388): o endereço do cartão da pauta é dela
     assert.deepEqual(await coluna(p), ['Atrações', 'Edição', 'Design', 'Teams']);
-    await p.locator('.cfg-pag[data-pagina="arte"]').click();
+    await p.locator('.cfg-pag[data-pagina="design"]').click();
     await p.locator('.cfg-secao[data-secao="escala-arte"]').waitFor();
     assert.equal(await p.locator('.cfg-cabeca .cfg-so-admin').textContent().then((t) => t.trim()), 'quem tem pauta ou escala');
     // a Arte: a escala da arte (com o plantão) e os turnos da arte, que são da escala da arte (#373): ela os lê, sem
@@ -2790,7 +2798,7 @@ async function paginasPorAssunto(navegador, url, tema) {
     assert.deepEqual(erros, [], `produtora ${nome}: erros na página`);
     await ctx.close();
   }
-  console.log(`ok: páginas por assunto ${nome}: a coluna (oito páginas, com o Teams, o Sistema no pé), a linha de resumo de cada uma, recolher lembrado, tablet e celular; o Produtor da edição com as Atrações, a Edição e a Arte (ilha nova e removida, turno salvo)`);
+  console.log(`ok: páginas por assunto ${nome}: a coluna (oito páginas, com o Teams, o Sistema no pé), sem a linha de resumo nas páginas com seções, recolher lembrado, tablet e celular; o Produtor da edição com as Atrações, a Edição e o Design (ilha nova e removida, turno salvo)`);
 }
 
 /* ---------- as Atrações (#220): o Teable falso das atrações e das keys (nomes inventados) ---------- */
@@ -3097,7 +3105,7 @@ async function atracoes(navegador, url, tema) {
     assert.deepEqual(erros, [], `atrações no celular ${nome}: erros na página`);
     await ctx.close();
   }
-  console.log(`ok: Atrações ${nome}: a linha de resumo, o conflito da key com o "fica com", os grupos e o filtro da categoria, a ficha (a base da edição RJ e SP, a pasta da área gravada, a categoria que completa a base), a lupa, a atração nova; o Editor só com o Output; o celular`);
+  console.log(`ok: Atrações ${nome}: a bolinha da coluna, o conflito da key com o "fica com", os grupos e o filtro da categoria, a ficha (a base da edição RJ e SP, a pasta da área gravada, a categoria que completa a base), a lupa, a atração nova; o Editor só com o Output; o celular`);
 }
 const EDITORA = 'eva.editora@exemplo.com';
 
@@ -3266,7 +3274,7 @@ async function escalaDaArte(navegador, url, tema) {
   assert.equal(await daEdicao.locator('.cfg-secao-corpo :is(input, button)').count(), 0, 'o Produtor do design só lê os turnos da edição');
   assert.equal(await p.locator('.cfg-secao[data-secao="teams"]').count(), 0, 'o Produtor do design sem o cartão do Teams');
   await capturar(p, `99e-produtor-do-design-turnos-da-edicao-${nome}`);
-  await p.locator('.cfg-pag[data-pagina="arte"]').click();
+  await p.locator('.cfg-pag[data-pagina="design"]').click();
   // as pessoas da arte: as do Designer e a do Produtor do design
   for (const email of [ARTE_ANA, ARTE_LEO, PRODUTORA_DO_DESIGN]) await secao.locator(`.cfg-tabela-padrao [data-email="${email}"]`).waitFor();
 
