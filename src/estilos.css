@@ -3870,6 +3870,9 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 /* parado (sem link, ou o card fora do Trello, #297): só o ícone, nem no toque o texto aparece (o porquê fica no title) */
 .botao-do-trello:disabled .botao-que-se-expande-texto { grid-template-columns: 0fr; opacity: 0; }
 .botao-do-trello.pequeno { height: 28px; padding: 0 7px; border-radius: 8px; font-size: 12.5px; }
+/* o pequeno, nas linhas densas: o hover e o foco só tingem o fundo, sem abrir o texto (o nome fica no title). O texto
+   que se abria empurrava os vizinhos e quebrava a linha, e o ícone saía de baixo do mouse: a linha tremia */
+@media (hover: hover) { .botao-do-trello.pequeno:is(:hover, :focus-visible):not(:disabled) .botao-que-se-expande-texto { grid-template-columns: 0fr; opacity: 0; } }
 @media (hover: none) { .botao-do-trello { min-height: 44px; } }
 /* o seletor com ícones (SeletorComIcones): a opção que não está escolhida mostra só o ícone (o nome no title e no
    aria-label); a escolhida, o ícone e o nome, que entra esmaecendo. A Escrita (#231) e as Produções (#223) */

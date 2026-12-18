@@ -108,6 +108,25 @@ async function naTela(navegador, servidor, aparelho, tema) {
   if (!celular) {
     const altura = await cartao(BOLA).evaluate((el) => el.getBoundingClientRect().height);
     assert.ok(altura < 70, `${nome}: o cartão de uma linha no computador (${altura}px)`);
+    // o mouse no meio do ícone do Trello não muda a altura da linha nem o lugar do ícone: antes, o texto que se abria
+    // quebrava a linha, o ícone saía de baixo do mouse e a linha tremia
+    for (const c of [cartao(BOLA), cartao(CORRIDA, card(3).slice(-4))]) {
+      const trello = c.locator('.botao-do-trello');
+      const medir = () => c.evaluate((el) => {
+        const r = el.querySelector('.botao-do-trello svg').getBoundingClientRect();
+        return [el.getBoundingClientRect().height, r.left, r.top];
+      });
+      const antes = await medir();
+      const caixa = await trello.locator('svg').boundingBox();
+      await p.mouse.move(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2);
+      for (let i = 0; i < 6; i++) {
+        await p.waitForTimeout(80);
+        assert.deepEqual(await medir(), antes, `${nome}: o hover no Trello não muda a altura da linha nem o lugar do ícone`);
+      }
+      assert.equal(await trello.evaluate((el) => el.matches(':hover')), true, `${nome}: o ícone continua embaixo do mouse`);
+      assert.equal(await trello.evaluate((el) => el.getAttribute('data-dica') ?? el.getAttribute('title')), 'Abrir no Trello', `${nome}: o nome na dica`);
+      await p.mouse.move(0, 0);
+    }
   }
   await coerente(p, `${nome}, a lista`);
   await capturar(p, `${nome}-1-producoes`);
