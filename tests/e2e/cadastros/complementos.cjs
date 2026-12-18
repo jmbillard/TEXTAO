@@ -102,10 +102,16 @@ async function atracao(navegador, s, tema, celular) {
   const nome = `${tema === 'dark' ? 'escuro' : 'claro'}${celular ? '-celular' : ''}`;
   const viewport = celular ? { width: 390, height: 844 } : { width: 1440, height: 900 };
   const { ctx, p, erros } = await abrir(navegador, s.url, '#/configuracao/atracoes', { tema, viewport });
+  // o cadastro mora no Banco de atrações da Fila: o "Abrir o banco" leva até ele, na tabela
+  await p.evaluate(() => localStorage.setItem('promeiro:banco:vista', 'tabela'));
+  await p.getByRole('button', { name: 'Abrir o banco' }).click();
+  // a Fila sem roteiro abre o convite do tour, que fecha no primeiro clique fora: sai antes
+  const convite = p.getByRole('button', { name: 'Agora não' });
+  await convite.waitFor({ timeout: 3000 }).then(() => convite.click(), () => {});
   const linha = p.locator('.cfg-ta-linha[data-atracao="Show Inventado"]');
-  await linha.waitFor();
+  await linha.waitFor({ timeout: 15000 });
   // as bolinhas do projeto e do output acesas: as pastas foram calculadas pelo PROMeiro
-  assert.equal(await linha.locator('.cfg-atr-pasta.falta').count(), celular ? await linha.locator('.cfg-atr-pasta.falta').count() : 0);
+  assert.equal(await linha.locator('.cfg-atr-pasta.sem-pasta').count(), celular ? await linha.locator('.cfg-atr-pasta.sem-pasta').count() : 0);
   await p.waitForTimeout(600);
   await capturar(p, `03-atracoes-${nome}`);
   await linha.click();

@@ -64,7 +64,8 @@ const TELAS = [
   { nome: 'editor-producoes', hash: '#/editor/producoes', pronta: '.prod-cabeca', busca: 'cozinha' },
   { nome: 'pauta', hash: '#/pauta', pronta: '.pauta-cabeca', busca: 'cozinha' },
   { nome: 'montar', hash: '#/pauta/montar', pronta: '.montar-cabeca .pauta-sub', busca: 'cozinha' },
-  { nome: 'configuracao-atracoes', hash: '#/configuracao/atracoes', pronta: '.cfg-tabela-atracoes', busca: 'aurora' },
+  // as Atrações da Configuração só leem (o cadastro mora no Banco de atrações da Fila): sem lista, sem busca
+  { nome: 'configuracao-atracoes', hash: '#/configuracao/atracoes', pronta: '#cfg-cadastro-das-atracoes', vazia: true },
   { nome: 'configuracao-pessoas', hash: '#/configuracao', pronta: '.cfg-secao[data-secao="pessoas"] .cfg-lista-topo', busca: 'chefe' },
   // as outras páginas da Configuração (#218): a lupa busca na página aberta
   { nome: 'configuracao-edicao', hash: '#/configuracao/edicao', pronta: '.cfg-secao[data-secao="turnos"]', busca: 'manhã' },

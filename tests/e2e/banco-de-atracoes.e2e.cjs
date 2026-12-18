@@ -229,7 +229,10 @@ async function noComputador(navegador, s) {
   assert.equal(await p.getByRole('tab', { name: 'banco' }).getAttribute('aria-selected'), 'true');
   // escolhido o banco, o título e a contagem mudam; a semana sai e o banco fica no lugar dela; a fila fica
   assert.equal(await p.locator('.banco-na-agenda .secao-trello-topo h2').textContent(), 'Banco de atrações');
-  assert.equal(await p.locator('.banco-na-agenda .secao-trello-conta').textContent(), '11 atrações');
+  assert.equal(await p.locator('.banco-na-agenda .secao-trello-conta .ct-item').first().textContent(), '11 atrações');
+  // ao lado da contagem, o "+ Nova atração"; em cima, o seletor Grade/Tabela, com a grade escolhida
+  assert.equal(await p.locator('.banco-na-agenda .banco-nova-atracao').count(), 1, 'o "+ Nova atração" no topo do banco');
+  assert.equal(await p.locator('.banco-na-agenda [role=radio][aria-label="Grade"][aria-checked="true"]').count(), 1, 'a grade escolhida');
   assert.equal(await p.locator('.agenda-sanfona').count(), 0, 'sem a semana no banco');
   assert.equal(await p.locator('.fila-topo h2').textContent(), 'Fila');
   // os grupos pela categoria: a ordem das opções do campo, a de fora (Talk show) depois e "sem categoria" no fim
@@ -249,6 +252,16 @@ async function noComputador(navegador, s) {
   await semCheckVerde(p, 'o banco');
   assert.deepEqual(await rolagemNosCantos(p), [], 'o banco: nenhuma rolagem no canto');
   await capturar(p, 'banco-atracoes-01-computador');
+  // a Tabela: os filtros por categoria e a tabela agrupada, com a mesma contagem; a escolha fica no navegador
+  await p.locator('.banco-na-agenda [role=radio][aria-label="Tabela"]').click();
+  await p.locator('.banco-na-agenda .cfg-tabela-atracoes .cfg-ta-linha').first().waitFor();
+  assert.equal(await p.locator('.banco-na-agenda .cfg-ta-linha').count(), 11, 'a tabela com as 11 atrações');
+  assert.equal(await p.locator('.banco-na-agenda .banco-grade').count(), 0, 'sem a grade na tabela');
+  await semRolagemDeLado(p, 'computador, a tabela');
+  await semUnha(p, 'computador, a tabela');
+  await capturar(p, 'banco-atracoes-01b-computador-tabela');
+  await p.locator('.banco-na-agenda [role=radio][aria-label="Grade"]').click();
+  await p.locator('.banco-na-agenda .banco-pasta').first().waitFor();
 
   // os grupos recolhem: a cabeça toda (o mouse) e a seta (o teclado, com o aria-expanded)
   const cabeca = p.locator('.banco-pasta[data-categoria="novela"] .hoje-bloco-cabeca');

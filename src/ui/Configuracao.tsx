@@ -25,7 +25,6 @@ import { PaginaDoHistorico } from './HistoricoDaConfiguracao';
 import { PaginaDosPadeiros, resumoDosPadeiros, usePadeiros } from './PadeirosDaConfiguracao';
 import { PaginaDoPortainer } from './PortainerDaConfiguracao';
 import { PaginaDasAtracoes, resumoDasAtracoes, useAtracoes } from './AtracoesDaConfiguracao';
-import type { AtracaoNova } from './pecasDosCadastros';
 import './configuracao.css';
 
 /* A Configuração (#72), por assunto (#218): uma página por assunto, numa coluna à esquerda que recolhe até ficar só
@@ -53,8 +52,8 @@ interface Props {
   avisar: (texto: string) => void;
   /** a barra do topo do app (#209): o logo, os caminhos, a lupa e o perfil */
   topo?: ReactNode;
-  /** a atração nova que o "+ Nova atração" do balão da fila pediu (#220: abre a página Atrações com ela) */
-  atracaoNova?: Partial<AtracaoNova> & { claquete?: string };
+  /** abre o Banco de atrações, a aba da Agenda da Fila onde mora o cadastro das atrações */
+  abrirOBanco: () => void;
   /** abre a tela Pendências (#595): só para quem as vê (`veAsPendencias`); sem ele, a coluna não tem a porta */
   pendencias?: () => void;
 }
@@ -77,7 +76,7 @@ function useQuantasPendencias(le: boolean): number {
   return n;
 }
 
-export function Configuracao({ pagina, irPara, historico, portainer, andamento, grafia, avisar, topo, atracaoNova, pendencias }: Props) {
+export function Configuracao({ pagina, irPara, historico, portainer, andamento, grafia, avisar, topo, abrirOBanco, pendencias }: Props) {
   const celular = useTelaDeCelular();
   const admin = souAdministrador();
   // #396: os filmes abrem o Teams (o endereço do cartão dos filmes)
@@ -170,7 +169,7 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
           ) : aberta === 'padeiros' ? (
             <PaginaDosPadeiros p={padeiros} resumo={resumos.padeiros} />
           ) : aberta === 'atracoes' ? (
-            <PaginaDasAtracoes a={atracoes} resumo={resumos.atracoes} celular={celular} avisar={avisar} inicio={atracaoNova} />
+            <PaginaDasAtracoes a={atracoes} resumo={resumos.atracoes} abrirOBanco={abrirOBanco} />
           ) : e.falha ? (
             <p className="cfg-falha" role="alert">
               {e.falha}{' '}

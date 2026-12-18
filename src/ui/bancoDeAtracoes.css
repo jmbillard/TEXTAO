@@ -25,3 +25,5 @@
 @media (prefers-reduced-motion: reduce) {
   .banco-atracoes > .atracoes-busca, .banco-atracoes > .atracoes-busca.saindo { animation: none !important; }
 }
+/* o "+ Nova atração" ao lado da contagem, no topo do banco */
+.banco-na-agenda .banco-nova-atracao { margin-left: 14px; }

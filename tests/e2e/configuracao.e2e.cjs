@@ -2875,13 +2875,30 @@ async function atracoes(navegador, url, tema) {
   const base = async (p) => (await ficha(p).locator('.bde-texto').textContent()).replace(/\s+/g, ' ').trim();
   const hoje = new Date();
   const dm = `${hoje.getDate()}-${hoje.getMonth() + 1}`;
+  // a página da Configuração, só de leitura, e o "Abrir o banco", que leva ao Banco de atrações da Fila (na tabela)
+  const abrirOBanco = async (p, vista = 'tabela') => {
+    await p.evaluate((v) => localStorage.setItem('promeiro:banco:vista', v), vista);
+    await p.getByRole('button', { name: 'Abrir o banco' }).click();
+    await p.locator(vista === 'tabela' ? '.banco-na-agenda .cfg-tabela-atracoes' : '.banco-na-agenda .banco-grade').first().waitFor({ timeout: 15000 });
+  };
   {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/atracoes' });
-    await p.locator('.cfg-tabela-atracoes').waitFor();
+    await p.locator('#cfg-cadastro-das-atracoes').waitFor();
     assert.ok((await textos(p.locator('.cfg-coluna .cfg-pag-nome'))).includes('Atrações'));
     assert.equal(await p.locator('.cfg-cabeca .cfg-so-admin').textContent().then((t) => t.trim()), 'quem tem cadastrar');
-    // o conflito acende a bolinha da coluna (e tem o aviso dele), a sem categoria tem o filtro
+    // o conflito acende a bolinha da coluna e o resumo do atalho para o banco
     assert.equal(await p.locator('.cfg-pag[data-pagina="atracoes"] .cfg-pag-n-num').textContent(), '1');
+    assert.match(await p.locator('.cfg-secao[data-secao="cadastro-das-atracoes"]').textContent(), /key em duas atrações · no Banco de atrações/);
+    // os grupos: as categorias (com quantas atrações cada uma tem), as raízes, as bases da edição e os compartilhamentos
+    assert.deepEqual(await p.locator('.cfg-atr-categoria').evaluateAll((l) => l.map((x) => x.dataset.categoria)), ['Novela', 'Esporte', 'Filme', 'sem categoria']);
+    assert.deepEqual(await textos(p.locator('.cfg-secao[data-secao="bases-da-edicao"] .cfg-atr-raiz b')), ['EDIT RJ', 'EDIT SP']);
+    assert.deepEqual(await textos(p.locator('.cfg-secao[data-secao="bases-da-edicao"] .cfg-atr-regra .pilula-token')), ['{edit}', '{categoria}', '{atracao}', '{claquete}']);
+    for (const id of ['cfg-raizes', 'cfg-compartilhamentos']) await p.locator(`#${id}`).waitFor();
+    assert.equal(await p.locator('.cfg-tabela-atracoes').count(), 0, 'o cadastro saiu da página');
+    await semRolagemDeLado(p, `atrações ${nome}`);
+    await capturar(p, `95-atracoes-${nome}`);
+    await abrirOBanco(p);
+    // a sem categoria tem o filtro
     assert.equal(await p.locator('.cfg-filtros .cfg-filtro i').textContent(), 'sem categoria');
     // o aviso do conflito, com o "fica com"
     const conflito = p.locator('.cfg-conflito[data-key="DONA"]');
@@ -2890,9 +2907,9 @@ async function atracoes(navegador, url, tema) {
     // os grupos pela categoria, com o "sem categoria" no fim, e as keys em conflito tingidas
     assert.deepEqual(await p.locator('.cfg-ta-grupo').evaluateAll((g) => g.map((x) => x.dataset.categoria)), ['Novela', 'Esporte', 'Filme', 'sem categoria']);
     assert.equal(await linha(p, 'A Dona do Sítio').locator('.key.em-conflito').textContent(), 'DONA');
-    assert.equal(await linha(p, 'Festival das Luzes').locator('.cfg-atr-pasta.falta').count(), 3);
-    await semRolagemDeLado(p, `atrações ${nome}`);
-    await capturar(p, `95-atracoes-${nome}`);
+    assert.equal(await linha(p, 'Festival das Luzes').locator('.cfg-atr-pasta.sem-pasta').count(), 3);
+    await semRolagemDeLado(p, `banco de atrações ${nome}`);
+    await capturar(p, `95a-banco-de-atracoes-${nome}`);
     // o filtro "sem categoria"
     await p.locator('.cfg-filtro', { hasText: 'sem categoria' }).click();
     assert.deepEqual(await p.locator('.cfg-ta-linha').evaluateAll((l) => l.map((x) => x.dataset.atracao)), ['Festival das Luzes']);
@@ -3008,12 +3025,11 @@ async function atracoes(navegador, url, tema) {
     // a categoria volta (para o outro tema)
     ATRACOES.find((a) => a.id === 'recFestival').fields.categoria = null;
 
-    // a lupa do topo busca na página
+    // a lupa do topo busca no banco inteiro, na lista dos achados
     await p.locator('.lupa-do-topo .busca.lupa').click();
     await p.locator('.lupa-do-topo input').fill('arena');
-    // a linha que sai fecha a vaga antes de sumir
-    await p.waitForFunction(() => document.querySelectorAll('.cfg-ta-linha').length === 1);
-    assert.deepEqual(await p.locator('.cfg-ta-linha').evaluateAll((l) => l.map((x) => x.dataset.atracao)), ['Arena Domingo']);
+    await p.locator('.atracoes-busca .prod-achado', { hasText: 'Arena Domingo' }).waitFor();
+    assert.equal(await p.locator('.atracoes-busca .prod-achado').count(), 1);
     await p.locator('.lupa-do-topo input').press('Escape');
     await p.locator('.cfg-ta-linha[data-atracao="Dona da Casa"]').waitFor();
 
@@ -3052,6 +3068,23 @@ async function atracoes(navegador, url, tema) {
       });
     }
 
+    // S8: no celular (antes do "fica com", com o conflito ainda lá), as keys em duas atrações ficam numa linha
+    // recolhida, sem o "fica com"
+    {
+      const cel = await abrir(navegador, url, { ...(({ deviceScaleFactor, ...x }) => (void deviceScaleFactor, x))(devices['iPhone 13']), colorScheme: tema }, { hash: '#/configuracao/atracoes' });
+      await cel.p.locator('#cfg-cadastro-das-atracoes').waitFor();
+      await abrirOBanco(cel.p, 'grade');
+      assert.match(await cel.p.locator('#banco-conflitos').textContent(), /key em duas atrações.*resolve no computador/);
+      assert.equal(await cel.p.locator('#banco-conflitos').getAttribute('aria-expanded'), 'false');
+      await cel.p.locator('#banco-conflitos').click();
+      await cel.p.locator('.banco-na-agenda .cfg-conflito[data-key="DONA"]').waitFor();
+      assert.equal(await cel.p.locator('.banco-na-agenda .cfg-conflito-acoes').count(), 0, 'no celular, sem o "fica com"');
+      await semRolagemDeLado(cel.p, `conflitos no celular ${nome}`);
+      await capturar(cel.p, `99-celular-banco-conflitos-${nome}`);
+      assert.deepEqual(cel.erros, [], `conflitos no celular ${nome}: erros na página`);
+      await cel.ctx.close();
+    }
+
     // "fica com": a key sai da outra atração (o registro da key), com a caixinha do desfazer
     await conflito.locator('.cfg-conflito-acoes .botao', { hasText: 'A Dona do Sítio' }).click();
     await p.locator('.desfazer', { hasText: 'fica só com A Dona do Sítio' }).waitFor();
@@ -3064,7 +3097,7 @@ async function atracoes(navegador, url, tema) {
     KEYS_DAS_ATRACOES.push({ id: 'recKDona1', fields: { key: 'DONA', atracoes: [{ id: 'recDonaCasa' }] } });
 
     // a atração nova, no card aberto
-    await p.locator('.cfg-lista-topo .botao-texto', { hasText: '+ Nova atração' }).click();
+    await p.locator('.banco-na-agenda .banco-nova-atracao').click();
     await ficha(p).waitFor();
     const novaNome = `Pista Livre ${nome}`;
     await ficha(p).getByLabel('Nome', { exact: true }).fill(novaNome);
@@ -3084,9 +3117,10 @@ async function atracoes(navegador, url, tema) {
   await fetch(new URL('/api/eu/tour', url), { method: 'POST', headers: { 'cf-access-authenticated-user-email': EDITORA } });
   {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1280, height: 900 }, colorScheme: tema }, { email: EDITORA, hash: '#/configuracao/atracoes' });
-    await p.locator('.cfg-tabela-atracoes').waitFor();
+    await p.locator('#cfg-cadastro-das-atracoes').waitFor();
     // e o Teams (#396): a editora tem os filmes, da base
     assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Atrações', 'Teams']);
+    await abrirOBanco(p);
     await linha(p, 'Dona da Casa').click();
     await ficha(p).waitFor();
     assert.equal(await ficha(p).locator('[data-pasta="projeto"] input').count(), 0, 'o Projeto é do design');
@@ -3098,11 +3132,16 @@ async function atracoes(navegador, url, tema) {
   // no celular: só consulta, sem rolar para o lado
   {
     const { ctx, p, erros } = await abrir(navegador, url, { ...(({ deviceScaleFactor, ...x }) => (void deviceScaleFactor, x))(devices['iPhone 13']), colorScheme: tema }, { hash: '#/configuracao/atracoes' });
-    await p.locator('.cfg-tabela-atracoes').waitFor();
+    await p.locator('#cfg-cadastro-das-atracoes').waitFor();
     await semRolagemDeLado(p, `atrações no celular ${nome}`);
-    assert.equal(await p.locator('.cfg-lista-topo .botao-texto', { hasText: '+ Nova atração' }).count(), 0);
     await capturar(p, `99-celular-atracoes-${nome}`);
-    await linha(p, 'A Dona do Sítio').click();
+    await abrirOBanco(p, 'grade');
+    await semRolagemDeLado(p, `banco no celular ${nome}`);
+    assert.equal(await p.locator('.banco-na-agenda .banco-nova-atracao').count(), 0, 'no celular, só consulta');
+    await capturar(p, `99-celular-banco-${nome}`);
+    const capa = p.locator('.banco-grade .poster-filme', { hasText: 'A Dona do Sítio' }).first().locator('.poster-filme-capa');
+    await capa.scrollIntoViewIfNeeded();
+    await capa.click();
     await ficha(p).waitFor();
     await p.waitForTimeout(400);
     await semRolagemDeLado(p, `ficha no celular ${nome}`);
@@ -3110,7 +3149,7 @@ async function atracoes(navegador, url, tema) {
     assert.deepEqual(erros, [], `atrações no celular ${nome}: erros na página`);
     await ctx.close();
   }
-  console.log(`ok: Atrações ${nome}: a bolinha da coluna, o conflito da key com o "fica com", os grupos e o filtro da categoria, a ficha (a base da edição RJ e SP, a pasta da área gravada, a categoria que completa a base), a lupa, a atração nova; o Editor só com o Output; o celular`);
+  console.log(`ok: Atrações ${nome}: a bolinha da coluna, o conflito da key com o "fica com", os grupos e o filtro da categoria, a página só de leitura (categorias, raízes, bases e compartilhamentos) e o "Abrir o banco"; no banco, a ficha (a base da edição RJ e SP, a pasta da área gravada, a categoria que completa a base), a lupa, a atração nova; o Editor só com o Output; o celular`);
 }
 const EDITORA = 'eva.editora@exemplo.com';
 

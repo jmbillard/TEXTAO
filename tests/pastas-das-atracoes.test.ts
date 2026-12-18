@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anoDoCaminho, pastasCalculadas } from '../src/modelo/pastasDasAtracoes';
+import { anoDoCaminho, compartilhamentosDasPastas, pastasCalculadas, raizesPorCompartilhamento } from '../src/modelo/pastasDasAtracoes';
 
 /* As pastas das atrações calculadas pelo PROMeiro (#432): a mesma regra das fórmulas da tabela de atrações do Teable.
    Os campos digitados (`projeto` e `output`) dão o caminho no Windows e no Mac e o ano. Os servidores são inventados
@@ -57,5 +57,34 @@ describe('o ano e o que não veio', () => {
   it('só a pasta digitada é calculada; a apagada apaga as calculadas', () => {
     expect(pastasCalculadas({}, SERVIDORES)).toEqual({});
     expect(pastasCalculadas({ projeto: '' }, SERVIDORES)).toEqual({ projeto_win: null, projeto_mac: null, ano_projeto: null });
+  });
+});
+
+describe('as raízes e os compartilhamentos das pastas (a página Atrações)', () => {
+  const pastas = [
+    { projeto: '\\\\srv-a\\VFX\\imagem\\NOVELAS\\FLOR DE SAL\\2026', saida: '\\\\srv-a\\EDIT_IN_PLACE\\PROMO\\saida\\FLOR DE SAL' },
+    { projeto: '\\\\srv-a\\VFX\\imagem\\NOVELAS\\VENTO NORTE\\2026', saida: '\\\\srv-a\\EDIT_IN_PLACE\\PROMO\\saida\\VENTO NORTE' },
+    { projeto: '/Volumes/PROMO_BER/artes/{atracao}', saida: '' },
+    { projeto: '', saida: '' },
+  ];
+
+  it('a raiz de cada área em cada compartilhamento é a pasta que as atrações dele dividem', () => {
+    expect(raizesPorCompartilhamento(pastas)).toEqual([
+      { area: 'projeto', volume: 'VFX', caminho: '\\\\srv-a\\VFX\\imagem\\NOVELAS', atracoes: 2 },
+      { area: 'projeto', volume: 'promo_ber', caminho: '/Volumes/PROMO_BER/artes', atracoes: 1 },
+      { area: 'output', volume: 'EDIT_IN_PLACE', caminho: '\\\\srv-a\\EDIT_IN_PLACE\\PROMO\\saida', atracoes: 2 },
+    ]);
+  });
+
+  it('sem pastas, nenhuma raiz', () => {
+    expect(raizesPorCompartilhamento([{ projeto: '', saida: '' }])).toEqual([]);
+  });
+
+  it('os compartilhamentos: o servidor do Windows sai dos caminhos de rede; o Mac, da regra', () => {
+    expect(compartilhamentosDasPastas(pastas)).toEqual([
+      { area: 'projeto', volume: 'VFX', win: '\\\\srv-a\\VFX', mac: '/Volumes/VFX', atracoes: 2 },
+      { area: 'projeto', volume: 'promo_ber', win: '', mac: '/Volumes/PROMO_BER', atracoes: 1 },
+      { area: 'output', volume: 'EDIT_IN_PLACE', win: '\\\\srv-a\\EDIT_IN_PLACE', mac: '/Volumes/EDIT_IN_PLACE', atracoes: 2 },
+    ]);
   });
 });

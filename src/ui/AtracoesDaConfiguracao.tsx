@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   mudarSubpastasDaAtracao,
   apagarRegraDaAtracao,
@@ -33,11 +33,18 @@ import {
 } from '../dados/armazenamento';
 import { reconhecerNaFila } from '../dados/reconhecer';
 import { SEM_CATEGORIA, areaDaPasta, camposQuePodeMudar, conflitosDasKeys, contagemPorCategoria, gruposPorCategoria, keyComparavel, type ConflitoDeKey, type PastaDaArea } from '../modelo/atracoesDaConfiguracao';
-import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
+import { buscarNoBancoDeAtracoes, linhaDaAtracao } from '../modelo/bancoDeAtracoes';
+import { compartilhamentosDasPastas, raizesPorCompartilhamento } from '../modelo/pastasDasAtracoes';
+import { nosDoisSistemas } from '../modelo/caminhosDaArte';
+import { pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
+import { Dobra } from './ArtesQueRecolhem';
+import { CapaDoBanco, GradeDoBanco, ItemDoBanco } from './GradeDoBanco';
+import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
+import { ListaDeAchados, useBuscaNoLugar } from './ListaDeAchados';
 import { BasesDaEdicao, BotaoDeCopiar, SubpastasEditaveis } from './CaminhosDaArte';
 import { caminhosDoCard, pastasDaAtracao, referenciasSobABase, type SubpastaDaSaida } from '../modelo/caminhosDoCard';
 import { CaminhoEmPilulas, CampoDeCaminho } from './CampoDeCaminho';
-import { REGRA_DAS_BASES } from '../modelo/basesDaEdicao';
+import { REGRA_DAS_BASES, pastaDaEdicao } from '../modelo/basesDaEdicao';
 import { preencherTokens, type ContextoDosTokens } from '../modelo/tokensDoCaminho';
 import { referenciasDoCampo } from '../modelo/sugestoesDoCaminho';
 import { CardAberto, FecharOCardAberto, useFecharCardAberto } from './CardAberto';
@@ -47,22 +54,21 @@ import { FichaNoCelular, ListaDoAcervo, SecaoAcervo } from './FichaDaAtracao';
 import { Icone } from './icones';
 import { ImagemDaAtracao } from './ImagemDaAtracao';
 import { AreaDeImportar, ConferenciaDaImportacao, HistoricoDasImportacoes, RegrasDaAtracaoNaFicha, ResultadoDaImportacaoNaTela } from './ImportarAcervo';
-import { BolinhaDeEstado, BotaoDeIncluir, NadaNaBusca, PilulaDeFiltro, Vazio } from './pecas';
-import { CabecaDaPagina, casaComABusca, plural } from './pecasDaConfiguracao';
-import { keysDaAtracao } from '../modelo/vocabularios';
+import { BolinhaDeEstado, BotaoDeIncluir, PilulaDeFiltro, Vazio } from './pecas';
+import { CabecaDaPagina, SecaoDaConfiguracao, plural } from './pecasDaConfiguracao';
+import { keysDaAtracao, semAcento } from '../modelo/vocabularios';
 import { ACERVOS, ChipKey, Chips, EscolhaDaCategoria, EscolhaDoAcervo, LinhaSemCadastro, MenuLigar, NovaKey, NovoPacote, comoKey, nomeDaAtracaoNova, rotuloDoAcervo, type AtracaoNova } from './pecasDosCadastros';
 import { Vagas } from './vagas';
 import { SISTEMA_DE_QUEM_VE } from './util';
 import './configuracao.css';
 
-/* A página Atrações da Configuração (#220), comum a redação, design e edição (quem tem "cadastrar"): a linha do que
-   pede atenção (a key em duas atrações, as atrações sem categoria, as claquetes sem atração), o aviso de cada conflito
-   de key com o "fica com…", as claquetes sem atração (recolhidas), os filtros por categoria e a tabela agrupada pela
-   categoria, com as keys, o acervo e as pastas (proj, out, edit). A linha abre a ficha no card aberto: o nome, as keys,
-   a categoria, as pastas por área (cada área muda só a sua: o Projeto é do design, o Output do design e da edição, e a
-   base da edição sai da regra EDIT RJ / CATEGORIA / ATRAÇÃO / CLAQUETE), o acervo (a importação e o novo pacote). O
-   PROMeiro grava no Teable só nos campos da atração e nas keys dela; as keys e os apelidos das pessoas ficam no Teable.
-   No celular, só consulta. */
+/* As atrações (#220), comum a redação, design e edição (quem tem "cadastrar"), em dois lugares. Na Configuração, a
+   página só de leitura: o atalho para o banco, as categorias, as raízes das pastas (tiradas dos caminhos das
+   atrações), as bases da edição (a regra EDIT RJ / CATEGORIA / ATRAÇÃO / CLAQUETE) e os compartilhamentos. Na Fila, o
+   Banco de atrações com o cadastro inteiro: o aviso de cada key em duas atrações com o "fica com…", as claquetes sem
+   atração (recolhidas), a grade ou a tabela, a ficha no card aberto (o nome, as keys, a categoria, as pastas por área,
+   o acervo) e a atração nova. O PROMeiro grava no Teable só nos campos da atração e nas keys dela. No celular, só
+   consulta. */
 
 /** O que a página lê: os cadastros (com o conflito e as pastas), as claquetes sem atração e o total do acervo. */
 export interface EstadoDasAtracoes {
@@ -117,7 +123,9 @@ export function resumoDasAtracoes(a: EstadoDasAtracoes): ResumoDaPagina {
   if (a.falha) return { n: 0, cor: 'falta', destaque: 'não consegui ler as atrações', partes: [] };
   if (!a.dados) return { n: 0, cor: 'ok', destaque: '', partes: [] };
   const conflitos = a.dados.conflitos ?? conflitosDasKeys(a.dados.atracoes);
-  return { n: conflitos.length, cor: conflitos.length ? 'tem' : 'ok', destaque: conflitos.length ? plural(conflitos.length, 'key em duas atrações', 'keys em mais de uma atração') : '', partes: [] };
+  const raizes = raizesPorCompartilhamento(a.dados.atracoes.map((x) => pastasDaAtracao(x.caminhos ?? {}))).length;
+  const partes = [plural(a.dados.categorias.length, 'categoria', 'categorias'), plural(raizes, 'raiz', 'raízes'), '2 bases da edição'];
+  return { n: conflitos.length, cor: conflitos.length ? 'tem' : 'ok', destaque: conflitos.length ? plural(conflitos.length, 'key em duas atrações', 'keys em mais de uma atração') : '', partes };
 }
 
 /** A área de cada pasta, como a ficha mostra. */
@@ -145,7 +153,7 @@ function PastasNaLinha({ a }: { a: AtracaoCadastro }) {
   return (
     <span className="cfg-atr-pastas">
       {pastas.map((p) => (
-        <span key={p.nome} className={`cfg-atr-pasta${p.ok ? '' : ' falta'}`}>
+        <span key={p.nome} className={`cfg-atr-pasta${p.ok ? '' : ' sem-pasta'}`}>
           <BolinhaDeEstado estado={p.ok ? 'ok' : 'falta'} />
           {p.nome}
         </span>
@@ -198,10 +206,10 @@ interface Pode {
 
 /** O que a pessoa pode nas atrações: na página e na ficha, onde ela abrir (a Configuração › Atrações e o banco de
     atrações da Fila, #510). No celular, só consulta. */
-export const podeNasAtracoes = (dados: Cadastros | null, celular: boolean): Pode => ({ mudar: !celular && poder('cadastrar'), apagar: !celular && !!dados?.podeApagar, acervo: !celular && poder('acervo'), pastas: celular ? [] : (dados?.minhasPastas ?? []) });
+const podeNasAtracoes = (dados: Cadastros | null, celular: boolean): Pode => ({ mudar: !celular && poder('cadastrar'), apagar: !celular && !!dados?.podeApagar, acervo: !celular && poder('acervo'), pastas: celular ? [] : (dados?.minhasPastas ?? []) });
 
 /** Remove a atração pelo desfazer adiado: some na hora e só vai ao servidor no fim do prazo; depois, relê. */
-export const removerComDesfazer = (a: EstadoDasAtracoes, x: AtracaoCadastro, comDesfazer: ReturnType<typeof useDesfazerAdiado>['comDesfazer'], avisar: (t: string) => void) =>
+const removerComDesfazer = (a: EstadoDasAtracoes, x: AtracaoCadastro, comDesfazer: ReturnType<typeof useDesfazerAdiado>['comDesfazer'], avisar: (t: string) => void) =>
   comDesfazer(x.id, <><b>{x.nome}</b> removida.</>, async () => {
     try {
       await removerCadastro('atracoes', x.id);
@@ -212,11 +220,11 @@ export const removerComDesfazer = (a: EstadoDasAtracoes, x: AtracaoCadastro, com
   });
 
 /** O aviso da importação desfeita fora da tela do resultado. */
-export const avisoDaImportacaoDesfeita = (atracao: string, feito: ImportacaoDesfeita) =>
+const avisoDaImportacaoDesfeita = (atracao: string, feito: ImportacaoDesfeita) =>
   `Importação desfeita: o acervo de ${atracao} tem ${feito.depois}.` + (feito.naoVoltaram.length ? ` ${plural(feito.naoVoltaram.length, 'linha não voltou', 'linhas não voltaram')}: veja em Importações.` : '');
 
 /** Retoma a importação pelo histórico da ficha, com o aviso. */
-export async function retomarComAviso(id: string, atracao: string, avisar: (t: string) => void) {
+async function retomarComAviso(id: string, atracao: string, avisar: (t: string) => void) {
   try {
     const r = await retomarImportacao(id);
     avisar(`Importação retomada: o acervo de ${atracao} tem ${r.depois}.`);
@@ -228,10 +236,65 @@ export async function retomarComAviso(id: string, atracao: string, avisar: (t: s
 /** A importação do acervo da atração aberta: lendo o CSV, a conferência ou o resultado gravado. */
 type Importacao = { atracao: string; lendo: boolean; falha: string; previa?: PreviaDaImportacao; resultado?: ResultadoDaImportacao; desfazendo?: boolean; desfeita?: ImportacaoDesfeita };
 
-export function PaginaDasAtracoes({ a, resumo, celular, avisar, inicio }: { a: EstadoDasAtracoes; resumo: ResumoDaPagina; celular: boolean; avisar: (t: string) => void; inicio?: Partial<AtracaoNova> & { claquete?: string } }) {
-  const [busca, setBusca] = useBuscaDaTela();
+/** Como o banco mostra as atrações: a grade das capas ou a tabela com as keys, o acervo e as pastas. */
+type VistaDoBanco = 'grade' | 'tabela';
+const CHAVE_DA_VISTA = 'promeiro:banco:vista';
+const VISTAS: readonly OpcaoDoSeletor<VistaDoBanco>[] = [
+  { id: 'grade', nome: 'Grade', icone: <Icone nome="quadro" tam={15} /> },
+  { id: 'tabela', nome: 'Tabela', icone: <Icone nome="lista" tam={15} /> },
+];
+function vistaLembrada(): VistaDoBanco {
+  try {
+    return localStorage.getItem(CHAVE_DA_VISTA) === 'tabela' ? 'tabela' : 'grade';
+  } catch {
+    return 'grade';
+  }
+}
+function useVistaDoBanco() {
+  const [vista, setVista] = useState(vistaLembrada);
+  const mudar = (v: VistaDoBanco) => {
+    setVista(v);
+    try {
+      localStorage.setItem(CHAVE_DA_VISTA, v);
+    } catch {
+      /* sem armazenamento: vale só nesta sessão */
+    }
+  };
+  return [vista, mudar] as const;
+}
+
+/** O id do grupo no DOM: a categoria sem acento, em minúsculas e com hífens; "sem categoria" é "sem". */
+const idDaCategoria = (c: string) =>
+  c === SEM_CATEGORIA
+    ? 'sem'
+    : semAcento(c)
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') || 'categoria';
+
+/** O que o banco põe no topo de quem o mostra: o total (null enquanto lê), o "+ Nova atração" (só para quem cadastra,
+    no computador) e a troca Grade · Tabela. */
+export interface TopoDoBanco {
+  total: number | null;
+  nova: ReactNode;
+  vista: ReactNode;
+}
+
+/**
+ * O banco de atrações (#510), uma aba da Agenda da Fila, com o cadastro inteiro das atrações (o que antes morava na
+ * Configuração › Atrações): o aviso de cada key em duas atrações com o "fica com…" (no celular, numa linha recolhida,
+ * só para ler), as keys de claquete sem atração recolhidas, e as atrações em grade (a `GradeDoBanco`, um grupo por
+ * categoria, com a capa quadrada) ou em tabela (os filtros por categoria e as linhas com as keys, o acervo e as pastas).
+ * A lupa do topo busca no banco inteiro (o nome, a categoria e as keys) na `ListaDeAchados`. O clique abre a ficha no
+ * card aberto; "+ Nova atração" abre a ficha da atração nova; o CSV do acervo, vindo da ficha, toma o lugar das
+ * atrações com a conferência. O PROMeiro grava no Teable só nos campos da atração e nas keys dela. No celular, só
+ * consulta.
+ */
+export function BancoDeAtracoes({ busca, setBusca, avisar, celular, inicio, topo }: { busca: string; setBusca: (b: string) => void; avisar: (t: string) => void; celular: boolean; /** a atração nova pedida de fora (o "+ Nova atração" do balão da fila): o nome e a key, ou a claquete */ inicio?: Partial<AtracaoNova> & { claquete?: string }; topo: (t: TopoDoBanco) => ReactNode }) {
+  const a = useAtracoes(true);
+  const [vista, setVista] = useVistaDoBanco();
   const [filtro, setFiltro] = useState<string | null>(null);
   const [semAberto, setSemAberto] = useState(false);
+  const [conflitosAbertos, setConflitosAbertos] = useState(false);
   // a key sem atração aberta no card, no contexto (#232), e a linha de onde ele cresce
   const [keyAberta, setKeyAberta] = useState<{ key: string; origem: HTMLElement | null } | null>(null);
   const [recem, setRecem] = useState<string[]>([]);
@@ -242,7 +305,6 @@ export function PaginaDasAtracoes({ a, resumo, celular, avisar, inicio }: { a: E
   // a ficha aberta no card (o id da atração; 'nova' é a atração nova), e a linha de onde ela cresce
   const [ficha, setFicha] = useState<{ id: string; origem: HTMLElement | null; acervo?: boolean } | null>(null);
   const [nova, setNova] = useState<{ nome: string; keys: string[]; claquete?: string } | null>(null);
-  // a atração nova que veio do "+ Nova atração" do balão da fila (o nome e a key, ou a claquete)
   const veio = useRef(false);
   useEffect(() => {
     if (veio.current || !inicio || (!inicio.nome && !inicio.key && !inicio.claquete) || !dados) return;
@@ -257,7 +319,7 @@ export function PaginaDasAtracoes({ a, resumo, celular, avisar, inicio }: { a: E
     setTimeout(() => setRecem([]), 2400);
   };
 
-  // a importação do acervo (vinda da ficha): a conferência e o resultado tomam o lugar da página
+  // a importação do acervo (vinda da ficha): a conferência e o resultado tomam o lugar das atrações
   const [importacao, setImportacao] = useState<Importacao | null>(null);
   const importacaoAgora = useRef(importacao);
   importacaoAgora.current = importacao;
@@ -267,12 +329,16 @@ export function PaginaDasAtracoes({ a, resumo, celular, avisar, inicio }: { a: E
 
   const conflitos = (dados?.conflitos ?? []).filter((c) => !escondidos.includes(`conflito:${c.key}`));
   const atracoes = (dados?.atracoes ?? []).filter((x) => !escondidos.includes(x.id));
-  const naBusca = atracoes.filter((x) => casaComABusca(busca, x.nome, x.categoria, ...x.keys.map((k) => k.key)));
-  const grupos = gruposPorCategoria(naBusca, dados?.categorias ?? [], filtro);
+  const grupos = gruposPorCategoria(atracoes, dados?.categorias ?? [], vista === 'tabela' ? filtro : null);
   const contagens = contagemPorCategoria(atracoes, dados?.categorias ?? []);
   const keysEmConflito = new Set(conflitos.map((c) => c.key));
-  const semVisiveis = (sem ?? []).filter((k) => !escondidos.includes(`sem:${k.key}`) && casaComABusca(busca, k.key, ...k.claquetes));
+  const semVisiveis = (sem ?? []).filter((k) => !escondidos.includes(`sem:${k.key}`));
   const nomes = atracoes.map((x) => x.nome).sort((x, y) => x.localeCompare(y, 'pt-BR'));
+
+  // a busca: com o termo, os achados ficam no lugar das atrações (e saem animando); o Esc fora do campo também limpa
+  const { presenca } = useBuscaNoLugar(busca, setBusca, !!ficha || !!keyAberta);
+  const achados = buscarNoBancoDeAtracoes(atracoes, busca);
+  const abrir = (x: AtracaoCadastro, origem: HTMLElement | null) => setFicha({ id: x.id, origem });
 
   const ficar = (c: ConflitoDeKey) => (alvo: { id: string; nome: string }) =>
     comDesfazer(`conflito:${c.key}`, <><b>{c.key}</b> fica só com {alvo.nome}.</>, async () => {
@@ -323,7 +389,7 @@ export function PaginaDasAtracoes({ a, resumo, celular, avisar, inicio }: { a: E
     try {
       const previa = await preverImportacao(atracao, nome, await ler());
       setImportacao((i) => (i?.atracao === atracao ? { atracao, lendo: false, falha: '', previa } : i));
-      // a conferência toma o lugar da página: a ficha fecha
+      // a conferência toma o lugar das atrações: a ficha fecha
       setFicha(null);
       window.scrollTo(0, 0);
     } catch (e) {
@@ -367,152 +433,141 @@ export function PaginaDasAtracoes({ a, resumo, celular, avisar, inicio }: { a: E
   const emImportacao = importacao?.previa ? importacao : null;
   const atracaoAberta = ficha && ficha.id !== 'nova' ? (dados?.atracoes.find((x) => x.id === ficha.id) ?? null) : null;
 
-  return (
-    <>
-      <CabecaDaPagina titulo="Atrações" quem="quem tem cadastrar" resumo={resumo} />
-      <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar atração, key ou categoria" rotulo="Buscar nas Atrações" />
-      {a.falha && <p className="cfg-falha">{a.falha}</p>}
-      {dados && !dados.ligado && <p className="cfg-falha">As atrações vêm do Teable, e este servidor ainda não está ligado a ele (TEABLE_URL, TEABLE_TOKEN e as tabelas).</p>}
-      {!dados && !a.falha && <p className="cfg-lendo">Lendo…</p>}
+  const avisosDosConflitos = (
+    <Vagas itens={conflitos} chave={(c) => c.key}>
+      {(c) => <AvisoDoConflito c={c} ficar={pode.mudar ? ficar(c) : undefined} />}
+    </Vagas>
+  );
 
-      {emImportacao ? (
-        <section className="cfg-secao cfg-atr-importar" aria-label="Importar acervo">
-          <p className="trilha-cad">
-            <button type="button" className="botao-texto" onClick={() => setImportacao(null)}>
-              Atrações
-            </button>
-            <Icone nome="direita" tam={13} />
-            <button type="button" className="botao-texto" onClick={() => voltarDaImportacao(emImportacao.atracao)}>
-              {emImportacao.atracao}
-            </button>
-            <Icone nome="direita" tam={13} />
-            <b>Importar acervo</b>
-          </p>
-          {emImportacao.resultado ? (
-            <ResultadoDaImportacaoNaTela
-              previa={emImportacao.previa!}
-              resultado={emImportacao.resultado}
-              desfeita={emImportacao.desfeita}
-              desfazendo={!!emImportacao.desfazendo}
-              desfazer={() => emImportacao.resultado?.importacao && void desfazerAImportacao(emImportacao.resultado.importacao, emImportacao.atracao)}
-              verFicha={() => voltarDaImportacao(emImportacao.atracao)}
-              verAcervo={() => voltarDaImportacao(emImportacao.atracao, true)}
-            />
-          ) : (
-            <ConferenciaDaImportacao
-              previa={emImportacao.previa!}
-              cancelar={() => voltarDaImportacao(emImportacao.atracao)}
-              gravado={(resultado) => {
-                setImportacao((i) => (i ? { ...i, resultado } : i));
-                window.scrollTo(0, 0);
-                if (resultado.importacao) setCaixinha({ id: resultado.importacao, atracao: emImportacao.atracao, novas: resultado.novas });
-              }}
-              importarEm={pode.acervo ? importarEmOutra(emImportacao.previa!) : undefined}
-            />
-          )}
-        </section>
-      ) : (
-        dados && (
+  return (
+    <div className="banco-atracoes">
+      {topo({
+        total: dados ? atracoes.length : null,
+        nova: pode.mudar && dados && (
+          <BotaoDeIncluir className="banco-nova-atracao" onClick={(e) => abrirNova(e.currentTarget)}>
+            + Nova atração
+          </BotaoDeIncluir>
+        ),
+        vista: <SeletorComIcones opcoes={VISTAS} escolhida={vista} escolher={setVista} rotulo="Ver o banco em" dado="vista" />,
+      })}
+      {presenca.montado && (
+        <ListaDeAchados
+          classe="atracoes-busca"
+          itens={achados}
+          chave={(x) => x.id}
+          saindo={presenca.saindo}
+          titulo={
+            achados.length ? (
+              <>
+                {plural(achados.length, 'atração', 'atrações')} com <q>{busca.trim()}</q>
+              </>
+            ) : (
+              <>
+                Nada com <q>{busca.trim()}</q>
+              </>
+            )
+          }
+          dica="no banco inteiro · Esc limpa"
+          nada={achados.length ? null : 'nenhuma atração com isso no banco'}
+          linha={(x) => <AchadoDaAtracao x={x} abrir={abrir} />}
+        />
+      )}
+      <div className="banco-atracoes-corpo" hidden={presenca.montado}>
+        {a.falha && !dados ? (
+          <p className="banco-atracoes-falha">Não deu para ler o banco de atrações: {a.falha}</p>
+        ) : !dados ? (
+          <p className="banco-atracoes-lendo">Lendo as atrações…</p>
+        ) : emImportacao ? (
+          <section className="cfg-atr-importar cartao-do-grupo" aria-label="Importar acervo">
+            <p className="trilha-cad">
+              <button type="button" className="botao-texto" onClick={() => setImportacao(null)}>
+                Banco de atrações
+              </button>
+              <Icone nome="direita" tam={13} />
+              <button type="button" className="botao-texto" onClick={() => voltarDaImportacao(emImportacao.atracao)}>
+                {emImportacao.atracao}
+              </button>
+              <Icone nome="direita" tam={13} />
+              <b>Importar acervo</b>
+            </p>
+            {emImportacao.resultado ? (
+              <ResultadoDaImportacaoNaTela
+                previa={emImportacao.previa!}
+                resultado={emImportacao.resultado}
+                desfeita={emImportacao.desfeita}
+                desfazendo={!!emImportacao.desfazendo}
+                desfazer={() => emImportacao.resultado?.importacao && void desfazerAImportacao(emImportacao.resultado.importacao, emImportacao.atracao)}
+                verFicha={() => voltarDaImportacao(emImportacao.atracao)}
+                verAcervo={() => voltarDaImportacao(emImportacao.atracao, true)}
+              />
+            ) : (
+              <ConferenciaDaImportacao
+                previa={emImportacao.previa!}
+                cancelar={() => voltarDaImportacao(emImportacao.atracao)}
+                gravado={(resultado) => {
+                  setImportacao((i) => (i ? { ...i, resultado } : i));
+                  window.scrollTo(0, 0);
+                  if (resultado.importacao) setCaixinha({ id: resultado.importacao, atracao: emImportacao.atracao, novas: resultado.novas });
+                }}
+                importarEm={pode.acervo ? importarEmOutra(emImportacao.previa!) : undefined}
+              />
+            )}
+          </section>
+        ) : (
           <>
-            {/* a key em duas atrações: um aviso por conflito, no topo */}
-            <Vagas itens={busca ? [] : conflitos} chave={(c) => c.key}>
-              {(c) => <AvisoDoConflito c={c} ficar={pode.mudar ? ficar(c) : undefined} />}
-            </Vagas>
+            {!dados.ligado && <p className="cfg-falha">As atrações vêm do Teable, e este servidor ainda não está ligado a ele (TEABLE_URL, TEABLE_TOKEN e as tabelas).</p>}
+            {/* a key em duas atrações: um aviso por conflito, no topo; no celular, onde não se resolve, numa linha recolhida (S8) */}
+            {celular ? (
+              !!conflitos.length && (
+                <LinhaQueRecolhe id="banco-conflitos" aberta={conflitosAbertos} alternar={() => setConflitosAbertos((x) => !x)} titulo={plural(conflitos.length, 'key em duas atrações', 'keys em mais de uma atração')} sub="resolve no computador">
+                  {avisosDosConflitos}
+                </LinhaQueRecolhe>
+              )
+            ) : (
+              avisosDosConflitos
+            )}
 
             {/* as claquetes que nenhuma atração reconhece, recolhidas */}
             {!!semVisiveis.length && (
-              <section className="cfg-secao cfg-atr-sem" aria-labelledby="cfg-atr-sem">
-                <button type="button" id="cfg-atr-sem" className="cfg-atr-sem-topo" aria-expanded={semAberto} onClick={() => setSemAberto((x) => !x)}>
-                  <BolinhaDeEstado estado="falta" />
-                  <b>{plural(semVisiveis.length, 'key de claquete sem atração', 'keys de claquete sem atração')}</b>
-                  <span>ligar a uma atração, criar uma nova ou ignorar</span>
-                  <Icone nome="baixo" tam={13} style={{ transform: semAberto ? 'rotate(180deg)' : undefined }} />
-                </button>
-                {semAberto && (
-                  <div className="cfg-atr-sem-lista">
-                    <Vagas itens={semVisiveis} chave={(k) => k.key}>
-                      {(k) => (
-                        <LinhaSemCadastro k={k} abrir={(origem) => setKeyAberta({ key: k.key, origem })} ligar={(n) => ligarKey(k.key, n)} ignorar={() => ignorar(k.key)} />
-                      )}
-                    </Vagas>
-                  </div>
-                )}
-              </section>
+              <LinhaQueRecolhe id="cfg-atr-sem" aberta={semAberto} alternar={() => setSemAberto((x) => !x)} titulo={plural(semVisiveis.length, 'key de claquete sem atração', 'keys de claquete sem atração')} sub="ligar a uma atração, criar uma nova ou ignorar">
+                <Vagas itens={semVisiveis} chave={(k) => k.key}>
+                  {(k) => <LinhaSemCadastro k={k} abrir={(origem) => setKeyAberta({ key: k.key, origem })} ligar={(n) => ligarKey(k.key, n)} ignorar={() => ignorar(k.key)} />}
+                </Vagas>
+              </LinhaQueRecolhe>
             )}
 
-            <div className="cfg-lista-topo">
-              <h3 className="cfg-grupo">comuns a redação, design e edição</h3>
-              {pode.mudar && (
-                <BotaoDeIncluir className="cfg-mais-pessoa" onClick={(e) => abrirNova(e.currentTarget)}>
-                  + Nova atração
-                </BotaoDeIncluir>
-              )}
-            </div>
-            <div className="cfg-filtros" role="group" aria-label="Filtrar por categoria">
-              <PilulaDeFiltro ligado={!filtro} n={atracoes.length} alternar={() => setFiltro(null)}>
-                Todas
-              </PilulaDeFiltro>
-              {contagens.map((c) => (
-                <PilulaDeFiltro key={c.categoria} ligado={filtro === c.categoria} n={c.n} alternar={() => setFiltro((f) => (f === c.categoria ? null : c.categoria))}>
-                  {c.categoria === SEM_CATEGORIA ? <i>{c.categoria}</i> : c.categoria}
-                </PilulaDeFiltro>
-              ))}
-            </div>
-
-            <div className="cfg-tabela-atracoes" role="table" aria-label="As atrações">
-              <div className="cfg-ta-cabeca" role="row">
-                <span role="columnheader">Atração</span>
-                <span role="columnheader" className="c-keys">Keys</span>
-                <span role="columnheader" className="c-acervo">Acervo</span>
-                <span role="columnheader" className="c-pastas">Pastas</span>
-              </div>
-              {grupos.map((g) => (
-                <div key={g.categoria} role="rowgroup" className="cfg-ta-grupo" data-categoria={g.categoria}>
-                  <div className="cfg-ta-titulo" role="row">
-                    <span role="cell">
-                      {g.categoria} <b>{g.atracoes.length}</b>
-                    </span>
-                  </div>
-                  <Vagas itens={g.atracoes} chave={(x) => x.id}>
-                    {(x) => {
-                      const n = a.noAcervo?.get(nomeComparavel(x.nome));
-                      return (
-                        <div
-                          className={`cfg-ta-linha${recem.includes(x.id) ? ' chegou' : ''}${ficha?.id === x.id ? ' aberta' : ''}`}
-                          role="row"
-                          data-atracao={x.nome}
-                          tabIndex={0}
-                          onClick={(e) => setFicha({ id: x.id, origem: e.currentTarget })}
-                          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setFicha({ id: x.id, origem: e.currentTarget }))}
-                        >
-                          <span role="cell" className="c-nome">
-                            <b>{x.nome}</b>
-                          </span>
-                          <span role="cell" className="c-keys">
-                            {x.keys.map((k) => (
-                              <span key={k.id} className={`key${keysEmConflito.has(keyComparavel(k.key)) ? ' em-conflito' : ''}`} title={keysEmConflito.has(keyComparavel(k.key)) ? 'em mais de uma atração' : undefined}>
-                                {k.key}
-                              </span>
-                            ))}
-                          </span>
-                          <span role="cell" className="c-acervo">
-                            {x.acervo === 'proprio' ? (n != null ? plural(n, 'arte', 'artes') : 'acervo próprio') : x.acervo === 'sem' ? 'sem acervo' : `acervo ${rotuloDoAcervo(x.acervo)}`}
-                          </span>
-                          <span role="cell" className="c-pastas">
-                            <PastasNaLinha a={x} />
-                            <Icone nome="direita" tam={14} />
-                          </span>
-                        </div>
-                      );
-                    }}
-                  </Vagas>
+            {!atracoes.length ? (
+              <Vazio className="nada">nenhuma atração no cadastro</Vazio>
+            ) : vista === 'grade' ? (
+              <GradeDoBanco
+                classe="banco-de-atracoes"
+                dado="categoria"
+                grupos={grupos.map((g) => ({ chave: g.categoria, nome: g.categoria, itens: g.atracoes }))}
+                idDoGrupo={idDaCategoria}
+                chave={(x) => x.id}
+                contar={(n) => plural(n, 'atração', 'atrações')}
+                lembrar="atracoes"
+                proporcao="quadrada"
+                item={(x) => <ItemDoBanco capa={<CapaDoBanco imagem={x.imagem} icone="atracao" nome={x.nome} />} nome={x.nome} linha={linhaDaAtracao(x)} rotulo={x.nome} abrir={(origem) => abrir(x, origem)} />}
+              />
+            ) : (
+              <>
+                <div className="cfg-filtros" role="group" aria-label="Filtrar por categoria">
+                  <PilulaDeFiltro ligado={!filtro} n={atracoes.length} alternar={() => setFiltro(null)}>
+                    Todas
+                  </PilulaDeFiltro>
+                  {contagens.map((c) => (
+                    <PilulaDeFiltro key={c.categoria} ligado={filtro === c.categoria} n={c.n} alternar={() => setFiltro((f) => (f === c.categoria ? null : c.categoria))}>
+                      {c.categoria === SEM_CATEGORIA ? <i>{c.categoria}</i> : c.categoria}
+                    </PilulaDeFiltro>
+                  ))}
                 </div>
-              ))}
-              {!grupos.length && (busca.trim() ? <NadaNaBusca termo={busca} onde="nas atrações" /> : <Vazio pequeno>nenhuma atração</Vazio>)}
-            </div>
+                <TabelaDasAtracoes grupos={grupos} keysEmConflito={keysEmConflito} noAcervo={a.noAcervo} recem={recem} aberta={ficha?.id ?? null} abrir={abrir} />
+              </>
+            )}
           </>
-        )
-      )}
+        )}
+      </div>
 
       {ficha && dados && (ficha.id === 'nova' ? nova : atracaoAberta) && (
         <CardAberto origem={ficha.origem} titulo="cfg-ficha-atracao-titulo" fechar={() => setFicha(null)}>
@@ -587,6 +642,250 @@ export function PaginaDasAtracoes({ a, resumo, celular, avisar, inicio }: { a: E
           })
         }
       />
+    </div>
+  );
+}
+
+/** Uma linha que recolhe no banco (as keys sem atração e, no celular, os conflitos): a bolinha, o que é, o que fazer e
+    a seta; aberta, a lista embaixo. */
+function LinhaQueRecolhe({ id, aberta, alternar, titulo, sub, children }: { id: string; aberta: boolean; alternar: () => void; titulo: string; sub: string; children: ReactNode }) {
+  return (
+    <section className="cfg-atr-sem cartao-do-grupo" aria-labelledby={id}>
+      <button type="button" id={id} className="cfg-atr-sem-topo" aria-expanded={aberta} onClick={alternar}>
+        <BolinhaDeEstado estado="falta" />
+        <b>{titulo}</b>
+        <span>{sub}</span>
+        <Icone nome="baixo" tam={13} style={{ transform: aberta ? 'rotate(180deg)' : undefined }} />
+      </button>
+      <Dobra dobrada={!aberta}>
+        <div className="cfg-atr-sem-lista">{children}</div>
+      </Dobra>
+    </section>
+  );
+}
+
+/** A tabela das atrações, agrupada pela categoria: o nome, as keys (a que está em duas atrações, marcada), o acervo e
+    as três bolinhas das pastas. A linha abre a ficha. */
+function TabelaDasAtracoes({ grupos, keysEmConflito, noAcervo, recem, aberta, abrir }: { grupos: { categoria: string; atracoes: AtracaoCadastro[] }[]; keysEmConflito: Set<string>; noAcervo: Map<string, number> | null; recem: string[]; aberta: string | null; abrir: (x: AtracaoCadastro, origem: HTMLElement) => void }) {
+  return (
+    <div className="cfg-tabela-atracoes" role="table" aria-label="As atrações">
+      <div className="cfg-ta-cabeca" role="row">
+        <span role="columnheader">Atração</span>
+        <span role="columnheader" className="c-keys">Keys</span>
+        <span role="columnheader" className="c-acervo">Acervo</span>
+        <span role="columnheader" className="c-pastas">Pastas</span>
+      </div>
+      {grupos.map((g) => (
+        <div key={g.categoria} role="rowgroup" className="cfg-ta-grupo" data-categoria={g.categoria}>
+          <div className="cfg-ta-titulo" role="row">
+            <span role="cell">
+              {g.categoria} <b>{g.atracoes.length}</b>
+            </span>
+          </div>
+          <Vagas itens={g.atracoes} chave={(x) => x.id}>
+            {(x) => {
+              const n = noAcervo?.get(nomeComparavel(x.nome));
+              return (
+                <div
+                  className={`cfg-ta-linha${recem.includes(x.id) ? ' chegou' : ''}${aberta === x.id ? ' aberta' : ''}`}
+                  role="row"
+                  data-atracao={x.nome}
+                  tabIndex={0}
+                  onClick={(e) => abrir(x, e.currentTarget)}
+                  onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), abrir(x, e.currentTarget))}
+                >
+                  <span role="cell" className="c-nome">
+                    <b>{x.nome}</b>
+                  </span>
+                  <span role="cell" className="c-keys">
+                    {x.keys.map((k) => (
+                      <span key={k.id} className={`key${keysEmConflito.has(keyComparavel(k.key)) ? ' em-conflito' : ''}`} title={keysEmConflito.has(keyComparavel(k.key)) ? 'em mais de uma atração' : undefined}>
+                        {k.key}
+                      </span>
+                    ))}
+                  </span>
+                  <span role="cell" className="c-acervo">
+                    {x.acervo === 'proprio' ? (n != null ? plural(n, 'arte', 'artes') : 'acervo próprio') : x.acervo === 'sem' ? 'sem acervo' : `acervo ${rotuloDoAcervo(x.acervo)}`}
+                  </span>
+                  <span role="cell" className="c-pastas">
+                    <PastasNaLinha a={x} />
+                    <Icone nome="direita" tam={14} />
+                  </span>
+                </div>
+              );
+            }}
+          </Vagas>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Uma linha da busca: a capa da atração (#516: a imagem dela, a mesma `CapaDoBanco` da grade; sem imagem, o ícone), o nome, as keys e a categoria. O clique abre a ficha, que cresce do ícone. */
+function AchadoDaAtracao({ x, abrir }: { x: AtracaoCadastro; abrir: (x: AtracaoCadastro, origem: HTMLElement | null) => void }) {
+  return (
+    <button type="button" className="prod-achado-abrir atracao-achado" aria-haspopup="dialog" onClick={(e) => abrir(x, e.currentTarget.querySelector<HTMLElement>('.atracao-achado-icone') ?? e.currentTarget)}>
+      <span className="atracao-achado-icone" aria-hidden="true">
+        <CapaDoBanco imagem={x.imagem} icone="atracao" nome={x.nome} />
+      </span>
+      <span className="atracao-achado-nome">{x.nome}</span>
+      <span className="atracao-achado-keys">{linhaDaAtracao(x)}</span>
+      <span className="atracao-achado-categoria">{x.categoria.trim() || SEM_CATEGORIA}</span>
+    </button>
+  );
+}
+
+/* ---------- a página Atrações da Configuração ---------- */
+
+/** Uma linha de caminho dos grupos da página: a bolinha, o nome, o caminho em mono e a nota; o copiar na ponta. Só
+    leitura: os caminhos saem da regra das pastas e das próprias atrações, sem um lugar para gravar outro. */
+function LinhaDoCaminho({ id, nome, caminho, nota }: { id: string; nome: string; caminho: string; nota: string }) {
+  return (
+    <li className="cfg-lig cfg-atr-raiz" data-pasta={id}>
+      <BolinhaDeEstado estado="ok" />
+      <span className="cfg-lig-texto">
+        <b>{nome}</b>
+        {caminho && <code>{caminho}</code>}
+        <small>{nota}</small>
+      </span>
+      {caminho && <BotaoDeCopiar icone texto={caminho} descricao={`Copiar o caminho: ${nome}`} />}
+    </li>
+  );
+}
+
+const NOME_DA_AREA = { projeto: 'Projeto', output: 'Output' } as const;
+
+/** O caminho no sistema de quem vê (o do outro, quando só ele se sabe). */
+const noSistema = (caminho: string) => {
+  const nos = nosDoisSistemas(caminho);
+  return (nos && (nos[SISTEMA_DE_QUEM_VE] || nos.win || nos.mac)) || caminho;
+};
+
+/**
+ * A página Atrações da Configuração (#220), comum a redação, design e edição (quem tem "cadastrar"): o atalho para o
+ * cadastro, que mora no Banco de atrações da Fila (o "Abrir o banco"), e o que vale para todas as atrações: as
+ * categorias (com quantas atrações cada uma tem), as raízes das pastas (a pasta que as atrações de cada compartilhamento
+ * dividem), as bases da edição (a pasta de cada praça e a regra) e os compartilhamentos (o servidor no Windows e o volume
+ * no Mac). Tudo só para ler: as categorias são as opções do campo do Teable, e os caminhos saem da regra das pastas
+ * (`pastasDasAtracoes.ts`, `basesDaEdicao.ts`) e das próprias atrações.
+ */
+export function PaginaDasAtracoes({ a, resumo, abrirOBanco }: { a: EstadoDasAtracoes; resumo: ResumoDaPagina; abrirOBanco: () => void }) {
+  const { dados } = a;
+  const [praca, setPraca] = useState<'RJ' | 'SP'>('RJ');
+  const atracoes = dados?.atracoes ?? [];
+  const conflitos = dados ? (dados.conflitos ?? conflitosDasKeys(dados.atracoes)) : [];
+  const contagens = contagemPorCategoria(atracoes, dados?.categorias ?? []);
+  const semCategoria = contagens.find((c) => c.categoria === SEM_CATEGORIA)?.n ?? 0;
+  const pastas = atracoes.map((x) => pastasDaAtracao(x.caminhos ?? {}));
+  const raizes = raizesPorCompartilhamento(pastas);
+  const compartilhamentos = compartilhamentosDasPastas(pastas);
+  const siglas = siglasDasPracas(pracasRegistradas());
+  const bases = [
+    { pasta: pastaDaEdicao('RJ'), pracas: siglas.filter((s) => pastaDaEdicao(s) === 'EDIT RJ') },
+    { pasta: pastaDaEdicao('SP'), pracas: siglas.filter((s) => pastaDaEdicao(s) === 'EDIT SP') },
+  ];
+  const exemplo = atracoes.find((x) => x.categoria.trim()) ?? atracoes[0];
+  return (
+    <>
+      <CabecaDaPagina titulo="Atrações" quem="quem tem cadastrar" resumo={resumo} />
+      {a.falha && <p className="cfg-falha">{a.falha}</p>}
+      {dados && !dados.ligado && <p className="cfg-falha">As atrações vêm do Teable, e este servidor ainda não está ligado a ele (TEABLE_URL, TEABLE_TOKEN e as tabelas).</p>}
+      {!dados && !a.falha && <p className="cfg-lendo">Lendo…</p>}
+      {dados && (
+        <>
+          <SecaoDaConfiguracao
+            id="cfg-cadastro-das-atracoes"
+            icone="atracao"
+            titulo="Cadastro das atrações"
+            conta={{ n: atracoes.length, rotulo: plural(atracoes.length, 'atração', 'atrações') }}
+            ajuda="O cadastro das atrações (o nome, as keys, a categoria, o acervo e as pastas) mora no Banco de atrações, uma aba da Agenda da Fila. Lá ficam também as keys em duas atrações e as claquetes sem atração."
+            cor={conflitos.length ? 'tem' : 'ok'}
+            resumo={conflitos.length ? `${plural(conflitos.length, 'key em duas atrações', 'keys em mais de uma atração')} · no Banco de atrações` : 'no Banco de atrações'}
+            extra={
+              <button type="button" className="botao primario" onClick={abrirOBanco}>
+                Abrir o banco
+              </button>
+            }
+          />
+
+          <SecaoDaConfiguracao
+            id="cfg-categorias"
+            icone="etiqueta"
+            titulo="Categorias"
+            conta={{ n: dados.categorias.length, rotulo: plural(dados.categorias.length, 'categoria', 'categorias') }}
+            ajuda="As categorias são as opções do campo categoria da tabela de atrações do Teable. A base da edição usa a categoria no caminho: sem ela, a atração fica sem base."
+            cor={semCategoria ? 'tem' : 'ok'}
+            resumo={semCategoria ? plural(semCategoria, 'atração sem categoria', 'atrações sem categoria') : 'toda atração tem categoria'}
+          >
+            <ul className="cfg-atr-categorias">
+              {contagens.map((c) => (
+                <li key={c.categoria} className="cfg-atr-categoria" data-categoria={c.categoria}>
+                  <span className="cfg-atr-categoria-nome">{c.categoria === SEM_CATEGORIA ? <i>{c.categoria}</i> : c.categoria}</span>
+                  <span className="cfg-atr-categoria-n">{plural(c.n, 'atração', 'atrações')}</span>
+                </li>
+              ))}
+            </ul>
+          </SecaoDaConfiguracao>
+
+          <SecaoDaConfiguracao
+            id="cfg-raizes"
+            icone="pasta"
+            titulo="Raízes das pastas"
+            conta={{ n: raizes.length, rotulo: plural(raizes.length, 'raiz', 'raízes') }}
+            ajuda="A pasta de cima das pastas das atrações, em cada compartilhamento: o Projeto (do design) e o Output (do design e da edição). O caminho de cada atração é digitado na ficha dela, no Banco de atrações."
+            resumo="o caminho de cada atração é à mão, na ficha"
+          >
+            {raizes.length ? (
+              <ul className="cfg-atr-caminhos">
+                {raizes.map((r) => (
+                  <LinhaDoCaminho key={`${r.area}-${r.volume}`} id={`${r.area}-${r.volume.toLowerCase()}`} nome={NOME_DA_AREA[r.area]} caminho={noSistema(r.caminho)} nota={`no ${r.volume} · ${plural(r.atracoes, 'atração', 'atrações')}`} />
+                ))}
+              </ul>
+            ) : (
+              <Vazio pequeno>nenhuma atração com pasta</Vazio>
+            )}
+          </SecaoDaConfiguracao>
+
+          <SecaoDaConfiguracao
+            id="cfg-bases-da-edicao"
+            icone="edicao"
+            titulo="Bases da edição"
+            conta={{ n: bases.length, rotulo: plural(bases.length, 'base', 'bases') }}
+            ajuda="Por onde a edição manda as bases para o design trabalhar. A praça da claquete escolhe a pasta: a SP vai para EDIT SP, as outras para EDIT RJ. O PROMeiro mostra o caminho para copiar, na Pauta e no card da Produção; não cria pastas."
+            resumo="cada praça usa a sua"
+          >
+            <ul className="cfg-atr-caminhos">
+              {bases.map((b) => (
+                <LinhaDoCaminho key={b.pasta} id={b.pasta.toLowerCase().replace(' ', '-')} nome={b.pasta} caminho="" nota={b.pracas.length ? `praças: ${b.pracas.join(', ')}` : 'nenhuma praça'} />
+              ))}
+            </ul>
+            <div className="cfg-atr-regra" data-pasta="edicao">
+              <b>A regra</b>
+              <CaminhoEmPilulas padrao={REGRA_DAS_BASES} />
+              {exemplo && <BasesDaEdicao praca={praca} atracao={exemplo.nome} categoria={exemplo.categoria} claquete={`${exemplo.keys[0]?.key ?? exemplo.nome} ${hojeNaClaquete()}`} trocarPraca={setPraca} exemplo />}
+            </div>
+          </SecaoDaConfiguracao>
+
+          <SecaoDaConfiguracao
+            id="cfg-compartilhamentos"
+            icone="chip"
+            titulo="Compartilhamentos"
+            conta={{ n: compartilhamentos.length, rotulo: plural(compartilhamentos.length, 'compartilhamento', 'compartilhamentos') }}
+            ajuda="Os compartilhamentos de rede em que ficam as pastas das atrações: no Windows, o caminho de rede (o servidor vem da configuração do PROMeiro); no Mac, o volume montado em /Volumes."
+            resumo="as raízes escolhem daqui"
+          >
+            {compartilhamentos.length ? (
+              <ul className="cfg-atr-caminhos">
+                {compartilhamentos.map((c) => (
+                  <LinhaDoCaminho key={c.volume} id={c.volume.toLowerCase().replace(/_/g, '-')} nome={c.volume} caminho={SISTEMA_DE_QUEM_VE === 'mac' ? c.mac : c.win || c.mac} nota={[`Mac: ${c.mac}`, NOME_DA_AREA[c.area]].join(' · ')} />
+                ))}
+              </ul>
+            ) : (
+              <Vazio pequeno>nenhuma atração com pasta</Vazio>
+            )}
+          </SecaoDaConfiguracao>
+        </>
+      )}
     </>
   );
 }
@@ -719,7 +1018,7 @@ export function CampoDaPasta({ nome, valor, salvar, contexto, referencias }: { n
 }
 
 /** A ficha da atração, no card aberto: o nome, as keys, a categoria, as pastas por área e o acervo; na página, com a
-    importação do CSV (`comImportacao`). Fora da página, a `FichaDaAtracaoNoCard`. */
+    importação do CSV (`comImportacao`). */
 export function FichaDaAtracao({
   a,
   comOAcervo,

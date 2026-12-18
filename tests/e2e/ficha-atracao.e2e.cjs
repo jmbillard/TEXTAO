@@ -1,4 +1,4 @@
-// Ponta a ponta da ficha da atração (#57; desde o #220, na Configuração › Atrações, no card aberto), rodado à parte do vitest: `npm run e2e:ficha`.
+// Ponta a ponta da ficha da atração (#57; desde o #220 no card aberto; hoje, no Banco de atrações da Fila, aberto pelo "Abrir o banco" da Configuração › Atrações), rodado à parte do vitest: `npm run e2e:ficha`.
 //
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, dados fictícios, nada sai para a rede), com o acervo
 // de artes ligado a um Postgres do Teable falso: as rotas /api/acervo/* são as de verdade. A lista dos cadastros vem
@@ -234,9 +234,14 @@ async function abrir(navegador, url, opcoes, { admin = true, email = LIA } = {})
   const p = await ctx.newPage();
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));
-  // #220: a ficha da atração mora na Configuração › Atrações, no card aberto
+  // #220: a ficha da atração mora no Banco de atrações da Fila (o "Abrir o banco" da Configuração), no card aberto
   await p.goto(`${url}#/configuracao/atracoes`);
-  await p.locator('.cfg-ta-linha .c-acervo', { hasText: 'artes' }).first().waitFor({ state: 'attached' });
+  await p.evaluate(() => localStorage.setItem('promeiro:banco:vista', 'tabela'));
+  await p.getByRole('button', { name: 'Abrir o banco' }).click();
+  // a Fila sem roteiro abre o convite do tour, que fecha no primeiro clique fora: sai antes
+  const convite = p.getByRole('button', { name: 'Agora não' });
+  await convite.waitFor({ timeout: 3000 }).then(() => convite.click(), () => {});
+  await p.locator('.cfg-ta-linha .c-acervo', { hasText: 'artes' }).first().waitFor({ state: 'attached', timeout: 15000 });
   return { ctx, p, erros };
 }
 
@@ -556,7 +561,7 @@ async function avisosNoComputador(navegador, url, tema) {
   await conf.locator('h2', { hasText: 'Novela Fictícia' }).waitFor();
   assert.equal(await conf.locator('.conf-aviso', { hasText: 'outra atração' }).count(), 0);
   assert.equal(await conf.locator('.conf-aviso button', { hasText: 'mesmo' }).count(), 0, 'na novela, os caminhos conferem');
-  assert.equal((await p.locator('.trilha-cad').textContent()).replace(/\s+/g, ' ').trim(), 'AtraçõesNovela FictíciaImportar acervo', 'a trilha é a da novela');
+  assert.equal((await p.locator('.trilha-cad').textContent()).replace(/\s+/g, ' ').trim(), 'Banco de atraçõesNovela FictíciaImportar acervo', 'a trilha é a da novela');
   await conf.locator('.conf-topo .botao', { hasText: 'Cancelar' }).click();
   assert.deepEqual(erros, [], `avisos ${nome}: erros na página`);
   await ctx.close();
@@ -581,7 +586,7 @@ async function soltarNoComputador(navegador, url, tema) {
   await area.evaluate((el) => el.dispatchEvent(new DragEvent('drop', { dataTransfer: window.__csv, bubbles: true, cancelable: true })));
   const conf = p.locator('.conferencia');
   await conf.waitFor();
-  assert.equal(p.url().endsWith('#/configuracao/atracoes'), true, 'o CSV não foi para a fila');
+  assert.equal(await p.locator('.soltar').count(), 0, 'o CSV não foi para a fila');
   assert.equal(await placar(p), '2 novas · 0 completam o acervo · 1 já no acervo · 1 fica de fora');
   await capturar(p, `importar-conferir-novela-${nome}`);
   await conf.locator('.conf-pe .botao', { hasText: 'Gravar 2 no acervo' }).click();

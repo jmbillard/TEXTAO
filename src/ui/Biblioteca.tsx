@@ -101,8 +101,11 @@ interface Props {
   chegou: number;
   /** Arquivo sendo lido agora, quando a leitura demora (OCR). */
   lendo: { nome: string; detalhe: string } | null;
-  /** A atração nova na Configuração › Atrações (#220), com a claquete (ou o nome e a key). */
+  /** A atração nova no Banco de atrações (#220), com a claquete (ou o nome e a key). */
   cadastrarAtracao: (inicio: { claquete?: string } & Partial<AtracaoNova>) => void;
+  /** Chega com o Banco de atrações aberto na Agenda (o "Abrir o banco" da Configuração) e, com o nome, a key ou a
+      claquete, com a atração nova aberta nele. */
+  banco?: { claquete?: string } & Partial<AtracaoNova>;
   /** Abre a aba Filmes (as prévias de filmes). */
   filmes?: () => void;
   /** A Configuração (só administradores): o item no menu do perfil. */
@@ -1075,11 +1078,11 @@ const DA_SEMANA_NA_SANFONA = '.agenda-dia-aberto > li';
 
 /** As frases do convite ao lado do título: as de hoje, menos a que repetiria o título "Fila em dia". */
 
-export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, receberArquivos, criar, avisar, identidade, definirPerfil, novos, falhas, tirarFalha, chegou, lendo, cadastrarAtracao, filmes, configuracao, correcoes, pauta, producoes, campanhas, roteiros: irAosRoteiros, buscaInicial = '', seletorDeArea, hoje }: Props) {
+export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, receberArquivos, criar, avisar, identidade, definirPerfil, novos, falhas, tirarFalha, chegou, lendo, cadastrarAtracao, filmes, configuracao, correcoes, pauta, producoes, campanhas, roteiros: irAosRoteiros, buscaInicial = '', seletorDeArea, hoje, banco }: Props) {
   const [roteiros, setRoteiros] = useState<Resumo[] | null>(null);
   const [busca, setBusca] = useBuscaDaTela(buscaInicial);
   // a aba da Agenda: o critério ou, para quem vê a Configuração › Atrações, o banco de atrações (#510)
-  const aba = useAbaDaAgenda(temCadastros() && minhasPaginasDaConfiguracao().some((p) => p.id === 'atracoes'), () => setBusca(''));
+  const aba = useAbaDaAgenda(temCadastros() && minhasPaginasDaConfiguracao().some((p) => p.id === 'atracoes'), () => setBusca(''), banco ? 'banco' : undefined);
   const celular = useTelaDeCelular();
   // tirar da fila: some na hora, mas só é apagado depois de alguns segundos, para dar tempo de desfazer
   const [saindo, setSaindo] = useState<Resumo | null>(null);
@@ -1347,8 +1350,14 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
   // durante o "desfazer" a fila já fica como vai ficar (sem trocar de tela de novo quando o prazo acaba)
   const vazio = roteiros !== null && !todos.length && !falhas.length && !lendo;
   // a Agenda aparece com algum roteiro no Trello; nela, o banco de atrações quando é a aba escolhida
-  const comAgenda = !vazio && !!roteiros && todos.some(noTrello);
+  // quem chega pedindo o banco (o "Abrir o banco" da Configuração) o vê mesmo sem roteiro no Trello
+  const comAgenda = roteiros !== null && ((!vazio && todos.some(noTrello)) || (!!banco && aba.atual === 'banco'));
   const noBanco = comAgenda && aba.atual === 'banco';
+  // quem chega pedindo o banco vai direto a ele, que fica embaixo da fila
+  useEffect(() => {
+    if (banco && noBanco) document.querySelector('.banco-na-agenda')?.scrollIntoView({ block: 'start' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só na chegada
+  }, [noBanco]);
   // com o banco aberto, a lupa busca nele: a fila fica inteira
   const termo = noBanco ? '' : semAcento(busca.trim());
   // a conta do topo e os filtros olham só o que ainda pede trabalho: o que foi ao ar ou já está no Trello fica de fora
@@ -1589,7 +1598,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
       </main>
       {comAgenda &&
         (aba.atual === 'banco' ? (
-          <BancoNaAgenda abas={abasDaAgenda} busca={busca} setBusca={setBusca} avisar={avisar} celular={celular} />
+          <BancoNaAgenda abas={abasDaAgenda} busca={busca} setBusca={setBusca} avisar={avisar} celular={celular} inicio={banco} />
         ) : (
           <NoTrello lista={enviados} busca={busca} eu={eu} criterio={aba.atual} abas={abasDaAgenda} andamento={andamento} abrir={abrir} tirar={tirar} corrigir={(r) => ((r.podeEditar || r.meu || aberto) && !ehDoTour(r.id) ? (liberada) => void corrigirALiberacao(r, liberada) : undefined)} />
         ))}

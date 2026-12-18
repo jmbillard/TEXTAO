@@ -761,6 +761,20 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 .cfg-atr-sem-lista { padding: 0 12px 8px; border-top: 1px solid var(--regua); animation: cfg-atr-abre 0.22s var(--suave); }
 @keyframes cfg-atr-abre { from { opacity: 0; transform: translateY(-4px); } }
 
+/* a página Atrações (só de leitura): as categorias, as raízes, as bases e os compartilhamentos, em linhas com régua */
+.cfg-atr-categorias, .cfg-atr-caminhos { margin: 0; padding: 0; list-style: none; }
+.cfg-atr-categoria { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px 0; border-bottom: 1px solid var(--regua); }
+.cfg-atr-categoria:last-child { border-bottom: 0; }
+.cfg-atr-categoria-nome { flex: auto; min-width: 0; font: 600 14.5px var(--sans); color: var(--tinta); overflow-wrap: anywhere; }
+.cfg-atr-categoria-nome i { font-weight: 400; color: var(--tinta3); }
+.cfg-atr-categoria-n { flex: none; font: 400 13px var(--sans); color: var(--tinta3); white-space: nowrap; }
+.cfg-atr-caminhos > .cfg-atr-raiz:first-child { border-top: 0; }
+.cfg-atr-raiz code { overflow-wrap: anywhere; word-break: break-word; line-height: 1.45; }
+.cfg-atr-raiz .copiar-caminho-icone { flex: none; }
+.cfg-atr-regra { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--regua); min-width: 0; }
+.cfg-atr-regra > b { font: 600 14.5px var(--sans); color: var(--tinta); }
+.cfg-atr-regra .bases-da-edicao { margin: 0; }
+
 /* a tabela das atrações, agrupada pela categoria: o mesmo desenho da tabela das pessoas */
 .cfg-tabela-atracoes { --colunas: minmax(0, 1.2fr) minmax(0, 1.3fr) minmax(0, 0.6fr) auto; background: var(--papel); border: 1px solid var(--regua); border-radius: 14px; padding-bottom: 6px; }
 .cfg-ta-cabeca, .cfg-ta-linha { display: grid; grid-template-columns: var(--colunas); align-items: center; column-gap: 12px; padding: 0 16px; }
@@ -785,7 +799,7 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 .key.em-conflito, .em-conflito .key { background: color-mix(in srgb, var(--ultra) 14%, var(--papel)); color: var(--ultra-tinta); }
 .cfg-atr-pastas { display: inline-flex; gap: 10px; }
 .cfg-atr-pasta { display: inline-flex; align-items: center; gap: 4px; font: 600 11.5px var(--mono); color: var(--tinta2); }
-.cfg-atr-pasta.falta { color: var(--falta); }
+.cfg-atr-pasta.sem-pasta { color: var(--falta); }
 
 /* a ficha da atração, no card aberto */
 .cfg-ficha-atracao { padding: 22px 26px 24px; display: flex; flex-direction: column; gap: 16px; }

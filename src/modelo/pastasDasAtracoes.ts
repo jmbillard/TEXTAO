@@ -86,3 +86,81 @@ export function pastasCalculadas(f: Record<string, unknown>, servidores: Servido
   }
   return saida;
 }
+
+/** Os compartilhamentos que as pastas das atrações usam, pela mesma regra: o Projeto no VFX ou no promo_ber, o Output
+    no EDIT_IN_PLACE. O Mac monta cada um em /Volumes/<VOLUME>. */
+export const COMPARTILHAMENTOS_DAS_PASTAS = [
+  { area: 'projeto', volume: 'VFX', mac: '/Volumes/VFX' },
+  { area: 'projeto', volume: 'promo_ber', mac: '/Volumes/PROMO_BER' },
+  { area: 'output', volume: 'EDIT_IN_PLACE', mac: '/Volumes/EDIT_IN_PLACE' },
+] as const;
+type Compartilhamento = (typeof COMPARTILHAMENTOS_DAS_PASTAS)[number];
+
+/** As pastas de uma atração como a página lê (o Projeto e o Output, no jeito que o cadastro escreve). */
+interface PastasDeUmaAtracao {
+  projeto: string;
+  saida: string;
+}
+
+/** A raiz de uma área num compartilhamento: a pasta que todas as atrações dele dividem. */
+export interface RaizDaPasta {
+  area: Compartilhamento['area'];
+  volume: string;
+  caminho: string;
+  atracoes: number;
+}
+
+/** O caminho em pedaços, com o compartilhamento em que ele está (null fora dos da regra). */
+function noCompartilhamento(caminho: string, area: Compartilhamento['area']) {
+  const p = caminho.trim().replace(/\\/g, '/');
+  const m = /^\/\/([^/]+)\/([^/]+)(\/.*)?$/.exec(p) ?? /^\/Volumes\/()([^/]+)(\/.*)?$/i.exec(p);
+  if (!m) return null;
+  const c = COMPARTILHAMENTOS_DAS_PASTAS.find((x) => x.area === area && x.volume.toLowerCase() === m[2].toLowerCase());
+  if (!c) return null;
+  const rede = p.startsWith('//');
+  // a pasta de cima: sem a da atração (a última) e sem nada a partir do primeiro token
+  const resto = (m[3] ?? '').split('/').filter(Boolean);
+  const comToken = resto.findIndex((s) => s.includes('{'));
+  const acima = comToken < 0 ? resto.slice(0, -1) : resto.slice(0, comToken);
+  return { c, servidor: m[1], rede, raiz: rede ? `//${m[1]}/${m[2]}` : `/Volumes/${m[2]}`, acima };
+}
+
+const PASTA_DA_AREA = { projeto: 'projeto', output: 'saida' } as const;
+
+/** As raízes das pastas: em cada compartilhamento de cada área, a parte do caminho que as atrações dele dividem (no
+    Windows com a barra dele). Só os compartilhamentos que alguma atração usa, na ordem da regra. */
+export function raizesPorCompartilhamento(pastas: readonly PastasDeUmaAtracao[]): RaizDaPasta[] {
+  return COMPARTILHAMENTOS_DAS_PASTAS.flatMap((c): RaizDaPasta[] => {
+    const nele = pastas.map((p) => noCompartilhamento(p[PASTA_DA_AREA[c.area]], c.area)).filter((x) => x?.c === c);
+    if (!nele.length) return [];
+    const primeiro = nele[0]!;
+    let comum = primeiro.acima;
+    for (const x of nele) {
+      let i = 0;
+      while (i < comum.length && i < x!.acima.length && comum[i].toLowerCase() === x!.acima[i].toLowerCase()) i++;
+      comum = comum.slice(0, i);
+    }
+    const caminho = [primeiro.raiz, ...comum].join('/');
+    return [{ area: c.area, volume: c.volume, caminho: primeiro.rede ? caminho.replace(/\//g, '\\') : caminho, atracoes: nele.length }];
+  });
+}
+
+/** Um compartilhamento das pastas: o caminho de rede no Windows ('' sem o servidor conhecido) e o volume no Mac. */
+export interface CompartilhamentoDasPastas {
+  area: Compartilhamento['area'];
+  volume: string;
+  win: string;
+  mac: string;
+  atracoes: number;
+}
+
+/** Os compartilhamentos da regra que alguma atração usa: o servidor do Windows sai dos caminhos de rede das próprias
+    atrações (é o da configuração, que a fórmula põe), o Mac sai da regra. */
+export function compartilhamentosDasPastas(pastas: readonly PastasDeUmaAtracao[]): CompartilhamentoDasPastas[] {
+  return COMPARTILHAMENTOS_DAS_PASTAS.flatMap((c): CompartilhamentoDasPastas[] => {
+    const nele = pastas.map((p) => noCompartilhamento(p[PASTA_DA_AREA[c.area]], c.area)).filter((x) => x?.c === c);
+    if (!nele.length) return [];
+    const servidor = nele.find((x) => x!.rede)?.servidor;
+    return [{ area: c.area, volume: c.volume, win: servidor ? `\\\\${servidor}\\${c.volume}` : '', mac: c.mac, atracoes: nele.length }];
+  });
+}

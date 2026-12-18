@@ -38,7 +38,7 @@ const TELAS = {
   card: {
     fontes: ui(
       'ProducaoAberta', 'CardAberto', 'ConversaDoCard', 'TextoDoCard', 'DescricaoDoCard', 'AnexosDoCard', 'ArquivosDaConversa', 'MensagemDeVoz', 'ImagemEmTelaCheia',
-      'LinhaDoTempoDoCard', 'FichaDaAtracaoNoCard', 'VersoesDaClaquete', 'CodigoDasVersoes', 'pecasDoCard', 'cabecaDoCard', 'artesDoCard', 'apagarDoCard', 'useDicasNoCard',
+      'LinhaDoTempoDoCard', 'VersoesDaClaquete', 'CodigoDasVersoes', 'pecasDoCard', 'cabecaDoCard', 'artesDoCard', 'apagarDoCard', 'useDicasNoCard',
       'Dica', 'TextoParaLer', 'BarraDasArtes', 'BolinhasDaArte', 'CaminhosDaArte', 'CampoDeCaminho', 'MarcaDoPalpite', 'marcaDoPalpite', 'ArtesQueRecolhem', 'arteAcesa', 'semRolagemLateral', 'Riscado', 'riscos', 'ValorDoSeletor',
     ),
     baterias: [

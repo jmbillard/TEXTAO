@@ -18,25 +18,30 @@ export function abaLembrada(opcoes: readonly AbaDaAgenda[]): AbaDaAgenda {
   }
 }
 
+/** Guarda a aba escolhida no navegador e a devolve. */
+function lembrar(aba: AbaDaAgenda): AbaDaAgenda {
+  try {
+    localStorage.setItem(CHAVE_DA_ABA, aba);
+  } catch {
+    /* sem armazenamento: vale só nesta sessão */
+  }
+  return aba;
+}
+
 /**
  * A aba da Agenda da Fila: o critério (exibição, entrada ou entrega) ou, para quem vê a Configuração › Atrações (as
  * mesmas permissões da ficha), o banco de atrações (#510), como o banco na agenda de filmes. A escolha fica no
  * navegador. Entre o banco e a agenda, a lupa troca de lugar: trocar limpa a busca. Sem a permissão, o banco escolhido
- * vale como a exibição, sem limpar nada.
+ * vale como a exibição, sem limpar nada. `pedida`: a aba que quem chega pede (o "Abrir o banco" da Configuração).
  */
-export function useAbaDaAgenda(verBanco: boolean, limparABusca: () => void) {
+export function useAbaDaAgenda(verBanco: boolean, limparABusca: () => void, pedida?: AbaDaAgenda) {
   const opcoes = verBanco ? COM_O_BANCO : CRITERIOS;
-  const [escolhida, setEscolhida] = useState(() => abaLembrada(opcoes));
+  const [escolhida, setEscolhida] = useState(() => (pedida && opcoes.includes(pedida) ? lembrar(pedida) : abaLembrada(opcoes)));
   const atual = entre(escolhida, opcoes);
   const mudar = (a: AbaDaAgenda) => {
     if (a === atual) return;
-    setEscolhida(a);
+    setEscolhida(lembrar(a));
     if (a === 'banco' || atual === 'banco') limparABusca();
-    try {
-      localStorage.setItem(CHAVE_DA_ABA, a);
-    } catch {
-      /* sem armazenamento: vale só nesta sessão */
-    }
   };
   return { atual, opcoes, mudar };
 }
