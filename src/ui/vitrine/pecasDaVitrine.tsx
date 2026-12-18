@@ -51,6 +51,8 @@ import { BlocoDasProducoes } from '../BlocoDasProducoes';
 import { ValorDoSeletor } from '../ValorDoSeletor';
 import { EscolhaDoEstilo } from '../EstiloVisual';
 import { RecomecarADemo } from '../RecomecarADemo';
+import { MenuDoPerfil, type CaminhoDoMenu } from '../MenuDoPerfil';
+import { PaginaDasPreferencias } from '../PaginaDasPreferencias';
 import { EtiquetaDaCampanha } from '../EtiquetaDaCampanha';
 import { EtiquetaDoCard, EtiquetasDoCard } from '../Etiquetas';
 import { Presentes } from '../Filmes';
@@ -523,6 +525,23 @@ function VagasQueAbrem() {
 }
 
 const v = (nome: string, Peca: () => ReactNode, extra: Partial<Variacao> = {}): Variacao => ({ nome, Peca, ...extra });
+
+/** O menu do perfil aberto, no painel do avatar, com uma pessoa fictícia. */
+const CAMINHOS_DO_MENU: CaminhoDoMenu[] = [
+  { nome: 'Tour desta tela', icone: 'etapas', ir: nada },
+  { nome: 'Preferências', icone: 'pessoa', ir: nada },
+  { nome: 'Configuração', icone: 'ajustes', ir: nada, ponto: 'há novidade nas Pessoas' },
+  { nome: 'Vitrine', icone: 'paginas', ir: nada },
+];
+function PainelDoPerfil({ areas, papel, caminhos }: { areas?: string[]; papel: string; caminhos: CaminhoDoMenu[] }) {
+  return (
+    <div className="perfil-painel" style={{ position: 'static' }}>
+      <div className="perfil-painel-rolar">
+        <MenuDoPerfil pessoa={{ nome: 'Ana Exemplo', email: 'ana.exemplo@exemplo.com' }} sair={nada} areas={areas} papel={papel} caminhos={caminhos} />
+      </div>
+    </div>
+  );
+}
 
 /** Uma Produção sem atração fictícia das Pendências (#597). */
 const producaoSemAtracao = (id: string, claquete: string, praca: string, o: Partial<ProducaoDasPendencias> = {}): ProducaoDasPendencias => ({ id, claquete, praca, codigo: id, url: 'https://trello.com/c/ficticio', entrega: '2026-12-18T21:00:00.000Z', faltas: ['atracao'], roteiro: null, ...o });
@@ -1071,6 +1090,19 @@ export const VITRINE: Record<string, NaVitrine> = {
     ],
   },
   RoteiroDaDemonstracao: { grupo: 'estado', sem: 'Só aparece na instância de demonstração (DEMO=1): fora dela, a peça não desenha nada.' },
+  MenuDoPerfil: {
+    grupo: 'topo',
+    nota: 'O miolo do menu, no painel do avatar. O Tema muda a sua preferência, como no menu de verdade.',
+    variacoes: [
+      v('do administrador', () => <PainelDoPerfil areas={['Designer', 'Redator', 'Editor']} papel="Administrador" caminhos={CAMINHOS_DO_MENU} />),
+      v('do Convidado', () => <PainelDoPerfil papel="Convidado · só vê" caminhos={CAMINHOS_DO_MENU.filter((c) => c.nome === 'Preferências')} />),
+    ],
+  },
+  PaginaDasPreferencias: {
+    grupo: 'configuracao',
+    nota: 'Escolher aqui muda a sua preferência, como na Configuração.',
+    variacoes: [v('a página', () => <div className="cfg"><PaginaDasPreferencias email="ana.exemplo@exemplo.com" /></div>, { largo: true })],
+  },
   RecomecarADemo: {
     grupo: 'botoes',
     nota: 'Só na demonstração e só do administrador. Aqui, o "Recomeçar agora" pediria ao servidor, que fora dela responde que não existe.',

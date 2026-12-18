@@ -92,7 +92,7 @@ const TELAS = {
   },
   configuracao: {
     fontes: ui(
-      'Configuracao', 'AtracoesDaConfiguracao', 'CartaoDoTeamsDaConfiguracao', 'ColunaDaConfiguracao', 'EscalaDaArteDaConfiguracao', 'EtiquetasDaConfiguracao', 'HistoricoDaConfiguracao',
+      'Configuracao', 'AtracoesDaConfiguracao', 'CartaoDoTeamsDaConfiguracao', 'ColunaDaConfiguracao', 'PaginaDasPreferencias', 'EscalaDaArteDaConfiguracao', 'EtiquetasDaConfiguracao', 'HistoricoDaConfiguracao',
       'PapeisDaConfiguracao', 'PautaEEscalaDaConfiguracao', 'PessoasDaConfiguracao', 'PortainerDaConfiguracao', 'SistemaDaConfiguracao', 'TeamsDaConfiguracao', 'TrelloEPracasDaConfiguracao',
       'TurnosDaConfiguracao', 'ViradaDaConfiguracao', 'estadoDaConfiguracao', 'FichaDaAtracao', 'ImagemDaAtracao', 'cadastroDeAtracao', 'CadastrosDaEquipe', 'Padeiros', 'PadeirosDaConfiguracao',
       'IlhasNosCadastros', 'CampoDaIlha', 'pecasDosCadastros', 'pecasDaConfiguracao', 'CorrecaoDeGrafia', 'SenhaDaRede', 'ProtecaoDaTela', 'TelaDeEspera', 'PessoasDaDemo', 'correcoes', 'SeloDaPraca',
@@ -108,7 +108,7 @@ const TELAS = {
     baterias: ['vitrine-fiel', 'menus-sem-sombra', 'sugestoes-risco', 'sem-sublinhado', 'seletor-do-card'],
   },
   'topo-e-perfil': {
-    fontes: ui('BuscaDaTela', 'BuscaNaLupa', 'Apelido', 'EstiloVisual', 'tema', 'Atalhos'),
+    fontes: ui('BuscaDaTela', 'BuscaNaLupa', 'Apelido', 'EstiloVisual', 'tema', 'Atalhos', 'MenuDoPerfil'),
     baterias: ['busca-no-topo', 'escrita', 'temas'],
   },
   enfeites: {

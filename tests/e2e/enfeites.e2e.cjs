@@ -39,6 +39,15 @@ const NATAL = '2026-12-10T15:00:00-03:00';
 const DIA_31 = '2026-12-31T22:00:00-03:00';
 const DIA_1 = '2027-01-01T10:00:00-03:00';
 
+/** Vai às Preferências da Configuração pelo menu do perfil e devolve o interruptor dos enfeites. */
+async function abrirPreferencias(p) {
+  await p.locator('.barra-topo .perfil-botao').click();
+  await p.locator('.perfil-painel .perfil-link', { hasText: 'Preferências' }).click();
+  const interruptor = p.getByRole('switch', { name: /Enfeites de Natal/ });
+  await interruptor.waitFor();
+  return interruptor;
+}
+
 async function abrir(b, s, { quando, hash = '#/', celular = false, email = LIA, reduzido = false }) {
   const ctx = await b.newContext({ ...(reduzido ? { reducedMotion: 'reduce' } : {}), viewport: celular ? { width: 390, height: 844 } : { width: 1440, height: 900 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(celular ? { isMobile: true, hasTouch: true } : {}) });
   await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url: s.url }]);
@@ -306,19 +315,20 @@ async function rodar() {
       await ctx.close();
     }
 
-    /* ---------- 5. o perfil desliga, e fica desligado ao recarregar ---------- */
+    /* ---------- 5. as Preferências desligam, e fica desligado ao recarregar ---------- */
     {
       const { ctx, p, erros } = await abrir(b, s, { quando: NATAL });
       await p.locator('.hoje-arranjo').waitFor();
       await desenhada(p, '.lampada');
-      await p.locator('.barra-topo .perfil-botao').click();
-      const escolha = p.getByRole('radiogroup', { name: 'Enfeites' });
-      await escolha.waitFor();
-      assert.equal(await escolha.getByRole('radio', { name: 'Ligados', exact: true }).getAttribute('aria-checked'), 'true');
-      await escolha.getByRole('radio', { name: 'Desligados' }).click();
-      await p.locator('.enfeites').first().waitFor({ state: 'detached' });
+      const escolha = await abrirPreferencias(p);
+      assert.equal(await escolha.getAttribute('aria-checked'), 'true', 'ligados de fábrica');
+      await escolha.click();
+      await p.waitForFunction(() => localStorage.getItem('promeiro.enfeites') === 'desligados');
+      await p.goBack();
+      await p.locator('.hoje-arranjo').waitFor();
+      await p.waitForTimeout(800);
       assert.equal(await p.locator('.enfeites').count(), 0, 'nem a cabeça nem as bolas do logo');
-      ok('o perfil do Hoje desliga: os enfeites somem na hora, também as bolas do logo');
+      ok('as Preferências desligam: de volta ao Hoje, sem os enfeites, também sem as bolas do logo');
       await p.reload();
       await p.locator('.hoje-arranjo').waitFor();
       await p.waitForTimeout(800);
@@ -329,8 +339,8 @@ async function rodar() {
       await p.waitForTimeout(800);
       assert.equal(await p.locator('.enfeites').count(), 0, 'desligados também na Fila');
       ok('continuam desligados ao recarregar, no Hoje e na Fila');
-      await p.locator('.barra-topo .perfil-botao').click();
-      await p.getByRole('radiogroup', { name: 'Enfeites' }).getByRole('radio', { name: 'Ligados', exact: true }).click();
+      await (await abrirPreferencias(p)).click();
+      await p.goBack();
       await p.locator('.bib-marca .bolas-do-logo .bola').first().waitFor();
       assert.equal(await p.evaluate(() => localStorage.getItem('promeiro.enfeites')), null);
       ok('ligados de novo, voltam e nada fica guardado');

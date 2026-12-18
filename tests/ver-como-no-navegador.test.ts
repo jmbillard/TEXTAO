@@ -36,8 +36,8 @@ describe('o "ver como" vale no app inteiro (#404)', () => {
     expect([pode('configuracao'), souAdministrador(), minhasPaginasDaConfiguracao().length > 0, minhasAreasDeTrabalho()]).toEqual([true, true, true, ['designer', 'redator', 'editor']]);
     escolherVerComo('editor');
     expect(vendoComo()?.id).toBe('editor');
-    // da Configuração, só as Atrações (quem cadastra) e o Teams (os filmes), como o Editor de verdade
-    expect([pode('configuracao'), pode('editar'), souAdministrador(), minhasPaginasDaConfiguracao().map((p) => p.id)]).toEqual([false, true, false, ['atracoes', 'teams']]);
+    // da Configuração, as Preferências (de todo mundo), as Atrações (quem cadastra) e o Teams (os filmes), como o Editor de verdade
+    expect([pode('configuracao'), pode('editar'), souAdministrador(), minhasPaginasDaConfiguracao().map((p) => p.id)]).toEqual([false, true, false, ['preferencias', 'atracoes', 'teams']]);
     expect(papelDeQuemUsa()).toEqual({ id: 'editor', nome: 'Editor' });
     expect(minhasAreasDeTrabalho()).toEqual(['designer', 'editor']);
     expect(funcaoDeQuemUsa()).toBe('editor');

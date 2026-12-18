@@ -437,10 +437,12 @@ export const souAdministrador = () => armazenamento.tipo === 'servidor' && permi
 /** O Administrador de verdade (o papel, não a permissão), agindo como ele mesmo (fora do "ver como"): a regra do
     `administraDeVerdade` do servidor, para o que é só dele (as Pendências, #594). */
 export const souAdministradorDeVerdade = () => armazenamento.tipo === 'servidor' && !vista && meuPapel?.id === ADMIN;
-/** As páginas da Configuração que quem está usando vê (#218): nenhuma, e a Configuração não aparece no menu. */
 /** O que esta instância tem, para as páginas da Configuração (#436): o Trello, a tela dos Filmes e (#437) o Teams. */
 export const instanciaDasPaginas = () => ({ trello: temConector('trello'), filmes: haTelaDeFilmes(), teams: temConector('teams'), demonstracao: ehDemonstracao() });
-export const minhasPaginasDaConfiguracao = () => (armazenamento.tipo === 'servidor' ? paginasQueVe(permissoesQueValem(), instanciaDasPaginas()) : []);
+/** As permissões que abrem páginas da Configuração: sem servidor, nenhuma (só as Preferências, guardadas no aparelho). */
+export const permissoesDaConfiguracao = () => (armazenamento.tipo === 'servidor' ? permissoesQueValem() : []);
+/** As páginas da Configuração que quem está usando vê (#218): as Preferências sempre, até sem servidor. */
+export const minhasPaginasDaConfiguracao = () => paginasQueVe(permissoesDaConfiguracao(), instanciaDasPaginas());
 /** Quem vê a Correção de grafia (#114): quem tem a manutenção, fora da demonstração (#583: ela lê a pauta do Teable). */
 export const haCorrecaoDeGrafia = () => !ehDemonstracao() && pode('manutencao');
 /** Quem está usando monta a pauta (#123; o Produtor, #203): vê e usa o "Montar a pauta". */

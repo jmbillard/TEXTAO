@@ -1202,7 +1202,7 @@ async function apelidoNaAgenda(navegador, url, api, conferir) {
     await ficha.locator('.cu-original').waitFor({ state: 'detached', timeout: 5000 });
     conferir(!(await nome()).includes('FINAL') && (await nome()).includes('SERIE'), rotulo(`"voltar ao original" devolve a claquete (${await nome()})`));
     await fecharFicha();
-    // "Mostrar o código das versões" desligado no menu do perfil: só o nome, em todos os cards (a V2 fica)
+    // "Mostrar o código das versões" desligado nas Preferências: só o nome, em todos os cards (a V2 fica)
     await mostrarOCodigo(p, false);
     conferir((await nome()) === claquete && (await nomeDe(doCodigo)) === `${comCodigo} V2`, rotulo(`desligado: só o nome e a versão do roteiro (${await nomeDe(doCodigo)})`));
     conferir((await p.locator('.secao-trello .sufixo-versoes').count()) === 0, rotulo('desligado: nenhum código na agenda'));
@@ -1454,14 +1454,18 @@ async function letraEVersaoNaAgenda(navegador, url, api, conferir) {
   }
 }
 
-/** Liga ou desliga "Mostrar o código das versões" no menu do perfil (#152) e fecha o menu. */
+/** Liga ou desliga "Mostrar o código das versões" (#152) nas Preferências da Configuração, pelo menu do perfil, e volta
+    à tela de antes. */
 async function mostrarOCodigo(p, ligado) {
   await p.locator('.perfil-botao').click();
-  const opcao = p.getByRole('radiogroup', { name: 'Mostrar o código das versões' }).getByRole('radio', { name: ligado ? 'Ligado' : 'Desligado', exact: true });
-  await opcao.click();
-  await p.waitForFunction((v) => document.querySelector('.escolha-codigo-versoes [aria-checked="true"]')?.textContent === v, ligado ? 'Ligado' : 'Desligado');
-  await p.keyboard.press('Escape');
-  await p.waitForTimeout(200);
+  await p.locator('.perfil-painel .perfil-link', { hasText: 'Preferências' }).click();
+  const interruptor = p.locator('.preferencia-codigo-versoes');
+  await interruptor.waitFor();
+  if ((await interruptor.getAttribute('aria-checked')) !== String(ligado)) await interruptor.click();
+  await p.waitForFunction((v) => document.querySelector('.preferencia-codigo-versoes')?.getAttribute('aria-checked') === v, String(ligado));
+  await p.goBack();
+  await p.locator('.secao-trello').first().waitFor();
+  await p.waitForTimeout(400);
 }
 
 /**

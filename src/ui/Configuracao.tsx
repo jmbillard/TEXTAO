@@ -2,11 +2,11 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { SUAVE } from './cena';
 import { semMovimento } from './util';
 import { useTopoQueVolta } from './topoQueVolta';
-import { haCorrecaoDeGrafia, ignorarNomeNovo, instanciaDasPaginas, pode, souAdministrador, temConector, type WebhookDoTeams } from '../dados/armazenamento';
+import { haCorrecaoDeGrafia, ignorarNomeNovo, instanciaDasPaginas, permissoesDaConfiguracao, pode, souAdministrador, temConector, type WebhookDoTeams } from '../dados/armazenamento';
 import { contarPendencias } from '../dados/pendencias';
 import { ehDemonstracao } from '../dados/demonstracao';
 import { ilhasRepetidas, rotuloDaIlha } from '../modelo/ilhas';
-import { PAGINAS_DA_CONFIGURACAO, paginaQueAbre, paginasQueVe, type IdDaPagina } from '../modelo/paginasDaConfiguracao';
+import { paginaQueAbre, paginasQueVe, type IdDaPagina } from '../modelo/paginasDaConfiguracao';
 import { useTelaDeCelular } from './faixa';
 import { BotaoDeVoltar } from './pecas';
 import { useIlhas } from './IlhasNosCadastros';
@@ -24,6 +24,7 @@ import { PaginaDaCorrecaoDeGrafia } from './CorrecaoDeGrafia';
 import { PaginaDoHistorico } from './HistoricoDaConfiguracao';
 import { PaginaDosPadeiros, resumoDosPadeiros, usePadeiros } from './PadeirosDaConfiguracao';
 import { PaginaDoPortainer } from './PortainerDaConfiguracao';
+import { PaginaDasPreferencias } from './PaginaDasPreferencias';
 import { PaginaDasAtracoes, resumoDasAtracoes, useAtracoes } from './AtracoesDaConfiguracao';
 import './configuracao.css';
 
@@ -56,6 +57,8 @@ interface Props {
   abrirOBanco: () => void;
   /** abre a tela Pendências (#595): só para quem as vê (`veAsPendencias`); sem ele, a coluna não tem a porta */
   pendencias?: () => void;
+  /** o e-mail de quem está usando, dono da cor nas Preferências (sem ele, a cor não aparece) */
+  email: string;
 }
 
 /** Quantos itens as Pendências têm (#595), para a bolinha da porta; 0 enquanto conta ou se a contagem falha (a porta
@@ -76,11 +79,11 @@ function useQuantasPendencias(le: boolean): number {
   return n;
 }
 
-export function Configuracao({ pagina, irPara, historico, portainer, andamento, grafia, avisar, topo, abrirOBanco, pendencias }: Props) {
+export function Configuracao({ pagina, irPara, historico, portainer, andamento, grafia, avisar, topo, abrirOBanco, pendencias, email }: Props) {
   const celular = useTelaDeCelular();
   const admin = souAdministrador();
-  // #396: os filmes abrem o Teams (o endereço do cartão dos filmes)
-  const permissoes = useMemo(() => [...new Set(PAGINAS_DA_CONFIGURACAO.flatMap((p) => p.permissoes))].filter((p) => pode(p)), []);
+  // sem servidor, nenhuma: só as Preferências
+  const permissoes = useMemo(() => permissoesDaConfiguracao(), []);
   // #436: as páginas desta instância (sem o Trello, a das praças é só "Praças"; sem os Filmes, a deles sai)
   const instancia = instanciaDasPaginas();
   const paginas = paginasQueVe(permissoes, instancia);
@@ -93,7 +96,7 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
   const naGrafia = pagina === 'grafia' && haCorrecaoDeGrafia();
   // no celular, #/configuracao é a lista das páginas
   const naLista = celular && !pagina;
-  const aberta = (noAndamento || doSistema ? 'sistema' : naGrafia ? paginaQueAbre('edicao', permissoes, instancia) : paginaQueAbre(pagina, permissoes, instancia)) ?? 'edicao';
+  const aberta = noAndamento || doSistema ? 'sistema' : paginaQueAbre(naGrafia ? 'edicao' : pagina, permissoes, instancia);
   const estado = useEstadoDaConfiguracao({ avisar, admin, permissoes, celular });
   const ilhas = useIlhas(paginas.some((p) => p.id === 'edicao'), avisar);
   const atracoes = useAtracoes(paginas.some((p) => p.id === 'atracoes'));
@@ -164,6 +167,8 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
             <PaginaDoPortainer avisar={avisar} />
           ) : naGrafia ? (
             <PaginaDaCorrecaoDeGrafia celular={celular} />
+          ) : aberta === 'preferencias' ? (
+            <PaginaDasPreferencias email={email} />
           ) : aberta === 'teams' ? (
             <PaginaDoTeams t={teams} resumo={resumos.teams} celular={celular} avisar={avisar} />
           ) : aberta === 'padeiros' ? (
@@ -284,5 +289,6 @@ function resumosDasPaginas(e: EstadoDaConfiguracao, ilhas: Parameters<typeof ilh
   const erros = e.secoes ? errosDoSistema(e.secoes) : [];
   const sistema: ResumoDaPagina = !e.secoes ? lendo : { n: erros.length, cor: erros.length ? 'falta' : 'ok', destaque: erros.join(' · '), partes: [] };
 
-  return { pessoas, edicao, design, filmes, trello, sistema };
+  // as Preferências nunca pedem atenção
+  return { preferencias: lendo, pessoas, edicao, design, filmes, trello, sistema };
 }

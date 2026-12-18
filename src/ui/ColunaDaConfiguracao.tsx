@@ -9,7 +9,7 @@ import { plural } from './util';
    atenção, a bolinha com quantos) e o Sistema separado no pé, que só ganha a bolinha quando algo está errado. Recolhe
    até ficar só com os ícones e as bolinhas; a escolha é lembrada por pessoa (as preferências, `configuracao.recolhida`).
    No celular, é a lista das páginas (a página `#/configuracao`), uma linha por página com a seta; a página aberta
-   volta a ela pelo "‹ Configuração". No alto, a porta das Pendências (#595), só de quem as
+   volta a ela pelo "‹ Configuração". No alto, as Preferências, de todo mundo, e logo abaixo a porta das Pendências (#595), só de quem as
    vê: o mesmo item, com a bolinha de quantos itens há, que leva à tela em vez de abrir uma página. */
 
 /** A porta das Pendências na coluna: quantos itens há (0, sem bolinha) e o caminho até a tela. */
@@ -88,8 +88,9 @@ export function ColunaDaConfiguracao({ paginas, aberta, resumos, irPara, celular
         )}
       </div>
       <ul className="cfg-pags">
+        {paginas.filter((p) => p.deTodos).map(item)}
         {porta}
-        {paginas.filter((p) => !p.noPe).map(item)}
+        {paginas.filter((p) => !p.noPe && !p.deTodos).map(item)}
       </ul>
       {paginas.some((p) => p.noPe) && <ul className="cfg-pags cfg-pags-pe">{paginas.filter((p) => p.noPe).map(item)}</ul>}
     </nav>

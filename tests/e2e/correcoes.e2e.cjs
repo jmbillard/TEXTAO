@@ -128,12 +128,14 @@ async function noComputador(navegador, url, teable, tema) {
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '' });
   assert.equal(await fundoEscuro(p), tema === 'dark');
 
-  // o item no menu do perfil, junto da Configuração (#604: as Duplicadas saíram do menu)
+  // fora do menu do perfil: chega-se pela Configuração › Edição, no "Abrir" da seção dela
   await p.locator('.perfil-botao').click();
   const itens = await textos(p.locator('.perfil-painel .perfil-link'));
-  const i = itens.findIndex((t) => t.startsWith('Correção de grafia'));
-  assert.ok(i > 0 && itens.slice(0, i).some((t) => t.startsWith('Configuração')), `Correção de grafia junto da Configuração: ${itens.join(' | ')}`);
-  await p.locator('.perfil-painel .perfil-link', { hasText: 'Correção de grafia' }).click();
+  assert.ok(!itens.some((t) => t.startsWith('Correção de grafia')), `sem a Correção de grafia no menu: ${itens.join(' | ')}`);
+  await p.locator('.perfil-painel .perfil-link', { hasText: 'Configuração' }).click();
+  await p.locator('.cfg-coluna .cfg-pag[data-pagina="edicao"]').click();
+  await p.locator('#cfg-grafia').waitFor();
+  await p.locator('.cfg-secao[data-secao="grafia"] .cfg-abrir').click();
   await grupo(p, 'corrigir').locator('.cor-tabela').waitFor();
   await grupo(p, 'atracoes').locator('.cor-grupo').first().waitFor();
   // #267: uma página da Configuração, ao lado da Edição (#368: era a Pauta e escala; a coluna marca a Edição)

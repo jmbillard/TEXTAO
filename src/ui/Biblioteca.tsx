@@ -1,11 +1,11 @@
-import { RecomecarADemo } from './RecomecarADemo';
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
-import { TourDestaTela } from '../tour/useTourDasTelas';
+import { Perfil } from './MenuDoPerfil';
+import type { IdDaPagina } from '../modelo/paginasDaConfiguracao';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { Riscado } from './Riscado';
 import { useAoMudar } from './aoVivo';
 import type { Falha } from '../App';
-import { apagarAoSair, armazenamento, escolherMinhaCor, haCorrecaoDeGrafia, lembrarCodigoDasVersoes, mandarParaTrello, minhasAreasDeTrabalho, minhasPaginasDaConfiguracao, novidadesNoQuadro, papelDeQuemUsa, pode, roteiroDa, souAdministrador, temCadastros, temFilmes, temTrello, type Andamento, type Resumo, versaoNova } from '../dados/armazenamento';
-import { corDe, iniciais, nomesCurtos as nomes, PALETA, primeiroNome as primeiro, registrarCores } from '../dados/cores';
+import { apagarAoSair, armazenamento, mandarParaTrello, minhasPaginasDaConfiguracao, pode, roteiroDa, temCadastros, temFilmes, temTrello, type Andamento, type Resumo, versaoNova } from '../dados/armazenamento';
+import { corDe, iniciais, nomesCurtos as nomes, primeiroNome as primeiro, registrarCores } from '../dados/cores';
 import { ouvirFila, type Fila } from '../dados/eventos';
 import { exportar, pendencias, pendenciasGuardadas, TEXTO_SEM_REDATOR, travamTrello } from '../modelo/exportar';
 import { estadoDoRedator, recusarPalpite, sugeridosDoMenu } from '../modelo/redator';
@@ -15,7 +15,6 @@ import { useGestoDaSemana } from './gestoDaSemana';
 import { BalaoLigar } from './BalaoLigar';
 import type { AtracaoNova } from './pecasDosCadastros';
 import { SeloDaVersao, SufixoDaClaquete, versoesDoResumo } from './Apelido';
-import { useCodigoDasVersoes } from './CodigoDasVersoes';
 import { nomeESeloNaTela } from '../modelo/versoesDoRoteiro';
 import { apelidoDaProducao, apelidoDoRoteiro, relerApelidos, useApelidos } from '../dados/apelidos';
 import { agruparPorDia, contaNaFila, LER_ANDAMENTO_MS, claqueteParaMostrar, eixoDaSemana, filaVisivel, inicioDaSemana, isoLocal, montarSemana, mudancasDaSemana, noTrello, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, periodoNaContagem, proximoParaRevisar as proximoDaFila, soAsPrioridades, type CardDaSemana, type CriterioDaAgenda, type EtapaDoCard, type GrupoDia, type PeDoCard } from './fila';
@@ -32,22 +31,14 @@ import { AbasDoCriterio, ItemQueAbre, Periodo, ResumoQueConta, SetasDoPeriodo, T
 import { useAbaDaAgenda } from './useAbaDaAgenda';
 import { useTrocaDeCriterio, useTrocaDeSemana } from './trocaDeSemana';
 import { Ponteiros, useMeuPonteiro, type PonteiroDeAlguem, type PosicaoPonteiro } from './ponteiros';
-import { avisarCursorMudou, CURSORES, Cursor, cursorNoMouse, escolherCursor, meuCursor, usarCursorNoMouse, usarVerPonteiros, verPonteiros } from './cursores';
-import { aplicarTema, temaSalvo, type Tema } from './tema';
-import { EscolhaDaTextura } from './TexturaDoPapel';
-import { EscolhaDoEstilo } from './EstiloVisual';
-import { useEnfeitesLigados, useTemaDaData } from './Enfeites';
-import { ligarEnfeites, type TemaDeFimDeAno } from './regrasDosEnfeites';
-import { sair, type Identidade } from '../dados/identidade';
+import { meuCursor } from './cursores';
+import type { Identidade } from '../dados/identidade';
 import type { Pessoa } from '../modelo/tipos';
 import { avisoDaSubstituicao, PerguntaDaLiberacao } from './Comparar';
-import { hashDaVitrine, podeVerAVitrine } from '../modelo/vitrine';
 import { Icone, LogoDoTrello } from './icones';
-import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { emCampo } from './BuscaNaLupa';
 import { BuscaDaTela, LupaDoTopo, useBuscaDaTela } from './BuscaDaTela';
 import { bateNoCardDaTela, bateNoRoteiroDaTela } from './buscaDoCardNaTela';
-import { AREAS } from '../modelo/areas';
 import { CaminhosDoTopo } from './SeletorDeArea';
 import { CenaDaFilaZerada, TituloEmDia, useFilaZerada } from './FilaZerada';
 import { RoteiroDaDemonstracao } from './RoteiroDaDemonstracao';
@@ -108,10 +99,8 @@ interface Props {
   banco?: { claquete?: string } & Partial<AtracaoNova>;
   /** Abre a aba Filmes (as prévias de filmes). */
   filmes?: () => void;
-  /** A Configuração (só administradores): o item no menu do perfil. */
-  configuracao?: () => void;
-  /** A Correção de grafia (#114, só administradores): o item no menu do perfil, junto de Cadastros e Configuração. */
-  correcoes?: () => void;
+  /** A Configuração (sem página, a primeira; com ela, a pedida): as Preferências e a Configuração do menu do perfil. */
+  configuracao?: (pagina?: IdDaPagina) => void;
   /** Abre a Pauta da edição (#94): no topo, para qualquer pessoa logada. */
   pauta?: () => void;
   /** montar a pauta (#123): só para a coordenação */
@@ -129,300 +118,6 @@ interface Props {
   hoje?: () => void;
 }
 
-
-/** O desenho do meu ponteiro, como os colegas o veem. Times só por escolha. */
-function EscolhaDeCursor({ email, cor }: { email: string; cor: string }) {
-  const [atual, setAtual] = useState(() => meuCursor(email));
-  useEffect(() => setAtual(meuCursor(email)), [email]);
-  const [noMouse, setNoMouse] = useState(cursorNoMouse);
-  const [ver, setVer] = useState(verPonteiros);
-  return (
-    <div className="escolha-cursor">
-      <div className="rotulo">Seu cursor, para os colegas</div>
-      <div className="escolha-cursor-grade" role="radiogroup" aria-label="Seu cursor">
-        {CURSORES.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            role="radio"
-            aria-checked={atual === c.id}
-            onClick={() => {
-              escolherCursor(c.id);
-              setAtual(c.id);
-              avisarCursorMudou();
-            }}
-          >
-            <Cursor id={c.id} cor={cor} tamanho={18} />
-            <span className="cursor-nome">{c.nome}</span>
-          </button>
-        ))}
-      </div>
-      <label className="no-mouse">
-        <input type="checkbox" checked={noMouse} onChange={(e) => { setNoMouse(e.target.checked); usarCursorNoMouse(e.target.checked); }} />
-        <span>Usar também no meu mouse</span>
-      </label>
-      <label className="no-mouse">
-        <input type="checkbox" checked={ver} onChange={(e) => { setVer(e.target.checked); usarVerPonteiros(e.target.checked); }} />
-        <span>Ver os ponteiros dos colegas</span>
-      </label>
-    </div>
-  );
-}
-
-/** A minha cor de destaque: o grifo na claquete, a orelha, o "tá vendo", o cursor e a edição junto. */
-function EscolhaDeCor({ email, cor, mudar }: { email: string; cor: string; mudar: (cor: string) => void }) {
-  const primeiroNome = (email.split('@')[0].split(/[._-]/)[0] || 'você').replace(/^./, (c) => c.toUpperCase());
-  return (
-    <div className="escolha-cor">
-      <div className="rotulo">Sua cor de destaque</div>
-      <div className="amostra-cor" style={{ '--cor': cor } as React.CSSProperties} aria-hidden="true">
-        <b>FESTA 19/11</b>
-        <span>{primeiroNome} tá vendo</span>
-      </div>
-      <div className="escolha-cor-grade" role="radiogroup" aria-label="Sua cor de destaque">
-        {PALETA.map((p) => (
-          <button key={p.cor} type="button" role="radio" aria-checked={cor === p.cor} title={p.nome} aria-label={p.nome} style={{ '--cor': p.cor } as React.CSSProperties} onClick={() => mudar(p.cor)}>
-            <Icone nome="certo" tam={13} traco={3} />
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/* #329: o Tema segue a regra do seletor com ícone, na mesma peça do Estilo e da textura: a tela (Sistema), o sol e a lua */
-const TEMAS: OpcaoDoSeletor<Tema>[] = [
-  { id: 'sistema', nome: 'Sistema', icone: <Icone nome="tela" tam={16} /> },
-  { id: 'claro', nome: 'Claro', icone: <Icone nome="sol" tam={16} /> },
-  { id: 'escuro', nome: 'Escuro', icone: <Icone nome="lua" tam={16} /> },
-];
-
-function EscolhaDeTema() {
-  const [atual, setAtual] = useState<Tema>(temaSalvo);
-  return (
-    <div className="escolha-tema">
-      <div className="rotulo">Tema</div>
-      <SeletorComIcones
-        rotulo="Tema"
-        dado="tema"
-        opcoes={TEMAS}
-        escolhida={atual}
-        escolher={(t) => {
-          aplicarTema(t);
-          setAtual(t);
-        }}
-      />
-    </div>
-  );
-}
-
-/** Os enfeites de fim de ano (só aparece quando a data tem tema): ligados (de fábrica, #310) ou não, guardado neste
-    navegador. No perfil de toda tela. */
-function EscolhaDeEnfeites() {
-  const data = useTemaDaData();
-  const ligados = useEnfeitesLigados();
-  if (!data) return null;
-  const tema: TemaDeFimDeAno = data.tema;
-  return (
-    <div className="escolha-tema escolha-enfeites">
-      <div className="rotulo">Enfeites {tema === 'natal' ? 'de Natal' : 'de Ano Novo'}</div>
-      <div className="escolha-tema-opcoes" role="radiogroup" aria-label="Enfeites">
-        {[true, false].map((v) => (
-          <button key={String(v)} type="button" role="radio" aria-checked={ligados === v} onClick={() => ligarEnfeites(v)}>
-            {v ? 'Ligados' : 'Desligados'}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/** "Mostrar o código das versões" (#152): o sufixo das versões no fim do nome da claquete, em todo o PROMeiro. A
-    escolha é de cada pessoa, lembrada no servidor; começa ligada. */
-function EscolhaDoCodigoDasVersoes() {
-  const ligado = useCodigoDasVersoes();
-  return (
-    <div className="escolha-tema escolha-codigo-versoes">
-      <div className="rotulo">Mostrar o código das versões</div>
-      <div className="escolha-tema-opcoes" role="radiogroup" aria-label="Mostrar o código das versões">
-        {[true, false].map((v) => (
-          <button key={String(v)} type="button" role="radio" aria-checked={ligado === v} title={v ? 'O código no fim do nome, como "(AH)"' : 'Só o nome'} onClick={() => void lembrarCodigoDasVersoes(v)}>
-            {v ? 'Ligado' : 'Desligado'}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/** As áreas de trabalho da pessoa (#105), em etiquetas, e o papel dela (#203). Com uma área só, só o papel. */
-function AreasDoPerfil() {
-  const minhas = minhasAreasDeTrabalho();
-  const papel = papelDeQuemUsa();
-  if (minhas.length < 2 && !papel) return null;
-  return (
-    <span className="perfil-areas" aria-label="Suas áreas e o seu papel">
-      {minhas.length > 1 &&
-        AREAS.filter((a) => minhas.includes(a.id)).map((a) => (
-          <span key={a.id}>{a.nome}</span>
-        ))}
-      {papel && <span className="adm">{papel.id === 'convidado' ? 'Convidado · só vê' : papel.nome}</span>}
-    </span>
-  );
-}
-
-/** Quem está usando. Com login na porta, só mostra; sem ele, deixa a pessoa se identificar. */
-export function Perfil({ identidade, definirPerfil, filmes, configuracao, correcoes, aoMudarCor }: Pick<Props, 'identidade' | 'definirPerfil'> & { filmes?: () => void; configuracao?: () => void; correcoes?: () => void; aoMudarCor?: () => void }) {
-  const meuEmail = identidade?.email ?? '';
-  const [minhaCor, setMinhaCor] = useState(() => corDe(meuEmail));
-  useEffect(() => setMinhaCor(corDe(meuEmail)), [meuEmail]);
-  const [aberto, setAberto] = useState(false);
-  const tourDestaTela = useContext(TourDestaTela);
-  const [nome, setNome] = useState('');
-  const [email, setEmail] = useState('');
-  const caixa = useRef<HTMLDivElement>(null);
-  const vitrine = podeVerAVitrine({ admin: souAdministrador(), dev: import.meta.env.DEV });
-  // o pontinho: há novidade no quadro (quem entrou, quem saiu), só para administradores (#77)
-  const novidade = configuracao ? novidadesNoQuadro() : 0;
-  useEffect(() => {
-    setNome(identidade?.nome ?? '');
-    setEmail(identidade?.email ?? '');
-  }, [identidade]);
-  useEffect(() => {
-    if (!aberto) return;
-    const fora = (e: PointerEvent) => !caixa.current?.contains(e.target as Node) && setAberto(false);
-    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && setAberto(false);
-    window.addEventListener('pointerdown', fora, true);
-    window.addEventListener('keydown', tecla);
-    return () => {
-      window.removeEventListener('pointerdown', fora, true);
-      window.removeEventListener('keydown', tecla);
-    };
-  }, [aberto]);
-
-  const sairDoPerfil = identidade && (
-    <button type="button" className="botao-texto perfil-sair" onClick={() => void sair(identidade.origem)}>
-      Sair
-    </button>
-  );
-
-  return (
-    <div className="perfil" ref={caixa}>
-      <button
-        className={`perfil-botao ${identidade ? '' : 'falta'} ${novidade ? 'com-novidade' : ''}`}
-        aria-haspopup="dialog"
-        aria-expanded={aberto}
-        title="Seu perfil"
-        aria-label={novidade ? `${identidade?.nome ?? 'Perfil'} · ${novidade === 1 ? 'uma novidade' : `${novidade} novidades`} nas Pessoas` : undefined}
-        onClick={() => setAberto((v) => !v)}
-      >
-        {identidade ? (
-          <>
-            <span className="perfil-avatar">{iniciais(identidade.nome)}</span>
-            <span className="perfil-nome">{identidade.nome}</span>
-          </>
-        ) : (
-          'Quem é você?'
-        )}
-      </button>
-      {aberto && (
-        <div className="perfil-painel" role="dialog" aria-label="Seu perfil">
-          {/* a área que rola fica dentro do raio do painel (#254) */}
-          <div className="perfil-painel-rolar">
-          {identidade?.origem === 'acesso' || identidade?.origem === 'senha' || identidade?.origem === 'demo' ? (
-            <>
-              <strong>{identidade.nome}</strong>
-              <span className="suave">{identidade.email}</span>
-              <AreasDoPerfil />
-              <p className="suave pequeno">{identidade.origem === 'demo' ? 'Uma pessoa fictícia da demonstração.' : identidade.origem === 'senha' ? 'Você entrou pela rede local, com a sua senha de administrador.' : 'Você entrou com a conta da empresa.'} Seus roteiros saem assinados com este nome.</p>
-              {/* na demonstração (#577), o Sair desce para o fim do menu: trocar de pessoa é pela etiqueta do topo */}
-              {identidade.origem !== 'demo' && sairDoPerfil}
-            </>
-          ) : (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!nome.trim()) return;
-                definirPerfil({ nome, email });
-                setAberto(false);
-              }}
-            >
-              <label htmlFor="perfil-nome">Seu nome</label>
-              <input id="perfil-nome" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Como assina os roteiros" autoFocus autoComplete="name" />
-              <label htmlFor="perfil-email">E-mail da empresa</label>
-              <input id="perfil-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="opcional" autoComplete="email" />
-              <p className="suave pequeno">Fica só neste navegador e assina os roteiros que você escrever.</p>
-              <button className="botao primario" disabled={!nome.trim()}>Salvar</button>
-            </form>
-          )}
-          {/* #436: o "Tour desta tela" também aqui, o mesmo do "?" (que não aparece no celular) */}
-          {tourDestaTela && (
-            <button
-              type="button"
-              className="perfil-link"
-              data-tour="desta-tela"
-              onClick={() => {
-                setAberto(false);
-                tourDestaTela();
-              }}
-            >
-              <Icone nome="etapas" tam={16} /> Tour desta tela
-            </button>
-          )}
-          {filmes && (
-            <button type="button" className="perfil-link" onClick={filmes}>
-              <Icone nome="filme" tam={16} /> Filmes <small>as prévias de filmes</small>
-            </button>
-          )}
-          {/* a Configuração sai da navegação (#105): fica aqui, fora das áreas de trabalho */}
-          {(configuracao || correcoes || vitrine) && (
-            <div className="perfil-fora" role="group" aria-label="Fora das áreas">
-              <span className="rotulo">Fora das áreas</span>
-              {configuracao && (
-                <button type="button" className="perfil-link" onClick={configuracao}>
-                  <Icone nome="ajustes" tam={16} /> Configuração{novidade > 0 && <i className="ponto tem perfil-ponto" role="img" aria-label="há novidade nas Pessoas" />} <small>{novidade ? (novidade === 1 ? 'uma novidade nas Pessoas' : `${novidade} novidades nas Pessoas`) : souAdministrador() ? 'atrações, praças e ligações' : 'atrações e pauta'}</small>
-                </button>
-              )}
-              {correcoes && (
-                <button type="button" className="perfil-link" onClick={correcoes}>
-                  <Icone nome="borracha" tam={16} /> Correção de grafia <small>a pauta no padrão</small>
-                </button>
-              )}
-              {/* #445: a Vitrine, o catálogo das peças com as variações: só o administrador (e no desenvolvimento) */}
-              {vitrine && (
-                <a className="perfil-link" href={hashDaVitrine()} onClick={() => setAberto(false)}>
-                  <Icone nome="paginas" tam={16} /> Vitrine <small>as peças do app</small>
-                </a>
-              )}
-            </div>
-          )}
-          <EscolhaDeTema />
-          <EscolhaDaTextura />
-          <EscolhaDoEstilo />
-          <EscolhaDoCodigoDasVersoes />
-          <EscolhaDeEnfeites />
-          {meuEmail && (
-            <EscolhaDeCor
-              email={meuEmail}
-              cor={minhaCor}
-              mudar={(c) => {
-                setMinhaCor(c);
-                aoMudarCor?.();
-                avisarCursorMudou();
-                void escolherMinhaCor(meuEmail, c).catch(() => {});
-              }}
-            />
-          )}
-          <EscolhaDeCursor email={meuEmail} cor={minhaCor} />
-          {/* #586: o Recomeçar também aqui, só do administrador (no "ver como", não) */}
-          {identidade?.origem === 'demo' && souAdministrador() && <RecomecarADemo noMenu />}
-          {identidade?.origem === 'demo' && sairDoPerfil}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
 
 /* ---------- ficha da fila ---------- */
 
@@ -1078,7 +773,7 @@ const DA_SEMANA_NA_SANFONA = '.agenda-dia-aberto > li';
 
 /** As frases do convite ao lado do título: as de hoje, menos a que repetiria o título "Fila em dia". */
 
-export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, receberArquivos, criar, avisar, identidade, definirPerfil, novos, falhas, tirarFalha, chegou, lendo, cadastrarAtracao, filmes, configuracao, correcoes, pauta, producoes, campanhas, roteiros: irAosRoteiros, buscaInicial = '', seletorDeArea, hoje, banco }: Props) {
+export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, receberArquivos, criar, avisar, identidade, definirPerfil, novos, falhas, tirarFalha, chegou, lendo, cadastrarAtracao, filmes, configuracao, pauta, producoes, campanhas, roteiros: irAosRoteiros, buscaInicial = '', seletorDeArea, hoje, banco }: Props) {
   const [roteiros, setRoteiros] = useState<Resumo[] | null>(null);
   const [busca, setBusca] = useBuscaDaTela(buscaInicial);
   // a aba da Agenda: o critério ou, para quem vê a Configuração › Atrações, o banco de atrações (#510)
@@ -1474,7 +1169,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
         )}
         {/* a lupa (#209): na barra do topo, à esquerda do perfil, a mesma de todas as telas */}
         <LupaDoTopo />
-        <Perfil identidade={identidade} definirPerfil={definirPerfil} configuracao={minhasPaginasDaConfiguracao().length > 0 && configuracao ? configuracao : undefined} correcoes={haCorrecaoDeGrafia() && correcoes ? correcoes : undefined} aoMudarCor={() => setCores((n) => n + 1)} />
+        <Perfil identidade={identidade} definirPerfil={definirPerfil} configuracao={configuracao} />
       </header>
       <RoteiroDaDemonstracao />
       <main className="biblioteca fila" data-ancora="pagina">

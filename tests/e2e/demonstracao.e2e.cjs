@@ -287,9 +287,9 @@ async function aEntrada(navegador, url) {
   // o perfil: a pessoa fictícia, sem o "Trocar de pessoa" (#577), e o Sair no fim do menu
   await p.click('.perfil-botao');
   await p.waitForSelector('.perfil-painel');
-  assert.match(await p.locator('.perfil-painel').innerText(), /pessoa fictícia da demonstração/);
+  assert.match(await p.locator('.menu-perfil-quem').innerText(), /Marina Lobo/);
   assert.doesNotMatch(await p.locator('.perfil-painel').innerText(), /Trocar de pessoa/, 'o trocar saiu do menu do perfil');
-  assert.equal(await p.locator('.perfil-painel-rolar > :last-child').innerText(), 'Sair', 'o Sair no fim do menu do perfil');
+  assert.equal(await p.locator('.menu-perfil > :last-child').innerText(), 'Sair', 'o Sair no fim do menu do perfil');
   await capturar(p, '03-hoje-da-redatora-escuro');
   await p.keyboard.press('Escape');
   // #577: a etiqueta "demonstração" troca de pessoa, sem a senha, e leva ao Hoje da escolhida

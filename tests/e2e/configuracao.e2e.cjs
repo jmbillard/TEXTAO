@@ -72,7 +72,7 @@
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:configuracao
 // Com CAPTURAS=pasta, grava as capturas de cada tela (densidade 2).
-const { movimentoDaVaga, rolagemNosCantos, vagaSemSalto, semRolagemDeLado, escolherNoBalao, valorDoBalao, opcoesDoBalao } = require('./coerencia.cjs');
+const { movimentoDaVaga, rolagemNosCantos, semCheckVerde, vagaSemSalto, semRolagemDeLado, escolherNoBalao, valorDoBalao, opcoesDoBalao } = require('./coerencia.cjs');
 const assert = require('node:assert/strict');
 const { mkdirSync, mkdtempSync } = require('node:fs');
 const { tmpdir } = require('node:os');
@@ -326,16 +326,16 @@ async function noComputador(navegador, url, app, tema) {
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '' });
   assert.equal(await fundoEscuro(p), tema === 'dark');
 
-  // o item no menu do perfil, ao lado de Tema e Enfeites
+  // o item no menu do perfil, depois das Preferências
   await p.locator('.perfil-botao').click();
   const item = p.locator('.perfil-painel .perfil-link', { hasText: 'Configuração' });
   await item.waitFor();
   await capturar(p, `01-menu-${nome}`);
   await item.click();
-  // a Configuração por assunto (#218): abre na primeira página da coluna; as praças ficam em "Trello e praças"
-  await p.locator('.cfg-coluna .cfg-pag[aria-current="page"]', { hasText: 'Pessoas e papéis' }).waitFor();
+  // a Configuração por assunto (#218): abre na primeira página da coluna, as Preferências; as praças ficam em "Trello e praças"
+  await p.locator('.cfg-coluna .cfg-pag[aria-current="page"]', { hasText: 'Preferências' }).waitFor();
   assert.equal(new URL(p.url()).hash, '#/configuracao');
-  assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Pendências', 'Pessoas e papéis', 'Atrações', 'Padeiros', 'Edição', 'Design', 'Filmes', 'Trello e praças', 'Teams', 'Sistema']);
+  assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Preferências', 'Pendências', 'Pessoas e papéis', 'Atrações', 'Padeiros', 'Edição', 'Design', 'Filmes', 'Trello e praças', 'Teams', 'Sistema']);
   await p.locator('.cfg-coluna .cfg-pag', { hasText: 'Trello e praças' }).click();
   await p.locator('.cfg-praca').first().waitFor();
   assert.equal(new URL(p.url()).hash, '#/configuracao/trello');
@@ -1205,14 +1205,100 @@ async function pracasEmChips(navegador, url, app, tema) {
   console.log(`ok: praças em chips ${nome}: VT e RIO VT, criar, tirar e colar; a regra no balão; o filtro das Produções com o ícone, conferido (o antes vazio sem risco) e salvo; a Dock com o ícone; 390 px só consulta`);
 }
 
+/** A Convidada das Preferências: com o OK, sem nenhuma permissão da Configuração. */
+const VERA = 'vera.convidada@exemplo.com';
+
+/**
+ * Configuração › Preferências: o menu do perfil enxuto leva a ela, a primeira página da coluna, de todo mundo. Três
+ * seções (Aparência, Na tela, Sua cor e seu cursor) com as escolhas que moravam no menu. No celular, ela está na lista e
+ * volta pelo "‹ Configuração". A Convidada, que não abria a Configuração, vê só as Preferências.
+ */
+async function preferencias(navegador, url, tema) {
+  const nome = tema === 'dark' ? 'escuro' : 'claro';
+  {
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '' });
+    await p.locator('.perfil-botao').click();
+    const painel = p.locator('.perfil-painel');
+    await painel.waitFor();
+    // o menu enxuto: o Sair na linha do nome, o Tema sem título e os caminhos sem descrição
+    assert.equal(await painel.locator('.menu-perfil-quem .perfil-sair').count(), 1, 'o Sair na linha do nome');
+    assert.deepEqual(await painel.getByRole('radiogroup').evaluateAll((gs) => gs.map((g) => g.getAttribute('aria-label'))), ['Tema'], 'no menu, só o Tema');
+    assert.equal(await painel.locator('.escolha-tema .rotulo').count(), 0, 'o Tema sem título');
+    assert.equal(await painel.locator('.perfil-link small').count(), 0, 'os caminhos sem descrição');
+    assert.equal(await painel.getByText(/conta da empresa|fora das áreas|correção de grafia/i).count(), 0, 'sem a frase da conta, o "Fora das áreas" e a Correção de grafia');
+    assert.deepEqual((await textos(painel.locator('.perfil-link'))).filter((t) => t !== 'Tour desta tela'), ['Preferências', 'Configuração', 'Vitrine']);
+    await semRolagemDeLado(p, `menu do perfil ${nome}`);
+    await capturar(p, `96-menu-do-perfil-${nome}`);
+    await painel.locator('.perfil-link', { hasText: 'Preferências' }).click();
+    await p.locator('.cfg[data-pagina="preferencias"]').waitFor();
+    assert.equal(new URL(p.url()).hash, '#/configuracao/preferencias');
+    assert.equal(await p.locator('.cfg-pag[aria-current="page"]').getAttribute('data-pagina'), 'preferencias');
+    assert.equal((await p.locator('.cfg-cabeca .cfg-so-admin').textContent()).trim(), 'cada pessoa, as suas');
+    assert.deepEqual(await p.locator('.cfg .cfg-secao').evaluateAll((ss) => ss.map((s) => s.dataset.secao)), ['aparencia', 'na-tela', 'cor-e-cursor']);
+    assert.deepEqual(await p.locator('.cfg [role="radiogroup"]').evaluateAll((gs) => gs.map((g) => g.getAttribute('aria-label'))), ['Tema', 'Textura do papel', 'Estilo', 'Sua cor de destaque', 'Seu cursor']);
+    assert.equal(await p.locator('.cfg .escolha-cursor-grade [role="radio"]').count(), 16, 'os 16 cursores');
+    assert.equal(await p.locator('.cfg .escolha-cursor-grade [role="radio"] span').evaluateAll((ns) => ns.filter((n) => n.textContent.trim()).length), 16, 'cada cursor com o nome');
+    assert.equal(await p.locator('.cfg .no-mouse input[type="checkbox"]').count(), 2);
+    assert.equal(await p.locator('.lupa-do-topo.sem-busca').count(), 1, 'sem a lupa: as Preferências não são lista');
+    // o código das versões, no Interruptor, guardado nas preferências da pessoa, como antes
+    const codigo = p.getByRole('switch', { name: /Mostrar o código das versões/ });
+    assert.equal(await codigo.getAttribute('aria-checked'), 'true');
+    await codigo.click();
+    await p.waitForFunction(async () => ((await (await fetch('/api/eu')).json()).preferencias ?? {})['versoes.codigo'] === false);
+    await codigo.click();
+    await p.waitForFunction(async () => ((await (await fetch('/api/eu')).json()).preferencias ?? {})['versoes.codigo'] === true);
+    await semRolagemDeLado(p, `Preferências ${nome}`);
+    assert.deepEqual(await rolagemNosCantos(p), [], `Preferências ${nome}: a barra fora dos cantos`);
+    await semCheckVerde(p, `Preferências ${nome}`);
+    await capturar(p, `96-preferencias-${nome}`);
+    assert.deepEqual(erros, [], `Preferências ${nome}: erros na página`);
+    await ctx.close();
+  }
+  // no celular: as Preferências no alto da lista, e o "‹ Configuração" volta a ela
+  {
+    const { ctx, p, erros } = await abrir(navegador, url, { ...(({ deviceScaleFactor, ...x }) => (void deviceScaleFactor, x))(devices['iPhone 13']), colorScheme: tema }, { hash: '#/configuracao' });
+    const primeira = p.locator('.cfg-pags .cfg-pag').first();
+    await primeira.waitFor();
+    assert.equal(await primeira.getAttribute('data-pagina'), 'preferencias', 'no celular, as Preferências no alto da lista');
+    await primeira.click();
+    await p.locator('.cfg[data-pagina="preferencias"] .cfg-secao').first().waitFor();
+    await semRolagemDeLado(p, `Preferências no celular ${nome}`);
+    await capturar(p, `96-preferencias-celular-${nome}`);
+    await p.locator('.cfg-voltar').click();
+    await p.waitForFunction(() => location.hash === '#/configuracao');
+    await p.locator('.cfg-pags').first().waitFor();
+    assert.deepEqual(erros, [], `Preferências no celular ${nome}: erros na página`);
+    await ctx.close();
+  }
+  // a Convidada: a Configuração abre só com as Preferências; o endereço de outra página leva a elas
+  await comoAdmin(url, { acao: 'adicionar', email: VERA, nome: 'Vera Fictícia', ok: true });
+  {
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { email: VERA, hash: '#/configuracao/pessoas' });
+    await p.locator('.cfg-cabeca h1', { hasText: 'Preferências' }).waitFor();
+    assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Preferências']);
+    assert.equal(await p.locator('.aviso', { hasText: 'A Configuração é de' }).count(), 0, 'sem o aviso de Configuração fechada');
+    await p.locator('.perfil-botao').click();
+    const links = await textos(p.locator('.perfil-painel .perfil-link'));
+    assert.ok(links.includes('Preferências') && !links.includes('Configuração'), `a Convidada: ${links.join(' | ')}`);
+    assert.ok((await p.locator('.perfil-painel .perfil-areas').textContent()).includes('Convidado'));
+    await p.keyboard.press('Escape');
+    assert.equal((await ctx.request.get(new URL('/api/configuracao', url).href)).status(), 403, 'a API da Configuração continua fechada');
+    await capturar(p, `96-preferencias-convidada-${nome}`);
+    assert.deepEqual(erros, [], `Convidada ${nome}: erros na página`);
+    await ctx.close();
+  }
+  console.log(`ok: Preferências ${nome}: o menu enxuto leva a elas, as três seções, a lista do celular e a Convidada só com elas`);
+}
+
 async function semSerAdministrador(navegador, url) {
   // quem não é administrador (aqui, uma designer) só tem as Atrações (#220: de todos que cadastram) e o Teams (#396: o
   // endereço do cartão dos filmes é de quem tem a permissão "filmes", que vem na base); o resto da Configuração e a API
   // dela continuam fechados
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, { email: OUTRA, hash: '#/configuracao/sistema' });
-  await p.locator('.cfg-cabeca h1', { hasText: 'Atrações' }).waitFor();
+  // a página que ela não vê leva à primeira da coluna, as Preferências
+  await p.locator('.cfg-cabeca h1', { hasText: 'Preferências' }).waitFor();
   // (#595: sem a porta das Pendências, que é só do Administrador)
-  assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Atrações', 'Teams']);
+  assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Preferências', 'Atrações', 'Teams']);
   assert.equal(await p.locator('.cfg-pag[data-pagina="pendencias"]').count(), 0);
   assert.equal(await p.locator('.cfg-secao[data-secao="conexoes"]').count(), 0);
   await p.locator('.perfil-botao').click();
@@ -1221,7 +1307,7 @@ async function semSerAdministrador(navegador, url) {
   assert.equal((await ctx.request.get(new URL('/api/configuracao', url).href)).status(), 403);
   assert.deepEqual(erros, []);
   await ctx.close();
-  console.log('ok: sem ser administrador, só as Atrações e o Teams (#396); sem as outras páginas e sem a API');
+  console.log('ok: sem ser administrador, só as Preferências, as Atrações e o Teams (#396); sem as outras páginas e sem a API');
 }
 
 /** As Pendências de mentira (#595): dois casos de Duplicadas, em praças diferentes. */
@@ -1249,9 +1335,9 @@ async function portaDasPendencias(navegador, url, tema) {
     await ctx.route('**/api/pendencias', (r) => r.fulfill({ json: PENDENCIAS_FALSAS }));
     await ctx.route('**/api/pendencias/contagem', contagemFalsa(2));
     await p.reload();
-    const porta = p.locator('.cfg-pags .cfg-pag').first();
+    const porta = p.locator('.cfg-pags .cfg-pag').nth(1);
     await porta.locator('.cfg-pag-n-num').waitFor();
-    assert.equal(await porta.getAttribute('data-pagina'), 'pendencias', `${aparelho}: a porta no alto da coluna`);
+    assert.equal(await porta.getAttribute('data-pagina'), 'pendencias', `${aparelho}: a porta no alto da coluna, logo abaixo das Preferências`);
     assert.equal((await porta.innerText()).replace(/\s+/g, ' ').trim(), 'Pendências 2', `${aparelho}: o nome e a bolinha`);
     await semRolagemDeLado(p, `porta das Pendências ${aparelho} ${nome}`);
     assert.deepEqual(await rolagemNosCantos(p), [], `porta das Pendências ${aparelho} ${nome}: a barra fora dos cantos`);
@@ -1542,11 +1628,14 @@ async function pessoas(navegador, url, app, tema) {
   await p.locator('.perfil-botao').click();
   const item = p.locator('.perfil-painel .perfil-link', { hasText: 'Configuração' });
   assert.equal(await item.locator('.perfil-ponto').count(), 1);
-  assert.equal((await item.locator('small').textContent()).trim(), '5 novidades nas Pessoas');
+  // sem a descrição no menu: quantas, no nome do avatar
+  assert.equal(await item.locator('small').count(), 0);
+  assert.match(await p.locator('.perfil-botao').getAttribute('aria-label'), /5 novidades nas Pessoas/);
   // o papel de quem usa no perfil (#203)
   assert.ok((await p.locator('.perfil-painel .perfil-areas').textContent()).includes('Administrador'));
   await capturar(p, `50-pessoas-pontinho-${nome}`);
   await item.click();
+  await p.locator('.cfg-pag[data-pagina="pessoas"]').click();
 
   // as abas da página (#219): a AbaDaLista com o ícone; a fechada mostra só o ícone, com o nome no title
   const abas = p.locator('.cfg-abas-da-pagina [role="tab"]');
@@ -2681,9 +2770,9 @@ async function paginasPorAssunto(navegador, url, tema) {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/sistema' });
     await p.locator('.cfg-secao[data-secao="conexoes"]').waitFor();
     // (#595: a porta das Pendências no alto, que leva à tela)
-    assert.deepEqual(await coluna(p), ['Pendências', 'Pessoas e papéis', 'Atrações', 'Padeiros', 'Edição', 'Design', 'Filmes', 'Trello e praças', 'Teams', 'Sistema']);
+    assert.deepEqual(await coluna(p), ['Preferências', 'Pendências', 'Pessoas e papéis', 'Atrações', 'Padeiros', 'Edição', 'Design', 'Filmes', 'Trello e praças', 'Teams', 'Sistema']);
     assert.deepEqual(await textos(p.locator('.cfg-pags-pe .cfg-pag-nome')), ['Sistema']);
-    for (const [pagina, titulo] of [['pessoas', 'Pessoas e papéis'], ['atracoes', 'Atrações'], ['padeiros', 'Padeiros'], ['edicao', 'Edição'], ['design', 'Design'], ['filmes', 'Filmes'], ['trello', 'Trello e praças'], ['teams', 'Teams'], ['sistema', 'Sistema']]) {
+    for (const [pagina, titulo] of [['preferencias', 'Preferências'], ['pessoas', 'Pessoas e papéis'], ['atracoes', 'Atrações'], ['padeiros', 'Padeiros'], ['edicao', 'Edição'], ['design', 'Design'], ['filmes', 'Filmes'], ['trello', 'Trello e praças'], ['teams', 'Teams'], ['sistema', 'Sistema']]) {
       await p.locator(`.cfg-pag[data-pagina="${pagina}"]`).click();
       await p.locator('.cfg-cabeca h1', { hasText: titulo }).waitFor();
       assert.equal(new URL(p.url()).hash, `#/configuracao/${pagina}`);
@@ -2733,7 +2822,7 @@ async function paginasPorAssunto(navegador, url, tema) {
     assert.equal(new URL(p.url()).hash, '#/configuracao/edicao', `${aparelho}: a rota antiga vira a da Edição`);
     const celular = aparelho === 'celular';
     if (!celular) assert.equal(await p.locator('.cfg-pag[aria-current="page"]').getAttribute('data-pagina'), 'edicao');
-    for (const pagina of ['edicao', 'design', 'atracoes', 'filmes', 'trello', 'teams', 'sistema', 'pessoas']) {
+    for (const pagina of ['edicao', 'design', 'atracoes', 'filmes', 'trello', 'teams', 'sistema', 'pessoas', 'preferencias']) {
       if (celular) {
         await p.locator('.cfg-voltar').click();
         await p.waitForFunction(() => location.hash === '#/configuracao');
@@ -2758,10 +2847,10 @@ async function paginasPorAssunto(navegador, url, tema) {
     assert.ok(eu.permissoes.includes('pauta'), JSON.stringify(eu.permissoes));
     await p.locator('.perfil-botao').click();
     await p.locator('.perfil-painel .perfil-link', { hasText: 'Configuração' }).click();
-    await p.locator('.cfg-cabeca h1', { hasText: 'Atrações' }).waitFor();
-    // as Atrações (#220) são de todos que cadastram; a Edição e a Arte, de quem monta a pauta
-    // e o Teams (#388): o endereço do cartão da pauta é dela
-    assert.deepEqual(await coluna(p), ['Atrações', 'Edição', 'Design', 'Teams']);
+    await p.locator('.cfg-cabeca h1', { hasText: 'Preferências' }).waitFor();
+    // as Preferências são de todo mundo; as Atrações (#220), de todos que cadastram; a Edição e a Arte, de quem monta a
+    // pauta e o Teams (#388): o endereço do cartão da pauta é dela
+    assert.deepEqual(await coluna(p), ['Preferências', 'Atrações', 'Edição', 'Design', 'Teams']);
     await p.locator('.cfg-pag[data-pagina="design"]').click();
     await p.locator('.cfg-secao[data-secao="escala-arte"]').waitFor();
     assert.equal(await p.locator('.cfg-cabeca .cfg-so-admin').textContent().then((t) => t.trim()), 'quem tem pauta ou escala');
@@ -2795,9 +2884,9 @@ async function paginasPorAssunto(navegador, url, tema) {
     await capturar(p, `93-produtor-conferir-${nome}`);
     await p.locator('.cfg-modal .botao.primario', { hasText: 'Salvar' }).click();
     await p.locator('.aviso', { hasText: 'Salvo. Já vale.' }).waitFor();
-    // as outras páginas não abrem: o endereço do Sistema volta para a primeira dela (as Atrações)
+    // as outras páginas não abrem: o endereço do Sistema volta para a primeira dela (as Preferências)
     await p.evaluate(() => (location.hash = '#/configuracao/sistema'));
-    await p.locator('.cfg-cabeca h1', { hasText: 'Atrações' }).waitFor();
+    await p.locator('.cfg-cabeca h1', { hasText: 'Preferências' }).waitFor();
     await p.locator('.cfg-pag[data-pagina="edicao"]').click();
     await p.locator('.cfg-cabeca h1', { hasText: 'Edição' }).waitFor();
     await capturar(p, `94-produtor-edicao-${nome}`);
@@ -3124,7 +3213,7 @@ async function atracoes(navegador, url, tema) {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1280, height: 900 }, colorScheme: tema }, { email: EDITORA, hash: '#/configuracao/atracoes' });
     await p.locator('#cfg-cadastro-das-atracoes').waitFor();
     // e o Teams (#396): a editora tem os filmes, da base
-    assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Atrações', 'Teams']);
+    assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Preferências', 'Atrações', 'Teams']);
     await abrirOBanco(p);
     await linha(p, 'Dona da Casa').click();
     await ficha(p).waitFor();
@@ -3310,7 +3399,7 @@ async function escalaDaArte(navegador, url, tema) {
   await secao.locator('.cfg-tabela-padrao').waitFor();
   // o Produtor do design vê a Arte pela escala da arte, e a Edição como via a antiga Pauta e escala (#368: as
   // permissões ficam como estavam); as Atrações, por cadastrar, e os Padeiros (#603), por cuidar dos cadastros
-  assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Atrações', 'Padeiros', 'Edição', 'Design', 'Teams']);
+  assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Preferências', 'Atrações', 'Padeiros', 'Edição', 'Design', 'Teams']);
   assert.equal(await p.locator('.cfg-pag[aria-current="page"]').getAttribute('data-pagina'), 'design');
   // os turnos da arte são da escala da arte (#373): ele os vê e muda; os da edição, só lê (#380); o cartão do Teams, não vê
   await p.locator('.cfg-secao[data-secao="turnos-arte"] input').first().waitFor();
@@ -4149,6 +4238,8 @@ async function principal() {
     if (rodar('andamento')) for (const tema of esquemasDaRodada()) await andamento(navegador, s.url, github, tema);
     if (rodar('teamsNaConfiguracao')) for (const tema of esquemasDaRodada()) await teamsNaConfiguracao(navegador, s.url, teams, tema);
     if (rodar('misturaDoRedator')) for (const tema of esquemasDaRodada()) await misturaDoRedator(navegador, s, tema);
+    // por último: a Convidada que ele adiciona entraria na conta das novidades das Pessoas
+    if (rodar('preferencias')) for (const tema of esquemasDaRodada()) await preferencias(navegador, s.url, tema);
   } finally {
     await navegador.close();
     await s.descer();

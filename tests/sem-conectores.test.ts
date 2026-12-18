@@ -151,16 +151,16 @@ describe('as páginas da Configuração sem conectores', () => {
   const nomes = (i?: Parameters<typeof paginasQueVe>[1]) => paginasQueVe(admin, i).map((p) => p.nome);
 
   it('com tudo, as de sempre', () => {
-    expect(nomes()).toEqual(['Pessoas e papéis', 'Atrações', 'Padeiros', 'Edição', 'Design', 'Filmes', 'Trello e praças', 'Teams', 'Sistema']);
+    expect(nomes()).toEqual(['Preferências', 'Pessoas e papéis', 'Atrações', 'Padeiros', 'Edição', 'Design', 'Filmes', 'Trello e praças', 'Teams', 'Sistema']);
     expect(nomes({ trello: true, filmes: true, teams: true, demonstracao: false })).toEqual(nomes());
   });
 
   it('sem o Trello, a página das praças se chama só "Praças"', () => {
-    expect(nomes({ trello: false, filmes: true, teams: true, demonstracao: false })).toEqual(['Pessoas e papéis', 'Atrações', 'Padeiros', 'Edição', 'Design', 'Filmes', 'Praças', 'Teams', 'Sistema']);
+    expect(nomes({ trello: false, filmes: true, teams: true, demonstracao: false })).toEqual(['Preferências', 'Pessoas e papéis', 'Atrações', 'Padeiros', 'Edição', 'Design', 'Filmes', 'Praças', 'Teams', 'Sistema']);
   });
 
   it('sem o Trello e sem a tela dos Filmes, a página dos Filmes não aparece', () => {
-    expect(nomes({ trello: false, filmes: false, teams: true, demonstracao: false })).toEqual(['Pessoas e papéis', 'Atrações', 'Padeiros', 'Edição', 'Design', 'Praças', 'Teams', 'Sistema']);
+    expect(nomes({ trello: false, filmes: false, teams: true, demonstracao: false })).toEqual(['Preferências', 'Pessoas e papéis', 'Atrações', 'Padeiros', 'Edição', 'Design', 'Praças', 'Teams', 'Sistema']);
     // com o Trello, a página continua (para onde vai o card do filme), como sempre
     expect(nomes({ trello: true, filmes: false, teams: true, demonstracao: false })).toEqual(nomes());
   });

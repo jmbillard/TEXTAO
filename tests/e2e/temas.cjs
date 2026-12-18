@@ -482,33 +482,44 @@ async function umaCombinacao(b, s, estilo, modo) {
     await ctx.close();
   }
 
-  // o perfil
+  // o menu do perfil e as Preferências, aonde ele leva
   {
     const { ctx, p, erros } = await abrir(b, s, LIA, '#/designer/producoes', { modo });
-    await p.locator('.perfil-botao').click();
-    await p.locator('.perfil-painel').waitFor();
-    await coerente(p, `${nome}: perfil`, estilo);
+    await abrirPreferencias(p, async () => {
+      await coerente(p, `${nome}: perfil`, estilo);
+      await capturar(p, `outras/perfil-${nome}`);
+    });
+    await coerente(p, `${nome}: Preferências`, estilo);
     if (!ANTES) {
       const seletor = p.getByRole('radiogroup', { name: 'Estilo' });
       await seletor.waitFor();
-      assert.equal(await seletor.locator('[aria-checked="true"]').getAttribute('aria-label'), NOMES[estilo], `${nome}: o perfil mostra o tema escolhido`);
+      assert.equal(await seletor.locator('[aria-checked="true"]').getAttribute('aria-label'), NOMES[estilo], `${nome}: as Preferências mostram o tema escolhido`);
       // o SeletorComIcones: a opção não escolhida mostra só o ícone (o nome fica no title e no aria-label)
       const nomesAVista = await seletor.locator('button[aria-checked="false"] .seletor-com-icones-nome').evaluateAll((es) => es.filter((e) => e.getBoundingClientRect().width > 1).length);
       assert.equal(nomesAVista, 0, `${nome}: as opções não escolhidas só com o ícone`);
-      // nada vaza do painel: o seletor e o nome da escolhida cabem nele
+      // nada vaza da seção: o seletor e o nome da escolhida cabem nela
       const vaza = await seletor.evaluate((e) => {
-        const painel = e.closest('.perfil-painel-rolar').getBoundingClientRect();
+        const painel = e.closest('.cfg-secao').getBoundingClientRect();
         const nome = e.querySelector('[aria-checked="true"] .seletor-com-icones-nome');
         return e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > painel.right + 1 || nome.scrollWidth > nome.clientWidth + 1;
       });
-      assert.equal(vaza, false, `${nome}: o seletor do tema cabe no painel`);
+      assert.equal(vaza, false, `${nome}: o seletor do tema cabe na seção`);
     }
-    await capturar(p, `outras/perfil-${nome}`);
-    assert.deepEqual(erros, [], `${nome}: perfil sem erro na página`);
+    await capturar(p, `outras/preferencias-${nome}`);
+    assert.deepEqual(erros, [], `${nome}: perfil e Preferências sem erro na página`);
     await ctx.close();
   }
   if (!ANTES) await auditoriaDoCard(b, s, estilo, modo);
-  console.log(`  ✓ ${nome}: Produções, card (designer e editor, computador e celular), Fila, Pauta, Roteiros, folha, Campanhas e perfil`);
+  console.log(`  ✓ ${nome}: Produções, card (designer e editor, computador e celular), Fila, Pauta, Roteiros, folha, Campanhas, perfil e Preferências`);
+}
+
+/** Abre o menu do perfil (`noMenu` roda com ele aberto) e vai, por ele, às Preferências da Configuração. */
+async function abrirPreferencias(p, noMenu) {
+  await p.locator('.perfil-botao').click();
+  await p.locator('.perfil-painel').waitFor();
+  if (noMenu) await noMenu();
+  await p.locator('.perfil-painel .perfil-link', { hasText: 'Preferências' }).click();
+  await p.locator('.cfg[data-pagina="preferencias"]').waitFor();
 }
 
 /**
@@ -956,14 +967,13 @@ async function topoNoCelular(b, s, estilo, modo) {
 
 const NOMES = { classico: 'Clássico', gradientes: 'Gradientes', careta: 'Careta', retro: 'Retrô 8-bit', cyber: 'Cyberpunk' };
 
-/** A escolha no perfil fica lembrada: a Lia escolhe, recarrega e o tema continua; o do Bruno continua o dele. */
+/** A escolha nas Preferências fica lembrada: a Lia escolhe, recarrega e o tema continua; o do Bruno continua o dele. */
 async function escolhaLembrada(b, s) {
   await lembrar(s, LIA, 'classico');
   await lembrar(s, BRUNO, 'classico');
   const { ctx, p, erros } = await abrir(b, s, LIA, '#/designer/producoes', { modo: 'claro' });
   assert.equal(await estiloNaRaiz(p), null, 'sem escolha, o Clássico: nenhum data-estilo');
-  await p.locator('.perfil-botao').click();
-  await p.locator('.perfil-painel').waitFor();
+  await abrirPreferencias(p);
   for (const estilo of ['careta', 'cyber']) {
     await p.getByRole('radiogroup', { name: 'Estilo' }).getByRole('radio', { name: NOMES[estilo], exact: true }).click();
     await p.waitForFunction((e) => document.documentElement.getAttribute('data-estilo') === e, estilo);
@@ -976,7 +986,7 @@ async function escolhaLembrada(b, s) {
   // sem a cópia do navegador, quem manda é o servidor
   await p.evaluate(() => localStorage.removeItem('promeiro.estilo'));
   await p.reload();
-  await p.locator('.prod-card').first().waitFor();
+  await p.locator('.cfg[data-pagina="preferencias"]').waitFor();
   await p.waitForFunction(() => document.documentElement.getAttribute('data-estilo') === 'cyber');
   assert.deepEqual(erros, []);
   await ctx.close();
@@ -984,13 +994,13 @@ async function escolhaLembrada(b, s) {
   await bruno.p.locator('.prod-card').first().waitFor();
   assert.equal(await estiloNaRaiz(bruno.p), null, 'o tema é da Lia: o Bruno continua no Clássico');
   await bruno.ctx.close();
-  // de volta ao Clássico pelo perfil: a raiz fica sem o atributo
+  // de volta ao Clássico pelas Preferências: a raiz fica sem o atributo
   const volta = await abrir(b, s, LIA, '#/designer/producoes', { modo: 'claro' });
-  await volta.p.locator('.perfil-botao').click();
+  await abrirPreferencias(volta.p);
   await volta.p.getByRole('radiogroup', { name: 'Estilo' }).getByRole('radio', { name: 'Clássico', exact: true }).click();
   await volta.p.waitForFunction(() => !document.documentElement.hasAttribute('data-estilo'));
   await volta.ctx.close();
-  console.log('  ✓ a escolha no perfil fica lembrada depois de recarregar, por pessoa');
+  console.log('  ✓ a escolha nas Preferências fica lembrada depois de recarregar, por pessoa');
 }
 
 module.exports = { montar, lembrar, abrir, quieta, LIA, BRUNO, RITA, CHEFE, ROTEIRO };

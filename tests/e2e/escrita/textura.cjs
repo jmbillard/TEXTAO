@@ -51,9 +51,15 @@ const folha = (p) =>
 const comTextura = (f) => /radial-gradient/.test(f.imagem) && !/url\(/.test(f.imagem);
 const lisa = (f) => f.imagem === 'none';
 
-async function abrirPerfil(p) {
+/** A Configuração › Preferências, pelo menu do perfil, onde mora a textura; `voltarAFolha` volta ao roteiro. */
+async function abrirPreferencias(p) {
   await p.locator('.perfil-botao').click();
-  await p.locator('.perfil-painel').waitFor();
+  await p.locator('.perfil-painel .perfil-link', { hasText: 'Preferências' }).click();
+  await p.locator('.cfg[data-pagina="preferencias"] .escolha-textura').waitFor();
+}
+async function voltarAFolha(p) {
+  await p.goBack();
+  await liberada(p);
 }
 const escolhida = (p) => p.locator('.escolha-textura [aria-checked="true"]').innerText();
 async function escolher(p, nome) {
@@ -90,38 +96,38 @@ async function principal() {
         const { ctx, p, erros } = await abrir(navegador, s.url, MARINA, { ...tela.opcoes, colorScheme: tema });
         // de fábrica, com a textura
         assert.ok(comTextura(await folha(p)), `${sufixo}: a folha vem com a textura (${(await folha(p)).imagem})`);
-        await abrirPerfil(p);
+        const antes = await folha(p);
+        await abrirPreferencias(p);
         // a opção fica logo depois do tema
-        const ordem = await p.locator('.perfil-painel .escolha-tema .rotulo').allInnerTexts();
+        const ordem = await p.locator('.cfg .escolha-tema .rotulo').allInnerTexts();
         assert.deepEqual(ordem.slice(0, 2).map((t) => t.trim().toLowerCase()), ['tema', 'textura do papel'], `${sufixo}: a textura logo depois do tema (${ordem.join(', ')})`);
         assert.equal((await escolhida(p)).trim(), 'Com', `${sufixo}: "Com" escolhido de fábrica`);
-        await sobrio(p, `${sufixo}, o perfil`);
-        await capturar(p, `perfil-com-${sufixo}`);
+        await sobrio(p, `${sufixo}, as Preferências`);
+        await capturar(p, `preferencias-com-${sufixo}`);
 
-        // sem a textura: lisa na hora, com o fundo e a sombra
-        const antes = await folha(p);
+        // sem a textura: lisa, com o fundo e a sombra
         await escolher(p, 'Sem');
+        await p.waitForFunction(() => document.documentElement.getAttribute('data-textura') === 'sem');
+        await capturar(p, `preferencias-sem-${sufixo}`);
+        await voltarAFolha(p);
         const sem = await folha(p);
         assert.ok(lisa(sem), `${sufixo}: sem a textura, a folha fica lisa (${sem.imagem})`);
         assert.equal(sem.raiz, 'sem', `${sufixo}: a raiz leva data-textura="sem"`);
         assert.equal(sem.cor, antes.cor, `${sufixo}: o fundo da folha não muda`);
         assert.equal(sem.sombra, antes.sombra, `${sufixo}: a sombra da folha fica`);
-        await capturar(p, `perfil-sem-${sufixo}`);
         for (let i = 0; i < 20 && (await preferencia(MARINA)) !== 'sem'; i++) await p.waitForTimeout(100);
         assert.equal(await preferencia(MARINA), 'sem', `${sufixo}: o servidor guardou "sem"`);
         assert.equal(await preferencia(RUI), undefined, `${sufixo}: a do Rui continua sem escolha`);
 
-        // recarregando, continua lisa (a preferência), e o perfil diz "Sem"
-        await p.keyboard.press('Escape');
+        // recarregando, continua lisa (a preferência), e as Preferências dizem "Sem"
         await p.reload();
         await liberada(p);
         await p.waitForFunction(() => document.documentElement.getAttribute('data-textura') === 'sem');
         assert.ok(lisa(await folha(p)), `${sufixo}: depois de recarregar, a folha continua lisa`);
-        await abrirPerfil(p);
-        assert.equal((await escolhida(p)).trim(), 'Sem', `${sufixo}: depois de recarregar, o perfil diz "Sem"`);
-        await p.keyboard.press('Escape');
-        await p.waitForTimeout(300);
         await capturar(p, `folha-sem-${sufixo}`);
+        await abrirPreferencias(p);
+        assert.equal((await escolhida(p)).trim(), 'Sem', `${sufixo}: depois de recarregar, as Preferências dizem "Sem"`);
+        await voltarAFolha(p);
 
         // o Rui, no mesmo roteiro, continua com a textura
         if (tela.nome === 'computador' && tema === 'light') {
@@ -132,12 +138,12 @@ async function principal() {
         }
 
         // volta para "Com": a textura volta e, recarregando, fica
-        await abrirPerfil(p);
+        await abrirPreferencias(p);
         await escolher(p, 'Com');
-        assert.ok(comTextura(await folha(p)), `${sufixo}: "Com" devolve a textura na hora`);
+        await voltarAFolha(p);
+        assert.ok(comTextura(await folha(p)), `${sufixo}: "Com" devolve a textura`);
         for (let i = 0; i < 20 && (await preferencia(MARINA)) !== 'com'; i++) await p.waitForTimeout(100);
         assert.equal(await preferencia(MARINA), 'com', `${sufixo}: o servidor guardou "com"`);
-        await p.keyboard.press('Escape');
         await p.reload();
         await liberada(p);
         await p.waitForTimeout(500);

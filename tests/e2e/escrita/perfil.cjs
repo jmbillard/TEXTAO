@@ -1,10 +1,11 @@
-// Ponta a ponta dos seletores do perfil (#329), rodado à parte do vitest: `PARTE=perfil npm run e2e:escrita`.
+// Ponta a ponta dos seletores das Preferências (#329), rodado à parte do vitest: `PARTE=perfil npm run e2e:escrita`.
 //
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com os Cadastros sobre um Teable
-// falso. A Marina (redatora) abre o perfil: o Tema, a Textura do papel e o Estilo são a mesma peça, o `SeletorComIcones`
+// falso. A Marina (redatora) abre o menu do perfil, que tem só o Tema, sem o título, e vai às Preferências da
+// Configuração: o Tema, a Textura do papel e o Estilo são a mesma peça, o `SeletorComIcones`
 // (a opção que não está escolhida mostra só o ícone, com o nome no title e no aria-label; a escolhida mostra o ícone e o
 // nome, que entra com a mesma animação). Pelo teclado (Tab até a opção e Enter), ela escolhe o tema Escuro e a textura
-// Sem; o leitor de tela acha cada opção pelo nome. Nada vaza do painel. No computador e no celular, no claro e no escuro.
+// Sem; o leitor de tela acha cada opção pelo nome. Nada vaza da seção. No computador e no celular, no claro e no escuro.
 //
 // Nomes e e-mails fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
 // NODE_PATH=$(npm root -g) PARTE=perfil npm run e2e:escrita
@@ -29,7 +30,7 @@ const VOCAB = { programas: [], redatores: [], editores: [], pauta: [] };
 const ID = 'perfil-seletores-1';
 
 const TABELAS = { tblRed: [{ id: 'recR1', fields: { redator: 'Marina Teles', email: MARINA } }], tblKeyRed: [], tblEdi: [], tblKeyEdi: [] };
-/** Os três seletores do perfil, na ordem, e as opções de cada um. */
+/** Os três seletores das Preferências, na ordem, e as opções de cada um. */
 const SELETORES = [
   { rotulo: 'Tema', opcoes: ['Sistema', 'Claro', 'Escuro'], fabrica: 'Sistema' },
   { rotulo: 'Textura do papel', opcoes: ['Com', 'Sem'], fabrica: 'Com' },
@@ -47,16 +48,22 @@ async function abrir(navegador, url, opcoes) {
   await p.waitForSelector('.folha-escrita:not(.chegando)', { timeout: 15000 });
   return { ctx, p, erros };
 }
-async function abrirPerfil(p) {
+/** O menu do perfil tem só o Tema, sem o título; as Preferências, pelo menu, têm os três seletores. */
+async function abrirPreferencias(p, sufixo) {
   await p.locator('.perfil-botao').click();
-  await p.locator('.perfil-painel').waitFor();
+  const painel = p.locator('.perfil-painel');
+  await painel.waitFor();
+  assert.deepEqual(await painel.getByRole('radiogroup').evaluateAll((gs) => gs.map((g) => g.getAttribute('aria-label'))), ['Tema'], `${sufixo}: no menu, só o Tema`);
+  assert.equal(await painel.locator('.escolha-tema .rotulo').count(), 0, `${sufixo}: o Tema do menu sem o título`);
+  await painel.locator('.perfil-link', { hasText: 'Preferências' }).click();
+  await p.locator('.cfg[data-pagina="preferencias"] .escolha-tema').first().waitFor();
 }
 async function capturar(p, nome) {
   if (!CAPTURAS) return;
   mkdirSync(CAPTURAS, { recursive: true });
   await p.waitForTimeout(450);
-  // o painel inteiro, com a área que rola levada até os seletores
-  await p.locator('.perfil-painel .escolha-tema').first().evaluate((e) => e.scrollIntoView({ block: 'start' }));
+  // a página, com os seletores à vista
+  await p.locator('.cfg .escolha-tema').first().evaluate((e) => e.scrollIntoView({ block: 'start' }));
   await p.waitForTimeout(150);
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`) });
 }
@@ -64,7 +71,7 @@ async function capturar(p, nome) {
 /** Como um seletor está: a peça, a escolhida, os nomes à vista, os rótulos das opções, a animação do nome e se vaza. */
 const lerSeletor = (grupo) =>
   grupo.evaluate((g) => {
-    const painel = g.closest('.perfil-painel-rolar').getBoundingClientRect();
+    const painel = g.closest('.cfg-secao').getBoundingClientRect();
     const botoes = [...g.querySelectorAll('[role="radio"]')];
     const escolhida = botoes.find((b) => b.getAttribute('aria-checked') === 'true');
     const nome = escolhida?.querySelector('.seletor-com-icones-nome');
@@ -92,13 +99,13 @@ async function conferirPeca(p, sufixo) {
     assert.deepEqual(l.rotulos, s.opcoes.map((o) => [o, o]), `${sufixo}: ${s.rotulo}, o nome de cada opção no aria-label e no title`);
     assert.ok(l.icones.every(Boolean), `${sufixo}: ${s.rotulo}, cada opção com o ícone`);
     assert.equal(l.nomesAVista, 0, `${sufixo}: ${s.rotulo}, as opções não escolhidas só com o ícone`);
-    assert.equal(l.vaza, false, `${sufixo}: ${s.rotulo} cabe no painel`);
+    assert.equal(l.vaza, false, `${sufixo}: ${s.rotulo} cabe na seção`);
     animacoes.push(l.animacao);
   }
   assert.ok(animacoes[0] && animacoes[0] !== 'none', `${sufixo}: o nome da escolhida entra animado (${animacoes[0]})`);
   assert.deepEqual(new Set(animacoes).size, 1, `${sufixo}: a mesma animação nos três (${animacoes.join(', ')})`);
   // o mesmo tamanho: a altura dos botões e o desenho do segmento iguais nos três
-  const alturas = await p.locator('.perfil-painel .escolha-tema .seletor-com-icones').evaluateAll((gs) => gs.map((g) => Math.round(g.getBoundingClientRect().height)));
+  const alturas = await p.locator('.cfg .escolha-tema .seletor-com-icones').evaluateAll((gs) => gs.map((g) => Math.round(g.getBoundingClientRect().height)));
   assert.equal(new Set(alturas).size, 1, `${sufixo}: os três segmentos com a mesma altura (${alturas.join(', ')})`);
 }
 
@@ -129,7 +136,7 @@ async function principal() {
       for (const tema of ['light', 'dark']) {
         const sufixo = `${tela.nome}-${tema === 'light' ? 'claro' : 'escuro'}`;
         const { ctx, p, erros } = await abrir(navegador, s.url, { ...tela.opcoes, colorScheme: tema });
-        await abrirPerfil(p);
+        await abrirPreferencias(p, sufixo);
         if (!ANTES) {
           await conferirPeca(p, sufixo);
           for (const sel of SELETORES) {
@@ -158,7 +165,7 @@ async function principal() {
         await ctx.close();
       }
     }
-    console.log(ANTES ? 'ok: as capturas de antes' : 'ok: o Tema, a Textura e o Estilo do perfil são a mesma peça, no teclado e no leitor de tela, no computador e no celular, no claro e no escuro');
+    console.log(ANTES ? 'ok: as capturas de antes' : 'ok: o Tema, a Textura e o Estilo das Preferências são a mesma peça, no teclado e no leitor de tela, no computador e no celular, no claro e no escuro');
   } finally {
     await navegador.close();
     await s.descer();

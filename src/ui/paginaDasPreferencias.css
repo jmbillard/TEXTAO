@@ -1,0 +1,10 @@
+/* Configuração › Preferências (PaginaDasPreferencias.tsx) */
+.preferencias-interruptores { display: flex; flex-direction: column; gap: 14px; }
+.preferencias-bloco { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.preferencias-bloco + .preferencias-bloco { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--regua); }
+.preferencias-bloco .escolha-cor-grade { max-width: 360px; }
+@media (max-width: 600px) { .escolha-cursor-grade button { min-height: 44px; } }
+/* na página larga, os seletores com ícone não se esticam até a ponta: as opções ficam juntas, como no menu */
+.preferencias-aparencia .escolha-tema .seletor-com-icones { max-width: 420px; }
+/* o primeiro seletor já tem a régua da cabeça da seção em cima */
+.preferencias-aparencia .escolha-tema:first-child { border-top: 0; margin-top: 0; padding-top: 0; }

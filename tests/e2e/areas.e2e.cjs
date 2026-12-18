@@ -569,15 +569,13 @@ async function administradora(navegador, url) {
   assert.ok(await p.locator('.barra-topo nav.caminhos-do-topo .topo-pauta').isVisible(), 'a Pauta nos caminhos, na Designer');
   await capturar(p, '17-caminhos-do-topo-claro');
 
-  // o menu do perfil: as áreas, administrador e, fora das áreas, a Configuração (as Duplicadas saíram do menu, #604:
-  // são uma aba das Pendências)
+  // o menu do perfil: as áreas, administrador e os caminhos, sem o título "Fora das áreas" e sem descrição: as
+  // Preferências e a Configuração (as Duplicadas saíram do menu, #604: são uma aba das Pendências)
   await p.locator('.perfil-botao').click();
   assert.deepEqual(await p.locator('.perfil-areas span').allInnerTexts(), ['Designer', 'Redator', 'Editor', 'Administrador']);
-  const fora = p.locator('.perfil-painel .perfil-fora');
-  assert.equal((await fora.locator('.rotulo').innerText()).trim().toLowerCase(), 'fora das áreas');
-  const links = (await fora.locator('.perfil-link').allInnerTexts()).map((t) => t.split('\n')[0].trim().split(/\s{2,}/)[0]);
-  assert.ok(links[0].startsWith('Configuração'), `fora das áreas: ${links.join(' | ')}`);
-  assert.ok(!links.some((l) => l.startsWith('Duplicadas')), `fora das áreas: ${links.join(' | ')}`);
+  assert.equal(await p.locator('.perfil-painel', { hasText: /fora das áreas/i }).count(), 0, 'sem o "Fora das áreas"');
+  const links = (await p.locator('.perfil-painel .perfil-link').allInnerTexts()).map((t) => t.trim());
+  assert.deepEqual(links.filter((l) => l !== 'Tour desta tela'), ['Preferências', 'Configuração', 'Vitrine'], `os caminhos: ${links.join(' | ')}`);
   // nem na navegação
   assert.equal(await p.locator('.barra-topo > a', { hasText: /Duplicadas|Configuração/ }).count(), 0);
   await capturar(p, '18-menu-do-perfil-claro');
@@ -588,7 +586,7 @@ async function administradora(navegador, url) {
   assert.deepEqual(erros, [], 'administradora: erros na página');
   assert.deepEqual(aoTrello, [], 'nada é lido do Trello');
   await ctx.close();
-  console.log('ok: a Configuração no menu do perfil, fora das áreas; os caminhos do topo levam à Pauta');
+  console.log('ok: as Preferências e a Configuração no menu do perfil; os caminhos do topo levam à Pauta');
 }
 
 async function soOsSeus(navegador, url) {
@@ -622,7 +620,7 @@ async function administradoraNoCelular(navegador, url) {
   await p.keyboard.press('Escape');
   assert.equal(await p.locator('.barra-topo .topo-pauta .caminho-nome').isVisible(), false, 'no celular, só o ícone da Pauta');
   await p.locator('.perfil-botao').click();
-  await p.locator('.perfil-fora').waitFor();
+  await p.locator('.perfil-painel .perfil-link', { hasText: 'Configuração' }).waitFor();
   await semRolagemDeLado(p, 'perfil no celular');
   await capturar(p, '20-perfil-no-celular-escuro');
   assert.deepEqual(erros, []);

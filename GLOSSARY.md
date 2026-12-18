@@ -1005,7 +1005,7 @@ não pode ser a padrão. A IN salva antes com a regra pela claquete é lida assi
 _Evitar_: região, emissora; bloco a mais (os Filmes e os VTs são praças)
 
 **Configuração**:
-A tela, no menu do perfil, em páginas por assunto (#218): as Atrações (#220) são de todos que cadastram, a Edição e
+A tela, no menu do perfil, em páginas por assunto (#218): as **Preferências** são de cada pessoa (a primeira página, aberta a todos que entram, também ao Convidado, que só vê ela), as Atrações (#220) são de todos que cadastram, a Edição e
 o **Design** (eram a Pauta e escala, #368; o Design se chamava Arte até 12/12/2026, pedido do usuário, e o endereço
 antigo `#/configuracao/arte` leva a ele) de quem monta a pauta ou cuida das ilhas, da Escala da edição ou da escala da
 arte, e o resto só de administradores; nelas, cada seção muda pela sua permissão (os turnos da edição pela Escala da
@@ -2352,7 +2352,7 @@ editor), o código aparece como o **sufixo das versões**: colado no fim do nome
 ("CHAMADA_CODIGO_27/11 (AH)"; o código entre parênteses que o nome já trazia sai dele, e a praça no fim fica antes do
 sufixo; a letra, a versão do roteiro e o código que o PROMeiro não conhece ficam no nome); o que ele quer
 dizer e de onde veio ficam na dica ao passar o mouse ("amanhã e hoje, das artes do roteiro", "da planilha da edição"). Cada pessoa liga ou
-desliga o sufixo no menu do perfil ("Mostrar o código das versões", lembrada por pessoa, começa ligada); desligado,
+desliga o sufixo em Configuração › Preferências ("Mostrar o código das versões", lembrada por pessoa, começa ligada); desligado,
 só o nome. Nunca há etiqueta separada embaixo do nome. O que está entre parênteses e o PROMeiro não conhece
 ("Fant(Making Maes)") é do título, não é versão (#439): fica no nome, como está, sem sufixo, sem a Versão do card e sem
 ir à rota do Padeiro; sem a pauta e sem a chamada no texto, a claquete fica sem versão. Ele é **complemento** (veja
@@ -2425,7 +2425,7 @@ as abas "da equipe", "sendo escritos" e "enviados" vem dos estados do ciclo (que
 a bolinha e o resto (**Pauta da edição**; o **Montar a pauta** não é caminho do topo, #286: entra pelo "Montar a
 pauta →" na cabeça da Pauta, só para quem monta a pauta) (a bolinha de
 depois de Filmes fica laranja quando há filme esperando revisão na aba Filmes ou prévia por preparar); no Redator e no Editor, a Pauta da
-edição. A Configuração (que inclui os Padeiros) fica no menu do perfil, **fora das áreas**; as Duplicadas saíram de lá
+edição. A Configuração (que inclui os Padeiros) e as Preferências ficam no menu do perfil, fora das áreas; as Duplicadas saíram de lá
 e são uma aba das **Pendências** (#604).
 _Evitar_: perfil, papel, permissão, De todo mundo (o grupo que virou os caminhos do topo)
 
@@ -2454,4 +2454,6 @@ _Evitar_: tela do roteiro, detalhe, leitura (a tela é uma só)
 O que o PROMeiro lembra por pessoa, em qualquer aparelho (a última área usada, a **exibição** de cada área, e a visão
 da Pauta da edição, os blocos recolhidos da tela de produções): no SQLite, uma chave por
 linha, gravada pela rota de quem está logado.
-_Evitar_: configurações (a Configuração é a tela dos administradores)
+O tema, a textura do papel, o estilo, o código das versões, os enfeites, a cor e o cursor mudam na página Preferências
+da Configuração; o tema, os enfeites e o cursor ficam só no navegador.
+_Evitar_: configurações (a Configuração é a tela; as Preferências, uma página dela)

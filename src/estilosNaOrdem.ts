@@ -9,6 +9,7 @@
 import './ui/linkQuebrado.css';
 import './ui/enfeites.css';
 import './ui/configuracao.css';
+import './ui/paginaDasPreferencias.css';
 import './ui/padeiros.css';
 import './ui/sequenciaDeFilmes.css';
 import './ui/resumoDoEnvio.css';
@@ -16,6 +17,7 @@ import './ui/fichaDoFilmeNaPrevia.css';
 import './ui/prazoDaProducao.css';
 import './ui/cardAberto.css';
 import './ui/areas.css';
+import './ui/menuDoPerfil.css';
 import './ui/comentarios.css';
 import './ui/conversaDoCard.css';
 import './ui/imagemEmTelaCheia.css';

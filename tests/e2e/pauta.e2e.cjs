@@ -219,13 +219,14 @@ const etiquetas = (l) => l.locator('.sufixo-versoes').evaluateAll((es) => es.map
 const dicas = (l) => l.locator('.sufixo-versoes').evaluateAll((es) => es.map((e) => e.dataset.dica));
 /** O nome da claquete como a pessoa lê: o texto e, colado no fim, o sufixo das versões. */
 const nomesComVersoes = async (l) => (await l.locator('.pauta-nome-com-versoes').allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim());
-/** Liga ou desliga "Mostrar o código das versões" no menu do perfil (na fila, onde o perfil fica). */
+/** Liga ou desliga "Mostrar o código das versões" nas Preferências da Configuração, pelo menu do perfil. */
 async function mostrarOCodigo(p, ligado) {
   await p.locator('.perfil-botao').click();
-  const grupo = p.getByRole('radiogroup', { name: 'Mostrar o código das versões' });
-  await grupo.getByRole('radio', { name: ligado ? 'Ligado' : 'Desligado', exact: true }).click();
-  await p.waitForFunction((v) => document.querySelector(`.escolha-codigo-versoes [aria-checked="true"]`)?.textContent === v, ligado ? 'Ligado' : 'Desligado');
-  await p.keyboard.press('Escape');
+  await p.locator('.perfil-painel .perfil-link', { hasText: 'Preferências' }).click();
+  const interruptor = p.locator('.preferencia-codigo-versoes');
+  await interruptor.waitFor();
+  if ((await interruptor.getAttribute('aria-checked')) !== String(ligado)) await interruptor.click();
+  await p.waitForFunction((v) => document.querySelector('.preferencia-codigo-versoes')?.getAttribute('aria-checked') === v, String(ligado));
 }
 const textos = async (l) => (await l.allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim());
 const hash = (p) => new URL(p.url()).hash;
@@ -1170,7 +1171,7 @@ async function oCodigoDasVersoes(navegador, url) {
   const daCarla = celula(p, 'Carla Duarte', segunda);
   const festa = `Festa da Vila(Prologo)${diaMes(mais(segunda, 2))}`;
   assert.deepEqual(await nomesComVersoes(daCarla), [`${festa} (AH)`], 'ligada: o código no fim do nome');
-  // desligada no menu do perfil: só o nome, em todo lugar da Pauta (e o interruptor da Pauta concorda)
+  // desligada nas Preferências: só o nome, em todo lugar da Pauta (e o interruptor da Pauta concorda)
   await p.goto(`${url}#/designer`);
   await mostrarOCodigo(p, false);
   await p.goto(`${url}#/pauta/dia/${segunda}`);

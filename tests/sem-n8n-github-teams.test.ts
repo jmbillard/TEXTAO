@@ -72,7 +72,7 @@ describe('a página Teams da Configuração', () => {
 
   it('sem o Teams, sai da coluna, e o endereço dela leva à primeira página', () => {
     expect(ids(false)).toEqual(ids(true).filter((id) => id !== 'teams'));
-    expect(paginaQueAbre('teams', admin, { trello: true, filmes: true, teams: false, demonstracao: false })).toBe('pessoas');
+    expect(paginaQueAbre('teams', admin, { trello: true, filmes: true, teams: false, demonstracao: false })).toBe('preferencias');
   });
 });
 

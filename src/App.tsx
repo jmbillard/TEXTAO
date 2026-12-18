@@ -12,7 +12,7 @@ import { HASH_DAS_CAMPANHAS, campanhaDoHash, hashDaCampanha } from './modelo/cam
 import { CaminhosDoTopo, SeletorDeArea } from './ui/SeletorDeArea';
 import { LupaDoTopo, ProvedorDaBuscaDaTela } from './ui/BuscaDaTela';
 import { ehAreaDosRoteiros, type Area, type AreaDosRoteiros } from './modelo/areas';
-import { armazenamento, haCorrecaoDeGrafia, leRoteirosDeTodos, marcarTourVisto, atracaoNoServidor, relatarSemAtracao, atualizarVocabulario, temCadastros, consultarAcervo, consultarPauta, palpitesDoRedator, consultarProducao, enviarOEscrito, type EnvioFeito, resumoDaProducao, guardarOriginal, mandarParaTrello, pode, souAdministrador, souAdministradorDeVerdade, minhasPaginasDaConfiguracao, papeisParaVerComo, escolherVerComo, vendoComo, minhasAreasDeTrabalho, noMontar, temTrello, temFilmes, haTelaDeFilmes, permissoesDeQuemUsa, type TextoOriginal } from './dados/armazenamento';
+import { armazenamento, haCorrecaoDeGrafia, leRoteirosDeTodos, marcarTourVisto, atracaoNoServidor, relatarSemAtracao, atualizarVocabulario, temCadastros, consultarAcervo, consultarPauta, palpitesDoRedator, consultarProducao, enviarOEscrito, type EnvioFeito, resumoDaProducao, guardarOriginal, mandarParaTrello, pode, souAdministrador, souAdministradorDeVerdade, papeisParaVerComo, escolherVerComo, vendoComo, minhasAreasDeTrabalho, noMontar, temTrello, temFilmes, haTelaDeFilmes, permissoesDeQuemUsa, type TextoOriginal } from './dados/armazenamento';
 import { iniciarSessao, salvarPerfilLocal, type Identidade } from './dados/identidade';
 import { TelaDeEspera } from './ui/TelaDeEspera';
 import { ehDemonstracao, recomecaDaqui, type EstadoDaDemo } from './dados/demonstracao';
@@ -28,7 +28,8 @@ import { AvisoDeSoltar, MarcaDoTopo } from './ui/pecas';
 import { Hoje } from './ui/Hoje';
 import { areaDoHoje, caminhoNaBarra, type IdDoCaminho } from './modelo/hoje';
 import { chaveDeArte } from './modelo/diferencas';
-import { Biblioteca, Perfil } from './ui/Biblioteca';
+import { Biblioteca } from './ui/Biblioteca';
+import { Perfil } from './ui/MenuDoPerfil';
 import { useDescarteDosRoteiros } from './ui/descartarRoteiro';
 import { CaixinhaDoDesfazer } from './ui/desfazer';
 import { CaixinhaDoApagar } from './ui/apagarDoCard';
@@ -52,7 +53,7 @@ const ENVIO_AUTOMATICO = false;
 
 /** As páginas da Configuração que não são de assunto, só do administrador e marcadas no Sistema da coluna: o Histórico,
     o Portainer (#330: dentro da Configuração, com o topo do app) e o Andamento. */
-const ehPaginaDoAdmin = (p: string | undefined) => p === 'historico' || p === 'portainer' || p === 'andamento';
+const ehPaginaDoAdmin = (p: string | undefined): p is 'historico' | 'portainer' | 'andamento' => p === 'historico' || p === 'portainer' || p === 'andamento';
 
 type Tela = { t: 'hoje' } | { t: 'biblioteca'; /** abre o Banco de atrações na Agenda (com a atração nova pedida pelo "+ Nova atração" do balão da fila) */ banco?: Partial<AtracaoNova> & { claquete?: string } } | { t: 'editor'; id: string } | { t: 'comparar'; id: string } | { t: 'filmes'; id?: string } | { t: 'configuracao'; pagina?: 'historico' | 'portainer' | 'andamento' | 'grafia' | IdDaPagina } | { t: 'pauta'; semana?: string; dia?: string } | { t: 'montar'; dia: string } | { t: 'area'; area: AreaDosRoteiros; roteiro?: string } | { t: 'producoes'; edicao?: true; /** #573: os filtros ligados na chegada (o número do Panorama) */ filtros?: FiltrosDasProducoes } | { t: 'campanhas'; id?: string } | { t: 'roteiros'; id?: string; envio?: boolean } | { t: 'vitrine'; peca?: string } | { t: 'pendencias'; aba?: IdDaLista };
 
@@ -360,11 +361,12 @@ export function App() {
   useEffect(() => {
     if (pronto && hashDesconhecido()) avisar(AVISO_DO_HASH);
   }, [pronto, avisar]);
-  // a Configuração (com o Andamento, #242) e a Correção de grafia são só de administradores: quem não é volta para a fila (o
-  // servidor também recusa)
-  // a Configuração por assunto (#218): quem vê ao menos uma página dela entra (cada página, só para quem tem a permissão)
+  // a Configuração por assunto (#218): toda pessoa entra (as Preferências são de todo mundo, até sem servidor) e vê só as
+  // páginas que pode; o Andamento (#242), o Histórico e o Portainer são só de administradores, e a Correção de grafia, de
+  // quem tem a manutenção: quem não é volta para a fila (o servidor também recusa)
   const naConfiguracao = tela.t === 'configuracao';
-  const configuracaoFechada = pronto && ((tela.t === 'configuracao' && tela.pagina === 'grafia' && !haCorrecaoDeGrafia()) || (naConfiguracao && !minhasPaginasDaConfiguracao().length) || (tela.t === 'configuracao' && ehPaginaDoAdmin(tela.pagina) && !souAdministrador())) ? (tela.t === 'configuracao' && tela.pagina === 'grafia' ? (ehDemonstracao() ? AVISO_DA_TELA_FORA_DA_DEMO : 'Quem não tem a manutenção não vê a correção de grafia.') : avisoDaConfiguracaoFechada(tela.t === 'configuracao' ? tela.pagina : undefined)) : '';
+  const paginaPedida = tela.t === 'configuracao' ? tela.pagina : undefined;
+  const configuracaoFechada = !pronto ? '' : paginaPedida === 'grafia' && !haCorrecaoDeGrafia() ? (ehDemonstracao() ? AVISO_DA_TELA_FORA_DA_DEMO : 'Quem não tem a manutenção não vê a correção de grafia.') : ehPaginaDoAdmin(paginaPedida) && !souAdministrador() ? avisoDaConfiguracaoFechada(paginaPedida) : '';
   // os Filmes (#436, ADR 0013): sem a prévia e sem o Teable (a demonstração), a tela não existe: quem chega pelo endereço
   // vai para o Hoje
   const filmesFechados = pronto && tela.t === 'filmes' && !haTelaDeFilmes();
@@ -799,7 +801,7 @@ export function App() {
       />
       <span className="espaco" />
       <LupaDoTopo />
-      <Perfil identidade={identidade} definirPerfil={definirPerfil} configuracao={minhasPaginasDaConfiguracao().length ? () => ir({ t: 'configuracao' }) : undefined} correcoes={haCorrecaoDeGrafia() ? () => ir({ t: 'configuracao', pagina: 'grafia' }) : undefined} />
+      <Perfil identidade={identidade} definirPerfil={definirPerfil} configuracao={(pagina) => ir({ t: 'configuracao', pagina })} />
     </header>
     <RoteiroDaDemonstracao />
     </>
@@ -815,7 +817,7 @@ export function App() {
       <CaminhosDoTopo atual={atual} dentro={dentro} hoje={irParaOHoje} producoes={area === 'editor' ? () => ir({ t: 'producoes', edicao: true }) : undefined} producoesEm="#/editor/producoes" roteiros={area === 'editor' && ehDemonstracao() ? undefined : () => ir({ t: 'area', area })} roteirosEm={`#/${area}`} pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })} />
       <span className="espaco" />
       <LupaDoTopo />
-      <Perfil identidade={identidade} definirPerfil={definirPerfil} filmes={temFilmes() ? () => ir({ t: 'filmes' }) : undefined} configuracao={minhasPaginasDaConfiguracao().length ? () => ir({ t: 'configuracao' }) : undefined} correcoes={haCorrecaoDeGrafia() ? () => ir({ t: 'configuracao', pagina: 'grafia' }) : undefined} />
+      <Perfil identidade={identidade} definirPerfil={definirPerfil} filmes={temFilmes() ? () => ir({ t: 'filmes' }) : undefined} configuracao={(pagina) => ir({ t: 'configuracao', pagina })} />
     </header>
     <RoteiroDaDemonstracao />
     </>
@@ -859,7 +861,7 @@ export function App() {
       {/* #266: um dado inesperado derruba só a tela, não o app inteiro: a barra do topo e o aviso ficam no lugar */}
       <ProtecaoDaTela key={vistoNoSeletor?.id ?? 'eu'} chave={hashDaTela(tela)} topo={topoDaTela()}>
       {tela.t === 'hoje' && <Hoje topo={topoDoHoje()} volta={volta} roteiros={roteirosDoHoje} montar={montarNoDia} irDoBlocoPendencias={ir} producoes={(filtros) => ir({ t: 'producoes', filtros })} />}
-      {(tela.t === 'biblioteca' || tela.t === 'comparar') && <Biblioteca hoje={irParaOHoje} key={`${sessao}-${buscaNaFila?.n ?? 0}${tela.t === 'biblioteca' && tela.banco ? `-${JSON.stringify(tela.banco)}` : ''}`} banco={tela.t === 'biblioteca' ? tela.banco : undefined} buscaInicial={buscaNaFila?.termo} aoFundo={tela.t === 'comparar'} novos={novos} falhas={falhas} chegou={chegou} lendo={lendo} tirarFalha={(nome) => setFalhas((f) => f.filter((x) => x.nome !== nome))} abrir={(id) => ir({ t: 'editor', id })} comparar={(id) => ir({ t: 'comparar', id })} abrirArquivo={abrirArquivo} receberArquivos={receberArquivos} criar={(claquete) => void colarComClaquete(claquete)} cadastrarAtracao={(inicio) => ir({ t: 'biblioteca', banco: inicio })} filmes={() => ir({ t: 'filmes' })} configuracao={() => ir({ t: 'configuracao' })} correcoes={() => ir({ t: 'configuracao', pagina: 'grafia' })} pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })} producoes={() => ir({ t: 'producoes' })} campanhas={() => ir({ t: 'campanhas' })} roteiros={() => ir({ t: 'roteiros' })} avisar={avisar} identidade={identidade} definirPerfil={definirPerfil} seletorDeArea={seletorDeArea} />}
+      {(tela.t === 'biblioteca' || tela.t === 'comparar') && <Biblioteca hoje={irParaOHoje} key={`${sessao}-${buscaNaFila?.n ?? 0}${tela.t === 'biblioteca' && tela.banco ? `-${JSON.stringify(tela.banco)}` : ''}`} banco={tela.t === 'biblioteca' ? tela.banco : undefined} buscaInicial={buscaNaFila?.termo} aoFundo={tela.t === 'comparar'} novos={novos} falhas={falhas} chegou={chegou} lendo={lendo} tirarFalha={(nome) => setFalhas((f) => f.filter((x) => x.nome !== nome))} abrir={(id) => ir({ t: 'editor', id })} comparar={(id) => ir({ t: 'comparar', id })} abrirArquivo={abrirArquivo} receberArquivos={receberArquivos} criar={(claquete) => void colarComClaquete(claquete)} cadastrarAtracao={(inicio) => ir({ t: 'biblioteca', banco: inicio })} filmes={() => ir({ t: 'filmes' })} configuracao={(pagina) => ir({ t: 'configuracao', pagina })} pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })} producoes={() => ir({ t: 'producoes' })} campanhas={() => ir({ t: 'campanhas' })} roteiros={() => ir({ t: 'roteiros' })} avisar={avisar} identidade={identidade} definirPerfil={definirPerfil} seletorDeArea={seletorDeArea} />}
       {tela.t === 'area' && (
         <MeusRoteiros
           key={tela.area}
@@ -917,7 +919,7 @@ export function App() {
       {tela.t === 'producoes' && <Atalhos tela="producoes" />}
       {tela.t !== 'hoje' && tela.t !== 'vitrine' && tela.t !== 'area' && tela.t !== 'producoes' && tela.t !== 'campanhas' && tela.t !== 'roteiros' && tela.t !== 'pendencias' && <Atalhos tela={tela.t === 'biblioteca' ? 'fila' : tela.t === 'editor' ? 'revisao' : tela.t} />}
       {tela.t === 'filmes' && !filmesFechados && <Filmes key={tela.id ?? 'lista'} aberta={tela.id} abrir={(id) => ir({ t: 'filmes', id })} voltar={() => ir({ t: 'biblioteca' })} avisar={avisar} topo={topoDoPapel('filmes')} />}
-      {naConfiguracao && minhasPaginasDaConfiguracao().length > 0 && <Configuracao topo={topoComum()} abrirOBanco={() => ir({ t: 'biblioteca', banco: {} })} pagina={tela.pagina as IdDaPagina | 'historico' | 'portainer' | 'andamento' | 'grafia' | undefined} irPara={(pagina) => ir({ t: 'configuracao', pagina })} historico={() => ir({ t: 'configuracao', pagina: 'historico' })} portainer={() => ir({ t: 'configuracao', pagina: 'portainer' })} andamento={() => ir({ t: 'configuracao', pagina: 'andamento' })} grafia={() => ir({ t: 'configuracao', pagina: 'grafia' })} pendencias={vejoAsPendencias ? () => ir({ t: 'pendencias' }) : undefined} avisar={avisar} />}
+      {naConfiguracao && <Configuracao email={identidade?.email ?? ''} topo={topoComum()} abrirOBanco={() => ir({ t: 'biblioteca', banco: {} })} pagina={tela.pagina as IdDaPagina | 'historico' | 'portainer' | 'andamento' | 'grafia' | undefined} irPara={(pagina) => ir({ t: 'configuracao', pagina })} historico={() => ir({ t: 'configuracao', pagina: 'historico' })} portainer={() => ir({ t: 'configuracao', pagina: 'portainer' })} andamento={() => ir({ t: 'configuracao', pagina: 'andamento' })} grafia={() => ir({ t: 'configuracao', pagina: 'grafia' })} pendencias={vejoAsPendencias ? () => ir({ t: 'pendencias' }) : undefined} avisar={avisar} />}
       {tela.t === 'montar' && noMontar().entra && <MontarPauta topo={topoDoPapel('pauta', { dentro: true })} dia={tela.dia} pessoa={pessoa} irPara={(dia) => ir({ t: 'montar', dia })} voltar={() => ir({ t: 'pauta', ...entradaDaPauta() })} />}
       {tela.t === 'pauta' && <Pauta semana={tela.semana} dia={tela.dia} volta={volta ?? undefined} irPara={(e) => ir({ t: 'pauta', ...e })} voltar={() => ir({ t: 'biblioteca' })} montar={montarNoDia} topo={topoDoPapel('pauta')} />}
       {tela.t === 'vitrine' && pronto && vitrineAberta && <Vitrine topo={topoComum()} peca={tela.peca} />}

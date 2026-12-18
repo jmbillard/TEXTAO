@@ -1,13 +1,14 @@
 /* As páginas da Configuração (#218): uma por assunto, numa coluna à esquerda que recolhe até ficar só com os ícones e
-   as bolinhas de atenção. Cada página só aparece para quem tem a permissão dela; o Sistema fica no pé da coluna. A
+   as bolinhas de atenção. Cada página só aparece para quem tem a permissão dela; as Preferências, de todo mundo, abrem
+   a coluna, e o Sistema fica no pé. A
    coluna recolhida é lembrada por pessoa, em qualquer aparelho (as preferências, #101). Regras puras, as mesmas no
    servidor (que confere a preferência) e no navegador. */
 import type { Permissao } from './papeis';
 
-export type IdDaPagina = 'pessoas' | 'atracoes' | 'padeiros' | 'edicao' | 'design' | 'filmes' | 'trello' | 'teams' | 'sistema';
+export type IdDaPagina = 'preferencias' | 'pessoas' | 'atracoes' | 'padeiros' | 'edicao' | 'design' | 'filmes' | 'trello' | 'teams' | 'sistema';
 
 /** O ícone de cada página (o nome em icones.tsx). */
-export type IconeDaPagina = 'pessoas' | 'atracao' | 'chave' | 'edicao' | 'arte' | 'filme' | 'trello' | 'fala' | 'ajustes' | 'pino';
+export type IconeDaPagina = 'pessoa' | 'pessoas' | 'atracao' | 'chave' | 'edicao' | 'arte' | 'filme' | 'trello' | 'fala' | 'ajustes' | 'pino';
 
 export interface PaginaDaConfiguracao {
   id: IdDaPagina;
@@ -17,6 +18,8 @@ export interface PaginaDaConfiguracao {
   quem: string;
   /** basta uma destas para ver a página */
   permissoes: readonly Permissao[];
+  /** toda pessoa vê, sem permissão (as Preferências) */
+  deTodos?: true;
   /** no pé da coluna, separada das outras (o Sistema) */
   noPe?: boolean;
   /** a página existe nesta instância? Sem dizer, existe sempre. */
@@ -31,6 +34,9 @@ export interface PaginaDaConfiguracao {
     canal: de quem monta a pauta (o cartão da pauta), cuida da escala do design (o do plantão) ou tem os filmes (o dos
     filmes, #396; a permissão vem na base de todo mundo). */
 export const PAGINAS_DA_CONFIGURACAO: readonly PaginaDaConfiguracao[] = [
+  // as Preferências: as escolhas de cada pessoa que moravam no menu do perfil (o tema, a textura, o estilo, o código das
+  // versões, os enfeites, a cor e o cursor); de todo mundo, até do Convidado e sem servidor
+  { id: 'preferencias', nome: 'Preferências', icone: 'pessoa', quem: 'cada pessoa, as suas', permissoes: [], deTodos: true },
   { id: 'pessoas', nome: 'Pessoas e papéis', icone: 'pessoas', quem: 'só o admin', permissoes: ['configuracao'] },
   // as Atrações (#220): comuns a redação, design e edição; cada área muda só as pastas dela
   { id: 'atracoes', nome: 'Atrações', icone: 'atracao', quem: 'quem tem cadastrar', permissoes: ['cadastrar'] },
@@ -59,25 +65,22 @@ const COM_TUDO: InstanciaDasPaginas = { trello: true, filmes: true, teams: true,
     ícone (`paginasQueVe`) deixa de ser o logo do Trello (#582). */
 export const nomeDaPagina = (p: Pick<PaginaDaConfiguracao, 'id' | 'nome'>, { trello }: Pick<InstanciaDasPaginas, 'trello'> = COM_TUDO): string => (p.id === 'trello' && !trello ? 'Praças' : p.nome);
 
-/** As páginas que a pessoa vê, na ordem da coluna, com o nome desta instância. Nenhuma: a Configuração não aparece para
-    ela. Sem o Trello e sem a tela dos Filmes (#436), a página dos Filmes não tem o que configurar e sai; sem o Teams
+/** As páginas que a pessoa vê, na ordem da coluna, com o nome desta instância: as Preferências sempre. Sem o Trello e sem a tela dos Filmes (#436), a página dos Filmes não tem o que configurar e sai; sem o Teams
     (#437), a dele. */
 export const paginasQueVe = (permissoes: readonly string[], instancia: InstanciaDasPaginas = COM_TUDO): PaginaDaConfiguracao[] =>
-  PAGINAS_DA_CONFIGURACAO.filter((p) => p.permissoes.some((x) => permissoes.includes(x)) && (p.existe?.(instancia) ?? true)).map((p) => (nomeDaPagina(p, instancia) === p.nome ? p : { ...p, nome: nomeDaPagina(p, instancia), icone: p.id === 'trello' ? 'pino' : p.icone }));
+  PAGINAS_DA_CONFIGURACAO.filter((p) => (p.deTodos || p.permissoes.some((x) => permissoes.includes(x))) && (p.existe?.(instancia) ?? true)).map((p) => (nomeDaPagina(p, instancia) === p.nome ? p : { ...p, nome: nomeDaPagina(p, instancia), icone: p.id === 'trello' ? 'pino' : p.icone }));
 
-/** A página que abre: a pedida, se a pessoa a vê; senão, a primeira dela; null quando não vê nenhuma. */
-export function paginaQueAbre(pedida: string | undefined, permissoes: readonly string[], instancia: InstanciaDasPaginas = COM_TUDO): IdDaPagina | null {
+/** A página que abre: a pedida, se a pessoa a vê; senão, a primeira dela (as Preferências). */
+export function paginaQueAbre(pedida: string | undefined, permissoes: readonly string[], instancia: InstanciaDasPaginas = COM_TUDO): IdDaPagina {
   const minhas = paginasQueVe(permissoes, instancia);
-  return (minhas.find((p) => p.id === pedida) ?? minhas[0])?.id ?? null;
+  return (minhas.find((p) => p.id === pedida) ?? minhas[0]).id;
 }
 
-/** O aviso de quem não pode abrir a Configuração (#219): sem nenhuma página, quem a abre; o Histórico, o Portainer e o
-    Andamento (#242), que não são de assunto, só o admin. */
-export function avisoDaConfiguracaoFechada(pagina?: string): string {
+/** O aviso de quem não é admin e pede o Histórico, o Portainer ou o Andamento (#219, #242), que não são de assunto. */
+export function avisoDaConfiguracaoFechada(pagina: 'historico' | 'portainer' | 'andamento'): string {
   if (pagina === 'historico') return 'O Histórico da Configuração é só do admin.';
   if (pagina === 'portainer') return 'O "Pode apagar do Portainer" é só do admin.';
-  if (pagina === 'andamento') return 'O Andamento é só do admin.';
-  return 'A Configuração é de quem cadastra atrações, monta a pauta ou cuida das ilhas ou da escala do design; o resto, só do admin.';
+  return 'O Andamento é só do admin.';
 }
 
 export const ehPaginaDaConfiguracao = (x: unknown): x is IdDaPagina => PAGINAS_DA_CONFIGURACAO.some((p) => p.id === x);

@@ -6,11 +6,12 @@ import { PAPEIS_INICIAIS, permissoesDoPapel } from '../src/modelo/papeis';
    pauta salva. */
 
 const de = (id: string) => permissoesDoPapel(id, PAPEIS_INICIAIS);
-const ids = (permissoes: readonly string[]) => paginasQueVe(permissoes).map((p) => p.id);
+// as Preferências, de todo mundo, ficam fora da conta de cada papel (têm o teste delas)
+const ids = (permissoes: readonly string[]) => paginasQueVe(permissoes).map((p) => p.id).filter((id) => id !== 'preferencias');
 
 describe('as páginas da Configuração', () => {
   it('na ordem da coluna, com o Sistema no pé', () => {
-    expect(PAGINAS_DA_CONFIGURACAO.map((p) => p.nome)).toEqual(['Pessoas e papéis', 'Atrações', 'Padeiros', 'Edição', 'Design', 'Filmes', 'Trello e praças', 'Teams', 'Sistema']);
+    expect(PAGINAS_DA_CONFIGURACAO.map((p) => p.nome)).toEqual(['Preferências', 'Pessoas e papéis', 'Atrações', 'Padeiros', 'Edição', 'Design', 'Filmes', 'Trello e praças', 'Teams', 'Sistema']);
     expect(PAGINAS_DA_CONFIGURACAO.filter((p) => p.noPe).map((p) => p.id)).toEqual(['sistema']);
   });
 
@@ -42,18 +43,18 @@ describe('as páginas da Configuração', () => {
 
   it('os Padeiros (#603) saem na demonstração, que não tem de onde ligar o designer', () => {
     expect(paginasQueVe(de('admin'), { trello: true, filmes: true, teams: true, demonstracao: true }).map((p) => p.id)).not.toContain('padeiros');
-    expect(paginaQueAbre('padeiros', de('admin'), { trello: true, filmes: true, teams: true, demonstracao: true })).toBe('pessoas');
+    expect(paginaQueAbre('padeiros', de('admin'), { trello: true, filmes: true, teams: true, demonstracao: true })).toBe('preferencias');
     expect(paginaDoEndereco('padeiros')).toBe('padeiros');
   });
 
   it('abre a pedida, se a pessoa a vê; senão, a primeira dela', () => {
     expect(paginaQueAbre('sistema', de('admin'))).toBe('sistema');
-    expect(paginaQueAbre(undefined, de('admin'))).toBe('pessoas');
-    expect(paginaQueAbre('sistema', de('produtor-edicao'))).toBe('atracoes');
+    expect(paginaQueAbre(undefined, de('admin'))).toBe('preferencias');
+    expect(paginaQueAbre('sistema', de('produtor-edicao'))).toBe('preferencias');
     expect(paginaQueAbre('edicao', de('produtor-edicao'))).toBe('edicao');
     expect(paginaQueAbre('design', de('produtor'))).toBe('design');
-    expect(paginaQueAbre('edicao', de('editor'))).toBe('atracoes');
-    expect(paginaQueAbre('design', de('convidado'))).toBeNull();
+    expect(paginaQueAbre('edicao', de('editor'))).toBe('preferencias');
+    expect(paginaQueAbre('design', de('convidado'))).toBe('preferencias');
   });
 
   it('o endereço antigo da Pauta e escala leva à Edição (#368), e o da Arte ao Design', () => {
@@ -88,11 +89,20 @@ describe('as páginas da Configuração', () => {
 });
 
 describe('o aviso de quem não pode abrir (#219: "só administradores" não é mais verdade)', () => {
-  it('sem nenhuma página: diz quem abre a Configuração', () => {
-    expect(avisoDaConfiguracaoFechada()).toBe('A Configuração é de quem cadastra atrações, monta a pauta ou cuida das ilhas ou da escala do design; o resto, só do admin.');
-  });
-  it('o Histórico e o Portainer: só do admin', () => {
+  it('o Histórico, o Portainer e o Andamento: só do admin', () => {
     expect(avisoDaConfiguracaoFechada('historico')).toBe('O Histórico da Configuração é só do admin.');
     expect(avisoDaConfiguracaoFechada('portainer')).toBe('O "Pode apagar do Portainer" é só do admin.');
+    expect(avisoDaConfiguracaoFechada('andamento')).toBe('O Andamento é só do admin.');
+  });
+});
+
+describe('as Preferências, de todo mundo', () => {
+  it('abrem a coluna de todo papel, até do Convidado e de quem não tem permissão nenhuma', () => {
+    for (const papel of ['admin', 'produtor', 'designer', 'convidado']) expect(paginasQueVe(de(papel))[0].id, papel).toBe('preferencias');
+    expect(paginasQueVe(de('convidado')).map((p) => p.id)).toEqual(['preferencias']);
+    expect(paginasQueVe([]).map((p) => p.id)).toEqual(['preferencias']);
+  });
+  it('têm o endereço delas', () => {
+    expect(paginaDoEndereco('preferencias')).toBe('preferencias');
   });
 });
