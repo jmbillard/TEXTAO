@@ -25,8 +25,12 @@
 // no meio tira da marcação a que gravou e mostra a caixinha; o Esc em outra aba não desmarca. No celular, alvos de 44 px
 // e o seletor do bloco como folha no pé.
 //
+// Por fim, o card aberto: o clique no cartão (fora do seletor e do Trello) abre o card aberto da Produção, o mesmo das
+// Produções, sem sair da tela (o endereço, a aba e a pílula ficam); o clique no "ligar uma atração" não abre. Ao fechar, a
+// lista volta como estava, o foco na claquete, e a atração ligada no card já vale no cartão: a falta sai (ou o cartão sai).
+//
 // Precisa do Playwright com o Chromium, instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:pendencias-producoes
-// Com CAPTURAS=pasta, grava as capturas (densidade 2). Com PARTE=atracao, PARTE=redator ou PARTE=marcar, só uma das partes;
+// Com CAPTURAS=pasta, grava as capturas (densidade 2). Com PARTE=atracao, PARTE=redator, PARTE=marcar ou PARTE=card, só uma das partes;
 // com APARELHO=computador ou APARELHO=celular, só um aparelho.
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
@@ -68,6 +72,8 @@ const ATRACOES = [
   { id: 'recAtrFim', fields: { atracao: SEM_KEY, categoria: 'SHOWS', pattern: [] } },
 ];
 const KEYS = [];
+// a Chefe também é designer: no card aberto, ligar a atração é de quem atribui arte e está ligada a um designer
+const DESIGNERS = [{ id: 'recDesChefe', fields: { designer: 'Chefe Fictícia', email: CHEFE, designer_ID: 'membroChefe', status: 'ativo' } }];
 
 const capturar = async (p, nome) => {
   if (!CAPTURAS) return;
@@ -440,8 +446,12 @@ async function marcarNaTela(navegador, servidor, aparelho, tema) {
   const lugares = () => naLista.locator('.pd-producao-nome b').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect()).map((r) => [Math.round(r.x), Math.round(r.y)]));
   const antes = await lugares();
   if (celular) {
-    // sem nada marcado, o toque simples não marca, e o círculo não aparece nem recebe o toque
+    // sem nada marcado, o toque simples não marca (abre o card, como nas Produções), e o círculo não aparece nem recebe
+    // o toque
     await tocar(cartao(LAJE));
+    await p.locator('.card-aberto').waitFor({ timeout: 10000 });
+    await p.locator('.card-aberto-fechar').click();
+    await p.locator('.card-aberto').waitFor({ state: 'detached' });
     assert.equal(await marcado(cartao(LAJE)), false, `${nome}: o toque simples não começa a seleção`);
     assert.deepEqual(await cartao(LAJE).locator('.marcar-circulo').evaluate((el) => [getComputedStyle(el).opacity, getComputedStyle(el).pointerEvents]), ['0', 'none']);
     await segurar(cartao(LAJE));
@@ -645,6 +655,76 @@ async function marcarNaTela(navegador, servidor, aparelho, tema) {
   console.log(`ok: ${nome}: as camadas, o círculo, ${celular ? 'o toque longo e o toque' : 'o Ctrl + clique, o Shift + clique, o Tab e as setas, o Espaço e o Esc'}, nada sai do lugar, o seletor e o Trello que não marcam, o bloco nas colunas, desmarcar, o lote num passo só e o Desfazer marcado${celular ? '' : ', o lote que parou no meio e o Esc em outra aba'}`);
 }
 
+/** O card aberto pelo cartão: abre e fecha sem sair da lista, e a atração ligada no card vale no cartão. */
+async function cardNaTela(navegador, servidor, aparelho, tema) {
+  const nome = `${aparelho}-${tema === 'dark' ? 'escuro' : 'claro'}-card`;
+  const { ctx, p, erros } = await abrirTela(navegador, servidor, '#/pendencias/producoes', { pessoa: CHEFE, vocab: VOCAB, aparelho, contexto: { colorScheme: tema } });
+  const naLista = p.locator('.vaga-y:not(.saindo) > .vaga-dentro > .pd-producao');
+  await naLista.first().waitFor({ timeout: 30000 });
+  const painel = p.locator('.card-aberto');
+  // a pílula ligada fica ligada na volta
+  const pilula = p.locator('.pd-pilulas .cfg-filtro', { hasText: 'sem atração' });
+  await pilula.click();
+  const comAtracao = naLista.filter({ has: p.locator('.pd-seletor[data-campo="atracao"]') });
+  await comAtracao.first().waitFor();
+  const alvo = comAtracao.first();
+  const claquete = await texto(alvo.locator('.pd-producao-nome b'));
+  const codigo = await alvo.getAttribute('data-linha');
+  const linha = p.locator(`.pd-producao[data-linha="${codigo}"]`);
+  const quantos = await naLista.count();
+  await capturar(p, `${nome}-1-lista`);
+
+  // o "ligar uma atração" do cartão abre o seletor, não o card
+  await alvo.locator('.pd-seletor[data-campo="atracao"] > button').click();
+  const seletor = p.locator('.seletor-atracao:not(.saindo)');
+  await seletor.waitFor();
+  assert.equal(await painel.count(), 0, `${nome}: o "ligar uma atração" não abre o card`);
+  await seletor.locator('input').press('Escape');
+  await p.locator('.seletor-atracao').waitFor({ state: 'detached' });
+
+  // o clique no cartão (na entrega) abre o card aberto da Produção, sem mudar o endereço
+  const rolagem = await p.evaluate(() => scrollY);
+  await alvo.locator('.pd-producao-frase').click({ position: { x: 4, y: 6 } });
+  await painel.waitFor({ timeout: 10000 });
+  await painel.locator('#prod-aberta-titulo').waitFor({ timeout: 10000 });
+  assert.ok((await texto(painel.locator('#prod-aberta-titulo'))).includes(claquete), `${nome}: o card da Produção clicada`);
+  assert.equal(await p.evaluate(() => location.hash), '#/pendencias/producoes', `${nome}: o card abre sem sair da tela`);
+  if (aparelho === 'celular') {
+    const caixa = await painel.boundingBox();
+    assert.ok(caixa.width >= 389, `${nome}: no celular, o card ocupa a tela toda (${caixa.width}px)`);
+  }
+  await p.waitForTimeout(400);
+  await capturar(p, `${nome}-2-card`);
+  // fechar volta à lista como estava: a aba, a pílula, a rolagem, o foco na claquete
+  await p.keyboard.press('Escape');
+  await painel.waitFor({ state: 'detached' });
+  assert.match(await texto(p.locator('.pd-abas [role="tab"][aria-selected="true"]')), /^Produções/, `${nome}: na mesma aba`);
+  assert.equal(await pilula.getAttribute('aria-pressed'), 'true', `${nome}: a pílula continua ligada`);
+  assert.equal(await p.evaluate(() => scrollY), rolagem, `${nome}: a rolagem de antes`);
+  assert.equal(await naLista.count(), quantos, `${nome}: nada saiu só de abrir e fechar`);
+  await p.waitForFunction((c) => document.activeElement?.closest(`[data-linha="${c}"]`)?.matches('.pd-producao') && document.activeElement.matches('.pd-producao-abrir'), codigo, { timeout: 5000 });
+  await capturar(p, `${nome}-3-volta`);
+
+  // no card, a atração ligada: ao fechar, a falta sai do cartão (e o cartão sai da lista com a pílula "sem atração")
+  await linha.locator('.pd-producao-abrir').press('Enter');
+  await painel.waitFor({ timeout: 10000 });
+  await painel.getByRole('button', { name: 'Atração', exact: true }).click();
+  await painel.getByRole('textbox', { name: 'Buscar atração' }).fill('fim');
+  await painel.getByRole('option', { name: SEM_KEY }).click();
+  await painel.locator('.pa-valor', { hasText: SEM_KEY }).waitFor();
+  assert.equal(await linha.locator('.pd-seletor[data-campo="atracao"]').count(), 1, `${nome}: com o card aberto, a lista espera`);
+  await painel.locator('.card-aberto-fechar').click();
+  await painel.waitFor({ state: 'detached' });
+  await p.waitForFunction((c) => !document.querySelector(`.vaga-y:not(.saindo) > .vaga-dentro > .pd-producao[data-linha="${c}"]`), codigo, { timeout: 10000 });
+  await p.waitForTimeout(400);
+  await capturar(p, `${nome}-4-saiu`);
+  assert.deepEqual(erros, [], `${nome}: erros na página`);
+  // devolve a falta para a rodada seguinte
+  servidor.db.prepare('UPDATE producoes SET atracao = NULL WHERE id = ?').run(codigo);
+  await ctx.close();
+  console.log(`ok: ${nome}: o cartão abre o card aberto sem sair da lista, o seletor não abre, a volta com a aba, a pílula, a rolagem e o foco, e a atração ligada no card tira o cartão`);
+}
+
 /** o Teable falso: o lote que parou no meio faz um pedido falhar */
 let teableDoTeste = null;
 const metaDoRoteiro = (s, id) => JSON.parse(s.db.prepare('SELECT meta FROM roteiros WHERE id = ?').get(id).meta);
@@ -658,7 +738,7 @@ function ligarRoteiroSemRedator(s, n, id, claquete) {
 async function principal() {
   const { TEABLE_FALSO, teableFalso } = await import(join(RAIZ, 'tests', 'fixtures', 'teable-falso.mjs'));
   const { comTabelas } = await import(join(RAIZ, 'servidor', 'tabelas-do-teable.mjs'));
-  const teable = teableFalso({ ARTE_producao: 'arte_e2e', designers: 'designers_e2e', atracoes: 'atracoes_e2e', KEY_atracoes: 'key_atracoes_e2e' }, { registros: { ARTE_producao: ARTE, designers: [], atracoes: ATRACOES, KEY_atracoes: KEYS } });
+  const teable = teableFalso({ ARTE_producao: 'arte_e2e', designers: 'designers_e2e', atracoes: 'atracoes_e2e', KEY_atracoes: 'key_atracoes_e2e' }, { registros: { ARTE_producao: ARTE, designers: DESIGNERS, atracoes: ATRACOES, KEY_atracoes: KEYS } });
   const PG = { TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso' };
   const buscar = async (u, init = {}) => {
     const metodo = init.method ?? 'GET';
@@ -685,6 +765,7 @@ async function principal() {
     ligarRoteiroSemRedator(s, 5, 'rot-mesa', MESA);
     if (!so || so === 'redator') for (const aparelho of APARELHOS) for (const tema of esquemasDaRodada()) await redatorNaTela(navegador, s, aparelho, tema);
     if (!so || so === 'marcar') for (const aparelho of APARELHOS) for (const tema of esquemasDaRodada()) await marcarNaTela(navegador, s, aparelho, tema);
+    if (!so || so === 'card') for (const aparelho of APARELHOS) for (const tema of esquemasDaRodada()) await cardNaTela(navegador, s, aparelho, tema);
   } catch (e) {
     falhou = true;
     console.error(e);

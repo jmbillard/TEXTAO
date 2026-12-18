@@ -11,12 +11,15 @@ import './marcar.css';
    toque longo começa a seleção e, daí em diante, o toque simples marca e desmarca. Com alguma marcada, o círculo
    aparece em todos e o clique simples marca. No teclado, os círculos são uma parada só do Tab (as setas passam de um
    ao outro), o Espaço marca, e o Esc encerra a seleção. O clique num botão, num link, num campo ou num seletor aberto
-   faz só o que já fazia. A marcação vive só na tela. */
+   faz só o que já fazia. A marcação vive só na tela. Com `abrir`, o clique simples (sem marcada) abre o item, e o botão
+   do item marcado com `data-abre` (o nome) segue o gesto do item: abre, ou marca com o Ctrl e durante a seleção. */
 
 /** os campos e as listas abertas (o seletor, o menu): o Esc com o foco neles é deles */
 const CAMPOS = 'input, textarea, select, [role="dialog"], [role="listbox"], [role="menu"]';
 /** dentro do item, onde o clique faz só o que já fazia: os controles, os campos e o balão aberto (o `SeletorFlutuante`) */
 const NAO_MARCA = `${CAMPOS}, button, a, label, [role="group"]`;
+/** o controle do item que segue o gesto dele (o nome que abre o item): marca como o resto do item */
+const SEGUE_O_ITEM = '[data-abre]';
 /** com tantas marcadas, elas saem da lista e se juntam no bloco */
 const NO_BLOCO = 2;
 
@@ -73,9 +76,10 @@ export interface Marcacao<T> {
 /**
  * A marcação de uma lista. `itens`: os à vista, na ordem da lista (o intervalo do Shift segue essa ordem, e a marcada
  * fora da vista não conta); `chave` e `nome` de cada um (o nome vai no rótulo do círculo); `ativa`: a lista está na
- * tela (o Esc só desmarca nela); `maximo`: quantas se marcam de uma vez; `iniciais`: as que já começam marcadas.
+ * tela (o Esc só desmarca nela); `maximo`: quantas se marcam de uma vez; `iniciais`: as que já começam marcadas;
+ * `abrir`: o clique simples, sem nenhuma marcada, abre o item (`el`, o elemento dele).
  */
-export function useMarcar<T>({ itens, chave, nome, ativa = true, maximo = Infinity, iniciais = [] }: { itens: readonly T[]; chave: (x: T) => string; nome: (x: T) => string; ativa?: boolean; maximo?: number; iniciais?: readonly string[] }): Marcacao<T> {
+export function useMarcar<T>({ itens, chave, nome, ativa = true, maximo = Infinity, iniciais = [], abrir }: { itens: readonly T[]; chave: (x: T) => string; nome: (x: T) => string; ativa?: boolean; maximo?: number; iniciais?: readonly string[]; abrir?: (x: T, el: HTMLElement) => void }): Marcacao<T> {
   const [todas, setTodas] = useState<readonly string[]>(iniciais);
   const [passou, setPassou] = useState(false);
   const ids = itens.map(chave);
@@ -126,7 +130,7 @@ export function useMarcar<T>({ itens, chave, nome, ativa = true, maximo = Infini
   const foraDoGesto = (e: { currentTarget: HTMLElement; target: EventTarget }) => {
     const alvo = e.target as HTMLElement;
     const controle = alvo.closest(NAO_MARCA);
-    return !e.currentTarget.contains(alvo) || (!!controle && e.currentTarget.contains(controle));
+    return !e.currentTarget.contains(alvo) || (!!controle && !controle.matches(SEGUE_O_ITEM) && e.currentTarget.contains(controle));
   };
   const segurar = useSegurar(alternar);
 
@@ -173,6 +177,7 @@ export function useMarcar<T>({ itens, chave, nome, ativa = true, maximo = Infini
           if (foraDoGesto(e)) return;
           if (e.shiftKey) marcar(marcarTrecho(todas, ids, ancora.current, id), id);
           else if (e.ctrlKey || e.metaKey || selecionando) alternar(id);
+          else abrir?.(x, e.currentTarget);
         },
       },
     };
