@@ -3289,8 +3289,8 @@ const segundaDesta = () => {
   const h = hojeEmSP();
   return maisDias(h, -((new Date(`${h}T12:00:00Z`).getUTCDay() + 6) % 7));
 };
-/** #574: a escala abre de hoje em diante; o dia da semana (0 segunda a 6 domingo) que cai nos 7 dias a partir de hoje. */
-const diaDaJanela = (k) => [0, 1, 2, 3, 4, 5, 6].map((i) => maisDias(hojeEmSP(), i)).find((d) => (new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7 === k);
+/** A escala do design abre na semana de segunda a domingo, como no protótipo; o dia dela (0 segunda a 6 domingo). */
+const diaDaJanela = (k) => maisDias(segundaDesta(), k);
 async function escalaDaArte(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const api = (email, caminho, init = {}) => fetch(new URL(caminho, url), { ...init, headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' } });
@@ -3363,7 +3363,8 @@ async function escalaDaArte(navegador, url, tema) {
   assert.equal(await balao(p).locator('button', { hasText: 'Plantão na Manhã' }).count(), 0, 'o plantão não vai nos turnos da arte');
   await capturar(p, `384a-plantao-balao-${nome}`, false);
   await p.locator('.cfg-escolher button', { hasText: 'Plantão 8h' }).click();
-  await celula(sabado).locator('.cfg-arte-marca', { hasText: 'plantão' }).waitFor();
+  // a marca fica escondida na célula (a semana nas colunas da Agenda), mas continua no texto dela
+  await celula(sabado).locator('.cfg-arte-marca', { hasText: 'plantão' }).waitFor({ state: 'attached' });
   await celula(sabado).locator('small', { hasText: '8h–17h' }).waitFor();
   assert.deepEqual(await noDia(sabado).then((r) => [r.trabalhou, r.motivo, r.turno.id, r.inicio]), [true, 'plantao', 'plantao-8h', `${sabado}T08:00`]);
   // no domingo, o horário à mão (enquanto o padrão não fecha): o que não é horário não marca
@@ -3575,7 +3576,7 @@ async function semPonto(navegador, url, tema) {
   assert.deepEqual(await balao(p).locator('button[data-valor]').evaluateAll((l) => l.map((b) => b.dataset.valor)), ['plantao']);
   await capturar(p, `383b-escala-sem-ponto-balao-${nome}`, false);
   await balao(p).locator('button[data-valor="plantao"]').click();
-  await celula(sabado).locator('.cfg-arte-marca', { hasText: 'plantão' }).waitFor();
+  await celula(sabado).locator('.cfg-arte-marca', { hasText: 'plantão' }).waitFor({ state: 'attached' });
   assert.deepEqual(await noDia(sabado).then((r) => [r.trabalhou, r.motivo, r.turno]), [true, 'plantao', null]);
   // a folga na quarta continua valendo
   const quarta = diaDaJanela(2);
@@ -3652,7 +3653,7 @@ async function fazPlantao(navegador, url, tema) {
   await celula(PRODUTORA_DO_DESIGN, sabado).locator('small', { hasText: '8h–21h' }).waitFor();
   assert.equal((await celula(PRODUTORA_DO_DESIGN, sabado).locator('b').textContent()).trim(), 'trabalha');
   // supervisionar no domingo de folga conta como dia trabalhado
-  await celula(PRODUTORA_DO_DESIGN, domingo).locator('.cfg-arte-marca', { hasText: 'supervisão' }).waitFor();
+  await celula(PRODUTORA_DO_DESIGN, domingo).locator('.cfg-arte-marca', { hasText: 'supervisão' }).waitFor({ state: 'attached' });
   const supervisao = secao.locator('.cfg-arte-linha[data-supervisao]');
   const naSupervisao = (dia) => supervisao.locator(`.cfg-arte-celula[data-dia="${dia}"]`);
   await naSupervisao(domingo).locator('small', { hasText: 'de folga' }).waitFor();

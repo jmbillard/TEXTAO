@@ -342,10 +342,14 @@
 .sua-semana .cfg-arte-quem-dentro { gap: 8px; }
 .sua-semana .cfg-arte-quem .cu-bolinha { width: 22px; height: 22px; font-size: 9px; }
 .sua-semana .cfg-arte-celula, .sua-semana .cfg-arte-celula.hoje, .sua-semana .cfg-arte-celula.excecao, .sua-semana .cfg-arte-celula.ausente { background: none; }
-.sua-semana .cfg-arte-celula > span { justify-content: center; align-items: center; margin: 3px 4px; padding: 4px 1px; border: 1px solid transparent; border-radius: 8px; text-align: center; transition: background-color var(--rapido) var(--suave); }
-.sua-semana .cfg-arte-celula.ausente > span { background: color-mix(in srgb, var(--falta) 9%, transparent); }
+.sua-semana .cfg-arte-celula > span, .sua-semana .cfg-arte-celula > button { justify-content: center; align-items: center; margin: 3px 4px; padding: 4px 1px; border: 1px solid transparent; border-radius: 8px; text-align: center; transition: background-color var(--rapido) var(--suave); }
+.sua-semana .cfg-arte-celula > button:hover { background: color-mix(in srgb, var(--neutro) 70%, transparent); }
+.sua-semana .cfg-arte-celula.ausente > * { background: color-mix(in srgb, var(--falta) 9%, transparent); }
+/* a exceção da escala do design (a troca, o plantão): o fundo e o fio levemente tingidos */
+.sua-semana .cfg-arte-celula.excecao > * { border-color: color-mix(in srgb, var(--ultra) 40%, transparent); background: color-mix(in srgb, var(--ultra) 7%, transparent); }
 .sua-semana .cfg-arte-conteudo { align-items: center; font-size: 11px; }
 .sua-semana .cfg-arte-conteudo b { font: 500 11px/1.25 var(--sans); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sua-semana .cfg-arte-conteudo small { font-size: 10.5px; }
 /* a marca some da célula da tabela; nos próximos plantões, a da supervisão (#384) fica */
 .sua-semana .cfg-arte-celula .cfg-arte-marca { display: none; }
 /* só folgas e plantões: os outros turnos esvaziam (as férias e as ausências ficam, porque também tiram a pessoa) */
@@ -381,8 +385,11 @@
   .sua-semana .cfg-arte-quem .voce-a-mao { display: none; }
   .sua-semana .cfg-arte-divisor > [role='cell'] { padding-inline: 4px; }
   /* a coluna estreita: o turno inteiro numa linha ("trabalha", "plantão"), sem quebrar a palavra */
-  .sua-semana .cfg-arte-celula > span { margin: 3px 0; padding: 4px 0; }
-  .sua-semana .cfg-arte-conteudo b { font-size: 9.5px; letter-spacing: -0.01em; }
+  .sua-semana .cfg-arte-celula > span, .sua-semana .cfg-arte-celula > button { margin: 3px 0; padding: 4px 0; }
+  /* até 9,5 px; na coluna mais estreita (a semana dentro do grupo da Configuração), a letra diminui com a coluna até
+     caber a palavra ("trabalha", "Plantão"), no mínimo 8 px; só a palavra que nem assim cabe quebra */
+  .sua-semana .cfg-arte-celula { container-type: inline-size; }
+  .sua-semana .cfg-arte-conteudo b { font-size: clamp(8px, 25cqi - 0.5px, 9.5px); letter-spacing: -0.01em; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sua-semana .cfg-arte-celula > span, .sua-semana .cfg-arte-conteudo, .data-da-sua-semana > svg { transition: none; }
