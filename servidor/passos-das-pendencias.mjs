@@ -14,6 +14,8 @@
  *   - confirma(item, lido)?: o que a tela mostra antes de desfazer, quando o desfazer pede confirmação, ou null;
  *   - desfazer(item, por, lido)?: Promise<{ erro } | { producao?, recriado? }>; o tipo sem ele não se desfaz (o
  *     `conferir` diz por quê);
+ *   - caixinhaMs?: o prazo da caixinha do desfazer do tipo (o apagar, #604): dentro dele, contado da hora do passo, o
+ *     desfazer vale mesmo depois da virada do dia;
  *   - preparar()?: Promise<lido>, o que o tipo precisa ler antes (o cadastro das atrações): roda uma vez por leitura ou
  *     desfazer, e só quando há item daquele tipo; o `lido` vai às outras funções.
  * O item cuja frase foi gravada pronta (a tabela de antes, com o `contexto.rotulo`) mostra a frase como veio.
@@ -91,7 +93,8 @@ function criarTabelas(db, agora) {
 
 /**
  * @param deps.db o SQLite do PROMeiro
- * @param deps.tipos { [tipo]: { rotulo, verbo, voltou, conferir, confirma?, desfazer, preparar? } } (veja o começo do arquivo)
+ * @param deps.tipos { [tipo]: { rotulo, verbo, voltou, conferir, confirma?, desfazer, caixinhaMs?, preparar? } } (veja o
+ *   começo do arquivo)
  * @param deps.relogio () => o instante de agora
  * @returns { registrar, doDia, desfazer }
  */
@@ -109,6 +112,8 @@ export function criarPassosDasPendencias({ db, tipos, relogio = () => new Date()
   const desfazendo = new Set();
 
   const ehDeHoje = (p) => diaDe(relogio()).tem(p.em);
+  /** O passo ainda está no prazo da caixinha do desfazer de todos os itens dele (`caixinhaMs`). */
+  const naCaixinha = (p, itens) => itens.every((x) => relogio().getTime() < Date.parse(p.em) + (tipoDe(x)?.caixinhaMs ?? 0));
   const lerItem = (x) => ({ ...x, id: String(x.id), contexto: JSON.parse(x.contexto) });
   const tipoDe = (x) => tipos[x.tipo] ?? null;
   /** O que os tipos destes itens leem antes (o `preparar` de cada tipo presente, uma vez só). */
@@ -176,8 +181,8 @@ export function criarPassosDasPendencias({ db, tipos, relogio = () => new Date()
   async function desfazer(id, { item = null, quem, por }) {
     const passo = ID.test(String(id)) ? q.um.get(Number(id)) : null;
     if (!passo || passo.quem !== quem) return { status: 404, corpo: { erro: 'Este passo não está nos seus Resolvidos.' } };
-    if (!ehDeHoje(passo)) return { status: 409, corpo: { erro: 'Este passo é de outro dia: o desfazer vale só até o fim do dia do passo.' } };
     const doPasso = q.itensDe.all(passo.id).map(lerItem);
+    if (!ehDeHoje(passo) && !naCaixinha(passo, doPasso)) return { status: 409, corpo: { erro: 'Este passo é de outro dia: o desfazer vale só até o fim do dia do passo.' } };
     if (item !== null && !doPasso.some((x) => x.id === item)) return { status: 404, corpo: { erro: 'Este registro não é deste passo.' } };
     const lidos = await preparados(doPasso.filter((x) => !x.desfeito_em));
     const todos = vivos(doPasso, lidos);

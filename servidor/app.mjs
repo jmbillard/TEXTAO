@@ -42,8 +42,8 @@ import { CAMPOS_DO_ESPELHO, ligarOEspelho, nomesDoEspelho, textoDoProblemaDoEspe
 import { criarRedatorProvavel } from './redator.mjs';
 import { criarFilmes } from './filmes.mjs';
 import { criarProducoesLocais } from './producoes-locais.mjs';
-import { criarDuplicadas } from './duplicadas.mjs';
-import { criarRegistroDasDuplicadas } from './registro-das-duplicadas.mjs';
+import { criarDuplicadasDasPendencias, ignoradosAntes } from './duplicadas-das-pendencias.mjs';
+import { criarCopiaDoCard } from './copia-do-card.mjs';
 import { criarFilmeDoAnexo } from './filme-do-anexo.mjs';
 import { LEITURA_VELHA, criarChecklistDoCard } from './checklist-do-card.mjs';
 import { criarTempos, limiteDosTempos } from './tempos.mjs';
@@ -569,17 +569,13 @@ const FABRICAS = {
   // o cadastro do PROMeiro (#423): designers, editores, redatores e atrações no SQLite; o Teable conectado recebe a cópia
   cadastros: (env, { vocabulario, local, buscar }) => criarCadastros(env, { vocabulario, local, buscar }),
   redatorProvavel: (env, { abrirPg }) => criarRedatorProvavel(env, { abrirPg }),
-  duplicadas: (env, { trello, acervo, registro, promeiro, local }) => criarDuplicadas({ trello, acervo, registro, promeiro, local, soOlhar: soOlharNasDuplicadas(env) }),
+  duplicadas: (env, { trello, local, ignoradoAntes, apagados }) => criarDuplicadasDasPendencias({ trello, local, ignoradoAntes, apagados }),
   // a aba Filmes nasce uma vez (a fila de leitura da prévia não para); na mudança, só o envio e a conferência mudam
   filmes: (env, { db, trello, abrirPg, anexos }) => criarFilmes(env, { db, pasta: env.FILMES_PASTA, trello, abrirPg, anexos }),
 };
 /** Os módulos que são refeitos quando a configuração muda (e fechados, os antigos, quando terminam o que faziam). */
 const RECRIADOS = ['edicaoDoFilme', 'trello', 'acervo', 'vocabulario', 'pauta', 'cadastros', 'redatorProvavel', 'duplicadas', 'correcoes', 'juntarAtracoes', 'indiceDoBuscar', 'caminhosDaArte', 'projetosRecentes'];
 const fazer = (f, env, deps) => (typeof f === 'function' ? f(env, deps) : f);
-/** O modo só olhar das Duplicadas (#67): ligado até alguém desligar (DUPLICADAS_SO_OLHAR=0), para os primeiros dias
-    da comparação com o relatório do n8n. Vale nas Pendências: a lixeira das Duplicadas, o Recriar e o Apagar e o
-    "Tentar de novo" da Manutenção (#602). */
-export const soOlharNasDuplicadas = (env) => !/^(0|nao|não|false|off)$/i.test(String(env?.DUPLICADAS_SO_OLHAR ?? '').trim());
 
 /** De quanto em quanto tempo o servidor olha os membros do quadro (a seção Pessoas, #77): uma vez por dia. */
 const UM_DIA = 24 * 60 * 60 * 1000;
@@ -727,9 +723,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const subpastas = subpastasDaSaida.de(a.id);
     return { ...pastasDaAtracao(a.caminhos ?? {}), ...(subpastas.length ? { subpastas } : {}) };
   };
-  // o registro das Duplicadas (#66: os casos ignorados antes, os cards apagados e recriados) é do SQLite: o mesmo em
-  // todas as gerações da configuração
-  const registroDasDuplicadas = criarRegistroDasDuplicadas(db);
+  // os casos que a tela antiga das Duplicadas ignorou (#66), lidos uma vez: o mesmo em todas as gerações da configuração
+  const ignoradoAntes = ignoradosAntes(db);
   // #399: o membro do Trello dono do token (o id), da configuração ou do próprio token (descobrirOMembroDoToken)
   let membroDoToken = { token: '', id: membroDoTokenDaConfiguracao(configuracao.valores()) || null };
   // as Produções (#86): o trabalho da arte com id próprio do PROMeiro, no SQLite
@@ -755,7 +750,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const anexos = criarAnexos(db, { buscar: buscarNoTeable });
   // o histórico das mudanças dos filmes pela ficha (#216): quem mudou o quê e quando, e o pôster de antes
   const historicoDosFilmes = criarHistoricoDosFilmes(db);
-  /* O que o PROMeiro guarda de um card, para apagar uma duplicada (#67): a cópia leva os envios dos roteiros, a lista
+  /* O que o PROMeiro guarda de um card, para a cópia do card que sai do Trello (#67): a cópia leva os envios dos roteiros, a lista
      dos anexos (o PDF continua guardado, pelo id) e as Produções com a linha do tempo; o envio do roteiro passa ao card
      que fica (e volta, se o apagar parar antes do DELETE). Recriar da cópia (#68) desfaz isso: o envio e o PDF guardado
      voltam a apontar para o card novo. Nada lido do Trello. */
@@ -776,7 +771,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       throw e;
     }
   };
-  const promeiroDasDuplicadas = {
+  const promeiroDoCard = {
     doCard: (card) => ({
       roteiros: doCardNoPROMeiro.envios.all(card).map((e) => ({ id: String(e.roteiro_id), estado: e.estado, card: e.card_id, url: e.url ?? null, em: e.em, por: e.por_nome ?? '' })),
       anexos: doCardNoPROMeiro.anexos.all(card).map((a) => ({ id: a.id, tipo: a.tipo, chave: a.chave, nome: a.nome, mime: a.mime, em: a.em })),
@@ -795,6 +790,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     /** A ligação dos PDFs guardados com o card da Produção passa de um card a outro. */
     religarPdfs: (ids, de, para) => emTransacao(() => ids.forEach((id) => doCardNoPROMeiro.ligarPdf.run(para, id, de))),
   };
+  // a cópia do card que sai do Trello e o Recriar dela (#67, #68), com o registro no SQLite
+  const copiaDoCard = criarCopiaDoCard({ db, trello: () => geracao.trello, acervo: () => geracao.acervo, promeiro: promeiroDoCard });
   // as importações que estão sendo desfeitas ou retomadas agora (o segundo clique espera o primeiro)
   const mexendoNaImportacao = new Set();
   const lerCopia = db.prepare('SELECT dados, em FROM teable_copia WHERE chave = ?');
@@ -842,7 +839,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // roteiros e os filmes no Teable (só na base do PROMeiro), pelo caminho das Duplicadas para o acervo
     g.juntarAtracoes = criarJuntarAtracoes(env, { buscar: buscarNoTeable, abrir, acervo: g.acervo, regras: regrasDaAtracao, cadastro: g.cadastros.doPROMeiro ?? null });
     g.redatorProvavel = fazer(fabricas.redatorProvavel, env, { abrirPg: abrir });
-    g.duplicadas = fazer(fabricas.duplicadas, env, { trello: g.trello, acervo: g.acervo, registro: registroDasDuplicadas, promeiro: promeiroDasDuplicadas, local: producoesLocais });
+    g.duplicadas = fazer(fabricas.duplicadas, env, { trello: g.trello, local: producoesLocais, ignoradoAntes, apagados: copiaDoCard.apagados });
     return g;
   }
   // #282, uma vez só: a coleção de praças salva antes ganha os Filmes e os VTs (sem opção no Trello)
@@ -1844,7 +1841,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       religarAcervo: ({ de, para }) => geracao.acervo?.religar?.({ de, para }) ?? [],
     };
   };
-  const apagarDoCard = criarApagarDoCard({ producoes, duplicadas: () => geracao.duplicadas, teable: linhaDoTeable, prazoMs: esperaDoApagar });
+  const apagarDoCard = criarApagarDoCard({ producoes, copia: copiaDoCard, teable: linhaDoTeable, prazoMs: esperaDoApagar });
   apagarDoCard.retomar();
   /** Quem fez, como o Registro e o apagar guardam: o nome de designer, se a pessoa é uma. */
   const porDe = (eu) => ({ email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email });
@@ -1858,7 +1855,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   });
   const leituraDasPendencias = criarPendencias({
     db,
-    duplicadas: () => geracao.duplicadas,
+    casosDasDuplicadas: async () => (geracao.duplicadas.ligado ? geracao.duplicadas.casosPendentes() : null),
+    cardParaRecriar: copiaDoCard.cardParaRecriar,
+    // a lixeira das Duplicadas confere no Trello o card que sai e o que fica (#604)
+    cardNoTrello: async (card) => (geracao.trello?.ligado && geracao.trello.cardNoTrello ? geracao.trello.cardNoTrello(card) : null),
     producoes,
     apagarDoCard,
     // #597: as Produções sem atração, com a atração lida como na tela; ligar é a rota do card aberto
@@ -7035,13 +7035,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const escalaNoHoje = comEscala ? { escala: comEscala } : {};
       // os do Produtor da edição (#275): de quem monta a pauta
       const montaAPauta = pode(eu, 'pauta');
-      // o Precisa de você (#276), de quem cuida da Configuração; o No ar hoje, de quem vê e não tem bloco de trabalho
+      // o bloco Pendências (#276, #595), de quem cuida da Configuração; o No ar hoje, de quem vê e não tem bloco de trabalho
       const blocos = blocosDoHoje(eu.permissoes ?? []).colunas.flat();
-      const precisa = blocos.includes('precisa') ? { precisa: await blocoPendenciasNoHoje(eu) } : {};
+      const doBlocoPendencias = blocos.includes('pendencias') ? { pendencias: await blocoPendenciasNoHoje(eu) } : {};
       const noAr = blocos.includes('noar') ? { noAr: comAsVersoesDeTodos(noArHoje(producoes.naTela(new Date(Date.now() - 86_400_000).toISOString(), atracaoDaClaquete), diaEmSaoPaulo(Date.now()))) } : {};
       // as Ausências (#380): também de quem tem só a Escala da edição, sem Hoje na edição nem Amanhã
       const veAusencias = blocos.includes('ausencias');
-      if (!designer && !editor && !escreve && !montaAPauta && !veAusencias) return json(res, 200, await comOsCaminhosNoHoje({ voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, mudou: [], pessoas: designersComEmail(), ...escalaNoHoje, ...precisa, ...noAr }, cadastro));
+      if (!designer && !editor && !escreve && !montaAPauta && !veAusencias) return json(res, 200, await comOsCaminhosNoHoje({ voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, mudou: [], pessoas: designersComEmail(), ...escalaNoHoje, ...doBlocoPendencias, ...noAr }, cadastro));
       /** O que o caminho da saída da arte pede (o copiar dos itens do Designer e do Editor): as pastas, a categoria e o ajuste. */
       const caminhosDe = async (c) => {
         const daAtracao = c.atracao ? cadastro.find((a) => nomeComparavel(a.nome) === nomeComparavel(c.atracao)) : null;
@@ -7079,7 +7079,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const mudou = cardsQueMudaram(mudancas, { abertos, eu: { email: eu.email, nomes: [designer ?? '', editor ?? '', eu.nome ?? ''] } });
       // o Para aprovar (#425): os roteiros em aprovação, para quem aprova
       const aprovar = pode(eu, 'aprovar-roteiro') ? { paraAprovar: paraAprovarNoHoje(eu) } : {};
-      return json(res, 200, await comOsCaminhosNoHoje({ voce: { designer, editor }, meus, chegou, extras, raizes, mudou, pessoas: designersComEmail(), ...aprovar, ...(daPauta ? { pauta: daPauta } : {}), ...(roteiros ? { roteiros } : {}), ...(coordena ?? {}), ...(daEdicao ?? {}), ...escalaNoHoje, ...precisa }, cadastro));
+      return json(res, 200, await comOsCaminhosNoHoje({ voce: { designer, editor }, meus, chegou, extras, raizes, mudou, pessoas: designersComEmail(), ...aprovar, ...(daPauta ? { pauta: daPauta } : {}), ...(roteiros ? { roteiros } : {}), ...(coordena ?? {}), ...(daEdicao ?? {}), ...escalaNoHoje, ...doBlocoPendencias }, cadastro));
     }
     if (caminho === '/api/producoes/busca') {
       // a busca da tela de produções (#161): para qualquer pessoa logada, ?q=<termo>&pagina=<n, de 0>, no histórico
@@ -7135,8 +7135,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     if (caminho === '/api/producoes/apagar' || caminho === '/api/producoes/devolver') {
       // apagar no card aberto (#297): { producao, trello } apaga no PROMeiro (e, com trello, o card sai do Trello depois
-      // do desfazer); { producao } em /devolver é o desfazer. Quem mexe nos cards da praça (a permissão de atribuir
-      // arte, na praça da Produção)
+      // do desfazer, e o apagar vira um passo nos Resolvidos de quem apagou, #604); { producao } em /devolver é o
+      // desfazer. Quem mexe nos cards da praça (a permissão de atribuir arte, na praça da Produção)
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       if (!pode(eu, 'producoes')) return json(res, 403, { erro: 'Quem não tem a permissão de atribuir arte não apaga cards.' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
@@ -7144,7 +7144,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!id) return json(res, 400, { erro: 'Falta a Produção.' });
       const naPraca = recusaNaPraca(eu, 'producoes', id);
       if (naPraca) return json(res, 403, { erro: naPraca });
-      const r = caminho === '/api/producoes/apagar' ? apagarDoCard.apagar(id, { trello: corpo.trello === true, por: porDe(eu) }) : apagarDoCard.desfazer(id, { por: porDe(eu) });
+      const r = caminho === '/api/producoes/apagar' ? await leituraDasPendencias.apagarNoCard(id, corpo.trello === true, eu) : apagarDoCard.desfazer(id, { por: porDe(eu) });
       return json(res, r.status, r.corpo);
     }
     if (caminho === '/api/producoes/aberta') {

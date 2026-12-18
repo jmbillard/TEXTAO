@@ -82,8 +82,10 @@ export type ComoApagar = { trello: boolean } | { fica: string | null; lista: IdD
 export async function apagarOCard(producao: string, frase: (noTrello: boolean) => ReactNode, como: ComoApagar): Promise<void> {
   apagadas.mudar((s) => new Set([...s, producao]));
   try {
-    const r = 'lista' in como ? await apagarProducaoPelasPendencias(producao, como.fica, como.lista) : { ...(await apagarProducao(producao, como.trello)), passo: null };
-    const c: Caixinha = { vez: ++vezes, producao, texto: frase(r.trello), passo: r.passo };
+    const r = 'lista' in como ? await apagarProducaoPelasPendencias(producao, como.fica, como.lista) : { ...(await apagarProducao(producao, como.trello)), passo: null, aviso: undefined };
+    // a lixeira que apagou sem conferir os cards no Trello (fora do ar) diz isso junto
+    const texto = r.aviso ? <>{frase(r.trello)} {r.aviso}</> : frase(r.trello);
+    const c: Caixinha = { vez: ++vezes, producao, texto, passo: r.passo };
     caixinhas.mudar((l) => [...por(producao, null)(l), c]);
     mudouNoServidor();
   } catch (e) {

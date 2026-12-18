@@ -9,7 +9,7 @@ import { criarProducoes } from '../servidor/producoes.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { criarProducoesLocais } from '../servidor/producoes-locais.mjs';
 // @ts-expect-error módulo JS sem tipos
-import { criarDuplicadas } from '../servidor/duplicadas.mjs';
+import { criarDuplicadasDasPendencias } from '../servidor/duplicadas-das-pendencias.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { comTabelas } from '../servidor/tabelas-do-teable.mjs';
 
@@ -186,16 +186,17 @@ describe('a pergunta de V2 e o "já entrou hoje" pelas Produções do PROMeiro (
 describe('as Duplicadas pelas Produções do PROMeiro (#355)', () => {
   it('os casos das Pendências: o Teable (antigo) e o PROMeiro com o Teable fora (novo) dão os mesmos', async () => {
     const { antigo, novo, local } = await preparar();
-    const velha = criarDuplicadas({ trello: antigo, acervo: null });
-    const nova = criarDuplicadas({ trello: novo, acervo: null, local });
+    const velha = criarDuplicadasDasPendencias({ trello: antigo });
+    const nova = criarDuplicadasDasPendencias({ trello: novo, local });
     // o caso, a praça e os cards (a linha do PROMeiro traz a Produção e a praça dela, que o Teable não tem)
     type Caso = { id: string; praca: string; linhas: { card: string; claquete: string }[] };
-    const resumo = (casos: Caso[]) => casos.map((c) => ({ id: c.id, praca: c.praca, cards: c.linhas.map((l) => [l.card, l.claquete]) }));
-    for (const dias of [7, 30]) expect(resumo(await nova.casosPendentes({ dias })), `${dias} dias`).toEqual(resumo(await velha.casosPendentes({ dias })));
-    const casos = await nova.casosPendentes({ dias: 30 });
+    const resumo = (casos: Caso[]) => casos.map((c) => ({ id: c.id, praca: c.praca, cards: c.linhas.map((l) => [l.card, l.claquete]) })).sort((a, b) => a.id.localeCompare(b.id));
+    const casos = await nova.casosPendentes();
+    expect(resumo(casos)).toEqual(resumo(await velha.casosPendentes()));
     expect(casos.map((c: Caso) => [c.linhas[0].claquete, c.linhas.length]).sort()).toEqual([
+      ['Festa na Praça 19/11 SP', 2],
       ['Rio Novela 22/11', 2],
-      ['Show 23/11 SP', 3],
+      ['Show 23/11 SP', 4],
     ]);
   });
 });

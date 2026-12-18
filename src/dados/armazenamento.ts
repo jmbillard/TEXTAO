@@ -319,7 +319,7 @@ export async function atualizarVocabulario() {
 }
 
 /** O apelido de uma Claquete guardado no servidor (#120), pelo id dela (ADR 0015), com o nome que ela mostra (o do
-    roteiro mais novo), os roteiros, as Produções e os cards dela: só dentro do PROMeiro, o envio leva a original. */
+    roteiro mais novo), os roteiros e as Produções dela: só dentro do PROMeiro, o envio leva a original. */
 export interface ApelidoGuardado {
   /** o id da Claquete */
   id: string;
@@ -335,8 +335,6 @@ export interface ApelidoGuardado {
   /** os roteiros da Claquete que a pessoa lê; vazia na Claquete sem roteiro no PROMeiro */
   roteiros: string[];
   producoes: string[];
-  /** os cards das Produções dela e os do envio dos roteiros */
-  cards: string[];
 }
 /** De quem é o apelido: do roteiro ou da Produção (a Claquete deles). A linha da pauta sem Produção não tem apelido. */
 export type AlvoDoApelido = { roteiro: string } | { producao: string };
@@ -443,6 +441,8 @@ export const souAdministradorDeVerdade = () => armazenamento.tipo === 'servidor'
 /** O que esta instância tem, para as páginas da Configuração (#436): o Trello, a tela dos Filmes e (#437) o Teams. */
 export const instanciaDasPaginas = () => ({ trello: temConector('trello'), filmes: haTelaDeFilmes(), teams: temConector('teams'), demonstracao: ehDemonstracao() });
 export const minhasPaginasDaConfiguracao = () => (armazenamento.tipo === 'servidor' ? paginasQueVe(permissoesQueValem(), instanciaDasPaginas()) : []);
+/** Quem vê a Correção de grafia (#114): quem tem a manutenção, fora da demonstração (#583: ela lê a pauta do Teable). */
+export const haCorrecaoDeGrafia = () => !ehDemonstracao() && pode('manutencao');
 /** Quem está usando monta a pauta (#123; o Produtor, #203): vê e usa o "Montar a pauta". */
 export const souCoordenacao = () => armazenamento.tipo === 'servidor' && permissoesQueValem().includes('pauta');
 /** O que quem está usando pode no Montar a pauta (#373): entrar (com a pauta ou a Escala da edição), a pauta, a escala
@@ -2240,9 +2240,8 @@ export interface LeituraDoHoje {
   edicao?: EdicaoDoDia & { erro?: string };
   amanha?: PautaDeAmanha;
   ausencias?: AusenciaMarcada[];
-  /** o bloco Pendências (#276, #595; o campo guarda o nome do Precisa de você): as listas das Pendências, as pessoas
-      esperando o OK e o sistema */
-  precisa?: LinhaDoBlocoPendencias[];
+  /** o bloco Pendências (#276, #595): as listas das Pendências, as pessoas esperando o OK e o sistema */
+  pendencias?: LinhaDoBlocoPendencias[];
   /** o No ar hoje (#276), de quem só vê (o Convidado liberado): as Produções que vão ao ar hoje, só para ler */
   noAr?: CardDaProducao[];
 }

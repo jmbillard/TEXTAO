@@ -17,20 +17,17 @@ import './cartaoDaManutencao.css';
    "Também" que leva ao caso de Duplicadas ligado e a recusa do servidor. O miolo, com as saídas, é de cada tipo: na
    Produção fora do Trello, "Manter sem card" e "Apagar a Produção…" (só no PROMeiro), que abre embaixo a confirmação de
    sempre (a `ConfirmarApagar`), e o aviso de que a pessoa apagou hoje a duplicada deste card; no apagar que parou,
-   "Tentar de novo" e, quando só o Teable falta, "Deixar no Teable". No modo só olhar, o Apagar e o "Tentar de novo" não
-   vêm (o servidor também os recusa). */
+   "Tentar de novo" e, quando só o Teable falta, "Deixar no Teable". */
 
 /** As saídas da Produção fora do Trello. */
 export interface AcoesDoForaDoTrello {
   manter: (a: ForaDoTrello) => void;
-  /** sem ele (o modo só olhar), sem o Apagar */
-  apagar?: (a: ForaDoTrello) => void;
+  apagar: (a: ForaDoTrello) => void;
 }
 
 /** As saídas do apagar que parou. */
 export interface AcoesDoApagarQueParou {
-  /** sem ele (o modo só olhar), sem o "Tentar de novo" */
-  tentarDeNovo?: (a: ApagarQueParou) => void;
+  tentarDeNovo: (a: ApagarQueParou) => void;
   deixar: (a: ApagarQueParou) => void;
 }
 
@@ -71,7 +68,6 @@ function fatosDoApagar(a: ApagarQueParou) {
 function SaidasDoForaDoTrello({ aviso: a, acoes, ocupado }: { aviso: ForaDoTrello; acoes: AcoesDoForaDoTrello; ocupado: boolean }) {
   const [confirmando, setConfirmando] = useState(false);
   const abrir = useRef<HTMLButtonElement>(null);
-  const { apagar } = acoes;
   const cancelar = () => {
     setConfirmando(false);
     abrir.current?.focus();
@@ -87,38 +83,31 @@ function SaidasDoForaDoTrello({ aviso: a, acoes, ocupado }: { aviso: ForaDoTrell
         <button type="button" className="botao primario quebra" data-foco disabled={ocupado} onClick={() => acoes.manter(a)}>
           Manter sem card
         </button>
-        {apagar && (
-          <button ref={abrir} type="button" className="botao quebra" disabled={ocupado} aria-expanded={confirmando} onKeyDown={umEnterPorDecisao} onClick={() => setConfirmando((c) => !c)}>
-            Apagar a Produção…
-          </button>
-        )}
+        <button ref={abrir} type="button" className="botao quebra" disabled={ocupado} aria-expanded={confirmando} onKeyDown={umEnterPorDecisao} onClick={() => setConfirmando((c) => !c)}>
+          Apagar a Produção…
+        </button>
       </div>
-      {apagar && (
-        <Dobra dobrada={!confirmando}>
-          {confirmando && (
-            <ConfirmarApagar rotulo="Apagar a Produção" visto={a.tambem || a.apagadaHoje !== null ? 'Conferi nas Duplicadas qual card deve ficar' : undefined} apagar={() => (setConfirmando(false), apagar(a))} cancelar={cancelar}>
-              Apaga a Produção <b>{a.titulo}</b> só no PROMeiro: a linha dela e as artes do acervo ficam no Teable. {a.como === 'movido' ? 'O card continua no outro quadro.' : 'O card já saiu do Trello.'}
-              {a.apagadaHoje !== null ? ' Sem ela, não sobra nenhuma Produção desta claquete.' : ''}
-            </ConfirmarApagar>
-          )}
-        </Dobra>
-      )}
+      <Dobra dobrada={!confirmando}>
+        {confirmando && (
+          <ConfirmarApagar rotulo="Apagar a Produção" visto={a.tambem || a.apagadaHoje !== null ? 'Conferi nas Duplicadas qual card deve ficar' : undefined} apagar={() => (setConfirmando(false), acoes.apagar(a))} cancelar={cancelar}>
+            Apaga a Produção <b>{a.titulo}</b> só no PROMeiro: a linha dela e as artes do acervo ficam no Teable. {a.como === 'movido' ? 'O card continua no outro quadro.' : 'O card já saiu do Trello.'}
+            {a.apagadaHoje !== null ? ' Sem ela, não sobra nenhuma Produção desta claquete.' : ''}
+          </ConfirmarApagar>
+        )}
+      </Dobra>
     </>
   );
 }
 
 /** O miolo do apagar que parou: as saídas. */
 function SaidasDoApagarQueParou({ aviso: a, acoes, ocupado }: { aviso: ApagarQueParou; acoes: AcoesDoApagarQueParou; ocupado: boolean }) {
-  const { tentarDeNovo } = acoes;
   return (
     <div className="am-acoes">
-      {tentarDeNovo && (
-        <button type="button" className="botao primario quebra" data-foco disabled={ocupado} onClick={() => tentarDeNovo(a)}>
-          {ocupado ? 'Tentando…' : 'Tentar de novo'}
-        </button>
-      )}
+      <button type="button" className="botao primario quebra" data-foco disabled={ocupado} onClick={() => acoes.tentarDeNovo(a)}>
+        {ocupado ? 'Tentando…' : 'Tentar de novo'}
+      </button>
       {podeDeixarNoTeable(a) && (
-        <button type="button" className={`botao quebra${tentarDeNovo ? '' : ' primario'}`} data-foco={tentarDeNovo ? undefined : true} disabled={ocupado} onClick={() => acoes.deixar(a)}>
+        <button type="button" className="botao quebra" disabled={ocupado} onClick={() => acoes.deixar(a)}>
           Deixar no Teable
         </button>
       )}
@@ -177,9 +166,8 @@ export function CartaoDaManutencao({ aviso: a, acoes, verOCaso, ocupado = false,
  * que o aviso sai, `focarDepois` passa o foco adiante.
  * @returns a linha de cada aviso
  */
-export function useManutencao({ passo, soOlhar, casos, focarDepois, verOCaso }: {
+export function useManutencao({ passo, casos, focarDepois, verOCaso }: {
   passo: ReturnType<typeof usePassoDasPendencias>;
-  soOlhar: boolean;
   /** os casos de Duplicadas que o servidor mandou: o "ver" só vai a eles */
   casos: ReadonlySet<string>;
   focarDepois: (aviso: string) => void;
@@ -200,10 +188,10 @@ export function useManutencao({ passo, soOlhar, casos, focarDepois, verOCaso }: 
   const acoes: AcoesDoAviso = {
     fora: {
       manter: (a) => agir(a, 'manter-sem-card', <><b>{a.titulo}</b> fica sem card.</>),
-      apagar: soOlhar ? undefined : (a) => void apagar(a),
+      apagar: (a) => void apagar(a),
     },
     apagar: {
-      tentarDeNovo: soOlhar ? undefined : (a) => agir(a, 'tentar-de-novo'),
+      tentarDeNovo: (a) => agir(a, 'tentar-de-novo'),
       deixar: (a) => agir(a, 'deixar-no-teable', <>A linha de <b>{a.titulo}</b> fica no Teable.</>),
     },
   };

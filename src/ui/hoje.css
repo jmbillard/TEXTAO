@@ -232,7 +232,7 @@
 
 /* o bloco Pendências do Administrador (#276, #595): o resumo de cada assunto, com os nomes das pessoas embaixo (quebram dentro
    do item); o resumo da cabeça em --falta, como as atrasadas */
-.hoje-precisa-nomes { font: 400 12px/1.35 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; min-width: 0; }
+.hoje-pendencias-nomes { font: 400 12px/1.35 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; min-width: 0; }
 
 /* O Hoje do designer em colunas (hoje-colunas, depois da linha de cabeças do #561): um intervalo só entre os grupos e
    entre as colunas; as cabeças na mesma altura, com o mesmo fio embaixo, e o mesmo recuo por dentro. As

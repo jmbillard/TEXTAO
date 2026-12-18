@@ -121,8 +121,7 @@ export function configDoTrello(env) {
     pracas: pracasDaConfiguracao(env),
     // a reserva de quem não tiver entrada (TRELLO_LISTA) e a lista do VT
     listas: { padrao: env.TRELLO_LISTA || '', VT: env.TRELLO_LISTA_VT || '' },
-    // o quadro da promo (opcional: a aba Duplicadas não precisa dele) e a lista dos projetos entregues, que no caso
-    // aberto da aba Duplicadas conta como saída
+    // o quadro da promo e a lista dos projetos entregues, que conta como saída
     quadro: nomeLimpoPg(env.TRELLO_QUADRO),
     entregues: nomeLimpoPg(env.TRELLO_LISTA_ENTREGUES),
     campos: {
@@ -1295,7 +1294,7 @@ export function criarTrello(env, deps = {}) {
   const sim = (v) => v === true || v === 1 || /^(t|true|1|sim)$/i.test(String(v ?? '').trim());
 
   /**
-   * As linhas da produção da arte que entraram nos últimos `dias` dias e têm card (a aba Duplicadas): o que o
+   * As linhas da produção da arte que entraram nos últimos `dias` dias e têm card (as Duplicadas das Pendências): o que o
    * agrupamento precisa, já lido (src/modelo/duplicadas.ts, LinhaDaProducao). Sem a produção configurada, null.
    */
   async function producaoDoPeriodo(dias) {
@@ -1351,6 +1350,16 @@ export function criarTrello(env, deps = {}) {
     return acao?.id ? String(acao.id) : null;
   }
   const apagarComentario = (acao) => trello('DELETE', `/actions/${encodeURIComponent(acao)}`);
+  /** O card ainda existe no Trello? Só o 404 diz que não (#604); qualquer outro erro lança. */
+  async function cardNoTrello(card) {
+    try {
+      await trello('GET', `/cards/${encodeURIComponent(card)}`, { consulta: { fields: 'id' } });
+      return true;
+    } catch (e) {
+      if (/^Trello respondeu 404 /.test(e instanceof Error ? e.message : '')) return false;
+      throw e;
+    }
+  }
   /** Apaga o card do Trello (não volta: recriar faz um card novo); o que o Trello já não tem (404) conta como apagado. */
   async function apagarCard(card) {
     try {
@@ -1944,5 +1953,5 @@ export function criarTrello(env, deps = {}) {
     apagar: (id) => trello('DELETE', `/webhooks/${encodeURIComponent(id)}`),
   };
 
-  return { ligado: c.ligado, config: c, webhooks, ler: (rota, consulta) => trello('GET', rota, { consulta }), lerSeExistir, criarOpcao, temProducao: !!(t.producao && consultar), producaoDoPeriodo, producaoDosCards, comentar, apagarComentario, apagarCard, entrarNoCard, sairDoCard, moverCard, moverCardEmSegundo, mudarPrazoDoCard, mudarPrioridadeDoCard, listaDePrioridade, itensDoCard, cardComItens, idDoCard, renomearItemDoCard, posicionarItemDoCard, porEtiquetaNoCard, tirarEtiquetaDoCard, anexarNoCard, tirarAnexoDoCard, marcarItemDoCard, apagarItemDoCard, incluirItemNoCard, recriarCard, criarCardDoPedido, linhaDoCardRecriado, apagarLinhaDaProducao, producaoInteira, producaoAlteradaDesde, designersDaProducao, exibicoesDosCards, exibicoesDoDia, cardsDeFilme, cardsDeFilmePorId, enviar, criarCard, lerCard, mudarCard, teableCriar, teableAtualizar, teableAtualizarVarios, teableAnexar, andamento, atracoesDosCards, filmesProximos, linhasDosFilmesRecentes, linhasDasExibicoesDoFilme, projetosDosFilmes, filmesParaAsPastas, artesDoCard, atracaoDaClaquete, diagnosticarAtracao, conferir, ultimasClaquetes, claquetesRecentes, naProducao, pdfDaProducao, pdfDoRoteiro: emPdf, parar: () => (abrindo ?? Promise.resolve(null)).then((b) => b?.end?.()).catch(() => {}) };
+  return { ligado: c.ligado, config: c, webhooks, ler: (rota, consulta) => trello('GET', rota, { consulta }), lerSeExistir, criarOpcao, temProducao: !!(t.producao && consultar), producaoDoPeriodo, producaoDosCards, comentar, apagarComentario, cardNoTrello, apagarCard, entrarNoCard, sairDoCard, moverCard, moverCardEmSegundo, mudarPrazoDoCard, mudarPrioridadeDoCard, listaDePrioridade, itensDoCard, cardComItens, idDoCard, renomearItemDoCard, posicionarItemDoCard, porEtiquetaNoCard, tirarEtiquetaDoCard, anexarNoCard, tirarAnexoDoCard, marcarItemDoCard, apagarItemDoCard, incluirItemNoCard, recriarCard, criarCardDoPedido, linhaDoCardRecriado, apagarLinhaDaProducao, producaoInteira, producaoAlteradaDesde, designersDaProducao, exibicoesDosCards, exibicoesDoDia, cardsDeFilme, cardsDeFilmePorId, enviar, criarCard, lerCard, mudarCard, teableCriar, teableAtualizar, teableAtualizarVarios, teableAnexar, andamento, atracoesDosCards, filmesProximos, linhasDosFilmesRecentes, linhasDasExibicoesDoFilme, projetosDosFilmes, filmesParaAsPastas, artesDoCard, atracaoDaClaquete, diagnosticarAtracao, conferir, ultimasClaquetes, claquetesRecentes, naProducao, pdfDaProducao, pdfDoRoteiro: emPdf, parar: () => (abrindo ?? Promise.resolve(null)).then((b) => b?.end?.()).catch(() => {}) };
 }

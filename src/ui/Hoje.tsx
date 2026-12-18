@@ -384,7 +384,7 @@ function LinhaDoBlocoPendenciasNoHoje({ i, hoje, ir }: { i: LinhaDoBlocoPendenci
       etiqueta={i.unidade && <span className="hoje-chegou">{plural(i.n, i.unidade.um, i.unidade.varios)}</span>}
       botao={ir && <IrAoAtalho rotulo="Ver" descricao={i.ver} ir={() => ir(i.ir)} />}
     >
-      {i.claquetes ? <ClaquetesDoResumo nomes={i.nomes} /> : i.nomes.length > 0 ? <span className="hoje-precisa-nomes">{i.nomes.slice(0, 3).join(', ')}{i.nomes.length > 3 ? ` e mais ${i.nomes.length - 3}` : ''}</span> : desde ? <span className="hoje-chegou">desde {desde}</span> : null}
+      {i.claquetes ? <ClaquetesDoResumo nomes={i.nomes} /> : i.nomes.length > 0 ? <span className="hoje-pendencias-nomes">{i.nomes.slice(0, 3).join(', ')}{i.nomes.length > 3 ? ` e mais ${i.nomes.length - 3}` : ''}</span> : desde ? <span className="hoje-chegou">desde {desde}</span> : null}
     </ResumoNoHoje>
   );
 }
@@ -592,7 +592,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   const temOsDaEdicao = doTrabalho.includes('edicao');
   const temAsAusencias = doTrabalho.includes('ausencias');
   // o do Administrador (#276, #595): o bloco Pendências; o do Convidado liberado: o No ar hoje
-  const temOBlocoPendencias = doTrabalho.includes('precisa');
+  const temOBlocoPendencias = doTrabalho.includes('pendencias');
   const temONoAr = doTrabalho.includes('noar');
   // o do aprovador (#425): o Para aprovar
   const temOAprovar = doTrabalho.includes('aprovar');
@@ -1216,8 +1216,8 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
         </GrupoDoHoje>
       );
     }
-    if (id === 'precisa') {
-      const todos = lido?.precisa ?? [];
+    if (id === 'pendencias') {
+      const todos = lido?.pendencias ?? [];
       const itens = todos.filter((i) => casaComALinha(i, busca));
       return (
         <GrupoDoHoje key={id} id={id} icone="atencao" titulo="Pendências" n={todos.length} rotulo={`${todos.length} ${todos.length === 1 ? 'assunto' : 'assuntos'}`} recolhe={recolheDoBloco(id)} corpo="linhas">
