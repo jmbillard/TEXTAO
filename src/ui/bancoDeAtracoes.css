@@ -1,6 +1,9 @@
 /* O banco de atrações na Agenda da Fila (#510, BancoDeAtracoes.tsx): a grade é a do banco de filmes (gradeDoBanco.css);
    aqui, o lugar na Agenda e as linhas da busca. Nada de faixa na borda esquerda: o estado vai no texto. */
 .banco-atracoes { min-width: 0; }
+/* no celular, o "‹ Atrações" em cima do topo, que perde o fio de cima */
+.banco-na-agenda > .aberto-voltar { min-height: 44px; margin-left: -2px; }
+.banco-na-agenda > .aberto-voltar + .banco-atracoes > .secao-trello-topo { border-top: 0; padding-top: 4px; }
 .banco-atracoes-falha, .banco-atracoes-lendo { color: var(--tinta2); font-size: 14px; }
 .banco-atracoes > .atracoes-busca { display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; animation: chegar-busca var(--dur) var(--suave) both; }
 .banco-atracoes > .atracoes-busca.saindo { animation: sair-busca var(--medio) var(--suave) both; pointer-events: none; }

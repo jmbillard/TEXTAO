@@ -90,10 +90,9 @@ function useEscalaDaArte(inicio: string, avisar: (t: string) => void) {
 /** A seção Escala da arte da página Design (#368). */
 export function SecaoDaEscalaDaArte({ busca, celular, avisar, aoAchar }: { busca: string; celular: boolean; avisar: (t: string) => void; aoAchar?: (achou: boolean) => void }) {
   const hoje = diaEmSaoPaulo();
-  // no celular, a semana vai de segunda a domingo, as sete colunas na largura da tela; no computador, de hoje em diante
-  const casa = celular ? segundaDaSemana(hoje, hoje) : hoje;
-  const [escolhido, setInicio] = useState<string | null>(null);
-  const inicio = escolhido ?? casa;
+  // a semana vai de segunda a domingo, nas colunas da Agenda (no celular, as sete na largura da tela)
+  const casa = segundaDaSemana(hoje, hoje);
+  const [inicio, setInicio] = useState(casa);
   const { semanas, ultima, falha, fazer } = useEscalaDaArte(inicio, avisar);
   const [caixinha, setCaixinha] = useState<Desfazivel | null>(null);
   const comDesfazer = (texto: ReactNode, desfazer: () => Promise<unknown>) => {
@@ -358,7 +357,7 @@ function SemanaDaArte({
   const sup = daSupervisao && semanas[segundaDaSemana(daSupervisao.dia, hoje)]?.supervisao;
   return (
     <>
-      <SemanaDaEscala inicio={inicio} hoje={hoje} casa={casa} irPara={irPara} linhasDe={linhasDe} rotulo="A escala do design na semana" vazio={<Vazio pequeno>ninguém</Vazio>} className={celular ? 'sua-semana' : ''} pastilhas={celular ? 'empilhadas' : undefined} />
+      <SemanaDaEscala inicio={inicio} hoje={hoje} casa={casa} irPara={irPara} linhasDe={linhasDe} rotulo="A escala do design na semana" vazio={<Vazio pequeno>ninguém</Vazio>} className="sua-semana" pastilhas={celular ? 'empilhadas' : 'deitadas'} />
       {balao && semana && dados && (
         <BalaoDaCelula
           {...balao}

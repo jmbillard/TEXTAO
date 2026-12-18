@@ -516,6 +516,13 @@ async function noCelular(navegador, s) {
   await semRolagemDeLado(p, 'celular, a busca');
   await nadaVaza(p, 'celular, a busca');
   await capturar(p, 'banco-atracoes-09-celular-busca');
+  // o "‹ Atrações" em cima do banco volta à página Atrações da Configuração
+  await p.keyboard.press('Escape');
+  const voltar = p.locator('.banco-na-agenda > .aberto-voltar');
+  assert.equal((await voltar.textContent()).trim(), 'Atrações');
+  await voltar.tap();
+  await p.locator('#cfg-cadastro-das-atracoes').waitFor();
+  assert.equal(new URL(p.url()).hash, '#/configuracao/atracoes');
   assert.deepEqual(erros, [], 'sem erros na página (celular)');
   await ctx.close();
   console.log('ok   o banco de atrações no celular');
