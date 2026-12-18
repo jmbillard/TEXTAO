@@ -10,10 +10,15 @@ import { Vagas } from './vagas';
 import { BotaoDeIncluir } from './pecas';
 
 /* A lista das etiquetas da edição (#237), na Configuração › Edição: quem monta a pauta (a permissão "pauta")
-   inclui, renomeia, tira e escolhe a cor de cada uma, de um dos seis tons da paleta do app. As automáticas (Aguardando
-   arte e Alteração) ficam: muda o nome e a cor, não se tiram. A pré-visualização é a mesma pílula do card. */
+   inclui, renomeia, tira e escolhe a cor de cada uma, de um dos dez tons da paleta. As automáticas (Aguardando
+   arte e Alteração) ficam no alto da lista: muda o nome e a cor, não se tiram (a lixeira fica desativada). A
+   pré-visualização é a mesma pílula do card. */
 
 let novas = 0;
+
+/** As automáticas primeiro, as outras na ordem da lista; cada uma com a posição dela no rascunho. */
+const automaticasNoAlto = (lista: readonly EtiquetaDaEdicao[]) =>
+  lista.map((e, i) => ({ e, i })).sort((a, b) => Number(!!b.e.automatica) - Number(!!a.e.automatica));
 
 export function SecaoDasEtiquetasDaEdicao({ busca, avisar }: { busca: string; avisar: (t: string) => void }) {
   const [salva, setSalva] = useState<EtiquetaDaEdicao[] | null>(null);
@@ -64,11 +69,11 @@ export function SecaoDasEtiquetasDaEdicao({ busca, avisar }: { busca: string; av
         {falha && <p className="cfg-falha">{falha}</p>}
         <ul className="cfg-etiquetas">
           {/* a etiqueta nova abre a vaga e a tirada fecha (#261) */}
-          <Vagas como="li" itens={(rascunho ?? []).map((e, i) => ({ e, i }))} chave={(x) => x.e.id}>
+          <Vagas como="li" itens={automaticasNoAlto(rascunho ?? [])} chave={(x) => x.e.id}>
             {({ e, i }) => (
             <div className="cfg-etiqueta" data-etiqueta={e.id}>
               <EtiquetaDoCard e={{ nome: e.nome || '…', automatica: !!e.automatica, tom: e.cor }} />
-              {podeMudar ? (
+              {podeMudar && (
                 <>
                   <input className="cfg-etiqueta-nome" value={e.nome} maxLength={40} aria-label={`O nome da etiqueta ${e.nome}`} onChange={(ev) => trocar(i, { nome: ev.target.value })} />
                   <span className="cfg-etiqueta-tons" role="radiogroup" aria-label={`A cor de ${e.nome}`}>
@@ -76,16 +81,17 @@ export function SecaoDasEtiquetasDaEdicao({ busca, avisar }: { busca: string; av
                       <button key={t} type="button" role="radio" aria-checked={e.cor === t} aria-label={`Tom ${t + 1}`} className="cfg-etiqueta-tom" data-tom={t} onClick={() => trocar(i, { cor: t })} />
                     ))}
                   </span>
-                  {e.automatica ? (
-                    <span className="cfg-etiqueta-auto">automática</span>
-                  ) : (
-                    <button type="button" className="botao-texto cfg-etiqueta-tirar" aria-label={`Tirar ${e.nome}`} onClick={() => setRascunho((r) => r && r.filter((_, j) => j !== i))}>
-                      <Icone nome="lixo" tam={14} traco={1.8} />
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    className="botao-texto cfg-etiqueta-tirar"
+                    aria-label={`Tirar ${e.nome}`}
+                    aria-disabled={e.automatica || undefined}
+                    title={e.automatica ? `${e.nome} é automática: segue a regra e não se tira.` : undefined}
+                    onClick={() => !e.automatica && setRascunho((r) => r && r.filter((_, j) => j !== i))}
+                  >
+                    <Icone nome="lixo" tam={14} traco={1.8} />
+                  </button>
                 </>
-              ) : (
-                e.automatica && <span className="cfg-etiqueta-auto">automática</span>
               )}
             </div>
             )}

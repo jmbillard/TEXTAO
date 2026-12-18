@@ -8,26 +8,43 @@
 .etiqueta-do-card[data-tom='3'] { --tom: var(--campanha-3); }
 .etiqueta-do-card[data-tom='4'] { --tom: var(--campanha-4); }
 .etiqueta-do-card[data-tom='5'] { --tom: var(--campanha-5); }
+.etiqueta-do-card[data-tom='6'] { --tom: var(--campanha-6); }
+.etiqueta-do-card[data-tom='7'] { --tom: var(--campanha-7); }
+.etiqueta-do-card[data-tom='8'] { --tom: var(--campanha-8); }
+.etiqueta-do-card[data-tom='9'] { --tom: var(--campanha-9); }
 .etiqueta-do-card.automatica svg { opacity: 0.7; }
 
 /* a lista da Configuração › Edição */
-.cfg-etiquetas { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; --vaga-gap: 8px; }
-.cfg-etiqueta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.cfg-etiqueta > .etiqueta-do-card { min-width: 130px; }
-.cfg-etiqueta-nome { flex: 1 1 160px; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--regua-forte); border-radius: 8px; background: var(--cartao); color: var(--tinta); font: 400 13.5px var(--sans); }
-.cfg-etiqueta-tons { display: inline-flex; align-items: center; gap: 6px; min-height: 22px; }
-/* as cores: bolinhas pequenas, a escolhida maior, sem contorno (o protótipo "Configuração nova") */
-.cfg-etiqueta-tom { --tom: var(--campanha-0); flex: none; width: 14px; height: 14px; padding: 0; border: 0; border-radius: 50%; background: var(--tom); cursor: pointer; transition: width var(--rapido) var(--suave), height var(--rapido) var(--suave); }
+.cfg-etiquetas { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; --vaga-gap: 8px; container-type: inline-size; }
+/* colunas fixas (o protótipo "Configuração nova"): a etiqueta, o campo, as cores e a lixeira (na automática, desativada),
+   da mesma largura em todas as linhas; no estreito, a etiqueta e a lixeira em cima, o campo e as cores embaixo */
+.cfg-etiqueta { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'etiqueta fim' 'nome nome' 'tons tons'; align-items: center; gap: 8px 12px; }
+.cfg-etiqueta:not(:has(.cfg-etiqueta-nome)) { grid-template-areas: 'etiqueta fim'; }
+@container (min-width: 640px) {
+  .cfg-etiqueta, .cfg-etiqueta:not(:has(.cfg-etiqueta-nome)) { grid-template-columns: 150px minmax(0, 320px) max-content max-content; grid-template-areas: 'etiqueta nome tons fim'; justify-content: space-between; }
+}
+.cfg-etiqueta > .etiqueta-do-card { grid-area: etiqueta; justify-self: start; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.cfg-etiqueta > .cfg-etiqueta-nome { grid-area: nome; }
+.cfg-etiqueta > .cfg-etiqueta-tons { grid-area: tons; justify-self: start; }
+.cfg-etiqueta > .cfg-etiqueta-tirar { grid-area: fim; justify-self: end; }
+.cfg-etiqueta-tirar[aria-disabled='true'] { opacity: 0.35; cursor: not-allowed; }
+.cfg-etiqueta-nome { min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--regua-forte); border-radius: 8px; background: var(--cartao); color: var(--tinta); font: 400 13.5px var(--sans); }
+/* cada cor numa vaga do tamanho da escolhida: a escolhida e a do hover crescem dentro da vaga, sem mexer em mais nada */
+.cfg-etiqueta-tons { display: grid; grid-template-columns: repeat(10, 22px); place-items: center; gap: 4px; min-height: 22px; }
+.cfg-etiqueta-tom { --tom: var(--campanha-0); width: 14px; height: 14px; padding: 0; border: 0; border-radius: 50%; background: var(--tom); cursor: pointer; transition: width var(--rapido) var(--suave), height var(--rapido) var(--suave); }
 .cfg-etiqueta-tom:hover { width: 17px; height: 17px; }
 .cfg-etiqueta-tom[data-tom='1'] { --tom: var(--campanha-1); }
 .cfg-etiqueta-tom[data-tom='2'] { --tom: var(--campanha-2); }
 .cfg-etiqueta-tom[data-tom='3'] { --tom: var(--campanha-3); }
 .cfg-etiqueta-tom[data-tom='4'] { --tom: var(--campanha-4); }
 .cfg-etiqueta-tom[data-tom='5'] { --tom: var(--campanha-5); }
+.cfg-etiqueta-tom[data-tom='6'] { --tom: var(--campanha-6); }
+.cfg-etiqueta-tom[data-tom='7'] { --tom: var(--campanha-7); }
+.cfg-etiqueta-tom[data-tom='8'] { --tom: var(--campanha-8); }
+.cfg-etiqueta-tom[data-tom='9'] { --tom: var(--campanha-9); }
 .cfg-etiqueta-tom[aria-checked='true'] { width: 22px; height: 22px; cursor: default; }
-.cfg-etiqueta-auto { font: 500 12px/1 var(--sans); color: var(--tinta3); }
 .cfg-etiquetas-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 10px; }
-@media (max-width: 600px) { .cfg-etiqueta-tons { gap: 10px; min-height: 32px; } .cfg-etiqueta-tom, .cfg-etiqueta-tom:hover { width: 22px; height: 22px; } .cfg-etiqueta-tom[aria-checked='true'] { width: 32px; height: 32px; } .cfg-etiqueta-nome { height: 44px; } }
+@media (max-width: 600px) { .cfg-etiqueta-tons { grid-template-columns: repeat(10, 28px); gap: 2px; min-height: 28px; } .cfg-etiqueta-tom, .cfg-etiqueta-tom:hover { width: 20px; height: 20px; } .cfg-etiqueta-tom[aria-checked='true'] { width: 28px; height: 28px; } .cfg-etiqueta-nome { height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .cfg-etiqueta-tom { transition: none; } }
 /* a pílula só de cor (#520): no topo do card das Produções, alongada, na cor da etiqueta; sem o tom, na tinta de apoio. A
    cor puxada para a tinta fica a 3:1 ou mais do fundo do card em todos os temas (auditoria do card, S1); o nome fica na

@@ -212,6 +212,10 @@
   --campanha-3: #a1a1aa;
   --campanha-4: #27272a;
   --campanha-5: #62626b;
+  --campanha-6: #18181b;
+  --campanha-7: #8a8a93;
+  --campanha-8: #46464d;
+  --campanha-9: #b4b4bc;
   --serifa: var(--sans);
   --mono: var(--sans);
 }
@@ -259,6 +263,10 @@
     --campanha-3: #e4e4e7;
     --campanha-4: #8f8f98;
     --campanha-5: #c4c4cc;
+    --campanha-6: #f4f4f5;
+    --campanha-7: #9a9aa3;
+    --campanha-8: #bcbcc4;
+    --campanha-9: #7a7a83;
     --serifa: var(--sans);
     --mono: var(--sans);
   }
@@ -306,6 +314,10 @@
   --campanha-3: #e4e4e7;
   --campanha-4: #8f8f98;
   --campanha-5: #c4c4cc;
+  --campanha-6: #f4f4f5;
+  --campanha-7: #9a9aa3;
+  --campanha-8: #bcbcc4;
+  --campanha-9: #7a7a83;
   --serifa: var(--sans);
   --mono: var(--sans);
 }
@@ -359,6 +371,10 @@
   --campanha-3: #5d275d;
   --campanha-4: #a0582f;
   --campanha-5: #29366f;
+  --campanha-6: #333c57;
+  --campanha-7: #566c86;
+  --campanha-8: #38b764;
+  --campanha-9: #ef7d57;
   --sombra-menu: 0 0 0 0 transparent;
   --sombra-folha: 0 0 0 0 transparent;
   --sombra-leve: none;
@@ -413,6 +429,10 @@
     --campanha-3: #c9a0dc;
     --campanha-4: #ffcd75;
     --campanha-5: #73eff7;
+    --campanha-6: #a7f070;
+    --campanha-7: #94b0c2;
+    --campanha-8: #e07a8f;
+    --campanha-9: #f4f4f4;
     --sombra-menu: 0 0 0 0 transparent;
     --sombra-folha: 0 0 0 0 transparent;
     --sombra-leve: none;
@@ -467,6 +487,10 @@
   --campanha-3: #c9a0dc;
   --campanha-4: #ffcd75;
   --campanha-5: #73eff7;
+  --campanha-6: #a7f070;
+  --campanha-7: #94b0c2;
+  --campanha-8: #e07a8f;
+  --campanha-9: #f4f4f4;
   --sombra-menu: 0 0 0 0 transparent;
   --sombra-folha: 0 0 0 0 transparent;
   --sombra-leve: none;
@@ -528,6 +552,10 @@
   --campanha-3: #6d28d9;
   --campanha-4: #7a5a12;
   --campanha-5: #1d4ed8;
+  --campanha-6: #b91c1c;
+  --campanha-7: #4d7c0f;
+  --campanha-8: #c2410c;
+  --campanha-9: #475569;
   --n-borda: color-mix(in srgb, var(--n1) 55%, var(--cartao));
   --sombra-menu: 0 0 0 1px var(--n-borda);
   --sombra-folha: 0 0 0 0 transparent;
@@ -580,6 +608,10 @@
     --campanha-3: #b69cff;
     --campanha-4: #ffd166;
     --campanha-5: #7aa2ff;
+    --campanha-6: #ff5c5c;
+    --campanha-7: #c6ff3d;
+    --campanha-8: #ff9f43;
+    --campanha-9: #cbd5e1;
     --n-borda: color-mix(in srgb, var(--n1) 45%, var(--cartao));
     --sombra-menu: 0 0 0 1px var(--n-borda);
     --sombra-folha: 0 0 0 0 transparent;
@@ -632,6 +664,10 @@
   --campanha-3: #b69cff;
   --campanha-4: #ffd166;
   --campanha-5: #7aa2ff;
+  --campanha-6: #ff5c5c;
+  --campanha-7: #c6ff3d;
+  --campanha-8: #ff9f43;
+  --campanha-9: #cbd5e1;
   --n-borda: color-mix(in srgb, var(--n1) 45%, var(--cartao));
   --sombra-menu: 0 0 0 1px var(--n-borda);
   --sombra-folha: 0 0 0 0 transparent;

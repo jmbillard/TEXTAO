@@ -83,7 +83,8 @@ describe('a lista das etiquetas da edição', () => {
     expect(recusaDaListaDaEdicao(ok)).toBe('');
     expect(recusaDaListaDaEdicao([...ok, { id: 'x', nome: ' ', cor: 0 }])).not.toBe('');
     expect(recusaDaListaDaEdicao([...ok, { id: 'x', nome: 'aguardando LOCUÇÃO', cor: 0 }])).not.toBe('');
-    expect(recusaDaListaDaEdicao([...ok, { id: 'x', nome: 'Revisar', cor: 9 }])).not.toBe('');
+    expect(recusaDaListaDaEdicao([...ok, { id: 'x', nome: 'Revisar', cor: 10 }])).not.toBe('');
+    expect(recusaDaListaDaEdicao([...ok, { id: 'y', nome: 'Revisar', cor: 9 }])).toBe('');
     expect(recusaDaListaDaEdicao(ok.filter((e) => e.id !== 'alteracao'))).not.toBe('');
   });
 });
