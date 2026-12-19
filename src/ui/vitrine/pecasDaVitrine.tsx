@@ -1797,6 +1797,7 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('a seta na ponta', () => <ComAlternar>{(r, alt) => <CabecaQueRecolhe id="vitrine-cabeca-ponta" corpo="vitrine-corpo-ponta" titulo="Chegou" icone="baixar" n={2} seta="na-ponta" recolhido={r} alternar={alt} />}</ComAlternar>, { largo: true }),
     ],
   },
+  ProgressoDaClaquete: { grupo: 'estado', sem: 'Lê o texto vivo do editor da folha (a duração e a classificação também vêm do texto): só existe com a folha de escrita aberta.' },
   ReguaDoTempo: {
     grupo: 'card',
     variacoes: [
