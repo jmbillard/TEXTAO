@@ -1604,6 +1604,7 @@ export const VITRINE: Record<string, NaVitrine> = {
     ],
   },
   CampoDoCadastro: { grupo: 'campos', variacoes: [v('o campo', () => <CampoDoCadastro rotulo="Título" valor="Filme de Exemplo" guardar={async () => {}} />), v('número', () => <CampoDoCadastro rotulo="Ano" valor="2026" numero guardar={async () => {}} />)] },
+  NomeLivre: { grupo: 'campos', sem: 'Vive na claquete preta da escrita: o campo claro sobre o preto, e a vitrine da Claquete não monta a escrita com o redator.' },
   EscolhaDeNome: {
     grupo: 'campos',
     variacoes: [

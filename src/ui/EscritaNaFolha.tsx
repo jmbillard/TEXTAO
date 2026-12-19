@@ -370,7 +370,7 @@ async function colar(editor: Editor, soOTexto: boolean) {
  * recortar, copiar e colar; o que se marca no selecionado (ou no texto, sem seleção); o tipo dos trechos que a seleção
  * toca, um tipo por linha, com a linha que diz o que ele faz; e o selecionar tudo.
  */
-function MenuDaFolha({ editor, x, y, paraCima, toque, fechar, comentar }: { editor: Editor; x: number; y: number; paraCima?: boolean; toque?: boolean; fechar: () => void; comentar: () => void }) {
+function MenuDaFolha({ editor, x, y, yEmbaixo, paraCima, toque, fechar, comentar }: { editor: Editor; x: number; y: number; yEmbaixo?: number; paraCima?: boolean; toque?: boolean; fechar: () => void; comentar: () => void }) {
   const { selection, doc } = editor.state;
   const sel = !selection.empty && doc.textBetween(selection.from, selection.to, ' ').trim().length > 0;
   const trechos = trechosDaSelecao(editor.state);
@@ -447,7 +447,7 @@ function MenuDaFolha({ editor, x, y, paraCima, toque, fechar, comentar }: { edit
     ),
     { nome: 'Selecionar tudo', icone: 'selecionarTudo', atalho: atalho('Mod-a'), separar: true, fazer: noTexto(() => editor.commands.selectAll()) },
   ];
-  return <MenuDeContexto x={x} y={y} rotulo="Texto" itens={itens} ladrilho paraCima={paraCima} folhaDeBaixo={toque} alinhar={paraCima ? 'direita' : 'esquerda'} classe="menu-da-folha" fechar={fechar} />;
+  return <MenuDeContexto x={x} y={y} rotulo="Texto" itens={itens} ladrilho paraCima={paraCima} yEmbaixo={yEmbaixo} folhaDeBaixo={toque} alinhar={paraCima ? 'direita' : 'esquerda'} classe="menu-da-folha" fechar={fechar} />;
 }
 
 /* ---------- a escolha do tipo na célula nova das colunas (#460) ---------- */
@@ -808,7 +808,7 @@ export function EscritaNaFolha({
 
   // o menu da folha (#460): o clique direito (e o segurar, no toque) no texto abre o menu do PROMeiro; o clique fora da
   // seleção põe o cursor ali, como nos editores de texto. A barra da seleção do celular abre o mesmo menu pelo "mais"
-  const [menuDaFolha, setMenuDaFolha] = useState<{ x: number; y: number; paraCima?: boolean; toque: boolean } | null>(null);
+  const [menuDaFolha, setMenuDaFolha] = useState<{ x: number; y: number; embaixo?: number; paraCima?: boolean; toque: boolean } | null>(null);
   useEffect(() => {
     if (!escreve) return;
     const dom = editor.view.dom;
@@ -821,7 +821,7 @@ export function EscritaNaFolha({
       if (p && (from === to || p.pos < from || p.pos > to)) editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, p.pos)));
       setMenuDaFolha({ x: e.clientX, y: e.clientY, toque: toque() });
     };
-    const pedido = (e: Event) => setMenuDaFolha({ ...(e as CustomEvent<{ x: number; y: number }>).detail, paraCima: true, toque: toque() });
+    const pedido = (e: Event) => setMenuDaFolha({ ...(e as CustomEvent<{ x: number; y: number; embaixo?: number }>).detail, paraCima: true, toque: toque() });
     // o Ctrl+C e o Ctrl+X da folha também vão para a prancheta do app
     const guardar = () => guardarNaPrancheta(editor);
     dom.addEventListener('contextmenu', clique);
@@ -984,7 +984,7 @@ export function EscritaNaFolha({
         }}
       />
       {menuDoTipo && <MenuDoTipo key={menuDoTipo.pos} editor={editor} pos={menuDoTipo.pos} x={menuDoTipo.x} y={menuDoTipo.y} fechar={() => setMenuDoTipo(null)} />}
-      {menuDaFolha && <MenuDaFolha editor={editor} x={menuDaFolha.x} y={menuDaFolha.y} paraCima={menuDaFolha.paraCima} toque={menuDaFolha.toque} fechar={fecharOMenuDaFolha} comentar={comentarOTexto} />}
+      {menuDaFolha && <MenuDaFolha editor={editor} x={menuDaFolha.x} y={menuDaFolha.y} yEmbaixo={menuDaFolha.embaixo} paraCima={menuDaFolha.paraCima} toque={menuDaFolha.toque} fechar={fecharOMenuDaFolha} comentar={comentarOTexto} />}
       {escreve && <EscolhaDaCelula editor={editor} />}
       {escreve && <SugestaoDaArte editor={editor} />}
       {escolha && <MenuDoComentario x={escolha.x} y={escolha.y} acima={escolha.acima} escolher={escolherNoComentario} />}

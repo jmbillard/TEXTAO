@@ -148,7 +148,17 @@ function ClaqueteDaFolha({ editor, meta, autor, trocar, mudarMeta, escolherPraca
       }),
     // o redator de quem escreve é o da meta (o roteiro nasce com o nome de quem o criou): "Deixar em branco" fica em
     // branco, sem voltar ao autor (Jean, 19/12)
-    mudarRedator: mudarMeta && ((redator) => mudarMeta({ redator })),
+    // sem login (a primeira avaliação), o nome digitado fica lembrado neste navegador para o próximo roteiro, como na revisão
+    mudarRedator:
+      mudarMeta &&
+      ((redator) => {
+        mudarMeta({ redator });
+        try {
+          localStorage.setItem('roteirista.redator', redator);
+        } catch {
+          // sem armazenamento no navegador, vale só para este roteiro
+        }
+      }),
     claqueteDaAtracao: claqueteTrocada(meta, doc),
   };
   // 19/12/2026: a atração e a exibição lidas da claquete do título enquanto se escreve (antes, só depois do envio)

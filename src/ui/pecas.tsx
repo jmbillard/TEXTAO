@@ -1043,6 +1043,80 @@ export interface NaEscrita {
   claqueteDaAtracao?: { de: string; para: string };
 }
 
+/**
+ * O nome livre com sugestões (19/12/2026, Jean: "o nome do redator tem que ser livre e sugerir autocompletar"; sem
+ * login nesta avaliação, quem escreve digita o próprio nome): o campo de texto na claquete, e embaixo, enquanto se
+ * digita, os nomes da lista (o cadastro dos redatores do Teable) que batem, sem acento. As setas marcam, o Enter ou o
+ * clique escolhe, o Esc fecha a lista; sair do campo guarda o que está escrito, na lista ou não.
+ */
+export function NomeLivre({ rotulo, valor, opcoes, mudar, vazio }: { rotulo: string; valor: string; opcoes: () => string[]; mudar: (v: string) => void; vazio?: string }) {
+  const [texto, setTextoNaTela] = useState(valor);
+  // o texto de agora também num ref: o sair do campo que vem logo depois do Enter guarda o escolhido, não o digitado
+  const agora = useRef(valor);
+  const setTexto = (v: string) => {
+    agora.current = v;
+    setTextoNaTela(v);
+  };
+  const [aberta, setAberta] = useState(false);
+  const [marcado, setMarcado] = useState(-1);
+  useEffect(() => {
+    agora.current = valor;
+    setTextoNaTela(valor);
+  }, [valor]);
+  const t = semAcento(texto.trim());
+  const sugestoes = useMemo(() => (t ? opcoes().filter((o) => semAcento(o).includes(t) && o !== texto.trim()).slice(0, 8) : []), [t, texto, opcoes]);
+  const guardar = (v: string) => {
+    const limpo = v.trim();
+    setTexto(limpo);
+    setAberta(false);
+    if (limpo !== valor) mudar(limpo);
+  };
+  return (
+    <div className="escolha-nome nome-livre">
+      <input
+        className="nome-livre-campo"
+        value={texto}
+        placeholder={vazio}
+        aria-label={rotulo}
+        role="combobox"
+        aria-expanded={aberta && sugestoes.length > 0}
+        aria-autocomplete="list"
+        autoComplete="off"
+        spellCheck={false}
+        onChange={(e) => (setTexto(e.target.value), setAberta(true), setMarcado(-1))}
+        onBlur={() => guardar(agora.current)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            if (!sugestoes.length) return;
+            e.preventDefault();
+            setAberta(true);
+            setMarcado((m) => (e.key === 'ArrowDown' ? (m + 1) % sugestoes.length : (m - 1 + sugestoes.length) % sugestoes.length));
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            if (e.repeat) return;
+            guardar(aberta && marcado >= 0 ? sugestoes[marcado] : texto);
+            e.currentTarget.blur();
+          } else if (e.key === 'Escape' && aberta) {
+            e.stopPropagation();
+            setAberta(false);
+          }
+        }}
+      />
+      {aberta && sugestoes.length > 0 && (
+        <div className="escolha-nome-menu nome-livre-menu">
+          <ul role="listbox" aria-label={`${rotulo}: sugestões`}>
+            {sugestoes.map((o, i) => (
+              <li key={o} role="option" aria-selected={i === marcado} className={i === marcado ? 'marcado' : ''} onPointerEnter={() => setMarcado(i)} onPointerDown={(e) => (e.preventDefault(), guardar(o))}>
+                {o}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** As durações de sempre, em segundos; qualquer outra se escreve na busca. */
 const DURACOES = [10, 15, 20, 30, 45, 60, 90, 120];
 
@@ -1122,7 +1196,7 @@ function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite,
       <div className="campo-c">
         <small>Redator</small>
         {mudarRedator ? (
-          <EscolhaDeNome rotulo="Redator" valor={dados.redator ?? ''} opcoes={redatoresConhecidos} semente={(dados.claquete || '') + 'redator'} mudar={mudarRedator} vazio={<span className="escolher-vago">quem escreve?</span>} />
+          <NomeLivre rotulo="Redator" valor={dados.redator ?? ''} opcoes={redatoresConhecidos} mudar={mudarRedator} vazio="quem escreve?" />
         ) : (
           <div className="claquete-redator">{dados.redator || 'quem escreve?'}</div>
         )}
