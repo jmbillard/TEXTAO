@@ -1093,6 +1093,27 @@ async function oTituloDoCardAberto(navegador, url, db) {
   await campo(painel).fill('A FESTA DE FORA');
   await painel.locator('.cu-sobre').click({ position: { x: 2, y: 2 } });
   await painel.locator('#prod-aberta-titulo', { hasText: 'A FESTA DE FORA' }).waitFor({ timeout: 5000 });
+  // 19/12/2026: o clique num canto vazio da cabeça (que leva o foco ao card) também guarda, pelo mesmo caminho do Enter
+  const antes = gravacoes.length;
+  await painel.locator('button.cu-titulo').click();
+  await campo(painel).fill('RETROSPECTIVA 30/12');
+  const cabeca = await painel.locator('.cu-cabeca').boundingBox();
+  await p.mouse.click(cabeca.x + 4, cabeca.y + cabeca.height - 4);
+  await painel.locator('#prod-aberta-titulo', { hasText: 'RETROSPECTIVA 30/12' }).waitFor({ timeout: 5000 });
+  assert.equal(await campo(painel).count(), 0, 'o clique no canto vazio fecha o campo');
+  assert.equal(gravacoes.length, antes + 1, 'o clique no canto vazio manda um pedido, como o Enter');
+  // o nome que cabe fica numa linha só (19/12/2026: "o nome cabe todo, pq está quebrando a linha?")
+  const linhas = await painel.locator('button.cu-titulo').evaluate((b) => {
+    const r = document.createRange();
+    r.selectNodeContents(b);
+    return new Set([...r.getClientRects()].filter((c) => c.width > 0).map((c) => Math.round(c.top))).size;
+  });
+  assert.equal(linhas, 1, `o título "RETROSPECTIVA 30/12" numa linha só (${linhas} linhas)`);
+  // vazio e clique fora: o vazio volta à claquete original, como o Enter
+  await painel.locator('button.cu-titulo').click();
+  await campo(painel).fill('');
+  await p.mouse.click(cabeca.x + 4, cabeca.y + cabeca.height - 4);
+  await painel.locator('#prod-aberta-titulo', { hasText: 'Festa na Praça' }).waitFor({ timeout: 5000 });
   assert.deepEqual(erros, [], 'erros na página');
   await ctx.close();
 }

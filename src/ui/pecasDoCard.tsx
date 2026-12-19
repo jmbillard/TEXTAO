@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { mudarApelido } from '../dados/apelidos';
 import { pode, type AlvoDoApelido, type ArteDoCard, type ArteEmDuvida } from '../dados/armazenamento';
 import type { Comentario } from '../modelo/comentarios';
@@ -147,12 +147,26 @@ export function ComPosterDoFilme({ poster, children }: { poster?: string | null;
 
 /**
  * O título do card: a claquete (ou o apelido), com o código das versões pela preferência, e a versão do roteiro só a
- * partir da V2 ou de uma letra. O clique no título edita o apelido ali mesmo (Enter ou sair do campo guarda; Esc
- * desiste); com apelido, a claquete original vem embaixo, com "voltar ao original".
+ * partir da V2 ou de uma letra. O clique no título edita o apelido ali mesmo (Enter ou sair do campo guarda, também com
+ * o clique em qualquer canto do card; Esc desiste); com apelido, a claquete original vem embaixo, com "voltar ao original".
  */
 export function TituloDoCard({ alvo, claquete, apelido, podeMudar, versaoDoRoteiro, editar = false, id = 'prod-aberta-titulo', compacto = false, mudar, rotulo, children }: { alvo?: AlvoDoApelido; claquete: string; apelido: string; podeMudar: boolean; versaoDoRoteiro: string; editar?: boolean; /** o id do título (o card aberto o usa como o nome do diálogo) */ id?: string; /** numa linha só (o topo da revisão, #240): a claquete original vai na dica, e o campo vazio volta ao original */ compacto?: boolean; /** o título que se muda de verdade, sem apelido (o título do filme na ficha, #216): o valor novo, nunca vazio, vai para cá */ mudar?: (valor: string) => Promise<void>; /** o nome do que se muda, com `mudar` ("Título do filme") */ rotulo?: string; children: ReactNode }) {
   const [editando, setEditando] = useState<string | null>(editar && podeMudar && claquete.trim() ? apelido || claquete : null);
   const [erro, setErro] = useState('');
+  /* o último toque ou clique da pessoa caiu fora do campo: o foco que vai para o card aberto, então, é sair do campo,
+     e não o card pegando o foco ao abrir (sem isso, o clique num canto vazio do card devolvia o foco ao campo) */
+  const campo = useRef<HTMLInputElement>(null);
+  const clicouFora = useRef(false);
+  const emEdicao = editando !== null;
+  useEffect(() => {
+    if (!emEdicao) return;
+    clicouFora.current = false;
+    const tocar = (e: PointerEvent) => {
+      clicouFora.current = !campo.current?.contains(e.target as Node);
+    };
+    document.addEventListener('pointerdown', tocar, true);
+    return () => document.removeEventListener('pointerdown', tocar, true);
+  }, [emEdicao]);
   const guardar = async (novo: string) => {
     setEditando(null);
     if (mudar) {
@@ -185,6 +199,7 @@ export function TituloDoCard({ alvo, claquete, apelido, podeMudar, versaoDoRotei
       <div className={`cu-titulo-linha${compacto ? ' compacto' : ''}`}>
         {editando !== null ? (
           <input
+            ref={campo}
             autoFocus
             className="cu-titulo-campo"
             value={editando}
@@ -195,8 +210,9 @@ export function TituloDoCard({ alvo, claquete, apelido, podeMudar, versaoDoRotei
             maxLength={200}
             onChange={(e) => setEditando(e.target.value)}
             onBlur={(e) => {
-              // o card aberto, ao abrir, pega o foco para ele (o lápis da Pauta abre o card já no campo): não é sair
-              if ((e.relatedTarget as Element | null)?.classList.contains('card-aberto')) return void requestAnimationFrame(() => e.target.focus());
+              // o card aberto, ao abrir, pega o foco para ele (o lápis da Pauta abre o card já no campo): não é sair.
+              // O clique da pessoa num canto vazio do card também leva o foco ao card, e esse é sair: guarda como o Enter
+              if (!clicouFora.current && (e.relatedTarget as Element | null)?.classList.contains('card-aberto')) return void requestAnimationFrame(() => e.target.focus());
               void guardar(editando);
             }}
             onKeyDown={(e) => {
