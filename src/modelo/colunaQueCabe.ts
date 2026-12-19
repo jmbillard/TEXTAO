@@ -16,8 +16,9 @@ export function alturaDaColuna({ topo, janela, conteudo, folga = FOLGA_DA_COLUNA
   return { maxima, reserva: Math.round(Math.min(conteudo, deSempre)) };
 }
 
-/** Ainda há cartões embaixo, fora da vista (19/12): a coluna rola por dentro e a borda de baixo esmaece, para o último
-    cartão visível não parecer cortado. Meio pixel de folga, pelos arredondamentos do navegador. */
-export function temMaisEmbaixo({ rolado, visivel, conteudo }: { rolado: number; visivel: number; conteudo: number }): boolean {
-  return conteudo - rolado - visivel > 1;
+/** A coluna mais alta que a janela (19/12): em vez de rolar por dentro (o último cartão ficava cortado no pé), ela anda
+    com a página e gruda quando o pé dela chega ao pé da janela. Devolve o `top` do sticky (negativo), ou null quando
+    ela cabe e gruda no alto, como sempre. */
+export function topoQueMostraOPe({ janela, conteudo, alto = FOLGA_DA_COLUNA, pe = FOLGA_DA_COLUNA }: { janela: number; conteudo: number; alto?: number; pe?: number }): number | null {
+  return conteudo + alto + pe > janela ? Math.round(janela - pe - conteudo) : null;
 }

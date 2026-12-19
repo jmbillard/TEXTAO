@@ -135,11 +135,13 @@ function ClaqueteDaFolha({ editor, meta, autor, trocar, mudarMeta, escolherPraca
         const p = programasConhecidos().find((x) => x.nome.toLowerCase() === nome.trim().toLowerCase());
         mudarMeta({ programa: nome, ...(p ? { tipoPrograma: p.tipo } : {}) });
       }),
+    // o redator de quem escreve é o da meta (o roteiro nasce com o nome de quem o criou): "Deixar em branco" fica em
+    // branco, sem voltar ao autor (Jean, 19/12)
     mudarRedator: mudarMeta && ((redator) => mudarMeta({ redator })),
   };
   // 19/12/2026: a atração e a exibição lidas da claquete do título enquanto se escreve (antes, só depois do envio)
   const { programa, dataExibicao } = atracaoEExibicao(meta);
-  return <Claquete dados={{ claquete: meta.titulo || meta.claquete, redator: meta.redator || autor, dataExibicao, programa, praca, duracaoAlvoSeg: duracao?.seg ?? null, selo }} escrita={escrita} />;
+  return <Claquete dados={{ claquete: meta.titulo || meta.claquete, redator: mudarMeta ? meta.redator : meta.redator || autor, dataExibicao, programa, praca, duracaoAlvoSeg: duracao?.seg ?? null, selo }} escrita={escrita} />;
 }
 
 /** Onde o ponto de montagem do MC fica guardado: neste computador (cada ilha monta o MC num lugar). */

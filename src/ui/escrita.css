@@ -155,6 +155,9 @@ button.convite-da-folha-saida { color: var(--tinta); }
    cresce de 280 px a 1280 até 340 px a 1440. Abaixo de 1180 px, a lateral desce para depois da folha, e a claquete
    sobe para cima dela, inteira (a lateral vira itens da grade, e a claquete vem primeiro) */
 .escrita { display: grid; grid-template-columns: minmax(0, 1fr) clamp(280px, calc(280px + (100vw - 1280px) * 0.375), 340px); gap: 24px; align-items: start; }
+/* o minimapa gruda na mesma altura da lateral (16 px): com o 72 px da revisão, no meio da rolagem cada coluna ficava
+   numa altura (Jean, 19/12) */
+.pagina-escrita .minimapa-roteiro { top: 16px; }
 .escrita-lado { position: sticky; top: 16px; min-width: 0; display: flex; flex-direction: column; gap: 14px; animation: entrar-suave 0.4s 0.2s var(--suave) both; }
 /* a lateral cabe entre o alto da janela e o rodapé (o `useColunaQueCabe` mede `--coluna-maxima`) e rola por dentro,
    como a da revisão: a barra numa faixa só dela, à direita dos cartões, longe dos cantos arredondados, transparente
@@ -171,8 +174,9 @@ button.convite-da-folha-saida { color: var(--tinta); }
   }
   .escrita-lado:hover, .escrita-lado:focus-within { scrollbar-color: var(--regua-forte) transparent; }
   .escrita-lado > * { flex-shrink: 0; }
-  /* com mais cartões embaixo, a borda de baixo esmaece: o cartão que sai da vista não parece cortado (a Decupagem, 19/12) */
-  .escrita-lado[data-mais-embaixo] { -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 32px), transparent); mask-image: linear-gradient(to bottom, black calc(100% - 32px), transparent); }
+  /* mais alta que a janela, a lateral não rola por dentro (o último cartão, a Decupagem, ficava cortado no pé): anda com
+     a página e gruda quando o pé dela chega ao pé da janela (o `top` vem do `useColunaQueCabe`, 19/12) */
+  .escrita-lado[data-mais-alta] { top: var(--coluna-topo, 16px); max-height: none; overflow: visible; }
 }
 @media (max-width: 1180px) {
   .pagina-escrita { --largura-da-escrita: 980px; }

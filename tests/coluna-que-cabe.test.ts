@@ -3,7 +3,7 @@
    de sempre (a janela menos as folgas) passava do pé, com o último cartão cortado. A altura que cabe é a janela menos
    onde a coluna começa; a reserva (o lugar que ela ocupa na página) não muda com a rolagem. */
 import { describe, expect, it } from 'vitest';
-import { alturaDaColuna, temMaisEmbaixo } from '../src/modelo/colunaQueCabe';
+import { alturaDaColuna, topoQueMostraOPe } from '../src/modelo/colunaQueCabe';
 
 describe('a coluna lateral que cabe na janela (#332)', () => {
   it('grudada no alto: a janela menos as duas folgas', () => {
@@ -37,13 +37,14 @@ describe('a coluna lateral que cabe na janela (#332)', () => {
   });
 });
 
-describe('o fim da coluna que rola (19/12)', () => {
-  it('com cartões embaixo, fora da vista, marca o fim', () => {
-    expect(temMaisEmbaixo({ rolado: 0, visivel: 600, conteudo: 900 })).toBe(true);
+describe('a coluna mais alta que a janela (19/12)', () => {
+  it('cabe: gruda no alto, como sempre', () => {
+    expect(topoQueMostraOPe({ janela: 900, conteudo: 600, alto: 16, pe: 66 })).toBeNull();
   });
-  it('rolada até o fim, ou sem rolar, não marca', () => {
-    expect(temMaisEmbaixo({ rolado: 300, visivel: 600, conteudo: 900 })).toBe(false);
-    expect(temMaisEmbaixo({ rolado: 0, visivel: 600, conteudo: 600 })).toBe(false);
-    expect(temMaisEmbaixo({ rolado: 299.5, visivel: 600, conteudo: 900 })).toBe(false);
+  it('não cabe: gruda quando o pé dela chega ao pé da janela', () => {
+    expect(topoQueMostraOPe({ janela: 900, conteudo: 1400, alto: 16, pe: 66 })).toBe(-566);
+  });
+  it('no limite (a altura e as folgas somam a janela), ainda cabe', () => {
+    expect(topoQueMostraOPe({ janela: 900, conteudo: 818, alto: 16, pe: 66 })).toBeNull();
   });
 });
