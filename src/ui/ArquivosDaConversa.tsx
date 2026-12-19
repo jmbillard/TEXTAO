@@ -103,7 +103,7 @@ export function ArquivosParaMandar({ lista, tirar }: { lista: readonly ArquivoPa
               </>
             )}
             <button type="button" className="conversa-para-mandar-tirar" aria-label={tirarRotulo} title={x.duracao ? 'Descartar' : 'Tirar'} onClick={() => tirar(x.chave)}>
-              <Icone nome="fechar" tam={12} traco={2.2} />
+              <Icone nome="lixo" tam={12} traco={2.2} />
             </button>
           </li>
           );

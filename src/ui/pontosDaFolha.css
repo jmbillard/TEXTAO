@@ -35,7 +35,7 @@
 }
 .folha-escrita:not(.modo-folha) .texto-escrita > p[data-tipo='locacao']:first-child { padding-top: 0; background: none; }
 /* a linha de imagem e a de trilha (serifa itálica) e a locação vão até a fileira de pontos; o gradeDosPontos.ts mede quanto */
-.folha-escrita:not(.modo-folha) .texto-escrita > p:is([data-tipo='edicao'], [data-tipo='trilha']) { top: var(--acerto-da-serifa, 0px); }
+.folha-escrita:not(.modo-folha) .texto-escrita > p:is([data-tipo='edicao'], [data-tipo='trilha'], [data-tipo='comentario']) { top: var(--acerto-da-serifa, 0px); }
 .folha-escrita:not(.modo-folha) .texto-escrita > p[data-tipo='locacao'] { top: var(--acerto-da-locacao, 0px); }
 /* as colunas: cada coluna com um número inteiro de passos; o texto a três passos do começo da coluna */
 /* o vídeo e o áudio como faixas (#460, o protótipo): o vídeo na metade, em passos inteiros, e o áudio com o resto, até o
@@ -51,12 +51,14 @@
 .folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > p[data-tipo='locacao'] {
   margin: 0; padding: calc(var(--entrelinha) / 2) 14px calc(var(--entrelinha) / 2) var(--margem-dos-tipos); background: none;
 }
+/* o pino da locação nas colunas (19/12/2026): o texto anda um passo, como no Texto */
+.folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > p[data-tipo='locacao'] { padding-left: calc(var(--margem-dos-tipos) + var(--entrelinha)); }
 .folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > :is(p.abre, .celula-vazia) { border-top: 0; background: linear-gradient(var(--regua), var(--regua)) 0 0 / 100% 1px no-repeat; }
 .folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > p:first-child { background: none; }
 .folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > :is(p.abre, .celula-vazia)[style*='grid-row: 1 /'] { background: none; }
 /* a imagem e a trilha descem pelo acerto da serifa: a divisão delas sobe o mesmo tanto, na altura da do outro lado */
-.folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > p.abre:is([data-tipo='edicao'], [data-tipo='trilha']) { background: none; }
-.folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > p.abre:is([data-tipo='edicao'], [data-tipo='trilha']):not([style*='grid-row: 1 /'])::before { content: ''; position: absolute; left: 0; right: 0; top: calc(-1 * var(--acerto-da-serifa, 0px)); height: 1px; background: var(--regua); pointer-events: none; }
+.folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > p.abre:is([data-tipo='edicao'], [data-tipo='trilha'], [data-tipo='comentario']) { background: none; }
+.folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > p.abre:is([data-tipo='edicao'], [data-tipo='trilha'], [data-tipo='comentario']):not([style*='grid-row: 1 /'])::before { content: ''; position: absolute; left: 0; right: 0; top: calc(-1 * var(--acerto-da-serifa, 0px)); height: 1px; background: var(--regua); pointer-events: none; }
 .folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] .celula-vazia { min-height: calc(2 * var(--entrelinha)); }
 .folha-escrita:not(.modo-folha) .cabeca-das-colunas span { padding-left: var(--margem-dos-tipos); }
 @media (max-width: 600px) {

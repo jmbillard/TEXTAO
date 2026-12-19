@@ -332,7 +332,7 @@ export const ABRIR_O_MENU_DA_FOLHA = 'abrir-menu-da-folha';
 const SEM_SELECAO = 'Selecione o texto antes';
 
 /** O nome curto de cada tipo, na grade do menu da folha (a variante B do protótipo). */
-const NOME_CURTO: Record<TipoDoTrecho, string> = { locucao: 'Locução', arte: 'Arte', sonora: 'Sonora', edicao: 'Edição', trilha: 'Trilha', locutor: 'Locutor', producao: 'Produção', locacao: 'Locação', comentario: 'Recado', texto: 'Sem tipo' };
+const NOME_CURTO: Record<TipoDoTrecho, string> = { locucao: 'Locução', arte: 'Arte', sonora: 'Sonora', edicao: 'Edição', trilha: 'Trilha', locutor: 'Locutor', producao: 'Produção', locacao: 'Locação', comentario: 'Design', texto: 'Sem tipo' };
 
 /** O último copiado ou recortado na folha, guardado no app: o colar do menu usa ele quando o navegador não deixa ler a
     área de transferência (ou quando ela ainda tem o mesmo texto). */
@@ -474,7 +474,7 @@ function EscolhaDaCelula({ editor }: { editor: Editor }) {
       {TIPOS_DA_CELULA[celula.coluna].map((t) => (
         <button key={t} type="button" role="menuitemradio" aria-checked={false} className={`menu-item${t === atual ? ' ativo' : ''}`} data-tipo={t} onClick={() => definirTipo(editor, celula.pos, t)}>
           <Selo nome={ICONE_DO_TIPO[t]} />
-          <span className="menu-texto">{t === 'comentario' ? 'Recado' : SOBRE_O_TIPO[t].nome}</span>
+          <span className="menu-texto">{SOBRE_O_TIPO[t].nome}</span>
         </button>
       ))}
       <small className="escolha-da-celula-tecla">

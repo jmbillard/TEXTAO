@@ -603,7 +603,7 @@ export function Chips({ itens, mudar, rotulo, placeholder, comoItem = comoKey, c
         <span key={k} className="key">
           {k}
           <button type="button" aria-label={`Tirar ${k}`} onClick={() => mudar(itens.filter((x) => x !== k))}>
-            <Icone nome="fechar" tam={10} traco={2.6} />
+            <Icone nome="lixo" tam={10} traco={2.6} />
           </button>
         </span>
       ))}
@@ -682,7 +682,7 @@ export function ChipKey({ k, recem, remover }: { k: KeyCadastro; recem: boolean;
       {k.key}
       {remover && (
         <button type="button" className="tirar-key" aria-label={`Remover a key ${k.key}`} title="Remover a key" onClick={remover}>
-          <Icone nome="fechar" tam={10} traco={2.6} />
+          <Icone nome="lixo" tam={10} traco={2.6} />
         </button>
       )}
     </span>

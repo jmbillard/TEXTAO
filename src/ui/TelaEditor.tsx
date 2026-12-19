@@ -1685,7 +1685,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
                     </button>
                     <span className="acoes-arte">
                       <button className="tirar-arte" aria-label={`Tirar "${nome}"`} title="Tirar a arte (não vai ao card)" onClick={() => naLista({ tipo: 'tirar', nome })}>
-                        <Icone nome="fechar" tam={13} traco={2.2} />
+                        <Icone nome="lixo" tam={13} traco={2.2} />
                       </button>
                     </span>
                   </>

@@ -197,6 +197,7 @@ button.convite-da-folha-saida { color: var(--tinta); }
 :where(.folha-escrita, .menu-do-tipo, .menu-da-barra, .menu-da-folha, .barra-do-polegar) [data-tipo='trilha'] { --c: var(--sonoplastia); }
 :where(.folha-escrita, .menu-do-tipo, .menu-da-barra, .menu-da-folha, .barra-do-polegar) [data-tipo='locutor'] { --c: var(--locutor); }
 :where(.folha-escrita, .menu-do-tipo, .menu-da-barra, .menu-da-folha, .barra-do-polegar) [data-tipo='producao'] { --c: var(--producao); }
+:where(.folha-escrita, .menu-do-tipo, .menu-da-barra, .menu-da-folha, .barra-do-polegar) [data-tipo='comentario'] { --c: var(--ultra-tinta); }
 
 /* a margem dos tipos: o rótulo de cada trecho, alinhado à primeira linha dele; o palpite leva o "?" e o contorno fino */
 .folha-escrita-corpo { position: relative; }
@@ -232,7 +233,8 @@ button.convite-da-folha-saida { color: var(--tinta); }
 .folha-escrita .texto-escrita p[data-tipo='arte'] { font-weight: 500; letter-spacing: 0.01em; }
 .folha-escrita .texto-escrita p:is([data-tipo='trilha'], [data-tipo='edicao']) { font: italic 400 17px/1.7 var(--serifa); color: var(--c); }
 .folha-escrita .texto-escrita p:is([data-tipo='locutor'], [data-tipo='producao']) { font-size: 15.5px; color: var(--c); }
-.folha-escrita .texto-escrita p[data-tipo='comentario'] { font-size: 15px; color: var(--tinta3); font-style: italic; }
+/* o Design (19/12/2026), como a Edição: a serifa em itálico, na cor dele */
+.folha-escrita .texto-escrita p[data-tipo='comentario'] { font: italic 400 17px/1.7 var(--serifa); color: var(--c); }
 .folha-escrita .texto-escrita p[data-tipo='locacao'] {
   margin-top: 14px; padding: 12px 0 6px 24px; border-top: 1px solid var(--regua);
   font: 600 12.5px/1.5 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta2);
@@ -252,7 +254,7 @@ button.convite-da-folha-saida { color: var(--tinta); }
 .folha-escrita .texto-escrita > p[data-tipo='locutor'][data-confirmado='true']:has(> br:only-child)::before { content: 'Para o locutor: o jeito de ler'; }
 .folha-escrita .texto-escrita > p[data-tipo='producao'][data-confirmado='true']:has(> br:only-child)::before { content: 'O que a produção providencia'; }
 .folha-escrita .texto-escrita > p[data-tipo='locacao'][data-confirmado='true']:has(> br:only-child)::before { content: 'Onde a cena se passa'; }
-.folha-escrita .texto-escrita > p[data-tipo='comentario'][data-confirmado='true']:has(> br:only-child)::before { content: 'Uma nota no roteiro'; }
+.folha-escrita .texto-escrita > p[data-tipo='comentario'][data-confirmado='true']:has(> br:only-child)::before { content: 'O que o design precisa saber'; }
 
 /* as fichas: o timecode e o arquivo da rede, que o texto vira quando o cursor sai deles; o arquivo mostra só o nome */
 .texto-escrita .ficha-do-texto {
@@ -469,9 +471,9 @@ footer.rodape-da-escrita {
 .escolha-da-celula-tecla kbd { padding: 0 4px; border: 0; border-radius: 4px; background: var(--neutro); box-shadow: none; font: 500 11px var(--sans); }
 .texto-escrita .celula-vazia[data-coluna='video'] { grid-column: 1; }
 .texto-escrita .celula-vazia[data-coluna='audio'] { grid-column: 2; }
-/* a locação, na linha inteira: o rótulo da margem já diz o que ela é, o pino sai */
-.folha-escrita .texto-escrita[data-visao='colunas'] > p[data-tipo='locacao'] { margin-top: 0; padding: 14px 16px 8px 90px; }
-.folha-escrita .texto-escrita[data-visao='colunas'] > p[data-tipo='locacao']::after { display: none; }
+/* a locação, na linha inteira, com o pino como no Texto (19/12/2026, Jean: o ícone sumia nas Colunas) */
+.folha-escrita .texto-escrita[data-visao='colunas'] > p[data-tipo='locacao'] { margin-top: 0; padding: 14px 16px 8px calc(var(--margem-dos-tipos, 90px) + 24px); }
+.folha-escrita .texto-escrita[data-visao='colunas'] > p[data-tipo='locacao']::after { left: calc(var(--margem-dos-tipos, 90px) + 2px); }
 /* nas colunas, o rótulo do tipo fica no começo do trecho, na coluna dele (a margem cobre a folha toda) */
 .folha-escrita-corpo:has(.texto-escrita[data-visao='colunas']) .margem-dos-tipos { width: 100%; }
 .folha-escrita-corpo:has(.texto-escrita[data-visao='colunas']) .tipo-na-margem { right: auto; left: 8px; }
@@ -539,7 +541,6 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
 .folha-escrita.modo-folha .texto-escrita > p[data-tipo='sonora'] { font-weight: 700; }
 .folha-escrita.modo-folha .texto-escrita > p[data-tipo='locacao'] { text-decoration: underline; text-underline-offset: 0.15em; }
 .folha-escrita.modo-folha .texto-escrita > p[data-tipo='locacao']::after { display: none; }
-.folha-escrita.modo-folha .texto-escrita > p[data-tipo='comentario'] { font-style: italic; }
 .folha-escrita.modo-folha .texto u.arte { font-weight: 700; color: inherit; text-decoration: underline; text-decoration-color: currentColor; text-decoration-thickness: 1px; text-underline-offset: 0.15em; background: none; }
 .folha-escrita.modo-folha .texto .etq { font: inherit; color: inherit; background: none; padding: 0; }
 /* o recado da produção na folha: o texto normal, na cor da produção (como o trecho de produção escrito), não a

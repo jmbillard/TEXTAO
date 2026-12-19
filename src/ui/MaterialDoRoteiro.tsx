@@ -259,7 +259,7 @@ export function MaterialDoRoteiro({ arquivos, edicao, recolhida, alternar, ir, a
                 />
                 {tirar && (
                   <button type="button" className="botao-icone pequeno material-tirar" aria-label={`Tirar ${a.nome} da lista`} title="Tirar da lista: o caminho sai do texto (Ctrl+Z traz de volta)" onClick={() => tirar(a)}>
-                    <Icone nome="fechar" tam={13} traco={2} />
+                    <Icone nome="lixo" tam={13} traco={2} />
                   </button>
                 )}
               </li>

@@ -48,7 +48,7 @@ describe('o menu do "/"', () => {
     ]);
     expect(ESCOLHAS_DO_COMENTARIO.map((e) => e.nome)).toEqual(['edição', 'produção', 'design', 'Comentário sobre o texto']);
     // o tipo "comentario" de antes (e o dos roteiros de fora) é o recado para o design
-    expect(SOBRE_O_TIPO.comentario).toMatchObject({ nome: 'Recado para o design', rotulo: 'RECADO' });
+    expect(SOBRE_O_TIPO.comentario).toMatchObject({ nome: 'Design', rotulo: 'DESIGN' });
     // "/recado" também chega a ele
     expect(comandosQueBatem('recado').map((x) => x.id)).toEqual(['comentario']);
     expect(comandosQueBatem('coment').map((x) => x.id)).toEqual(['comentario']);
