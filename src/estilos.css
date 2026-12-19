@@ -102,6 +102,10 @@
   --sans: 'Inter Variable', Inter, -apple-system, 'Segoe UI', sans-serif;
   --serifa: 'Newsreader Variable', Newsreader, Georgia, serif;
   --mono: 'IBM Plex Mono', ui-monospace, monospace;
+  /* as teclas dos atalhos na fonte do sistema de quem usa (Jean, 19/12: "legível e consciente do OS"): no Mac a SF, com
+     os ⌘ ⌥ ⌃ ⇧ desenhados para ela; no Windows a Segoe UI; nos outros, a Inter. A Plex Mono não tem esses símbolos e
+     só vem em 400 e 500: o 600 saía em negrito falso, borrado */
+  --teclas: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter Variable', Inter, sans-serif;
   --suave: cubic-bezier(0.22, 1, 0.36, 1);
   /* as durações do movimento (#171): as trocas de cor, borda, fundo e opacidade e o que surge pequeno vão em --rapido;
      o hover que mexe e o que abre um pouco, em --medio. O resto (as cenas, o que desliza longe) diz o tempo dele. */
@@ -248,7 +252,9 @@ ul { padding: 0; list-style: none; }
 input:not([type='checkbox'], [type='radio']):focus-visible, textarea:focus-visible, select:focus-visible, [contenteditable]:focus-visible { outline: none; }
 input:is([type='checkbox'], [type='radio']):focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
 kbd {
-  font: 500 11.5px var(--sans);
+  font: 500 11.5px var(--teclas);
+  font-variant-ligatures: none;
+  letter-spacing: 0.01em;
   padding: 1px 6px;
   border-radius: 5px;
   background: var(--neutro);
@@ -2713,7 +2719,7 @@ html.com-cursor-meu { min-height: 100%; }
 .menu-de-contexto .menu-texto { min-width: 0; overflow-wrap: anywhere; }
 .menu-de-contexto .menu-item .menu-atalho { flex: none; padding: 0; background: none; border: 0; font: 500 12px var(--sans); color: var(--tinta3); white-space: nowrap; }
 /* o atalho de teclado na letra do texto, numa tecla de fundo suave; o "/id" do menu do "/" na mono */
-.menu-de-contexto .menu-item kbd.menu-atalho { padding: 0 6px; border-radius: 5px; background: var(--neutro); box-shadow: none; font: 500 12px/1.5 var(--sans); letter-spacing: 0.02em; transition: background var(--rapido) var(--suave); }
+.menu-de-contexto .menu-item kbd.menu-atalho { padding: 0 6px; border-radius: 5px; background: var(--neutro); box-shadow: none; font: 500 12px/1.5 var(--teclas); letter-spacing: 0.02em; transition: background var(--rapido) var(--suave); }
 .menu-de-contexto .menu-item:is(:hover, :focus-visible, .ativo) kbd.menu-atalho { background: var(--cartao); }
 .menu-de-contexto .menu-atalho code { font: 500 11.5px var(--mono); }
 .menu-de-contexto .menu-item .menu-atalho svg { color: var(--tinta3); }
@@ -2940,7 +2946,7 @@ html.com-cursor-meu { min-height: 100%; }
 .balao-topo input.key:focus { border-color: var(--ultra); }
 /* "R revisar o próximo", ao lado das contas da fila */
 .tecla-proximo { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 0; font: 500 13px var(--sans); color: var(--tinta3); cursor: pointer; }
-.tecla-proximo kbd { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 5px; border: 1px solid var(--regua-forte); border-bottom-width: 2px; color: var(--tinta2); background: var(--cartao); }
+.tecla-proximo kbd { font: 500 11.5px var(--teclas); padding: 1px 6px; border-radius: 5px; border: 1px solid var(--regua-forte); border-bottom-width: 2px; color: var(--tinta2); background: var(--cartao); }
 .tecla-proximo:hover { color: var(--tinta); }
 .tecla-proximo:hover kbd { border-color: var(--tinta3); }
 
@@ -2961,7 +2967,7 @@ html.com-cursor-meu { min-height: 100%; }
 .atalhos-cartao dl > div:first-child { border-top: 0; }
 .atalhos-cartao dt { margin: 0; }
 .atalhos-cartao dd { margin: 0; font-size: 13.5px; color: var(--tinta2); }
-.atalhos-cartao kbd { font: 600 11.5px var(--mono); padding: 2px 7px; border-radius: 5px; border: 1px solid var(--regua-forte); border-bottom-width: 2px; color: var(--tinta); background: var(--papel); white-space: nowrap; }
+.atalhos-cartao kbd { font: 500 12px var(--teclas); padding: 2px 7px; border-radius: 5px; border: 1px solid var(--regua-forte); border-bottom-width: 2px; color: var(--tinta); background: var(--papel); white-space: nowrap; }
 
 /* ---- várias artes de uma vez (Shift+clique) ---- */
 .artes.so-lista li.selecionada, .artes.so-lista li.selecionada:hover { background: color-mix(in srgb, var(--ultra) 13%, transparent); }
@@ -2978,7 +2984,7 @@ html.com-cursor-meu { min-height: 100%; }
 .barra-lote .cx-lote button { display: inline-flex; align-items: flex-end; gap: 4px; height: 30px; padding: 0 4px 3px; border: 0; background: none; color: var(--papel); cursor: pointer; }
 .barra-lote .cx-lote .fogo { color: var(--papel); opacity: 1; }
 .barra-lote .cx-lote .fogo.n1 path { stroke-width: 1.5; }
-.barra-lote .cx-lote kbd { font: 600 10.5px var(--mono); color: inherit; opacity: 0.6; margin-bottom: 1px; background: none; border: 0; box-shadow: none; padding: 0; min-width: 0; height: auto; }
+.barra-lote .cx-lote kbd { font: 500 11.5px var(--teclas); color: inherit; opacity: 0.6; margin-bottom: 1px; background: none; border: 0; box-shadow: none; padding: 0; min-width: 0; height: auto; }
 .barra-lote .cx-lote button:hover kbd { opacity: 1; text-decoration: underline; text-underline-offset: 2px; }
 .barra-lote .fechar-lote { margin-left: auto; border: 0; background: none; color: inherit; opacity: 0.7; cursor: pointer; display: grid; place-items: center; padding: 2px; }
 .barra-lote .fechar-lote:hover { opacity: 1; }
