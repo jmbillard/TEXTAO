@@ -2025,11 +2025,12 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
 .escolha-nome-menu li.nada { color: var(--tinta3); cursor: default; }
 /* o nome livre (o redator da escrita, 19/12/2026): o campo com a mesma letra do valor da claquete, o tracejado no
    foco; a lista de sugestões é a do menu de escolher, sem a busca */
-.nome-livre-campo { display: block; width: 100%; box-sizing: border-box; height: 32px; padding: 0 10px; border: 1px solid rgb(244 241 234 / 34%); border-radius: 8px; background: rgb(244 241 234 / 6%); outline: 0;
+/* o seletor leva o .campo-c input junto: sem ele, a regra dos campos da claquete (a borda tracejada embaixo) vencia */
+.campo-c input.nome-livre-campo, .nome-livre-campo { display: block; width: 100%; box-sizing: border-box; height: 32px; padding: 0 10px; border: 1px solid rgb(244 241 234 / 34%); border-radius: 8px; background: rgb(244 241 234 / 6%); outline: 0;
   font: 500 14px/1.4 var(--sans); color: #f4f1ea; cursor: text; transition: border-color var(--rapido) var(--suave), background-color var(--rapido) var(--suave); }
-.nome-livre-campo::placeholder { color: var(--claquete-falta); }
-.nome-livre-campo:hover { border-color: rgb(244 241 234 / 55%); }
-.nome-livre-campo:focus { border-color: rgb(244 241 234 / 75%); background: rgb(244 241 234 / 10%); }
+.campo-c input.nome-livre-campo::placeholder, .nome-livre-campo::placeholder { color: var(--claquete-falta); }
+.campo-c input.nome-livre-campo:hover, .nome-livre-campo:hover { border-color: rgb(244 241 234 / 55%); }
+.campo-c input.nome-livre-campo:focus, .nome-livre-campo:focus { border-color: rgb(244 241 234 / 75%); background: rgb(244 241 234 / 10%); }
 .nome-livre-menu { padding: 6px; }
 .escolha-nome-limpar { display: block; width: 100%; margin-top: 6px; padding: 8px 10px 4px; border: 0; border-top: 1px solid var(--regua); background: none; text-align: left;
   font: 500 12.5px var(--sans); color: var(--tinta3); cursor: pointer; }
