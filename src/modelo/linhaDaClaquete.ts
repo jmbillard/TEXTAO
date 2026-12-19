@@ -65,9 +65,10 @@ const RE_SELO = /(?<![\p{L}\d])(?:a\s?(10|12|14|16|18)|(livre)|(sem\s+selo)|(ver
 const RE_DATA = /(?<![\d/])(\d{1,2})\/(\d{1,2})(?![\d/])|(?<![\p{L}])(hoje|amanh[aã])(?![\p{L}])/iu;
 /** A claquete inteira, de uma palavra antes do parêntese: FANT(INTERPOL) 20/12. */
 const RE_CLAQUETE = /(?<![\p{L}\d])[\p{L}\d]{2,}\([^()]*\)(?:\s?\d{1,2}\/\d{1,2})?/u;
-/** A key de duas palavras (TELA QUENTE, AVENIDA 2) só vale inteira se for uma key conhecida ou o número da atração: a
+/** A key de várias palavras (TELA QUENTE, FLOR DE SAL, AVENIDA 2): a claquete de n palavras antes do parêntese, de cinco
+    até duas. Só vale inteira se as palavras forem uma key conhecida (ou, em duas, a key e o número da atração): a
     palavra de antes ("45s FANT(INTERPOL)") não vira parte da claquete (Jean, 19/12). */
-const RE_CLAQUETE_DUPLA = /(?<![\p{L}\d])([\p{L}\d]+)\s([\p{L}\d]+)\([^()]*\)(?:\s?\d{1,2}\/\d{1,2})?/u;
+const RE_CLAQUETE_DE = (n: number) => new RegExp(`(?<![\\p{L}\\d])((?:[\\p{L}\\d]+\\s){${n - 1}}[\\p{L}\\d]+)\\([^()]*\\)(?:\\s?\\d{1,2}\\/\\d{1,2})?`, 'u');
 
 const diaMais = (dias: number, hoje: Date) => {
   const d = new Date(hoje.getTime() + dias * 86_400_000);
@@ -113,9 +114,13 @@ export function lerALinha(texto: string, v: VocabularioDaLinha, hoje = new Date(
     }
     deste.forEach((d, k) => achados.push(k < deste.length - 1 ? { ...d, trocado: true } : d));
   };
-  const keyDupla = (a: string, b: string) => /^\d+$/.test(b) || v.atracoes.some((x) => x.chaves.some((k) => sem(k) === sem(`${a} ${b}`)));
-  const comoClaquete = (m: RegExpMatchArray) => m[0].toUpperCase().replace(/\s+(?=\d)/, '');
-  porRegex(RE_CLAQUETE_DUPLA, 'claquete', (m) => (keyDupla(m[1], m[2]) ? comoClaquete(m) : null));
+  const keyConhecida = (palavras: string) => v.atracoes.some((x) => x.chaves.some((k) => sem(k).replace(/\s+/g, ' ') === sem(palavras).replace(/\s+/g, ' ')));
+  const comoClaquete = (m: RegExpMatchArray) => m[0].toUpperCase().replace(/(?<=^[\p{L}\d]+)\s+(?=\d+\()/u, '');
+  for (let n = 5; n >= 2; n--)
+    porRegex(RE_CLAQUETE_DE(n), 'claquete', (m) => {
+      const palavras = m[1].split(/\s+/);
+      return keyConhecida(m[1]) || (n === 2 && /^\d+$/.test(palavras[1]) && !/^\d/.test(palavras[0])) ? comoClaquete(m) : null;
+    });
   porRegex(RE_CLAQUETE, 'claquete', comoClaquete);
   for (const [re, seg] of DURACOES) {
     porRegex(re, 'duracao', (m) => {

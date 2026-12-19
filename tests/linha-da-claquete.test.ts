@@ -8,6 +8,8 @@ const V: VocabularioDaLinha = {
     { nome: 'Avenida Brasil', chaves: ['avenida'] },
     { nome: 'Avenida Brasil 2', chaves: ['avenida2'] },
     { nome: 'Tela Quente', chaves: ['tela quente'] },
+    { nome: 'Flor de Sal', chaves: ['flor de sal'] },
+    { nome: 'Desafio da Brasa', chaves: ['brasa'] },
   ],
   redatores: ['Bia Fontes', 'Bia Ferraz', 'Caio Teste'],
   pracas: [
@@ -89,5 +91,34 @@ describe('a etapa que volta preenchida (item 6)', () => {
   });
   it('só a key vira a atração na linha', () => {
     expect(linhaDaClaquete({ titulo: 'FANT', programa: 'Fantástico', duracaoAlvoSeg: 90 }, V)).toBe('90s FANT');
+  });
+});
+
+describe('ida e volta da linha, keys de uma e de várias palavras', () => {
+  const ida = (c: Parameters<typeof linhaDaClaquete>[0]) => {
+    const linha = linhaDaClaquete(c, V);
+    const r = ler(linha);
+    return { linha, titulo: r.claquete, programa: r.programa, praca: r.valor('praca'), selo: r.valor('selo'), duracao: r.valor('duracao') };
+  };
+  it.each([
+    ['uma palavra', 'Fantástico', 'FANT(INTERPOL)'],
+    ['uma palavra, com a data', 'Desafio da Brasa', 'BRASA(FINAL)21/12'],
+    ['duas palavras', 'Tela Quente', 'TELA QUENTE(FILME)'],
+    ['três palavras', 'Flor de Sal', 'FLOR DE SAL(ESTREIA)'],
+    ['a key com o número', 'Avenida Brasil 2', 'AVENIDA2(PROLOGO)'],
+  ])('%s', (_, programa, titulo) => {
+    const volta = ida({ titulo, programa, redator: '', praca: 'RJ', selo: 'A12', duracaoAlvoSeg: 30 });
+    expect(volta).toMatchObject({ titulo, programa, praca: 'RJ', selo: 'A12', duracao: '30' });
+  });
+  it('a key sozinha de várias palavras volta como a atração', () => {
+    const volta = ida({ titulo: 'FLOR DE SAL', programa: 'Flor de Sal', redator: '', praca: '', selo: '', duracaoAlvoSeg: 30 });
+    expect(volta).toMatchObject({ linha: '30s FLOR DE SAL', titulo: 'FLOR DE SAL', programa: 'Flor de Sal' });
+  });
+  it('escrita à mão: "30s Flor de Sal A12 RJ estreia" monta FLOR DE SAL(ESTREIA)', () => {
+    expect(ler('30s Flor de Sal A12 RJ estreia')).toMatchObject({ claquete: 'FLOR DE SAL(ESTREIA)', programa: 'Flor de Sal' });
+  });
+  it('a palavra de antes não entra na claquete de várias palavras', () => {
+    expect(ler('45s flor de sal(estreia)').achados).toEqual(['duracao:45s', 'claquete:flor de sal(estreia)']);
+    expect(ler('45s avenida 2(prologo)').valor('claquete')).toBe('AVENIDA2(PROLOGO)');
   });
 });
