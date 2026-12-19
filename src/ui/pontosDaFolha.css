@@ -1,8 +1,9 @@
 /* Os pontos da folha (#460): a folha de escrita e a folha da revisão levam os pontos finos (o token `--folha-pontos`,
    que a textura do papel tira) no passo da entrelinha. O texto anda nesse passo: cada linha ocupa um passo, o espaço
    entre os trechos é uma linha em branco, a margem dos tipos são três passos e, nas colunas, cada coluna tem um número
-   inteiro de passos. O `gradeDosPontos.ts` mede a fase (--pontos-x0 e --pontos-y0: o começo do texto e a linha de base
-   da primeira linha), então cada linha de texto cai numa fileira de pontos e cada coluna num ponto. Nas páginas A4, o
+   inteiro de passos. O `gradeDosPontos.ts` mede a fase (--pontos-x0 e --pontos-y0: o começo do texto e o alto da
+   primeira linha), então cada linha de texto fica no meio entre duas fileiras de pontos (19/12/2026: é nos pontos que
+   caem as divisões) e cada coluna num ponto. Nas páginas A4, o
    papel e os pontos vão para cada página, com a fase medida dentro dela. A vista Folha (o documento) fica sem pontos. */
 
 .folha-escrita, .pagina.editor .folha { --entrelinha: 30px; }

@@ -43,7 +43,7 @@ const DOC = {
 };
 
 /**
- * Os trechos fora da grade dos pontos: a linha de base da primeira linha e o começo do texto de cada trecho, medidos
+ * Os trechos fora da grade dos pontos: a linha de base da primeira linha (no meio entre duas fileiras) e o começo do texto de cada trecho, medidos
  * pela métrica da fonte, contra a fase da grade da folha (ou da página A4 em que o trecho cai). Mais de 1 px conta.
  */
 const foraDaGrade = (p, folha) =>
@@ -65,7 +65,8 @@ const foraDaGrade = (p, folha) =>
       const q = papel.getBoundingClientRect();
       const resto = (v) => Math.min(((v % passo) + passo) % passo, passo - (((v % passo) + passo) % passo));
       const dx = resto(x - q.left - parseFloat(papel.style.getPropertyValue('--pontos-x0')));
-      const dy = resto(y - q.top - parseFloat(papel.style.getPropertyValue('--pontos-y0')));
+      // a linha no meio entre duas fileiras (19/12/2026): a fileira no alto da linha, a linha de base a --pontos-base dela
+      const dy = resto(y - q.top - parseFloat(papel.style.getPropertyValue('--pontos-y0')) - parseFloat(papel.style.getPropertyValue('--pontos-base')));
       if (!(dx <= 1 && dy <= 1)) fora.push(`${t.dataset.tipo || t.className}: "${t.textContent.slice(0, 20)}" (${dx.toFixed(1)}, ${dy.toFixed(1)})`);
     }
     return fora;
