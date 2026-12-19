@@ -527,6 +527,13 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   }, [compartilhando]);
 
   const autor = inicial.criadoPor?.nome ?? meta.redator;
+  // o título, do campo da folha ou da claquete (19/12/2026: os dois o mesmo texto)
+  // na sala, o título vai pelo mapa "meta" dela, ao vivo para quem está junto
+  // 19/12/2026: sem praça ainda, a da claquete do título (ou a única de quem escreve) entra junto
+  const mudarTitulo = (t: string) => {
+    const praca = !metaDeAgora().praca.trim() ? pracaProposta(t, minhasPracasNoPapel()) : null;
+    nucleo.mudarMeta(praca ? { titulo: t, praca } : { titulo: t });
+  };
   /** O "trocar" da claquete (#460): a claquete se escreve no título; a folha vai até ele, com o texto escolhido. */
   const irAoTitulo = () => {
     const t = titulo.current;
@@ -550,6 +557,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         meta,
         autor: autor ?? '',
         trocar: irAoTitulo,
+        mudarTitulo: escreve && liberado ? mudarTitulo : undefined,
         // a duração e o selo vão pelo mapa "meta" da sala, como o título
         mudarMeta: escreve && liberado ? (parte) => nucleo.mudarMeta(parte) : undefined,
         praca: pracaTrocada || (meta.praca ?? ''),
@@ -696,10 +704,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
             pedeOTitulo={pedeOTitulo}
             // na sala, o título vai pelo mapa "meta" dela, ao vivo para quem está junto
             // 19/12/2026: sem praça ainda, a da claquete do título (ou a única de quem escreve) entra junto
-            mudarTitulo={(t) => {
-              const praca = !metaDeAgora().praca.trim() ? pracaProposta(t, minhasPracasNoPapel()) : null;
-              nucleo.mudarMeta(praca ? { titulo: t, praca } : { titulo: t });
-            }}
+            mudarTitulo={mudarTitulo}
             irParaOTexto={() => editor?.commands.focus('start')}
             naFolha={naFolha}
             ultimoAprovado={!!envio}

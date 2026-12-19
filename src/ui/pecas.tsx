@@ -1039,6 +1039,9 @@ export interface NaEscrita {
       título, como na revisão; o redator sai do cadastro do Teable (ou um nome fora dele) */
   mudarAtracao?: (programa: string) => void;
   mudarRedator?: (redator: string) => void;
+  /** 19/12/2026 (Jean: "esse campo e o título precisam sempre estar com o mesmo texto e ser possível editar por qualquer
+      um deles"): a claquete se escreve ali mesmo, no lugar do "trocar", e o que se escreve é o título */
+  mudarClaquete?: (texto: string) => void;
   /** a atração escolhida não é a do título: a claquete que vai no envio (`para`) troca a do título (`de`) */
   claqueteDaAtracao?: { de: string; para: string };
 }
@@ -1142,7 +1145,7 @@ function SeloDaClassificacao({ selo }: { selo: string }) {
  * redator (só para ler), a praça, a duração (qualquer valor, como no roteiro: 37'', 1'15'') e a classificação, que só
  * aparece com o selo. No celular, recolhida, fica só a cabeça com o resumo.
  */
-function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite, mudarDuracao, escolherPraca, pracaTravada, pracaPedida, mudarSelo, mudarAtracao, mudarRedator, claqueteDaAtracao }: { dados: DadosClaquete } & NaEscrita) {
+function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite, mudarDuracao, escolherPraca, pracaTravada, pracaPedida, mudarSelo, mudarAtracao, mudarRedator, mudarClaquete, claqueteDaAtracao }: { dados: DadosClaquete } & NaEscrita) {
   const nome = dados.claquete.trim();
   const duracao = dados.duracaoAlvoSeg ?? null;
   const selo = dados.selo ?? '';
@@ -1157,7 +1160,21 @@ function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite,
   ) : (
     <span className={nome ? 'claquete-nome-texto' : 'claquete-nome-texto vago'}>{nome || 'escreva no título'}</span>
   );
-  const nomeNaCabeca = (
+  // a claquete e o título, o mesmo texto: escrever num muda o outro. A atração escolhida que pede outra claquete fica
+  // marcada no campo, com a dica do que ela pede
+  const campo = mudarClaquete && (
+    <input
+      className={`nome-livre-campo claquete-nome-livre${claqueteDaAtracao ? ' trocada' : ''}`}
+      value={dados.claquete}
+      placeholder="CASA(COMPLEMENTO)D/M"
+      aria-label="Claquete"
+      autoComplete="off"
+      spellCheck={false}
+      title={claqueteDaAtracao ? `A atração escolhida pede ${claqueteDaAtracao.para}` : 'A claquete é o título do roteiro: mudar aqui muda lá'}
+      onChange={(e) => mudarClaquete(e.target.value)}
+    />
+  );
+  const nomeNaCabeca = campo || (
     <>
       {texto}
       {trocar && (
@@ -1175,7 +1192,9 @@ function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite,
       resumo={resumo}
       nome={nomeNaCabeca}
       nomeNoCelular={
-        trocar ? (
+        campo ? (
+          campo
+        ) : trocar ? (
           <button type="button" className="claquete-linha-de-toque" onClick={trocar}>
             {texto}
             <Icone nome="direita" tam={14} />

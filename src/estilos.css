@@ -2031,6 +2031,10 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
 .campo-c input.nome-livre-campo::placeholder, .nome-livre-campo::placeholder { color: var(--claquete-falta); }
 .campo-c input.nome-livre-campo:hover, .nome-livre-campo:hover { border-color: rgb(244 241 234 / 55%); }
 .campo-c input.nome-livre-campo:focus, .nome-livre-campo:focus { border-color: rgb(244 241 234 / 75%); background: rgb(244 241 234 / 10%); }
+/* a claquete escrita na própria claquete (19/12/2026), o mesmo campo da atração e do redator; a que a atração escolhida
+   troca fica com a borda na cor do que pede atenção */
+.claquete-nome .claquete-nome-livre { flex: 1; margin-top: 4px; }
+.campo-c input.claquete-nome-livre.trocada, .claquete-nome-livre.trocada { border-color: var(--claquete-falta); }
 .nome-livre-menu { padding: 6px; }
 .escolha-nome-limpar { display: block; width: 100%; margin-top: 6px; padding: 8px 10px 4px; border: 0; border-top: 1px solid var(--regua); background: none; text-align: left;
   font: 500 12.5px var(--sans); color: var(--tinta3); cursor: pointer; }

@@ -50,6 +50,8 @@ export interface ClaqueteNoLado {
   autor: string;
   /** sem ele (a edição), a claquete só se lê */
   trocar?: () => void;
+  /** a claquete escrita na própria claquete (19/12/2026): muda o título, como o campo do título da folha */
+  mudarTitulo?: (titulo: string) => void;
   mudarMeta?: (parte: Partial<Meta>) => void;
   escolherPraca?: (praca: string) => void;
   pracaTravada?: string;
@@ -129,7 +131,7 @@ function claqueteTrocada(meta: Meta, doc: NoJSON): { de: string; para: string } 
 }
 
 /** A claquete preta da escrita: a opção `escrita` da `Claquete`, com a duração e o selo lidos do texto ao vivo. */
-function ClaqueteDaFolha({ editor, meta, autor, trocar, mudarMeta, escolherPraca, pracaTravada, praca, pracaPedida }: { editor: Editor } & ClaqueteNoLado) {
+function ClaqueteDaFolha({ editor, meta, autor, trocar, mudarTitulo, mudarMeta, escolherPraca, pracaTravada, praca, pracaPedida }: { editor: Editor } & ClaqueteNoLado) {
   const doc = useDocDoEditor(editor).json;
   const [recolhida, alternar] = useRecolhidoNoNavegador('promeiro:escrita.claquete');
   const duracao = useMemo(() => duracaoDaChamada(meta.duracaoAlvoSeg, doc), [meta.duracaoAlvoSeg, doc]);
@@ -138,6 +140,7 @@ function ClaqueteDaFolha({ editor, meta, autor, trocar, mudarMeta, escolherPraca
     recolhida,
     alternar,
     trocar,
+    mudarClaquete: mudarTitulo,
     duracaoPalpite: !!duracao?.palpite,
     mudarDuracao: mudarMeta && ((seg) => mudarMeta({ duracaoAlvoSeg: seg })),
     escolherPraca,
