@@ -1173,7 +1173,7 @@ function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite,
     <input
       className={`nome-livre-campo claquete-nome-livre${claqueteDaAtracao ? ' trocada' : ''}`}
       value={dados.claquete}
-      placeholder="CASA(COMPLEMENTO)D/M"
+      placeholder="KEY(COMPLEMENTO)D/M"
       aria-label="Claquete"
       autoComplete="off"
       spellCheck={false}
@@ -1215,7 +1215,7 @@ function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite,
         <small>Atração</small>
         {mudarAtracao ? (
           // 19/12/2026 (Jean): texto livre que se completa com o banco de atrações; a atração nova se escreve inteira
-          <NomeLivre rotulo="Atração" valor={dados.programa ?? ''} opcoes={() => programasConhecidos().map((p) => p.nome)} mudar={mudarAtracao} vazio="qual atração?" />
+          <NomeLivre rotulo="Atração" valor={dados.programa ?? ''} opcoes={() => programasConhecidos().map((p) => p.nome)} mudar={mudarAtracao} vazio="atração?" />
         ) : (
           <div className={dados.programa ? '' : 'vago'}>{dados.programa || 'pelo título'}</div>
         )}
@@ -1223,9 +1223,9 @@ function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite,
       <div className="campo-c">
         <small>Redator</small>
         {mudarRedator ? (
-          <NomeLivre rotulo="Redator" valor={dados.redator ?? ''} opcoes={redatoresConhecidos} mudar={mudarRedator} vazio="quem escreve?" />
+          <NomeLivre rotulo="Redator" valor={dados.redator ?? ''} opcoes={redatoresConhecidos} mudar={mudarRedator} vazio="redator?" />
         ) : (
-          <div className="claquete-redator">{dados.redator || 'quem escreve?'}</div>
+          <div className="claquete-redator">{dados.redator || 'redator?'}</div>
         )}
       </div>
       <PracaDaClaquete valor={dados.praca ?? ''} escolher={escolherPraca} travada={pracaTravada} atencao={pracaPedida} />
@@ -1241,7 +1241,7 @@ function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite,
             noPeNoCelular
             rotulo={duracaoPalpite ? 'Duração (palpite do texto)' : 'Duração'}
             titulo="Duração da chamada"
-            vazio="tempo?"
+            vazio="duração?"
             disabled={!mudarDuracao}
             largura={240}
             alvoDeToque
@@ -1255,7 +1255,8 @@ function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite,
       </div>
       {/* 19/12/2026: para quem escreve, a classificação aparece também sem o selo, para escolher (a barra do
           preenchimento a conta) */}
-      {/* 19/12/2026 (Jean): a duração e a classificação lado a lado */}
+      {/* 19/12/2026 (Jean): a duração e a classificação lado a lado. Os campos vazios dizem o nome do campo com a
+          interrogação, no mesmo padrão (atração?, redator?, praça?, duração?, classificação?) */}
       {(selo || mudarSelo) && (
         <div className="campo-c">
           <small>Classificação</small>
@@ -1268,6 +1269,7 @@ function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite,
               escolher={(x) => mudarSelo?.(x)}
               noPeNoCelular
               rotulo="Classificação indicativa"
+              vazio="classificação?"
               disabled={!mudarSelo}
               largura={220}
               alvoDeToque
