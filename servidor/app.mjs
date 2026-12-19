@@ -6561,7 +6561,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (caminho === '/api/claquetes-do-titulo' && req.method === 'GET') return json(res, 200, { claquetes: claquetesDoTitulo.ler(eu.email, leDaLinha(eu)) });
     if (caminho === '/api/roteiros-escritos') {
       // os Roteiros escritos no PROMeiro (#189): GET, os que a pessoa lê (a lista de "Roteiros", com as abas); POST
-      // { id?, titulo? }, o Novo roteiro, que nasce sendo escrito, visível para a equipe e com a pessoa de redatora. Aberto
+      // { id?, titulo?, meta? }, o Novo roteiro, que nasce sendo escrito, visível para a equipe e com a pessoa de redatora
+      // (a meta: a da etapa da claquete, só os campos de fora). Aberto
       // de um arquivo ou colado (#195), também { doc, meta, origem, nArtes }: o texto já lido no navegador, com os tipos
       // e as artes, e da meta só os campos de fora (metaDeFora)
       // quem começa é quem tem "escrever roteiros" (#203); o nome do cadastro de redator, quando há, vai de redator
@@ -6577,7 +6578,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const agora = new Date().toISOString();
       const deFora = corpo.doc !== undefined;
       if (deFora && (corpo.doc?.type !== 'doc' || !Array.isArray(corpo.doc.content) || !corpo.doc.content.length)) return json(res, 400, { erro: 'Roteiro inválido.' });
-      const meta = metaDoNovo(tituloLimpo(corpo.titulo), eRedator.redator?.nome ?? eu.nome, deFora ? corpo.meta : {});
+      // a meta: a lida do arquivo (de fora) ou a da etapa da claquete do app de mesa (a atração, a praça, a data, a
+      // duração e a classificação); nos dois, só os campos de fora (metaDeFora)
+      const meta = metaDoNovo(tituloLimpo(corpo.titulo), eRedator.redator?.nome ?? eu.nome, corpo.meta);
       const doc = deFora ? corpo.doc : { type: 'doc', content: [{ type: 'paragraph' }] };
       const origem = deFora && typeof corpo.origem === 'string' && corpo.origem.trim() ? corpo.origem.trim().slice(0, 255) : null;
       const nArtes = deFora && Number.isInteger(corpo.nArtes) && corpo.nArtes >= 0 ? corpo.nArtes : 0;

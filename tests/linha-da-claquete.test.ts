@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import { aceitarNaLinha, atracaoDaLinha, claqueteDaLinha, lerALinha, linhaDaClaquete, sugestoesDaLinha, type VocabularioDaLinha } from '../src/modelo/linhaDaClaquete';
+
+// nomes fictícios, no formato do cadastro
+const V: VocabularioDaLinha = {
+  atracoes: [
+    { nome: 'Fantástico', chaves: ['fant'] },
+    { nome: 'Avenida Brasil', chaves: ['avenida'] },
+    { nome: 'Avenida Brasil 2', chaves: ['avenida2'] },
+    { nome: 'Tela Quente', chaves: ['tela quente'] },
+  ],
+  redatores: ['Bia Fontes', 'Bia Ferraz', 'Caio Teste'],
+  pracas: [
+    { sigla: 'RJ', nomes: ['rj', 'rio de janeiro'] },
+    { sigla: 'SP', nomes: ['sp', 'sao paulo'] },
+  ],
+};
+
+const ler = (linha: string) => {
+  const { achados, complemento } = lerALinha(linha, V, new Date(2026, 11, 19));
+  const vivos = achados.filter((a) => !a.trocado);
+  const valor = (c: string) => vivos.find((a) => a.campo === c)?.valor;
+  const programa = atracaoDaLinha(achados, V) ?? '';
+  return { achados: vivos.map((a) => `${a.campo}:${linha.slice(a.de, a.ate)}`), valor, complemento, programa, claquete: claqueteDaLinha(achados, complemento, programa, V) };
+};
+
+describe('a linha livre da claquete', () => {
+  it('lê a duração, a key, a classificação e a praça, e o resto vira o complemento', () => {
+    const r = ler('45s fant A12 RJ interpol');
+    expect(r.achados).toEqual(['duracao:45s', 'atracao:fant', 'selo:A12', 'praca:RJ']);
+    expect(r.valor('duracao')).toBe('45');
+    expect(r.programa).toBe('Fantástico');
+    expect(r.claquete).toBe('FANT(INTERPOL)');
+  });
+
+  it('o complemento entre parênteses não ganha outro par (rodada 8, item 1)', () => {
+    expect(ler('avenida2 (prologo)').claquete).toBe('AVENIDA2(PROLOGO)');
+    expect(ler('avenida2 (prologo').claquete).toBe('AVENIDA2(PROLOGO)');
+  });
+
+  it('o parêntese aberto colado na key não desfaz a atração (item 2), e fechado vira a claquete inteira', () => {
+    expect(ler('avenida2(').achados).toEqual(['atracao:avenida2']);
+    const fechado = ler('avenida2(prologo)');
+    expect(fechado.achados).toEqual(['claquete:avenida2(prologo)']);
+    expect(fechado.programa).toBe('Avenida Brasil 2');
+  });
+
+  it('a claquete de duas palavras só quando é key conhecida ou o número da atração', () => {
+    expect(ler('tela quente(filme)').achados).toEqual(['claquete:tela quente(filme)']);
+    expect(ler('avenida 2(prologo)').valor('claquete')).toBe('AVENIDA2(PROLOGO)');
+    expect(ler('45s fant(interpol)').achados).toEqual(['duracao:45s', 'claquete:fant(interpol)']);
+    expect(ler('rj fant(interpol) 20/12').achados).toEqual(['praca:rj', 'claquete:fant(interpol) 20/12']);
+  });
+
+  it('o campo escrito duas vezes: vale o último', () => {
+    const { achados } = lerALinha('45s fant 30s', V);
+    expect(achados.filter((a) => a.campo === 'duracao').map((a) => !!a.trocado)).toEqual([true, false]);
+  });
+});
+
+describe('o autocompletar da linha (item 4)', () => {
+  const sug = (linha: string) => sugestoesDaLinha(linha, lerALinha(linha, V).achados, V);
+  it('abre com várias opções, e a primeira é a que o Tab confirma', () => {
+    const s = sug('avenida bra');
+    expect(s.map((x) => x.valor)).toEqual(['Avenida Brasil', 'Avenida Brasil 2']);
+    expect(aceitarNaLinha('avenida bra', s[0])).toBe('Avenida Brasil ');
+  });
+  it('abre também com uma opção só', () => {
+    const s = sug('caio tes');
+    expect(s.map((x) => x.valor)).toEqual(['Caio Teste']);
+    expect(aceitarNaLinha('caio tes', s[0])).toBe('Caio Teste ');
+  });
+  it('o nome ou a key já inteiros não abrem a lista', () => {
+    expect(sug('fant')).toEqual([]);
+    expect(sug('Caio Teste')).toEqual([]);
+  });
+  it('o "a1" sugere as classificações', () => {
+    expect(sug('fant a1').map((x) => x.valor)).toEqual(['A10', 'A12', 'A14', 'A16', 'A18']);
+  });
+});
+
+describe('a etapa que volta preenchida (item 6)', () => {
+  it('a linha da claquete pronta, lida de volta, dá a mesma claquete', () => {
+    const c = { titulo: 'FANT(INTERPOL)', programa: 'Fantástico', redator: 'Caio Teste', praca: 'RJ', selo: 'A12', duracaoAlvoSeg: 45 };
+    const linha = linhaDaClaquete(c, V);
+    expect(linha).toBe('45s FANT(INTERPOL) A12 RJ Caio Teste');
+    const r = ler(linha);
+    expect([r.claquete, r.programa, r.valor('redator'), r.valor('praca'), r.valor('selo'), r.valor('duracao')]).toEqual(['FANT(INTERPOL)', 'Fantástico', 'Caio Teste', 'RJ', 'A12', '45']);
+  });
+  it('só a key vira a atração na linha', () => {
+    expect(linhaDaClaquete({ titulo: 'FANT', programa: 'Fantástico', duracaoAlvoSeg: 90 }, V)).toBe('90s FANT');
+  });
+});

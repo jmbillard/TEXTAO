@@ -201,6 +201,8 @@ async function doInventado(navegador, url) {
   // a folha vazia: o convite, e o colado de um roteiro inteiro
   await voltarALista(p);
   await p.click('.novo-roteiro');
+  // o Novo roteiro começa pela etapa da claquete (Jean, 19/12): a linha em branco segue para a folha
+  await p.getByRole('button', { name: 'Seguir para a folha' }).click();
   await p.waitForURL(/#\/roteiros\/[\w-]+$/);
   await p.waitForSelector('.folha-escrita:not(.chegando) .comecar-na-folha');
   assert.match(await p.locator('.comecar-na-folha').innerText(), /Comece[\s\S]*em branco, escrevendo aqui[\s\S]*de um arquivo ou do texto colado/i);
@@ -256,6 +258,8 @@ async function noEscuroSemMovimento(navegador, url, id) {
   await semCheckVerde(p, 'a lista no escuro');
   await capturar(p, '06-lista-escuro');
   await p.click('.novo-roteiro');
+  // o Novo roteiro começa pela etapa da claquete (Jean, 19/12): a linha em branco segue para a folha
+  await p.getByRole('button', { name: 'Seguir para a folha' }).click();
   await p.waitForSelector('.folha-escrita:not(.chegando) .comecar-na-folha');
   const anim = await p.locator('.comecar-na-folha').evaluate((e) => getComputedStyle(e).animationName);
   assert.equal(anim, 'none', 'com o movimento reduzido, o convite não anima');
@@ -275,6 +279,8 @@ async function noCelular(navegador, url, id) {
     await semRolagemDeLado(p, `a lista no celular (${sufixo})`);
     await capturar(p, `09-lista-celular-${sufixo}`);
     await p.click('.novo-roteiro');
+    // o Novo roteiro começa pela etapa da claquete (Jean, 19/12): a linha em branco segue para a folha
+    await p.getByRole('button', { name: 'Seguir para a folha' }).click();
     await p.waitForSelector('.folha-escrita:not(.chegando) .comecar-na-folha');
     await semRolagemDeLado(p, `a folha vazia no celular (${sufixo})`);
     await capturar(p, `10-folha-vazia-celular-${sufixo}`);

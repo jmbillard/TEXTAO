@@ -264,6 +264,8 @@ async function rodar({ soOsEstilos = false } = {}) {
       ok('o Continuar abre a folha de escrita, e o voltar dela ("Hoje") volta ao Hoje');
       /* ---------- 4. o Novo roteiro ---------- */
       await p.locator('.hoje-grupo[data-bloco="escrevendo"]').getByRole('button', { name: 'Novo roteiro' }).click();
+      // o Novo roteiro começa pela etapa da claquete (Jean, 19/12): a linha em branco segue para a folha
+      await p.getByRole('button', { name: 'Seguir para a folha' }).click();
       await p.waitForFunction(() => /^#\/roteiros\/[^/]+$/.test(location.hash) && location.hash !== '#/roteiros/esc-premios');
       await p.locator('.escrita-voltar').waitFor();
       assert.equal(s.db.prepare("SELECT COUNT(*) AS n FROM roteiros WHERE dono_email = ? AND escrito = 'sendo-escrito'").get(LUCIA).n, 2, 'o roteiro novo nasceu sendo escrito');
