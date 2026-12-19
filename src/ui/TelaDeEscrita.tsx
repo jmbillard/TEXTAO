@@ -134,11 +134,12 @@ export type EnviarDaFolha = (escrito: Roteiro, conferida: ClaqueteConferida, opc
 function abrirNaClaquete(qual: 'praca' | 'duracao' | 'classificacao' | 'redator') {
   const claquete = document.querySelector<HTMLButtonElement>('.claquete-da-escrita .claquete-cabeca[aria-expanded="false"]');
   claquete?.click();
-  // o redator é o campo livre (o NomeLivre): o foco vai direto nele
+  // o redator é um campo livre (o NomeLivre): o foco vai direto nele. A atração também é um (19/12/2026), e vem antes:
+  // o campo vai pelo rótulo, senão o clique caía na atração
   if (qual === 'redator')
     return void setTimeout(
       () => {
-        const campo = document.querySelector<HTMLInputElement>('.claquete-da-escrita .nome-livre-campo');
+        const campo = document.querySelector<HTMLInputElement>('.claquete-da-escrita input.nome-livre-campo[aria-label="Redator"]');
         campo?.scrollIntoView({ block: 'nearest' });
         campo?.focus();
       },
