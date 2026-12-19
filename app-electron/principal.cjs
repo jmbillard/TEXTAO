@@ -6,7 +6,7 @@
 //   Access; a sessão fica nos cookies, cifrados com a chave do sistema (o fuse EnableCookieEncryption, no build).
 // - O endereço não mora no repositório: entra na hora de gerar o executável (configuracao.cjs).
 // - A atualização (atualizacao.cjs): o aviso com o botão Atualizar; o clique troca o app e abre de novo.
-const { app, BrowserWindow, Menu, dialog, ipcMain, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, net, session, shell } = require('electron');
 const { existsSync, readFileSync, statSync } = require('node:fs');
 const { extname, join, normalize, resolve } = require('node:path');
 const { configuracao } = require('./configuracao.cjs');
@@ -99,15 +99,37 @@ function pedidoHttps(ses) {
     const ehDocumento = !arquivo && (req.headers.get('accept') ?? '').includes('text/html');
     if (arquivo) return servirArquivo(arquivo);
     if (!ehDocumento) return pelaRede(ses, req);
-    const r = await pelaRede(ses, new Request(req.url, { headers: req.headers, redirect: 'manual' }));
-    if (r.status >= 300 && r.status < 400) {
-      const para = new URL(r.headers.get('location') ?? '/', req.url).href;
-      return new Response(null, { status: 302, headers: { location: para } });
-    }
-    if (!r.ok) return r;
-    await r.body?.cancel().catch(() => {});
+    // o Access decide pela página: sem login, ele redireciona para o login dele, e a janela vai para lá
+    const r = await primeiraResposta(ses, req.url);
+    if (conf.teste) console.log(`[documento] ${r.status ?? ''} ${r.para ? `para ${new URL(r.para).host}` : ''}`);
+    if (r.para && new URL(r.para).origin !== origem) return new Response(null, { status: 302, headers: { location: r.para } });
+    if (!r.para && (!r.status || r.status >= 400)) return pelaRede(ses, req);
     return servirArquivo(join(INTERFACE, 'index.html'));
   };
+}
+
+/**
+ * A primeira resposta do servidor para a página, sem seguir o redirecionamento: { para } (o endereço do redirecionamento)
+ * ou { status }. O net.fetch do Electron não devolve o 3xx (com redirect: 'manual', ele recusa com um erro), por isso o
+ * ClientRequest, com os cookies da sessão. O corpo não interessa: o pedido para na primeira resposta.
+ */
+function primeiraResposta(ses, url) {
+  return new Promise((ok) => {
+    const pedido = net.request({ url, method: 'GET', session: ses, useSessionCookies: true, redirect: 'manual', bypassCustomProtocolHandlers: true });
+    pedido.setHeader('accept', 'text/html');
+    pedido.on('redirect', (_status, _metodo, para) => {
+      pedido.abort();
+      ok({ para: new URL(para, url).href });
+    });
+    pedido.on('response', (resposta) => {
+      ok({ status: resposta.statusCode });
+      resposta.on('data', () => {});
+      resposta.on('error', () => {});
+      pedido.abort();
+    });
+    pedido.on('error', () => ok({}));
+    pedido.end();
+  });
 }
 
 /* ---------- o app ---------- */
@@ -180,7 +202,8 @@ function cuidarDaJanela(janela) {
   });
   wc.on('did-create-window', (nova) => cuidarDaJanela(nova));
   // sem rede ou com o servidor fora: a página do app, com o Tentar de novo
-  wc.on('did-fail-load', (_e, codigo, _desc, urlQueFalhou, principal) => {
+  wc.on('did-fail-load', (_e, codigo, desc, urlQueFalhou, principal) => {
+    if (conf.teste && principal) console.log(`[janela] não abriu (${codigo} ${desc}): ${new URL(urlQueFalhou).host}`);
     if (!principal || codigo === -3 || ehPaginaLocal(urlQueFalhou)) return;
     void janela.loadFile(join(__dirname, 'paginas', 'sem-conexao.html'));
   });
