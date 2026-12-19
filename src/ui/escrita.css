@@ -469,10 +469,15 @@ footer.rodape-da-escrita {
 
 /* o preenchimento da claquete (19/12/2026): a barra fina no alto da folha, por dentro do raio; a parte feita na cor de
    destaque, crescendo da esquerda; o resto, a régua. A mudança anima */
-.progresso-da-claquete { position: absolute; top: 0; left: 0; right: 0; z-index: 1; height: 3px; overflow: hidden; border-radius: var(--raio-da-folha, 6px) var(--raio-da-folha, 6px) 0 0; background: color-mix(in srgb, var(--regua) 60%, transparent); pointer-events: auto; }
+/* o alvo tem 12 px de altura (o clique leva ao que falta, 19/12/2026); a barra continua com 3 px, colada no alto */
+.progresso-da-claquete { position: absolute; top: 0; left: 0; right: 0; z-index: 1; display: block; height: 12px; margin: 0; padding: 0; border: 0; background: none; pointer-events: auto; }
+button.progresso-da-claquete { cursor: pointer; }
+.progresso-da-claquete-trilho { display: block; height: 3px; overflow: hidden; border-radius: var(--raio-da-folha, 6px) var(--raio-da-folha, 6px) 0 0; background: color-mix(in srgb, var(--regua) 60%, transparent); transition: height var(--rapido) var(--suave); }
+button.progresso-da-claquete:hover .progresso-da-claquete-trilho, button.progresso-da-claquete:focus-visible .progresso-da-claquete-trilho { height: 5px; }
+button.progresso-da-claquete:focus-visible { outline: none; }
 .progresso-da-claquete i { display: block; height: 100%; background: var(--ultra); transform-origin: left center; transition: transform var(--medio) var(--suave), background-color var(--medio) var(--suave); }
 .progresso-da-claquete[data-completa] i { background: var(--tinta3); }
-@media (prefers-reduced-motion: reduce) { .progresso-da-claquete i { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .progresso-da-claquete i, .progresso-da-claquete-trilho { transition: none; } }
 
 /* a folha muda de cara no lugar, numa transição da página (View Transitions, onde houver) */
 .folha-escrita { view-transition-name: folha-escrita; }
@@ -544,7 +549,7 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
 .folha-escrita.modo-folha .texto-escrita .comentario-trecho { background: none; }
 .folha-escrita.modo-folha .texto-escrita .comentario-trecho:not(:has(+ .comentario-trecho))::after {
   content: attr(data-numero); display: inline-grid; place-items: center; box-sizing: border-box; min-width: 15px; height: 15px; margin: 0 1px 0 3px; padding: 0 4px;
-  border-radius: 8px; vertical-align: 0.35em; background: var(--comentario-ponto); color: var(--papel);
+  border-radius: 8px; vertical-align: 0.35em; background: var(--comentario-ponto); color: var(--comentario-numero);
   font: 700 9.5px/1 var(--sans); font-style: normal; letter-spacing: 0; text-transform: none; text-decoration: none;
   animation: aparecer-fundo var(--medio) var(--suave) both;
 }

@@ -129,14 +129,15 @@ async function lerOEnvio(id: string): Promise<{ leitura: Leitura; envio?: Ultimo
 /** O Enviar da folha (#194): o roteiro como está, a claquete conferida, o motivo e, no reenvio, a resposta da liberação. */
 export type EnviarDaFolha = (escrito: Roteiro, conferida: ClaqueteConferida, opcoes: { motivo: string; liberada?: boolean; jaEnviado: boolean }) => Promise<EnvioFeito>;
 
-/** "Falta a praça" no resumo do Mandar: a lista da praça já aberta. A praça mora na claquete, que pode estar recolhida:
-    ela abre antes, e a lista abre quando a claquete já está no lugar. */
-function abrirAPraca() {
+/** Um campo da claquete: ela abre antes, quando está recolhida, e o seletor abre quando ela já está no lugar. Serve ao
+    "Falta a praça" do resumo do Mandar e ao clique na barra do preenchimento (19/12/2026: a duração e a classificação). */
+function abrirNaClaquete(qual: 'praca' | 'duracao' | 'classificacao') {
   const claquete = document.querySelector<HTMLButtonElement>('.claquete-da-escrita .claquete-cabeca[aria-expanded="false"]');
   claquete?.click();
+  const seletor = { praca: '.seletor-de-praca:not(.claquete-duracao):not(.claquete-classificacao)', duracao: '.claquete-duracao', classificacao: '.claquete-classificacao' }[qual];
   setTimeout(
     () => {
-      const botao = document.querySelector<HTMLButtonElement>('.claquete-da-escrita .seletor-de-praca:not(.claquete-duracao) > .escolha-no-balao') ?? document.querySelector<HTMLButtonElement>('.folha-escrita-praca .escolha-no-balao');
+      const botao = document.querySelector<HTMLButtonElement>(`.claquete-da-escrita ${seletor} > .escolha-no-balao`) ?? (qual === 'praca' ? document.querySelector<HTMLButtonElement>('.folha-escrita-praca .escolha-no-balao') : null);
       if (!botao) return;
       botao.scrollIntoView({ block: 'nearest' });
       botao.focus();
@@ -145,6 +146,7 @@ function abrirAPraca() {
     claquete ? 320 : 0,
   );
 }
+const abrirAPraca = () => abrirNaClaquete('praca');
 
 export function TelaDeEscrita({ id, voltar, rotuloDoVoltar, abrirNaRevisao, avisar, pessoa, topo, enviar, envio, abrirOEscrito, descartar }: Props) {
   const [leitura, setLeitura] = useState<Leitura | undefined>(undefined);
@@ -522,6 +524,14 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
     t.focus({ preventScroll: true });
     t.select();
   };
+  /** O clique na barra do preenchimento (19/12/2026): o título, a atração e a exibição se escrevem no título; a praça,
+      a duração e a classificação abrem o seletor delas na claquete. */
+  const irAoCampoDaClaquete = (campo: string) => {
+    if (campo === 'praça') return abrirNaClaquete('praca');
+    if (campo === 'duração') return abrirNaClaquete('duracao');
+    if (campo === 'classificação') return abrirNaClaquete('classificacao');
+    irAoTitulo();
+  };
   const claquete: ClaqueteNoLado = envio
     ? { meta, autor: autor ?? '', praca: meta.praca ?? '' }
     : {
@@ -631,14 +641,14 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         {/* #425: o Mandar para aprovar, no lugar do Enviar (que volta depois de aprovado); espera o texto salvo */}
         {podeMandar && (
           <button type="button" className="botao primario escrita-enviar escrita-mandar" disabled={!liberado || !!aprovacao.agindo} aria-haspopup="dialog" aria-expanded={!!resumoDoMandar} data-falta={faltas.join(' ') || undefined} title={motivoDaFalta(faltas) || undefined} onClick={(e) => mandar(e.currentTarget)}>
-            <Icone nome="subir" tam={14} traco={2} />
+            <Icone nome="enviar" tam={14} traco={2} />
             <span className="escrita-enviar-nome">{aprovacao.agindo === 'mandar' ? 'Mandando…' : 'Mandar para aprovar'}</span>
           </button>
         )}
         {/* #194: o Enviar (e o Ctrl+Enter), na ponta */}
         {podeEnviar && (
           <button type="button" ref={botaoEnviar} className="botao primario escrita-enviar" disabled={!liberado} aria-keyshortcuts="Control+Enter" title={`${estadoDoEscrito === 'enviado' ? 'Enviar a versão nova' : 'Enviar para a fila'} (${atalho('Mod-Enter')})`} onClick={() => abrirEnviar()}>
-            <Icone nome="subir" tam={14} traco={2} />
+            <Icone nome="enviar" tam={14} traco={2} />
             <span className="escrita-enviar-nome">Enviar</span>
           </button>
         )}
@@ -664,7 +674,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
       <main className="escrita">
         <article data-visao={visao} className={`folha-escrita${naFolha ? ' modo-folha' : ''}${vazia ? ' vazia' : ''}${escreve ? '' : ' so-leitura'}${liberado ? '' : ' chegando'}`} aria-label={envio ? 'O último envio do roteiro' : 'Roteiro sendo escrito'} aria-busy={!liberado}>
           {/* 19/12/2026: a barra fina do preenchimento da claquete, no alto da folha */}
-          {editor && !naFolha && <ProgressoDaClaquete meta={meta} editor={editor} />}
+          {editor && !naFolha && <ProgressoDaClaquete meta={meta} editor={editor} ir={escreve && liberado ? irAoCampoDaClaquete : undefined} />}
           <CabecaDaFolha
             meta={meta}
             estadoDoEscrito={estadoDoEscrito}

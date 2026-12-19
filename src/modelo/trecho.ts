@@ -488,7 +488,7 @@ export const SOBRE_O_TIPO: Record<TipoDoTrecho, { nome: string; rotulo: string; 
   locutor: { nome: 'Para o locutor', rotulo: 'LOCUTOR', dica: 'o jeito de ler, para quem grava' },
   producao: { nome: 'Produção', rotulo: 'PRODUÇÃO', dica: 'o que a produção precisa providenciar' },
   locacao: { nome: 'Locação', rotulo: 'LOCAÇÃO', dica: 'onde a cena se passa; agrupa o que vem depois' },
-  comentario: { nome: 'Recado para o design', rotulo: 'RECADO', dica: 'um aviso para o design, fora do texto lido' },
+  comentario: { nome: 'Recado para o design', rotulo: 'RECADO', dica: 'um aviso para o design, que vai no Enviar' },
   texto: { nome: 'Texto sem tipo', rotulo: 'TEXTO', dica: 'o PROMeiro adivinha pelo texto' },
 };
 

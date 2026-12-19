@@ -16,7 +16,8 @@ export const PARTES_DO_CADEADO = {
 } as const;
 
 /** A folha com a ponta dobrada, a mesma do arquivo: a base dos ícones da textura do papel (#329). */
-const FOLHA = 'M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z M14 3v5h5';
+// a folha do papel (a Textura do perfil e os Pontos): a página lisa, sem a ponta dobrada, que é o `arquivo` (19/12/2026)
+const FOLHA = 'M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z';
 
 /** O microfone: o do locutor e o de gravar a mensagem de voz (#529). */
 const MICROFONE = 'M12 2.5a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V5.5a3 3 0 0 1 3-3z M5 10.5a7 7 0 0 0 14 0 M12 17.5v4';
@@ -165,6 +166,13 @@ const D = {
   subirTrecho: 'M5 14h14v6H5z M12 11V4 M9 7l3-3 3 3',
   descerTrecho: 'M5 4h14v6H5z M12 13v7 M9 17l3 3 3-3',
   cima: 'M6 15l6-6 6 6',
+  // 19/12/2026 (a análise de UI): o Timecode (o mostrador com os quadros, no lugar do relógio, que é o Tempo), a Nova
+  // divisão (o corte entre duas linhas, no lugar das colunas), o Mover para a outra coluna (as duas colunas com a seta)
+  // e o complemento da claquete (os parênteses em que ele se escreve, no lugar da etiqueta do card)
+  timecode: 'M4 6.5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z M7 10v4 M10 10v4 M12 11h.01 M12 13h.01 M14 10v4 M17 10v4',
+  divisao: 'M4 7h16 M4 17h16 M3 12h3 M9 12h6 M18 12h3',
+  moverColuna: 'M3.5 5h5v14h-5z M15.5 5h5v14h-5z M10 12h4 M12.5 10.5L14 12l-1.5 1.5',
+  complemento: 'M9 5c-2.5 2-3.5 4.5-3.5 7s1 5 3.5 7 M15 5c2.5 2 3.5 4.5 3.5 7s-1 5-3.5 7',
 } as const;
 
 /** Os ícones de traço. */

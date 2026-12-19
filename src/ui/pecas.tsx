@@ -1130,13 +1130,15 @@ function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite,
           )}
         </span>
       </div>
-      {selo && (
+      {/* 19/12/2026: para quem escreve, a classificação aparece também sem o selo, para escolher (a barra do
+          preenchimento a conta) */}
+      {(selo || mudarSelo) && (
         <div className="campo-c largo">
           <small>Classificação</small>
           <span className="claquete-linha">
-            <SeloDaClassificacao selo={selo} />
+            {selo && <SeloDaClassificacao selo={selo} />}
             <EscolhaNoBalao
-              className="seletor-de-praca praca-c"
+              className="seletor-de-praca praca-c claquete-classificacao"
               valor={selo}
               opcoes={SELOS.filter((x) => x !== 'Sem selo').map((x) => ({ id: x, nome: x === SELO_A_VERIFICAR ? 'Verificar' : x }))}
               escolher={(x) => mudarSelo?.(x)}

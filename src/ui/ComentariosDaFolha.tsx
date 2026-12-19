@@ -186,8 +186,22 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
       const c = alvo?.getAttribute('data-comentario');
       if (c && c !== NOVO) abrir(c);
     };
+    // 19/12/2026 (a análise de UI): pelo teclado também; as setas (e o Home, o End, o Page) que levam o cursor para dentro
+    // do trecho grifado abrem o balão dele. Digitar não abre: o balão não aparece no meio da escrita
+    const NAVEGA = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']);
+    const tecla = (e: KeyboardEvent) => {
+      if (!NAVEGA.has(e.key) || !editor || editor.isDestroyed || !editor.state.selection.empty) return;
+      const { node } = editor.view.domAtPos(editor.state.selection.from);
+      const el = node instanceof Element ? node : node.parentElement;
+      const c = el?.closest?.('[data-comentario]')?.getAttribute('data-comentario');
+      if (c && c !== NOVO && c !== ativo) abrir(c);
+    };
     dom.addEventListener('click', clique);
-    return () => dom.removeEventListener('click', clique);
+    dom.addEventListener('keyup', tecla);
+    return () => {
+      dom.removeEventListener('click', clique);
+      dom.removeEventListener('keyup', tecla);
+    };
   });
 
   const abrir = (c: string | null) => {
@@ -222,7 +236,13 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
   // o Esc fecha o balão aberto
   useEffect(() => {
     if (!ativo) return;
-    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && fecharAgora.current(ativo);
+    // e devolve o foco ao texto, quando ele estava no balão (19/12/2026)
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const noBalao = !!(document.activeElement as HTMLElement | null)?.closest?.('.balao-comentario');
+      fecharAgora.current(ativo);
+      if (noBalao && editor && !editor.isDestroyed) editor.view.focus();
+    };
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
   }, [ativo]);
@@ -495,11 +515,17 @@ function BalaoDoFio({ fio, numero, estilo, aberto, novo, pessoas, resolve, abrir
       aria-label={`${sugestao ? 'Sugestão' : 'Comentário'} de ${fio.autor.nome}`}
       onClick={() => !aberto && abrir()}
     >
-      {numero !== undefined && (
-        <span className="comentario-numero" aria-label={`Comentário ${numero}`}>
-          {numero}
-        </span>
-      )}
+      {/* 19/12/2026: fechado, o número é o botão de abrir (o teclado alcança o comentário) */}
+      {numero !== undefined &&
+        (aberto ? (
+          <span className="comentario-numero" aria-label={`Comentário ${numero}`}>
+            {numero}
+          </span>
+        ) : (
+          <button type="button" className="comentario-numero" aria-label={`Abrir o comentário ${numero}`} onClick={(e) => (e.stopPropagation(), abrir())}>
+            {numero}
+          </button>
+        ))}
       {aberto && (
         <button type="button" className="balao-fechar" aria-label="Fechar o comentário" onClick={(e) => (e.stopPropagation(), fechar())}>
           <Icone nome="fechar" tam={13} traco={2} />

@@ -7,11 +7,13 @@
   --grifo-comentario-forte: rgb(255 214 0 / 55%);
   /* o pontinho do comentário no modo Folha (#264: um token, no claro e no escuro) */
   --comentario-ponto: #c99a00;
+  /* o número sobre o ponto (19/12/2026, a análise de UI): no claro, a tinta escura (o branco dava 2,57:1) */
+  --comentario-numero: var(--tinta);
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) { --grifo-comentario: rgb(255 205 60 / 16%); --grifo-comentario-forte: rgb(255 205 60 / 34%); --comentario-ponto: #f0c43c; }
+  :root:not([data-theme='light']) { --grifo-comentario: rgb(255 205 60 / 16%); --grifo-comentario-forte: rgb(255 205 60 / 34%); --comentario-ponto: #f0c43c; --comentario-numero: var(--papel); }
 }
-:root[data-theme='dark'] { --grifo-comentario: rgb(255 205 60 / 16%); --grifo-comentario-forte: rgb(255 205 60 / 34%); --comentario-ponto: #f0c43c; }
+:root[data-theme='dark'] { --grifo-comentario: rgb(255 205 60 / 16%); --grifo-comentario-forte: rgb(255 205 60 / 34%); --comentario-ponto: #f0c43c; --comentario-numero: var(--papel); }
 
 /* o trecho comentado */
 .texto-escrita .comentario-trecho {
@@ -24,7 +26,7 @@
 .texto-escrita .comentario-trecho.fechado:not(:hover) { background: none; }
 .texto-escrita .comentario-trecho.fechado:not(:has(+ .comentario-trecho))::after {
   content: attr(data-numero); display: inline-grid; place-items: center; box-sizing: border-box; min-width: 15px; height: 15px; margin: 0 1px 0 3px; padding: 0 4px;
-  border-radius: 8px; vertical-align: 0.35em; background: var(--comentario-ponto); color: var(--papel);
+  border-radius: 8px; vertical-align: 0.35em; background: var(--comentario-ponto); color: var(--comentario-numero);
   font: 700 9.5px/1 var(--sans); font-style: normal; letter-spacing: 0; text-transform: none; text-decoration: none;
   animation: aparecer-fundo var(--medio) var(--suave) both;
 }
@@ -32,9 +34,13 @@
    no canto de cima (o comentário preso na folha usa a mesma) */
 .comentario-numero {
   position: absolute; top: -7px; left: -7px; display: inline-grid; place-items: center; box-sizing: border-box; min-width: 18px; height: 18px; padding: 0 5px;
-  border-radius: 9px; background: var(--comentario-ponto); color: var(--papel); box-shadow: 0 0 0 2px var(--cartao);
+  border-radius: 9px; background: var(--comentario-ponto); color: var(--comentario-numero); box-shadow: 0 0 0 2px var(--cartao);
   font: 700 10.5px/1 var(--sans); pointer-events: none;
 }
+/* fechado, o número é o botão de abrir (19/12/2026, a análise de UI): alcança pelo Tab e pelo clique */
+button.comentario-numero { border: 0; pointer-events: auto; cursor: pointer; transition: transform var(--rapido) var(--suave); }
+button.comentario-numero:hover { transform: scale(1.1); }
+button.comentario-numero:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
 
 /* a sugestão da revisão (#196): o trecho de agora riscado e o sugerido inserido logo depois, como no controle de
    alterações do Word; em laranja (o destaque), sem faixa nenhuma. O sugerido entra num deslize da esquerda. */

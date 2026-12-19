@@ -62,7 +62,7 @@ export function useAPartirDoUltimo({ id, titulo, existentes, editor, mudarMeta, 
   return { claquete: ultimo?.claquete ?? null, usar: () => void usar(), usando, origem };
 }
 
-const ICONE: Record<SugestaoDoTitulo['tipo'], NomeIcone> = { atracao: 'atracao', claquete: 'claquete', complemento: 'etiqueta', depois: 'etiqueta', data: 'calendario', 'outro-dia': 'calendario' };
+const ICONE: Record<SugestaoDoTitulo['tipo'], NomeIcone> = { atracao: 'atracao', claquete: 'claquete', complemento: 'complemento', depois: 'complemento', data: 'calendario', 'outro-dia': 'calendario' };
 const SEMANA = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
 
 /** A seta na lista: sem nada marcado, a de baixo marca a primeira e a de cima, a última. */

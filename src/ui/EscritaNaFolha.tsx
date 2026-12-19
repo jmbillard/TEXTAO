@@ -36,7 +36,7 @@ export const ICONE_DO_TIPO: Record<TipoDoTrecho, NomeIcone> = {
   comentario: 'recado',
   texto: 'texto',
 };
-const ICONE_DA_FICHA: Record<string, NomeIcone> = { timecode: 'relogio', comentario: 'comentario' };
+const ICONE_DA_FICHA: Record<string, NomeIcone> = { timecode: 'timecode', arquivo: 'pasta', comentario: 'comentario' };
 const iconeDoComando = (c: ComandoDaBarra): NomeIcone => (c.tipo ? ICONE_DO_TIPO[c.tipo] : (ICONE_DA_FICHA[c.id] ?? 'arquivo'));
 
 /** Redesenha a cada mudança do editor (o texto, a seleção). */
@@ -409,16 +409,16 @@ function MenuDaFolha({ editor, x, y, paraCima, toque, fechar, comentar }: { edit
     { nome: 'Arte', icone: 'arte', tipo: 'arte', atalho: atalho('Mod-u'), separar: true, grupo: sel ? 'Marcar o selecionado' : 'No texto', dica: sel ? 'A arte no meio da frase' : 'O trecho todo vira (ou deixa de ser) arte', fazer: noTexto(() => arteNoSelecionadoOuNoTrecho(editor, programaDaEscrita(editor))) },
     ...(doAudio ? [{ nome: 'Criar arte com este texto', icone: 'arte', tipo: 'arte', dica: 'Um trecho de arte no vídeo, na mesma altura, com o texto selecionado (o áudio fica igual)', fazer: noTexto(() => criarArteDoAudio(editor)) } satisfies ItemDoMenu] : []),
     { nome: 'Comentar', icone: 'comentario', tipo: 'ficha', atalho: ATALHO_DE_COMENTAR, desligado: !sel, dica: sel ? 'A conversa no trecho; não vai no Enviar' : SEM_SELECAO, fazer: noTexto(comentar) },
-    { nome: 'Timecode', icone: 'relogio', tipo: 'edicao', dica: sel ? 'Troca o selecionado pela ficha do timecode' : 'Põe a ficha do timecode no cursor', fazer: ficha('timecode') },
-    { nome: 'Arquivo na rede', icone: 'arquivo', tipo: 'ficha', dica: sel ? 'Troca o selecionado pelo caminho da rede' : 'Põe o caminho da rede no cursor', fazer: ficha('arquivo') },
+    { nome: 'Timecode', icone: 'timecode', tipo: 'edicao', dica: sel ? 'Troca o selecionado pela ficha do timecode' : 'Põe a ficha do timecode no cursor', fazer: ficha('timecode') },
+    { nome: 'Arquivo na rede', icone: 'pasta', tipo: 'ficha', dica: sel ? 'Troca o selecionado pelo caminho da rede' : 'Põe o caminho da rede no cursor', fazer: ficha('arquivo') },
     ...(outro
       ? ([
-          { nome: `Mover para o ${nomeDoOutro}`, icone: 'direita', dica: sel ? 'O selecionado vai para a outra coluna, na mesma altura' : 'O trecho vai para a outra coluna, na mesma altura', fazer: noTexto(() => moverParaAOutraColuna(editor)) },
-          { nome: 'Nova divisão aqui', icone: 'colunas', atalho: atalho('Mod-Shift-Enter'), dica: 'O vídeo e o áudio começam juntos aqui (o Enter só desce a linha)', fazer: noTexto(() => novaDivisao(editor)) },
+          { nome: `Mover para o ${nomeDoOutro}`, icone: 'moverColuna', dica: sel ? 'O selecionado vai para a outra coluna, na mesma altura' : 'O trecho vai para a outra coluna, na mesma altura', fazer: noTexto(() => moverParaAOutraColuna(editor)) },
+          { nome: 'Nova divisão aqui', icone: 'divisao', atalho: atalho('Mod-Shift-Enter'), dica: 'O vídeo e o áudio começam juntos aqui (o Enter só desce a linha)', fazer: noTexto(() => novaDivisao(editor)) },
           ...NO_OUTRO_LADO[outro].map(
             (o, i): ItemDoMenu => ({
               nome: o.nome,
-              icone: o.id === 'timecode' ? 'relogio' : o.id === 'arquivo' ? 'arquivo' : ICONE_DO_TIPO[o.tipo],
+              icone: o.id === 'timecode' ? 'timecode' : o.id === 'arquivo' ? 'pasta' : ICONE_DO_TIPO[o.tipo],
               tipo: o.tipo,
               separar: i === 0,
               grupo: i === 0 ? `No ${nomeDoOutro} desta linha` : undefined,
@@ -1157,7 +1157,7 @@ export function BarraDoPolegar({ editor, escreve, pronto, programa, comentar, en
             ) : (
               enviar && (
                 <button type="button" className="botao primario polegar-enviar" aria-label={enviar.rotulo ?? (enviar.enviado ? 'Enviar a versão nova' : 'Enviar para a fila')} title={enviar.rotulo ?? (enviar.enviado ? 'Enviar a versão nova' : 'Enviar para a fila')} disabled={!enviar.pode} onClick={(e) => enviar.abrir(e.currentTarget)}>
-                  <Icone nome="subir" tam={17} traco={2} />
+                  <Icone nome="enviar" tam={17} traco={2} />
                   <span>{enviar.nome ?? 'Enviar'}</span>
                 </button>
               )

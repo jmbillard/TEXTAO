@@ -502,7 +502,7 @@ function MenusDaFolha() {
         itens={[
           { nome: 'Copiar', icone: 'copiar', atalho: 'Ctrl+C', fazer: nada },
           { nome: 'Arte', icone: 'arte', tipo: 'arte', atalho: 'Ctrl+U', separar: true, grupo: 'Marcar o selecionado', fazer: nada },
-          { nome: 'Timecode', icone: 'relogio', tipo: 'edicao', fazer: nada },
+          { nome: 'Timecode', icone: 'timecode', tipo: 'edicao', fazer: nada },
           ...tipos.map((t, i) => ({ ...t, separar: i === 0, grupo: i === 0 ? 'Tipo do trecho' : undefined, marcado: i === 1, palpite: i === 1, fazer: nada })),
           { nome: 'Selecionar tudo', icone: 'selecionarTudo', atalho: 'Ctrl+A', separar: true, fazer: nada },
         ]}
