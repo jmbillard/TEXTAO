@@ -1,0 +1,19 @@
+/* As páginas do próprio app, com os tokens do PROMeiro (src/estilos.css): a mesa, o cartão, a tinta e o botão primário. */
+:root {
+  color-scheme: light dark;
+  --mesa: #f1efe9; --papel: #fffefb; --cartao: #ffffff; --tinta: #1a1916; --tinta2: #5f5b53; --regua-forte: #d6d1c5;
+  --sans: 'Inter Variable', Inter, -apple-system, 'Segoe UI', sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --mesa: #121110; --papel: #1b1a17; --cartao: #211f1c; --tinta: #ece8df; --tinta2: #b2ada2; --regua-forte: #3b3833; }
+}
+html, body { height: 100%; margin: 0; }
+body { background: var(--mesa); color: var(--tinta); font: 400 14px/1.45 var(--sans); display: grid; place-items: center; }
+.cartao { background: var(--cartao); border: 1px solid var(--regua-forte); border-radius: 14px; padding: 28px 32px; max-width: 420px; text-align: center; }
+h1 { font-size: 18px; font-weight: 600; margin: 0 0 6px; }
+p { color: var(--tinta2); margin: 0 0 20px; }
+p:last-child { margin-bottom: 0; }
+.botao { height: 38px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--tinta); background: var(--tinta); color: var(--papel); font: 600 14px/1 var(--sans); cursor: pointer; }
+.botao:hover { opacity: 0.9; }
+.botao:active { transform: scale(0.98); }
+.botao:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
