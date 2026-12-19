@@ -53,7 +53,7 @@ describe('o documento que vai para a fila', () => {
     const saida = exportar({ id: 'x', meta: metaVazia(), doc: fila, revisao: 1, criadoEm: '', atualizadoEm: '' });
     expect(saida.orientacoes.edicao.map((o) => o.texto)).toEqual(['Abrir no plano da grelha']);
     expect(saida.orientacoes.producao.map((o) => o.texto)).toEqual(['Providenciar a grelha de 2 metros']);
-    // o recado para a arte é o "comentário" de sempre da revisão
+    // o recado para o design é o "comentário" de sempre da revisão
     expect(saida.comentarios.map((o) => o.texto)).toEqual(['A cartela entra com o logo novo']);
     // e não é lido: fica fora da locução
     expect(saida.texto.locucao).not.toMatch(/cartela|grelha/i);

@@ -1685,7 +1685,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
                     </button>
                     <span className="acoes-arte">
                       <button className="tirar-arte" aria-label={`Tirar "${nome}"`} title="Tirar a arte (não vai ao card)" onClick={() => naLista({ tipo: 'tirar', nome })}>
-                        <Icone nome="fechar" tam={13} traco={2.2} />
+                        <Icone nome="lixo" tam={13} traco={2.2} />
                       </button>
                     </span>
                   </>
@@ -1716,7 +1716,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
           {/* abaixo de 1000 px, a Decupagem abre daqui, na folha que sobe; é o primeiro item */}
           {!larga && editor && (
             <button role="menuitem" className="menu-item roteiro-item-decupagem" onClick={() => (setExportando(false), setDecupagemAberta(true))}>
-              <Selo nome="relogio" />
+              <Selo nome="decupagem" />
               <span className="menu-texto">Decupagem</span>
             </button>
           )}

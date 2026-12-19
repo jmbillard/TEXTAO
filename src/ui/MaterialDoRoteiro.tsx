@@ -1,9 +1,13 @@
-import { useState } from 'react';
-import { caminhoNaTela, comMontagem, montagemLimpa, type ArquivoDoRoteiro } from '../modelo/materialDoRoteiro';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { createPortal } from 'react-dom';
+import { caminhoParaOTexto, caminhoProposto, chaveDoTamanho, EVENTO_DO_MATERIAL_SOLTO, tamanhoDoMaterial, tamanhoNaTela, type ItemDosArquivos, type MaterialSolto } from '../modelo/arquivoAdicionado';
+import type { DadosDoArquivo } from '../modelo/tipos';
+import { DialogoDoArquivo } from './DialogoDoArquivo';
+import { caminhoNaTela, comMontagem, montagemLimpa, pastaDe, type ArquivoDoRoteiro } from '../modelo/materialDoRoteiro';
 import { CartaoQueRecolhe } from './ArtesQueRecolhem';
 import { BotaoDeCopiar } from './CaminhosDaArte';
 import { Icone } from './icones';
-import { plural } from './util';
+import { estadoDosArquivos } from '../modelo/estadoDasListas';
 import './materialDoRoteiro.css';
 
 /* O Material da edição (#460, a vista de quem monta a chamada): as pastas e os arquivos citados no roteiro, cada um com
@@ -53,24 +57,108 @@ export function PontoDeMontagem({ valor, guardar }: { valor: string; guardar: (m
   );
 }
 
+/** O tipo do item da lista arrastado para a folha (19/12/2026): leva o caminho; quem solta cita no texto. */
+export const TIPO_DO_ITEM_ARRASTADO = 'application/x-promeiro-arquivo';
+
+/** Um item da lista: o do texto (a vitrine, a edição antiga) é citado; o registrado diz se está no texto. */
+type Item = ArquivoDoRoteiro & Partial<Pick<ItemDosArquivos, 'registrado' | 'citado'>>;
+
 /** O caminho na tela com o lugar de quebrar depois de cada barra, para a linha não partir o nome da pasta. */
 const CaminhoQueQuebra = ({ c }: { c: string }) => <>{caminhoNaTela(c).split(/(?<=[\\/])/).map((p, i) => (i ? [<wbr key={i} />, p] : p))}</>;
 
-interface Props {
-  arquivos: readonly ArquivoDoRoteiro[];
+interface Props<T extends Item> {
+  arquivos: readonly T[];
   /** a edição: "Material", com o ponto de montagem; sem ela, "Arquivos" (quem escreve) */
   edicao?: { montagem: string; guardarMontagem: (montagem: string) => void };
   recolhida: boolean;
   alternar: () => void;
-  ir: (a: ArquivoDoRoteiro) => void;
+  ir: (a: T) => void;
   avisar: (texto: string) => void;
+  /** o que o navegador leu dos arquivos adicionados (a meta do roteiro), pela chave do caminho */
+  dados?: Readonly<Record<string, DadosDoArquivo>>;
+  /** quem escreve: o arquivo arrastado para a tela ou escolhido, com a pasta proposta; o Gravar registra na lista */
+  adicionar?: { pasta: string; gravar: (caminho: string, dados: DadosDoArquivo) => void };
+  /** quem escreve: citar o item no texto, no lugar do cursor (o arrastar para a folha, quem solta trata) */
+  citar?: (a: T) => void;
+  /** quem escreve: o lápis do item reabre o popup; o caminho novo troca a citação no texto */
+  editar?: (a: T, caminho: string, dados: DadosDoArquivo) => void;
+  /** quem escreve: tirar o arquivo da lista (e a citação do texto, o Ctrl+Z traz de volta) */
+  tirar?: (a: T) => void;
 }
 
+/** O adicionar arquivo (19/12/2026): o botão abre o seletor do sistema; o arquivo escolhido (ou largado em cima da
+    lista) abre o `DialogoDoArquivo`. */
+function BotaoDeAdicionar({ escolher }: { escolher: (f: File) => void }) {
+  const seletor = useRef<HTMLInputElement>(null);
+  return (
+    <div className="material-adicionar">
+      <button type="button" className="botao-texto material-adicionar-botao" title="Escolha o arquivo no computador ou arraste para a lista: o nome, o tamanho e a miniatura vêm dele, e você diz o caminho na rede." onClick={() => seletor.current?.click()}>
+        <Icone nome="mais" tam={14} traco={2.2} /> Adicionar arquivo
+      </button>
+      <input
+        ref={seletor}
+        type="file"
+        hidden
+        aria-hidden
+        tabIndex={-1}
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (f) escolher(f);
+        }}
+      />
+    </div>
+  );
+}
+
+/** As pastas dos arquivos citados, para o autocompletar do caminho no popup. */
+const pastasDe = (arquivos: readonly Item[]) => [...new Set(arquivos.filter((a) => !a.semPasta && a.caminho !== a.nome).map((a) => a.caminho.slice(0, a.caminho.length - a.nome.length)))];
+
 /** O cartão das pastas e dos arquivos do roteiro, na lateral (a cabeça dos cartões, a `CartaoQueRecolhe` em bloco). */
-export function MaterialDoRoteiro({ arquivos, edicao, recolhida, alternar, ir, avisar }: Props) {
+export function MaterialDoRoteiro<T extends Item>({ arquivos, edicao, recolhida, alternar, ir, avisar, dados, adicionar, citar, editar, tirar }: Props<T>) {
   const montagem = edicao?.montagem ?? '';
-  const aConfirmar = arquivos.filter((a) => a.aConfirmar).length;
-  const estado = aConfirmar ? `${plural(aConfirmar, 'caminho', 'caminhos')} a confirmar` : edicao ? 'pastas e arquivos' : 'do material';
+  // o popup do arquivo (19/12/2026): o escolhido agora (adicionar) ou o item da lista (editar)
+  const [aberto, setAberto] = useState<{ arquivo: File } | { item: T } | null>(null);
+  const escolher = (arquivo: File) => setAberto({ arquivo });
+  const [sobre, setSobre] = useState(false);
+  // 19/12/2026: o subtítulo diz o tamanho do material (os adicionados) e o que ainda pede algo (a confirmar, sem pasta,
+  // repetidos) ou em quantas pastas ele está
+  const estado = estadoDosArquivos(arquivos, tamanhoDoMaterial(arquivos, dados));
+  // o material solto na folha (o vídeo, o som: o começar de um arquivo manda para cá): a lista abre com ele
+  const recolhidaAgora = useRef({ recolhida, alternar });
+  recolhidaAgora.current = { recolhida, alternar };
+  const podeAdicionar = !!adicionar;
+  useEffect(() => {
+    if (!podeAdicionar) return;
+    const pegar = (e: Event) => {
+      const pedido = (e as CustomEvent<MaterialSolto>).detail;
+      if (!pedido || pedido.aceito) return;
+      pedido.aceito = true;
+      escolher(pedido.arquivo);
+      if (recolhidaAgora.current.recolhida) recolhidaAgora.current.alternar();
+    };
+    window.addEventListener(EVENTO_DO_MATERIAL_SOLTO, pegar);
+    return () => window.removeEventListener(EVENTO_DO_MATERIAL_SOLTO, pegar);
+  }, [podeAdicionar]);
+  const comArquivo = (e: DragEvent) => [...e.dataTransfer.types].includes('Files');
+  const largar = adicionar && {
+    onDragOver: (e: DragEvent) => {
+      if (!comArquivo(e)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      setSobre(true);
+    },
+    onDragLeave: (e: DragEvent) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setSobre(false);
+    },
+    onDrop: (e: DragEvent) => {
+      if (!comArquivo(e)) return;
+      e.preventDefault();
+      setSobre(false);
+      const f = e.dataTransfer.files[0];
+      if (f) escolher(f);
+    },
+  };
   return (
     <CartaoQueRecolhe
       className="material-do-roteiro"
@@ -84,23 +172,45 @@ export function MaterialDoRoteiro({ arquivos, edicao, recolhida, alternar, ir, a
         estado,
         ajuda: edicao
           ? 'As pastas e os arquivos citados no texto. O copiar leva o caminho com o ponto de montagem deste computador na frente.'
-          : 'Os arquivos e as pastas citados no texto: o clique leva ao trecho, o ícone copia o caminho. O arquivo escrito sem a pasta ganha a pasta citada no roteiro (o "CAMINHO:"), a confirmar.',
+          : 'Os arquivos arrastados para a tela e os caminhos escritos no texto. Arraste o item para a folha para citá-lo no texto; o clique leva ao trecho onde ele está. O arquivo escrito sem a pasta ganha a pasta citada no roteiro (o "CAMINHO:"), a confirmar.',
       }}
       recolhida={recolhida}
       alternar={alternar}
     >
       {edicao && <PontoDeMontagem valor={montagem} guardar={edicao.guardarMontagem} />}
+      <div className="material-corpo" data-sobre={sobre ? '' : undefined} {...largar}>
       {arquivos.length ? (
         <ul className="material-lista">
           {arquivos.map((a) => {
             const copiavel = comMontagem(a.caminho, montagem);
             const naFrente = copiavel !== a.caminho ? copiavel.slice(0, copiavel.length - a.caminho.length) : '';
-            const pasta = a.caminho.slice(0, a.caminho.length - a.nome.length).replace(/[\\/\s]+$/, '');
+            const pasta = pastaDe(a);
+            const tamanho = dados?.[chaveDoTamanho(a.caminho)]?.tamanho;
+            const citado = a.citado !== false;
             return (
-              <li key={`${a.trecho}:${a.ini}`} className="material-item">
-                <button type="button" className="material-ir" title={`Ir ao trecho: ${a.caminho}`} onClick={() => ir(a)}>
+              <li
+                key={citado ? `${a.trecho}:${a.ini}` : `r:${a.caminho}`}
+                className="material-item"
+                data-fora={citado ? undefined : ''}
+                draggable={!!citar}
+                onDragStart={(e) => {
+                  e.dataTransfer.setData(TIPO_DO_ITEM_ARRASTADO, a.caminho);
+                  e.dataTransfer.setData('text/plain', caminhoParaOTexto(a.caminho));
+                  e.dataTransfer.effectAllowed = 'copy';
+                }}
+              >
+                <button
+                  type="button"
+                  className="material-ir"
+                  title={citado ? `Ir ao trecho: ${a.caminho}` : `${a.caminho}: ainda não está no texto`}
+                  onClick={() => (citado ? ir(a) : editar && setAberto({ item: a }))}
+                >
                   <Icone nome={a.semPasta || /\.\w{2,4}$/.test(a.nome) ? 'arquivo' : 'pasta'} tam={14} traco={1.9} />
-                  <span className="material-nome">{a.nome}</span>
+                  <span className="material-nome">
+                    {a.nome}
+                    {tamanho ? <small className="material-tamanho">{tamanhoNaTela(tamanho)}</small> : null}
+                    {!citado && <small className="material-fora">fora do texto</small>}
+                  </span>
                   {pasta && (
                     <small className="material-caminho">
                       {naFrente && (
@@ -120,13 +230,60 @@ export function MaterialDoRoteiro({ arquivos, edicao, recolhida, alternar, ir, a
                   descricao={`Copiar ${copiavel}`}
                   aoCopiar={(ok) => ok && avisar(a.aConfirmar ? `Copiado. A pasta de ${a.nome} está a confirmar: o redator tirou do roteiro.` : `Copiado: ${copiavel}`)}
                 />
+                {citar && (
+                  <button type="button" className="botao-icone pequeno material-citar" aria-label={`Citar ${a.nome} no texto`} title="Citar no texto, onde está o cursor" onClick={() => citar(a)}>
+                    <Icone nome="citar" tam={13} traco={2} />
+                  </button>
+                )}
+                {editar && (
+                  <button type="button" className="botao-icone pequeno material-editar" aria-label={`Editar ${a.nome}`} title="Editar: a miniatura, os dados e o caminho na rede" onClick={() => setAberto({ item: a })}>
+                    <Icone nome="lapis" tam={13} traco={2} />
+                  </button>
+                )}
+                {tirar && (
+                  <button type="button" className="botao-icone pequeno material-tirar" aria-label={`Tirar ${a.nome} da lista`} title={citado ? 'Tirar da lista e do texto (Ctrl+Z traz o texto de volta)' : 'Tirar da lista'} onClick={() => tirar(a)}>
+                    <Icone nome="lixo" tam={13} traco={2} />
+                  </button>
+                )}
               </li>
             );
           })}
         </ul>
       ) : (
-        <p className="suave pequeno material-vazio">Os arquivos e os caminhos do texto aparecem aqui.</p>
+        <p className="suave pequeno material-vazio">Os arquivos arrastados para a tela e os caminhos do texto aparecem aqui.</p>
       )}
+      {adicionar && <BotaoDeAdicionar escolher={escolher} />}
+      </div>
+      {aberto &&
+        createPortal(
+        ('arquivo' in aberto
+          ? adicionar && (
+              <DialogoDoArquivo
+                arquivo={aberto.arquivo}
+                dados={{ nome: aberto.arquivo.name, tamanho: aberto.arquivo.size, tipo: aberto.arquivo.type || undefined, modificado: aberto.arquivo.lastModified || undefined }}
+                caminho={caminhoProposto(adicionar.pasta, aberto.arquivo.name)}
+                referencias={pastasDe(arquivos)}
+                fechar={() => setAberto(null)}
+                gravar={(caminho, d) => {
+                  adicionar.gravar(caminho, d);
+                  setAberto(null);
+                }}
+              />
+            )
+          : editar && (
+              <DialogoDoArquivo
+                dados={dados?.[chaveDoTamanho(aberto.item.caminho)] ?? { nome: aberto.item.nome, tamanho: 0 }}
+                caminho={aberto.item.caminho}
+                referencias={pastasDe(arquivos)}
+                fechar={() => setAberto(null)}
+                gravar={(caminho, d) => {
+                  editar(aberto.item, caminho, d);
+                  setAberto(null);
+                }}
+              />
+            )),
+        document.body,
+        )}
     </CartaoQueRecolhe>
   );
 }

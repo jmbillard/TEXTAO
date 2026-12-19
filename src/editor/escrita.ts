@@ -7,6 +7,7 @@ import { listarMarcas, marcaEm, marcarArte } from './extensoes';
 import { barraNoTexto, ehTipoDoTrecho, emPalpite, fichasDoTexto, nomeDoArquivo, palpiteDoTipo, palpitesDeArte, type PalpiteDeArte, tipoVizinho, type ComandoDaBarra, type FichaNoTexto, type TipoDoTrecho } from '../modelo/trecho';
 import { novoId } from '../modelo/tipos';
 import { arquivosDosTextos, caminhoNaTela } from '../modelo/materialDoRoteiro';
+import { pluginDoTcSemArquivo } from './tcSemArquivo';
 
 /* Escrever na folha (#190, spec #186): o teclado e o texto do editor de escrita. É o mesmo documento da revisão (o
    schema de `extensoesDoRoteiro`); esta extensão só entra na folha de escrita (`TelaDeEscrita`) e faz:
@@ -567,6 +568,7 @@ export const Escrita = Extension.create<{ ponte: () => PonteDaEscrita; programa:
     const caminhosNoLugar = () => (editor.isEditable ? (p: { pos: number; nome: string; el: HTMLElement }) => ponte().pedirCaminho?.(p) : null);
     return [
       pluginDaEdicaoDoCaminho,
+      pluginDoTcSemArquivo,
       new Plugin({
         key: new PluginKey('palpiteDaEscrita'),
         appendTransaction(trs, _antes, state) {

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/react';
 import type { Node as NoPM } from '@tiptap/pm/model';
 import { blocosDaDecupagem } from '../modelo/blocosDaDecupagem';
+import { estadoDaDecupagem } from '../modelo/estadoDasListas';
 import { medidasDoA4 } from '../modelo/folhaDoRoteiro';
 import { decupagemDoTexto, tcCurto, textoDoTc, trechosComTexto, type TcDaDecupagem, type TrechoDaFolha } from '../modelo/decupagem';
 import { decupagemDaEdicao, type GrupoDaDecupagem, type LinhaDaDecupagem } from '../modelo/materialDoRoteiro';
@@ -17,6 +18,9 @@ import { BolinhaDeEstado } from './pecas';
 import { plural } from './util';
 import { Vagas } from './vagas';
 import './decupagemNaLateral.css';
+
+/** O caminho no meio do texto quebra depois das barras, e não no meio do nome do arquivo ("CAM_A_014" inteiro, Jean). */
+const quebraNasBarras = (texto: string): ReactNode => texto.split(/(?<=[\\/])(?=\S)/).map((p, i) => (i ? [<wbr key={i} />, p] : p));
 
 /* Os blocos de decupagem do roteiro (#228), na lateral da tela do roteiro (#248: a mesma na revisão e na leitura, à
    direita): o bloco, a entrada e a saída (cada uma com o copiar) e a observação; o clique no bloco leva à linha dele na
@@ -63,13 +67,12 @@ export function BlocosDaDecupagem({ editor, versao }: { editor: Editor | null; v
 }
 
 /**
- * A Decupagem no cartão da lateral (#460), de 1000 px para cima, na escrita e na vista da edição: o relógio,
- * "Decupagem", a conta dos TCs, o "?" e "N no roteiro" na cabeça; a lista cresce com os TCs, e quem rola é a lateral.
+ * A Decupagem no cartão da lateral (#460), de 1000 px para cima, na escrita e na vista da edição: o ícone da
+ * decupagem, "Decupagem", a conta dos TCs, o "?" e "N no roteiro" na cabeça; a lista cresce com os TCs, e quem rola é a lateral.
  * @param arrasta quem escreve arrasta o TC para a folha
  * @param origem a origem de cada TC (a vista da edição)
  */
 export function CartaoDaDecupagem({ editor, lida, recolhida, alternar, arrasta, ir, origem }: { editor: Editor | null; lida: DecupagemLida; recolhida: boolean; alternar: () => void; arrasta: boolean; ir?: (onde: number) => void; origem?: OrigemDoTc }) {
-  const usados = lida.tcs.filter((t) => t.vezes > 0).length;
   return (
     <CartaoQueRecolhe
       className="decupagem-na-lateral"
@@ -77,7 +80,7 @@ export function CartaoDaDecupagem({ editor, lida, recolhida, alternar, arrasta, 
       palavras={['TC', 'TCs']}
       rotulo="Decupagem"
       bloco
-      cabeca={{ icone: 'relogio', seta: 'na-ponta', estado: `${usados} no roteiro`, ajuda: arrasta ? `${AJUDA_DA_DECUPAGEM} Arraste um TC para a folha para repeti-lo.` : AJUDA_DA_DECUPAGEM }}
+      cabeca={{ icone: 'decupagem', seta: 'na-ponta', estado: estadoDaDecupagem(lida.tcs), ajuda: arrasta ? `${AJUDA_DA_DECUPAGEM} Arraste um TC para a folha para repeti-lo.` : AJUDA_DA_DECUPAGEM }}
       recolhida={recolhida}
       alternar={alternar}
     >
@@ -100,7 +103,7 @@ export function DecupagemDaEdicao({ linhas, recolhida, alternar }: { linhas: rea
       palavras={['TC', 'TCs']}
       rotulo="Decupagem"
       bloco
-      cabeca={{ icone: 'relogio', seta: 'na-ponta', estado: `${plural(n, 'TC', 'TCs')} com a origem`, ajuda: 'Todo TC do roteiro, o de fala e o de imagem, com a origem: a do próprio TC ou o arquivo citado no texto.' }}
+      cabeca={{ icone: 'decupagem', seta: 'na-ponta', estado: `${plural(n, 'TC', 'TCs')} com a origem`, ajuda: 'Todo TC do roteiro, o de fala e o de imagem, com a origem: a do próprio TC ou o arquivo citado no texto.' }}
       recolhida={recolhida}
       alternar={alternar}
     >
@@ -226,9 +229,9 @@ const mesmoPlano = (a: PlanoDasPaginas, b: PlanoDasPaginas) => a.cortes.join() =
  * origem; a que vai impressa. Nas páginas A4, mora dentro delas: quebra entre as linhas e cada pedaço repete a cabeça.
  * @param versao muda quando o texto muda: a tabela se lê de novo
  */
-export function DecupagemNoFimDaFolha({ editor, versao }: { editor: Editor; versao: unknown }) {
+export function DecupagemNoFimDaFolha({ editor, versao, origens }: { editor: Editor; versao: unknown; /** a origem escolhida para o TC que perdeu o arquivo (19/12/2026) */ origens?: Readonly<Record<string, string>> }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const linhas = useMemo(() => decupagemDaEdicao(editor.getJSON() as NoJSON), [editor, versao]);
+  const linhas = useMemo(() => decupagemDaEdicao(editor.getJSON() as NoJSON, undefined, origens), [editor, versao, origens]);
   const lugar = useRef<HTMLDivElement>(null);
   const [plano, setPlano] = useState(SEM_PLANO);
   const [vez, setVez] = useState(0);
@@ -366,7 +369,7 @@ export function ListaDosTcs({ editor, lida, arrasta = false, comTrecho = false, 
                 <BolinhaDeEstado estado={t.vezes > 0 ? 'ok' : 'entrada'} />
                 <code className="decupagem-tc-tempo">{t.escrito || tcCurto(t.tc)}</code>
                 <span className="decupagem-tc-oque">
-                  {t.oque && <span className={t.tipo === 'imagem' ? 'decupagem-tc-imagem' : undefined}>{t.oque}</span>}
+                  {t.oque && <span className={t.tipo === 'imagem' ? 'decupagem-tc-imagem' : undefined}>{quebraNasBarras(t.oque)}</span>}
                   {t.quem && <small>{t.quem}</small>}
                   {o?.origem && (
                     <small className="decupagem-tc-origem">

@@ -208,6 +208,36 @@ async function principal() {
     assert.equal(await grifados(davi.p), 'UM SÓ TÍTULO', 'e depois de recarregar');
     console.log('ok: a âncora sobrevive ao texto reescrito em volta (ao vivo e ao recarregar)');
 
+    // 19/12/2026: fechar (o ×) tira o balão da página; o trecho fica com a bolinha amarela, e o clique nele abre o balão
+    // de novo, na mesma altura; o Davi, que não fechou, continua vendo o balão dele
+    await marina.p.click('.texto-escrita .comentario-trecho');
+    await marina.p.waitForSelector('.balao-comentario.ativo');
+    const antesDeFechar = (await marina.p.locator('.balao-comentario.ativo').boundingBox()).y;
+    // todo comentário é numerado: o balão leva o número dele (o primeiro do texto, 1)
+    assert.equal((await marina.p.locator('.balao-comentario.ativo .comentario-numero').textContent()).trim(), '1', 'o número no balão');
+    await marina.p.click('.balao-comentario.ativo .balao-fechar');
+    await marina.p.waitForSelector('.comentarios-da-folha .balao-comentario', { state: 'detached' });
+    await marina.p.waitForSelector('.texto-escrita .comentario-trecho.fechado');
+    const ponto = await marina.p.locator('.texto-escrita .comentario-trecho.fechado').last().evaluate((t) => {
+      const d = getComputedStyle(t, '::after');
+      return { conteudo: d.content, fundo: d.backgroundColor, grifo: getComputedStyle(t).backgroundColor };
+    });
+    assert.ok(ponto.conteudo === '"1"' && ponto.fundo !== 'rgba(0, 0, 0, 0)', `a bolinha amarela com o número no fim do trecho (${JSON.stringify(ponto)})`);
+    assert.equal(await davi.p.locator('.comentarios-da-folha .balao-comentario').count(), 1, 'quem não fechou continua vendo o balão');
+    await marina.p.mouse.move(5, 5);
+    await capturar(marina.p, '05b-comentario-fechado-claro');
+    await marina.p.click('.texto-escrita .comentario-trecho');
+    await marina.p.waitForSelector('.balao-comentario.ativo');
+    const reaberto = (await marina.p.locator('.balao-comentario.ativo').boundingBox()).y;
+    assert.ok(Math.abs(reaberto - antesDeFechar) <= 2, `o balão reabre na mesma altura (${antesDeFechar} → ${reaberto})`);
+    // depois de recarregar, continua fechado
+    await marina.p.keyboard.press('Escape');
+    await marina.p.reload();
+    await liberada(marina.p);
+    await marina.p.waitForSelector('.texto-escrita .comentario-trecho.fechado');
+    assert.equal(await marina.p.locator('.comentarios-da-folha .balao-comentario').count(), 0, 'fechado também depois de recarregar');
+    console.log('ok: fechar o comentário tira o balão; a bolinha amarela no trecho reabre no mesmo lugar');
+
     // resolver: o balão some nos dois; o Desfazer o traz de volta
     await marina.p.click('.texto-escrita .comentario-trecho');
     await marina.p.click('.balao-comentario.ativo .balao-resolver');

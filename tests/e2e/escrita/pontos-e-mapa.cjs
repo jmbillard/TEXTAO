@@ -43,7 +43,7 @@ const DOC = {
 };
 
 /**
- * Os trechos fora da grade dos pontos: a linha de base da primeira linha e o começo do texto de cada trecho, medidos
+ * Os trechos fora da grade dos pontos: a linha de base da primeira linha (no meio entre duas fileiras) e o começo do texto de cada trecho, medidos
  * pela métrica da fonte, contra a fase da grade da folha (ou da página A4 em que o trecho cai). Mais de 1 px conta.
  */
 const foraDaGrade = (p, folha) =>
@@ -65,7 +65,8 @@ const foraDaGrade = (p, folha) =>
       const q = papel.getBoundingClientRect();
       const resto = (v) => Math.min(((v % passo) + passo) % passo, passo - (((v % passo) + passo) % passo));
       const dx = resto(x - q.left - parseFloat(papel.style.getPropertyValue('--pontos-x0')));
-      const dy = resto(y - q.top - parseFloat(papel.style.getPropertyValue('--pontos-y0')));
+      // a linha no meio entre duas fileiras (19/12/2026): a fileira no alto da linha, a linha de base a --pontos-base dela
+      const dy = resto(y - q.top - parseFloat(papel.style.getPropertyValue('--pontos-y0')) - parseFloat(papel.style.getPropertyValue('--pontos-base')));
       if (!(dx <= 1 && dy <= 1)) fora.push(`${t.dataset.tipo || t.className}: "${t.textContent.slice(0, 20)}" (${dx.toFixed(1)}, ${dy.toFixed(1)})`);
     }
     return fora;
@@ -154,9 +155,10 @@ async function noComputador(navegador, url, tema) {
   await p.waitForFunction(() => document.querySelector('.texto-escrita')?.getAttribute('data-visao') === 'colunas');
   await p.waitForTimeout(700);
   assert.deepEqual(await foraDaGrade(p, '.folha-escrita'), [], `${sufixo}: nas colunas, cada linha numa fileira de pontos`);
-  // nas colunas, a folha é sempre contínua, e o menu diz isso
+  // nas colunas, a folha também escolhe Páginas | Contínua (19/12/2026), sem a nota de antes
   await abrirOMenu(p);
-  assert.match(await p.locator('.folha-no-menu-nota').innerText(), /sempre contínua/, `${sufixo}: nas colunas, o menu diz que a folha é contínua`);
+  assert.equal(await p.locator('.folha-no-menu .folha-do-texto').count(), 1, `${sufixo}: nas colunas, o menu tem a escolha da folha`);
+  assert.equal(await p.locator('.folha-no-menu-nota').count(), 0, `${sufixo}: nas colunas, sem a nota de folha contínua`);
   await fecharOMenu(p);
   await p.locator('.escrita-ver-seletor button[data-ver="texto"]').click();
   await p.waitForFunction(() => document.querySelector('.texto-escrita')?.getAttribute('data-visao') !== 'colunas');

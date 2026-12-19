@@ -446,7 +446,7 @@ button.cu-titulo:hover { background: var(--neutro); }
 /* o convite escrito fica só na troca do pôster dos Filmes (o card tem só o ícone, #260) */
 .cu-soltar > span { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .cu-soltar b { font-weight: 600; color: var(--tinta2); }
-.cu-soltar kbd { font: 500 11px var(--mono); padding: 1px 5px; border-radius: 4px; background: var(--neutro); }
+.cu-soltar kbd { padding: 1px 5px; border-radius: 4px; background: var(--neutro); }
 .cu-soltar .no-celular { display: none; }
 @media (hover: none) and (pointer: coarse) {
   .cu-soltar .no-computador { display: none; }

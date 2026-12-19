@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { EditorContent } from '@tiptap/react';
-import { armazenamento, descartarRoteiro, guardarOriginal, lerUltimoEnvio, type Leitura, type UltimoEnvio } from '../dados/armazenamento';
+import { armazenamento, descartarRoteiro, guardarOriginal, lerUltimoEnvio, minhasPracasNoPapel, type Leitura, type UltimoEnvio } from '../dados/armazenamento';
 import { descarteDoEscrito, tituloParaMostrar } from '../modelo/escrito';
 import type { ParaDescartar } from './descartarRoteiro';
 import { prepararColagem, Teclado } from '../editor/extensoes';
@@ -32,7 +32,7 @@ import { useRoteiroAberto } from './roteiroAberto';
 import { PainelDoEnviar } from './EnviarDaEscrita';
 import { CabecalhoDoAprovador, FaixaDaAprovacao, useAprovacao } from './AprovacaoDoRoteiro';
 import { ehReaprovacao, faltaParaMandar, motivoDaFalta, type FaltaParaMandar } from '../modelo/aprovacao';
-import { pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
+import { pracaProposta, pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
 import type { EnvioDoEscrito, EnvioFeito } from '../dados/armazenamento';
 import { propostaDaClaquete, type ClaqueteConferida } from '../modelo/enviar';
 import { editorDaPauta, programasConhecidos } from '../modelo/vocabularios';
@@ -42,6 +42,8 @@ import { ExportarNoMenu, FolhaNoMenu, ForaDaFolha, usePaginasNaEscrita, type Sai
 import { LinhaDosPalpitesDaFolha } from './LinhaDosPalpites';
 import { CursorDoTexto } from '../editor/cursorDoTexto';
 import { MandarDaFolha, type LinhaDoMandar } from './ResumoDoMandar';
+import { ProgressoDaClaquete } from './ProgressoDaClaquete';
+import type { IdDoCampoDaClaquete } from '../modelo/progressoDaClaquete';
 import './escrita.css';
 
 /* O editor de escrita (#189, spec #186): o Roteiro sendo escrito no PROMeiro, numa folha corrida com o título no topo e
@@ -128,14 +130,26 @@ async function lerOEnvio(id: string): Promise<{ leitura: Leitura; envio?: Ultimo
 /** O Enviar da folha (#194): o roteiro como está, a claquete conferida, o motivo e, no reenvio, a resposta da liberação. */
 export type EnviarDaFolha = (escrito: Roteiro, conferida: ClaqueteConferida, opcoes: { motivo: string; liberada?: boolean; jaEnviado: boolean }) => Promise<EnvioFeito>;
 
-/** "Falta a praça" no resumo do Mandar: a lista da praça já aberta. A praça mora na claquete, que pode estar recolhida:
-    ela abre antes, e a lista abre quando a claquete já está no lugar. */
-function abrirAPraca() {
+/** Um campo da claquete: ela abre antes, quando está recolhida, e o seletor abre quando ela já está no lugar. Serve ao
+    "Falta a praça" do resumo do Mandar e ao clique na barra do preenchimento (19/12/2026: a duração e a classificação). */
+function abrirNaClaquete(qual: 'praca' | 'duracao' | 'classificacao' | 'redator') {
   const claquete = document.querySelector<HTMLButtonElement>('.claquete-da-escrita .claquete-cabeca[aria-expanded="false"]');
   claquete?.click();
+  // o redator é um campo livre (o NomeLivre): o foco vai direto nele. A atração também é um (19/12/2026), e vem antes:
+  // o campo vai pelo rótulo, senão o clique caía na atração
+  if (qual === 'redator')
+    return void setTimeout(
+      () => {
+        const campo = document.querySelector<HTMLInputElement>('.claquete-da-escrita input.nome-livre-campo[aria-label="Redator"]');
+        campo?.scrollIntoView({ block: 'nearest' });
+        campo?.focus();
+      },
+      claquete ? 320 : 0,
+    );
+  const seletor = { praca: '.seletor-de-praca:not(.claquete-duracao):not(.claquete-classificacao)', duracao: '.claquete-duracao', classificacao: '.claquete-classificacao' }[qual];
   setTimeout(
     () => {
-      const botao = document.querySelector<HTMLButtonElement>('.claquete-da-escrita .seletor-de-praca:not(.claquete-duracao) > .escolha-no-balao') ?? document.querySelector<HTMLButtonElement>('.folha-escrita-praca .escolha-no-balao');
+      const botao = document.querySelector<HTMLButtonElement>(`.claquete-da-escrita ${seletor} > .escolha-no-balao`) ?? (qual === 'praca' ? document.querySelector<HTMLButtonElement>('.folha-escrita-praca .escolha-no-balao') : null);
       if (!botao) return;
       botao.scrollIntoView({ block: 'nearest' });
       botao.focus();
@@ -144,6 +158,7 @@ function abrirAPraca() {
     claquete ? 320 : 0,
   );
 }
+const abrirAPraca = () => abrirNaClaquete('praca');
 
 export function TelaDeEscrita({ id, voltar, rotuloDoVoltar, abrirNaRevisao, avisar, pessoa, topo, enviar, envio, abrirOEscrito, descartar }: Props) {
   const [leitura, setLeitura] = useState<Leitura | undefined>(undefined);
@@ -513,6 +528,16 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   }, [compartilhando]);
 
   const autor = inicial.criadoPor?.nome ?? meta.redator;
+  // o título, do campo da folha ou da claquete (19/12/2026: os dois o mesmo texto)
+  // na sala, o título vai pelo mapa "meta" dela, ao vivo para quem está junto
+  // 19/12/2026: sem praça ainda, a da claquete do título (ou a única de quem escreve) entra junto, mas só com a claquete
+  // inteira (até a data, "D/M" no fim): no meio da digitação, o "R" de "RIO…" ou o "SP" de "SPORTV" prenderiam a praça
+  // errada, e a praça que já não está vazia não volta a ser proposta (a revisão termonuclear, 19/12)
+  const mudarTitulo = (t: string) => {
+    const inteira = /\d{1,2}\/\d{1,2}\s*$/.test(t.trim());
+    const praca = inteira && !metaDeAgora().praca.trim() ? pracaProposta(t, minhasPracasNoPapel()) : null;
+    nucleo.mudarMeta(praca ? { titulo: t, praca } : { titulo: t });
+  };
   /** O "trocar" da claquete (#460): a claquete se escreve no título; a folha vai até ele, com o texto escolhido. */
   const irAoTitulo = () => {
     const t = titulo.current;
@@ -521,12 +546,19 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
     t.focus({ preventScroll: true });
     t.select();
   };
+  /** O clique na barra do preenchimento (19/12/2026): o título, a atração e a exibição se escrevem no título; a praça,
+      a duração e a classificação abrem o seletor delas na claquete. */
+  const irAoCampoDaClaquete = (campo: IdDoCampoDaClaquete) => {
+    if (campo === 'praca' || campo === 'redator' || campo === 'duracao' || campo === 'classificacao') return abrirNaClaquete(campo);
+    irAoTitulo();
+  };
   const claquete: ClaqueteNoLado = envio
     ? { meta, autor: autor ?? '', praca: meta.praca ?? '' }
     : {
         meta,
         autor: autor ?? '',
         trocar: irAoTitulo,
+        mudarTitulo: escreve && liberado ? mudarTitulo : undefined,
         // a duração e o selo vão pelo mapa "meta" da sala, como o título
         mudarMeta: escreve && liberado ? (parte) => nucleo.mudarMeta(parte) : undefined,
         praca: pracaTrocada || (meta.praca ?? ''),
@@ -553,8 +585,9 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
           <span className="escrita-so-lendo-curto">só lendo</span>
         )}
         <span className="espaco" />
-        {/* #192: comentar o trecho selecionado (também Ctrl+Alt+M), para toda pessoa que lê o roteiro */}
-        {comenta && (
+        {/* #192: comentar o trecho selecionado (também Ctrl+Alt+M). 19/12/2026: quem escreve comenta pelo clique direito,
+            pelo atalho e pelo "/comentario", e o botão sai do topo; fica só para quem lê e comenta, que não tem o menu */}
+        {comenta && !escreve && (
           <button
             type="button"
             className="botao escrita-comentar"
@@ -575,7 +608,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         </span>
         {meu ? (
           <span className="compartilhar escrita-visibilidade" ref={caixaDoPainel}>
-            <button type="button" className={`visibilidade ${publico ? 'publico' : ''}`} aria-haspopup="dialog" aria-expanded={compartilhando} onClick={() => setCompartilhando((v) => !v)}>
+            <button type="button" className={`visibilidade ${publico ? 'publico' : ''}`} aria-haspopup="dialog" aria-expanded={compartilhando} title={`${visibilidade}. Escolher quem vê o roteiro`} onClick={() => setCompartilhando((v) => !v)}>
               <Icone nome={publico ? 'olho' : 'cadeado'} tam={14} traco={2} />
               <span className="visibilidade-nome">{visibilidade}</span>
             </button>
@@ -588,7 +621,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         )}
         {/* o menu do roteiro (#231): a folha (#460), o exportar e o descartar, como o "···" da revisão */}
         <div className="exportar escrita-menu" ref={caixaDoMenu}>
-          <button type="button" id="escrita-mais" className="botao-icone mais-acoes" aria-haspopup="menu" aria-expanded={menuAberto} title="O roteiro" aria-label="O roteiro" onClick={() => setMenuAberto((v) => !v)}>
+          <button type="button" id="escrita-mais" className="botao-icone mais-acoes" aria-haspopup="menu" aria-expanded={menuAberto} title="Mais ações do roteiro: exportar, imprimir, descartar" aria-label="Mais ações do roteiro" onClick={() => setMenuAberto((v) => !v)}>
             <span aria-hidden="true">···</span>
           </button>
           {menuAberto && (
@@ -597,7 +630,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
               {!decupagemNaLateral && editor && (
                 <button type="button" role="menuitem" className="menu-item escrita-item-decupagem" onClick={() => (setMenuAberto(false), setDecupagemAberta(true))}>
                   <span className="selo">
-                    <Icone nome="relogio" tam={14} traco={2} />
+                    <Icone nome="decupagem" tam={14} traco={2} />
                   </span>
                   <span className="menu-texto">Decupagem</span>
                 </button>
@@ -614,16 +647,14 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
                 </button>
               )}
               {envio?.escreve && abrirOEscrito && <div className="menu-sep" />}
-              {paginasNoMenu && <FolhaNoMenu editor={editor} visao={visao} />}
+              {paginasNoMenu && <FolhaNoMenu editor={editor} />}
               {paginasNoMenu && <div className="menu-sep" />}
               <ExportarNoMenu nome={nomeDoArquivoDoEscrito(meta)} visao={visao} exportar={(saida) => void exportarComo(saida)} />
               {comoDescarta && <div className="menu-sep" />}
-              {comoDescarta && <button type="button" role="menuitem" className="menu-item alto escrita-descartar" onClick={descartarAgora}>
+              {/* 19/12/2026: uma linha só; o que acontece fica na dica (e a caixinha do desfazer aparece depois) */}
+              {comoDescarta && <button type="button" role="menuitem" className="menu-item escrita-descartar" title={comoDescarta === 'apagar' ? 'Sai de Roteiros para todos; dá para desfazer logo depois' : 'Ainda não foi enviado: sai de Roteiros; dá para desfazer logo depois'} onClick={descartarAgora}>
                 <span className="selo"><Icone nome="lixo" tam={15} traco={2} /></span>
-                <span className="menu-texto">
-                  <strong>{comoDescarta === 'apagar' ? 'Apagar o roteiro' : 'Descartar o roteiro'}</strong>
-                  <small>{comoDescarta === 'apagar' ? 'Sai de Roteiros para todos; dá para desfazer logo depois' : 'Ainda não foi enviado: sai de Roteiros; dá para desfazer logo depois'}</small>
-                </span>
+                <span className="menu-texto">{comoDescarta === 'apagar' ? 'Apagar o roteiro' : 'Descartar o roteiro'}</span>
               </button>}
             </div>
           )}
@@ -631,14 +662,14 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         {/* #425: o Mandar para aprovar, no lugar do Enviar (que volta depois de aprovado); espera o texto salvo */}
         {podeMandar && (
           <button type="button" className="botao primario escrita-enviar escrita-mandar" disabled={!liberado || !!aprovacao.agindo} aria-haspopup="dialog" aria-expanded={!!resumoDoMandar} data-falta={faltas.join(' ') || undefined} title={motivoDaFalta(faltas) || undefined} onClick={(e) => mandar(e.currentTarget)}>
-            <Icone nome="subir" tam={14} traco={2} />
+            <Icone nome="enviar" tam={14} traco={2} />
             <span className="escrita-enviar-nome">{aprovacao.agindo === 'mandar' ? 'Mandando…' : 'Mandar para aprovar'}</span>
           </button>
         )}
         {/* #194: o Enviar (e o Ctrl+Enter), na ponta */}
         {podeEnviar && (
           <button type="button" ref={botaoEnviar} className="botao primario escrita-enviar" disabled={!liberado} aria-keyshortcuts="Control+Enter" title={`${estadoDoEscrito === 'enviado' ? 'Enviar a versão nova' : 'Enviar para a fila'} (${atalho('Mod-Enter')})`} onClick={() => abrirEnviar()}>
-            <Icone nome="subir" tam={14} traco={2} />
+            <Icone nome="enviar" tam={14} traco={2} />
             <span className="escrita-enviar-nome">Enviar</span>
           </button>
         )}
@@ -663,6 +694,8 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
       {editor && escreve && !naFolha && <LinhaDosPalpitesDaFolha editor={editor} pedido={colou} avisar={avisar} />}
       <main className="escrita">
         <article data-visao={visao} className={`folha-escrita${naFolha ? ' modo-folha' : ''}${vazia ? ' vazia' : ''}${escreve ? '' : ' so-leitura'}${liberado ? '' : ' chegando'}`} aria-label={envio ? 'O último envio do roteiro' : 'Roteiro sendo escrito'} aria-busy={!liberado}>
+          {/* 19/12/2026: a barra fina do preenchimento da claquete, no alto da folha */}
+          {editor && !naFolha && <ProgressoDaClaquete meta={meta} editor={editor} ir={escreve && liberado ? irAoCampoDaClaquete : undefined} />}
           <CabecaDaFolha
             meta={meta}
             estadoDoEscrito={estadoDoEscrito}
@@ -671,7 +704,8 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
             tituloEditavel={escreve && liberado}
             pedeOTitulo={pedeOTitulo}
             // na sala, o título vai pelo mapa "meta" dela, ao vivo para quem está junto
-            mudarTitulo={(t) => nucleo.mudarMeta({ titulo: t })}
+            // 19/12/2026: sem praça ainda, a da claquete do título (ou a única de quem escreve) entra junto
+            mudarTitulo={mudarTitulo}
             irParaOTexto={() => editor?.commands.focus('start')}
             naFolha={naFolha}
             ultimoAprovado={!!envio}
@@ -692,11 +726,11 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
             <EditorContent editor={editor} />
             {/* #195: na folha vazia, começar de um arquivo ou de um texto colado */}
             {escreve && <ComecarNaFolha corpo={corpo} vazia={vazia} pode={liberado && !!editor} receber={receberDeFora} falhou={avisar} ultimo={aPartirDoUltimo} />}
-            {comenta && <ComentariosDaFolha id={inicial.id} editor={editor} eu={pessoa} avisar={avisar} pedido={pedidoDeComentario} contar={setAbertos} contarSugestoes={setSugestoes} guardarAncoras={!envio} semMargem={visao === 'colunas'} />}
+            {comenta && <ComentariosDaFolha id={inicial.id} editor={editor} eu={pessoa} avisar={avisar} pedido={pedidoDeComentario} contar={setAbertos} contarSugestoes={setSugestoes} guardarAncoras={!envio} />}
             {editor && <EscritaNaFolha editor={editor} escreve={escreve} palpites={!envio} ponte={ponte} arteAberta={arteAberta} abrirArte={setArteAberta} comentarOTexto={comentarOTexto} />}
           </div>
           {/* #460: na vista Folha, a Decupagem depois do texto, nas páginas */}
-          {naFolha && editor && <DecupagemNoFimDaFolha editor={editor} versao={lida} />}
+          {naFolha && editor && <DecupagemNoFimDaFolha editor={editor} versao={lida} origens={meta.origensDosTcs} />}
         </article>
         <LadoDaEscrita
           id={inicial.id}

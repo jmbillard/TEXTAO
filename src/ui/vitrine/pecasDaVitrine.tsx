@@ -502,7 +502,7 @@ function MenusDaFolha() {
         itens={[
           { nome: 'Copiar', icone: 'copiar', atalho: 'Ctrl+C', fazer: nada },
           { nome: 'Arte', icone: 'arte', tipo: 'arte', atalho: 'Ctrl+U', separar: true, grupo: 'Marcar o selecionado', fazer: nada },
-          { nome: 'Timecode', icone: 'relogio', tipo: 'edicao', fazer: nada },
+          { nome: 'Timecode', icone: 'timecode', tipo: 'edicao', fazer: nada },
           ...tipos.map((t, i) => ({ ...t, separar: i === 0, grupo: i === 0 ? 'Tipo do trecho' : undefined, marcado: i === 1, palpite: i === 1, fazer: nada })),
           { nome: 'Selecionar tudo', icone: 'selecionarTudo', atalho: 'Ctrl+A', separar: true, fazer: nada },
         ]}
@@ -1604,6 +1604,8 @@ export const VITRINE: Record<string, NaVitrine> = {
     ],
   },
   CampoDoCadastro: { grupo: 'campos', variacoes: [v('o campo', () => <CampoDoCadastro rotulo="Título" valor="Filme de Exemplo" guardar={async () => {}} />), v('número', () => <CampoDoCadastro rotulo="Ano" valor="2026" numero guardar={async () => {}} />)] },
+  DialogoDoArquivo: { grupo: 'campos', sem: 'Abre a partir de um arquivo escolhido no computador (o File do navegador, com a miniatura lida dele) ou do lápis de um item dos Arquivos da escrita; a vitrine não tem esse arquivo nem a folha.' },
+  NomeLivre: { grupo: 'campos', sem: 'Vive na claquete preta da escrita: o campo claro sobre o preto, e a vitrine da Claquete não monta a escrita com o redator.' },
   EscolhaDeNome: {
     grupo: 'campos',
     variacoes: [
@@ -1797,6 +1799,7 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('a seta na ponta', () => <ComAlternar>{(r, alt) => <CabecaQueRecolhe id="vitrine-cabeca-ponta" corpo="vitrine-corpo-ponta" titulo="Chegou" icone="baixar" n={2} seta="na-ponta" recolhido={r} alternar={alt} />}</ComAlternar>, { largo: true }),
     ],
   },
+  ProgressoDaClaquete: { grupo: 'estado', sem: 'Lê o texto vivo do editor da folha (a duração e a classificação também vêm do texto): só existe com a folha de escrita aberta.' },
   ReguaDoTempo: {
     grupo: 'card',
     variacoes: [

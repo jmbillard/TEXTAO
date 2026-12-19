@@ -6,7 +6,7 @@ import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useR
 import type { Meta, SugestaoRedator } from '../modelo/tipos';
 import type { EstadoDoRedator } from '../modelo/redator';
 import { IconeDoSeletor } from './IconeDoSeletor';
-import { atracoesDaKeyEmConflito, claquetePadrao, programasConhecidos, semAcento, SELOS } from '../modelo/vocabularios';
+import { atracoesDaKeyEmConflito, claquetePadrao, programasConhecidos, redatoresConhecidos, semAcento, SELOS } from '../modelo/vocabularios';
 import { useTelaDeCelular } from './faixa';
 import { pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
 import { atalho, dataCurtaComDia, dataPorExtenso, ehMac, semMovimento, textoDaExibicao } from './util';
@@ -1035,6 +1035,96 @@ export interface NaEscrita {
   pracaPedida?: boolean;
   /** a classificação só aparece quando o texto traz o selo (ou ele ficou escolhido): `dados.selo` */
   mudarSelo?: (selo: string) => void;
+  /** 19/12/2026 (Jean: "tudo funcione como um editor de verdade"): a atração escolhida da lista vale sobre a lida do
+      título, como na revisão; o redator sai do cadastro do Teable (ou um nome fora dele) */
+  mudarAtracao?: (programa: string) => void;
+  mudarRedator?: (redator: string) => void;
+  /** 19/12/2026 (Jean: "esse campo e o título precisam sempre estar com o mesmo texto e ser possível editar por qualquer
+      um deles"): a claquete se escreve ali mesmo, no lugar do "trocar", e o que se escreve é o título */
+  mudarClaquete?: (texto: string) => void;
+  /** a atração escolhida não é a do título: a claquete que vai no envio (`para`) troca a do título (`de`) */
+  claqueteDaAtracao?: { de: string; para: string };
+}
+
+/**
+ * O nome livre com sugestões (19/12/2026, Jean: "o nome do redator tem que ser livre e sugerir autocompletar"; sem
+ * login nesta avaliação, quem escreve digita o próprio nome): o campo de texto na claquete, e embaixo, enquanto se
+ * digita, os nomes da lista (o cadastro dos redatores do Teable) que batem, sem acento. As setas marcam, o Enter ou o
+ * clique escolhe, o Esc fecha a lista; sair do campo guarda o que está escrito, na lista ou não.
+ */
+export function NomeLivre({ rotulo, valor, opcoes, mudar, vazio }: { rotulo: string; valor: string; opcoes: () => string[]; mudar: (v: string) => void; vazio?: string }) {
+  const [texto, setTextoNaTela] = useState(valor);
+  // o texto de agora também num ref: o sair do campo que vem logo depois do Enter guarda o escolhido, não o digitado
+  const agora = useRef(valor);
+  const setTexto = (v: string) => {
+    agora.current = v;
+    setTextoNaTela(v);
+  };
+  const [aberta, setAberta] = useState(false);
+  const [marcado, setMarcado] = useState(-1);
+  useEffect(() => {
+    agora.current = valor;
+    setTextoNaTela(valor);
+  }, [valor]);
+  const t = semAcento(texto.trim());
+  const sugestoes = useMemo(() => (t ? opcoes().filter((o) => semAcento(o).includes(t) && o !== texto.trim()).slice(0, 8) : []), [t, texto, opcoes]);
+  // o Enter guarda e o sair do campo, logo depois, guardaria de novo: o último guardado não se repete
+  const guardado = useRef(valor);
+  useEffect(() => {
+    guardado.current = valor;
+  }, [valor]);
+  const guardar = (v: string) => {
+    const limpo = v.trim();
+    setTexto(limpo);
+    setAberta(false);
+    if (limpo === guardado.current) return;
+    guardado.current = limpo;
+    mudar(limpo);
+  };
+  return (
+    <div className="escolha-nome nome-livre">
+      <input
+        className="nome-livre-campo"
+        value={texto}
+        placeholder={vazio}
+        aria-label={rotulo}
+        role="combobox"
+        aria-expanded={aberta && sugestoes.length > 0}
+        aria-autocomplete="list"
+        autoComplete="off"
+        spellCheck={false}
+        onChange={(e) => (setTexto(e.target.value), setAberta(true), setMarcado(-1))}
+        onBlur={() => guardar(agora.current)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            if (!sugestoes.length) return;
+            e.preventDefault();
+            setAberta(true);
+            setMarcado((m) => (e.key === 'ArrowDown' ? (m + 1) % sugestoes.length : (m - 1 + sugestoes.length) % sugestoes.length));
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            if (e.repeat) return;
+            guardar(aberta && marcado >= 0 ? sugestoes[marcado] : texto);
+            e.currentTarget.blur();
+          } else if (e.key === 'Escape' && aberta) {
+            e.stopPropagation();
+            setAberta(false);
+          }
+        }}
+      />
+      {aberta && sugestoes.length > 0 && (
+        <div className="escolha-nome-menu nome-livre-menu">
+          <ul role="listbox" aria-label={`${rotulo}: sugestões`}>
+            {sugestoes.map((o, i) => (
+              <li key={o} role="option" aria-selected={i === marcado} className={i === marcado ? 'marcado' : ''} onPointerEnter={() => setMarcado(i)} onPointerDown={(e) => (e.preventDefault(), guardar(o))}>
+                {o}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** As durações de sempre, em segundos; qualquer outra se escreve na busca. */
@@ -1062,14 +1152,36 @@ function SeloDaClassificacao({ selo }: { selo: string }) {
  * redator (só para ler), a praça, a duração (qualquer valor, como no roteiro: 37'', 1'15'') e a classificação, que só
  * aparece com o selo. No celular, recolhida, fica só a cabeça com o resumo.
  */
-function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite, mudarDuracao, escolherPraca, pracaTravada, pracaPedida, mudarSelo }: { dados: DadosClaquete } & NaEscrita) {
+function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite, mudarDuracao, escolherPraca, pracaTravada, pracaPedida, mudarSelo, mudarAtracao, mudarRedator, mudarClaquete, claqueteDaAtracao }: { dados: DadosClaquete } & NaEscrita) {
   const nome = dados.claquete.trim();
   const duracao = dados.duracaoAlvoSeg ?? null;
   const selo = dados.selo ?? '';
   const resumo = [dados.praca, duracao ? `${comoDuracao(duracao)}${duracaoPalpite ? ' ?' : ''}` : '', dados.programa].filter(Boolean).join(' · ');
   const opcoesDaDuracao = [...DURACOES, ...(duracao && !DURACOES.includes(duracao) ? [duracao] : [])].sort((a, b) => a - b).map((d) => ({ id: String(d), nome: comoDuracao(d) }));
-  const texto = <span className={nome ? 'claquete-nome-texto' : 'claquete-nome-texto vago'}>{nome || 'escreva no título'}</span>;
-  const nomeNaCabeca = (
+  // 19/12/2026 (Jean: trocar a atração precisa marcar a claquete): com a atração escolhida fora do título, a claquete
+  // mostra a que vai no envio, marcada, e a dica diz o que o título diz
+  const texto = claqueteDaAtracao ? (
+    <span className="claquete-nome-texto trocada" title={`Pela atração escolhida. O título diz ${claqueteDaAtracao.de}`}>
+      {claqueteDaAtracao.para}
+    </span>
+  ) : (
+    <span className={nome ? 'claquete-nome-texto' : 'claquete-nome-texto vago'}>{nome || 'escreva no título'}</span>
+  );
+  // a claquete e o título, o mesmo texto: escrever num muda o outro. A atração escolhida que pede outra claquete fica
+  // marcada no campo, com a dica do que ela pede
+  const campo = mudarClaquete && (
+    <input
+      className={`nome-livre-campo claquete-nome-livre${claqueteDaAtracao ? ' trocada' : ''}`}
+      value={dados.claquete}
+      placeholder="KEY(COMPLEMENTO)D/M"
+      aria-label="Claquete"
+      autoComplete="off"
+      spellCheck={false}
+      title={claqueteDaAtracao ? `A atração escolhida pede ${claqueteDaAtracao.para}` : 'A claquete é o título do roteiro: mudar aqui muda lá'}
+      onChange={(e) => mudarClaquete(e.target.value)}
+    />
+  );
+  const nomeNaCabeca = campo || (
     <>
       {texto}
       {trocar && (
@@ -1087,7 +1199,9 @@ function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite,
       resumo={resumo}
       nome={nomeNaCabeca}
       nomeNoCelular={
-        trocar ? (
+        campo ? (
+          campo
+        ) : trocar ? (
           <button type="button" className="claquete-linha-de-toque" onClick={trocar}>
             {texto}
             <Icone nome="direita" tam={14} />
@@ -1099,11 +1213,20 @@ function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite,
     >
       <div className="campo-c largo claquete-atracao">
         <small>Atração</small>
-        <div className={dados.programa ? '' : 'vago'}>{dados.programa || 'pelo título'}</div>
+        {mudarAtracao ? (
+          // 19/12/2026 (Jean): texto livre que se completa com o banco de atrações; a atração nova se escreve inteira
+          <NomeLivre rotulo="Atração" valor={dados.programa ?? ''} opcoes={() => programasConhecidos().map((p) => p.nome)} mudar={mudarAtracao} vazio="atração?" />
+        ) : (
+          <div className={dados.programa ? '' : 'vago'}>{dados.programa || 'pelo título'}</div>
+        )}
       </div>
       <div className="campo-c">
         <small>Redator</small>
-        <div className="claquete-redator">{dados.redator || 'quem escreve?'}</div>
+        {mudarRedator ? (
+          <NomeLivre rotulo="Redator" valor={dados.redator ?? ''} opcoes={redatoresConhecidos} mudar={mudarRedator} vazio="redator?" />
+        ) : (
+          <div className="claquete-redator">{dados.redator || 'redator?'}</div>
+        )}
       </div>
       <PracaDaClaquete valor={dados.praca ?? ''} escolher={escolherPraca} travada={pracaTravada} atencao={pracaPedida} />
       <div className="campo-c" data-palpite={duracaoPalpite || undefined}>
@@ -1118,7 +1241,7 @@ function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite,
             noPeNoCelular
             rotulo={duracaoPalpite ? 'Duração (palpite do texto)' : 'Duração'}
             titulo="Duração da chamada"
-            vazio="tempo?"
+            vazio="duração?"
             disabled={!mudarDuracao}
             largura={240}
             alvoDeToque
@@ -1130,18 +1253,23 @@ function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite,
           )}
         </span>
       </div>
-      {selo && (
-        <div className="campo-c largo">
+      {/* 19/12/2026: para quem escreve, a classificação aparece também sem o selo, para escolher (a barra do
+          preenchimento a conta) */}
+      {/* 19/12/2026 (Jean): a duração e a classificação lado a lado. Os campos vazios dizem o nome do campo com a
+          interrogação, no mesmo padrão (atração?, redator?, praça?, duração?, classificação?) */}
+      {(selo || mudarSelo) && (
+        <div className="campo-c">
           <small>Classificação</small>
           <span className="claquete-linha">
-            <SeloDaClassificacao selo={selo} />
+            {selo && <SeloDaClassificacao selo={selo} />}
             <EscolhaNoBalao
-              className="seletor-de-praca praca-c"
+              className="seletor-de-praca praca-c claquete-classificacao"
               valor={selo}
               opcoes={SELOS.filter((x) => x !== 'Sem selo').map((x) => ({ id: x, nome: x === SELO_A_VERIFICAR ? 'Verificar' : x }))}
               escolher={(x) => mudarSelo?.(x)}
               noPeNoCelular
               rotulo="Classificação indicativa"
+              vazio="classificação?"
               disabled={!mudarSelo}
               largura={220}
               alvoDeToque

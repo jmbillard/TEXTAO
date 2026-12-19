@@ -87,7 +87,7 @@ export function ListaDosTurnos({ qual = 'edicao', turnos, podeMudar, mudar }: Pr
                     {!versoes && <small className={h && !horarioEntendido(h) ? 'erro' : ''}>{!h ? 'sem horário' : horarioEntendido(h) ? (h.padrao !== t.horario.trim() ? `grava ${h.padrao}` : h.viraODia ? 'vira o dia' : '') : h.erro}</small>}
                   </span>
                   <button type="button" className="botao-icone pequeno" aria-label={`Tirar ${t.nome || textos.vazio}`} title={DICA_DO_TIRAR[qual]} onClick={() => mudar(turnos.filter((_, k) => k !== i))}>
-                    <Icone nome="fechar" tam={13} />
+                    <Icone nome="lixo" tam={13} />
                   </button>
                 </>
               ) : (

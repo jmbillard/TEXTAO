@@ -1085,7 +1085,7 @@ function CelulaDaPosicao({ p, dia, posicoes, turnos, editores, ilhas, costume, m
         {/* fora do Tab: do editor, o Tab vai direto ao horário */}
         {/* a posição com claquete de outra praça (#212) não sai: tirar levaria a claquete junto */}
         {pode.escala && <button type="button" tabIndex={-1} className="botao-icone pequeno montar-tirar" title={travaDaPosicao ? `Tem claquete de outra praça. ${motivoEscrito(travaDaPosicao)}.` : 'Tirar esta posição'} aria-label="Tirar esta posição" disabled={!!travaDaPosicao} onClick={tirar}>
-          <Icone nome="fechar" tam={13} />
+          <Icone nome="lixo" tam={13} />
         </button>}
       </div>
       <div className="montar-sob">

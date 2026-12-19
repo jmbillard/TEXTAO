@@ -14,7 +14,7 @@ import { useMedia } from './useMedia';
 /* O que fica fora do texto na folha de escrita (#460), com as peças da revisão: o minimapa (`MinimapaDoRoteiro`) na
    coluna à esquerda da folha, cobrindo a folha inteira, as páginas A4 (`useFolhasA4` e `FundoDasFolhas`: o corte, o
    respiro e a sombra) e a grade dos pontos. As páginas valem no texto corrido (no Texto e na Folha); nas colunas, a
-   folha é sempre contínua. No celular e no toque, a folha é sempre contínua, e o minimapa não aparece. A escolha
+   folha também tem páginas (19/12/2026), com as duas colunas quebrando juntas. No celular e no toque, a folha é sempre contínua, e o minimapa não aparece. A escolha
    Páginas | Contínua é a mesma folha da revisão (`roteiro.folha`), lembrada por pessoa. */
 
 /** Abaixo do computador (a A4 encolhida dava páginas de poucas linhas) e no toque: a folha é sempre contínua. */
@@ -30,13 +30,13 @@ export const usePaginasNaEscrita = () => !useMedia(SEM_PAGINAS);
 /** A folha de escrita, achada pelo editor. */
 const folhaDe = (editor: Editor) => (editor.view.dom as HTMLElement).closest<HTMLElement>('article.folha-escrita');
 
-/** A linha "Folha" do "···" da escrita: Páginas | Contínua (o `SeletorDaFolha` na forma do menu). Nas colunas, a folha
-    é sempre contínua, e a linha diz isso. A troca anima como na revisão: a folha se corta nas páginas, ou elas se juntam. */
-export function FolhaNoMenu({ editor, visao }: { editor: Editor | null; visao: Visao }) {
+/** A linha "Folha" do "···" da escrita: Páginas | Contínua (o `SeletorDaFolha` na forma do menu), no Texto e nas
+    Colunas. A troca anima como na revisão: a folha se corta nas páginas, ou elas se juntam. */
+export function FolhaNoMenu({ editor }: { editor: Editor | null }) {
   const folha = useFolhaEscolhida();
   const escolher = (f: FolhaDoRoteiro) => {
     if (f === folha) return;
-    const el = editor && !editor.isDestroyed && visao === 'texto' ? folhaDe(editor) : null;
+    const el = editor && !editor.isDestroyed ? folhaDe(editor) : null;
     trocarAFolha(el, f === 'a4' ? 'separar' : 'juntar', () => flushSync(() => void lembrarFolha(f)));
   };
   return (
@@ -45,7 +45,6 @@ export function FolhaNoMenu({ editor, visao }: { editor: Editor | null; visao: V
         <span className="folha-no-menu-rotulo">Folha</span>
         <SeletorDaFolha folha={folha} mudar={escolher} noMenu />
       </div>
-      {visao === 'colunas' && <p className="folha-no-menu-nota">Nas colunas, a folha é sempre contínua.</p>}
     </>
   );
 }
@@ -56,25 +55,22 @@ export type SaidaDaFolha = 'docx' | 'pdf' | 'lista' | 'json';
 
 /** A linha "Exportar" do "···" da escrita: um título de grupo e as quatro saídas. */
 export function ExportarNoMenu({ nome, visao, exportar }: { nome: string; visao: Visao; exportar: (saida: SaidaDaFolha) => void }) {
-  const itens: { saida: SaidaDaFolha; icone: NomeIcone; titulo: string; arquivo?: string; dica?: string }[] = [
-    { saida: 'docx', icone: 'arquivo', titulo: 'Roteiro em Word', arquivo: `${nome}.docx`, dica: `Igual à Folha, em ${visao === 'colunas' ? 'colunas' : 'texto'}` },
+  // 19/12/2026 ("muito texto nesse menu"): uma linha por item; o arquivo e o que ele leva ficam na dica
+  const itens: { saida: SaidaDaFolha; icone: NomeIcone; titulo: string; dica?: string }[] = [
+    { saida: 'docx', icone: 'arquivo', titulo: 'Roteiro em Word', dica: `${nome}.docx: igual à Folha, em ${visao === 'colunas' ? 'colunas' : 'texto'}` },
     { saida: 'pdf', icone: 'imprimir', titulo: 'Imprimir ou salvar em PDF' },
     { saida: 'lista', icone: 'copiar', titulo: 'Copiar lista de artes' },
-    { saida: 'json', icone: 'arquivo', titulo: 'Dados do roteiro', arquivo: `${nome}.json`, dica: 'Os trechos, os tipos e a claquete, para outro programa' },
+    { saida: 'json', icone: 'arquivo', titulo: 'Dados do roteiro', dica: `${nome}.json: os trechos, os tipos e a claquete, para outro programa` },
   ];
   return (
     <div className="exportar-no-menu" role="group" aria-label="Exportar">
       <p className="folha-no-menu-rotulo exportar-no-menu-titulo">Exportar</p>
       {itens.map((i) => (
-        <button key={i.saida} type="button" role="menuitem" className={`menu-item${i.arquivo ? ' alto' : ''}`} data-saida={i.saida} onClick={() => exportar(i.saida)}>
+        <button key={i.saida} type="button" role="menuitem" className="menu-item" data-saida={i.saida} title={i.dica} onClick={() => exportar(i.saida)}>
           <span className="selo">
             <Icone nome={i.icone} tam={14} traco={2} />
           </span>
-          <span className="menu-texto">
-            {i.arquivo ? <strong>{i.titulo}</strong> : i.titulo}
-            {i.arquivo && <small className="exportar-no-menu-arquivo">{i.arquivo}</small>}
-            {i.dica && <small>{i.dica}</small>}
-          </span>
+          <span className="menu-texto">{i.titulo}</span>
         </button>
       ))}
     </div>
@@ -95,7 +91,9 @@ export function ForaDaFolha({ editor, visao, naFolha, celular }: { editor: Edito
   useEffect(() => setVersao((v) => v + 1), [visao, naFolha]);
   const paginasAqui = usePaginasNaEscrita();
   const escolhida = useFolhaEscolhida();
-  const paginas = useFolhasA4({ editor, folha, ligado: !!artigo && visao === 'texto' && paginasAqui && escolhida === 'a4', versao });
+  // 19/12/2026 (Jean: "não faz sentido ter a opção de imprimir e não ver como fica na tela"): as páginas também nas
+  // Colunas, com as duas colunas quebrando juntas
+  const paginas = useFolhasA4({ editor, folha, ligado: !!artigo && paginasAqui && escolhida === 'a4', versao, grade: visao === 'colunas' });
   // a cada render: a classe da folha é da TelaDeEscrita, e a troca dela (o modo Folha, a chegada) tirava a das páginas
   useLayoutEffect(() => {
     const a = folha.current;

@@ -55,6 +55,9 @@ const celulaVazia = (linha: number, coluna: string, vao: number) => () => {
   el.className = 'celula-vazia';
   el.dataset.coluna = coluna;
   el.style.gridRow = `${linha} / span ${vao}`;
+  // a linha da grade também num atributo: o CSS que tira o fio da primeira linha não depende de como o navegador escreve o
+  // style (19/12/2026, Jean: a linha dupla embaixo de Vídeo)
+  el.dataset.linha = String(linha);
   el.contentEditable = 'false';
   el.title = coluna === 'video' ? 'Clique para escrever no vídeo desta linha' : 'Clique para escrever no áudio desta linha';
   return el;
@@ -67,6 +70,9 @@ const tcNoVideo = (linha: number, vao: number, pos: number, tcs: ReturnType<type
   el.className = 'tc-no-video';
   el.dataset.coluna = 'video';
   el.style.gridRow = `${linha} / span ${vao}`;
+  // a linha da grade também num atributo: o CSS que tira o fio da primeira linha não depende de como o navegador escreve o
+  // style (19/12/2026, Jean: a linha dupla embaixo de Vídeo)
+  el.dataset.linha = String(linha);
   el.contentEditable = 'false';
   tcs.forEach((t, i) => {
     const linhaDoTc = document.createElement('span');
@@ -141,6 +147,7 @@ function decorar(state: EditorState, ativo: boolean): Estado {
       'data-coluna': l.coluna,
       class: ['na-grade', l.abre ? 'abre' : '', l.fecha ? 'fecha' : '', comTc ? 'com-tc' : ''].filter(Boolean).join(' '),
       style: `grid-row: ${l.linha} / span ${l.vao}`,
+      'data-linha': String(l.linha),
       ...par,
     });
   });
@@ -264,7 +271,17 @@ export function mudarVisao(editor: Editor, visao: Visao, junto?: () => void) {
   const { view } = editor;
   if ((chave.getState(view.state)?.ativo ?? false) === (visao === 'colunas')) return junto?.();
   const antes = medir(view);
-  const ancora = acharAncora([...view.dom.children].filter((el): el is HTMLElement => el instanceof HTMLElement));
+  const blocos = [...view.dom.children].filter((el): el is HTMLElement => el instanceof HTMLElement);
+  // o trecho do cursor, se está na tela; senão, o do meio da tela (o que se lê), não o do alto
+  let doCursor: HTMLElement | null = null;
+  try {
+    const { node } = view.domAtPos(view.state.selection.from);
+    const el = node instanceof HTMLElement ? node : node.parentElement;
+    doCursor = blocos.find((b) => b === el || b.contains(el)) ?? null;
+  } catch {
+    // sem posição: o do meio
+  }
+  const ancora = acharAncora(blocos, { preferido: doCursor, noMeio: true });
   view.dispatch(view.state.tr.setMeta(chave, visao === 'colunas').setMeta('addToHistory', false));
   junto?.();
   // o trecho à vista fica no lugar da tela (a rolagem anda o tanto que ele andou); o FLIP parte de onde cada um estava
@@ -543,7 +560,7 @@ export const NO_OUTRO_LADO: Record<Lado, readonly NoOutroLado[]> = {
     { id: 'producao', nome: 'Produção', tipo: 'producao' },
     { id: 'timecode', nome: 'Timecode', tipo: 'edicao' },
     { id: 'arquivo', nome: 'Arquivo na rede', tipo: 'edicao' },
-    { id: 'recado', nome: 'Recado', tipo: 'comentario' },
+    { id: 'recado', nome: 'Design', tipo: 'comentario' },
   ],
   audio: [
     { id: 'locucao', nome: 'Locução', tipo: 'locucao' },

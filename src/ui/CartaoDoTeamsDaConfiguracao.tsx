@@ -82,7 +82,7 @@ export function ListaDosHorarios({ horarios, podeMudar, mudar }: Props) {
                   </span>
                   <EscolhaNoBalao className="cfg-teams-pauta" rotulo={`Pauta das ${h.hora || 'horas'}`} titulo="Pauta do cartão" valor={h.pauta} opcoes={PAUTAS_DO_CARTAO} escolher={(v) => trocar(i, { pauta: v === 'amanha' ? 'amanha' : 'hoje' })} />
                   <button type="button" className="botao-icone pequeno" aria-label={`Tirar as ${h.hora || 'horas'}`} onClick={() => mudar(horarios.filter((_, k) => k !== i))}>
-                    <Icone nome="fechar" tam={13} />
+                    <Icone nome="lixo" tam={13} />
                   </button>
                 </>
               ) : (

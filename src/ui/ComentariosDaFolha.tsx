@@ -4,7 +4,7 @@ import type { Editor } from '@tiptap/react';
 import { comentar, decidirSugestao, lerComentarios, marcarVisto, ouvirComentarios, refazerAncoras, resolverComentario, responder, type ComentariosLidos } from '../dados/comentarios';
 import { aplicarSugestao } from '../editor/sugestoes';
 import { textoCorrido } from '../editor/comentarios';
-import { ancorasGuardadas, ancorasRefeitas, ancoraDaSelecao, ativarComentario, definirAncoras, faixasDosComentarios } from '../editor/comentarios';
+import { ancorasGuardadas, ancorasRefeitas, ancoraDaSelecao, ativarComentario, definirAncoras, definirFechados, faixasDosComentarios, numerosDosComentarios } from '../editor/comentarios';
 import { acharAncora, fiosDosComentarios, podeResolver, type Ancora, type Comentario, type Fio, type Quem } from '../modelo/comentarios';
 import type { Pessoa } from '../modelo/tipos';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
@@ -25,12 +25,21 @@ import './comentarios.css';
 
 /** O id do comentário que está sendo escrito (ainda sem id do servidor). */
 const NOVO = 'novo';
-/** A folha larga o bastante para a margem dos balões. */
-const TELA_LARGA = '(min-width: 1440px)';
-/** O respiro entre dois balões empilhados. */
-const VAO = 10;
 /** Quanto a folha espera, depois da última tecla, para guardar as âncoras refeitas. */
 const ANCORAS_MS = 1500;
+
+/** Os comentários que a pessoa fechou neste roteiro, neste navegador (19/12/2026): o id e quantas mensagens o fio tinha
+    ao fechar. A resposta que chega depois traz o balão de volta. */
+const chaveDosFechados = (id: string) => `promeiro.comentarios.fechados.${id}`;
+function lerFechados(id: string): Record<string, number> {
+  try {
+    const x = JSON.parse(localStorage.getItem(chaveDosFechados(id)) ?? '{}');
+    return x && typeof x === 'object' ? x : {};
+  } catch {
+    return {};
+  }
+}
+const mensagensDoFio = (f: Fio) => 1 + f.respostas.length;
 
 interface Props {
   id: string;
@@ -45,19 +54,20 @@ interface Props {
   contarSugestoes?: (n: number) => void;
   /** quem escreve guarda as âncoras refeitas quando o texto muda; o envio lido pela Pauta (#197) não é o texto vivo */
   guardarAncoras?: boolean;
-  /** a folha não guarda a margem dos balões (nas colunas, #460): eles abrem por cima, como na tela estreita */
-  semMargem?: boolean;
 }
 
-export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, contarSugestoes, guardarAncoras = true, semMargem = false }: Props) {
+export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, contarSugestoes, guardarAncoras = true }: Props) {
   const [lidos, setLidos] = useState<ComentariosLidos | null>(null);
   const [novo, setNovo] = useState<{ ancora: Ancora } | null>(null);
   const [ativo, setAtivo] = useState<string | null>(null);
+  // 19/12/2026: fechar um comentário (o × ou o Esc) tira o balão dele da página; o trecho fica com a bolinha amarela,
+  // e o clique nele abre o balão no mesmo lugar
+  const [fechados, setFechados] = useState<Record<string, number>>(() => lerFechados(id));
+  useEffect(() => setFechados(lerFechados(id)), [id]);
   // os balões com aviso em que a pessoa já mexeu aqui: a bolinha some
   const [mexidos, setMexidos] = useState<Set<string>>(() => new Set());
   const [caixinha, setCaixinha] = useState<Desfazivel | null>(null);
   const [, redesenhar] = useState(0);
-  const larga = useMedia(TELA_LARGA) && !semMargem;
   // no celular, o balão aberto é a folha de baixo: vai para o corpo da página, fora da folha que anima (o transform dela
   // prenderia o position: fixed)
   const celular = useMedia(TELA_DE_CELULAR);
@@ -89,6 +99,29 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
   const fios = useMemo(() => fiosDosComentarios(lidos?.comentarios ?? []).filter((f) => !f.resolvido && f.ancora), [lidos]);
   // as sugestões da revisão (#196) moram junto (os mesmos balões, a mesma âncora e o mesmo aviso), mas contam à parte
   const nSugestoes = fios.filter((f) => f.sugestao).length;
+  // os fechados: sem o balão enquanto nenhuma mensagem nova chegar no fio (e fora o aberto agora)
+  const escondidos = useMemo(() => new Set(fios.filter((f) => f.id in fechados && fechados[f.id] >= mensagensDoFio(f)).map((f) => f.id)), [fios, fechados]);
+  const chaveDosEscondidos = [...escondidos].sort().join(',');
+  useEffect(() => {
+    if (editor && !editor.isDestroyed) definirFechados(editor.view, chaveDosEscondidos ? chaveDosEscondidos.split(',') : []);
+  }, [editor, chaveDosEscondidos]);
+  /** Fecha o balão aberto e o tira da página (a bolinha amarela fica no trecho). */
+  const fecharOBalao = (c: string | null) => {
+    setAtivo(null);
+    const f = c ? fios.find((x) => x.id === c) : null;
+    if (!f) return;
+    const n = { ...fechados, [f.id]: mensagensDoFio(f) };
+    setFechados(n);
+    try {
+      // só os que ainda estão abertos no roteiro (o resolvido sai)
+      localStorage.setItem(chaveDosFechados(id), JSON.stringify(Object.fromEntries(Object.entries(n).filter(([k]) => fios.some((x) => x.id === k)))));
+    } catch {
+      /* sem o armazenamento do navegador, fica só nesta visita */
+    }
+  };
+  // o Esc fecha pelo mesmo caminho, com os fios de agora
+  const fecharAgora = useRef(fecharOBalao);
+  fecharAgora.current = fecharOBalao;
   useEffect(() => contar?.(fios.length - nSugestoes), [fios.length, nSugestoes, contar]);
   useEffect(() => contarSugestoes?.(nSugestoes), [nSugestoes, contarSugestoes]);
 
@@ -146,8 +179,22 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
       const c = alvo?.getAttribute('data-comentario');
       if (c && c !== NOVO) abrir(c);
     };
+    // 19/12/2026 (a análise de UI): pelo teclado também; as setas (e o Home, o End, o Page) que levam o cursor para dentro
+    // do trecho grifado abrem o balão dele. Digitar não abre: o balão não aparece no meio da escrita
+    const NAVEGA = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']);
+    const tecla = (e: KeyboardEvent) => {
+      if (!NAVEGA.has(e.key) || !editor || editor.isDestroyed || !editor.state.selection.empty) return;
+      const { node } = editor.view.domAtPos(editor.state.selection.from);
+      const el = node instanceof Element ? node : node.parentElement;
+      const c = el?.closest?.('[data-comentario]')?.getAttribute('data-comentario');
+      if (c && c !== NOVO && c !== ativo) abrir(c);
+    };
     dom.addEventListener('click', clique);
-    return () => dom.removeEventListener('click', clique);
+    dom.addEventListener('keyup', tecla);
+    return () => {
+      dom.removeEventListener('click', clique);
+      dom.removeEventListener('keyup', tecla);
+    };
   });
 
   const abrir = (c: string | null) => {
@@ -182,7 +229,13 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
   // o Esc fecha o balão aberto
   useEffect(() => {
     if (!ativo) return;
-    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && setAtivo(null);
+    // e devolve o foco ao texto, quando ele estava no balão (19/12/2026)
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const noBalao = !!(document.activeElement as HTMLElement | null)?.closest?.('.balao-comentario');
+      fecharAgora.current(ativo);
+      if (noBalao && editor && !editor.isDestroyed) editor.view.focus();
+    };
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
   }, [ativo]);
@@ -315,18 +368,18 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
       }))
       .sort((a, b) => a.d - b.d);
     const novosTops: Record<string, number> = {};
-    if (!larga) {
-      // estreita: só o aberto, logo abaixo da linha do trecho
-      const a = ordem.find((o) => o.c === aberto);
-      if (a) novosTops[a.c] = a.d + 30;
-    } else {
-      const k = Math.max(
-        0,
-        ordem.findIndex((o) => o.c === aberto),
-      );
-      if (ordem.length) novosTops[ordem[k].c] = ordem[k].d;
-      for (let i = k - 1; i >= 0; i--) novosTops[ordem[i].c] = Math.min(ordem[i].d, novosTops[ordem[i + 1].c] - ordem[i].h - VAO);
-      for (let i = k + 1; i < ordem.length; i++) novosTops[ordem[i].c] = Math.max(ordem[i].d, novosTops[ordem[i - 1].c] + ordem[i - 1].h + VAO);
+    // só o aberto, logo abaixo da última linha do trecho (19/12/2026, Jean: o balão pode cobrir o texto, mas nunca o
+    // trecho que ele comenta)
+    const a = ordem.find((o) => o.c === aberto);
+    if (a) {
+      const f = faixas.get(a.c);
+      let embaixo = a.d + 30;
+      try {
+        if (f) embaixo = Math.max(embaixo, editor.view.coordsAtPos(f.ate).bottom - topo + 8);
+      } catch {
+        // a posição saiu do texto: fica a de baixo da primeira linha
+      }
+      novosTops[a.c] = embaixo;
     }
     const igual = Object.keys(novosTops).length === Object.keys(tops).length && Object.entries(novosTops).every(([c, t]) => Math.abs((tops[c] ?? -1e9) - t) < 0.5);
     if (!igual) setTops(novosTops);
@@ -334,10 +387,12 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
 
   const pessoas = lidos?.pessoas ?? [];
   const quem = (c: string) => (c === NOVO ? null : (fios.find((f) => f.id === c) ?? null));
-  const mostrar = larga ? comTrecho : comTrecho.filter((c) => c === aberto);
+  // 19/12/2026: todo comentário é numerado, na ordem do texto (o número vai no balão e na bolinha do fechado)
+  const numeros = editor && !editor.isDestroyed ? numerosDosComentarios(editor.state) : new Map<string, number>();
+  const mostrar = comTrecho.filter((c) => c === aberto);
 
   const colunaDosBaloes = (
-    <aside ref={coluna} className={`comentarios-da-folha${larga ? ' larga' : ' estreita'}`} aria-label="Comentários">
+    <aside ref={coluna} className="comentarios-da-folha estreita" aria-label="Comentários">
       {mostrar.map((c) => {
         const f = quem(c);
         const ref = (el: HTMLElement | null) => {
@@ -361,6 +416,7 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
             key={c}
             ref={ref}
             fio={f}
+            numero={numeros.get(c)}
             estilo={estilo}
             aberto={aberto === c}
             novo={!!novos[c] && !mexidos.has(c)}
@@ -370,7 +426,7 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
               escreve,
             })}
             abrir={() => abrir(c)}
-            fechar={() => setAtivo(null)}
+            fechar={() => fecharOBalao(c)}
             responder={(t) => enviarResposta(c, t)}
             resolver={() => resolver(f)}
             decide={escreve && guardarAncoras}
@@ -418,6 +474,8 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
 
 interface PropsDoBalao {
   fio: Fio;
+  /** o número do comentário na folha (a ordem no texto); sem ele, sem a marca */
+  numero?: number;
   estilo?: React.CSSProperties;
   aberto: boolean;
   novo: boolean;
@@ -438,7 +496,7 @@ interface PropsDoBalao {
 }
 
 /** O balão de um fio: o comentário e as respostas; aberto, o responder e o resolver. */
-function BalaoDoFio({ fio, estilo, aberto, novo, pessoas, resolve, abrir, fechar, responder, resolver, avisar, citacao, decide, decidir, semTrecho, ref }: PropsDoBalao) {
+function BalaoDoFio({ fio, numero, estilo, aberto, novo, pessoas, resolve, abrir, fechar, responder, resolver, avisar, citacao, decide, decidir, semTrecho, ref }: PropsDoBalao) {
   const n = fio.respostas.length;
   const sugestao = !!fio.sugestao;
   return (
@@ -450,6 +508,17 @@ function BalaoDoFio({ fio, estilo, aberto, novo, pessoas, resolve, abrir, fechar
       aria-label={`${sugestao ? 'Sugestão' : 'Comentário'} de ${fio.autor.nome}`}
       onClick={() => !aberto && abrir()}
     >
+      {/* 19/12/2026: fechado, o número é o botão de abrir (o teclado alcança o comentário) */}
+      {numero !== undefined &&
+        (aberto ? (
+          <span className="comentario-numero" aria-label={`Comentário ${numero}`}>
+            {numero}
+          </span>
+        ) : (
+          <button type="button" className="comentario-numero" aria-label={`Abrir o comentário ${numero}`} onClick={(e) => (e.stopPropagation(), abrir())}>
+            {numero}
+          </button>
+        ))}
       {aberto && (
         <button type="button" className="balao-fechar" aria-label="Fechar o comentário" onClick={(e) => (e.stopPropagation(), fechar())}>
           <Icone nome="fechar" tam={13} traco={2} />
