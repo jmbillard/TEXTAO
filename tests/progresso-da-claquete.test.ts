@@ -1,7 +1,8 @@
 /* A barra do preenchimento da claquete na folha de escrita (19/12/2026): os mesmos campos da claquete preta, com a
    duração e a classificação valendo também lidas do texto. Dados inventados. */
 import { describe, expect, it } from 'vitest';
-import { camposDaClaquete } from '../src/modelo/progressoDaClaquete';
+import { atracaoEExibicao, camposDaClaquete } from '../src/modelo/progressoDaClaquete';
+import { registrarVocabulario } from '../src/modelo/vocabularios';
 import { metaVazia, type NoJSON } from '../src/modelo/tipos';
 
 const vazio: NoJSON = { type: 'doc', content: [{ type: 'paragraph' }] };
@@ -16,8 +17,19 @@ describe('o preenchimento da claquete', () => {
     const m = { ...metaVazia(), titulo: 'Desafio da Brasa · a final', programa: 'Desafio da Brasa', dataExibicao: '2026-12-20', praca: 'RJ', duracaoAlvoSeg: 30, selo: 'Livre' };
     expect(feitos(m)).toEqual(['título', 'atração', 'exibição', 'praça', 'duração', 'classificação']);
   });
-  it('a claquete escrita conta como título; espaço não conta', () => {
-    expect(feitos({ ...metaVazia(), claquete: 'BRASA_FINAL_20/12' })).toEqual(['título']);
+  it('a claquete escrita conta como título (e a data dela, como exibição); espaço não conta', () => {
+    expect(feitos({ ...metaVazia(), claquete: 'BRASA_FINAL_20/12' })).toEqual(['título', 'exibição']);
+    expect(feitos({ ...metaVazia(), claquete: 'BRASA_FINAL' })).toEqual(['título']);
     expect(feitos({ ...metaVazia(), titulo: '   ', praca: ' ' })).toEqual([]);
+  });
+  it('a atração e a exibição lidas da claquete escrita no título, antes do envio', () => {
+    registrarVocabulario({ programas: [{ nome: 'Show da Noite', chaves: ['NOITE'] }], redatores: [] });
+    const hoje = new Date('2026-12-19T12:00:00-03:00');
+    const m = { ...metaVazia(), titulo: 'NOITE 20/12' };
+    expect(atracaoEExibicao(m, hoje)).toEqual({ programa: 'Show da Noite', dataExibicao: '2026-12-20' });
+    expect(feitos(m).slice(0, 3)).toEqual(['título', 'atração', 'exibição']);
+    // a escolhida vale mais que a lida
+    expect(atracaoEExibicao({ ...m, programa: 'Outra', dataExibicao: '2026-12-25' }, hoje)).toEqual({ programa: 'Outra', dataExibicao: '2026-12-25' });
+    registrarVocabulario(null);
   });
 });
