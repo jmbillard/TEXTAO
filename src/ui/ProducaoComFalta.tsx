@@ -86,6 +86,7 @@ function BalaoDoRedator({ aberto, de, opcoes, escolher, fechar }: { aberto: bool
           largura={300}
           ancora={ancora}
           noPeNoCelular
+          emOrdem
           opcoes={nomes.map((nome) => ({ id: nome, nome, nota: '', desligada: false }))}
           candidatos={[]}
           atuais={[]}

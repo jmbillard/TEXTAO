@@ -279,7 +279,7 @@ async function redatorNaTela(navegador, servidor, aparelho, tema) {
   const balao = p.locator('.pd-balao-redator');
   await balao.waitFor();
   assert.equal(await balao.locator('.escolha-nome-menu').count(), 0, 'não é mais a lista de nomes da revisão');
-  assert.deepEqual(await balao.locator('ul button .n').allTextContents(), [REDATORA, 'Redator Exemplo'].sort((a, b) => a.localeCompare(b, 'pt-BR')));
+  assert.deepEqual(await balao.locator('ul button .n').allTextContents(), [REDATORA, 'Redator Exemplo']);
   assert.equal(await balao.locator('ul button .cfg-pessoa .cu-bolinha').count(), 2, 'cada redator com a bolinha das iniciais');
   assert.ok((await texto(balao.locator('.cfg-escolher-titulo'))).startsWith('Escolher o redator'), 'o título do balão');
   assert.equal(await texto(balao.locator('.cfg-escolher-titulo > span')), MESA, 'a claquete ao lado do título');

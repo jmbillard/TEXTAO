@@ -322,6 +322,8 @@ export function BalaoDeEscolha({
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
             onKeyDown={(e) => {
+              // um Enter, uma escolha: a tecla presa não escolhe de novo (nem no seletor que abre depois)
+              if (e.key === 'Enter' && e.repeat) return void e.preventDefault();
               if (!livre || e.key !== 'Enter' || !vistas[0] || vistas[0].desligada) return;
               e.preventDefault();
               escolher(vistas[0].id);

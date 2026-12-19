@@ -38,7 +38,8 @@ const enter = (alvo: Element, repeat: boolean) => {
 };
 const abrir = (campo: string) => {
   act(() => botao(campo).click());
-  return caixa.querySelector<HTMLInputElement>(`[data-campo="${campo}"] input`)!;
+  // o redator abre no balão dos designers (o BalaoDeEscolha, no corpo da página, 19/12/2026); a atração, no lugar
+  return (campo === 'redator' ? document.querySelector<HTMLInputElement>('.pd-balao-redator input') : caixa.querySelector<HTMLInputElement>(`[data-campo="${campo}"] input`))!;
 };
 
 describe('o Enter preso nos seletores das Produções', () => {
