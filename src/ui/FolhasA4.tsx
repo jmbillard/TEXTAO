@@ -73,12 +73,13 @@ export function useFolhasA4({ editor, folha, ligado, versao, grade = false }: { 
       const celulas = [...(view.dom as HTMLElement).querySelectorAll<HTMLElement>(':scope > .celula-vazia')].map((el) => ({ pos: -1, el }));
       const faixas = faixasDaGrade([...blocos, ...celulas]);
       const margem = (el: HTMLElement) => (el.hasAttribute('data-quebra-de-folha') ? parseFloat(el.style.marginTop) || 0 : 0);
-      const topo = (f: { el: HTMLElement }[]) => Math.min(...f.map(({ el }) => el.getBoundingClientRect().top - margem(el)));
-      const tops = faixas.map(topo);
-      const pe = Math.max(...blocos.map(({ el }) => el.getBoundingClientRect().bottom));
-      // a distância de uma faixa à seguinte conta as margens das quebras de antes: tira as da seguinte
-      const alturas = faixas.map((_, i) => (i + 1 < faixas.length ? tops[i + 1] - tops[i] : pe - tops[i]));
-      const { quebras } = quebrasDasFolhas(alturas, tops[0] - caixa.top, m);
+      // o alto de cada faixa na tela (já com a margem da quebra dela) e essa margem: a altura de uma faixa vai do alto dela
+      // ao alto que a seguinte teria sem a própria margem
+      const reais = faixas.map((f) => Math.min(...f.map(({ el }) => el.getBoundingClientRect().top)));
+      const margens = faixas.map((f) => Math.max(0, ...f.map(({ el }) => margem(el))));
+      const pe = Math.max(...[...blocos, ...celulas].map(({ el }) => el.getBoundingClientRect().bottom));
+      const alturas = faixas.map((_, i) => (i + 1 < faixas.length ? reais[i + 1] - margens[i + 1] : pe) - reais[i]);
+      const { quebras } = quebrasDasFolhas(alturas, reais[0] - margens[0] - caixa.top, m);
       const doDoc = (f: { pos: number }[]) => f.filter((b) => b.pos >= 0).map((b) => b.pos);
       novas = quebras.filter((q) => doDoc(faixas[q.antes]).length).map((q) => ({ pos: doDoc(faixas[q.antes])[0], altura: q.altura, blocos: doDoc(faixas[q.antes]) }));
       const naCelula = new Map<HTMLElement, number>();
