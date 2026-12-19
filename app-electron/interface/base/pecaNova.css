@@ -1,0 +1,3 @@
+/* o invólucro das peças do protótipo, sem a marca: não muda o layout de ninguém */
+.pr-peca-nova { position: relative; display: block; min-width: 0; }
+span.pr-peca-nova { display: inline-block; }

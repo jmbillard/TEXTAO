@@ -102,6 +102,17 @@ describe('os comentários do Roteiro escrito (#192)', () => {
     expect((await comentar(davi, 'coment-recusa-1', { texto: 'da resposta', fio: r.id })).status).toBe(404);
   });
 
+  it('o comentário preso num ponto da folha (o pino, sem trecho): guardado e lido com o lugar; o pino torto, recusado', async () => {
+    await comecar(marina, 'coment-pino-1');
+    const pino = { imagem: 0, fx: 0.62, fy: 0.42 };
+    const r = await comentar(davi, 'coment-pino-1', { texto: 'Este fogo é a referência do fundo', ancora: { pino } });
+    expect(r.status).toBe(201);
+    const c = (await r.json()).comentario as Comentario;
+    expect(c.ancora).toEqual({ trecho: '', antes: '', depois: '', pos: 0, pino });
+    expect((await lerComentarios(marina, 'coment-pino-1')).comentarios[0].ancora).toEqual({ trecho: '', antes: '', depois: '', pos: 0, pino });
+    expect((await comentar(davi, 'coment-pino-1', { texto: 'fora', ancora: { pino: { imagem: 0, fx: 2, fy: 0.5 } } })).status).toBe(400);
+  });
+
   it('fechado: só quem lê comenta; quem não lê nem vê os comentários', async () => {
     await comecar(marina, 'coment-fechado-1');
     const atual = await (await marina('/api/roteiros/coment-fechado-1')).json();
