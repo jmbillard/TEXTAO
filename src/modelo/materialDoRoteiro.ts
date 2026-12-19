@@ -14,6 +14,8 @@ export interface ArquivoDoRoteiro {
   /** o índice do trecho no documento e onde a ficha começa no texto dele */
   trecho: number;
   ini: number;
+  /** onde a ficha acaba no texto do trecho (o tirar da lista apaga de `ini` a `fim`) */
+  fim: number;
   /** o caminho não foi escrito: a pasta veio do roteiro (o "CAMINHO:" ou a pasta com o mesmo nome) */
   aConfirmar: boolean;
   /** o nome sozinho, sem pasta nenhuma no roteiro para propor */
@@ -49,7 +51,7 @@ export function arquivosDosTextos(textos: readonly string[]): ArquivoDoRoteiro[]
       if (m[1].trim()) pastaDoMaterial = caminhoNaTela(m[1].trim());
       else esperandoCaminho = true;
     }
-    for (const f of fichasDoTexto(texto)) if (f.tipo === 'arquivo') lista.push({ nome: nomeDoArquivo(f.texto), caminho: caminhoNaTela(f.texto), trecho, ini: f.ini, aConfirmar: false, semPasta: false });
+    for (const f of fichasDoTexto(texto)) if (f.tipo === 'arquivo') lista.push({ nome: nomeDoArquivo(f.texto), caminho: caminhoNaTela(f.texto), trecho, ini: f.ini, fim: f.fim, aConfirmar: false, semPasta: false });
   });
   const pastas = lista.filter((a) => a.caminho !== a.nome);
   for (const a of lista) {

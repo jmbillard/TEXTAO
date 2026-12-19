@@ -11,9 +11,10 @@ import { chaveDoTamanho } from '../src/modelo/arquivoAdicionado';
 let raiz: Root;
 let caixa: HTMLDivElement;
 const incluir = vi.fn();
+const tirar = vi.fn();
 const arquivos = arquivosDosTextos(['MATERIAL: \\\\srv-mc\\PROMO\\NOVELA\\CENA_01.mov']);
 const montar = (tamanhos?: Record<string, number>) =>
-  act(() => raiz.render(createElement(MaterialDoRoteiro, { arquivos, recolhida: false, alternar: () => {}, ir: () => {}, avisar: () => {}, tamanhos, adicionar: { pasta: '\\\\srv-mc\\PROMO\\NOVELA', incluir } })));
+  act(() => raiz.render(createElement(MaterialDoRoteiro, { arquivos, recolhida: false, alternar: () => {}, ir: () => {}, avisar: () => {}, tamanhos, adicionar: { pasta: '\\\\srv-mc\\PROMO\\NOVELA', incluir }, tirar })));
 const umArquivo = (nome: string, bytes: number) => new File([new Uint8Array(bytes)], nome, { type: 'video/quicktime' });
 const escrever = (el: HTMLInputElement, valor: string) =>
   act(() => {
@@ -31,6 +32,7 @@ const enviar = () => act(() => caixa.querySelector<HTMLButtonElement>('.material
 
 beforeEach(() => {
   incluir.mockClear();
+  tirar.mockClear();
   caixa = document.body.appendChild(document.createElement('div'));
   raiz = createRoot(caixa);
 });
@@ -93,5 +95,13 @@ describe('o adicionar arquivo', () => {
     montar({ [chaveDoTamanho('\\\\srv-mc\\PROMO\\NOVELA\\CENA_01.mov')]: 8_200_000_000 });
     expect(caixa.querySelector('.material-tamanho')!.textContent).toBe('8,2 GB');
     expect(caixa.textContent).toContain('8,2 GB de material');
+  });
+
+  it('o tirar de cada arquivo manda aquele arquivo', () => {
+    montar();
+    const b = caixa.querySelector<HTMLButtonElement>('.material-tirar')!;
+    expect(b.getAttribute('aria-label')).toBe('Tirar CENA_01.mov da lista');
+    act(() => b.click());
+    expect(tirar).toHaveBeenCalledWith(expect.objectContaining({ nome: 'CENA_01.mov', ini: 10, fim: 10 + '\\\\srv-mc\\PROMO\\NOVELA\\CENA_01.mov'.length }));
   });
 });

@@ -69,6 +69,8 @@ interface Props {
   tamanhos?: Readonly<Record<string, number>>;
   /** quem escreve: o adicionar arquivo, com a pasta proposta; o caminho entra no texto, no lugar do cursor */
   adicionar?: { pasta: string; incluir: (caminho: string, tamanho: number) => void };
+  /** quem escreve: tirar o arquivo da lista apaga aquela citação do texto (o Ctrl+Z traz de volta) */
+  tirar?: (a: ArquivoDoRoteiro) => void;
 }
 
 /** O adicionar arquivo (19/12/2026): o arquivo escolhido (ou largado em cima da lista) dá o nome e o tamanho; o
@@ -159,7 +161,7 @@ function AdicionarArquivo({ pasta, incluir, escolhido, escolher }: NonNullable<P
 }
 
 /** O cartão das pastas e dos arquivos do roteiro, na lateral (a cabeça dos cartões, a `CartaoQueRecolhe` em bloco). */
-export function MaterialDoRoteiro({ arquivos, edicao, recolhida, alternar, ir, avisar, tamanhos, adicionar }: Props) {
+export function MaterialDoRoteiro({ arquivos, edicao, recolhida, alternar, ir, avisar, tamanhos, adicionar, tirar }: Props) {
   const montagem = edicao?.montagem ?? '';
   const [escolhido, escolher] = useState<File | null>(null);
   const [sobre, setSobre] = useState(false);
@@ -239,6 +241,11 @@ export function MaterialDoRoteiro({ arquivos, edicao, recolhida, alternar, ir, a
                   descricao={`Copiar ${copiavel}`}
                   aoCopiar={(ok) => ok && avisar(a.aConfirmar ? `Copiado. A pasta de ${a.nome} está a confirmar: o redator tirou do roteiro.` : `Copiado: ${copiavel}`)}
                 />
+                {tirar && (
+                  <button type="button" className="botao-icone pequeno material-tirar" aria-label={`Tirar ${a.nome} da lista`} title="Tirar da lista: o caminho sai do texto (Ctrl+Z traz de volta)" onClick={() => tirar(a)}>
+                    <Icone nome="fechar" tam={13} traco={2} />
+                  </button>
+                )}
               </li>
             );
           })}

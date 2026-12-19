@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { caminhoProposto, caminhoQueOTextoLe, chaveDoTamanho, pastaParaOAdicionado, tamanhoDoMaterial, tamanhoNaTela, textoParaInserir } from '../src/modelo/arquivoAdicionado';
+import { caminhoProposto, caminhoQueOTextoLe, chaveDoTamanho, oQueTirarDoTrecho, pastaParaOAdicionado, tamanhoDoMaterial, tamanhoNaTela, textoParaInserir } from '../src/modelo/arquivoAdicionado';
 import { arquivosDosTextos } from '../src/modelo/materialDoRoteiro';
 import { estadoDosArquivos } from '../src/modelo/estadoDasListas';
 
@@ -43,5 +43,22 @@ describe('o arquivo adicionado pelos Arquivos', () => {
     expect(textoParaInserir('X.mov', 'USE', 'AQUI')).toBe(' X.mov ');
     expect(textoParaInserir('X.mov', 'USE ', ' AQUI')).toBe('X.mov');
     expect(textoParaInserir(' X.mov ', '', '')).toBe('X.mov');
+  });
+});
+
+describe('o tirar arquivo da lista', () => {
+  it('apaga a citação com um espaço vizinho', () => {
+    const t = 'USE A.mov DEPOIS';
+    const r = oQueTirarDoTrecho(t, 4, 9);
+    expect(t.slice(0, r.ini) + t.slice(r.fim)).toBe('USE DEPOIS');
+    expect(r.vazio).toBe(false);
+    const fim = 'USE A.mov';
+    const r2 = oQueTirarDoTrecho(fim, 4, 9);
+    expect(fim.slice(0, r2.ini) + fim.slice(r2.fim)).toBe('USE');
+  });
+  it('diz quando o trecho fica vazio', () => {
+    const so = '\\\\srv\\P\\A.mov';
+    expect(oQueTirarDoTrecho(so, 0, so.length).vazio).toBe(true);
+    expect(oQueTirarDoTrecho(' A.mov ', 1, 6).vazio).toBe(true);
   });
 });

@@ -1,17 +1,19 @@
 import { atracaoEExibicao } from '../modelo/progressoDaClaquete';
 import { acharPrograma, programasConhecidos } from '../modelo/vocabularios';
 import { estadoDasArtes } from '../modelo/estadoDasListas';
-import { chaveDoTamanho, pastaParaOAdicionado, textoParaInserir } from '../modelo/arquivoAdicionado';
+import { chaveDoTamanho, oQueTirarDoTrecho, pastaParaOAdicionado, textoParaInserir } from '../modelo/arquivoAdicionado';
 import { propostaDaClaquete } from '../modelo/enviar';
 import { useMemo, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/core';
+import type { Node as NoPM } from '@tiptap/pm/model';
+import { closeHistory } from '@tiptap/pm/history';
 import type { EnviosDoEscrito } from '../dados/armazenamento';
 import { tipoDoNo } from '../editor/escrita';
 import { listarMarcas, type MarcaNoDoc } from '../editor/extensoes';
 import { chaveDeArte } from '../modelo/diferencas';
 import { duracaoDaChamada, folgaDoTempo, seloDaChamada, tempoDaChamada } from '../modelo/tempoDaChamada';
 import { arquivosDoRoteiro, decupagemDaEdicao, origemPeloArquivo, type ArquivoDoRoteiro } from '../modelo/materialDoRoteiro';
-import { artesDoTexto, SOBRE_O_TIPO } from '../modelo/trecho';
+import { artesDoTexto, fichasDoTexto, SOBRE_O_TIPO } from '../modelo/trecho';
 import { nomesDosTipos, normalizarSubtipo, type Meta, type NoJSON } from '../modelo/tipos';
 import { AJUDA_DAS_ARTES, ArtesQueRecolhem, CartaoQueRecolhe } from './ArtesQueRecolhem';
 import { CartaoDaDecupagem, DecupagemDaEdicao, type DecupagemLida, type OrigemDoTc } from './DecupagemDoRoteiro';
@@ -19,7 +21,7 @@ import { useColunaQueCabe } from './colunaQueCabe';
 import { useDocDoEditor, type DocLido } from './docDoEditor';
 import { EnviosDaEscrita } from './EnviarDaEscrita';
 import { useRecolhidoNoNavegador } from './guardadoNoNavegador';
-import { irAoTrecho, posDoTrecho } from './irAoTrecho';
+import { irAoTrecho, posDoTrecho, trechosComPosicao } from './irAoTrecho';
 import { MaterialDoRoteiro } from './MaterialDoRoteiro';
 import { Claquete, type NaEscrita } from './pecas';
 import { ReguaDoTempo, TempoEmNumero } from './ReguaDoTempo';
@@ -178,6 +180,33 @@ const montagemGuardada = () => {
   }
 };
 
+/** O texto do parágrafo como o modelo o lê (só os nós de texto; o `textoDoTrecho`). */
+const textoDoParagrafo = (no: NoPM) => {
+  let t = '';
+  no.forEach((filho) => {
+    if (filho.isText) t += filho.text ?? '';
+  });
+  return t;
+};
+/** A posição no documento da letra `n` do texto do parágrafo em `onde` (contando só os nós de texto). */
+function posNoParagrafo(no: NoPM, onde: number, n: number): number {
+  let lidas = 0;
+  let pos = onde + 1 + no.content.size;
+  let achou = false;
+  no.forEach((filho, desvio) => {
+    if (achou || !filho.isText) return;
+    const tam = filho.text?.length ?? 0;
+    if (n <= lidas + tam) {
+      pos = onde + 1 + desvio + (n - lidas);
+      achou = true;
+    }
+    lidas += tam;
+  });
+  return pos;
+}
+/** O texto ainda tem a citação no mesmo lugar (a conferência antes de apagar: o texto pode ter mudado desde a lista). */
+const citacaoNoLugar = (texto: string, a: ArquivoDoRoteiro) => fichasDoTexto(texto).some((f) => f.tipo === 'arquivo' && f.ini === a.ini && f.fim === a.fim);
+
 /** O Material da edição, aberto de começo, com o ponto de montagem deste computador; para quem escreve e lê, os
     Arquivos (#460), depois do Tempo, recolhidos de começo. O clique leva ao trecho. */
 function MaterialDoLado({ editor, edicao = false, avisar, meta, mudarMeta }: { editor: Editor; edicao?: boolean; avisar: (texto: string) => void; meta?: Meta; mudarMeta?: (parte: Partial<Meta>) => void }) {
@@ -206,6 +235,20 @@ function MaterialDoLado({ editor, edicao = false, avisar, meta, mudarMeta }: { e
     if (mudarMeta) mudarMeta({ tamanhos: { ...meta?.tamanhos, [chaveDoTamanho(caminho)]: tamanho } });
     avisar(`${caminho.split(/[\\/]/).pop()} entrou no texto.`);
   };
+  // tirar da lista (19/12/2026): a citação sai do texto, com um espaço vizinho; o trecho que fica vazio sai todo. Um
+  // passo só do desfazer; o tamanho fica na meta e volta a contar com o desfazer
+  const tirar = (a: ArquivoDoRoteiro) => {
+    const achado = trechosComPosicao(editor.state.doc)[a.trecho];
+    if (!achado) return;
+    const texto = textoDoParagrafo(achado.no);
+    if (!citacaoNoLugar(texto, a)) return;
+    const corte = oQueTirarDoTrecho(texto, a.ini, a.fim);
+    const tr = closeHistory(editor.state.tr);
+    if (corte.vazio && editor.state.doc.childCount > 1) tr.delete(achado.onde, achado.onde + achado.no.nodeSize);
+    else tr.delete(posNoParagrafo(achado.no, achado.onde, corte.ini), posNoParagrafo(achado.no, achado.onde, corte.fim));
+    editor.view.dispatch(tr.scrollIntoView());
+    avisar(`${a.nome} saiu do texto. Ctrl+Z traz de volta.`);
+  };
   return (
     <MaterialDoRoteiro
       arquivos={arquivos}
@@ -216,6 +259,7 @@ function MaterialDoLado({ editor, edicao = false, avisar, meta, mudarMeta }: { e
       avisar={avisar}
       tamanhos={meta?.tamanhos}
       adicionar={mudarMeta && !edicao ? { pasta: pastaParaOAdicionado(arquivos), incluir } : undefined}
+      tirar={mudarMeta && !edicao ? tirar : undefined}
     />
   );
 }

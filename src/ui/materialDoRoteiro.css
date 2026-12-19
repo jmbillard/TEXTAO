@@ -60,3 +60,4 @@
 .material-adicionar-acoes { display: flex; align-items: center; gap: 12px; }
 @media (prefers-reduced-motion: reduce) { .material-corpo { transition: none; } }
 .material-adicionar-campo input[aria-invalid='true'] { border-color: var(--falta); }
+.material-tirar { flex: none; color: var(--tinta3); }

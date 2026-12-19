@@ -58,3 +58,15 @@ export function textoParaInserir(caminho: string, antes: string, depois: string)
   const c = caminho.trim();
   return `${antes && !/\s$/.test(antes) ? ' ' : ''}${c}${depois && !/^\s/.test(depois) ? ' ' : ''}`;
 }
+
+/** O tirar arquivo da lista (19/12/2026, Jean: "tem que poder remover um arquivo da lista"): a lista vem do texto, então
+    tirar é apagar aquela citação do trecho, com um espaço vizinho (o de depois; no fim, o de antes), para não sobrar
+    espaço dobrado. `vazio`: o trecho fica sem texto, e o trecho todo sai. O tamanho guardado fica na meta (o desfazer
+    traz o caminho de volta com ele; fora do texto, ele não conta). */
+export function oQueTirarDoTrecho(texto: string, ini: number, fim: number): { ini: number; fim: number; vazio: boolean } {
+  let a = ini;
+  let b = fim;
+  if (/[ \t]/.test(texto[b] ?? '')) b++;
+  else if (/[ \t]/.test(texto[a - 1] ?? '')) a--;
+  return { ini: a, fim: b, vazio: !(texto.slice(0, a) + texto.slice(b)).trim() };
+}
