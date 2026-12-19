@@ -1,3 +1,4 @@
+import { useCliqueNoVazio } from './cliqueNoVazio';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type MouseEvent as EventoDoMouse, type MutableRefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/core';
@@ -764,6 +765,8 @@ export function EscritaNaFolha({
   comentarOTexto: () => void;
 }) {
   useVersaoDoEditor(editor);
+  // o clique no vazio da folha leva o cursor ao trecho mais perto (19/12/2026)
+  useCliqueNoVazio(escreve ? editor : null);
   const pe = usePeDaTela();
   const corpo = useCallback(() => editor.view.dom.closest<HTMLElement>('.folha-escrita-corpo'), [editor]);
 

@@ -70,3 +70,18 @@ export function oQueTirarDoTrecho(texto: string, ini: number, fim: number): { in
   else if (/[ \t]/.test(texto[a - 1] ?? '')) a--;
   return { ini: a, fim: b, vazio: !(texto.slice(0, a) + texto.slice(b)).trim() };
 }
+
+/** O arquivo solto na folha (19/12/2026, Jean: "precisa separar o comportamento para arquivos de vídeo e de texto"):
+    o texto de roteiro (.docx, .rtf, .pdf, .txt, .doc, .odt) segue o começar de um arquivo; o resto (o vídeo, o som, a
+    imagem) é material e vai para os Arquivos, que pedem o caminho. */
+export const TEXTOS_DE_ROTEIRO = ['docx', 'rtf', 'pdf', 'txt', 'doc', 'odt'];
+export const ehTextoDeRoteiro = (nome: string) => TEXTOS_DE_ROTEIRO.includes((/\.([^.\\/]+)$/.exec(nome)?.[1] ?? '').toLowerCase());
+/** O tipo que o navegador dá enquanto o arquivo é arrastado (o nome só chega no soltar): vídeo, som ou imagem é material. */
+export const tipoDeMaterial = (mime: string) => /^(video|audio|image)\//.test(mime);
+
+/** O evento do material solto fora da lista: os Arquivos de quem escreve o pegam e marcam `aceito`. */
+export const EVENTO_DO_MATERIAL_SOLTO = 'promeiro:material-solto';
+export interface MaterialSolto {
+  arquivo: File;
+  aceito: boolean;
+}

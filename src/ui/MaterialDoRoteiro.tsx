@@ -1,5 +1,5 @@
-import { useRef, useState, type DragEvent } from 'react';
-import { caminhoProposto, caminhoQueOTextoLe, chaveDoTamanho, tamanhoDoMaterial, tamanhoNaTela } from '../modelo/arquivoAdicionado';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { caminhoProposto, caminhoQueOTextoLe, chaveDoTamanho, EVENTO_DO_MATERIAL_SOLTO, tamanhoDoMaterial, tamanhoNaTela, type MaterialSolto } from '../modelo/arquivoAdicionado';
 import { caminhoNaTela, comMontagem, montagemLimpa, type ArquivoDoRoteiro } from '../modelo/materialDoRoteiro';
 import { CartaoQueRecolhe } from './ArtesQueRecolhem';
 import { BotaoDeCopiar } from './CaminhosDaArte';
@@ -168,6 +168,22 @@ export function MaterialDoRoteiro({ arquivos, edicao, recolhida, alternar, ir, a
   // 19/12/2026: o subtítulo diz o tamanho do material (os adicionados) e o que ainda pede algo (a confirmar, sem pasta,
   // repetidos) ou em quantas pastas ele está
   const estado = estadoDosArquivos(arquivos, tamanhoDoMaterial(arquivos, tamanhos));
+  // o material solto na folha (o vídeo, o som: o começar de um arquivo manda para cá): a lista abre com ele
+  const recolhidaAgora = useRef({ recolhida, alternar });
+  recolhidaAgora.current = { recolhida, alternar };
+  const podeAdicionar = !!adicionar;
+  useEffect(() => {
+    if (!podeAdicionar) return;
+    const pegar = (e: Event) => {
+      const pedido = (e as CustomEvent<MaterialSolto>).detail;
+      if (!pedido || pedido.aceito) return;
+      pedido.aceito = true;
+      escolher(pedido.arquivo);
+      if (recolhidaAgora.current.recolhida) recolhidaAgora.current.alternar();
+    };
+    window.addEventListener(EVENTO_DO_MATERIAL_SOLTO, pegar);
+    return () => window.removeEventListener(EVENTO_DO_MATERIAL_SOLTO, pegar);
+  }, [podeAdicionar]);
   const comArquivo = (e: DragEvent) => [...e.dataTransfer.types].includes('Files');
   const largar = adicionar && {
     onDragOver: (e: DragEvent) => {

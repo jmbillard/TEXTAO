@@ -146,7 +146,8 @@ const D = {
   lua: 'M20.35 14.15A8.5 8.5 0 1 1 9.85 3.65a6.5 6.5 0 0 0 10.5 10.5z',
   tela: 'M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z M9 19.5h6 M12 16.5v3',
   // a Textura do papel do perfil (#329): a folha com os pontos (Com, #460) e a mesma folha lisa (Sem)
-  papel: `${FOLHA} M9.5 9.5h.01 M14.5 9.5h.01 M9.5 14.5h.01 M14.5 14.5h.01`,
+  // a mesma caixa do minimapa, ao lado dele na Dock (6,5 a 17,5 por 3 a 21): a página estreita com quatro pontos
+  papel: 'M7.5 3h9a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z M9.75 9h.01 M14.25 9h.01 M9.75 15h.01 M14.25 15h.01',
   lisa: FOLHA,
   // #403: a automação do Trello na linha do tempo (o raio) e o agrupar por etapa (o tronco com os galhos)
   raio: 'M13.5 3L5.5 13.5h6L10.5 21l8-10.5h-6L13.5 3z',

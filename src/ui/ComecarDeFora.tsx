@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ComecoDeFora } from '../importar/paraEscrever';
 import type { TextoOriginal } from '../dados/armazenamento';
 import { textoDoTrecho } from '../modelo/trecho';
+import { EVENTO_DO_MATERIAL_SOLTO, ehTextoDeRoteiro, tipoDeMaterial, type MaterialSolto } from '../modelo/arquivoAdicionado';
 import type { NoJSON } from '../modelo/tipos';
 import { AvisoDeSoltar, useSeletorDeArquivos } from './pecas';
 import { ConviteDaFolha } from './ConviteDaFolha';
@@ -108,7 +109,8 @@ export function useComecoDeFora({ receber, falhou, soltar, colarNaJanela = false
     const entrar = (e: DragEvent) => {
       if (!temArquivo(e)) return;
       dentro++;
-      setSoltando(true);
+      // o material arrastado (o vídeo, o som) não acende o aviso do começar de um roteiro
+      setSoltando(![...(e.dataTransfer?.items ?? [])].some((i) => tipoDeMaterial(i.type)));
     };
     const sair = () => {
       dentro = Math.max(0, dentro - 1);
@@ -117,12 +119,22 @@ export function useComecoDeFora({ receber, falhou, soltar, colarNaJanela = false
     const sobre = (e: DragEvent) => temArquivo(e) && e.preventDefault();
     const largar = (e: DragEvent) => {
       if (!temArquivo(e)) return;
-      e.preventDefault();
       dentro = 0;
       setSoltando(false);
+      // o soltar que um lugar da tela já tratou (a lista de Arquivos, a imagem no texto) não é daqui
+      if (e.defaultPrevented) return;
+      e.preventDefault();
+      const arquivos = [...(e.dataTransfer?.files ?? [])];
+      // 19/12/2026: o vídeo, o som, a imagem são material: vão para os Arquivos de quem escreve, não para o começar
+      if (arquivos[0] && !ehTextoDeRoteiro(arquivos[0].name)) {
+        const pedido: MaterialSolto = { arquivo: arquivos[0], aceito: false };
+        window.dispatchEvent(new CustomEvent(EVENTO_DO_MATERIAL_SOLTO, { detail: pedido }));
+        if (!pedido.aceito) atual.current.falhou(`${arquivos[0].name} não é um roteiro: o roteiro começa de um .docx, .rtf ou .pdf.`);
+        return;
+      }
       const recusa = atual.current.recusarSolto?.();
       if (recusa) return atual.current.falhou(recusa);
-      escolherRef.current([...(e.dataTransfer?.files ?? [])]);
+      escolherRef.current(arquivos);
     };
     window.addEventListener('dragenter', entrar);
     window.addEventListener('dragleave', sair);

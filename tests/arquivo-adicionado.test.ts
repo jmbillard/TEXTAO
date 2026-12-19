@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { caminhoProposto, caminhoQueOTextoLe, chaveDoTamanho, oQueTirarDoTrecho, pastaParaOAdicionado, tamanhoDoMaterial, tamanhoNaTela, textoParaInserir } from '../src/modelo/arquivoAdicionado';
+import { caminhoProposto, caminhoQueOTextoLe, chaveDoTamanho, ehTextoDeRoteiro, oQueTirarDoTrecho, tipoDeMaterial, pastaParaOAdicionado, tamanhoDoMaterial, tamanhoNaTela, textoParaInserir } from '../src/modelo/arquivoAdicionado';
 import { arquivosDosTextos } from '../src/modelo/materialDoRoteiro';
 import { estadoDosArquivos } from '../src/modelo/estadoDasListas';
 
@@ -60,5 +60,13 @@ describe('o tirar arquivo da lista', () => {
     const so = '\\\\srv\\P\\A.mov';
     expect(oQueTirarDoTrecho(so, 0, so.length).vazio).toBe(true);
     expect(oQueTirarDoTrecho(' A.mov ', 1, 6).vazio).toBe(true);
+  });
+});
+
+describe('o arquivo solto na folha', () => {
+  it('o texto de roteiro segue o começar; o resto é material', () => {
+    expect(['a.docx', 'B.PDF', 'c.rtf', 'd.txt'].map(ehTextoDeRoteiro)).toEqual([true, true, true, true]);
+    expect(['TAKE_03.mp4', 'som.wav', 'ref.png', 'sem-extensao'].map(ehTextoDeRoteiro)).toEqual([false, false, false, false]);
+    expect(['video/mp4', 'audio/wav', 'image/png', 'application/pdf'].map(tipoDeMaterial)).toEqual([true, true, true, false]);
   });
 });
