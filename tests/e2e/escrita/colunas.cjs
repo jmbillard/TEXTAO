@@ -403,8 +403,11 @@ async function principal() {
     await marina.p.waitForSelector('.escrita-menu .menu');
     const itens = await marina.p.evaluate(() => [...document.querySelectorAll('.escrita-menu .menu [role="menuitem"]')].map((i) => ({ saida: i.dataset.saida ?? 'descartar', texto: i.innerText.trim().replace(/\s+/g, ' ') })));
     assert.deepEqual(itens.map((i) => i.saida), ['docx', 'pdf', 'lista', 'json', 'descartar'], 'o "···": Word, PDF, lista, dados e o descartar');
-    assert.match(itens[0].texto, /Roteiro em Word .*\.docx Igual à Folha, em colunas/);
-    assert.match(itens[3].texto, /Dados do roteiro .*\.json Os trechos, os tipos e a claquete, para outro programa/);
+    // 19/12/2026: uma linha por item; o arquivo e o que ele leva na dica
+    assert.deepEqual(itens.map((i) => i.texto), ['Roteiro em Word', 'Imprimir ou salvar em PDF', 'Copiar lista de artes', 'Dados do roteiro', 'Descartar o roteiro']);
+    const dicas = await marina.p.evaluate(() => [...document.querySelectorAll('.escrita-menu .menu [data-saida]')].map((i) => i.getAttribute('title') ?? ''));
+    assert.match(dicas[0], /\.docx: igual à Folha, em colunas/);
+    assert.match(dicas[3], /\.json: os trechos, os tipos e a claquete, para outro programa/);
     assert.equal(await marina.p.evaluate(() => document.querySelectorAll('.escrita-menu .menu-sep').length >= 1 && /Exportar/i.test(document.querySelector('.exportar-no-menu-titulo')?.textContent ?? '')), true, 'o título "Exportar" e o separador');
     await capturar(marina.p, '04c-mais-claro');
     await marina.p.keyboard.press('Escape');

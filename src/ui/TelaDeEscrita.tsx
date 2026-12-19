@@ -553,8 +553,9 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
           <span className="escrita-so-lendo-curto">só lendo</span>
         )}
         <span className="espaco" />
-        {/* #192: comentar o trecho selecionado (também Ctrl+Alt+M), para toda pessoa que lê o roteiro */}
-        {comenta && (
+        {/* #192: comentar o trecho selecionado (também Ctrl+Alt+M). 19/12/2026: quem escreve comenta pelo clique direito,
+            pelo atalho e pelo "/comentario", e o botão sai do topo; fica só para quem lê e comenta, que não tem o menu */}
+        {comenta && !escreve && (
           <button
             type="button"
             className="botao escrita-comentar"
@@ -618,12 +619,10 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
               {paginasNoMenu && <div className="menu-sep" />}
               <ExportarNoMenu nome={nomeDoArquivoDoEscrito(meta)} visao={visao} exportar={(saida) => void exportarComo(saida)} />
               {comoDescarta && <div className="menu-sep" />}
-              {comoDescarta && <button type="button" role="menuitem" className="menu-item alto escrita-descartar" onClick={descartarAgora}>
+              {/* 19/12/2026: uma linha só; o que acontece fica na dica (e a caixinha do desfazer aparece depois) */}
+              {comoDescarta && <button type="button" role="menuitem" className="menu-item escrita-descartar" title={comoDescarta === 'apagar' ? 'Sai de Roteiros para todos; dá para desfazer logo depois' : 'Ainda não foi enviado: sai de Roteiros; dá para desfazer logo depois'} onClick={descartarAgora}>
                 <span className="selo"><Icone nome="lixo" tam={15} traco={2} /></span>
-                <span className="menu-texto">
-                  <strong>{comoDescarta === 'apagar' ? 'Apagar o roteiro' : 'Descartar o roteiro'}</strong>
-                  <small>{comoDescarta === 'apagar' ? 'Sai de Roteiros para todos; dá para desfazer logo depois' : 'Ainda não foi enviado: sai de Roteiros; dá para desfazer logo depois'}</small>
-                </span>
+                <span className="menu-texto">{comoDescarta === 'apagar' ? 'Apagar o roteiro' : 'Descartar o roteiro'}</span>
               </button>}
             </div>
           )}

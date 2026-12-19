@@ -56,25 +56,22 @@ export type SaidaDaFolha = 'docx' | 'pdf' | 'lista' | 'json';
 
 /** A linha "Exportar" do "···" da escrita: um título de grupo e as quatro saídas. */
 export function ExportarNoMenu({ nome, visao, exportar }: { nome: string; visao: Visao; exportar: (saida: SaidaDaFolha) => void }) {
-  const itens: { saida: SaidaDaFolha; icone: NomeIcone; titulo: string; arquivo?: string; dica?: string }[] = [
-    { saida: 'docx', icone: 'arquivo', titulo: 'Roteiro em Word', arquivo: `${nome}.docx`, dica: `Igual à Folha, em ${visao === 'colunas' ? 'colunas' : 'texto'}` },
+  // 19/12/2026 ("muito texto nesse menu"): uma linha por item; o arquivo e o que ele leva ficam na dica
+  const itens: { saida: SaidaDaFolha; icone: NomeIcone; titulo: string; dica?: string }[] = [
+    { saida: 'docx', icone: 'arquivo', titulo: 'Roteiro em Word', dica: `${nome}.docx: igual à Folha, em ${visao === 'colunas' ? 'colunas' : 'texto'}` },
     { saida: 'pdf', icone: 'imprimir', titulo: 'Imprimir ou salvar em PDF' },
     { saida: 'lista', icone: 'copiar', titulo: 'Copiar lista de artes' },
-    { saida: 'json', icone: 'arquivo', titulo: 'Dados do roteiro', arquivo: `${nome}.json`, dica: 'Os trechos, os tipos e a claquete, para outro programa' },
+    { saida: 'json', icone: 'arquivo', titulo: 'Dados do roteiro', dica: `${nome}.json: os trechos, os tipos e a claquete, para outro programa` },
   ];
   return (
     <div className="exportar-no-menu" role="group" aria-label="Exportar">
       <p className="folha-no-menu-rotulo exportar-no-menu-titulo">Exportar</p>
       {itens.map((i) => (
-        <button key={i.saida} type="button" role="menuitem" className={`menu-item${i.arquivo ? ' alto' : ''}`} data-saida={i.saida} onClick={() => exportar(i.saida)}>
+        <button key={i.saida} type="button" role="menuitem" className="menu-item" data-saida={i.saida} title={i.dica} onClick={() => exportar(i.saida)}>
           <span className="selo">
             <Icone nome={i.icone} tam={14} traco={2} />
           </span>
-          <span className="menu-texto">
-            {i.arquivo ? <strong>{i.titulo}</strong> : i.titulo}
-            {i.arquivo && <small className="exportar-no-menu-arquivo">{i.arquivo}</small>}
-            {i.dica && <small>{i.dica}</small>}
-          </span>
+          <span className="menu-texto">{i.titulo}</span>
         </button>
       ))}
     </div>

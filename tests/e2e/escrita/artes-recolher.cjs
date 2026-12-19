@@ -273,7 +273,9 @@ async function perguntaQualDosDois(p) {
   await capturar(p, '06-comentario-sobre-o-texto');
   await p.keyboard.type('Dá para trocar "decide" por "manda"?', devagar);
   await p.keyboard.press('Enter');
-  await p.waitForSelector('.escrita-comentar-conta');
+  await p.getByText('Dá para trocar "decide" por "manda"?').first().waitFor();
+  // 19/12/2026: quem escreve não tem o Comentar no topo (comenta pelo clique direito, pelo atalho e pelo "/comentario")
+  assert.equal(await p.locator('.escrita-barra .escrita-comentar').count(), 0, 'sem o Comentar no topo de quem escreve');
   await salvou(p);
 }
 
