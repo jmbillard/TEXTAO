@@ -42,6 +42,7 @@ import { ExportarNoMenu, FolhaNoMenu, ForaDaFolha, usePaginasNaEscrita, type Sai
 import { LinhaDosPalpitesDaFolha } from './LinhaDosPalpites';
 import { CursorDoTexto } from '../editor/cursorDoTexto';
 import { MandarDaFolha, type LinhaDoMandar } from './ResumoDoMandar';
+import { ProgressoDaClaquete } from './ProgressoDaClaquete';
 import './escrita.css';
 
 /* O editor de escrita (#189, spec #186): o Roteiro sendo escrito no PROMeiro, numa folha corrida com o título no topo e
@@ -662,6 +663,8 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
       {editor && escreve && !naFolha && <LinhaDosPalpitesDaFolha editor={editor} pedido={colou} avisar={avisar} />}
       <main className="escrita">
         <article data-visao={visao} className={`folha-escrita${naFolha ? ' modo-folha' : ''}${vazia ? ' vazia' : ''}${escreve ? '' : ' so-leitura'}${liberado ? '' : ' chegando'}`} aria-label={envio ? 'O último envio do roteiro' : 'Roteiro sendo escrito'} aria-busy={!liberado}>
+          {/* 19/12/2026: a barra fina do preenchimento da claquete, no alto da folha */}
+          {editor && !naFolha && <ProgressoDaClaquete meta={meta} editor={editor} />}
           <CabecaDaFolha
             meta={meta}
             estadoDoEscrito={estadoDoEscrito}

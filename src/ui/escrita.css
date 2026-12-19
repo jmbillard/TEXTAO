@@ -467,6 +467,13 @@ footer.rodape-da-escrita {
 
 /* ---------- o Folha: só a folha, com a cara dos .docx de hoje ---------- */
 
+/* o preenchimento da claquete (19/12/2026): a barra fina no alto da folha, por dentro do raio; a parte feita na cor de
+   destaque, crescendo da esquerda; o resto, a régua. A mudança anima */
+.progresso-da-claquete { position: absolute; top: 0; left: 0; right: 0; z-index: 1; height: 3px; overflow: hidden; border-radius: var(--raio-da-folha, 6px) var(--raio-da-folha, 6px) 0 0; background: color-mix(in srgb, var(--regua) 60%, transparent); pointer-events: auto; }
+.progresso-da-claquete i { display: block; height: 100%; background: var(--ultra); transform-origin: left center; transition: transform var(--medio) var(--suave), background-color var(--medio) var(--suave); }
+.progresso-da-claquete[data-completa] i { background: var(--tinta3); }
+@media (prefers-reduced-motion: reduce) { .progresso-da-claquete i { transition: none; } }
+
 /* a folha muda de cara no lugar, numa transição da página (View Transitions, onde houver) */
 .folha-escrita { view-transition-name: folha-escrita; }
 ::view-transition-group(folha-escrita) { animation-duration: 0.45s; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
