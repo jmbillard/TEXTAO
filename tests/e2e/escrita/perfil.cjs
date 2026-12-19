@@ -64,6 +64,15 @@ async function abrirPreferencias(p, sufixo) {
   assert.equal(await painel.locator('.escolha-tema .rotulo').count(), 0, `${sufixo}: o Tema do menu sem o título`);
   const vaos = await vaosDoSeletor(painel.getByRole('radiogroup', { name: 'Tema' }));
   assert.ok(vaos.every((v) => v <= VAO_MAXIMO), `${sufixo}: no menu, as opções do Tema juntas (vãos ${vaos.join(', ')} px)`);
+  // no menu, o Tema ocupa a largura toda, como as réguas e os caminhos: a escolhida estica, as outras ficam no ícone
+  const largura = await painel.getByRole('radiogroup', { name: 'Tema' }).evaluate((g) => {
+    const menu = g.closest('.menu-perfil').getBoundingClientRect();
+    const r = g.getBoundingClientRect();
+    const opcoes = [...g.querySelectorAll('[role="radio"]')].map((b) => ({ escolhida: b.getAttribute('aria-checked') === 'true', largura: b.getBoundingClientRect().width }));
+    return { sobra: Math.round(menu.right - r.right), escolhida: opcoes.find((o) => o.escolhida).largura, outras: opcoes.filter((o) => !o.escolhida).map((o) => o.largura) };
+  });
+  assert.ok(largura.sobra <= 1, `${sufixo}: no menu, o Tema vai até a borda direita (sobram ${largura.sobra} px)`);
+  assert.ok(largura.outras.every((l) => l < largura.escolhida && l <= 44), `${sufixo}: no menu, só a escolhida estica (${largura.escolhida} px; as outras ${largura.outras.join(', ')} px)`);
   await painel.locator('.perfil-link', { hasText: 'Preferências' }).click();
   await p.locator('.cfg[data-pagina="preferencias"] .escolha-tema').first().waitFor();
 }

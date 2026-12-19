@@ -505,7 +505,7 @@ export interface VocabularioExterno {
   programas: { nome: string; chaves: string[]; categoria?: string }[];
   /** Os redatores do cadastro, com as keys e se estão ativos. O servidor antigo (e a cópia local de antes) mandava só
       os nomes: valem como ativos, sem keys. */
-  redatores: (string | { nome: string; keys?: string[]; ativo?: boolean })[];
+  redatores: (string | { nome: string; keys?: string[]; ativo?: boolean; email?: string })[];
   editores?: string[];
   /** Pauta da edição: chave da claquete → quem está editando. */
   pauta?: { chave: string; editor: string; claquete?: string }[];
@@ -541,7 +541,7 @@ export function registrarVocabulario(v: VocabularioExterno | null) {
     return { p: { nome, tipo: daCategoria ?? embutido?.tipo ?? 'outro', pistas: [...new Set([n, ...ch])] }, chaves: ch, nome: n, categoria: (categoria ?? '').trim() };
   });
   redatores = (v?.redatores ?? [])
-    .map((r) => (typeof r === 'string' ? { nome: r, keys: [], ativo: true } : { nome: String(r?.nome ?? ''), keys: (r?.keys ?? []).map(String), ativo: r?.ativo !== false }))
+    .map((r) => (typeof r === 'string' ? { nome: r, keys: [], ativo: true } : { nome: String(r?.nome ?? ''), keys: (r?.keys ?? []).map(String), ativo: r?.ativo !== false, ...(r?.email ? { email: String(r.email) } : {}) }))
     .filter((r) => r.nome);
   editores = v?.editores ?? [];
   // #266: o editor que chega torto ({id, title}) vira texto

@@ -36,11 +36,13 @@ export interface OpcaoDoSeletor<T extends string> {
  * As variações (#521, a Dock das Produções): `laranja`, os botões soltos no tom da --ultra, sem o trilho (o subgrupo e a ordem
  * pela data no menu ⋮ da coluna do quadro); `desligar`, o toque na escolhida desliga a escolha (nenhuma marcada,
  * `escolhida` null; o subgrupo no menu ⋮ da coluna do quadro); `soIcone`, a escolhida também só com o ícone
- * (a faixa do celular em pé, a exceção aprovada, e a Dock recolhida); `dePe`, uma opção embaixo da outra.
+ * (a faixa do celular em pé, a exceção aprovada, e a Dock recolhida); `dePe`, uma opção embaixo da outra; `cheio`, o
+ * seletor na largura de quem o contém, com a escolhida esticando até a borda e as outras só no ícone (o Tema no menu do
+ * perfil, onde tudo vai de ponta a ponta).
  * @param dado o nome do atributo data- que leva o id de cada opção (padrão: data-opcao)
  */
-export function SeletorComIcones<T extends string>({ opcoes, escolhida, escolher, rotulo, className = '', dado = 'opcao', laranja = false, desligar, soIcone = false, dePe = false }: { opcoes: readonly OpcaoDoSeletor<T>[]; escolhida: T | null; escolher: (id: T) => void; rotulo: string; className?: string; dado?: string; laranja?: boolean; desligar?: () => void; soIcone?: boolean; dePe?: boolean }) {
-  const classes = [laranja ? 'laranja' : 'segmento', 'seletor-com-icones', soIcone && 'so-icone', dePe && 'de-pe', className].filter(Boolean).join(' ');
+export function SeletorComIcones<T extends string>({ opcoes, escolhida, escolher, rotulo, className = '', dado = 'opcao', laranja = false, desligar, soIcone = false, dePe = false, cheio = false }: { opcoes: readonly OpcaoDoSeletor<T>[]; escolhida: T | null; escolher: (id: T) => void; rotulo: string; className?: string; dado?: string; laranja?: boolean; desligar?: () => void; soIcone?: boolean; dePe?: boolean; cheio?: boolean }) {
+  const classes = [laranja ? 'laranja' : 'segmento', 'seletor-com-icones', soIcone && 'so-icone', dePe && 'de-pe', cheio && 'cheio', className].filter(Boolean).join(' ');
   return (
     <div className={classes} role="radiogroup" aria-label={rotulo}>
       {opcoes.map((o) => (

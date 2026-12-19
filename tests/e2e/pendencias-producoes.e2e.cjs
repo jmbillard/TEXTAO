@@ -273,23 +273,29 @@ async function redatorNaTela(navegador, servidor, aparelho, tema) {
   await p.locator('.pd-pilulas .cfg-filtro', { hasText: 'sem redator' }).click();
   await contar(5);
 
-  // a lista de nomes da revisão no balão do card, sem palpite; no celular, a folha no pé com a claquete no título
+  // 19/12/2026: o balão dos designers do card aberto (o BalaoDeEscolha), com a bolinha das iniciais de cada redator e a
+  // claquete ao lado do título; no celular, a folha no pé
   await seletor(MESA, 'redator').click();
-  const balao = p.locator('.seletor-atracao:not(.saindo)');
+  const balao = p.locator('.pd-balao-redator');
   await balao.waitFor();
-  assert.equal(await balao.locator('.escolha-nome-menu').count(), 1, 'a lista de nomes da revisão');
-  assert.equal(await balao.locator('.sugerido, .palpite-a-mao').count(), 0, 'sem o palpite');
-  assert.deepEqual(await balao.getByRole('option').allTextContents(), [REDATORA, 'Redator Exemplo']);
-  if (celular) {
-    assert.equal(await balao.evaluate((el) => el.classList.contains('no-pe')), true, 'no celular, a folha no pé');
-    assert.equal(await texto(balao.locator('.seletor-atracao-titulo')), MESA);
-  }
+  assert.equal(await balao.locator('.escolha-nome-menu').count(), 0, 'não é mais a lista de nomes da revisão');
+  assert.deepEqual(await balao.locator('ul button .n').allTextContents(), [REDATORA, 'Redator Exemplo']);
+  assert.equal(await balao.locator('ul button .cfg-pessoa .cu-bolinha').count(), 2, 'cada redator com a bolinha das iniciais');
+  assert.ok((await texto(balao.locator('.cfg-escolher-titulo'))).startsWith('Escolher o redator'), 'o título do balão');
+  assert.equal(await texto(balao.locator('.cfg-escolher-titulo > span')), MESA, 'a claquete ao lado do título');
+  if (celular) assert.equal(await balao.evaluate((el) => el.classList.contains('folha-que-sobe')), true, 'no celular, a folha no pé');
+  // a busca acha o redator; o nome que não está na lista vira o "usar «nome»"
+  await balao.getByRole('textbox', { name: 'Buscar' }).fill('redator exemplo');
+  assert.deepEqual(await balao.locator('ul button .n').allTextContents(), ['Redator Exemplo']);
+  await balao.getByRole('textbox', { name: 'Buscar' }).fill('Fulana Nova');
+  assert.deepEqual(await balao.locator('ul button .n').allTextContents(), ['usar “Fulana Nova”']);
+  await balao.getByRole('textbox', { name: 'Buscar' }).fill('');
   await p.waitForTimeout(300);
   await coerente(p, `${nome}, o seletor do redator`);
   await capturar(p, `${nome}-2-seletor`);
 
   // escolher grava no Roteiro ligado: a Mesa Posta sai, e a caixinha oferece o Desfazer
-  await balao.getByRole('option', { name: REDATORA, exact: true }).click();
+  await balao.getByRole('button', { name: REDATORA, exact: true }).click();
   await contar(4);
   const caixinha = p.locator('.desfazer:not(.saindo)');
   await caixinha.waitFor();
@@ -306,7 +312,7 @@ async function redatorNaTela(navegador, servidor, aparelho, tema) {
 
   // na Bola Rolando, o redator sai do cartão e a atração fica, na primeira coluna
   await seletor(BOLA, 'redator').click();
-  await p.locator('.seletor-atracao:not(.saindo)').getByRole('option', { name: REDATORA, exact: true }).click();
+  await p.locator('.pd-balao-redator').getByRole('button', { name: REDATORA, exact: true }).click();
   await cartao(BOLA).locator('.pd-seletor[data-campo="redator"]').waitFor({ state: 'detached' });
   assert.equal(await cartao(BOLA).locator('.pd-seletor[data-campo="atracao"]').count(), 1);
   await p.locator('.desfazer:not(.saindo)').waitFor();
@@ -323,7 +329,7 @@ async function redatorNaTela(navegador, servidor, aparelho, tema) {
   await p.reload();
   await corrida.locator('.pd-seletor[data-campo="redator"]').waitFor({ timeout: 30000 });
   await seletor(MESA, 'redator').click();
-  await p.locator('.seletor-atracao:not(.saindo)').getByRole('option', { name: REDATORA, exact: true }).click();
+  await p.locator('.pd-balao-redator').getByRole('button', { name: REDATORA, exact: true }).click();
   await contar(4);
   await corrida.locator('.pd-seletor[data-campo="redator"]').waitFor({ state: 'detached' });
   assert.equal(await corrida.locator('.pd-seletor[data-campo="atracao"]').count(), 1, 'a Corrida fica com a atração');
@@ -340,7 +346,7 @@ async function redatorNaTela(navegador, servidor, aparelho, tema) {
   servidor.db.prepare('UPDATE producoes SET roteiro_id = NULL WHERE card_id = ?').run(card(3));
   assert.deepEqual(erros, [], `${nome}: erros na página`);
   await ctx.close();
-  console.log(`ok: ${nome}: as duas colunas, a pílula "sem redator", a lista de nomes no balão, o redator no Roteiro, o Desfazer e o Roteiro de duas Produções`);
+  console.log(`ok: ${nome}: as duas colunas, a pílula "sem redator", o balão dos designers com as bolinhas, o redator no Roteiro, o Desfazer e o Roteiro de duas Produções`);
 }
 
 /** As camadas (#599): o menu do perfil e o seletor de área se abrem por cima da barra das abas (o clique cai neles, não
@@ -609,7 +615,7 @@ async function marcarNaTela(navegador, servidor, aparelho, tema) {
     await bloco.waitFor();
     // o redator no bloco: um item por Roteiro, e a Mesa sai
     await bloco.locator('.pd-seletor[data-campo="redator"] > button').click();
-    await p.locator('.seletor-atracao:not(.saindo)').getByRole('option', { name: REDATORA, exact: true }).click();
+    await p.locator('.pd-balao-redator').getByRole('button', { name: REDATORA, exact: true }).click();
     await semBloco();
     await contar(4);
     assert.equal(metaDoRoteiro(servidor, 'rot-mesa').redator, REDATORA);

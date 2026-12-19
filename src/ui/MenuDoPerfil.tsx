@@ -46,7 +46,7 @@ export function MenuDoPerfil({ pessoa, sair, areas = [], papel, caminhos, aoIr, 
           {papel && <span className="adm">{papel}</span>}
         </span>
       )}
-      <EscolhaDoTema />
+      <EscolhaDoTema cheio />
       <ul className="menu-perfil-caminhos">
         {caminhos.map((c) => {
           const miolo = (

@@ -1,8 +1,11 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { CAMPO_DA_PRODUCAO, CAMPOS_DA_PRODUCAO, type CampoDaProducao, type ProducaoDasPendencias } from '../modelo/pendencias';
-import { hojeEmBrasilia } from '../modelo/vocabularios';
-import { BolinhaDeEstado, BotaoDoTrello, ListaDeNomes } from './pecas';
-import { SeletorDeAtracao, SeletorFlutuante, type OpcoesDoCadastro } from './pecasDosCadastros';
+import { hojeEmBrasilia, redatoresDoCadastro, semAcento } from '../modelo/vocabularios';
+import { nomeComparavel } from '../modelo/ligarPeloNome';
+import { BalaoDeEscolha, type OpcaoDoBalao } from './BalaoDeEscolha';
+import { BolinhaDeEstado, BotaoDoTrello } from './pecas';
+import { Bolinha } from './pecasDoCard';
+import { SeletorDeAtracao, type OpcoesDoCadastro } from './pecasDosCadastros';
 import { SeloDaPraca } from './SeloDaPraca';
 import type { MarcaDoItem } from './marcar';
 import { dataCurta } from './util';
@@ -13,8 +16,9 @@ import { SeletorDaFalta } from './ValorDoSeletor';
    ordem de `CAMPOS_DA_PRODUCAO` (a atração sempre na primeira, o redator na segunda). Os dois abrem pelo botão do card
    aberto (`ValorDoSeletor`) e flutuam no balão dele (`SeletorFlutuante`); no celular, a folha no pé com a claquete no
    título. A atração usa o `SeletorDeAtracao` (a busca, as sugeridas pela claquete e o "Cadastrar «nome»"); o redator,
-   a lista de nomes da revisão (`ListaDeNomes`), sem o palpite. O botão e o balão são o `SeletorDaFalta`, o mesmo da
-   categoria nas Atrações. Escolher grava (pelas Pendências, que guardam o passo
+   o mesmo balão dos designers do card aberto (o `BalaoDeEscolha` com a `Bolinha` de cada pessoa, 19/12/2026), com a
+   busca e o "usar «nome»" para quem não está na lista. O botão é o `SeletorDaFalta`, o mesmo da categoria nas
+   Atrações. Escolher grava (pelas Pendências, que guardam o passo
    nos Resolvidos), sem confirmar. A tecla presa não escolhe de novo no seletor seguinte: um Enter, uma escolha.
    Com `abrir`, o clique no cartão (fora dos seletores e do Trello) abre o card aberto da Produção, o mesmo das
    Produções; a claquete vira o botão que abre, para o teclado. */
@@ -45,12 +49,61 @@ interface SeletorDoCampo<C extends CampoDaProducao> {
 /** O balão de cada campo, por cima do botão. */
 const SELETORES: { [C in CampoDaProducao]: (s: SeletorDoCampo<C>) => ReactNode } = {
   atracao: ({ de, sugestao, opcoes, escolher, cadastrar, aberto, fechar }) => <SeletorDeAtracao aberto={aberto} atracoes={opcoes} ligar={escolher} cadastrar={cadastrar} fechar={fechar} claquete={sugestao} tituloNoPe={de} />,
-  redator: ({ de, opcoes, escolher, aberto, fechar }) => (
-    <SeletorFlutuante aberto={aberto} tituloNoPe={de}>
-      <ListaDeNomes rotulo="Redator" valor="" opcoes={opcoes} escolher={escolher} fechar={fechar} />
-    </SeletorFlutuante>
-  ),
+  redator: ({ de, opcoes, escolher, aberto, fechar }) => <BalaoDoRedator aberto={aberto} de={de} opcoes={opcoes} escolher={escolher} fechar={fechar} />,
 };
+
+/** O redator que se escreve à mão (o "Usar «nome»" de antes): só quando a busca não acha ninguém da lista, para o Enter
+    escolher o achado, e não o texto pela metade. */
+const redatorLivre =
+  (nomes: readonly string[]) =>
+  (busca: string): OpcaoDoBalao | null => {
+    const t = semAcento(busca.trim().toLowerCase());
+    if (!t || nomes.some((n) => semAcento(n.toLowerCase()).includes(t))) return null;
+    return { id: busca.trim(), nome: `usar “${busca.trim()}”`, nota: '', desligada: false };
+  };
+
+/** O balão do redator (19/12/2026: "deveria usar o mesmo seletor dos designers"): o `BalaoDeEscolha` dos designers do
+    card aberto, preso embaixo do botão do `SeletorDaFalta`, com a bolinha das iniciais de cada redator na cor dele, a
+    busca e, no celular, a folha no pé. Os redatores e o e-mail de cada um vêm da tabela de redatores do Teable (lidos
+    quando o balão abre). */
+function BalaoDoRedator({ aberto, de, opcoes, escolher, fechar }: { aberto: boolean; de: string; opcoes: () => string[]; escolher: (valor: string) => void; fechar: () => void }) {
+  const marco = useRef<HTMLSpanElement>(null);
+  const [ancora, setAncora] = useState<DOMRect | null>(null);
+  // lidos uma vez por abertura, como na lista de antes
+  const [nomes, setNomes] = useState<string[]>([]);
+  /* a cor de cada redator vem do e-mail dele na tabela de redatores do Teable (a mesma regra da bolinha dos designers);
+     sem e-mail, do nome */
+  const emailDe = (nome: string) => redatoresDoCadastro().find((r) => nomeComparavel(r.nome) === nomeComparavel(nome))?.email ?? '';
+  useLayoutEffect(() => {
+    if (aberto) setNomes(opcoes());
+    if (!aberto) return setAncora(null);
+    const botao = marco.current?.parentElement?.querySelector(':scope > button');
+    setAncora(botao?.getBoundingClientRect() ?? null);
+  }, [aberto]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <>
+      <span ref={marco} hidden />
+      {aberto && ancora && (
+        <BalaoDeEscolha
+          className="cu-balao-designer pd-balao-redator"
+          titulo="Escolher o redator"
+          subtitulo={de}
+          largura={300}
+          ancora={ancora}
+          noPeNoCelular
+          emOrdem
+          opcoes={nomes.map((nome) => ({ id: nome, nome, nota: '', desligada: false }))}
+          candidatos={[]}
+          atuais={[]}
+          livre={redatorLivre(nomes)}
+          escolher={escolher}
+          pessoa={(nome) => <Bolinha p={{ nome, email: emailDe(nome), papel: 'Redator' }} />}
+          fechar={fechar}
+        />
+      )}
+    </>
+  );
+}
 
 /** O seletor de um campo que falta: o `SeletorDaFalta` com o balão do campo. `de`: de quem é a escolha (a claquete, ou
     "Produções marcadas" no bloco), no rótulo e no título da folha do celular; `sugestao`: a claquete que sugere a

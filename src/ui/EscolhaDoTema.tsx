@@ -10,13 +10,14 @@ const TEMAS: OpcaoDoSeletor<Tema>[] = [
 ];
 
 /** O Tema (sistema, claro, escuro), guardado neste navegador, no menu do perfil e nas Preferências: os dois acompanham
-    a mesma escolha. `comRotulo`: com o título "Tema" (nas Preferências; no menu do perfil, sem). */
-export function EscolhaDoTema({ comRotulo = false }: { comRotulo?: boolean }) {
+    a mesma escolha. `comRotulo`: com o título "Tema" (nas Preferências; no menu do perfil, sem). `cheio`: na largura
+    toda, com a escolhida esticando (no menu do perfil; nas Preferências, as opções ficam juntas à esquerda). */
+export function EscolhaDoTema({ comRotulo = false, cheio = false }: { comRotulo?: boolean; cheio?: boolean }) {
   const atual = useTema();
   return (
     <div className="escolha-tema">
       {comRotulo && <div className="rotulo">Tema</div>}
-      <SeletorComIcones rotulo="Tema" dado="tema" opcoes={TEMAS} escolhida={atual} escolher={aplicarTema} />
+      <SeletorComIcones rotulo="Tema" dado="tema" opcoes={TEMAS} escolhida={atual} escolher={aplicarTema} cheio={cheio} />
     </div>
   );
 }

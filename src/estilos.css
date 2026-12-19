@@ -3886,6 +3886,12 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
    botões laranja soltos, sem o trilho, no tom da --ultra (a escolhida no fundo mais tingido) */
 .seletor-com-icones.so-icone button, .seletor-com-icones.so-icone button[aria-checked='true'] { justify-content: center; min-width: 34px; padding: 0; gap: 0; }
 .seletor-com-icones.de-pe { flex-direction: column; align-items: center; }
+/* `cheio` (o Tema no menu do perfil): o seletor vai de ponta a ponta; só a escolhida estica, com o ícone e o nome no
+   meio, e as outras ficam no tamanho do ícone. Ao trocar, a sobra passa de uma para a outra no ritmo dos tokens */
+.seletor-com-icones.cheio { width: 100%; }
+.seletor-com-icones.cheio button { flex: 0 0 auto; justify-content: center; transition: flex-grow var(--medio) var(--suave), background var(--medio) var(--suave), color var(--medio) var(--suave), box-shadow var(--medio) var(--suave); }
+.seletor-com-icones.cheio button[aria-checked='true'] { flex-grow: 1; min-width: 0; }
+@media (prefers-reduced-motion: reduce) { .seletor-com-icones.cheio button { transition: none; } }
 .seletor-com-icones.laranja { display: flex; flex-wrap: wrap; gap: 4px; }
 .seletor-com-icones.laranja.de-pe { flex-wrap: nowrap; }
 .seletor-com-icones.laranja button { height: 30px; min-width: 34px; justify-content: center; padding: 0 8px; border: 0; border-radius: 8px; background: color-mix(in srgb, var(--ultra) 6%, transparent); color: var(--ultra-tinta); font: 500 13px var(--sans); cursor: pointer; transition: background-color var(--rapido) var(--suave); }

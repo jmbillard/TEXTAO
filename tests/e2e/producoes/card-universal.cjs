@@ -130,6 +130,18 @@ async function aDescricao({ p, painel, funcao, nome, db, festaId, chamadasAoTrel
     const mais = painel.getByRole('button', { name: '+ descrição' });
     await mais.scrollIntoViewIfNeeded();
     await capturar('descricao-vazia');
+    // 19/12/2026: abrir a descrição e sair sem escrever (só espaços também) não deixa o bloco vazio no card
+    const guardadaAntes = guardada();
+    await mais.click();
+    await campo.waitFor();
+    await p.waitForFunction(() => document.activeElement?.classList.contains('cu-descricao-texto'));
+    await p.keyboard.type('   ');
+    const cabeca = await painel.locator('.cu-cabeca').boundingBox();
+    await p.mouse.click(cabeca.x + 4, cabeca.y + cabeca.height - 4);
+    await painel.locator('[data-secao="descricao"]').waitFor({ state: 'detached', timeout: 5000 });
+    await mais.waitFor();
+    await p.waitForTimeout(900);
+    assert.equal(guardada(), guardadaAntes, `${nome}: a descrição em branco não vai ao servidor`);
     await mais.click();
     await campo.waitFor();
     // o "+ descrição" abre já no campo
