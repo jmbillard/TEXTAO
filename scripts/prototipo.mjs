@@ -7,7 +7,7 @@
 // 3. Põe os dois embutidos num conteúdo com o manifesto (prototipos/<nome>/manifesto.json) e passa pelo montar.mjs da
 //    skill prototype, que injeta o runtime da moldura, o src/estilos.css e as fontes: sai um HTML único, na moldura.
 // Sem saída: grava prototipos/<nome>/prototipo.html (fora do git).
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { build } from 'vite';
@@ -42,13 +42,19 @@ const foraDoPrototipo = {
 // regra de um arquivo passava a valer sobre a de outro (os pontos da folha saíam da grade do texto). A entrada do
 // protótipo importa os dois antes do main.tsx dele; o estilos.css continua vindo pelo montar.mjs, antes de tudo.
 const ENTRADA = '\0prototipo-entrada';
+const VOCABULARIO = '\0prototipo-vocabulario';
 const naOrdemDoApp = {
   name: 'prototipo-css-na-ordem-do-app',
-  resolveId: (id) => (id === ENTRADA ? id : null),
-  load: (id) =>
-    id === ENTRADA
-      ? [join(RAIZ, 'src', 'estilosVisuais.css'), join(RAIZ, 'src', 'estilosNaOrdem.ts'), join(pasta, 'main.tsx')].map((f) => `import ${JSON.stringify(f)};`).join('\n')
-      : null,
+  resolveId: (id) => (id === ENTRADA || id === VOCABULARIO ? id : null),
+  load: (id) => {
+    // o vocabulário da casa (as atrações com as keys e a categoria), quando o protótipo traz um vocabulario.json: posto
+    // antes da tela, como o servidor faz ao abrir (/api/vocabulario). Dados, não peça: o protótipo não o desenha
+    const vocabulario = join(pasta, 'vocabulario.json');
+    if (id === VOCABULARIO)
+      return [`import { registrarVocabulario } from ${JSON.stringify(join(RAIZ, 'src', 'modelo', 'vocabularios.ts'))};`, `import vocabulario from ${JSON.stringify(vocabulario)};`, 'registrarVocabulario(vocabulario);'].join('\n');
+    if (id !== ENTRADA) return null;
+    return [join(RAIZ, 'src', 'estilosVisuais.css'), join(RAIZ, 'src', 'estilosNaOrdem.ts'), ...(existsSync(vocabulario) ? [VOCABULARIO] : []), join(pasta, 'main.tsx')].map((f) => `import ${JSON.stringify(f)};`).join('\n');
+  },
 };
 const temp = mkdtempSync(join(tmpdir(), 'prototipo-'));
 try {
