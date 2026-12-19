@@ -226,6 +226,22 @@ async function doInventado(navegador, url) {
   assert.deepEqual(depois.slice(-2), ['sonora?', 'trilha'], 'o que vinha depois fica como estava');
   assert.equal(depois.length, 8, 'a quebra de linha colada vira um trecho novo');
   assert.deepEqual(await artesDaLista(p), ['FOGO NO CHÃO', 'DOZE HORAS DE BRASA', 'OITO CHURRASQUEIROS']);
+  // 19/12/2026: digitar numa arte não faz a lista da direita pular: a linha dela é a mesma, só o nome muda
+  await p.evaluate(() => {
+    const li = document.querySelectorAll('.artes-da-escrita .vaga-y')[2];
+    li.dataset.antes = '1';
+    window.__vagasQueMexeram = 0;
+    new MutationObserver((ms) => ms.forEach((m) => m.target.classList?.contains('vaga-y') && /entrando|saindo/.test(m.target.className) && window.__vagasQueMexeram++)).observe(document.querySelector('.artes-da-escrita'), { subtree: true, attributes: true, attributeFilter: ['class'], childList: true });
+  });
+  const arte = p.locator('.texto-escrita > p').nth(3);
+  const daArte = await arte.boundingBox();
+  await arte.click({ position: { x: daArte.width - 4, y: daArte.height / 2 } });
+  await p.keyboard.press('End');
+  await p.keyboard.type(' DA SERRA', { delay: 40 });
+  await p.waitForTimeout(400);
+  assert.deepEqual(await artesDaLista(p), ['FOGO NO CHÃO', 'DOZE HORAS DE BRASA', 'OITO CHURRASQUEIROS DA SERRA']);
+  assert.equal(await p.evaluate(() => document.querySelectorAll('.artes-da-escrita .vaga-y:not(.saindo)')[2]?.dataset.antes), '1', 'a linha da arte é a mesma');
+  assert.equal(await p.evaluate(() => window.__vagasQueMexeram), 0, 'nenhuma linha entrou nem saiu da lista enquanto digitava');
   await capturar(p, '05-colado-no-meio-claro');
   assert.deepEqual(erros, []);
   const caminho = await p.video()?.path();

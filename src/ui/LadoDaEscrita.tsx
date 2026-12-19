@@ -245,7 +245,9 @@ function ArtesDaEscrita({ editor, escreve, abrirArte, arteAberta }: { editor: Ed
       <ol className="artes so-lista">
         <Vagas
           itens={artes}
-          chave={(a) => chaveDeArte(a.texto)}
+          // a linha é da marca da arte, não do nome: digitar na arte muda o nome sem a linha sair e entrar de novo (a
+          // lista pulava a cada tecla, 19/12/2026); sem marca, pelo nome
+          chave={(a) => a.marca?.id || `nome:${chaveDeArte(a.texto)}`}
           como="li"
           vazio={
             <p className="suave pequeno artes-da-escrita-vazio">
