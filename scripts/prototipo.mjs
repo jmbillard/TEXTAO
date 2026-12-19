@@ -37,6 +37,19 @@ const foraDoPrototipo = {
   load: (id) => (id === SOB_DEMANDA ? 'throw new Error("O que o app carrega sob demanda fica fora do protótipo (#446).");' : null),
 };
 
+// O CSS na ordem do app (19/12/2026): o main.tsx do app importa o estilosVisuais.css e o estilosNaOrdem.ts, que fixa a
+// ordem da cascata (#477). Sem eles, o protótipo levava só o CSS das peças que ele importa, na ordem dos imports, e uma
+// regra de um arquivo passava a valer sobre a de outro (os pontos da folha saíam da grade do texto). A entrada do
+// protótipo importa os dois antes do main.tsx dele; o estilos.css continua vindo pelo montar.mjs, antes de tudo.
+const ENTRADA = '\0prototipo-entrada';
+const naOrdemDoApp = {
+  name: 'prototipo-css-na-ordem-do-app',
+  resolveId: (id) => (id === ENTRADA ? id : null),
+  load: (id) =>
+    id === ENTRADA
+      ? [join(RAIZ, 'src', 'estilosVisuais.css'), join(RAIZ, 'src', 'estilosNaOrdem.ts'), join(pasta, 'main.tsx')].map((f) => `import ${JSON.stringify(f)};`).join('\n')
+      : null,
+};
 const temp = mkdtempSync(join(tmpdir(), 'prototipo-'));
 try {
   await build({
@@ -45,7 +58,7 @@ try {
     publicDir: false,
     logLevel: 'warn',
     mode: 'production',
-    plugins: [react(), foraDoPrototipo],
+    plugins: [react(), foraDoPrototipo, naOrdemDoApp],
     build: {
       outDir: temp,
       emptyOutDir: true,
@@ -55,7 +68,7 @@ try {
       assetsInlineLimit: () => true,
       chunkSizeWarningLimit: 100000,
       rollupOptions: {
-        input: join(pasta, 'main.tsx'),
+        input: ENTRADA,
         // o import.meta do ajudante dos import() dinâmicos, que aqui ficam fora (foraDoPrototipo): vira {} sem falta
         onLog: (nivel, log, seguir) => (log.code === 'EMPTY_IMPORT_META' ? undefined : seguir(nivel, log)),
         output: { format: 'iife', codeSplitting: false, entryFileNames: 'prototipo.js', assetFileNames: 'prototipo[extname]' },
