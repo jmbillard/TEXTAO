@@ -171,6 +171,8 @@ button.convite-da-folha-saida { color: var(--tinta); }
   }
   .escrita-lado:hover, .escrita-lado:focus-within { scrollbar-color: var(--regua-forte) transparent; }
   .escrita-lado > * { flex-shrink: 0; }
+  /* com mais cartões embaixo, a borda de baixo esmaece: o cartão que sai da vista não parece cortado (a Decupagem, 19/12) */
+  .escrita-lado[data-mais-embaixo] { -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 32px), transparent); mask-image: linear-gradient(to bottom, black calc(100% - 32px), transparent); }
 }
 @media (max-width: 1180px) {
   .pagina-escrita { --largura-da-escrita: 980px; }
@@ -253,7 +255,7 @@ button.convite-da-folha-saida { color: var(--tinta); }
 }
 .texto-escrita .ficha-do-texto::before { content: ''; position: absolute; left: 6px; top: 50%; width: 11px; height: 11px; margin-top: -5.5px; background: currentColor; }
 .texto-escrita .ficha-do-texto-timecode { background-color: color-mix(in srgb, var(--edicao) 12%, transparent); color: var(--edicao); }
-.texto-escrita .ficha-do-texto-timecode::before { -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M12 7v5l3 2'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M12 7v5l3 2'/%3E%3C/svg%3E") center / contain no-repeat; }
+.texto-escrita .ficha-do-texto-timecode::before { -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6.5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z M7 10v4 M10 10v4 M12 11h.01 M12 13h.01 M14 10v4 M17 10v4'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6.5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z M7 10v4 M10 10v4 M12 11h.01 M12 13h.01 M14 10v4 M17 10v4'/%3E%3C/svg%3E") center / contain no-repeat; }
 .texto-escrita .ficha-do-texto-arquivo { background-color: var(--neutro); color: var(--tinta2); }
 .texto-escrita .ficha-do-texto-arquivo::before { -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z M14 3v5h5'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z M14 3v5h5'/%3E%3C/svg%3E") center / contain no-repeat; }
 /* o corte da edição (#462): a tesoura, na cor da edição */
@@ -270,8 +272,10 @@ button.convite-da-folha-saida { color: var(--tinta); }
    entra na conta da quebra e vazava 2 px) */
 .texto-escrita .ficha-do-texto-arquivo { overflow-wrap: anywhere; -webkit-box-decoration-break: slice; box-decoration-break: slice; }
 .texto-escrita .ficha-do-texto-arquivo::before { top: calc(1px + 0.5em); }
-/* a ficha que o cursor toca guarda a fonte, o corpo e o recuo da ficha parada: só ganha o contorno de "em edição" */
-.texto-escrita .ficha-do-texto.ficha-em-edicao { cursor: text; animation: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 40%, transparent); }
+/* a ficha que o cursor toca guarda a fonte, o corpo e o recuo da ficha parada: só fica um tom mais forte. Sem contorno:
+   o caminho do arquivo vem em pedaços (o `<wbr>` depois de cada barra), e o contorno de cada pedaço riscava cortes
+   verticais no meio da pílula (Jean, 19/12) */
+.texto-escrita .ficha-do-texto.ficha-em-edicao { cursor: text; animation: none; background-color: color-mix(in srgb, var(--c, currentColor) 22%, var(--neutro)); }
 /* a pasta proposta (tirada do roteiro) antes do nome, apagada; o clique põe o caminho no texto. O pedido vem depois do
    nome, em palavras ("confirmar a pasta", "falta a pasta") */
 .texto-escrita .caminho-proposto { cursor: text; opacity: 0.72; transition: opacity var(--rapido) var(--suave); }

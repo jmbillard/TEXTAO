@@ -15,3 +15,9 @@ export function alturaDaColuna({ topo, janela, conteudo, folga = FOLGA_DA_COLUNA
   const maxima = Math.round(Math.min(deSempre, Math.max(MINIMO_DA_COLUNA, cabe)));
   return { maxima, reserva: Math.round(Math.min(conteudo, deSempre)) };
 }
+
+/** Ainda há cartões embaixo, fora da vista (19/12): a coluna rola por dentro e a borda de baixo esmaece, para o último
+    cartão visível não parecer cortado. Meio pixel de folga, pelos arredondamentos do navegador. */
+export function temMaisEmbaixo({ rolado, visivel, conteudo }: { rolado: number; visivel: number; conteudo: number }): boolean {
+  return conteudo - rolado - visivel > 1;
+}

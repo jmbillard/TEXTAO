@@ -3,7 +3,7 @@
    de sempre (a janela menos as folgas) passava do pé, com o último cartão cortado. A altura que cabe é a janela menos
    onde a coluna começa; a reserva (o lugar que ela ocupa na página) não muda com a rolagem. */
 import { describe, expect, it } from 'vitest';
-import { alturaDaColuna } from '../src/modelo/colunaQueCabe';
+import { alturaDaColuna, temMaisEmbaixo } from '../src/modelo/colunaQueCabe';
 
 describe('a coluna lateral que cabe na janela (#332)', () => {
   it('grudada no alto: a janela menos as duas folgas', () => {
@@ -34,5 +34,16 @@ describe('a coluna lateral que cabe na janela (#332)', () => {
     // ainda embaixo da barra do topo do app: só o que cabe até o pé
     expect(alturaDaColuna({ topo: 148, janela: 900, conteudo: 3000, alto: 72, pe: 16 }).maxima).toBe(736);
     expect(alturaDaColuna({ topo: -50, janela: 900, conteudo: 3000, alto: 72, pe: 16 }).maxima).toBe(812);
+  });
+});
+
+describe('o fim da coluna que rola (19/12)', () => {
+  it('com cartões embaixo, fora da vista, marca o fim', () => {
+    expect(temMaisEmbaixo({ rolado: 0, visivel: 600, conteudo: 900 })).toBe(true);
+  });
+  it('rolada até o fim, ou sem rolar, não marca', () => {
+    expect(temMaisEmbaixo({ rolado: 300, visivel: 600, conteudo: 900 })).toBe(false);
+    expect(temMaisEmbaixo({ rolado: 0, visivel: 600, conteudo: 600 })).toBe(false);
+    expect(temMaisEmbaixo({ rolado: 299.5, visivel: 600, conteudo: 900 })).toBe(false);
   });
 });

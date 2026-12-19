@@ -1,4 +1,5 @@
 import { atracaoEExibicao } from '../modelo/progressoDaClaquete';
+import { programasConhecidos } from '../modelo/vocabularios';
 import { useMemo, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/core';
 import type { EnviosDoEscrito } from '../dados/armazenamento';
@@ -127,10 +128,18 @@ function ClaqueteDaFolha({ editor, meta, autor, trocar, mudarMeta, escolherPraca
     pracaTravada,
     pracaPedida,
     mudarSelo: mudarMeta && ((selo) => mudarMeta({ selo })),
+    // 19/12/2026: a atração e o redator se escolhem na claquete da escrita, como na revisão
+    mudarAtracao:
+      mudarMeta &&
+      ((nome) => {
+        const p = programasConhecidos().find((x) => x.nome.toLowerCase() === nome.trim().toLowerCase());
+        mudarMeta({ programa: nome, ...(p ? { tipoPrograma: p.tipo } : {}) });
+      }),
+    mudarRedator: mudarMeta && ((redator) => mudarMeta({ redator })),
   };
   // 19/12/2026: a atração e a exibição lidas da claquete do título enquanto se escreve (antes, só depois do envio)
   const { programa, dataExibicao } = atracaoEExibicao(meta);
-  return <Claquete dados={{ claquete: meta.titulo || meta.claquete, redator: autor, dataExibicao, programa, praca, duracaoAlvoSeg: duracao?.seg ?? null, selo }} escrita={escrita} />;
+  return <Claquete dados={{ claquete: meta.titulo || meta.claquete, redator: meta.redator || autor, dataExibicao, programa, praca, duracaoAlvoSeg: duracao?.seg ?? null, selo }} escrita={escrita} />;
 }
 
 /** Onde o ponto de montagem do MC fica guardado: neste computador (cada ilha monta o MC num lugar). */

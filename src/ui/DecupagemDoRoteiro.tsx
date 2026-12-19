@@ -63,8 +63,8 @@ export function BlocosDaDecupagem({ editor, versao }: { editor: Editor | null; v
 }
 
 /**
- * A Decupagem no cartão da lateral (#460), de 1000 px para cima, na escrita e na vista da edição: o relógio,
- * "Decupagem", a conta dos TCs, o "?" e "N no roteiro" na cabeça; a lista cresce com os TCs, e quem rola é a lateral.
+ * A Decupagem no cartão da lateral (#460), de 1000 px para cima, na escrita e na vista da edição: o ícone da
+ * decupagem, "Decupagem", a conta dos TCs, o "?" e "N no roteiro" na cabeça; a lista cresce com os TCs, e quem rola é a lateral.
  * @param arrasta quem escreve arrasta o TC para a folha
  * @param origem a origem de cada TC (a vista da edição)
  */

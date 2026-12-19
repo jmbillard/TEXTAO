@@ -5,7 +5,7 @@
    para ela à direita dos cartões, e a barra que ocupa lugar (a fina do Windows e do Linux) entra nessa faixa em vez de
    estreitar os cartões; a de sobrepor (a do Mac) mede 0. */
 import { useLayoutEffect, type RefObject } from 'react';
-import { alturaDaColuna } from '../modelo/colunaQueCabe';
+import { alturaDaColuna, temMaisEmbaixo } from '../modelo/colunaQueCabe';
 
 /** `na tela`: muda quando a coluna entra ou sai da tela (o dia carregado), para medir de novo. `alto` e `pe`: onde a
     coluna gruda e o que fica livre embaixo, quando não são a folga de sempre (a lateral da revisão, #331). */
@@ -22,13 +22,17 @@ export function useColunaQueCabe(coluna: RefObject<HTMLElement | null>, corpo: R
       // lida depois da altura nova: é ela que decide se a coluna rola
       el.style.setProperty('--coluna-barra', `${el.offsetWidth - el.clientWidth}px`);
       fora.style.setProperty('--coluna-reserva', `${reserva}px`);
+      marcarOFim();
     };
+    // com mais cartões embaixo, a coluna ganha `data-mais-embaixo` (o CSS esmaece a borda de baixo)
+    const marcarOFim = () => el.toggleAttribute('data-mais-embaixo', temMaisEmbaixo({ rolado: el.scrollTop, visivel: el.clientHeight, conteudo: el.scrollHeight }));
     const pedir = () => {
       if (!quadro) quadro = requestAnimationFrame(medir);
     };
     medir();
     addEventListener('scroll', pedir, { passive: true });
     addEventListener('resize', pedir);
+    el.addEventListener('scroll', marcarOFim, { passive: true });
     const tamanho = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(pedir);
     const observarFilhos = () => {
       if (!tamanho) return;
@@ -43,6 +47,8 @@ export function useColunaQueCabe(coluna: RefObject<HTMLElement | null>, corpo: R
       if (quadro) cancelAnimationFrame(quadro);
       removeEventListener('scroll', pedir);
       removeEventListener('resize', pedir);
+      el.removeEventListener('scroll', marcarOFim);
+      el.removeAttribute('data-mais-embaixo');
       tamanho?.disconnect();
       filhos?.disconnect();
     };

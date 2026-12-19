@@ -6,7 +6,7 @@ import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useR
 import type { Meta, SugestaoRedator } from '../modelo/tipos';
 import type { EstadoDoRedator } from '../modelo/redator';
 import { IconeDoSeletor } from './IconeDoSeletor';
-import { atracoesDaKeyEmConflito, claquetePadrao, programasConhecidos, semAcento, SELOS } from '../modelo/vocabularios';
+import { atracoesDaKeyEmConflito, claquetePadrao, programasConhecidos, redatoresConhecidos, semAcento, SELOS } from '../modelo/vocabularios';
 import { useTelaDeCelular } from './faixa';
 import { pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
 import { atalho, dataCurtaComDia, dataPorExtenso, ehMac, semMovimento, textoDaExibicao } from './util';
@@ -1035,6 +1035,10 @@ export interface NaEscrita {
   pracaPedida?: boolean;
   /** a classificação só aparece quando o texto traz o selo (ou ele ficou escolhido): `dados.selo` */
   mudarSelo?: (selo: string) => void;
+  /** 19/12/2026 (Jean: "tudo funcione como um editor de verdade"): a atração escolhida da lista vale sobre a lida do
+      título, como na revisão; o redator sai do cadastro do Teable (ou um nome fora dele) */
+  mudarAtracao?: (programa: string) => void;
+  mudarRedator?: (redator: string) => void;
 }
 
 /** As durações de sempre, em segundos; qualquer outra se escreve na busca. */
@@ -1062,7 +1066,7 @@ function SeloDaClassificacao({ selo }: { selo: string }) {
  * redator (só para ler), a praça, a duração (qualquer valor, como no roteiro: 37'', 1'15'') e a classificação, que só
  * aparece com o selo. No celular, recolhida, fica só a cabeça com o resumo.
  */
-function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite, mudarDuracao, escolherPraca, pracaTravada, pracaPedida, mudarSelo }: { dados: DadosClaquete } & NaEscrita) {
+function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite, mudarDuracao, escolherPraca, pracaTravada, pracaPedida, mudarSelo, mudarAtracao, mudarRedator }: { dados: DadosClaquete } & NaEscrita) {
   const nome = dados.claquete.trim();
   const duracao = dados.duracaoAlvoSeg ?? null;
   const selo = dados.selo ?? '';
@@ -1099,11 +1103,19 @@ function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite,
     >
       <div className="campo-c largo claquete-atracao">
         <small>Atração</small>
-        <div className={dados.programa ? '' : 'vago'}>{dados.programa || 'pelo título'}</div>
+        {mudarAtracao ? (
+          <EscolhaDeNome rotulo="Atração" valor={dados.programa ?? ''} opcoes={() => programasConhecidos().map((p) => p.nome)} semente={(dados.claquete || '') + 'atracao'} mudar={mudarAtracao} vazio={<span className="escolher-vago">pelo título</span>} />
+        ) : (
+          <div className={dados.programa ? '' : 'vago'}>{dados.programa || 'pelo título'}</div>
+        )}
       </div>
       <div className="campo-c">
         <small>Redator</small>
-        <div className="claquete-redator">{dados.redator || 'quem escreve?'}</div>
+        {mudarRedator ? (
+          <EscolhaDeNome rotulo="Redator" valor={dados.redator ?? ''} opcoes={redatoresConhecidos} semente={(dados.claquete || '') + 'redator'} mudar={mudarRedator} vazio={<span className="escolher-vago">quem escreve?</span>} />
+        ) : (
+          <div className="claquete-redator">{dados.redator || 'quem escreve?'}</div>
+        )}
       </div>
       <PracaDaClaquete valor={dados.praca ?? ''} escolher={escolherPraca} travada={pracaTravada} atencao={pracaPedida} />
       <div className="campo-c" data-palpite={duracaoPalpite || undefined}>
