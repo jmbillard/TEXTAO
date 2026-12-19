@@ -1789,7 +1789,7 @@ export function Secao({ id, titulo, icone, dica, extra, resumo = '', pe, acao, a
       <section className="cu-secao fixa" data-secao={id} aria-labelledby={`cu-rotulo-${id}`}>
         <div className="cu-rotulo">
           <h3 id={`cu-rotulo-${id}`} title={dica}>
-            {icone && <Icone nome={icone} tam={15} traco={1.8} />}
+            {icone && <Icone nome={icone} tam={16} traco={1.8} />}
             {titulo}
           </h3>
           {extra}
@@ -1802,9 +1802,9 @@ export function Secao({ id, titulo, icone, dica, extra, resumo = '', pe, acao, a
       <div className="cu-rotulo">
         <h3>
           <button type="button" id={`cu-rotulo-${id}`} aria-expanded={aberta} aria-controls={corpo} onClick={alternar} title={dica}>
-            {icone && <Icone nome={icone} tam={15} traco={1.8} />}
+            {icone && <Icone nome={icone} tam={16} traco={1.8} />}
             {titulo}
-            <Icone nome="baixo" tam={13} traco={2} />
+            <Icone nome="baixo" tam={14} traco={2} />
           </button>
         </h3>
         {extra}

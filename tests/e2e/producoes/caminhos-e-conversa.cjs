@@ -126,13 +126,15 @@ async function osCaminhosEditaveis(navegador, url, db) {
     assert.equal(await secao.locator('.cdc-subpastas-titulo').count(), 0, 'sem o título da lista vazia');
     const maisSubpasta = secao.locator('.cda-saida .cda-rotulo').getByRole('button', { name: 'Incluir uma subpasta da saída (só neste card)' });
     assert.equal(await secao.getByRole('button', { name: '+ subpasta' }).count(), 0, '#408: sem o "+ subpasta" embaixo');
-    // #408: o lápis e o copiar no campo da saída têm o hover da família do campo (o --ultra), nunca o preto
+    // 19/12/2026: a Saída da arte sem destaque no rótulo e nos ícones: o mesmo cinza e o mesmo peso das outras pastas
+    const estiloDoRotulo = (caminho) => secao.locator(`${caminho} .cda-rotulo`).first().evaluate((r) => ({ cor: getComputedStyle(r).color, peso: getComputedStyle(r).fontWeight }));
+    assert.deepEqual(await estiloDoRotulo('.cda-saida'), await estiloDoRotulo('.cda-projeto'), 'o rótulo da Saída da arte igual ao do Projeto');
     const lapis = secao.locator('.cda-saida .cdc-editar');
-    await lapis.hover();
-    await assentou(p);
-    const noHover = await lapis.evaluate((b) => ({ cor: getComputedStyle(b).color, fundo: getComputedStyle(b).backgroundColor, rotulo: getComputedStyle(b.closest('.cda-saida').querySelector('.cda-rotulo')).color }));
-    assert.equal(noHover.cor, noHover.rotulo, `o lápis no hover na cor do rótulo da saída (${JSON.stringify(noHover)})`);
-    await p.mouse.move(0, 0);
+    const lapisDoProjeto = secao.locator('.cda-projeto .cdc-editar');
+    if (await lapisDoProjeto.count()) {
+      const cor = (b) => b.evaluate((e) => getComputedStyle(e).color);
+      assert.equal(await cor(lapis), await cor(lapisDoProjeto), 'o lápis da Saída da arte na cor do lápis do Projeto');
+    }
     await maisSubpasta.click();
     await nova.waitFor();
     assert.ok(await nova.evaluate((e) => e === document.activeElement), 'o campo abre com o foco');

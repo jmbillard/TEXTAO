@@ -89,6 +89,9 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
     await painel.locator('.pa-arte .cx').first().waitFor();
     // a linha do tempo começa fechada
     assert.equal(await painel.getByRole('button', { name: 'Linha do tempo', exact: true }).getAttribute('aria-expanded'), 'false', 'a linha do tempo começa fechada');
+    // 19/12/2026: os títulos das seções um pouco maiores (14,5 px), sem quebrar a linha
+    const titulosDasSecoes = await painel.locator('.cu-rotulo h3 button[aria-expanded]').evaluateAll((bs) => bs.map((b) => ({ tam: getComputedStyle(b).fontSize, alto: b.getBoundingClientRect().height })));
+    assert.ok(titulosDasSecoes.length && titulosDasSecoes.every((t) => t.tam === '14.5px' && t.alto < 36), `os títulos das seções com 14,5 px, numa linha (${JSON.stringify(titulosDasSecoes)})`);
     // 12/12: os títulos que abrem e fecham as seções (ícone, texto e setinha) na cor de destaque, 4,5:1 sobre o fundo do card
     const contrasteDosTitulos = await painel.locator('.cu-rotulo h3 button[aria-expanded]').evaluateAll((botoes) => {
       const ler = (c) => c.match(/[\d.]+/g).slice(0, 3).map(Number);

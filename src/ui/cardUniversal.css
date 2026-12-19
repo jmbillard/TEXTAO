@@ -108,7 +108,9 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-secao { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px 0; border-top: 1px solid var(--regua); }
 .cu-principal > .cu-secao:first-child { border-top: 0; padding-top: 4px; }
 .cu-rotulo { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 28px; }
-.cu-rotulo h3 { display: flex; align-items: center; gap: 6px; margin: 0; font: 600 13px/1.4 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); }
+/* 19/12/2026: o título da seção um pouco maior (13 → 14,5 px; "pode deixar os nomes das seções que estão em laranja um pouco
+   maiores"); o ícone e a setinha acompanham (Secao) */
+.cu-rotulo h3 { display: flex; align-items: center; gap: 6px; margin: 0; font: 600 14.5px/1.4 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); }
 .cu-rotulo h3 button { display: inline-flex; align-items: center; gap: 4px; margin: 0 -4px; padding: 4px; border: 0; border-radius: 6px; background: none; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; white-space: nowrap; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave); }
 .cu-rotulo h3 button:hover { color: var(--tinta); background: var(--neutro); }
 /* o título que abre e fecha a seção (ícone, texto e setinha) na cor de destaque; o sublinhado só no hover e no foco do teclado */
@@ -349,10 +351,6 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cdc-acao svg { display: block; }
 .cdc-acao:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
 .cdc-acao:disabled { opacity: 0.45; cursor: default; }
-.cda-saida .cdc-cabeca .copiar-caminho-icone { color: var(--ultra); }
-/* #408: no campo da saída (tingido de --ultra), os ícones têm o hover da família do campo, legível nos dois temas */
-.cda-saida .cdc-cabeca .cdc-acao { color: var(--ultra-tinta); }
-.cda-saida .cdc-cabeca .cdc-acao:not(:disabled):hover { background: color-mix(in srgb, var(--ultra) 16%, transparent); color: var(--ultra-tinta); }
 /* #408: o "+" da subpasta nova, logo depois do rótulo "Saída da arte" */
 .cdc-cabeca > .cda-rotulo:has(.cdc-mais) { display: inline-flex; align-items: center; gap: 6px; }
 .cdc-mais { width: 24px; height: 24px; margin: -5px 0; }

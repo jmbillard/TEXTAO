@@ -30,10 +30,10 @@
 .cda-texto b { font-weight: 600; color: var(--tinta); }
 .cda-caminho .copiar-caminho { grid-area: botao; }
 
-/* a pasta de saída, em destaque só pelo rótulo (S9): o peso e o tom de ação, o caminho maior e o copiar cheio; o fundo
-   é o do cartão, como o das outras pastas (o fundo rosado lia como erro, mesmo vazio) */
+/* a pasta de saída: o caminho um pouco maior. O fundo rosado saiu em 12/12 (S9, lia como erro, mesmo vazio) e o rótulo
+   laranja em 19/12/2026 ("perdeu o fundo diferente, pq continua com o label diferente do resto?"): o rótulo e os ícones
+   são os mesmos das outras pastas */
 .cda-saida { padding: 12px 12px 12px 14px; }
-.cda-saida .cda-rotulo { color: var(--ultra-tinta); font-weight: 700; }
 .cda-saida .cda-texto { font-size: 13.5px; color: var(--tinta); }
 
 @keyframes cda-entra { from { opacity: 0; transform: translateY(6px); } }
