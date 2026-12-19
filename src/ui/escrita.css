@@ -201,6 +201,10 @@ button.convite-da-folha-saida { color: var(--tinta); }
 
 /* a margem dos tipos: o rótulo de cada trecho, alinhado à primeira linha dele; o palpite leva o "?" e o contorno fino */
 .folha-escrita-corpo { position: relative; }
+/* o balão aberto no texto (a arte, o timecode, o menu) fica por cima das bolinhas dos comentários e do resto da folha
+   (19/12/2026, Jean: a bolinha passava por cima). A animação de entrada deixa o corpo com um transform, e ele vira uma
+   camada própria: sem o z-index, o que se abre dentro dele fica preso por baixo do que está ao lado */
+.folha-escrita-corpo:has(.popover, .menu, .barra-flutuante) { z-index: 9; }
 .margem-dos-tipos { position: absolute; left: 0; top: 0; width: calc(var(--margem-dos-tipos) - 14px); height: 0; }
 .tipo-na-margem {
   position: absolute; right: 0; top: 0; height: 20px; padding: 0 6px; border: 0; border-radius: 6px; background: none;

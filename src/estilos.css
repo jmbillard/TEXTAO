@@ -246,7 +246,12 @@ button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 h1, h2, h3, p, ul { margin: 0; }
 ul { padding: 0; list-style: none; }
-::selection { background: rgb(58 53 224 / 20%); }
+/* a seleção do texto (19/12/2026, Jean: o realce estava quase invisível): mais forte no papel, clara no escuro e, na
+   claquete preta, um índigo claro bem marcado, com a letra branca por cima */
+::selection { background: rgb(58 53 224 / 26%); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) ::selection { background: rgb(150 146 255 / 36%); } }
+:root[data-theme='dark'] ::selection { background: rgb(150 146 255 / 36%); }
+.claquete ::selection { background: rgb(132 128 255 / 62%); color: #fff; }
 :focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; border-radius: 4px; }
 /* os campos de texto mostram o foco na borda; a caixa de marcar e o rádio ficam com o contorno laranja (#171) */
 input:not([type='checkbox'], [type='radio']):focus-visible, textarea:focus-visible, select:focus-visible, [contenteditable]:focus-visible { outline: none; }

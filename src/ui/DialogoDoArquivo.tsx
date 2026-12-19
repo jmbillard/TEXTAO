@@ -76,6 +76,7 @@ function Miniatura({ arquivo, dados, ler }: { arquivo?: File; dados: DadosDoArqu
   return (
     // a moldura de filme (Jean, 19/12) em volta do vídeo e do quadro vazio; a imagem fica sem ela
     <div className="arquivo-miniatura" data-vazia={!abriu && !guardada ? '' : undefined} data-filme={ehImagem ? undefined : ''}>
+      <div className="arquivo-miniatura-quadro">
       {url && previa === 'video' && (
         <video
           src={url}
@@ -119,6 +120,7 @@ function Miniatura({ arquivo, dados, ler }: { arquivo?: File; dados: DadosDoArqu
       )}
       {guardada && <img src={dados.miniatura} alt="" />}
       {!abriu && !guardada && <Icone nome="tocar" tam={28} traco={1.6} />}
+      </div>
     </div>
   );
 }

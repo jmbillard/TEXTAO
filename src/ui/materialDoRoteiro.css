@@ -59,18 +59,21 @@
    dados que o navegador leu e o caminho na rede. */
 .dialogo-do-arquivo-corpo { display: grid; gap: 16px; margin-top: 10px; }
 .dialogo-do-arquivo-topo { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 18px; align-items: start; }
-.arquivo-miniatura { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; display: grid; place-items: center; background: var(--mesa); color: var(--tinta3); box-shadow: inset 0 0 0 1px var(--regua); }
+.arquivo-miniatura { position: relative; border-radius: 10px; overflow: hidden; background: var(--mesa); color: var(--tinta3); box-shadow: inset 0 0 0 1px var(--regua); }
+/* o quadro: sempre 16:9, com o vídeo, a imagem ou o ícone no meio */
+.arquivo-miniatura-quadro { position: relative; aspect-ratio: 16 / 9; display: grid; place-items: center; border-radius: inherit; overflow: hidden; }
+.arquivo-miniatura-quadro > * { grid-area: 1 / 1; }
 .arquivo-miniatura :is(video, img) { width: 100%; height: 100%; object-fit: contain; background: var(--marca-fundo); }
 .arquivo-miniatura[data-vazia] :is(video, img) { position: absolute; opacity: 0; pointer-events: none; }
-.arquivo-miniatura > svg { grid-area: 1 / 1; }
-/* a moldura de filme (Jean, 19/12): a película escura com os furos em cima e embaixo, em volta do quadro do vídeo e do
-   quadro vazio (o .mxf e o resto, com o ícone dentro) */
-.arquivo-miniatura[data-filme] { padding: 13px 0; background: var(--marca-fundo); color: color-mix(in srgb, var(--marca-letra) 55%, transparent); box-shadow: none; }
-.arquivo-miniatura[data-filme]::before, .arquivo-miniatura[data-filme]::after { content: ''; position: absolute; left: 6px; right: 6px; height: 5px; border-radius: 1px;
-  background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--marca-letra) 70%, transparent) 0 7px, transparent 7px 13px); }
-.arquivo-miniatura[data-filme]::before { top: 4px; }
-.arquivo-miniatura[data-filme]::after { bottom: 4px; }
-.arquivo-miniatura[data-filme] :is(video, img) { border-radius: 2px; }
+/* a moldura de filme (Jean, 19/12): a película escura com os furos nas laterais, em volta do quadro do vídeo e do quadro
+   vazio (o .mxf e o resto, com o ícone dentro). A película só tem folga: o quadro fica no meio, com a mesma folga em
+   cima e embaixo */
+.arquivo-miniatura[data-filme] { padding: 8px 19px; background: var(--marca-fundo); color: color-mix(in srgb, var(--marca-letra) 55%, transparent); box-shadow: none; }
+.arquivo-miniatura[data-filme] > .arquivo-miniatura-quadro { border-radius: 2px; }
+.arquivo-miniatura[data-filme]::before, .arquivo-miniatura[data-filme]::after { content: ''; position: absolute; top: 6px; bottom: 6px; width: 6px; border-radius: 1px;
+  background: repeating-linear-gradient(180deg, color-mix(in srgb, var(--marca-letra) 70%, transparent) 0 5px, transparent 5px 10px); }
+.arquivo-miniatura[data-filme]::before { left: 6.5px; }
+.arquivo-miniatura[data-filme]::after { right: 6.5px; }
 .dialogo-do-arquivo-cabeca { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .dialogo-do-arquivo-cabeca > .botao-icone { flex: none; margin: -2px -6px 0 0; }
 .dialogo-do-arquivo-nome { margin: 0 0 8px; font: 500 14px/1.35 var(--mono); overflow-wrap: anywhere; }

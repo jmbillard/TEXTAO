@@ -461,17 +461,37 @@ export function tirarAPontaQueSobra(editor: Editor, ids: readonly string[]): boo
   return true;
 }
 
-/** Divide a arte em várias, pelos pedaços: cada uma com os mesmos tipos e observação. @returns quantas ficaram */
+/**
+ * Divide a arte em várias, pelos pedaços: cada uma com os mesmos tipos e observação. @returns quantas ficaram
+ *
+ * Na folha de escrita, a arte que é um trecho do tipo arte vira um trecho de arte por pedaço (19/12/2026, Jean: o
+ * "Dividir em 2" deixava uma linha só e a lista de Artes não mudava, porque a lista conta o trecho de arte inteiro). O
+ * espaço entre os pedaços sai e cada trecho novo herda o tipo do de antes. Na revisão o texto fica como chegou (o
+ * `SoMarcas`): lá só a marca se divide. Tudo num passo só do desfazer.
+ */
 export function dividirArte(editor: Editor, marca: Pick<MarcaNoDoc, 'id'>): number {
   const tipo = editor.schema.marks.arte;
+  const naRevisao = editor.extensionManager.extensions.some((e) => e.name === 'soMarcas');
   const tr = editor.state.tr;
   let n = 0;
-  for (const m of listarMarcas(editor.state.doc, 'arte').filter((x) => x.id === marca.id)) {
+  // de trás para a frente: partir um trecho não mexe nas posições das marcas antes dele
+  const marcas = listarMarcas(editor.state.doc, 'arte').filter((x) => x.id === marca.id).sort((a, b) => b.from - a.from);
+  for (const m of marcas) {
     const partes = partesDaArte(editor.state.doc.textBetween(m.from, m.to, '\n', ' '));
     if (partes.length < 2) continue;
     tr.removeMark(m.from, m.to, tipo);
     for (const p of partes) tr.addMark(m.from + p.ini, m.from + p.fim, tipo.create({ ...m.attrs, id: novoId(), grupo: null }));
     n += partes.length;
+    const $de = editor.state.doc.resolve(m.from);
+    if (naRevisao || $de.parent.attrs.tipo !== 'arte' || $de.sameParent(editor.state.doc.resolve(m.to)) === false) continue;
+    const attrs = { ...$de.parent.attrs, divisao: null, degrau: null, vinculo: null, origemDoVinculo: null, semPalpiteDeArte: null };
+    const texto = editor.state.doc.textBetween(m.from, m.to, '\n', ' ');
+    for (let i = partes.length - 1; i > 0; i--) {
+      // a pontuação entre os pedaços fica no fim do trecho de cima; só o espaço sai
+      const corte = m.from + partes[i - 1].fim + texto.slice(partes[i - 1].fim, partes[i].ini).trimEnd().length;
+      tr.delete(corte, m.from + partes[i].ini);
+      tr.split(corte, 1, [{ type: $de.parent.type, attrs }]);
+    }
   }
   if (n) editor.view.dispatch(tr);
   return n;
