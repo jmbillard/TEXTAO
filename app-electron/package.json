@@ -17,7 +17,8 @@
     "gerar:win": "npm run interface && node scripts/configurar.mjs && electron-builder --win && node scripts/manifesto.mjs",
     "gerar:mac": "npm run interface && node scripts/configurar.mjs && electron-builder --mac && node scripts/manifesto.mjs",
     "gerar:linux": "npm run interface && node scripts/configurar.mjs && electron-builder --linux && node scripts/manifesto.mjs",
-    "test": "node --test testes/*.test.cjs"
+    "test": "node --test testes/*.test.cjs",
+    "publicar": "node scripts/publicar.mjs"
   },
   "build": {
     "appId": "io.github.jmbillard.promeiro",
