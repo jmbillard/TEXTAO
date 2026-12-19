@@ -49,9 +49,10 @@ o `version` do `package.json`.
 - **Windows:** o `.exe` portátil abre sem instalar. Sem a assinatura de código, o SmartScreen pode avisar na primeira
   vez ("Mais informações" → "Executar assim mesmo"). A atualização usa o PowerShell para trocar o `.exe`; a pasta do
   `.exe` precisa deixar escrever (a Área de Trabalho ou os Documentos servem).
-- **Mac:** sem a assinatura da Apple, o Gatekeeper recusa o app baixado. Na primeira vez: arraste o PROMeiro para
-  Aplicativos e rode no Terminal
+- **Mac:** sem a conta de desenvolvedor da Apple, o app vai assinado "ad hoc" (`identity: "-"`). Gerado num Mac
+  (`npm run gerar:mac`), o `.zip` já sai assinado; na primeira abertura, o Mac recusa e a pessoa libera em Ajustes do
+  Sistema → Privacidade e Segurança → "Abrir Mesmo Assim". Gerado no Linux, a assinatura fica de fora (só o macOS
+  assina) e a primeira vez pede, no Terminal,
   `xattr -cr /Applications/PROMeiro.app && codesign --force --deep --sign - /Applications/PROMeiro.app`.
-  Depois disso, a atualização troca o app sozinha e assina de novo ("ad hoc"). O Mac pode pedir a senha do Keychain
-  depois de cada atualização (a chave dos cookies): "Permitir sempre". Com uma conta de desenvolvedor da Apple, nada
-  disso aparece.
+  Depois disso, a atualização troca o app e assina de novo sozinha. O Mac pode pedir a senha do Keychain depois de
+  cada atualização (a chave dos cookies): "Permitir sempre". Com a conta de desenvolvedor da Apple, nada disso aparece.

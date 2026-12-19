@@ -74,7 +74,8 @@
       "artifactName": "PROMeiro-mac-${arch}.zip",
       "icon": "build/icone.png",
       "category": "public.app-category.productivity",
-      "identity": null
+      "identity": "-",
+      "hardenedRuntime": false
     },
     "linux": {
       "target": [
