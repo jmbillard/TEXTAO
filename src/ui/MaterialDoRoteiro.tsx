@@ -3,7 +3,7 @@ import { caminhoNaTela, comMontagem, montagemLimpa, type ArquivoDoRoteiro } from
 import { CartaoQueRecolhe } from './ArtesQueRecolhem';
 import { BotaoDeCopiar } from './CaminhosDaArte';
 import { Icone } from './icones';
-import { plural } from './util';
+import { estadoDosArquivos } from '../modelo/estadoDasListas';
 import './materialDoRoteiro.css';
 
 /* O Material da edição (#460, a vista de quem monta a chamada): as pastas e os arquivos citados no roteiro, cada um com
@@ -69,8 +69,8 @@ interface Props {
 /** O cartão das pastas e dos arquivos do roteiro, na lateral (a cabeça dos cartões, a `CartaoQueRecolhe` em bloco). */
 export function MaterialDoRoteiro({ arquivos, edicao, recolhida, alternar, ir, avisar }: Props) {
   const montagem = edicao?.montagem ?? '';
-  const aConfirmar = arquivos.filter((a) => a.aConfirmar).length;
-  const estado = aConfirmar ? `${plural(aConfirmar, 'caminho', 'caminhos')} a confirmar` : edicao ? 'pastas e arquivos' : 'do material';
+  // 19/12/2026: o subtítulo diz o que ainda pede algo (a confirmar, sem pasta, repetidos) ou em quantas pastas está o material
+  const estado = estadoDosArquivos(arquivos);
   return (
     <CartaoQueRecolhe
       className="material-do-roteiro"

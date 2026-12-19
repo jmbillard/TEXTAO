@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/react';
 import type { Node as NoPM } from '@tiptap/pm/model';
 import { blocosDaDecupagem } from '../modelo/blocosDaDecupagem';
+import { estadoDaDecupagem } from '../modelo/estadoDasListas';
 import { medidasDoA4 } from '../modelo/folhaDoRoteiro';
 import { decupagemDoTexto, tcCurto, textoDoTc, trechosComTexto, type TcDaDecupagem, type TrechoDaFolha } from '../modelo/decupagem';
 import { decupagemDaEdicao, type GrupoDaDecupagem, type LinhaDaDecupagem } from '../modelo/materialDoRoteiro';
@@ -69,7 +70,6 @@ export function BlocosDaDecupagem({ editor, versao }: { editor: Editor | null; v
  * @param origem a origem de cada TC (a vista da edição)
  */
 export function CartaoDaDecupagem({ editor, lida, recolhida, alternar, arrasta, ir, origem }: { editor: Editor | null; lida: DecupagemLida; recolhida: boolean; alternar: () => void; arrasta: boolean; ir?: (onde: number) => void; origem?: OrigemDoTc }) {
-  const usados = lida.tcs.filter((t) => t.vezes > 0).length;
   return (
     <CartaoQueRecolhe
       className="decupagem-na-lateral"
@@ -77,7 +77,7 @@ export function CartaoDaDecupagem({ editor, lida, recolhida, alternar, arrasta, 
       palavras={['TC', 'TCs']}
       rotulo="Decupagem"
       bloco
-      cabeca={{ icone: 'decupagem', seta: 'na-ponta', estado: `${usados} no roteiro`, ajuda: arrasta ? `${AJUDA_DA_DECUPAGEM} Arraste um TC para a folha para repeti-lo.` : AJUDA_DA_DECUPAGEM }}
+      cabeca={{ icone: 'decupagem', seta: 'na-ponta', estado: estadoDaDecupagem(lida.tcs), ajuda: arrasta ? `${AJUDA_DA_DECUPAGEM} Arraste um TC para a folha para repeti-lo.` : AJUDA_DA_DECUPAGEM }}
       recolhida={recolhida}
       alternar={alternar}
     >

@@ -1,5 +1,6 @@
 import { atracaoEExibicao } from '../modelo/progressoDaClaquete';
 import { acharPrograma, programasConhecidos } from '../modelo/vocabularios';
+import { estadoDasArtes } from '../modelo/estadoDasListas';
 import { propostaDaClaquete } from '../modelo/enviar';
 import { useMemo, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/core';
@@ -277,7 +278,7 @@ function ArtesDaEscrita({ editor, escreve, abrirArte, arteAberta }: { editor: Ed
     if (escreve) abrirArte(marca.id);
   };
   return (
-    <ArtesQueRecolhem className="artes-da-escrita" rotulo="Artes" bloco recolhidaSemEscolha n={artes.length} cabeca={{ icone: 'arte', seta: 'na-ponta', estado: 'vão para a arte', ajuda: AJUDA_DAS_ARTES }}>
+    <ArtesQueRecolhem className="artes-da-escrita" rotulo="Artes" bloco recolhidaSemEscolha n={artes.length} cabeca={{ icone: 'arte', seta: 'na-ponta', estado: estadoDasArtes(artes), ajuda: AJUDA_DAS_ARTES }}>
       <ol className="artes so-lista">
         <Vagas
           itens={artes}
