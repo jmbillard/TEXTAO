@@ -396,8 +396,22 @@ async function principal() {
     console.log('ok: a barra da Folha, com o texto corrido ou as colunas e o Sair preto');
 
     // o .docx da Folha em colunas, pelo "···": a tabela, e as outras saídas do menu
+    // 19/12/2026: sair da Folha não faz a folha pousar de novo (a animação de chegada não recomeça) e o trecho do alto
+    // da tela fica na mesma altura
+    const noAlto = await marina.p.evaluate(() => {
+      const p = [...document.querySelectorAll('.texto-escrita > p')].find((x) => x.getBoundingClientRect().bottom > 0);
+      p.dataset.noAlto = '1';
+      return p.getBoundingClientRect().top;
+    });
     await marina.p.click('.sair-da-folha button:has-text("Sair da Folha")');
     await marina.p.waitForSelector('.pagina-escrita:not(.modo-folha)');
+    const aoSair = await marina.p.evaluate(() => ({
+      pousando: document.querySelector('.folha-escrita').getAnimations().filter((a) => a.playState === 'running' && /pousar|entrar/.test(a.animationName ?? '')).length,
+      topo: document.querySelector('.texto-escrita > p[data-no-alto]')?.getBoundingClientRect().top,
+      rolagem: scrollY,
+    }));
+    assert.equal(aoSair.pousando, 0, 'ao sair da Folha, a folha não pousa de novo');
+    if (aoSair.rolagem > 0) assert.ok(Math.abs(aoSair.topo - noAlto) <= 2, `o trecho do alto fica no lugar (${noAlto} → ${aoSair.topo})`);
     await marina.p.evaluate(() => scrollTo(0, 0));
     await marina.p.click('.escrita-menu .mais-acoes');
     await marina.p.waitForSelector('.escrita-menu .menu');

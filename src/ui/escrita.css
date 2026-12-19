@@ -496,10 +496,12 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
   .sair-da-folha .segmento button, .sair-da-folha .botao { min-height: 44px; min-width: 44px; }
 }
 
-.folha-escrita.modo-folha { background: var(--folha-papel); border-color: transparent; box-shadow: var(--sombra-folha); padding: 72px 88px 96px; animation: none; }
+/* sem trocar a animação de chegada (o pousar-folha, o entrar-suave do título, o surgir das fichas): trocada por none na
+   Folha, ela voltava ao sair e a folha toda pousava de novo, num pulo (19/12/2026) */
+.folha-escrita.modo-folha { background: var(--folha-papel); border-color: transparent; box-shadow: var(--sombra-folha); padding: 72px 88px 96px; }
 .folha-escrita.modo-folha .folha-escrita-cabeca { padding: 0; margin: 0 0 18px; border: 0; }
 .folha-escrita.modo-folha :is(.folha-escrita-sobre, .escrita-ver, .margem-dos-tipos, .cabeca-das-colunas) { display: none; }
-.folha-escrita.modo-folha .folha-escrita-titulo { font: 700 11pt/1.4 Arial, 'Helvetica Neue', Helvetica, sans-serif; text-transform: uppercase; color: var(--folha-tinta); animation: none; }
+.folha-escrita.modo-folha .folha-escrita-titulo { font: 700 11pt/1.4 Arial, 'Helvetica Neue', Helvetica, sans-serif; text-transform: uppercase; color: var(--folha-tinta); }
 .folha-escrita.modo-folha .folha-escrita-corpo { padding-left: 0; }
 
 /* o texto: Arial 11, cada tipo com a cara do .docx (a mesma de `gerarDocx` com `folha`) */
@@ -520,7 +522,7 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
    etiqueta antiga em serifa itálica cinza */
 .folha-escrita .texto .etq[data-tipo='producao'] { font: inherit; letter-spacing: inherit; color: var(--producao) !important; padding: 0; }
 /* as fichas voltam a ser o texto, com o caminho inteiro, como no .docx */
-.folha-escrita.modo-folha .texto-escrita .ficha-do-texto { padding: 0; margin: 0; font: inherit; color: inherit; background: none; animation: none; }
+.folha-escrita.modo-folha .texto-escrita .ficha-do-texto { padding: 0; margin: 0; font: inherit; color: inherit; background: none; }
 .folha-escrita.modo-folha .texto-escrita .ficha-do-texto::before { display: none; }
 .folha-escrita.modo-folha .texto-escrita .ficha-do-texto-pasta { display: inline; }
 /* a Folha é o documento: sem a pasta proposta e sem o pedido do caminho */
