@@ -123,6 +123,8 @@ const D = {
   // e as linhas do texto sem tipo
   fala: 'M4 10v4 M8 7v10 M12 4v16 M16 7v10 M20 10v4',
   aspas: 'M6 7.2h4v4c0 2.6-1.6 4.6-4 5.6 M14 7.2h4v4c0 2.6-1.6 4.6-4 5.6',
+  // citar no texto (19/12/2026): a seta que entra entre as linhas, até o cursor (o item dos Arquivos que vai para o texto)
+  citar: 'M4 6h16 M4 18h16 M14 9v6 M5 12h6 M8.5 9.5l2.5 2.5-2.5 2.5',
   pino: 'M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z M12 8a2 2 0 1 0 0 4a2 2 0 1 0 0-4',
   relogio: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M12 7v5l3 2',
   // os dois anéis da corrente: o vínculo entre o vídeo e o áudio da mesma linha nas colunas (#460)

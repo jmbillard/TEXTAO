@@ -89,6 +89,12 @@ export interface DadosDoArquivo {
   altura?: number;
   /** a miniatura (um quadro do vídeo ou a imagem), um JPEG pequeno em data URL */
   miniatura?: string;
+  /** o arquivo registrado na lista (19/12/2026, Jean: o redator arrasta os arquivos para a tela): o caminho na rede que
+      a pessoa disse, e ele fica na lista mesmo sem estar citado no texto. Sem ele, são só os dados de um caminho do
+      texto (os adicionados antes, que entravam no texto) */
+  caminho?: string;
+  /** quando entrou na lista, em ms (a ordem da lista) */
+  registradoEm?: number;
 }
 
 export interface Meta {
@@ -146,9 +152,9 @@ export interface Meta {
   jaExistem?: ArteDoAcervo[];
   /** Artes que quem revisa marcou como "já existe" (pela chave): ficam no texto, saem do checklist e não entram no acervo. */
   jaExiste?: string[];
-  /** Os arquivos adicionados pelos Arquivos da escrita (19/12/2026), pela chave do caminho (`chaveDoTamanho`): o que o
-      navegador leu do arquivo escolhido (o tamanho, o tipo, a data, a duração, a resolução e a miniatura). O caminho
-      escrito à mão não tem nada disso. */
+  /** Os arquivos registrados pelos Arquivos da escrita (19/12/2026), pela chave do caminho (`chaveDoTamanho`): o
+      caminho na rede e o que o navegador leu do arquivo (o tamanho, o tipo, a data, a duração, a resolução e a
+      miniatura). A lista de Arquivos é a soma destes com os caminhos citados no texto (`listaDosArquivos`). */
   arquivos?: Record<string, DadosDoArquivo>;
   /** Os TCs que tinham como origem um arquivo tirado da lista (19/12/2026): ficam marcados no texto até o arquivo voltar. */
   tcsSemArquivo?: { tc: string; arquivo: string }[];

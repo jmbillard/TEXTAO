@@ -54,6 +54,12 @@
 .material-adicionar-botao { display: inline-flex; align-items: center; gap: 6px; }
 @media (prefers-reduced-motion: reduce) { .material-corpo { transition: none; } }
 .material-tirar { flex: none; color: var(--tinta3); }
+/* o registrado que ainda não está no texto (19/12/2026): a etiqueta "fora do texto" depois do nome; o item se arrasta
+   para a folha (o caminho entra onde soltar) ou entra no cursor pelo "Citar no texto" */
+.material-fora { margin-left: 8px; font: 500 11px/1.3 var(--sans); color: var(--tinta3); white-space: nowrap; }
+.material-item[draggable='true'] { cursor: grab; }
+.material-item[draggable='true']:active { cursor: grabbing; }
+.material-citar { flex: none; color: var(--tinta3); }
 
 /* O arquivo em popup (DialogoDoArquivo, 19/12/2026): a miniatura 16:9 (ou a moldura vazia com o ícone do vídeo), os
    dados que o navegador leu e o caminho na rede. */

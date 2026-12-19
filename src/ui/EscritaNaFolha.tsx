@@ -691,9 +691,10 @@ function BalaoDaFicha({ ficha, x, y, semArquivo }: { ficha: { tipo: FichaNoTexto
 /** O TC do balão, se ele está marcado sem arquivo de origem, e os arquivos que ainda estão no roteiro. */
 function tcSemArquivoNoBalao(editor: Editor, texto: string): { tc: string; opcoes: string[] } | undefined {
   const tc = timecodesDoTrecho(texto)[0]?.tc;
-  const lista = chaveDoTcSemArquivo.getState(editor.state)?.lista ?? [];
-  if (!tc || !lista.some((x) => x.tc === tc)) return undefined;
-  return { tc, opcoes: [...new Set(arquivosDoRoteiro(editor.getJSON() as NoJSON).map((a) => a.nome))] };
+  const estado = chaveDoTcSemArquivo.getState(editor.state);
+  if (!tc || !estado?.lista.some((x) => x.tc === tc)) return undefined;
+  // a lista de Arquivos que a lateral mandou (com os registrados fora do texto); sem ela, os caminhos do texto
+  return { tc, opcoes: estado.opcoes.length ? estado.opcoes : [...new Set(arquivosDoRoteiro(editor.getJSON() as NoJSON).map((a) => a.nome))] };
 }
 
 /* ---------- o balão do caminho (#460) ---------- */

@@ -12,12 +12,12 @@ import type { DadosDoArquivo } from '../src/modelo/tipos';
 
 let raiz: Root;
 let caixa: HTMLDivElement;
-const incluir = vi.fn();
+const gravar = vi.fn();
 const editar = vi.fn();
 const tirar = vi.fn();
 const arquivos = arquivosDosTextos(['MATERIAL: \\\\srv-ficticio\\PROMO\\NOVELA\\CENA_01.mov']);
 const montar = (dados?: Record<string, DadosDoArquivo>) =>
-  act(() => raiz.render(createElement(MaterialDoRoteiro, { arquivos, recolhida: false, alternar: () => {}, ir: () => {}, avisar: () => {}, dados, adicionar: { pasta: '\\\\srv-ficticio\\PROMO\\NOVELA', incluir }, editar, tirar })));
+  act(() => raiz.render(createElement(MaterialDoRoteiro, { arquivos, recolhida: false, alternar: () => {}, ir: () => {}, avisar: () => {}, dados, adicionar: { pasta: '\\\\srv-ficticio\\PROMO\\NOVELA', gravar }, editar, tirar })));
 const umArquivo = (nome: string, bytes: number, tipo = 'video/quicktime') => new File([new Uint8Array(bytes)], nome, { type: tipo, lastModified: new Date(2026, 11, 18, 15).getTime() });
 const janela = () => document.querySelector<HTMLElement>('.dialogo-do-arquivo');
 const campo = () => janela()!.querySelector<HTMLElement>('.dialogo-do-arquivo-caminho [contenteditable], .dialogo-do-arquivo-caminho textarea, .dialogo-do-arquivo-caminho input')!;
@@ -49,7 +49,7 @@ beforeEach(() => {
     unobserve() {}
     disconnect() {}
   };
-  incluir.mockClear();
+  gravar.mockClear();
   editar.mockClear();
   tirar.mockClear();
   caixa = document.body.appendChild(document.createElement('div'));
@@ -72,8 +72,8 @@ describe('o popup do arquivo', () => {
     // a pasta no campo; o nome do arquivo, fraquinho, no fim (Jean, 19/12)
     expect(valorDoCampo()).toBe('\\\\srv-ficticio\\PROMO\\NOVELA\\');
     expect(janela()!.querySelector('.campo-caminho-sufixo')!.textContent).toBe('CAM_B_02.mxf');
-    act(() => botao('Incluir no texto').click());
-    expect(incluir).toHaveBeenCalledWith('\\\\srv-ficticio\\PROMO\\NOVELA\\CAM_B_02.mxf', expect.objectContaining({ nome: 'CAM_B_02.mxf', tamanho: 2_400_000_000 }));
+    act(() => botao('Gravar').click());
+    expect(gravar).toHaveBeenCalledWith('\\\\srv-ficticio\\PROMO\\NOVELA\\CAM_B_02.mxf', expect.objectContaining({ nome: 'CAM_B_02.mxf', tamanho: 2_400_000_000 }));
     expect(janela()).toBeNull();
   });
 
@@ -84,8 +84,8 @@ describe('o popup do arquivo', () => {
     escrever('/Users/fulano/Downloads');
     expect(janela()!.querySelector('[role="status"]')!.textContent).toContain('deste computador');
     expect(janela()!.querySelector('.campo-caminho-sufixo')!.textContent).toBe('/CENA_03.mov');
-    act(() => botao('Incluir no texto').click());
-    expect(incluir).toHaveBeenCalledWith('/Users/fulano/Downloads/CENA_03.mov', expect.objectContaining({ tamanho: 10 }));
+    act(() => botao('Gravar').click());
+    expect(gravar).toHaveBeenCalledWith('/Users/fulano/Downloads/CENA_03.mov', expect.objectContaining({ tamanho: 10 }));
   });
 
   it('o caminho colado com o nome do arquivo não dobra o nome', () => {
@@ -93,11 +93,11 @@ describe('o popup do arquivo', () => {
     escolher(umArquivo('CENA_05.mov', 10));
     escrever('\\\\srv-ficticio\\PROMO\\NOVELA\\CENA_05.mov');
     expect(janela()!.querySelector('.campo-caminho-sufixo')).toBeNull();
-    act(() => botao('Incluir no texto').click());
-    expect(incluir).toHaveBeenCalledWith('\\\\srv-ficticio\\PROMO\\NOVELA\\CENA_05.mov', expect.objectContaining({ tamanho: 10 }));
+    act(() => botao('Gravar').click());
+    expect(gravar).toHaveBeenCalledWith('\\\\srv-ficticio\\PROMO\\NOVELA\\CENA_05.mov', expect.objectContaining({ tamanho: 10 }));
   });
 
-  it('o Cancelar e o Esc fecham sem incluir', () => {
+  it('o Cancelar e o Esc fecham sem gravar', () => {
     montar();
     escolher(umArquivo('CENA_04.mov', 10));
     act(() => botao('Cancelar').click());
@@ -105,7 +105,7 @@ describe('o popup do arquivo', () => {
     escolher(umArquivo('CENA_04.mov', 10));
     act(() => document.querySelector('.janela-veu')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
     expect(janela()).toBeNull();
-    expect(incluir).not.toHaveBeenCalled();
+    expect(gravar).not.toHaveBeenCalled();
   });
 
   it('o arquivo largado em cima da lista abre o popup', () => {

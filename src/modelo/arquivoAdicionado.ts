@@ -1,11 +1,13 @@
 import { caminhoNaTela, pastaDe, semBarraNoFim, separadorDe, type ArquivoDoRoteiro } from './materialDoRoteiro';
 import type { DadosDoArquivo } from './tipos';
-import { fichasDoTexto } from './trecho';
+import { fichasDoTexto, nomeDoArquivo } from './trecho';
 
 /* O arquivo que quem escreve adiciona pelos Arquivos (19/12/2026, Jean: "é na hora de adicioná-lo… registra o nome, o
-   tamanho e pede o caminho"): o navegador dá o nome e o tamanho do arquivo escolhido, mas não a pasta de onde ele veio;
-   o caminho na rede a pessoa diz (no app de mesa, um dia, ele vem junto). O caminho entra no texto, onde vira a ficha
-   do arquivo como qualquer caminho escrito; o tamanho fica na meta do roteiro, pela chave do caminho. */
+   tamanho e pede o caminho"; "queremos um fluxo que o redator arraste os arquivos para a tela"): o navegador dá o nome
+   e o tamanho do arquivo arrastado ou escolhido, mas não a pasta de onde ele veio; o caminho na rede a pessoa diz (no
+   app de mesa, um dia, ele vem junto). O arquivo fica registrado na meta do roteiro, pela chave do caminho, sem mexer
+   no texto; citar no texto é outro gesto (arrastar o item para a folha, ou o "Citar no texto"). O caminho escrito no
+   texto também entra na lista, como sempre: a lista é a soma dos dois. */
 
 /** A chave do tamanho guardado: o caminho como a lista o mostra, sem diferença de caixa. */
 export const chaveDoTamanho = (caminho: string) => caminhoNaTela(caminho).toLowerCase();
@@ -182,4 +184,49 @@ export const EVENTO_DA_ORIGEM_DO_TC = 'promeiro:origem-do-tc';
 export interface OrigemDoTc {
   tc: string;
   arquivo: string;
+}
+
+/** Um item da lista de Arquivos (19/12/2026): o registrado (arrastado para a tela), o citado no texto ou os dois. O
+    registrado que ainda não está no texto tem o trecho -1. */
+export interface ItemDosArquivos extends ArquivoDoRoteiro {
+  registrado: boolean;
+  citado: boolean;
+}
+
+/** O caminho citado no texto é o do registrado: o mesmo caminho ou, citado sem a pasta escrita, o mesmo nome. */
+const citaORegistrado = (a: ArquivoDoRoteiro, caminho: string) =>
+  chaveDoTamanho(a.caminho) === chaveDoTamanho(caminho) || ((a.aConfirmar || a.semPasta) && a.nome.toLowerCase() === nomeDoArquivo(caminho).toLowerCase());
+
+/** Os registrados, na ordem em que entraram na lista. */
+export const registradosDe = (dados: Readonly<Record<string, DadosDoArquivo>> | undefined): (DadosDoArquivo & { caminho: string })[] =>
+  Object.values(dados ?? {})
+    .filter((d): d is DadosDoArquivo & { caminho: string } => !!d.caminho)
+    .sort((a, b) => (a.registradoEm ?? 0) - (b.registradoEm ?? 0));
+
+/**
+ * A lista de Arquivos: os registrados, na ordem em que entraram (cada um com a primeira citação dele no texto, se tem),
+ * e depois os caminhos do texto que não são de nenhum registrado, na ordem do texto. A segunda citação de um registrado
+ * aparece como as repetidas de sempre.
+ */
+export function listaDosArquivos(doTexto: readonly ArquivoDoRoteiro[], dados: Readonly<Record<string, DadosDoArquivo>> | undefined): ItemDosArquivos[] {
+  const registrados = registradosDe(dados);
+  if (!registrados.length) return doTexto.map((a) => ({ ...a, registrado: false, citado: true }));
+  const usadas = new Set<ArquivoDoRoteiro>();
+  const deles = registrados.map((r): ItemDosArquivos => {
+    const a = doTexto.find((x) => !usadas.has(x) && citaORegistrado(x, r.caminho));
+    if (a) {
+      usadas.add(a);
+      return { ...a, nome: nomeDoArquivo(r.caminho), caminho: caminhoNaTela(r.caminho), aConfirmar: false, semPasta: false, registrado: true, citado: true };
+    }
+    const nome = nomeDoArquivo(r.caminho);
+    return { nome, caminho: caminhoNaTela(r.caminho), trecho: -1, ini: -1, fim: -1, aConfirmar: false, semPasta: caminhoNaTela(r.caminho) === nome, registrado: true, citado: false };
+  });
+  const resto = doTexto.filter((a) => !usadas.has(a)).map((a) => ({ ...a, registrado: registrados.some((r) => citaORegistrado(a, r.caminho)), citado: true }));
+  return [...deles, ...resto];
+}
+
+/** Os dados com o arquivo registrado (o caminho dito no popup): troca o de mesma chave e guarda quando entrou. */
+export function comORegistrado(dados: Readonly<Record<string, DadosDoArquivo>> | undefined, caminho: string, deste: DadosDoArquivo, agora = Date.now()): Record<string, DadosDoArquivo> {
+  const chave = chaveDoTamanho(caminho);
+  return { ...dados, [chave]: { ...deste, caminho, registradoEm: dados?.[chave]?.registradoEm ?? agora } };
 }

@@ -1,7 +1,7 @@
 import { atracaoEExibicao } from '../modelo/progressoDaClaquete';
 import { acharPrograma, programasConhecidos } from '../modelo/vocabularios';
 import { estadoDasArtes } from '../modelo/estadoDasListas';
-import { caminhoParaOTexto, chaveDoTamanho, EVENTO_DA_ORIGEM_DO_TC, type OrigemDoTc as OrigemDoTc_, dadosComOCaminhoNovo, oQueTirarDoTrecho, pastaParaOAdicionado, tcsQuePerdemAOrigem, textoParaInserir } from '../modelo/arquivoAdicionado';
+import { caminhoParaOTexto, chaveDoTamanho, comORegistrado, EVENTO_DA_ORIGEM_DO_TC, listaDosArquivos, type ItemDosArquivos, type OrigemDoTc as OrigemDoTc_, dadosComOCaminhoNovo, oQueTirarDoTrecho, pastaParaOAdicionado, tcsQuePerdemAOrigem, textoParaInserir } from '../modelo/arquivoAdicionado';
 import { chaveDoTcSemArquivo } from '../editor/tcSemArquivo';
 import { propostaDaClaquete } from '../modelo/enviar';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -14,7 +14,7 @@ import { listarMarcas, type MarcaNoDoc } from '../editor/extensoes';
 import { chaveDeArte } from '../modelo/diferencas';
 import { duracaoDaChamada, folgaDoTempo, seloDaChamada, tempoDaChamada } from '../modelo/tempoDaChamada';
 import { arquivosDoRoteiro, decupagemDaEdicao, origemPeloArquivo, type ArquivoDoRoteiro, type LinhaDaDecupagem } from '../modelo/materialDoRoteiro';
-import { artesDoTexto, fichasDoTexto, SOBRE_O_TIPO } from '../modelo/trecho';
+import { artesDoTexto, fichasDoTexto, nomeDoArquivo, SOBRE_O_TIPO } from '../modelo/trecho';
 import { nomesDosTipos, normalizarSubtipo, type DadosDoArquivo, type Meta, type NoJSON } from '../modelo/tipos';
 import { AJUDA_DAS_ARTES, ArtesQueRecolhem, CartaoQueRecolhe } from './ArtesQueRecolhem';
 import { CartaoDaDecupagem, DecupagemDaEdicao, type DecupagemLida, type OrigemDoTc } from './DecupagemDoRoteiro';
@@ -23,7 +23,7 @@ import { useDocDoEditor, type DocLido } from './docDoEditor';
 import { EnviosDaEscrita } from './EnviarDaEscrita';
 import { useRecolhidoNoNavegador } from './guardadoNoNavegador';
 import { irAoTrecho, posDoTrecho, trechosComPosicao } from './irAoTrecho';
-import { MaterialDoRoteiro } from './MaterialDoRoteiro';
+import { MaterialDoRoteiro, TIPO_DO_ITEM_ARRASTADO } from './MaterialDoRoteiro';
 import { Claquete, type NaEscrita } from './pecas';
 import { ReguaDoTempo, TempoEmNumero } from './ReguaDoTempo';
 import { atalho } from './util';
@@ -223,7 +223,9 @@ const citacaoNoLugar = (texto: string, a: ArquivoDoRoteiro) => fichasDoTexto(tex
     Arquivos (#460), depois do Tempo, recolhidos de começo. O clique leva ao trecho. */
 function MaterialDoLado({ editor, edicao = false, avisar, meta, mudarMeta }: { editor: Editor; edicao?: boolean; avisar: (texto: string) => void; meta?: Meta; mudarMeta?: (parte: Partial<Meta>) => void }) {
   const doc = useDocDoEditor(editor).json;
-  const arquivos = useMemo(() => arquivosDoRoteiro(doc), [doc]);
+  const doTexto = useMemo(() => arquivosDoRoteiro(doc), [doc]);
+  // a lista de Arquivos (19/12/2026): os registrados (arrastados para a tela) somados aos caminhos do texto
+  const arquivos = useMemo(() => listaDosArquivos(doTexto, meta?.arquivos), [doTexto, meta?.arquivos]);
   const [recolhido, alternar] = useRecolhidoNoNavegador(edicao ? 'promeiro:escrita.material' : 'promeiro:escrita.arquivos', edicao);
   const [montagem, setMontagem] = useState(montagemGuardada);
   const guardarMontagem = (m: string) => {
@@ -234,58 +236,110 @@ function MaterialDoLado({ editor, edicao = false, avisar, meta, mudarMeta }: { e
       avisar('Este navegador não guarda o ponto de montagem: ele vale até sair do roteiro.');
     }
   };
-  const ir = (a: ArquivoDoRoteiro) => {
+  const ir = (a: ItemDosArquivos) => {
     const pos = posDoTrecho(editor.state.doc, a.trecho);
     if (pos !== null) irAoTrecho(editor, pos);
   };
-  // o arquivo adicionado (19/12/2026): o caminho entra no texto onde o cursor estava; o que o navegador leu, na meta
-  const incluir = (caminho: string, dados: DadosDoArquivo) => {
-    const { from, to } = editor.state.selection;
+  // gravar o arquivo arrastado ou escolhido (19/12/2026, Jean: "queremos um fluxo que o redator arraste os arquivos para
+  // a tela"): ele entra na lista, com o caminho e o que o navegador leu; o texto fica como está
+  const gravar = (caminho: string, dados: DadosDoArquivo) => {
+    if (!mudarMeta) return;
+    mudarMeta({ arquivos: comORegistrado(meta?.arquivos, caminho, dados) });
+    avisar(`${nomeDoArquivo(caminho)} entrou na lista de Arquivos.`);
+  };
+  // citar no texto: o caminho entra onde está o cursor (o "Citar no texto" do item) ou onde a pessoa soltou o item
+  // arrastado da lista, com o espaço que falta em volta
+  const citar = (a: ItemDosArquivos, em?: number) => {
     const doc = editor.state.doc;
-    const texto = textoParaInserir(caminhoParaOTexto(caminho), doc.textBetween(Math.max(0, from - 1), from, '\n', ' '), doc.textBetween(to, Math.min(doc.content.size, to + 1), '\n', ' '));
+    const { from, to } = em === undefined ? editor.state.selection : { from: em, to: em };
+    const texto = textoParaInserir(caminhoParaOTexto(a.caminho), doc.textBetween(Math.max(0, from - 1), from, '\n', ' '), doc.textBetween(to, Math.min(doc.content.size, to + 1), '\n', ' '));
     editor.chain().focus().insertContentAt({ from, to }, texto).run();
-    if (mudarMeta) mudarMeta({ arquivos: { ...meta?.arquivos, [chaveDoTamanho(caminho)]: dados } });
-    avisar(`${caminho.split(/[\\/]/).pop()} entrou no texto.`);
+    avisar(`${a.nome} entrou no texto.`);
   };
   // o lápis do item (19/12/2026): o caminho novo troca a citação no texto (o nome sem pasta ganha a pasta) e os dados
-  // mudam de chave com ele
-  const editar = (a: ArquivoDoRoteiro, caminho: string, dados: DadosDoArquivo) => {
-    const achado = trechosComPosicao(editor.state.doc)[a.trecho];
-    const texto = achado ? textoDoParagrafo(achado.no) : '';
-    if (!achado || !citacaoNoLugar(texto, a)) return avisar(NAO_ACHEI(a.nome));
-    if (texto.slice(a.ini, a.fim) !== caminho) {
-      // entre aspas, o caminho novo fica entre elas; solto, ganha aspas se o texto não o ler inteiro
-      const entreAspas = /["“]/.test(texto[a.ini - 1] ?? '') && /["”]/.test(texto[a.fim] ?? '');
-      const tr = closeHistory(editor.state.tr).insertText(entreAspas ? caminho : caminhoParaOTexto(caminho), posNoParagrafo(achado.no, achado.onde, a.ini), posNoParagrafo(achado.no, achado.onde, a.fim));
-      editor.view.dispatch(tr);
+  // mudam de chave com ele; o registrado muda na lista, citado ou não
+  const editar = (a: ItemDosArquivos, caminho: string, dados: DadosDoArquivo) => {
+    if (a.citado) {
+      const achado = trechosComPosicao(editor.state.doc)[a.trecho];
+      const texto = achado ? textoDoParagrafo(achado.no) : '';
+      if (!achado || !citacaoNoLugar(texto, a)) return avisar(NAO_ACHEI(a.nome));
+      if (texto.slice(a.ini, a.fim) !== caminho) {
+        // entre aspas, o caminho novo fica entre elas; solto, ganha aspas se o texto não o ler inteiro
+        const entreAspas = /["“]/.test(texto[a.ini - 1] ?? '') && /["”]/.test(texto[a.fim] ?? '');
+        const tr = closeHistory(editor.state.tr).insertText(entreAspas ? caminho : caminhoParaOTexto(caminho), posNoParagrafo(achado.no, achado.onde, a.ini), posNoParagrafo(achado.no, achado.onde, a.fim));
+        editor.view.dispatch(tr);
+      }
     }
-    if (mudarMeta) mudarMeta({ arquivos: dadosComOCaminhoNovo(meta?.arquivos, a.caminho, caminho, dados.tamanho || dados.miniatura ? dados : undefined) });
+    if (!mudarMeta) return;
+    if (!a.registrado) return mudarMeta({ arquivos: dadosComOCaminhoNovo(meta?.arquivos, a.caminho, caminho, dados.tamanho || dados.miniatura ? dados : undefined) });
+    const semOAntigo = { ...meta?.arquivos };
+    const antigo = semOAntigo[chaveDoTamanho(a.caminho)];
+    delete semOAntigo[chaveDoTamanho(a.caminho)];
+    mudarMeta({ arquivos: comORegistrado(semOAntigo, caminho, { ...dados, registradoEm: antigo?.registradoEm }, antigo?.registradoEm) });
   };
-  // tirar da lista (19/12/2026): a citação sai do texto, com um espaço vizinho; o trecho que fica vazio sai todo. Um
-  // passo só do desfazer; o tamanho fica na meta e volta a contar com o desfazer
-  const tirar = (a: ArquivoDoRoteiro) => {
-    const achado = trechosComPosicao(editor.state.doc)[a.trecho];
-    const texto = achado ? textoDoParagrafo(achado.no) : '';
-    if (!achado || !citacaoNoLugar(texto, a)) return avisar(NAO_ACHEI(a.nome));
-    const corte = oQueTirarDoTrecho(texto, a.ini, a.fim);
-    const tr = closeHistory(editor.state.tr);
-    if (corte.vazio && editor.state.doc.childCount > 1) tr.delete(achado.onde, achado.onde + achado.no.nodeSize);
-    else tr.delete(posNoParagrafo(achado.no, achado.onde, corte.ini), posNoParagrafo(achado.no, achado.onde, corte.fim));
-    const antes = decupagemDaEdicao(editor.getJSON() as NoJSON, undefined, meta?.origensDosTcs).filter((l): l is LinhaDaDecupagem => 'n' in l);
-    editor.view.dispatch(tr.scrollIntoView());
-    // os TCs que tinham este arquivo como origem ficam marcados no texto (19/12/2026), até o arquivo voltar
-    const depois = decupagemDaEdicao(editor.getJSON() as NoJSON, undefined, meta?.origensDosTcs).filter((l): l is LinhaDaDecupagem => 'n' in l);
+  const decupagem = (lista: readonly ArquivoDoRoteiro[], origens = meta?.origensDosTcs) => decupagemDaEdicao(editor.getJSON() as NoJSON, lista, origens).filter((l): l is LinhaDaDecupagem => 'n' in l);
+  // tirar da lista (19/12/2026): o registrado sai da lista e a citação sai do texto, com um espaço vizinho (o trecho que
+  // fica vazio sai todo, um passo só do desfazer). Os TCs que tinham este arquivo como origem ficam marcados no texto
+  const tirar = (a: ItemDosArquivos) => {
+    const antes = decupagem(arquivos);
+    if (a.citado) {
+      const achado = trechosComPosicao(editor.state.doc)[a.trecho];
+      const texto = achado ? textoDoParagrafo(achado.no) : '';
+      if (!achado || !citacaoNoLugar(texto, a)) return avisar(NAO_ACHEI(a.nome));
+      const corte = oQueTirarDoTrecho(texto, a.ini, a.fim);
+      const tr = closeHistory(editor.state.tr);
+      if (corte.vazio && editor.state.doc.childCount > 1) tr.delete(achado.onde, achado.onde + achado.no.nodeSize);
+      else tr.delete(posNoParagrafo(achado.no, achado.onde, corte.ini), posNoParagrafo(achado.no, achado.onde, corte.fim));
+      editor.view.dispatch(tr.scrollIntoView());
+    }
+    const dadosDepois = { ...meta?.arquivos };
+    if (a.registrado) delete dadosDepois[chaveDoTamanho(a.caminho)];
+    const depois = decupagem(listaDosArquivos(arquivosDoRoteiro(editor.getJSON() as NoJSON), dadosDepois));
     const perdidos = tcsQuePerdemAOrigem(antes, depois, a.nome);
-    if (perdidos.length && mudarMeta) mudarMeta({ tcsSemArquivo: [...(meta?.tcsSemArquivo ?? []).filter((x) => !perdidos.some((p) => p.tc === x.tc)), ...perdidos] });
-    avisar(`${a.nome} saiu do texto${perdidos.length ? `; ${perdidos.length === 1 ? 'o TC dele ficou marcado' : `os ${perdidos.length} TCs dele ficaram marcados`}` : ''}. Ctrl+Z traz de volta.`);
+    if (mudarMeta) mudarMeta({ ...(a.registrado ? { arquivos: dadosDepois } : {}), ...(perdidos.length ? { tcsSemArquivo: [...(meta?.tcsSemArquivo ?? []).filter((x) => !perdidos.some((p) => p.tc === x.tc)), ...perdidos] } : {}) });
+    const tcs = perdidos.length ? `; ${perdidos.length === 1 ? 'o TC dele ficou marcado' : `os ${perdidos.length} TCs dele ficaram marcados`}` : '';
+    avisar(a.citado ? `${a.nome} saiu da lista e do texto${tcs}. Ctrl+Z traz o texto de volta.` : `${a.nome} saiu da lista${tcs}.`);
   };
   // a marca dos TCs sem arquivo: a lista da meta, sem os arquivos que estão no texto agora
   const semArquivo = useMemo(() => (meta?.tcsSemArquivo ?? []).filter((x) => !arquivos.some((a) => a.nome === x.arquivo)), [meta?.tcsSemArquivo, arquivos]);
   useEffect(() => {
-    const atual = chaveDoTcSemArquivo.getState(editor.state)?.lista ?? [];
-    if (JSON.stringify(atual) === JSON.stringify(semArquivo)) return;
-    editor.view.dispatch(editor.state.tr.setMeta(chaveDoTcSemArquivo, semArquivo).setMeta('addToHistory', false));
-  }, [editor, semArquivo]);
+    const estado = chaveDoTcSemArquivo.getState(editor.state);
+    const opcoes = [...new Set(arquivos.map((a) => a.nome))];
+    if (JSON.stringify([estado?.lista, estado?.opcoes]) === JSON.stringify([semArquivo, opcoes])) return;
+    editor.view.dispatch(editor.state.tr.setMeta(chaveDoTcSemArquivo, { lista: semArquivo, opcoes }).setMeta('addToHistory', false));
+  }, [editor, semArquivo, arquivos]);
+  // o item arrastado da lista para a folha (19/12/2026): o caminho entra onde soltou. O soltar é pego antes do editor
+  // (a fase de captura, na folha), que senão colaria o texto cru, sem o espaço em volta
+  const citarRef = useRef(citar);
+  citarRef.current = citar;
+  const arquivosRef = useRef(arquivos);
+  arquivosRef.current = arquivos;
+  useEffect(() => {
+    if (!mudarMeta || edicao) return;
+    const folha = editor.view.dom.parentElement;
+    if (!folha) return;
+    const doItem = (e: DragEvent) => !!e.dataTransfer?.types.includes(TIPO_DO_ITEM_ARRASTADO);
+    const sobre = (e: DragEvent) => {
+      if (!doItem(e)) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    };
+    const soltar = (e: DragEvent) => {
+      if (!doItem(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const caminho = e.dataTransfer?.getData(TIPO_DO_ITEM_ARRASTADO) ?? '';
+      const item = arquivosRef.current.find((a) => a.caminho === caminho);
+      const pos = editor.view.posAtCoords({ left: e.clientX, top: e.clientY })?.pos;
+      if (item) citarRef.current(item, pos);
+    };
+    folha.addEventListener('dragover', sobre, true);
+    folha.addEventListener('drop', soltar, true);
+    return () => {
+      folha.removeEventListener('dragover', sobre, true);
+      folha.removeEventListener('drop', soltar, true);
+    };
+  }, [editor, mudarMeta, edicao]);
   // o TC sem arquivo que ganhou outra origem no balão dele (19/12/2026): a escolha fica na meta e a marca sai
   const metaRef = useRef(meta);
   metaRef.current = meta;
@@ -309,7 +363,8 @@ function MaterialDoLado({ editor, edicao = false, avisar, meta, mudarMeta }: { e
       ir={ir}
       avisar={avisar}
       dados={meta?.arquivos}
-      adicionar={mudarMeta && !edicao ? { pasta: pastaParaOAdicionado(arquivos), incluir } : undefined}
+      adicionar={mudarMeta && !edicao ? { pasta: pastaParaOAdicionado(arquivos), gravar } : undefined}
+      citar={mudarMeta && !edicao ? citar : undefined}
       editar={mudarMeta && !edicao ? editar : undefined}
       tirar={mudarMeta && !edicao ? tirar : undefined}
     />

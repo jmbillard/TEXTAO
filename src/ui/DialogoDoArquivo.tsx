@@ -199,7 +199,7 @@ export function DialogoDoArquivo({ arquivo, dados: inicial, caminho: caminhoInic
             Cancelar
           </button>
           <button type="submit" className="botao primario" disabled={vazio}>
-            {novo ? 'Incluir no texto' : 'Gravar'}
+            Gravar
           </button>
         </div>
       </form>

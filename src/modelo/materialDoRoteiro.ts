@@ -119,7 +119,8 @@ export interface GrupoDaDecupagem {
 export function origemPeloArquivo(arquivos: readonly ArquivoDoRoteiro[], trecho: number): Pick<LinhaDaDecupagem, 'origem' | 'origemIncerta'> {
   if (!arquivos.length) return { origem: '', origemIncerta: false };
   if (arquivos.length === 1) return { origem: arquivos[0].nome, origemIncerta: false };
-  return { origem: ([...arquivos].reverse().find((a) => a.trecho <= trecho) ?? arquivos[0]).nome, origemIncerta: true };
+  // o registrado que ainda não está no texto (o trecho -1) não está em cima de trecho nenhum
+  return { origem: ([...arquivos].reverse().find((a) => a.trecho >= 0 && a.trecho <= trecho) ?? arquivos[0]).nome, origemIncerta: true };
 }
 
 /** O TC no começo do trecho, também o que não vira ficha ("12;22", "01:10POR DENTRO"). */

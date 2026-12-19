@@ -13,7 +13,14 @@ export interface TcSemArquivo {
   arquivo: string;
 }
 
-export const chaveDoTcSemArquivo = new PluginKey<{ lista: TcSemArquivo[]; marcas: DecorationSet }>('tcSemArquivo');
+/** O estado: os TCs marcados e os nomes da lista de Arquivos agora (as opções do balão do TC, também os registrados
+    que ainda não estão no texto). A transação com a chave daqui manda os dois. */
+interface Estado {
+  lista: TcSemArquivo[];
+  opcoes: string[];
+  marcas: DecorationSet;
+}
+export const chaveDoTcSemArquivo = new PluginKey<Estado>('tcSemArquivo');
 
 const textoDoNo = (p: PMNode) => p.textBetween(0, p.content.size, '\n', '\n');
 
@@ -34,14 +41,15 @@ function marcar(doc: PMNode, lista: readonly TcSemArquivo[]): DecorationSet {
   return DecorationSet.create(doc, marcas);
 }
 
-export const pluginDoTcSemArquivo = new Plugin<{ lista: TcSemArquivo[]; marcas: DecorationSet }>({
+export const pluginDoTcSemArquivo = new Plugin<Estado>({
   key: chaveDoTcSemArquivo,
   state: {
-    init: () => ({ lista: [], marcas: DecorationSet.empty }),
+    init: () => ({ lista: [], opcoes: [], marcas: DecorationSet.empty }),
     apply: (tr, antigo) => {
-      const nova = tr.getMeta(chaveDoTcSemArquivo) as TcSemArquivo[] | undefined;
-      if (nova) return { lista: nova, marcas: marcar(tr.doc, nova) };
-      if (tr.docChanged && antigo.lista.length) return { lista: antigo.lista, marcas: marcar(tr.doc, antigo.lista) };
+      const nova = tr.getMeta(chaveDoTcSemArquivo) as TcSemArquivo[] | { lista: TcSemArquivo[]; opcoes: string[] } | undefined;
+      if (Array.isArray(nova)) return { lista: nova, opcoes: antigo.opcoes, marcas: marcar(tr.doc, nova) };
+      if (nova) return { lista: nova.lista, opcoes: nova.opcoes, marcas: marcar(tr.doc, nova.lista) };
+      if (tr.docChanged && antigo.lista.length) return { ...antigo, marcas: marcar(tr.doc, antigo.lista) };
       return antigo;
     },
   },
