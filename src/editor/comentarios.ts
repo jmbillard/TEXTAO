@@ -68,8 +68,10 @@ interface Estado {
   refeitas: Set<string>;
   /** as sugestões da revisão (#196): o texto sugerido de cada uma, que aparece inserido depois do trecho riscado */
   sugeridos: Map<string, string>;
+  /** os fechados pela pessoa (19/12/2026): sem o balão na margem, o trecho fica só com a bolinha amarela no fim */
+  fechados: Set<string>;
 }
-type Meta = { ancoras: { id: string; ancora: Ancora; sugerido?: string }[] } | { ativo: string | null } | { guardadas: string[] };
+type Meta = { ancoras: { id: string; ancora: Ancora; sugerido?: string }[] } | { ativo: string | null } | { guardadas: string[] } | { fechados: string[] };
 
 export const chaveDosComentarios = new PluginKey<Estado>('comentarios-no-texto');
 
@@ -92,7 +94,7 @@ export const ComentariosNoTexto = Extension.create({
       new Plugin<Estado>({
         key: chaveDosComentarios,
         state: {
-          init: () => ({ ancoras: new Map(), faixas: new Map(), ativo: null, refeitas: new Set(), sugeridos: new Map() }),
+          init: () => ({ ancoras: new Map(), faixas: new Map(), ativo: null, refeitas: new Set(), sugeridos: new Map(), fechados: new Set() }),
           apply(tr, velho, _antes, depois) {
             const meta = tr.getMeta(chaveDosComentarios) as Meta | undefined;
             if (meta && 'ancoras' in meta) {
@@ -101,6 +103,7 @@ export const ComentariosNoTexto = Extension.create({
               return { ...velho, ancoras, sugeridos, faixas: acharTodas(depois.doc, ancoras), refeitas: new Set([...velho.refeitas].filter((id) => ancoras.has(id))) };
             }
             if (meta && 'ativo' in meta) return { ...velho, ativo: meta.ativo };
+            if (meta && 'fechados' in meta) return { ...velho, fechados: new Set(meta.fechados) };
             if (meta && 'guardadas' in meta) return { ...velho, refeitas: new Set([...velho.refeitas].filter((id) => !meta.guardadas.includes(id))) };
             if (!tr.docChanged || !velho.ancoras.size) return velho;
             // o texto que chegou da sala troca o documento inteiro: o trecho é achado de novo pela âncora
@@ -141,7 +144,8 @@ export const ComentariosNoTexto = Extension.create({
               [...e.faixas].flatMap(([id, f]) => {
                 const ativo = e.ativo === id ? ' ativo' : '';
                 const sugerido = e.sugeridos.get(id);
-                if (sugerido === undefined) return [Decoration.inline(f.de, f.ate, { class: `comentario-trecho${ativo}`, 'data-comentario': id })];
+                const fechado = !ativo && e.fechados.has(id) ? ' fechado' : '';
+                if (sugerido === undefined) return [Decoration.inline(f.de, f.ate, { class: `comentario-trecho${ativo}${fechado}`, 'data-comentario': id })];
                 // a sugestão (#196): o trecho de agora riscado e o sugerido inserido logo depois, como no controle de alterações
                 return [
                   Decoration.inline(f.de, f.ate, { class: `comentario-trecho sugestao-trecho ${CLASSE_DO_RISCADO}${ativo}`, 'data-comentario': id }),
@@ -172,6 +176,8 @@ function inseridoDaSugestao(id: string, sugerido: string, ativo: boolean): HTMLE
 
 /** Põe as âncoras dos comentários abertos (e a do que está sendo escrito) no texto. */
 export const definirAncoras = (view: EditorView, ancoras: { id: string; ancora: Ancora; sugerido?: string }[]) => view.dispatch(view.state.tr.setMeta(chaveDosComentarios, { ancoras }).setMeta('addToHistory', false));
+/** Os comentários que a pessoa fechou: o trecho fica só com a bolinha amarela no fim (o clique nele abre o balão). */
+export const definirFechados = (view: EditorView, fechados: string[]) => view.dispatch(view.state.tr.setMeta(chaveDosComentarios, { fechados }).setMeta('addToHistory', false));
 /** O comentário em foco: o grifo dele fica mais forte. */
 export const ativarComentario = (view: EditorView, ativo: string | null) => view.dispatch(view.state.tr.setMeta(chaveDosComentarios, { ativo }).setMeta('addToHistory', false));
 /** Onde está cada comentário agora. */

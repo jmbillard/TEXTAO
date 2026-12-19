@@ -19,6 +19,13 @@
   transition: background var(--medio) var(--suave);
 }
 .texto-escrita .comentario-trecho.ativo, .texto-escrita .comentario-trecho:hover { background: var(--grifo-comentario-forte); }
+/* o comentário fechado (19/12/2026): sem o balão na margem e sem o grifo; a bolinha amarela no fim do trecho, a mesma do
+   modo Folha, e o clique no trecho abre o balão de novo, na altura dele */
+.texto-escrita .comentario-trecho.fechado:not(:hover) { background: none; }
+.texto-escrita .comentario-trecho.fechado:not(:has(+ .comentario-trecho))::after {
+  content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 1px 0 2px; border-radius: 50%; vertical-align: 0.55em;
+  background: var(--comentario-ponto); animation: aparecer-fundo var(--medio) var(--suave) both;
+}
 
 /* a sugestão da revisão (#196): o trecho de agora riscado e o sugerido inserido logo depois, como no controle de
    alterações do Word; em laranja (o destaque), sem faixa nenhuma. O sugerido entra num deslize da esquerda. */
@@ -133,7 +140,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .balao-comentario, .mencao-lista, .texto-escrita .sugestao-inserido { animation: none; transition: none; }
+  .balao-comentario, .mencao-lista, .texto-escrita .sugestao-inserido, .texto-escrita .comentario-trecho.fechado::after { animation: none; transition: none; }
   .balao-comentario.ativo { transform: none; }
 }
 

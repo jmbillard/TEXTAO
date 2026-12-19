@@ -4,7 +4,7 @@ import type { Editor } from '@tiptap/react';
 import { comentar, decidirSugestao, lerComentarios, marcarVisto, ouvirComentarios, refazerAncoras, resolverComentario, responder, type ComentariosLidos } from '../dados/comentarios';
 import { aplicarSugestao } from '../editor/sugestoes';
 import { textoCorrido } from '../editor/comentarios';
-import { ancorasGuardadas, ancorasRefeitas, ancoraDaSelecao, ativarComentario, definirAncoras, faixasDosComentarios } from '../editor/comentarios';
+import { ancorasGuardadas, ancorasRefeitas, ancoraDaSelecao, ativarComentario, definirAncoras, definirFechados, faixasDosComentarios } from '../editor/comentarios';
 import { acharAncora, fiosDosComentarios, podeResolver, type Ancora, type Comentario, type Fio, type Quem } from '../modelo/comentarios';
 import type { Pessoa } from '../modelo/tipos';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
@@ -32,6 +32,19 @@ const VAO = 10;
 /** Quanto a folha espera, depois da última tecla, para guardar as âncoras refeitas. */
 const ANCORAS_MS = 1500;
 
+/** Os comentários que a pessoa fechou neste roteiro, neste navegador (19/12/2026): o id e quantas mensagens o fio tinha
+    ao fechar. A resposta que chega depois traz o balão de volta. */
+const chaveDosFechados = (id: string) => `promeiro.comentarios.fechados.${id}`;
+function lerFechados(id: string): Record<string, number> {
+  try {
+    const x = JSON.parse(localStorage.getItem(chaveDosFechados(id)) ?? '{}');
+    return x && typeof x === 'object' ? x : {};
+  } catch {
+    return {};
+  }
+}
+const mensagensDoFio = (f: Fio) => 1 + f.respostas.length;
+
 interface Props {
   id: string;
   editor: Editor | null;
@@ -53,6 +66,10 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
   const [lidos, setLidos] = useState<ComentariosLidos | null>(null);
   const [novo, setNovo] = useState<{ ancora: Ancora } | null>(null);
   const [ativo, setAtivo] = useState<string | null>(null);
+  // 19/12/2026: fechar um comentário (o × ou o Esc) tira o balão dele da página; o trecho fica com a bolinha amarela,
+  // e o clique nele abre o balão no mesmo lugar
+  const [fechados, setFechados] = useState<Record<string, number>>(() => lerFechados(id));
+  useEffect(() => setFechados(lerFechados(id)), [id]);
   // os balões com aviso em que a pessoa já mexeu aqui: a bolinha some
   const [mexidos, setMexidos] = useState<Set<string>>(() => new Set());
   const [caixinha, setCaixinha] = useState<Desfazivel | null>(null);
@@ -89,6 +106,29 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
   const fios = useMemo(() => fiosDosComentarios(lidos?.comentarios ?? []).filter((f) => !f.resolvido && f.ancora), [lidos]);
   // as sugestões da revisão (#196) moram junto (os mesmos balões, a mesma âncora e o mesmo aviso), mas contam à parte
   const nSugestoes = fios.filter((f) => f.sugestao).length;
+  // os fechados: sem o balão enquanto nenhuma mensagem nova chegar no fio (e fora o aberto agora)
+  const escondidos = useMemo(() => new Set(fios.filter((f) => f.id in fechados && fechados[f.id] >= mensagensDoFio(f)).map((f) => f.id)), [fios, fechados]);
+  const chaveDosEscondidos = [...escondidos].sort().join(',');
+  useEffect(() => {
+    if (editor && !editor.isDestroyed) definirFechados(editor.view, chaveDosEscondidos ? chaveDosEscondidos.split(',') : []);
+  }, [editor, chaveDosEscondidos]);
+  /** Fecha o balão aberto e o tira da página (a bolinha amarela fica no trecho). */
+  const fecharOBalao = (c: string | null) => {
+    setAtivo(null);
+    const f = c ? fios.find((x) => x.id === c) : null;
+    if (!f) return;
+    const n = { ...fechados, [f.id]: mensagensDoFio(f) };
+    setFechados(n);
+    try {
+      // só os que ainda estão abertos no roteiro (o resolvido sai)
+      localStorage.setItem(chaveDosFechados(id), JSON.stringify(Object.fromEntries(Object.entries(n).filter(([k]) => fios.some((x) => x.id === k)))));
+    } catch {
+      /* sem o armazenamento do navegador, fica só nesta visita */
+    }
+  };
+  // o Esc fecha pelo mesmo caminho, com os fios de agora
+  const fecharAgora = useRef(fecharOBalao);
+  fecharAgora.current = fecharOBalao;
   useEffect(() => contar?.(fios.length - nSugestoes), [fios.length, nSugestoes, contar]);
   useEffect(() => contarSugestoes?.(nSugestoes), [nSugestoes, contarSugestoes]);
 
@@ -182,7 +222,7 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
   // o Esc fecha o balão aberto
   useEffect(() => {
     if (!ativo) return;
-    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && setAtivo(null);
+    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && fecharAgora.current(ativo);
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
   }, [ativo]);
@@ -334,7 +374,7 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
 
   const pessoas = lidos?.pessoas ?? [];
   const quem = (c: string) => (c === NOVO ? null : (fios.find((f) => f.id === c) ?? null));
-  const mostrar = larga ? comTrecho : comTrecho.filter((c) => c === aberto);
+  const mostrar = larga ? comTrecho.filter((c) => c === aberto || !escondidos.has(c)) : comTrecho.filter((c) => c === aberto);
 
   const colunaDosBaloes = (
     <aside ref={coluna} className={`comentarios-da-folha${larga ? ' larga' : ' estreita'}`} aria-label="Comentários">
@@ -370,7 +410,7 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
               escreve,
             })}
             abrir={() => abrir(c)}
-            fechar={() => setAtivo(null)}
+            fechar={() => fecharOBalao(c)}
             responder={(t) => enviarResposta(c, t)}
             resolver={() => resolver(f)}
             decide={escreve && guardarAncoras}
