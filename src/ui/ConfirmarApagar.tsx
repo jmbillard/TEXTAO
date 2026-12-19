@@ -13,10 +13,11 @@ export function umEnterPorDecisao(e: KeyboardEvent) {
 /**
  * A base das confirmações no lugar (#594, #495): abre onde foi pedida, sem caixa própria; o foco abre no Cancelar e o Esc
  * cancela. O botão da ação (`acao`, o conteúdo dele; `perigo`, no vermelho) aceita o clique e, pelo teclado, só o
- * Shift + Enter nele (o Enter e o Espaço não fazem nada), e a dica diz isso (`noTeclado`: "apaga", "junta"). Com
+ * Shift + Enter nele (o Enter e o Espaço não fazem nada), e a dica diz isso (`noTeclado`: "apaga", "junta"; com
+ * `dicaCurta`, sem o "No teclado,"). Com
  * `liberado` falso, o botão fica apagado. O conteúdo vem antes da fileira dos botões.
  */
-export function ConfirmacaoNoLugar({ rotulo, acao, noTeclado, perigo = false, liberado = true, confirmar, cancelar, className = '', children }: { rotulo: string; acao: ReactNode; noTeclado: string; perigo?: boolean; liberado?: boolean; confirmar: () => void; cancelar: () => void; className?: string; children: ReactNode }) {
+export function ConfirmacaoNoLugar({ rotulo, acao, noTeclado, dicaCurta = false, perigo = false, liberado = true, confirmar, cancelar, className = '', children }: { rotulo: string; acao: ReactNode; noTeclado: string; dicaCurta?: boolean; perigo?: boolean; liberado?: boolean; confirmar: () => void; cancelar: () => void; className?: string; children: ReactNode }) {
   const voltar = useRef<HTMLButtonElement>(null);
   const dica = useId();
   useEffect(() => voltar.current?.focus({ preventScroll: true }), []);
@@ -43,7 +44,8 @@ export function ConfirmacaoNoLugar({ rotulo, acao, noTeclado, perigo = false, li
           {acao}
         </button>
         <span id={dica} className="confirmacao-dica">
-          No teclado, <kbd>Shift</kbd> + <kbd>Enter</kbd> {noTeclado}.
+          {!dicaCurta && 'No teclado, '}
+          <kbd>Shift</kbd> + <kbd>Enter</kbd> {noTeclado}.
         </span>
       </div>
     </div>

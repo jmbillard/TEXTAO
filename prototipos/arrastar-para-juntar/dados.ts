@@ -1,8 +1,9 @@
 /* Os dados fictícios do protótipo do arrastar para juntar (#608): as Produções de SP e do RJ e o caso de exemplo, dois
    cards da mesma chamada (Domingo de Estrelas) com nomes, prazos, artes e designers diferentes. Nada real. */
 import type { BlocoDaPraca, CardDaProducao } from '../../src/modelo/producoesPorPraca';
-import type { CardNaComparacao } from '../../src/modelo/pendencias';
-import { ANA, BETO, CLARA, card } from '../../src/ui/vitrine/dadosFicticios';
+import type { AnexoDoCard } from '../../src/dados/armazenamento';
+import type { PessoaDoCard } from '../../src/ui/pecasDoCard';
+import { ANA, BETO, CLARA, POSTER, card } from '../../src/ui/vitrine/dadosFicticios';
 
 export const HOJE = '2026-12-17';
 
@@ -35,55 +36,33 @@ export const blocosDe = (cards: CardDaProducao[]): BlocoDaPraca[] =>
 
 /** O que o card aberto tem além do que o quadro mostra: o que a escolha do Juntar compara. */
 export interface DetalheDoCard {
-  codigo: string;
   prazo: string;
   descricao: string;
   roteiro: string;
-  /** quando o roteiro foi para o card (ISO), para a comparação dos cards */
-  roteiroEm: string | null;
-  entrada: string;
   alteracoes: string[];
-  anexos: string[];
+  anexos: AnexoDoCard[];
 }
+
+const anexo = (id: string, nome: string, mime: string, quem: string, em: string): AnexoDoCard => ({ id, nome, mime, tamanho: 48_000, em, quem, caminho: mime.startsWith('image/') ? POSTER : '#' });
 
 export const DETALHES: Record<string, DetalheDoCard> = {
   [FICA_DE_INICIO]: {
-    codigo: 'k7ra',
     prazo: 'qui, 18/12 às 15h',
     descricao: 'Chamada da final, 30 s. Usar a foto oficial do elenco.',
     roteiro: 'o de 16/12',
-    roteiroEm: '2026-12-16T14:00:00.000Z',
-    entrada: '2026-12-15T13:10:00.000Z',
     alteracoes: ['Trocar a cor do lettering'],
     anexos: [],
   },
   [ARRASTADO]: {
-    codigo: 'p2mw',
     prazo: 'sex, 19/12 às 10h',
     descricao: '',
     roteiro: '',
-    roteiroEm: null,
-    entrada: '2026-12-17T11:40:00.000Z',
     alteracoes: [],
-    anexos: ['foto-do-elenco.jpg', 'logo-da-final.png'],
+    anexos: [anexo('ax1', 'foto-do-elenco.jpg', 'image/jpeg', BETO.nome, '2026-12-17T11:40:00.000Z'), anexo('ax2', 'logo-da-final.png', 'image/png', BETO.nome, '2026-12-17T11:42:00.000Z')],
   },
 };
-const SEM_DETALHE: DetalheDoCard = { codigo: '----', prazo: 'sem prazo', descricao: '', roteiro: '', roteiroEm: null, entrada: '2026-12-10T12:00:00.000Z', alteracoes: [], anexos: [] };
+const SEM_DETALHE: DetalheDoCard = { prazo: 'sem prazo', descricao: '', roteiro: '', alteracoes: [], anexos: [] };
 export const detalheDe = (id: string) => DETALHES[id] ?? SEM_DETALHE;
 
-/** O card como a comparação das Duplicadas (`ComparacaoDosCards`) mostra. */
-export function naComparacao(c: CardDaProducao): CardNaComparacao {
-  const d = detalheDe(c.id);
-  return {
-    card: `ficticio-${c.id}`,
-    producao: c.id,
-    codigo: d.codigo,
-    claquete: c.claquete,
-    entrada: d.entrada,
-    etapa: c.etapa,
-    designers: c.designers,
-    roteiro: d.roteiroEm,
-    artes: (c.artes.lista ?? []).map((a) => ({ nome: a.nome, entregue: a.feita })),
-    url: 'https://trello.com/c/ficticio',
-  };
-}
+/** A pessoa do card pelo nome, para a pílula (`PessoaNoCard`): os designers são as pessoas fictícias da Vitrine. */
+export const designerDe = (nome: string): PessoaDoCard => ({ ...([ANA, BETO, CLARA].find((p) => p.nome === nome) ?? { nome, email: '' }), papel: 'Designer' });

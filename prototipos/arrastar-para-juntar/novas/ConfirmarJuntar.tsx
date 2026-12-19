@@ -1,37 +1,35 @@
 /* Peça nova (#608): a confirmação do Juntar com as escolhas. É a `ConfirmarEntreCards` do #495 crescida: os dois cards
-   lado a lado com a troca de quem fica, as escolhas das partes que diferem (as iguais não viram escolha), o que acontece
-   em cada sistema (a mesma tabela, com as frases pelas escolhas) e os botões da `ConfirmacaoNoLugar`. Vale no arrasto,
-   no card aberto e nas Duplicadas. Três jeitos de escolher, nas alternativas da moldura:
-   A, a tabela: cada parte numa linha, um valor por card (e "juntar" nas listas), clicar no valor que fica;
-   B, a comparação: a `ComparacaoDosCards` das Duplicadas em cima e um seletor por parte embaixo;
-   C, o card como vai ficar: o card do quadro já com as escolhas e, ao lado, cada parte com a escolha no balão. */
-import { useLayoutEffect, useRef, useState } from 'react';
+   lado a lado com a troca de quem fica, a tabela das partes que diferem (as iguais não viram escolha) e os botões da
+   `ConfirmacaoNoLugar`. Vale no arrasto, no card aberto e nas Duplicadas. Na tabela, cada parte numa linha, com o ícone
+   dela no card aberto, e um valor por card (e "os dois juntos" nas listas): clicar no valor escolhe o que fica. Cada
+   valor aparece como o card aberto mostra: as artes e as alterações na `ListaDasArtes`, os anexos no `AnexosDoCard`, os
+   designers na `PessoaNoCard`. A lista das artes dos dois juntos se edita ali mesmo (renomear e apagar). */
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import type { AnexoDoCard, ArteDoCard } from '../../../src/dados/armazenamento';
 import type { CardDaProducao } from '../../../src/modelo/producoesPorPraca';
-import { EscolhaNoBalao } from '../../../src/ui/BalaoDeEscolha';
-import { ComparacaoDosCards } from '../../../src/ui/ComparacaoDosCards';
+import { AnexosDoCard } from '../../../src/ui/AnexosDoCard';
+import { ArteDaProducao, ListaDasArtes } from '../../../src/ui/ArteDaProducao';
 import { ConfirmacaoNoLugar } from '../../../src/ui/ConfirmarApagar';
 import { fraseDasArtes } from '../../../src/ui/EntreCards';
 import { Icone } from '../../../src/ui/icones';
 import { BolinhaDeEstado } from '../../../src/ui/pecas';
-import { CardDaTela } from '../../../src/ui/Producoes';
+import { PessoaNoCard } from '../../../src/ui/pecasDoCard';
 import { semMovimento } from '../../../src/ui/util';
+import { Vagas } from '../../../src/ui/vagas';
 import { pecaNova } from '../../base/PecaNova';
-import { naComparacao } from '../dados';
-import { cardQueResulta, efeitosDoJuntar, escolhaDe, separarAsPartes, valoresQueFicam, type Escolha, type Escolhas, type Parte } from '../escolhas';
+import { designerDe, detalheDe } from '../dados';
+import { cardQueResulta, comoArtes, escolhaDe, PARTES, partesQueDiferem, valoresQueFicam, type Escolha, type Escolhas, type Parte } from '../escolhas';
 import './juntar.css';
 
 interface Props {
-  alt: 'A' | 'B' | 'C';
   /** o card arrastado (sai) e o de baixo (fica), antes da troca */
   arrastado: CardDaProducao;
   deBaixo: CardDaProducao;
-  hoje: string;
   /** as cenas: começa invertido, ou com escolhas mexidas */
   inicio?: { invertido?: boolean; escolhas?: Escolhas };
   confirmar: (sai: CardDaProducao, fica: CardDaProducao, resultado: CardDaProducao) => void;
   cancelar: () => void;
 }
-
 
 function CardDoPar({ card, papel: p }: { card: CardDaProducao; papel: string }) {
   return (
@@ -72,117 +70,108 @@ function ParQueTroca({ sai, fica, inverter }: { sai: CardDaProducao; fica: CardD
   );
 }
 
-const Valores = ({ p, valores }: { p: Parte; valores: string[] }) => (valores.length ? <>{p.lista ? valores.map((v) => <span key={v}>{v}</span>) : valores[0]}</> : <span className="pr-valor-vazio">{p.vazio}</span>);
+const Vazio = ({ p }: { p: Parte }) => <span className="pr-valor-vazio">{p.vazio}</span>;
 
-/** A: a tabela. Uma linha por parte; clicar no valor que fica. Nas listas, a terceira coluna é a junção. */
-function Tabela({ partes, fica, sai, escolha, mexer }: { partes: Parte[]; fica: CardDaProducao; sai: CardDaProducao; escolha: (p: Parte) => Escolha; mexer: (p: Parte, e: Escolha) => void }) {
-  const celula = (p: Parte, e: Escolha) => (
-    <button type="button" role="radio" className="pr-valor" aria-checked={escolha(p) === e} onClick={() => mexer(p, e)}>
-      <Valores p={p} valores={e === 'juntar' ? valoresQueFicam(p, 'juntar', fica, sai) : p.valores(e === fica.id ? fica : sai)} />
-    </button>
-  );
+/** A lista das artes (ou das alterações) como o card aberto mostra; com `mexer`, renomear e apagar cada item. */
+function Artes({ lista, alteracao = false, mexer }: { lista: ArteDoCard[]; alteracao?: boolean; mexer?: (nome: string, novo: string | null) => void }) {
   return (
-    <div className="pr-tabela">
-      <span />
-      <span className="pr-tabela-cabeca">do que fica</span>
-      <span className="pr-tabela-cabeca">do que sai</span>
-      <span className="pr-tabela-cabeca">os dois juntos</span>
-      {partes.map((p) => (
-        <div key={p.id} className="pr-tabela-linha" role="radiogroup" aria-label={p.nome}>
-          <span className="pr-tabela-fio" />
-          <span className="pr-tabela-parte">{p.nome}</span>
-          {celula(p, fica.id)}
-          {celula(p, sai.id)}
-          {p.lista ? celula(p, 'juntar') : <span />}
-        </div>
-      ))}
-    </div>
+    <ListaDasArtes n={lista.length} fogo={false}>
+      <Vagas itens={lista} chave={(a) => a.nome}>
+        {(a) => (
+          <ArteDaProducao
+            arte={a}
+            n={lista.findIndex((x) => x.nome === a.nome) + 1}
+            fogo={false}
+            alteracao={alteracao}
+            renomear={mexer && ((novo) => mexer(a.nome, novo))}
+            apagar={mexer && (() => mexer(a.nome, null))}
+          />
+        )}
+      </Vagas>
+    </ListaDasArtes>
   );
 }
 
-/** B: a comparação das Duplicadas em cima e, embaixo, um seletor por parte com o que fica. */
-function Seletores({ partes, fica, sai, escolha, mexer }: { partes: Parte[]; fica: CardDaProducao; sai: CardDaProducao; escolha: (p: Parte) => Escolha; mexer: (p: Parte, e: Escolha) => void }) {
-  return (
-    <>
-      <ComparacaoDosCards titulo={fica.claquete} cards={[naComparacao(fica), naComparacao(sai)]} />
-      <div className="pr-lista">
-        {partes.map((p) => {
-          const opcoes = [...(p.lista ? [{ id: 'juntar', nome: 'juntar' }] : []), { id: fica.id, nome: p.lista ? 'só do que fica' : 'do que fica' }, { id: sai.id, nome: p.lista ? 'só do que sai' : 'do que sai' }];
-          const fica_ = valoresQueFicam(p, escolha(p), fica, sai);
-          return (
-            <div key={p.id} className="pr-lista-linha">
-              <span className="pr-tabela-parte">{p.nome}</span>
-              <div className="segmento" role="radiogroup" aria-label={p.nome}>
-                {opcoes.map((o) => (
-                  <button key={o.id} type="button" role="radio" aria-checked={escolha(p) === o.id} onClick={() => mexer(p, o.id)}>
-                    {o.nome}
-                  </button>
-                ))}
-              </div>
-              <span className="pr-lista-fica">{fica_.length ? fica_.join(', ') : <span className="pr-valor-vazio">{p.vazio}</span>}</span>
-            </div>
-          );
-        })}
-      </div>
-    </>
-  );
+/** O valor de uma parte num card (ou nos dois juntos), como o card aberto mostra aquela parte. */
+function Valor({ p, valores, anexos, artes, mexerNasArtes }: { p: Parte; valores: string[]; anexos: AnexoDoCard[]; artes?: ArteDoCard[]; mexerNasArtes?: (nome: string, novo: string | null) => void }) {
+  if (p.id === 'anexos') return <AnexosDoCard lista anexos={valores.map((n) => anexos.find((a) => a.nome === n)!)} subindo={[]} />;
+  if (!valores.length && !artes?.length) return <Vazio p={p} />;
+  if (p.id === 'artes') return artes?.length ? <Artes lista={artes} mexer={mexerNasArtes} /> : <Vazio p={p} />;
+  if (p.id === 'alteracoes') return <Artes lista={comoArtes(valores)} alteracao />;
+  if (p.id === 'designers')
+    return (
+      <span className="cu-pessoas">
+        {valores.map((n) => (
+          <PessoaNoCard key={n} p={designerDe(n)} />
+        ))}
+      </span>
+    );
+  return <>{valores[0]}</>;
 }
 
-/** C: o card do quadro já com as escolhas e, ao lado, cada parte com o que fica e a escolha no balão. */
-function CardComoVaiFicar({ partes, fica, sai, escolha, mexer, resultado, hoje }: { partes: Parte[]; fica: CardDaProducao; sai: CardDaProducao; escolha: (p: Parte) => Escolha; mexer: (p: Parte, e: Escolha) => void; resultado: CardDaProducao; hoje: string }) {
-  return (
-    <div className="pr-resultado">
-      <div className="pr-resultado-card">
-        <span className="pr-resultado-titulo">o card que fica, depois de juntar</span>
-        <CardDaTela c={resultado} hoje={hoje} acoes={null} abrir={() => {}} como="div" forma={{ forma: 'leve', sigla: false, densidade: 'card' }} />
-      </div>
-      <dl className="pr-resultado-partes">
-        {partes.map((p) => {
-          const e = escolha(p);
-          const valores = valoresQueFicam(p, e, fica, sai);
-          return (
-            <div key={p.id}>
-              <dt>{p.nome}</dt>
-              <dd>{valores.length ? valores.join(', ') : <span className="pr-valor-vazio">{p.vazio}</span>}</dd>
-              <EscolhaNoBalao
-                rotulo={`De onde vem: ${p.nome}`}
-                valor={e}
-                opcoes={[...(p.lista ? [{ id: 'juntar', nome: 'os dois juntos' }] : []), { id: fica.id, nome: p.lista ? 'só do que fica' : 'do que fica' }, { id: sai.id, nome: p.lista ? 'só do que sai' : 'do que sai' }]}
-                escolher={(id) => mexer(p, id)}
-                largura={200}
-              />
-            </div>
-          );
-        })}
-      </dl>
-    </div>
-  );
-}
-
-function ConfirmarJuntarSemMarca({ alt, arrastado, deBaixo, hoje, inicio, confirmar, cancelar }: Props) {
+function ConfirmarJuntarSemMarca({ arrastado, deBaixo, inicio, confirmar, cancelar }: Props) {
   const [invertido, setInvertido] = useState(!!inicio?.invertido);
   const [escolhas, setEscolhas] = useState<Escolhas>(inicio?.escolhas ?? {});
+  /** a lista das artes dos dois juntos depois de mexida (renomeada, com item apagado); null, como os dois cards dão */
+  const [artesMexidas, setArtesMexidas] = useState<ArteDoCard[] | null>(null);
   const [sai, fica] = invertido ? [deBaixo, arrastado] : [arrastado, deBaixo];
-  const { diferem, iguais } = separarAsPartes(fica, sai);
+  const partes = partesQueDiferem(fica, sai);
   const escolha = (p: Parte) => escolhaDe(p, escolhas, fica);
   const mexer = (p: Parte, e: Escolha) => setEscolhas((x) => ({ ...x, [p.id]: e }));
-  const resultado = cardQueResulta(fica, sai, escolhas);
-  const props = { partes: diferem, fica, sai, escolha, mexer };
+  const parteDasArtes = PARTES.find((p) => p.id === 'artes')!;
+  const artesJuntas = artesMexidas ?? comoArtes(valoresQueFicam(parteDasArtes, 'juntar', fica, sai));
+  const mexerNasArtes = (nome: string, novo: string | null) => {
+    if (novo !== null && artesJuntas.some((a) => a.nome === novo)) return;
+    setArtesMexidas(novo === null ? artesJuntas.filter((a) => a.nome !== nome) : artesJuntas.map((a) => (a.nome === nome ? { ...a, nome: novo } : a)));
+  };
+  const anexos = [...detalheDe(fica.id).anexos, ...detalheDe(sai.id).anexos];
+  const resultado = cardQueResulta(fica, sai, escolhas, artesJuntas);
+
+  const celula = (p: Parte, e: Escolha): ReactNode => {
+    const escolher = () => mexer(p, e);
+    const tecla = (ev: KeyboardEvent) => {
+      if (ev.target !== ev.currentTarget || (ev.key !== ' ' && ev.key !== 'Enter')) return;
+      ev.preventDefault();
+      escolher();
+    };
+    const juntos = e === 'juntar';
+    const valores = juntos ? valoresQueFicam(p, 'juntar', fica, sai) : p.valores(e === fica.id ? fica : sai);
+    const artes = p.id !== 'artes' ? undefined : juntos ? artesJuntas : comoArtes(valores);
+    return (
+      <div role="radio" tabIndex={0} className="pr-valor" data-pr-coluna={juntos ? 'os dois juntos' : e === fica.id ? 'do que fica' : 'do que sai'} aria-checked={escolha(p) === e} onClick={escolher} onKeyDown={tecla}>
+        <Valor p={p} valores={valores} anexos={anexos} artes={artes} mexerNasArtes={juntos ? mexerNasArtes : undefined} />
+      </div>
+    );
+  };
+
   return (
-    <ConfirmacaoNoLugar rotulo={`Juntar ${sai.claquete} a ${fica.claquete}`} acao="Juntar" noTeclado="junta" confirmar={() => confirmar(sai, fica, resultado)} cancelar={cancelar} className="entre-confirma">
-      <ParQueTroca sai={sai} fica={fica} inverter={() => setInvertido((v) => !v)} />
-      {alt === 'A' && <Tabela {...props} />}
-      {alt === 'B' && <Seletores {...props} />}
-      {alt === 'C' && <CardComoVaiFicar {...props} resultado={resultado} hoje={hoje} />}
-      {!!iguais.length && <p className="pr-iguais">Igual nos dois, fica como está: {iguais.map((p) => p.nome.toLowerCase()).join(', ')}.</p>}
-      <dl className="entre-efeitos">
-        {efeitosDoJuntar(fica, sai, escolhas).map(([sistema, texto]) => (
-          <div key={sistema}>
-            <dt>{sistema}</dt>
-            <dd>{texto}</dd>
+    <ConfirmacaoNoLugar rotulo={`Juntar ${sai.claquete} a ${fica.claquete}`} acao="Juntar" noTeclado="junta" dicaCurta confirmar={() => confirmar(sai, fica, resultado)} cancelar={cancelar} className="entre-confirma">
+      <ParQueTroca
+        sai={sai}
+        fica={fica}
+        inverter={() => {
+          setInvertido((v) => !v);
+          setArtesMexidas(null);
+        }}
+      />
+      <div className="pr-tabela">
+        <span />
+        <span className="pr-tabela-cabeca">do que fica</span>
+        <span className="pr-tabela-cabeca">do que sai</span>
+        <span className="pr-tabela-cabeca">os dois juntos</span>
+        {partes.map((p) => (
+          <div key={p.id} className="pr-tabela-linha" role="radiogroup" aria-label={p.nome}>
+            <span className="pr-tabela-fio" />
+            <span className="pr-tabela-parte">
+              <Icone nome={p.icone} tam={15} traco={1.8} />
+              {p.nome}
+            </span>
+            {celula(p, fica.id)}
+            {celula(p, sai.id)}
+            {p.lista ? celula(p, 'juntar') : <span className="pr-tabela-sem" />}
           </div>
         ))}
-      </dl>
+      </div>
     </ConfirmacaoNoLugar>
   );
 }

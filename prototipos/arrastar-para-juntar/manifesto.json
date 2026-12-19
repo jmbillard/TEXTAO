@@ -12,8 +12,6 @@
     { "id": "juntou", "tela": "producoes", "rotulo": "Depois de juntar" }
   ],
   "alternativas": [
-    { "id": "A", "rotulo": "Tabela: clicar no valor" },
-    { "id": "B", "rotulo": "Comparação e seletor" },
-    { "id": "C", "rotulo": "O card como vai ficar" }
+    { "id": "A", "rotulo": "Tabela: clicar no valor" }
   ]
 }

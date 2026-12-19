@@ -3,7 +3,7 @@
    O quadro é o `QuadroDasProducoes` de verdade; o sinal dos 2 s (`JuntarNoArrasto`) e a confirmação com as escolhas
    (`ConfirmarJuntar`) são as peças novas. Arraste o card "Domingo de Estrelas Final" (Entrada de SP) e pare sobre
    "Domingo de Estrelas" (Produzindo): em 2 s, solte. Soltar antes, ou passar por cima sem parar, é o arrasto de sempre.
-   As alternativas trocam só o jeito de escolher: A, a tabela; B, a comparação com seletores; C, o card como vai ficar.
+   A confirmação é a tabela (a alternativa A, a escolhida): clicar no valor que fica.
    Montar: npm run prototipo -- arrastar-para-juntar */
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -55,7 +55,7 @@ function simularOArrasto(cena: string) {
 }
 
 function Producoes() {
-  const { alt, cena } = useMoldura();
+  const { cena } = useMoldura();
   const [cards, setCards] = useState(CARDS);
   const [ordem, setOrdem] = useState<OrdemDosCards>({});
   const [colunas, setColunas] = useState<ColunasRecolhidas>({});
@@ -112,10 +112,7 @@ function Producoes() {
       {juntando && (
         <JanelaDoDialogo titulo="titulo-juntar" largura={880} fechar={() => setJuntando(null)} className="entre-dialogo">
           <h2 id="titulo-juntar">Juntar dois cards</h2>
-          <p className="entre-dica">
-            Você soltou <b className="entre-claquete">{achar(juntando.sai).claquete}</b> sobre <b className="entre-claquete">{achar(juntando.fica).claquete}</b>. Fica um card só: escolha o que vem de cada um.
-          </p>
-          <ConfirmarJuntar alt={alt === 'B' || alt === 'C' ? alt : 'A'} arrastado={achar(juntando.sai)} deBaixo={achar(juntando.fica)} hoje={HOJE} inicio={cena ? INICIO_DA_CENA[cena] : undefined} confirmar={juntar} cancelar={() => setJuntando(null)} />
+          <ConfirmarJuntar arrastado={achar(juntando.sai)} deBaixo={achar(juntando.fica)} inicio={cena ? INICIO_DA_CENA[cena] : undefined} confirmar={juntar} cancelar={() => setJuntando(null)} />
         </JanelaDoDialogo>
       )}
     </div>

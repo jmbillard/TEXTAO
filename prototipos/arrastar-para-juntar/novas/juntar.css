@@ -28,33 +28,28 @@ html[data-pr-juntar] [data-sobre='aceita'] { --fundo-da-coluna: color-mix(in srg
 .pr-par-meio { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--tinta3); }
 .pr-par-meio [class~='botao-texto'] { font-size: 12.5px; }
 
-/* A: a tabela, clicar no valor */
-.pr-tabela { display: grid; grid-template-columns: 8.5em minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 4px 6px; align-items: stretch; }
+/* a tabela, clicar no valor */
+.pr-tabela { display: grid; grid-template-columns: 10em minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 4px 6px; align-items: stretch; }
 .pr-tabela-cabeca { font: 600 10px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); padding: 0 10px 2px; align-self: end; }
-.pr-tabela-parte { font: 600 13px/1.35 var(--sans); color: var(--tinta); padding: 8px 0; overflow-wrap: anywhere; }
+.pr-tabela-parte { display: flex; align-items: flex-start; gap: 6px; font: 600 13px/1.35 var(--sans); color: var(--tinta); padding: 8px 0; overflow-wrap: anywhere; }
+.pr-tabela-parte > svg { flex: none; margin-top: 1px; color: var(--tinta2); }
 .pr-valor { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 7px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--tinta2); font: 400 13px/1.4 var(--sans); text-align: left; cursor: pointer; overflow-wrap: anywhere; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave); }
 .pr-valor:hover { background: color-mix(in srgb, var(--tinta) 5%, transparent); }
 .pr-valor[aria-checked='true'] { background: var(--ultra-suave); color: var(--tinta); }
 .pr-valor:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
 .pr-valor-vazio { color: var(--tinta3); font-style: italic; }
-.pr-valor-nota { font-size: 11.5px; color: var(--tinta3); }
 .pr-tabela-linha { display: contents; }
 .pr-tabela-fio { grid-column: 1 / -1; height: 1px; background: var(--regua); }
 
-/* B: a comparação e o seletor */
-.pr-lista { display: grid; gap: 0; }
-.pr-lista-linha { display: grid; grid-template-columns: 8.5em auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 7px 0; border-top: 1px solid var(--regua); }
-.pr-lista-linha [class~='segmento'] button { font-size: 12.5px; padding: 0 10px; height: 28px; }
-.pr-lista-fica { font: 400 13px/1.4 var(--sans); color: var(--tinta2); min-width: 0; overflow-wrap: anywhere; }
-
-/* C: o card como vai ficar */
-.pr-resultado { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 18px; align-items: start; }
-.pr-resultado-card { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.pr-resultado-titulo { font: 600 10px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
-.pr-resultado-partes { display: grid; gap: 0; margin: 0; }
-.pr-resultado-partes > div { display: grid; grid-template-columns: 8em minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--regua); }
-.pr-resultado-partes dt { font: 600 13px var(--sans); color: var(--tinta); }
-.pr-resultado-partes dd { margin: 0; font: 400 13px/1.4 var(--sans); color: var(--tinta2); min-width: 0; overflow-wrap: anywhere; }
-
-.pr-iguais { margin: 0; font: 400 12.5px/1.45 var(--sans); color: var(--tinta3); }
+/* as peças do card aberto dentro da célula: a lista das artes sem a margem negativa do card (ela passaria da célula) */
+.pr-valor > [class~='artes'][class~='so-lista'][class~='pa-artes'] { margin: 0 -10px; }
+.pr-valor > [class~='artes'][class~='so-lista'][class~='pa-artes'] li[class~='pa-arte'] { padding: 0 6px 0 10px; }
+.pr-valor > [class~='cu-anexos'][class~='lista'] { min-width: 0; margin: 0 -8px; }
+/* no celular, uma coluna só: o nome da parte e, embaixo, os valores um sobre o outro, cada um com o nome da coluna */
+@media (max-width: 600px) {
+  .pr-tabela { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .pr-tabela > span:first-child, .pr-tabela-cabeca, .pr-tabela-sem { display: none; }
+  .pr-tabela-parte { padding: 8px 0 0; }
+  .pr-valor::before { content: attr(data-pr-coluna); font: 600 10px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
+}
 @media (prefers-reduced-motion: reduce) { .pr-valor { transition: none; } }
