@@ -38,6 +38,7 @@ import { corDe } from './dados/cores';
 import { TourDestaTela, useTourDasTelas } from './tour/useTourDasTelas';
 import { ProtecaoDaTela } from './ui/ProtecaoDaTela';
 import { TelaDaEtapa, VeuDaTroca } from './ui/TelaDaEtapa';
+import { PecasDaFolha } from './ui/folha/PecasDaFolha';
 import { Comparar, Pendencias, Configuracao, Filmes, ListaDasCampanhas, MeusRoteiros, MontarPauta, PaginaDaCampanha, TelaDeEscrita, TelaEditor, TourDaRevisao, Vitrine, adiantarTela, useAdiantarNoOcio, type TelaSobDemanda } from './ui/telasSobDemanda';
 import { hashDaVitrine, podeVerAVitrine, vitrineDoHash } from './modelo/vitrine';
 import { passoAtual, pular, recomecar, tourNaEntrada, type Tour } from './tour/passos';
@@ -758,9 +759,12 @@ export function App() {
     const sobre = (e: DragEvent) => temArquivo(e) && e.preventDefault();
     const soltar = (e: DragEvent) => {
       if (!temArquivo(e) || !pode('revisar')) return;
-      e.preventDefault();
       arrasto.current = 0;
       setSoltando(false);
+      // a folha de quem escreve cuida do arquivo solto nela (e de o navegador não abri-lo): o vídeo vai para os Arquivos
+      // do roteiro (19/12/2026); antes, este soltar chegava primeiro e mandava o vídeo para a fila
+      if (document.querySelector('main.escrita [data-soltar-aqui]')) return;
+      e.preventDefault();
       if (zonaPropria()) return;
       receberArquivos([...(e.dataTransfer?.files ?? [])]);
     };
@@ -972,6 +976,8 @@ export function App() {
       {soltando && <AvisoDeSoltar texto="Quantos roteiros quiser: .docx, .rtf ou .pdf" />}
       {/* a passagem da etapa da claquete para a folha (rodada 8): a troca acontece com a tela coberta */}
       {veu && <VeuDaTroca key="veu" trocar={veu} fim={() => setVeu(null)} />}
+      {/* a Dock e as peças por cima da folha de escrita (Jean, 19/12: "Trazer a Dock pra web") */}
+      <PecasDaFolha avisar={avisar} />
       <div className="avisos" role="status" aria-live="polite">
         <CaixinhaDoDesfazer caixinha={descarte.caixinha} />
         {/* #297: o apagar do card aberto, que continua depois que o card fecha */}

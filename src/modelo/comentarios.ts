@@ -15,6 +15,36 @@ export interface Ancora {
   antes: string;
   depois: string;
   pos: number;
+  /** o comentário preso num ponto da folha, sem trecho citado (o trecho fica vazio) */
+  pino?: Pino;
+}
+
+/**
+ * O comentário preso num ponto da folha (o protótipo do editor, 19/12): numa imagem colada no roteiro (a ordem da
+ * imagem e o ponto, em fração da largura e da altura dela) ou na margem de um trecho (a ordem do trecho, a distância
+ * do alto dele em px e a fração da largura da folha). Fica preso ao lugar, não a um texto: não se acha de novo.
+ */
+export type Pino = { imagem: number; fx: number; fy: number } | { trecho: number; dy: number; fx: number };
+
+/** Até quantas imagens ou trechos o pino conta, e quanto o dy vai (bem acima de um roteiro de verdade). */
+const LIMITE_DO_PINO = 10_000;
+
+/** O pino que chegou de fora, limpo; null se não serve. */
+export function pinoValido(x: unknown): Pino | null {
+  const p = x as Record<string, unknown> | null;
+  if (!p || typeof p !== 'object') return null;
+  const ordem = (v: unknown) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) < LIMITE_DO_PINO ? (v as number) : null);
+  const fracao = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1 ? v : null);
+  const fx = fracao(p.fx);
+  if (fx === null) return null;
+  if ('imagem' in p) {
+    const imagem = ordem(p.imagem);
+    const fy = fracao(p.fy);
+    return imagem === null || fy === null ? null : { imagem, fx, fy };
+  }
+  const trecho = ordem(p.trecho);
+  const dy = typeof p.dy === 'number' && Number.isFinite(p.dy) && Math.abs(p.dy) < LIMITE_DO_PINO ? Math.round(p.dy) : null;
+  return trecho === null || dy === null ? null : { trecho, dy, fx };
 }
 
 export interface Quem {
@@ -105,7 +135,13 @@ export function acharAncora(texto: string, a: Ancora): { de: number; ate: number
 /** A âncora que chegou de fora (do navegador), limpa; null se não serve. */
 export function ancoraValida(x: unknown): Ancora | null {
   const a = x as Partial<Ancora> | null;
-  if (!a || typeof a !== 'object' || typeof a.trecho !== 'string' || !a.trecho.trim()) return null;
+  if (!a || typeof a !== 'object') return null;
+  // o preso num ponto da folha: só o pino conta (o trecho, se veio, sai)
+  if (a.pino !== undefined) {
+    const pino = pinoValido(a.pino);
+    return pino ? { trecho: '', antes: '', depois: '', pos: 0, pino } : null;
+  }
+  if (typeof a.trecho !== 'string' || !a.trecho.trim()) return null;
   const txt = (s: unknown, max: number) => (typeof s === 'string' ? s.slice(0, max) : '');
   return {
     trecho: a.trecho.slice(0, LIMITE_DO_TRECHO),

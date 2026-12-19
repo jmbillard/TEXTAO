@@ -21,7 +21,7 @@ const V: VocabularioDaLinha = {
 
 let raiz: Root;
 const seguir = vi.fn();
-const montar = (props: Partial<Parameters<typeof EtapaDaClaquete>[0]> = {}) => act(() => raiz.render(createElement(EtapaDaClaquete, { vocabulario: V, seguir, rotuloDoSeguir: 'Seguir para a folha', ...props })));
+const montar = (props: Partial<Parameters<typeof EtapaDaClaquete>[0]> = {}) => act(() => raiz.render(createElement(EtapaDaClaquete, { vocabulario: V, seguir, rotuloDoSeguir: 'Seguir para a decupagem', ...props })));
 const linha = () => document.querySelector<HTMLInputElement>('.etapa-linha-campo')!;
 const escrever = (texto: string) =>
   act(() => {

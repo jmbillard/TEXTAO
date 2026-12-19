@@ -101,6 +101,12 @@ export function TelaDaEtapa({
         // o servidor põe de redator quem começa: outro nome escolhido na etapa vai pela folha
         guardarDaEtapa(novo.id, c);
         guardarRascunho('');
+        // o roteiro novo abre no workspace Decupagem da Dock (como no app de mesa)
+        try {
+          localStorage.setItem('pr-workspace', 'decupagem');
+        } catch {
+          // sem armazenamento, a folha abre no workspace de antes
+        }
         seguiu(novo.id);
       } catch (e) {
         setSeguindo(false);
@@ -122,7 +128,7 @@ export function TelaDaEtapa({
             mudouALinha={id ? undefined : guardarRascunho}
             redator={id ? '' : (pessoa?.nome ?? '')}
             seguir={(c) => void seguir(c)}
-            rotuloDoSeguir={id ? 'Seguir para o roteiro' : 'Seguir para a folha'}
+            rotuloDoSeguir={id ? 'Seguir para o roteiro' : 'Seguir para a decupagem'}
             seguindo={seguindo}
           />
         )}
