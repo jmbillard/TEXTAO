@@ -33,7 +33,7 @@ export const ICONE_DO_TIPO: Record<TipoDoTrecho, NomeIcone> = {
   locutor: 'locutor',
   producao: 'producao',
   locacao: 'pino',
-  comentario: 'comentario',
+  comentario: 'recado',
   texto: 'texto',
 };
 const ICONE_DA_FICHA: Record<string, NomeIcone> = { timecode: 'relogio', comentario: 'comentario' };
@@ -624,9 +624,9 @@ function MenuDoComentario({ x, y, acima, escolher }: { x: number; y: number; aci
   const recados = ESCOLHAS_DO_COMENTARIO.filter((e) => e.tipo);
   return (
     <div className={`menu menu-da-barra menu-do-comentario${acima ? ' acima' : ''}`} role="menu" aria-label="Recado ou comentário" style={{ left: x, top: y }} onMouseDown={(e) => e.preventDefault()}>
-      <div className="menu-cab-escrita">
+      {/* 19/12/2026: sem texto explicativo fixo (pedido do usuário); o "vai no Enviar" vai para a dica */}
+      <div className="menu-cab-escrita" title="O recado vai no Enviar, junto com o roteiro">
         <span>Recado para…</span>
-        <span>vai no Enviar</span>
       </div>
       {recados.map(item)}
       <div className="menu-sep" />

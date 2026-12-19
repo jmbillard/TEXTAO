@@ -151,6 +151,20 @@ const D = {
   raio: 'M13.5 3L5.5 13.5h6L10.5 21l8-10.5h-6L13.5 3z',
   etapas: 'M7 4v16 M7 6h4 M7 12h7 M7 18h10',
   mao: 'M10.3 10.5V5a1.5 1.5 0 0 1 3 0V9.5 M13.3 9V7.5a1.5 1.5 0 0 1 3 0v3 M16.3 9.5a1.5 1.5 0 0 1 3 0v4.5a6.5 6.5 0 0 1-6.5 6.5h-.6a6 6 0 0 1-4.7-2.3L4.9 14.5a1.5 1.5 0 0 1 2.3-1.9L10.3 15',
+  // 19/12/2026, ícones com um sentido só (pedido do usuário): a folha Contínua (a folha que continua para baixo, no lugar
+  // da folha, que é o roteiro), o Recado (o bilhete de canto dobrado, no lugar do balão, que é comentar), a claquete
+  // de cinema (no lugar do filme, que é a tela dos Filmes), a Decupagem (as marcas na linha do tempo, no lugar do
+  // relógio, que é o Tempo), e os da Dock do editor: o minimapa (as linhas com a janela), a coluna da direita (o painel),
+  // subir e descer o trecho (o bloco com a seta) e o cima (o par do baixo, para anterior e próximo)
+  continua: 'M6 18V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v14 M9 7.5h6 M9 11h6 M9 14.5h6 M6 21h.01 M12 21h.01 M18 21h.01',
+  recado: 'M5 5a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v9l-6 6H6a1 1 0 0 1-1-1z M13 20v-5a1 1 0 0 1 1-1h5 M8.5 8.5h7 M8.5 11.5h4',
+  claquete: 'M4 9.5h16V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z M4 9.5V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v4.5 M8 4l-2 5.5 M13 4l-2 5.5 M18 4l-2 5.5',
+  decupagem: 'M3 12h18 M6 9v6 M10 10.5v3 M14 9v6 M18 10.5v3',
+  minimapa: 'M8 3h8 M8 6h6 M8 9h8 M8 15h5 M8 18h8 M8 21h6 M6.5 10.5h11v3h-11z',
+  lateral: 'M4 4.5h16a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1z M15 4.5v15 M17 8.5h2 M17 11.5h2',
+  subirTrecho: 'M5 14h14v6H5z M12 11V4 M9 7l3-3 3 3',
+  descerTrecho: 'M5 4h14v6H5z M12 13v7 M9 17l3 3 3-3',
+  cima: 'M6 15l6-6 6 6',
 } as const;
 
 /** Os ícones de traço. */

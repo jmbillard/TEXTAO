@@ -161,10 +161,10 @@ export function SeletorDaFolha({ folha, mudar, noMenu = false }: { folha: FolhaD
         noMenu
           ? [
               { id: 'a4', nome: 'Páginas', icone: <Icone nome="paginas" tam={14} traco={2} />, dica: 'Páginas A4, como sai na impressão' },
-              { id: 'unica', nome: 'Contínua', icone: <Icone nome="folha" tam={14} traco={2} />, dica: 'Uma folha só, comprida' },
+              { id: 'unica', nome: 'Contínua', icone: <Icone nome="continua" tam={14} traco={2} />, dica: 'Uma folha só, comprida' },
             ]
           : [
-              { id: 'unica', nome: 'Coluna', icone: <Icone nome="folha" tam={14} traco={2} />, dica: 'Coluna: o texto numa folha só, comprida' },
+              { id: 'unica', nome: 'Coluna', icone: <Icone nome="continua" tam={14} traco={2} />, dica: 'Coluna: o texto numa folha só, comprida' },
               { id: 'a4', nome: 'Página', icone: <Icone nome="paginas" tam={14} traco={2} />, dica: 'Página: o texto dividido em páginas A4' },
             ]
       }

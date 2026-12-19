@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { EditorContent } from '@tiptap/react';
-import { armazenamento, descartarRoteiro, guardarOriginal, lerUltimoEnvio, type Leitura, type UltimoEnvio } from '../dados/armazenamento';
+import { armazenamento, descartarRoteiro, guardarOriginal, lerUltimoEnvio, minhasPracasNoPapel, type Leitura, type UltimoEnvio } from '../dados/armazenamento';
 import { descarteDoEscrito, tituloParaMostrar } from '../modelo/escrito';
 import type { ParaDescartar } from './descartarRoteiro';
 import { prepararColagem, Teclado } from '../editor/extensoes';
@@ -32,7 +32,7 @@ import { useRoteiroAberto } from './roteiroAberto';
 import { PainelDoEnviar } from './EnviarDaEscrita';
 import { CabecalhoDoAprovador, FaixaDaAprovacao, useAprovacao } from './AprovacaoDoRoteiro';
 import { ehReaprovacao, faltaParaMandar, motivoDaFalta, type FaltaParaMandar } from '../modelo/aprovacao';
-import { pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
+import { pracaProposta, pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
 import type { EnvioDoEscrito, EnvioFeito } from '../dados/armazenamento';
 import { propostaDaClaquete, type ClaqueteConferida } from '../modelo/enviar';
 import { editorDaPauta, programasConhecidos } from '../modelo/vocabularios';
@@ -599,7 +599,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
               {!decupagemNaLateral && editor && (
                 <button type="button" role="menuitem" className="menu-item escrita-item-decupagem" onClick={() => (setMenuAberto(false), setDecupagemAberta(true))}>
                   <span className="selo">
-                    <Icone nome="relogio" tam={14} traco={2} />
+                    <Icone nome="decupagem" tam={14} traco={2} />
                   </span>
                   <span className="menu-texto">Decupagem</span>
                 </button>
@@ -673,7 +673,11 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
             tituloEditavel={escreve && liberado}
             pedeOTitulo={pedeOTitulo}
             // na sala, o título vai pelo mapa "meta" dela, ao vivo para quem está junto
-            mudarTitulo={(t) => nucleo.mudarMeta({ titulo: t })}
+            // 19/12/2026: sem praça ainda, a da claquete do título (ou a única de quem escreve) entra junto
+            mudarTitulo={(t) => {
+              const praca = !metaDeAgora().praca.trim() ? pracaProposta(t, minhasPracasNoPapel()) : null;
+              nucleo.mudarMeta(praca ? { titulo: t, praca } : { titulo: t });
+            }}
             irParaOTexto={() => editor?.commands.focus('start')}
             naFolha={naFolha}
             ultimoAprovado={!!envio}

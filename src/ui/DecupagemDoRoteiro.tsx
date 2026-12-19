@@ -77,7 +77,7 @@ export function CartaoDaDecupagem({ editor, lida, recolhida, alternar, arrasta, 
       palavras={['TC', 'TCs']}
       rotulo="Decupagem"
       bloco
-      cabeca={{ icone: 'relogio', seta: 'na-ponta', estado: `${usados} no roteiro`, ajuda: arrasta ? `${AJUDA_DA_DECUPAGEM} Arraste um TC para a folha para repeti-lo.` : AJUDA_DA_DECUPAGEM }}
+      cabeca={{ icone: 'decupagem', seta: 'na-ponta', estado: `${usados} no roteiro`, ajuda: arrasta ? `${AJUDA_DA_DECUPAGEM} Arraste um TC para a folha para repeti-lo.` : AJUDA_DA_DECUPAGEM }}
       recolhida={recolhida}
       alternar={alternar}
     >
@@ -100,7 +100,7 @@ export function DecupagemDaEdicao({ linhas, recolhida, alternar }: { linhas: rea
       palavras={['TC', 'TCs']}
       rotulo="Decupagem"
       bloco
-      cabeca={{ icone: 'relogio', seta: 'na-ponta', estado: `${plural(n, 'TC', 'TCs')} com a origem`, ajuda: 'Todo TC do roteiro, o de fala e o de imagem, com a origem: a do próprio TC ou o arquivo citado no texto.' }}
+      cabeca={{ icone: 'decupagem', seta: 'na-ponta', estado: `${plural(n, 'TC', 'TCs')} com a origem`, ajuda: 'Todo TC do roteiro, o de fala e o de imagem, com a origem: a do próprio TC ou o arquivo citado no texto.' }}
       recolhida={recolhida}
       alternar={alternar}
     >
