@@ -156,6 +156,9 @@ export interface Meta {
       caminho na rede e o que o navegador leu do arquivo (o tamanho, o tipo, a data, a duração, a resolução e a
       miniatura). A lista de Arquivos é a soma destes com os caminhos citados no texto (`listaDosArquivos`). */
   arquivos?: Record<string, DadosDoArquivo>;
+  /** os trechos marcados na Decupagem (o app de mesa, 19/12): o arquivo, a entrada e a saída em segundos, usar ou não e a
+      nota. Vão com o roteiro, para qualquer computador */
+  decupagem?: TrechoDaDecupagem[];
   /** Os TCs que tinham como origem um arquivo tirado da lista (19/12/2026): ficam marcados no texto até o arquivo voltar. */
   tcsSemArquivo?: { tc: string; arquivo: string }[];
   /** a origem escolhida para o TC que perdeu o arquivo (19/12/2026): o TC e o nome do arquivo da lista */
@@ -320,4 +323,15 @@ export interface ProducaoCompleta extends NaProducao {
   texto: string;
   redator?: string;
   editor?: string;
+}
+
+/** Um trecho da Decupagem: de que arquivo (o nome e o caminho), de onde a onde (em segundos), se entra e a nota. */
+export interface TrechoDaDecupagem {
+  id: string;
+  arquivo: string;
+  caminho: string;
+  ini: number;
+  fim: number;
+  usar: boolean;
+  nota: string;
 }
