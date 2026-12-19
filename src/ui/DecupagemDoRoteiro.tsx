@@ -226,9 +226,9 @@ const mesmoPlano = (a: PlanoDasPaginas, b: PlanoDasPaginas) => a.cortes.join() =
  * origem; a que vai impressa. Nas páginas A4, mora dentro delas: quebra entre as linhas e cada pedaço repete a cabeça.
  * @param versao muda quando o texto muda: a tabela se lê de novo
  */
-export function DecupagemNoFimDaFolha({ editor, versao }: { editor: Editor; versao: unknown }) {
+export function DecupagemNoFimDaFolha({ editor, versao, origens }: { editor: Editor; versao: unknown; /** a origem escolhida para o TC que perdeu o arquivo (19/12/2026) */ origens?: Readonly<Record<string, string>> }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const linhas = useMemo(() => decupagemDaEdicao(editor.getJSON() as NoJSON), [editor, versao]);
+  const linhas = useMemo(() => decupagemDaEdicao(editor.getJSON() as NoJSON, undefined, origens), [editor, versao, origens]);
   const lugar = useRef<HTMLDivElement>(null);
   const [plano, setPlano] = useState(SEM_PLANO);
   const [vez, setVez] = useState(0);

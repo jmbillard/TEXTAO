@@ -110,10 +110,12 @@ export function tcsQuePerdemAOrigem(antes: readonly { tcs: string[]; origem: str
   return [...new Set(tinham)].filter((tc) => !agoraCom.has(tc)).map((tc) => ({ tc, arquivo: nome }));
 }
 
-/** O texto que entra no lugar do cursor: o caminho com um espaço de cada lado, se ele colaria na palavra vizinha. */
+/** O texto que entra no lugar do cursor: o caminho com um espaço antes, se ele colaria na palavra de antes, e sempre um
+    depois (19/12/2026, Jean: no fim do trecho, o cursor ficava colado na aspa do caminho), menos quando o que vem depois
+    já é um espaço. O cursor fica depois desse espaço, fora da citação. */
 export function textoParaInserir(caminho: string, antes: string, depois: string): string {
   const c = caminho.trim();
-  return `${antes && !/\s$/.test(antes) ? ' ' : ''}${c}${depois && !/^\s/.test(depois) ? ' ' : ''}`;
+  return `${antes && !/\s$/.test(antes) ? ' ' : ''}${c}${/^\s/.test(depois) ? '' : ' '}`;
 }
 
 /** O tirar arquivo da lista (19/12/2026, Jean: "tem que poder remover um arquivo da lista"): a lista vem do texto, então
@@ -146,4 +148,40 @@ export const EVENTO_DO_MATERIAL_SOLTO = 'promeiro:material-solto';
 export interface MaterialSolto {
   arquivo: File;
   aceito: boolean;
+}
+
+/**
+ * O caminho no popup do arquivo (Jean, 19/12/2026): o redator escreve a pasta, e o nome do arquivo vem sempre no fim,
+ * fraquinho. O caminho colado com o nome vale também: o nome no fim (sem diferença de maiúsculas) sai, para não dobrar.
+ */
+export function pastaSemONome(caminho: string, nome: string): string {
+  const t = caminho.trim();
+  if (!nome) return t;
+  const fim = t.slice(-nome.length);
+  if (fim.toLowerCase() !== nome.toLowerCase()) return t;
+  const antes = t.slice(0, t.length - nome.length);
+  // só o nome inteiro: depois de uma barra, ou sozinho no campo
+  return antes === '' || /[\\/]$/.test(antes) ? antes : t;
+}
+
+/** O que vem depois da pasta, fraquinho: a barra (quando a pasta não termina nela) e o nome. Sem pasta, nada. */
+export function sufixoDoNome(pasta: string, nome: string): string {
+  const p = pasta.trim();
+  if (!p || !nome || pastaSemONome(p, nome) !== p) return '';
+  return /[\\/]$/.test(p) ? nome : `${separadorDe(p)}${nome}`;
+}
+
+/** O caminho inteiro: a pasta e o nome, uma vez só. Sem pasta, vazio (o popup pede a pasta). */
+export function caminhoComONome(pasta: string, nome: string): string {
+  const p = pasta.trim();
+  if (!p) return '';
+  return pastaSemONome(p, nome) !== p ? p : `${p}${sufixoDoNome(p, nome)}`;
+}
+
+/** O TC sem arquivo que ganhou outra origem (19/12/2026, Jean: "o timecode precisa perguntar qual material será agora"):
+    o balão do TC manda, a lateral grava na meta. */
+export const EVENTO_DA_ORIGEM_DO_TC = 'promeiro:origem-do-tc';
+export interface OrigemDoTc {
+  tc: string;
+  arquivo: string;
 }

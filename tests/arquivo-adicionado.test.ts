@@ -42,7 +42,8 @@ describe('o arquivo adicionado pelos Arquivos', () => {
   it('põe espaço só onde o caminho colaria na palavra', () => {
     expect(textoParaInserir('X.mov', 'USE', 'AQUI')).toBe(' X.mov ');
     expect(textoParaInserir('X.mov', 'USE ', ' AQUI')).toBe('X.mov');
-    expect(textoParaInserir(' X.mov ', '', '')).toBe('X.mov');
+    expect(textoParaInserir(' X.mov ', '', '')).toBe('X.mov ');
+    expect(textoParaInserir('"/a b/X.mov"', 'USE', '')).toBe(' "/a b/X.mov" ');
   });
 });
 

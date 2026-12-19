@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { dataNaTela, duracaoNaTela, ehPastaLocal, extensaoDe, previaDoArquivo, tamanhoNaTela } from '../modelo/arquivoAdicionado';
+import { caminhoComONome, dataNaTela, duracaoNaTela, ehPastaLocal, extensaoDe, pastaSemONome, previaDoArquivo, sufixoDoNome, tamanhoNaTela } from '../modelo/arquivoAdicionado';
 import type { DadosDoArquivo } from '../modelo/tipos';
 import { CampoDeCaminho } from './CampoDeCaminho';
 import { Icone } from './icones';
@@ -30,11 +30,34 @@ function miniaturaDe(fonte: HTMLVideoElement | HTMLImageElement, largura: number
   }
 }
 
+/** Onde procurar o quadro da miniatura, em fração da duração: um terço, a metade, dois terços e perto do fim. */
+const MOMENTOS = [1 / 3, 1 / 2, 2 / 3, 0.9];
+const momentoDaMiniatura = (duracao: number, i: number) => (Number.isFinite(duracao) && duracao > 0 ? duracao * MOMENTOS[i] : 0);
+
+/** O quadro está quase todo preto (a média da luz, num quadro reduzido, abaixo de 6%). Sem como medir, não está. */
+function quadroEscuro(v: HTMLVideoElement): boolean {
+  try {
+    const c = document.createElement('canvas');
+    c.width = 32;
+    c.height = 18;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    if (!g) return false;
+    g.drawImage(v, 0, 0, c.width, c.height);
+    const px = g.getImageData(0, 0, c.width, c.height).data;
+    let soma = 0;
+    for (let i = 0; i < px.length; i += 4) soma += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+    return soma / (px.length / 4) < 255 * 0.06;
+  } catch {
+    return false;
+  }
+}
+
 /** A miniatura: o quadro do vídeo, a imagem, a guardada ou a moldura vazia com o ícone do vídeo. */
 function Miniatura({ arquivo, dados, ler }: { arquivo?: File; dados: DadosDoArquivo; ler: (parte: Partial<DadosDoArquivo>) => void }) {
   const previa = arquivo ? previaDoArquivo(arquivo.name, arquivo.type) : null;
   const [url, setUrl] = useState<string | null>(null);
   const [abriu, setAbriu] = useState(false);
+  const tentativa = useRef(0);
   const lerRef = useRef(ler);
   lerRef.current = ler;
   useEffect(() => {
@@ -44,8 +67,10 @@ function Miniatura({ arquivo, dados, ler }: { arquivo?: File; dados: DadosDoArqu
     return () => URL.revokeObjectURL(u);
   }, [arquivo, previa]);
   const guardada = !arquivo && dados.miniatura;
+  const ehImagem = previaDoArquivo(dados.nome, dados.tipo ?? '') === 'imagem';
   return (
-    <div className="arquivo-miniatura" data-vazia={!abriu && !guardada ? '' : undefined}>
+    // a moldura de filme (Jean, 19/12) em volta do vídeo e do quadro vazio; a imagem fica sem ela
+    <div className="arquivo-miniatura" data-vazia={!abriu && !guardada ? '' : undefined} data-filme={ehImagem ? undefined : ''}>
       {url && previa === 'video' && (
         <video
           src={url}
@@ -56,10 +81,19 @@ function Miniatura({ arquivo, dados, ler }: { arquivo?: File; dados: DadosDoArqu
           onLoadedMetadata={(e) => {
             const v = e.currentTarget;
             lerRef.current({ duracao: Number.isFinite(v.duration) ? v.duration : undefined, largura: v.videoWidth || undefined, altura: v.videoHeight || undefined });
-            v.currentTime = Math.min(1, (v.duration || 0) / 3);
+            tentativa.current = 0;
+            v.currentTime = momentoDaMiniatura(v.duration, 0);
           }}
           onSeeked={(e) => {
             const v = e.currentTarget;
+            // 19/12/2026 (Jean: a miniatura saía toda preta): o vídeo que abre no preto (o fade, a cartela) anda até
+            // achar um quadro com imagem; sem nenhum, fica o último tentado
+            const proximo = tentativa.current + 1;
+            if (quadroEscuro(v) && proximo < MOMENTOS.length) {
+              tentativa.current = proximo;
+              v.currentTime = momentoDaMiniatura(v.duration, proximo);
+              return;
+            }
             setAbriu(true);
             lerRef.current({ miniatura: miniaturaDe(v, v.videoWidth, v.videoHeight) });
           }}
@@ -97,7 +131,9 @@ interface Props {
 
 export function DialogoDoArquivo({ arquivo, dados: inicial, caminho: caminhoInicial, referencias, gravar, fechar }: Props) {
   const [dados, setDados] = useState<DadosDoArquivo>(inicial);
-  const [caminho, setCaminho] = useState(caminhoInicial);
+  // a pasta: o nome do arquivo vem sempre no fim, fraquinho (Jean, 19/12); o caminho colado com o nome não dobra
+  const [pasta, setPasta] = useState(() => pastaSemONome(caminhoInicial, inicial.nome));
+  const caminho = caminhoComONome(pasta, inicial.nome);
   // o caminho entra como o redator escreveu (Jean, 19/12: "o que ele colocar tem que entrar"); a pasta deste computador
   // ganha só um aviso
   const local = ehPastaLocal(caminho);
@@ -113,7 +149,13 @@ export function DialogoDoArquivo({ arquivo, dados: inicial, caminho: caminhoInic
   ];
   return (
     <JanelaDoDialogo titulo="titulo-do-arquivo" largura={620} fechar={fechar} className="dialogo-do-arquivo">
-      <h2 id="titulo-do-arquivo">{novo ? 'Adicionar arquivo' : 'O arquivo'}</h2>
+      {/* o × no canto (Jean, 19/12): faz o mesmo que o Cancelar, mas muita gente vai nele por reflexo */}
+      <div className="dialogo-do-arquivo-cabeca">
+        <h2 id="titulo-do-arquivo">{novo ? 'Adicionar arquivo' : 'O arquivo'}</h2>
+        <button type="button" className="botao-icone" aria-label="Fechar" title="Fechar" onClick={fechar}>
+          <Icone nome="fechar" tam={15} />
+        </button>
+      </div>
       <form
         className="dialogo-do-arquivo-corpo"
         onSubmit={(e) => {
@@ -138,7 +180,7 @@ export function DialogoDoArquivo({ arquivo, dados: inicial, caminho: caminhoInic
         </div>
         <label className="campo-cad dialogo-do-arquivo-caminho" title="O caminho na rede, como a edição acha o arquivo: o navegador não diz de que pasta ele veio. Entra no texto no lugar do cursor.">
           <span>Caminho na rede</span>
-          <CampoDeCaminho rotulo="Caminho na rede" valor={caminho} mudar={setCaminho} referencias={referencias} emLinhas />
+          <CampoDeCaminho rotulo="Caminho na rede" valor={pasta} mudar={setPasta} gravar={() => setPasta((p) => pastaSemONome(p, inicial.nome))} sufixo={sufixoDoNome(pasta, inicial.nome)} referencias={referencias} emLinhas />
         </label>
         {local && (
           <p className="dialogo-do-arquivo-aviso" role="status">

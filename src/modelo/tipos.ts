@@ -152,6 +152,8 @@ export interface Meta {
   arquivos?: Record<string, DadosDoArquivo>;
   /** Os TCs que tinham como origem um arquivo tirado da lista (19/12/2026): ficam marcados no texto até o arquivo voltar. */
   tcsSemArquivo?: { tc: string; arquivo: string }[];
+  /** a origem escolhida para o TC que perdeu o arquivo (19/12/2026): o TC e o nome do arquivo da lista */
+  origensDosTcs?: Record<string, string>;
   /** Artes que quem revisa decidiu não produzir (pela chave): ficam no texto, saem do checklist, sem dizer que existem. */
   naoProduzir?: string[];
   /** #372: as artes fora do texto que quem revisa incluiu pelo "+ arte" antes de o card existir (um QR Code, a proposta

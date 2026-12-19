@@ -376,9 +376,19 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
       .sort((a, b) => a.d - b.d);
     const novosTops: Record<string, number> = {};
     if (!larga) {
-      // estreita: só o aberto, logo abaixo da linha do trecho
+      // estreita: só o aberto, logo abaixo da última linha do trecho (19/12/2026, Jean: o balão pode cobrir o texto,
+      // mas nunca o trecho que ele comenta)
       const a = ordem.find((o) => o.c === aberto);
-      if (a) novosTops[a.c] = a.d + 30;
+      if (a) {
+        const f = faixas.get(a.c);
+        let embaixo = a.d + 30;
+        try {
+          if (f) embaixo = Math.max(embaixo, editor.view.coordsAtPos(f.ate).bottom - topo + 8);
+        } catch {
+          // a posição saiu do texto: fica a de baixo da primeira linha
+        }
+        novosTops[a.c] = embaixo;
+      }
     } else {
       const k = Math.max(
         0,

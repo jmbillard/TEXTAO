@@ -725,11 +725,11 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
             <EditorContent editor={editor} />
             {/* #195: na folha vazia, começar de um arquivo ou de um texto colado */}
             {escreve && <ComecarNaFolha corpo={corpo} vazia={vazia} pode={liberado && !!editor} receber={receberDeFora} falhou={avisar} ultimo={aPartirDoUltimo} />}
-            {comenta && <ComentariosDaFolha id={inicial.id} editor={editor} eu={pessoa} avisar={avisar} pedido={pedidoDeComentario} contar={setAbertos} contarSugestoes={setSugestoes} guardarAncoras={!envio} semMargem={visao === 'colunas'} />}
+            {comenta && <ComentariosDaFolha id={inicial.id} editor={editor} eu={pessoa} avisar={avisar} pedido={pedidoDeComentario} contar={setAbertos} contarSugestoes={setSugestoes} guardarAncoras={!envio} semMargem />}
             {editor && <EscritaNaFolha editor={editor} escreve={escreve} palpites={!envio} ponte={ponte} arteAberta={arteAberta} abrirArte={setArteAberta} comentarOTexto={comentarOTexto} />}
           </div>
           {/* #460: na vista Folha, a Decupagem depois do texto, nas páginas */}
-          {naFolha && editor && <DecupagemNoFimDaFolha editor={editor} versao={lida} />}
+          {naFolha && editor && <DecupagemNoFimDaFolha editor={editor} versao={lida} origens={meta.origensDosTcs} />}
         </article>
         <LadoDaEscrita
           id={inicial.id}

@@ -69,7 +69,9 @@ describe('o popup do arquivo', () => {
     expect(janela()!.querySelector('.arquivo-miniatura video, .arquivo-miniatura img')).toBeNull();
     expect(janela()!.querySelector('.dialogo-do-arquivo-nome')!.textContent).toBe('CAM_B_02.mxf');
     expect(dados()).toEqual({ Tamanho: '2,4 GB', Tipo: 'MXF', 'Modificado em': '18/12/2026' });
-    expect(valorDoCampo()).toBe('\\\\srv-mc\\PROMO\\NOVELA\\CAM_B_02.mxf');
+    // a pasta no campo; o nome do arquivo, fraquinho, no fim (Jean, 19/12)
+    expect(valorDoCampo()).toBe('\\\\srv-mc\\PROMO\\NOVELA\\');
+    expect(janela()!.querySelector('.campo-caminho-sufixo')!.textContent).toBe('CAM_B_02.mxf');
     act(() => botao('Incluir no texto').click());
     expect(incluir).toHaveBeenCalledWith('\\\\srv-mc\\PROMO\\NOVELA\\CAM_B_02.mxf', expect.objectContaining({ nome: 'CAM_B_02.mxf', tamanho: 2_400_000_000 }));
     expect(janela()).toBeNull();
@@ -79,10 +81,20 @@ describe('o popup do arquivo', () => {
     montar();
     escolher(umArquivo('CENA_03.mov', 10));
     expect(janela()!.querySelector('[role="status"]')).toBeNull();
-    escrever('/Users/jmb/Downloads/Meu take 03.mov');
+    escrever('/Users/jmb/Downloads');
     expect(janela()!.querySelector('[role="status"]')!.textContent).toContain('deste computador');
+    expect(janela()!.querySelector('.campo-caminho-sufixo')!.textContent).toBe('/CENA_03.mov');
     act(() => botao('Incluir no texto').click());
-    expect(incluir).toHaveBeenCalledWith('/Users/jmb/Downloads/Meu take 03.mov', expect.objectContaining({ tamanho: 10 }));
+    expect(incluir).toHaveBeenCalledWith('/Users/jmb/Downloads/CENA_03.mov', expect.objectContaining({ tamanho: 10 }));
+  });
+
+  it('o caminho colado com o nome do arquivo não dobra o nome', () => {
+    montar();
+    escolher(umArquivo('CENA_05.mov', 10));
+    escrever('\\\\srv-mc\\PROMO\\NOVELA\\CENA_05.mov');
+    expect(janela()!.querySelector('.campo-caminho-sufixo')).toBeNull();
+    act(() => botao('Incluir no texto').click());
+    expect(incluir).toHaveBeenCalledWith('\\\\srv-mc\\PROMO\\NOVELA\\CENA_05.mov', expect.objectContaining({ tamanho: 10 }));
   });
 
   it('o Cancelar e o Esc fecham sem incluir', () => {

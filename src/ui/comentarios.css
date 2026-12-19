@@ -180,15 +180,11 @@ button.comentario-numero:focus-visible { outline: 2px solid var(--tinta); outlin
 @keyframes balao-sobe { from { transform: translateY(100%); } }
 @media (prefers-reduced-motion: reduce) { .comentarios-da-folha.estreita .balao-comentario { animation: none; } }
 
-/* a folha larga guarda a margem dos balões à direita do texto, como no protótipo: a página cresce para caber (ao lado
-   da lista das artes, #190). Mais estreita, o balão abre por cima da folha (TELA_LARGA em ComentariosDaFolha.tsx). */
+/* 19/12/2026 (Jean: "o balão pode se sobrepor ao texto sem nenhum problema… o que não pode é o balão de um comentário
+   de texto se sobrepor ao texto do qual ele é comentário"): a folha não guarda mais a margem dos balões à direita do
+   texto, em largura nenhuma; o texto usa a folha toda e o balão abre por cima, embaixo do trecho dele. */
 .folha-escrita { --coluna-dos-comentarios: 0px; }
 @media (min-width: 1440px) {
-  .pagina-escrita .folha-escrita { --coluna-dos-comentarios: 280px; }
   /* (mais específica que a de escrita.css: vale em qualquer ordem dos arquivos) */
   .pagina.pagina-escrita { --largura-da-escrita: 1580px; }
-  .pagina-escrita .folha-escrita-corpo { padding-right: calc(var(--coluna-dos-comentarios) + 24px); }
-  /* nas colunas (#460), a folha não guarda a margem: o áudio precisa da largura, e os balões abrem por cima */
-  .pagina-escrita[data-visao='colunas'] .folha-escrita { --coluna-dos-comentarios: 0px; }
-  .pagina-escrita[data-visao='colunas'] .folha-escrita-corpo { padding-right: 0; }
 }

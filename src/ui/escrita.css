@@ -309,6 +309,11 @@ html.com-cursor-do-texto .texto-escrita[contenteditable='true'] { caret-color: t
 .folha-escrita .texto-escrita img.imagem-roteiro { display: inline-block; max-width: min(100%, 200px); max-height: 150px; width: auto; height: auto; object-fit: contain; margin: 4px 6px 4px 0; border-radius: 4px; vertical-align: top; box-shadow: 0 0 0 1px var(--regua); cursor: zoom-in; background: var(--papel); }
 .folha-escrita .texto-escrita img.imagem-roteiro.ProseMirror-selectednode { box-shadow: 0 0 0 2px var(--ultra); }
 .folha-escrita .texto-escrita img.imagem-roteiro:active { cursor: grabbing; }
+/* o texto em volta da imagem (19/12/2026, Jean: "seria bom poder escrever em qualquer altura"; escolheu o texto em
+   volta): a imagem à esquerda, e o texto do trecho corre ao lado dela, de cima para baixo; o clique em qualquer altura
+   ao lado põe o cursor no fim do trecho, que começa no alto. O trecho guarda a imagem inteira (o seguinte vem embaixo) */
+.folha-escrita .texto-escrita > p:has(> img.imagem-roteiro) { display: flow-root; }
+.folha-escrita .texto-escrita img.imagem-roteiro { float: left; margin: 6px 16px 6px 0; }
 @keyframes surgir-ficha-escrita { from { background-color: transparent; } }
 
 /* os menus da escrita: o do tipo e o "Recado para…" (o .menu de sempre, com a cabeça e o selo na cor do tipo) */
@@ -348,6 +353,10 @@ html.com-cursor-do-texto .texto-escrita[contenteditable='true'] { caret-color: t
 .balao-da-ficha[data-ficha='timecode'] h3 { font-family: var(--mono); }
 .balao-da-ficha-caminho { display: block; padding: 8px 10px; border-radius: 8px; background: var(--neutro); font: 500 12.5px/1.5 var(--mono); overflow-wrap: anywhere; white-space: pre-wrap; user-select: all; }
 .balao-da-ficha .suave { font-size: 13px; }
+/* o TC que perdeu o arquivo (19/12/2026): os arquivos que ficaram, um botão para cada, para escolher a origem nova */
+.balao-da-ficha-origem { display: grid; gap: 6px; margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--regua); }
+.balao-da-ficha-opcao { justify-content: flex-start; min-width: 0; text-align: left; }
+.balao-da-ficha-opcao > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: 12.5px; }
 .balao-da-ficha .popover-acoes { margin-top: 4px; }
 .balao-da-ficha .botao { display: inline-flex; align-items: center; gap: 7px; }
 

@@ -1,7 +1,7 @@
 import { atracaoEExibicao } from '../modelo/progressoDaClaquete';
 import { acharPrograma, programasConhecidos } from '../modelo/vocabularios';
 import { estadoDasArtes } from '../modelo/estadoDasListas';
-import { caminhoParaOTexto, chaveDoTamanho, dadosComOCaminhoNovo, oQueTirarDoTrecho, pastaParaOAdicionado, tcsQuePerdemAOrigem, textoParaInserir } from '../modelo/arquivoAdicionado';
+import { caminhoParaOTexto, chaveDoTamanho, EVENTO_DA_ORIGEM_DO_TC, type OrigemDoTc as OrigemDoTc_, dadosComOCaminhoNovo, oQueTirarDoTrecho, pastaParaOAdicionado, tcsQuePerdemAOrigem, textoParaInserir } from '../modelo/arquivoAdicionado';
 import { chaveDoTcSemArquivo } from '../editor/tcSemArquivo';
 import { propostaDaClaquete } from '../modelo/enviar';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -94,22 +94,22 @@ export function LadoDaEscrita({ id, comEnvios, vezDosEnvios, aoLerEnvios, editor
       {!edicao && editor && <MaterialDoLado editor={editor} avisar={avisar} meta={claquete?.meta} mudarMeta={escreve ? claquete?.mudarMeta : undefined} />}
       {comEnvios && <EnviosDaEscrita id={id} vez={vezDosEnvios} aoLer={aoLerEnvios} />}
       {editor && <ArtesDaEscrita editor={editor} escreve={escreve} arteAberta={arteAberta} abrirArte={abrirArte} />}
-      {decupagem ? <DecupagemNaLateral editor={editor} edicao={!!edicao} {...decupagem} /> : edicao && editor && <DecupagemDoAprovado editor={editor} />}
+      {decupagem ? <DecupagemNaLateral editor={editor} edicao={!!edicao} origens={claquete?.meta.origensDosTcs} {...decupagem} /> : edicao && editor && <DecupagemDoAprovado editor={editor} origens={claquete?.meta.origensDosTcs} />}
     </aside>
   );
 }
 
 /** A Decupagem na lateral: aberta de começo; o recolhido fica neste navegador (a chave antiga, de quando ela se dizia
     "ao lado", ainda vale). Na vista da edição, cada TC com a origem, como na tabela da edição. */
-function DecupagemNaLateral({ editor, lida, arrasta, edicao }: { editor: Editor | null; lida: DecupagemLida; arrasta: boolean; edicao: boolean }) {
+function DecupagemNaLateral({ editor, lida, arrasta, edicao, origens }: { editor: Editor | null; lida: DecupagemLida; arrasta: boolean; edicao: boolean; origens?: Readonly<Record<string, string>> }) {
   const [recolhida, alternar] = useRecolhidoNoNavegador('promeiro:escrita.decupagem-na-lateral', true, 'promeiro:escrita.decupagem-ao-lado');
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const origem = useMemo(() => (edicao && editor ? origemNaEdicao(editor) : undefined), [edicao, editor, lida]);
+  const origem = useMemo(() => (edicao && editor ? origemNaEdicao(editor, origens) : undefined), [edicao, editor, lida, origens]);
   return <CartaoDaDecupagem editor={editor} lida={lida} recolhida={recolhida} alternar={alternar} arrasta={arrasta} origem={origem} />;
 }
 
 /** A origem de cada TC na vista da edição: a do próprio TC ou o arquivo citado no roteiro acima do trecho dele. */
-function origemNaEdicao(editor: Editor): OrigemDoTc {
+function origemNaEdicao(editor: Editor, origens: Readonly<Record<string, string>> = {}): OrigemDoTc {
   const arquivos = arquivosDoRoteiro(editor.getJSON() as NoJSON);
   const trechos: number[] = [];
   editor.state.doc.descendants((no, pos) => {
@@ -117,7 +117,9 @@ function origemNaEdicao(editor: Editor): OrigemDoTc {
     trechos.push(pos);
     return false;
   });
-  return (t) => (t.origem ? { origem: t.origem, origemIncerta: false } : origemPeloArquivo(arquivos, trechos.indexOf(t.onde)));
+  // a origem escolhida para o TC que perdeu o arquivo (19/12/2026), enquanto o arquivo escolhido está no roteiro
+  const escolhida = (tc: string) => (origens[tc] && arquivos.some((a) => a.nome === origens[tc]) ? origens[tc] : '');
+  return (t) => (t.origem ? { origem: t.origem, origemIncerta: false } : escolhida(t.tc) ? { origem: escolhida(t.tc), origemIncerta: false } : origemPeloArquivo(arquivos, trechos.indexOf(t.onde)));
 }
 
 /** A atração escolhida na claquete que não é a do título (19/12/2026): a claquete que o envio propõe no lugar da do
@@ -265,10 +267,10 @@ function MaterialDoLado({ editor, edicao = false, avisar, meta, mudarMeta }: { e
     const tr = closeHistory(editor.state.tr);
     if (corte.vazio && editor.state.doc.childCount > 1) tr.delete(achado.onde, achado.onde + achado.no.nodeSize);
     else tr.delete(posNoParagrafo(achado.no, achado.onde, corte.ini), posNoParagrafo(achado.no, achado.onde, corte.fim));
-    const antes = decupagemDaEdicao(editor.getJSON() as NoJSON).filter((l): l is LinhaDaDecupagem => 'n' in l);
+    const antes = decupagemDaEdicao(editor.getJSON() as NoJSON, undefined, meta?.origensDosTcs).filter((l): l is LinhaDaDecupagem => 'n' in l);
     editor.view.dispatch(tr.scrollIntoView());
     // os TCs que tinham este arquivo como origem ficam marcados no texto (19/12/2026), até o arquivo voltar
-    const depois = decupagemDaEdicao(editor.getJSON() as NoJSON).filter((l): l is LinhaDaDecupagem => 'n' in l);
+    const depois = decupagemDaEdicao(editor.getJSON() as NoJSON, undefined, meta?.origensDosTcs).filter((l): l is LinhaDaDecupagem => 'n' in l);
     const perdidos = tcsQuePerdemAOrigem(antes, depois, a.nome);
     if (perdidos.length && mudarMeta) mudarMeta({ tcsSemArquivo: [...(meta?.tcsSemArquivo ?? []).filter((x) => !perdidos.some((p) => p.tc === x.tc)), ...perdidos] });
     avisar(`${a.nome} saiu do texto${perdidos.length ? `; ${perdidos.length === 1 ? 'o TC dele ficou marcado' : `os ${perdidos.length} TCs dele ficaram marcados`}` : ''}. Ctrl+Z traz de volta.`);
@@ -280,6 +282,20 @@ function MaterialDoLado({ editor, edicao = false, avisar, meta, mudarMeta }: { e
     if (JSON.stringify(atual) === JSON.stringify(semArquivo)) return;
     editor.view.dispatch(editor.state.tr.setMeta(chaveDoTcSemArquivo, semArquivo).setMeta('addToHistory', false));
   }, [editor, semArquivo]);
+  // o TC sem arquivo que ganhou outra origem no balão dele (19/12/2026): a escolha fica na meta e a marca sai
+  const metaRef = useRef(meta);
+  metaRef.current = meta;
+  useEffect(() => {
+    if (!mudarMeta || edicao) return;
+    const escolher = (e: Event) => {
+      const { tc, arquivo } = (e as CustomEvent<OrigemDoTc_>).detail;
+      const m = metaRef.current;
+      mudarMeta({ origensDosTcs: { ...(m?.origensDosTcs ?? {}), [tc]: arquivo }, tcsSemArquivo: (m?.tcsSemArquivo ?? []).filter((x) => x.tc !== tc) });
+      avisar(`O TC ${tc} agora é de ${arquivo}.`);
+    };
+    window.addEventListener(EVENTO_DA_ORIGEM_DO_TC, escolher);
+    return () => window.removeEventListener(EVENTO_DA_ORIGEM_DO_TC, escolher);
+  }, [mudarMeta, edicao, avisar]);
   return (
     <MaterialDoRoteiro
       arquivos={arquivos}
@@ -297,9 +313,9 @@ function MaterialDoLado({ editor, edicao = false, avisar, meta, mudarMeta }: { e
 }
 
 /** A Decupagem do último aprovado: todo TC, com a origem; aberta de começo. */
-function DecupagemDoAprovado({ editor }: { editor: Editor }) {
+function DecupagemDoAprovado({ editor, origens }: { editor: Editor; origens?: Readonly<Record<string, string>> }) {
   const doc = useDocDoEditor(editor).json;
-  const linhas = useMemo(() => decupagemDaEdicao(doc), [doc]);
+  const linhas = useMemo(() => decupagemDaEdicao(doc, undefined, origens), [doc, origens]);
   const [recolhido, alternar] = useRecolhidoNoNavegador('promeiro:escrita.decupagem', true);
   return <DecupagemDaEdicao linhas={linhas} recolhida={recolhido} alternar={alternar} />;
 }

@@ -110,12 +110,13 @@ export interface GrupoDaDecupagem {
   grupo: string;
 }
 
-/** A origem de um TC que não diz a própria: o arquivo citado no roteiro. Com mais de um, o de cima do trecho (o índice
-    do trecho no documento), a conferir. */
+/** A origem de um TC que não diz a própria: o arquivo citado no roteiro. Com mais de um, o do próprio trecho ou o de
+    cima dele (o índice do trecho no documento), a conferir. 19/12/2026: o arquivo citado no mesmo trecho do TC conta
+    (antes, só os de cima, e o TC do "do bruto 00:03:15:02 …, em \\…\CAM_A_014.mxf" ia para outro arquivo). */
 export function origemPeloArquivo(arquivos: readonly ArquivoDoRoteiro[], trecho: number): Pick<LinhaDaDecupagem, 'origem' | 'origemIncerta'> {
   if (!arquivos.length) return { origem: '', origemIncerta: false };
   if (arquivos.length === 1) return { origem: arquivos[0].nome, origemIncerta: false };
-  return { origem: ([...arquivos].reverse().find((a) => a.trecho < trecho) ?? arquivos[0]).nome, origemIncerta: true };
+  return { origem: ([...arquivos].reverse().find((a) => a.trecho <= trecho) ?? arquivos[0]).nome, origemIncerta: true };
 }
 
 /** O TC no começo do trecho, também o que não vira ficha ("12;22", "01:10POR DENTRO"). */
@@ -128,7 +129,7 @@ const LINHAS_SEM_GRUPO = 8;
  * do próprio TC, "(Cap.77/bl03)", ou o arquivo citado no roteiro; com mais de um, o de cima, incerta). A sonora sem TC
  * também entra. Longa, separa as falas das imagens.
  */
-export function decupagemDaEdicao(doc: NoJSON, arquivos: readonly ArquivoDoRoteiro[] = arquivosDoRoteiro(doc)): (LinhaDaDecupagem | GrupoDaDecupagem)[] {
+export function decupagemDaEdicao(doc: NoJSON, arquivos: readonly ArquivoDoRoteiro[] = arquivosDoRoteiro(doc), origens: Readonly<Record<string, string>> = {}): (LinhaDaDecupagem | GrupoDaDecupagem)[] {
   const todas: Omit<LinhaDaDecupagem, 'n'>[] = [];
   trechosDoDoc(doc).forEach((p, trecho) => {
     const texto = textoDoTrecho(p);
@@ -141,7 +142,9 @@ export function decupagemDaEdicao(doc: NoJSON, arquivos: readonly ArquivoDoRotei
     for (const f of fichasDoTexto(fala).filter((x) => x.tipo !== 'arquivo').reverse()) fala = fala.slice(0, f.ini) + fala.slice(f.fim);
     fala = fala.replace(/\s+/g, ' ').trim();
     const q = sonora ? /^([^:]{2,70}):\s*(.*)$/.exec(fala) : null;
-    const propria = tcs.find((t) => t.origem)?.origem;
+    // a origem escolhida para o TC que perdeu o arquivo (19/12/2026), quando o arquivo escolhido ainda está no roteiro
+    const escolhida = tcs.map((t) => origens[t.tc]).find((n) => n && arquivos.some((a) => a.nome === n));
+    const propria = tcs.find((t) => t.origem)?.origem ?? escolhida;
     todas.push({ tcs: tcs.map((t) => t.tc), ...(propria ? { origem: propria, origemIncerta: false } : origemPeloArquivo(arquivos, trecho)), fala: q ? q[2] : fala, quem: q ? q[1].trim() : '', tipo: sonora ? 'fala' : 'imagem' });
   });
   if (todas.length <= LINHAS_SEM_GRUPO) return todas.map((l, k) => ({ n: k + 1, ...l }));

@@ -155,9 +155,10 @@ async function noComputador(navegador, url, tema) {
   await p.waitForFunction(() => document.querySelector('.texto-escrita')?.getAttribute('data-visao') === 'colunas');
   await p.waitForTimeout(700);
   assert.deepEqual(await foraDaGrade(p, '.folha-escrita'), [], `${sufixo}: nas colunas, cada linha numa fileira de pontos`);
-  // nas colunas, a folha é sempre contínua, e o menu diz isso
+  // nas colunas, a folha também escolhe Páginas | Contínua (19/12/2026), sem a nota de antes
   await abrirOMenu(p);
-  assert.match(await p.locator('.folha-no-menu-nota').innerText(), /sempre contínua/, `${sufixo}: nas colunas, o menu diz que a folha é contínua`);
+  assert.equal(await p.locator('.folha-no-menu .folha-do-texto').count(), 1, `${sufixo}: nas colunas, o menu tem a escolha da folha`);
+  assert.equal(await p.locator('.folha-no-menu-nota').count(), 0, `${sufixo}: nas colunas, sem a nota de folha contínua`);
   await fecharOMenu(p);
   await p.locator('.escrita-ver-seletor button[data-ver="texto"]').click();
   await p.waitForFunction(() => document.querySelector('.texto-escrita')?.getAttribute('data-visao') !== 'colunas');

@@ -2,20 +2,23 @@ import { useCliqueNoVazio } from './cliqueNoVazio';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type MouseEvent as EventoDoMouse, type MutableRefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/core';
+import type { NoJSON } from '../modelo/tipos';
 import { TextSelection } from '@tiptap/pm/state';
 import type { Slice } from '@tiptap/pm/model';
 import { celulaNoCursor, criarArteDoAudio, escreverNoOutroLado, ladoNoCursor, moverParaAOutraColuna, NO_OUTRO_LADO, novaDivisao, pareceLetreiro, selecaoNoAudio } from '../editor/colunas';
 import { SelecaoDaColuna } from '../editor/selecaoDaColuna';
 import { abrirBarraNoCursor, aceitarPalpiteDeArte, aplicarComando, TIPOS_DA_CELULA, palpiteDeArteEm, programaDaEscrita, recusarPalpiteDeArte, arteNoSelecionadoOuNoTrecho, barraNoCursor, darTipoNaSelecao, darTipoNoCursor, definirTipo, tipoDoNo, trechoNoCursor, trechosDaSelecao, type PonteDaEscrita } from '../editor/escrita';
 import { listarMarcas, marcaEm } from '../editor/extensoes';
-import { CICLO_DOS_TIPOS, COMANDO_DO_COMENTARIO, COMANDOS_DA_BARRA, comandosQueBatem, ESCOLHAS_DO_COMENTARIO, type EscolhaDoComentario, nomeDoArquivo, SOBRE_O_TIPO, type ComandoDaBarra, type FichaNoTexto, type TipoDoTrecho } from '../modelo/trecho';
+import { CICLO_DOS_TIPOS, COMANDO_DO_COMENTARIO, COMANDOS_DA_BARRA, comandosQueBatem, ESCOLHAS_DO_COMENTARIO, type EscolhaDoComentario, nomeDoArquivo, SOBRE_O_TIPO, type ComandoDaBarra, type FichaNoTexto, type TipoDoTrecho, timecodesDoTrecho } from '../modelo/trecho';
 import { Icone, Selo, type NomeIcone } from './icones';
 import { MenuDeContexto, type ItemDoMenu } from './MenuDeContexto';
 import { SugestoesEmBotoes } from './pecas';
 import { PopoverMarca } from './TelaEditor';
 import { ATALHO_DE_COMENTAR, atalho, copiarTexto, ehMac, semMovimento } from './util';
 import { ImagemEmTelaCheia } from './ImagemEmTelaCheia';
-import { caminhoNaTela } from '../modelo/materialDoRoteiro';
+import { arquivosDoRoteiro, caminhoNaTela } from '../modelo/materialDoRoteiro';
+import { EVENTO_DA_ORIGEM_DO_TC } from '../modelo/arquivoAdicionado';
+import { chaveDoTcSemArquivo } from '../editor/tcSemArquivo';
 import { usePeDaTela, useTecladoNaTela } from './tecladoNaTela';
 
 /* Escrever na folha (#190, spec #186): o que a folha de escrita mostra por cima do editor. A margem dos tipos à
@@ -638,7 +641,7 @@ function MenuDoComentario({ x, y, acima, escolher }: { x: number; y: number; aci
 
 /* ---------- o balão da ficha ---------- */
 
-function BalaoDaFicha({ ficha, x, y }: { ficha: { tipo: FichaNoTexto['tipo']; texto: string }; x: number; y: number }) {
+function BalaoDaFicha({ ficha, x, y, semArquivo }: { ficha: { tipo: FichaNoTexto['tipo']; texto: string }; x: number; y: number; /** o TC que perdeu o arquivo de origem e os arquivos que ficaram na lista (19/12/2026) */ semArquivo?: { tc: string; opcoes: string[] } }) {
   const [copiado, setCopiado] = useState<'sim' | 'nao' | null>(null);
   useEffect(() => {
     if (!copiado) return;
@@ -662,6 +665,19 @@ function BalaoDaFicha({ ficha, x, y }: { ficha: { tipo: FichaNoTexto['tipo']; te
       <h3>{arquivo ? nomeDoArquivo(ficha.texto) : ficha.texto}</h3>
       {arquivo && <code className="balao-da-ficha-caminho">{ficha.texto}</code>}
       <span className="suave">{arquivo ? 'A edição abre direto do servidor.' : 'O ponto do material, para a edição achar.'}</span>
+      {/* o arquivo de origem saiu da lista e ficaram outros (Jean, 19/12: "o timecode precisa perguntar qual material
+          será agora"): um botão para cada arquivo; o escolhido vira a origem do TC e a marca sai */}
+      {semArquivo && semArquivo.opcoes.length > 0 && (
+        <div className="balao-da-ficha-origem" role="group" aria-label="De qual material é este TC agora">
+          <span className="rotulo">De qual material agora?</span>
+          {semArquivo.opcoes.map((nome) => (
+            <button key={nome} type="button" className="botao balao-da-ficha-opcao" onClick={() => dispatchEvent(new CustomEvent(EVENTO_DA_ORIGEM_DO_TC, { detail: { tc: semArquivo.tc, arquivo: nome } }))}>
+              <Icone nome="arquivo" tam={14} traco={2} />
+              <span>{nome}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="popover-acoes">
         <button type="button" className={`botao${arquivo ? ' primario' : ''}`} onClick={() => void copiar()} aria-live="polite">
           <Icone nome="copiar" tam={14} traco={2} />
@@ -670,6 +686,14 @@ function BalaoDaFicha({ ficha, x, y }: { ficha: { tipo: FichaNoTexto['tipo']; te
       </div>
     </div>
   );
+}
+
+/** O TC do balão, se ele está marcado sem arquivo de origem, e os arquivos que ainda estão no roteiro. */
+function tcSemArquivoNoBalao(editor: Editor, texto: string): { tc: string; opcoes: string[] } | undefined {
+  const tc = timecodesDoTrecho(texto)[0]?.tc;
+  const lista = chaveDoTcSemArquivo.getState(editor.state)?.lista ?? [];
+  if (!tc || !lista.some((x) => x.tc === tc)) return undefined;
+  return { tc, opcoes: [...new Set(arquivosDoRoteiro(editor.getJSON() as NoJSON).map((a) => a.nome))] };
 }
 
 /* ---------- o balão do caminho (#460) ---------- */
@@ -992,7 +1016,7 @@ export function EscritaNaFolha({
       {escreve && <SugestaoDaArte editor={editor} />}
       {escolha && <MenuDoComentario x={escolha.x} y={escolha.y} acima={escolha.acima} escolher={escolherNoComentario} />}
       {menuAberto && barra && posDaBarra && <MenuDaBarra q={barra.q} lista={lista} ativo={Math.min(ativo, lista.length - 1)} x={posDaBarra.x} y={posDaBarra.y} acima={posDaBarra.acima} alturaMaxima={posDaBarra.alturaMaxima} escolher={escolherComando} apontar={setAtivo} />}
-      {ficha && <BalaoDaFicha key={ficha.texto} ficha={ficha} x={ficha.x} y={ficha.y} />}
+      {ficha && <BalaoDaFicha key={ficha.texto} ficha={ficha} x={ficha.x} y={ficha.y} semArquivo={escreve && ficha.tipo === 'timecode' ? tcSemArquivoNoBalao(editor, ficha.texto) : undefined} />}
       {caminhoPedido && <BalaoDoCaminho key={caminhoPedido.pos} nome={caminhoPedido.nome} x={caminhoPedido.x} y={caminhoPedido.y} usar={usarOCaminho} fechar={() => (setCaminhoPedido(null), editor.view.focus())} />}
       {imagemAberta !== null && imagensDoTexto.length > 0 && <ImagemEmTelaCheia imagens={imagensDoTexto} aberta={imagemAberta} fechar={() => setImagemAberta(null)} />}
       {palpite && (
