@@ -4,6 +4,7 @@
 import { Editor } from '@tiptap/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { docParaMarkdown, extensoesDaDescricao, markdownParaDoc, primeiraLinha } from '../src/editor/descricao';
+import { descricaoEmBranco } from '../src/modelo/descricaoEmBranco';
 import { linhaDoTempoDoCard } from '../src/modelo/linhaDoTempo';
 
 const vaiEVolta = (md: string) => docParaMarkdown(markdownParaDoc(md));
@@ -26,6 +27,19 @@ describe('o markdown da Descrição', () => {
     expect(primeiraLinha('**Logo** novo no _fim_\n\n- um')).toBe('Logo novo no fim');
     expect(primeiraLinha('- item da lista')).toBe('item da lista');
     expect(primeiraLinha('')).toBe('');
+  });
+});
+
+describe('a Descrição em branco', () => {
+  it('vazia, só espaços, só a quebra ou só o marcador de lista vazio contam como sem descrição', () => {
+    for (const md of ['', '   ', '\n\n', '\u00a0', '&nbsp;', '-', '- ', '1.', '-\n-', '****', '\\']) expect(descricaoEmBranco(md), JSON.stringify(md)).toBe(true);
+    expect(descricaoEmBranco(null)).toBe(true);
+  });
+  it('o que o editor guarda de um campo em branco conta como em branco', () => {
+    for (const md of ['', '   ', '- ', '1. ', '\n\n\n', '**  **']) expect(descricaoEmBranco(docParaMarkdown(markdownParaDoc(md))), JSON.stringify(md)).toBe(true);
+  });
+  it('qualquer letra conta como descrição', () => {
+    for (const md of ['a', '1', '**logo**', '- usar a versão clara', '1. primeiro', '[guia](https://exemplo.com/guia)', '`A12`']) expect(descricaoEmBranco(md), md).toBe(false);
   });
 });
 
