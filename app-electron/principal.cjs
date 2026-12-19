@@ -1,6 +1,6 @@
 // O app do PROMeiro no computador (Electron).
 // - A janela abre o endereço do PROMeiro (o da web). A interface, porém, vem de dentro do app (interface-gerada/: o
-//   PROMeiro com as peças do protótipo do editor), servida para a própria origem do PROMeiro: para o servidor, é o
+//   PROMeiro da web, o mesmo do navegador), servida para a própria origem do PROMeiro: para o servidor, é o
 //   navegador de sempre, com o mesmo login do Access, as mesmas rotas (/api) e o mesmo WebSocket da escrita.
 // - O login é o do Cloudflare Access (o código por e-mail), na própria janela. A janela só anda pelo PROMeiro e pelo
 //   Access; a sessão fica nos cookies, cifrados com a chave do sistema (o fuse EnableCookieEncryption, no build).

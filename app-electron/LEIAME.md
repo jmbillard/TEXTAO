@@ -5,9 +5,9 @@ Mac). Primeiro protótipo, 19/12.
 
 ## Como funciona
 
-- **A interface vem de dentro do app.** É o PROMeiro da web (`src/`) com as peças do protótipo do editor de 19/12 por
-  cima da folha (`interface/`: a Dock, a barra da seleção, o buscar e substituir, as teclas da folha, o expandir a
-  folha e os atalhos do rodapé). O build fica em `interface-gerada/` (fora do git).
+- **A interface vem de dentro do app.** É o PROMeiro da web (`src/`), igual ao do navegador, com a Dock e as peças da
+  folha (`src/ui/folha`). O app não acrescenta nada à interface (`interface/` só aponta para `src/main.tsx`). O build
+  fica em `interface-gerada/` (fora do git).
 - **Os dados vêm do servidor.** A janela abre o endereço do PROMeiro (o que o redator informou no primeiro acesso), e o app serve a interface para a própria origem
   do PROMeiro (`protocol.handle` em `principal.cjs`): para o servidor, é o navegador de sempre. As rotas (`/api`), o
   WebSocket da escrita e o login do Cloudflare Access são os de sempre, sem nada novo no servidor.
