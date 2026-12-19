@@ -480,8 +480,9 @@ footer.rodape-da-escrita {
 .pagina-escrita.modo-folha > :not(.escrita, .sair-da-folha) { display: none; }
 body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { display: none; }
 .pagina-escrita.modo-folha .escrita { grid-template-columns: minmax(0, 1fr); max-width: 900px; padding-top: 72px; }
-/* a página da Folha na largura do protótipo (#460): estreita como a do .docx na tela, no começo da coluna, como lá */
-.pagina-escrita.modo-folha .escrita > .folha-escrita { width: 100%; max-width: 532px; }
+/* a página da Folha (19/12/2026: um modo focado, não espremido): na largura de uma folha A4 na tela (794 px, a 96 dpi),
+   com as margens do .docx, no meio da página; antes, 532 px no começo da coluna, e o texto quebrava apertado */
+.pagina-escrita.modo-folha .escrita > .folha-escrita { width: 100%; max-width: 794px; margin-inline: auto; }
 .pagina-escrita.modo-folha .escrita-lado { display: none; }
 .sair-da-folha { position: fixed; top: 14px; right: 18px; z-index: 40; display: flex; align-items: center; gap: 10px; animation: entrar-suave 0.35s 0.1s var(--suave) both; }
 .sair-da-folha .botao { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; }
@@ -535,8 +536,10 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
 .pagina-escrita .folha-escrita.modo-folha .folha-escrita-corpo { padding-right: 0; }
 .folha-escrita.modo-folha .texto-escrita .comentario-trecho { background: none; }
 .folha-escrita.modo-folha .texto-escrita .comentario-trecho:not(:has(+ .comentario-trecho))::after {
-  content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 1px 0 2px; border-radius: 50%; vertical-align: 0.55em;
-  background: var(--comentario-ponto); animation: aparecer-fundo var(--medio) var(--suave) both;
+  content: attr(data-numero); display: inline-grid; place-items: center; box-sizing: border-box; min-width: 15px; height: 15px; margin: 0 1px 0 3px; padding: 0 4px;
+  border-radius: 8px; vertical-align: 0.35em; background: var(--comentario-ponto); color: var(--papel);
+  font: 700 9.5px/1 var(--sans); font-style: normal; letter-spacing: 0; text-transform: none; text-decoration: none;
+  animation: aparecer-fundo var(--medio) var(--suave) both;
 }
 .folha-escrita.modo-folha .comentarios-da-folha { left: 0; width: auto; z-index: 5; }
 .folha-escrita.modo-folha .comentarios-da-folha .balao-comentario { right: 0; left: auto; width: min(360px, 100%); }
