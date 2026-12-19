@@ -37,7 +37,7 @@ const ARTE_DO_TRECHO = (n: number) => ({ id: `arte-do-trecho-${n}`, subtipo: '',
 const ETIQUETA_DO_RECADO: Partial<Record<string, TipoEtiqueta>> = { edicao: 'edicao', producao: 'producao', comentario: 'comentario' };
 
 /**
- * O documento como vai para a fila: o recado (o trecho de edição, de produção ou o recado para a arte) coberto pela
+ * O documento como vai para a fila: o recado (o trecho de edição, de produção ou o recado para o design) coberto pela
  * etiqueta dele, como chega o roteiro de fora; e o trecho inteiro do tipo arte coberto por uma só marca `Arte` (a da folha, quando
  * ela já está lá), para a fila, o Trello e o .docx lerem a arte dele como leem a arte marcada no meio da frase (a regra
  * de `artesDoTexto` e a de `artesUnicas` chegam na mesma lista). A folha já cobre o trecho ao digitar (`editor/escrita`);

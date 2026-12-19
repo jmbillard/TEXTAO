@@ -13,7 +13,7 @@
 // Quem só lê: o "?" sem os atalhos de escrever (/, Tab, Ctrl+U), com o Ctrl+Alt+M.
 //
 // O "/comentario": abre a escolha "Recado para… edição / produção / arte" ou "Comentário sobre o texto". O recado vira o
-// trecho do tipo (edição, produção ou o recado para a arte); o comentário abre o fio (#192) no trecho.
+// trecho do tipo (edição, produção ou o recado para o design); o comentário abre o fio (#192) no trecho.
 //
 // Com CAPTURAS=pasta, grava as capturas (densidade 2) e o vídeo do recolher (computador, claro).
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) PARTE=artes-recolher npm run e2e:escrita
@@ -225,7 +225,7 @@ async function perguntaQualDosDois(p) {
   assert.equal((await tipos(p)).at(-1), 'edicao', 'o recado para a edição é o trecho de edição');
   assert.equal(await p.locator('.texto-escrita p').last().innerText(), 'Abrir no plano da grelha', 'o "/comentario" saiu do texto');
 
-  // o recado para a arte, pelo número
+  // o recado para o design, pelo número
   await fim();
   await p.keyboard.press('Enter');
   await p.keyboard.type('A cartela entra com o logo novo', devagar);
@@ -234,7 +234,7 @@ async function perguntaQualDosDois(p) {
   await p.waitForSelector('.menu-do-comentario');
   await p.keyboard.press('3');
   await p.waitForSelector('.menu-do-comentario', { state: 'detached' });
-  assert.equal((await tipos(p)).at(-1), 'comentario', 'o recado para a arte');
+  assert.equal((await tipos(p)).at(-1), 'comentario', 'o recado para o design');
   assert.match(await p.locator('.margem-dos-tipos .tipo-na-margem').last().innerText(), /RECADO/);
 
   // o recado para a produção, pela seta

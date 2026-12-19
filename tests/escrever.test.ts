@@ -31,7 +31,7 @@ describe('o menu do "/"', () => {
     expect(COMANDOS_DA_BARRA.map((c) => c.id)).toEqual(['locucao', 'arte', 'sonora', 'edicao', 'trilha', 'locutor', 'producao', 'locacao', 'comentario', 'timecode', 'arquivo', 'texto']);
   });
 
-  it('todo tipo do trecho tem o seu comando (o recado para a arte, na escolha do /comentario)', () => {
+  it('todo tipo do trecho tem o seu comando (o recado para o design, na escolha do /comentario)', () => {
     const comTipo = [...COMANDOS_DA_BARRA, ...ESCOLHAS_DO_COMENTARIO].flatMap((c) => (c.tipo ? [c.tipo] : []));
     expect([...new Set(comTipo)].sort()).toEqual([...TIPOS_DO_TRECHO].sort());
   });
@@ -46,9 +46,9 @@ describe('o menu do "/"', () => {
       ['recado-arte', 'comentario'],
       ['comentario', null],
     ]);
-    expect(ESCOLHAS_DO_COMENTARIO.map((e) => e.nome)).toEqual(['edição', 'produção', 'arte', 'Comentário sobre o texto']);
-    // o tipo "comentario" de antes (e o dos roteiros de fora) é o recado para a arte
-    expect(SOBRE_O_TIPO.comentario).toMatchObject({ nome: 'Recado para a arte', rotulo: 'RECADO' });
+    expect(ESCOLHAS_DO_COMENTARIO.map((e) => e.nome)).toEqual(['edição', 'produção', 'design', 'Comentário sobre o texto']);
+    // o tipo "comentario" de antes (e o dos roteiros de fora) é o recado para o design
+    expect(SOBRE_O_TIPO.comentario).toMatchObject({ nome: 'Recado para o design', rotulo: 'RECADO' });
     // "/recado" também chega a ele
     expect(comandosQueBatem('recado').map((x) => x.id)).toEqual(['comentario']);
     expect(comandosQueBatem('coment').map((x) => x.id)).toEqual(['comentario']);
