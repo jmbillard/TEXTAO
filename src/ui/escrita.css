@@ -169,7 +169,10 @@ button.convite-da-folha-saida { color: var(--tinta); }
   .pagina-escrita:not(.modo-folha) .escrita { padding-bottom: 66px; }
   .escrita-lado {
     max-height: var(--coluna-maxima, calc(100dvh - 82px)); overflow-y: auto; overscroll-behavior: contain;
-    padding: 2px max(0px, calc(10px - var(--coluna-barra, 0px))) 4px 2px; margin: -2px calc(-1 * max(10px, var(--coluna-barra, 0px))) 0 -2px;
+    /* 19/12/2026 (Jean: a sombra das listas tinha uma folga pequena de um lado e grande do outro): quem rola por dentro
+       corta a sombra dos cartões na borda dele; a folga é a mesma dos dois lados (24 px, o vão até a folha) e embaixo,
+       e a barra que ocupa lugar entra na folga da direita */
+    padding: 2px max(0px, calc(24px - var(--coluna-barra, 0px))) 28px 24px; margin: -2px calc(-1 * max(24px, var(--coluna-barra, 0px))) -24px -24px;
     scrollbar-width: thin; scrollbar-color: transparent transparent;
   }
   .escrita-lado:hover, .escrita-lado:focus-within { scrollbar-color: var(--regua-forte) transparent; }
