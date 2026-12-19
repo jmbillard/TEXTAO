@@ -24,4 +24,5 @@
 /* as páginas nas Colunas (19/12/2026): a divisória do vídeo e do áudio é de cada célula do áudio, para não atravessar o
    respiro entre as páginas; a faixa que passa para a página seguinte desce pela margem posta em cada célula dela */
 .folha-escrita.em-a4:not(.modo-folha) .texto-escrita[data-visao='colunas']::before { content: none; }
-.folha-escrita.em-a4:not(.modo-folha) .texto-escrita[data-visao='colunas'] > [data-coluna='audio'] { box-shadow: -1px 0 0 var(--regua); }
+/* 19/12/2026: o :is pesa como a regra dos pontos que tira a sombra do áudio (sem ele, a divisória sumia nas páginas) */
+.folha-escrita.em-a4:not(.modo-folha) .texto-escrita[data-visao='colunas'] > :is(p, .celula-vazia)[data-coluna='audio'] { box-shadow: -1px 0 0 var(--regua); }

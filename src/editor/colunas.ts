@@ -55,6 +55,9 @@ const celulaVazia = (linha: number, coluna: string, vao: number) => () => {
   el.className = 'celula-vazia';
   el.dataset.coluna = coluna;
   el.style.gridRow = `${linha} / span ${vao}`;
+  // a linha da grade também num atributo: o CSS que tira o fio da primeira linha não depende de como o navegador escreve o
+  // style (19/12/2026, Jean: a linha dupla embaixo de Vídeo)
+  el.dataset.linha = String(linha);
   el.contentEditable = 'false';
   el.title = coluna === 'video' ? 'Clique para escrever no vídeo desta linha' : 'Clique para escrever no áudio desta linha';
   return el;
@@ -67,6 +70,9 @@ const tcNoVideo = (linha: number, vao: number, pos: number, tcs: ReturnType<type
   el.className = 'tc-no-video';
   el.dataset.coluna = 'video';
   el.style.gridRow = `${linha} / span ${vao}`;
+  // a linha da grade também num atributo: o CSS que tira o fio da primeira linha não depende de como o navegador escreve o
+  // style (19/12/2026, Jean: a linha dupla embaixo de Vídeo)
+  el.dataset.linha = String(linha);
   el.contentEditable = 'false';
   tcs.forEach((t, i) => {
     const linhaDoTc = document.createElement('span');
@@ -141,6 +147,7 @@ function decorar(state: EditorState, ativo: boolean): Estado {
       'data-coluna': l.coluna,
       class: ['na-grade', l.abre ? 'abre' : '', l.fecha ? 'fecha' : '', comTc ? 'com-tc' : ''].filter(Boolean).join(' '),
       style: `grid-row: ${l.linha} / span ${l.vao}`,
+      'data-linha': String(l.linha),
       ...par,
     });
   });

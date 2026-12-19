@@ -55,10 +55,10 @@
 .folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > p[data-tipo='locacao'] { padding-left: calc(var(--margem-dos-tipos) + var(--entrelinha)); }
 .folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > :is(p.abre, .celula-vazia) { border-top: 0; background: linear-gradient(var(--regua), var(--regua)) 0 0 / 100% 1px no-repeat; }
 .folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > p:first-child { background: none; }
-.folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > :is(p.abre, .celula-vazia)[style*='grid-row: 1 /'] { background: none; }
+.folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > :is(p.abre, .celula-vazia)[data-linha='1'] { background: none; }
 /* a imagem e a trilha descem pelo acerto da serifa: a divisão delas sobe o mesmo tanto, na altura da do outro lado */
 .folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > p.abre:is([data-tipo='edicao'], [data-tipo='trilha'], [data-tipo='comentario']) { background: none; }
-.folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > p.abre:is([data-tipo='edicao'], [data-tipo='trilha'], [data-tipo='comentario']):not([style*='grid-row: 1 /'])::before { content: ''; position: absolute; left: 0; right: 0; top: calc(-1 * var(--acerto-da-serifa, 0px)); height: 1px; background: var(--regua); pointer-events: none; }
+.folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] > p.abre:is([data-tipo='edicao'], [data-tipo='trilha'], [data-tipo='comentario']):not([data-linha='1'])::before { content: ''; position: absolute; left: 0; right: 0; top: calc(-1 * var(--acerto-da-serifa, 0px)); height: 1px; background: var(--regua); pointer-events: none; }
 .folha-escrita:not(.modo-folha) .texto-escrita[data-visao='colunas'] .celula-vazia { min-height: calc(2 * var(--entrelinha)); }
 .folha-escrita:not(.modo-folha) .cabeca-das-colunas span { padding-left: var(--margem-dos-tipos); }
 @media (max-width: 600px) {
