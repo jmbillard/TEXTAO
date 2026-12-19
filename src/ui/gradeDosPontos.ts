@@ -1,5 +1,6 @@
 import { useEffect, type RefObject } from 'react';
 import { linhaDeBase, noPixel } from '../modelo/gradeDosPontos';
+import './pontosDaFolha.css';
 
 /* Os pontos da folha (#460, `pontosDaFolha.css`) presos à grade do texto: mede a fase da grade (o começo do texto e a
    linha de base da primeira linha) e põe em --pontos-x0 e --pontos-y0 na folha, ou em cada página A4. Mede de novo
