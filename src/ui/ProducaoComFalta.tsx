@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { CAMPO_DA_PRODUCAO, CAMPOS_DA_PRODUCAO, type CampoDaProducao, type ProducaoDasPendencias } from '../modelo/pendencias';
-import { hojeEmBrasilia, semAcento } from '../modelo/vocabularios';
+import { hojeEmBrasilia, redatoresDoCadastro, semAcento } from '../modelo/vocabularios';
+import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { BalaoDeEscolha, type OpcaoDoBalao } from './BalaoDeEscolha';
 import { BolinhaDeEstado, BotaoDoTrello } from './pecas';
 import { Bolinha } from './pecasDoCard';
@@ -63,12 +64,16 @@ const redatorLivre =
 
 /** O balão do redator (19/12/2026: "deveria usar o mesmo seletor dos designers"): o `BalaoDeEscolha` dos designers do
     card aberto, preso embaixo do botão do `SeletorDaFalta`, com a bolinha das iniciais de cada redator na cor dele, a
-    busca e, no celular, a folha no pé. Os redatores vêm da lista de sempre (lida quando o balão abre). */
+    busca e, no celular, a folha no pé. Os redatores e o e-mail de cada um vêm da tabela de redatores do Teable (lidos
+    quando o balão abre). */
 function BalaoDoRedator({ aberto, de, opcoes, escolher, fechar }: { aberto: boolean; de: string; opcoes: () => string[]; escolher: (valor: string) => void; fechar: () => void }) {
   const marco = useRef<HTMLSpanElement>(null);
   const [ancora, setAncora] = useState<DOMRect | null>(null);
   // lidos uma vez por abertura, como na lista de antes
   const [nomes, setNomes] = useState<string[]>([]);
+  /* a cor de cada redator vem do e-mail dele na tabela de redatores do Teable (a mesma regra da bolinha dos designers);
+     sem e-mail, do nome */
+  const emailDe = (nome: string) => redatoresDoCadastro().find((r) => nomeComparavel(r.nome) === nomeComparavel(nome))?.email ?? '';
   useLayoutEffect(() => {
     if (aberto) setNomes(opcoes());
     if (!aberto) return setAncora(null);
@@ -92,7 +97,7 @@ function BalaoDoRedator({ aberto, de, opcoes, escolher, fechar }: { aberto: bool
           atuais={[]}
           livre={redatorLivre(nomes)}
           escolher={escolher}
-          pessoa={(nome) => <Bolinha p={{ nome, email: '', papel: 'Redator' }} />}
+          pessoa={(nome) => <Bolinha p={{ nome, email: emailDe(nome), papel: 'Redator' }} />}
           fechar={fechar}
         />
       )}
