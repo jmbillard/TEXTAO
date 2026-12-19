@@ -17,3 +17,14 @@ p:last-child { margin-bottom: 0; }
 .botao:hover { opacity: 0.9; }
 .botao:active { transform: scale(0.98); }
 .botao:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
+.botao.secundario { background: transparent; color: var(--tinta); border-color: var(--regua-forte); }
+.acoes { display: flex; gap: 8px; justify-content: center; }
+form.cartao { text-align: left; min-width: 340px; }
+form.cartao h1 { margin-bottom: 18px; }
+form.cartao .acoes { justify-content: flex-end; margin-top: 18px; }
+.campo { display: grid; gap: 6px; }
+.rotulo { font-size: 12.5px; font-weight: 600; color: var(--tinta2); }
+.campo input { height: 38px; box-sizing: border-box; padding: 0 12px; border-radius: 10px; border: 1px solid var(--regua-forte); background: var(--papel); color: var(--tinta); font: 400 14px/1 var(--sans); }
+.campo input:focus-visible { outline: 2px solid var(--tinta); outline-offset: 1px; border-color: var(--tinta); }
+.erro { color: #b42318; font-size: 13px; margin: 8px 0 0; }
+@media (prefers-color-scheme: dark) { .erro { color: #f97066; } }

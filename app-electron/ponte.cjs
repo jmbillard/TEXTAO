@@ -83,9 +83,34 @@ ipcRenderer.on('promeiro:atualizacao', (_e, estado) => {
   else desenhar(estado);
 });
 
-// as páginas do próprio app (sem conexão): o Tentar de novo abre o PROMeiro outra vez
+// as páginas do próprio app: o Tentar de novo (sem conexão) e o endereço do PROMeiro (o primeiro acesso, ou Trocar o
+// endereço no menu). Só as páginas do app falam disso com o app; o app confere de onde veio.
 if (location.protocol === 'file:') {
   window.addEventListener('DOMContentLoaded', () => {
     document.querySelector('[data-tentar]')?.addEventListener('click', () => ipcRenderer.send('promeiro:tentar-de-novo'));
+    document.querySelector('[data-trocar-endereco]')?.addEventListener('click', () => ipcRenderer.send('promeiro:trocar-endereco'));
+    const form = document.querySelector('form[data-endereco]');
+    if (!form) return;
+    const campo = form.elements.namedItem('endereco');
+    const erro = form.querySelector('[data-erro]');
+    const cancelar = form.querySelector('[data-cancelar]');
+    void ipcRenderer.invoke('promeiro:endereco-atual').then((atual) => {
+      if (!atual) return;
+      campo.value = atual;
+      campo.select();
+      cancelar.hidden = false;
+    });
+    cancelar.addEventListener('click', () => ipcRenderer.send('promeiro:tentar-de-novo'));
+    campo.addEventListener('input', () => {
+      erro.hidden = true;
+    });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const resposta = await ipcRenderer.invoke('promeiro:guardar-endereco', campo.value);
+      if (resposta?.ok) return;
+      erro.textContent = resposta?.erro ?? 'Esse endereço não serve. Confira e tente de novo.';
+      erro.hidden = false;
+      campo.focus();
+    });
   });
 }

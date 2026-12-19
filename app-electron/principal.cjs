@@ -4,12 +4,12 @@
 //   navegador de sempre, com o mesmo login do Access, as mesmas rotas (/api) e o mesmo WebSocket da escrita.
 // - O login é o do Cloudflare Access (o código por e-mail), na própria janela. A janela só anda pelo PROMeiro e pelo
 //   Access; a sessão fica nos cookies, cifrados com a chave do sistema (o fuse EnableCookieEncryption, no build).
-// - O endereço não mora no repositório: entra na hora de gerar o executável (configuracao.cjs).
+// - O endereço do PROMeiro não vem no app: o redator informa no primeiro acesso e troca pelo menu (configuracao.cjs).
 // - A atualização (atualizacao.cjs): o aviso com o botão Atualizar; o clique troca o app e abre de novo.
 const { app, BrowserWindow, Menu, dialog, ipcMain, net, session, shell } = require('electron');
 const { existsSync, readFileSync, statSync } = require('node:fs');
 const { extname, join, normalize, resolve } = require('node:path');
-const { configuracao } = require('./configuracao.cjs');
+const { configuracao, guardarEndereco, normalizarEndereco } = require('./configuracao.cjs');
 const { criarAtualizacao } = require('./atualizacao.cjs');
 
 const PARTICAO = 'persist:promeiro';
@@ -149,7 +149,7 @@ function comecar() {
   montarMenu();
   const janela = abrirJanela();
   if (conf.endereco) void janela.loadURL(conf.endereco);
-  else void janela.loadFile(join(__dirname, 'paginas', 'sem-endereco.html'));
+  else abrirEndereco(janela);
   janela.once('ready-to-show', () => janela.show());
   atualizacao.comecar();
 
@@ -158,6 +158,36 @@ function comecar() {
     const j = BrowserWindow.fromWebContents(e.sender);
     if (j && conf.endereco) void j.loadURL(conf.endereco);
   });
+  // o endereço do PROMeiro: só a página do endereço (do próprio app) lê e grava
+  ipcMain.handle('promeiro:endereco-atual', (e) => (daPaginaDoEndereco(e) ? conf.endereco : ''));
+  ipcMain.handle('promeiro:guardar-endereco', async (e, valor) => {
+    if (!daPaginaDoEndereco(e)) return { ok: false };
+    const endereco = normalizarEndereco(valor);
+    if (!endereco) return { ok: false, erro: 'Esse endereço não serve. Confira e tente de novo.' };
+    guardarEndereco(app, endereco);
+    // abre de novo, já no endereço novo (a interface de dentro do app passa a responder por ele)
+    await ses.cookies.flushStore().catch(() => {});
+    app.relaunch();
+    app.exit(0);
+    return { ok: true };
+  });
+  ipcMain.on('promeiro:trocar-endereco', (e) => {
+    const j = BrowserWindow.fromWebContents(e.sender);
+    if (j && ehPaginaLocal(e.senderFrame?.url ?? '')) abrirEndereco(j);
+  });
+}
+
+const PAGINA_DO_ENDERECO = join(__dirname, 'paginas', 'endereco.html');
+function abrirEndereco(janela) {
+  void janela.loadFile(PAGINA_DO_ENDERECO);
+}
+function daPaginaDoEndereco(e) {
+  try {
+    const u = new URL(e.senderFrame?.url ?? '');
+    return u.protocol === 'file:' && normalize(decodeURIComponent(u.pathname)).endsWith(normalize('/paginas/endereco.html')) && e.senderFrame === e.sender.mainFrame;
+  } catch {
+    return false;
+  }
 }
 
 const PREFERENCIAS = { partition: PARTICAO, preload: PONTE, contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: true };
@@ -217,8 +247,16 @@ function tituloDaJanela() {
 function montarMenu() {
   const mac = process.platform === 'darwin';
   const sobre = () => dialog.showMessageBox({ type: 'info', title: 'PROMeiro', message: `PROMeiro ${app.getVersion()}`, buttons: ['OK'] });
+  const trocar = {
+    label: 'Trocar o endereço do PROMeiro…',
+    click: () => {
+      const j = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+      if (j) abrirEndereco(j);
+    },
+  };
   const modelo = [
-    ...(mac ? [{ label: 'PROMeiro', submenu: [{ label: 'Sobre o PROMeiro', click: sobre }, { type: 'separator' }, { role: 'hide', label: 'Ocultar o PROMeiro' }, { role: 'hideOthers', label: 'Ocultar os outros' }, { role: 'unhide', label: 'Mostrar tudo' }, { type: 'separator' }, { role: 'quit', label: 'Sair do PROMeiro' }] }] : []),
+    ...(mac ? [{ label: 'PROMeiro', submenu: [{ label: 'Sobre o PROMeiro', click: sobre }, { type: 'separator' }, trocar, { type: 'separator' }, { role: 'hide', label: 'Ocultar o PROMeiro' }, { role: 'hideOthers', label: 'Ocultar os outros' }, { role: 'unhide', label: 'Mostrar tudo' }, { type: 'separator' }, { role: 'quit', label: 'Sair do PROMeiro' }] }] : []),
+    ...(mac ? [] : [{ label: 'Arquivo', submenu: [trocar, { type: 'separator' }, { role: 'quit', label: 'Sair' }] }]),
     {
       label: 'Editar',
       submenu: [{ role: 'undo', label: 'Desfazer' }, { role: 'redo', label: 'Refazer' }, { type: 'separator' }, { role: 'cut', label: 'Recortar' }, { role: 'copy', label: 'Copiar' }, { role: 'paste', label: 'Colar' }, { role: 'pasteAndMatchStyle', label: 'Colar sem a formatação' }, { role: 'selectAll', label: 'Selecionar tudo' }],

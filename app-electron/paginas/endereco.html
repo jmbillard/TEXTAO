@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'">
+<title>PROMeiro</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<form class="cartao" data-endereco novalidate>
+  <h1>Qual é o endereço do PROMeiro?</h1>
+  <label class="campo">
+    <span class="rotulo">Endereço</span>
+    <input type="text" name="endereco" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="promeiro.suaempresa.com" title="O mesmo endereço do PROMeiro no navegador" required autofocus>
+  </label>
+  <p class="erro" data-erro role="alert" hidden></p>
+  <div class="acoes">
+    <button type="button" class="botao secundario" data-cancelar hidden>Cancelar</button>
+    <button type="submit" class="botao">Entrar</button>
+  </div>
+</form>
+</body>
+</html>

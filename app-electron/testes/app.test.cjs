@@ -20,3 +20,16 @@ test('o endereço do PROMeiro: só https, ou http na própria máquina', () => {
   assert.equal(enderecoValido('nada'), '');
   assert.equal(enderecoValido(''), '');
 });
+
+test('normalizarEndereco: aceita sem o https e guarda só a origem', () => {
+  const { normalizarEndereco } = require('../configuracao.cjs');
+  assert.equal(normalizarEndereco('promeiro.exemplo.com'), 'https://promeiro.exemplo.com/');
+  assert.equal(normalizarEndereco('  https://promeiro.exemplo.com/hoje#/roteiros/1 '), 'https://promeiro.exemplo.com/');
+  assert.equal(normalizarEndereco('http://localhost:8787'), 'http://localhost:8787/');
+  assert.equal(normalizarEndereco('http://promeiro.exemplo.com'), '');
+  assert.equal(normalizarEndereco('promeiro'), '');
+  assert.equal(normalizarEndereco('nada nada'), '');
+  assert.equal(normalizarEndereco('https://alguem:senha@promeiro.exemplo.com'), '');
+  assert.equal(normalizarEndereco('javascript:alert(1)'), '');
+  assert.equal(normalizarEndereco(''), '');
+});

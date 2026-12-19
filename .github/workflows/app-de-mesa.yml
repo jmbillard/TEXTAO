@@ -1,0 +1,120 @@
+# Gera o PROMeiro de mesa a cada push no ramo do app: o PROMeiro.exe (Windows) e os PROMeiro-mac-*.zip (Mac com chip
+# Apple e Mac com Intel, assinatura ad hoc). Os arquivos ficam na página do run, em Artifacts, para baixar.
+# Nenhum endereço do PROMeiro vai no app: o redator informa no primeiro acesso. Nada é publicado em Releases.
+name: App de mesa do PROMeiro
+
+on:
+  push:
+    branches: [claude/app-electron-19-12]
+    paths: ['.github/workflows/app-de-mesa.yml', 'app-electron/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-de-mesa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  interface:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Interface
+        run: |
+          npm ci --no-audit --no-fund
+          cd app-electron
+          npm run interface
+      - uses: actions/upload-artifact@v5
+        with:
+          name: interface
+          path: app-electron/interface-gerada
+          retention-days: 1
+
+  gerar:
+    needs: interface
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - so: windows-latest
+            nome: windows
+            alvo: --win
+          - so: macos-latest
+            nome: mac
+            alvo: --mac
+    runs-on: ${{ matrix.so }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: app-electron
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v5
+        with:
+          name: interface
+          path: app-electron/interface-gerada
+      - name: Dependências
+        run: npm ci --no-audit --no-fund
+      - name: Gerar
+        run: |
+          node scripts/configurar.mjs
+          npx electron-builder ${{ matrix.alvo }} --publish never
+          ls -l dist
+      - name: Conferir (Windows)
+        if: matrix.nome == 'windows'
+        run: |
+          versao="$(node -p 'require("./package.json").version')"
+          node scripts/conferir-gerado.cjs dist/win-unpacked/resources/app.asar "$versao"
+      - name: Conferir (Mac)
+        if: matrix.nome == 'mac'
+        run: |
+          versao="$(node -p 'require("./package.json").version')"
+          for pasta in mac-arm64 mac; do
+            app="dist/$pasta/PROMeiro.app"
+            node scripts/conferir-gerado.cjs "$app/Contents/Resources/app.asar" "$versao"
+            codesign --verify --deep --strict "$app"
+            codesign -dv "$app" 2>&1 | grep -E 'Signature=adhoc|Identifier='
+            lipo -archs "$app/Contents/MacOS/PROMeiro"
+          done
+          for zip in dist/PROMeiro-mac-*.zip; do unzip -l "$zip" | grep -q 'PROMeiro.app/Contents/Info.plist'; done
+      - name: Abrir o app (Mac)
+        if: matrix.nome == 'mac'
+        run: |
+          # abre o app gerado e confere que a janela chega na página do primeiro acesso (sem endereço)
+          app="dist/mac-arm64/PROMeiro.app"
+          [ "$(uname -m)" = arm64 ] || app="dist/mac/PROMeiro.app"
+          "$app/Contents/MacOS/PROMeiro" --remote-debugging-port=9333 > abrir.log 2>&1 &
+          pid=$!
+          for i in $(seq 1 40); do
+            if curl -s http://127.0.0.1:9333/json/list | grep -q 'endereco.html'; then echo "abriu na página do endereço"; kill $pid; exit 0; fi
+            sleep 1
+          done
+          kill $pid || true
+          cat abrir.log
+          curl -s http://127.0.0.1:9333/json/list || true
+          exit 1
+      - uses: actions/upload-artifact@v5
+        if: matrix.nome == 'windows'
+        with:
+          name: PROMeiro-Windows
+          path: app-electron/dist/PROMeiro.exe
+          retention-days: 30
+      - uses: actions/upload-artifact@v5
+        if: matrix.nome == 'mac'
+        with:
+          name: PROMeiro-Mac-chip-Apple
+          path: app-electron/dist/PROMeiro-mac-arm64.zip
+          retention-days: 30
+      - uses: actions/upload-artifact@v5
+        if: matrix.nome == 'mac'
+        with:
+          name: PROMeiro-Mac-Intel
+          path: app-electron/dist/PROMeiro-mac-x64.zip
+          retention-days: 30

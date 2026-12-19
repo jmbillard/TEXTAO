@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Antes de gerar o executável: grava gerado/configuracao.json (fora do git) com o endereço do PROMeiro (PROMEIRO_URL)
-// e o das atualizações (PROMEIRO_ATUALIZACOES; sem ela, o manifesto do release mais recente do TEXTAO). O endereço do
-// PROMeiro nunca entra no repositório.
+// Antes de gerar o executável: grava gerado/configuracao.json (fora do git) com o endereço das atualizações
+// (PROMEIRO_ATUALIZACOES; sem ela, o manifesto do release mais recente do TEXTAO). O endereço do PROMeiro não vai no
+// executável: o redator informa no primeiro acesso. PROMEIRO_URL aqui é só para um executável de teste.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,8 +18,8 @@ const valido = (nome) => {
 // as atualizações moram nos Releases do TEXTAO (Jean, 19/12): o manifesto do release mais recente
 const RELEASES = 'https://github.com/jmbillard/TEXTAO/releases/latest/download/atualizacao.json';
 const conf = { endereco: valido('PROMEIRO_URL'), atualizacoes: valido('PROMEIRO_ATUALIZACOES') || RELEASES };
-if (!conf.endereco) console.warn('Aviso: sem PROMEIRO_URL. O app vai abrir a página "veio sem o endereço".');
+if (!conf.endereco) delete conf.endereco;
 if (!conf.atualizacoes) console.warn('Aviso: sem PROMEIRO_ATUALIZACOES. O app não vai procurar versão nova.');
 mkdirSync(pasta, { recursive: true });
 writeFileSync(join(pasta, 'configuracao.json'), `${JSON.stringify(conf, null, 2)}\n`);
-console.log(`gerado/configuracao.json: endereço ${conf.endereco ? 'ok' : '(vazio)'}, atualizações ${conf.atualizacoes ? 'ok' : '(vazio)'}`);
+console.log(`gerado/configuracao.json: endereço ${conf.endereco ? 'de teste' : 'o redator informa no primeiro acesso'}, atualizações ${conf.atualizacoes ? 'ok' : '(vazio)'}`);
