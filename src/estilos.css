@@ -1998,6 +1998,15 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
   font: 500 14px/1.4 var(--sans); color: #f4f1ea; border-bottom: 1px dashed transparent; overflow-wrap: anywhere; min-height: 1.4em; }
 .escolha-nome-valor:hover, .escolha-nome-valor[aria-expanded='true'] { border-bottom-color: rgb(244 241 234 / 45%); }
 .escolha-nome-valor.vago .duvida { color: var(--claquete-falta); }
+/* 19/12/2026 (Jean: "texto livre ou dropdown, sem meio termo"): o texto livre com autocompletar (a atração e o
+   redator, o `NomeLivre`) é a caixa reta; o dropdown (a praça, a duração e a classificação) é a pílula com a seta.
+   Nenhum pontilhado embaixo. */
+/* a claquete da escrita: a linha embaixo da atração inteira, e a duração e a classificação lado a lado (Jean, 19/12):
+   sem o vão entre as colunas, cada linha divide a claquete de ponta a ponta; o vão vira o respiro da coluna da direita */
+@media (min-width: 601px) {
+  .claquete-da-escrita .claquete-campos { column-gap: 0; }
+  .claquete-da-escrita .claquete-campos > .campo-c:not(.largo) + .campo-c:not(.largo):nth-child(odd) { padding-left: 14px; }
+}
 .campo-c .escolha-nome-menu, .escolha-nome-menu {
   position: absolute; top: calc(100% + 8px); left: -12px; z-index: 60; width: 260px; max-width: 80vw;
   background: var(--cartao); color: var(--tinta); border-radius: 12px; box-shadow: var(--sombra-menu); padding: 8px;
@@ -2016,10 +2025,11 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
 .escolha-nome-menu li.nada { color: var(--tinta3); cursor: default; }
 /* o nome livre (o redator da escrita, 19/12/2026): o campo com a mesma letra do valor da claquete, o tracejado no
    foco; a lista de sugestões é a do menu de escolher, sem a busca */
-.nome-livre-campo { display: block; width: 100%; border: 0; border-bottom: 1px dashed transparent; background: none; padding: 0; outline: 0;
-  font: 500 14px/1.4 var(--sans); color: #f4f1ea; min-height: 1.4em; }
+.nome-livre-campo { display: block; width: 100%; box-sizing: border-box; height: 32px; padding: 0 10px; border: 1px solid rgb(244 241 234 / 34%); border-radius: 8px; background: rgb(244 241 234 / 6%); outline: 0;
+  font: 500 14px/1.4 var(--sans); color: #f4f1ea; cursor: text; transition: border-color var(--rapido) var(--suave), background-color var(--rapido) var(--suave); }
 .nome-livre-campo::placeholder { color: var(--claquete-falta); }
-.nome-livre-campo:hover, .nome-livre-campo:focus { border-bottom-color: rgb(244 241 234 / 45%); }
+.nome-livre-campo:hover { border-color: rgb(244 241 234 / 55%); }
+.nome-livre-campo:focus { border-color: rgb(244 241 234 / 75%); background: rgb(244 241 234 / 10%); }
 .nome-livre-menu { padding: 6px; }
 .escolha-nome-limpar { display: block; width: 100%; margin-top: 6px; padding: 8px 10px 4px; border: 0; border-top: 1px solid var(--regua); background: none; text-align: left;
   font: 500 12.5px var(--sans); color: var(--tinta3); cursor: pointer; }

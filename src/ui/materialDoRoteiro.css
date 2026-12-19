@@ -61,3 +61,21 @@
 @media (prefers-reduced-motion: reduce) { .material-corpo { transition: none; } }
 .material-adicionar-campo input[aria-invalid='true'] { border-color: var(--falta); }
 .material-tirar { flex: none; color: var(--tinta3); }
+
+/* O arquivo em popup (DialogoDoArquivo, 19/12/2026): a miniatura 16:9 (ou a moldura vazia com o ícone do vídeo), os
+   dados que o navegador leu e o caminho na rede. */
+.dialogo-do-arquivo-corpo { display: grid; gap: 16px; margin-top: 10px; }
+.dialogo-do-arquivo-topo { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 18px; align-items: start; }
+.arquivo-miniatura { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; display: grid; place-items: center; background: var(--mesa); color: var(--tinta3); box-shadow: inset 0 0 0 1px var(--regua); }
+.arquivo-miniatura :is(video, img) { width: 100%; height: 100%; object-fit: contain; background: black; }
+.arquivo-miniatura[data-vazia] :is(video, img) { position: absolute; opacity: 0; pointer-events: none; }
+.arquivo-miniatura > svg { grid-area: 1 / 1; }
+.dialogo-do-arquivo-nome { margin: 0 0 8px; font: 500 14px/1.35 var(--mono); overflow-wrap: anywhere; }
+.dialogo-do-arquivo-dados dl { margin: 0; display: grid; gap: 4px; }
+.dialogo-do-arquivo-dados dl > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px; font: 400 13px/1.4 var(--sans); }
+.dialogo-do-arquivo-dados dt { color: var(--tinta3); }
+.dialogo-do-arquivo-dados dd { margin: 0; color: var(--tinta); font-variant-numeric: tabular-nums; }
+.dialogo-do-arquivo-aviso { display: flex; align-items: center; gap: 6px; margin: -6px 0 0; font: 400 12.5px/1.4 var(--sans); color: var(--falta); }
+.dialogo-do-arquivo-aviso svg { flex: none; }
+.dialogo-do-arquivo-acoes { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+@media (max-width: 600px) { .dialogo-do-arquivo-topo { grid-template-columns: minmax(0, 1fr); } }

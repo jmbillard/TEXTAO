@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { caminhoProposto, caminhoQueOTextoLe, chaveDoTamanho, ehTextoDeRoteiro, oQueTirarDoTrecho, tipoDeMaterial, pastaParaOAdicionado, tamanhoDoMaterial, tamanhoNaTela, textoParaInserir } from '../src/modelo/arquivoAdicionado';
+import { caminhoParaOTexto, caminhoProposto, caminhoQueOTextoLe, ehPastaLocal, chaveDoTamanho, dadosComOCaminhoNovo, dataNaTela, duracaoNaTela, ehTextoDeRoteiro, extensaoDe, previaDoArquivo, tcsQuePerdemAOrigem, oQueTirarDoTrecho, tipoDeMaterial, pastaParaOAdicionado, tamanhoDoMaterial, tamanhoNaTela, textoParaInserir } from '../src/modelo/arquivoAdicionado';
 import { arquivosDosTextos } from '../src/modelo/materialDoRoteiro';
 import { estadoDosArquivos } from '../src/modelo/estadoDasListas';
 
@@ -22,18 +22,18 @@ describe('o arquivo adicionado pelos Arquivos', () => {
     expect(caminhoProposto('/Volumes/MC/', 'a.wav')).toBe('/Volumes/MC/a.wav');
   });
 
-  it('só aceita o caminho que o texto lê inteiro como arquivo', () => {
+  it('diz se o texto lê o caminho inteiro como arquivo (o resto entra entre aspas)', () => {
     expect(caminhoQueOTextoLe('\\\\srv-mc\\PROMO\\CENA_99.mov')).toBe(true);
     expect(caminhoQueOTextoLe('/Volumes/PROMO_MC/CENA.mxf')).toBe(true);
     expect(caminhoQueOTextoLe('CENA_99.mov')).toBe(true);
-    expect(caminhoQueOTextoLe('M:\\PROMO\\CENA.mov')).toBe(false);
+    expect(caminhoQueOTextoLe('M:\\PROMO\\CENA.mov')).toBe(true);
     expect(caminhoQueOTextoLe('\\\\srv\\PASTA COM ESPACO\\a.mov')).toBe(false);
     expect(caminhoQueOTextoLe('')).toBe(false);
   });
 
   it('soma só os tamanhos dos caminhos que estão no texto, cada um uma vez', () => {
     const arquivos = arquivosDosTextos(['\\\\srv\\P\\A.mov e \\\\srv\\P\\A.mov', '\\\\srv\\P\\B.mov']);
-    const tamanhos = { [chaveDoTamanho('\\\\srv\\P\\a.MOV')]: 5_000_000_000, [chaveDoTamanho('\\\\srv\\P\\B.mov')]: 3_000_000_000, [chaveDoTamanho('\\\\srv\\P\\SAIU.mov')]: 9e9 };
+    const tamanhos = { [chaveDoTamanho('\\\\srv\\P\\a.MOV')]: { nome: 'A.mov', tamanho: 5_000_000_000 }, [chaveDoTamanho('\\\\srv\\P\\B.mov')]: { nome: 'B.mov', tamanho: 3_000_000_000 }, [chaveDoTamanho('\\\\srv\\P\\SAIU.mov')]: { nome: 'SAIU.mov', tamanho: 9e9 } };
     expect(tamanhoDoMaterial(arquivos, tamanhos)).toBe(8_000_000_000);
     expect(tamanhoDoMaterial(arquivos, undefined)).toBe(0);
     expect(estadoDosArquivos(arquivos, 8e9)).toBe('8 GB de material · 1 citado mais de uma vez');
@@ -68,5 +68,47 @@ describe('o arquivo solto na folha', () => {
     expect(['a.docx', 'B.PDF', 'c.rtf', 'd.txt'].map(ehTextoDeRoteiro)).toEqual([true, true, true, true]);
     expect(['TAKE_03.mp4', 'som.wav', 'ref.png', 'sem-extensao'].map(ehTextoDeRoteiro)).toEqual([false, false, false, false]);
     expect(['video/mp4', 'audio/wav', 'image/png', 'application/pdf'].map(tipoDeMaterial)).toEqual([true, true, true, false]);
+  });
+});
+
+describe('os dados do arquivo', () => {
+  it('lê a duração, a data e o que o navegador mostra', () => {
+    expect([duracaoNaTela(42), duracaoNaTela(725), duracaoNaTela(3723)]).toEqual(['0:42', '12:05', '1:02:03']);
+    expect(dataNaTela(new Date(2026, 11, 19, 10).getTime())).toBe('19/12/2026');
+    expect(['a.mp4', 'b.MOV', 'c.png', 'd.mxf', 'e.wav'].map((n) => previaDoArquivo(n))).toEqual(['video', 'video', 'imagem', null, null]);
+    expect(extensaoDe('CAM_A_014.mxf')).toBe('MXF');
+  });
+  it('o caminho editado leva os dados para a chave nova', () => {
+    const d = { [chaveDoTamanho('\\\\srv\\A.mov')]: { nome: 'A.mov', tamanho: 10 } };
+    expect(dadosComOCaminhoNovo(d, '\\\\srv\\A.mov', '\\\\srv\\X\\A.mov')).toEqual({ [chaveDoTamanho('\\\\srv\\X\\A.mov')]: { nome: 'A.mov', tamanho: 10 } });
+  });
+  it('os TCs que tinham o arquivo como origem e perderam', () => {
+    const antes = [{ tcs: ['00:01:00:00'], origem: 'A.mxf' }, { tcs: ['00:02:00:00'], origem: 'B.mxf' }];
+    const depois = [{ tcs: ['00:01:00:00'], origem: 'B.mxf' }, { tcs: ['00:02:00:00'], origem: 'B.mxf' }];
+    expect(tcsQuePerdemAOrigem(antes, depois, 'A.mxf')).toEqual([{ tc: '00:01:00:00', arquivo: 'A.mxf' }]);
+  });
+});
+
+describe('o caminho como o redator escreve', () => {
+  it('entra como foi escrito quando o texto o lê; senão, entre aspas', () => {
+    expect(caminhoParaOTexto('\\\\srv\\P\\A.mov')).toBe('\\\\srv\\P\\A.mov');
+    expect(caminhoParaOTexto('M:\\PROMO\\A.mov')).toBe('M:\\PROMO\\A.mov');
+    expect(caminhoParaOTexto('/Users/jmb/Downloads/Meu take.mov')).toBe('"/Users/jmb/Downloads/Meu take.mov"');
+    expect(caminhoParaOTexto('Downloads/take.mov')).toBe('"Downloads/take.mov"');
+    expect(caminhoParaOTexto('"já com aspas/a b.mov"')).toBe('"já com aspas/a b.mov"');
+    for (const c of ['/Users/jmb/Downloads/Meu take.mov', 'Downloads/take.mov', 'M:\\PROMO\\A.mov']) {
+      const t = `USE ${caminhoParaOTexto(c)} AQUI`;
+      expect(arquivosDosTextos([t]).map((a) => a.caminho)).toEqual([c]);
+    }
+  });
+  it('avisa da pasta deste computador', () => {
+    expect(['/Users/jmb/Downloads/a.mov', 'C:\\Users\\ana\\a.mov', '~/Desktop/a.mov', 'D:\\Downloads\\a.mov'].map(ehPastaLocal)).toEqual([true, true, true, true]);
+    expect(['\\\\srv\\P\\a.mov', '/Volumes/MC/a.mov', 'M:\\PROMO\\a.mov'].map(ehPastaLocal)).toEqual([false, false, false]);
+  });
+  it('o caminho entre aspas sai com as aspas', () => {
+    const t = 'USE "/Users/a/Meu take.mov" AQUI';
+    const ini = t.indexOf('/Users');
+    const r = oQueTirarDoTrecho(t, ini, ini + '/Users/a/Meu take.mov'.length);
+    expect(t.slice(0, r.ini) + t.slice(r.fim)).toBe('USE AQUI');
   });
 });

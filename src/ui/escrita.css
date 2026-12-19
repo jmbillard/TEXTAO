@@ -725,3 +725,6 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
 
 /* o Esc solta o texto (#266): o cursor some, e o Tab seguinte sai da folha; digitar ou clicar prende de novo */
 .ProseMirror.texto-solto { caret-color: transparent; }
+/* o TC que perdeu o arquivo de origem (19/12/2026): o contorno tracejado da falta; a Dica diz qual arquivo saiu */
+.folha-escrita .texto-escrita .tc-sem-arquivo { border-radius: 4px; outline: 1.5px dashed var(--falta); outline-offset: 1px; }
+.folha-escrita .texto-escrita .tc-sem-arquivo.ficha-do-texto, .folha-escrita .texto-escrita .tc-sem-arquivo .ficha-do-texto { color: var(--falta); }

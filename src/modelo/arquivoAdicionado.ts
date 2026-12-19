@@ -1,4 +1,5 @@
 import { caminhoNaTela, type ArquivoDoRoteiro } from './materialDoRoteiro';
+import type { DadosDoArquivo } from './tipos';
 import { fichasDoTexto } from './trecho';
 
 /* O arquivo que quem escreve adiciona pelos Arquivos (19/12/2026, Jean: "é na hora de adicioná-lo… registra o nome, o
@@ -31,6 +32,16 @@ export function caminhoQueOTextoLe(caminho: string): boolean {
   return f.length === 1 && f[0].tipo === 'arquivo' && f[0].ini === 0 && f[0].fim === c.length;
 }
 
+/** O caminho como entra no texto (19/12/2026, Jean: "o que ele colocar tem que entrar"): como foi escrito, quando o
+    texto já o lê inteiro como arquivo; senão, entre aspas (o caminho com espaço, a pasta sem raiz), que o texto lê. */
+export function caminhoParaOTexto(caminho: string): string {
+  const c = caminho.trim().replace(/^["“”]+|["“”]+$/g, '');
+  return caminhoQueOTextoLe(c) ? c : `"${c}"`;
+}
+
+/** A pasta deste computador (a pessoal, a Mesa, os Downloads, o disco C:): a edição pode não achar. Só um aviso. */
+export const ehPastaLocal = (caminho: string) => /^(?:\/Users\/|\/home\/|~\/|[A-Za-z]:[\\/](?:Users|Documents and Settings)[\\/])|[\\/](?:Desktop|Downloads|Área de Trabalho|Documentos|Documents)(?:[\\/]|$)/i.test(caminho.trim());
+
 /** O tamanho como se lê: em KB, MB, GB ou TB (de 1000 em 1000, como o Finder e o Explorer mostram o disco). */
 export function tamanhoNaTela(bytes: number): string {
   const unidades = ['bytes', 'KB', 'MB', 'GB', 'TB'];
@@ -45,12 +56,58 @@ export function tamanhoNaTela(bytes: number): string {
 }
 
 /** O tamanho do material citado agora: a soma dos tamanhos guardados dos caminhos que estão no texto (cada um uma vez). */
-export function tamanhoDoMaterial(arquivos: readonly { caminho: string }[], tamanhos: Readonly<Record<string, number>> | undefined): number {
-  if (!tamanhos) return 0;
+export function tamanhoDoMaterial(arquivos: readonly { caminho: string }[], dados: Readonly<Record<string, Pick<DadosDoArquivo, 'tamanho'>>> | undefined): number {
+  if (!dados) return 0;
   const vistos = new Set(arquivos.map((a) => chaveDoTamanho(a.caminho)));
   let total = 0;
-  for (const k of vistos) if (Number.isFinite(tamanhos[k]) && tamanhos[k] > 0) total += tamanhos[k];
+  for (const k of vistos) {
+    const t = dados[k]?.tamanho;
+    if (typeof t === 'number' && Number.isFinite(t) && t > 0) total += t;
+  }
   return total;
+}
+
+/** A duração como se lê: "0:42", "12:05", "1:02:03". */
+export function duracaoNaTela(seg: number): string {
+  const s = Math.max(0, Math.round(seg));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+
+/** A data da última mudança do arquivo: "19/12/2026". */
+export const dataNaTela = (ms: number) => {
+  const d = new Date(ms);
+  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+};
+
+/** A extensão em caixa alta ("MXF"), ou vazio. */
+export const extensaoDe = (nome: string) => (/\.([^.\\/]+)$/.exec(nome)?.[1] ?? '').toUpperCase();
+
+/** O que o navegador mostra do arquivo: o vídeo (o .mp4, o .mov, o .webm), a imagem ou nada (o .mxf, o som, o resto). */
+export function previaDoArquivo(nome: string, mime = ''): 'video' | 'imagem' | null {
+  const ext = extensaoDe(nome).toLowerCase();
+  if (/^image\/(png|jpeg|gif|webp)$/.test(mime) || ['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(ext)) return 'imagem';
+  if (/^video\/(mp4|quicktime|webm)$/.test(mime) || ['mp4', 'mov', 'm4v', 'webm'].includes(ext)) return 'video';
+  return null;
+}
+
+/** Os dados que mudam de chave junto com o caminho editado (o caminho novo leva o que o antigo tinha). */
+export function dadosComOCaminhoNovo(dados: Readonly<Record<string, DadosDoArquivo>> | undefined, antigo: string, novo: string, deste?: DadosDoArquivo): Record<string, DadosDoArquivo> {
+  const todos = { ...dados };
+  const d = deste ?? todos[chaveDoTamanho(antigo)];
+  if (chaveDoTamanho(antigo) !== chaveDoTamanho(novo)) delete todos[chaveDoTamanho(antigo)];
+  if (d) todos[chaveDoTamanho(novo)] = d;
+  return todos;
+}
+
+/** Os TCs que perdem a origem quando o arquivo `nome` sai da lista: os que tinham ele como origem antes e não têm
+    depois (a decupagem de antes e a de depois). */
+export function tcsQuePerdemAOrigem(antes: readonly { tcs: string[]; origem: string }[], depois: readonly { tcs: string[]; origem: string }[], nome: string): { tc: string; arquivo: string }[] {
+  const tinham = antes.filter((l) => l.origem === nome).flatMap((l) => l.tcs);
+  const agoraCom = new Set(depois.filter((l) => l.origem === nome).flatMap((l) => l.tcs));
+  return [...new Set(tinham)].filter((tc) => !agoraCom.has(tc)).map((tc) => ({ tc, arquivo: nome }));
 }
 
 /** O texto que entra no lugar do cursor: o caminho com um espaço de cada lado, se ele colaria na palavra vizinha. */
@@ -66,6 +123,11 @@ export function textoParaInserir(caminho: string, antes: string, depois: string)
 export function oQueTirarDoTrecho(texto: string, ini: number, fim: number): { ini: number; fim: number; vazio: boolean } {
   let a = ini;
   let b = fim;
+  // o caminho entre aspas sai com as aspas
+  if (/["“]/.test(texto[a - 1] ?? '') && /["”]/.test(texto[b] ?? '')) {
+    a--;
+    b++;
+  }
   if (/[ \t]/.test(texto[b] ?? '')) b++;
   else if (/[ \t]/.test(texto[a - 1] ?? '')) a--;
   return { ini: a, fim: b, vazio: !(texto.slice(0, a) + texto.slice(b)).trim() };

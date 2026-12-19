@@ -74,11 +74,30 @@ export const ETIQUETAS: { id: TipoEtiqueta; nome: string; rotulo: string; atalho
 export const nomeSubtipo = (s: string) => subtiposDeArte().find((x) => x.id === s)?.nome ?? 'Sem tipo';
 export const nomeEtiqueta = (t: string) => ETIQUETAS.find((x) => x.id === t)?.rotulo ?? t;
 
+/** O que o navegador leu de um arquivo adicionado aos Arquivos da escrita (19/12/2026). */
+export interface DadosDoArquivo {
+  nome: string;
+  /** em bytes */
+  tamanho: number;
+  /** o tipo MIME que o navegador deu (vazio no .mxf) */
+  tipo?: string;
+  /** a data da última mudança, em ms */
+  modificado?: number;
+  /** em segundos (o vídeo e o som que o navegador abre) */
+  duracao?: number;
+  largura?: number;
+  altura?: number;
+  /** a miniatura (um quadro do vídeo ou a imagem), um JPEG pequeno em data URL */
+  miniatura?: string;
+}
+
 export interface Meta {
   /** Nome da chamada como vai na claquete: vem do nome do arquivo, com a data em dd/mm. */
   claquete: string;
   titulo: string;
   programa: string;
+  /** "Deixar em branco" na atração da claquete da escrita (19/12/2026): a atração fica vazia, sem a lida do título. */
+  semAtracao?: boolean;
   tipoPrograma: TipoPrograma;
   /** ISO 8601 (AAAA-MM-DD) ou vazio. No período de duas datas da claquete ("26/12 A 10/1", #342), o começo. */
   dataExibicao: string;
@@ -127,9 +146,12 @@ export interface Meta {
   jaExistem?: ArteDoAcervo[];
   /** Artes que quem revisa marcou como "já existe" (pela chave): ficam no texto, saem do checklist e não entram no acervo. */
   jaExiste?: string[];
-  /** O tamanho dos arquivos adicionados pelos Arquivos da escrita (19/12/2026), em bytes, pela chave do caminho
-      (`chaveDoTamanho`): o navegador lê o tamanho do arquivo escolhido; o caminho escrito à mão não tem. */
-  tamanhos?: Record<string, number>;
+  /** Os arquivos adicionados pelos Arquivos da escrita (19/12/2026), pela chave do caminho (`chaveDoTamanho`): o que o
+      navegador leu do arquivo escolhido (o tamanho, o tipo, a data, a duração, a resolução e a miniatura). O caminho
+      escrito à mão não tem nada disso. */
+  arquivos?: Record<string, DadosDoArquivo>;
+  /** Os TCs que tinham como origem um arquivo tirado da lista (19/12/2026): ficam marcados no texto até o arquivo voltar. */
+  tcsSemArquivo?: { tc: string; arquivo: string }[];
   /** Artes que quem revisa decidiu não produzir (pela chave): ficam no texto, saem do checklist, sem dizer que existem. */
   naoProduzir?: string[];
   /** #372: as artes fora do texto que quem revisa incluiu pelo "+ arte" antes de o card existir (um QR Code, a proposta

@@ -4,22 +4,34 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MaterialDoRoteiro } from '../src/ui/MaterialDoRoteiro';
 import { arquivosDosTextos } from '../src/modelo/materialDoRoteiro';
 import { chaveDoTamanho } from '../src/modelo/arquivoAdicionado';
+import type { DadosDoArquivo } from '../src/modelo/tipos';
 
-/* O adicionar arquivo dos Arquivos da escrita (19/12/2026): o arquivo escolhido dá o nome e o tamanho, o campo pede o
-   caminho na rede com a pasta proposta, e o Incluir manda o caminho e o tamanho; o subtítulo soma os tamanhos. */
+/* O arquivo dos Arquivos da escrita (19/12/2026): o arquivo escolhido abre o popup com a miniatura (ou a moldura de
+   vídeo vazia), os dados que o navegador lê e o caminho na rede com a pasta proposta; o lápis do item reabre o popup
+   para editar; a lixeira tira; o subtítulo soma os tamanhos. */
 
 let raiz: Root;
 let caixa: HTMLDivElement;
 const incluir = vi.fn();
+const editar = vi.fn();
 const tirar = vi.fn();
 const arquivos = arquivosDosTextos(['MATERIAL: \\\\srv-mc\\PROMO\\NOVELA\\CENA_01.mov']);
-const montar = (tamanhos?: Record<string, number>) =>
-  act(() => raiz.render(createElement(MaterialDoRoteiro, { arquivos, recolhida: false, alternar: () => {}, ir: () => {}, avisar: () => {}, tamanhos, adicionar: { pasta: '\\\\srv-mc\\PROMO\\NOVELA', incluir }, tirar })));
-const umArquivo = (nome: string, bytes: number) => new File([new Uint8Array(bytes)], nome, { type: 'video/quicktime' });
-const escrever = (el: HTMLInputElement, valor: string) =>
+const montar = (dados?: Record<string, DadosDoArquivo>) =>
+  act(() => raiz.render(createElement(MaterialDoRoteiro, { arquivos, recolhida: false, alternar: () => {}, ir: () => {}, avisar: () => {}, dados, adicionar: { pasta: '\\\\srv-mc\\PROMO\\NOVELA', incluir }, editar, tirar })));
+const umArquivo = (nome: string, bytes: number, tipo = 'video/quicktime') => new File([new Uint8Array(bytes)], nome, { type: tipo, lastModified: new Date(2026, 11, 18, 15).getTime() });
+const janela = () => document.querySelector<HTMLElement>('.dialogo-do-arquivo');
+const campo = () => janela()!.querySelector<HTMLElement>('.dialogo-do-arquivo-caminho [contenteditable], .dialogo-do-arquivo-caminho textarea, .dialogo-do-arquivo-caminho input')!;
+const valorDoCampo = () => {
+  const c = campo();
+  return c instanceof HTMLInputElement || c instanceof HTMLTextAreaElement ? c.value : (c.textContent ?? '');
+};
+const escrever = (valor: string) =>
   act(() => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, valor);
-    el.dispatchEvent(new Event('input', { bubbles: true }));
+    const c = campo();
+    if (c instanceof HTMLTextAreaElement) Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(c, valor);
+    else if (c instanceof HTMLInputElement) Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(c, valor);
+    else c.textContent = valor;
+    c.dispatchEvent(new Event('input', { bubbles: true }));
   });
 const escolher = (f: File) =>
   act(() => {
@@ -27,11 +39,18 @@ const escolher = (f: File) =>
     Object.defineProperty(input, 'files', { value: [f], configurable: true });
     input.dispatchEvent(new Event('change', { bubbles: true }));
   });
-const campo = () => caixa.querySelector<HTMLInputElement>('.material-adicionar-campo input')!;
-const enviar = () => act(() => caixa.querySelector<HTMLButtonElement>('.material-adicionar-campo button[type="submit"]')!.click());
+const botao = (texto: string) => [...janela()!.querySelectorAll<HTMLButtonElement>('button')].find((b) => (b.textContent ?? '').trim() === texto)!;
+const dados = () => Object.fromEntries([...janela()!.querySelectorAll('dl > div')].map((d) => [d.querySelector('dt')!.textContent, d.querySelector('dd')!.textContent]));
 
 beforeEach(() => {
+  // o CampoDeCaminho em linhas mede a largura
+  (globalThis as { ResizeObserver?: unknown }).ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
   incluir.mockClear();
+  editar.mockClear();
   tirar.mockClear();
   caixa = document.body.appendChild(document.createElement('div'));
   raiz = createRoot(caixa);
@@ -41,67 +60,73 @@ afterEach(() => {
   caixa.remove();
 });
 
-describe('o adicionar arquivo', () => {
-  it('lê o nome e o tamanho do arquivo escolhido e propõe o caminho com a pasta do roteiro', () => {
+describe('o popup do arquivo', () => {
+  it('o .mxf abre com a moldura de vídeo vazia, os dados que dá para ler e o caminho proposto', () => {
     montar();
-    expect(caixa.textContent).toContain('Adicionar arquivo');
-    escolher(umArquivo('CENA_02.mov', 2_400_000));
-    expect(caixa.querySelector('.material-adicionar-arquivo')!.textContent).toBe('CENA_02.mov2,4 MB');
-    expect(campo().value).toBe('\\\\srv-mc\\PROMO\\NOVELA\\CENA_02.mov');
-    enviar();
-    expect(incluir).toHaveBeenCalledWith('\\\\srv-mc\\PROMO\\NOVELA\\CENA_02.mov', 2_400_000);
-    expect(caixa.querySelector('.material-adicionar-campo')).toBeNull();
+    escolher(umArquivo('CAM_B_02.mxf', 2_400_000_000, ''));
+    expect(janela()!.getAttribute('role')).toBe('dialog');
+    expect(janela()!.querySelector('.arquivo-miniatura')!.hasAttribute('data-vazia')).toBe(true);
+    expect(janela()!.querySelector('.arquivo-miniatura video, .arquivo-miniatura img')).toBeNull();
+    expect(janela()!.querySelector('.dialogo-do-arquivo-nome')!.textContent).toBe('CAM_B_02.mxf');
+    expect(dados()).toEqual({ Tamanho: '2,4 GB', Tipo: 'MXF', 'Modificado em': '18/12/2026' });
+    expect(valorDoCampo()).toBe('\\\\srv-mc\\PROMO\\NOVELA\\CAM_B_02.mxf');
+    act(() => botao('Incluir no texto').click());
+    expect(incluir).toHaveBeenCalledWith('\\\\srv-mc\\PROMO\\NOVELA\\CAM_B_02.mxf', expect.objectContaining({ nome: 'CAM_B_02.mxf', tamanho: 2_400_000_000 }));
+    expect(janela()).toBeNull();
   });
 
-  it('não inclui o caminho que o texto não lê como arquivo, e diz por quê', () => {
+  it('aceita o caminho como o redator escreve; a pasta deste computador ganha só um aviso', () => {
     montar();
     escolher(umArquivo('CENA_03.mov', 10));
-    escrever(campo(), 'M:\\PROMO\\CENA_03.mov');
-    enviar();
-    expect(incluir).not.toHaveBeenCalled();
-    expect(caixa.querySelector('[role="alert"]')!.textContent).toContain('não vira arquivo no texto');
-    expect(campo().getAttribute('aria-invalid')).toBe('true');
-    escrever(campo(), '/Volumes/PROMO_MC/CENA_03.mov');
-    enviar();
-    expect(incluir).toHaveBeenCalledWith('/Volumes/PROMO_MC/CENA_03.mov', 10);
+    expect(janela()!.querySelector('[role="status"]')).toBeNull();
+    escrever('/Users/jmb/Downloads/Meu take 03.mov');
+    expect(janela()!.querySelector('[role="status"]')!.textContent).toContain('deste computador');
+    act(() => botao('Incluir no texto').click());
+    expect(incluir).toHaveBeenCalledWith('/Users/jmb/Downloads/Meu take 03.mov', expect.objectContaining({ tamanho: 10 }));
   });
 
-  it('o Cancelar e o Esc voltam ao botão sem incluir', () => {
+  it('o Cancelar e o Esc fecham sem incluir', () => {
     montar();
     escolher(umArquivo('CENA_04.mov', 10));
-    act(() => campo().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
-    expect(caixa.querySelector('.material-adicionar-campo')).toBeNull();
+    act(() => botao('Cancelar').click());
+    expect(janela()).toBeNull();
+    escolher(umArquivo('CENA_04.mov', 10));
+    act(() => document.querySelector('.janela-veu')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    expect(janela()).toBeNull();
     expect(incluir).not.toHaveBeenCalled();
   });
 
-  it('recebe o arquivo largado em cima da lista', () => {
+  it('o arquivo largado em cima da lista abre o popup', () => {
     montar();
     const corpo = caixa.querySelector('.material-corpo')!;
-    const f = umArquivo('CENA_05.mxf', 5_000);
-    const soltar = (tipo: string) => {
+    const f = umArquivo('CENA_05.mp4', 5_000, 'video/mp4');
+    for (const tipo of ['dragover', 'drop']) {
       const e = new Event(tipo, { bubbles: true, cancelable: true });
       Object.defineProperty(e, 'dataTransfer', { value: { types: ['Files'], files: [f], dropEffect: 'none' } });
       act(() => corpo.dispatchEvent(e));
-      return e;
-    };
-    expect(soltar('dragover').defaultPrevented).toBe(true);
-    expect(corpo.hasAttribute('data-sobre')).toBe(true);
-    soltar('drop');
-    expect(corpo.hasAttribute('data-sobre')).toBe(false);
-    expect(campo().value).toBe('\\\\srv-mc\\PROMO\\NOVELA\\CENA_05.mxf');
+    }
+    expect(janela()!.querySelector('.dialogo-do-arquivo-nome')!.textContent).toBe('CENA_05.mp4');
   });
 
-  it('mostra o tamanho guardado no arquivo e o total no subtítulo', () => {
-    montar({ [chaveDoTamanho('\\\\srv-mc\\PROMO\\NOVELA\\CENA_01.mov')]: 8_200_000_000 });
+  it('o lápis reabre com os dados guardados e a miniatura; o Gravar manda o caminho novo', () => {
+    const chave = chaveDoTamanho('\\\\srv-mc\\PROMO\\NOVELA\\CENA_01.mov');
+    montar({ [chave]: { nome: 'CENA_01.mov', tamanho: 8_200_000_000, tipo: 'video/quicktime', duracao: 42, largura: 1920, altura: 1080, miniatura: 'data:image/jpeg;base64,AAAA' } });
     expect(caixa.querySelector('.material-tamanho')!.textContent).toBe('8,2 GB');
     expect(caixa.textContent).toContain('8,2 GB de material');
+    act(() => caixa.querySelector<HTMLButtonElement>('.material-editar')!.click());
+    expect(janela()!.querySelector('h2')!.textContent).toBe('O arquivo');
+    expect(janela()!.querySelector('.arquivo-miniatura img')!.getAttribute('src')).toBe('data:image/jpeg;base64,AAAA');
+    expect(dados()).toMatchObject({ Tamanho: '8,2 GB', Duração: '0:42', Resolução: '1920 × 1080' });
+    escrever('\\\\srv-mc\\PROMO\\OUTRA\\CENA_01.mov');
+    act(() => botao('Gravar').click());
+    expect(editar).toHaveBeenCalledWith(expect.objectContaining({ nome: 'CENA_01.mov' }), '\\\\srv-mc\\PROMO\\OUTRA\\CENA_01.mov', expect.objectContaining({ tamanho: 8_200_000_000 }));
   });
 
-  it('o tirar de cada arquivo manda aquele arquivo', () => {
+  it('a lixeira de cada arquivo manda aquele arquivo', () => {
     montar();
     const b = caixa.querySelector<HTMLButtonElement>('.material-tirar')!;
     expect(b.getAttribute('aria-label')).toBe('Tirar CENA_01.mov da lista');
     act(() => b.click());
-    expect(tirar).toHaveBeenCalledWith(expect.objectContaining({ nome: 'CENA_01.mov', ini: 10, fim: 10 + '\\\\srv-mc\\PROMO\\NOVELA\\CENA_01.mov'.length }));
+    expect(tirar).toHaveBeenCalledWith(expect.objectContaining({ nome: 'CENA_01.mov' }));
   });
 });

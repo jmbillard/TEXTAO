@@ -131,9 +131,19 @@ export type EnviarDaFolha = (escrito: Roteiro, conferida: ClaqueteConferida, opc
 
 /** Um campo da claquete: ela abre antes, quando está recolhida, e o seletor abre quando ela já está no lugar. Serve ao
     "Falta a praça" do resumo do Mandar e ao clique na barra do preenchimento (19/12/2026: a duração e a classificação). */
-function abrirNaClaquete(qual: 'praca' | 'duracao' | 'classificacao') {
+function abrirNaClaquete(qual: 'praca' | 'duracao' | 'classificacao' | 'redator') {
   const claquete = document.querySelector<HTMLButtonElement>('.claquete-da-escrita .claquete-cabeca[aria-expanded="false"]');
   claquete?.click();
+  // o redator é o campo livre (o NomeLivre): o foco vai direto nele
+  if (qual === 'redator')
+    return void setTimeout(
+      () => {
+        const campo = document.querySelector<HTMLInputElement>('.claquete-da-escrita .nome-livre-campo');
+        campo?.scrollIntoView({ block: 'nearest' });
+        campo?.focus();
+      },
+      claquete ? 320 : 0,
+    );
   const seletor = { praca: '.seletor-de-praca:not(.claquete-duracao):not(.claquete-classificacao)', duracao: '.claquete-duracao', classificacao: '.claquete-classificacao' }[qual];
   setTimeout(
     () => {
@@ -528,6 +538,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
       a duração e a classificação abrem o seletor delas na claquete. */
   const irAoCampoDaClaquete = (campo: string) => {
     if (campo === 'praça') return abrirNaClaquete('praca');
+    if (campo === 'redator') return abrirNaClaquete('redator');
     if (campo === 'duração') return abrirNaClaquete('duracao');
     if (campo === 'classificação') return abrirNaClaquete('classificacao');
     irAoTitulo();

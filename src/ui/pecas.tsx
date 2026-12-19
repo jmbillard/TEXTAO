@@ -1188,7 +1188,8 @@ function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite,
       <div className="campo-c largo claquete-atracao">
         <small>Atração</small>
         {mudarAtracao ? (
-          <EscolhaDeNome rotulo="Atração" valor={dados.programa ?? ''} opcoes={() => programasConhecidos().map((p) => p.nome)} semente={(dados.claquete || '') + 'atracao'} mudar={mudarAtracao} vazio={<span className="escolher-vago">pelo título</span>} />
+          // 19/12/2026 (Jean): texto livre que se completa com o banco de atrações; a atração nova se escreve inteira
+          <NomeLivre rotulo="Atração" valor={dados.programa ?? ''} opcoes={() => programasConhecidos().map((p) => p.nome)} mudar={mudarAtracao} vazio="qual atração?" />
         ) : (
           <div className={dados.programa ? '' : 'vago'}>{dados.programa || 'pelo título'}</div>
         )}
@@ -1228,8 +1229,9 @@ function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite,
       </div>
       {/* 19/12/2026: para quem escreve, a classificação aparece também sem o selo, para escolher (a barra do
           preenchimento a conta) */}
+      {/* 19/12/2026 (Jean): a duração e a classificação lado a lado */}
       {(selo || mudarSelo) && (
-        <div className="campo-c largo">
+        <div className="campo-c">
           <small>Classificação</small>
           <span className="claquete-linha">
             {selo && <SeloDaClassificacao selo={selo} />}

@@ -284,8 +284,16 @@ const RE_CORTE = /\/edit\//giu;
 const RE_TC_DEPOIS_DO_CORTE = new RegExp(String.raw`\/edit\/\s*(${TC_COM_PONTO})(?=\s|$)`, 'giu');
 const RE_TC_COM_ORIGEM = new RegExp(String.raw`\((?=[^()]*\b(?:cap|bl|bloco|pgm|ep)\.?\s*\d)[^()\n]{2,60}\)\s*${TC_COM_PONTO}`, 'giu');
 
-/** O caminho na rede: \\servidor\pasta, /Volumes/…, smb:// ou afp://, até o espaço. */
-const RE_CAMINHO = /\\\\[\p{L}\p{N}_.$-]+\\\S*|(?:smb|afp):\/\/\S+|\/Volumes\/\S+/giu;
+/** O caminho: \\servidor\pasta, /Volumes/…, smb://, afp://, a letra do Windows (C:\…) e a pasta pessoal (/Users/…,
+    /home/…, ~/…), até o espaço. */
+const RE_CAMINHO = /\\\\[\p{L}\p{N}_.$-]+\\\S*|(?:smb|afp):\/\/\S+|\/Volumes\/\S+|(?<![\p{L}\p{N}])[A-Za-z]:[\\/]\S+|(?<![\p{L}\p{N}/])(?:\/Users\/|\/home\/|~\/)\S+/giu;
+/** O caminho entre aspas (19/12/2026, Jean: "o que ele colocar tem que entrar"): o que começa na raiz (C:\, \\, /,
+    ~/, smb://), o que tem barra e termina numa extensão, ou o nome de um arquivo de vídeo, som ou imagem, com espaço e
+    tudo; as aspas ficam fora da ficha. A data entre aspas ("20/12") não é caminho. */
+const RE_CAMINHO_ENTRE_ASPAS = new RegExp(
+  String.raw`(?<=["“])(?:(?:[A-Za-z]:[\\/]|\\\\|\/|~\/|(?:smb|afp):\/\/)[^"“”\n]+|[^"“”\n]*[\\/][^"“”\n]*\.[\p{L}\p{N}]{2,5}|[^"“”\n\\/]+\.(?:mov|mxf|wav|mp4|m4v|webm|aif|aiff|mp3|png|jpe?g|psd|aep|ai))(?=["”])`,
+  'giu',
+);
 /** O caminho da Mídia Central (o MC), com as pastas separadas por " / " e espaço nos nomes: "Projects / Main / … /
     CAP_077", até o fim da linha (#461). */
 const RE_CAMINHO_DO_MC = /\bProjects(?:[ \t]*\/[ \t]*[^/\n]*[^/\s])+/gu;
@@ -321,6 +329,7 @@ function pontosDepoisDoCorte(texto: string): FichaNoTexto[] {
 /** Os timecodes e os arquivos da rede do texto, na ordem, sem se sobrepor: o timecode dentro de um caminho é do caminho. */
 export function fichasDoTexto(texto: string): FichaNoTexto[] {
   const candidatas = [
+    ...achar(texto, RE_CAMINHO_ENTRE_ASPAS, 'arquivo'),
     ...achar(texto, RE_CAMINHO, 'arquivo'),
     ...achar(texto, RE_CAMINHO_DO_MC, 'arquivo'),
     ...achar(texto, RE_ARQUIVO_COM_ESPACO, 'arquivo'),
