@@ -139,13 +139,15 @@ export const ComentariosNoTexto = Extension.create({
           decorations(state) {
             const e = chaveDosComentarios.getState(state);
             if (!e?.faixas.size) return DecorationSet.empty;
+            const numeros = numerar(e);
             return DecorationSet.create(
               state.doc,
               [...e.faixas].flatMap(([id, f]) => {
                 const ativo = e.ativo === id ? ' ativo' : '';
                 const sugerido = e.sugeridos.get(id);
                 const fechado = !ativo && e.fechados.has(id) ? ' fechado' : '';
-                if (sugerido === undefined) return [Decoration.inline(f.de, f.ate, { class: `comentario-trecho${ativo}${fechado}`, 'data-comentario': id })];
+                const numero = numeros.get(id);
+                if (sugerido === undefined) return [Decoration.inline(f.de, f.ate, { class: `comentario-trecho${ativo}${fechado}`, 'data-comentario': id, ...(numero ? { 'data-numero': String(numero) } : {}) })];
                 // a sugestão (#196): o trecho de agora riscado e o sugerido inserido logo depois, como no controle de alterações
                 return [
                   Decoration.inline(f.de, f.ate, { class: `comentario-trecho sugestao-trecho ${CLASSE_DO_RISCADO}${ativo}`, 'data-comentario': id }),
@@ -182,6 +184,16 @@ export const definirFechados = (view: EditorView, fechados: string[]) => view.di
 export const ativarComentario = (view: EditorView, ativo: string | null) => view.dispatch(view.state.tr.setMeta(chaveDosComentarios, { ativo }).setMeta('addToHistory', false));
 /** Onde está cada comentário agora. */
 export const faixasDosComentarios = (state: EditorState) => chaveDosComentarios.getState(state)?.faixas ?? new Map<string, Faixa>();
+/** O número de cada comentário (19/12/2026: todo comentário é numerado): a ordem no texto, de cima para baixo. Sem número:
+    a sugestão da revisão, o que está sendo escrito e o que saiu do texto. */
+function numerar(e: Estado): Map<string, number> {
+  const ordem = [...e.faixas].filter(([id]) => id !== 'novo' && !e.sugeridos.has(id)).sort((a, b) => a[1].de - b[1].de || a[1].ate - b[1].ate);
+  return new Map(ordem.map(([id], i) => [id, i + 1]));
+}
+export const numerosDosComentarios = (state: EditorState) => {
+  const e = chaveDosComentarios.getState(state);
+  return e ? numerar(e) : new Map<string, number>();
+};
 /** As âncoras refeitas pela digitação daqui que ainda não foram guardadas. */
 export function ancorasRefeitas(state: EditorState): Record<string, Ancora> {
   const e = chaveDosComentarios.getState(state);

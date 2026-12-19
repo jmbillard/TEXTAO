@@ -23,8 +23,17 @@
    modo Folha, e o clique no trecho abre o balão de novo, na altura dele */
 .texto-escrita .comentario-trecho.fechado:not(:hover) { background: none; }
 .texto-escrita .comentario-trecho.fechado:not(:has(+ .comentario-trecho))::after {
-  content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 1px 0 2px; border-radius: 50%; vertical-align: 0.55em;
-  background: var(--comentario-ponto); animation: aparecer-fundo var(--medio) var(--suave) both;
+  content: attr(data-numero); display: inline-grid; place-items: center; box-sizing: border-box; min-width: 15px; height: 15px; margin: 0 1px 0 3px; padding: 0 4px;
+  border-radius: 8px; vertical-align: 0.35em; background: var(--comentario-ponto); color: var(--papel);
+  font: 700 9.5px/1 var(--sans); font-style: normal; letter-spacing: 0; text-transform: none; text-decoration: none;
+  animation: aparecer-fundo var(--medio) var(--suave) both;
+}
+/* o número do comentário (19/12/2026): todo comentário é numerado, na ordem do texto; no balão, a mesma marca do fechado,
+   no canto de cima (o comentário preso na folha usa a mesma) */
+.comentario-numero {
+  position: absolute; top: -7px; left: -7px; display: inline-grid; place-items: center; box-sizing: border-box; min-width: 18px; height: 18px; padding: 0 5px;
+  border-radius: 9px; background: var(--comentario-ponto); color: var(--papel); box-shadow: 0 0 0 2px var(--cartao);
+  font: 700 10.5px/1 var(--sans); pointer-events: none;
 }
 
 /* a sugestão da revisão (#196): o trecho de agora riscado e o sugerido inserido logo depois, como no controle de

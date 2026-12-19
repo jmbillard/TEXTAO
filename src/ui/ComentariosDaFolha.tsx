@@ -4,7 +4,7 @@ import type { Editor } from '@tiptap/react';
 import { comentar, decidirSugestao, lerComentarios, marcarVisto, ouvirComentarios, refazerAncoras, resolverComentario, responder, type ComentariosLidos } from '../dados/comentarios';
 import { aplicarSugestao } from '../editor/sugestoes';
 import { textoCorrido } from '../editor/comentarios';
-import { ancorasGuardadas, ancorasRefeitas, ancoraDaSelecao, ativarComentario, definirAncoras, definirFechados, faixasDosComentarios } from '../editor/comentarios';
+import { ancorasGuardadas, ancorasRefeitas, ancoraDaSelecao, ativarComentario, definirAncoras, definirFechados, faixasDosComentarios, numerosDosComentarios } from '../editor/comentarios';
 import { acharAncora, fiosDosComentarios, podeResolver, type Ancora, type Comentario, type Fio, type Quem } from '../modelo/comentarios';
 import type { Pessoa } from '../modelo/tipos';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
@@ -374,6 +374,8 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
 
   const pessoas = lidos?.pessoas ?? [];
   const quem = (c: string) => (c === NOVO ? null : (fios.find((f) => f.id === c) ?? null));
+  // 19/12/2026: todo comentário é numerado, na ordem do texto (o número vai no balão e na bolinha do fechado)
+  const numeros = editor && !editor.isDestroyed ? numerosDosComentarios(editor.state) : new Map<string, number>();
   const mostrar = larga ? comTrecho.filter((c) => c === aberto || !escondidos.has(c)) : comTrecho.filter((c) => c === aberto);
 
   const colunaDosBaloes = (
@@ -401,6 +403,7 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
             key={c}
             ref={ref}
             fio={f}
+            numero={numeros.get(c)}
             estilo={estilo}
             aberto={aberto === c}
             novo={!!novos[c] && !mexidos.has(c)}
@@ -458,6 +461,8 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
 
 interface PropsDoBalao {
   fio: Fio;
+  /** o número do comentário na folha (a ordem no texto); sem ele, sem a marca */
+  numero?: number;
   estilo?: React.CSSProperties;
   aberto: boolean;
   novo: boolean;
@@ -478,7 +483,7 @@ interface PropsDoBalao {
 }
 
 /** O balão de um fio: o comentário e as respostas; aberto, o responder e o resolver. */
-function BalaoDoFio({ fio, estilo, aberto, novo, pessoas, resolve, abrir, fechar, responder, resolver, avisar, citacao, decide, decidir, semTrecho, ref }: PropsDoBalao) {
+function BalaoDoFio({ fio, numero, estilo, aberto, novo, pessoas, resolve, abrir, fechar, responder, resolver, avisar, citacao, decide, decidir, semTrecho, ref }: PropsDoBalao) {
   const n = fio.respostas.length;
   const sugestao = !!fio.sugestao;
   return (
@@ -490,6 +495,11 @@ function BalaoDoFio({ fio, estilo, aberto, novo, pessoas, resolve, abrir, fechar
       aria-label={`${sugestao ? 'Sugestão' : 'Comentário'} de ${fio.autor.nome}`}
       onClick={() => !aberto && abrir()}
     >
+      {numero !== undefined && (
+        <span className="comentario-numero" aria-label={`Comentário ${numero}`}>
+          {numero}
+        </span>
+      )}
       {aberto && (
         <button type="button" className="balao-fechar" aria-label="Fechar o comentário" onClick={(e) => (e.stopPropagation(), fechar())}>
           <Icone nome="fechar" tam={13} traco={2} />

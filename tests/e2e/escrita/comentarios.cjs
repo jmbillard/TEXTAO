@@ -213,6 +213,8 @@ async function principal() {
     await marina.p.click('.texto-escrita .comentario-trecho');
     await marina.p.waitForSelector('.balao-comentario.ativo');
     const antesDeFechar = (await marina.p.locator('.balao-comentario.ativo').boundingBox()).y;
+    // todo comentário é numerado: o balão leva o número dele (o primeiro do texto, 1)
+    assert.equal((await marina.p.locator('.balao-comentario.ativo .comentario-numero').textContent()).trim(), '1', 'o número no balão');
     await marina.p.click('.balao-comentario.ativo .balao-fechar');
     await marina.p.waitForSelector('.comentarios-da-folha .balao-comentario', { state: 'detached' });
     await marina.p.waitForSelector('.texto-escrita .comentario-trecho.fechado');
@@ -220,7 +222,7 @@ async function principal() {
       const d = getComputedStyle(t, '::after');
       return { conteudo: d.content, fundo: d.backgroundColor, grifo: getComputedStyle(t).backgroundColor };
     });
-    assert.ok(ponto.conteudo !== 'none' && ponto.fundo !== 'rgba(0, 0, 0, 0)', `a bolinha amarela no fim do trecho (${JSON.stringify(ponto)})`);
+    assert.ok(ponto.conteudo === '"1"' && ponto.fundo !== 'rgba(0, 0, 0, 0)', `a bolinha amarela com o número no fim do trecho (${JSON.stringify(ponto)})`);
     assert.equal(await davi.p.locator('.comentarios-da-folha .balao-comentario').count(), 1, 'quem não fechou continua vendo o balão');
     await marina.p.mouse.move(5, 5);
     await capturar(marina.p, '05b-comentario-fechado-claro');
