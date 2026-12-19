@@ -517,6 +517,9 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
   // o botão do Trello se expande no hover, como as setas das Produções
   await p.locator('.topo .botao-do-trello').hover();
   await p.waitForFunction(() => document.querySelector('.topo .botao-do-trello .botao-que-se-expande-texto')?.getBoundingClientRect().width > 40, null, { timeout: 3000 });
+  // o logo do Trello antes do "Abrir no Trello" (19/12/2026: "coloca o icone antes do texto")
+  const ordemDoTrello = await p.locator('.topo .botao-do-trello').evaluate((b) => ({ logo: b.querySelector('svg').getBoundingClientRect().left, texto: b.querySelector('.botao-que-se-expande-texto').getBoundingClientRect().left }));
+  assert.ok(ordemDoTrello.logo < ordemDoTrello.texto, `o logo do Trello antes do texto (logo ${ordemDoTrello.logo}, texto ${ordemDoTrello.texto})`);
   await capturar(p, 'revisao-computador-claro-trello-no-hover');
   await p.mouse.move(5, 500);
   await p.locator('.topo .cu-titulo').click();
