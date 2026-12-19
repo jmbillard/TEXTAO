@@ -82,8 +82,11 @@ async function oDaMarina(navegador, url) {
 
   // o Novo roteiro: a folha com o cursor no texto, o título no topo, sem claquete
   await p.click('.novo-roteiro');
-  // o Novo roteiro começa pela etapa da claquete (Jean, 19/12): a linha em branco segue para a folha
-  await p.getByRole('button', { name: 'Seguir para a folha' }).click();
+  // o Novo roteiro começa pela etapa da claquete (Jean, 19/12): a linha em branco segue para a Decupagem, e a Dock volta
+  // ao workspace Escrita, o da folha de antes
+  await p.getByRole('button', { name: 'Seguir para a decupagem' }).click();
+  await p.waitForSelector('[data-dock-workspace="escrita"]');
+  await p.evaluate(() => document.querySelector('[data-dock-workspace="escrita"]').click());
   await p.waitForSelector('.folha-escrita');
   assert.match(p.url(), /#\/roteiros\/[\w-]+$/);
   await p.waitForFunction(() => document.activeElement?.closest('.texto-escrita') !== null);
@@ -275,8 +278,11 @@ async function noCelular(navegador, url, id) {
     if (tema === paresDaRodada().at(-1)[0]) {
       // o Novo roteiro no celular (na última volta: no escuro no visual, no claro na conferência): a folha com o cursor, salva sozinha
       await p.click('.novo-roteiro');
-      // o Novo roteiro começa pela etapa da claquete (Jean, 19/12): a linha em branco segue para a folha
-      await p.getByRole('button', { name: 'Seguir para a folha' }).click();
+      // o Novo roteiro começa pela etapa da claquete (Jean, 19/12): a linha em branco segue para a Decupagem, e a Dock volta
+      // ao workspace Escrita, o da folha de antes
+      await p.getByRole('button', { name: 'Seguir para a decupagem' }).click();
+      await p.waitForSelector('[data-dock-workspace="escrita"]');
+      await p.evaluate(() => document.querySelector('[data-dock-workspace="escrita"]').click());
       await p.waitForFunction(() => document.activeElement?.closest('.texto-escrita') !== null);
       await p.keyboard.type('LOC: a brasa no celular.', { delay: 20 });
       await salvou(p);

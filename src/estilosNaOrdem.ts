@@ -99,3 +99,5 @@ import './ui/pendencias.css';
 import './ui/marcaDoPalpite.css';
 import './ui/falta.css';
 import './ui/atracaoComFalta.css';
+// a Dock e as peças por cima da folha de escrita: por último, porque arrumam a folha e a lateral que já existem
+import './ui/folha/dockDoEditor.css';

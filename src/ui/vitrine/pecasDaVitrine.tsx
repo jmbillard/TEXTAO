@@ -1609,11 +1609,12 @@ export const VITRINE: Record<string, NaVitrine> = {
     ],
   },
   CampoDoCadastro: { grupo: 'campos', variacoes: [v('o campo', () => <CampoDoCadastro rotulo="Título" valor="Filme de Exemplo" guardar={async () => {}} />), v('número', () => <CampoDoCadastro rotulo="Ano" valor="2026" numero guardar={async () => {}} />)] },
+  PecasDaFolha: { grupo: 'campos', sem: 'Moram por cima da folha de escrita aberta (acham a folha, o roteiro e a sala dele pelo que a folha monta): a vitrine não tem a folha nem a sala.' },
   EtapaDaClaquete: {
     grupo: 'campos',
     nota: 'Nomes fictícios no lugar do cadastro. O Seguir não cria nada na vitrine.',
     variacoes: [
-      v('vazia, com o redator de quem entrou', () => <EtapaDaClaquete vocabulario={VOCAB_DA_ETAPA} redator="Ana Fictícia" seguir={nada} rotuloDoSeguir="Seguir para a folha" />),
+      v('vazia, com o redator de quem entrou', () => <EtapaDaClaquete vocabulario={VOCAB_DA_ETAPA} redator="Ana Fictícia" seguir={nada} rotuloDoSeguir="Seguir para a decupagem" />),
       v('o roteiro que volta, preenchido', () => (
         <EtapaDaClaquete vocabulario={VOCAB_DA_ETAPA} inicial={{ titulo: 'PROG(ESTREIA)', programa: 'Programa Fictício', redator: 'Ana Fictícia', praca: 'RJ', selo: 'A12', duracaoAlvoSeg: 30 }} seguir={nada} rotuloDoSeguir="Seguir para o roteiro" />
       )),
