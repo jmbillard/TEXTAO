@@ -57,7 +57,7 @@ function configuracao(app) {
   const daMaquina = lerJson(join(app.getPath('userData'), 'configuracao.json'));
   const env = process.env;
   return {
-    endereco: enderecoValido(env.PROMEIRO_URL) || enderecoValido(daMaquina.endereco) || enderecoValido(doExecutavel.endereco),
+    endereco: enderecoValido(env.PROMEIRO_URL) || enderecoValido(daMaquina.endereco),
     atualizacoes: enderecoValido(env.PROMEIRO_ATUALIZACOES) || enderecoValido(daMaquina.atualizacoes) || enderecoValido(doExecutavel.atualizacoes),
     teste: env.PROMEIRO_TESTE === '1' || daMaquina.teste === true,
   };

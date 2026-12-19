@@ -84,22 +84,24 @@ jobs:
             lipo -archs "$app/Contents/MacOS/PROMeiro"
           done
           for zip in dist/PROMeiro-mac-*.zip; do unzip -l "$zip" | grep -q 'PROMeiro.app/Contents/Info.plist'; done
-      - name: Abrir o app (Mac)
-        if: matrix.nome == 'mac'
+      - name: Abrir o app
         run: |
           # abre o app gerado e confere que a janela chega na página do primeiro acesso (sem endereço)
-          app="dist/mac-arm64/PROMeiro.app"
-          [ "$(uname -m)" = arm64 ] || app="dist/mac/PROMeiro.app"
-          "$app/Contents/MacOS/PROMeiro" --remote-debugging-port=9333 > abrir.log 2>&1 &
-          pid=$!
-          for i in $(seq 1 40); do
-            if curl -s http://127.0.0.1:9333/json/list | grep -q 'endereco.html'; then echo "abriu na página do endereço"; kill $pid; exit 0; fi
+          if [ "${{ matrix.nome }}" = windows ]; then
+            exe="dist/win-unpacked/PROMeiro.exe"
+          else
+            exe="dist/mac-arm64/PROMeiro.app/Contents/MacOS/PROMeiro"
+            [ "$(uname -m)" = arm64 ] || exe="dist/mac/PROMeiro.app/Contents/MacOS/PROMeiro"
+          fi
+          "$exe" --remote-debugging-port=9333 > abrir.log 2>&1 &
+          ok=0
+          for i in $(seq 1 60); do
+            if curl -s http://127.0.0.1:9333/json/list | grep -q 'endereco.html'; then ok=1; break; fi
             sleep 1
           done
-          kill $pid || true
-          cat abrir.log
-          curl -s http://127.0.0.1:9333/json/list || true
-          exit 1
+          curl -s http://127.0.0.1:9333/json/list | grep -o '"title": *"[^"]*"' || true
+          if [ "${{ matrix.nome }}" = windows ]; then taskkill //F //IM PROMeiro.exe > /dev/null 2>&1 || true; else pkill -x PROMeiro || true; fi
+          if [ $ok = 1 ]; then echo "abriu na página do endereço"; else cat abrir.log; exit 1; fi
       - uses: actions/upload-artifact@v5
         if: matrix.nome == 'windows'
         with:
