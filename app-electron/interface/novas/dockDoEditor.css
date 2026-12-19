@@ -187,29 +187,6 @@ html[data-pr-pela-barra] [class~='menu-da-folha'] { visibility: hidden !importan
 .pr-gramatica-dica strong { font-weight: 600; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.75; }
 [data-peca-nova='PilulaDoRedator'] [class~='perfil-botao'] { display: flex; align-items: center; }
 
-/* ---------- a etapa da claquete (Jean, 19/12): o começo de um roteiro novo, a linha livre em cima da claquete preta ---------- */
-.pr-etapa { width: min(640px, calc(100% - 48px)); margin: 48px auto 80px; display: grid; gap: 20px; }
-.pr-etapa-titulo { margin: 0; font: 400 40px/1.1 var(--serifa); color: var(--tinta); letter-spacing: -0.01em; }
-/* a linha: o campo de texto transparente em cima do espelho, que pinta o fundo de cada pedaço reconhecido */
-.pr-linha-livre { position: relative; border-bottom: 1.5px solid var(--regua-forte); transition: border-color var(--rapido) var(--suave); }
-.pr-linha-livre:focus-within { border-bottom-color: var(--tinta2); }
-.pr-linha-espelho, .pr-linha-campo { box-sizing: border-box; width: 100%; height: 52px; padding: 0 2px; font: 400 22px/52px var(--sans); letter-spacing: 0; white-space: pre; }
-.pr-linha-espelho { position: absolute; inset: 0; overflow: hidden; color: transparent; pointer-events: none; }
-.pr-linha-campo { position: relative; display: block; border: 0; outline: 0; background: transparent; color: var(--tinta); caret-color: var(--tinta); }
-.pr-linha-campo::placeholder { color: var(--tinta3); }
-/* cada pedaço reconhecido: o fundo na cor do campo, sem mudar a largura das letras */
-.pr-linha-achado { color: transparent; border-radius: 999px; background: color-mix(in srgb, var(--ultra) 16%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ultra) 16%, transparent); }
-.pr-linha-achado[data-campo='duracao'] { background: color-mix(in srgb, var(--edicao) 18%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--edicao) 18%, transparent); }
-.pr-linha-achado:is([data-campo='redator'], [data-campo='praca'], [data-campo='data'], [data-campo='selo'], [data-campo='claquete']) { background: color-mix(in srgb, var(--tinta) 10%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--tinta) 10%, transparent); }
-.pr-linha-sugestoes { position: absolute; z-index: 30; left: 0; top: calc(100% + 6px); width: min(380px, 100%); margin: 0; padding: 4px; list-style: none; border-radius: 12px; background: var(--cartao); box-shadow: var(--sombra-menu); }
-.pr-linha-sugestao { display: flex; align-items: baseline; gap: 10px; min-height: 36px; padding: 8px 10px; border-radius: 8px; cursor: pointer; font: 400 14px/1.3 var(--sans); color: var(--tinta); }
-.pr-linha-sugestao[aria-selected='true'] { background: var(--neutro); }
-.pr-linha-sugestao-campo { flex: none; width: 92px; font: 500 12px var(--sans); color: var(--tinta3); }
-.pr-linha-sugestao-valor { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.pr-etapa-claquete [class~='claquete'] { margin: 0; }
-.pr-etapa-acoes { display: flex; justify-content: flex-end; align-items: center; gap: 16px; }
-@media (max-width: 600px) { .pr-etapa { margin-top: 24px; } .pr-etapa-titulo { font-size: 32px; } .pr-linha-espelho, .pr-linha-campo { font-size: 18px; } }
-.pr-linha-achado[data-trocado] { background: none; box-shadow: none; text-decoration: line-through 1.5px; text-decoration-color: var(--tinta3); color: transparent; }
 
 /* a rolagem sem o elástico (Jean, 19/12: "o rodapé está participando da animação elástica do scroll"): dentro do quadro
    do protótipo, o fim da página não estica, e o topo, a Dock e o rodapé ficam parados, como no app aberto direto */
@@ -267,15 +244,4 @@ article > [data-peca-nova='DecupagemDoZero'] { margin: 0 0 18px; }
 .pr-decup-no-texto { font: 500 11.5px/1.3 var(--sans); color: var(--ok); padding: 0 6px; }
 article > [data-peca-nova='DecupagemDoZero']:not(:has(.pr-decup)) { display: none; }
 
-/* começar outro roteiro com um em andamento: o aviso e as três saídas na linha dos botões */
-.pr-etapa-confirmar { flex-wrap: wrap; }
-.pr-etapa-aviso { flex: 1 1 100%; margin: 0; text-align: right; font: 500 13.5px/1.4 var(--sans); color: var(--tinta); }
 
-/* a cápsula: o termo lido, em pílula, voa da linha até o campo da claquete, que acende ao receber (Jean, 19/12) */
-.pr-capsula-voando { position: fixed; z-index: 70; display: inline-flex; align-items: center; padding: 0 8px; margin-left: -6px; border-radius: 999px; transform-origin: left center; pointer-events: none; font: 400 22px/1 var(--sans); color: var(--tinta); background: color-mix(in srgb, var(--ultra) 30%, var(--papel)); box-shadow: var(--sombra-leve); white-space: nowrap; will-change: transform, opacity; }
-.pr-capsula-voando[data-campo='duracao'] { background: color-mix(in srgb, var(--edicao) 30%, var(--papel)); }
-.pr-capsula-voando:is([data-campo='redator'], [data-campo='praca'], [data-campo='data'], [data-campo='selo'], [data-campo='claquete']) { background: color-mix(in srgb, var(--tinta) 14%, var(--papel)); }
-.pr-etapa-claquete [class~='campo-c'].pr-campo-recebeu { animation: pr-recebeu 0.7s var(--suave); border-radius: 8px; }
-@keyframes pr-recebeu { 0% { background-color: color-mix(in srgb, var(--ultra) 32%, transparent); } 100% { background-color: transparent; } }
-.pr-etapa-claquete [class~='campo-c'].pr-campo-esperando > :not(small) { opacity: 0; }
-.pr-etapa-claquete [class~='campo-c'] > :not(small) { transition: opacity 0.18s var(--suave); }
