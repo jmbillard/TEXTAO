@@ -19,6 +19,9 @@ import { plural } from './util';
 import { Vagas } from './vagas';
 import './decupagemNaLateral.css';
 
+/** O caminho no meio do texto quebra depois das barras, e não no meio do nome do arquivo ("CAM_A_014" inteiro, Jean). */
+const quebraNasBarras = (texto: string): ReactNode => texto.split(/(?<=[\\/])(?=\S)/).map((p, i) => (i ? [<wbr key={i} />, p] : p));
+
 /* Os blocos de decupagem do roteiro (#228), na lateral da tela do roteiro (#248: a mesma na revisão e na leitura, à
    direita): o bloco, a entrada e a saída (cada uma com o copiar) e a observação; o clique no bloco leva à linha dele na
    folha. Sem nenhum, nada aparece. */
@@ -366,7 +369,7 @@ export function ListaDosTcs({ editor, lida, arrasta = false, comTrecho = false, 
                 <BolinhaDeEstado estado={t.vezes > 0 ? 'ok' : 'entrada'} />
                 <code className="decupagem-tc-tempo">{t.escrito || tcCurto(t.tc)}</code>
                 <span className="decupagem-tc-oque">
-                  {t.oque && <span className={t.tipo === 'imagem' ? 'decupagem-tc-imagem' : undefined}>{t.oque}</span>}
+                  {t.oque && <span className={t.tipo === 'imagem' ? 'decupagem-tc-imagem' : undefined}>{quebraNasBarras(t.oque)}</span>}
                   {t.quem && <small>{t.quem}</small>}
                   {o?.origem && (
                     <small className="decupagem-tc-origem">
