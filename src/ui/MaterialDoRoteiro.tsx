@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState, type DragEvent } from 'react';
+import { caminhoProposto, caminhoQueOTextoLe, chaveDoTamanho, tamanhoDoMaterial, tamanhoNaTela } from '../modelo/arquivoAdicionado';
 import { caminhoNaTela, comMontagem, montagemLimpa, type ArquivoDoRoteiro } from '../modelo/materialDoRoteiro';
 import { CartaoQueRecolhe } from './ArtesQueRecolhem';
 import { BotaoDeCopiar } from './CaminhosDaArte';
@@ -64,13 +65,126 @@ interface Props {
   alternar: () => void;
   ir: (a: ArquivoDoRoteiro) => void;
   avisar: (texto: string) => void;
+  /** o tamanho dos arquivos adicionados (a meta do roteiro), pela chave do caminho */
+  tamanhos?: Readonly<Record<string, number>>;
+  /** quem escreve: o adicionar arquivo, com a pasta proposta; o caminho entra no texto, no lugar do cursor */
+  adicionar?: { pasta: string; incluir: (caminho: string, tamanho: number) => void };
+}
+
+/** O adicionar arquivo (19/12/2026): o arquivo escolhido (ou largado em cima da lista) dá o nome e o tamanho; o
+    navegador não diz de que pasta ele veio, então o campo pede o caminho na rede, com a pasta proposta na frente. */
+function AdicionarArquivo({ pasta, incluir, escolhido, escolher }: NonNullable<Props['adicionar']> & { escolhido: File | null; escolher: (f: File | null) => void }) {
+  const seletor = useRef<HTMLInputElement>(null);
+  const [caminho, setCaminho] = useState('');
+  const [tentou, setTentou] = useState(false);
+  const [antes, setAntes] = useState<File | null>(null);
+  if (escolhido !== antes) {
+    setAntes(escolhido);
+    setCaminho(escolhido ? caminhoProposto(pasta, escolhido.name) : '');
+    setTentou(false);
+  }
+  const valido = caminhoQueOTextoLe(caminho);
+  if (!escolhido)
+    return (
+      <div className="material-adicionar">
+        <button
+          type="button"
+          className="botao-texto material-adicionar-botao"
+          title="Escolha o arquivo no computador ou arraste para a lista: o nome e o tamanho vêm dele, e você diz o caminho na rede."
+          onClick={() => seletor.current?.click()}
+        >
+          <Icone nome="mais" tam={14} traco={2.2} /> Adicionar arquivo
+        </button>
+        <input
+          ref={seletor}
+          type="file"
+          hidden
+          aria-hidden
+          tabIndex={-1}
+          onChange={(e) => {
+            const f = e.target.files?.[0] ?? null;
+            e.target.value = '';
+            escolher(f);
+          }}
+        />
+      </div>
+    );
+  return (
+    <form
+      className="material-adicionar material-adicionar-campo"
+      onSubmit={(e) => {
+        e.preventDefault();
+        setTentou(true);
+        if (!valido) return;
+        incluir(caminho.trim(), escolhido.size);
+        escolher(null);
+      }}
+    >
+      <p className="material-adicionar-arquivo">
+        <Icone nome="arquivo" tam={14} traco={1.9} />
+        <span className="material-nome">{escolhido.name}</span>
+        <small className="material-tamanho">{tamanhoNaTela(escolhido.size)}</small>
+      </p>
+      <input
+        value={caminho}
+        aria-label={`O caminho de ${escolhido.name} na rede`}
+        title="O caminho na rede, como a edição acha o arquivo: o navegador não diz de que pasta ele veio. Entra no texto onde o cursor estava."
+        aria-invalid={tentou && !valido ? true : undefined}
+        spellCheck={false}
+        autoComplete="off"
+        autoFocus
+        onChange={(e) => setCaminho(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            escolher(null);
+          }
+        }}
+      />
+      {tentou && !valido && (
+        <small className="material-adicionar-erro" role="alert">
+          Esse caminho não vira arquivo no texto: comece pelo servidor (\\…), /Volumes ou smb://, sem espaço.
+        </small>
+      )}
+      <span className="material-adicionar-acoes">
+        <button type="submit" className="botao">
+          Incluir no texto
+        </button>
+        <button type="button" className="botao-texto" onClick={() => escolher(null)}>
+          Cancelar
+        </button>
+      </span>
+    </form>
+  );
 }
 
 /** O cartão das pastas e dos arquivos do roteiro, na lateral (a cabeça dos cartões, a `CartaoQueRecolhe` em bloco). */
-export function MaterialDoRoteiro({ arquivos, edicao, recolhida, alternar, ir, avisar }: Props) {
+export function MaterialDoRoteiro({ arquivos, edicao, recolhida, alternar, ir, avisar, tamanhos, adicionar }: Props) {
   const montagem = edicao?.montagem ?? '';
-  // 19/12/2026: o subtítulo diz o que ainda pede algo (a confirmar, sem pasta, repetidos) ou em quantas pastas está o material
-  const estado = estadoDosArquivos(arquivos);
+  const [escolhido, escolher] = useState<File | null>(null);
+  const [sobre, setSobre] = useState(false);
+  // 19/12/2026: o subtítulo diz o tamanho do material (os adicionados) e o que ainda pede algo (a confirmar, sem pasta,
+  // repetidos) ou em quantas pastas ele está
+  const estado = estadoDosArquivos(arquivos, tamanhoDoMaterial(arquivos, tamanhos));
+  const comArquivo = (e: DragEvent) => [...e.dataTransfer.types].includes('Files');
+  const largar = adicionar && {
+    onDragOver: (e: DragEvent) => {
+      if (!comArquivo(e)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      setSobre(true);
+    },
+    onDragLeave: (e: DragEvent) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setSobre(false);
+    },
+    onDrop: (e: DragEvent) => {
+      if (!comArquivo(e)) return;
+      e.preventDefault();
+      setSobre(false);
+      const f = e.dataTransfer.files[0];
+      if (f) escolher(f);
+    },
+  };
   return (
     <CartaoQueRecolhe
       className="material-do-roteiro"
@@ -90,17 +204,22 @@ export function MaterialDoRoteiro({ arquivos, edicao, recolhida, alternar, ir, a
       alternar={alternar}
     >
       {edicao && <PontoDeMontagem valor={montagem} guardar={edicao.guardarMontagem} />}
+      <div className="material-corpo" data-sobre={sobre ? '' : undefined} {...largar}>
       {arquivos.length ? (
         <ul className="material-lista">
           {arquivos.map((a) => {
             const copiavel = comMontagem(a.caminho, montagem);
             const naFrente = copiavel !== a.caminho ? copiavel.slice(0, copiavel.length - a.caminho.length) : '';
             const pasta = a.caminho.slice(0, a.caminho.length - a.nome.length).replace(/[\\/\s]+$/, '');
+            const tamanho = tamanhos?.[chaveDoTamanho(a.caminho)];
             return (
               <li key={`${a.trecho}:${a.ini}`} className="material-item">
                 <button type="button" className="material-ir" title={`Ir ao trecho: ${a.caminho}`} onClick={() => ir(a)}>
                   <Icone nome={a.semPasta || /\.\w{2,4}$/.test(a.nome) ? 'arquivo' : 'pasta'} tam={14} traco={1.9} />
-                  <span className="material-nome">{a.nome}</span>
+                  <span className="material-nome">
+                    {a.nome}
+                    {tamanho ? <small className="material-tamanho">{tamanhoNaTela(tamanho)}</small> : null}
+                  </span>
                   {pasta && (
                     <small className="material-caminho">
                       {naFrente && (
@@ -127,6 +246,8 @@ export function MaterialDoRoteiro({ arquivos, edicao, recolhida, alternar, ir, a
       ) : (
         <p className="suave pequeno material-vazio">Os arquivos e os caminhos do texto aparecem aqui.</p>
       )}
+      {adicionar && <AdicionarArquivo {...adicionar} escolhido={escolhido} escolher={escolher} />}
+      </div>
     </CartaoQueRecolhe>
   );
 }

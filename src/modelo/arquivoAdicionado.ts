@@ -1,0 +1,60 @@
+import { caminhoNaTela, type ArquivoDoRoteiro } from './materialDoRoteiro';
+import { fichasDoTexto } from './trecho';
+
+/* O arquivo que quem escreve adiciona pelos Arquivos (19/12/2026, Jean: "é na hora de adicioná-lo… registra o nome, o
+   tamanho e pede o caminho"): o navegador dá o nome e o tamanho do arquivo escolhido, mas não a pasta de onde ele veio;
+   o caminho na rede a pessoa diz (no app de mesa, um dia, ele vem junto). O caminho entra no texto, onde vira a ficha
+   do arquivo como qualquer caminho escrito; o tamanho fica na meta do roteiro, pela chave do caminho. */
+
+/** A chave do tamanho guardado: o caminho como a lista o mostra, sem diferença de caixa. */
+export const chaveDoTamanho = (caminho: string) => caminhoNaTela(caminho).toLowerCase();
+
+const separadorDe = (c: string) => (c.includes('\\') ? '\\' : '/');
+const semBarraNoFim = (c: string) => c.replace(/[\\/\s]+$/, '');
+
+/** A pasta para propor ao arquivo novo: a do último arquivo citado com pasta (a confirmada antes da a confirmar). */
+export function pastaParaOAdicionado(arquivos: readonly ArquivoDoRoteiro[]): string {
+  const comPasta = arquivos.filter((a) => !a.semPasta && a.caminho !== a.nome);
+  const a = [...comPasta].reverse().find((x) => !x.aConfirmar) ?? comPasta[comPasta.length - 1];
+  return a ? semBarraNoFim(a.caminho.slice(0, a.caminho.length - a.nome.length)) : '';
+}
+
+/** O caminho proposto: a pasta, a barra dela e o nome do arquivo; sem pasta, só o nome. */
+export const caminhoProposto = (pasta: string, nome: string) => (pasta ? `${semBarraNoFim(pasta)}${separadorDe(pasta)}${nome}` : nome);
+
+/** O caminho escrito vira uma ficha de arquivo inteira no texto? (o servidor com \\, o /Volumes, o smb://, o Projects/
+    do MC ou o nome de vídeo e som solto). Sem isso, ele entraria no texto como palavra solta, fora da lista. */
+export function caminhoQueOTextoLe(caminho: string): boolean {
+  const c = caminho.trim();
+  if (!c) return false;
+  const f = fichasDoTexto(c);
+  return f.length === 1 && f[0].tipo === 'arquivo' && f[0].ini === 0 && f[0].fim === c.length;
+}
+
+/** O tamanho como se lê: em KB, MB, GB ou TB (de 1000 em 1000, como o Finder e o Explorer mostram o disco). */
+export function tamanhoNaTela(bytes: number): string {
+  const unidades = ['bytes', 'KB', 'MB', 'GB', 'TB'];
+  let n = Math.max(0, bytes);
+  let u = 0;
+  while (n >= 1000 && u < unidades.length - 1) {
+    n /= 1000;
+    u++;
+  }
+  const casas = u === 0 || n >= 10 ? 0 : 1;
+  return `${n.toLocaleString('pt-BR', { maximumFractionDigits: casas, minimumFractionDigits: 0 })} ${unidades[u]}`;
+}
+
+/** O tamanho do material citado agora: a soma dos tamanhos guardados dos caminhos que estão no texto (cada um uma vez). */
+export function tamanhoDoMaterial(arquivos: readonly { caminho: string }[], tamanhos: Readonly<Record<string, number>> | undefined): number {
+  if (!tamanhos) return 0;
+  const vistos = new Set(arquivos.map((a) => chaveDoTamanho(a.caminho)));
+  let total = 0;
+  for (const k of vistos) if (Number.isFinite(tamanhos[k]) && tamanhos[k] > 0) total += tamanhos[k];
+  return total;
+}
+
+/** O texto que entra no lugar do cursor: o caminho com um espaço de cada lado, se ele colaria na palavra vizinha. */
+export function textoParaInserir(caminho: string, antes: string, depois: string): string {
+  const c = caminho.trim();
+  return `${antes && !/\s$/.test(antes) ? ' ' : ''}${c}${depois && !/^\s/.test(depois) ? ' ' : ''}`;
+}

@@ -1,6 +1,7 @@
 import { atracaoEExibicao } from '../modelo/progressoDaClaquete';
 import { acharPrograma, programasConhecidos } from '../modelo/vocabularios';
 import { estadoDasArtes } from '../modelo/estadoDasListas';
+import { chaveDoTamanho, pastaParaOAdicionado, textoParaInserir } from '../modelo/arquivoAdicionado';
 import { propostaDaClaquete } from '../modelo/enviar';
 import { useMemo, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/core';
@@ -83,9 +84,9 @@ export function LadoDaEscrita({ id, comEnvios, vezDosEnvios, aoLerEnvios, editor
   return (
     <aside ref={eu} className="escrita-lado" aria-label="Ao lado do roteiro" data-edicao={edicao ? '' : undefined}>
       {claquete && editor && <ClaqueteDaFolha editor={editor} {...claquete} />}
-      {edicao && editor && <MaterialDoLado editor={editor} edicao avisar={avisar} />}
+      {edicao && editor && <MaterialDoLado editor={editor} edicao avisar={avisar} meta={claquete?.meta} />}
       {editor && <CartaoDoTempo editor={editor} duracaoAlvoSeg={duracaoAlvoSeg} />}
-      {!edicao && editor && <MaterialDoLado editor={editor} avisar={avisar} />}
+      {!edicao && editor && <MaterialDoLado editor={editor} avisar={avisar} meta={claquete?.meta} mudarMeta={escreve ? claquete?.mudarMeta : undefined} />}
       {comEnvios && <EnviosDaEscrita id={id} vez={vezDosEnvios} aoLer={aoLerEnvios} />}
       {editor && <ArtesDaEscrita editor={editor} escreve={escreve} arteAberta={arteAberta} abrirArte={abrirArte} />}
       {decupagem ? <DecupagemNaLateral editor={editor} edicao={!!edicao} {...decupagem} /> : edicao && editor && <DecupagemDoAprovado editor={editor} />}
@@ -179,7 +180,7 @@ const montagemGuardada = () => {
 
 /** O Material da edição, aberto de começo, com o ponto de montagem deste computador; para quem escreve e lê, os
     Arquivos (#460), depois do Tempo, recolhidos de começo. O clique leva ao trecho. */
-function MaterialDoLado({ editor, edicao = false, avisar }: { editor: Editor; edicao?: boolean; avisar: (texto: string) => void }) {
+function MaterialDoLado({ editor, edicao = false, avisar, meta, mudarMeta }: { editor: Editor; edicao?: boolean; avisar: (texto: string) => void; meta?: Meta; mudarMeta?: (parte: Partial<Meta>) => void }) {
   const doc = useDocDoEditor(editor).json;
   const arquivos = useMemo(() => arquivosDoRoteiro(doc), [doc]);
   const [recolhido, alternar] = useRecolhidoNoNavegador(edicao ? 'promeiro:escrita.material' : 'promeiro:escrita.arquivos', edicao);
@@ -196,7 +197,27 @@ function MaterialDoLado({ editor, edicao = false, avisar }: { editor: Editor; ed
     const pos = posDoTrecho(editor.state.doc, a.trecho);
     if (pos !== null) irAoTrecho(editor, pos);
   };
-  return <MaterialDoRoteiro arquivos={arquivos} edicao={edicao ? { montagem, guardarMontagem } : undefined} recolhida={recolhido} alternar={alternar} ir={ir} avisar={avisar} />;
+  // o arquivo adicionado (19/12/2026): o caminho entra no texto onde o cursor estava; o tamanho, na meta do roteiro
+  const incluir = (caminho: string, tamanho: number) => {
+    const { from, to } = editor.state.selection;
+    const doc = editor.state.doc;
+    const texto = textoParaInserir(caminho, doc.textBetween(Math.max(0, from - 1), from, '\n', ' '), doc.textBetween(to, Math.min(doc.content.size, to + 1), '\n', ' '));
+    editor.chain().focus().insertContentAt({ from, to }, texto).run();
+    if (mudarMeta) mudarMeta({ tamanhos: { ...meta?.tamanhos, [chaveDoTamanho(caminho)]: tamanho } });
+    avisar(`${caminho.split(/[\\/]/).pop()} entrou no texto.`);
+  };
+  return (
+    <MaterialDoRoteiro
+      arquivos={arquivos}
+      edicao={edicao ? { montagem, guardarMontagem } : undefined}
+      recolhida={recolhido}
+      alternar={alternar}
+      ir={ir}
+      avisar={avisar}
+      tamanhos={meta?.tamanhos}
+      adicionar={mudarMeta && !edicao ? { pasta: pastaParaOAdicionado(arquivos), incluir } : undefined}
+    />
+  );
 }
 
 /** A Decupagem do último aprovado: todo TC, com a origem; aberta de começo. */

@@ -127,6 +127,9 @@ export interface Meta {
   jaExistem?: ArteDoAcervo[];
   /** Artes que quem revisa marcou como "já existe" (pela chave): ficam no texto, saem do checklist e não entram no acervo. */
   jaExiste?: string[];
+  /** O tamanho dos arquivos adicionados pelos Arquivos da escrita (19/12/2026), em bytes, pela chave do caminho
+      (`chaveDoTamanho`): o navegador lê o tamanho do arquivo escolhido; o caminho escrito à mão não tem. */
+  tamanhos?: Record<string, number>;
   /** Artes que quem revisa decidiu não produzir (pela chave): ficam no texto, saem do checklist, sem dizer que existem. */
   naoProduzir?: string[];
   /** #372: as artes fora do texto que quem revisa incluiu pelo "+ arte" antes de o card existir (um QR Code, a proposta

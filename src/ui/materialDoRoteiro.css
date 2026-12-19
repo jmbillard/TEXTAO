@@ -43,3 +43,20 @@
   .pagina-escrita:not(.modo-folha) .escrita > .escrita-lado[data-edicao] > * { order: -2; }
   .pagina-escrita:not(.modo-folha) .escrita > .escrita-lado[data-edicao] > .claquete-da-escrita { order: -1; }
 }
+
+/* O tamanho do arquivo adicionado (19/12/2026), depois do nome; o adicionar arquivo no fim da lista, que também
+   recebe o arquivo largado em cima dela. */
+.material-tamanho { margin-left: 8px; font: 400 11.5px/1.3 var(--sans); color: var(--tinta3); white-space: nowrap; }
+.material-corpo { border-radius: 8px; transition: background-color 0.14s var(--suave); }
+.material-corpo[data-sobre] { background: color-mix(in srgb, var(--ultra) 10%, transparent); outline: 1.5px dashed var(--ultra); outline-offset: 2px; }
+.material-adicionar { padding: 8px 0 2px; }
+.material-lista + .material-adicionar, .material-vazio + .material-adicionar { border-top: 1px solid var(--regua); }
+.material-adicionar-botao { display: inline-flex; align-items: center; gap: 6px; }
+.material-adicionar-campo { display: grid; gap: 8px; }
+.material-adicionar-arquivo { display: flex; align-items: center; gap: 8px; margin: 0; min-width: 0; color: var(--tinta); }
+.material-adicionar-arquivo svg { flex: none; color: var(--tinta3); }
+.material-adicionar-campo input { font: 400 12.5px/1.3 var(--mono); width: 100%; box-sizing: border-box; }
+.material-adicionar-erro { font: 400 11.5px/1.35 var(--sans); color: var(--falta); }
+.material-adicionar-acoes { display: flex; align-items: center; gap: 12px; }
+@media (prefers-reduced-motion: reduce) { .material-corpo { transition: none; } }
+.material-adicionar-campo input[aria-invalid='true'] { border-color: var(--falta); }

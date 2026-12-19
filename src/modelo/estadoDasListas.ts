@@ -1,7 +1,8 @@
 /* A linha embaixo do título de cada lista da lateral da escrita (19/12/2026, Jean: "o subtítulo das listas precisa ser
    mais útil, como 2 artes ainda sem tipo"): o que ainda pede algo de quem escreve, tirado do roteiro de agora; sem nada
-   pendente, o resumo do que a lista tem. O tamanho do material não entra: os caminhos de rede escritos no texto não
-   dizem o tamanho dos arquivos no navegador. */
+   pendente, o resumo do que a lista tem. O tamanho do material vem dos arquivos adicionados pelos Arquivos (o nome e o
+   tamanho lidos do arquivo escolhido): o caminho só escrito no texto não diz o tamanho no navegador. */
+import { tamanhoNaTela } from './arquivoAdicionado';
 
 const contar = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
@@ -15,18 +16,21 @@ export function estadoDasArtes(artes: readonly { subtipo: string; vezes: number 
   return artes.length === 1 ? 'com tipo' : 'todas com tipo';
 }
 
-/** Os arquivos citados: os caminhos a confirmar, os sem pasta, os repetidos; sem pendência, em quantas pastas estão. */
-export function estadoDosArquivos(arquivos: readonly { caminho: string; nome: string; aConfirmar: boolean; semPasta: boolean }[]): string {
+/** Os arquivos citados: o tamanho do material (quando há arquivo adicionado com tamanho), depois os caminhos a
+    confirmar, os sem pasta ou os repetidos; sem tamanho e sem pendência, em quantas pastas estão. */
+export function estadoDosArquivos(arquivos: readonly { caminho: string; nome: string; aConfirmar: boolean; semPasta: boolean }[], bytes = 0): string {
   if (!arquivos.length) return 'nenhum citado';
+  const material = bytes > 0 ? `${tamanhoNaTela(bytes)} de material` : '';
+  const com = (pendencia: string) => (material ? `${material} · ${pendencia}` : pendencia);
   const aConfirmar = arquivos.filter((a) => a.aConfirmar).length;
-  if (aConfirmar) return `${contar(aConfirmar, 'caminho', 'caminhos')} a confirmar`;
+  if (aConfirmar) return com(`${contar(aConfirmar, 'caminho', 'caminhos')} a confirmar`);
   const semPasta = arquivos.filter((a) => a.semPasta).length;
-  if (semPasta) return `${contar(semPasta, 'arquivo', 'arquivos')} sem pasta`;
+  if (semPasta) return com(`${contar(semPasta, 'arquivo', 'arquivos')} sem pasta`);
   const vistos = new Map<string, number>();
   for (const a of arquivos) vistos.set(a.caminho.toLowerCase(), (vistos.get(a.caminho.toLowerCase()) ?? 0) + 1);
   const repetidos = [...vistos.values()].filter((n) => n > 1).length;
   const pastas = new Set(arquivos.map((a) => a.caminho.slice(0, a.caminho.length - a.nome.length).replace(/[\\/\s]+$/, '').toLowerCase()).filter(Boolean)).size;
-  const emPastas = pastas ? `em ${contar(pastas, 'pasta', 'pastas')}` : 'caminhos completos';
+  const emPastas = material || (pastas ? `em ${contar(pastas, 'pasta', 'pastas')}` : 'caminhos completos');
   return repetidos ? `${emPastas} · ${contar(repetidos, 'citado', 'citados')} mais de uma vez` : emPastas;
 }
 
