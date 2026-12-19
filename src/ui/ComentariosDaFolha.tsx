@@ -346,7 +346,9 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
   });
   const faixas = editor && !editor.isDestroyed ? faixasDosComentarios(editor.state) : new Map();
   const comTrecho = [...fios.filter((f) => faixas.has(f.id)).map((f) => f.id), ...(novo && faixas.has(NOVO) ? [NOVO] : [])];
-  const semTrecho = fios.filter((f) => !faixas.has(f.id));
+  // o preso num ponto da folha (o pino, do app de mesa): não tem trecho no texto, mas também não saiu dele
+  const presos = fios.filter((f) => !!f.ancora?.pino);
+  const semTrecho = fios.filter((f) => !faixas.has(f.id) && !f.ancora?.pino);
   const aberto = novo ? NOVO : ativo;
   useLayoutEffect(() => {
     const col = coluna.current;
@@ -440,6 +442,31 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
   return (
     <>
       {celular && typeof document !== 'undefined' ? createPortal(colunaDosBaloes, document.body) : colunaDosBaloes}
+      {presos.length > 0 && (
+        <section className="comentarios-sem-trecho comentarios-presos" aria-label="Comentários presos num ponto da folha">
+          <h3>Presos num ponto da folha</h3>
+          {presos.map((f) => (
+            <BalaoDoFio
+              key={f.id}
+              fio={f}
+              aberto={ativo === f.id}
+              novo={!!novos[f.id] && !mexidos.has(f.id)}
+              pessoas={pessoas}
+              resolve={podeResolver({
+                autorDoComentario: f.autor.email === eu?.email,
+                escreve,
+              })}
+              abrir={() => abrir(f.id)}
+              fechar={() => setAtivo(null)}
+              responder={(t) => enviarResposta(f.id, t)}
+              resolver={() => resolver(f)}
+              decide={false}
+              decidir={(acao) => decidir(f, acao)}
+              avisar={avisar}
+            />
+          ))}
+        </section>
+      )}
       {semTrecho.length > 0 && (
         <section className="comentarios-sem-trecho" aria-label="Comentários cujo trecho saiu do texto">
           <h3>O trecho destes comentários saiu do texto</h3>
