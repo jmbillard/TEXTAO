@@ -235,7 +235,7 @@ async function perguntaQualDosDois(p) {
   await p.keyboard.press('3');
   await p.waitForSelector('.menu-do-comentario', { state: 'detached' });
   assert.equal((await tipos(p)).at(-1), 'comentario', 'o recado para o design');
-  assert.match(await p.locator('.margem-dos-tipos .tipo-na-margem').last().innerText(), /RECADO/);
+  assert.match(await p.locator('.margem-dos-tipos .tipo-na-margem').last().innerText(), /DESIGN/);
 
   // o recado para a produção, pela seta
   await fim();

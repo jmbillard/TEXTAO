@@ -845,8 +845,19 @@ export function EscritaNaFolha({
       e.preventDefault();
       const p = editor.view.posAtCoords({ left: e.clientX, top: e.clientY });
       const { from, to } = editor.state.selection;
-      if (p && (from === to || p.pos < from || p.pos > to)) editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, p.pos)));
-      setMenuDaFolha({ x: e.clientX, y: e.clientY, toque: toque() });
+      const dentro = !!p && from !== to && p.pos >= from && p.pos <= to;
+      if (p && !dentro) editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, p.pos)));
+      // o clique direito no selecionado (19/12/2026, o polimento do menu): o menu abre embaixo da última linha da
+      // seleção, ou em cima da primeira, sem cobrir o que vai ser marcado
+      let lugar: { y: number; embaixo?: number } = { y: e.clientY };
+      if (dentro) {
+        try {
+          lugar = { y: editor.view.coordsAtPos(from).top - 6, embaixo: editor.view.coordsAtPos(to, -1).bottom + 6 };
+        } catch {
+          // fora do texto: fica no clique
+        }
+      }
+      setMenuDaFolha({ x: e.clientX, ...lugar, toque: toque() });
     };
     const pedido = (e: Event) => setMenuDaFolha({ ...(e as CustomEvent<{ x: number; y: number; embaixo?: number }>).detail, paraCima: true, toque: toque() });
     // o Ctrl+C e o Ctrl+X da folha também vão para a prancheta do app

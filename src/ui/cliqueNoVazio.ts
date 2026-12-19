@@ -10,6 +10,9 @@ import { ondeOCliqueCai, type CaixaDoTrecho } from '../modelo/cliqueNoVazio';
    título e a claquete da folha. */
 
 const COM_CLIQUE_PROPRIO = 'button, a, input, textarea, select, label, [role="button"], [role="menu"], [role="dialog"], [role="listbox"], img, .ficha-do-texto, .celula-vazia, .folha-escrita-cabeca, .tc-no-video, [contenteditable="false"]';
+/* o que mora na folha mas não é o texto (a revisão termonuclear, 19/12): o balão e a coluna dos comentários e a
+   Decupagem da vista Folha. O clique ali seleciona e copia o que está escrito, sem mexer no cursor nem criar trecho */
+const FORA_DO_TEXTO = '.comentarios-da-folha, .balao-comentario, .decupagem, table, aside';
 
 /** A caixa do trecho para o clique: na largura dele (a coluna), mas só da primeira à última linha do texto (sem o recuo
     de cima e de baixo, nem o resto da célula esticada das Colunas). Sem texto medido, a caixa inteira. */
@@ -74,7 +77,7 @@ export function useCliqueNoVazio(editor: Editor | null) {
     const baixo = (e: MouseEvent) => {
       if (e.button !== 0 || e.defaultPrevented || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || !editor.isEditable) return;
       const alvo = e.target instanceof Element ? e.target : null;
-      if (!alvo || alvo.closest(COM_CLIQUE_PROPRIO)) return;
+      if (!alvo || alvo.closest(COM_CLIQUE_PROPRIO) || alvo.closest(FORA_DO_TEXTO)) return;
       const trechos = [...texto.querySelectorAll<HTMLElement>(':scope > p')];
       const caixas = trechos.map(caixaDoTexto);
       // nas linhas de um trecho, o navegador já põe o cursor; no recuo dele (nas Colunas, a célula esticada até a
@@ -106,10 +109,7 @@ export function useCliqueNoVazio(editor: Editor | null) {
         view.dispatch(view.state.tr.setSelection(TextSelection.create(doc, fim)));
         view.focus();
         // o último trecho com texto ganha a linha nova pelo Enter do próprio editor (o tipo do trecho seguinte vem dele)
-        if (ultimo && ultimo.textContent.trim()) {
-          const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
-          if (!view.someProp('handleKeyDown', (f) => f(view, enter))) editor.commands.splitBlock();
-        }
+        if (ultimo && ultimo.textContent.trim()) editor.commands.keyboardShortcut('Enter');
         return;
       }
       const el = trechos[onde.trecho];

@@ -52,6 +52,9 @@ function quadroEscuro(v: HTMLVideoElement): boolean {
   }
 }
 
+/** A miniatura guardada na meta que pode abrir: só JPEG ou PNG em data URL, até 120 KB de texto. */
+const miniaturaGuardadaValida = (m?: string): m is string => !!m && /^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(m) && m.length <= 120_000;
+
 /** A miniatura: o quadro do vídeo, a imagem, a guardada ou a moldura vazia com o ícone do vídeo. */
 function Miniatura({ arquivo, dados, ler }: { arquivo?: File; dados: DadosDoArquivo; ler: (parte: Partial<DadosDoArquivo>) => void }) {
   const previa = arquivo ? previaDoArquivo(arquivo.name, arquivo.type) : null;
@@ -66,7 +69,9 @@ function Miniatura({ arquivo, dados, ler }: { arquivo?: File; dados: DadosDoArqu
     setUrl(u);
     return () => URL.revokeObjectURL(u);
   }, [arquivo, previa]);
-  const guardada = !arquivo && dados.miniatura;
+  // a guardada só vale como imagem em data URL, do tamanho que a miniatura tem: um endereço de fora na meta (um pixel
+  // de rastreio, a revisão termonuclear de 19/12) ou uma imagem enorme não abrem
+  const guardada = !arquivo && miniaturaGuardadaValida(dados.miniatura);
   const ehImagem = previaDoArquivo(dados.nome, dados.tipo ?? '') === 'imagem';
   return (
     // a moldura de filme (Jean, 19/12) em volta do vídeo e do quadro vazio; a imagem fica sem ela

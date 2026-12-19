@@ -264,7 +264,17 @@ export function mudarVisao(editor: Editor, visao: Visao, junto?: () => void) {
   const { view } = editor;
   if ((chave.getState(view.state)?.ativo ?? false) === (visao === 'colunas')) return junto?.();
   const antes = medir(view);
-  const ancora = acharAncora([...view.dom.children].filter((el): el is HTMLElement => el instanceof HTMLElement));
+  const blocos = [...view.dom.children].filter((el): el is HTMLElement => el instanceof HTMLElement);
+  // o trecho do cursor, se está na tela; senão, o do meio da tela (o que se lê), não o do alto
+  let doCursor: HTMLElement | null = null;
+  try {
+    const { node } = view.domAtPos(view.state.selection.from);
+    const el = node instanceof HTMLElement ? node : node.parentElement;
+    doCursor = blocos.find((b) => b === el || b.contains(el)) ?? null;
+  } catch {
+    // sem posição: o do meio
+  }
+  const ancora = acharAncora(blocos, { preferido: doCursor, noMeio: true });
   view.dispatch(view.state.tr.setMeta(chave, visao === 'colunas').setMeta('addToHistory', false));
   junto?.();
   // o trecho à vista fica no lugar da tela (a rolagem anda o tanto que ele andou); o FLIP parte de onde cada um estava
@@ -543,7 +553,7 @@ export const NO_OUTRO_LADO: Record<Lado, readonly NoOutroLado[]> = {
     { id: 'producao', nome: 'Produção', tipo: 'producao' },
     { id: 'timecode', nome: 'Timecode', tipo: 'edicao' },
     { id: 'arquivo', nome: 'Arquivo na rede', tipo: 'edicao' },
-    { id: 'recado', nome: 'Recado', tipo: 'comentario' },
+    { id: 'recado', nome: 'Design', tipo: 'comentario' },
   ],
   audio: [
     { id: 'locucao', nome: 'Locução', tipo: 'locucao' },

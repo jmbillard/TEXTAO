@@ -56,16 +56,6 @@ const FOLGA = 8;
 /** A linha da explicação quando nenhuma opção do grupo está apontada nem marcada. */
 const SEM_EXPLICACAO = "Passe o mouse numa opção para ver o que ela faz.";
 
-/**
- * O menu de contexto (o clique direito) no ponto do clique, por cima de tudo (no corpo da página, fora do card que pode
- * estar se mexendo), e sempre dentro da janela: sem lugar embaixo, abre para cima; mais alto que a janela, rola por
- * dentro. O primeiro item recebe o foco e as setas andam pelos itens; fecha no clique fora, no Esc, quando a janela
- * muda de largura e ao escolher um item.
- *
- * #460: com `ativo`, é a lista do menu do "/" (`listbox`): quem abre cuida das teclas, do fechar e do lugar; o menu só
- * marca o item ativo, o mantém à vista e avisa o mouse (`apontar`). `topo` e `pe` vão fora da parte que rola; `noLugar`
- * põe o menu onde ele está na página (no `x` e `y` do pai), sem o portal.
- */
 /** Onde o menu solto abre (19/12/2026): do lado preferido quando cabe (embaixo do `y`, ou em cima dele com
     `prefere: 'cima'`), senão do outro lado quando ali cabe; sem caber em nenhum, do lado com mais espaço, na altura
     desse lado (o menu rola por dentro). Embaixo começa em `yEmbaixo` (o pé do que não pode ser coberto, como a barra
@@ -81,6 +71,16 @@ export function ladoDoMenu({ y, natural, pe, folga, prefere = 'baixo', yEmbaixo 
   return embaixo >= emCima ? baixo(embaixo) : cima(emCima);
 }
 
+/**
+ * O menu de contexto (o clique direito) no ponto do clique, por cima de tudo (no corpo da página, fora do card que pode
+ * estar se mexendo), e sempre dentro da janela: sem lugar embaixo, abre para cima; mais alto que a janela, rola por
+ * dentro. O primeiro item recebe o foco e as setas andam pelos itens; fecha no clique fora, no Esc, quando a janela
+ * muda de largura e ao escolher um item.
+ *
+ * #460: com `ativo`, é a lista do menu do "/" (`listbox`): quem abre cuida das teclas, do fechar e do lugar; o menu só
+ * marca o item ativo, o mantém à vista e avisa o mouse (`apontar`). `topo` e `pe` vão fora da parte que rola; `noLugar`
+ * põe o menu onde ele está na página (no `x` e `y` do pai), sem o portal.
+ */
 export function MenuDeContexto({
   x,
   y,

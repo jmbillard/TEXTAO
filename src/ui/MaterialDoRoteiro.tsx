@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { caminhoProposto, chaveDoTamanho, EVENTO_DO_MATERIAL_SOLTO, tamanhoDoMaterial, tamanhoNaTela, type MaterialSolto } from '../modelo/arquivoAdicionado';
 import type { DadosDoArquivo } from '../modelo/tipos';
 import { DialogoDoArquivo } from './DialogoDoArquivo';
-import { caminhoNaTela, comMontagem, montagemLimpa, type ArquivoDoRoteiro } from '../modelo/materialDoRoteiro';
+import { caminhoNaTela, comMontagem, montagemLimpa, pastaDe, type ArquivoDoRoteiro } from '../modelo/materialDoRoteiro';
 import { CartaoQueRecolhe } from './ArtesQueRecolhem';
 import { BotaoDeCopiar } from './CaminhosDaArte';
 import { Icone } from './icones';
@@ -176,7 +176,7 @@ export function MaterialDoRoteiro({ arquivos, edicao, recolhida, alternar, ir, a
           {arquivos.map((a) => {
             const copiavel = comMontagem(a.caminho, montagem);
             const naFrente = copiavel !== a.caminho ? copiavel.slice(0, copiavel.length - a.caminho.length) : '';
-            const pasta = a.caminho.slice(0, a.caminho.length - a.nome.length).replace(/[\\/\s]+$/, '');
+            const pasta = pastaDe(a);
             const tamanho = dados?.[chaveDoTamanho(a.caminho)]?.tamanho;
             return (
               <li key={`${a.trecho}:${a.ini}`} className="material-item">

@@ -154,7 +154,8 @@ function ClaqueteDaFolha({ editor, meta, autor, trocar, mudarTitulo, mudarMeta, 
       mudarMeta &&
       ((nome) => {
         const p = programasConhecidos().find((x) => x.nome.toLowerCase() === nome.trim().toLowerCase());
-        mudarMeta({ programa: nome, semAtracao: !nome.trim(), ...(p ? { tipoPrograma: p.tipo } : {}) });
+        // a atração escrita livre, fora da lista, não leva o tipo da anterior (a revisão termonuclear, 19/12)
+        mudarMeta({ programa: nome, semAtracao: !nome.trim(), tipoPrograma: p ? p.tipo : 'outro' });
       }),
     // o redator de quem escreve é o da meta (o roteiro nasce com o nome de quem o criou): "Deixar em branco" fica em
     // branco, sem voltar ao autor (Jean, 19/12)
@@ -173,7 +174,8 @@ function ClaqueteDaFolha({ editor, meta, autor, trocar, mudarTitulo, mudarMeta, 
   };
   // 19/12/2026: a atração e a exibição lidas da claquete do título enquanto se escreve (antes, só depois do envio)
   const { programa, dataExibicao } = atracaoEExibicao(meta);
-  return <Claquete dados={{ claquete: meta.titulo || meta.claquete, redator: mudarMeta ? meta.redator : meta.redator || autor, dataExibicao, programa, praca, duracaoAlvoSeg: duracao?.seg ?? null, selo }} escrita={escrita} />;
+  // a claquete que se escreve é o título: apagado, fica vazio (sem a claquete do envio voltar sozinha, a revisão de 19/12)
+  return <Claquete dados={{ claquete: mudarTitulo ? meta.titulo : meta.titulo || meta.claquete, redator: mudarMeta ? meta.redator : meta.redator || autor, dataExibicao, programa, praca, duracaoAlvoSeg: duracao?.seg ?? null, selo }} escrita={escrita} />;
 }
 
 /** Onde o ponto de montagem do MC fica guardado: neste computador (cada ilha monta o MC num lugar). */
@@ -186,22 +188,24 @@ const montagemGuardada = () => {
   }
 };
 
-/** O texto do parágrafo como o modelo o lê (só os nós de texto; o `textoDoTrecho`). */
+/** O que cada nó do parágrafo vale no texto, como o modelo o lê (o `textoDoTrecho`): o texto, a quebra de linha como
+    "\n" e o resto (a imagem) como nada. A lista dos Arquivos conta assim, e o tirar e o editar também. */
+const textoDoNo = (filho: NoPM) => (filho.isText ? (filho.text ?? '') : filho.type.name === 'hardBreak' ? '\n' : '');
 const textoDoParagrafo = (no: NoPM) => {
   let t = '';
   no.forEach((filho) => {
-    if (filho.isText) t += filho.text ?? '';
+    t += textoDoNo(filho);
   });
   return t;
 };
-/** A posição no documento da letra `n` do texto do parágrafo em `onde` (contando só os nós de texto). */
+/** A posição no documento da letra `n` do texto do parágrafo em `onde` (contando como o `textoDoParagrafo`). */
 function posNoParagrafo(no: NoPM, onde: number, n: number): number {
   let lidas = 0;
   let pos = onde + 1 + no.content.size;
   let achou = false;
   no.forEach((filho, desvio) => {
-    if (achou || !filho.isText) return;
-    const tam = filho.text?.length ?? 0;
+    const tam = textoDoNo(filho).length;
+    if (achou || !tam) return;
     if (n <= lidas + tam) {
       pos = onde + 1 + desvio + (n - lidas);
       achou = true;
@@ -210,6 +214,8 @@ function posNoParagrafo(no: NoPM, onde: number, n: number): number {
   });
   return pos;
 }
+/** O aviso de quando o texto mudou desde a lista e a citação não está mais onde estava (nada muda no texto). */
+const NAO_ACHEI = (nome: string) => `Não achei ${nome} no texto: ele mudou. Confira o trecho e tente de novo.`;
 /** O texto ainda tem a citação no mesmo lugar (a conferência antes de apagar: o texto pode ter mudado desde a lista). */
 const citacaoNoLugar = (texto: string, a: ArquivoDoRoteiro) => fichasDoTexto(texto).some((f) => f.tipo === 'arquivo' && f.ini === a.ini && f.fim === a.fim);
 
@@ -245,9 +251,8 @@ function MaterialDoLado({ editor, edicao = false, avisar, meta, mudarMeta }: { e
   // mudam de chave com ele
   const editar = (a: ArquivoDoRoteiro, caminho: string, dados: DadosDoArquivo) => {
     const achado = trechosComPosicao(editor.state.doc)[a.trecho];
-    if (!achado) return;
-    const texto = textoDoParagrafo(achado.no);
-    if (!citacaoNoLugar(texto, a)) return;
+    const texto = achado ? textoDoParagrafo(achado.no) : '';
+    if (!achado || !citacaoNoLugar(texto, a)) return avisar(NAO_ACHEI(a.nome));
     if (texto.slice(a.ini, a.fim) !== caminho) {
       // entre aspas, o caminho novo fica entre elas; solto, ganha aspas se o texto não o ler inteiro
       const entreAspas = /["“]/.test(texto[a.ini - 1] ?? '') && /["”]/.test(texto[a.fim] ?? '');
@@ -260,9 +265,8 @@ function MaterialDoLado({ editor, edicao = false, avisar, meta, mudarMeta }: { e
   // passo só do desfazer; o tamanho fica na meta e volta a contar com o desfazer
   const tirar = (a: ArquivoDoRoteiro) => {
     const achado = trechosComPosicao(editor.state.doc)[a.trecho];
-    if (!achado) return;
-    const texto = textoDoParagrafo(achado.no);
-    if (!citacaoNoLugar(texto, a)) return;
+    const texto = achado ? textoDoParagrafo(achado.no) : '';
+    if (!achado || !citacaoNoLugar(texto, a)) return avisar(NAO_ACHEI(a.nome));
     const corte = oQueTirarDoTrecho(texto, a.ini, a.fim);
     const tr = closeHistory(editor.state.tr);
     if (corte.vazio && editor.state.doc.childCount > 1) tr.delete(achado.onde, achado.onde + achado.no.nodeSize);

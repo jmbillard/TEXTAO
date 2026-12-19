@@ -5,8 +5,13 @@
 import { duracaoDaChamada, seloDaChamada } from './tempoDaChamada';
 import { acharPrograma, dataDaClaquete } from './vocabularios';
 import type { Meta, NoJSON } from './tipos';
+import { pracasRegistradas } from './pracas';
 
+/** O campo da claquete pelo que ele é (a revisão termonuclear, 19/12/2026: quem leva ao campo não depende do rótulo). */
+export type IdDoCampoDaClaquete = 'titulo' | 'atracao' | 'exibicao' | 'praca' | 'redator' | 'duracao' | 'classificacao';
 export interface CampoDaClaquete {
+  id: IdDoCampoDaClaquete;
+  /** o nome na tela (o que falta, no title e no leitor de tela) */
   nome: string;
   feito: boolean;
 }
@@ -25,16 +30,18 @@ export function atracaoEExibicao(meta: Pick<Meta, 'titulo' | 'claquete' | 'progr
   };
 }
 
-export function camposDaClaquete(meta: Meta, doc: NoJSON, hoje = new Date()): CampoDaClaquete[] {
+/** @param siglas as praças registradas: a praça conta como feita só com uma delas, a regra do Mandar (`faltaParaMandar`) */
+export function camposDaClaquete(meta: Meta, doc: NoJSON, hoje = new Date(), siglas: readonly string[] = pracasRegistradas().map((p) => p.sigla)): CampoDaClaquete[] {
   const lidas = atracaoEExibicao(meta, hoje);
+  const praca = meta.praca.trim();
   return [
-    { nome: 'título', feito: !!(meta.titulo || meta.claquete).trim() },
-    { nome: 'atração', feito: !!lidas.programa },
-    { nome: 'exibição', feito: !!lidas.dataExibicao },
-    { nome: 'praça', feito: !!meta.praca.trim() },
+    { id: 'titulo', nome: 'título', feito: !!(meta.titulo || meta.claquete).trim() },
+    { id: 'atracao', nome: 'atração', feito: !!lidas.programa },
+    { id: 'exibicao', nome: 'exibição', feito: !!lidas.dataExibicao },
+    { id: 'praca', nome: 'praça', feito: !!praca && siglas.includes(praca) },
     // 19/12/2026 (Jean): o redator também é dado básico do roteiro; sem ele, a barra não fecha
-    { nome: 'redator', feito: !!meta.redator.trim() },
-    { nome: 'duração', feito: !!duracaoDaChamada(meta.duracaoAlvoSeg, doc) },
-    { nome: 'classificação', feito: !!seloDaChamada(meta.selo, doc) },
+    { id: 'redator', nome: 'redator', feito: !!meta.redator.trim() },
+    { id: 'duracao', nome: 'duração', feito: !!duracaoDaChamada(meta.duracaoAlvoSeg, doc) },
+    { id: 'classificacao', nome: 'classificação', feito: !!seloDaChamada(meta.selo, doc) },
   ];
 }

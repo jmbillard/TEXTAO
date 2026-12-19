@@ -2,6 +2,7 @@
    mais útil, como 2 artes ainda sem tipo"): o que ainda pede algo de quem escreve, tirado do roteiro de agora; sem nada
    pendente, o resumo do que a lista tem. O tamanho do material vem dos arquivos adicionados pelos Arquivos (o nome e o
    tamanho lidos do arquivo escolhido): o caminho só escrito no texto não diz o tamanho no navegador. */
+import { pastaDe } from './materialDoRoteiro';
 import { tamanhoNaTela } from './arquivoAdicionado';
 
 const contar = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
@@ -29,7 +30,7 @@ export function estadoDosArquivos(arquivos: readonly { caminho: string; nome: st
   const vistos = new Map<string, number>();
   for (const a of arquivos) vistos.set(a.caminho.toLowerCase(), (vistos.get(a.caminho.toLowerCase()) ?? 0) + 1);
   const repetidos = [...vistos.values()].filter((n) => n > 1).length;
-  const pastas = new Set(arquivos.map((a) => a.caminho.slice(0, a.caminho.length - a.nome.length).replace(/[\\/\s]+$/, '').toLowerCase()).filter(Boolean)).size;
+  const pastas = new Set(arquivos.map((a) => pastaDe(a).toLowerCase()).filter(Boolean)).size;
   const emPastas = material || (pastas ? `em ${contar(pastas, 'pasta', 'pastas')}` : 'caminhos completos');
   return repetidos ? `${emPastas} · ${contar(repetidos, 'citado', 'citados')} mais de uma vez` : emPastas;
 }

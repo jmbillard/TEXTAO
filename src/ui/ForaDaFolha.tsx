@@ -32,7 +32,7 @@ const folhaDe = (editor: Editor) => (editor.view.dom as HTMLElement).closest<HTM
 
 /** A linha "Folha" do "···" da escrita: Páginas | Contínua (o `SeletorDaFolha` na forma do menu), no Texto e nas
     Colunas. A troca anima como na revisão: a folha se corta nas páginas, ou elas se juntam. */
-export function FolhaNoMenu({ editor }: { editor: Editor | null; visao?: Visao }) {
+export function FolhaNoMenu({ editor }: { editor: Editor | null }) {
   const folha = useFolhaEscolhida();
   const escolher = (f: FolhaDoRoteiro) => {
     if (f === folha) return;

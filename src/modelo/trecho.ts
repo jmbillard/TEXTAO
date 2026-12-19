@@ -289,9 +289,10 @@ const RE_TC_COM_ORIGEM = new RegExp(String.raw`\((?=[^()]*\b(?:cap|bl|bloco|pgm|
 const RE_CAMINHO = /\\\\[\p{L}\p{N}_.$-]+\\\S*|(?:smb|afp):\/\/\S+|\/Volumes\/\S+|(?<![\p{L}\p{N}])[A-Za-z]:[\\/]\S+|(?<![\p{L}\p{N}/])(?:\/Users\/|\/home\/|~\/)\S+/giu;
 /** O caminho entre aspas (19/12/2026, Jean: "o que ele colocar tem que entrar"): o que começa na raiz (C:\, \\, /,
     ~/, smb://), o que tem barra e termina numa extensão, ou o nome de um arquivo de vídeo, som ou imagem, com espaço e
-    tudo; as aspas ficam fora da ficha. A data entre aspas ("20/12") não é caminho. */
+    tudo; as aspas ficam fora da ficha. A data entre aspas ("20/12") não é caminho, nem o letreiro que começa na data ou
+    termina num endereço de site ("26/12 NO GLOBOPLAY.COM", a revisão termonuclear de 19/12). */
 const RE_CAMINHO_ENTRE_ASPAS = new RegExp(
-  String.raw`(?<=["“])(?:(?:[A-Za-z]:[\\/]|\\\\|\/|~\/|(?:smb|afp):\/\/)[^"“”\n]+|[^"“”\n]*[\\/][^"“”\n]*\.[\p{L}\p{N}]{2,5}|[^"“”\n\\/]+\.(?:mov|mxf|wav|mp4|m4v|webm|aif|aiff|mp3|png|jpe?g|psd|aep|ai))(?=["”])`,
+  String.raw`(?<=["“])(?:(?:[A-Za-z]:[\\/]|\\\\|\/|~\/|(?:smb|afp):\/\/)[^"“”\n]+|(?!\d{1,2}\/\d{1,2}(?!\d))[^"“”\n]*[\\/][^"“”\n]*\.(?!(?:com|br|net|org|gov|tv)(?![\p{L}\p{N}]))[\p{L}\p{N}]{2,5}|[^"“”\n\\/]+\.(?:mov|mxf|wav|mp4|m4v|webm|aif|aiff|mp3|png|jpe?g|psd|aep|ai))(?=["”])`,
   'giu',
 );
 /** O caminho da Mídia Central (o MC), com as pastas separadas por " / " e espaço nos nomes: "Projects / Main / … /

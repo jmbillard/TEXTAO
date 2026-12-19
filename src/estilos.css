@@ -2034,7 +2034,7 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
    a lista de sugestões é a do menu de escolher, sem a busca */
 /* o seletor leva o .campo-c input junto: sem ele, a regra dos campos da claquete (a borda tracejada embaixo) vencia */
 .campo-c input.nome-livre-campo, .nome-livre-campo { display: block; width: 100%; box-sizing: border-box; height: auto; padding: 0; border: 0; border-radius: 0; background: none; outline: 0;
-  font: 500 14px/1.4 var(--sans); color: #f4f1ea; cursor: text; }
+  font: 500 14px/1.4 var(--sans); color: inherit; cursor: text; }
 .campo-c input.nome-livre-campo::placeholder, .nome-livre-campo::placeholder { color: var(--claquete-falta); }
 /* a claquete escrita na própria claquete (19/12/2026); a que a atração escolhida troca fica na cor do que pede atenção */
 .claquete-nome .claquete-nome-livre { flex: 1; }
@@ -2946,7 +2946,7 @@ html.com-cursor-meu { min-height: 100%; }
 .balao-topo input.key:focus { border-color: var(--ultra); }
 /* "R revisar o próximo", ao lado das contas da fila */
 .tecla-proximo { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 0; font: 500 13px var(--sans); color: var(--tinta3); cursor: pointer; }
-.tecla-proximo kbd { font: 500 11.5px var(--teclas); padding: 1px 6px; border-radius: 5px; border: 1px solid var(--regua-forte); border-bottom-width: 2px; color: var(--tinta2); background: var(--cartao); }
+.tecla-proximo kbd { padding: 1px 6px; border-radius: 5px; border: 1px solid var(--regua-forte); border-bottom-width: 2px; color: var(--tinta2); background: var(--cartao); }
 .tecla-proximo:hover { color: var(--tinta); }
 .tecla-proximo:hover kbd { border-color: var(--tinta3); }
 
@@ -2984,7 +2984,7 @@ html.com-cursor-meu { min-height: 100%; }
 .barra-lote .cx-lote button { display: inline-flex; align-items: flex-end; gap: 4px; height: 30px; padding: 0 4px 3px; border: 0; background: none; color: var(--papel); cursor: pointer; }
 .barra-lote .cx-lote .fogo { color: var(--papel); opacity: 1; }
 .barra-lote .cx-lote .fogo.n1 path { stroke-width: 1.5; }
-.barra-lote .cx-lote kbd { font: 500 11.5px var(--teclas); color: inherit; opacity: 0.6; margin-bottom: 1px; background: none; border: 0; box-shadow: none; padding: 0; min-width: 0; height: auto; }
+.barra-lote .cx-lote kbd { color: inherit; opacity: 0.6; margin-bottom: 1px; background: none; border: 0; box-shadow: none; padding: 0; min-width: 0; height: auto; }
 .barra-lote .cx-lote button:hover kbd { opacity: 1; text-decoration: underline; text-underline-offset: 2px; }
 .barra-lote .fechar-lote { margin-left: auto; border: 0; background: none; color: inherit; opacity: 0.7; cursor: pointer; display: grid; place-items: center; padding: 2px; }
 .barra-lote .fechar-lote:hover { opacity: 1; }

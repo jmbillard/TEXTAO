@@ -25,10 +25,6 @@ import './comentarios.css';
 
 /** O id do comentário que está sendo escrito (ainda sem id do servidor). */
 const NOVO = 'novo';
-/** A folha larga o bastante para a margem dos balões. */
-const TELA_LARGA = '(min-width: 1440px)';
-/** O respiro entre dois balões empilhados. */
-const VAO = 10;
 /** Quanto a folha espera, depois da última tecla, para guardar as âncoras refeitas. */
 const ANCORAS_MS = 1500;
 
@@ -58,11 +54,9 @@ interface Props {
   contarSugestoes?: (n: number) => void;
   /** quem escreve guarda as âncoras refeitas quando o texto muda; o envio lido pela Pauta (#197) não é o texto vivo */
   guardarAncoras?: boolean;
-  /** a folha não guarda a margem dos balões (nas colunas, #460): eles abrem por cima, como na tela estreita */
-  semMargem?: boolean;
 }
 
-export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, contarSugestoes, guardarAncoras = true, semMargem = false }: Props) {
+export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, contarSugestoes, guardarAncoras = true }: Props) {
   const [lidos, setLidos] = useState<ComentariosLidos | null>(null);
   const [novo, setNovo] = useState<{ ancora: Ancora } | null>(null);
   const [ativo, setAtivo] = useState<string | null>(null);
@@ -74,7 +68,6 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
   const [mexidos, setMexidos] = useState<Set<string>>(() => new Set());
   const [caixinha, setCaixinha] = useState<Desfazivel | null>(null);
   const [, redesenhar] = useState(0);
-  const larga = useMedia(TELA_LARGA) && !semMargem;
   // no celular, o balão aberto é a folha de baixo: vai para o corpo da página, fora da folha que anima (o transform dela
   // prenderia o position: fixed)
   const celular = useMedia(TELA_DE_CELULAR);
@@ -375,28 +368,18 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
       }))
       .sort((a, b) => a.d - b.d);
     const novosTops: Record<string, number> = {};
-    if (!larga) {
-      // estreita: só o aberto, logo abaixo da última linha do trecho (19/12/2026, Jean: o balão pode cobrir o texto,
-      // mas nunca o trecho que ele comenta)
-      const a = ordem.find((o) => o.c === aberto);
-      if (a) {
-        const f = faixas.get(a.c);
-        let embaixo = a.d + 30;
-        try {
-          if (f) embaixo = Math.max(embaixo, editor.view.coordsAtPos(f.ate).bottom - topo + 8);
-        } catch {
-          // a posição saiu do texto: fica a de baixo da primeira linha
-        }
-        novosTops[a.c] = embaixo;
+    // só o aberto, logo abaixo da última linha do trecho (19/12/2026, Jean: o balão pode cobrir o texto, mas nunca o
+    // trecho que ele comenta)
+    const a = ordem.find((o) => o.c === aberto);
+    if (a) {
+      const f = faixas.get(a.c);
+      let embaixo = a.d + 30;
+      try {
+        if (f) embaixo = Math.max(embaixo, editor.view.coordsAtPos(f.ate).bottom - topo + 8);
+      } catch {
+        // a posição saiu do texto: fica a de baixo da primeira linha
       }
-    } else {
-      const k = Math.max(
-        0,
-        ordem.findIndex((o) => o.c === aberto),
-      );
-      if (ordem.length) novosTops[ordem[k].c] = ordem[k].d;
-      for (let i = k - 1; i >= 0; i--) novosTops[ordem[i].c] = Math.min(ordem[i].d, novosTops[ordem[i + 1].c] - ordem[i].h - VAO);
-      for (let i = k + 1; i < ordem.length; i++) novosTops[ordem[i].c] = Math.max(ordem[i].d, novosTops[ordem[i - 1].c] + ordem[i - 1].h + VAO);
+      novosTops[a.c] = embaixo;
     }
     const igual = Object.keys(novosTops).length === Object.keys(tops).length && Object.entries(novosTops).every(([c, t]) => Math.abs((tops[c] ?? -1e9) - t) < 0.5);
     if (!igual) setTops(novosTops);
@@ -406,10 +389,10 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
   const quem = (c: string) => (c === NOVO ? null : (fios.find((f) => f.id === c) ?? null));
   // 19/12/2026: todo comentário é numerado, na ordem do texto (o número vai no balão e na bolinha do fechado)
   const numeros = editor && !editor.isDestroyed ? numerosDosComentarios(editor.state) : new Map<string, number>();
-  const mostrar = larga ? comTrecho.filter((c) => c === aberto || !escondidos.has(c)) : comTrecho.filter((c) => c === aberto);
+  const mostrar = comTrecho.filter((c) => c === aberto);
 
   const colunaDosBaloes = (
-    <aside ref={coluna} className={`comentarios-da-folha${larga ? ' larga' : ' estreita'}`} aria-label="Comentários">
+    <aside ref={coluna} className="comentarios-da-folha estreita" aria-label="Comentários">
       {mostrar.map((c) => {
         const f = quem(c);
         const ref = (el: HTMLElement | null) => {

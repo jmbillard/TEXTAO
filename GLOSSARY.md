@@ -198,7 +198,7 @@ _Evitar_: lugar, cena
 
 **Tipo do trecho**:
 O que cada trecho (parágrafo) do Roteiro é: locução, sonora, trilha, para o locutor, arte, edição, produção, locação,
-recado para a arte (o tipo `comentario`) ou texto (sem tipo). Fica guardado no trecho, com o **palpite** pelo texto (caixa alta é locução, "Nome, de
+Design, o recado para o design (o tipo `comentario`; até 19/12/2026, "recado para a arte") ou texto (sem tipo). Fica guardado no trecho, com o **palpite** pelo texto (caixa alta é locução, "Nome, de
 onde:" é sonora, "TRILHA/BG" é trilha; o **contato da produção**, o **caminho do MC**, os arquivos, as **avulsas** e a
 **duração da chamada** são produção, e o cabeçalho das colunas sozinho, "ILUSTRA" ou "TEXTO", fica sem tipo, #461) marcado como não confirmado, com "?", até a pessoa confirmar ou trocar. O
 Roteiro que chega de fora não guarda tipo: vale a arte ou a etiqueta que cobre o trecho inteiro e, sem elas, o palpite.
@@ -210,9 +210,10 @@ _Evitar_: estilo, formato, bloco
 Um aviso dentro do texto do Roteiro para a edição, a produção ou a arte. Não é lido (fica fora da locução e do tempo) e
 vai junto no **Enviar**: a fila recebe o recado como a etiqueta da revisão, a mesma dos roteiros que chegam de fora. O
 recado para a edição é o trecho de edição, e o recado para a produção, o trecho de produção (as orientações que elas já
-leem); o recado para a arte é o tipo de trecho `comentario`, que na revisão é a etiqueta "recado" (Ctrl+Shift+M). Na
-folha, o `/comentario` pergunta qual: "Recado para… edição / produção / arte" ou "Comentário sobre o texto" (o
-**Comentário**). Decidido pelo usuário em 28/11/2026.
+leem); o recado para o design (o Design, até 19/12/2026 "recado para a arte") é o tipo de trecho `comentario`, que na
+revisão é a etiqueta "recado" (Ctrl+Shift+M). Na folha, o `/comentario` pergunta qual: "Recado para… edição / produção
+/ design" ou "Comentário sobre o texto" (o **Comentário**). Decidido pelo usuário em 28/11/2026; o nome Design, em
+19/12/2026.
 _Evitar_: nota, observação, comentário (o comentário é a conversa)
 
 **Comentário** (no Roteiro escrito):

@@ -15,9 +15,9 @@ let caixa: HTMLDivElement;
 const incluir = vi.fn();
 const editar = vi.fn();
 const tirar = vi.fn();
-const arquivos = arquivosDosTextos(['MATERIAL: \\\\srv-mc\\PROMO\\NOVELA\\CENA_01.mov']);
+const arquivos = arquivosDosTextos(['MATERIAL: \\\\srv-ficticio\\PROMO\\NOVELA\\CENA_01.mov']);
 const montar = (dados?: Record<string, DadosDoArquivo>) =>
-  act(() => raiz.render(createElement(MaterialDoRoteiro, { arquivos, recolhida: false, alternar: () => {}, ir: () => {}, avisar: () => {}, dados, adicionar: { pasta: '\\\\srv-mc\\PROMO\\NOVELA', incluir }, editar, tirar })));
+  act(() => raiz.render(createElement(MaterialDoRoteiro, { arquivos, recolhida: false, alternar: () => {}, ir: () => {}, avisar: () => {}, dados, adicionar: { pasta: '\\\\srv-ficticio\\PROMO\\NOVELA', incluir }, editar, tirar })));
 const umArquivo = (nome: string, bytes: number, tipo = 'video/quicktime') => new File([new Uint8Array(bytes)], nome, { type: tipo, lastModified: new Date(2026, 11, 18, 15).getTime() });
 const janela = () => document.querySelector<HTMLElement>('.dialogo-do-arquivo');
 const campo = () => janela()!.querySelector<HTMLElement>('.dialogo-do-arquivo-caminho [contenteditable], .dialogo-do-arquivo-caminho textarea, .dialogo-do-arquivo-caminho input')!;
@@ -70,10 +70,10 @@ describe('o popup do arquivo', () => {
     expect(janela()!.querySelector('.dialogo-do-arquivo-nome')!.textContent).toBe('CAM_B_02.mxf');
     expect(dados()).toEqual({ Tamanho: '2,4 GB', Tipo: 'MXF', 'Modificado em': '18/12/2026' });
     // a pasta no campo; o nome do arquivo, fraquinho, no fim (Jean, 19/12)
-    expect(valorDoCampo()).toBe('\\\\srv-mc\\PROMO\\NOVELA\\');
+    expect(valorDoCampo()).toBe('\\\\srv-ficticio\\PROMO\\NOVELA\\');
     expect(janela()!.querySelector('.campo-caminho-sufixo')!.textContent).toBe('CAM_B_02.mxf');
     act(() => botao('Incluir no texto').click());
-    expect(incluir).toHaveBeenCalledWith('\\\\srv-mc\\PROMO\\NOVELA\\CAM_B_02.mxf', expect.objectContaining({ nome: 'CAM_B_02.mxf', tamanho: 2_400_000_000 }));
+    expect(incluir).toHaveBeenCalledWith('\\\\srv-ficticio\\PROMO\\NOVELA\\CAM_B_02.mxf', expect.objectContaining({ nome: 'CAM_B_02.mxf', tamanho: 2_400_000_000 }));
     expect(janela()).toBeNull();
   });
 
@@ -81,20 +81,20 @@ describe('o popup do arquivo', () => {
     montar();
     escolher(umArquivo('CENA_03.mov', 10));
     expect(janela()!.querySelector('[role="status"]')).toBeNull();
-    escrever('/Users/jmb/Downloads');
+    escrever('/Users/fulano/Downloads');
     expect(janela()!.querySelector('[role="status"]')!.textContent).toContain('deste computador');
     expect(janela()!.querySelector('.campo-caminho-sufixo')!.textContent).toBe('/CENA_03.mov');
     act(() => botao('Incluir no texto').click());
-    expect(incluir).toHaveBeenCalledWith('/Users/jmb/Downloads/CENA_03.mov', expect.objectContaining({ tamanho: 10 }));
+    expect(incluir).toHaveBeenCalledWith('/Users/fulano/Downloads/CENA_03.mov', expect.objectContaining({ tamanho: 10 }));
   });
 
   it('o caminho colado com o nome do arquivo não dobra o nome', () => {
     montar();
     escolher(umArquivo('CENA_05.mov', 10));
-    escrever('\\\\srv-mc\\PROMO\\NOVELA\\CENA_05.mov');
+    escrever('\\\\srv-ficticio\\PROMO\\NOVELA\\CENA_05.mov');
     expect(janela()!.querySelector('.campo-caminho-sufixo')).toBeNull();
     act(() => botao('Incluir no texto').click());
-    expect(incluir).toHaveBeenCalledWith('\\\\srv-mc\\PROMO\\NOVELA\\CENA_05.mov', expect.objectContaining({ tamanho: 10 }));
+    expect(incluir).toHaveBeenCalledWith('\\\\srv-ficticio\\PROMO\\NOVELA\\CENA_05.mov', expect.objectContaining({ tamanho: 10 }));
   });
 
   it('o Cancelar e o Esc fecham sem incluir', () => {
@@ -121,7 +121,7 @@ describe('o popup do arquivo', () => {
   });
 
   it('o lápis reabre com os dados guardados e a miniatura; o Gravar manda o caminho novo', () => {
-    const chave = chaveDoTamanho('\\\\srv-mc\\PROMO\\NOVELA\\CENA_01.mov');
+    const chave = chaveDoTamanho('\\\\srv-ficticio\\PROMO\\NOVELA\\CENA_01.mov');
     montar({ [chave]: { nome: 'CENA_01.mov', tamanho: 8_200_000_000, tipo: 'video/quicktime', duracao: 42, largura: 1920, altura: 1080, miniatura: 'data:image/jpeg;base64,AAAA' } });
     expect(caixa.querySelector('.material-tamanho')!.textContent).toBe('8,2 GB');
     expect(caixa.textContent).toContain('8,2 GB de material');
@@ -129,9 +129,9 @@ describe('o popup do arquivo', () => {
     expect(janela()!.querySelector('h2')!.textContent).toBe('O arquivo');
     expect(janela()!.querySelector('.arquivo-miniatura img')!.getAttribute('src')).toBe('data:image/jpeg;base64,AAAA');
     expect(dados()).toMatchObject({ Tamanho: '8,2 GB', Duração: '0:42', Resolução: '1920 × 1080' });
-    escrever('\\\\srv-mc\\PROMO\\OUTRA\\CENA_01.mov');
+    escrever('\\\\srv-ficticio\\PROMO\\OUTRA\\CENA_01.mov');
     act(() => botao('Gravar').click());
-    expect(editar).toHaveBeenCalledWith(expect.objectContaining({ nome: 'CENA_01.mov' }), '\\\\srv-mc\\PROMO\\OUTRA\\CENA_01.mov', expect.objectContaining({ tamanho: 8_200_000_000 }));
+    expect(editar).toHaveBeenCalledWith(expect.objectContaining({ nome: 'CENA_01.mov' }), '\\\\srv-ficticio\\PROMO\\OUTRA\\CENA_01.mov', expect.objectContaining({ tamanho: 8_200_000_000 }));
   });
 
   it('a lixeira de cada arquivo manda aquele arquivo', () => {

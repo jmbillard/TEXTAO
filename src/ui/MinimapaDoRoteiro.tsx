@@ -15,7 +15,7 @@ import './minimapa.css';
    Na folha de escrita (#460), o mapa cobre a folha inteira (`folhaInteira`): do título ao fim, não só o texto. */
 
 /** O tempo sem mudança no texto antes de redesenhar: a digitação nunca espera o desenho. */
-const PAUSA_MS = 260;
+const PAUSA_MS = 120;
 /** A largura do desenho, em px de CSS: a coluna própria entre a folha e a lateral (#257). */
 const LARGURA = 80;
 /** A cor de cada tipo de etiqueta, pelas variáveis do tema (as mesmas do texto). */
@@ -165,7 +165,9 @@ export function MinimapaDoRoteiro({ corpo, pendentes, versao, visivel = true, fo
     acompanhar();
   }, [corpo, acompanhar]);
 
-  // o texto mudou (a versão do documento, as pendências): desenha depois da pausa, nunca no meio da digitação
+  // o texto mudou (a versão do documento, as pendências): desenha depois de uma pausa curta, nunca a cada tecla (no
+  // roteiro longo o desenho pesa). 19/12/2026 (Jean: "um pequeno delay até o mini mapa atualizar"): a pausa caiu de
+  // 260 para 120 ms, e a troca de vista, de folha e de lista não espera mais (o `depois` abaixo, quadro a quadro)
   useEffect(() => {
     const t = setTimeout(desenhar, PAUSA_MS);
     return () => clearTimeout(t);
@@ -176,10 +178,11 @@ export function MinimapaDoRoteiro({ corpo, pendentes, versao, visivel = true, fo
   // o corpo muda de tamanho (a janela, as fontes, a vista), o tema troca: desenha de novo, também depois da pausa
   useEffect(() => {
     const c = corpo.current;
+    // um desenho por quadro, no máximo: a troca de vista anima, e o mapa acompanha a folha quadro a quadro
     let espera = 0;
     const depois = () => {
-      clearTimeout(espera);
-      espera = window.setTimeout(desenhar, PAUSA_MS);
+      cancelAnimationFrame(espera);
+      espera = requestAnimationFrame(desenhar);
     };
     const ro = typeof ResizeObserver === 'undefined' || !c ? null : new ResizeObserver(depois);
     if (c) ro?.observe(c);
@@ -193,7 +196,7 @@ export function MinimapaDoRoteiro({ corpo, pendentes, versao, visivel = true, fo
     document.fonts?.ready.then(() => vivo && depois());
     return () => {
       vivo = false;
-      clearTimeout(espera);
+      cancelAnimationFrame(espera);
       ro?.disconnect();
       removeEventListener('resize', depois);
       tema.removeEventListener?.('change', depois);

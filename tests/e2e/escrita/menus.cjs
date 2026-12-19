@@ -110,7 +110,7 @@ async function noComputador(navegador, url) {
   assert.equal(await p.locator('.menu-da-folha').getAttribute('role'), 'menu');
   assert.deepEqual(await nomesDoMenu(p), [
     'Recortar', 'Copiar', 'Colar', 'Colar sem formatação', '—', '# No texto', 'Arte', 'Comentar', 'Timecode', 'Arquivo na rede',
-    '—', '# Tipo do trecho', 'Locução', 'Arte', 'Sonora', 'Edição', 'Trilha', 'Locutor', 'Produção', 'Locação', 'Recado', 'Sem tipo',
+    '—', '# Tipo do trecho', 'Locução', 'Arte', 'Sonora', 'Edição', 'Trilha', 'Locutor', 'Produção', 'Locação', 'Design', 'Sem tipo',
     '—', 'Selecionar tudo',
   ]);
   // o tipo do trecho em duas colunas, com o nome curto (a variante B); os atalhos na letra do texto, não na mono

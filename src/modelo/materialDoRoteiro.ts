@@ -24,9 +24,12 @@ export interface ArquivoDoRoteiro {
 
 /** A pasta do material que o roteiro cita: o que vem depois do "CAMINHO:" (na mesma linha ou na seguinte). */
 const RE_LINHA_DO_CAMINHO = /\bCAMINHO\s*:\s*(.*)$/i;
-const separadorDe = (c: string) => (c.includes('\\') ? '\\' : '/');
-const semBarraNoFim = (c: string) => c.replace(/[\\/\s]+$/, '');
-const pastaDe = (a: { caminho: string; nome: string }) => semBarraNoFim(a.caminho.slice(0, a.caminho.length - a.nome.length));
+/** A barra do caminho: a do Windows (\\) quando ele tem uma, senão a do Mac (/). */
+export const separadorDe = (c: string) => (c.includes('\\') ? '\\' : '/');
+/** O caminho sem as barras e os espaços do fim. */
+export const semBarraNoFim = (c: string) => c.replace(/[\\/\s]+$/, '');
+/** A pasta do arquivo citado: o caminho sem o nome do fim. */
+export const pastaDe = (a: { caminho: string; nome: string }) => semBarraNoFim(a.caminho.slice(0, a.caminho.length - a.nome.length));
 
 /**
  * As pastas e os arquivos do texto, na ordem. O nome escrito sem a pasta ganha uma, a confirmar: a pasta citada com o

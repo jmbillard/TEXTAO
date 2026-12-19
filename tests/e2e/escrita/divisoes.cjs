@@ -309,7 +309,7 @@ async function rodada(navegador, url, id, tema) {
   await pg.waitForSelector('.escolha-da-celula');
   const nascido = await achar(pg, 'close nas mãos');
   assert.equal(nascido.coluna, 'video', 'o trecho da célula fica no vídeo');
-  assert.deepEqual(await pg.locator('.escolha-da-celula .menu-item .menu-texto').allInnerTexts(), ['Edição', 'Arte', 'Produção', 'Recado']);
+  assert.deepEqual(await pg.locator('.escolha-da-celula .menu-item .menu-texto').allInnerTexts(), ['Edição', 'Arte', 'Produção', 'Design']);
   await semUnha(pg, 'a escolha da célula');
   await capturar(pg, `04-celula-vazia-1440-${tema}`);
   await pg.keyboard.press('Tab');

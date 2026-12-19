@@ -15,15 +15,15 @@ describe('o arquivo adicionado pelos Arquivos', () => {
   });
 
   it('propõe a pasta do último arquivo citado com pasta', () => {
-    const arquivos = arquivosDosTextos(['USE \\\\srv-mc\\PROMO\\NOVELA\\CAP_077 E DEPOIS', 'CENA_12.mov aqui']);
-    expect(pastaParaOAdicionado(arquivos)).toBe('\\\\srv-mc\\PROMO\\NOVELA');
-    expect(caminhoProposto(pastaParaOAdicionado(arquivos), 'CENA_99.mov')).toBe('\\\\srv-mc\\PROMO\\NOVELA\\CENA_99.mov');
+    const arquivos = arquivosDosTextos(['USE \\\\srv-ficticio\\PROMO\\NOVELA\\CAP_077 E DEPOIS', 'CENA_12.mov aqui']);
+    expect(pastaParaOAdicionado(arquivos)).toBe('\\\\srv-ficticio\\PROMO\\NOVELA');
+    expect(caminhoProposto(pastaParaOAdicionado(arquivos), 'CENA_99.mov')).toBe('\\\\srv-ficticio\\PROMO\\NOVELA\\CENA_99.mov');
     expect(caminhoProposto('', 'CENA_99.mov')).toBe('CENA_99.mov');
     expect(caminhoProposto('/Volumes/MC/', 'a.wav')).toBe('/Volumes/MC/a.wav');
   });
 
   it('diz se o texto lê o caminho inteiro como arquivo (o resto entra entre aspas)', () => {
-    expect(caminhoQueOTextoLe('\\\\srv-mc\\PROMO\\CENA_99.mov')).toBe(true);
+    expect(caminhoQueOTextoLe('\\\\srv-ficticio\\PROMO\\CENA_99.mov')).toBe(true);
     expect(caminhoQueOTextoLe('/Volumes/PROMO_MC/CENA.mxf')).toBe(true);
     expect(caminhoQueOTextoLe('CENA_99.mov')).toBe(true);
     expect(caminhoQueOTextoLe('M:\\PROMO\\CENA.mov')).toBe(true);
@@ -94,17 +94,22 @@ describe('o caminho como o redator escreve', () => {
   it('entra como foi escrito quando o texto o lê; senão, entre aspas', () => {
     expect(caminhoParaOTexto('\\\\srv\\P\\A.mov')).toBe('\\\\srv\\P\\A.mov');
     expect(caminhoParaOTexto('M:\\PROMO\\A.mov')).toBe('M:\\PROMO\\A.mov');
-    expect(caminhoParaOTexto('/Users/jmb/Downloads/Meu take.mov')).toBe('"/Users/jmb/Downloads/Meu take.mov"');
+    expect(caminhoParaOTexto('/Users/fulano/Downloads/Meu take.mov')).toBe('"/Users/fulano/Downloads/Meu take.mov"');
     expect(caminhoParaOTexto('Downloads/take.mov')).toBe('"Downloads/take.mov"');
     expect(caminhoParaOTexto('"já com aspas/a b.mov"')).toBe('"já com aspas/a b.mov"');
-    for (const c of ['/Users/jmb/Downloads/Meu take.mov', 'Downloads/take.mov', 'M:\\PROMO\\A.mov']) {
+    for (const c of ['/Users/fulano/Downloads/Meu take.mov', 'Downloads/take.mov', 'M:\\PROMO\\A.mov']) {
       const t = `USE ${caminhoParaOTexto(c)} AQUI`;
       expect(arquivosDosTextos([t]).map((a) => a.caminho)).toEqual([c]);
     }
   });
   it('avisa da pasta deste computador', () => {
-    expect(['/Users/jmb/Downloads/a.mov', 'C:\\Users\\ana\\a.mov', '~/Desktop/a.mov', 'D:\\Downloads\\a.mov'].map(ehPastaLocal)).toEqual([true, true, true, true]);
+    expect(['/Users/fulano/Downloads/a.mov', 'C:\\Users\\ana\\a.mov', '~/Desktop/a.mov', 'D:\\Downloads\\a.mov'].map(ehPastaLocal)).toEqual([true, true, true, true]);
     expect(['\\\\srv\\P\\a.mov', '/Volumes/MC/a.mov', 'M:\\PROMO\\a.mov'].map(ehPastaLocal)).toEqual([false, false, false]);
+  });
+  it('o letreiro entre aspas com data ou endereço de site não é caminho', () => {
+    expect(arquivosDosTextos(['ESTREIA "26/12 NO GLOBOPLAY.COM"'])).toEqual([]);
+    expect(arquivosDosTextos(['VEJA "SITE/PROMO.COM.BR"'])).toEqual([]);
+    expect(arquivosDosTextos(['USE "BRASA/EP08/fogo final.mov" AQUI']).map((a) => a.caminho)).toEqual(['BRASA/EP08/fogo final.mov']);
   });
   it('o caminho entre aspas sai com as aspas', () => {
     const t = 'USE "/Users/a/Meu take.mov" AQUI';

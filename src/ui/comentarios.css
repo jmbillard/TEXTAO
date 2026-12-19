@@ -21,7 +21,7 @@
   transition: background var(--medio) var(--suave);
 }
 .texto-escrita .comentario-trecho.ativo, .texto-escrita .comentario-trecho:hover { background: var(--grifo-comentario-forte); }
-/* o comentário fechado (19/12/2026): sem o balão na margem e sem o grifo; a bolinha amarela no fim do trecho, a mesma do
+/* o comentário fechado (19/12/2026): sem o balão e sem o grifo; a bolinha amarela no fim do trecho, a mesma do
    modo Folha, e o clique no trecho abre o balão de novo, na altura dele */
 .texto-escrita .comentario-trecho.fechado:not(:hover) { background: none; }
 .texto-escrita .comentario-trecho.fechado:not(:has(+ .comentario-trecho))::after {
@@ -74,7 +74,7 @@ button.comentario-numero:focus-visible { outline: 2px solid var(--tinta); outlin
 .sugestao-decidir .botao { height: 30px; padding: 0 13px; border-radius: 9px; font-size: 13px; }
 .sugestao-decidir .botao:disabled { opacity: 0.5; cursor: not-allowed; }
 
-/* a coluna dos balões: à direita do texto, na folha larga */
+/* a camada dos balões: o aberto abre por cima do texto, embaixo do trecho que ele comenta */
 .folha-escrita-corpo { position: relative; }
 .comentarios-da-folha { position: absolute; top: 0; right: 0; width: var(--coluna-dos-comentarios); height: 100%; pointer-events: none; }
 .comentarios-da-folha > * { pointer-events: auto; }

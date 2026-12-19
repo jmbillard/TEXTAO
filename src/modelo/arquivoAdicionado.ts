@@ -1,4 +1,4 @@
-import { caminhoNaTela, type ArquivoDoRoteiro } from './materialDoRoteiro';
+import { caminhoNaTela, pastaDe, semBarraNoFim, separadorDe, type ArquivoDoRoteiro } from './materialDoRoteiro';
 import type { DadosDoArquivo } from './tipos';
 import { fichasDoTexto } from './trecho';
 
@@ -10,14 +10,12 @@ import { fichasDoTexto } from './trecho';
 /** A chave do tamanho guardado: o caminho como a lista o mostra, sem diferença de caixa. */
 export const chaveDoTamanho = (caminho: string) => caminhoNaTela(caminho).toLowerCase();
 
-const separadorDe = (c: string) => (c.includes('\\') ? '\\' : '/');
-const semBarraNoFim = (c: string) => c.replace(/[\\/\s]+$/, '');
 
 /** A pasta para propor ao arquivo novo: a do último arquivo citado com pasta (a confirmada antes da a confirmar). */
 export function pastaParaOAdicionado(arquivos: readonly ArquivoDoRoteiro[]): string {
   const comPasta = arquivos.filter((a) => !a.semPasta && a.caminho !== a.nome);
   const a = [...comPasta].reverse().find((x) => !x.aConfirmar) ?? comPasta[comPasta.length - 1];
-  return a ? semBarraNoFim(a.caminho.slice(0, a.caminho.length - a.nome.length)) : '';
+  return a ? pastaDe(a) : '';
 }
 
 /** O caminho proposto: a pasta, a barra dela e o nome do arquivo; sem pasta, só o nome. */

@@ -1068,11 +1068,18 @@ export function NomeLivre({ rotulo, valor, opcoes, mudar, vazio }: { rotulo: str
   }, [valor]);
   const t = semAcento(texto.trim());
   const sugestoes = useMemo(() => (t ? opcoes().filter((o) => semAcento(o).includes(t) && o !== texto.trim()).slice(0, 8) : []), [t, texto, opcoes]);
+  // o Enter guarda e o sair do campo, logo depois, guardaria de novo: o último guardado não se repete
+  const guardado = useRef(valor);
+  useEffect(() => {
+    guardado.current = valor;
+  }, [valor]);
   const guardar = (v: string) => {
     const limpo = v.trim();
     setTexto(limpo);
     setAberta(false);
-    if (limpo !== valor) mudar(limpo);
+    if (limpo === guardado.current) return;
+    guardado.current = limpo;
+    mudar(limpo);
   };
   return (
     <div className="escolha-nome nome-livre">

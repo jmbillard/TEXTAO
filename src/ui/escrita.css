@@ -321,7 +321,7 @@ html.com-cursor-do-texto .texto-escrita[contenteditable='true'] { caret-color: t
 /* #460: o menu do "/" e o da folha (o clique direito) são o MenuDeContexto com o ladrilho: a mesma caixa e a mesma
    linha. O do "/" tem a busca no topo e a dica no pé, fora da parte que rola, e o "/id" na ponta só do item ativo */
 .menu.menu-da-barra { width: 320px; min-width: 0; max-width: calc(100vw - 24px); max-height: 400px; z-index: 45; }
-.menu.menu-da-folha { width: 300px; min-width: 0; }
+.menu.menu-da-folha { width: max-content; min-width: 280px; max-width: min(360px, calc(100vw - 16px)); }
 .menu.menu-da-barra.acima { translate: 0 -100%; transform-origin: bottom left; }
 .menu-da-barra .menu-item .menu-atalho:has(code) { opacity: 0; transition: opacity var(--rapido) var(--suave); }
 .menu-da-barra .menu-item:is(.ativo, :hover) .menu-atalho:has(code) { opacity: 1; }
@@ -330,7 +330,7 @@ html.com-cursor-do-texto .texto-escrita[contenteditable='true'] { caret-color: t
 .menu-busca small { font-size: 12px; white-space: nowrap; }
 .menu-pe { flex: none; display: flex; gap: 10px; align-items: baseline; padding: 8px 10px 4px; margin-top: 2px; border-top: 1px solid var(--regua); font-size: 12.5px; color: var(--tinta2); }
 .menu-pe span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.menu-pe kbd { padding: 0; border: 0; background: none; box-shadow: none; font: 500 11.5px var(--teclas); color: var(--tinta3); white-space: nowrap; }
+.menu-pe kbd { padding: 0; border: 0; background: none; box-shadow: none; color: var(--tinta3); white-space: nowrap; }
 .menu-cab-escrita { display: flex; justify-content: space-between; gap: 8px; padding: 4px 10px 6px; font: 600 10.5px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
 .menu-cab-escrita code { font: 600 12px var(--mono); letter-spacing: 0; text-transform: none; color: var(--ultra); }
 .menu-da-barra .selo, .menu-do-tipo .selo { color: var(--c, var(--tinta2)); background: color-mix(in srgb, var(--c, var(--tinta2)) 12%, transparent); }
@@ -390,7 +390,7 @@ footer.rodape-da-escrita {
 .rodape-da-escrita .atalhos-da-escrita > span { padding: 0; border: 0; gap: 6px; align-items: center; }
 /* no celular não há teclado de atalhos: o "? atalhos" sai do rodapé */
 @media (max-width: 600px) { .rodape-da-escrita .atalhos-da-escrita { display: none; } }
-.rodape-da-escrita kbd { font: 500 11.5px var(--teclas); padding: 1px 5px; }
+.rodape-da-escrita kbd { padding: 1px 5px; }
 
 @media (prefers-reduced-motion: reduce) {
   .escrita-lado, .tipo-na-margem, .tipo-na-margem-nome, .texto-escrita .ficha-do-texto { animation: none; }
@@ -477,7 +477,7 @@ footer.rodape-da-escrita {
 .escolha-da-celula .menu-item.ativo { background: var(--neutro); font-weight: 600; }
 .escolha-da-celula .menu-texto { font-size: 12.5px; }
 .escolha-da-celula-tecla { padding: 0 6px 0 5px; font-size: 11px; color: var(--tinta3); white-space: nowrap; }
-.escolha-da-celula-tecla kbd { padding: 0 4px; border: 0; border-radius: 4px; background: var(--neutro); box-shadow: none; font: 500 11.5px var(--teclas); }
+.escolha-da-celula-tecla kbd { padding: 0 4px; border: 0; border-radius: 4px; background: var(--neutro); box-shadow: none; }
 .texto-escrita .celula-vazia[data-coluna='video'] { grid-column: 1; }
 .texto-escrita .celula-vazia[data-coluna='audio'] { grid-column: 2; }
 /* a locação, na linha inteira, com o pino como no Texto (19/12/2026, Jean: o ícone sumia nas Colunas) */
@@ -521,7 +521,7 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
 .sair-da-folha { position: fixed; top: 14px; right: 18px; z-index: 40; display: flex; align-items: center; gap: 10px; animation: entrar-suave 0.35s 0.1s var(--suave) both; }
 .sair-da-folha .botao { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; }
 .sair-da-folha .segmento button { min-height: 32px; }
-.sair-da-folha kbd { font: 500 11.5px var(--teclas); padding: 1px 5px; }
+.sair-da-folha kbd { padding: 1px 5px; }
 /* o "Sair da Folha" é o botão principal: a tecla tingida da cor do texto dele, e só com teclado */
 .sair-da-folha .botao.primario kbd { background: color-mix(in srgb, var(--papel) 20%, transparent); color: var(--papel); }
 @media (pointer: coarse) { .sair-da-folha .so-no-teclado { display: none; } }
