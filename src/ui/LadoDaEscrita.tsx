@@ -1,5 +1,6 @@
 import { atracaoEExibicao } from '../modelo/progressoDaClaquete';
-import { programasConhecidos } from '../modelo/vocabularios';
+import { acharPrograma, programasConhecidos } from '../modelo/vocabularios';
+import { propostaDaClaquete } from '../modelo/enviar';
 import { useMemo, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/core';
 import type { EnviosDoEscrito } from '../dados/armazenamento';
@@ -112,6 +113,16 @@ function origemNaEdicao(editor: Editor): OrigemDoTc {
   return (t) => (t.origem ? { origem: t.origem, origemIncerta: false } : origemPeloArquivo(arquivos, trechos.indexOf(t.onde)));
 }
 
+/** A atração escolhida na claquete que não é a do título (19/12/2026): a claquete que o envio propõe no lugar da do
+    título, para a claquete preta marcar a troca. */
+function claqueteTrocada(meta: Meta, doc: NoJSON): { de: string; para: string } | undefined {
+  const titulo = (meta.titulo || meta.claquete).trim();
+  const escolhida = meta.programa.trim();
+  if (!titulo || !escolhida || acharPrograma(titulo)?.nome === escolhida) return undefined;
+  const para = propostaDaClaquete({ meta, doc }).claquete;
+  return para && para !== titulo ? { de: titulo, para } : undefined;
+}
+
 /** A claquete preta da escrita: a opção `escrita` da `Claquete`, com a duração e o selo lidos do texto ao vivo. */
 function ClaqueteDaFolha({ editor, meta, autor, trocar, mudarMeta, escolherPraca, pracaTravada, praca, pracaPedida }: { editor: Editor } & ClaqueteNoLado) {
   const doc = useDocDoEditor(editor).json;
@@ -138,6 +149,7 @@ function ClaqueteDaFolha({ editor, meta, autor, trocar, mudarMeta, escolherPraca
     // o redator de quem escreve é o da meta (o roteiro nasce com o nome de quem o criou): "Deixar em branco" fica em
     // branco, sem voltar ao autor (Jean, 19/12)
     mudarRedator: mudarMeta && ((redator) => mudarMeta({ redator })),
+    claqueteDaAtracao: claqueteTrocada(meta, doc),
   };
   // 19/12/2026: a atração e a exibição lidas da claquete do título enquanto se escreve (antes, só depois do envio)
   const { programa, dataExibicao } = atracaoEExibicao(meta);

@@ -1039,6 +1039,8 @@ export interface NaEscrita {
       título, como na revisão; o redator sai do cadastro do Teable (ou um nome fora dele) */
   mudarAtracao?: (programa: string) => void;
   mudarRedator?: (redator: string) => void;
+  /** a atração escolhida não é a do título: a claquete que vai no envio (`para`) troca a do título (`de`) */
+  claqueteDaAtracao?: { de: string; para: string };
 }
 
 /** As durações de sempre, em segundos; qualquer outra se escreve na busca. */
@@ -1066,13 +1068,21 @@ function SeloDaClassificacao({ selo }: { selo: string }) {
  * redator (só para ler), a praça, a duração (qualquer valor, como no roteiro: 37'', 1'15'') e a classificação, que só
  * aparece com o selo. No celular, recolhida, fica só a cabeça com o resumo.
  */
-function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite, mudarDuracao, escolherPraca, pracaTravada, pracaPedida, mudarSelo, mudarAtracao, mudarRedator }: { dados: DadosClaquete } & NaEscrita) {
+function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite, mudarDuracao, escolherPraca, pracaTravada, pracaPedida, mudarSelo, mudarAtracao, mudarRedator, claqueteDaAtracao }: { dados: DadosClaquete } & NaEscrita) {
   const nome = dados.claquete.trim();
   const duracao = dados.duracaoAlvoSeg ?? null;
   const selo = dados.selo ?? '';
   const resumo = [dados.praca, duracao ? `${comoDuracao(duracao)}${duracaoPalpite ? ' ?' : ''}` : '', dados.programa].filter(Boolean).join(' · ');
   const opcoesDaDuracao = [...DURACOES, ...(duracao && !DURACOES.includes(duracao) ? [duracao] : [])].sort((a, b) => a - b).map((d) => ({ id: String(d), nome: comoDuracao(d) }));
-  const texto = <span className={nome ? 'claquete-nome-texto' : 'claquete-nome-texto vago'}>{nome || 'escreva no título'}</span>;
+  // 19/12/2026 (Jean: trocar a atração precisa marcar a claquete): com a atração escolhida fora do título, a claquete
+  // mostra a que vai no envio, marcada, e a dica diz o que o título diz
+  const texto = claqueteDaAtracao ? (
+    <span className="claquete-nome-texto trocada" title={`Pela atração escolhida. O título diz ${claqueteDaAtracao.de}`}>
+      {claqueteDaAtracao.para}
+    </span>
+  ) : (
+    <span className={nome ? 'claquete-nome-texto' : 'claquete-nome-texto vago'}>{nome || 'escreva no título'}</span>
+  );
   const nomeNaCabeca = (
     <>
       {texto}
