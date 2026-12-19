@@ -374,6 +374,8 @@ async function principal() {
     await pg.goto(`${s.url}#/redator`);
     await pg.waitForSelector('.roteiros-escritos');
     await pg.click('.novo-roteiro');
+    // o Novo roteiro começa pela etapa da claquete (Jean, 19/12): a linha em branco segue para a folha
+    await pg.getByRole('button', { name: 'Seguir para a folha' }).click();
     await pg.waitForFunction(() => document.activeElement?.closest('.texto-escrita') !== null);
     const id = /#\/roteiros\/([\w-]+)$/.exec(pg.url())[1];
     await pg.keyboard.type('Começo.', { delay: 5 });

@@ -1,0 +1,57 @@
+/* A etapa da claquete (Jean, 19/12): a linha livre em cima da claquete preta, o começo de um roteiro. */
+/* o voltar fica na margem da página, alinhado com a marca do topo, como o da folha */
+.tela-da-etapa { padding: 0 var(--recuo-da-escrita, 32px); }
+.etapa-voltar { margin-top: 4px; }
+.etapa-da-claquete { width: min(640px, calc(100% - 48px)); margin: 48px auto 80px; display: grid; gap: 20px; }
+
+/* a linha: o campo de texto transparente em cima do espelho, que pinta a pílula de cada pedaço reconhecido (o espelho
+   tem as mesmas medidas do campo) */
+.etapa-linha { position: relative; border-bottom: 1.5px solid var(--regua-forte); transition: border-color var(--rapido) var(--suave); }
+.etapa-linha:focus-within { border-bottom-color: var(--tinta2); }
+.etapa-linha-espelho,
+.etapa-linha-campo { box-sizing: border-box; width: 100%; height: 52px; padding: 0 6px; font: 400 22px/52px var(--sans); letter-spacing: 0; word-spacing: 0.5em; white-space: pre; }
+.etapa-linha-espelho { position: absolute; inset: 0; overflow: hidden; color: transparent; pointer-events: none; }
+.etapa-linha-campo { position: relative; display: block; border: 0; outline: 0; background: transparent; color: var(--tinta); caret-color: var(--tinta); }
+.etapa-linha-campo::placeholder { color: var(--tinta3); word-spacing: normal; }
+
+/* a pílula do termo lido, com respiro em volta (rodada 8): a sombra estende a pílula para os lados sem mexer no texto, e
+   o espaço entre as palavras cresce, para as pílulas vizinhas não se encostarem */
+.etapa-linha-achado { --cor-da-pilula: color-mix(in srgb, var(--ultra) 16%, transparent); color: transparent; border-radius: 999px; background: var(--cor-da-pilula); box-shadow: -4px 0 0 3px var(--cor-da-pilula), 4px 0 0 3px var(--cor-da-pilula); }
+.etapa-linha-achado[data-campo='duracao'] { --cor-da-pilula: color-mix(in srgb, var(--edicao) 18%, transparent); }
+.etapa-linha-achado:is([data-campo='redator'], [data-campo='praca'], [data-campo='data'], [data-campo='selo'], [data-campo='claquete']) { --cor-da-pilula: color-mix(in srgb, var(--tinta) 10%, transparent); }
+.etapa-linha-achado[data-trocado] { background: none; box-shadow: none; text-decoration: line-through 1.5px; text-decoration-color: var(--tinta3); }
+
+/* o autocompletar: a marcada é a que o Tab confirma */
+.etapa-sugestoes { position: absolute; z-index: 30; left: 0; top: calc(100% + 6px); width: min(380px, 100%); margin: 0; padding: 4px; list-style: none; border-radius: 12px; background: var(--cartao); box-shadow: var(--sombra-menu); }
+.etapa-sugestao { display: flex; align-items: baseline; gap: 10px; min-height: 36px; padding: 8px 10px; border-radius: 8px; cursor: pointer; font: 400 14px/1.3 var(--sans); color: var(--tinta); }
+.etapa-sugestao[aria-selected='true'] { background: var(--neutro); }
+.etapa-sugestao-campo { flex: none; width: 92px; font: 500 12px var(--sans); color: var(--tinta3); }
+.etapa-sugestao-valor { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+.etapa-claquete .claquete { margin: 0; }
+.etapa-acoes { display: flex; justify-content: flex-end; align-items: center; gap: 16px; }
+
+/* a cápsula: o termo lido voa da linha até o campo, que acende ao receber; até o pouso, o campo espera */
+.etapa-capsula-voando { position: fixed; z-index: 70; display: inline-flex; align-items: center; padding: 0 8px; margin-left: -2px; border-radius: 999px; transform-origin: left center; pointer-events: none; font: 400 22px/1 var(--sans); color: var(--tinta); background: color-mix(in srgb, var(--ultra) 30%, var(--papel)); box-shadow: var(--sombra-leve); white-space: nowrap; will-change: transform, opacity; }
+.etapa-capsula-voando[data-campo='duracao'] { background: color-mix(in srgb, var(--edicao) 30%, var(--papel)); }
+.etapa-capsula-voando:is([data-campo='redator'], [data-campo='praca'], [data-campo='data'], [data-campo='selo'], [data-campo='claquete']) { background: color-mix(in srgb, var(--tinta) 14%, var(--papel)); }
+.etapa-claquete .campo-c > :not(small) { transition: opacity 0.18s var(--suave); }
+.etapa-claquete .campo-c.etapa-campo-esperando > :not(small) { opacity: 0; }
+.etapa-claquete .campo-c.etapa-campo-recebeu { animation: etapa-recebeu 0.7s var(--suave); border-radius: 8px; }
+@keyframes etapa-recebeu { 0% { background-color: color-mix(in srgb, var(--ultra) 32%, transparent); } 100% { background-color: transparent; } }
+
+/* a passagem da etapa para a folha (rodada 8, item 5): um véu da cor da mesa cobre a tela num instante, a folha abre e
+   se arruma por baixo dele, e o véu sai devagar quando tudo já está no lugar */
+.etapa-veu { position: fixed; inset: 0; z-index: 80; background: var(--mesa); animation: etapa-veu-entra 0.16s var(--suave) both; }
+.etapa-veu[data-fase='saindo'] { animation: etapa-veu-sai 0.38s var(--suave) both; pointer-events: none; }
+@keyframes etapa-veu-entra { from { opacity: 0; } }
+@keyframes etapa-veu-sai { to { opacity: 0; } }
+
+@media (max-width: 600px) {
+  .etapa-da-claquete { margin-top: 24px; }
+  .etapa-linha-espelho,
+  .etapa-linha-campo { font-size: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .etapa-veu { animation: none; }
+}

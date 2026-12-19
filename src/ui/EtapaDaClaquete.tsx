@@ -1,0 +1,291 @@
+/* A etapa da claquete (Jean, 19/12): o começo de um roteiro. Em cima, a linha livre: quem escreve sai digitando do
+   jeito que vier ("45s fant A12 RJ interpol"), e o que ela reconhece (`lerALinha`) fica numa pílula na própria linha e
+   voa até o campo da claquete preta, que acende ao receber; o resto vira o complemento do título. Embaixo, a claquete
+   preta do app, a mesma da folha: mexer nela ajusta a palavra reconhecida na linha. Do roteiro que já existe, a etapa
+   volta com a linha escrita pela claquete dele (`linhaDaClaquete`), para editar. */
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as TeclaNoCampo, type ReactNode } from 'react';
+import {
+  NOME_DO_CAMPO,
+  aceitarNaLinha,
+  atracaoDaLinha,
+  claqueteDaLinha,
+  lerALinha,
+  linhaDaClaquete,
+  seloNaLinha,
+  sugestoesDaLinha,
+  vocabularioDoApp,
+  type CampoDaLinha,
+  type ClaqueteDaEtapa,
+  type VocabularioDaLinha,
+} from '../modelo/linhaDaClaquete';
+import { Claquete } from './pecas';
+import './etapaDaClaquete.css';
+
+/* ---------- a cápsula que voa ---------- */
+
+/** O campo da claquete que cada termo preenche, pelo rótulo (a atração também faz a claquete, com a key). */
+const DESTINOS: Record<CampoDaLinha, string[]> = { claquete: ['Claquete'], data: ['Claquete'], atracao: ['Atração', 'Claquete'], redator: ['Redator'], praca: ['Praça'], duracao: ['Duração'], selo: ['Classificação'] };
+const campoDaClaquete = (raiz: HTMLElement | null, rotulo: string) => [...(raiz?.querySelectorAll<HTMLElement>('.campo-c') ?? [])].find((c) => c.querySelector('small')?.textContent === rotulo);
+const semMovimento = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+function acender(alvo: HTMLElement) {
+  alvo.classList.remove('etapa-campo-recebeu');
+  void alvo.offsetWidth;
+  alvo.classList.add('etapa-campo-recebeu');
+  setTimeout(() => alvo.classList.remove('etapa-campo-recebeu'), 700);
+}
+/** A cópia da pílula sai de cima do termo na linha e voa até o primeiro campo; no pouso, os campos acendem. */
+function voar(marca: HTMLElement, alvos: HTMLElement[], pousar: () => void) {
+  if (semMovimento() || typeof marca.animate !== 'function') return pousar();
+  const de = marca.getBoundingClientRect();
+  const valor = alvos[0].querySelector<HTMLElement>(':scope > :not(small)') ?? alvos[0];
+  const para = valor.getBoundingClientRect();
+  const capsula = document.createElement('span');
+  capsula.className = 'etapa-capsula-voando';
+  capsula.dataset.campo = marca.dataset.campo ?? '';
+  capsula.textContent = marca.textContent;
+  capsula.style.left = `${de.left}px`;
+  capsula.style.top = `${de.top}px`;
+  capsula.style.height = `${de.height}px`;
+  document.body.append(capsula);
+  const dx = para.left - de.left;
+  const dy = para.top + para.height / 2 - (de.top + de.height / 2);
+  const voo = capsula.animate(
+    [
+      { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+      { transform: `translate(${dx * 0.55}px, ${dy * 0.45 - 18}px) scale(0.85)`, opacity: 1, offset: 0.55 },
+      { transform: `translate(${dx}px, ${dy}px) scale(0.62)`, opacity: 0 },
+    ],
+    { duration: 520, easing: 'cubic-bezier(0.3, 0.7, 0.2, 1)' },
+  );
+  setTimeout(pousar, 380);
+  voo.onfinish = () => capsula.remove();
+  voo.oncancel = () => capsula.remove();
+}
+
+/* ---------- a etapa ---------- */
+
+const DO_CAMPO: Partial<Record<CampoDaLinha, keyof ClaqueteDaEtapa>> = { atracao: 'programa', redator: 'redator', praca: 'praca', selo: 'selo', duracao: 'duracaoAlvoSeg', claquete: 'titulo' };
+
+export interface PropsDaEtapa {
+  /** a claquete do roteiro que já existe: a linha volta escrita com ela */
+  inicial?: Partial<ClaqueteDaEtapa>;
+  /** a linha que ficou na etapa (quem saiu antes de seguir): volta como estava */
+  rascunho?: string;
+  /** a linha mudou (para guardar o rascunho) */
+  mudouALinha?: (linha: string) => void;
+  /** quem entrou: o redator do roteiro novo */
+  redator?: string;
+  seguir: (c: ClaqueteDaEtapa) => void;
+  /** o texto do botão de seguir (diz para onde vai) */
+  rotuloDoSeguir: string;
+  /** o roteiro está sendo criado ou gravado */
+  seguindo?: boolean;
+  /** os nomes (o cadastro do app, sem este) */
+  vocabulario?: VocabularioDaLinha;
+  /** o que vai à esquerda do botão de seguir */
+  acoes?: ReactNode;
+}
+
+export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', seguir, rotuloDoSeguir, seguindo = false, vocabulario, acoes }: PropsDaEtapa) {
+  const v = useMemo(() => vocabulario ?? vocabularioDoApp(), [vocabulario]);
+  const [linha, setLinha] = useState(() => rascunho ?? (inicial ? linhaDaClaquete(inicial, v) : ''));
+  // o que se escolheu na claquete sem palavra na linha: o redator começa como quem entrou; do roteiro que já existe, o
+  // que a linha escrita não lê de volta (um redator fora do cadastro, por exemplo) fica aqui
+  const [aMao, setAMao] = useState<Partial<ClaqueteDaEtapa>>(() => {
+    const base: Partial<ClaqueteDaEtapa> = redator ? { redator } : {};
+    if (!inicial) return base;
+    const lidos = new Set(lerALinha(linha, v).achados.filter((a) => !a.trocado).map((a) => DO_CAMPO[a.campo]));
+    const fora = Object.fromEntries(Object.entries(inicial).filter(([k, val]) => val !== '' && val != null && !lidos.has(k as keyof ClaqueteDaEtapa) && !(k === 'programa' && lidos.has('titulo')) && !(k === 'titulo' && lidos.has('programa'))));
+    return { ...base, ...fora };
+  });
+  useEffect(() => mudouALinha?.(linha), [linha, mudouALinha]);
+  const raiz = useRef<HTMLDivElement>(null);
+  const campo = useRef<HTMLInputElement>(null);
+  const espelho = useRef<HTMLDivElement>(null);
+  const [marcado, setMarcado] = useState(0);
+  const [comFoco, setComFoco] = useState(true);
+  const { achados, complemento } = useMemo(() => lerALinha(linha, v), [linha, v]);
+  const valor = (c: CampoDaLinha) => achados.find((a) => a.campo === c && !a.trocado)?.valor;
+  const programa = atracaoDaLinha(achados, v) ?? aMao.programa ?? '';
+  // a claquete do roteiro que volta fica como estava escrita (a linha lê em caixa alta)
+  const lida = claqueteDaLinha(achados, complemento, programa, v);
+  const claquete: ClaqueteDaEtapa = {
+    titulo: aMao.titulo ?? (inicial?.titulo && inicial.titulo.toUpperCase() === lida.toUpperCase() ? inicial.titulo : lida),
+    programa,
+    redator: valor('redator') ?? aMao.redator ?? '',
+    praca: valor('praca') ?? aMao.praca ?? '',
+    selo: valor('selo') ?? aMao.selo ?? '',
+    duracaoAlvoSeg: valor('duracao') ? +valor('duracao')! : (aMao.duracaoAlvoSeg ?? null),
+  };
+  // a palavra nova na linha tira a escolha feita na claquete para o mesmo campo
+  useEffect(() => {
+    const tirar = achados
+      .filter((a) => !a.trocado)
+      .flatMap((a) => (a.campo === 'atracao' ? ['programa', 'titulo'] : a.campo === 'claquete' ? ['titulo', 'programa'] : [DO_CAMPO[a.campo]]))
+      .filter((k): k is keyof ClaqueteDaEtapa => !!k && k in aMao);
+    if (tirar.length) setAMao((m) => Object.fromEntries(Object.entries(m).filter(([k]) => !tirar.includes(k as keyof ClaqueteDaEtapa))));
+  }, [achados, aMao]);
+  useEffect(() => {
+    const c = campo.current;
+    if (!c) return;
+    c.focus();
+    c.setSelectionRange(c.value.length, c.value.length);
+  }, []);
+
+  const sugestoes = useMemo(() => sugestoesDaLinha(linha, achados, v), [linha, achados, v]);
+  useEffect(() => setMarcado(0), [sugestoes.length]);
+  const aceitar = (i: number) => {
+    const s = sugestoes[i];
+    if (!s) return;
+    setLinha(aceitarNaLinha(linha, s));
+    requestAnimationFrame(() => campo.current?.focus());
+  };
+  const pedirSeguir = () => {
+    if (!seguindo) seguir(claquete);
+  };
+  const tecla = (e: TeclaNoCampo<HTMLInputElement>) => {
+    if (sugestoes.length && comFoco) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        setMarcado((m) => (m + (e.key === 'ArrowDown' ? 1 : -1) + sugestoes.length) % sugestoes.length);
+        return;
+      }
+      // o Tab (e o Enter) confirma a opção marcada, que começa na primeira (Jean, 19/12)
+      if (e.key === 'Tab' || (e.key === 'Enter' && !e.metaKey && !e.ctrlKey)) {
+        e.preventDefault();
+        aceitar(marcado);
+        return;
+      }
+    }
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) pedirSeguir();
+  };
+  // a claquete ajusta a palavra da linha: troca o pedaço reconhecido pelo valor novo, ou guarda a escolha à parte
+  const ajustar = (c: CampoDaLinha, k: keyof ClaqueteDaEtapa, val: string | number | null, naLinha: string) => {
+    const a = achados.find((x) => x.campo === c && !x.trocado);
+    if (a && naLinha) setLinha(linha.slice(0, a.de) + naLinha + linha.slice(a.ate));
+    else if (a && !naLinha) setLinha((linha.slice(0, a.de) + linha.slice(a.ate)).replace(/\s{2,}/g, ' ').trim());
+    else setAMao((m) => ({ ...m, [k]: val }));
+  };
+  const rolar = () => {
+    if (espelho.current && campo.current) espelho.current.scrollLeft = campo.current.scrollLeft;
+  };
+  useEffect(rolar);
+
+  // a cápsula que voa (Jean, 19/12: "as palavras e termos reconhecidos precisam encapsuladas e animadas até o campo que
+  // elas preenchem"): cada termo, quando a palavra acaba (o espaço depois, ou a linha parada), voa até o campo, que
+  // acende ao receber. Cada termo voa uma vez; trocado e lido de novo, voa outra vez. A linha que já chega escrita (o
+  // rascunho, o roteiro que já existe) não voa: os campos já estão no lugar
+  const [parada, setParada] = useState(linha);
+  useEffect(() => {
+    const t = setTimeout(() => setParada(linha), 600);
+    return () => clearTimeout(t);
+  }, [linha]);
+  const voaram = useRef(new Set(achados.filter((a) => !a.trocado).map((a) => `${a.campo}:${a.valor}`)));
+  const pousando = useRef(new Set<string>());
+  // o campo só mostra o valor quando a cápsula pousa
+  useLayoutEffect(() => {
+    const esperando = new Set(achados.filter((a) => !a.trocado && (!voaram.current.has(`${a.campo}:${a.valor}`) || pousando.current.has(`${a.campo}:${a.valor}`))).flatMap((a) => DESTINOS[a.campo]));
+    for (const rotulo of new Set(Object.values(DESTINOS).flat())) campoDaClaquete(raiz.current, rotulo)?.classList.toggle('etapa-campo-esperando', esperando.has(rotulo));
+  });
+  useEffect(() => {
+    const prontos = achados.filter((a) => !a.trocado && (a.ate < linha.length || parada === linha));
+    const agora = new Set(prontos.map((a) => `${a.campo}:${a.valor}`));
+    for (const k of [...voaram.current]) if (!agora.has(k) && !achados.some((a) => `${a.campo}:${a.valor}` === k)) voaram.current.delete(k);
+    prontos
+      .filter((a) => !voaram.current.has(`${a.campo}:${a.valor}`))
+      .forEach((a, k) => {
+        const chave = `${a.campo}:${a.valor}`;
+        voaram.current.add(chave);
+        pousando.current.add(chave);
+        const marca = espelho.current?.querySelector<HTMLElement>(`mark[data-de="${a.de}"]`);
+        const alvos = DESTINOS[a.campo].map((rotulo) => campoDaClaquete(raiz.current, rotulo)).filter((x): x is HTMLElement => !!x);
+        const pousar = () => {
+          pousando.current.delete(chave);
+          for (const alvo of alvos) alvo.classList.remove('etapa-campo-esperando');
+          alvos.forEach(acender);
+        };
+        if (marca && alvos[0]) setTimeout(() => voar(marca, alvos, pousar), k * 90);
+        else pousar();
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [achados, parada]);
+
+  // o espelho: o mesmo texto, transparente, com a pílula de cada pedaço reconhecido
+  const pedacos: ReactNode[] = [];
+  let i = 0;
+  for (const a of achados) {
+    if (a.de > i) pedacos.push(linha.slice(i, a.de));
+    pedacos.push(
+      <mark key={a.de} className="etapa-linha-achado" data-campo={a.campo} data-de={a.de} data-trocado={a.trocado || undefined}>
+        {linha.slice(a.de, a.ate)}
+      </mark>,
+    );
+    i = a.ate;
+  }
+  pedacos.push(linha.slice(i));
+
+  const dados = { claquete: claquete.titulo, redator: claquete.redator, dataExibicao: '', programa: claquete.programa, praca: claquete.praca, selo: claquete.selo, duracaoAlvoSeg: claquete.duracaoAlvoSeg };
+  const abertas = sugestoes.length > 0 && comFoco;
+  return (
+    <div className="etapa-da-claquete" ref={raiz}>
+      <div className="etapa-linha" title={linha ? undefined : 'Escreva do jeito que vier: a duração, a classificação, a praça, a atração ou a key, o redator e a data preenchem a claquete; o resto vira o complemento do título'}>
+        <div ref={espelho} className="etapa-linha-espelho" aria-hidden="true">
+          {pedacos}
+          {'\u200b'}
+        </div>
+        <input
+          ref={campo}
+          className="etapa-linha-campo"
+          value={linha}
+          onChange={(e) => setLinha(e.target.value)}
+          onKeyDown={tecla}
+          onScroll={rolar}
+          onFocus={() => setComFoco(true)}
+          onBlur={() => setTimeout(() => setComFoco(false), 150)}
+          placeholder="45s fant A12 RJ… escreva do jeito que vier"
+          aria-label="A linha livre da claquete"
+          role="combobox"
+          aria-expanded={abertas}
+          aria-controls="etapa-sugestoes"
+          aria-autocomplete="list"
+          autoComplete="off"
+          spellCheck={false}
+        />
+        {abertas && (
+          <ul id="etapa-sugestoes" className="etapa-sugestoes" role="listbox" aria-label="O que a última palavra pode ser">
+            {sugestoes.map((s, k) => (
+              <li key={s.campo + s.valor} role="option" aria-selected={k === marcado} className="etapa-sugestao" onMouseDown={(e) => (e.preventDefault(), aceitar(k))} onMouseEnter={() => setMarcado(k)}>
+                <span className="etapa-sugestao-campo">{NOME_DO_CAMPO[s.campo]}</span>
+                <span className="etapa-sugestao-valor">{s.valor}</span>
+                {k === marcado && <kbd>Tab</kbd>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <div className="etapa-claquete">
+        <Claquete
+          dados={dados}
+          escrita={{
+            recolhida: false,
+            alternar: () => undefined,
+            duracaoPalpite: false,
+            mudarDuracao: (seg) => ajustar('duracao', 'duracaoAlvoSeg', seg, `${seg}s`),
+            escolherPraca: (sigla) => ajustar('praca', 'praca', sigla, sigla),
+            mudarSelo: (selo) => ajustar('selo', 'selo', selo, seloNaLinha(selo)),
+            mudarAtracao: (nome) => ajustar('atracao', 'programa', nome, nome),
+            mudarRedator: (nome) => ajustar('redator', 'redator', nome, nome),
+            mudarClaquete: (texto) => ajustar('claquete', 'titulo', texto, texto),
+          }}
+        />
+      </div>
+      <div className="etapa-acoes">
+        {acoes}
+        <button type="button" className="botao primario" title={`${rotuloDoSeguir} (Ctrl+Enter na linha)`} disabled={seguindo} aria-busy={seguindo || undefined} onClick={pedirSeguir}>
+          {rotuloDoSeguir}
+        </button>
+      </div>
+    </div>
+  );
+}
+

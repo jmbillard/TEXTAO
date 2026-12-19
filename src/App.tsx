@@ -37,6 +37,7 @@ import { aplicarCursorNoMouse, DesenhosDeCursor, meuCursor } from './ui/cursores
 import { corDe } from './dados/cores';
 import { TourDestaTela, useTourDasTelas } from './tour/useTourDasTelas';
 import { ProtecaoDaTela } from './ui/ProtecaoDaTela';
+import { TelaDaEtapa, VeuDaTroca } from './ui/TelaDaEtapa';
 import { Comparar, Pendencias, Configuracao, Filmes, ListaDasCampanhas, MeusRoteiros, MontarPauta, PaginaDaCampanha, TelaDeEscrita, TelaEditor, TourDaRevisao, Vitrine, adiantarTela, useAdiantarNoOcio, type TelaSobDemanda } from './ui/telasSobDemanda';
 import { hashDaVitrine, podeVerAVitrine, vitrineDoHash } from './modelo/vitrine';
 import { passoAtual, pular, recomecar, tourNaEntrada, type Tour } from './tour/passos';
@@ -55,7 +56,7 @@ const ENVIO_AUTOMATICO = false;
     o Portainer (#330: dentro da Configuração, com o topo do app) e o Andamento. */
 const ehPaginaDoAdmin = (p: string | undefined): p is 'historico' | 'portainer' | 'andamento' => p === 'historico' || p === 'portainer' || p === 'andamento';
 
-type Tela = { t: 'hoje' } | { t: 'biblioteca'; /** abre o Banco de atrações na Agenda (com a atração nova pedida pelo "+ Nova atração" do balão da fila) */ banco?: Partial<AtracaoNova> & { claquete?: string } } | { t: 'editor'; id: string } | { t: 'comparar'; id: string } | { t: 'filmes'; id?: string } | { t: 'configuracao'; pagina?: 'historico' | 'portainer' | 'andamento' | 'grafia' | IdDaPagina } | { t: 'pauta'; semana?: string; dia?: string } | { t: 'montar'; dia: string } | { t: 'area'; area: AreaDosRoteiros; roteiro?: string } | { t: 'producoes'; edicao?: true; /** #573: os filtros ligados na chegada (o número do Panorama) */ filtros?: FiltrosDasProducoes } | { t: 'campanhas'; id?: string } | { t: 'roteiros'; id?: string; envio?: boolean } | { t: 'vitrine'; peca?: string } | { t: 'pendencias'; aba?: IdDaLista };
+type Tela = { t: 'hoje' } | { t: 'biblioteca'; /** abre o Banco de atrações na Agenda (com a atração nova pedida pelo "+ Nova atração" do balão da fila) */ banco?: Partial<AtracaoNova> & { claquete?: string } } | { t: 'editor'; id: string } | { t: 'comparar'; id: string } | { t: 'filmes'; id?: string } | { t: 'configuracao'; pagina?: 'historico' | 'portainer' | 'andamento' | 'grafia' | IdDaPagina } | { t: 'pauta'; semana?: string; dia?: string } | { t: 'montar'; dia: string } | { t: 'area'; area: AreaDosRoteiros; roteiro?: string } | { t: 'producoes'; edicao?: true; /** #573: os filtros ligados na chegada (o número do Panorama) */ filtros?: FiltrosDasProducoes } | { t: 'campanhas'; id?: string } | { t: 'roteiros'; id?: string; envio?: boolean; /** a etapa da claquete (Jean, 19/12): sem id, a do Novo roteiro; com id, a do roteiro que veio dela */ claquete?: true } | { t: 'vitrine'; peca?: string } | { t: 'pendencias'; aba?: IdDaLista };
 
 /** Um arquivo solto na fila que não deu para ler. Some ao recarregar. */
 export interface Falha {
@@ -115,6 +116,9 @@ const telaDoHash = (h: string = location.hash): Tela => {
   if (/^#\/(?:configuracao\/grafia|correcoes)\/?$/.test(h)) return { t: 'configuracao', pagina: 'grafia' };
   // "Roteiros" (#189): a lista dos escritos no PROMeiro (o caminho da Designer e da coordenação) e a folha de escrita
   // e o último envio, em leitura e nas colunas, que a edição abre pela Pauta (#197)
+  // a etapa da claquete (Jean, 19/12): a do Novo roteiro e a do roteiro que já veio dela
+  const et = /^#\/roteiros\/(?:novo|([^/]+)\/claquete)\/?$/.exec(h);
+  if (et) return { t: 'roteiros', claquete: true, ...(et[1] ? { id: decodeURIComponent(et[1]) } : {}) };
   const ro = /^#\/roteiros(?:\/([^/]+)(\/envio)?)?\/?$/.exec(h);
   if (ro) return { t: 'roteiros', id: ro[1] ? decodeURIComponent(ro[1]) : undefined, ...(ro[1] && ro[2] ? { envio: true } : {}) };
   // a tela de produções (#109): na área Designer, ao lado da Agenda
@@ -144,13 +148,13 @@ const telaDoHash = (h: string = location.hash): Tela => {
 /** A tela sob demanda de cada tela do app (#477): as outras (Hoje, Fila, Produções e Pauta) já estão no pacote. */
 const SOB_DEMANDA: Partial<Record<Tela['t'], TelaSobDemanda>> = { configuracao: 'configuracao', vitrine: 'vitrine', montar: 'montar', editor: 'revisao', comparar: 'comparar', campanhas: 'campanhas', pendencias: 'pendencias', filmes: 'filmes' };
 const sobDemandaDaTela = (t: Tela): TelaSobDemanda | undefined =>
-  t.t === 'roteiros' ? (t.id ? 'escrita' : 'roteiros') : t.t === 'area' ? (t.roteiro ? 'revisao' : 'roteiros') : SOB_DEMANDA[t.t];
+  t.t === 'roteiros' ? (t.id || t.claquete ? 'escrita' : 'roteiros') : t.t === 'area' ? (t.roteiro ? 'revisao' : 'roteiros') : SOB_DEMANDA[t.t];
 // #477: quem chega direto numa tela sob demanda (o link da folha, da revisão, da Configuração) não espera o app pintar
 // para começar a baixá-la: ela desce junto com a sessão, sem a escada de um pedido depois do outro
 adiantarTela(sobDemandaDaTela(telaDoHash()));
 
 /** O endereço de cada tela (o caminho inverso de `telaDoHash`). */
-const hashDaTela = (nova: Tela) => nova.t === 'vitrine' ? hashDaVitrine(nova.peca) : nova.t === 'editor' ? `#/r/${encodeURIComponent(nova.id)}` : nova.t === 'comparar' ? `#/comparar/${encodeURIComponent(nova.id)}` : nova.t === 'pendencias' ? `#/pendencias${nova.aba ? `/${nova.aba}` : ''}` : nova.t === 'filmes' ? `#/filmes${nova.id ? `/${encodeURIComponent(nova.id)}` : ''}` : nova.t === 'configuracao' ? `#/configuracao${nova.pagina ? `/${nova.pagina}` : ''}` : nova.t === 'pauta' ? hashDaPauta(nova) : nova.t === 'montar' ? `#/pauta/montar${nova.dia ? `/${nova.dia}` : ''}` : nova.t === 'area' ? `#/${nova.area}${nova.roteiro ? `/r/${encodeURIComponent(nova.roteiro)}` : ''}` : nova.t === 'producoes' ? (nova.edicao ? '#/editor/producoes' : '#/designer/producoes') : nova.t === 'campanhas' ? (nova.id ? hashDaCampanha(nova.id) : HASH_DAS_CAMPANHAS) : nova.t === 'roteiros' ? `#/roteiros${nova.id ? `/${encodeURIComponent(nova.id)}${nova.envio ? '/envio' : ''}` : ''}` : nova.t === 'hoje' ? '#/' : '#/designer';
+const hashDaTela = (nova: Tela) => nova.t === 'vitrine' ? hashDaVitrine(nova.peca) : nova.t === 'editor' ? `#/r/${encodeURIComponent(nova.id)}` : nova.t === 'comparar' ? `#/comparar/${encodeURIComponent(nova.id)}` : nova.t === 'pendencias' ? `#/pendencias${nova.aba ? `/${nova.aba}` : ''}` : nova.t === 'filmes' ? `#/filmes${nova.id ? `/${encodeURIComponent(nova.id)}` : ''}` : nova.t === 'configuracao' ? `#/configuracao${nova.pagina ? `/${nova.pagina}` : ''}` : nova.t === 'pauta' ? hashDaPauta(nova) : nova.t === 'montar' ? `#/pauta/montar${nova.dia ? `/${nova.dia}` : ''}` : nova.t === 'area' ? `#/${nova.area}${nova.roteiro ? `/r/${encodeURIComponent(nova.roteiro)}` : ''}` : nova.t === 'producoes' ? (nova.edicao ? '#/editor/producoes' : '#/designer/producoes') : nova.t === 'campanhas' ? (nova.id ? hashDaCampanha(nova.id) : HASH_DAS_CAMPANHAS) : nova.t === 'roteiros' ? (nova.claquete ? (nova.id ? `#/roteiros/${encodeURIComponent(nova.id)}/claquete` : '#/roteiros/novo') : `#/roteiros${nova.id ? `/${encodeURIComponent(nova.id)}${nova.envio ? '/envio' : ''}` : ''}`) : nova.t === 'hoje' ? '#/' : '#/designer';
 /** O endereço aponta para uma tela que o app não conhece (e caiu no Hoje, #269). */
 const hashDesconhecido = () => telaDoHash().t === 'hoje' && !/^#?\/?$/.test(location.hash) && !pedeASuaSemana(location.hash);
 /** O aviso de quem chega pelo endereço a uma tela que a demonstração não tem (#583). */
@@ -460,11 +464,12 @@ export function App() {
   // e para a folha ter o topo dela; sem lista antes (o link direto), a do Redator para quem a tem
   const listaDosRoteiros = useRef<'redator' | 'roteiros' | null>(null);
   if (tela.t === 'area' && tela.area === 'redator' && !tela.roteiro) listaDosRoteiros.current = 'redator';
-  if (tela.t === 'roteiros' && !tela.id) listaDosRoteiros.current = 'roteiros';
+  if (tela.t === 'roteiros' && !tela.id && !tela.claquete) listaDosRoteiros.current = 'roteiros';
   // a folha aberta pelo Hoje (#273: o Continuar, o Novo roteiro, o escrito que voltou) volta para o Hoje; abrir a folha
   // de outra tela esquece
   const folhaDoHoje = useRef(false);
-  if (tela.t !== 'roteiros' || !tela.id || tela.envio) folhaDoHoje.current = tela.t === 'hoje';
+  // a etapa da claquete fica no caminho da folha: não esquece de onde a pessoa veio
+  if (!(tela.t === 'roteiros' && tela.claquete) && (tela.t !== 'roteiros' || !tela.id || tela.envio)) folhaDoHoje.current = tela.t === 'hoje';
   const listaDaFolha = listaDosRoteiros.current ?? (areasAgora.includes('redator') ? 'redator' : 'roteiros');
   // a barra do topo é a da área do papel (#587), em todas as telas: a Pauta, os Roteiros e as telas de fora dos caminhos
   // não trocam a barra (antes, a Pauta usava a da Designer, #159, #168)
@@ -495,8 +500,28 @@ export function App() {
   const abrirNaRevisao = useCallback((id: string) => ir({ t: 'editor', id }, { substituir: true }), [ir]);
   const abrirEscrito = useCallback((id: string) => ir({ t: 'roteiros', id }), [ir]);
   // os caminhos do Redator a partir do Hoje (#273): a folha de escrita e o roteiro aberto para ler
-  const roteirosDoHoje = useMemo(() => ({ abrirEscrito, abrirRoteiro: (id: string) => ir({ t: 'area', area: 'redator', roteiro: id }) }), [abrirEscrito, ir]);
+  const comecarNovo = useCallback(() => ir({ t: 'roteiros', claquete: true }), [ir]);
+  const roteirosDoHoje = useMemo(() => ({ abrirEscrito, comecarNovo, abrirRoteiro: (id: string) => ir({ t: 'area', area: 'redator', roteiro: id }) }), [abrirEscrito, comecarNovo, ir]);
   const levarAEscrita = useCallback((id: string) => ir({ t: 'roteiros', id }, { substituir: true }), [ir]);
+  // a etapa da claquete (Jean, 19/12): o Novo roteiro começa por ela; o Seguir abre a folha por baixo do véu, com a etapa
+  // do roteiro no histórico logo antes (o voltar do navegador volta para ela, preenchida), e o voltar da folha também
+  const etapaDaFolha = useRef<string | null>(null);
+  // fora da etapa e da folha daquele roteiro, a folha volta a voltar para a lista
+  if (!(tela.t === 'roteiros' && tela.id && tela.id === etapaDaFolha.current)) etapaDaFolha.current = null;
+  const [veu, setVeu] = useState<(() => void) | null>(null);
+  const seguirDaEtapa = useCallback(
+    (id: string) =>
+      setVeu(() => () => {
+        etapaDaFolha.current = id;
+        ir({ t: 'roteiros', id, claquete: true }, { substituir: true });
+        ir({ t: 'roteiros', id });
+      }),
+    [ir],
+  );
+  const voltarDaEtapa = useCallback(() => {
+    etapaDaFolha.current = null;
+    voltarAosRoteiros();
+  }, [voltarAosRoteiros]);
   // o "Buscar na fila" do link quebrado: a fila abre de novo, já com a busca
   const [buscaNaFila, setBuscaNaFila] = useState<{ termo: string; n: number } | null>(null);
   const buscarNaFila = useCallback(
@@ -855,7 +880,7 @@ export function App() {
   };
   const topoDasProducoes = (edicao: boolean) => topoDoPapel('producoes', { daArea: edicao ? 'editor' : 'designer' });
   /** Os Roteiros (#189): a lista da Designer (#/roteiros), a folha de escrita e o envio dela (a Pauta aberta). */
-  const topoDosRoteiros = (t: { id?: string; envio?: boolean }) => (t.envio ? topoDoPapel('pauta') : t.id ? topoDoPapel('roteiros', { dentro: true }) : topoDoPapel('roteiros', { daArea: 'designer' }));
+  const topoDosRoteiros = (t: { id?: string; envio?: boolean; claquete?: true }) => (t.envio ? topoDoPapel('pauta') : t.id || t.claquete ? topoDoPapel('roteiros', { dentro: true }) : topoDoPapel('roteiros', { daArea: 'designer' }));
   const topoDaTela = () =>
     tela.t === 'hoje' ? topoDoHoje()
     : tela.t === 'producoes' ? topoDasProducoes(!!tela.edicao)
@@ -884,18 +909,21 @@ export function App() {
           roteiro={(id) => <TelaEditor key={id} topo={topoDaRevisao()} id={id} voltar={() => voltarDaLeitura({ t: 'area', area: tela.area })} rotuloDoVoltar={rotuloDaLeitura} abrir={(r) => ir({ t: 'area', area: tela.area, roteiro: r })} comparar={(r) => ir({ t: 'comparar', id: r })} avisar={avisar} pessoa={pessoa} cadastrarAtracao={temCadastros() ? (claquete, nova) => ir({ t: 'biblioteca', banco: { claquete, ...nova } }) : undefined} buscarNaFila={buscarNaFila} />}
           admin={leRoteirosDeTodos()}
           // o Redator é "Roteiros" (#189): a busca, o Novo roteiro e as abas
-          escrita={tela.area === 'redator' ? { abrir: abrirEscrito } : undefined}
+          escrita={tela.area === 'redator' ? { abrir: abrirEscrito, comecar: comecarNovo } : undefined}
           descarte={descarteDaLista}
           topo={topoDoPapel('roteiros', { daArea: tela.area })}
         />
       )}
-      {tela.t === 'roteiros' && !tela.id && (
+      {tela.t === 'roteiros' && tela.claquete && (
+        <TelaDaEtapa key={tela.id ?? 'novo'} id={tela.id} topo={topoDosRoteiros(tela)} pessoa={pessoa} voltar={voltarDaEtapa} rotuloDoVoltar={folhaDoHoje.current ? 'Hoje' : 'Roteiros'} seguiu={seguirDaEtapa} avisar={avisar} />
+      )}
+      {tela.t === 'roteiros' && !tela.id && !tela.claquete && (
         <MeusRoteiros
           key="roteiros"
           area="redator"
           abrir={(roteiro) => ir({ t: 'area', area: 'redator', roteiro })}
           admin={leRoteirosDeTodos()}
-          escrita={{ abrir: abrirEscrito, aba: areasAgora.includes('redator') || pode('escrever') ? 'meus' : 'todos' }}
+          escrita={{ abrir: abrirEscrito, comecar: comecarNovo, aba: areasAgora.includes('redator') || pode('escrever') ? 'meus' : 'todos' }}
           descarte={descarteDaLista}
           topo={topoDosRoteiros(tela)}
         />
@@ -903,8 +931,8 @@ export function App() {
       {tela.t === 'roteiros' && tela.id && tela.envio && (
         <TelaDeEscrita key={`${tela.id}-envio`} id={tela.id} envio voltar={() => voltarDaLeitura(listaDaFolha === 'redator' ? { t: 'area', area: 'redator' } : { t: 'roteiros' })} rotuloDoVoltar={rotuloDaLeitura} abrirOEscrito={abrirEscrito} abrirNaRevisao={abrirNaRevisao} avisar={avisar} pessoa={pessoa} topo={topoDosRoteiros(tela)} />
       )}
-      {tela.t === 'roteiros' && tela.id && !tela.envio && (
-        <TelaDeEscrita key={tela.id} id={tela.id} voltar={voltarAosRoteiros} rotuloDoVoltar={folhaDoHoje.current ? 'Hoje' : undefined} descartar={{ pedir: descarte.descartar, apaga: pode('apagar') }} enviar={enviarDaEscrita} abrirNaRevisao={abrirNaRevisao} avisar={avisar} pessoa={pessoa} topo={topoDosRoteiros(tela)} />
+      {tela.t === 'roteiros' && tela.id && !tela.envio && !tela.claquete && (
+        <TelaDeEscrita key={tela.id} id={tela.id} voltar={etapaDaFolha.current === tela.id ? () => ir({ t: 'roteiros', id: tela.id, claquete: true }) : voltarAosRoteiros} rotuloDoVoltar={etapaDaFolha.current === tela.id ? 'Claquete' : folhaDoHoje.current ? 'Hoje' : undefined} descartar={{ pedir: descarte.descartar, apaga: pode('apagar') }} enviar={enviarDaEscrita} abrirNaRevisao={abrirNaRevisao} avisar={avisar} pessoa={pessoa} topo={topoDosRoteiros(tela)} />
       )}
       {tela.t === 'producoes' && (
         <Producoes key={tela.edicao ? 'edicao' : 'arte'} edicao={!!tela.edicao} volta={volta} filtros={tela.filtros} topo={topoDasProducoes(!!tela.edicao)} />
@@ -926,7 +954,7 @@ export function App() {
       {tourDaTela}
       {/* #434: o Hoje e a lista dos Roteiros têm o "?" para reabrir o tour da tela */}
       {tela.t === 'hoje' && <Atalhos tela="hoje" />}
-      {((tela.t === 'roteiros' && !tela.id) || (tela.t === 'area' && tela.area === 'redator' && !tela.roteiro)) && <Atalhos tela="roteiros" />}
+      {((tela.t === 'roteiros' && !tela.id && !tela.claquete) || (tela.t === 'area' && tela.area === 'redator' && !tela.roteiro)) && <Atalhos tela="roteiros" />}
       {/* #266: as Produções têm o painel de atalhos delas */}
       {tela.t === 'producoes' && <Atalhos tela="producoes" />}
       {tela.t !== 'hoje' && tela.t !== 'vitrine' && tela.t !== 'area' && tela.t !== 'producoes' && tela.t !== 'campanhas' && tela.t !== 'roteiros' && tela.t !== 'pendencias' && <Atalhos tela={tela.t === 'biblioteca' ? 'fila' : tela.t === 'editor' ? 'revisao' : tela.t} />}
@@ -942,6 +970,8 @@ export function App() {
       <DesenhosDeCursor />
       {recomecou !== null && <AvisoDeQueRecomecou por={recomecou} />}
       {soltando && <AvisoDeSoltar texto="Quantos roteiros quiser: .docx, .rtf ou .pdf" />}
+      {/* a passagem da etapa da claquete para a folha (rodada 8): a troca acontece com a tela coberta */}
+      {veu && <VeuDaTroca key="veu" trocar={veu} fim={() => setVeu(null)} />}
       <div className="avisos" role="status" aria-live="polite">
         <CaixinhaDoDesfazer caixinha={descarte.caixinha} />
         {/* #297: o apagar do card aberto, que continua depois que o card fecha */}

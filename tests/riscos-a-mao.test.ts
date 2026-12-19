@@ -15,6 +15,8 @@ const EXCECOES = [
   "estilos.css:.texto .etq[data-tipo='cortavel']",
   // o campo da arte na conferência do acervo (um <input>)
   'estilos.css:.conf-linha.e-ja .arte',
+  // o termo trocado na linha livre da etapa da claquete: o risco fica no espelho debaixo de um <input>
+  'ui/etapaDaClaquete.css:.etapa-linha-achado[data-trocado]',
 ];
 
 function cssDe(pasta: string): string[] {

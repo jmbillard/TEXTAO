@@ -1561,6 +1561,10 @@ export const enviarOEscrito = (id: string, corpo: { roteiro: Pick<Roteiro, 'meta
 export const comecarRoteiro = (titulo = '', deFora?: { doc: NoJSON; meta: Partial<Meta>; nArtes: number; origem?: string }) =>
   pedir<Roteiro>('/api/roteiros-escritos', { method: 'POST', body: JSON.stringify({ id: novoId(), titulo, ...deFora }) });
 
+/** O roteiro em branco que a etapa da claquete começa (Jean, 19/12): o título e os campos de fora da meta (a atração, a
+    praça, a duração e a classificação); o redator é quem começa, como no Novo roteiro. */
+export const comecarPelaClaquete = (titulo: string, meta: Partial<Meta>) => pedir<Roteiro>('/api/roteiros-escritos', { method: 'POST', body: JSON.stringify({ id: novoId(), titulo, meta }) });
+
 /** Com `de` (só administradores, #105), os roteiros de todos ("todos") ou os de uma pessoa, pelo nome. */
 export async function lerMeusRoteiros(area: AreaDosRoteiros, de?: string): Promise<MeusRoteiros> {
   if (armazenamento.tipo !== 'servidor') return { area, nome: null, roteiros: [] };

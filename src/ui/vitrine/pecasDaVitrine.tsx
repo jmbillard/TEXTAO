@@ -83,6 +83,8 @@ import { LinhaDoTempoDoCard } from '../LinhaDoTempoDoCard';
 import { ListaDeAchados } from '../ListaDeAchados';
 import { MenuDeContexto } from '../MenuDeContexto';
 import { BotaoNovoRoteiro } from '../MeusRoteiros';
+import { EtapaDaClaquete } from '../EtapaDaClaquete';
+import type { VocabularioDaLinha } from '../../modelo/linhaDaClaquete';
 import { RetratoDaPauta } from '../pecasDaPauta';
 import { CartaoDeExcecao, ValorDeAntes } from '../pecasDaConfiguracao';
 import { Bolinha, FaltaRevisar, ListaDeAlteracoes, MaisArte, PessoaNoCard, PosterDoFilme, ComPosterDoFilme } from '../pecasDoCard';
@@ -811,6 +813,9 @@ const TEMPO_DE_EXEMPLO: TempoDaChamada = {
   sonoras: 9,
 };
 
+/** Os nomes fictícios da etapa da claquete na vitrine. */
+const VOCAB_DA_ETAPA: VocabularioDaLinha = { atracoes: [{ nome: 'Programa Fictício', chaves: ['prog'] }], redatores: ['Ana Fictícia'], pracas: [{ sigla: 'RJ', nomes: ['rj'] }, { sigla: 'SP', nomes: ['sp'] }] };
+
 export const VITRINE: Record<string, NaVitrine> = {
   // ---------------------------------------------------------------- fundamentos
   Icone: {
@@ -888,8 +893,8 @@ export const VITRINE: Record<string, NaVitrine> = {
   BotaoDeVoltar: { grupo: 'botoes', variacoes: [v('com o destino', () => <BotaoDeVoltar rotulo="Produções" voltar={nada} />)] },
   BotaoNovoRoteiro: {
     grupo: 'botoes',
-    nota: 'Clicar começa um roteiro de verdade: na vitrine, ele fica só à vista.',
-    variacoes: [v('normal', () => <BotaoNovoRoteiro abrir={nada} falhou={nada} />, { inerte: true }), v('ocupado', () => <BotaoNovoRoteiro abrir={nada} falhou={nada} ocupado />, { inerte: true })],
+    nota: 'Clicar abre a etapa da claquete, que começa o roteiro de verdade: na vitrine, ele fica só à vista.',
+    variacoes: [v('normal', () => <BotaoNovoRoteiro comecar={nada} />, { inerte: true }), v('ocupado', () => <BotaoNovoRoteiro comecar={nada} ocupado />, { inerte: true })],
   },
   BotaoDeMudar: { grupo: 'botoes', dentro: 'CardDaTela', nota: PRIVADA('do card das Produções (com as ações de quem pode mudar a etapa)') },
   BotaoDoTamanho: { grupo: 'botoes', sem: PRIVADA('das colunas das Produções') },
@@ -1604,6 +1609,16 @@ export const VITRINE: Record<string, NaVitrine> = {
     ],
   },
   CampoDoCadastro: { grupo: 'campos', variacoes: [v('o campo', () => <CampoDoCadastro rotulo="Título" valor="Filme de Exemplo" guardar={async () => {}} />), v('número', () => <CampoDoCadastro rotulo="Ano" valor="2026" numero guardar={async () => {}} />)] },
+  EtapaDaClaquete: {
+    grupo: 'campos',
+    nota: 'Nomes fictícios no lugar do cadastro. O Seguir não cria nada na vitrine.',
+    variacoes: [
+      v('vazia, com o redator de quem entrou', () => <EtapaDaClaquete vocabulario={VOCAB_DA_ETAPA} redator="Ana Fictícia" seguir={nada} rotuloDoSeguir="Seguir para a folha" />),
+      v('o roteiro que volta, preenchido', () => (
+        <EtapaDaClaquete vocabulario={VOCAB_DA_ETAPA} inicial={{ titulo: 'PROG(ESTREIA)', programa: 'Programa Fictício', redator: 'Ana Fictícia', praca: 'RJ', selo: 'A12', duracaoAlvoSeg: 30 }} seguir={nada} rotuloDoSeguir="Seguir para o roteiro" />
+      )),
+    ],
+  },
   DialogoDoArquivo: { grupo: 'campos', sem: 'Abre a partir de um arquivo escolhido no computador (o File do navegador, com a miniatura lida dele) ou do lápis de um item dos Arquivos da escrita; a vitrine não tem esse arquivo nem a folha.' },
   NomeLivre: { grupo: 'campos', sem: 'Vive na claquete preta da escrita: o campo claro sobre o preto, e a vitrine da Claquete não monta a escrita com o redator.' },
   EscolhaDeNome: {

@@ -29,6 +29,7 @@ import { Icone } from './icones';
 import { atalho, ATALHO_DE_COMENTAR, baixar, copiarTexto, nomeDoArquivoDoEscrito, plural } from './util';
 import { Presentes } from './Filmes';
 import { useRoteiroAberto } from './roteiroAberto';
+import { claqueteDaMeta, lembrarDaFolha, mudancasDaEtapa, tirarDaEtapa } from './claqueteDaEtapa';
 import { PainelDoEnviar } from './EnviarDaEscrita';
 import { CabecalhoDoAprovador, FaixaDaAprovacao, useAprovacao } from './AprovacaoDoRoteiro';
 import { ehReaprovacao, faltaParaMandar, motivoDaFalta, type FaltaParaMandar } from '../modelo/aprovacao';
@@ -311,6 +312,16 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   // o título é a claquete (#460): as que já existem, para o autocompletar e o "a partir do último" da folha vazia
   const claquetes = useClaquetesDoTitulo(escreve);
   const aPartirDoUltimo = useAPartirDoUltimo({ id: inicial.id, titulo: meta.titulo, existentes: claquetes, editor, mudarMeta: nucleo.mudarMeta, avisar });
+  // a claquete que a etapa deixou (Jean, 19/12): entra na meta assim que a sala libera a escrita; e a de agora fica
+  // lembrada, para a etapa voltar com ela preenchida mesmo antes da gravação chegar ao servidor
+  useEffect(() => {
+    if (!escreve || !liberado) return;
+    const daEtapa = tirarDaEtapa(inicial.id);
+    if (!daEtapa) return;
+    const mudou = mudancasDaEtapa(claqueteDaMeta(daEtapa), nucleo.ler().meta);
+    if (Object.keys(mudou).length) nucleo.mudarMeta(mudou);
+  }, [escreve, liberado, inicial.id, nucleo]);
+  useEffect(() => lembrarDaFolha(inicial.id, meta), [inicial.id, meta]);
 
   // o começo lido de um arquivo ou de um colado na folha vazia (#195): o texto com os tipos e as artes, o título (se
   // ainda não há) e os campos de fora da meta; o original fica guardado no roteiro

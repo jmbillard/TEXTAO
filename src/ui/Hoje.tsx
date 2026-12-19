@@ -576,6 +576,8 @@ function AvisoNoHoje({ a, hoje, abrir, tirar, curto = false }: { a: AvisoDoHoje;
     voltou) e o roteiro aberto para ler (o que chegou de fora). */
 export interface RoteirosNoHoje {
   abrirEscrito: (id: string) => void;
+  /** o Novo roteiro: a etapa da claquete */
+  comecarNovo: () => void;
   abrirRoteiro: (id: string) => void;
 }
 
@@ -1016,7 +1018,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
           </ul>
           {caminhosDosRoteiros && (
             <div className="hoje-bloco-pe">
-              <BotaoNovoRoteiro abrir={caminhosDosRoteiros.abrirEscrito} falhou={setRecusaDoRoteiro} />
+              <BotaoNovoRoteiro comecar={caminhosDosRoteiros.comecarNovo} />
             </div>
           )}
         </GrupoDoHoje>

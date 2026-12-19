@@ -82,6 +82,8 @@ async function aMarinaEnvia(navegador, url) {
   const { ctx, p, erros } = await entrar(navegador, url, '#/redator', MARINA, { viewport: { width: 1280, height: 800 }, colorScheme: 'light', ...video });
   await p.waitForSelector('.roteiros-escritos');
   await p.click('.novo-roteiro');
+  // o Novo roteiro começa pela etapa da claquete (Jean, 19/12): a linha em branco segue para a folha
+  await p.getByRole('button', { name: 'Seguir para a folha' }).click();
   await p.waitForSelector('.folha-escrita');
   await p.waitForFunction(() => document.activeElement?.closest('.texto-escrita') !== null);
   const id = decodeURIComponent(/#\/roteiros\/([\w-]+)$/.exec(p.url())[1]);

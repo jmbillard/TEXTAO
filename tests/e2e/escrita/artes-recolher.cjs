@@ -93,6 +93,8 @@ async function recolherNaFolha(navegador, s) {
   const { ctx, p, erros } = await entrar(navegador, s.url, '#/redator', MARINA, { viewport: { width: 1440, height: 900 }, colorScheme: 'light', ...video });
   await p.waitForSelector('.roteiros-escritos');
   await p.click('.novo-roteiro');
+  // o Novo roteiro começa pela etapa da claquete (Jean, 19/12): a linha em branco segue para a folha
+  await p.getByRole('button', { name: 'Seguir para a folha' }).click();
   await p.waitForFunction(() => document.activeElement?.closest('.texto-escrita') !== null);
   const id = /#\/roteiros\/([\w-]+)$/.exec(p.url())[1];
   await p.keyboard.type('NESTE SÁBADO, A BRASA DECIDE.', devagar);
