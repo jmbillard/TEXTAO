@@ -34,7 +34,7 @@ const peloNome = (nome: string | ((t: string) => boolean)) => (menu: HTMLElement
 const doTipo = (tipo: string) => (menu: HTMLElement) => menu.querySelector<HTMLButtonElement>(`[data-escolha-tipo='${tipo}']`);
 
 const ACOES: Acao[] = [
-  { id: 'arte', nome: 'Marcar como arte', icone: 'arte', tipo: 'arte', dica: `O selecionado vira arte, no meio da frase (${atalho('Mod-u')})`, achar: peloNome('Arte') },
+  { id: 'arte', nome: 'Marcar como arte', icone: 'arte', tipo: 'arte', dica: `O selecionado vira arte, no meio da frase (${atalho('Mod-u')})`, achar: peloNome('Marcar como arte') },
   { id: 'comentar', nome: 'Comentar o selecionado', icone: 'comentario', dica: `Um comentário para a equipe; não vai no Enviar (${atalho('Mod-Alt-m')})`, achar: peloNome('Comentar') },
   { id: 'recado-design', nome: 'Recado para o design', icone: 'recado', tipo: 'comentario', rotulo: 'p/ Design', dica: 'O trecho vira Design: o recado que o design lê; vai no Enviar', achar: doTipo('comentario') },
   { id: 'recado-edicao', nome: 'Recado para a edição', icone: 'edicao', tipo: 'edicao', rotulo: 'p/ Edição', dica: 'O trecho vira Edição: o recado que a edição lê; vai no Enviar', achar: doTipo('edicao') },

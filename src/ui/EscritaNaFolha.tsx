@@ -5,6 +5,7 @@ import type { Editor } from '@tiptap/core';
 import type { NoJSON } from '../modelo/tipos';
 import { TextSelection } from '@tiptap/pm/state';
 import type { Slice } from '@tiptap/pm/model';
+import { moverOTrecho } from '../editor/moverOTrecho';
 import { celulaNoCursor, criarArteDoAudio, escreverNoOutroLado, ladoNoCursor, moverParaAOutraColuna, NO_OUTRO_LADO, novaDivisao, pareceLetreiro, selecaoNoAudio } from '../editor/colunas';
 import { SelecaoDaColuna } from '../editor/selecaoDaColuna';
 import { abrirBarraNoCursor, aceitarPalpiteDeArte, aplicarComando, TIPOS_DA_CELULA, palpiteDeArteEm, programaDaEscrita, recusarPalpiteDeArte, arteNoSelecionadoOuNoTrecho, barraNoCursor, darTipoNaSelecao, darTipoNoCursor, definirTipo, tipoDoNo, trechoNoCursor, trechosDaSelecao, type PonteDaEscrita } from '../editor/escrita';
@@ -142,13 +143,21 @@ function MargemDosTipos({ editor, escreve, palpites, abrir, aberto }: { editor: 
       {/* o último aprovado (a edição, #460) não tem palpite: o tipo vale como está */}
       {(palpites ? trechos : trechos.map((x) => ({ ...x, confirmado: true }))).map((t) => {
         const sobre = SOBRE_O_TIPO[t.tipo];
-        const dica = `${sobre.nome}${t.confirmado ? '' : ', adivinhado pelo texto'}${escreve ? '. Clique para trocar (ou Tab no trecho)' : ''}`;
+        // P41 (teste de uso, 19/12/2026): "Texto sem tipo, adivinhado pelo texto" dizia duas coisas opostas
+        const dica = !escreve
+          ? sobre.nome
+          : t.confirmado
+            ? `${sobre.nome}. Clique para trocar (ou Tab no trecho)`
+            : t.tipo === 'texto'
+              ? 'Tipo ainda não escolhido. Clique para escolher (ou Tab)'
+              : `Parece ${sobre.nome.toLowerCase()}. Tab confirma`;
         return (
           <button
             key={t.chave}
             type="button"
             className={`tipo-na-margem${t.confirmado ? '' : ' palpite'}${t.pos === noCursor ? ' no-cursor' : ''}${t.vazio && t.tipo === 'texto' && !t.confirmado ? ' vazio' : ''}`}
             data-tipo={t.tipo}
+            data-pos={t.pos}
             style={{ transform: `translate(${t.left}px, ${t.top}px)` }}
             disabled={!escreve}
             aria-haspopup="menu"
@@ -173,7 +182,18 @@ function MargemDosTipos({ editor, escreve, palpites, abrir, aberto }: { editor: 
 }
 
 /** O menu do tipo, aberto no clique da margem: os tipos na ordem do Tab, com os números, e a volta ao palpite. */
-function MenuDoTipo({ editor, pos, x, y, fechar }: { editor: Editor; pos: number; x: number; y: number; fechar: () => void }) {
+function MenuDoTipo({ editor, pos, ancora, fechar }: { editor: Editor; pos: number; ancora: DOMRect; fechar: () => void }) {
+  // P10 (teste de uso, 19/12/2026): no corpo da página, por cima de tudo (antes, a lista Tempo de trás pegava o clique);
+  // abre para cima quando não cabe embaixo e nunca passa da altura da janela (rola por dentro)
+  const eu = useRef<HTMLDivElement>(null);
+  const [lugar, setLugar] = useState<{ top: number; maxHeight: number } | null>(null);
+  useLayoutEffect(() => {
+    const h = eu.current?.scrollHeight ?? 0;
+    const embaixo = innerHeight - ancora.bottom - 12;
+    const emCima = ancora.top - 12;
+    if (h <= embaixo || embaixo >= emCima) setLugar({ top: ancora.bottom + 6, maxHeight: embaixo });
+    else setLugar({ top: Math.max(8, ancora.top - 6 - Math.min(h, emCima)), maxHeight: emCima });
+  }, [ancora]);
   const no = editor.state.doc.nodeAt(pos);
   const atual = no ? tipoDoNo(no) : null;
   const [ativo, setAtivo] = useState(() => Math.max(0, CICLO_DOS_TIPOS.indexOf(atual?.tipo ?? 'texto')));
@@ -210,7 +230,8 @@ function MenuDoTipo({ editor, pos, x, y, fechar }: { editor: Editor; pos: number
   }, [ativo, escolher, fechar, editor]);
   if (!atual) return null;
   return (
-    <div className="menu menu-do-tipo" role="menu" aria-label="Tipo do trecho" style={{ left: x, top: y }} onMouseDown={(e) => e.preventDefault()}>
+    createPortal(
+    <div ref={eu} className="menu menu-do-tipo menu-do-tipo-solto" role="menu" aria-label="Tipo do trecho" style={{ left: Math.max(8, Math.min(ancora.left, innerWidth - 260)), top: lugar?.top ?? ancora.bottom + 6, maxHeight: lugar?.maxHeight, visibility: lugar ? undefined : 'hidden' }} onMouseDown={(e) => e.preventDefault()}>
       <div className="menu-cab-escrita">
         <span>Tipo do trecho</span>
         <span>{atual.confirmado ? 'escolhido' : 'adivinhado'}</span>
@@ -246,7 +267,9 @@ function MenuDoTipo({ editor, pos, x, y, fechar }: { editor: Editor; pos: number
           </button>
         </>
       )}
-    </div>
+    </div>,
+    document.body,
+  )
   );
 }
 
@@ -405,12 +428,31 @@ function MenuDaFolha({ editor, x, y, yEmbaixo, paraCima, toque, fechar, comentar
   const outro = lado === 'video' ? 'audio' : lado === 'audio' ? 'video' : null;
   const nomeDoOutro = outro === 'video' ? 'vídeo' : 'áudio';
   const doAudio = sel && !!selecaoNoAudio(editor);
+  // P34 (teste de uso, 19/12/2026): o tipo do trecho no topo, numerado (antes, no fim, só rolando o menu)
   const itens: ItemDoMenu[] = [
-    { nome: 'Recortar', icone: 'cortavel', basico: true, atalho: atalho('Mod-x'), desligado: !sel, dica: sel ? undefined : SEM_SELECAO, fazer: noTexto(recortar) },
+    ...CICLO_DOS_TIPOS.map(
+      (t, i): ItemDoMenu => ({
+        nome: SOBRE_O_TIPO[t].nome,
+        curto: NOME_CURTO[t],
+        grade: true,
+        icone: ICONE_DO_TIPO[t],
+        tipo: t,
+        grupo: i === 0 ? (trechos.length > 1 ? `Tipo dos ${trechos.length} trechos` : 'Tipo do trecho') : undefined,
+        // P34: os números escolhem com o menu aberto, como no menu do tipo da margem
+        atalho: String((i + 1) % 10),
+        marcado: t === um,
+        palpite: t === um && palpite,
+        explica: SOBRE_O_TIPO[t].dica,
+        dados: { 'data-escolha-tipo': t },
+        fazer: noTexto(() => darTipoNaSelecao(editor, t)),
+      }),
+    ),
+    { nome: 'Recortar', icone: 'cortavel', basico: true, separar: true, atalho: atalho('Mod-x'), desligado: !sel, dica: sel ? undefined : SEM_SELECAO, fazer: noTexto(recortar) },
     { nome: 'Copiar', icone: 'copiar', basico: true, atalho: atalho('Mod-c'), desligado: !sel, dica: sel ? undefined : SEM_SELECAO, fazer: noTexto(copiar) },
     { nome: 'Colar', icone: 'colar', basico: true, atalho: atalho('Mod-v'), fazer: noTexto(() => void colar(editor, false)) },
     { nome: 'Colar sem formatação', icone: 'texto', basico: true, atalho: atalho('Mod-Shift-v'), dica: 'Só o texto: sem a arte do sublinhado', fazer: noTexto(() => void colar(editor, true)) },
-    { nome: 'Arte', icone: 'arte', tipo: 'arte', atalho: atalho('Mod-u'), separar: true, grupo: sel ? 'Marcar o selecionado' : 'No texto', dica: sel ? 'A arte no meio da frase' : 'O trecho todo vira (ou deixa de ser) arte', fazer: noTexto(() => arteNoSelecionadoOuNoTrecho(editor, programaDaEscrita(editor))) },
+    // P34: "Marcar como arte" (o pedaço do texto), para não repetir o "Arte" do tipo
+    { nome: 'Marcar como arte', icone: 'arte', tipo: 'arte', atalho: atalho('Mod-u'), separar: true, grupo: sel ? 'Marcar o selecionado' : 'No texto', dica: sel ? 'A arte no meio da frase' : 'O trecho todo vira (ou deixa de ser) arte', fazer: noTexto(() => arteNoSelecionadoOuNoTrecho(editor, programaDaEscrita(editor))) },
     ...(doAudio ? [{ nome: 'Criar arte com este texto', icone: 'arte', tipo: 'arte', dica: 'Um trecho de arte no vídeo, na mesma altura, com o texto selecionado (o áudio fica igual)', fazer: noTexto(() => criarArteDoAudio(editor)) } satisfies ItemDoMenu] : []),
     { nome: 'Comentar', icone: 'comentario', tipo: 'ficha', atalho: ATALHO_DE_COMENTAR, desligado: !sel, dica: sel ? 'A conversa no trecho; não vai no Enviar' : SEM_SELECAO, fazer: noTexto(comentar) },
     { nome: 'Timecode', icone: 'timecode', tipo: 'edicao', dica: sel ? 'Troca o selecionado pela ficha do timecode' : 'Põe a ficha do timecode no cursor', fazer: ficha('timecode') },
@@ -421,7 +463,8 @@ function MenuDaFolha({ editor, x, y, yEmbaixo, paraCima, toque, fechar, comentar
           { nome: 'Nova divisão aqui', icone: 'divisao', atalho: atalho('Mod-Shift-Enter'), dica: 'O vídeo e o áudio começam juntos aqui (o Enter só desce a linha)', fazer: noTexto(() => novaDivisao(editor)) },
           ...NO_OUTRO_LADO[outro].map(
             (o, i): ItemDoMenu => ({
-              nome: o.nome,
+              // P34: "Criar arte", não "Arte": o nome do tipo é o da grade
+              nome: `Criar ${o.nome === 'Design' ? 'recado para o design' : o.nome.toLowerCase()}`,
               icone: o.id === 'timecode' ? 'timecode' : o.id === 'arquivo' ? 'pasta' : ICONE_DO_TIPO[o.tipo],
               tipo: o.tipo,
               separar: i === 0,
@@ -433,24 +476,25 @@ function MenuDaFolha({ editor, x, y, yEmbaixo, paraCima, toque, fechar, comentar
           ),
         ] satisfies ItemDoMenu[])
       : []),
-    ...CICLO_DOS_TIPOS.map(
-      (t, i): ItemDoMenu => ({
-        nome: SOBRE_O_TIPO[t].nome,
-        curto: NOME_CURTO[t],
-        grade: true,
-        icone: ICONE_DO_TIPO[t],
-        tipo: t,
-        separar: i === 0,
-        grupo: i === 0 ? (trechos.length > 1 ? `Tipo dos ${trechos.length} trechos` : 'Tipo do trecho') : undefined,
-        marcado: t === um,
-        palpite: t === um && palpite,
-        explica: SOBRE_O_TIPO[t].dica,
-        dados: { 'data-escolha-tipo': t },
-        fazer: noTexto(() => darTipoNaSelecao(editor, t)),
-      }),
-    ),
+    // P12: mover o trecho, o mesmo Alt+Shift+↑ e ↓ da folha (nas Colunas, a linha inteira)
+    { nome: 'Subir o trecho', icone: 'subirTrecho', atalho: atalho('Alt-Shift-↑'), separar: true, fazer: noTexto(() => moverOTrecho(editor, -1)) },
+    { nome: 'Descer o trecho', icone: 'descerTrecho', atalho: atalho('Alt-Shift-↓'), fazer: noTexto(() => moverOTrecho(editor, 1)) },
     { nome: 'Selecionar tudo', icone: 'selecionarTudo', atalho: atalho('Mod-a'), separar: true, fazer: noTexto(() => editor.commands.selectAll()) },
   ];
+  // P34: com o menu aberto, os números escolhem o tipo (1 a 9 e 0, na ordem da grade)
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (!/^[0-9]$/.test(e.key) || e.ctrlKey || e.metaKey || e.altKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const n = CICLO_DOS_TIPOS.length;
+      editor.view.focus();
+      darTipoNaSelecao(editor, CICLO_DOS_TIPOS[(Number(e.key) + n - 1) % n]);
+      fechar();
+    };
+    window.addEventListener('keydown', tecla, true);
+    return () => window.removeEventListener('keydown', tecla, true);
+  }, [editor, fechar]);
   return <MenuDeContexto x={x} y={y} rotulo="Texto" itens={itens} ladrilho paraCima={paraCima} yEmbaixo={yEmbaixo} folhaDeBaixo={toque} alinhar={paraCima ? 'direita' : 'esquerda'} classe="menu-da-folha" fechar={fechar} />;
 }
 
@@ -881,7 +925,7 @@ export function EscritaNaFolha({
   }, [editor]);
 
   // o menu do tipo (clique na margem) e os balões
-  const [menuDoTipo, setMenuDoTipo] = useState<{ pos: number; x: number; y: number } | null>(null);
+  const [menuDoTipo, setMenuDoTipo] = useState<{ pos: number; ancora: DOMRect } | null>(null);
   const [ficha, setFicha] = useState<{ tipo: FichaNoTexto['tipo']; texto: string; x: number; y: number } | null>(null);
   const [palpite, setPalpite] = useState<{ pos: number; texto: string; x: number; y: number } | null>(null);
   const [caminhoPedido, setCaminhoPedido] = useState<{ pos: number; nome: string; x: number; y: number } | null>(null);
@@ -950,6 +994,12 @@ export function EscritaNaFolha({
       const onde = naFolha(corpo(), ini.left, Math.max(ini.bottom, fim.bottom));
       setPalpite({ pos, texto: p.texto, x: Math.max(0, onde.x - 6), y: onde.y + 8 });
     },
+    abrirOTipo: (pos) => {
+      const el = editor.view.dom.closest('.folha-escrita')?.querySelector<HTMLElement>(`.tipo-na-margem[data-pos="${pos}"]`);
+      if (!el || !escreve) return false;
+      setMenuDoTipo({ pos, ancora: el.getBoundingClientRect() });
+      return true;
+    },
     // #190 deixa o gancho: quando as sugestões de arte entrarem, o Tab aceita a sugestão do trecho antes de trocar o tipo
     aceitarSugestao: () => false,
   };
@@ -1017,12 +1067,10 @@ export function EscritaNaFolha({
         aberto={menuDoTipo?.pos ?? null}
         abrir={(t, el) => {
           if (menuDoTipo?.pos === t.pos) return setMenuDoTipo(null);
-          const r = el.getBoundingClientRect();
-          const p = naFolha(corpo(), r.left, r.bottom);
-          setMenuDoTipo({ pos: t.pos, x: p.x, y: p.y + 6 });
+          setMenuDoTipo({ pos: t.pos, ancora: el.getBoundingClientRect() });
         }}
       />
-      {menuDoTipo && <MenuDoTipo key={menuDoTipo.pos} editor={editor} pos={menuDoTipo.pos} x={menuDoTipo.x} y={menuDoTipo.y} fechar={() => setMenuDoTipo(null)} />}
+      {menuDoTipo && <MenuDoTipo key={menuDoTipo.pos} editor={editor} pos={menuDoTipo.pos} ancora={menuDoTipo.ancora} fechar={() => setMenuDoTipo(null)} />}
       {menuDaFolha && <MenuDaFolha editor={editor} x={menuDaFolha.x} y={menuDaFolha.y} yEmbaixo={menuDaFolha.embaixo} paraCima={menuDaFolha.paraCima} toque={menuDaFolha.toque} fechar={fecharOMenuDaFolha} comentar={comentarOTexto} />}
       {escreve && <EscolhaDaCelula editor={editor} />}
       {escreve && <SugestaoDaArte editor={editor} />}

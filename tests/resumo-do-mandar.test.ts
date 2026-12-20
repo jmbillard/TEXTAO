@@ -24,9 +24,10 @@ describe('o resumo do Mandar', () => {
     expect(resumoDoMandar({ ...pronto, campos: campos('exibicao') }).pode).toBe(false);
   });
 
-  it('a arte sem tipo barra e entra na conta', () => {
-    const r = resumoDoMandar({ ...pronto, campos: campos('redator'), artesSemTipo: [{ texto: 'SELO NATAL', marca: 'a1' }] });
-    expect(r).toMatchObject({ pode: false, barra: ['redator'], artesSemTipo: [{ texto: 'SELO NATAL', marca: 'a1' }], subtitulo: '2 coisas' });
+  it('a arte sem tipo só avisa (Jean, 20/12: "Só avisar")', () => {
+    const r = resumoDoMandar({ ...pronto, artesSemTipo: [{ texto: 'SELO NATAL', marca: 'a1' }] });
+    expect(r).toMatchObject({ pode: true, barra: [], artesSemTipo: [{ texto: 'SELO NATAL', marca: 'a1' }], subtitulo: '1 aviso' });
+    expect(resumoDoMandar({ ...pronto, campos: campos('redator'), artesSemTipo: [{ texto: 'SELO NATAL', marca: 'a1' }] })).toMatchObject({ pode: false, subtitulo: '1 coisa' });
   });
 
   it('o tempo que passou da duração, o texto igual e os comentários abertos avisam sem barrar', () => {

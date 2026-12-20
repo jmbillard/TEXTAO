@@ -36,9 +36,9 @@ const FOLHA: { id: Folha; nome: string; icone: NomeIcone; dica: string }[] = [
    folha e a lateral com o que já existe; o que for de cada um continua livre para mudar depois. */
 type Workspace = 'decupagem' | 'escrita' | 'revisao';
 const WORKSPACES: { id: Workspace; nome: string; icone: NomeIcone; dica: string }[] = [
-  { id: 'decupagem', nome: 'Decupagem', icone: 'decupagem', dica: 'Decupagem: as Colunas, com os Arquivos e a Decupagem abertos; a barra da seleção só com o timecode e o arquivo' },
-  { id: 'escrita', nome: 'Escrita', icone: 'pena', dica: 'Escrita e metadados: o texto, a claquete, o tempo e as artes' },
-  { id: 'revisao', nome: 'Revisão', icone: 'certo', dica: 'Revisão geral: a folha em páginas e os comentários' },
+  { id: 'decupagem', nome: 'Decupagem', icone: 'decupagem', dica: 'Decupagem: as Colunas, com os Arquivos e a Decupagem abertos; a barra da seleção só com o timecode (TC) e o arquivo (Alt+1)' },
+  { id: 'escrita', nome: 'Escrita', icone: 'pena', dica: 'Escrita e metadados: o texto, a claquete, o tempo e as artes (Alt+2)' },
+  { id: 'revisao', nome: 'Revisão', icone: 'certo', dica: 'Revisão geral: a folha em páginas e os comentários (Alt+3)' },
 ];
 const lerWorkspace = (): Workspace => {
   try {
@@ -281,7 +281,7 @@ function Dock({ main, arranjo, pinando, alternarPino, semListas = false }: Props
     if (agora.folha !== folhaDoWs) setTimeout(() => folhaEm(folhaDoWs), 60);
     setEscondidas(new Set(ESCONDIDAS_NO[w]));
     if (w === 'decupagem') setTimeout(() => (abrirCartao('Arquivos'), abrirCartao('Decupagem')), 400);
-    dispatchEvent(new CustomEvent('pr-avisar', { detail: `Workspace: ${WORKSPACES.find((x) => x.id === w)!.nome}` }));
+    // P41: sem o aviso "Workspace: Escrita" (a Dock já mostra qual está escolhido)
   };
   // P29 (teste de uso, 19/12/2026): Alt+1, Alt+2 e Alt+3 trocam o workspace, pela tecla (no Mac, o Option+1 escreve "¡")
   const escolherRef = useRef(escolherWorkspace);

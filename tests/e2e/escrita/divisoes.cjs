@@ -173,7 +173,7 @@ async function rodada(navegador, url, id, tema) {
   // o menu cruzado no áudio: mover, a divisão nova e "No vídeo desta linha"
   await cliqueDireitoEm(pg, 'OITO CHURRASQUEIROS');
   const nomes = await nomesDoMenu(pg);
-  for (const n of ['Mover para o vídeo', 'Nova divisão aqui', '# No vídeo desta linha', 'Arte', 'Edição', 'Produção', 'Timecode', 'Arquivo na rede', 'Recado']) assert.ok(nomes.includes(n), `${n} no menu: ${JSON.stringify(nomes)}`);
+  for (const n of ['Mover para o vídeo', 'Nova divisão aqui', '# No vídeo desta linha', 'Criar arte', 'Criar edição', 'Criar produção', 'Criar timecode', 'Criar arquivo na rede', 'Criar recado para o design']) assert.ok(nomes.includes(n), `${n} no menu: ${JSON.stringify(nomes)}`);
   await semUnha(pg, 'o menu cruzado');
   await semCheckVerde(pg, 'o menu cruzado');
   await capturar(pg, `02-menu-cruzado-1440-${tema}`);

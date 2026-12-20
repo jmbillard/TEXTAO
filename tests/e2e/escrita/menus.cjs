@@ -114,9 +114,10 @@ async function noComputador(navegador, url) {
   await cliqueDireito(p, 0);
   assert.equal(await p.locator('.menu-da-folha').getAttribute('role'), 'menu');
   assert.deepEqual(await nomesDoMenu(p), [
-    'Recortar', 'Copiar', 'Colar', 'Colar sem formatação', '—', '# No texto', 'Arte', 'Comentar', 'Timecode', 'Arquivo na rede',
-    '—', '# Tipo do trecho', 'Locução', 'Arte', 'Sonora', 'Edição', 'Trilha', 'Locutor', 'Produção', 'Locação', 'Design', 'Sem tipo',
-    '—', 'Selecionar tudo',
+    // P34 (teste de uso): o tipo do trecho no topo; "Marcar como arte" não repete o "Arte" do tipo; P12: subir e descer
+    '# Tipo do trecho', 'Locução', 'Arte', 'Sonora', 'Edição', 'Trilha', 'Locutor', 'Produção', 'Locação', 'Design', 'Sem tipo',
+    '—', 'Recortar', 'Copiar', 'Colar', 'Colar sem formatação', '—', '# No texto', 'Marcar como arte', 'Comentar', 'Timecode', 'Arquivo na rede',
+    '—', 'Subir o trecho', 'Descer o trecho', '—', 'Selecionar tudo',
   ]);
   // o tipo do trecho em duas colunas, com o nome curto (a variante B); os atalhos na letra do texto, não na mono
   const tiposNaGrade = await p.locator('.menu-da-folha .menu-grade').evaluate((g) => ({ colunas: getComputedStyle(g).gridTemplateColumns.split(' ').length, itens: g.children.length }));

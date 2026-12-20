@@ -670,12 +670,14 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
           <span className="compartilhar escrita-visibilidade" ref={caixaDoPainel}>
             <button type="button" className={`visibilidade ${publico ? 'publico' : ''}`} aria-haspopup="dialog" aria-expanded={compartilhando} title={`${visibilidade}. Escolher quem vê o roteiro`} onClick={() => setCompartilhando((v) => !v)}>
               <Icone nome={publico ? 'olho' : 'cadeado'} tam={14} traco={2} />
-              <span className="visibilidade-nome">{visibilidade}</span>
+              {/* P41 (teste de uso, 19/12/2026): "Fechado" com cadeado parecia "trancado"; o botão diz o que ele escolhe,
+                  e o estado fica no ícone e na dica */}
+              <span className="visibilidade-nome">Quem vê</span>
             </button>
             {compartilhando && <Compartilhar escrito publico={publico} pessoas={pessoas} mudar={compartilhar} />}
           </span>
         ) : (
-          <span className={`escrita-visivel ${publico ? 'publico' : ''}`} title={publico ? 'Visível para a equipe' : 'Fechado'}>
+          <span className={`escrita-visivel ${publico ? 'publico' : ''}`} title={publico ? 'Visível para a equipe' : 'Fechado: só quem foi chamado vê'}>
             <Icone nome={publico ? 'olho' : 'cadeado'} tam={14} traco={2} /> <span className="visibilidade-nome">{publico ? 'Visível para a equipe' : 'Fechado'}</span>
           </span>
         )}

@@ -188,19 +188,20 @@ export function ResumoDoMandar({ ancora, resumo, vai, celular = false, pronto = 
               </dd>
             </div>
           </dl>
-          {resumo.barra.length + resumo.artesSemTipo.length > 0 && (
+          {resumo.barra.length > 0 && (
             <section className="resumo-do-mandar-grupo" aria-label="O que barra">
               <h3>Barra o mandar</h3>
-              <ul>
-                {resumo.barra.map((f) => linha(f, 'falta', textoDaFalta(f)))}
-                {resumo.artesSemTipo.map((a, i) => linha(`arte:${a.marca ?? ''}`, 'falta', textoDaArte(a), `arte-${i}`))}
-              </ul>
+              <ul>{resumo.barra.map((f) => linha(f, 'falta', textoDaFalta(f)))}</ul>
             </section>
           )}
-          {resumo.avisos.length > 0 && (
+          {resumo.avisos.length + resumo.artesSemTipo.length > 0 && (
             <section className="resumo-do-mandar-grupo" aria-label="O que avisa">
               <h3>Avisa, sem barrar</h3>
-              <ul>{resumo.avisos.map((a) => linha(a.id, 'palpite', textoDoAviso(a)))}</ul>
+              <ul>
+                {resumo.avisos.map((a) => linha(a.id, 'palpite', textoDoAviso(a)))}
+                {/* P2: a arte sem tipo só avisa (Jean, 20/12) */}
+                {resumo.artesSemTipo.map((a, i) => linha(`arte:${a.marca ?? ''}`, 'palpite', textoDaArte(a), `arte-${i}`))}
+              </ul>
             </section>
           )}
           <Vagas itens={palpites ? [palpites] : []} chave={() => 'palpites'}>
@@ -214,7 +215,7 @@ export function ResumoDoMandar({ ancora, resumo, vai, celular = false, pronto = 
               </section>
             )}
           </Vagas>
-          {resumo.pode && !resumo.avisos.length && !palpites && <p className="resumo-do-mandar-nada">Nada falta. Quem aprova recebe no Hoje, em Para aprovar.</p>}
+          {resumo.pode && !resumo.avisos.length && !resumo.artesSemTipo.length && !palpites && <p className="resumo-do-mandar-nada">Nada falta. Quem aprova recebe no Hoje, em Para aprovar.</p>}
         </div>
       }
       pe={

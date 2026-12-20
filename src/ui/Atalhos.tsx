@@ -64,6 +64,7 @@ const LINHAS: Record<Tela, { titulo: string; linhas: Linha[] }> = {
       [atalho('Mod-Shift-l'), 'Folha: só a folha, com a cara do .docx (de novo, sai)'],
       [ATALHO_DAS_ARTES, 'Recolhe ou mostra a lista das artes: a folha ganha o espaço (vale também na revisão)'],
       [atalho('Mod-Enter'), 'Mandar para aprovar (depois de aprovado, o Enviar): abre o resumo do que vai'],
+      [`${atalho('Alt-Shift-↑')} ${atalho('Alt-Shift-↓')}`, 'Sobe ou desce o trecho (nas Colunas, a linha inteira)'],
       [atalho('Mod-s'), 'Grava agora'],
       [atalho('Mod-f'), 'Busca no texto; Enter vai ao próximo, Esc fecha'],
       [atalho('Mod-h'), 'Busca e substitui'],

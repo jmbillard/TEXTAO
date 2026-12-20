@@ -345,6 +345,37 @@ const primeiro = (d: Divisao) => [...d.video, ...d.audio].sort((a, b) => a.pos -
 const comLugar = (no: PMNode, divisao: boolean, degrau: number) =>
   !!no.attrs.divisao === divisao && degrauDo(no) === degrau ? no : no.type.create({ ...no.attrs, divisao: divisao || null, degrau: degrau || null }, no.content, no.marks);
 
+/**
+ * P12 (teste de uso, 19/12/2026): nas Colunas, o Alt+Shift+↑ e ↓ movem a linha inteira (a divisão do cursor, com o vídeo
+ * e o áudio) para antes da de cima ou depois da de baixo, num passo do desfazer. Cada divisão que muda de lugar abre com
+ * a marca de divisão, para não se juntar à vizinha. Fora de uma divisão (um trecho de linha inteira), false.
+ */
+export function moverADivisao(editor: Editor, sentido: -1 | 1): boolean {
+  const { state } = editor;
+  const { $from, from, to } = state.selection;
+  const pos = $from.depth >= 1 ? $from.before(1) : from;
+  const ds = divisoesDoDoc(state.doc);
+  const k = ds.findIndex((d) => pos >= ini(d) && pos < fim(d));
+  if (k < 0) return false;
+  const j = k + sentido;
+  if (j < 0 || j >= ds.length) return true;
+  const [a, b] = sentido < 0 ? [ds[j], ds[k]] : [ds[k], ds[j]];
+  // só vizinhas de verdade (sem um trecho de linha inteira no meio)
+  if (fim(a) !== ini(b)) return true;
+  const nos = (d: Divisao) =>
+    [...d.video, ...d.audio]
+      .sort((x, y) => x.pos - y.pos)
+      .map((x, i) => (i === 0 ? comLugar(x.no, true, degrauDo(x.no)) : x.no));
+  const tr = state.tr.replaceWith(ini(a), fim(b), [...nos(b), ...nos(a)]);
+  // a divisão de depois continua separada da que agora acaba antes dela
+  const seguinte = tr.doc.resolve(fim(b)).nodeAfter;
+  if (seguinte && ladoDoNo(seguinte) && !seguinte.attrs.divisao) tr.setNodeMarkup(fim(b), undefined, { ...seguinte.attrs, divisao: true });
+  const desloca = sentido < 0 ? -(fim(a) - ini(a)) : fim(b) - ini(b);
+  tr.setSelection(TextSelection.create(tr.doc, from + desloca, to + desloca)).scrollIntoView();
+  editor.view.dispatch(tr);
+  return true;
+}
+
 /** O vídeo logo depois de `pos` que se juntaria à divisão de cima (ela passou a acabar no vídeo) ganha a divisão. */
 function guardarASeguinte(tr: Transaction, pos: number) {
   const seguinte = tr.doc.nodeAt(pos);
@@ -438,7 +469,12 @@ function enterNaCelula(editor: Editor): boolean {
   if ($from.depth < 1 || !ladoDoNo($from.parent)) return false;
   const tr = state.tr.deleteSelection();
   const { tipo } = tipoDoNo($from.parent);
-  tr.split(tr.selection.from, 1, [{ type: state.schema.nodes.paragraph, attrs: { ...$from.parent.attrs, tipo, confirmado: true, divisao: null, degrau: null, vinculo: null, origemDoVinculo: null, semPalpiteDeArte: null } }]);
+  // P11 (teste de uso, 19/12/2026): a linha nova leva o tipo da de cima só como palpite ("LOC?"), preso à coluna, e o
+  // que se escreve refaz o palpite; o Tab confirma. Antes, nascia confirmada (a trilha virava SONORA, o GC, EDIÇÃO)
+  // no meio do trecho, o resto é o mesmo texto e fica como estava
+  const $c = tr.selection.$from;
+  const novo = $c.parentOffset === $c.parent.content.size;
+  tr.split(tr.selection.from, 1, [{ type: state.schema.nodes.paragraph, attrs: { ...$from.parent.attrs, tipo, confirmado: novo ? false : $from.parent.attrs.confirmado, coluna: novo ? ladoDoNo($from.parent) : $from.parent.attrs.coluna, divisao: null, degrau: null, vinculo: null, origemDoVinculo: null, semPalpiteDeArte: null } }]);
   editor.view.dispatch(tr.scrollIntoView());
   return true;
 }

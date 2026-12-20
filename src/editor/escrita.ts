@@ -42,6 +42,8 @@ export interface PonteDaEscrita {
   aoClicar?: (pos: number, alvo: EventTarget | null) => void;
   /** o Ctrl+Enter, que abre o Enviar (#194); sem ele, o Ctrl+Enter é a quebra de linha do editor. true: abriu */
   enviar?: () => boolean;
+  /** P8: o Tab num trecho de tipo já escolhido abre o menu do tipo (com os números) em vez de trocar. true: abriu */
+  abrirOTipo?: (pos: number) => boolean;
 }
 
 /** O texto do trecho com a quebra de linha e a imagem valendo um caractere cada: as posições batem com as do editor. */
@@ -576,6 +578,10 @@ function tecla(editor: Editor, ponte: PonteDaEscrita, e: KeyboardEvent, programa
   if (e.key === 'Tab' && !mod && !e.altKey) {
     // #464: dentro do palpite de arte, o Tab sublinha
     if (!e.shiftKey && (ponte.aceitarSugestao?.() || aceitarPalpiteDeArte(editor, undefined, programa))) return true;
+    // P8 (teste de uso, 19/12/2026): no tipo já escolhido, o Tab abre o menu do tipo (Tab e o número resolvem em dois
+    // toques; quem esperava o recuo do Word vê o menu e sai com Esc). Antes, trocava pelo próximo tipo sem pedir
+    const t = !e.shiftKey ? trechoNoCursor(editor.state) : null;
+    if (t && tipoDoNo(t.no).confirmado && ponte.abrirOTipo?.(t.pos)) return true;
     return confirmarOuTrocar(editor, e.shiftKey ? -1 : 1);
   }
   if (mod && !e.shiftKey && !e.altKey && e.code === 'KeyU') return arteNoSelecionadoOuNoTrecho(editor, programa);

@@ -1,6 +1,6 @@
 /* O resumo do Mandar para aprovar (#460): o balão que o botão abre sempre. O que barra: os 7 campos da claquete, a mesma
    conta da barra do preenchimento (`camposDaClaquete`; antes, só o título e a praça do #433, e o balão dizia "nada
-   falta" com a barra em 5 de 7), e as artes sem tipo (P2 do teste de uso, 19/12/2026). O resto só avisa, e os palpites
+   falta" com a barra em 5 de 7; P2 do teste de uso, 19/12/2026). O resto só avisa, as artes sem tipo também, e os palpites
    (os tipos dos trechos e a duração lida do texto) vão à parte, com o "Confirmar todos" (D2a); com palpites, o botão
    principal confirma e manda. */
 import type { IdDoCampoDaClaquete } from './progressoDaClaquete';
@@ -60,8 +60,9 @@ export function resumoDoMandar(e: {
   if (e.comentariosAbertos > 0) avisos.push({ id: 'comentarios', n: e.comentariosAbertos });
   const duracaoEmPalpite = e.duracao?.palpite ? e.duracao.seg : null;
   const palpites = e.tiposEmPalpite > 0 || duracaoEmPalpite !== null ? { tipos: e.tiposEmPalpite, duracao: duracaoEmPalpite } : null;
-  const faltam = barra.length + artesSemTipo.length;
-  const pode = faltam === 0;
+  // P2: a arte sem tipo só avisa (Jean, 20/12: "Só avisar"); barram os campos da claquete
+  const pode = barra.length === 0;
+  const nAvisos = avisos.length + artesSemTipo.length;
   return {
     barra,
     artesSemTipo,
@@ -69,7 +70,7 @@ export function resumoDoMandar(e: {
     palpites,
     pode,
     titulo: pode ? 'Pronto para mandar' : 'Falta para mandar',
-    subtitulo: pode ? (avisos.length ? plural(avisos.length, 'aviso', 'avisos') : 'nada falta') : plural(faltam, 'coisa', 'coisas'),
+    subtitulo: pode ? (nAvisos ? plural(nAvisos, 'aviso', 'avisos') : 'nada falta') : plural(barra.length, 'coisa', 'coisas'),
   };
 }
 

@@ -107,12 +107,13 @@ describe('as divisões e o menu cruzado das colunas (#460)', () => {
     expect(resumo(e)).toEqual(['locacao Galpão da final', 'edicao Abre no fogo.', 'locucao NESTE', '| locucao SÁBADO.', '| locucao OITO CHURRASQUEIROS.']);
   });
 
-  it('o Enter nas colunas desce a linha dentro da célula, no mesmo tipo', () => {
+  // P11 (teste de uso): a linha nova leva o tipo da de cima como palpite, na mesma coluna
+  it('o Enter nas colunas desce a linha dentro da célula, no mesmo tipo (em palpite)', () => {
     const e = montar('colunas');
     e.commands.setTextSelection(ondeEstaOTexto(e, 'fogo.') + 'fogo.'.length);
     e.view.someProp('handleKeyDown', (f) => f(e.view, new KeyboardEvent('keydown', { key: 'Enter' })));
     e.commands.insertContent('plano fechado');
-    expect(resumo(e)[2]).toBe('edicao plano fechado');
+    expect(resumo(e)[2]).toBe('edicao? plano fechado');
     expect(grade(e)[2]).toBe('video 3 / span 1 · plano fechado');
   });
 

@@ -232,7 +232,8 @@ button.convite-da-folha-saida { color: var(--tinta); }
 /* cada tipo na sua formatação: a locução em caixa alta, a trilha e a edição em itálico, a locação como um cabeçalho que
    abre o grupo dos trechos que vêm depois */
 .folha-escrita .texto-escrita p { position: relative; transition: color var(--medio) var(--suave); }
-.folha-escrita .texto-escrita p[data-tipo='locucao'] { text-transform: uppercase; font-weight: 500; letter-spacing: 0.02em; }
+/* P11 (teste de uso, 19/12/2026): a caixa alta da locução só com o tipo confirmado; o palpite "LOC?" fica como foi escrito */
+.folha-escrita .texto-escrita p[data-tipo='locucao']:not([data-confirmado='false']) { text-transform: uppercase; font-weight: 500; letter-spacing: 0.02em; }
 .folha-escrita .texto-escrita p[data-tipo='sonora'] { font-size: 16.5px; }
 .folha-escrita .texto-escrita p[data-tipo='arte'] { font-weight: 500; letter-spacing: 0.01em; }
 .folha-escrita .texto-escrita p:is([data-tipo='trilha'], [data-tipo='edicao']) { font: italic 400 17px/1.7 var(--serifa); color: var(--c); }
@@ -322,6 +323,8 @@ html.com-cursor-do-texto .texto-escrita[contenteditable='true'] { caret-color: t
 
 /* os menus da escrita: o do tipo e o "Recado para…" (o .menu de sempre, com a cabeça e o selo na cor do tipo) */
 .menu-do-tipo { min-width: 240px; z-index: 45; }
+/* P10: o menu do tipo da margem mora no corpo da página, por cima de tudo, e rola por dentro quando não cabe */
+.menu.menu-do-tipo-solto { position: fixed; z-index: 95; overflow-y: auto; overscroll-behavior: contain; }
 /* #460: o menu do "/" e o da folha (o clique direito) são o MenuDeContexto com o ladrilho: a mesma caixa e a mesma
    linha. O do "/" tem a busca no topo e a dica no pé, fora da parte que rola, e o "/id" na ponta só do item ativo */
 .menu.menu-da-barra { width: 320px; min-width: 0; max-width: calc(100vw - 24px); max-height: 400px; z-index: 45; }
@@ -550,7 +553,7 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
   font: 400 11pt/1.4 Arial, 'Helvetica Neue', Helvetica, sans-serif; color: var(--folha-tinta); letter-spacing: 0; text-transform: none;
   margin: 0; padding: 0 0 8pt; border: 0;
 }
-.folha-escrita.modo-folha .texto-escrita > p[data-tipo='locucao'] { text-transform: uppercase; }
+.folha-escrita.modo-folha .texto-escrita > p[data-tipo='locucao']:not([data-confirmado='false']) { text-transform: uppercase; }
 .folha-escrita.modo-folha .texto-escrita > p[data-tipo='sonora'] { font-weight: 700; }
 .folha-escrita.modo-folha .texto-escrita > p[data-tipo='locacao'] { text-decoration: underline; text-underline-offset: 0.15em; }
 .folha-escrita.modo-folha .texto-escrita > p[data-tipo='locacao']::after { display: none; }

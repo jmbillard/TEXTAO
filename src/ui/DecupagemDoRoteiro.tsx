@@ -281,7 +281,7 @@ export function DecupagemNoFimDaFolha({ editor, versao, origens }: { editor: Edi
 
 /* ---------- a lista dos TCs (#460): no cartão da lateral e na folha que sobe ---------- */
 
-const AJUDA_DA_DECUPAGEM = 'Todo TC do texto, de fala e de imagem, na ordem do material: em que trecho está e quantas vezes aparece. O clique leva ao trecho.';
+const AJUDA_DA_DECUPAGEM = 'Todo timecode (TC) do texto, de fala e de imagem, na ordem do material: em que trecho está e quantas vezes aparece. O clique leva ao trecho.';
 
 /** Os trechos da folha, com o tipo (o guardado ou o palpite) e a posição de cada um. */
 function trechosDaFolha(editor: Editor): TrechoDaFolha[] {

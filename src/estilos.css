@@ -2745,7 +2745,12 @@ html.com-cursor-meu { min-height: 100%; }
 .menu-de-contexto .menu-grade .menu-item svg { color: var(--c, var(--tinta2)); }
 .menu-de-contexto .menu-grade .menu-item:is(:hover, :focus-visible) { color: var(--tinta); }
 .menu-de-contexto .menu-grade .menu-item.marcado { background: color-mix(in srgb, var(--c, var(--tinta2)) 13%, transparent); color: var(--tinta); font-weight: 600; }
+/* P34: o número de cada tipo na ponta, na mesma linha do nome */
+.menu-de-contexto .menu-grade .menu-item .menu-texto { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.menu-de-contexto .menu-grade .menu-item kbd.menu-atalho { flex: none; margin-left: auto; }
 .menu-de-contexto .menu-grade .menu-item.marcado.palpite { background: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c, var(--tinta2)) 45%, transparent); }
+/* o .palpite solto (o do Hoje) é uma grade: no item do menu, continua a linha do item (o número caía na linha de baixo) */
+.menu-de-contexto .menu-item.palpite { display: flex; }
 /* a folha de baixo (no toque, #460): de lado a lado, acima da barra do polegar, com os quatro cantos iguais; o recortar,
    copiar e colar em quatro botões grandes, e sem os atalhos de teclado */
 .menu.menu-de-contexto.folha-de-baixo { left: 12px; right: 12px; top: auto; width: auto; max-width: none; padding: 6px; border-radius: 16px; transform-origin: bottom center; }
