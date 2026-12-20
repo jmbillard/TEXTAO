@@ -101,6 +101,8 @@ export interface AprovacaoDoRoteiro {
   aprovou: { nome: string; email: string; em: string } | null;
   /** o roteiro voltou para aprovação porque o texto mudou depois de aprovado */
   mudou: boolean;
+  /** P18 (teste de uso, 19/12/2026): em aprovação, o texto mudou depois do último mandar (só na leitura da página) */
+  mudouDepoisDeMandar?: boolean;
 }
 
 /** #460: o que o aprovador leu antes desta volta: o texto guardado (`textoParaAprovar`) e a praça e a duração de então. */

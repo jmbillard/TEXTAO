@@ -4,9 +4,10 @@ import { EditorContent } from '@tiptap/react';
 import { armazenamento, descartarRoteiro, guardarOriginal, lerUltimoEnvio, minhasPracasNoPapel, type Leitura, type UltimoEnvio } from '../dados/armazenamento';
 import { descarteDoEscrito, tituloParaMostrar } from '../modelo/escrito';
 import type { ParaDescartar } from './descartarRoteiro';
-import { prepararColagem, Teclado } from '../editor/extensoes';
+import { listarMarcas, prepararColagem, Teclado } from '../editor/extensoes';
+import { irAoTrecho } from './irAoTrecho';
 import { MudancasDesdeALeitura } from '../editor/mudancas';
-import { Escrita, type PonteDaEscrita } from '../editor/escrita';
+import { Escrita, tirarTrechosVazios, type PonteDaEscrita } from '../editor/escrita';
 import { ColagemNaEscrita } from '../editor/colagem';
 import { ComecarNaFolha, type ComecoLido } from './ComecarDeFora';
 import { Colunas, mudarVisao, type Visao } from '../editor/colunas';
@@ -363,15 +364,45 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
     const r = origem?.getBoundingClientRect();
     setResumoDoMandar(celular || !r?.width ? new DOMRect(window.innerWidth - 12, 58, 0, 0) : r);
   };
+  // P18 (teste de uso, 19/12/2026): em aprovação, o texto que quem escreve gravou pode ter mudado o mandado; a faixa
+  // pergunta de novo ao servidor (o "mudou depois de mandar" é a conta dele)
+  const emAprovacaoSemMudar = estadoDaAprovacao === 'em-aprovacao' && !aprovacao.aprovacao?.mudouDepoisDeMandar;
+  const { reler: relerAprovacao } = aprovacao;
+  useEffect(() => {
+    if (!escreve || !emAprovacaoSemMudar || marca !== 'salvo') return;
+    const t = setTimeout(relerAprovacao, 600);
+    return () => clearTimeout(t);
+  }, [escreve, emAprovacaoSemMudar, marca, relerAprovacao]);
+  // P2: com os palpites confirmados agora, o mandar espera o texto gravar (o servidor manda o que está gravado)
+  const [mandarAoGravar, setMandarAoGravar] = useState(false);
   const mandarDeVez = () => void aprovacao.agir('mandar').then((ok) => ok && avisar(`${tituloParaMostrar(metaDeAgora())} foi para aprovação.`));
+  useEffect(() => {
+    if (!mandarAoGravar) return;
+    if (marca === 'erro') return void (setMandarAoGravar(false), avisar('O texto não gravou, e nada foi para aprovação. Tente de novo.'));
+    if (marca !== 'salvo' || aprovacao.agindo) return;
+    // salvo por um instante seguido: a mudança dos palpites já foi (a sala marca "salvando" na hora da mudança)
+    const t = setTimeout(() => {
+      setMandarAoGravar(false);
+      mandarDeVez();
+    }, 400);
+    return () => clearTimeout(t);
+  }, [mandarAoGravar, marca, aprovacao.agindo]);
   /** A praça mora na claquete, como no protótipo: o que falta abre a claquete recolhida e leva o foco ao seletor dela. */
   /** Cada linha do resumo leva ao lugar dela; o que barra fica pedindo atenção na folha até ser preenchido. */
   const irAoQueFalta = (linha: LinhaDoMandar) => {
-    if (linha === 'titulo' || linha === 'praca') {
+    if (linha.startsWith('arte:')) {
+      // P2: a arte sem tipo leva à marca dela e abre o balão, onde se escolhe o tipo
+      const marca = editor && listarMarcas(editor.state.doc, 'arte').find((m) => m.id === linha.slice(5));
+      if (!editor || !marca) return void editor?.commands.focus('start');
+      const $m = editor.state.doc.resolve(marca.from);
+      irAoTrecho(editor, $m.before($m.depth), { cursor: marca.to, focar: false });
+      setArteAberta(marca.id);
+    } else if (linha === 'titulo' || linha === 'praca') {
       setPedidas(faltaParaMandar(metaDeAgora(), siglasDasPracas(pracasRegistradas())));
       if (linha === 'titulo') titulo.current?.focus();
       else abrirAPraca();
-    } else if (linha === 'tempo') {
+    } else if (linha === 'atracao' || linha === 'exibicao' || linha === 'redator' || linha === 'duracao' || linha === 'classificacao') irAoCampoDaClaquete(linha);
+    else if (linha === 'tempo') {
       const cartao = document.querySelector<HTMLElement>('.cartao-do-tempo');
       cartao?.querySelector<HTMLButtonElement>('[aria-expanded="false"]')?.click();
       cartao?.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -409,17 +440,35 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
     [podeEnviar, liberado, nucleo],
   );
   // no texto, a tecla chega pela ponte da escrita (antes da quebra de linha do editor); fora dele, pela janela
-  enviarPelaTecla.current = podeEnviar && !enviando ? () => (abrirEnviar(), true) : undefined;
+  // P31 (teste de uso, 19/12/2026): o Ctrl+S grava na hora e o "salvo" pisca (antes, o navegador abria o "Salvar como")
+  const [piscouOSalvo, setPiscouOSalvo] = useState(0);
   useEffect(() => {
-    if (!podeEnviar || enviando) return;
+    if (!escreve) return;
     const tecla = (e: KeyboardEvent) => {
-      if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.defaultPrevented) return;
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.code !== 'KeyS') return;
       e.preventDefault();
-      abrirEnviar();
+      nucleo.gravarJa();
+      setPiscouOSalvo((n) => n + 1);
     };
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
-  }, [podeEnviar, enviando, abrirEnviar]);
+  }, [escreve, nucleo]);
+  // P3 (teste de uso, 19/12/2026): com o Mandar para aprovar no lugar do Enviar, o Ctrl+Enter abre o resumo do Mandar
+  const mandarPelaTecla = useRef<() => void>(() => undefined);
+  const teclaDoEnviar = podeEnviar && !enviando ? () => abrirEnviar() : podeMandar && liberado && !aprovacao.agindo ? () => mandarPelaTecla.current() : undefined;
+  mandarPelaTecla.current = () => mandar(document.querySelector<HTMLElement>('.escrita-mandar'));
+  enviarPelaTecla.current = teclaDoEnviar ? () => (teclaDoEnviar(), true) : undefined;
+  const teclaDoEnviarRef = useRef(teclaDoEnviar);
+  teclaDoEnviarRef.current = teclaDoEnviar;
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.defaultPrevented || !teclaDoEnviarRef.current) return;
+      e.preventDefault();
+      teclaDoEnviarRef.current();
+    };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, []);
   const aoEnviar = (feito: EnvioFeito) => {
     setEstadoDoEscrito('enviado');
     // a claquete, a letra e a versão são do envio; o resto da meta continua o da folha
@@ -591,7 +640,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         <BotaoDeVoltar rotulo={rotuloDoVoltar ?? 'Roteiros'} voltar={voltar} className="escrita-voltar" />
         {/* #460: o envio (a edição pela Pauta) é uma versão gravada: "salvo", como no protótipo */}
         {escreve || envio ? (
-          <MarcaDeSalvo marca={escreve ? marca : 'salvo'} semConexao={escreve && gravacao === 'sem-conexao'} className="escrita-salvo" />
+          <MarcaDeSalvo key={piscouOSalvo} marca={escreve ? marca : 'salvo'} semConexao={escreve && gravacao === 'sem-conexao'} className={`escrita-salvo${piscouOSalvo ? ' pisca' : ''}`} />
         ) : (
           <span className="escrita-so-lendo-curto">só lendo</span>
         )}
@@ -760,7 +809,16 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         />
       </main>
       {editor && !decupagemNaLateral && <FolhaDaDecupagem editor={editor} lida={lida} aberta={decupagemAberta} fechar={() => setDecupagemAberta(false)} controle="escrita-mais" />}
-      {editor && <RodapeDaEscrita editor={editor} duracaoAlvoSeg={meta.duracaoAlvoSeg} escreve={escreve} comenta={comenta} />}
+      {editor && (
+        <RodapeDaEscrita
+          editor={editor}
+          duracaoAlvoSeg={meta.duracaoAlvoSeg}
+          escreve={escreve}
+          comenta={comenta}
+          // P31 (teste de uso, 19/12/2026): o "salvo" também no rodapé, sempre à vista
+          salvo={escreve ? <MarcaDeSalvo key={piscouOSalvo} marca={marca} semConexao={gravacao === 'sem-conexao'} className={`rodape-salvo${piscouOSalvo ? ' pisca' : ''}`} /> : undefined}
+        />
+      )}
       {/* #460: o minimapa, as páginas A4 e a grade dos pontos, fora do texto */}
       {editor && <ForaDaFolha editor={editor} visao={visao} naFolha={naFolha} celular={celular} />}
       {/* #198: no celular, a escrita no pé da tela, acima do teclado */}
@@ -781,7 +839,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
           editor={editor}
           ancora={resumoDoMandar}
           celular={celular}
-          meta={{ titulo: meta.titulo, praca: meta.praca, duracaoAlvoSeg: meta.duracaoAlvoSeg }}
+          meta={meta}
           siglas={siglasDasPracas(pracasRegistradas())}
           comentariosAbertos={abertos}
           origem={aPartirDoUltimo.origem}
@@ -789,7 +847,12 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
           mudarDuracao={liberado ? (seg) => nucleo.mudarMeta({ duracaoAlvoSeg: seg }) : undefined}
           avisar={avisar}
           ir={irAoQueFalta}
-          mandar={mandarDeVez}
+          mandar={(comPalpites) => {
+            // P2: os trechos vazios saem ao mandar; com o que mudou agora, o mandar espera gravar
+            const tirou = tirarTrechosVazios(editor);
+            if (comPalpites || tirou) setMandarAoGravar(true);
+            else mandarDeVez();
+          }}
           fechar={() => setResumoDoMandar(null)}
         />
       )}

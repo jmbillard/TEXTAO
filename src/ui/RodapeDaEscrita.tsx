@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import type { Editor } from '@tiptap/core';
 import { duracaoDaChamada, tempoDaChamada } from '../modelo/tempoDaChamada';
 import { artesDoTexto } from '../modelo/trecho';
@@ -10,7 +10,7 @@ import { TempoEmNumero } from './ReguaDoTempo';
 /* O rodapé da folha de escrita (saiu da `EscritaNaFolha`, #460): o relógio com o tempo num número só (D1a, o mesmo do
    cartão Tempo e da régua), as artes e, na ponta, o "?" dos atalhos (os atalhos saíram do rodapé e moram no "?"). */
 
-export function RodapeDaEscrita({ editor, duracaoAlvoSeg, escreve = true, comenta = true }: { editor: Editor; duracaoAlvoSeg: number | null; escreve?: boolean; comenta?: boolean }) {
+export function RodapeDaEscrita({ editor, duracaoAlvoSeg, escreve = true, comenta = true, salvo }: { editor: Editor; duracaoAlvoSeg: number | null; escreve?: boolean; comenta?: boolean; /** a marca de salvo, ao lado do tempo (a do alto some com a folha rolada) */ salvo?: ReactNode }) {
   const doc = useDocDoEditor(editor).json;
   const { segundos, nArtes } = useMemo(() => ({ segundos: tempoDaChamada(doc).segundos, nArtes: artesDoTexto(doc).length }), [doc]);
   const duracao = useMemo(() => duracaoDaChamada(duracaoAlvoSeg, doc), [duracaoAlvoSeg, doc]);
@@ -36,6 +36,7 @@ export function RodapeDaEscrita({ editor, duracaoAlvoSeg, escreve = true, coment
         <span>
           <b>{nArtes}</b> {nArtes === 1 ? 'arte' : 'artes'}
         </span>
+        {salvo && <span aria-hidden="true">{salvo}</span>}
         <span className="dir atalhos-da-escrita">
           <span>
             <kbd>?</kbd> atalhos

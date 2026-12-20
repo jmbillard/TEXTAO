@@ -40,6 +40,7 @@ export function useAprovacao(id: string, inicial: { aprovacao: AprovacaoDoRoteir
   // #460: o que quem aprova leu antes desta volta (a folha marca o que mudou desde então)
   const [leitura, setLeitura] = useState<LeituraDoAprovador | null>(null);
   const vivo = useRef(true);
+  const relerRef = useRef<() => void>(() => {});
   useEffect(() => {
     vivo.current = true;
     if (!ligado) return;
@@ -53,6 +54,7 @@ export function useAprovacao(id: string, inicial: { aprovacao: AprovacaoDoRoteir
         },
         () => {},
       );
+    relerRef.current = reler;
     // quem aprova lê já ao abrir: a leitura não vem com o roteiro
     if (inicial.podeAprovar) reler();
     const parar = ouvirMudancas({ roteiros: id }, reler);
@@ -84,7 +86,9 @@ export function useAprovacao(id: string, inicial: { aprovacao: AprovacaoDoRoteir
     },
     [id, avisar, conferida],
   );
-  return { aprovacao, podeAprovar, leitura, agir, agindo, erro, limparErro: () => setErro('') };
+  /** P18: lê de novo (a folha que gravou o texto em aprovação: o "mudou depois de mandar" vem do servidor) */
+  const reler = useCallback(() => relerRef.current(), []);
+  return { aprovacao, podeAprovar, leitura, agir, agindo, erro, reler, limparErro: () => setErro('') };
 }
 
 /** "Rita mandou há 5 min · primeira ida", "Lia pediu para corrigir há 2 min", "aprovado por Lia há 1 min". */
@@ -97,7 +101,9 @@ function SobreOEstado({ a }: { a: AprovacaoDoRoteiro }) {
             {' '}
             · {a.mandou.nome} {a.mudou ? 'mudou o texto' : 'mandou'} {haQuantoTempo(a.desde)}
           </>
-        )}{' '}
+        )}
+        {/* P18 (teste de uso, 19/12/2026): a mudança depois de mandar fica à vista de quem escreve e de quem aprova */}
+        {a.mudouDepoisDeMandar && <b className="escrita-aprovacao-mudou"> · mudou depois de mandar</b>}{' '}
         · {fraseDaIda(a)}
       </>
     );

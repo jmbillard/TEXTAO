@@ -741,3 +741,8 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
 /* o TC que perdeu o arquivo de origem (19/12/2026): o contorno tracejado da falta; a Dica diz qual arquivo saiu */
 .folha-escrita .texto-escrita .tc-sem-arquivo { border-radius: 4px; outline: 1.5px dashed var(--falta); outline-offset: 1px; }
 .folha-escrita .texto-escrita .tc-sem-arquivo.ficha-do-texto, .folha-escrita .texto-escrita .tc-sem-arquivo .ficha-do-texto { color: var(--falta); }
+
+/* P31 (teste de uso, 19/12/2026): o Ctrl+S faz o "salvo" piscar, no alto e no rodapé */
+.marca-de-salvo.pisca { animation: salvo-pisca 0.7s var(--suave); border-radius: var(--raio-etiqueta); }
+@keyframes salvo-pisca { 0%, 40% { background: color-mix(in srgb, var(--ok, var(--edicao)) 22%, transparent); } 100% { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .marca-de-salvo.pisca { animation: none; } }

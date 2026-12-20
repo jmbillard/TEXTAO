@@ -19,25 +19,33 @@ const DO_WORKSPACE: Record<string, Linha[]> = {
     ARTE,
     DIVIDIR,
     COMENTAR,
-    [atalho('Mod-Enter'), 'enviar', 'Enviar: confere a claquete e põe o roteiro na fila'],
   ],
   revisao: [BUSCAR, [atalho('Mod-Shift-h'), 'substituir', 'Buscar e substituir'], COMENTAR, [atalho('Mod-Shift-l'), 'só a folha', 'Folha: só a folha, com a cara do .docx (de novo, sai)']],
 };
 
 const lerWorkspace = () => document.documentElement.dataset.prWorkspace ?? 'escrita';
 const lerColunas = () => document.querySelector('.texto-escrita')?.getAttribute('data-visao') === 'colunas';
+/** O Ctrl+Enter diz o que faz agora (P3 e P18 do teste de uso, 19/12/2026): "mandar" com o Mandar para aprovar à vista,
+    "enviar" com o Enviar (o aprovado), e some quando nenhum dos dois está (em aprovação). */
+const lerMandar = (): Linha | null =>
+  document.querySelector('.escrita-mandar')
+    ? [atalho('Mod-Enter'), 'mandar', 'Mandar para aprovar: abre o resumo do que vai e do que falta']
+    : document.querySelector('.escrita-enviar')
+      ? [atalho('Mod-Enter'), 'enviar', 'Enviar: confere a claquete e põe o roteiro na fila']
+      : null;
 
 function Atalhos() {
   const [ws, setWs] = useState(lerWorkspace);
   const [colunas, setColunas] = useState(lerColunas);
+  const [mandar, setMandar] = useState(lerMandar);
   useEffect(() => {
-    const o = new MutationObserver(() => (setWs(lerWorkspace()), setColunas(lerColunas())));
-    o.observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ['data-pr-workspace', 'data-visao'] });
+    const o = new MutationObserver(() => (setWs(lerWorkspace()), setColunas(lerColunas()), setMandar((m) => (m?.[1] === lerMandar()?.[1] ? m : lerMandar()))));
+    o.observe(document.documentElement, { attributes: true, subtree: true, childList: true, attributeFilter: ['data-pr-workspace', 'data-visao'] });
     return () => o.disconnect();
   }, []);
   return (
     <>
-      {(DO_WORKSPACE[ws] ?? DO_WORKSPACE.escrita)
+      {[...(DO_WORKSPACE[ws] ?? DO_WORKSPACE.escrita), ...(ws === 'escrita' && mandar ? [mandar] : [])]
         .filter((l) => colunas || !l[3])
         .map(([tecla, nome, dica]) => (
         <span key={nome} className="pr-atalho-do-rodape" title={dica}>

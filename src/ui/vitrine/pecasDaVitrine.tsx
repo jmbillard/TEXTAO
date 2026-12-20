@@ -644,11 +644,12 @@ function ComparacaoNaVitrine({ cards, titulo = 'Virada na Avenida 31/12 SP' }: {
 const AVISO_BASE = { titulo: 'Virada na Avenida 31/12 SP', praca: 'SP', codigo: 'ca5e', em: '2026-12-14T21:40:00.000Z', url: null, tambem: null } as const;
 const ACOES_DO_AVISO = { fora: { manter: () => {}, apagar: () => {} }, apagar: { tentarDeNovo: () => {}, deixar: () => {} } };
 
+const CAMPOS_FEITOS = (['titulo', 'atracao', 'exibicao', 'praca', 'redator', 'duracao', 'classificacao'] as const).map((id) => ({ id, feito: true }));
 const VAI_DE_EXEMPLO: OQueVai = { claquete: 'VENTO(CENAS)6/12', praca: 'G5', duracao: { seg: 30, palpite: true }, segundos: 29 };
 /** O botão do Mandar com o resumo que ele abre (#460). */
 function ComOResumo({ vai, entrada }: { vai: OQueVai; entrada: Partial<Parameters<typeof resumoDoMandar>[0]> }) {
   const [ancora, setAncora] = useState<DOMRect | null>(null);
-  const resumo = resumoDoMandar({ meta: { titulo: vai.claquete, praca: vai.praca }, siglas: ['G5', 'RJ', 'SP'], segundos: vai.segundos, duracao: vai.duracao, comentariosAbertos: 0, tiposEmPalpite: 0, igualA: null, ...entrada });
+  const resumo = resumoDoMandar({ campos: CAMPOS_FEITOS, segundos: vai.segundos, duracao: vai.duracao, comentariosAbertos: 0, tiposEmPalpite: 0, igualA: null, ...entrada });
   return (
     <>
       <button type="button" className="botao primario" onClick={(e) => setAncora(e.currentTarget.getBoundingClientRect())}>
@@ -1847,7 +1848,7 @@ export const VITRINE: Record<string, NaVitrine> = {
     grupo: 'baloes',
     variacoes: [
       v('pronto, com palpites', () => <ComOResumo vai={VAI_DE_EXEMPLO} entrada={{ tiposEmPalpite: 22, duracao: { seg: 30, palpite: true } }} />),
-      v('falta para mandar', () => <ComOResumo vai={{ ...VAI_DE_EXEMPLO, praca: '', segundos: 34, duracao: { seg: 30, palpite: false } }} entrada={{ meta: { titulo: 'VENTO(CENAS)6/12' }, segundos: 34, duracao: { seg: 30, palpite: false }, comentariosAbertos: 2 }} />),
+      v('falta para mandar', () => <ComOResumo vai={{ ...VAI_DE_EXEMPLO, praca: '', segundos: 34, duracao: { seg: 30, palpite: false } }} entrada={{ campos: CAMPOS_FEITOS.map((c) => ({ ...c, feito: c.id !== 'praca' && c.id !== 'redator' })), artesSemTipo: [{ texto: 'SELO NATAL', marca: null }], segundos: 34, duracao: { seg: 30, palpite: false }, comentariosAbertos: 2 }} />),
     ],
   },
   Dobra: {

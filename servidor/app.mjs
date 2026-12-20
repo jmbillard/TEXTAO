@@ -2659,7 +2659,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       cadastrosDesfaziveis.roteiroMudou(id, JSON.parse(linha.meta)?.programa ?? '', r.meta?.programa ?? '');
       versionar(id, sala.autor ?? { email: linha.dono_email, nome: linha.dono_nome }, meta, doc, '', agora);
       // #425: o texto do aprovado que mudou volta para aprovação
-      if (doc !== linha.doc) textoDoAprovadoMudou(id, r.doc, sala.autor ?? { email: linha.dono_email, nome: linha.dono_nome }, r.meta);
+      if (doc !== linha.doc) textoDoAprovadoMudou(id, r.doc, sala.autor ?? { email: linha.dono_email, nome: linha.dono_nome }, r.meta, linha.doc);
     }
     const e = cod.createEncoder();
     cod.writeVarUint(e, MSG_GRAVADO);
@@ -3563,8 +3563,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
 
   /** O texto do escrito aprovado mudou (a sala ou o PUT): volta para aprovação, por quem mudou. A Produção que nasceu
       da aprovação fica onde está, e a linha do tempo dela conta (#426). */
-  function textoDoAprovadoMudou(id, doc, quem, meta) {
+  function textoDoAprovadoMudou(id, doc, quem, meta, docAntes = null) {
     try {
+      // P18 (teste de uso, 19/12/2026): em aprovação, o texto que passa a ser (ou deixa de ser) o mandado avisa as telas
+      // abertas do roteiro (a faixa de quem aprova diz "mudou depois de mandar"); o texto não anota mudança sozinho
+      if (docAntes && aprovacao.mudouDepoisDeMandar(id, JSON.parse(docAntes)) !== aprovacao.mudouDepoisDeMandar(id, doc)) void cache.publicar(FILA, { tipo: 'mudou', roteiros: [id] }).catch(() => {});
       if (!aprovacao.textoGravado(id, doc, quem, meta)) return;
       console.log(`[aprovação] o texto de ${id} mudou depois de aprovado (${quem.email}): voltou para aprovação`);
       const copia = q.copiaDoEscrito.get(id);
@@ -3592,7 +3595,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (!linha.escrito) return json(res, 409, { erro: 'Este roteiro chegou de fora: ele não passa pela aprovação.' });
     const aprova = pode(eu, 'aprovar-roteiro');
     // #460: para quem aprova, o que ele leu antes desta volta (a faixa marca o que mudou desde então)
-    if (req.method === 'GET') return json(res, 200, { aprovacao: aprovacao.deUm(id), passos: aprovacao.passos(id), podeAprovar: aprova, ...(aprova ? { leitura: aprovacao.leitura(id) } : {}) });
+    if (req.method === 'GET') {
+      // P18: o texto de agora (o da sala aberta, ou o gravado) diz se mudou depois de mandar
+      const sala = salas.get(id);
+      const docAgora = sala && salaPreenchida(sala.doc) ? docDaSala(sala.doc) : JSON.parse(linha.doc);
+      const a = aprovacao.deUm(id);
+      return json(res, 200, { aprovacao: a && { ...a, mudouDepoisDeMandar: aprovacao.mudouDepoisDeMandar(id, docAgora) }, passos: aprovacao.passos(id), podeAprovar: aprova, ...(aprova ? { leitura: aprovacao.leitura(id) } : {}) });
+    }
     if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
     const corpo = (await lerCorpo(req)) ?? {};
     const acao = corpo.acao;
@@ -8206,7 +8215,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         // as versões da chamada que as artes do roteiro dizem (#120), pela mesma regra do editor
         q.versoesLidas.run(JSON.stringify(versoesLidas(r.meta, r.doc)), id);
         // #425: o texto do escrito aprovado que mudou (sem a sala) volta para aprovação
-        if (atual?.escrito && !pelaSala && atual.doc !== doc) textoDoAprovadoMudou(id, r.doc, eu, r.meta);
+        if (atual?.escrito && !pelaSala && atual.doc !== doc) textoDoAprovadoMudou(id, r.doc, eu, r.meta, atual.doc);
         if ((meu || !atual) && Array.isArray(r.compartilhadoCom)) {
           const antes = JSON.stringify(q.compartilhadoCom.all(id));
           q.limparCompartilhamento.run(id);

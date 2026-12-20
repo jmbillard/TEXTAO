@@ -132,6 +132,31 @@ export function confirmarOsPalpites(editor: Editor): number {
   return posicoes.length;
 }
 
+/** Os trechos vazios (sem nada além de espaços) que saem ao mandar (P2 do teste de uso, 19/12/2026), num passo do
+    desfazer. O único trecho de uma célula (ou do documento) fica: a coluna não existe sem ele. Devolve quantos saíram. */
+export function tirarTrechosVazios(editor: Editor): number {
+  const vazio = (no: PMNode) => no.type.name === 'paragraph' && !no.textContent.trim() && !no.content.content.some((f) => !f.isText);
+  const saem: { pos: number; tam: number }[] = [];
+  // os filhos de cada bloco que não é trecho: o documento (começa em 0) e as células das colunas (em pos + 1)
+  const olharOsFilhos = (pai: PMNode, inicio: number) => {
+    const vazios: { pos: number; tam: number }[] = [];
+    pai.forEach((f, desloc) => vazio(f) && vazios.push({ pos: inicio + desloc, tam: f.nodeSize }));
+    saem.push(...(vazios.length === pai.childCount ? vazios.slice(1) : vazios));
+  };
+  const doc = editor.state.doc;
+  olharOsFilhos(doc, 0);
+  doc.descendants((no, pos) => {
+    if (no.isTextblock) return false;
+    if (no.type.name === 'celula') olharOsFilhos(no, pos + 1);
+    return true;
+  });
+  if (!saem.length) return 0;
+  const tr = editor.state.tr;
+  for (const v of saem.sort((x, y) => y.pos - x.pos)) tr.delete(v.pos, v.pos + v.tam);
+  editor.view.dispatch(tr);
+  return saem.length;
+}
+
 /** O programa que a extensão sabe (o da claquete), para a arte marcada fora do teclado (o menu da folha). */
 export const programaDaEscrita = (editor: Editor): string =>
   (editor.extensionManager.extensions.find((e) => e.name === 'escrita')?.options as { programa?: () => string } | undefined)?.programa?.() ?? '';
@@ -542,7 +567,12 @@ const chaveDasFichas = new PluginKey<DecorationSet>('fichasDaEscrita');
 function tecla(editor: Editor, ponte: PonteDaEscrita, e: KeyboardEvent, programa: string): boolean {
   if (ponte.teclaNoMenu?.(e)) return true;
   const mod = e.ctrlKey || e.metaKey;
-  if (e.key === 'Enter' && mod && !e.shiftKey && !e.altKey && ponte.enviar?.()) return true;
+  // P3 (teste de uso, 19/12/2026): o Ctrl+Enter abre o Mandar (ou o Enviar) e nunca mexe no texto; a quebra de linha é só
+  // o Shift+Enter (antes, sem o Enviar, ele virava a quebra do editor e apagava o selecionado)
+  if (e.key === 'Enter' && mod && !e.shiftKey && !e.altKey) {
+    ponte.enviar?.();
+    return true;
+  }
   if (e.key === 'Tab' && !mod && !e.altKey) {
     // #464: dentro do palpite de arte, o Tab sublinha
     if (!e.shiftKey && (ponte.aceitarSugestao?.() || aceitarPalpiteDeArte(editor, undefined, programa))) return true;

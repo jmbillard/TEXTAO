@@ -16,8 +16,9 @@ import './configuracao.css';
 
 /** Fecha o que está aberto ao tocar fora dele ou com o Esc. Com `ancora` (o retângulo do botão que abriu), o toque nesse
     botão fecha e engole o clique que vem dele (#509): senão, o pointerdown fechava e o clique abria de novo. Vale para
-    todo uso, sem cada botão precisar alternar. */
-export function useFecharFora(caixa: RefObject<HTMLElement | null>, aberto: boolean, fechar: () => void, ancora?: DOMRect | null) {
+    todo uso, sem cada botão precisar alternar. Com `ancoraFica` (o resumo do Mandar, P28 do teste de uso de 19/12/2026),
+    o toque no botão que abriu não fecha: engole o clique e o balão continua aberto (fecha pelo Cancelar, Esc ou fora). */
+export function useFecharFora(caixa: RefObject<HTMLElement | null>, aberto: boolean, fechar: () => void, ancora?: DOMRect | null, ancoraFica = false) {
   useEffect(() => {
     if (!aberto) return;
     const fora = (e: PointerEvent) => {
@@ -42,6 +43,7 @@ export function useFecharFora(caixa: RefObject<HTMLElement | null>, aberto: bool
           };
           const t = setTimeout(soltar, 600);
           window.addEventListener('click', engolir, true);
+          if (ancoraFica) return;
         }
       }
       fechar();
@@ -54,7 +56,7 @@ export function useFecharFora(caixa: RefObject<HTMLElement | null>, aberto: bool
       window.removeEventListener('pointerdown', fora, true);
       window.removeEventListener('keydown', tecla);
     };
-  }, [caixa, aberto, fechar, ancora]);
+  }, [caixa, aberto, fechar, ancora, ancoraFica]);
 }
 
 /** Outro balão aberto por cima deste: dentro dele ou depois dele no corpo da página. */
@@ -128,6 +130,7 @@ export function BalaoDeEscolha({
   livre,
   noPeNoCelular = false,
   pelaEsquerda = false,
+  ancoraFica = false,
 }: {
   titulo: string;
   ancora: DOMRect;
@@ -177,13 +180,15 @@ export function BalaoDeEscolha({
   noPeNoCelular?: boolean;
   /** o balão abre alinhado pela esquerda da âncora (a pílula à esquerda da página, como o Estilo nas Preferências),
       quando cabe; sem ele, ou sem espaço à direita, pela direita */
+  /** o toque no botão que abriu não fecha o balão (`useFecharFora`) */
+  ancoraFica?: boolean;
   pelaEsquerda?: boolean;
 }) {
   const [busca, setBusca] = useState('');
   const caixa = useRef<HTMLDivElement>(null);
   // dentro de outra caixa, a pílula se mexe com ela: o retângulo de quando abriu não serve para engolir o clique (a
   // `EscolhaNoBalao` já não reabre no clique que fechou)
-  useFecharFora(caixa, true, fechar, dentro ? null : ancora);
+  useFecharFora(caixa, true, fechar, dentro ? null : ancora, ancoraFica);
   // #509: ao fechar, o foco (que a busca levou) volta ao botão que abriu, se ninguém o pôs em outro lugar; dentro de
   // outra caixa, quem abriu é a pílula (a `EscolhaNoBalao` devolve o foco a ela)
   const abriuEm = useRef<Element | null>(typeof document === 'undefined' ? null : dentro ? dentro.de : document.activeElement);

@@ -63,7 +63,7 @@ const LINHAS: Record<Tela, { titulo: string; linhas: Linha[] }> = {
       [atalho('Mod-Shift-z'), 'Refaz'],
       [atalho('Mod-Shift-l'), 'Folha: só a folha, com a cara do .docx (de novo, sai)'],
       [ATALHO_DAS_ARTES, 'Recolhe ou mostra a lista das artes: a folha ganha o espaço (vale também na revisão)'],
-      [atalho('Mod-Enter'), 'Enviar: confere a claquete e põe o roteiro na fila'],
+      [atalho('Mod-Enter'), 'Mandar para aprovar (depois de aprovado, o Enviar): abre o resumo do que vai'],
     ],
   },
   // a folha de escrita em leitura (quem só lê e o último envio aberto pela Pauta, #197): sem os atalhos de escrever; o

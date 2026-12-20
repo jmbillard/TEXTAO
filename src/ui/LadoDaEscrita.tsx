@@ -9,17 +9,17 @@ import type { Editor } from '@tiptap/core';
 import type { Node as NoPM } from '@tiptap/pm/model';
 import { closeHistory } from '@tiptap/pm/history';
 import type { EnviosDoEscrito } from '../dados/armazenamento';
-import { tipoDoNo } from '../editor/escrita';
-import { listarMarcas, type MarcaNoDoc } from '../editor/extensoes';
+import { listarMarcas } from '../editor/extensoes';
+import { artesNaLista, type ArteNaLista } from './artesNaLista';
 import { chaveDeArte } from '../modelo/diferencas';
 import { duracaoDaChamada, folgaDoTempo, seloDaChamada, tempoDaChamada } from '../modelo/tempoDaChamada';
 import { arquivosDoRoteiro, decupagemDaEdicao, origemPeloArquivo, type ArquivoDoRoteiro, type LinhaDaDecupagem } from '../modelo/materialDoRoteiro';
-import { artesDoTexto, fichasDoTexto, nomeDoArquivo, SOBRE_O_TIPO } from '../modelo/trecho';
-import { nomesDosTipos, normalizarSubtipo, type DadosDoArquivo, type Meta, type NoJSON } from '../modelo/tipos';
+import { fichasDoTexto, nomeDoArquivo } from '../modelo/trecho';
+import { nomesDosTipos, type DadosDoArquivo, type Meta, type NoJSON } from '../modelo/tipos';
 import { AJUDA_DAS_ARTES, ArtesQueRecolhem, CartaoQueRecolhe } from './ArtesQueRecolhem';
 import { CartaoDaDecupagem, DecupagemDaEdicao, type DecupagemLida, type OrigemDoTc } from './DecupagemDoRoteiro';
 import { useColunaQueCabe } from './colunaQueCabe';
-import { useDocDoEditor, type DocLido } from './docDoEditor';
+import { useDocDoEditor } from './docDoEditor';
 import { EnviosDaEscrita } from './EnviarDaEscrita';
 import { useRecolhidoNoNavegador } from './guardadoNoNavegador';
 import { irAoTrecho, posDoTrecho, trechosComPosicao } from './irAoTrecho';
@@ -408,31 +408,6 @@ function CartaoDoTempo({ editor, duracaoAlvoSeg }: { editor: Editor; duracaoAlvo
       <ReguaDoTempo tempo={tempo} duracao={duracao} ir={ir} />
     </CartaoQueRecolhe>
   );
-}
-
-interface ArteNaLista {
-  ordem: number;
-  texto: string;
-  vezes: number;
-  marca: MarcaNoDoc | null;
-  onde: string;
-  subtipo: string;
-}
-
-/** As artes do texto (numeradas, sem repetir) com a primeira marca de cada uma: onde ela está e o tipo da arte. */
-function artesNaLista(no: DocLido['no'], json: DocLido['json']): ArteNaLista[] {
-  const marcas = listarMarcas(no, 'arte');
-  return artesDoTexto(json).map((a) => {
-    const k = chaveDeArte(a.texto);
-    const marca = marcas.find((m) => chaveDeArte(m.texto) === k) ?? null;
-    let onde = '';
-    if (marca) {
-      const $m = no.resolve(marca.from);
-      const tipo = $m.parent.type.name === 'paragraph' ? tipoDoNo($m.parent).tipo : 'texto';
-      onde = tipo === 'arte' ? 'trecho de arte' : tipo === 'texto' ? 'marcada no texto' : `marcada na ${SOBRE_O_TIPO[tipo].nome.toLowerCase()}`;
-    }
-    return { ...a, marca, onde, subtipo: normalizarSubtipo(marca?.attrs.subtipo) };
-  });
 }
 
 /** A lista das artes ao lado da folha, como a da revisão: numeradas e sem repetir, no `ArtesQueRecolhem` (recolhe pelo

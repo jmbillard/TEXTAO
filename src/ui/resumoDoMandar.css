@@ -19,5 +19,7 @@
 .resumo-do-mandar-palpites p { flex: 1 1 180px; margin: 0; font: 400 13.5px/1.35 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
 .resumo-do-mandar-nada { margin: 0; font: 400 13.5px/1.4 var(--sans); color: var(--tinta2); }
 .resumo-do-mandar-pe kbd { margin-left: 6px; }
+/* P2: "Confirmar os 3 tipos e mandar" numa linha só (quebrava em duas) */
+.resumo-do-mandar-mandar { white-space: nowrap; }
 @media (pointer: coarse) { .resumo-do-mandar-pe kbd { display: none; } }
 @media (prefers-reduced-motion: reduce) { .resumo-do-mandar, .resumo-do-mandar.fechando { animation: none; } }

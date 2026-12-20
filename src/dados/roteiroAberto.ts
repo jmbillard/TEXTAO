@@ -102,6 +102,8 @@ export interface RoteiroAberto {
   ligarTexto(texto: TextoDoRoteiro | null): void;
   /** a tela sai (o `pagehide` ou a tela que desmonta): o que falta gravar grava de uma vez */
   sair(): void;
+  /** o Ctrl+S (P31 do teste de uso, 19/12/2026): o que espera para gravar grava já, sem esperar a pausa */
+  gravarJa(): void;
 }
 
 export function abrirRoteiro({ inicial, sala, salaGrava = false, gravacao, escreve, espera, montar = (b) => b, aoFalhar }: OpcoesDoRoteiroAberto): RoteiroAberto {
@@ -228,6 +230,12 @@ export function abrirRoteiro({ inicial, sala, salaGrava = false, gravacao, escre
     },
     ligarTexto: (t) => {
       texto = t;
+    },
+    gravarJa: () => {
+      if (!podeGravar() || estado.salvamento === 'salvo') return;
+      if (prazo === undefined && estado.salvamento !== 'erro') return;
+      clearTimeout(prazo);
+      gravarAgora();
     },
     sair: () => {
       clearTimeout(prazo);
