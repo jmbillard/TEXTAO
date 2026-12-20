@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { comORegistrado, listaDosArquivos } from '../src/modelo/arquivoAdicionado';
+import { comORegistrado, listaDosArquivos, materialDaDecupagem } from '../src/modelo/arquivoAdicionado';
 import { arquivosDosTextos, origemPeloArquivo } from '../src/modelo/materialDoRoteiro';
 
 /* A lista de Arquivos da escrita (19/12/2026, Jean: o redator arrasta os arquivos para a tela, e o editor continua
@@ -48,5 +48,18 @@ describe('a lista de Arquivos', () => {
   it('o registrado fora do texto não é a origem por posição de um TC', () => {
     const lista = listaDosArquivos(arquivosDosTextos(['a abertura', `do bruto ${BRUTO}`]), registrar([VINHETA, BRUTO]));
     expect(origemPeloArquivo(lista, 1).origem).toBe('CAM_A_014.mxf');
+  });
+});
+
+describe('#610: o material da Decupagem', () => {
+  const doc = (...linhas: string[]) => ({ type: 'doc', content: linhas.map((t) => ({ type: 'paragraph', content: [{ type: 'text', text: t }] })) });
+  it('lê trecho a trecho: o caminho no fim de um trecho não cola no começo do outro', () => {
+    expect(materialDaDecupagem(doc(`do bruto em ${BRUTO}`, 'TRILHA SOBE.'), undefined)).toEqual([{ nome: 'CAM_A_014.mxf', caminho: BRUTO }]);
+  });
+  it('os registrados antes, e cada arquivo uma vez só', () => {
+    expect(materialDaDecupagem(doc(`a vinheta ${VINHETA}`, `de novo ${VINHETA}`), registrar([BRUTO]))).toEqual([
+      { nome: 'CAM_A_014.mxf', caminho: BRUTO },
+      { nome: 'VINHETA.mp4', caminho: VINHETA },
+    ]);
   });
 });

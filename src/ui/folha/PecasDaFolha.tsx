@@ -15,7 +15,8 @@ import { AtalhosDoRodape } from './AtalhosDoRodape';
 import { ComentarioNaFolha, type PinoNaFolha } from './ComentarioNaFolha';
 import { DecupagemDoZero, type ArquivoDaLista } from './DecupagemDoZero';
 import { salaAberta } from '../roteiroAberto';
-import type { DadosDoArquivo } from '../../modelo/tipos';
+import type { DadosDoArquivo, NoJSON } from '../../modelo/tipos';
+import { materialDaDecupagem } from '../../modelo/arquivoAdicionado';
 import { lerComentarios, ouvirComentarios } from '../../dados/comentarios';
 import { fiosDosComentarios, type Quem } from '../../modelo/comentarios';
 
@@ -87,15 +88,12 @@ export function PecasDaFolha({ avisar, eu }: { avisar: (t: string) => void; eu?:
     artigo.dataset.prPinos = '';
     return () => void delete artigo.dataset.prPinos;
   }, [artigo]);
-  // o material da Decupagem: os arquivos da lista (a meta do roteiro, na sala) e os caminhos citados no texto da folha
+  // o material da Decupagem: a lista de Arquivos (os da meta do roteiro, na sala, e os caminhos do texto da folha)
   const materialDoRoteiro = useCallback((): ArquivoDaLista[] => {
     if (!roteiro) return [];
-    const daMeta = (salaAberta(roteiro)?.meta.get('arquivos') ?? {}) as Record<string, DadosDoArquivo>;
-    const registrados = Object.values(daMeta).flatMap((d) => (d?.caminho ? [{ nome: d.caminho.split(/[\\/]/).pop() ?? d.nome, caminho: d.caminho, em: d.registradoEm ?? 0 }] : []));
-    const texto = document.querySelector('main.escrita .texto-escrita')?.textContent ?? '';
-    const doTexto = [...texto.matchAll(/(?:\\\\|[A-Za-z]:\\|\/Volumes\/|\/Users\/)[^"\n]*?\.[A-Za-z0-9]{2,5}(?=[\s"”.,;]|$)/g)].map((m) => ({ nome: m[0].split(/[\\/]/).pop() ?? m[0], caminho: m[0], em: Infinity }));
-    const vistos = new Set<string>();
-    return [...registrados.sort((a, b) => a.em - b.em), ...doTexto].filter((a) => !vistos.has(a.nome.toLowerCase()) && vistos.add(a.nome.toLowerCase())).map(({ nome, caminho }) => ({ nome, caminho }));
+    const daMeta = salaAberta(roteiro)?.meta.get('arquivos') as Record<string, DadosDoArquivo> | undefined;
+    const editor = (document.querySelector('main.escrita .texto-escrita') as (Element & { editor?: { getJSON: () => NoJSON } }) | null)?.editor;
+    return materialDaDecupagem(editor?.getJSON() ?? { type: 'doc' }, daMeta);
   }, [roteiro]);
   return (
     <>

@@ -1,5 +1,5 @@
-import { caminhoNaTela, pastaDe, semBarraNoFim, separadorDe, type ArquivoDoRoteiro } from './materialDoRoteiro';
-import type { DadosDoArquivo } from './tipos';
+import { arquivosDoRoteiro, caminhoNaTela, pastaDe, semBarraNoFim, separadorDe, type ArquivoDoRoteiro } from './materialDoRoteiro';
+import type { DadosDoArquivo, NoJSON } from './tipos';
 import { fichasDoTexto, nomeDoArquivo } from './trecho';
 
 /* O arquivo que quem escreve adiciona pelos Arquivos (19/12/2026, Jean: "é na hora de adicioná-lo… registra o nome, o
@@ -229,6 +229,18 @@ export function listaDosArquivos(doTexto: readonly ArquivoDoRoteiro[], dados: Re
   });
   const resto = doTexto.filter((a) => !usadas.has(a)).map((a) => ({ ...a, registrado: registrados.some((r) => citaORegistrado(a, r.caminho)), citado: true }));
   return [...deles, ...resto];
+}
+
+/** O material que a Decupagem abre (#610): a lista de Arquivos (os registrados e os caminhos do texto, trecho a trecho),
+    cada arquivo uma vez só, pelo nome. */
+export function materialDaDecupagem(doc: NoJSON, dados: Readonly<Record<string, DadosDoArquivo>> | undefined): { nome: string; caminho: string }[] {
+  const vistos = new Set<string>();
+  return listaDosArquivos(arquivosDoRoteiro(doc), dados).flatMap(({ nome, caminho }) => {
+    const chave = nome.toLowerCase();
+    if (vistos.has(chave)) return [];
+    vistos.add(chave);
+    return [{ nome, caminho }];
+  });
 }
 
 /** Os dados com o arquivo registrado (o caminho dito no popup): troca o de mesma chave e guarda quando entrou. */
