@@ -811,7 +811,7 @@ const TEMPO_DE_EXEMPLO: TempoDaChamada = {
   total: 26,
   segundos: 26,
   locucao: 17,
-  sonoras: 9,
+  sonoras: 9, edicao: 0,
 };
 
 /** Os nomes fictícios da etapa da claquete na vitrine. */

@@ -1,6 +1,6 @@
 import { chaveDeArte } from './diferencas';
 import type { NoJSON } from './tipos';
-import { artesDoTexto, fichasDoTexto, segundosDaFala, textoDoTrecho, tipoDoTrecho, trechosDoDoc } from './trecho';
+import { artesDoTexto, fichasDoTexto, gruposDasColunas, segundosDaFala, textoDoTrecho, timecodeInteiro, tipoDoTrecho, trechosDoDoc } from './trecho';
 
 /* O tempo da chamada num número só (#460, decisão D1a): a locução e as falas das sonoras, no ritmo médio de chamada, o
    mesmo número no rodapé, no cartão Tempo e na régua. É estimativa: a fala escrita não é o corte que vai ao ar. A régua
@@ -12,6 +12,8 @@ export interface FalaNoTempo {
   ini: number;
   seg: number;
   sonora: boolean;
+  /** P30: o pedaço da imagem da edição que passa do áudio da mesma linha (o TC dela é mais longo que a fala) */
+  edicao?: boolean;
   texto: string;
 }
 
@@ -29,40 +31,85 @@ export interface TempoDaChamada {
   pinos: PinoNoTempo[];
   /** o tempo sem arredondar, a escala da régua */
   total: number;
-  /** o número da tela */
+  /** o número da tela: o total, arredondado uma vez só */
   segundos: number;
-  /** as partes, que somam `segundos` */
+  /** as partes, cada uma arredondada por si (P30: a parte que ninguém mexeu não muda de valor; a soma delas pode
+      ficar a 1'' do total) */
   locucao: number;
   sonoras: number;
+  /** P30: o tempo da imagem da edição que passa do áudio ao lado dela */
+  edicao: number;
+}
+
+const TC_NO_TEXTO = String.raw`\d{1,2}[:.]\d{2}(?:[:.;]\d{2}){0,2}`;
+const RE_FAIXA_DE_TC = new RegExp(String.raw`(?<![\d:;.])(${TC_NO_TEXTO})\s*(?:a|até|–|—|-)\s*(${TC_NO_TEXTO})(?![\d:;])`, 'giu');
+const QUADROS_POR_SEGUNDO = 30;
+const emSegundos = (tc: string) => {
+  const [h, m, sg, f] = timecodeInteiro(tc).split(':').map(Number);
+  return h * 3600 + m * 60 + sg + (f || 0) / QUADROS_POR_SEGUNDO;
+};
+/** P30 (teste de uso, 19/12/2026): quanto dura a imagem da edição pelos TCs dela ("00:00:01:00 a 00:00:06:00" é 5''). */
+export function segundosDoTc(texto: string): number {
+  let n = 0;
+  for (const m of texto.matchAll(RE_FAIXA_DE_TC)) {
+    const d = emSegundos(m[2]) - emSegundos(m[1]);
+    if (d > 0) n += d;
+  }
+  return n;
 }
 
 /** As artes marcadas dentro do trecho (o texto de cada uma), para achar o número delas na lista. */
 const artesMarcadas = (p: NoJSON) => (p.content ?? []).filter((n) => n.marks?.some((m) => m.type === 'arte')).map((n) => n.text ?? '');
 
+/**
+ * O tempo da chamada. P30 (teste de uso, 19/12/2026): cada linha das colunas (o vídeo e o áudio que andam juntos, a
+ * mesma divisão da folha) conta o maior entre o áudio estimado (a locução e as sonoras) e a imagem da edição ao lado
+ * (pelo TC dela); sem áudio, a edição conta pelo TC.
+ */
 export function tempoDaChamada(doc: NoJSON): TempoDaChamada {
   const numeroDaArte = new Map(artesDoTexto(doc).map((a) => [chaveDeArte(a.texto), a.ordem]));
   const falas: FalaNoTempo[] = [];
   const pinos: PinoNoTempo[] = [];
+  const ps = trechosDoDoc(doc);
+  const tipos = ps.map((p) => tipoDoTrecho(p).tipo);
+  const grupos = gruposDasColunas(
+    tipos,
+    ps.map((p) => p.attrs?.divisao === true),
+  );
   let t = 0;
-  trechosDoDoc(doc).forEach((p, trecho) => {
-    const texto = textoDoTrecho(p);
-    const { tipo } = tipoDoTrecho(p);
-    const seg = segundosDaFala(p);
-    // o trecho de arte cai onde a fala de cima acabou; a arte marcada dentro da fala, no meio dela
-    if (tipo === 'arte') pinos.push({ trecho, t, tipo: 'arte', n: numeroDaArte.get(chaveDeArte(texto)), titulo: texto.trim() });
-    else {
-      const primeira = artesMarcadas(p)[0];
-      if (primeira !== undefined) pinos.push({ trecho, t: t + seg / 2, tipo: 'arte', n: numeroDaArte.get(chaveDeArte(primeira)), titulo: primeira.trim() });
+  for (const g of grupos) {
+    const t0 = t;
+    let imagem = 0;
+    let doVideo = -1;
+    for (const trecho of g.tipo === 'linha' ? [g.trecho] : [...g.video, ...g.audio].sort((a, b) => a - b)) {
+      const p = ps[trecho];
+      const texto = textoDoTrecho(p);
+      const tipo = tipos[trecho];
+      const seg = segundosDaFala(p);
+      if (tipo === 'edicao') {
+        const d = segundosDoTc(texto);
+        if (d > 0) (imagem += d), doVideo < 0 && (doVideo = trecho);
+      }
+      // o trecho de arte cai onde a fala de cima acabou; a arte marcada dentro da fala, no meio dela
+      if (tipo === 'arte') pinos.push({ trecho, t, tipo: 'arte', n: numeroDaArte.get(chaveDeArte(texto)), titulo: texto.trim() });
+      else {
+        const primeira = artesMarcadas(p)[0];
+        if (primeira !== undefined) pinos.push({ trecho, t: t + seg / 2, tipo: 'arte', n: numeroDaArte.get(chaveDeArte(primeira)), titulo: primeira.trim() });
+      }
+      if (seg <= 0) continue;
+      if (tipo === 'sonora')
+        for (const f of fichasDoTexto(texto).filter((x) => x.tipo === 'timecode')) pinos.push({ trecho, t: t + (seg * f.ini) / Math.max(1, texto.length), tipo: 'tc', titulo: `TC ${f.completo ?? f.texto}` });
+      falas.push({ trecho, ini: t, seg, sonora: tipo === 'sonora', texto: texto.trim() });
+      t += seg;
     }
-    if (seg <= 0) return;
-    if (tipo === 'sonora')
-      for (const f of fichasDoTexto(texto).filter((x) => x.tipo === 'timecode')) pinos.push({ trecho, t: t + (seg * f.ini) / Math.max(1, texto.length), tipo: 'tc', titulo: `TC ${f.completo ?? f.texto}` });
-    falas.push({ trecho, ini: t, seg, sonora: tipo === 'sonora', texto: texto.trim() });
-    t += seg;
-  });
-  const segundos = Math.round(t);
-  const locucao = Math.min(segundos, Math.round(falas.filter((f) => !f.sonora).reduce((n, f) => n + f.seg, 0)));
-  return { falas, pinos, total: t, segundos, locucao, sonoras: segundos - locucao };
+    // a imagem da edição mais longa que o áudio da linha: o que passa entra no tempo, depois do áudio
+    if (imagem > t - t0) {
+      falas.push({ trecho: doVideo, ini: t, seg: imagem - (t - t0), sonora: false, edicao: true, texto: textoDoTrecho(ps[doVideo]).trim() });
+      t = t0 + imagem;
+    }
+  }
+  const soma = (f: (x: FalaNoTempo) => boolean) => Math.round(falas.filter(f).reduce((n, x) => n + x.seg, 0));
+  return { falas, pinos, total: t, segundos: Math.round(t), locucao: soma((f) => !f.sonora && !f.edicao), sonoras: soma((f) => f.sonora), edicao: soma((f) => !!f.edicao) };
 }
 
 /** O que sobra até a duração ou quanto passou dela. */

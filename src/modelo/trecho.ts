@@ -503,6 +503,29 @@ export const SOBRE_O_TIPO: Record<TipoDoTrecho, { nome: string; rotulo: string; 
   texto: { nome: 'Texto sem tipo', rotulo: 'TEXTO', dica: 'o PROMeiro adivinha pelo texto' },
 };
 
+/**
+ * P13 (teste de uso, 19/12/2026): o prefixo que o roteiro do Word traz no começo da linha ("LOC:", "SONORA:", "ARTE:",
+ * "NOTA PROD:"…) e o tipo que ele quer dizer: os rótulos e os nomes dos tipos (a mesma lista dos comandos do "/") e uns
+ * poucos jeitos de sempre de escrever. O texto que sobra vem sem o prefixo. Sem prefixo conhecido, null.
+ */
+const semAcentoNemCaixa = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const PREFIXOS_DO_TIPO: Record<string, TipoDoTrecho> = (() => {
+  const m: Record<string, TipoDoTrecho> = {};
+  for (const [tipo, s] of Object.entries(SOBRE_O_TIPO) as [TipoDoTrecho, (typeof SOBRE_O_TIPO)[TipoDoTrecho]][]) {
+    if (tipo === 'texto') continue;
+    m[semAcentoNemCaixa(s.rotulo)] = tipo;
+    m[semAcentoNemCaixa(s.nome)] = tipo;
+  }
+  Object.assign(m, { off: 'locucao', 'nota prod': 'producao', 'nota de producao': 'producao', prod: 'producao', 'para a producao': 'producao', 'para a edicao': 'edicao', 'nota edicao': 'edicao', 'nota de edicao': 'edicao', ed: 'edicao', 'p/ edicao': 'edicao', 'p/ design': 'comentario', 'para o design': 'comentario', 'nota design': 'comentario', loc: 'locucao', son: 'sonora' } satisfies Record<string, TipoDoTrecho>);
+  return m;
+})();
+export function prefixoDoTipo(texto: string): { tipo: TipoDoTrecho; tamanho: number } | null {
+  const m = /^\s*([\p{L}/][\p{L}/ .]{0,24}?)\s*:\s*/u.exec(texto);
+  if (!m) return null;
+  const tipo = PREFIXOS_DO_TIPO[semAcentoNemCaixa(m[1]).replace(/\s+/g, ' ').replace(/\.$/, '')];
+  return tipo ? { tipo, tamanho: m[0].length } : null;
+}
+
 /** A ordem em que o Tab troca o tipo (e em que o menu do tipo os mostra, com os números de 1 a 0). */
 export const CICLO_DOS_TIPOS: readonly TipoDoTrecho[] = ['locucao', 'arte', 'sonora', 'edicao', 'trilha', 'locutor', 'producao', 'locacao', 'comentario', 'texto'];
 
@@ -555,7 +578,6 @@ export const ESCOLHAS_DO_COMENTARIO: readonly EscolhaDoComentario[] = [
   { id: 'comentario', nome: 'Comentário sobre o texto', dica: 'a conversa no trecho, com resposta; não vai no Enviar' },
 ];
 
-const semAcentoNemCaixa = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /** Os comandos que batem com o que se digitou depois do "/": primeiro os que começam com ele (pelo id ou pelo nome),
     depois os que o têm no nome. Sem caixa e sem acento. */

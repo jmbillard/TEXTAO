@@ -61,12 +61,12 @@ export function ReguaDoTempo({ tempo, duracao, ir }: { tempo: TempoDaChamada; du
       <div className="regua-trilho">
         {tempo.falas.map((f) => (
           <button
-            key={f.trecho}
+            key={`${f.edicao ? 'e' : 'f'}${f.trecho}`}
             type="button"
-            className={`regua-fala${f.sonora ? ' sonora' : ''}${alvo !== null && f.ini + f.seg > alvo + 0.01 ? ' passou' : ''}`}
+            className={`regua-fala${f.sonora ? ' sonora' : ''}${f.edicao ? ' edicao' : ''}${alvo !== null && f.ini + f.seg > alvo + 0.01 ? ' passou' : ''}`}
             style={{ left: pct(f.ini), width: `calc(${pct(f.seg)} - 2px)` }}
             title={`${comoDuracao(Math.round(f.seg))} · ${f.texto.slice(0, 80)}`}
-            aria-label={`Ir à ${f.sonora ? 'sonora' : 'locução'} de ${comoDuracao(Math.round(f.seg))}: ${f.texto.slice(0, 60)}`}
+            aria-label={`Ir à ${f.edicao ? 'imagem da edição' : f.sonora ? 'sonora' : 'locução'} de ${comoDuracao(Math.round(f.seg))}: ${f.texto.slice(0, 60)}`}
             onClick={() => ir(f.trecho)}
           />
         ))}
@@ -99,6 +99,12 @@ export function ReguaDoTempo({ tempo, duracao, ir }: { tempo: TempoDaChamada; du
         <span>
           <i className="regua-cor sonora" aria-hidden="true" /> sonoras {comoDuracao(tempo.sonoras)}
         </span>
+        {/* P30 (teste de uso, 19/12/2026): a imagem da edição que passa do áudio ao lado dela */}
+        {tempo.edicao > 0 && (
+          <span>
+            <i className="regua-cor edicao" aria-hidden="true" /> edição {comoDuracao(tempo.edicao)}
+          </span>
+        )}
       </p>
     </div>
   );
