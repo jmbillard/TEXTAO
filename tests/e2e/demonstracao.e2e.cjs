@@ -802,7 +802,10 @@ async function abrirOTourDaTela(p, { celular = false } = {}) {
     await p.keyboard.press('?');
     await p.locator('.atalhos-cartao').waitFor({ timeout: 3000 });
     await p.keyboard.press('Escape');
-    await p.locator('.sair-da-folha .botao.primario').click();
+    // #610: sai da Folha pelo expandir no canto da folha, e espera a transição da página acabar
+    await p.locator('.pr-expandir[aria-pressed="true"]').click();
+    await p.waitForSelector('.pagina-escrita:not(.modo-folha)');
+    await p.waitForFunction(() => !document.getAnimations().some((a) => a.effect?.pseudoElement?.startsWith('::view-transition')));
   }
   if (!celular) return reabrirPeloInterrogacao(p);
   await p.waitForLoadState('networkidle').catch(() => {});
