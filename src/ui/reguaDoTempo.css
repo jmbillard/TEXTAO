@@ -4,6 +4,8 @@
 .regua-fala { all: unset; box-sizing: border-box; position: absolute; top: 3px; bottom: 3px; margin-left: 1px; border-radius: 4px; background: color-mix(in srgb, var(--tinta) 22%, transparent); cursor: pointer; transition: left var(--medio) var(--suave), width var(--medio) var(--suave), background-color var(--rapido) var(--suave); }
 /* a sonora, listrada: as duas partes se distinguem sem depender só da cor */
 .regua-fala.sonora { background-color: color-mix(in srgb, var(--tinta2) 30%, transparent); background-image: repeating-linear-gradient(90deg, transparent 0 3px, color-mix(in srgb, var(--cartao) 40%, transparent) 3px 4px); }
+/* P30 (teste de uso, 19/12/2026): a imagem da edição que passa do áudio, na cor da edição */
+.regua-fala.edicao { background-color: color-mix(in srgb, var(--edicao) 40%, transparent); background-image: none; }
 .regua-fala.passou { background-color: color-mix(in srgb, var(--falta) 50%, transparent); }
 .regua-fala:hover { background-color: color-mix(in srgb, var(--ultra) 45%, transparent); }
 .regua-fala:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
@@ -23,6 +25,7 @@
 .regua-partes span { display: inline-flex; align-items: center; gap: 6px; }
 .regua-cor { display: inline-block; width: 14px; height: 8px; border-radius: 3px; background: color-mix(in srgb, var(--tinta) 22%, transparent); }
 .regua-cor.sonora { background-color: color-mix(in srgb, var(--tinta2) 30%, transparent); background-image: repeating-linear-gradient(90deg, transparent 0 3px, color-mix(in srgb, var(--cartao) 40%, transparent) 3px 4px); }
+.regua-cor.edicao { background-color: color-mix(in srgb, var(--edicao) 40%, transparent); background-image: none; }
 
 /* o número do tempo: o lido em negrito; o que passou da duração, no tom do que falta */
 .tempo-em-numero { display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; }

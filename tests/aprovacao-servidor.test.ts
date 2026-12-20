@@ -280,4 +280,19 @@ describe('a aprovação do roteiro (#425)', () => {
     expect(porId('aprov-3').ciclo.passos.map((p: { situacao: string }) => p.situacao)).toEqual(['feito', 'agora', 'depois', 'depois', 'depois', 'depois', 'depois', 'depois']);
     expect(lidos.roteiros.flatMap((r: { ciclo: { passos: { situacao: string }[] } }) => r.ciclo.passos.map((p) => p.situacao))).not.toContain('em-breve');
   });
+
+  it('P18: em aprovação, o texto mudado depois de mandar fica marcado para quem escreve e para quem aprova', async () => {
+    await comecar('aprov-p18');
+    expect((await agir(marina, 'aprov-p18', 'mandar')).status).toBe(200);
+    expect(await estado(marina, 'aprov-p18')).toMatchObject({ estado: 'em-aprovacao', mudouDepoisDeMandar: false });
+    // o título não conta: só o texto
+    await salvar(marina, 'aprov-p18', (r) => ({ ...r, meta: { ...r.meta, titulo: 'Brasa na Panela 22/11' } }));
+    expect((await estado(chefe, 'aprov-p18')).mudouDepoisDeMandar).toBe(false);
+    await salvar(marina, 'aprov-p18', (r) => ({ ...r, doc: doc(par('NESTE DOMINGO, A BRASA DECIDE.')) }));
+    expect(await estado(marina, 'aprov-p18')).toMatchObject({ estado: 'em-aprovacao', mudouDepoisDeMandar: true });
+    expect((await estado(chefe, 'aprov-p18')).mudouDepoisDeMandar).toBe(true);
+    // o texto que volta ao mandado deixa de marcar
+    await salvar(marina, 'aprov-p18', (r) => ({ ...r, doc: doc(par('NESTE SÁBADO, A BRASA DECIDE.')) }));
+    expect((await estado(marina, 'aprov-p18')).mudouDepoisDeMandar).toBe(false);
+  });
 });

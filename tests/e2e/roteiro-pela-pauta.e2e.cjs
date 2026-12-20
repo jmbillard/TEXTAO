@@ -199,8 +199,9 @@ async function aEdicaoPelaPauta(navegador, url, api, tema) {
   await noEnvio(p);
   assert.equal(new URL(p.url()).hash, `#/roteiros/${ID}/envio`);
   assert.equal(await p.locator('.texto-escrita').getAttribute('data-visao'), 'texto', 'abre no texto corrido');
-  assert.equal(await p.locator('.escrita-ver [role="radio"][aria-checked="true"]').innerText(), 'Texto');
-  await p.locator('.escrita-ver [data-ver="colunas"]').click();
+  // #610: o Texto · Colunas mora na Dock
+  assert.equal(await p.locator('[data-dock-ver="texto"]').getAttribute('aria-checked'), 'true');
+  await p.locator('[data-dock-ver="colunas"]').click();
   await p.waitForSelector('.cabeca-das-colunas');
   assert.equal(await p.locator('.texto-escrita').getAttribute('contenteditable'), 'false', 'só de leitura');
   assert.equal(await p.locator('.folha-escrita-titulo').getAttribute('readonly'), '');
@@ -217,8 +218,9 @@ async function aEdicaoPelaPauta(navegador, url, api, tema) {
   assert.equal(await p.locator('.escrita-so-lendo-curto').count(), 0, '#460: o envio diz "salvo", não "só lendo"');
   assert.equal(await p.locator('.escrita-voltar').innerText(), 'Pauta');
   // #460: o rodapé leva o tempo, as artes e o "?"; os atalhos ficam no cartão do "?", só com o que vale em leitura
+  // (#610: no rodapé, só o comentar, que vale para quem lê o envio)
   const rodape = await p.locator('.rodape-da-escrita .atalhos-da-escrita').innerText();
-  assert.match(rodape, /^\?\s+atalhos$/);
+  assert.match(rodape, /^\?\s+atalhos\s+Ctrl\+Alt\+M\s+comentar$/);
   await p.click('.botao-atalhos');
   await p.waitForFunction(() => /Ler o roteiro/i.test(document.querySelector('.atalhos-cartao')?.textContent ?? ''));
   const cartao = await p.locator('.atalhos-cartao').textContent();

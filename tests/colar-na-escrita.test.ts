@@ -33,6 +33,14 @@ const tipos = (e: Editor) => (e.getJSON().content ?? []).map((p) => `${p.attrs?.
 const textos = (e: Editor) => (e.getJSON().content ?? []).map((p) => (p.content ?? []).map((n) => n.text ?? '').join(''));
 
 describe('colar no meio do texto (#195)', () => {
+  it('#610: colar só linhas em branco não quebra nem muda o texto', () => {
+    const e = montar(['NESTE SÁBADO, A BRASA DECIDE.']);
+    e.commands.setTextSelection(e.state.doc.content.size - 1);
+    expect(() => e.view.pasteHTML('<p class=MsoNormal>&nbsp;</p><p class=MsoNormal></p><p class=MsoNormal> </p>')).not.toThrow();
+    expect(() => e.view.pasteText('\n\n\n')).not.toThrow();
+    expect(textos(e)).toEqual(['NESTE SÁBADO, A BRASA DECIDE.']);
+  });
+
   it('as linhas do Word viram trechos, cada um com o tipo adivinhado; o todo sublinhado é arte confirmada', () => {
     const e = montar(['NESTE SÁBADO, A BRASA DECIDE.', '']);
     e.commands.setTextSelection(e.state.doc.content.size - 1);
@@ -69,3 +77,26 @@ describe('colar no meio do texto (#195)', () => {
     expect(tipos(e)).toEqual(['arte', 'producao']);
   });
 });
+
+describe('P13 (teste de uso, 19/12/2026): o texto do Word chega limpo', () => {
+  it('a linha em branco (também a de espaço invisível) não vira trecho; o Tab e a fila de espaços viram um espaço', () => {
+    const e = montar(['']);
+    e.commands.setTextSelection(1);
+    e.view.pasteHTML('<p class=MsoNormal>NESTE SÁBADO,<span style="mso-tab-count:1">\u00a0\u00a0\u00a0\u00a0</span>A FINAL.</p><p class=MsoNormal>\u00a0</p><p class=MsoNormal><o:p>\u200b</o:p></p><p class=MsoNormal>Oito\tna disputa</p>');
+    expect(textos(e)).toEqual(['NESTE SÁBADO, A FINAL.', 'Oito na disputa']);
+  });
+
+  it('o prefixo do começo da linha vira o tipo confirmado e sai do texto; no meio da linha, fica', () => {
+    const e = montar(['']);
+    e.commands.setTextSelection(1);
+    e.view.pasteText('LOC: NESTE SÁBADO, A FINAL.\nSONORA: Dona Zélia, de Pelotas: É fogo.\nARTE: DESAFIO DA BRASA\nNOTA PROD: pedir o drone\nTRILHA : sobe\nHora: 10h');
+    expect(textos(e)).toEqual(['NESTE SÁBADO, A FINAL.', 'Dona Zélia, de Pelotas: É fogo.', 'DESAFIO DA BRASA', 'pedir o drone', 'sobe', 'Hora: 10h']);
+    expect(tipos(e).slice(0, 5)).toEqual(['locucao', 'sonora', 'arte', 'producao', 'trilha']);
+    // colado no meio de uma linha que já existe, o "LOC:" é texto
+    const f = montar(['A FINAL ']);
+    f.commands.setTextSelection(1 + 'A FINAL '.length);
+    f.view.pasteText('LOC: AO VIVO');
+    expect(textos(f)).toEqual(['A FINAL LOC: AO VIVO']);
+  });
+});
+

@@ -2,7 +2,7 @@
 //
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede); a Marina é redatora. Textos
 // fictícios. Nas colunas: o clique direito num áudio oferece "Mover para o vídeo", "Nova divisão aqui" e o grupo "No
-// vídeo desta linha", que cria a Edição do lado, na mesma altura; "Criar arte com este texto" leva o selecionado do
+// vídeo desta linha", que cria a Edição do lado, na mesma altura; "Marcar como arte" no áudio leva o selecionado do
 // áudio para uma arte no vídeo, na mesma altura; o Alt+clique no texto parte a divisão ali (o vídeo e o áudio começam
 // juntos); a célula vazia aceita o clique, abre a escolha do tipo ao escrever e o Tab confirma; o TC da sonora aparece
 // inteiro no vídeo da mesma linha. Claro e escuro, sem "unha" e sem ✓ verde.
@@ -19,7 +19,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { semCheckVerde, semUnha } = require('../coerencia.cjs');
-const { LIA, MARINA, subirEscrita } = require('./comum.cjs');
+const { novoRoteiroNaEscrita, subirEscrita, transicaoParada, verComo, LIA, MARINA } = require('./comum.cjs');
 
 let chromium;
 try {
@@ -115,7 +115,7 @@ async function rodada(navegador, url, id, tema) {
   await pg.goto(`${url}#/roteiros/${id}`);
   await pg.waitForSelector('.folha-escrita:not(.chegando) .texto-escrita p');
   await recomecar(pg);
-  await pg.click('.escrita-ver [data-ver="colunas"]');
+  await verComo(pg, 'colunas');
   await pg.waitForSelector('.texto-escrita[data-visao="colunas"] > p[data-coluna]');
   await pg.waitForTimeout(500);
 
@@ -167,13 +167,14 @@ async function rodada(navegador, url, id, tema) {
   await capturar(pg, `05-folha-colunas-1440-${tema}`);
   await pg.keyboard.press('Control+Shift+L');
   await pg.waitForSelector('.folha-escrita:not(.modo-folha)');
-  await pg.waitForTimeout(400);
+  // enquanto a transição da página anda, o clique vai para a página toda, não para o texto
+  await transicaoParada(pg);
   console.log(`  ✔ ${tema}: o TC sai da fala e vai ao vídeo, também na Folha em 11 para 9`);
 
   // o menu cruzado no áudio: mover, a divisão nova e "No vídeo desta linha"
   await cliqueDireitoEm(pg, 'OITO CHURRASQUEIROS');
   const nomes = await nomesDoMenu(pg);
-  for (const n of ['Mover para o vídeo', 'Nova divisão aqui', '# No vídeo desta linha', 'Arte', 'Edição', 'Produção', 'Timecode', 'Arquivo na rede', 'Recado']) assert.ok(nomes.includes(n), `${n} no menu: ${JSON.stringify(nomes)}`);
+  for (const n of ['Mover para o vídeo', 'Nova divisão aqui', '# No vídeo desta linha', 'Criar arte', 'Criar edição', 'Criar produção', 'Criar timecode', 'Criar arquivo na rede', 'Criar recado para o design']) assert.ok(nomes.includes(n), `${n} no menu: ${JSON.stringify(nomes)}`);
   await semUnha(pg, 'o menu cruzado');
   await semCheckVerde(pg, 'o menu cruzado');
   await capturar(pg, `02-menu-cruzado-1440-${tema}`);
@@ -211,7 +212,7 @@ async function rodada(navegador, url, id, tema) {
   await capturar(pg, `07-degrau-1440-${tema}`);
   console.log(`  ✔ ${tema}: o elo liga a origem ao trecho criado; o degrau leva o vídeo à altura do áudio`);
 
-  // "Criar arte com este texto": o selecionado do áudio vira arte no vídeo, na mesma altura
+  // "Marcar como arte" no áudio (P35, antes "Criar arte com este texto"): o selecionado do áudio vira arte no vídeo, na mesma altura
   await recomecar(pg);
   await pg.waitForTimeout(300);
   await pg.evaluate(() => {
@@ -225,7 +226,7 @@ async function rodada(navegador, url, id, tema) {
   const neste = await caixaDe(pg, 'NESTE SÁBADO');
   await pg.mouse.click(neste.x + 60, neste.y + 14, { button: 'right' });
   await pg.waitForSelector('.menu-da-folha');
-  await pg.click('.menu-da-folha .menu-item:has-text("Criar arte com este texto")');
+  await pg.click('.menu-da-folha .menu-item:has-text("Marcar como arte")');
   await pg.waitForTimeout(500);
   const arte = (await trechos(pg)).find((t) => t.tipo === 'arte');
   assert.equal(arte?.texto, 'NESTE SÁBADO');
@@ -235,7 +236,7 @@ async function rodada(navegador, url, id, tema) {
   assert.equal((await achar(pg, 'Abre no fogo')).linhaDaGrade, (await achar(pg, 'NESTE SÁBADO,')).linhaDaGrade, 'o vídeo do começo fica no lugar');
   // a lista das artes nasce recolhida (#460): o texto da arte está nela, mesmo fora de vista
   assert.equal(await pg.locator('.artes-da-escrita').first().textContent().then((t) => t.includes('NESTE SÁBADO')), true, 'a arte entra na lista das artes');
-  console.log(`  ✔ ${tema}: "Criar arte com este texto" leva o texto do áudio para uma arte no vídeo`);
+  console.log(`  ✔ ${tema}: "Marcar como arte" no áudio leva o texto do áudio para uma arte no vídeo`);
 
   // "Mover para o vídeo": o trecho vai para a outra coluna com o "?", e o "?" fica quando o cursor sai
   await recomecar(pg);
@@ -265,11 +266,17 @@ async function rodada(navegador, url, id, tema) {
   const pedacos = await pg.evaluate(() => [...document.querySelectorAll('.selecao-da-coluna')].map((x) => x.closest('p').dataset.coluna));
   assert.ok(pedacos.length >= 2 && pedacos.every((c) => c === 'audio'), `a seleção fica no áudio: ${JSON.stringify(pedacos)}`);
   await capturar(pg, `08-selecao-presa-1440-${tema}`);
+  // P35 (teste de uso, 20/12): o Ctrl+U no áudio das colunas copia o selecionado para uma arte no vídeo, ao lado; o
+  // áudio fica igual
+  const audioAntes = await pg.locator('.texto-escrita > p[data-coluna="audio"]').allInnerTexts();
   await pg.keyboard.press('Control+u');
   await pg.waitForTimeout(300);
-  const marcadas = await pg.evaluate(() => [...document.querySelectorAll('.texto-escrita u.arte')].map((u) => u.closest('p').dataset.coluna));
-  assert.ok(marcadas.length >= 2 && marcadas.every((c) => c === 'audio'), `o Ctrl+U marca cada pedaço do áudio: ${JSON.stringify(marcadas)}`);
-  console.log(`  ✔ ${tema}: a seleção que começa no áudio fica no áudio, e o Ctrl+U marca cada pedaço`);
+  assert.equal(await pg.locator('.texto-escrita > p[data-coluna="audio"] u.arte').count(), 0, 'o áudio não ganha o sublinhado da arte');
+  assert.deepEqual(await pg.locator('.texto-escrita > p[data-coluna="audio"]').allInnerTexts(), audioAntes, 'o áudio fica igual');
+  const origem = await achar(pg, 'NESTE SÁBADO');
+  const daCopia = (await trechos(pg)).find((t) => t.coluna === 'video' && t.tipo === 'arte' && t.texto.includes('SÁBADO'));
+  assert.ok(daCopia && daCopia.linhaDaGrade === origem.linhaDaGrade, `a cópia em arte no vídeo, ao lado do áudio: ${JSON.stringify({ daCopia, origem })}`);
+  console.log(`  ✔ ${tema}: a seleção que começa no áudio fica no áudio, e o Ctrl+U copia o selecionado para uma arte no vídeo`);
 
   // a sugestão: a seleção curta no áudio ganha "Criar arte no vídeo?"
   await recomecar(pg);
@@ -309,7 +316,7 @@ async function rodada(navegador, url, id, tema) {
   await pg.waitForSelector('.escolha-da-celula');
   const nascido = await achar(pg, 'close nas mãos');
   assert.equal(nascido.coluna, 'video', 'o trecho da célula fica no vídeo');
-  assert.deepEqual(await pg.locator('.escolha-da-celula .menu-item .menu-texto').allInnerTexts(), ['Edição', 'Arte', 'Produção', 'Recado']);
+  assert.deepEqual(await pg.locator('.escolha-da-celula .menu-item .menu-texto').allInnerTexts(), ['Edição', 'Arte', 'Produção', 'Design']);
   await semUnha(pg, 'a escolha da célula');
   await capturar(pg, `04-celula-vazia-1440-${tema}`);
   await pg.keyboard.press('Tab');
@@ -320,7 +327,7 @@ async function rodada(navegador, url, id, tema) {
   await ctx.close();
 }
 
-/** O celular (390 px, em pé) e o celular deitado (844×390): o TC no vídeo, e as colunas como no protótipo. */
+/** O celular (390 px, em pé, só o texto corrido) e o celular deitado (844×390): o TC no vídeo, e as colunas como no protótipo. */
 async function rodadaPequena(navegador, url, id, tema, largura, altura) {
   const ctx = await navegador.newContext({ viewport: { width: largura, height: altura }, isMobile: true, hasTouch: true, colorScheme: tema === 'claro' ? 'light' : 'dark', deviceScaleFactor: CAPTURAS ? 2 : 1, extraHTTPHeaders: { 'cf-access-authenticated-user-email': MARINA } });
   await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
@@ -331,33 +338,35 @@ async function rodadaPequena(navegador, url, id, tema, largura, altura) {
   await pg.goto(`${url}#/roteiros/${id}`);
   await pg.waitForSelector('.folha-escrita:not(.chegando) .texto-escrita p');
   await recomecar(pg);
-  await pg.evaluate(() => document.querySelector('.escrita-ver [data-ver="colunas"]').click());
+  const nome = `${largura}x${altura}`;
+  // no celular em pé, a faixa da Dock não tem o Texto · Colunas: o roteiro fica no texto corrido (Jean, 19/12)
+  if (largura <= 600) {
+    assert.equal(await pg.locator('[data-dock-ver]').count(), 0, `${nome}: em pé, sem as Colunas na Dock`);
+    assert.equal(await pg.locator('.texto-escrita').getAttribute('data-visao'), 'texto', `${nome}: em pé, o texto corrido`);
+    console.log(`  ✔ ${tema}: a ${nome}, só o texto corrido`);
+    assert.deepEqual(erros, []);
+    return ctx.close();
+  }
+  await verComo(pg, 'colunas', { toque: true });
   await pg.waitForSelector('.texto-escrita[data-visao="colunas"] > p[data-coluna]');
   await pg.waitForTimeout(600);
-  const nome = `${largura}x${altura}`;
   const grade = await pg.evaluate(() => getComputedStyle(document.querySelector('.texto-escrita')).display);
   const tcs = await tcsEPares(pg);
   assert.deepEqual(tcs.map((t) => t.tc), ['00:03:59:00', '00:12:20:00'], `${nome}: os TCs no vídeo`);
   assert.ok(tcs.every((t) => t.visivel), `${nome}: os TCs à vista`);
   const relogio = await pg.locator('.texto-escrita > p[data-tipo="sonora"] .tc-no-video-ja').first().evaluate((f) => getComputedStyle(f).fontSize);
   assert.equal(relogio, '0px', `${nome}: na fala, só o relógio`);
-  if (largura <= 600) {
-    assert.equal(grade, 'block', 'em pé, o texto corrido');
-    const zelia = await caixaDe(pg, '(Cap.77');
-    assert.ok(tcs[0].meio < zelia.y + 4, 'o TC fica em cima da fala dele');
-  } else {
-    assert.equal(grade, 'grid', 'deitado, as duas colunas');
-    const zelia = await caixaDe(pg, '(Cap.77');
-    assert.ok(tcs[0].x < zelia.x, 'o TC na margem do vídeo');
-    for (const t of tcs) assert.ok(Math.abs(t.meio - t.relogio) <= 3 || t.meio > t.relogio, `o TC na linha da sonora: ${JSON.stringify(t)}`);
-  }
+  assert.equal(grade, 'grid', 'deitado, as duas colunas');
+  const zelia = await caixaDe(pg, '(Cap.77');
+  assert.ok(tcs[0].x < zelia.x, 'o TC na margem do vídeo');
+  for (const t of tcs) assert.ok(Math.abs(t.meio - t.relogio) <= 3 || t.meio > t.relogio, `o TC na linha da sonora: ${JSON.stringify(t)}`);
   await semUnha(pg, `as colunas a ${nome}`);
   await capturar(pg, `10-colunas-${nome}-${tema}`);
   await pg.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await pg.locator('.texto-escrita > p', { hasText: '(Cap.77' }).first().evaluate((x) => x.scrollIntoView({ block: 'center' }));
   await pg.waitForTimeout(300);
   await capturar(pg, `11-colunas-tc-${nome}-${tema}`);
-  console.log(`  ✔ ${tema}: a ${nome}, o TC no vídeo e ${largura <= 600 ? 'o texto corrido' : 'as duas colunas'}`);
+  console.log(`  ✔ ${tema}: a ${nome}, o TC no vídeo e as duas colunas`);
   assert.deepEqual(erros, []);
   await ctx.close();
 }
@@ -374,6 +383,7 @@ async function principal() {
     await pg.goto(`${s.url}#/redator`);
     await pg.waitForSelector('.roteiros-escritos');
     await pg.click('.novo-roteiro');
+    await novoRoteiroNaEscrita(pg);
     await pg.waitForFunction(() => document.activeElement?.closest('.texto-escrita') !== null);
     const id = /#\/roteiros\/([\w-]+)$/.exec(pg.url())[1];
     await pg.keyboard.type('Começo.', { delay: 5 });

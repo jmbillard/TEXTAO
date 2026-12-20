@@ -208,10 +208,12 @@
       + 'html.captura .vaga-y.saindo,html.captura .vaga-x.saindo{display:none}';
     (document.head || document.documentElement).appendChild(st);
   });
-  // com o foco aqui dentro (o padrão no "este aparelho"), [ ], T e R ainda trocam a alternativa, o tema e o giro da barra
+  // com o foco aqui dentro (o padrão no "este aparelho"), Alt+[ ], Alt+T e Alt+R ainda trocam a alternativa, o tema e o
+  // giro da barra; sem o Alt, as letras são do protótipo (teste de uso, 20/12/2026: trocavam a vista no meio da digitação)
   if (dentro) addEventListener('keydown', function (e) {
-    if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || (e.target.closest && e.target.closest('input, textarea, select, [contenteditable]'))) return;
-    if (e.key === '[' || e.key === ']' || e.key === 't' || e.key === 'T' || e.key === 'r' || e.key === 'R') avisar({ molduraTecla: e.key });
+    if (!e.altKey || e.metaKey || e.ctrlKey || e.defaultPrevented) return;
+    var k = { BracketLeft: '[', BracketRight: ']', KeyT: 't', KeyR: 'r' }[e.code];
+    if (k) { e.preventDefault(); avisar({ molduraTecla: k }); }
   });
   addEventListener('message', function (e) {
     var d = e.data && e.data.moldura;

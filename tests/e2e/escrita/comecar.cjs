@@ -19,7 +19,7 @@ const { mkdirSync, readdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
 const { docxInventado, NOME_DO_INVENTADO } = require('../docx-inventado.cjs');
-const { LIA, MARINA, RAIZ, subirEscrita } = require('./comum.cjs');
+const { novoRoteiroNaEscrita, subirEscrita, LIA, MARINA, RAIZ } = require('./comum.cjs');
 const FIXTURES = join(RAIZ, 'tests', 'fixtures');
 
 let chromium, devices;
@@ -69,7 +69,8 @@ const capturar = async (p, nome) => {
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`) });
 };
 const tipos = (p) => p.locator('.texto-escrita > p').evaluateAll((ps) => ps.filter((x) => x.textContent.trim()).map((x) => `${x.dataset.tipo}${x.dataset.confirmado === 'true' ? '' : '?'}`));
-const artesDaLista = (p) => p.locator('.artes-da-escrita .vaga-y:not(.saindo) .arte-linha .txt b').allInnerTexts();
+// as Artes começam recolhidas na lateral (só a pessoa abre): o texto é lido do DOM, não do que aparece
+const artesDaLista = (p) => p.locator('.artes-da-escrita .vaga-y:not(.saindo) .arte-linha .txt b').allTextContents();
 const naFolha = async (p) => {
   await p.waitForURL(/#\/roteiros\/[\w-]+$/);
   await p.waitForSelector('.folha-escrita:not(.chegando) .tipo-na-margem');
@@ -201,6 +202,7 @@ async function doInventado(navegador, url) {
   // a folha vazia: o convite, e o colado de um roteiro inteiro
   await voltarALista(p);
   await p.click('.novo-roteiro');
+  await novoRoteiroNaEscrita(p);
   await p.waitForURL(/#\/roteiros\/[\w-]+$/);
   await p.waitForSelector('.folha-escrita:not(.chegando) .comecar-na-folha');
   assert.match(await p.locator('.comecar-na-folha').innerText(), /Comece[\s\S]*em branco, escrevendo aqui[\s\S]*de um arquivo ou do texto colado/i);
@@ -226,6 +228,22 @@ async function doInventado(navegador, url) {
   assert.deepEqual(depois.slice(-2), ['sonora?', 'trilha'], 'o que vinha depois fica como estava');
   assert.equal(depois.length, 8, 'a quebra de linha colada vira um trecho novo');
   assert.deepEqual(await artesDaLista(p), ['FOGO NO CHÃO', 'DOZE HORAS DE BRASA', 'OITO CHURRASQUEIROS']);
+  // 19/12/2026: digitar numa arte não faz a lista da direita pular: a linha dela é a mesma, só o nome muda
+  await p.evaluate(() => {
+    const li = document.querySelectorAll('.artes-da-escrita .vaga-y')[2];
+    li.dataset.antes = '1';
+    window.__vagasQueMexeram = 0;
+    new MutationObserver((ms) => ms.forEach((m) => m.target.classList?.contains('vaga-y') && /entrando|saindo/.test(m.target.className) && window.__vagasQueMexeram++)).observe(document.querySelector('.artes-da-escrita'), { subtree: true, attributes: true, attributeFilter: ['class'], childList: true });
+  });
+  const arte = p.locator('.texto-escrita > p').nth(3);
+  const daArte = await arte.boundingBox();
+  await arte.click({ position: { x: daArte.width - 4, y: daArte.height / 2 } });
+  await p.keyboard.press('End');
+  await p.keyboard.type(' DA SERRA', { delay: 40 });
+  await p.waitForTimeout(400);
+  assert.deepEqual(await artesDaLista(p), ['FOGO NO CHÃO', 'DOZE HORAS DE BRASA', 'OITO CHURRASQUEIROS DA SERRA']);
+  assert.equal(await p.evaluate(() => document.querySelectorAll('.artes-da-escrita .vaga-y:not(.saindo)')[2]?.dataset.antes), '1', 'a linha da arte é a mesma');
+  assert.equal(await p.evaluate(() => window.__vagasQueMexeram), 0, 'nenhuma linha entrou nem saiu da lista enquanto digitava');
   await capturar(p, '05-colado-no-meio-claro');
   assert.deepEqual(erros, []);
   const caminho = await p.video()?.path();
@@ -240,6 +258,7 @@ async function noEscuroSemMovimento(navegador, url, id) {
   await semCheckVerde(p, 'a lista no escuro');
   await capturar(p, '06-lista-escuro');
   await p.click('.novo-roteiro');
+  await novoRoteiroNaEscrita(p);
   await p.waitForSelector('.folha-escrita:not(.chegando) .comecar-na-folha');
   const anim = await p.locator('.comecar-na-folha').evaluate((e) => getComputedStyle(e).animationName);
   assert.equal(anim, 'none', 'com o movimento reduzido, o convite não anima');
@@ -259,6 +278,7 @@ async function noCelular(navegador, url, id) {
     await semRolagemDeLado(p, `a lista no celular (${sufixo})`);
     await capturar(p, `09-lista-celular-${sufixo}`);
     await p.click('.novo-roteiro');
+    await novoRoteiroNaEscrita(p);
     await p.waitForSelector('.folha-escrita:not(.chegando) .comecar-na-folha');
     await semRolagemDeLado(p, `a folha vazia no celular (${sufixo})`);
     await capturar(p, `10-folha-vazia-celular-${sufixo}`);

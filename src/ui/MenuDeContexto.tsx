@@ -56,6 +56,21 @@ const FOLGA = 8;
 /** A linha da explicação quando nenhuma opção do grupo está apontada nem marcada. */
 const SEM_EXPLICACAO = "Passe o mouse numa opção para ver o que ela faz.";
 
+/** Onde o menu solto abre (19/12/2026): do lado preferido quando cabe (embaixo do `y`, ou em cima dele com
+    `prefere: 'cima'`), senão do outro lado quando ali cabe; sem caber em nenhum, do lado com mais espaço, na altura
+    desse lado (o menu rola por dentro). Embaixo começa em `yEmbaixo` (o pé do que não pode ser coberto, como a barra
+    da seleção). Nunca passa da janela. */
+export function ladoDoMenu({ y, natural, pe, folga, prefere = 'baixo', yEmbaixo = y }: { y: number; natural: number; pe: number; folga: number; prefere?: 'baixo' | 'cima'; yEmbaixo?: number }): { top: number; height: number } {
+  const embaixo = pe - folga - yEmbaixo;
+  const emCima = y - folga;
+  const baixo = (h: number) => ({ top: yEmbaixo, height: Math.max(0, h) });
+  const cima = (h: number) => ({ top: y - h, height: h });
+  if (prefere === 'cima' && natural <= emCima) return cima(natural);
+  if (natural <= embaixo) return baixo(natural);
+  if (natural <= emCima) return cima(natural);
+  return embaixo >= emCima ? baixo(embaixo) : cima(emCima);
+}
+
 /**
  * O menu de contexto (o clique direito) no ponto do clique, por cima de tudo (no corpo da página, fora do card que pode
  * estar se mexendo), e sempre dentro da janela: sem lugar embaixo, abre para cima; mais alto que a janela, rola por
@@ -82,6 +97,7 @@ export function MenuDeContexto({
   classe = "",
   alturaMaxima,
   paraCima = false,
+  yEmbaixo,
   folhaDeBaixo = false,
 }: {
   x: number;
@@ -103,6 +119,8 @@ export function MenuDeContexto({
   alturaMaxima?: number;
   /** #460: o menu sobe do ponto (a borda de baixo no `y`), no lugar que há acima dele (o "mais" da barra do celular) */
   paraCima?: boolean;
+  /** sem lugar em cima, o menu que sobe desce a partir daqui (o pé da barra da seleção), sem cobri-la */
+  yEmbaixo?: number;
   /** #460: no toque, o menu é a folha de baixo, de lado a lado, acima da barra do polegar (o `x` e o `y` não contam) */
   folhaDeBaixo?: boolean;
 }) {
@@ -127,19 +145,14 @@ export function MenuDeContexto({
     const natural = e.offsetHeight + (r ? r.scrollHeight - r.clientHeight : 0);
     // as medidas do leiaute (o offset), sem a escala da entrada (o `abrir` começa em 96%)
     const width = e.offsetWidth;
-    const height = Math.min(natural, (paraCima ? y : peDaJanela) - 2 * FOLGA);
     const esquerda = alinhar === "direita" ? x - width : x;
-    const top = paraCima
-      ? y - height
-      : y + height <= peDaJanela - FOLGA
-        ? y
-        : y - height >= FOLGA
-          ? y - height
-          : Math.max(FOLGA, peDaJanela - height - FOLGA);
+    // 19/12/2026 (Jean: "deveria abrir embaixo, que é onde tem mais espaço"): cabe embaixo, abre embaixo; senão, cabe
+    // em cima, abre em cima; senão, abre do lado que tem mais espaço e rola por dentro, sem cobrir o ponto do clique
+    const { top, height } = ladoDoMenu({ y, natural, pe: peDaJanela, folga: FOLGA, prefere: paraCima ? 'cima' : 'baixo', yEmbaixo });
     const left = Math.max(FOLGA, Math.min(esquerda, innerWidth - width - FOLGA));
     setLugar({ left, top, maxHeight: height, transformOrigin: `${x - left}px ${y - top}px` });
     e.querySelector<HTMLElement>('[role^="menuitem"]:not(:disabled)')?.focus({ preventScroll: true });
-  }, [x, y, alinhar, solto, paraCima, folhaDeBaixo, peDaJanela]);
+  }, [x, y, yEmbaixo, alinhar, solto, paraCima, folhaDeBaixo, peDaJanela]);
   useEffect(() => {
     if (lista || !fechar) return;
     const fora = (e: PointerEvent) =>

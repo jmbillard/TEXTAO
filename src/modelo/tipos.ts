@@ -14,8 +14,10 @@ export type SubtipoArte = '' | 'rodape' | 'cartao' | 'lettering' | 'vinheta' | '
 export type TipoEtiqueta = 'edicao' | 'locutor' | 'sonoplastia' | 'cortavel' | 'producao' | 'comentario';
 
 /** Os tipos de arte: o nome que aparece no app e a sigla do acervo (campo tipo da ARTES_acervo). A nomenclatura
-    vai ser padronizada na empresa: quando vier, muda aqui (e nas opções do campo no Teable). */
-export const SUBTIPOS_ARTE: { id: Exclude<SubtipoArte, ''>; nome: string; curto: string; sigla: string }[] = [
+    vai ser padronizada na empresa: quando vier, muda aqui (e nas opções do campo no Teable).
+    `dica`: o que é o tipo, numa frase, na dica da escolha (P33 do teste de uso, 20/12/2026). Fica vazia até a equipe de
+    arte escrever: o app não inventa (Jean, 20/12). */
+export const SUBTIPOS_ARTE: { id: Exclude<SubtipoArte, ''>; nome: string; curto: string; sigla: string; dica?: string }[] = [
   { id: 'rodape', nome: 'Rodapé', curto: 'Rodapé', sigla: 'RDP' },
   { id: 'cartao', nome: 'Cartão', curto: 'Cartão', sigla: 'CRT' },
   { id: 'lettering', nome: 'Lettering com alpha', curto: 'Lettering alpha', sigla: 'LETT' },
@@ -74,11 +76,36 @@ export const ETIQUETAS: { id: TipoEtiqueta; nome: string; rotulo: string; atalho
 export const nomeSubtipo = (s: string) => subtiposDeArte().find((x) => x.id === s)?.nome ?? 'Sem tipo';
 export const nomeEtiqueta = (t: string) => ETIQUETAS.find((x) => x.id === t)?.rotulo ?? t;
 
+/** O que o navegador leu de um arquivo adicionado aos Arquivos da escrita (19/12/2026). */
+export interface DadosDoArquivo {
+  nome: string;
+  /** em bytes */
+  tamanho: number;
+  /** o tipo MIME que o navegador deu (vazio no .mxf) */
+  tipo?: string;
+  /** a data da última mudança, em ms */
+  modificado?: number;
+  /** em segundos (o vídeo e o som que o navegador abre) */
+  duracao?: number;
+  largura?: number;
+  altura?: number;
+  /** a miniatura (um quadro do vídeo ou a imagem), um JPEG pequeno em data URL */
+  miniatura?: string;
+  /** o arquivo registrado na lista (19/12/2026, Jean: o redator arrasta os arquivos para a tela): o caminho na rede que
+      a pessoa disse, e ele fica na lista mesmo sem estar citado no texto. Sem ele, são só os dados de um caminho do
+      texto (os adicionados antes, que entravam no texto) */
+  caminho?: string;
+  /** quando entrou na lista, em ms (a ordem da lista) */
+  registradoEm?: number;
+}
+
 export interface Meta {
   /** Nome da chamada como vai na claquete: vem do nome do arquivo, com a data em dd/mm. */
   claquete: string;
   titulo: string;
   programa: string;
+  /** "Deixar em branco" na atração da claquete da escrita (19/12/2026): a atração fica vazia, sem a lida do título. */
+  semAtracao?: boolean;
   tipoPrograma: TipoPrograma;
   /** ISO 8601 (AAAA-MM-DD) ou vazio. No período de duas datas da claquete ("26/12 A 10/1", #342), o começo. */
   dataExibicao: string;
@@ -127,6 +154,17 @@ export interface Meta {
   jaExistem?: ArteDoAcervo[];
   /** Artes que quem revisa marcou como "já existe" (pela chave): ficam no texto, saem do checklist e não entram no acervo. */
   jaExiste?: string[];
+  /** Os arquivos registrados pelos Arquivos da escrita (19/12/2026), pela chave do caminho (`chaveDoTamanho`): o
+      caminho na rede e o que o navegador leu do arquivo (o tamanho, o tipo, a data, a duração, a resolução e a
+      miniatura). A lista de Arquivos é a soma destes com os caminhos citados no texto (`listaDosArquivos`). */
+  arquivos?: Record<string, DadosDoArquivo>;
+  /** os trechos marcados na Decupagem (o app de mesa, 19/12): o arquivo, a entrada e a saída em segundos, usar ou não e a
+      nota. Vão com o roteiro, para qualquer computador */
+  decupagem?: TrechoDaDecupagem[];
+  /** Os TCs que tinham como origem um arquivo tirado da lista (19/12/2026): ficam marcados no texto até o arquivo voltar. */
+  tcsSemArquivo?: { tc: string; arquivo: string }[];
+  /** a origem escolhida para o TC que perdeu o arquivo (19/12/2026): o TC e o nome do arquivo da lista */
+  origensDosTcs?: Record<string, string>;
   /** Artes que quem revisa decidiu não produzir (pela chave): ficam no texto, saem do checklist, sem dizer que existem. */
   naoProduzir?: string[];
   /** #372: as artes fora do texto que quem revisa incluiu pelo "+ arte" antes de o card existir (um QR Code, a proposta
@@ -287,4 +325,15 @@ export interface ProducaoCompleta extends NaProducao {
   texto: string;
   redator?: string;
   editor?: string;
+}
+
+/** Um trecho da Decupagem: de que arquivo (o nome e o caminho), de onde a onde (em segundos), se entra e a nota. */
+export interface TrechoDaDecupagem {
+  id: string;
+  arquivo: string;
+  caminho: string;
+  ini: number;
+  fim: number;
+  usar: boolean;
+  nota: string;
 }

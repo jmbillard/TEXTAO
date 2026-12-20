@@ -85,7 +85,7 @@ export const TOURS_DAS_TELAS: Record<TelaDoTour, TourDaTela> = {
       { id: 'tipo', etapa: 'o tipo', texto: 'Cada trecho tem um tipo, na margem. Clique no rótulo para trocar.', ancora: '.margem-dos-tipos .tipo-na-margem:not([disabled])' },
       { id: 'artes', etapa: 'as artes', texto: 'As artes saem do texto: o trecho de arte e o que você marcar entram nesta lista.', ancora: '.artes-da-escrita' },
       { id: 'mandar', etapa: 'mandar', texto: 'Terminou? Mande para aprovar por aqui.', ancora: '.escrita-barra .escrita-mandar' },
-      { id: 'comentar', etapa: 'comentar', texto: 'Selecione um trecho e clique em Comentar para deixar um recado.', ancora: '.escrita-barra .escrita-comentar', pode: 'comentar' },
+      { id: 'comentar', etapa: 'comentar', texto: 'Selecione um trecho e use o Comentar do clique direito (quem só lê tem o Comentar no topo) para deixar um recado.', ancora: '.texto-escrita', pode: 'comentar' },
     ],
   },
   fila: {

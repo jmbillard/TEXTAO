@@ -61,12 +61,12 @@ export function ReguaDoTempo({ tempo, duracao, ir }: { tempo: TempoDaChamada; du
       <div className="regua-trilho">
         {tempo.falas.map((f) => (
           <button
-            key={f.trecho}
+            key={`${f.edicao ? 'e' : 'f'}${f.trecho}`}
             type="button"
-            className={`regua-fala${f.sonora ? ' sonora' : ''}${alvo !== null && f.ini + f.seg > alvo + 0.01 ? ' passou' : ''}`}
+            className={`regua-fala${f.sonora ? ' sonora' : ''}${f.edicao ? ' edicao' : ''}${alvo !== null && f.ini + f.seg > alvo + 0.01 ? ' passou' : ''}`}
             style={{ left: pct(f.ini), width: `calc(${pct(f.seg)} - 2px)` }}
             title={`${comoDuracao(Math.round(f.seg))} · ${f.texto.slice(0, 80)}`}
-            aria-label={`Ir à ${f.sonora ? 'sonora' : 'locução'} de ${comoDuracao(Math.round(f.seg))}: ${f.texto.slice(0, 60)}`}
+            aria-label={`Ir à ${f.edicao ? 'imagem da edição' : f.sonora ? 'sonora' : 'locução'} de ${comoDuracao(Math.round(f.seg))}: ${f.texto.slice(0, 60)}`}
             onClick={() => ir(f.trecho)}
           />
         ))}
@@ -81,7 +81,7 @@ export function ReguaDoTempo({ tempo, duracao, ir }: { tempo: TempoDaChamada; du
           .filter((p) => p.tipo === 'tc')
           .map((p, i) => (
             <span key={`t${i}`} className="regua-pino tc" style={{ left: pct(p.t) }} title={p.titulo}>
-              <PinoDoRelogio />
+              <PinoDoTimecode />
             </span>
           ))}
       </div>
@@ -99,20 +99,25 @@ export function ReguaDoTempo({ tempo, duracao, ir }: { tempo: TempoDaChamada; du
         <span>
           <i className="regua-cor sonora" aria-hidden="true" /> sonoras {comoDuracao(tempo.sonoras)}
         </span>
+        {/* P30 (teste de uso, 19/12/2026): a imagem da edição que passa do áudio ao lado dela */}
+        {tempo.edicao > 0 && (
+          <span>
+            <i className="regua-cor edicao" aria-hidden="true" /> edição {comoDuracao(tempo.edicao)}
+          </span>
+        )}
       </p>
     </div>
   );
 }
 
-/** O pino do TC: o anel e o relógio num desenho só, com o mesmo centro (o relógio é o traço do ícone `relogio`,
-    reduzido); separados, cada um caía num pixel diferente. */
-function PinoDoRelogio() {
+/** O pino do TC: o anel e o timecode num desenho só, com o mesmo centro (o traço do ícone `timecode`, reduzido; o
+    relógio é só do Tempo, 19/12); separados, cada um caía num pixel diferente. */
+function PinoDoTimecode() {
   return (
     <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
       <circle cx="9" cy="9" r="8.25" className="regua-pino-anel" strokeWidth="1.5" />
       <g transform="translate(4 4) scale(0.41667)" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 7v5l3 2" />
+        <path d="M4 6.5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z M7 10v4 M10 10v4 M12 11h.01 M12 13h.01 M14 10v4 M17 10v4" />
       </g>
     </svg>
   );

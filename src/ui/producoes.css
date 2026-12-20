@@ -613,7 +613,9 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 .prod-grupo-topo { display: flex; align-items: center; gap: 10px; padding: 10px 14px; min-width: 0; }
 .prod-grupo-topo.recolhe { cursor: pointer; user-select: none; -webkit-user-select: none; transition: background-color var(--rapido) var(--suave); }
 .prod-grupo-topo.recolhe:hover { background: color-mix(in srgb, var(--neutro) 45%, transparent); }
-.prod-grupo-chev { flex: none; display: grid; place-items: center; width: 26px; height: 26px; margin: 0 -4px 0 -6px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--tinta3); cursor: pointer; }
+.prod-grupo-chev { position: relative; flex: none; display: grid; place-items: center; width: 26px; height: 26px; margin: 0 -4px 0 -6px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--tinta3); cursor: pointer; }
+/* P25 (teste de uso, 19/12/2026): o alvo do clique com 30 px (a seta continua com 26) */
+.prod-grupo-chev::after { content: ''; position: absolute; inset: -2px; }
 .prod-grupo-chev:hover { background: var(--neutro); color: var(--tinta); }
 .prod-grupo-chev svg { transition: transform var(--medio) var(--suave); }
 .prod-grupo[data-recolhido] .prod-grupo-chev svg { transform: rotate(-90deg); }

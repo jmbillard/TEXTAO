@@ -55,6 +55,9 @@ const celulaVazia = (linha: number, coluna: string, vao: number) => () => {
   el.className = 'celula-vazia';
   el.dataset.coluna = coluna;
   el.style.gridRow = `${linha} / span ${vao}`;
+  // a linha da grade também num atributo: o CSS que tira o fio da primeira linha não depende de como o navegador escreve o
+  // style (19/12/2026, Jean: a linha dupla embaixo de Vídeo)
+  el.dataset.linha = String(linha);
   el.contentEditable = 'false';
   el.title = coluna === 'video' ? 'Clique para escrever no vídeo desta linha' : 'Clique para escrever no áudio desta linha';
   return el;
@@ -67,6 +70,9 @@ const tcNoVideo = (linha: number, vao: number, pos: number, tcs: ReturnType<type
   el.className = 'tc-no-video';
   el.dataset.coluna = 'video';
   el.style.gridRow = `${linha} / span ${vao}`;
+  // a linha da grade também num atributo: o CSS que tira o fio da primeira linha não depende de como o navegador escreve o
+  // style (19/12/2026, Jean: a linha dupla embaixo de Vídeo)
+  el.dataset.linha = String(linha);
   el.contentEditable = 'false';
   tcs.forEach((t, i) => {
     const linhaDoTc = document.createElement('span');
@@ -141,6 +147,7 @@ function decorar(state: EditorState, ativo: boolean): Estado {
       'data-coluna': l.coluna,
       class: ['na-grade', l.abre ? 'abre' : '', l.fecha ? 'fecha' : '', comTc ? 'com-tc' : ''].filter(Boolean).join(' '),
       style: `grid-row: ${l.linha} / span ${l.vao}`,
+      'data-linha': String(l.linha),
       ...par,
     });
   });
@@ -264,7 +271,17 @@ export function mudarVisao(editor: Editor, visao: Visao, junto?: () => void) {
   const { view } = editor;
   if ((chave.getState(view.state)?.ativo ?? false) === (visao === 'colunas')) return junto?.();
   const antes = medir(view);
-  const ancora = acharAncora([...view.dom.children].filter((el): el is HTMLElement => el instanceof HTMLElement));
+  const blocos = [...view.dom.children].filter((el): el is HTMLElement => el instanceof HTMLElement);
+  // o trecho do cursor, se está na tela; senão, o do meio da tela (o que se lê), não o do alto
+  let doCursor: HTMLElement | null = null;
+  try {
+    const { node } = view.domAtPos(view.state.selection.from);
+    const el = node instanceof HTMLElement ? node : node.parentElement;
+    doCursor = blocos.find((b) => b === el || b.contains(el)) ?? null;
+  } catch {
+    // sem posição: o do meio
+  }
+  const ancora = acharAncora(blocos, { preferido: doCursor, noMeio: true });
   view.dispatch(view.state.tr.setMeta(chave, visao === 'colunas').setMeta('addToHistory', false));
   junto?.();
   // o trecho à vista fica no lugar da tela (a rolagem anda o tanto que ele andou); o FLIP parte de onde cada um estava
@@ -302,7 +319,8 @@ function divisoesDoDoc(doc: PMNode): Divisao[] {
   doc.forEach((no, pos) => {
     const lado = ladoDoNo(no);
     if (!lado) return void (atual = null);
-    if (!atual || no.attrs.divisao === true || (lado === 'video' && atual.audio.length)) out.push((atual = { video: [], audio: [] }));
+    // a regra de `gruposDasColunas`: o vídeo depois do áudio entra no grupo que ainda não tem vídeo (P35)
+    if (!atual || no.attrs.divisao === true || (lado === 'video' && atual.audio.length && atual.video.length)) out.push((atual = { video: [], audio: [] }));
     atual[lado].push({ no, pos });
   });
   return out;
@@ -327,6 +345,37 @@ const primeiro = (d: Divisao) => [...d.video, ...d.audio].sort((a, b) => a.pos -
 /** O mesmo trecho com outra divisão e outro degrau (o texto fica igual). */
 const comLugar = (no: PMNode, divisao: boolean, degrau: number) =>
   !!no.attrs.divisao === divisao && degrauDo(no) === degrau ? no : no.type.create({ ...no.attrs, divisao: divisao || null, degrau: degrau || null }, no.content, no.marks);
+
+/**
+ * P12 (teste de uso, 19/12/2026): nas Colunas, o Alt+Shift+↑ e ↓ movem a linha inteira (a divisão do cursor, com o vídeo
+ * e o áudio) para antes da de cima ou depois da de baixo, num passo do desfazer. Cada divisão que muda de lugar abre com
+ * a marca de divisão, para não se juntar à vizinha. Fora de uma divisão (um trecho de linha inteira), false.
+ */
+export function moverADivisao(editor: Editor, sentido: -1 | 1): boolean {
+  const { state } = editor;
+  const { $from, from, to } = state.selection;
+  const pos = $from.depth >= 1 ? $from.before(1) : from;
+  const ds = divisoesDoDoc(state.doc);
+  const k = ds.findIndex((d) => pos >= ini(d) && pos < fim(d));
+  if (k < 0) return false;
+  const j = k + sentido;
+  if (j < 0 || j >= ds.length) return true;
+  const [a, b] = sentido < 0 ? [ds[j], ds[k]] : [ds[k], ds[j]];
+  // só vizinhas de verdade (sem um trecho de linha inteira no meio)
+  if (fim(a) !== ini(b)) return true;
+  const nos = (d: Divisao) =>
+    [...d.video, ...d.audio]
+      .sort((x, y) => x.pos - y.pos)
+      .map((x, i) => (i === 0 ? comLugar(x.no, true, degrauDo(x.no)) : x.no));
+  const tr = state.tr.replaceWith(ini(a), fim(b), [...nos(b), ...nos(a)]);
+  // a divisão de depois continua separada da que agora acaba antes dela
+  const seguinte = tr.doc.resolve(fim(b)).nodeAfter;
+  if (seguinte && ladoDoNo(seguinte) && !seguinte.attrs.divisao) tr.setNodeMarkup(fim(b), undefined, { ...seguinte.attrs, divisao: true });
+  const desloca = sentido < 0 ? -(fim(a) - ini(a)) : fim(b) - ini(b);
+  tr.setSelection(TextSelection.create(tr.doc, from + desloca, to + desloca)).scrollIntoView();
+  editor.view.dispatch(tr);
+  return true;
+}
 
 /** O vídeo logo depois de `pos` que se juntaria à divisão de cima (ela passou a acabar no vídeo) ganha a divisão. */
 function guardarASeguinte(tr: Transaction, pos: number) {
@@ -405,6 +454,32 @@ function tirarDaPilha(tr: Transaction, pos: number) {
   if (abria && ladoDoNo(seguinte)) tr.setNodeMarkup(pos, undefined, { ...seguinte!.attrs, divisao: true });
 }
 
+/** Os trechos vazios (sem nada além de espaços) que saem ao mandar (P2 do teste de uso, 19/12/2026), num passo do
+    desfazer. O único trecho de uma célula (ou do documento) fica: a coluna não existe sem ele. Devolve quantos saíram. */
+export function tirarTrechosVazios(editor: Editor): number {
+  const vazio = (no: PMNode) => no.type.name === 'paragraph' && !no.textContent.trim() && !no.content.content.some((f) => !f.isText);
+  const saem: { pos: number }[] = [];
+  // os filhos de cada bloco que não é trecho: o documento (começa em 0) e as células das colunas (em pos + 1)
+  const olharOsFilhos = (pai: PMNode, inicio: number) => {
+    const vazios: { pos: number }[] = [];
+    pai.forEach((f, desloc) => vazio(f) && vazios.push({ pos: inicio + desloc }));
+    saem.push(...(vazios.length === pai.childCount ? vazios.slice(1) : vazios));
+  };
+  const doc = editor.state.doc;
+  olharOsFilhos(doc, 0);
+  doc.descendants((no, pos) => {
+    if (no.isTextblock) return false;
+    if (no.type.name === 'celula') olharOsFilhos(no, pos + 1);
+    return true;
+  });
+  if (!saem.length) return 0;
+  const tr = editor.state.tr;
+  // #610: nas Colunas, o de baixo guarda a altura e a divisão do que sai (`tirarDaPilha`)
+  for (const v of saem.sort((x, y) => y.pos - x.pos)) tirarDaPilha(tr, v.pos);
+  editor.view.dispatch(tr);
+  return saem.length;
+}
+
 const emColunas = (editor: Editor) => chave.getState(editor.state)?.ativo === true;
 
 /** O trecho do cursor nas colunas, com o lado (vídeo ou áudio); fora das colunas, ou na locação, null. */
@@ -421,7 +496,12 @@ function enterNaCelula(editor: Editor): boolean {
   if ($from.depth < 1 || !ladoDoNo($from.parent)) return false;
   const tr = state.tr.deleteSelection();
   const { tipo } = tipoDoNo($from.parent);
-  tr.split(tr.selection.from, 1, [{ type: state.schema.nodes.paragraph, attrs: { ...$from.parent.attrs, tipo, confirmado: true, divisao: null, degrau: null, vinculo: null, origemDoVinculo: null, semPalpiteDeArte: null } }]);
+  // P11 (teste de uso, 19/12/2026): a linha nova leva o tipo da de cima só como palpite ("LOC?"), preso à coluna, e o
+  // que se escreve refaz o palpite; o Tab confirma. Antes, nascia confirmada (a trilha virava SONORA, o GC, EDIÇÃO)
+  // no meio do trecho, o resto é o mesmo texto e fica como estava
+  const $c = tr.selection.$from;
+  const novo = $c.parentOffset === $c.parent.content.size;
+  tr.split(tr.selection.from, 1, [{ type: state.schema.nodes.paragraph, attrs: { ...$from.parent.attrs, tipo, confirmado: novo ? false : $from.parent.attrs.confirmado, coluna: novo ? ladoDoNo($from.parent) : $from.parent.attrs.coluna, divisao: null, degrau: null, vinculo: null, origemDoVinculo: null, semPalpiteDeArte: null } }]);
   editor.view.dispatch(tr.scrollIntoView());
   return true;
 }
@@ -543,7 +623,7 @@ export const NO_OUTRO_LADO: Record<Lado, readonly NoOutroLado[]> = {
     { id: 'producao', nome: 'Produção', tipo: 'producao' },
     { id: 'timecode', nome: 'Timecode', tipo: 'edicao' },
     { id: 'arquivo', nome: 'Arquivo na rede', tipo: 'edicao' },
-    { id: 'recado', nome: 'Recado', tipo: 'comentario' },
+    { id: 'recado', nome: 'Design', tipo: 'comentario' },
   ],
   audio: [
     { id: 'locucao', nome: 'Locução', tipo: 'locucao' },
@@ -579,7 +659,7 @@ function irAoPar(editor: Editor, par: string): boolean {
 }
 
 /** O texto selecionado no áudio (de um trecho, ou os pedaços da seleção presa à coluna) e o trecho onde ele começa,
-    para a "Criar arte com este texto". */
+    para o "Marcar como arte" no áudio (P35). */
 export function selecaoNoAudio(editor: Editor): { texto: string; pos: number } | null {
   const s = editor.state.selection;
   if (s.empty || !emColunas(editor)) return null;
@@ -597,7 +677,7 @@ export function pareceLetreiro(texto: string): boolean {
   return (texto.length <= 48 && texto.split(/\s+/).length <= 7) || caixaAlta || /(\.\.\.|…)\s*$/.test(texto);
 }
 
-/** "Criar arte com este texto": um trecho de arte no vídeo, na altura do áudio selecionado, com o texto dele (o áudio
+/** O "Marcar como arte" no áudio (P35; antes, "Criar arte com este texto"): um trecho de arte no vídeo, na altura do áudio selecionado, com o texto dele (o áudio
     fica como estava). */
 export function criarArteDoAudio(editor: Editor): boolean {
   const sel = selecaoNoAudio(editor);
@@ -724,6 +804,12 @@ export const Colunas = Extension.create<{ inicial: Visao }>({
           // a grade vale já na raiz do editor, no mesmo instante da troca (a medida do FLIP depende disso)
           attributes: (state): Record<string, string> => ({ 'data-visao': chave.getState(state)?.ativo ? 'colunas' : 'texto' }),
           handleKeyDown: (_view, e) => {
+            // P35 (teste de uso, 20/12/2026): o Ctrl+U no áudio das colunas copia o selecionado para uma arte no vídeo, ao
+            // lado, e o áudio fica igual (o "Marcar como arte" do menu faz o mesmo)
+            if (editor.isEditable && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'u' && selecaoNoAudio(editor)) {
+              e.preventDefault();
+              return criarArteDoAudio(editor);
+            }
             if (!editor.isEditable || !emColunas(editor) || e.key !== 'Enter' || e.altKey || e.isComposing) return false;
             const mod = e.ctrlKey || e.metaKey;
             if (mod && e.shiftKey) return novaDivisao(editor);

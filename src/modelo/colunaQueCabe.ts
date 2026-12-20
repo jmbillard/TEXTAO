@@ -15,3 +15,10 @@ export function alturaDaColuna({ topo, janela, conteudo, folga = FOLGA_DA_COLUNA
   const maxima = Math.round(Math.min(deSempre, Math.max(MINIMO_DA_COLUNA, cabe)));
   return { maxima, reserva: Math.round(Math.min(conteudo, deSempre)) };
 }
+
+/** A coluna mais alta que a janela (19/12): em vez de rolar por dentro (o último cartão ficava cortado no pé), ela anda
+    com a página e gruda quando o pé dela chega ao pé da janela. Devolve o `top` do sticky (negativo), ou null quando
+    ela cabe e gruda no alto, como sempre. */
+export function topoQueMostraOPe({ janela, conteudo, alto = FOLGA_DA_COLUNA, pe = FOLGA_DA_COLUNA }: { janela: number; conteudo: number; alto?: number; pe?: number }): number | null {
+  return conteudo + alto + pe > janela ? Math.round(janela - pe - conteudo) : null;
+}

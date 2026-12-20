@@ -77,6 +77,15 @@ export function criarAprovacao(db) {
       }
       return { texto: antes.texto, claquete };
     },
+    /**
+     * P18 (teste de uso, 19/12/2026): em aprovação, o texto de agora (`doc`) já não é o que foi mandado. A faixa diz
+     * "mudou depois de mandar", para quem escreve e para quem aprova. Fora de aprovação, false.
+     */
+    mudouDepoisDeMandar(id, doc) {
+      const u = q.ultimo.get(id);
+      if (!u || ESTADO_DO_PASSO[u.passo] !== 'em-aprovacao' || u.texto == null) return false;
+      return textoParaAprovar(doc) !== u.texto;
+    },
     /** Os passos, do mais velho ao mais novo. */
     passos: passosDe,
     /** O estado de cada roteiro com algum passo: { id: estado }. */

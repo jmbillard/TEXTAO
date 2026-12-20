@@ -15,6 +15,36 @@ export interface Ancora {
   antes: string;
   depois: string;
   pos: number;
+  /** o comentário preso num ponto da folha, sem trecho citado (o trecho fica vazio) */
+  pino?: Pino;
+}
+
+/**
+ * O comentário preso num ponto da folha (o protótipo do editor, 19/12): numa imagem colada no roteiro (a ordem da
+ * imagem e o ponto, em fração da largura e da altura dela) ou na margem de um trecho (a ordem do trecho, a distância
+ * do alto dele em px e a fração da largura da folha). Fica preso ao lugar, não a um texto: não se acha de novo.
+ */
+export type Pino = { imagem: number; fx: number; fy: number } | { trecho: number; dy: number; fx: number };
+
+/** Até quantas imagens ou trechos o pino conta, e quanto o dy vai (bem acima de um roteiro de verdade). */
+const LIMITE_DO_PINO = 10_000;
+
+/** O pino que chegou de fora, limpo; null se não serve. */
+export function pinoValido(x: unknown): Pino | null {
+  const p = x as Record<string, unknown> | null;
+  if (!p || typeof p !== 'object') return null;
+  const ordem = (v: unknown) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) < LIMITE_DO_PINO ? (v as number) : null);
+  const fracao = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1 ? v : null);
+  const fx = fracao(p.fx);
+  if (fx === null) return null;
+  if ('imagem' in p) {
+    const imagem = ordem(p.imagem);
+    const fy = fracao(p.fy);
+    return imagem === null || fy === null ? null : { imagem, fx, fy };
+  }
+  const trecho = ordem(p.trecho);
+  const dy = typeof p.dy === 'number' && Number.isFinite(p.dy) && Math.abs(p.dy) < LIMITE_DO_PINO ? Math.round(p.dy) : null;
+  return trecho === null || dy === null ? null : { trecho, dy, fx };
 }
 
 export interface Quem {
@@ -36,6 +66,10 @@ export interface Comentario {
   /** a sugestão da revisão (#196): o texto sugerido no lugar do trecho da âncora e a decisão; o resolvido é quem
       decidiu e quando. Num comentário, não há */
   sugestao?: Sugerido | null;
+  /** P7 (teste de uso, 19/12/2026): quando quem escreveu corrigiu a mensagem (a marca "editado") */
+  editadoEm?: string | null;
+  /** P7: o comentário que quem escreveu apagou, mas que tem respostas: fica sem o texto, para o fio não sumir */
+  apagado?: boolean;
 }
 
 /** Um fio: o comentário de cima, com as respostas na ordem em que chegaram. */
@@ -105,7 +139,13 @@ export function acharAncora(texto: string, a: Ancora): { de: number; ate: number
 /** A âncora que chegou de fora (do navegador), limpa; null se não serve. */
 export function ancoraValida(x: unknown): Ancora | null {
   const a = x as Partial<Ancora> | null;
-  if (!a || typeof a !== 'object' || typeof a.trecho !== 'string' || !a.trecho.trim()) return null;
+  if (!a || typeof a !== 'object') return null;
+  // o preso num ponto da folha: só o pino conta (o trecho, se veio, sai)
+  if (a.pino !== undefined) {
+    const pino = pinoValido(a.pino);
+    return pino ? { trecho: '', antes: '', depois: '', pos: 0, pino } : null;
+  }
+  if (typeof a.trecho !== 'string' || !a.trecho.trim()) return null;
   const txt = (s: unknown, max: number) => (typeof s === 'string' ? s.slice(0, max) : '');
   return {
     trecho: a.trecho.slice(0, LIMITE_DO_TRECHO),
@@ -199,12 +239,39 @@ export function mencaoSendoDigitada(antesDoCursor: string): string | null {
 /** Quem combina com o @ sendo digitado: o nome começa com o que foi digitado (ou alguma palavra dele), sem caixa e acento. */
 export function quemCombina<T extends Quem>(digitado: string, pessoas: readonly T[], max = 6): T[] {
   const alvo = nomeComparavel(digitado);
+  const comeca = (p: T) => nomeComparavel(p.nome).startsWith(alvo) || nomeComparavel(papelDaEquipe(p) ?? '').startsWith(alvo);
   const ok = pessoas.filter((p) => {
     const n = nomeComparavel(p.nome);
-    return !alvo || n.startsWith(alvo) || n.split(' ').some((w) => w.startsWith(alvo));
+    // a equipe também se acha pelo papel (P32: "@arte" acha o Design)
+    return !alvo || comeca(p) || n.split(' ').some((w) => w.startsWith(alvo));
   });
-  return ok.sort((a, b) => Number(!nomeComparavel(a.nome).startsWith(alvo)) - Number(!nomeComparavel(b.nome).startsWith(alvo)) || a.nome.localeCompare(b.nome, 'pt-BR')).slice(0, max);
+  // a equipe vem antes das pessoas (P32: com muita gente, o "@edi" não pode deixar a Edição de fora)
+  return ok
+    .sort((a, b) => Number(!papelDaEquipe(a)) - Number(!papelDaEquipe(b)) || Number(!comeca(a)) - Number(!comeca(b)) || a.nome.localeCompare(b.nome, 'pt-BR'))
+    .slice(0, max);
 }
+
+/**
+ * P32 (teste de uso, 19/12/2026): os papéis da equipe que o @ chama nos comentários, como o app já os mostra no
+ * comentário ("arte" é o Design, o nome que o Jean escolheu para a equipe de arte). O @Design avisa todo mundo com o
+ * papel que lê o roteiro. Na lista do @, cada um vem como uma pessoa de e-mail `equipe:<papel>`.
+ */
+export const EQUIPES_DA_MENCAO: readonly { nome: string; papel: string }[] = [
+  { nome: 'Design', papel: 'arte' },
+  { nome: 'Edição', papel: 'edição' },
+  { nome: 'Produção', papel: 'produção' },
+  { nome: 'Redação', papel: 'redação' },
+];
+const EQUIPE = 'equipe:';
+export const equipesComoQuem = (): Quem[] => EQUIPES_DA_MENCAO.map((e) => ({ nome: e.nome, email: EQUIPE + e.papel }));
+/** O papel da equipe citada, ou null (é uma pessoa). */
+export function papelDaEquipe(q: Quem): string | null {
+  return q.email.startsWith(EQUIPE) ? q.email.slice(EQUIPE.length) : null;
+}
+
+/** Quem pode mexer numa mensagem (P7): só quem a escreveu corrige ou apaga; a sugestão não, porque ela se decide. */
+export const podeMexerNaMensagem = (c: Pick<Comentario, 'autor' | 'sugestao' | 'apagado'>, eu: string | undefined) =>
+  !!eu && !c.sugestao && !c.apagado && c.autor.email.toLowerCase() === eu.toLowerCase();
 
 /** Quem resolve um comentário: quem comentou e quem escreve no roteiro. */
 export const podeResolver = (q: { autorDoComentario: boolean; escreve: boolean }) => q.autorDoComentario || q.escreve;

@@ -28,7 +28,7 @@ const { mkdirSync, readdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
 
-const { LIA, MARINA, subirEscrita } = require('./comum.cjs');
+const { novoRoteiroNaEscrita, subirEscrita, LIA, MARINA } = require('./comum.cjs');
 let chromium, devices;
 try {
   ({ chromium, devices } = require('playwright'));
@@ -82,10 +82,13 @@ async function oDaMarina(navegador, url) {
 
   // o Novo roteiro: a folha com o cursor no texto, o título no topo, sem claquete
   await p.click('.novo-roteiro');
+  await novoRoteiroNaEscrita(p);
   await p.waitForSelector('.folha-escrita');
   assert.match(p.url(), /#\/roteiros\/[\w-]+$/);
   await p.waitForFunction(() => document.activeElement?.closest('.texto-escrita') !== null);
-  assert.equal(await p.locator('.folha-escrita .claquete, .folha-escrita [class*="claquete"]').count(), 0, 'sem claquete');
+  // na folha, só a barra fina do preenchimento da claquete (a claquete mora na lateral)
+  assert.equal(await p.locator('.folha-escrita .claquete, .folha-escrita [class*="claquete"]:not([class^="progresso-da-claquete"])').count(), 0, 'sem claquete');
+  assert.equal(await p.locator('.folha-escrita .progresso-da-claquete').count(), 1, 'a barra do preenchimento da claquete');
   assert.equal(await p.locator('.folha-escrita-titulo').getAttribute('placeholder'), 'Claquete (ex.: NOVELA 11/4)');
   await p.keyboard.type('NESTE SÁBADO, A BRASA DECIDE.', { delay: 12 });
   await p.keyboard.press('Enter');
@@ -273,12 +276,15 @@ async function noCelular(navegador, url, id) {
     if (tema === paresDaRodada().at(-1)[0]) {
       // o Novo roteiro no celular (na última volta: no escuro no visual, no claro na conferência): a folha com o cursor, salva sozinha
       await p.click('.novo-roteiro');
+      await novoRoteiroNaEscrita(p);
       await p.waitForFunction(() => document.activeElement?.closest('.texto-escrita') !== null);
       await p.keyboard.type('LOC: a brasa no celular.', { delay: 20 });
       await salvou(p);
       await semRolagemDeLado(p, 'o Novo roteiro no celular');
       await capturar(p, '07b-novo-roteiro-celular-escuro');
+      // o voltar do navegador leva à etapa da claquete do roteiro (a Rodada 8, 19/12); o voltar dela, à lista
       await p.goBack();
+      await p.locator('.etapa-voltar').click();
       await p.waitForSelector('.roteiros-escritos .ficha');
     }
     await p.goto(`${url}#/roteiros/${id}`);

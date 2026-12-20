@@ -7,6 +7,7 @@ import { listarMarcas, marcaEm, marcarArte } from './extensoes';
 import { barraNoTexto, ehTipoDoTrecho, emPalpite, fichasDoTexto, nomeDoArquivo, palpiteDoTipo, palpitesDeArte, type PalpiteDeArte, tipoVizinho, type ComandoDaBarra, type FichaNoTexto, type TipoDoTrecho } from '../modelo/trecho';
 import { novoId } from '../modelo/tipos';
 import { arquivosDosTextos, caminhoNaTela } from '../modelo/materialDoRoteiro';
+import { pluginDoTcSemArquivo } from './tcSemArquivo';
 
 /* Escrever na folha (#190, spec #186): o teclado e o texto do editor de escrita. É o mesmo documento da revisão (o
    schema de `extensoesDoRoteiro`); esta extensão só entra na folha de escrita (`TelaDeEscrita`) e faz:
@@ -41,6 +42,8 @@ export interface PonteDaEscrita {
   aoClicar?: (pos: number, alvo: EventTarget | null) => void;
   /** o Ctrl+Enter, que abre o Enviar (#194); sem ele, o Ctrl+Enter é a quebra de linha do editor. true: abriu */
   enviar?: () => boolean;
+  /** P8: o Tab num trecho de tipo já escolhido abre o menu do tipo (com os números) em vez de trocar. true: abriu */
+  abrirOTipo?: (pos: number) => boolean;
 }
 
 /** O texto do trecho com a quebra de linha e a imagem valendo um caractere cada: as posições batem com as do editor. */
@@ -537,14 +540,26 @@ const DICA_DO_PALPITE = 'Parece arte: clique ou Tab para sublinhar';
 
 const chaveDasFichas = new PluginKey<DecorationSet>('fichasDaEscrita');
 
+const naCelula = (editor: Editor) => {
+  const { $from } = editor.state.selection;
+  for (let d = $from.depth; d > 0; d--) if ($from.node(d).type.name === 'celula') return true;
+  return false;
+};
+
 /** As teclas da escrita, na ordem: o menu aberto, o Ctrl+Enter do Enviar (#194), o Tab (a sugestão, depois o tipo), o Ctrl+U e o Enter no fim. */
 function tecla(editor: Editor, ponte: PonteDaEscrita, e: KeyboardEvent, programa: string): boolean {
   if (ponte.teclaNoMenu?.(e)) return true;
   const mod = e.ctrlKey || e.metaKey;
-  if (e.key === 'Enter' && mod && !e.shiftKey && !e.altKey && ponte.enviar?.()) return true;
+  // P3 (teste de uso, 19/12/2026): o Ctrl+Enter abre o Mandar (ou o Enviar) e não vira a quebra de linha do editor, que
+  // apagava o selecionado. Sem o que mandar, na célula da grade ele segue para o `Teclado`, que abre a linha de baixo
+  if (e.key === 'Enter' && mod && !e.shiftKey && !e.altKey) return !!ponte.enviar?.() || !naCelula(editor);
   if (e.key === 'Tab' && !mod && !e.altKey) {
     // #464: dentro do palpite de arte, o Tab sublinha
     if (!e.shiftKey && (ponte.aceitarSugestao?.() || aceitarPalpiteDeArte(editor, undefined, programa))) return true;
+    // P8 (teste de uso, 19/12/2026): no tipo já escolhido, o Tab abre o menu do tipo (Tab e o número resolvem em dois
+    // toques; quem esperava o recuo do Word vê o menu e sai com Esc). Antes, trocava pelo próximo tipo sem pedir
+    const t = !e.shiftKey ? trechoNoCursor(editor.state) : null;
+    if (t && tipoDoNo(t.no).confirmado && ponte.abrirOTipo?.(t.pos)) return true;
     return confirmarOuTrocar(editor, e.shiftKey ? -1 : 1);
   }
   if (mod && !e.shiftKey && !e.altKey && e.code === 'KeyU') return arteNoSelecionadoOuNoTrecho(editor, programa);
@@ -567,6 +582,7 @@ export const Escrita = Extension.create<{ ponte: () => PonteDaEscrita; programa:
     const caminhosNoLugar = () => (editor.isEditable ? (p: { pos: number; nome: string; el: HTMLElement }) => ponte().pedirCaminho?.(p) : null);
     return [
       pluginDaEdicaoDoCaminho,
+      pluginDoTcSemArquivo,
       new Plugin({
         key: new PluginKey('palpiteDaEscrita'),
         appendTransaction(trs, _antes, state) {

@@ -193,8 +193,12 @@ export function depoisDeRolar(fazer: () => void) {
 /** A troca de exibição numa transição da página (#193, #231): o que sai esmaece e o que entra chega no lugar, sem pulo
     seco. A mudança vai de uma vez (`flushSync`), para a transição fotografar o depois; com o movimento reduzido, ou sem
     a transição no navegador, direto. */
-export function trocarComTransicao(trocar: () => void) {
-  const feito = () => flushSync(trocar);
+export function trocarComTransicao(trocar: () => void, depois?: () => void) {
+  // `depois`: o que acerta a página já trocada, antes da foto nova da transição (a rolagem, por exemplo)
+  const feito = () => {
+    flushSync(trocar);
+    depois?.();
+  };
   const doc = typeof document === 'undefined' ? null : (document as Document & { startViewTransition?: (f: () => void) => unknown });
   if (doc?.startViewTransition && !semMovimento()) doc.startViewTransition(feito);
   else feito();

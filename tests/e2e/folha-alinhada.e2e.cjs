@@ -5,7 +5,7 @@
 //  1. a faixa da página (a `FaixaDaAprovacao` e as outras `escrita-so-lendo`): as bordas esquerda e direita coincidem
 //     com as do conteúdo abaixo dela (a folha e os cartões da lateral), com 1 px de tolerância, em todos os estados (em
 //     aprovação, com e sem os botões; para corrigir; aprovado; a pergunta da liberação; só lendo), em três larguras do
-//     computador; com a barra de rolagem que ocupa lugar (a do Windows e do Linux), com a lateral rolando; no celular,
+//     computador; com a barra de rolagem que ocupa lugar (a do Windows e do Linux), com a lateral alta, que anda com a página; no celular,
 //     com as dos cartões abaixo da folha;
 //  2. a praça da folha é o `SeletorDePraca`, o mesmo da claquete preta da revisão: as mesmas medidas (altura, borda,
 //     letra, recuo), só a tinta muda com o fundo; o estado que pede atenção (o Mandar barrado) não tem contorno;
@@ -80,16 +80,18 @@ async function faixaNaFolha(p, onde) {
   await p.waitForTimeout(400);
   const m = await p.evaluate(() => {
     const f = document.querySelector('.escrita-aprovacao.na-folha').getBoundingClientRect();
-    const sair = document.querySelector('.sair-da-folha').getBoundingClientRect();
-    return { esquerda: f.left, direita: innerWidth - f.right, topo: f.top, sair: sair.bottom, rolaDeLado: document.documentElement.scrollWidth > innerWidth + 1 };
+    // #610: sai-se da Folha pelo expandir no canto da folha, que a faixa não pode cobrir
+    const x = document.querySelector('.pr-expandir').getBoundingClientRect();
+    const cobre = x.left < f.right && f.left < x.right && x.top < f.bottom && f.top < x.bottom;
+    return { esquerda: f.left, direita: innerWidth - f.right, expandir: x.width > 0 && x.height > 0, cobre, rolaDeLado: document.documentElement.scrollWidth > innerWidth + 1 };
   });
   confere(m.esquerda >= 11 && m.direita >= 11 && Math.abs(m.esquerda - m.direita) <= 1, `${onde}: a faixa na Folha, no meio e dentro da tela (${m.esquerda.toFixed(1)} e ${m.direita.toFixed(1)})`);
-  confere(m.topo >= m.sair, `${onde}: a faixa na Folha abaixo do Sair da Folha (${m.topo.toFixed(1)}, ${m.sair.toFixed(1)})`);
+  confere(m.expandir && !m.cobre, `${onde}: o expandir que sai da Folha à vista, fora da faixa`);
   confere(!m.rolaDeLado, `${onde}: na Folha, a página não rola para o lado`);
 }
-/** Sai da Folha (o Sair da Folha), para conferir a faixa na escrita. */
+/** Sai da Folha (o expandir no canto da folha), para conferir a faixa na escrita. */
 async function sairDaFolha(p) {
-  await p.locator('.sair-da-folha .botao.primario').click();
+  await p.locator('.pr-expandir[aria-pressed="true"]').click();
   await p.waitForSelector('.pagina-escrita:not(.modo-folha)');
   await p.waitForTimeout(400);
 }
@@ -356,21 +358,23 @@ async function principal() {
     await marina.ctx.close();
     console.log('ok: a faixa, em todos os estados, com as bordas do conteúdo abaixo dela (computador, três larguras)');
 
-    // ---- a barra que ocupa lugar: o Playwright esconde as barras; sem isso, a lateral que rola estreitava os cartões ----
+    // ---- a barra que ocupa lugar: o Playwright esconde as barras; sem isso, a barra estreitava os cartões ----
     const comBarra = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
     try {
       const baixa = await abrir(comBarra, s.url, `#/roteiros/${ID}`, MARINA, { viewport: { width: 1280, height: 420 } });
       await liberada(baixa.p);
       await faixa(baixa.p).waitFor();
       await baixa.p.waitForTimeout(400);
-      const lado = await baixa.p.locator('.escrita-lado').evaluate((e) => ({ rola: e.scrollHeight > e.clientHeight, barra: e.offsetWidth - e.clientWidth }));
-      confere(lado.rola && lado.barra > 0, `com a barra à vista, a lateral rola e a barra ocupa lugar (${JSON.stringify(lado)})`);
-      await faixaAlinhada(baixa.p, 'com a barra à vista, a lateral rolando', { larguras: [1280] });
+      // 19/12 (#610): mais alta que a janela, a lateral não rola por dentro; anda com a página, e a barra que ocupa
+      // lugar é a da página
+      const lado = await baixa.p.locator('.escrita-lado').evaluate((e) => ({ maisAlta: e.hasAttribute('data-mais-alta'), rolaPorDentro: e.scrollHeight > e.clientHeight + 1, barraDaPagina: innerWidth - document.documentElement.clientWidth }));
+      confere(lado.maisAlta && !lado.rolaPorDentro && lado.barraDaPagina > 0, `com a barra à vista, a lateral alta anda com a página e a barra da página ocupa lugar (${JSON.stringify(lado)})`);
+      await faixaAlinhada(baixa.p, 'com a barra à vista, a lateral alta', { larguras: [1280] });
       await baixa.ctx.close();
     } finally {
       await comBarra.close();
     }
-    console.log('ok: com a barra à vista, os cartões da lateral que rola alinhados com a faixa');
+    console.log('ok: com a barra à vista, os cartões da lateral alta alinhados com a faixa');
 
     // ---- o celular: a faixa do aprovador, a praça que pede atenção e o cursor ----
     const celL = await abrir(navegador, s.url, `#/roteiros/${ID}`, LIA, { ...devices['iPhone 13'], colorScheme: 'dark' });
@@ -382,7 +386,7 @@ async function principal() {
     confere(!!polegar && Math.abs(polegar.y + polegar.height - celL.p.viewportSize().height) <= 1, `no celular, a barra do aprovador encostada no pé (${JSON.stringify(polegar)})`);
     confere((await faixa(celL.p).locator('.escrita-aprovar').count()) === 0, 'no celular, os botões saem da faixa');
     await capturar(celL.p, 'faixa-em-aprovacao-na-folha-celular');
-    await celL.p.locator('.sair-da-folha .botao.primario').tap();
+    await celL.p.locator('.pr-expandir[aria-pressed="true"]').tap();
     await celL.p.waitForSelector('.pagina-escrita:not(.modo-folha)');
     await celL.p.waitForTimeout(400);
     await faixaAlinhada(celL.p, 'em aprovação, no celular', { larguras: [celL.p.viewportSize().width] });

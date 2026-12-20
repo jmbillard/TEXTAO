@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { fraseDosPalpites, resumoDoMandar, textoCorrido } from '../src/modelo/resumoDoMandar';
+import { fraseDosPalpites, resumoDoMandar, rotuloDoMandar, textoCorrido } from '../src/modelo/resumoDoMandar';
 import type { NoJSON } from '../src/modelo/tipos';
 
-/* O balão "Falta para mandar" do Mandar para aprovar (#460): o que barra (o título e a praça), o que só avisa (o tempo
+/* O balão "Falta para mandar" do Mandar para aprovar (#460): o que barra (os 7 campos da claquete e as artes sem tipo,
+   P2 do teste de uso; desde o #610, só o título e a praça barram), o que só avisa (o tempo
    que passou, o texto igual ao de onde veio, os comentários abertos) e os palpites, que vão com o "Confirmar todos". */
 
-const PRACAS = ['RJ', 'SP', 'G5'];
-const pronto = { meta: { titulo: 'VENTO(CENAS)6/12', praca: 'G5' }, siglas: PRACAS, segundos: 29, duracao: { seg: 30, palpite: false }, comentariosAbertos: 0, tiposEmPalpite: 0, igualA: null };
+const IDS = ['titulo', 'atracao', 'exibicao', 'praca', 'redator', 'duracao', 'classificacao'] as const;
+const campos = (...faltam: string[]) => IDS.map((id) => ({ id, feito: !faltam.includes(id) }));
+const pronto = { campos: campos(), segundos: 29, duracao: { seg: 30, palpite: false }, comentariosAbertos: 0, tiposEmPalpite: 0, igualA: null };
 
 describe('o resumo do Mandar', () => {
   it('nada falta: pode mandar, "Pronto para mandar · nada falta"', () => {
@@ -14,10 +16,17 @@ describe('o resumo do Mandar', () => {
     expect(r).toMatchObject({ pode: true, barra: [], avisos: [], palpites: null, titulo: 'Pronto para mandar', subtitulo: 'nada falta' });
   });
 
-  it('sem o título ou sem a praça, barra: "Falta para mandar · N coisas"', () => {
-    const r = resumoDoMandar({ ...pronto, meta: { titulo: '  ', praca: 'XX' } });
-    expect(r).toMatchObject({ pode: false, barra: ['titulo', 'praca'], titulo: 'Falta para mandar', subtitulo: '2 coisas' });
-    expect(resumoDoMandar({ ...pronto, meta: { titulo: 'X' } }).subtitulo).toBe('1 coisa');
+  it('#610: só o título e a praça barram, como o servidor; os outros campos que faltam avisam', () => {
+    const r = resumoDoMandar({ ...pronto, campos: campos('classificacao', 'titulo', 'praca') });
+    expect(r).toMatchObject({ pode: false, barra: ['titulo', 'praca'], faltam: ['classificacao'], titulo: 'Falta para mandar', subtitulo: '2 coisas' });
+    expect(resumoDoMandar({ ...pronto, campos: campos('redator', 'atracao') })).toMatchObject({ pode: true, barra: [], faltam: ['atracao', 'redator'], subtitulo: '2 avisos' });
+    expect(resumoDoMandar({ ...pronto, campos: campos('exibicao') }).pode).toBe(true);
+  });
+
+  it('a arte sem tipo só avisa (Jean, 20/12: "Só avisar")', () => {
+    const r = resumoDoMandar({ ...pronto, artesSemTipo: [{ texto: 'SELO NATAL', marca: 'a1' }] });
+    expect(r).toMatchObject({ pode: true, barra: [], artesSemTipo: [{ texto: 'SELO NATAL', marca: 'a1' }], subtitulo: '1 aviso' });
+    expect(resumoDoMandar({ ...pronto, campos: campos('praca'), artesSemTipo: [{ texto: 'SELO NATAL', marca: 'a1' }] })).toMatchObject({ pode: false, subtitulo: '1 coisa' });
   });
 
   it('o tempo que passou da duração, o texto igual e os comentários abertos avisam sem barrar', () => {
@@ -41,6 +50,14 @@ describe('o resumo do Mandar', () => {
     expect(fraseDosPalpites({ tipos: 22, duracao: 30 })).toBe("22 tipos do trecho e a duração 30''");
     expect(fraseDosPalpites({ tipos: 1, duracao: null })).toBe('1 tipo do trecho');
     expect(fraseDosPalpites({ tipos: 0, duracao: 75 })).toBe("a duração 1'15''");
+  });
+
+  it('com palpites, o botão principal confirma e manda', () => {
+    expect(rotuloDoMandar(null)).toBe('Mandar para aprovar');
+    expect(rotuloDoMandar({ tipos: 3, duracao: null })).toBe('Confirmar os 3 tipos e mandar');
+    expect(rotuloDoMandar({ tipos: 1, duracao: null })).toBe('Confirmar o tipo e mandar');
+    expect(rotuloDoMandar({ tipos: 0, duracao: 30 })).toBe('Confirmar a duração e mandar');
+    expect(rotuloDoMandar({ tipos: 2, duracao: 30 })).toBe('Confirmar os palpites e mandar');
   });
 });
 

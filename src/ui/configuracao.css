@@ -1029,6 +1029,8 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 /* o alvo de toque: 24 px no computador e 44 px no celular, sem mudar o desenho */
 .cfg-ajuda > button, .cfg-abrir, .cfg-ver-tudo, .cfg-etiqueta-tom, .cfg-etiqueta-tirar { position: relative; }
 .cfg-ajuda > button::after, .cfg-abrir::after, .cfg-ver-tudo::after, .cfg-etiqueta-tom::after, .cfg-etiqueta-tirar::after { content: ''; position: absolute; top: 50%; left: 50%; width: max(100%, 24px); height: max(100%, 24px); transform: translate(-50%, -50%); }
+/* P25 (teste de uso, 19/12/2026): nenhum alvo de clique com menos de 28 px de altura */
+.cfg-ajuda > button::after { width: max(100%, 28px); height: max(100%, 28px); }
 @media (max-width: 700px) {
   .cfg-ajuda > button::after, .cfg-abrir::after, .cfg-ver-tudo::after { width: max(100%, 44px); height: max(100%, 44px); }
 }

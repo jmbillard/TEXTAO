@@ -6,7 +6,8 @@
 // - a linha do topo diz "o último aprovado, de hoje às HH:MM" e que há um texto novo em aprovação; a cabeça diz
 //   "Roteiro · aprovado"; o texto é o aprovado, no texto corrido, sem o "?" dos palpites e sem o Mandar para aprovar;
 // - na lateral, a claquete só para ler (sem o "trocar"), o Material primeiro, o Tempo, as Artes e, por último, a
-//   Decupagem com os TCs do texto (#460); a 900 px e no celular, a mesma ordem, com a tabela da edição por último;
+//   Decupagem com os TCs do texto (#460); a 900 px, na gaveta da Dock (#610), e no celular, a mesma ordem, com a
+//   tabela da edição por último, que a Dock mostra e esconde como a Decupagem;
 // - na primeira vez, o Material pergunta onde o MC está montado neste computador; guardado, a resposta fica (também
 //   depois de recarregar), e o copiar leva o caminho com o ponto na frente; o caminho a confirmar avisa no "Copiado";
 // - a Decupagem é uma só: na lateral, todo TC, o de fala e o de imagem, cada um com a origem (a tabela da edição
@@ -23,7 +24,7 @@ const { join } = require('node:path');
 const { visual } = require('../variantes.cjs');
 const { semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
 const { aprovadoNoBanco } = require('../aprovado.cjs');
-const { LIA, MARINA, subirEscrita } = require('./comum.cjs');
+const { LIA, MARINA, mostrarLista, subirEscrita } = require('./comum.cjs');
 
 let chromium, devices;
 try {
@@ -69,7 +70,8 @@ async function entrar(navegador, url, { tema = 'light', celular = false, largura
   p.on('pageerror', (e) => erros.push(String(e)));
   await p.goto(`${url}#/roteiros/${ID}/envio`);
   await p.waitForSelector('.folha-escrita:not(.chegando) .texto-escrita');
-  await p.waitForSelector('.material-do-roteiro');
+  // #610: até 1180 px (fora do celular), as listas ficam na gaveta da Dock, fechada de começo
+  await p.waitForSelector('.material-do-roteiro', { state: !celular && largura <= 1180 ? 'attached' : 'visible' });
   return { ctx, p, erros };
 }
 const capturar = async (p, nome, inteira = false) => {
@@ -188,10 +190,12 @@ async function noCelular(navegador, url, tema) {
   console.log(`ok (${nome}): no celular, a lateral da edição vem antes da folha`);
 }
 
-/** A 900 px (abaixo de 1000, a tabela da edição no lugar dos TCs): os cartões na mesma ordem do computador, com a
-    Decupagem por último. */
+/** A 900 px (abaixo de 1000, a tabela da edição no lugar dos TCs): as listas abrem na gaveta pela Dock (#610), na mesma
+    ordem do computador, com a Decupagem por último. */
 async function naJanelaEstreita(navegador, url) {
   const { ctx, p, erros } = await entrar(navegador, url, { largura: 900 });
+  assert.equal(await p.locator('.escrita-lado').isVisible(), false, 'a 900 px, a gaveta começa fechada');
+  for (const lista of ['Arquivos', 'Tempo', 'Artes', 'Decupagem']) await mostrarLista(p, lista);
   await p.waitForSelector('.decupagem-da-edicao');
   await p.waitForTimeout(500);
   const ordem = (await titulosDaLateral(p)).filter((t) => t !== 'Claquete');

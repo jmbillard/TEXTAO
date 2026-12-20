@@ -21,6 +21,7 @@
 const assert = require('node:assert/strict');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const { novoRoteiroNaEscrita } = require('./escrita/comum.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 const CHEFE = 'chefe.ficticia@exemplo.com';
@@ -263,6 +264,7 @@ const dentroDoModal = (p) => p.evaluate(() => !!document.activeElement?.closest(
       await p.locator('.meus-roteiros').waitFor();
       const antes = await p.locator('.meus-roteiros .ficha').count();
       await p.getByRole('button', { name: 'Novo roteiro' }).click();
+      await novoRoteiroNaEscrita(p);
       const texto = p.locator('.ProseMirror');
       await texto.waitFor();
       await texto.click();

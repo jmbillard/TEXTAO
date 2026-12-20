@@ -45,7 +45,7 @@ interface Props {
   /** o administrador (#105): vê os roteiros de todos, com o filtro "de quem" */
   admin?: boolean;
   /** "Roteiros" (#189), só no Redator: abre a folha de escrita de um escrito no PROMeiro; a aba de entrada */
-  escrita?: { abrir: (id: string) => void; aba?: AbaDosRoteiros };
+  escrita?: { abrir: (id: string) => void; /** o Novo roteiro: a etapa da claquete */ comecar: () => void; aba?: AbaDosRoteiros };
   /** o descartar do roteiro (#231), com o desfazer do App: os que estão fora da lista e quem apaga o de outra pessoa */
   descarte?: Descarte;
 }
@@ -82,25 +82,12 @@ function LixoDoRoteiro({ r, descarte }: { r: Resumo; descarte?: Descarte }) {
   );
 }
 
-/** O Novo roteiro (#189): o roteiro nasce sendo escrito e a folha de escrita abre com ele. A mesma peça na lista de
-    "Roteiros" e no bloco Escrevendo do Hoje (#273). `comecou` avisa quem usa enquanto o roteiro nasce. */
-export function BotaoNovoRoteiro({ abrir, falhou, ocupado = false, comecou }: { abrir: (id: string) => void; falhou: (erro: string) => void; ocupado?: boolean; comecou?: (sim: boolean) => void }) {
-  const [comecando, setComecando] = useState(false);
-  const comecar = () => {
-    if (comecando) return;
-    setComecando(true);
-    comecou?.(true);
-    comecarRoteiro().then(
-      (r) => abrir(r.id),
-      (e) => {
-        setComecando(false);
-        comecou?.(false);
-        falhou(e instanceof Error ? e.message : 'Não deu para começar o roteiro.');
-      },
-    );
-  };
+/** O Novo roteiro (#189): o roteiro começa pela etapa da claquete (Jean, 19/12: tudo começa preenchendo a claquete), e
+    ela cria o roteiro quando a pessoa segue para a folha. A mesma peça na lista de "Roteiros" e no bloco Escrevendo do
+    Hoje (#273). */
+export function BotaoNovoRoteiro({ comecar, ocupado = false }: { comecar: () => void; ocupado?: boolean }) {
   return (
-    <button type="button" className="botao primario novo-roteiro" onClick={comecar} disabled={comecando || ocupado}>
+    <button type="button" className="botao primario novo-roteiro" onClick={comecar} disabled={ocupado}>
       <Icone nome="mais" tam={14} traco={2.2} /> Novo roteiro
     </button>
   );
@@ -277,7 +264,6 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
   // "Roteiros" (#189): a busca, a aba e os escritos no PROMeiro que a pessoa lê
   const [busca, setBusca] = useBuscaDaTela();
   const [escritos, setEscritos] = useState<RoteirosEscritos | null>(null);
-  const [comecando, setComecando] = useState(false);
   // a escolha fica guardada, sem aviso (#231); a troca é a transição da página (`trocarComTransicao`)
   const escolher = (e: Exibicao) => {
     if (e === exibicao) return;
@@ -561,13 +547,13 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
                     type="button"
                     className="botao abrir-roteiro"
                     onClick={deFora.abrir}
-                    disabled={comecando || !!deFora.lendo}
+                    disabled={!!deFora.lendo}
                     aria-keyshortcuts={ehMac ? 'Meta+V' : 'Control+V'}
                     title={`Abrir um .docx, RTF ou PDF, ou soltar o arquivo aqui. Para começar de um texto do Word, cole com ${atalho('Mod-V')}.`}
                   >
                     <Icone nome="importar" tam={14} traco={2} /> {deFora.lendo ? 'Lendo…' : 'Abrir arquivo'}
                   </button>
-                  <BotaoNovoRoteiro abrir={escrita.abrir} falhou={setErro} ocupado={!!deFora.lendo} comecou={setComecando} />
+                  <BotaoNovoRoteiro comecar={escrita.comecar} ocupado={!!deFora.lendo} />
                 </>
               )}
               <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar título, claquete, atração ou pessoa" rotulo="Buscar nos roteiros" />

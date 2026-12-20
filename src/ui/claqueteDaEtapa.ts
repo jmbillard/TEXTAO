@@ -1,0 +1,38 @@
+/* A claquete que a etapa entrega à folha (Jean, 19/12: voltar do roteiro traz a etapa como estava, para editar).
+   A etapa não grava a meta: deixa a claquete aqui, e a folha, ao abrir com a sala liberada, passa para a meta o que
+   mudou (`tirarDaEtapa`). A folha também lembra a claquete de agora (`lembrarDaFolha`), para a etapa voltar com ela
+   mesmo antes da gravação chegar ao servidor. */
+import type { ClaqueteDaEtapa } from '../modelo/linhaDaClaquete';
+import type { Meta } from '../modelo/tipos';
+
+const pendentes = new Map<string, Partial<Meta>>();
+const lembradas = new Map<string, ClaqueteDaEtapa>();
+
+/** Os campos da meta que a etapa mexe. */
+export const claqueteDaMeta = (m: Partial<Meta>): ClaqueteDaEtapa => ({
+  titulo: m.titulo ?? '',
+  programa: m.programa ?? '',
+  redator: m.redator ?? '',
+  praca: m.praca ?? '',
+  selo: m.selo ?? '',
+  duracaoAlvoSeg: m.duracaoAlvoSeg ?? null,
+});
+
+/** O que a etapa quer na meta do roteiro, só o que difere da meta de agora. */
+export function mudancasDaEtapa(c: ClaqueteDaEtapa, meta: Partial<Meta>): Partial<Meta> {
+  const agora = claqueteDaMeta(meta);
+  return Object.fromEntries((Object.keys(c) as (keyof ClaqueteDaEtapa)[]).filter((k) => c[k] !== agora[k]).map((k) => [k, c[k]])) as Partial<Meta>;
+}
+
+export function guardarDaEtapa(id: string, c: ClaqueteDaEtapa) {
+  pendentes.set(id, { ...(pendentes.get(id) ?? {}), ...c } as Partial<Meta>);
+  lembradas.set(id, c);
+}
+/** A claquete deixada pela etapa para este roteiro (e ela sai daqui). */
+export function tirarDaEtapa(id: string): Partial<Meta> | null {
+  const p = pendentes.get(id) ?? null;
+  pendentes.delete(id);
+  return p;
+}
+export const lembrarDaFolha = (id: string, meta: Partial<Meta>) => void lembradas.set(id, claqueteDaMeta(meta));
+export const claqueteLembrada = (id: string): ClaqueteDaEtapa | null => lembradas.get(id) ?? null;

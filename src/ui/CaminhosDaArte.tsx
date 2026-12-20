@@ -454,7 +454,7 @@ function LinhaDaSubpasta({ s, mostrada, mudar, tirar, referencias, contexto }: {
         <span className="cdc-acoes">
           {mudar && <AcaoDeIcone icone="lapis" nome={`Renomear a subpasta ${s.rotulo}`} onClick={() => setEditando(true)} className="cdc-editar" />}
           <BotaoDeCopiar icone texto={texto} rotulo="Copiar" descricao={`Copiar o caminho da subpasta ${s.rotulo}`} />
-          {tirar && <AcaoDeIcone icone="fechar" tam={14} nome={`Tirar a subpasta ${s.rotulo}`} onClick={tirar} className="cdc-tirar" />}
+          {tirar && <AcaoDeIcone icone="lixo" tam={14} nome={`Tirar a subpasta ${s.rotulo}`} onClick={tirar} className="cdc-tirar" />}
         </span>
       )}
     </div>

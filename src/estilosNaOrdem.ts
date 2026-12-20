@@ -84,6 +84,7 @@ import './ui/reguaDoTempo.css';
 import './ui/linhaDosPalpites.css';
 import './ui/resumoDoMandar.css';
 import './ui/materialDoRoteiro.css';
+import './ui/etapaDaClaquete.css';
 import './ui/decupagemNaLateral.css';
 import './ui/vitrine/vitrine.css';
 import './ui/semRolagemLateral.css';
@@ -98,3 +99,5 @@ import './ui/pendencias.css';
 import './ui/marcaDoPalpite.css';
 import './ui/falta.css';
 import './ui/atracaoComFalta.css';
+// a Dock e as peças por cima da folha de escrita: por último, porque arrumam a folha e a lateral que já existem
+import './ui/folha/dockDoEditor.css';

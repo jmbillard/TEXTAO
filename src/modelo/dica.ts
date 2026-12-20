@@ -17,7 +17,7 @@ export const RAIO = 9;
 const MEIA_SETA = 7;
 
 export type ComoAbriu = 'mouse' | 'foco' | 'toque';
-export type LadoDaDica = 'baixo' | 'cima';
+export type LadoDaDica = 'baixo' | 'cima' | 'direita';
 
 export interface CaixaDoAlvo {
   top: number;
@@ -30,7 +30,7 @@ export interface LugarDaDica {
   top: number;
   left: number;
   lado: LadoDaDica;
-  /** onde a ponta da setinha fica, em px a partir da esquerda do balão */
+  /** onde a ponta da setinha fica, em px a partir da esquerda do balão (ao lado, a partir do alto) */
   seta: number;
 }
 
@@ -45,6 +45,13 @@ const limitar = (v: number, de: number, ate: number) => Math.max(de, Math.min(v,
  */
 export function lugarDaDica(alvo: CaixaDoAlvo, balao: { largura: number; altura: number }, janela: { largura: number; altura: number }, como: ComoAbriu, prefere?: LadoDaDica): LugarDaDica {
   const { largura: w, altura: h } = balao;
+  // ao lado, à direita (P26 do teste de uso, 20/12/2026: o ícone do fim da linha de uma lista, que embaixo cobriria a
+  // linha seguinte); no toque e sem lugar à direita, embaixo ou em cima, como os outros
+  if (prefere === 'direita' && como !== 'toque' && alvo.left + alvo.width + VAO + w <= janela.largura - MARGEM) {
+    const meio = (alvo.top + alvo.bottom) / 2;
+    const top = limitar(meio - h / 2, MARGEM, janela.altura - MARGEM - h);
+    return { top, left: alvo.left + alvo.width + VAO, lado: 'direita', seta: limitar(meio - top, RAIO, Math.max(RAIO, h - RAIO)) };
+  }
   const cabeEmbaixo = alvo.bottom + VAO + h <= janela.altura - MARGEM;
   const cabeEmCima = alvo.top - VAO - h >= MARGEM;
   let lado: LadoDaDica;

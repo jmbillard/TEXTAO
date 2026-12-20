@@ -24,6 +24,8 @@ const modulos = {
   descricao: () => import('./DescricaoDoCard'),
   // nem esta: o texto do roteiro no card aberto, só para ler, com o mesmo editor
   textoDoCard: () => import('./TextoParaLer'),
+  // nem estas: as peças por cima da folha de escrita (a Dock, a Decupagem, o buscar), que trazem o editor e o Yjs (#610)
+  pecasDaFolha: () => import('./folha/PecasDaFolha'),
 };
 export type TelaSobDemanda = keyof typeof modulos;
 
@@ -72,6 +74,7 @@ export const Filmes = sobDemanda<typeof import('./Filmes'), 'Filmes'>('filmes', 
 export const MeusRoteiros = sobDemanda<typeof import('./MeusRoteiros'), 'MeusRoteiros'>('roteiros', 'MeusRoteiros');
 export const TourDaRevisao = sobDemanda<typeof import('../tour/TourDaRevisao'), 'TourDaRevisao'>('tour', 'TourDaRevisao', 'nada');
 export const TextoParaLer = sobDemanda<typeof import('./TextoParaLer'), 'TextoParaLer'>('textoDoCard', 'TextoParaLer', 'fora');
+export const PecasDaFolha = sobDemanda<typeof import('./folha/PecasDaFolha'), 'PecasDaFolha'>('pecasDaFolha', 'PecasDaFolha', 'nada');
 export const DescricaoDoCard = sobDemanda<typeof import('./DescricaoDoCard'), 'DescricaoDoCard'>('descricao', 'DescricaoDoCard', 'fora');
 
 /** Adianta o módulo de uma tela (o mouse ou o dedo no caminho do topo, o navegador ocioso). Nunca falha alto. */
@@ -84,9 +87,9 @@ const DO_CAMINHO: Record<string, TelaSobDemanda> = { roteiros: 'roteiros', campa
 export const telaDoCaminho = (caminho: string): TelaSobDemanda | undefined => DO_CAMINHO[caminho];
 
 /** As que mais se abrem a partir das telas principais: o texto e a Descrição do card aberto (das Produções e da Pauta), a revisão
-    (da Fila e do card), os Roteiros e a folha de escrita (o Hoje do Redator), as Campanhas e os Filmes (caminhos do
+    (da Fila e do card), os Roteiros e a folha de escrita com as peças dela (o Hoje do Redator), as Campanhas e os Filmes (caminhos do
     topo). Baixadas quando o navegador fica ocioso. */
-const NO_OCIO: TelaSobDemanda[] = ['textoDoCard', 'descricao', 'revisao', 'roteiros', 'escrita', 'campanhas', 'filmes'];
+const NO_OCIO: TelaSobDemanda[] = ['textoDoCard', 'descricao', 'revisao', 'roteiros', 'escrita', 'pecasDaFolha', 'campanhas', 'filmes'];
 
 /** Quanto esperar depois do `load` antes de adiantar: a tela de chegada ainda está lendo os dados dela, e o adiantar
     não pode disputar a rede com eles. */
