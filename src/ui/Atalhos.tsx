@@ -51,7 +51,7 @@ const LINHAS: Record<Tela, { titulo: string; linhas: Linha[] }> = {
     titulo: 'Escrever',
     linhas: [
       ['/', 'Comandos: /locucao, /arte, /sonora, /edicao, /trilha, /locutor, /producao, /locacao, /comentario (recado para a edição, a produção ou a arte, ou comentário sobre o texto), /timecode, /arquivo, /texto'],
-      ['Tab', 'Confirma o tipo adivinhado (o "?"); de novo, troca pelo próximo'],
+      ['Tab', 'Confirma o tipo adivinhado (o "?"); de novo, abre o menu do tipo'],
       [atalho('Shift-Tab'), 'Troca pelo tipo anterior'],
       [atalho('Mod-u'), 'Arte: o selecionado (no meio da frase) ou, sem seleção, o trecho todo'],
       ['Enter', 'Trecho novo (nas colunas, desce a linha dentro da célula)'],

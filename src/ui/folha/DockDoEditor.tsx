@@ -234,6 +234,8 @@ function Dock({ main, roteiro, pinando, alternarPino }: Props) {
   const [escondidas, setEscondidas] = useState<ReadonlySet<string>>(() => new Set());
   // o workspace: arruma o jeito de ver, a folha e as listas; o da barra da seleção e o da gramática leem o atributo
   const [workspace, setWorkspace] = useState<Workspace>(() => workspaceGuardado(roteiro));
+  const workspaceRef = useRef(workspace);
+  workspaceRef.current = workspace;
   useEffect(() => {
     document.documentElement.dataset.prWorkspace = workspace;
     return () => void delete document.documentElement.dataset.prWorkspace;
@@ -242,7 +244,8 @@ function Dock({ main, roteiro, pinando, alternarPino }: Props) {
   // com os Arquivos e a Decupagem abertos, como quem escolhe a Decupagem na Dock
   useEffect(() => {
     const t = setTimeout(() => {
-      if (workspace !== 'decupagem') return;
+      // o workspace de agora: quem já trocou de workspace nesse meio-tempo não volta para as Colunas
+      if (workspaceRef.current !== 'decupagem') return;
       const agora = lerAFolha(main);
       if (agora.ver !== 'colunas') verComo('colunas', agora.naFolha);
       abrirCartao('Arquivos');
@@ -267,8 +270,6 @@ function Dock({ main, roteiro, pinando, alternarPino }: Props) {
   // P29 (teste de uso, 19/12/2026): Alt+1, Alt+2 e Alt+3 trocam o workspace, pela tecla (no Mac, o Option+1 escreve "¡")
   const escolherRef = useRef(escolherWorkspace);
   escolherRef.current = escolherWorkspace;
-  const workspaceRef = useRef(workspace);
-  workspaceRef.current = workspace;
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;

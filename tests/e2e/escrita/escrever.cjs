@@ -4,9 +4,10 @@
 // falso (a Marina é redatora pelo e-mail). Nomes, servidores e caminhos fictícios.
 //
 // No computador (claro): a Marina abre um Novo roteiro e escreve. O tipo adivinhado aparece na margem com "?"; o Tab
-// confirma, o Tab de novo troca, o Shift+Tab volta. O "/" abre o menu com os doze comandos, que filtra pelo teclado
-// (setas, Enter e Tab escolhem; Esc fecha); a locação sai como o cabeçalho do grupo, a locução em caixa alta. O timecode e
-// o arquivo da rede viram fichas quando o cursor sai deles; a do arquivo mostra o nome, abre o caminho inteiro e copia.
+// confirma, o Tab de novo abre o menu do tipo (o número escolhe), o Shift+Tab volta. O "/" abre o menu com os doze
+// comandos, que filtra pelo teclado (setas, Enter e Tab escolhem; Esc fecha); a locação sai como o cabeçalho do grupo,
+// a locução em caixa alta. O timecode e o arquivo da rede viram fichas quando o cursor sai deles; a do arquivo mostra o
+// nome, abre o caminho inteiro e copia.
 // O Ctrl+U marca a arte no selecionado (no meio da frase) e, sem seleção, o trecho todo; a lista ao lado numera as
 // artes sem repetir, e o clique nela abre o tipo da arte (opcional). O clique na margem abre o menu do tipo (com os
 // números). O rodapé conta as palavras, as da locução e o tempo de leitura, com os atalhos à vista; o "?" abre o cartão
@@ -93,8 +94,13 @@ async function aMarinaEscreve(navegador, url) {
   await p.keyboard.press('Tab');
   assert.deepEqual(await tipos(p), ['locucao'], 'o Tab confirma o palpite');
   assert.equal(await rotulo(p, 0), 'LOC');
+  // P8 (teste de uso, 19/12): no tipo já escolhido, o Tab abre o menu do tipo, e o número escolhe
   await p.keyboard.press('Tab');
-  assert.deepEqual(await tipos(p), ['arte'], 'o Tab de novo troca pelo próximo');
+  await p.waitForSelector('.menu-do-tipo');
+  assert.deepEqual(await tipos(p), ['locucao'], 'o Tab de novo só abre o menu do tipo');
+  await p.keyboard.press('2');
+  await p.waitForSelector('.menu-do-tipo', { state: 'detached' });
+  assert.deepEqual(await tipos(p), ['arte'], 'o 2 do menu escolhe a arte');
   await listaDeArtes(p, ['NESTE SÁBADO, A BRASA DECIDE.'], 'o trecho de arte entra na lista');
   await p.keyboard.press('Shift+Tab');
   assert.deepEqual(await tipos(p), ['locucao'], 'o Shift+Tab volta');
@@ -217,10 +223,11 @@ async function aMarinaEscreve(navegador, url) {
   await p.click('.menu-do-tipo .menu-item:has-text("Deixar o PROMeiro adivinhar")');
   assert.equal((await tipos(p))[1], 'sonora?', 'de volta ao palpite');
 
-  // o rodapé (#460): o tempo num número só, as artes e o "?"; o "?" no texto é só um "?", fora dele abre o cartão
+  // o rodapé (#460): o tempo num número só, as artes e o "?"; o "?" no texto é só um "?", fora dele abre o cartão. Os
+  // atalhos mais usados do workspace voltam ao rodapé (Jean, 19/12)
   const rodape = await p.locator('.rodape-da-escrita').innerText();
-  assert.match(rodape, /^\s*\d+(''|'\d*'')?[\s\S]*3\s+artes[\s\S]*\?\s+atalhos\s*$/);
-  assert.doesNotMatch(rodape, /palavras|de leitura|comandos/, 'os números e os atalhos de antes saíram do rodapé');
+  assert.match(rodape, /^\s*\d+(''|'\d*'')?[\s\S]*3\s+artes[\s\S]*\?\s+atalhos\s+\/\s+comandos\s+Tab\s+confirma o tipo\s+Ctrl\+U\s+marcar arte\s+Ctrl\+Alt\+M\s+comentar\s+Ctrl\+Enter\s+mandar\s*$/);
+  assert.doesNotMatch(rodape, /palavras|de leitura/, 'os números de antes saíram do rodapé');
   await p.click('.texto-escrita > p >> nth=0');
   await p.keyboard.press('End');
   await p.keyboard.type(' E AGORA?');
@@ -273,8 +280,9 @@ async function aLateralParada(navegador, url, id) {
   await p.click('.claquete-cabeca');
   await p.waitForFunction(() => !document.querySelector('.claquete-da-escrita')?.hasAttribute('data-recolhida'));
   const campos = await p.locator('.claquete-campos').innerText();
-  assert.match(campos, /Atração[\s\S]*Redator[\s\S]*Praça[\s\S]*Duração/i);
-  assert.doesNotMatch(campos, /Locutor|Classificação/i, 'sem o Locutor; a classificação só com o selo');
+  // a classificação aparece também sem o selo, para poder escolher (a análise de UI, 19/12)
+  assert.match(campos, /Atração[\s\S]*Redator[\s\S]*Praça[\s\S]*Duração[\s\S]*Classificação/i);
+  assert.doesNotMatch(campos, /Locutor/i, 'sem o Locutor');
 
   // a duração livre: o número digitado vira opção ("usar 37''"), e o rodapé passa a medir contra ela
   await p.locator('.claquete-duracao').click();

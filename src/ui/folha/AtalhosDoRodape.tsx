@@ -15,7 +15,7 @@ const DO_WORKSPACE: Record<string, Linha[]> = {
   decupagem: [['/', 'timecode e arquivo', 'O / abre os comandos: /timecode marca o TC, /arquivo traz um material da lista'], DIVIDIR, BUSCAR],
   escrita: [
     ['/', 'comandos', 'Comandos: /locucao, /arte, /sonora, /edicao, /trilha, /locutor, /timecode, /arquivo…'],
-    ['Tab', 'confirma o tipo', 'Confirma o tipo adivinhado; de novo, troca pelo próximo'],
+    ['Tab', 'confirma o tipo', 'Confirma o tipo adivinhado; de novo, abre o menu do tipo'],
     ARTE,
     DIVIDIR,
     COMENTAR,
