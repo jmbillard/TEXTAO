@@ -1,4 +1,4 @@
-/* Peça nova do protótipo: os atalhos à vista no rodapé (Jean, 19/12: "pode voltar com o rodapé para isso. sinto falta de
+/* Os atalhos à vista no rodapé (Jean, 19/12: "pode voltar com o rodapé para isso. sinto falta de
    alguns shortcuts importantes que facilitariam a vida se ficassem exibidos lá…"). Poucos, os que se usam a toda hora em
    cada workspace; o resto continua no "?". Fica antes do "? atalhos" do app, na ponta do rodapé. */
 import { useEffect, useState } from 'react';

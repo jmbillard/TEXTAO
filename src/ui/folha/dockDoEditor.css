@@ -1,4 +1,4 @@
-/* Peças novas do protótipo do Dock do editor: só tokens. A Dock usa as classes da Dock das Produções; aqui fica só o
+/* As peças da Dock do editor: só tokens. A Dock usa as classes da Dock das Produções; aqui fica só o
    lugar dela na grade da folha de escrita (marcada pelos data-pr-* que a peça põe no main), o esconder das listas e o
    pino do comentário preso na folha. */
 
@@ -12,10 +12,8 @@ main[data-pr-dock] > [data-peca-nova='DockDoEditor'] > aside { position: static;
 main[data-pr-dock] [role='toolbar'][aria-label='Ver o roteiro'] { display: none; }
 /* o "···" que a Dock abre para trocar Páginas e Contínua: aberto e fechado sem aparecer */
 body[data-pr-menu-escondido] [role='menu'] { visibility: hidden; }
-.pr-desligado { display: block; cursor: not-allowed; }
-.pr-desligado > * { pointer-events: none; opacity: 0.5; }
 
-/* computador: Dock | mapa | folha | listas (C: a Dock com as listas embaixo | mapa | folha) */
+/* computador: Dock | mapa | folha | listas */
 main[data-pr-grade='larga'] {
   grid-template-columns: var(--pr-colunas) !important; max-width: var(--pr-maximo) !important;
   transition: grid-template-columns var(--medio) var(--suave), max-width var(--medio) var(--suave);
@@ -27,12 +25,6 @@ main[data-pr-grade='larga'] > article { grid-column: var(--pr-col-folha) !import
 main[data-pr-grade='larga'] > aside { grid-column: var(--pr-col-lado) !important; grid-row: var(--pr-linha-lado) !important; transition: opacity var(--rapido) var(--suave), visibility var(--rapido); }
 /* sem as listas, a coluna delas fecha deslizando; a folha fica com a mesma largura e a página se centra de novo */
 main[data-pr-grade='larga'][data-pr-sem-lado] > aside { opacity: 0; visibility: hidden; pointer-events: none; overflow: hidden; }
-/* C: as listas logo embaixo da Dock, presas ao rolar */
-main[data-pr-grade='larga'][data-pr-arranjo='na-dock'] > [data-peca-nova='DockDoEditor'] > aside[data-forma='aberta'] { width: 300px; }
-main[data-pr-grade='larga'][data-pr-arranjo='na-dock'] > [data-peca-nova='DockDoEditor'] > aside[data-forma='aberta'] > div { width: 276px; }
-main[data-pr-grade='larga'][data-pr-arranjo='na-dock'] > aside { top: calc(16px + var(--pr-altura-da-dock, 0px) + 14px); max-height: calc(100dvh - var(--pr-altura-da-dock, 0px) - 46px); }
-main[data-pr-grade='larga'][data-pr-arranjo='na-dock'][data-pr-dock='recolhida'] > aside { display: none; }
-
 /* sem o minimapa: o trilho sai, e a coluna dele também (a folha fica com a mesma largura) */
 main[data-pr-sem-mapa] > div:not([data-peca-nova]) { display: none !important; }
 
@@ -191,8 +183,8 @@ html[data-pr-pela-barra] [class~='menu-da-folha'] { visibility: hidden !importan
 
 
 
-/* a rolagem sem o elástico (Jean, 19/12: "o rodapé está participando da animação elástica do scroll"): dentro do quadro
-   do protótipo, o fim da página não estica, e o topo, a Dock e o rodapé ficam parados, como no app aberto direto */
+/* a rolagem sem o elástico (Jean, 19/12: "o rodapé está participando da animação elástica do scroll"): o fim da página
+   não estica, e o topo, a Dock e o rodapé ficam parados */
 html, body { overscroll-behavior-y: none; }
 
 /* ---------- a decupagem do zero (peça nova, 19/12): o vídeo, a entrada e a saída, os trechos ---------- */

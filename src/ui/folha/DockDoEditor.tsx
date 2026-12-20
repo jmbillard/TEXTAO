@@ -6,8 +6,8 @@
    - COMENTAR: com um trecho selecionado, comenta o trecho; sem seleção, prende o comentário na folha (fora do texto ou
      numa imagem colada);
    - LISTAS: mostrar ou esconder as listas da direita (a claquete, os arquivos, o tempo, as artes e a decupagem).
-   No app, seria a `DockDasProducoes` com as seções como opção (a mesma peça, não uma cópia). Aqui ela mexe na folha
-   real pelos controles que a folha já tem (o seletor do Ver e o "···"), para o protótipo não precisar de outro editor. */
+   A peça certa seria a `DockDasProducoes` com as seções como opção (a mesma peça, não uma cópia). Ela mexe na folha
+   pelos controles que a folha já tem (o seletor do Ver e o "···"). */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as EventoDoMouse, type RefObject } from 'react';
 import { SeletorComIcones } from '../IconeDoSeletor';
 import { Icone, type NomeIcone } from '../icones';
@@ -21,9 +21,6 @@ import './dockDoEditor.css';
 
 type Ver = 'texto' | 'colunas';
 type Folha = 'a4' | 'unica';
-/** A: cada lista liga e desliga; B: a coluna inteira; C: as listas embaixo da Dock. */
-export type Arranjo = 'cada' | 'coluna' | 'na-dock';
-
 const VER: { id: Ver; nome: string; icone: NomeIcone; dica: string }[] = [
   { id: 'texto', nome: 'Texto', icone: 'corrido', dica: 'O texto corrido' },
   { id: 'colunas', nome: 'Colunas', icone: 'colunas', dica: 'Vídeo | áudio, como roteiro de TV' },
@@ -159,7 +156,7 @@ const LARGURA = 1320;
 const RECUO = 32;
 const VAO = 24;
 const MAPA = 80;
-const DOCK = { aberta: 248, naDock: 300, recolhida: 52 };
+const DOCK = { aberta: 248, recolhida: 52 };
 /** A página do modo Folha: uma A4 na tela (escrita.css). */
 const FOLHA_FOCADA = 794;
 const larguraDoLado = (vw: number) => Math.min(340, Math.max(280, 280 + (vw - 1280) * 0.375));
@@ -173,11 +170,10 @@ const recuoDoMapa = (vw: number, comOMapa: boolean) => (comMapa(vw) && comOMapa 
 /** A folha mais larga que o app (Jean, 19/12: "a folha está me parecendo muito estreita"): ela fica com a sobra da
     janela, da largura de hoje até este máximo. A Dock e as listas não mudam; só a folha cresce. */
 const FOLHA_MAXIMA = 960;
-function colunas(vw: number, arranjo: Arranjo, dock: number, semLado: boolean, comOMapa: boolean): number[] {
-  const lado = arranjo === 'na-dock' || semLado ? 0 : larguraDoLado(vw) + VAO;
+function colunas(vw: number, dock: number, semLado: boolean, comOMapa: boolean): number[] {
+  const lado = semLado ? 0 : larguraDoLado(vw) + VAO;
   const sobra = vw - 2 * RECUO - dock - VAO - lado - recuoDoMapa(vw, comOMapa);
   const folha = recuoDoMapa(vw, comOMapa) + Math.max(folhaDeHoje(vw), Math.min(FOLHA_MAXIMA, sobra));
-  if (arranjo === 'na-dock') return [dock, folha];
   return [dock, folha, semLado ? 0 : larguraDoLado(vw)];
 }
 const precisa = (cols: number[]) => cols.reduce((a, b) => a + b, 0) + VAO * (cols.length - 1) + 2 * RECUO;
@@ -196,19 +192,15 @@ interface Props {
   main: HTMLElement;
   /** o roteiro aberto: o workspace em que ele abre (`workspaceGuardado`) */
   roteiro: string | null;
-  arranjo: Arranjo;
   /** o pino do comentário na folha: ligado, o próximo clique na folha prende um comentário ali */
   pinando: boolean;
   alternarPino: () => void;
-  /** a cena "sem-listas": começa com as listas escondidas */
-  semListas?: boolean;
 }
 
-function Dock({ main, roteiro, arranjo, pinando, alternarPino, semListas = false }: Props) {
+function Dock({ main, roteiro, pinando, alternarPino }: Props) {
   const celular = useMidia('(max-width: 600px)');
   const vw = useLarguraDaJanela();
-  const [aberta, setAberta] = useState(arranjo !== 'coluna');
-  useEffect(() => setAberta(arranjo !== 'coluna'), [arranjo]);
+  const [aberta, setAberta] = useState(true);
 
   // o que a folha mostra agora (o seletor do Ver, as páginas, a vista Folha) e as listas que a lateral tem
   const [folha, setFolha] = useState(() => lerAFolha(main));
@@ -239,13 +231,8 @@ function Dock({ main, roteiro, arranjo, pinando, alternarPino, semListas = false
     };
   }, [main]);
 
-  // as listas à vista (A e C) e a coluna inteira (B)
-  const [escondidas, setEscondidas] = useState<ReadonlySet<string>>(() => new Set(semListas ? LISTAS.map((l) => l.id) : []));
-  const [coluna, setColuna] = useState(!semListas);
-  useEffect(() => {
-    setEscondidas(new Set(semListas ? LISTAS.map((l) => l.id) : []));
-    setColuna(!semListas);
-  }, [semListas, arranjo]);
+  // as listas à vista
+  const [escondidas, setEscondidas] = useState<ReadonlySet<string>>(() => new Set());
   // o workspace: arruma o jeito de ver, a folha e as listas; o da barra da seleção e o da gramática leem o atributo
   const [workspace, setWorkspace] = useState<Workspace>(() => workspaceGuardado(roteiro));
   useEffect(() => {
@@ -332,9 +319,7 @@ function Dock({ main, roteiro, arranjo, pinando, alternarPino, semListas = false
   const rotuloDaLista = (l: { id: string; nome: string }, curto: boolean) =>
     escondidas.has(l.id) ? `Mostrar ${curto ? '' : 'a lista '}${l.nome}` : recolhidas.includes(l.id) ? `Abrir ${l.nome}` : `Esconder ${curto ? '' : 'a lista '}${l.nome}`;
   const algumaAVista = presentes.some((id) => !escondidas.has(id));
-  const semLado = arranjo === 'coluna' ? !coluna : !algumaAVista;
-  // a Dock só abre com espaço ao lado da folha (na largura de hoje); sem espaço, fica recolhida, sem cobrir o texto
-  const larguraAberta = arranjo === 'na-dock' ? DOCK.naDock : DOCK.aberta;
+  const semLado = !algumaAVista;
   // o minimapa e os pontos da folha ficam na Dock, no fim (Jean, 19/12: "pedi para manter o controle de visibilidade
   // deles e da textura nessa tela"); os pontos são a mesma escolha da Textura do papel do perfil
   const [mapa, setMapa] = useState(true);
@@ -342,12 +327,7 @@ function Dock({ main, roteiro, arranjo, pinando, alternarPino, semListas = false
   const alternarPontos = () => {
     const agora = !pontos;
     setPontos(agora);
-    try {
-      aplicarTexturaDoPapel(agora ? 'com' : 'sem');
-    } catch {
-      if (agora) document.documentElement.removeAttribute('data-textura');
-      else document.documentElement.setAttribute('data-textura', 'sem');
-    }
+    aplicarTexturaDoPapel(agora ? 'com' : 'sem');
   };
   // a folha em páginas só existe no computador, sem toque e no Texto (o ForaDaFolha do app): fora disso, o seletor
   // da folha sai da Dock (a análise de UI, 19/12)
@@ -355,26 +335,27 @@ function Dock({ main, roteiro, arranjo, pinando, alternarPino, semListas = false
   // no modo Folha (focado): a Dock, a folha no meio e o mesmo espaço do outro lado; sem o mapa e sem as listas
   const [naFolhaAgora, setNaFolhaAgora] = useState(false);
   const colunasDaFolha = (dock: number) => [dock, FOLHA_FOCADA, dock];
-  const cabe = naFolhaAgora ? vw > 600 && precisa(colunasDaFolha(DOCK.aberta)) <= vw : vw > 1180 && precisa(colunas(vw, arranjo, larguraAberta, semLado, mapa)) <= vw;
+  const cabe = naFolhaAgora ? vw > 600 && precisa(colunasDaFolha(DOCK.aberta)) <= vw : vw > 1180 && precisa(colunas(vw, DOCK.aberta, semLado, mapa)) <= vw;
   // P25 (teste de uso, 19/12/2026): sem espaço ao lado da folha, a seta abre a Dock por cima dela (antes, a seta ficava
   // sempre apagada); fecha com o Esc, o clique fora ou o recolher
   const [sobreposta, setSobreposta] = useState(false);
   useEffect(() => {
     if (cabe || celular) setSobreposta(false);
   }, [cabe, celular]);
+  // a Dock só abre com espaço ao lado da folha (na largura de hoje); sem espaço, fica recolhida, sem cobrir o texto
   const forma = celular ? 'faixa' : (aberta && cabe) || sobreposta ? 'aberta' : 'recolhida';
   // P25 (teste de uso, 19/12/2026): sem espaço ao lado da folha (a grade média), as listas não descem para depois da
   // folha: abrem por cima dela, numa gaveta na direita, pelos ícones da Dock; o Esc e o clique fora fecham a gaveta
-  const gaveta = !celular && !folha.naFolha && vw <= 1180 && arranjo !== 'coluna';
+  const gaveta = !celular && !folha.naFolha && vw <= 1180;
   const gavetaAntes = useRef(gaveta);
   useEffect(() => {
     if (gavetaAntes.current === gaveta) return;
     gavetaAntes.current = gaveta;
-    if (!semListas) setEscondidas(new Set(gaveta ? LISTAS.map((l) => l.id) : []));
-  }, [gaveta, semListas]);
+    setEscondidas(new Set(gaveta ? LISTAS.map((l) => l.id) : []));
+  }, [gaveta]);
   useEffect(() => {
     // a primeira vez, já na tela pequena: a gaveta começa fechada
-    if (gaveta && !semListas) setEscondidas(new Set(LISTAS.map((l) => l.id)));
+    if (gaveta) setEscondidas(new Set(LISTAS.map((l) => l.id)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const gavetaAberta = gaveta && presentes.some((id) => !escondidas.has(id));
@@ -419,10 +400,9 @@ function Dock({ main, roteiro, arranjo, pinando, alternarPino, semListas = false
   // a folha com a Dock: as marcas no main (o CSS da peça nova arruma a grade) e cada cartão da lateral
   useLayoutEffect(() => {
     main.dataset.prDock = forma;
-    main.dataset.prArranjo = arranjo;
     if (folha.naFolha) main.dataset.prNaFolha = '';
     else delete main.dataset.prNaFolha;
-    if (semLado && arranjo !== 'na-dock') main.dataset.prSemLado = '';
+    if (semLado) main.dataset.prSemLado = '';
     else delete main.dataset.prSemLado;
     if (mapa) delete main.dataset.prSemMapa;
     else main.dataset.prSemMapa = '';
@@ -436,8 +416,8 @@ function Dock({ main, roteiro, arranjo, pinando, alternarPino, semListas = false
       return;
     }
     if (grade !== 'larga') return;
-    const dock = forma === 'aberta' ? larguraAberta : DOCK.recolhida;
-    const cols = colunas(vw, arranjo, dock, semLado, mapa);
+    const dock = forma === 'aberta' ? DOCK.aberta : DOCK.recolhida;
+    const cols = colunas(vw, dock, semLado, mapa);
     const folhaCol = 2;
     v('--pr-recuo-mapa', `${recuoDoMapa(vw, mapa)}px`);
     v('--pr-colunas', cols.map((c, i) => (i === folhaCol - 1 ? `minmax(0, ${c}px)` : `${c}px`)).join(' '));
@@ -445,14 +425,14 @@ function Dock({ main, roteiro, arranjo, pinando, alternarPino, semListas = false
     // era a sombra das listas, não os vãos da página)
     v('--pr-maximo', `${precisa(cols)}px`);
     v('--pr-col-folha', String(folhaCol));
-    v('--pr-col-lado', arranjo === 'na-dock' ? '1' : String(folhaCol + 1));
-    v('--pr-linha-lado', arranjo === 'na-dock' ? '2' : '1');
-    v('--pr-linhas-dock', arranjo === 'na-dock' ? '1' : '1 / span 2');
-  }, [main, forma, arranjo, semLado, folha.naFolha, celular, vw, larguraAberta, mapa]);
+    v('--pr-col-lado', String(folhaCol + 1));
+    v('--pr-linha-lado', '1');
+    v('--pr-linhas-dock', '1 / span 2');
+  }, [main, forma, semLado, folha.naFolha, celular, vw, mapa]);
   useEffect(
     () => () => {
-      for (const k of ['prDock', 'prArranjo', 'prNaFolha', 'prSemLado', 'prGrade', 'prSemMapa']) delete main.dataset[k];
-      for (const k of ['--pr-colunas', '--pr-recuo-mapa', '--pr-maximo', '--pr-col-folha', '--pr-col-lado', '--pr-linha-lado', '--pr-linhas-dock', '--pr-altura-da-dock']) main.style.removeProperty(k);
+      for (const k of ['prDock', 'prNaFolha', 'prSemLado', 'prGrade', 'prSemMapa']) delete main.dataset[k];
+      for (const k of ['--pr-colunas', '--pr-recuo-mapa', '--pr-maximo', '--pr-col-folha', '--pr-col-lado', '--pr-linha-lado', '--pr-linhas-dock']) main.style.removeProperty(k);
     },
     [main],
   );
@@ -461,19 +441,11 @@ function Dock({ main, roteiro, arranjo, pinando, alternarPino, semListas = false
     if (!lado) return;
     for (const el of lado.children) {
       const id = listaDe(el);
-      if (id) mostrar(el as HTMLElement, arranjo === 'coluna' || !escondidas.has(id));
+      if (id) mostrar(el as HTMLElement, !escondidas.has(id));
     }
-  }, [main, escondidas, arranjo, presentes]);
+  }, [main, escondidas, presentes]);
 
-  // C: a altura da Dock, para as listas pararem logo embaixo dela ao rolar
   const eu = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    const el = eu.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => main.style.setProperty('--pr-altura-da-dock', `${el.offsetHeight}px`));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [main, forma]);
   // P25 (teste de uso, 19/12/2026): a Dock cabe entre onde ela está e o rodapé, e rola por dentro; antes, na janela
   // baixa, o último botão ficava escondido embaixo do rodapé
   useLayoutEffect(() => {
@@ -604,19 +576,12 @@ function Dock({ main, roteiro, arranjo, pinando, alternarPino, semListas = false
       <div className="dock-secao">
         <span className="dock-rotulo">Listas</span>
         <span className="dock-pilulas" role="group" aria-label="As listas ao lado da folha">
-          {arranjo === 'coluna' ? (
-            <PilulaDeFiltro ligado={coluna} alternar={() => setColuna((v) => !v)} rotulo={coluna ? 'Esconder a coluna da direita' : 'Mostrar a coluna da direita'}>
-              <Icone nome="lateral" tam={14} traco={2} />
-              Coluna da direita
+          {listas.map((l) => (
+            <PilulaDeFiltro key={l.id} ligado={!escondidas.has(l.id)} alternar={() => alternarLista(l.id)} rotulo={rotuloDaLista(l, false)}>
+              <Icone nome={l.icone} tam={14} traco={2} />
+              {l.nome}
             </PilulaDeFiltro>
-          ) : (
-            listas.map((l) => (
-              <PilulaDeFiltro key={l.id} ligado={!escondidas.has(l.id)} alternar={() => alternarLista(l.id)} rotulo={rotuloDaLista(l, false)}>
-                <Icone nome={l.icone} tam={14} traco={2} />
-                {l.nome}
-              </PilulaDeFiltro>
-            ))
-          )}
+          ))}
         </span>
       </div>
       )}
@@ -670,17 +635,11 @@ function Dock({ main, roteiro, arranjo, pinando, alternarPino, semListas = false
       {forma !== 'faixa' && <span className="dock-fio dock-fio-curto" />}
       {forma !== 'faixa' && (
       <span className="dock-quadrados" role="group" aria-label="As listas ao lado da folha">
-        {arranjo === 'coluna' ? (
-          <PilulaDeFiltro ligado={coluna} alternar={() => setColuna((v) => !v)} quadrado={coluna ? 'Esconder a coluna da direita' : 'Mostrar a coluna da direita'}>
-            <Icone nome="lateral" tam={17} traco={1.9} />
+        {listas.map((l) => (
+          <PilulaDeFiltro key={l.id} ligado={!escondidas.has(l.id)} alternar={() => alternarLista(l.id)} quadrado={rotuloDaLista(l, true)}>
+            <Icone nome={l.icone} tam={17} traco={1.9} />
           </PilulaDeFiltro>
-        ) : (
-          listas.map((l) => (
-            <PilulaDeFiltro key={l.id} ligado={!escondidas.has(l.id)} alternar={() => alternarLista(l.id)} quadrado={rotuloDaLista(l, true)}>
-              <Icone nome={l.icone} tam={17} traco={1.9} />
-            </PilulaDeFiltro>
-          ))
-        )}
+        ))}
       </span>
       )}
       {forma !== 'faixa' && !folha.naFolha && (

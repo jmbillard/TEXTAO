@@ -3,7 +3,7 @@
    a entrada e a saída (I e O), e cada pedaço marcado vira um trecho da lista, para aproveitar (1) ou descartar (0). O
    trecho se arrasta para a folha (o TC e o arquivo entram onde soltar) ou entra no cursor pelo "Levar para o texto".
    O vídeo vem do arquivo arrastado para a tela (o mesmo gesto que o registra nos Arquivos) ou do "Abrir o vídeo"; o
-   .mxf o navegador não toca: os TCs se escrevem à mão. Os trechos ficam neste navegador, os de cada roteiro. Dados inventados. */
+   .mxf o navegador não toca: os TCs se escrevem à mão. Os trechos ficam na meta do roteiro. */
 import { salaAberta } from '../roteiroAberto';
 import { EVENTO_DO_MATERIAL_SOLTO, type MaterialSolto } from '../../modelo/arquivoAdicionado';
 import type { TrechoDaDecupagem } from '../../modelo/tipos';
@@ -25,8 +25,6 @@ export interface ArquivoDaLista {
 /** O trecho é o da meta do roteiro (`meta.decupagem`): no app, vai com o roteiro pela sala ao vivo. */
 type Trecho = TrechoDaDecupagem;
 
-/** Os trechos de cada roteiro ficam neste navegador, um guardado por roteiro (Jean, 19/12). */
-const GUARDADO = (roteiro: string) => `pr-decupagem:${roteiro}`;
 /** O tipo do trecho arrastado para a folha: leva o id do trecho. */
 const TIPO_DO_TRECHO = 'application/x-pr-trecho';
 
@@ -47,17 +45,10 @@ if (typeof window !== 'undefined')
     true,
   );
 
-/** Os trechos guardados: os da meta do roteiro, na sala aberta (no app); sem sala, os deste navegador. */
+/** Os trechos guardados: os da meta do roteiro, na sala aberta. */
 function lerGuardado(roteiro: string): Trecho[] {
   const daSala = salaAberta(roteiro)?.meta.get('decupagem');
-  if (Array.isArray(daSala)) return daSala as Trecho[];
-  if (salaAberta(roteiro)) return [];
-  try {
-    const t = JSON.parse(localStorage.getItem(GUARDADO(roteiro)) ?? '[]');
-    return Array.isArray(t) ? t : [];
-  } catch {
-    return [];
-  }
+  return Array.isArray(daSala) ? (daSala as Trecho[]) : [];
 }
 
 /** O workspace Decupagem está escolhido na Dock. */
@@ -179,21 +170,13 @@ function Decupagem({ roteiro, artigo, arquivos }: { roteiro: string; artigo: HTM
     setUrl(u);
     return () => URL.revokeObjectURL(u);
   }, [arquivo]);
-  // grava na meta do roteiro, pela sala aberta (a folha grava a sala no servidor, como o resto da meta); sem sala, neste
-  // navegador. O que chega da sala (outra pessoa, outro computador) entra na lista
+  // grava na meta do roteiro, pela sala aberta (a folha grava a sala no servidor, como o resto da meta). O que chega da
+  // sala (outra pessoa, outro computador) entra na lista
   useEffect(() => {
     const sala = salaAberta(roteiro);
-    if (sala) {
-      // antes de a sala chegar do servidor, nada se grava (senão a lista vazia de agora passaria por cima da guardada)
-      if (!sala.provedor.synced) return;
-      if (JSON.stringify(sala.meta.get('decupagem') ?? []) !== JSON.stringify(trechos)) sala.meta.set('decupagem', trechos);
-      return;
-    }
-    try {
-      localStorage.setItem(GUARDADO(roteiro), JSON.stringify(trechos));
-    } catch {
-      // sem armazenamento, vale até recarregar
-    }
+    // antes de a sala chegar do servidor, nada se grava (senão a lista vazia de agora passaria por cima da guardada)
+    if (!sala?.provedor.synced) return;
+    if (JSON.stringify(sala.meta.get('decupagem') ?? []) !== JSON.stringify(trechos)) sala.meta.set('decupagem', trechos);
   }, [trechos, roteiro]);
   useEffect(() => {
     let parar = () => {};

@@ -1,4 +1,4 @@
-/* O que o protótipo lê da tela real: o elemento que a folha de escrita monta quando o roteiro chega, e se a tela é de
+/* O que as peças da folha leem da tela: o elemento que a folha de escrita monta quando o roteiro chega, e se a tela é de
    celular. Só leitura do DOM; nada aqui desenha. */
 import { useEffect, useState } from 'react';
 

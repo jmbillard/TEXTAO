@@ -9,8 +9,6 @@ import { BotaoDeCopiar } from './CaminhosDaArte';
 import { Icone } from './icones';
 import { estadoDosArquivos } from '../modelo/estadoDasListas';
 
-/** A pasta de exemplo do arquivo novo, para o protótipo do editor registrar (o protótipo só importa de src/ui). */
-export { registrarPastaDeExemplo } from '../modelo/arquivoAdicionado';
 import './materialDoRoteiro.css';
 
 /* O Material da edição (#460, a vista de quem monta a chamada): as pastas e os arquivos citados no roteiro, cada um com

@@ -12,19 +12,12 @@ import { fichasDoTexto, nomeDoArquivo } from './trecho';
 /** A chave do tamanho guardado: o caminho como a lista o mostra, sem diferença de caixa. */
 export const chaveDoTamanho = (caminho: string) => caminhoNaTela(caminho).toLowerCase();
 
-
 /** A pasta para propor ao arquivo novo: a do último arquivo citado com pasta (a confirmada antes da a confirmar). */
 export function pastaParaOAdicionado(arquivos: readonly ArquivoDoRoteiro[]): string {
   const comPasta = arquivos.filter((a) => !a.semPasta && a.caminho !== a.nome);
   const a = [...comPasta].reverse().find((x) => !x.aConfirmar) ?? comPasta[comPasta.length - 1];
-  return a ? pastaDe(a) : pastaDeExemplo;
+  return a ? pastaDe(a) : '';
 }
-
-/* A pasta de exemplo, para o roteiro que ainda não cita nenhuma: só o protótipo do editor registra (a do roteiro de
-   amostra, L do teste de uso, 20/12/2026: sem caminho para dar, a pessoa inventou um). No app, ninguém registra, e o
-   campo começa só com o nome do arquivo, como antes. */
-let pastaDeExemplo = '';
-export const registrarPastaDeExemplo = (pasta: string) => void (pastaDeExemplo = pasta);
 
 /** O caminho proposto: a pasta, a barra dela e o nome do arquivo; sem pasta, só o nome. */
 export const caminhoProposto = (pasta: string, nome: string) => (pasta ? `${semBarraNoFim(pasta)}${separadorDe(pasta)}${nome}` : nome);

@@ -41,8 +41,9 @@ function useRoteiroAberto(chave: unknown): string | null {
   return id;
 }
 
-/** Os comentários presos na folha do roteiro aberto, do servidor (e de novo a cada aviso ao vivo de comentário). */
-function usePinos(roteiro: string | null) {
+/** Os comentários presos na folha do roteiro aberto, do servidor (e de novo a cada aviso ao vivo de comentário). Sem
+    resposta do servidor, avisa: a folha sem pino não quer dizer que não haja comentário. */
+export function usePinos(roteiro: string | null, avisar: (t: string) => void) {
   const [pinos, setPinos] = useState<PinoNaFolha[]>([]);
   const [pessoas, setPessoas] = useState<Quem[]>([]);
   const ler = useCallback(() => {
@@ -54,9 +55,9 @@ function usePinos(roteiro: string | null) {
         setPinos((antes) => [...presos.map((f) => ({ id: f.id, onde: f.ancora!.pino!, fio: [f, ...f.respostas] })), ...antes.filter((p) => !p.fio.length)]);
         setPessoas(r.pessoas);
       },
-      () => {},
+      () => avisar('Não deu para ler os comentários presos na folha. Eles voltam quando o servidor responder.'),
     );
-  }, [roteiro]);
+  }, [roteiro, avisar]);
   useEffect(() => {
     setPinos([]);
     ler();
@@ -74,7 +75,7 @@ export function PecasDaFolha({ avisar, eu }: { avisar: (t: string) => void; eu?:
   const artigo = useElemento<HTMLElement>('main.escrita > article.folha-escrita');
   const atalhos = useElemento<HTMLElement>('.rodape-da-escrita .atalhos-da-escrita');
   const roteiro = useRoteiroAberto(artigo);
-  const { pinos, setPinos, pessoas } = usePinos(artigo ? roteiro : null);
+  const { pinos, setPinos, pessoas } = usePinos(artigo ? roteiro : null, avisar);
   const [pinando, setPinando] = useState(false);
   const [aberto, setAberto] = useState<string | null>(null);
   const parar = useCallback(() => setPinando(false), []);
@@ -98,7 +99,7 @@ export function PecasDaFolha({ avisar, eu }: { avisar: (t: string) => void; eu?:
   return (
     <>
       {artigo && roteiro && createPortal(<DecupagemDoZero key={roteiro} roteiro={roteiro} artigo={artigo} arquivos={materialDoRoteiro} />, artigo)}
-      {main && createPortal(<DockDoEditor key={roteiro ?? ''} main={main} roteiro={roteiro} arranjo="cada" pinando={pinando} alternarPino={() => setPinando((v) => !v)} />, main)}
+      {main && createPortal(<DockDoEditor key={roteiro ?? ''} main={main} roteiro={roteiro} pinando={pinando} alternarPino={() => setPinando((v) => !v)} />, main)}
       {artigo && roteiro && createPortal(<ComentarioNaFolha artigo={artigo} roteiro={roteiro} pinos={pinos} mudar={setPinos} pinando={pinando} parar={parar} aberto={aberto} abrir={setAberto} eu={eu} pessoas={pessoas} avisar={avisar} />, artigo)}
       {artigo && createPortal(<ExpandirAFolha artigo={artigo} />, artigo)}
       {artigo && createPortal(<BarraDaSelecao artigo={artigo} />, document.body)}
