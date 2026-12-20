@@ -9,10 +9,11 @@ import { ondeOCliqueCai, type CaixaDoTrecho } from '../modelo/cliqueNoVazio';
    Fica de fora o que tem clique próprio: os botões, os campos, as fichas, as imagens, a célula vazia das Colunas, o
    título e a claquete da folha. */
 
-const COM_CLIQUE_PROPRIO = 'button, a, input, textarea, select, label, [role="button"], [role="menu"], [role="dialog"], [role="listbox"], img, .ficha-do-texto, .celula-vazia, .folha-escrita-cabeca, .tc-no-video, [contenteditable="false"]';
+const COM_CLIQUE_PROPRIO = 'button, a, input, textarea, select, label, [role="button"], [role="menu"], [role="dialog"], [role="listbox"], img, video, .ficha-do-texto, .celula-vazia, .folha-escrita-cabeca, .tc-no-video, [contenteditable="false"]';
 /* o que mora na folha mas não é o texto (a revisão termonuclear, 19/12): o balão e a coluna dos comentários e a
-   Decupagem da vista Folha. O clique ali seleciona e copia o que está escrito, sem mexer no cursor nem criar trecho */
-const FORA_DO_TEXTO = '.comentarios-da-folha, .balao-comentario, .decupagem, table, aside';
+   Decupagem da vista Folha. O clique ali seleciona e copia o que está escrito, sem mexer no cursor nem criar trecho. O
+   player da Decupagem (`.pr-decup`, #610) também: o clique nele não leva o cursor ao primeiro trecho */
+const FORA_DO_TEXTO = '.comentarios-da-folha, .balao-comentario, .decupagem, .pr-decup, table, aside';
 
 /** A caixa do trecho para o clique: na largura dele (a coluna), mas só da primeira à última linha do texto (sem o recuo
     de cima e de baixo, nem o resto da célula esticada das Colunas). Sem texto medido, a caixa inteira. */
