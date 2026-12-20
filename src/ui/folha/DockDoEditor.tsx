@@ -231,7 +231,6 @@ function Dock({ main, roteiro, pinando, alternarPino }: Props) {
     };
   }, [main]);
 
-  // as listas à vista
   const [escondidas, setEscondidas] = useState<ReadonlySet<string>>(() => new Set());
   // o workspace: arruma o jeito de ver, a folha e as listas; o da barra da seleção e o da gramática leem o atributo
   const [workspace, setWorkspace] = useState<Workspace>(() => workspaceGuardado(roteiro));

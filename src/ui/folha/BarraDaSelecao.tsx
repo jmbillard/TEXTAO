@@ -75,7 +75,7 @@ export function guardarFavoritos(lista: string[]) {
   try {
     localStorage.setItem(GUARDA, JSON.stringify(lista));
   } catch {
-    /* sem armazenamento, a escolha fica só nesta aba */
+    // sem armazenamento
   }
 }
 
