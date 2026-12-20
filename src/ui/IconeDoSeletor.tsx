@@ -42,7 +42,22 @@ export interface OpcaoDoSeletor<T extends string> {
 export function SeletorComIcones<T extends string>({ opcoes, escolhida, escolher, rotulo, className = '', dado = 'opcao', laranja = false, desligar, soIcone = false, dePe = false }: { opcoes: readonly OpcaoDoSeletor<T>[]; escolhida: T | null; escolher: (id: T) => void; rotulo: string; className?: string; dado?: string; laranja?: boolean; desligar?: () => void; soIcone?: boolean; dePe?: boolean }) {
   const classes = [laranja ? 'laranja' : 'segmento', 'seletor-com-icones', soIcone && 'so-icone', dePe && 'de-pe', className].filter(Boolean).join(' ');
   return (
-    <div className={classes} role="radiogroup" aria-label={rotulo}>
+    <div
+      className={classes}
+      role="radiogroup"
+      aria-label={rotulo}
+      // P29 (teste de uso, 19/12/2026): as setas andam entre as opções, como num grupo de rádio
+      onKeyDown={(e) => {
+        const passo = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+        if (!passo || e.altKey || e.ctrlKey || e.metaKey) return;
+        const i = opcoes.findIndex((o) => o.id === escolhida);
+        const prox = opcoes[(i + passo + opcoes.length) % opcoes.length];
+        if (!prox) return;
+        e.preventDefault();
+        escolher(prox.id);
+        e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')[opcoes.indexOf(prox)]?.focus();
+      }}
+    >
       {opcoes.map((o) => (
         <button key={o.id} type="button" role="radio" {...{ [`data-${dado}`]: o.id }} aria-checked={escolhida === o.id} aria-label={o.nome} title={o.dica ?? o.nome} onClick={() => (desligar && escolhida === o.id ? desligar() : escolher(o.id))}>
           <IconeDoSeletor escolhido={escolhida === o.id}>{o.icone}</IconeDoSeletor>

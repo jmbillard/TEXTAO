@@ -14,6 +14,7 @@ import { partirNasVersoes, RE_LINK, sugerirSubtipo } from '../importar/interpret
 import { analisarSonoras, ehLocucao, lerContexto, lerTimecodeSolto, RE_LINHA_LOC, type ContextoSonora } from '../modelo/sonora';
 import { nomeEtiqueta, novoId, type Layout, type NoJSON, type SubtipoArte, type TipoEtiqueta } from '../modelo/tipos';
 import { partesDaArte, pontasQueSobram } from '../modelo/marcaDaArte';
+import { PassosDoDesfazer } from './passosDoDesfazer';
 
 /* ---------- marcas ---------- */
 
@@ -250,7 +251,7 @@ export const Celula = Node.create({
 /** O documento do Roteiro: o mesmo schema na revisão (TelaEditor), no roteiro aberto do Redator e do Editor
     (RoteiroAberto) e na escrita (#189, TelaDeEscrita). Quem usa acrescenta o comportamento dela (a trava, o teclado, a
     sala ou o histórico). */
-export const extensoesDoRoteiro = ({ moverImagens = false } = {}) => [...extensoesDoTexto(), Arte, Etiqueta, moverImagens ? Imagem.configure({ mover: true }) : Imagem, Linha, Celula, TipoDoTrecho];
+export const extensoesDoRoteiro = ({ moverImagens = false } = {}) => [...extensoesDoTexto(), Arte, Etiqueta, moverImagens ? Imagem.configure({ mover: true }) : Imagem, Linha, Celula, TipoDoTrecho, PassosDoDesfazer];
 /** O texto de base da escrita (o parágrafo, o negrito, o itálico e a quebra de linha), sem o que é do roteiro: a versão
     enxuta do editor (a Descrição do card, #253, src/editor/descricao.ts) parte dele. */
 export function extensoesDoTexto() {

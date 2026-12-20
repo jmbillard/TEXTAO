@@ -283,6 +283,22 @@ function Dock({ main, arranjo, pinando, alternarPino, semListas = false }: Props
     if (w === 'decupagem') setTimeout(() => (abrirCartao('Arquivos'), abrirCartao('Decupagem')), 400);
     dispatchEvent(new CustomEvent('pr-avisar', { detail: `Workspace: ${WORKSPACES.find((x) => x.id === w)!.nome}` }));
   };
+  // P29 (teste de uso, 19/12/2026): Alt+1, Alt+2 e Alt+3 trocam o workspace, pela tecla (no Mac, o Option+1 escreve "¡")
+  const escolherRef = useRef(escolherWorkspace);
+  escolherRef.current = escolherWorkspace;
+  const workspaceRef = useRef(workspace);
+  workspaceRef.current = workspace;
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const w = WORKSPACES[['Digit1', 'Digit2', 'Digit3'].indexOf(e.code)]?.id;
+      if (!w) return;
+      e.preventDefault();
+      if (w !== workspaceRef.current) escolherRef.current(w);
+    };
+    addEventListener('keydown', tecla);
+    return () => removeEventListener('keydown', tecla);
+  }, []);
   const alternarLista = (id: string) =>
     setEscondidas((a) => {
       const n = new Set(a);

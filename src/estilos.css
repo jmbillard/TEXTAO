@@ -2973,6 +2973,9 @@ html.com-cursor-meu { min-height: 100%; }
 .atalhos-cartao dt { margin: 0; }
 .atalhos-cartao dd { margin: 0; font-size: 13.5px; color: var(--tinta2); }
 .atalhos-cartao kbd { font: 500 12px var(--teclas); padding: 2px 7px; border-radius: 5px; border: 1px solid var(--regua-forte); border-bottom-width: 2px; color: var(--tinta); background: var(--papel); white-space: nowrap; }
+/* P29: o grupo do workspace em uso (a Decupagem) vem antes, com o nome dele; o cartão longo rola por dentro */
+.atalhos-grupo { margin: 10px 0 2px; font: 600 10.5px var(--sans); letter-spacing: 0.09em; text-transform: uppercase; color: var(--tinta3); }
+.atalhos-cartao { max-height: calc(100vh - 48px); overflow-y: auto; }
 
 /* ---- várias artes de uma vez (Shift+clique) ---- */
 .artes.so-lista li.selecionada, .artes.so-lista li.selecionada:hover { background: color-mix(in srgb, var(--ultra) 13%, transparent); }

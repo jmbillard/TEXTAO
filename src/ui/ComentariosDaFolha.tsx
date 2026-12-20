@@ -249,12 +249,19 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
           }
         : l,
     );
+  // P5 (teste de uso, 19/12/2026): o balão novo que sai (enviado ou cancelado) devolve o cursor ao texto, onde estava;
+  // antes, o foco caía no corpo da página e a próxima tecla não ia a lugar nenhum
+  const voltarAoTexto = () =>
+    requestAnimationFrame(() => {
+      if (editor && !editor.isDestroyed && (!document.activeElement || document.activeElement === document.body)) editor.commands.focus();
+    });
   const enviarNovo = async (texto: string) => {
     if (!novo) return;
     const c = await comentar(id, texto, novo.ancora);
     juntar(c);
     setNovo(null);
     abrir(c.id);
+    voltarAoTexto();
   };
   const enviarResposta = async (fio: string, texto: string) => juntar(await responder(id, fio, texto));
   const resolver = (f: Fio) => {
@@ -410,7 +417,7 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
           return (
             <article key={c} ref={ref} className="balao-comentario ativo escrevendo" style={estilo} aria-label="Comentário novo">
               <p className="balao-trecho">“{novo!.ancora.trecho}”</p>
-              <CaixaDeComentario pessoas={pessoas} rotulo="Comentar" dica="Comente… use @ para chamar alguém" foco enviar={enviarNovo} cancelar={() => setNovo(null)} avisar={avisar} />
+              <CaixaDeComentario pessoas={pessoas} rotulo="Comentar" dica="Comente… use @ para chamar alguém" foco enviar={enviarNovo} cancelar={() => (setNovo(null), voltarAoTexto())} avisar={avisar} />
             </article>
           );
         return (

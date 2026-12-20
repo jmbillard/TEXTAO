@@ -116,6 +116,7 @@ interface EditorNaFolha {
   state: { selection: { $from: PosicaoNaFolha }; doc: { resolve: (pos: number) => PosicaoNaFolha } };
   view: { posAtCoords: (c: { left: number; top: number }) => { pos: number } | null };
   chain: () => { focus: () => { insertContentAt: (onde: number | { from: number; to: number }, html: string) => { run: () => void } } };
+  commands: { focus: () => boolean };
 }
 const editorDaFolha = () => (document.querySelector('.folha-escrita .ProseMirror') as (Element & { editor?: EditorNaFolha }) | null)?.editor;
 
@@ -225,7 +226,22 @@ function Decupagem({ roteiro, artigo, arquivos }: { roteiro: string; artigo: HTM
     setSaida(null);
   };
   const tecla = (e: KeyboardEvent) => {
-    if ((e.target as HTMLElement).closest('input, textarea, select')) return;
+    const campo = (e.target as HTMLElement).closest('input, textarea, select');
+    // P4 (teste de uso, 19/12/2026): Esc no player devolve o cursor ao texto, onde estava; num campo (o TC, a nota),
+    // o Esc e o Enter da nota voltam ao player
+    if (e.key === 'Escape' && !e.defaultPrevented) {
+      e.preventDefault();
+      if (campo) raiz.current?.focus({ preventScroll: true });
+      else editorDaFolha()?.commands.focus();
+      return;
+    }
+    if (campo) {
+      if (e.key === 'Enter' && campo.classList.contains('pr-decup-nota')) {
+        e.preventDefault();
+        raiz.current?.focus({ preventScroll: true });
+      }
+      return;
+    }
     const passo = e.shiftKey ? 5 : 1;
     const acao: Record<string, () => void> = {
       ' ': alternar,
@@ -244,6 +260,25 @@ function Decupagem({ roteiro, artigo, arquivos }: { roteiro: string; artigo: HTM
     e.preventDefault();
     f();
   };
+  // P4: o clique em qualquer parte do player (o vídeo, a linha do tempo, os botões) deixa o foco nele, e as teclas J K L,
+  // I O, 1 0 e o espaço valem dali; antes, o foco ficava no texto e "klk" entrava no roteiro
+  const prenderNoPlayer = () =>
+    setTimeout(() => {
+      const r = raiz.current;
+      if (r && !r.contains(document.activeElement)) r.focus({ preventScroll: true });
+    }, 0);
+  // P4: no workspace Decupagem, o Esc no texto (sem menu aberto) leva o foco ao player
+  useEffect(() => {
+    if (!naDecupagem) return;
+    // antes do editor (que cancela todo Esc) e só sem menu, balão ou caixa aberta na tela: o Esc é deles
+    const esc = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || !(e.target as HTMLElement).closest?.('.folha-escrita .ProseMirror')) return;
+      if (document.querySelector('[role="menu"], [role="listbox"], [role="dialog"], .pr-busca[data-pr-aberta], .balao-comentario.escrevendo')) return;
+      setTimeout(() => raiz.current?.focus({ preventScroll: true }), 0);
+    };
+    document.addEventListener('keydown', esc, true);
+    return () => document.removeEventListener('keydown', esc, true);
+  }, [naDecupagem]);
   const mudar = (id: string, parte: Partial<Trecho>) => setTrechos((ts) => ts.map((t) => (t.id === id ? { ...t, ...parte } : t)));
   // um trecho de Edição novo depois do trecho do cursor (ou de onde soltou o trecho arrastado); o trecho vazio vira ele
   const levar = (t: Trecho, em?: { left: number; top: number }) => {
@@ -279,7 +314,7 @@ function Decupagem({ roteiro, artigo, arquivos }: { roteiro: string; artigo: HTM
   const vazio = !url;
   const naoAbre = !!escolhido && !arquivo ? 'fora' : !tocavel ? 'mxf' : '';
   return (
-    <section ref={raiz} className="pr-decup" aria-label="Decupagem do material" tabIndex={-1} onKeyDown={tecla}>
+    <section ref={raiz} className="pr-decup" aria-label="Decupagem do material" tabIndex={-1} onKeyDown={tecla} onMouseDown={prenderNoPlayer}>
       <div className="pr-decup-topo">
         <div className="pr-decup-video" data-vazio={vazio || !tocavel ? '' : undefined}>
           {url && tocavel && (

@@ -23,8 +23,8 @@ interface Editor {
   state: { doc: No & { descendants: (f: (no: No, pos: number) => boolean | void) => void }; selection: { from: number; to: number }; tr: Transacao };
   view: { dispatch: (tr: Transacao) => void; domAtPos: (pos: number) => { node: Node; offset: number }; focus: () => void; dom: HTMLElement };
   commands: { setTextSelection: (r: { from: number; to: number }) => boolean; scrollIntoView: () => boolean; focus: () => boolean };
-  on: (e: 'update', f: () => void) => void;
-  off: (e: 'update', f: () => void) => void;
+  on: (e: 'update' | 'selectionUpdate', f: () => void) => void;
+  off: (e: 'update' | 'selectionUpdate', f: () => void) => void;
 }
 interface Transacao {
   insertText: (texto: string, de: number, ate: number) => Transacao;
@@ -173,8 +173,12 @@ function Buscar({ artigo }: { artigo: HTMLElement }) {
       const texto = artigo.querySelector('.ProseMirror')?.getBoundingClientRect();
       const lado = artigo.parentElement?.querySelector(':scope > aside')?.getBoundingClientRect();
       const topo = document.querySelector('.escrita-barra')?.getBoundingClientRect().bottom ?? 56;
-      const direita = Math.min(texto?.right ?? r.right - 12, r.right - 12, lado && lado.width ? lado.left - 16 : Infinity);
-      caixa.style.top = `${Math.max(r.top, topo) + 10}px`;
+      // a lateral só conta quando está à direita do texto (P9, teste de uso: com a folha rolada, o "aside" achado era outro,
+      // à esquerda, e a caixa abria fora da tela)
+      const ladoADireita = lado && lado.width && texto && lado.left > texto.left ? lado.left - 16 : Infinity;
+      const direita = Math.max(332, Math.min(texto?.right ?? r.right - 12, r.right - 12, ladoADireita));
+      // P9: no alto da parte visível da folha (com a página rolada, a barra do alto sai da tela e a caixa ia junto)
+      caixa.style.top = `${Math.max(r.top, topo, 0) + 10}px`;
       caixa.style.left = `${direita}px`;
     };
     por();
@@ -198,9 +202,12 @@ function Buscar({ artigo }: { artigo: HTMLElement }) {
       }
       setAberta(true);
       setTrocando((v) => v || comTroca);
+      // P9 (teste de uso, 19/12/2026): o Ctrl+H abre com o cursor no "Substituir por"; o Ctrl+F, no buscar, selecionado
       requestAnimationFrame(() => {
-        campo.current?.focus();
         campo.current?.select();
+        const alvo = comTroca ? raiz.current?.querySelector<HTMLInputElement>('input[aria-label="Substituir por"]') : campo.current;
+        alvo?.focus();
+        if (comTroca) alvo?.select();
       });
     },
     [editor],
@@ -209,10 +216,13 @@ function Buscar({ artigo }: { artigo: HTMLElement }) {
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
-      const naFolha = artigo.contains(document.activeElement) || !!(e.target as HTMLElement | null)?.closest?.('[data-peca-nova="BuscarNaFolha"]');
-      if (!mod || e.altKey || !naFolha) return;
-      const k = e.key.toLowerCase();
-      if (k !== 'f' && !(k === 'h' && e.shiftKey)) return;
+      // P9: de qualquer lugar da tela da folha (o foco no corpo da página também), menos de outro campo de digitar
+      const alvo = e.target as HTMLElement | null;
+      const deOutroCampo = !!alvo?.closest?.('input, textarea, select') && !alvo.closest('.pr-busca');
+      if (!mod || e.altKey || deOutroCampo || !artigo.isConnected) return;
+      // pela tecla física também (no Mac com o teclado de outra língua, o "f" pode vir com outra letra)
+      const k = e.code === 'KeyF' ? 'f' : e.code === 'KeyH' ? 'h' : e.key.toLowerCase();
+      if (k !== 'f' && k !== 'h') return;
       e.preventDefault();
       abrir(k === 'h');
     };
@@ -247,7 +257,7 @@ function Buscar({ artigo }: { artigo: HTMLElement }) {
     // a página rola até o achado atual, também enquanto se digita (Jean, 19/12: "não tem scroll da página para mostrar
     // o termo buscado na tela"): no meio da janela, só quando ele está fora da vista ou embaixo da caixa da busca
     const chave = `${busca}|${i}`;
-    if (n && mostrado.current !== chave) mostrarNaTela(ed, achados[i], campo.current?.closest('[data-peca-nova="BuscarNaFolha"]') ?? null);
+    if (n && mostrado.current !== chave) mostrarNaTela(ed, achados[i], campo.current?.closest('.pr-busca') ?? null);
     mostrado.current = n ? chave : '';
     return desmarcar;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -287,8 +297,37 @@ function Buscar({ artigo }: { artigo: HTMLElement }) {
     if (!e) return;
     if (n) e.commands.setTextSelection({ from: achados[i].de, to: achados[i].ate });
     e.commands.focus();
+    // P6 (teste de uso, 19/12/2026): o achado que fica selecionado continua com o destaque dele enquanto a seleção
+    // existir, para ninguém digitar por cima sem ver
+    if (n) {
+      const a = achados[i];
+      requestAnimationFrame(() => marcar(e, [a], 0));
+      const soltar = () => {
+        desmarcar();
+        e.off('selectionUpdate', soltar);
+        e.off('update', soltar);
+      };
+      setTimeout(() => (e.on('selectionUpdate', soltar), e.on('update', soltar)), 0);
+    }
   };
   fecharAgora.current = fechar;
+  // P9: o Esc fecha também com o foco fora da caixa, na folha ou no corpo da página (o "Todos" que fica apagado depois
+  // de trocar tudo solta o foco no corpo)
+  useEffect(() => {
+    if (!aberta) return;
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      // o editor cancela todo Esc: do texto, vale quando não há menu nem balão aberto
+      const doTexto = !!(e.target as HTMLElement).closest?.('.ProseMirror') && !document.querySelector('[role="menu"], [role="listbox"], [role="dialog"], .balao-comentario.escrevendo');
+      if (e.defaultPrevented && !doTexto) return;
+      const a = document.activeElement;
+      if (a && a !== document.body && !raiz.current?.contains(a) && !artigo.contains(a)) return;
+      if (raiz.current?.contains(a)) return; // o da caixa trata ele mesmo
+      fecharAgora.current();
+    };
+    addEventListener('keydown', esc);
+    return () => removeEventListener('keydown', esc);
+  }, [aberta, artigo]);
   const teclaNoCampo = (e: TeclaNoCampo<HTMLInputElement>) => {
     if (e.key === 'Escape') return (e.preventDefault(), fechar());
     if (e.key === 'Enter' && e.currentTarget === campo.current) return (e.preventDefault(), ir(e.shiftKey ? i - 1 : i + 1));
@@ -297,7 +336,16 @@ function Buscar({ artigo }: { artigo: HTMLElement }) {
   };
 
   const caixa = (
-    <div ref={raiz} className={lugar ? 'pr-busca pr-busca-na-dock' : 'pr-busca'} role="search" aria-label="Buscar na folha" hidden={!aberta} data-pr-aberta={aberta ? '' : undefined}>
+    <div
+      ref={raiz}
+      className={lugar ? 'pr-busca pr-busca-na-dock' : 'pr-busca'}
+      role="search"
+      aria-label="Buscar na folha"
+      hidden={!aberta}
+      data-pr-aberta={aberta ? '' : undefined}
+      // P9: o Esc fecha com o foco em qualquer lugar da caixa (antes, só nos campos: depois do "Todos", não fechava)
+      onKeyDown={(e) => e.key === 'Escape' && !e.defaultPrevented && (e.preventDefault(), fechar())}
+    >
       {/* o campo é o da lupa do app (a BuscaNaLupa): o mesmo desenho, sem a borda laranja */}
       <label className="busca lupa aberta pr-busca-rotulo">
         <Icone nome="lupa" tam={15} traco={2} />
@@ -348,7 +396,9 @@ function Buscar({ artigo }: { artigo: HTMLElement }) {
       )}
     </div>
   );
-  return lugar ? createPortal(caixa, lugar) : caixa;
+  // P9 (teste de uso, 19/12/2026): sem a Dock aberta, a caixa mora no corpo da página, fora da folha (que anima com
+  // transform e prendia o position: fixed nela: com a página rolada, a caixa saía da tela)
+  return createPortal(lugar ? caixa : <div className="pr-busca-solta">{caixa}</div>, lugar ?? document.body);
 }
 
 export const BuscarNaFolha = pecaNova('BuscarNaFolha', Buscar);

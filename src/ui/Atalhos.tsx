@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react';
+import { Fragment, useContext, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ETIQUETAS } from '../modelo/tipos';
 import { ATALHO_DAS_ARTES, ATALHO_DE_COMENTAR, atalho } from './util';
@@ -57,13 +57,17 @@ const LINHAS: Record<Tela, { titulo: string; linhas: Linha[] }> = {
       ['Enter', 'Trecho novo (nas colunas, desce a linha dentro da célula)'],
       [atalho('Mod-Shift-Enter'), `Nas colunas: nova divisão aqui (o vídeo e o áudio começam juntos); o ${atalho('Alt-clique')} no vão faz o mesmo`],
       ['↑ ↓ Enter', 'Escolhe no menu do / e no do tipo'],
-      [ATALHO_DE_COMENTAR, 'Comenta o trecho selecionado (#192); no balão, Enter envia e @ chama alguém'],
+      [ATALHO_DE_COMENTAR, 'Comenta o trecho selecionado; no balão, Enter envia e @ chama alguém'],
       ['Esc', 'Fecha os menus e os balões; sem menu aberto, solta o texto: o Tab seguinte sai da folha'],
       [atalho('Mod-z'), 'Desfaz'],
       [atalho('Mod-Shift-z'), 'Refaz'],
       [atalho('Mod-Shift-l'), 'Folha: só a folha, com a cara do .docx (de novo, sai)'],
       [ATALHO_DAS_ARTES, 'Recolhe ou mostra a lista das artes: a folha ganha o espaço (vale também na revisão)'],
       [atalho('Mod-Enter'), 'Mandar para aprovar (depois de aprovado, o Enviar): abre o resumo do que vai'],
+      [atalho('Mod-s'), 'Grava agora'],
+      [atalho('Mod-f'), 'Busca no texto; Enter vai ao próximo, Esc fecha'],
+      [atalho('Mod-h'), 'Busca e substitui'],
+      [`${atalho('Alt-1')} ${atalho('Alt-2')} ${atalho('Alt-3')}`, 'Troca o workspace: Decupagem, Escrita, Revisão (as setas também andam no seletor da Dock)'],
     ],
   },
   // a folha de escrita em leitura (quem só lê e o último envio aberto pela Pauta, #197): sem os atalhos de escrever; o
@@ -124,6 +128,17 @@ const LINHAS: Record<Tela, { titulo: string; linhas: Linha[] }> = {
   },
 };
 
+/** P29 (teste de uso, 19/12/2026): no workspace Decupagem, o cartão abre com as teclas do player. */
+const DA_DECUPAGEM: Linha[] = [
+  ['J K L', 'Volta, toca ou para, avança (com Shift, de 5 em 5 segundos)'],
+  ['Espaço', 'Toca ou para'],
+  ['← →', 'Um quadro para trás ou para a frente'],
+  ['I O', 'Marca a entrada e a saída no TC de agora'],
+  ['1 0', 'Aproveita ou descarta o trecho marcado'],
+  ['Esc', 'Do texto vai ao player; do player, volta ao texto onde o cursor estava'],
+];
+const ehAbrirOsAtalhos = (e: KeyboardEvent) => (e.ctrlKey || e.metaKey) && !e.altKey && (e.key === '/' || e.code === 'Slash' || e.code === 'IntlRo');
+
 /** "?" mostra os atalhos da tela onde a pessoa está e, embaixo, o "Tour desta tela": um botão só (#436), pelo contexto
     `TourDestaTela` (o tour da tela, #434; na Fila e na revisão, o tour da revisão de sempre). O mesmo botão está no menu
     do perfil, que vale também no celular. */
@@ -133,6 +148,11 @@ export function Atalhos({ tela, comenta = true }: { tela: Tela; /** sem ele, a l
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if (e.key === 'Escape') return setAberto(false);
+      // P29: Ctrl+/ abre de qualquer lugar, também de dentro do texto (o "?" é letra lá)
+      if (ehAbrirOsAtalhos(e)) {
+        e.preventDefault();
+        return setAberto((x) => !x);
+      }
       if (e.key !== '?' || e.metaKey || e.ctrlKey || e.altKey) return;
       const alvo = e.target instanceof HTMLElement ? e.target : null;
       // no texto da revisão (que é travado) vale; em campos de digitar, o "?" é do campo, e também no texto da folha de
@@ -145,9 +165,12 @@ export function Atalhos({ tela, comenta = true }: { tela: Tela; /** sem ele, a l
     return () => window.removeEventListener('keydown', tecla);
   }, [tela]);
   const t = { ...LINHAS[tela], linhas: LINHAS[tela].linhas.filter(([k]) => comenta || k !== ATALHO_DE_COMENTAR) };
+  // o workspace em uso vem primeiro (lido ao abrir: a Dock marca o documento)
+  const naDecupagem = aberto && tela === 'escrita' && document.documentElement.dataset.prWorkspace === 'decupagem';
+  const grupos: { titulo?: string; linhas: Linha[] }[] = naDecupagem ? [{ titulo: 'Decupagem', linhas: DA_DECUPAGEM }, { titulo: 'Escrever', linhas: t.linhas }] : [{ linhas: t.linhas }];
   return (
     <>
-      <button type="button" className="botao-atalhos" aria-label="Atalhos do teclado" title="Atalhos (?)" onClick={() => setAberto((x) => !x)}>
+      <button type="button" className="botao-atalhos" aria-label="Atalhos do teclado" title={`Atalhos (? ou ${atalho('Mod-/')})`} onClick={() => setAberto((x) => !x)}>
         ?
       </button>
       {/* no body: na Folha o rodapé da escrita, onde o botão mora, sai, e o cartão do "?" continua à vista */}
@@ -158,22 +181,29 @@ export function Atalhos({ tela, comenta = true }: { tela: Tela; /** sem ele, a l
               <h2>
                 Atalhos <span>{t.titulo}</span>
               </h2>
-              <dl>
-                {t.linhas.map(([k, o]) => (
-                  <div key={k + o}>
-                    <dt>
-                      <kbd>{k}</kbd>
-                    </dt>
-                    <dd>{o}</dd>
-                  </div>
-                ))}
-                <div>
-                  <dt>
-                    <kbd>?</kbd>
-                  </dt>
-                  <dd>Mostra ou esconde este cartão</dd>
-                </div>
-              </dl>
+              {grupos.map((g, i) => (
+                <Fragment key={g.titulo ?? i}>
+                  {g.titulo && <h3 className="atalhos-grupo">{g.titulo}</h3>}
+                  <dl>
+                  {g.linhas.map(([k, o]) => (
+                    <div key={k + o}>
+                      <dt>
+                        <kbd>{k}</kbd>
+                      </dt>
+                      <dd>{o}</dd>
+                    </div>
+                  ))}
+                  {i === grupos.length - 1 && (
+                    <div>
+                      <dt>
+                        <kbd>? {atalho('Mod-/')}</kbd>
+                      </dt>
+                      <dd>Mostra ou esconde este cartão (o "?" fora do texto)</dd>
+                    </div>
+                  )}
+                  </dl>
+                </Fragment>
+              ))}
               {tourDestaTela && (
                 <div className="atalhos-pe">
                   <button

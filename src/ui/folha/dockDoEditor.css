@@ -123,8 +123,9 @@ html[data-pr-pela-barra] [class~='menu-da-folha'] { visibility: hidden !importan
 .pr-barra-selecao [data-tipo='comentario'], .pr-barra-escolha [data-tipo='comentario'] { --c: var(--ultra-tinta); }
 
 /* ---------- o buscar e substituir: na Dock aberta, embaixo do Buscar; sem ela, no alto da folha, à direita ---------- */
-[data-peca-nova='BuscarNaFolha'] { position: fixed; z-index: 43; margin: 0; translate: -100% 0; }
-[data-peca-nova='BuscarNaFolha']:not(:has([data-pr-aberta])) { display: none; }
+[data-peca-nova='BuscarNaFolha'] { display: contents; }
+.pr-busca-solta { position: fixed; z-index: 43; margin: 0; translate: -100% 0; }
+.pr-busca-solta:not(:has([data-pr-aberta])) { display: none; }
 .pr-busca { width: 320px; padding: 8px; border-radius: 12px; background: var(--cartao); box-shadow: var(--sombra-menu); display: grid; gap: 6px; animation: abrir var(--rapido) var(--suave); transform-origin: top right; }
 .pr-busca[hidden] { display: none; }
 /* na Dock, a busca é uma parte dela: sem caixa nem sombra, na largura da Dock */
@@ -178,6 +179,8 @@ html, body { overscroll-behavior-y: none; }
 article > [data-peca-nova='DecupagemDoZero'] { margin: 0 0 18px; }
 .pr-decup { display: grid; gap: 12px; padding: 16px; border-radius: 14px; background: var(--cartao); box-shadow: var(--sombra-leve); outline: none; }
 .pr-decup:focus-visible { box-shadow: var(--sombra-leve), 0 0 0 2px var(--ultra); }
+/* P4: com o foco no player (pelo clique também), o contorno diz que as teclas J K L, I O e 1 0 valem ali */
+.pr-decup:focus, .pr-decup:has(.pr-decup-linha:focus, .pr-decup-topo button:focus) { box-shadow: var(--sombra-leve), 0 0 0 2px var(--ultra); }
 .pr-decup-topo { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(220px, 1fr); gap: 16px; align-items: start; }
 @media (max-width: 900px) { .pr-decup-topo { grid-template-columns: minmax(0, 1fr); } }
 .pr-decup-video { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: var(--marca-fundo); display: grid; place-items: center; }

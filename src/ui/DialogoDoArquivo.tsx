@@ -138,6 +138,7 @@ interface Props {
 
 export function DialogoDoArquivo({ arquivo, dados: inicial, caminho: caminhoInicial, referencias, gravar, fechar }: Props) {
   const [dados, setDados] = useState<DadosDoArquivo>(inicial);
+  const formulario = useRef<HTMLFormElement>(null);
   // a pasta: o nome do arquivo vem sempre no fim, fraquinho (Jean, 19/12); o caminho colado com o nome não dobra
   const [pasta, setPasta] = useState(() => pastaSemONome(caminhoInicial, inicial.nome));
   const caminho = caminhoComONome(pasta, inicial.nome);
@@ -164,11 +165,19 @@ export function DialogoDoArquivo({ arquivo, dados: inicial, caminho: caminhoInic
         </button>
       </div>
       <form
+        ref={formulario}
         className="dialogo-do-arquivo-corpo"
         onSubmit={(e) => {
           e.preventDefault();
-          if (vazio) return;
+          // P5 (teste de uso, 19/12/2026): o Gravar fica sempre ativo; sem caminho, leva o cursor ao campo vazio
+          if (vazio) return void e.currentTarget.querySelector<HTMLElement>('.dialogo-do-arquivo-caminho textarea, .dialogo-do-arquivo-caminho input')?.focus();
           gravar(caminho.trim(), dados);
+        }}
+        onKeyDown={(e) => {
+          // P5: o Enter no caminho grava (o campo sai de si no Enter; a lista de sugestões aberta fica com o Enter dela)
+          const campo = e.target as HTMLElement;
+          if (e.key !== 'Enter' || e.shiftKey || !campo.closest('.dialogo-do-arquivo-caminho')) return;
+          setTimeout(() => document.activeElement !== campo && formulario.current?.requestSubmit(), 0);
         }}
       >
         <div className="dialogo-do-arquivo-topo">
@@ -198,7 +207,7 @@ export function DialogoDoArquivo({ arquivo, dados: inicial, caminho: caminhoInic
           <button type="button" className="botao-texto" onClick={fechar}>
             Cancelar
           </button>
-          <button type="submit" className="botao primario" disabled={vazio}>
+          <button type="submit" className="botao primario">
             Gravar
           </button>
         </div>
