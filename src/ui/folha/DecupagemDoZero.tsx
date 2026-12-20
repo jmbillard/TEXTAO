@@ -99,6 +99,7 @@ interface PosicaoNaFolha {
   after: (d: number) => number;
 }
 interface EditorNaFolha {
+  isEditable: boolean;
   state: { selection: { $from: PosicaoNaFolha }; doc: { resolve: (pos: number) => PosicaoNaFolha; nodeAt: (pos: number) => { nodeSize: number } | null; content: { size: number } } };
   view: { posAtCoords: (c: { left: number; top: number }) => { pos: number } | null; nodeDOM: (pos: number) => Node | null };
   chain: () => { insertContentAt: (onde: number | { from: number; to: number }, html: string) => { run: () => void } };
@@ -119,6 +120,25 @@ if (typeof document !== 'undefined')
       true,
     );
 const editorDaFolha = () => (document.querySelector('.folha-escrita .ProseMirror') as (Element & { editor?: EditorNaFolha }) | null)?.editor;
+
+/**
+ * Põe o trecho no texto, depois do trecho de `pos` (o soltar) ou do cursor; sem nenhum dos dois, no fim. O trecho vazio
+ * vira ele, e o cursor fica no fim dele. Devolve onde ele começa, ou null no texto que não se edita (#610: quem só lê e a
+ * vista do envio não ganham trecho).
+ */
+export function inserirOTrecho(ed: EditorNaFolha, t: Trecho, pos: number | undefined, comCursor: boolean): number | null {
+  if (!ed.isEditable) return null;
+  const doc = ed.state.doc;
+  const $p = pos !== undefined ? doc.resolve(pos) : comCursor ? ed.state.selection.$from : doc.resolve(Math.max(0, doc.content.size - 1));
+  const d = Math.max(1, $p.depth);
+  // fora de uma linha (o fim depois de uma imagem): no fim do documento
+  const onde = !$p.depth ? doc.content.size : $p.parent.textContent.trim() ? $p.after(d) : { from: $p.before(d), to: $p.after(d) };
+  const inicio = typeof onde === 'number' ? onde : onde.from;
+  ed.chain().insertContentAt(onde, htmlDoTrecho(t)).run();
+  const no = ed.state.doc.nodeAt(inicio);
+  if (no) ed.commands.setTextSelection(inicio + no.nodeSize - 1);
+  return inicio;
+}
 
 function Decupagem({ roteiro, artigo, arquivos }: { roteiro: string; artigo: HTMLElement; arquivos: () => ArquivoDaLista[] }) {
   const naDecupagem = useNaDecupagem();
@@ -326,16 +346,8 @@ function Decupagem({ roteiro, artigo, arquivos }: { roteiro: string; artigo: HTM
   const levar = (t: Trecho, em?: { left: number; top: number }) => {
     const ed = editorDaFolha();
     if (!ed) return;
-    const pos = em ? ed.view.posAtCoords(em)?.pos : undefined;
-    const doc = ed.state.doc;
-    const $p = pos !== undefined ? doc.resolve(pos) : textoTeveCursor ? ed.state.selection.$from : doc.resolve(Math.max(0, doc.content.size - 1));
-    const d = Math.max(1, $p.depth);
-    // fora de uma linha (o fim depois de uma imagem): no fim do documento
-    const onde = !$p.depth ? doc.content.size : $p.parent.textContent.trim() ? $p.after(d) : { from: $p.before(d), to: $p.after(d) };
-    const inicio = typeof onde === 'number' ? onde : onde.from;
-    ed.chain().insertContentAt(onde, htmlDoTrecho(t)).run();
-    const no = ed.state.doc.nodeAt(inicio);
-    if (no) ed.commands.setTextSelection(inicio + no.nodeSize - 1);
+    const inicio = inserirOTrecho(ed, t, em ? ed.view.posAtCoords(em)?.pos : undefined, textoTeveCursor);
+    if (inicio === null) return;
     textoTeveCursor = true;
     if (em) ed.commands.focus();
     const el = ed.view.nodeDOM(inicio);
@@ -388,6 +400,8 @@ function Decupagem({ roteiro, artigo, arquivos }: { roteiro: string; artigo: HTM
   // P17 (teste de uso, 20/12/2026): sem vídeo aberto, só uma faixa fina acima da folha; o player inteiro vem com o vídeo
   // (o .mxf, que o navegador não toca, abre o player para os TCs à mão)
   const faixa = !url;
+  // #610: no texto que não se edita (quem só lê, a vista do envio), o trecho não vai para o texto
+  const podeLevar = !!editorDaFolha()?.isEditable;
   const naoAbre = !tocavel ? 'mxf' : '';
   const daLista = Math.min(ativo, Math.max(0, trechos.length - 1));
   const irAoItem = (i: number) => {
@@ -400,7 +414,7 @@ function Decupagem({ roteiro, artigo, arquivos }: { roteiro: string; artigo: HTM
     const f: Record<string, () => void> = {
       ArrowDown: () => irAoItem(i + 1),
       ArrowUp: () => irAoItem(i - 1),
-      Enter: () => t.usar && levar(t),
+      Enter: () => t.usar && podeLevar && levar(t),
       F2: () => notas.current[i]?.focus(),
     };
     if (!f[e.key] || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -451,8 +465,8 @@ function Decupagem({ roteiro, artigo, arquivos }: { roteiro: string; artigo: HTM
             aria-keyshortcuts="ArrowUp ArrowDown Enter F2"
             onFocus={() => setAtivo(i)}
             onKeyDown={(e) => teclaDoItem(e, t, i)}
-            draggable={t.usar}
-            title={t.usar ? 'Arraste para a folha ou tecle Enter para levar ao texto (F2 escreve a nota)' : 'F2 escreve a nota'}
+            draggable={t.usar && podeLevar}
+            title={t.usar && podeLevar ? 'Arraste para a folha ou tecle Enter para levar ao texto (F2 escreve a nota)' : 'F2 escreve a nota'}
             onDragStart={(e) => {
               e.dataTransfer.setData(TIPO_DO_TRECHO, t.id);
               e.dataTransfer.setData('text/plain', textoDoTrecho(t));
@@ -491,6 +505,7 @@ function Decupagem({ roteiro, artigo, arquivos }: { roteiro: string; artigo: HTM
               {t.usar ? 'Aproveitado' : 'Descartado'}
             </button>
             {t.usar &&
+              podeLevar &&
               (noTexto ? (
                 <span className="pr-decup-no-texto">no texto</span>
               ) : (
