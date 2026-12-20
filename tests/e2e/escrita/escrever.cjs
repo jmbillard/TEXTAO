@@ -160,10 +160,11 @@ async function aMarinaEscreve(navegador, url) {
   await p.waitForSelector('.ficha-do-texto-arquivo.ficha-em-edicao');
   assert.equal(await fonte(), fonteAntes, 'o clique não troca a fonte da ficha');
   assert.equal(await p.locator('.balao-da-ficha').count(), 0, 'o clique no arquivo edita no lugar, sem o balão');
-  // abre a lista com o arquivo citado já nela, e espera a seta dizer que abriu (na rodada inteira, com três partes
-  // juntas, a cópia não achava o botão à vista)
+  // a lista pode já estar aberta: o roteiro nasce no workspace Decupagem, que abre os Arquivos se a troca para a
+  // Escrita chega depois dele (na rodada inteira, com três partes juntas); fechada, abre pela seta
   await p.waitForSelector('.material-do-roteiro .material-item', { state: 'attached' });
-  await p.locator('.material-do-roteiro .prod-grupo-chev[aria-expanded="false"]').click();
+  const fechada = p.locator('.material-do-roteiro .prod-grupo-chev[aria-expanded="false"]');
+  if (await fechada.count()) await fechada.click();
   await p.waitForSelector('.material-do-roteiro .prod-grupo-chev[aria-expanded="true"]');
   await p.locator('.material-do-roteiro .material-item button[aria-label^="Copiar"], .material-do-roteiro .material-item button[title^="Copiar"]').first().click();
   await p.waitForFunction((c) => navigator.clipboard.readText().then((t) => t === c), CAMINHO, { timeout: 3000 });
