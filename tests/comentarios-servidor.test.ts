@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { criarCadastros } from '../servidor/cadastros.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
+import { darPapel } from './fixtures/papeis';
 
 const ENV = {
   TEABLE_URL: 'http://teable:3000',
@@ -47,6 +48,7 @@ interface Comentario {
 describe('os comentários do Roteiro escrito (#192)', () => {
   let servidor: Server;
   let base = '';
+  let db: Parameters<typeof darPapel>[0];
   const como = (email: string) => (caminho: string, init: RequestInit = {}) =>
     fetch(base + caminho, { ...init, headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json', ...init.headers } });
   const marina = como('marina.teles@empresa.com'); // redatora, a autora
@@ -63,7 +65,8 @@ describe('os comentários do Roteiro escrito (#192)', () => {
   const avisos = async (quem: Quem) => ((await (await quem('/api/avisos')).json()) as { roteiros: Record<string, { n: number; mencao: boolean }> }).roteiros;
 
   beforeAll(async () => {
-    const app = criarApp({ db: abrirBanco(':memory:'), env: {}, cadastros: criarCadastros(ENV, { buscar }) });
+    db = abrirBanco(':memory:');
+    const app = criarApp({ db, env: {}, cadastros: criarCadastros(ENV, { buscar }) });
     servidor = createServer(app);
     servidor.on('upgrade', app.upgrade);
     await new Promise<void>((ok) => servidor.listen(0, ok));
@@ -260,5 +263,48 @@ describe('os comentários do Roteiro escrito (#192)', () => {
     await davi(`/api/roteiros/coment-equipe-1/comentarios/${c.id}/editar`, { method: 'POST', body: JSON.stringify({ texto: '@Edição, o corte do fim; @Júlio Pires, a locução' }) });
     expect((await avisos(julio))['coment-equipe-1']).toEqual({ n: 1, mencao: true });
     expect((await avisos(caio))['coment-equipe-1']).toEqual({ n: 1, mencao: true });
+  });
+
+  describe('#610: as mensagens apagadas', () => {
+    const acao = (quem: Quem, id: string, cid: string, a: string, corpo?: Record<string, unknown>) =>
+      quem(`/api/roteiros/${id}/comentarios/${cid}/${a}`, { method: 'POST', ...(corpo ? { body: JSON.stringify(corpo) } : {}) });
+
+    it('o comentário apagado que ficou por causa das respostas se resolve', async () => {
+      await comecar(marina, 'coment-610-resolver');
+      const c = (await (await comentar(marina, 'coment-610-resolver', { texto: 'Trocar o nome', ancora: ANCORA })).json()).comentario as Comentario;
+      await comentar(julio, 'coment-610-resolver', { texto: 'feito', fio: c.id });
+      expect((await acao(marina, 'coment-610-resolver', c.id, 'apagar')).status).toBe(200);
+      expect((await acao(marina, 'coment-610-resolver', c.id, 'resolver')).status).toBe(200);
+      expect((await lerComentarios(caio, 'coment-610-resolver')).comentarios[0].resolvido?.por.email).toBe('marina.teles@empresa.com');
+    });
+
+    it('o desfazer do apagar devolve os avisos da menção', async () => {
+      await comecar(marina, 'coment-610-avisos');
+      const c = (await (await comentar(davi, 'coment-610-avisos', { texto: '@Júlio Pires, olhe isso', ancora: ANCORA })).json()).comentario as Comentario;
+      expect((await avisos(julio))['coment-610-avisos']).toEqual({ n: 1, mencao: true });
+      expect((await acao(davi, 'coment-610-avisos', c.id, 'apagar')).status).toBe(200);
+      expect(await avisos(julio)).not.toHaveProperty('coment-610-avisos');
+      expect((await acao(davi, 'coment-610-avisos', c.id, 'desapagar')).status).toBe(200);
+      expect((await avisos(julio))['coment-610-avisos']).toEqual({ n: 1, mencao: true });
+      expect((await lerComentarios(julio, 'coment-610-avisos')).novos).toEqual({ [c.id]: 'mencao' });
+    });
+
+    it('a resposta ao comentário apagado sem respostas é recusada (ele não volta como "apagado")', async () => {
+      await comecar(marina, 'coment-610-resposta');
+      const c = (await (await comentar(marina, 'coment-610-resposta', { texto: 'Trocar o nome', ancora: ANCORA })).json()).comentario as Comentario;
+      expect((await acao(marina, 'coment-610-resposta', c.id, 'apagar')).status).toBe(200);
+      expect((await comentar(julio, 'coment-610-resposta', { texto: 'atrasado', fio: c.id })).status).toBe(404);
+      expect((await lerComentarios(caio, 'coment-610-resposta')).comentarios).toEqual([]);
+    });
+
+    it('quem perdeu a permissão de comentar não corrige nem apaga a própria mensagem', async () => {
+      await comecar(marina, 'coment-610-permissao');
+      const c = (await (await comentar(davi, 'coment-610-permissao', { texto: 'isso', ancora: ANCORA })).json()).comentario as Comentario;
+      expect((await chefe('/api/configuracao/papeis', { method: 'POST', body: JSON.stringify({ acao: 'criar', nome: 'Só vê', permissoes: ['ver'] }) })).status).toBe(200);
+      darPapel(db, 'davi.rocha@empresa.com', 'so-ve');
+      expect((await acao(davi, 'coment-610-permissao', c.id, 'editar', { texto: 'mudei' })).status).toBe(403);
+      expect((await acao(davi, 'coment-610-permissao', c.id, 'apagar')).status).toBe(403);
+      expect((await lerComentarios(caio, 'coment-610-permissao')).comentarios.map((x) => x.texto)).toEqual(['isso']);
+    });
   });
 });

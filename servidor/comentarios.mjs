@@ -67,6 +67,8 @@ export function criarComentarios(db) {
     mudarOSugerido: db.prepare('UPDATE comentarios SET sugerido = ? WHERE id = ? AND decisao IS NULL'),
     doLote: db.prepare('SELECT id, decisao FROM comentarios WHERE roteiro_id = ? AND lote = ? AND autor_email = ? AND sugerido IS NOT NULL'),
     temResposta: db.prepare('SELECT 1 FROM comentarios WHERE fio = ? LIMIT 1'),
+    // #610: a resposta que se vê (a apagada não segura o comentário de cima no fio)
+    temRespostaVisivel: db.prepare('SELECT 1 FROM comentarios WHERE fio = ? AND roteiro_id = ? AND apagado_em IS NULL LIMIT 1'),
     apagar: db.prepare('DELETE FROM comentarios WHERE id = ? AND decisao IS NULL'),
     // P7: a mensagem corrigida e a apagada pela pessoa que a escreveu (a sugestão não entra: ela se decide)
     editar: db.prepare('UPDATE comentarios SET texto = ?, editado_em = ? WHERE id = ? AND roteiro_id = ? AND sugerido IS NULL AND apagado_em IS NULL'),
@@ -75,12 +77,13 @@ export function criarComentarios(db) {
     decidir: db.prepare('UPDATE comentarios SET decisao = ?, resolvido_em = ?, resolvido_email = ?, resolvido_nome = ? WHERE id = ? AND sugerido IS NOT NULL'),
     avisar: db.prepare('INSERT OR IGNORE INTO avisos_de_comentario (email, comentario_id, roteiro_id, motivo, criado_em) VALUES (?, ?, ?, ?, ?)'),
     visto: db.prepare('UPDATE avisos_de_comentario SET visto_em = ? WHERE email = ? AND roteiro_id = ? AND visto_em IS NULL'),
-    novos: db.prepare('SELECT comentario_id, motivo FROM avisos_de_comentario WHERE email = ? AND roteiro_id = ? AND visto_em IS NULL'),
+    // #610: o aviso da mensagem apagada fica guardado (o desfazer o devolve), mas não conta
+    novos: db.prepare('SELECT a.comentario_id, a.motivo FROM avisos_de_comentario a JOIN comentarios c ON c.id = a.comentario_id WHERE a.email = ? AND a.roteiro_id = ? AND a.visto_em IS NULL AND c.apagado_em IS NULL'),
     naoVistos: db.prepare(
-      `SELECT roteiro_id, COUNT(*) AS n, MAX(motivo = 'mencao') AS mencao FROM avisos_de_comentario WHERE email = ? AND visto_em IS NULL GROUP BY roteiro_id`,
+      `SELECT a.roteiro_id, COUNT(*) AS n, MAX(a.motivo = 'mencao') AS mencao FROM avisos_de_comentario a JOIN comentarios c ON c.id = a.comentario_id WHERE a.email = ? AND a.visto_em IS NULL AND c.apagado_em IS NULL GROUP BY a.roteiro_id`,
     ),
     naoVistosComOTexto: db.prepare(
-      `SELECT a.roteiro_id, c.autor_nome, c.autor_email, c.texto, c.sugerido, c.criado_em FROM avisos_de_comentario a JOIN comentarios c ON c.id = a.comentario_id WHERE a.email = ? AND a.visto_em IS NULL ORDER BY c.criado_em, c.rowid`,
+      `SELECT a.roteiro_id, c.autor_nome, c.autor_email, c.texto, c.sugerido, c.criado_em FROM avisos_de_comentario a JOIN comentarios c ON c.id = a.comentario_id WHERE a.email = ? AND a.visto_em IS NULL AND c.apagado_em IS NULL ORDER BY c.criado_em, c.rowid`,
     ),
   };
 
@@ -130,13 +133,12 @@ export function criarComentarios(db) {
     resolver: (id, por, em) => q.resolver.run(em, por.email, por.nome, id),
     /** P7: a pessoa corrige a mensagem dela (o servidor confere que é dela). @returns se mudou */
     editar: (roteiro, id, texto, em) => q.editar.run(texto, em, id, roteiro).changes > 0,
-    /** P7: a pessoa apaga a mensagem dela; o desfazer a traz de volta (`desapagar`). Os avisos dela somem. */
-    apagar(roteiro, id, em) {
-      const n = q.apagarAMensagem.run(em, id, roteiro).changes;
-      if (n) db.prepare('DELETE FROM avisos_de_comentario WHERE comentario_id = ?').run(id);
-      return n > 0;
-    },
+    /** P7: a pessoa apaga a mensagem dela; o desfazer a traz de volta (`desapagar`), com os avisos dela, que enquanto isso
+        não contam (#610). */
+    apagar: (roteiro, id, em) => q.apagarAMensagem.run(em, id, roteiro).changes > 0,
     desapagar: (roteiro, id) => q.desapagar.run(id, roteiro).changes > 0,
+    /** #610: o comentário tem resposta que se vê (o apagado com resposta continua no fio). */
+    temResposta: (roteiro, id) => !!q.temRespostaVisivel.get(id, roteiro),
     /** Os avisos de uma mensagem que já existe (P7: quem passou a ser citado na correção). */
     avisarDe(roteiro, id, avisos, em) {
       for (const a of avisos) q.avisar.run(a.email, id, roteiro, a.motivo, em);

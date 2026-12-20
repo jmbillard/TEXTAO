@@ -8421,6 +8421,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // P7 (teste de uso, 19/12/2026): quem escreveu corrige ou apaga a própria mensagem (o comentário ou a resposta)
       if (c && (acao === 'editar' || acao === 'apagar' || acao === 'desapagar')) {
         if (c.autor.email !== eu.email || c.sugestao) return json(res, 403, { erro: 'Só quem escreveu a mensagem a corrige ou apaga.' });
+        if (!pode(eu, 'comentar')) return json(res, 403, { erro: 'Quem não tem a permissão de comentar só lê os comentários.' });
         if (acao === 'editar') {
           if (!podeMexerNaMensagem(c, eu.email)) return json(res, 404, { erro: 'Essa mensagem não existe mais.' });
           const corpo = (await lerCorpo(req, 64 * 1024, 'Comentário')) ?? {};
@@ -8438,7 +8439,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         avisarComentarios(id, eu);
         return json(res, 200, { comentario: comentarios.um(id, cid) });
       }
-      if (!c || c.fio || c.apagado) return json(res, 404, { erro: 'Esse comentário não existe mais.' });
+      // #610: o apagado que ficou no fio por causa das respostas ainda se resolve
+      if (!c || c.fio || (c.apagado && !comentarios.temResposta(id, cid))) return json(res, 404, { erro: 'Esse comentário não existe mais.' });
       // a sugestão da revisão (#196) se aceita ou se recusa, por quem escreve (e só ele a reabre, no desfazer)
       if (c.sugestao || acao === 'aceitar' || acao === 'recusar') {
         if (!c.sugestao) return json(res, 400, { erro: 'Isto é um comentário: ele se resolve.' });
@@ -8482,7 +8484,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     let ancora = null;
     if (corpo.fio) {
       const pai = comentarios.um(id, String(corpo.fio));
-      if (!pai || pai.fio) return json(res, 404, { erro: 'Esse comentário não existe mais.' });
+      // #610: a resposta não traz de volta, como "apagado", o comentário apagado que não tinha resposta
+      if (!pai || pai.fio || (pai.apagado && !comentarios.temResposta(id, pai.id))) return json(res, 404, { erro: 'Esse comentário não existe mais.' });
       fio = pai.id;
     } else {
       ancora = ancoraValida(corpo.ancora);
