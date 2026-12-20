@@ -597,7 +597,7 @@ function Decupagem({ roteiro, artigo, arquivos }: { roteiro: string; artigo: HTM
           </div>
           <div className="pr-decup-acoes">
             <button type="button" className="botao" title="Aproveitar o pedaço entre a entrada e a saída (1)" disabled={!escolhido} onClick={() => marcar(true)}>
-              <Icone nome="certo" tam={14} traco={2.2} /> Aproveitar <kbd>1</kbd>
+              <Icone nome="mais" tam={14} traco={2.2} /> Aproveitar <kbd>1</kbd>
             </button>
             <button type="button" className="botao-texto" title="Descartar o pedaço entre a entrada e a saída (0)" disabled={!escolhido} onClick={() => marcar(false)}>
               Descartar <kbd>0</kbd>

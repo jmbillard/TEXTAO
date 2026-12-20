@@ -35,10 +35,10 @@ const FOLHA: { id: Folha; nome: string; icone: NomeIcone; dica: string }[] = [
 /* Os workspaces do editor (Jean, 19/12: "um para a decupagem, um para escrita e marcação dos metadados e um para a
    revisão geral (incluindo gramática)"; o seletor na Dock, que fica à vista também no modo Folha). Cada um arruma a
    folha e a lateral com o que já existe; o que for de cada um continua livre para mudar depois. */
-const WORKSPACES: { id: Workspace; nome: string; icone: NomeIcone; dica: string }[] = [
-  { id: 'decupagem', nome: 'Decupagem', icone: 'decupagem', dica: 'Decupagem: as Colunas, com os Arquivos e a Decupagem abertos; a barra da seleção só com o timecode (TC) e o arquivo (Alt+1)' },
+export const WORKSPACES: { id: Workspace; nome: string; icone: NomeIcone; dica: string }[] = [
+  { id: 'decupagem', nome: 'Decupagem', icone: 'reguaEntreEntradaESaida', dica: 'Decupagem: as Colunas, com os Arquivos e a Decupagem abertos; a barra da seleção só com o timecode (TC) e o arquivo (Alt+1)' },
   { id: 'escrita', nome: 'Escrita', icone: 'pena', dica: 'Escrita e metadados: o texto, a claquete, o tempo e as artes (Alt+2)' },
-  { id: 'revisao', nome: 'Revisão', icone: 'certo', dica: 'Revisão geral: a folha em páginas e os comentários (Alt+3)' },
+  { id: 'revisao', nome: 'Revisão', icone: 'oculos', dica: 'Revisão geral: a folha em páginas e os comentários (Alt+3)' },
 ];
 /** As listas escondidas em cada workspace (as outras à vista). */
 const ESCONDIDAS_NO: Record<Workspace, string[]> = { decupagem: ['claquete', 'tempo', 'artes'], escrita: [], revisao: ['arquivos', 'decupagem'] };

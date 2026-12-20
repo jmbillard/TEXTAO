@@ -175,6 +175,9 @@ const D = {
   timecode: 'M4 6.5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z M7 10v4 M10 10v4 M12 11h.01 M12 13h.01 M14 10v4 M17 10v4',
   divisao: 'M4 7h16 M4 17h16 M3 12h3 M9 12h6 M18 12h3',
   moverColuna: 'M3.5 5h5v14h-5z M15.5 5h5v14h-5z M10 12h4 M12.5 10.5L14 12l-1.5 1.5',
+  // os workspaces do editor de roteiro (#610): os óculos da Revisão e a régua entre a entrada e a saída da Decupagem
+  oculos: 'M3 14a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0 M14 14a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0 M10 13.5a2 2 0 0 1 4 0 M3.3 12.7L5.5 6.5 M20.7 12.7L18.5 6.5',
+  reguaEntreEntradaESaida: 'M3.5 6v12 M3.5 6h2 M3.5 18h2 M20.5 6v12 M20.5 6h-2 M20.5 18h-2 M8 12h8 M8 10v4 M12 10.75v2.5 M16 10v4',
   complemento: 'M9 5c-2.5 2-3.5 4.5-3.5 7s1 5 3.5 7 M15 5c2.5 2 3.5 4.5 3.5 7s-1 5-3.5 7',
 } as const;
 
