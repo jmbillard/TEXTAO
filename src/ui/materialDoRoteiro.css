@@ -43,3 +43,53 @@
   .pagina-escrita:not(.modo-folha) .escrita > .escrita-lado[data-edicao] > * { order: -2; }
   .pagina-escrita:not(.modo-folha) .escrita > .escrita-lado[data-edicao] > .claquete-da-escrita { order: -1; }
 }
+
+/* O tamanho do arquivo adicionado (19/12/2026), depois do nome; o adicionar arquivo no fim da lista, que também
+   recebe o arquivo largado em cima dela. */
+.material-tamanho { margin-left: 8px; font: 400 11.5px/1.3 var(--sans); color: var(--tinta3); white-space: nowrap; }
+.material-corpo { border-radius: 8px; transition: background-color 0.14s var(--suave); }
+.material-corpo[data-sobre] { background: color-mix(in srgb, var(--ultra) 10%, transparent); outline: 1.5px dashed var(--ultra); outline-offset: 2px; }
+.material-adicionar { padding: 8px 0 2px; }
+.material-lista + .material-adicionar, .material-vazio + .material-adicionar { border-top: 1px solid var(--regua); }
+.material-adicionar-botao { position: relative; display: inline-flex; align-items: center; gap: 6px; }
+/* P25 (teste de uso, 19/12/2026): o alvo do clique com 28 px de altura */
+.material-adicionar-botao::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: max(100%, 28px); translate: 0 -50%; }
+@media (prefers-reduced-motion: reduce) { .material-corpo { transition: none; } }
+.material-tirar { flex: none; color: var(--tinta3); }
+/* o registrado que ainda não está no texto (19/12/2026): a etiqueta "fora do texto" depois do nome; o item se arrasta
+   para a folha (o caminho entra onde soltar) ou entra no cursor pelo "Citar no texto" */
+.material-fora, .material-vezes { margin-left: 8px; font: 500 11px/1.3 var(--sans); color: var(--tinta3); white-space: nowrap; }
+.material-item[draggable='true'] { cursor: grab; }
+.material-item[draggable='true']:active { cursor: grabbing; }
+.material-citar { flex: none; color: var(--tinta3); }
+
+/* O arquivo em popup (DialogoDoArquivo, 19/12/2026): a miniatura 16:9 (ou a moldura vazia com o ícone do vídeo), os
+   dados que o navegador leu e o caminho na rede. */
+.dialogo-do-arquivo-corpo { display: grid; gap: 16px; margin-top: 10px; }
+.dialogo-do-arquivo-topo { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 18px; align-items: start; }
+.arquivo-miniatura { position: relative; border-radius: 10px; overflow: hidden; background: var(--mesa); color: var(--tinta3); box-shadow: inset 0 0 0 1px var(--regua); }
+/* o quadro: sempre 16:9, com o vídeo, a imagem ou o ícone no meio */
+.arquivo-miniatura-quadro { position: relative; aspect-ratio: 16 / 9; display: grid; place-items: center; border-radius: inherit; overflow: hidden; }
+.arquivo-miniatura-quadro > * { grid-area: 1 / 1; }
+.arquivo-miniatura :is(video, img) { width: 100%; height: 100%; object-fit: contain; background: var(--marca-fundo); }
+.arquivo-miniatura[data-vazia] :is(video, img) { position: absolute; opacity: 0; pointer-events: none; }
+/* a moldura de filme (Jean, 19/12): a película escura com os furos nas laterais, em volta do quadro do vídeo e do quadro
+   vazio (o .mxf e o resto, com o ícone dentro). A película só tem folga: o quadro fica no meio, com a mesma folga em
+   cima e embaixo */
+.arquivo-miniatura[data-filme] { padding: 8px 19px; background: var(--marca-fundo); color: color-mix(in srgb, var(--marca-letra) 55%, transparent); box-shadow: none; }
+.arquivo-miniatura[data-filme] > .arquivo-miniatura-quadro { border-radius: 2px; }
+.arquivo-miniatura[data-filme]::before, .arquivo-miniatura[data-filme]::after { content: ''; position: absolute; top: 6px; bottom: 6px; width: 6px; border-radius: 1px;
+  background: repeating-linear-gradient(180deg, color-mix(in srgb, var(--marca-letra) 70%, transparent) 0 5px, transparent 5px 10px); }
+.arquivo-miniatura[data-filme]::before { left: 6.5px; }
+.arquivo-miniatura[data-filme]::after { right: 6.5px; }
+.dialogo-do-arquivo-cabeca { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.dialogo-do-arquivo-cabeca > .botao-icone { flex: none; margin: -2px -6px 0 0; }
+.dialogo-do-arquivo-nome { margin: 0 0 8px; font: 500 14px/1.35 var(--mono); overflow-wrap: anywhere; }
+.dialogo-do-arquivo-dados dl { margin: 0; display: grid; gap: 4px; }
+.dialogo-do-arquivo-dados dl > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px; font: 400 13px/1.4 var(--sans); }
+.dialogo-do-arquivo-dados dt { color: var(--tinta3); }
+.dialogo-do-arquivo-dados dd { margin: 0; color: var(--tinta); font-variant-numeric: tabular-nums; }
+.dialogo-do-arquivo-aviso { display: flex; align-items: center; gap: 6px; margin: -6px 0 0; font: 400 12.5px/1.4 var(--sans); color: var(--falta); }
+.dialogo-do-arquivo-aviso svg { flex: none; }
+.dialogo-do-arquivo-acoes { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+@media (max-width: 600px) { .dialogo-do-arquivo-topo { grid-template-columns: minmax(0, 1fr); } }

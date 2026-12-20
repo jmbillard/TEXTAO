@@ -158,7 +158,7 @@ async function naFolhaVazia(navegador, s, { tema, sufixo, celular }) {
       .sort((a, b) => a.caixa.top - b.caixa.top || a.caixa.left - b.caixa.left)
       .map((c) => c.rotulo),
   );
-  assert.deepEqual(ordem, [...(celular ? ['Claquete'] : []), 'Atração', 'Redator', 'Praça', 'Duração'], `${sufixo}: os campos na ordem do computador`);
+  assert.deepEqual(ordem, [...(celular ? ['Claquete'] : []), 'Atração', 'Redator', 'Praça', 'Duração', 'Classificação'], `${sufixo}: os campos na ordem do computador`);
   await capturar(p, `07-a-partir-do-ultimo-feito-${sufixo}`);
   assert.deepEqual(erros, []);
   await ctx.close();

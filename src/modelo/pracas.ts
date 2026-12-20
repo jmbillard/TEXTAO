@@ -183,6 +183,15 @@ export function pracaEscritaNoNome(claquete: string, pracas: readonly Praca[] = 
   return (pelaRegra ?? peloTambem)?.sigla ?? null;
 }
 
+/**
+ * A praça que a folha de escrita propõe quando o roteiro ainda não tem uma (19/12/2026, proposta aprovada pelo usuário):
+ * a que a claquete do título escreve (RIO vira RJ) ou, sem ela, a única praça de quem escreve. Sem nenhuma das duas,
+ * nada: a praça padrão não entra sozinha, porque a escolha continua sendo de quem escreve.
+ */
+export function pracaProposta(titulo: string, minhas: readonly string[] | null, pracas: readonly Praca[] = pracasRegistradas()): string | null {
+  return pracaEscritaNoNome(titulo, pracas) ?? (minhas?.length === 1 ? minhas[0] : null);
+}
+
 /* ---------- a regra da praça no card (#282) ---------- */
 
 /** O que a regra da praça olha no card: a claquete, as etiquetas do card no Trello e se ele foi criado pela prévia. */

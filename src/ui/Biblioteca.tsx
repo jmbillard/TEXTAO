@@ -516,7 +516,7 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
         {menuDoApelido}
         {tirar && (
           <button type="button" className="card-lixo" title="Tirar da fila (o card no Trello continua lá)" aria-label={`Tirar ${claquete} da fila`} onClick={tirar}>
-            <Icone nome="fechar" tam={11} traco={2.4} />
+            <Icone nome="lixo" tam={11} traco={2.4} />
           </button>
         )}
       </div>
@@ -589,7 +589,7 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
       )}
       {tirar && (
         <button type="button" className="card-lixo" title="Tirar da fila (o card no Trello continua lá)" aria-label={`Tirar ${claquete} da fila`} onClick={tirar}>
-          <Icone nome="fechar" tam={11} traco={2.4} />
+          <Icone nome="lixo" tam={11} traco={2.4} />
         </button>
       )}
       {menuDoApelido}

@@ -13,7 +13,7 @@
 // Quem só lê: o "?" sem os atalhos de escrever (/, Tab, Ctrl+U), com o Ctrl+Alt+M.
 //
 // O "/comentario": abre a escolha "Recado para… edição / produção / arte" ou "Comentário sobre o texto". O recado vira o
-// trecho do tipo (edição, produção ou o recado para a arte); o comentário abre o fio (#192) no trecho.
+// trecho do tipo (edição, produção ou o recado para o design); o comentário abre o fio (#192) no trecho.
 //
 // Com CAPTURAS=pasta, grava as capturas (densidade 2) e o vídeo do recolher (computador, claro).
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) PARTE=artes-recolher npm run e2e:escrita
@@ -23,7 +23,7 @@ const { mkdirSync, readdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { letraAMao, textosInclinados, semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
 
-const { LIA, MARINA, subirEscrita } = require('./comum.cjs');
+const { novoRoteiroNaEscrita, subirEscrita, LIA, MARINA } = require('./comum.cjs');
 let chromium, devices;
 try {
   ({ chromium, devices } = require('playwright'));
@@ -93,6 +93,7 @@ async function recolherNaFolha(navegador, s) {
   const { ctx, p, erros } = await entrar(navegador, s.url, '#/redator', MARINA, { viewport: { width: 1440, height: 900 }, colorScheme: 'light', ...video });
   await p.waitForSelector('.roteiros-escritos');
   await p.click('.novo-roteiro');
+  await novoRoteiroNaEscrita(p);
   await p.waitForFunction(() => document.activeElement?.closest('.texto-escrita') !== null);
   const id = /#\/roteiros\/([\w-]+)$/.exec(p.url())[1];
   await p.keyboard.type('NESTE SÁBADO, A BRASA DECIDE.', devagar);
@@ -193,7 +194,7 @@ async function recolherNaFolha(navegador, s) {
   return id;
 }
 
-/** O "/comentario" na folha: a escolha do recado (edição, produção, arte) ou do comentário sobre o texto. */
+/** O "/comentario" na folha: a escolha do recado (edição, produção, design) ou do comentário sobre o texto. */
 async function perguntaQualDosDois(p) {
   const fim = async () => {
     await p.locator('.texto-escrita p').last().click();
@@ -214,7 +215,7 @@ async function perguntaQualDosDois(p) {
   assert.equal(opcoes.length, 4, 'as quatro escolhas');
   assert.match(opcoes[0], /edição/);
   assert.match(opcoes[1], /produção/);
-  assert.match(opcoes[2], /arte/);
+  assert.match(opcoes[2], /design/, 'o Recado para o design (antes, para a arte)');
   assert.match(opcoes[3], /Comentário sobre o texto/);
   assert.match(await p.locator('.menu-do-comentario').innerText(), /Recado para…/i);
   await semUnha(p, 'a escolha do /comentario', '.artes-que-recolhem, .artes-que-recolhem *, .menu *, .popover *');
@@ -225,7 +226,7 @@ async function perguntaQualDosDois(p) {
   assert.equal((await tipos(p)).at(-1), 'edicao', 'o recado para a edição é o trecho de edição');
   assert.equal(await p.locator('.texto-escrita p').last().innerText(), 'Abrir no plano da grelha', 'o "/comentario" saiu do texto');
 
-  // o recado para a arte, pelo número
+  // o recado para o design, pelo número
   await fim();
   await p.keyboard.press('Enter');
   await p.keyboard.type('A cartela entra com o logo novo', devagar);
@@ -234,8 +235,8 @@ async function perguntaQualDosDois(p) {
   await p.waitForSelector('.menu-do-comentario');
   await p.keyboard.press('3');
   await p.waitForSelector('.menu-do-comentario', { state: 'detached' });
-  assert.equal((await tipos(p)).at(-1), 'comentario', 'o recado para a arte');
-  assert.match(await p.locator('.margem-dos-tipos .tipo-na-margem').last().innerText(), /RECADO/);
+  assert.equal((await tipos(p)).at(-1), 'comentario', 'o recado para o design');
+  assert.match(await p.locator('.margem-dos-tipos .tipo-na-margem').last().innerText(), /DESIGN/);
 
   // o recado para a produção, pela seta
   await fim();
@@ -273,7 +274,9 @@ async function perguntaQualDosDois(p) {
   await capturar(p, '06-comentario-sobre-o-texto');
   await p.keyboard.type('Dá para trocar "decide" por "manda"?', devagar);
   await p.keyboard.press('Enter');
-  await p.waitForSelector('.escrita-comentar-conta');
+  await p.getByText('Dá para trocar "decide" por "manda"?').first().waitFor();
+  // 19/12/2026: quem escreve não tem o Comentar no topo (comenta pelo clique direito, pelo atalho e pelo "/comentario")
+  assert.equal(await p.locator('.escrita-barra .escrita-comentar').count(), 0, 'sem o Comentar no topo de quem escreve');
   await salvou(p);
 }
 
@@ -336,7 +339,8 @@ async function recolherNaRevisao(navegador, s) {
   const ordem = await p.locator('.lado > .bloco-que-recolhe').evaluateAll((es) => es.map((e) => e.getAttribute('aria-label')));
   assert.ok(ordem.indexOf('Para revisar') >= 0 && ordem.indexOf('Para revisar') < ordem.indexOf('Artes'), `o Para revisar antes das Artes (${ordem.join(', ')})`);
   assert.match(await p.locator('.lado .para-revisar .cabeca-estado').innerText(), /antes de mandar para a arte/);
-  await p.click('.lado .para-revisar > .hoje-bloco-cabeca');
+  // o clique no título da cabeça (no meio dela fica o "?" da ajuda, que abre a explicação)
+  await p.click('.lado .para-revisar > .hoje-bloco-cabeca h2');
   await p.waitForSelector('.lado .para-revisar[data-recolhida]');
   await semUnha(p, 'o Para revisar', '.lado .para-revisar, .lado .para-revisar *');
   assert.deepEqual(erros, []);
@@ -348,9 +352,9 @@ async function soLendo(navegador, s, id) {
   const { ctx, p, erros } = await entrar(navegador, s.url, `#/roteiros/${id}`, DAVI, { viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
   await p.waitForSelector('.escrita-so-lendo');
   await p.waitForSelector('.rodape-da-escrita');
-  // #460: os atalhos moram no "?"; no rodapé, só ele
+  // #460: os atalhos moram no "?"; no rodapé, ele e, dos atalhos do workspace (Jean, 19/12), só os de quem lê
   const rodape = await p.locator('.rodape-da-escrita .atalhos-da-escrita').innerText();
-  assert.match(rodape, /^\?\s+atalhos$/);
+  assert.match(rodape, /^\?\s+atalhos\s+Ctrl\+Alt\+M\s+comentar$/);
   await capturar(p, '13-so-lendo-rodape');
   await p.click('.botao-atalhos');
   await p.waitForFunction(() => /Ler o roteiro/i.test(document.querySelector('.atalhos-cartao')?.textContent ?? ''));
@@ -420,7 +424,7 @@ async function principal() {
     for (const email of [LIA, MARINA, DAVI]) await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': email } });
     const id = await recolherNaFolha(navegador, s);
     console.log('✔ a folha: recolher e abrir pelo cabeçalho e pelo Ctrl+Alt+A, a lateral parada, o "?", recarregar e a Folha');
-    console.log('✔ o "/comentario": recado para a edição, a produção e a arte, o Esc e o comentário sobre o texto (o fio)');
+    console.log('✔ o "/comentario": recado para a edição, a produção e o design, o Esc e o comentário sobre o texto (o fio)');
     await recolherNaRevisao(navegador, s);
     console.log('✔ a revisão: a mesma escolha, abre e recolhe igual; o Para revisar num cartão antes das Artes');
     await soLendo(navegador, s, id);

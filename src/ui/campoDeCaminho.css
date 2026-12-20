@@ -42,3 +42,5 @@
 /* o caminho só para ler, em pílulas (a regra das bases) */
 .caminho-em-pilulas { font: 500 12.5px var(--mono); color: var(--tinta2); overflow-wrap: anywhere; }
 .caminho-em-pilulas .pilula-token { color: var(--tinta); }
+/* o sufixo (o nome do arquivo no fim da pasta, 19/12/2026): fraquinho, colado no fim do texto, no espelho transparente */
+.campo-caminho-sufixo { color: var(--tinta3); }

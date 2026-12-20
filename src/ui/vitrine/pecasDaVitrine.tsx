@@ -83,6 +83,8 @@ import { LinhaDoTempoDoCard } from '../LinhaDoTempoDoCard';
 import { ListaDeAchados } from '../ListaDeAchados';
 import { MenuDeContexto } from '../MenuDeContexto';
 import { BotaoNovoRoteiro } from '../MeusRoteiros';
+import { EtapaDaClaquete } from '../EtapaDaClaquete';
+import type { VocabularioDaLinha } from '../../modelo/linhaDaClaquete';
 import { RetratoDaPauta } from '../pecasDaPauta';
 import { CartaoDeExcecao, ValorDeAntes } from '../pecasDaConfiguracao';
 import { Bolinha, FaltaRevisar, ListaDeAlteracoes, MaisArte, PessoaNoCard, PosterDoFilme, ComPosterDoFilme } from '../pecasDoCard';
@@ -502,7 +504,7 @@ function MenusDaFolha() {
         itens={[
           { nome: 'Copiar', icone: 'copiar', atalho: 'Ctrl+C', fazer: nada },
           { nome: 'Arte', icone: 'arte', tipo: 'arte', atalho: 'Ctrl+U', separar: true, grupo: 'Marcar o selecionado', fazer: nada },
-          { nome: 'Timecode', icone: 'relogio', tipo: 'edicao', fazer: nada },
+          { nome: 'Timecode', icone: 'timecode', tipo: 'edicao', fazer: nada },
           ...tipos.map((t, i) => ({ ...t, separar: i === 0, grupo: i === 0 ? 'Tipo do trecho' : undefined, marcado: i === 1, palpite: i === 1, fazer: nada })),
           { nome: 'Selecionar tudo', icone: 'selecionarTudo', atalho: 'Ctrl+A', separar: true, fazer: nada },
         ]}
@@ -642,11 +644,12 @@ function ComparacaoNaVitrine({ cards, titulo = 'Virada na Avenida 31/12 SP' }: {
 const AVISO_BASE = { titulo: 'Virada na Avenida 31/12 SP', praca: 'SP', codigo: 'ca5e', em: '2026-12-14T21:40:00.000Z', url: null, tambem: null } as const;
 const ACOES_DO_AVISO = { fora: { manter: () => {}, apagar: () => {} }, apagar: { tentarDeNovo: () => {}, deixar: () => {} } };
 
+const CAMPOS_FEITOS = (['titulo', 'atracao', 'exibicao', 'praca', 'redator', 'duracao', 'classificacao'] as const).map((id) => ({ id, feito: true }));
 const VAI_DE_EXEMPLO: OQueVai = { claquete: 'VENTO(CENAS)6/12', praca: 'G5', duracao: { seg: 30, palpite: true }, segundos: 29 };
 /** O botão do Mandar com o resumo que ele abre (#460). */
 function ComOResumo({ vai, entrada }: { vai: OQueVai; entrada: Partial<Parameters<typeof resumoDoMandar>[0]> }) {
   const [ancora, setAncora] = useState<DOMRect | null>(null);
-  const resumo = resumoDoMandar({ meta: { titulo: vai.claquete, praca: vai.praca }, siglas: ['G5', 'RJ', 'SP'], segundos: vai.segundos, duracao: vai.duracao, comentariosAbertos: 0, tiposEmPalpite: 0, igualA: null, ...entrada });
+  const resumo = resumoDoMandar({ campos: CAMPOS_FEITOS, segundos: vai.segundos, duracao: vai.duracao, comentariosAbertos: 0, tiposEmPalpite: 0, igualA: null, ...entrada });
   return (
     <>
       <button type="button" className="botao primario" onClick={(e) => setAncora(e.currentTarget.getBoundingClientRect())}>
@@ -808,8 +811,11 @@ const TEMPO_DE_EXEMPLO: TempoDaChamada = {
   total: 26,
   segundos: 26,
   locucao: 17,
-  sonoras: 9,
+  sonoras: 9, edicao: 0,
 };
+
+/** Os nomes fictícios da etapa da claquete na vitrine. */
+const VOCAB_DA_ETAPA: VocabularioDaLinha = { atracoes: [{ nome: 'Programa Fictício', chaves: ['prog'] }], redatores: ['Ana Fictícia'], pracas: [{ sigla: 'RJ', nomes: ['rj'] }, { sigla: 'SP', nomes: ['sp'] }] };
 
 export const VITRINE: Record<string, NaVitrine> = {
   // ---------------------------------------------------------------- fundamentos
@@ -888,8 +894,8 @@ export const VITRINE: Record<string, NaVitrine> = {
   BotaoDeVoltar: { grupo: 'botoes', variacoes: [v('com o destino', () => <BotaoDeVoltar rotulo="Produções" voltar={nada} />)] },
   BotaoNovoRoteiro: {
     grupo: 'botoes',
-    nota: 'Clicar começa um roteiro de verdade: na vitrine, ele fica só à vista.',
-    variacoes: [v('normal', () => <BotaoNovoRoteiro abrir={nada} falhou={nada} />, { inerte: true }), v('ocupado', () => <BotaoNovoRoteiro abrir={nada} falhou={nada} ocupado />, { inerte: true })],
+    nota: 'Clicar abre a etapa da claquete, que começa o roteiro de verdade: na vitrine, ele fica só à vista.',
+    variacoes: [v('normal', () => <BotaoNovoRoteiro comecar={nada} />, { inerte: true }), v('ocupado', () => <BotaoNovoRoteiro comecar={nada} ocupado />, { inerte: true })],
   },
   BotaoDeMudar: { grupo: 'botoes', dentro: 'CardDaTela', nota: PRIVADA('do card das Produções (com as ações de quem pode mudar a etapa)') },
   BotaoDoTamanho: { grupo: 'botoes', sem: PRIVADA('das colunas das Produções') },
@@ -1604,6 +1610,19 @@ export const VITRINE: Record<string, NaVitrine> = {
     ],
   },
   CampoDoCadastro: { grupo: 'campos', variacoes: [v('o campo', () => <CampoDoCadastro rotulo="Título" valor="Filme de Exemplo" guardar={async () => {}} />), v('número', () => <CampoDoCadastro rotulo="Ano" valor="2026" numero guardar={async () => {}} />)] },
+  PecasDaFolha: { grupo: 'campos', sem: 'Moram por cima da folha de escrita aberta (acham a folha, o roteiro e a sala dele pelo que a folha monta): a vitrine não tem a folha nem a sala.' },
+  EtapaDaClaquete: {
+    grupo: 'campos',
+    nota: 'Nomes fictícios no lugar do cadastro. O Seguir não cria nada na vitrine.',
+    variacoes: [
+      v('vazia, com o redator de quem entrou', () => <EtapaDaClaquete vocabulario={VOCAB_DA_ETAPA} redator="Ana Fictícia" seguir={nada} rotuloDoSeguir="Seguir para a decupagem" />),
+      v('o roteiro que volta, preenchido', () => (
+        <EtapaDaClaquete vocabulario={VOCAB_DA_ETAPA} inicial={{ titulo: 'PROG(ESTREIA)', programa: 'Programa Fictício', redator: 'Ana Fictícia', praca: 'RJ', selo: 'A12', duracaoAlvoSeg: 30 }} seguir={nada} rotuloDoSeguir="Seguir para o roteiro" />
+      )),
+    ],
+  },
+  DialogoDoArquivo: { grupo: 'campos', sem: 'Abre a partir de um arquivo escolhido no computador (o File do navegador, com a miniatura lida dele) ou do lápis de um item dos Arquivos da escrita; a vitrine não tem esse arquivo nem a folha.' },
+  NomeLivre: { grupo: 'campos', sem: 'Vive na claquete preta da escrita: o campo claro sobre o preto, e a vitrine da Claquete não monta a escrita com o redator.' },
   EscolhaDeNome: {
     grupo: 'campos',
     variacoes: [
@@ -1797,6 +1816,7 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('a seta na ponta', () => <ComAlternar>{(r, alt) => <CabecaQueRecolhe id="vitrine-cabeca-ponta" corpo="vitrine-corpo-ponta" titulo="Chegou" icone="baixar" n={2} seta="na-ponta" recolhido={r} alternar={alt} />}</ComAlternar>, { largo: true }),
     ],
   },
+  ProgressoDaClaquete: { grupo: 'estado', sem: 'Lê o texto vivo do editor da folha (a duração e a classificação também vêm do texto): só existe com a folha de escrita aberta.' },
   ReguaDoTempo: {
     grupo: 'card',
     variacoes: [
@@ -1828,7 +1848,7 @@ export const VITRINE: Record<string, NaVitrine> = {
     grupo: 'baloes',
     variacoes: [
       v('pronto, com palpites', () => <ComOResumo vai={VAI_DE_EXEMPLO} entrada={{ tiposEmPalpite: 22, duracao: { seg: 30, palpite: true } }} />),
-      v('falta para mandar', () => <ComOResumo vai={{ ...VAI_DE_EXEMPLO, praca: '', segundos: 34, duracao: { seg: 30, palpite: false } }} entrada={{ meta: { titulo: 'VENTO(CENAS)6/12' }, segundos: 34, duracao: { seg: 30, palpite: false }, comentariosAbertos: 2 }} />),
+      v('falta para mandar', () => <ComOResumo vai={{ ...VAI_DE_EXEMPLO, praca: '', segundos: 34, duracao: { seg: 30, palpite: false } }} entrada={{ campos: CAMPOS_FEITOS.map((c) => ({ ...c, feito: c.id !== 'praca' && c.id !== 'redator' })), artesSemTipo: [{ texto: 'SELO NATAL', marca: null }], segundos: 34, duracao: { seg: 30, palpite: false }, comentariosAbertos: 2 }} />),
     ],
   },
   Dobra: {

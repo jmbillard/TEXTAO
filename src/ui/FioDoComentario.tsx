@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as TeclaReact, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as TeclaReact, type MouseEvent, type ReactNode } from 'react';
 import { corDe, iniciais } from '../dados/cores';
-import { mencaoSendoDigitada, pedacosComMencoes, quemCombina, type Comentario, type Quem } from '../modelo/comentarios';
+import { mencaoSendoDigitada, papelDaEquipe, pedacosComMencoes, podeMexerNaMensagem, quemCombina, type Comentario, type Quem } from '../modelo/comentarios';
 import { Icone } from './icones';
 import { BolinhaDeAviso } from './pecas';
 import { haQuantoTempo } from './util';
@@ -16,7 +16,7 @@ import './comentarios.css';
     com as menções destacadas. As opções da conversa do card (#246): `avatar` (a bolinha que abre o balão da pessoa, no
     lugar da bolinha simples), `editado` (a marca depois da hora), `acoes` (editar e apagar, ao lado do nome) e
     `editando` (a caixa de escrever no lugar do texto) e `anexo` (#526: os arquivos, embaixo do texto, que pode faltar). */
-export function ItemDoFio({ c, pessoas, novo, avatar, editado, acoes, editando, anexo }: { c: Comentario; pessoas: Quem[]; novo?: boolean; avatar?: ReactNode; editado?: boolean; acoes?: ReactNode; editando?: ReactNode; anexo?: ReactNode }) {
+export function ItemDoFio({ c, pessoas, novo, avatar, editado, acoes, editando, anexo, corrigir }: { c: Comentario; pessoas: Quem[]; novo?: boolean; avatar?: ReactNode; editado?: boolean; acoes?: ReactNode; editando?: ReactNode; anexo?: ReactNode; corrigir?: () => void }) {
   return (
     <div className="comentario-item">
       {avatar ?? (
@@ -53,8 +53,23 @@ export function ItemDoFio({ c, pessoas, novo, avatar, editado, acoes, editando, 
               <span className="sugestao-apagar"> (apagar)</span>
             )}
           </p>
+        ) : c.apagado ? (
+          <p className="comentario-texto comentario-apagado">mensagem apagada</p>
         ) : (
-        c.texto && <p className="comentario-texto">
+        c.texto && <p
+          className={`comentario-texto${corrigir ? ' comentario-corrigivel' : ''}`}
+          {...(corrigir
+            ? {
+                role: 'button',
+                tabIndex: 0,
+                title: 'Clique para corrigir',
+                onClick: (e: MouseEvent) => (e.stopPropagation(), corrigir()),
+                onKeyDown: (e: TeclaReact) => {
+                  if (e.key === 'Enter') (e.preventDefault(), corrigir());
+                },
+              }
+            : {})}
+        >
           {pedacosComMencoes(c.texto, pessoas).map((p, i) =>
             p.mencao ? (
               <span key={i} className="comentario-mencao">
@@ -69,6 +84,50 @@ export function ItemDoFio({ c, pessoas, novo, avatar, editado, acoes, editando, 
         {anexo}
       </div>
     </div>
+  );
+}
+
+/**
+ * P7 (teste de uso, 19/12/2026): a mensagem do fio que quem escreveu pode corrigir e apagar. A lixeira aparece ao
+ * passar o mouse (ou com o foco) na mensagem da pessoa; o clique no texto dela abre a caixa de corrigir (Enter grava,
+ * Esc desiste). As das outras pessoas são o `ItemDoFio` de sempre. `pode`: o balão está aberto (no fechado, o clique
+ * abre o balão).
+ */
+export function MensagemDoFio({ c, pessoas, novo, eu, pode = true, editar, apagar, avisar }: { c: Comentario; pessoas: Quem[]; novo?: boolean; eu?: string; pode?: boolean; editar: (texto: string) => Promise<void>; apagar: () => void; avisar: (t: string) => void }) {
+  const [editando, setEditando] = useState(false);
+  const minha = pode && podeMexerNaMensagem(c, eu);
+  return (
+    <ItemDoFio
+      c={c}
+      pessoas={pessoas}
+      novo={novo}
+      editado={!!c.editadoEm}
+      corrigir={minha && !editando ? () => setEditando(true) : undefined}
+      acoes={
+        minha && !editando ? (
+          <button type="button" className="botao-icone pequeno mensagem-apagar" aria-label="Apagar a sua mensagem" title="Apagar a sua mensagem" onClick={(e) => (e.stopPropagation(), apagar())}>
+            <Icone nome="lixo" tam={13} traco={1.9} />
+          </button>
+        ) : undefined
+      }
+      editando={
+        editando ? (
+          <CaixaDeComentario
+            pessoas={pessoas}
+            rotulo="Guardar"
+            dica="A sua mensagem…"
+            inicial={c.texto}
+            foco
+            enviar={async (t) => {
+              if (t !== c.texto) await editar(t);
+              setEditando(false);
+            }}
+            cancelar={() => setEditando(false)}
+            avisar={avisar}
+          />
+        ) : undefined
+      }
+    />
   );
 }
 
@@ -240,9 +299,16 @@ export function CaixaDeComentario({
                 citar(p);
               }}
             >
-              <span className="comentario-avatar pequeno" style={{ background: corDe(p.email) }} aria-hidden="true">
-                {iniciais(p.nome)}
-              </span>
+              {papelDaEquipe(p) ? (
+                // P32: a equipe (todo mundo com o papel) tem o ícone de pessoas no lugar das iniciais
+                <span className="comentario-avatar pequeno mencao-equipe" aria-hidden="true">
+                  <Icone nome="pessoas" tam={12} traco={2} />
+                </span>
+              ) : (
+                <span className="comentario-avatar pequeno" style={{ background: corDe(p.email) }} aria-hidden="true">
+                  {iniciais(p.nome)}
+                </span>
+              )}
               {p.nome}
             </li>
           ))}

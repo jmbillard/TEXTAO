@@ -1,8 +1,10 @@
 import { useEffect, type RefObject } from 'react';
 import { linhaDeBase, noPixel } from '../modelo/gradeDosPontos';
+import './pontosDaFolha.css';
 
-/* Os pontos da folha (#460, `pontosDaFolha.css`) presos à grade do texto: mede a fase da grade (o começo do texto e a
-   linha de base da primeira linha) e põe em --pontos-x0 e --pontos-y0 na folha, ou em cada página A4. Mede de novo
+/* Os pontos da folha (#460, `pontosDaFolha.css`) presos à grade do texto: mede a fase da grade (o começo do texto e o
+   alto da primeira linha: cada linha fica no meio entre duas fileiras, 19/12/2026) e põe em --pontos-x0 e --pontos-y0
+   na folha, ou em cada página A4. Mede de novo
    quando o texto, o tipo de um trecho, a visão ou a largura mudam e quando uma animação da folha termina, um quadro
    depois. A linha de imagem e a de trilha (serifa itálica) e a locação têm a linha de base noutra altura: o acerto
    (--acerto-da-serifa, --acerto-da-locacao) as leva até a fileira. */
@@ -20,8 +22,8 @@ const familiaDe = (p: HTMLElement): Familia | null => {
 };
 
 let regua: CanvasRenderingContext2D | null = null;
-/** A linha de base da primeira linha do trecho, na tela, e o começo do texto dele. */
-function baseDe(p: HTMLElement): { x: number; y: number } {
+/** A linha de base da primeira linha do trecho, na tela, o começo do texto dele e o alto da primeira linha. */
+function baseDe(p: HTMLElement): { x: number; y: number; topo: number } {
   const s = getComputedStyle(p);
   regua ??= document.createElement('canvas').getContext('2d');
   let base = parseFloat(s.lineHeight) * 0.75;
@@ -31,7 +33,8 @@ function baseDe(p: HTMLElement): { x: number; y: number } {
     base = linhaDeBase({ entrelinha: parseFloat(s.lineHeight), subida: m.fontBoundingBoxAscent, descida: m.fontBoundingBoxDescent });
   }
   const r = p.getBoundingClientRect();
-  return { x: r.left + parseFloat(s.paddingLeft), y: r.top + parseFloat(s.paddingTop) + parseFloat(s.borderTopWidth) + base };
+  const topo = r.top + parseFloat(s.paddingTop) + parseFloat(s.borderTopWidth);
+  return { x: r.left + parseFloat(s.paddingLeft), y: topo + base, topo };
 }
 
 function escrever(el: HTMLElement, prop: string, valor: number) {
@@ -53,10 +56,14 @@ function medir(folha: HTMLElement) {
       if (outra) escrever(folha, `--acerto-da-${familia}`, dentro(trechos[0]) - dentro(outra));
     }
   }
-  const por = (el: HTMLElement, b: { x: number; y: number }) => {
+  // 19/12/2026 (pedido do usuário): a fileira de pontos fica no alto e no pé de cada linha, e a linha no meio entre
+  // duas fileiras (é nos pontos que caem as divisões); a fase é o alto da primeira linha, e a linha de base fica em
+  // --pontos-base, a distância do alto até ela
+  const por = (el: HTMLElement, b: { x: number; y: number; topo: number }) => {
     const r = el.getBoundingClientRect();
     escrever(el, '--pontos-x0', b.x - r.left);
-    escrever(el, '--pontos-y0', b.y - r.top);
+    escrever(el, '--pontos-y0', b.topo - r.top);
+    escrever(el, '--pontos-base', b.y - b.topo);
   };
   const paginas = [...folha.querySelectorAll<HTMLElement>('.folhas-a4-fundo .folha-a4')];
   if (!paginas.length) return por(folha, baseDe(trechos[0]));

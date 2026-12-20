@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { Editor } from '@tiptap/react';
-import { blocosDoTexto, CHAVE_DAS_FOLHAS, pluginDasFolhas, porAsQuebras, quebrasAgora, type QuebraNoDoc } from '../editor/folhasA4';
+import { blocosDoTexto, CHAVE_DAS_FOLHAS, faixasDaGrade, pluginDasFolhas, porAsQuebras, quebrasAgora, type QuebraNoDoc } from '../editor/folhasA4';
 import { medidasDoA4, paginasAte, quebrasDasFolhas, type FolhaDoRoteiro, type MedidasDasPaginas } from '../modelo/folhaDoRoteiro';
 import { SeletorComIcones } from './IconeDoSeletor';
 import { Icone } from './icones';
@@ -18,7 +18,9 @@ export interface PaginasNaTela extends MedidasDasPaginas {
   n: number;
 }
 
-export function useFolhasA4({ editor, folha, ligado, versao }: { editor: Editor | null; folha: RefObject<HTMLElement | null>; ligado: boolean; versao: number }): PaginasNaTela | null {
+export function useFolhasA4({ editor, folha, ligado, versao, grade = false }: { editor: Editor | null; folha: RefObject<HTMLElement | null>; ligado: boolean; versao: number; /** as Colunas: a quebra desce a faixa da grade inteira (19/12/2026) */ grade?: boolean }): PaginasNaTela | null {
+  const gradeAgora = useRef(grade);
+  gradeAgora.current = grade;
   const [paginas, setPaginas] = useState<PaginasNaTela | null>(null);
   const ligadoAgora = useRef(ligado);
   ligadoAgora.current = ligado;
@@ -45,6 +47,12 @@ export function useFolhasA4({ editor, folha, ligado, versao }: { editor: Editor 
       return;
     }
     const antes = quebrasAgora(view);
+    // a margem posta nas células vazias das Colunas sai quando as páginas ou as Colunas saem
+    if (!ligadoAgora.current || !gradeAgora.current)
+      for (const el of (view.dom as HTMLElement).querySelectorAll<HTMLElement>(':scope > .celula-vazia[data-quebra-de-folha]')) {
+        el.style.marginTop = '';
+        el.removeAttribute('data-quebra-de-folha');
+      }
     if (!ligadoAgora.current) {
       if (antes.length) {
         proprio.current = true;
@@ -57,16 +65,47 @@ export function useFolhasA4({ editor, folha, ligado, versao }: { editor: Editor 
     const blocos = blocosDoTexto(view);
     if (!blocos.length) return;
     const caixa = a.getBoundingClientRect();
-    // a altura de cada bloco, com as margens dele (sem os vãos, que são elementos à parte)
-    const alturas = blocos.map(({ el }) => {
-      const cs = getComputedStyle(el);
-      return el.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
-    });
-    const primeiro = blocos[0].el;
-    const inicio = primeiro.getBoundingClientRect().top - caixa.top - (parseFloat(getComputedStyle(primeiro).marginTop) || 0);
-    const { quebras } = quebrasDasFolhas(alturas, inicio, m);
-    const novas: QuebraNoDoc[] = quebras.map((q) => ({ pos: blocos[q.antes].pos, altura: q.altura }));
-    const iguais = novas.length === antes.length && novas.every((q, i) => q.pos === antes[i].pos && Math.abs(q.altura - antes[i].altura) < 1);
+    let novas: QuebraNoDoc[];
+    if (gradeAgora.current) {
+      // as Colunas (19/12/2026): a altura de cada faixa da grade, do alto dela (sem a margem da quebra que ela já tem)
+      // ao alto da seguinte; a última, até o pé do bloco mais baixo
+      // as células vazias da grade (widgets das Colunas) entram nas faixas e descem com elas, pela margem posta aqui
+      const celulas = [...(view.dom as HTMLElement).querySelectorAll<HTMLElement>(':scope > .celula-vazia')].map((el) => ({ pos: -1, el }));
+      const faixas = faixasDaGrade([...blocos, ...celulas]);
+      const margem = (el: HTMLElement) => (el.hasAttribute('data-quebra-de-folha') ? parseFloat(el.style.marginTop) || 0 : 0);
+      // o alto de cada faixa na tela (já com a margem da quebra dela) e essa margem: a altura de uma faixa vai do alto dela
+      // ao alto que a seguinte teria sem a própria margem
+      const reais = faixas.map((f) => Math.min(...f.map(({ el }) => el.getBoundingClientRect().top)));
+      const margens = faixas.map((f) => Math.max(0, ...f.map(({ el }) => margem(el))));
+      const pe = Math.max(...[...blocos, ...celulas].map(({ el }) => el.getBoundingClientRect().bottom));
+      const alturas = faixas.map((_, i) => (i + 1 < faixas.length ? reais[i + 1] - margens[i + 1] : pe) - reais[i]);
+      const { quebras } = quebrasDasFolhas(alturas, reais[0] - margens[0] - caixa.top, m);
+      const doDoc = (f: { pos: number }[]) => f.filter((b) => b.pos >= 0).map((b) => b.pos);
+      novas = quebras.filter((q) => doDoc(faixas[q.antes]).length).map((q) => ({ pos: doDoc(faixas[q.antes])[0], altura: q.altura, blocos: doDoc(faixas[q.antes]) }));
+      const naCelula = new Map<HTMLElement, number>();
+      for (const q of quebras) for (const { el, pos } of faixas[q.antes]) if (pos < 0) naCelula.set(el, q.altura);
+      for (const { el } of celulas) {
+        const h = naCelula.get(el);
+        if (h) {
+          el.style.marginTop = `${h}px`;
+          el.setAttribute('data-quebra-de-folha', '');
+        } else if (el.hasAttribute('data-quebra-de-folha')) {
+          el.style.marginTop = '';
+          el.removeAttribute('data-quebra-de-folha');
+        }
+      }
+    } else {
+      // a altura de cada bloco, com as margens dele (sem os vãos, que são elementos à parte)
+      const alturas = blocos.map(({ el }) => {
+        const cs = getComputedStyle(el);
+        return el.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+      });
+      const primeiro = blocos[0].el;
+      const inicio = primeiro.getBoundingClientRect().top - caixa.top - (parseFloat(getComputedStyle(primeiro).marginTop) || 0);
+      const { quebras } = quebrasDasFolhas(alturas, inicio, m);
+      novas = quebras.map((q) => ({ pos: blocos[q.antes].pos, altura: q.altura }));
+    }
+    const iguais = novas.length === antes.length && novas.every((q, i) => q.pos === antes[i].pos && Math.abs(q.altura - antes[i].altura) < 1 && String(q.blocos) === String(antes[i].blocos));
     if (!iguais) {
       proprio.current = true;
       porAsQuebras(view, novas);
@@ -161,10 +200,10 @@ export function SeletorDaFolha({ folha, mudar, noMenu = false }: { folha: FolhaD
         noMenu
           ? [
               { id: 'a4', nome: 'Páginas', icone: <Icone nome="paginas" tam={14} traco={2} />, dica: 'Páginas A4, como sai na impressão' },
-              { id: 'unica', nome: 'Contínua', icone: <Icone nome="papel" tam={14} traco={2} />, dica: 'Uma folha só, comprida' },
+              { id: 'unica', nome: 'Contínua', icone: <Icone nome="continua" tam={14} traco={2} />, dica: 'Uma folha só, comprida' },
             ]
           : [
-              { id: 'unica', nome: 'Coluna', icone: <Icone nome="folha" tam={14} traco={2} />, dica: 'Coluna: o texto numa folha só, comprida' },
+              { id: 'unica', nome: 'Coluna', icone: <Icone nome="continua" tam={14} traco={2} />, dica: 'Coluna: o texto numa folha só, comprida' },
               { id: 'a4', nome: 'Página', icone: <Icone nome="paginas" tam={14} traco={2} />, dica: 'Página: o texto dividido em páginas A4' },
             ]
       }

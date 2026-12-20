@@ -37,7 +37,7 @@ const ARTE_DO_TRECHO = (n: number) => ({ id: `arte-do-trecho-${n}`, subtipo: '',
 const ETIQUETA_DO_RECADO: Partial<Record<string, TipoEtiqueta>> = { edicao: 'edicao', producao: 'producao', comentario: 'comentario' };
 
 /**
- * O documento como vai para a fila: o recado (o trecho de edição, de produção ou o recado para a arte) coberto pela
+ * O documento como vai para a fila: o recado (o trecho de edição, de produção ou o recado para o design) coberto pela
  * etiqueta dele, como chega o roteiro de fora; e o trecho inteiro do tipo arte coberto por uma só marca `Arte` (a da folha, quando
  * ela já está lá), para a fila, o Trello e o .docx lerem a arte dele como leem a arte marcada no meio da frase (a regra
  * de `artesDoTexto` e a de `artesUnicas` chegam na mesma lista). A folha já cobre o trecho ao digitar (`editor/escrita`);
@@ -165,7 +165,8 @@ function nomeEDiaDoTitulo(titulo: string, data: string): [string, string] {
  */
 export function propostaDaClaquete({ meta, doc, hoje = new Date(), programa, dataExibicao, atracaoDoServidor = '' }: { meta: Partial<Meta>; doc: NoJSON; hoje?: Date; programa?: string; dataExibicao?: string; atracaoDoServidor?: string }): ClaqueteProposta {
   const titulo = meta.titulo ?? '';
-  const atracao = programa ?? (meta.programa || acharPrograma(titulo)?.nome || atracaoDoServidor || '');
+  // a atração deixada em branco na claquete (`semAtracao`, 19/12/2026) fica em branco: o título não a traz de volta
+  const atracao = programa ?? (meta.semAtracao ? '' : meta.programa || acharPrograma(titulo)?.nome || atracaoDoServidor || '');
   const data = dataExibicao ?? (meta.dataExibicao || dataDaClaquete(titulo, hoje) || '');
   const artes = artesParaAFila(doc);
   // o reenvio é a mesma chamada: a claquete do envio anterior, a menos que a atração ou a data tenham mudado
@@ -189,7 +190,7 @@ export const CLAQUETE_SEM_NADA = 'SEM CLAQUETE';
 export function conferidaSemPainel({ meta, doc, hoje = new Date() }: { meta: Partial<Meta>; doc: NoJSON; hoje?: Date }): ClaqueteConferida {
   const p = propostaDaClaquete({ meta, doc, hoje });
   const editor = typeof meta.editor === 'string' ? meta.editor.trim() : '';
-  return { claquete: p.claquete.trim() || CLAQUETE_SEM_NADA, programa: p.programa, dataExibicao: p.dataExibicao, ...(meta.tipoPrograma ? { tipoPrograma: meta.tipoPrograma } : {}), ...(editor ? { editor } : {}), ...(meta.praca ? { praca: meta.praca } : {}) };
+  return { claquete: p.claquete.trim() || CLAQUETE_SEM_NADA, programa: p.programa, dataExibicao: p.dataExibicao, ...(meta.tipoPrograma && p.programa ? { tipoPrograma: meta.tipoPrograma } : {}), ...(editor ? { editor } : {}), ...(meta.praca ? { praca: meta.praca } : {}) };
 }
 
 /** Um aviso do painel do Enviar: os de "não bate" da fila e o que falta. Só o que `trava` impede o Enviar. */

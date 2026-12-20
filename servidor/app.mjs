@@ -98,7 +98,7 @@ import { CHAVE_DO_CODIGO_DAS_VERSOES, recusaDoCodigoDasVersoes, versoesDaChamada
 import { criarAreas, deTodos, dosMeusRoteiros } from './areas.mjs';
 import { descarteDoEscrito, emBranco, metaDoNovo, regraDoEscrito, temTexto, tituloLimpo } from '../src/modelo/escrito.ts';
 import { eventosDaEscrita } from '../src/modelo/escritaNaLinhaDoTempo.ts';
-import { ancoraDe, ancoraValida, mencoesDoTexto, podeResolver, quemAvisar, textoDoComentario } from '../src/modelo/comentarios.ts';
+import { ancoraDe, ancoraValida, equipesComoQuem, mencoesDoTexto, papelDaEquipe, podeMexerNaMensagem, podeResolver, quemAvisar, textoDoComentario } from '../src/modelo/comentarios.ts';
 import { criarComentarios, criarTabelasDosComentarios } from './comentarios.mjs';
 import { ID_DA_SUGESTAO, SUGESTOES_POR_PEDIDO, sugeridoValido } from '../src/modelo/sugestoes.ts';
 import { ehDia as ehDiaDoPrazo } from '../src/modelo/prazo.ts';
@@ -2659,7 +2659,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       cadastrosDesfaziveis.roteiroMudou(id, JSON.parse(linha.meta)?.programa ?? '', r.meta?.programa ?? '');
       versionar(id, sala.autor ?? { email: linha.dono_email, nome: linha.dono_nome }, meta, doc, '', agora);
       // #425: o texto do aprovado que mudou volta para aprovação
-      if (doc !== linha.doc) textoDoAprovadoMudou(id, r.doc, sala.autor ?? { email: linha.dono_email, nome: linha.dono_nome }, r.meta);
+      if (doc !== linha.doc) textoDoAprovadoMudou(id, r.doc, sala.autor ?? { email: linha.dono_email, nome: linha.dono_nome }, r.meta, linha.doc);
     }
     const e = cod.createEncoder();
     cod.writeVarUint(e, MSG_GRAVADO);
@@ -3563,8 +3563,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
 
   /** O texto do escrito aprovado mudou (a sala ou o PUT): volta para aprovação, por quem mudou. A Produção que nasceu
       da aprovação fica onde está, e a linha do tempo dela conta (#426). */
-  function textoDoAprovadoMudou(id, doc, quem, meta) {
+  function textoDoAprovadoMudou(id, doc, quem, meta, docAntes = null) {
     try {
+      // P18 (teste de uso, 19/12/2026): em aprovação, o texto que passa a ser (ou deixa de ser) o mandado avisa as telas
+      // abertas do roteiro (a faixa de quem aprova diz "mudou depois de mandar"); o texto não anota mudança sozinho
+      if (docAntes && aprovacao.mudouDepoisDeMandar(id, JSON.parse(docAntes)) !== aprovacao.mudouDepoisDeMandar(id, doc)) void cache.publicar(FILA, { tipo: 'mudou', roteiros: [id] }).catch(() => {});
       if (!aprovacao.textoGravado(id, doc, quem, meta)) return;
       console.log(`[aprovação] o texto de ${id} mudou depois de aprovado (${quem.email}): voltou para aprovação`);
       const copia = q.copiaDoEscrito.get(id);
@@ -3592,7 +3595,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (!linha.escrito) return json(res, 409, { erro: 'Este roteiro chegou de fora: ele não passa pela aprovação.' });
     const aprova = pode(eu, 'aprovar-roteiro');
     // #460: para quem aprova, o que ele leu antes desta volta (a faixa marca o que mudou desde então)
-    if (req.method === 'GET') return json(res, 200, { aprovacao: aprovacao.deUm(id), passos: aprovacao.passos(id), podeAprovar: aprova, ...(aprova ? { leitura: aprovacao.leitura(id) } : {}) });
+    if (req.method === 'GET') {
+      // P18: o texto de agora (o da sala aberta, ou o gravado) diz se mudou depois de mandar
+      const sala = salas.get(id);
+      const docAgora = sala && salaPreenchida(sala.doc) ? docDaSala(sala.doc) : JSON.parse(linha.doc);
+      const a = aprovacao.deUm(id);
+      return json(res, 200, { aprovacao: a && { ...a, mudouDepoisDeMandar: aprovacao.mudouDepoisDeMandar(id, docAgora) }, passos: aprovacao.passos(id), podeAprovar: aprova, ...(aprova ? { leitura: aprovacao.leitura(id) } : {}) });
+    }
     if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
     const corpo = (await lerCorpo(req)) ?? {};
     const acao = corpo.acao;
@@ -6561,7 +6570,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (caminho === '/api/claquetes-do-titulo' && req.method === 'GET') return json(res, 200, { claquetes: claquetesDoTitulo.ler(eu.email, leDaLinha(eu)) });
     if (caminho === '/api/roteiros-escritos') {
       // os Roteiros escritos no PROMeiro (#189): GET, os que a pessoa lê (a lista de "Roteiros", com as abas); POST
-      // { id?, titulo? }, o Novo roteiro, que nasce sendo escrito, visível para a equipe e com a pessoa de redatora. Aberto
+      // { id?, titulo?, meta? }, o Novo roteiro, que nasce sendo escrito, visível para a equipe e com a pessoa de redatora
+      // (a meta: a da etapa da claquete, só os campos de fora). Aberto
       // de um arquivo ou colado (#195), também { doc, meta, origem, nArtes }: o texto já lido no navegador, com os tipos
       // e as artes, e da meta só os campos de fora (metaDeFora)
       // quem começa é quem tem "escrever roteiros" (#203); o nome do cadastro de redator, quando há, vai de redator
@@ -6577,7 +6587,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const agora = new Date().toISOString();
       const deFora = corpo.doc !== undefined;
       if (deFora && (corpo.doc?.type !== 'doc' || !Array.isArray(corpo.doc.content) || !corpo.doc.content.length)) return json(res, 400, { erro: 'Roteiro inválido.' });
-      const meta = metaDoNovo(tituloLimpo(corpo.titulo), eRedator.redator?.nome ?? eu.nome, deFora ? corpo.meta : {});
+      // a meta: a lida do arquivo (de fora) ou a da etapa da claquete do app de mesa (a atração, a praça, a data, a
+      // duração e a classificação); nos dois, só os campos de fora (metaDeFora)
+      const meta = metaDoNovo(tituloLimpo(corpo.titulo), eRedator.redator?.nome ?? eu.nome, corpo.meta);
       const doc = deFora ? corpo.doc : { type: 'doc', content: [{ type: 'paragraph' }] };
       const origem = deFora && typeof corpo.origem === 'string' && corpo.origem.trim() ? corpo.origem.trim().slice(0, 255) : null;
       const nArtes = deFora && Number.isInteger(corpo.nArtes) && corpo.nArtes >= 0 ? corpo.nArtes : 0;
@@ -8003,7 +8015,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (caminho === '/api/pauta') return json(res, 200, await pauta.achar(new URL(req.url, 'http://x').searchParams.get('chave')));
 
     // os comentários do Roteiro escrito no PROMeiro (#192) e os avisos de cada pessoa
-    const doComentario = /^\/api\/roteiros\/([^/]+)\/comentarios(?:\/(visto|ancoras)|\/([\w-]{6,80})\/(resolver|reabrir|aceitar|recusar))?$/.exec(caminho);
+    const doComentario = /^\/api\/roteiros\/([^/]+)\/comentarios(?:\/(visto|ancoras)|\/([\w-]{6,80})\/(resolver|reabrir|aceitar|recusar|editar|apagar|desapagar))?$/.exec(caminho);
     if (doComentario) return rotaDosComentarios(req, res, eu, doComentario[1], doComentario[2] ?? doComentario[4], doComentario[3]);
     // a revisão que volta como sugestão (#196): o designer, na cópia da fila, sugere ao escrito
     // #487: a dica de leitura da revisão e da escrita ("no card: X"), a arte que tem outro nome na cópia do card
@@ -8203,7 +8215,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         // as versões da chamada que as artes do roteiro dizem (#120), pela mesma regra do editor
         q.versoesLidas.run(JSON.stringify(versoesLidas(r.meta, r.doc)), id);
         // #425: o texto do escrito aprovado que mudou (sem a sala) volta para aprovação
-        if (atual?.escrito && !pelaSala && atual.doc !== doc) textoDoAprovadoMudou(id, r.doc, eu, r.meta);
+        if (atual?.escrito && !pelaSala && atual.doc !== doc) textoDoAprovadoMudou(id, r.doc, eu, r.meta, atual.doc);
         if ((meu || !atual) && Array.isArray(r.compartilhadoCom)) {
           const antes = JSON.stringify(q.compartilhadoCom.all(id));
           q.limparCompartilhamento.run(id);
@@ -8275,6 +8287,21 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     for (const d of pessoas.guardada()?.designers ?? []) if (d.ativo !== false) juntar(d.nome, d.email);
     for (const u of q.usuarios.all('')) juntar(u.nome, u.email);
     return [...todas.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  };
+  /** Quem uma menção acha (P32): a pessoa, ou cada um com o papel da equipe citada (@Design acha os designers). */
+  const citadasDoTexto = async (texto) => {
+    const todas = await citaveis();
+    const achadas = [];
+    for (const p of mencoesDoTexto(texto, [...equipesComoQuem(), ...todas])) {
+      const papel = papelDaEquipe(p);
+      if (!papel) achadas.push(p);
+      else {
+        for (const x of todas) if ((await papelDe(x.email)) === papel) achadas.push(x);
+        // os designers da tabela, mesmo quem ainda não entrou no PROMeiro, são o Design
+        if (papel === 'arte') for (const d of pessoas.guardada()?.designers ?? []) if (d.ativo !== false && d.email) achadas.push({ nome: d.nome, email: String(d.email).trim().toLowerCase() });
+      }
+    }
+    return [...new Map(achadas.map((p) => [p.email, p])).values()];
   };
   /** Os comentários mudaram: quem está no roteiro (e a bolinha de quem foi avisado) fica sabendo na hora. */
   const avisarComentarios = (id, eu) => void cache.publicar(FILA, { tipo: 'comentarios', id, por: eu.email }).catch(() => {});
@@ -8391,7 +8418,29 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const agora = relogio().toISOString();
     if (cid) {
       const c = comentarios.um(id, cid);
-      if (!c || c.fio) return json(res, 404, { erro: 'Esse comentário não existe mais.' });
+      // P7 (teste de uso, 19/12/2026): quem escreveu corrige ou apaga a própria mensagem (o comentário ou a resposta)
+      if (c && (acao === 'editar' || acao === 'apagar' || acao === 'desapagar')) {
+        if (c.autor.email !== eu.email || c.sugestao) return json(res, 403, { erro: 'Só quem escreveu a mensagem a corrige ou apaga.' });
+        if (!pode(eu, 'comentar')) return json(res, 403, { erro: 'Quem não tem a permissão de comentar só lê os comentários.' });
+        if (acao === 'editar') {
+          if (!podeMexerNaMensagem(c, eu.email)) return json(res, 404, { erro: 'Essa mensagem não existe mais.' });
+          const corpo = (await lerCorpo(req, 64 * 1024, 'Comentário')) ?? {};
+          const texto = textoDoComentario(corpo.texto);
+          if (!texto) return json(res, 400, { erro: 'Escreva a mensagem.' });
+          comentarios.editar(id, cid, texto, agora);
+          // quem passou a ser citado na correção ganha o aviso (quem já era não ganha outro)
+          const antes = new Set((await citadasDoTexto(c.texto)).map((p) => p.email));
+          const novas = (await citadasDoTexto(texto)).filter((p) => !antes.has(p.email) && acesso(id, p).ler);
+          const avisos = quemAvisar({ autor: eu.email, donoDoRoteiro: '', citadas: novas.map((p) => p.email) }).filter((x) => x.motivo === 'mencao');
+          comentarios.avisarDe(id, cid, avisos, agora);
+        } else if (acao === 'apagar') comentarios.apagar(id, cid, agora);
+        else comentarios.desapagar(id, cid);
+        console.log(`[comentarios] ${eu.email} ${acao === 'editar' ? 'corrigiu' : acao === 'apagar' ? 'apagou' : 'trouxe de volta'} a mensagem ${cid} em ${id}`);
+        avisarComentarios(id, eu);
+        return json(res, 200, { comentario: comentarios.um(id, cid) });
+      }
+      // #610: o apagado que ficou no fio por causa das respostas ainda se resolve
+      if (!c || c.fio || (c.apagado && !comentarios.temResposta(id, cid))) return json(res, 404, { erro: 'Esse comentário não existe mais.' });
       // a sugestão da revisão (#196) se aceita ou se recusa, por quem escreve (e só ele a reabre, no desfazer)
       if (c.sugestao || acao === 'aceitar' || acao === 'recusar') {
         if (!c.sugestao) return json(res, 400, { erro: 'Isto é um comentário: ele se resolve.' });
@@ -8426,7 +8475,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       return json(res, 200, { mudadas: comentarios.mudarAncoras(id, ancoras) });
     }
     if (req.method === 'GET')
-      return json(res, 200, { comentarios: comentarios.doRoteiro(id), novos: comentarios.novos(eu.email, id), pessoas: await citaveis(), escreve: a.editar });
+      return json(res, 200, { comentarios: comentarios.doRoteiro(id), novos: comentarios.novos(eu.email, id), pessoas: [...equipesComoQuem(), ...(await citaveis())], escreve: a.editar });
     if (!pode(eu, 'comentar')) return json(res, 403, { erro: 'Quem não tem a permissão de comentar só lê os comentários.' });
     const corpo = (await lerCorpo(req, 64 * 1024, 'Comentário')) ?? {};
     const texto = textoDoComentario(corpo.texto);
@@ -8435,14 +8484,15 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     let ancora = null;
     if (corpo.fio) {
       const pai = comentarios.um(id, String(corpo.fio));
-      if (!pai || pai.fio) return json(res, 404, { erro: 'Esse comentário não existe mais.' });
+      // #610: a resposta não traz de volta, como "apagado", o comentário apagado que não tinha resposta
+      if (!pai || pai.fio || (pai.apagado && !comentarios.temResposta(id, pai.id))) return json(res, 404, { erro: 'Esse comentário não existe mais.' });
       fio = pai.id;
     } else {
       ancora = ancoraValida(corpo.ancora);
       if (!ancora) return json(res, 400, { erro: 'Selecione o trecho que quer comentar.' });
     }
     // só ganha o aviso quem lê o roteiro: o citado que não vê um roteiro fechado não fica sabendo dele
-    const citadas = mencoesDoTexto(texto, await citaveis()).filter((p) => acesso(id, p).ler);
+    const citadas = (await citadasDoTexto(texto)).filter((p) => acesso(id, p).ler);
     const avisos = quemAvisar({ autor: eu.email, donoDoRoteiro: a.linha.dono_email, citadas: citadas.map((p) => p.email) });
     const comentario = comentarios.criar({ roteiro: id, fio, autor: eu, papel: await papelDe(eu.email), texto, ancora, avisos, em: agora });
     console.log(`[comentarios] ${eu.email} ${fio ? 'respondeu' : 'comentou'} em ${id}${avisos.length ? ` (avisos: ${avisos.length})` : ''}`);

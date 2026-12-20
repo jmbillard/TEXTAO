@@ -174,14 +174,14 @@ async function rodada(navegador, s, { tema, sufixo, celular }) {
   await p.waitForFunction(() => ![...document.querySelectorAll('.tipo-na-margem.palpite')].some((b) => b.dataset.tipo !== 'texto'), null, { timeout: 5000 });
   await p.waitForFunction(() => [...document.querySelectorAll('.avisos .aviso')].some((a) => /tipos? confirmados?\./.test(a.textContent ?? '')), null, { timeout: 5000 });
 
-  // 6. com a claquete e a praça, "Pronto para mandar"; o Enter manda
+  // 6. com a claquete e a praça, "Pronto para mandar" (#610: o que falta da claquete só avisa); o Enter manda
   await p.fill('.folha-escrita-titulo', 'PORTO(FISCAL)6/12');
   await p.keyboard.press('Escape');
   await salvou(p);
   await p.evaluate(() => scrollTo(0, 0));
   await p.locator(celular ? '.barra-do-polegar .polegar-enviar' : '.escrita-barra .escrita-mandar').click();
   await resumo.waitFor();
-  assert.match(await resumo.locator('.cfg-escolher-titulo').innerText(), /Pronto para mandar\s*nada falta/);
+  assert.match(await resumo.locator('.cfg-escolher-titulo').innerText(), /Pronto para mandar\s*(nada falta|\d+ avisos?)/);
   await p.waitForSelector('.resumo-do-mandar-mandar:not([disabled])');
   await capturar(p, `03-resumo-pronto-${sufixo}`);
   // no computador, o Enter; no celular (sem o atalho à vista), o toque

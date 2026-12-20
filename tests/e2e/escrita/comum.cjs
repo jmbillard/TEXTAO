@@ -59,4 +59,39 @@ async function pracaDaClaquete(p) {
   return praca;
 }
 
-module.exports = { LIA, MARINA, ENV_CADASTROS, artesAbertas, buscarEm, pracaDaClaquete, subirEscrita, RAIZ };
+/**
+ * O Novo roteiro começa pela etapa da claquete (Jean, 19/12): a linha em branco segue para a Decupagem, e a Dock volta ao
+ * workspace Escrita, o da folha de antes. Começa na etapa aberta e termina com a folha pedida, no workspace Escrita (no
+ * celular em pé, sem workspaces, no texto corrido).
+ */
+async function novoRoteiroNaEscrita(p) {
+  await p.getByRole('button', { name: 'Seguir para a decupagem' }).click();
+  // no celular em pé, a faixa da Dock não tem os workspaces: o roteiro fica no texto corrido
+  await p.waitForSelector('[data-dock-workspace="escrita"], .dock-faixa');
+  if (await p.locator('.dock-faixa').count()) return;
+  await p.evaluate(() => document.querySelector('[data-dock-workspace="escrita"]').click());
+}
+
+/**
+ * O Texto · Colunas mora na Dock (a Dock na web, 19/12): o seletor de baixo do título fica escondido com ela. O `toque`
+ * usa o dedo em vez do clique.
+ */
+async function verComo(p, ver, { toque = false } = {}) {
+  const botao = p.locator(`[data-dock-ver="${ver}"]`);
+  await (toque ? botao.tap() : botao.click());
+  await p.waitForSelector(`.texto-escrita[data-visao="${ver}"]`);
+}
+
+/** O modo Folha entra e sai pelo expandir no canto da folha (a Dock na web, 19/12): o "Sair da Folha" do app saiu. */
+async function modoFolha(p, ligar) {
+  await p.locator(`.pr-expandir[aria-pressed="${!ligar}"]`).click();
+  await p.waitForSelector(ligar ? '.folha-escrita.modo-folha' : '.folha-escrita:not(.modo-folha)');
+  await transicaoParada(p);
+}
+
+/** A transição da página (a entrada e a saída da Folha) acabou: enquanto ela anda, o clique vai para a página toda. */
+const transicaoParada = (p) => p.waitForFunction(() => !document.getAnimations().some((a) => a.effect?.pseudoElement?.startsWith('::view-transition')));
+
+/** Mostra uma lista ao lado da folha pelo ícone da Dock, aberta ("Mostrar a lista X") ou recolhida ("Mostrar X"). */
+const mostrarLista = (p, nome) => p.locator(`[data-peca-nova="DockDoEditor"] button:is([aria-label="Mostrar a lista ${nome}"], [aria-label="Mostrar ${nome}"])`).first().click();
+module.exports = { LIA, MARINA, ENV_CADASTROS, artesAbertas, buscarEm, modoFolha, mostrarLista, novoRoteiroNaEscrita, pracaDaClaquete, subirEscrita, transicaoParada, verComo, RAIZ };

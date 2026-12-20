@@ -7,7 +7,7 @@
 // 3. Põe os dois embutidos num conteúdo com o manifesto (prototipos/<nome>/manifesto.json) e passa pelo montar.mjs da
 //    skill prototype, que injeta o runtime da moldura, o src/estilos.css e as fontes: sai um HTML único, na moldura.
 // Sem saída: grava prototipos/<nome>/prototipo.html (fora do git).
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { build } from 'vite';
@@ -37,6 +37,25 @@ const foraDoPrototipo = {
   load: (id) => (id === SOB_DEMANDA ? 'throw new Error("O que o app carrega sob demanda fica fora do protótipo (#446).");' : null),
 };
 
+// O CSS na ordem do app (19/12/2026): o main.tsx do app importa o estilosVisuais.css e o estilosNaOrdem.ts, que fixa a
+// ordem da cascata (#477). Sem eles, o protótipo levava só o CSS das peças que ele importa, na ordem dos imports, e uma
+// regra de um arquivo passava a valer sobre a de outro (os pontos da folha saíam da grade do texto). A entrada do
+// protótipo importa os dois antes do main.tsx dele; o estilos.css continua vindo pelo montar.mjs, antes de tudo.
+const ENTRADA = '\0prototipo-entrada';
+const VOCABULARIO = '\0prototipo-vocabulario';
+const naOrdemDoApp = {
+  name: 'prototipo-css-na-ordem-do-app',
+  resolveId: (id) => (id === ENTRADA || id === VOCABULARIO ? id : null),
+  load: (id) => {
+    // o vocabulário da casa (as atrações com as keys e a categoria), quando o protótipo traz um vocabulario.json: posto
+    // antes da tela, como o servidor faz ao abrir (/api/vocabulario). Dados, não peça: o protótipo não o desenha
+    const vocabulario = join(pasta, 'vocabulario.json');
+    if (id === VOCABULARIO)
+      return [`import { registrarVocabulario } from ${JSON.stringify(join(RAIZ, 'src', 'modelo', 'vocabularios.ts'))};`, `import vocabulario from ${JSON.stringify(vocabulario)};`, 'registrarVocabulario(vocabulario);'].join('\n');
+    if (id !== ENTRADA) return null;
+    return [join(RAIZ, 'src', 'estilosVisuais.css'), join(RAIZ, 'src', 'estilosNaOrdem.ts'), ...(existsSync(vocabulario) ? [VOCABULARIO] : []), join(pasta, 'main.tsx')].map((f) => `import ${JSON.stringify(f)};`).join('\n');
+  },
+};
 const temp = mkdtempSync(join(tmpdir(), 'prototipo-'));
 try {
   await build({
@@ -45,7 +64,7 @@ try {
     publicDir: false,
     logLevel: 'warn',
     mode: 'production',
-    plugins: [react(), foraDoPrototipo],
+    plugins: [react(), foraDoPrototipo, naOrdemDoApp],
     build: {
       outDir: temp,
       emptyOutDir: true,
@@ -55,7 +74,7 @@ try {
       assetsInlineLimit: () => true,
       chunkSizeWarningLimit: 100000,
       rollupOptions: {
-        input: join(pasta, 'main.tsx'),
+        input: ENTRADA,
         // o import.meta do ajudante dos import() dinâmicos, que aqui ficam fora (foraDoPrototipo): vira {} sem falta
         onLog: (nivel, log, seguir) => (log.code === 'EMPTY_IMPORT_META' ? undefined : seguir(nivel, log)),
         output: { format: 'iife', codeSplitting: false, entryFileNames: 'prototipo.js', assetFileNames: 'prototipo[extname]' },

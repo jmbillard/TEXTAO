@@ -7,11 +7,13 @@
   --grifo-comentario-forte: rgb(255 214 0 / 55%);
   /* o pontinho do comentário no modo Folha (#264: um token, no claro e no escuro) */
   --comentario-ponto: #c99a00;
+  /* o número sobre o ponto (19/12/2026, a análise de UI): no claro, a tinta escura (o branco dava 2,57:1) */
+  --comentario-numero: var(--tinta);
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) { --grifo-comentario: rgb(255 205 60 / 16%); --grifo-comentario-forte: rgb(255 205 60 / 34%); --comentario-ponto: #f0c43c; }
+  :root:not([data-theme='light']) { --grifo-comentario: rgb(255 205 60 / 16%); --grifo-comentario-forte: rgb(255 205 60 / 34%); --comentario-ponto: #f0c43c; --comentario-numero: var(--papel); }
 }
-:root[data-theme='dark'] { --grifo-comentario: rgb(255 205 60 / 16%); --grifo-comentario-forte: rgb(255 205 60 / 34%); --comentario-ponto: #f0c43c; }
+:root[data-theme='dark'] { --grifo-comentario: rgb(255 205 60 / 16%); --grifo-comentario-forte: rgb(255 205 60 / 34%); --comentario-ponto: #f0c43c; --comentario-numero: var(--papel); }
 
 /* o trecho comentado */
 .texto-escrita .comentario-trecho {
@@ -19,6 +21,26 @@
   transition: background var(--medio) var(--suave);
 }
 .texto-escrita .comentario-trecho.ativo, .texto-escrita .comentario-trecho:hover { background: var(--grifo-comentario-forte); }
+/* o comentário fechado (19/12/2026): sem o balão e sem o grifo; a bolinha amarela no fim do trecho, a mesma do
+   modo Folha, e o clique no trecho abre o balão de novo, na altura dele */
+.texto-escrita .comentario-trecho.fechado:not(:hover) { background: none; }
+.texto-escrita .comentario-trecho.fechado:not(:has(+ .comentario-trecho))::after {
+  content: attr(data-numero); display: inline-grid; place-items: center; box-sizing: border-box; min-width: 15px; height: 15px; margin: 0 1px 0 3px; padding: 0 4px;
+  border-radius: 8px; vertical-align: 0.35em; background: var(--comentario-ponto); color: var(--comentario-numero);
+  font: 700 9.5px/1 var(--sans); font-style: normal; letter-spacing: 0; text-transform: none; text-decoration: none;
+  animation: aparecer-fundo var(--medio) var(--suave) both;
+}
+/* o número do comentário (19/12/2026): todo comentário é numerado, na ordem do texto; no balão, a mesma marca do fechado,
+   no canto de cima (o comentário preso na folha usa a mesma) */
+.comentario-numero {
+  position: absolute; top: -7px; left: -7px; display: inline-grid; place-items: center; box-sizing: border-box; min-width: 18px; height: 18px; padding: 0 5px;
+  border-radius: 9px; background: var(--comentario-ponto); color: var(--comentario-numero); box-shadow: 0 0 0 2px var(--cartao);
+  font: 700 10.5px/1 var(--sans); pointer-events: none;
+}
+/* fechado, o número é o botão de abrir (19/12/2026, a análise de UI): alcança pelo Tab e pelo clique */
+button.comentario-numero { border: 0; pointer-events: auto; cursor: pointer; transition: transform var(--rapido) var(--suave); }
+button.comentario-numero:hover { transform: scale(1.1); }
+button.comentario-numero:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
 
 /* a sugestão da revisão (#196): o trecho de agora riscado e o sugerido inserido logo depois, como no controle de
    alterações do Word; em laranja (o destaque), sem faixa nenhuma. O sugerido entra num deslize da esquerda. */
@@ -52,12 +74,19 @@
 .sugestao-decidir .botao { height: 30px; padding: 0 13px; border-radius: 9px; font-size: 13px; }
 .sugestao-decidir .botao:disabled { opacity: 0.5; cursor: not-allowed; }
 
-/* a coluna dos balões: à direita do texto, na folha larga */
+/* a camada dos balões: o aberto abre por cima do texto, embaixo do trecho que ele comenta */
 .folha-escrita-corpo { position: relative; }
 .comentarios-da-folha { position: absolute; top: 0; right: 0; width: var(--coluna-dos-comentarios); height: 100%; pointer-events: none; }
 .comentarios-da-folha > * { pointer-events: auto; }
 .comentarios-da-folha.estreita { left: var(--margem-dos-tipos); width: auto; z-index: 5; }
 .comentarios-da-folha.estreita .balao-comentario { right: 0; left: auto; width: min(360px, 100%); }
+/* P22 (teste de uso, 19/12/2026): na Revisão, o fechado é o cartão resumido, na direita da folha: quem e a primeira
+   linha; o clique abre o inteiro (a largura acompanha a LARGURA_DO_RESUMO do ComentariosDaFolha) */
+.comentarios-da-folha.estreita .balao-comentario.resumo { width: min(240px, 100%); padding: 9px 12px; box-shadow: 0 0 0 1px var(--regua), var(--sombra-leve); }
+.balao-comentario.resumo .comentario-papel { display: none; }
+.balao-comentario.resumo .comentario-texto { margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.balao-comentario.resumo .comentario-quem { padding-right: 0; }
+.balao-resumo-respostas { margin: 4px 0 0 34px; font-size: 12px; color: var(--tinta3); }
 
 .balao-comentario {
   position: absolute; left: 0; right: 0; padding: 12px 14px; border-radius: 12px; background: var(--cartao); box-shadow: 0 0 0 1px var(--regua);
@@ -66,6 +95,8 @@
   animation: balao-chega 0.28s var(--suave) both;
 }
 .balao-comentario:hover { box-shadow: 0 0 0 1px var(--regua-forte); }
+/* P23 (teste de uso, 19/12/2026): o balão que rola até ficar à vista para acima do rodapé, não embaixo dele */
+.balao-comentario { scroll-margin: 16px 0 calc(var(--altura-do-rodape, 34px) + 12px); }
 .balao-comentario.ativo { cursor: default; box-shadow: var(--sombra-menu); z-index: 2; transform: translateX(-6px); }
 .balao-comentario.novo:not(.ativo) { background: color-mix(in srgb, var(--ultra) 5%, var(--cartao)); }
 @keyframes balao-chega { from { opacity: 0; transform: translateX(10px); } }
@@ -86,6 +117,17 @@
 .comentario-quem b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .comentario-papel { margin: 1px 0 0; font-size: 12px; color: var(--tinta3); }
 .comentario-texto { margin: 6px 0 0; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* P7 (teste de uso, 19/12/2026): a mensagem da pessoa se corrige no clique; a lixeira aparece com o mouse ou o foco */
+.comentario-corrigivel { cursor: text; border-radius: 5px; margin-inline: -4px; padding-inline: 4px; transition: background var(--rapido) var(--suave); }
+.comentario-corrigivel:hover { background: var(--neutro); }
+.comentario-corrigivel:focus-visible { outline: 2px solid var(--tinta); outline-offset: 1px; }
+.comentario-apagado { color: var(--tinta3); font-style: italic; }
+.mensagem-apagar { margin-left: auto; opacity: 0; color: var(--tinta3); transition: opacity var(--rapido) var(--suave); }
+.comentario-item:hover .mensagem-apagar, .mensagem-apagar:focus-visible { opacity: 1; }
+.mensagem-apagar:hover { color: var(--perigo); }
+@media (hover: none) { .mensagem-apagar { opacity: 1; } }
+/* P32: a equipe na lista do @ */
+.comentario-avatar.mencao-equipe { background: var(--neutro); color: var(--tinta2); display: grid; place-items: center; }
 .comentario-mencao { color: var(--ultra); font-weight: 600; }
 
 /* escrever */
@@ -133,7 +175,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .balao-comentario, .mencao-lista, .texto-escrita .sugestao-inserido { animation: none; transition: none; }
+  .balao-comentario, .mencao-lista, .texto-escrita .sugestao-inserido, .texto-escrita .comentario-trecho.fechado::after { animation: none; transition: none; }
   .balao-comentario.ativo { transform: none; }
 }
 
@@ -158,15 +200,11 @@
 @keyframes balao-sobe { from { transform: translateY(100%); } }
 @media (prefers-reduced-motion: reduce) { .comentarios-da-folha.estreita .balao-comentario { animation: none; } }
 
-/* a folha larga guarda a margem dos balões à direita do texto, como no protótipo: a página cresce para caber (ao lado
-   da lista das artes, #190). Mais estreita, o balão abre por cima da folha (TELA_LARGA em ComentariosDaFolha.tsx). */
+/* 19/12/2026 (Jean: "o balão pode se sobrepor ao texto sem nenhum problema… o que não pode é o balão de um comentário
+   de texto se sobrepor ao texto do qual ele é comentário"): a folha não guarda mais a margem dos balões à direita do
+   texto, em largura nenhuma; o texto usa a folha toda e o balão abre por cima, embaixo do trecho dele. */
 .folha-escrita { --coluna-dos-comentarios: 0px; }
 @media (min-width: 1440px) {
-  .pagina-escrita .folha-escrita { --coluna-dos-comentarios: 280px; }
   /* (mais específica que a de escrita.css: vale em qualquer ordem dos arquivos) */
   .pagina.pagina-escrita { --largura-da-escrita: 1580px; }
-  .pagina-escrita .folha-escrita-corpo { padding-right: calc(var(--coluna-dos-comentarios) + 24px); }
-  /* nas colunas (#460), a folha não guarda a margem: o áudio precisa da largura, e os balões abrem por cima */
-  .pagina-escrita[data-visao='colunas'] .folha-escrita { --coluna-dos-comentarios: 0px; }
-  .pagina-escrita[data-visao='colunas'] .folha-escrita-corpo { padding-right: 0; }
 }

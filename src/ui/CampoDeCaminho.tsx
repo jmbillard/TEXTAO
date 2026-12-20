@@ -44,6 +44,7 @@ export function CampoDeCaminho({
   sugerirNoFoco = false,
   desistir,
   parado,
+  sufixo,
 }: {
   valor: string;
   mudar: (v: string) => void;
@@ -65,6 +66,8 @@ export function CampoDeCaminho({
   desistir?: () => void;
   /** o texto do campo fora do foco (o valor inteiro fica na dica) */
   parado?: (valor: string) => string;
+  /** o texto fraquinho logo depois do que se escreve (o nome do arquivo no fim da pasta, 19/12/2026); não entra no valor */
+  sufixo?: string;
 }) {
   const entrada = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const espelho = useRef<HTMLSpanElement>(null);
@@ -84,7 +87,16 @@ export function CampoDeCaminho({
       cursorDepois.current = null;
     }
     if (espelho.current) espelho.current.style.transform = `translateX(${-e.scrollLeft}px)`;
-    if (emLinhas) ajustarAltura(e);
+    if (emLinhas) {
+      ajustarAltura(e);
+      // o sufixo pode quebrar para uma linha que o texto sozinho não tem: a altura é a do espelho, com ele
+      const texto = espelho.current;
+      if (sufixo && texto) {
+        const c = getComputedStyle(e);
+        const precisa = texto.offsetHeight + parseFloat(c.paddingTop) + parseFloat(c.paddingBottom) + e.offsetHeight - e.clientHeight;
+        if (precisa > e.offsetHeight) e.style.height = `${precisa}px`;
+      }
+    }
   });
   // a largura que muda (a tela que gira, o painel que abre) muda a quebra: a altura acompanha
   useLayoutEffect(() => {
@@ -200,6 +212,7 @@ export function CampoDeCaminho({
               <span key={i}>{p.texto}</span>
             ),
           )}
+          {sufixo && <span className="campo-caminho-sufixo">{sufixo}</span>}
           {palpite && 'aviso' in palpite && (
             <span className="campo-caminho-depois">
               <MarcaDoPalpite {...palpite} />

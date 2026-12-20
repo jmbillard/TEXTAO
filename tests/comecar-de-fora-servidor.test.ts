@@ -78,6 +78,16 @@ describe('começar o Roteiro de um arquivo ou colado (#195)', () => {
     expect(versoes.map((v: { motivo: string }) => v.motivo)).toEqual(['começou do arquivo']);
   });
 
+  it('a etapa da claquete (o app de mesa): o roteiro em branco já nasce com a atração, a praça, a duração e a classificação', async () => {
+    const r = await comecar(marina, { id: 'pela-claquete-1', titulo: 'Brasa(Final)21/12', meta: { programa: 'Desafio da Brasa', praca: 'RJ', duracaoAlvoSeg: 30, selo: 'A12', claquete: 'BRASA(FINAL)21/12', redator: 'Outra Pessoa' } });
+    expect(r.status).toBe(201);
+    const novo = await r.json();
+    expect(novo.meta).toMatchObject({ titulo: 'Brasa(Final)21/12', programa: 'Desafio da Brasa', praca: 'RJ', duracaoAlvoSeg: 30, selo: 'A12', claquete: '', redator: 'Marina Teles' });
+    expect(novo.doc).toEqual({ type: 'doc', content: [{ type: 'paragraph' }] });
+    // o em branco ainda não tem versão (#427: a primeira é a da primeira letra), nem a "do colado"
+    expect(await (await marina('/api/roteiros/pela-claquete-1/versoes')).json()).toEqual([]);
+  });
+
   it('colado: sem origem; a versão diz que começou do colado', async () => {
     const r = await comecar(marina, { id: 'de-fora-2', doc: DOC, meta: {} });
     expect(r.status).toBe(201);

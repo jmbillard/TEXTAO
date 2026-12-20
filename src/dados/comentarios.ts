@@ -63,3 +63,9 @@ export function ouvirComentarios(aoReceber: (a: AvisoDeComentario) => void): () 
     if (e.tipo === 'comentarios' || e.tipo === 'avisos' || e.tipo === 'reconectou') aoReceber(e);
   });
 }
+
+/** P7 (teste de uso, 19/12/2026): quem escreveu corrige a própria mensagem, apaga e (o desfazer) a traz de volta. */
+export const editarMensagem = (id: string, comentario: string, texto: string) =>
+  pedir<{ comentario: Comentario }>(`${base(id)}/${encodeURIComponent(comentario)}/editar`, { method: 'POST', body: JSON.stringify({ texto }) }).then((r) => r.comentario);
+export const apagarMensagem = (id: string, comentario: string, desfazer = false) =>
+  pedir<{ comentario: Comentario }>(`${base(id)}/${encodeURIComponent(comentario)}/${desfazer ? 'desapagar' : 'apagar'}`, { method: 'POST' }).then((r) => r.comentario);

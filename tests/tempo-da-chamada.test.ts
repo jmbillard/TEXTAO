@@ -20,7 +20,7 @@ describe('o tempo da chamada (#460)', () => {
     const d = doc(par('locucao', txt(LOCUCAO)), par('edicao', txt('00:02 Cenas de aeroporto')), par('sonora', txt(SONORA)));
     const t = tempoDaChamada(d);
     expect(t.segundos).toBe(contagemDoTexto(d).segundos);
-    expect(t.locucao + t.sonoras).toBe(t.segundos);
+    expect(t.locucao + t.sonoras + t.edicao).toBe(t.segundos);
     expect(t.locucao).toBe(5);
     expect(t.falas.map((f) => f.sonora)).toEqual([false, true]);
   });
@@ -33,13 +33,29 @@ describe('o tempo da chamada (#460)', () => {
     expect(t.falas[1].ini).toBeCloseTo(t.falas[0].seg);
   });
 
-  it('as partes somam o total da tela, mesmo quando cada uma arredondada à parte não somaria', () => {
-    // 7,4'' de locução e 21,4'' de sonora: arredondadas à parte, 7 + 21 = 28 contra 29 do total
+  it('P30 (teste de uso, 19/12/2026): o total se arredonda uma vez só, e cada parte por si: a que ninguém mexeu não muda', () => {
+    // 7,4'' de locução e 21,4'' de sonora: o total é 29 (28,8), e as partes, 7 e 21
     const loc = Array.from({ length: 19 }, () => 'PALAVRA').join(' ');
     const fala = Array.from({ length: 64 }, () => 'fala').join(' ');
     const t = tempoDaChamada(doc(par('locucao', txt(loc)), par('sonora', txt(`Fulano: ${fala}`))));
     expect(t.segundos).toBe(29);
-    expect(t.locucao + t.sonoras).toBe(29);
+    expect([t.locucao, t.sonoras]).toEqual([7, 21]);
+    // a locução cresce um pouco: as sonoras ficam com o mesmo valor (antes, eram o total menos a locução e mudavam)
+    const t2 = tempoDaChamada(doc(par('locucao', txt(`${loc} MAIS`)), par('sonora', txt(`Fulano: ${fala}`))));
+    expect(t2.sonoras).toBe(21);
+  });
+
+  it('P30: a imagem da edição conta pelo TC; na linha com áudio, vale o mais longo dos dois', () => {
+    // a edição sozinha: 5''
+    expect(tempoDaChamada(doc(par('edicao', txt('Fogo, 00:00:01:00 a 00:00:06:00, em \\\\sv\\a.mp4')))).segundos).toBe(5);
+    // 5'' de locução ao lado de 3'' de imagem: 5''; ao lado de 9'' de imagem: 9'' (os 4'' que passam são da edição)
+    const curta = tempoDaChamada(doc(par('edicao', txt('00:00:10:00 a 00:00:13:00')), par('locucao', txt(LOCUCAO))));
+    expect([curta.segundos, curta.edicao]).toEqual([5, 0]);
+    const longa = tempoDaChamada(doc(par('edicao', txt('00:00:10:00 a 00:00:19:00')), par('locucao', txt(LOCUCAO))));
+    expect([longa.segundos, longa.locucao, longa.edicao]).toEqual([9, 5, 4]);
+    expect(longa.falas.map((f) => [f.edicao ?? false, f.trecho])).toEqual([[false, 1], [true, 0]]);
+    // o TC solto (sem o fim) não é duração
+    expect(tempoDaChamada(doc(par('edicao', txt('00:02 Cenas de aeroporto')))).segundos).toBe(0);
   });
 
   it('as artes viram pinos com o número da lista das artes, e o TC da sonora, um pino do relógio', () => {

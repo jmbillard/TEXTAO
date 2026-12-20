@@ -50,6 +50,18 @@ describe('o lugar da Dica', () => {
   });
 });
 
+describe('a Dica ao lado (P26 do teste de uso, 20/12/2026)', () => {
+  it('à direita do botão, no meio da altura dele, com a setinha na esquerda', () => {
+    const l = lugarDaDica(alvo(100, 100), BALAO, JANELA, 'mouse', 'direita');
+    expect(l).toEqual({ top: 116 - 15, left: 132 + VAO, lado: 'direita', seta: 15 });
+  });
+
+  it('sem lugar à direita ou no toque, embaixo, como as outras', () => {
+    expect(lugarDaDica(alvo(300, 100), BALAO, JANELA, 'mouse', 'direita').lado).toBe('baixo');
+    expect(lugarDaDica(alvo(100, 100), BALAO, JANELA, 'toque', 'direita').lado).toBe('cima');
+  });
+});
+
 describe('o title que repete o texto', () => {
   it('o mesmo texto, inteiro à vista: não abre', () => {
     expect(repeteOTexto('Festa na Praça 19/11', 'Festa na Praça 19/11', false)).toBe(true);

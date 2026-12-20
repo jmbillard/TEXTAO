@@ -4,7 +4,7 @@
 // falso. A Marina (redatora, a autora, no claro) escreve o roteiro e volta à lista de "Roteiros". O Davi (designer, que só
 // lê, no escuro) abre o mesmo roteiro no outro navegador, seleciona "UM SÓ TÍTULO" e comenta com Ctrl+Alt+M, chamando a
 // Marina pelo @ (a lista de quem chamar). Na lista da Marina, ao vivo, a bolinha de aviso acende no caminho "Roteiros"
-// e no roteiro; ela abre o roteiro: o balão está na margem, à altura do trecho, com autor, papel e hora e a bolinha; na
+// e no roteiro; ela abre o roteiro: o balão abre logo embaixo do trecho, com autor, papel e hora e a bolinha; na
 // lista, a bolinha sumiu. Ela responde no balão, e a resposta chega ao Davi ao vivo. Ela reescreve o texto em volta do
 // trecho: o grifo continua nele, também para o Davi depois de recarregar. Ela resolve: o balão some nos dois navegadores;
 // o Desfazer da caixinha o traz de volta. Na tela estreita, o balão abre por cima da folha ao tocar no trecho; no
@@ -84,13 +84,13 @@ async function selecionar(p, trecho) {
 }
 /** O texto grifado de cada comentário aberto. */
 const grifados = (p) => p.evaluate(() => [...document.querySelectorAll('.texto-escrita .comentario-trecho')].map((e) => e.textContent).join('|'));
-/** O balão está à altura do trecho (na margem direita, à direita do texto). */
+/** A folga entre o fim do trecho e o balão, que abre logo embaixo dele. */
 async function alturaDoBalao(p) {
   return p.evaluate(() => {
-    const t = document.querySelector('.texto-escrita .comentario-trecho').getBoundingClientRect();
+    const linhas = [...document.querySelectorAll('.texto-escrita .comentario-trecho')].flatMap((e) => [...e.getClientRects()]);
+    const fim = Math.max(...linhas.map((r) => r.bottom));
     const b = document.querySelector('.comentarios-da-folha .balao-comentario').getBoundingClientRect();
-    const texto = document.querySelector('.texto-escrita').getBoundingClientRect();
-    return { diferenca: Math.abs(b.top - t.top), aDireita: b.left >= texto.right - 1 };
+    return { folga: Math.round(b.top - fim) };
   });
 }
 
@@ -141,11 +141,13 @@ async function principal() {
     assert.equal(await davi.p.locator('.texto-escrita').getAttribute('contenteditable'), 'false');
     await davi.p.waitForTimeout(400);
     const alturaDavi = await alturaDoBalao(davi.p);
-    assert.ok(alturaDavi.diferenca < 4 && alturaDavi.aDireita, `o balão na margem, à altura do trecho: ${JSON.stringify(alturaDavi)}`);
+    // a folha sem a margem dos balões (a rodada 5, 19/12): o balão abre por cima do texto, logo embaixo do trecho, sem
+    // cobri-lo
+    assert.ok(alturaDavi.folga >= 0 && alturaDavi.folga <= 16, `o balão logo embaixo do trecho: ${JSON.stringify(alturaDavi)}`);
     await semCheckVerde(davi.p, 'o balão no escuro');
     await semUnha(davi.p, 'o balão no escuro', '.folha-escrita *, .escrita-barra *, .roteiros-escritos *');
     await capturar(davi.p, '02-balao-escuro');
-    console.log('ok: quem só lê seleciona e comenta (Ctrl+Alt+M), com o @ que acha a pessoa; o balão na margem, à altura do trecho');
+    console.log('ok: quem só lê seleciona e comenta (Ctrl+Alt+M), com o @ que acha a pessoa; o balão logo embaixo do trecho');
 
     // na lista da Marina, ao vivo: a bolinha no caminho "Roteiros" e no roteiro
     await marina.p.waitForSelector('.caminhos-do-topo .topo-roteiros .caminho-aviso', { timeout: 8000 });
@@ -155,15 +157,20 @@ async function principal() {
     // ela abre: o balão com a bolinha; na lista e no topo, o aviso some
     await marina.p.click('.roteiros-escritos .ficha:has(.bolinha-aviso)');
     await liberada(marina.p);
+    // na Escrita, o balão só abre no clique do trecho (a rodada 5, 19/12); no workspace Revisão, todos ficam à vista,
+    // resumidos (P22), com a bolinha do novo
+    await marina.p.locator('[data-dock-workspace="revisao"]').click();
     await marina.p.waitForSelector('.balao-comentario.novo .bolinha-aviso');
     assert.match(await marina.p.locator('.balao-comentario').innerText(), /Davi Rocha[\s\S]*Dá para tirar/);
     await capturar(marina.p, '04-balao-novo-claro');
+    await marina.p.locator('[data-dock-workspace="escrita"]').click();
+    await marina.p.waitForSelector('.balao-comentario', { state: 'detached' });
     for (let i = 0; i < 40 && Object.keys(await (await como(MARINA)('/avisos')).json().then((r) => r.roteiros)).length; i++) await marina.p.waitForTimeout(100);
     assert.deepEqual((await (await como(MARINA)('/avisos')).json()).roteiros, {}, 'ao ver, o aviso some');
     console.log('ok: a bolinha acende ao vivo em "Roteiros" e no roteiro, e some quando a pessoa vê');
 
-    // a Marina responde no balão; chega ao Davi ao vivo
-    await marina.p.click('.balao-comentario');
+    // a Marina responde no balão, que abre no clique do trecho; chega ao Davi ao vivo
+    await marina.p.click('.texto-escrita .comentario-trecho');
     await marina.p.waitForSelector('.balao-comentario.ativo .caixa-de-comentario textarea');
     assert.equal(await marina.p.locator('.balao-comentario .bolinha-aviso').count(), 0, 'mexeu no balão: a bolinha some');
     await marina.p.click('.balao-comentario.ativo .caixa-de-comentario textarea');
@@ -208,6 +215,38 @@ async function principal() {
     assert.equal(await grifados(davi.p), 'UM SÓ TÍTULO', 'e depois de recarregar');
     console.log('ok: a âncora sobrevive ao texto reescrito em volta (ao vivo e ao recarregar)');
 
+    // 19/12/2026: fechar (o ×) tira o balão da página; o trecho fica com a bolinha amarela, e o clique nele abre o balão
+    // de novo, na mesma altura; o fechado é de cada pessoa: para o Davi, o trecho continua sem a marca de fechado
+    await marina.p.click('.texto-escrita .comentario-trecho');
+    await marina.p.waitForSelector('.balao-comentario.ativo');
+    const antesDeFechar = (await marina.p.locator('.balao-comentario.ativo').boundingBox()).y;
+    // todo comentário é numerado: o balão leva o número dele (o primeiro do texto, 1)
+    assert.equal((await marina.p.locator('.balao-comentario.ativo .comentario-numero').textContent()).trim(), '1', 'o número no balão');
+    await marina.p.click('.balao-comentario.ativo .balao-fechar');
+    await marina.p.waitForSelector('.comentarios-da-folha .balao-comentario', { state: 'detached' });
+    await marina.p.waitForSelector('.texto-escrita .comentario-trecho.fechado');
+    const ponto = await marina.p.locator('.texto-escrita .comentario-trecho.fechado').last().evaluate((t) => {
+      const d = getComputedStyle(t, '::after');
+      return { conteudo: d.content, fundo: d.backgroundColor, grifo: getComputedStyle(t).backgroundColor };
+    });
+    assert.ok(ponto.conteudo === '"1"' && ponto.fundo !== 'rgba(0, 0, 0, 0)', `a bolinha amarela com o número no fim do trecho (${JSON.stringify(ponto)})`);
+    await davi.p.waitForTimeout(300);
+    assert.equal(await davi.p.locator('.texto-escrita .comentario-trecho.fechado').count(), 0, 'para quem não fechou, o comentário não fica fechado');
+    assert.equal(await grifados(davi.p), 'UM SÓ TÍTULO', 'e o trecho continua grifado');
+    await marina.p.mouse.move(5, 5);
+    await capturar(marina.p, '05b-comentario-fechado-claro');
+    await marina.p.click('.texto-escrita .comentario-trecho');
+    await marina.p.waitForSelector('.balao-comentario.ativo');
+    const reaberto = (await marina.p.locator('.balao-comentario.ativo').boundingBox()).y;
+    assert.ok(Math.abs(reaberto - antesDeFechar) <= 2, `o balão reabre na mesma altura (${antesDeFechar} → ${reaberto})`);
+    // depois de recarregar, continua fechado
+    await marina.p.keyboard.press('Escape');
+    await marina.p.reload();
+    await liberada(marina.p);
+    await marina.p.waitForSelector('.texto-escrita .comentario-trecho.fechado');
+    assert.equal(await marina.p.locator('.comentarios-da-folha .balao-comentario').count(), 0, 'fechado também depois de recarregar');
+    console.log('ok: fechar o comentário tira o balão; a bolinha amarela no trecho reabre no mesmo lugar');
+
     // resolver: o balão some nos dois; o Desfazer o traz de volta
     await marina.p.click('.texto-escrita .comentario-trecho');
     await marina.p.click('.balao-comentario.ativo .balao-resolver');
@@ -219,7 +258,8 @@ async function principal() {
     await capturar(marina.p, '06-resolvido-desfazer-claro');
     await marina.p.click('.desfazer .desfazer-botao');
     await marina.p.waitForSelector('.balao-comentario.ativo');
-    await davi.p.waitForSelector('.balao-comentario', { timeout: 8000 });
+    await davi.p.waitForSelector('.texto-escrita .comentario-trecho', { timeout: 8000 });
+    assert.equal(await grifados(davi.p), 'UM SÓ TÍTULO', 'desfeito, o trecho volta ao grifo');
     console.log('ok: resolver e desfazer, nos dois navegadores');
 
     // na tela estreita, o balão abre por cima da folha ao tocar no trecho

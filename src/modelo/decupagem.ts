@@ -5,7 +5,8 @@
    cima); o TC solto, pelas fichas do texto, só onde o TC vai. */
 import { analisarSonoras, lerContexto, lerTimecodeSolto, NAO_E_NOME, RE_LINHA_LOC, type ContextoSonora } from './sonora';
 import { fichasDoTexto, textoDoTrecho, timecodeInteiro, tipoDoTrecho, trechosDoDoc, type TipoDoTrecho } from './trecho';
-import type { NoJSON } from './tipos';
+import { tcDoPlayer } from './tcDoPlayer';
+import type { NoJSON, TrechoDaDecupagem } from './tipos';
 
 /** Um trecho da folha: o texto, o tipo (o guardado ou o palpite) e onde está (a posição no documento, para levar à linha). */
 export interface TrechoDaFolha {
@@ -34,6 +35,11 @@ export interface TcDaDecupagem {
   trecho: number;
   sonora: number;
 }
+
+/** O texto do trecho que a Decupagem leva para a folha: a nota, o TC de entrada e de saída e o arquivo ("nota, TC a TC,
+    em caminho"; o caminho com espaço vai entre aspas, para a folha ler inteiro). A `decupagemDoTexto` lê de volta. */
+export const textoDoTrechoDaDecupagem = (t: TrechoDaDecupagem) =>
+  `${t.nota.trim() ? `${t.nota.trim()}, ` : ''}${tcDoPlayer(t.ini)} a ${tcDoPlayer(t.fim)}, em ${/\s/.test(t.caminho) ? `"${t.caminho}"` : t.caminho}`;
 
 /** O TC curto, como se escreve no texto ("06:28"), quando não tem hora nem quadro. */
 export const tcCurto = (tc: string) => (/^00:\d\d:\d\d:00$/.test(tc) ? tc.slice(3, 8) : tc);
@@ -99,7 +105,7 @@ function blocosDo(texto: string): Lido[] {
 function intervaloDo(texto: string): Lido | null {
   const m = INTERVALO.exec(texto);
   if (!m) return null;
-  const resto = limpo(texto.slice(m[0].length));
+  const resto = oQueSobra(texto.slice(m[0].length));
   const fala = NOME_E_FALA.exec(resto);
   const temQuem = !!fala && !NAO_E_NOME.test(fala[1].trim().split(/\s+/)[0]);
   return { tc: timecodeInteiro(m[1]), origem: '', oque: temQuem ? fala[2] : resto, quem: temQuem ? fala[1].trim() : '', imagem: '', saida: timecodeInteiro(m[2]), tipo: temQuem ? 'fala' : 'imagem' };
@@ -114,24 +120,60 @@ function imagensDo(texto: string, tipo: TipoDoTrecho): Lido[] {
   // que abre um take entre colchetes (este, com o que o colchete diz)
   const inicio = texto.length - texto.trimStart().length;
   const noColchete = (f: (typeof fichas)[number]) => ABRE_O_COLCHETE.test(texto.slice(0, f.ini));
-  const tcs: { tc: string; origem: string; escrito: string; doColchete?: string }[] = fichas
+  const lidos: { tc: string; origem: string; escrito: string; saida: string; doColchete?: string; ficha: (typeof fichas)[number] }[] = fichas
     .filter((f) => f.tipo === 'timecode' && (TIPOS_COM_TC.has(tipo) || f.ini === inicio || !!daFicha(f).origem || noColchete(f)))
     .map((f) => {
-      const lido = daFicha(f);
+      const lido = { ...daFicha(f), saida: '', ficha: f };
       if (TIPOS_COM_TC.has(tipo) || f.ini === inicio || lido.origem) return lido;
       const fim = texto.indexOf(']', f.fim);
       return { ...lido, doColchete: limpo(texto.slice(f.fim, fim < 0 ? undefined : fim)) };
     });
-  if (!tcs.length && comeco) tcs.push({ tc: timecodeInteiro(comeco[1]), origem: '', escrito: '' });
+  // P39 (teste de uso, 20/12/2026): "00:00:01:00 a 00:00:03:12" é um pedaço só, a entrada e a saída (o trecho que a
+  // decupagem leva para o texto), e não dois TCs
+  const tcs: typeof lidos = [];
+  for (const l of lidos) {
+    const antes = tcs[tcs.length - 1];
+    if (antes && !antes.saida && !l.origem && LIGA_A_SAIDA.test(texto.slice(antes.ficha.fim, l.ficha.ini))) antes.saida = l.tc;
+    else tcs.push(l);
+  }
+  if (!tcs.length && comeco) tcs.push({ tc: timecodeInteiro(comeco[1]), origem: '', escrito: '', saida: '', ficha: { tipo: 'timecode', ini: 0, fim: 0, texto: comeco[1] } });
   if (!tcs.length) return [];
-  let oque = comeco ? texto.slice(comeco[0].length) : texto;
-  for (const f of fichasDoTexto(oque).filter((x) => x.tipo !== 'arquivo').reverse()) {
-    const antes = MIN_SEG_ESCRITO.test(f.texto) ? oque.slice(0, f.ini).replace(/\baos\s*$/iu, '') : oque.slice(0, f.ini);
+  const oque = oQueSobra(comeco ? texto.slice(comeco[0].length) : texto);
+  const fala = tipo === 'sonora' ? QUEM_FALA.exec(oque) : null;
+  return tcs.map(({ tc, origem, escrito, saida, doColchete }) => ({ tc, escrito, origem, oque: doColchete ?? (fala ? fala[2] : oque), quem: fala ? fala[1].trim() : '', imagem: '', saida, tipo: tipo === 'sonora' ? 'fala' : 'imagem' }));
+}
+
+/** O que liga a entrada à saída ("00:00:01:00 a 00:00:03:12", "até", o traço). */
+const LIGA_A_SAIDA = /^\s*(?:a|até|[-–—])\s*$/iu;
+/** O arquivo citado no fim do pedaço (", em \\srv\bruto\cena.mp4", com ou sem aspas): é o material, que a lista de
+    Arquivos já mostra, e não o que tem no pedaço. */
+const EM_ANTES_DO_ARQUIVO = /[,;]?\s*\bem\s*["“]?$/iu;
+
+/**
+ * O que o pedaço diz, sem os TCs: tira as fichas de timecode (com o "aos" do "aos 1'20''" e o "a" entre a entrada e a
+ * saída) e o ", em arquivo" do material; o que fica de pontuação solta sai junto (P39: "…pela janela, a , em …").
+ */
+function oQueSobra(texto: string): string {
+  let oque = texto;
+  const fichas = fichasDoTexto(oque);
+  for (let k = fichas.length - 1; k >= 0; k--) {
+    const f = fichas[k];
+    if (f.tipo === 'arquivo') {
+      const em = EM_ANTES_DO_ARQUIVO.exec(oque.slice(0, f.ini));
+      if (em) oque = oque.slice(0, em.index) + oque.slice(f.fim).replace(/^["”]/, '');
+      continue;
+    }
+    const anterior = fichas[k - 1];
+    let ate = f.ini;
+    if (anterior?.tipo === 'timecode' && f.tipo === 'timecode' && LIGA_A_SAIDA.test(oque.slice(anterior.fim, f.ini))) ate = anterior.fim;
+    const antes = MIN_SEG_ESCRITO.test(f.texto) ? oque.slice(0, ate).replace(/\baos\s*$/iu, '') : oque.slice(0, ate);
     oque = antes + oque.slice(f.fim);
   }
-  oque = limpo(oque);
-  const fala = tipo === 'sonora' ? QUEM_FALA.exec(oque) : null;
-  return tcs.map(({ tc, origem, escrito, doColchete }) => ({ tc, escrito, origem, oque: doColchete ?? (fala ? fala[2] : oque), quem: fala ? fala[1].trim() : '', imagem: '', saida: '', tipo: tipo === 'sonora' ? 'fala' : 'imagem' }));
+  // a pontuação que ficou sozinha entre o que sobrou (", ," vira ","), e a da ponta
+  return limpo(oque)
+    .replace(/\s*([,;])(?:\s*[,;])+/g, '$1')
+    .replace(/\s+([,;])/g, '$1')
+    .replace(SOBRA, '');
 }
 
 /** A origem da sonora sem o ponto ("MC/BL02/10.53" → "MC/BL02"). */

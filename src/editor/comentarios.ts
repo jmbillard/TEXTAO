@@ -68,8 +68,10 @@ interface Estado {
   refeitas: Set<string>;
   /** as sugestões da revisão (#196): o texto sugerido de cada uma, que aparece inserido depois do trecho riscado */
   sugeridos: Map<string, string>;
+  /** os fechados pela pessoa (19/12/2026): sem o balão na margem, o trecho fica só com a bolinha amarela no fim */
+  fechados: Set<string>;
 }
-type Meta = { ancoras: { id: string; ancora: Ancora; sugerido?: string }[] } | { ativo: string | null } | { guardadas: string[] };
+type Meta = { ancoras: { id: string; ancora: Ancora; sugerido?: string }[] } | { ativo: string | null } | { guardadas: string[] } | { fechados: string[] };
 
 export const chaveDosComentarios = new PluginKey<Estado>('comentarios-no-texto');
 
@@ -92,7 +94,7 @@ export const ComentariosNoTexto = Extension.create({
       new Plugin<Estado>({
         key: chaveDosComentarios,
         state: {
-          init: () => ({ ancoras: new Map(), faixas: new Map(), ativo: null, refeitas: new Set(), sugeridos: new Map() }),
+          init: () => ({ ancoras: new Map(), faixas: new Map(), ativo: null, refeitas: new Set(), sugeridos: new Map(), fechados: new Set() }),
           apply(tr, velho, _antes, depois) {
             const meta = tr.getMeta(chaveDosComentarios) as Meta | undefined;
             if (meta && 'ancoras' in meta) {
@@ -101,6 +103,7 @@ export const ComentariosNoTexto = Extension.create({
               return { ...velho, ancoras, sugeridos, faixas: acharTodas(depois.doc, ancoras), refeitas: new Set([...velho.refeitas].filter((id) => ancoras.has(id))) };
             }
             if (meta && 'ativo' in meta) return { ...velho, ativo: meta.ativo };
+            if (meta && 'fechados' in meta) return { ...velho, fechados: new Set(meta.fechados) };
             if (meta && 'guardadas' in meta) return { ...velho, refeitas: new Set([...velho.refeitas].filter((id) => !meta.guardadas.includes(id))) };
             if (!tr.docChanged || !velho.ancoras.size) return velho;
             // o texto que chegou da sala troca o documento inteiro: o trecho é achado de novo pela âncora
@@ -136,12 +139,15 @@ export const ComentariosNoTexto = Extension.create({
           decorations(state) {
             const e = chaveDosComentarios.getState(state);
             if (!e?.faixas.size) return DecorationSet.empty;
+            const numeros = numerar(e);
             return DecorationSet.create(
               state.doc,
               [...e.faixas].flatMap(([id, f]) => {
                 const ativo = e.ativo === id ? ' ativo' : '';
                 const sugerido = e.sugeridos.get(id);
-                if (sugerido === undefined) return [Decoration.inline(f.de, f.ate, { class: `comentario-trecho${ativo}`, 'data-comentario': id })];
+                const fechado = !ativo && e.fechados.has(id) ? ' fechado' : '';
+                const numero = numeros.get(id);
+                if (sugerido === undefined) return [Decoration.inline(f.de, f.ate, { class: `comentario-trecho${ativo}${fechado}`, 'data-comentario': id, ...(numero ? { 'data-numero': String(numero) } : {}) })];
                 // a sugestão (#196): o trecho de agora riscado e o sugerido inserido logo depois, como no controle de alterações
                 return [
                   Decoration.inline(f.de, f.ate, { class: `comentario-trecho sugestao-trecho ${CLASSE_DO_RISCADO}${ativo}`, 'data-comentario': id }),
@@ -172,10 +178,22 @@ function inseridoDaSugestao(id: string, sugerido: string, ativo: boolean): HTMLE
 
 /** Põe as âncoras dos comentários abertos (e a do que está sendo escrito) no texto. */
 export const definirAncoras = (view: EditorView, ancoras: { id: string; ancora: Ancora; sugerido?: string }[]) => view.dispatch(view.state.tr.setMeta(chaveDosComentarios, { ancoras }).setMeta('addToHistory', false));
+/** Os comentários que a pessoa fechou: o trecho fica só com a bolinha amarela no fim (o clique nele abre o balão). */
+export const definirFechados = (view: EditorView, fechados: string[]) => view.dispatch(view.state.tr.setMeta(chaveDosComentarios, { fechados }).setMeta('addToHistory', false));
 /** O comentário em foco: o grifo dele fica mais forte. */
 export const ativarComentario = (view: EditorView, ativo: string | null) => view.dispatch(view.state.tr.setMeta(chaveDosComentarios, { ativo }).setMeta('addToHistory', false));
 /** Onde está cada comentário agora. */
 export const faixasDosComentarios = (state: EditorState) => chaveDosComentarios.getState(state)?.faixas ?? new Map<string, Faixa>();
+/** O número de cada comentário (19/12/2026: todo comentário é numerado): a ordem no texto, de cima para baixo. Sem número:
+    a sugestão da revisão, o que está sendo escrito e o que saiu do texto. */
+function numerar(e: Estado): Map<string, number> {
+  const ordem = [...e.faixas].filter(([id]) => id !== 'novo' && !e.sugeridos.has(id)).sort((a, b) => a[1].de - b[1].de || a[1].ate - b[1].ate);
+  return new Map(ordem.map(([id], i) => [id, i + 1]));
+}
+export const numerosDosComentarios = (state: EditorState) => {
+  const e = chaveDosComentarios.getState(state);
+  return e ? numerar(e) : new Map<string, number>();
+};
 /** As âncoras refeitas pela digitação daqui que ainda não foram guardadas. */
 export function ancorasRefeitas(state: EditorState): Record<string, Ancora> {
   const e = chaveDosComentarios.getState(state);
@@ -185,9 +203,9 @@ export const ancorasGuardadas = (view: EditorView, ids: string[]) => view.dispat
 
 /** A âncora do trecho selecionado; sem seleção (ou só espaço), null. Quem só lê seleciona no texto que não se edita:
     vale a seleção da página quando o editor não a tem. */
-export function ancoraDaSelecao(view: EditorView): { ancora: Ancora; de: number; ate: number } | null {
-  let { from, to } = view.state.selection;
-  if (from === to) {
+export function ancoraDaSelecao(view: EditorView, faixa?: { from: number; to: number }): { ancora: Ancora; de: number; ate: number } | null {
+  let { from, to } = faixa ?? view.state.selection;
+  if (from === to && !faixa) {
     const s = typeof window !== 'undefined' ? window.getSelection() : null;
     if (s && !s.isCollapsed && s.anchorNode && s.focusNode && view.dom.contains(s.anchorNode) && view.dom.contains(s.focusNode)) {
       try {
@@ -211,4 +229,25 @@ export function ancoraDaSelecao(view: EditorView): { ancora: Ancora; de: number;
   if (de >= ate) return null;
   const f = faixaNoDoc(pos, de, ate)!;
   return { ancora: ancoraDe(texto, de, ate), ...f };
+}
+
+/**
+ * P32 (teste de uso, 19/12/2026): sem seleção, o Comentar comenta o trecho inteiro do cursor (como a Arte já faz); no
+ * trecho vazio, o de cima que tem texto. Vale no texto corrido e nas colunas (o trecho é o parágrafo da célula).
+ */
+export function ancoraDoTrechoDoCursor(view: EditorView): { ancora: Ancora; de: number; ate: number } | null {
+  const { $from } = view.state.selection;
+  let alvo: { de: number; ate: number } | null = null;
+  for (let d = $from.depth; d > 0; d--)
+    if ($from.node(d).isTextblock) {
+      if ($from.node(d).textContent.trim()) alvo = { de: $from.start(d), ate: $from.end(d) };
+      break;
+    }
+  if (!alvo)
+    view.state.doc.nodesBetween(0, $from.pos, (no, pos) => {
+      if (no.isTextblock && no.textContent.trim() && pos < $from.pos) alvo = { de: pos + 1, ate: pos + 1 + no.content.size };
+      return !no.isTextblock;
+    });
+  const a = alvo as { de: number; ate: number } | null;
+  return a ? ancoraDaSelecao(view, { from: a.de, to: a.ate }) : null;
 }

@@ -10,8 +10,8 @@
 // tirar o foco do texto (o teclado fica aberto). O botão "/" abre o menu dos comandos para cima da barra, e o toque
 // escolhe. A Arte (o Ctrl+U) faz do trecho uma arte, que entra na lista. Com um trecho selecionado, a barra vira a barra
 // da seleção (#460): os tipos do trecho, a Arte, o comentar (a folha de baixo, acima do teclado) e o "mais" (o menu da
-// folha, acima da barra). As colunas viram linhas empilhadas, vídeo em cima e áudio
-// embaixo. O Enviar, ao lado, abre o painel do #194 em tela cheia. Os alvos de toque têm 44 px, a página nunca rola para
+// folha, acima da barra). Em pé, a faixa da Dock não tem as Colunas: o roteiro fica no texto
+// corrido. O Enviar, ao lado, abre o painel do #194 em tela cheia. Os alvos de toque têm 44 px, a página nunca rola para
 // o lado, sem "unha" e sem ✓ verde.
 //
 // O Davi (só lê) abre o mesmo roteiro no celular: lê, seleciona um trecho e comenta pela barra.
@@ -267,23 +267,14 @@ async function aMarinaEscreve(navegador, s, como, { aparelho, tema, sufixo, vide
   const barraSemTeclado = await p.locator('.barra-do-polegar').boundingBox();
   assert.ok(Math.abs(barraSemTeclado.y + barraSemTeclado.height - rodape.y) < 2, `sem teclado, a barra fica logo acima do rodapé: ${JSON.stringify({ barraSemTeclado, rodape })}`);
 
-  // as colunas viram linhas empilhadas: vídeo em cima, áudio embaixo
+  // no celular em pé, a faixa da Dock não tem o Texto · Colunas: o roteiro fica no texto corrido (Jean, 19/12)
   await p.evaluate(() => scrollTo(0, 0));
-  await p.tap('.escrita-ver [data-ver="colunas"]');
-  await p.waitForSelector('.texto-escrita[data-visao="colunas"]');
-  await p.waitForTimeout(500);
-  const linhas = await p.locator('.texto-escrita > p').evaluateAll((ps) =>
-    ps.map((x) => ({ coluna: x.dataset.coluna, esq: Math.round(x.getBoundingClientRect().left), larg: Math.round(x.getBoundingClientRect().width), nome: getComputedStyle(x, '::after').content })),
-  );
-  assert.ok(new Set(linhas.map((l) => l.esq)).size === 1 && new Set(linhas.map((l) => l.larg)).size === 1, `empilhadas, uma embaixo da outra: ${JSON.stringify(linhas)}`);
-  const nomes = linhas.filter((l) => l.nome !== 'none').map((l) => `${l.coluna}:${l.nome}`);
-  assert.ok(nomes.includes('video:"Vídeo"') && nomes.includes('audio:"Áudio"'), `o nome da coluna em cada parte: ${JSON.stringify(linhas)}`);
-  assert.equal(await p.locator('.cabeca-das-colunas').evaluate((e) => getComputedStyle(e).display), 'none');
-  await semRolagemDeLado(p, `as colunas (${sufixo})`);
-  await semUnha(p, `as colunas (${sufixo})`);
-  await capturar(p, `06-colunas-${sufixo}`);
-  await p.tap('.escrita-ver [data-ver="texto"]');
-  await p.waitForSelector('.texto-escrita[data-visao="texto"]');
+  await p.waitForSelector('.dock-faixa');
+  assert.equal(await p.locator('[data-dock-ver]').count(), 0, 'em pé, sem as Colunas na Dock');
+  assert.equal(await p.locator('.texto-escrita').getAttribute('data-visao'), 'texto');
+  await semRolagemDeLado(p, `a faixa da Dock (${sufixo})`);
+  await semUnha(p, `a faixa da Dock (${sufixo})`);
+  await capturar(p, `06-dock-${sufixo}`);
 
   // #425: antes de aprovado, o botão da barra é o Mandar para aprovar; a Marina manda e a Lia aprova. #426: aprovado, o
   // roteiro vai sozinho para a fila, e a barra fica sem o botão (nem o Mandar, nem o Enviar). O botão fica na barra do
@@ -369,7 +360,7 @@ async function principal() {
     ].filter((r) => esquemasDaRodada().includes(r.tema));
     for (const r of rodadas) {
       const id = await aMarinaEscreve(navegador, s, como, r);
-      console.log(`✔ ${r.sufixo}: o convite, a barra acima do teclado, os tipos, o "/", a Arte, o Comentar, as colunas empilhadas e a aprovação`);
+      console.log(`✔ ${r.sufixo}: o convite, a barra acima do teclado, os tipos, o "/", a Arte, o Comentar, a faixa da Dock só com o texto corrido e a aprovação`);
       await oDaviLeEComenta(navegador, s, id, r);
       console.log(`✔ ${r.sufixo}: quem só lê, lê e comenta`);
     }

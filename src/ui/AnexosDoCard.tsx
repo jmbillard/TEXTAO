@@ -151,7 +151,7 @@ export function AnexosDoCard({ anexos, subindo, anexar, tirar, tentarDeNovo, lis
                   </a>
                   {tirar && (
                     <button type="button" className="cu-anexo-tirar" aria-label={`Tirar o anexo ${a.nome}`} title="Tirar o anexo" onClick={() => tirar(a)}>
-                      <Icone nome="fechar" tam={13} traco={2} />
+                      <Icone nome="lixo" tam={13} traco={2} />
                     </button>
                   )}
                 </div>

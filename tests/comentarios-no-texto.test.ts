@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Editor } from '@tiptap/core';
 import { extensoesDoRoteiro } from '../src/editor/extensoes';
-import { ancoraDaSelecao, ancorasRefeitas, ComentariosNoTexto, definirAncoras, faixasDosComentarios, textoCorrido } from '../src/editor/comentarios';
+import { ancoraDaSelecao, ancoraDoTrechoDoCursor, ancorasRefeitas, ComentariosNoTexto, definirAncoras, faixasDosComentarios, numerosDosComentarios, textoCorrido } from '../src/editor/comentarios';
 import { ancoraDe } from '../src/modelo/comentarios';
 
 const par = (t: string) => ({ type: 'paragraph', content: [{ type: 'text', text: t }] });
@@ -71,4 +71,37 @@ describe('o grifo dos comentários no texto', () => {
     editor.commands.setTextSelection(3);
     expect(ancoraDaSelecao(editor.view)).toBeNull();
   });
+
+  it('P32 (teste de uso, 19/12/2026): sem seleção, o Comentar pega o trecho inteiro do cursor; no vazio, o de cima', () => {
+    editor = new Editor({ extensions: [...extensoesDoRoteiro(), ComentariosNoTexto], content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'ABRE NO FOGO.' }] }, { type: 'paragraph' }, { type: 'paragraph', content: [{ type: 'text', text: 'Oito na disputa' }] }] } });
+    const inicio = (i: number) => {
+      let p = 0;
+      for (let k = 0; k < i; k++) p += editor.state.doc.child(k).nodeSize;
+      return p + 1;
+    };
+    editor.commands.setTextSelection(inicio(2) + 3);
+    expect(ancoraDoTrechoDoCursor(editor.view)?.ancora.trecho).toBe('Oito na disputa');
+    editor.commands.setTextSelection(inicio(1));
+    expect(ancoraDoTrechoDoCursor(editor.view)?.ancora.trecho).toBe('ABRE NO FOGO.');
+  });
+
+  it('numera os comentários na ordem do texto, sem a sugestão, e põe o número no trecho (19/12/2026)', () => {
+    editor = new Editor({ extensions: [...extensoesDoRoteiro(), ComentariosNoTexto], content: DOC });
+    const { texto } = textoCorrido(editor.state.doc);
+    const em = (t: string) => ancoraDe(texto, texto.indexOf(t), texto.indexOf(t) + t.length);
+    definirAncoras(editor.view, [
+      { id: 'depois', ancora: em('JURADO NOVO') },
+      { id: 'antes', ancora: em('A BRASA DECIDE') },
+      { id: 'sug', ancora: em('OITO'), sugerido: 'DOZE' },
+      { id: 'novo', ancora: em('UM SÓ') },
+    ]);
+    expect([...numerosDosComentarios(editor.state)]).toEqual([
+      ['antes', 1],
+      ['depois', 2],
+    ]);
+    expect(editor.view.dom.querySelector('[data-comentario="antes"]')?.getAttribute('data-numero')).toBe('1');
+    expect(editor.view.dom.querySelector('[data-comentario="depois"]')?.getAttribute('data-numero')).toBe('2');
+    expect(editor.view.dom.querySelector('[data-comentario="sug"]')?.hasAttribute('data-numero')).toBe(false);
+  });
 });
+

@@ -180,6 +180,10 @@ export type GrupoDasColunas = { tipo: 'linha'; trecho: number } | { tipo: 'par';
  * vem depois de um áudio abre um grupo novo, e a locação fecha o grupo e fica numa linha só dela. O trecho que abre uma
  * divisão (`divisoes[i]`, a "Nova divisão aqui" das colunas, #460) também começa um grupo. É a mesma regra da grade na
  * folha e da tabela do .docx.
+ *
+ * P35 (teste de uso, 20/12/2026): o vídeo logo depois de um áudio cujo grupo ainda não tem vídeo entra nele, ao lado
+ * da locução (a arte que vem depois da locução não abre uma linha com o áudio vazio), como o áudio que vem depois do
+ * vídeo já fazia.
  */
 export function gruposDasColunas(tipos: readonly TipoDoTrecho[], divisoes: readonly boolean[] = []): GrupoDasColunas[] {
   const out: GrupoDasColunas[] = [];
@@ -191,7 +195,7 @@ export function gruposDasColunas(tipos: readonly TipoDoTrecho[], divisoes: reado
       out.push({ tipo: 'linha', trecho: i });
       return;
     }
-    if (!par || divisoes[i] || (coluna === 'video' && par.audio.length)) out.push((par = { tipo: 'par', video: [], audio: [] }));
+    if (!par || divisoes[i] || (coluna === 'video' && par.audio.length && par.video.length)) out.push((par = { tipo: 'par', video: [], audio: [] }));
     par[coluna].push(i);
   });
   return out;
@@ -284,8 +288,17 @@ const RE_CORTE = /\/edit\//giu;
 const RE_TC_DEPOIS_DO_CORTE = new RegExp(String.raw`\/edit\/\s*(${TC_COM_PONTO})(?=\s|$)`, 'giu');
 const RE_TC_COM_ORIGEM = new RegExp(String.raw`\((?=[^()]*\b(?:cap|bl|bloco|pgm|ep)\.?\s*\d)[^()\n]{2,60}\)\s*${TC_COM_PONTO}`, 'giu');
 
-/** O caminho na rede: \\servidor\pasta, /Volumes/…, smb:// ou afp://, até o espaço. */
-const RE_CAMINHO = /\\\\[\p{L}\p{N}_.$-]+\\\S*|(?:smb|afp):\/\/\S+|\/Volumes\/\S+/giu;
+/** O caminho: \\servidor\pasta, /Volumes/…, smb://, afp://, a letra do Windows (C:\…) e a pasta pessoal (/Users/…,
+    /home/…, ~/…), até o espaço. */
+const RE_CAMINHO = /\\\\[\p{L}\p{N}_.$-]+\\\S*|(?:smb|afp):\/\/\S+|\/Volumes\/\S+|(?<![\p{L}\p{N}])[A-Za-z]:[\\/]\S+|(?<![\p{L}\p{N}/])(?:\/Users\/|\/home\/|~\/)\S+/giu;
+/** O caminho entre aspas (19/12/2026, Jean: "o que ele colocar tem que entrar"): o que começa na raiz (C:\, \\, /,
+    ~/, smb://), o que tem barra e termina numa extensão, ou o nome de um arquivo de vídeo, som ou imagem, com espaço e
+    tudo; as aspas ficam fora da ficha. A data entre aspas ("20/12") não é caminho, nem o letreiro que começa na data ou
+    termina num endereço de site ("26/12 NO GLOBOPLAY.COM", a revisão termonuclear de 19/12). */
+const RE_CAMINHO_ENTRE_ASPAS = new RegExp(
+  String.raw`(?<=["“])(?:(?:[A-Za-z]:[\\/]|\\\\|\/|~\/|(?:smb|afp):\/\/)[^"“”\n]+|(?!\d{1,2}\/\d{1,2}(?!\d))[^"“”\n]*[\\/][^"“”\n]*\.(?!(?:com|br|net|org|gov|tv)(?![\p{L}\p{N}]))[\p{L}\p{N}]{2,5}|[^"“”\n\\/]+\.(?:mov|mxf|wav|mp4|m4v|webm|aif|aiff|mp3|png|jpe?g|psd|aep|ai))(?=["”])`,
+  'giu',
+);
 /** O caminho da Mídia Central (o MC), com as pastas separadas por " / " e espaço nos nomes: "Projects / Main / … /
     CAP_077", até o fim da linha (#461). */
 const RE_CAMINHO_DO_MC = /\bProjects(?:[ \t]*\/[ \t]*[^/\n]*[^/\s])+/gu;
@@ -321,6 +334,7 @@ function pontosDepoisDoCorte(texto: string): FichaNoTexto[] {
 /** Os timecodes e os arquivos da rede do texto, na ordem, sem se sobrepor: o timecode dentro de um caminho é do caminho. */
 export function fichasDoTexto(texto: string): FichaNoTexto[] {
   const candidatas = [
+    ...achar(texto, RE_CAMINHO_ENTRE_ASPAS, 'arquivo'),
     ...achar(texto, RE_CAMINHO, 'arquivo'),
     ...achar(texto, RE_CAMINHO_DO_MC, 'arquivo'),
     ...achar(texto, RE_ARQUIVO_COM_ESPACO, 'arquivo'),
@@ -488,9 +502,33 @@ export const SOBRE_O_TIPO: Record<TipoDoTrecho, { nome: string; rotulo: string; 
   locutor: { nome: 'Para o locutor', rotulo: 'LOCUTOR', dica: 'o jeito de ler, para quem grava' },
   producao: { nome: 'Produção', rotulo: 'PRODUÇÃO', dica: 'o que a produção precisa providenciar' },
   locacao: { nome: 'Locação', rotulo: 'LOCAÇÃO', dica: 'onde a cena se passa; agrupa o que vem depois' },
-  comentario: { nome: 'Recado para a arte', rotulo: 'RECADO', dica: 'um aviso para a arte, fora do texto lido' },
+  // 19/12/2026 (Jean): o recado para o design é tratado como o da Edição: o nome, o rótulo e o jeito do texto
+  comentario: { nome: 'Design', rotulo: 'DESIGN', dica: 'o recado para o design, que vai no Enviar' },
   texto: { nome: 'Texto sem tipo', rotulo: 'TEXTO', dica: 'o PROMeiro adivinha pelo texto' },
 };
+
+/**
+ * P13 (teste de uso, 19/12/2026): o prefixo que o roteiro do Word traz no começo da linha ("LOC:", "SONORA:", "ARTE:",
+ * "NOTA PROD:"…) e o tipo que ele quer dizer: os rótulos e os nomes dos tipos (a mesma lista dos comandos do "/") e uns
+ * poucos jeitos de sempre de escrever. O texto que sobra vem sem o prefixo. Sem prefixo conhecido, null.
+ */
+const semAcentoNemCaixa = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const PREFIXOS_DO_TIPO: Record<string, TipoDoTrecho> = (() => {
+  const m: Record<string, TipoDoTrecho> = {};
+  for (const [tipo, s] of Object.entries(SOBRE_O_TIPO) as [TipoDoTrecho, (typeof SOBRE_O_TIPO)[TipoDoTrecho]][]) {
+    if (tipo === 'texto') continue;
+    m[semAcentoNemCaixa(s.rotulo)] = tipo;
+    m[semAcentoNemCaixa(s.nome)] = tipo;
+  }
+  Object.assign(m, { off: 'locucao', 'nota prod': 'producao', 'nota de producao': 'producao', prod: 'producao', 'para a producao': 'producao', 'para a edicao': 'edicao', 'nota edicao': 'edicao', 'nota de edicao': 'edicao', ed: 'edicao', 'p/ edicao': 'edicao', 'p/ design': 'comentario', 'para o design': 'comentario', 'nota design': 'comentario', loc: 'locucao', son: 'sonora' } satisfies Record<string, TipoDoTrecho>);
+  return m;
+})();
+export function prefixoDoTipo(texto: string): { tipo: TipoDoTrecho; tamanho: number } | null {
+  const m = /^\s*([\p{L}/][\p{L}/ .]{0,24}?)\s*:\s*/u.exec(texto);
+  if (!m) return null;
+  const tipo = PREFIXOS_DO_TIPO[semAcentoNemCaixa(m[1]).replace(/\s+/g, ' ').replace(/\.$/, '')];
+  return tipo ? { tipo, tamanho: m[0].length } : null;
+}
 
 /** A ordem em que o Tab troca o tipo (e em que o menu do tipo os mostra, com os números de 1 a 0). */
 export const CICLO_DOS_TIPOS: readonly TipoDoTrecho[] = ['locucao', 'arte', 'sonora', 'edicao', 'trilha', 'locutor', 'producao', 'locacao', 'comentario', 'texto'];
@@ -513,7 +551,7 @@ export interface ComandoDaBarra {
 const comandoDoTipo = (tipo: TipoDoTrecho): ComandoDaBarra => ({ id: tipo, tipo, nome: SOBRE_O_TIPO[tipo].nome, dica: SOBRE_O_TIPO[tipo].dica });
 
 /** O "/comentario" não troca o tipo: pergunta qual dos dois, o recado ou o comentário (`ESCOLHAS_DO_COMENTARIO`). */
-export const COMANDO_DO_COMENTARIO: ComandoDaBarra = { id: 'comentario', nome: 'Recado ou comentário', dica: 'recado para a edição, a produção ou a arte; ou comentar o texto' };
+export const COMANDO_DO_COMENTARIO: ComandoDaBarra = { id: 'comentario', nome: 'Recado ou comentário', dica: 'recado para a edição, a produção ou o design; ou comentar o texto' };
 
 /** Os comandos do "/", na ordem do menu: os tipos, o recado ou comentário, as fichas e, no fim, o texto sem tipo. */
 export const COMANDOS_DA_BARRA: readonly ComandoDaBarra[] = [
@@ -525,9 +563,9 @@ export const COMANDOS_DA_BARRA: readonly ComandoDaBarra[] = [
 ];
 
 /**
- * A escolha do "/comentario": o recado (o aviso dentro do texto que vai no Enviar) para a edição, a produção ou a arte,
+ * A escolha do "/comentario": o recado (o aviso dentro do texto que vai no Enviar) para a edição, a produção ou o design (19/12/2026: era "a arte"),
  * ou o comentário sobre o texto (o fio do #192, que não vai). O recado para a edição e para a produção é o trecho de
- * edição e o de produção (as orientações que a edição e a produção já leem); o recado para a arte é o tipo
+ * edição e o de produção (as orientações que a edição e a produção já leem); o recado para o design é o tipo
  * "comentario", o mesmo da etiqueta dos roteiros que chegam de fora.
  */
 export interface EscolhaDoComentario {
@@ -540,11 +578,10 @@ export interface EscolhaDoComentario {
 export const ESCOLHAS_DO_COMENTARIO: readonly EscolhaDoComentario[] = [
   { id: 'recado-edicao', nome: 'edição', dica: 'imagem, corte, material', tipo: 'edicao' },
   { id: 'recado-producao', nome: 'produção', dica: 'o que providenciar', tipo: 'producao' },
-  { id: 'recado-arte', nome: 'arte', dica: 'vai com o roteiro para a arte', tipo: 'comentario' },
+  { id: 'recado-arte', nome: 'design', dica: 'vai com o roteiro para o design', tipo: 'comentario' },
   { id: 'comentario', nome: 'Comentário sobre o texto', dica: 'a conversa no trecho, com resposta; não vai no Enviar' },
 ];
 
-const semAcentoNemCaixa = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /** Os comandos que batem com o que se digitou depois do "/": primeiro os que começam com ele (pelo id ou pelo nome),
     depois os que o têm no nome. Sem caixa e sem acento. */

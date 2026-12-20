@@ -34,6 +34,10 @@
 }
 .dica-balao[data-lado='baixo']::before { top: -5px; }
 .dica-balao[data-lado='cima']::before { bottom: -5px; }
+/* ao lado, à direita do botão: a setinha na esquerda, na altura do meio dele */
+.dica-balao[data-lado='direita'] { animation-name: dica-entra-do-lado; }
+.dica-balao[data-lado='direita']::before { left: -5px; top: calc(var(--dica-seta, 12px) - 5px); }
+@keyframes dica-entra-do-lado { from { opacity: 0; transform: translateX(-3px); } }
 
 /* no toque, segurar o dedo não seleciona o texto nem abre o balão do sistema em cima do que tem Dica (o campo fica) */
 @media (hover: none) {

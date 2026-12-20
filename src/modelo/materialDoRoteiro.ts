@@ -14,6 +14,8 @@ export interface ArquivoDoRoteiro {
   /** o índice do trecho no documento e onde a ficha começa no texto dele */
   trecho: number;
   ini: number;
+  /** onde a ficha acaba no texto do trecho (o tirar da lista apaga de `ini` a `fim`) */
+  fim: number;
   /** o caminho não foi escrito: a pasta veio do roteiro (o "CAMINHO:" ou a pasta com o mesmo nome) */
   aConfirmar: boolean;
   /** o nome sozinho, sem pasta nenhuma no roteiro para propor */
@@ -22,9 +24,12 @@ export interface ArquivoDoRoteiro {
 
 /** A pasta do material que o roteiro cita: o que vem depois do "CAMINHO:" (na mesma linha ou na seguinte). */
 const RE_LINHA_DO_CAMINHO = /\bCAMINHO\s*:\s*(.*)$/i;
-const separadorDe = (c: string) => (c.includes('\\') ? '\\' : '/');
-const semBarraNoFim = (c: string) => c.replace(/[\\/\s]+$/, '');
-const pastaDe = (a: { caminho: string; nome: string }) => semBarraNoFim(a.caminho.slice(0, a.caminho.length - a.nome.length));
+/** A barra do caminho: a do Windows (\\) quando ele tem uma, senão a do Mac (/). */
+export const separadorDe = (c: string) => (c.includes('\\') ? '\\' : '/');
+/** O caminho sem as barras e os espaços do fim. */
+export const semBarraNoFim = (c: string) => c.replace(/[\\/\s]+$/, '');
+/** A pasta do arquivo citado: o caminho sem o nome do fim. */
+export const pastaDe = (a: { caminho: string; nome: string }) => semBarraNoFim(a.caminho.slice(0, a.caminho.length - a.nome.length));
 
 /**
  * As pastas e os arquivos do texto, na ordem. O nome escrito sem a pasta ganha uma, a confirmar: a pasta citada com o
@@ -49,7 +54,7 @@ export function arquivosDosTextos(textos: readonly string[]): ArquivoDoRoteiro[]
       if (m[1].trim()) pastaDoMaterial = caminhoNaTela(m[1].trim());
       else esperandoCaminho = true;
     }
-    for (const f of fichasDoTexto(texto)) if (f.tipo === 'arquivo') lista.push({ nome: nomeDoArquivo(f.texto), caminho: caminhoNaTela(f.texto), trecho, ini: f.ini, aConfirmar: false, semPasta: false });
+    for (const f of fichasDoTexto(texto)) if (f.tipo === 'arquivo') lista.push({ nome: nomeDoArquivo(f.texto), caminho: caminhoNaTela(f.texto), trecho, ini: f.ini, fim: f.fim, aConfirmar: false, semPasta: false });
   });
   const pastas = lista.filter((a) => a.caminho !== a.nome);
   for (const a of lista) {
@@ -108,12 +113,14 @@ export interface GrupoDaDecupagem {
   grupo: string;
 }
 
-/** A origem de um TC que não diz a própria: o arquivo citado no roteiro. Com mais de um, o de cima do trecho (o índice
-    do trecho no documento), a conferir. */
+/** A origem de um TC que não diz a própria: o arquivo citado no roteiro. Com mais de um, o do próprio trecho ou o de
+    cima dele (o índice do trecho no documento), a conferir. 19/12/2026: o arquivo citado no mesmo trecho do TC conta
+    (antes, só os de cima, e o TC do "do bruto 00:03:15:02 …, em \\…\CAM_A_014.mxf" ia para outro arquivo). */
 export function origemPeloArquivo(arquivos: readonly ArquivoDoRoteiro[], trecho: number): Pick<LinhaDaDecupagem, 'origem' | 'origemIncerta'> {
   if (!arquivos.length) return { origem: '', origemIncerta: false };
   if (arquivos.length === 1) return { origem: arquivos[0].nome, origemIncerta: false };
-  return { origem: ([...arquivos].reverse().find((a) => a.trecho < trecho) ?? arquivos[0]).nome, origemIncerta: true };
+  // o registrado que ainda não está no texto (o trecho -1) não está em cima de trecho nenhum
+  return { origem: ([...arquivos].reverse().find((a) => a.trecho >= 0 && a.trecho <= trecho) ?? arquivos[0]).nome, origemIncerta: true };
 }
 
 /** O TC no começo do trecho, também o que não vira ficha ("12;22", "01:10POR DENTRO"). */
@@ -126,7 +133,7 @@ const LINHAS_SEM_GRUPO = 8;
  * do próprio TC, "(Cap.77/bl03)", ou o arquivo citado no roteiro; com mais de um, o de cima, incerta). A sonora sem TC
  * também entra. Longa, separa as falas das imagens.
  */
-export function decupagemDaEdicao(doc: NoJSON, arquivos: readonly ArquivoDoRoteiro[] = arquivosDoRoteiro(doc)): (LinhaDaDecupagem | GrupoDaDecupagem)[] {
+export function decupagemDaEdicao(doc: NoJSON, arquivos: readonly ArquivoDoRoteiro[] = arquivosDoRoteiro(doc), origens: Readonly<Record<string, string>> = {}): (LinhaDaDecupagem | GrupoDaDecupagem)[] {
   const todas: Omit<LinhaDaDecupagem, 'n'>[] = [];
   trechosDoDoc(doc).forEach((p, trecho) => {
     const texto = textoDoTrecho(p);
@@ -139,7 +146,9 @@ export function decupagemDaEdicao(doc: NoJSON, arquivos: readonly ArquivoDoRotei
     for (const f of fichasDoTexto(fala).filter((x) => x.tipo !== 'arquivo').reverse()) fala = fala.slice(0, f.ini) + fala.slice(f.fim);
     fala = fala.replace(/\s+/g, ' ').trim();
     const q = sonora ? /^([^:]{2,70}):\s*(.*)$/.exec(fala) : null;
-    const propria = tcs.find((t) => t.origem)?.origem;
+    // a origem escolhida para o TC que perdeu o arquivo (19/12/2026), quando o arquivo escolhido ainda está no roteiro
+    const escolhida = tcs.map((t) => origens[t.tc]).find((n) => n && arquivos.some((a) => a.nome === n));
+    const propria = tcs.find((t) => t.origem)?.origem ?? escolhida;
     todas.push({ tcs: tcs.map((t) => t.tc), ...(propria ? { origem: propria, origemIncerta: false } : origemPeloArquivo(arquivos, trecho)), fala: q ? q[2] : fala, quem: q ? q[1].trim() : '', tipo: sonora ? 'fala' : 'imagem' });
   });
   if (todas.length <= LINHAS_SEM_GRUPO) return todas.map((l, k) => ({ n: k + 1, ...l }));

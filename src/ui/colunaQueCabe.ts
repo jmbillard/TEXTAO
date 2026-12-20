@@ -5,7 +5,7 @@
    para ela à direita dos cartões, e a barra que ocupa lugar (a fina do Windows e do Linux) entra nessa faixa em vez de
    estreitar os cartões; a de sobrepor (a do Mac) mede 0. */
 import { useLayoutEffect, type RefObject } from 'react';
-import { alturaDaColuna } from '../modelo/colunaQueCabe';
+import { alturaDaColuna, topoQueMostraOPe } from '../modelo/colunaQueCabe';
 
 /** `na tela`: muda quando a coluna entra ou sai da tela (o dia carregado), para medir de novo. `alto` e `pe`: onde a
     coluna gruda e o que fica livre embaixo, quando não são a folga de sempre (a lateral da revisão, #331). */
@@ -22,6 +22,11 @@ export function useColunaQueCabe(coluna: RefObject<HTMLElement | null>, corpo: R
       // lida depois da altura nova: é ela que decide se a coluna rola
       el.style.setProperty('--coluna-barra', `${el.offsetWidth - el.clientWidth}px`);
       fora.style.setProperty('--coluna-reserva', `${reserva}px`);
+      // mais alta que a janela, a coluna ganha `data-mais-alta` e o `top` que mostra o pé (o CSS da tela decide usar)
+      const topo = topoQueMostraOPe({ janela: innerHeight, conteudo: el.scrollHeight, alto, pe });
+      el.toggleAttribute('data-mais-alta', topo !== null);
+      if (topo === null) el.style.removeProperty('--coluna-topo');
+      else el.style.setProperty('--coluna-topo', `${topo}px`);
     };
     const pedir = () => {
       if (!quadro) quadro = requestAnimationFrame(medir);
@@ -43,6 +48,8 @@ export function useColunaQueCabe(coluna: RefObject<HTMLElement | null>, corpo: R
       if (quadro) cancelAnimationFrame(quadro);
       removeEventListener('scroll', pedir);
       removeEventListener('resize', pedir);
+      el.removeAttribute('data-mais-alta');
+      el.style.removeProperty('--coluna-topo');
       tamanho?.disconnect();
       filhos?.disconnect();
     };
