@@ -57,9 +57,9 @@ interface Props {
   guardarAncoras?: boolean;
 }
 
-/** P22 (teste de uso, 19/12/2026): a folha está no workspace Revisão (a Dock põe o atributo na raiz da página). */
-function useNaRevisao(): boolean {
-  const ler = () => typeof document !== 'undefined' && document.documentElement.dataset.prWorkspace === 'revisao';
+/** P22 (teste de uso, 19/12/2026): o workspace da folha (a Dock põe o atributo na raiz da página). */
+function useWorkspace(): string {
+  const ler = () => (typeof document !== 'undefined' ? (document.documentElement.dataset.prWorkspace ?? '') : '');
   const [na, setNa] = useState(ler);
   useEffect(() => {
     const o = new MutationObserver(() => setNa(ler()));
@@ -97,7 +97,8 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
   // prenderia o position: fixed)
   const celular = useMedia(TELA_DE_CELULAR);
   // P22: na Revisão, todos os comentários ficam à vista na margem, resumidos à primeira linha; o clique abre o inteiro
-  const naRevisao = useNaRevisao() && !celular;
+  const workspace = useWorkspace();
+  const naRevisao = workspace === 'revisao' && !celular;
   const avisarRef = useRef(avisar);
   avisarRef.current = avisar;
 
@@ -278,6 +279,26 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
     };
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
+  }, [ativo]);
+
+  // P23 (teste de uso, 19/12/2026): trocar de workspace fecha o balão aberto (antes, ele atravessava a troca)
+  const workspaceAntes = useRef(workspace);
+  useEffect(() => {
+    if (workspaceAntes.current === workspace) return;
+    workspaceAntes.current = workspace;
+    setAtivo(null);
+  }, [workspace]);
+  // P23: o clique fora do balão aberto (no texto, na Dock, nas listas) o fecha; o comentário que está sendo escrito
+  // fica, para não perder o que já foi digitado
+  useEffect(() => {
+    if (!ativo) return;
+    const fora = (e: PointerEvent) => {
+      const alvo = e.target as Element | null;
+      if (!alvo?.closest || alvo.closest('.balao-comentario, [data-comentario], [role="menu"], [role="listbox"], [role="dialog"], .desfazer')) return;
+      setAtivo(null);
+    };
+    document.addEventListener('pointerdown', fora, true);
+    return () => document.removeEventListener('pointerdown', fora, true);
   }, [ativo]);
 
   const juntar = (c: Comentario) =>
@@ -486,6 +507,18 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
     const igual = Object.keys(novosTops).length === Object.keys(tops).length && Object.entries(novosTops).every(([c, t]) => Math.abs((tops[c] ?? -1e9) - t) < 0.5);
     if (!igual) setTops(novosTops);
   });
+  // P23 (teste de uso, 19/12/2026): o balão que abre fora da vista (o Ctrl+Alt+M no pé da tela) rola até ficar à vista
+  const rolado = useRef<string | null>(null);
+  useEffect(() => {
+    if (!aberto || celular) {
+      rolado.current = null;
+      return;
+    }
+    if (rolado.current === aberto || tops[aberto] === undefined) return;
+    rolado.current = aberto;
+    const el = baloes.current.get(aberto);
+    requestAnimationFrame(() => el?.isConnected && el.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+  }, [aberto, tops, celular]);
 
   const pessoas = lidos?.pessoas ?? [];
   const quem = (c: string) => (c === NOVO ? null : (fios.find((f) => f.id === c) ?? null));

@@ -1,5 +1,5 @@
-/* Peça nova: a barra da seleção no computador (o pedido de 19/12). Ao selecionar um trecho, uma barrinha surge logo
-   acima dele, com as ações favoritas do menu do clique direito. Cada botão faz exatamente o que o item do menu faz: a
+/* Peça nova: a barra da seleção no computador (o pedido de 19/12). Ao selecionar um trecho, uma barrinha surge no pé
+   da parte visível da folha (P24 do teste de uso: antes, logo acima da seleção), com as ações favoritas do menu do clique direito. Cada botão faz exatamente o que o item do menu faz: a
    barra abre o menu da folha de verdade, sem mostrá-lo, e escolhe o item. O lápis no fim escolhe quais ações ficam na
    barra (até seis, guardadas neste navegador), e o "···" abre o menu inteiro ali mesmo. No celular, o app já tem a
    barra da seleção no pé da tela (a `BarraDoPolegar`); esta é a do mouse. */
@@ -101,7 +101,7 @@ function selecaoNoTexto(texto: HTMLElement): DOMRect | null {
 
 function Barra({ artigo }: { artigo: HTMLElement }) {
   const raiz = useRef<HTMLDivElement>(null);
-  const [onde, setOnde] = useState<{ x: number; y: number; embaixo: boolean } | null>(null);
+  const [onde, setOnde] = useState<{ x: number; y: number; embaixo: boolean; noPe?: boolean } | null>(null);
   const [favoritos, setFavoritos] = useState<string[]>(lerFavoritos);
   const [escolhendo, setEscolhendo] = useState(false);
   const arrastando = useRef(false);
@@ -118,9 +118,15 @@ function Barra({ artigo }: { artigo: HTMLElement }) {
       return;
     }
     const altura = raiz.current?.offsetHeight || 40;
-    const embaixo = r.top - altura - 10 < 8;
-    const x = Math.min(Math.max(r.left + r.width / 2, 180), innerWidth - 180);
-    setOnde({ x, y: embaixo ? r.bottom + 10 : r.top - 10, embaixo });
+    // P24 (teste de uso, 19/12/2026): no computador, a barra fica presa no pé da parte visível da folha, sempre no
+    // mesmo lugar (como a do polegar do celular), e não em cima da linha de cima da seleção, onde engolia os cliques.
+    // Se a seleção mesma está lá embaixo, ela sobe para o alto da parte visível
+    const folha = artigo.getBoundingClientRect();
+    const pe = Math.min(folha.bottom, document.querySelector('.rodape-da-escrita')?.getBoundingClientRect().top ?? innerHeight, innerHeight);
+    const alto = Math.max(folha.top, 0);
+    const x = Math.min(Math.max(folha.left + folha.width / 2, 180), innerWidth - 180);
+    if (r.bottom > pe - altura - 20) setOnde({ x, y: alto + 12, embaixo: true });
+    else setOnde({ x, y: pe - 12, embaixo: false, noPe: true });
   }, [artigo]);
 
   useEffect(() => {
@@ -170,6 +176,7 @@ function Barra({ artigo }: { artigo: HTMLElement }) {
     if (!caixa) return;
     caixa.toggleAttribute('data-pr-visivel', !!onde);
     caixa.toggleAttribute('data-pr-embaixo', !!onde?.embaixo);
+    caixa.toggleAttribute('data-pr-no-pe', !!onde?.noPe);
     if (onde) {
       caixa.style.left = `${onde.x}px`;
       caixa.style.top = `${onde.y}px`;

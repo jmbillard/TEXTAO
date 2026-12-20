@@ -95,6 +95,8 @@ button.comentario-numero:focus-visible { outline: 2px solid var(--tinta); outlin
   animation: balao-chega 0.28s var(--suave) both;
 }
 .balao-comentario:hover { box-shadow: 0 0 0 1px var(--regua-forte); }
+/* P23 (teste de uso, 19/12/2026): o balão que rola até ficar à vista para acima do rodapé, não embaixo dele */
+.balao-comentario { scroll-margin: 16px 0 calc(var(--altura-do-rodape, 34px) + 12px); }
 .balao-comentario.ativo { cursor: default; box-shadow: var(--sombra-menu); z-index: 2; transform: translateX(-6px); }
 .balao-comentario.novo:not(.ativo) { background: color-mix(in srgb, var(--ultra) 5%, var(--cartao)); }
 @keyframes balao-chega { from { opacity: 0; transform: translateX(10px); } }

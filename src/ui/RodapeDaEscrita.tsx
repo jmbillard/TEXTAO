@@ -30,8 +30,11 @@ export function RodapeDaEscrita({ editor, duracaoAlvoSeg, escreve = true, coment
   return (
     <>
       <footer ref={rodape} className="estatisticas rodape-da-escrita" aria-label="Números do roteiro">
-        <span className="tempo" title="O tempo: a locução e as falas das sonoras, no ritmo médio de chamada. É uma estimativa.">
-          <Icone nome="relogio" tam={14} traco={2} /> <TempoEmNumero segundos={segundos} duracao={duracao} />
+        {/* P19 (teste de uso, 19/12/2026): o tempo do rodapé abre a lista Tempo (a Dock mostra, desdobra e rola até ela) */}
+        <span className="tempo">
+          <button type="button" className="rodape-tempo" title="O tempo estimado: a locução e as falas das sonoras, no ritmo médio de chamada. Clique para abrir o Tempo" onClick={() => dispatchEvent(new CustomEvent('pr-abrir-lista', { detail: 'tempo' }))}>
+            <Icone nome="relogio" tam={14} traco={2} /> <TempoEmNumero segundos={segundos} duracao={duracao} />
+          </button>
         </span>
         <span>
           <b>{nArtes}</b> {nArtes === 1 ? 'arte' : 'artes'}

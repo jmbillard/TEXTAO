@@ -231,8 +231,19 @@ function Pinos({ artigo, roteiro, pinos, mudar, pinando, parar, aberto, abrir, e
     };
   }, [pinando, artigo, mudar, abrir, parar]);
 
-  // o Esc fecha o balão do pino aberto, como o × diz (fora da caixa de escrever, que trata o Esc dela)
   const fecharRef = useRef<() => void>(() => {});
+  // P23 (teste de uso, 19/12/2026): trocar de workspace fecha o balão do pino aberto
+  useEffect(() => {
+    let antes = document.documentElement.dataset.prWorkspace;
+    const o = new MutationObserver(() => {
+      const agora = document.documentElement.dataset.prWorkspace;
+      if (agora !== antes) fecharRef.current();
+      antes = agora;
+    });
+    o.observe(document.documentElement, { attributes: true, attributeFilter: ['data-pr-workspace'] });
+    return () => o.disconnect();
+  }, []);
+  // o Esc fecha o balão do pino aberto, como o × diz (fora da caixa de escrever, que trata o Esc dela)
   useEffect(() => {
     if (!aberto || pinando || !pinos.some((p) => p.id === aberto)) return;
     const tecla = (e: KeyboardEvent) => {

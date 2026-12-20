@@ -214,7 +214,9 @@ button.convite-da-folha-saida { color: var(--tinta); }
 }
 .tipo-na-margem.palpite { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 38%, transparent); }
 /* no toque, o rótulo guarda a cara e ganha a área de toque de 44 px em volta */
-@media (pointer: coarse) { .tipo-na-margem::after { content: ''; position: absolute; inset: -12px -4px; } }
+/* P25 (teste de uso, 19/12/2026): no mouse também, o alvo do clique com 28 px de altura (o rótulo continua com 20) */
+.tipo-na-margem::after { content: ''; position: absolute; inset: -4px -2px; }
+@media (pointer: coarse) { .tipo-na-margem::after { inset: -12px -4px; } }
 /* o "?" do palpite, discreto: cinza, como o resto do rótulo apagado */
 .tipo-na-margem i { font-style: normal; margin-left: 1px; color: var(--tinta3); }
 .tipo-na-margem.no-cursor, .tipo-na-margem:hover, .tipo-na-margem[aria-expanded='true'] { opacity: 1; }
@@ -389,7 +391,11 @@ footer.rodape-da-escrita {
 }
 @media (max-width: 700px) { footer.rodape-da-escrita { flex-wrap: wrap; row-gap: 2px; } }
 .rodape-da-escrita .tempo { align-items: center; gap: 6px; }
-.rodape-da-escrita .tempo > svg { color: var(--tinta3); }
+.rodape-da-escrita .tempo > svg, .rodape-tempo > svg { color: var(--tinta3); }
+.rodape-tempo { position: relative; display: inline-flex; align-items: center; gap: 6px; margin: -3px -6px; padding: 3px 6px; border: 0; border-radius: 6px; background: none; font: inherit; color: inherit; cursor: pointer; transition: background var(--rapido) var(--suave); }
+.rodape-tempo:hover { background: var(--neutro); }
+.rodape-tempo::after { content: ''; position: absolute; inset: -4px 0; }
+.rodape-tempo:focus-visible { outline: 2px solid var(--tinta); outline-offset: 1px; }
 .rodape-da-escrita .tempo-em-numero { padding: 0; border: 0; font: 400 12.5px var(--sans); color: var(--tinta2); }
 .rodape-da-escrita .tempo-em-numero > b { font: 600 12.5px var(--sans); color: var(--tinta); }
 .rodape-da-escrita .tempo-em-numero[data-passou] > b { color: var(--falta); }

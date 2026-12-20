@@ -51,7 +51,9 @@
 .material-corpo[data-sobre] { background: color-mix(in srgb, var(--ultra) 10%, transparent); outline: 1.5px dashed var(--ultra); outline-offset: 2px; }
 .material-adicionar { padding: 8px 0 2px; }
 .material-lista + .material-adicionar, .material-vazio + .material-adicionar { border-top: 1px solid var(--regua); }
-.material-adicionar-botao { display: inline-flex; align-items: center; gap: 6px; }
+.material-adicionar-botao { position: relative; display: inline-flex; align-items: center; gap: 6px; }
+/* P25 (teste de uso, 19/12/2026): o alvo do clique com 28 px de altura */
+.material-adicionar-botao::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: max(100%, 28px); translate: 0 -50%; }
 @media (prefers-reduced-motion: reduce) { .material-corpo { transition: none; } }
 .material-tirar { flex: none; color: var(--tinta3); }
 /* o registrado que ainda não está no texto (19/12/2026): a etiqueta "fora do texto" depois do nome; o item se arrasta

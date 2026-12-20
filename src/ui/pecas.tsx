@@ -1106,6 +1106,10 @@ export function NomeLivre({ rotulo, valor, opcoes, mudar, vazio }: { rotulo: str
             if (e.repeat) return;
             guardar(aberta && marcado >= 0 ? sugestoes[marcado] : texto);
             e.currentTarget.blur();
+            // P5 (teste de uso, 19/12/2026): na folha de escrita, o Enter devolve o cursor ao texto, onde estava; antes,
+            // o foco caía no corpo da página e a próxima tecla não ia a lugar nenhum
+            const folha = document.querySelector('.folha-escrita .ProseMirror[contenteditable="true"]') as (Element & { editor?: { commands: { focus: () => void } } }) | null;
+            folha?.editor?.commands.focus();
           } else if (e.key === 'Escape' && aberta) {
             e.stopPropagation();
             setAberta(false);

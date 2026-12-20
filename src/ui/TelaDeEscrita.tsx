@@ -134,7 +134,13 @@ export type EnviarDaFolha = (escrito: Roteiro, conferida: ClaqueteConferida, opc
 
 /** Um campo da claquete: ela abre antes, quando está recolhida, e o seletor abre quando ela já está no lugar. Serve ao
     "Falta a praça" do resumo do Mandar e ao clique na barra do preenchimento (19/12/2026: a duração e a classificação). */
-function abrirNaClaquete(qual: 'praca' | 'duracao' | 'classificacao' | 'redator') {
+function abrirNaClaquete(qual: 'praca' | 'duracao' | 'classificacao' | 'redator', mostrou = false) {
+  // a claquete escondida pela Dock (ou, na tela pequena, fora da gaveta das listas, P25): a Dock a mostra antes
+  const cartao = document.querySelector('.claquete-da-escrita');
+  if (cartao && !cartao.getClientRects().length && !mostrou) {
+    dispatchEvent(new CustomEvent('pr-abrir-lista', { detail: 'claquete' }));
+    return void setTimeout(() => abrirNaClaquete(qual, true), 380);
+  }
   const claquete = document.querySelector<HTMLButtonElement>('.claquete-da-escrita .claquete-cabeca[aria-expanded="false"]');
   claquete?.click();
   // o redator é um campo livre (o NomeLivre): o foco vai direto nele. A atração também é um (19/12/2026), e vem antes:

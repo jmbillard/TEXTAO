@@ -8,7 +8,7 @@
    - LISTAS: mostrar ou esconder as listas da direita (a claquete, os arquivos, o tempo, as artes e a decupagem).
    No app, seria a `DockDasProducoes` com as seções como opção (a mesma peça, não uma cópia). Aqui ela mexe na folha
    real pelos controles que a folha já tem (o seletor do Ver e o "···"), para o protótipo não precisar de outro editor. */
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as EventoDoMouse, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as EventoDoMouse, type RefObject } from 'react';
 import { SeletorComIcones } from '../IconeDoSeletor';
 import { Icone, type NomeIcone } from '../icones';
 import { PilulaDeFiltro } from '../pecas';
@@ -219,6 +219,7 @@ function Dock({ main, arranjo, pinando, alternarPino, semListas = false }: Props
   // o que a folha mostra agora (o seletor do Ver, as páginas, a vista Folha) e as listas que a lateral tem
   const [folha, setFolha] = useState(() => lerAFolha(main));
   const [presentes, setPresentes] = useState<string[]>([]);
+  const [recolhidas, setRecolhidas] = useState<string[]>([]);
   useEffect(() => {
     let quadro = 0;
     const ler = () => {
@@ -230,11 +231,14 @@ function Dock({ main, arranjo, pinando, alternarPino, semListas = false }: Props
         const lado = main.querySelector(':scope > aside');
         const ids = lado ? [...lado.children].map(listaDe).filter((x): x is string => !!x) : [];
         setPresentes((a) => (a.join() === ids.join() ? a : ids));
+        // P19: as listas à vista, mas recolhidas (só a cabeça)
+        const rec = lado ? [...lado.children].filter((el) => el.querySelector('.prod-grupo-chev')?.getAttribute('aria-expanded') === 'false').map(listaDe).filter((x): x is string => !!x) : [];
+        setRecolhidas((a) => (a.join() === rec.join() ? a : rec));
       });
     };
     ler();
     const o = new MutationObserver(ler);
-    o.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'aria-checked'] });
+    o.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'aria-checked', 'aria-expanded'] });
     return () => {
       o.disconnect();
       cancelAnimationFrame(quadro);
@@ -279,8 +283,9 @@ function Dock({ main, arranjo, pinando, alternarPino, semListas = false }: Props
     if (agora.ver !== ver) verComo(ver, agora.naFolha);
     const folhaDoWs: Folha = w === 'revisao' && !semPaginas ? 'a4' : 'unica';
     if (agora.folha !== folhaDoWs) setTimeout(() => folhaEm(folhaDoWs), 60);
-    setEscondidas(new Set(ESCONDIDAS_NO[w]));
-    if (w === 'decupagem') setTimeout(() => (abrirCartao('Arquivos'), abrirCartao('Decupagem')), 400);
+    // P25: na tela pequena, a gaveta das listas continua fechada (abre pelos ícones)
+    setEscondidas(new Set(gaveta ? LISTAS.map((l) => l.id) : ESCONDIDAS_NO[w]));
+    if (w === 'decupagem' && !gaveta) setTimeout(() => (abrirCartao('Arquivos'), abrirCartao('Decupagem')), 400);
     // P41: sem o aviso "Workspace: Escrita" (a Dock já mostra qual está escolhido)
   };
   // P29 (teste de uso, 19/12/2026): Alt+1, Alt+2 e Alt+3 trocam o workspace, pela tecla (no Mac, o Option+1 escreve "¡")
@@ -299,13 +304,43 @@ function Dock({ main, arranjo, pinando, alternarPino, semListas = false }: Props
     addEventListener('keydown', tecla);
     return () => removeEventListener('keydown', tecla);
   }, []);
-  const alternarLista = (id: string) =>
+  /** P19 (teste de uso, 19/12/2026): mostra a lista, a desdobra (se está recolhida) e rola até ela. */
+  const abrirLista = useCallback(
+    (id: string) => {
+      setEscondidas((a) => {
+        if (!a.has(id)) return a;
+        const n = new Set(a);
+        n.delete(id);
+        return n;
+      });
+      // depois que a vaga abre: a seta do cartão recolhido e a rolagem até ele
+      setTimeout(() => {
+        const el = [...(main.querySelector(':scope > aside')?.children ?? [])].find((x) => listaDe(x) === id) as HTMLElement | undefined;
+        if (!el) return;
+        const seta = el.querySelector<HTMLButtonElement>('.prod-grupo-chev');
+        if (seta?.getAttribute('aria-expanded') === 'false') seta.click();
+        requestAnimationFrame(() => el.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+      }, 60);
+    },
+    [main],
+  );
+  useEffect(() => {
+    const pedido = (e: Event) => abrirLista(String((e as CustomEvent<string>).detail));
+    addEventListener('pr-abrir-lista', pedido);
+    return () => removeEventListener('pr-abrir-lista', pedido);
+  }, [abrirLista]);
+  // o clique no ícone da lista: escondida, mostra; à vista mas recolhida, abre (P19: antes, escondia); aberta, esconde
+  const alternarLista = (id: string) => {
+    if (!escondidas.has(id) && recolhidas.includes(id)) return abrirLista(id);
     setEscondidas((a) => {
       const n = new Set(a);
       if (n.has(id)) n.delete(id);
       else n.add(id);
       return n;
     });
+  };
+  const rotuloDaLista = (l: { id: string; nome: string }, curto: boolean) =>
+    escondidas.has(l.id) ? `Mostrar ${curto ? '' : 'a lista '}${l.nome}` : recolhidas.includes(l.id) ? `Abrir ${l.nome}` : `Esconder ${curto ? '' : 'a lista '}${l.nome}`;
   const algumaAVista = presentes.some((id) => !escondidas.has(id));
   const semLado = arranjo === 'coluna' ? !coluna : !algumaAVista;
   // a Dock só abre com espaço ao lado da folha (na largura de hoje); sem espaço, fica recolhida, sem cobrir o texto
@@ -331,7 +366,64 @@ function Dock({ main, arranjo, pinando, alternarPino, semListas = false }: Props
   const [naFolhaAgora, setNaFolhaAgora] = useState(false);
   const colunasDaFolha = (dock: number) => [dock, FOLHA_FOCADA, dock];
   const cabe = naFolhaAgora ? vw > 600 && precisa(colunasDaFolha(DOCK.aberta)) <= vw : vw > 1180 && precisa(colunas(vw, arranjo, larguraAberta, semLado, mapa)) <= vw;
-  const forma = celular ? 'faixa' : aberta && cabe ? 'aberta' : 'recolhida';
+  // P25 (teste de uso, 19/12/2026): sem espaço ao lado da folha, a seta abre a Dock por cima dela (antes, a seta ficava
+  // sempre apagada); fecha com o Esc, o clique fora ou o recolher
+  const [sobreposta, setSobreposta] = useState(false);
+  useEffect(() => {
+    if (cabe || celular) setSobreposta(false);
+  }, [cabe, celular]);
+  const forma = celular ? 'faixa' : (aberta && cabe) || sobreposta ? 'aberta' : 'recolhida';
+  // P25 (teste de uso, 19/12/2026): sem espaço ao lado da folha (a grade média), as listas não descem para depois da
+  // folha: abrem por cima dela, numa gaveta na direita, pelos ícones da Dock; o Esc e o clique fora fecham a gaveta
+  const gaveta = !celular && !folha.naFolha && vw <= 1180 && arranjo !== 'coluna';
+  const gavetaAntes = useRef(gaveta);
+  useEffect(() => {
+    if (gavetaAntes.current === gaveta) return;
+    gavetaAntes.current = gaveta;
+    if (!semListas) setEscondidas(new Set(gaveta ? LISTAS.map((l) => l.id) : []));
+  }, [gaveta, semListas]);
+  useEffect(() => {
+    // a primeira vez, já na tela pequena: a gaveta começa fechada
+    if (gaveta && !semListas) setEscondidas(new Set(LISTAS.map((l) => l.id)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const gavetaAberta = gaveta && presentes.some((id) => !escondidas.has(id));
+  useEffect(() => {
+    main.toggleAttribute('data-pr-gaveta', gaveta);
+    return () => main.removeAttribute('data-pr-gaveta');
+  }, [main, gaveta]);
+  useEffect(() => {
+    if (!gavetaAberta) return;
+    const fechar = () => setEscondidas(new Set(LISTAS.map((l) => l.id)));
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !document.querySelector('[role="menu"], [role="listbox"], [role="dialog"], .balao-comentario.ativo')) fechar();
+    };
+    const fora = (e: PointerEvent) => {
+      const alvo = e.target as Element;
+      if (!alvo.closest?.('main > aside, [data-peca-nova="DockDoEditor"], [role="menu"], [role="listbox"], [role="dialog"], .escolha-no-balao-menu, [data-balao]')) fechar();
+    };
+    addEventListener('keydown', tecla);
+    document.addEventListener('pointerdown', fora, true);
+    return () => {
+      removeEventListener('keydown', tecla);
+      document.removeEventListener('pointerdown', fora, true);
+    };
+  }, [gavetaAberta]);
+  useEffect(() => {
+    if (!sobreposta) return;
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !document.querySelector('[role="menu"], [role="listbox"], [role="dialog"]')) setSobreposta(false);
+    };
+    const fora = (e: PointerEvent) => {
+      if (!eu.current?.contains(e.target as Node) && !(e.target as Element).closest?.('[role="menu"], [role="listbox"]')) setSobreposta(false);
+    };
+    addEventListener('keydown', tecla);
+    document.addEventListener('pointerdown', fora, true);
+    return () => {
+      removeEventListener('keydown', tecla);
+      document.removeEventListener('pointerdown', fora, true);
+    };
+  }, [sobreposta]);
   const larga = forma === 'aberta';
 
   // a folha com a Dock: as marcas no main (o CSS da peça nova arruma a grade) e cada cartão da lateral
@@ -392,6 +484,30 @@ function Dock({ main, arranjo, pinando, alternarPino, semListas = false }: Props
     ro.observe(el);
     return () => ro.disconnect();
   }, [main, forma]);
+  // P25 (teste de uso, 19/12/2026): a Dock cabe entre onde ela está e o rodapé, e rola por dentro; antes, na janela
+  // baixa, o último botão ficava escondido embaixo do rodapé
+  useLayoutEffect(() => {
+    const el = eu.current;
+    if (!el || forma === 'faixa') return;
+    let quadro = 0;
+    const medir = () => {
+      cancelAnimationFrame(quadro);
+      quadro = requestAnimationFrame(() => {
+        const rodape = document.querySelector('.rodape-da-escrita')?.getBoundingClientRect().height ?? 0;
+        const topo = Math.max(el.getBoundingClientRect().top, 16);
+        el.style.maxHeight = `${Math.max(160, innerHeight - topo - rodape - 12)}px`;
+      });
+    };
+    medir();
+    addEventListener('scroll', medir, true);
+    addEventListener('resize', medir);
+    return () => {
+      cancelAnimationFrame(quadro);
+      removeEventListener('scroll', medir, true);
+      removeEventListener('resize', medir);
+      el.style.maxHeight = '';
+    };
+  }, [forma]);
 
   const seletorDoWorkspace = (
     <SeletorComIcones
@@ -462,7 +578,7 @@ function Dock({ main, arranjo, pinando, alternarPino, semListas = false }: Props
       <div className="dock-secao">
         <span className="dock-rotulo">
           Workspace
-          <button type="button" className="botao-icone pequeno dock-recolher" aria-label="Recolher a Dock" title="Recolher a Dock" data-dica-lado="cima" onClick={() => setAberta(false)}>
+          <button type="button" className="botao-icone pequeno dock-recolher" aria-label="Recolher a Dock" title="Recolher a Dock" data-dica-lado="cima" onClick={() => (setSobreposta(false), setAberta(false))}>
             <Icone nome="voltar" tam={16} traco={2} />
           </button>
         </span>
@@ -505,7 +621,7 @@ function Dock({ main, arranjo, pinando, alternarPino, semListas = false }: Props
             </PilulaDeFiltro>
           ) : (
             listas.map((l) => (
-              <PilulaDeFiltro key={l.id} ligado={!escondidas.has(l.id)} alternar={() => alternarLista(l.id)} rotulo={`${escondidas.has(l.id) ? 'Mostrar' : 'Esconder'} a lista ${l.nome}`}>
+              <PilulaDeFiltro key={l.id} ligado={!escondidas.has(l.id)} alternar={() => alternarLista(l.id)} rotulo={rotuloDaLista(l, false)}>
                 <Icone nome={l.icone} tam={14} traco={2} />
                 {l.nome}
               </PilulaDeFiltro>
@@ -536,7 +652,7 @@ function Dock({ main, arranjo, pinando, alternarPino, semListas = false }: Props
     <>
       {forma === 'recolhida' && (
         <>
-          <button type="button" className="botao-icone dock-abrir" aria-label="Abrir a Dock" title={cabe ? 'Abrir a Dock' : 'Sem espaço ao lado da folha para abrir a Dock'} disabled={!cabe} onClick={() => setAberta(true)}>
+          <button type="button" className="botao-icone dock-abrir" aria-label="Abrir a Dock" title={cabe ? 'Abrir a Dock' : 'Abrir a Dock por cima da folha (Esc fecha)'} onClick={() => (cabe ? setAberta(true) : setSobreposta(true))}>
             <Icone nome="direita" tam={17} traco={1.9} />
           </button>
           <span className="dock-fio" />
@@ -570,7 +686,7 @@ function Dock({ main, arranjo, pinando, alternarPino, semListas = false }: Props
           </PilulaDeFiltro>
         ) : (
           listas.map((l) => (
-            <PilulaDeFiltro key={l.id} ligado={!escondidas.has(l.id)} alternar={() => alternarLista(l.id)} quadrado={`${escondidas.has(l.id) ? 'Mostrar' : 'Esconder'} ${l.nome}`}>
+            <PilulaDeFiltro key={l.id} ligado={!escondidas.has(l.id)} alternar={() => alternarLista(l.id)} quadrado={rotuloDaLista(l, true)}>
               <Icone nome={l.icone} tam={17} traco={1.9} />
             </PilulaDeFiltro>
           ))
@@ -604,7 +720,7 @@ function Dock({ main, arranjo, pinando, alternarPino, semListas = false }: Props
       </div>
     );
   return (
-    <aside ref={eu} className="dock-das-producoes" data-forma={forma} aria-label="Ver e mostrar">
+    <aside ref={eu} className="dock-das-producoes" data-forma={forma} data-pr-sobreposta={sobreposta || undefined} aria-label="Ver e mostrar">
       <div key={forma} className="dock-conteudo">
         {secoes}
       </div>

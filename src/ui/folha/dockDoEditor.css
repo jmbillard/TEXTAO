@@ -43,6 +43,22 @@ main[data-pr-grade='media'] > :not([data-peca-nova]),
 main[data-pr-grade='media'] > aside > * { grid-column: 2 !important; }
 main[data-pr-grade='media'][data-pr-sem-lado] > aside { display: none; }
 
+/* P25 (teste de uso, 19/12/2026): a Dock rola por dentro (a altura que cabe vem da peça); sem espaço ao lado da folha,
+   ela abre por cima da folha, e as listas abrem numa gaveta na direita, também por cima, em vez de descerem para
+   depois da folha */
+main[data-pr-dock] > [data-peca-nova='DockDoEditor'] > aside > .dock-conteudo { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+main[data-pr-grade='media'] > [data-peca-nova='DockDoEditor'] { z-index: 36; }
+main[data-pr-grade='media'] > [data-peca-nova='DockDoEditor'] > aside[data-pr-sobreposta] { box-shadow: var(--sombra-menu); }
+main[data-pr-gaveta] > aside.escrita-lado {
+  display: flex !important; position: fixed !important; z-index: 35; top: 16px; right: 16px; bottom: calc(var(--altura-do-rodape, 34px) + 12px);
+  width: min(360px, calc(100vw - 112px)); max-height: none; margin: 0; padding: 4px 6px 16px; box-sizing: border-box;
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; animation: pr-gaveta-entra var(--medio) var(--suave) both;
+}
+main[data-pr-gaveta] > aside.escrita-lado > * { grid-column: auto !important; flex-shrink: 0; box-shadow: var(--sombra-menu); }
+main[data-pr-gaveta][data-pr-sem-lado] > aside.escrita-lado { display: none !important; }
+@keyframes pr-gaveta-entra { from { opacity: 0; translate: 16px 0; } }
+@media (prefers-reduced-motion: reduce) { main[data-pr-gaveta] > aside.escrita-lado { animation: none; } }
+
 /* celular em pé: a faixa presa no alto da folha, como a das Produções */
 main[data-pr-grade='faixa'] > [data-peca-nova='DockDoEditor'] { position: sticky; top: 0; z-index: 20; grid-column: 1; order: -2; }
 main[data-pr-grade='faixa'] > [data-peca-nova='DockDoEditor'] > div { margin: 0; }
@@ -107,6 +123,8 @@ article[data-pr-pinando] .ProseMirror p:hover { outline: 1.5px dashed var(--come
 .pr-barra-escolha { left: auto; right: 0; top: calc(100% + 6px); min-width: 0; width: 248px; padding: 0; overflow: hidden; }
 .pr-barra-escolha-lista { max-height: 360px; overflow: auto; padding: 6px; }
 [data-pr-embaixo] .pr-barra-escolha { top: calc(100% + 6px); }
+/* P24: presa no pé da folha, a escolha dos favoritos abre para cima */
+[data-pr-no-pe] .pr-barra-escolha { top: auto; bottom: calc(100% + 6px); }
 .pr-barra-opcao .pr-barra-marca { flex: none; display: block; overflow: visible; }
 .pr-barra-opcao .pr-barra-marca circle { fill: transparent; stroke: var(--tinta3); stroke-width: 1.5; transition: fill var(--rapido) var(--suave), stroke var(--rapido) var(--suave); }
 .pr-barra-opcao[aria-pressed='true'] .pr-barra-marca circle { fill: var(--ultra); stroke: var(--ultra); }
@@ -186,6 +204,8 @@ article > [data-peca-nova='DecupagemDoZero'] { margin: 0 0 18px; }
 .pr-decup-topo { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(220px, 1fr); gap: 16px; align-items: start; }
 @media (max-width: 900px) { .pr-decup-topo { grid-template-columns: minmax(0, 1fr); } }
 .pr-decup-video { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: var(--marca-fundo); display: grid; place-items: center; }
+/* P25 (teste de uso, 19/12/2026): na janela baixa, o vídeo fica com no máximo 40% da altura (a largura acompanha) */
+.pr-decup-video { max-height: 40dvh; max-width: calc(40dvh * 16 / 9); }
 .pr-decup-video video { width: 100%; height: 100%; object-fit: contain; cursor: pointer; }
 .pr-decup-abrir { display: grid; justify-items: center; gap: 8px; padding: 16px; border: 0; background: none; color: color-mix(in srgb, var(--marca-letra) 70%, transparent); font: 500 13px/1.3 var(--sans); cursor: pointer; border-radius: 8px; }
 .pr-decup-abrir:is(:hover, :focus-visible) { color: var(--marca-letra); }
@@ -199,10 +219,15 @@ article > [data-peca-nova='DecupagemDoZero'] { margin: 0 0 18px; }
 .pr-decup-total { font: 400 12px/1.2 var(--mono); color: var(--tinta3); }
 .pr-decup-io { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .pr-decup-campo { display: grid; gap: 4px; }
-.pr-decup-campo [class~='botao-texto'] { justify-self: start; display: inline-flex; align-items: center; gap: 6px; padding: 0; font: 600 12px/1.3 var(--sans); }
+.pr-decup-campo [class~='botao-texto'] { position: relative; justify-self: start; display: inline-flex; align-items: center; gap: 6px; padding: 0; font: 600 12px/1.3 var(--sans); }
+/* P25 (teste de uso, 19/12/2026): o alvo do clique com 28 px de altura (o rótulo continua pequeno) */
+.pr-decup-campo [class~='botao-texto']::after { content: ''; position: absolute; inset: -6px -4px; }
 .pr-decup-campo input { width: 100%; min-width: 0; padding: 6px 8px; border: 1px solid var(--regua-forte); border-radius: 8px; background: var(--papel); color: var(--tinta); font: 500 13px/1.3 var(--mono); font-variant-numeric: tabular-nums; }
 .pr-decup-acoes { display: flex; align-items: center; gap: 10px; }
 .pr-decup-acoes [class~='botao'] { display: inline-flex; align-items: center; gap: 6px; }
+/* P25: o Descartar (um botão de texto) com o alvo do clique de 28 px de altura */
+.pr-decup-acoes [class~='botao-texto'] { position: relative; }
+.pr-decup-acoes [class~='botao-texto']::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: max(100%, 28px); translate: 0 -50%; }
 .pr-decup-acoes kbd, .pr-decup-campo kbd { margin-left: 2px; }
 .pr-decup-teclas { display: flex; align-items: center; gap: 4px; margin: 0; color: var(--tinta3); font: 400 12px/1.3 var(--sans); }
 .pr-decup-teclas span { margin-left: 4px; }
@@ -234,8 +259,10 @@ article > [data-peca-nova='DecupagemDoZero']:not(:has(.pr-decup)) { display: non
 
 
 /* o invólucro das peças da folha: não muda o layout de ninguém */
-.pr-peca-nova { position: relative; display: block; min-width: 0; }
-span.pr-peca-nova { display: inline-block; }
+/* sem peso (o :where): a regra de cada peça vale por cima desta (P24: a barra da seleção, position: fixed, ficava
+   relative, no fim da página, porque esta regra vinha depois com o mesmo peso) */
+:where(.pr-peca-nova) { position: relative; display: block; min-width: 0; }
+:where(span.pr-peca-nova) { display: inline-block; }
 
 /* os comentários presos aparecem na própria folha (o ComentarioNaFolha): a lista deles na lateral sai, como no app de mesa */
 [class~='comentarios-presos'] { display: none; }
