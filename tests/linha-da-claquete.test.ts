@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aceitarNaLinha, atracaoDaLinha, claqueteDaLinha, lerALinha, linhaDaClaquete, sugestoesDaLinha, type VocabularioDaLinha } from '../src/modelo/linhaDaClaquete';
+import { aceitarNaLinha, atracaoDaLinha, claqueteDaLinha, dataDaLinha, lerALinha, linhaDaClaquete, sugestoesDaLinha, vocabularioDoApp, type VocabularioDaLinha } from '../src/modelo/linhaDaClaquete';
 
 // nomes fictícios, no formato do cadastro
 const V: VocabularioDaLinha = {
@@ -146,5 +146,31 @@ describe('P15 (teste de uso, 19/12/2026): a linha entende o que se escreve do je
   it('com a atração já reconhecida, a linha não sugere outra', () => {
     const linha = 'fant ave';
     expect(sugestoesDaLinha(linha, lerALinha(linha, V).achados, V).filter((s) => s.campo === 'atracao')).toEqual([]);
+  });
+});
+
+describe('#610: a linha não lê palavra comum como dado', () => {
+  it('a praça só pela palavra solta: "no rio" é parte da frase, e os Filmes não são praça da claquete', () => {
+    const app = { ...vocabularioDoApp(), atracoes: V.atracoes };
+    const { achados } = lerALinha('fant estreia de filmes no rio 45s', app);
+    expect(achados.filter((a) => !a.trocado).map((a) => `${a.campo}:${a.valor}`)).toEqual(['atracao:Fantástico', 'duracao:45']);
+    expect(lerALinha('fant interpol rio', app).achados.find((a) => a.campo === 'praca')?.valor).toBe('RJ');
+    expect(ler('fant no RJ').valor('praca')).toBe('RJ');
+  });
+  it('o número solto depois de artigo ou preposição não é a duração', () => {
+    expect(ler('fant os 10 mais').valor('duracao')).toBeUndefined();
+    expect(ler('fant os 10 mais').complemento).toBe('10 mais');
+    expect(ler('fant 10s').valor('duracao')).toBe('10');
+    expect(ler('praça RJ, 30 fant L').valor('duracao')).toBe('30');
+  });
+});
+
+describe('#610: a data dentro da claquete inteira', () => {
+  it('é a data da linha, com o lugar dela', () => {
+    const linha = 'FANT(INTERPOL) 20/12';
+    const d = dataDaLinha(linha, lerALinha(linha, V).achados);
+    expect(d).toEqual({ valor: '20/12', de: 15, ate: 20 });
+    expect(dataDaLinha('fant 21/12', lerALinha('fant 21/12', V).achados)).toEqual({ valor: '21/12', de: 5, ate: 10 });
+    expect(dataDaLinha('FANT(INTERPOL)', lerALinha('FANT(INTERPOL)', V).achados)).toBeUndefined();
   });
 });

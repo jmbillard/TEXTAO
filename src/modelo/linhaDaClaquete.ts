@@ -6,7 +6,7 @@
    no app, o cadastro (`vocabularioDoApp`). */
 
 import { keysDaAtracao, programasConhecidos, redatoresConhecidos } from './vocabularios.ts';
-import { pracasRegistradas } from './pracas.ts';
+import { pracasDoTrello, pracasRegistradas } from './pracas.ts';
 
 export interface ClaqueteDaEtapa {
   titulo: string;
@@ -56,6 +56,8 @@ export const seloNaLinha = (selo: string) => (selo === SELO_VERIFIQUE ? 'verif' 
 /** As durações de sempre, em segundos (a mesma lista da claquete): o número sozinho na linha que está nela é a duração
     (P15, teste de uso de 19/12/2026: "30" virava complemento). */
 export const DURACOES_DE_SEMPRE = [10, 15, 20, 30, 45, 60, 90, 120];
+/** O número sem unidade: vale como duração só se for uma das de sempre. */
+const RE_NUMERO_SOLTO = /(?<![\p{L}\d/:.,'’])(\d{2,3})(?![\p{L}\d/:'’"”])/u;
 const DURACOES: [RegExp, (m: RegExpMatchArray) => number][] = [
   [/(?<![\p{L}\d])(\d{1,2})\s*min(?:utos?)?\.?\s*e\s*meio(?![\p{L}])/iu, (m) => +m[1] * 60 + 30],
   [/(?<![\p{L}])meio\s*min(?:uto)?(?![\p{L}])/iu, () => 30],
@@ -63,7 +65,7 @@ const DURACOES: [RegExp, (m: RegExpMatchArray) => number][] = [
   [/(?<![\p{L}\d])(\d{1,3})\s*(?:s|seg(?:s|undos?)?|sec|''|"|”|’’)(?![\p{L}\d])/iu, (m) => +m[1]],
   [/(?<![\p{L}\d])(\d{1,2})\s*min(?:utos?)?\.?(?![\p{L}])/iu, (m) => +m[1] * 60],
   [/(?<![\p{L}\d'’])(\d)\s*(?:'|’)(?!['’\d])/u, (m) => +m[1] * 60],
-  [/(?<![\p{L}\d/:.,'’])(\d{2,3})(?![\p{L}\d/:'’"”])/u, (m) => (DURACOES_DE_SEMPRE.includes(+m[1]) ? +m[1] : 0)],
+  [RE_NUMERO_SOLTO, (m) => (DURACOES_DE_SEMPRE.includes(+m[1]) ? +m[1] : 0)],
 ];
 // P15: o "L" sozinho é o Livre (o selo da classificação escreve L)
 const RE_SELO = /(?<![\p{L}\d])(?:a\s?(10|12|14|16|18)|(livre|l)|(sem\s+selo)|(verif\p{L}*))(?![\p{L}\d])/iu;
@@ -90,6 +92,12 @@ const diaMais = (dias: number, hoje: Date) => {
     o complemento do título. */
 const NOMES_DOS_CAMPOS = new Set(['praca', 'classificacao', 'duracao', 'redator', 'redatora', 'atracao', 'exibicao', 'dia', 'data', 'selo', 'key', 'claquete']);
 const LIGACOES = new Set(['de', 'do', 'da', 'dos', 'das', 'pra', 'para', 'pro', 'no', 'na', 'em', 'e', 'com', 'este', 'esta', 'neste', 'nesta', 'proximo', 'proxima', 'a', 'o', 'as', 'os', 'por', 'pelo', 'pela']);
+
+/** A palavra de antes da posição é um artigo ou uma preposição (`LIGACOES`). */
+const depoisDeLigacao = (texto: string, de: number) => {
+  const antes = /([\p{L}]+)[^\p{L}\d]*$/u.exec(texto.slice(0, de));
+  return !!antes && LIGACOES.has(sem(antes[1]));
+};
 
 /** As palavras que sobram (com a posição), em ordem. O parêntese separa as palavras (Jean, 19/12: abrir o parêntese
     colado na key desfazia a atração já lida) e fica fora delas: o complemento não leva os parênteses que a claquete põe. */
@@ -147,16 +155,20 @@ export function lerALinha(texto: string, v: VocabularioDaLinha, hoje = new Date(
   porRegex(RE_CLAQUETE, 'claquete', comoClaquete);
   for (const [re, seg] of DURACOES) {
     porRegex(re, 'duracao', (m) => {
+      // #610: o número sem unidade depois de artigo ou preposição é parte da frase ("fant os 10 mais")
+      if (re === RE_NUMERO_SOLTO && depoisDeLigacao(texto, m.index!)) return null;
       const s = seg(m);
       return s > 0 && s <= 600 ? String(s) : null;
     });
   }
   porRegex(RE_SELO, 'selo', (m) => (m[1] ? `A${m[1]}` : m[2] ? 'Livre' : m[3] ? 'Sem selo' : SELO_VERIFIQUE));
   porRegex(RE_DATA, 'data', (m) => (m[1] ? `${+m[1]}/${+m[2]}` : /hoje/i.test(m[3]) ? diaMais(0, hoje) : /amanh/i.test(m[3]) ? diaMais(1, hoje) : proximoDia(m[3], hoje)));
-  // a praça: a sigla ou o nome, palavra inteira
+  // a praça: a sigla ou o nome, palavra inteira; o nome depois de artigo ou preposição é parte da frase ("estreia no
+  // rio", #610), a sigla não ("pra RJ")
   const pracas = palavrasLivres(texto, achados).flatMap((p) => {
     const pr = v.pracas.find((x) => x.nomes.includes(sem(p.t)));
-    return pr ? [{ campo: 'praca' as const, de: p.de, ate: p.ate, valor: pr.sigla }] : [];
+    if (!pr || (sem(p.t) !== sem(pr.sigla) && depoisDeLigacao(texto, p.de))) return [];
+    return [{ campo: 'praca' as const, de: p.de, ate: p.ate, valor: pr.sigla }];
   });
   pracas.forEach((d, k) => achados.push(k < pracas.length - 1 ? { ...d, trocado: true } : d));
   // a atração e o redator: de cinco palavras seguidas até uma, o nome que só um bate (o nome completado pelo Tab,
@@ -204,6 +216,16 @@ export function atracaoDaLinha(achados: AchadoNaLinha[], v: VocabularioDaLinha):
   if (!claquete) return undefined;
   const c = sem(claquete);
   return v.atracoes.find((a) => a.chaves.some((k) => c.startsWith(sem(k) + '(') || c.startsWith(sem(k) + ' ') || c.startsWith(sem(k).replace(/\s+/g, '') + '(')))?.nome;
+}
+
+/** A data da linha e o lugar dela: a escrita à parte ou, sem ela, a do fim da claquete inteira ("FANT(INTERPOL) 20/12"),
+    que a leitura deixa dentro da claquete (#610). */
+export function dataDaLinha(linha: string, achados: AchadoNaLinha[]): { valor: string; de: number; ate: number } | undefined {
+  const data = achados.find((a) => a.campo === 'data' && !a.trocado);
+  if (data) return { valor: data.valor, de: data.de, ate: data.ate };
+  const claquete = achados.find((a) => a.campo === 'claquete' && !a.trocado);
+  const m = claquete && /(\d{1,2})\/(\d{1,2})$/.exec(linha.slice(claquete.de, claquete.ate));
+  return m ? { valor: `${+m[1]}/${+m[2]}`, de: claquete.de + m.index, ate: claquete.ate } : undefined;
 }
 
 /** A claquete que a linha monta: a inteira que se escreveu, ou KEY(COMPLEMENTO)D/M com a key da atração. O complemento
@@ -265,6 +287,7 @@ export function vocabularioDoApp(): VocabularioDaLinha {
   return {
     atracoes: programasConhecidos().map((p) => ({ nome: p.nome, chaves: keysDaAtracao(p.nome).map((k) => k.toLowerCase()) })),
     redatores: redatoresConhecidos(),
-    pracas: pracasRegistradas().map((p) => ({ sigla: p.sigla, nomes: [...new Set([sem(p.sigla), sem(p.nome)])] })),
+    // só as praças que a claquete diz: os Filmes e os VTs são blocos das Produções (#282), não a praça do roteiro
+    pracas: pracasDoTrello(pracasRegistradas()).map((p) => ({ sigla: p.sigla, nomes: [...new Set([sem(p.sigla), sem(p.nome)])] })),
   };
 }

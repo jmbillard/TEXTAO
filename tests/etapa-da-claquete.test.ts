@@ -76,6 +76,40 @@ describe('a etapa da claquete', () => {
   });
 });
 
+describe('#610: o que se escolhe à mão na claquete da etapa', () => {
+  const claqueteNoCampo = () => document.querySelector<HTMLInputElement>('.claquete-nome-livre')!;
+  const mudarClaquete = (texto: string) =>
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(claqueteNoCampo(), texto);
+      claqueteNoCampo().dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  it('a claquete escrita à mão fica, até a linha mudar a atração', () => {
+    montar();
+    escrever('fant 45s');
+    mudarClaquete('FANT(ESPECIAL)');
+    expect(claqueteNoCampo().value).toBe('FANT(ESPECIAL)');
+    escrever('fant 45s RJ');
+    expect(claqueteNoCampo().value).toBe('FANT(ESPECIAL)');
+    tecla('Enter');
+    expect(seguir).toHaveBeenLastCalledWith(expect.objectContaining({ titulo: 'FANT(ESPECIAL)', programa: 'Fantástico', praca: 'RJ' }));
+    escrever('avenida 45s RJ');
+    expect(claqueteNoCampo().value).toBe('AVENIDA');
+  });
+
+  it('a data da claquete inteira aparece na Exibição, e mudar a exibição troca essa data', () => {
+    montar();
+    escrever('FANT(INTERPOL) 20/12');
+    const exibicao = document.querySelector<HTMLInputElement>('input[aria-label="Exibição"]')!;
+    expect(exibicao.value).toBe('20/12');
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(exibicao, '21/12');
+      exibicao.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    act(() => void exibicao.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
+    expect(linha().value).toBe('FANT(INTERPOL) 21/12');
+  });
+});
+
 describe('a claquete que a etapa deixa para a folha', () => {
   it('leva só o que mudou, e sai de lá ao ser lida', () => {
     const meta = { titulo: 'FANT(INTERPOL)', programa: 'Fantástico', redator: 'Caio Teste', praca: 'RJ', selo: 'A12', duracaoAlvoSeg: 45 };

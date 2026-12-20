@@ -9,11 +9,13 @@ import {
   aceitarNaLinha,
   atracaoDaLinha,
   claqueteDaLinha,
+  dataDaLinha,
   lerALinha,
   linhaDaClaquete,
   seloNaLinha,
   sugestoesDaLinha,
   vocabularioDoApp,
+  type AchadoNaLinha,
   type CampoDaLinha,
   type ClaqueteDaEtapa,
   type VocabularioDaLinha,
@@ -64,7 +66,14 @@ function voar(marca: HTMLElement, alvos: HTMLElement[], pousar: () => void) {
 
 /* ---------- a etapa ---------- */
 
-const DO_CAMPO: Partial<Record<CampoDaLinha, keyof ClaqueteDaEtapa>> = { atracao: 'programa', redator: 'redator', praca: 'praca', selo: 'selo', duracao: 'duracaoAlvoSeg', claquete: 'titulo' };
+/** Os campos da claquete que cada palavra da linha preenche (a atração e a claquete inteira fazem as duas). */
+const DO_CAMPO: Record<CampoDaLinha, (keyof ClaqueteDaEtapa)[]> = { atracao: ['programa', 'titulo'], claquete: ['titulo', 'programa'], redator: ['redator'], praca: ['praca'], selo: ['selo'], duracao: ['duracaoAlvoSeg'], data: [] };
+/** As palavras da linha que preenchem cada campo da claquete, para saber quando a linha mudou um deles. */
+function palavrasDosCampos(achados: AchadoNaLinha[]): Record<string, string> {
+  const r: Record<string, string> = {};
+  for (const a of achados) if (!a.trocado) for (const k of DO_CAMPO[a.campo]) r[k] = `${r[k] ?? ''}${a.campo}:${a.valor};`;
+  return r;
+}
 
 export interface PropsDaEtapa {
   /** a claquete do roteiro que já existe: a linha volta escrita com ela */
@@ -92,11 +101,9 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
   // o que se escolheu na claquete sem palavra na linha: o redator começa como quem entrou; do roteiro que já existe, o
   // que a linha escrita não lê de volta (um redator fora do cadastro, por exemplo) fica aqui
   const [aMao, setAMao] = useState<Partial<ClaqueteDaEtapa>>(() => {
-    const base: Partial<ClaqueteDaEtapa> = redator ? { redator } : {};
-    if (!inicial) return base;
-    const lidos = new Set(lerALinha(linha, v).achados.filter((a) => !a.trocado).map((a) => DO_CAMPO[a.campo]));
-    const fora = Object.fromEntries(Object.entries(inicial).filter(([k, val]) => val !== '' && val != null && !lidos.has(k as keyof ClaqueteDaEtapa) && !(k === 'programa' && lidos.has('titulo')) && !(k === 'titulo' && lidos.has('programa'))));
-    return { ...base, ...fora };
+    const lidos = new Set(Object.keys(palavrasDosCampos(lerALinha(linha, v).achados)));
+    const base = { ...(redator ? { redator } : {}), ...inicial };
+    return Object.fromEntries(Object.entries(base).filter(([k, val]) => val !== '' && val != null && !lidos.has(k)));
   });
   useEffect(() => mudouALinha?.(linha), [linha, mudouALinha]);
   const raiz = useRef<HTMLDivElement>(null);
@@ -106,25 +113,28 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
   const [comFoco, setComFoco] = useState(true);
   const { achados, complemento } = useMemo(() => lerALinha(linha, v), [linha, v]);
   const valor = (c: CampoDaLinha) => achados.find((a) => a.campo === c && !a.trocado)?.valor;
-  const programa = atracaoDaLinha(achados, v) ?? aMao.programa ?? '';
+  // #610: o escolhido à mão vale até a linha mudar a palavra daquele campo (antes, a claquete e a atração escolhidas
+  // voltavam na hora para as da linha)
+  const programa = aMao.programa ?? atracaoDaLinha(achados, v) ?? '';
   // a claquete do roteiro que volta fica como estava escrita (a linha lê em caixa alta)
   const lida = claqueteDaLinha(achados, complemento, programa, v);
   const claquete: ClaqueteDaEtapa = {
     titulo: aMao.titulo ?? (inicial?.titulo && inicial.titulo.toUpperCase() === lida.toUpperCase() ? inicial.titulo : lida),
     programa,
-    redator: valor('redator') ?? aMao.redator ?? '',
-    praca: valor('praca') ?? aMao.praca ?? '',
-    selo: valor('selo') ?? aMao.selo ?? '',
-    duracaoAlvoSeg: valor('duracao') ? +valor('duracao')! : (aMao.duracaoAlvoSeg ?? null),
+    redator: aMao.redator ?? valor('redator') ?? '',
+    praca: aMao.praca ?? valor('praca') ?? '',
+    selo: aMao.selo ?? valor('selo') ?? '',
+    duracaoAlvoSeg: aMao.duracaoAlvoSeg !== undefined ? aMao.duracaoAlvoSeg : valor('duracao') ? +valor('duracao')! : null,
   };
-  // a palavra nova na linha tira a escolha feita na claquete para o mesmo campo
+  // a palavra da linha que muda tira a escolha feita na claquete para o mesmo campo
+  const palavras = useRef(palavrasDosCampos(achados));
   useEffect(() => {
-    const tirar = achados
-      .filter((a) => !a.trocado)
-      .flatMap((a) => (a.campo === 'atracao' ? ['programa', 'titulo'] : a.campo === 'claquete' ? ['titulo', 'programa'] : [DO_CAMPO[a.campo]]))
-      .filter((k): k is keyof ClaqueteDaEtapa => !!k && k in aMao);
-    if (tirar.length) setAMao((m) => Object.fromEntries(Object.entries(m).filter(([k]) => !tirar.includes(k as keyof ClaqueteDaEtapa))));
-  }, [achados, aMao]);
+    const agora = palavrasDosCampos(achados);
+    const antes = palavras.current;
+    palavras.current = agora;
+    const mudou = (k: string) => (antes[k] ?? '') !== (agora[k] ?? '');
+    setAMao((m) => (Object.keys(m).some(mudou) ? Object.fromEntries(Object.entries(m).filter(([k]) => !mudou(k))) : m));
+  }, [achados]);
   useEffect(() => {
     const c = campo.current;
     if (!c) return;
@@ -170,10 +180,10 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
     else if (a && !naLinha) setLinha((linha.slice(0, a.de) + linha.slice(a.ate)).replace(/\s{2,}/g, ' ').trim());
     else setAMao((m) => ({ ...m, [k]: val }));
   };
-  // a data escrita na exibição: troca a da linha, ou entra no fim dela
+  // a data escrita na exibição: troca a da linha (também a do fim da claquete inteira, #610), ou entra no fim dela
+  const data = dataDaLinha(linha, achados);
   const mudarAData = (dm: string) => {
-    const a = achados.find((x) => x.campo === 'data' && !x.trocado);
-    if (a) setLinha((dm ? linha.slice(0, a.de) + dm + linha.slice(a.ate) : linha.slice(0, a.de) + linha.slice(a.ate)).replace(/\s{2,}/g, ' ').trim());
+    if (data) setLinha((linha.slice(0, data.de) + dm + linha.slice(data.ate)).replace(/\s{2,}/g, ' ').trim());
     else if (dm) setLinha(`${linha.trimEnd()} ${dm}`.trim());
   };
   const rolar = () => {
@@ -287,7 +297,7 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
             mudarRedator: (nome) => ajustar('redator', 'redator', nome, nome),
             mudarClaquete: (texto) => ajustar('claquete', 'titulo', texto, texto),
             // P16 (teste de uso, 19/12/2026): a exibição à vista na etapa, pela data da linha (a mesma da claquete)
-            exibicao: { valor: valor('data') ?? '', mudar: (dm) => mudarAData(dm.trim()) },
+            exibicao: { valor: data?.valor ?? '', mudar: (dm) => mudarAData(dm.trim()) },
           }}
         />
       </div>
