@@ -6,6 +6,8 @@ import { Atalhos } from './Atalhos';
 import { useDocDoEditor } from './docDoEditor';
 import { Icone } from './icones';
 import { TempoEmNumero } from './ReguaDoTempo';
+import { useFolhaAberta } from './folha/folhaAberta';
+import { AtalhosDoRodape } from './folha/AtalhosDoRodape';
 
 /* O rodapé da folha de escrita (saiu da `EscritaNaFolha`, #460): o relógio com o tempo num número só (D1a, o mesmo do
    cartão Tempo e da régua), as artes e, na ponta, o "?" dos atalhos (os atalhos saíram do rodapé e moram no "?"). */
@@ -15,6 +17,7 @@ export function RodapeDaEscrita({ editor, duracaoAlvoSeg, escreve = true, coment
   const { segundos, nArtes } = useMemo(() => ({ segundos: tempoDaChamada(doc).segundos, nArtes: artesDoTexto(doc).length }), [doc]);
   const duracao = useMemo(() => duracaoDaChamada(duracaoAlvoSeg, doc), [duracaoAlvoSeg, doc]);
   const rodape = useRef<HTMLElement>(null);
+  const folha = useFolhaAberta();
   // a barra do polegar se apoia no rodapé, que muda de altura (quebra em duas linhas, a área segura)
   useLayoutEffect(() => {
     const r = rodape.current;
@@ -32,7 +35,7 @@ export function RodapeDaEscrita({ editor, duracaoAlvoSeg, escreve = true, coment
       <footer ref={rodape} className="estatisticas rodape-da-escrita" aria-label="Números do roteiro">
         {/* P19 (teste de uso, 19/12/2026): o tempo do rodapé abre a lista Tempo (a Dock mostra, desdobra e rola até ela) */}
         <span className="tempo">
-          <button type="button" className="rodape-tempo" title="O tempo estimado: a locução e as falas das sonoras, no ritmo médio de chamada. Clique para abrir o Tempo" onClick={() => dispatchEvent(new CustomEvent('pr-abrir-lista', { detail: 'tempo' }))}>
+          <button type="button" className="rodape-tempo" title="O tempo estimado: a locução e as falas das sonoras, no ritmo médio de chamada. Clique para abrir o Tempo" onClick={() => folha?.listas.abrir('tempo')}>
             <Icone nome="relogio" tam={14} traco={2} /> <TempoEmNumero segundos={segundos} duracao={duracao} />
           </button>
         </span>
@@ -44,9 +47,11 @@ export function RodapeDaEscrita({ editor, duracaoAlvoSeg, escreve = true, coment
           <span>
             <kbd>?</kbd> atalhos
           </span>
+          {/* antes do "? atalhos" na tela (o CSS põe na frente) */}
+          {folha && <AtalhosDoRodape />}
         </span>
       </footer>
-      <Atalhos tela={escreve ? 'escrita' : 'leitura'} comenta={comenta} />
+      <Atalhos tela={escreve ? 'escrita' : 'leitura'} comenta={comenta} workspace={folha?.workspace} />
     </>
   );
 }

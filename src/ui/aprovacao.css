@@ -41,18 +41,13 @@
 .faixa-mudancas { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; }
 .faixa-mudancas .botao-texto { font-size: 13px; color: var(--tinta2); }
 
-/* na Folha, a faixa fica à vista, presa no alto, abaixo do Sair da Folha; a mesa passa por trás do que fica acima dela,
-   e o texto que rola não aparece entre os dois */
+/* na Folha, a faixa fica à vista, presa no alto */
 .pagina-escrita.modo-folha > .escrita-aprovacao.na-folha {
   display: flex; position: sticky; top: 70px; z-index: 39; width: auto; max-width: min(1080px, calc(100% - 24px));
   margin: 62px auto 12px; padding: 12px 18px; box-shadow: var(--sombra-menu);
 }
-.pagina-escrita.modo-folha:has(> .escrita-aprovacao.na-folha) > .sair-da-folha::before {
-  content: ''; position: fixed; inset: 0 0 auto 0; height: 70px; background: var(--mesa); z-index: -1; pointer-events: none;
-}
 @media (max-width: 600px) {
   .pagina-escrita.modo-folha > .escrita-aprovacao.na-folha { top: 62px; margin-top: 58px; max-width: calc(100% - 24px); }
-  .pagina-escrita.modo-folha:has(> .escrita-aprovacao.na-folha) > .sair-da-folha::before { height: 62px; }
   .faixa-mudancas { margin-left: auto; }
 }
 

@@ -1,14 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { createPortal, flushSync } from 'react-dom';
+import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/react';
-import { assinarPreferencias, escolhaDaFolha, lembrarFolha } from '../dados/armazenamento';
+import { assinarPreferencias, escolhaDaFolha } from '../dados/armazenamento';
+import { SEM_PAGINAS } from './folha/estadoDaFolha';
 import type { FolhaDoRoteiro } from '../modelo/folhaDoRoteiro';
 import type { Visao } from '../editor/colunas';
-import { FundoDasFolhas, SeletorDaFolha, useFolhasA4 } from './FolhasA4';
+import { FundoDasFolhas, useFolhasA4 } from './FolhasA4';
 import { MinimapaDoRoteiro } from './MinimapaDoRoteiro';
 import { useGradeDosPontos } from './gradeDosPontos';
 import { Icone, type NomeIcone } from './icones';
-import { trocarAFolha } from './trocaDaFolha';
 import { useMedia } from './useMedia';
 
 /* O que fica fora do texto na folha de escrita (#460), com as peças da revisão: o minimapa (`MinimapaDoRoteiro`) na
@@ -17,37 +17,13 @@ import { useMedia } from './useMedia';
    folha também tem páginas (19/12/2026), com as duas colunas quebrando juntas. No celular e no toque, a folha é sempre contínua, e o minimapa não aparece. A escolha
    Páginas | Contínua é a mesma folha da revisão (`roteiro.folha`), lembrada por pessoa. */
 
-/** Abaixo do computador (a A4 encolhida dava páginas de poucas linhas) e no toque: a folha é sempre contínua. */
-const SEM_PAGINAS = '(max-width: 1279px), (pointer: coarse)';
 const SEM_PENDENTES: ReadonlySet<string> = new Set();
 
 /** A folha que a pessoa escolheu (a única, que na escrita se chama Contínua, ou as páginas A4), ao vivo. */
-const useFolhaEscolhida = (): FolhaDoRoteiro => useSyncExternalStore(assinarPreferencias, escolhaDaFolha, escolhaDaFolha);
+export const useFolhaEscolhida = (): FolhaDoRoteiro => useSyncExternalStore(assinarPreferencias, escolhaDaFolha, escolhaDaFolha);
 
 /** Dá para escolher as páginas nesta tela (o computador, sem o toque)? */
 export const usePaginasNaEscrita = () => !useMedia(SEM_PAGINAS);
-
-/** A folha de escrita, achada pelo editor. */
-const folhaDe = (editor: Editor) => (editor.view.dom as HTMLElement).closest<HTMLElement>('article.folha-escrita');
-
-/** A linha "Folha" do "···" da escrita: Páginas | Contínua (o `SeletorDaFolha` na forma do menu), no Texto e nas
-    Colunas. A troca anima como na revisão: a folha se corta nas páginas, ou elas se juntam. */
-export function FolhaNoMenu({ editor }: { editor: Editor | null }) {
-  const folha = useFolhaEscolhida();
-  const escolher = (f: FolhaDoRoteiro) => {
-    if (f === folha) return;
-    const el = editor && !editor.isDestroyed ? folhaDe(editor) : null;
-    trocarAFolha(el, f === 'a4' ? 'separar' : 'juntar', () => flushSync(() => void lembrarFolha(f)));
-  };
-  return (
-    <>
-      <div className="folha-no-menu">
-        <span className="folha-no-menu-rotulo">Folha</span>
-        <SeletorDaFolha folha={folha} mudar={escolher} noMenu />
-      </div>
-    </>
-  );
-}
 
 /** O que o "···" exporta (#460): o .docx igual à Folha, o PDF pela impressão, a lista de artes na área de transferência e
     os dados do roteiro (.json, que fica no menu por decisão do usuário, 16/12/2026). */
@@ -77,13 +53,13 @@ export function ExportarNoMenu({ nome, visao, exportar }: { nome: string; visao:
   );
 }
 
-export function ForaDaFolha({ editor, visao, naFolha, celular }: { editor: Editor; visao: Visao; naFolha: boolean; celular: boolean }) {
-  const folha = useRef<HTMLElement | null>(null);
-  const [artigo, setArtigo] = useState<HTMLElement | null>(null);
+/** `artigo` e `grade`: a folha e a grade da escrita (o `main`), onde o minimapa é a primeira coluna; `mapa`: o minimapa
+    à vista (a Dock liga e desliga). */
+export function ForaDaFolha({ editor, visao, naFolha, celular, artigo, grade, mapa }: { editor: Editor; visao: Visao; naFolha: boolean; celular: boolean; artigo: HTMLElement | null; grade: HTMLElement | null; mapa: boolean }) {
+  const folha = useRef<HTMLElement | null>(artigo);
+  folha.current = artigo;
   const [versao, setVersao] = useState(0);
   useEffect(() => {
-    folha.current = folhaDe(editor);
-    setArtigo(folha.current);
     const contar = ({ transaction }: { transaction: { docChanged: boolean } }) => transaction.docChanged && setVersao((v) => v + 1);
     editor.on('transaction', contar);
     return () => void editor.off('transaction', contar);
@@ -105,11 +81,10 @@ export function ForaDaFolha({ editor, visao, naFolha, celular }: { editor: Edito
   if (!artigo) return null;
   // o minimapa é a primeira coluna da grade da escrita (`.escrita`), ao lado da folha: a faixa de cima, que começa nele,
   // fica alinhada com o conteúdo (o `e2e:folha-alinhada`)
-  const colunaDaGrade = artigo.parentElement;
   return (
     <>
       {paginas && createPortal(<FundoDasFolhas paginas={paginas} />, artigo)}
-      {!celular && colunaDaGrade && createPortal(<MinimapaDoRoteiro corpo={folha} pendentes={SEM_PENDENTES} versao={versao} visivel={!naFolha} folhaInteira />, colunaDaGrade)}
+      {!celular && mapa && grade && createPortal(<MinimapaDoRoteiro corpo={folha} pendentes={SEM_PENDENTES} versao={versao} visivel={!naFolha} folhaInteira />, grade)}
     </>
   );
 }

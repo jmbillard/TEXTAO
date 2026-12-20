@@ -4,7 +4,7 @@ import { estadoDasArtes } from '../modelo/estadoDasListas';
 import { caminhoParaOTexto, chaveDoTamanho, comORegistrado, EVENTO_DA_ORIGEM_DO_TC, listaDosArquivos, type ItemDosArquivos, type OrigemDoTc as OrigemDoTc_, dadosComOCaminhoNovo, oQueTirarDoTrecho, pastaParaOAdicionado, tcsQuePerdemAOrigem, textoParaInserir } from '../modelo/arquivoAdicionado';
 import { chaveDoTcSemArquivo } from '../editor/tcSemArquivo';
 import { propostaDaClaquete } from '../modelo/enviar';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { Editor } from '@tiptap/core';
 import type { Node as NoPM } from '@tiptap/pm/model';
 import { closeHistory } from '@tiptap/pm/history';
@@ -16,7 +16,11 @@ import { duracaoDaChamada, folgaDoTempo, seloDaChamada, tempoDaChamada } from '.
 import { arquivosDoRoteiro, decupagemDaEdicao, origemPeloArquivo, type ArquivoDoRoteiro, type LinhaDaDecupagem } from '../modelo/materialDoRoteiro';
 import { fichasDoTexto, nomeDoArquivo } from '../modelo/trecho';
 import { nomesDosTipos, type DadosDoArquivo, type Meta, type NoJSON } from '../modelo/tipos';
-import { AJUDA_DAS_ARTES, ArtesQueRecolhem, CartaoQueRecolhe } from './ArtesQueRecolhem';
+import { AJUDA_DAS_ARTES, ArtesQueRecolhem, CartaoQueRecolhe, useArtesRecolhidas } from './ArtesQueRecolhem';
+import { lembrarArtesRecolhidas } from '../dados/armazenamento';
+import { useFolhaAberta, type IdDaLista } from './folha/folhaAberta';
+import { IDS_DAS_LISTAS } from './folha/estadoDaFolha';
+import { mostrarALista } from './folha/mostrarALista';
 import { CartaoDaDecupagem, DecupagemDaEdicao, type DecupagemLida, type OrigemDoTc } from './DecupagemDoRoteiro';
 import { useColunaQueCabe } from './colunaQueCabe';
 import { useDocDoEditor } from './docDoEditor';
@@ -26,7 +30,7 @@ import { irAoTrecho, posDoTrecho, trechosComPosicao } from './irAoTrecho';
 import { MaterialDoRoteiro, TIPO_DO_ITEM_ARRASTADO } from './MaterialDoRoteiro';
 import { Claquete, type NaEscrita } from './pecas';
 import { ReguaDoTempo, TempoEmNumero } from './ReguaDoTempo';
-import { atalho } from './util';
+import { atalho, semMovimento } from './util';
 import { Vagas } from './vagas';
 
 /* O lado da folha de escrita (saiu da `TelaDeEscrita` e da `EscritaNaFolha`, #460). A lateral fica parada (D3a): nada
@@ -42,6 +46,9 @@ import { Vagas } from './vagas';
 /** O que fica livre embaixo da lateral: o rodapé da escrita (34 px) e o respiro acima dele. É também o pé da grade da
     escrita (escrita.css): no fim da página, a lateral não sobe além do alto da janela. */
 const PE_DA_LATERAL = 34 + 32;
+
+/** O recolhido de um cartão e o trocar dele. */
+type Recolhido = [boolean, () => void];
 
 /** O que a claquete da escrita mostra e muda (na edição, #460, só mostra). */
 export interface ClaqueteNoLado {
@@ -86,23 +93,86 @@ interface Props {
 export function LadoDaEscrita({ id, comEnvios, vezDosEnvios, aoLerEnvios, editor, escreve, arteAberta, abrirArte, claquete, duracaoAlvoSeg, edicao, avisar, decupagem }: Props) {
   const eu = useRef<HTMLElement>(null);
   useColunaQueCabe(eu, eu, 'lateral', { alto: 16, pe: PE_DA_LATERAL });
+  // o recolhido de cada cartão mora aqui (cada um lembrado neste navegador): a Dock desdobra a lista que ela abre
+  const claqueteRecolhida = useRecolhidoNoNavegador('promeiro:escrita.claquete');
+  const arquivosRecolhidos = useRecolhidoNoNavegador(edicao ? 'promeiro:escrita.material' : 'promeiro:escrita.arquivos', edicao);
+  const tempoRecolhido = useRecolhidoNoNavegador('promeiro:escrita.tempo');
+  const decupagemRecolhida = useRecolhidoNoNavegador('promeiro:escrita.decupagem-na-lateral', true, 'promeiro:escrita.decupagem-ao-lado');
+  const aprovadoRecolhido = useRecolhidoNoNavegador('promeiro:escrita.decupagem', true);
+  const artesRecolhidas = useArtesRecolhidas(true);
+  const comDecupagem = !!decupagem || (!!edicao && !!editor);
+  const cartoes: Partial<Record<IdDaLista, [boolean, () => void]>> = {
+    claquete: claqueteRecolhida,
+    arquivos: arquivosRecolhidos,
+    tempo: tempoRecolhido,
+    artes: [artesRecolhidas, () => void lembrarArtesRecolhidas(!artesRecolhidas, true)],
+    decupagem: decupagem ? decupagemRecolhida : aprovadoRecolhido,
+  };
+  // os filhos da lateral, na ordem em que entram (os envios não são uma lista da Dock)
+  const ordem: (IdDaLista | null)[] = editor
+    ? [...(claquete ? ['claquete' as const] : []), ...(edicao ? ['arquivos' as const] : []), 'tempo', ...(edicao ? [] : ['arquivos' as const]), ...(comEnvios ? [null] : []), 'artes', ...(comDecupagem ? ['decupagem' as const] : [])]
+    : comEnvios
+      ? [null]
+      : [];
+  useListasNaLateral(eu, ordem, cartoes);
   return (
     <aside ref={eu} className="escrita-lado" aria-label="Ao lado do roteiro" data-edicao={edicao ? '' : undefined}>
-      {claquete && editor && <ClaqueteDaFolha editor={editor} {...claquete} />}
-      {edicao && editor && <MaterialDoLado editor={editor} edicao avisar={avisar} meta={claquete?.meta} />}
-      {editor && <CartaoDoTempo editor={editor} duracaoAlvoSeg={duracaoAlvoSeg} />}
-      {!edicao && editor && <MaterialDoLado editor={editor} avisar={avisar} meta={claquete?.meta} mudarMeta={escreve ? claquete?.mudarMeta : undefined} />}
+      {claquete && editor && <ClaqueteDaFolha editor={editor} recolhido={claqueteRecolhida} {...claquete} />}
+      {edicao && editor && <MaterialDoLado editor={editor} recolhido={arquivosRecolhidos} edicao avisar={avisar} meta={claquete?.meta} />}
+      {editor && <CartaoDoTempo editor={editor} recolhido={tempoRecolhido} duracaoAlvoSeg={duracaoAlvoSeg} />}
+      {!edicao && editor && <MaterialDoLado editor={editor} recolhido={arquivosRecolhidos} avisar={avisar} meta={claquete?.meta} mudarMeta={escreve ? claquete?.mudarMeta : undefined} />}
       {comEnvios && <EnviosDaEscrita id={id} vez={vezDosEnvios} aoLer={aoLerEnvios} />}
       {editor && <ArtesDaEscrita editor={editor} escreve={escreve} arteAberta={arteAberta} abrirArte={abrirArte} />}
-      {decupagem ? <DecupagemNaLateral editor={editor} edicao={!!edicao} origens={claquete?.meta.origensDosTcs} {...decupagem} /> : edicao && editor && <DecupagemDoAprovado editor={editor} origens={claquete?.meta.origensDosTcs} />}
+      {decupagem ? <DecupagemNaLateral editor={editor} recolhido={decupagemRecolhida} edicao={!!edicao} origens={claquete?.meta.origensDosTcs} {...decupagem} /> : edicao && editor && <DecupagemDoAprovado editor={editor} recolhido={aprovadoRecolhido} origens={claquete?.meta.origensDosTcs} />}
     </aside>
   );
 }
 
+/** As listas da lateral e a Dock (#612): esconde e mostra cada cartão abrindo e fechando a vaga dele (`mostrarALista`),
+    desdobra e rola até a lista que a Dock abre, e conta à Dock quais estão recolhidas. `ordem`: o id de cada filho da
+    lateral, na ordem do render. */
+function useListasNaLateral(eu: RefObject<HTMLElement | null>, ordem: readonly (IdDaLista | null)[], cartoes: Partial<Record<IdDaLista, [boolean, () => void]>>) {
+  const folha = useFolhaAberta();
+  const listas = folha?.listas;
+  // a lateral se apresenta à folha: a busca solta e a gaveta da Dock medem por ela
+  const guardar = folha?.guardarLateral;
+  useEffect(() => {
+    if (!guardar) return;
+    guardar(eu.current);
+    return () => guardar(null);
+  }, [guardar, eu]);
+  const chave = ordem.join();
+  const elementos = () => {
+    const filhos = eu.current ? [...eu.current.children] : [];
+    return new Map(ordem.flatMap((id, i) => (id && filhos[i] ? [[id, filhos[i] as HTMLElement] as const] : [])));
+  };
+  const recolhidas = IDS_DAS_LISTAS.filter((id) => ordem.includes(id) && cartoes[id]?.[0]);
+  const contar = listas?.contarRecolhidas;
+  useEffect(() => contar?.(new Set(recolhidas)), [contar, recolhidas.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const escondidas = listas?.escondidas;
+  useEffect(() => {
+    if (!escondidas) return;
+    for (const [id, el] of elementos()) mostrarALista(el, !escondidas.has(id));
+  }, [escondidas, chave]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cartoesAgora = useRef(cartoes);
+  cartoesAgora.current = cartoes;
+  const pedido = listas?.pedido;
+  useEffect(() => {
+    if (!pedido) return;
+    const [recolhida, alternar] = cartoesAgora.current[pedido.id] ?? [false, () => {}];
+    if (recolhida) alternar();
+    // depois que a vaga abre: a rolagem até ela
+    const t = setTimeout(() => {
+      const el = elementos().get(pedido.id);
+      requestAnimationFrame(() => el?.scrollIntoView({ block: 'nearest', behavior: semMovimento() ? 'auto' : 'smooth' }));
+    }, 60);
+    return () => clearTimeout(t);
+  }, [pedido]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
 /** A Decupagem na lateral: aberta de começo; o recolhido fica neste navegador (a chave antiga, de quando ela se dizia
     "ao lado", ainda vale). Na vista da edição, cada TC com a origem, como na tabela da edição. */
-function DecupagemNaLateral({ editor, lida, arrasta, edicao, origens }: { editor: Editor | null; lida: DecupagemLida; arrasta: boolean; edicao: boolean; origens?: Readonly<Record<string, string>> }) {
-  const [recolhida, alternar] = useRecolhidoNoNavegador('promeiro:escrita.decupagem-na-lateral', true, 'promeiro:escrita.decupagem-ao-lado');
+function DecupagemNaLateral({ editor, lida, arrasta, edicao, origens, recolhido: [recolhida, alternar] }: { editor: Editor | null; lida: DecupagemLida; arrasta: boolean; edicao: boolean; origens?: Readonly<Record<string, string>>; recolhido: Recolhido }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const origem = useMemo(() => (edicao && editor ? origemNaEdicao(editor, origens) : undefined), [edicao, editor, lida, origens]);
   return <CartaoDaDecupagem editor={editor} lida={lida} recolhida={recolhida} alternar={alternar} arrasta={arrasta} origem={origem} />;
@@ -133,9 +203,8 @@ function claqueteTrocada(meta: Meta, doc: NoJSON): { de: string; para: string } 
 }
 
 /** A claquete preta da escrita: a opção `escrita` da `Claquete`, com a duração e o selo lidos do texto ao vivo. */
-function ClaqueteDaFolha({ editor, meta, autor, trocar, mudarTitulo, mudarMeta, escolherPraca, pracaTravada, praca, pracaPedida }: { editor: Editor } & ClaqueteNoLado) {
+function ClaqueteDaFolha({ editor, recolhido: [recolhida, alternar], meta, autor, trocar, mudarTitulo, mudarMeta, escolherPraca, pracaTravada, praca, pracaPedida }: { editor: Editor; recolhido: Recolhido } & ClaqueteNoLado) {
   const doc = useDocDoEditor(editor).json;
-  const [recolhida, alternar] = useRecolhidoNoNavegador('promeiro:escrita.claquete');
   const duracao = useMemo(() => duracaoDaChamada(meta.duracaoAlvoSeg, doc), [meta.duracaoAlvoSeg, doc]);
   const selo = useMemo(() => seloDaChamada(meta.selo, doc), [meta.selo, doc]);
   const escrita: NaEscrita = {
@@ -223,12 +292,11 @@ const citacaoNoLugar = (texto: string, a: ArquivoDoRoteiro) => fichasDoTexto(tex
 
 /** O Material da edição, aberto de começo, com o ponto de montagem deste computador; para quem escreve e lê, os
     Arquivos (#460), depois do Tempo, recolhidos de começo. O clique leva ao trecho. */
-function MaterialDoLado({ editor, edicao = false, avisar, meta, mudarMeta }: { editor: Editor; edicao?: boolean; avisar: (texto: string) => void; meta?: Meta; mudarMeta?: (parte: Partial<Meta>) => void }) {
+function MaterialDoLado({ editor, recolhido: [recolhido, alternar], edicao = false, avisar, meta, mudarMeta }: { editor: Editor; recolhido: Recolhido; edicao?: boolean; avisar: (texto: string) => void; meta?: Meta; mudarMeta?: (parte: Partial<Meta>) => void }) {
   const doc = useDocDoEditor(editor).json;
   const doTexto = useMemo(() => arquivosDoRoteiro(doc), [doc]);
   // a lista de Arquivos (19/12/2026): os registrados (arrastados para a tela) somados aos caminhos do texto
   const arquivos = useMemo(() => listaDosArquivos(doTexto, meta?.arquivos), [doTexto, meta?.arquivos]);
-  const [recolhido, alternar] = useRecolhidoNoNavegador(edicao ? 'promeiro:escrita.material' : 'promeiro:escrita.arquivos', edicao);
   const [montagem, setMontagem] = useState(montagemGuardada);
   const guardarMontagem = (m: string) => {
     setMontagem(m);
@@ -389,17 +457,15 @@ function MaterialDoLado({ editor, edicao = false, avisar, meta, mudarMeta }: { e
 }
 
 /** A Decupagem do último aprovado: todo TC, com a origem; aberta de começo. */
-function DecupagemDoAprovado({ editor, origens }: { editor: Editor; origens?: Readonly<Record<string, string>> }) {
+function DecupagemDoAprovado({ editor, origens, recolhido: [recolhido, alternar] }: { editor: Editor; origens?: Readonly<Record<string, string>>; recolhido: Recolhido }) {
   const doc = useDocDoEditor(editor).json;
   const linhas = useMemo(() => decupagemDaEdicao(doc, undefined, origens), [doc, origens]);
-  const [recolhido, alternar] = useRecolhidoNoNavegador('promeiro:escrita.decupagem', true);
   return <DecupagemDaEdicao linhas={linhas} recolhida={recolhido} alternar={alternar} />;
 }
 
 /** O cartão Tempo: o número só na cabeça (à vista também recolhido) e, aberto, a régua. */
-function CartaoDoTempo({ editor, duracaoAlvoSeg }: { editor: Editor; duracaoAlvoSeg: number | null }) {
+function CartaoDoTempo({ editor, duracaoAlvoSeg, recolhido: [recolhido, alternar] }: { editor: Editor; duracaoAlvoSeg: number | null; recolhido: Recolhido }) {
   const doc = useDocDoEditor(editor).json;
-  const [recolhido, alternar] = useRecolhidoNoNavegador('promeiro:escrita.tempo');
   const tempo = useMemo(() => tempoDaChamada(doc), [doc]);
   const duracao = useMemo(() => duracaoDaChamada(duracaoAlvoSeg, doc), [duracaoAlvoSeg, doc]);
   const ir = (trecho: number) => {

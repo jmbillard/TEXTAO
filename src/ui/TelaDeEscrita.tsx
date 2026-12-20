@@ -18,12 +18,12 @@ import { Compartilhar, type Convite } from './Compartilhar';
 import { ComentariosDaFolha } from './ComentariosDaFolha';
 import { ComentariosNoTexto } from '../editor/comentarios';
 import { BarraDoPolegar, EscritaNaFolha } from './EscritaNaFolha';
-import { CabecaDaFolha, type ExibicaoDaEscrita } from './CabecaDaFolha';
+import { CabecaDaFolha } from './CabecaDaFolha';
 import { useAPartirDoUltimo, useClaquetesDoTitulo } from './ClaqueteNoTitulo';
 import { LadoDaEscrita, type ClaqueteNoLado } from './LadoDaEscrita';
 import { DecupagemNoFimDaFolha, FolhaDaDecupagem, useDecupagem } from './DecupagemDoRoteiro';
 import { RodapeDaEscrita } from './RodapeDaEscrita';
-import { AvisoDeLeitura, SairDaFolha, useExibicaoFolha } from './ModoDeLeitura';
+import { AvisoDeLeitura, useExibicaoFolha } from './ModoDeLeitura';
 import { useDecupagemNaPagina, useTelaDeCelular } from './faixa';
 import { BotaoDeVoltar, MarcaDeSalvo } from './pecas';
 import { Icone } from './icones';
@@ -41,12 +41,17 @@ import { propostaDaClaquete, type ClaqueteConferida } from '../modelo/enviar';
 import { editorDaPauta, programasConhecidos } from '../modelo/vocabularios';
 import { texto as emTexto } from '../modelo/texto';
 import { letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../modelo/letraEVersao';
-import { ExportarNoMenu, FolhaNoMenu, ForaDaFolha, usePaginasNaEscrita, type SaidaDaFolha } from './ForaDaFolha';
+import { ExportarNoMenu, ForaDaFolha, type SaidaDaFolha } from './ForaDaFolha';
 import { LinhaDosPalpitesDaFolha } from './LinhaDosPalpites';
 import { CursorDoTexto } from '../editor/cursorDoTexto';
 import { MandarDaFolha, type LinhaDoMandar } from './ResumoDoMandar';
 import { ProgressoDaClaquete } from './ProgressoDaClaquete';
 import type { IdDoCampoDaClaquete } from '../modelo/progressoDaClaquete';
+import { ContextoDaFolha, type FolhaAberta, type IdDaLista } from './folha/folhaAberta';
+import { useEstadoDaFolha } from './folha/estadoDaFolha';
+import { DockDoEditor } from './folha/DockDoEditor';
+import { DecupagemNaFolha, PecasNoFimDaFolha, PecasPorCimaDaFolha } from './folha/PecasDaFolha';
+import { TextSelection } from '@tiptap/pm/state';
 import './escrita.css';
 
 /* O editor de escrita (#189, spec #186): o Roteiro sendo escrito no PROMeiro, numa folha corrida com o título no topo e
@@ -135,12 +140,12 @@ export type EnviarDaFolha = (escrito: Roteiro, conferida: ClaqueteConferida, opc
 
 /** Um campo da claquete: ela abre antes, quando está recolhida, e o seletor abre quando ela já está no lugar. Serve ao
     "Falta a praça" do resumo do Mandar e ao clique na barra do preenchimento (19/12/2026: a duração e a classificação). */
-function abrirNaClaquete(qual: 'praca' | 'duracao' | 'classificacao' | 'redator', mostrou = false) {
+function abrirNaClaquete(qual: 'praca' | 'duracao' | 'classificacao' | 'redator', abrirLista: (id: IdDaLista) => void, mostrou = false) {
   // a claquete escondida pela Dock (ou, na tela pequena, fora da gaveta das listas, P25): a Dock a mostra antes
   const cartao = document.querySelector('.claquete-da-escrita');
   if (cartao && !cartao.getClientRects().length && !mostrou) {
-    dispatchEvent(new CustomEvent('pr-abrir-lista', { detail: 'claquete' }));
-    return void setTimeout(() => abrirNaClaquete(qual, true), msDoToken('--dobra'));
+    abrirLista('claquete');
+    return void setTimeout(() => abrirNaClaquete(qual, abrirLista, true), msDoToken('--dobra'));
   }
   const claquete = document.querySelector<HTMLButtonElement>('.claquete-da-escrita .claquete-cabeca[aria-expanded="false"]');
   claquete?.click();
@@ -167,7 +172,6 @@ function abrirNaClaquete(qual: 'praca' | 'duracao' | 'classificacao' | 'redator'
     claquete ? msDoToken('--dobra') : 0,
   );
 }
-const abrirAPraca = () => abrirNaClaquete('praca');
 
 export function TelaDeEscrita({ id, voltar, rotuloDoVoltar, abrirNaRevisao, avisar, pessoa, topo, enviar, envio, abrirOEscrito, descartar }: Props) {
   const [leitura, setLeitura] = useState<Leitura | undefined>(undefined);
@@ -248,14 +252,12 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   const origemDoEnviar = useRef<HTMLElement | null>(null);
   const celular = useTelaDeCelular();
   const decupagemNaPagina = useDecupagemNaPagina();
-  // #460: Páginas | Contínua, no "···" do computador
-  const paginasNoMenu = usePaginasNaEscrita();
   // ver (#193): a visão (texto ou colunas) e a Folha (#231, antes o modo limpo) são de cada um, não do roteiro
   // #460: a edição lê o último aprovado no texto corrido, como quem escreve (antes, #197, abria nas colunas)
   const visaoInicial: Visao = 'texto';
   const [visao, setVisao] = useState<Visao>(visaoInicial);
   // #460: quem aprova abre o roteiro em aprovação na Folha, para ler (o Sair da Folha volta à escrita); só ao abrir
-  const { naFolha, alternar: alternarFolha, sair: sairDaFolha } = useExibicaoFolha(!envio && !!inicial.podeAprovar && inicial.aprovacao?.estado === 'em-aprovacao');
+  const { naFolha, alternar: alternarFolha } = useExibicaoFolha(!envio && !!inicial.podeAprovar && inicial.aprovacao?.estado === 'em-aprovacao');
   // o Roteiro aberto (#482): a sala ao vivo (#191), a gravação e o editor, montado pela peça única. A sala só existe com
   // o servidor; o exemplo do tour não chega aqui (ele não é escrito no PROMeiro). Quem só lê o roteiro que nunca teve
   // sala (o salvo antes do #191) lê o texto guardado, sem esperar quem escreve (#194). Na sala, quem grava o texto e a
@@ -316,6 +318,23 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
     },
   });
   const { nucleo, editor, meta, liberado, presentes, gravacao, marca } = aberto;
+  // Texto | Colunas: a grade vem da decoração e a tela muda junto, no mesmo instante, para o FLIP medir o lugar final
+  const trocarVisao = useCallback(
+    (v: Visao) => {
+      if (!editor || v === visao) return;
+      mudarVisao(editor, v, () => flushSync(() => setVisao(v)));
+    },
+    [editor, visao],
+  );
+  // a folha e a grade (#612): as peças da folha medem e prendem os ouvintes nelas, sem procurar pela página
+  const [main, setMain] = useState<HTMLElement | null>(null);
+  const [artigo, setArtigo] = useState<HTMLElement | null>(null);
+  const [lateral, setLateral] = useState<HTMLElement | null>(null);
+  const selecaoAVista = useRef(false);
+  // a Decupagem (#460): de 1000 px para cima, um cartão na lateral, com a claquete e os outros cartões sempre à vista;
+  // abaixo, na folha que sobe pelo "···"
+  const decupagemNaLateral = decupagemNaPagina && !celular && !naFolha;
+  const estadoDaFolha = useEstadoDaFolha({ editor, roteiro: inicial.id, artigo, visao, trocarVisao, naFolha, celular, comDecupagem: decupagemNaLateral || (!!envio && !!editor), comClaquete: true });
   const metaDeAgora = () => nucleo.ler().meta;
   // o título é a claquete (#460): as que já existem, para o autocompletar e o "a partir do último" da folha vazia
   const claquetes = useClaquetesDoTitulo(escreve);
@@ -407,7 +426,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
     } else if (linha === 'titulo' || linha === 'praca') {
       setPedidas(faltaParaMandar(metaDeAgora(), siglasDasPracas(pracasRegistradas())));
       if (linha === 'titulo') titulo.current?.focus();
-      else abrirAPraca();
+      else abrirNaClaquete('praca', estadoDaFolha.listas.abrir);
     } else if (linha === 'atracao' || linha === 'exibicao' || linha === 'redator' || linha === 'duracao' || linha === 'classificacao') irAoCampoDaClaquete(linha);
     else if (linha === 'tempo') {
       const cartao = document.querySelector<HTMLElement>('.cartao-do-tempo');
@@ -491,21 +510,6 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
     setPessoas(lista);
     nucleo.mudou();
   };
-  // Texto | Colunas: a grade vem da decoração e a tela muda junto, no mesmo instante, para o FLIP medir o lugar final
-  const trocarVisao = (v: Visao) => {
-    if (!editor || v === visao) return;
-    mudarVisao(editor, v, () => flushSync(() => setVisao(v)));
-  };
-  // o seletor único (#231): Texto e Colunas saem da Folha (na transição dela) e escolhem a visão; a Folha fica na visão
-  const ver = (o: ExibicaoDaEscrita) => {
-    if (o === 'folha') {
-      if (!naFolha) alternarFolha();
-      return;
-    }
-    if (naFolha) sairDaFolha();
-    trocarVisao(o);
-  };
-  const vendo = naFolha ? 'folha' : visao;
   // as saídas do "···" (#460): o .docx sai igual à Folha da visão de agora
   const exportarComo = async (saida: SaidaDaFolha) => {
     setMenuAberto(false);
@@ -616,7 +620,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   /** O clique na barra do preenchimento (19/12/2026): o título, a atração e a exibição se escrevem no título; a praça,
       a duração e a classificação abrem o seletor delas na claquete. */
   const irAoCampoDaClaquete = (campo: IdDoCampoDaClaquete) => {
-    if (campo === 'praca' || campo === 'redator' || campo === 'duracao' || campo === 'classificacao') return abrirNaClaquete(campo);
+    if (campo === 'praca' || campo === 'redator' || campo === 'duracao' || campo === 'classificacao') return abrirNaClaquete(campo, estadoDaFolha.listas.abrir);
     irAoTitulo();
   };
   const claquete: ClaqueteNoLado = envio
@@ -633,14 +637,50 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         pracaTravada: jaFoiAprovado ? 'fica travada depois da aprovação' : undefined,
         pracaPedida: pedidas.includes('praca') && faltas.includes('praca'),
       };
-  // a Decupagem (#460): de 1000 px para cima, um cartão na lateral, com a claquete e os outros cartões sempre à vista;
-  // abaixo, na folha que sobe pelo "···"
-  const decupagemNaLateral = decupagemNaPagina && !celular && !naFolha;
   const visibilidade = publico ? 'Visível para a equipe' : pessoas.length ? `Fechado · ${pessoas.length === 1 ? '1 convidado' : `${pessoas.length} convidados`}` : 'Fechado';
 
+  /** comentar o trecho inteiro que tem a posição (o clique do pino da Dock num trecho, P20) */
+  const comentarNoTrecho = (pos: number) => {
+    if (!editor || editor.isDestroyed) return;
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.near(editor.state.doc.resolve(Math.min(pos, editor.state.doc.content.size)))));
+    comentarOTexto();
+  };
+  const folhaAberta: FolhaAberta | null = editor
+    ? {
+        editor,
+        roteiro: inicial.id,
+        artigo,
+        main,
+        lateral,
+        guardarLateral: setLateral,
+        avisar,
+        eu: pessoa,
+        campoDoTitulo: titulo,
+        escreve,
+        celular,
+        visao,
+        trocarVisao,
+        naFolha,
+        alternarFolha,
+        workspace: estadoDaFolha.workspace,
+        escolherWorkspace: estadoDaFolha.escolherWorkspace,
+        listas: estadoDaFolha.listas,
+        busca: estadoDaFolha.busca,
+        pinando: estadoDaFolha.pinando,
+        alternarPino: estadoDaFolha.alternarPino,
+        pararPino: estadoDaFolha.pararPino,
+        comentarNoTrecho,
+        comentarOTexto,
+        mapa: estadoDaFolha.mapa,
+        alternarMapa: estadoDaFolha.alternarMapa,
+        enviarPelaTecla: podeMandar ? 'mandar' : podeEnviar ? 'enviar' : null,
+        selecaoAVista,
+      }
+    : null;
+
   return (
+    <ContextoDaFolha.Provider value={folhaAberta}>
     <div className={`pagina pagina-escrita${naFolha ? ' modo-folha' : ''}${celular && !naFolha && (escreve || comenta) ? ' com-polegar' : ''}`} data-visao={visao}>
-      {naFolha && <SairDaFolha visao={visao} trocarVisao={trocarVisao} sair={alternarFolha} />}
       {topo}
       <div className="escrita-barra" role="toolbar" aria-label="O roteiro">
         {/* #345: o mesmo voltar da revisão (a peça `BotaoDeVoltar`) */}
@@ -716,8 +756,6 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
                 </button>
               )}
               {envio?.escreve && abrirOEscrito && <div className="menu-sep" />}
-              {paginasNoMenu && <FolhaNoMenu editor={editor} />}
-              {paginasNoMenu && <div className="menu-sep" />}
               <ExportarNoMenu nome={nomeDoArquivoDoEscrito(meta)} visao={visao} exportar={(saida) => void exportarComo(saida)} />
               {comoDescarta && <div className="menu-sep" />}
               {/* 19/12/2026: uma linha só; o que acontece fica na dica (e a caixinha do desfazer aparece depois) */}
@@ -761,8 +799,10 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
       )}
       {(envio || !escreve) && <AvisoDeLeitura envio={envio} autor={autor} />}
       {editor && escreve && !naFolha && <LinhaDosPalpitesDaFolha editor={editor} pedido={colou} avisar={avisar} />}
-      <main className="escrita">
-        <article data-visao={visao} className={`folha-escrita${naFolha ? ' modo-folha' : ''}${vazia ? ' vazia' : ''}${escreve ? '' : ' so-leitura'}${liberado ? '' : ' chegando'}`} aria-label={envio ? 'O último envio do roteiro' : 'Roteiro sendo escrito'} aria-busy={!liberado}>
+      <main className="escrita" ref={setMain}>
+        <article ref={setArtigo} data-visao={visao} className={`folha-escrita${naFolha ? ' modo-folha' : ''}${vazia ? ' vazia' : ''}${escreve ? '' : ' so-leitura'}${liberado ? '' : ' chegando'}`} aria-label={envio ? 'O último envio do roteiro' : 'Roteiro sendo escrito'} aria-busy={!liberado}>
+          {/* a Decupagem do zero (19/12), no workspace Decupagem: em cima da folha, antes do título */}
+          {editor && <DecupagemNaFolha />}
           {/* 19/12/2026: a barra fina do preenchimento da claquete, no alto da folha */}
           {editor && !naFolha && <ProgressoDaClaquete meta={meta} editor={editor} ir={escreve && liberado ? irAoCampoDaClaquete : undefined} />}
           <CabecaDaFolha
@@ -778,8 +818,6 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
             irParaOTexto={() => editor?.commands.focus('start')}
             naFolha={naFolha}
             ultimoAprovado={!!envio}
-            vendo={vendo}
-            ver={ver}
             claquetes={claquetes}
             roteiro={inicial.id}
           />
@@ -800,6 +838,8 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
           </div>
           {/* #460: na vista Folha, a Decupagem depois do texto, nas páginas */}
           {naFolha && editor && <DecupagemNoFimDaFolha editor={editor} versao={lida} origens={meta.origensDosTcs} />}
+          {/* os comentários presos na folha e o expandir, no canto */}
+          {editor && <PecasNoFimDaFolha />}
         </article>
         <LadoDaEscrita
           id={inicial.id}
@@ -816,6 +856,8 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
           claquete={claquete}
           decupagem={decupagemNaLateral ? { lida, arrasta: escreve } : undefined}
         />
+        {/* a Dock (Jean, 19/12: "Trazer a Dock pra web"): a primeira coluna da grade, pelo CSS */}
+        {editor && <DockDoEditor />}
       </main>
       {editor && !decupagemNaLateral && <FolhaDaDecupagem editor={editor} lida={lida} aberta={decupagemAberta} fechar={() => setDecupagemAberta(false)} controle="escrita-mais" />}
       {editor && (
@@ -829,7 +871,9 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         />
       )}
       {/* #460: o minimapa, as páginas A4 e a grade dos pontos, fora do texto */}
-      {editor && <ForaDaFolha editor={editor} visao={visao} naFolha={naFolha} celular={celular} />}
+      {editor && <ForaDaFolha editor={editor} visao={visao} naFolha={naFolha} celular={celular} artigo={artigo} grade={main} mapa={estadoDaFolha.mapa} />}
+      {/* a barra da seleção, o buscar e as teclas da folha */}
+      {editor && <PecasPorCimaDaFolha />}
       {/* #198: no celular, a escrita no pé da tela, acima do teclado */}
       {/* no envio do roteiro fechado (#197), quem não escreve nem comenta só lê: sem a barra */}
       {/* #460: a edição só lê o último aprovado: sem a barra de escrever (comenta pelo botão da barra de cima) */}
@@ -879,5 +923,6 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         />
       )}
     </div>
+    </ContextoDaFolha.Provider>
   );
 }

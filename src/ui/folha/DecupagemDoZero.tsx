@@ -13,6 +13,9 @@ import { textoDoTrechoDaDecupagem } from '../../modelo/decupagem';
 import { Icone } from '../icones';
 import { Riscado } from '../Riscado';
 import { pecaNova } from './pecaNova';
+import type { Editor } from '@tiptap/core';
+import { useFolha } from './folhaAberta';
+import { algoAbertoPorCima } from './porCima';
 import { QUADROS, segundosDoTcEscrito as segDe, tcDoPlayer as tcDe } from '../../modelo/tcDoPlayer';
 import './dockDoEditor.css';
 
@@ -35,12 +38,13 @@ const htmlDoTrecho = (t: Trecho) => `<p data-tipo="edicao" data-confirmado="true
 /* os arquivos arrastados para a tela nesta visita: o vídeo que o navegador abre fica guardado pelo nome (o soltar
    segue para os Arquivos, que pedem o caminho) */
 const pegos = new Map<string, File>();
+const quemOuvePegos = new Set<() => void>();
 if (typeof window !== 'undefined')
   window.addEventListener(
     'drop',
     (e) => {
       for (const f of e.dataTransfer?.files ?? []) pegos.set(f.name, f);
-      window.dispatchEvent(new Event('pr-decupagem-pegou'));
+      for (const ouvir of quemOuvePegos) ouvir();
     },
     true,
   );
@@ -51,31 +55,15 @@ function lerGuardado(roteiro: string): Trecho[] {
   return Array.isArray(daSala) ? (daSala as Trecho[]) : [];
 }
 
-/** O workspace Decupagem está escolhido na Dock. */
-function useNaDecupagem(): boolean {
-  const ler = () => document.documentElement.dataset.prWorkspace === 'decupagem';
-  const [sim, setSim] = useState(ler);
-  useEffect(() => {
-    const o = new MutationObserver(() => setSim(ler()));
-    o.observe(document.documentElement, { attributes: true, attributeFilter: ['data-pr-workspace'] });
-    setSim(ler());
-    return () => o.disconnect();
-  }, []);
-  return sim;
-}
-
 /** O texto da folha agora (para saber quais trechos já estão nela). */
-function useTextoDaFolha(): string {
-  const [texto, setTexto] = useState('');
+function useTextoDaFolha(editor: Editor): string {
+  const [texto, setTexto] = useState(() => (editor.isDestroyed ? '' : editor.state.doc.textContent));
   useEffect(() => {
-    const pm = document.querySelector('.folha-escrita .ProseMirror');
-    if (!pm) return;
-    const ler = () => setTexto(pm.textContent ?? '');
-    const o = new MutationObserver(ler);
-    o.observe(pm, { subtree: true, characterData: true, childList: true });
+    const ler = () => setTexto(editor.state.doc.textContent);
+    editor.on('update', ler);
     ler();
-    return () => o.disconnect();
-  }, []);
+    return () => void editor.off('update', ler);
+  }, [editor]);
   return texto;
 }
 
@@ -98,16 +86,6 @@ interface EditorNaFolha {
    entrou)? Sem isso, o trecho levado entra no fim do texto, e não no começo, onde está o cursor que ninguém pôs nem vê
    (o foco que o app dá ao abrir a folha não conta) */
 let textoTeveCursor = false;
-if (typeof document !== 'undefined')
-  for (const tipo of ['pointerdown', 'keydown'])
-    document.addEventListener(
-      tipo,
-      (e) => {
-        if ((e.target as Element | null)?.closest?.('.folha-escrita .ProseMirror')) textoTeveCursor = true;
-      },
-      true,
-    );
-const editorDaFolha = () => (document.querySelector('.folha-escrita .ProseMirror') as (Element & { editor?: EditorNaFolha }) | null)?.editor;
 
 /**
  * Põe o trecho no texto, depois do trecho de `pos` (o soltar) ou do cursor; sem nenhum dos dois, no fim. O trecho vazio
@@ -128,14 +106,18 @@ export function inserirOTrecho(ed: EditorNaFolha, t: Trecho, pos: number | undef
   return inicio;
 }
 
-function Decupagem({ roteiro, artigo, arquivos }: { roteiro: string; artigo: HTMLElement; arquivos: () => ArquivoDaLista[] }) {
-  const naDecupagem = useNaDecupagem();
-  // mora no começo da folha, antes do título (o portal põe no fim)
+function Decupagem({ arquivos }: { arquivos: () => ArquivoDaLista[] }) {
+  const { roteiro, artigo, editor, workspace, busca } = useFolha();
+  const naDecupagem = workspace === 'decupagem';
+  const editorDaFolha = () => (editor.isDestroyed ? null : (editor as unknown as EditorNaFolha));
   const raiz = useRef<HTMLElement>(null);
   useEffect(() => {
-    const peca = raiz.current?.closest<HTMLElement>('[data-peca-nova="DecupagemDoZero"]');
-    if (peca && peca.parentElement === artigo && artigo.firstElementChild !== peca) artigo.prepend(peca);
-  });
+    const dom = editor.view.dom;
+    const pos = () => void (textoTeveCursor = true);
+    dom.addEventListener('pointerdown', pos, true);
+    dom.addEventListener('keydown', pos, true);
+    return () => (dom.removeEventListener('pointerdown', pos, true), dom.removeEventListener('keydown', pos, true));
+  }, [editor]);
   const [lista, setLista] = useState(arquivos);
   const [qual, setQual] = useState('');
   const [url, setUrl] = useState<string | null>(null);
@@ -148,14 +130,14 @@ function Decupagem({ roteiro, artigo, arquivos }: { roteiro: string; artigo: HTM
   const [, setPegou] = useState(0);
   const video = useRef<HTMLVideoElement>(null);
   const seletor = useRef<HTMLInputElement>(null);
-  const textoDaFolha = useTextoDaFolha();
+  const textoDaFolha = useTextoDaFolha(editor);
 
   // a lista de Arquivos muda (um arquivo gravado agora): relê e escolhe o primeiro, se nenhum
   useEffect(() => {
     const reler = () => setTimeout(() => (setLista(arquivos()), setPegou((n) => n + 1)), 900);
-    window.addEventListener('pr-decupagem-pegou', reler);
+    quemOuvePegos.add(reler);
     const t = setInterval(() => setLista(arquivos()), 2000);
-    return () => (window.removeEventListener('pr-decupagem-pegou', reler), clearInterval(t));
+    return () => (quemOuvePegos.delete(reler), clearInterval(t));
   }, [arquivos]);
   const escolhido = lista.find((a) => a.nome === qual) ?? lista[0];
   const arquivo = escolhido ? pegos.get(escolhido.nome) : undefined;
@@ -313,17 +295,18 @@ function Decupagem({ roteiro, artigo, arquivos }: { roteiro: string; artigo: HTM
       if (r && !r.contains(document.activeElement)) r.focus({ preventScroll: true });
     }, 0);
   // P4: no workspace Decupagem, o Esc no texto (sem menu aberto) leva o foco ao player
+  const buscaAberta = busca.aberta;
   useEffect(() => {
     if (!naDecupagem) return;
     // antes do editor (que cancela todo Esc) e só sem menu, balão ou caixa aberta na tela: o Esc é deles
     const esc = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || !(e.target as HTMLElement).closest?.('.folha-escrita .ProseMirror')) return;
-      if (document.querySelector('[role="menu"], [role="listbox"], [role="dialog"], .pr-busca[data-pr-aberta], .balao-comentario.escrevendo')) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || !editor.view.dom.contains(e.target as Node)) return;
+      if (buscaAberta || algoAbertoPorCima('escrevendo')) return;
       setTimeout(() => raiz.current?.focus({ preventScroll: true }), 0);
     };
     document.addEventListener('keydown', esc, true);
     return () => document.removeEventListener('keydown', esc, true);
-  }, [naDecupagem]);
+  }, [naDecupagem, editor, buscaAberta]);
   const mudar = (id: string, parte: Partial<Trecho>) => setTrechos((ts) => ts.map((t) => (t.id === id ? { ...t, ...parte } : t)));
   // um trecho de Edição novo depois do trecho do cursor (ou de onde soltou o trecho arrastado); o trecho vazio vira ele
   // P26 (teste de uso, 20/12/2026): sem cursor no texto, entra no fim; o cursor fica no fim do trecho que entrou (o
@@ -368,6 +351,7 @@ function Decupagem({ roteiro, artigo, arquivos }: { roteiro: string; artigo: HTM
       const t = trechosRef.current.find((x) => x.id === e.dataTransfer?.getData(TIPO_DO_TRECHO));
       if (t) levarRef.current(t, { left: e.clientX, top: e.clientY });
     };
+    if (!artigo) return;
     artigo.addEventListener('dragover', sobre, true);
     artigo.addEventListener('drop', soltar, true);
     return () => (artigo.removeEventListener('dragover', sobre, true), artigo.removeEventListener('drop', soltar, true));

@@ -6,6 +6,7 @@ vi.mock('../src/dados/comentarios', () => ({ comentar: vi.fn(), responder: vi.fn
 import { apagarMensagem } from '../src/dados/comentarios';
 import { ComentarioNaFolha, type PinoNaFolha } from '../src/ui/folha/ComentarioNaFolha';
 import type { Comentario } from '../src/modelo/comentarios';
+import { editorDeMentira, naFolha } from './folhaDeTeste';
 
 /* O comentário preso na folha (#610, item 17): o preso a um trecho acha o trecho também quando ele não é filho direto do
    texto (o trecho dentro da célula das Colunas), e apagar a mensagem pelo pino tem o desfazer. Nomes inventados. */
@@ -31,9 +32,10 @@ function montar(pinos: PinoNaFolha[], aberto: string | null = null) {
   let atuais = pinos;
   const mudar = vi.fn((f: (p: PinoNaFolha[]) => PinoNaFolha[]) => (atuais = f(atuais)));
   raiz = createRoot(document.body.appendChild(document.createElement('div')));
-  const props = () => ({ artigo, roteiro: 'r1', pinos: atuais, mudar, pinando: false, parar: () => {}, aberto, abrir: () => {}, pessoas: [], avisar: () => {}, eu: { nome: 'Ana', email: 'ana@exemplo.com' } });
-  act(() => raiz!.render(createElement(ComentarioNaFolha, props())));
-  return { artigo, mudar, atuais: () => atuais, rerender: () => act(() => raiz!.render(createElement(ComentarioNaFolha, props()))) };
+  const editor = editorDeMentira(artigo.querySelector('.texto-escrita')!);
+  const pagina = () => naFolha({ editor, artigo }, createElement(ComentarioNaFolha, { pinos: atuais, mudar, aberto, abrir: () => {}, pessoas: [] }));
+  act(() => raiz!.render(pagina()));
+  return { artigo, mudar, atuais: () => atuais, rerender: () => act(() => raiz!.render(pagina())) };
 }
 
 describe('o comentário preso na folha', () => {
@@ -68,16 +70,12 @@ describe('o comentário preso na folha', () => {
     video.getBoundingClientRect = em(0, 280, 40, 60);
     audio.getBoundingClientRect = em(320, 600, 40, 200);
     const inicio = new Map<Node, number>([[video, 1], [audio, 20]]);
-    const pm = artigo.querySelector('.ProseMirror') as HTMLElement & { editor?: unknown };
-    pm.editor = { state: { selection: { from: 0 } }, view: { posAtCoords: () => null, posAtDOM: (n: Node, o: number) => (inicio.get(n) ?? 0) + o } };
+    const editor = editorDeMentira(artigo.querySelector('.ProseMirror')!, { view: { posAtCoords: () => null, posAtDOM: (n: Node, o: number) => (inicio.get(n) ?? 0) + o } });
     document.elementFromPoint = () => null;
     const pedidos: number[] = [];
-    const ouvir = (e: Event) => pedidos.push((e as CustomEvent<{ pos: number }>).detail.pos);
-    addEventListener('pr-comentar-trecho', ouvir);
     raiz = createRoot(document.body.appendChild(document.createElement('div')));
-    act(() => raiz!.render(createElement(ComentarioNaFolha, { artigo, roteiro: 'r1', pinos: [], mudar: () => {}, pinando: true, parar: () => {}, aberto: null, abrir: () => {}, pessoas: [], avisar: () => {}, eu: { nome: 'Ana', email: 'ana@exemplo.com' } })));
+    act(() => raiz!.render(naFolha({ editor, artigo, pinando: true, comentarNoTrecho: (pos) => pedidos.push(pos) }, createElement(ComentarioNaFolha, { pinos: [], mudar: () => {}, aberto: null, abrir: () => {}, pessoas: [] }))));
     act(() => void video.dispatchEvent(new MouseEvent('pointerdown', { clientX: 100, clientY: 150, bubbles: true, cancelable: true })));
-    removeEventListener('pr-comentar-trecho', ouvir);
     Reflect.deleteProperty(document, 'elementFromPoint');
     expect(pedidos).toHaveLength(1);
     expect(pedidos[0]).toBeLessThan(20);

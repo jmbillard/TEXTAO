@@ -9,6 +9,8 @@ import { createPortal } from 'react-dom';
 import { Icone } from '../icones';
 import { semAcento } from '../../modelo/vocabularios';
 import { pecaNova } from './pecaNova';
+import { useFolha } from './folhaAberta';
+import { algoAbertoPorCima } from './porCima';
 import { atalho } from '../util';
 import './dockDoEditor.css';
 
@@ -138,8 +140,11 @@ const desmarcar = () => {
   DESTAQUES?.delete('pr-busca-atual');
 };
 
-function Buscar({ artigo }: { artigo: HTMLElement }) {
-  const [aberta, setAberta] = useState(false);
+function Buscar() {
+  const folha = useFolha();
+  const { artigo, lateral, avisar } = folha;
+  const { aberta, comTroca, vez, lugar, fechar: fecharABusca, abrir: abrirABusca } = folha.busca;
+  const editor = useCallback(() => (folha.editor.isDestroyed ? null : (folha.editor as unknown as Editor)), [folha.editor]);
   const [trocando, setTrocando] = useState(false);
   const [busca, setBusca] = useState('');
   const [troca, setTroca] = useState('');
@@ -152,37 +157,20 @@ function Buscar({ artigo }: { artigo: HTMLElement }) {
   const fecharAgora = useRef<() => void>(() => undefined);
   // na Dock aberta, a busca abre dentro dela, embaixo do Buscar, sem cobrir nada da folha (Jean, 19/12: "buscar ainda
   // está cagado"); sem a Dock aberta (estreita, celular), fica presa no alto da folha, à direita
-  const [lugar, setLugar] = useState<HTMLElement | null>(null);
-  useEffect(() => {
-    if (!aberta) return;
-    let quadro = 0;
-    const achar = () => {
-      cancelAnimationFrame(quadro);
-      quadro = requestAnimationFrame(() => setLugar(document.querySelector<HTMLElement>('[data-pr-busca-lugar]')));
-    };
-    achar();
-    const o = new MutationObserver(achar);
-    o.observe(document.body, { childList: true, subtree: true });
-    return () => {
-      o.disconnect();
-      cancelAnimationFrame(quadro);
-    };
-  }, [aberta]);
   useLayoutEffect(() => {
     const caixa = raiz.current?.parentElement;
-    if (!caixa || !aberta || lugar) return;
+    if (!caixa || !aberta || lugar || !artigo) return;
     const por = () => {
       // presa à coluna do texto, nunca sobre a lateral (Jean, 19/12: a caixa cobria a claquete)
       const r = artigo.getBoundingClientRect();
-      const texto = artigo.querySelector('.ProseMirror')?.getBoundingClientRect();
-      const lado = artigo.parentElement?.querySelector(':scope > aside')?.getBoundingClientRect();
-      const topo = document.querySelector('.escrita-barra')?.getBoundingClientRect().bottom ?? 56;
-      // a lateral só conta quando está à direita do texto (P9, teste de uso: com a folha rolada, o "aside" achado era outro,
-      // à esquerda, e a caixa abria fora da tela)
+      const ed = editor();
+      const texto = ed?.view.dom.getBoundingClientRect();
+      const lado = lateral?.getBoundingClientRect();
+      // a lateral só conta quando está à direita do texto (P9, teste de uso: com a folha rolada, a caixa abria fora da tela)
       const ladoADireita = lado && lado.width && texto && lado.left > texto.left ? lado.left - 16 : Infinity;
       const direita = Math.max(332, Math.min(texto?.right ?? r.right - 12, r.right - 12, ladoADireita));
-      // P9: no alto da parte visível da folha (com a página rolada, a barra do alto sai da tela e a caixa ia junto)
-      caixa.style.top = `${Math.max(r.top, topo, 0) + 10}px`;
+      // P9: no alto da parte visível da folha (com a página rolada, a caixa ia junto com a folha)
+      caixa.style.top = `${Math.max(r.top, 0) + 10}px`;
       caixa.style.left = `${direita}px`;
     };
     por();
@@ -192,55 +180,46 @@ function Buscar({ artigo }: { artigo: HTMLElement }) {
       removeEventListener('scroll', por, true);
       removeEventListener('resize', por);
     };
-  }, [aberta, artigo, lugar]);
-  const editor = useCallback(() => (artigo.querySelector('.ProseMirror') as (HTMLElement & { editor?: Editor }) | null)?.editor ?? null, [artigo]);
+  }, [aberta, artigo, lateral, lugar, editor]);
 
-  const abrir = useCallback(
-    (comTroca: boolean) => {
-      const ed = editor();
-      const { from, to } = ed?.state.selection ?? { from: 0, to: 0 };
-      // a seleção curta, de uma linha, vira a busca
-      if (ed && to > from && to - from < 60) {
-        const sel = window.getSelection()?.toString() ?? '';
-        if (sel && !sel.includes('\n')) setBusca(sel);
-      }
-      setAberta(true);
-      setTrocando((v) => v || comTroca);
-      // P9 (teste de uso, 19/12/2026): o Ctrl+Shift+H abre com o cursor no "Substituir por"; o Ctrl+F, no buscar, selecionado
-      requestAnimationFrame(() => {
-        campo.current?.select();
-        const alvo = comTroca ? raiz.current?.querySelector<HTMLInputElement>('input[aria-label="Substituir por"]') : campo.current;
-        alvo?.focus();
-        if (comTroca) alvo?.select();
-      });
-    },
-    [editor],
-  );
-  // o Ctrl+F e o Ctrl+Shift+H da folha; e o Buscar da Dock (o evento pr-buscar)
+  // cada pedido de abrir (o Ctrl+F, o Ctrl+Shift+H, o Buscar da Dock e o da barra da seleção): a seleção curta, de uma
+  // linha, vira a busca, e o foco vai ao campo
+  useEffect(() => {
+    if (!aberta) return;
+    const ed = editor();
+    const { from, to } = ed?.state.selection ?? { from: 0, to: 0 };
+    if (ed && to > from && to - from < 60) {
+      const sel = window.getSelection()?.toString() ?? '';
+      if (sel && !sel.includes('\n')) setBusca(sel);
+    }
+    setTrocando((v) => v || comTroca);
+    // P9 (teste de uso, 19/12/2026): o Ctrl+Shift+H abre com o cursor no "Substituir por"; o Ctrl+F, no buscar, selecionado
+    requestAnimationFrame(() => {
+      campo.current?.select();
+      const alvo = comTroca ? raiz.current?.querySelector<HTMLInputElement>('input[aria-label="Substituir por"]') : campo.current;
+      alvo?.focus();
+      if (comTroca) alvo?.select();
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vez]);
+  // o Ctrl+F e o Ctrl+Shift+H da folha
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
       // P9: de qualquer lugar da tela da folha (o foco no corpo da página também), menos de outro campo de digitar
       const alvo = e.target as HTMLElement | null;
-      const deOutroCampo = !!alvo?.closest?.('input, textarea, select') && !alvo.closest('.pr-busca');
-      if (!mod || e.altKey || deOutroCampo || !artigo.isConnected) return;
+      const deOutroCampo = !!alvo?.closest?.('input, textarea, select') && !raiz.current?.contains(alvo);
+      if (!mod || e.altKey || deOutroCampo) return;
       // pela tecla física também (no Mac com o teclado de outra língua, o "f" pode vir com outra letra)
       const k = e.code === 'KeyF' ? 'f' : e.code === 'KeyH' ? 'h' : e.key.toLowerCase();
       // o Substituir é só o Ctrl+Shift+H (no Mac, o Cmd+H esconde o navegador)
       if (k !== 'f' && !(k === 'h' && e.shiftKey)) return;
       e.preventDefault();
-      abrir(k === 'h');
+      abrirABusca(k === 'h');
     };
-    const pedido = (e: Event) => ((e as CustomEvent<boolean | undefined>).detail === false ? fecharAgora.current() : abrir(false));
     document.addEventListener('keydown', tecla, true);
-    addEventListener('pr-buscar', pedido);
-    return () => {
-      document.removeEventListener('keydown', tecla, true);
-      removeEventListener('pr-buscar', pedido);
-    };
-  }, [artigo, abrir]);
-  // a Dock acende o Buscar enquanto a caixa está aberta
-  useEffect(() => void dispatchEvent(new CustomEvent('pr-busca', { detail: aberta })), [aberta]);
+    return () => document.removeEventListener('keydown', tecla, true);
+  }, [abrirABusca]);
 
   // o texto mudou: os achados de novo
   useEffect(() => {
@@ -262,7 +241,7 @@ function Buscar({ artigo }: { artigo: HTMLElement }) {
     // a página rola até o achado atual, também enquanto se digita (Jean, 19/12: "não tem scroll da página para mostrar
     // o termo buscado na tela"): no meio da janela, só quando ele está fora da vista ou embaixo da caixa da busca
     const chave = `${busca}|${i}`;
-    if (n && mostrado.current !== chave) mostrarNaTela(ed, achados[i], campo.current?.closest('.pr-busca') ?? null);
+    if (n && mostrado.current !== chave) mostrarNaTela(ed, achados[i], raiz.current);
     mostrado.current = n ? chave : '';
     return desmarcar;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -293,10 +272,10 @@ function Buscar({ artigo }: { artigo: HTMLElement }) {
       tr = novo ? tr.insertText(novo, a.de, a.ate) : tr.delete(a.de, a.ate);
     }
     ed.view.dispatch(tr);
-    dispatchEvent(new CustomEvent('pr-avisar', { detail: `${n} ${n === 1 ? 'troca' : 'trocas'}. ${atalho('Mod-z')} desfaz todas.` }));
+    avisar(`${n} ${n === 1 ? 'troca' : 'trocas'}. ${atalho('Mod-z')} desfaz todas.`);
   };
   const fechar = () => {
-    setAberta(false);
+    fecharABusca();
     desmarcar();
     const e = editor();
     if (!e) return;
@@ -323,16 +302,17 @@ function Buscar({ artigo }: { artigo: HTMLElement }) {
     const esc = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       // o editor cancela todo Esc: do texto, vale quando não há menu nem balão aberto
-      const doTexto = !!(e.target as HTMLElement).closest?.('.ProseMirror') && !document.querySelector('[role="menu"], [role="listbox"], [role="dialog"], .balao-comentario.escrevendo');
+      const ed = editor();
+      const doTexto = !!ed?.view.dom.contains(e.target as Node) && !algoAbertoPorCima('escrevendo');
       if (e.defaultPrevented && !doTexto) return;
       const a = document.activeElement;
-      if (a && a !== document.body && !raiz.current?.contains(a) && !artigo.contains(a)) return;
+      if (a && a !== document.body && !raiz.current?.contains(a) && !artigo?.contains(a)) return;
       if (raiz.current?.contains(a)) return; // o da caixa trata ele mesmo
       fecharAgora.current();
     };
     addEventListener('keydown', esc);
     return () => removeEventListener('keydown', esc);
-  }, [aberta, artigo]);
+  }, [aberta, artigo, editor]);
   const teclaNoCampo = (e: TeclaNoCampo<HTMLInputElement>) => {
     if (e.key === 'Escape') return (e.preventDefault(), fechar());
     if (e.key === 'Enter' && e.currentTarget === campo.current) return (e.preventDefault(), ir(e.shiftKey ? i - 1 : i + 1));

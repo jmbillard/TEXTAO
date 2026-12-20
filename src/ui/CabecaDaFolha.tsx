@@ -5,22 +5,10 @@ import { letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../modelo/letraEVers
 import type { ClaqueteExistente } from '../modelo/claqueteDoTitulo';
 import { NomeDaClaquete } from './Apelido';
 import { useClaqueteNoTitulo } from './ClaqueteNoTitulo';
-import { SeletorComIcones } from './IconeDoSeletor';
-import { Icone } from './icones';
-import { atalho } from './util';
 
-/* A cabeça da folha de escrita (saiu da `TelaDeEscrita`, #460): a linha do estado (com a claquete, depois do Enviar) e,
-   à direita dela, o seletor Texto | Colunas | Folha; o título, que é a claquete, com o autocompletar dela
-   (`useClaqueteNoTitulo`). Quem escreve e a praça ficam na claquete, como no protótipo. */
-
-/** As opções do seletor da folha (#231): a não escolhida mostra só o ícone (o nome no title e no aria-label). */
-const VER = [
-  { id: 'texto', nome: 'Texto', icone: 'corrido', dica: 'O texto corrido' },
-  { id: 'colunas', nome: 'Colunas', icone: 'colunas', dica: 'Vídeo | áudio, como roteiro de TV' },
-  { id: 'folha', nome: 'Folha', icone: 'arquivo', dica: 'Só a folha, com a cara do .docx' },
-] as const;
-
-export type ExibicaoDaEscrita = (typeof VER)[number]['id'];
+/* A cabeça da folha de escrita (saiu da `TelaDeEscrita`, #460): a linha do estado (com a claquete, depois do Enviar) e
+   o título, que é a claquete, com o autocompletar dela (`useClaqueteNoTitulo`). Quem escreve e a praça ficam na
+   claquete, como no protótipo; o Texto · Colunas e o modo Folha ficam na Dock e no expandir da folha (#610). */
 
 interface Props {
   meta: Meta;
@@ -37,15 +25,13 @@ interface Props {
   naFolha: boolean;
   /** a edição lê o último aprovado (#460): a cabeça diz "aprovado" */
   ultimoAprovado?: boolean;
-  vendo: ExibicaoDaEscrita;
-  ver: (exibicao: ExibicaoDaEscrita) => void;
   /** as claquetes que já existem, para o autocompletar do título */
   claquetes: readonly ClaqueteExistente[];
   /** o roteiro aberto: a claquete dele não conta como "já existe" */
   roteiro: string;
 }
 
-export function CabecaDaFolha({ meta, estadoDoEscrito, estadoDaAprovacao, campoDoTitulo, tituloEditavel, pedeOTitulo, mudarTitulo, irParaOTexto, naFolha, ultimoAprovado, vendo, ver, claquetes, roteiro }: Props) {
+export function CabecaDaFolha({ meta, estadoDoEscrito, estadoDaAprovacao, campoDoTitulo, tituloEditavel, pedeOTitulo, mudarTitulo, irParaOTexto, naFolha, ultimoAprovado, claquetes, roteiro }: Props) {
   const claquete = useClaqueteNoTitulo(campoDoTitulo, claquetes, roteiro, mudarTitulo);
   // o título cresce com o texto, sem barra de rolagem, e acompanha a largura da folha
   useLayoutEffect(() => {
@@ -72,17 +58,6 @@ export function CabecaDaFolha({ meta, estadoDoEscrito, estadoDaAprovacao, campoD
         <p className="folha-escrita-sobre">
           Roteiro <span aria-hidden="true">·</span> {ultimoAprovado ? 'aprovado' : estadoDaAprovacao && (estadoDoEscrito !== 'enviado' || estadoDaAprovacao !== 'aprovado') ? NOME_DA_APROVACAO[estadoDaAprovacao].toLowerCase() : estadoDoEscrito === 'enviado' ? <>enviado <span aria-hidden="true">·</span> <span className="folha-escrita-claquete"><NomeDaClaquete nome={meta.claquete} marca={marcaDaLetraEVersao(letraEVersaoDoRoteiro(meta))} /></span></> : 'sendo escrito'}
         </p>
-        {/* ver (#193, #231): um seletor só, Texto | Colunas | Folha (o .docx está no "···") */}
-        <div className="escrita-ver" role="toolbar" aria-label="Ver o roteiro">
-          <SeletorComIcones
-            className="escrita-ver-seletor"
-            rotulo="Ver o roteiro como"
-            dado="ver"
-            opcoes={VER.map((o) => ({ id: o.id, nome: o.nome, icone: <Icone nome={o.icone} tam={14} traco={2} />, dica: o.id === 'folha' ? `${o.dica} (${atalho('Mod-Shift-l')})` : o.dica }))}
-            escolhida={vendo}
-            escolher={ver}
-          />
-        </div>
       </div>
       <textarea
         ref={campoDoTitulo}

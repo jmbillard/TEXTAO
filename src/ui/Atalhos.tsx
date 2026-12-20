@@ -143,7 +143,7 @@ const ehAbrirOsAtalhos = (e: KeyboardEvent) => (e.ctrlKey || e.metaKey) && !e.al
 /** "?" mostra os atalhos da tela onde a pessoa está e, embaixo, o "Tour desta tela": um botão só (#436), pelo contexto
     `TourDestaTela` (o tour da tela, #434; na Fila e na revisão, o tour da revisão de sempre). O mesmo botão está no menu
     do perfil, que vale também no celular. */
-export function Atalhos({ tela, comenta = true }: { tela: Tela; /** sem ele, a linha do comentar sai */ comenta?: boolean }) {
+export function Atalhos({ tela, comenta = true, workspace }: { tela: Tela; /** sem ele, a linha do comentar sai */ comenta?: boolean; /** o workspace da folha de escrita: o dele vem primeiro */ workspace?: string }) {
   const [aberto, setAberto] = useState(false);
   const tourDestaTela = useContext(TourDestaTela);
   useEffect(() => {
@@ -166,8 +166,8 @@ export function Atalhos({ tela, comenta = true }: { tela: Tela; /** sem ele, a l
     return () => window.removeEventListener('keydown', tecla);
   }, [tela]);
   const t = { ...LINHAS[tela], linhas: LINHAS[tela].linhas.filter(([k]) => comenta || k !== ATALHO_DE_COMENTAR) };
-  // o workspace em uso vem primeiro (lido ao abrir: a Dock marca o documento)
-  const naDecupagem = aberto && tela === 'escrita' && document.documentElement.dataset.prWorkspace === 'decupagem';
+  // o workspace em uso vem primeiro
+  const naDecupagem = tela === 'escrita' && workspace === 'decupagem';
   const grupos: { titulo?: string; linhas: Linha[] }[] = naDecupagem ? [{ titulo: 'Decupagem', linhas: DA_DECUPAGEM }, { titulo: 'Escrever', linhas: t.linhas }] : [{ linhas: t.linhas }];
   return (
     <>

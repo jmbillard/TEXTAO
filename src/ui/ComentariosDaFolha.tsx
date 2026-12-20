@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/react';
-import { TextSelection } from '@tiptap/pm/state';
 import { apagarMensagem, comentar, decidirSugestao, editarMensagem, lerComentarios, marcarVisto, ouvirComentarios, refazerAncoras, resolverComentario, responder, type ComentariosLidos } from '../dados/comentarios';
 import { aplicarSugestao } from '../editor/sugestoes';
 import { textoCorrido } from '../editor/comentarios';
@@ -15,6 +14,7 @@ import { useMedia } from './useMedia';
 import { CaixaDeComentario, MensagemDoFio } from './FioDoComentario';
 import './areas.css';
 import './comentarios.css';
+import { useFolhaAberta } from './folha/folhaAberta';
 
 /* Os comentários da folha de escrita (#192): os balões na margem direita, cada um à altura do trecho comentado, com o
    fio (autor, papel e hora de cada um), o responder e o resolver (com a CaixinhaDoDesfazer). Comentar é selecionar um
@@ -57,18 +57,6 @@ interface Props {
   guardarAncoras?: boolean;
 }
 
-/** P22 (teste de uso, 19/12/2026): o workspace da folha (a Dock põe o atributo na raiz da página). */
-function useWorkspace(): string {
-  const ler = () => (typeof document !== 'undefined' ? (document.documentElement.dataset.prWorkspace ?? '') : '');
-  const [na, setNa] = useState(ler);
-  useEffect(() => {
-    const o = new MutationObserver(() => setNa(ler()));
-    o.observe(document.documentElement, { attributes: true, attributeFilter: ['data-pr-workspace'] });
-    setNa(ler());
-    return () => o.disconnect();
-  }, []);
-  return na;
-}
 /** As linhas (na tela) de um pedaço do texto: onde o trecho comentado está (P22). */
 function linhasDaFaixa(editor: Editor, de: number, ate: number): DOMRect[] {
   const a = editor.view.domAtPos(de);
@@ -97,7 +85,8 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
   // prenderia o position: fixed)
   const celular = useMedia(TELA_DE_CELULAR);
   // P22: na Revisão, todos os comentários ficam à vista na margem, resumidos à primeira linha; o clique abre o inteiro
-  const workspace = useWorkspace();
+  // P22 (teste de uso, 19/12/2026): o workspace da folha
+  const workspace = useFolhaAberta()?.workspace ?? '';
   const naRevisao = workspace === 'revisao' && !celular;
   const avisarRef = useRef(avisar);
   avisarRef.current = avisar;
@@ -239,18 +228,6 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
     setAtivo(null);
     setNovo({ ancora: s.ancora });
   }, [editor]);
-  // P20: no modo comentar da Dock, o clique em cima de um trecho (ou no branco perto dele) comenta o trecho inteiro;
-  // o comentário fica preso ao texto dele e anda junto quando o texto muda
-  useEffect(() => {
-    const pedido = (e: Event) => {
-      const pos = (e as CustomEvent<{ pos: number }>).detail?.pos;
-      if (!editor || editor.isDestroyed || typeof pos !== 'number') return;
-      editor.view.dispatch(editor.state.tr.setSelection(TextSelection.near(editor.state.doc.resolve(Math.min(pos, editor.state.doc.content.size)))));
-      comecar();
-    };
-    addEventListener('pr-comentar-trecho', pedido);
-    return () => removeEventListener('pr-comentar-trecho', pedido);
-  }, [editor, comecar]);
   const ultimoPedido = useRef(pedido);
   useEffect(() => {
     if (pedido === ultimoPedido.current) return;

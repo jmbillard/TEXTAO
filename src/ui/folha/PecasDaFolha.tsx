@@ -1,45 +1,20 @@
-/* As peças por cima da folha de escrita (Jean, 19/12/2026: "Trazer a Dock pra web"), as mesmas do app de mesa: a Dock
-   com os workspaces (Decupagem, Escrita, Revisão), o layout, a folha, o minimapa, os pontos e as listas; a Decupagem em
-   cima da folha (os trechos na meta do roteiro, pela sala); a barra da seleção com os favoritos; o buscar e substituir;
-   as teclas da folha; o expandir a folha; os atalhos do rodapé; e o comentário preso num ponto da folha (no servidor).
-   Elas acham a folha pelo que ela monta (`useElemento`) e mexem nela pelos controles que ela já tem. */
+/* As peças da folha de escrita (Jean, 19/12/2026: "Trazer a Dock pra web"), as mesmas do app de mesa, filhas da
+   `TelaDeEscrita` (#612): dentro da folha, a Decupagem em cima (os trechos na meta do roteiro, pela sala), o comentário
+   preso num ponto da folha (no servidor) e o expandir; por cima dela, a barra da seleção com os favoritos, o buscar e
+   substituir e as teclas da folha. Todas leem a folha aberta do `ContextoDaFolha`. */
 import { useCallback, useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { useElemento } from './pagina';
-import { DockDoEditor } from './DockDoEditor';
 import { BarraDaSelecao } from './BarraDaSelecao';
 import { BuscarNaFolha } from './BuscarNaFolha';
 import { TeclasDaFolha } from './TeclasDaFolha';
 import { ExpandirAFolha } from './ExpandirAFolha';
-import { AtalhosDoRodape } from './AtalhosDoRodape';
 import { ComentarioNaFolha, type PinoNaFolha } from './ComentarioNaFolha';
 import { DecupagemDoZero, type ArquivoDaLista } from './DecupagemDoZero';
+import { useFolha } from './folhaAberta';
 import { salaAberta } from '../roteiroAberto';
 import type { DadosDoArquivo, NoJSON } from '../../modelo/tipos';
 import { materialDaDecupagem } from '../../modelo/arquivoAdicionado';
 import { lerComentarios, ouvirComentarios } from '../../dados/comentarios';
 import { fiosDosComentarios, type Quem } from '../../modelo/comentarios';
-
-/** O roteiro aberto na folha, pelo endereço (#/roteiros/<id>). O app troca o endereço também pelo history (sem o
-    hashchange): lido de novo quando a folha monta (`chave`, o elemento dela), no popstate e no hashchange. */
-const roteiroDoEndereco = () => {
-  const id = /^#\/roteiros\/([^/?#]+)/.exec(location.hash)?.[1];
-  return id ? decodeURIComponent(id) : null;
-};
-function useRoteiroAberto(chave: unknown): string | null {
-  const [id, setId] = useState(roteiroDoEndereco);
-  useEffect(() => setId(roteiroDoEndereco()), [chave]);
-  useEffect(() => {
-    const mudou = () => setId(roteiroDoEndereco());
-    addEventListener('hashchange', mudou);
-    addEventListener('popstate', mudou);
-    return () => {
-      removeEventListener('hashchange', mudou);
-      removeEventListener('popstate', mudou);
-    };
-  }, []);
-  return id;
-}
 
 /** Os comentários presos na folha do roteiro aberto, do servidor (e de novo a cada aviso ao vivo de comentário). Sem
     resposta do servidor, avisa: a folha sem pino não quer dizer que não haja comentário. */
@@ -68,44 +43,42 @@ export function usePinos(roteiro: string | null, avisar: (t: string) => void) {
   return { pinos, setPinos, pessoas };
 }
 
-/** As peças, montadas uma vez no app: aparecem quando a folha de escrita está aberta. Os avisos delas (o evento
-    `pr-avisar`) vão para o aviso do app. */
-export function PecasDaFolha({ avisar, eu }: { avisar: (t: string) => void; eu?: Quem }) {
-  const main = useElemento<HTMLElement>('main.escrita');
-  const artigo = useElemento<HTMLElement>('main.escrita > article.folha-escrita');
-  const atalhos = useElemento<HTMLElement>('.rodape-da-escrita .atalhos-da-escrita');
-  const roteiro = useRoteiroAberto(artigo);
-  const { pinos, setPinos, pessoas } = usePinos(artigo ? roteiro : null, avisar);
-  const [pinando, setPinando] = useState(false);
-  const [aberto, setAberto] = useState<string | null>(null);
-  const parar = useCallback(() => setPinando(false), []);
-  useEffect(() => {
-    const ouvir = (e: Event) => avisar((e as CustomEvent<string>).detail);
-    addEventListener('pr-avisar', ouvir);
-    return () => removeEventListener('pr-avisar', ouvir);
-  }, [avisar]);
-  useEffect(() => {
-    if (!artigo) return;
-    artigo.dataset.prPinos = '';
-    return () => void delete artigo.dataset.prPinos;
-  }, [artigo]);
-  // o material da Decupagem: a lista de Arquivos (os da meta do roteiro, na sala, e os caminhos do texto da folha)
-  const materialDoRoteiro = useCallback((): ArquivoDaLista[] => {
-    if (!roteiro) return [];
+/** O material da Decupagem: a lista de Arquivos (os da meta do roteiro, na sala, e os caminhos do texto da folha). */
+function useMaterialDoRoteiro() {
+  const { roteiro, editor } = useFolha();
+  return useCallback((): ArquivoDaLista[] => {
     const daMeta = salaAberta(roteiro)?.meta.get('arquivos') as Record<string, DadosDoArquivo> | undefined;
-    const editor = (document.querySelector('main.escrita .texto-escrita') as (Element & { editor?: { getJSON: () => NoJSON } }) | null)?.editor;
-    return materialDaDecupagem(editor?.getJSON() ?? { type: 'doc' }, daMeta);
-  }, [roteiro]);
+    return materialDaDecupagem(editor.isDestroyed ? { type: 'doc' } : (editor.getJSON() as NoJSON), daMeta);
+  }, [roteiro, editor]);
+}
+
+/** A Decupagem do zero, no começo da folha (antes do título). */
+export function DecupagemNaFolha() {
+  const { roteiro } = useFolha();
+  const arquivos = useMaterialDoRoteiro();
+  return <DecupagemDoZero key={roteiro} arquivos={arquivos} />;
+}
+
+/** No fim da folha: os comentários presos nela e o expandir, no canto. */
+export function PecasNoFimDaFolha() {
+  const { roteiro, avisar, artigo } = useFolha();
+  const { pinos, setPinos, pessoas } = usePinos(artigo ? roteiro : null, avisar);
+  const [aberto, setAberto] = useState<string | null>(null);
   return (
     <>
-      {artigo && roteiro && createPortal(<DecupagemDoZero key={roteiro} roteiro={roteiro} artigo={artigo} arquivos={materialDoRoteiro} />, artigo)}
-      {main && createPortal(<DockDoEditor key={roteiro ?? ''} main={main} roteiro={roteiro} pinando={pinando} alternarPino={() => setPinando((v) => !v)} />, main)}
-      {artigo && roteiro && createPortal(<ComentarioNaFolha artigo={artigo} roteiro={roteiro} pinos={pinos} mudar={setPinos} pinando={pinando} parar={parar} aberto={aberto} abrir={setAberto} eu={eu} pessoas={pessoas} avisar={avisar} />, artigo)}
-      {artigo && createPortal(<ExpandirAFolha artigo={artigo} />, artigo)}
-      {artigo && createPortal(<BarraDaSelecao artigo={artigo} />, document.body)}
-      {artigo && createPortal(<BuscarNaFolha artigo={artigo} />, document.body)}
-      {artigo && createPortal(<TeclasDaFolha artigo={artigo} />, document.body)}
-      {atalhos && createPortal(<AtalhosDoRodape />, atalhos)}
+      {artigo && <ComentarioNaFolha pinos={pinos} mudar={setPinos} aberto={aberto} abrir={setAberto} pessoas={pessoas} />}
+      <ExpandirAFolha />
+    </>
+  );
+}
+
+/** Por cima da folha: a barra da seleção, o buscar e as teclas. */
+export function PecasPorCimaDaFolha() {
+  return (
+    <>
+      <BarraDaSelecao />
+      <BuscarNaFolha />
+      <TeclasDaFolha />
     </>
   );
 }

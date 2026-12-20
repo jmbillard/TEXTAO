@@ -92,7 +92,7 @@ export const SEM_LINHA_NO_CATALOGO: Record<string, { motivo: string; nomes: stri
   'src/ui/LinkQuebrado.tsx': { motivo: 'peça reaproveitável sem linha no catálogo: catalogar (e pôr na Vitrine)', nomes: ['LinkQuebrado'] },
   'src/ui/MesaDaPauta.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['ContaDoDia', 'ListaDaPauta'] },
   'src/ui/MeusRoteiros.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['MeusRoteiros'] },
-  'src/ui/ModoDeLeitura.tsx': { motivo: 'seção da folha de escrita, saiu da TelaDeEscrita (#460); não é peça reaproveitada', nomes: ['SairDaFolha', 'AvisoDeLeitura'] },
+  'src/ui/ModoDeLeitura.tsx': { motivo: 'seção da folha de escrita, saiu da TelaDeEscrita (#460); não é peça reaproveitada', nomes: ['AvisoDeLeitura'] },
   'src/ui/MontarPauta.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['MontarPauta'] },
   'src/ui/Padeiros.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['ListaDePadeiros', 'PainelDosPadeiros'] },
   'src/ui/PadeirosDaConfiguracao.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['PaginaDosPadeiros'] },

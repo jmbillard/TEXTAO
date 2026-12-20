@@ -1,0 +1,97 @@
+/* A folha de escrita aberta, para as peças que moram nela (a Dock, a barra da seleção, o buscar, os pinos, a decupagem,
+   o expandir, os atalhos do rodapé): o estado é da `TelaDeEscrita`, e as peças recebem dela o editor, a folha e o que
+   cada uma muda. Nenhuma peça acha a folha pela página nem conversa por evento da janela (#612). */
+import { createContext, useContext, type RefObject } from 'react';
+import type { Editor } from '@tiptap/core';
+import type { Visao } from '../../editor/colunas';
+import type { Quem } from '../../modelo/comentarios';
+import type { Workspace } from './workspaceGuardado';
+
+/** Os cartões da lateral que a Dock mostra e esconde, na ordem da lateral. */
+export type IdDaLista = 'claquete' | 'arquivos' | 'tempo' | 'artes' | 'decupagem';
+
+export interface ListasDaFolha {
+  /** as que a lateral tem agora (a edição não tem a claquete escrita; a Decupagem só de 1000 px para cima) */
+  presentes: readonly IdDaLista[];
+  /** as que a Dock escondeu */
+  escondidas: ReadonlySet<IdDaLista>;
+  /** à vista, mas recolhidas (só a cabeça) */
+  recolhidas: ReadonlySet<IdDaLista>;
+  /** o clique no ícone da Dock: escondida, mostra; recolhida, desdobra; aberta, esconde */
+  alternar: (id: IdDaLista) => void;
+  /** mostra, desdobra e rola até ela (o tempo do rodapé, a praça que falta) */
+  abrir: (id: IdDaLista) => void;
+  /** a lateral numa gaveta por cima da folha (a grade média): sem espaço ao lado da folha */
+  gaveta: boolean;
+  /** o pedido de agora para a lateral: desdobrar a lista (e rolar até ela); cresce a cada pedido */
+  pedido: { id: IdDaLista; vez: number } | null;
+  /** a lateral conta quais estão recolhidas */
+  contarRecolhidas: (recolhidas: ReadonlySet<IdDaLista>) => void;
+}
+
+export interface BuscaDaFolha {
+  aberta: boolean;
+  /** abrir já no Substituir (o Ctrl+Shift+H) */
+  comTroca: boolean;
+  /** cresce a cada pedido de abrir: a caixa pega a seleção e o foco de novo */
+  vez: number;
+  abrir: (comTroca?: boolean) => void;
+  fechar: () => void;
+  /** onde a caixa mora: na Dock aberta, embaixo do Buscar; sem ela, presa no alto da folha */
+  lugar: HTMLElement | null;
+  guardarLugar: (el: HTMLElement | null) => void;
+}
+
+export interface FolhaAberta {
+  editor: Editor;
+  roteiro: string;
+  /** o `article` da folha e o `main` da grade: onde as peças medem e prendem os ouvintes */
+  artigo: HTMLElement | null;
+  main: HTMLElement | null;
+  /** a lateral das listas (a busca solta não abre por cima dela) */
+  lateral: HTMLElement | null;
+  guardarLateral: (el: HTMLElement | null) => void;
+  avisar: (texto: string) => void;
+  eu?: Quem;
+  /** o título da folha (a claquete): o pino solto não fica em cima dele */
+  campoDoTitulo: RefObject<HTMLTextAreaElement | null>;
+  escreve: boolean;
+  celular: boolean;
+  /** Texto ou Colunas */
+  visao: Visao;
+  trocarVisao: (v: Visao) => void;
+  /** o modo Folha: só a folha, focada */
+  naFolha: boolean;
+  alternarFolha: () => void;
+  workspace: Workspace;
+  escolherWorkspace: (w: Workspace) => void;
+  listas: ListasDaFolha;
+  busca: BuscaDaFolha;
+  /** o pino do comentário na folha: ligado, o próximo clique na folha prende um comentário ali */
+  pinando: boolean;
+  alternarPino: () => void;
+  pararPino: () => void;
+  /** comentar o trecho inteiro que tem esta posição (o clique do pino num trecho) */
+  comentarNoTrecho: (pos: number) => void;
+  /** comentar o selecionado (ou o trecho do cursor): o mesmo do menu e do Ctrl+Alt+M */
+  comentarOTexto: () => void;
+  /** o minimapa à vista (a Dock liga e desliga) */
+  mapa: boolean;
+  alternarMapa: () => void;
+  /** o que o Ctrl+Enter faz agora (o atalho do rodapé diz) */
+  enviarPelaTecla: 'mandar' | 'enviar' | null;
+  /** a barra da seleção está à vista (o Esc fecha ela antes do modo Folha) */
+  selecaoAVista: { current: boolean };
+}
+
+export const ContextoDaFolha = createContext<FolhaAberta | null>(null);
+
+/** A folha aberta; fora dela (a vitrine sem o provedor, a revisão), null. */
+export const useFolhaAberta = () => useContext(ContextoDaFolha);
+
+/** A folha aberta, para a peça que só existe dentro dela. */
+export function useFolha(): FolhaAberta {
+  const f = useContext(ContextoDaFolha);
+  if (!f) throw new Error('A peça da folha mora dentro da TelaDeEscrita (o ContextoDaFolha).');
+  return f;
+}

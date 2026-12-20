@@ -8,10 +8,6 @@
    grade do mapa (minimapa.css), que é a mesma grade com outra coluna. */
 main[data-pr-dock] > [data-peca-nova='DockDoEditor'] { position: sticky; top: 16px; z-index: 5; align-self: start; margin: 0; }
 main[data-pr-dock] > [data-peca-nova='DockDoEditor'] > aside { position: static; max-height: calc(100dvh - 32px); }
-/* o Ver sai de embaixo do título: ele está na Dock */
-main[data-pr-dock] [role='toolbar'][aria-label='Ver o roteiro'] { display: none; }
-/* o "···" que a Dock abre para trocar Páginas e Contínua: aberto e fechado sem aparecer */
-body[data-pr-menu-escondido] [role='menu'] { visibility: hidden; }
 
 /* computador: Dock | mapa | folha | listas */
 main[data-pr-grade='larga'] {
@@ -25,8 +21,6 @@ main[data-pr-grade='larga'] > article { grid-column: var(--pr-col-folha) !import
 main[data-pr-grade='larga'] > aside { grid-column: var(--pr-col-lado) !important; grid-row: var(--pr-linha-lado) !important; transition: opacity var(--rapido) var(--suave), visibility var(--rapido); }
 /* sem as listas, a coluna delas fecha deslizando; a folha fica com a mesma largura e a página se centra de novo */
 main[data-pr-grade='larga'][data-pr-sem-lado] > aside { opacity: 0; visibility: hidden; pointer-events: none; overflow: hidden; }
-/* sem o minimapa: o trilho sai, e a coluna dele também (a folha fica com a mesma largura) */
-main[data-pr-sem-mapa] > div:not([data-peca-nova]) { display: none !important; }
 
 /* tablet e computador pequeno: a Dock recolhida à esquerda; as listas descem para depois da folha, como hoje */
 main[data-pr-grade='media'] { grid-template-columns: 52px minmax(0, 1fr) !important; column-gap: 18px; }
@@ -56,13 +50,12 @@ main[data-pr-grade='faixa'] > [data-peca-nova='DockDoEditor'] { position: sticky
 main[data-pr-grade='faixa'] > [data-peca-nova='DockDoEditor'] > div { margin: 0; }
 main[data-pr-grade='faixa'][data-pr-sem-lado] > aside { display: none; }
 
-/* o modo Folha (focado): a Dock à vista à esquerda, a folha A4 no meio, sem o mapa e sem as listas; o seletor do Sair
-   da Folha sai (o Texto · Colunas está na Dock, e o sair é o botão no canto da folha) */
+/* o modo Folha (focado): a Dock à vista à esquerda, a folha A4 no meio, sem o mapa e sem as listas (o sair é o botão
+   no canto da folha) */
 main[data-pr-grade='folha'] { grid-template-columns: var(--pr-colunas) !important; max-width: var(--pr-maximo) !important; column-gap: 24px; }
 main[data-pr-grade='folha'] > [data-peca-nova='DockDoEditor'] { grid-column: 1 !important; grid-row: 1 !important; }
 main[data-pr-grade='folha'] > article { grid-column: 2 !important; grid-row: 1 !important; }
 main[data-pr-grade='folha'] > div:not([data-peca-nova]) { display: none !important; }
-body:has(main[data-pr-dock]) [role='toolbar'][aria-label='Folha'] { display: none; }
 
 /* o botão de expandir, no canto de cima da folha, à direita */
 article > [data-peca-nova='ExpandirAFolha'] { position: absolute; top: 12px; right: 12px; z-index: 7; margin: 0; }
@@ -70,16 +63,15 @@ article > [data-peca-nova='ExpandirAFolha'] { position: absolute; top: 12px; rig
 .pr-expandir[aria-pressed='true'] { color: var(--tinta); }
 
 /* ---------- esconder um cartão da lateral (a vaga fecha pela peça, no style) ---------- */
-[data-pr-escondida] { display: none !important; }
+aside.escrita-lado > [data-escondida] { display: none; }
 
 /* ---------- o comentário preso na folha ---------- */
-article[data-pr-pinos] { position: relative; }
 article [data-peca-nova='ComentarioNaFolha'] { position: absolute; inset: 0; z-index: 6; margin: 0; pointer-events: none; }
 article [data-peca-nova='ComentarioNaFolha'] [data-pr-pino-ui] > * { pointer-events: auto; }
-article[data-pr-pinando], article[data-pr-pinando] * { cursor: crosshair !important; }
-article[data-pr-pinando] img { outline: 1.5px dashed var(--comentario-ponto); outline-offset: 2px; }
+article[data-pinando], article[data-pinando] * { cursor: crosshair !important; }
+article[data-pinando] img { outline: 1.5px dashed var(--comentario-ponto); outline-offset: 2px; }
 /* P20: o trecho debaixo do mouse é o que vai ser comentado */
-article[data-pr-pinando] .ProseMirror p:hover { outline: 1.5px dashed var(--comentario-ponto); outline-offset: 3px; border-radius: 2px; }
+article[data-pinando] .ProseMirror p:hover { outline: 1.5px dashed var(--comentario-ponto); outline-offset: 3px; border-radius: 2px; }
 
 .pr-pino {
   position: absolute; min-width: 20px; height: 20px; margin: -10px 0 0 -10px; padding: 0 5px; border: 0; border-radius: 10px; box-sizing: border-box;
@@ -122,8 +114,6 @@ article[data-pr-pinando] .ProseMirror p:hover { outline: 1.5px dashed var(--come
 .pr-barra-opcao[aria-pressed='true'] .pr-barra-marca circle { fill: var(--ultra); stroke: var(--ultra); }
 .pr-barra-opcao:disabled { opacity: 0.45; }
 
-/* o menu da folha que a barra abre por dentro: ele escolhe sem aparecer */
-html[data-pr-pela-barra] [class~='menu-da-folha'] { visibility: hidden !important; animation: none !important; }
 .pr-barra-acao[data-pr-rotulo] { width: auto; padding: 0 9px; font: 600 12.5px/1 var(--sans); letter-spacing: 0; }
 .pr-barra-selecao [data-tipo], .pr-barra-escolha [data-tipo] { --c: var(--tinta3); }
 .pr-barra-selecao :is([data-tipo='locucao'], [data-tipo='sonora'], [data-tipo='locacao']), .pr-barra-escolha :is([data-tipo='locucao'], [data-tipo='sonora'], [data-tipo='locacao']) { --c: var(--tinta2); }
@@ -178,11 +168,6 @@ html[data-pr-pela-barra] [class~='menu-da-folha'] { visibility: hidden !importan
   .pr-busca-texto, .pr-busca-trocar { min-height: 44px; }
   .pr-busca [class~='busca'].pr-busca-rotulo { height: 44px; }
 }
-
-
-/* o seletor da folha (Páginas e Contínua) sai do "···": ele está na Dock (Jean, 19/12). Os botões continuam no menu,
-   escondidos, porque é por eles que a Dock troca a folha */
-[role='menu'] [class~='folha-no-menu'], [role='menu'] [class~='folha-no-menu-nota'] { display: none; }
 
 
 

@@ -8,6 +8,8 @@ import { CaixinhaDoDesfazer, type Desfazivel } from '../desfazer';
 import { CaixaDeComentario, MensagemDoFio } from '../FioDoComentario';
 import { Icone } from '../icones';
 import { pecaNova } from './pecaNova';
+import { useFolha } from './folhaAberta';
+import { algoAbertoPorCima } from './porCima';
 import type { Comentario, Quem } from '../../modelo/comentarios';
 import { apagarMensagem, comentar, editarMensagem, responder } from '../../dados/comentarios';
 import { ondeOCliqueCai } from '../../modelo/cliqueNoVazio';
@@ -25,36 +27,26 @@ export interface PinoNaFolha {
 }
 
 interface Props {
-  artigo: HTMLElement;
-  /** o roteiro aberto: o comentário vai para o servidor, preso pelo pino (a âncora sem trecho) */
-  roteiro: string;
   pinos: PinoNaFolha[];
   mudar: (f: (pinos: PinoNaFolha[]) => PinoNaFolha[]) => void;
-  pinando: boolean;
-  parar: () => void;
   aberto: string | null;
   abrir: (id: string | null) => void;
-  eu?: Quem;
   pessoas: Quem[];
-  avisar: (t: string) => void;
 }
 
-const imagens = (artigo: HTMLElement) => [...artigo.querySelectorAll<HTMLImageElement>('img.imagem-roteiro')];
-/** Os trechos na ordem do texto, também o de dentro de uma célula (#610: o `> p` não achava o trecho nas Colunas). */
-const trechos = (artigo: HTMLElement) => [...artigo.querySelectorAll<HTMLElement>('.texto-escrita p')];
-type EditorDaFolha = { state: { selection: { from: number } }; view: { posAtCoords: (c: { left: number; top: number }) => { pos: number; inside: number } | null; posAtDOM: (n: Node, o: number) => number } };
-const editorDe = (artigo: HTMLElement) => (artigo.querySelector('.ProseMirror') as (Element & { editor?: EditorDaFolha }) | null)?.editor ?? null;
+/* o texto da folha: as imagens coladas e os trechos, na ordem do texto (também o de dentro de uma célula, #610) */
+type EditorDaFolha = { state: { selection: { from: number } }; view: { dom: HTMLElement; posAtCoords: (c: { left: number; top: number }) => { pos: number; inside: number } | null; posAtDOM: (n: Node, o: number) => number } };
+const imagens = (ed: EditorDaFolha) => [...ed.view.dom.querySelectorAll<HTMLImageElement>('img.imagem-roteiro')];
+const trechos = (ed: EditorDaFolha) => [...ed.view.dom.querySelectorAll<HTMLElement>('p')];
 /** P20: a posição no texto do trecho clicado; no branco, a do trecho em que o clique cai, pela mesma regra do clique no
-    vazio da folha (`ondeOCliqueCai`: a coluna do clique, o trecho de cima, o fim do texto). Null: a folha ainda não tem
-    editor. */
-function posDoTrechoPerto(artigo: HTMLElement, x: number, y: number): number | null {
-  const ed = editorDe(artigo);
-  if (!ed) return null;
-  if (document.elementFromPoint(x, y)?.closest?.('.ProseMirror p')) {
+    vazio da folha (`ondeOCliqueCai`: a coluna do clique, o trecho de cima, o fim do texto). */
+function posDoTrechoPerto(ed: EditorDaFolha, x: number, y: number): number | null {
+  const sob = document.elementFromPoint(x, y);
+  if (sob?.closest?.('p') && ed.view.dom.contains(sob)) {
     const p = ed.view.posAtCoords({ left: x, top: y });
     if (p) return p.pos;
   }
-  const lista = [...artigo.querySelectorAll<HTMLElement>('.ProseMirror p')].filter((p) => p.getBoundingClientRect().height);
+  const lista = trechos(ed).filter((p) => p.getBoundingClientRect().height);
   const onde = ondeOCliqueCai(x, y, lista.map(caixaDoTexto));
   if (!onde) return null;
   const el = 'linhaNova' in onde ? lista[lista.length - 1] : lista[onde.trecho];
@@ -65,22 +57,21 @@ function posDoTrechoPerto(artigo: HTMLElement, x: number, y: number): number | n
   return ed.view.posAtDOM(el, 'x' in onde ? 0 : el.childNodes.length);
 }
 
-/** As linhas de texto da folha, em pixels dentro dela (o pino solto nunca fica em cima delas). */
-function linhasDoTexto(artigo: HTMLElement): DOMRect[] {
+/** O botão de expandir, no canto de cima da folha (12 px da borda, 32 px; o `ExpandirAFolha`). */
+const CANTO_DO_EXPANDIR = { recuo: 12, tam: 32 };
+/** As linhas de texto da folha, em pixels dentro dela (o pino solto nunca fica em cima delas): o título, os trechos e o
+    canto do expandir (19/12: um pino ficou em cima dele). */
+function linhasDoTexto(artigo: HTMLElement, ed: EditorDaFolha, titulo: HTMLTextAreaElement | null): DOMRect[] {
   const a = artigo.getBoundingClientRect();
   const linhas: DOMRect[] = [];
   const r = document.createRange();
-  // o botão de expandir, no canto da folha, também é lugar ocupado (19/12: um pino ficou em cima dele)
-  for (const el of artigo.querySelectorAll('.pr-expandir')) {
-    const c = el.getBoundingClientRect();
-    if (c.width) linhas.push(new DOMRect(c.left - a.left - 4, c.top - a.top - 4, c.width + 8, c.height + 8));
+  const { recuo, tam } = CANTO_DO_EXPANDIR;
+  linhas.push(new DOMRect(a.width - recuo - tam - 4, recuo - 4, tam + 8, tam + 8));
+  if (titulo?.value) {
+    const c = titulo.getBoundingClientRect();
+    if (c.width) linhas.push(new DOMRect(c.left - a.left, c.top - a.top, Math.min(c.width, titulo.value.length * 11 + 16), c.height));
   }
-  for (const el of artigo.querySelectorAll('.texto-escrita p, .folha-escrita-titulo')) {
-    if (el instanceof HTMLTextAreaElement) {
-      const c = el.getBoundingClientRect();
-      if (el.value) linhas.push(new DOMRect(c.left - a.left, c.top - a.top, Math.min(c.width, el.value.length * 11 + 16), c.height));
-      continue;
-    }
+  for (const el of trechos(ed)) {
     r.selectNodeContents(el);
     for (const l of r.getClientRects()) if (l.width > 0 && l.height > 0) linhas.push(new DOMRect(l.left - a.left, l.top - a.top, l.width, l.height));
   }
@@ -102,20 +93,27 @@ function noBranco(linhas: DOMRect[], largura: number, x: number, y: number) {
 }
 
 /** O ponto do pino, em pixels dentro da folha (null: a imagem dele saiu do texto). */
-function pontoDe(artigo: HTMLElement, p: PinoNaFolha, linhas: DOMRect[]): { x: number; y: number } | null {
+function pontoDe(artigo: HTMLElement, ed: EditorDaFolha, p: PinoNaFolha, linhas: DOMRect[]): { x: number; y: number } | null {
   const a = artigo.getBoundingClientRect();
   if ('imagem' in p.onde) {
-    const img = imagens(artigo)[p.onde.imagem];
+    const img = imagens(ed)[p.onde.imagem];
     if (!img) return null;
     const r = img.getBoundingClientRect();
     return { x: r.left - a.left + p.onde.fx * r.width, y: r.top - a.top + p.onde.fy * r.height };
   }
-  const t = trechos(artigo)[p.onde.trecho] ?? trechos(artigo).at(-1);
+  const t = trechos(ed)[p.onde.trecho] ?? trechos(ed).at(-1);
   const topo = t ? t.getBoundingClientRect().top - a.top : 0;
   return noBranco(linhas, a.width, p.onde.fx * a.width, topo + p.onde.dy);
 }
 
-function Pinos({ artigo, roteiro, pinos, mudar, pinando, parar, aberto, abrir, eu, pessoas, avisar }: Props) {
+function Pinos(props: Props) {
+  const { artigo, editor } = useFolha();
+  if (!artigo || editor.isDestroyed) return null;
+  return <PinosNaFolha {...props} artigo={artigo} ed={editor as unknown as EditorDaFolha} />;
+}
+
+function PinosNaFolha({ artigo, ed, pinos, mudar, aberto, abrir, pessoas }: Props & { artigo: HTMLElement; ed: EditorDaFolha }) {
+  const { roteiro, pinando, pararPino: parar, eu, avisar, workspace, comentarNoTrecho, campoDoTitulo } = useFolha();
   const [caixinha, setCaixinha] = useState<Desfazivel | null>(null);
   // o lugar de cada pino, medido a cada quadro: a folha muda de largura (as listas, a Dock) e a imagem anda
   const [pontos, setPontos] = useState<Record<string, { x: number; y: number; n: number } | null>>({});
@@ -126,9 +124,9 @@ function Pinos({ artigo, roteiro, pinos, mudar, pinando, parar, aberto, abrir, e
     const medir = () => {
       // todo comentário é numerado: os do texto, na ordem do texto (o número que o app põe no trecho), e os presos na
       // folha depois deles, na ordem em que nasceram (a análise de UI, 19/12: o número não muda quando o pino anda)
-      const doTexto = Math.max(0, ...[...artigo.querySelectorAll('.texto-escrita [data-numero]')].map((e) => Number(e.getAttribute('data-numero')) || 0));
-      const linhas = linhasDoTexto(artigo);
-      const lugares = vivos.current.map((p, i) => ({ id: p.id, o: pontoDe(artigo, p, linhas), n: doTexto + i + 1 }));
+      const doTexto = Math.max(0, ...[...ed.view.dom.querySelectorAll('[data-numero]')].map((e) => Number(e.getAttribute('data-numero')) || 0));
+      const linhas = linhasDoTexto(artigo, ed, campoDoTitulo.current);
+      const lugares = vivos.current.map((p, i) => ({ id: p.id, o: pontoDe(artigo, ed, p, linhas), n: doTexto + i + 1 }));
       const ordem = lugares.filter((l) => l.o).sort((a, b) => a.o!.y - b.o!.y || a.o!.x - b.o!.x);
       // dois pinos no mesmo ponto não ficam um em cima do outro: o de baixo desce até ter lugar
       for (let i = 1; i < ordem.length; i++)
@@ -151,7 +149,7 @@ function Pinos({ artigo, roteiro, pinos, mudar, pinando, parar, aberto, abrir, e
     texto.observe(artigo, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'data-tipo', 'data-numero'] });
     const tamanho = typeof ResizeObserver === 'function' ? new ResizeObserver(depois) : null;
     tamanho?.observe(artigo);
-    for (const img of imagens(artigo)) tamanho?.observe(img);
+    for (const img of imagens(ed)) tamanho?.observe(img);
     artigo.addEventListener('load', depois, true);
     addEventListener('resize', depois);
     return () => {
@@ -161,12 +159,12 @@ function Pinos({ artigo, roteiro, pinos, mudar, pinando, parar, aberto, abrir, e
       artigo.removeEventListener('load', depois, true);
       removeEventListener('resize', depois);
     };
-  }, [artigo, pinos]);
+  }, [artigo, ed, pinos, campoDoTitulo]);
 
   // com o pino ligado, o clique na folha prende o comentário ali (e não põe o cursor no texto); o Esc desliga
   useEffect(() => {
     if (!pinando) return;
-    artigo.dataset.prPinando = '';
+    artigo.dataset.pinando = '';
     const deles = (e: Event) => !(e.target as Element).closest?.('[data-pr-pino-ui]');
     const prender = (e: PointerEvent) => {
       if (!deles(e)) return;
@@ -185,7 +183,7 @@ function Pinos({ artigo, roteiro, pinos, mudar, pinando, parar, aberto, abrir, e
       for (const t of ['mousedown', 'mouseup', 'click'] as const) artigo.addEventListener(t, resto, true);
       setTimeout(largar, 800);
       const img = (e.target as Element).closest?.('img.imagem-roteiro');
-      const i = img ? imagens(artigo).indexOf(img as HTMLImageElement) : -1;
+      const i = img ? imagens(ed).indexOf(img as HTMLImageElement) : -1;
       if (img && i >= 0) {
         // P21 (teste de uso, 19/12/2026): na imagem, o clique só prende o pino; a imagem grande não abre
         const r = img.getBoundingClientRect();
@@ -196,9 +194,9 @@ function Pinos({ artigo, roteiro, pinos, mudar, pinando, parar, aberto, abrir, e
         return;
       }
       // P20: em cima de um trecho (ou no branco perto dele), o comentário é do trecho inteiro, preso ao texto dele
-      const pos = posDoTrechoPerto(artigo, e.clientX, e.clientY);
+      const pos = posDoTrechoPerto(ed, e.clientX, e.clientY);
       parar();
-      if (pos !== null) dispatchEvent(new CustomEvent('pr-comentar-trecho', { detail: { pos } }));
+      if (pos !== null) comentarNoTrecho(pos);
     };
     const engolir = (e: Event) => {
       if (deles(e)) {
@@ -210,43 +208,36 @@ function Pinos({ artigo, roteiro, pinos, mudar, pinando, parar, aberto, abrir, e
     const esc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') return parar();
       if (e.key !== 'Enter' || !artigo.contains(document.activeElement)) return;
-      const ed = editorDe(artigo);
-      if (!ed) return;
       e.preventDefault();
       e.stopPropagation();
       parar();
-      dispatchEvent(new CustomEvent('pr-comentar-trecho', { detail: { pos: ed.state.selection.from } }));
+      comentarNoTrecho(ed.state.selection.from);
     };
     artigo.addEventListener('pointerdown', prender, true);
     artigo.addEventListener('mousedown', engolir, true);
     artigo.addEventListener('click', engolir, true);
     document.addEventListener('keydown', esc, true);
     return () => {
-      delete artigo.dataset.prPinando;
+      delete artigo.dataset.pinando;
       artigo.removeEventListener('pointerdown', prender, true);
       artigo.removeEventListener('mousedown', engolir, true);
       artigo.removeEventListener('click', engolir, true);
       document.removeEventListener('keydown', esc, true);
     };
-  }, [pinando, artigo, mudar, abrir, parar]);
+  }, [pinando, artigo, ed, mudar, abrir, parar, comentarNoTrecho]);
 
   const fecharRef = useRef<() => void>(() => {});
   // P23 (teste de uso, 19/12/2026): trocar de workspace fecha o balão do pino aberto
+  const workspaceAntes = useRef(workspace);
   useEffect(() => {
-    let antes = document.documentElement.dataset.prWorkspace;
-    const o = new MutationObserver(() => {
-      const agora = document.documentElement.dataset.prWorkspace;
-      if (agora !== antes) fecharRef.current();
-      antes = agora;
-    });
-    o.observe(document.documentElement, { attributes: true, attributeFilter: ['data-pr-workspace'] });
-    return () => o.disconnect();
-  }, []);
+    if (workspaceAntes.current !== workspace) fecharRef.current();
+    workspaceAntes.current = workspace;
+  }, [workspace]);
   // o Esc fecha o balão do pino aberto, como o × diz (fora da caixa de escrever, que trata o Esc dela)
   useEffect(() => {
     if (!aberto || pinando || !pinos.some((p) => p.id === aberto)) return;
     const tecla = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || document.querySelector('[role="menu"], [role="listbox"], [role="dialog"]')) return;
+      if (e.key !== 'Escape' || algoAbertoPorCima('nenhum')) return;
       fecharRef.current();
     };
     addEventListener('keydown', tecla);

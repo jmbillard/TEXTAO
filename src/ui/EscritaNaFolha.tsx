@@ -1,14 +1,12 @@
 import { useCliqueNoVazio } from './cliqueNoVazio';
+import { ABRIR_O_MENU_DA_FOLHA, colarNoTexto, copiarNoTexto, fichaNoTexto, guardarNaPrancheta, marcarComoArte, moverDeColuna, moverNoTexto, outroLado, recortarNoTexto, temSelecao, tipoNoTexto } from './acoesDoTexto';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type MouseEvent as EventoDoMouse, type MutableRefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/core';
 import type { NoJSON } from '../modelo/tipos';
 import { TextSelection } from '@tiptap/pm/state';
-import type { Slice } from '@tiptap/pm/model';
-import { moverOTrecho } from '../editor/moverOTrecho';
-import { celulaNoCursor, criarArteDoAudio, escreverNoOutroLado, ladoNoCursor, moverParaAOutraColuna, NO_OUTRO_LADO, novaDivisao, pareceLetreiro, selecaoNoAudio } from '../editor/colunas';
-import { SelecaoDaColuna } from '../editor/selecaoDaColuna';
-import { abrirBarraNoCursor, aceitarPalpiteDeArte, aplicarComando, TIPOS_DA_CELULA, palpiteDeArteEm, programaDaEscrita, recusarPalpiteDeArte, arteNoSelecionadoOuNoTrecho, barraNoCursor, darTipoNaSelecao, darTipoNoCursor, definirTipo, tipoDoNo, trechoNoCursor, trechosDaSelecao, type PonteDaEscrita } from '../editor/escrita';
+import { celulaNoCursor, criarArteDoAudio, escreverNoOutroLado, NO_OUTRO_LADO, novaDivisao, pareceLetreiro, selecaoNoAudio } from '../editor/colunas';
+import { abrirBarraNoCursor, aceitarPalpiteDeArte, aplicarComando, TIPOS_DA_CELULA, palpiteDeArteEm, recusarPalpiteDeArte, arteNoSelecionadoOuNoTrecho, barraNoCursor, darTipoNaSelecao, darTipoNoCursor, definirTipo, tipoDoNo, trechoNoCursor, trechosDaSelecao, type PonteDaEscrita } from '../editor/escrita';
 import { listarMarcas, marcaEm } from '../editor/extensoes';
 import { CICLO_DOS_TIPOS, COMANDO_DO_COMENTARIO, COMANDOS_DA_BARRA, comandosQueBatem, ESCOLHAS_DO_COMENTARIO, type EscolhaDoComentario, nomeDoArquivo, SOBRE_O_TIPO, type ComandoDaBarra, type FichaNoTexto, type TipoDoTrecho, timecodesDoTrecho } from '../modelo/trecho';
 import { Icone, Selo, type NomeIcone } from './icones';
@@ -352,45 +350,10 @@ function MenuDaBarra({ q, lista, ativo, x, y, acima, alturaMaxima, escolher, apo
 
 /* ---------- o menu da folha (o clique direito, #460) ---------- */
 
-/** O evento com que a barra da seleção do celular abre o menu da folha (o "mais"), no ponto dado. */
-export const ABRIR_O_MENU_DA_FOLHA = 'abrir-menu-da-folha';
-
 const SEM_SELECAO = 'Selecione o texto antes';
 
 /** O nome curto de cada tipo, na grade do menu da folha (a variante B do protótipo). */
 const NOME_CURTO: Record<TipoDoTrecho, string> = { locucao: 'Locução', arte: 'Arte', sonora: 'Sonora', edicao: 'Edição', trilha: 'Trilha', locutor: 'Locutor', producao: 'Produção', locacao: 'Locação', comentario: 'Design', texto: 'Sem tipo' };
-
-/** O último copiado ou recortado na folha, guardado no app: o colar do menu usa ele quando o navegador não deixa ler a
-    área de transferência (ou quando ela ainda tem o mesmo texto). */
-let prancheta: { texto: string; pedaco: Slice | null } = { texto: '', pedaco: null };
-const guardarNaPrancheta = (editor: Editor) => {
-  const sel = editor.state.selection;
-  if (sel.empty) return;
-  // a seleção presa a uma coluna guarda só os pedaços dela (o vídeo ou o áudio), não o que fica entre eles
-  if (sel instanceof SelecaoDaColuna) prancheta = { texto: sel.texto(), pedaco: sel.content() };
-  else prancheta = { texto: editor.state.doc.textBetween(sel.from, sel.to, '\n', '\n'), pedaco: editor.state.doc.slice(sel.from, sel.to) };
-};
-
-/** Cola como se fosse o Ctrl+V: com a formatação (o HTML) ou só o texto. Sem a área de transferência, a prancheta. */
-async function colar(editor: Editor, soOTexto: boolean) {
-  try {
-    if (!soOTexto && navigator.clipboard.read) {
-      for (const item of await navigator.clipboard.read()) {
-        if (!item.types.includes('text/html')) continue;
-        const html = await (await item.getType('text/html')).text();
-        const texto = item.types.includes('text/plain') ? await (await item.getType('text/plain')).text() : '';
-        if (!prancheta.pedaco || texto !== prancheta.texto) return void editor.view.pasteHTML(html);
-      }
-    }
-    const texto = await navigator.clipboard.readText();
-    if (texto && texto !== prancheta.texto) return void editor.view.pasteText(texto);
-  } catch {
-    // sem permissão de ler a área de transferência: vale o que foi copiado aqui
-  }
-  if (!prancheta.texto) return;
-  if (soOTexto || !prancheta.pedaco) editor.view.pasteText(prancheta.texto);
-  else editor.view.dispatch(editor.state.tr.replaceSelection(prancheta.pedaco).scrollIntoView());
-}
 
 /**
  * O menu do PROMeiro no lugar do menu do navegador, no clique direito na folha (e no "mais" da barra da seleção): o
@@ -398,8 +361,7 @@ async function colar(editor: Editor, soOTexto: boolean) {
  * toca, um tipo por linha, com a linha que diz o que ele faz; e o selecionar tudo.
  */
 function MenuDaFolha({ editor, x, y, yEmbaixo, paraCima, toque, fechar, comentar }: { editor: Editor; x: number; y: number; yEmbaixo?: number; paraCima?: boolean; toque?: boolean; fechar: () => void; comentar: () => void }) {
-  const { selection, doc } = editor.state;
-  const sel = !selection.empty && doc.textBetween(selection.from, selection.to, ' ').trim().length > 0;
+  const sel = temSelecao(editor);
   const trechos = trechosDaSelecao(editor.state);
   const tipos = [...new Set(trechos.map((t) => tipoDoNo(t.no).tipo))];
   const um = tipos.length === 1 ? tipos[0] : null;
@@ -409,23 +371,8 @@ function MenuDaFolha({ editor, x, y, yEmbaixo, paraCima, toque, fechar, comentar
     editor.view.focus();
     f();
   };
-  const ficha = (id: string) =>
-    noTexto(() => {
-      const comando = COMANDOS_DA_BARRA.find((c) => c.id === id);
-      const { from, to } = editor.state.selection;
-      if (comando) aplicarComando(editor, comando, { from, to, q: '' });
-    });
-  const copiar = () => {
-    guardarNaPrancheta(editor);
-    document.execCommand('copy');
-  };
-  const recortar = () => {
-    guardarNaPrancheta(editor);
-    if (!document.execCommand('cut')) editor.view.dispatch(editor.state.tr.deleteSelection());
-  };
   // nas colunas (#460): mover para o outro lado, a divisão nova e o que se cria na outra coluna, na mesma linha
-  const lado = ladoNoCursor(editor);
-  const outro = lado === 'video' ? 'audio' : lado === 'audio' ? 'video' : null;
+  const outro = outroLado(editor);
   const nomeDoOutro = outro === 'video' ? 'vídeo' : 'áudio';
   const doAudio = sel && !!selecaoNoAudio(editor);
   // P34 (teste de uso, 19/12/2026): o tipo do trecho no topo, numerado (antes, no fim, só rolando o menu)
@@ -444,13 +391,13 @@ function MenuDaFolha({ editor, x, y, yEmbaixo, paraCima, toque, fechar, comentar
         palpite: t === um && palpite,
         explica: SOBRE_O_TIPO[t].dica,
         dados: { 'data-escolha-tipo': t },
-        fazer: noTexto(() => darTipoNaSelecao(editor, t)),
+        fazer: () => tipoNoTexto(editor, t),
       }),
     ),
-    { nome: 'Recortar', icone: 'cortavel', basico: true, separar: true, atalho: atalho('Mod-x'), desligado: !sel, dica: sel ? undefined : SEM_SELECAO, fazer: noTexto(recortar) },
-    { nome: 'Copiar', icone: 'copiar', basico: true, atalho: atalho('Mod-c'), desligado: !sel, dica: sel ? undefined : SEM_SELECAO, fazer: noTexto(copiar) },
-    { nome: 'Colar', icone: 'colar', basico: true, atalho: atalho('Mod-v'), fazer: noTexto(() => void colar(editor, false)) },
-    { nome: 'Colar sem formatação', icone: 'texto', basico: true, atalho: atalho('Mod-Shift-v'), dica: 'Só o texto: sem a arte do sublinhado', fazer: noTexto(() => void colar(editor, true)) },
+    { nome: 'Recortar', icone: 'cortavel', basico: true, separar: true, atalho: atalho('Mod-x'), desligado: !sel, dica: sel ? undefined : SEM_SELECAO, fazer: () => recortarNoTexto(editor) },
+    { nome: 'Copiar', icone: 'copiar', basico: true, atalho: atalho('Mod-c'), desligado: !sel, dica: sel ? undefined : SEM_SELECAO, fazer: () => copiarNoTexto(editor) },
+    { nome: 'Colar', icone: 'colar', basico: true, atalho: atalho('Mod-v'), fazer: () => void colarNoTexto(editor, false) },
+    { nome: 'Colar sem formatação', icone: 'texto', basico: true, atalho: atalho('Mod-Shift-v'), dica: 'Só o texto: sem a arte do sublinhado', fazer: () => void colarNoTexto(editor, true) },
     // P34: "Marcar como arte" (o pedaço do texto), para não repetir o "Arte" do tipo. P35 (teste de uso, 20/12/2026,
     // Jean: "marcar a arte no texto cria uma cópia dela na coluna de vídeo, ao lado da locução"): no áudio das colunas,
     // o selecionado vira uma arte no vídeo, na mesma altura, e o áudio fica igual (antes era o "Criar arte com este texto",
@@ -463,15 +410,15 @@ function MenuDaFolha({ editor, x, y, yEmbaixo, paraCima, toque, fechar, comentar
       separar: true,
       grupo: sel ? 'Marcar o selecionado' : 'No texto',
       dica: doAudio ? 'Uma cópia do selecionado vira arte no vídeo, ao lado; o áudio fica igual' : sel ? 'A arte no meio da frase' : 'O trecho todo vira (ou deixa de ser) arte',
-      fazer: noTexto(() => (doAudio ? criarArteDoAudio(editor) : arteNoSelecionadoOuNoTrecho(editor, programaDaEscrita(editor)))),
+      fazer: () => marcarComoArte(editor),
     },
     // P32 (teste de uso, 19/12/2026): sem seleção, comenta o trecho inteiro do cursor (como a Arte)
     { nome: 'Comentar', icone: 'comentario', tipo: 'ficha', atalho: ATALHO_DE_COMENTAR, dica: sel ? 'A conversa no trecho; não vai no Enviar' : 'A conversa no trecho todo; não vai no Enviar', fazer: noTexto(comentar) },
-    { nome: 'Timecode', icone: 'timecode', tipo: 'edicao', dica: sel ? 'Troca o selecionado pela ficha do timecode' : 'Põe a ficha do timecode no cursor', fazer: ficha('timecode') },
-    { nome: 'Arquivo na rede', icone: 'pasta', tipo: 'ficha', dica: sel ? 'Troca o selecionado pelo caminho da rede' : 'Põe o caminho da rede no cursor', fazer: ficha('arquivo') },
+    { nome: 'Timecode', icone: 'timecode', tipo: 'edicao', dica: sel ? 'Troca o selecionado pela ficha do timecode' : 'Põe a ficha do timecode no cursor', fazer: () => fichaNoTexto(editor, 'timecode') },
+    { nome: 'Arquivo na rede', icone: 'pasta', tipo: 'ficha', dica: sel ? 'Troca o selecionado pelo caminho da rede' : 'Põe o caminho da rede no cursor', fazer: () => fichaNoTexto(editor, 'arquivo') },
     ...(outro
       ? ([
-          { nome: `Mover para o ${nomeDoOutro}`, icone: 'moverColuna', dica: sel ? 'O selecionado vai para a outra coluna, na mesma altura' : 'O trecho vai para a outra coluna, na mesma altura', fazer: noTexto(() => moverParaAOutraColuna(editor)) },
+          { nome: `Mover para o ${nomeDoOutro}`, icone: 'moverColuna', dica: sel ? 'O selecionado vai para a outra coluna, na mesma altura' : 'O trecho vai para a outra coluna, na mesma altura', fazer: () => moverDeColuna(editor) },
           { nome: 'Nova divisão aqui', icone: 'divisao', atalho: atalho('Mod-Shift-Enter'), dica: 'O vídeo e o áudio começam juntos aqui (o Enter só desce a linha)', fazer: noTexto(() => novaDivisao(editor)) },
           ...NO_OUTRO_LADO[outro].map(
             (o, i): ItemDoMenu => ({
@@ -489,8 +436,8 @@ function MenuDaFolha({ editor, x, y, yEmbaixo, paraCima, toque, fechar, comentar
         ] satisfies ItemDoMenu[])
       : []),
     // P12: mover o trecho, o mesmo Alt+Shift+↑ e ↓ da folha (nas Colunas, a linha inteira)
-    { nome: 'Subir o trecho', icone: 'subirTrecho', atalho: atalho('Alt-Shift-↑'), separar: true, fazer: noTexto(() => moverOTrecho(editor, -1)) },
-    { nome: 'Descer o trecho', icone: 'descerTrecho', atalho: atalho('Alt-Shift-↓'), fazer: noTexto(() => moverOTrecho(editor, 1)) },
+    { nome: 'Subir o trecho', icone: 'subirTrecho', atalho: atalho('Alt-Shift-↑'), separar: true, fazer: () => moverNoTexto(editor, -1) },
+    { nome: 'Descer o trecho', icone: 'descerTrecho', atalho: atalho('Alt-Shift-↓'), fazer: () => moverNoTexto(editor, 1) },
     { nome: 'Selecionar tudo', icone: 'selecionarTudo', atalho: atalho('Mod-a'), separar: true, fazer: noTexto(() => editor.commands.selectAll()) },
   ];
   // P34: com o menu aberto, os números escolhem o tipo (1 a 9 e 0, na ordem da grade)

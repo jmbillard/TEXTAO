@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { BuscarNaFolha } from '../src/ui/folha/BuscarNaFolha';
+import { editorDeMentira, naFolha } from './folhaDeTeste';
 
 /* O atalho do Substituir na folha (#610): é o Ctrl+Shift+H (Cmd+Shift+H no Mac), como dizem todas as listas de
    atalhos; o Ctrl+H sozinho não abre (no Mac, o Cmd+H esconde o navegador). */
@@ -20,7 +21,8 @@ const montar = () => {
   const lugar = document.createElement('div');
   document.body.append(artigo, lugar);
   raiz = createRoot(lugar);
-  act(() => raiz!.render(createElement(BuscarNaFolha, { artigo })));
+  const editor = editorDeMentira(artigo.appendChild(document.createElement('div')), { state: { doc: { descendants: () => {} } } });
+  act(() => raiz!.render(naFolha({ editor, artigo }, createElement(BuscarNaFolha))));
 };
 const tecla = (code: string, shiftKey: boolean) =>
   act(() => void document.body.dispatchEvent(new KeyboardEvent('keydown', { key: code.slice(-1).toLowerCase(), code, ctrlKey: true, shiftKey, bubbles: true, cancelable: true })));

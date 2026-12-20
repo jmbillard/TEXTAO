@@ -528,26 +528,14 @@ button.progresso-da-claquete:focus-visible { outline: none; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .pagina-escrita.modo-folha { --folha-papel: #1d1c1a; --folha-tinta: #ece8df; --folha-borda: #d9d4c9; } }
 :root[data-theme='dark'] .pagina-escrita.modo-folha { --folha-papel: #1d1c1a; --folha-tinta: #ece8df; --folha-borda: #d9d4c9; }
 
-/* tudo sai, menos a folha e o caminho de volta (o topo, a barra, as artes, o rodapé e o "?") */
-.pagina-escrita.modo-folha > :not(.escrita, .sair-da-folha) { display: none; }
+/* tudo sai, menos a folha (o topo, a barra, as artes, o rodapé e o "?"); o caminho de volta é o expandir no canto */
+.pagina-escrita.modo-folha > :not(.escrita) { display: none; }
 body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { display: none; }
 .pagina-escrita.modo-folha .escrita { grid-template-columns: minmax(0, 1fr); max-width: 900px; padding-top: 72px; }
 /* a página da Folha (19/12/2026: um modo focado, não espremido): na largura de uma folha A4 na tela (794 px, a 96 dpi),
    com as margens do .docx, no meio da página; antes, 532 px no começo da coluna, e o texto quebrava apertado */
 .pagina-escrita.modo-folha .escrita > .folha-escrita { width: 100%; max-width: 794px; margin-inline: auto; }
 .pagina-escrita.modo-folha .escrita-lado { display: none; }
-.sair-da-folha { position: fixed; top: 14px; right: 18px; z-index: 40; display: flex; align-items: center; gap: 10px; animation: entrar-suave 0.35s 0.1s var(--suave) both; }
-.sair-da-folha .botao { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; }
-.sair-da-folha .segmento button { min-height: 32px; }
-.sair-da-folha kbd { padding: 1px 5px; }
-/* o "Sair da Folha" é o botão principal: a tecla tingida da cor do texto dele, e só com teclado */
-.sair-da-folha .botao.primario kbd { background: color-mix(in srgb, var(--papel) 20%, transparent); color: var(--papel); }
-@media (pointer: coarse) { .sair-da-folha .so-no-teclado { display: none; } }
-/* no celular, a faixa de cima ocupa a largura, com alvos de 44px; a folha começa 12px abaixo dela (a faixa acaba em 60px) */
-@media (max-width: 600px) {
-  .sair-da-folha { left: 10px; right: 10px; justify-content: space-between; }
-  .sair-da-folha .segmento button, .sair-da-folha .botao { min-height: 44px; min-width: 44px; }
-}
 
 /* sem trocar a animação de chegada (o pousar-folha, o entrar-suave do título, o surgir das fichas): trocada por none na
    Folha, ela voltava ao sair e a folha toda pousava de novo, num pulo (19/12/2026) */

@@ -3,25 +3,24 @@
    do trecho de cima ou depois do de baixo, com o cursor junto (`moverOTrecho`). P12 (teste de uso, 19/12/2026): nas
    Colunas, a linha inteira, com o vídeo e o áudio. Mexe no editor de verdade da folha. */
 import { useEffect } from 'react';
-import type { Editor } from '@tiptap/core';
 import { moverOTrecho } from '../../editor/moverOTrecho';
+import { useFolha } from './folhaAberta';
 import { pecaNova } from './pecaNova';
 import './dockDoEditor.css';
 
-function Teclas({ artigo }: { artigo: HTMLElement }) {
+function Teclas() {
+  const { editor } = useFolha();
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if (!e.altKey || !e.shiftKey || e.metaKey || e.ctrlKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
-      const texto = artigo.querySelector<HTMLElement & { editor?: Editor }>('.ProseMirror');
-      const editor = texto?.editor;
-      if (!texto || !editor?.isEditable || !texto.contains(document.activeElement)) return;
+      if (editor.isDestroyed || !editor.isEditable || !editor.view.dom.contains(document.activeElement)) return;
       e.preventDefault();
       e.stopPropagation();
       moverOTrecho(editor, e.key === 'ArrowUp' ? -1 : 1);
     };
     document.addEventListener('keydown', tecla, true);
     return () => document.removeEventListener('keydown', tecla, true);
-  }, [artigo]);
+  }, [editor]);
   return null;
 }
 
