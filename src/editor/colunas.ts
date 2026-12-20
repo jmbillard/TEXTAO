@@ -454,6 +454,32 @@ function tirarDaPilha(tr: Transaction, pos: number) {
   if (abria && ladoDoNo(seguinte)) tr.setNodeMarkup(pos, undefined, { ...seguinte!.attrs, divisao: true });
 }
 
+/** Os trechos vazios (sem nada além de espaços) que saem ao mandar (P2 do teste de uso, 19/12/2026), num passo do
+    desfazer. O único trecho de uma célula (ou do documento) fica: a coluna não existe sem ele. Devolve quantos saíram. */
+export function tirarTrechosVazios(editor: Editor): number {
+  const vazio = (no: PMNode) => no.type.name === 'paragraph' && !no.textContent.trim() && !no.content.content.some((f) => !f.isText);
+  const saem: { pos: number }[] = [];
+  // os filhos de cada bloco que não é trecho: o documento (começa em 0) e as células das colunas (em pos + 1)
+  const olharOsFilhos = (pai: PMNode, inicio: number) => {
+    const vazios: { pos: number }[] = [];
+    pai.forEach((f, desloc) => vazio(f) && vazios.push({ pos: inicio + desloc }));
+    saem.push(...(vazios.length === pai.childCount ? vazios.slice(1) : vazios));
+  };
+  const doc = editor.state.doc;
+  olharOsFilhos(doc, 0);
+  doc.descendants((no, pos) => {
+    if (no.isTextblock) return false;
+    if (no.type.name === 'celula') olharOsFilhos(no, pos + 1);
+    return true;
+  });
+  if (!saem.length) return 0;
+  const tr = editor.state.tr;
+  // #610: nas Colunas, o de baixo guarda a altura e a divisão do que sai (`tirarDaPilha`)
+  for (const v of saem.sort((x, y) => y.pos - x.pos)) tirarDaPilha(tr, v.pos);
+  editor.view.dispatch(tr);
+  return saem.length;
+}
+
 const emColunas = (editor: Editor) => chave.getState(editor.state)?.ativo === true;
 
 /** O trecho do cursor nas colunas, com o lado (vídeo ou áudio); fora das colunas, ou na locação, null. */
