@@ -1309,7 +1309,7 @@ function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite,
 /** Um menu de opções curto (sem busca), no visual dos outros menus do app: no lugar do seletor nativo do sistema. */
 /** Com `multiplo`, valor é uma lista separada por vírgula: cada clique liga ou desliga, o menu fica aberto, e a opção
     de id vazio ("Sem tipo") limpa tudo. */
-export function MenuDeOpcoes({ rotulo, valor, opcoes, mudar, multiplo = false }: { rotulo: string; valor: string; opcoes: { id: string; nome: string }[]; mudar: (v: string) => void; multiplo?: boolean }) {
+export function MenuDeOpcoes({ rotulo, valor, opcoes, mudar, multiplo = false }: { rotulo: string; valor: string; opcoes: { id: string; nome: string; dica?: string }[]; mudar: (v: string) => void; multiplo?: boolean }) {
   const [aberto, setAberto] = useState(false);
   const [marcado, setMarcado] = useState(0);
   const caixa = useRef<HTMLDivElement>(null);
@@ -1363,6 +1363,7 @@ export function MenuDeOpcoes({ rotulo, valor, opcoes, mudar, multiplo = false }:
               onMouseEnter={() => setMarcado(k)}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => escolher(o.id)}
+              title={o.dica || undefined}
             >
               {o.nome}
               {ligado(o.id) && <Icone nome="certo" tam={13} traco={2.2} />}

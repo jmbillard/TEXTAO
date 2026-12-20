@@ -381,6 +381,11 @@ html.com-cursor-do-texto .texto-escrita[contenteditable='true'] { caret-color: t
 .arte-da-escrita:hover, .arte-da-escrita.ativa { background: var(--neutro); }
 .arte-da-escrita .arte-linha:hover { background: none; }
 .artes-da-escrita-vazio { margin: 4px 2px 6px; line-height: 1.5; }
+/* P33 (teste de uso, 20/12/2026): o tipo de arte que falta, no amarelo do que falta na claquete */
+.arte-da-escrita .falta-o-tipo-de-arte { display: inline-block; padding: 0 5px; border-radius: 4px; background: var(--claquete-falta); color: color-mix(in srgb, var(--claquete-falta) 12%, black); font-weight: 600; }
+/* P36: a observação para a Arte, na linha de baixo; P37: a imagem colada no trecho de arte, a referência */
+.arte-da-escrita .txt > .arte-obs { color: var(--tinta2); font-style: italic; overflow-wrap: anywhere; }
+.arte-da-escrita .arte-referencia { flex: none; align-self: center; width: 48px; height: 32px; margin-left: 8px; border-radius: 4px; object-fit: cover; box-shadow: 0 0 0 1px var(--regua); }
 
 /* o rodapé: o relógio e o tempo num número só, as artes e, na ponta, o "?" dos atalhos */
 /* o rodapé com folga (#460): 34 px acima da área segura de baixo, o texto no meio da faixa e longe do recorte da tela,

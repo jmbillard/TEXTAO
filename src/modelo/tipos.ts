@@ -14,8 +14,10 @@ export type SubtipoArte = '' | 'rodape' | 'cartao' | 'lettering' | 'vinheta' | '
 export type TipoEtiqueta = 'edicao' | 'locutor' | 'sonoplastia' | 'cortavel' | 'producao' | 'comentario';
 
 /** Os tipos de arte: o nome que aparece no app e a sigla do acervo (campo tipo da ARTES_acervo). A nomenclatura
-    vai ser padronizada na empresa: quando vier, muda aqui (e nas opções do campo no Teable). */
-export const SUBTIPOS_ARTE: { id: Exclude<SubtipoArte, ''>; nome: string; curto: string; sigla: string }[] = [
+    vai ser padronizada na empresa: quando vier, muda aqui (e nas opções do campo no Teable).
+    `dica`: o que é o tipo, numa frase, na dica da escolha (P33 do teste de uso, 20/12/2026). Fica vazia até a equipe de
+    arte escrever: o app não inventa (Jean, 20/12). */
+export const SUBTIPOS_ARTE: { id: Exclude<SubtipoArte, ''>; nome: string; curto: string; sigla: string; dica?: string }[] = [
   { id: 'rodape', nome: 'Rodapé', curto: 'Rodapé', sigla: 'RDP' },
   { id: 'cartao', nome: 'Cartão', curto: 'Cartão', sigla: 'CRT' },
   { id: 'lettering', nome: 'Lettering com alpha', curto: 'Lettering alpha', sigla: 'LETT' },

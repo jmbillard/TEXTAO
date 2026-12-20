@@ -451,9 +451,20 @@ function MenuDaFolha({ editor, x, y, yEmbaixo, paraCima, toque, fechar, comentar
     { nome: 'Copiar', icone: 'copiar', basico: true, atalho: atalho('Mod-c'), desligado: !sel, dica: sel ? undefined : SEM_SELECAO, fazer: noTexto(copiar) },
     { nome: 'Colar', icone: 'colar', basico: true, atalho: atalho('Mod-v'), fazer: noTexto(() => void colar(editor, false)) },
     { nome: 'Colar sem formatação', icone: 'texto', basico: true, atalho: atalho('Mod-Shift-v'), dica: 'Só o texto: sem a arte do sublinhado', fazer: noTexto(() => void colar(editor, true)) },
-    // P34: "Marcar como arte" (o pedaço do texto), para não repetir o "Arte" do tipo
-    { nome: 'Marcar como arte', icone: 'arte', tipo: 'arte', atalho: atalho('Mod-u'), separar: true, grupo: sel ? 'Marcar o selecionado' : 'No texto', dica: sel ? 'A arte no meio da frase' : 'O trecho todo vira (ou deixa de ser) arte', fazer: noTexto(() => arteNoSelecionadoOuNoTrecho(editor, programaDaEscrita(editor))) },
-    ...(doAudio ? [{ nome: 'Criar arte com este texto', icone: 'arte', tipo: 'arte', dica: 'Um trecho de arte no vídeo, na mesma altura, com o texto selecionado (o áudio fica igual)', fazer: noTexto(() => criarArteDoAudio(editor)) } satisfies ItemDoMenu] : []),
+    // P34: "Marcar como arte" (o pedaço do texto), para não repetir o "Arte" do tipo. P35 (teste de uso, 20/12/2026,
+    // Jean: "marcar a arte no texto cria uma cópia dela na coluna de vídeo, ao lado da locução"): no áudio das colunas,
+    // o selecionado vira uma arte no vídeo, na mesma altura, e o áudio fica igual (antes era o "Criar arte com este texto",
+    // um item à parte)
+    {
+      nome: 'Marcar como arte',
+      icone: 'arte',
+      tipo: 'arte',
+      atalho: atalho('Mod-u'),
+      separar: true,
+      grupo: sel ? 'Marcar o selecionado' : 'No texto',
+      dica: doAudio ? 'Uma cópia do selecionado vira arte no vídeo, ao lado; o áudio fica igual' : sel ? 'A arte no meio da frase' : 'O trecho todo vira (ou deixa de ser) arte',
+      fazer: noTexto(() => (doAudio ? criarArteDoAudio(editor) : arteNoSelecionadoOuNoTrecho(editor, programaDaEscrita(editor)))),
+    },
     // P32 (teste de uso, 19/12/2026): sem seleção, comenta o trecho inteiro do cursor (como a Arte)
     { nome: 'Comentar', icone: 'comentario', tipo: 'ficha', atalho: ATALHO_DE_COMENTAR, dica: sel ? 'A conversa no trecho; não vai no Enviar' : 'A conversa no trecho todo; não vai no Enviar', fazer: noTexto(comentar) },
     { nome: 'Timecode', icone: 'timecode', tipo: 'edicao', dica: sel ? 'Troca o selecionado pela ficha do timecode' : 'Põe a ficha do timecode no cursor', fazer: ficha('timecode') },
@@ -1004,6 +1015,27 @@ export function EscritaNaFolha({
     // #190 deixa o gancho: quando as sugestões de arte entrarem, o Tab aceita a sugestão do trecho antes de trocar o tipo
     aceitarSugestao: () => false,
   };
+
+  // P37 (teste de uso, 20/12/2026): a imagem colada não fica embaixo do balão da arte (o clique na arte, para pôr o
+  // cursor, o abria): o balão fecha, e a folha rola até a imagem que entrou
+  useEffect(() => {
+    const dom = editor.view.dom;
+    const colou = (e: ClipboardEvent) => {
+      const dados = e.clipboardData;
+      const temImagem = !!dados && ([...dados.files].some((f) => f.type.startsWith('image/')) || /<img\b/i.test(dados.getData('text/html')));
+      if (!temImagem) return;
+      abrirArte(null);
+      setTimeout(() => {
+        if (editor.isDestroyed) return;
+        const { node } = editor.view.domAtPos(editor.state.selection.from);
+        const perto = node instanceof Element ? node : node.parentElement;
+        const img = perto?.closest('p')?.querySelector('img.imagem-roteiro');
+        img?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }, 60);
+    };
+    dom.addEventListener('paste', colou);
+    return () => dom.removeEventListener('paste', colou);
+  }, [editor, abrirArte]);
 
   // Esc e o clique fora fecham os balões (o clique no texto decide sozinho, pelo aoClicar)
   useEffect(() => {

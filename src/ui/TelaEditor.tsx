@@ -284,7 +284,7 @@ export function PopoverMarca({ editor, marca, x, y, fechar }: { editor: Editor; 
             rotulo="Tipo de arte"
             multiplo
             valor={juntarTipos(tiposDaArte(marca.attrs.subtipo))}
-            opcoes={[{ id: '', nome: 'Sem tipo' }, ...subtiposDeArte().map((s) => ({ id: s.id, nome: s.nome }))]}
+            opcoes={[{ id: '', nome: 'Sem tipo' }, ...subtiposDeArte().map((s) => ({ id: s.id, nome: s.nome, dica: s.dica }))]}
             mudar={(v) => atualizarMarca(editor, marca, { subtipo: v, sugerido: false })}
           />
         ) : (

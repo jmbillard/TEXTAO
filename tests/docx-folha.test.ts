@@ -154,15 +154,15 @@ describe('o .docx da Folha, em colunas', () => {
     expect(run(d, 'Galpão da final')).toMatchObject({ sublinhado: true });
   });
 
-  it('o grupo sem vídeo leva a célula do vídeo vazia', async () => {
-    const r: Roteiro = { ...roteiro, doc: { type: 'doc', content: [p('locucao', t('só a locução.')), p('arte', t('E A ARTE', arte('a9')))] } };
-    const zip = await JSZip.loadAsync(await (await gerarDocx(exportar(r), { folha: 'colunas' })).arrayBuffer());
-    const d = new DOMParser().parseFromString(await zip.file('word/document.xml')!.async('string'), 'application/xml');
-    const linhas = [...d.getElementsByTagNameNS(W, 'tr')].map((tr) => [...tr.getElementsByTagNameNS(W, 'tc')].map(textoDe));
-    expect(linhas).toEqual([
-      ['', 'SÓ A LOCUÇÃO.'],
-      ['E A ARTE', ''],
-    ]);
+  it('o grupo sem vídeo leva a célula do vídeo vazia; a arte logo depois da locução fica ao lado dela (P35)', async () => {
+    const linhasDe = async (content: NoJSON[]) => {
+      const zip = await JSZip.loadAsync(await (await gerarDocx(exportar({ ...roteiro, doc: { type: 'doc', content } }), { folha: 'colunas' })).arrayBuffer());
+      const d = new DOMParser().parseFromString(await zip.file('word/document.xml')!.async('string'), 'application/xml');
+      return [...d.getElementsByTagNameNS(W, 'tr')].map((tr) => [...tr.getElementsByTagNameNS(W, 'tc')].map(textoDe));
+    };
+    expect(await linhasDe([p('locucao', t('só a locução.'))])).toEqual([['', 'SÓ A LOCUÇÃO.']]);
+    // P35 (teste de uso, 20/12/2026): antes, a arte abria uma linha com o áudio vazio
+    expect(await linhasDe([p('locucao', t('só a locução.')), p('arte', t('E A ARTE', arte('a9')))])).toEqual([['E A ARTE', 'SÓ A LOCUÇÃO.']]);
   });
 });
 

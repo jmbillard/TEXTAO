@@ -468,10 +468,18 @@ function ArtesDaEscrita({ editor, escreve, abrirArte, arteAberta }: { editor: Ed
                 <span className="b">{a.ordem}</span>
                 <span className="txt">
                   <b>{a.texto}</b>
-                  <span className={a.subtipo ? '' : 'pede'}>
-                    {[a.onde, a.subtipo ? nomesDosTipos(a.marca?.attrs.subtipo) : 'sem tipo', a.vezes > 1 ? `${a.vezes} vezes` : ''].filter(Boolean).join(' · ')}
+                  {/* P33 (teste de uso, 20/12/2026): o "sem tipo" confundia o tipo do trecho (Arte) com o tipo de arte; o
+                      que falta é o tipo de arte, em amarelo, como o que falta na claquete */}
+                  <span>
+                    {a.onde && `${a.onde} · `}
+                    {a.subtipo ? nomesDosTipos(a.marca?.attrs.subtipo) : <span className="falta-o-tipo-de-arte">tipo de arte?</span>}
+                    {a.vezes > 1 && ` · ${a.vezes} vezes`}
                   </span>
+                  {/* P36: a observação para a Arte, na linha de baixo */}
+                  {a.obs && <span className="arte-obs">{a.obs}</span>}
                 </span>
+                {/* P37: a imagem colada no trecho de arte, a referência dela */}
+                {a.referencias.length > 0 && <img className="arte-referencia" src={a.referencias[0]} alt={`Referência de ${a.texto}`} />}
               </button>
             </div>
           )}

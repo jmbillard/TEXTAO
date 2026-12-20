@@ -180,6 +180,10 @@ export type GrupoDasColunas = { tipo: 'linha'; trecho: number } | { tipo: 'par';
  * vem depois de um áudio abre um grupo novo, e a locação fecha o grupo e fica numa linha só dela. O trecho que abre uma
  * divisão (`divisoes[i]`, a "Nova divisão aqui" das colunas, #460) também começa um grupo. É a mesma regra da grade na
  * folha e da tabela do .docx.
+ *
+ * P35 (teste de uso, 20/12/2026): o vídeo logo depois de um áudio cujo grupo ainda não tem vídeo entra nele, ao lado
+ * da locução (a arte que vem depois da locução não abre uma linha com o áudio vazio), como o áudio que vem depois do
+ * vídeo já fazia.
  */
 export function gruposDasColunas(tipos: readonly TipoDoTrecho[], divisoes: readonly boolean[] = []): GrupoDasColunas[] {
   const out: GrupoDasColunas[] = [];
@@ -191,7 +195,7 @@ export function gruposDasColunas(tipos: readonly TipoDoTrecho[], divisoes: reado
       out.push({ tipo: 'linha', trecho: i });
       return;
     }
-    if (!par || divisoes[i] || (coluna === 'video' && par.audio.length)) out.push((par = { tipo: 'par', video: [], audio: [] }));
+    if (!par || divisoes[i] || (coluna === 'video' && par.audio.length && par.video.length)) out.push((par = { tipo: 'par', video: [], audio: [] }));
     par[coluna].push(i);
   });
   return out;

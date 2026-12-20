@@ -161,6 +161,21 @@ describe('as divisões e o menu cruzado das colunas (#460)', () => {
     expect(e.view.dom.querySelector('.marca-do-elo')).toBeNull();
   });
 
+  it('P35 (teste de uso, 20/12/2026): o Ctrl+U no áudio das colunas faz a cópia em arte no vídeo; nas linhas de texto, marca', () => {
+    const e = montar('colunas');
+    const de = ondeEstaOTexto(e, 'OITO');
+    e.commands.setTextSelection({ from: de, to: de + 'OITO CHURRASQUEIROS'.length });
+    const ctrlU = () => e.view.someProp('handleKeyDown', (f) => f(e.view, new KeyboardEvent('keydown', { key: 'u', ctrlKey: true })));
+    expect(ctrlU()).toBe(true);
+    expect(resumo(e).slice(1)).toEqual(['edicao Abre no fogo.', 'arte OITO CHURRASQUEIROS', 'locucao NESTE SÁBADO.', 'locucao OITO CHURRASQUEIROS.']);
+    // a marca é só a da arte nova (o trecho de arte é a arte inteira); a locução fica sem marca
+    expect(listarMarcas(e.state.doc, 'arte').map((m) => [m.texto, e.state.doc.resolve(m.from).parent.attrs.tipo])).toEqual([['OITO CHURRASQUEIROS', 'arte']]);
+    const t = montar('texto');
+    const em = ondeEstaOTexto(t, 'OITO');
+    t.commands.setTextSelection({ from: em, to: em + 4 });
+    expect(t.view.someProp('handleKeyDown', (f) => f(t.view, new KeyboardEvent('keydown', { key: 'u', ctrlKey: true })))).toBeFalsy();
+  });
+
   it('"Mover para o vídeo" leva o trecho para a outra coluna, na mesma altura, e o "?" fica quando o cursor sai', () => {
     const e = montar('colunas');
     e.commands.setTextSelection(ondeEstaOTexto(e, 'OITO'));

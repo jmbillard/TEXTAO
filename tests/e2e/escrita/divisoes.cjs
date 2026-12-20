@@ -2,7 +2,7 @@
 //
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede); a Marina é redatora. Textos
 // fictícios. Nas colunas: o clique direito num áudio oferece "Mover para o vídeo", "Nova divisão aqui" e o grupo "No
-// vídeo desta linha", que cria a Edição do lado, na mesma altura; "Criar arte com este texto" leva o selecionado do
+// vídeo desta linha", que cria a Edição do lado, na mesma altura; "Marcar como arte" no áudio leva o selecionado do
 // áudio para uma arte no vídeo, na mesma altura; o Alt+clique no texto parte a divisão ali (o vídeo e o áudio começam
 // juntos); a célula vazia aceita o clique, abre a escolha do tipo ao escrever e o Tab confirma; o TC da sonora aparece
 // inteiro no vídeo da mesma linha. Claro e escuro, sem "unha" e sem ✓ verde.
@@ -211,7 +211,7 @@ async function rodada(navegador, url, id, tema) {
   await capturar(pg, `07-degrau-1440-${tema}`);
   console.log(`  ✔ ${tema}: o elo liga a origem ao trecho criado; o degrau leva o vídeo à altura do áudio`);
 
-  // "Criar arte com este texto": o selecionado do áudio vira arte no vídeo, na mesma altura
+  // "Marcar como arte" no áudio (P35, antes "Criar arte com este texto"): o selecionado do áudio vira arte no vídeo, na mesma altura
   await recomecar(pg);
   await pg.waitForTimeout(300);
   await pg.evaluate(() => {
@@ -225,7 +225,7 @@ async function rodada(navegador, url, id, tema) {
   const neste = await caixaDe(pg, 'NESTE SÁBADO');
   await pg.mouse.click(neste.x + 60, neste.y + 14, { button: 'right' });
   await pg.waitForSelector('.menu-da-folha');
-  await pg.click('.menu-da-folha .menu-item:has-text("Criar arte com este texto")');
+  await pg.click('.menu-da-folha .menu-item:has-text("Marcar como arte")');
   await pg.waitForTimeout(500);
   const arte = (await trechos(pg)).find((t) => t.tipo === 'arte');
   assert.equal(arte?.texto, 'NESTE SÁBADO');
@@ -235,7 +235,7 @@ async function rodada(navegador, url, id, tema) {
   assert.equal((await achar(pg, 'Abre no fogo')).linhaDaGrade, (await achar(pg, 'NESTE SÁBADO,')).linhaDaGrade, 'o vídeo do começo fica no lugar');
   // a lista das artes nasce recolhida (#460): o texto da arte está nela, mesmo fora de vista
   assert.equal(await pg.locator('.artes-da-escrita').first().textContent().then((t) => t.includes('NESTE SÁBADO')), true, 'a arte entra na lista das artes');
-  console.log(`  ✔ ${tema}: "Criar arte com este texto" leva o texto do áudio para uma arte no vídeo`);
+  console.log(`  ✔ ${tema}: "Marcar como arte" no áudio leva o texto do áudio para uma arte no vídeo`);
 
   // "Mover para o vídeo": o trecho vai para a outra coluna com o "?", e o "?" fica quando o cursor sai
   await recomecar(pg);

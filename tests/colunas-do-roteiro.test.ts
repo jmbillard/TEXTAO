@@ -33,6 +33,19 @@ describe('os grupos das colunas', () => {
     ]);
   });
 
+  it('P35 (teste de uso, 20/12/2026): o vídeo depois do áudio entra no grupo que ainda não tem vídeo, ao lado da locução', () => {
+    expect(gruposDasColunas(['locucao', 'arte'])).toEqual([{ tipo: 'par', video: [1], audio: [0] }]);
+    expect(gruposDasColunas(['locucao', 'arte', 'locucao', 'edicao'])).toEqual([
+      { tipo: 'par', video: [1], audio: [0, 2] },
+      { tipo: 'par', video: [3], audio: [] },
+    ]);
+    // a divisão pedida continua valendo
+    expect(gruposDasColunas(['locucao', 'arte'], [false, true])).toEqual([
+      { tipo: 'par', video: [], audio: [0] },
+      { tipo: 'par', video: [1], audio: [] },
+    ]);
+  });
+
   it('a locação fecha o grupo e ocupa a linha inteira', () => {
     expect(gruposDasColunas(['locacao', 'arte', 'arte', 'locucao', 'locacao', 'locucao'])).toEqual([
       { tipo: 'linha', trecho: 0 },

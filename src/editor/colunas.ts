@@ -319,7 +319,8 @@ function divisoesDoDoc(doc: PMNode): Divisao[] {
   doc.forEach((no, pos) => {
     const lado = ladoDoNo(no);
     if (!lado) return void (atual = null);
-    if (!atual || no.attrs.divisao === true || (lado === 'video' && atual.audio.length)) out.push((atual = { video: [], audio: [] }));
+    // a regra de `gruposDasColunas`: o vídeo depois do áudio entra no grupo que ainda não tem vídeo (P35)
+    if (!atual || no.attrs.divisao === true || (lado === 'video' && atual.audio.length && atual.video.length)) out.push((atual = { video: [], audio: [] }));
     atual[lado].push({ no, pos });
   });
   return out;
@@ -632,7 +633,7 @@ function irAoPar(editor: Editor, par: string): boolean {
 }
 
 /** O texto selecionado no áudio (de um trecho, ou os pedaços da seleção presa à coluna) e o trecho onde ele começa,
-    para a "Criar arte com este texto". */
+    para o "Marcar como arte" no áudio (P35). */
 export function selecaoNoAudio(editor: Editor): { texto: string; pos: number } | null {
   const s = editor.state.selection;
   if (s.empty || !emColunas(editor)) return null;
@@ -650,7 +651,7 @@ export function pareceLetreiro(texto: string): boolean {
   return (texto.length <= 48 && texto.split(/\s+/).length <= 7) || caixaAlta || /(\.\.\.|…)\s*$/.test(texto);
 }
 
-/** "Criar arte com este texto": um trecho de arte no vídeo, na altura do áudio selecionado, com o texto dele (o áudio
+/** O "Marcar como arte" no áudio (P35; antes, "Criar arte com este texto"): um trecho de arte no vídeo, na altura do áudio selecionado, com o texto dele (o áudio
     fica como estava). */
 export function criarArteDoAudio(editor: Editor): boolean {
   const sel = selecaoNoAudio(editor);
@@ -777,6 +778,12 @@ export const Colunas = Extension.create<{ inicial: Visao }>({
           // a grade vale já na raiz do editor, no mesmo instante da troca (a medida do FLIP depende disso)
           attributes: (state): Record<string, string> => ({ 'data-visao': chave.getState(state)?.ativo ? 'colunas' : 'texto' }),
           handleKeyDown: (_view, e) => {
+            // P35 (teste de uso, 20/12/2026): o Ctrl+U no áudio das colunas copia o selecionado para uma arte no vídeo, ao
+            // lado, e o áudio fica igual (o "Marcar como arte" do menu faz o mesmo)
+            if (editor.isEditable && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'u' && selecaoNoAudio(editor)) {
+              e.preventDefault();
+              return criarArteDoAudio(editor);
+            }
             if (!editor.isEditable || !emColunas(editor) || e.key !== 'Enter' || e.altKey || e.isComposing) return false;
             const mod = e.ctrlKey || e.metaKey;
             if (mod && e.shiftKey) return novaDivisao(editor);

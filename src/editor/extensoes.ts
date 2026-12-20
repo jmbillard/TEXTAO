@@ -48,7 +48,10 @@ export const Arte = Mark.create({
     return [{ tag: 'u.arte' }];
   },
   renderHTML({ HTMLAttributes }) {
-    return ['u', { ...HTMLAttributes, class: 'arte' }, 0];
+    // P36 (teste de uso, 20/12/2026): a observação para a Arte na dica, ao passar o mouse na arte da folha (direto no
+    // data-dica: a Dica lê dele, e a folha não aceita que se troque o title das linhas dela)
+    const obs = String(HTMLAttributes['data-obs'] ?? '').trim();
+    return ['u', { ...HTMLAttributes, class: 'arte', ...(obs ? { 'data-dica': `Observação: ${obs}`, 'aria-description': `Observação: ${obs}` } : {}) }, 0];
   },
 });
 
