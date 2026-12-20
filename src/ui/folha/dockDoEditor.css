@@ -159,7 +159,7 @@ html[data-pr-pela-barra] [class~='menu-da-folha'] { visibility: hidden !importan
 .pr-busca [class~='botao-icone'] { color: var(--tinta2); }
 .pr-busca [class~='botao-icone']:disabled { color: var(--tinta3); background: none; cursor: default; }
 .pr-busca-texto { padding: 0 6px; font-size: 12.5px; }
-.pr-busca-texto[aria-expanded='true'] { color: var(--tinta); text-decoration: underline; }
+.pr-busca-texto[aria-expanded='true'] { color: var(--tinta); font-weight: 600; }
 .pr-busca-troca { justify-content: flex-end; gap: 6px; }
 .pr-busca-trocar { height: 28px; padding: 0 10px; font-size: 12.5px; }
 ::highlight(pr-busca) { background-color: color-mix(in srgb, var(--ultra) 22%, transparent); }
