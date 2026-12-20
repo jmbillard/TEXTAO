@@ -95,6 +95,7 @@ import { CardDaTela } from '../Producoes';
 import { BarraDasArtes } from '../BarraDasArtes';
 import { MenuDaColuna, OrdenarPelaData, QuadroDasProducoes } from '../QuadroDasProducoes';
 import { DockDasProducoes } from '../DockDasProducoes';
+import { Dock, useDock, type FormaDaDock } from '../Dock';
 import { QUADRO_DE_FABRICA, escolherOSubgrupo, mudarOSeparar, subgrupoDaColuna, subgruposDoMenu, type ColunasRecolhidas, type EscolhaDoQuadro, type OrdemDosCards, type Sentido } from '../../modelo/quadroDasProducoes';
 import { cardNaEtapa, type BlocoDaPraca, type CardDaProducao } from '../../modelo/producoesPorPraca';
 import { Riscado } from '../Riscado';
@@ -291,6 +292,53 @@ function DockNaVitrine({ comeca, comIcone = false }: { comeca: 'aberta' | 'recol
     >
       {null}
     </DockDasProducoes>
+  );
+}
+/** A Dock comum (#612) com seções de exemplo: um seletor e duas pílulas; a escolha muda só na vitrine. */
+function DockComumNaVitrine({ comeca }: { comeca: FormaDaDock }) {
+  const dock = useDock({ chave: 'promeiro:vitrine.dock', faixa: false, comeca });
+  const [vendo, setVendo] = useState<'texto' | 'colunas'>('texto');
+  const [ligada, setLigada] = useState(true);
+  const larga = dock.forma === 'aberta';
+  const tam = larga ? 14 : 17;
+  return (
+    <Dock
+      dock={dock}
+      rotulo="Ver e mostrar"
+      secoes={[
+        {
+          id: 'layout',
+          rotulo: 'Layout',
+          conteudo: (
+            <SeletorComIcones
+              rotulo="Layout"
+              dado="vitrine-dock"
+              opcoes={[
+                { id: 'texto', nome: 'Texto', icone: <Icone nome="corrido" tam={14} traco={2} /> },
+                { id: 'colunas', nome: 'Colunas', icone: <Icone nome="colunas" tam={14} traco={2} /> },
+              ]}
+              escolhida={vendo}
+              escolher={setVendo}
+              soIcone={!larga}
+              dePe={dock.forma === 'recolhida'}
+            />
+          ),
+        },
+        {
+          id: 'mostrar',
+          rotulo: 'Mostrar',
+          junto: true,
+          conteudo: (
+            <span className={larga ? 'dock-pilulas' : 'dock-quadrados'}>
+              <PilulaDeFiltro ligado={ligada} alternar={() => setLigada((l) => !l)} {...(larga ? {} : { quadrado: 'Pontos' })}>
+                <Icone nome="papel" tam={tam} traco={2} />
+                {larga && 'Pontos'}
+              </PilulaDeFiltro>
+            </span>
+          ),
+        },
+      ]}
+    />
   );
 }
 function BarraNaVitrine({ feitas, total }: { feitas: number; total: number }) {
@@ -1740,6 +1788,11 @@ export const VITRINE: Record<string, NaVitrine> = {
     grupo: 'card',
     nota: 'Os controles do quadro das Produções: as escolhas e os filtros mudam só na vitrine.',
     variacoes: [v('aberta', () => <DockNaVitrine comeca="aberta" />), v('recolhida', () => <DockNaVitrine comeca="recolhida" />), v('a faixa do celular em pé', () => <DockNaVitrine comeca="faixa" />), v('as praças com o ícone', () => <DockNaVitrine comeca="aberta" comIcone />), v('a faixa com o ícone', () => <DockNaVitrine comeca="faixa" comIcone />)],
+  },
+  Dock: {
+    grupo: 'card',
+    nota: 'A casca comum da Dock (#612): as Produções e o editor passam as seções. Aqui, seções de exemplo.',
+    variacoes: [v('aberta', () => <DockComumNaVitrine comeca="aberta" />), v('recolhida', () => <DockComumNaVitrine comeca="recolhida" />), v('a faixa do celular em pé', () => <DockComumNaVitrine comeca="faixa" />)],
   },
   MenuDaColuna: { grupo: 'card', variacoes: [v('o ⋮ da Entrada', () => <MenuNaVitrine />), v('sem as etapas automáticas', () => <MenuNaVitrine separado={false} />)] },
   OrdenarPelaData: { grupo: 'card', variacoes: [v('a ordem pela data', () => <OrdenarNaVitrine />)] },

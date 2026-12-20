@@ -1,5 +1,5 @@
-/* A Dock das Produções (#521): só tokens. O escolhido vai no fundo (a pastilha do segmento, o laranja tingido, a pílula
-   preta), nunca numa faixa na borda. */
+/* A Dock (#521, #612), das Produções e do editor: só tokens. O escolhido vai no fundo (a pastilha do segmento, o
+   laranja tingido, a pílula preta), nunca numa faixa na borda. */
 .com-dock { display: flex; align-items: flex-start; gap: 18px; min-width: 0; }
 .dock-ao-lado { flex: 1 1 auto; min-width: 0; }
 

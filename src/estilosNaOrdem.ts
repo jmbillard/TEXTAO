@@ -26,7 +26,7 @@ import './ui/producoes.css';
 import './ui/quadroDasProducoes.css';
 import './ui/criacaoDosCards.css';
 import './ui/seloDaPraca.css';
-import './ui/dockDasProducoes.css';
+import './ui/dock.css';
 import './ui/balaoAoPassar.css';
 import './ui/dica.css';
 import './ui/cardUniversal.css';

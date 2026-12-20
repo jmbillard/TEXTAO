@@ -34,7 +34,7 @@ main[data-pr-grade='media'][data-pr-sem-lado] > aside { display: none; }
    depois da folha */
 main[data-pr-dock] > [data-peca-nova='DockDoEditor'] > aside > .dock-conteudo { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 main[data-pr-grade='media'] > [data-peca-nova='DockDoEditor'] { z-index: 36; }
-main[data-pr-grade='media'] > [data-peca-nova='DockDoEditor'] > aside[data-pr-sobreposta] { box-shadow: var(--sombra-menu); }
+main[data-pr-grade='media'] > [data-peca-nova='DockDoEditor'] > aside[data-sobreposta] { box-shadow: var(--sombra-menu); }
 main[data-pr-gaveta] > aside.escrita-lado {
   display: flex !important; position: fixed !important; z-index: 35; top: 16px; right: 16px; bottom: calc(var(--altura-do-rodape, 34px) + 12px);
   width: min(360px, calc(100vw - 112px)); max-height: none; margin: 0; padding: 4px 6px 16px; box-sizing: border-box;

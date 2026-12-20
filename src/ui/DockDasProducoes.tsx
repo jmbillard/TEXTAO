@@ -9,12 +9,12 @@
    filtros no botão quadrado (sem a contagem). Abrir e fechar anima a largura; com o movimento reduzido, troca direto.
    A faixa do celular em pé tem as mesmas seções, só com os ícones (também na escolhida) e sem números; um toque troca
    na hora. O subgrupo saiu daqui para o menu ⋮ de cada coluna (pedido do usuário, 12/12/2026). */
-import { useEffect, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { Dock, useDock, type SecaoDaDock } from './Dock';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { Icone, type NomeIcone } from './icones';
 import { PilulaDeFiltro } from './pecas';
 import { useNoCelularEmPe } from './QuadroDasProducoes';
-import './dockDasProducoes.css';
 
 export interface FiltroDaDock {
   id: string;
@@ -52,150 +52,91 @@ export interface PropsDaDock<V extends string> {
   children: ReactNode;
 }
 
-/** A Dock aberta ou recolhida, por aparelho (só uma comodidade de quem vê; sem o armazenamento, aberta). No tablet
-    ela começa recolhida e a pessoa abre: aberta, come a largura que a Lista precisa. No celular deitado ela fica sempre
-    recolhida (aberta, come a altura que sobra), sem abrir e sem ler nem gravar a escolha guardada. */
+/** No tablet ela começa recolhida e a pessoa abre: aberta, come a largura que a Lista precisa. No celular deitado ela
+    fica sempre recolhida (aberta, come a altura que sobra), sem abrir e sem ler nem gravar a escolha guardada. */
 const CHAVE = 'promeiro:producoes.dock';
 const COMECA_RECOLHIDA = '(max-height: 500px), (max-width: 1024px)';
 const CELULAR_DEITADO = '(min-width: 601px) and (max-height: 500px)';
-const casa = (consulta: string) => typeof matchMedia === 'function' && matchMedia(consulta).matches;
-function useNoCelularDeitado() {
-  const [sim, setSim] = useState(() => casa(CELULAR_DEITADO));
-  useEffect(() => {
-    if (typeof matchMedia !== 'function') return;
-    const m = matchMedia(CELULAR_DEITADO);
-    const mudou = () => setSim(m.matches);
-    m.addEventListener('change', mudou);
-    return () => m.removeEventListener('change', mudou);
-  }, []);
-  return sim;
-}
-function abertaDeInicio() {
-  if (casa(CELULAR_DEITADO)) return false;
-  try {
-    const lembrada = localStorage.getItem(CHAVE);
-    if (lembrada) return lembrada === 'aberta';
-  } catch {
-    // sem o armazenamento: o começo de sempre
-  }
-  return !casa(COMECA_RECOLHIDA);
-}
-function lembrar(aberta: boolean) {
-  try {
-    localStorage.setItem(CHAVE, aberta ? 'aberta' : 'recolhida');
-  } catch {
-    // sem o armazenamento, vale só nesta visita
-  }
-}
 
 export function DockDasProducoes<V extends string>({ layout, filtros, pracas, comeca, children }: PropsDaDock<V>) {
-  const emPe = useNoCelularEmPe() || comeca === 'faixa';
-  const [aberta, setAberta] = useState(() => (comeca ? comeca === 'aberta' : abertaDeInicio()));
-  const mudar = (sim: boolean) => {
-    setAberta(sim);
-    if (!comeca) lembrar(sim);
-  };
-  const deitado = useNoCelularDeitado() && !comeca;
-  // ao sair do celular deitado, a Dock volta ao que a pessoa guardou
-  useEffect(() => {
-    if (!deitado && !comeca) setAberta(abertaDeInicio());
-  }, [deitado, comeca]);
-  const forma = emPe ? 'faixa' : aberta && !deitado ? 'aberta' : 'recolhida';
-  const larga = forma === 'aberta';
-  const seletor = <T extends string>(rotulo: string, dado: string, e: Escolha<T>) => <SeletorComIcones rotulo={rotulo} dado={dado} className={`dock-${dado}`} opcoes={e.opcoes} escolhida={e.escolhida} escolher={e.escolher} soIcone={!larga} dePe={forma === 'recolhida'} />;
+  const emPe = useNoCelularEmPe();
+  const dock = useDock({ chave: CHAVE, faixa: emPe, comecaRecolhida: COMECA_RECOLHIDA, sempreRecolhida: CELULAR_DEITADO, comeca });
+  const larga = dock.forma === 'aberta';
+  const seletor = <T extends string>(rotulo: string, dado: string, e: Escolha<T>) => <SeletorComIcones rotulo={rotulo} dado={dado} className={`dock-${dado}`} opcoes={e.opcoes} escolhida={e.escolhida} escolher={e.escolher} soIcone={!larga} dePe={dock.forma === 'recolhida'} />;
   const nomeDaPraca = (o: PracaDaDock) => `Praça ${o.nome} (${o.letras})`;
   const marcaDaPraca = (o: PracaDaDock) => (o.icone ? <Icone nome={o.icone} tam={larga ? 14 : 17} traco={2} /> : <span className="dock-sigla">{o.letras}</span>);
+  const comPracas = pracas.opcoes.length > 1;
 
-  const secoes = larga ? (
-    <>
-      <div className="dock-secao">
-        <span className="dock-rotulo">
-          Layout
-          <button type="button" className="botao-icone pequeno dock-recolher" aria-label="Recolher a Dock" title="Recolher a Dock" data-dica-lado="cima" onClick={() => mudar(false)}>
-            <Icone nome="voltar" tam={16} traco={2} />
-          </button>
-        </span>
-        {seletor('Layout', 'visualizacao', layout)}
-      </div>
-      <div className="dock-secao">
-        <span className="dock-rotulo">Filtros</span>
-        <span className="dock-pilulas" role="group" aria-label="Filtrar as produções">
-          {filtros.map((f) => (
-            <PilulaDeFiltro key={f.id} ligado={f.ligado} n={f.n} alternar={f.alternar}>
-              <Icone nome={f.icone} tam={14} traco={2} />
-              {f.nome}
-            </PilulaDeFiltro>
-          ))}
-        </span>
-        {pracas.opcoes.length > 1 && (
-          <>
-            <span className="dock-subrotulo">Praças</span>
-            <span className="dock-pilulas dock-pracas" role="group" aria-label="As praças do quadro">
-              {pracas.opcoes.map((o) => (
-                <span key={o.id} className="dock-praca" title={nomeDaPraca(o)}>
-                  <PilulaDeFiltro ligado={o.ligada} n={o.n} alternar={() => pracas.alternar(o.id)} rotulo={o.icone ? `${nomeDaPraca(o)}, ${o.n}` : undefined}>
-                    {marcaDaPraca(o)}
+  const secoes: SecaoDaDock[] = larga
+    ? [
+        { id: 'layout', rotulo: 'Layout', conteudo: seletor('Layout', 'visualizacao', layout) },
+        {
+          id: 'filtros',
+          rotulo: 'Filtros',
+          conteudo: (
+            <>
+              <span className="dock-pilulas" role="group" aria-label="Filtrar as produções">
+                {filtros.map((f) => (
+                  <PilulaDeFiltro key={f.id} ligado={f.ligado} n={f.n} alternar={f.alternar}>
+                    <Icone nome={f.icone} tam={14} traco={2} />
+                    {f.nome}
                   </PilulaDeFiltro>
-                </span>
+                ))}
+              </span>
+              {comPracas && (
+                <>
+                  <span className="dock-subrotulo">Praças</span>
+                  <span className="dock-pilulas dock-pracas" role="group" aria-label="As praças do quadro">
+                    {pracas.opcoes.map((o) => (
+                      <span key={o.id} className="dock-praca" title={nomeDaPraca(o)}>
+                        <PilulaDeFiltro ligado={o.ligada} n={o.n} alternar={() => pracas.alternar(o.id)} rotulo={o.icone ? `${nomeDaPraca(o)}, ${o.n}` : undefined}>
+                          {marcaDaPraca(o)}
+                        </PilulaDeFiltro>
+                      </span>
+                    ))}
+                  </span>
+                </>
+              )}
+            </>
+          ),
+        },
+      ]
+    : [
+        { id: 'layout', conteudo: seletor('Layout', 'visualizacao', layout) },
+        {
+          id: 'filtros',
+          conteudo: (
+            <span className="dock-quadrados" role="group" aria-label="Filtrar as produções">
+              {filtros.map((f) => (
+                <PilulaDeFiltro key={f.id} ligado={f.ligado} alternar={f.alternar} quadrado={f.nome}>
+                  <Icone nome={f.icone} tam={17} traco={1.9} />
+                </PilulaDeFiltro>
               ))}
             </span>
-          </>
-        )}
-      </div>
-    </>
-  ) : (
-    <>
-      {forma === 'recolhida' && !deitado && (
-        <>
-          <button type="button" className="botao-icone dock-abrir" aria-label="Abrir a Dock" title="Abrir a Dock" onClick={() => mudar(true)}>
-            <Icone nome="direita" tam={17} traco={1.9} />
-          </button>
-          <span className="dock-fio" />
-        </>
-      )}
-      {seletor('Layout', 'visualizacao', layout)}
-      <span className="dock-fio" />
-      <span className="dock-quadrados" role="group" aria-label="Filtrar as produções">
-        {filtros.map((f) => (
-          <PilulaDeFiltro key={f.id} ligado={f.ligado} alternar={f.alternar} quadrado={f.nome}>
-            <Icone nome={f.icone} tam={17} traco={1.9} />
-          </PilulaDeFiltro>
-        ))}
-      </span>
-      {pracas.opcoes.length > 1 && (
-        <>
-          <span className="dock-fio dock-fio-curto" />
-          <span className="dock-quadrados dock-pracas" role="group" aria-label="As praças do quadro">
-            {pracas.opcoes.map((o) => (
-              <PilulaDeFiltro key={o.id} ligado={o.ligada} alternar={() => pracas.alternar(o.id)} quadrado={nomeDaPraca(o)}>
-                {marcaDaPraca(o)}
-              </PilulaDeFiltro>
-            ))}
-          </span>
-        </>
-      )}
-    </>
-  );
+          ),
+        },
+        ...(comPracas
+          ? [
+              {
+                id: 'pracas',
+                junto: true,
+                conteudo: (
+                  <span className="dock-quadrados dock-pracas" role="group" aria-label="As praças do quadro">
+                    {pracas.opcoes.map((o) => (
+                      <PilulaDeFiltro key={o.id} ligado={o.ligada} alternar={() => pracas.alternar(o.id)} quadrado={nomeDaPraca(o)}>
+                        {marcaDaPraca(o)}
+                      </PilulaDeFiltro>
+                    ))}
+                  </span>
+                ),
+              },
+            ]
+          : []),
+      ];
 
-  if (forma === 'faixa')
-    return (
-      <div className="com-dock" data-forma="faixa">
-        <div className="dock-faixa-caixa">
-          <div className="dock-faixa" role="toolbar" aria-label="Ver e filtrar">
-            {secoes}
-          </div>
-        </div>
-        {children}
-      </div>
-    );
   return (
-    <div className="com-dock">
-      <aside className="dock-das-producoes" data-forma={forma} aria-label="Ver e filtrar">
-        <div key={forma} className="dock-conteudo">
-          {secoes}
-        </div>
-      </aside>
-      <div className="dock-ao-lado">{children}</div>
-    </div>
+    <Dock dock={dock} rotulo="Ver e filtrar" secoes={secoes}>
+      {children}
+    </Dock>
   );
 }

@@ -8,12 +8,13 @@
    - LISTAS: mostrar ou esconder as listas da direita (a claquete, os arquivos, o tempo, as artes e a decupagem).
    O estado é da `TelaDeEscrita` (o `ContextoDaFolha`): a Dock lê e muda o jeito de ver, a folha, o workspace e as
    listas por ele (#612). */
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as EventoDoMouse, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as EventoDoMouse, type ReactNode } from 'react';
 import type { Visao } from '../../editor/colunas';
 import { SeletorComIcones } from '../IconeDoSeletor';
 import { Icone, type NomeIcone } from '../icones';
 import { PilulaDeFiltro } from '../pecas';
 import { pecaNova } from './pecaNova';
+import { Dock as DockComum, useDock, type SecaoDaDock } from '../Dock';
 import { atalho } from '../util';
 import { aplicarTexturaDoPapel } from '../TexturaDoPapel';
 import { useMedia } from '../useMedia';
@@ -59,6 +60,8 @@ const RECUO = 32;
 const VAO = 24;
 const MAPA = 80;
 const DOCK = { aberta: 248, recolhida: 52 };
+/** aberta ou recolhida, lembrada neste aparelho */
+const CHAVE = 'promeiro:escrita.dock';
 /** A página do modo Folha: uma A4 na tela (escrita.css). */
 const FOLHA_FOCADA = 794;
 const larguraDoLado = (vw: number) => Math.min(340, Math.max(280, 280 + (vw - 1280) * 0.375));
@@ -93,7 +96,6 @@ function Dock() {
   const folha = useFolha();
   const { main, visao, trocarVisao, naFolha, workspace, escolherWorkspace, listas, busca, pinando, alternarPino, avisar, mapa, alternarMapa, celular } = folha;
   const vw = useLarguraDaJanela();
-  const [aberta, setAberta] = useState(true);
   const escolhaDaFolha = useFolhaEscolhida();
   const folhaAgora: Folha = escolhaDaFolha === 'a4' ? 'a4' : 'unica';
   const { escondidas, recolhidas, presentes, gaveta } = listas;
@@ -114,13 +116,9 @@ function Dock() {
   const colunasDaFolha = (dock: number) => [dock, FOLHA_FOCADA, dock];
   const cabe = naFolha ? vw > 600 && precisa(colunasDaFolha(DOCK.aberta)) <= vw : vw > 1180 && precisa(colunas(vw, DOCK.aberta, semLado, mapa)) <= vw;
   // P25 (teste de uso, 19/12/2026): sem espaço ao lado da folha, a seta abre a Dock por cima dela (antes, a seta ficava
-  // sempre apagada); fecha com o Esc, o clique fora ou o recolher
-  const [sobreposta, setSobreposta] = useState(false);
-  useEffect(() => {
-    if (cabe || celular) setSobreposta(false);
-  }, [cabe, celular]);
-  // a Dock só abre com espaço ao lado da folha (na largura de hoje); sem espaço, fica recolhida, sem cobrir o texto
-  const forma = celular ? 'faixa' : (aberta && cabe) || sobreposta ? 'aberta' : 'recolhida';
+  // sempre apagada); fecha com o Esc, o clique fora ou o recolher. Aberta ou recolhida fica lembrada, como nas Produções
+  const dock = useDock({ chave: CHAVE, faixa: celular, cabe });
+  const { forma } = dock;
   const gavetaAberta = gaveta && presentes.some((id) => !escondidas.has(id));
   const lateral = folha.lateral;
   useEffect(() => {
@@ -143,21 +141,6 @@ function Dock() {
       document.removeEventListener('pointerdown', fora, true);
     };
   }, [gavetaAberta, lateral, presentes, escondidas, listas]);
-  useEffect(() => {
-    if (!sobreposta) return;
-    const tecla = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !algoAbertoPorCima('nenhum')) setSobreposta(false);
-    };
-    const fora = (e: PointerEvent) => {
-      if (!eu.current?.contains(e.target as Node) && !(e.target as Element).closest?.('[role="menu"], [role="listbox"]')) setSobreposta(false);
-    };
-    addEventListener('keydown', tecla);
-    document.addEventListener('pointerdown', fora, true);
-    return () => {
-      removeEventListener('keydown', tecla);
-      document.removeEventListener('pointerdown', fora, true);
-    };
-  }, [sobreposta]);
   const larga = forma === 'aberta';
 
   // a folha com a Dock: as marcas no main (o CSS da peça nova arruma a grade)
@@ -278,146 +261,73 @@ function Dock() {
   // o clique na Dock não tira a seleção do texto
   const guardarSelecao = (e: EventoDoMouse) => e.preventDefault();
 
-  const secoes = larga ? (
-    <>
-      <div className="dock-secao">
-        <span className="dock-rotulo">
-          Workspace
-          <button type="button" className="botao-icone pequeno dock-recolher" aria-label="Recolher a Dock" title="Recolher a Dock" data-dica-lado="cima" onClick={() => (setSobreposta(false), setAberta(false))}>
-            <Icone nome="voltar" tam={16} traco={2} />
-          </button>
-        </span>
-        {seletorDoWorkspace}
-      </div>
-      <div className="dock-secao">
-        <span className="dock-rotulo">Layout</span>
-        {seletorDoVer}
-      </div>
-      {/* a folha em páginas só faz sentido no Texto e com espaço para as páginas (a análise de UI, 19/12) */}
-      {mostraFolha && (
-        <div className="dock-secao">
-          <span className="dock-rotulo">Folha</span>
-          {seletorDaFolha}
-        </div>
-      )}
-      {/* sem o título da seção: ele só repetiria o nome do botão (19/12) */}
-      <div className="dock-secao">
-        <span className="dock-pilulas" onMouseDown={guardarSelecao}>
-          <PilulaDeFiltro ligado={pinando} alternar={comentar} rotulo={dicaDoComentar}>
-            <Icone nome="comentario" tam={14} traco={2} />
-            Comentar na folha
+  const quadrado = (aberta: boolean, f: (tam: number, traco: number) => ReactNode) => (aberta ? f(14, 2) : f(17, 1.9));
+  const acoes = (
+    <span className={larga ? 'dock-pilulas' : 'dock-quadrados'} onMouseDown={guardarSelecao}>
+      <PilulaDeFiltro ligado={pinando} alternar={comentar} {...(larga ? { rotulo: dicaDoComentar } : { quadrado: dicaDoComentar })}>
+        {quadrado(larga, (t, tr) => <Icone nome="comentario" tam={t} traco={tr} />)}
+        {larga && 'Comentar na folha'}
+      </PilulaDeFiltro>
+      <PilulaDeFiltro ligado={buscando} alternar={buscar} {...(larga ? { rotulo: dicaDoBuscar } : { quadrado: dicaDoBuscar })}>
+        {quadrado(larga, (t, tr) => <Icone nome="lupa" tam={t} traco={tr} />)}
+        {larga && 'Buscar'}
+      </PilulaDeFiltro>
+    </span>
+  );
+  const pilulasDasListas = (
+    <span className={larga ? 'dock-pilulas' : 'dock-quadrados'} role="group" aria-label="As listas ao lado da folha">
+      {listasNaDock.map((l) =>
+        larga ? (
+          <PilulaDeFiltro key={l.id} ligado={!escondidas.has(l.id)} alternar={() => listas.alternar(l.id)} rotulo={rotuloDaLista(l, false)}>
+            <Icone nome={l.icone} tam={14} traco={2} />
+            {l.nome}
           </PilulaDeFiltro>
-          <PilulaDeFiltro ligado={buscando} alternar={buscar} rotulo={dicaDoBuscar}>
-            <Icone nome="lupa" tam={14} traco={2} />
-            Buscar
-          </PilulaDeFiltro>
-        </span>
-        {/* o lugar da busca (a peça BuscarNaFolha abre aqui, sem cobrir a folha) */}
-        <div className="pr-busca-lugar" ref={busca.guardarLugar} />
-      </div>
-      {!naFolha && (
-      <div className="dock-secao">
-        <span className="dock-rotulo">Listas</span>
-        <span className="dock-pilulas" role="group" aria-label="As listas ao lado da folha">
-          {listasNaDock.map((l) => (
-            <PilulaDeFiltro key={l.id} ligado={!escondidas.has(l.id)} alternar={() => listas.alternar(l.id)} rotulo={rotuloDaLista(l, false)}>
-              <Icone nome={l.icone} tam={14} traco={2} />
-              {l.nome}
-            </PilulaDeFiltro>
-          ))}
-        </span>
-      </div>
-      )}
-      {!naFolha && (
-        <div className="dock-secao">
-          <span className="dock-rotulo">Mostrar</span>
-          <span className="dock-pilulas" role="group" aria-label="O que aparece com a folha">
-            {comMapa(vw) && (
-              <PilulaDeFiltro ligado={mapa} alternar={alternarMapa} rotulo={mapa ? 'Esconder o minimapa' : 'Mostrar o minimapa'}>
-                <Icone nome="minimapa" tam={14} traco={2} />
-                Minimapa
-              </PilulaDeFiltro>
-            )}
-            <PilulaDeFiltro ligado={pontos} alternar={alternarPontos} rotulo={pontos ? 'Tirar os pontos da folha' : 'Pôr os pontos na folha'}>
-              <Icone nome="papel" tam={14} traco={2} />
-              Pontos
-            </PilulaDeFiltro>
-          </span>
-        </div>
-      )}
-    </>
-  ) : (
-    <>
-      {forma === 'recolhida' && (
-        <>
-          <button type="button" className="botao-icone dock-abrir" aria-label="Abrir a Dock" title={cabe ? 'Abrir a Dock' : 'Abrir a Dock por cima da folha (Esc fecha)'} onClick={() => (cabe ? setAberta(true) : setSobreposta(true))}>
-            <Icone nome="direita" tam={17} traco={1.9} />
-          </button>
-          <span className="dock-fio" />
-        </>
-      )}
-      {/* no celular de pé (a faixa) não há folhas nem colunas: só o que se usa escrevendo (Jean, 19/12) */}
-      {forma !== 'faixa' && seletorDoWorkspace}
-      {forma !== 'faixa' && <span className="dock-fio" />}
-      {forma !== 'faixa' && seletorDoVer}
-      {mostraFolha && forma !== 'faixa' && (
-        <>
-          <span className="dock-fio" />
-          {seletorDaFolha}
-        </>
-      )}
-      <span className="dock-fio" />
-      <span className="dock-quadrados" onMouseDown={guardarSelecao}>
-        <PilulaDeFiltro ligado={pinando} alternar={comentar} quadrado={dicaDoComentar}>
-          <Icone nome="comentario" tam={17} traco={1.9} />
-        </PilulaDeFiltro>
-        <PilulaDeFiltro ligado={buscando} alternar={buscar} quadrado={dicaDoBuscar}>
-          <Icone nome="lupa" tam={17} traco={1.9} />
-        </PilulaDeFiltro>
-      </span>
-      {forma !== 'faixa' && <span className="dock-fio dock-fio-curto" />}
-      {forma !== 'faixa' && (
-      <span className="dock-quadrados" role="group" aria-label="As listas ao lado da folha">
-        {listasNaDock.map((l) => (
+        ) : (
           <PilulaDeFiltro key={l.id} ligado={!escondidas.has(l.id)} alternar={() => listas.alternar(l.id)} quadrado={rotuloDaLista(l, true)}>
             <Icone nome={l.icone} tam={17} traco={1.9} />
           </PilulaDeFiltro>
-        ))}
-      </span>
+        ),
       )}
-      {forma !== 'faixa' && !naFolha && (
+    </span>
+  );
+  const mostrar = (
+    <span className={larga ? 'dock-pilulas' : 'dock-quadrados'} role="group" aria-label="O que aparece com a folha">
+      {comMapa(vw) && (
+        <PilulaDeFiltro ligado={mapa} alternar={alternarMapa} {...(larga ? { rotulo: mapa ? 'Esconder o minimapa' : 'Mostrar o minimapa' } : { quadrado: mapa ? 'Esconder o minimapa' : 'Mostrar o minimapa' })}>
+          {quadrado(larga, (t, tr) => <Icone nome="minimapa" tam={t} traco={tr} />)}
+          {larga && 'Minimapa'}
+        </PilulaDeFiltro>
+      )}
+      <PilulaDeFiltro ligado={pontos} alternar={alternarPontos} {...(larga ? { rotulo: pontos ? 'Tirar os pontos da folha' : 'Pôr os pontos na folha' } : { quadrado: pontos ? 'Tirar os pontos da folha' : 'Pôr os pontos na folha' })}>
+        {quadrado(larga, (t, tr) => <Icone nome="papel" tam={t} traco={tr} />)}
+        {larga && 'Pontos'}
+      </PilulaDeFiltro>
+    </span>
+  );
+  // no celular de pé (a faixa) não há workspaces, folhas nem colunas: só o que se usa escrevendo (Jean, 19/12)
+  const naFaixa = forma === 'faixa';
+  const secoes: SecaoDaDock[] = [
+    ...(naFaixa ? [] : [{ id: 'workspace', rotulo: 'Workspace', conteudo: seletorDoWorkspace }, { id: 'layout', rotulo: 'Layout', conteudo: seletorDoVer }]),
+    // a folha em páginas só faz sentido com espaço para as páginas (a análise de UI, 19/12)
+    ...(mostraFolha && !naFaixa ? [{ id: 'folha', rotulo: 'Folha', conteudo: seletorDaFolha }] : []),
+    // sem o título da seção: ele só repetiria o nome do botão (19/12); o lugar da busca (a peça BuscarNaFolha abre
+    // ali, sem cobrir a folha) só na aberta
+    {
+      id: 'acoes',
+      conteudo: larga ? (
         <>
-          <span className="dock-fio dock-fio-curto" />
-          <span className="dock-quadrados" role="group" aria-label="O que aparece com a folha">
-            {comMapa(vw) && (
-              <PilulaDeFiltro ligado={mapa} alternar={alternarMapa} quadrado={mapa ? 'Esconder o minimapa' : 'Mostrar o minimapa'}>
-                <Icone nome="minimapa" tam={17} traco={1.9} />
-              </PilulaDeFiltro>
-            )}
-            <PilulaDeFiltro ligado={pontos} alternar={alternarPontos} quadrado={pontos ? 'Tirar os pontos da folha' : 'Pôr os pontos na folha'}>
-              <Icone nome="papel" tam={17} traco={1.9} />
-            </PilulaDeFiltro>
-          </span>
+          {acoes}
+          <div className="pr-busca-lugar" ref={busca.guardarLugar} />
         </>
-      )}
-    </>
-  );
+      ) : (
+        acoes
+      ),
+    },
+    ...((larga ? !naFolha : !naFaixa) ? [{ id: 'listas', rotulo: 'Listas', conteudo: pilulasDasListas, junto: true }] : []),
+    ...(!naFolha && !naFaixa ? [{ id: 'mostrar', rotulo: 'Mostrar', conteudo: mostrar, junto: true }] : []),
+  ];
 
-  if (forma === 'faixa')
-    return (
-      <div ref={eu as unknown as RefObject<HTMLDivElement>} className="dock-faixa-caixa">
-        <div className="dock-faixa" role="toolbar" aria-label="Ver e mostrar">
-          {secoes}
-        </div>
-      </div>
-    );
-  return (
-    <aside ref={eu} className="dock-das-producoes" data-forma={forma} data-pr-sobreposta={sobreposta || undefined} aria-label="Ver e mostrar">
-      <div key={forma} className="dock-conteudo">
-        {secoes}
-      </div>
-    </aside>
-  );
+  return <DockComum dock={dock} rotulo="Ver e mostrar" secoes={secoes} eu={eu} />;
 }
 
 export const DockDoEditor = pecaNova('DockDoEditor', Dock);
