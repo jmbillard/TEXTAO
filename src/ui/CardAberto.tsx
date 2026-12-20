@@ -4,6 +4,11 @@ import { Icone } from './icones';
 import { semMovimento } from './util';
 import './cardAberto.css';
 
+const FOCO_AO_ABRIR = 'data-foco-ao-abrir';
+/** O foco foi para o card aberto porque ele acabou de abrir (ele dá o foco a si mesmo): o campo que perde o foco nesse
+    instante (o título que já abre escrevendo, pelo lápis da Pauta) não está saindo. */
+export const focoDoCardAoAbrir = (alvo: EventTarget | null) => alvo instanceof Element && alvo.hasAttribute(FOCO_AO_ABRIR);
+
 /* O card aberto no centro (a alternativa A do #160, escolhida pelo usuário): um painel de 720 px sobre um véu leve,
    preso perto do topo da janela. Ele nasce do retângulo do card clicado e cresce até o meio (FLIP); ao fechar (o X, o
    Esc ou o clique no véu), volta para o card. No celular (até 600 px), ocupa a tela toda. Com o movimento reduzido, só
@@ -124,7 +129,12 @@ export function CardAberto({ origem, titulo, fechar, largura, children }: { orig
 
   useLayoutEffect(() => {
     animar(true);
-    painel.current?.focus({ preventScroll: true });
+    const p = painel.current;
+    if (!p) return;
+    // marcado só durante o focus(): o blur que ele causa sabe que foi o card abrindo (focoDoCardAoAbrir)
+    p.setAttribute(FOCO_AO_ABRIR, '');
+    p.focus({ preventScroll: true });
+    p.removeAttribute(FOCO_AO_ABRIR);
   }, [animar]);
 
   useEffect(() => {

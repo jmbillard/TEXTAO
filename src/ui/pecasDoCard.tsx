@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { mudarApelido } from '../dados/apelidos';
 import { pode, type AlvoDoApelido, type ArteDoCard, type ArteEmDuvida } from '../dados/armazenamento';
 import type { Comentario } from '../modelo/comentarios';
@@ -16,6 +16,7 @@ import { resumoDoForaDoCard, textosDaOrigem, type ArtesForaDoCard as ArtesForaDo
 import { BalaoAoPassar } from './BalaoAoPassar';
 import { Vagas } from './vagas';
 import { SeloDaVersao } from './Apelido';
+import { focoDoCardAoAbrir } from './CardAberto';
 import './cardUniversal.css';
 
 /* As peças do card aberto universal (#233) que outras telas usam igual (#240, a revisão informativa): a pessoa (a
@@ -153,20 +154,6 @@ export function ComPosterDoFilme({ poster, children }: { poster?: string | null;
 export function TituloDoCard({ alvo, claquete, apelido, podeMudar, versaoDoRoteiro, editar = false, id = 'prod-aberta-titulo', compacto = false, mudar, rotulo, children }: { alvo?: AlvoDoApelido; claquete: string; apelido: string; podeMudar: boolean; versaoDoRoteiro: string; editar?: boolean; /** o id do título (o card aberto o usa como o nome do diálogo) */ id?: string; /** numa linha só (o topo da revisão, #240): a claquete original vai na dica, e o campo vazio volta ao original */ compacto?: boolean; /** o título que se muda de verdade, sem apelido (o título do filme na ficha, #216): o valor novo, nunca vazio, vai para cá */ mudar?: (valor: string) => Promise<void>; /** o nome do que se muda, com `mudar` ("Título do filme") */ rotulo?: string; children: ReactNode }) {
   const [editando, setEditando] = useState<string | null>(editar && podeMudar && claquete.trim() ? apelido || claquete : null);
   const [erro, setErro] = useState('');
-  /* o último toque ou clique da pessoa caiu fora do campo: o foco que vai para o card aberto, então, é sair do campo,
-     e não o card pegando o foco ao abrir (sem isso, o clique num canto vazio do card devolvia o foco ao campo) */
-  const campo = useRef<HTMLInputElement>(null);
-  const clicouFora = useRef(false);
-  const emEdicao = editando !== null;
-  useEffect(() => {
-    if (!emEdicao) return;
-    clicouFora.current = false;
-    const tocar = (e: PointerEvent) => {
-      clicouFora.current = !campo.current?.contains(e.target as Node);
-    };
-    document.addEventListener('pointerdown', tocar, true);
-    return () => document.removeEventListener('pointerdown', tocar, true);
-  }, [emEdicao]);
   const guardar = async (novo: string) => {
     setEditando(null);
     if (mudar) {
@@ -199,7 +186,6 @@ export function TituloDoCard({ alvo, claquete, apelido, podeMudar, versaoDoRotei
       <div className={`cu-titulo-linha${compacto ? ' compacto' : ''}`}>
         {editando !== null ? (
           <input
-            ref={campo}
             autoFocus
             className="cu-titulo-campo"
             value={editando}
@@ -210,9 +196,9 @@ export function TituloDoCard({ alvo, claquete, apelido, podeMudar, versaoDoRotei
             maxLength={200}
             onChange={(e) => setEditando(e.target.value)}
             onBlur={(e) => {
-              // o card aberto, ao abrir, pega o foco para ele (o lápis da Pauta abre o card já no campo): não é sair.
-              // O clique da pessoa num canto vazio do card também leva o foco ao card, e esse é sair: guarda como o Enter
-              if (!clicouFora.current && (e.relatedTarget as Element | null)?.classList.contains('card-aberto')) return void requestAnimationFrame(() => e.target.focus());
+              // o foco que o card aberto dá a si mesmo ao abrir (o lápis da Pauta abre o card já no campo) não é sair: o
+              // campo fica. Todo o resto (o clique num canto vazio do card, o Tab, outra janela) sai e guarda como o Enter
+              if (focoDoCardAoAbrir(e.relatedTarget)) return void requestAnimationFrame(() => e.target.focus());
               void guardar(editando);
             }}
             onKeyDown={(e) => {
