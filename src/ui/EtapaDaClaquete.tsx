@@ -21,6 +21,7 @@ import {
   type VocabularioDaLinha,
 } from '../modelo/linhaDaClaquete';
 import { Claquete } from './pecas';
+import { msDoToken } from './msDoToken';
 import './etapaDaClaquete.css';
 
 /* ---------- a cápsula que voa ---------- */
@@ -33,9 +34,9 @@ function acender(alvo: HTMLElement) {
   alvo.classList.remove('etapa-campo-recebeu');
   void alvo.offsetWidth;
   alvo.classList.add('etapa-campo-recebeu');
-  setTimeout(() => alvo.classList.remove('etapa-campo-recebeu'), 700);
+  alvo.addEventListener('animationend', () => alvo.classList.remove('etapa-campo-recebeu'), { once: true });
 }
-/** A cópia da pílula sai de cima do termo na linha e voa até o primeiro campo; no pouso, os campos acendem. */
+/** A cópia da pílula sai de cima do termo na linha e vai, em linha reta, até o primeiro campo; no pouso, os campos acendem. */
 function voar(marca: HTMLElement, alvos: HTMLElement[], pousar: () => void) {
   if (semMovimento() || typeof marca.animate !== 'function') return pousar();
   const de = marca.getBoundingClientRect();
@@ -54,14 +55,14 @@ function voar(marca: HTMLElement, alvos: HTMLElement[], pousar: () => void) {
   const voo = capsula.animate(
     [
       { transform: 'translate(0, 0) scale(1)', opacity: 1 },
-      { transform: `translate(${dx * 0.55}px, ${dy * 0.45 - 18}px) scale(0.85)`, opacity: 1, offset: 0.55 },
       { transform: `translate(${dx}px, ${dy}px) scale(0.62)`, opacity: 0 },
     ],
-    { duration: 520, easing: 'cubic-bezier(0.3, 0.7, 0.2, 1)' },
+    { duration: msDoToken('--dobra'), easing: getComputedStyle(document.documentElement).getPropertyValue('--suave').trim() || 'ease-out' },
   );
-  setTimeout(pousar, 380);
-  voo.onfinish = () => capsula.remove();
-  voo.oncancel = () => capsula.remove();
+  voo.onfinish = voo.oncancel = () => {
+    capsula.remove();
+    pousar();
+  };
 }
 
 /* ---------- a etapa ---------- */

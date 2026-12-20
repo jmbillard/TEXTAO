@@ -35,15 +35,15 @@
 .etapa-capsula-voando { position: fixed; z-index: 70; display: inline-flex; align-items: center; padding: 0 8px; margin-left: -2px; border-radius: 999px; transform-origin: left center; pointer-events: none; font: 400 22px/1 var(--sans); color: var(--tinta); background: color-mix(in srgb, var(--ultra) 30%, var(--papel)); box-shadow: var(--sombra-leve); white-space: nowrap; will-change: transform, opacity; }
 .etapa-capsula-voando[data-campo='duracao'] { background: color-mix(in srgb, var(--edicao) 30%, var(--papel)); }
 .etapa-capsula-voando:is([data-campo='redator'], [data-campo='praca'], [data-campo='data'], [data-campo='selo'], [data-campo='claquete']) { background: color-mix(in srgb, var(--tinta) 14%, var(--papel)); }
-.etapa-claquete .campo-c > :not(small) { transition: opacity 0.18s var(--suave); }
+.etapa-claquete .campo-c > :not(small) { transition: opacity var(--medio) var(--suave); }
 .etapa-claquete .campo-c.etapa-campo-esperando > :not(small) { opacity: 0; }
-.etapa-claquete .campo-c.etapa-campo-recebeu { animation: etapa-recebeu 0.7s var(--suave); border-radius: 8px; }
+.etapa-claquete .campo-c.etapa-campo-recebeu { animation: etapa-recebeu var(--aceso) var(--suave); border-radius: 8px; }
 @keyframes etapa-recebeu { 0% { background-color: color-mix(in srgb, var(--ultra) 32%, transparent); } 100% { background-color: transparent; } }
 
 /* a passagem da etapa para a folha (rodada 8, item 5): um véu da cor da mesa cobre a tela num instante, a folha abre e
    se arruma por baixo dele, e o véu sai devagar quando tudo já está no lugar */
-.etapa-veu { position: fixed; inset: 0; z-index: 80; background: var(--mesa); animation: etapa-veu-entra 0.16s var(--suave) both; }
-.etapa-veu[data-fase='saindo'] { animation: etapa-veu-sai 0.38s var(--suave) both; pointer-events: none; }
+.etapa-veu { position: fixed; inset: 0; z-index: 80; background: var(--mesa); animation: etapa-veu-entra var(--rapido) var(--suave) both; }
+.etapa-veu[data-fase='saindo'] { animation: etapa-veu-sai var(--dobra) var(--suave) both; pointer-events: none; }
 @keyframes etapa-veu-entra { from { opacity: 0; } }
 @keyframes etapa-veu-sai { to { opacity: 0; } }
 

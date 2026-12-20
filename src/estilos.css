@@ -113,8 +113,15 @@
   --medio: 0.2s;
   /* a duração da dobra (a `Dobra` e a lista das artes que recolhe): vale em toda a tela, não só dentro da lista das artes (#536) */
   --dobra: 0.36s;
+  /* o que acende e apaga para mostrar que chegou: o campo da claquete que recebeu, a marca de salvo (#610) */
+  --aceso: 0.7s;
   /* o véu do tour da revisão sobre o resto da tela */
   --tour-veu: rgb(26 25 22 / 7%);
+  /* a seleção do texto (19/12/2026, Jean: o realce estava quase invisível): mais forte no papel, clara no escuro e, na
+     claquete preta, um índigo claro bem marcado, com a letra branca por cima */
+  --selecao: rgb(58 53 224 / 26%);
+  --selecao-na-claquete: rgb(132 128 255 / 62%);
+  --selecao-na-claquete-texto: #fff;
 }
 /* Escuro: segue o sistema, a menos que a pessoa escolha no perfil (data-theme no <html>). */
 @media (prefers-color-scheme: dark) {
@@ -168,6 +175,7 @@
     --sombra-colada: 0 1px 1px rgb(0 0 0 / 45%), 0 2px 6px rgb(0 0 0 / 60%);
     --sombra-fenda: linear-gradient(rgb(0 0 0 / 42%), transparent);
     --tour-veu: rgb(0 0 0 / 28%);
+    --selecao: rgb(150 146 255 / 36%);
   }
 }
 :root[data-theme='dark'] {
@@ -220,6 +228,7 @@
   --sombra-colada: 0 1px 1px rgb(0 0 0 / 45%), 0 2px 6px rgb(0 0 0 / 60%);
   --sombra-fenda: linear-gradient(rgb(0 0 0 / 42%), transparent);
   --tour-veu: rgb(0 0 0 / 28%);
+  --selecao: rgb(150 146 255 / 36%);
 }
 
 /* sem a textura do papel (#262, a escolha do perfil): a folha lisa, com o fundo claro e a sombra de sempre */
@@ -246,12 +255,8 @@ button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 h1, h2, h3, p, ul { margin: 0; }
 ul { padding: 0; list-style: none; }
-/* a seleção do texto (19/12/2026, Jean: o realce estava quase invisível): mais forte no papel, clara no escuro e, na
-   claquete preta, um índigo claro bem marcado, com a letra branca por cima */
-::selection { background: rgb(58 53 224 / 26%); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) ::selection { background: rgb(150 146 255 / 36%); } }
-:root[data-theme='dark'] ::selection { background: rgb(150 146 255 / 36%); }
-.claquete ::selection { background: rgb(132 128 255 / 62%); color: #fff; }
+::selection { background: var(--selecao); }
+.claquete ::selection { background: var(--selecao-na-claquete); color: var(--selecao-na-claquete-texto); }
 :focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; border-radius: 4px; }
 /* os campos de texto mostram o foco na borda; a caixa de marcar e o rádio ficam com o contorno laranja (#171) */
 input:not([type='checkbox'], [type='radio']):focus-visible, textarea:focus-visible, select:focus-visible, [contenteditable]:focus-visible { outline: none; }

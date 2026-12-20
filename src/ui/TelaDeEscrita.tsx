@@ -28,6 +28,7 @@ import { useDecupagemNaPagina, useTelaDeCelular } from './faixa';
 import { BotaoDeVoltar, MarcaDeSalvo } from './pecas';
 import { Icone } from './icones';
 import { atalho, ATALHO_DE_COMENTAR, baixar, copiarTexto, nomeDoArquivoDoEscrito, plural } from './util';
+import { msDoToken } from './msDoToken';
 import { Presentes } from './Filmes';
 import { useRoteiroAberto } from './roteiroAberto';
 import { claqueteDaMeta, lembrarDaFolha, mudancasDaEtapa, tirarDaEtapa } from './claqueteDaEtapa';
@@ -139,7 +140,7 @@ function abrirNaClaquete(qual: 'praca' | 'duracao' | 'classificacao' | 'redator'
   const cartao = document.querySelector('.claquete-da-escrita');
   if (cartao && !cartao.getClientRects().length && !mostrou) {
     dispatchEvent(new CustomEvent('pr-abrir-lista', { detail: 'claquete' }));
-    return void setTimeout(() => abrirNaClaquete(qual, true), 380);
+    return void setTimeout(() => abrirNaClaquete(qual, true), msDoToken('--dobra'));
   }
   const claquete = document.querySelector<HTMLButtonElement>('.claquete-da-escrita .claquete-cabeca[aria-expanded="false"]');
   claquete?.click();
@@ -152,7 +153,7 @@ function abrirNaClaquete(qual: 'praca' | 'duracao' | 'classificacao' | 'redator'
         campo?.scrollIntoView({ block: 'nearest' });
         campo?.focus();
       },
-      claquete ? 320 : 0,
+      claquete ? msDoToken('--dobra') : 0,
     );
   const seletor = { praca: '.seletor-de-praca:not(.claquete-duracao):not(.claquete-classificacao)', duracao: '.claquete-duracao', classificacao: '.claquete-classificacao' }[qual];
   setTimeout(
@@ -163,7 +164,7 @@ function abrirNaClaquete(qual: 'praca' | 'duracao' | 'classificacao' | 'redator'
       botao.focus();
       botao.click();
     },
-    claquete ? 320 : 0,
+    claquete ? msDoToken('--dobra') : 0,
   );
 }
 const abrirAPraca = () => abrirNaClaquete('praca');
