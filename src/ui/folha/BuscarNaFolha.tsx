@@ -42,34 +42,37 @@ const simples = (c: string) => {
   return s.length === 1 ? s : c.toLowerCase();
 };
 
-/** Os achados no documento: trecho a trecho, sem caixa e sem acento, sem atravessar uma ficha ou uma imagem. */
-function achar(editor: Editor, busca: string): Achado[] {
+/** Os achados no documento: trecho a trecho, sem caixa e sem acento, sem atravessar uma ficha ou uma imagem. Cada
+    caractere do texto plano guarda o lugar do caractere de onde veio, no documento e no texto: o emoji ocupa duas
+    posições, e a letra pode mudar de tamanho na caixa baixa (#610). */
+export function acharNaFolha(editor: Editor, busca: string): Achado[] {
   const alvo = [...busca].map(simples).join('');
   if (!alvo.trim()) return [];
   const achados: Achado[] = [];
   editor.state.doc.descendants((no, pos) => {
     if (!no.isTextblock) return true;
-    // o texto do trecho, um caractere por posição; o que não é texto (ficha, imagem) vira uma quebra
+    // o texto do trecho; o que não é texto (ficha, imagem) vira uma quebra
     let plano = '';
     let original = '';
-    const posicoes: number[] = [];
+    const origem: { de: number; ate: number; oDe: number; oAte: number }[] = [];
+    const juntar = (c: string, feito: string, de: number) => {
+      for (let k = 0; k < feito.length; k++) origem.push({ de, ate: de + c.length, oDe: original.length, oAte: original.length + c.length });
+      plano += feito;
+      original += c;
+    };
     no.forEach((filho, offset) => {
       const inicio = pos + 1 + offset;
-      if (filho.isText && filho.text) {
-        [...filho.text].forEach((c, i) => {
-          plano += simples(c);
-          original += c;
-          posicoes.push(inicio + i);
-        });
-      } else {
-        plano += '\n';
-        original += '\n';
-        posicoes.push(inicio);
+      if (!filho.isText || !filho.text) return juntar('\n', '\n', inicio);
+      let u = 0;
+      for (const c of filho.text) {
+        juntar(c, simples(c), inicio + u);
+        u += c.length;
       }
     });
     for (let i = plano.indexOf(alvo); i >= 0; i = plano.indexOf(alvo, i + alvo.length)) {
-      const ultimo = posicoes[i + alvo.length - 1];
-      achados.push({ de: posicoes[i], ate: ultimo + 1, texto: original.slice(i, i + alvo.length) });
+      const primeiro = origem[i];
+      const ultimo = origem[i + alvo.length - 1];
+      achados.push({ de: primeiro.de, ate: ultimo.ate, texto: original.slice(primeiro.oDe, ultimo.oAte) });
     }
     return false;
   });
@@ -247,7 +250,7 @@ function Buscar({ artigo }: { artigo: HTMLElement }) {
   }, [aberta, editor]);
 
   const ed = aberta ? editor() : null;
-  const achados = ed ? achar(ed, busca) : [];
+  const achados = ed ? acharNaFolha(ed, busca) : [];
   const n = achados.length;
   const i = n ? Math.min(atual, n - 1) : 0;
 
