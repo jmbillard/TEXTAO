@@ -9,6 +9,16 @@ import { Icone } from '../icones';
 import { pecaNova } from './pecaNova';
 import type { Comentario, Quem } from '../../modelo/comentarios';
 import { apagarMensagem, comentar, editarMensagem, responder } from '../../dados/comentarios';
+
+/** Onde o comentário preso grava: no app, o servidor; o protótipo do editor passa o dele, de mentira, para a peça ser
+    a mesma nos dois (Jean, 19/12: o protótipo funciona como o app pra valer). */
+export interface DadosDoPino {
+  comentar: typeof comentar;
+  responder: typeof responder;
+  editarMensagem: typeof editarMensagem;
+  apagarMensagem: typeof apagarMensagem;
+}
+const DO_SERVIDOR: DadosDoPino = { comentar, responder, editarMensagem, apagarMensagem };
 import './dockDoEditor.css';
 
 /** Onde o pino fica: num ponto da imagem (a fração da largura e da altura dela) ou preso ao trecho mais perto (o
@@ -34,6 +44,8 @@ interface Props {
   eu?: Quem;
   pessoas: Quem[];
   avisar: (t: string) => void;
+  /** onde grava (sem ele, o servidor) */
+  dados?: DadosDoPino;
 }
 
 const imagens = (artigo: HTMLElement) => [...artigo.querySelectorAll<HTMLImageElement>('img.imagem-roteiro')];
@@ -117,7 +129,7 @@ function pontoDe(artigo: HTMLElement, p: PinoNaFolha, linhas: DOMRect[]): { x: n
   return noBranco(linhas, a.width, p.onde.fx * a.width, topo + p.onde.dy);
 }
 
-function Pinos({ artigo, roteiro, pinos, mudar, pinando, parar, aberto, abrir, eu, pessoas, avisar }: Props) {
+function Pinos({ artigo, roteiro, pinos, mudar, pinando, parar, aberto, abrir, eu, pessoas, avisar, dados = DO_SERVIDOR }: Props) {
   // o lugar de cada pino, medido a cada quadro: a folha muda de largura (as listas, a Dock) e a imagem anda
   const [pontos, setPontos] = useState<Record<string, { x: number; y: number; n: number } | null>>({});
   const vivos = useRef(pinos);
@@ -260,11 +272,11 @@ function Pinos({ artigo, roteiro, pinos, mudar, pinando, parar, aberto, abrir, e
   const escrever = (p: PinoNaFolha) => async (texto: string) => {
     try {
       if (!p.fio.length) {
-        const c: Comentario = await comentar(roteiro, texto, { trecho: '', antes: '', depois: '', pos: 0, pino: p.onde });
+        const c: Comentario = await dados.comentar(roteiro, texto, { trecho: '', antes: '', depois: '', pos: 0, pino: p.onde });
         mudar((ps) => ps.map((x) => (x.id === p.id ? { ...x, id: c.id, fio: [c] } : x)));
         if (aberto === p.id) abrir(c.id);
       } else {
-        const c: Comentario = await responder(roteiro, p.fio[0].id, texto);
+        const c: Comentario = await dados.responder(roteiro, p.fio[0].id, texto);
         mudar((ps) => ps.map((x) => (x.id === p.id ? { ...x, fio: [...x.fio, c] } : x)));
       }
     } catch (e) {
@@ -321,11 +333,11 @@ function Pinos({ artigo, roteiro, pinos, mudar, pinando, parar, aberto, abrir, e
                     pessoas={pessoas}
                     eu={eu?.email}
                     editar={async (t) => {
-                      const novo = await editarMensagem(roteiro, c.id, t);
-                      mudar((ps) => ps.map((x) => (x.id === p.id ? { ...x, fio: x.fio.map((m) => (m.id === c.id ? novo : m)) } : x)));
+                      const novo = await dados.editarMensagem(roteiro, c.id, t);
+                      mudar((ps) => ps.map((x) => (x.id === p.id ? { ...x, fio: x.fio.map((m) => (m.id === c.id ? { ...m, ...novo } : m)) } : x)));
                     }}
                     apagar={() =>
-                      void apagarMensagem(roteiro, c.id).then(
+                      void dados.apagarMensagem(roteiro, c.id).then(
                         () => {
                           // o fio sem mensagem nenhuma sai com o pino; o comentário de cima com respostas fica sem o texto
                           mudar((ps) => ps.flatMap((x) => (x.id !== p.id ? [x] : c.id === x.fio[0]?.id && x.fio.length === 1 ? [] : [{ ...x, fio: x.fio.flatMap((m) => (m.id !== c.id ? [m] : m === x.fio[0] ? [{ ...m, texto: '', apagado: true }] : [])) }])));
