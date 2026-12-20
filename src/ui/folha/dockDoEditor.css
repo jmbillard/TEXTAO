@@ -169,8 +169,11 @@ html[data-pr-pela-barra] [class~='menu-da-folha'] { visibility: hidden !importan
 @media (max-width: 1100px) { .pr-atalho-do-rodape:nth-child(n + 5) { display: none; } }
 .pr-barra-escolha [data-pr-rotulo][class~="menu-ico"] { width: auto; min-width: 28px; padding: 0 4px; font: 700 9px/1 var(--sans); letter-spacing: 0.04em; }
 
-/* no toque, os botões da busca com 44 px, como a barra do polegar (a análise de UI, 19/12) */
+/* no toque, os botões da busca com 44 px, como a barra do polegar (a análise de UI, 19/12); os seletores da Dock com
+   44 px de altura, como o Texto · Colunas · Folha de antes (na Dock recolhida, a largura é a do trilho) */
 @media (pointer: coarse) {
+  [data-peca-nova='DockDoEditor'] .seletor-com-icones button:is([data-dock-workspace], [data-dock-ver], [data-dock-folha]) { min-height: 44px; }
+  [data-peca-nova='DockDoEditor'] .seletor-com-icones:not(.de-pe) button:is([data-dock-workspace], [data-dock-ver], [data-dock-folha]) { min-width: 44px; }
   .pr-busca [class~='botao-icone'] { width: 44px; height: 44px; }
   .pr-busca-texto, .pr-busca-trocar { min-height: 44px; }
   .pr-busca [class~='busca'].pr-busca-rotulo { height: 44px; }

@@ -5,10 +5,11 @@
 // "?"; no filtro do "/", a parte que bate fica na linha do resto; a cabeça do "Recado para…" não vai em caixa alta; o
 // "Mandar para aprovar" fica preto com o que falta, e o "Falta a praça" abre a lista das praças; nas colunas, o fio
 // embaixo da cabeça e a coluna do vídeo da cabeça igual à do texto; o menu de contexto não passa do rodapé; a claquete
-// escreve o nome em sans; as Artes nascem recolhidas; a Folha em colunas guarda o "12:19" do texto e a página tem a largura do protótipo. No celular: o cadeado
+// escreve o nome em sans; as Artes nascem recolhidas; a Folha em colunas guarda o "12:19" do texto e a página tem a largura da A4. No celular: o cadeado
 // arredondado, o Mandar com a seta e o nome (#590), os alvos de 44 px, o aviso que quebra o caminho, a claquete em linhas com a folha
-// que sobe, sem o "? atalhos" e o TC da sonora dentro da caixa do vídeo, na Folha. Deitado, com toque: os rótulos da
-// margem e o seletor Texto · Colunas · Folha com a área de 44 px. A ficha do arquivo não passa da coluna a 1000 e 1180.
+// que sobe, sem o "? atalhos", e sem as Colunas na faixa da Dock (Jean, 19/12). Deitado, com toque: os rótulos da
+// margem com a área de 44 px, e os workspaces e o Texto · Colunas da Dock com 44 px de altura. A ficha do arquivo não
+// passa da coluna a 1000 e 1180.
 //
 // Nomes e textos fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
 // NODE_PATH=$(npm root -g) PARTE=folha-e-toque npm run e2e:escrita
@@ -16,7 +17,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { MARINA, subirEscrita } = require('./comum.cjs');
+const { MARINA, modoFolha, subirEscrita, verComo } = require('./comum.cjs');
 
 const CAPTURAS = process.env.CAPTURAS || '';
 const TABELAS = { tblRed: [{ id: 'recR1', fields: { redator: 'Marina Teles', email: MARINA } }], tblKeyRed: [], tblEdi: [], tblKeyEdi: [] };
@@ -77,8 +78,10 @@ const capturar = async (p, nome) => {
   await p.waitForTimeout(300);
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`) });
 };
+/** #610: o Texto · Colunas na Dock; a Folha é o expandir no canto da folha. */
 const ver = async (p, visao) => {
-  await p.click(`.escrita-ver-seletor [data-ver="${visao}"]`);
+  if (visao === 'folha') await modoFolha(p, true);
+  else await verComo(p, visao);
   await p.waitForTimeout(900);
 };
 /** O cursor no fim do trecho que tem `texto`, e um trecho novo embaixo. */
@@ -166,7 +169,8 @@ async function noComputador(navegador, url) {
 
   // a claquete: o nome em sans, como os outros valores; as Artes nascem recolhidas
   const lado = await p.evaluate(() => {
-    const n = document.querySelector('.claquete-da-escrita .claquete-nome-texto');
+    // quem escreve tem o nome num campo (a claquete e o título, o mesmo texto); quem lê, no texto
+    const n = document.querySelector('.claquete-da-escrita :is(.claquete-nome-texto, .claquete-nome-livre)');
     return { fonte: getComputedStyle(n).fontFamily, artes: !!document.querySelector('.artes-da-escrita[data-recolhida]') };
   });
   confere(!/mono/i.test(lado.fonte), `o nome da claquete em sans (${lado.fonte})`);
@@ -196,16 +200,16 @@ async function noComputador(navegador, url) {
   await capturar(p, '03-menu-no-pe-1440');
   await p.keyboard.press('Escape');
 
-  // a Folha em colunas: o "[12:19 …]" do texto fica no texto, e a página na largura do protótipo
+  // a Folha em colunas: o "[12:19 …]" do texto fica no texto, e a página na largura da A4
   await ver(p, 'folha');
-  await p.evaluate(() => document.querySelector('.sair-da-folha [data-escrita="colunas"]')?.click());
-  await p.waitForTimeout(900);
+  await ver(p, 'colunas');
   const folha = await p.evaluate(() => ({
     tc: [...document.querySelectorAll('.texto-escrita > p')].find((x) => x.textContent.includes('Lettering'))?.querySelector('[data-ficha="12:19"]')?.getBoundingClientRect().width ?? 0,
     largura: document.querySelector('.pagina-escrita.modo-folha .escrita > .folha-escrita').getBoundingClientRect().width,
   }));
   confere(folha.tc > 20, `o "12:19" fica à vista no texto (${folha.tc} px)`);
-  confere(folha.largura <= 540, `a página da Folha na largura do protótipo (${folha.largura})`);
+  // 19/12/2026: o modo Folha é focado, não espremido: a página na largura de uma A4 na tela (794 px a 96 dpi)
+  confere(Math.abs(folha.largura - 794) <= 1, `a página da Folha na largura da A4 (${folha.largura})`);
   await capturar(p, '05-folha-colunas-1440');
 
   confere(erros.length === 0, `sem erro na página (${erros.join(' | ')})`);
@@ -287,23 +291,14 @@ async function noCelular(navegador, url) {
   await capturar(p, '07-claquete-390');
   await p.keyboard.press('Escape');
 
-  // a Folha em colunas: o TC da sonora dentro da caixa do vídeo
-  await p.evaluate(() => document.querySelector('.escrita-ver-seletor [data-ver="folha"]')?.click());
-  await p.waitForTimeout(900);
-  await p.evaluate(() => document.querySelector('.sair-da-folha [data-escrita="colunas"]')?.click());
-  await p.waitForTimeout(900);
-  const tc = await p.evaluate(() => {
-    const t = document.querySelector('.texto-escrita[data-visao="colunas"] > .tc-no-video');
-    const v = t?.previousElementSibling;
-    return t && v && { tc: t.getBoundingClientRect().width, video: v.getBoundingClientRect().width };
-  });
-  confere(tc && Math.abs(tc.tc - tc.video) <= 2, `o TC da sonora na largura da caixa do vídeo (${JSON.stringify(tc)})`);
-  await capturar(p, '08-folha-colunas-390');
+  // #610: em pé, a faixa da Dock não tem as Colunas (Jean, 19/12): o TC da sonora na caixa do vídeo, na Folha em
+  // colunas, é conferido deitado
+  confere((await p.locator('[data-dock-ver]').count()) === 0, 'em pé, sem o Texto · Colunas na faixa da Dock');
 
   confere(erros.length === 0, `sem erro na página (${erros.join(' | ')})`);
   await ctx.close();
   fim('no celular');
-  console.log('ok: no celular, o cadeado, os alvos, o aviso, o Mandar, a claquete em linhas e o TC na Folha');
+  console.log('ok: no celular, o cadeado, os alvos, o aviso, o Mandar e a claquete em linhas');
 }
 
 async function deitado(navegador, url) {
@@ -317,16 +312,18 @@ async function deitado(navegador, url) {
       const r = el.getBoundingClientRect();
       return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top - d));
     };
+    // #610: o Texto · Colunas mora na Dock recolhida, um botão em cima do outro: a altura de 44 px é a do próprio botão
+    const alvoDaDock = (el) => el.getBoundingClientRect().height >= 44;
     return {
       margem: acima(document.querySelector('.tipo-na-margem'), 10),
-      seletor: acima(document.querySelector('.escrita-ver .segmento button:not([aria-checked="true"])'), 6),
+      seletor: [...document.querySelectorAll('[data-dock-ver], [data-dock-workspace]')].every(alvoDaDock),
     };
   });
   confere(alvos.margem, 'o rótulo da margem com a área de 44 px');
-  confere(alvos.seletor, 'o seletor Texto · Colunas · Folha com a área de 44 px');
+  confere(alvos.seletor, 'os workspaces e o Texto · Colunas da Dock com 44 px de altura de toque');
   await ctx.close();
   fim('deitado');
-  console.log('ok: deitado, os rótulos da margem e o seletor com a área de toque');
+  console.log('ok: deitado, os rótulos da margem e o Texto · Colunas com a área de toque');
 }
 
 async function fichaDoArquivo(navegador, url) {
