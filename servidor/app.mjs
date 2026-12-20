@@ -98,8 +98,9 @@ import { CHAVE_DO_CODIGO_DAS_VERSOES, recusaDoCodigoDasVersoes, versoesDaChamada
 import { criarAreas, deTodos, dosMeusRoteiros } from './areas.mjs';
 import { descarteDoEscrito, emBranco, metaDoNovo, regraDoEscrito, temTexto, tituloLimpo } from '../src/modelo/escrito.ts';
 import { eventosDaEscrita } from '../src/modelo/escritaNaLinhaDoTempo.ts';
-import { ancoraDe, ancoraValida, equipesComoQuem, mencoesDoTexto, papelDaEquipe, podeMexerNaMensagem, podeResolver, quemAvisar, textoDoComentario } from '../src/modelo/comentarios.ts';
+import { ancoraDe, ancoraValida, equipesComoQuem, mencoesDoTexto, podeResolver, quemAvisar, textoDoComentario } from '../src/modelo/comentarios.ts';
 import { criarComentarios, criarTabelasDosComentarios } from './comentarios.mjs';
+import { criarMensagensDoComentario, ehAcaoDaMensagem } from './mensagens-do-comentario.mjs';
 import { ID_DA_SUGESTAO, SUGESTOES_POR_PEDIDO, sugeridoValido } from '../src/modelo/sugestoes.ts';
 import { ehDia as ehDiaDoPrazo } from '../src/modelo/prazo.ts';
 import { docDaSala, salaPreenchida } from './doc-da-sala.mjs';
@@ -8288,21 +8289,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     for (const u of q.usuarios.all('')) juntar(u.nome, u.email);
     return [...todas.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   };
-  /** Quem uma menção acha (P32): a pessoa, ou cada um com o papel da equipe citada (@Design acha os designers). */
-  const citadasDoTexto = async (texto) => {
-    const todas = await citaveis();
-    const achadas = [];
-    for (const p of mencoesDoTexto(texto, [...equipesComoQuem(), ...todas])) {
-      const papel = papelDaEquipe(p);
-      if (!papel) achadas.push(p);
-      else {
-        for (const x of todas) if ((await papelDe(x.email)) === papel) achadas.push(x);
-        // os designers da tabela, mesmo quem ainda não entrou no PROMeiro, são o Design
-        if (papel === 'arte') for (const d of pessoas.guardada()?.designers ?? []) if (d.ativo !== false && d.email) achadas.push({ nome: d.nome, email: String(d.email).trim().toLowerCase() });
-      }
-    }
-    return [...new Map(achadas.map((p) => [p.email, p])).values()];
-  };
+  // as menções e o corrigir e apagar a própria mensagem (#610): mensagens-do-comentario.mjs
+  const mensagens = criarMensagensDoComentario({ comentarios, citaveis, papelDe, designers: () => pessoas.guardada()?.designers ?? [], acesso, pode });
+  const citadasDoTexto = mensagens.citadasDoTexto;
   /** Os comentários mudaram: quem está no roteiro (e a bolinha de quem foi avisado) fica sabendo na hora. */
   const avisarComentarios = (id, eu) => void cache.publicar(FILA, { tipo: 'comentarios', id, por: eu.email }).catch(() => {});
 
@@ -8419,25 +8408,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (cid) {
       const c = comentarios.um(id, cid);
       // P7 (teste de uso, 19/12/2026): quem escreveu corrige ou apaga a própria mensagem (o comentário ou a resposta)
-      if (c && (acao === 'editar' || acao === 'apagar' || acao === 'desapagar')) {
-        if (c.autor.email !== eu.email || c.sugestao) return json(res, 403, { erro: 'Só quem escreveu a mensagem a corrige ou apaga.' });
-        if (!pode(eu, 'comentar')) return json(res, 403, { erro: 'Quem não tem a permissão de comentar só lê os comentários.' });
-        if (acao === 'editar') {
-          if (!podeMexerNaMensagem(c, eu.email)) return json(res, 404, { erro: 'Essa mensagem não existe mais.' });
-          const corpo = (await lerCorpo(req, 64 * 1024, 'Comentário')) ?? {};
-          const texto = textoDoComentario(corpo.texto);
-          if (!texto) return json(res, 400, { erro: 'Escreva a mensagem.' });
-          comentarios.editar(id, cid, texto, agora);
-          // quem passou a ser citado na correção ganha o aviso (quem já era não ganha outro)
-          const antes = new Set((await citadasDoTexto(c.texto)).map((p) => p.email));
-          const novas = (await citadasDoTexto(texto)).filter((p) => !antes.has(p.email) && acesso(id, p).ler);
-          const avisos = quemAvisar({ autor: eu.email, donoDoRoteiro: '', citadas: novas.map((p) => p.email) }).filter((x) => x.motivo === 'mencao');
-          comentarios.avisarDe(id, cid, avisos, agora);
-        } else if (acao === 'apagar') comentarios.apagar(id, cid, agora);
-        else comentarios.desapagar(id, cid);
-        console.log(`[comentarios] ${eu.email} ${acao === 'editar' ? 'corrigiu' : acao === 'apagar' ? 'apagou' : 'trouxe de volta'} a mensagem ${cid} em ${id}`);
-        avisarComentarios(id, eu);
-        return json(res, 200, { comentario: comentarios.um(id, cid) });
+      if (c && ehAcaoDaMensagem(acao)) {
+        const r = await mensagens.mexer({ eu, id, cid, acao, agora, lerTexto: async () => ((await lerCorpo(req, 64 * 1024, 'Comentário')) ?? {}).texto });
+        if (r.status === 200) avisarComentarios(id, eu);
+        return json(res, r.status, r.corpo);
       }
       // #610: o apagado que ficou no fio por causa das respostas ainda se resolve
       if (!c || c.fio || (c.apagado && !comentarios.temResposta(id, cid))) return json(res, 404, { erro: 'Esse comentário não existe mais.' });

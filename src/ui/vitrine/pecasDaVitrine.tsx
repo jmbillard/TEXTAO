@@ -96,6 +96,15 @@ import { BarraDasArtes } from '../BarraDasArtes';
 import { MenuDaColuna, OrdenarPelaData, QuadroDasProducoes } from '../QuadroDasProducoes';
 import { DockDasProducoes } from '../DockDasProducoes';
 import { Dock, useDock, type FormaDaDock } from '../Dock';
+import { EditorContent, useEditor } from '@tiptap/react';
+import { extensoesDoRoteiro } from '../../editor/extensoes';
+import { Escrita } from '../../editor/escrita';
+import { Colunas, mudarVisao, type Visao } from '../../editor/colunas';
+import { ContextoDaFolha, type IdDaLista } from '../folha/folhaAberta';
+import { folhaParada } from '../folha/folhaParada';
+import type { Workspace } from '../folha/workspaceGuardado';
+import { DockDoEditor } from '../folha/DockDoEditor';
+import { BuscarNaFolha } from '../folha/BuscarNaFolha';
 import { QUADRO_DE_FABRICA, escolherOSubgrupo, mudarOSeparar, subgrupoDaColuna, subgruposDoMenu, type ColunasRecolhidas, type EscolhaDoQuadro, type OrdemDosCards, type Sentido } from '../../modelo/quadroDasProducoes';
 import { cardNaEtapa, type BlocoDaPraca, type CardDaProducao } from '../../modelo/producoesPorPraca';
 import { Riscado } from '../Riscado';
@@ -292,6 +301,61 @@ function DockNaVitrine({ comeca, comIcone = false }: { comeca: 'aberta' | 'recol
     >
       {null}
     </DockDasProducoes>
+  );
+}
+/** Um roteiro inventado para as peças da folha. */
+const TEXTO_DA_FOLHA = {
+  type: 'doc',
+  content: [
+    { type: 'paragraph', attrs: { tipo: 'edicao', confirmado: true }, content: [{ type: 'text', text: 'Abre no galpão, fogo alto.' }] },
+    { type: 'paragraph', attrs: { tipo: 'locucao', confirmado: true }, content: [{ type: 'text', text: 'NESTE SÁBADO, A FINAL DO CHURRASCO.' }] },
+    { type: 'paragraph', attrs: { tipo: 'locucao', confirmado: true }, content: [{ type: 'text', text: 'OITO CHURRASQUEIROS, UM FOGO SÓ.' }] },
+  ],
+};
+/** As peças da folha (#612) fora da TelaDeEscrita: um editor de verdade com a folha parada, e a Dock e o buscar mudando
+    o que a vitrine guarda (a visão, o workspace, as listas, a busca). */
+function FolhaNaVitrine({ comeca, buscando = false }: { comeca: FormaDaDock; buscando?: boolean }) {
+  const editor = useEditor({ extensions: [...extensoesDoRoteiro(), Escrita, Colunas], content: TEXTO_DA_FOLHA, editorProps: { attributes: { class: 'texto', lang: 'pt-BR', 'aria-label': 'O texto de exemplo' } } });
+  const dock = useDock({ chave: 'promeiro:vitrine.dock-do-editor', faixa: false, comeca });
+  const [visao, setVisao] = useState<Visao>('texto');
+  const [workspace, setWorkspace] = useState<Workspace>('escrita');
+  const [escondidas, setEscondidas] = useState<ReadonlySet<IdDaLista>>(new Set());
+  const [busca, setBusca] = useState({ aberta: buscando, comTroca: false, vez: buscando ? 1 : 0 });
+  const [lugar, setLugar] = useState<HTMLElement | null>(null);
+  const [mapa, setMapa] = useState(true);
+  if (!editor) return null;
+  const parada = folhaParada(editor);
+  const folha = folhaParada(editor, {
+    roteiro: 'vitrine',
+    visao,
+    trocarVisao: (v) => (mudarVisao(editor, v), setVisao(v)),
+    workspace,
+    escolherWorkspace: setWorkspace,
+    listas: {
+      ...parada.listas,
+      presentes: ['claquete', 'arquivos', 'tempo', 'artes'],
+      escondidas,
+      alternar: (id) => setEscondidas((e) => (e.has(id) ? new Set([...e].filter((x) => x !== id)) : new Set([...e, id]))),
+    },
+    busca: {
+      ...busca,
+      abrir: (comTroca = false) => setBusca((b) => ({ aberta: true, comTroca, vez: b.vez + 1 })),
+      fechar: () => setBusca((b) => ({ ...b, aberta: false })),
+      lugar: dock.forma === 'aberta' ? lugar : null,
+      guardarLugar: setLugar,
+    },
+    dock,
+    mapa,
+    alternarMapa: () => setMapa((m) => !m),
+  });
+  return (
+    <ContextoDaFolha.Provider value={folha}>
+      <div className="vitrine-fila">
+        <DockDoEditor />
+        <EditorContent editor={editor} className="cu-texto-folha" />
+      </div>
+      <BuscarNaFolha />
+    </ContextoDaFolha.Provider>
   );
 }
 /** A Dock comum (#612) com seções de exemplo: um seletor e duas pílulas; a escolha muda só na vitrine. */
@@ -1658,7 +1722,15 @@ export const VITRINE: Record<string, NaVitrine> = {
     ],
   },
   CampoDoCadastro: { grupo: 'campos', variacoes: [v('o campo', () => <CampoDoCadastro rotulo="Título" valor="Filme de Exemplo" guardar={async () => {}} />), v('número', () => <CampoDoCadastro rotulo="Ano" valor="2026" numero guardar={async () => {}} />)] },
-  PecasDaFolha: { grupo: 'campos', sem: 'Moram por cima da folha de escrita aberta (acham a folha, o roteiro e a sala dele pelo que a folha monta): a vitrine não tem a folha nem a sala.' },
+  PecasDaFolha: {
+    grupo: 'campos',
+    nota: 'As peças da folha de escrita (#612) leem a folha aberta que a TelaDeEscrita dá; aqui, um editor de exemplo com a folha parada. As que precisam da sala do roteiro (os pinos, a decupagem) ficam na tela.',
+    variacoes: [
+      v('a Dock do editor aberta', () => <FolhaNaVitrine comeca="aberta" />),
+      v('a Dock do editor recolhida', () => <FolhaNaVitrine comeca="recolhida" />),
+      v('o buscar aberto na Dock', () => <FolhaNaVitrine comeca="aberta" buscando />),
+    ],
+  },
   EtapaDaClaquete: {
     grupo: 'campos',
     nota: 'Nomes fictícios no lugar do cadastro. O Seguir não cria nada na vitrine.',

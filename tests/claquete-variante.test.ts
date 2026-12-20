@@ -16,7 +16,7 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-const DADOS = { claquete: 'FESTA(ABRE)26/12', redator: 'Ana Lima', programa: 'Festa na Praça', praca: 'SP', duracaoAlvoSeg: 30 };
+const DADOS = { claquete: 'FESTA(ABRE)26/12', dataExibicao: '2026-12-26', redator: 'Ana Lima', programa: 'Festa na Praça', praca: 'SP', duracaoAlvoSeg: 30 };
 const mudar = { mudarRedator: () => {}, mudarClaquete: () => {}, mudarAtracao: () => {}, exibicao: { valor: '26/12', mudar: () => {} } };
 const montar = (escrita: NaEscrita) => {
   raiz = createRoot(document.body.appendChild(document.createElement('div')));
