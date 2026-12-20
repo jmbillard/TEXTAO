@@ -98,7 +98,7 @@ export function PecasDaFolha({ avisar, eu }: { avisar: (t: string) => void; eu?:
   return (
     <>
       {artigo && roteiro && createPortal(<DecupagemDoZero key={roteiro} roteiro={roteiro} artigo={artigo} arquivos={materialDoRoteiro} />, artigo)}
-      {main && createPortal(<DockDoEditor main={main} arranjo="cada" pinando={pinando} alternarPino={() => setPinando((v) => !v)} />, main)}
+      {main && createPortal(<DockDoEditor key={roteiro ?? ''} main={main} roteiro={roteiro} arranjo="cada" pinando={pinando} alternarPino={() => setPinando((v) => !v)} />, main)}
       {artigo && roteiro && createPortal(<ComentarioNaFolha artigo={artigo} roteiro={roteiro} pinos={pinos} mudar={setPinos} pinando={pinando} parar={parar} aberto={aberto} abrir={setAberto} eu={eu} pessoas={pessoas} avisar={avisar} />, artigo)}
       {artigo && createPortal(<ExpandirAFolha artigo={artigo} />, artigo)}
       {artigo && createPortal(<BarraDaSelecao artigo={artigo} />, document.body)}

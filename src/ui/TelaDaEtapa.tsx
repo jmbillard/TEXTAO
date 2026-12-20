@@ -10,6 +10,7 @@ import type { Pessoa } from '../modelo/tipos';
 import { EtapaDaClaquete } from './EtapaDaClaquete';
 import { claqueteDaMeta, claqueteLembrada, guardarDaEtapa } from './claqueteDaEtapa';
 import { BotaoDeVoltar } from './pecas';
+import { abrirNaDecupagem } from './folha/workspaceGuardado';
 
 const RASCUNHO = 'promeiro.etapa.rascunho';
 const lerRascunho = () => {
@@ -101,12 +102,8 @@ export function TelaDaEtapa({
         // o servidor põe de redator quem começa: outro nome escolhido na etapa vai pela folha
         guardarDaEtapa(novo.id, c);
         guardarRascunho('');
-        // o roteiro novo abre no workspace Decupagem da Dock (como no app de mesa)
-        try {
-          localStorage.setItem('pr-workspace', 'decupagem');
-        } catch {
-          // sem armazenamento, a folha abre no workspace de antes
-        }
+        // o roteiro novo abre no workspace Decupagem da Dock (como no app de mesa), só ele (#610)
+        abrirNaDecupagem(novo.id);
         seguiu(novo.id);
       } catch (e) {
         setSeguindo(false);

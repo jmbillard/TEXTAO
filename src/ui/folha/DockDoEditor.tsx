@@ -16,6 +16,7 @@ import { pecaNova } from './pecaNova';
 import { atalho } from '../util';
 import { aplicarTexturaDoPapel } from '../TexturaDoPapel';
 import { useMidia } from './pagina';
+import { guardarWorkspace, workspaceGuardado, type Workspace } from './workspaceGuardado';
 import './dockDoEditor.css';
 
 type Ver = 'texto' | 'colunas';
@@ -34,20 +35,11 @@ const FOLHA: { id: Folha; nome: string; icone: NomeIcone; dica: string }[] = [
 /* Os workspaces do editor (Jean, 19/12: "um para a decupagem, um para escrita e marcação dos metadados e um para a
    revisão geral (incluindo gramática)"; o seletor na Dock, que fica à vista também no modo Folha). Cada um arruma a
    folha e a lateral com o que já existe; o que for de cada um continua livre para mudar depois. */
-type Workspace = 'decupagem' | 'escrita' | 'revisao';
 const WORKSPACES: { id: Workspace; nome: string; icone: NomeIcone; dica: string }[] = [
   { id: 'decupagem', nome: 'Decupagem', icone: 'decupagem', dica: 'Decupagem: as Colunas, com os Arquivos e a Decupagem abertos; a barra da seleção só com o timecode (TC) e o arquivo (Alt+1)' },
   { id: 'escrita', nome: 'Escrita', icone: 'pena', dica: 'Escrita e metadados: o texto, a claquete, o tempo e as artes (Alt+2)' },
   { id: 'revisao', nome: 'Revisão', icone: 'certo', dica: 'Revisão geral: a folha em páginas e os comentários (Alt+3)' },
 ];
-const lerWorkspace = (): Workspace => {
-  try {
-    const w = localStorage.getItem('pr-workspace');
-    return w === 'decupagem' || w === 'revisao' ? w : 'escrita';
-  } catch {
-    return 'escrita';
-  }
-};
 /** As listas escondidas em cada workspace (as outras à vista). */
 const ESCONDIDAS_NO: Record<Workspace, string[]> = { decupagem: ['claquete', 'tempo', 'artes'], escrita: [], revisao: ['arquivos', 'decupagem'] };
 /** Abre um cartão da lateral recolhido (a seta dele). */
@@ -202,6 +194,8 @@ function useLarguraDaJanela() {
 interface Props {
   /** o `main.escrita` da folha, onde a Dock entra como a primeira coluna */
   main: HTMLElement;
+  /** o roteiro aberto: o workspace em que ele abre (`workspaceGuardado`) */
+  roteiro: string | null;
   arranjo: Arranjo;
   /** o pino do comentário na folha: ligado, o próximo clique na folha prende um comentário ali */
   pinando: boolean;
@@ -210,7 +204,7 @@ interface Props {
   semListas?: boolean;
 }
 
-function Dock({ main, arranjo, pinando, alternarPino, semListas = false }: Props) {
+function Dock({ main, roteiro, arranjo, pinando, alternarPino, semListas = false }: Props) {
   const celular = useMidia('(max-width: 600px)');
   const vw = useLarguraDaJanela();
   const [aberta, setAberta] = useState(arranjo !== 'coluna');
@@ -253,7 +247,7 @@ function Dock({ main, arranjo, pinando, alternarPino, semListas = false }: Props
     setColuna(!semListas);
   }, [semListas, arranjo]);
   // o workspace: arruma o jeito de ver, a folha e as listas; o da barra da seleção e o da gramática leem o atributo
-  const [workspace, setWorkspace] = useState<Workspace>(lerWorkspace);
+  const [workspace, setWorkspace] = useState<Workspace>(() => workspaceGuardado(roteiro));
   useEffect(() => {
     document.documentElement.dataset.prWorkspace = workspace;
     return () => void delete document.documentElement.dataset.prWorkspace;
@@ -273,11 +267,7 @@ function Dock({ main, arranjo, pinando, alternarPino, semListas = false }: Props
   }, []);
   const escolherWorkspace = (w: Workspace) => {
     setWorkspace(w);
-    try {
-      localStorage.setItem('pr-workspace', w);
-    } catch {
-      // sem armazenamento, vale até recarregar
-    }
+    guardarWorkspace(w, roteiro);
     const agora = lerAFolha(main);
     const ver: Ver = w === 'decupagem' ? 'colunas' : 'texto';
     if (agora.ver !== ver) verComo(ver, agora.naFolha);
