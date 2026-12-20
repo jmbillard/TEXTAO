@@ -124,14 +124,17 @@ export function useComecoDeFora({ receber, falhou, soltar, colarNaJanela = false
       // o soltar que um lugar da tela já tratou (a lista de Arquivos, a imagem no texto) não é daqui
       if (e.defaultPrevented) return;
       e.preventDefault();
-      const arquivos = [...(e.dataTransfer?.files ?? [])];
-      // 19/12/2026: o vídeo, o som, a imagem são material: vão para os Arquivos de quem escreve, não para o começar
-      if (arquivos[0] && !ehTextoDeRoteiro(arquivos[0].name)) {
-        const pedido: MaterialSolto = { arquivo: arquivos[0], aceito: false };
+      const soltos = [...(e.dataTransfer?.files ?? [])];
+      // 19/12/2026: o vídeo, o som, a imagem são material: vão para os Arquivos de quem escreve, não para o começar.
+      // #610: todos os soltos, como no "Abrir o vídeo" da Decupagem (antes, só o primeiro)
+      const material = soltos.filter((a) => !ehTextoDeRoteiro(a.name));
+      for (const arquivo of material) {
+        const pedido: MaterialSolto = { arquivo, aceito: false };
         window.dispatchEvent(new CustomEvent(EVENTO_DO_MATERIAL_SOLTO, { detail: pedido }));
-        if (!pedido.aceito) atual.current.falhou(`${arquivos[0].name} não é um roteiro: o roteiro começa de um .docx, .rtf ou .pdf.`);
-        return;
+        if (!pedido.aceito) atual.current.falhou(`${arquivo.name} não é um roteiro: o roteiro começa de um .docx, .rtf ou .pdf.`);
       }
+      const arquivos = soltos.filter((a) => ehTextoDeRoteiro(a.name));
+      if (!arquivos.length) return;
       const recusa = atual.current.recusarSolto?.();
       if (recusa) return atual.current.falhou(recusa);
       escolherRef.current(arquivos);
