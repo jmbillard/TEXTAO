@@ -602,6 +602,10 @@ export const Teclado = Extension.create<{ programa: () => string }>({
         const anterior = $l.nodeBefore;
         return anterior?.type.name === 'linha' ? irParaCelula(this.editor, c.linhaPos - anterior.nodeSize, 1) : true;
       },
+      'Mod-Enter': () => {
+        const c = celulaAtual(this.editor);
+        return c ? novaLinhaDepois(this.editor, c.linhaPos) : false;
+      },
       Backspace: () => {
         // apagar numa linha totalmente vazia remove a linha
         const c = celulaAtual(this.editor);

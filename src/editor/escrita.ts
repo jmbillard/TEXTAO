@@ -540,16 +540,19 @@ const DICA_DO_PALPITE = 'Parece arte: clique ou Tab para sublinhar';
 
 const chaveDasFichas = new PluginKey<DecorationSet>('fichasDaEscrita');
 
+const naCelula = (editor: Editor) => {
+  const { $from } = editor.state.selection;
+  for (let d = $from.depth; d > 0; d--) if ($from.node(d).type.name === 'celula') return true;
+  return false;
+};
+
 /** As teclas da escrita, na ordem: o menu aberto, o Ctrl+Enter do Enviar (#194), o Tab (a sugestão, depois o tipo), o Ctrl+U e o Enter no fim. */
 function tecla(editor: Editor, ponte: PonteDaEscrita, e: KeyboardEvent, programa: string): boolean {
   if (ponte.teclaNoMenu?.(e)) return true;
   const mod = e.ctrlKey || e.metaKey;
-  // P3 (teste de uso, 19/12/2026): o Ctrl+Enter abre o Mandar (ou o Enviar) e nunca mexe no texto; a quebra de linha é só
-  // o Shift+Enter (antes, sem o Enviar, ele virava a quebra do editor e apagava o selecionado)
-  if (e.key === 'Enter' && mod && !e.shiftKey && !e.altKey) {
-    ponte.enviar?.();
-    return true;
-  }
+  // P3 (teste de uso, 19/12/2026): o Ctrl+Enter abre o Mandar (ou o Enviar) e não vira a quebra de linha do editor, que
+  // apagava o selecionado. Sem o que mandar, na célula da grade ele segue para o `Teclado`, que abre a linha de baixo
+  if (e.key === 'Enter' && mod && !e.shiftKey && !e.altKey) return !!ponte.enviar?.() || !naCelula(editor);
   if (e.key === 'Tab' && !mod && !e.altKey) {
     // #464: dentro do palpite de arte, o Tab sublinha
     if (!e.shiftKey && (ponte.aceitarSugestao?.() || aceitarPalpiteDeArte(editor, undefined, programa))) return true;
