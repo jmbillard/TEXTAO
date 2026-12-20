@@ -61,11 +61,14 @@ async function pracaDaClaquete(p) {
 
 /**
  * O Novo roteiro começa pela etapa da claquete (Jean, 19/12): a linha em branco segue para a Decupagem, e a Dock volta ao
- * workspace Escrita, o da folha de antes. Começa na etapa aberta e termina com a folha pedida, no workspace Escrita.
+ * workspace Escrita, o da folha de antes. Começa na etapa aberta e termina com a folha pedida, no workspace Escrita (no
+ * celular em pé, sem workspaces, no texto corrido).
  */
 async function novoRoteiroNaEscrita(p) {
   await p.getByRole('button', { name: 'Seguir para a decupagem' }).click();
-  await p.waitForSelector('[data-dock-workspace="escrita"]');
+  // no celular em pé, a faixa da Dock não tem os workspaces: o roteiro fica no texto corrido
+  await p.waitForSelector('[data-dock-workspace="escrita"], .dock-faixa');
+  if (await p.locator('.dock-faixa').count()) return;
   await p.evaluate(() => document.querySelector('[data-dock-workspace="escrita"]').click());
 }
 

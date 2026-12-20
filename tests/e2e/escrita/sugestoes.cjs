@@ -115,8 +115,10 @@ async function aMarinaEscreveEEnvia(navegador, url) {
   assert.equal(aprovou.status, 200, 'aprovou');
   assert.ok((await aprovou.json()).fila, 'aprovado, o roteiro foi para a fila');
   await p.waitForSelector('.andamento-da-arte');
-  // de volta à lista de "Roteiros"
+  // de volta à lista de "Roteiros": a folha que veio da etapa volta à Claquete (a Rodada 8, 19/12), e dela à lista
+  assert.equal((await p.locator('.escrita-voltar').innerText()).trim(), 'Claquete');
   await p.click('.escrita-voltar');
+  await p.locator('.etapa-voltar').click();
   await p.waitForSelector('.roteiros-escritos');
   assert.deepEqual(erros, []);
   return { id, ctx, p, erros };
@@ -179,15 +181,21 @@ async function principal() {
     await m.p.waitForSelector('.texto-escrita .sugestao-trecho >> nth=0', { timeout: 20000 });
     assert.equal(await riscado(m.p), 'CHURASQUEIROS');
     assert.equal(await m.p.locator('.texto-escrita .sugestao-inserido').innerText(), 'CHURRASQUEIROS');
+    // a folha não guarda a margem dos balões (a rodada 5, 19/12): o balão abre no clique, por cima, embaixo do trecho.
+    // O trecho sugerido está numa arte: o toque nele abre o balão da sugestão, e não o balão da arte
     const balao = m.p.locator('.balao-sugestao');
+    assert.equal(await balao.count(), 0, 'fechado até o clique no trecho');
+    // no workspace Revisão, todos à vista, resumidos (P22): a bolinha de aviso no balão, antes de abrir
+    await m.p.locator('[data-dock-workspace="revisao"]').click();
     await balao.waitFor();
-    assert.match(await balao.innerText(), /Davi Rocha[\s\S]*agora|Davi Rocha[\s\S]*min/i, 'o balão traz quem sugeriu e a hora');
-    assert.match(await balao.locator('.sugestao-troca').innerText(), /CHURASQUEIROS\s*→\s*CHURRASQUEIROS/);
     assert.equal(await balao.locator('.bolinha-aviso').count(), 1, 'a bolinha de aviso no balão');
-    // o trecho sugerido está numa arte: o toque nele acende o balão da sugestão, na margem, e não abre o balão da arte
+    await m.p.locator('[data-dock-workspace="escrita"]').click();
+    await balao.waitFor({ state: 'detached' });
     await m.p.locator('.texto-escrita .sugestao-inserido').first().click();
     await m.p.waitForSelector('.balao-sugestao.ativo');
     await m.p.waitForTimeout(300);
+    assert.match(await balao.innerText(), /Davi Rocha[\s\S]*agora|Davi Rocha[\s\S]*min/i, 'o balão traz quem sugeriu e a hora');
+    assert.match(await balao.locator('.sugestao-troca').innerText(), /CHURASQUEIROS\s*→\s*CHURRASQUEIROS/);
     assert.equal(await m.p.locator('.popover[aria-label="Editar marcação"]').count(), 0, 'o toque no trecho sugerido não abre o balão da arte');
     await semUnha(m.p, 'a folha com a sugestão', '.folha-escrita *, .comentarios-da-folha *, .corpo *, .cadeado-do-texto');
     await semCheckVerde(m.p, 'a folha com a sugestão');
@@ -204,6 +212,7 @@ async function principal() {
     const arteAntes = await textoDaArte();
     assert.match(arteAntes, /CHURASQUEIROS$/);
     // aceitar: o texto muda (com a arte); o desfazer volta; aceitar de novo fica
+    await m.p.locator('.texto-escrita .sugestao-inserido').first().click();
     await balao.locator('.sugestao-aceitar').click();
     await m.p.waitForFunction(() => !document.querySelector('.texto-escrita .sugestao-trecho'));
     assert.match(await textoSemSugerido(m.p, '.texto-escrita'), /AGORA: NESTE SÁBADO, OITO CHURRASQUEIROS NA BRASA\./);
@@ -240,6 +249,8 @@ async function principal() {
       await c.ctx.close();
     }
 
+    // o balão abre no clique do trecho sugerido
+    await m.p.locator('.texto-escrita .sugestao-inserido').click();
     await capturar(m.p, '05-sugestao-ao-vivo-claro');
     await m.p.locator('.balao-sugestao .sugestao-recusar').click();
     await m.p.waitForSelector('.texto-escrita .sugestao-inserido', { state: 'detached' });
