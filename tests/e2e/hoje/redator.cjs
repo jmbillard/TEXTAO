@@ -30,6 +30,7 @@ const { letraAMao, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinado
 const { temasDaRodada } = require('../variantes.cjs');
 const { percorrerOsEstilos } = require('./estilos.cjs');
 const { conferirOArranjo, pilhasDoArranjo } = require('./arranjo.cjs');
+const { novoRoteiroNaEscrita } = require('../escrita/comum.cjs');
 const RAIZ = join(__dirname, '..', '..', '..');
 
 let chromium;
@@ -264,11 +265,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       ok('o Continuar abre a folha de escrita, e o voltar dela ("Hoje") volta ao Hoje');
       /* ---------- 4. o Novo roteiro ---------- */
       await p.locator('.hoje-grupo[data-bloco="escrevendo"]').getByRole('button', { name: 'Novo roteiro' }).click();
-      // o Novo roteiro começa pela etapa da claquete (Jean, 19/12): a linha em branco segue para a Decupagem, e a Dock volta
-      // ao workspace Escrita, o da folha de antes
-      await p.getByRole('button', { name: 'Seguir para a decupagem' }).click();
-      await p.waitForSelector('[data-dock-workspace="escrita"]');
-      await p.evaluate(() => document.querySelector('[data-dock-workspace="escrita"]').click());
+      await novoRoteiroNaEscrita(p);
       await p.waitForFunction(() => /^#\/roteiros\/[^/]+$/.test(location.hash) && location.hash !== '#/roteiros/esc-premios');
       await p.locator('.escrita-voltar').waitFor();
       assert.equal(s.db.prepare("SELECT COUNT(*) AS n FROM roteiros WHERE dono_email = ? AND escrito = 'sendo-escrito'").get(LUCIA).n, 2, 'o roteiro novo nasceu sendo escrito');

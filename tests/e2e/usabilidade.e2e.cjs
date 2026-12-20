@@ -21,6 +21,7 @@
 const assert = require('node:assert/strict');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const { novoRoteiroNaEscrita } = require('./escrita/comum.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 const CHEFE = 'chefe.ficticia@exemplo.com';
@@ -263,11 +264,7 @@ const dentroDoModal = (p) => p.evaluate(() => !!document.activeElement?.closest(
       await p.locator('.meus-roteiros').waitFor();
       const antes = await p.locator('.meus-roteiros .ficha').count();
       await p.getByRole('button', { name: 'Novo roteiro' }).click();
-      // o Novo roteiro começa pela etapa da claquete (Jean, 19/12): a linha em branco segue para a Decupagem, e a Dock volta
-      // ao workspace Escrita, o da folha de antes
-      await p.getByRole('button', { name: 'Seguir para a decupagem' }).click();
-      await p.waitForSelector('[data-dock-workspace="escrita"]');
-      await p.evaluate(() => document.querySelector('[data-dock-workspace="escrita"]').click());
+      await novoRoteiroNaEscrita(p);
       const texto = p.locator('.ProseMirror');
       await texto.waitFor();
       await texto.click();

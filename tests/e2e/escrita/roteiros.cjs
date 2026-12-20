@@ -28,7 +28,7 @@ const { mkdirSync, readdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
 
-const { LIA, MARINA, subirEscrita } = require('./comum.cjs');
+const { novoRoteiroNaEscrita, subirEscrita, LIA, MARINA } = require('./comum.cjs');
 let chromium, devices;
 try {
   ({ chromium, devices } = require('playwright'));
@@ -82,11 +82,7 @@ async function oDaMarina(navegador, url) {
 
   // o Novo roteiro: a folha com o cursor no texto, o título no topo, sem claquete
   await p.click('.novo-roteiro');
-  // o Novo roteiro começa pela etapa da claquete (Jean, 19/12): a linha em branco segue para a Decupagem, e a Dock volta
-  // ao workspace Escrita, o da folha de antes
-  await p.getByRole('button', { name: 'Seguir para a decupagem' }).click();
-  await p.waitForSelector('[data-dock-workspace="escrita"]');
-  await p.evaluate(() => document.querySelector('[data-dock-workspace="escrita"]').click());
+  await novoRoteiroNaEscrita(p);
   await p.waitForSelector('.folha-escrita');
   assert.match(p.url(), /#\/roteiros\/[\w-]+$/);
   await p.waitForFunction(() => document.activeElement?.closest('.texto-escrita') !== null);
@@ -278,11 +274,7 @@ async function noCelular(navegador, url, id) {
     if (tema === paresDaRodada().at(-1)[0]) {
       // o Novo roteiro no celular (na última volta: no escuro no visual, no claro na conferência): a folha com o cursor, salva sozinha
       await p.click('.novo-roteiro');
-      // o Novo roteiro começa pela etapa da claquete (Jean, 19/12): a linha em branco segue para a Decupagem, e a Dock volta
-      // ao workspace Escrita, o da folha de antes
-      await p.getByRole('button', { name: 'Seguir para a decupagem' }).click();
-      await p.waitForSelector('[data-dock-workspace="escrita"]');
-      await p.evaluate(() => document.querySelector('[data-dock-workspace="escrita"]').click());
+      await novoRoteiroNaEscrita(p);
       await p.waitForFunction(() => document.activeElement?.closest('.texto-escrita') !== null);
       await p.keyboard.type('LOC: a brasa no celular.', { delay: 20 });
       await salvou(p);

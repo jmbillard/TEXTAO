@@ -21,7 +21,7 @@ const { join } = require('node:path');
 const { escolherNoBalao, semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
 const { esquemasDaRodada } = require('../variantes.cjs');
 
-const { LIA, MARINA, artesAbertas, pracaDaClaquete, subirEscrita } = require('./comum.cjs');
+const { artesAbertas, novoRoteiroNaEscrita, pracaDaClaquete, subirEscrita, LIA, MARINA } = require('./comum.cjs');
 let chromium, devices;
 try {
   ({ chromium, devices } = require('playwright'));
@@ -82,11 +82,7 @@ async function aMarinaEnvia(navegador, url) {
   const { ctx, p, erros } = await entrar(navegador, url, '#/redator', MARINA, { viewport: { width: 1280, height: 800 }, colorScheme: 'light', ...video });
   await p.waitForSelector('.roteiros-escritos');
   await p.click('.novo-roteiro');
-  // o Novo roteiro começa pela etapa da claquete (Jean, 19/12): a linha em branco segue para a Decupagem, e a Dock volta
-  // ao workspace Escrita, o da folha de antes
-  await p.getByRole('button', { name: 'Seguir para a decupagem' }).click();
-  await p.waitForSelector('[data-dock-workspace="escrita"]');
-  await p.evaluate(() => document.querySelector('[data-dock-workspace="escrita"]').click());
+  await novoRoteiroNaEscrita(p);
   await p.waitForSelector('.folha-escrita');
   await p.waitForFunction(() => document.activeElement?.closest('.texto-escrita') !== null);
   const id = decodeURIComponent(/#\/roteiros\/([\w-]+)$/.exec(p.url())[1]);

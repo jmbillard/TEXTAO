@@ -19,7 +19,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { semCheckVerde, semUnha } = require('../coerencia.cjs');
-const { LIA, MARINA, subirEscrita } = require('./comum.cjs');
+const { novoRoteiroNaEscrita, subirEscrita, LIA, MARINA } = require('./comum.cjs');
 
 let chromium;
 try {
@@ -374,11 +374,7 @@ async function principal() {
     await pg.goto(`${s.url}#/redator`);
     await pg.waitForSelector('.roteiros-escritos');
     await pg.click('.novo-roteiro');
-    // o Novo roteiro começa pela etapa da claquete (Jean, 19/12): a linha em branco segue para a Decupagem, e a Dock volta
-    // ao workspace Escrita, o da folha de antes
-    await pg.getByRole('button', { name: 'Seguir para a decupagem' }).click();
-    await pg.waitForSelector('[data-dock-workspace="escrita"]');
-    await pg.evaluate(() => document.querySelector('[data-dock-workspace="escrita"]').click());
+    await novoRoteiroNaEscrita(pg);
     await pg.waitForFunction(() => document.activeElement?.closest('.texto-escrita') !== null);
     const id = /#\/roteiros\/([\w-]+)$/.exec(pg.url())[1];
     await pg.keyboard.type('Começo.', { delay: 5 });

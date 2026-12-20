@@ -23,7 +23,7 @@ const { mkdirSync, readdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { letraAMao, textosInclinados, semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
 
-const { LIA, MARINA, subirEscrita } = require('./comum.cjs');
+const { novoRoteiroNaEscrita, subirEscrita, LIA, MARINA } = require('./comum.cjs');
 let chromium, devices;
 try {
   ({ chromium, devices } = require('playwright'));
@@ -93,11 +93,7 @@ async function recolherNaFolha(navegador, s) {
   const { ctx, p, erros } = await entrar(navegador, s.url, '#/redator', MARINA, { viewport: { width: 1440, height: 900 }, colorScheme: 'light', ...video });
   await p.waitForSelector('.roteiros-escritos');
   await p.click('.novo-roteiro');
-  // o Novo roteiro começa pela etapa da claquete (Jean, 19/12): a linha em branco segue para a Decupagem, e a Dock volta
-  // ao workspace Escrita, o da folha de antes
-  await p.getByRole('button', { name: 'Seguir para a decupagem' }).click();
-  await p.waitForSelector('[data-dock-workspace="escrita"]');
-  await p.evaluate(() => document.querySelector('[data-dock-workspace="escrita"]').click());
+  await novoRoteiroNaEscrita(p);
   await p.waitForFunction(() => document.activeElement?.closest('.texto-escrita') !== null);
   const id = /#\/roteiros\/([\w-]+)$/.exec(p.url())[1];
   await p.keyboard.type('NESTE SÁBADO, A BRASA DECIDE.', devagar);

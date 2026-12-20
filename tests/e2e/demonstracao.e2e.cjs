@@ -46,7 +46,7 @@ const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { rolagemNosCantos, escolherNoBalao, semCheckVerde, semRolagemDeLado, textoCortadoNosBotoes } = require('./coerencia.cjs');
 const { abrirTela } = require('./chegar.cjs');
-const { pracaDaClaquete } = require('./escrita/comum.cjs');
+const { novoRoteiroNaEscrita, pracaDaClaquete } = require('./escrita/comum.cjs');
 const { andarPeloTour, catalogo, passoNaTela, reabrirPeloInterrogacao, semTour } = require('./tours-das-telas.cjs');
 
 let chromium;
@@ -518,11 +518,7 @@ async function novoRoteiroPeloHoje(p) {
     await semTour(p);
   }
   await p.locator('.novo-roteiro').first().click();
-  // o Novo roteiro começa pela etapa da claquete (Jean, 19/12): a linha em branco segue para a Decupagem, e a Dock volta
-  // ao workspace Escrita, o da folha de antes
-  await p.getByRole('button', { name: 'Seguir para a decupagem' }).click();
-  await p.waitForSelector('[data-dock-workspace="escrita"]');
-  await p.evaluate(() => document.querySelector('[data-dock-workspace="escrita"]').click());
+  await novoRoteiroNaEscrita(p);
   await p.waitForSelector('.folha-escrita:not(.chegando)', { timeout: 60000 });
 }
 
