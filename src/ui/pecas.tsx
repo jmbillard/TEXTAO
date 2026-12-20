@@ -887,11 +887,11 @@ export function Claquete({ dados, escrita, revisao }: { dados: DadosClaquete } &
  * na cabeça no computador e, no celular, é o primeiro campo ("Claquete").
  * @param nomeNoCelular o nome no campo do celular, quando ele muda de cara ali (sem ele, o mesmo da cabeça)
  */
-function MolduraDaClaquete({ classe, recolhida, alternar, resumo, nome, nomeNoCelular = nome, children }: { classe: string; recolhida: boolean; alternar: () => void; resumo: string; nome: React.ReactNode; nomeNoCelular?: React.ReactNode; children: React.ReactNode }) {
+function MolduraDaClaquete({ classe, variante, recolhida, alternar, resumo, nome, nomeNoCelular = nome, children }: { classe: string; variante?: VarianteDaClaquete; recolhida: boolean; alternar: () => void; resumo: string; nome: React.ReactNode; nomeNoCelular?: React.ReactNode; children: React.ReactNode }) {
   const celular = useTelaDeCelular();
   const campos = useId();
   return (
-    <section className={`claquete claquete-que-recolhe ${classe}`} data-recolhida={recolhida || undefined} aria-label="Claquete do roteiro">
+    <section className={`claquete claquete-que-recolhe ${classe}`} data-variante={variante} data-recolhida={recolhida || undefined} aria-label="Claquete do roteiro">
       <div className="ripa" aria-hidden="true" />
       <div className="quadro">
         <div className="campo-c nome">
@@ -1019,11 +1019,16 @@ function ClaqueteDaRevisao({ dados, recolhida, alternar, mudar, redator, cadastr
   );
 }
 
+/** As caras da claquete da escrita (#612): `escrita`, a da folha, que se escreve e recolhe na lateral; `leitura`, a da
+    edição, que só se lê; `etapa`, a da etapa da claquete, sempre aberta e com a exibição. */
+export type VarianteDaClaquete = 'leitura' | 'escrita' | 'etapa';
+
 /** A claquete da folha de escrita (#460): o que a `ClaqueteDaEscrita` precisa além dos dados. */
 export interface NaEscrita {
-  /** a lateral parada (D3a): só a pessoa abre e fecha */
-  recolhida: boolean;
-  alternar: () => void;
+  variante: VarianteDaClaquete;
+  /** a lateral parada (D3a): só a pessoa abre e fecha (na etapa, sempre aberta) */
+  recolhida?: boolean;
+  alternar?: () => void;
   /** a claquete se escreve no título: o "trocar" leva a ele (sem ele, a edição, a claquete só se lê) */
   trocar?: () => void;
   /** a duração em `duracaoAlvoSeg` é o palpite do texto ("FECHAR COM 30''"), com o "?" que confirma */
@@ -1045,7 +1050,7 @@ export interface NaEscrita {
   mudarClaquete?: (texto: string) => void;
   /** a atração escolhida não é a do título: a claquete que vai no envio (`para`) troca a do título (`de`) */
   claqueteDaAtracao?: { de: string; para: string };
-  /** P16 (teste de uso, 19/12/2026): a etapa mostra a exibição, o 7º campo que a claquete conta (a data da linha do
+  /** P16 (teste de uso, 19/12/2026): só na etapa, a exibição, o 7º campo que a claquete conta (a data da linha do
       alto, em D/M); mudar aqui muda a data da linha */
   exibicao?: { valor: string; mudar: (dm: string) => void };
 }
@@ -1171,7 +1176,15 @@ const dataDM = (iso: string | undefined) => {
   const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(iso ?? '');
   return m ? `${+m[2]}/${+m[1]}` : '';
 };
-function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite, mudarDuracao, escolherPraca, pracaTravada, pracaPedida, mudarSelo, mudarAtracao, mudarRedator, mudarClaquete, claqueteDaAtracao, exibicao }: { dados: DadosClaquete } & NaEscrita) {
+const NADA = () => undefined;
+function ClaqueteDaEscrita({ dados, ...naEscrita }: { dados: DadosClaquete } & NaEscrita) {
+  const { variante, duracaoPalpite, claqueteDaAtracao } = naEscrita;
+  const etapa = variante === 'etapa';
+  // a leitura não muda nada; a etapa fica sempre aberta e mostra a exibição
+  const { trocar, mudarDuracao, escolherPraca, pracaTravada, pracaPedida, mudarSelo, mudarAtracao, mudarRedator, mudarClaquete } = variante === 'leitura' ? ({} as Partial<NaEscrita>) : naEscrita;
+  const recolhida = etapa ? false : !!naEscrita.recolhida;
+  const alternar = etapa ? NADA : (naEscrita.alternar ?? NADA);
+  const exibicao = etapa ? naEscrita.exibicao : undefined;
   const nome = dados.claquete.trim();
   const duracao = dados.duracaoAlvoSeg ?? null;
   const selo = dados.selo ?? '';
@@ -1212,6 +1225,7 @@ function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite,
   );
   return (
     <MolduraDaClaquete
+      variante={variante}
       classe="claquete-da-escrita"
       recolhida={recolhida}
       alternar={alternar}

@@ -208,6 +208,8 @@ function ClaqueteDaFolha({ editor, recolhido: [recolhida, alternar], meta, autor
   const duracao = useMemo(() => duracaoDaChamada(meta.duracaoAlvoSeg, doc), [meta.duracaoAlvoSeg, doc]);
   const selo = useMemo(() => seloDaChamada(meta.selo, doc), [meta.selo, doc]);
   const escrita: NaEscrita = {
+    // sem o trocar (a edição, o último aprovado), a claquete só se lê
+    variante: trocar ? 'escrita' : 'leitura',
     recolhida,
     alternar,
     trocar,

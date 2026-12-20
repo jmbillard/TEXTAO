@@ -203,6 +203,9 @@ export function telaDoTourDe(tela: TelaDoApp, { cardAberto = false }: { cardAber
       return tela.id && ehDoTour(tela.id) ? null : 'revisao';
     case 'roteiros':
       return !tela.id ? 'roteiros' : tela.envio ? null : 'escrita';
+    // a etapa da claquete: a do Novo roteiro tem o tour dos Roteiros; a do roteiro que veio dela, o da escrita
+    case 'etapa':
+      return tela.id ? 'escrita' : 'roteiros';
     case 'area':
       // a lista do Redator é a dos Roteiros; a do Editor ("Meus roteiros") e o roteiro aberto para ler não têm tour
       return tela.area === 'redator' && !tela.roteiro ? 'roteiros' : null;

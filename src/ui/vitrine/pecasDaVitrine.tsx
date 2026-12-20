@@ -1585,7 +1585,7 @@ export const VITRINE: Record<string, NaVitrine> = {
     variacoes: [
       v('a da revisão, aberta', () => <ClaqueteDaRevisaoNaVitrine />),
       v('a da revisão, recolhida', () => <ClaqueteDaRevisaoNaVitrine recolhidaDeComeco />),
-      v('a da escrita', () => <ComValor inicial={false}>{(r, m) => <Claquete dados={CLAQUETE_DE_EXEMPLO} escrita={{ recolhida: r, alternar: () => m(!r), trocar: nada, duracaoPalpite: false }} />}</ComValor>),
+      v('a da escrita', () => <ComValor inicial={false}>{(r, m) => <Claquete dados={CLAQUETE_DE_EXEMPLO} escrita={{ variante: 'escrita', recolhida: r, alternar: () => m(!r), trocar: nada, duracaoPalpite: false }} />}</ComValor>),
     ],
   },
   ListaDaClaquete: {

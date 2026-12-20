@@ -288,8 +288,7 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
         <Claquete
           dados={dados}
           escrita={{
-            recolhida: false,
-            alternar: () => undefined,
+            variante: 'etapa',
             duracaoPalpite: false,
             mudarDuracao: (seg) => ajustar('duracao', 'duracaoAlvoSeg', seg, `${seg}s`),
             escolherPraca: (sigla) => ajustar('praca', 'praca', sigla, sigla),
