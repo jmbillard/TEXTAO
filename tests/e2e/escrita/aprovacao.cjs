@@ -152,7 +152,8 @@ async function principal() {
     const resumo = bia.p.locator('.resumo-do-mandar');
     await resumo.waitFor();
     assert.match(await resumo.locator('.cfg-escolher-titulo').innerText(), /Falta para mandar\s*1 coisa/);
-    assert.deepEqual(await resumo.locator('.resumo-do-mandar-linha').evaluateAll((ls) => ls.map((l) => l.dataset.linha)), ['praca']);
+    // #610: só a claquete e a praça barram; o resto da claquete que falta vem depois, só como aviso
+    assert.deepEqual(await resumo.locator('.resumo-do-mandar-linha').evaluateAll((ls) => ls.map((l) => l.dataset.linha)), ['praca', 'atracao', 'exibicao', 'duracao', 'classificacao']);
     assert.ok(await resumo.locator('.resumo-do-mandar-mandar').isDisabled(), 'sem a praça, o mandar do resumo fica apagado');
     await semUnha(bia.p, 'o resumo do Mandar');
     await semCheckVerde(bia.p, 'o resumo do Mandar');
