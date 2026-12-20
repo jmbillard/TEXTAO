@@ -69,7 +69,8 @@ const capturar = async (p, nome) => {
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`) });
 };
 const tipos = (p) => p.locator('.texto-escrita > p').evaluateAll((ps) => ps.filter((x) => x.textContent.trim()).map((x) => `${x.dataset.tipo}${x.dataset.confirmado === 'true' ? '' : '?'}`));
-const artesDaLista = (p) => p.locator('.artes-da-escrita .vaga-y:not(.saindo) .arte-linha .txt b').allInnerTexts();
+// as Artes começam recolhidas na lateral (só a pessoa abre): o texto é lido do DOM, não do que aparece
+const artesDaLista = (p) => p.locator('.artes-da-escrita .vaga-y:not(.saindo) .arte-linha .txt b').allTextContents();
 const naFolha = async (p) => {
   await p.waitForURL(/#\/roteiros\/[\w-]+$/);
   await p.waitForSelector('.folha-escrita:not(.chegando) .tipo-na-margem');

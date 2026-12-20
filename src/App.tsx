@@ -761,8 +761,9 @@ export function App() {
       arrasto.current = 0;
       setSoltando(false);
       // a folha de quem escreve cuida do arquivo solto nela (e de o navegador não abri-lo): o vídeo vai para os Arquivos
-      // do roteiro (19/12/2026); antes, este soltar chegava primeiro e mandava o vídeo para a fila
-      if (document.querySelector('main.escrita [data-soltar-aqui]')) return;
+      // do roteiro (19/12/2026); antes, este soltar chegava primeiro e mandava o vídeo para a fila. O começar de fora da
+      // lista de Roteiros também: com o preventDefault daqui, ele tomava o .docx solto por já tratado e não começava nada
+      if (document.querySelector('main.escrita [data-soltar-aqui], [data-soltar-na-janela]')) return;
       e.preventDefault();
       if (zonaPropria()) return;
       receberArquivos([...(e.dataTransfer?.files ?? [])]);

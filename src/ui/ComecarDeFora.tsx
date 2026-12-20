@@ -101,7 +101,8 @@ export function useComecoDeFora({ receber, falhou, soltar, colarNaJanela = false
     return () => window.removeEventListener('paste', colar);
   }, [colarNaJanela]);
 
-  // o arquivo solto em qualquer lugar da tela (a marca `data-soltar-aqui` desliga o soltar da janela, que é da fila)
+  // o arquivo solto em qualquer lugar da tela (a marca `data-soltar-aqui` desliga o soltar da janela, que é da fila; a
+  // `data-soltar-na-janela` diz ao App que este soltar cuida da janela toda e decide o `preventDefault`)
   useEffect(() => {
     if (!soltar) return;
     let dentro = 0;
@@ -155,7 +156,7 @@ export function useComecoDeFora({ receber, falhou, soltar, colarNaJanela = false
   const elemento = (
     <>
       {seletor.elemento}
-      {soltar && <span hidden data-soltar-aqui="" />}
+      {soltar && <span hidden data-soltar-aqui="" data-soltar-na-janela="" />}
       {soltando && !atual.current.recusarSolto?.() && <AvisoDeSoltar texto="O roteiro começa sendo escrito, com os tipos e as artes: .docx, .rtf ou .pdf" />}
     </>
   );
