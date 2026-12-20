@@ -195,6 +195,9 @@ async function lateralQueCabe(navegador, url, tema) {
   await abrirOsCartoes(pg);
   await capturar(pg, `decupagem-${sufixo}-aberta`);
   assert.ok(await pg.locator('.escrita-lado').evaluate((l) => l.hasAttribute('data-mais-alta')), `${sufixo}: a lateral mais alta que a janela`);
+  // abrir os cartões de baixo rola a página até eles
+  await pg.evaluate(() => scrollTo(0, 0));
+  await pg.waitForTimeout(300);
   let m = await lateralERodape(pg);
   assert.ok(m.topo >= 0, `${sufixo}, no topo da página: a lateral começa dentro da janela (${Math.round(m.topo)})`);
   assert.ok(!m.rola, `${sufixo}: a lateral não rola por dentro`);

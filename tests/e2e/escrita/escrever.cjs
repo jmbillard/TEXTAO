@@ -160,7 +160,11 @@ async function aMarinaEscreve(navegador, url) {
   await p.waitForSelector('.ficha-do-texto-arquivo.ficha-em-edicao');
   assert.equal(await fonte(), fonteAntes, 'o clique não troca a fonte da ficha');
   assert.equal(await p.locator('.balao-da-ficha').count(), 0, 'o clique no arquivo edita no lugar, sem o balão');
-  await p.locator('.material-do-roteiro .prod-grupo-chev').click();
+  // abre a lista com o arquivo citado já nela, e espera a seta dizer que abriu (na rodada inteira, com três partes
+  // juntas, a cópia não achava o botão à vista)
+  await p.waitForSelector('.material-do-roteiro .material-item', { state: 'attached' });
+  await p.locator('.material-do-roteiro .prod-grupo-chev[aria-expanded="false"]').click();
+  await p.waitForSelector('.material-do-roteiro .prod-grupo-chev[aria-expanded="true"]');
   await p.locator('.material-do-roteiro .material-item button[aria-label^="Copiar"], .material-do-roteiro .material-item button[title^="Copiar"]').first().click();
   await p.waitForFunction((c) => navigator.clipboard.readText().then((t) => t === c), CAMINHO, { timeout: 3000 });
   await semCheckVerde(p, 'o arquivo e os Arquivos');
