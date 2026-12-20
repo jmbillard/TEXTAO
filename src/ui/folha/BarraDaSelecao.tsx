@@ -70,6 +70,15 @@ function useWorkspaceDecupagem(): boolean {
   return sim;
 }
 
+// o navegador que não guarda (a janela anônima cheia, o armazenamento bloqueado) não quebra a troca; vale até recarregar
+export function guardarFavoritos(lista: string[]) {
+  try {
+    localStorage.setItem(GUARDA, JSON.stringify(lista));
+  } catch {
+    /* sem armazenamento, a escolha fica só nesta aba */
+  }
+}
+
 function lerFavoritos(): string[] {
   try {
     const l = JSON.parse(localStorage.getItem(GUARDA) ?? 'null');
@@ -230,7 +239,7 @@ function Barra({ artigo }: { artigo: HTMLElement }) {
   const trocar = (id: string) =>
     setFavoritos((l) => {
       const novo = l.includes(id) ? l.filter((x) => x !== id) : l.length < MAXIMO ? [...l, id] : l;
-      localStorage.setItem(GUARDA, JSON.stringify(novo));
+      guardarFavoritos(novo);
       return novo;
     });
 
