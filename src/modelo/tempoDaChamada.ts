@@ -196,7 +196,7 @@ export function seloNoTexto(doc: NoJSON): string {
   return '';
 }
 
-const SELOS_DA_CLASSIFICACAO = new Set(['Sem selo', 'Livre', 'A10', 'A12', 'A14', 'A16', 'A18', SELO_A_VERIFICAR]);
+const SELOS_DA_CLASSIFICACAO = new Set(['Livre', 'A10', 'A12', 'A14', 'A16', 'A18', SELO_A_VERIFICAR]);
 
 /** O selo da claquete: o escolhido (um selo de verdade, não o "Com selo" da importação) ou o que o texto traz. */
 export const seloDaChamada = (escolhido: string | undefined, doc: NoJSON) => (escolhido && SELOS_DA_CLASSIFICACAO.has(escolhido) ? escolhido : seloNoTexto(doc));

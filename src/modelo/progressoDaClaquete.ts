@@ -43,6 +43,7 @@ export function camposDaClaquete(meta: Meta, doc: NoJSON, hoje = new Date(), sig
     // 19/12/2026 (Jean): o redator também é dado básico do roteiro; sem ele, a barra não fecha
     { id: 'redator', nome: 'redator', feito: !!meta.redator.trim() },
     { id: 'duracao', nome: 'duração', feito: !!duracaoDaChamada(meta.duracaoAlvoSeg, doc) },
-    { id: 'classificacao', nome: 'classificação', feito: !!seloDaChamada(meta.selo, doc) },
+    // #610: o "Sem selo" escolhido é uma resposta (o selo da chamada continua vazio)
+    { id: 'classificacao', nome: 'classificação', feito: meta.selo === 'Sem selo' || !!seloDaChamada(meta.selo, doc) },
   ];
 }
