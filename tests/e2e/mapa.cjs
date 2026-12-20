@@ -137,7 +137,7 @@ const NAO_SAO_BATERIA = ['tudo', 'mexidas'];
  */
 const COMUNS = ui(
   'BalaoAoPassar', 'BalaoDeEscolha', 'BalaoDeInfo', 'BalaoLigar', 'Biblioteca', 'CaixaQueSobe', 'IconeDoSeletor', 'MenuDeContexto', 'cursores', 'depoisDoClique', 'desfazer', 'faixa', 'gestoNaLista',
-  'icones', 'pecas', 'ponteiros', 'RecomecarADemo', 'RoteiroDaDemonstracao', 'setaCurva', 'tecladoNaTela', 'telasSobDemanda', 'topoQueVolta', 'util', 'vagas', 'volta',
+  'icones', 'msDoToken', 'pecas', 'ponteiros', 'RecomecarADemo', 'RoteiroDaDemonstracao', 'setaCurva', 'tecladoNaTela', 'telasSobDemanda', 'topoQueVolta', 'util', 'vagas', 'volta',
 );
 
 /** As ajudas do `tests/e2e/` que toda bateria usa: mexer num delas leva à rodada completa. O `chegar.cjs` começa pelo `abrir-o-card`. */
