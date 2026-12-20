@@ -33,6 +33,14 @@ const tipos = (e: Editor) => (e.getJSON().content ?? []).map((p) => `${p.attrs?.
 const textos = (e: Editor) => (e.getJSON().content ?? []).map((p) => (p.content ?? []).map((n) => n.text ?? '').join(''));
 
 describe('colar no meio do texto (#195)', () => {
+  it('#610: colar só linhas em branco não quebra nem muda o texto', () => {
+    const e = montar(['NESTE SÁBADO, A BRASA DECIDE.']);
+    e.commands.setTextSelection(e.state.doc.content.size - 1);
+    expect(() => e.view.pasteHTML('<p class=MsoNormal>&nbsp;</p><p class=MsoNormal></p><p class=MsoNormal> </p>')).not.toThrow();
+    expect(() => e.view.pasteText('\n\n\n')).not.toThrow();
+    expect(textos(e)).toEqual(['NESTE SÁBADO, A BRASA DECIDE.']);
+  });
+
   it('as linhas do Word viram trechos, cada um com o tipo adivinhado; o todo sublinhado é arte confirmada', () => {
     const e = montar(['NESTE SÁBADO, A BRASA DECIDE.', '']);
     e.commands.setTextSelection(e.state.doc.content.size - 1);

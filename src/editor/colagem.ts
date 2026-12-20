@@ -35,6 +35,8 @@ export function colagemLinhaALinha(slice: Slice): Slice {
     if (pedacos.length > 1) mudou = true;
     for (const p of pedacos) filhos.push(no.type.create(no.attrs, Fragment.from(p), no.marks));
   });
+  // #610: só linhas em branco: nada a colar (a fatia vazia aberta dos dois lados quebrava a colagem)
+  if (!filhos.length) return Slice.empty;
   return mudou ? new Slice(Fragment.from(filhos), slice.openStart, slice.openEnd) : slice;
 }
 
@@ -72,6 +74,8 @@ export function colagemLimpa(slice: Slice): Slice {
     });
     filhos.push(no.type.create(no.attrs, Fragment.from(pedacos), no.marks));
   });
+  // #610: só linhas em branco: nada a colar (a fatia vazia aberta dos dois lados quebrava a colagem)
+  if (!filhos.length) return Slice.empty;
   return mudou ? new Slice(Fragment.from(filhos), filhos.length === slice.content.childCount ? slice.openStart : Math.min(slice.openStart, 1), filhos.length === slice.content.childCount ? slice.openEnd : Math.min(slice.openEnd, 1)) : slice;
 }
 
