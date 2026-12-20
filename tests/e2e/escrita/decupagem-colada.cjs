@@ -109,19 +109,20 @@ async function colar(pg, { html = '', texto }) {
 
 /** Os trechos com texto da folha: o tipo (com "?" no palpite) e o texto. */
 const trechos = (pg) => pg.locator('.texto-escrita p').evaluateAll((ps) => ps.filter((x) => x.textContent.trim()).map((x) => [`${x.dataset.tipo}${x.dataset.confirmado === 'true' ? '' : '?'}`, x.textContent]));
-/** Os TCs da Decupagem, na ordem: o TC e o texto do item numa linha (ao lado, com o "trecho N de M" no fim; na folha que
-    sobe, sem ele). */
+/** Os TCs da Decupagem, na ordem: o TC e o texto do item numa linha (ao lado, com o "N de M" no fim; na folha que sobe,
+    sem ele). */
 const tcs = (pg, onde) => pg.locator(`${onde} .decupagem-tcs [data-tc]`).evaluateAll((bs) => bs.map((b) => [b.dataset.tc, b.innerText.replace(/\s+/g, ' ').trim()]));
 
 /** A decupagem do documento na lista: a imagem, a fala com quem fala, a origem com o ponto e o intervalo pela entrada. */
 async function listaDoDocumento(pg, onde, sufixo) {
   const lidos = await tcs(pg, onde);
   assert.deepEqual(lidos.map(([tc]) => tc), ['00:00:02:00', '00:01:50:00', '00:02:10:00', '00:03:59:00', '00:08:23:18'], `${sufixo}: um TC por linha, na ordem do material, sem o 10.000 (${JSON.stringify(lidos)})`);
-  assert.match(lidos[0][1], /00:02 Fogo acendendo na churrasqueira(?: trecho|$)/, `${sufixo}: a imagem`);
-  assert.match(lidos[1][1], /01:50 Eu treinei o ano inteiro para esta final\. Seu Arlindo(?: trecho|$)/, `${sufixo}: a fala com quem fala`);
-  assert.match(lidos[2][1], /02:10 Valeu a pena\. Seu Arlindo(?: trecho|$)/, `${sufixo}: o intervalo com quem fala`);
-  assert.match(lidos[3][1], /03:59 Eu volto amanhã\. Fulana(?: trecho|$)/, `${sufixo}: a origem com o ponto vale para a fala de baixo`);
-  assert.match(lidos[4][1], /00:08:23:18 Plano aberto do palco(?: trecho|$)/, `${sufixo}: o intervalo da imagem, pela entrada`);
+  // P39: o TC inteiro, com a saída quando o texto dá ("entrada – saída"), e a conta da lista ao lado (na folha que sobe, sem ela)
+  assert.match(lidos[0][1], /^00:00:02:00 Fogo acendendo na churrasqueira(?: 1 de 5)?$/, `${sufixo}: a imagem`);
+  assert.match(lidos[1][1], /^00:01:50:00 Eu treinei o ano inteiro para esta final\. Seu Arlindo(?: 2 de 5)?$/, `${sufixo}: a fala com quem fala`);
+  assert.match(lidos[2][1], /^00:02:10:00 – 00:02:14:00 Valeu a pena\. Seu Arlindo(?: 3 de 5)?$/, `${sufixo}: o intervalo com quem fala`);
+  assert.match(lidos[3][1], /^00:03:59:00 Eu volto amanhã\. Fulana(?: 4 de 5)?$/, `${sufixo}: a origem com o ponto vale para a fala de baixo`);
+  assert.match(lidos[4][1], /^00:08:23:18 – 00:08:29:20 Plano aberto do palco(?: 5 de 5)?$/, `${sufixo}: o intervalo da imagem`);
 }
 
 /** A tela do roteiro (a revisão) com a decupagem: o negrito de quem fala é o nome, nunca o "00:" do TC de saída. */
@@ -163,8 +164,8 @@ async function planilhaCerta(pg, onde, sufixo) {
   ], `${sufixo}: um trecho por linha da planilha`);
   const lidos = await tcs(pg, onde);
   assert.deepEqual(lidos.map(([tc]) => tc), ['00:00:02:00', '00:01:50:00', '00:12:41:08'], `${sufixo}: um TC por linha`);
-  assert.match(lidos[1][1], /Eu treinei o ano inteiro para esta final\. Seu Arlindo(?: trecho|$)/, `${sufixo}: quem fala, da coluna do meio`);
-  assert.match(lidos[2][1], /00:12:41:08 Plano aberto da churrasqueira(?: trecho|$)/, `${sufixo}: o intervalo, da primeira e da segunda coluna`);
+  assert.match(lidos[1][1], /^00:01:50:00 Eu treinei o ano inteiro para esta final\. Seu Arlindo(?: 2 de 3)?$/, `${sufixo}: quem fala, da coluna do meio`);
+  assert.match(lidos[2][1], /^00:12:41:08 – 00:12:44:02 Plano aberto da churrasqueira(?: 3 de 3)?$/, `${sufixo}: o intervalo, da primeira e da segunda coluna`);
 }
 
 async function noComputador(navegador, s, tema) {
