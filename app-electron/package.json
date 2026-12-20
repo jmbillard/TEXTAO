@@ -1,0 +1,95 @@
+{
+  "name": "promeiro-app",
+  "productName": "PROMeiro",
+  "version": "0.1.2",
+  "private": true,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "description": "O PROMeiro no computador",
+  "main": "principal.cjs",
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "scripts": {
+    "interface": "cd .. && node scripts/preparar-ocr.mjs && npx vite build --config app-electron/interface/vite.config.ts",
+    "abrir": "node scripts/configurar.mjs && electron .",
+    "gerar": "npm run interface && node scripts/configurar.mjs && electron-builder --win --mac --linux && node scripts/manifesto.mjs",
+    "gerar:win": "npm run interface && node scripts/configurar.mjs && electron-builder --win && node scripts/manifesto.mjs",
+    "gerar:mac": "npm run interface && node scripts/configurar.mjs && electron-builder --mac && node scripts/manifesto.mjs",
+    "gerar:linux": "npm run interface && node scripts/configurar.mjs && electron-builder --linux && node scripts/manifesto.mjs",
+    "test": "node --test testes/*.test.cjs",
+    "publicar": "node scripts/publicar.mjs"
+  },
+  "build": {
+    "appId": "io.github.jmbillard.promeiro",
+    "productName": "PROMeiro",
+    "copyright": "PROMeiro",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "principal.cjs",
+      "configuracao.cjs",
+      "atualizacao.cjs",
+      "ponte.cjs",
+      "paginas/**",
+      "gerado/**",
+      "interface-gerada/**",
+      "package.json"
+    ],
+    "asar": true,
+    "publish": null,
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
+    },
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icone.png"
+    },
+    "portable": {
+      "artifactName": "PROMeiro.exe"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "PROMeiro-mac-${arch}.zip",
+      "icon": "build/icone.png",
+      "category": "public.app-category.productivity",
+      "identity": "-",
+      "hardenedRuntime": false
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "PROMeiro-linux-${arch}.AppImage",
+      "icon": "build/icone.png",
+      "category": "Office"
+    }
+  }
+}
