@@ -314,7 +314,13 @@ function Decupagem({ roteiro, artigo, arquivos }: { roteiro: string; artigo: HTM
       '1': () => marcar(true),
       '0': () => marcar(false),
     };
-    const f = acao[e.key.toLowerCase()];
+    // com o Shift, o J e o L andam de 5 em 5 segundos, parados
+    const comShift: Record<string, () => void> = {
+      j: () => (parar(), ir(agora - 5)),
+      l: () => (parar(), ir(agora + 5)),
+    };
+    const k = e.key.toLowerCase();
+    const f = (e.shiftKey && comShift[k]) || acao[k];
     if (!f || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault();
     f();
@@ -608,7 +614,7 @@ function Decupagem({ roteiro, artigo, arquivos }: { roteiro: string; artigo: HTM
               <kbd>J</kbd>
               <kbd>K</kbd>
               <kbd>L</kbd>
-              <span title="J toca para trás e L para a frente (de novo, mais rápido); K e o espaço param; as setas andam um quadro; Home e End vão ao começo e ao fim">para trás · parar · para a frente</span>
+              <span title="J toca para trás e L para a frente (de novo, mais rápido); com Shift, andam 5 segundos; K e o espaço param; as setas andam um quadro; Home e End vão ao começo e ao fim">para trás · parar · para a frente</span>
             </p>
           )}
         </div>

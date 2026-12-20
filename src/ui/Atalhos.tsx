@@ -67,7 +67,7 @@ const LINHAS: Record<Tela, { titulo: string; linhas: Linha[] }> = {
       [`${atalho('Alt-Shift-↑')} ${atalho('Alt-Shift-↓')}`, 'Sobe ou desce o trecho (nas Colunas, a linha inteira)'],
       [atalho('Mod-s'), 'Grava agora'],
       [atalho('Mod-f'), 'Busca no texto; Enter vai ao próximo, Esc fecha'],
-      [atalho('Mod-h'), 'Busca e substitui'],
+      [atalho('Mod-Shift-h'), 'Busca e substitui'],
       [`${atalho('Alt-1')} ${atalho('Alt-2')} ${atalho('Alt-3')}`, 'Troca o workspace: Decupagem, Escrita, Revisão (as setas também andam no seletor da Dock)'],
     ],
   },

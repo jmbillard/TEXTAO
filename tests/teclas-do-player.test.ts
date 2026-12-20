@@ -1,0 +1,48 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, createElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { DecupagemDoZero } from '../src/ui/folha/DecupagemDoZero';
+
+/* As teclas do player da Decupagem (#610): o Shift com o J e o L anda de 5 em 5 segundos, como diz a lista de atalhos.
+   Nome e caminho inventados. */
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let raiz: Root | null = null;
+afterEach(() => {
+  act(() => raiz?.unmount());
+  raiz = null;
+  document.body.innerHTML = '';
+  delete document.documentElement.dataset.prWorkspace;
+  vi.restoreAllMocks();
+});
+
+const montar = () => {
+  document.documentElement.dataset.prWorkspace = 'decupagem';
+  // o vídeo que o navegador abre: o soltar na tela guarda o arquivo pelo nome
+  const solto = new Event('drop');
+  Object.defineProperty(solto, 'dataTransfer', { value: { files: [new File(['x'], 'cena.mp4', { type: 'video/mp4' })] } });
+  window.dispatchEvent(solto);
+  URL.createObjectURL = () => 'blob:cena';
+  URL.revokeObjectURL = () => {};
+  const artigo = document.createElement('article');
+  document.body.append(artigo);
+  raiz = createRoot(artigo);
+  act(() => raiz!.render(createElement(DecupagemDoZero, { roteiro: 'r1', artigo, arquivos: () => [{ nome: 'cena.mp4', caminho: '\\\\srv\\bruto\\cena.mp4' }] })));
+  return artigo;
+};
+const tecla = (artigo: HTMLElement, key: string, shiftKey: boolean) =>
+  act(() => void artigo.querySelector('.pr-decup')!.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true })));
+
+describe('as teclas do player da Decupagem', () => {
+  it('Shift+L avança 5 segundos; Shift+J volta 5', () => {
+    const artigo = montar();
+    const video = artigo.querySelector('video')!;
+    vi.spyOn(video, 'pause').mockImplementation(() => {});
+    tecla(artigo, 'L', true);
+    tecla(artigo, 'L', true);
+    expect(video.currentTime).toBe(10);
+    tecla(artigo, 'J', true);
+    expect(video.currentTime).toBe(5);
+  });
+});

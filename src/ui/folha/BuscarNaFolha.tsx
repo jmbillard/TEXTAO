@@ -205,7 +205,7 @@ function Buscar({ artigo }: { artigo: HTMLElement }) {
       }
       setAberta(true);
       setTrocando((v) => v || comTroca);
-      // P9 (teste de uso, 19/12/2026): o Ctrl+H abre com o cursor no "Substituir por"; o Ctrl+F, no buscar, selecionado
+      // P9 (teste de uso, 19/12/2026): o Ctrl+Shift+H abre com o cursor no "Substituir por"; o Ctrl+F, no buscar, selecionado
       requestAnimationFrame(() => {
         campo.current?.select();
         const alvo = comTroca ? raiz.current?.querySelector<HTMLInputElement>('input[aria-label="Substituir por"]') : campo.current;
@@ -225,7 +225,8 @@ function Buscar({ artigo }: { artigo: HTMLElement }) {
       if (!mod || e.altKey || deOutroCampo || !artigo.isConnected) return;
       // pela tecla física também (no Mac com o teclado de outra língua, o "f" pode vir com outra letra)
       const k = e.code === 'KeyF' ? 'f' : e.code === 'KeyH' ? 'h' : e.key.toLowerCase();
-      if (k !== 'f' && k !== 'h') return;
+      // o Substituir é só o Ctrl+Shift+H (no Mac, o Cmd+H esconde o navegador)
+      if (k !== 'f' && !(k === 'h' && e.shiftKey)) return;
       e.preventDefault();
       abrir(k === 'h');
     };
