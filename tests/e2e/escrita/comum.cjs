@@ -92,4 +92,6 @@ async function modoFolha(p, ligar) {
 /** A transição da página (a entrada e a saída da Folha) acabou: enquanto ela anda, o clique vai para a página toda. */
 const transicaoParada = (p) => p.waitForFunction(() => !document.getAnimations().some((a) => a.effect?.pseudoElement?.startsWith('::view-transition')));
 
-module.exports = { LIA, MARINA, ENV_CADASTROS, artesAbertas, buscarEm, modoFolha, novoRoteiroNaEscrita, pracaDaClaquete, subirEscrita, transicaoParada, verComo, RAIZ };
+/** Mostra uma lista ao lado da folha pelo ícone da Dock, aberta ("Mostrar a lista X") ou recolhida ("Mostrar X"). */
+const mostrarLista = (p, nome) => p.locator(`[data-peca-nova="DockDoEditor"] button:is([aria-label="Mostrar a lista ${nome}"], [aria-label="Mostrar ${nome}"])`).first().click();
+module.exports = { LIA, MARINA, ENV_CADASTROS, artesAbertas, buscarEm, modoFolha, mostrarLista, novoRoteiroNaEscrita, pracaDaClaquete, subirEscrita, transicaoParada, verComo, RAIZ };
