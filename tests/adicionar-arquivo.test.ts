@@ -131,7 +131,8 @@ describe('o popup do arquivo', () => {
     expect(dados()).toMatchObject({ Tamanho: '8,2 GB', Duração: '0:42', Resolução: '1920 × 1080' });
     escrever('\\\\srv-ficticio\\PROMO\\OUTRA\\CENA_01.mov');
     act(() => botao('Gravar').click());
-    expect(editar).toHaveBeenCalledWith(expect.objectContaining({ nome: 'CENA_01.mov' }), '\\\\srv-ficticio\\PROMO\\OUTRA\\CENA_01.mov', expect.objectContaining({ tamanho: 8_200_000_000 }));
+    // P39 (20/12/2026): com as citações do mesmo caminho (a lista mostra uma linha por caminho)
+    expect(editar).toHaveBeenCalledWith(expect.objectContaining({ nome: 'CENA_01.mov' }), '\\\\srv-ficticio\\PROMO\\OUTRA\\CENA_01.mov', expect.objectContaining({ tamanho: 8_200_000_000 }), [expect.objectContaining({ nome: 'CENA_01.mov' })]);
   });
 
   it('a lixeira de cada arquivo manda aquele arquivo', () => {
@@ -139,6 +140,46 @@ describe('o popup do arquivo', () => {
     const b = caixa.querySelector<HTMLButtonElement>('.material-tirar')!;
     expect(b.getAttribute('aria-label')).toBe('Tirar CENA_01.mov da lista');
     act(() => b.click());
-    expect(tirar).toHaveBeenCalledWith(expect.objectContaining({ nome: 'CENA_01.mov' }));
+    expect(tirar).toHaveBeenCalledWith(expect.objectContaining({ nome: 'CENA_01.mov' }), [expect.objectContaining({ nome: 'CENA_01.mov' })]);
+  });
+
+  it('P38: vários arquivos de uma vez abrem um popup depois do outro', () => {
+    montar();
+    act(() => {
+      const input = caixa.querySelector<HTMLInputElement>('input[type="file"]')!;
+      Object.defineProperty(input, 'files', { value: [umArquivo('A.mov', 10), umArquivo('B.mov', 20)], configurable: true });
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    // o botão da lista escolhe um; o largar em cima da lista leva os dois
+    act(() => raiz.render(createElement(MaterialDoRoteiro, { arquivos, recolhida: false, alternar: () => {}, ir: () => {}, avisar: () => {}, adicionar: { pasta: '', gravar }, editar, tirar })));
+    const nome = () => janela()?.querySelector('.dialogo-do-arquivo-nome')?.textContent;
+    expect(nome()).toBe('A.mov');
+    act(() => botao('Cancelar').click());
+    act(() => {
+      const corpo = caixa.querySelector<HTMLElement>('.material-corpo')!;
+      const e = new Event('drop', { bubbles: true, cancelable: true });
+      Object.assign(e, { dataTransfer: { types: ['Files'], files: [umArquivo('C.mov', 10), umArquivo('D.mov', 20)] } });
+      corpo.dispatchEvent(e);
+    });
+    expect(nome()).toBe('C.mov');
+    act(() => botao('Cancelar').click());
+    expect(nome()).toBe('D.mov');
+    act(() => botao('Cancelar').click());
+    expect(janela()).toBeNull();
+  });
+
+  it('P39: o mesmo caminho citado duas vezes é uma linha só, com "2 trechos"; o clique vai a um trecho de cada vez', () => {
+    const duas = arquivosDosTextos(['MATERIAL: \\\\srv-ficticio\\PROMO\\NOVELA\\CENA_01.mov', 'De novo \\\\srv-ficticio\\PROMO\\NOVELA\\CENA_01.mov']);
+    expect(duas).toHaveLength(2);
+    const ir = vi.fn();
+    act(() => raiz.render(createElement(MaterialDoRoteiro, { arquivos: duas, recolhida: false, alternar: () => {}, ir, avisar: () => {}, tirar })));
+    expect(caixa.querySelectorAll('.material-item')).toHaveLength(1);
+    expect(caixa.querySelector('.material-vezes')!.textContent).toBe('2 trechos');
+    const ir1 = caixa.querySelector<HTMLButtonElement>('.material-ir')!;
+    act(() => ir1.click());
+    act(() => ir1.click());
+    expect(ir.mock.calls.map(([a]) => a.trecho)).toEqual([0, 1]);
+    act(() => caixa.querySelector<HTMLButtonElement>('.material-tirar')!.click());
+    expect(tirar.mock.calls[0][1]).toHaveLength(2);
   });
 });

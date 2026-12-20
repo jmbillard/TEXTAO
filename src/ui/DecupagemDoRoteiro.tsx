@@ -5,7 +5,7 @@ import type { Node as NoPM } from '@tiptap/pm/model';
 import { blocosDaDecupagem } from '../modelo/blocosDaDecupagem';
 import { estadoDaDecupagem } from '../modelo/estadoDasListas';
 import { medidasDoA4 } from '../modelo/folhaDoRoteiro';
-import { decupagemDoTexto, tcCurto, textoDoTc, trechosComTexto, type TcDaDecupagem, type TrechoDaFolha } from '../modelo/decupagem';
+import { decupagemDoTexto, textoDoTc, trechosComTexto, type TcDaDecupagem, type TrechoDaFolha } from '../modelo/decupagem';
 import { decupagemDaEdicao, type GrupoDaDecupagem, type LinhaDaDecupagem } from '../modelo/materialDoRoteiro';
 import type { NoJSON } from '../modelo/tipos';
 import { tipoDoTrecho } from '../modelo/trecho';
@@ -331,7 +331,7 @@ export type OrigemDoTc = (t: TcDaDecupagem) => { origem: string; origemIncerta: 
  * (a fala com quem fala, ou a imagem em itálico) e "2×" quando se repete; o clique leva ao trecho. O TC que entra abre a
  * vaga dele, o que sai fecha (as `Vagas`).
  * @param arrasta o arrasto do TC para a folha (quem escreve)
- * @param comTrecho "trecho N de M" (no cartão da lateral; a folha que sobe não mostra)
+ * @param comTrecho "N de M", a conta dos itens da lista (no cartão da lateral; a folha que sobe não mostra)
  * @param origem a origem embaixo do TC (a vista da edição)
  * @param depois roda antes de ir ao trecho (a folha que sobe fecha)
  */
@@ -367,7 +367,10 @@ export function ListaDosTcs({ editor, lida, arrasta = false, comTrecho = false, 
                 }}
               >
                 <BolinhaDeEstado estado={t.vezes > 0 ? 'ok' : 'entrada'} />
-                <code className="decupagem-tc-tempo">{t.escrito || tcCurto(t.tc)}</code>
+                {/* P39 (teste de uso, 20/12/2026): sempre o TC inteiro, com a saída quando o texto dá ("entrada – saída") */}
+                <code className="decupagem-tc-tempo" title={t.escrito ? `Escrito "${t.escrito}" no texto` : undefined}>
+                  {t.saida ? `${t.tc} – ${t.saida}` : t.tc}
+                </code>
                 <span className="decupagem-tc-oque">
                   {t.oque && <span className={t.tipo === 'imagem' ? 'decupagem-tc-imagem' : undefined}>{quebraNasBarras(t.oque)}</span>}
                   {t.quem && <small>{t.quem}</small>}
@@ -382,9 +385,10 @@ export function ListaDosTcs({ editor, lida, arrasta = false, comTrecho = false, 
                       )}
                     </small>
                   )}
-                  {comTrecho && (
+                  {/* P39: a conta é a dos itens desta lista (antes, "trecho 3 de 7" contava as linhas da folha) */}
+                  {comTrecho && lida.tcs.length > 1 && (
                     <small>
-                      trecho {t.trecho} de {lida.trechos}
+                      {lida.tcs.indexOf(t) + 1} de {lida.tcs.length}
                     </small>
                   )}
                 </span>

@@ -217,6 +217,8 @@ function posNoParagrafo(no: NoPM, onde: number, n: number): number {
 /** O aviso de quando o texto mudou desde a lista e a citação não está mais onde estava (nada muda no texto). */
 const NAO_ACHEI = (nome: string) => `Não achei ${nome} no texto: ele mudou. Confira o trecho e tente de novo.`;
 /** O texto ainda tem a citação no mesmo lugar (a conferência antes de apagar: o texto pode ter mudado desde a lista). */
+/** As citações no texto, da última para a primeira (quem muda o texto vai de trás para a frente). */
+const deTrasParaAFrente = (todas: readonly ItemDosArquivos[]) => todas.filter((c) => c.citado).sort((x, y) => y.trecho - x.trecho || y.ini - x.ini);
 const citacaoNoLugar = (texto: string, a: ArquivoDoRoteiro) => fichasDoTexto(texto).some((f) => f.tipo === 'arquivo' && f.ini === a.ini && f.fim === a.fim);
 
 /** O Material da edição, aberto de começo, com o ponto de montagem deste computador; para quem escreve e lê, os
@@ -258,17 +260,22 @@ function MaterialDoLado({ editor, edicao = false, avisar, meta, mudarMeta }: { e
   };
   // o lápis do item (19/12/2026): o caminho novo troca a citação no texto (o nome sem pasta ganha a pasta) e os dados
   // mudam de chave com ele; o registrado muda na lista, citado ou não
-  const editar = (a: ItemDosArquivos, caminho: string, dados: DadosDoArquivo) => {
-    if (a.citado) {
-      const achado = trechosComPosicao(editor.state.doc)[a.trecho];
-      const texto = achado ? textoDoParagrafo(achado.no) : '';
-      if (!achado || !citacaoNoLugar(texto, a)) return avisar(NAO_ACHEI(a.nome));
-      if (texto.slice(a.ini, a.fim) !== caminho) {
+  // P39 (20/12/2026): a lista mostra o mesmo caminho numa linha só; o caminho novo troca todas as citações dele
+  const editar = (a: ItemDosArquivos, caminho: string, dados: DadosDoArquivo, todas: readonly ItemDosArquivos[] = [a]) => {
+    const citadas = deTrasParaAFrente(todas);
+    if (citadas.length) {
+      const posicoes = trechosComPosicao(editor.state.doc);
+      const tr = closeHistory(editor.state.tr);
+      for (const c of citadas) {
+        const achado = posicoes[c.trecho];
+        const texto = achado ? textoDoParagrafo(achado.no) : '';
+        if (!achado || !citacaoNoLugar(texto, c)) return avisar(NAO_ACHEI(c.nome));
+        if (texto.slice(c.ini, c.fim) === caminho) continue;
         // entre aspas, o caminho novo fica entre elas; solto, ganha aspas se o texto não o ler inteiro
-        const entreAspas = /["“]/.test(texto[a.ini - 1] ?? '') && /["”]/.test(texto[a.fim] ?? '');
-        const tr = closeHistory(editor.state.tr).insertText(entreAspas ? caminho : caminhoParaOTexto(caminho), posNoParagrafo(achado.no, achado.onde, a.ini), posNoParagrafo(achado.no, achado.onde, a.fim));
-        editor.view.dispatch(tr);
+        const entreAspas = /["“]/.test(texto[c.ini - 1] ?? '') && /["”]/.test(texto[c.fim] ?? '');
+        tr.insertText(entreAspas ? caminho : caminhoParaOTexto(caminho), posNoParagrafo(achado.no, achado.onde, c.ini), posNoParagrafo(achado.no, achado.onde, c.fim));
       }
+      if (tr.docChanged) editor.view.dispatch(tr);
     }
     if (!mudarMeta) return;
     if (!a.registrado) return mudarMeta({ arquivos: dadosComOCaminhoNovo(meta?.arquivos, a.caminho, caminho, dados.tamanho || dados.miniatura ? dados : undefined) });
@@ -280,16 +287,25 @@ function MaterialDoLado({ editor, edicao = false, avisar, meta, mudarMeta }: { e
   const decupagem = (lista: readonly ArquivoDoRoteiro[], origens = meta?.origensDosTcs) => decupagemDaEdicao(editor.getJSON() as NoJSON, lista, origens).filter((l): l is LinhaDaDecupagem => 'n' in l);
   // tirar da lista (19/12/2026): o registrado sai da lista e a citação sai do texto, com um espaço vizinho (o trecho que
   // fica vazio sai todo, um passo só do desfazer). Os TCs que tinham este arquivo como origem ficam marcados no texto
-  const tirar = (a: ItemDosArquivos) => {
+  const tirar = (a: ItemDosArquivos, todas: readonly ItemDosArquivos[] = [a]) => {
     const antes = decupagem(arquivos);
-    if (a.citado) {
-      const achado = trechosComPosicao(editor.state.doc)[a.trecho];
-      const texto = achado ? textoDoParagrafo(achado.no) : '';
-      if (!achado || !citacaoNoLugar(texto, a)) return avisar(NAO_ACHEI(a.nome));
-      const corte = oQueTirarDoTrecho(texto, a.ini, a.fim);
+    const citadas = deTrasParaAFrente(todas);
+    if (citadas.length) {
+      // as citações do mesmo caminho saem juntas, num passo só do desfazer, de trás para a frente (as posições de antes
+      // continuam valendo)
+      const posicoes = trechosComPosicao(editor.state.doc);
       const tr = closeHistory(editor.state.tr);
-      if (corte.vazio && editor.state.doc.childCount > 1) tr.delete(achado.onde, achado.onde + achado.no.nodeSize);
-      else tr.delete(posNoParagrafo(achado.no, achado.onde, corte.ini), posNoParagrafo(achado.no, achado.onde, corte.fim));
+      let linhas = editor.state.doc.childCount;
+      for (const c of citadas) {
+        const achado = posicoes[c.trecho];
+        const texto = achado ? textoDoParagrafo(achado.no) : '';
+        if (!achado || !citacaoNoLugar(texto, c)) return avisar(NAO_ACHEI(c.nome));
+        const corte = oQueTirarDoTrecho(texto, c.ini, c.fim);
+        if (corte.vazio && linhas > 1) {
+          tr.delete(achado.onde, achado.onde + achado.no.nodeSize);
+          linhas--;
+        } else tr.delete(posNoParagrafo(achado.no, achado.onde, corte.ini), posNoParagrafo(achado.no, achado.onde, corte.fim));
+      }
       editor.view.dispatch(tr.scrollIntoView());
     }
     const dadosDepois = { ...meta?.arquivos };
@@ -298,7 +314,8 @@ function MaterialDoLado({ editor, edicao = false, avisar, meta, mudarMeta }: { e
     const perdidos = tcsQuePerdemAOrigem(antes, depois, a.nome);
     if (mudarMeta) mudarMeta({ ...(a.registrado ? { arquivos: dadosDepois } : {}), ...(perdidos.length ? { tcsSemArquivo: [...(meta?.tcsSemArquivo ?? []).filter((x) => !perdidos.some((p) => p.tc === x.tc)), ...perdidos] } : {}) });
     const tcs = perdidos.length ? `; ${perdidos.length === 1 ? 'o TC dele ficou marcado' : `os ${perdidos.length} TCs dele ficaram marcados`}` : '';
-    avisar(a.citado ? `${a.nome} saiu da lista e do texto${tcs}. Ctrl+Z traz o texto de volta.` : `${a.nome} saiu da lista${tcs}.`);
+    const doTexto = citadas.length > 1 ? `de ${citadas.length} trechos do texto` : 'do texto';
+    avisar(citadas.length ? `${a.nome} saiu da lista e ${doTexto}${tcs}. Ctrl+Z traz o texto de volta.` : `${a.nome} saiu da lista${tcs}.`);
   };
   // a marca dos TCs sem arquivo: a lista da meta, sem os arquivos que estão no texto agora
   const semArquivo = useMemo(() => (meta?.tcsSemArquivo ?? []).filter((x) => !arquivos.some((a) => a.nome === x.arquivo)), [meta?.tcsSemArquivo, arquivos]);

@@ -210,18 +210,21 @@ article > [data-peca-nova='DecupagemDoZero'] { margin: 0 0 18px; }
 .pr-decup-abrir { display: grid; justify-items: center; gap: 8px; padding: 16px; border: 0; background: none; color: color-mix(in srgb, var(--marca-letra) 70%, transparent); font: 500 13px/1.3 var(--sans); cursor: pointer; border-radius: 8px; }
 .pr-decup-abrir:is(:hover, :focus-visible) { color: var(--marca-letra); }
 .pr-decup-lado { display: grid; gap: 10px; align-content: start; min-width: 0; }
-.pr-decup-arquivos { display: flex; flex-wrap: wrap; gap: 4px; }
+.pr-decup-arquivos { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+/* P38: o "+ Outro vídeo" no fim da fileira dos materiais, com 28 px de alvo */
+.pr-decup-outro { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 4px; font: 500 12px/1.3 var(--sans); }
 .pr-decup-arquivo { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 9px; border: 1px solid var(--regua-forte); border-radius: 999px; background: none; color: var(--tinta2); font: 500 12px/1.3 var(--mono); cursor: pointer; }
 .pr-decup-arquivo[aria-checked='true'] { background: var(--tinta); border-color: var(--tinta); color: var(--papel); }
 .pr-decup-um { margin: 0; font: 500 12.5px/1.3 var(--mono); color: var(--tinta2); overflow-wrap: anywhere; }
 .pr-decup-agora { display: flex; align-items: baseline; gap: 8px; margin: 0; }
 .pr-decup-tc { font: 500 26px/1.1 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; color: var(--tinta); }
 .pr-decup-total { font: 400 12px/1.2 var(--mono); color: var(--tinta3); }
-.pr-decup-io { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.pr-decup-campo { display: grid; gap: 4px; }
-.pr-decup-campo [class~='botao-texto'] { position: relative; justify-self: start; display: inline-flex; align-items: center; gap: 6px; padding: 0; font: 600 12px/1.3 var(--sans); }
-/* P25 (teste de uso, 19/12/2026): o alvo do clique com 28 px de altura (o rótulo continua pequeno) */
-.pr-decup-campo [class~='botao-texto']::after { content: ''; position: absolute; inset: -6px -4px; }
+/* P40 (teste de uso, 20/12/2026): "Marcar entrada I" com cara de botão e 28 px de altura, ao lado do campo do TC; os
+   dois botões numa coluna só, para os campos começarem juntos */
+.pr-decup-io { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.pr-decup-campo { display: contents; }
+.pr-decup-io .pr-decup-marcar { display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; box-sizing: border-box; height: 28px; min-height: 28px; padding: 0 8px 0 10px; font: 500 12.5px/1 var(--sans); white-space: nowrap; }
+.pr-decup-io .pr-decup-campo input { box-sizing: border-box; height: 28px; padding-block: 0; }
 .pr-decup-campo input { width: 100%; min-width: 0; padding: 6px 8px; border: 1px solid var(--regua-forte); border-radius: 8px; background: var(--papel); color: var(--tinta); font: 500 13px/1.3 var(--mono); font-variant-numeric: tabular-nums; }
 .pr-decup-acoes { display: flex; align-items: center; gap: 10px; }
 .pr-decup-acoes [class~='botao'] { display: inline-flex; align-items: center; gap: 6px; }
@@ -241,7 +244,9 @@ article > [data-peca-nova='DecupagemDoZero'] { margin: 0 0 18px; }
 .pr-decup-marca[data-qual='saida']::after { content: 'O'; right: 4px; }
 .pr-decup-cabeca { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--tinta); pointer-events: none; }
 .pr-decup-trechos { margin: 0; padding: 0; list-style: none; display: grid; }
-.pr-decup-trecho { display: grid; grid-template-columns: 22px auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--regua); }
+.pr-decup-trecho { display: grid; grid-template-columns: 22px auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px; padding: 6px 4px; border-top: 1px solid var(--regua); outline: none; }
+/* P26: a lista é uma parada só do Tab; o trecho de agora ganha o contorno */
+.pr-decup-trecho:focus-visible { box-shadow: inset 0 0 0 2px var(--ultra); border-radius: 8px; }
 .pr-decup-trecho[draggable='true'] { cursor: grab; }
 .pr-decup-trecho:not([data-usar]) { opacity: 0.62; }
 .pr-decup-trecho:not([data-usar]) .pr-decup-tcs { color: var(--tinta3); }
@@ -255,6 +260,16 @@ article > [data-peca-nova='DecupagemDoZero'] { margin: 0 0 18px; }
 .pr-decup-estado[aria-pressed='true'] { border-color: transparent; background: var(--ok-fundo); color: var(--ok); }
 .pr-decup-no-texto { font: 500 11.5px/1.3 var(--sans); color: var(--ok); padding: 0 6px; }
 article > [data-peca-nova='DecupagemDoZero']:not(:has(.pr-decup)) { display: none; }
+/* P17 (teste de uso, 20/12/2026): sem vídeo, a Decupagem é uma faixa fina acima da folha; o texto começa no alto */
+.pr-decup[data-faixa] { gap: 6px; padding: 4px 10px; border-radius: 10px; }
+.pr-decup-faixa { display: flex; align-items: center; gap: 12px; min-height: 32px; min-width: 0; }
+.pr-decup-abrir-faixa { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; font: 500 13px/1.3 var(--sans); }
+.pr-decup-faixa-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px/1.3 var(--mono); color: var(--tinta3); }
+.pr-decup-ver-trechos { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; margin-left: auto; font: 500 12.5px/1.3 var(--sans); }
+/* P26: o trecho levado ao texto ganha uma marca por cima por um instante, para mostrar onde entrou */
+.pr-decup-entrou { position: absolute; z-index: 5; border-radius: 6px; pointer-events: none; background: color-mix(in srgb, var(--ok) 22%, transparent); animation: pr-decup-entrou 1.6s var(--suave) forwards; }
+@keyframes pr-decup-entrou { 0%, 45% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pr-decup-entrou { animation: none; background: none; outline: 2px solid var(--ok); } }
 
 
 

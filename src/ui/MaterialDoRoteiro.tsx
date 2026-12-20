@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { caminhoParaOTexto, caminhoProposto, chaveDoTamanho, EVENTO_DO_MATERIAL_SOLTO, tamanhoDoMaterial, tamanhoNaTela, type ItemDosArquivos, type MaterialSolto } from '../modelo/arquivoAdicionado';
 import type { DadosDoArquivo } from '../modelo/tipos';
@@ -80,10 +80,11 @@ interface Props<T extends Item> {
   adicionar?: { pasta: string; gravar: (caminho: string, dados: DadosDoArquivo) => void };
   /** quem escreve: citar o item no texto, no lugar do cursor (o arrastar para a folha, quem solta trata) */
   citar?: (a: T) => void;
-  /** quem escreve: o lápis do item reabre o popup; o caminho novo troca a citação no texto */
-  editar?: (a: T, caminho: string, dados: DadosDoArquivo) => void;
-  /** quem escreve: tirar o arquivo da lista (e a citação do texto, o Ctrl+Z traz de volta) */
-  tirar?: (a: T) => void;
+  /** quem escreve: o lápis do item reabre o popup; o caminho novo troca as citações no texto (`todas`, as do mesmo
+      caminho, que a lista mostra numa linha só) */
+  editar?: (a: T, caminho: string, dados: DadosDoArquivo, todas: readonly T[]) => void;
+  /** quem escreve: tirar o arquivo da lista (e as citações do texto, `todas`; o Ctrl+Z traz de volta) */
+  tirar?: (a: T, todas: readonly T[]) => void;
 }
 
 /** O adicionar arquivo (19/12/2026): o botão abre o seletor do sistema; o arquivo escolhido (ou largado em cima da
@@ -118,8 +119,31 @@ const pastasDe = (arquivos: readonly Item[]) => [...new Set(arquivos.filter((a) 
 export function MaterialDoRoteiro<T extends Item>({ arquivos, edicao, recolhida, alternar, ir, avisar, dados, adicionar, citar, editar, tirar }: Props<T>) {
   const montagem = edicao?.montagem ?? '';
   // o popup do arquivo (19/12/2026): o escolhido agora (adicionar) ou o item da lista (editar)
-  const [aberto, setAberto] = useState<{ arquivo: File } | { item: T } | null>(null);
-  const escolher = (arquivo: File) => setAberto({ arquivo });
+  const [aberto, setAberto] = useState<{ arquivo: File } | { item: T; todas: readonly T[] } | null>(null);
+  // P38 (teste de uso, 20/12/2026): vários vídeos de uma vez (o "Abrir o vídeo" da Decupagem, o arrastar): um popup
+  // depois do outro, na ordem em que vieram
+  const fila = useRef<File[]>([]);
+  const abertoAgora = useRef(aberto);
+  abertoAgora.current = aberto;
+  const escolher = (arquivo: File) => {
+    if (abertoAgora.current) fila.current.push(arquivo);
+    else setAberto((abertoAgora.current = { arquivo }));
+  };
+  const fechar = () => {
+    const proximo = fila.current.shift();
+    setAberto((abertoAgora.current = proximo ? { arquivo: proximo } : null));
+  };
+  // P39 (teste de uso, 20/12/2026): um item por caminho; o mesmo arquivo citado em dois trechos é uma linha só, com
+  // "2 trechos", e o clique vai a um trecho de cada vez
+  const grupos = useMemo(() => {
+    const porCaminho = new Map<string, T[]>();
+    for (const a of arquivos) {
+      const k = chaveDoTamanho(a.caminho);
+      porCaminho.set(k, [...(porCaminho.get(k) ?? []), a]);
+    }
+    return [...porCaminho.values()];
+  }, [arquivos]);
+  const [vez, setVez] = useState<Record<string, number>>({});
   const [sobre, setSobre] = useState(false);
   // 19/12/2026: o subtítulo diz o tamanho do material (os adicionados) e o que ainda pede algo (a confirmar, sem pasta,
   // repetidos) ou em quantas pastas ele está
@@ -155,14 +179,13 @@ export function MaterialDoRoteiro<T extends Item>({ arquivos, edicao, recolhida,
       if (!comArquivo(e)) return;
       e.preventDefault();
       setSobre(false);
-      const f = e.dataTransfer.files[0];
-      if (f) escolher(f);
+      for (const f of e.dataTransfer.files) escolher(f);
     },
   };
   return (
     <CartaoQueRecolhe
       className="material-do-roteiro"
-      n={arquivos.length}
+      n={grupos.length}
       palavras={['arquivo', 'arquivos']}
       rotulo={edicao ? 'Material' : 'Arquivos'}
       bloco
@@ -181,7 +204,15 @@ export function MaterialDoRoteiro<T extends Item>({ arquivos, edicao, recolhida,
       <div className="material-corpo" data-sobre={sobre ? '' : undefined} {...largar}>
       {arquivos.length ? (
         <ul className="material-lista">
-          {arquivos.map((a) => {
+          {grupos.map((todas) => {
+            const a = todas[0];
+            const citadas = todas.filter((x) => x.citado !== false);
+            const k = chaveDoTamanho(a.caminho);
+            const irAUma = () => {
+              const i = (vez[k] ?? 0) % citadas.length;
+              ir(citadas[i]);
+              setVez((v) => ({ ...v, [k]: i + 1 }));
+            };
             const copiavel = comMontagem(a.caminho, montagem);
             const naFrente = copiavel !== a.caminho ? copiavel.slice(0, copiavel.length - a.caminho.length) : '';
             const pasta = pastaDe(a);
@@ -202,14 +233,15 @@ export function MaterialDoRoteiro<T extends Item>({ arquivos, edicao, recolhida,
                 <button
                   type="button"
                   className="material-ir"
-                  title={citado ? `Ir ao trecho: ${a.caminho}` : `${a.caminho}: ainda não está no texto`}
-                  onClick={() => (citado ? ir(a) : editar && setAberto({ item: a }))}
+                  title={citado ? (citadas.length > 1 ? `Ir ao próximo trecho com ${a.nome}` : `Ir ao trecho: ${a.caminho}`) : `${a.caminho}: ainda não está no texto`}
+                  onClick={() => (citado ? irAUma() : editar && setAberto({ item: a, todas }))}
                 >
                   <Icone nome={a.semPasta || /\.\w{2,4}$/.test(a.nome) ? 'arquivo' : 'pasta'} tam={14} traco={1.9} />
                   <span className="material-nome">
                     {a.nome}
                     {tamanho ? <small className="material-tamanho">{tamanhoNaTela(tamanho)}</small> : null}
                     {!citado && <small className="material-fora">fora do texto</small>}
+                    {citadas.length > 1 && <small className="material-vezes">{citadas.length} trechos</small>}
                   </span>
                   {pasta && (
                     <small className="material-caminho">
@@ -236,12 +268,12 @@ export function MaterialDoRoteiro<T extends Item>({ arquivos, edicao, recolhida,
                   </button>
                 )}
                 {editar && (
-                  <button type="button" className="botao-icone pequeno material-editar" aria-label={`Editar ${a.nome}`} title="Editar: a miniatura, os dados e o caminho na rede" onClick={() => setAberto({ item: a })}>
+                  <button type="button" className="botao-icone pequeno material-editar" aria-label={`Editar ${a.nome}`} title="Editar: a miniatura, os dados e o caminho na rede" onClick={() => setAberto({ item: a, todas })}>
                     <Icone nome="lapis" tam={13} traco={2} />
                   </button>
                 )}
                 {tirar && (
-                  <button type="button" className="botao-icone pequeno material-tirar" aria-label={`Tirar ${a.nome} da lista`} title={citado ? 'Tirar da lista e do texto (Ctrl+Z traz o texto de volta)' : 'Tirar da lista'} onClick={() => tirar(a)}>
+                  <button type="button" className="botao-icone pequeno material-tirar" aria-label={`Tirar ${a.nome} da lista`} title={citado ? 'Tirar da lista e do texto (Ctrl+Z traz o texto de volta)' : 'Tirar da lista'} onClick={() => tirar(a, todas)}>
                     <Icone nome="lixo" tam={13} traco={2} />
                   </button>
                 )}
@@ -263,10 +295,11 @@ export function MaterialDoRoteiro<T extends Item>({ arquivos, edicao, recolhida,
                 dados={{ nome: aberto.arquivo.name, tamanho: aberto.arquivo.size, tipo: aberto.arquivo.type || undefined, modificado: aberto.arquivo.lastModified || undefined }}
                 caminho={caminhoProposto(adicionar.pasta, aberto.arquivo.name)}
                 referencias={pastasDe(arquivos)}
-                fechar={() => setAberto(null)}
+                key={`${aberto.arquivo.name}:${aberto.arquivo.lastModified}`}
+                fechar={fechar}
                 gravar={(caminho, d) => {
                   adicionar.gravar(caminho, d);
-                  setAberto(null);
+                  fechar();
                 }}
               />
             )
@@ -275,10 +308,10 @@ export function MaterialDoRoteiro<T extends Item>({ arquivos, edicao, recolhida,
                 dados={dados?.[chaveDoTamanho(aberto.item.caminho)] ?? { nome: aberto.item.nome, tamanho: 0 }}
                 caminho={aberto.item.caminho}
                 referencias={pastasDe(arquivos)}
-                fechar={() => setAberto(null)}
+                fechar={fechar}
                 gravar={(caminho, d) => {
-                  editar(aberto.item, caminho, d);
-                  setAberto(null);
+                  editar(aberto.item, caminho, d, aberto.todas);
+                  fechar();
                 }}
               />
             )),

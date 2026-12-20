@@ -166,4 +166,14 @@ describe('a Decupagem do roteiro', () => {
     }
     expect(textoDoTc(decupagemDoTexto(trechos(['03:00 Clara Dias: Nosso banco', 'sonora']))[0])).toBe('03:00 Clara Dias: Nosso banco');
   });
+
+  it('P39 (teste de uso, 20/12/2026): o trecho que a decupagem leva é um item só, entrada e saída, sem o recorte', () => {
+    const lidos = decupagemDoTexto(
+      trechos(['Ele olha pela janela, 00:00:01:00 a 00:00:03:12, em "\\\\srv\\bruto\\cena 1.mp4"', 'edicao'], ['00:00:05:00 a 00:00:07:00, em C:\\a\\b.mp4', 'edicao']),
+    ).map((t) => [t.tc, t.saida, t.oque]);
+    expect(lidos).toEqual([
+      ['00:00:01:00', '00:00:03:12', 'Ele olha pela janela'],
+      ['00:00:05:00', '00:00:07:00', ''],
+    ]);
+  });
 });
