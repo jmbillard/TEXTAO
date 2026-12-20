@@ -11,6 +11,9 @@ const DIVIDIR: Linha = [atalho('Mod-Shift-Enter'), 'dividir colunas', 'Nas colun
 const ARTE: Linha = [atalho('Mod-u'), 'marcar arte', 'Arte: o selecionado ou, sem seleção, o trecho todo'];
 const COMENTAR: Linha = [ATALHO_DE_COMENTAR, 'comentar', 'Comenta o trecho selecionado'];
 const BUSCAR: Linha = [atalho('Mod-f'), 'buscar', 'Buscar na folha'];
+const SO_A_FOLHA: Linha = [atalho('Mod-Shift-l'), 'só a folha', 'Folha: só a folha, com a cara do .docx (de novo, sai)'];
+/** O que vale para quem só lê o roteiro: o resto mexe no texto. */
+const DE_QUEM_LE: ReadonlySet<Linha> = new Set([COMENTAR, BUSCAR, SO_A_FOLHA]);
 const DO_WORKSPACE: Record<string, Linha[]> = {
   decupagem: [['/', 'timecode e arquivo', 'O / abre os comandos: /timecode marca o TC, /arquivo traz um material da lista'], DIVIDIR, BUSCAR],
   escrita: [
@@ -20,11 +23,12 @@ const DO_WORKSPACE: Record<string, Linha[]> = {
     DIVIDIR,
     COMENTAR,
   ],
-  revisao: [BUSCAR, [atalho('Mod-Shift-h'), 'substituir', 'Buscar e substituir'], COMENTAR, [atalho('Mod-Shift-l'), 'só a folha', 'Folha: só a folha, com a cara do .docx (de novo, sai)']],
+  revisao: [BUSCAR, [atalho('Mod-Shift-h'), 'substituir', 'Buscar e substituir'], COMENTAR, SO_A_FOLHA],
 };
 
 const lerWorkspace = () => document.documentElement.dataset.prWorkspace ?? 'escrita';
 const lerColunas = () => document.querySelector('.texto-escrita')?.getAttribute('data-visao') === 'colunas';
+const lerSoLe = () => document.querySelector('.texto-escrita')?.getAttribute('contenteditable') === 'false';
 /** O Ctrl+Enter diz o que faz agora (P3 e P18 do teste de uso, 19/12/2026): "mandar" com o Mandar para aprovar à vista,
     "enviar" com o Enviar (o aprovado), e some quando nenhum dos dois está (em aprovação). */
 const lerMandar = (): Linha | null =>
@@ -38,15 +42,17 @@ function Atalhos() {
   const [ws, setWs] = useState(lerWorkspace);
   const [colunas, setColunas] = useState(lerColunas);
   const [mandar, setMandar] = useState(lerMandar);
+  const [soLe, setSoLe] = useState(lerSoLe);
   useEffect(() => {
-    const o = new MutationObserver(() => (setWs(lerWorkspace()), setColunas(lerColunas()), setMandar((m) => (m?.[1] === lerMandar()?.[1] ? m : lerMandar()))));
-    o.observe(document.documentElement, { attributes: true, subtree: true, childList: true, attributeFilter: ['data-pr-workspace', 'data-visao'] });
+    const o = new MutationObserver(() => (setWs(lerWorkspace()), setColunas(lerColunas()), setSoLe(lerSoLe()), setMandar((m) => (m?.[1] === lerMandar()?.[1] ? m : lerMandar()))));
+    o.observe(document.documentElement, { attributes: true, subtree: true, childList: true, attributeFilter: ['data-pr-workspace', 'data-visao', 'contenteditable'] });
     return () => o.disconnect();
   }, []);
   return (
     <>
       {[...(DO_WORKSPACE[ws] ?? DO_WORKSPACE.escrita), ...(ws === 'escrita' && mandar ? [mandar] : [])]
-        .filter((l) => colunas || !l[3])
+        // quem só lê não vê os atalhos de escrever (o "/", o Tab, a arte, o dividir)
+        .filter((l) => (colunas || !l[3]) && (!soLe || DE_QUEM_LE.has(l)))
         .map(([tecla, nome, dica]) => (
         <span key={nome} className="pr-atalho-do-rodape" title={dica}>
           <kbd>{tecla}</kbd> {nome}
