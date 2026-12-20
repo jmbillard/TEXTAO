@@ -69,4 +69,24 @@ async function novoRoteiroNaEscrita(p) {
   await p.evaluate(() => document.querySelector('[data-dock-workspace="escrita"]').click());
 }
 
-module.exports = { LIA, MARINA, ENV_CADASTROS, artesAbertas, buscarEm, novoRoteiroNaEscrita, pracaDaClaquete, subirEscrita, RAIZ };
+/**
+ * O Texto · Colunas mora na Dock (a Dock na web, 19/12): o seletor de baixo do título fica escondido com ela. O `toque`
+ * usa o dedo em vez do clique.
+ */
+async function verComo(p, ver, { toque = false } = {}) {
+  const botao = p.locator(`[data-dock-ver="${ver}"]`);
+  await (toque ? botao.tap() : botao.click());
+  await p.waitForSelector(`.texto-escrita[data-visao="${ver}"]`);
+}
+
+/** O modo Folha entra e sai pelo expandir no canto da folha (a Dock na web, 19/12): o "Sair da Folha" do app saiu. */
+async function modoFolha(p, ligar) {
+  await p.locator(`.pr-expandir[aria-pressed="${!ligar}"]`).click();
+  await p.waitForSelector(ligar ? '.folha-escrita.modo-folha' : '.folha-escrita:not(.modo-folha)');
+  await transicaoParada(p);
+}
+
+/** A transição da página (a entrada e a saída da Folha) acabou: enquanto ela anda, o clique vai para a página toda. */
+const transicaoParada = (p) => p.waitForFunction(() => !document.getAnimations().some((a) => a.effect?.pseudoElement?.startsWith('::view-transition')));
+
+module.exports = { LIA, MARINA, ENV_CADASTROS, artesAbertas, buscarEm, modoFolha, novoRoteiroNaEscrita, pracaDaClaquete, subirEscrita, transicaoParada, verComo, RAIZ };

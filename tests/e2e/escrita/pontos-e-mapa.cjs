@@ -4,8 +4,8 @@
 // A Marina abre um roteiro longo (fictício) no computador, no claro e no escuro. A folha leva os pontos finos (não as
 // fibras) e cada linha de texto cai numa fileira, no texto corrido, nas colunas e nas páginas A4; sem a textura do
 // papel, a folha fica lisa. O minimapa fica fora da folha, à esquerda, cobre a folha inteira (do título ao fim) e a
-// janela segue a rolagem no quadro seguinte, sem transição. O "···" tem a linha "Folha" com Páginas | Contínua: começa
-// em Contínua, as páginas valem só no texto corrido e a escolha fica guardada. Abaixo de 1360 px o minimapa sai; no
+// janela segue a rolagem no quadro seguinte, sem transição. A Dock tem a Folha com Páginas | Contínua: começa em
+// Contínua, as páginas valem no texto e nas colunas e a escolha fica guardada. Abaixo de 1360 px o minimapa sai; no
 // celular, nem minimapa nem páginas. Impressa, a página não leva borda nem sombra.
 //
 // Nomes e textos fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
@@ -14,7 +14,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { LIA, MARINA, subirEscrita } = require('./comum.cjs');
+const { LIA, MARINA, modoFolha, subirEscrita, verComo } = require('./comum.cjs');
 const { esquemasDaRodada } = require('../variantes.cjs');
 
 const CAPTURAS = process.env.CAPTURAS || '';
@@ -123,11 +123,8 @@ async function abrir(navegador, url, opcoes) {
 }
 
 const fundo = (p) => p.locator('.folha-escrita').evaluate((e) => getComputedStyle(e).backgroundImage);
-const abrirOMenu = async (p) => {
-  await p.locator('.escrita-menu .mais-acoes').click();
-  await p.locator('.escrita-menu .menu').waitFor();
-};
-const fecharOMenu = (p) => p.keyboard.press('Escape');
+/** Páginas | Contínua mora na Dock (a Dock na web, 19/12); a linha da folha do "···" fica escondida com ela. */
+const folhaDaDock = (p) => p.locator('[data-dock-folha]');
 
 async function noComputador(navegador, url, tema) {
   const sufixo = tema === 'dark' ? 'escuro' : 'claro';
@@ -151,34 +148,23 @@ async function noComputador(navegador, url, tema) {
   await p.evaluate(() => scrollTo(0, 0));
 
   // as colunas: cada coluna num ponto, cada linha numa fileira
-  await p.locator('.escrita-ver-seletor button[data-ver="colunas"]').click();
-  await p.waitForFunction(() => document.querySelector('.texto-escrita')?.getAttribute('data-visao') === 'colunas');
+  await verComo(p, 'colunas');
   await p.waitForTimeout(700);
   assert.deepEqual(await foraDaGrade(p, '.folha-escrita'), [], `${sufixo}: nas colunas, cada linha numa fileira de pontos`);
-  // nas colunas, a folha também escolhe Páginas | Contínua (19/12/2026), sem a nota de antes
-  await abrirOMenu(p);
-  assert.equal(await p.locator('.folha-no-menu .folha-do-texto').count(), 1, `${sufixo}: nas colunas, o menu tem a escolha da folha`);
-  assert.equal(await p.locator('.folha-no-menu-nota').count(), 0, `${sufixo}: nas colunas, sem a nota de folha contínua`);
-  await fecharOMenu(p);
-  await p.locator('.escrita-ver-seletor button[data-ver="texto"]').click();
-  await p.waitForFunction(() => document.querySelector('.texto-escrita')?.getAttribute('data-visao') !== 'colunas');
+  // nas colunas, a folha também escolhe Páginas | Contínua (19/12/2026)
+  assert.equal(await folhaDaDock(p).count(), 2, `${sufixo}: nas colunas, a Dock tem a escolha da folha`);
+  await verComo(p, 'texto');
 
   // a vista Folha (o documento) sem pontos, e o minimapa sai
-  await p.locator('.escrita-ver-seletor button[data-ver="folha"]').click();
-  await p.waitForSelector('.folha-escrita.modo-folha');
-  await p.waitForTimeout(500);
+  await modoFolha(p, true);
   assert.ok(!/radial-gradient/.test(await fundo(p)), `${sufixo}: na vista Folha, sem pontos`);
   assert.equal(await p.locator('.minimapa-trilho.fora').count(), 1, `${sufixo}: na vista Folha, o minimapa sai`);
-  await p.locator('.sair-da-folha button.botao').click();
-  await p.waitForSelector('.folha-escrita:not(.modo-folha)');
+  await modoFolha(p, false);
 
-  // Páginas | Contínua no "···": começa em Contínua; Páginas põe as páginas, com os pontos alinhados em cada uma
-  await abrirOMenu(p);
-  const linha = p.locator('.folha-no-menu');
-  assert.equal((await linha.locator('[aria-checked="true"]').innerText()).trim(), 'Contínua', `${sufixo}: a folha começa em Contínua`);
-  await capturar(p, `menu-da-folha-${sufixo}`);
-  await linha.getByRole('radio', { name: 'Páginas' }).click();
-  await fecharOMenu(p);
+  // Páginas | Contínua na Dock: começa em Contínua; Páginas põe as páginas, com os pontos alinhados em cada uma
+  assert.equal(await folhaDaDock(p).and(p.locator('[aria-checked="true"]')).getAttribute('aria-label'), 'Contínua', `${sufixo}: a folha começa em Contínua`);
+  await capturar(p, `folha-na-dock-${sufixo}`);
+  await p.locator('[data-dock-folha="a4"]').click();
   await p.waitForFunction(() => document.querySelectorAll('.folha-escrita .folhas-a4-fundo .folha-a4').length > 1);
   await p.waitForTimeout(900);
   assert.deepEqual(await foraDaGrade(p, '.folha-escrita'), [], `${sufixo}: nas páginas, cada linha numa fileira de pontos da página dela`);
@@ -194,9 +180,7 @@ async function noComputador(navegador, url, tema) {
   await p.reload();
   await p.waitForSelector('.folha-escrita:not(.chegando)');
   await p.waitForFunction(() => document.querySelectorAll('.folha-escrita .folhas-a4-fundo .folha-a4').length > 1, null, { timeout: 10000 });
-  await abrirOMenu(p);
-  await p.locator('.folha-no-menu').getByRole('radio', { name: 'Contínua' }).click();
-  await fecharOMenu(p);
+  await p.locator('[data-dock-folha="unica"]').click();
   await p.waitForFunction(() => !document.querySelector('.folha-escrita .folhas-a4-fundo'));
   assert.deepEqual(erros, [], `${sufixo}: sem erro na página`);
   await ctx.close();
@@ -215,13 +199,11 @@ async function semTextura(navegador, url, api) {
 }
 
 async function semMapa(navegador, url) {
-  // abaixo de 1360 px, o minimapa sai; a escolha das páginas continua no "···" (a partir de 1280)
+  // abaixo de 1360 px, o minimapa sai; a escolha das páginas continua na Dock (a partir de 1280)
   {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1280, height: 800 } });
     assert.equal(await p.locator('.minimapa-roteiro').isVisible(), false, '1280: sem o minimapa');
-    await abrirOMenu(p);
-    assert.equal(await p.locator('.folha-no-menu').count(), 1, '1280: o "···" com a linha da folha');
-    await fecharOMenu(p);
+    assert.equal(await folhaDaDock(p).count(), 2, '1280: a Dock com a escolha da folha');
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), '1280: nada rola para o lado');
     assert.deepEqual(erros, [], '1280: sem erro na página');
     await ctx.close();
@@ -230,7 +212,7 @@ async function semMapa(navegador, url) {
   const { devices } = require('playwright');
   const { ctx, p, erros } = await abrir(navegador, url, { ...devices['iPhone 13'] });
   assert.equal(await p.locator('.minimapa-trilho').count(), 0, 'celular: sem o minimapa');
-  assert.equal(await p.locator('.folha-no-menu').count(), 0, 'celular: sem a escolha das páginas');
+  assert.equal(await folhaDaDock(p).count(), 0, 'celular: sem a escolha das páginas');
   assert.deepEqual(await foraDaGrade(p, '.folha-escrita'), [], 'celular: cada linha numa fileira de pontos');
   await capturar(p, 'pontos-celular-claro');
   assert.deepEqual(erros, [], 'celular: sem erro na página');
@@ -248,7 +230,7 @@ async function principal() {
     for (const tema of esquemasDaRodada()) await noComputador(navegador, s.url, tema);
     await semTextura(navegador, s.url, s.api);
     await semMapa(navegador, s.url);
-    console.log('ok: os pontos na grade do texto, o minimapa fora da folha seguindo a rolagem e as páginas no "···"');
+    console.log('ok: os pontos na grade do texto, o minimapa fora da folha seguindo a rolagem e as páginas na Dock');
   } finally {
     await navegador.close();
     await s.descer();
