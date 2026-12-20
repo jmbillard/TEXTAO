@@ -179,7 +179,7 @@ export function Atalhos({ tela, comenta = true }: { tela: Tela; /** sem ele, a l
           <div className="atalhos-fundo" onClick={() => setAberto(false)}>
             <div className="atalhos-cartao" role="dialog" aria-label={`Atalhos: ${t.titulo}`} onClick={(e) => e.stopPropagation()}>
               <h2>
-                Atalhos <span>{t.titulo}</span>
+                Atalhos <span>{naDecupagem ? 'Decupagem' : t.titulo}</span>
               </h2>
               {grupos.map((g, i) => (
                 <Fragment key={g.titulo ?? i}>
