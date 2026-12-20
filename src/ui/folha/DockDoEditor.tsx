@@ -48,7 +48,8 @@ const LISTAS: { id: string; nome: string; icone: NomeIcone; acha: (el: Element) 
   { id: 'arquivos', nome: 'Arquivos', icone: 'pasta', acha: (el) => tem(el, '.material-do-roteiro') },
   { id: 'tempo', nome: 'Tempo', icone: 'relogio', acha: (el) => tem(el, '.cartao-do-tempo') },
   { id: 'artes', nome: 'Artes', icone: 'arte', acha: (el) => tem(el, '.artes-da-escrita') },
-  { id: 'decupagem', nome: 'Decupagem', icone: 'decupagem', acha: (el) => tem(el, '.decupagem-na-lateral') },
+  // abaixo de 1000 px, a edição tem a tabela no lugar da lista: é a mesma Decupagem, com o mesmo ícone na Dock
+  { id: 'decupagem', nome: 'Decupagem', icone: 'decupagem', acha: (el) => tem(el, '.decupagem-na-lateral, .decupagem-da-edicao') },
 ];
 const listaDe = (el: Element) => LISTAS.find((l) => l.acha(el))?.id;
 
