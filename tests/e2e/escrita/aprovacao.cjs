@@ -24,7 +24,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { escolherNoBalao, valorDoBalao, opcoesDoBalao, semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
 
-const { LIA, MARINA, pracaDaClaquete, subirEscrita } = require('./comum.cjs');
+const { LIA, MARINA, modoFolha, pracaDaClaquete, subirEscrita } = require('./comum.cjs');
 let chromium;
 let devices;
 try {
@@ -237,8 +237,8 @@ async function principal() {
     await semUnha(lia.p, 'a faixa do aprovador na Folha');
     await semCheckVerde(lia.p, 'a faixa do aprovador na Folha');
     await capturar(lia.p, '03b-aprovador-na-folha-computador-escuro');
-    // para comentar, sai da Folha
-    await lia.p.locator('.sair-da-folha .botao.primario').click();
+    // para comentar, sai da Folha pelo expandir no canto da folha (#610: a barra "Sair da Folha" deu lugar a ele)
+    await modoFolha(lia.p, false);
     await lia.p.waitForSelector('.pagina-escrita:not(.modo-folha)');
     await selecionar(lia.p, 'UM SÓ TÍTULO');
     await lia.p.keyboard.press('Control+Alt+KeyM');
@@ -322,7 +322,7 @@ async function principal() {
     assert.ok((await lia.p.evaluate(() => window.__acesas)).includes('1'), 'a mudança acende');
     await semUnha(lia.p, 'as mudanças no texto');
     await capturar(lia.p, '06a-aprovador-mudancas-computador-escuro');
-    await lia.p.locator('.sair-da-folha .botao.primario').click();
+    await modoFolha(lia.p, false);
     await lia.p.waitForSelector('.pagina-escrita:not(.modo-folha)');
     // #433: quem aprova vê a praça e a troca antes de aprovar; a Produção nasce na Entrada dela
     assert.equal(await valorDoBalao(await praca(lia.p)), 'RJ', 'o aprovador vê a praça');
