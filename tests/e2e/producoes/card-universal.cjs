@@ -117,7 +117,7 @@ async function osAnexos({ p, painel, funcao, tela, tema, nome, trelloFalso, capt
  * (a lista, o link, o negrito), salva sozinha (guardada em markdown), e a caixinha desfaz o texto inteiro de uma vez. A
  * seção fica recolhida de início, com a primeira linha. O editor também escreve. Nada vai ao Trello.
  */
-async function aDescricao({ p, painel, funcao, nome, db, festaId, chamadasAoTrello, capturar }) {
+async function aDescricao({ p, painel, funcao, nome, db, festaId, chamadasAoTrello, capturar, reabrir }) {
   const guardada = () => db.prepare('SELECT descricao FROM producoes WHERE id = ?').get(festaId).descricao;
   const esperarGuardada = async (esperado) => {
     for (let i = 0; i < 60 && guardada() !== esperado; i++) await p.waitForTimeout(100);
@@ -174,6 +174,29 @@ async function aDescricao({ p, painel, funcao, nome, db, festaId, chamadasAoTrel
     await painel.locator('.cu-tempo-caixa .lt-item', { hasText: 'editou a descrição' }).first().waitFor({ state: 'attached' });
     await painel.getByRole('button', { name: 'Linha do tempo', exact: true }).click();
     await painel.locator('.cu-gaveta:not(.aberta)').waitFor({ state: 'attached' });
+    // apagar tudo e começar uma lista ("- ") numa descrição que já existia (o card aberto de novo, sem o "+ descrição"):
+    // o salvamento de 700 ms guarda o vazio, mas o campo fica com o foco; só sair dele em branco tira o bloco
+    await p.reload();
+    await reabrir();
+    // o editor desce sob demanda (#477): espera o de verdade, no lugar do texto de enquanto chega
+    await campo.waitFor();
+    await p.locator('.cu-descricao-destaque .cu-descricao-editar').click();
+    await p.waitForFunction(() => document.activeElement?.classList.contains('cu-descricao-texto'));
+    await p.keyboard.press('ControlOrMeta+a');
+    await p.keyboard.type('- ');
+    await esperarGuardada('');
+    await p.waitForTimeout(300);
+    assert.equal(await p.evaluate(() => !!document.activeElement?.classList.contains('cu-descricao-texto')), true, `${nome}: o campo da descrição em branco continua com o foco depois de salvar`);
+    const cabecaDoCard = await painel.locator('.cu-cabeca').boundingBox();
+    await p.mouse.click(cabecaDoCard.x + 4, cabecaDoCard.y + cabecaDoCard.height - 4);
+    await painel.locator('[data-secao="descricao"]').waitFor({ state: 'detached', timeout: 5000 });
+    // de volta, para o editor achar a descrição
+    await painel.getByRole('button', { name: '+ descrição' }).click();
+    await p.waitForFunction(() => document.activeElement?.classList.contains('cu-descricao-texto'));
+    await p.keyboard.type('Atenção ao **logo novo** ');
+    await p.keyboard.press('Enter');
+    await p.keyboard.type('- usar a versão clara');
+    await esperarGuardada('Atenção ao **logo novo**\n\n- usar a versão clara');
   } else {
     // o editor também escreve: o bloco em destaque, no topo, com o texto, e ele acrescenta
     const secao = painel.locator('.cu-descricao-destaque');
@@ -648,7 +671,7 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
           }
         }
         await osAnexos({ p, painel, funcao, tela, tema, nome, trelloFalso, capturar: (o) => capturarOCard(p, `${n++}-${o}-${nome}`) });
-        if (tela === 'computador' && tema === 'light') await aDescricao({ p, painel, funcao, nome, db, festaId, chamadasAoTrello, capturar: (o) => capturarOCard(p, `${n++}-${o}-${nome}`) });
+        if (tela === 'computador' && tema === 'light') await aDescricao({ p, painel, funcao, nome, db, festaId, chamadasAoTrello, capturar: (o) => capturarOCard(p, `${n++}-${o}-${nome}`), reabrir: abrirAFesta });
         await aDescricaoNaColuna({ p, painel, nome, tela, capturar: tela === 'tablet' ? null : (o) => capturarOCard(p, `${n++}-${o}-${nome}`) });
         if (celular) {
           await semRolagemDeLado(p, `${nome}: o card`);

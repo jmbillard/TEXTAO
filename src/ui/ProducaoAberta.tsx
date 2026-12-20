@@ -85,7 +85,7 @@ import { ajusteCom, caminhosVazios, type QualCaminho, type SubpastaDaSaida } fro
 import { ondeVaiOTituloDoTexto } from '../modelo/exportar';
 import { AnexosDoCard } from './AnexosDoCard';
 import { adiantarTela, DescricaoDoCard } from './telasSobDemanda';
-import { descricaoEmBranco } from '../modelo/descricaoEmBranco';
+import { descricaoOuNada } from '../modelo/descricaoEmBranco';
 import { lembraASecao, ORDEM, type FuncaoNoCard, type SecaoDoCard } from '../modelo/secoesDoCard';
 import { arranjoDoCard, colunasDoCorpo } from '../modelo/arranjoDoCard';
 import { useCabecaDoCard } from './cabecaDoCard';
@@ -691,8 +691,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   };
   const salvarDescricao = (escrita: string, desfazendo = false) => {
     // em branco (só espaços, a lista vazia) é sem descrição: guarda o vazio, nunca os espaços
-    const md = descricaoEmBranco(escrita) ? '' : escrita;
-    if (!desfazendo && md === (descricaoEmBranco(lida?.descricao) ? '' : (lida?.descricao ?? ''))) return;
+    const md = descricaoOuNada(escrita);
+    if (!desfazendo && md === descricaoOuNada(lida?.descricao)) return;
     if (!desfazendo) descricaoDeAntes.current ??= lida?.descricao ?? '';
     const antes = descricaoDeAntes.current ?? '';
     if (desfazendo) descricaoDeAntes.current = null;
@@ -917,7 +917,12 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
      recolhido); sem descrição, nada */
   /* 19/12/2026: a descrição em branco (aberta e deixada sem escrever, ou só com espaços, até a que já estava guardada
      assim) é sem descrição: ao sair do campo, o bloco some e volta o "+ descrição" */
-  const textoDaDescricao = descricaoEmBranco(comAsArtes?.descricao) ? '' : (comAsArtes?.descricao ?? '');
+  const textoDaDescricao = descricaoOuNada(comAsArtes?.descricao);
+  /* enquanto se escreve, o bloco fica, mesmo em branco (o salvamento de 700 ms guarda o vazio): só some ao sair do campo
+     em branco */
+  const sairDaDescricao = (md: string) => {
+    if (!descricaoOuNada(md)) setEscrevendoDescricao(false);
+  };
   const temDescricao = !!textoDaDescricao || escrevendoDescricao;
   const blocoDaDescricao = temDescricao && (
     <section className="cu-descricao-destaque" data-secao="descricao" aria-labelledby="cu-rotulo-descricao">
@@ -934,7 +939,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       </div>
       {/* #477: o editor da Descrição (tiptap e o markdown) desce sob demanda; enquanto chega, o texto como está */}
       <Suspense fallback={<DescricaoEnquantoChega valor={textoDaDescricao} editavel={podeAlteracao} />}>
-        <DescricaoDoCard valor={textoDaDescricao} salvar={podeAlteracao ? salvarDescricao : undefined} focar={escrevendoDescricao} sair={(md) => descricaoEmBranco(md) && setEscrevendoDescricao(false)} />
+        <DescricaoDoCard valor={textoDaDescricao} salvar={podeAlteracao ? salvarDescricao : undefined} focar={escrevendoDescricao} entrar={() => setEscrevendoDescricao(true)} sair={sairDaDescricao} />
       </Suspense>
     </section>
   );

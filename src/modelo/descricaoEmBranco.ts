@@ -12,3 +12,6 @@ export function descricaoEmBranco(md: string | null | undefined): boolean {
     .replace(/(\*\*|__|\*|_|`)\s*\1/g, '');
   return !sem.replace(/[\s\u00a0\\]/g, '');
 }
+
+/** A Descrição como se guarda e se mostra: a em branco vira ''. */
+export const descricaoOuNada = (md: string | null | undefined): string => (descricaoEmBranco(md) ? '' : (md ?? ''));
