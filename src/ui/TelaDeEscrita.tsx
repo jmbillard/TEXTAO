@@ -671,7 +671,9 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         pararPino: estadoDaFolha.pararPino,
         comentarNoTrecho,
         comentarOTexto,
+        dock: estadoDaFolha.dock,
         mapa: estadoDaFolha.mapa,
+        cabeOMapa: estadoDaFolha.cabeOMapa,
         alternarMapa: estadoDaFolha.alternarMapa,
         enviarPelaTecla: podeMandar ? 'mandar' : podeEnviar ? 'enviar' : null,
         selecaoAVista,
@@ -799,7 +801,8 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
       )}
       {(envio || !escreve) && <AvisoDeLeitura envio={envio} autor={autor} />}
       {editor && escreve && !naFolha && <LinhaDosPalpitesDaFolha editor={editor} pedido={colou} avisar={avisar} />}
-      <main className="escrita" ref={setMain}>
+      {/* a grade com a Dock (#612): as colunas medidas pela janela, no estilo, e as marcas que o CSS da Dock lê */}
+      <main className="escrita" ref={setMain} style={editor ? estadoDaFolha.grade.estilo : undefined} {...(editor ? estadoDaFolha.grade.dados : {})}>
         <article ref={setArtigo} data-visao={visao} className={`folha-escrita${naFolha ? ' modo-folha' : ''}${vazia ? ' vazia' : ''}${escreve ? '' : ' so-leitura'}${liberado ? '' : ' chegando'}`} aria-label={envio ? 'O último envio do roteiro' : 'Roteiro sendo escrito'} aria-busy={!liberado}>
           {/* a Decupagem do zero (19/12), no workspace Decupagem: em cima da folha, antes do título */}
           {editor && <DecupagemNaFolha />}

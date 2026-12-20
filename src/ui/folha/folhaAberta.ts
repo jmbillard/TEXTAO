@@ -6,6 +6,7 @@ import type { Editor } from '@tiptap/core';
 import type { Visao } from '../../editor/colunas';
 import type { Quem } from '../../modelo/comentarios';
 import type { Workspace } from './workspaceGuardado';
+import type { EstadoDaDock } from '../Dock';
 
 /** Os cartões da lateral que a Dock mostra e esconde, na ordem da lateral. */
 export type IdDaLista = 'claquete' | 'arquivos' | 'tempo' | 'artes' | 'decupagem';
@@ -75,8 +76,12 @@ export interface FolhaAberta {
   comentarNoTrecho: (pos: number) => void;
   /** comentar o selecionado (ou o trecho do cursor): o mesmo do menu e do Ctrl+Alt+M */
   comentarOTexto: () => void;
+  /** a Dock: aberta, recolhida ou a faixa, e o abrir e recolher (a forma decide a grade) */
+  dock: EstadoDaDock;
   /** o minimapa à vista (a Dock liga e desliga) */
   mapa: boolean;
+  /** a janela tem espaço para o minimapa */
+  cabeOMapa: boolean;
   alternarMapa: () => void;
   /** o que o Ctrl+Enter faz agora (o atalho do rodapé diz) */
   enviarPelaTecla: 'mandar' | 'enviar' | null;

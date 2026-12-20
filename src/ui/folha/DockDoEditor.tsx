@@ -14,7 +14,7 @@ import { SeletorComIcones } from '../IconeDoSeletor';
 import { Icone, type NomeIcone } from '../icones';
 import { PilulaDeFiltro } from '../pecas';
 import { pecaNova } from './pecaNova';
-import { Dock as DockComum, useDock, type SecaoDaDock } from '../Dock';
+import { Dock as DockComum, type SecaoDaDock } from '../Dock';
 import { atalho } from '../util';
 import { aplicarTexturaDoPapel } from '../TexturaDoPapel';
 import { useMedia } from '../useMedia';
@@ -51,57 +51,14 @@ const LISTAS: { id: IdDaLista; nome: string; icone: NomeIcone }[] = [
   { id: 'decupagem', nome: 'Decupagem', icone: 'decupagem' },
 ];
 
-/* ---------- o lugar da Dock na grade da folha ---------- */
-
-/** As medidas da escrita de hoje (escrita.css e minimapa.css): a folha fica com a mesma largura de hoje, e a Dock abre
-    só quando cabe ao lado dela, sem nunca cobrir o texto. */
-const LARGURA = 1320;
-const RECUO = 32;
-const VAO = 24;
-const MAPA = 80;
-const DOCK = { aberta: 248, recolhida: 52 };
-/** aberta ou recolhida, lembrada neste aparelho */
-const CHAVE = 'promeiro:escrita.dock';
-/** A página do modo Folha: uma A4 na tela (escrita.css). */
-const FOLHA_FOCADA = 794;
-const larguraDoLado = (vw: number) => Math.min(340, Math.max(280, 280 + (vw - 1280) * 0.375));
-const comMapa = (vw: number) => vw >= 1360;
-/** A largura da folha hoje, sem a Dock. */
-const folhaDeHoje = (vw: number) => LARGURA - 2 * RECUO - (comMapa(vw) ? MAPA + VAO : 0) - larguraDoLado(vw) - VAO;
-/** As colunas da grade: a Dock, o mapa (com espaço), a folha e, fora do C, as listas. */
-/* O minimapa fica colado na folha, como no app (Jean, 19/12): ele e o vão de 24 px entram na coluna da folha, e só os
-   vãos entre as colunas e as bordas crescem com a sobra da janela. */
-const recuoDoMapa = (vw: number, comOMapa: boolean) => (comMapa(vw) && comOMapa ? MAPA + VAO : 0);
-/** A folha mais larga que o app (Jean, 19/12: "a folha está me parecendo muito estreita"): ela fica com a sobra da
-    janela, da largura de hoje até este máximo. A Dock e as listas não mudam; só a folha cresce. */
-const FOLHA_MAXIMA = 960;
-function colunas(vw: number, dock: number, semLado: boolean, comOMapa: boolean): number[] {
-  const lado = semLado ? 0 : larguraDoLado(vw) + VAO;
-  const sobra = vw - 2 * RECUO - dock - VAO - lado - recuoDoMapa(vw, comOMapa);
-  const folha = recuoDoMapa(vw, comOMapa) + Math.max(folhaDeHoje(vw), Math.min(FOLHA_MAXIMA, sobra));
-  return [dock, folha, semLado ? 0 : larguraDoLado(vw)];
-}
-const precisa = (cols: number[]) => cols.reduce((a, b) => a + b, 0) + VAO * (cols.length - 1) + 2 * RECUO;
-function useLarguraDaJanela() {
-  const [vw, setVw] = useState(() => innerWidth);
-  useEffect(() => {
-    const mudou = () => setVw(innerWidth);
-    addEventListener('resize', mudou);
-    return () => removeEventListener('resize', mudou);
-  }, []);
-  return vw;
-}
-
 function Dock() {
   const folha = useFolha();
-  const { main, visao, trocarVisao, naFolha, workspace, escolherWorkspace, listas, busca, pinando, alternarPino, avisar, mapa, alternarMapa, celular } = folha;
-  const vw = useLarguraDaJanela();
+  const { visao, trocarVisao, naFolha, workspace, escolherWorkspace, listas, busca, pinando, alternarPino, avisar, mapa, alternarMapa, cabeOMapa, dock } = folha;
   const escolhaDaFolha = useFolhaEscolhida();
   const folhaAgora: Folha = escolhaDaFolha === 'a4' ? 'a4' : 'unica';
   const { escondidas, recolhidas, presentes, gaveta } = listas;
   const rotuloDaLista = (l: { id: IdDaLista; nome: string }, curto: boolean) =>
     escondidas.has(l.id) ? `Mostrar ${curto ? '' : 'a lista '}${l.nome}` : recolhidas.has(l.id) ? `Abrir ${l.nome}` : `Esconder ${curto ? '' : 'a lista '}${l.nome}`;
-  const semLado = !presentes.some((id) => !escondidas.has(id));
   // os pontos da folha ficam na Dock, no fim (Jean, 19/12: "pedi para manter o controle de visibilidade deles e da
   // textura nessa tela"); são a mesma escolha da Textura do papel do perfil
   const [pontos, setPontos] = useState(() => document.documentElement.getAttribute('data-textura') !== 'sem');
@@ -112,12 +69,6 @@ function Dock() {
   };
   // a folha em páginas só existe no computador, sem toque (a análise de UI, 19/12): fora disso, o seletor sai da Dock
   const semPaginas = useMedia(SEM_PAGINAS);
-  // no modo Folha (focado): a Dock, a folha no meio e o mesmo espaço do outro lado; sem o mapa e sem as listas
-  const colunasDaFolha = (dock: number) => [dock, FOLHA_FOCADA, dock];
-  const cabe = naFolha ? vw > 600 && precisa(colunasDaFolha(DOCK.aberta)) <= vw : vw > 1180 && precisa(colunas(vw, DOCK.aberta, semLado, mapa)) <= vw;
-  // P25 (teste de uso, 19/12/2026): sem espaço ao lado da folha, a seta abre a Dock por cima dela (antes, a seta ficava
-  // sempre apagada); fecha com o Esc, o clique fora ou o recolher. Aberta ou recolhida fica lembrada, como nas Produções
-  const dock = useDock({ chave: CHAVE, faixa: celular, cabe });
   const { forma } = dock;
   const gavetaAberta = gaveta && presentes.some((id) => !escondidas.has(id));
   const lateral = folha.lateral;
@@ -142,47 +93,6 @@ function Dock() {
     };
   }, [gavetaAberta, lateral, presentes, escondidas, listas]);
   const larga = forma === 'aberta';
-
-  // a folha com a Dock: as marcas no main (o CSS da peça nova arruma a grade)
-  useLayoutEffect(() => {
-    if (!main) return;
-    main.dataset.prDock = forma;
-    if (naFolha) main.dataset.prNaFolha = '';
-    else delete main.dataset.prNaFolha;
-    if (semLado) main.dataset.prSemLado = '';
-    else delete main.dataset.prSemLado;
-    main.toggleAttribute('data-pr-gaveta', gaveta);
-    const grade = celular ? 'faixa' : naFolha ? 'folha' : vw > 1180 ? 'larga' : 'media';
-    main.dataset.prGrade = grade;
-    const v = (k: string, x: string) => main.style.setProperty(k, x);
-    if (grade === 'folha') {
-      const cols = colunasDaFolha(forma === 'aberta' ? DOCK.aberta : DOCK.recolhida);
-      v('--pr-colunas', `${cols[0]}px minmax(0, ${FOLHA_FOCADA}px) ${cols[2]}px`);
-      v('--pr-maximo', `${precisa(cols)}px`);
-      return;
-    }
-    if (grade !== 'larga') return;
-    const dock = forma === 'aberta' ? DOCK.aberta : DOCK.recolhida;
-    const cols = colunas(vw, dock, semLado, mapa);
-    const folhaCol = 2;
-    v('--pr-recuo-mapa', `${recuoDoMapa(vw, mapa)}px`);
-    v('--pr-colunas', cols.map((c, i) => (i === folhaCol - 1 ? `minmax(0, ${c}px)` : `${c}px`)).join(' '));
-    // os vãos de sempre (24 px) e as bordas de 32 px: as listas coladas na folha (Jean, 19/12: a crítica da margem
-    // era a sombra das listas, não os vãos da página)
-    v('--pr-maximo', `${precisa(cols)}px`);
-    v('--pr-col-folha', String(folhaCol));
-    v('--pr-col-lado', String(folhaCol + 1));
-    v('--pr-linha-lado', '1');
-    v('--pr-linhas-dock', '1 / span 2');
-  }, [main, forma, semLado, naFolha, celular, vw, mapa, gaveta]);
-  useEffect(
-    () => () => {
-      if (!main) return;
-      for (const k of ['prDock', 'prNaFolha', 'prSemLado', 'prGrade', 'prGaveta']) delete main.dataset[k];
-      for (const k of ['--pr-colunas', '--pr-recuo-mapa', '--pr-maximo', '--pr-col-folha', '--pr-col-lado', '--pr-linha-lado', '--pr-linhas-dock']) main.style.removeProperty(k);
-    },
-    [main],
-  );
 
   const eu = useRef<HTMLElement>(null);
   // P25 (teste de uso, 19/12/2026): a Dock cabe entre onde ela está e o rodapé, e rola por dentro; antes, na janela
@@ -292,7 +202,7 @@ function Dock() {
   );
   const mostrar = (
     <span className={larga ? 'dock-pilulas' : 'dock-quadrados'} role="group" aria-label="O que aparece com a folha">
-      {comMapa(vw) && (
+      {cabeOMapa && (
         <PilulaDeFiltro ligado={mapa} alternar={alternarMapa} {...(larga ? { rotulo: mapa ? 'Esconder o minimapa' : 'Mostrar o minimapa' } : { quadrado: mapa ? 'Esconder o minimapa' : 'Mostrar o minimapa' })}>
           {quadrado(larga, (t, tr) => <Icone nome="minimapa" tam={t} traco={tr} />)}
           {larga && 'Minimapa'}

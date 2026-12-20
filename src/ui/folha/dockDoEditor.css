@@ -1,32 +1,27 @@
-/* As peças da Dock do editor: só tokens. A Dock usa as classes da Dock das Produções; aqui fica só o
-   lugar dela na grade da folha de escrita (marcada pelos data-pr-* que a peça põe no main), o esconder das listas e o
-   pino do comentário preso na folha. */
+/* As peças da Dock do editor: só tokens. A Dock é a comum (dock.css); aqui fica o lugar dela na grade da folha de
+   escrita, o esconder das listas e o pino do comentário preso na folha. */
 
 /* ---------- a Dock na grade da folha ---------- */
 /* A Dock é a primeira coluna da grade da escrita, antes do mapa, da folha e das listas: nunca por cima do texto. As
-   colunas (com a folha na largura de hoje) vêm medidas pela peça, nas variáveis --pr-*; o !important passa por cima da
-   grade do mapa (minimapa.css), que é a mesma grade com outra coluna. */
+   colunas e a largura máxima vêm no estilo do main (a `gradeDaFolha`, #612), que também marca o main (data-pr-*);
+   aqui, cada filho vai para a coluna dele. */
 main[data-pr-dock] > [data-peca-nova='DockDoEditor'] { position: sticky; top: 16px; z-index: 5; align-self: start; margin: 0; }
 main[data-pr-dock] > [data-peca-nova='DockDoEditor'] > aside { position: static; max-height: calc(100dvh - 32px); }
 
-/* computador: Dock | mapa | folha | listas */
-main[data-pr-grade='larga'] {
-  grid-template-columns: var(--pr-colunas) !important; max-width: var(--pr-maximo) !important;
-  transition: grid-template-columns var(--medio) var(--suave), max-width var(--medio) var(--suave);
-}
-main[data-pr-grade='larga'] > [data-peca-nova='DockDoEditor'] { grid-column: 1 !important; grid-row: var(--pr-linhas-dock) !important; }
+/* computador: Dock | mapa e folha | listas */
+main[data-pr-grade='larga'] { transition: grid-template-columns var(--medio) var(--suave), max-width var(--medio) var(--suave); }
+main[data-pr-grade='larga'] > [data-peca-nova='DockDoEditor'] { grid-column: 1; grid-row: 1 / span 2; }
 /* o minimapa e a folha na mesma coluna: o mapa no começo dela, a folha 104 px depois (80 do mapa e o vão de 24) */
-main[data-pr-grade='larga'] > div:not([data-peca-nova]) { grid-column: var(--pr-col-folha) !important; grid-row: 1 / span 2 !important; justify-self: start; }
-main[data-pr-grade='larga'] > article { grid-column: var(--pr-col-folha) !important; grid-row: 1 / span 2 !important; margin-left: var(--pr-recuo-mapa, 0px); }
-main[data-pr-grade='larga'] > aside { grid-column: var(--pr-col-lado) !important; grid-row: var(--pr-linha-lado) !important; transition: opacity var(--rapido) var(--suave), visibility var(--rapido); }
+main[data-pr-grade='larga'] > .minimapa-trilho { position: relative; right: auto; grid-column: 2; grid-row: 1 / span 2; justify-self: start; }
+main[data-pr-grade='larga'] > article { grid-column: 2; grid-row: 1 / span 2; margin-left: var(--pr-recuo-mapa, 0px); }
+main[data-pr-grade='larga'] > aside { grid-column: 3; grid-row: 1; transition: opacity var(--rapido) var(--suave), visibility var(--rapido); }
 /* sem as listas, a coluna delas fecha deslizando; a folha fica com a mesma largura e a página se centra de novo */
 main[data-pr-grade='larga'][data-pr-sem-lado] > aside { opacity: 0; visibility: hidden; pointer-events: none; overflow: hidden; }
 
-/* tablet e computador pequeno: a Dock recolhida à esquerda; as listas descem para depois da folha, como hoje */
-main[data-pr-grade='media'] { grid-template-columns: 52px minmax(0, 1fr) !important; column-gap: 18px; }
-main[data-pr-grade='media'] > [data-peca-nova='DockDoEditor'] { grid-column: 1 !important; grid-row: 1 / span 12 !important; }
+/* tablet e computador pequeno: a Dock recolhida à esquerda e a folha ao lado */
+main[data-pr-grade='media'] > [data-peca-nova='DockDoEditor'] { grid-column: 1; grid-row: 1 / span 12; }
 main[data-pr-grade='media'] > :not([data-peca-nova]),
-main[data-pr-grade='media'] > aside > * { grid-column: 2 !important; }
+main[data-pr-grade='media'] > aside > * { grid-column: 2; }
 main[data-pr-grade='media'][data-pr-sem-lado] > aside { display: none; }
 
 /* P25 (teste de uso, 19/12/2026): a Dock rola por dentro (a altura que cabe vem da peça); sem espaço ao lado da folha,
@@ -36,12 +31,12 @@ main[data-pr-dock] > [data-peca-nova='DockDoEditor'] > aside > .dock-conteudo { 
 main[data-pr-grade='media'] > [data-peca-nova='DockDoEditor'] { z-index: 36; }
 main[data-pr-grade='media'] > [data-peca-nova='DockDoEditor'] > aside[data-sobreposta] { box-shadow: var(--sombra-menu); }
 main[data-pr-gaveta] > aside.escrita-lado {
-  display: flex !important; position: fixed !important; z-index: 35; top: 16px; right: 16px; bottom: calc(var(--altura-do-rodape, 34px) + 12px);
+  display: flex; position: fixed; z-index: 35; top: 16px; right: 16px; bottom: calc(var(--altura-do-rodape, 34px) + 12px);
   width: min(360px, calc(100vw - 112px)); max-height: none; margin: 0; padding: 4px 6px 16px; box-sizing: border-box;
   overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; animation: pr-gaveta-entra var(--medio) var(--suave) both;
 }
-main[data-pr-gaveta] > aside.escrita-lado > * { grid-column: auto !important; flex-shrink: 0; box-shadow: var(--sombra-menu); }
-main[data-pr-gaveta][data-pr-sem-lado] > aside.escrita-lado { display: none !important; }
+main[data-pr-gaveta] > aside.escrita-lado > * { grid-column: auto; flex-shrink: 0; box-shadow: var(--sombra-menu); }
+main[data-pr-gaveta][data-pr-sem-lado] > aside.escrita-lado { display: none; }
 @keyframes pr-gaveta-entra { from { opacity: 0; translate: 16px 0; } }
 @media (prefers-reduced-motion: reduce) { main[data-pr-gaveta] > aside.escrita-lado { animation: none; } }
 
@@ -52,10 +47,9 @@ main[data-pr-grade='faixa'][data-pr-sem-lado] > aside { display: none; }
 
 /* o modo Folha (focado): a Dock à vista à esquerda, a folha A4 no meio, sem o mapa e sem as listas (o sair é o botão
    no canto da folha) */
-main[data-pr-grade='folha'] { grid-template-columns: var(--pr-colunas) !important; max-width: var(--pr-maximo) !important; column-gap: 24px; }
-main[data-pr-grade='folha'] > [data-peca-nova='DockDoEditor'] { grid-column: 1 !important; grid-row: 1 !important; }
-main[data-pr-grade='folha'] > article { grid-column: 2 !important; grid-row: 1 !important; }
-main[data-pr-grade='folha'] > div:not([data-peca-nova]) { display: none !important; }
+main[data-pr-grade='folha'] > [data-peca-nova='DockDoEditor'] { grid-column: 1; grid-row: 1; }
+main[data-pr-grade='folha'] > article { grid-column: 2; grid-row: 1; }
+main[data-pr-grade='folha'] > .minimapa-trilho { display: none; }
 
 /* o botão de expandir, no canto de cima da folha, à direita */
 article > [data-peca-nova='ExpandirAFolha'] { position: absolute; top: 12px; right: 12px; z-index: 7; margin: 0; }
@@ -89,7 +83,7 @@ article[data-pinando] .ProseMirror p:hover { outline: 1.5px dashed var(--comenta
 @keyframes pr-balao-abre { from { opacity: 0; transform: translateY(-4px); } }
 
 @media (prefers-reduced-motion: reduce) {
-  main[data-pr-grade], main[data-pr-grade] > aside { transition: none !important; }
+  main[data-pr-grade], main[data-pr-grade] > aside { transition: none; }
   .pr-pino, .pr-balao-na-folha { animation: none; }
   .pr-pino { transition: none; }
 }
@@ -131,7 +125,7 @@ article[data-pinando] .ProseMirror p:hover { outline: 1.5px dashed var(--comenta
 .pr-busca { width: 320px; padding: 8px; border-radius: 12px; background: var(--cartao); box-shadow: var(--sombra-menu); display: grid; gap: 6px; animation: abrir var(--rapido) var(--suave); transform-origin: top right; }
 .pr-busca[hidden] { display: none; }
 /* na Dock, a busca é uma parte dela: sem caixa nem sombra, na largura da Dock */
-.pr-busca-lugar:empty { display: none; }
+.pr-busca-lugar:not(:has(> [data-pr-aberta])) { display: none; }
 .pr-busca.pr-busca-na-dock { width: auto; padding: 0; border-radius: 0; background: none; box-shadow: none; transform-origin: top center; }
 /* o campo é o da lupa do app, aberto e na largura toda */
 .pr-busca [class~='busca'].pr-busca-rotulo { width: 100%; cursor: text; }
@@ -149,12 +143,12 @@ article[data-pinando] .ProseMirror p:hover { outline: 1.5px dashed var(--comenta
 [data-peca-nova='TeclasDaFolha'] { display: none; }
 
 /* ---------- o rodapé de volta (Jean, 19/12): o tempo, as artes e os atalhos mais usados do workspace, antes do "?" ---------- */
-[data-peca-nova='AtalhosDoRodape'] { order: -1; display: inline-flex !important; align-items: baseline; margin: 0 !important; padding: 0 !important; border: 0 !important; }
+.rodape-da-escrita .atalhos-da-escrita > [data-peca-nova='AtalhosDoRodape'] { order: -1; display: inline-flex; align-items: baseline; margin: 0; padding: 0; border: 0; }
 .pr-atalho-do-rodape { cursor: help; white-space: nowrap; }
 /* o primeiro atalho sem o fio da esquerda; o "? atalhos" do app ganha o fio, porque agora vem depois */
-.pr-atalho-do-rodape:nth-child(2) { border-left: 0 !important; }
+.pr-atalho-do-rodape:nth-child(2) { border-left: 0; }
 [class~='atalhos-da-escrita'] > span:first-child { padding-left: 14px; border-left: 1px solid var(--regua); }
-[class~='atalhos-da-escrita'] { gap: 0 !important; }
+.rodape-da-escrita .atalhos-da-escrita { gap: 0; }
 /* quando não cabem, os atalhos saem do fim para o começo: o "?" fica sempre */
 @media (max-width: 1100px) { .pr-atalho-do-rodape:nth-child(n + 5) { display: none; } }
 .pr-barra-escolha [data-pr-rotulo][class~="menu-ico"] { width: auto; min-width: 28px; padding: 0 4px; font: 700 9px/1 var(--sans); letter-spacing: 0.04em; }

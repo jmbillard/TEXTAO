@@ -185,7 +185,8 @@ button.convite-da-folha-saida { color: var(--tinta); }
   .pagina-escrita { --largura-da-escrita: 980px; }
   .escrita { grid-template-columns: minmax(0, 1fr); }
   .escrita-lado { position: static; }
-  .pagina-escrita:not(.modo-folha) .escrita > .escrita-lado:has(> .claquete-da-escrita) { display: contents; }
+  /* com a gaveta das listas (a grade média da Dock), a lateral fica inteira, por cima da folha */
+  .pagina-escrita:not(.modo-folha) .escrita:not([data-pr-gaveta]) > .escrita-lado:has(> .claquete-da-escrita) { display: contents; }
   .escrita > .escrita-lado > .claquete-da-escrita { order: -1; }
 }
 

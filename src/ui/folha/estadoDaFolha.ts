@@ -1,5 +1,5 @@
 /* O estado da folha de escrita que as peças dividem (#612): o workspace, as listas da lateral que a Dock mostra e
-   esconde, o buscar, o pino do comentário e o minimapa. Mora na `TelaDeEscrita` (o `useEstadoDaFolha`), que passa
+   esconde, o buscar, o pino do comentário, o minimapa, a Dock e a grade. Mora na `TelaDeEscrita` (o `useEstadoDaFolha`), que passa
    tudo às peças pelo `ContextoDaFolha`. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -11,6 +11,8 @@ import { trocarAFolha } from '../trocaDaFolha';
 import { useMedia } from '../useMedia';
 import type { BuscaDaFolha, IdDaLista, ListasDaFolha } from './folhaAberta';
 import { guardarWorkspace, workspaceGuardado, type Workspace } from './workspaceGuardado';
+import { useDock } from '../Dock';
+import { cabeADock, comMapa, gradeDaFolha } from './gradeDaFolha';
 
 /** As listas da lateral, na ordem dela. */
 export const IDS_DAS_LISTAS: readonly IdDaLista[] = ['claquete', 'arquivos', 'tempo', 'artes', 'decupagem'];
@@ -24,6 +26,19 @@ const folhaNo = (w: Workspace, comPaginas: boolean): FolhaDoRoteiro => (w === 'r
 export const SEM_PAGINAS = '(max-width: 1279px), (pointer: coarse)';
 /** Sem espaço ao lado da folha (a grade média): as listas numa gaveta por cima dela, abertas pelos ícones da Dock. */
 const GRADE_MEDIA = '(max-width: 1180px)';
+
+/** A Dock do editor aberta ou recolhida, lembrada neste aparelho. */
+const CHAVE_DA_DOCK = 'promeiro:escrita.dock';
+
+function useLarguraDaJanela() {
+  const [vw, setVw] = useState(() => innerWidth);
+  useEffect(() => {
+    const mudou = () => setVw(innerWidth);
+    addEventListener('resize', mudou);
+    return () => removeEventListener('resize', mudou);
+  }, []);
+  return vw;
+}
 
 /** Páginas ou Contínua: a mesma escolha da revisão (`roteiro.folha`), lembrada por pessoa. A troca anima como na
     revisão: a folha se corta nas páginas, ou elas se juntam. */
@@ -104,6 +119,11 @@ export function useEstadoDaFolha({ editor, roteiro, artigo, visao, trocarVisao, 
   const pararPino = useCallback(() => setPinando(false), []);
   const [mapa, setMapa] = useState(true);
   const alternarMapa = useCallback(() => setMapa((v) => !v), []);
+  // a Dock e a grade da folha: a Dock abre ao lado da folha só quando cabe (sem espaço, abre por cima)
+  const vw = useLarguraDaJanela();
+  const semLado = !presentes.some((id) => !listas.escondidas.has(id));
+  const dock = useDock({ chave: CHAVE_DA_DOCK, faixa: celular, cabe: cabeADock({ vw, naFolha, semLado, mapa }) });
+  const grade = gradeDaFolha({ vw, naFolha, semLado, mapa, forma: dock.forma, celular, gaveta });
 
   // o workspace (Jean, 19/12): arruma o jeito de ver, a folha e as listas
   const [workspace, setWorkspace] = useState<Workspace>(() => workspaceGuardado(roteiro));
@@ -162,5 +182,5 @@ export function useEstadoDaFolha({ editor, roteiro, artigo, visao, trocarVisao, 
     if (celular && visao === 'colunas' && editor) trocarVisao('texto');
   }, [celular, visao, editor, trocarVisao]);
 
-  return { workspace, escolherWorkspace, listas, busca, pinando, alternarPino, pararPino, mapa, alternarMapa, comPaginas };
+  return { workspace, escolherWorkspace, listas, busca, pinando, alternarPino, pararPino, mapa, alternarMapa, comPaginas, dock, grade, cabeOMapa: comMapa(vw) };
 }
