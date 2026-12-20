@@ -38,8 +38,7 @@ import { corDe } from './dados/cores';
 import { TourDestaTela, useTourDasTelas } from './tour/useTourDasTelas';
 import { ProtecaoDaTela } from './ui/ProtecaoDaTela';
 import { TelaDaEtapa, VeuDaTroca } from './ui/TelaDaEtapa';
-import { PecasDaFolha } from './ui/folha/PecasDaFolha';
-import { Comparar, Pendencias, Configuracao, Filmes, ListaDasCampanhas, MeusRoteiros, MontarPauta, PaginaDaCampanha, TelaDeEscrita, TelaEditor, TourDaRevisao, Vitrine, adiantarTela, useAdiantarNoOcio, type TelaSobDemanda } from './ui/telasSobDemanda';
+import { Comparar, Pendencias, Configuracao, Filmes, ListaDasCampanhas, MeusRoteiros, MontarPauta, PaginaDaCampanha, PecasDaFolha, TelaDeEscrita, TelaEditor, TourDaRevisao, Vitrine, adiantarTela, useAdiantarNoOcio, type TelaSobDemanda } from './ui/telasSobDemanda';
 import { hashDaVitrine, podeVerAVitrine, vitrineDoHash } from './modelo/vitrine';
 import { passoAtual, pular, recomecar, tourNaEntrada, type Tour } from './tour/passos';
 import { ehCelular } from './ui/util';
@@ -976,8 +975,9 @@ export function App() {
       {soltando && <AvisoDeSoltar texto="Quantos roteiros quiser: .docx, .rtf ou .pdf" />}
       {/* a passagem da etapa da claquete para a folha (rodada 8): a troca acontece com a tela coberta */}
       {veu && <VeuDaTroca key="veu" trocar={veu} fim={() => setVeu(null)} />}
-      {/* a Dock e as peças por cima da folha de escrita (Jean, 19/12: "Trazer a Dock pra web") */}
-      <PecasDaFolha avisar={avisar} eu={pessoa} />
+      {/* a Dock e as peças por cima da folha de escrita (Jean, 19/12: "Trazer a Dock pra web"); só com a folha aberta, sob
+          demanda (#610: fora do pacote inicial) */}
+      {tela.t === 'roteiros' && tela.id && !tela.claquete && <PecasDaFolha avisar={avisar} eu={pessoa} />}
       <div className="avisos" role="status" aria-live="polite">
         <CaixinhaDoDesfazer caixinha={descarte.caixinha} />
         {/* #297: o apagar do card aberto, que continua depois que o card fecha */}
