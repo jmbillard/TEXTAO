@@ -1,6 +1,7 @@
-/* O resumo do Mandar para aprovar (#460): o balão que o botão abre sempre. O que barra: os 7 campos da claquete, a mesma
-   conta da barra do preenchimento (`camposDaClaquete`; antes, só o título e a praça do #433, e o balão dizia "nada
-   falta" com a barra em 5 de 7; P2 do teste de uso, 19/12/2026). O resto só avisa, as artes sem tipo também, e os palpites
+/* O resumo do Mandar para aprovar (#460): o balão que o botão abre sempre. Os 7 campos da claquete são a mesma conta da
+   barra do preenchimento (`camposDaClaquete`, P2 do teste de uso, 19/12/2026), mas só o título e a praça barram, a regra
+   do #433 que o servidor confere (#610: a atração em branco, o redator vazio e o "Sem selo" travavam o Mandar para
+   sempre); os outros campos que faltam avisam. O resto só avisa, as artes sem tipo também, e os palpites
    (os tipos dos trechos e a duração lida do texto) vão à parte, com o "Confirmar todos" (D2a); com palpites, o botão
    principal confirma e manda. */
 import type { IdDoCampoDaClaquete } from './progressoDaClaquete';
@@ -22,9 +23,14 @@ export interface ArteSemTipo {
   marca: string | null;
 }
 
+/** Os campos da claquete que barram o Mandar quando faltam (#433), os mesmos que o servidor confere. */
+const BARRAM: readonly IdDoCampoDaClaquete[] = ['titulo', 'praca'];
+
 export interface ResumoDoMandar {
-  /** os campos da claquete que faltam, na ordem da claquete */
+  /** os campos que barram e faltam, na ordem da claquete */
   barra: IdDoCampoDaClaquete[];
+  /** os outros campos da claquete que faltam: avisam sem barrar */
+  faltam: IdDoCampoDaClaquete[];
   artesSemTipo: ArteSemTipo[];
   avisos: AvisoDoMandar[];
   palpites: PalpitesDoMandar | null;
@@ -52,7 +58,9 @@ export function resumoDoMandar(e: {
   tiposEmPalpite: number;
   igualA: string | null;
 }): ResumoDoMandar {
-  const barra = e.campos.filter((c) => !c.feito).map((c) => c.id);
+  const vazios = e.campos.filter((c) => !c.feito).map((c) => c.id);
+  const barra = vazios.filter((id) => BARRAM.includes(id));
+  const faltam = vazios.filter((id) => !BARRAM.includes(id));
   const artesSemTipo = [...(e.artesSemTipo ?? [])];
   const avisos: AvisoDoMandar[] = [];
   if (e.duracao && e.segundos > e.duracao.seg) avisos.push({ id: 'tempo', segundos: e.segundos, duracao: e.duracao.seg });
@@ -60,11 +68,12 @@ export function resumoDoMandar(e: {
   if (e.comentariosAbertos > 0) avisos.push({ id: 'comentarios', n: e.comentariosAbertos });
   const duracaoEmPalpite = e.duracao?.palpite ? e.duracao.seg : null;
   const palpites = e.tiposEmPalpite > 0 || duracaoEmPalpite !== null ? { tipos: e.tiposEmPalpite, duracao: duracaoEmPalpite } : null;
-  // P2: a arte sem tipo só avisa (Jean, 20/12: "Só avisar"); barram os campos da claquete
+  // P2: a arte sem tipo só avisa (Jean, 20/12: "Só avisar")
   const pode = barra.length === 0;
-  const nAvisos = avisos.length + artesSemTipo.length;
+  const nAvisos = faltam.length + avisos.length + artesSemTipo.length;
   return {
     barra,
+    faltam,
     artesSemTipo,
     avisos,
     palpites,

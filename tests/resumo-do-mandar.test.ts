@@ -3,7 +3,7 @@ import { fraseDosPalpites, resumoDoMandar, rotuloDoMandar, textoCorrido } from '
 import type { NoJSON } from '../src/modelo/tipos';
 
 /* O balão "Falta para mandar" do Mandar para aprovar (#460): o que barra (os 7 campos da claquete e as artes sem tipo,
-   P2 do teste de uso), o que só avisa (o tempo
+   P2 do teste de uso; desde o #610, só o título e a praça barram), o que só avisa (o tempo
    que passou, o texto igual ao de onde veio, os comentários abertos) e os palpites, que vão com o "Confirmar todos". */
 
 const IDS = ['titulo', 'atracao', 'exibicao', 'praca', 'redator', 'duracao', 'classificacao'] as const;
@@ -16,18 +16,17 @@ describe('o resumo do Mandar', () => {
     expect(r).toMatchObject({ pode: true, barra: [], avisos: [], palpites: null, titulo: 'Pronto para mandar', subtitulo: 'nada falta' });
   });
 
-  it('cada campo vazio da claquete barra, na ordem dela: "Falta para mandar · N coisas"', () => {
+  it('#610: só o título e a praça barram, como o servidor; os outros campos que faltam avisam', () => {
     const r = resumoDoMandar({ ...pronto, campos: campos('classificacao', 'titulo', 'praca') });
-    expect(r).toMatchObject({ pode: false, barra: ['titulo', 'praca', 'classificacao'], titulo: 'Falta para mandar', subtitulo: '3 coisas' });
-    // P2: o redator e a exibição que a claquete conta já não passam como "nada falta"
-    expect(resumoDoMandar({ ...pronto, campos: campos('redator') })).toMatchObject({ pode: false, barra: ['redator'], subtitulo: '1 coisa' });
-    expect(resumoDoMandar({ ...pronto, campos: campos('exibicao') }).pode).toBe(false);
+    expect(r).toMatchObject({ pode: false, barra: ['titulo', 'praca'], faltam: ['classificacao'], titulo: 'Falta para mandar', subtitulo: '2 coisas' });
+    expect(resumoDoMandar({ ...pronto, campos: campos('redator', 'atracao') })).toMatchObject({ pode: true, barra: [], faltam: ['atracao', 'redator'], subtitulo: '2 avisos' });
+    expect(resumoDoMandar({ ...pronto, campos: campos('exibicao') }).pode).toBe(true);
   });
 
   it('a arte sem tipo só avisa (Jean, 20/12: "Só avisar")', () => {
     const r = resumoDoMandar({ ...pronto, artesSemTipo: [{ texto: 'SELO NATAL', marca: 'a1' }] });
     expect(r).toMatchObject({ pode: true, barra: [], artesSemTipo: [{ texto: 'SELO NATAL', marca: 'a1' }], subtitulo: '1 aviso' });
-    expect(resumoDoMandar({ ...pronto, campos: campos('redator'), artesSemTipo: [{ texto: 'SELO NATAL', marca: 'a1' }] })).toMatchObject({ pode: false, subtitulo: '1 coisa' });
+    expect(resumoDoMandar({ ...pronto, campos: campos('praca'), artesSemTipo: [{ texto: 'SELO NATAL', marca: 'a1' }] })).toMatchObject({ pode: false, subtitulo: '1 coisa' });
   });
 
   it('o tempo que passou da duração, o texto igual e os comentários abertos avisam sem barrar', () => {

@@ -36,7 +36,8 @@ export function camposDaClaquete(meta: Meta, doc: NoJSON, hoje = new Date(), sig
   const praca = meta.praca.trim();
   return [
     { id: 'titulo', nome: 'título', feito: !!(meta.titulo || meta.claquete).trim() },
-    { id: 'atracao', nome: 'atração', feito: !!lidas.programa },
+    // #610: "Deixar em branco" é uma resposta: a atração fica vazia de propósito
+    { id: 'atracao', nome: 'atração', feito: !!lidas.programa || !!meta.semAtracao },
     { id: 'exibicao', nome: 'exibição', feito: !!lidas.dataExibicao },
     { id: 'praca', nome: 'praça', feito: !!praca && siglas.includes(praca) },
     // 19/12/2026 (Jean): o redator também é dado básico do roteiro; sem ele, a barra não fecha

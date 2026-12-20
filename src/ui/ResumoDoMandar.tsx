@@ -194,10 +194,11 @@ export function ResumoDoMandar({ ancora, resumo, vai, celular = false, pronto = 
               <ul>{resumo.barra.map((f) => linha(f, 'falta', textoDaFalta(f)))}</ul>
             </section>
           )}
-          {resumo.avisos.length + resumo.artesSemTipo.length > 0 && (
+          {resumo.faltam.length + resumo.avisos.length + resumo.artesSemTipo.length > 0 && (
             <section className="resumo-do-mandar-grupo" aria-label="O que avisa">
               <h3>Avisa, sem barrar</h3>
               <ul>
+                {resumo.faltam.map((f) => linha(f, 'palpite', textoDaFalta(f)))}
                 {resumo.avisos.map((a) => linha(a.id, 'palpite', textoDoAviso(a)))}
                 {/* P2: a arte sem tipo só avisa (Jean, 20/12) */}
                 {resumo.artesSemTipo.map((a, i) => linha(`arte:${a.marca ?? ''}`, 'palpite', textoDaArte(a), `arte-${i}`))}
@@ -215,7 +216,7 @@ export function ResumoDoMandar({ ancora, resumo, vai, celular = false, pronto = 
               </section>
             )}
           </Vagas>
-          {resumo.pode && !resumo.avisos.length && !resumo.artesSemTipo.length && !palpites && <p className="resumo-do-mandar-nada">Nada falta. Quem aprova recebe no Hoje, em Para aprovar.</p>}
+          {resumo.pode && !resumo.faltam.length && !resumo.avisos.length && !resumo.artesSemTipo.length && !palpites && <p className="resumo-do-mandar-nada">Nada falta. Quem aprova recebe no Hoje, em Para aprovar.</p>}
         </div>
       }
       pe={

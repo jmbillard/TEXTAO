@@ -38,7 +38,10 @@ describe('o preenchimento da claquete', () => {
     const m = { ...metaVazia(), titulo: 'NOITE 20/12' };
     expect(atracaoEExibicao(m).programa).toBe('Show da Noite');
     expect(atracaoEExibicao({ ...m, semAtracao: true }).programa).toBe('');
-    expect(feitos({ ...m, semAtracao: true })).not.toContain('atração');
     registrarVocabulario(null);
+  });
+  it('#610: a atração deixada em branco de propósito e o "Sem selo" contam como respondidos', () => {
+    expect(feitos({ ...metaVazia(), semAtracao: true })).toEqual(['atração']);
+    expect(feitos({ ...metaVazia(), selo: 'Sem selo' })).toEqual(['classificação']);
   });
 });
