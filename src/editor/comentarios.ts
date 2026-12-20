@@ -203,9 +203,9 @@ export const ancorasGuardadas = (view: EditorView, ids: string[]) => view.dispat
 
 /** A âncora do trecho selecionado; sem seleção (ou só espaço), null. Quem só lê seleciona no texto que não se edita:
     vale a seleção da página quando o editor não a tem. */
-export function ancoraDaSelecao(view: EditorView): { ancora: Ancora; de: number; ate: number } | null {
-  let { from, to } = view.state.selection;
-  if (from === to) {
+export function ancoraDaSelecao(view: EditorView, faixa?: { from: number; to: number }): { ancora: Ancora; de: number; ate: number } | null {
+  let { from, to } = faixa ?? view.state.selection;
+  if (from === to && !faixa) {
     const s = typeof window !== 'undefined' ? window.getSelection() : null;
     if (s && !s.isCollapsed && s.anchorNode && s.focusNode && view.dom.contains(s.anchorNode) && view.dom.contains(s.focusNode)) {
       try {
@@ -229,4 +229,25 @@ export function ancoraDaSelecao(view: EditorView): { ancora: Ancora; de: number;
   if (de >= ate) return null;
   const f = faixaNoDoc(pos, de, ate)!;
   return { ancora: ancoraDe(texto, de, ate), ...f };
+}
+
+/**
+ * P32 (teste de uso, 19/12/2026): sem seleção, o Comentar comenta o trecho inteiro do cursor (como a Arte já faz); no
+ * trecho vazio, o de cima que tem texto. Vale no texto corrido e nas colunas (o trecho é o parágrafo da célula).
+ */
+export function ancoraDoTrechoDoCursor(view: EditorView): { ancora: Ancora; de: number; ate: number } | null {
+  const { $from } = view.state.selection;
+  let alvo: { de: number; ate: number } | null = null;
+  for (let d = $from.depth; d > 0; d--)
+    if ($from.node(d).isTextblock) {
+      if ($from.node(d).textContent.trim()) alvo = { de: $from.start(d), ate: $from.end(d) };
+      break;
+    }
+  if (!alvo)
+    view.state.doc.nodesBetween(0, $from.pos, (no, pos) => {
+      if (no.isTextblock && no.textContent.trim() && pos < $from.pos) alvo = { de: pos + 1, ate: pos + 1 + no.content.size };
+      return !no.isTextblock;
+    });
+  const a = alvo as { de: number; ate: number } | null;
+  return a ? ancoraDaSelecao(view, { from: a.de, to: a.ate }) : null;
 }

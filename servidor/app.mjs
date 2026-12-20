@@ -98,7 +98,7 @@ import { CHAVE_DO_CODIGO_DAS_VERSOES, recusaDoCodigoDasVersoes, versoesDaChamada
 import { criarAreas, deTodos, dosMeusRoteiros } from './areas.mjs';
 import { descarteDoEscrito, emBranco, metaDoNovo, regraDoEscrito, temTexto, tituloLimpo } from '../src/modelo/escrito.ts';
 import { eventosDaEscrita } from '../src/modelo/escritaNaLinhaDoTempo.ts';
-import { ancoraDe, ancoraValida, mencoesDoTexto, podeResolver, quemAvisar, textoDoComentario } from '../src/modelo/comentarios.ts';
+import { ancoraDe, ancoraValida, equipesComoQuem, mencoesDoTexto, papelDaEquipe, podeMexerNaMensagem, podeResolver, quemAvisar, textoDoComentario } from '../src/modelo/comentarios.ts';
 import { criarComentarios, criarTabelasDosComentarios } from './comentarios.mjs';
 import { ID_DA_SUGESTAO, SUGESTOES_POR_PEDIDO, sugeridoValido } from '../src/modelo/sugestoes.ts';
 import { ehDia as ehDiaDoPrazo } from '../src/modelo/prazo.ts';
@@ -8015,7 +8015,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (caminho === '/api/pauta') return json(res, 200, await pauta.achar(new URL(req.url, 'http://x').searchParams.get('chave')));
 
     // os comentários do Roteiro escrito no PROMeiro (#192) e os avisos de cada pessoa
-    const doComentario = /^\/api\/roteiros\/([^/]+)\/comentarios(?:\/(visto|ancoras)|\/([\w-]{6,80})\/(resolver|reabrir|aceitar|recusar))?$/.exec(caminho);
+    const doComentario = /^\/api\/roteiros\/([^/]+)\/comentarios(?:\/(visto|ancoras)|\/([\w-]{6,80})\/(resolver|reabrir|aceitar|recusar|editar|apagar|desapagar))?$/.exec(caminho);
     if (doComentario) return rotaDosComentarios(req, res, eu, doComentario[1], doComentario[2] ?? doComentario[4], doComentario[3]);
     // a revisão que volta como sugestão (#196): o designer, na cópia da fila, sugere ao escrito
     // #487: a dica de leitura da revisão e da escrita ("no card: X"), a arte que tem outro nome na cópia do card
@@ -8288,6 +8288,21 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     for (const u of q.usuarios.all('')) juntar(u.nome, u.email);
     return [...todas.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   };
+  /** Quem uma menção acha (P32): a pessoa, ou cada um com o papel da equipe citada (@Design acha os designers). */
+  const citadasDoTexto = async (texto) => {
+    const todas = await citaveis();
+    const achadas = [];
+    for (const p of mencoesDoTexto(texto, [...equipesComoQuem(), ...todas])) {
+      const papel = papelDaEquipe(p);
+      if (!papel) achadas.push(p);
+      else {
+        for (const x of todas) if ((await papelDe(x.email)) === papel) achadas.push(x);
+        // os designers da tabela, mesmo quem ainda não entrou no PROMeiro, são o Design
+        if (papel === 'arte') for (const d of pessoas.guardada()?.designers ?? []) if (d.ativo !== false && d.email) achadas.push({ nome: d.nome, email: String(d.email).trim().toLowerCase() });
+      }
+    }
+    return [...new Map(achadas.map((p) => [p.email, p])).values()];
+  };
   /** Os comentários mudaram: quem está no roteiro (e a bolinha de quem foi avisado) fica sabendo na hora. */
   const avisarComentarios = (id, eu) => void cache.publicar(FILA, { tipo: 'comentarios', id, por: eu.email }).catch(() => {});
 
@@ -8403,7 +8418,27 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const agora = relogio().toISOString();
     if (cid) {
       const c = comentarios.um(id, cid);
-      if (!c || c.fio) return json(res, 404, { erro: 'Esse comentário não existe mais.' });
+      // P7 (teste de uso, 19/12/2026): quem escreveu corrige ou apaga a própria mensagem (o comentário ou a resposta)
+      if (c && (acao === 'editar' || acao === 'apagar' || acao === 'desapagar')) {
+        if (c.autor.email !== eu.email || c.sugestao) return json(res, 403, { erro: 'Só quem escreveu a mensagem a corrige ou apaga.' });
+        if (acao === 'editar') {
+          if (!podeMexerNaMensagem(c, eu.email)) return json(res, 404, { erro: 'Essa mensagem não existe mais.' });
+          const corpo = (await lerCorpo(req, 64 * 1024, 'Comentário')) ?? {};
+          const texto = textoDoComentario(corpo.texto);
+          if (!texto) return json(res, 400, { erro: 'Escreva a mensagem.' });
+          comentarios.editar(id, cid, texto, agora);
+          // quem passou a ser citado na correção ganha o aviso (quem já era não ganha outro)
+          const antes = new Set((await citadasDoTexto(c.texto)).map((p) => p.email));
+          const novas = (await citadasDoTexto(texto)).filter((p) => !antes.has(p.email) && acesso(id, p).ler);
+          const avisos = quemAvisar({ autor: eu.email, donoDoRoteiro: '', citadas: novas.map((p) => p.email) }).filter((x) => x.motivo === 'mencao');
+          comentarios.avisarDe(id, cid, avisos, agora);
+        } else if (acao === 'apagar') comentarios.apagar(id, cid, agora);
+        else comentarios.desapagar(id, cid);
+        console.log(`[comentarios] ${eu.email} ${acao === 'editar' ? 'corrigiu' : acao === 'apagar' ? 'apagou' : 'trouxe de volta'} a mensagem ${cid} em ${id}`);
+        avisarComentarios(id, eu);
+        return json(res, 200, { comentario: comentarios.um(id, cid) });
+      }
+      if (!c || c.fio || c.apagado) return json(res, 404, { erro: 'Esse comentário não existe mais.' });
       // a sugestão da revisão (#196) se aceita ou se recusa, por quem escreve (e só ele a reabre, no desfazer)
       if (c.sugestao || acao === 'aceitar' || acao === 'recusar') {
         if (!c.sugestao) return json(res, 400, { erro: 'Isto é um comentário: ele se resolve.' });
@@ -8438,7 +8473,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       return json(res, 200, { mudadas: comentarios.mudarAncoras(id, ancoras) });
     }
     if (req.method === 'GET')
-      return json(res, 200, { comentarios: comentarios.doRoteiro(id), novos: comentarios.novos(eu.email, id), pessoas: await citaveis(), escreve: a.editar });
+      return json(res, 200, { comentarios: comentarios.doRoteiro(id), novos: comentarios.novos(eu.email, id), pessoas: [...equipesComoQuem(), ...(await citaveis())], escreve: a.editar });
     if (!pode(eu, 'comentar')) return json(res, 403, { erro: 'Quem não tem a permissão de comentar só lê os comentários.' });
     const corpo = (await lerCorpo(req, 64 * 1024, 'Comentário')) ?? {};
     const texto = textoDoComentario(corpo.texto);
@@ -8454,7 +8489,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!ancora) return json(res, 400, { erro: 'Selecione o trecho que quer comentar.' });
     }
     // só ganha o aviso quem lê o roteiro: o citado que não vê um roteiro fechado não fica sabendo dele
-    const citadas = mencoesDoTexto(texto, await citaveis()).filter((p) => acesso(id, p).ler);
+    const citadas = (await citadasDoTexto(texto)).filter((p) => acesso(id, p).ler);
     const avisos = quemAvisar({ autor: eu.email, donoDoRoteiro: a.linha.dono_email, citadas: citadas.map((p) => p.email) });
     const comentario = comentarios.criar({ roteiro: id, fio, autor: eu, papel: await papelDe(eu.email), texto, ancora, avisos, em: agora });
     console.log(`[comentarios] ${eu.email} ${fio ? 'respondeu' : 'comentou'} em ${id}${avisos.length ? ` (avisos: ${avisos.length})` : ''}`);

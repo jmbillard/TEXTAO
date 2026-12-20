@@ -4,11 +4,11 @@
    aberto, o balão do comentário do app ao lado dela, com o fio (`ItemDoFio`) e a caixa de escrever
    (`CaixaDeComentario`). O pino da Dock liga o modo: o próximo clique na folha prende um comentário ali. */
 import { useEffect, useRef, useState } from 'react';
-import { CaixaDeComentario, ItemDoFio } from '../FioDoComentario';
+import { CaixaDeComentario, MensagemDoFio } from '../FioDoComentario';
 import { Icone } from '../icones';
 import { pecaNova } from './pecaNova';
 import type { Comentario, Quem } from '../../modelo/comentarios';
-import { comentar, responder } from '../../dados/comentarios';
+import { apagarMensagem, comentar, editarMensagem, responder } from '../../dados/comentarios';
 import './dockDoEditor.css';
 
 /** Onde o pino fica: num ponto da imagem (a fração da largura e da altura dela) ou preso ao trecho mais perto (o
@@ -38,18 +38,33 @@ interface Props {
 
 const imagens = (artigo: HTMLElement) => [...artigo.querySelectorAll<HTMLImageElement>('img.imagem-roteiro')];
 const trechos = (artigo: HTMLElement) => [...artigo.querySelectorAll<HTMLElement>('.texto-escrita > p')];
-/** O trecho mais perto de uma altura (em pixels dentro da folha) e a distância do alto dele. */
-function trechoPerto(artigo: HTMLElement, y: number): { trecho: number; dy: number } {
-  const a = artigo.getBoundingClientRect();
-  let melhor = { trecho: 0, dy: y, d: Infinity };
-  trechos(artigo).forEach((p, i) => {
+type EditorDaFolha = { state: { selection: { from: number } }; view: { posAtCoords: (c: { left: number; top: number }) => { pos: number; inside: number } | null; posAtDOM: (n: Node, o: number) => number } };
+const editorDe = (artigo: HTMLElement) => (artigo.querySelector('.ProseMirror') as (Element & { editor?: EditorDaFolha }) | null)?.editor ?? null;
+/** P20: a posição no texto do trecho clicado; no branco, a do trecho mais perto (de cima a baixo, e na coluna mais
+    perto, nas colunas). Null: a folha ainda não tem editor. */
+function posDoTrechoPerto(artigo: HTMLElement, x: number, y: number): number | null {
+  const ed = editorDe(artigo);
+  if (!ed) return null;
+  const alvo = document.elementFromPoint(x, y)?.closest?.('.ProseMirror p');
+  if (alvo) {
+    const p = ed.view.posAtCoords({ left: x, top: y });
+    if (p) return p.pos;
+  }
+  let melhor: { p: Element; d: number } | null = null;
+  for (const p of artigo.querySelectorAll('.ProseMirror p')) {
     const r = p.getBoundingClientRect();
-    const topo = r.top - a.top;
-    const fundo = r.bottom - a.top;
-    const d = y < topo ? topo - y : y > fundo ? y - fundo : 0;
-    if (d < melhor.d) melhor = { trecho: i, dy: y - topo, d };
-  });
-  return { trecho: melhor.trecho, dy: melhor.dy };
+    if (!r.height) continue;
+    const dy = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0;
+    const dx = x < r.left ? r.left - x : x > r.right ? x - r.right : 0;
+    const d = dy * 4 + dx;
+    if (!melhor || d < melhor.d) melhor = { p, d };
+  }
+  if (!melhor) return null;
+  try {
+    return ed.view.posAtDOM(melhor.p, 0);
+  } catch {
+    return null;
+  }
 }
 
 /** As linhas de texto da folha, em pixels dentro dela (o pino solto nunca fica em cima delas). */
@@ -102,7 +117,7 @@ function pontoDe(artigo: HTMLElement, p: PinoNaFolha, linhas: DOMRect[]): { x: n
   return noBranco(linhas, a.width, p.onde.fx * a.width, topo + p.onde.dy);
 }
 
-function Pinos({ artigo, roteiro, pinos, mudar, pinando, parar, aberto, abrir, pessoas, avisar }: Props) {
+function Pinos({ artigo, roteiro, pinos, mudar, pinando, parar, aberto, abrir, eu, pessoas, avisar }: Props) {
   // o lugar de cada pino, medido a cada quadro: a folha muda de largura (as listas, a Dock) e a imagem anda
   const [pontos, setPontos] = useState<Record<string, { x: number; y: number; n: number } | null>>({});
   const vivos = useRef(pinos);
@@ -158,21 +173,33 @@ function Pinos({ artigo, roteiro, pinos, mudar, pinando, parar, aberto, abrir, p
       if (!deles(e)) return;
       e.preventDefault();
       e.stopPropagation();
-      const a = artigo.getBoundingClientRect();
+      // P21 (teste de uso, 19/12/2026): o modo desliga aqui, mas o resto deste clique (o mousedown, o mouseup e o click)
+      // ainda chega depois; ele também é engolido, para não abrir a imagem grande nem tirar o cursor da caixa
+      const resto = (x: Event) => {
+        x.preventDefault();
+        x.stopPropagation();
+        if (x.type === 'click') largar();
+      };
+      const largar = () => {
+        for (const t of ['mousedown', 'mouseup', 'click'] as const) artigo.removeEventListener(t, resto, true);
+      };
+      for (const t of ['mousedown', 'mouseup', 'click'] as const) artigo.addEventListener(t, resto, true);
+      setTimeout(largar, 800);
       const img = (e.target as Element).closest?.('img.imagem-roteiro');
       const i = img ? imagens(artigo).indexOf(img as HTMLImageElement) : -1;
-      let onde: OndeDoPino;
       if (img && i >= 0) {
+        // P21 (teste de uso, 19/12/2026): na imagem, o clique só prende o pino; a imagem grande não abre
         const r = img.getBoundingClientRect();
-        onde = { imagem: i, fx: (e.clientX - r.left) / r.width, fy: (e.clientY - r.top) / r.height };
-      } else {
-        const b = noBranco(linhasDoTexto(artigo), a.width, e.clientX - a.left, e.clientY - a.top);
-        onde = { ...trechoPerto(artigo, b.y), fx: b.x / a.width };
+        const id = `pino-${Date.now()}`;
+        mudar((ps) => [...ps, { id, onde: { imagem: i, fx: (e.clientX - r.left) / r.width, fy: (e.clientY - r.top) / r.height }, fio: [] }]);
+        abrir(id);
+        parar();
+        return;
       }
-      const id = `pino-${Date.now()}`;
-      mudar((ps) => [...ps, { id, onde, fio: [] }]);
-      abrir(id);
+      // P20: em cima de um trecho (ou no branco perto dele), o comentário é do trecho inteiro, preso ao texto dele
+      const pos = posDoTrechoPerto(artigo, e.clientX, e.clientY);
       parar();
+      if (pos !== null) dispatchEvent(new CustomEvent('pr-comentar-trecho', { detail: { pos } }));
     };
     const engolir = (e: Event) => {
       if (deles(e)) {
@@ -180,21 +207,16 @@ function Pinos({ artigo, roteiro, pinos, mudar, pinando, parar, aberto, abrir, p
         e.stopPropagation();
       }
     };
-    // pelo teclado (a análise de UI, 19/12): o Enter prende o comentário na margem da linha do cursor
+    // pelo teclado (a análise de UI, 19/12): o Enter comenta o trecho do cursor (P20)
     const esc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') return parar();
       if (e.key !== 'Enter' || !artigo.contains(document.activeElement)) return;
-      const sel = getSelection();
-      const r = sel?.rangeCount ? sel.getRangeAt(0).getClientRects()[0] ?? sel.getRangeAt(0).getBoundingClientRect() : null;
-      if (!r) return;
+      const ed = editorDe(artigo);
+      if (!ed) return;
       e.preventDefault();
       e.stopPropagation();
-      const a = artigo.getBoundingClientRect();
-      const b = noBranco(linhasDoTexto(artigo), a.width, a.width - 24, r.top - a.top + r.height / 2);
-      const id = `pino-${Date.now()}`;
-      mudar((ps) => [...ps, { id, onde: { ...trechoPerto(artigo, b.y), fx: b.x / a.width }, fio: [] }]);
-      abrir(id);
       parar();
+      dispatchEvent(new CustomEvent('pr-comentar-trecho', { detail: { pos: ed.state.selection.from } }));
     };
     artigo.addEventListener('pointerdown', prender, true);
     artigo.addEventListener('mousedown', engolir, true);
@@ -208,6 +230,18 @@ function Pinos({ artigo, roteiro, pinos, mudar, pinando, parar, aberto, abrir, p
       document.removeEventListener('keydown', esc, true);
     };
   }, [pinando, artigo, mudar, abrir, parar]);
+
+  // o Esc fecha o balão do pino aberto, como o × diz (fora da caixa de escrever, que trata o Esc dela)
+  const fecharRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    if (!aberto || pinando || !pinos.some((p) => p.id === aberto)) return;
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || document.querySelector('[role="menu"], [role="listbox"], [role="dialog"]')) return;
+      fecharRef.current();
+    };
+    addEventListener('keydown', tecla);
+    return () => removeEventListener('keydown', tecla);
+  }, [aberto, pinando, pinos]);
 
   const largura = artigo.getBoundingClientRect().width;
   // no app, o comentário vai para o servidor: o primeiro com o pino (a âncora sem trecho), os outros como resposta.
@@ -231,6 +265,10 @@ function Pinos({ artigo, roteiro, pinos, mudar, pinando, parar, aberto, abrir, p
     // o pino sem nada escrito some ao fechar
     if (!p.fio.length) mudar((ps) => ps.filter((x) => x.id !== p.id));
     abrir(null);
+  };
+  fecharRef.current = () => {
+    const p = pinos.find((x) => x.id === aberto);
+    if (p) fechar(p);
   };
 
   return (
@@ -264,8 +302,29 @@ function Pinos({ artigo, roteiro, pinos, mudar, pinando, parar, aberto, abrir, p
                 <button type="button" className="botao-icone pequeno pr-balao-fechar" aria-label="Fechar o comentário" title="Fechar (Esc)" onClick={() => fechar(p)}>
                   <Icone nome="fechar" tam={14} traco={2} />
                 </button>
+                {/* P7 (teste de uso, 19/12/2026): a mensagem da pessoa se corrige e se apaga aqui também */}
                 {p.fio.map((c) => (
-                  <ItemDoFio key={c.id} c={c} pessoas={pessoas} />
+                  <MensagemDoFio
+                    key={c.id}
+                    c={c}
+                    pessoas={pessoas}
+                    eu={eu?.email}
+                    editar={async (t) => {
+                      const novo = await editarMensagem(roteiro, c.id, t);
+                      mudar((ps) => ps.map((x) => (x.id === p.id ? { ...x, fio: x.fio.map((m) => (m.id === c.id ? novo : m)) } : x)));
+                    }}
+                    apagar={() =>
+                      void apagarMensagem(roteiro, c.id).then(
+                        () => {
+                          // o fio sem mensagem nenhuma sai com o pino; o comentário de cima com respostas fica sem o texto
+                          mudar((ps) => ps.flatMap((x) => (x.id !== p.id ? [x] : c.id === x.fio[0]?.id && x.fio.length === 1 ? [] : [{ ...x, fio: x.fio.flatMap((m) => (m.id !== c.id ? [m] : m === x.fio[0] ? [{ ...m, texto: '', apagado: true }] : [])) }])));
+                          avisar('Mensagem apagada.');
+                        },
+                        (e: Error) => avisar(e.message || 'Não consegui apagar a mensagem.'),
+                      )
+                    }
+                    avisar={avisar}
+                  />
                 ))}
                 <CaixaDeComentario
                   pessoas={pessoas}

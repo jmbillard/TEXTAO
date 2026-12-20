@@ -977,7 +977,7 @@ export function App() {
       {/* a passagem da etapa da claquete para a folha (rodada 8): a troca acontece com a tela coberta */}
       {veu && <VeuDaTroca key="veu" trocar={veu} fim={() => setVeu(null)} />}
       {/* a Dock e as peças por cima da folha de escrita (Jean, 19/12: "Trazer a Dock pra web") */}
-      <PecasDaFolha avisar={avisar} />
+      <PecasDaFolha avisar={avisar} eu={pessoa} />
       <div className="avisos" role="status" aria-live="polite">
         <CaixinhaDoDesfazer caixinha={descarte.caixinha} />
         {/* #297: o apagar do card aberto, que continua depois que o card fecha */}

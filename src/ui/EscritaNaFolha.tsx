@@ -454,7 +454,8 @@ function MenuDaFolha({ editor, x, y, yEmbaixo, paraCima, toque, fechar, comentar
     // P34: "Marcar como arte" (o pedaço do texto), para não repetir o "Arte" do tipo
     { nome: 'Marcar como arte', icone: 'arte', tipo: 'arte', atalho: atalho('Mod-u'), separar: true, grupo: sel ? 'Marcar o selecionado' : 'No texto', dica: sel ? 'A arte no meio da frase' : 'O trecho todo vira (ou deixa de ser) arte', fazer: noTexto(() => arteNoSelecionadoOuNoTrecho(editor, programaDaEscrita(editor))) },
     ...(doAudio ? [{ nome: 'Criar arte com este texto', icone: 'arte', tipo: 'arte', dica: 'Um trecho de arte no vídeo, na mesma altura, com o texto selecionado (o áudio fica igual)', fazer: noTexto(() => criarArteDoAudio(editor)) } satisfies ItemDoMenu] : []),
-    { nome: 'Comentar', icone: 'comentario', tipo: 'ficha', atalho: ATALHO_DE_COMENTAR, desligado: !sel, dica: sel ? 'A conversa no trecho; não vai no Enviar' : SEM_SELECAO, fazer: noTexto(comentar) },
+    // P32 (teste de uso, 19/12/2026): sem seleção, comenta o trecho inteiro do cursor (como a Arte)
+    { nome: 'Comentar', icone: 'comentario', tipo: 'ficha', atalho: ATALHO_DE_COMENTAR, dica: sel ? 'A conversa no trecho; não vai no Enviar' : 'A conversa no trecho todo; não vai no Enviar', fazer: noTexto(comentar) },
     { nome: 'Timecode', icone: 'timecode', tipo: 'edicao', dica: sel ? 'Troca o selecionado pela ficha do timecode' : 'Põe a ficha do timecode no cursor', fazer: ficha('timecode') },
     { nome: 'Arquivo na rede', icone: 'pasta', tipo: 'ficha', dica: sel ? 'Troca o selecionado pelo caminho da rede' : 'Põe o caminho da rede no cursor', fazer: ficha('arquivo') },
     ...(outro

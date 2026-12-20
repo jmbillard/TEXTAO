@@ -68,7 +68,7 @@ function usePinos(roteiro: string | null) {
 
 /** As peças, montadas uma vez no app: aparecem quando a folha de escrita está aberta. Os avisos delas (o evento
     `pr-avisar`) vão para o aviso do app. */
-export function PecasDaFolha({ avisar }: { avisar: (t: string) => void }) {
+export function PecasDaFolha({ avisar, eu }: { avisar: (t: string) => void; eu?: Quem }) {
   const main = useElemento<HTMLElement>('main.escrita');
   const artigo = useElemento<HTMLElement>('main.escrita > article.folha-escrita');
   const atalhos = useElemento<HTMLElement>('.rodape-da-escrita .atalhos-da-escrita');
@@ -101,7 +101,7 @@ export function PecasDaFolha({ avisar }: { avisar: (t: string) => void }) {
     <>
       {artigo && roteiro && createPortal(<DecupagemDoZero key={roteiro} roteiro={roteiro} artigo={artigo} arquivos={materialDoRoteiro} />, artigo)}
       {main && createPortal(<DockDoEditor main={main} arranjo="cada" pinando={pinando} alternarPino={() => setPinando((v) => !v)} />, main)}
-      {artigo && roteiro && createPortal(<ComentarioNaFolha artigo={artigo} roteiro={roteiro} pinos={pinos} mudar={setPinos} pinando={pinando} parar={parar} aberto={aberto} abrir={setAberto} pessoas={pessoas} avisar={avisar} />, artigo)}
+      {artigo && roteiro && createPortal(<ComentarioNaFolha artigo={artigo} roteiro={roteiro} pinos={pinos} mudar={setPinos} pinando={pinando} parar={parar} aberto={aberto} abrir={setAberto} eu={eu} pessoas={pessoas} avisar={avisar} />, artigo)}
       {artigo && createPortal(<ExpandirAFolha artigo={artigo} />, artigo)}
       {artigo && createPortal(<BarraDaSelecao artigo={artigo} />, document.body)}
       {artigo && createPortal(<BuscarNaFolha artigo={artigo} />, document.body)}

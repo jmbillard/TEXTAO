@@ -70,6 +70,8 @@ article [data-peca-nova='ComentarioNaFolha'] { position: absolute; inset: 0; z-i
 article [data-peca-nova='ComentarioNaFolha'] [data-pr-pino-ui] > * { pointer-events: auto; }
 article[data-pr-pinando], article[data-pr-pinando] * { cursor: crosshair !important; }
 article[data-pr-pinando] img { outline: 1.5px dashed var(--comentario-ponto); outline-offset: 2px; }
+/* P20: o trecho debaixo do mouse é o que vai ser comentado */
+article[data-pr-pinando] .ProseMirror p:hover { outline: 1.5px dashed var(--comentario-ponto); outline-offset: 3px; border-radius: 2px; }
 
 .pr-pino {
   position: absolute; min-width: 20px; height: 20px; margin: -10px 0 0 -10px; padding: 0 5px; border: 0; border-radius: 10px; box-sizing: border-box;

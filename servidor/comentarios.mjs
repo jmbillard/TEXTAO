@@ -41,6 +41,9 @@ export function criarTabelasDosComentarios(db) {
   if (!tem('lote')) db.exec('ALTER TABLE comentarios ADD COLUMN lote TEXT');
   if (!tem('decisao')) db.exec('ALTER TABLE comentarios ADD COLUMN decisao TEXT');
   if (!tem('de_copia')) db.exec('ALTER TABLE comentarios ADD COLUMN de_copia TEXT');
+  // P7 (teste de uso, 19/12/2026): quem escreveu corrige a própria mensagem (a marca "editado") e a apaga (com desfazer)
+  if (!tem('editado_em')) db.exec('ALTER TABLE comentarios ADD COLUMN editado_em TEXT');
+  if (!tem('apagado_em')) db.exec('ALTER TABLE comentarios ADD COLUMN apagado_em TEXT');
 }
 
 export function criarComentarios(db) {
@@ -65,6 +68,10 @@ export function criarComentarios(db) {
     doLote: db.prepare('SELECT id, decisao FROM comentarios WHERE roteiro_id = ? AND lote = ? AND autor_email = ? AND sugerido IS NOT NULL'),
     temResposta: db.prepare('SELECT 1 FROM comentarios WHERE fio = ? LIMIT 1'),
     apagar: db.prepare('DELETE FROM comentarios WHERE id = ? AND decisao IS NULL'),
+    // P7: a mensagem corrigida e a apagada pela pessoa que a escreveu (a sugestão não entra: ela se decide)
+    editar: db.prepare('UPDATE comentarios SET texto = ?, editado_em = ? WHERE id = ? AND roteiro_id = ? AND sugerido IS NULL AND apagado_em IS NULL'),
+    apagarAMensagem: db.prepare('UPDATE comentarios SET apagado_em = ? WHERE id = ? AND roteiro_id = ? AND sugerido IS NULL'),
+    desapagar: db.prepare('UPDATE comentarios SET apagado_em = NULL WHERE id = ? AND roteiro_id = ?'),
     decidir: db.prepare('UPDATE comentarios SET decisao = ?, resolvido_em = ?, resolvido_email = ?, resolvido_nome = ? WHERE id = ? AND sugerido IS NOT NULL'),
     avisar: db.prepare('INSERT OR IGNORE INTO avisos_de_comentario (email, comentario_id, roteiro_id, motivo, criado_em) VALUES (?, ?, ?, ?, ?)'),
     visto: db.prepare('UPDATE avisos_de_comentario SET visto_em = ? WHERE email = ? AND roteiro_id = ? AND visto_em IS NULL'),
@@ -87,14 +94,24 @@ export function criarComentarios(db) {
     ancora: l.ancora ? JSON.parse(l.ancora) : null,
     resolvido: l.resolvido_em ? { em: l.resolvido_em, por: { nome: l.resolvido_nome, email: l.resolvido_email } } : null,
     ...(l.sugerido != null ? { sugestao: { texto: l.sugerido, decisao: l.decisao ?? null } } : {}),
+    ...(l.editado_em ? { editadoEm: l.editado_em } : {}),
   });
+
+  /** As mensagens que se veem (P7): a apagada sai; o comentário apagado que tem respostas fica, sem o texto, para o fio
+      não perder o lugar. */
+  const visiveis = (linhas) => {
+    const comResposta = new Set(linhas.filter((l) => l.fio && !l.apagado_em).map((l) => l.fio));
+    return linhas
+      .filter((l) => !l.apagado_em || (!l.fio && comResposta.has(l.id)))
+      .map((l) => (l.apagado_em ? { ...paraFora(l), texto: '', apagado: true } : paraFora(l)));
+  };
 
   return {
     /** Os comentários e as respostas do roteiro, na ordem em que chegaram. */
-    doRoteiro: (roteiro) => q.doRoteiro.all(roteiro).map(paraFora),
+    doRoteiro: (roteiro) => visiveis(q.doRoteiro.all(roteiro)),
     um: (roteiro, id) => {
       const l = q.um.get(id, roteiro);
-      return l ? paraFora(l) : null;
+      return l ? (l.apagado_em ? { ...paraFora(l), apagado: true } : paraFora(l)) : null;
     },
     /** Um comentário novo (com a âncora) ou uma resposta (com o `fio`), e os avisos dele, juntos. */
     criar({ roteiro, fio = null, autor, papel, texto, ancora = null, avisos = [], em }) {
@@ -111,6 +128,19 @@ export function criarComentarios(db) {
       return paraFora(q.um.get(id, roteiro));
     },
     resolver: (id, por, em) => q.resolver.run(em, por.email, por.nome, id),
+    /** P7: a pessoa corrige a mensagem dela (o servidor confere que é dela). @returns se mudou */
+    editar: (roteiro, id, texto, em) => q.editar.run(texto, em, id, roteiro).changes > 0,
+    /** P7: a pessoa apaga a mensagem dela; o desfazer a traz de volta (`desapagar`). Os avisos dela somem. */
+    apagar(roteiro, id, em) {
+      const n = q.apagarAMensagem.run(em, id, roteiro).changes;
+      if (n) db.prepare('DELETE FROM avisos_de_comentario WHERE comentario_id = ?').run(id);
+      return n > 0;
+    },
+    desapagar: (roteiro, id) => q.desapagar.run(id, roteiro).changes > 0,
+    /** Os avisos de uma mensagem que já existe (P7: quem passou a ser citado na correção). */
+    avisarDe(roteiro, id, avisos, em) {
+      for (const a of avisos) q.avisar.run(a.email, id, roteiro, a.motivo, em);
+    },
     reabrir: (id) => q.reabrir.run(id),
     /** As âncoras refeitas por quem escreve (o trecho mudou de lugar ou de letra): só as dos comentários de cima. */
     mudarAncoras(roteiro, ancoras) {

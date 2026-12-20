@@ -66,6 +66,10 @@ export interface Comentario {
   /** a sugestão da revisão (#196): o texto sugerido no lugar do trecho da âncora e a decisão; o resolvido é quem
       decidiu e quando. Num comentário, não há */
   sugestao?: Sugerido | null;
+  /** P7 (teste de uso, 19/12/2026): quando quem escreveu corrigiu a mensagem (a marca "editado") */
+  editadoEm?: string | null;
+  /** P7: o comentário que quem escreveu apagou, mas que tem respostas: fica sem o texto, para o fio não sumir */
+  apagado?: boolean;
 }
 
 /** Um fio: o comentário de cima, com as respostas na ordem em que chegaram. */
@@ -235,12 +239,39 @@ export function mencaoSendoDigitada(antesDoCursor: string): string | null {
 /** Quem combina com o @ sendo digitado: o nome começa com o que foi digitado (ou alguma palavra dele), sem caixa e acento. */
 export function quemCombina<T extends Quem>(digitado: string, pessoas: readonly T[], max = 6): T[] {
   const alvo = nomeComparavel(digitado);
+  const comeca = (p: T) => nomeComparavel(p.nome).startsWith(alvo) || nomeComparavel(papelDaEquipe(p) ?? '').startsWith(alvo);
   const ok = pessoas.filter((p) => {
     const n = nomeComparavel(p.nome);
-    return !alvo || n.startsWith(alvo) || n.split(' ').some((w) => w.startsWith(alvo));
+    // a equipe também se acha pelo papel (P32: "@arte" acha o Design)
+    return !alvo || comeca(p) || n.split(' ').some((w) => w.startsWith(alvo));
   });
-  return ok.sort((a, b) => Number(!nomeComparavel(a.nome).startsWith(alvo)) - Number(!nomeComparavel(b.nome).startsWith(alvo)) || a.nome.localeCompare(b.nome, 'pt-BR')).slice(0, max);
+  // a equipe vem antes das pessoas (P32: com muita gente, o "@edi" não pode deixar a Edição de fora)
+  return ok
+    .sort((a, b) => Number(!papelDaEquipe(a)) - Number(!papelDaEquipe(b)) || Number(!comeca(a)) - Number(!comeca(b)) || a.nome.localeCompare(b.nome, 'pt-BR'))
+    .slice(0, max);
 }
+
+/**
+ * P32 (teste de uso, 19/12/2026): os papéis da equipe que o @ chama nos comentários, como o app já os mostra no
+ * comentário ("arte" é o Design, o nome que o Jean escolheu para a equipe de arte). O @Design avisa todo mundo com o
+ * papel que lê o roteiro. Na lista do @, cada um vem como uma pessoa de e-mail `equipe:<papel>`.
+ */
+export const EQUIPES_DA_MENCAO: readonly { nome: string; papel: string }[] = [
+  { nome: 'Design', papel: 'arte' },
+  { nome: 'Edição', papel: 'edição' },
+  { nome: 'Produção', papel: 'produção' },
+  { nome: 'Redação', papel: 'redação' },
+];
+const EQUIPE = 'equipe:';
+export const equipesComoQuem = (): Quem[] => EQUIPES_DA_MENCAO.map((e) => ({ nome: e.nome, email: EQUIPE + e.papel }));
+/** O papel da equipe citada, ou null (é uma pessoa). */
+export function papelDaEquipe(q: Quem): string | null {
+  return q.email.startsWith(EQUIPE) ? q.email.slice(EQUIPE.length) : null;
+}
+
+/** Quem pode mexer numa mensagem (P7): só quem a escreveu corrige ou apaga; a sugestão não, porque ela se decide. */
+export const podeMexerNaMensagem = (c: Pick<Comentario, 'autor' | 'sugestao' | 'apagado'>, eu: string | undefined) =>
+  !!eu && !c.sugestao && !c.apagado && c.autor.email.toLowerCase() === eu.toLowerCase();
 
 /** Quem resolve um comentário: quem comentou e quem escreve no roteiro. */
 export const podeResolver = (q: { autorDoComentario: boolean; escreve: boolean }) => q.autorDoComentario || q.escreve;

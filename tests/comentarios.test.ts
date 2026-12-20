@@ -1,7 +1,7 @@
 /* Os comentários do Roteiro escrito (#192): a âncora por citação, o fio, a menção @nome e quem ganha o aviso. Nomes
    inventados. */
 import { describe, expect, it } from 'vitest';
-import { acharAncora, ancoraDe, ancoraValida, fiosDosComentarios, mencaoSendoDigitada, mencoesDoTexto, pedacosComMencoes, quemAvisar, quemCombina, type Comentario } from '../src/modelo/comentarios';
+import { acharAncora, ancoraDe, ancoraValida, fiosDosComentarios, mencaoSendoDigitada, mencoesDoTexto, pedacosComMencoes, podeMexerNaMensagem, quemAvisar, quemCombina, equipesComoQuem, type Comentario } from '../src/modelo/comentarios';
 
 const TEXTO = 'NESTE SÁBADO, A BRASA DECIDE.\nOITO CHURRASQUEIROS. UM SÓ TÍTULO.\nE A FINAL TEM JURADO NOVO.';
 
@@ -94,5 +94,22 @@ describe('quem ganha o aviso', () => {
     ]);
     expect(quemAvisar({ autor: 'marina@x', donoDoRoteiro: 'marina@x', citadas: ['marina@x'] })).toEqual([]);
     expect(quemAvisar({ autor: 'davi@x', donoDoRoteiro: 'marina@x', citadas: ['marina@x'] })).toEqual([{ email: 'marina@x', motivo: 'mencao' }]);
+  });
+});
+
+describe('P32 e P7 (teste de uso, 19/12/2026)', () => {
+  const gente = [{ nome: 'Edinho Paz', email: 'edinho@x' }, ...equipesComoQuem(), { nome: 'Ana', email: 'ana@x' }];
+  it('a equipe vem antes das pessoas no @, e se acha também pelo papel', () => {
+    expect(quemCombina('edi', gente).map((p) => p.nome)).toEqual(['Edição', 'Edinho Paz']);
+    expect(quemCombina('arte', gente).map((p) => p.nome)).toEqual(['Design']);
+    expect(mencoesDoTexto('@Design e @Ana', gente).map((p) => p.email)).toEqual(['equipe:arte', 'ana@x']);
+  });
+  it('só quem escreveu mexe na mensagem; a sugestão e a apagada, não', () => {
+    const c = { autor: { nome: 'Ana', email: 'Ana@x' } };
+    expect(podeMexerNaMensagem(c, 'ana@x')).toBe(true);
+    expect(podeMexerNaMensagem(c, 'bia@x')).toBe(false);
+    expect(podeMexerNaMensagem({ ...c, apagado: true }, 'ana@x')).toBe(false);
+    expect(podeMexerNaMensagem({ ...c, sugestao: { texto: 'x', decisao: null } }, 'ana@x')).toBe(false);
+    expect(podeMexerNaMensagem(c, undefined)).toBe(false);
   });
 });

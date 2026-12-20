@@ -80,6 +80,13 @@ button.comentario-numero:focus-visible { outline: 2px solid var(--tinta); outlin
 .comentarios-da-folha > * { pointer-events: auto; }
 .comentarios-da-folha.estreita { left: var(--margem-dos-tipos); width: auto; z-index: 5; }
 .comentarios-da-folha.estreita .balao-comentario { right: 0; left: auto; width: min(360px, 100%); }
+/* P22 (teste de uso, 19/12/2026): na Revisão, o fechado é o cartão resumido, na direita da folha: quem e a primeira
+   linha; o clique abre o inteiro (a largura acompanha a LARGURA_DO_RESUMO do ComentariosDaFolha) */
+.comentarios-da-folha.estreita .balao-comentario.resumo { width: min(240px, 100%); padding: 9px 12px; box-shadow: 0 0 0 1px var(--regua), var(--sombra-leve); }
+.balao-comentario.resumo .comentario-papel { display: none; }
+.balao-comentario.resumo .comentario-texto { margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.balao-comentario.resumo .comentario-quem { padding-right: 0; }
+.balao-resumo-respostas { margin: 4px 0 0 34px; font-size: 12px; color: var(--tinta3); }
 
 .balao-comentario {
   position: absolute; left: 0; right: 0; padding: 12px 14px; border-radius: 12px; background: var(--cartao); box-shadow: 0 0 0 1px var(--regua);
@@ -108,6 +115,17 @@ button.comentario-numero:focus-visible { outline: 2px solid var(--tinta); outlin
 .comentario-quem b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .comentario-papel { margin: 1px 0 0; font-size: 12px; color: var(--tinta3); }
 .comentario-texto { margin: 6px 0 0; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* P7 (teste de uso, 19/12/2026): a mensagem da pessoa se corrige no clique; a lixeira aparece com o mouse ou o foco */
+.comentario-corrigivel { cursor: text; border-radius: 5px; margin-inline: -4px; padding-inline: 4px; transition: background var(--rapido) var(--suave); }
+.comentario-corrigivel:hover { background: var(--neutro); }
+.comentario-corrigivel:focus-visible { outline: 2px solid var(--tinta); outline-offset: 1px; }
+.comentario-apagado { color: var(--tinta3); font-style: italic; }
+.mensagem-apagar { margin-left: auto; opacity: 0; color: var(--tinta3); transition: opacity var(--rapido) var(--suave); }
+.comentario-item:hover .mensagem-apagar, .mensagem-apagar:focus-visible { opacity: 1; }
+.mensagem-apagar:hover { color: var(--perigo); }
+@media (hover: none) { .mensagem-apagar { opacity: 1; } }
+/* P32: a equipe na lista do @ */
+.comentario-avatar.mencao-equipe { background: var(--neutro); color: var(--tinta2); display: grid; place-items: center; }
 .comentario-mencao { color: var(--ultra); font-weight: 600; }
 
 /* escrever */

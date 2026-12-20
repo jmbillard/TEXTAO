@@ -214,4 +214,51 @@ describe('os comentários do Roteiro escrito (#192)', () => {
     naFila.ws.close();
     soComentarios.ws.close();
   });
+  it('P7 (teste de uso, 19/12/2026): quem escreveu corrige e apaga a própria mensagem, com o desfazer; os outros, não', async () => {
+    await comecar(marina, 'coment-mexer-1');
+    const acao = (quem: Quem, cid: string, a: string, corpo?: Record<string, unknown>) =>
+      quem(`/api/roteiros/coment-mexer-1/comentarios/${cid}/${a}`, { method: 'POST', ...(corpo ? { body: JSON.stringify(corpo) } : {}) });
+    const c = (await (await comentar(marina, 'coment-mexer-1', { texto: 'Trocar o nome', ancora: ANCORA })).json()).comentario as Comentario;
+    const r = (await (await comentar(julio, 'coment-mexer-1', { texto: 'resposta errada', fio: c.id })).json()).comentario as Comentario;
+    // a mensagem de outra pessoa: nem corrige, nem apaga (nem quem escreve no roteiro)
+    expect((await acao(marina, r.id, 'editar', { texto: 'mudei a sua' })).status).toBe(403);
+    expect((await acao(marina, r.id, 'apagar')).status).toBe(403);
+    expect((await acao(caio, c.id, 'editar', { texto: 'x' })).status).toBe(403);
+    // a própria: corrige (com a marca) e recusa o vazio
+    expect((await acao(marina, c.id, 'editar', { texto: '  ' })).status).toBe(400);
+    const editado = (await (await acao(marina, c.id, 'editar', { texto: 'Trocar o nome do programa' })).json()).comentario as Comentario & { editadoEm?: string };
+    expect(editado.texto).toBe('Trocar o nome do programa');
+    expect(editado.editadoEm).toBeTruthy();
+    // a resposta apagada sai do fio; o desfazer a traz de volta
+    expect((await acao(julio, r.id, 'apagar')).status).toBe(200);
+    expect((await lerComentarios(caio, 'coment-mexer-1')).comentarios.map((x) => x.texto)).toEqual(['Trocar o nome do programa']);
+    expect((await acao(julio, r.id, 'desapagar')).status).toBe(200);
+    expect((await lerComentarios(caio, 'coment-mexer-1')).comentarios.map((x) => x.texto)).toEqual(['Trocar o nome do programa', 'resposta errada']);
+    // o comentário de cima apagado com resposta fica sem o texto (o fio não some); sem resposta, sai
+    expect((await acao(marina, c.id, 'apagar')).status).toBe(200);
+    const comResposta = (await lerComentarios(caio, 'coment-mexer-1')).comentarios as (Comentario & { apagado?: boolean })[];
+    expect(comResposta.map((x) => [x.texto, !!x.apagado])).toEqual([['', true], ['resposta errada', false]]);
+    // a apagada não se corrige
+    expect((await acao(marina, c.id, 'editar', { texto: 'volta' })).status).toBe(404);
+    await acao(julio, r.id, 'apagar');
+    expect((await lerComentarios(caio, 'coment-mexer-1')).comentarios).toEqual([]);
+  });
+
+  it('P32 (teste de uso, 19/12/2026): o @ chama a equipe; @Edição avisa os editores que leem o roteiro, e a correção avisa quem passou a ser citado', async () => {
+    await comecar(marina, 'coment-equipe-1');
+    const lido = await lerComentarios(julio, 'coment-equipe-1');
+    expect(lido.pessoas.slice(0, 4)).toEqual([
+      { nome: 'Design', email: 'equipe:arte' },
+      { nome: 'Edição', email: 'equipe:edição' },
+      { nome: 'Produção', email: 'equipe:produção' },
+      { nome: 'Redação', email: 'equipe:redação' },
+    ]);
+    const c = (await (await comentar(davi, 'coment-equipe-1', { texto: '@Edição, o corte do fim', ancora: ANCORA })).json()).comentario as Comentario;
+    expect((await avisos(caio))['coment-equipe-1']).toEqual({ n: 1, mencao: true });
+    expect(await avisos(julio)).not.toHaveProperty('coment-equipe-1');
+    // a correção que cita o Júlio avisa só ele (o Caio não ganha outro)
+    await davi(`/api/roteiros/coment-equipe-1/comentarios/${c.id}/editar`, { method: 'POST', body: JSON.stringify({ texto: '@Edição, o corte do fim; @Júlio Pires, a locução' }) });
+    expect((await avisos(julio))['coment-equipe-1']).toEqual({ n: 1, mencao: true });
+    expect((await avisos(caio))['coment-equipe-1']).toEqual({ n: 1, mencao: true });
+  });
 });

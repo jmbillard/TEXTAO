@@ -436,13 +436,13 @@ function Dock({ main, arranjo, pinando, alternarPino, semListas = false }: Props
     if (forma === 'faixa' && folha.ver === 'colunas') verComo('texto', folha.naFolha);
   }, [forma, folha.ver, folha.naFolha]);
   const listas = LISTAS.filter((l) => presentes.includes(l.id));
-  /** O Comentar na folha da Dock (a análise de UI, 19/12): só prende o comentário num ponto da folha ou de uma imagem
-      colada; comentar o trecho selecionado fica na barra da seleção, no menu e no Ctrl+Alt+M. */
+  /** O Comentar na folha da Dock (a análise de UI, 19/12): o clique comenta o trecho inteiro (P20, teste de uso) ou
+      prende o comentário num ponto de uma imagem colada; comentar o selecionado fica na barra, no menu e no Ctrl+Alt+M. */
   const comentar = () => {
-    if (!pinando) dispatchEvent(new CustomEvent('pr-avisar', { detail: 'Clique no branco da folha ou numa imagem. Enter: na linha do cursor. Esc cancela.' }));
+    if (!pinando) dispatchEvent(new CustomEvent('pr-avisar', { detail: 'Clique num trecho do texto ou numa imagem. Enter: no trecho do cursor. Esc cancela.' }));
     alternarPino();
   };
-  const dicaDoComentar = pinando ? 'Comentar na folha: clique no branco da folha ou numa imagem colada (Esc cancela)' : 'Comentar na folha: prender um comentário num ponto da folha ou de uma imagem colada';
+  const dicaDoComentar = pinando ? 'Comentar na folha: clique num trecho do texto ou numa imagem colada (Esc cancela)' : 'Comentar na folha: um comentário preso a um trecho do texto ou a um ponto de uma imagem colada';
   // o Buscar (a peça nova BuscarNaFolha): abre a caixa no alto da folha; acende enquanto ela está aberta
   const [buscando, setBuscando] = useState(false);
   useEffect(() => {

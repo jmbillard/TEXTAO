@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Editor } from '@tiptap/core';
 import { extensoesDoRoteiro } from '../src/editor/extensoes';
-import { ancoraDaSelecao, ancorasRefeitas, ComentariosNoTexto, definirAncoras, faixasDosComentarios, numerosDosComentarios, textoCorrido } from '../src/editor/comentarios';
+import { ancoraDaSelecao, ancoraDoTrechoDoCursor, ancorasRefeitas, ComentariosNoTexto, definirAncoras, faixasDosComentarios, numerosDosComentarios, textoCorrido } from '../src/editor/comentarios';
 import { ancoraDe } from '../src/modelo/comentarios';
 
 const par = (t: string) => ({ type: 'paragraph', content: [{ type: 'text', text: t }] });
@@ -70,6 +70,19 @@ describe('o grifo dos comentários no texto', () => {
     expect(ancoraDaSelecao(editor.view)?.ancora.trecho).toBe('A BRASA');
     editor.commands.setTextSelection(3);
     expect(ancoraDaSelecao(editor.view)).toBeNull();
+  });
+
+  it('P32 (teste de uso, 19/12/2026): sem seleção, o Comentar pega o trecho inteiro do cursor; no vazio, o de cima', () => {
+    editor = new Editor({ extensions: [...extensoesDoRoteiro(), ComentariosNoTexto], content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'ABRE NO FOGO.' }] }, { type: 'paragraph' }, { type: 'paragraph', content: [{ type: 'text', text: 'Oito na disputa' }] }] } });
+    const inicio = (i: number) => {
+      let p = 0;
+      for (let k = 0; k < i; k++) p += editor.state.doc.child(k).nodeSize;
+      return p + 1;
+    };
+    editor.commands.setTextSelection(inicio(2) + 3);
+    expect(ancoraDoTrechoDoCursor(editor.view)?.ancora.trecho).toBe('Oito na disputa');
+    editor.commands.setTextSelection(inicio(1));
+    expect(ancoraDoTrechoDoCursor(editor.view)?.ancora.trecho).toBe('ABRE NO FOGO.');
   });
 
   it('numera os comentários na ordem do texto, sem a sugestão, e põe o número no trecho (19/12/2026)', () => {
