@@ -101,6 +101,8 @@ export interface OpcaoDoBalao {
   marca?: string;
   /** o ícone antes do nome (o Estilo nas Preferências) */
   icone?: NomeIcone;
+  /** a dica da opção (o nome por extenso) */
+  dica?: string;
 }
 
 export function BalaoDeEscolha({
@@ -346,7 +348,7 @@ export function BalaoDeEscolha({
       <ul hidden={semLista}>
         {vistas.map((o) => (
           <li key={o.id}>
-            <button type="button" data-valor={o.id} disabled={o.desligada} className={pessoa && varios && atual.has(o.id) ? 'escolhida' : undefined} aria-current={(!varios && atual.has(o.id)) || undefined} aria-pressed={varios ? atual.has(o.id) : undefined} onClick={() => escolher(o.id)}>
+            <button type="button" data-valor={o.id} disabled={o.desligada} title={o.dica} className={pessoa && varios && atual.has(o.id) ? 'escolhida' : undefined} aria-current={(!varios && atual.has(o.id)) || undefined} aria-pressed={varios ? atual.has(o.id) : undefined} onClick={() => escolher(o.id)}>
               {pessoa && (
                 <span className="cfg-pessoa" aria-hidden>
                   {pessoa(o.nome)}
@@ -393,6 +395,8 @@ export interface OpcaoDaEscolha {
   nota?: string;
   desligada?: boolean;
   icone?: NomeIcone;
+  /** P42 (teste de uso, 19/12/2026): o que a opção é, por extenso, na dica ("G5" é a Rede) */
+  dica?: string;
 }
 
 /** A grade de ícones da `EscolhaNoBalao` (#560): um botão por opção, só o ícone (o nome no `title` e no rótulo); a
@@ -508,7 +512,7 @@ export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio 
         <BalaoDeEscolha
           titulo={titulo ?? rotulo}
           ancora={ancora}
-          opcoes={opcoes.map((o) => ({ id: o.id, nome: o.nome, nota: o.nota ?? '', desligada: !!o.desligada, icone: o.icone }))}
+          opcoes={opcoes.map((o) => ({ id: o.id, nome: o.nome, nota: o.nota ?? '', desligada: !!o.desligada, icone: o.icone, dica: o.dica }))}
           candidatos={[]}
           atuais={atual ? [atual.id] : []}
           escolher={(id) => {

@@ -122,3 +122,29 @@ describe('ida e volta da linha, keys de uma e de várias palavras', () => {
     expect(ler('45s avenida 2(prologo)').valor('claquete')).toBe('AVENIDA2(PROLOGO)');
   });
 });
+
+describe('P15 (teste de uso, 19/12/2026): a linha entende o que se escreve do jeito que vier', () => {
+  it('a pontuação não esconde a palavra, o número da lista é a duração e o L é o Livre', () => {
+    const l = ler('praça RJ, 30 fant L');
+    expect([l.valor('praca'), l.valor('duracao'), l.valor('selo'), l.programa]).toEqual(['RJ', '30', 'Livre', 'Fantástico']);
+    expect(l.complemento).toBe('');
+    // "30 segundos" também; o número fora da lista não vira duração
+    expect(ler('30 segundos fant').valor('duracao')).toBe('30');
+    expect(ler('fant interpol 37').valor('duracao')).toBeUndefined();
+  });
+
+  it('o dia da semana, o amanhã e o D/M são a data; as palavras de ligação e os nomes dos campos não vão para o título', () => {
+    // 19/12/2026 é um sábado: "sábado" é hoje; "domingo", amanhã
+    expect(ler('fant interpol este sábado').valor('data')).toBe('19/12');
+    expect(ler('fant interpol domingo').valor('data')).toBe('20/12');
+    expect(ler('fant amanhã').valor('data')).toBe('20/12');
+    const l = ler('fant de interpol do brasil, classificação A12 dia 26/12');
+    expect(l.complemento).toBe('interpol do brasil');
+    expect(l.claquete).toBe('FANT(INTERPOL DO BRASIL)26/12');
+  });
+
+  it('com a atração já reconhecida, a linha não sugere outra', () => {
+    const linha = 'fant ave';
+    expect(sugestoesDaLinha(linha, lerALinha(linha, V).achados, V).filter((s) => s.campo === 'atracao')).toEqual([]);
+  });
+});

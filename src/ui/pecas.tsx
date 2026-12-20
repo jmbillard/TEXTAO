@@ -6,7 +6,7 @@ import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useR
 import type { Meta, SugestaoRedator } from '../modelo/tipos';
 import type { EstadoDoRedator } from '../modelo/redator';
 import { IconeDoSeletor } from './IconeDoSeletor';
-import { atracoesDaKeyEmConflito, claquetePadrao, programasConhecidos, redatoresConhecidos, semAcento, SELOS } from '../modelo/vocabularios';
+import { atracoesDaKeyEmConflito, claquetePadrao, keysDaAtracao, programasConhecidos, redatoresConhecidos, semAcento, SELOS } from '../modelo/vocabularios';
 import { useTelaDeCelular } from './faixa';
 import { pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
 import { atalho, dataCurtaComDia, dataPorExtenso, ehMac, semMovimento, textoDaExibicao } from './util';
@@ -707,7 +707,8 @@ export function SeletorDePraca({ valor, escolher, travada, atencao = false, clas
       className={`seletor-de-praca ${className}`.trim()}
       dados={atencao && !valor ? { 'data-atencao': '' } : undefined}
       valor={valor}
-      opcoes={siglasDasPracas(pracasRegistradas()).map((p) => ({ id: p, nome: p }))}
+      // P42 (teste de uso, 19/12/2026): a dica de cada praça é o nome dela por extenso, do cadastro de praças
+      opcoes={siglasDasPracas(pracasRegistradas()).map((p) => ({ id: p, nome: p, dica: pracasRegistradas().find((x) => x.sigla === p)?.nome || undefined }))}
       escolher={(p) => escolher?.(p)}
       rotulo={travada ? `Praça · ${travada}` : 'Praça'}
       titulo="Praça"
@@ -1044,7 +1045,17 @@ export interface NaEscrita {
   mudarClaquete?: (texto: string) => void;
   /** a atração escolhida não é a do título: a claquete que vai no envio (`para`) troca a do título (`de`) */
   claqueteDaAtracao?: { de: string; para: string };
+  /** P16 (teste de uso, 19/12/2026): a etapa mostra a exibição, o 7º campo que a claquete conta (a data da linha do
+      alto, em D/M); mudar aqui muda a data da linha */
+  exibicao?: { valor: string; mudar: (dm: string) => void };
 }
+
+/** P16: o exemplo do título com o que já se sabe: a key da atração, o complemento e a data ("CASA(…)26/12"). */
+export function exemploDaClaquete(programa: string, data: string): string {
+  const key = (programa && keysDaAtracao(programa)[0]) || 'KEY';
+  return `${key}(…)${data || 'D/M'}`;
+}
+const DICA_DA_CLAQUETE = 'A claquete é o título do roteiro, o mesmo do alto da folha: a key da atração, o complemento entre parênteses e a data de exibição (D/M)';
 
 /**
  * O nome livre com sugestões (19/12/2026, Jean: "o nome do redator tem que ser livre e sugerir autocompletar"; sem
@@ -1156,7 +1167,11 @@ function SeloDaClassificacao({ selo }: { selo: string }) {
  * redator (só para ler), a praça, a duração (qualquer valor, como no roteiro: 37'', 1'15'') e a classificação, que só
  * aparece com o selo. No celular, recolhida, fica só a cabeça com o resumo.
  */
-function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite, mudarDuracao, escolherPraca, pracaTravada, pracaPedida, mudarSelo, mudarAtracao, mudarRedator, mudarClaquete, claqueteDaAtracao }: { dados: DadosClaquete } & NaEscrita) {
+const dataDM = (iso: string | undefined) => {
+  const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(iso ?? '');
+  return m ? `${+m[2]}/${+m[1]}` : '';
+};
+function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite, mudarDuracao, escolherPraca, pracaTravada, pracaPedida, mudarSelo, mudarAtracao, mudarRedator, mudarClaquete, claqueteDaAtracao, exibicao }: { dados: DadosClaquete } & NaEscrita) {
   const nome = dados.claquete.trim();
   const duracao = dados.duracaoAlvoSeg ?? null;
   const selo = dados.selo ?? '';
@@ -1177,11 +1192,11 @@ function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite,
     <input
       className={`nome-livre-campo claquete-nome-livre${claqueteDaAtracao ? ' trocada' : ''}`}
       value={dados.claquete}
-      placeholder="KEY(COMPLEMENTO)D/M"
+      placeholder={exemploDaClaquete(dados.programa ?? '', exibicao?.valor ?? dataDM(dados.dataExibicao))}
       aria-label="Claquete"
       autoComplete="off"
       spellCheck={false}
-      title={claqueteDaAtracao ? `A atração escolhida pede ${claqueteDaAtracao.para}` : 'A claquete é o título do roteiro: mudar aqui muda lá'}
+      title={claqueteDaAtracao ? `A atração escolhida pede ${claqueteDaAtracao.para}` : DICA_DA_CLAQUETE}
       onChange={(e) => mudarClaquete(e.target.value)}
     />
   );
@@ -1224,6 +1239,12 @@ function ClaqueteDaEscrita({ dados, recolhida, alternar, trocar, duracaoPalpite,
           <div className={dados.programa ? '' : 'vago'}>{dados.programa || 'pelo título'}</div>
         )}
       </div>
+      {exibicao && (
+        <div className="campo-c">
+          <small>Exibição</small>
+          <NomeLivre rotulo="Exibição" valor={exibicao.valor} opcoes={() => []} mudar={exibicao.mudar} vazio="exibição?" />
+        </div>
+      )}
       <div className="campo-c">
         <small>Redator</small>
         {mudarRedator ? (

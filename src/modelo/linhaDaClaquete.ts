@@ -53,6 +53,9 @@ export const duracaoNaClaquete = (s: number) => (s < 60 ? `${s}''` : `${Math.flo
 /** A classificação como se escreve na linha. */
 export const seloNaLinha = (selo: string) => (selo === SELO_VERIFIQUE ? 'verif' : selo === 'Sem selo' ? 'sem selo' : selo);
 
+/** As durações de sempre, em segundos (a mesma lista da claquete): o número sozinho na linha que está nela é a duração
+    (P15, teste de uso de 19/12/2026: "30" virava complemento). */
+export const DURACOES_DE_SEMPRE = [10, 15, 20, 30, 45, 60, 90, 120];
 const DURACOES: [RegExp, (m: RegExpMatchArray) => number][] = [
   [/(?<![\p{L}\d])(\d{1,2})\s*min(?:utos?)?\.?\s*e\s*meio(?![\p{L}])/iu, (m) => +m[1] * 60 + 30],
   [/(?<![\p{L}])meio\s*min(?:uto)?(?![\p{L}])/iu, () => 30],
@@ -60,9 +63,17 @@ const DURACOES: [RegExp, (m: RegExpMatchArray) => number][] = [
   [/(?<![\p{L}\d])(\d{1,3})\s*(?:s|seg(?:s|undos?)?|sec|''|"|”|’’)(?![\p{L}\d])/iu, (m) => +m[1]],
   [/(?<![\p{L}\d])(\d{1,2})\s*min(?:utos?)?\.?(?![\p{L}])/iu, (m) => +m[1] * 60],
   [/(?<![\p{L}\d'’])(\d)\s*(?:'|’)(?!['’\d])/u, (m) => +m[1] * 60],
+  [/(?<![\p{L}\d/:.,'’])(\d{2,3})(?![\p{L}\d/:'’"”])/u, (m) => (DURACOES_DE_SEMPRE.includes(+m[1]) ? +m[1] : 0)],
 ];
-const RE_SELO = /(?<![\p{L}\d])(?:a\s?(10|12|14|16|18)|(livre)|(sem\s+selo)|(verif\p{L}*))(?![\p{L}\d])/iu;
-const RE_DATA = /(?<![\d/])(\d{1,2})\/(\d{1,2})(?![\d/])|(?<![\p{L}])(hoje|amanh[aã])(?![\p{L}])/iu;
+// P15: o "L" sozinho é o Livre (o selo da classificação escreve L)
+const RE_SELO = /(?<![\p{L}\d])(?:a\s?(10|12|14|16|18)|(livre|l)|(sem\s+selo)|(verif\p{L}*))(?![\p{L}\d])/iu;
+// P15: o dia da semana ("sábado", "este domingo") também é a data de exibição: o próximo, ou hoje
+const RE_DATA = /(?<![\d/])(\d{1,2})\/(\d{1,2})(?![\d/])|(?<![\p{L}])(hoje|amanh[aã]|domingo|segunda(?:-feira)?|ter[cç]a(?:-feira)?|quarta(?:-feira)?|quinta(?:-feira)?|sexta(?:-feira)?|s[aá]bado)(?![\p{L}])/iu;
+const DIAS_DA_SEMANA = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'];
+const proximoDia = (nome: string, hoje: Date) => {
+  const alvo = DIAS_DA_SEMANA.indexOf(semAcentoNaLinha(nome).replace(/-feira$/, ''));
+  return diaMais((alvo - hoje.getDay() + 7) % 7, hoje);
+};
 /** A claquete inteira, de uma palavra antes do parêntese: FANT(INTERPOL) 20/12. */
 const RE_CLAQUETE = /(?<![\p{L}\d])[\p{L}\d]{2,}\([^()]*\)(?:\s?\d{1,2}\/\d{1,2})?/u;
 /** A key de várias palavras (TELA QUENTE, FLOR DE SAL, AVENIDA 2): a claquete de n palavras antes do parêntese, de cinco
@@ -75,11 +86,23 @@ const diaMais = (dias: number, hoje: Date) => {
   return `${d.getDate()}/${d.getMonth() + 1}`;
 };
 
+/** P15: os nomes dos campos (quem escreve "praça RJ" ou "classificação L") e as palavras de ligação, que não são
+    o complemento do título. */
+const NOMES_DOS_CAMPOS = new Set(['praca', 'classificacao', 'duracao', 'redator', 'redatora', 'atracao', 'exibicao', 'dia', 'data', 'selo', 'key', 'claquete']);
+const LIGACOES = new Set(['de', 'do', 'da', 'dos', 'das', 'pra', 'para', 'pro', 'no', 'na', 'em', 'e', 'com', 'este', 'esta', 'neste', 'nesta', 'proximo', 'proxima', 'a', 'o', 'as', 'os', 'por', 'pelo', 'pela']);
+
 /** As palavras que sobram (com a posição), em ordem. O parêntese separa as palavras (Jean, 19/12: abrir o parêntese
     colado na key desfazia a atração já lida) e fica fora delas: o complemento não leva os parênteses que a claquete põe. */
 function palavrasLivres(texto: string, usados: AchadoNaLinha[]) {
   const livre = (de: number, ate: number) => !usados.some((u) => de < u.ate && ate > u.de);
-  return [...texto.matchAll(/[^\s()]+/g)].map((m) => ({ t: m[0], de: m.index!, ate: m.index! + m[0].length })).filter((p) => livre(p.de, p.ate));
+  // P15: cada palavra sem a pontuação das pontas ("RJ," é a praça RJ)
+  return [...texto.matchAll(/[^\s()]+/g)]
+    .map((m) => {
+      const antes = /^[,;:.!?"“”'‘’]+/.exec(m[0])?.[0].length ?? 0;
+      const t = m[0].slice(antes).replace(/[,;:.!?"“”]+$/, '');
+      return { t, de: m.index! + antes, ate: m.index! + antes + t.length };
+    })
+    .filter((p) => p.t && livre(p.de, p.ate));
 }
 
 /** Os nomes (atração ou redator) que o pedaço digitado pode ser: o pela key, o igual, ou o começo do nome. */
@@ -129,7 +152,7 @@ export function lerALinha(texto: string, v: VocabularioDaLinha, hoje = new Date(
     });
   }
   porRegex(RE_SELO, 'selo', (m) => (m[1] ? `A${m[1]}` : m[2] ? 'Livre' : m[3] ? 'Sem selo' : SELO_VERIFIQUE));
-  porRegex(RE_DATA, 'data', (m) => (m[1] ? `${+m[1]}/${+m[2]}` : /hoje/i.test(m[3]) ? diaMais(0, hoje) : diaMais(1, hoje)));
+  porRegex(RE_DATA, 'data', (m) => (m[1] ? `${+m[1]}/${+m[2]}` : /hoje/i.test(m[3]) ? diaMais(0, hoje) : /amanh/i.test(m[3]) ? diaMais(1, hoje) : proximoDia(m[3], hoje)));
   // a praça: a sigla ou o nome, palavra inteira
   const pracas = palavrasLivres(texto, achados).flatMap((p) => {
     const pr = v.pracas.find((x) => x.nomes.includes(sem(p.t)));
@@ -160,10 +183,13 @@ export function lerALinha(texto: string, v: VocabularioDaLinha, hoje = new Date(
     .filter((a) => a.campo === 'duracao' && !a.trocado)
     .slice(0, -1)
     .forEach((a) => (a.trocado = true));
-  const complemento = palavrasLivres(texto, achados)
+  // P15: os nomes dos campos não vão para o complemento, e as palavras de ligação nas pontas dele também não
+  const palavras = palavrasLivres(texto, achados)
     .map((p) => p.t)
-    .join(' ')
-    .replace(/^[\s,;·-]+|[\s,;·-]+$/g, '');
+    .filter((t) => !NOMES_DOS_CAMPOS.has(sem(t)));
+  while (palavras.length && LIGACOES.has(sem(palavras[0]))) palavras.shift();
+  while (palavras.length && LIGACOES.has(sem(palavras[palavras.length - 1]))) palavras.pop();
+  const complemento = palavras.join(' ').replace(/^[\s,;·-]+|[\s,;·-]+$/g, '');
   return { achados, complemento };
 }
 
@@ -209,7 +235,9 @@ export function sugestoesDaLinha(linha: string, achados: AchadoNaLinha[], v: Voc
   for (let n = Math.min(3, palavras.length); n >= 1; n--) {
     const de = palavras[palavras.length - n].index!;
     const out: SugestaoDaLinha[] = [];
-    for (const c of ['atracao', 'redator'] as const) for (const nome of candidatosDaLinha(linha.slice(de), c, v).slice(0, 4)) out.push({ campo: c, valor: nome, de });
+    // P15: com a atração já reconhecida (ou a claquete inteira) noutro pedaço, a linha não sugere outra
+    const jaTem = achados.some((a) => !a.trocado && (a.campo === 'atracao' || a.campo === 'claquete') && a.ate < de);
+    for (const c of jaTem ? (['redator'] as const) : (['atracao', 'redator'] as const)) for (const nome of candidatosDaLinha(linha.slice(de), c, v).slice(0, 4)) out.push({ campo: c, valor: nome, de });
     if (out.length) return out.slice(0, 6);
   }
   if (/^a1?$/i.test(ultima[0])) return ['A10', 'A12', 'A14', 'A16', 'A18'].map((valor) => ({ campo: 'selo' as const, valor, de: ultima.index! }));

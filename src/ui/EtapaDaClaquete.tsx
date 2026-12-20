@@ -24,7 +24,7 @@ import './etapaDaClaquete.css';
 /* ---------- a cápsula que voa ---------- */
 
 /** O campo da claquete que cada termo preenche, pelo rótulo (a atração também faz a claquete, com a key). */
-const DESTINOS: Record<CampoDaLinha, string[]> = { claquete: ['Claquete'], data: ['Claquete'], atracao: ['Atração', 'Claquete'], redator: ['Redator'], praca: ['Praça'], duracao: ['Duração'], selo: ['Classificação'] };
+const DESTINOS: Record<CampoDaLinha, string[]> = { claquete: ['Claquete'], data: ['Exibição', 'Claquete'], atracao: ['Atração', 'Claquete'], redator: ['Redator'], praca: ['Praça'], duracao: ['Duração'], selo: ['Classificação'] };
 const campoDaClaquete = (raiz: HTMLElement | null, rotulo: string) => [...(raiz?.querySelectorAll<HTMLElement>('.campo-c') ?? [])].find((c) => c.querySelector('small')?.textContent === rotulo);
 const semMovimento = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 function acender(alvo: HTMLElement) {
@@ -157,7 +157,11 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
         return;
       }
     }
-    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) pedirSeguir();
+    // P15 (teste de uso, 19/12/2026): o Enter na linha faz o mesmo que o Seguir (antes, só o Ctrl+Enter)
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      pedirSeguir();
+    }
   };
   // a claquete ajusta a palavra da linha: troca o pedaço reconhecido pelo valor novo, ou guarda a escolha à parte
   const ajustar = (c: CampoDaLinha, k: keyof ClaqueteDaEtapa, val: string | number | null, naLinha: string) => {
@@ -165,6 +169,12 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
     if (a && naLinha) setLinha(linha.slice(0, a.de) + naLinha + linha.slice(a.ate));
     else if (a && !naLinha) setLinha((linha.slice(0, a.de) + linha.slice(a.ate)).replace(/\s{2,}/g, ' ').trim());
     else setAMao((m) => ({ ...m, [k]: val }));
+  };
+  // a data escrita na exibição: troca a da linha, ou entra no fim dela
+  const mudarAData = (dm: string) => {
+    const a = achados.find((x) => x.campo === 'data' && !x.trocado);
+    if (a) setLinha((dm ? linha.slice(0, a.de) + dm + linha.slice(a.ate) : linha.slice(0, a.de) + linha.slice(a.ate)).replace(/\s{2,}/g, ' ').trim());
+    else if (dm) setLinha(`${linha.trimEnd()} ${dm}`.trim());
   };
   const rolar = () => {
     if (espelho.current && campo.current) espelho.current.scrollLeft = campo.current.scrollLeft;
@@ -276,12 +286,14 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
             mudarAtracao: (nome) => ajustar('atracao', 'programa', nome, nome),
             mudarRedator: (nome) => ajustar('redator', 'redator', nome, nome),
             mudarClaquete: (texto) => ajustar('claquete', 'titulo', texto, texto),
+            // P16 (teste de uso, 19/12/2026): a exibição à vista na etapa, pela data da linha (a mesma da claquete)
+            exibicao: { valor: valor('data') ?? '', mudar: (dm) => mudarAData(dm.trim()) },
           }}
         />
       </div>
       <div className="etapa-acoes">
         {acoes}
-        <button type="button" className="botao primario" title={`${rotuloDoSeguir} (Ctrl+Enter na linha)`} disabled={seguindo} aria-busy={seguindo || undefined} onClick={pedirSeguir}>
+        <button type="button" className="botao primario" title={`${rotuloDoSeguir} (Enter na linha)`} disabled={seguindo} aria-busy={seguindo || undefined} onClick={pedirSeguir}>
           {rotuloDoSeguir}
         </button>
       </div>
