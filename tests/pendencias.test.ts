@@ -30,7 +30,7 @@ const CASOS = [
 const passo = (id: string, em: string, itens: PassoResolvido['itens'], texto = `Passo ${id}`): PassoResolvido => ({ id, lista: 'duplicadas', texto, em, itens });
 let itens = 0;
 const item = (rotulo: string, naoDesfaz: string | null = null) => ({ id: String(++itens), rotulo, verbo: 'Devolver a Produção', naoDesfaz, confirma: null });
-const entrada = (duplicadas = CASOS, o: Partial<EntradaDasPendencias> = {}, resolvidos: PassoResolvido[] = [], producoes: ProducaoDasPendencias[] = [], manutencao: AvisoDaManutencao[] = []): EntradaDasPendencias => ({ itens: { atracoes: [], producoes, duplicadas, manutencao, resolvidos }, desligadas: [], atracoes: [], categorias: [], caminhos: [], ...o });
+const entrada = (duplicadas = CASOS, o: Partial<EntradaDasPendencias> = {}, resolvidos: PassoResolvido[] = [], producoes: ProducaoDasPendencias[] = [], manutencao: AvisoDaManutencao[] = []): EntradaDasPendencias => ({ itens: { atracoes: [], producoes, duplicadas, manutencao, resolvidos }, desligadas: [], atracoes: [], categorias: [], caminhos: [], pessoas: [], ...o });
 const MANUTENCAO = { id: 'manutencao', nome: 'Manutenção', icone: 'ajustes', total: 0, comPraca: true, desligada: false };
 const daLista = (p: ReturnType<typeof pendencias>, id: string) => p.listas.find((l) => l.id === id)!;
 const dup = (p: ReturnType<typeof pendencias>) => daLista(p, 'duplicadas');

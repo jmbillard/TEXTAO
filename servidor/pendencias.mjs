@@ -134,6 +134,7 @@ function tipoDoLigar({ producoes, ligarAtracao, atracaoLida }) {
  * @param deps.veAsPendencias (eu) => quem pede vê as Pendências
  * @param deps.porDe (eu) => { email, nome }: quem fez, como o Registro guarda
  * @param deps.relogio () => o instante de agora
+ * @param deps.pessoas async () => as pessoas com o e-mail (a cor da bolinha), a mesma lista do card: a bolinha do redator
  * @param deps.atracoes o que a aba Atrações (#600, servidor/atracoes-das-pendencias.mjs) lê: { cadastros, semCadastro,
  *   pracas }; o cadastro também dá os nomes do seletor das Produções, e as Produções que a key liga são as sem atração
  *   da aba Produções
@@ -142,7 +143,7 @@ function tipoDoLigar({ producoes, ligarAtracao, atracaoLida }) {
  *   `rota` responde ao GET, à contagem, ao apagar e ao desfazer; `registrar` guarda um passo pronto (os testes: o lote de
  *   vários registros); `apagarNoCard(id, trello, eu)` é o Apagar do card aberto, com o passo quando vai ao Trello
  */
-export function criarPendencias({ db, casosDasDuplicadas, cardParaRecriar, cardNoTrello = async () => null, producoes, apagarDoCard, juntarCards, atracaoDaClaquete = async () => () => '', ligarAtracao, cadastrouAgora = () => false, metaDoRoteiro = () => null, roteiroMudou = () => {}, veAsPendencias, porDe, relogio, atracoes: deAtracoes }) {
+export function criarPendencias({ db, casosDasDuplicadas, cardParaRecriar, cardNoTrello = async () => null, producoes, apagarDoCard, juntarCards, atracaoDaClaquete = async () => () => '', ligarAtracao, cadastrouAgora = () => false, metaDoRoteiro = () => null, roteiroMudou = () => {}, veAsPendencias, porDe, relogio, pessoas = async () => [], atracoes: deAtracoes }) {
   /** a leitura da claquete com o vocabulário do pedido de agora (cada pedido relê antes, `lerOVocabulario`) */
   let daClaquete = () => '';
   const lerOVocabulario = async () => void (daClaquete = await atracaoDaClaquete());
@@ -215,7 +216,7 @@ export function criarPendencias({ db, casosDasDuplicadas, cardParaRecriar, cardN
   /** A entrada da tela. `contar`: só o que as portas contam (as Atrações sem palpites nem o Sem cadastro). */
   async function ler(eu, { contar = false } = {}) {
     await lerOVocabulario();
-    const [dasDuplicadas, cadastro, sem] = await Promise.all([casosDasDuplicadas(), lerCadastro(), contar || !deAtracoes.cadastros()?.ligado ? [] : deAtracoes.semCadastro()]);
+    const [dasDuplicadas, cadastro, sem, quem] = await Promise.all([casosDasDuplicadas(), lerCadastro(), contar || !deAtracoes.cadastros()?.ligado ? [] : deAtracoes.semCadastro(), contar ? [] : pessoas()]);
     const casos = dasDuplicadas ?? [];
     const comFalta = daJanela().filter((p) => faltasDaProducao(p).length);
     const producoesSemAtracao = comFalta.filter(falta('atracao'));
@@ -239,6 +240,7 @@ export function criarPendencias({ db, casosDasDuplicadas, cardParaRecriar, cardN
       atracoes: (cadastro?.atracoes ?? []).map((a) => a.nome),
       categorias: cadastro?.categorias ?? [],
       caminhos: cadastro && !contar ? caminhosDasAtracoes(cadastro) : [],
+      pessoas: quem,
     };
   }
 

@@ -284,11 +284,11 @@ async function redatorNaTela(navegador, servidor, aparelho, tema) {
   assert.ok((await texto(balao.locator('.cfg-escolher-titulo'))).startsWith('Escolher o redator'), 'o título do balão');
   assert.equal(await texto(balao.locator('.cfg-escolher-titulo > span')), MESA, 'a claquete ao lado do título');
   if (celular) assert.equal(await balao.evaluate((el) => el.classList.contains('folha-que-sobe')), true, 'no celular, a folha no pé');
-  // a busca acha o redator; o nome que não está na lista vira o "usar «nome»"
+  // a busca acha o redator; o nome que não está na lista vira o "Usar «nome»"
   await balao.getByRole('textbox', { name: 'Buscar' }).fill('redator exemplo');
   assert.deepEqual(await balao.locator('ul button .n').allTextContents(), ['Redator Exemplo']);
   await balao.getByRole('textbox', { name: 'Buscar' }).fill('Fulana Nova');
-  assert.deepEqual(await balao.locator('ul button .n').allTextContents(), ['usar “Fulana Nova”']);
+  assert.deepEqual(await balao.locator('ul button .n').allTextContents(), ['Usar “Fulana Nova”']);
   await balao.getByRole('textbox', { name: 'Buscar' }).fill('');
   await p.waitForTimeout(300);
   await coerente(p, `${nome}, o seletor do redator`);

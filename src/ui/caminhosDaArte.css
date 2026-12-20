@@ -1,5 +1,5 @@
-/* Os caminhos da arte (#202, CaminhosDaArte.tsx): a pasta de saída em destaque (o fundo levemente tingido de laranja,
-   nunca uma faixa na borda), o projeto embaixo, a troca Windows / Mac com a pastilha que desliza e o copiar. */
+/* Os caminhos da arte (#202, CaminhosDaArte.tsx): a pasta de saída com o caminho um pouco maior e o copiar cheio, o
+   projeto embaixo e o copiar; as bases da edição (a troca EDIT RJ / EDIT SP com a pastilha que desliza). */
 
 /* o botão de copiar um caminho (também o dos Filmes): o "Copiado" em laranja, que entra subindo */
 .copiar-caminho { height: 32px; padding: 0 11px; border-radius: 9px; gap: 6px; font-size: 12.5px; white-space: nowrap; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave), border-color var(--rapido) var(--suave), transform var(--rapido) var(--suave); }

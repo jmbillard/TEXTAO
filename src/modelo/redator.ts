@@ -12,8 +12,6 @@ export interface RedatorVocab {
   keys: string[];
   /** Sem o campo "ativo" no Teable, todos contam como ativos. */
   ativo: boolean;
-  /** O e-mail do login, da tabela de redatores (19/12/2026): a cor da bolinha da pessoa. */
-  email?: string;
 }
 
 /** O que a rota do histórico devolve: quem tem `vezes` das últimas `de` claquetes da atração. */

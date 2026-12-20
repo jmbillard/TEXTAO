@@ -80,7 +80,7 @@ const comFoco = (id: string) => `[data-linha="${id}"] [data-foco]`;
 
 const TODAS_AS_PRACAS = 'todas';
 const LARGO = '(min-width: 1100px)';
-const NADA: EntradaDasPendencias = { itens: { atracoes: [], producoes: [], duplicadas: [], manutencao: [], resolvidos: [] }, desligadas: [], atracoes: [], categorias: [], caminhos: [] };
+const NADA: EntradaDasPendencias = { itens: { atracoes: [], producoes: [], duplicadas: [], manutencao: [], resolvidos: [] }, desligadas: [], atracoes: [], categorias: [], caminhos: [], pessoas: [] };
 /** O foco espera a vaga que fecha e a que abre, com folga para a máquina ocupada. */
 const ESPERA_DO_FOCO = 4 * DURACAO_VAGA;
 
@@ -449,7 +449,7 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
       },
     });
 
-  const opcoesDaFalta = { atracao: entrada?.atracoes ?? [], redator: redatoresConhecidos };
+  const opcoesDaFalta = { atracao: entrada?.atracoes ?? [], redator: { nomes: redatoresConhecidos, pessoas: entrada?.pessoas ?? [] } };
 
   /** O "ver" do Também: o caso abre nas Duplicadas, e o foco vai a ele quando a aba aparece (rola até ele). */
   const verOCaso = (caso: string) => {

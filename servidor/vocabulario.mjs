@@ -27,14 +27,12 @@ const ehAtivo = (v) => {
   const t = Array.isArray(v) ? texto(v[0]) : typeof v === 'boolean' ? (v ? 'ativo' : 'inativo') : texto(v);
   return !/^(inativ|false|0$|nao|não)/i.test(t);
 };
-/** Os redatores, um por nome, com as keys, o "ativo" e o e-mail (quando a tabela tem), em ordem alfabética. */
+/** Os redatores, um por nome, com as keys e o "ativo", em ordem alfabética. */
 const listaDeRedatores = (linhas) => {
   const porNome = new Map();
   for (const l of linhas) {
     const nome = texto(l.redator);
-    // o e-mail do login (19/12/2026): a bolinha do redator na cor da pessoa, como a dos designers
-    const email = texto(l.email).toLowerCase();
-    if (nome && !porNome.has(nome)) porNome.set(nome, { nome, keys: titulos(l.key), ativo: ehAtivo(l.ativo), ...(email ? { email } : {}) });
+    if (nome && !porNome.has(nome)) porNome.set(nome, { nome, keys: titulos(l.key), ativo: ehAtivo(l.ativo) });
   }
   return [...porNome.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 };
@@ -165,7 +163,7 @@ export function criarVocabulario(env, buscar = fetch, cache = null, copia = null
       try {
         novo.programas = await atracoesDoPg();
         // to_jsonb: sem o campo "ativo" (ou "key") na tabela, a consulta não quebra e todos contam como ativos
-        if (pg.redatores) novo.redatores = listaDeRedatores(await sql(`SELECT r."redator", to_jsonb(r)->'key' AS key, to_jsonb(r)->'ativo' AS ativo, to_jsonb(r)->'email' AS email FROM ${pg.redatores} r`));
+        if (pg.redatores) novo.redatores = listaDeRedatores(await sql(`SELECT r."redator", to_jsonb(r)->'key' AS key, to_jsonb(r)->'ativo' AS ativo FROM ${pg.redatores} r`));
         if (pg.editores) novo.editores = [...new Set((await sql(`SELECT "editor" FROM ${pg.editores}`)).map((l) => texto(l.editor)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
         peloPg = true;
         estado.origem = 'postgres';
@@ -197,7 +195,7 @@ export function criarVocabulario(env, buscar = fetch, cache = null, copia = null
     }
     if (env.TEABLE_REDATORES && !(peloPg && pg.redatores)) {
       const campo = env.TEABLE_CAMPO_REDATOR || 'redator';
-      novo.redatores = listaDeRedatores((await registros(env.TEABLE_REDATORES)).map((f) => ({ redator: f[campo], key: f.key, ativo: f.ativo, email: f.email })));
+      novo.redatores = listaDeRedatores((await registros(env.TEABLE_REDATORES)).map((f) => ({ redator: f[campo], key: f.key, ativo: f.ativo })));
     }
     if (env.TEABLE_EDITORES && !(peloPg && pg.editores)) {
       const nomes = (await registros(env.TEABLE_EDITORES)).map((f) => texto(f[env.TEABLE_CAMPO_EDITOR || 'editor'])).filter(Boolean);

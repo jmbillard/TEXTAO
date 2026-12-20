@@ -509,8 +509,7 @@ export function vocabularioDoCadastro(armazem, env = {}) {
     .sort(porNome);
   const redatores = armazem
     .registros('redatores')
-    .map((l) => ({ nome: textoDe(l.f.redator), keys: (kR.get(l.id) ?? []).filter(Boolean), ativo: ehAtivo(l.f.ativo), email: textoDe(l.f.email).toLowerCase() }))
-    .map(({ email, ...r }) => (email ? { ...r, email } : r))
+    .map((l) => ({ nome: textoDe(l.f.redator), keys: (kR.get(l.id) ?? []).filter(Boolean), ativo: ehAtivo(l.f.ativo) }))
     .filter((r) => r.nome)
     .sort(porNome);
   const editores = [...new Set(armazem.registros('editores').map((l) => textoDe(l.f.editor)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
