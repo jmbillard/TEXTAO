@@ -5,7 +5,8 @@
    cima); o TC solto, pelas fichas do texto, só onde o TC vai. */
 import { analisarSonoras, lerContexto, lerTimecodeSolto, NAO_E_NOME, RE_LINHA_LOC, type ContextoSonora } from './sonora';
 import { fichasDoTexto, textoDoTrecho, timecodeInteiro, tipoDoTrecho, trechosDoDoc, type TipoDoTrecho } from './trecho';
-import type { NoJSON } from './tipos';
+import { tcDoPlayer } from './tcDoPlayer';
+import type { NoJSON, TrechoDaDecupagem } from './tipos';
 
 /** Um trecho da folha: o texto, o tipo (o guardado ou o palpite) e onde está (a posição no documento, para levar à linha). */
 export interface TrechoDaFolha {
@@ -34,6 +35,11 @@ export interface TcDaDecupagem {
   trecho: number;
   sonora: number;
 }
+
+/** O texto do trecho que a Decupagem leva para a folha: a nota, o TC de entrada e de saída e o arquivo ("nota, TC a TC,
+    em caminho"; o caminho com espaço vai entre aspas, para a folha ler inteiro). A `decupagemDoTexto` lê de volta. */
+export const textoDoTrechoDaDecupagem = (t: TrechoDaDecupagem) =>
+  `${t.nota.trim() ? `${t.nota.trim()}, ` : ''}${tcDoPlayer(t.ini)} a ${tcDoPlayer(t.fim)}, em ${/\s/.test(t.caminho) ? `"${t.caminho}"` : t.caminho}`;
 
 /** O TC curto, como se escreve no texto ("06:28"), quando não tem hora nem quadro. */
 export const tcCurto = (tc: string) => (/^00:\d\d:\d\d:00$/.test(tc) ? tc.slice(3, 8) : tc);

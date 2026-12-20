@@ -8,6 +8,8 @@ import { salaAberta } from '../roteiroAberto';
 import { EVENTO_DO_MATERIAL_SOLTO, type MaterialSolto } from '../../modelo/arquivoAdicionado';
 import type { TrechoDaDecupagem } from '../../modelo/tipos';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { comoDuracao } from '../../modelo/tempoDaChamada';
+import { textoDoTrechoDaDecupagem } from '../../modelo/decupagem';
 import { Icone } from '../icones';
 import { Riscado } from '../Riscado';
 import { pecaNova } from './pecaNova';
@@ -28,14 +30,9 @@ const GUARDADO = (roteiro: string) => `pr-decupagem:${roteiro}`;
 /** O tipo do trecho arrastado para a folha: leva o id do trecho. */
 const TIPO_DO_TRECHO = 'application/x-pr-trecho';
 
-const duracaoDe = (seg: number) => (seg < 60 ? `${Math.round(seg)}''` : `${Math.floor(seg / 60)}'${String(Math.round(seg % 60)).padStart(2, '0')}''`);
-
-/** O texto do trecho que entra na folha: a nota, o TC de entrada e de saída e o arquivo (o caminho com espaço vai
-    entre aspas, para a folha ler inteiro). */
-const textoDoTrecho = (t: Trecho) => `${t.nota.trim() ? `${t.nota.trim()}, ` : ''}${tcDe(t.ini)} a ${tcDe(t.fim)}, em ${/\s/.test(t.caminho) ? `"${t.caminho}"` : t.caminho}`;
 const escapar = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 /** O trecho na folha é um trecho de Edição (o TC e o material do corte), que a Decupagem da lateral lê. */
-const htmlDoTrecho = (t: Trecho) => `<p data-tipo="edicao" data-confirmado="true">${escapar(textoDoTrecho(t))}</p>`;
+const htmlDoTrecho = (t: Trecho) => `<p data-tipo="edicao" data-confirmado="true">${escapar(textoDoTrechoDaDecupagem(t))}</p>`;
 
 /* os arquivos arrastados para a tela nesta visita: o vídeo que o navegador abre fica guardado pelo nome (o soltar
    segue para os Arquivos, que pedem o caminho) */
@@ -475,7 +472,7 @@ function Decupagem({ roteiro, artigo, arquivos }: { roteiro: string; artigo: HTM
             title={t.usar && podeLevar ? 'Arraste para a folha ou tecle Enter para levar ao texto (F2 escreve a nota)' : 'F2 escreve a nota'}
             onDragStart={(e) => {
               e.dataTransfer.setData(TIPO_DO_TRECHO, t.id);
-              e.dataTransfer.setData('text/plain', textoDoTrecho(t));
+              e.dataTransfer.setData('text/plain', textoDoTrechoDaDecupagem(t));
               e.dataTransfer.setData('text/html', htmlDoTrecho(t));
               e.dataTransfer.effectAllowed = 'copy';
             }}
@@ -485,7 +482,7 @@ function Decupagem({ roteiro, artigo, arquivos }: { roteiro: string; artigo: HTM
               {/* o trecho descartado fica riscado à mão, como o resto do app (#240) */}
               {t.usar ? tcs : <Riscado className="apagado">{tcs}</Riscado>}
               <small>
-                {duracaoDe(t.fim - t.ini)}
+                {comoDuracao(Math.round(t.fim - t.ini))}
                 {lista.length > 1 ? ` · ${t.arquivo}` : ''}
               </small>
             </button>

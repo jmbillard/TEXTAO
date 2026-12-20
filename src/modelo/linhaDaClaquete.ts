@@ -5,7 +5,7 @@
    a linha que uma claquete pronta escreveria (a etapa que volta preenchida). Os nomes vêm de fora (`VocabularioDaLinha`):
    no app, o cadastro (`vocabularioDoApp`). */
 
-import { keysDaAtracao, programasConhecidos, redatoresConhecidos } from './vocabularios.ts';
+import { keysDaAtracao, programasConhecidos, redatoresConhecidos, semAcento } from './vocabularios.ts';
 import { pracasDoTrello, pracasRegistradas } from './pracas.ts';
 
 export interface ClaqueteDaEtapa {
@@ -45,11 +45,8 @@ export interface VocabularioDaLinha {
 export const NOME_DO_CAMPO: Record<CampoDaLinha, string> = { claquete: 'Claquete', duracao: 'Duração', selo: 'Classificação', data: 'Data', praca: 'Praça', atracao: 'Atração', redator: 'Redator' };
 export const SELO_VERIFIQUE = 'Verifique a classificação indicativa';
 
-export const semAcentoNaLinha = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-const sem = semAcentoNaLinha;
+const sem = semAcento;
 
-/** A duração como a claquete mostra: 45'' ou 1'30''. */
-export const duracaoNaClaquete = (s: number) => (s < 60 ? `${s}''` : `${Math.floor(s / 60)}'${s % 60 ? `${String(s % 60).padStart(2, '0')}''` : ''}`);
 /** A classificação como se escreve na linha. */
 export const seloNaLinha = (selo: string) => (selo === SELO_VERIFIQUE ? 'verif' : selo === 'Sem selo' ? 'sem selo' : selo);
 
@@ -73,7 +70,7 @@ const RE_SELO = /(?<![\p{L}\d])(?:a\s?(10|12|14|16|18)|(livre|l)|(sem\s+selo)|(v
 const RE_DATA = /(?<![\d/])(\d{1,2})\/(\d{1,2})(?![\d/])|(?<![\p{L}])(hoje|amanh[aã]|domingo|segunda(?:-feira)?|ter[cç]a(?:-feira)?|quarta(?:-feira)?|quinta(?:-feira)?|sexta(?:-feira)?|s[aá]bado)(?![\p{L}])/iu;
 const DIAS_DA_SEMANA = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'];
 const proximoDia = (nome: string, hoje: Date) => {
-  const alvo = DIAS_DA_SEMANA.indexOf(semAcentoNaLinha(nome).replace(/-feira$/, ''));
+  const alvo = DIAS_DA_SEMANA.indexOf(semAcento(nome).replace(/-feira$/, ''));
   return diaMais((alvo - hoje.getDay() + 7) % 7, hoje);
 };
 /** A claquete inteira, de uma palavra antes do parêntese: FANT(INTERPOL) 20/12. */

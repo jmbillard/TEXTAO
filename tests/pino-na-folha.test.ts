@@ -59,4 +59,27 @@ describe('o comentário preso na folha', () => {
     expect(apagarMensagem).toHaveBeenLastCalledWith('r1', 'c1', true);
     expect(t.atuais()).toEqual([pino]);
   });
+
+  it('com o pino ligado, o clique no branco embaixo de um trecho da coluna comenta esse trecho, não o da outra coluna', () => {
+    const artigo = document.body.appendChild(document.createElement('article'));
+    artigo.innerHTML = '<div class="ProseMirror texto-escrita"><p>VÍDEO CURTO.</p><p>ÁUDIO LONGO.</p></div>';
+    const [video, audio] = artigo.querySelectorAll('p');
+    const em = (left: number, right: number, top: number, bottom: number) => () => ({ left, right, top, bottom, width: right - left, height: bottom - top, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
+    video.getBoundingClientRect = em(0, 280, 40, 60);
+    audio.getBoundingClientRect = em(320, 600, 40, 200);
+    const inicio = new Map<Node, number>([[video, 1], [audio, 20]]);
+    const pm = artigo.querySelector('.ProseMirror') as HTMLElement & { editor?: unknown };
+    pm.editor = { state: { selection: { from: 0 } }, view: { posAtCoords: () => null, posAtDOM: (n: Node, o: number) => (inicio.get(n) ?? 0) + o } };
+    document.elementFromPoint = () => null;
+    const pedidos: number[] = [];
+    const ouvir = (e: Event) => pedidos.push((e as CustomEvent<{ pos: number }>).detail.pos);
+    addEventListener('pr-comentar-trecho', ouvir);
+    raiz = createRoot(document.body.appendChild(document.createElement('div')));
+    act(() => raiz!.render(createElement(ComentarioNaFolha, { artigo, roteiro: 'r1', pinos: [], mudar: () => {}, pinando: true, parar: () => {}, aberto: null, abrir: () => {}, pessoas: [], avisar: () => {}, eu: { nome: 'Ana', email: 'ana@exemplo.com' } })));
+    act(() => void video.dispatchEvent(new MouseEvent('pointerdown', { clientX: 100, clientY: 150, bubbles: true, cancelable: true })));
+    removeEventListener('pr-comentar-trecho', ouvir);
+    Reflect.deleteProperty(document, 'elementFromPoint');
+    expect(pedidos).toHaveLength(1);
+    expect(pedidos[0]).toBeLessThan(20);
+  });
 });

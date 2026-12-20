@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as TeclaNoCampo } from 'react';
 import { createPortal } from 'react-dom';
 import { Icone } from '../icones';
+import { semAcento } from '../../modelo/vocabularios';
 import { pecaNova } from './pecaNova';
 import { atalho } from '../util';
 import './dockDoEditor.css';
@@ -38,7 +39,7 @@ interface Achado {
 }
 
 const simples = (c: string) => {
-  const s = c.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const s = semAcento(c);
   return s.length === 1 ? s : c.toLowerCase();
 };
 

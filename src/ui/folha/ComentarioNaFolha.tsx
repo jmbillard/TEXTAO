@@ -10,6 +10,8 @@ import { Icone } from '../icones';
 import { pecaNova } from './pecaNova';
 import type { Comentario, Quem } from '../../modelo/comentarios';
 import { apagarMensagem, comentar, editarMensagem, responder } from '../../dados/comentarios';
+import { ondeOCliqueCai } from '../../modelo/cliqueNoVazio';
+import { caixaDoTexto } from '../cliqueNoVazio';
 import './dockDoEditor.css';
 
 /** Onde o pino fica: num ponto da imagem (a fração da largura e da altura dela) ou preso ao trecho mais perto (o
@@ -42,31 +44,25 @@ const imagens = (artigo: HTMLElement) => [...artigo.querySelectorAll<HTMLImageEl
 const trechos = (artigo: HTMLElement) => [...artigo.querySelectorAll<HTMLElement>('.texto-escrita p')];
 type EditorDaFolha = { state: { selection: { from: number } }; view: { posAtCoords: (c: { left: number; top: number }) => { pos: number; inside: number } | null; posAtDOM: (n: Node, o: number) => number } };
 const editorDe = (artigo: HTMLElement) => (artigo.querySelector('.ProseMirror') as (Element & { editor?: EditorDaFolha }) | null)?.editor ?? null;
-/** P20: a posição no texto do trecho clicado; no branco, a do trecho mais perto (de cima a baixo, e na coluna mais
-    perto, nas colunas). Null: a folha ainda não tem editor. */
+/** P20: a posição no texto do trecho clicado; no branco, a do trecho em que o clique cai, pela mesma regra do clique no
+    vazio da folha (`ondeOCliqueCai`: a coluna do clique, o trecho de cima, o fim do texto). Null: a folha ainda não tem
+    editor. */
 function posDoTrechoPerto(artigo: HTMLElement, x: number, y: number): number | null {
   const ed = editorDe(artigo);
   if (!ed) return null;
-  const alvo = document.elementFromPoint(x, y)?.closest?.('.ProseMirror p');
-  if (alvo) {
+  if (document.elementFromPoint(x, y)?.closest?.('.ProseMirror p')) {
     const p = ed.view.posAtCoords({ left: x, top: y });
     if (p) return p.pos;
   }
-  let melhor: { p: Element; d: number } | null = null;
-  for (const p of artigo.querySelectorAll('.ProseMirror p')) {
-    const r = p.getBoundingClientRect();
-    if (!r.height) continue;
-    const dy = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0;
-    const dx = x < r.left ? r.left - x : x > r.right ? x - r.right : 0;
-    const d = dy * 4 + dx;
-    if (!melhor || d < melhor.d) melhor = { p, d };
+  const lista = [...artigo.querySelectorAll<HTMLElement>('.ProseMirror p')].filter((p) => p.getBoundingClientRect().height);
+  const onde = ondeOCliqueCai(x, y, lista.map(caixaDoTexto));
+  if (!onde) return null;
+  const el = 'linhaNova' in onde ? lista[lista.length - 1] : lista[onde.trecho];
+  if (!('linhaNova' in onde) && !('fim' in onde)) {
+    const p = ed.view.posAtCoords({ left: onde.x, top: onde.y });
+    if (p) return p.pos;
   }
-  if (!melhor) return null;
-  try {
-    return ed.view.posAtDOM(melhor.p, 0);
-  } catch {
-    return null;
-  }
+  return ed.view.posAtDOM(el, 'x' in onde ? 0 : el.childNodes.length);
 }
 
 /** As linhas de texto da folha, em pixels dentro dela (o pino solto nunca fica em cima delas). */

@@ -17,7 +17,7 @@ const FORA_DO_TEXTO = '.comentarios-da-folha, .balao-comentario, .decupagem, .pr
 
 /** A caixa do trecho para o clique: na largura dele (a coluna), mas só da primeira à última linha do texto (sem o recuo
     de cima e de baixo, nem o resto da célula esticada das Colunas). Sem texto medido, a caixa inteira. */
-function caixaDoTexto(el: HTMLElement): CaixaDoTrecho {
+export function caixaDoTexto(el: HTMLElement): CaixaDoTrecho {
   const r = el.getBoundingClientRect();
   const linhas = (() => {
     try {
