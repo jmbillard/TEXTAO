@@ -5,7 +5,8 @@
 //
 // No computador: o clique direito na folha abre o menu do PROMeiro (não o do navegador). De cima para baixo: Recortar,
 // Copiar, Colar e Colar sem formatação; o grupo "Marcar o selecionado" (ou "No texto"); o tipo do trecho, um tipo por
-// linha, com a linha que diz o que ele faz; e Selecionar tudo. Sem seleção, Recortar, Copiar e Comentar ficam apagados.
+// linha, com a linha que diz o que ele faz; e Selecionar tudo. Sem seleção, Recortar e Copiar ficam apagados, e o
+// Comentar comenta o trecho do cursor (P32).
 // O tipo escolhido no menu vale para todos os trechos que a seleção toca. O menu do "/" é a mesma peça: a mesma caixa,
 // a mesma linha (o ladrilho do ícone, o nome e o atalho na ponta) e os títulos de grupo, com a busca no topo e a dica no
 // pé. Sem lugar embaixo do cursor, o do "/" abre para cima. Claro e escuro, sem "unha" e sem ✓ verde.
@@ -58,7 +59,8 @@ const tipos = (p) => p.locator('.texto-escrita > p').evaluateAll((ps) => ps.map(
 const caraDoMenu = (p, seletor) =>
   p.locator(seletor).evaluate((m) => {
     const cx = getComputedStyle(m);
-    const linha = m.querySelector('.menu-rola .menu-item');
+    // a primeira linha solta: o tipo do trecho, no topo (P34), vem em ladrilhos, sem o ícone na caixa
+    const linha = m.querySelector('.menu-rola > .menu-item');
     const cl = getComputedStyle(linha);
     const ico = getComputedStyle(linha.querySelector('.menu-ico'));
     return {
@@ -106,7 +108,8 @@ async function noComputador(navegador, url) {
   await p.keyboard.press('Enter');
   await p.keyboard.type('Plano aberto da cozinha, o fogo aceso.', devagar);
 
-  // sem seleção: o clique direito põe o cursor ali e abre o menu com "No texto"; Recortar, Copiar e Comentar apagados
+  // sem seleção: o clique direito põe o cursor ali e abre o menu com "No texto"; Recortar e Copiar apagados, e o Comentar
+  // comenta o trecho do cursor (P32, teste de uso)
   await cliqueDireito(p, 0);
   assert.equal(await p.locator('.menu-da-folha').getAttribute('role'), 'menu');
   assert.deepEqual(await nomesDoMenu(p), [
@@ -121,7 +124,8 @@ async function noComputador(navegador, url) {
   const letraDoAtalho = await p.locator('.menu-da-folha kbd.menu-atalho').first().evaluate((k) => getComputedStyle(k).fontFamily);
   assert.doesNotMatch(letraDoAtalho, /mono/i, `o atalho na letra do texto: ${letraDoAtalho}`);
   const apagados = await p.locator('.menu-da-folha .menu-item:disabled .menu-texto').allInnerTexts();
-  assert.deepEqual(apagados, ['Recortar', 'Copiar', 'Comentar']);
+  assert.deepEqual(apagados, ['Recortar', 'Copiar']);
+  assert.equal(await p.locator('.menu-da-folha .menu-item:has-text("Comentar")').getAttribute('data-dica'), 'A conversa no trecho todo; não vai no Enviar');
   assert.equal(await p.locator('.menu-da-folha .menu-item:disabled').first().getAttribute('data-dica'), 'Selecione o texto antes');
   // o tipo do trecho do cursor vem marcado (o palpite com o "?"), e a linha de baixo diz o que ele faz
   assert.equal(await p.locator('.menu-da-folha [aria-checked="true"]').getAttribute('data-escolha-tipo'), 'locucao');

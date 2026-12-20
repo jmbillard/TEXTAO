@@ -120,7 +120,9 @@ function Barra({ artigo }: { artigo: HTMLElement }) {
     const texto = artigo.querySelector<HTMLElement>('.ProseMirror');
     // o menu da folha à vista (o clique direito) já mostra tudo: a barra sai
     const menuAberto = !!document.querySelector('.menu-da-folha') && !document.documentElement.hasAttribute('data-pr-pela-barra');
-    const r = texto && !arrastando.current && !calada.current && !menuAberto ? selecaoNoTexto(texto) : null;
+    // no celular, a seleção já tem a barra do polegar no pé da tela: esta ficava por cima do "mais" dela
+    const doPolegar = !!document.querySelector('.barra-do-polegar');
+    const r = texto && !arrastando.current && !calada.current && !menuAberto && !doPolegar ? selecaoNoTexto(texto) : null;
     if (!r) {
       setOnde(null);
       setEscolhendo(false);
