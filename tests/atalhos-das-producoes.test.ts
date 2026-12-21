@@ -44,6 +44,14 @@ describe('o painel de atalhos (#266)', () => {
     expect(linhas().find((x) => x.startsWith('Esc · '))).toMatch(/solta o texto.*Tab/);
   });
 
+  it('#616: na folha, a linha do "/" fala de design, não de arte', () => {
+    act(() => raiz.render(createElement(Atalhos, { tela: 'escrita' })));
+    interrogacao();
+    const barra = linhas().find((x) => x.startsWith('/ · '));
+    expect(barra).toMatch(/recado para a edição, a produção ou o design/);
+    expect(barra).not.toMatch(/a produção ou a arte/);
+  });
+
   it('o cartão fica fora do lugar do botão: escondido o rodapé (a Folha), o "?" ainda mostra o cartão', () => {
     caixa.style.display = 'none';
     act(() => raiz.render(createElement(Atalhos, { tela: 'escrita' })));

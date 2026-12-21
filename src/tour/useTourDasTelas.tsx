@@ -93,7 +93,7 @@ export function useTourDasTelas({ tela, pronto, vistosNaEntrada, ocupado, desocu
     [reabre, qual, desocupar, abrirO, daRevisao],
   );
   // os passos do papel de quem olha (o "ver como" muda o papel, e os passos vão junto)
-  const passos = useMemo(() => (aberto ? passosDaTela(aberto.tela, { pode, demo: ehDemonstracao() }) : []), [aberto, papel]); // eslint-disable-line react-hooks/exhaustive-deps
+  const passos = useMemo(() => (aberto ? passosDaTela(aberto.tela, { pode, demo: ehDemonstracao(), celular }) : []), [aberto, papel, celular]); // eslint-disable-line react-hooks/exhaustive-deps
   const tourDaTela =
     aberto && aberto.tela === qual && !ocupado ? (
       <TourDaTela key={`${aberto.tela}-${aberto.vez}`} nome={TOURS_DAS_TELAS[aberto.tela].nome} focoAoSair={TOURS_DAS_TELAS[aberto.tela].focoAoSair} passos={passos} aoMostrar={() => viu(aberto.tela)} sair={() => setAberto(null)} />

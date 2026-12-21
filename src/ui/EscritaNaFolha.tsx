@@ -1127,7 +1127,7 @@ export function BarraDoPolegar({ editor, escreve, pronto, programa, comentar, en
               </>
             ) : (
               enviar && (
-                <button type="button" className="botao primario polegar-enviar" aria-label={enviar.rotulo ?? (enviar.enviado ? 'Enviar a versão nova' : 'Enviar para a fila')} title={enviar.rotulo ?? (enviar.enviado ? 'Enviar a versão nova' : 'Enviar para a fila')} disabled={!enviar.pode} onClick={(e) => enviar.abrir(e.currentTarget)}>
+                <button type="button" className={`botao primario polegar-enviar${enviar.rotulo ? ' polegar-mandar' : ''}`} aria-label={enviar.rotulo ?? (enviar.enviado ? 'Enviar a versão nova' : 'Enviar para a fila')} title={enviar.rotulo ?? (enviar.enviado ? 'Enviar a versão nova' : 'Enviar para a fila')} disabled={!enviar.pode} onClick={(e) => enviar.abrir(e.currentTarget)}>
                   <Icone nome="enviar" tam={17} traco={2} />
                   <span>{enviar.nome ?? 'Enviar'}</span>
                 </button>

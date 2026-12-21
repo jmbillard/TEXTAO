@@ -34,6 +34,8 @@ export interface PassoDaTela {
   soNaDemo?: boolean;
   /** O passo só existe fora da demonstração: nela, quem diz o caminho é o roteiro da demonstração (#578). */
   foraDaDemo?: boolean;
+  /** A frase no celular, quando ela muda (o toque no lugar do clique). Sem ela, vale a `texto`. */
+  textoNoCelular?: string;
 }
 
 export interface TourDaTela {
@@ -84,8 +86,16 @@ export const TOURS_DAS_TELAS: Record<TelaDoTour, TourDaTela> = {
       { id: 'texto', etapa: 'escrever', texto: 'Escreva uma linha aqui. O Enter abre um trecho novo.', ancora: '.texto-escrita[contenteditable="true"]' },
       { id: 'tipo', etapa: 'o tipo', texto: 'Cada trecho tem um tipo, na margem. Clique no rótulo para trocar.', ancora: '.margem-dos-tipos .tipo-na-margem:not([disabled])' },
       { id: 'artes', etapa: 'as artes', texto: 'As artes saem do texto: o trecho de arte e o que você marcar entram nesta lista.', ancora: '.artes-da-escrita' },
-      { id: 'mandar', etapa: 'mandar', texto: 'Terminou? Mande para aprovar por aqui.', ancora: '.escrita-barra .escrita-mandar' },
-      { id: 'comentar', etapa: 'comentar', texto: 'Selecione um trecho e use o Comentar do clique direito (quem só lê tem o Comentar no topo) para deixar um recado.', ancora: '.texto-escrita', pode: 'comentar' },
+      { id: 'mandar', etapa: 'mandar', texto: 'Terminou? Mande para aprovar por aqui.', ancora: '.escrita-barra .escrita-mandar, .barra-do-polegar .polegar-mandar' },
+      {
+        id: 'comentar',
+        etapa: 'comentar',
+        texto: 'Selecione um trecho e use o Comentar do clique direito (quem só lê tem o Comentar no topo) para deixar um comentário.',
+        // #616: no celular, não há clique direito: o toque no Comentar da barra de baixo
+        textoNoCelular: 'Selecione um trecho e toque em Comentar na barra de baixo (quem só lê tem o Comentar no topo) para deixar um comentário.',
+        ancora: '.texto-escrita',
+        pode: 'comentar',
+      },
     ],
   },
   fila: {
@@ -168,8 +178,10 @@ export const TOURS_DAS_TELAS: Record<TelaDoTour, TourDaTela> = {
 };
 
 /** Os passos do tour da tela que a pessoa recebe: os do papel dela, e os da demonstração só nela (os de fora, só fora). */
-export const passosDaTela = (tela: TelaDoTour, { pode, demo }: { pode: (p: Permissao) => boolean; demo: boolean }): PassoDaTela[] =>
-  TOURS_DAS_TELAS[tela].passos.filter((p) => (!p.pode || pode(p.pode)) && (!p.semPoder || !pode(p.semPoder)) && (!p.soNaDemo || demo) && (!p.foraDaDemo || !demo));
+export const passosDaTela = (tela: TelaDoTour, { pode, demo, celular = false }: { pode: (p: Permissao) => boolean; demo: boolean; celular?: boolean }): PassoDaTela[] =>
+  TOURS_DAS_TELAS[tela].passos
+    .filter((p) => (!p.pode || pode(p.pode)) && (!p.semPoder || !pode(p.semPoder)) && (!p.soNaDemo || demo) && (!p.foraDaDemo || !demo))
+    .map((p) => (celular && p.textoNoCelular ? { ...p, texto: p.textoNoCelular } : p));
 
 /** O passo que outro, na mesma lista, tira? */
 export const tirado = (passo: PassoDaTela, lista: readonly PassoDaTela[]) => lista.some((p) => p.tira?.includes(passo.id));
