@@ -54,8 +54,7 @@ import { criarPendencias } from './pendencias.mjs';
 import { criarSemCadastro, sugerirAtracao } from './sem-cadastro.mjs';
 import { json, lerCorpo, LIMITE_CORPO } from './http.mjs';
 import { ENVIO_HERDADO, criarProducoes } from './producoes.mjs';
-import { apagarMiniaturasOrfas, arquivosComAsReferencias, metaSemAsMiniaturas, trocarNoDocumento } from './miniaturas.mjs';
-import { LIMITE_DA_MINIATURA, tipoDaMiniatura } from '../src/modelo/miniaturaDoArquivo.ts';
+import { apagarMiniaturasOrfas, criarMiniaturasDoApp, metaSemAsMiniaturas } from './miniaturas.mjs';
 import { ROTA_PUBLICA, criarAnexos, idDoCaminho, pedacoPedido, posterPublico } from './anexos.mjs';
 import { RecusaDoFilme, criarEdicaoDoFilme, criarHistoricoDosFilmes } from './edicao-do-filme.mjs';
 import { LIMITE_DO_LOTE, POSTERES_POR_LOTE, ROTA_DOS_POSTERES, conferirPosteres, receberPosteres } from './posteres-da-previa.mjs';
@@ -560,9 +559,6 @@ export function copiarMetaParaYdoc(doc, meta) {
   });
   return true;
 }
-
-/** A miniatura antiga (em data URL) na meta guardada em JSON (21/12/2026). */
-const MINIATURA_ANTIGA_NA_META = '"miniatura":"data:image/';
 
 /* ---------- aplicação ---------- */
 
@@ -1397,9 +1393,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const limiteDaApi = criarLimiteDePedidos({ agora: relogio });
   // a API da escala da arte (#385): os pedidos com um token certo, por minuto, à parte dos da API das Produções
   const limiteDaApiDaEscala = criarLimiteDePedidos({ agora: relogio });
-  // o envio de miniatura dos Arquivos da escrita: os pedidos de cada pessoa, por minuto
-  const limiteDasMiniaturas = new Map();
-  const PEDIDOS_DE_MINIATURA_POR_MINUTO = 60;
   // a virada (#134): com a chave da Configuração ligada, publicar grava o dia na pauta da edição do Teable (o vínculo de
   // cada item com o registro fica no SQLite); os editores do cadastro dão o link, e o Postgres, as linhas do dia
   const pautaNoTeable = criarPautaNoTeable(db, {
@@ -2429,9 +2422,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     conteudo: db.prepare('UPDATE roteiros SET meta = ?, doc = ?, n_artes = ?, atualizado_em = ? WHERE id = ?'),
     // o fogo da arte pela janela do After (#147): só a meta muda
     soMeta: db.prepare('UPDATE roteiros SET meta = ?, atualizado_em = ? WHERE id = ?'),
-    // a migração das miniaturas (21/12/2026): a meta muda sem o `atualizado_em` (ninguém escreveu)
-    metaDaMigracao: db.prepare('UPDATE roteiros SET meta = ? WHERE id = ?'),
-    comMiniaturaAntiga: db.prepare(`SELECT id FROM roteiros WHERE meta LIKE '%${MINIATURA_ANTIGA_NA_META}%'`),
     revisou: db.prepare('UPDATE roteiros SET revisado_email = ?, revisado_nome = ? WHERE id = ?'),
     versoesLidas: db.prepare('UPDATE roteiros SET versoes_lidas = ? WHERE id = ?'),
     limparYdoc: db.prepare('UPDATE roteiros SET ydoc = NULL WHERE id = ?'),
@@ -2507,6 +2497,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const editar = podia && pode(eu, 'revisar');
     return { linha, meu, editar, ler: podia || !!parte || !!linha.publico };
   };
+  // as miniaturas dos Arquivos da escrita (21/12/2026): a migração das antigas e o envio
+  const miniaturas = criarMiniaturasDoApp({ db, Y, idValido: ID_VALIDO, anexos, acesso, lerBinario, criarLimite: (porMinuto) => criarLimiteDePedidos({ porMinuto, agora: relogio }) });
 
   /** As linhas dos roteiros que esta pessoa vê: a fila (sem o roteiro sendo escrito, #189) ou os escritos no PROMeiro
       que a regra do escrito deixa ler. */
@@ -2614,7 +2606,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const guardado = doDia ? null : q.ydoc.get(id)?.ydoc;
     if (guardado) Y.applyUpdate(doc, guardado);
     // as miniaturas antigas sobem antes de alguém sincronizar (quem chega já recebe a referência)
-    if (!doDia) migrarAsMiniaturas(id, doc);
+    if (!doDia) miniaturas.migrar(id, doc);
     const pres = new presenca.Awareness(doc);
     pres.setLocalState(null);
     sala = { doc, presenca: pres, conexoes: new Map(), prazo: null, autor: null };
@@ -2647,31 +2639,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     });
     salas.set(id, sala);
     return sala;
-  }
-  /**
-   * As miniaturas antigas dos Arquivos da escrita (21/12/2026, servidor/miniaturas.mjs) viram referências na meta do
-   * roteiro e no documento compartilhado: `doc` é o da sala que está abrindo; sem ele, o estado guardado. O autor e o
-   * `atualizado_em` ficam como estão. A falha vai para o log e não impede a sala de abrir.
-   * @returns se trocou alguma
-   */
-  function migrarAsMiniaturas(id, doc = null) {
-    try {
-      const linha = q.um.get(id);
-      if (!linha) return false;
-      const meta = lerJSON(linha.meta, null);
-      const arquivos = arquivosComAsReferencias(meta?.arquivos, anexos.guardarMiniatura);
-      if (arquivos) q.metaDaMigracao.run(JSON.stringify({ ...meta, arquivos }), id);
-      const guardado = doc ? null : linha.tem_ydoc && q.ydoc.get(id).ydoc;
-      const documento = doc ?? (guardado ? new Y.Doc() : null);
-      if (guardado) Y.applyUpdate(documento, guardado);
-      const noDocumento = !!documento && trocarNoDocumento(documento, anexos.guardarMiniatura);
-      if (noDocumento) q.salvarYdoc.run(Y.encodeStateAsUpdate(documento), id);
-      if (guardado) documento.destroy();
-      return !!arquivos || noDocumento;
-    } catch (e) {
-      console.error(`miniaturas: a migração do roteiro ${id} falhou:`, e.message);
-      return false;
-    }
   }
   /**
    * O Roteiro escrito no PROMeiro se salva pela sala (#191), não pelo PUT: cada gravação da sala leva o texto e os
@@ -6868,33 +6835,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       }
       return json(res, 200, daAgenda);
     }
-    if (caminho === '/api/miniaturas' && req.method === 'POST') {
-      // a miniatura de um arquivo dos Arquivos da escrita (21/12/2026): o JPEG que o navegador fez sobe aqui e volta a
-      // referência que a meta do roteiro guarda; a mesma imagem, a mesma referência. Sobe para um roteiro (x-roteiro):
-      // só quem pode editar aquele roteiro envia a miniatura dele, e cada pessoa tem um limite de pedidos por minuto
-      const doRoteiro = String(req.headers['x-roteiro'] ?? '');
-      if (!ID_VALIDO.test(doRoteiro)) return json(res, 400, { erro: 'Diga de qual roteiro é a miniatura.' });
-      const { linha: dono, editar: mexe } = acesso(doRoteiro, eu);
-      if (!dono) return json(res, 404, { erro: 'Roteiro não encontrado.' });
-      if (!mexe) return json(res, 403, { erro: 'Só quem pode editar o roteiro envia a miniatura dele.' });
-      let limiteDaPessoa = limiteDasMiniaturas.get(eu.email);
-      if (!limiteDaPessoa) limiteDasMiniaturas.set(eu.email, (limiteDaPessoa = criarLimiteDePedidos({ porMinuto: PEDIDOS_DE_MINIATURA_POR_MINUTO, agora: relogio })));
-      const conta = limiteDaPessoa.conta();
-      if (!conta.vale) {
-        res.setHeader('retry-after', String(conta.espera));
-        return json(res, 429, { erro: `Miniaturas demais neste minuto: tente de novo em ${conta.espera} s.` });
-      }
-      let dados;
-      try {
-        dados = await lerBinario(req, LIMITE_DA_MINIATURA);
-      } catch (e) {
-        if (e?.status === 413) return json(res, 413, { erro: `A miniatura passa do tamanho (até ${Math.round(LIMITE_DA_MINIATURA / 1024)} KB).` });
-        throw e;
-      }
-      const mime = tipoDaMiniatura(dados);
-      if (!mime) return json(res, 400, { erro: 'A miniatura tem de ser uma imagem JPEG ou PNG.' });
-      return json(res, 201, { miniatura: anexos.guardarMiniatura({ mime, dados }) });
-    }
+    // a miniatura de um arquivo dos Arquivos da escrita (21/12/2026): servidor/miniaturas.mjs
+    if (caminho === '/api/miniaturas' && req.method === 'POST') return miniaturas.receber(req, res, eu);
     if ((caminho === ROTA_DOS_POSTERES || caminho === `${ROTA_DOS_POSTERES}/conferir`) && req.method === 'POST') {
       // os pôsteres das prévias postos à mão: o pacote sobe pela Configuração (a seção Filmes), em lotes, e cada pôster
       // vira a cópia do PROMeiro (origem "previa"). /conferir é a prévia: quais já têm cópia. Só administradores
@@ -8197,7 +8139,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // as miniaturas antigas sobem antes de alguém abrir (quem preenche a sala vazia já leva a referência); a sala
       // preenchida migrou ao abrir
       const salaDeAgora = salas.get(id);
-      const lido = !(salaDeAgora && salaPreenchida(salaDeAgora.doc)) && atual.meta.includes(MINIATURA_ANTIGA_NA_META) && migrarAsMiniaturas(id, salaDeAgora?.doc) ? q.um.get(id) : atual;
+      const lido = !(salaDeAgora && salaPreenchida(salaDeAgora.doc)) && miniaturas.temAntiga(atual.meta) && miniaturas.migrar(id, salaDeAgora?.doc) ? q.um.get(id) : atual;
       const fora = { ...paraFora(lido, eu), podeEditar };
       // #334: a claquete como a planilha da edição a escreve, para as versões do topo do editor
       const planilha = planilhaDe(String(fora.meta?.claquete ?? ''));
@@ -9655,7 +9597,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const historicos = limparHistoricos(db, agora);
     const ydocs = esvaziarYdocsParados(db, { agora, ocupado }).length;
     // as miniaturas antigas dos roteiros sem sala aberta (21/12/2026); a sala aberta migrou ao abrir
-    const miniaturasMigradas = q.comMiniaturaAntiga.all().filter(({ id }) => !ocupado(id) && migrarAsMiniaturas(id)).length;
+    const miniaturasMigradas = miniaturas.comAntiga().filter((id) => !ocupado(id) && miniaturas.migrar(id)).length;
     const salasAbertas = [...salas.values()].map((s) => JSON.stringify(s.doc.getMap('meta').toJSON()));
     const miniaturasOrfas = apagarMiniaturasOrfas(db, { agora, outras: salasAbertas });
     return { ...historicos, ydocs, miniaturasMigradas, miniaturasOrfas };

@@ -6,6 +6,7 @@
      na rotina da manutenção, para os roteiros sem sala aberta. Só o valor `miniatura` de cada item muda.
    - A limpeza: a miniatura que nenhum roteiro, nenhuma versão e nenhuma sala aberta cita sai, depois de um dia (a
      recém-subida ainda não chegou à meta). */
+import { json } from './http.mjs';
 import { bytesDaMiniaturaAntiga, ehMiniaturaAntiga, LIMITE_DA_MINIATURA, tipoDaMiniatura } from '../src/modelo/miniaturaDoArquivo.ts';
 
 /** A meta como a lista de roteiros manda: os `arquivos` sem a `miniatura` de cada um; o resto igual. */
@@ -96,4 +97,104 @@ export function apagarMiniaturasOrfas(db, { agora = new Date(), outras = [] } = 
   let n = 0;
   for (const { id } of db.prepare("SELECT id FROM anexos WHERE tipo = 'miniatura' AND em < ?").all(antes)) if (!citadas.has(id)) n += Number(apagar.run(id).changes ?? 0);
   return n;
+}
+
+/** A miniatura antiga (em data URL) na meta guardada em JSON. */
+const MINIATURA_ANTIGA_NA_META = '"miniatura":"data:image/';
+/** Quantas miniaturas cada pessoa envia por minuto. */
+const PEDIDOS_DE_MINIATURA_POR_MINUTO = 60;
+
+/**
+ * As miniaturas dos roteiros no app: a migração das antigas (na meta guardada e no documento compartilhado) e a rota
+ * do envio (`POST /api/miniaturas`).
+ * @param {object} p
+ * @param {import('node:sqlite').DatabaseSync} p.db o banco
+ * @param {typeof import('yjs')} p.Y o Yjs do app
+ * @param {RegExp} p.idValido o id de roteiro que se aceita
+ * @param {{ guardarMiniatura: (m: { mime: string, dados: Buffer }) => string }} p.anexos onde a miniatura fica guardada
+ * @param {(id: string, eu: object) => { linha: unknown, editar: boolean }} p.acesso quem mexe no roteiro
+ * @param {(req: import('node:http').IncomingMessage, limite: number) => Promise<Buffer>} p.lerBinario o corpo do pedido
+ * @param {(porMinuto: number) => { conta: () => { vale: boolean, espera: number } }} p.criarLimite o limite de pedidos de uma pessoa
+ */
+export function criarMiniaturasDoApp({ db, Y, idValido, anexos, acesso, lerBinario, criarLimite }) {
+  const q = {
+    um: db.prepare('SELECT meta, ydoc IS NOT NULL AS tem_ydoc FROM roteiros WHERE id = ?'),
+    ydoc: db.prepare('SELECT ydoc FROM roteiros WHERE id = ?'),
+    salvarYdoc: db.prepare('UPDATE roteiros SET ydoc = ? WHERE id = ?'),
+    // a meta muda sem o `atualizado_em` (ninguém escreveu)
+    meta: db.prepare('UPDATE roteiros SET meta = ? WHERE id = ?'),
+    comAntiga: db.prepare(`SELECT id FROM roteiros WHERE meta LIKE '%${MINIATURA_ANTIGA_NA_META}%'`),
+  };
+  // os pedidos de cada pessoa, por minuto
+  const limites = new Map();
+
+  /**
+   * As miniaturas antigas do roteiro viram referências na meta e no documento compartilhado: `doc` é o da sala que está
+   * abrindo; sem ele, o estado guardado. O autor e o `atualizado_em` ficam como estão. A falha vai para o log e não
+   * impede a sala de abrir.
+   * @returns se trocou alguma
+   */
+  function migrar(id, doc = null) {
+    try {
+      const linha = q.um.get(id);
+      if (!linha) return false;
+      let meta = null;
+      try {
+        meta = JSON.parse(linha.meta);
+      } catch {
+        // a meta que não se lê fica como está
+      }
+      const arquivos = arquivosComAsReferencias(meta?.arquivos, anexos.guardarMiniatura);
+      if (arquivos) q.meta.run(JSON.stringify({ ...meta, arquivos }), id);
+      const guardado = doc ? null : linha.tem_ydoc && q.ydoc.get(id).ydoc;
+      const documento = doc ?? (guardado ? new Y.Doc() : null);
+      if (guardado) Y.applyUpdate(documento, guardado);
+      const noDocumento = !!documento && trocarNoDocumento(documento, anexos.guardarMiniatura);
+      if (noDocumento) q.salvarYdoc.run(Y.encodeStateAsUpdate(documento), id);
+      if (guardado) documento.destroy();
+      return !!arquivos || noDocumento;
+    } catch (e) {
+      console.error(`miniaturas: a migração do roteiro ${id} falhou:`, e.message);
+      return false;
+    }
+  }
+
+  /**
+   * `POST /api/miniaturas`: o JPEG que o navegador fez sobe e volta a referência que a meta do roteiro guarda; a mesma
+   * imagem, a mesma referência. Sobe para um roteiro (x-roteiro): só quem pode editar aquele roteiro envia a miniatura
+   * dele, e cada pessoa tem um limite de pedidos por minuto.
+   */
+  async function receber(req, res, eu) {
+    const doRoteiro = String(req.headers['x-roteiro'] ?? '');
+    if (!idValido.test(doRoteiro)) return json(res, 400, { erro: 'Diga de qual roteiro é a miniatura.' });
+    const { linha: dono, editar: mexe } = acesso(doRoteiro, eu);
+    if (!dono) return json(res, 404, { erro: 'Roteiro não encontrado.' });
+    if (!mexe) return json(res, 403, { erro: 'Só quem pode editar o roteiro envia a miniatura dele.' });
+    let limiteDaPessoa = limites.get(eu.email);
+    if (!limiteDaPessoa) limites.set(eu.email, (limiteDaPessoa = criarLimite(PEDIDOS_DE_MINIATURA_POR_MINUTO)));
+    const conta = limiteDaPessoa.conta();
+    if (!conta.vale) {
+      res.setHeader('retry-after', String(conta.espera));
+      return json(res, 429, { erro: `Miniaturas demais neste minuto: tente de novo em ${conta.espera} s.` });
+    }
+    let dados;
+    try {
+      dados = await lerBinario(req, LIMITE_DA_MINIATURA);
+    } catch (e) {
+      if (e?.status === 413) return json(res, 413, { erro: `A miniatura passa do tamanho (até ${Math.round(LIMITE_DA_MINIATURA / 1024)} KB).` });
+      throw e;
+    }
+    const mime = tipoDaMiniatura(dados);
+    if (!mime) return json(res, 400, { erro: 'A miniatura tem de ser uma imagem JPEG ou PNG.' });
+    return json(res, 201, { miniatura: anexos.guardarMiniatura({ mime, dados }) });
+  }
+
+  return {
+    migrar,
+    receber,
+    /** Se a meta guardada (o JSON) ainda tem miniatura antiga. */
+    temAntiga: (metaGuardada) => metaGuardada.includes(MINIATURA_ANTIGA_NA_META),
+    /** Os roteiros com miniatura antiga na meta guardada. */
+    comAntiga: () => q.comAntiga.all().map(({ id }) => id),
+  };
 }
