@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { umEnterPorDecisao } from './ConfirmarApagar';
 import { Icone, type NomeIcone } from './icones';
 import { semAcento } from '../modelo/vocabularios';
 import { Vazio } from './pecas';
@@ -175,8 +176,8 @@ export function BalaoDeEscolha({
       que abriu) e alinhado pela esquerda dele, sem sair da caixa (ela cresce embaixo o que faltar). O Tab sai para o
       campo seguinte da caixa, e o balão fecha sem escolher */
   dentro?: { caixa: HTMLElement; de: HTMLElement };
-  /** #460: a opção que sai do que se escreve na busca (a duração livre: "37" vira "usar 37''"), no topo da lista quando
-      não é uma das opções; o Enter na busca escolhe a primeira da lista */
+  /** #460: a opção que sai do que se escreve na busca (a duração livre: "37" vira "usar 37''"), quando não é uma das
+      opções: depois das que a busca achou (sem nenhuma, a primeira); o Enter na busca escolhe a primeira da lista */
   livre?: (busca: string) => OpcaoDoBalao | null;
   /** #460: na janela de até 600px, a folha de opções que sobe do pé da tela, na largura dela */
   noPeNoCelular?: boolean;
@@ -269,12 +270,14 @@ export function BalaoDeEscolha({
     return palavras.every((p) => onde.includes(p));
   };
   const todas = opcoes.filter((o) => !palavras.length || achou(o));
-  const daBusca = livre && busca.trim() ? livre(busca) : null;
-  if (daBusca && !opcoes.some((o) => o.id === daBusca.id)) todas.unshift(daBusca);
   // as opções de um campo ficam na ordem do campo (a 1ª, a 2ª…); listas e campos, pelo nome
   if (!emOrdem) todas.sort((a, b) => Number(doNome.has(b.id)) - Number(doNome.has(a.id)) || a.nome.localeCompare(b.nome, 'pt-BR'));
   else todas.sort((a, b) => Number(doNome.has(b.id)) - Number(doNome.has(a.id)));
-  const vistas = limite ? todas.slice(0, limite) : todas;
+  const daBusca = livre && busca.trim() ? livre(busca) : null;
+  const comLivre = daBusca && !opcoes.some((o) => o.id === daBusca.id);
+  // o livre vem depois das achadas, sempre à vista: o Enter na busca escolhe a primeira achada
+  const achadas = limite ? todas.slice(0, limite) : todas;
+  const vistas = comLivre ? [...achadas, daBusca] : achadas;
   const folhaQueSobe = noPeNoCelular && !dentro && window.innerWidth <= 600;
   const aoLado = evitar ? aoLadoDaFaixa(evitar, largura) : null;
   const noPe = !!evitar && !aoLado;
@@ -329,6 +332,8 @@ export function BalaoDeEscolha({
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
             onKeyDown={(e) => {
+              umEnterPorDecisao(e);
+              if (e.isDefaultPrevented()) return;
               if (!livre || e.key !== 'Enter' || !vistas[0] || vistas[0].desligada) return;
               e.preventDefault();
               escolher(vistas[0].id);
@@ -369,9 +374,9 @@ export function BalaoDeEscolha({
           </li>
         ))}
         {!vistas.length && <Vazio como="li" pequeno className="cfg-escolher-vazio">{vazio}</Vazio>}
-        {todas.length > vistas.length && (
+        {todas.length > achadas.length && (
           <li className="cfg-escolher-mais" aria-live="polite">
-            mais {todas.length - vistas.length}: escreva para achar
+            mais {todas.length - achadas.length}: escreva para achar
           </li>
         )}
       </ul>

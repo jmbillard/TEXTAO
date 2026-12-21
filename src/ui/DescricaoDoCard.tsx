@@ -18,12 +18,20 @@ interface Props {
   salvar?: (markdown: string) => void;
   /** abre já no campo (o "+ descrição") */
   focar?: boolean;
+  /** ao entrar no campo (o card mantém o bloco enquanto se escreve, mesmo com o texto em branco) */
+  entrar?: () => void;
+  /** ao sair do campo, com o markdown de agora (o card some com o bloco quando ele ficou em branco) */
+  sair?: (markdown: string) => void;
 }
 
-export function DescricaoDoCard({ valor, salvar, focar = false }: Props) {
+export function DescricaoDoCard({ valor, salvar, focar = false, entrar, sair }: Props) {
   const guardado = useRef(valor);
   const salvarAgora = useRef(salvar);
   salvarAgora.current = salvar;
+  const entrarAgora = useRef(entrar);
+  entrarAgora.current = entrar;
+  const sairAgora = useRef(sair);
+  sairAgora.current = sair;
   const espera = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [estado, setEstado] = useState<'' | 'salvando…' | 'salvo'>('');
   // o markdown de agora, guardado a cada tecla: ao fechar o card, o editor já pode ter ido embora
@@ -45,7 +53,11 @@ export function DescricaoDoCard({ valor, salvar, focar = false }: Props) {
       espera.current = setTimeout(enviar, SALVA_DEPOIS_MS);
       setEstado('salvando…');
     },
-    onBlur: () => enviar(),
+    onFocus: () => entrarAgora.current?.(),
+    onBlur: () => {
+      enviar();
+      sairAgora.current?.(atual.current);
+    },
   });
   /** Manda o texto, se mudou do guardado. */
   function enviar() {

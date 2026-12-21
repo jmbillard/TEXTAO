@@ -85,6 +85,7 @@ import { ajusteCom, caminhosVazios, type QualCaminho, type SubpastaDaSaida } fro
 import { ondeVaiOTituloDoTexto } from '../modelo/exportar';
 import { AnexosDoCard } from './AnexosDoCard';
 import { adiantarTela, DescricaoDoCard } from './telasSobDemanda';
+import { descricaoOuNada } from '../modelo/descricaoEmBranco';
 import { lembraASecao, ORDEM, type FuncaoNoCard, type SecaoDoCard } from '../modelo/secoesDoCard';
 import { arranjoDoCard, colunasDoCorpo } from '../modelo/arranjoDoCard';
 import { useCabecaDoCard } from './cabecaDoCard';
@@ -688,7 +689,10 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     setEscrevendoDescricao(true);
     if (!abertas.has('descricao')) alternar('descricao');
   };
-  const salvarDescricao = (md: string, desfazendo = false) => {
+  const salvarDescricao = (escrita: string, desfazendo = false) => {
+    // em branco (só espaços, a lista vazia) é sem descrição: guarda o vazio, nunca os espaços
+    const md = descricaoOuNada(escrita);
+    if (!desfazendo && md === descricaoOuNada(lida?.descricao)) return;
     if (!desfazendo) descricaoDeAntes.current ??= lida?.descricao ?? '';
     const antes = descricaoDeAntes.current ?? '';
     if (desfazendo) descricaoDeAntes.current = null;
@@ -911,7 +915,14 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   /* #408 (o #409): a Descrição em destaque, no bloco próprio (o fundo levemente tingido, o rótulo, o lápis, #441, e o
      texto maior); sem faixa na borda, e sem recolher. #471: sempre à vista, logo acima do texto do roteiro (aberto ou
      recolhido); sem descrição, nada */
-  const textoDaDescricao = comAsArtes?.descricao ?? '';
+  /* 19/12/2026: a descrição em branco (aberta e deixada sem escrever, ou só com espaços, até a que já estava guardada
+     assim) é sem descrição: ao sair do campo, o bloco some e volta o "+ descrição" */
+  const textoDaDescricao = descricaoOuNada(comAsArtes?.descricao);
+  /* enquanto se escreve, o bloco fica, mesmo em branco (o salvamento de 700 ms guarda o vazio): só some ao sair do campo
+     em branco */
+  const sairDaDescricao = (md: string) => {
+    if (!descricaoOuNada(md)) setEscrevendoDescricao(false);
+  };
   const temDescricao = !!textoDaDescricao || escrevendoDescricao;
   const blocoDaDescricao = temDescricao && (
     <section className="cu-descricao-destaque" data-secao="descricao" aria-labelledby="cu-rotulo-descricao">
@@ -928,7 +939,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       </div>
       {/* #477: o editor da Descrição (tiptap e o markdown) desce sob demanda; enquanto chega, o texto como está */}
       <Suspense fallback={<DescricaoEnquantoChega valor={textoDaDescricao} editavel={podeAlteracao} />}>
-        <DescricaoDoCard valor={textoDaDescricao} salvar={podeAlteracao ? salvarDescricao : undefined} focar={escrevendoDescricao} />
+        <DescricaoDoCard valor={textoDaDescricao} salvar={podeAlteracao ? salvarDescricao : undefined} focar={escrevendoDescricao} entrar={() => setEscrevendoDescricao(true)} sair={sairDaDescricao} />
       </Suspense>
     </section>
   );
@@ -1789,7 +1800,7 @@ export function Secao({ id, titulo, icone, dica, extra, resumo = '', pe, acao, a
       <section className="cu-secao fixa" data-secao={id} aria-labelledby={`cu-rotulo-${id}`}>
         <div className="cu-rotulo">
           <h3 id={`cu-rotulo-${id}`} title={dica}>
-            {icone && <Icone nome={icone} tam={15} traco={1.8} />}
+            {icone && <Icone nome={icone} tam={16} traco={1.8} />}
             {titulo}
           </h3>
           {extra}
@@ -1802,9 +1813,9 @@ export function Secao({ id, titulo, icone, dica, extra, resumo = '', pe, acao, a
       <div className="cu-rotulo">
         <h3>
           <button type="button" id={`cu-rotulo-${id}`} aria-expanded={aberta} aria-controls={corpo} onClick={alternar} title={dica}>
-            {icone && <Icone nome={icone} tam={15} traco={1.8} />}
+            {icone && <Icone nome={icone} tam={16} traco={1.8} />}
             {titulo}
-            <Icone nome="baixo" tam={13} traco={2} />
+            <Icone nome="baixo" tam={14} traco={2} />
           </button>
         </h3>
         {extra}

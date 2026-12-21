@@ -1,5 +1,5 @@
-/* Os caminhos da arte (#202, CaminhosDaArte.tsx): a pasta de saída em destaque (o fundo levemente tingido de laranja,
-   nunca uma faixa na borda), o projeto embaixo, a troca Windows / Mac com a pastilha que desliza e o copiar. */
+/* Os caminhos da arte (#202, CaminhosDaArte.tsx): a pasta de saída com o caminho um pouco maior e o copiar cheio, o
+   projeto embaixo e o copiar; as bases da edição (a troca EDIT RJ / EDIT SP com a pastilha que desliza). */
 
 /* o botão de copiar um caminho (também o dos Filmes): o "Copiado" em laranja, que entra subindo */
 .copiar-caminho { height: 32px; padding: 0 11px; border-radius: 9px; gap: 6px; font-size: 12.5px; white-space: nowrap; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave), border-color var(--rapido) var(--suave), transform var(--rapido) var(--suave); }
@@ -30,10 +30,10 @@
 .cda-texto b { font-weight: 600; color: var(--tinta); }
 .cda-caminho .copiar-caminho { grid-area: botao; }
 
-/* a pasta de saída, em destaque só pelo rótulo (S9): o peso e o tom de ação, o caminho maior e o copiar cheio; o fundo
-   é o do cartão, como o das outras pastas (o fundo rosado lia como erro, mesmo vazio) */
+/* a pasta de saída: o caminho um pouco maior. O fundo rosado saiu em 12/12 (S9, lia como erro, mesmo vazio) e o rótulo
+   laranja em 19/12/2026 ("perdeu o fundo diferente, pq continua com o label diferente do resto?"): o rótulo e os ícones
+   são os mesmos das outras pastas */
 .cda-saida { padding: 12px 12px 12px 14px; }
-.cda-saida .cda-rotulo { color: var(--ultra-tinta); font-weight: 700; }
 .cda-saida .cda-texto { font-size: 13.5px; color: var(--tinta); }
 
 @keyframes cda-entra { from { opacity: 0; transform: translateY(6px); } }
