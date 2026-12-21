@@ -5,6 +5,11 @@ import { MaterialDoRoteiro } from '../src/ui/MaterialDoRoteiro';
 import { arquivosDosTextos } from '../src/modelo/materialDoRoteiro';
 import { chaveDoTamanho } from '../src/modelo/arquivoAdicionado';
 import type { DadosDoArquivo } from '../src/modelo/tipos';
+import { subirMiniatura } from '../src/dados/armazenamento';
+
+vi.mock('../src/dados/armazenamento', async (original) => ({ ...(await original<object>()), subirMiniatura: vi.fn() }));
+const subir = vi.mocked(subirMiniatura);
+const REFERENCIA = '/api/anexos/0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d/miniatura.jpg';
 
 /* O arquivo dos Arquivos da escrita (19/12/2026): o arquivo escolhido abre o popup com a miniatura (ou a moldura de
    vídeo vazia), os dados que o navegador lê e o caminho na rede com a pasta proposta; o lápis do item reabre o popup
@@ -15,9 +20,10 @@ let caixa: HTMLDivElement;
 const gravar = vi.fn();
 const editar = vi.fn();
 const tirar = vi.fn();
+const avisar = vi.fn();
 const arquivos = arquivosDosTextos(['MATERIAL: \\\\srv-ficticio\\PROMO\\NOVELA\\CENA_01.mov']);
 const montar = (dados?: Record<string, DadosDoArquivo>) =>
-  act(() => raiz.render(createElement(MaterialDoRoteiro, { arquivos, recolhida: false, alternar: () => {}, ir: () => {}, avisar: () => {}, dados, adicionar: { pasta: '\\\\srv-ficticio\\PROMO\\NOVELA', gravar }, editar, tirar })));
+  act(() => raiz.render(createElement(MaterialDoRoteiro, { arquivos, recolhida: false, alternar: () => {}, ir: () => {}, avisar, dados, adicionar: { pasta: '\\\\srv-ficticio\\PROMO\\NOVELA', gravar }, editar, tirar })));
 const umArquivo = (nome: string, bytes: number, tipo = 'video/quicktime') => new File([new Uint8Array(bytes)], nome, { type: tipo, lastModified: new Date(2026, 11, 18, 15).getTime() });
 const janela = () => document.querySelector<HTMLElement>('.dialogo-do-arquivo');
 const campo = () => janela()!.querySelector<HTMLElement>('.dialogo-do-arquivo-caminho [contenteditable], .dialogo-do-arquivo-caminho textarea, .dialogo-do-arquivo-caminho input')!;
@@ -52,6 +58,9 @@ beforeEach(() => {
   gravar.mockClear();
   editar.mockClear();
   tirar.mockClear();
+  avisar.mockClear();
+  subir.mockReset();
+  subir.mockResolvedValue(REFERENCIA);
   caixa = document.body.appendChild(document.createElement('div'));
   raiz = createRoot(caixa);
 });
@@ -120,7 +129,7 @@ describe('o popup do arquivo', () => {
     expect(janela()!.querySelector('.dialogo-do-arquivo-nome')!.textContent).toBe('CENA_05.mp4');
   });
 
-  it('o lápis reabre com os dados guardados e a miniatura; o Gravar manda o caminho novo', () => {
+  it('o lápis reabre com os dados guardados e a miniatura; o Gravar manda o caminho novo', async () => {
     const chave = chaveDoTamanho('\\\\srv-ficticio\\PROMO\\NOVELA\\CENA_01.mov');
     montar({ [chave]: { nome: 'CENA_01.mov', tamanho: 8_200_000_000, tipo: 'video/quicktime', duracao: 42, largura: 1920, altura: 1080, miniatura: 'data:image/jpeg;base64,AAAA' } });
     expect(caixa.querySelector('.material-tamanho')!.textContent).toBe('8,2 GB');
@@ -130,9 +139,38 @@ describe('o popup do arquivo', () => {
     expect(janela()!.querySelector('.arquivo-miniatura img')!.getAttribute('src')).toBe('data:image/jpeg;base64,AAAA');
     expect(dados()).toMatchObject({ Tamanho: '8,2 GB', Duração: '0:42', Resolução: '1920 × 1080' });
     escrever('\\\\srv-ficticio\\PROMO\\OUTRA\\CENA_01.mov');
-    act(() => botao('Gravar').click());
+    await act(async () => botao('Gravar').click());
     // P39 (20/12/2026): com as citações do mesmo caminho (a lista mostra uma linha por caminho)
     expect(editar).toHaveBeenCalledWith(expect.objectContaining({ nome: 'CENA_01.mov' }), '\\\\srv-ficticio\\PROMO\\OUTRA\\CENA_01.mov', expect.objectContaining({ tamanho: 8_200_000_000 }), [expect.objectContaining({ nome: 'CENA_01.mov' })]);
+  });
+
+  it('a miniatura antiga sobe ao gravar e a meta fica com a referência; a guardada abre pela referência', async () => {
+    const chave = chaveDoTamanho('\\\\srv-ficticio\\PROMO\\NOVELA\\CENA_01.mov');
+    montar({ [chave]: { nome: 'CENA_01.mov', tamanho: 10, miniatura: 'data:image/jpeg;base64,AAAA' } });
+    act(() => caixa.querySelector<HTMLButtonElement>('.material-editar')!.click());
+    await act(async () => botao('Gravar').click());
+    expect(subir).toHaveBeenCalledWith('data:image/jpeg;base64,AAAA');
+    expect(editar.mock.calls[0][2]).toEqual({ nome: 'CENA_01.mov', tamanho: 10, miniatura: REFERENCIA });
+    expect(avisar).not.toHaveBeenCalled();
+
+    montar({ [chave]: { nome: 'CENA_01.mov', tamanho: 10, miniatura: REFERENCIA } });
+    act(() => caixa.querySelector<HTMLButtonElement>('.material-editar')!.click());
+    expect(janela()!.querySelector('.arquivo-miniatura img')!.getAttribute('src')).toBe(REFERENCIA);
+    subir.mockClear();
+    await act(async () => botao('Gravar').click());
+    expect(subir).not.toHaveBeenCalled();
+    expect(editar.mock.calls[1][2]).toEqual({ nome: 'CENA_01.mov', tamanho: 10, miniatura: REFERENCIA });
+  });
+
+  it('a subida que falha avisa e grava o arquivo sem a miniatura', async () => {
+    subir.mockRejectedValue(new Error('O servidor não respondeu (502).'));
+    const chave = chaveDoTamanho('\\\\srv-ficticio\\PROMO\\NOVELA\\CENA_01.mov');
+    montar({ [chave]: { nome: 'CENA_01.mov', tamanho: 10, miniatura: 'data:image/jpeg;base64,AAAA' } });
+    act(() => caixa.querySelector<HTMLButtonElement>('.material-editar')!.click());
+    await act(async () => botao('Gravar').click());
+    expect(avisar).toHaveBeenCalledWith(expect.stringMatching(/miniatura/));
+    expect(editar.mock.calls[0][2]).toEqual({ nome: 'CENA_01.mov', tamanho: 10 });
+    expect(janela()).toBeNull();
   });
 
   it('a lixeira de cada arquivo manda aquele arquivo', () => {

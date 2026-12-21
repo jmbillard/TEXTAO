@@ -26,7 +26,7 @@ export function tipoDaMiniatura(dados: Uint8Array): 'image/jpeg' | 'image/png' |
 }
 
 /** Os bytes de uma miniatura antiga (a data URL), para subir. */
-export function bytesDaMiniaturaAntiga(m: string): { tipo: string; dados: Uint8Array } {
+export function bytesDaMiniaturaAntiga(m: string): { tipo: string; dados: Uint8Array<ArrayBuffer> } {
   const [cabeca, base64] = m.split(',');
   const bin = atob(base64);
   const dados = new Uint8Array(bin.length);

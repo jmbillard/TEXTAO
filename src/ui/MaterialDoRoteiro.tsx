@@ -298,6 +298,7 @@ export function MaterialDoRoteiro<T extends Item>({ arquivos, edicao, recolhida,
                 referencias={pastasDe(arquivos)}
                 key={`${aberto.arquivo.name}:${aberto.arquivo.lastModified}`}
                 fechar={fechar}
+                avisar={avisar}
                 gravar={(caminho, d) => {
                   adicionar.gravar(caminho, d);
                   fechar();
@@ -310,6 +311,7 @@ export function MaterialDoRoteiro<T extends Item>({ arquivos, edicao, recolhida,
                 caminho={aberto.item.caminho}
                 referencias={pastasDe(arquivos)}
                 fechar={fechar}
+                avisar={avisar}
                 gravar={(caminho, d) => {
                   editar(aberto.item, caminho, d, aberto.todas);
                   fechar();

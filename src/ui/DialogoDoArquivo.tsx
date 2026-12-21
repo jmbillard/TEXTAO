@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { caminhoComONome, dataNaTela, duracaoNaTela, ehPastaLocal, extensaoDe, pastaSemONome, previaDoArquivo, sufixoDoNome, tamanhoNaTela } from '../modelo/arquivoAdicionado';
+import { ehMiniaturaAntiga, miniaturaGuardadaValida } from '../modelo/miniaturaDoArquivo';
 import type { DadosDoArquivo } from '../modelo/tipos';
+import { subirMiniatura } from '../dados/armazenamento';
 import { CampoDeCaminho } from './CampoDeCaminho';
 import { Icone } from './icones';
 import { JanelaDoDialogo } from './JanelaDoDialogo';
@@ -10,11 +12,13 @@ import { JanelaDoDialogo } from './JanelaDoDialogo';
    `JanelaDoDialogo` com a miniatura (um quadro do vídeo ou a imagem, que o navegador abre; o .mxf e o resto ganham a
    moldura de vídeo vazia com o ícone dentro), o que o navegador lê do arquivo e o `CampoDeCaminho` do caminho na rede.
    O navegador não diz de que pasta o arquivo veio: o caminho vem proposto com a pasta do roteiro. Para editar, os dados
-   guardados na meta e o caminho do texto. O caminho entra como foi escrito; a pasta deste computador ganha um aviso. */
+   guardados na meta e o caminho do texto. O caminho entra como foi escrito; a pasta deste computador ganha um aviso.
+   A miniatura sobe ao banco do PROMeiro no Gravar (21/12/2026), e a meta guarda a referência; se a subida falhar, o
+   arquivo é gravado sem ela, com um aviso. */
 
 const LARGURA_DA_MINIATURA = 320;
 
-/** Um quadro do vídeo ou a imagem num JPEG pequeno (a miniatura que fica guardada na meta). */
+/** Um quadro do vídeo ou a imagem num JPEG pequeno (a miniatura que sobe no Gravar). */
 function miniaturaDe(fonte: HTMLVideoElement | HTMLImageElement, largura: number, altura: number): string | undefined {
   if (!largura || !altura) return undefined;
   try {
@@ -52,9 +56,6 @@ function quadroEscuro(v: HTMLVideoElement): boolean {
   }
 }
 
-/** A miniatura guardada na meta que pode abrir: só JPEG ou PNG em data URL, até 120 KB de texto. */
-const miniaturaGuardadaValida = (m?: string): m is string => !!m && /^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(m) && m.length <= 120_000;
-
 /** A miniatura: o quadro do vídeo, a imagem, a guardada ou a moldura vazia com o ícone do vídeo. */
 function Miniatura({ arquivo, dados, ler }: { arquivo?: File; dados: DadosDoArquivo; ler: (parte: Partial<DadosDoArquivo>) => void }) {
   const previa = arquivo ? previaDoArquivo(arquivo.name, arquivo.type) : null;
@@ -69,8 +70,8 @@ function Miniatura({ arquivo, dados, ler }: { arquivo?: File; dados: DadosDoArqu
     setUrl(u);
     return () => URL.revokeObjectURL(u);
   }, [arquivo, previa]);
-  // a guardada só vale como imagem em data URL, do tamanho que a miniatura tem: um endereço de fora na meta (um pixel
-  // de rastreio, a revisão termonuclear de 19/12) ou uma imagem enorme não abrem
+  // a guardada só vale como a referência do PROMeiro ou a antiga em data URL: um endereço de fora na meta (um pixel de
+  // rastreio, a revisão termonuclear de 19/12) ou uma imagem enorme não abrem
   const guardada = !arquivo && miniaturaGuardadaValida(dados.miniatura);
   const ehImagem = previaDoArquivo(dados.nome, dados.tipo ?? '') === 'imagem';
   return (
@@ -134,10 +135,18 @@ interface Props {
   referencias: readonly string[];
   gravar: (caminho: string, dados: DadosDoArquivo) => void;
   fechar: () => void;
+  /** o aviso da subida da miniatura que falhou */
+  avisar?: (texto: string) => void;
 }
 
-export function DialogoDoArquivo({ arquivo, dados: inicial, caminho: caminhoInicial, referencias, gravar, fechar }: Props) {
+export function DialogoDoArquivo({ arquivo, dados: inicial, caminho: caminhoInicial, referencias, gravar, fechar, avisar }: Props) {
   const [dados, setDados] = useState<DadosDoArquivo>(inicial);
+  const [subindo, setSubindo] = useState(false);
+  const fechou = useRef(false);
+  useEffect(() => {
+    fechou.current = false;
+    return () => void (fechou.current = true);
+  }, []);
   const formulario = useRef<HTMLFormElement>(null);
   // a pasta: o nome do arquivo vem sempre no fim, fraquinho (Jean, 19/12); o caminho colado com o nome não dobra
   const [pasta, setPasta] = useState(() => pastaSemONome(caminhoInicial, inicial.nome));
@@ -171,7 +180,19 @@ export function DialogoDoArquivo({ arquivo, dados: inicial, caminho: caminhoInic
           e.preventDefault();
           // P5 (teste de uso, 19/12/2026): o Gravar fica sempre ativo; sem caminho, leva o cursor ao campo vazio
           if (vazio) return void e.currentTarget.querySelector<HTMLElement>('.dialogo-do-arquivo-caminho textarea, .dialogo-do-arquivo-caminho input')?.focus();
-          gravar(caminho.trim(), dados);
+          if (subindo) return;
+          if (!ehMiniaturaAntiga(dados.miniatura)) return gravar(caminho.trim(), dados);
+          setSubindo(true);
+          subirMiniatura(dados.miniatura)
+            .then(
+              (miniatura) => ({ ...dados, miniatura }),
+              () => {
+                avisar?.(`Não deu para guardar a miniatura de ${dados.nome}: o arquivo foi gravado sem ela.`);
+                const { miniatura: _, ...sem } = dados;
+                return sem;
+              },
+            )
+            .then((d) => !fechou.current && gravar(caminho.trim(), d));
         }}
         onKeyDown={(e) => {
           // P5: o Enter no caminho grava (o campo sai de si no Enter; a lista de sugestões aberta fica com o Enter dela)
@@ -207,7 +228,7 @@ export function DialogoDoArquivo({ arquivo, dados: inicial, caminho: caminhoInic
           <button type="button" className="botao-texto" onClick={fechar}>
             Cancelar
           </button>
-          <button type="submit" className="botao primario">
+          <button type="submit" className="botao primario" aria-busy={subindo || undefined}>
             Gravar
           </button>
         </div>
