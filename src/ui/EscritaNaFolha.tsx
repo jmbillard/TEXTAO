@@ -1,5 +1,5 @@
 import { useCliqueNoVazio } from './cliqueNoVazio';
-import { guardarNaPrancheta } from './acoesDoTexto';
+import { guardarNaPrancheta, ICONE_DO_TIPO } from './folha/acoesDoTexto';
 import { useFolha } from './folha/folhaAberta';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type MouseEvent as EventoDoMouse, type MutableRefObject } from 'react';
 import { createPortal } from 'react-dom';
@@ -12,7 +12,7 @@ import { listarMarcas, marcaEm } from '../editor/extensoes';
 import { CICLO_DOS_TIPOS, COMANDO_DO_COMENTARIO, COMANDOS_DA_BARRA, comandosQueBatem, ESCOLHAS_DO_COMENTARIO, type EscolhaDoComentario, nomeDoArquivo, SOBRE_O_TIPO, type ComandoDaBarra, type FichaNoTexto, type TipoDoTrecho, timecodesDoTrecho } from '../modelo/trecho';
 import { Icone, Selo, type NomeIcone } from './icones';
 import { MenuDeContexto, type ItemDoMenu } from './MenuDeContexto';
-import { ICONE_DO_TIPO, itensDoMenuDaFolha } from './menuDaFolha';
+import { itensDoMenuDaFolha } from './folha/menuDaFolha';
 import { SugestoesEmBotoes } from './pecas';
 import { PopoverMarca } from './TelaEditor';
 import { copiarTexto, ehMac, semMovimento } from './util';

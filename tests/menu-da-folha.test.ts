@@ -4,7 +4,7 @@ import { TextSelection } from '@tiptap/pm/state';
 import { extensoesDoRoteiro } from '../src/editor/extensoes';
 import { Escrita, tipoDoNo } from '../src/editor/escrita';
 import { Colunas, mudarVisao } from '../src/editor/colunas';
-import { itensDoMenuDaFolha } from '../src/ui/menuDaFolha';
+import { itensDoMenuDaFolha } from '../src/ui/folha/menuDaFolha';
 
 /* Os itens do menu da folha (o clique direito, #460), tirados do componente no #612: o que o menu oferece depende do
    cursor, da seleção e da visão (texto ou colunas). Roteiro inventado. */

@@ -5,54 +5,47 @@
    celular, o app já tem a barra da seleção no pé da tela (a `BarraDoPolegar`); esta é a do mouse. */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icone } from '../icones';
-import type { NomeIcone } from '../icones';
-import type { Editor } from '@tiptap/core';
-import { useFolha, type FolhaAberta } from './folhaAberta';
-import { copiarNoTexto, fichaNoTexto, marcarComoArte, moverDeColuna, moverNoTexto, outroLado, recortarNoTexto, temSelecao, tipoNoTexto } from '../acoesDoTexto';
+import { useFolha } from './folhaAberta';
+import { ACAO, acaoDoTipo, type AcaoDoTexto, type AgoraNoTexto } from './acoesDoTexto';
+import { selecaoNoAudio } from '../../editor/colunas';
 import type { TipoDoTrecho } from '../../modelo/trecho';
-import { atalho } from '../util';
 import { alturaDoRodape } from '../RodapeDaEscrita';
 import './dockDoEditor.css';
 
-interface Acao {
-  id: string;
-  nome: string;
-  icone: NomeIcone;
-  /** a cor do tipo, como no menu */
-  tipo?: string;
-  /** os tipos e os recados vão pelo rótulo (como na barra do polegar do celular); as ações, pelo ícone */
-  rotulo?: string;
-  dica?: string;
-  /** o que ela faz: a mesma função do item do menu da folha */
-  fazer: (editor: Editor, folha: FolhaAberta) => void;
-  /** vale aqui? (o mover de coluna só nas Colunas) */
-  vale?: (editor: Editor) => boolean;
-}
+/** A ação do catálogo na barra: os tipos e os recados vão pelo rótulo (como na barra do polegar do celular); as ações,
+    pelo ícone. */
+type Acao = AcaoDoTexto & { rotulo?: string };
 
-const doTipo = (tipo: TipoDoTrecho) => (editor: Editor) => tipoNoTexto(editor, tipo);
+const doTipo = (tipo: TipoDoTrecho, id: string, nome: string, rotulo: string, dica?: string): Acao => ({ ...acaoDoTipo(tipo), id, nome, rotulo, ...(dica ? { dica: () => dica } : {}) });
 
 export const ACOES: Acao[] = [
-  { id: 'arte', nome: 'Marcar como arte', icone: 'arte', tipo: 'arte', dica: `O selecionado vira arte, no meio da frase (${atalho('Mod-u')})`, fazer: marcarComoArte },
-  { id: 'comentar', nome: 'Comentar o selecionado', icone: 'comentario', dica: `Um comentário para a equipe; não vai no Enviar (${atalho('Mod-Alt-m')})`, fazer: (editor, folha) => (editor.view.focus(), folha.comentarOTexto()) },
-  { id: 'recado-design', nome: 'Recado para o design', icone: 'recado', tipo: 'comentario', rotulo: 'p/ Design', dica: 'O trecho vira Design: o recado que o design lê; vai no Enviar', fazer: doTipo('comentario') },
-  { id: 'recado-edicao', nome: 'Recado para a edição', icone: 'edicao', tipo: 'edicao', rotulo: 'p/ Edição', dica: 'O trecho vira Edição: o recado que a edição lê; vai no Enviar', fazer: doTipo('edicao') },
+  ACAO.arte,
+  ACAO.comentar,
+  doTipo('comentario', 'recado-design', 'Recado para o design', 'p/ Design', 'O trecho vira Design: o recado que o design lê; vai no Enviar'),
+  doTipo('edicao', 'recado-edicao', 'Recado para a edição', 'p/ Edição', 'O trecho vira Edição: o recado que a edição lê; vai no Enviar'),
   // 19/12 (Jean): o "p/ Locução" é o tipo Para o locutor, o mesmo do menu do tipo
-  { id: 'locutor', nome: 'Recado para o locutor', icone: 'locutor', tipo: 'locutor', rotulo: 'p/ Locução', dica: 'O trecho vira Para o locutor: o jeito de ler; vai no Enviar', fazer: doTipo('locutor') },
-  { id: 'timecode', nome: 'Transformar em timecode', icone: 'timecode', tipo: 'edicao', dica: 'O selecionado vira a ficha do timecode', fazer: (editor) => fichaNoTexto(editor, 'timecode') },
-  { id: 'arquivo', nome: 'Transformar em arquivo na rede', icone: 'arquivo', dica: 'O selecionado vira a ficha do caminho na rede', fazer: (editor) => fichaNoTexto(editor, 'arquivo') },
-  { id: 'copiar', nome: 'Copiar', icone: 'copiar', dica: `Copiar (${atalho('Mod-c')})`, fazer: copiarNoTexto, vale: temSelecao },
-  { id: 'recortar', nome: 'Recortar', icone: 'cortavel', dica: `Recortar (${atalho('Mod-x')})`, fazer: recortarNoTexto, vale: temSelecao },
-  { id: 'mover', nome: 'Mover para a outra coluna', icone: 'direita', dica: 'Nas colunas: o selecionado vai para o vídeo ou o áudio, na mesma altura', fazer: moverDeColuna, vale: (editor) => !!outroLado(editor) },
-  { id: 'subir', nome: 'Subir o trecho', icone: 'subirTrecho', dica: 'O trecho vai para antes do de cima (Alt+Shift+↑)', fazer: (editor) => moverNoTexto(editor, -1) },
-  { id: 'descer', nome: 'Descer o trecho', icone: 'descerTrecho', dica: 'O trecho vai para depois do de baixo (Alt+Shift+↓)', fazer: (editor) => moverNoTexto(editor, 1) },
-  { id: 'buscar', nome: 'Buscar o selecionado', icone: 'lupa', dica: `Busca o selecionado e substitui (${atalho('Mod-f')})`, fazer: (_, folha) => folha.busca.abrir() },
-  { id: 'locucao', nome: 'Trecho de locução', icone: 'fala', tipo: 'locucao', rotulo: 'LOC', fazer: doTipo('locucao') },
-  { id: 'sonora', nome: 'Trecho de sonora', icone: 'aspas', tipo: 'sonora', rotulo: 'SONORA', fazer: doTipo('sonora') },
-  { id: 'trecho-arte', nome: 'Trecho de arte', icone: 'arte', tipo: 'arte', rotulo: 'ARTE', dica: 'O trecho todo vai para a lista da arte', fazer: doTipo('arte') },
-  { id: 'trilha', nome: 'Trecho de trilha', icone: 'sonoplastia', tipo: 'trilha', rotulo: 'TRILHA', fazer: doTipo('trilha') },
-  { id: 'producao', nome: 'Trecho de produção', icone: 'producao', tipo: 'producao', rotulo: 'PRODUÇÃO', fazer: doTipo('producao') },
-  { id: 'locacao', nome: 'Trecho de locação', icone: 'pino', tipo: 'locacao', rotulo: 'LOCAÇÃO', fazer: doTipo('locacao') },
+  doTipo('locutor', 'locutor', 'Recado para o locutor', 'p/ Locução', 'O trecho vira Para o locutor: o jeito de ler; vai no Enviar'),
+  ACAO.timecode,
+  ACAO.arquivo,
+  ACAO.copiar,
+  ACAO.recortar,
+  ACAO.mover,
+  ACAO.subir,
+  ACAO.descer,
+  ACAO.buscar,
+  doTipo('locucao', 'locucao', 'Trecho de locução', 'LOC'),
+  doTipo('sonora', 'sonora', 'Trecho de sonora', 'SONORA'),
+  doTipo('arte', 'trecho-arte', 'Trecho de arte', 'ARTE', 'O trecho todo vai para a lista da arte'),
+  doTipo('trilha', 'trilha', 'Trecho de trilha', 'TRILHA'),
+  doTipo('producao', 'producao', 'Trecho de produção', 'PRODUÇÃO'),
+  doTipo('locacao', 'locacao', 'Trecho de locação', 'LOCAÇÃO'),
 ];
+
+/** O title do botão: o nome, o que faz agora e o atalho. */
+const tituloDa = (a: Acao, agora: AgoraNoTexto) => {
+  const dica = a.dica?.(agora);
+  return `${a.nome}${dica ? `: ${dica}` : ''}${a.atalho ? ` (${a.atalho})` : ''}`;
+};
 const MAXIMO = 6;
 const COMECO = ['arte', 'comentar', 'recado-design', 'recado-edicao', 'locutor'];
 const GUARDA = 'promeiro:escrita.favoritos-da-barra';
@@ -186,7 +179,7 @@ export function BarraDaSelecao() {
   const fazer = (acao: Acao) => {
     if (editor.isDestroyed) return;
     if (acao.vale && !acao.vale(editor)) return avisar(`${acao.nome}: não vale aqui`);
-    acao.fazer(editor, folha);
+    acao.fazer(editor, { comentar: folha.comentarOTexto, buscar: folha.busca.abrir });
     requestAnimationFrame(medir);
   };
 
@@ -208,6 +201,8 @@ export function BarraDaSelecao() {
     });
 
   // no workspace Decupagem (Jean, 19/12), a barra só oferece o timecode e o arquivo na rede
+  // a barra só aparece com o texto selecionado; nas colunas, a seleção no áudio muda o que a arte faz
+  const agora: AgoraNoTexto = { sel: true, doAudio: visivel && !editor.isDestroyed && !!selecaoNoAudio(editor) };
   const naBarra = workspace === 'decupagem' ? ACOES.filter((a) => a.id === 'timecode' || a.id === 'arquivo') : favoritos.map((id) => ACOES.find((a) => a.id === id)!).filter(Boolean);
   return (
     // escondida, ela sai do Tab e do leitor de tela (o inert), mas fica no lugar para esmaecer
@@ -227,7 +222,7 @@ export function BarraDaSelecao() {
       {[naBarra.filter((a) => !a.rotulo), naBarra.filter((a) => a.rotulo)].map((grupo, g) =>
         grupo.map((a, i) => [
           g === 1 && i === 0 && naBarra.some((x) => !x.rotulo) ? <span key="fio-dos-rotulos" className="barra-selecao-fio" aria-hidden="true" /> : null,
-          <button key={a.id} type="button" className="barra-selecao-acao" data-tipo={a.tipo} data-com-rotulo={a.rotulo ? '' : undefined} aria-label={a.nome} title={a.dica ? `${a.nome}: ${a.dica}` : a.nome} onClick={() => fazer(a)}>
+          <button key={a.id} type="button" className="barra-selecao-acao" data-tipo={a.tipo} data-com-rotulo={a.rotulo ? '' : undefined} aria-label={a.nome} title={tituloDa(a, agora)} onClick={() => fazer(a)}>
             {a.rotulo ?? <Icone nome={a.icone} tam={15} traco={2} />}
           </button>,
         ]),
@@ -246,7 +241,7 @@ export function BarraDaSelecao() {
             const marcada = favoritos.includes(a.id);
             const cheia = !marcada && favoritos.length >= MAXIMO;
             return (
-              <button key={a.id} type="button" className="menu-item barra-selecao-opcao" data-tipo={a.tipo} aria-pressed={marcada} disabled={cheia} title={cheia ? `A barra já tem ${MAXIMO}: tire uma antes` : a.dica} onClick={() => trocar(a.id)}>
+              <button key={a.id} type="button" className="menu-item barra-selecao-opcao" data-tipo={a.tipo} aria-pressed={marcada} disabled={cheia} title={cheia ? `A barra já tem ${MAXIMO}: tire uma antes` : tituloDa(a, agora)} onClick={() => trocar(a.id)}>
                 <span className={`menu-ico${a.tipo ? ' cor' : ''}`} data-tipo={a.tipo} data-com-rotulo={a.rotulo ? '' : undefined}>
                   {a.rotulo ?? <Icone nome={a.icone} tam={14} traco={2} />}
                 </span>
