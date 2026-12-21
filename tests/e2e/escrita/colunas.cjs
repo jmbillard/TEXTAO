@@ -243,7 +243,7 @@ async function principal() {
       ],
       'Texto e Colunas na Dock',
     );
-    assert.equal(await marina.p.locator('.pr-expandir[aria-pressed="false"]').count(), 1, 'a Folha é o expandir no canto da folha');
+    assert.equal(await marina.p.locator('.expandir-a-folha[aria-pressed="false"]').count(), 1, 'a Folha é o expandir no canto da folha');
     assert.deepEqual(await cabecaDaFolha(marina.p), { estado: 0, titulo: 30 }, 'o estado em cima, o título 30 px abaixo');
     assert.equal(noTexto.docxNaCabeca, false, 'o .docx não fica na cabeça (ele mora no "···")');
     assert.equal(noTexto.lembrado, false, 'sem o "lembrado"');
@@ -358,7 +358,7 @@ async function principal() {
     });
     // todo comentário numerado (19/12): na Folha, a bolinha leva o número dele
     assert.deepEqual(comentario, { fundo: 'rgba(0, 0, 0, 0)', ponto: '"1"', largura: '15px', baloes: 0 }, 'na Folha, o comentário é uma bolinha com o número');
-    await semUnha(marina.p, 'a Folha em colunas', '.folha-escrita *, .escrita-barra *, .folha-escrita, [data-peca-nova="DockDoEditor"] *');
+    await semUnha(marina.p, 'a Folha em colunas', '.folha-escrita *, .escrita-barra *, .folha-escrita, .dock-do-editor *');
     await capturar(marina.p, '04-folha-colunas-claro', true);
     // o "/" continua na Folha
     await marina.p.keyboard.press('Enter');
@@ -376,9 +376,9 @@ async function principal() {
     const naFolha = await marina.p.evaluate(() => ({
       barraAntiga: [...document.querySelectorAll('.sair-da-folha')].some((e) => e.getBoundingClientRect().height > 0),
       opcoes: [...document.querySelectorAll('[data-dock-ver]')].map((o) => ({ id: o.dataset.dockVer, marcada: o.getAttribute('aria-checked') === 'true' })),
-      sair: document.querySelector('.pr-expandir')?.getAttribute('aria-label'),
-      tecla: document.querySelector('.pr-expandir')?.getAttribute('data-dica') ?? document.querySelector('.pr-expandir')?.getAttribute('title') ?? '',
-      docx: !!document.querySelector('[data-peca-nova="DockDoEditor"] [data-saida]'),
+      sair: document.querySelector('.expandir-a-folha')?.getAttribute('aria-label'),
+      tecla: document.querySelector('.expandir-a-folha')?.getAttribute('data-dica') ?? document.querySelector('.expandir-a-folha')?.getAttribute('title') ?? '',
+      docx: !!document.querySelector('.dock-do-editor [data-saida]'),
     }));
     assert.deepEqual(
       { ...naFolha, tecla: /Ctrl\+Shift\+L/.test(naFolha.tecla) },
@@ -397,7 +397,7 @@ async function principal() {
       const i = ps.findIndex((x) => x.getBoundingClientRect().bottom > 0);
       return { noAlto: ps[i].getBoundingClientRect().top, qual: i };
     });
-    await marina.p.click('.pr-expandir');
+    await marina.p.click('.expandir-a-folha');
     await marina.p.waitForSelector('.pagina-escrita:not(.modo-folha)');
     const aoSair = await marina.p.evaluate((qual) => ({
       pousando: document.querySelector('.folha-escrita').getAnimations().filter((a) => a.playState === 'running' && /pousar|entrar/.test(a.animationName ?? '')).length,

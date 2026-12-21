@@ -176,7 +176,7 @@ async function aprovado(nav, s) {
   const fechou = await p.evaluate(() => ({
     selecionado: getSelection().toString(),
     foco: !!document.activeElement?.closest('.texto-escrita'),
-    destaque: [...(CSS.highlights?.keys() ?? [])].some((k) => k.endsWith('busca-atual')),
+    destaque: [...(CSS.highlights?.keys() ?? [])].some((k) => k === 'busca-na-folha-atual'),
   }));
   confere(fechou.selecionado.toLowerCase() === 'jornal' && fechou.foco && fechou.destaque, `o Buscar da Dock deixa o achado selecionado, destacado e o foco no texto (${JSON.stringify(fechou)})`);
 

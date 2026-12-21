@@ -5,10 +5,9 @@
 import { useEffect } from 'react';
 import { moverOTrecho } from '../../editor/moverOTrecho';
 import { useFolha } from './folhaAberta';
-import { pecaNova } from './pecaNova';
 import './dockDoEditor.css';
 
-function Teclas() {
+export function TeclasDaFolha() {
   const { editor } = useFolha();
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
@@ -23,5 +22,3 @@ function Teclas() {
   }, [editor]);
   return null;
 }
-
-export const TeclasDaFolha = pecaNova('TeclasDaFolha', Teclas, { como: 'span' });

@@ -6,12 +6,16 @@
    - faixa: no celular em pé, presa no topo, só com os ícones.
    Sem espaço para ela aberta (o `cabe`), o abrir põe a Dock por cima do que está ao lado, e o Esc, o clique fora ou o
    recolher a fecham. Abrir e fechar anima a largura; com o movimento reduzido, troca direto. */
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { Icone } from './icones';
-import { algoAbertoPorCima } from './folha/porCima';
+import { algoAbertoPorCima } from './porCima';
 import './dock.css';
 
 export type FormaDaDock = 'aberta' | 'recolhida' | 'faixa';
+
+/** A largura da Dock aberta e da recolhida: a casca (dock.css, pelas variáveis) e a grade do editor medem por elas. */
+export const LARGURA_DA_DOCK = { aberta: 248, recolhida: 52 } as const;
+const LARGURAS = { '--dock-aberta': `${LARGURA_DA_DOCK.aberta}px`, '--dock-recolhida': `${LARGURA_DA_DOCK.recolhida}px` } as CSSProperties;
 
 export interface SecaoDaDock {
   id: string;
@@ -121,11 +125,13 @@ interface PropsDaDock {
   secoes: readonly SecaoDaDock[];
   /** o elemento da Dock, para quem mede a altura que cabe */
   eu?: RefObject<HTMLElement | null>;
+  /** a classe de quem usa (a coluna da grade dele, o que é só daquela tela) */
+  className?: string;
   /** a tela ao lado (as Produções): a Dock e ela lado a lado; sem ela, só a Dock (o editor a põe na grade dele) */
   children?: ReactNode;
 }
 
-export function Dock({ dock, rotulo, secoes, eu: euDeFora, children }: PropsDaDock) {
+export function Dock({ dock, rotulo, secoes, eu: euDeFora, className, children }: PropsDaDock) {
   const { forma, sobreposta, podeAbrir, cabe, abrir, recolher, fecharPorCima } = dock;
   const euAqui = useRef<HTMLElement>(null);
   const eu = euDeFora ?? euAqui;
@@ -183,7 +189,7 @@ export function Dock({ dock, rotulo, secoes, eu: euDeFora, children }: PropsDaDo
 
   if (forma === 'faixa') {
     const faixa = (
-      <div ref={eu as RefObject<HTMLDivElement | null>} className="dock-faixa-caixa">
+      <div ref={eu as RefObject<HTMLDivElement | null>} className={className ? `dock-faixa-caixa ${className}` : 'dock-faixa-caixa'}>
         <div className="dock-faixa" role="toolbar" aria-label={rotulo}>
           {conteudo}
         </div>
@@ -199,7 +205,7 @@ export function Dock({ dock, rotulo, secoes, eu: euDeFora, children }: PropsDaDo
     );
   }
   const barra = (
-    <aside ref={eu} className="dock-das-producoes" data-forma={forma} data-sobreposta={sobreposta || undefined} aria-label={rotulo}>
+    <aside ref={eu} className={className ? `dock ${className}` : 'dock'} style={LARGURAS} data-forma={forma} data-sobreposta={sobreposta || undefined} aria-label={rotulo}>
       <div key={forma} className="dock-conteudo">
         {conteudo}
       </div>

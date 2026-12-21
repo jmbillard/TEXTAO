@@ -123,7 +123,7 @@ async function noComputador(navegador, url, largura, altura, tema) {
   // #610: até 1180 px, as listas ficam numa gaveta à direita, fechada de começo; a Dock abre a Decupagem nela
   const naGaveta = largura <= 1180;
   if (naGaveta) {
-    await pg.waitForSelector('main.escrita[data-pr-gaveta]');
+    await pg.waitForSelector('main.escrita[data-gaveta]');
     assert.equal(await pg.locator('.escrita-lado .decupagem-na-lateral').isVisible(), false, `${sufixo}: a gaveta começa fechada`);
     await mostrarLista(pg, 'Decupagem');
   }

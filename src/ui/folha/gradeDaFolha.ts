@@ -1,8 +1,8 @@
 /* A grade da folha de escrita com a Dock (#612): as colunas (a Dock, o minimapa e a folha, as listas) medidas pela
-   largura da janela. A `TelaDeEscrita` põe o resultado no `main` (o estilo e as marcas `data-pr-*`), e o CSS só
+   largura da janela. A `TelaDeEscrita` põe o resultado no `main` (o estilo e as marcas `data-*` da grade), e o CSS só
    posiciona cada filho na coluna dele, sem `!important`. */
 import type { CSSProperties } from 'react';
-import type { FormaDaDock } from '../Dock';
+import { LARGURA_DA_DOCK, type FormaDaDock } from '../Dock';
 
 /** As medidas da escrita de antes da Dock (escrita.css e minimapa.css): a folha fica com a mesma largura, e a Dock
     abre só quando cabe ao lado dela, sem nunca cobrir o texto. */
@@ -10,7 +10,7 @@ const LARGURA = 1320;
 const RECUO = 32;
 const VAO = 24;
 const MAPA = 80;
-export const DOCK = { aberta: 248, recolhida: 52 };
+const DOCK = LARGURA_DA_DOCK;
 /** A página do modo Folha: uma A4 na tela (escrita.css). */
 const FOLHA_FOCADA = 794;
 /** A folha mais larga que o app (Jean, 19/12: "a folha está me parecendo muito estreita"): ela fica com a sobra da
@@ -70,11 +70,11 @@ export function gradeDaFolha(janela: Janela & { forma: FormaDaDock; celular: boo
   const grade: Grade = celular ? 'faixa' : naFolha ? 'folha' : vw > LARGA_A_PARTIR ? 'larga' : 'media';
   const dock = forma === 'aberta' ? DOCK.aberta : DOCK.recolhida;
   const dados = {
-    'data-pr-dock': forma,
-    'data-pr-grade': grade,
-    'data-pr-na-folha': naFolha ? '' : undefined,
-    'data-pr-sem-lado': semLado ? '' : undefined,
-    'data-pr-gaveta': gaveta ? '' : undefined,
+    'data-forma-da-dock': forma,
+    'data-grade-da-folha': grade,
+    'data-na-folha': naFolha ? '' : undefined,
+    'data-sem-lado': semLado ? '' : undefined,
+    'data-gaveta': gaveta ? '' : undefined,
   };
   if (grade === 'folha') {
     const cols = colunasDaFolha(dock);
@@ -91,7 +91,7 @@ export function gradeDaFolha(janela: Janela & { forma: FormaDaDock; celular: boo
       // os vãos de sempre (24 px) e as bordas de 32 px: as listas coladas na folha (Jean, 19/12: a crítica da margem
       // era a sombra das listas, não os vãos da página)
       maxWidth: precisa(cols),
-      ['--pr-recuo-mapa' as string]: `${recuoDoMapa(vw, mapa)}px`,
+      ['--recuo-do-mapa' as string]: `${recuoDoMapa(vw, mapa)}px`,
     },
   };
 }

@@ -2,7 +2,6 @@
    alguns shortcuts importantes que facilitariam a vida se ficassem exibidos lá…"). Poucos, os que se usam a toda hora em
    cada workspace; o resto continua no "?". Fica antes do "? atalhos" do app, na ponta do rodapé. */
 import { ATALHO_DE_COMENTAR, atalho } from '../util';
-import { pecaNova } from './pecaNova';
 import { useFolha } from './folhaAberta';
 import type { Workspace } from './workspaceGuardado';
 import './dockDoEditor.css';
@@ -39,17 +38,16 @@ export function atalhosDoRodape(ws: Workspace, { colunas, soLe, enviar }: { colu
   return [...DO_WORKSPACE[ws], ...(ws === 'escrita' && enviar ? [DO_CTRL_ENTER[enviar]] : [])].filter((l) => (colunas || !l[3]) && (!soLe || DE_QUEM_LE.has(l)));
 }
 
-function Atalhos() {
+/** Entra nos atalhos do rodapé da escrita, antes do "? atalhos". */
+export function AtalhosDoRodape() {
   const { workspace, visao, escreve, enviarPelaTecla } = useFolha();
   return (
-    <>
+    <span className="atalhos-do-rodape">
       {atalhosDoRodape(workspace, { colunas: visao === 'colunas', soLe: !escreve, enviar: enviarPelaTecla }).map(([tecla, nome, dica]) => (
-        <span key={nome} className="pr-atalho-do-rodape" title={dica}>
+        <span key={nome} className="atalho-do-rodape" title={dica}>
           <kbd>{tecla}</kbd> {nome}
         </span>
       ))}
-    </>
+    </span>
   );
 }
-/** Entra nos atalhos do rodapé da escrita, antes do "? atalhos". */
-export const AtalhosDoRodape = pecaNova('AtalhosDoRodape', Atalhos, { como: 'span' });

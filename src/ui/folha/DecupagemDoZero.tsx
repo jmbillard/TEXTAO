@@ -12,10 +12,9 @@ import { comoDuracao } from '../../modelo/tempoDaChamada';
 import { textoDoTrechoDaDecupagem } from '../../modelo/decupagem';
 import { Icone } from '../icones';
 import { Riscado } from '../Riscado';
-import { pecaNova } from './pecaNova';
 import type { Editor } from '@tiptap/core';
 import { useFolha } from './folhaAberta';
-import { algoAbertoPorCima } from './porCima';
+import { algoAbertoPorCima } from '../porCima';
 import { QUADROS, segundosDoTcEscrito as segDe, tcDoPlayer as tcDe } from '../../modelo/tcDoPlayer';
 import './dockDoEditor.css';
 
@@ -29,7 +28,7 @@ export interface ArquivoDaLista {
 type Trecho = TrechoDaDecupagem;
 
 /** O tipo do trecho arrastado para a folha: leva o id do trecho. */
-const TIPO_DO_TRECHO = 'application/x-pr-trecho';
+const TIPO_DO_TRECHO = 'application/x-promeiro-trecho';
 
 const escapar = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 /** O trecho na folha é um trecho de Edição (o TC e o material do corte), que a Decupagem da lateral lê. */
@@ -106,7 +105,7 @@ export function inserirOTrecho(ed: EditorNaFolha, t: Trecho, pos: number | undef
   return inicio;
 }
 
-function Decupagem({ arquivos }: { arquivos: () => ArquivoDaLista[] }) {
+export function DecupagemDoZero({ arquivos }: { arquivos: () => ArquivoDaLista[] }) {
   const { roteiro, artigo, editor, workspace, busca } = useFolha();
   const naDecupagem = workspace === 'decupagem';
   const editorDaFolha = () => (editor.isDestroyed ? null : (editor as unknown as EditorNaFolha));
@@ -256,7 +255,7 @@ function Decupagem({ arquivos }: { arquivos: () => ArquivoDaLista[] }) {
       return;
     }
     if (campo) {
-      if (e.key === 'Enter' && campo.classList.contains('pr-decup-nota')) {
+      if (e.key === 'Enter' && campo.classList.contains('decup-nota')) {
         e.preventDefault();
         raiz.current?.focus({ preventScroll: true });
       }
@@ -329,7 +328,7 @@ function Decupagem({ arquivos }: { arquivos: () => ArquivoDaLista[] }) {
       if (!(linha instanceof HTMLElement)) return;
       const r = linha.getBoundingClientRect();
       const marca = document.createElement('div');
-      marca.className = 'pr-decup-entrou';
+      marca.className = 'decup-entrou';
       marca.setAttribute('aria-hidden', 'true');
       Object.assign(marca.style, { top: `${r.top + scrollY - 3}px`, left: `${r.left + scrollX - 6}px`, width: `${r.width + 12}px`, height: `${r.height + 6}px` });
       document.body.append(marca);
@@ -418,7 +417,7 @@ function Decupagem({ arquivos }: { arquivos: () => ArquivoDaLista[] }) {
     />
   );
   const listaDeTrechos = trechos.length > 0 && (
-    <ol className="pr-decup-trechos" aria-label="Trechos marcados">
+    <ol className="decup-trechos" aria-label="Trechos marcados">
       {trechos.map((t, i) => {
         const noTexto = textoDaFolha.includes(tcDe(t.ini));
         const tcs = `${tcDe(t.ini)} – ${tcDe(t.fim)}`;
@@ -428,7 +427,7 @@ function Decupagem({ arquivos }: { arquivos: () => ArquivoDaLista[] }) {
             ref={(el) => {
               itens.current[i] = el;
             }}
-            className="pr-decup-trecho"
+            className="decup-trecho"
             data-usar={t.usar ? '' : undefined}
             tabIndex={i === daLista ? 0 : -1}
             aria-label={`Trecho ${i + 1}, ${tcs}, ${t.usar ? 'aproveitado' : 'descartado'}${t.nota.trim() ? `, ${t.nota.trim()}` : ''}${noTexto ? ', no texto' : ''}`}
@@ -444,8 +443,8 @@ function Decupagem({ arquivos }: { arquivos: () => ArquivoDaLista[] }) {
               e.dataTransfer.effectAllowed = 'copy';
             }}
           >
-            <span className="pr-decup-n">{i + 1}</span>
-            <button type="button" tabIndex={-1} className="pr-decup-tcs" title={`Ir para ${tcDe(t.ini)} em ${t.arquivo}`} onClick={() => (setQual(t.arquivo), setTimeout(() => ir(t.ini), 50))}>
+            <span className="decup-n">{i + 1}</span>
+            <button type="button" tabIndex={-1} className="decup-tcs" title={`Ir para ${tcDe(t.ini)} em ${t.arquivo}`} onClick={() => (setQual(t.arquivo), setTimeout(() => ir(t.ini), 50))}>
               {/* o trecho descartado fica riscado à mão, como o resto do app (#240) */}
               {t.usar ? tcs : <Riscado className="apagado">{tcs}</Riscado>}
               <small>
@@ -458,7 +457,7 @@ function Decupagem({ arquivos }: { arquivos: () => ArquivoDaLista[] }) {
                 notas.current[i] = el;
               }}
               tabIndex={-1}
-              className="pr-decup-nota"
+              className="decup-nota"
               value={t.nota}
               placeholder="o que tem no pedaço"
               aria-label={`Nota do trecho ${i + 1}`}
@@ -471,13 +470,13 @@ function Decupagem({ arquivos }: { arquivos: () => ArquivoDaLista[] }) {
               }}
             />
             {/* P40: o selo diz o estado ("Aproveitado", "Descartado"); o clique troca */}
-            <button type="button" tabIndex={-1} className="pr-decup-estado" aria-pressed={t.usar} title={t.usar ? 'Clique para descartar' : 'Clique para aproveitar'} onClick={() => mudar(t.id, { usar: !t.usar })}>
+            <button type="button" tabIndex={-1} className="decup-estado" aria-pressed={t.usar} title={t.usar ? 'Clique para descartar' : 'Clique para aproveitar'} onClick={() => mudar(t.id, { usar: !t.usar })}>
               {t.usar ? 'Aproveitado' : 'Descartado'}
             </button>
             {t.usar &&
               podeLevar &&
               (noTexto ? (
-                <span className="pr-decup-no-texto">no texto</span>
+                <span className="decup-no-texto">no texto</span>
               ) : (
                 <button type="button" tabIndex={-1} className="botao-icone pequeno" aria-label={`Levar o trecho ${i + 1} para o texto`} title="Levar para o texto, depois do cursor (Enter)" data-dica-lado="direita" onClick={() => levar(t)}>
                   <Icone nome="citar" tam={13} traco={2} />
@@ -493,15 +492,15 @@ function Decupagem({ arquivos }: { arquivos: () => ArquivoDaLista[] }) {
   );
   if (faixa)
     return (
-      <section ref={raiz} className="pr-decup" data-faixa="" aria-label="Decupagem do material" tabIndex={-1} onKeyDown={tecla}>
-        <div className="pr-decup-faixa">
-          <button type="button" className="botao-texto pr-decup-abrir-faixa" title="Abrir os vídeos do computador (ou arraste para a tela)" onClick={abrirSeletor}>
+      <section ref={raiz} className="decup" data-faixa="" aria-label="Decupagem do material" tabIndex={-1} onKeyDown={tecla}>
+        <div className="decup-faixa">
+          <button type="button" className="botao-texto decup-abrir-faixa" title="Abrir os vídeos do computador (ou arraste para a tela)" onClick={abrirSeletor}>
             <Icone nome="tocar" tam={16} traco={1.8} />
             Abrir o vídeo
           </button>
-          {escolhido && <span className="pr-decup-faixa-nome" title={escolhido.caminho}>{escolhido.nome}</span>}
+          {escolhido && <span className="decup-faixa-nome" title={escolhido.caminho}>{escolhido.nome}</span>}
           {trechos.length > 0 && (
-            <button type="button" className="botao-texto pr-decup-ver-trechos" aria-expanded={verTrechos} onClick={() => setVerTrechos((v) => !v)}>
+            <button type="button" className="botao-texto decup-ver-trechos" aria-expanded={verTrechos} onClick={() => setVerTrechos((v) => !v)}>
               {trechos.length === 1 ? '1 trecho' : `${trechos.length} trechos`}
               <Icone nome="baixo" tam={12} traco={2} style={{ transform: verTrechos ? 'rotate(180deg)' : undefined }} />
             </button>
@@ -512,9 +511,9 @@ function Decupagem({ arquivos }: { arquivos: () => ArquivoDaLista[] }) {
       </section>
     );
   return (
-    <section ref={raiz} className="pr-decup" aria-label="Decupagem do material" tabIndex={-1} onKeyDown={tecla} onMouseDown={prenderNoPlayer}>
-      <div className="pr-decup-topo">
-        <div className="pr-decup-video" data-vazio={!tocavel ? '' : undefined}>
+    <section ref={raiz} className="decup" aria-label="Decupagem do material" tabIndex={-1} onKeyDown={tecla} onMouseDown={prenderNoPlayer}>
+      <div className="decup-topo">
+        <div className="decup-video" data-vazio={!tocavel ? '' : undefined}>
           {tocavel && (
             <video
               ref={video}
@@ -531,41 +530,41 @@ function Decupagem({ arquivos }: { arquivos: () => ArquivoDaLista[] }) {
             />
           )}
           {naoAbre && (
-            <button type="button" className="pr-decup-abrir" title="Abrir outro vídeo do computador (ou arraste para a tela)" onClick={abrirSeletor}>
+            <button type="button" className="decup-abrir" title="Abrir outro vídeo do computador (ou arraste para a tela)" onClick={abrirSeletor}>
               <Icone nome="tocar" tam={28} traco={1.6} />
               <span>O navegador não toca este arquivo</span>
             </button>
           )}
           {seletorDeArquivos}
         </div>
-        <div className="pr-decup-lado">
-          <div className="pr-decup-arquivos" role="radiogroup" aria-label="Material">
+        <div className="decup-lado">
+          <div className="decup-arquivos" role="radiogroup" aria-label="Material">
             {lista.length > 1 ? (
               lista.map((a) => (
-                <button key={a.caminho} type="button" role="radio" aria-checked={a === escolhido} className="pr-decup-arquivo" title={a.caminho} onClick={() => setQual(a.nome)}>
+                <button key={a.caminho} type="button" role="radio" aria-checked={a === escolhido} className="decup-arquivo" title={a.caminho} onClick={() => setQual(a.nome)}>
                   {a.nome}
                 </button>
               ))
             ) : (
-              <p className="pr-decup-um" title={escolhido?.caminho}>
+              <p className="decup-um" title={escolhido?.caminho}>
                 {escolhido?.nome}
               </p>
             )}
             {/* P38: abrir o segundo bruto sem sair do player; o "mais" é o mesmo do "+ Adicionar arquivo" */}
-            <button type="button" className="botao-texto pr-decup-outro" title="Abrir outro vídeo do computador (ou arraste para a tela)" onClick={abrirSeletor}>
+            <button type="button" className="botao-texto decup-outro" title="Abrir outro vídeo do computador (ou arraste para a tela)" onClick={abrirSeletor}>
               <Icone nome="mais" tam={13} traco={2} />
               Outro vídeo
             </button>
           </div>
-          <p className="pr-decup-agora" aria-live="off">
-            <span className="pr-decup-tc">{tcDe(agora)}</span>
-            {total > 0 && <span className="pr-decup-total">de {tcDe(total)}</span>}
+          <p className="decup-agora" aria-live="off">
+            <span className="decup-tc">{tcDe(agora)}</span>
+            {total > 0 && <span className="decup-total">de {tcDe(total)}</span>}
           </p>
-          <div className="pr-decup-io">
+          <div className="decup-io">
             <CampoDoTc rotulo="entrada" tecla="I" valor={entrada} mudar={setEntrada} marcar={() => setEntrada(agora)} />
             <CampoDoTc rotulo="saída" tecla="O" valor={saida} mudar={setSaida} marcar={() => setSaida(agora)} />
           </div>
-          <div className="pr-decup-acoes">
+          <div className="decup-acoes">
             <button type="button" className="botao" title="Aproveitar o pedaço entre a entrada e a saída (1)" disabled={!escolhido} onClick={() => marcar(true)}>
               <Icone nome="mais" tam={14} traco={2.2} /> Aproveitar <kbd>1</kbd>
             </button>
@@ -574,7 +573,7 @@ function Decupagem({ arquivos }: { arquivos: () => ArquivoDaLista[] }) {
             </button>
           </div>
           {tocavel && (
-            <p className="pr-decup-teclas" aria-label="Teclas do vídeo">
+            <p className="decup-teclas" aria-label="Teclas do vídeo">
               <kbd>J</kbd>
               <kbd>K</kbd>
               <kbd>L</kbd>
@@ -585,7 +584,7 @@ function Decupagem({ arquivos }: { arquivos: () => ArquivoDaLista[] }) {
       </div>
       {total > 0 && (
         <div
-          className="pr-decup-linha"
+          className="decup-linha"
           role="slider"
           aria-label="Onde o vídeo está"
           aria-valuemin={0}
@@ -599,11 +598,11 @@ function Decupagem({ arquivos }: { arquivos: () => ArquivoDaLista[] }) {
           }}
         >
           {doArquivo.map((t) => (
-            <span key={t.id} className="pr-decup-pedaco" data-usar={t.usar ? '' : undefined} style={{ left: `${(t.ini / total) * 100}%`, width: `${((t.fim - t.ini) / total) * 100}%` }} />
+            <span key={t.id} className="decup-pedaco" data-usar={t.usar ? '' : undefined} style={{ left: `${(t.ini / total) * 100}%`, width: `${((t.fim - t.ini) / total) * 100}%` }} />
           ))}
-          {entrada !== null && <span className="pr-decup-marca" data-qual="entrada" style={{ left: `${(entrada / total) * 100}%` }} />}
-          {saida !== null && <span className="pr-decup-marca" data-qual="saida" style={{ left: `${(saida / total) * 100}%` }} />}
-          <span className="pr-decup-cabeca" style={{ left: `${(agora / total) * 100}%` }} />
+          {entrada !== null && <span className="decup-marca" data-qual="entrada" style={{ left: `${(entrada / total) * 100}%` }} />}
+          {saida !== null && <span className="decup-marca" data-qual="saida" style={{ left: `${(saida / total) * 100}%` }} />}
+          <span className="decup-cabeca" style={{ left: `${(agora / total) * 100}%` }} />
         </div>
       )}
       {listaDeTrechos}
@@ -617,8 +616,8 @@ function CampoDoTc({ rotulo, tecla, valor, mudar, marcar }: { rotulo: string; te
   const [escrito, setEscrito] = useState('');
   useEffect(() => setEscrito(valor === null ? '' : tcDe(valor)), [valor]);
   return (
-    <div className="pr-decup-campo">
-      <button type="button" className="botao pr-decup-marcar" title={`Marcar a ${rotulo} no TC de agora (${tecla})`} onClick={marcar}>
+    <div className="decup-campo">
+      <button type="button" className="botao decup-marcar" title={`Marcar a ${rotulo} no TC de agora (${tecla})`} onClick={marcar}>
         Marcar {rotulo} <kbd>{tecla}</kbd>
       </button>
       <input
@@ -635,5 +634,3 @@ function CampoDoTc({ rotulo, tecla, valor, mudar, marcar }: { rotulo: string; te
     </div>
   );
 }
-
-export const DecupagemDoZero = pecaNova('DecupagemDoZero', Decupagem);

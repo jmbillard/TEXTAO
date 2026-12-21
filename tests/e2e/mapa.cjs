@@ -29,7 +29,7 @@ const TELAS = {
   },
   producoes: {
     fontes: ui(
-      'Producoes', 'QuadroDasProducoes', 'Dock', 'DockDasProducoes', 'GruposDasProducoes', 'BuscaDasProducoes', 'CargaDasProducoes', 'CardResumido', 'ArteDaProducao',
+      'Producoes', 'QuadroDasProducoes', 'Dock', 'porCima', 'DockDasProducoes', 'GruposDasProducoes', 'BuscaDasProducoes', 'CargaDasProducoes', 'CardResumido', 'ArteDaProducao',
       'PrazoDaProducao', 'adiantarProducao', 'useMedia', 'movimentoDasProducoes', 'FilmeDoCard', 'cardUniversal', 'GrifoDaPrioridade', 'passadaDoGrifo', 'trocaDoFogo', 'fogo',
       'PedidoAvulso', 'EscolhaDaProducao', 'escolhaDaProducao', 'ordemPelaAlca', 'arrastar', 'Etiquetas', 'etiquetasQueCabem', 'EtiquetaDaCampanha', 'SeloDaPraca',
     ),
@@ -60,7 +60,7 @@ const TELAS = {
   },
   escrita: {
     fontes: ui(
-      'TelaDeEscrita', 'Dock', 'EscritaNaFolha', 'acoesDoTexto', 'menuDaFolha', 'CabecaDaFolha', 'ClaqueteNoTitulo', 'ConviteDaFolha', 'LadoDaEscrita', 'artesNaLista', 'ProgressoDaClaquete', 'ReguaDoTempo', 'LinhaDosPalpites', 'ResumoDoMandar', 'RodapeDaEscrita', 'ModoDeLeitura', 'MaterialDoRoteiro', 'materialDoRoteiro', 'DialogoDoArquivo', 'EtapaDaClaquete', 'etapaDaClaquete', 'TelaDaEtapa', 'claqueteDaEtapa', 'FolhasA4', 'MeusRoteiros', 'ComecarDeFora', 'EnviarDaEscrita', 'ComentariosDaFolha', 'FioDoComentario', 'AprovacaoDoRoteiro', 'ColarDaPlanilha', 'useMedia',
+      'TelaDeEscrita', 'Dock', 'porCima', 'EscritaNaFolha', 'acoesDoTexto', 'menuDaFolha', 'CabecaDaFolha', 'ClaqueteNoTitulo', 'ConviteDaFolha', 'LadoDaEscrita', 'artesNaLista', 'ProgressoDaClaquete', 'ReguaDoTempo', 'LinhaDosPalpites', 'ResumoDoMandar', 'RodapeDaEscrita', 'ModoDeLeitura', 'MaterialDoRoteiro', 'materialDoRoteiro', 'DialogoDoArquivo', 'EtapaDaClaquete', 'etapaDaClaquete', 'TelaDaEtapa', 'claqueteDaEtapa', 'FolhasA4', 'MeusRoteiros', 'ComecarDeFora', 'EnviarDaEscrita', 'ComentariosDaFolha', 'FioDoComentario', 'AprovacaoDoRoteiro', 'ColarDaPlanilha', 'useMedia',
       'TexturaDoPapel', 'ForaDaFolha', 'gradeDosPontos', 'pontosDaFolha', 'aprovacao', 'comentarios', 'enviar', 'escrita', 'exportarDocx', 'descartarRoteiro', 'roteiroAberto', 'editorDoRoteiro', 'lateralDoRoteiro', 'areas', 'SeletorDeArea', 'colunaQueCabe', 'cliqueNoVazio', 'ColunaDaPauta', 'DecupagemDoRoteiro', 'decupagemNaLateral', 'docDoEditor', 'irAoTrecho', 'guardadoNoNavegador',
     ).concat(['src/editor/', 'src/ui/folha']),
     baterias: [

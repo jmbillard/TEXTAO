@@ -84,7 +84,7 @@ async function verComo(p, ver, { toque = false } = {}) {
 
 /** O modo Folha entra e sai pelo expandir no canto da folha (a Dock na web, 19/12): o "Sair da Folha" do app saiu. */
 async function modoFolha(p, ligar) {
-  await p.locator(`.pr-expandir[aria-pressed="${!ligar}"]`).click();
+  await p.locator(`.expandir-a-folha[aria-pressed="${!ligar}"]`).click();
   await p.waitForSelector(ligar ? '.folha-escrita.modo-folha' : '.folha-escrita:not(.modo-folha)');
   await transicaoParada(p);
 }
@@ -93,5 +93,5 @@ async function modoFolha(p, ligar) {
 const transicaoParada = (p) => p.waitForFunction(() => !document.getAnimations().some((a) => a.effect?.pseudoElement?.startsWith('::view-transition')));
 
 /** Mostra uma lista ao lado da folha pelo ícone da Dock, aberta ("Mostrar a lista X") ou recolhida ("Mostrar X"). */
-const mostrarLista = (p, nome) => p.locator(`[data-peca-nova="DockDoEditor"] button:is([aria-label="Mostrar a lista ${nome}"], [aria-label="Mostrar ${nome}"])`).first().click();
+const mostrarLista = (p, nome) => p.locator(`.dock-do-editor button:is([aria-label="Mostrar a lista ${nome}"], [aria-label="Mostrar ${nome}"])`).first().click();
 module.exports = { LIA, MARINA, ENV_CADASTROS, artesAbertas, buscarEm, modoFolha, mostrarLista, novoRoteiroNaEscrita, pracaDaClaquete, subirEscrita, transicaoParada, verComo, RAIZ };

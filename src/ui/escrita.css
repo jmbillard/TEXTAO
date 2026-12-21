@@ -190,7 +190,7 @@ button.convite-da-folha-saida { color: var(--tinta); }
   .escrita { grid-template-columns: minmax(0, 1fr); }
   .escrita-lado { position: static; }
   /* com a gaveta das listas (a grade média da Dock), a lateral fica inteira, por cima da folha */
-  .pagina-escrita:not(.modo-folha) .escrita:not([data-pr-gaveta]) > .escrita-lado:has(> .vaga-y > .vaga-dentro > .claquete-da-escrita) { display: contents; }
+  .pagina-escrita:not(.modo-folha) .escrita:not([data-gaveta]) > .escrita-lado:has(> .vaga-y > .vaga-dentro > .claquete-da-escrita) { display: contents; }
   .escrita > .escrita-lado > .vaga-y:has(> .vaga-dentro > .claquete-da-escrita) { order: -1; }
 }
 

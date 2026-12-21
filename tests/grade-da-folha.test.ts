@@ -11,9 +11,9 @@ describe('a grade da folha', () => {
     const g = gradeDaFolha({ ...larga, forma: 'aberta' });
     expect(g.grade).toBe('larga');
     expect(g.estilo.gridTemplateColumns).toMatch(/^248px minmax\(0, \d+px\) 340px$/);
-    expect(g.dados['data-pr-dock']).toBe('aberta');
-    expect(g.dados['data-pr-sem-lado']).toBeUndefined();
-    expect((g.estilo as Record<string, unknown>)['--pr-recuo-mapa']).toBe('104px');
+    expect(g.dados['data-forma-da-dock']).toBe('aberta');
+    expect(g.dados['data-sem-lado']).toBeUndefined();
+    expect((g.estilo as Record<string, unknown>)['--recuo-do-mapa']).toBe('104px');
   });
 
   it('a folha não estreita quando a Dock recolhe; sem as listas, a coluna delas fecha', () => {
@@ -23,11 +23,11 @@ describe('a grade da folha', () => {
     expect(folha(recolhida)).toBeGreaterThanOrEqual(folha(aberta));
     const sem = gradeDaFolha({ ...larga, forma: 'aberta', semLado: true });
     expect(String(sem.estilo.gridTemplateColumns)).toMatch(/ 0px$/);
-    expect(sem.dados['data-pr-sem-lado']).toBe('');
+    expect(sem.dados['data-sem-lado']).toBe('');
   });
 
   it('a grade média, o modo Folha e a faixa do celular', () => {
-    expect(gradeDaFolha({ ...larga, vw: 1100, forma: 'recolhida', gaveta: true })).toMatchObject({ grade: 'media', estilo: { gridTemplateColumns: '52px minmax(0, 1fr)' }, dados: { 'data-pr-gaveta': '' } });
+    expect(gradeDaFolha({ ...larga, vw: 1100, forma: 'recolhida', gaveta: true })).toMatchObject({ grade: 'media', estilo: { gridTemplateColumns: '52px minmax(0, 1fr)' }, dados: { 'data-gaveta': '' } });
     expect(gradeDaFolha({ ...larga, naFolha: true, forma: 'aberta' })).toMatchObject({ grade: 'folha', estilo: { gridTemplateColumns: '248px minmax(0, 794px) 248px' } });
     expect(gradeDaFolha({ ...larga, vw: 390, celular: true, forma: 'faixa' })).toMatchObject({ grade: 'faixa', estilo: {} });
   });

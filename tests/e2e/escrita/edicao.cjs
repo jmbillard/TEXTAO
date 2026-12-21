@@ -72,7 +72,7 @@ async function entrar(navegador, url, { tema = 'light', celular = false, largura
   await p.waitForSelector('.folha-escrita:not(.chegando) .texto-escrita');
   // #610: até 1180 px (fora do celular), as listas ficam na gaveta da Dock, fechada de começo (#612: a lateral desenha
   // só as listas à vista)
-  await p.waitForSelector(!celular && largura <= 1180 ? 'main.escrita[data-pr-gaveta]' : '.material-do-roteiro', { state: 'attached' });
+  await p.waitForSelector(!celular && largura <= 1180 ? 'main.escrita[data-gaveta]' : '.material-do-roteiro', { state: 'attached' });
   return { ctx, p, erros };
 }
 const capturar = async (p, nome, inteira = false) => {

@@ -41,7 +41,7 @@ function montar(pinos: PinoNaFolha[], aberto: string | null = null) {
 describe('o comentário preso na folha', () => {
   it('o preso ao trecho da célula fica na altura dele', () => {
     montar([{ id: 'c1', onde: { trecho: 1, dy: 5, fx: 0.9 }, fio: [] }]);
-    const pino = document.querySelector<HTMLElement>('.pr-pino')!;
+    const pino = document.querySelector<HTMLElement>('.pino-na-folha')!;
     expect(parseFloat(pino.style.top)).toBe(305);
   });
 

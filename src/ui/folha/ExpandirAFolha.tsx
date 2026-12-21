@@ -3,13 +3,12 @@
    lugar. Ele faz o mesmo que o atalho Ctrl+Shift+L; a Dock continua à vista no modo Folha, com o Texto · Colunas. */
 import { useEffect } from 'react';
 import { Icone } from '../icones';
-import { pecaNova } from './pecaNova';
 import { atalho } from '../util';
 import { useFolha } from './folhaAberta';
-import { algoAbertoPorCima } from './porCima';
+import { algoAbertoPorCima } from '../porCima';
 import './dockDoEditor.css';
 
-function Expandir() {
+export function ExpandirAFolha() {
   const { naFolha, alternarFolha, busca, pinando, selecaoAVista } = useFolha();
   // P25 (teste de uso, 19/12/2026): o Esc sai do modo Folha, quando ele não tem outra coisa para fechar antes (um menu,
   // um balão, a busca, a barra da seleção, o pino) e o foco não está num campo
@@ -29,10 +28,8 @@ function Expandir() {
   }, [naFolha, alternarFolha, temAlgoAntes, selecaoAVista]);
   // o nome fica, e o estado vai no aria-pressed (a análise de UI, 19/12)
   return (
-    <button type="button" className="botao-icone pr-expandir" aria-label={naFolha ? 'Sair do modo Folha' : 'Ver só a folha (modo Folha)'} title={`${naFolha ? 'Sair do modo Folha' : 'Modo Folha: só a folha, focada'} (${atalho('Mod-Shift-l')})`} aria-pressed={naFolha} onClick={alternarFolha}>
+    <button type="button" className="botao-icone expandir-a-folha" aria-label={naFolha ? 'Sair do modo Folha' : 'Ver só a folha (modo Folha)'} title={`${naFolha ? 'Sair do modo Folha' : 'Modo Folha: só a folha, focada'} (${atalho('Mod-Shift-l')})`} aria-pressed={naFolha} onClick={alternarFolha}>
       <Icone nome={naFolha ? 'recolher' : 'expandir'} tam={17} traco={2} />
     </button>
   );
 }
-
-export const ExpandirAFolha = pecaNova('ExpandirAFolha', Expandir, { como: 'span' });

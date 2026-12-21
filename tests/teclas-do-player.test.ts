@@ -32,7 +32,7 @@ const montar = () => {
   return artigo;
 };
 const tecla = (artigo: HTMLElement, key: string, shiftKey: boolean) =>
-  act(() => void artigo.querySelector('.pr-decup')!.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true })));
+  act(() => void artigo.querySelector('.decup')!.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true })));
 
 describe('as teclas do player da Decupagem', () => {
   it('Shift+L avança 5 segundos; Shift+J volta 5', () => {

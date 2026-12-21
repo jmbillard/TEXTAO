@@ -3,253 +3,235 @@
 
 /* ---------- a Dock na grade da folha ---------- */
 /* A Dock é a primeira coluna da grade da escrita, antes do mapa, da folha e das listas: nunca por cima do texto. As
-   colunas e a largura máxima vêm no estilo do main (a `gradeDaFolha`, #612), que também marca o main (data-pr-*);
-   aqui, cada filho vai para a coluna dele. */
-main[data-pr-dock] > [data-peca-nova='DockDoEditor'] { position: sticky; top: 16px; z-index: 5; align-self: start; margin: 0; }
-main[data-pr-dock] > [data-peca-nova='DockDoEditor'] > aside { position: static; max-height: calc(100dvh - 32px); }
+   colunas e a largura máxima vêm no estilo do main (a `gradeDaFolha`, #612), que também marca o main (os `data-*` da
+   grade); aqui, cada filho vai para a coluna dele, pela classe. */
+.dock.dock-do-editor { top: 16px; z-index: 5; align-self: start; max-height: calc(100dvh - 32px); }
 
 /* computador: Dock | mapa e folha | listas */
-main[data-pr-grade='larga'] { transition: grid-template-columns var(--medio) var(--suave), max-width var(--medio) var(--suave); }
-main[data-pr-grade='larga'] > [data-peca-nova='DockDoEditor'] { grid-column: 1; grid-row: 1 / span 2; }
+main[data-grade-da-folha='larga'] { transition: grid-template-columns var(--medio) var(--suave), max-width var(--medio) var(--suave); }
+main[data-grade-da-folha='larga'] > .dock-do-editor { grid-column: 1; grid-row: 1 / span 2; }
 /* o minimapa e a folha na mesma coluna: o mapa no começo dela, a folha 104 px depois (80 do mapa e o vão de 24) */
-main[data-pr-grade='larga'] > .minimapa-trilho { position: relative; right: auto; grid-column: 2; grid-row: 1 / span 2; justify-self: start; }
-main[data-pr-grade='larga'] > article { grid-column: 2; grid-row: 1 / span 2; margin-left: var(--pr-recuo-mapa, 0px); }
-main[data-pr-grade='larga'] > aside { grid-column: 3; grid-row: 1; transition: opacity var(--rapido) var(--suave), visibility var(--rapido); }
+main[data-grade-da-folha='larga'] > .minimapa-trilho { position: relative; right: auto; grid-column: 2; grid-row: 1 / span 2; justify-self: start; }
+main[data-grade-da-folha='larga'] > .folha-escrita { grid-column: 2; grid-row: 1 / span 2; margin-left: var(--recuo-do-mapa, 0px); }
+main[data-grade-da-folha='larga'] > .escrita-lado { grid-column: 3; grid-row: 1; transition: opacity var(--rapido) var(--suave), visibility var(--rapido); }
 /* sem as listas, a coluna delas fecha deslizando; a folha fica com a mesma largura e a página se centra de novo */
-main[data-pr-grade='larga'][data-pr-sem-lado] > aside { opacity: 0; visibility: hidden; pointer-events: none; overflow: hidden; }
+main[data-grade-da-folha='larga'][data-sem-lado] > .escrita-lado { opacity: 0; visibility: hidden; pointer-events: none; overflow: hidden; }
 
-/* tablet e computador pequeno: a Dock recolhida à esquerda e a folha ao lado */
-main[data-pr-grade='media'] > [data-peca-nova='DockDoEditor'] { grid-column: 1; grid-row: 1 / span 12; }
-main[data-pr-grade='media'] > :not([data-peca-nova]),
-main[data-pr-grade='media'] > aside > * { grid-column: 2; }
-main[data-pr-grade='media'][data-pr-sem-lado] > aside { display: none; }
+/* tablet e computador pequeno: a Dock recolhida à esquerda e a folha ao lado (as listas vão na gaveta, abaixo) */
+main[data-grade-da-folha='media'] > .dock-do-editor { grid-column: 1; grid-row: 1 / span 12; }
+main[data-grade-da-folha='media'] > :is(.folha-escrita, .minimapa-trilho) { grid-column: 2; }
 
-/* P25 (teste de uso, 19/12/2026): a Dock rola por dentro (a altura que cabe vem da peça); sem espaço ao lado da folha,
-   ela abre por cima da folha, e as listas abrem numa gaveta na direita, também por cima, em vez de descerem para
-   depois da folha */
-main[data-pr-dock] > [data-peca-nova='DockDoEditor'] > aside > .dock-conteudo { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
-main[data-pr-grade='media'] > [data-peca-nova='DockDoEditor'] { z-index: 36; }
-main[data-pr-grade='media'] > [data-peca-nova='DockDoEditor'] > aside[data-sobreposta] { box-shadow: var(--sombra-menu); }
-main[data-pr-gaveta] > aside.escrita-lado {
+/* P25 (teste de uso, 19/12/2026): a Dock rola por dentro (a altura que cabe vem da peça), sem a barra de rolagem; sem
+   espaço ao lado da folha, ela abre por cima da folha, e as listas abrem numa gaveta na direita, também por cima, em
+   vez de descerem para depois da folha */
+.dock.dock-do-editor[data-forma] > .dock-conteudo { scrollbar-width: none; }
+main[data-grade-da-folha='media'] > .dock-do-editor { z-index: 36; }
+main[data-grade-da-folha='media'] > .dock-do-editor[data-sobreposta] { box-shadow: var(--sombra-menu); }
+main[data-gaveta] > .escrita-lado {
   display: flex; position: fixed; z-index: 35; top: 16px; right: 16px; bottom: calc(var(--altura-do-rodape, 34px) + 12px);
   width: min(360px, calc(100vw - 112px)); max-height: none; margin: 0; padding: 4px 6px 16px; box-sizing: border-box;
-  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; animation: pr-gaveta-entra var(--medio) var(--suave) both;
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; animation: gaveta-entra var(--medio) var(--suave) both;
 }
-main[data-pr-gaveta] > aside.escrita-lado > * { grid-column: auto; flex-shrink: 0; }
-main[data-pr-gaveta] > aside.escrita-lado > .vaga-y > .vaga-dentro > * { box-shadow: var(--sombra-menu); }
-main[data-pr-gaveta][data-pr-sem-lado] > aside.escrita-lado { display: none; }
-@keyframes pr-gaveta-entra { from { opacity: 0; translate: 16px 0; } }
-@media (prefers-reduced-motion: reduce) { main[data-pr-gaveta] > aside.escrita-lado { animation: none; } }
+main[data-gaveta] > .escrita-lado > * { grid-column: auto; flex-shrink: 0; }
+main[data-gaveta] > .escrita-lado > .vaga-y > .vaga-dentro > * { box-shadow: var(--sombra-menu); }
+main[data-gaveta][data-sem-lado] > .escrita-lado { display: none; }
+@keyframes gaveta-entra { from { opacity: 0; translate: 16px 0; } }
+@media (prefers-reduced-motion: reduce) { main[data-gaveta] > .escrita-lado { animation: none; } }
 
 /* celular em pé: a faixa presa no alto da folha, como a das Produções */
-main[data-pr-grade='faixa'] > [data-peca-nova='DockDoEditor'] { position: sticky; top: 0; z-index: 20; grid-column: 1; order: -2; }
-main[data-pr-grade='faixa'] > [data-peca-nova='DockDoEditor'] > div { margin: 0; }
-main[data-pr-grade='faixa'][data-pr-sem-lado] > aside { display: none; }
+main[data-grade-da-folha='faixa'] > .dock-do-editor { grid-column: 1; order: -2; margin: 0; }
+main[data-grade-da-folha='faixa'][data-sem-lado] > .escrita-lado { display: none; }
 
 /* o modo Folha (focado): a Dock à vista à esquerda, a folha A4 no meio, sem o mapa e sem as listas (o sair é o botão
    no canto da folha) */
-main[data-pr-grade='folha'] > [data-peca-nova='DockDoEditor'] { grid-column: 1; grid-row: 1; }
-main[data-pr-grade='folha'] > article { grid-column: 2; grid-row: 1; }
-main[data-pr-grade='folha'] > .minimapa-trilho { display: none; }
+main[data-grade-da-folha='folha'] > .dock-do-editor { grid-column: 1; grid-row: 1; }
+main[data-grade-da-folha='folha'] > .folha-escrita { grid-column: 2; grid-row: 1; }
+main[data-grade-da-folha='folha'] > .minimapa-trilho { display: none; }
 
 /* o botão de expandir, no canto de cima da folha, à direita */
-article > [data-peca-nova='ExpandirAFolha'] { position: absolute; top: 12px; right: 12px; z-index: 7; margin: 0; }
-.pr-expandir { color: var(--tinta3); }
-.pr-expandir[aria-pressed='true'] { color: var(--tinta); }
+.folha-escrita > .expandir-a-folha { position: absolute; top: 12px; right: 12px; z-index: 7; margin: 0; color: var(--tinta3); }
+.folha-escrita > .expandir-a-folha[aria-pressed='true'] { color: var(--tinta); }
 
 /* ---------- o comentário preso na folha ---------- */
-article [data-peca-nova='ComentarioNaFolha'] { position: absolute; inset: 0; z-index: 6; margin: 0; pointer-events: none; }
-article [data-peca-nova='ComentarioNaFolha'] [data-pr-pino-ui] > * { pointer-events: auto; }
+.comentario-na-folha { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
+.comentario-na-folha [data-pino-ui] > * { pointer-events: auto; }
 article[data-pinando], article[data-pinando] * { cursor: crosshair !important; }
 article[data-pinando] img { outline: 1.5px dashed var(--comentario-ponto); outline-offset: 2px; }
 /* P20: o trecho debaixo do mouse é o que vai ser comentado */
 article[data-pinando] .ProseMirror p:hover { outline: 1.5px dashed var(--comentario-ponto); outline-offset: 3px; border-radius: 2px; }
 
-.pr-pino {
+.pino-na-folha {
   position: absolute; min-width: 20px; height: 20px; margin: -10px 0 0 -10px; padding: 0 5px; border: 0; border-radius: 10px; box-sizing: border-box;
   background: var(--comentario-ponto); box-shadow: 0 0 0 2px var(--cartao), var(--sombra-leve); cursor: pointer;
   display: grid; place-items: center; font: 700 10.5px/1 var(--sans); color: var(--comentario-numero);
-  animation: pr-pino-chega var(--medio) var(--suave) both; transition: transform var(--rapido) var(--suave), box-shadow var(--rapido) var(--suave);
+  animation: pino-na-folha-chega var(--medio) var(--suave) both; transition: transform var(--rapido) var(--suave), box-shadow var(--rapido) var(--suave);
 }
-.pr-pino:hover, .pr-pino[data-aberto] { transform: scale(1.12); }
-.pr-pino:focus-visible { outline: 2px solid var(--tinta); outline-offset: 3px; }
-@keyframes pr-pino-chega { from { opacity: 0; transform: scale(0.4); } }
+.pino-na-folha:hover, .pino-na-folha[data-aberto] { transform: scale(1.12); }
+.pino-na-folha:focus-visible { outline: 2px solid var(--tinta); outline-offset: 3px; }
+@keyframes pino-na-folha-chega { from { opacity: 0; transform: scale(0.4); } }
 
-.pr-balao-na-folha { position: absolute; right: auto; width: 280px; cursor: default; animation: pr-balao-abre var(--rapido) var(--suave) both; }
-.pr-balao-na-folha[data-lado='esquerda'] { transform-origin: right top; }
-.pr-balao-fechar { position: absolute; top: 8px; right: 8px; }
-@keyframes pr-balao-abre { from { opacity: 0; transform: translateY(-4px); } }
+.balao-na-folha { position: absolute; right: auto; width: 280px; cursor: default; animation: balao-na-folha-abre var(--rapido) var(--suave) both; }
+.balao-na-folha[data-lado='esquerda'] { transform-origin: right top; }
+.balao-na-folha-fechar { position: absolute; top: 8px; right: 8px; }
+@keyframes balao-na-folha-abre { from { opacity: 0; transform: translateY(-4px); } }
 
 @media (prefers-reduced-motion: reduce) {
-  main[data-pr-grade], main[data-pr-grade] > aside { transition: none; }
-  .pr-pino, .pr-balao-na-folha { animation: none; }
-  .pr-pino { transition: none; }
+  main[data-grade-da-folha], main[data-grade-da-folha] > .escrita-lado { transition: none; }
+  .pino-na-folha, .balao-na-folha { animation: none; }
+  .pino-na-folha { transition: none; }
 }
 
 /* ---------- a barra da seleção (o mouse), presa acima do trecho selecionado ---------- */
-[data-peca-nova='BarraDaSelecao'] { position: fixed; z-index: 44; left: 0; top: 0; margin: 0; translate: -50% -100%; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity var(--rapido) var(--suave), scale var(--rapido) var(--suave), visibility 0s linear var(--rapido); scale: 0.96; transform-origin: 50% 100%; }
-[data-peca-nova='BarraDaSelecao'][data-pr-embaixo] { translate: -50% 0; transform-origin: 50% 0; }
-[data-peca-nova='BarraDaSelecao'][data-pr-visivel] { opacity: 1; visibility: visible; scale: 1; pointer-events: auto; transition-delay: 0s; }
-.pr-barra-selecao { position: relative; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 10px; background: var(--cartao); box-shadow: var(--sombra-menu); }
-.pr-barra-selecao[hidden] { display: flex; }
-.pr-barra-acao { width: 32px; height: 32px; border: 0; border-radius: 7px; background: transparent; color: var(--tinta2); display: grid; place-items: center; transition: background var(--rapido) var(--suave), color var(--rapido) var(--suave); }
-.pr-barra-acao[data-tipo] { color: var(--c, var(--tinta2)); }
-.pr-barra-acao:hover, .pr-barra-acao[aria-expanded='true'] { background: var(--neutro); color: var(--tinta); }
-.pr-barra-fio { width: 1px; height: 18px; margin: 0 3px; background: color-mix(in srgb, var(--tinta) 14%, transparent); }
-.pr-barra-escolha { left: auto; right: 0; top: calc(100% + 6px); min-width: 0; width: 248px; padding: 0; overflow: hidden; }
-.pr-barra-escolha-lista { max-height: 360px; overflow: auto; padding: 6px; }
-[data-pr-embaixo] .pr-barra-escolha { top: calc(100% + 6px); }
+/* o lugar vem no estilo dela (left e top); escondida, esmaece onde estava */
+.barra-selecao {
+  position: fixed; z-index: 44; left: 0; top: 0; translate: -50% -100%; scale: 0.96; transform-origin: 50% 100%;
+  display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 10px; background: var(--cartao); box-shadow: var(--sombra-menu);
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity var(--rapido) var(--suave), scale var(--rapido) var(--suave), visibility 0s linear var(--rapido);
+}
+.barra-selecao[data-embaixo] { translate: -50% 0; transform-origin: 50% 0; }
+.barra-selecao[data-visivel] { opacity: 1; visibility: visible; scale: 1; pointer-events: auto; transition-delay: 0s; }
+.barra-selecao-acao { width: 32px; height: 32px; border: 0; border-radius: 7px; background: transparent; color: var(--tinta2); display: grid; place-items: center; transition: background var(--rapido) var(--suave), color var(--rapido) var(--suave); }
+.barra-selecao-acao[data-tipo] { color: var(--c, var(--tinta2)); }
+.barra-selecao-acao:hover, .barra-selecao-acao[aria-expanded='true'] { background: var(--neutro); color: var(--tinta); }
+.barra-selecao-fio { width: 1px; height: 18px; margin: 0 3px; background: color-mix(in srgb, var(--tinta) 14%, transparent); }
+.barra-selecao-escolha { left: auto; right: 0; top: calc(100% + 6px); min-width: 0; width: 248px; padding: 0; overflow: hidden; }
+.barra-selecao-escolha-lista { max-height: 360px; overflow: auto; padding: 6px; }
 /* P24: presa no pé da folha, a escolha dos favoritos abre para cima */
-[data-pr-no-pe] .pr-barra-escolha { top: auto; bottom: calc(100% + 6px); }
-.pr-barra-opcao .pr-barra-marca { flex: none; display: block; overflow: visible; }
-.pr-barra-opcao .pr-barra-marca circle { fill: transparent; stroke: var(--tinta3); stroke-width: 1.5; transition: fill var(--rapido) var(--suave), stroke var(--rapido) var(--suave); }
-.pr-barra-opcao[aria-pressed='true'] .pr-barra-marca circle { fill: var(--ultra); stroke: var(--ultra); }
-.pr-barra-opcao:disabled { opacity: 0.45; }
+.barra-selecao[data-no-pe] .barra-selecao-escolha { top: auto; bottom: calc(100% + 6px); }
+.barra-selecao-opcao .barra-selecao-marca { flex: none; display: block; overflow: visible; }
+.barra-selecao-opcao .barra-selecao-marca circle { fill: transparent; stroke: var(--tinta3); stroke-width: 1.5; transition: fill var(--rapido) var(--suave), stroke var(--rapido) var(--suave); }
+.barra-selecao-opcao[aria-pressed='true'] .barra-selecao-marca circle { fill: var(--ultra); stroke: var(--ultra); }
+.barra-selecao-opcao:disabled { opacity: 0.45; }
 
-.pr-barra-acao[data-pr-rotulo] { width: auto; padding: 0 9px; font: 600 12.5px/1 var(--sans); letter-spacing: 0; }
-.pr-barra-selecao [data-tipo], .pr-barra-escolha [data-tipo] { --c: var(--tinta3); }
-.pr-barra-selecao :is([data-tipo='locucao'], [data-tipo='sonora'], [data-tipo='locacao']), .pr-barra-escolha :is([data-tipo='locucao'], [data-tipo='sonora'], [data-tipo='locacao']) { --c: var(--tinta2); }
-.pr-barra-selecao [data-tipo='arte'], .pr-barra-escolha [data-tipo='arte'] { --c: var(--ultra); }
-.pr-barra-selecao [data-tipo='edicao'], .pr-barra-escolha [data-tipo='edicao'] { --c: var(--edicao); }
-.pr-barra-selecao [data-tipo='trilha'], .pr-barra-escolha [data-tipo='trilha'] { --c: var(--sonoplastia); }
-.pr-barra-selecao [data-tipo='locutor'], .pr-barra-escolha [data-tipo='locutor'] { --c: var(--locutor); }
-.pr-barra-selecao [data-tipo='producao'], .pr-barra-escolha [data-tipo='producao'] { --c: var(--producao); }
-.pr-barra-selecao [data-tipo='comentario'], .pr-barra-escolha [data-tipo='comentario'] { --c: var(--ultra-tinta); }
+.barra-selecao-acao[data-com-rotulo] { width: auto; padding: 0 9px; font: 600 12.5px/1 var(--sans); letter-spacing: 0; }
+.barra-selecao [data-tipo], .barra-selecao-escolha [data-tipo] { --c: var(--tinta3); }
+.barra-selecao :is([data-tipo='locucao'], [data-tipo='sonora'], [data-tipo='locacao']), .barra-selecao-escolha :is([data-tipo='locucao'], [data-tipo='sonora'], [data-tipo='locacao']) { --c: var(--tinta2); }
+.barra-selecao [data-tipo='arte'], .barra-selecao-escolha [data-tipo='arte'] { --c: var(--ultra); }
+.barra-selecao [data-tipo='edicao'], .barra-selecao-escolha [data-tipo='edicao'] { --c: var(--edicao); }
+.barra-selecao [data-tipo='trilha'], .barra-selecao-escolha [data-tipo='trilha'] { --c: var(--sonoplastia); }
+.barra-selecao [data-tipo='locutor'], .barra-selecao-escolha [data-tipo='locutor'] { --c: var(--locutor); }
+.barra-selecao [data-tipo='producao'], .barra-selecao-escolha [data-tipo='producao'] { --c: var(--producao); }
+.barra-selecao [data-tipo='comentario'], .barra-selecao-escolha [data-tipo='comentario'] { --c: var(--ultra-tinta); }
 
 /* ---------- o buscar e substituir: na Dock aberta, embaixo do Buscar; sem ela, no alto da folha, à direita ---------- */
-[data-peca-nova='BuscarNaFolha'] { display: contents; }
-.pr-busca-solta { position: fixed; z-index: 43; margin: 0; translate: -100% 0; }
-.pr-busca-solta:not(:has([data-pr-aberta])) { display: none; }
-.pr-busca { width: 320px; padding: 8px; border-radius: 12px; background: var(--cartao); box-shadow: var(--sombra-menu); display: grid; gap: 6px; animation: abrir var(--rapido) var(--suave); transform-origin: top right; }
-.pr-busca[hidden] { display: none; }
+.busca-na-folha-solta { position: fixed; z-index: 43; margin: 0; translate: -100% 0; }
+.busca-na-folha-solta:not(:has([data-aberta])) { display: none; }
+.busca-na-folha { width: 320px; padding: 8px; border-radius: 12px; background: var(--cartao); box-shadow: var(--sombra-menu); display: grid; gap: 6px; animation: abrir var(--rapido) var(--suave); transform-origin: top right; }
+.busca-na-folha[hidden] { display: none; }
 /* na Dock, a busca é uma parte dela: sem caixa nem sombra, na largura da Dock */
-.pr-busca-lugar:not(:has(> [data-pr-aberta])) { display: none; }
-.pr-busca.pr-busca-na-dock { width: auto; padding: 0; border-radius: 0; background: none; box-shadow: none; transform-origin: top center; }
+.busca-na-folha-lugar:not(:has(> [data-aberta])) { display: none; }
+.busca-na-folha.busca-na-folha-na-dock { width: auto; padding: 0; border-radius: 0; background: none; box-shadow: none; transform-origin: top center; }
 /* o campo é o da lupa do app, aberto e na largura toda */
-.pr-busca [class~='busca'].pr-busca-rotulo { width: 100%; cursor: text; }
-.pr-busca-linha { display: flex; align-items: center; gap: 2px; min-height: 28px; }
-.pr-busca-espaco { flex: 1; }
-.pr-busca-conta { min-width: 44px; padding-left: 4px; font-size: 12px; color: var(--tinta3); font-variant-numeric: tabular-nums; }
-.pr-busca [class~='botao-icone'] { color: var(--tinta2); }
-.pr-busca [class~='botao-icone']:disabled { color: var(--tinta3); background: none; cursor: default; }
-.pr-busca-texto { padding: 0 6px; font-size: 12.5px; }
-.pr-busca-texto[aria-expanded='true'] { color: var(--tinta); font-weight: 600; }
-.pr-busca-troca { justify-content: flex-end; gap: 6px; }
-.pr-busca-trocar { height: 28px; padding: 0 10px; font-size: 12.5px; }
-::highlight(pr-busca) { background-color: color-mix(in srgb, var(--ultra) 22%, transparent); }
-::highlight(pr-busca-atual) { background-color: color-mix(in srgb, var(--ultra) 42%, transparent); }
-[data-peca-nova='TeclasDaFolha'] { display: none; }
+.busca-na-folha [class~='busca'].busca-na-folha-rotulo { width: 100%; cursor: text; }
+.busca-na-folha-linha { display: flex; align-items: center; gap: 2px; min-height: 28px; }
+.busca-na-folha-espaco { flex: 1; }
+.busca-na-folha-conta { min-width: 44px; padding-left: 4px; font-size: 12px; color: var(--tinta3); font-variant-numeric: tabular-nums; }
+.busca-na-folha [class~='botao-icone'] { color: var(--tinta2); }
+.busca-na-folha [class~='botao-icone']:disabled { color: var(--tinta3); background: none; cursor: default; }
+.busca-na-folha-texto { padding: 0 6px; font-size: 12.5px; }
+.busca-na-folha-texto[aria-expanded='true'] { color: var(--tinta); font-weight: 600; }
+.busca-na-folha-troca { justify-content: flex-end; gap: 6px; }
+.busca-na-folha-trocar { height: 28px; padding: 0 10px; font-size: 12.5px; }
+::highlight(busca-na-folha) { background-color: color-mix(in srgb, var(--ultra) 22%, transparent); }
+::highlight(busca-na-folha-atual) { background-color: color-mix(in srgb, var(--ultra) 42%, transparent); }
 
 /* ---------- o rodapé de volta (Jean, 19/12): o tempo, as artes e os atalhos mais usados do workspace, antes do "?" ---------- */
-.rodape-da-escrita .atalhos-da-escrita > [data-peca-nova='AtalhosDoRodape'] { order: -1; display: inline-flex; align-items: baseline; margin: 0; padding: 0; border: 0; }
-.pr-atalho-do-rodape { cursor: help; white-space: nowrap; }
+.rodape-da-escrita .atalhos-da-escrita > .atalhos-do-rodape { order: -1; display: inline-flex; align-items: baseline; margin: 0; padding: 0; border: 0; }
+.atalho-do-rodape { cursor: help; white-space: nowrap; }
 /* o primeiro atalho sem o fio da esquerda; o "? atalhos" do app ganha o fio, porque agora vem depois */
-.pr-atalho-do-rodape:nth-child(2) { border-left: 0; }
+.atalho-do-rodape:nth-child(2) { border-left: 0; }
 [class~='atalhos-da-escrita'] > span:first-child { padding-left: 14px; border-left: 1px solid var(--regua); }
 .rodape-da-escrita .atalhos-da-escrita { gap: 0; }
 /* quando não cabem, os atalhos saem do fim para o começo: o "?" fica sempre */
-@media (max-width: 1100px) { .pr-atalho-do-rodape:nth-child(n + 5) { display: none; } }
-.pr-barra-escolha [data-pr-rotulo][class~="menu-ico"] { width: auto; min-width: 28px; padding: 0 4px; font: 700 9px/1 var(--sans); letter-spacing: 0.04em; }
+@media (max-width: 1100px) { .atalho-do-rodape:nth-child(n + 5) { display: none; } }
+.barra-selecao-escolha [data-com-rotulo][class~="menu-ico"] { width: auto; min-width: 28px; padding: 0 4px; font: 700 9px/1 var(--sans); letter-spacing: 0.04em; }
 
 /* no toque, os botões da busca com 44 px, como a barra do polegar (a análise de UI, 19/12); os seletores da Dock com
    44 px de altura, como o Texto · Colunas · Folha de antes (na Dock recolhida, a largura é a do trilho) */
 @media (pointer: coarse) {
-  [data-peca-nova='DockDoEditor'] .seletor-com-icones button:is([data-dock-workspace], [data-dock-ver], [data-dock-folha]) { min-height: 44px; }
-  [data-peca-nova='DockDoEditor'] .seletor-com-icones:not(.de-pe) button:is([data-dock-workspace], [data-dock-ver], [data-dock-folha]) { min-width: 44px; }
-  .pr-busca [class~='botao-icone'] { width: 44px; height: 44px; }
-  .pr-busca-texto, .pr-busca-trocar { min-height: 44px; }
-  .pr-busca [class~='busca'].pr-busca-rotulo { height: 44px; }
+  .dock-do-editor .seletor-com-icones button:is([data-dock-workspace], [data-dock-ver], [data-dock-folha]) { min-height: 44px; }
+  .dock-do-editor .seletor-com-icones:not(.de-pe) button:is([data-dock-workspace], [data-dock-ver], [data-dock-folha]) { min-width: 44px; }
+  .busca-na-folha [class~='botao-icone'] { width: 44px; height: 44px; }
+  .busca-na-folha-texto, .busca-na-folha-trocar { min-height: 44px; }
+  .busca-na-folha [class~='busca'].busca-na-folha-rotulo { height: 44px; }
 }
 
-
-
-/* a rolagem sem o elástico (Jean, 19/12: "o rodapé está participando da animação elástica do scroll"): o fim da página
-   não estica, e o topo, a Dock e o rodapé ficam parados */
-html, body { overscroll-behavior-y: none; }
-
 /* ---------- a decupagem do zero (peça nova, 19/12): o vídeo, a entrada e a saída, os trechos ---------- */
-article > [data-peca-nova='DecupagemDoZero'] { margin: 0 0 18px; }
-.pr-decup { display: grid; gap: 12px; padding: 16px; border-radius: 14px; background: var(--cartao); box-shadow: var(--sombra-leve); outline: none; }
-.pr-decup:focus-visible { box-shadow: var(--sombra-leve), 0 0 0 2px var(--ultra); }
+.folha-escrita > .decup { margin: 0 0 18px; }
+.decup { display: grid; gap: 12px; padding: 16px; border-radius: 14px; background: var(--cartao); box-shadow: var(--sombra-leve); outline: none; }
+.decup:focus-visible { box-shadow: var(--sombra-leve), 0 0 0 2px var(--ultra); }
 /* P4: com o foco no player (pelo clique também), o contorno diz que as teclas J K L, I O e 1 0 valem ali */
-.pr-decup:focus, .pr-decup:has(.pr-decup-linha:focus, .pr-decup-topo button:focus) { box-shadow: var(--sombra-leve), 0 0 0 2px var(--ultra); }
-.pr-decup-topo { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(220px, 1fr); gap: 16px; align-items: start; }
-@media (max-width: 900px) { .pr-decup-topo { grid-template-columns: minmax(0, 1fr); } }
-.pr-decup-video { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: var(--marca-fundo); display: grid; place-items: center; }
+.decup:focus, .decup:has(.decup-linha:focus, .decup-topo button:focus) { box-shadow: var(--sombra-leve), 0 0 0 2px var(--ultra); }
+.decup-topo { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(220px, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .decup-topo { grid-template-columns: minmax(0, 1fr); } }
+.decup-video { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: var(--marca-fundo); display: grid; place-items: center; }
 /* P25 (teste de uso, 19/12/2026): na janela baixa, o vídeo fica com no máximo 40% da altura (a largura acompanha) */
-.pr-decup-video { max-height: 40dvh; max-width: calc(40dvh * 16 / 9); }
-.pr-decup-video video { width: 100%; height: 100%; object-fit: contain; cursor: pointer; }
-.pr-decup-abrir { display: grid; justify-items: center; gap: 8px; padding: 16px; border: 0; background: none; color: color-mix(in srgb, var(--marca-letra) 70%, transparent); font: 500 13px/1.3 var(--sans); cursor: pointer; border-radius: 8px; }
-.pr-decup-abrir:is(:hover, :focus-visible) { color: var(--marca-letra); }
-.pr-decup-lado { display: grid; gap: 10px; align-content: start; min-width: 0; }
-.pr-decup-arquivos { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.decup-video { max-height: 40dvh; max-width: calc(40dvh * 16 / 9); }
+.decup-video video { width: 100%; height: 100%; object-fit: contain; cursor: pointer; }
+.decup-abrir { display: grid; justify-items: center; gap: 8px; padding: 16px; border: 0; background: none; color: color-mix(in srgb, var(--marca-letra) 70%, transparent); font: 500 13px/1.3 var(--sans); cursor: pointer; border-radius: 8px; }
+.decup-abrir:is(:hover, :focus-visible) { color: var(--marca-letra); }
+.decup-lado { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.decup-arquivos { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 /* P38: o "+ Outro vídeo" no fim da fileira dos materiais, com 28 px de alvo */
-.pr-decup-outro { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 4px; font: 500 12px/1.3 var(--sans); }
-.pr-decup-arquivo { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 9px; border: 1px solid var(--regua-forte); border-radius: 999px; background: none; color: var(--tinta2); font: 500 12px/1.3 var(--mono); cursor: pointer; }
-.pr-decup-arquivo[aria-checked='true'] { background: var(--tinta); border-color: var(--tinta); color: var(--papel); }
-.pr-decup-um { margin: 0; font: 500 12.5px/1.3 var(--mono); color: var(--tinta2); overflow-wrap: anywhere; }
-.pr-decup-agora { display: flex; align-items: baseline; gap: 8px; margin: 0; }
-.pr-decup-tc { font: 500 26px/1.1 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; color: var(--tinta); }
-.pr-decup-total { font: 400 12px/1.2 var(--mono); color: var(--tinta3); }
+.decup-outro { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 4px; font: 500 12px/1.3 var(--sans); }
+.decup-arquivo { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 9px; border: 1px solid var(--regua-forte); border-radius: 999px; background: none; color: var(--tinta2); font: 500 12px/1.3 var(--mono); cursor: pointer; }
+.decup-arquivo[aria-checked='true'] { background: var(--tinta); border-color: var(--tinta); color: var(--papel); }
+.decup-um { margin: 0; font: 500 12.5px/1.3 var(--mono); color: var(--tinta2); overflow-wrap: anywhere; }
+.decup-agora { display: flex; align-items: baseline; gap: 8px; margin: 0; }
+.decup-tc { font: 500 26px/1.1 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; color: var(--tinta); }
+.decup-total { font: 400 12px/1.2 var(--mono); color: var(--tinta3); }
 /* P40 (teste de uso, 20/12/2026): "Marcar entrada I" com cara de botão e 28 px de altura, ao lado do campo do TC; os
    dois botões numa coluna só, para os campos começarem juntos */
-.pr-decup-io { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; }
-.pr-decup-campo { display: contents; }
-.pr-decup-io .pr-decup-marcar { display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; box-sizing: border-box; height: 28px; min-height: 28px; padding: 0 8px 0 10px; font: 500 12.5px/1 var(--sans); white-space: nowrap; }
-.pr-decup-io .pr-decup-campo input { box-sizing: border-box; height: 28px; padding-block: 0; }
-.pr-decup-campo input { width: 100%; min-width: 0; padding: 6px 8px; border: 1px solid var(--regua-forte); border-radius: 8px; background: var(--papel); color: var(--tinta); font: 500 13px/1.3 var(--mono); font-variant-numeric: tabular-nums; }
-.pr-decup-acoes { display: flex; align-items: center; gap: 10px; }
-.pr-decup-acoes [class~='botao'] { display: inline-flex; align-items: center; gap: 6px; }
+.decup-io { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.decup-campo { display: contents; }
+.decup-io .decup-marcar { display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; box-sizing: border-box; height: 28px; min-height: 28px; padding: 0 8px 0 10px; font: 500 12.5px/1 var(--sans); white-space: nowrap; }
+.decup-io .decup-campo input { box-sizing: border-box; height: 28px; padding-block: 0; }
+.decup-campo input { width: 100%; min-width: 0; padding: 6px 8px; border: 1px solid var(--regua-forte); border-radius: 8px; background: var(--papel); color: var(--tinta); font: 500 13px/1.3 var(--mono); font-variant-numeric: tabular-nums; }
+.decup-acoes { display: flex; align-items: center; gap: 10px; }
+.decup-acoes [class~='botao'] { display: inline-flex; align-items: center; gap: 6px; }
 /* P25: o Descartar (um botão de texto) com o alvo do clique de 28 px de altura */
-.pr-decup-acoes [class~='botao-texto'] { position: relative; }
-.pr-decup-acoes [class~='botao-texto']::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: max(100%, 28px); translate: 0 -50%; }
-.pr-decup-acoes kbd, .pr-decup-campo kbd { margin-left: 2px; }
-.pr-decup-teclas { display: flex; align-items: center; gap: 4px; margin: 0; color: var(--tinta3); font: 400 12px/1.3 var(--sans); }
-.pr-decup-teclas span { margin-left: 4px; }
-.pr-decup-linha { position: relative; height: 26px; border-radius: 6px; background: var(--neutro); cursor: pointer; touch-action: none; }
-.pr-decup-linha:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
-.pr-decup-pedaco { position: absolute; top: 4px; bottom: 4px; min-width: 2px; border-radius: 3px; background: color-mix(in srgb, var(--tinta3) 45%, transparent); }
-.pr-decup-pedaco[data-usar] { background: var(--ok); }
-.pr-decup-marca { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ultra); }
-.pr-decup-marca[data-qual='entrada']::after, .pr-decup-marca[data-qual='saida']::after { position: absolute; top: -1px; font: 600 9px/1 var(--sans); color: var(--ultra); }
-.pr-decup-marca[data-qual='entrada']::after { content: 'I'; left: 4px; }
-.pr-decup-marca[data-qual='saida']::after { content: 'O'; right: 4px; }
-.pr-decup-cabeca { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--tinta); pointer-events: none; }
-.pr-decup-trechos { margin: 0; padding: 0; list-style: none; display: grid; }
-.pr-decup-trecho { display: grid; grid-template-columns: 22px auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px; padding: 6px 4px; border-top: 1px solid var(--regua); outline: none; }
+.decup-acoes [class~='botao-texto'] { position: relative; }
+.decup-acoes [class~='botao-texto']::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: max(100%, 28px); translate: 0 -50%; }
+.decup-acoes kbd, .decup-campo kbd { margin-left: 2px; }
+.decup-teclas { display: flex; align-items: center; gap: 4px; margin: 0; color: var(--tinta3); font: 400 12px/1.3 var(--sans); }
+.decup-teclas span { margin-left: 4px; }
+.decup-linha { position: relative; height: 26px; border-radius: 6px; background: var(--neutro); cursor: pointer; touch-action: none; }
+.decup-linha:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
+.decup-pedaco { position: absolute; top: 4px; bottom: 4px; min-width: 2px; border-radius: 3px; background: color-mix(in srgb, var(--tinta3) 45%, transparent); }
+.decup-pedaco[data-usar] { background: var(--ok); }
+.decup-marca { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ultra); }
+.decup-marca[data-qual='entrada']::after, .decup-marca[data-qual='saida']::after { position: absolute; top: -1px; font: 600 9px/1 var(--sans); color: var(--ultra); }
+.decup-marca[data-qual='entrada']::after { content: 'I'; left: 4px; }
+.decup-marca[data-qual='saida']::after { content: 'O'; right: 4px; }
+.decup-cabeca { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--tinta); pointer-events: none; }
+.decup-trechos { margin: 0; padding: 0; list-style: none; display: grid; }
+.decup-trecho { display: grid; grid-template-columns: 22px auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px; padding: 6px 4px; border-top: 1px solid var(--regua); outline: none; }
 /* P26: a lista é uma parada só do Tab; o trecho de agora ganha o contorno */
-.pr-decup-trecho:focus-visible { box-shadow: inset 0 0 0 2px var(--ultra); border-radius: 8px; }
-.pr-decup-trecho[draggable='true'] { cursor: grab; }
-.pr-decup-trecho:not([data-usar]) { opacity: 0.62; }
-.pr-decup-trecho:not([data-usar]) .pr-decup-tcs { color: var(--tinta3); }
-.pr-decup-n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--neutro); font: 600 11px/1 var(--sans); color: var(--tinta2); }
-.pr-decup-tcs { display: grid; justify-items: start; padding: 2px 4px; border: 0; border-radius: 6px; background: none; color: var(--tinta); font: 500 13px/1.25 var(--mono); font-variant-numeric: tabular-nums; cursor: pointer; text-align: left; }
-.pr-decup-tcs small { font: 400 11.5px/1.3 var(--sans); color: var(--tinta3); }
-.pr-decup-tcs:is(:hover, :focus-visible) { background: var(--neutro); }
-.pr-decup-nota { min-width: 0; padding: 5px 8px; border: 1px solid transparent; border-radius: 7px; background: none; color: var(--tinta); font: 400 13px/1.3 var(--sans); }
-.pr-decup-nota:is(:hover, :focus) { border-color: var(--regua-forte); background: var(--papel); }
-.pr-decup-estado { padding: 3px 9px; border: 1px solid var(--regua-forte); border-radius: 999px; background: none; color: var(--tinta2); font: 500 12px/1.3 var(--sans); cursor: pointer; }
-.pr-decup-estado[aria-pressed='true'] { border-color: transparent; background: var(--ok-fundo); color: var(--ok); }
-.pr-decup-no-texto { font: 500 11.5px/1.3 var(--sans); color: var(--ok); padding: 0 6px; }
-article > [data-peca-nova='DecupagemDoZero']:not(:has(.pr-decup)) { display: none; }
+.decup-trecho:focus-visible { box-shadow: inset 0 0 0 2px var(--ultra); border-radius: 8px; }
+.decup-trecho[draggable='true'] { cursor: grab; }
+.decup-trecho:not([data-usar]) { opacity: 0.62; }
+.decup-trecho:not([data-usar]) .decup-tcs { color: var(--tinta3); }
+.decup-n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--neutro); font: 600 11px/1 var(--sans); color: var(--tinta2); }
+.decup-tcs { display: grid; justify-items: start; padding: 2px 4px; border: 0; border-radius: 6px; background: none; color: var(--tinta); font: 500 13px/1.25 var(--mono); font-variant-numeric: tabular-nums; cursor: pointer; text-align: left; }
+.decup-tcs small { font: 400 11.5px/1.3 var(--sans); color: var(--tinta3); }
+.decup-tcs:is(:hover, :focus-visible) { background: var(--neutro); }
+.decup-nota { min-width: 0; padding: 5px 8px; border: 1px solid transparent; border-radius: 7px; background: none; color: var(--tinta); font: 400 13px/1.3 var(--sans); }
+.decup-nota:is(:hover, :focus) { border-color: var(--regua-forte); background: var(--papel); }
+.decup-estado { padding: 3px 9px; border: 1px solid var(--regua-forte); border-radius: 999px; background: none; color: var(--tinta2); font: 500 12px/1.3 var(--sans); cursor: pointer; }
+.decup-estado[aria-pressed='true'] { border-color: transparent; background: var(--ok-fundo); color: var(--ok); }
+.decup-no-texto { font: 500 11.5px/1.3 var(--sans); color: var(--ok); padding: 0 6px; }
 /* P17 (teste de uso, 20/12/2026): sem vídeo, a Decupagem é uma faixa fina acima da folha; o texto começa no alto */
-.pr-decup[data-faixa] { gap: 6px; padding: 4px 10px; border-radius: 10px; }
-.pr-decup-faixa { display: flex; align-items: center; gap: 12px; min-height: 32px; min-width: 0; }
-.pr-decup-abrir-faixa { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; font: 500 13px/1.3 var(--sans); }
-.pr-decup-faixa-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px/1.3 var(--mono); color: var(--tinta3); }
-.pr-decup-ver-trechos { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; margin-left: auto; font: 500 12.5px/1.3 var(--sans); }
+.decup[data-faixa] { gap: 6px; padding: 4px 10px; border-radius: 10px; }
+.decup-faixa { display: flex; align-items: center; gap: 12px; min-height: 32px; min-width: 0; }
+.decup-abrir-faixa { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; font: 500 13px/1.3 var(--sans); }
+.decup-faixa-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px/1.3 var(--mono); color: var(--tinta3); }
+.decup-ver-trechos { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; margin-left: auto; font: 500 12.5px/1.3 var(--sans); }
 /* P26: o trecho levado ao texto ganha uma marca por cima por um instante, para mostrar onde entrou */
-.pr-decup-entrou { position: absolute; z-index: 5; border-radius: 6px; pointer-events: none; background: color-mix(in srgb, var(--ok) 22%, transparent); animation: pr-decup-entrou 1.6s var(--suave) forwards; }
-@keyframes pr-decup-entrou { 0%, 45% { opacity: 1; } 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .pr-decup-entrou { animation: none; background: none; outline: 2px solid var(--ok); } }
+.decup-entrou { position: absolute; z-index: 5; border-radius: 6px; pointer-events: none; background: color-mix(in srgb, var(--ok) 22%, transparent); animation: decup-entrou 1.6s var(--suave) forwards; }
+@keyframes decup-entrou { 0%, 45% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .decup-entrou { animation: none; background: none; outline: 2px solid var(--ok); } }
 
-
-
-/* o invólucro das peças da folha: não muda o layout de ninguém */
-/* sem peso (o :where): a regra de cada peça vale por cima desta (P24: a barra da seleção, position: fixed, ficava
-   relative, no fim da página, porque esta regra vinha depois com o mesmo peso) */
-:where(.pr-peca-nova) { position: relative; display: block; min-width: 0; }
-:where(span.pr-peca-nova) { display: inline-block; }
 
 /* os comentários presos aparecem na própria folha (o ComentarioNaFolha): a lista deles na lateral sai, como no app de mesa */
 [class~='comentarios-presos'] { display: none; }

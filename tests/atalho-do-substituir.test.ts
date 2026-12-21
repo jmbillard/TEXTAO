@@ -27,7 +27,7 @@ const montar = () => {
 const tecla = (code: string, shiftKey: boolean) =>
   act(() => void document.body.dispatchEvent(new KeyboardEvent('keydown', { key: code.slice(-1).toLowerCase(), code, ctrlKey: true, shiftKey, bubbles: true, cancelable: true })));
 // a caixa mora no corpo da página (um portal), fora da folha
-const substituir = () => document.querySelector('.pr-busca[data-pr-aberta] .pr-busca-texto')?.getAttribute('aria-expanded');
+const substituir = () => document.querySelector('.busca-na-folha[data-aberta] .busca-na-folha-texto')?.getAttribute('aria-expanded');
 
 describe('o atalho do Substituir na folha', () => {
   it('o Ctrl+Shift+H abre a busca com o Substituir', () => {

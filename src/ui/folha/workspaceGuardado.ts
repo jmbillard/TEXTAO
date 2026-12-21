@@ -4,14 +4,18 @@
 
 export type Workspace = 'decupagem' | 'escrita' | 'revisao';
 
-const ESCOLHIDO = 'pr-workspace';
-const DO_ROTEIRO = (roteiro: string) => `pr-workspace:${roteiro}`;
+const ESCOLHIDO = 'promeiro:escrita.workspace';
+const DO_ROTEIRO = (roteiro: string) => `${ESCOLHIDO}:${roteiro}`;
+/** As chaves do protótipo (#610): lidas quando a nova ainda não tem nada; grava-se só na nova. */
+const ESCOLHIDO_ANTES = 'pr-workspace';
+const DO_ROTEIRO_ANTES = (roteiro: string) => `${ESCOLHIDO_ANTES}:${roteiro}`;
+const ler = (chave: string, antiga: string) => localStorage.getItem(chave) ?? localStorage.getItem(antiga);
 const comoWorkspace = (w: string | null): Workspace | null => (w === 'decupagem' || w === 'revisao' || w === 'escrita' ? w : null);
 
 /** O workspace em que o roteiro abre: o dele, se a etapa o deu; senão, o último escolhido; sem nada, a Escrita. */
 export function workspaceGuardado(roteiro: string | null): Workspace {
   try {
-    return (roteiro && comoWorkspace(localStorage.getItem(DO_ROTEIRO(roteiro)))) || comoWorkspace(localStorage.getItem(ESCOLHIDO)) || 'escrita';
+    return (roteiro && comoWorkspace(ler(DO_ROTEIRO(roteiro), DO_ROTEIRO_ANTES(roteiro)))) || comoWorkspace(ler(ESCOLHIDO, ESCOLHIDO_ANTES)) || 'escrita';
   } catch {
     return 'escrita';
   }
@@ -21,7 +25,8 @@ export function workspaceGuardado(roteiro: string | null): Workspace {
 export function guardarWorkspace(w: Workspace, roteiro: string | null) {
   try {
     localStorage.setItem(ESCOLHIDO, w);
-    if (roteiro) localStorage.removeItem(DO_ROTEIRO(roteiro));
+    localStorage.removeItem(ESCOLHIDO_ANTES);
+    if (roteiro) for (const chave of [DO_ROTEIRO(roteiro), DO_ROTEIRO_ANTES(roteiro)]) localStorage.removeItem(chave);
   } catch {
     // sem armazenamento, vale até recarregar
   }

@@ -88,12 +88,12 @@ try {
         assert.deepEqual(await sublinhadosParados(p), [], `${onde}: sem sublinhado parado`);
         // a busca da folha aberta, com o Substituir escolhido (#610): o botão escolhido não sublinha parado
         if (tela === 'Folha do roteiro' && !celular) {
-          // o atalho abre a busca (o evento pr-buscar, que abria antes, saiu com o #612)
+          // o atalho abre a busca (o evento busca-na-folhar, que abria antes, saiu com o #612)
           await p.keyboard.press('Control+f');
-          await p.locator('.pr-busca-texto').click();
-          await p.locator('.pr-busca-texto[aria-expanded="true"]').waitFor({ timeout: 5000 });
+          await p.locator('.busca-na-folha-texto').click();
+          await p.locator('.busca-na-folha-texto[aria-expanded="true"]').waitFor({ timeout: 5000 });
           await p.mouse.move(0, 0);
-          await p.locator('.pr-busca-texto').evaluate((e) => e.blur());
+          await p.locator('.busca-na-folha-texto').evaluate((e) => e.blur());
           assert.deepEqual(await sublinhadosParados(p), [], `${onde}, com a busca e o Substituir abertos: sem sublinhado parado`);
         }
         assert.deepEqual(erros, [], `${onde}: sem erro na página`);

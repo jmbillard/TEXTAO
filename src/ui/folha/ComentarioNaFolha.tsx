@@ -7,9 +7,8 @@ import { useEffect, useRef, useState } from 'react';
 import { CaixinhaDoDesfazer, type Desfazivel } from '../desfazer';
 import { CaixaDeComentario, MensagemDoFio } from '../FioDoComentario';
 import { Icone } from '../icones';
-import { pecaNova } from './pecaNova';
 import { useFolha } from './folhaAberta';
-import { algoAbertoPorCima } from './porCima';
+import { algoAbertoPorCima } from '../porCima';
 import type { Comentario, Quem } from '../../modelo/comentarios';
 import { apagarMensagem, comentar, editarMensagem, responder } from '../../dados/comentarios';
 import { ondeOCliqueCai } from '../../modelo/cliqueNoVazio';
@@ -106,7 +105,7 @@ function pontoDe(artigo: HTMLElement, ed: EditorDaFolha, p: PinoNaFolha, linhas:
   return noBranco(linhas, a.width, p.onde.fx * a.width, topo + p.onde.dy);
 }
 
-function Pinos(props: Props) {
+export function ComentarioNaFolha(props: Props) {
   const { artigo, editor } = useFolha();
   if (!artigo || editor.isDestroyed) return null;
   return <PinosNaFolha {...props} artigo={artigo} ed={editor as unknown as EditorDaFolha} />;
@@ -165,7 +164,7 @@ function PinosNaFolha({ artigo, ed, pinos, mudar, aberto, abrir, pessoas }: Prop
   useEffect(() => {
     if (!pinando) return;
     artigo.dataset.pinando = '';
-    const deles = (e: Event) => !(e.target as Element).closest?.('[data-pr-pino-ui]');
+    const deles = (e: Event) => !(e.target as Element).closest?.('[data-pino-ui]');
     const prender = (e: PointerEvent) => {
       if (!deles(e)) return;
       e.preventDefault();
@@ -300,7 +299,7 @@ function PinosNaFolha({ artigo, ed, pinos, mudar, aberto, abrir, pessoas }: Prop
   };
 
   return (
-    <>
+    <div className="comentario-na-folha">
       {pinos.map((p) => {
         const o = pontos[p.id];
         if (!o) return null;
@@ -312,10 +311,10 @@ function PinosNaFolha({ artigo, ed, pinos, mudar, aberto, abrir, pessoas }: Prop
         const esquerda = lado === 'direita' ? o.x + 18 : lado === 'esquerda' ? o.x - 18 - LARGO : Math.max(8, Math.min(o.x - LARGO / 2, largura - LARGO - 8));
         const topo = lado === 'embaixo' ? o.y + 18 : o.y - 14;
         return (
-          <div key={p.id} data-pr-pino-ui="">
+          <div key={p.id} data-pino-ui="">
             <button
               type="button"
-              className="pr-pino"
+              className="pino-na-folha"
               data-aberto={aberto === p.id || undefined}
               style={{ left: o.x, top: o.y }}
               aria-label={`Comentário ${o.n}, ${naImagem ? 'na imagem' : 'na folha'}${p.fio.length ? `, ${p.fio.length} ${p.fio.length === 1 ? 'mensagem' : 'mensagens'}` : ''}`}
@@ -325,9 +324,9 @@ function PinosNaFolha({ artigo, ed, pinos, mudar, aberto, abrir, pessoas }: Prop
               {o.n}
             </button>
             {aberto === p.id && (
-              <article className="balao-comentario ativo pr-balao-na-folha" data-lado={lado} style={{ left: esquerda, top: topo, width: LARGO }} aria-label={`Comentário ${o.n}, preso na folha`}>
+              <article className="balao-comentario ativo balao-na-folha" data-lado={lado} style={{ left: esquerda, top: topo, width: LARGO }} aria-label={`Comentário ${o.n}, preso na folha`}>
                 <p className="balao-trecho">{naImagem ? 'Na imagem colada' : 'Na folha, fora do texto'}</p>
-                <button type="button" className="botao-icone pequeno pr-balao-fechar" aria-label="Fechar o comentário" title="Fechar (Esc)" onClick={() => fechar(p)}>
+                <button type="button" className="botao-icone pequeno balao-na-folha-fechar" aria-label="Fechar o comentário" title="Fechar (Esc)" onClick={() => fechar(p)}>
                   <Icone nome="fechar" tam={14} traco={2} />
                 </button>
                 {/* P7 (teste de uso, 19/12/2026): a mensagem da pessoa se corrige e se apaga aqui também */}
@@ -360,8 +359,6 @@ function PinosNaFolha({ artigo, ed, pinos, mudar, aberto, abrir, pessoas }: Prop
         );
       })}
       <CaixinhaDoDesfazer caixinha={caixinha} />
-    </>
+    </div>
   );
 }
-
-export const ComentarioNaFolha = pecaNova('ComentarioNaFolha', Pinos);

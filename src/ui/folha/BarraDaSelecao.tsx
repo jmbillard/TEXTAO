@@ -7,7 +7,6 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { Icone } from '../icones';
 import type { NomeIcone } from '../icones';
 import type { Editor } from '@tiptap/core';
-import { pecaNova } from './pecaNova';
 import { useFolha, type FolhaAberta } from './folhaAberta';
 import { copiarNoTexto, fichaNoTexto, marcarComoArte, moverDeColuna, moverNoTexto, outroLado, recortarNoTexto, temSelecao, tipoNoTexto } from '../acoesDoTexto';
 import type { TipoDoTrecho } from '../../modelo/trecho';
@@ -55,7 +54,9 @@ export const ACOES: Acao[] = [
 ];
 const MAXIMO = 6;
 const COMECO = ['arte', 'comentar', 'recado-design', 'recado-edicao', 'locutor'];
-const GUARDA = 'pr-favoritos-da-barra';
+const GUARDA = 'promeiro:escrita.favoritos-da-barra';
+/** A chave do protótipo (#610): lida quando a nova ainda não tem nada; grava-se só na nova. */
+const GUARDA_ANTES = 'pr-favoritos-da-barra';
 
 // o navegador que não guarda (a janela anônima cheia, o armazenamento bloqueado) não quebra a troca; vale até recarregar
 export function guardarFavoritos(lista: string[]) {
@@ -68,11 +69,11 @@ export function guardarFavoritos(lista: string[]) {
 
 function lerFavoritos(): string[] {
   try {
-    const l = JSON.parse(localStorage.getItem(GUARDA) ?? 'null');
+    const l = JSON.parse(localStorage.getItem(GUARDA) ?? localStorage.getItem(GUARDA_ANTES) ?? 'null');
     if (Array.isArray(l)) {
       const lista = l.filter((id) => ACOES.some((a) => a.id === id)).slice(0, MAXIMO);
       // o "p/ Locução" (19/12) entra uma vez nas favoritas já guardadas, se couber; depois, só tira quem quiser
-      if (!localStorage.getItem(`${GUARDA}.locucao`)) {
+      if (!localStorage.getItem(`${GUARDA}.locucao`) && !localStorage.getItem(`${GUARDA_ANTES}.locucao`)) {
         localStorage.setItem(`${GUARDA}.locucao`, '1');
         if (!lista.includes('locutor') && lista.length < MAXIMO) lista.push('locutor');
         localStorage.setItem(GUARDA, JSON.stringify(lista));
@@ -96,7 +97,7 @@ function selecaoNoTexto(texto: HTMLElement): DOMRect | null {
 }
 
 /** Onde a barra fica: presa no pé da parte visível da folha ou, com a seleção lá embaixo, no alto dela. */
-export function ondeFicaABarra(folha: DOMRect, selecao: DOMRect, alturaDaBarra: number, alturaDoRodape: number, janela: { largura: number; altura: number }) {
+export function ondeFicaABarra(folha: DOMRect, selecao: DOMRect, alturaDaBarra: number, alturaDoRodape: number, janela: { largura: number; altura: number }): { x: number; y: number; embaixo: boolean; noPe?: boolean } {
   const pe = Math.min(folha.bottom, janela.altura - alturaDoRodape, janela.altura);
   const alto = Math.max(folha.top, 0);
   const x = Math.min(Math.max(folha.left + folha.width / 2, 180), janela.largura - 180);
@@ -105,11 +106,15 @@ export function ondeFicaABarra(folha: DOMRect, selecao: DOMRect, alturaDaBarra: 
 
 const alturaDoRodape = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--altura-do-rodape')) || 0;
 
-function Barra() {
+type Lugar = ReturnType<typeof ondeFicaABarra>;
+
+export function BarraDaSelecao() {
   const folha = useFolha();
   const { editor, artigo, workspace, polegar, avisar, selecaoAVista, menu } = folha;
   const raiz = useRef<HTMLDivElement>(null);
-  const [onde, setOnde] = useState<{ x: number; y: number; embaixo: boolean; noPe?: boolean } | null>(null);
+  // o lugar fica depois que a barra some, para ela sumir onde estava (o esmaecer), sem voltar ao canto da tela
+  const [lugar, setLugar] = useState<Lugar | null>(null);
+  const [visivel, setVisivel] = useState(false);
   const [favoritos, setFavoritos] = useState<string[]>(lerFavoritos);
   const [escolhendo, setEscolhendo] = useState(false);
   const arrastando = useRef(false);
@@ -122,14 +127,15 @@ function Barra() {
     const texto = editor.isDestroyed ? null : editor.view.dom;
     const r = texto && artigo && !arrastando.current && !calada.current && !calar ? selecaoNoTexto(texto) : null;
     if (!r || !artigo) {
-      setOnde(null);
+      setVisivel(false);
       setEscolhendo(false);
       return;
     }
     // P24 (teste de uso, 19/12/2026): no computador, a barra fica presa no pé da parte visível da folha, sempre no
     // mesmo lugar (como a do polegar do celular), e não em cima da linha de cima da seleção, onde engolia os cliques.
     // Se a seleção mesma está lá embaixo, ela sobe para o alto da parte visível
-    setOnde(ondeFicaABarra(artigo.getBoundingClientRect(), r, raiz.current?.offsetHeight || 40, alturaDoRodape(), { largura: innerWidth, altura: innerHeight }));
+    setLugar(ondeFicaABarra(artigo.getBoundingClientRect(), r, raiz.current?.offsetHeight || 40, alturaDoRodape(), { largura: innerWidth, altura: innerHeight }));
+    setVisivel(true);
   }, [editor, artigo, calar]);
 
   useEffect(() => {
@@ -143,7 +149,7 @@ function Barra() {
       calada.current = false;
       if (!editor.isDestroyed && editor.view.dom.contains(e.target as Node)) {
         arrastando.current = true;
-        setOnde(null);
+        setVisivel(false);
       }
     };
     const sobe = () => {
@@ -151,7 +157,7 @@ function Barra() {
       depois();
     };
     const tecla = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && raiz.current?.isConnected && onde) calada.current = true;
+      if (e.key === 'Escape' && visivel) calada.current = true;
       else if (!e.key.startsWith('Shift') && e.key !== 'Escape') calada.current = false;
       depois();
     };
@@ -172,22 +178,11 @@ function Barra() {
       removeEventListener('scroll', depois, true);
       removeEventListener('resize', depois);
     };
-  }, [medir, onde, editor]);
+  }, [medir, visivel, editor]);
 
-  // a peça marcada (o contorno tracejado) anda junto com a barra; escondida, ela sai do Tab e do leitor de tela
   useLayoutEffect(() => {
-    selecaoAVista.current = !!onde;
-    raiz.current?.toggleAttribute('inert', !onde);
-    const caixa = raiz.current?.parentElement;
-    if (!caixa) return;
-    caixa.toggleAttribute('data-pr-visivel', !!onde);
-    caixa.toggleAttribute('data-pr-embaixo', !!onde?.embaixo);
-    caixa.toggleAttribute('data-pr-no-pe', !!onde?.noPe);
-    if (onde) {
-      caixa.style.left = `${onde.x}px`;
-      caixa.style.top = `${onde.y}px`;
-    }
-  }, [onde, selecaoAVista]);
+    selecaoAVista.current = visivel;
+  }, [visivel, selecaoAVista]);
 
   const fazer = (acao: Acao) => {
     if (editor.isDestroyed) return;
@@ -199,7 +194,7 @@ function Barra() {
   const abrirOMenu = () => {
     const r = raiz.current?.getBoundingClientRect();
     if (editor.isDestroyed || !r) return;
-    setOnde(null);
+    setVisivel(false);
     // sem lugar em cima, o menu desce a partir do pé da barra e do selecionado, sem cobrir nenhum dos dois
     const sel = window.getSelection();
     const doSelecionado = sel && sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect().bottom : 0;
@@ -216,37 +211,49 @@ function Barra() {
   // no workspace Decupagem (Jean, 19/12), a barra só oferece o timecode e o arquivo na rede
   const naBarra = workspace === 'decupagem' ? ACOES.filter((a) => a.id === 'timecode' || a.id === 'arquivo') : favoritos.map((id) => ACOES.find((a) => a.id === id)!).filter(Boolean);
   return (
-    <div ref={raiz} className="pr-barra-selecao" role="toolbar" aria-label="O trecho selecionado" hidden={!onde} onMouseDown={(e) => e.preventDefault()}>
+    // escondida, ela sai do Tab e do leitor de tela (o inert), mas fica no lugar para esmaecer
+    <div
+      ref={raiz}
+      className="barra-selecao"
+      role="toolbar"
+      aria-label="O trecho selecionado"
+      inert={!visivel || undefined}
+      data-visivel={visivel ? '' : undefined}
+      data-embaixo={lugar?.embaixo ? '' : undefined}
+      data-no-pe={lugar?.noPe ? '' : undefined}
+      style={lugar ? { left: lugar.x, top: lugar.y } : undefined}
+      onMouseDown={(e) => e.preventDefault()}
+    >
       {/* os ícones primeiro e os "p/" depois, com o fio entre eles (19/12, Jean) */}
       {[naBarra.filter((a) => !a.rotulo), naBarra.filter((a) => a.rotulo)].map((grupo, g) =>
         grupo.map((a, i) => [
-          g === 1 && i === 0 && naBarra.some((x) => !x.rotulo) ? <span key="fio-dos-rotulos" className="pr-barra-fio" aria-hidden="true" /> : null,
-          <button key={a.id} type="button" className="pr-barra-acao" data-tipo={a.tipo} data-pr-rotulo={a.rotulo ? '' : undefined} aria-label={a.nome} title={a.dica ? `${a.nome}: ${a.dica}` : a.nome} onClick={() => fazer(a)}>
+          g === 1 && i === 0 && naBarra.some((x) => !x.rotulo) ? <span key="fio-dos-rotulos" className="barra-selecao-fio" aria-hidden="true" /> : null,
+          <button key={a.id} type="button" className="barra-selecao-acao" data-tipo={a.tipo} data-com-rotulo={a.rotulo ? '' : undefined} aria-label={a.nome} title={a.dica ? `${a.nome}: ${a.dica}` : a.nome} onClick={() => fazer(a)}>
             {a.rotulo ?? <Icone nome={a.icone} tam={15} traco={2} />}
           </button>,
         ]),
       )}
-      <span className="pr-barra-fio" aria-hidden="true" />
-      <button type="button" className="pr-barra-acao" aria-label="Ajustar as ações da barra" title={`Ajustar as ações da barra: escolher até ${MAXIMO}`} aria-expanded={escolhendo} onClick={() => setEscolhendo((v) => !v)}>
+      <span className="barra-selecao-fio" aria-hidden="true" />
+      <button type="button" className="barra-selecao-acao" aria-label="Ajustar as ações da barra" title={`Ajustar as ações da barra: escolher até ${MAXIMO}`} aria-expanded={escolhendo} onClick={() => setEscolhendo((v) => !v)}>
         <Icone nome="ajustes" tam={15} traco={2} />
       </button>
-      <button type="button" className="pr-barra-acao" aria-label="Mais ações" title="Mais ações: o menu do clique direito" onClick={abrirOMenu}>
+      <button type="button" className="barra-selecao-acao" aria-label="Mais ações" title="Mais ações: o menu do clique direito" onClick={abrirOMenu}>
         <span aria-hidden="true">···</span>
       </button>
       {escolhendo && (
-        <div className="menu pr-barra-escolha" role="group" aria-label="As ações da barra">
-          <div className="pr-barra-escolha-lista">
+        <div className="menu barra-selecao-escolha" role="group" aria-label="As ações da barra">
+          <div className="barra-selecao-escolha-lista">
           {ACOES.map((a) => {
             const marcada = favoritos.includes(a.id);
             const cheia = !marcada && favoritos.length >= MAXIMO;
             return (
-              <button key={a.id} type="button" className="menu-item pr-barra-opcao" data-tipo={a.tipo} aria-pressed={marcada} disabled={cheia} title={cheia ? `A barra já tem ${MAXIMO}: tire uma antes` : a.dica} onClick={() => trocar(a.id)}>
-                <span className={`menu-ico${a.tipo ? ' cor' : ''}`} data-tipo={a.tipo} data-pr-rotulo={a.rotulo ? '' : undefined}>
+              <button key={a.id} type="button" className="menu-item barra-selecao-opcao" data-tipo={a.tipo} aria-pressed={marcada} disabled={cheia} title={cheia ? `A barra já tem ${MAXIMO}: tire uma antes` : a.dica} onClick={() => trocar(a.id)}>
+                <span className={`menu-ico${a.tipo ? ' cor' : ''}`} data-tipo={a.tipo} data-com-rotulo={a.rotulo ? '' : undefined}>
                   {a.rotulo ?? <Icone nome={a.icone} tam={14} traco={2} />}
                 </span>
                 <span className="menu-texto">{a.nome}</span>
                 {/* a bolinha desenhada em vetor: com a sombra de dentro, o contorno saía mais grosso de um lado (19/12) */}
-                <svg className="pr-barra-marca" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+                <svg className="barra-selecao-marca" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
                   <circle cx="5" cy="5" r="4.25" />
                 </svg>
               </button>
@@ -259,4 +266,3 @@ function Barra() {
   );
 }
 
-export const BarraDaSelecao = pecaNova('BarraDaSelecao', Barra);

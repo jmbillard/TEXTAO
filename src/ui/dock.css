@@ -5,20 +5,20 @@
 
 /* a Dock: presa ao rolar a página, com o topo na altura do topo das colunas. A caixa tem o raio e corta; quem rola é o
    conteúdo, dentro do recuo (a barra nunca passa pelo canto arredondado) */
-.dock-das-producoes { position: sticky; top: 12px; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 52px; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); padding: 8px 6px; border-radius: 14px; background: var(--papel); box-shadow: var(--sombra-leve); overflow: hidden; transition: width var(--medio) var(--suave), padding var(--medio) var(--suave), border-radius var(--medio) var(--suave); }
-.dock-das-producoes[data-forma='aberta'] { width: 248px; padding: 12px 12px 14px; border-radius: 18px; }
+.dock { position: sticky; top: 12px; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: var(--dock-recolhida); max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); padding: 8px 6px; border-radius: 14px; background: var(--papel); box-shadow: var(--sombra-leve); overflow: hidden; transition: width var(--medio) var(--suave), padding var(--medio) var(--suave), border-radius var(--medio) var(--suave); }
+.dock[data-forma='aberta'] { width: var(--dock-aberta); padding: 12px 12px 14px; border-radius: 18px; }
 /* cada forma tem a largura dela (nada se rearruma enquanto a Dock cresce) e surge esmaecendo */
 .dock-conteudo { flex: 0 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; animation: dock-surge var(--medio) var(--suave) both; }
 .dock-conteudo::-webkit-scrollbar { display: none; }
 @keyframes dock-surge { from { opacity: 0; } }
 /* a folga de 4 px em volta: o anel de foco do recolher (e de quem está na borda) aparece inteiro, sem o corte da rolagem */
-.dock-das-producoes[data-forma='aberta'] .dock-conteudo { display: flex; flex-direction: column; gap: 14px; width: 224px; padding: 4px; margin: -4px; scrollbar-width: thin; scrollbar-color: transparent transparent; }
-.dock-das-producoes[data-forma='aberta'] .dock-conteudo::-webkit-scrollbar { display: initial; }
+.dock[data-forma='aberta'] .dock-conteudo { display: flex; flex-direction: column; gap: 14px; width: calc(var(--dock-aberta) - 24px); padding: 4px; margin: -4px; scrollbar-width: thin; scrollbar-color: transparent transparent; }
+.dock[data-forma='aberta'] .dock-conteudo::-webkit-scrollbar { display: initial; }
 /* a barra de rolagem do resto do app: fina, na régua, e só à vista com o mouse em cima ou o foco dentro */
-@media (hover: hover) { .dock-das-producoes[data-forma='aberta'] .dock-conteudo:is(:hover, :focus-within) { scrollbar-color: var(--regua-forte) transparent; } }
-.dock-das-producoes[data-forma='recolhida'] .dock-conteudo { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 40px; }
+@media (hover: hover) { .dock[data-forma='aberta'] .dock-conteudo:is(:hover, :focus-within) { scrollbar-color: var(--regua-forte) transparent; } }
+.dock[data-forma='recolhida'] .dock-conteudo { display: flex; flex-direction: column; align-items: center; gap: 4px; width: calc(var(--dock-recolhida) - 12px); }
 @media (prefers-reduced-motion: reduce) {
-  .dock-das-producoes { transition: none; }
+  .dock { transition: none; }
   .dock-conteudo { animation: none; }
 }
 
@@ -30,10 +30,10 @@
 .dock-recolher { color: var(--tinta3); }
 .dock-subrotulo { margin-top: 4px; font: 600 10.5px var(--sans); letter-spacing: 0.04em; text-transform: uppercase; color: var(--tinta3); }
 /* os seletores na largura da seção: a escolhida (o ícone e o nome) cresce no que sobra; as outras, no tamanho do ícone */
-.dock-das-producoes[data-forma='aberta'] .segmento { width: 100%; box-sizing: border-box; min-width: 0; }
-.dock-das-producoes[data-forma='aberta'] .segmento button { flex: 0 0 auto; justify-content: center; min-width: 36px; padding: 0 10px; }
-.dock-das-producoes[data-forma='aberta'] .segmento button[aria-checked='true'] { flex: 1 1 auto; min-width: 0; }
-.dock-das-producoes[data-forma='aberta'] .seletor-com-icones-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dock[data-forma='aberta'] .segmento { width: 100%; box-sizing: border-box; min-width: 0; }
+.dock[data-forma='aberta'] .segmento button { flex: 0 0 auto; justify-content: center; min-width: 36px; padding: 0 10px; }
+.dock[data-forma='aberta'] .segmento button[aria-checked='true'] { flex: 1 1 auto; min-width: 0; }
+.dock[data-forma='aberta'] .seletor-com-icones-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .dock-pilulas { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .dock-pilulas .cfg-filtro { gap: 6px; padding-left: 10px; }
 .dock-pilulas .cfg-filtro > svg { flex: none; color: var(--tinta3); }
@@ -44,7 +44,7 @@
 .dock-fio { flex: none; width: 22px; height: 1px; margin: 4px 0; background: var(--regua); }
 .dock-fio-curto { width: 14px; margin: 2px 0; }
 .dock-abrir { flex: none; color: var(--tinta3); }
-.dock-das-producoes .seletor-com-icones.de-pe button { width: 34px; }
+.dock .seletor-com-icones.de-pe button { width: 34px; }
 .dock-quadrados { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .dock-sigla { font: 700 10.5px/1 var(--sans); letter-spacing: 0; }
 
@@ -63,4 +63,4 @@
 .dock-faixa .seletor-com-icones button { flex: none; box-sizing: border-box; width: 44px; min-width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 8px; }
 .dock-faixa .cfg-filtro.quadrado { width: 44px; height: 44px; border-radius: 8px; }
 /* só os ícones, um pouco maiores que na aberta */
-:is(.dock-das-producoes[data-forma='recolhida'], .dock-faixa) .seletor-com-icones svg { width: 17px; height: 17px; }
+:is(.dock[data-forma='recolhida'], .dock-faixa) .seletor-com-icones svg { width: 17px; height: 17px; }

@@ -46,17 +46,17 @@ const barra = () => document.querySelector<HTMLElement>('[role="toolbar"][aria-l
 describe('a barra da seleção', () => {
   it('aparece com o trecho selecionado', async () => {
     await selecionar(montar());
-    expect(barra().hidden).toBe(false);
+    expect(barra().hasAttribute('data-visivel')).toBe(true);
   });
 
   it('no celular sem a barra do polegar (a leitura do aprovado, o modo Folha), ela aparece', async () => {
     await selecionar(montar({ celular: true, polegar: false }));
-    expect(barra().hidden).toBe(false);
+    expect(barra().hasAttribute('data-visivel')).toBe(true);
   });
 
   it('com a barra do polegar montada, sai', async () => {
     await selecionar(montar({ celular: true, polegar: true }));
-    expect(barra().hidden).toBe(true);
+    expect(barra().hasAttribute('data-visivel')).toBe(false);
   });
 
   it('um diálogo de outra parte da tela não a esconde', async () => {
@@ -64,12 +64,12 @@ describe('a barra da seleção', () => {
     dialogo.setAttribute('role', 'dialog');
     dialogo.getClientRects = () => [caixa(0)] as unknown as DOMRectList;
     await selecionar(montar());
-    expect(barra().hidden).toBe(false);
+    expect(barra().hasAttribute('data-visivel')).toBe(true);
   });
 
   it('com o menu da folha aberto, sai', async () => {
     await selecionar(montar({ menu: { lugar: { x: 10, y: 10, toque: false }, abrir: () => {}, fechar: () => {} } }));
-    expect(barra().hidden).toBe(true);
+    expect(barra().hasAttribute('data-visivel')).toBe(false);
   });
 });
 

@@ -81,7 +81,7 @@ async function faixaNaFolha(p, onde) {
   const m = await p.evaluate(() => {
     const f = document.querySelector('.escrita-aprovacao.na-folha').getBoundingClientRect();
     // #610: sai-se da Folha pelo expandir no canto da folha, que a faixa não pode cobrir
-    const x = document.querySelector('.pr-expandir').getBoundingClientRect();
+    const x = document.querySelector('.expandir-a-folha').getBoundingClientRect();
     const cobre = x.left < f.right && f.left < x.right && x.top < f.bottom && f.top < x.bottom;
     return { esquerda: f.left, direita: innerWidth - f.right, expandir: x.width > 0 && x.height > 0, cobre, rolaDeLado: document.documentElement.scrollWidth > innerWidth + 1 };
   });
@@ -91,7 +91,7 @@ async function faixaNaFolha(p, onde) {
 }
 /** Sai da Folha (o expandir no canto da folha), para conferir a faixa na escrita. */
 async function sairDaFolha(p) {
-  await p.locator('.pr-expandir[aria-pressed="true"]').click();
+  await p.locator('.expandir-a-folha[aria-pressed="true"]').click();
   await p.waitForSelector('.pagina-escrita:not(.modo-folha)');
   await p.waitForTimeout(400);
 }
@@ -386,7 +386,7 @@ async function principal() {
     confere(!!polegar && Math.abs(polegar.y + polegar.height - celL.p.viewportSize().height) <= 1, `no celular, a barra do aprovador encostada no pé (${JSON.stringify(polegar)})`);
     confere((await faixa(celL.p).locator('.escrita-aprovar').count()) === 0, 'no celular, os botões saem da faixa');
     await capturar(celL.p, 'faixa-em-aprovacao-na-folha-celular');
-    await celL.p.locator('.pr-expandir[aria-pressed="true"]').tap();
+    await celL.p.locator('.expandir-a-folha[aria-pressed="true"]').tap();
     await celL.p.waitForSelector('.pagina-escrita:not(.modo-folha)');
     await celL.p.waitForTimeout(400);
     await faixaAlinhada(celL.p, 'em aprovação, no celular', { larguras: [celL.p.viewportSize().width] });

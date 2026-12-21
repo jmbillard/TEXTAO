@@ -243,6 +243,9 @@
 /* o iPhone não aumenta a letra sozinho (o "text autosizing" da página larga ou deitada): a letra é a que a folha manda,
    mesmo se algo voltar a passar da tela (#417) */
 html { background: var(--mesa); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* a rolagem sem o elástico (19/12: "o rodapé está participando da animação elástica do scroll"): o fim da página não
+   estica, e o topo, a Dock e o rodapé ficam parados */
+html, body { overscroll-behavior-y: none; }
 body {
   margin: 0;
   background: var(--mesa);

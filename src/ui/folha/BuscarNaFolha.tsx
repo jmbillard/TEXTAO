@@ -8,9 +8,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Keyboar
 import { createPortal } from 'react-dom';
 import { Icone } from '../icones';
 import { semAcento } from '../../modelo/vocabularios';
-import { pecaNova } from './pecaNova';
 import { useFolha } from './folhaAberta';
-import { algoAbertoPorCima } from './porCima';
+import { algoAbertoPorCima } from '../porCima';
 import { atalho } from '../util';
 import './dockDoEditor.css';
 
@@ -130,17 +129,17 @@ function marcar(editor: Editor, achados: Achado[], atual: number) {
     }
   };
   const todos = achados.map(faixa).filter((r): r is Range => !!r);
-  DESTAQUES.set('pr-busca', new Destaque(...todos));
+  DESTAQUES.set('busca-na-folha', new Destaque(...todos));
   const r = achados[atual] && faixa(achados[atual]);
-  if (r) DESTAQUES.set('pr-busca-atual', new Destaque(r));
-  else DESTAQUES.delete('pr-busca-atual');
+  if (r) DESTAQUES.set('busca-na-folha-atual', new Destaque(r));
+  else DESTAQUES.delete('busca-na-folha-atual');
 }
 const desmarcar = () => {
-  DESTAQUES?.delete('pr-busca');
-  DESTAQUES?.delete('pr-busca-atual');
+  DESTAQUES?.delete('busca-na-folha');
+  DESTAQUES?.delete('busca-na-folha-atual');
 };
 
-function Buscar() {
+export function BuscarNaFolha() {
   const folha = useFolha();
   const { artigo, lateral, avisar } = folha;
   const { aberta, comTroca, vez, lugar, fechar: fecharABusca, abrir: abrirABusca } = folha.busca;
@@ -335,16 +334,16 @@ function Buscar() {
   const caixa = (
     <div
       ref={raiz}
-      className={lugar ? 'pr-busca pr-busca-na-dock' : 'pr-busca'}
+      className={lugar ? 'busca-na-folha busca-na-folha-na-dock' : 'busca-na-folha'}
       role="search"
       aria-label="Buscar na folha"
       hidden={!aberta}
-      data-pr-aberta={aberta ? '' : undefined}
+      data-aberta={aberta ? '' : undefined}
       // P9: o Esc fecha com o foco em qualquer lugar da caixa (antes, só nos campos: depois do "Todos", não fechava)
       onKeyDown={(e) => e.key === 'Escape' && !e.defaultPrevented && (e.preventDefault(), fechar())}
     >
       {/* o campo é o da lupa do app (a BuscaNaLupa): o mesmo desenho, sem a borda laranja */}
-      <label className="busca lupa aberta pr-busca-rotulo">
+      <label className="busca lupa aberta busca-na-folha-rotulo">
         <Icone nome="lupa" tam={15} traco={2} />
         <input
           ref={campo}
@@ -357,8 +356,8 @@ function Buscar() {
           onKeyDown={teclaNoCampo}
         />
       </label>
-      <div className="pr-busca-linha">
-        <span className="pr-busca-conta" aria-live="polite" title="Sem caixa e sem acento">
+      <div className="busca-na-folha-linha">
+        <span className="busca-na-folha-conta" aria-live="polite" title="Sem caixa e sem acento">
           {busca.trim() ? (n ? `${i + 1} de ${n}` : 'nada') : ''}
         </span>
         <button type="button" className="botao-icone pequeno" aria-label="O anterior" title="O anterior (Shift+Enter)" disabled={!n} onClick={() => ir(i - 1)}>
@@ -367,8 +366,8 @@ function Buscar() {
         <button type="button" className="botao-icone pequeno" aria-label="O próximo" title="O próximo (Enter)" disabled={!n} onClick={() => ir(i + 1)}>
           <Icone nome="baixo" tam={15} traco={2} />
         </button>
-        <span className="pr-busca-espaco" />
-        <button type="button" className="botao-texto pr-busca-texto" aria-expanded={trocando} title={`Substituir (${atalho('Mod-Shift-h')})`} onClick={() => setTrocando((v) => !v)}>
+        <span className="busca-na-folha-espaco" />
+        <button type="button" className="botao-texto busca-na-folha-texto" aria-expanded={trocando} title={`Substituir (${atalho('Mod-Shift-h')})`} onClick={() => setTrocando((v) => !v)}>
           Substituir
         </button>
         <button type="button" className="botao-icone pequeno" aria-label="Fechar" title="Fechar (Esc)" onClick={fechar}>
@@ -377,15 +376,15 @@ function Buscar() {
       </div>
       {trocando && (
         <>
-          <label className="busca aberta pr-busca-rotulo">
+          <label className="busca aberta busca-na-folha-rotulo">
             <Icone nome="lapis" tam={15} traco={2} />
             <input type="text" aria-label="Substituir por" placeholder="Substituir por" value={troca} spellCheck={false} onChange={(e) => setTroca(e.target.value)} onKeyDown={teclaNoCampo} />
           </label>
-          <div className="pr-busca-linha pr-busca-troca">
-            <button type="button" className="botao pr-busca-trocar" disabled={!n} title="Troca o achado atual (Enter)" onClick={trocarUm}>
+          <div className="busca-na-folha-linha busca-na-folha-troca">
+            <button type="button" className="botao busca-na-folha-trocar" disabled={!n} title="Troca o achado atual (Enter)" onClick={trocarUm}>
               Substituir
             </button>
-            <button type="button" className="botao pr-busca-trocar" disabled={!n} title={`Troca todos de uma vez; ${atalho('Mod-z')} desfaz (${atalho('Mod-Enter')})`} onClick={trocarTodos}>
+            <button type="button" className="botao busca-na-folha-trocar" disabled={!n} title={`Troca todos de uma vez; ${atalho('Mod-z')} desfaz (${atalho('Mod-Enter')})`} onClick={trocarTodos}>
               Todos
             </button>
           </div>
@@ -395,7 +394,5 @@ function Buscar() {
   );
   // P9 (teste de uso, 19/12/2026): sem a Dock aberta, a caixa mora no corpo da página, fora da folha (que anima com
   // transform e prendia o position: fixed nela: com a página rolada, a caixa saía da tela)
-  return createPortal(lugar ? caixa : <div className="pr-busca-solta">{caixa}</div>, lugar ?? document.body);
+  return createPortal(lugar ? caixa : <div className="busca-na-folha-solta">{caixa}</div>, lugar ?? document.body);
 }
-
-export const BuscarNaFolha = pecaNova('BuscarNaFolha', Buscar);

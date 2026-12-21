@@ -135,7 +135,7 @@ export function DockDasProducoes<V extends string>({ layout, filtros, pracas, co
       ];
 
   return (
-    <Dock dock={dock} rotulo="Ver e filtrar" secoes={secoes}>
+    <Dock dock={dock} rotulo="Ver e filtrar" secoes={secoes} className="dock-das-producoes">
       {children}
     </Dock>
   );

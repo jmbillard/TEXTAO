@@ -13,7 +13,6 @@ import type { Visao } from '../../editor/colunas';
 import { SeletorComIcones } from '../IconeDoSeletor';
 import { Icone, type NomeIcone } from '../icones';
 import { PilulaDeFiltro } from '../pecas';
-import { pecaNova } from './pecaNova';
 import { Dock as DockComum, type SecaoDaDock } from '../Dock';
 import { atalho } from '../util';
 import { aplicarTexturaDoPapel } from '../TexturaDoPapel';
@@ -22,7 +21,7 @@ import { useFolhaEscolhida } from '../ForaDaFolha';
 import type { Workspace } from './workspaceGuardado';
 import { useFolha, type IdDaLista } from './folhaAberta';
 import { escolherAFolha, SEM_PAGINAS } from './estadoDaFolha';
-import { algoAbertoPorCima } from './porCima';
+import { algoAbertoPorCima } from '../porCima';
 import './dockDoEditor.css';
 
 type Folha = 'a4' | 'unica';
@@ -51,7 +50,7 @@ const LISTAS: { id: IdDaLista; nome: string; icone: NomeIcone }[] = [
   { id: 'decupagem', nome: 'Decupagem', icone: 'decupagem' },
 ];
 
-function Dock() {
+export function DockDoEditor() {
   const folha = useFolha();
   const { visao, trocarVisao, naFolha, workspace, escolherWorkspace, listas, busca, pinando, alternarPino, avisar, mapa, alternarMapa, cabeOMapa, dock } = folha;
   const escolhaDaFolha = useFolhaEscolhida();
@@ -225,7 +224,7 @@ function Dock() {
       conteudo: larga ? (
         <>
           {acoes}
-          <div className="pr-busca-lugar" ref={busca.guardarLugar} />
+          <div className="busca-na-folha-lugar" ref={busca.guardarLugar} />
         </>
       ) : (
         acoes
@@ -235,7 +234,6 @@ function Dock() {
     ...(!naFolha && !naFaixa ? [{ id: 'mostrar', rotulo: 'Mostrar', conteudo: mostrar, junto: true }] : []),
   ];
 
-  return <DockComum dock={dock} rotulo="Ver e mostrar" secoes={secoes} eu={eu} />;
+  return <DockComum dock={dock} rotulo="Ver e mostrar" secoes={secoes} eu={eu} className="dock-do-editor" />;
 }
 
-export const DockDoEditor = pecaNova('DockDoEditor', Dock);
