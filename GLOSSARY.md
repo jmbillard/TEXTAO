@@ -124,6 +124,34 @@ só a folha, com a cara dos .docx de hoje, na visão de agora (em colunas, a tab
 sai igual a ela. Não confundir com a **folha de escrita**, que é a tela inteira.
 _Evitar_: modo limpo, limpo (o nome de antes)
 
+**Dock** (#612):
+A coluna de controles à esquerda da folha de escrita e das Produções: só o que muda o jeito de ver e o que aparece
+(o **Workspace**, o layout, a folha, as listas, os filtros), sem informação. Fica aberta, com os nomes, ou recolhida,
+só com os ícones, lembrada no aparelho; sem espaço ao lado, abre por cima. No celular em pé, vira uma faixa.
+_Evitar_: barra lateral, menu lateral, painel
+
+**Workspace** (#612):
+O arranjo da folha de escrita para uma etapa do trabalho, escolhido na **Dock** (ou com Alt+1, Alt+2, Alt+3):
+**Decupagem** (as Colunas, os Arquivos e a Decupagem), **Escrita** (o texto, a claquete, o tempo e as artes) e
+**Revisão** (as páginas e os comentários). O último escolhido vale para os próximos roteiros. O nome fica em inglês,
+como aparece na tela.
+_Evitar_: modo (o **modo Folha** é outra coisa), perfil, área de trabalho
+
+**Lista da lateral** (#612):
+Cada cartão à direita da folha de escrita: a claquete, os Arquivos (o Material, na edição), o tempo, as artes e a
+Decupagem. A **Dock** mostra ou esconde cada uma; à vista, ela ainda pode ficar recolhida (só o título).
+_Evitar_: painel, aba, widget
+
+**Gaveta** (das listas, #612):
+As **listas da lateral** quando a janela não tem espaço ao lado da folha (a grade média): ficam fechadas e abrem por
+cima da folha, pelos ícones da **Dock**. O Esc e o clique fora fecham a gaveta.
+_Evitar_: lateral flutuante, drawer
+
+**Pino** (o comentário na folha, #612):
+O comentário preso a um ponto da folha de escrita: um trecho inteiro do texto ou um ponto de uma imagem colada. Liga-se
+no Comentar na folha da **Dock**; o próximo clique na folha diz onde fica.
+_Evitar_: alfinete, marcador
+
 **Textura do papel** (#262):
 O que as folhas do PROMeiro levam por cima do papel: na folha de escrita e na folha da revisão, os **pontos** finos na grade do
 texto (#460: o passo é a entrelinha, e cada linha cai numa fileira); nas outras (a ficha da fila, a tira de rascunho, a
