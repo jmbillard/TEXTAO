@@ -179,47 +179,49 @@ export function Atalhos({ tela, comenta = true, workspace }: { tela: Tela; /** s
         createPortal(
           <div className="atalhos-fundo" onClick={() => setAberto(false)}>
             <div className="atalhos-cartao" role="dialog" aria-label={`Atalhos: ${t.titulo}`} onClick={(e) => e.stopPropagation()}>
-              <h2>
-                Atalhos <span>{naDecupagem ? 'Decupagem' : t.titulo}</span>
-              </h2>
-              {grupos.map((g, i) => (
-                <Fragment key={g.titulo ?? i}>
-                  {g.titulo && <h3 className="atalhos-grupo">{g.titulo}</h3>}
-                  <dl>
-                  {g.linhas.map(([k, o]) => (
-                    <div key={k + o}>
-                      <dt>
-                        <kbd>{k}</kbd>
-                      </dt>
-                      <dd>{o}</dd>
-                    </div>
-                  ))}
-                  {i === grupos.length - 1 && (
-                    <div>
-                      <dt>
-                        <kbd>? {atalho('Mod-/')}</kbd>
-                      </dt>
-                      <dd>Mostra ou esconde este cartão (o "?" fora do texto)</dd>
-                    </div>
-                  )}
-                  </dl>
-                </Fragment>
-              ))}
-              {tourDestaTela && (
-                <div className="atalhos-pe">
-                  <button
-                    type="button"
-                    className="botao-texto"
-                    data-tour="desta-tela"
-                    onClick={() => {
-                      setAberto(false);
-                      tourDestaTela();
-                    }}
-                  >
-                    Tour desta tela
-                  </button>
-                </div>
-              )}
+              <div className="atalhos-rolagem">
+                <h2>
+                  Atalhos <span>{naDecupagem ? 'Decupagem' : t.titulo}</span>
+                </h2>
+                {grupos.map((g, i) => (
+                  <Fragment key={g.titulo ?? i}>
+                    {g.titulo && <h3 className="atalhos-grupo">{g.titulo}</h3>}
+                    <dl>
+                    {g.linhas.map(([k, o]) => (
+                      <div key={k + o}>
+                        <dt>
+                          <kbd>{k}</kbd>
+                        </dt>
+                        <dd>{o}</dd>
+                      </div>
+                    ))}
+                    {i === grupos.length - 1 && (
+                      <div>
+                        <dt>
+                          <kbd>? {atalho('Mod-/')}</kbd>
+                        </dt>
+                        <dd>Mostra ou esconde este cartão (o "?" fora do texto)</dd>
+                      </div>
+                    )}
+                    </dl>
+                  </Fragment>
+                ))}
+                {tourDestaTela && (
+                  <div className="atalhos-pe">
+                    <button
+                      type="button"
+                      className="botao-texto"
+                      data-tour="desta-tela"
+                      onClick={() => {
+                        setAberto(false);
+                        tourDestaTela();
+                      }}
+                    >
+                      Tour desta tela
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           </div>,
           document.body,
