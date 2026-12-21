@@ -12,6 +12,10 @@ import { AtalhosDoRodape } from './folha/AtalhosDoRodape';
 /* O rodapé da folha de escrita (saiu da `EscritaNaFolha`, #460): o relógio com o tempo num número só (D1a, o mesmo do
    cartão Tempo e da régua), as artes e, na ponta, o "?" dos atalhos (os atalhos saíram do rodapé e moram no "?"). */
 
+/** A altura do rodapé da escrita agora (a `--altura-do-rodape`, que ele mesmo mede): quem fica acima dele (a Dock, a
+    barra da seleção) mede por ela. Sem o rodapé, zero. */
+export const alturaDoRodape = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--altura-do-rodape')) || 0;
+
 export function RodapeDaEscrita({ editor, duracaoAlvoSeg, escreve = true, comenta = true, salvo }: { editor: Editor; duracaoAlvoSeg: number | null; escreve?: boolean; comenta?: boolean; /** a marca de salvo, ao lado do tempo (a do alto some com a folha rolada) */ salvo?: ReactNode }) {
   const doc = useDocDoEditor(editor).json;
   const { segundos, nArtes } = useMemo(() => ({ segundos: tempoDaChamada(doc).segundos, nArtes: artesDoTexto(doc).length }), [doc]);

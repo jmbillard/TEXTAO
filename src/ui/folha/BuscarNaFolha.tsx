@@ -141,7 +141,8 @@ const desmarcar = () => {
 
 export function BuscarNaFolha() {
   const folha = useFolha();
-  const { artigo, lateral, avisar } = folha;
+  const { artigo, avisar } = folha;
+  const { lateral } = folha.listas;
   const { aberta, comTroca, vez, lugar, fechar: fecharABusca, abrir: abrirABusca } = folha.busca;
   const editor = useCallback(() => (folha.editor.isDestroyed ? null : (folha.editor as unknown as Editor)), [folha.editor]);
   const [trocando, setTrocando] = useState(false);
@@ -152,12 +153,15 @@ export function BuscarNaFolha() {
   const mostrado = useRef('');
   const [versao, setVersao] = useState(0);
   const campo = useRef<HTMLInputElement>(null);
+  const campoDaTroca = useRef<HTMLInputElement>(null);
+  // sem a Dock aberta, a caixa solta no corpo da página, presa no alto da folha
+  const solta = useRef<HTMLDivElement>(null);
   const raiz = useRef<HTMLDivElement>(null);
   const fecharAgora = useRef<() => void>(() => undefined);
   // na Dock aberta, a busca abre dentro dela, embaixo do Buscar, sem cobrir nada da folha (Jean, 19/12: "buscar ainda
   // está cagado"); sem a Dock aberta (estreita, celular), fica presa no alto da folha, à direita
   useLayoutEffect(() => {
-    const caixa = raiz.current?.parentElement;
+    const caixa = solta.current;
     if (!caixa || !aberta || lugar || !artigo) return;
     const por = () => {
       // presa à coluna do texto, nunca sobre a lateral (Jean, 19/12: a caixa cobria a claquete)
@@ -195,7 +199,7 @@ export function BuscarNaFolha() {
     // P9 (teste de uso, 19/12/2026): o Ctrl+Shift+H abre com o cursor no "Substituir por"; o Ctrl+F, no buscar, selecionado
     requestAnimationFrame(() => {
       campo.current?.select();
-      const alvo = comTroca ? raiz.current?.querySelector<HTMLInputElement>('input[aria-label="Substituir por"]') : campo.current;
+      const alvo = comTroca ? campoDaTroca.current : campo.current;
       alvo?.focus();
       if (comTroca) alvo?.select();
     });
@@ -378,7 +382,7 @@ export function BuscarNaFolha() {
         <>
           <label className="busca aberta busca-na-folha-rotulo">
             <Icone nome="lapis" tam={15} traco={2} />
-            <input type="text" aria-label="Substituir por" placeholder="Substituir por" value={troca} spellCheck={false} onChange={(e) => setTroca(e.target.value)} onKeyDown={teclaNoCampo} />
+            <input ref={campoDaTroca} type="text" aria-label="Substituir por" placeholder="Substituir por" value={troca} spellCheck={false} onChange={(e) => setTroca(e.target.value)} onKeyDown={teclaNoCampo} />
           </label>
           <div className="busca-na-folha-linha busca-na-folha-troca">
             <button type="button" className="botao busca-na-folha-trocar" disabled={!n} title="Troca o achado atual (Enter)" onClick={trocarUm}>
@@ -394,5 +398,14 @@ export function BuscarNaFolha() {
   );
   // P9 (teste de uso, 19/12/2026): sem a Dock aberta, a caixa mora no corpo da página, fora da folha (que anima com
   // transform e prendia o position: fixed nela: com a página rolada, a caixa saía da tela)
-  return createPortal(lugar ? caixa : <div className="busca-na-folha-solta">{caixa}</div>, lugar ?? document.body);
+  return createPortal(
+    lugar ? (
+      caixa
+    ) : (
+      <div ref={solta} className="busca-na-folha-solta">
+        {caixa}
+      </div>
+    ),
+    lugar ?? document.body,
+  );
 }

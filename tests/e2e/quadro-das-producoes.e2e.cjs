@@ -534,7 +534,7 @@ async function aDock(m) {
     assert.equal(await dock(p).locator('[aria-label="Filtrar as produções"] .cfg-filtro b').count(), 3, 'a contagem dos filtros na aberta');
     assert.deepEqual(await letrasDasPracas(p), ['G5', '', 'VT', 'RJ', 'SP', 'IN']);
     assert.equal(await dock(p).locator('.dock-pracas .cfg-filtro svg').count(), 1, 'de fábrica, só os Filmes no ícone');
-    assert.equal(await dock(p).locator('.dock-praca', { has: p.locator('.dock-sigla', { hasText: /^VT$/ }) }).getAttribute('data-dica'), 'Praça VTs (VT)');
+    assert.equal(await dock(p).locator('.cfg-filtro', { has: p.locator('.dock-sigla', { hasText: /^VT$/ }) }).getAttribute('data-dica'), 'Praça VTs (VT)');
     if (tema === 'dark') {
       await capturar(p, 'dock-aberta-escuro');
       assert.deepEqual(erros, []);

@@ -32,6 +32,33 @@ export interface ListasDaFolha {
   esconderTodas: () => void;
   /** o elemento de cada lista à vista, guardado pela lateral (para rolar até a que abre) */
   guardar: (id: IdDaLista, el: HTMLElement | null) => void;
+  /** a lateral das listas, que se apresenta pelo `guardarLateral`: a busca solta não abre por cima dela, e o clique nela
+      não fecha a gaveta */
+  lateral: HTMLElement | null;
+  guardarLateral: (el: HTMLElement | null) => void;
+}
+
+/** O pino do comentário na folha: ligado, o próximo clique na folha prende um comentário ali. */
+export interface PinoDaFolha {
+  ligado: boolean;
+  alternar: () => void;
+  parar: () => void;
+  /** comentar o trecho inteiro que tem esta posição (o clique do pino num trecho) */
+  noTrecho: (pos: number) => void;
+}
+
+/** O minimapa ao lado da folha: a Dock liga e desliga. */
+export interface MapaDaFolha {
+  ligado: boolean;
+  /** a janela tem espaço para ele */
+  cabe: boolean;
+  alternar: () => void;
+}
+
+/** A barra da seleção à vista: o Esc fecha ela antes de sair do modo Folha. */
+export interface BarraDaFolha {
+  aVista: boolean;
+  mostrou: (aVista: boolean) => void;
 }
 
 export interface BuscaDaFolha {
@@ -64,15 +91,12 @@ export interface MenuDaFolha {
   fechar: () => void;
 }
 
+/** A folha aberta: o editor e a folha, mais os grupos de estado que as peças dividem. */
 export interface FolhaAberta {
   editor: Editor;
   roteiro: string;
-  /** o `article` da folha e o `main` da grade: onde as peças medem e prendem os ouvintes */
+  /** o `article` da folha: onde as peças medem e prendem os ouvintes */
   artigo: HTMLElement | null;
-  main: HTMLElement | null;
-  /** a lateral das listas (a busca solta não abre por cima dela) */
-  lateral: HTMLElement | null;
-  guardarLateral: (el: HTMLElement | null) => void;
   avisar: (texto: string) => void;
   eu?: Quem;
   /** o título da folha (a claquete): o pino solto não fica em cima dele */
@@ -90,27 +114,17 @@ export interface FolhaAberta {
   listas: ListasDaFolha;
   busca: BuscaDaFolha;
   menu: MenuDaFolha;
-  /** a barra do polegar está montada (o celular, fora do modo Folha, para quem escreve ou comenta) */
-  polegar: boolean;
-  /** o pino do comentário na folha: ligado, o próximo clique na folha prende um comentário ali */
-  pinando: boolean;
-  alternarPino: () => void;
-  pararPino: () => void;
-  /** comentar o trecho inteiro que tem esta posição (o clique do pino num trecho) */
-  comentarNoTrecho: (pos: number) => void;
-  /** comentar o selecionado (ou o trecho do cursor): o mesmo do menu e do Ctrl+Alt+M */
-  comentarOTexto: () => void;
+  pino: PinoDaFolha;
+  mapa: MapaDaFolha;
+  barra: BarraDaFolha;
   /** a Dock: aberta, recolhida ou a faixa, e o abrir e recolher (a forma decide a grade) */
   dock: EstadoDaDock;
-  /** o minimapa à vista (a Dock liga e desliga) */
-  mapa: boolean;
-  /** a janela tem espaço para o minimapa */
-  cabeOMapa: boolean;
-  alternarMapa: () => void;
+  /** a barra do polegar está montada (o celular, fora do modo Folha, para quem escreve ou comenta) */
+  polegar: boolean;
+  /** comentar o selecionado (ou o trecho do cursor): o mesmo do menu e do Ctrl+Alt+M */
+  comentarOTexto: () => void;
   /** o que o Ctrl+Enter faz agora (o atalho do rodapé diz) */
   enviarPelaTecla: 'mandar' | 'enviar' | null;
-  /** a barra da seleção está à vista (o Esc fecha ela antes do modo Folha) */
-  selecaoAVista: { current: boolean };
 }
 
 export const ContextoDaFolha = createContext<FolhaAberta | null>(null);

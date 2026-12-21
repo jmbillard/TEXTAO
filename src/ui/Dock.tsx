@@ -6,9 +6,11 @@
    - faixa: no celular em pé, presa no topo, só com os ícones.
    Sem espaço para ela aberta (o `cabe`), o abrir põe a Dock por cima do que está ao lado, e o Esc, o clique fora ou o
    recolher a fecham. Abrir e fechar anima a largura; com o movimento reduzido, troca direto. */
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
-import { Icone } from './icones';
-import { algoAbertoPorCima } from './porCima';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEventHandler, type ReactNode, type RefObject } from 'react';
+import { Icone, type NomeIcone } from './icones';
+import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
+import { PilulaDeFiltro } from './pecas';
+import { algoAbertoPorCima, naCamadaDeCima } from './porCima';
 import './dock.css';
 
 export type FormaDaDock = 'aberta' | 'recolhida' | 'faixa';
@@ -24,6 +26,9 @@ export interface SecaoDaDock {
   conteudo: ReactNode;
   /** na recolhida e na faixa, o fio antes dela é o curto (a seção anda junto com a de cima) */
   junto?: boolean;
+  /** na aberta, ela continua a seção de cima, com o rótulo menor e sem a linha (as Praças, nos Filtros); na recolhida e
+      na faixa, vem com o fio curto */
+  sub?: boolean;
 }
 
 export interface OpcoesDaDock {
@@ -101,21 +106,24 @@ export function useDock(opcoes: OpcoesDaDock): EstadoDaDock {
   useEffect(() => {
     if (cabe || faixa) setSobreposta(false);
   }, [cabe, faixa]);
-  const mudar = (sim: boolean) => {
-    setSobreposta(false);
-    setAberta(sim);
-    if (!comeca) lembrar(chave, sim);
-  };
   const forma: FormaDaDock = comeca === 'faixa' || faixa ? 'faixa' : (aberta && cabe && !deitado) || sobreposta ? 'aberta' : 'recolhida';
-  return {
-    forma,
-    sobreposta,
-    podeAbrir: !deitado,
-    cabe,
-    abrir: () => (cabe ? mudar(true) : setSobreposta(true)),
-    recolher: () => mudar(false),
-    fecharPorCima: () => setSobreposta(false),
-  };
+  // o valor só muda quando muda a forma ou o que ela mostra (a folha de escrita passa a Dock às peças num contexto)
+  return useMemo(() => {
+    const mudar = (sim: boolean) => {
+      setSobreposta(false);
+      setAberta(sim);
+      if (!comeca) lembrar(chave, sim);
+    };
+    return {
+      forma,
+      sobreposta,
+      podeAbrir: !deitado,
+      cabe,
+      abrir: () => (cabe ? mudar(true) : setSobreposta(true)),
+      recolher: () => mudar(false),
+      fecharPorCima: () => setSobreposta(false),
+    };
+  }, [forma, sobreposta, deitado, cabe, comeca, chave]);
 }
 
 interface PropsDaDock {
@@ -142,7 +150,7 @@ export function Dock({ dock, rotulo, secoes, eu: euDeFora, className, children }
       if (e.key === 'Escape' && !algoAbertoPorCima('nenhum')) fecharPorCima();
     };
     const fora = (e: PointerEvent) => {
-      if (!eu.current?.contains(e.target as Node) && !(e.target as Element).closest?.('[role="menu"], [role="listbox"]')) fecharPorCima();
+      if (!eu.current?.contains(e.target as Node) && !naCamadaDeCima(e.target)) fecharPorCima();
     };
     addEventListener('keydown', tecla);
     document.addEventListener('pointerdown', fora, true);
@@ -153,8 +161,10 @@ export function Dock({ dock, rotulo, secoes, eu: euDeFora, className, children }
   }, [sobreposta, fecharPorCima, eu]);
 
   const larga = forma === 'aberta';
+  // na aberta, a seção `sub` entra na de cima, com o rótulo menor
+  const grupos = secoes.reduce<SecaoDaDock[][]>((g, s) => (s.sub && g.length ? (g[g.length - 1].push(s), g) : [...g, [s]]), []);
   const conteudo = larga ? (
-    secoes.map((s, i) => (
+    grupos.map(([s, ...subs], i) => (
       <div key={s.id} className="dock-secao">
         {s.rotulo && (
           <span className="dock-rotulo">
@@ -167,6 +177,11 @@ export function Dock({ dock, rotulo, secoes, eu: euDeFora, className, children }
           </span>
         )}
         {s.conteudo}
+        {subs.map((sub) => (
+          <SubSecao key={sub.id} rotulo={sub.rotulo}>
+            {sub.conteudo}
+          </SubSecao>
+        ))}
       </div>
     ))
   ) : (
@@ -180,15 +195,16 @@ export function Dock({ dock, rotulo, secoes, eu: euDeFora, className, children }
         </>
       )}
       {secoes.map((s, i) => (
-        <SecaoRecolhida key={s.id} fio={i > 0} junto={s.junto}>
+        <SecaoRecolhida key={s.id} fio={i > 0} junto={s.junto || s.sub}>
           {s.conteudo}
         </SecaoRecolhida>
       ))}
     </>
   );
 
+  const comForma = (no: ReactNode) => <ContextoDaForma.Provider value={forma}>{no}</ContextoDaForma.Provider>;
   if (forma === 'faixa') {
-    const faixa = (
+    const faixa = comForma(
       <div ref={eu as RefObject<HTMLDivElement | null>} className={className ? `dock-faixa-caixa ${className}` : 'dock-faixa-caixa'}>
         <div className="dock-faixa" role="toolbar" aria-label={rotulo}>
           {conteudo}
@@ -207,7 +223,7 @@ export function Dock({ dock, rotulo, secoes, eu: euDeFora, className, children }
   const barra = (
     <aside ref={eu} className={className ? `dock ${className}` : 'dock'} style={LARGURAS} data-forma={forma} data-sobreposta={sobreposta || undefined} aria-label={rotulo}>
       <div key={forma} className="dock-conteudo">
-        {conteudo}
+        {comForma(conteudo)}
       </div>
     </aside>
   );
@@ -221,6 +237,15 @@ export function Dock({ dock, rotulo, secoes, eu: euDeFora, className, children }
   );
 }
 
+function SubSecao({ rotulo, children }: { rotulo?: string; children: ReactNode }) {
+  return (
+    <>
+      {rotulo && <span className="dock-subrotulo">{rotulo}</span>}
+      {children}
+    </>
+  );
+}
+
 function SecaoRecolhida({ fio, junto, children }: { fio: boolean; junto?: boolean; children: ReactNode }) {
   return (
     <>
@@ -228,4 +253,51 @@ function SecaoRecolhida({ fio, junto, children }: { fio: boolean; junto?: boolea
       {children}
     </>
   );
+}
+
+/* As peças de dentro da Dock: cada uma lê a forma da Dock em volta (aberta, recolhida ou a faixa), e quem monta as seções
+   as declara uma vez só. */
+const ContextoDaForma = createContext<FormaDaDock>('aberta');
+/** A forma da Dock em volta: a aberta mostra os nomes; a recolhida e a faixa, só os ícones. */
+export const useFormaDaDock = () => useContext(ContextoDaForma);
+
+/** Um grupo de botões da Dock: as pílulas, na aberta; os quadrados em coluna, na recolhida; na fileira, na faixa. */
+export function GrupoDaDock({ rotulo, className, onMouseDown, children }: { rotulo?: string; className?: string; onMouseDown?: MouseEventHandler; children: ReactNode }) {
+  const forma = useFormaDaDock();
+  const base = forma === 'aberta' ? 'dock-pilulas' : 'dock-quadrados';
+  return (
+    <span className={className ? `${base} ${className}` : base} role={rotulo ? 'group' : undefined} aria-label={rotulo} onMouseDown={onMouseDown}>
+      {children}
+    </span>
+  );
+}
+
+/**
+ * Um botão da Dock, na `PilulaDeFiltro`: na aberta, o ícone, o nome e o número; na recolhida e na faixa, o quadrado com
+ * só o ícone, e o nome no title e no aria-label.
+ * @param icone o ícone do app, no tamanho de cada forma; ou a marca pronta (a sigla da praça)
+ * @param nome o nome à vista na aberta; sem ele, só o ícone (a praça)
+ * @param rotulo o nome para o leitor de tela e o title (a dica); sem ele, o nome
+ */
+export function BotaoDaDock({ icone, nome, rotulo, ligado, alternar, n }: { icone: NomeIcone | ReactNode; nome?: string; rotulo?: string; ligado: boolean; alternar: () => void; n?: number }) {
+  const larga = useFormaDaDock() === 'aberta';
+  const marca = typeof icone === 'string' ? <Icone nome={icone as NomeIcone} tam={larga ? 14 : 17} traco={larga ? 2 : 1.9} /> : icone;
+  if (!larga)
+    return (
+      <PilulaDeFiltro ligado={ligado} alternar={alternar} quadrado={rotulo ?? nome}>
+        {marca}
+      </PilulaDeFiltro>
+    );
+  return (
+    <PilulaDeFiltro ligado={ligado} alternar={alternar} n={n ?? null} rotulo={rotulo}>
+      {marca}
+      {nome}
+    </PilulaDeFiltro>
+  );
+}
+
+/** O seletor da Dock (o `SeletorComIcones`): o nome só na escolhida, na aberta; só os ícones, em pé na recolhida. */
+export function SeletorDaDock<T extends string>(props: { rotulo: string; dado: string; className?: string; opcoes: readonly OpcaoDoSeletor<T>[]; escolhida: T; escolher: (id: T) => void }) {
+  const forma = useFormaDaDock();
+  return <SeletorComIcones {...props} soIcone={forma !== 'aberta'} dePe={forma === 'recolhida'} />;
 }

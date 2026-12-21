@@ -112,7 +112,8 @@ export function ComentarioNaFolha(props: Props) {
 }
 
 function PinosNaFolha({ artigo, ed, pinos, mudar, aberto, abrir, pessoas }: Props & { artigo: HTMLElement; ed: EditorDaFolha }) {
-  const { roteiro, pinando, pararPino: parar, eu, avisar, workspace, comentarNoTrecho, campoDoTitulo } = useFolha();
+  const { roteiro, pino, eu, avisar, workspace, campoDoTitulo } = useFolha();
+  const { ligado: pinando, parar, noTrecho: comentarNoTrecho } = pino;
   const [caixinha, setCaixinha] = useState<Desfazivel | null>(null);
   // o lugar de cada pino, medido a cada quadro: a folha muda de largura (as listas, a Dock) e a imagem anda
   const [pontos, setPontos] = useState<Record<string, { x: number; y: number; n: number } | null>>({});

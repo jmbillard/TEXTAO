@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { EditorContent } from '@tiptap/react';
 import { armazenamento, descartarRoteiro, guardarOriginal, lerUltimoEnvio, minhasPracasNoPapel, type Leitura, type UltimoEnvio } from '../dados/armazenamento';
@@ -330,12 +330,9 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   // a folha e a grade (#612): as peças da folha medem e prendem os ouvintes nelas, sem procurar pela página
   const [main, setMain] = useState<HTMLElement | null>(null);
   const [artigo, setArtigo] = useState<HTMLElement | null>(null);
-  const [lateral, setLateral] = useState<HTMLElement | null>(null);
-  const selecaoAVista = useRef(false);
   // a Decupagem (#460): de 1000 px para cima, um cartão na lateral, com a claquete e os outros cartões sempre à vista;
   // abaixo, na folha que sobe pelo "···"
   const decupagemNaLateral = decupagemNaPagina && !celular && !naFolha;
-  const estadoDaFolha = useEstadoDaFolha({ editor, roteiro: inicial.id, artigo, visao, trocarVisao, naFolha, celular, comDecupagem: decupagemNaLateral || (!!envio && !!editor), comClaquete: true, edicao: !!envio, decupagemNaLateral });
   const metaDeAgora = () => nucleo.ler().meta;
   // o título é a claquete (#460): as que já existem, para o autocompletar e o "a partir do último" da folha vazia
   const claquetes = useClaquetesDoTitulo(escreve);
@@ -427,13 +424,10 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
     } else if (linha === 'titulo' || linha === 'praca') {
       setPedidas(faltaParaMandar(metaDeAgora(), siglasDasPracas(pracasRegistradas())));
       if (linha === 'titulo') titulo.current?.focus();
-      else abrirNaClaquete('praca', estadoDaFolha.listas.abrir);
+      else abrirNaClaquete('praca', estadoDaFolha.folha.listas.abrir);
     } else if (linha === 'atracao' || linha === 'exibicao' || linha === 'redator' || linha === 'duracao' || linha === 'classificacao') irAoCampoDaClaquete(linha);
-    else if (linha === 'tempo') {
-      const cartao = document.querySelector<HTMLElement>('.cartao-do-tempo');
-      cartao?.querySelector<HTMLButtonElement>('[aria-expanded="false"]')?.click();
-      cartao?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    } else if (linha === 'comentarios') document.querySelector<HTMLElement>('.balao-comentario')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    else if (linha === 'tempo') estadoDaFolha.folha.listas.abrir('tempo');
+    else if (linha === 'comentarios') document.querySelector<HTMLElement>('.balao-comentario')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     else editor?.commands.focus('start');
   };
   // #433: a praça na folha, a qualquer momento até a aprovação: quem escreve a muda no roteiro (ao vivo, pela sala); o
@@ -621,7 +615,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   /** O clique na barra do preenchimento (19/12/2026): o título, a atração e a exibição se escrevem no título; a praça,
       a duração e a classificação abrem o seletor delas na claquete. */
   const irAoCampoDaClaquete = (campo: IdDoCampoDaClaquete) => {
-    if (campo === 'praca' || campo === 'redator' || campo === 'duracao' || campo === 'classificacao') return abrirNaClaquete(campo, estadoDaFolha.listas.abrir);
+    if (campo === 'praca' || campo === 'redator' || campo === 'duracao' || campo === 'classificacao') return abrirNaClaquete(campo, estadoDaFolha.folha.listas.abrir);
     irAoTitulo();
   };
   const claquete: ClaqueteNoLado = envio
@@ -648,42 +642,29 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   };
   // #198: no celular, a escrita no pé da tela (a barra do polegar); a barra da seleção do mouse sai quando ela está
   const comPolegar = celular && !naFolha && !envio && (escreve || comenta);
-  const folhaAberta: FolhaAberta | null = editor
-    ? {
-        editor,
-        roteiro: inicial.id,
-        artigo,
-        main,
-        lateral,
-        guardarLateral: setLateral,
-        avisar,
-        eu: pessoa,
-        campoDoTitulo: titulo,
-        escreve,
-        celular,
-        visao,
-        trocarVisao,
-        naFolha,
-        alternarFolha,
-        workspace: estadoDaFolha.workspace,
-        escolherWorkspace: estadoDaFolha.escolherWorkspace,
-        listas: estadoDaFolha.listas,
-        busca: estadoDaFolha.busca,
-        menu: estadoDaFolha.menu,
-        polegar: comPolegar,
-        pinando: estadoDaFolha.pinando,
-        alternarPino: estadoDaFolha.alternarPino,
-        pararPino: estadoDaFolha.pararPino,
-        comentarNoTrecho,
-        comentarOTexto,
-        dock: estadoDaFolha.dock,
-        mapa: estadoDaFolha.mapa,
-        cabeOMapa: estadoDaFolha.cabeOMapa,
-        alternarMapa: estadoDaFolha.alternarMapa,
-        enviarPelaTecla: podeMandar ? 'mandar' : podeEnviar ? 'enviar' : null,
-        selecaoAVista,
-      }
-    : null;
+  const estadoDaFolha = useEstadoDaFolha({
+    editor,
+    roteiro: inicial.id,
+    artigo,
+    visao,
+    trocarVisao,
+    naFolha,
+    alternarFolha,
+    celular,
+    escreve,
+    avisar,
+    eu: pessoa,
+    campoDoTitulo: titulo,
+    polegar: comPolegar,
+    comentarOTexto,
+    comentarNoTrecho,
+    enviarPelaTecla: podeMandar ? 'mandar' : podeEnviar ? 'enviar' : null,
+    comDecupagem: decupagemNaLateral || (!!envio && !!editor),
+    comClaquete: true,
+    edicao: !!envio,
+    decupagemNaLateral,
+  });
+  const folhaAberta = useMemo<FolhaAberta | null>(() => (editor ? { ...estadoDaFolha.folha, editor } : null), [estadoDaFolha.folha, editor]);
 
   return (
     <ContextoDaFolha.Provider value={folhaAberta}>
@@ -879,7 +860,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         />
       )}
       {/* #460: o minimapa, as páginas A4 e a grade dos pontos, fora do texto */}
-      {editor && <ForaDaFolha editor={editor} visao={visao} naFolha={naFolha} celular={celular} artigo={artigo} grade={main} mapa={estadoDaFolha.mapa} />}
+      {editor && <ForaDaFolha editor={editor} visao={visao} naFolha={naFolha} celular={celular} artigo={artigo} grade={main} mapa={estadoDaFolha.folha.mapa.ligado} />}
       {/* a barra da seleção, o buscar e as teclas da folha */}
       {editor && <PecasPorCimaDaFolha />}
       {/* #198: no celular, a escrita no pé da tela, acima do teclado */}

@@ -74,7 +74,7 @@ describe('o comentário preso na folha', () => {
     document.elementFromPoint = () => null;
     const pedidos: number[] = [];
     raiz = createRoot(document.body.appendChild(document.createElement('div')));
-    act(() => raiz!.render(naFolha({ editor, artigo, pinando: true, comentarNoTrecho: (pos) => pedidos.push(pos) }, createElement(ComentarioNaFolha, { pinos: [], mudar: () => {}, aberto: null, abrir: () => {}, pessoas: [] }))));
+    act(() => raiz!.render(naFolha({ editor, artigo, pino: { ligado: true, alternar: () => {}, parar: () => {}, noTrecho: (pos) => void pedidos.push(pos) } }, createElement(ComentarioNaFolha, { pinos: [], mudar: () => {}, aberto: null, abrir: () => {}, pessoas: [] }))));
     act(() => void video.dispatchEvent(new MouseEvent('pointerdown', { clientX: 100, clientY: 150, bubbles: true, cancelable: true })));
     Reflect.deleteProperty(document, 'elementFromPoint');
     expect(pedidos).toHaveLength(1);

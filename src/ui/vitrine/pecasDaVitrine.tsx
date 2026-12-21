@@ -95,7 +95,7 @@ import { CardDaTela } from '../Producoes';
 import { BarraDasArtes } from '../BarraDasArtes';
 import { MenuDaColuna, OrdenarPelaData, QuadroDasProducoes } from '../QuadroDasProducoes';
 import { DockDasProducoes } from '../DockDasProducoes';
-import { Dock, useDock, type FormaDaDock } from '../Dock';
+import { BotaoDaDock, Dock, GrupoDaDock, SeletorDaDock, useDock, type FormaDaDock } from '../Dock';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { extensoesDoRoteiro } from '../../editor/extensoes';
 import { Escrita } from '../../editor/escrita';
@@ -345,8 +345,7 @@ function FolhaNaVitrine({ comeca, buscando = false }: { comeca: FormaDaDock; bus
       guardarLugar: setLugar,
     },
     dock,
-    mapa,
-    alternarMapa: () => setMapa((m) => !m),
+    mapa: { ligado: mapa, cabe: true, alternar: () => setMapa((m) => !m) },
   });
   return (
     <ContextoDaFolha.Provider value={folha}>
@@ -358,13 +357,13 @@ function FolhaNaVitrine({ comeca, buscando = false }: { comeca: FormaDaDock; bus
     </ContextoDaFolha.Provider>
   );
 }
-/** A Dock comum (#612) com seções de exemplo: um seletor e duas pílulas; a escolha muda só na vitrine. */
+/** A Dock comum (#612) com seções de exemplo: o seletor, um grupo de botões e as praças que continuam os filtros; a escolha
+    muda só na vitrine. As peças de dentro (o `SeletorDaDock`, o `GrupoDaDock` e o `BotaoDaDock`) leem a forma da Dock. */
 function DockComumNaVitrine({ comeca }: { comeca: FormaDaDock }) {
   const dock = useDock({ chave: 'promeiro:vitrine.dock', faixa: false, comeca });
   const [vendo, setVendo] = useState<'texto' | 'colunas'>('texto');
-  const [ligada, setLigada] = useState(true);
-  const larga = dock.forma === 'aberta';
-  const tam = larga ? 14 : 17;
+  const [ligados, setLigados] = useState<ReadonlySet<string>>(() => new Set(['pontos', 'RJ']));
+  const alternar = (id: string) => setLigados((a) => (a.has(id) ? new Set([...a].filter((x) => x !== id)) : new Set(a).add(id)));
   return (
     <Dock
       dock={dock}
@@ -374,7 +373,7 @@ function DockComumNaVitrine({ comeca }: { comeca: FormaDaDock }) {
           id: 'layout',
           rotulo: 'Layout',
           conteudo: (
-            <SeletorComIcones
+            <SeletorDaDock
               rotulo="Layout"
               dado="vitrine-dock"
               opcoes={[
@@ -383,8 +382,6 @@ function DockComumNaVitrine({ comeca }: { comeca: FormaDaDock }) {
               ]}
               escolhida={vendo}
               escolher={setVendo}
-              soIcone={!larga}
-              dePe={dock.forma === 'recolhida'}
             />
           ),
         },
@@ -393,12 +390,22 @@ function DockComumNaVitrine({ comeca }: { comeca: FormaDaDock }) {
           rotulo: 'Mostrar',
           junto: true,
           conteudo: (
-            <span className={larga ? 'dock-pilulas' : 'dock-quadrados'}>
-              <PilulaDeFiltro ligado={ligada} alternar={() => setLigada((l) => !l)} {...(larga ? {} : { quadrado: 'Pontos' })}>
-                <Icone nome="papel" tam={tam} traco={2} />
-                {larga && 'Pontos'}
-              </PilulaDeFiltro>
-            </span>
+            <GrupoDaDock rotulo="O que aparece">
+              <BotaoDaDock icone="papel" nome="Pontos" ligado={ligados.has('pontos')} alternar={() => alternar('pontos')} />
+              <BotaoDaDock icone="minimapa" nome="Minimapa" n={3} ligado={ligados.has('mapa')} alternar={() => alternar('mapa')} />
+            </GrupoDaDock>
+          ),
+        },
+        {
+          id: 'pracas',
+          rotulo: 'Praças',
+          sub: true,
+          conteudo: (
+            <GrupoDaDock rotulo="As praças">
+              {['RJ', 'SP'].map((p) => (
+                <BotaoDaDock key={p} icone={<span className="dock-sigla">{p}</span>} rotulo={`Praça ${p}`} n={2} ligado={ligados.has(p)} alternar={() => alternar(p)} />
+              ))}
+            </GrupoDaDock>
           ),
         },
       ]}
@@ -1863,7 +1870,7 @@ export const VITRINE: Record<string, NaVitrine> = {
   },
   Dock: {
     grupo: 'card',
-    nota: 'A casca comum da Dock (#612): as Produções e o editor passam as seções. Aqui, seções de exemplo.',
+    nota: 'A casca comum da Dock (#612): as Produções e o editor passam as seções, declaradas uma vez; o SeletorDaDock, o GrupoDaDock e o BotaoDaDock leem a forma. Aqui, seções de exemplo.',
     variacoes: [v('aberta', () => <DockComumNaVitrine comeca="aberta" />), v('recolhida', () => <DockComumNaVitrine comeca="recolhida" />), v('a faixa do celular em pé', () => <DockComumNaVitrine comeca="faixa" />)],
   },
   MenuDaColuna: { grupo: 'card', variacoes: [v('o ⋮ da Entrada', () => <MenuNaVitrine />), v('sem as etapas automáticas', () => <MenuNaVitrine separado={false} />)] },

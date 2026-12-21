@@ -8,12 +8,10 @@
    - LISTAS: mostrar ou esconder as listas da direita (a claquete, os arquivos, o tempo, as artes e a decupagem).
    O estado é da `TelaDeEscrita` (o `ContextoDaFolha`): a Dock lê e muda o jeito de ver, a folha, o workspace e as
    listas por ele (#612). */
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as EventoDoMouse, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as EventoDoMouse } from 'react';
 import type { Visao } from '../../editor/colunas';
-import { SeletorComIcones } from '../IconeDoSeletor';
 import { Icone, type NomeIcone } from '../icones';
-import { PilulaDeFiltro } from '../pecas';
-import { Dock as DockComum, type SecaoDaDock } from '../Dock';
+import { BotaoDaDock, Dock as DockComum, GrupoDaDock, SeletorDaDock, type SecaoDaDock } from '../Dock';
 import { atalho } from '../util';
 import { aplicarTexturaDoPapel } from '../TexturaDoPapel';
 import { useMedia } from '../useMedia';
@@ -21,7 +19,8 @@ import { useFolhaEscolhida } from '../ForaDaFolha';
 import type { Workspace } from './workspaceGuardado';
 import { useFolha, type IdDaLista } from './folhaAberta';
 import { escolherAFolha, SEM_PAGINAS } from './estadoDaFolha';
-import { algoAbertoPorCima } from '../porCima';
+import { algoAbertoPorCima, naCamadaDeCima } from '../porCima';
+import { alturaDoRodape } from '../RodapeDaEscrita';
 import './dockDoEditor.css';
 
 type Folha = 'a4' | 'unica';
@@ -52,12 +51,11 @@ const LISTAS: { id: IdDaLista; nome: string; icone: NomeIcone }[] = [
 
 export function DockDoEditor() {
   const folha = useFolha();
-  const { visao, trocarVisao, naFolha, workspace, escolherWorkspace, listas, busca, pinando, alternarPino, avisar, mapa, alternarMapa, cabeOMapa, dock } = folha;
+  const { visao, trocarVisao, naFolha, workspace, escolherWorkspace, listas, busca, pino, avisar, mapa, dock } = folha;
   const escolhaDaFolha = useFolhaEscolhida();
   const folhaAgora: Folha = escolhaDaFolha === 'a4' ? 'a4' : 'unica';
-  const { escondidas, recolhidas, presentes, gaveta } = listas;
-  const rotuloDaLista = (l: { id: IdDaLista; nome: string }, curto: boolean) =>
-    escondidas.has(l.id) ? `Mostrar ${curto ? '' : 'a lista '}${l.nome}` : recolhidas.has(l.id) ? `Abrir ${l.nome}` : `Esconder ${curto ? '' : 'a lista '}${l.nome}`;
+  const { escondidas, recolhidas, presentes, gaveta, lateral, esconderTodas } = listas;
+  const rotuloDaLista = (l: { id: IdDaLista; nome: string }) => (escondidas.has(l.id) ? `Mostrar a lista ${l.nome}` : recolhidas.has(l.id) ? `Abrir ${l.nome}` : `Esconder a lista ${l.nome}`);
   // os pontos da folha ficam na Dock, no fim (Jean, 19/12: "pedi para manter o controle de visibilidade deles e da
   // textura nessa tela"); são a mesma escolha da Textura do papel do perfil
   const [pontos, setPontos] = useState(() => document.documentElement.getAttribute('data-textura') !== 'sem');
@@ -69,18 +67,18 @@ export function DockDoEditor() {
   // a folha em páginas só existe no computador, sem toque (a análise de UI, 19/12): fora disso, o seletor sai da Dock
   const semPaginas = useMedia(SEM_PAGINAS);
   const { forma } = dock;
+  const eu = useRef<HTMLElement>(null);
+  // a gaveta aberta (P25) fecha com o Esc ou o clique fora dela e da Dock (o que abre por cima conta como dentro)
   const gavetaAberta = gaveta && presentes.some((id) => !escondidas.has(id));
-  const lateral = folha.lateral;
   useEffect(() => {
     if (!gavetaAberta) return;
-    const fechar = listas.esconderTodas;
     const tecla = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !algoAbertoPorCima()) fechar();
+      if (e.key === 'Escape' && !algoAbertoPorCima()) esconderTodas();
     };
     const fora = (e: PointerEvent) => {
-      const alvo = e.target as Element;
-      if (lateral?.contains(alvo) || eu.current?.contains(alvo) || alvo.closest?.('[role="menu"], [role="listbox"], [role="dialog"], .escolha-no-balao-menu, [data-balao]')) return;
-      fechar();
+      const alvo = e.target as Node;
+      if (lateral?.contains(alvo) || eu.current?.contains(alvo) || naCamadaDeCima(alvo)) return;
+      esconderTodas();
     };
     addEventListener('keydown', tecla);
     document.addEventListener('pointerdown', fora, true);
@@ -88,10 +86,8 @@ export function DockDoEditor() {
       removeEventListener('keydown', tecla);
       document.removeEventListener('pointerdown', fora, true);
     };
-  }, [gavetaAberta, lateral, presentes, escondidas, listas]);
-  const larga = forma === 'aberta';
+  }, [gavetaAberta, lateral, esconderTodas]);
 
-  const eu = useRef<HTMLElement>(null);
   // P25 (teste de uso, 19/12/2026): a Dock cabe entre onde ela está e o rodapé, e rola por dentro; antes, na janela
   // baixa, o último botão ficava escondido embaixo do rodapé
   useLayoutEffect(() => {
@@ -101,9 +97,8 @@ export function DockDoEditor() {
     const medir = () => {
       cancelAnimationFrame(quadro);
       quadro = requestAnimationFrame(() => {
-        const rodape = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--altura-do-rodape')) || 0;
         const topo = Math.max(el.getBoundingClientRect().top, 16);
-        el.style.maxHeight = `${Math.max(160, innerHeight - topo - rodape - 12)}px`;
+        el.style.maxHeight = `${Math.max(160, innerHeight - topo - alturaDoRodape() - 12)}px`;
       });
     };
     medir();
@@ -117,123 +112,83 @@ export function DockDoEditor() {
     };
   }, [forma]);
 
-  const seletorDoWorkspace = (
-    <SeletorComIcones
-      rotulo="Workspace"
-      dado="dock-workspace"
-      opcoes={WORKSPACES.map((o) => ({ id: o.id, nome: o.nome, dica: o.dica, icone: <Icone nome={o.icone} tam={14} traco={2} /> }))}
-      escolhida={workspace}
-      escolher={escolherWorkspace}
-      soIcone={!larga}
-      dePe={forma === 'recolhida'}
-    />
-  );
-  const seletorDoVer = (
-    <SeletorComIcones
-      rotulo="Ver o roteiro como"
-      dado="dock-ver"
-      opcoes={VER.map((o) => ({ id: o.id, nome: o.nome, dica: o.dica, icone: <Icone nome={o.icone} tam={14} traco={2} /> }))}
-      escolhida={visao}
-      escolher={(v) => v !== visao && trocarVisao(v)}
-      soIcone={!larga}
-      dePe={forma === 'recolhida'}
-    />
-  );
-  const seletorDaFolha = (
-    <SeletorComIcones
-      rotulo="A folha em páginas ou contínua"
-      dado="dock-folha"
-      opcoes={FOLHA.map((o) => ({ id: o.id, nome: o.nome, dica: o.dica, icone: <Icone nome={o.icone} tam={14} traco={2} /> }))}
-      escolhida={folhaAgora}
-      escolher={(f) => escolherAFolha(folha.artigo, f)}
-      soIcone={!larga}
-      dePe={forma === 'recolhida'}
-    />
-  );
-  // as páginas valem nos dois jeitos de ver (Jean, 19/12: "não faz sentido ter a opção de imprimir e não ver como fica")
-  const mostraFolha = !semPaginas;
-  const listasNaDock = LISTAS.filter((l) => presentes.includes(l.id));
+  const comIcone = <T extends string>(o: { id: T; nome: string; icone: NomeIcone; dica: string }) => ({ id: o.id, nome: o.nome, dica: o.dica, icone: <Icone nome={o.icone} tam={14} traco={2} /> });
   /** O Comentar na folha da Dock (a análise de UI, 19/12): o clique comenta o trecho inteiro (P20, teste de uso) ou
       prende o comentário num ponto de uma imagem colada; comentar o selecionado fica na barra, no menu e no Ctrl+Alt+M. */
   const comentar = () => {
-    if (!pinando) avisar('Clique num trecho do texto ou numa imagem. Enter: no trecho do cursor. Esc cancela.');
-    alternarPino();
+    if (!pino.ligado) avisar('Clique num trecho do texto ou numa imagem. Enter: no trecho do cursor. Esc cancela.');
+    pino.alternar();
   };
-  const dicaDoComentar = pinando ? 'Comentar na folha: clique num trecho do texto ou numa imagem colada (Esc cancela)' : 'Comentar na folha: um comentário preso a um trecho do texto ou a um ponto de uma imagem colada';
   // o Buscar (o BuscarNaFolha): abre a caixa embaixo dele na Dock aberta; acende enquanto ela está aberta. O tempo não
   // vem para a Dock (Jean, 19/12: "a Dock é lugar de controles e não infos"): ele fica no rodapé
-  const buscando = busca.aberta;
-  const buscar = () => (buscando ? busca.fechar() : busca.abrir());
-  const dicaDoBuscar = `Buscar e substituir (${atalho('Mod-f')})`;
+  const buscar = () => (busca.aberta ? busca.fechar() : busca.abrir());
   // o clique na Dock não tira a seleção do texto
   const guardarSelecao = (e: EventoDoMouse) => e.preventDefault();
 
-  const quadrado = (aberta: boolean, f: (tam: number, traco: number) => ReactNode) => (aberta ? f(14, 2) : f(17, 1.9));
-  const acoes = (
-    <span className={larga ? 'dock-pilulas' : 'dock-quadrados'} onMouseDown={guardarSelecao}>
-      <PilulaDeFiltro ligado={pinando} alternar={comentar} {...(larga ? { rotulo: dicaDoComentar } : { quadrado: dicaDoComentar })}>
-        {quadrado(larga, (t, tr) => <Icone nome="comentario" tam={t} traco={tr} />)}
-        {larga && 'Comentar na folha'}
-      </PilulaDeFiltro>
-      <PilulaDeFiltro ligado={buscando} alternar={buscar} {...(larga ? { rotulo: dicaDoBuscar } : { quadrado: dicaDoBuscar })}>
-        {quadrado(larga, (t, tr) => <Icone nome="lupa" tam={t} traco={tr} />)}
-        {larga && 'Buscar'}
-      </PilulaDeFiltro>
-    </span>
-  );
-  const pilulasDasListas = (
-    <span className={larga ? 'dock-pilulas' : 'dock-quadrados'} role="group" aria-label="As listas ao lado da folha">
-      {listasNaDock.map((l) =>
-        larga ? (
-          <PilulaDeFiltro key={l.id} ligado={!escondidas.has(l.id)} alternar={() => listas.alternar(l.id)} rotulo={rotuloDaLista(l, false)}>
-            <Icone nome={l.icone} tam={14} traco={2} />
-            {l.nome}
-          </PilulaDeFiltro>
-        ) : (
-          <PilulaDeFiltro key={l.id} ligado={!escondidas.has(l.id)} alternar={() => listas.alternar(l.id)} quadrado={rotuloDaLista(l, true)}>
-            <Icone nome={l.icone} tam={17} traco={1.9} />
-          </PilulaDeFiltro>
-        ),
-      )}
-    </span>
-  );
-  const mostrar = (
-    <span className={larga ? 'dock-pilulas' : 'dock-quadrados'} role="group" aria-label="O que aparece com a folha">
-      {cabeOMapa && (
-        <PilulaDeFiltro ligado={mapa} alternar={alternarMapa} {...(larga ? { rotulo: mapa ? 'Esconder o minimapa' : 'Mostrar o minimapa' } : { quadrado: mapa ? 'Esconder o minimapa' : 'Mostrar o minimapa' })}>
-          {quadrado(larga, (t, tr) => <Icone nome="minimapa" tam={t} traco={tr} />)}
-          {larga && 'Minimapa'}
-        </PilulaDeFiltro>
-      )}
-      <PilulaDeFiltro ligado={pontos} alternar={alternarPontos} {...(larga ? { rotulo: pontos ? 'Tirar os pontos da folha' : 'Pôr os pontos na folha' } : { quadrado: pontos ? 'Tirar os pontos da folha' : 'Pôr os pontos na folha' })}>
-        {quadrado(larga, (t, tr) => <Icone nome="papel" tam={t} traco={tr} />)}
-        {larga && 'Pontos'}
-      </PilulaDeFiltro>
-    </span>
-  );
   // no celular de pé (a faixa) não há workspaces, folhas nem colunas: só o que se usa escrevendo (Jean, 19/12)
   const naFaixa = forma === 'faixa';
+  const larga = forma === 'aberta';
   const secoes: SecaoDaDock[] = [
-    ...(naFaixa ? [] : [{ id: 'workspace', rotulo: 'Workspace', conteudo: seletorDoWorkspace }, { id: 'layout', rotulo: 'Layout', conteudo: seletorDoVer }]),
+    ...(naFaixa
+      ? []
+      : [
+          { id: 'workspace', rotulo: 'Workspace', conteudo: <SeletorDaDock rotulo="Workspace" dado="dock-workspace" opcoes={WORKSPACES.map(comIcone)} escolhida={workspace} escolher={escolherWorkspace} /> },
+          { id: 'layout', rotulo: 'Layout', conteudo: <SeletorDaDock rotulo="Ver o roteiro como" dado="dock-ver" opcoes={VER.map(comIcone)} escolhida={visao} escolher={(v) => v !== visao && trocarVisao(v)} /> },
+        ]),
     // a folha em páginas só faz sentido com espaço para as páginas (a análise de UI, 19/12)
-    ...(mostraFolha && !naFaixa ? [{ id: 'folha', rotulo: 'Folha', conteudo: seletorDaFolha }] : []),
+    ...(!semPaginas && !naFaixa ? [{ id: 'folha', rotulo: 'Folha', conteudo: <SeletorDaDock rotulo="A folha em páginas ou contínua" dado="dock-folha" opcoes={FOLHA.map(comIcone)} escolhida={folhaAgora} escolher={(f) => escolherAFolha(folha.artigo, f)} /> }] : []),
     // sem o título da seção: ele só repetiria o nome do botão (19/12); o lugar da busca (a peça BuscarNaFolha abre
     // ali, sem cobrir a folha) só na aberta
     {
       id: 'acoes',
-      conteudo: larga ? (
+      conteudo: (
         <>
-          {acoes}
-          <div className="busca-na-folha-lugar" ref={busca.guardarLugar} />
+          <GrupoDaDock onMouseDown={guardarSelecao}>
+            <BotaoDaDock
+              icone="comentario"
+              nome="Comentar na folha"
+              rotulo={pino.ligado ? 'Comentar na folha: clique num trecho do texto ou numa imagem colada (Esc cancela)' : 'Comentar na folha: um comentário preso a um trecho do texto ou a um ponto de uma imagem colada'}
+              ligado={pino.ligado}
+              alternar={comentar}
+            />
+            <BotaoDaDock icone="lupa" nome="Buscar" rotulo={`Buscar e substituir (${atalho('Mod-f')})`} ligado={busca.aberta} alternar={buscar} />
+          </GrupoDaDock>
+          {larga && <div className="busca-na-folha-lugar" ref={busca.guardarLugar} />}
         </>
-      ) : (
-        acoes
       ),
     },
-    ...((larga ? !naFolha : !naFaixa) ? [{ id: 'listas', rotulo: 'Listas', conteudo: pilulasDasListas, junto: true }] : []),
-    ...(!naFolha && !naFaixa ? [{ id: 'mostrar', rotulo: 'Mostrar', conteudo: mostrar, junto: true }] : []),
+    ...((larga ? !naFolha : !naFaixa)
+      ? [
+          {
+            id: 'listas',
+            rotulo: 'Listas',
+            junto: true,
+            conteudo: (
+              <GrupoDaDock rotulo="As listas ao lado da folha">
+                {LISTAS.filter((l) => presentes.includes(l.id)).map((l) => (
+                  <BotaoDaDock key={l.id} icone={l.icone} nome={l.nome} rotulo={rotuloDaLista(l)} ligado={!escondidas.has(l.id)} alternar={() => listas.alternar(l.id)} />
+                ))}
+              </GrupoDaDock>
+            ),
+          },
+        ]
+      : []),
+    ...(!naFolha && !naFaixa
+      ? [
+          {
+            id: 'mostrar',
+            rotulo: 'Mostrar',
+            junto: true,
+            conteudo: (
+              <GrupoDaDock rotulo="O que aparece com a folha">
+                {mapa.cabe && <BotaoDaDock icone="minimapa" nome="Minimapa" rotulo={mapa.ligado ? 'Esconder o minimapa' : 'Mostrar o minimapa'} ligado={mapa.ligado} alternar={mapa.alternar} />}
+                <BotaoDaDock icone="papel" nome="Pontos" rotulo={pontos ? 'Tirar os pontos da folha' : 'Pôr os pontos na folha'} ligado={pontos} alternar={alternarPontos} />
+              </GrupoDaDock>
+            ),
+          },
+        ]
+      : []),
   ];
 
   return <DockComum dock={dock} rotulo="Ver e mostrar" secoes={secoes} eu={eu} className="dock-do-editor" />;
 }
-

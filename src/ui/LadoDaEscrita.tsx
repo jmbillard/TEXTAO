@@ -94,7 +94,7 @@ export function LadoDaEscrita({ id, comEnvios, vezDosEnvios, aoLerEnvios, editor
   const folha = useFolhaAberta();
   const listas = folha?.listas;
   // a lateral se apresenta à folha: a busca solta e a gaveta da Dock medem por ela
-  const guardarLateral = folha?.guardarLateral;
+  const guardarLateral = listas?.guardarLateral;
   useEffect(() => {
     if (!guardarLateral) return;
     guardarLateral(eu.current);

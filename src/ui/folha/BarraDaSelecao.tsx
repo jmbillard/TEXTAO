@@ -11,6 +11,7 @@ import { useFolha, type FolhaAberta } from './folhaAberta';
 import { copiarNoTexto, fichaNoTexto, marcarComoArte, moverDeColuna, moverNoTexto, outroLado, recortarNoTexto, temSelecao, tipoNoTexto } from '../acoesDoTexto';
 import type { TipoDoTrecho } from '../../modelo/trecho';
 import { atalho } from '../util';
+import { alturaDoRodape } from '../RodapeDaEscrita';
 import './dockDoEditor.css';
 
 interface Acao {
@@ -104,13 +105,13 @@ export function ondeFicaABarra(folha: DOMRect, selecao: DOMRect, alturaDaBarra: 
   return selecao.bottom > pe - alturaDaBarra - 20 ? { x, y: alto + 12, embaixo: true } : { x, y: pe - 12, embaixo: false, noPe: true };
 }
 
-const alturaDoRodape = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--altura-do-rodape')) || 0;
 
 type Lugar = ReturnType<typeof ondeFicaABarra>;
 
 export function BarraDaSelecao() {
   const folha = useFolha();
-  const { editor, artigo, workspace, polegar, avisar, selecaoAVista, menu } = folha;
+  const { editor, artigo, workspace, polegar, avisar, menu } = folha;
+  const { mostrou } = folha.barra;
   const raiz = useRef<HTMLDivElement>(null);
   // o lugar fica depois que a barra some, para ela sumir onde estava (o esmaecer), sem voltar ao canto da tela
   const [lugar, setLugar] = useState<Lugar | null>(null);
@@ -180,9 +181,7 @@ export function BarraDaSelecao() {
     };
   }, [medir, visivel, editor]);
 
-  useLayoutEffect(() => {
-    selecaoAVista.current = visivel;
-  }, [visivel, selecaoAVista]);
+  useLayoutEffect(() => mostrou(visivel), [visivel, mostrou]);
 
   const fazer = (acao: Acao) => {
     if (editor.isDestroyed) return;
