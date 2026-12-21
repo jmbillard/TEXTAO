@@ -10,6 +10,7 @@ import { Icone } from './icones';
 import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { Dobra } from './ArtesQueRecolhem';
 import { BotaoDeIncluir, EscolhaDeNome, ListaDeNomes, SeletorDePraca, SugestoesEmBotoes, type DadosClaquete } from './pecas';
+import './claquete.css';
 
 const SEM_NOMES = () => [];
 const nomesDasAtracoes = () => programasConhecidos().map((p) => p.nome);

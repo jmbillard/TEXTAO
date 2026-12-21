@@ -1051,17 +1051,6 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .pracas input:focus { border-style: solid; border-color: var(--tinta3); }
 .corpo { padding-top: 22px; }
 
-/* claquete: é um objeto, as cores não mudam com o tema */
-.claquete { border-radius: 12px; overflow: hidden; background: #171614; color: #f4f1ea; box-shadow: var(--claquete-borda), var(--sombra-folha); flex-shrink: 0; }
-.claquete .ripa { height: 22px; background: linear-gradient(115deg, #171614 0 20%, #1fa64a 20% 29%, #f5d400 29% 38%, #19a3e6 38% 47%, #e5262b 47% 56%, #fff 56% 65%, #bdbab3 65% 74%, #7d7a74 74% 83%, #3d3b37 83% 92%, #171614 92%); border-bottom: 3px solid #171614; box-shadow: 0 1px 0 #3a3833; }
-.campo-c { display: block; padding: 9px 0 8px; border-bottom: 1px solid rgb(244 241 234 / 30%); min-width: 0; }
-.campo-c small { display: block; font: 600 9.5px var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: rgb(244 241 234 / 62%); margin-bottom: 3px; }
-.campo-c div, .campo-c input, .campo-c .campo-data button { font: 500 14px/1.4 var(--sans); color: #f4f1ea; overflow-wrap: anywhere; }
-.campo-c input { width: 100%; border: 0; background: none; padding: 0; outline: 0; border-bottom: 1px dashed transparent; }
-.campo-c input:hover, .campo-c input:focus { border-bottom-color: rgb(244 241 234 / 45%); }
-.campo-c input::placeholder, .campo-c .campo-data button.vago { color: var(--claquete-falta); opacity: 1; }
-.campo-c .campo-data button { border-bottom: 1px dashed transparent; }
-.campo-c .campo-data button:hover { border-bottom-color: rgb(244 241 234 / 45%); }
 
 /* lista de artes */
 .cab-artes { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
@@ -1137,91 +1126,6 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .bloco-que-recolhe > .artes-dobra > div { border-radius: 0 0 13px 13px; }
 @media (max-width: 600px) { .bloco-que-recolhe > .hoje-bloco-cabeca h2.titulo-da-agenda { font-size: 22px; } }
 
-/* #460: a claquete que recolhe, a mesma na folha de escrita e na revisão (as opções `escrita` e `revisao` da `Claquete`):
-   "CLAQUETE" com a seta, o nome e, recolhida, o resumo de uma linha; aberta, os campos em duas colunas */
-.claquete .quadro { padding: 2px 16px 12px; }
-/* a dobra dos campos corta só enquanto anda: aberta e parada, as listas (a Atração, o Redator) e o balão do "+ cadastrar"
-   saem da claquete sem corte, e o foco da busca não rola os campos para fora. O corte volta na hora de recolher. */
-.claquete .quadro > .artes-dobra:not([data-dobrada]) > div { overflow: visible; transition: overflow 0s var(--dobra); transition-behavior: allow-discrete; }
-.claquete .campo-c.nome { border-bottom-color: transparent; transition: border-color var(--dobra) var(--suave); }
-.claquete:not([data-recolhida]) .campo-c.nome { border-bottom-color: color-mix(in srgb, currentColor 30%, transparent); }
-.claquete-cabeca { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 24px; cursor: pointer; }
-.claquete-cabeca small { margin: 0; }
-.claquete-cabeca > svg { flex: none; margin-left: auto; opacity: 0.62; transform: rotate(180deg); transition: transform var(--dobra) var(--suave), opacity var(--rapido) var(--suave); }
-.claquete-cabeca:hover > svg { opacity: 1; }
-.claquete[data-recolhida] .claquete-cabeca > svg { transform: none; }
-.claquete-cabeca:focus-visible { outline: 2px solid var(--claquete-falta); outline-offset: 2px; border-radius: 4px; }
-.claquete-resumo-na-cabeca { flex: 1; min-width: 0; font: 500 14px/1.3 var(--sans); overflow-wrap: anywhere; }
-.claquete-nome { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; padding-top: 2px; }
-/* o nome da chamada em sans normal, como os outros valores da claquete (o redator da escrita fica no mono) */
-.claquete-nome-texto { min-width: 0; font: 500 14px/1.3 var(--sans); overflow-wrap: anywhere; }
-.claquete-nome-texto.vago { font: 500 14px/1.3 var(--sans); color: var(--claquete-falta); }
-/* a claquete trocada pela atração escolhida (19/12/2026): sublinhada em tracejado, na cor do que pede atenção */
-.claquete-nome-texto.trocada { text-decoration: underline dashed var(--claquete-falta); text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
-.claquete-da-escrita .claquete-trocar { color: inherit; opacity: 0.62; font: 500 12.5px var(--sans); }
-.claquete-da-escrita .claquete-trocar:is(:hover, :focus-visible) { opacity: 0.92; }
-/* na revisão, o nome se corrige ali: o campo na letra dos outros valores */
-.claquete-da-revisao .campo-c .claquete-nome-campo { flex: 1; min-width: 0; font: 500 14px/1.3 var(--sans); letter-spacing: 0; }
-.claquete-da-revisao .claquete-nome-campo:focus-visible { outline: 2px solid var(--claquete-falta); outline-offset: 2px; border-radius: 4px; }
-.claquete-resumo { margin: 0; padding-top: 6px; font: 500 12.5px/1.35 var(--sans); opacity: 0.72; overflow-wrap: anywhere; }
-.claquete-campos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 14px; }
-.claquete-campos > .campo-c.largo { grid-column: 1 / -1; }
-/* a linha vai em cima de cada campo, menos na primeira linha da grade (o primeiro campo e, se os dois primeiros dividem a
-   linha, o segundo): ela começa sempre no primeiro campo, então o fio entre as linhas nunca depende de quem fecha a grade */
-.claquete-campos > .campo-c { border-bottom: 0; border-top: 1px solid rgb(244 241 234 / 30%); }
-.claquete-campos > .campo-c:first-child, .claquete-campos > .campo-c:first-child:not(.largo) + .campo-c:not(.largo) { border-top: 0; }
-.claquete-campos > .campo-c:last-child { padding-bottom: 2px; }
-.claquete-campos .vago { color: var(--claquete-falta); }
-.claquete-redator { font-family: var(--mono) !important; font-weight: 600 !important; }
-.claquete-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 32px; }
-.claquete-palpite { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--claquete-falta); font: 700 14px/1 var(--mono); cursor: pointer; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--claquete-falta) 45%, transparent); }
-.claquete-palpite:hover { background: color-mix(in srgb, var(--claquete-falta) 12%, transparent); }
-.claquete-palpite:focus-visible { outline: 2px solid var(--claquete-falta); outline-offset: 1px; }
-.campo-c[data-palpite] .escolha-no-balao { color: var(--claquete-falta); }
-/* o selo da classificação no padrão da lei: o quadrado na cor da faixa, com a idade */
-.selo-da-classificacao { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 4px; font: 800 12px/1 var(--sans); color: var(--selo-tinta); }
-.selo-da-classificacao[data-selo='Livre'] { background: var(--selo-livre); }
-.selo-da-classificacao[data-selo='A10'] { background: var(--selo-a10); }
-.selo-da-classificacao[data-selo='A12'] { background: var(--selo-a12); color: var(--selo-a18); }
-.selo-da-classificacao[data-selo='A14'] { background: var(--selo-a14); }
-.selo-da-classificacao[data-selo='A16'] { background: var(--selo-a16); }
-.selo-da-classificacao[data-selo='A18'] { background: var(--selo-a18); box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 40%, transparent); }
-/* no celular, recolhida, só a cabeça com o resumo; aberta, os campos numa coluna */
-@media (max-width: 600px) {
-  .claquete-campos { grid-template-columns: minmax(0, 1fr); }
-  .claquete-cabeca { min-height: 44px; }
-  /* aberta, cada campo é uma linha de toque, o nome à esquerda e o valor na ponta com a seta; a praça e a duração
-     abrem a folha que sobe. A ordem é a mesma do computador nas duas claquetes */
-  .claquete .quadro { padding: 2px 0 6px; }
-  .claquete .campo-c.nome { padding-inline: 14px; }
-  .claquete .claquete-campos > .campo-c { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; box-sizing: border-box; margin: 0; padding: 6px 14px; border: 0; box-shadow: 0 -1px 0 color-mix(in srgb, currentColor 18%, transparent); }
-  .claquete .claquete-campos > .campo-c > small { margin: 0; font: 400 14px var(--sans); letter-spacing: 0; text-transform: none; opacity: 0.72; }
-  .claquete .claquete-campos > .campo-c > :not(small) { min-width: 0; text-align: right; font: 600 15px/1.3 var(--sans); }
-  .claquete-da-escrita .claquete-campos > .campo-c[data-palpite] { background: color-mix(in srgb, var(--claquete-falta) 14%, transparent); }
-  .claquete-da-escrita .claquete-redator { font-family: var(--sans) !important; }
-  .claquete-da-escrita .claquete-linha { justify-content: flex-end; min-height: 0; }
-  .claquete-linha-de-toque { all: unset; display: flex; align-items: center; gap: 6px; min-width: 0; cursor: pointer; }
-  .claquete-linha-de-toque::after { content: ''; position: absolute; inset: 0; }
-  .claquete-linha-de-toque:focus-visible { outline: 2px solid var(--claquete-falta); outline-offset: 2px; border-radius: 4px; }
-  .claquete-linha-de-toque > svg { flex: none; opacity: 0.6; }
-  .claquete-linha-de-toque .claquete-nome-texto { font: 600 15px/1.3 var(--sans); }
-  /* o seletor sem a pílula: o valor e a seta, e a linha inteira é o alvo */
-  .claquete .claquete-campos .escolha-no-balao-caixa.seletor-de-praca { position: static; }
-  /* a linha inteira é o alvo (52 px), como na praça: a exibição, a atração e o redator respondem fora do texto também;
-     o que fica por cima (o "+ cadastrar", o palpite, a pergunta da key) segue com o seu toque */
-  .claquete .claquete-campos :is(.campo-data, .linha-atracao, .escolha-nome, .cu-pessoa-lugar) { position: static; }
-  .claquete .claquete-campos :is(.campo-data > button, .escolha-nome-valor:not([aria-hidden]), .cu-pessoa)::after { content: ''; position: absolute; inset: 0; }
-  .claquete .claquete-campos :is(.cadastrar-c, .palpite, .escolher, .qual-atracao-c) { position: relative; z-index: 1; }
-  /* a lista de nomes (a atração, o redator) se prende à linha: abre embaixo dela, na largura da claquete */
-  .claquete .claquete-campos .escolha-nome-menu { left: 8px; right: 8px; width: auto; max-width: none; }
-  .claquete .claquete-campos .escolha-no-balao-caixa.seletor-de-praca .escolha-no-balao { height: auto; min-width: 0; gap: 6px; padding: 0; border: 0; background: none; font: 600 15px var(--sans); letter-spacing: 0; }
-  .claquete .claquete-campos .escolha-no-balao-caixa.seletor-de-praca .escolha-no-balao::after { content: ''; position: absolute; inset: 0; }
-  .claquete .claquete-campos .escolha-no-balao-caixa.seletor-de-praca .escolha-no-balao svg { transform: rotate(-90deg); }
-  .claquete .claquete-campos .escolha-no-balao-caixa.seletor-de-praca .escolha-no-balao:is(:hover, :focus, [aria-expanded='true']) { background: none; box-shadow: none; outline: 0; }
-  .claquete .claquete-campos > .campo-c:has(.escolha-no-balao:is([aria-expanded='true'], :focus-visible)) { background: color-mix(in srgb, currentColor 8%, transparent); }
-  .claquete-da-escrita .claquete-campos .claquete-palpite { position: relative; z-index: 1; }
-}
-@media (prefers-reduced-motion: reduce) { .claquete-cabeca > svg, .claquete .campo-c.nome { transition: none; } }
 
 @media (prefers-reduced-motion: reduce) {
   .artes-que-recolhem, .cab-que-recolhe, .cab-que-recolhe b, .cab-que-recolhe .chev svg, .artes-dobra, .artes-dobra[data-dobrada], .artes-que-recolhem[data-recolhida] .artes-dobra, .bloco-que-recolhe > .artes-dobra > div { transition: none; }
@@ -2020,12 +1924,6 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
 /* 19/12/2026 (Jean: "texto livre ou dropdown, sem meio termo"): o texto livre com autocompletar (a atração e o
    redator, a `ListaDeNomes` no campo) é a caixa reta; o dropdown (a praça, a duração e a classificação) é a pílula com a seta.
    Nenhum pontilhado embaixo. */
-/* a claquete da escrita: a linha embaixo da atração inteira, e a duração e a classificação lado a lado (Jean, 19/12):
-   sem o vão entre as colunas, cada linha divide a claquete de ponta a ponta; o vão vira o respiro da coluna da direita */
-@media (min-width: 601px) {
-  .claquete-da-escrita .claquete-campos { column-gap: 0; }
-  .claquete-da-escrita .claquete-campos > .campo-c:not(.largo) + .campo-c:not(.largo):nth-child(odd) { padding-left: 14px; }
-}
 .campo-c .escolha-nome-menu, .escolha-nome-menu {
   position: absolute; top: calc(100% + 8px); left: -12px; z-index: 60; width: 260px; max-width: 80vw;
   background: var(--cartao); color: var(--tinta); border-radius: 12px; box-shadow: var(--sombra-menu); padding: 8px;
@@ -2042,23 +1940,9 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
 .escolha-nome-menu li .atual { font: 600 10px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
 .escolha-nome-menu li.livre { color: var(--tinta2); font-style: italic; border-top: 1px dashed var(--regua); border-radius: 0 0 7px 7px; margin-top: 4px; }
 .escolha-nome-menu li.nada { color: var(--tinta3); cursor: default; }
-/* o nome livre (a claquete, a atração e o redator da escrita, 19/12/2026): texto puro sobre a claquete preta, na mesma
-   letra dos outros valores, sem caixa e sem tracejado (Jean: "era para tirar o pontilhado, nada de campos em volta");
-   a lista de sugestões é a do menu de escolher, sem a busca */
-/* o seletor leva o .campo-c input junto: sem ele, a regra dos campos da claquete (a borda tracejada embaixo) vencia */
-.campo-c input.nome-livre-campo, .nome-livre-campo { display: block; width: 100%; box-sizing: border-box; height: auto; padding: 0; border: 0; border-radius: 0; background: none; outline: 0;
-  font: 500 14px/1.4 var(--sans); color: inherit; cursor: text; }
-.campo-c input.nome-livre-campo::placeholder, .nome-livre-campo::placeholder { color: var(--claquete-falta); }
-/* a claquete escrita na própria claquete (19/12/2026); a que a atração escolhida troca fica na cor do que pede atenção */
-.claquete-nome .claquete-nome-livre { flex: 1; }
-.campo-c input.claquete-nome-livre.trocada, .claquete-nome-livre.trocada { color: var(--claquete-falta); }
-.nome-livre-menu { padding: 6px; }
 .escolha-nome-limpar { display: block; width: 100%; margin-top: 6px; padding: 8px 10px 4px; border: 0; border-top: 1px solid var(--regua); background: none; text-align: left;
   font: 500 12.5px var(--sans); color: var(--tinta3); cursor: pointer; }
 .escolha-nome-limpar:hover { color: var(--perigo); }
-/* o menu de escolher passa da claquete: ela não corta mais o que sai dela; a ripa guarda os cantos */
-.claquete { overflow: visible; }
-.claquete .ripa { border-radius: 12px 12px 0 0; }
 .campo-c .escolha-nome-menu input::placeholder { color: var(--tinta3); }
 /* o editor fica na metade da direita: o menu abre para a esquerda, sem sair da tela */
 /* mandar para o Trello direto da lateral do editor */
@@ -2482,9 +2366,6 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 .atracao-c .qual-atracao-c { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 2px 6px; flex: 0 1 auto; }
 .atracao-c .qual-atracao-c small { font: 500 11px var(--sans); color: rgb(244 241 234 / 65%); }
 .atracao-c .qual-atracao-c .ligar-sug { font-size: 19px; }
-/* o "+ cadastrar" da atração (o `BotaoDeIncluir`) e a praça no seletor compacto (#343, o `EscolhaNoBalao`), na claquete */
-.claquete .cadastrar-c { padding: 0; color: rgb(244 241 234 / 65%); font: 500 12px var(--sans); }
-.claquete .cadastrar-c:hover, .claquete .cadastrar-c:focus-visible { color: #f4f1ea; }
 /* O `SeletorDePraca` (#343, #401, #435), o dropdown padrão da praça, um desenho só onde a praça de um roteiro se
    escolhe (a claquete da revisão e a folha de escrita): a sigla em negrito e a setinha no contorno fino, sem fundo. Só a
    tinta muda com o fundo (as `--praca-*`): a do papel por padrão, a clara na claquete preta. */
@@ -2499,8 +2380,6 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 .escolha-no-balao-caixa.seletor-de-praca[data-atencao] .escolha-no-balao svg { color: var(--falta); }
 /* no celular, o desenho de sempre com o alvo de dedo (44 px) */
 @media (max-width: 600px) { .escolha-no-balao-caixa.seletor-de-praca .escolha-no-balao { height: 44px; min-width: 72px; } }
-/* na claquete preta, a tinta clara */
-.claquete .praca-c { --praca-tinta: #f4f1ea; --praca-borda: rgb(244 241 234 / 34%); --praca-seta: rgb(244 241 234 / 60%); --praca-fundo-ativo: rgb(244 241 234 / 12%); --praca-borda-ativa: rgb(244 241 234 / 55%); }
 @media (max-width: 640px) { .pular { display: none; } }
 /* pendências no alto do cartão de artes, com um separador antes da lista */
 .cartao > .pendencias-editor { margin-bottom: 4px; }
@@ -2952,12 +2831,6 @@ html.com-cursor-meu { min-height: 100%; }
 .balao-topo .ligar-sug { font-size: 20px; }
 .balao-ligar .escolha-nome-menu.menu-ligar { position: static; width: auto; max-width: none; padding: 0; background: none; box-shadow: none; animation: none; }
 .balao-carregando { margin: 4px 6px 6px; color: var(--tinta3); font-size: 12.5px; }
-/* na claquete, o balão se prende à linha da atração e encosta na borda direita do cartão. Preso ao "cadastrar", ele
-   passava 55px da coluna da direita do editor; a coluna rola (overflow-y), então rolava também para o lado quando a
-   busca do balão ganhava o foco, e a ficha e os cartões de baixo ficavam cortados à esquerda. */
-.claquete .linha-atracao { position: relative; }
-.claquete .ancora-balao { position: static; }
-.claquete .balao-ligar { left: auto; right: 0; }
 /* a vaga que tem um balão aberto fica por cima das vizinhas (a animação das vagas isola cada uma numa camada) */
 .vaga-y:has(.balao-ligar, .escolha-nome-menu, .menu-ligar) { position: relative; z-index: var(--camada-vaga-aberta); }
 .balao-topo input.key { border-color: var(--regua-forte); box-shadow: none; }
@@ -3660,17 +3533,6 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .redator-palpite .escolha-nome-valor.vago .duvida { color: var(--falta); }
 .redator-palpite .botao-texto.escolher { font-size: 12.5px; }
 
-/* na claquete (o quadro escuro): o amarelo dos ??? e o motivo na linha de baixo */
-.claquete .troca { display: grid; width: 100%; }
-.claquete .palpite .sug { color: var(--claquete-falta); font-size: 21px; }
-.claquete .palpite .sug:hover { color: color-mix(in srgb, var(--claquete-falta) 55%, currentColor); }
-.claquete .palpite .sug::before { background: rgb(244 241 234 / 62%); }
-.claquete .palpite .motivo { color: rgb(244 241 234 / 62%); font-size: 15px; }
-.claquete .palpite .nao { color: rgb(244 241 234 / 62%); }
-.claquete .palpite .nao:hover { color: #ef9a8c; }
-.claquete .carimbo { color: #86c9a0; }
-.claquete .troca > .troca-vazio .botao-texto { color: rgb(244 241 234 / 62%); text-decoration-color: rgb(244 241 234 / 30%); }
-.claquete .troca > .troca-vazio .botao-texto:hover { color: #f4f1ea; }
 
 /* o menu do Escolher: os sugeridos em cima, com o motivo à mão */
 .escolha-nome-menu li.grupo { font: 600 9.5px var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--tinta3); padding: 6px 10px 2px; cursor: default; }
@@ -3975,43 +3837,15 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .info-da-revisao .ir-tempo-recolhe { margin: 0; }
 .info-da-revisao .ir-tempo-recolhe > .cu-secao { padding: 6px 0 0; }
 .info-da-revisao .ir-tempo-recolhe .ir-tempo { padding-top: 0; border-top: 0; }
-/* o redator na claquete (#343), com a bolinha */
-.claquete .ir-redator { display: flex; flex-wrap: wrap; align-items: center; gap: 0 2px; min-width: 0; margin-left: -3px; }
-.claquete .ir-redator .cu-pessoa { height: 28px; padding-right: 7px; font-size: 13.5px; color: #f4f1ea; }
-.claquete .ir-redator .cu-pessoa:hover, .claquete .ir-redator .cu-pessoa[aria-expanded='true'] { background: rgb(244 241 234 / 12%); }
-/* o "você" na claquete escura: o laranja vivo (o --ultra-tinta é para o papel claro) */
-.claquete .ir-redator .cu-pessoa.voce .cu-nome { color: var(--ultra); }
-.claquete .ir-redator .vazio-a-mao { color: rgb(244 241 234 / 62%); padding-left: 3px; font-size: 13.5px; line-height: 1.5; }
-.claquete .ir-redator .escolha-nome-valor { font: 500 13.5px/1.4 var(--sans); color: #f4f1ea; border-bottom: 1px dashed transparent; }
-.claquete .ir-redator .escolha-nome-valor:hover, .claquete .ir-redator .escolha-nome-valor[aria-expanded='true'] { border-bottom-color: rgb(244 241 234 / 45%); }
-.claquete .ir-redator .escolha-nome-valor.vago .duvida { color: var(--claquete-falta); }
-.claquete .ir-redator .escolha-nome { flex: 1; min-width: 0; }
-/* o palpite do redator (#463): na célula estreita, a mesma letra das outras (13,5 px), o nome e o motivo quebram dentro da caixa */
-.claquete .ir-redator .palpite { grid-template-columns: minmax(0, 1fr) auto; max-width: 100%; }
-.claquete .ir-redator .palpite .sug { font-size: 13.5px; line-height: 1.4; text-align: left; white-space: normal; overflow-wrap: break-word; min-width: 0; }
-.claquete .ir-redator .palpite .motivo { font-size: 12px; line-height: 1.3; white-space: normal; overflow-wrap: anywhere; }
-.claquete .ir-redator .cu-pessoa { max-width: 100%; min-width: 0; }
-.claquete .ir-redator .cu-pessoa .cu-nome { min-width: 0; overflow-wrap: anywhere; }
 /* o redator sem nome (#240): a bolinha tracejada e "escolher" */
 .ir-escolher-redator { display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0; padding-left: 3px; }
 .cu-bolinha.vaga { background: none !important; border: 1.5px dashed var(--regua-forte); }
-.claquete .ir-redator .escolher-vago { color: rgb(244 241 234 / 62%); border-bottom: 1px dashed rgb(244 241 234 / 45%); }
 .cu-balao-pe .cu-trocar { color: var(--tinta); }
 .cu-balao-pe:has(.cu-trocar + .cu-tirar) { display: flex; gap: 14px; }
 .ir-alteracoes { padding-top: 10px; border-top: 1px solid var(--regua); }
 .ir-alteracoes .cab-artes { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 @media (max-width: 600px) {
   .pagina.editor .topo .aberto-voltar { min-height: 44px; padding-right: 4px; }
-  .claquete .ir-redator .cu-pessoa { height: 36px; }
-  /* a claquete da revisão no celular: o que se digita em 16 px (o celular não amplia a tela no foco), cada valor na
-     ponta da linha, e a pergunta da key em conflito quebra embaixo do rótulo */
-  .claquete-da-revisao .campo-c :is(.claquete-nome-campo, .campo-data button, .escolha-nome-valor, .escolha-nome-menu input) { font-size: 16px; }
-  .claquete-da-revisao .campo-c .claquete-nome-campo { text-align: right; }
-  .claquete-da-revisao .claquete-campos > .atracao-c { flex-wrap: wrap; }
-  .claquete-da-revisao .atracao-c .linha-atracao { flex: 1; justify-content: flex-end; margin-top: 0; }
-  .claquete-da-revisao .atracao-c .linha-atracao > :first-child { flex: 0 1 auto; }
-  .claquete-da-revisao .atracao-c .linha-atracao:has(> .qual-atracao-c) { flex-basis: 100%; justify-content: flex-start; padding-bottom: 4px; text-align: left; }
-  .claquete-da-revisao .claquete-campos .ir-redator { justify-content: flex-end; margin-left: 0; }
 }
 
 /* a proteção de erro por tela (#266): o cartão de aviso no lugar da tela que caiu, com a barra do topo em cima */
@@ -4034,5 +3868,4 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   /* o seletor Texto · Colunas · Folha guarda a cara e ganha a área de toque em cima e embaixo */
   .escrita-ver .segmento button { position: relative; }
   .escrita-ver .segmento button::after { content: ''; position: absolute; inset: -8px 0; }
-  .claquete-cabeca { min-height: 44px; }
 }

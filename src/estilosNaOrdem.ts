@@ -6,6 +6,8 @@
 
    CSS novo de uma peça entra aqui, no ponto em que deve valer (o teste `tests/ordem-do-css.test.ts` confere que todo
    .css importado em src/ui está nesta lista). O do visor de .docx fica fora: desce com ele. */
+// a claquete (#619, saiu do estilos.css): a primeira, logo depois do estilos.css e do estilosVisuais.css
+import './ui/claquete.css';
 import './ui/linkQuebrado.css';
 import './ui/enfeites.css';
 import './ui/configuracao.css';

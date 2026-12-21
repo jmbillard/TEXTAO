@@ -9,7 +9,8 @@ export interface ExcecaoDeArquivo {
 
 /** Cor literal (hex, rgb, hsl) fora da definição dos tokens de `estilos.css` e `estilosVisuais.css`, por arquivo. */
 export const CORES_SOLTAS_CONHECIDAS: Record<string, ExcecaoDeArquivo> = {
-  'src/estilos.css': { max: 102, motivo: 'regras com cor própria: a folha branca fixa dos textos do documento (#fff, #111), a ripa colorida da claquete, o texto #fff sobre o --ultra e o desenho dos .mini; migrar para tokens aos poucos' },
+  'src/estilos.css': { max: 60, motivo: 'regras com cor própria: a folha branca fixa dos textos do documento (#fff, #111), o texto #fff sobre o --ultra e o desenho dos .mini; migrar para tokens aos poucos' },
+  'src/ui/claquete.css': { max: 42, motivo: 'a claquete é um objeto preto com a ripa colorida: as cores não mudam com o tema (saiu do estilos.css no #619, com as cores de antes)' },
   'src/estilosVisuais.css': { max: 67, motivo: 'a paleta de cada estilo visual (Gradientes, Careta, Retrô, Cyberpunk) vive nas regras do estilo, fora de variáveis' },
   'src/ui/cursores.tsx': { max: 73, motivo: 'as cores dos cursores de cada pessoa e os desenhos dos cursores (a paleta de quem escreve junto não é a do tema)' },
   'src/ui/etiquetaDaCampanha.css': { max: 18, motivo: 'a paleta das etiquetas de campanha (uma cor por campanha, a mesma nos dois temas)' },
