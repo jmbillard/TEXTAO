@@ -41,7 +41,7 @@
    da folha, depois da lateral (como no protótipo) */
 @media (max-width: 999.98px) {
   .pagina-escrita:not(.modo-folha) .escrita > .escrita-lado[data-edicao] > * { order: -2; }
-  .pagina-escrita:not(.modo-folha) .escrita > .escrita-lado[data-edicao] > .claquete-da-escrita { order: -1; }
+  .pagina-escrita:not(.modo-folha) .escrita > .escrita-lado[data-edicao] > .vaga-y:has(> .vaga-dentro > .claquete-da-escrita) { order: -1; }
 }
 
 /* O tamanho do arquivo adicionado (19/12/2026), depois do nome; o adicionar arquivo no fim da lista, que também

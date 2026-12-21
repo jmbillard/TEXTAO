@@ -272,7 +272,7 @@ async function aMarinaEscreve(navegador, url) {
 async function aLateralParada(navegador, url, id) {
   const { ctx, p, erros } = await entrar(navegador, url, `#/roteiros/${id}`, MARINA, { viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
   await p.waitForSelector('.escrita-lado .claquete-da-escrita');
-  const lado = await p.locator('.escrita-lado > *').evaluateAll((es) => es.map((e) => e.className));
+  const lado = await p.locator('.escrita-lado > .vaga-y > .vaga-dentro > *').evaluateAll((es) => es.map((e) => e.className));
   assert.match(lado[0], /claquete-da-escrita/, 'a claquete no topo da lateral');
   assert.match(lado[1], /cartao-do-tempo/, 'o Tempo logo depois');
   assert.match(lado[2], /material-do-roteiro/, '#460: os Arquivos depois do Tempo');

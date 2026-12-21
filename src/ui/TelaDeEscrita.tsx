@@ -48,7 +48,7 @@ import { MandarDaFolha, type LinhaDoMandar } from './ResumoDoMandar';
 import { ProgressoDaClaquete } from './ProgressoDaClaquete';
 import type { IdDoCampoDaClaquete } from '../modelo/progressoDaClaquete';
 import { ContextoDaFolha, type FolhaAberta, type IdDaLista } from './folha/folhaAberta';
-import { useEstadoDaFolha } from './folha/estadoDaFolha';
+import { useEstadoDaFolha, visaoInicial } from './folha/estadoDaFolha';
 import { DockDoEditor } from './folha/DockDoEditor';
 import { DecupagemNaFolha, PecasNoFimDaFolha, PecasPorCimaDaFolha } from './folha/PecasDaFolha';
 import { TextSelection } from '@tiptap/pm/state';
@@ -254,8 +254,9 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   const decupagemNaPagina = useDecupagemNaPagina();
   // ver (#193): a visão (texto ou colunas) e a Folha (#231, antes o modo limpo) são de cada um, não do roteiro
   // #460: a edição lê o último aprovado no texto corrido, como quem escreve (antes, #197, abria nas colunas)
-  const visaoInicial: Visao = 'texto';
-  const [visao, setVisao] = useState<Visao>(visaoInicial);
+  // o roteiro que abre no workspace Decupagem (o "Seguir para a decupagem" da etapa, ou o guardado) já abre nas Colunas
+  const [visaoDeComeco] = useState(() => visaoInicial(inicial.id, celular));
+  const [visao, setVisao] = useState<Visao>(visaoDeComeco);
   // #460: quem aprova abre o roteiro em aprovação na Folha, para ler (o Sair da Folha volta à escrita); só ao abrir
   const { naFolha, alternar: alternarFolha } = useExibicaoFolha(!envio && !!inicial.podeAprovar && inicial.aprovacao?.estado === 'em-aprovacao');
   // o Roteiro aberto (#482): a sala ao vivo (#191), a gravação e o editor, montado pela peça única. A sala só existe com
@@ -284,7 +285,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         // o teclado da escrita (#190) vem antes do da revisão: o "/", o Tab nos tipos, o Ctrl+U no trecho, as fichas
         Escrita.configure({ ponte: () => ({ ...ponte.current, enviar: enviarPelaTecla.current }), programa: () => metaDeAgora().programa }),
         // as colunas (#193): o lugar de cada trecho na grade vídeo | áudio, só decoração sobre o mesmo documento
-        Colunas.configure({ inicial: visaoInicial }),
+        Colunas.configure({ inicial: visaoDeComeco }),
         Teclado.configure({ programa: () => metaDeAgora().programa }),
         // colar do Word no meio do texto (#195): linha a linha, com a arte inteira já do tipo arte
         ColagemNaEscrita,
@@ -334,7 +335,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   // a Decupagem (#460): de 1000 px para cima, um cartão na lateral, com a claquete e os outros cartões sempre à vista;
   // abaixo, na folha que sobe pelo "···"
   const decupagemNaLateral = decupagemNaPagina && !celular && !naFolha;
-  const estadoDaFolha = useEstadoDaFolha({ editor, roteiro: inicial.id, artigo, visao, trocarVisao, naFolha, celular, comDecupagem: decupagemNaLateral || (!!envio && !!editor), comClaquete: true });
+  const estadoDaFolha = useEstadoDaFolha({ editor, roteiro: inicial.id, artigo, visao, trocarVisao, naFolha, celular, comDecupagem: decupagemNaLateral || (!!envio && !!editor), comClaquete: true, edicao: !!envio, decupagemNaLateral });
   const metaDeAgora = () => nucleo.ler().meta;
   // o título é a claquete (#460): as que já existem, para o autocompletar e o "a partir do último" da folha vazia
   const claquetes = useClaquetesDoTitulo(escreve);

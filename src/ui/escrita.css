@@ -158,7 +158,11 @@ button.convite-da-folha-saida { color: var(--tinta); }
 /* o minimapa gruda na mesma altura da lateral (16 px): com o 72 px da revisão, no meio da rolagem cada coluna ficava
    numa altura (Jean, 19/12) */
 .pagina-escrita .minimapa-roteiro { top: 16px; }
-.escrita-lado { position: sticky; top: 16px; min-width: 0; display: flex; flex-direction: column; gap: 14px; animation: entrar-suave 0.4s 0.2s var(--suave) both; }
+.escrita-lado { position: sticky; top: 16px; min-width: 0; display: flex; flex-direction: column; gap: 14px; --vaga-gap: 14px; animation: entrar-suave 0.4s 0.2s var(--suave) both; }
+/* cada lista da lateral numa vaga (#612): ela abre e fecha quando a Dock mostra ou esconde a lista. Os envios são dois
+   cartões numa vaga só, com o mesmo vão; sem envio nenhum, a vaga deles não ocupa lugar */
+.escrita-lado > .vaga-y > .vaga-dentro { display: flex; flex-direction: column; gap: 14px; }
+.escrita-lado > .vaga-y:has(> .vaga-dentro:empty) { display: none; }
 /* a lateral cabe entre o alto da janela e o rodapé (o `useColunaQueCabe` mede `--coluna-maxima`) e rola por dentro,
    como a da revisão: a barra numa faixa só dela, à direita dos cartões, longe dos cantos arredondados, transparente
    até o mouse passar ou o foco entrar; o recuo de 2 px guarda o contorno da claquete. A faixa tem 10 px ou a largura da
@@ -186,8 +190,8 @@ button.convite-da-folha-saida { color: var(--tinta); }
   .escrita { grid-template-columns: minmax(0, 1fr); }
   .escrita-lado { position: static; }
   /* com a gaveta das listas (a grade média da Dock), a lateral fica inteira, por cima da folha */
-  .pagina-escrita:not(.modo-folha) .escrita:not([data-pr-gaveta]) > .escrita-lado:has(> .claquete-da-escrita) { display: contents; }
-  .escrita > .escrita-lado > .claquete-da-escrita { order: -1; }
+  .pagina-escrita:not(.modo-folha) .escrita:not([data-pr-gaveta]) > .escrita-lado:has(> .vaga-y > .vaga-dentro > .claquete-da-escrita) { display: contents; }
+  .escrita > .escrita-lado > .vaga-y:has(> .vaga-dentro > .claquete-da-escrita) { order: -1; }
 }
 
 /* a cor de cada tipo: o rótulo da margem, o selo dos menus e o texto do trecho */
@@ -420,7 +424,7 @@ footer.rodape-da-escrita {
   .margem-dos-tipos { display: none; }
   .escrita-lado { padding: 0 12px; }
   /* a lateral desmanchada (display: contents): os cartões dela ficam com as bordas dos outros, a 12 px da tela */
-  .pagina-escrita:not(.modo-folha) .escrita > .escrita-lado:has(> .claquete-da-escrita) > * { width: auto; margin-inline: 12px; }
+  .pagina-escrita:not(.modo-folha) .escrita > .escrita-lado:has(> .vaga-y > .vaga-dentro > .claquete-da-escrita) > * { width: auto; margin-inline: 12px; }
   .menu-do-tipo { min-width: 0; width: min(320px, calc(100vw - 24px)); }
   .menu.menu-da-barra { width: min(360px, calc(100vw - 24px)); }
   .menu.menu-da-barra.menu-do-comentario { width: calc(100vw - 24px); min-width: 0; }

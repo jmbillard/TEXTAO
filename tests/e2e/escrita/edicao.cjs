@@ -70,8 +70,9 @@ async function entrar(navegador, url, { tema = 'light', celular = false, largura
   p.on('pageerror', (e) => erros.push(String(e)));
   await p.goto(`${url}#/roteiros/${ID}/envio`);
   await p.waitForSelector('.folha-escrita:not(.chegando) .texto-escrita');
-  // #610: até 1180 px (fora do celular), as listas ficam na gaveta da Dock, fechada de começo
-  await p.waitForSelector('.material-do-roteiro', { state: !celular && largura <= 1180 ? 'attached' : 'visible' });
+  // #610: até 1180 px (fora do celular), as listas ficam na gaveta da Dock, fechada de começo (#612: a lateral desenha
+  // só as listas à vista)
+  await p.waitForSelector(!celular && largura <= 1180 ? 'main.escrita[data-pr-gaveta]' : '.material-do-roteiro', { state: 'attached' });
   return { ctx, p, erros };
 }
 const capturar = async (p, nome, inteira = false) => {
@@ -82,7 +83,7 @@ const capturar = async (p, nome, inteira = false) => {
 };
 /** Os cartões à vista na lateral, na ordem da tela (de cima para baixo), sem o número da conta. */
 const titulosDaLateral = (p) =>
-  p.locator('.escrita-lado > *').evaluateAll((els) =>
+  p.locator('.escrita-lado > .vaga-y > .vaga-dentro > *').evaluateAll((els) =>
     els
       .filter((e) => e.getBoundingClientRect().height > 0)
       .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
@@ -162,7 +163,7 @@ async function noCelular(navegador, url, tema) {
   assert.ok((await topo('.material-do-roteiro')) < (await topo('.folha-escrita')), 'o Material vem antes da folha');
   assert.ok((await topo('.decupagem-da-edicao')) < (await topo('.folha-escrita')), 'a decupagem também');
   // como no protótipo: o Material logo depois do aviso; a claquete depois da lateral, colada em cima da folha
-  const ordem = await p.locator('.escrita > *, .escrita > .escrita-lado > *').evaluateAll((els) =>
+  const ordem = await p.locator('.escrita > *, .escrita > .escrita-lado > .vaga-y > .vaga-dentro > *').evaluateAll((els) =>
     els
       .filter((e) => getComputedStyle(e).display !== 'contents' && e.getBoundingClientRect().height > 0)
       .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)

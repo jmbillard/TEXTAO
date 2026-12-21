@@ -35,7 +35,8 @@ main[data-pr-gaveta] > aside.escrita-lado {
   width: min(360px, calc(100vw - 112px)); max-height: none; margin: 0; padding: 4px 6px 16px; box-sizing: border-box;
   overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; animation: pr-gaveta-entra var(--medio) var(--suave) both;
 }
-main[data-pr-gaveta] > aside.escrita-lado > * { grid-column: auto; flex-shrink: 0; box-shadow: var(--sombra-menu); }
+main[data-pr-gaveta] > aside.escrita-lado > * { grid-column: auto; flex-shrink: 0; }
+main[data-pr-gaveta] > aside.escrita-lado > .vaga-y > .vaga-dentro > * { box-shadow: var(--sombra-menu); }
 main[data-pr-gaveta][data-pr-sem-lado] > aside.escrita-lado { display: none; }
 @keyframes pr-gaveta-entra { from { opacity: 0; translate: 16px 0; } }
 @media (prefers-reduced-motion: reduce) { main[data-pr-gaveta] > aside.escrita-lado { animation: none; } }
@@ -55,9 +56,6 @@ main[data-pr-grade='folha'] > .minimapa-trilho { display: none; }
 article > [data-peca-nova='ExpandirAFolha'] { position: absolute; top: 12px; right: 12px; z-index: 7; margin: 0; }
 .pr-expandir { color: var(--tinta3); }
 .pr-expandir[aria-pressed='true'] { color: var(--tinta); }
-
-/* ---------- esconder um cartão da lateral (a vaga fecha pela peça, no style) ---------- */
-aside.escrita-lado > [data-escondida] { display: none; }
 
 /* ---------- o comentário preso na folha ---------- */
 article [data-peca-nova='ComentarioNaFolha'] { position: absolute; inset: 0; z-index: 6; margin: 0; pointer-events: none; }

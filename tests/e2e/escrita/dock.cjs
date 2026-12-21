@@ -67,7 +67,9 @@ async function entrar(nav, url, id, viewport) {
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));
   await p.goto(`${url}#/roteiros/${id}`);
-  await p.waitForSelector('.folha-escrita:not(.chegando) .texto-escrita', { timeout: 20000 });
+  await p.waitForSelector('.folha-escrita:not(.chegando) .texto-escrita', { timeout: 20000 }).catch((e) => {
+    throw new Error(`a folha não abriu (${erros.join(' | ')})`, { cause: e });
+  });
   await p.waitForTimeout(900);
   return { ctx, p, erros };
 }
@@ -133,16 +135,31 @@ async function aprovado(nav, s) {
   confere(revisao.artes && revisao.claquete && revisao.tempo && revisao.envios, `a Revisão deixa a claquete, o Tempo, as Artes e os envios (${JSON.stringify(revisao)})`);
   await capturar(p, 'revisao');
 
-  // a Decupagem (Alt+1) desdobra os Arquivos e a Decupagem, sem rolar nada
+  // a Decupagem (Alt+1) desdobra os Arquivos e a Decupagem, sem rolar nada. Parte da Escrita, já nas Colunas: a troca
+  // da folha (as páginas da Revisão) e a do jeito de ver guardam o lugar da leitura, e isso não é das listas
+  await p.keyboard.press('Alt+2');
+  await parar(p);
+  await p.evaluate(() => document.querySelector('[data-dock-ver="colunas"]').click());
+  await parar(p);
   await p.evaluate(() => {
     scrollTo(0, 0);
     document.querySelector('.escrita-lado').scrollTop = 0;
   });
   await p.waitForTimeout(200);
+  // quem pede para rolar até um cartão da lateral (com tudo já à vista, o pedido não mexe na tela, mas mexeria com o
+  // cartão fora dela)
+  await p.evaluate(() => {
+    window.rolarAteOCartao = 0;
+    const antes = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (...a) {
+      if (this.closest('.escrita-lado')) window.rolarAteOCartao++;
+      return antes.apply(this, a);
+    };
+  });
   await p.keyboard.press('Alt+1');
   await parar(p);
-  const rolagem = await p.evaluate(() => ({ pagina: scrollY, lateral: document.querySelector('.escrita-lado').scrollTop }));
-  confere(rolagem.pagina === 0 && rolagem.lateral === 0, `o Alt+1 não rola a página nem a lateral (${JSON.stringify(rolagem)})`);
+  const rolagem = await p.evaluate(() => ({ pagina: scrollY, lateral: document.querySelector('.escrita-lado').scrollTop, pedidos: window.rolarAteOCartao }));
+  confere(rolagem.pagina === 0 && rolagem.lateral === 0 && rolagem.pedidos === 0, `o Alt+1 não rola a página nem a lateral (${JSON.stringify(rolagem)})`);
   const decupagem = await aVista(p);
   confere(decupagem.decupagem && decupagem.arquivos && !decupagem.artes, `a Decupagem mostra os Arquivos e a Decupagem e esconde as Artes (${JSON.stringify(decupagem)})`);
   await p.keyboard.press('Alt+2');

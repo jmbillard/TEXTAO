@@ -1,14 +1,17 @@
 /* O estado da folha de escrita que as peças dividem (#612): o workspace, as listas da lateral que a Dock mostra e
    esconde, o buscar, o pino do comentário, o minimapa, a Dock e a grade. Mora na `TelaDeEscrita` (o `useEstadoDaFolha`), que passa
    tudo às peças pelo `ContextoDaFolha`. */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { Editor } from '@tiptap/core';
-import { escolhaDaFolha, lembrarFolha } from '../../dados/armazenamento';
+import { escolhaDaFolha, lembrarArtesRecolhidas, lembrarFolha } from '../../dados/armazenamento';
 import type { FolhaDoRoteiro } from '../../modelo/folhaDoRoteiro';
 import type { Visao } from '../../editor/colunas';
 import { trocarAFolha } from '../trocaDaFolha';
 import { useMedia } from '../useMedia';
+import { useRecolhidoNoNavegador } from '../guardadoNoNavegador';
+import { useArtesRecolhidas } from '../ArtesQueRecolhem';
+import { semMovimento } from '../util';
 import type { BuscaDaFolha, IdDaLista, ListasDaFolha, LugarDoMenu, MenuDaFolha } from './folhaAberta';
 import { guardarWorkspace, workspaceGuardado, type Workspace } from './workspaceGuardado';
 import { useDock } from '../Dock';
@@ -18,6 +21,8 @@ import { cabeADock, comMapa, gradeDaFolha } from './gradeDaFolha';
 export const IDS_DAS_LISTAS: readonly IdDaLista[] = ['claquete', 'arquivos', 'tempo', 'artes', 'decupagem'];
 /** As listas escondidas em cada workspace (as outras à vista). */
 export const ESCONDIDAS_NO: Record<Workspace, readonly IdDaLista[]> = { decupagem: ['claquete', 'tempo', 'artes'], escrita: [], revisao: ['arquivos', 'decupagem'] };
+/** As listas que o workspace Decupagem desdobra. */
+const DESDOBRADAS_NA_DECUPAGEM: readonly IdDaLista[] = ['arquivos', 'decupagem'];
 /** O jeito de ver e a folha de cada workspace: a Decupagem nas Colunas; a Revisão nas páginas, quando cabem. */
 export const VER_NO: Record<Workspace, Visao> = { decupagem: 'colunas', escrita: 'texto', revisao: 'texto' };
 const folhaNo = (w: Workspace, comPaginas: boolean): FolhaDoRoteiro => (w === 'revisao' && comPaginas ? 'a4' : 'unica');
@@ -59,13 +64,53 @@ interface Entrada {
   comDecupagem: boolean;
   /** a lateral tem a claquete (a escrita; a edição só lê a dela) */
   comClaquete: boolean;
+  /** a edição, que lê o último aprovado (o Material no lugar dos Arquivos) */
+  edicao: boolean;
+  /** a Decupagem é o cartão da lateral (de 1000 px para cima); sem ele, a do aprovado */
+  decupagemNaLateral: boolean;
 }
 
-/** As listas: as que a Dock escondeu, o pedido de abrir uma e as recolhidas, que a lateral conta. */
-function useListas(gaveta: boolean, presentes: readonly IdDaLista[]) {
+/** O recolhido de cada lista, lembrado neste navegador (as Artes, na preferência da pessoa, como na revisão). A edição
+    tem o Material no lugar dos Arquivos, aberto de começo; a Decupagem da lateral (de 1000 px para cima) e a do aprovado
+    lembram cada uma o seu. */
+function useRecolhidas(edicao: boolean, decupagemNaLateral: boolean) {
+  const claquete = useRecolhidoNoNavegador('promeiro:escrita.claquete');
+  const arquivos = useRecolhidoNoNavegador(edicao ? 'promeiro:escrita.material' : 'promeiro:escrita.arquivos', edicao);
+  const tempo = useRecolhidoNoNavegador('promeiro:escrita.tempo');
+  const naLateral = useRecolhidoNoNavegador('promeiro:escrita.decupagem-na-lateral', true, 'promeiro:escrita.decupagem-ao-lado');
+  const doAprovado = useRecolhidoNoNavegador('promeiro:escrita.decupagem', true);
+  const artes = useArtesRecolhidas(true);
+  const cada: Record<IdDaLista, [boolean, () => void]> = {
+    claquete,
+    arquivos,
+    tempo,
+    artes: [artes, () => void lembrarArtesRecolhidas(!artes, true)],
+    decupagem: decupagemNaLateral ? naLateral : doAprovado,
+  };
+  return cada;
+}
+
+interface OpcoesDasListas {
+  gaveta: boolean;
+  presentes: readonly IdDaLista[];
+  edicao: boolean;
+  decupagemNaLateral: boolean;
+  /** o workspace em que a folha abre: na Decupagem, os Arquivos e a Decupagem abrem desdobrados */
+  workspace: Workspace;
+}
+
+/** As listas da lateral: a Dock esconde e mostra, a cabeça de cada uma recolhe e desdobra, e a lateral desenha só as
+    que estão à vista. */
+function useListas({ gaveta, presentes, edicao, decupagemNaLateral, workspace }: OpcoesDasListas) {
   const [escondidas, setEscondidas] = useState<ReadonlySet<IdDaLista>>(() => new Set(gaveta ? IDS_DAS_LISTAS : []));
-  const [recolhidas, setRecolhidas] = useState<ReadonlySet<IdDaLista>>(() => new Set());
-  const [pedido, setPedido] = useState<{ id: IdDaLista; vez: number } | null>(null);
+  const cada = useRecolhidas(edicao, decupagemNaLateral);
+  const recolhidas: ReadonlySet<IdDaLista> = new Set(IDS_DAS_LISTAS.filter((id) => cada[id][0]));
+  const desdobrar = (id: IdDaLista) => cada[id][0] && cada[id][1]();
+  // a folha que abre no workspace Decupagem: os Arquivos e a Decupagem desdobrados, como quem escolhe a Decupagem
+  useEffect(() => {
+    if (workspace === 'decupagem' && !gaveta) for (const id of DESDOBRADAS_NA_DECUPAGEM) desdobrar(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // a gaveta (P25): ao entrar nela, todas fechadas; ao sair, todas à vista
   const gavetaAntes = useRef(gaveta);
   useEffect(() => {
@@ -73,30 +118,54 @@ function useListas(gaveta: boolean, presentes: readonly IdDaLista[]) {
     gavetaAntes.current = gaveta;
     setEscondidas(new Set(gaveta ? IDS_DAS_LISTAS : []));
   }, [gaveta]);
-  const abrir = useCallback((id: IdDaLista) => {
+  const mostrar = (id: IdDaLista) =>
     setEscondidas((a) => {
       if (!a.has(id)) return a;
       const n = new Set(a);
       n.delete(id);
       return n;
     });
-    setPedido((p) => ({ id, vez: (p?.vez ?? 0) + 1 }));
-  }, []);
-  const alternar = useCallback(
-    (id: IdDaLista) => {
-      if (!escondidas.has(id) && recolhidas.has(id)) return abrir(id);
-      setEscondidas((a) => {
-        const n = new Set(a);
-        if (n.has(id)) n.delete(id);
-        else n.add(id);
-        return n;
-      });
+  // o elemento de cada lista à vista (a vaga dela), para rolar até a que abre
+  const elementos = useRef(new Map<IdDaLista, HTMLElement>());
+  const [rolarAte, setRolarAte] = useState<IdDaLista | null>(null);
+  useLayoutEffect(() => {
+    if (!rolarAte) return;
+    setRolarAte(null);
+    const vaga = elementos.current.get(rolarAte);
+    // o cartão dentro da vaga já tem a altura dele enquanto a vaga abre
+    const cartao = vaga?.firstElementChild?.firstElementChild ?? vaga;
+    cartao?.scrollIntoView({ block: 'nearest', behavior: semMovimento() ? 'auto' : 'smooth' });
+  }, [rolarAte]);
+  const listas: ListasDaFolha = {
+    presentes,
+    escondidas,
+    recolhidas,
+    aVista: presentes.filter((id) => !escondidas.has(id)),
+    gaveta,
+    alternar: (id) => {
+      if (escondidas.has(id)) return mostrar(id);
+      if (recolhidas.has(id)) return desdobrar(id);
+      setEscondidas((a) => new Set(a).add(id));
     },
-    [escondidas, recolhidas, abrir],
-  );
-  const esconderTodas = useCallback(() => setEscondidas(new Set(IDS_DAS_LISTAS)), []);
-  const listas: ListasDaFolha = { presentes, escondidas, recolhidas, alternar, abrir, esconderTodas, gaveta, pedido, contarRecolhidas: setRecolhidas };
-  return { listas, setEscondidas };
+    dobrar: (id) => cada[id][1](),
+    abrir: (id) => {
+      mostrar(id);
+      desdobrar(id);
+      setRolarAte(id);
+    },
+    esconderTodas: () => setEscondidas(new Set(IDS_DAS_LISTAS)),
+    guardar: (id, el) => {
+      if (el) elementos.current.set(id, el);
+      else elementos.current.delete(id);
+    },
+  };
+  /** o workspace escolhido: as listas dele à vista; na Decupagem, os Arquivos e a Decupagem desdobrados (sem rolar) */
+  const arrumar = (w: Workspace) => {
+    // P25: na tela pequena, a gaveta das listas continua fechada (abre pelos ícones)
+    setEscondidas(new Set(gaveta ? IDS_DAS_LISTAS : ESCONDIDAS_NO[w]));
+    if (w === 'decupagem' && !gaveta) for (const id of DESDOBRADAS_NA_DECUPAGEM) desdobrar(id);
+  };
+  return { listas, arrumar };
 }
 
 /** A busca da folha: aberta ou não, e onde a caixa mora (na Dock aberta ou solta no alto da folha). */
@@ -117,12 +186,16 @@ function useMenu(): MenuDaFolha {
   return { lugar, abrir, fechar };
 }
 
-export function useEstadoDaFolha({ editor, roteiro, artigo, visao, trocarVisao, naFolha, celular, comDecupagem, comClaquete }: Entrada) {
+/** O jeito de ver em que a folha abre: o do workspace guardado (a Decupagem abre nas Colunas); no celular, o Texto. */
+export const visaoInicial = (roteiro: string, celular: boolean): Visao => (celular ? 'texto' : VER_NO[workspaceGuardado(roteiro)]);
+
+export function useEstadoDaFolha({ editor, roteiro, artigo, visao, trocarVisao, naFolha, celular, comDecupagem, comClaquete, edicao, decupagemNaLateral }: Entrada) {
   const comPaginas = !useMedia(SEM_PAGINAS);
   const media = useMedia(GRADE_MEDIA);
   const gaveta = !celular && !naFolha && media;
   const presentes = useMemo(() => IDS_DAS_LISTAS.filter((id) => (id === 'decupagem' ? comDecupagem : id === 'claquete' ? comClaquete : true)), [comDecupagem, comClaquete]);
-  const { listas, setEscondidas } = useListas(gaveta, presentes);
+  const [workspace, setWorkspace] = useState<Workspace>(() => workspaceGuardado(roteiro));
+  const { listas, arrumar } = useListas({ gaveta, presentes, edicao, decupagemNaLateral, workspace });
   const busca = useBusca();
   const menu = useMenu();
   const [pinando, setPinando] = useState(false);
@@ -137,41 +210,22 @@ export function useEstadoDaFolha({ editor, roteiro, artigo, visao, trocarVisao, 
   const grade = gradeDaFolha({ vw, naFolha, semLado, mapa, forma: dock.forma, celular, gaveta });
 
   // o workspace (Jean, 19/12): arruma o jeito de ver, a folha e as listas
-  const [workspace, setWorkspace] = useState<Workspace>(() => workspaceGuardado(roteiro));
-  const agora = useRef({ visao, trocarVisao, artigo, gaveta, comPaginas, workspace, abrir: listas.abrir });
-  agora.current = { visao, trocarVisao, artigo, gaveta, comPaginas, workspace, abrir: listas.abrir };
+  const agora = useRef({ visao, trocarVisao, artigo, comPaginas, workspace, arrumar });
+  agora.current = { visao, trocarVisao, artigo, comPaginas, workspace, arrumar };
   const escolherWorkspace = useCallback(
     (w: Workspace) => {
       const a = agora.current;
       if (w === a.workspace) return;
       setWorkspace(w);
       guardarWorkspace(w, roteiro);
+      // a troca do jeito de ver termina na tela (flushSync) antes de a folha se cortar ou se juntar
       if (a.visao !== VER_NO[w]) a.trocarVisao(VER_NO[w]);
       const f = folhaNo(w, a.comPaginas);
-      if (escolhaDaFolha() !== f) setTimeout(() => escolherAFolha(agora.current.artigo, f), 60);
-      // P25: na tela pequena, a gaveta das listas continua fechada (abre pelos ícones)
-      setEscondidas(new Set(a.gaveta ? IDS_DAS_LISTAS : ESCONDIDAS_NO[w]));
-      if (w === 'decupagem' && !a.gaveta) setTimeout(() => (agora.current.abrir('arquivos'), agora.current.abrir('decupagem')), 400);
+      if (escolhaDaFolha() !== f) escolherAFolha(a.artigo, f);
+      a.arrumar(w);
     },
-    [roteiro, setEscondidas],
+    [roteiro],
   );
-  // o roteiro que abre já no workspace Decupagem (o "Seguir para a decupagem" da etapa, ou o guardado) fica nas Colunas,
-  // com os Arquivos e a Decupagem abertos, como quem escolhe a Decupagem na Dock; espera o texto chegar na folha
-  const pronto = !!editor && !!artigo;
-  useEffect(() => {
-    if (!pronto) return;
-    const t = setTimeout(() => {
-      const a = agora.current;
-      // quem já trocou de workspace nesse meio-tempo não volta para as Colunas
-      if (a.workspace !== 'decupagem') return;
-      if (a.visao !== 'colunas') a.trocarVisao('colunas');
-      if (!a.gaveta) {
-        a.abrir('arquivos');
-        a.abrir('decupagem');
-      }
-    }, 700);
-    return () => clearTimeout(t);
-  }, [pronto]);
   // P29 (teste de uso, 19/12/2026): Alt+1, Alt+2 e Alt+3 trocam o workspace, pela tecla (no Mac, o Option+1 escreve "¡")
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {

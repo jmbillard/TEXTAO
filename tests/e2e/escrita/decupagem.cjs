@@ -92,7 +92,7 @@ async function abrirOsCartoes(pg) {
 /** Os cartões da lateral à vista, na ordem em que aparecem na tela (de cima para baixo), com as bordas de cada um. */
 const cartoesNaTela = (pg) =>
   pg.evaluate(() =>
-    [...document.querySelectorAll('.escrita-lado > *')]
+    [...document.querySelectorAll('.escrita-lado > .vaga-y > .vaga-dentro > *')]
       .map((e) => ({ classe: e.className, ...e.getBoundingClientRect().toJSON() }))
       .filter((c) => c.height > 0)
       .sort((a, b) => a.top - b.top),

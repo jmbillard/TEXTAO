@@ -16,20 +16,22 @@ export interface ListasDaFolha {
   presentes: readonly IdDaLista[];
   /** as que a Dock escondeu */
   escondidas: ReadonlySet<IdDaLista>;
-  /** à vista, mas recolhidas (só a cabeça) */
+  /** recolhidas (só a cabeça), à vista ou não */
   recolhidas: ReadonlySet<IdDaLista>;
+  /** as que a lateral desenha, na ordem dela */
+  aVista: readonly IdDaLista[];
+  /** a lateral numa gaveta por cima da folha (a grade média): sem espaço ao lado da folha */
+  gaveta: boolean;
   /** o clique no ícone da Dock: escondida, mostra; recolhida, desdobra; aberta, esconde */
   alternar: (id: IdDaLista) => void;
+  /** a cabeça do cartão: recolhe ou desdobra */
+  dobrar: (id: IdDaLista) => void;
   /** mostra, desdobra e rola até ela (o tempo do rodapé, a praça que falta) */
   abrir: (id: IdDaLista) => void;
   /** fecha a gaveta: esconde todas */
   esconderTodas: () => void;
-  /** a lateral numa gaveta por cima da folha (a grade média): sem espaço ao lado da folha */
-  gaveta: boolean;
-  /** o pedido de agora para a lateral: desdobrar a lista (e rolar até ela); cresce a cada pedido */
-  pedido: { id: IdDaLista; vez: number } | null;
-  /** a lateral conta quais estão recolhidas */
-  contarRecolhidas: (recolhidas: ReadonlySet<IdDaLista>) => void;
+  /** o elemento de cada lista à vista, guardado pela lateral (para rolar até a que abre) */
+  guardar: (id: IdDaLista, el: HTMLElement | null) => void;
 }
 
 export interface BuscaDaFolha {

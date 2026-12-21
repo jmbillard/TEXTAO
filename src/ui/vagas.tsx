@@ -81,8 +81,9 @@ export function useVagas<T>(itens: readonly T[], chave: (x: T) => string, desliz
 }
 
 /** Lista com vagas animadas. eixo "y" para linhas (a altura abre e fecha), "x" para chips lado a lado (a largura).
-    vazio: o que aparece com a lista vazia. Só entra depois que a última vaga fecha, abrindo a vaga dele. */
-export function Vagas<T>({ itens, chave, children, eixo = 'y', como, deslizam, vazio }: { itens: readonly T[]; chave: (x: T) => string; children: (x: T) => ReactNode; eixo?: 'x' | 'y'; como?: 'li' | 'div' | 'span'; deslizam?: ReadonlySet<string>; vazio?: ReactNode }) {
+    vazio: o que aparece com a lista vazia. Só entra depois que a última vaga fecha, abrindo a vaga dele.
+    guardar: o elemento da vaga de cada item (null quando ela sai), para quem rola até ele. */
+export function Vagas<T>({ itens, chave, children, eixo = 'y', como, deslizam, vazio, guardar }: { itens: readonly T[]; chave: (x: T) => string; children: (x: T) => ReactNode; eixo?: 'x' | 'y'; como?: 'li' | 'div' | 'span'; deslizam?: ReadonlySet<string>; vazio?: ReactNode; guardar?: (x: T, el: HTMLElement | null) => void }) {
   const lista = useVagas(itens, chave, deslizam);
   const Tag = como ?? (eixo === 'x' ? 'span' : 'div');
   return (
@@ -93,7 +94,7 @@ export function Vagas<T>({ itens, chave, children, eixo = 'y', como, deslizam, v
         </Vagas>
       )}
       {lista.map((x) => (
-        <Tag key={x.k} className={`vaga-${eixo} ${x.estado}`} aria-hidden={x.estado === 'saindo' || undefined} inert={x.estado === 'saindo' || undefined}>
+        <Tag key={x.k} ref={guardar && ((el: HTMLElement | null) => guardar(x.item, x.estado === 'saindo' ? null : el))} className={`vaga-${eixo} ${x.estado}`} aria-hidden={x.estado === 'saindo' || undefined} inert={x.estado === 'saindo' || undefined}>
           {eixo === 'x' ? <span className="vaga-dentro">{children(x.item)}</span> : <div className="vaga-dentro">{children(x.item)}</div>}
         </Tag>
       ))}
