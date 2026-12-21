@@ -8186,13 +8186,14 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // #334: a claquete como a planilha da edição a escreve, para as versões do topo do editor
       const planilha = planilhaDe(String(fora.meta?.claquete ?? ''));
       if (planilha) fora.planilha = planilha;
-      // o documento compartilhado ainda está vazio: a primeira pessoa que pode editar o preenche (uma só, por 20 s)
+      // o documento compartilhado ainda está vazio: a primeira aba do editor que pode editar o preenche (uma só, por
+      // 20 s); quem lê pela API, sem a aba, não preenche sala nenhuma e não segura a vez
       const sala = salas.get(id);
       const vazio = !atual.tem_ydoc && !(sala && salaPreenchida(sala.doc));
       const aba = String(req.headers['x-aba-do-editor'] ?? '').slice(0, 64);
       const reserva = reservas.get(id);
-      const livre = !reserva || reserva.ate <= Date.now() || (!!aba && reserva.aba === aba);
-      if (podeEditar && vazio && livre) {
+      const livre = !reserva || reserva.ate <= Date.now() || reserva.aba === aba;
+      if (podeEditar && vazio && aba && livre) {
         reservas.set(id, { ate: Date.now() + 20_000, aba });
         fora.semear = true;
       }

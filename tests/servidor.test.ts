@@ -336,6 +336,15 @@ describe('servidor', () => {
     expect(await ler()).toBeUndefined();
     expect(await ler('aba-1')).toBe(true);
   });
+
+  it('quem lê pela API, sem ser uma aba do editor, não fica com a vez de preencher a sala', async () => {
+    // a semeadura dos e2e e as integrações leem o roteiro sem o cabeçalho da aba: a vez reservada a ninguém deixava a
+    // folha da primeira aba de verdade travada por 20 s
+    await salvar(ana, 'vez-sem-aba', roteiro('A'));
+    const ler = async (aba?: string) => (await (await ana('/api/roteiros/vez-sem-aba', aba ? { headers: { 'x-aba-do-editor': aba } } : {})).json()).semear;
+    expect(await ler()).toBeUndefined();
+    expect(await ler('aba-1')).toBe(true);
+  });
 });
 
 describe('vocabulário do Teable', () => {
