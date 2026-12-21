@@ -177,6 +177,10 @@ export function duracaoDaChamada(escolhida: number | null | undefined, doc: NoJS
   return lida ? { seg: lida, palpite: true } : null;
 }
 
+/** As durações de sempre de uma chamada, em segundos: as opções da duração na claquete e o número sozinho que a linha
+    livre lê como duração (qualquer outra se escreve). */
+export const DURACOES_DE_SEMPRE: readonly number[] = [10, 15, 20, 30, 45, 60, 90, 120];
+
 export const SELO_A_VERIFICAR = 'Verifique a classificação indicativa';
 const RE_VERIFICAR = /\bverifi\w*\s+(?:a\s+)?classifica/iu;
 const RE_CLASSIFICACAO = /(?:classifica[cç][aã]o(?:\s+indicativa)?|selo)\s*:?\s*(livre|l\b|a?\s?(?:10|12|14|16|18))/iu;

@@ -7,6 +7,7 @@
 
 import { keysDaAtracao, programasConhecidos, redatoresConhecidos, semAcento } from './vocabularios.ts';
 import { pracasDoTrello, pracasRegistradas } from './pracas.ts';
+import { DURACOES_DE_SEMPRE, SELO_A_VERIFICAR } from './tempoDaChamada.ts';
 
 export interface ClaqueteDaEtapa {
   titulo: string;
@@ -45,17 +46,14 @@ export interface VocabularioDaLinha {
 }
 
 export const NOME_DO_CAMPO: Record<CampoDaLinha, string> = { claquete: 'Claquete', duracao: 'Duração', selo: 'Classificação', data: 'Data', praca: 'Praça', atracao: 'Atração', redator: 'Redator' };
-export const SELO_VERIFIQUE = 'Verifique a classificação indicativa';
 
 const sem = semAcento;
 
 /** A classificação como se escreve na linha. */
-export const seloNaLinha = (selo: string) => (selo === SELO_VERIFIQUE ? 'verif' : selo === 'Sem selo' ? 'sem selo' : selo);
+export const seloNaLinha = (selo: string) => (selo === SELO_A_VERIFICAR ? 'verif' : selo === 'Sem selo' ? 'sem selo' : selo);
 
-/** As durações de sempre, em segundos (a mesma lista da claquete): o número sozinho na linha que está nela é a duração
-    (P15, teste de uso de 19/12/2026: "30" virava complemento). */
-export const DURACOES_DE_SEMPRE = [10, 15, 20, 30, 45, 60, 90, 120];
-/** O número sem unidade: vale como duração só se for uma das de sempre. */
+/** O número sem unidade: vale como duração só se for uma das de sempre (P15, teste de uso de 19/12/2026: "30" virava
+    complemento). */
 const RE_NUMERO_SOLTO = /(?<![\p{L}\d/:.,'’])(\d{2,3})(?![\p{L}\d/:'’"”])/u;
 const DURACOES: [RegExp, (m: RegExpMatchArray) => number][] = [
   [/(?<![\p{L}\d])(\d{1,2})\s*min(?:utos?)?\.?\s*e\s*meio(?![\p{L}])/iu, (m) => +m[1] * 60 + 30],
@@ -160,7 +158,7 @@ export function lerALinha(texto: string, v: VocabularioDaLinha, hoje = new Date(
       return s > 0 && s <= 600 ? String(s) : null;
     });
   }
-  porRegex(RE_SELO, 'selo', (m) => (m[1] ? `A${m[1]}` : m[2] ? 'Livre' : m[3] ? 'Sem selo' : SELO_VERIFIQUE));
+  porRegex(RE_SELO, 'selo', (m) => (m[1] ? `A${m[1]}` : m[2] ? 'Livre' : m[3] ? 'Sem selo' : SELO_A_VERIFICAR));
   porRegex(RE_DATA, 'data', (m) => (m[1] ? `${+m[1]}/${+m[2]}` : /hoje/i.test(m[3]) ? diaMais(0, hoje) : /amanh/i.test(m[3]) ? diaMais(1, hoje) : proximoDia(m[3], hoje)));
   // a praça: a sigla ou o nome, palavra inteira; o nome depois de artigo ou preposição é parte da frase ("estreia no
   // rio", #610), a sigla não ("pra RJ")

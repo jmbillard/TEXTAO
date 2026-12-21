@@ -100,7 +100,9 @@ export function palpiteDoTipo(texto: string): TipoDoTrecho {
 }
 
 /** O texto do trecho, com a quebra de linha como "\n". */
-export const textoDoTrecho = (p: NoJSON) => (p.content ?? []).map((n) => (n.type === 'hardBreak' ? '\n' : (n.text ?? ''))).join('');
+/** O que um nó de dentro do trecho vale no texto dele: o texto, a quebra de linha como "\n" e o resto (a imagem) como nada. */
+export const textoDoNoDoTrecho = (tipo: string, texto?: string | null) => (tipo === 'hardBreak' ? '\n' : (texto ?? ''));
+export const textoDoTrecho = (p: NoJSON) => (p.content ?? []).map((n) => textoDoNoDoTrecho(n.type, n.text)).join('');
 
 /** O tipo que as marcas da revisão dão ao trecho: a arte ou a mesma etiqueta em todo o texto dele. */
 function tipoPelasMarcas(p: NoJSON): TipoDoTrecho | null {

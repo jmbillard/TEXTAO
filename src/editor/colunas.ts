@@ -7,6 +7,7 @@ import { caminhoDoIcone } from '../ui/icones';
 import { pluginDaSelecao, SelecaoDaColuna } from './selecaoDaColuna';
 import { aplicarComando, barraNoCursor, chaveDaCelulaNova, palpiteNaColuna, TIPOS_DA_CELULA, tipoDoNo, type CelulaNova } from './escrita';
 import { acharAncora, manterAncora } from './ancora';
+import { textoNoEditor } from './textoDoParagrafo';
 import { DURACAO_DA_TROCA } from '../modelo/trocaDaFolha';
 
 /* As colunas da folha de escrita (#193, spec #186): o mesmo documento, visto como roteiro de TV, vídeo | áudio. Não há
@@ -45,7 +46,7 @@ const chave = new PluginKey<Estado>('colunasDaEscrita');
 function trechos(state: EditorState) {
   const out: { pos: number; fim: number; no: PMNode; tipo: TipoDoTrecho; divisao: boolean; texto: string }[] = [];
   state.doc.forEach((no, pos) => {
-    if (no.type.name === 'paragraph') out.push({ pos, fim: pos + no.nodeSize, no, tipo: tipoDoNo(no).tipo, divisao: no.attrs.divisao === true, texto: no.textBetween(0, no.content.size, '\n', '\n') });
+    if (no.type.name === 'paragraph') out.push({ pos, fim: pos + no.nodeSize, no, tipo: tipoDoNo(no).tipo, divisao: no.attrs.divisao === true, texto: textoNoEditor(no) });
   });
   return out;
 }

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/react';
-import type { Node as NoPM } from '@tiptap/pm/model';
+import { textoNoEditor } from '../editor/textoDoParagrafo';
 import { blocosDaDecupagem } from '../modelo/blocosDaDecupagem';
 import { estadoDaDecupagem } from '../modelo/estadoDasListas';
 import { medidasDoA4 } from '../modelo/folhaDoRoteiro';
@@ -26,9 +26,6 @@ const quebraNasBarras = (texto: string): ReactNode => texto.split(/(?<=[\\/])(?=
    direita): o bloco, a entrada e a saída (cada uma com o copiar) e a observação; o clique no bloco leva à linha dele na
    folha. Sem nenhum, nada aparece. */
 
-/** O texto de um trecho (a quebra de linha dentro dele vira "\n"). */
-const textoDoNo = (no: NoPM) => no.textBetween(0, no.content.size, '\n', '\n');
-
 /**
  * Os blocos de decupagem do roteiro (#228) na lateral, no cartão que recolhe (a mesma peça da lista das artes): o bloco,
  * a entrada e a saída, cada uma com o copiar. Sem nenhum, nada aparece.
@@ -36,7 +33,7 @@ const textoDoNo = (no: NoPM) => no.textBetween(0, no.content.size, '\n', '\n');
  */
 export function BlocosDaDecupagem({ editor, versao }: { editor: Editor | null; versao: unknown }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const blocos = useMemo(() => (editor ? blocosDaDecupagem(trechosComPosicao(editor.state.doc).map(({ no, onde }) => ({ texto: textoDoNo(no), onde }))) : []), [editor, versao]);
+  const blocos = useMemo(() => (editor ? blocosDaDecupagem(trechosComPosicao(editor.state.doc).map(({ no, onde }) => ({ texto: textoNoEditor(no), onde }))) : []), [editor, versao]);
   const [recolhida, setRecolhida] = useState(false);
   if (!editor || !blocos.length) return null;
   return (
@@ -285,7 +282,7 @@ const AJUDA_DA_DECUPAGEM = 'Todo timecode (TC) do texto, de fala e de imagem, na
 
 /** Os trechos da folha, com o tipo (o guardado ou o palpite) e a posição de cada um. */
 function trechosDaFolha(editor: Editor): TrechoDaFolha[] {
-  return trechosComPosicao(editor.state.doc).map(({ no, onde }) => ({ texto: textoDoNo(no).replace(/[\u2060-\u2064]/g, ''), tipo: tipoDoTrecho(no.toJSON()).tipo, onde }));
+  return trechosComPosicao(editor.state.doc).map(({ no, onde }) => ({ texto: textoNoEditor(no).replace(/[\u2060-\u2064]/g, ''), tipo: tipoDoTrecho(no.toJSON()).tipo, onde }));
 }
 
 /** A Decupagem lida do texto: os TCs e quantos trechos com texto a folha tem (o "de M" do "trecho N de M"). */

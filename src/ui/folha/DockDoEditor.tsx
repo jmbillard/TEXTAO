@@ -8,7 +8,7 @@
    - LISTAS: mostrar ou esconder as listas da direita (a claquete, os arquivos, o tempo, as artes e a decupagem).
    O estado é da `TelaDeEscrita` (o `ContextoDaFolha`): a Dock lê e muda o jeito de ver, a folha, o workspace e as
    listas por ele (#612). */
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as EventoDoMouse } from 'react';
+import { useLayoutEffect, useRef, useState, type MouseEvent as EventoDoMouse } from 'react';
 import type { Visao } from '../../editor/colunas';
 import { Icone, type NomeIcone } from '../icones';
 import { BotaoDaDock, Dock as DockComum, GrupoDaDock, SeletorDaDock, type SecaoDaDock } from '../Dock';
@@ -19,7 +19,7 @@ import { useFolhaEscolhida } from '../ForaDaFolha';
 import type { Workspace } from './workspaceGuardado';
 import { useFolha, type IdDaLista } from './folhaAberta';
 import { escolherAFolha, SEM_PAGINAS } from './estadoDaFolha';
-import { algoAbertoPorCima, naCamadaDeCima } from '../porCima';
+import { useFecharPorCima } from '../porCima';
 import { alturaDoRodape } from '../RodapeDaEscrita';
 import './dockDoEditor.css';
 
@@ -70,23 +70,7 @@ export function DockDoEditor() {
   const eu = useRef<HTMLElement>(null);
   // a gaveta aberta (P25) fecha com o Esc ou o clique fora dela e da Dock (o que abre por cima conta como dentro)
   const gavetaAberta = gaveta && presentes.some((id) => !escondidas.has(id));
-  useEffect(() => {
-    if (!gavetaAberta) return;
-    const tecla = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !algoAbertoPorCima()) esconderTodas();
-    };
-    const fora = (e: PointerEvent) => {
-      const alvo = e.target as Node;
-      if (lateral?.contains(alvo) || eu.current?.contains(alvo) || naCamadaDeCima(alvo)) return;
-      esconderTodas();
-    };
-    addEventListener('keydown', tecla);
-    document.addEventListener('pointerdown', fora, true);
-    return () => {
-      removeEventListener('keydown', tecla);
-      document.removeEventListener('pointerdown', fora, true);
-    };
-  }, [gavetaAberta, lateral, esconderTodas]);
+  useFecharPorCima(gavetaAberta, { dentro: (alvo) => !!lateral?.contains(alvo) || !!eu.current?.contains(alvo), fechar: esconderTodas, cima: 'ativo' });
 
   // P25 (teste de uso, 19/12/2026): a Dock cabe entre onde ela está e o rodapé, e rola por dentro; antes, na janela
   // baixa, o último botão ficava escondido embaixo do rodapé

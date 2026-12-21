@@ -17,6 +17,7 @@ import { useFolha } from './folhaAberta';
 import { useTrechosDaDecupagem } from './trechosDaDecupagem';
 import { algoAbertoPorCima } from '../porCima';
 import { msDoToken } from '../msDoToken';
+import { semMovimento } from '../util';
 import { QUADROS, segundosDoTcEscrito as segDe, tcDoPlayer as tcDe } from '../../modelo/tcDoPlayer';
 import './decupagemDoZero.css';
 
@@ -269,7 +270,7 @@ export function DecupagemDoZero() {
     if (em) ed.commands.focus();
     const el = ed.view.nodeDOM(inicio);
     if (!(el instanceof HTMLElement)) return;
-    el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    el.scrollIntoView({ block: 'center', behavior: semMovimento() ? 'auto' : 'smooth' });
     // o destaque é uma marca por cima da linha, fora do texto (a folha desfaz o que se põe nas linhas dela), depois que
     // ela acabou de arrumar a linha nova (o tipo, a confirmação)
     setTimeout(() => {

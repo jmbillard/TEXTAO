@@ -10,6 +10,7 @@ import { acharAncora, fiosDosComentarios, podeResolver, type Ancora, type Coment
 import type { Pessoa } from '../modelo/tipos';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
 import { Icone } from './icones';
+import { useFecharPorCima } from './porCima';
 import { TELA_DE_CELULAR } from './util';
 import { useMedia } from './useMedia';
 import { CaixaDeComentario, MensagemDoFio } from './FioDoComentario';
@@ -237,19 +238,6 @@ export function ComentariosDaFolha({ id, comentarios, editor, eu, avisar, pedido
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
   }, [comecar]);
-  // o Esc fecha o balão aberto
-  useEffect(() => {
-    if (!ativo) return;
-    // e devolve o foco ao texto, quando ele estava no balão (19/12/2026)
-    const tecla = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      const noBalao = !!(document.activeElement as HTMLElement | null)?.closest?.('.balao-comentario');
-      fecharAgora.current(ativo);
-      if (noBalao && editor && !editor.isDestroyed) editor.view.focus();
-    };
-    window.addEventListener('keydown', tecla);
-    return () => window.removeEventListener('keydown', tecla);
-  }, [ativo]);
 
   // P23 (teste de uso, 19/12/2026): trocar de workspace fecha o balão aberto (antes, ele atravessava a troca)
   const workspaceAntes = useRef(workspace);
@@ -259,17 +247,17 @@ export function ComentariosDaFolha({ id, comentarios, editor, eu, avisar, pedido
     setAtivo(null);
   }, [workspace]);
   // P23: o clique fora do balão aberto (no texto, na Dock, nas listas) o fecha; o comentário que está sendo escrito
-  // fica, para não perder o que já foi digitado
-  useEffect(() => {
-    if (!ativo) return;
-    const fora = (e: PointerEvent) => {
-      const alvo = e.target as Element | null;
-      if (!alvo?.closest || alvo.closest('.balao-comentario, [data-comentario], [role="menu"], [role="listbox"], [role="dialog"], .desfazer')) return;
-      setAtivo(null);
-    };
-    document.addEventListener('pointerdown', fora, true);
-    return () => document.removeEventListener('pointerdown', fora, true);
-  }, [ativo]);
+  // fica, para não perder o que já foi digitado. O Esc fecha o balão aberto e devolve o foco ao texto, quando ele estava
+  // no balão (19/12/2026)
+  useFecharPorCima(!!ativo, {
+    dentro: (alvo) => !!alvo.closest('.balao-comentario, [data-comentario], .desfazer'),
+    fechar: () => setAtivo(null),
+    esc: () => {
+      const noBalao = !!(document.activeElement as HTMLElement | null)?.closest?.('.balao-comentario');
+      fecharAgora.current(ativo);
+      if (noBalao && editor && !editor.isDestroyed) editor.view.focus();
+    },
+  });
 
   // P5 (teste de uso, 19/12/2026): o balão novo que sai (enviado ou cancelado) devolve o cursor ao texto, onde estava;
   // antes, o foco caía no corpo da página e a próxima tecla não ia a lugar nenhum

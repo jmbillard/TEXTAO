@@ -10,7 +10,8 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type C
 import { Icone, type NomeIcone } from './icones';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { PilulaDeFiltro } from './pecas';
-import { algoAbertoPorCima, naCamadaDeCima } from './porCima';
+import { useFecharPorCima } from './porCima';
+import { useMedia } from './useMedia';
 import './dock.css';
 
 export type FormaDaDock = 'aberta' | 'recolhida' | 'faixa';
@@ -61,18 +62,6 @@ export interface EstadoDaDock {
 }
 
 const casa = (consulta?: string) => !!consulta && typeof matchMedia === 'function' && matchMedia(consulta).matches;
-function useConsulta(consulta?: string) {
-  const [sim, setSim] = useState(() => casa(consulta));
-  useEffect(() => {
-    if (!consulta || typeof matchMedia !== 'function') return setSim(false);
-    const m = matchMedia(consulta);
-    const mudou = () => setSim(m.matches);
-    mudou();
-    m.addEventListener('change', mudou);
-    return () => m.removeEventListener('change', mudou);
-  }, [consulta]);
-  return sim;
-}
 function abertaGuardada({ chave, comecaRecolhida, sempreRecolhida }: OpcoesDaDock) {
   if (casa(sempreRecolhida)) return false;
   try {
@@ -96,7 +85,7 @@ export function useDock(opcoes: OpcoesDaDock): EstadoDaDock {
   const { chave, faixa, sempreRecolhida, comeca, cabe = true } = opcoes;
   const [aberta, setAberta] = useState(() => (comeca ? comeca === 'aberta' : abertaGuardada(opcoes)));
   const [sobreposta, setSobreposta] = useState(false);
-  const deitado = useConsulta(comeca ? undefined : sempreRecolhida);
+  const deitado = useMedia(comeca ? undefined : sempreRecolhida);
   const agora = useRef(opcoes);
   agora.current = opcoes;
   // ao sair do sempre recolhida, a Dock volta ao que a pessoa guardou
@@ -144,21 +133,7 @@ export function Dock({ dock, rotulo, secoes, eu: euDeFora, className, children }
   const euAqui = useRef<HTMLElement>(null);
   const eu = euDeFora ?? euAqui;
   // a aberta por cima fecha com o Esc ou o clique fora dela (os menus e as listas que ela abre contam como dentro)
-  useEffect(() => {
-    if (!sobreposta) return;
-    const tecla = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !algoAbertoPorCima('nenhum')) fecharPorCima();
-    };
-    const fora = (e: PointerEvent) => {
-      if (!eu.current?.contains(e.target as Node) && !naCamadaDeCima(e.target)) fecharPorCima();
-    };
-    addEventListener('keydown', tecla);
-    document.addEventListener('pointerdown', fora, true);
-    return () => {
-      removeEventListener('keydown', tecla);
-      document.removeEventListener('pointerdown', fora, true);
-    };
-  }, [sobreposta, fecharPorCima, eu]);
+  useFecharPorCima(sobreposta, { dentro: (alvo) => !!eu.current?.contains(alvo), fechar: fecharPorCima, cima: 'nenhum' });
 
   const larga = forma === 'aberta';
   // na aberta, a seção `sub` entra na de cima, com o rótulo menor

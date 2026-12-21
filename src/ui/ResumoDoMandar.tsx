@@ -9,6 +9,7 @@ import { artesNaLista } from './artesNaLista';
 import { useDocDoEditor } from './docDoEditor';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { Icone } from './icones';
+import { msDoToken } from './msDoToken';
 import { BolinhaDeEstado } from './pecas';
 import { TempoEmNumero, type DuracaoDaChamada } from './ReguaDoTempo';
 import { plural, semMovimento } from './util';
@@ -31,8 +32,6 @@ export interface OQueVai {
 
 /** Para onde leva cada linha: o campo da claquete, o aviso ou a arte sem tipo (`arte:` e o id da marca dela). */
 export type LinhaDoMandar = IdDoCampoDaClaquete | AvisoDoMandar['id'] | `arte:${string}`;
-
-const ms = (token: string, padrao: number) => (parseFloat(getComputedStyle(document.documentElement).getPropertyValue(token)) || padrao / 1000) * 1000;
 
 /** O campo que falta, como a claquete o chama (P2: os 7 da barra do preenchimento, não só o título e a praça). */
 const FALTA_DO_CAMPO: Record<Exclude<IdDoCampoDaClaquete, 'titulo'>, [artigo: string, nome: string]> = {
@@ -111,7 +110,7 @@ export function ResumoDoMandar({ ancora, resumo, vai, celular = false, pronto = 
         aoFechar.current();
         depois.current?.();
       },
-      semMovimento() ? 0 : ms('--rapido', 150),
+      semMovimento() ? 0 : msDoToken('--rapido'),
     );
     return () => clearTimeout(t);
   }, [fechando]);

@@ -2,6 +2,7 @@ import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { timecodesDoTrecho } from '../modelo/trecho';
+import { textoNoEditor } from './textoDoParagrafo';
 
 /* O TC que perdeu o arquivo de origem (19/12/2026, Jean: "ao apagar um arquivo da lista o time code dele no texto
    precisa ser destacado"): a lista vem da meta do roteiro (os TCs e o nome do arquivo tirado) pela transação com a
@@ -22,15 +23,13 @@ interface Estado {
 }
 export const chaveDoTcSemArquivo = new PluginKey<Estado>('tcSemArquivo');
 
-const textoDoNo = (p: PMNode) => p.textBetween(0, p.content.size, '\n', '\n');
-
 function marcar(doc: PMNode, lista: readonly TcSemArquivo[]): DecorationSet {
   if (!lista.length) return DecorationSet.empty;
   const por = new Map(lista.map((x) => [x.tc, x.arquivo]));
   const marcas: Decoration[] = [];
   doc.descendants((no, pos) => {
     if (!no.isTextblock) return true;
-    for (const t of timecodesDoTrecho(textoDoNo(no))) {
+    for (const t of timecodesDoTrecho(textoNoEditor(no))) {
       const arquivo = por.get(t.tc);
       if (t.origem || !arquivo) continue;
       const dica = `Sem o arquivo de origem: ${arquivo} saiu da lista de Arquivos`;

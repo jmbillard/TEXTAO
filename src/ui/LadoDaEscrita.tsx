@@ -10,6 +10,7 @@ import type { Node as NoPM } from '@tiptap/pm/model';
 import { closeHistory } from '@tiptap/pm/history';
 import type { EnviosDoEscrito } from '../dados/armazenamento';
 import { listarMarcas } from '../editor/extensoes';
+import { textoDoNoNoParagrafo, textoDoParagrafo } from '../editor/textoDoParagrafo';
 import { artesNaLista, type ArteNaLista } from './artesNaLista';
 import { chaveDeArte } from '../modelo/diferencas';
 import { duracaoDaChamada, folgaDoTempo, seloDaChamada, tempoDaChamada } from '../modelo/tempoDaChamada';
@@ -224,23 +225,13 @@ const montagemGuardada = () => {
   }
 };
 
-/** O que cada nó do parágrafo vale no texto, como o modelo o lê (o `textoDoTrecho`): o texto, a quebra de linha como
-    "\n" e o resto (a imagem) como nada. A lista dos Arquivos conta assim, e o tirar e o editar também. */
-const textoDoNo = (filho: NoPM) => (filho.isText ? (filho.text ?? '') : filho.type.name === 'hardBreak' ? '\n' : '');
-const textoDoParagrafo = (no: NoPM) => {
-  let t = '';
-  no.forEach((filho) => {
-    t += textoDoNo(filho);
-  });
-  return t;
-};
 /** A posição no documento da letra `n` do texto do parágrafo em `onde` (contando como o `textoDoParagrafo`). */
 function posNoParagrafo(no: NoPM, onde: number, n: number): number {
   let lidas = 0;
   let pos = onde + 1 + no.content.size;
   let achou = false;
   no.forEach((filho, desvio) => {
-    const tam = textoDoNo(filho).length;
+    const tam = textoDoNoNoParagrafo(filho).length;
     if (achou || !tam) return;
     if (n <= lidas + tam) {
       pos = onde + 1 + desvio + (n - lidas);

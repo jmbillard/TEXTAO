@@ -8,6 +8,7 @@ import { barraNoTexto, ehTipoDoTrecho, emPalpite, fichasDoTexto, nomeDoArquivo, 
 import { novoId } from '../modelo/tipos';
 import { arquivosDosTextos, caminhoNaTela } from '../modelo/materialDoRoteiro';
 import { pluginDoTcSemArquivo } from './tcSemArquivo';
+import { textoNoEditor } from './textoDoParagrafo';
 
 /* Escrever na folha (#190, spec #186): o teclado e o texto do editor de escrita. É o mesmo documento da revisão (o
    schema de `extensoesDoRoteiro`); esta extensão só entra na folha de escrita (`TelaDeEscrita`) e faz:
@@ -46,8 +47,6 @@ export interface PonteDaEscrita {
   abrirOTipo?: (pos: number) => boolean;
 }
 
-/** O texto do trecho com a quebra de linha e a imagem valendo um caractere cada: as posições batem com as do editor. */
-const textoDoNo = (p: PMNode) => p.textBetween(0, p.content.size, '\n', '\n');
 
 /** O trecho (parágrafo) onde está o cursor: a posição dele e o nó. */
 export function trechoNoCursor(state: EditorState): { pos: number; no: PMNode } | null {
@@ -60,7 +59,7 @@ export function trechoNoCursor(state: EditorState): { pos: number; no: PMNode } 
     ruim, #436) aparece como texto comum, sem confirmar: a folha abre, e o que o roteiro guarda fica como está até
     alguém dar um tipo ao trecho. */
 export const tipoDoNo = (p: PMNode): { tipo: TipoDoTrecho; confirmado: boolean } =>
-  !p.attrs.tipo ? { tipo: palpiteDoTipo(textoDoNo(p)), confirmado: false } : ehTipoDoTrecho(p.attrs.tipo) ? { tipo: p.attrs.tipo, confirmado: p.attrs.confirmado === true } : { tipo: 'texto', confirmado: false };
+  !p.attrs.tipo ? { tipo: palpiteDoTipo(textoNoEditor(p)), confirmado: false } : ehTipoDoTrecho(p.attrs.tipo) ? { tipo: p.attrs.tipo, confirmado: p.attrs.confirmado === true } : { tipo: 'texto', confirmado: false };
 
 /** As marcas de arte que cobrem o trecho inteiro do tipo arte saem quando ele deixa de ser arte. */
 function tirarArteDoTrecho(tr: Transaction, pos: number, no: PMNode) {
@@ -81,7 +80,7 @@ export function definirTipo(editor: Editor, pos: number, tipo: TipoDoTrecho | nu
 }
 
 function tipoNaTransacao(tr: Transaction, pos: number, no: PMNode, tipo: TipoDoTrecho | null, confirmado: boolean) {
-  const novo = confirmado && tipo ? tipo : palpiteDoTipo(textoDoNo(no));
+  const novo = confirmado && tipo ? tipo : palpiteDoTipo(textoNoEditor(no));
   if (tipoDoNo(no).tipo === 'arte' && novo !== 'arte') tirarArteDoTrecho(tr, pos, no);
   tr.setNodeMarkup(pos, undefined, { ...no.attrs, tipo: novo, confirmado: !!(confirmado && tipo) });
 }
@@ -114,7 +113,7 @@ export function trechosEmPalpiteNoDoc(doc: PMNode): number[] {
   const out: number[] = [];
   doc.descendants((no, pos) => {
     if (no.type.name !== 'paragraph') return true;
-    if (emPalpite(tipoDoNo(no), textoDoNo(no))) out.push(pos);
+    if (emPalpite(tipoDoNo(no), textoNoEditor(no))) out.push(pos);
     return false;
   });
   return out;
@@ -260,7 +259,7 @@ function arrumar(state: EditorState): Transaction | null {
     if (no.type.name !== 'paragraph') return true;
     let { tipo } = no.attrs;
     if (no.attrs.confirmado !== true) {
-      let palpite = palpiteDoTipo(textoDoNo(no));
+      let palpite = palpiteDoTipo(textoNoEditor(no));
       // a célula nova e o trecho escrito numa coluna (#460): o palpite fica na coluna dele
       const coluna = celula?.pos === pos ? celula.coluna : no.attrs.coluna;
       if (coluna === 'video' || coluna === 'audio') palpite = palpiteNaColuna(palpite, coluna);
@@ -289,7 +288,7 @@ function arrumar(state: EditorState): Transaction | null {
 export function palpitesDoNo(no: PMNode): PalpiteDeArte[] {
   if (no.type.name !== 'paragraph' || no.attrs.semPalpiteDeArte || tipoDoNo(no).tipo === 'arte') return [];
   const arte = no.type.schema.marks.arte;
-  return palpitesDeArte(textoDoNo(no)).filter((p) => !no.rangeHasMark(p.ini, p.fim, arte));
+  return palpitesDeArte(textoNoEditor(no)).filter((p) => !no.rangeHasMark(p.ini, p.fim, arte));
 }
 
 /** O palpite de arte em `pos` (dentro dele ou nas pontas): onde está no documento e o trecho dele. */
@@ -356,7 +355,7 @@ function fichasDoDoc(doc: PMNode, pedirCaminho: PonteDaEscrita['pedirCaminho'] |
   const textos: { pos: number; texto: string }[] = [];
   doc.descendants((no, pos) => {
     if (!no.isTextblock) return true;
-    const texto = textoDoNo(no);
+    const texto = textoNoEditor(no);
     if (no.type.name === 'paragraph') textos.push({ pos, texto });
     for (const f of fichasDoTexto(texto)) {
       const a = pos + 1 + f.ini;
@@ -518,7 +517,7 @@ const pluginDaEdicaoDoCaminho = new Plugin<EdicaoDoCaminho>({
         const h = novo.selection.head;
         const $h = novo.doc.resolve(h);
         const ini = $h.start();
-        const f = fichasDoTexto(textoDoNo($h.parent)).find((x) => x.tipo === 'arquivo' && ini + x.ini <= h && h <= ini + x.fim);
+        const f = fichasDoTexto(textoNoEditor($h.parent)).find((x) => x.tipo === 'arquivo' && ini + x.ini <= h && h <= ini + x.fim);
         if (f) ed = { de: ini + f.ini, ate: ini + f.fim, original: f.texto };
       }
       // fora do caminho (as marcas invisíveis das pontas contam como dentro), a edição acaba como está

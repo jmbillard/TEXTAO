@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { Meta } from '../modelo/tipos';
 import { atracoesDaKeyEmConflito, claquetePadrao, keysDaAtracao, programasConhecidos, redatoresConhecidos, SELOS } from '../modelo/vocabularios';
-import { comoDuracao, lerDuracao, SELO_A_VERIFICAR } from '../modelo/tempoDaChamada';
+import { comoDuracao, DURACOES_DE_SEMPRE, lerDuracao, SELO_A_VERIFICAR } from '../modelo/tempoDaChamada';
 import { useTelaDeCelular } from './faixa';
 import { dataCurtaComDia, dataPorExtenso, textoDaExibicao } from './util';
 import { Icone } from './icones';
@@ -272,9 +272,6 @@ function useCampoPedido(campos: RefObject<HTMLDivElement | null>, pedido: Mudanc
   }, [campo, recolhida, campos]);
 }
 
-/** As durações de sempre, em segundos; qualquer outra se escreve na busca. */
-const DURACOES = [10, 15, 20, 30, 45, 60, 90, 120];
-
 /** A duração escrita na busca que não é uma das de sempre ("37" ou "1min e meio"): "usar 37''". */
 const duracaoLivre = (q: string) => {
   const d = lerDuracao(q);
@@ -317,7 +314,7 @@ function ClaqueteDaEscrita({ dados, escrita }: { dados: DadosClaquete; escrita: 
   const selo = dados.selo ?? '';
   // #615: a exibição também se lê na folha (a que o título diz, ou a da meta), recolhida e aberta
   const resumo = [dados.praca, duracao ? `${comoDuracao(duracao)}${duracaoPalpite ? ' ?' : ''}` : '', dados.programa, dataCurtaComDia(dados.dataExibicao)].filter(Boolean).join(' · ');
-  const opcoesDaDuracao = [...DURACOES, ...(duracao && !DURACOES.includes(duracao) ? [duracao] : [])].sort((a, b) => a - b).map((d) => ({ id: String(d), nome: comoDuracao(d) }));
+  const opcoesDaDuracao = [...DURACOES_DE_SEMPRE, ...(duracao && !DURACOES_DE_SEMPRE.includes(duracao) ? [duracao] : [])].sort((a, b) => a - b).map((d) => ({ id: String(d), nome: comoDuracao(d) }));
   // 19/12/2026 (Jean: trocar a atração precisa marcar a claquete): com a atração escolhida fora do título, a claquete
   // mostra a que vai no envio, marcada, e a dica diz o que o título diz
   const texto = claqueteDaAtracao ? (
