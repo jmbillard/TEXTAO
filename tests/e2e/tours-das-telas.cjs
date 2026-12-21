@@ -15,7 +15,7 @@ const semTour = (p) => p.waitForFunction(() => !document.querySelector('.tour-ba
 const catalogo = (p) =>
   p.evaluate(async () => {
     const m = await import('/src/tour/telas.ts');
-    return Object.fromEntries(m.TELAS_DO_TOUR.map((t) => [t, m.TOURS_DAS_TELAS[t].passos.map((x) => ({ id: x.id, ancora: x.ancora, texto: x.texto, foraDaDemo: !!x.foraDaDemo }))]));
+    return Object.fromEntries(m.TELAS_DO_TOUR.map((t) => [t, m.TOURS_DAS_TELAS[t].passos.map((x) => ({ id: x.id, ancora: x.ancora, texto: x.texto, textoNoCelular: x.textoNoCelular, foraDaDemo: !!x.foraDaDemo }))]));
   });
 
 /** As medidas do passo que está na tela: o alvo, o balão e o laço, e o que vazaria. */
@@ -79,7 +79,8 @@ async function andarPeloTour(p, passosDoCatalogo, onde, { capturar = null, andar
     await p.waitForTimeout(350);
     const m = await medidas(p, doCatalogo.ancora);
     assert.ok(m.alvo, `${onde}/${id}: a âncora ${doCatalogo.ancora} está na tela`);
-    assert.equal(m.texto, doCatalogo.texto, `${onde}/${id}: a frase do passo`);
+    // no celular, a frase é a textoNoCelular (#616); no computador, a texto
+    assert.ok([doCatalogo.texto, doCatalogo.textoNoCelular].includes(m.texto), `${onde}/${id}: a frase do passo`);
     // o alvo à vista (ao menos o começo dele, quando é mais alto que a tela) e o laço em volta dele
     assert.ok(m.alvo.y < m.vh - 20 && m.alvo.y + m.alvo.h > 0 && m.alvo.x < m.vw && m.alvo.x + m.alvo.w > 0, `${onde}/${id}: o alvo está à vista (${JSON.stringify(m.alvo)})`);
     assert.ok(Math.abs(m.buraco.x - (m.alvo.x - 6)) < 3 && Math.abs(m.buraco.y - (m.alvo.y - 6)) < 3, `${onde}/${id}: o laço fica em volta do alvo`);
