@@ -106,6 +106,10 @@ import { folhaParada } from '../folha/folhaParada';
 import type { Workspace } from '../folha/workspaceGuardado';
 import { DockDoEditor } from '../folha/DockDoEditor';
 import { BuscarNaFolha } from '../folha/BuscarNaFolha';
+import { BarraDaSelecao } from '../folha/BarraDaSelecao';
+import { ExpandirAFolha } from '../folha/ExpandirAFolha';
+import { TeclasDaFolha } from '../folha/TeclasDaFolha';
+import { AtalhosDoRodape } from '../folha/AtalhosDoRodape';
 import { QUADRO_DE_FABRICA, escolherOSubgrupo, mudarOSeparar, subgrupoDaColuna, subgruposDoMenu, type ColunasRecolhidas, type EscolhaDoQuadro, type OrdemDosCards, type Sentido } from '../../modelo/quadroDasProducoes';
 import { cardNaEtapa, type BlocoDaPraca, type CardDaProducao } from '../../modelo/producoesPorPraca';
 import { Riscado } from '../Riscado';
@@ -314,11 +318,14 @@ const TEXTO_DA_FOLHA = {
 };
 /** As peças da folha (#612) fora da TelaDeEscrita: um editor de verdade com a folha parada, e a Dock e o buscar mudando
     o que a vitrine guarda (a visão, o workspace, as listas, a busca). */
-function FolhaNaVitrine({ comeca, buscando = false }: { comeca: FormaDaDock; buscando?: boolean }) {
+function FolhaNaVitrine({ comeca, buscando = false, soAFolha = false, noWorkspace = 'escrita' }: { comeca: FormaDaDock; buscando?: boolean; soAFolha?: boolean; noWorkspace?: Workspace }) {
   const editor = useEditor({ extensions: [...extensoesDoRoteiro(), Escrita, Colunas], content: TEXTO_DA_FOLHA, editorProps: { attributes: { class: 'texto', lang: 'pt-BR', 'aria-label': 'O texto de exemplo' } } });
   const dock = useDock({ chave: 'promeiro:vitrine.dock-do-editor', faixa: false, comeca });
   const [visao, setVisao] = useState<Visao>('texto');
-  const [workspace, setWorkspace] = useState<Workspace>('escrita');
+  const [workspace, setWorkspace] = useState<Workspace>(noWorkspace);
+  const [naFolha, setNaFolha] = useState(soAFolha);
+  const [artigo, setArtigo] = useState<HTMLElement | null>(null);
+  const [barraAVista, setBarraAVista] = useState(false);
   const [escondidas, setEscondidas] = useState<ReadonlySet<IdDaLista>>(new Set());
   const [busca, setBusca] = useState({ aberta: buscando, comTroca: false, vez: buscando ? 1 : 0 });
   const [lugar, setLugar] = useState<HTMLElement | null>(null);
@@ -327,6 +334,10 @@ function FolhaNaVitrine({ comeca, buscando = false }: { comeca: FormaDaDock; bus
   const parada = folhaParada(editor);
   const folha = folhaParada(editor, {
     roteiro: 'vitrine',
+    artigo,
+    naFolha,
+    alternarFolha: () => setNaFolha((f) => !f),
+    barra: { aVista: barraAVista, mostrou: setBarraAVista },
     visao,
     trocarVisao: (v) => (mudarVisao(editor, v), setVisao(v)),
     workspace,
@@ -349,11 +360,17 @@ function FolhaNaVitrine({ comeca, buscando = false }: { comeca: FormaDaDock; bus
   });
   return (
     <ContextoDaFolha.Provider value={folha}>
-      <div className="vitrine-fila">
+      <div className="vitrine-folha-fila">
         <DockDoEditor />
-        <EditorContent editor={editor} className="cu-texto-folha" />
+        <article ref={setArtigo} className="folha-escrita vitrine-folha">
+          <EditorContent editor={editor} className="cu-texto-folha" />
+          <ExpandirAFolha />
+        </article>
       </div>
+      <AtalhosDoRodape />
+      <BarraDaSelecao />
       <BuscarNaFolha />
+      <TeclasDaFolha />
     </ContextoDaFolha.Provider>
   );
 }
@@ -1731,11 +1748,13 @@ export const VITRINE: Record<string, NaVitrine> = {
   CampoDoCadastro: { grupo: 'campos', variacoes: [v('o campo', () => <CampoDoCadastro rotulo="Título" valor="Filme de Exemplo" guardar={async () => {}} />), v('número', () => <CampoDoCadastro rotulo="Ano" valor="2026" numero guardar={async () => {}} />)] },
   PecasDaFolha: {
     grupo: 'campos',
-    nota: 'As peças da folha de escrita (#612) leem a folha aberta que a TelaDeEscrita dá; aqui, um editor de exemplo com a folha parada. As que precisam da sala do roteiro (os pinos, a decupagem) ficam na tela.',
+    nota: 'As peças da folha de escrita (#612) leem a folha aberta que a TelaDeEscrita dá; aqui, um editor de exemplo com a folha parada. Selecione um trecho para ver a barra da seleção; o expandir fica no canto da folha, e os atalhos do rodapé embaixo. As que precisam da sala do roteiro (os pinos, a decupagem) ficam na tela.',
     variacoes: [
-      v('a Dock do editor aberta', () => <FolhaNaVitrine comeca="aberta" />),
-      v('a Dock do editor recolhida', () => <FolhaNaVitrine comeca="recolhida" />),
-      v('o buscar aberto na Dock', () => <FolhaNaVitrine comeca="aberta" buscando />),
+      v('a Dock do editor aberta', () => <FolhaNaVitrine comeca="aberta" />, { largo: true }),
+      v('a Dock do editor recolhida', () => <FolhaNaVitrine comeca="recolhida" />, { largo: true }),
+      v('o buscar aberto na Dock', () => <FolhaNaVitrine comeca="aberta" buscando />, { largo: true }),
+      v('o modo Folha', () => <FolhaNaVitrine comeca="aberta" soAFolha />, { largo: true }),
+      v('no workspace Decupagem, com os atalhos dele', () => <FolhaNaVitrine comeca="recolhida" noWorkspace="decupagem" />, { largo: true }),
     ],
   },
   EtapaDaClaquete: {
