@@ -10,7 +10,9 @@
 //   texto corrido (#460), com a linha do último aprovado e do texto novo em aprovação, e as colunas a um clique; o timecode e o arquivo abrem o balão com o copiar,
 //   e o copiar leva o caminho inteiro; ela seleciona o trecho e comenta (Ctrl+Alt+M), e o comentário vai para o
 //   roteiro escrito (a autora vê pela API). O "Pauta" da barra volta à Pauta do mesmo dia.
-// - A chefe pela Pauta: o mesmo envio, com "O texto de agora", que leva à folha de escrita.
+// - A chefe pela Pauta: o mesmo envio, com "O texto de agora", que leva à folha de escrita. Ela escreve no roteiro: pela
+//   Decupagem do envio, marca, aproveita, descarta, anota e apaga trechos, que ficam guardados no roteiro (#621) e
+//   continuam lá ao reabrir o envio e no texto de agora; a Eva, que só lê, não marca.
 // - No celular: a ficha e o envio, sem rolar para o lado. Claro e escuro, sem "unha" e sem ✓ verde.
 // - O roteiro anexado pela redação (#228), a Festa: a porta do roteiro da ficha (#408: o "abrir a revisão" no pé do texto) abre o roteiro só para ler, com a folha
 //   no centro (no computador, no tablet e no celular), o botão do original (Marcações | Original, o mesmo da revisão) e a
@@ -198,6 +200,12 @@ async function aEdicaoPelaPauta(navegador, url, api, tema) {
   // o último envio (#460: o último aprovado): em leitura, no texto corrido, com a linha da edição; as colunas a um clique
   await noEnvio(p);
   assert.equal(new URL(p.url()).hash, `#/roteiros/${ID}/envio`);
+  // #621: quem só lê vê a Decupagem sem marcar (nem entrada e saída, nem Aproveitar)
+  if (tema === 'light') {
+    await abrirADecupagem(p);
+    assert.equal(await p.locator('.decup-io, .decup-acoes').count(), 0, 'quem só lê não marca trechos');
+    await p.keyboard.press('Alt+2');
+  }
   assert.equal(await p.locator('.texto-escrita').getAttribute('data-visao'), 'texto', 'abre no texto corrido');
   // #610: o Texto · Colunas mora na Dock
   assert.equal(await p.locator('[data-dock-ver="texto"]').getAttribute('aria-checked'), 'true');
@@ -273,7 +281,52 @@ async function aEdicaoPelaPauta(navegador, url, api, tema) {
   console.log(`ok (${nome}): a ficha da Pauta abre o último aprovado, em leitura, com as colunas, o copiar e o comentar`);
 }
 
-async function aAutoraPelaPauta(navegador, url) {
+/** Abre a Decupagem (Alt+1) com o bruto do texto, que o navegador não toca (os TCs à mão). */
+async function abrirADecupagem(p) {
+  await p.keyboard.press('Alt+1');
+  await p.locator('.decup').waitFor();
+  await p.locator('.decup input[type="file"]').setInputFiles({ name: 'abertura_cidade.mov', mimeType: 'video/quicktime', buffer: Buffer.from('não é vídeo') });
+  await p.locator('.decup:not([data-faixa])').waitFor();
+}
+const trechosNaTela = (p) => p.locator('.decup-trecho').evaluateAll((ls) => ls.map((l) => [l.querySelector('.decup-nota')?.value ?? '', l.hasAttribute('data-usar')]));
+/** #621: quem escreve no roteiro marca os trechos da Decupagem pelo envio (sem sala), e eles ficam guardados no roteiro. */
+async function decupaPeloEnvio(p, api) {
+  await abrirADecupagem(p);
+  const marcar = async (entrada, saida, botao) => {
+    for (const [campo, tc] of [['TC de entrada', entrada], ['TC de saída', saida]]) {
+      await p.getByLabel(campo).fill(tc);
+      await p.getByLabel(campo).press('Enter');
+    }
+    await p.locator('.decup-acoes').getByRole('button', { name: botao }).click();
+  };
+  await marcar('400', '900', /Aproveitar/);
+  await marcar('1200', '1500', /Descartar/);
+  await marcar('2000', '2500', /Aproveitar/);
+  await p.waitForFunction(() => document.querySelectorAll('.decup-trecho').length === 3);
+  // a nota do primeiro, o segundo passa a aproveitado e o terceiro sai
+  await p.locator('.decup-trecho .decup-nota').first().fill('a praça acordando');
+  await p.locator('.decup-trecho .decup-estado').nth(1).click();
+  await p.getByRole('button', { name: 'Apagar o trecho 3' }).click();
+  const guardados = async () => ((await (await fetch(`${api}/roteiros/${ID}`, { headers: { 'cf-access-authenticated-user-email': CHEFE } })).json()).meta.decupagem ?? []).map((t) => [t.nota, t.usar]);
+  const esperado = [
+    ['a praça acordando', true],
+    ['', true],
+  ];
+  for (let i = 0; i < 50 && JSON.stringify(await guardados()) !== JSON.stringify(esperado); i++) await p.waitForTimeout(100);
+  assert.deepEqual(await guardados(), esperado, 'os trechos marcados pelo envio ficam guardados no roteiro');
+  // o texto do envio não muda: ainda "salvo"
+  assert.equal(await p.locator('.escrita-salvo').innerText(), 'salvo');
+  await capturar(p, '04-decupagem-pelo-envio-claro');
+  // de novo pelo envio, os trechos continuam lá
+  await p.reload();
+  await noEnvio(p);
+  await abrirADecupagem(p);
+  await p.waitForFunction(() => document.querySelectorAll('.decup-trecho').length === 2);
+  assert.deepEqual(await trechosNaTela(p), esperado, 'o envio reabre com os trechos');
+  await p.keyboard.press('Alt+2');
+}
+
+async function aAutoraPelaPauta(navegador, url, api) {
   const chefe = await entrar(navegador, url, `#/pauta/dia/${hoje}`, CHEFE, { colorScheme: 'light' });
   const { p } = chefe;
   const ficha = await abrirFicha(p, SINFONIA);
@@ -283,11 +336,15 @@ async function aAutoraPelaPauta(navegador, url) {
   // quem escreve tem o caminho para o texto de agora, no "···" (#460)
   assert.equal(await p.locator('.escrita-salvo').innerText(), 'salvo', 'o envio é uma versão gravada');
   assert.match(await p.locator('.escrita-visivel').innerText(), /Fechado|Visível para a equipe/);
+  await decupaPeloEnvio(p, api);
   await p.locator('.escrita-menu .mais-acoes').click();
   await p.locator('.escrita-ao-vivo').click();
   await p.waitForFunction((id) => location.hash === `#/roteiros/${id}`, ID);
   await p.waitForSelector('.folha-escrita:not(.chegando) .texto-escrita[contenteditable="true"]', { timeout: 15000 });
   await p.waitForFunction(() => /AINDA NÃO ENVIADO/.test(document.querySelector('.texto-escrita')?.textContent ?? ''));
+  // #621: os trechos marcados pelo envio também estão no texto de agora
+  await p.keyboard.press('Alt+1');
+  assert.equal(await p.locator('.decup-ver-trechos').innerText(), '2 trechos', 'o texto de agora com os trechos marcados pelo envio');
   assert.deepEqual(chefe.erros, []);
   await fechar(chefe);
   console.log('ok: quem escreve lê o envio pela Pauta e vai ao texto de agora');
@@ -542,7 +599,7 @@ async function principal() {
   let falhou = false;
   try {
     for (const tema of esquemasDaRodada()) await aEdicaoPelaPauta(navegador, s.url, s.api, tema);
-    await aAutoraPelaPauta(navegador, s.url);
+    await aAutoraPelaPauta(navegador, s.url, s.api);
     await peloCardDasProducoes(navegador, s.url);
     for (const tema of esquemasDaRodada()) await noCelular(navegador, s.url, tema);
     for (const tema of esquemasDaRodada()) await oAnexadoPelaPauta(navegador, s.url, tema);

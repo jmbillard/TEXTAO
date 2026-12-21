@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { EditorContent } from '@tiptap/react';
-import { armazenamento, descartarRoteiro, guardarOriginal, lerUltimoEnvio, minhasPracasNoPapel, type Leitura, type UltimoEnvio } from '../dados/armazenamento';
+import { armazenamento, descartarRoteiro, gravarOsTrechos, guardarOriginal, lerUltimoEnvio, minhasPracasNoPapel, type Leitura, type UltimoEnvio } from '../dados/armazenamento';
 import { descarteDoEscrito, tituloParaMostrar } from '../modelo/escrito';
 import type { ParaDescartar } from './descartarRoteiro';
 import { listarMarcas, prepararColagem, Teclado } from '../editor/extensoes';
@@ -13,6 +13,8 @@ import { ComecarNaFolha, type ComecoLido } from './ComecarDeFora';
 import { Colunas, mudarVisao, tirarTrechosVazios, type Visao } from '../editor/colunas';
 import { exportar, listaDeArtes } from '../modelo/exportar';
 import type { Meta, Pessoa, Roteiro } from '../modelo/tipos';
+import { mudarOsTrechos, type MudancaNosTrechos } from '../modelo/trechosDaDecupagem';
+import { gravacaoDosTrechos } from '../dados/trechosPelaPauta';
 import { casoDaLeitura, LinkQuebrado } from './LinkQuebrado';
 import { Compartilhar, type Convite } from './Compartilhar';
 import { ComentariosDaFolha } from './ComentariosDaFolha';
@@ -641,9 +643,25 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   });
   // a meta e os comentários chegam às peças da folha por aqui (#617): a meta só se muda com a sala liberada
   const mudarMetaDaFolha = escreve && liberado ? nucleo.mudarMeta : undefined;
+  // os trechos da Decupagem (#621): na sala, cada mudança passa pelos trechos dela de agora; na edição pela Pauta, quem
+  // escreve no roteiro grava pelo servidor, só os trechos (o texto do envio não muda)
+  const [trechosPelaPauta] = useState(() =>
+    envio?.escreve
+      ? gravacaoDosTrechos({
+          guardados: inicial.meta.decupagem ?? [],
+          gravar: (mudancas) => gravarOsTrechos(inicial.id, mudancas),
+          mostrar: (decupagem) => nucleo.receberMeta({ decupagem }),
+          aoFalhar: (e) => avisar(e.message || 'Não consegui guardar o trecho da Decupagem.'),
+        })
+      : undefined,
+  );
+  const mudarTrechos = useMemo(
+    () => (mudarMetaDaFolha ? (m: MudancaNosTrechos) => mudarMetaDaFolha({ decupagem: mudarOsTrechos(nucleo.ler().meta.decupagem ?? [], m) }) : trechosPelaPauta),
+    [mudarMetaDaFolha, nucleo, trechosPelaPauta],
+  );
   const folhaAberta = useMemo<FolhaAberta | null>(
-    () => (editor ? { ...estadoDaFolha.folha, editor, meta, mudarMeta: mudarMetaDaFolha, comentarios } : null),
-    [estadoDaFolha.folha, editor, meta, mudarMetaDaFolha, comentarios],
+    () => (editor ? { ...estadoDaFolha.folha, editor, meta, mudarMeta: mudarMetaDaFolha, mudarTrechos, comentarios } : null),
+    [estadoDaFolha.folha, editor, meta, mudarMetaDaFolha, mudarTrechos, comentarios],
   );
 
   return (

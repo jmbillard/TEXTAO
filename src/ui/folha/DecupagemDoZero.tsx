@@ -76,10 +76,11 @@ export function inserirOTrecho(ed: Editor, t: Trecho, pos: number | undefined, c
 }
 
 export function DecupagemDoZero() {
-  const { artigo, editor, workspace, busca, escreve, meta, mudarMeta } = useFolha();
+  const { artigo, editor, workspace, busca, escreve, meta, mudarTrechos } = useFolha();
   const naDecupagem = workspace === 'decupagem';
-  // #617: quem só lê vê os trechos guardados, sem marcar nem mudar (o servidor não guardaria)
-  const podeMarcar = escreve;
+  // #617: quem só lê vê os trechos guardados, sem marcar nem mudar (o servidor não guardaria); #621: a edição pela
+  // Pauta não escreve na folha, mas grava os trechos (o `mudarTrechos`) para quem escreve no roteiro
+  const podeMarcar = escreve || !!mudarTrechos;
   const editorDaFolha = () => (editor.isDestroyed ? null : editor);
   const raiz = useRef<HTMLElement>(null);
   /* P26 (teste de uso, 20/12/2026): a pessoa já pôs o cursor no texto nesta visita (o clique, a digitação, o trecho que
@@ -100,7 +101,7 @@ export function DecupagemDoZero() {
   const [total, setTotal] = useState(0);
   const [entrada, setEntrada] = useState<number | null>(null);
   const [saida, setSaida] = useState<number | null>(null);
-  const { trechos, mudar: mudarOsTrechos } = useTrechosDaDecupagem(meta.decupagem, mudarMeta);
+  const { trechos, mudar: mudarOsTrechos } = useTrechosDaDecupagem(meta.decupagem, mudarTrechos);
   const { pegos, pegar } = useVideosPegos();
   // o tocar e o parar redesenham o player
   const [, setTocou] = useState(0);
@@ -187,8 +188,7 @@ export function DecupagemDoZero() {
     const fim = saida ?? (entrada !== null ? agora : null);
     if (fim === null || fim <= ini) return;
     const novo: Trecho = { id: crypto.randomUUID(), arquivo: escolhido.nome, caminho: escolhido.caminho, ini, fim, usar, nota: '' };
-    // a mesma mudança pode passar de novo pela lista que já tem o trecho (a sala que chegou com ele): entra uma vez só
-    mudarOsTrechos((ts) => (ts.some((t) => t.id === novo.id) ? [...ts] : [...ts, novo].sort((a, b) => (a.arquivo === b.arquivo ? a.ini - b.ini : 0))));
+    mudarOsTrechos({ marcar: novo });
     setEntrada(null);
     setSaida(null);
   };
@@ -256,7 +256,7 @@ export function DecupagemDoZero() {
     document.addEventListener('keydown', esc, true);
     return () => document.removeEventListener('keydown', esc, true);
   }, [naDecupagem, editor, buscaAberta]);
-  const mudar = (id: string, parte: Partial<Trecho>) => mudarOsTrechos((ts) => ts.map((t) => (t.id === id ? { ...t, ...parte } : t)));
+  const mudar = (id: string, parte: Pick<Partial<Trecho>, 'usar' | 'nota'>) => mudarOsTrechos({ mudar: id, ...parte });
   // um trecho de Edição novo depois do trecho do cursor (ou de onde soltou o trecho arrastado); o trecho vazio vira ele
   // P26 (teste de uso, 20/12/2026): sem cursor no texto, entra no fim; o cursor fica no fim do trecho que entrou (o
   // próximo entra depois dele, na ordem), a folha rola até ele e o destaca por um instante. O foco fica onde estava (a
@@ -433,7 +433,7 @@ export function DecupagemDoZero() {
                 </button>
               ))}
             {podeMarcar && (
-              <button type="button" tabIndex={-1} className="botao-icone pequeno" aria-label={`Apagar o trecho ${i + 1}`} title="Apagar o trecho" data-dica-lado="direita" onClick={() => mudarOsTrechos((ts) => ts.filter((x) => x.id !== t.id))}>
+              <button type="button" tabIndex={-1} className="botao-icone pequeno" aria-label={`Apagar o trecho ${i + 1}`} title="Apagar o trecho" data-dica-lado="direita" onClick={() => mudarOsTrechos({ apagar: t.id })}>
                 <Icone nome="lixo" tam={13} traco={2} />
               </button>
             )}

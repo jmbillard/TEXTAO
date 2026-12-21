@@ -33,7 +33,8 @@ import { corEscolhida, registrarCores } from './cores';
 import { comExemplo, ehDoTour } from '../tour/exemplo';
 import { bytesDaMiniaturaAntiga, ehMiniaturaAntiga } from '../modelo/miniaturaDoArquivo';
 import type { AvisosDaImportacao, Escolhas, LinhaDaImportacao, LinhaDoAcervo, PlacarDaImportacao, RegraLembrada } from '../../servidor/importacao-do-acervo.mjs';
-import { novoId, type ArteDoAcervo, type Meta, type NaProducao, type NoJSON, type Pessoa, type ProducaoCompleta, type Roteiro, type SugestaoRedator } from '../modelo/tipos';
+import { novoId, type ArteDoAcervo, type Meta, type NaProducao, type NoJSON, type Pessoa, type ProducaoCompleta, type Roteiro, type SugestaoRedator, type TrechoDaDecupagem } from '../modelo/tipos';
+import type { MudancaNosTrechos } from '../modelo/trechosDaDecupagem';
 import type { EstadoDoEscrito } from '../modelo/escrito';
 import type { AcaoDaAprovacao, AprovacaoDoRoteiro, EstadoDaAprovacao, LeituraDoAprovador, ParaAprovar } from '../modelo/aprovacao';
 import type { ClaqueteConferida } from '../modelo/enviar';
@@ -1555,6 +1556,10 @@ export const agirNaAprovacao = (id: string, acao: AcaoDaAprovacao, motivo = '', 
 /** A aprovação de agora (a releitura ao vivo da faixa). #460: para quem aprova, o que ele leu antes desta volta. */
 export const lerAprovacao = (id: string) => pedir<{ aprovacao: AprovacaoDoRoteiro | null; podeAprovar: boolean; leitura?: LeituraDoAprovador | null }>(`/api/roteiros-escritos/${encodeURIComponent(id)}/aprovacao`);
 export const lerUltimoEnvio = (id: string) => pedir<UltimoEnvio>(`/api/roteiros-escritos/${encodeURIComponent(id)}/ultimo-envio`);
+/** #621: as mudanças nos trechos da Decupagem pela edição (o envio, sem sala), na ordem; devolve os trechos guardados
+    depois delas. Só quem escreve no roteiro grava. */
+export const gravarOsTrechos = (id: string, mudancas: readonly MudancaNosTrechos[]) =>
+  pedir<{ decupagem: TrechoDaDecupagem[] }>(`/api/roteiros-escritos/${encodeURIComponent(id)}/decupagem`, { method: 'POST', body: JSON.stringify({ mudancas }) }).then((r) => r.decupagem);
 /** O que o Enviar devolve: a cópia do envio que entrou na fila, o envio e o escrito como ficou. */
 export interface EnvioFeito {
   copia: Roteiro;

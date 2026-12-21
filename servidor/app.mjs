@@ -29,6 +29,7 @@ import { artesAgrupadas, chaveDaAtracao, criarTrello, nivelDeComplexidade, SEM_C
 import { criarCadastros, normalizarKey } from './cadastros.mjs';
 import { criarArmazemDosCadastros, vocabularioDoCadastro } from './cadastro-do-promeiro.mjs';
 import { pastasQuePodeMudar } from '../src/modelo/atracoesDaConfiguracao.ts';
+import { mudancaValida, mudarOsTrechos } from '../src/modelo/trechosDaDecupagem.ts';
 import { criarAcervo } from './acervo.mjs';
 import { escolhasDoPedido, regrasDasDecisoes } from './importacao-do-acervo.mjs';
 import { criarImportacoes, criarTabelaDasImportacoes } from './importacoes.mjs';
@@ -3820,6 +3821,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const foto = q.ultimaFotoDoEscrito.get(id);
     if (!foto) return json(res, 404, { erro: 'Este roteiro ainda não foi enviado: a edição lê a partir do primeiro Enviar.' });
     const meta = JSON.parse(foto.meta);
+    // #621: os trechos da Decupagem são os do roteiro de agora, e não os da foto (a edição pela Pauta grava neles)
+    const { decupagem } = metaDoRoteiro(id).meta;
+    if (Array.isArray(decupagem)) meta.decupagem = decupagem;
+    else delete meta.decupagem;
     return json(res, 200, {
       envio: { n: foto.n, em: foto.criado_em, por: { nome: foto.por_nome, email: foto.por_email }, motivo: textoDoMotivo(foto.motivo), claquete: String(meta.claquete ?? ''), ...letraEVersaoDaFoto(meta) },
       roteiro: { id, meta, doc: JSON.parse(foto.doc), revisao: 1, criadoEm: linha.criado_em, atualizadoEm: foto.criado_em, criadoPor: { nome: nomeDoUsuario.get(linha.dono_email)?.nome || linha.dono_nome, email: linha.dono_email }, publico: !!linha.publico, meu: false, escrito: linha.escrito, semSala: true },
@@ -3828,6 +3833,28 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // #460: o texto mudou depois de aprovado e espera a aprovação; ele chega à edição quando for aprovado
       emAprovacao: aprovacao.deUm(id)?.estado === 'em-aprovacao',
     });
+  }
+
+  /**
+   * Os trechos da Decupagem gravados pela edição que abre o roteiro pela Pauta (#621): POST { mudancas: [...] } →
+   * { decupagem }. Esse caminho não tem sala: cada mudança (marcar, apagar, mudar o aproveitar ou a nota, pelo id) passa
+   * pelos trechos guardados de agora, e só o campo `decupagem` grava, no banco e no mapa "meta" do documento (o da sala
+   * aberta, que quem está nela recebe na hora). O texto e o resto da meta ficam como estão. Só quem escreve no roteiro.
+   */
+  async function rotaDosTrechos(req, res, eu, id) {
+    if (!ID_VALIDO.test(id)) return json(res, 400, { erro: 'Identificador inválido.' });
+    if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+    const { linha, editar, ler } = acesso(id, eu);
+    if (!linha?.escrito || !ler) return json(res, 404, { erro: 'Roteiro não encontrado.' });
+    if (!editar) return json(res, 403, { erro: 'Só quem escreve o roteiro guarda os trechos da Decupagem.' });
+    const pedidas = (await lerCorpo(req))?.mudancas;
+    const mudancas = Array.isArray(pedidas) && pedidas.length <= 500 ? pedidas.map(mudancaValida) : [];
+    if (!mudancas.length || mudancas.includes(null)) return json(res, 400, { erro: 'Mudança nos trechos inválida.' });
+    const lida = metaDoRoteiro(id);
+    const antes = Array.isArray(lida.meta.decupagem) ? lida.meta.decupagem : [];
+    const decupagem = mudancas.reduce(mudarOsTrechos, antes);
+    if (JSON.stringify(decupagem) !== JSON.stringify(antes)) lida.gravar({ decupagem });
+    return json(res, 200, { decupagem });
   }
 
   /**
@@ -6569,6 +6596,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (daAprovacao) return rotaDaAprovacao(req, res, eu, daAprovacao[1]);
     const doEnviar = /^\/api\/roteiros-escritos\/([^/]+)\/(enviar|envios|ultimo-envio)$/.exec(caminho);
     if (doEnviar?.[2] === 'ultimo-envio') return rotaDoUltimoEnvio(req, res, eu, doEnviar[1]);
+    const dosTrechos = /^\/api\/roteiros-escritos\/([^/]+)\/decupagem$/.exec(caminho);
+    if (dosTrechos) return rotaDosTrechos(req, res, eu, dosTrechos[1]);
     if (doEnviar) return rotaDoEnviar(req, res, eu, doEnviar[1], doEnviar[2]);
     // o título da folha é a claquete (#460): as claquetes que já existem, para o autocompletar e o "a partir do último"
     if (caminho === '/api/claquetes-do-titulo' && req.method === 'GET') return json(res, 200, { claquetes: claquetesDoTitulo.ler(eu.email, leDaLinha(eu)) });

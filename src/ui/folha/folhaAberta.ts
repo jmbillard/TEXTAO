@@ -7,6 +7,7 @@ import type { Editor } from '@tiptap/core';
 import type { Visao } from '../../editor/colunas';
 import type { Quem } from '../../modelo/comentarios';
 import type { Meta } from '../../modelo/tipos';
+import type { MudancaNosTrechos } from '../../modelo/trechosDaDecupagem';
 import type { ComentariosDoRoteiro } from '../comentariosDoRoteiro';
 import type { Workspace } from './workspaceGuardado';
 import type { EstadoDaDock } from '../Dock';
@@ -102,6 +103,9 @@ export interface FolhaAberta {
   meta: Meta;
   /** muda a meta (na sala e na gravação); sem ele, ainda não se grava: quem só lê, ou a sala que não chegou */
   mudarMeta?: (parte: Partial<Meta>) => void;
+  /** grava uma mudança nos trechos da Decupagem: com a sala liberada, na meta dela; na edição pela Pauta, pelo servidor,
+      para quem escreve no roteiro (#621). Sem ele, ainda não se grava */
+  mudarTrechos?: (m: MudancaNosTrechos) => void;
   /** os comentários do roteiro, lidos uma vez para a folha inteira */
   comentarios: ComentariosDoRoteiro;
   /** o `article` da folha: onde as peças medem e prendem os ouvintes */

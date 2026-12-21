@@ -279,7 +279,7 @@ export function useEstadoDaFolha(entrada: Entrada) {
     if (celular && visao === 'colunas' && editor) trocarVisao('texto');
   }, [celular, visao, editor, trocarVisao]);
 
-  const folha = useMemo<Omit<FolhaAberta, 'editor' | 'meta' | 'mudarMeta' | 'comentarios'>>(
+  const folha = useMemo<Omit<FolhaAberta, 'editor' | 'meta' | 'mudarMeta' | 'mudarTrechos' | 'comentarios'>>(
     () => ({ roteiro, artigo, avisar, eu, campoDoTitulo, escreve, celular, visao, trocarVisao, naFolha, alternarFolha, workspace, escolherWorkspace, listas, busca, menu, pino, mapa, barra, dock, polegar, comentarOTexto, enviarPelaTecla }),
     [roteiro, artigo, avisar, eu, campoDoTitulo, escreve, celular, visao, trocarVisao, naFolha, alternarFolha, workspace, escolherWorkspace, listas, busca, menu, pino, mapa, barra, dock, polegar, comentarOTexto, enviarPelaTecla],
   );
