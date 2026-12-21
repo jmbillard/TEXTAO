@@ -3,7 +3,7 @@
 //
 // A Marina abre um roteiro fictício com um arquivo registrado de antes, com a miniatura em data URL dentro da meta: o
 // servidor sobe a miniatura ao banco quando o roteiro abre, e a meta passa a guardar a referência, sem mudar a data do
-// roteiro; o lápis do arquivo abre o popup com a miniatura carregada pela referência. Depois ela adiciona uma imagem pelo botão da lista: o popup faz a miniatura, o
+// roteiro; o lápis do arquivo abre o diálogo com a miniatura carregada pela referência. Depois ela adiciona uma imagem pelo botão da lista: o diálogo faz a miniatura, o
 // Gravar sobe, e a meta guarda a referência. A lista de roteiros não leva miniatura nenhuma.
 //
 // Nomes e caminhos fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
@@ -93,7 +93,7 @@ async function principal() {
     assert.equal(await dataNaLista(), antes, 'a migração não muda a data do roteiro');
     console.log('ok: a miniatura antiga subiu ao banco, a meta guarda a referência e a data ficou');
 
-    // o lápis abre o popup com a miniatura pela referência
+    // o lápis abre o diálogo com a miniatura pela referência
     const cartao = p.locator('.material-do-roteiro');
     await cartao.waitFor();
     // o cartão começa recolhido: abre pela seta e espera a dobra terminar
@@ -107,9 +107,9 @@ async function principal() {
     await p.waitForFunction(() => document.querySelector('.dialogo-do-arquivo .arquivo-miniatura img')?.naturalWidth > 0);
     await p.locator('.dialogo-do-arquivo button', { hasText: 'Cancelar' }).click();
     await p.waitForSelector('.dialogo-do-arquivo', { state: 'detached' });
-    console.log('ok: o popup do arquivo mostra a miniatura guardada no banco');
+    console.log('ok: o diálogo do arquivo mostra a miniatura guardada no banco');
 
-    // o arquivo novo: a miniatura feita no popup sobe no Gravar
+    // o arquivo novo: a miniatura feita no diálogo sobe no Gravar
     await cartao.locator('input[type="file"]').setInputFiles({ name: 'CENA_02.png', mimeType: 'image/png', buffer: Buffer.from(png.split(',')[1], 'base64') });
     await p.waitForSelector('.dialogo-do-arquivo .arquivo-miniatura img');
     await p.waitForFunction(() => !document.querySelector('.dialogo-do-arquivo .arquivo-miniatura')?.hasAttribute('data-vazia'));

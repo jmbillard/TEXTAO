@@ -46,7 +46,7 @@ import { LinhaDosPalpitesDaFolha } from './LinhaDosPalpites';
 import { CursorDoTexto } from '../editor/cursorDoTexto';
 import { MandarDaFolha, type LinhaDoMandar } from './ResumoDoMandar';
 import { ProgressoDaClaquete } from './ProgressoDaClaquete';
-import type { CampoDaClaquete } from './Claquete';
+import type { CampoPedidoDaClaquete } from './Claquete';
 import type { IdDoCampoDaClaquete } from '../modelo/progressoDaClaquete';
 import { ContextoDaFolha, type FolhaAberta } from './folha/folhaAberta';
 import { useEstadoDaFolha, visaoInicial } from './folha/estadoDaFolha';
@@ -380,8 +380,8 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   }, [mandarAoGravar, marca, aprovacao.agindo]);
   /** Um campo da claquete (o "Falta a praça" do resumo do Mandar, o clique na barra do preenchimento): a lista da
       claquete abre (à vista e desdobrada), e a claquete abre o seletor do campo pedido quando para no lugar. */
-  const [campoPedido, setCampoPedido] = useState<CampoDaClaquete | null>(null);
-  const abrirNaClaquete = (campo: CampoDaClaquete) => {
+  const [campoPedido, setCampoPedido] = useState<CampoPedidoDaClaquete | null>(null);
+  const abrirNaClaquete = (campo: CampoPedidoDaClaquete) => {
     estadoDaFolha.folha.listas.abrir('claquete');
     setCampoPedido(campo);
   };

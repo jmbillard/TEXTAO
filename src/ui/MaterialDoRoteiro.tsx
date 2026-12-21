@@ -83,7 +83,7 @@ interface Props<T extends Item> {
   adicionar?: { pasta: string; gravar: (caminho: string, dados: DadosDoArquivo) => void };
   /** quem escreve: citar o item no texto, no lugar do cursor (o arrastar para a folha, quem solta trata) */
   citar?: (a: T) => void;
-  /** quem escreve: o lápis do item reabre o popup; o caminho novo troca as citações no texto (`todas`, as do mesmo
+  /** quem escreve: o lápis do item reabre o diálogo; o caminho novo troca as citações no texto (`todas`, as do mesmo
       caminho, que a lista mostra numa linha só) */
   editar?: (a: T, caminho: string, dados: DadosDoArquivo, todas: readonly T[]) => void;
   /** quem escreve: tirar o arquivo da lista (e as citações do texto, `todas`; o Ctrl+Z traz de volta) */
@@ -115,15 +115,15 @@ function BotaoDeAdicionar({ escolher }: { escolher: (f: File) => void }) {
   );
 }
 
-/** As pastas dos arquivos citados, para o autocompletar do caminho no popup. */
+/** As pastas dos arquivos citados, para o autocompletar do caminho no diálogo. */
 const pastasDe = (arquivos: readonly Item[]) => [...new Set(arquivos.filter((a) => !a.semPasta && a.caminho !== a.nome).map((a) => a.caminho.slice(0, a.caminho.length - a.nome.length)))];
 
 /** O cartão das pastas e dos arquivos do roteiro, na lateral (a cabeça dos cartões, a `CartaoQueRecolhe` em bloco). */
 export function MaterialDoRoteiro<T extends Item>({ arquivos, edicao, recolhida, alternar, ir, avisar, roteiro, dados, adicionar, citar, editar, tirar }: Props<T>) {
   const montagem = edicao?.montagem ?? '';
-  // o popup do arquivo (19/12/2026): o escolhido agora (adicionar) ou o item da lista (editar)
+  // o diálogo do arquivo (19/12/2026): o escolhido agora (adicionar) ou o item da lista (editar)
   const [aberto, setAberto] = useState<{ arquivo: File } | { item: T; todas: readonly T[] } | null>(null);
-  // P38 (teste de uso, 20/12/2026): vários vídeos de uma vez (o "Abrir o vídeo" da Decupagem, o arrastar): um popup
+  // P38 (teste de uso, 20/12/2026): vários vídeos de uma vez (o "Abrir o vídeo" da Decupagem, o arrastar): um diálogo
   // depois do outro, na ordem em que vieram
   const fila = useRef<File[]>([]);
   const abertoAgora = useRef(aberto);

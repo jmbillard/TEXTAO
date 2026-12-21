@@ -351,7 +351,7 @@ export function DecupagemDoZero() {
       aria-hidden
       tabIndex={-1}
       onChange={(e) => {
-        // P38: vários vídeos de uma vez; cada um entra nos Arquivos (o mesmo caminho do arrastar para a tela: o popup
+        // P38: vários vídeos de uma vez; cada um entra nos Arquivos (o mesmo caminho do arrastar para a tela: o diálogo
         // do arquivo pede o caminho, um depois do outro) e o player abre o primeiro
         const fs = [...(e.target.files ?? [])];
         e.target.value = '';

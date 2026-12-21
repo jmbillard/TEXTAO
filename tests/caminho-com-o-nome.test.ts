@@ -3,7 +3,7 @@ import { caminhoComONome, pastaSemONome, sufixoDoNome } from '../src/modelo/arqu
 
 const NOME = 'COMP_LAYOUT PERGUNTA 1.mp4';
 
-describe('o caminho do popup do arquivo, com o nome sempre no fim', () => {
+describe('o caminho do diálogo do arquivo, com o nome sempre no fim', () => {
   it('a pasta sozinha ganha a barra e o nome', () => {
     expect(caminhoComONome('\\\\srv-exemplo\\brutos\\EP08', NOME)).toBe(`\\\\srv-exemplo\\brutos\\EP08\\${NOME}`);
     expect(caminhoComONome('/Volumes/brutos/EP08/', NOME)).toBe(`/Volumes/brutos/EP08/${NOME}`);

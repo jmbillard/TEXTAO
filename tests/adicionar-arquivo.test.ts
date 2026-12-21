@@ -11,8 +11,8 @@ vi.mock('../src/dados/armazenamento', async (original) => ({ ...(await original<
 const subir = vi.mocked(subirMiniatura);
 const REFERENCIA = '/api/anexos/0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d/miniatura.jpg';
 
-/* O arquivo dos Arquivos da escrita (19/12/2026): o arquivo escolhido abre o popup com a miniatura (ou a moldura de
-   vídeo vazia), os dados que o navegador lê e o caminho na rede com a pasta proposta; o lápis do item reabre o popup
+/* O arquivo dos Arquivos da escrita (19/12/2026): o arquivo escolhido abre o diálogo com a miniatura (ou a moldura de
+   vídeo vazia), os dados que o navegador lê e o caminho na rede com a pasta proposta; o lápis do item reabre o diálogo
    para editar; a lixeira tira; o subtítulo soma os tamanhos. */
 
 let raiz: Root;
@@ -69,7 +69,7 @@ afterEach(() => {
   caixa.remove();
 });
 
-describe('o popup do arquivo', () => {
+describe('o diálogo do arquivo', () => {
   it('o .mxf abre com a moldura de vídeo vazia, os dados que dá para ler e o caminho proposto', () => {
     montar();
     escolher(umArquivo('CAM_B_02.mxf', 2_400_000_000, ''));
@@ -117,7 +117,7 @@ describe('o popup do arquivo', () => {
     expect(gravar).not.toHaveBeenCalled();
   });
 
-  it('o arquivo largado em cima da lista abre o popup', () => {
+  it('o arquivo largado em cima da lista abre o diálogo', () => {
     montar();
     const corpo = caixa.querySelector('.material-corpo')!;
     const f = umArquivo('CENA_05.mp4', 5_000, 'video/mp4');
@@ -197,7 +197,7 @@ describe('o popup do arquivo', () => {
     expect(tirar).toHaveBeenCalledWith(expect.objectContaining({ nome: 'CENA_01.mov' }), [expect.objectContaining({ nome: 'CENA_01.mov' })]);
   });
 
-  it('P38: vários arquivos de uma vez abrem um popup depois do outro', () => {
+  it('P38: vários arquivos de uma vez abrem um diálogo depois do outro', () => {
     montar();
     act(() => {
       const input = caixa.querySelector<HTMLInputElement>('input[type="file"]')!;

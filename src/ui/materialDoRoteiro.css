@@ -63,7 +63,7 @@
 .material-item[draggable='true']:active { cursor: grabbing; }
 .material-citar { flex: none; color: var(--tinta3); }
 
-/* O arquivo em popup (DialogoDoArquivo, 19/12/2026): a miniatura 16:9 (ou a moldura vazia com o ícone do vídeo), os
+/* O arquivo num diálogo (DialogoDoArquivo, 19/12/2026): a miniatura 16:9 (ou a moldura vazia com o ícone do vídeo), os
    dados que o navegador leu e o caminho na rede. */
 .dialogo-do-arquivo-corpo { display: grid; gap: 16px; margin-top: 10px; }
 .dialogo-do-arquivo-topo { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 18px; align-items: start; }

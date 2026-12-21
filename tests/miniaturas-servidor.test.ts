@@ -1,6 +1,6 @@
 // @vitest-environment node
 /* As miniaturas dos Arquivos da escrita (21/12/2026): a lista de roteiros não leva a miniatura de cada arquivo (só o
-   popup do arquivo mostra, e ele lê o roteiro aberto), e a miniatura fica no banco do PROMeiro, pela chave do conteúdo,
+   diálogo do arquivo mostra, e ele lê o roteiro aberto), e a miniatura fica no banco do PROMeiro, pela chave do conteúdo,
    servida pelo endereço dos anexos. Pelo servidor inteiro (criarApp), com o servidor aberto. Nomes inventados. */
 import { createServer, type Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

@@ -1,4 +1,4 @@
-/* As miniaturas dos Arquivos da escrita (21/12/2026): só o popup do arquivo mostra, e ele lê o roteiro aberto. A lista
+/* As miniaturas dos Arquivos da escrita (21/12/2026): só o diálogo do arquivo mostra, e ele lê o roteiro aberto. A lista
    de roteiros não as leva (eram uns 15 KB por arquivo, em até 2000 roteiros a cada carga da Biblioteca).
 
    - A migração: as antigas, em data URL dentro da meta, viram anexos (tipo 'miniatura') e a meta fica com a referência.
@@ -76,7 +76,7 @@ export function trocarNoDocumento(doc, guardar) {
 
 /** A miniatura citada num texto (a meta em JSON): o id do anexo. */
 const CITADA = /\/api\/anexos\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/miniatura\.(?:jpg|png)/g;
-/** Quanto a miniatura sem citação espera antes de sair: a que acabou de subir só chega à meta no Gravar do popup. */
+/** Quanto a miniatura sem citação espera antes de sair: a que acabou de subir só chega à meta no Gravar do diálogo. */
 export const CARENCIA_DA_MINIATURA_MS = 24 * 60 * 60 * 1000;
 
 /**

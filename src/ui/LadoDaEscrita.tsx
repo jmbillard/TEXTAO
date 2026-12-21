@@ -25,7 +25,7 @@ import { useDocDoEditor } from './docDoEditor';
 import { EnviosDaEscrita } from './EnviarDaEscrita';
 import { irAoTrecho, posDoTrecho, trechosComPosicao } from './irAoTrecho';
 import { MaterialDoRoteiro, TIPO_DO_ITEM_ARRASTADO } from './MaterialDoRoteiro';
-import { Claquete, type CampoDaClaquete, type NaEscrita } from './Claquete';
+import { Claquete, type CampoPedidoDaClaquete, type NaEscrita } from './Claquete';
 import { ReguaDoTempo, TempoEmNumero } from './ReguaDoTempo';
 import { atalho } from './util';
 import { Vagas } from './vagas';
@@ -64,7 +64,7 @@ export interface ClaqueteNoLado {
   /** o Mandar pediu a praça que falta: o seletor fica marcado */
   pracaPedida?: boolean;
   /** o campo que a folha pediu para abrir (o que falta no Mandar, o clique na barra do preenchimento) */
-  pedido?: { campo: CampoDaClaquete; atendido: () => void };
+  pedido?: { campo: CampoPedidoDaClaquete; atendido: () => void };
 }
 
 interface Props {

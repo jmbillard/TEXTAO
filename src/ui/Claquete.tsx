@@ -170,7 +170,7 @@ export type VarianteDaClaquete = 'leitura' | 'escrita' | 'etapa';
 
 /** O campo da claquete que a folha pede para abrir (o que falta no Mandar, o clique na barra do preenchimento): o
     seletor abre, e o redator, um campo livre, ganha o foco. */
-export type CampoDaClaquete = 'praca' | 'duracao' | 'classificacao' | 'redator';
+export type CampoPedidoDaClaquete = 'praca' | 'duracao' | 'classificacao' | 'redator';
 
 /** O que muda na claquete da escrita e da etapa (a leitura não muda nada). */
 interface MudancasDaClaquete {
@@ -194,7 +194,7 @@ interface MudancasDaClaquete {
   /** P5 (teste de uso, 19/12/2026): o Enter num campo livre devolve o cursor ao texto da folha, onde estava */
   voltarAoTexto?: () => void;
   /** o campo que a folha pediu; aberto, a claquete avisa pelo `atendido` */
-  pedido?: { campo: CampoDaClaquete; atendido: () => void };
+  pedido?: { campo: CampoPedidoDaClaquete; atendido: () => void };
 }
 
 /** O que as três caras têm. */
@@ -231,7 +231,7 @@ export function exemploDaClaquete(programa: string, data: string): string {
 const DICA_DA_CLAQUETE = 'A claquete é o título do roteiro, o mesmo do alto da folha: a key da atração, o complemento entre parênteses e a data de exibição (D/M)';
 
 /** O botão de cada seletor da claquete (o redator, um campo livre, vai pelo rótulo: a atração também é um, e vem antes). */
-const CAMPO: Record<CampoDaClaquete, string> = {
+const CAMPO: Record<CampoPedidoDaClaquete, string> = {
   praca: '.claquete-praca > .escolha-no-balao',
   duracao: '.claquete-duracao > .escolha-no-balao',
   classificacao: '.claquete-classificacao > .escolha-no-balao',

@@ -150,7 +150,7 @@ export interface MaterialSolto {
 }
 
 /**
- * O caminho no popup do arquivo (Jean, 19/12/2026): o redator escreve a pasta, e o nome do arquivo vem sempre no fim,
+ * O caminho no diálogo do arquivo (Jean, 19/12/2026): o redator escreve a pasta, e o nome do arquivo vem sempre no fim,
  * fraquinho. O caminho colado com o nome vale também: o nome no fim (sem diferença de maiúsculas) sai, para não dobrar.
  */
 export function pastaSemONome(caminho: string, nome: string): string {
@@ -170,7 +170,7 @@ export function sufixoDoNome(pasta: string, nome: string): string {
   return /[\\/]$/.test(p) ? nome : `${separadorDe(p)}${nome}`;
 }
 
-/** O caminho inteiro: a pasta e o nome, uma vez só. Sem pasta, vazio (o popup pede a pasta). */
+/** O caminho inteiro: a pasta e o nome, uma vez só. Sem pasta, vazio (o diálogo pede a pasta). */
 export function caminhoComONome(pasta: string, nome: string): string {
   const p = pasta.trim();
   if (!p) return '';
@@ -236,7 +236,7 @@ export function materialDaDecupagem(doc: NoJSON, dados: Readonly<Record<string, 
   });
 }
 
-/** Os dados com o arquivo registrado (o caminho dito no popup): troca o de mesma chave e guarda quando entrou. */
+/** Os dados com o arquivo registrado (o caminho dito no diálogo): troca o de mesma chave e guarda quando entrou. */
 export function comORegistrado(dados: Readonly<Record<string, DadosDoArquivo>> | undefined, caminho: string, deste: DadosDoArquivo, agora = Date.now()): Record<string, DadosDoArquivo> {
   const chave = chaveDoTamanho(caminho);
   return { ...dados, [chave]: { ...deste, caminho, registradoEm: dados?.[chave]?.registradoEm ?? agora } };

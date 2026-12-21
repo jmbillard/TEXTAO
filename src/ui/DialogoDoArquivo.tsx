@@ -7,8 +7,8 @@ import { CampoDeCaminho } from './CampoDeCaminho';
 import { Icone } from './icones';
 import { JanelaDoDialogo } from './JanelaDoDialogo';
 
-/* O arquivo dos Arquivos da escrita (19/12/2026, Jean: "um popup na tela com um thumb do arquivo, os metadados dele e
-   um campo de caminho similar ao que temos nos itens do banco de atrações; e um botão de editar no item"): a
+/* O arquivo dos Arquivos da escrita (19/12/2026, o pedido: um diálogo com a miniatura do arquivo, os dados dele e
+   um campo de caminho como o dos itens do banco de atrações, e um botão de editar no item): a
    `JanelaDoDialogo` com a miniatura (um quadro do vídeo ou a imagem, que o navegador abre; o .mxf e o resto ganham a
    moldura de vídeo vazia com o ícone dentro), o que o navegador lê do arquivo e o `CampoDeCaminho` do caminho na rede.
    O navegador não diz de que pasta o arquivo veio: o caminho vem proposto com a pasta do roteiro. Para editar, os dados
