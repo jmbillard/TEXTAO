@@ -182,10 +182,10 @@ export function BalaoDeEscolha({
   livre?: (busca: string) => OpcaoDoBalao | null;
   /** #460: na janela de até 600px, a folha de opções que sobe do pé da tela, na largura dela */
   noPeNoCelular?: boolean;
-  /** o balão abre alinhado pela esquerda da âncora (a pílula à esquerda da página, como o Estilo nas Preferências),
-      quando cabe; sem ele, ou sem espaço à direita, pela direita */
   /** o toque no botão que abriu não fecha o balão (`useFecharFora`) */
   ancoraFica?: boolean;
+  /** o balão abre alinhado pela esquerda da âncora (a pílula à esquerda da página, como o Estilo nas Preferências),
+      quando cabe; sem ele, ou sem espaço à direita, pela direita */
   pelaEsquerda?: boolean;
   /** #613: aberto pelo teclado, o foco entra neste elemento do balão (um seletor; se estiver apagado ou faltar, no
       primeiro focável): o resumo do Mandar abre no botão que manda, e o Enter manda */

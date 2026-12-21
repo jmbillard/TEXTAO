@@ -1,5 +1,5 @@
-/* A vitrine das peças da folha de escrita (#612, saiu da pecasDaVitrine no #619): a Claquete, a Dock comum, a folha
-   com a Dock do editor, a barra da seleção e o buscar, e os menus da folha. As entradas ficam na `VITRINE`. */
+/* A vitrine das peças da folha de escrita (#612, saiu da pecasDaVitrine no #619): a Claquete, o preenchimento dela, a
+   Dock comum, a folha com a Dock do editor, a barra da seleção e o buscar, os menus da folha e o arquivo dos Arquivos. As entradas ficam na `VITRINE`. */
 import { useState } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { extensoesDoRoteiro } from '../../editor/extensoes';
@@ -20,6 +20,9 @@ import { BarraDaSelecao } from '../folha/BarraDaSelecao';
 import { ExpandirAFolha } from '../folha/ExpandirAFolha';
 import { TeclasDaFolha } from '../folha/TeclasDaFolha';
 import { AtalhosDoRodape } from '../folha/AtalhosDoRodape';
+import { ProgressoDaClaquete } from '../ProgressoDaClaquete';
+import { DialogoDoArquivo } from '../DialogoDoArquivo';
+import { metaVazia } from '../../modelo/tipos';
 import { nada } from './dadosFicticios';
 
 /** A claquete de exemplo (o roteiro fictício da Novela do Vento). */
@@ -46,6 +49,23 @@ const TEXTO_DA_FOLHA = {
     { type: 'paragraph', attrs: { tipo: 'locucao', confirmado: true }, content: [{ type: 'text', text: 'OITO CHURRASQUEIROS, UM FOGO SÓ.' }] },
   ],
 };
+/** A barra do preenchimento da claquete (#619) no alto de uma folha de papel, com o texto de exemplo no editor: com o
+    título, a atração, a exibição, a praça e o redator; `completa`, com a duração e a classificação também. */
+export function ProgressoNaVitrine({ completa = false }: { completa?: boolean }) {
+  const editor = useEditor({ extensions: [...extensoesDoRoteiro(), Escrita, Colunas], content: TEXTO_DA_FOLHA });
+  if (!editor) return null;
+  const meta = { ...metaVazia(), claquete: CLAQUETE_DE_EXEMPLO.claquete, programa: CLAQUETE_DE_EXEMPLO.programa ?? '', dataExibicao: CLAQUETE_DE_EXEMPLO.dataExibicao ?? '', praca: 'SP', redator: CLAQUETE_DE_EXEMPLO.redator ?? '', ...(completa ? { duracaoAlvoSeg: 30, selo: CLAQUETE_DE_EXEMPLO.selo ?? '' } : {}) };
+  return (
+    <div style={{ position: 'relative', width: '100%', height: 48, borderRadius: 6, background: 'var(--folha)' }}>
+      <ProgressoDaClaquete meta={meta} editor={editor} ir={completa ? undefined : nada} />
+    </div>
+  );
+}
+/** O arquivo dos Arquivos da escrita (#619), aberto pelo lápis: um vídeo da rede, sem a miniatura guardada. */
+export function DialogoDoArquivoNaVitrine({ caminho }: { caminho: string }) {
+  const dados = { nome: 'SERIE_EPISODIO_03_v2.mxf', tamanho: 1_250_000_000, duracao: 42, largura: 1920, altura: 1080 };
+  return <DialogoDoArquivo dados={dados} caminho={caminho} referencias={[]} gravar={nada} fechar={nada} />;
+}
 /** As peças da folha (#612) fora da TelaDeEscrita: um editor de verdade com a folha parada, e a Dock e o buscar mudando
     o que a vitrine guarda (a visão, o workspace, as listas, a busca). */
 export function FolhaNaVitrine({ comeca, buscando = false, soAFolha = false, noWorkspace = 'escrita' }: { comeca: FormaDaDock; buscando?: boolean; soAFolha?: boolean; noWorkspace?: Workspace }) {

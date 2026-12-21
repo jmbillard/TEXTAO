@@ -29,7 +29,10 @@ import { EscolhaNoBalao } from '../BalaoDeEscolha';
 import { OPCOES_DO_ICONE, SeloDaPraca } from '../SeloDaPraca';
 import { BuscaNaLupa } from '../BuscaNaLupa';
 import { CaixaQueSobe } from '../CaixaQueSobe';
-import { BotaoDeCopiar, CaminhosDoFilme } from '../CaminhosDaArte';
+import { BotaoDeCopiar, CaminhosDaArte, CaminhosDoCard, CaminhosDoFilme } from '../CaminhosDaArte';
+import { BalaoDaNota } from '../FioDoComentario';
+import type { Comentario } from '../../modelo/comentarios';
+import { DescricaoDoCard } from '../DescricaoDoCard';
 import { CampoDeCaminho, CaminhoEmPilulas } from '../CampoDeCaminho';
 import { CampoDoCadastro } from '../AgendaDeFilmes';
 import { Compartilhar, type Convite } from '../Compartilhar';
@@ -95,7 +98,7 @@ import { CardDaTela } from '../Producoes';
 import { BarraDasArtes } from '../BarraDasArtes';
 import { MenuDaColuna, OrdenarPelaData, QuadroDasProducoes } from '../QuadroDasProducoes';
 import { DockDasProducoes } from '../DockDasProducoes';
-import { ClaqueteDaEscritaNaVitrine, ClaqueteDaRevisaoNaVitrine, DockComumNaVitrine, FolhaNaVitrine, MenusDaFolha } from './pecasDaFolha';
+import { ClaqueteDaEscritaNaVitrine, ClaqueteDaRevisaoNaVitrine, DialogoDoArquivoNaVitrine, DockComumNaVitrine, FolhaNaVitrine, MenusDaFolha, ProgressoNaVitrine } from './pecasDaFolha';
 import { QUADRO_DE_FABRICA, escolherOSubgrupo, mudarOSeparar, subgrupoDaColuna, subgruposDoMenu, type ColunasRecolhidas, type EscolhaDoQuadro, type OrdemDosCards, type Sentido } from '../../modelo/quadroDasProducoes';
 import { cardNaEtapa, type BlocoDaPraca, type CardDaProducao } from '../../modelo/producoesPorPraca';
 import { Riscado } from '../Riscado';
@@ -482,6 +485,10 @@ function VagasQueAbrem() {
   );
 }
 
+/** A nota de uma alteração do card (o `BalaoDaNota`). */
+const NOTA_DE_EXEMPLO: Comentario = { id: 'v-nota', fio: null, autor: { nome: BETO.nome, email: BETO.email }, papel: 'redação', texto: 'Troquei a data do letreiro: a final passou para sábado.', criadoEm: '2026-12-04T14:06:00.000Z', ancora: null, resolvido: null };
+/** A descrição de um card, em markdown (a `DescricaoDoCard`). */
+const DESCRICAO_DE_EXEMPLO = "Arte da **final**: o letreiro entra no fim.\n\n- a versão de 30''\n- a versão de 15''";
 const v = (nome: string, Peca: () => ReactNode, extra: Partial<Variacao> = {}): Variacao => ({ nome, Peca, ...extra });
 
 /** O menu do perfil aberto, no painel do avatar, com uma pessoa fictícia. */
@@ -1577,7 +1584,13 @@ export const VITRINE: Record<string, NaVitrine> = {
       )),
     ],
   },
-  DialogoDoArquivo: { grupo: 'campos', sem: 'Abre a partir de um arquivo escolhido no computador (o File do navegador, com a miniatura lida dele) ou do lápis de um item dos Arquivos da escrita; a vitrine não tem esse arquivo nem a folha.' },
+  DialogoDoArquivo: {
+    grupo: 'campos',
+    variacoes: [
+      v('um vídeo da rede, aberto pelo lápis', () => <DialogoDoArquivoNaVitrine caminho={'\\\\servidor-ficticio\\EDICAO\\NOVELA DO VENTO\\SERIE_EPISODIO_03_v2.mxf'} />, { largo: true }),
+      v('a pasta deste computador (o aviso)', () => <DialogoDoArquivoNaVitrine caminho={'C:\\Users\\exemplo\\Videos\\SERIE_EPISODIO_03_v2.mxf'} />, { largo: true }),
+    ],
+  },
   EscolhaDeNome: {
     grupo: 'campos',
     variacoes: [
@@ -1785,7 +1798,13 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('a seta na ponta', () => <ComAlternar>{(r, alt) => <CabecaQueRecolhe id="vitrine-cabeca-ponta" corpo="vitrine-corpo-ponta" titulo="Chegou" icone="baixar" n={2} seta="na-ponta" recolhido={r} alternar={alt} />}</ComAlternar>, { largo: true }),
     ],
   },
-  ProgressoDaClaquete: { grupo: 'estado', sem: 'Lê o texto vivo do editor da folha (a duração e a classificação também vêm do texto): só existe com a folha de escrita aberta.' },
+  ProgressoDaClaquete: {
+    grupo: 'estado',
+    variacoes: [
+      v('faltam a duração e a classificação (o clique leva ao campo)', () => <ProgressoNaVitrine />, { largo: true }),
+      v('a claquete completa', () => <ProgressoNaVitrine completa />, { largo: true }),
+    ],
+  },
   ReguaDoTempo: {
     grupo: 'card',
     variacoes: [
@@ -1987,8 +2006,19 @@ export const VITRINE: Record<string, NaVitrine> = {
   EsperaDaTela: { grupo: 'avisos', sem: 'Só aparece no instante em que o módulo de uma tela sob demanda chega: é a página vazia com a barra do topo.' },
   FolhaComDiferencas: { grupo: 'card', sem: 'Precisa de dois textos de roteiro e do editor de texto aberto.' },
   VersaoAberta: { grupo: 'card', sem: 'Precisa de uma versão guardada do roteiro e do editor de texto aberto.' },
-  CaminhosDaArte: { grupo: 'card', sem: SERVIDOR('as pastas da atração no cadastro') },
-  CaminhosDoCard: { grupo: 'card', sem: SERVIDOR('as pastas da atração no cadastro') },
+  CaminhosDaArte: {
+    grupo: 'card',
+    variacoes: [
+      v('a saída e o projeto da arte', () => <CaminhosDaArte caminhos={{ saida: { win: '\\\\servidor-ficticio\\PROMO\\OUTPUT\\VEM PRO SHOW', mac: '/Volumes/PROMO/OUTPUT/VEM PRO SHOW' }, projeto: { win: '\\\\servidor-ficticio\\PROMO\\PROJETOS\\VEM PRO SHOW\\VEM PRO SHOW 1-12.aep', mac: '/Volumes/PROMO/PROJETOS/VEM PRO SHOW/VEM PRO SHOW 1-12.aep' } }} titulo="SP" />, { largo: true }),
+    ],
+  },
+  CaminhosDoCard: {
+    grupo: 'card',
+    variacoes: [
+      v('as pastas da atração', () => <CaminhosDoCard praca="SP" atracao="Vem pro Show" claquete="VEM PRO SHOW 1/12" pastas={{ saida: '\\\\servidor-ficticio\\PROMO\\OUTPUT\\VEM PRO SHOW', projeto: '\\\\servidor-ficticio\\PROMO\\PROJETOS\\VEM PRO SHOW' }} raizes={{ saida: '\\\\servidor-ficticio\\PROMO\\OUTPUT', projeto: '\\\\servidor-ficticio\\PROMO\\PROJETOS' }} />, { largo: true }),
+      v('sem atração: os caminhos vazios', () => <CaminhosDoCard praca="SP" atracao="" claquete="VINHETA 1/12" pastas={null} raizes={{ saida: '\\\\servidor-ficticio\\PROMO\\OUTPUT', projeto: '\\\\servidor-ficticio\\PROMO\\PROJETOS' }} />, { largo: true }),
+    ],
+  },
   CaminhosDoFilme: {
     grupo: 'card',
     variacoes: [
@@ -2115,7 +2145,13 @@ export const VITRINE: Record<string, NaVitrine> = {
     ],
   },
   InformacoesDaRevisao: { grupo: 'card', sem: SERVIDOR('a Produção do roteiro em revisão') },
-  BalaoDaNota: { grupo: 'baloes', sem: 'Precisa das notas do roteiro aberto no editor de texto.' },
+  BalaoDaNota: {
+    grupo: 'baloes',
+    variacoes: [
+      v('a nota e o responder', () => <BalaoDaNota notas={[NOTA_DE_EXEMPLO]} escrever={async () => {}} fechar={nada} avisar={nada} />),
+      v('sem nota, para quem só lê', () => <BalaoDaNota notas={[]} fechar={nada} avisar={nada} />),
+    ],
+  },
   useConversa: { grupo: 'card', sem: SERVIDOR('a conversa do card (e ouve ao vivo)') },
   IlhaDividida: { grupo: 'listas', sem: SERVIDOR('a escala da pauta do dia') },
   ReaparicaoDaClaquete: { grupo: 'listas', sem: SERVIDOR('as reaparições da claquete na pauta') },
@@ -2260,7 +2296,13 @@ export const VITRINE: Record<string, NaVitrine> = {
     ],
   },
   TextoDoRoteiroNoCard: { grupo: 'card', sem: 'Precisa do roteiro ligado ao card e do editor de texto.' },
-  DescricaoDoCard: { grupo: 'card', sem: 'Precisa do editor de texto e grava a descrição do card.' },
+  DescricaoDoCard: {
+    grupo: 'card',
+    variacoes: [
+      v('quem escreve', () => <DescricaoDoCard valor={DESCRICAO_DE_EXEMPLO} salvar={nada} />, { largo: true }),
+      v('quem só lê', () => <DescricaoDoCard valor={DESCRICAO_DE_EXEMPLO} />, { largo: true }),
+    ],
+  },
   ColunaDaConfiguracao: { grupo: 'configuracao', sem: 'É a coluna da tela da Configuração inteira, com as páginas que a pessoa vê.' },
   CabecaDaPagina: { grupo: 'configuracao', sem: SERVIDOR('o resumo da página da Configuração') },
   AbaDasPessoas: { grupo: 'configuracao', sem: SERVIDOR('as pessoas e os papéis') },
