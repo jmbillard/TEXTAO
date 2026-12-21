@@ -62,7 +62,8 @@ describe('as regras de UI (#447)', () => {
   it('nenhum componente novo em src/ui sem linha no catálogo (docs/componentes.md)', () => {
     const catalogo = nomesDoCatalogo(readFileSync(join(RAIZ, 'docs', 'componentes.md'), 'utf8'));
     const sem: string[] = [];
-    for (const f of arquivos.filter((a) => a.nome.endsWith('.tsx'))) {
+    // as montagens da Vitrine (src/ui/vitrine/) mostram as peças; não são peças do catálogo
+    for (const f of arquivos.filter((a) => a.nome.endsWith('.tsx') && !a.nome.startsWith('src/ui/vitrine/'))) {
       const conhecidos = new Set(SEM_LINHA_NO_CATALOGO[f.nome]?.nomes ?? []);
       for (const n of componentesExportados(f.conteudo)) if (!catalogo.has(n) && !conhecidos.has(n)) sem.push(`${f.nome}: ${n}`);
     }
