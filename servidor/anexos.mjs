@@ -1,7 +1,7 @@
 /* Os anexos guardados pelo PROMeiro (#90): o PDF do roteiro que vai ao card no envio e os pôsteres dos filmes. Ficam
    no SQLite do PROMeiro (entram no backup, com o resto do banco) e são servidos por endereço fixo, para não depender
    do anexo do Trello nem do armazenamento do Teable (que já perdeu os pôsteres uma vez). SQL comum ao Postgres. */
-import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 
 /** O PDF do roteiro: /api/anexos/<id>/<nome do arquivo>. O nome é só para quem baixa; vale o id. */
 export const ROTA_DOS_ANEXOS = '/api/anexos';
@@ -70,7 +70,8 @@ function campoDoPoster(fields, campo) {
  */
 export function criarAnexos(db, { buscar = fetch, agora = () => Date.now() } = {}) {
   db.exec(`
-    -- tipo: 'roteiro' (o PDF do envio) ou 'poster'; chave: o roteiro, ou o registro do filme no Teable; origem: de
+    -- tipo: 'roteiro' (o PDF do envio), 'poster' ou 'miniatura' (a de um arquivo dos Arquivos da escrita, servidor/
+    -- miniaturas.mjs); chave: o roteiro, o registro do filme no Teable ou, na miniatura, o SHA-256 do conteúdo; origem: de
     -- onde veio o pôster (o token do anexo no Teable, ou 'previa'); conferido_em: a última conferência com o Teable;
     -- card: o card do Trello da Produção a que o PDF do roteiro pertence (a ligação do PROMeiro, sem o doc do Teable)
     CREATE TABLE IF NOT EXISTS anexos (
@@ -116,6 +117,11 @@ export function criarAnexos(db, { buscar = fetch, agora = () => Date.now() } = {
     noTrello: db.prepare("UPDATE anexos SET trello = ?, trello_falha = ? WHERE tipo = 'card' AND id = ?"),
     passar: db.prepare("UPDATE anexos SET chave = ?, card = ? WHERE tipo = 'card' AND id = ? AND chave = ?"),
     esquecerTirados: db.prepare("DELETE FROM anexos WHERE tipo = 'card' AND tirado_em IS NOT NULL AND tirado_em < ?"),
+    // a miniatura de um arquivo dos Arquivos da escrita (tipo 'miniatura', chave: o SHA-256 do conteúdo)
+    miniaturaPeloConteudo: db.prepare("SELECT id, nome FROM anexos WHERE tipo = 'miniatura' AND chave = ? LIMIT 1"),
+    miniatura: db.prepare("SELECT nome, mime, dados FROM anexos WHERE tipo = 'miniatura' AND id = ?"),
+    // a mesma imagem subiu de novo: a carência da limpeza das órfãs conta de agora
+    miniaturaDeNovo: db.prepare("UPDATE anexos SET em = ? WHERE tipo = 'miniatura' AND id = ?"),
   };
   const iso = () => new Date(agora()).toISOString();
   // os pôsteres que o Teable não tem (rec → até quando não perguntar de novo) e as conferências em curso
@@ -298,8 +304,33 @@ export function criarAnexos(db, { buscar = fetch, agora = () => Date.now() } = {
     return l ? { ...comoOCardMostra(l), producao: l.chave, card: l.card, trello: l.trello ?? null, tirado: !!l.tirado_em } : null;
   }
 
+  /**
+   * Guarda a miniatura de um arquivo dos Arquivos da escrita (21/12/2026), pela chave do conteúdo: a mesma imagem tem
+   * sempre a mesma referência, e a cópia do roteiro (o Enviar, a versão, o duplicar) leva a referência sem copiar nada.
+   * @returns a referência (o caminho, sem o servidor) que a meta do roteiro guarda
+   */
+  function guardarMiniatura({ mime, dados }) {
+    const b = Buffer.from(dados);
+    const chave = createHash('sha256').update(b).digest('hex');
+    const ja = q.miniaturaPeloConteudo.get(chave);
+    if (ja) {
+      q.miniaturaDeNovo.run(iso(), ja.id);
+      return `${ROTA_DOS_ANEXOS}/${ja.id}/${ja.nome}`;
+    }
+    const id = randomUUID();
+    const nome = mime === 'image/png' ? 'miniatura.png' : 'miniatura.jpg';
+    q.guardar.run(id, 'miniatura', chave, nome, mime, b, null, iso(), null, null);
+    return `${ROTA_DOS_ANEXOS}/${id}/${nome}`;
+  }
+
   return {
     guardarPdf,
+    guardarMiniatura,
+    /** A miniatura guardada, para servir; null se não existe. */
+    miniatura: (id) => {
+      const l = q.miniatura.get(String(id ?? ''));
+      return l ? { nome: l.nome, mime: l.mime, dados: Buffer.from(l.dados) } : null;
+    },
     pdf,
     guardarDoCard,
     umDoCard,

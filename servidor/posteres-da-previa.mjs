@@ -3,6 +3,8 @@
    manda em lotes; aqui cada pôster é conferido e vira a cópia do PROMeiro (guardarPoster), com a origem "previa", no
    lugar da que existia. Nada vai ao Teable: a gravação de lá é outro caminho. */
 
+import { assinaturaConfere } from '../src/modelo/anexosDoCard.ts';
+
 export const ROTA_DOS_POSTERES = '/api/filmes/posteres';
 /** Um lote de até 40 pôsteres de até 4 MB cada (em base64, o corpo cresce um terço). */
 export const POSTERES_POR_LOTE = 40;
@@ -10,12 +12,8 @@ export const LIMITE_DO_POSTER = 4 * 1024 * 1024;
 export const LIMITE_DO_LOTE = 64 * 1024 * 1024;
 
 const REGISTRO = /^rec[A-Za-z0-9]{6,32}$/;
-/** O tipo de cada imagem aceita e a assinatura do arquivo (os primeiros bytes). */
-const ASSINATURAS = {
-  'image/jpeg': (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
-  'image/png': (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
-  'image/webp': (b) => b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP',
-};
+/** Os tipos de imagem aceitos; a assinatura (os primeiros bytes) é a dos anexos. */
+const ACEITOS = ['image/jpeg', 'image/png', 'image/webp'];
 
 export const ehRegistroDeFilme = (rec) => REGISTRO.test(String(rec ?? ''));
 
@@ -28,11 +26,10 @@ export function motivoDeRecusaDoPoster(rec, mime, dados) {
 /** O motivo de recusar a imagem de um pôster (o tipo, o tamanho e a assinatura), ou '': o do filme e o da campanha
     (#256) passam pela mesma conferência. */
 export function motivoDeRecusaDaImagem(mime, dados) {
-  const confere = ASSINATURAS[mime];
-  if (!confere) return `o tipo ${mime || '(vazio)'} não é JPEG, PNG nem WebP`;
+  if (!ACEITOS.includes(mime)) return `o tipo ${mime || '(vazio)'} não é JPEG, PNG nem WebP`;
   if (!dados.length) return 'a imagem veio vazia';
   if (dados.length > LIMITE_DO_POSTER) return 'a imagem passa de 4 MB';
-  if (!confere(dados)) return `o arquivo não é ${mime.split('/')[1].toUpperCase()}`;
+  if (!assinaturaConfere(mime, dados)) return `o arquivo não é ${mime.split('/')[1].toUpperCase()}`;
   return '';
 }
 

@@ -31,6 +31,7 @@ import { CHAVE_DO_TEMPO_DA_REVISAO, tempoDaRevisaoAbertoDe } from '../modelo/tem
 import { CHAVE_DA_COLUNA, colunaRecolhida, paginasQueVe } from '../modelo/paginasDaConfiguracao';
 import { corEscolhida, registrarCores } from './cores';
 import { comExemplo, ehDoTour } from '../tour/exemplo';
+import { bytesDaMiniaturaAntiga, ehMiniaturaAntiga } from '../modelo/miniaturaDoArquivo';
 import type { AvisosDaImportacao, Escolhas, LinhaDaImportacao, LinhaDoAcervo, PlacarDaImportacao, RegraLembrada } from '../../servidor/importacao-do-acervo.mjs';
 import { novoId, type ArteDoAcervo, type Meta, type NaProducao, type NoJSON, type Pessoa, type ProducaoCompleta, type Roteiro, type SugestaoRedator } from '../modelo/tipos';
 import type { EstadoDoEscrito } from '../modelo/escrito';
@@ -462,6 +463,15 @@ export const temConector = (qual: keyof Conectores) => armazenamento.tipo === 's
 /** A tela dos Filmes existe nesta instância (#436)? Com a prévia ligada (`temFilmes`) ou com o Teable, de onde a agenda
     e o banco de filmes são lidos. Sem os dois, ela não aparece (nem pelo endereço). */
 export const haTelaDeFilmes = () => telaDeFilmesNaInstancia({ previa: temFilmes(), teable: temConector('teable') });
+
+/** A miniatura de um arquivo dos Arquivos da escrita (21/12/2026) sobe ao banco do PROMeiro e volta a referência que a
+    meta guarda. Sem o servidor (o navegador, o tour), ela fica como veio: não há para onde subir. */
+export async function subirMiniatura(miniatura: string): Promise<string> {
+  if (armazenamento.tipo !== 'servidor' || !ehMiniaturaAntiga(miniatura)) return miniatura;
+  const { tipo, dados } = bytesDaMiniaturaAntiga(miniatura);
+  const r = await pedir<{ miniatura: string }>('/api/miniaturas', { method: 'POST', headers: { 'content-type': tipo }, body: dados, signal: AbortSignal.timeout(15_000) });
+  return r.miniatura;
+}
 
 /** Guarda o arquivo como veio: é ele que vira o PDF anexado ao card. */
 /** O texto do original, parágrafo a parágrafo, com o sublinhado (e negrito, itálico) exatamente como veio. */

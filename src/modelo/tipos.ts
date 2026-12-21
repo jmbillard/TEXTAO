@@ -89,7 +89,8 @@ export interface DadosDoArquivo {
   duracao?: number;
   largura?: number;
   altura?: number;
-  /** a miniatura (um quadro do vídeo ou a imagem), um JPEG pequeno em data URL */
+  /** a miniatura (um quadro do vídeo ou a imagem, um JPEG pequeno): a referência do anexo no banco do PROMeiro
+      (`/api/anexos/<id>/miniatura.jpg`, 21/12/2026). A antiga, em data URL, ainda abre até o servidor trocá-la */
   miniatura?: string;
   /** o arquivo registrado na lista (19/12/2026, Jean: o redator arrasta os arquivos para a tela): o caminho na rede que
       a pessoa disse, e ele fica na lista mesmo sem estar citado no texto. Sem ele, são só os dados de um caminho do

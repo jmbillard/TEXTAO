@@ -54,6 +54,8 @@ import { criarPendencias } from './pendencias.mjs';
 import { criarSemCadastro, sugerirAtracao } from './sem-cadastro.mjs';
 import { json, lerCorpo, LIMITE_CORPO } from './http.mjs';
 import { ENVIO_HERDADO, criarProducoes } from './producoes.mjs';
+import { apagarMiniaturasOrfas, arquivosComAsReferencias, metaSemAsMiniaturas, trocarNoDocumento } from './miniaturas.mjs';
+import { LIMITE_DA_MINIATURA, tipoDaMiniatura } from '../src/modelo/miniaturaDoArquivo.ts';
 import { ROTA_PUBLICA, criarAnexos, idDoCaminho, pedacoPedido, posterPublico } from './anexos.mjs';
 import { RecusaDoFilme, criarEdicaoDoFilme, criarHistoricoDosFilmes } from './edicao-do-filme.mjs';
 import { LIMITE_DO_LOTE, POSTERES_POR_LOTE, ROTA_DOS_POSTERES, conferirPosteres, receberPosteres } from './posteres-da-previa.mjs';
@@ -558,6 +560,9 @@ export function copiarMetaParaYdoc(doc, meta) {
   });
   return true;
 }
+
+/** A miniatura antiga (em data URL) na meta guardada em JSON (21/12/2026). */
+const MINIATURA_ANTIGA_NA_META = '"miniatura":"data:image/';
 
 /* ---------- aplicação ---------- */
 
@@ -2421,6 +2426,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     conteudo: db.prepare('UPDATE roteiros SET meta = ?, doc = ?, n_artes = ?, atualizado_em = ? WHERE id = ?'),
     // o fogo da arte pela janela do After (#147): só a meta muda
     soMeta: db.prepare('UPDATE roteiros SET meta = ?, atualizado_em = ? WHERE id = ?'),
+    // a migração das miniaturas (21/12/2026): a meta muda sem o `atualizado_em` (ninguém escreveu)
+    metaDaMigracao: db.prepare('UPDATE roteiros SET meta = ? WHERE id = ?'),
+    comMiniaturaAntiga: db.prepare(`SELECT id FROM roteiros WHERE meta LIKE '%${MINIATURA_ANTIGA_NA_META}%'`),
     revisou: db.prepare('UPDATE roteiros SET revisado_email = ?, revisado_nome = ? WHERE id = ?'),
     versoesLidas: db.prepare('UPDATE roteiros SET versoes_lidas = ? WHERE id = ?'),
     limparYdoc: db.prepare('UPDATE roteiros SET ydoc = NULL WHERE id = ?'),
@@ -2545,7 +2553,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const lidas = l.versoes_lidas ? JSON.parse(l.versoes_lidas) : [];
       const planilha = planilhaDe(String(meta?.claquete ?? ''));
       return {
-        id: l.id, meta, nArtes: l.n_artes, versoesLidas: lidas, atualizadoEm: l.atualizado_em,
+        id: l.id, meta: metaSemAsMiniaturas(meta), nArtes: l.n_artes, versoesLidas: lidas, atualizadoEm: l.atualizado_em,
         ...(planilha ? { planilha } : {}),
         // as versões da chamada do card da agenda (#121), prontas: as à mão (#152) ou o código do apelido, as da
         // planilha da edição (#334) ou as do roteiro
@@ -2602,6 +2610,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const doDia = SALA_DO_DIA.test(id);
     const guardado = doDia ? null : q.ydoc.get(id)?.ydoc;
     if (guardado) Y.applyUpdate(doc, guardado);
+    // as miniaturas antigas sobem antes de alguém sincronizar (quem chega já recebe a referência)
+    if (!doDia) migrarAsMiniaturas(id, doc);
     const pres = new presenca.Awareness(doc);
     pres.setLocalState(null);
     sala = { doc, presenca: pres, conexoes: new Map(), prazo: null, autor: null };
@@ -2634,6 +2644,31 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     });
     salas.set(id, sala);
     return sala;
+  }
+  /**
+   * As miniaturas antigas dos Arquivos da escrita (21/12/2026, servidor/miniaturas.mjs) viram referências na meta do
+   * roteiro e no documento compartilhado: `doc` é o da sala que está abrindo; sem ele, o estado guardado. O autor e o
+   * `atualizado_em` ficam como estão. A falha vai para o log e não impede a sala de abrir.
+   * @returns se trocou alguma
+   */
+  function migrarAsMiniaturas(id, doc = null) {
+    try {
+      const linha = q.um.get(id);
+      if (!linha) return false;
+      const meta = lerJSON(linha.meta, null);
+      const arquivos = arquivosComAsReferencias(meta?.arquivos, anexos.guardarMiniatura);
+      if (arquivos) q.metaDaMigracao.run(JSON.stringify({ ...meta, arquivos }), id);
+      const guardado = doc ? null : linha.tem_ydoc && q.ydoc.get(id).ydoc;
+      const documento = doc ?? (guardado ? new Y.Doc() : null);
+      if (guardado) Y.applyUpdate(documento, guardado);
+      const noDocumento = !!documento && trocarNoDocumento(documento, anexos.guardarMiniatura);
+      if (noDocumento) q.salvarYdoc.run(Y.encodeStateAsUpdate(documento), id);
+      if (guardado) documento.destroy();
+      return !!arquivos || noDocumento;
+    } catch (e) {
+      console.error(`miniaturas: a migração do roteiro ${id} falhou:`, e.message);
+      return false;
+    }
   }
   /**
    * O Roteiro escrito no PROMeiro se salva pela sala (#191), não pelo PUT: cada gravação da sala leva o texto e os
@@ -6830,6 +6865,20 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       }
       return json(res, 200, daAgenda);
     }
+    if (caminho === '/api/miniaturas' && req.method === 'POST') {
+      // a miniatura de um arquivo dos Arquivos da escrita (21/12/2026): o JPEG que o navegador fez sobe aqui e volta a
+      // referência que a meta do roteiro guarda; a mesma imagem, a mesma referência
+      let dados;
+      try {
+        dados = await lerBinario(req, LIMITE_DA_MINIATURA);
+      } catch (e) {
+        if (e?.status === 413) return json(res, 413, { erro: `A miniatura passa do tamanho (até ${Math.round(LIMITE_DA_MINIATURA / 1024)} KB).` });
+        throw e;
+      }
+      const mime = tipoDaMiniatura(dados);
+      if (!mime) return json(res, 400, { erro: 'A miniatura tem de ser uma imagem JPEG ou PNG.' });
+      return json(res, 201, { miniatura: anexos.guardarMiniatura({ mime, dados }) });
+    }
     if ((caminho === ROTA_DOS_POSTERES || caminho === `${ROTA_DOS_POSTERES}/conferir`) && req.method === 'POST') {
       // os pôsteres das prévias postos à mão: o pacote sobe pela Configuração (a seção Filmes), em lotes, e cada pôster
       // vira a cópia do PROMeiro (origem "previa"). /conferir é a prévia: quais já têm cópia. Só administradores
@@ -6880,6 +6929,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // application/octet-stream). O do comentário apagado, não (a resposta não pode ficar guardada: o desfazer devolve)
       const daConversa = conversaDoCard.arquivo(doAnexo);
       if (daConversa) return servir(daConversa, abreNaPagina(daConversa.mime), 'private, no-cache');
+      // a miniatura de um arquivo dos Arquivos da escrita: o conteúdo não muda (a chave é ele)
+      const miniatura = anexos.miniatura(doAnexo);
+      if (miniatura) return servir(miniatura, true);
       // o PDF do roteiro que foi ao card (#90), pelo endereço fixo que a produção da arte guarda; o id não muda
       const pdf = anexos.pdf(doAnexo);
       if (!pdf) return json(res, 404, { erro: 'Este PDF não está guardado no PROMeiro.' });
@@ -8126,7 +8178,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!atual) return lapide(res, id, eu);
       // o id existe e não é para esta pessoa: 403 sem dados, para a tela dizer "sem permissão" e não "não existe"
       if (!podeLer) return json(res, 403, { erro: 'Você não tem acesso a este roteiro.' });
-      const fora = { ...paraFora(atual, eu), podeEditar };
+      // as miniaturas antigas sobem antes de alguém abrir (quem preenche a sala vazia já leva a referência); a sala
+      // preenchida migrou ao abrir
+      const salaDeAgora = salas.get(id);
+      const lido = !(salaDeAgora && salaPreenchida(salaDeAgora.doc)) && atual.meta.includes(MINIATURA_ANTIGA_NA_META) && migrarAsMiniaturas(id, salaDeAgora?.doc) ? q.um.get(id) : atual;
+      const fora = { ...paraFora(lido, eu), podeEditar };
       // #334: a claquete como a planilha da edição a escreve, para as versões do topo do editor
       const planilha = planilhaDe(String(fora.meta?.claquete ?? ''));
       if (planilha) fora.planilha = planilha;
@@ -9574,11 +9630,18 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /**
    * A limpeza do banco enxuto (#205), que o servidor roda junto do backup: os históricos que ninguém lê e o ydoc dos
    * roteiros de fora parados. O roteiro com a sala aberta, ou com alguém preenchendo a sala agora, fica como está.
+   * Também as miniaturas dos Arquivos da escrita (21/12/2026): as antigas desses roteiros sobem ao banco, e as que
+   * ninguém cita saem (servidor/miniaturas.mjs).
    */
   app.limpar = (agora = relogio()) => {
+    const ocupado = (id) => salas.has(id) || (reservas.get(id)?.ate ?? 0) > Date.now();
     const historicos = limparHistoricos(db, agora);
-    const ydocs = esvaziarYdocsParados(db, { agora, ocupado: (id) => salas.has(id) || (reservas.get(id)?.ate ?? 0) > Date.now() }).length;
-    return { ...historicos, ydocs };
+    const ydocs = esvaziarYdocsParados(db, { agora, ocupado }).length;
+    // as miniaturas antigas dos roteiros sem sala aberta (21/12/2026); a sala aberta migrou ao abrir
+    const miniaturasMigradas = q.comMiniaturaAntiga.all().filter(({ id }) => !ocupado(id) && migrarAsMiniaturas(id)).length;
+    const salasAbertas = [...salas.values()].map((s) => JSON.stringify(s.doc.getMap('meta').toJSON()));
+    const miniaturasOrfas = apagarMiniaturasOrfas(db, { agora, outras: salasAbertas });
+    return { ...historicos, ydocs, miniaturasMigradas, miniaturasOrfas };
   };
   app.conferirOCartao = () => cartaoDoTeams.conferir();
   app.cartaoEmDia = () => cartaoDoTeams.emDia();
