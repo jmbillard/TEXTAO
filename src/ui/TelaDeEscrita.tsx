@@ -31,7 +31,7 @@ import { Icone } from './icones';
 import { atalho, ATALHO_DE_COMENTAR, baixar, copiarTexto, nomeDoArquivoDoEscrito, plural } from './util';
 import { Presentes } from './Filmes';
 import { useRoteiroAberto } from './roteiroAberto';
-import { lembrarDaFolha, mudancasDaEtapa, tirarDaEtapa } from './claqueteDaEtapa';
+import { exibicaoDoTitulo, lembrarDaFolha, mudancasDaEtapa, tirarDaEtapa } from './claqueteDaEtapa';
 import { PainelDoEnviar } from './EnviarDaEscrita';
 import { CabecalhoDoAprovador, FaixaDaAprovacao, useAprovacao } from './AprovacaoDoRoteiro';
 import { ehReaprovacao, faltaParaMandar, motivoDaFalta, type FaltaParaMandar } from '../modelo/aprovacao';
@@ -576,7 +576,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   const mudarTitulo = (t: string) => {
     const inteira = /\d{1,2}\/\d{1,2}\s*$/.test(t.trim());
     const praca = inteira && !metaDeAgora().praca.trim() ? pracaProposta(t, minhasPracasNoPapel()) : null;
-    nucleo.mudarMeta(praca ? { titulo: t, praca } : { titulo: t });
+    nucleo.mudarMeta({ titulo: t, ...(praca ? { praca } : {}), ...exibicaoDoTitulo(t) });
   };
   /** O "trocar" da claquete (#460): a claquete se escreve no título; a folha vai até ele, com o texto escolhido. */
   const irAoTitulo = () => {

@@ -6,6 +6,7 @@ import type { Editor } from '@tiptap/core';
 import { armazenamento, lerDoServidor, pedir } from '../dados/armazenamento';
 import type { Meta } from '../modelo/tipos';
 import { textoCorrido } from '../modelo/resumoDoMandar';
+import { exibicaoDoTitulo } from './claqueteDaEtapa';
 import { Icone, type NomeIcone } from './icones';
 import { ListaDoMenuLigar } from './pecasDosCadastros';
 import { peDaTela } from './tecladoNaTela';
@@ -56,7 +57,8 @@ export function useAPartirDoUltimo({ id, titulo, existentes, editor, mudarMeta, 
     const { doc, meta } = lido.roteiro;
     editor.chain().setContent(doc, true).focus('end').run();
     setOrigem({ claquete: ultimo.claquete, texto: textoCorrido(doc) });
-    mudarMeta({ titulo: claqueteDeHoje(ultimo.claquete, ctx.hoje), praca: meta.praca, duracaoAlvoSeg: meta.duracaoAlvoSeg, duracaoModo: meta.duracaoModo, programa: meta.programa, tipoPrograma: meta.tipoPrograma });
+    const titulo = claqueteDeHoje(ultimo.claquete, ctx.hoje);
+    mudarMeta({ titulo, ...exibicaoDoTitulo(titulo), praca: meta.praca, duracaoAlvoSeg: meta.duracaoAlvoSeg, duracaoModo: meta.duracaoModo, programa: meta.programa, tipoPrograma: meta.tipoPrograma });
     avisar(`O texto de ${ultimo.claquete} veio com a data de hoje. Confira antes de mandar.`);
   };
   return { claquete: ultimo?.claquete ?? null, usar: () => void usar(), usando, origem };

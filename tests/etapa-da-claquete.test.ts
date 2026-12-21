@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { EtapaDaClaquete } from '../src/ui/EtapaDaClaquete';
-import { claqueteDaMeta, guardarDaEtapa, metaDoRoteiroNovo, mudancasDaEtapa, tirarDaEtapa } from '../src/ui/claqueteDaEtapa';
+import { exibicaoDoTitulo, claqueteDaMeta, guardarDaEtapa, metaDoRoteiroNovo, mudancasDaEtapa, tirarDaEtapa } from '../src/ui/claqueteDaEtapa';
 import type { ClaqueteDaEtapa, VocabularioDaLinha } from '../src/modelo/linhaDaClaquete';
 
 /* A etapa da claquete (Jean, 19/12/2026): a linha livre em cima da claquete preta. O Tab confirma a primeira opção do
@@ -202,5 +202,18 @@ describe('#615: a exibição da linha chega à claquete que a etapa entrega', ()
   it('a claquete que a etapa deixa para a folha leva a data nova', () => {
     const meta = { titulo: 'FANT', programa: 'Fantástico', redator: '', praca: '', selo: '', duracaoAlvoSeg: null, dataExibicao: '' };
     expect(mudancasDaEtapa({ ...claqueteDaMeta(meta), dataExibicao: '2026-12-30' }, meta)).toEqual({ dataExibicao: '2026-12-30' });
+  });
+});
+
+describe('a exibição que o título escreve (#620)', () => {
+  const hoje = new Date('2026-12-21T12:00:00');
+  it('o dia no fim do título vira a exibição', () => {
+    expect(exibicaoDoTitulo('BRASA 30/12', hoje)).toEqual({ dataExibicao: '2026-12-30' });
+    expect(exibicaoDoTitulo('BRASA 31/12', hoje)).toEqual({ dataExibicao: '2026-12-31' });
+  });
+  it('sem data, ou com dia que não existe, não escreve nada: não apaga a exibição que veio de outro lugar', () => {
+    expect(exibicaoDoTitulo('BRASA', hoje)).toEqual({});
+    expect(exibicaoDoTitulo('', hoje)).toEqual({});
+    expect(exibicaoDoTitulo('BRASA 31/2', hoje)).toEqual({});
   });
 });

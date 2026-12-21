@@ -4,6 +4,7 @@
    mesmo antes da gravação chegar ao servidor. */
 import type { ClaqueteDaEtapa } from '../modelo/linhaDaClaquete';
 import type { Meta } from '../modelo/tipos';
+import { dataDaClaquete } from '../modelo/vocabularios';
 
 const pendentes = new Map<string, Partial<Meta>>();
 const lembradas = new Map<string, ClaqueteDaEtapa>();
@@ -28,6 +29,17 @@ export const metaDoRoteiroNovo = (c: ClaqueteDaEtapa): Partial<Meta> => ({
   duracaoAlvoSeg: c.duracaoAlvoSeg,
   ...(c.dataExibicao ? { dataExibicao: c.dataExibicao } : {}),
 });
+
+/** O dia da data lida só vale se existe no calendário ("31/2" não vira 3/3). */
+export const diaQueExiste = (iso: string) => (iso && new Date(`${iso}T12:00:00Z`).toISOString().slice(0, 10) === iso ? iso : '');
+
+/** A exibição que o título escreve (#620): o dia da data no fim da claquete, para a meta, a claquete da folha e a lista
+    o seguirem quando a pessoa troca o dia no título. Título sem data (ou com dia que não existe) não escreve nada:
+    tirar a data do título não apaga a exibição que veio da claquete ou do seletor. */
+export function exibicaoDoTitulo(titulo: string, hoje = new Date()): Pick<Partial<Meta>, 'dataExibicao'> {
+  const dia = diaQueExiste(dataDaClaquete(titulo, hoje));
+  return dia ? { dataExibicao: dia } : {};
+}
 
 /** O que a etapa quer na meta do roteiro, só o que difere da meta de agora. */
 export function mudancasDaEtapa(c: Partial<ClaqueteDaEtapa>, meta: Partial<Meta>): Partial<Meta> {

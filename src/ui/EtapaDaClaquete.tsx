@@ -21,6 +21,7 @@ import {
   type VocabularioDaLinha,
 } from '../modelo/linhaDaClaquete';
 import { dataDaClaquete } from '../modelo/vocabularios';
+import { diaQueExiste } from './claqueteDaEtapa';
 import { Claquete } from './Claquete';
 import { msDoToken } from './msDoToken';
 import './etapaDaClaquete.css';
@@ -67,7 +68,6 @@ function voar(marca: HTMLElement, alvos: HTMLElement[], pousar: () => void) {
 }
 
 /** O dia AAAA-MM-DD só vale se existe no calendário ("31/2" lê 2027-02-31 e não vai para a meta). */
-const diaQueExiste = (iso: string) => (iso && new Date(`${iso}T12:00:00Z`).toISOString().slice(0, 10) === iso ? iso : '');
 
 /* ---------- a etapa ---------- */
 
