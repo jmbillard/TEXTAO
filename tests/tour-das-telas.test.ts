@@ -85,6 +85,28 @@ describe('o tour segue o papel', () => {
     expect(idsDe('producoes', 'editor')).not.toContain('pegar');
   });
 
+  // #616: no celular, a folha não tem o clique direito nem o tipo na margem: o último passo fala do toque e o mandar
+  // entra, ancorado no Mandar da barra do polegar
+  it('#616: no celular, a folha tem o mandar na barra do polegar e o passo do comentário fala do toque', () => {
+    const passos = passosDaTela('escrita', { pode: podeNoPapel('editor'), demo: true, celular: true });
+    const naCelula = new Set(['folha', 'texto', 'artes', 'mandar', 'comentar']);
+    expect(passosNaTela(passos, (p) => naCelula.has(p.id)).map((p) => p.id)).toEqual(['folha', 'texto', 'artes', 'mandar', 'comentar']);
+    const mandar = passos.find((p) => p.id === 'mandar')!;
+    expect(mandar.ancora).toContain('.barra-do-polegar .polegar-mandar');
+    const comentar = passos.find((p) => p.id === 'comentar')!.texto;
+    expect(comentar).toMatch(/toque/);
+    expect(comentar).toMatch(/comentário/);
+    expect(comentar).not.toMatch(/recado|clique direito/);
+    expect(comentar.length).toBeLessThanOrEqual(120);
+  });
+
+  it('#616: no computador, o passo do comentário usa "comentário" e segue com o clique direito', () => {
+    const texto = passosDaTela('escrita', { pode: podeNoPapel('editor'), demo: true, celular: false }).find((p) => p.id === 'comentar')!.texto;
+    expect(texto).toMatch(/clique direito/);
+    expect(texto).toMatch(/comentário/);
+    expect(texto).not.toMatch(/recado/);
+  });
+
   // #591: os passos seguem o que a pessoa pode fazer na tela
   it('na folha, quem veio aprovar começa pelo Aprovar e não recebe o escrever', () => {
     const passos = passosDaTela('escrita', { pode: podeNoPapel('coordenador-de-promo'), demo: true });
