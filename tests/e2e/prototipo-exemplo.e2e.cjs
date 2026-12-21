@@ -93,9 +93,13 @@ const capturas = (process.argv.find((a) => a.startsWith('--capturas=')) || '').s
       const [dl] = await Promise.all([p.waitForEvent('download'), f.evaluate(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['oi'])); a.download = 'teste.txt'; document.body.appendChild(a); a.click(); a.remove(); })]);
       assert.equal(dl.suggestedFilename(), 'teste.txt', 'download funciona');
       await f.locator('body').click({ position: { x: 2, y: 2 } });
+      // os atalhos da moldura pedem o Alt (8df863a4): a letra solta é do protótipo e não troca a vista
       await p.keyboard.press(']');
       await p.waitForTimeout(200);
-      assert.match(await p.evaluate(() => location.hash), /alt=B/, 'o atalho ] troca a alternativa mesmo com o foco no conteúdo');
+      assert.doesNotMatch(await p.evaluate(() => location.hash), /alt=B/, 'o ] sem o Alt não troca a alternativa');
+      await p.keyboard.press('Alt+BracketRight');
+      await p.waitForTimeout(200);
+      assert.match(await p.evaluate(() => location.hash), /alt=B/, 'o atalho Alt+] troca a alternativa mesmo com o foco no conteúdo');
       // a troca para "os três" e o modo na URL
       await p.click('[data-foco="todos"]');
       await p.waitForFunction(() => [...document.querySelectorAll('iframe')].filter((x) => x.offsetParent).length === 3);
