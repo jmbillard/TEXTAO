@@ -1,6 +1,8 @@
 /* A miniatura de um arquivo dos Arquivos da escrita (21/12/2026): um JPEG pequeno (um quadro do vídeo ou a imagem) que
    fica no banco do PROMeiro, pela chave do conteúdo. A meta do roteiro guarda só a referência (o caminho do anexo); as
-   antigas, em data URL dentro da meta, ainda abrem e sobem quando quem escreve abre a folha. Sem rede. */
+   antigas, em data URL dentro da meta, ainda abrem, e o servidor as sobe (servidor/miniaturas.mjs). Sem rede. */
+
+import { assinaturaConfere } from './anexosDoCard.ts';
 
 /** O tamanho máximo de uma miniatura que sobe (a de 320 px em JPEG fica perto de 15 KB). */
 export const LIMITE_DA_MINIATURA = 120 * 1024;
@@ -18,12 +20,9 @@ export const ehMiniaturaAntiga = (m?: string): m is string => !!m && m.length <=
     revisão de 19/12) ou uma imagem enorme não abrem. */
 export const miniaturaGuardadaValida = (m?: string): m is string => ehReferenciaDaMiniatura(m) || ehMiniaturaAntiga(m);
 
-/** O tipo da miniatura pelos primeiros bytes: JPEG ou PNG; o resto (o SVG, o HTML) não é miniatura. */
-export function tipoDaMiniatura(dados: Uint8Array): 'image/jpeg' | 'image/png' | null {
-  if (dados.length > 3 && dados[0] === 0xff && dados[1] === 0xd8 && dados[2] === 0xff) return 'image/jpeg';
-  if (dados.length > 8 && [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((b, i) => dados[i] === b)) return 'image/png';
-  return null;
-}
+/** O tipo da miniatura pelos primeiros bytes (a assinatura dos anexos): JPEG ou PNG; o resto (o SVG, o HTML) não é
+    miniatura. */
+export const tipoDaMiniatura = (dados: Uint8Array): 'image/jpeg' | 'image/png' | null => (['image/jpeg', 'image/png'] as const).find((mime) => assinaturaConfere(mime, dados)) ?? null;
 
 /** Os bytes de uma miniatura antiga (a data URL), para subir. */
 export function bytesDaMiniaturaAntiga(m: string): { tipo: string; dados: Uint8Array<ArrayBuffer> } {

@@ -14,7 +14,7 @@ import { JanelaDoDialogo } from './JanelaDoDialogo';
    O navegador não diz de que pasta o arquivo veio: o caminho vem proposto com a pasta do roteiro. Para editar, os dados
    guardados na meta e o caminho do texto. O caminho entra como foi escrito; a pasta deste computador ganha um aviso.
    A miniatura sobe ao banco do PROMeiro no Gravar (21/12/2026), e a meta guarda a referência; se a subida falhar, o
-   arquivo é gravado sem ela, com um aviso. */
+   arquivo é gravado com a miniatura como veio (a data URL), com um aviso, e o servidor a sobe depois (a migração). */
 
 const LARGURA_DA_MINIATURA = 320;
 
@@ -187,9 +187,8 @@ export function DialogoDoArquivo({ arquivo, dados: inicial, caminho: caminhoInic
             .then(
               (miniatura) => ({ ...dados, miniatura }),
               () => {
-                avisar?.(`Não deu para guardar a miniatura de ${dados.nome}: o arquivo foi gravado sem ela.`);
-                const { miniatura: _, ...sem } = dados;
-                return sem;
+                avisar?.(`Não deu para guardar a miniatura de ${dados.nome} no PROMeiro agora: ela fica no roteiro e sobe depois, sozinha.`);
+                return dados;
               },
             )
             .then((d) => !fechou.current && gravar(caminho.trim(), d));
@@ -228,8 +227,8 @@ export function DialogoDoArquivo({ arquivo, dados: inicial, caminho: caminhoInic
           <button type="button" className="botao-texto" onClick={fechar}>
             Cancelar
           </button>
-          <button type="submit" className="botao primario" aria-busy={subindo || undefined}>
-            Gravar
+          <button type="submit" className="botao primario" disabled={subindo} aria-busy={subindo || undefined}>
+            {subindo ? 'Gravando…' : 'Gravar'}
           </button>
         </div>
       </form>

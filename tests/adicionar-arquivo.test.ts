@@ -162,14 +162,30 @@ describe('o popup do arquivo', () => {
     expect(editar.mock.calls[1][2]).toEqual({ nome: 'CENA_01.mov', tamanho: 10, miniatura: REFERENCIA });
   });
 
-  it('a subida que falha avisa e grava o arquivo sem a miniatura', async () => {
+  it('enquanto a miniatura sobe, o Gravar mostra que está gravando e não grava duas vezes', async () => {
+    let soltar: (ref: string) => void = () => {};
+    subir.mockImplementation(() => new Promise((ok) => (soltar = ok)));
+    const chave = chaveDoTamanho('\\\\srv-ficticio\\PROMO\\NOVELA\\CENA_01.mov');
+    montar({ [chave]: { nome: 'CENA_01.mov', tamanho: 10, miniatura: 'data:image/jpeg;base64,AAAA' } });
+    act(() => caixa.querySelector<HTMLButtonElement>('.material-editar')!.click());
+    await act(async () => botao('Gravar').click());
+    const ocupado = botao('Gravando…');
+    expect(ocupado.disabled).toBe(true);
+    expect(ocupado.getAttribute('aria-busy')).toBe('true');
+    await act(async () => janela()!.querySelector('form')!.requestSubmit());
+    expect(subir).toHaveBeenCalledTimes(1);
+    await act(async () => soltar(REFERENCIA));
+    expect(editar).toHaveBeenCalledTimes(1);
+  });
+
+  it('a subida que falha avisa e grava o arquivo com a miniatura como veio (a migração sobe depois)', async () => {
     subir.mockRejectedValue(new Error('O servidor não respondeu (502).'));
     const chave = chaveDoTamanho('\\\\srv-ficticio\\PROMO\\NOVELA\\CENA_01.mov');
     montar({ [chave]: { nome: 'CENA_01.mov', tamanho: 10, miniatura: 'data:image/jpeg;base64,AAAA' } });
     act(() => caixa.querySelector<HTMLButtonElement>('.material-editar')!.click());
     await act(async () => botao('Gravar').click());
-    expect(avisar).toHaveBeenCalledWith(expect.stringMatching(/miniatura/));
-    expect(editar.mock.calls[0][2]).toEqual({ nome: 'CENA_01.mov', tamanho: 10 });
+    expect(avisar).toHaveBeenCalledWith(expect.stringMatching(/miniatura.*depois/));
+    expect(editar.mock.calls[0][2]).toEqual({ nome: 'CENA_01.mov', tamanho: 10, miniatura: 'data:image/jpeg;base64,AAAA' });
     expect(janela()).toBeNull();
   });
 
