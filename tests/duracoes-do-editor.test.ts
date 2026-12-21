@@ -1,34 +1,70 @@
-import { readFileSync } from 'node:fs';
-import { afterEach, describe, expect, it } from 'vitest';
+import { act, createElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { msDoToken } from '../src/ui/msDoToken';
+import { VeuDaTroca } from '../src/ui/TelaDaEtapa';
+import { EtapaDaClaquete } from '../src/ui/EtapaDaClaquete';
 
-/* As durações do editor de roteiro (#610): o movimento anda nos tokens (`--rapido`, `--medio`, `--dobra`, `--aceso`),
-   no CSS e no que o código espera de uma animação; nenhuma duração solta nas peças novas. */
+/* As durações do editor de roteiro (#610): o movimento anda nos tokens (`--rapido`, `--medio`, `--dobra`, `--aceso`), no
+   CSS e no que o código espera de uma animação. Aqui, o que o código espera muda junto com o token; a duração solta no
+   CSS e no código fica com a checagem das regras de UI (`tests/regras-de-ui.test.ts`, #619). */
 
-afterEach(() => document.documentElement.removeAttribute('style'));
+let raiz: Root;
+const animateDoJsdom = HTMLElement.prototype.animate;
+beforeEach(() => {
+  raiz = createRoot(document.body.appendChild(document.createElement('div')));
+});
+afterEach(() => {
+  act(() => raiz.unmount());
+  document.body.innerHTML = '';
+  document.documentElement.removeAttribute('style');
+  vi.useRealTimers();
+  HTMLElement.prototype.animate = animateDoJsdom;
+});
+const token = (nome: string, valor: string) => document.documentElement.style.setProperty(nome, valor);
 
 describe('a duração de um token', () => {
   it('lê em segundos ou em milissegundos', () => {
-    document.documentElement.style.setProperty('--dobra', '0.36s');
-    document.documentElement.style.setProperty('--medio', '200ms');
+    token('--dobra', '0.36s');
+    token('--medio', '200ms');
     expect(msDoToken('--dobra')).toBe(360);
     expect(msDoToken('--medio')).toBe(200);
   });
 });
 
-const ler = (f: string) => readFileSync(f, 'utf8');
-const soltas = (css: string) => css.split('\n').filter((l) => /(animation|transition)\s*:[^;]*\b\d*\.?\d+m?s\b/.test(l));
+describe('o que o editor espera anda nos tokens (#610)', () => {
+  it('o véu da troca cobre no --rapido e sai no --dobra', () => {
+    vi.useFakeTimers();
+    token('--rapido', '0.3s');
+    token('--dobra', '0.5s');
+    const trocar = vi.fn();
+    const fim = vi.fn();
+    act(() => raiz.render(createElement(VeuDaTroca, { trocar, fim })));
+    act(() => void vi.advanceTimersByTime(299));
+    expect(trocar).not.toHaveBeenCalled();
+    act(() => void vi.advanceTimersByTime(1));
+    expect(trocar).toHaveBeenCalledOnce();
+    // o véu espera a folha se arrumar (900 ms) e sai no --dobra
+    act(() => void vi.advanceTimersByTime(900 + 499));
+    expect(fim).not.toHaveBeenCalled();
+    act(() => void vi.advanceTimersByTime(1));
+    expect(fim).toHaveBeenCalledOnce();
+  });
 
-describe('nenhuma duração solta no editor (#610)', () => {
-  it('o CSS da etapa da claquete e a marca de salvo andam nos tokens', () => {
-    expect(soltas(ler('src/ui/etapaDaClaquete.css'))).toEqual([]);
-    expect(soltas(ler('src/ui/escrita.css')).filter((l) => l.includes('marca-de-salvo'))).toEqual([]);
-  });
-  it('a cápsula da claquete e as esperas pela claquete aberta andam nos tokens', () => {
-    expect(ler('src/ui/EtapaDaClaquete.tsx')).not.toMatch(/duration:\s*\d|setTimeout\(pousar|, 700\)/);
-    expect(ler('src/ui/TelaDeEscrita.tsx')).not.toMatch(/claquete \? 320|, 380\)/);
-  });
-  it('a seleção do texto usa as cores dos tokens', () => {
-    expect(ler('src/estilos.css').split('\n').filter((l) => l.includes('::selection') && /rgb\(|#fff/.test(l))).toEqual([]);
+  it('a cápsula da claquete voa até o campo no --dobra', () => {
+    vi.useFakeTimers();
+    token('--dobra', '0.5s');
+    const animate = vi.fn(() => ({ onfinish: null, oncancel: null }) as unknown as Animation);
+    HTMLElement.prototype.animate = animate;
+    const vocabulario = { atracoes: [{ nome: 'Fantástico', chaves: ['fant'] }], redatores: [], pracas: [] };
+    act(() => raiz.render(createElement(EtapaDaClaquete, { vocabulario, seguir: vi.fn(), rotuloDoSeguir: 'Seguir' })));
+    const campo = document.querySelector<HTMLInputElement>('.etapa-linha-campo')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(campo, 'fant ');
+      campo.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    act(() => void vi.runOnlyPendingTimers());
+    expect(animate).toHaveBeenCalled();
+    expect(animate.mock.calls[0]).toEqual([expect.any(Array), expect.objectContaining({ duration: 500 })]);
   });
 });
