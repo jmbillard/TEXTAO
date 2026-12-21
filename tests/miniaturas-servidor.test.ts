@@ -7,6 +7,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
 import { darPapel } from './fixtures/papeis';
+// @ts-expect-error módulo JS sem tipos
+import { MARCA_DA_DEMO } from '../servidor/demonstracao.mjs';
+// @ts-expect-error módulo JS sem tipos
+import { criarInstanciaDaDemo } from '../servidor/demonstracao-instancia.mjs';
 
 /** Um JPEG pequeno (só os bytes do começo contam para a conferência do tipo). */
 const jpeg = (marca: number, tamanho = 2000) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(tamanho, marca), Buffer.from([0xff, 0xd9])]);
@@ -71,4 +75,28 @@ describe('as miniaturas dos Arquivos da escrita', () => {
     expect((await subir(marina, Buffer.alloc(0))).status).toBe(400);
     expect((await subir(marina, jpeg(3, 300_000))).status).toBe(413);
   });
+});
+
+describe('as miniaturas na demonstração (DEMO=1)', () => {
+  it('sobem e voltam pelo banco da demonstração, como fora dela', async () => {
+    const inst = await criarInstanciaDaDemo({ pasta: '', env: { DEMO: '1', DEMO_SENHA: 'senha-inventada' }, abrirBanco, criarApp, memoria: true, log: () => {} });
+    const servidor = createServer((req, res) => inst.app()(req, res));
+    try {
+      await new Promise<void>((ok) => servidor.listen(0, ok));
+      const base = `http://localhost:${(servidor.address() as { port: number }).port}`;
+      const cookie = `promeiro_sessao=${inst.sessoes.abrir('marina.lobo@exemplo.com', MARCA_DA_DEMO)}`;
+      const r = await fetch(`${base}/api/miniaturas`, { method: 'POST', headers: { cookie, 'content-type': 'image/jpeg' }, body: new Uint8Array(jpeg(9)) });
+      expect(r.status).toBe(201);
+      const { miniatura } = (await r.json()) as { miniatura: string };
+      const lida = await fetch(base + miniatura, { headers: { cookie } });
+      expect(lida.status).toBe(200);
+      expect(Buffer.from(await lida.arrayBuffer()).equals(jpeg(9))).toBe(true);
+      expect(inst.db().prepare("SELECT COUNT(*) AS n FROM anexos WHERE tipo = 'miniatura'").get().n).toBe(1);
+      // sem a sessão da demonstração, nada
+      expect((await fetch(base + miniatura)).status).not.toBe(200);
+    } finally {
+      servidor.close();
+      await inst.fechar();
+    }
+  }, 60_000);
 });
