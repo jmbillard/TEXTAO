@@ -133,6 +133,7 @@ export function BalaoDeEscolha({
   livre,
   noPeNoCelular = false,
   pelaEsquerda = false,
+  focoEm,
   ancoraFica = false,
 }: {
   titulo: string;
@@ -186,6 +187,9 @@ export function BalaoDeEscolha({
   /** o toque no botão que abriu não fecha o balão (`useFecharFora`) */
   ancoraFica?: boolean;
   pelaEsquerda?: boolean;
+  /** #613: aberto pelo teclado, o foco entra neste elemento do balão (um seletor; se estiver apagado ou faltar, no
+      primeiro focável): o resumo do Mandar abre no botão que manda, e o Enter manda */
+  focoEm?: string;
 }) {
   const [busca, setBusca] = useState('');
   const caixa = useRef<HTMLDivElement>(null);
@@ -217,7 +221,12 @@ export function BalaoDeEscolha({
     const botao = abriuEm.current;
     if (!c || c.contains(document.activeElement) || !(botao instanceof HTMLElement) || !botao.matches(':focus-visible')) return;
     if (peloToque) c.focus({ preventScroll: true });
-    else focaveis(c)[0]?.focus();
+    else {
+      const pedido = focoEm ? c.querySelector<HTMLElement>(`${focoEm}:not(:disabled)`) : null;
+      // o foco levado a um botão pelo script não ganha o contorno do teclado sozinho: pede-se
+      if (pedido) pedido.focus({ focusVisible: true } as FocusOptions);
+      else focaveis(c)[0]?.focus();
+    }
   }, []);
   useEffect(() => {
     const entrar = (e: KeyboardEvent) => {

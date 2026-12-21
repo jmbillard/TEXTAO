@@ -152,6 +152,9 @@ export function ResumoDoMandar({ ancora, resumo, vai, celular = false, pronto = 
       className={`resumo-do-mandar${fechando ? ' fechando' : ''}`}
       // P28 (teste de uso, 19/12/2026): o segundo clique no Mandar para aprovar não fecha o resumo
       ancoraFica
+      // #613: aberto pelo teclado (o Ctrl+Enter), o foco abre no botão que manda: o Enter manda, com ou sem avisos; o
+      // Tab leva aos avisos
+      focoEm=".resumo-do-mandar-mandar"
       titulo={resumo.titulo}
       subtitulo={resumo.subtitulo}
       semLista

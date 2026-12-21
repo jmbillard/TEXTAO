@@ -203,7 +203,34 @@ async function principal() {
     // 2. a Bia (outra redatora, não a autora) manda; as duas veem "Em aprovação" na hora
     await salvou(bia.p);
     await bia.p.waitForSelector('.escrita-mandar:not([disabled])');
-    await mandarPeloResumo(bia.p);
+    // #613: o Ctrl+Enter abre o resumo (com avisos na lista) e o foco abre no botão que manda, não no primeiro aviso: o Tab chega
+    // aos avisos e o Enter, com o foco num deles, abre a linha e não manda; o Enter com o foco no botão manda
+    await bia.p.locator('.texto-escrita').click();
+    await salvou(bia.p);
+    await bia.p.keyboard.press('Control+Enter');
+    await resumo.waitFor();
+    assert.ok(await resumo.locator('.resumo-do-mandar-linha').count() > 0, 'o resumo abre com avisos na lista');
+    const focoNo = (p) => p.evaluate(() => (document.activeElement?.closest('.resumo-do-mandar-linha') ? 'linha' : document.activeElement?.classList.contains('resumo-do-mandar-mandar') ? 'manda' : (document.activeElement?.tagName ?? '')));
+    assert.equal(await focoNo(bia.p), 'manda', 'o foco abre no botão que manda, não no primeiro aviso');
+    assert.ok(await bia.p.evaluate(() => document.activeElement?.matches(':focus-visible') && getComputedStyle(document.activeElement).outlineStyle !== 'none'), 'o foco do botão que manda fica à vista');
+    await capturar(bia.p, '02a-resumo-pelo-teclado-computador-claro');
+    await bia.p.emulateMedia({ colorScheme: 'dark' });
+    await capturar(bia.p, '02a-resumo-pelo-teclado-computador-escuro');
+    await bia.p.emulateMedia({ colorScheme: 'light' });
+    await bia.p.keyboard.press('Tab');
+    assert.equal(await focoNo(bia.p), 'linha', 'o Tab chega aos avisos');
+    await bia.p.keyboard.press('Enter');
+    await resumo.waitFor({ state: 'detached' });
+    assert.equal(await faixa(bia.p).count(), 0, 'o Enter num aviso abre a linha e não manda');
+    await bia.p.keyboard.press('Escape');
+    await bia.p.waitForTimeout(300);
+    await bia.p.locator('.texto-escrita').click();
+    await salvou(bia.p);
+    await bia.p.keyboard.press('Control+Enter');
+    await resumo.waitFor();
+    assert.equal(await focoNo(bia.p), 'manda');
+    await bia.p.keyboard.press('Enter');
+    await resumo.waitFor({ state: 'detached' });
     await esperarFaixa(bia.p, 'em-aprovacao');
     await esperarFaixa(marina.p, 'em-aprovacao');
     assert.match(await faixa(marina.p).innerText(), /Em aprovação[\s\S]*Bia[\s\S]*mandou[\s\S]*primeira ida/);
