@@ -3,10 +3,10 @@
    a entrada e a saída (I e O), e cada pedaço marcado vira um trecho da lista, para aproveitar (1) ou descartar (0). O
    trecho se arrasta para a folha (o TC e o arquivo entram onde soltar) ou entra no cursor pelo "Levar para o texto".
    O vídeo vem do arquivo arrastado para a tela (o mesmo gesto que o registra nos Arquivos) ou do "Abrir o vídeo"; o
-   .mxf o navegador não toca: os TCs se escrevem à mão. Os trechos ficam na meta do roteiro. */
-import { salaAberta } from '../roteiroAberto';
-import { EVENTO_DO_MATERIAL_SOLTO, type MaterialSolto } from '../../modelo/arquivoAdicionado';
-import type { TrechoDaDecupagem } from '../../modelo/tipos';
+   .mxf o navegador não toca: os TCs se escrevem à mão. Os trechos ficam na meta do roteiro, que chega pelo
+   `ContextoDaFolha` (#617); quem só lê vê os trechos e não marca. */
+import { EVENTO_DO_MATERIAL_SOLTO, materialDaDecupagem, type MaterialSolto } from '../../modelo/arquivoAdicionado';
+import type { NoJSON, TrechoDaDecupagem } from '../../modelo/tipos';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { comoDuracao } from '../../modelo/tempoDaChamada';
 import { textoDoTrechoDaDecupagem } from '../../modelo/decupagem';
@@ -14,15 +14,10 @@ import { Icone } from '../icones';
 import { Riscado } from '../Riscado';
 import type { Editor } from '@tiptap/core';
 import { useFolha } from './folhaAberta';
+import { useTrechosDaDecupagem } from './trechosDaDecupagem';
 import { algoAbertoPorCima } from '../porCima';
 import { QUADROS, segundosDoTcEscrito as segDe, tcDoPlayer as tcDe } from '../../modelo/tcDoPlayer';
 import './dockDoEditor.css';
-
-/** Um arquivo da lista de Arquivos do roteiro (o caminho na rede). */
-export interface ArquivoDaLista {
-  nome: string;
-  caminho: string;
-}
 
 /** O trecho é o da meta do roteiro (`meta.decupagem`): no app, vai com o roteiro pela sala ao vivo. */
 type Trecho = TrechoDaDecupagem;
@@ -34,24 +29,17 @@ const escapar = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').re
 /** O trecho na folha é um trecho de Edição (o TC e o material do corte), que a Decupagem da lateral lê. */
 const htmlDoTrecho = (t: Trecho) => `<p data-tipo="edicao" data-confirmado="true">${escapar(textoDoTrechoDaDecupagem(t))}</p>`;
 
-/* os arquivos arrastados para a tela nesta visita: o vídeo que o navegador abre fica guardado pelo nome (o soltar
-   segue para os Arquivos, que pedem o caminho) */
-const pegos = new Map<string, File>();
-const quemOuvePegos = new Set<() => void>();
-if (typeof window !== 'undefined')
-  window.addEventListener(
-    'drop',
-    (e) => {
-      for (const f of e.dataTransfer?.files ?? []) pegos.set(f.name, f);
-      for (const ouvir of quemOuvePegos) ouvir();
-    },
-    true,
-  );
-
-/** Os trechos guardados: os da meta do roteiro, na sala aberta. */
-function lerGuardado(roteiro: string): Trecho[] {
-  const daSala = salaAberta(roteiro)?.meta.get('decupagem');
-  return Array.isArray(daSala) ? (daSala as Trecho[]) : [];
+/** Os vídeos arrastados para a tela (ou abertos pelo "Abrir o vídeo") enquanto a folha está aberta, pelo nome: o
+    navegador só toca o arquivo que tem na mão (o soltar segue para os Arquivos, que pedem o caminho). */
+function useVideosPegos() {
+  const [pegos, setPegos] = useState<ReadonlyMap<string, File>>(() => new Map());
+  const pegar = (fs: Iterable<File>) => setPegos((a) => new Map([...a, ...[...fs].map((f) => [f.name, f] as const)]));
+  useEffect(() => {
+    const soltou = (e: DragEvent) => pegar(e.dataTransfer?.files ?? []);
+    addEventListener('drop', soltou, true);
+    return () => removeEventListener('drop', soltou, true);
+  }, []);
+  return { pegos, pegar };
 }
 
 /** O texto da folha agora (para saber quais trechos já estão nela). */
@@ -66,32 +54,12 @@ function useTextoDaFolha(editor: Editor): string {
   return texto;
 }
 
-/** O editor da folha (o TipTap deixa ele no elemento do texto): só o que a decupagem usa. */
-interface PosicaoNaFolha {
-  depth: number;
-  parent: { textContent: string };
-  before: (d: number) => number;
-  after: (d: number) => number;
-}
-interface EditorNaFolha {
-  isEditable: boolean;
-  state: { selection: { $from: PosicaoNaFolha }; doc: { resolve: (pos: number) => PosicaoNaFolha; nodeAt: (pos: number) => { nodeSize: number } | null; content: { size: number } } };
-  view: { posAtCoords: (c: { left: number; top: number }) => { pos: number } | null; nodeDOM: (pos: number) => Node | null };
-  chain: () => { insertContentAt: (onde: number | { from: number; to: number }, html: string) => { run: () => void } };
-  commands: { focus: () => boolean; setTextSelection: (pos: number) => boolean };
-}
-
-/* P26 (teste de uso, 20/12/2026): a pessoa já pôs o cursor no texto nesta visita (o clique, a digitação, o trecho que
-   entrou)? Sem isso, o trecho levado entra no fim do texto, e não no começo, onde está o cursor que ninguém pôs nem vê
-   (o foco que o app dá ao abrir a folha não conta) */
-let textoTeveCursor = false;
-
 /**
  * Põe o trecho no texto, depois do trecho de `pos` (o soltar) ou do cursor; sem nenhum dos dois, no fim. O trecho vazio
  * vira ele, e o cursor fica no fim dele. Devolve onde ele começa, ou null no texto que não se edita (#610: quem só lê e a
  * vista do envio não ganham trecho).
  */
-export function inserirOTrecho(ed: EditorNaFolha, t: Trecho, pos: number | undefined, comCursor: boolean): number | null {
+export function inserirOTrecho(ed: Editor, t: Trecho, pos: number | undefined, comCursor: boolean): number | null {
   if (!ed.isEditable) return null;
   const doc = ed.state.doc;
   const $p = pos !== undefined ? doc.resolve(pos) : comCursor ? ed.state.selection.$from : doc.resolve(Math.max(0, doc.content.size - 1));
@@ -105,19 +73,24 @@ export function inserirOTrecho(ed: EditorNaFolha, t: Trecho, pos: number | undef
   return inicio;
 }
 
-export function DecupagemDoZero({ arquivos }: { arquivos: () => ArquivoDaLista[] }) {
-  const { roteiro, artigo, editor, workspace, busca } = useFolha();
+export function DecupagemDoZero() {
+  const { artigo, editor, workspace, busca, escreve, meta, mudarMeta } = useFolha();
   const naDecupagem = workspace === 'decupagem';
-  const editorDaFolha = () => (editor.isDestroyed ? null : (editor as unknown as EditorNaFolha));
+  // #617: quem só lê vê os trechos guardados, sem marcar nem mudar (o servidor não guardaria)
+  const podeMarcar = escreve;
+  const editorDaFolha = () => (editor.isDestroyed ? null : editor);
   const raiz = useRef<HTMLElement>(null);
+  /* P26 (teste de uso, 20/12/2026): a pessoa já pôs o cursor no texto nesta visita (o clique, a digitação, o trecho que
+     entrou)? Sem isso, o trecho levado entra no fim do texto, e não no começo, onde está o cursor que ninguém pôs nem vê
+     (o foco que o app dá ao abrir a folha não conta) */
+  const textoTeveCursor = useRef(false);
   useEffect(() => {
     const dom = editor.view.dom;
-    const pos = () => void (textoTeveCursor = true);
+    const pos = () => void (textoTeveCursor.current = true);
     dom.addEventListener('pointerdown', pos, true);
     dom.addEventListener('keydown', pos, true);
     return () => (dom.removeEventListener('pointerdown', pos, true), dom.removeEventListener('keydown', pos, true));
   }, [editor]);
-  const [lista, setLista] = useState(arquivos);
   const [qual, setQual] = useState('');
   const [url, setUrl] = useState<string | null>(null);
   const [tocavel, setTocavel] = useState(true);
@@ -125,19 +98,23 @@ export function DecupagemDoZero({ arquivos }: { arquivos: () => ArquivoDaLista[]
   const [total, setTotal] = useState(0);
   const [entrada, setEntrada] = useState<number | null>(null);
   const [saida, setSaida] = useState<number | null>(null);
-  const [trechos, setTrechos] = useState<Trecho[]>(() => lerGuardado(roteiro));
-  const [, setPegou] = useState(0);
+  const { trechos, mudar: mudarOsTrechos } = useTrechosDaDecupagem(meta.decupagem, mudarMeta);
+  const { pegos, pegar } = useVideosPegos();
+  // o tocar e o parar redesenham o player
+  const [, setTocou] = useState(0);
   const video = useRef<HTMLVideoElement>(null);
   const seletor = useRef<HTMLInputElement>(null);
   const textoDaFolha = useTextoDaFolha(editor);
 
-  // a lista de Arquivos muda (um arquivo gravado agora): relê e escolhe o primeiro, se nenhum
-  useEffect(() => {
-    const reler = () => setTimeout(() => (setLista(arquivos()), setPegou((n) => n + 1)), 900);
-    quemOuvePegos.add(reler);
-    const t = setInterval(() => setLista(arquivos()), 2000);
-    return () => (quemOuvePegos.delete(reler), clearInterval(t));
-  }, [arquivos]);
+  // o material: a lista de Arquivos (os registrados na meta e os caminhos do texto), de novo quando um deles muda. Fora
+  // da Decupagem, o texto digitado não relê a folha inteira; a lista fica, e o vídeo aberto continua no lugar
+  const textoQueConta = naDecupagem ? textoDaFolha : null;
+  const lista = useMemo(
+    () => materialDaDecupagem(editor.isDestroyed ? { type: 'doc' } : (editor.getJSON() as NoJSON), meta.arquivos),
+    // o texto da folha muda junto com o documento
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [editor, meta.arquivos, textoQueConta],
+  );
   const escolhido = lista.find((a) => a.nome === qual) ?? lista[0];
   const arquivo = escolhido ? pegos.get(escolhido.nome) : undefined;
   useEffect(() => {
@@ -151,39 +128,6 @@ export function DecupagemDoZero({ arquivos }: { arquivos: () => ArquivoDaLista[]
     setUrl(u);
     return () => URL.revokeObjectURL(u);
   }, [arquivo]);
-  // grava na meta do roteiro, pela sala aberta (a folha grava a sala no servidor, como o resto da meta). O que chega da
-  // sala (outra pessoa, outro computador) entra na lista
-  useEffect(() => {
-    const sala = salaAberta(roteiro);
-    // antes de a sala chegar do servidor, nada se grava (senão a lista vazia de agora passaria por cima da guardada)
-    if (!sala?.provedor.synced) return;
-    if (JSON.stringify(sala.meta.get('decupagem') ?? []) !== JSON.stringify(trechos)) sala.meta.set('decupagem', trechos);
-  }, [trechos, roteiro]);
-  useEffect(() => {
-    let parar = () => {};
-    const ligar = () => {
-      parar();
-      const sala = salaAberta(roteiro);
-      if (!sala) return;
-      const veio = (e: { keysChanged: Set<string>; transaction: { local: boolean } }) => {
-        if (e.transaction.local || !e.keysChanged.has('decupagem')) return;
-        const t = sala.meta.get('decupagem');
-        setTrechos(Array.isArray(t) ? (t as Trecho[]) : []);
-      };
-      sala.meta.observe(veio);
-      // a sala que chegou agora pode já ter os trechos guardados
-      const t = sala.meta.get('decupagem');
-      if (Array.isArray(t)) setTrechos(t as Trecho[]);
-      parar = () => sala.meta.unobserve(veio);
-    };
-    ligar();
-    addEventListener('promeiro:sala', ligar);
-    return () => {
-      removeEventListener('promeiro:sala', ligar);
-      parar();
-    };
-  }, [roteiro]);
-
   const doArquivo = useMemo(() => trechos.filter((t) => t.arquivo === escolhido?.nome), [trechos, escolhido]);
   const ir = (seg: number) => {
     const v = video.current;
@@ -240,7 +184,9 @@ export function DecupagemDoZero({ arquivos }: { arquivos: () => ArquivoDaLista[]
     const ini = entrada ?? agora;
     const fim = saida ?? (entrada !== null ? agora : null);
     if (fim === null || fim <= ini) return;
-    setTrechos((ts) => [...ts, { id: crypto.randomUUID(), arquivo: escolhido.nome, caminho: escolhido.caminho, ini, fim, usar, nota: '' }].sort((a, b) => (a.arquivo === b.arquivo ? a.ini - b.ini : 0)));
+    const novo: Trecho = { id: crypto.randomUUID(), arquivo: escolhido.nome, caminho: escolhido.caminho, ini, fim, usar, nota: '' };
+    // a mesma mudança pode passar de novo pela lista que já tem o trecho (a sala que chegou com ele): entra uma vez só
+    mudarOsTrechos((ts) => (ts.some((t) => t.id === novo.id) ? [...ts] : [...ts, novo].sort((a, b) => (a.arquivo === b.arquivo ? a.ini - b.ini : 0))));
     setEntrada(null);
     setSaida(null);
   };
@@ -270,10 +216,12 @@ export function DecupagemDoZero({ arquivos }: { arquivos: () => ArquivoDaLista[]
       end: () => (parar(), ir(total)),
       arrowleft: () => (parar(), ir(agora - 1 / QUADROS)),
       arrowright: () => (parar(), ir(agora + 1 / QUADROS)),
-      i: () => setEntrada(agora),
-      o: () => setSaida(agora),
-      '1': () => marcar(true),
-      '0': () => marcar(false),
+      ...(podeMarcar && {
+        i: () => setEntrada(agora),
+        o: () => setSaida(agora),
+        '1': () => marcar(true),
+        '0': () => marcar(false),
+      }),
     };
     // com o Shift, o J e o L andam de 5 em 5 segundos, parados
     const comShift: Record<string, () => void> = {
@@ -306,7 +254,7 @@ export function DecupagemDoZero({ arquivos }: { arquivos: () => ArquivoDaLista[]
     document.addEventListener('keydown', esc, true);
     return () => document.removeEventListener('keydown', esc, true);
   }, [naDecupagem, editor, buscaAberta]);
-  const mudar = (id: string, parte: Partial<Trecho>) => setTrechos((ts) => ts.map((t) => (t.id === id ? { ...t, ...parte } : t)));
+  const mudar = (id: string, parte: Partial<Trecho>) => mudarOsTrechos((ts) => ts.map((t) => (t.id === id ? { ...t, ...parte } : t)));
   // um trecho de Edição novo depois do trecho do cursor (ou de onde soltou o trecho arrastado); o trecho vazio vira ele
   // P26 (teste de uso, 20/12/2026): sem cursor no texto, entra no fim; o cursor fica no fim do trecho que entrou (o
   // próximo entra depois dele, na ordem), a folha rola até ele e o destaca por um instante. O foco fica onde estava (a
@@ -314,9 +262,9 @@ export function DecupagemDoZero({ arquivos }: { arquivos: () => ArquivoDaLista[]
   const levar = (t: Trecho, em?: { left: number; top: number }) => {
     const ed = editorDaFolha();
     if (!ed) return;
-    const inicio = inserirOTrecho(ed, t, em ? ed.view.posAtCoords(em)?.pos : undefined, textoTeveCursor);
+    const inicio = inserirOTrecho(ed, t, em ? ed.view.posAtCoords(em)?.pos : undefined, textoTeveCursor.current);
     if (inicio === null) return;
-    textoTeveCursor = true;
+    textoTeveCursor.current = true;
     if (em) ed.commands.focus();
     const el = ed.view.nodeDOM(inicio);
     if (!(el instanceof HTMLElement)) return;
@@ -384,7 +332,7 @@ export function DecupagemDoZero({ arquivos }: { arquivos: () => ArquivoDaLista[]
       ArrowDown: () => irAoItem(i + 1),
       ArrowUp: () => irAoItem(i - 1),
       Enter: () => t.usar && podeLevar && levar(t),
-      F2: () => notas.current[i]?.focus(),
+      ...(podeMarcar && { F2: () => notas.current[i]?.focus() }),
     };
     if (!f[e.key] || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault();
@@ -406,13 +354,12 @@ export function DecupagemDoZero({ arquivos }: { arquivos: () => ArquivoDaLista[]
         const fs = [...(e.target.files ?? [])];
         e.target.value = '';
         if (!fs.length) return;
+        pegar(fs);
         for (const f of fs) {
-          pegos.set(f.name, f);
           const pedido: MaterialSolto = { arquivo: f, aceito: false };
           window.dispatchEvent(new CustomEvent(EVENTO_DO_MATERIAL_SOLTO, { detail: pedido }));
         }
         setQual(fs[0].name);
-        setPegou((n) => n + 1);
       }}
     />
   );
@@ -431,11 +378,11 @@ export function DecupagemDoZero({ arquivos }: { arquivos: () => ArquivoDaLista[]
             data-usar={t.usar ? '' : undefined}
             tabIndex={i === daLista ? 0 : -1}
             aria-label={`Trecho ${i + 1}, ${tcs}, ${t.usar ? 'aproveitado' : 'descartado'}${t.nota.trim() ? `, ${t.nota.trim()}` : ''}${noTexto ? ', no texto' : ''}`}
-            aria-keyshortcuts="ArrowUp ArrowDown Enter F2"
+            aria-keyshortcuts={podeMarcar ? 'ArrowUp ArrowDown Enter F2' : 'ArrowUp ArrowDown'}
             onFocus={() => setAtivo(i)}
             onKeyDown={(e) => teclaDoItem(e, t, i)}
             draggable={t.usar && podeLevar}
-            title={t.usar && podeLevar ? 'Arraste para a folha ou tecle Enter para levar ao texto (F2 escreve a nota)' : 'F2 escreve a nota'}
+            title={t.usar && podeLevar ? 'Arraste para a folha ou tecle Enter para levar ao texto (F2 escreve a nota)' : podeMarcar ? 'F2 escreve a nota' : undefined}
             onDragStart={(e) => {
               e.dataTransfer.setData(TIPO_DO_TRECHO, t.id);
               e.dataTransfer.setData('text/plain', textoDoTrechoDaDecupagem(t));
@@ -459,7 +406,8 @@ export function DecupagemDoZero({ arquivos }: { arquivos: () => ArquivoDaLista[]
               tabIndex={-1}
               className="decup-nota"
               value={t.nota}
-              placeholder="o que tem no pedaço"
+              readOnly={!podeMarcar}
+              placeholder={podeMarcar ? 'o que tem no pedaço' : undefined}
               aria-label={`Nota do trecho ${i + 1}`}
               onChange={(e) => mudar(t.id, { nota: e.target.value })}
               onKeyDown={(e) => {
@@ -470,7 +418,7 @@ export function DecupagemDoZero({ arquivos }: { arquivos: () => ArquivoDaLista[]
               }}
             />
             {/* P40: o selo diz o estado ("Aproveitado", "Descartado"); o clique troca */}
-            <button type="button" tabIndex={-1} className="decup-estado" aria-pressed={t.usar} title={t.usar ? 'Clique para descartar' : 'Clique para aproveitar'} onClick={() => mudar(t.id, { usar: !t.usar })}>
+            <button type="button" tabIndex={-1} className="decup-estado" aria-pressed={t.usar} disabled={!podeMarcar} title={!podeMarcar ? undefined : t.usar ? 'Clique para descartar' : 'Clique para aproveitar'} onClick={() => mudar(t.id, { usar: !t.usar })}>
               {t.usar ? 'Aproveitado' : 'Descartado'}
             </button>
             {t.usar &&
@@ -482,9 +430,11 @@ export function DecupagemDoZero({ arquivos }: { arquivos: () => ArquivoDaLista[]
                   <Icone nome="citar" tam={13} traco={2} />
                 </button>
               ))}
-            <button type="button" tabIndex={-1} className="botao-icone pequeno" aria-label={`Apagar o trecho ${i + 1}`} title="Apagar o trecho" data-dica-lado="direita" onClick={() => setTrechos((ts) => ts.filter((x) => x.id !== t.id))}>
-              <Icone nome="lixo" tam={13} traco={2} />
-            </button>
+            {podeMarcar && (
+              <button type="button" tabIndex={-1} className="botao-icone pequeno" aria-label={`Apagar o trecho ${i + 1}`} title="Apagar o trecho" data-dica-lado="direita" onClick={() => mudarOsTrechos((ts) => ts.filter((x) => x.id !== t.id))}>
+                <Icone nome="lixo" tam={13} traco={2} />
+              </button>
+            )}
           </li>
         );
       })}
@@ -522,8 +472,8 @@ export function DecupagemDoZero({ arquivos }: { arquivos: () => ArquivoDaLista[]
               onLoadedMetadata={(e) => setTotal(e.currentTarget.duration || 0)}
               onTimeUpdate={(e) => setAgora(e.currentTarget.currentTime)}
               onSeeked={(e) => setAgora(e.currentTarget.currentTime)}
-              onPlay={() => setPegou((n) => n + 1)}
-              onPause={() => setPegou((n) => n + 1)}
+              onPlay={() => setTocou((n) => n + 1)}
+              onPause={() => setTocou((n) => n + 1)}
               onEnded={parar}
               onError={() => setTocavel(false)}
               onClick={alternar}
@@ -560,18 +510,22 @@ export function DecupagemDoZero({ arquivos }: { arquivos: () => ArquivoDaLista[]
             <span className="decup-tc">{tcDe(agora)}</span>
             {total > 0 && <span className="decup-total">de {tcDe(total)}</span>}
           </p>
-          <div className="decup-io">
-            <CampoDoTc rotulo="entrada" tecla="I" valor={entrada} mudar={setEntrada} marcar={() => setEntrada(agora)} />
-            <CampoDoTc rotulo="saída" tecla="O" valor={saida} mudar={setSaida} marcar={() => setSaida(agora)} />
-          </div>
-          <div className="decup-acoes">
-            <button type="button" className="botao" title="Aproveitar o pedaço entre a entrada e a saída (1)" disabled={!escolhido} onClick={() => marcar(true)}>
-              <Icone nome="mais" tam={14} traco={2.2} /> Aproveitar <kbd>1</kbd>
-            </button>
-            <button type="button" className="botao-texto" title="Descartar o pedaço entre a entrada e a saída (0)" disabled={!escolhido} onClick={() => marcar(false)}>
-              Descartar <kbd>0</kbd>
-            </button>
-          </div>
+          {podeMarcar && (
+            <>
+              <div className="decup-io">
+                <CampoDoTc rotulo="entrada" tecla="I" valor={entrada} mudar={setEntrada} marcar={() => setEntrada(agora)} />
+                <CampoDoTc rotulo="saída" tecla="O" valor={saida} mudar={setSaida} marcar={() => setSaida(agora)} />
+              </div>
+              <div className="decup-acoes">
+                <button type="button" className="botao" title="Aproveitar o pedaço entre a entrada e a saída (1)" disabled={!escolhido} onClick={() => marcar(true)}>
+                  <Icone nome="mais" tam={14} traco={2.2} /> Aproveitar <kbd>1</kbd>
+                </button>
+                <button type="button" className="botao-texto" title="Descartar o pedaço entre a entrada e a saída (0)" disabled={!escolhido} onClick={() => marcar(false)}>
+                  Descartar <kbd>0</kbd>
+                </button>
+              </div>
+            </>
+          )}
           {tocavel && (
             <p className="decup-teclas" aria-label="Teclas do vídeo">
               <kbd>J</kbd>

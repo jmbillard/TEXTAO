@@ -232,6 +232,3 @@ article[data-pinando] .ProseMirror p:hover { outline: 1.5px dashed var(--comenta
 @keyframes decup-entrou { 0%, 45% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .decup-entrou { animation: none; background: none; outline: 2px solid var(--ok); } }
 
-
-/* os comentários presos aparecem na própria folha (o ComentarioNaFolha): a lista deles na lateral sai, como no app de mesa */
-[class~='comentarios-presos'] { display: none; }

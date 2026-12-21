@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { DecupagemDoZero } from '../src/ui/folha/DecupagemDoZero';
+import { metaVazia } from '../src/modelo/tipos';
 import { editorDeMentira, naFolha } from './folhaDeTeste';
 
 /* As teclas do player da Decupagem (#610): o Shift com o J e o L anda de 5 em 5 segundos, como diz a lista de atalhos.
@@ -18,17 +19,18 @@ afterEach(() => {
 });
 
 const montar = () => {
-  // o vídeo que o navegador abre: o soltar na tela guarda o arquivo pelo nome
-  const solto = new Event('drop');
-  Object.defineProperty(solto, 'dataTransfer', { value: { files: [new File(['x'], 'cena.mp4', { type: 'video/mp4' })] } });
-  window.dispatchEvent(solto);
   URL.createObjectURL = () => 'blob:cena';
   URL.revokeObjectURL = () => {};
   const artigo = document.createElement('article');
   document.body.append(artigo);
   raiz = createRoot(artigo);
-  const editor = editorDeMentira(document.body.appendChild(document.createElement('div')));
-  act(() => raiz!.render(naFolha({ editor, artigo, workspace: 'decupagem' }, createElement(DecupagemDoZero, { arquivos: () => [{ nome: 'cena.mp4', caminho: '\\\\srv\\bruto\\cena.mp4' }] }))));
+  const editor = editorDeMentira(document.body.appendChild(document.createElement('div')), { getJSON: () => ({ type: 'doc', content: [] }) });
+  const meta = { ...metaVazia(), arquivos: { cena: { nome: 'cena.mp4', tamanho: 1, caminho: '\\\\srv\\bruto\\cena.mp4' } } };
+  act(() => raiz!.render(naFolha({ editor, artigo, workspace: 'decupagem', meta }, createElement(DecupagemDoZero))));
+  // o vídeo que o navegador abre: o soltar na tela guarda o arquivo pelo nome
+  const solto = new Event('drop');
+  Object.defineProperty(solto, 'dataTransfer', { value: { files: [new File(['x'], 'cena.mp4', { type: 'video/mp4' })] } });
+  act(() => void window.dispatchEvent(solto));
   return artigo;
 };
 const tecla = (artigo: HTMLElement, key: string, shiftKey: boolean) =>

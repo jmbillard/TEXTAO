@@ -2,6 +2,7 @@
    dela (a vitrine) e para os testes. Quem usa troca só o que precisa (a busca que abre, a Dock que recolhe). */
 import type { Editor } from '@tiptap/core';
 import type { FolhaAberta } from './folhaAberta';
+import { metaVazia } from '../../modelo/tipos';
 
 const parado = () => {};
 
@@ -9,6 +10,8 @@ export function folhaParada(editor: Editor, resto: Partial<FolhaAberta> = {}): F
   return {
     editor,
     roteiro: 'r1',
+    meta: metaVazia(),
+    comentarios: { lidos: null, ler: parado, juntar: parado },
     artigo: null,
     avisar: parado,
     eu: { nome: 'Ana', email: 'ana@exemplo.com' },

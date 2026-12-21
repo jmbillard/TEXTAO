@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/react';
-import { apagarMensagem, comentar, decidirSugestao, editarMensagem, lerComentarios, marcarVisto, ouvirComentarios, refazerAncoras, resolverComentario, responder, type ComentariosLidos } from '../dados/comentarios';
+import { apagarMensagem, comentar, decidirSugestao, editarMensagem, marcarVisto, refazerAncoras, resolverComentario, responder } from '../dados/comentarios';
+import type { ComentariosDoRoteiro } from './comentariosDoRoteiro';
 import { aplicarSugestao } from '../editor/sugestoes';
 import { textoCorrido } from '../editor/comentarios';
 import { ancorasGuardadas, ancorasRefeitas, ancoraDaSelecao, ancoraDoTrechoDoCursor, ativarComentario, definirAncoras, definirFechados, faixasDosComentarios, numerosDosComentarios } from '../editor/comentarios';
@@ -44,6 +45,8 @@ const mensagensDoFio = (f: Fio) => 1 + f.respostas.length;
 
 interface Props {
   id: string;
+  /** os comentários do roteiro, lidos pela tela (os pinos da folha leem os mesmos) */
+  comentarios: ComentariosDoRoteiro;
   editor: Editor | null;
   eu?: Pessoa;
   avisar: (texto: string) => void;
@@ -69,8 +72,8 @@ function linhasDaFaixa(editor: Editor, de: number, ate: number): DOMRect[] {
 /** A largura do cartão resumido da Revisão (P22). */
 const LARGURA_DO_RESUMO = 240;
 
-export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, contarSugestoes, guardarAncoras = true }: Props) {
-  const [lidos, setLidos] = useState<ComentariosLidos | null>(null);
+export function ComentariosDaFolha({ id, comentarios, editor, eu, avisar, pedido, contar, contarSugestoes, guardarAncoras = true }: Props) {
+  const { lidos, ler, juntar } = comentarios;
   const [novo, setNovo] = useState<{ ancora: Ancora } | null>(null);
   const [ativo, setAtivo] = useState<string | null>(null);
   // 19/12/2026: fechar um comentário (o × ou o Esc) tira o balão dele da página; o trecho fica com a bolinha amarela,
@@ -91,16 +94,6 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
   const avisarRef = useRef(avisar);
   avisarRef.current = avisar;
 
-  // ler, e de novo a cada aviso ao vivo deste roteiro (e quando a conexão volta)
-  const ler = useCallback(() => {
-    void lerComentarios(id).then(setLidos, () => {});
-  }, [id]);
-  useEffect(() => {
-    ler();
-    return ouvirComentarios((a) => {
-      if (a.tipo === 'reconectou' || (a.tipo === 'comentarios' && a.id === id)) ler();
-    });
-  }, [id, ler]);
   // a pessoa está vendo o roteiro: os avisos dela nele somem da lista e do topo (no roteiro, a bolinha fica até ela mexer)
   const novos = lidos?.novos ?? {};
   const chaveDosNovos = Object.keys(novos).sort().join(',');
@@ -278,15 +271,6 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
     return () => document.removeEventListener('pointerdown', fora, true);
   }, [ativo]);
 
-  const juntar = (c: Comentario) =>
-    setLidos((l) =>
-      l
-        ? {
-            ...l,
-            comentarios: [...l.comentarios.filter((x) => x.id !== c.id), c],
-          }
-        : l,
-    );
   // P5 (teste de uso, 19/12/2026): o balão novo que sai (enviado ou cancelado) devolve o cursor ao texto, onde estava;
   // antes, o foco caía no corpo da página e a próxima tecla não ia a lugar nenhum
   const voltarAoTexto = () =>
@@ -422,8 +406,7 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
   });
   const faixas = editor && !editor.isDestroyed ? faixasDosComentarios(editor.state) : new Map();
   const comTrecho = [...fios.filter((f) => faixas.has(f.id)).map((f) => f.id), ...(novo && faixas.has(NOVO) ? [NOVO] : [])];
-  // o preso num ponto da folha (o pino, do app de mesa): não tem trecho no texto, mas também não saiu dele
-  const presos = fios.filter((f) => !!f.ancora?.pino);
+  // o preso num ponto da folha (o pino) não tem trecho no texto, mas também não saiu dele: mora no `ComentarioNaFolha`
   const semTrecho = fios.filter((f) => !faixas.has(f.id) && !f.ancora?.pino);
   const aberto = novo ? NOVO : ativo;
   useLayoutEffect(() => {
@@ -498,6 +481,25 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
   }, [aberto, tops, celular]);
 
   const pessoas = lidos?.pessoas ?? [];
+  /** o balão de um fio, com o que todo balão tem; `mais` diz o que é só deste lugar (a margem ou a lista sem trecho) */
+  const balao = (f: Fio, mais: Pick<PropsDoBalao, 'fechar'> & Partial<PropsDoBalao>) => (
+    <BalaoDoFio
+      key={f.id}
+      fio={f}
+      aberto={aberto === f.id}
+      novo={!!novos[f.id] && !mexidos.has(f.id)}
+      pessoas={pessoas}
+      resolve={podeResolver({ autorDoComentario: f.autor.email === eu?.email, escreve })}
+      abrir={() => abrir(f.id)}
+      responder={(t) => enviarResposta(f.id, t)}
+      resolver={() => resolver(f)}
+      decide={escreve && guardarAncoras}
+      decidir={(acao) => decidir(f, acao)}
+      avisar={avisar}
+      item={item}
+      {...mais}
+    />
+  );
   const quem = (c: string) => (c === NOVO ? null : (fios.find((f) => f.id === c) ?? null));
   // 19/12/2026: todo comentário é numerado, na ordem do texto (o número vai no balão e na bolinha do fechado)
   const numeros = editor && !editor.isDestroyed ? numerosDosComentarios(editor.state) : new Map<string, number>();
@@ -523,89 +525,17 @@ export function ComentariosDaFolha({ id, editor, eu, avisar, pedido, contar, con
               <CaixaDeComentario pessoas={pessoas} rotulo="Comentar" dica="Comente… use @ para chamar alguém" foco enviar={enviarNovo} cancelar={() => (setNovo(null), voltarAoTexto())} avisar={avisar} />
             </article>
           );
-        return (
-          <BalaoDoFio
-            key={c}
-            ref={ref}
-            fio={f}
-            numero={numeros.get(c)}
-            estilo={estilo}
-            aberto={aberto === c}
-            novo={!!novos[c] && !mexidos.has(c)}
-            pessoas={pessoas}
-            resolve={podeResolver({
-              autorDoComentario: f.autor.email === eu?.email,
-              escreve,
-            })}
-            abrir={() => abrir(c)}
-            fechar={() => fecharOBalao(c)}
-            responder={(t) => enviarResposta(c, t)}
-            resolver={() => resolver(f)}
-            decide={escreve && guardarAncoras}
-            decidir={(acao) => decidir(f, acao)}
-            avisar={avisar}
-            item={item}
-            resumo={naRevisao && aberto !== c}
-          />
-        );
+        return balao(f, { ref, numero: numeros.get(c), estilo, fechar: () => fecharOBalao(c), resumo: naRevisao && aberto !== c });
       })}
     </aside>
   );
   return (
     <>
       {celular && typeof document !== 'undefined' ? createPortal(colunaDosBaloes, document.body) : colunaDosBaloes}
-      {presos.length > 0 && (
-        <section className="comentarios-sem-trecho comentarios-presos" aria-label="Comentários presos num ponto da folha">
-          <h3>Presos num ponto da folha</h3>
-          {presos.map((f) => (
-            <BalaoDoFio
-              key={f.id}
-              fio={f}
-              aberto={ativo === f.id}
-              novo={!!novos[f.id] && !mexidos.has(f.id)}
-              pessoas={pessoas}
-              resolve={podeResolver({
-                autorDoComentario: f.autor.email === eu?.email,
-                escreve,
-              })}
-              abrir={() => abrir(f.id)}
-              fechar={() => setAtivo(null)}
-              responder={(t) => enviarResposta(f.id, t)}
-              resolver={() => resolver(f)}
-              decide={false}
-              decidir={(acao) => decidir(f, acao)}
-              avisar={avisar}
-              item={item}
-            />
-          ))}
-        </section>
-      )}
       {semTrecho.length > 0 && (
         <section className="comentarios-sem-trecho" aria-label="Comentários cujo trecho saiu do texto">
           <h3>O trecho destes comentários saiu do texto</h3>
-          {semTrecho.map((f) => (
-            <BalaoDoFio
-              key={f.id}
-              fio={f}
-              aberto={ativo === f.id}
-              novo={!!novos[f.id] && !mexidos.has(f.id)}
-              pessoas={pessoas}
-              resolve={podeResolver({
-                autorDoComentario: f.autor.email === eu?.email,
-                escreve,
-              })}
-              abrir={() => abrir(f.id)}
-              fechar={() => setAtivo(null)}
-              responder={(t) => enviarResposta(f.id, t)}
-              resolver={() => resolver(f)}
-              decide={escreve && guardarAncoras}
-              decidir={(acao) => decidir(f, acao)}
-              semTrecho
-              avisar={avisar}
-              citacao
-              item={item}
-            />
-          ))}
+          {semTrecho.map((f) => balao(f, { fechar: () => setAtivo(null), semTrecho: true, citacao: true }))}
         </section>
       )}
       <CaixinhaDoDesfazer caixinha={caixinha} />

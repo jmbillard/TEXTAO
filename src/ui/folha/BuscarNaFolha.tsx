@@ -6,6 +6,7 @@
    cursor à folha, no achado. Mexe no editor de verdade da folha (o TipTap que o app já monta). */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as TeclaNoCampo } from 'react';
 import { createPortal } from 'react-dom';
+import type { Editor } from '@tiptap/core';
 import { Icone } from '../icones';
 import { semAcento } from '../../modelo/vocabularios';
 import { useFolha } from './folhaAberta';
@@ -13,26 +14,6 @@ import { algoAbertoPorCima } from '../porCima';
 import { atalho } from '../util';
 import './dockDoEditor.css';
 
-/* o pouco do TipTap e do ProseMirror que a peça usa (o editor que a folha guarda no elemento dela) */
-interface No {
-  isText: boolean;
-  isTextblock: boolean;
-  text?: string;
-  nodeSize: number;
-  forEach: (f: (filho: No, offset: number) => void) => void;
-}
-interface Editor {
-  state: { doc: No & { descendants: (f: (no: No, pos: number) => boolean | void) => void }; selection: { from: number; to: number }; tr: Transacao };
-  view: { dispatch: (tr: Transacao) => void; domAtPos: (pos: number) => { node: Node; offset: number }; focus: () => void; dom: HTMLElement };
-  commands: { setTextSelection: (r: { from: number; to: number }) => boolean; scrollIntoView: () => boolean; focus: () => boolean };
-  on: (e: 'update' | 'selectionUpdate', f: () => void) => void;
-  off: (e: 'update' | 'selectionUpdate', f: () => void) => void;
-}
-interface Transacao {
-  insertText: (texto: string, de: number, ate: number) => Transacao;
-  delete: (de: number, ate: number) => Transacao;
-  scrollIntoView: () => Transacao;
-}
 interface Achado {
   de: number;
   ate: number;
@@ -144,7 +125,7 @@ export function BuscarNaFolha() {
   const { artigo, avisar } = folha;
   const { lateral } = folha.listas;
   const { aberta, comTroca, vez, lugar, fechar: fecharABusca, abrir: abrirABusca } = folha.busca;
-  const editor = useCallback(() => (folha.editor.isDestroyed ? null : (folha.editor as unknown as Editor)), [folha.editor]);
+  const editor = useCallback(() => (folha.editor.isDestroyed ? null : folha.editor), [folha.editor]);
   const [trocando, setTrocando] = useState(false);
   const [busca, setBusca] = useState('');
   const [troca, setTroca] = useState('');
@@ -230,7 +211,7 @@ export function BuscarNaFolha() {
     if (!ed || !aberta) return;
     const mudou = () => setVersao((v) => v + 1);
     ed.on('update', mudou);
-    return () => ed.off('update', mudou);
+    return () => void ed.off('update', mudou);
   }, [aberta, editor]);
 
   const ed = aberta ? editor() : null;

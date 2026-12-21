@@ -2,14 +2,16 @@
    só existe sobre um trecho do texto; este fica preso a um ponto: da folha (a margem, o alto da página) ou da imagem
    (ele anda junto com ela). Fechado, é a bolinha amarela no lugar (a mesma cor da bolinha do comentário fechado);
    aberto, o balão do comentário do app ao lado dela, com o fio (`ItemDoFio`) e a caixa de escrever
-   (`CaixaDeComentario`). O pino da Dock liga o modo: o próximo clique na folha prende um comentário ali. */
-import { useEffect, useRef, useState } from 'react';
+   (`CaixaDeComentario`). O pino da Dock liga o modo: o próximo clique na folha prende um comentário ali. Os comentários
+   são os do roteiro, lidos uma vez pela tela (o `ContextoDaFolha`); aqui mora só o pino novo, até ser escrito. */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Editor } from '@tiptap/core';
 import { CaixinhaDoDesfazer, type Desfazivel } from '../desfazer';
 import { CaixaDeComentario, MensagemDoFio } from '../FioDoComentario';
 import { Icone } from '../icones';
 import { useFolha } from './folhaAberta';
 import { algoAbertoPorCima } from '../porCima';
-import type { Comentario, Quem } from '../../modelo/comentarios';
+import { fiosDosComentarios, type Comentario } from '../../modelo/comentarios';
 import { apagarMensagem, comentar, editarMensagem, responder } from '../../dados/comentarios';
 import { ondeOCliqueCai } from '../../modelo/cliqueNoVazio';
 import { caixaDoTexto } from '../cliqueNoVazio';
@@ -25,21 +27,16 @@ export interface PinoNaFolha {
   fio: Comentario[];
 }
 
-interface Props {
-  pinos: PinoNaFolha[];
-  mudar: (f: (pinos: PinoNaFolha[]) => PinoNaFolha[]) => void;
-  aberto: string | null;
-  abrir: (id: string | null) => void;
-  pessoas: Quem[];
-}
+/** Os pinos dos comentários do roteiro: os fios presos num ponto da folha que não foram resolvidos. */
+export const pinosDosComentarios = (comentarios: readonly Comentario[]): PinoNaFolha[] =>
+  fiosDosComentarios(comentarios).flatMap((f) => (f.ancora?.pino && !f.resolvido ? [{ id: f.id, onde: f.ancora.pino, fio: [f, ...f.respostas] }] : []));
 
 /* o texto da folha: as imagens coladas e os trechos, na ordem do texto (também o de dentro de uma célula, #610) */
-type EditorDaFolha = { state: { selection: { from: number } }; view: { dom: HTMLElement; posAtCoords: (c: { left: number; top: number }) => { pos: number; inside: number } | null; posAtDOM: (n: Node, o: number) => number } };
-const imagens = (ed: EditorDaFolha) => [...ed.view.dom.querySelectorAll<HTMLImageElement>('img.imagem-roteiro')];
-const trechos = (ed: EditorDaFolha) => [...ed.view.dom.querySelectorAll<HTMLElement>('p')];
+const imagens = (ed: Editor) => [...ed.view.dom.querySelectorAll<HTMLImageElement>('img.imagem-roteiro')];
+const trechos = (ed: Editor) => [...ed.view.dom.querySelectorAll<HTMLElement>('p')];
 /** P20: a posição no texto do trecho clicado; no branco, a do trecho em que o clique cai, pela mesma regra do clique no
     vazio da folha (`ondeOCliqueCai`: a coluna do clique, o trecho de cima, o fim do texto). */
-function posDoTrechoPerto(ed: EditorDaFolha, x: number, y: number): number | null {
+function posDoTrechoPerto(ed: Editor, x: number, y: number): number | null {
   const sob = document.elementFromPoint(x, y);
   if (sob?.closest?.('p') && ed.view.dom.contains(sob)) {
     const p = ed.view.posAtCoords({ left: x, top: y });
@@ -60,7 +57,7 @@ function posDoTrechoPerto(ed: EditorDaFolha, x: number, y: number): number | nul
 const CANTO_DO_EXPANDIR = { recuo: 12, tam: 32 };
 /** As linhas de texto da folha, em pixels dentro dela (o pino solto nunca fica em cima delas): o título, os trechos e o
     canto do expandir (19/12: um pino ficou em cima dele). */
-function linhasDoTexto(artigo: HTMLElement, ed: EditorDaFolha, titulo: HTMLTextAreaElement | null): DOMRect[] {
+function linhasDoTexto(artigo: HTMLElement, ed: Editor, titulo: HTMLTextAreaElement | null): DOMRect[] {
   const a = artigo.getBoundingClientRect();
   const linhas: DOMRect[] = [];
   const r = document.createRange();
@@ -92,7 +89,7 @@ function noBranco(linhas: DOMRect[], largura: number, x: number, y: number) {
 }
 
 /** O ponto do pino, em pixels dentro da folha (null: a imagem dele saiu do texto). */
-function pontoDe(artigo: HTMLElement, ed: EditorDaFolha, p: PinoNaFolha, linhas: DOMRect[]): { x: number; y: number } | null {
+function pontoDe(artigo: HTMLElement, ed: Editor, p: PinoNaFolha, linhas: DOMRect[]): { x: number; y: number } | null {
   const a = artigo.getBoundingClientRect();
   if ('imagem' in p.onde) {
     const img = imagens(ed)[p.onde.imagem];
@@ -105,15 +102,21 @@ function pontoDe(artigo: HTMLElement, ed: EditorDaFolha, p: PinoNaFolha, linhas:
   return noBranco(linhas, a.width, p.onde.fx * a.width, topo + p.onde.dy);
 }
 
-export function ComentarioNaFolha(props: Props) {
+export function ComentarioNaFolha() {
   const { artigo, editor } = useFolha();
   if (!artigo || editor.isDestroyed) return null;
-  return <PinosNaFolha {...props} artigo={artigo} ed={editor as unknown as EditorDaFolha} />;
+  return <PinosNaFolha artigo={artigo} ed={editor} />;
 }
 
-function PinosNaFolha({ artigo, ed, pinos, mudar, aberto, abrir, pessoas }: Props & { artigo: HTMLElement; ed: EditorDaFolha }) {
-  const { roteiro, pino, eu, avisar, workspace, campoDoTitulo } = useFolha();
+function PinosNaFolha({ artigo, ed }: { artigo: HTMLElement; ed: Editor }) {
+  const { roteiro, pino, eu, avisar, workspace, campoDoTitulo, comentarios } = useFolha();
+  const { lidos, ler, juntar } = comentarios;
   const { ligado: pinando, parar, noTrecho: comentarNoTrecho } = pino;
+  // o pino que ainda não foi escrito (só aberto aqui): o servidor ainda não sabe dele
+  const [novo, setNovo] = useState<PinoNaFolha | null>(null);
+  const [aberto, abrir] = useState<string | null>(null);
+  const pinos = useMemo(() => [...pinosDosComentarios(lidos?.comentarios ?? []), ...(novo ? [novo] : [])], [lidos, novo]);
+  const pessoas = lidos?.pessoas ?? [];
   const [caixinha, setCaixinha] = useState<Desfazivel | null>(null);
   // o lugar de cada pino, medido a cada quadro: a folha muda de largura (as listas, a Dock) e a imagem anda
   const [pontos, setPontos] = useState<Record<string, { x: number; y: number; n: number } | null>>({});
@@ -188,7 +191,7 @@ function PinosNaFolha({ artigo, ed, pinos, mudar, aberto, abrir, pessoas }: Prop
         // P21 (teste de uso, 19/12/2026): na imagem, o clique só prende o pino; a imagem grande não abre
         const r = img.getBoundingClientRect();
         const id = `pino-${Date.now()}`;
-        mudar((ps) => [...ps, { id, onde: { imagem: i, fx: (e.clientX - r.left) / r.width, fy: (e.clientY - r.top) / r.height }, fio: [] }]);
+        setNovo({ id, onde: { imagem: i, fx: (e.clientX - r.left) / r.width, fy: (e.clientY - r.top) / r.height }, fio: [] });
         abrir(id);
         parar();
         return;
@@ -224,7 +227,7 @@ function PinosNaFolha({ artigo, ed, pinos, mudar, aberto, abrir, pessoas }: Prop
       artigo.removeEventListener('click', engolir, true);
       document.removeEventListener('keydown', esc, true);
     };
-  }, [pinando, artigo, ed, mudar, abrir, parar, comentarNoTrecho]);
+  }, [pinando, artigo, ed, parar, comentarNoTrecho]);
 
   const fecharRef = useRef<() => void>(() => {});
   // P23 (teste de uso, 19/12/2026): trocar de workspace fecha o balão do pino aberto
@@ -250,13 +253,11 @@ function PinosNaFolha({ artigo, ed, pinos, mudar, aberto, abrir, pessoas }: Prop
   const escrever = (p: PinoNaFolha) => async (texto: string) => {
     try {
       if (!p.fio.length) {
-        const c: Comentario = await comentar(roteiro, texto, { trecho: '', antes: '', depois: '', pos: 0, pino: p.onde });
-        mudar((ps) => ps.map((x) => (x.id === p.id ? { ...x, id: c.id, fio: [c] } : x)));
+        const c = await comentar(roteiro, texto, { trecho: '', antes: '', depois: '', pos: 0, pino: p.onde });
+        juntar(c);
+        setNovo(null);
         if (aberto === p.id) abrir(c.id);
-      } else {
-        const c: Comentario = await responder(roteiro, p.fio[0].id, texto);
-        mudar((ps) => ps.map((x) => (x.id === p.id ? { ...x, fio: [...x.fio, c] } : x)));
-      }
+      } else juntar(await responder(roteiro, p.fio[0].id, texto));
     } catch (e) {
       avisar(e instanceof Error && e.message ? e.message : 'Não consegui guardar o comentário.');
       throw e;
@@ -264,15 +265,15 @@ function PinosNaFolha({ artigo, ed, pinos, mudar, aberto, abrir, pessoas }: Prop
   };
   const fechar = (p: PinoNaFolha) => {
     // o pino sem nada escrito some ao fechar
-    if (!p.fio.length) mudar((ps) => ps.filter((x) => x.id !== p.id));
+    if (!p.fio.length) setNovo(null);
     abrir(null);
   };
   // o apagar pelo pino tem o desfazer, como o dos comentários do texto (#610)
-  const apagarDoPino = (p: PinoNaFolha, c: Comentario) =>
+  const apagarDoPino = (c: Comentario) =>
     void apagarMensagem(roteiro, c.id).then(
       () => {
-        // o fio sem mensagem nenhuma sai com o pino; o comentário de cima com respostas fica sem o texto
-        mudar((ps) => ps.flatMap((x) => (x.id !== p.id ? [x] : c.id === x.fio[0]?.id && x.fio.length === 1 ? [] : [{ ...x, fio: x.fio.flatMap((m) => (m.id !== c.id ? [m] : m === x.fio[0] ? [{ ...m, texto: '', apagado: true }] : [])) }])));
+        // o servidor diz como o fio ficou: o sem mensagem nenhuma sai com o pino
+        ler();
         setCaixinha({
           id: Date.now(),
           texto: 'Mensagem apagada.',
@@ -280,7 +281,7 @@ function PinosNaFolha({ artigo, ed, pinos, mudar, aberto, abrir, pessoas }: Prop
             setCaixinha((x) => x && { ...x, ocupado: true });
             apagarMensagem(roteiro, c.id, true).then(
               () => {
-                mudar((ps) => (ps.some((x) => x.id === p.id) ? ps.map((x) => (x.id === p.id ? p : x)) : [...ps, p]));
+                ler();
                 setCaixinha(null);
               },
               (e: Error) => {
@@ -337,11 +338,8 @@ function PinosNaFolha({ artigo, ed, pinos, mudar, aberto, abrir, pessoas }: Prop
                     c={c}
                     pessoas={pessoas}
                     eu={eu?.email}
-                    editar={async (t) => {
-                      const novo = await editarMensagem(roteiro, c.id, t);
-                      mudar((ps) => ps.map((x) => (x.id === p.id ? { ...x, fio: x.fio.map((m) => (m.id === c.id ? { ...m, ...novo } : m)) } : x)));
-                    }}
-                    apagar={() => apagarDoPino(p, c)}
+                    editar={async (t) => juntar(await editarMensagem(roteiro, c.id, t))}
+                    apagar={() => apagarDoPino(c)}
                     avisar={avisar}
                   />
                 ))}

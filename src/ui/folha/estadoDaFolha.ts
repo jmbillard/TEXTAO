@@ -212,8 +212,8 @@ function useMenu(): MenuDaFolha {
 /** O jeito de ver em que a folha abre: o do workspace guardado (a Decupagem abre nas Colunas); no celular, o Texto. */
 export const visaoInicial = (roteiro: string, celular: boolean): Visao => (celular ? 'texto' : VER_NO[workspaceGuardado(roteiro)]);
 
-/** O estado da folha que as peças dividem, já no formato do `ContextoDaFolha` (sem o editor, que a tela põe), e a grade
-    do `main`. O valor só muda quando muda um dado: as ações não mudam de identidade. */
+/** O estado da folha que as peças dividem, já no formato do `ContextoDaFolha` (sem o editor, a meta e os comentários,
+    que a tela põe), e a grade do `main`. O valor só muda quando muda um dado: as ações não mudam de identidade. */
 export function useEstadoDaFolha(entrada: Entrada) {
   const { editor, roteiro, artigo, visao, naFolha, celular, escreve, eu, campoDoTitulo, polegar, enviarPelaTecla, comDecupagem, comClaquete, edicao, decupagemNaLateral } = entrada;
   const trocarVisao = useSempreAMesma(entrada.trocarVisao);
@@ -279,7 +279,7 @@ export function useEstadoDaFolha(entrada: Entrada) {
     if (celular && visao === 'colunas' && editor) trocarVisao('texto');
   }, [celular, visao, editor, trocarVisao]);
 
-  const folha = useMemo<Omit<FolhaAberta, 'editor'>>(
+  const folha = useMemo<Omit<FolhaAberta, 'editor' | 'meta' | 'mudarMeta' | 'comentarios'>>(
     () => ({ roteiro, artigo, avisar, eu, campoDoTitulo, escreve, celular, visao, trocarVisao, naFolha, alternarFolha, workspace, escolherWorkspace, listas, busca, menu, pino, mapa, barra, dock, polegar, comentarOTexto, enviarPelaTecla }),
     [roteiro, artigo, avisar, eu, campoDoTitulo, escreve, celular, visao, trocarVisao, naFolha, alternarFolha, workspace, escolherWorkspace, listas, busca, menu, pino, mapa, barra, dock, polegar, comentarOTexto, enviarPelaTecla],
   );

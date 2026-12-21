@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ySyncPluginKey } from 'y-prosemirror';
 import { armazenamento } from '../dados/armazenamento';
-import { abrirSala, type Sala } from '../dados/colaboracao';
+import { abrirSala } from '../dados/colaboracao';
 import { abrirRoteiro, marcaDeSalvo, type OpcoesDoRoteiroAberto } from '../dados/roteiroAberto';
 import type { Pessoa, Roteiro } from '../modelo/tipos';
 import { useEditorDoRoteiro, type OpcoesDoEditor } from './editorDoRoteiro';
@@ -29,22 +29,8 @@ interface Opcoes extends Pick<OpcoesDoRoteiroAberto, 'escreve' | 'espera' | 'sal
   editor: Omit<OpcoesDoEditor, 'inicial' | 'sala' | 'pessoa'>;
 }
 
-/** As salas dos roteiros abertos nesta página, por id: o que mora fora da tela (as peças do app de mesa) grava na
-    mesma sala, sem abrir outra conexão. O evento `promeiro:sala` avisa quando uma abre ou fecha. */
-const salasAbertas = new Map<string, Sala>();
-export const salaAberta = (id: string): Sala | null => salasAbertas.get(id) ?? null;
-
 export function useRoteiroAberto({ inicial, pessoa, comSala, salaGrava, escreve, editavel = escreve, focarAoLiberar, espera, montar, aoFalhar, editor: opcoesDoEditor }: Opcoes) {
   const [sala] = useState(() => (comSala ? abrirSala(inicial.id) : null));
-  useEffect(() => {
-    if (!sala) return;
-    salasAbertas.set(inicial.id, sala);
-    dispatchEvent(new Event('promeiro:sala'));
-    return () => {
-      if (salasAbertas.get(inicial.id) === sala) salasAbertas.delete(inicial.id);
-      dispatchEvent(new Event('promeiro:sala'));
-    };
-  }, [sala, inicial.id]);
   const montarRef = useRef(montar);
   montarRef.current = montar;
   const aoFalharRef = useRef(aoFalhar);

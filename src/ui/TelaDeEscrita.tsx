@@ -16,6 +16,7 @@ import type { Meta, Pessoa, Roteiro } from '../modelo/tipos';
 import { casoDaLeitura, LinkQuebrado } from './LinkQuebrado';
 import { Compartilhar, type Convite } from './Compartilhar';
 import { ComentariosDaFolha } from './ComentariosDaFolha';
+import { useComentariosDoRoteiro } from './comentariosDoRoteiro';
 import { ComentariosNoTexto } from '../editor/comentarios';
 import { BarraDoPolegar, EscritaNaFolha } from './EscritaNaFolha';
 import { CabecaDaFolha } from './CabecaDaFolha';
@@ -199,6 +200,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   const [pedidoDeComentario, setPedidoDeComentario] = useState(0);
   /** comentar o trecho selecionado (#192): o botão Comentar, o Ctrl+Alt+M e o "Comentário sobre o texto" do /comentario */
   const comentarOTexto = useCallback(() => setPedidoDeComentario((n) => n + 1), []);
+  const comentarios = useComentariosDoRoteiro(inicial.id, avisar);
   const [abertos, setAbertos] = useState(0);
   // as sugestões da revisão (#196) que esperam a decisão: o Enviar diz que elas não vão
   const [sugestoes, setSugestoes] = useState(0);
@@ -637,7 +639,12 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
     edicao: !!envio,
     decupagemNaLateral,
   });
-  const folhaAberta = useMemo<FolhaAberta | null>(() => (editor ? { ...estadoDaFolha.folha, editor } : null), [estadoDaFolha.folha, editor]);
+  // a meta e os comentários chegam às peças da folha por aqui (#617): a meta só se muda com a sala liberada
+  const mudarMetaDaFolha = escreve && liberado ? nucleo.mudarMeta : undefined;
+  const folhaAberta = useMemo<FolhaAberta | null>(
+    () => (editor ? { ...estadoDaFolha.folha, editor, meta, mudarMeta: mudarMetaDaFolha, comentarios } : null),
+    [estadoDaFolha.folha, editor, meta, mudarMetaDaFolha, comentarios],
+  );
 
   return (
     <ContextoDaFolha.Provider value={folhaAberta}>
@@ -795,7 +802,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
             <EditorContent editor={editor} />
             {/* #195: na folha vazia, começar de um arquivo ou de um texto colado */}
             {escreve && <ComecarNaFolha corpo={corpo} vazia={vazia} pode={liberado && !!editor} receber={receberDeFora} falhou={avisar} ultimo={aPartirDoUltimo} />}
-            {comenta && <ComentariosDaFolha id={inicial.id} editor={editor} eu={pessoa} avisar={avisar} pedido={pedidoDeComentario} contar={setAbertos} contarSugestoes={setSugestoes} guardarAncoras={!envio} />}
+            {comenta && <ComentariosDaFolha id={inicial.id} comentarios={comentarios} editor={editor} eu={pessoa} avisar={avisar} pedido={pedidoDeComentario} contar={setAbertos} contarSugestoes={setSugestoes} guardarAncoras={!envio} />}
             {editor && <EscritaNaFolha editor={editor} escreve={escreve} palpites={!envio} ponte={ponte} arteAberta={arteAberta} abrirArte={setArteAberta} comentarOTexto={comentarOTexto} />}
           </div>
           {/* #460: na vista Folha, a Decupagem depois do texto, nas páginas */}

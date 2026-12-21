@@ -1,10 +1,13 @@
 /* A folha de escrita aberta, para as peças que moram nela (a Dock, a barra da seleção, o buscar, os pinos, a decupagem,
-   o expandir, os atalhos do rodapé): o estado é da `TelaDeEscrita`, e as peças recebem dela o editor, a folha e o que
-   cada uma muda. Nenhuma peça acha a folha pela página nem conversa por evento da janela (#612). */
+   o expandir, os atalhos do rodapé): o estado é da `TelaDeEscrita`, e as peças recebem dela o editor, a folha, a meta do
+   roteiro, os comentários e o que cada uma muda. Nenhuma peça acha a folha pela página, lê ou grava a sala por fora nem
+   conversa por evento da janela (#612, #617). */
 import { createContext, useContext, type RefObject } from 'react';
 import type { Editor } from '@tiptap/core';
 import type { Visao } from '../../editor/colunas';
 import type { Quem } from '../../modelo/comentarios';
+import type { Meta } from '../../modelo/tipos';
+import type { ComentariosDoRoteiro } from '../comentariosDoRoteiro';
 import type { Workspace } from './workspaceGuardado';
 import type { EstadoDaDock } from '../Dock';
 
@@ -95,6 +98,12 @@ export interface MenuDaFolha {
 export interface FolhaAberta {
   editor: Editor;
   roteiro: string;
+  /** a meta do roteiro agora (a da sala, quando há) */
+  meta: Meta;
+  /** muda a meta (na sala e na gravação); sem ele, ainda não se grava: quem só lê, ou a sala que não chegou */
+  mudarMeta?: (parte: Partial<Meta>) => void;
+  /** os comentários do roteiro, lidos uma vez para a folha inteira */
+  comentarios: ComentariosDoRoteiro;
   /** o `article` da folha: onde as peças medem e prendem os ouvintes */
   artigo: HTMLElement | null;
   avisar: (texto: string) => void;
