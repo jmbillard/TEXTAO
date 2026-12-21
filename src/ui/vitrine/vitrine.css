@@ -117,6 +117,9 @@
 .vitrine-menus-da-folha { position: relative; min-height: 720px; width: 100%; }
 /* o véu do recriar (#596) cobre a tela no app; na vitrine, o diálogo fica no palco */
 .vitrine-palco .janela-veu { position: static; width: 100%; padding: 0; background: none; animation: none; }
+/* #619: o véu rola por dentro (overflow: auto) e, sem o recuo, cortava a sombra de baixo do diálogo do arquivo; aqui
+   ela cabe inteira. O recriar e a janela da vitrine têm o mesmo corte (as capturas deles ficam para outra rodada) */
+.vitrine-palco .janela-veu:has(> .dialogo-do-arquivo) { overflow: visible; padding-bottom: 40px; }
 /* #612: a folha de escrita da vitrine, ao lado da Dock, na altura do texto */
 .vitrine-folha-fila { display: flex; align-items: flex-start; gap: 16px; }
 .vitrine-folha.folha-escrita { position: relative; flex: 1 1 300px; align-self: flex-start; min-height: 0; padding: 36px 40px 40px; }
