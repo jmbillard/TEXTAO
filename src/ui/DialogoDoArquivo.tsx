@@ -137,9 +137,11 @@ interface Props {
   fechar: () => void;
   /** o aviso da subida da miniatura que falhou */
   avisar?: (texto: string) => void;
+  /** o roteiro a que a miniatura pertence; sem ele, ela fica na meta e sobe depois */
+  roteiro?: string;
 }
 
-export function DialogoDoArquivo({ arquivo, dados: inicial, caminho: caminhoInicial, referencias, gravar, fechar, avisar }: Props) {
+export function DialogoDoArquivo({ arquivo, dados: inicial, caminho: caminhoInicial, referencias, gravar, fechar, avisar, roteiro }: Props) {
   const [dados, setDados] = useState<DadosDoArquivo>(inicial);
   const [subindo, setSubindo] = useState(false);
   const fechou = useRef(false);
@@ -181,9 +183,9 @@ export function DialogoDoArquivo({ arquivo, dados: inicial, caminho: caminhoInic
           // P5 (teste de uso, 19/12/2026): o Gravar fica sempre ativo; sem caminho, leva o cursor ao campo vazio
           if (vazio) return void e.currentTarget.querySelector<HTMLElement>('.dialogo-do-arquivo-caminho textarea, .dialogo-do-arquivo-caminho input')?.focus();
           if (subindo) return;
-          if (!ehMiniaturaAntiga(dados.miniatura)) return gravar(caminho.trim(), dados);
+          if (!roteiro || !ehMiniaturaAntiga(dados.miniatura)) return gravar(caminho.trim(), dados);
           setSubindo(true);
-          subirMiniatura(dados.miniatura)
+          subirMiniatura(dados.miniatura, roteiro)
             .then(
               (miniatura) => ({ ...dados, miniatura }),
               () => {

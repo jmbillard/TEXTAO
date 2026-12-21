@@ -75,6 +75,8 @@ interface Props<T extends Item> {
   alternar: () => void;
   ir: (a: T) => void;
   avisar: (texto: string) => void;
+  /** o roteiro dos arquivos: a miniatura sobe para ele, e só quem o edita a envia */
+  roteiro?: string;
   /** o que o navegador leu dos arquivos adicionados (a meta do roteiro), pela chave do caminho */
   dados?: Readonly<Record<string, DadosDoArquivo>>;
   /** quem escreve: o arquivo arrastado para a tela ou escolhido, com a pasta proposta; o Gravar registra na lista */
@@ -117,7 +119,7 @@ function BotaoDeAdicionar({ escolher }: { escolher: (f: File) => void }) {
 const pastasDe = (arquivos: readonly Item[]) => [...new Set(arquivos.filter((a) => !a.semPasta && a.caminho !== a.nome).map((a) => a.caminho.slice(0, a.caminho.length - a.nome.length)))];
 
 /** O cartão das pastas e dos arquivos do roteiro, na lateral (a cabeça dos cartões, a `CartaoQueRecolhe` em bloco). */
-export function MaterialDoRoteiro<T extends Item>({ arquivos, edicao, recolhida, alternar, ir, avisar, dados, adicionar, citar, editar, tirar }: Props<T>) {
+export function MaterialDoRoteiro<T extends Item>({ arquivos, edicao, recolhida, alternar, ir, avisar, roteiro, dados, adicionar, citar, editar, tirar }: Props<T>) {
   const montagem = edicao?.montagem ?? '';
   // o popup do arquivo (19/12/2026): o escolhido agora (adicionar) ou o item da lista (editar)
   const [aberto, setAberto] = useState<{ arquivo: File } | { item: T; todas: readonly T[] } | null>(null);
@@ -299,6 +301,7 @@ export function MaterialDoRoteiro<T extends Item>({ arquivos, edicao, recolhida,
                 key={`${aberto.arquivo.name}:${aberto.arquivo.lastModified}`}
                 fechar={fechar}
                 avisar={avisar}
+                roteiro={roteiro}
                 gravar={(caminho, d) => {
                   adicionar.gravar(caminho, d);
                   fechar();
@@ -312,6 +315,7 @@ export function MaterialDoRoteiro<T extends Item>({ arquivos, edicao, recolhida,
                 referencias={pastasDe(arquivos)}
                 fechar={fechar}
                 avisar={avisar}
+                roteiro={roteiro}
                 gravar={(caminho, d) => {
                   editar(aberto.item, caminho, d, aberto.todas);
                   fechar();

@@ -1397,6 +1397,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const limiteDaApi = criarLimiteDePedidos({ agora: relogio });
   // a API da escala da arte (#385): os pedidos com um token certo, por minuto, à parte dos da API das Produções
   const limiteDaApiDaEscala = criarLimiteDePedidos({ agora: relogio });
+  // o envio de miniatura dos Arquivos da escrita: os pedidos de cada pessoa, por minuto
+  const limiteDasMiniaturas = new Map();
+  const PEDIDOS_DE_MINIATURA_POR_MINUTO = 60;
   // a virada (#134): com a chave da Configuração ligada, publicar grava o dia na pauta da edição do Teable (o vínculo de
   // cada item com o registro fica no SQLite); os editores do cadastro dão o link, e o Postgres, as linhas do dia
   const pautaNoTeable = criarPautaNoTeable(db, {
@@ -6867,7 +6870,20 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     if (caminho === '/api/miniaturas' && req.method === 'POST') {
       // a miniatura de um arquivo dos Arquivos da escrita (21/12/2026): o JPEG que o navegador fez sobe aqui e volta a
-      // referência que a meta do roteiro guarda; a mesma imagem, a mesma referência
+      // referência que a meta do roteiro guarda; a mesma imagem, a mesma referência. Sobe para um roteiro (x-roteiro):
+      // só quem pode editar aquele roteiro envia a miniatura dele, e cada pessoa tem um limite de pedidos por minuto
+      const doRoteiro = String(req.headers['x-roteiro'] ?? '');
+      if (!ID_VALIDO.test(doRoteiro)) return json(res, 400, { erro: 'Diga de qual roteiro é a miniatura.' });
+      const { linha: dono, editar: mexe } = acesso(doRoteiro, eu);
+      if (!dono) return json(res, 404, { erro: 'Roteiro não encontrado.' });
+      if (!mexe) return json(res, 403, { erro: 'Só quem pode editar o roteiro envia a miniatura dele.' });
+      let limiteDaPessoa = limiteDasMiniaturas.get(eu.email);
+      if (!limiteDaPessoa) limiteDasMiniaturas.set(eu.email, (limiteDaPessoa = criarLimiteDePedidos({ porMinuto: PEDIDOS_DE_MINIATURA_POR_MINUTO, agora: relogio })));
+      const conta = limiteDaPessoa.conta();
+      if (!conta.vale) {
+        res.setHeader('retry-after', String(conta.espera));
+        return json(res, 429, { erro: `Miniaturas demais neste minuto: tente de novo em ${conta.espera} s.` });
+      }
       let dados;
       try {
         dados = await lerBinario(req, LIMITE_DA_MINIATURA);

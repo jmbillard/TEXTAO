@@ -465,12 +465,12 @@ export const temConector = (qual: keyof Conectores) => armazenamento.tipo === 's
     e o banco de filmes são lidos. Sem os dois, ela não aparece (nem pelo endereço). */
 export const haTelaDeFilmes = () => telaDeFilmesNaInstancia({ previa: temFilmes(), teable: temConector('teable') });
 
-/** A miniatura de um arquivo dos Arquivos da escrita (21/12/2026) sobe ao banco do PROMeiro e volta a referência que a
-    meta guarda. Sem o servidor (o navegador, o tour), ela fica como veio: não há para onde subir. */
-export async function subirMiniatura(miniatura: string): Promise<string> {
+/** A miniatura de um arquivo dos Arquivos da escrita (21/12/2026) sobe ao banco do PROMeiro, para o roteiro dela (só
+    quem o edita envia), e volta a referência que a meta guarda. Sem o servidor (o navegador, o tour), ela fica como veio: não há para onde subir. */
+export async function subirMiniatura(miniatura: string, roteiro: string): Promise<string> {
   if (armazenamento.tipo !== 'servidor' || !ehMiniaturaAntiga(miniatura)) return miniatura;
   const { tipo, dados } = bytesDaMiniaturaAntiga(miniatura);
-  const r = await pedir<{ miniatura: string }>('/api/miniaturas', { method: 'POST', headers: { 'content-type': tipo }, body: dados, signal: AbortSignal.timeout(15_000) });
+  const r = await pedir<{ miniatura: string }>('/api/miniaturas', { method: 'POST', headers: { 'content-type': tipo, 'x-roteiro': roteiro }, body: dados, signal: AbortSignal.timeout(15_000) });
   return r.miniatura;
 }
 

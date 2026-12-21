@@ -110,7 +110,7 @@ export function LadoDaEscrita({ id, comEnvios, vezDosEnvios, aoLerEnvios, editor
     if (x === 'envios') return <EnviosDaEscrita id={id} vez={vezDosEnvios} aoLer={aoLerEnvios} />;
     if (!editor) return null;
     if (x === 'claquete') return claquete && <ClaqueteDaFolha editor={editor} recolhido={recolhido('claquete')} {...claquete} />;
-    if (x === 'arquivos') return edicao ? <MaterialDoLado editor={editor} recolhido={recolhido('arquivos')} edicao avisar={avisar} meta={claquete?.meta} /> : <MaterialDoLado editor={editor} recolhido={recolhido('arquivos')} avisar={avisar} meta={claquete?.meta} mudarMeta={escreve ? claquete?.mudarMeta : undefined} />;
+    if (x === 'arquivos') return edicao ? <MaterialDoLado editor={editor} recolhido={recolhido('arquivos')} edicao avisar={avisar} meta={claquete?.meta} /> : <MaterialDoLado editor={editor} recolhido={recolhido('arquivos')} avisar={avisar} roteiro={id} meta={claquete?.meta} mudarMeta={escreve ? claquete?.mudarMeta : undefined} />;
     if (x === 'tempo') return <CartaoDoTempo editor={editor} recolhido={recolhido('tempo')} duracaoAlvoSeg={duracaoAlvoSeg} />;
     if (x === 'artes') return <ArtesDaEscrita editor={editor} escreve={escreve} arteAberta={arteAberta} abrirArte={abrirArte} />;
     return decupagem ? <DecupagemNaLateral editor={editor} recolhido={recolhido('decupagem')} edicao={!!edicao} origens={claquete?.meta.origensDosTcs} {...decupagem} /> : <DecupagemDoAprovado editor={editor} recolhido={recolhido('decupagem')} origens={claquete?.meta.origensDosTcs} />;
@@ -259,7 +259,7 @@ const citacaoNoLugar = (texto: string, a: ArquivoDoRoteiro) => fichasDoTexto(tex
 
 /** O Material da edição, aberto de começo, com o ponto de montagem deste computador; para quem escreve e lê, os
     Arquivos (#460), depois do Tempo, recolhidos de começo. O clique leva ao trecho. */
-function MaterialDoLado({ editor, recolhido: [recolhido, alternar], edicao = false, avisar, meta, mudarMeta }: { editor: Editor; recolhido: Recolhido; edicao?: boolean; avisar: (texto: string) => void; meta?: Meta; mudarMeta?: (parte: Partial<Meta>) => void }) {
+function MaterialDoLado({ editor, recolhido: [recolhido, alternar], edicao = false, avisar, roteiro, meta, mudarMeta }: { editor: Editor; recolhido: Recolhido; edicao?: boolean; avisar: (texto: string) => void; roteiro?: string; meta?: Meta; mudarMeta?: (parte: Partial<Meta>) => void }) {
   const doc = useDocDoEditor(editor).json;
   const doTexto = useMemo(() => arquivosDoRoteiro(doc), [doc]);
   // a lista de Arquivos (19/12/2026): os registrados (arrastados para a tela) somados aos caminhos do texto
@@ -414,6 +414,7 @@ function MaterialDoLado({ editor, recolhido: [recolhido, alternar], edicao = fal
       alternar={alternar}
       ir={ir}
       avisar={avisar}
+      roteiro={roteiro}
       dados={meta?.arquivos}
       adicionar={mudarMeta && !edicao ? { pasta: pastaParaOAdicionado(arquivos), gravar } : undefined}
       citar={mudarMeta && !edicao ? citar : undefined}

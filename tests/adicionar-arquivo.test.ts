@@ -23,7 +23,7 @@ const tirar = vi.fn();
 const avisar = vi.fn();
 const arquivos = arquivosDosTextos(['MATERIAL: \\\\srv-ficticio\\PROMO\\NOVELA\\CENA_01.mov']);
 const montar = (dados?: Record<string, DadosDoArquivo>) =>
-  act(() => raiz.render(createElement(MaterialDoRoteiro, { arquivos, recolhida: false, alternar: () => {}, ir: () => {}, avisar, dados, adicionar: { pasta: '\\\\srv-ficticio\\PROMO\\NOVELA', gravar }, editar, tirar })));
+  act(() => raiz.render(createElement(MaterialDoRoteiro, { arquivos, recolhida: false, alternar: () => {}, ir: () => {}, avisar, dados, roteiro: 'escrito-ficticio-01', adicionar: { pasta: '\\\\srv-ficticio\\PROMO\\NOVELA', gravar }, editar, tirar })));
 const umArquivo = (nome: string, bytes: number, tipo = 'video/quicktime') => new File([new Uint8Array(bytes)], nome, { type: tipo, lastModified: new Date(2026, 11, 18, 15).getTime() });
 const janela = () => document.querySelector<HTMLElement>('.dialogo-do-arquivo');
 const campo = () => janela()!.querySelector<HTMLElement>('.dialogo-do-arquivo-caminho [contenteditable], .dialogo-do-arquivo-caminho textarea, .dialogo-do-arquivo-caminho input')!;
@@ -149,7 +149,7 @@ describe('o popup do arquivo', () => {
     montar({ [chave]: { nome: 'CENA_01.mov', tamanho: 10, miniatura: 'data:image/jpeg;base64,AAAA' } });
     act(() => caixa.querySelector<HTMLButtonElement>('.material-editar')!.click());
     await act(async () => botao('Gravar').click());
-    expect(subir).toHaveBeenCalledWith('data:image/jpeg;base64,AAAA');
+    expect(subir).toHaveBeenCalledWith('data:image/jpeg;base64,AAAA', 'escrito-ficticio-01');
     expect(editar.mock.calls[0][2]).toEqual({ nome: 'CENA_01.mov', tamanho: 10, miniatura: REFERENCIA });
     expect(avisar).not.toHaveBeenCalled();
 

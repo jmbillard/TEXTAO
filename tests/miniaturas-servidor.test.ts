@@ -24,7 +24,10 @@ describe('as miniaturas dos Arquivos da escrita', () => {
     fetch(base + caminho, { ...init, headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json', ...init.headers } });
   const marina = como('marina.teles@empresa.com');
   const julio = como('julio.pires@empresa.com');
-  const subir = (quem: typeof marina, dados: Buffer, tipo = 'image/jpeg') => quem('/api/miniaturas', { method: 'POST', headers: { 'content-type': tipo }, body: new Uint8Array(dados) });
+  const lia = como('lia.nunes@empresa.com');
+  /** A miniatura sobe para um roteiro (o cabeçalho x-roteiro): só quem pode editar aquele roteiro a envia. */
+  const subir = (quem: typeof marina, dados: Buffer, tipo = 'image/jpeg', roteiro: string | null = 'escrito-mini-1') =>
+    quem('/api/miniaturas', { method: 'POST', headers: { 'content-type': tipo, ...(roteiro ? { 'x-roteiro': roteiro } : {}) }, body: new Uint8Array(dados) });
 
   beforeAll(async () => {
     const db = abrirBanco(':memory:');
@@ -34,6 +37,8 @@ describe('as miniaturas dos Arquivos da escrita', () => {
     base = `http://localhost:${(servidor.address() as { port: number }).port}`;
     darPapel(db, 'marina.teles@empresa.com', 'redator', 'Marina Teles');
     darPapel(db, 'julio.pires@empresa.com', 'designer', 'Júlio Pires');
+    darPapel(db, 'lia.nunes@empresa.com', 'redator', 'Lia Nunes');
+    darPapel(db, 'caio.reis@empresa.com', 'redator', 'Caio Reis');
   });
   afterAll(() => servidor.close());
 
@@ -58,7 +63,7 @@ describe('as miniaturas dos Arquivos da escrita', () => {
     expect(r.status).toBe(201);
     const { miniatura } = (await r.json()) as { miniatura: string };
     expect(miniatura).toMatch(/^\/api\/anexos\/[0-9a-f-]{36}\/miniatura\.jpg$/);
-    expect(((await (await subir(julio, jpeg(1))).json()) as { miniatura: string }).miniatura).toBe(miniatura);
+    expect(((await (await subir(marina, jpeg(1))).json()) as { miniatura: string }).miniatura).toBe(miniatura);
     expect(((await (await subir(marina, jpeg(2))).json()) as { miniatura: string }).miniatura).not.toBe(miniatura);
     expect(((await (await subir(marina, png(), 'image/png')).json()) as { miniatura: string }).miniatura).toMatch(/\/miniatura\.png$/);
 
@@ -68,6 +73,30 @@ describe('as miniaturas dos Arquivos da escrita', () => {
     expect(lida.headers.get('content-type')).toBe('image/jpeg');
     expect(lida.headers.get('cache-control')).toMatch(/immutable/);
     expect(Buffer.from(await lida.arrayBuffer()).equals(jpeg(1))).toBe(true);
+  });
+
+  it('só quem pode editar aquele roteiro envia a miniatura dele', async () => {
+    // quem só lê (o designer), o redator de outro roteiro, o roteiro que não existe e o pedido sem roteiro
+    expect((await subir(julio, jpeg(4))).status).toBe(403);
+    expect((await subir(lia, jpeg(4))).status).toBe(403);
+    expect((await subir(marina, jpeg(4), 'image/jpeg', 'nao-existe-123')).status).toBe(404);
+    expect((await subir(marina, jpeg(4), 'image/jpeg', null)).status).toBe(400);
+    expect((await subir(marina, jpeg(4), 'image/jpeg', 'x')).status).toBe(400);
+    expect((await subir(marina, jpeg(4))).status).toBe(201);
+  });
+
+  it('o limite de pedidos por pessoa: passados os do minuto, 429 com o tempo de espera', async () => {
+    const caio = como('caio.reis@empresa.com');
+    expect((await caio('/api/roteiros-escritos', { method: 'POST', body: JSON.stringify({ id: 'escrito-mini-2', titulo: 'Do Caio' }) })).status).toBe(201);
+    const respostas = [];
+    for (let i = 0; i < 70; i++) respostas.push(await subir(caio, jpeg(10, 100 + i), 'image/jpeg', 'escrito-mini-2'));
+    const estados = respostas.map((r) => r.status);
+    expect(estados.slice(0, 3)).toEqual([201, 201, 201]);
+    const recusada = respostas.find((r) => r.status === 429)!;
+    expect(recusada).toBeDefined();
+    expect(Number(recusada.headers.get('retry-after'))).toBeGreaterThan(0);
+    // o limite é de cada pessoa: a Marina segue
+    expect((await subir(marina, jpeg(5))).status).toBe(201);
   });
 
   it('recusa o que não é JPEG nem PNG e o que passa do tamanho de uma miniatura', async () => {
@@ -85,7 +114,9 @@ describe('as miniaturas na demonstração (DEMO=1)', () => {
       await new Promise<void>((ok) => servidor.listen(0, ok));
       const base = `http://localhost:${(servidor.address() as { port: number }).port}`;
       const cookie = `promeiro_sessao=${inst.sessoes.abrir('marina.lobo@exemplo.com', MARCA_DA_DEMO)}`;
-      const r = await fetch(`${base}/api/miniaturas`, { method: 'POST', headers: { cookie, 'content-type': 'image/jpeg' }, body: new Uint8Array(jpeg(9)) });
+      const criado = await fetch(`${base}/api/roteiros-escritos`, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ id: 'escrito-demo-01', titulo: 'Da demonstração' }) });
+      expect(criado.status).toBe(201);
+      const r = await fetch(`${base}/api/miniaturas`, { method: 'POST', headers: { cookie, 'content-type': 'image/jpeg', 'x-roteiro': 'escrito-demo-01' }, body: new Uint8Array(jpeg(9)) });
       expect(r.status).toBe(201);
       const { miniatura } = (await r.json()) as { miniatura: string };
       const lida = await fetch(base + miniatura, { headers: { cookie } });
