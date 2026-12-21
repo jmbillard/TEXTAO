@@ -165,6 +165,13 @@ describe('#615: a exibição da linha chega à claquete que a etapa entrega', ()
     expect(seguir).toHaveBeenLastCalledWith(expect.objectContaining({ dataExibicao: '2026-12-28' }));
   });
 
+  it('o dia que não existe no calendário não vai para a meta', () => {
+    montar();
+    escrever('30s fant 31/2 RJ');
+    tecla('Enter', { ctrlKey: true });
+    expect(seguir).toHaveBeenCalledWith(expect.objectContaining({ dataExibicao: '' }));
+  });
+
   it('a meta do roteiro novo leva a data, e só ela quando existe', () => {
     const c: ClaqueteDaEtapa = { titulo: 'FANT 30/12', programa: 'Fantástico', redator: '', praca: 'RJ', selo: '', duracaoAlvoSeg: 30, dataExibicao: '2026-12-30' };
     expect(metaDoRoteiroNovo(c)).toEqual({ programa: 'Fantástico', praca: 'RJ', selo: '', duracaoAlvoSeg: 30, dataExibicao: '2026-12-30' });

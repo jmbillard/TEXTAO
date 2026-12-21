@@ -66,6 +66,9 @@ function voar(marca: HTMLElement, alvos: HTMLElement[], pousar: () => void) {
   };
 }
 
+/** O dia AAAA-MM-DD só vale se existe no calendário ("31/2" lê 2027-02-31 e não vai para a meta). */
+const diaQueExiste = (iso: string) => (iso && new Date(`${iso}T12:00:00Z`).toISOString().slice(0, 10) === iso ? iso : '');
+
 /* ---------- a etapa ---------- */
 
 /** Os campos da claquete que cada palavra da linha preenche (a atração e a claquete inteira fazem as duas). */
@@ -123,7 +126,7 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
   // a data escrita na exibição: troca a da linha (também a do fim da claquete inteira, #610), ou entra no fim dela
   const data = dataDaLinha(linha, achados);
   // #615: a data da linha chega à claquete como o dia da exibição; sem ela, fica a do roteiro que volta
-  const dataExibicao = (data && dataDaClaquete(data.valor)) || inicial?.dataExibicao || '';
+  const dataExibicao = (data && diaQueExiste(dataDaClaquete(data.valor))) || inicial?.dataExibicao || '';
   const claquete: ClaqueteDaEtapa = {
     titulo: aMao.titulo ?? (inicial?.titulo && inicial.titulo.toUpperCase() === lida.toUpperCase() ? inicial.titulo : lida),
     programa,
