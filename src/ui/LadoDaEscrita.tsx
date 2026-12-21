@@ -24,7 +24,7 @@ import { useDocDoEditor } from './docDoEditor';
 import { EnviosDaEscrita } from './EnviarDaEscrita';
 import { irAoTrecho, posDoTrecho, trechosComPosicao } from './irAoTrecho';
 import { MaterialDoRoteiro, TIPO_DO_ITEM_ARRASTADO } from './MaterialDoRoteiro';
-import { Claquete, type NaEscrita } from './pecas';
+import { Claquete, type CampoDaClaquete, type NaEscrita } from './Claquete';
 import { ReguaDoTempo, TempoEmNumero } from './ReguaDoTempo';
 import { atalho } from './util';
 import { Vagas } from './vagas';
@@ -62,6 +62,8 @@ export interface ClaqueteNoLado {
   praca: string;
   /** o Mandar pediu a praça que falta: o seletor fica marcado */
   pracaPedida?: boolean;
+  /** o campo que a folha pediu para abrir (o que falta no Mandar, o clique na barra do preenchimento) */
+  pedido?: { campo: CampoDaClaquete; atendido: () => void };
 }
 
 interface Props {
@@ -163,46 +165,49 @@ function claqueteTrocada(meta: Meta, doc: NoJSON): { de: string; para: string } 
 }
 
 /** A claquete preta da escrita: a opção `escrita` da `Claquete`, com a duração e o selo lidos do texto ao vivo. */
-function ClaqueteDaFolha({ editor, recolhido: [recolhida, alternar], meta, autor, trocar, mudarTitulo, mudarMeta, escolherPraca, pracaTravada, praca, pracaPedida }: { editor: Editor; recolhido: Recolhido } & ClaqueteNoLado) {
+function ClaqueteDaFolha({ editor, recolhido: [recolhida, alternar], meta, autor, trocar, mudarTitulo, mudarMeta, escolherPraca, pracaTravada, praca, pracaPedida, pedido }: { editor: Editor; recolhido: Recolhido } & ClaqueteNoLado) {
   const doc = useDocDoEditor(editor).json;
   const duracao = useMemo(() => duracaoDaChamada(meta.duracaoAlvoSeg, doc), [meta.duracaoAlvoSeg, doc]);
   const selo = useMemo(() => seloDaChamada(meta.selo, doc), [meta.selo, doc]);
-  const escrita: NaEscrita = {
-    // sem o trocar (a edição, o último aprovado), a claquete só se lê
-    variante: trocar ? 'escrita' : 'leitura',
-    recolhida,
-    alternar,
-    trocar,
-    mudarClaquete: mudarTitulo,
-    duracaoPalpite: !!duracao?.palpite,
-    mudarDuracao: mudarMeta && ((seg) => mudarMeta({ duracaoAlvoSeg: seg })),
-    escolherPraca,
-    pracaTravada,
-    pracaPedida,
-    mudarSelo: mudarMeta && ((selo) => mudarMeta({ selo })),
-    // 19/12/2026: a atração e o redator se escolhem na claquete da escrita, como na revisão
-    mudarAtracao:
-      mudarMeta &&
-      ((nome) => {
-        const p = programasConhecidos().find((x) => x.nome.toLowerCase() === nome.trim().toLowerCase());
-        // a atração escrita livre, fora da lista, não leva o tipo da anterior (a revisão termonuclear, 19/12)
-        mudarMeta({ programa: nome, semAtracao: !nome.trim(), tipoPrograma: p ? p.tipo : 'outro' });
-      }),
-    // o redator de quem escreve é o da meta (o roteiro nasce com o nome de quem o criou): "Deixar em branco" fica em
-    // branco, sem voltar ao autor (Jean, 19/12)
-    // sem login (a primeira avaliação), o nome digitado fica lembrado neste navegador para o próximo roteiro, como na revisão
-    mudarRedator:
-      mudarMeta &&
-      ((redator) => {
-        mudarMeta({ redator });
-        try {
-          localStorage.setItem('roteirista.redator', redator);
-        } catch {
-          // sem armazenamento no navegador, vale só para este roteiro
-        }
-      }),
-    claqueteDaAtracao: claqueteTrocada(meta, doc),
-  };
+  const comum = { recolhida, alternar, duracaoPalpite: !!duracao?.palpite, claqueteDaAtracao: claqueteTrocada(meta, doc) };
+  // sem o trocar (a edição, o último aprovado), a claquete só se lê
+  const escrita: NaEscrita = !trocar
+    ? { variante: 'leitura', ...comum }
+    : {
+        variante: 'escrita',
+        ...comum,
+        trocar,
+        mudarClaquete: mudarTitulo,
+        mudarDuracao: mudarMeta && ((seg) => mudarMeta({ duracaoAlvoSeg: seg })),
+        escolherPraca,
+        pracaTravada,
+        pracaPedida,
+        pedido,
+        // P5 (teste de uso, 19/12/2026): o Enter num campo livre devolve o cursor ao texto, onde estava
+        voltarAoTexto: () => void (editor.isEditable && editor.commands.focus()),
+        mudarSelo: mudarMeta && ((selo) => mudarMeta({ selo })),
+        // 19/12/2026: a atração e o redator se escolhem na claquete da escrita, como na revisão
+        mudarAtracao:
+          mudarMeta &&
+          ((nome) => {
+            const p = programasConhecidos().find((x) => x.nome.toLowerCase() === nome.trim().toLowerCase());
+            // a atração escrita livre, fora da lista, não leva o tipo da anterior (a revisão termonuclear, 19/12)
+            mudarMeta({ programa: nome, semAtracao: !nome.trim(), tipoPrograma: p ? p.tipo : 'outro' });
+          }),
+        // o redator de quem escreve é o da meta (o roteiro nasce com o nome de quem o criou): "Deixar em branco" fica
+        // em branco, sem voltar ao autor (Jean, 19/12). Sem login (a primeira avaliação), o nome digitado fica lembrado
+        // neste navegador para o próximo roteiro, como na revisão
+        mudarRedator:
+          mudarMeta &&
+          ((redator) => {
+            mudarMeta({ redator });
+            try {
+              localStorage.setItem('roteirista.redator', redator);
+            } catch {
+              // sem armazenamento no navegador, vale só para este roteiro
+            }
+          }),
+      };
   // 19/12/2026: a atração e a exibição lidas da claquete do título enquanto se escreve (antes, só depois do envio)
   const { programa, dataExibicao } = atracaoEExibicao(meta);
   // a claquete que se escreve é o título: apagado, fica vazio (sem a claquete do envio voltar sozinha, a revisão de 19/12)

@@ -35,7 +35,8 @@ import { chaveDeArte } from '../modelo/diferencas';
 import {
   ETIQUETAS, juntarTipos, NOMES_COLUNAS, normalizarSubtipo, tiposDaArte, novoId, subtiposDeArte, type ArteDoAcervo, type Meta, type Pessoa, type Roteiro,
 } from '../modelo/tipos';
-import { BotaoDeVoltar, BotaoDoTrello, Claquete, EscolhaDeNome, MarcaDeSalvo, MenuDeOpcoes, PalpiteAMao, SugestoesEmBotoes, TextoDaClaquete, tracoDe, useSaida, type PalpiteNoCampo } from './pecas';
+import { Claquete } from './Claquete';
+import { BotaoDeVoltar, BotaoDoTrello, EscolhaDeNome, MarcaDeSalvo, MenuDeOpcoes, PalpiteAMao, SugestoesEmBotoes, TextoDaClaquete, tracoDe, useSaida, type PalpiteNoCampo } from './pecas';
 import { estadoDoRedator, paragrafosDoDoc, recusarPalpite, sugeridosDoMenu } from '../modelo/redator';
 import { useDecupagemNaPagina, useTelaDeCelular } from './faixa';
 import { Icone, LogoDoTrello, Selo, type NomeIcone } from './icones';

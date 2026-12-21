@@ -20,7 +20,7 @@ import {
   type ClaqueteDaEtapa,
   type VocabularioDaLinha,
 } from '../modelo/linhaDaClaquete';
-import { Claquete } from './pecas';
+import { Claquete } from './Claquete';
 import { msDoToken } from './msDoToken';
 import './etapaDaClaquete.css';
 

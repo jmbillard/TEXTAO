@@ -2018,7 +2018,7 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
 .escolha-nome-valor:hover, .escolha-nome-valor[aria-expanded='true'] { border-bottom-color: rgb(244 241 234 / 45%); }
 .escolha-nome-valor.vago .duvida { color: var(--claquete-falta); }
 /* 19/12/2026 (Jean: "texto livre ou dropdown, sem meio termo"): o texto livre com autocompletar (a atração e o
-   redator, o `NomeLivre`) é a caixa reta; o dropdown (a praça, a duração e a classificação) é a pílula com a seta.
+   redator, a `ListaDeNomes` no campo) é a caixa reta; o dropdown (a praça, a duração e a classificação) é a pílula com a seta.
    Nenhum pontilhado embaixo. */
 /* a claquete da escrita: a linha embaixo da atração inteira, e a duração e a classificação lado a lado (Jean, 19/12):
    sem o vão entre as colunas, cada linha divide a claquete de ponta a ponta; o vão vira o respiro da coluna da direita */

@@ -6,7 +6,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RedatorDaRevisao, type ProducaoDoRoteiro } from '../src/ui/InformacoesDaRevisao';
-import { Claquete } from '../src/ui/pecas';
+import { Claquete } from '../src/ui/Claquete';
 import { abrirEscolhaDoRedator, CAMPO_DO_REDATOR } from '../src/ui/redatorDaRevisao';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

@@ -95,6 +95,7 @@ import { CardDaTela } from '../Producoes';
 import { BarraDasArtes } from '../BarraDasArtes';
 import { MenuDaColuna, OrdenarPelaData, QuadroDasProducoes } from '../QuadroDasProducoes';
 import { DockDasProducoes } from '../DockDasProducoes';
+import { Claquete } from '../Claquete';
 import { BotaoDaDock, Dock, GrupoDaDock, SeletorDaDock, useDock, type FormaDaDock } from '../Dock';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { extensoesDoRoteiro } from '../../editor/extensoes';
@@ -124,7 +125,6 @@ import {
   BotaoDoTrello,
   BotaoQueSeExpande,
   CartaoDeAviso,
-  Claquete,
   Conta,
   ConviteCompacto,
   BotaoColarDoWord,
@@ -1749,7 +1749,6 @@ export const VITRINE: Record<string, NaVitrine> = {
     ],
   },
   DialogoDoArquivo: { grupo: 'campos', sem: 'Abre a partir de um arquivo escolhido no computador (o File do navegador, com a miniatura lida dele) ou do lápis de um item dos Arquivos da escrita; a vitrine não tem esse arquivo nem a folha.' },
-  NomeLivre: { grupo: 'campos', sem: 'Vive na claquete preta da escrita: o campo claro sobre o preto, e a vitrine da Claquete não monta a escrita com o redator.' },
   EscolhaDeNome: {
     grupo: 'campos',
     variacoes: [
@@ -1766,6 +1765,15 @@ export const VITRINE: Record<string, NaVitrine> = {
             </span>
           )}
         </ComAlternar>
+      )),
+      // o nome livre da claquete: o campo claro, aqui sobre a claquete preta
+      v('no campo, o nome livre (ListaDeNomes com campo)', () => (
+        <div className="claquete">
+          <div className="campo-c">
+            <small>Redator</small>
+            <ComValor inicial="">{(n, m) => <ListaDeNomes campo rotulo="Redator" valor={n} opcoes={() => [ANA.nome, BETO.nome, CLARA.nome]} escolher={m} vazio="redator?" />}</ComValor>
+          </div>
+        </div>
       )),
     ],
   },

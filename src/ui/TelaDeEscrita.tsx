@@ -28,7 +28,6 @@ import { useDecupagemNaPagina, useTelaDeCelular } from './faixa';
 import { BotaoDeVoltar, MarcaDeSalvo } from './pecas';
 import { Icone } from './icones';
 import { atalho, ATALHO_DE_COMENTAR, baixar, copiarTexto, nomeDoArquivoDoEscrito, plural } from './util';
-import { msDoToken } from './msDoToken';
 import { Presentes } from './Filmes';
 import { useRoteiroAberto } from './roteiroAberto';
 import { claqueteDaMeta, lembrarDaFolha, mudancasDaEtapa, tirarDaEtapa } from './claqueteDaEtapa';
@@ -46,8 +45,9 @@ import { LinhaDosPalpitesDaFolha } from './LinhaDosPalpites';
 import { CursorDoTexto } from '../editor/cursorDoTexto';
 import { MandarDaFolha, type LinhaDoMandar } from './ResumoDoMandar';
 import { ProgressoDaClaquete } from './ProgressoDaClaquete';
+import type { CampoDaClaquete } from './Claquete';
 import type { IdDoCampoDaClaquete } from '../modelo/progressoDaClaquete';
-import { ContextoDaFolha, type FolhaAberta, type IdDaLista } from './folha/folhaAberta';
+import { ContextoDaFolha, type FolhaAberta } from './folha/folhaAberta';
 import { useEstadoDaFolha, visaoInicial } from './folha/estadoDaFolha';
 import { DockDoEditor } from './folha/DockDoEditor';
 import { DecupagemNaFolha, PecasNoFimDaFolha, PecasPorCimaDaFolha } from './folha/PecasDaFolha';
@@ -137,41 +137,6 @@ async function lerOEnvio(id: string): Promise<{ leitura: Leitura; envio?: Ultimo
 }
 /** O Enviar da folha (#194): o roteiro como está, a claquete conferida, o motivo e, no reenvio, a resposta da liberação. */
 export type EnviarDaFolha = (escrito: Roteiro, conferida: ClaqueteConferida, opcoes: { motivo: string; liberada?: boolean; jaEnviado: boolean }) => Promise<EnvioFeito>;
-
-/** Um campo da claquete: ela abre antes, quando está recolhida, e o seletor abre quando ela já está no lugar. Serve ao
-    "Falta a praça" do resumo do Mandar e ao clique na barra do preenchimento (19/12/2026: a duração e a classificação). */
-function abrirNaClaquete(qual: 'praca' | 'duracao' | 'classificacao' | 'redator', abrirLista: (id: IdDaLista) => void, mostrou = false) {
-  // a claquete escondida pela Dock (ou, na tela pequena, fora da gaveta das listas, P25): a Dock a mostra antes
-  const cartao = document.querySelector('.claquete-da-escrita');
-  if (cartao && !cartao.getClientRects().length && !mostrou) {
-    abrirLista('claquete');
-    return void setTimeout(() => abrirNaClaquete(qual, abrirLista, true), msDoToken('--dobra'));
-  }
-  const claquete = document.querySelector<HTMLButtonElement>('.claquete-da-escrita .claquete-cabeca[aria-expanded="false"]');
-  claquete?.click();
-  // o redator é um campo livre (o NomeLivre): o foco vai direto nele. A atração também é um (19/12/2026), e vem antes:
-  // o campo vai pelo rótulo, senão o clique caía na atração
-  if (qual === 'redator')
-    return void setTimeout(
-      () => {
-        const campo = document.querySelector<HTMLInputElement>('.claquete-da-escrita input.nome-livre-campo[aria-label="Redator"]');
-        campo?.scrollIntoView({ block: 'nearest' });
-        campo?.focus();
-      },
-      claquete ? msDoToken('--dobra') : 0,
-    );
-  const seletor = { praca: '.seletor-de-praca:not(.claquete-duracao):not(.claquete-classificacao)', duracao: '.claquete-duracao', classificacao: '.claquete-classificacao' }[qual];
-  setTimeout(
-    () => {
-      const botao = document.querySelector<HTMLButtonElement>(`.claquete-da-escrita ${seletor} > .escolha-no-balao`) ?? (qual === 'praca' ? document.querySelector<HTMLButtonElement>('.folha-escrita-praca .escolha-no-balao') : null);
-      if (!botao) return;
-      botao.scrollIntoView({ block: 'nearest' });
-      botao.focus();
-      botao.click();
-    },
-    claquete ? msDoToken('--dobra') : 0,
-  );
-}
 
 export function TelaDeEscrita({ id, voltar, rotuloDoVoltar, abrirNaRevisao, avisar, pessoa, topo, enviar, envio, abrirOEscrito, descartar }: Props) {
   const [leitura, setLeitura] = useState<Leitura | undefined>(undefined);
@@ -411,6 +376,13 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
     }, 400);
     return () => clearTimeout(t);
   }, [mandarAoGravar, marca, aprovacao.agindo]);
+  /** Um campo da claquete (o "Falta a praça" do resumo do Mandar, o clique na barra do preenchimento): a lista da
+      claquete abre (à vista e desdobrada), e a claquete abre o seletor do campo pedido quando para no lugar. */
+  const [campoPedido, setCampoPedido] = useState<CampoDaClaquete | null>(null);
+  const abrirNaClaquete = (campo: CampoDaClaquete) => {
+    estadoDaFolha.folha.listas.abrir('claquete');
+    setCampoPedido(campo);
+  };
   /** A praça mora na claquete, como no protótipo: o que falta abre a claquete recolhida e leva o foco ao seletor dela. */
   /** Cada linha do resumo leva ao lugar dela; o que barra fica pedindo atenção na folha até ser preenchido. */
   const irAoQueFalta = (linha: LinhaDoMandar) => {
@@ -424,7 +396,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
     } else if (linha === 'titulo' || linha === 'praca') {
       setPedidas(faltaParaMandar(metaDeAgora(), siglasDasPracas(pracasRegistradas())));
       if (linha === 'titulo') titulo.current?.focus();
-      else abrirNaClaquete('praca', estadoDaFolha.folha.listas.abrir);
+      else abrirNaClaquete('praca');
     } else if (linha === 'atracao' || linha === 'exibicao' || linha === 'redator' || linha === 'duracao' || linha === 'classificacao') irAoCampoDaClaquete(linha);
     else if (linha === 'tempo') estadoDaFolha.folha.listas.abrir('tempo');
     else if (linha === 'comentarios') document.querySelector<HTMLElement>('.balao-comentario')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -615,7 +587,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   /** O clique na barra do preenchimento (19/12/2026): o título, a atração e a exibição se escrevem no título; a praça,
       a duração e a classificação abrem o seletor delas na claquete. */
   const irAoCampoDaClaquete = (campo: IdDoCampoDaClaquete) => {
-    if (campo === 'praca' || campo === 'redator' || campo === 'duracao' || campo === 'classificacao') return abrirNaClaquete(campo, estadoDaFolha.folha.listas.abrir);
+    if (campo === 'praca' || campo === 'redator' || campo === 'duracao' || campo === 'classificacao') return abrirNaClaquete(campo);
     irAoTitulo();
   };
   const claquete: ClaqueteNoLado = envio
@@ -631,6 +603,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         escolherPraca: podeMudarAPraca ? mudarPraca : undefined,
         pracaTravada: jaFoiAprovado ? 'fica travada depois da aprovação' : undefined,
         pracaPedida: pedidas.includes('praca') && faltas.includes('praca'),
+        pedido: campoPedido ? { campo: campoPedido, atendido: () => setCampoPedido(null) } : undefined,
       };
   const visibilidade = publico ? 'Visível para a equipe' : pessoas.length ? `Fechado · ${pessoas.length === 1 ? '1 convidado' : `${pessoas.length} convidados`}` : 'Fechado';
 
