@@ -64,8 +64,11 @@
    sobrando */
 .cu-titulo-linha > .cu-titulo, .cu-titulo-h > .cu-titulo { width: max-content; max-width: calc(100% + 6px); min-width: 0; }
 /* #349: no card aberto, o título usa a largura do card (cresce até o fim da linha) e só quebra quando não cabe mesmo: a
-   largura pedida (max-content) medida curta num motor deixava "VC NO BBB / 1/12 (H)" em duas linhas com espaço sobrando */
-.cu-com-poster-texto .cu-titulo-linha:not(.compacto) .cu-titulo { flex: 1 1 auto; width: auto; }
+   largura pedida (max-content) medida curta num motor deixava "VC NO BBB / 1/12 (H)" em duas linhas com espaço sobrando.
+   19/12/2026: vale também para o card sem pôster (a regra só pegava o card de filme, e "RETROSPECTIVA 30/12 (D)" quebrava
+   com espaço sobrando); o campo de editar já ocupa a mesma largura (flex: 1), e o clique não faz o título pular */
+.cu-com-poster-texto .cu-titulo-linha:not(.compacto) .cu-titulo,
+.cu-cab-id .cu-titulo-linha:not(.compacto) .cu-titulo { flex: 1 1 auto; width: auto; }
 /* o limite soma os 6px da margem negativa da esquerda: com 100%, o título que dá a largura da caixa (o topo da revisão,
    em que a trilha mede pelo conteúdo) perdia os 6px da margem e quebrava a linha com espaço sobrando ("Encontro" /
    "30/11 (AH)") */
@@ -105,7 +108,9 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-secao { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px 0; border-top: 1px solid var(--regua); }
 .cu-principal > .cu-secao:first-child { border-top: 0; padding-top: 4px; }
 .cu-rotulo { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 28px; }
-.cu-rotulo h3 { display: flex; align-items: center; gap: 6px; margin: 0; font: 600 13px/1.4 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); }
+/* 19/12/2026: o título da seção um pouco maior (13 → 14,5 px; "pode deixar os nomes das seções que estão em laranja um pouco
+   maiores"); o ícone e a setinha acompanham (Secao) */
+.cu-rotulo h3 { display: flex; align-items: center; gap: 6px; margin: 0; font: 600 14.5px/1.4 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); }
 .cu-rotulo h3 button { display: inline-flex; align-items: center; gap: 4px; margin: 0 -4px; padding: 4px; border: 0; border-radius: 6px; background: none; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; white-space: nowrap; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave); }
 .cu-rotulo h3 button:hover { color: var(--tinta); background: var(--neutro); }
 /* o título que abre e fecha a seção (ícone, texto e setinha) na cor de destaque; o sublinhado só no hover e no foco do teclado */
@@ -346,10 +351,6 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cdc-acao svg { display: block; }
 .cdc-acao:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
 .cdc-acao:disabled { opacity: 0.45; cursor: default; }
-.cda-saida .cdc-cabeca .copiar-caminho-icone { color: var(--ultra); }
-/* #408: no campo da saída (tingido de --ultra), os ícones têm o hover da família do campo, legível nos dois temas */
-.cda-saida .cdc-cabeca .cdc-acao { color: var(--ultra-tinta); }
-.cda-saida .cdc-cabeca .cdc-acao:not(:disabled):hover { background: color-mix(in srgb, var(--ultra) 16%, transparent); color: var(--ultra-tinta); }
 /* #408: o "+" da subpasta nova, logo depois do rótulo "Saída da arte" */
 .cdc-cabeca > .cda-rotulo:has(.cdc-mais) { display: inline-flex; align-items: center; gap: 6px; }
 .cdc-mais { width: 24px; height: 24px; margin: -5px 0; }

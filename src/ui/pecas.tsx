@@ -5,6 +5,7 @@ import { AbrirORoteiroDaDemonstracao } from './RoteiroDaDemonstracao';
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes } from 'react';
 import type { Meta, SugestaoRedator } from '../modelo/tipos';
 import type { EstadoDoRedator } from '../modelo/redator';
+import { nomeLivre, usarONome } from '../modelo/nomeLivre';
 import { IconeDoSeletor } from './IconeDoSeletor';
 import { atracoesDaKeyEmConflito, claquetePadrao, keysDaAtracao, programasConhecidos, redatoresConhecidos, semAcento, SELOS } from '../modelo/vocabularios';
 import { useTelaDeCelular } from './faixa';
@@ -1434,15 +1435,15 @@ export function PalpiteAMao({ sugestao, aceitar, recusar, comMotivo = true, esco
   );
 }
 
-/**
- * A lista de nomes da `EscolhaDeNome` (redatores, editores), sem o botão: a busca, os `sugeridos` no topo (o palpite do
- * redator, com o motivo), os nomes filtrados sem acento e o "Usar «nome»" para o que não está na lista; com `valor`, o
- * "Deixar em branco". As setas marcam, o Enter escolhe (a tecla presa não repete: um Enter, uma escolha) e o Esc fecha.
- * Montada só enquanto aberta: cada abertura começa da busca vazia. Também é a do redator nas Pendências (#598), no
- * balão do card aberto (`SeletorFlutuante`).
- */
 const SEM_SUGERIDOS: readonly SugestaoRedator[] = [];
 
+/**
+ * A lista de nomes da `EscolhaDeNome` (redatores, editores), sem o botão: a busca, os `sugeridos` no topo (o palpite do
+ * redator, com o motivo), os nomes filtrados sem acento e, no fim, o "Usar «nome»" para o que não é igual a um nome da
+ * lista (`nomeLivre`, a mesma regra do balão do redator nas Pendências); com `valor`, o "Deixar em branco". As setas
+ * marcam, o Enter escolhe (a tecla presa não repete: um Enter, uma escolha) e o Esc fecha. Montada só enquanto aberta:
+ * cada abertura começa da busca vazia.
+ */
 export function ListaDeNomes({ rotulo, valor, opcoes, sugeridos = SEM_SUGERIDOS, escolher, fechar }: { rotulo: string; valor: string; opcoes: () => string[]; sugeridos?: readonly SugestaoRedator[]; escolher: (v: string) => void; fechar: () => void }) {
   const [busca, setBusca] = useState('');
   const [marcado, setMarcado] = useState(0);
@@ -1454,7 +1455,7 @@ export function ListaDeNomes({ rotulo, valor, opcoes, sugeridos = SEM_SUGERIDOS,
     const ja = new Set(doTopo.map((s) => s.nome));
     return opcoes().filter((o) => (!t || semAcento(o).includes(t)) && !ja.has(o));
   }, [busca, opcoes, doTopo]);
-  const livre = busca.trim() && !filtradas.some((o) => o.toLowerCase() === busca.trim().toLowerCase()) ? busca.trim() : '';
+  const livre = nomeLivre(busca, opcoes());
   const itens = [...doTopo.map((s) => s.nome), ...filtradas, ...(livre ? [livre] : [])];
   useEffect(() => setMarcado(0), [busca]);
   useEffect(() => {
@@ -1470,7 +1471,7 @@ export function ListaDeNomes({ rotulo, valor, opcoes, sugeridos = SEM_SUGERIDOS,
       onPointerEnter={() => setMarcado(i)}
       onClick={() => escolher(o)}
     >
-      {o === livre ? <>Usar “{o}”</> : por ? <span className="com-por"><span>{o}</span><span className="por">{por}</span></span> : o}
+      {o === livre ? usarONome(o) : por ? <span className="com-por"><span>{o}</span><span className="por">{por}</span></span> : o}
       {o === valor && <span className="atual">atual</span>}
     </li>
   );

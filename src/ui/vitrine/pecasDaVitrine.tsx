@@ -668,7 +668,7 @@ function PainelDoPerfil({ areas, papel, caminhos }: { areas?: string[]; papel: s
 
 /** Uma Produção sem atração fictícia das Pendências (#597). */
 const producaoSemAtracao = (id: string, claquete: string, praca: string, o: Partial<ProducaoDasPendencias> = {}): ProducaoDasPendencias => ({ id, claquete, praca, codigo: id, url: 'https://trello.com/c/ficticio', entrega: '2026-12-18T21:00:00.000Z', faltas: ['atracao'], roteiro: null, ...o });
-const OPCOES_DA_VITRINE = { atracao: ['Fim de Ano Exemplo', 'Show da Laje', 'Virada de Exemplo'], redator: () => ['Redatora Exemplo', 'Redator Fictício'] };
+const OPCOES_DA_VITRINE = { atracao: ['Fim de Ano Exemplo', 'Show da Laje', 'Virada de Exemplo'], redator: { nomes: () => ['Redatora Exemplo', 'Redator Fictício'], pessoas: [] } };
 
 /** As Produções que se marcam, como nas Pendências (#599): Ctrl + clique, Shift + clique, o círculo, o Espaço e o Esc;
     com duas ou mais, o bloco no alto. `iniciais`: as que já vêm marcadas. Na Vitrine, escolher não grava. */
@@ -1748,7 +1748,7 @@ export const VITRINE: Record<string, NaVitrine> = {
     variacoes: [
       v('escolher', () => <ComValor inicial="">{(n, m) => <EscolhaDeNome rotulo="Redator" valor={n} mudar={m} semente="vitrine" opcoes={() => [ANA.nome, BETO.nome, CLARA.nome]} />}</ComValor>),
       v('só leitura', () => <EscolhaDeNome rotulo="Editor" valor={CLARA.nome} mudar={nada} semente="vitrine" opcoes={() => []} soLeitura />),
-      v('a lista no balão do card (ListaDeNomes), como nas Pendências', () => (
+      v('a lista no balão do card (ListaDeNomes)', () => (
         <ComAlternar>
           {(a, alt) => (
             <span className="vitrine-ancora">

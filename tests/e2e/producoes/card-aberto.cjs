@@ -89,6 +89,9 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
     await painel.locator('.pa-arte .cx').first().waitFor();
     // a linha do tempo começa fechada
     assert.equal(await painel.getByRole('button', { name: 'Linha do tempo', exact: true }).getAttribute('aria-expanded'), 'false', 'a linha do tempo começa fechada');
+    // 19/12/2026: os títulos das seções um pouco maiores (14,5 px), sem quebrar a linha
+    const titulosDasSecoes = await painel.locator('.cu-rotulo h3 button[aria-expanded]').evaluateAll((bs) => bs.map((b) => ({ tam: getComputedStyle(b).fontSize, alto: b.getBoundingClientRect().height })));
+    assert.ok(titulosDasSecoes.length && titulosDasSecoes.every((t) => t.tam === '14.5px' && t.alto < 36), `os títulos das seções com 14,5 px, numa linha (${JSON.stringify(titulosDasSecoes)})`);
     // 12/12: os títulos que abrem e fecham as seções (ícone, texto e setinha) na cor de destaque, 4,5:1 sobre o fundo do card
     const contrasteDosTitulos = await painel.locator('.cu-rotulo h3 button[aria-expanded]').evaluateAll((botoes) => {
       const ler = (c) => c.match(/[\d.]+/g).slice(0, 3).map(Number);
@@ -517,6 +520,9 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
   // o botão do Trello se expande no hover, como as setas das Produções
   await p.locator('.topo .botao-do-trello').hover();
   await p.waitForFunction(() => document.querySelector('.topo .botao-do-trello .botao-que-se-expande-texto')?.getBoundingClientRect().width > 40, null, { timeout: 3000 });
+  // o logo do Trello antes do "Abrir no Trello" (19/12/2026: "coloca o icone antes do texto")
+  const ordemDoTrello = await p.locator('.topo .botao-do-trello').evaluate((b) => ({ logo: b.querySelector('svg').getBoundingClientRect().left, texto: b.querySelector('.botao-que-se-expande-texto').getBoundingClientRect().left }));
+  assert.ok(ordemDoTrello.logo < ordemDoTrello.texto, `o logo do Trello antes do texto (logo ${ordemDoTrello.logo}, texto ${ordemDoTrello.texto})`);
   await capturar(p, 'revisao-computador-claro-trello-no-hover');
   await p.mouse.move(5, 500);
   await p.locator('.topo .cu-titulo').click();
@@ -1090,6 +1096,27 @@ async function oTituloDoCardAberto(navegador, url, db) {
   await campo(painel).fill('A FESTA DE FORA');
   await painel.locator('.cu-sobre').click({ position: { x: 2, y: 2 } });
   await painel.locator('#prod-aberta-titulo', { hasText: 'A FESTA DE FORA' }).waitFor({ timeout: 5000 });
+  // 19/12/2026: o clique num canto vazio da cabeça (que leva o foco ao card) também guarda, pelo mesmo caminho do Enter
+  const antes = gravacoes.length;
+  await painel.locator('button.cu-titulo').click();
+  await campo(painel).fill('RETROSPECTIVA 30/12');
+  const cabeca = await painel.locator('.cu-cabeca').boundingBox();
+  await p.mouse.click(cabeca.x + 4, cabeca.y + cabeca.height - 4);
+  await painel.locator('#prod-aberta-titulo', { hasText: 'RETROSPECTIVA 30/12' }).waitFor({ timeout: 5000 });
+  assert.equal(await campo(painel).count(), 0, 'o clique no canto vazio fecha o campo');
+  assert.equal(gravacoes.length, antes + 1, 'o clique no canto vazio manda um pedido, como o Enter');
+  // o nome que cabe fica numa linha só (19/12/2026: "o nome cabe todo, pq está quebrando a linha?")
+  const linhas = await painel.locator('button.cu-titulo').evaluate((b) => {
+    const r = document.createRange();
+    r.selectNodeContents(b);
+    return new Set([...r.getClientRects()].filter((c) => c.width > 0).map((c) => Math.round(c.top))).size;
+  });
+  assert.equal(linhas, 1, `o título "RETROSPECTIVA 30/12" numa linha só (${linhas} linhas)`);
+  // vazio e clique fora: o vazio volta à claquete original, como o Enter
+  await painel.locator('button.cu-titulo').click();
+  await campo(painel).fill('');
+  await p.mouse.click(cabeca.x + 4, cabeca.y + cabeca.height - 4);
+  await painel.locator('#prod-aberta-titulo', { hasText: 'Festa na Praça' }).waitFor({ timeout: 5000 });
   assert.deepEqual(erros, [], 'erros na página');
   await ctx.close();
 }

@@ -30,7 +30,7 @@ afterEach(async () => {
 });
 
 type Card = { id: string; claquete: string; etapa: string; designers: string[]; artes: { aProduzir: number | null; entregues: number; lista?: { nome: string; feita: boolean }[] } };
-type Tela = { blocos: { praca: string; colunas: Record<string, Card[]> }[]; pessoas?: { nome: string; email: string }[] };
+type Tela = { blocos: { praca: string; colunas: Record<string, Card[]> }[]; pessoas?: { nome: string; email: string; papel?: string }[] };
 
 async function preparado() {
   const pedidosAoTrello: string[] = [];
@@ -85,7 +85,7 @@ describe('o card das Produções na C3 (#402)', () => {
       { nome: 'DOMINGO', feita: false },
     ]);
     expect(novela.artes.entregues).toBe(1);
-    expect((await tela()).pessoas).toEqual(expect.arrayContaining([{ nome: 'Ana Souza', email: 'ana@empresa.com' }, { nome: 'Dora Lima', email: 'dora@empresa.com' }]));
+    expect((await tela()).pessoas).toEqual(expect.arrayContaining([{ nome: 'Ana Souza', email: 'ana@empresa.com', papel: 'Designer' }, { nome: 'Dora Lima', email: 'dora@empresa.com', papel: 'Designer' }]));
     expect(pedidosAoTrello.slice(antes)).toEqual([]);
   });
 

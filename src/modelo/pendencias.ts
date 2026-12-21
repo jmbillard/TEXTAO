@@ -13,6 +13,7 @@
    sempre, a aba dos Resolvidos (os passos que a pessoa deu hoje, que o servidor guarda, com o que ainda se desfaz). */
 import { MANUTENCAO, type AvisoDaManutencao } from './avisosDaManutencao.ts';
 import type { CardParaRecriar } from './duplicadas.ts';
+import type { PessoaPeloNome } from './cardResumido.ts';
 import type { AtracaoDasPendencias } from './faltasDasAtracoes.ts';
 import type { Etapa } from './producao.ts';
 import { semAcento } from './vocabularios.ts';
@@ -171,6 +172,8 @@ export interface EntradaDasPendencias {
   /** os caminhos das pastas das atrações (#601): o autocompletar do projeto e do output, e os servidores, para mostrar
       cada caminho no sistema de quem vê ([] sem o cadastro e na contagem) */
   caminhos: string[];
+  /** as pessoas com o e-mail (a cor da bolinha), a mesma lista do card: a bolinha do redator no seletor das Produções */
+  pessoas: PessoaPeloNome[];
 }
 
 /** O que toda aba diz: o nome, o ícone, onde a busca procura e a ordem da fila. */

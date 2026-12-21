@@ -120,8 +120,9 @@ export interface TelaDeProducoes {
   entregueDias: number;
   blocos: BlocoDaPraca[];
   voce: VoceNaTela;
-  /** #402: os designers do cadastro com o e-mail (a cor da bolinha, a mesma do card aberto); ausente na edição */
-  pessoas?: { nome: string; email: string }[];
+  /** #402: as pessoas do cadastro (os designers, os editores e os redatores) com o e-mail e o papel: a cor da bolinha, a
+      mesma do card aberto; ausente na edição */
+  pessoas?: { nome: string; email: string; papel?: string }[];
 }
 
 /** Para onde os botões do card levam, na ordem: da Entrada, "Produzir" (#110); de Produzindo, "Entregar" (#111) e a volta

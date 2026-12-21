@@ -56,16 +56,23 @@ export function ValorDoSeletor({
  * Enter preso no botão não abre o seletor seguinte.
  * @param valor o que o botão mostra (o palpite, nas Atrações); vazio, o `convite`
  * @param foco o botão é para onde o foco vai depois de gravar (o `data-foco`)
+ * @param children recebe também a `ancora`, o retângulo do botão guardado no clique que abriu (o balão que flutua preso
+ *   a ele, como o do redator); null fechado
  */
-export function SeletorDaFalta({ campo, rotulo, valor = '', convite, ocupado = false, foco = false, children }: { campo: string; rotulo: string; valor?: string; convite: string; ocupado?: boolean; foco?: boolean; children: (aberto: boolean, fechar: () => void) => ReactNode }) {
-  const [aberto, setAberto] = useState(false);
-  const fechar = () => setAberto(false);
+export function SeletorDaFalta({ campo, rotulo, valor = '', convite, ocupado = false, foco = false, children }: { campo: string; rotulo: string; valor?: string; convite: string; ocupado?: boolean; foco?: boolean; children: (aberto: boolean, fechar: () => void, ancora: DOMRect | null) => ReactNode }) {
+  const [ancora, setAncora] = useState<DOMRect | null>(null);
+  const aberto = !!ancora;
+  const fechar = () => setAncora(null);
   const caixa = useRef<HTMLDivElement>(null);
   useFecharFora(caixa, aberto, fechar);
+  const alternar = (e: MouseEvent<HTMLButtonElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    setAncora((a) => (a ? null : r));
+  };
   return (
     <div className="cu-pessoa-lugar pd-seletor" data-campo={campo} ref={caixa} onKeyDown={umEnterPorDecisao}>
-      <ValorDoSeletor valor={valor} convite={convite} aberto={aberto} alternar={() => setAberto((a) => !a)} contorno={false} esperando={ocupado} rotulo={rotulo} foco={foco} />
-      {children(aberto, fechar)}
+      <ValorDoSeletor valor={valor} convite={convite} aberto={aberto} alternar={alternar} contorno={false} esperando={ocupado} rotulo={rotulo} foco={foco} />
+      {children(aberto, fechar, ancora)}
     </div>
   );
 }
