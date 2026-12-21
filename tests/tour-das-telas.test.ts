@@ -94,7 +94,7 @@ describe('o tour segue o papel', () => {
     const mandar = passos.find((p) => p.id === 'mandar')!;
     expect(mandar.ancora).toContain('.barra-do-polegar .polegar-mandar');
     const comentar = passos.find((p) => p.id === 'comentar')!.texto;
-    expect(comentar).toMatch(/toque/);
+    expect(comentar).toMatch(/toque no balão da barra de baixo/);
     expect(comentar).toMatch(/comentário/);
     expect(comentar).not.toMatch(/recado|clique direito/);
     expect(comentar.length).toBeLessThanOrEqual(120);
