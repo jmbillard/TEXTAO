@@ -1,12 +1,16 @@
 // @vitest-environment node
 /* As miniaturas dos Arquivos da escrita (21/12/2026): a lista de roteiros não leva a miniatura de cada arquivo (só o
-   popup do arquivo mostra, e ele lê o roteiro aberto). Pelo servidor inteiro (criarApp), com o servidor aberto. Nomes inventados. */
+   popup do arquivo mostra, e ele lê o roteiro aberto), e a miniatura fica no banco do PROMeiro, pela chave do conteúdo,
+   servida pelo endereço dos anexos. Pelo servidor inteiro (criarApp), com o servidor aberto. Nomes inventados. */
 import { createServer, type Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
 import { darPapel } from './fixtures/papeis';
 
+/** Um JPEG pequeno (só os bytes do começo contam para a conferência do tipo). */
+const jpeg = (marca: number, tamanho = 2000) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(tamanho, marca), Buffer.from([0xff, 0xd9])]);
+const png = () => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(500, 7)]);
 const MINIATURA_ANTIGA = `data:image/jpeg;base64,${'A'.repeat(20_000)}`;
 
 describe('as miniaturas dos Arquivos da escrita', () => {
@@ -15,6 +19,8 @@ describe('as miniaturas dos Arquivos da escrita', () => {
   const como = (email: string) => (caminho: string, init: RequestInit = {}) =>
     fetch(base + caminho, { ...init, headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json', ...init.headers } });
   const marina = como('marina.teles@empresa.com');
+  const julio = como('julio.pires@empresa.com');
+  const subir = (quem: typeof marina, dados: Buffer, tipo = 'image/jpeg') => quem('/api/miniaturas', { method: 'POST', headers: { 'content-type': tipo }, body: new Uint8Array(dados) });
 
   beforeAll(async () => {
     const db = abrirBanco(':memory:');
@@ -23,6 +29,7 @@ describe('as miniaturas dos Arquivos da escrita', () => {
     await new Promise<void>((ok) => servidor.listen(0, ok));
     base = `http://localhost:${(servidor.address() as { port: number }).port}`;
     darPapel(db, 'marina.teles@empresa.com', 'redator', 'Marina Teles');
+    darPapel(db, 'julio.pires@empresa.com', 'designer', 'Júlio Pires');
   });
   afterAll(() => servidor.close());
 
@@ -40,5 +47,28 @@ describe('as miniaturas dos Arquivos da escrita', () => {
 
     const aberto = await (await marina('/api/roteiros/escrito-mini-1')).json();
     expect(aberto.meta.arquivos['cena_01.mov'].miniatura).toBe(MINIATURA_ANTIGA);
+  });
+
+  it('a miniatura sobe e volta a referência pelo conteúdo: a mesma imagem, a mesma referência; outra, outra', async () => {
+    const r = await subir(marina, jpeg(1));
+    expect(r.status).toBe(201);
+    const { miniatura } = (await r.json()) as { miniatura: string };
+    expect(miniatura).toMatch(/^\/api\/anexos\/[0-9a-f-]{36}\/miniatura\.jpg$/);
+    expect(((await (await subir(julio, jpeg(1))).json()) as { miniatura: string }).miniatura).toBe(miniatura);
+    expect(((await (await subir(marina, jpeg(2))).json()) as { miniatura: string }).miniatura).not.toBe(miniatura);
+    expect(((await (await subir(marina, png(), 'image/png')).json()) as { miniatura: string }).miniatura).toMatch(/\/miniatura\.png$/);
+
+    // quem está logado lê, com o tipo certo e guardada de vez (o conteúdo não muda)
+    const lida = await julio(miniatura);
+    expect(lida.status).toBe(200);
+    expect(lida.headers.get('content-type')).toBe('image/jpeg');
+    expect(lida.headers.get('cache-control')).toMatch(/immutable/);
+    expect(Buffer.from(await lida.arrayBuffer()).equals(jpeg(1))).toBe(true);
+  });
+
+  it('recusa o que não é JPEG nem PNG e o que passa do tamanho de uma miniatura', async () => {
+    expect((await subir(marina, Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), 'image/jpeg')).status).toBe(400);
+    expect((await subir(marina, Buffer.alloc(0))).status).toBe(400);
+    expect((await subir(marina, jpeg(3, 300_000))).status).toBe(413);
   });
 });

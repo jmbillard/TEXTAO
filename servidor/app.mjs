@@ -55,6 +55,7 @@ import { criarSemCadastro, sugerirAtracao } from './sem-cadastro.mjs';
 import { json, lerCorpo, LIMITE_CORPO } from './http.mjs';
 import { ENVIO_HERDADO, criarProducoes } from './producoes.mjs';
 import { metaSemAsMiniaturas } from './miniaturas.mjs';
+import { LIMITE_DA_MINIATURA, tipoDaMiniatura } from '../src/modelo/miniaturaDoArquivo.ts';
 import { ROTA_PUBLICA, criarAnexos, idDoCaminho, pedacoPedido, posterPublico } from './anexos.mjs';
 import { RecusaDoFilme, criarEdicaoDoFilme, criarHistoricoDosFilmes } from './edicao-do-filme.mjs';
 import { LIMITE_DO_LOTE, POSTERES_POR_LOTE, ROTA_DOS_POSTERES, conferirPosteres, receberPosteres } from './posteres-da-previa.mjs';
@@ -6830,6 +6831,20 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       }
       return json(res, 200, daAgenda);
     }
+    if (caminho === '/api/miniaturas' && req.method === 'POST') {
+      // a miniatura de um arquivo dos Arquivos da escrita (21/12/2026): o JPEG que o navegador fez sobe aqui e volta a
+      // referência que a meta do roteiro guarda; a mesma imagem, a mesma referência
+      let dados;
+      try {
+        dados = await lerBinario(req, LIMITE_DA_MINIATURA);
+      } catch (e) {
+        if (e?.status === 413) return json(res, 413, { erro: `A miniatura passa do tamanho (até ${Math.round(LIMITE_DA_MINIATURA / 1024)} KB).` });
+        throw e;
+      }
+      const mime = tipoDaMiniatura(dados);
+      if (!mime) return json(res, 400, { erro: 'A miniatura tem de ser uma imagem JPEG ou PNG.' });
+      return json(res, 201, { miniatura: anexos.guardarMiniatura({ mime, dados }) });
+    }
     if ((caminho === ROTA_DOS_POSTERES || caminho === `${ROTA_DOS_POSTERES}/conferir`) && req.method === 'POST') {
       // os pôsteres das prévias postos à mão: o pacote sobe pela Configuração (a seção Filmes), em lotes, e cada pôster
       // vira a cópia do PROMeiro (origem "previa"). /conferir é a prévia: quais já têm cópia. Só administradores
@@ -6880,6 +6895,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // application/octet-stream). O do comentário apagado, não (a resposta não pode ficar guardada: o desfazer devolve)
       const daConversa = conversaDoCard.arquivo(doAnexo);
       if (daConversa) return servir(daConversa, abreNaPagina(daConversa.mime), 'private, no-cache');
+      // a miniatura de um arquivo dos Arquivos da escrita: o conteúdo não muda (a chave é ele)
+      const miniatura = anexos.miniatura(doAnexo);
+      if (miniatura) return servir(miniatura, true);
       // o PDF do roteiro que foi ao card (#90), pelo endereço fixo que a produção da arte guarda; o id não muda
       const pdf = anexos.pdf(doAnexo);
       if (!pdf) return json(res, 404, { erro: 'Este PDF não está guardado no PROMeiro.' });
