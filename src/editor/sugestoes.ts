@@ -57,8 +57,21 @@ export function indiceNoTexto(doc: NoPM, p: number): number {
   return n;
 }
 
-/** Onde o documento mudou de um para o outro: [de, ateAntes) no de antes, [de, ateDepois) no de depois. */
-function ondeMudou(antes: NoPM, depois: NoPM): { de: number; ateAntes: number; ateDepois: number } | null {
+type Mudou = { de: number; ateAntes: number; ateDepois: number };
+
+/**
+ * Onde a transação mudou o documento: [de, ateAntes) no de antes, [de, ateDepois) no de depois. A troca de um passo só
+ * (a letra digitada) diz o lugar dela; a comparação dos documentos não sabe, quando o que entra repete a letra do lado:
+ * o espaço digitado colado a outro espaço sairia depois dele, fora do trecho que se digitava (#614).
+ */
+function ondeMudou(tr: Transaction): Mudou | null {
+  const mapas = tr.mapping.maps;
+  if (mapas.length === 1) {
+    const faixas: Mudou[] = [];
+    mapas[0].forEach((de, ateAntes, _, ateDepois) => faixas.push({ de, ateAntes, ateDepois }));
+    if (faixas.length === 1) return faixas[0];
+  }
+  const { before: antes, doc: depois } = tr;
   const de = antes.content.findDiffStart(depois.content);
   if (de == null) return null;
   const fim = antes.content.findDiffEnd(depois.content)!;
@@ -78,7 +91,7 @@ function ondeMudou(antes: NoPM, depois: NoPM): { de: number; ateAntes: number; a
  */
 export function registrarMudanca(rastro: Rastro, tr: Transaction, novoId: () => string): void {
   const antes = tr.before;
-  const m = ondeMudou(antes, tr.doc);
+  const m = ondeMudou(tr);
   if (!m) return;
   const delta = m.ateDepois - m.ateAntes;
   const tocados = rastro.trechos.filter((t) => t.ate >= m.de && t.de <= m.ateAntes).sort((x, y) => x.de - y.de);

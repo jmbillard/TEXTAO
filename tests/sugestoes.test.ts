@@ -135,6 +135,39 @@ describe('o rastro do designer', () => {
     expect(rastro.trechos).toEqual([]);
   });
 
+  // #614: selecionar e digitar várias palavras é uma troca só (o espaço digitado encosta no espaço que já estava)
+  const CEIA = { type: 'doc', content: [par('A CEIA MAIS BARATA DO ANO.')] };
+  /** Seleciona `de` e digita `novo` letra a letra, como o designer faz com o cadeado aberto. */
+  function digitarPorCima(comCadeado: ReturnType<typeof montar>['comCadeado'], posDe: (s: string) => number, de: string, novo: string) {
+    let p = posDe(de);
+    let ate = p + de.length;
+    for (const letra of novo) {
+      comCadeado((tr) => tr.insertText(letra, p, ate));
+      p += 1;
+      ate = p;
+    }
+  }
+
+  it('#614: uma palavra trocada por duas vira uma sugestão só, aceita ou recusada inteira', () => {
+    const { rastro, comCadeado, posDe } = montar(CEIA);
+    digitarPorCima(comCadeado, posDe, 'MAIS', 'EM CONTA');
+    expect(editor.state.doc.textContent).toBe('A CEIA EM CONTA BARATA DO ANO.');
+    const sugestoes = sugestoesDoRastro(rastro, editor.state.doc);
+    expect(sugestoes.map((s) => [s.ancora.trecho, s.texto])).toEqual([['MAIS', 'EM CONTA']]);
+    // no escrito do redator, aceitar deixa a troca inteira (recusar não mexe no escrito: fica o original inteiro)
+    const escrito = new Editor({ extensions: extensoesDoRoteiro(), content: CEIA });
+    aplicarSugestao(escrito.view, sugestoes[0].ancora, sugestoes[0].texto);
+    expect(escrito.state.doc.textContent).toBe('A CEIA EM CONTA BARATA DO ANO.');
+    escrito.destroy();
+  });
+
+  it('#614: duas palavras trocadas por uma vira uma sugestão só', () => {
+    const { rastro, comCadeado, posDe } = montar(CEIA);
+    digitarPorCima(comCadeado, posDe, 'MAIS BARATA', 'BOA');
+    expect(editor.state.doc.textContent).toBe('A CEIA BOA DO ANO.');
+    expect(sugestoesDoRastro(rastro, editor.state.doc).map((s) => [s.ancora.trecho, s.texto])).toEqual([['MAIS BARATA', 'BOA']]);
+  });
+
   it('a posição no texto corrido', () => {
     montar(DOC);
     const { texto, pos } = textoCorrido(editor.state.doc);
