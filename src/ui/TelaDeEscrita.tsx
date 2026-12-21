@@ -645,6 +645,8 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
     editor.view.dispatch(editor.state.tr.setSelection(TextSelection.near(editor.state.doc.resolve(Math.min(pos, editor.state.doc.content.size)))));
     comentarOTexto();
   };
+  // #198: no celular, a escrita no pé da tela (a barra do polegar); a barra da seleção do mouse sai quando ela está
+  const comPolegar = celular && !naFolha && !envio && (escreve || comenta);
   const folhaAberta: FolhaAberta | null = editor
     ? {
         editor,
@@ -666,6 +668,8 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         escolherWorkspace: estadoDaFolha.escolherWorkspace,
         listas: estadoDaFolha.listas,
         busca: estadoDaFolha.busca,
+        menu: estadoDaFolha.menu,
+        polegar: comPolegar,
         pinando: estadoDaFolha.pinando,
         alternarPino: estadoDaFolha.alternarPino,
         pararPino: estadoDaFolha.pararPino,
@@ -880,7 +884,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
       {/* #198: no celular, a escrita no pé da tela, acima do teclado */}
       {/* no envio do roteiro fechado (#197), quem não escreve nem comenta só lê: sem a barra */}
       {/* #460: a edição só lê o último aprovado: sem a barra de escrever (comenta pelo botão da barra de cima) */}
-      {editor && celular && !naFolha && !envio && (escreve || comenta) && (
+      {editor && comPolegar && (
         <BarraDoPolegar
           editor={editor}
           escreve={escreve}

@@ -3,6 +3,7 @@
    preso num ponto da folha (no servidor) e o expandir; por cima dela, a barra da seleção com os favoritos, o buscar e
    substituir e as teclas da folha. Todas leem a folha aberta do `ContextoDaFolha`. */
 import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { BarraDaSelecao } from './BarraDaSelecao';
 import { BuscarNaFolha } from './BuscarNaFolha';
 import { TeclasDaFolha } from './TeclasDaFolha';
@@ -72,13 +73,15 @@ export function PecasNoFimDaFolha() {
   );
 }
 
-/** Por cima da folha: a barra da seleção, o buscar e as teclas. */
+/** Por cima da folha: a barra da seleção, o buscar e as teclas. Moram no corpo da página: o modo Folha esconde o resto
+    da tela da escrita, e a barra fica à vista também nele. */
 export function PecasPorCimaDaFolha() {
-  return (
+  return createPortal(
     <>
       <BarraDaSelecao />
       <BuscarNaFolha />
       <TeclasDaFolha />
-    </>
+    </>,
+    document.body,
   );
 }

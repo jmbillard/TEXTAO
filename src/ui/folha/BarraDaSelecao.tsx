@@ -9,8 +9,7 @@ import type { NomeIcone } from '../icones';
 import type { Editor } from '@tiptap/core';
 import { pecaNova } from './pecaNova';
 import { useFolha, type FolhaAberta } from './folhaAberta';
-import { algoAbertoPorCima } from './porCima';
-import { ABRIR_O_MENU_DA_FOLHA, copiarNoTexto, fichaNoTexto, marcarComoArte, moverDeColuna, moverNoTexto, outroLado, recortarNoTexto, temSelecao, tipoNoTexto } from '../acoesDoTexto';
+import { copiarNoTexto, fichaNoTexto, marcarComoArte, moverDeColuna, moverNoTexto, outroLado, recortarNoTexto, temSelecao, tipoNoTexto } from '../acoesDoTexto';
 import type { TipoDoTrecho } from '../../modelo/trecho';
 import { atalho } from '../util';
 import './dockDoEditor.css';
@@ -108,20 +107,20 @@ const alturaDoRodape = () => parseFloat(getComputedStyle(document.documentElemen
 
 function Barra() {
   const folha = useFolha();
-  const { editor, artigo, workspace, celular, naFolha, avisar, selecaoAVista } = folha;
+  const { editor, artigo, workspace, polegar, avisar, selecaoAVista, menu } = folha;
   const raiz = useRef<HTMLDivElement>(null);
   const [onde, setOnde] = useState<{ x: number; y: number; embaixo: boolean; noPe?: boolean } | null>(null);
   const [favoritos, setFavoritos] = useState<string[]>(lerFavoritos);
   const [escolhendo, setEscolhendo] = useState(false);
   const arrastando = useRef(false);
   const calada = useRef(false);
-  // no celular, a seleção já tem a barra do polegar no pé da tela: esta ficava por cima do "mais" dela
-  const doPolegar = celular && !naFolha;
+  // no celular, a seleção já tem a barra do polegar no pé da tela (quando ela está montada): esta ficava por cima do
+  // "mais" dela; o menu da folha à vista (o clique direito) já mostra tudo
+  const calar = polegar || !!menu.lugar;
 
   const medir = useCallback(() => {
     const texto = editor.isDestroyed ? null : editor.view.dom;
-    // o menu da folha à vista (o clique direito) já mostra tudo: a barra sai
-    const r = texto && artigo && !arrastando.current && !calada.current && !doPolegar && !algoAbertoPorCima() ? selecaoNoTexto(texto) : null;
+    const r = texto && artigo && !arrastando.current && !calada.current && !calar ? selecaoNoTexto(texto) : null;
     if (!r || !artigo) {
       setOnde(null);
       setEscolhendo(false);
@@ -131,7 +130,7 @@ function Barra() {
     // mesmo lugar (como a do polegar do celular), e não em cima da linha de cima da seleção, onde engolia os cliques.
     // Se a seleção mesma está lá embaixo, ela sobe para o alto da parte visível
     setOnde(ondeFicaABarra(artigo.getBoundingClientRect(), r, raiz.current?.offsetHeight || 40, alturaDoRodape(), { largura: innerWidth, altura: innerHeight }));
-  }, [editor, artigo, doPolegar]);
+  }, [editor, artigo, calar]);
 
   useEffect(() => {
     let quadro = 0;
@@ -156,6 +155,8 @@ function Barra() {
       else if (!e.key.startsWith('Shift') && e.key !== 'Escape') calada.current = false;
       depois();
     };
+    // o menu da folha que fecha (ou a barra do polegar que sai) devolve a barra à seleção que ficou
+    depois();
     document.addEventListener('selectionchange', depois);
     document.addEventListener('mousedown', desce, true);
     document.addEventListener('mouseup', sobe, true);
@@ -202,7 +203,7 @@ function Barra() {
     // sem lugar em cima, o menu desce a partir do pé da barra e do selecionado, sem cobrir nenhum dos dois
     const sel = window.getSelection();
     const doSelecionado = sel && sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect().bottom : 0;
-    editor.view.dom.dispatchEvent(new CustomEvent(ABRIR_O_MENU_DA_FOLHA, { detail: { x: r.right, y: r.top - 6, embaixo: Math.max(r.bottom, doSelecionado) + 6 } }));
+    menu.abrir({ x: r.right, y: r.top - 6, embaixo: Math.max(r.bottom, doSelecionado) + 6, paraCima: true });
   };
 
   const trocar = (id: string) =>

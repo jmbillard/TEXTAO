@@ -74,9 +74,7 @@ function Dock() {
   const lateral = folha.lateral;
   useEffect(() => {
     if (!gavetaAberta) return;
-    const fechar = () => {
-      for (const id of presentes) if (!escondidas.has(id)) listas.alternar(id);
-    };
+    const fechar = listas.esconderTodas;
     const tecla = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !algoAbertoPorCima()) fechar();
     };

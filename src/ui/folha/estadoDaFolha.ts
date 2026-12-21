@@ -9,7 +9,7 @@ import type { FolhaDoRoteiro } from '../../modelo/folhaDoRoteiro';
 import type { Visao } from '../../editor/colunas';
 import { trocarAFolha } from '../trocaDaFolha';
 import { useMedia } from '../useMedia';
-import type { BuscaDaFolha, IdDaLista, ListasDaFolha } from './folhaAberta';
+import type { BuscaDaFolha, IdDaLista, ListasDaFolha, LugarDoMenu, MenuDaFolha } from './folhaAberta';
 import { guardarWorkspace, workspaceGuardado, type Workspace } from './workspaceGuardado';
 import { useDock } from '../Dock';
 import { cabeADock, comMapa, gradeDaFolha } from './gradeDaFolha';
@@ -94,7 +94,8 @@ function useListas(gaveta: boolean, presentes: readonly IdDaLista[]) {
     },
     [escondidas, recolhidas, abrir],
   );
-  const listas: ListasDaFolha = { presentes, escondidas, recolhidas, alternar, abrir, gaveta, pedido, contarRecolhidas: setRecolhidas };
+  const esconderTodas = useCallback(() => setEscondidas(new Set(IDS_DAS_LISTAS)), []);
+  const listas: ListasDaFolha = { presentes, escondidas, recolhidas, alternar, abrir, esconderTodas, gaveta, pedido, contarRecolhidas: setRecolhidas };
   return { listas, setEscondidas };
 }
 
@@ -107,6 +108,15 @@ function useBusca(): BuscaDaFolha {
   return { ...estado, abrir, fechar, lugar, guardarLugar: setLugar };
 }
 
+/** O menu da folha (o clique direito, o "···" da barra da seleção e o "mais" da barra do polegar): onde ele abre. */
+function useMenu(): MenuDaFolha {
+  const [lugar, setLugar] = useState<LugarDoMenu | null>(null);
+  // no toque (ou na janela estreita), o menu é a folha de baixo
+  const abrir = useCallback((l: Omit<LugarDoMenu, 'toque'>) => setLugar({ ...l, toque: matchMedia('(pointer: coarse)').matches || innerWidth <= 600 }), []);
+  const fechar = useCallback(() => setLugar(null), []);
+  return { lugar, abrir, fechar };
+}
+
 export function useEstadoDaFolha({ editor, roteiro, artigo, visao, trocarVisao, naFolha, celular, comDecupagem, comClaquete }: Entrada) {
   const comPaginas = !useMedia(SEM_PAGINAS);
   const media = useMedia(GRADE_MEDIA);
@@ -114,6 +124,7 @@ export function useEstadoDaFolha({ editor, roteiro, artigo, visao, trocarVisao, 
   const presentes = useMemo(() => IDS_DAS_LISTAS.filter((id) => (id === 'decupagem' ? comDecupagem : id === 'claquete' ? comClaquete : true)), [comDecupagem, comClaquete]);
   const { listas, setEscondidas } = useListas(gaveta, presentes);
   const busca = useBusca();
+  const menu = useMenu();
   const [pinando, setPinando] = useState(false);
   const alternarPino = useCallback(() => setPinando((v) => !v), []);
   const pararPino = useCallback(() => setPinando(false), []);
@@ -182,5 +193,5 @@ export function useEstadoDaFolha({ editor, roteiro, artigo, visao, trocarVisao, 
     if (celular && visao === 'colunas' && editor) trocarVisao('texto');
   }, [celular, visao, editor, trocarVisao]);
 
-  return { workspace, escolherWorkspace, listas, busca, pinando, alternarPino, pararPino, mapa, alternarMapa, comPaginas, dock, grade, cabeOMapa: comMapa(vw) };
+  return { workspace, escolherWorkspace, listas, busca, menu, pinando, alternarPino, pararPino, mapa, alternarMapa, comPaginas, dock, grade, cabeOMapa: comMapa(vw) };
 }

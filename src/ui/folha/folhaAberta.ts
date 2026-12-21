@@ -22,6 +22,8 @@ export interface ListasDaFolha {
   alternar: (id: IdDaLista) => void;
   /** mostra, desdobra e rola até ela (o tempo do rodapé, a praça que falta) */
   abrir: (id: IdDaLista) => void;
+  /** fecha a gaveta: esconde todas */
+  esconderTodas: () => void;
   /** a lateral numa gaveta por cima da folha (a grade média): sem espaço ao lado da folha */
   gaveta: boolean;
   /** o pedido de agora para a lateral: desdobrar a lista (e rolar até ela); cresce a cada pedido */
@@ -41,6 +43,23 @@ export interface BuscaDaFolha {
   /** onde a caixa mora: na Dock aberta, embaixo do Buscar; sem ela, presa no alto da folha */
   lugar: HTMLElement | null;
   guardarLugar: (el: HTMLElement | null) => void;
+}
+
+/** Onde o menu da folha abre: o ponto, a linha de baixo da seleção (sem lugar em cima, ele desce dali) e se é a folha
+    de baixo do toque. */
+export interface LugarDoMenu {
+  x: number;
+  y: number;
+  embaixo?: number;
+  paraCima?: boolean;
+  toque: boolean;
+}
+
+export interface MenuDaFolha {
+  /** aberto, onde; fechado, null */
+  lugar: LugarDoMenu | null;
+  abrir: (lugar: Omit<LugarDoMenu, 'toque'>) => void;
+  fechar: () => void;
 }
 
 export interface FolhaAberta {
@@ -68,6 +87,9 @@ export interface FolhaAberta {
   escolherWorkspace: (w: Workspace) => void;
   listas: ListasDaFolha;
   busca: BuscaDaFolha;
+  menu: MenuDaFolha;
+  /** a barra do polegar está montada (o celular, fora do modo Folha, para quem escreve ou comenta) */
+  polegar: boolean;
   /** o pino do comentário na folha: ligado, o próximo clique na folha prende um comentário ali */
   pinando: boolean;
   alternarPino: () => void;

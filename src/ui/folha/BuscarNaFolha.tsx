@@ -274,26 +274,38 @@ function Buscar() {
     ed.view.dispatch(tr);
     avisar(`${n} ${n === 1 ? 'troca' : 'trocas'}. ${atalho('Mod-z')} desfaz todas.`);
   };
-  const fechar = () => {
-    fecharABusca();
+  // o achado de agora, para quem fecha a busca (o Esc, o ×, o Buscar da Dock)
+  const achadoAgora = useRef<Achado | null>(null);
+  achadoAgora.current = aberta && n ? achados[i] : achadoAgora.current;
+  const fechar = () => fecharABusca();
+  // fechar por qualquer caminho faz o mesmo: o achado fica selecionado, o foco volta ao texto, e o destaque fica
+  const abertaAntes = useRef(aberta);
+  useEffect(() => {
+    const fechou = abertaAntes.current && !aberta;
+    abertaAntes.current = aberta;
+    if (!fechou) return;
+    const a = achadoAgora.current;
+    achadoAgora.current = null;
     desmarcar();
     const e = editor();
     if (!e) return;
-    if (n) e.commands.setTextSelection({ from: achados[i].de, to: achados[i].ate });
+    if (a) e.commands.setTextSelection({ from: a.de, to: a.ate });
     e.commands.focus();
+    if (!a) return;
     // P6 (teste de uso, 19/12/2026): o achado que fica selecionado continua com o destaque dele enquanto a seleção
     // existir, para ninguém digitar por cima sem ver
-    if (n) {
-      const a = achados[i];
-      requestAnimationFrame(() => marcar(e, [a], 0));
-      const soltar = () => {
-        desmarcar();
-        e.off('selectionUpdate', soltar);
-        e.off('update', soltar);
-      };
-      setTimeout(() => (e.on('selectionUpdate', soltar), e.on('update', soltar)), 0);
-    }
-  };
+    const quadro = requestAnimationFrame(() => marcar(e, [a], 0));
+    const soltar = () => {
+      desmarcar();
+      e.off('selectionUpdate', soltar);
+      e.off('update', soltar);
+    };
+    const t = setTimeout(() => (e.on('selectionUpdate', soltar), e.on('update', soltar)), 0);
+    return () => {
+      cancelAnimationFrame(quadro);
+      clearTimeout(t);
+    };
+  }, [aberta, editor]);
   fecharAgora.current = fechar;
   // P9: o Esc fecha também com o foco fora da caixa, na folha ou no corpo da página (o "Todos" que fica apagado depois
   // de trocar tudo solta o foco no corpo)

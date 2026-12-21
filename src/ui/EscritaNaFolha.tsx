@@ -1,5 +1,6 @@
 import { useCliqueNoVazio } from './cliqueNoVazio';
-import { ABRIR_O_MENU_DA_FOLHA, guardarNaPrancheta } from './acoesDoTexto';
+import { guardarNaPrancheta } from './acoesDoTexto';
+import { useFolha } from './folha/folhaAberta';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type MouseEvent as EventoDoMouse, type MutableRefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/core';
@@ -744,12 +745,11 @@ export function EscritaNaFolha({
 
   // o menu da folha (#460): o clique direito (e o segurar, no toque) no texto abre o menu do PROMeiro; o clique fora da
   // seleção põe o cursor ali, como nos editores de texto. A barra da seleção do celular abre o mesmo menu pelo "mais"
-  const [menuDaFolha, setMenuDaFolha] = useState<{ x: number; y: number; embaixo?: number; paraCima?: boolean; toque: boolean } | null>(null);
+  const { menu } = useFolha();
+  const abrirOMenu = menu.abrir;
   useEffect(() => {
     if (!escreve) return;
     const dom = editor.view.dom;
-    // no toque (ou na janela estreita), o menu é a folha de baixo
-    const toque = () => matchMedia('(pointer: coarse)').matches || innerWidth <= 600;
     const clique = (e: MouseEvent) => {
       e.preventDefault();
       const p = editor.view.posAtCoords({ left: e.clientX, top: e.clientY });
@@ -766,27 +766,25 @@ export function EscritaNaFolha({
           // fora do texto: fica no clique
         }
       }
-      setMenuDaFolha({ x: e.clientX, ...lugar, toque: toque() });
+      abrirOMenu({ x: e.clientX, ...lugar });
     };
-    const pedido = (e: Event) => setMenuDaFolha({ ...(e as CustomEvent<{ x: number; y: number; embaixo?: number }>).detail, paraCima: true, toque: toque() });
     // o Ctrl+C e o Ctrl+X da folha também vão para a prancheta do app
     const guardar = () => guardarNaPrancheta(editor);
     dom.addEventListener('contextmenu', clique);
-    dom.addEventListener(ABRIR_O_MENU_DA_FOLHA, pedido);
     dom.addEventListener('copy', guardar);
     dom.addEventListener('cut', guardar);
     return () => {
       dom.removeEventListener('contextmenu', clique);
-      dom.removeEventListener(ABRIR_O_MENU_DA_FOLHA, pedido);
       dom.removeEventListener('copy', guardar);
       dom.removeEventListener('cut', guardar);
     };
-  }, [editor, escreve]);
+  }, [editor, escreve, abrirOMenu]);
+  const fecharDoMenu = menu.fechar;
   const fecharOMenuDaFolha = useCallback(() => {
     // o Esc (e a escolha) devolve o foco ao texto; o clique fora deixa o foco ir aonde ele foi
     if (document.activeElement?.closest('.menu-da-folha')) editor.view.focus();
-    setMenuDaFolha(null);
-  }, [editor]);
+    fecharDoMenu();
+  }, [editor, fecharDoMenu]);
 
   // o menu do tipo (clique na margem) e os balões
   const [menuDoTipo, setMenuDoTipo] = useState<{ pos: number; ancora: DOMRect } | null>(null);
@@ -956,7 +954,7 @@ export function EscritaNaFolha({
         }}
       />
       {menuDoTipo && <MenuDoTipo key={menuDoTipo.pos} editor={editor} pos={menuDoTipo.pos} ancora={menuDoTipo.ancora} fechar={() => setMenuDoTipo(null)} />}
-      {menuDaFolha && <MenuDaFolha editor={editor} x={menuDaFolha.x} y={menuDaFolha.y} yEmbaixo={menuDaFolha.embaixo} paraCima={menuDaFolha.paraCima} toque={menuDaFolha.toque} fechar={fecharOMenuDaFolha} comentar={comentarOTexto} />}
+      {menu.lugar && <MenuDaFolha editor={editor} x={menu.lugar.x} y={menu.lugar.y} yEmbaixo={menu.lugar.embaixo} paraCima={menu.lugar.paraCima} toque={menu.lugar.toque} fechar={fecharOMenuDaFolha} comentar={comentarOTexto} />}
       {escreve && <EscolhaDaCelula editor={editor} />}
       {escreve && <SugestaoDaArte editor={editor} />}
       {escolha && <MenuDoComentario x={escolha.x} y={escolha.y} acima={escolha.acima} escolher={escolherNoComentario} />}
@@ -1059,9 +1057,10 @@ export function BarraDoPolegar({ editor, escreve, pronto, programa, comentar, en
   const tipoAceso = daSelecao ? (tiposDaSelecao.length === 1 ? tiposDaSelecao[0] : null) : (atual?.tipo ?? null);
   const palpiteAceso = daSelecao ? trechos.some((t) => !tipoDoNo(t.no).confirmado) : !!atual && !atual.confirmado;
   const darTipo = (t: TipoDoTrecho) => (daSelecao ? darTipoNaSelecao(editor, t) : darTipoNoCursor(editor, t));
+  const { menu } = useFolha();
   const abrirOMenu = (e: EventoDoMouse<HTMLButtonElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
-    editor.view.dom.dispatchEvent(new CustomEvent(ABRIR_O_MENU_DA_FOLHA, { detail: { x: r.right, y: r.top - 6 } }));
+    menu.abrir({ x: r.right, y: r.top - 6, paraCima: true });
   };
   return createPortal(
     <div

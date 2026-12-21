@@ -239,7 +239,15 @@ async function nasOutrasTelas(navegador, url, id) {
       await p.tap('.menu-da-folha .menu-basico [role="menuitem"]:has-text("Copiar")');
       await p.waitForSelector('.menu-da-folha', { state: 'detached' });
       await cursorNoFim(p);
-      await p.evaluate(() => document.querySelector('.texto-escrita').dispatchEvent(new CustomEvent('abrir-menu-da-folha', { detail: { x: 300, y: 600 } })));
+      // o menu da folha no cursor, como o segurar no fim do texto (o clique direito põe o cursor onde ele foi)
+      await p.evaluate(() => {
+        const ultimo = document.querySelector('.texto-escrita > p:last-child');
+        const r = document.createRange();
+        r.selectNodeContents(ultimo);
+        r.collapse(false);
+        const b = r.getBoundingClientRect();
+        ultimo.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: b.right, clientY: b.top + b.height / 2 }));
+      });
       await p.waitForSelector('.menu-da-folha');
       await p.tap('.menu-da-folha .menu-basico [role="menuitem"]:has-text("Colar sem formatação")');
       await p.waitForFunction(() => document.querySelector('.texto-escrita > p:last-child')?.textContent.endsWith('A BRASA DECIDE'));

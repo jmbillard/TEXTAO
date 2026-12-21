@@ -9,9 +9,6 @@ import { aplicarComando, arteNoSelecionadoOuNoTrecho, darTipoNaSelecao, programa
 import { moverOTrecho } from '../editor/moverOTrecho';
 import { COMANDOS_DA_BARRA, type TipoDoTrecho } from '../modelo/trecho';
 
-/** O pedido de abrir o menu da folha num ponto (o "···" da barra da seleção e da barra do polegar), no elemento do texto. */
-export const ABRIR_O_MENU_DA_FOLHA = 'abrir-menu-da-folha';
-
 /** O último copiado ou recortado na folha, guardado no app: o colar do menu usa ele quando o navegador não deixa ler a
     área de transferência (ou quando ela ainda tem o mesmo texto). */
 let prancheta: { texto: string; pedaco: Slice | null } = { texto: '', pedaco: null };
