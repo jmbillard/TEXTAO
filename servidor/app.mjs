@@ -54,6 +54,7 @@ import { criarPendencias } from './pendencias.mjs';
 import { criarSemCadastro, sugerirAtracao } from './sem-cadastro.mjs';
 import { json, lerCorpo, LIMITE_CORPO } from './http.mjs';
 import { ENVIO_HERDADO, criarProducoes } from './producoes.mjs';
+import { metaSemAsMiniaturas } from './miniaturas.mjs';
 import { ROTA_PUBLICA, criarAnexos, idDoCaminho, pedacoPedido, posterPublico } from './anexos.mjs';
 import { RecusaDoFilme, criarEdicaoDoFilme, criarHistoricoDosFilmes } from './edicao-do-filme.mjs';
 import { LIMITE_DO_LOTE, POSTERES_POR_LOTE, ROTA_DOS_POSTERES, conferirPosteres, receberPosteres } from './posteres-da-previa.mjs';
@@ -2544,7 +2545,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const lidas = l.versoes_lidas ? JSON.parse(l.versoes_lidas) : [];
       const planilha = planilhaDe(String(meta?.claquete ?? ''));
       return {
-        id: l.id, meta, nArtes: l.n_artes, versoesLidas: lidas, atualizadoEm: l.atualizado_em,
+        id: l.id, meta: metaSemAsMiniaturas(meta), nArtes: l.n_artes, versoesLidas: lidas, atualizadoEm: l.atualizado_em,
         ...(planilha ? { planilha } : {}),
         // as versões da chamada do card da agenda (#121), prontas: as à mão (#152) ou o código do apelido, as da
         // planilha da edição (#334) ou as do roteiro
