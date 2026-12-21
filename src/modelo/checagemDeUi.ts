@@ -4,11 +4,12 @@
    - check verde (o ícone check com a cor de sucesso);
    - imagem com width/height em % dentro de caixa com aspect-ratio (#537: no WebKit, trava a rolagem);
    - o `Rabisco` fora da barra do topo (as abas de dentro da página são sóbrias);
-   - o `SeletorComIcones` com mais de 3 opções (com mais, a escolha vai na `EscolhaNoBalao`).
+   - o `SeletorComIcones` com mais de 3 opções (com mais, a escolha vai na `EscolhaNoBalao`);
+   - duração solta (o movimento anda nos tokens `--rapido`, `--medio`, `--dobra`, `--aceso`, `--realce`).
    A lista de exceções conhecidas mora em `tests/ui-excecoes.ts`: o que já existe e quebra a regra fica lá, com o
    motivo, e a checagem só falha com coisa nova. Aqui só a leitura, sem arquivo. */
 
-export type TipoDeAchado = 'cor-solta' | 'unha' | 'check-verde' | 'imagem-em-porcentagem' | 'rabisco-fora-do-topo' | 'seletor-com-mais-de-3';
+export type TipoDeAchado = 'cor-solta' | 'unha' | 'check-verde' | 'imagem-em-porcentagem' | 'rabisco-fora-do-topo' | 'seletor-com-mais-de-3' | 'duracao-solta';
 
 export interface Achado {
   tipo: TipoDeAchado;
@@ -87,6 +88,32 @@ export function acharCoresSoltas(arquivo: string, conteudo: string): Achado[] {
   return coresLiterais(texto, !ehCss)
     .filter((a) => !(dosTokens && defineToken(linhas[a.linha - 1])))
     .map((a) => ({ tipo: 'cor-solta' as const, arquivo, ...a }));
+}
+
+/** Uma duração escrita à mão (`0.2s`, `180ms`); o zero (`0s`, o `transition-delay` que só espera o fim) não conta. */
+const DURACAO_LITERAL = /(?<![\w.-])(\d*\.?\d+)m?s\b/g;
+const temDuracao = (valor: string) => [...valor.matchAll(DURACAO_LITERAL)].some((m) => Number(m[1]) > 0);
+
+/**
+ * Duração solta: o movimento anda nos tokens (CLAUDE.md, "toda mudança de estado anima… nas durações dos tokens").
+ * - no CSS, `transition` e `animation` (e as `-duration` e `-delay`) com o tempo escrito à mão;
+ * - no TS e no TSX, o `duration: 300` do `animate()` e o `transition`/`animation` do estilo em linha com o tempo.
+ * A definição do token (`--rapido: 0.15s`) não conta: ela é o lugar do tempo.
+ */
+export function acharDuracoesSoltas(arquivo: string, conteudo: string): Achado[] {
+  const ehCss = arquivo.endsWith('.css');
+  const texto = semComentarios(conteudo, ehCss);
+  const achados: Achado[] = [];
+  texto.split('\n').forEach((l, i) => {
+    const push = (trecho: string) => achados.push({ tipo: 'duracao-solta', arquivo, linha: i + 1, trecho: trecho.trim().slice(0, 60) });
+    if (ehCss) {
+      for (const m of l.matchAll(/(?<![\w-])(?:transition|animation)(?:-duration|-delay)?\s*:\s*([^;}]*)/g)) if (temDuracao(m[1])) push(m[0]);
+      return;
+    }
+    for (const m of l.matchAll(/\bduration\s*:\s*(\d*\.?\d+)(?![\w.])/g)) if (Number(m[1]) > 0) push(m[0]);
+    for (const m of l.matchAll(/\b(?:transition|animation)(?:Duration|Delay)?\s*:\s*(['"`])([^'"`]*)\1/g)) if (temDuracao(m[2])) push(m[0]);
+  });
+  return achados;
 }
 
 /** "Unha": `border-left`/`border-inline-start` de 2px ou mais com cor, e `box-shadow: inset Npx 0 0` (N >= 2) em item.

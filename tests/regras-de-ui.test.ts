@@ -1,18 +1,19 @@
 /* A checagem das regras de UI (#447): as regras do `CLAUDE.md` viram teste. Falha com cor solta fora dos tokens, "unha",
-   check verde, o `Rabisco` fora da barra do topo, o `SeletorComIcones` com mais de 3 opções e componente novo em `src/ui` sem linha no catálogo. O que já existia e quebra a regra está nas listas de
+   check verde, o `Rabisco` fora da barra do topo, o `SeletorComIcones` com mais de 3 opções, duração solta e componente novo em `src/ui` sem linha no catálogo. O que já existia e quebra a regra está nas listas de
    `tests/ui-excecoes.ts` (cada uma com o motivo): só coisa nova falha. A prova de que a checagem pega fica no fim: um CSS
    e um TSX de exemplo, montados aqui, em memória. */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { acharChecksVerdes, acharCoresSoltas, acharImagensEmPorcentagem, acharRabiscosForaDoTopo, acharSeletoresComMaisDeTres, acharUnhas, caixasComProporcao, componentesExportados, nomesDoCatalogo, semComentarios, type Achado } from '../src/modelo/checagemDeUi';
-import { CHECKS_VERDES_CONHECIDOS, CORES_SOLTAS_CONHECIDAS, RABISCOS_FORA_DO_TOPO_CONHECIDOS, SELETORES_COM_MAIS_DE_TRES_CONHECIDOS, SEM_LINHA_NO_CATALOGO, UNHAS_CONHECIDAS, type ExcecaoDeArquivo } from './ui-excecoes';
+import { acharChecksVerdes, acharCoresSoltas, acharDuracoesSoltas, acharImagensEmPorcentagem, acharRabiscosForaDoTopo, acharSeletoresComMaisDeTres, acharUnhas, caixasComProporcao, componentesExportados, nomesDoCatalogo, semComentarios, type Achado } from '../src/modelo/checagemDeUi';
+import { CHECKS_VERDES_CONHECIDOS, CORES_SOLTAS_CONHECIDAS, DURACOES_SOLTAS_CONHECIDAS, RABISCOS_FORA_DO_TOPO_CONHECIDOS, SELETORES_COM_MAIS_DE_TRES_CONHECIDOS, SEM_LINHA_NO_CATALOGO, UNHAS_CONHECIDAS, type ExcecaoDeArquivo } from './ui-excecoes';
 
 const RAIZ = join(__dirname, '..');
 const listar = (dir: string): string[] => readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? listar(join(dir, n)) : [join(dir, n)]));
-const arquivos = [...listar(join(RAIZ, 'src', 'ui')), join(RAIZ, 'src', 'estilos.css'), join(RAIZ, 'src', 'estilosVisuais.css')]
-  .filter((f) => /\.(css|tsx)$/.test(f))
+const todos = [...listar(join(RAIZ, 'src', 'ui')), join(RAIZ, 'src', 'estilos.css'), join(RAIZ, 'src', 'estilosVisuais.css')]
+  .filter((f) => /\.(css|tsx?)$/.test(f))
   .map((f) => ({ nome: relative(RAIZ, f).split('\\').join('/'), conteudo: readFileSync(f, 'utf8') }));
+const arquivos = todos.filter((f) => !f.nome.endsWith('.ts'));
 
 /** Os achados acima do teto de exceções do arquivo: o que é novo. */
 function novos(achados: Achado[], excecoes: Record<string, ExcecaoDeArquivo>): string[] {
@@ -50,6 +51,11 @@ describe('as regras de UI (#447)', () => {
     expect(novos(achados, SELETORES_COM_MAIS_DE_TRES_CONHECIDOS), 'com mais de 3 opções, use a EscolhaNoBalao (com o ícone em cada opção)').toEqual([]);
   });
 
+  it('nenhuma duração solta: o movimento anda nos tokens (--rapido, --medio, --dobra, --aceso, --realce), em todo arquivo (#619)', () => {
+    const achados = todos.flatMap((f) => acharDuracoesSoltas(f.nome, f.conteudo));
+    expect(novos(achados, DURACOES_SOLTAS_CONHECIDAS), 'use um token de duração de src/estilos.css (no código, o msDoToken), ou crie o token').toEqual([]);
+  });
+
   it('nenhuma imagem com width/height em % dentro de caixa com aspect-ratio, fora do position: absolute (#537)', () => {
     const caixas = new Set(arquivos.filter((f) => f.nome.endsWith('.css')).flatMap((f) => caixasComProporcao(f.conteudo)));
     const achados = arquivos.filter((f) => f.nome.endsWith('.css')).flatMap((f) => acharImagensEmPorcentagem(f.nome, f.conteudo, caixas));
@@ -72,10 +78,10 @@ describe('as regras de UI (#447)', () => {
 
   it('as listas de exceções não guardam nome que já está no catálogo nem arquivo que sumiu', () => {
     const catalogo = nomesDoCatalogo(readFileSync(join(RAIZ, 'docs', 'componentes.md'), 'utf8'));
-    const existentes = new Set(arquivos.map((a) => a.nome));
+    const existentes = new Set(todos.map((a) => a.nome));
     const velhas = Object.entries(SEM_LINHA_NO_CATALOGO).flatMap(([arq, e]) => e.nomes.filter((n) => catalogo.has(n)).map((n) => `${arq}: ${n}`));
     expect(velhas, 'já está no catálogo: tire da lista').toEqual([]);
-    for (const lista of [CORES_SOLTAS_CONHECIDAS, UNHAS_CONHECIDAS, CHECKS_VERDES_CONHECIDOS, RABISCOS_FORA_DO_TOPO_CONHECIDOS, SELETORES_COM_MAIS_DE_TRES_CONHECIDOS, SEM_LINHA_NO_CATALOGO]) {
+    for (const lista of [CORES_SOLTAS_CONHECIDAS, UNHAS_CONHECIDAS, CHECKS_VERDES_CONHECIDOS, DURACOES_SOLTAS_CONHECIDAS, RABISCOS_FORA_DO_TOPO_CONHECIDOS, SELETORES_COM_MAIS_DE_TRES_CONHECIDOS, SEM_LINHA_NO_CATALOGO]) {
       for (const [arq, e] of Object.entries(lista)) {
         expect(existentes.has(arq), `${arq} sumiu: tire a exceção`).toBe(true);
         expect(e.motivo.length, `${arq}: falta o motivo`).toBeGreaterThan(15);
@@ -127,6 +133,25 @@ export function Exemplo() {
     expect(acharChecksVerdes('src/ui/Exemplo.tsx', tsx).map((a) => a.linha)).toEqual([5]);
     const cssCheck = '.lista .certo { color: var(--ok); }\n.lista .bolinha { color: var(--ok); }\n.menu-item::after { content: "✓"; color: var(--ultra); }';
     expect(acharChecksVerdes('src/ui/exemplo.css', cssCheck).map((a) => a.trecho)).toEqual(['.lista .certo']);
+  });
+
+  it('acusa a duração solta no CSS e no código, e deixa passar o token, o zero e a definição do token', () => {
+    const css = `
+:root { --rapido: 0.15s; }
+.a { transition: opacity var(--rapido) var(--suave); }
+.b { transition: opacity 0.14s var(--suave); }
+.c { animation: entra 1.6s var(--suave) forwards; }
+.d { transition: overflow 0s var(--dobra); animation-delay: 120ms; }
+/* transition: opacity 0.3s no comentário não conta */
+`;
+    expect(acharDuracoesSoltas('src/ui/exemplo.css', css).map((a) => a.linha)).toEqual([4, 5, 6]);
+    const tsx = `
+el.animate(quadros, { duration: 300, easing: 'ease-out' });
+el.animate(quadros, { duration: msDoToken('--dobra') });
+const estilo = { transition: 'opacity 0.2s ease', animationDelay: '.6s' };
+const parado = { transition: 'none', duration: 0 };
+`;
+    expect(acharDuracoesSoltas('src/ui/Exemplo.tsx', tsx).map((a) => a.linha)).toEqual([2, 4, 4]);
   });
 
   it('acusa o Rabisco fora da barra do topo, e deixa passar o do topo e o do comentário', () => {

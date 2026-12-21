@@ -16,6 +16,7 @@ import type { Editor } from '@tiptap/core';
 import { useFolha } from './folhaAberta';
 import { useTrechosDaDecupagem } from './trechosDaDecupagem';
 import { algoAbertoPorCima } from '../porCima';
+import { msDoToken } from '../msDoToken';
 import { QUADROS, segundosDoTcEscrito as segDe, tcDoPlayer as tcDe } from '../../modelo/tcDoPlayer';
 import './decupagemDoZero.css';
 
@@ -280,7 +281,7 @@ export function DecupagemDoZero() {
       marca.setAttribute('aria-hidden', 'true');
       Object.assign(marca.style, { top: `${r.top + scrollY - 3}px`, left: `${r.left + scrollX - 6}px`, width: `${r.width + 12}px`, height: `${r.height + 6}px` });
       document.body.append(marca);
-      setTimeout(() => marca.remove(), 1600);
+      setTimeout(() => marca.remove(), msDoToken('--realce'));
     }, 80);
   };
   // o trecho arrastado para a folha: pego antes do editor (a fase de captura), que senão o colaria no meio da linha

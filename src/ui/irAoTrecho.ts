@@ -1,6 +1,7 @@
 import type { Editor } from '@tiptap/core';
 import type { Node as NoPM } from '@tiptap/pm/model';
 import { semMovimento } from './util';
+import { msDoToken } from './msDoToken';
 
 /* Ir ao trecho (#460): um caminho só para a Decupagem, o Material, o Tempo, as Artes e os palpites. */
 
@@ -43,5 +44,5 @@ export function irAoTrecho(editor: Editor, onde: number, { cursor, focar = true 
   marca.setAttribute('aria-hidden', 'true');
   Object.assign(marca.style, { top: `${r.top - f.top - 2}px`, left: `${r.left - f.left - 4}px`, width: `${r.width + 8}px`, height: `${r.height + 4}px` });
   folha.appendChild(marca);
-  setTimeout(() => marca.remove(), 1600);
+  setTimeout(() => marca.remove(), msDoToken('--realce'));
 }
