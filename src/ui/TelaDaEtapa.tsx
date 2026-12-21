@@ -8,7 +8,7 @@ import { armazenamento, comecarPelaClaquete } from '../dados/armazenamento';
 import type { ClaqueteDaEtapa } from '../modelo/linhaDaClaquete';
 import type { Pessoa } from '../modelo/tipos';
 import { EtapaDaClaquete } from './EtapaDaClaquete';
-import { claqueteDaMeta, claqueteLembrada, guardarDaEtapa } from './claqueteDaEtapa';
+import { claqueteDaMeta, claqueteLembrada, guardarDaEtapa, metaDoRoteiroNovo } from './claqueteDaEtapa';
 import { BotaoDeVoltar } from './pecas';
 import { abrirNaDecupagem } from './folha/workspaceGuardado';
 import { msDoToken } from './msDoToken';
@@ -98,7 +98,7 @@ export function TelaDaEtapa({
           seguiu(id);
           return;
         }
-        const novo = await comecarPelaClaquete(c.titulo, { programa: c.programa, praca: c.praca, selo: c.selo, duracaoAlvoSeg: c.duracaoAlvoSeg });
+        const novo = await comecarPelaClaquete(c.titulo, metaDoRoteiroNovo(c));
         // o servidor põe de redator quem começa: outro nome escolhido na etapa vai pela folha
         guardarDaEtapa(novo.id, c);
         guardarRascunho('');

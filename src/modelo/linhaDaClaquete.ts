@@ -15,6 +15,8 @@ export interface ClaqueteDaEtapa {
   praca: string;
   selo: string;
   duracaoAlvoSeg: number | null;
+  /** o dia da exibição (AAAA-MM-DD) lido da data da linha; vazio sem ela */
+  dataExibicao: string;
 }
 
 export type CampoDaLinha = 'claquete' | 'duracao' | 'selo' | 'data' | 'praca' | 'atracao' | 'redator';

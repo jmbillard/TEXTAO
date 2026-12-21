@@ -35,6 +35,15 @@ describe('fila por dia de exibição', () => {
     expect(proximos[0].subtitulo).toBe('quinta, 19 de novembro');
     expect(exibidos.map((g) => g.itens.map((r) => r.id))).toEqual([['e']]);
   });
+
+  it('#615: o "Sem data" só fala de arquivo quando todos vieram de arquivo', () => {
+    const agora = new Date(2026, 10, 19, 15, 0);
+    const escrito = (id: string): Resumo => ({ ...resumo(id, ''), escrito: 'sendo-escrito' });
+    const semData = (lista: Resumo[]) => agruparPorDia(lista, agora).proximos.find((g) => g.chave === 'sem-data')!.subtitulo;
+    expect(semData([resumo('a', '')])).toBe('a data de exibição não veio no arquivo');
+    expect(semData([escrito('b')])).toBe('ainda sem a data de exibição');
+    expect(semData([resumo('a', ''), escrito('b')])).toBe('ainda sem a data de exibição');
+  });
 });
 
 describe('claquete', () => {

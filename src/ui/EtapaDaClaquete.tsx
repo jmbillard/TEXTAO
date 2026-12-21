@@ -20,6 +20,7 @@ import {
   type ClaqueteDaEtapa,
   type VocabularioDaLinha,
 } from '../modelo/linhaDaClaquete';
+import { dataDaClaquete } from '../modelo/vocabularios';
 import { Claquete } from './Claquete';
 import { msDoToken } from './msDoToken';
 import './etapaDaClaquete.css';
@@ -119,6 +120,10 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
   const programa = aMao.programa ?? atracaoDaLinha(achados, v) ?? '';
   // a claquete do roteiro que volta fica como estava escrita (a linha lê em caixa alta)
   const lida = claqueteDaLinha(achados, complemento, programa, v);
+  // a data escrita na exibição: troca a da linha (também a do fim da claquete inteira, #610), ou entra no fim dela
+  const data = dataDaLinha(linha, achados);
+  // #615: a data da linha chega à claquete como o dia da exibição; sem ela, fica a do roteiro que volta
+  const dataExibicao = (data && dataDaClaquete(data.valor)) || inicial?.dataExibicao || '';
   const claquete: ClaqueteDaEtapa = {
     titulo: aMao.titulo ?? (inicial?.titulo && inicial.titulo.toUpperCase() === lida.toUpperCase() ? inicial.titulo : lida),
     programa,
@@ -126,6 +131,7 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
     praca: aMao.praca ?? valor('praca') ?? '',
     selo: aMao.selo ?? valor('selo') ?? '',
     duracaoAlvoSeg: aMao.duracaoAlvoSeg !== undefined ? aMao.duracaoAlvoSeg : valor('duracao') ? +valor('duracao')! : null,
+    dataExibicao,
   };
   // a palavra da linha que muda tira a escolha feita na claquete para o mesmo campo
   const palavras = useRef(palavrasDosCampos(achados));
@@ -181,8 +187,6 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
     else if (a && !naLinha) setLinha((linha.slice(0, a.de) + linha.slice(a.ate)).replace(/\s{2,}/g, ' ').trim());
     else setAMao((m) => ({ ...m, [k]: val }));
   };
-  // a data escrita na exibição: troca a da linha (também a do fim da claquete inteira, #610), ou entra no fim dela
-  const data = dataDaLinha(linha, achados);
   const mudarAData = (dm: string) => {
     if (data) setLinha((linha.slice(0, data.de) + dm + linha.slice(data.ate)).replace(/\s{2,}/g, ' ').trim());
     else if (dm) setLinha(`${linha.trimEnd()} ${dm}`.trim());

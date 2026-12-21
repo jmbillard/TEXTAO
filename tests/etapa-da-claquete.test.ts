@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { EtapaDaClaquete } from '../src/ui/EtapaDaClaquete';
-import { claqueteDaMeta, guardarDaEtapa, mudancasDaEtapa, tirarDaEtapa } from '../src/ui/claqueteDaEtapa';
+import { claqueteDaMeta, guardarDaEtapa, metaDoRoteiroNovo, mudancasDaEtapa, tirarDaEtapa } from '../src/ui/claqueteDaEtapa';
 import type { ClaqueteDaEtapa, VocabularioDaLinha } from '../src/modelo/linhaDaClaquete';
 
 /* A etapa da claquete (Jean, 19/12/2026): a linha livre em cima da claquete preta. O Tab confirma a primeira opção do
@@ -58,11 +58,11 @@ describe('a etapa da claquete', () => {
     montar({ redator: 'Caio Teste' });
     escrever('45s avenida2 (prologo) RJ');
     tecla('Enter', { ctrlKey: true });
-    expect(seguir).toHaveBeenCalledWith({ titulo: 'AVENIDA2(PROLOGO)', programa: 'Avenida Brasil 2', redator: 'Caio Teste', praca: 'RJ', selo: '', duracaoAlvoSeg: 45 });
+    expect(seguir).toHaveBeenCalledWith({ titulo: 'AVENIDA2(PROLOGO)', programa: 'Avenida Brasil 2', redator: 'Caio Teste', praca: 'RJ', selo: '', duracaoAlvoSeg: 45, dataExibicao: '' });
   });
 
   it('do roteiro que já existe, a linha volta escrita e o Seguir devolve a mesma claquete', () => {
-    const c: ClaqueteDaEtapa = { titulo: 'FANT(INTERPOL)', programa: 'Fantástico', redator: 'Caio Teste', praca: 'RJ', selo: 'A12', duracaoAlvoSeg: 45 };
+    const c: ClaqueteDaEtapa = { titulo: 'FANT(INTERPOL)', programa: 'Fantástico', redator: 'Caio Teste', praca: 'RJ', selo: 'A12', duracaoAlvoSeg: 45, dataExibicao: '' };
     montar({ inicial: c });
     expect(linha().value).toBe('45s FANT(INTERPOL) A12 RJ Caio Teste');
     tecla('Enter', { ctrlKey: true });
@@ -112,7 +112,7 @@ describe('#610: o que se escolhe à mão na claquete da etapa', () => {
 
 describe('a claquete que a etapa deixa para a folha', () => {
   it('leva só o que mudou, e sai de lá ao ser lida', () => {
-    const meta = { titulo: 'FANT(INTERPOL)', programa: 'Fantástico', redator: 'Caio Teste', praca: 'RJ', selo: 'A12', duracaoAlvoSeg: 45 };
+    const meta = { titulo: 'FANT(INTERPOL)', programa: 'Fantástico', redator: 'Caio Teste', praca: 'RJ', selo: 'A12', duracaoAlvoSeg: 45, dataExibicao: '' };
     guardarDaEtapa('r1', { ...claqueteDaMeta(meta), duracaoAlvoSeg: 30 });
     const daEtapa = tirarDaEtapa('r1')!;
     expect(mudancasDaEtapa(claqueteDaMeta(daEtapa), meta)).toEqual({ duracaoAlvoSeg: 30 });
@@ -129,5 +129,50 @@ describe('a claquete do roteiro que volta', () => {
     act(() => void campo[campo.length - 1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true })));
     expect(s).toHaveBeenCalledWith(expect.objectContaining({ titulo: 'Fant(Interpol)21/12', programa: 'Fantástico' }));
     act(() => r.unmount());
+  });
+});
+
+describe('#615: a exibição da linha chega à claquete que a etapa entrega', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-21T15:00:00Z'));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('a data escrita à parte vira o dia da exibição', () => {
+    montar();
+    escrever('30s fant 30/12 RJ');
+    tecla('Enter', { ctrlKey: true });
+    expect(seguir).toHaveBeenCalledWith(expect.objectContaining({ titulo: 'FANT 30/12', dataExibicao: '2026-12-30' }));
+  });
+
+  it('a data no fim da claquete inteira também', () => {
+    montar();
+    escrever('FANT(INTERPOL) 2/1');
+    tecla('Enter', { ctrlKey: true });
+    expect(seguir).toHaveBeenCalledWith(expect.objectContaining({ dataExibicao: '2027-01-02' }));
+  });
+
+  it('sem data na linha, vai vazia; no roteiro que volta, fica a que ele já tinha', () => {
+    montar();
+    escrever('30s fant RJ');
+    tecla('Enter', { ctrlKey: true });
+    expect(seguir).toHaveBeenLastCalledWith(expect.objectContaining({ dataExibicao: '' }));
+    act(() => raiz.unmount());
+    raiz = createRoot(document.body.appendChild(document.createElement('div')));
+    montar({ inicial: { titulo: 'FANT', programa: 'Fantástico', redator: '', praca: '', selo: '', duracaoAlvoSeg: null, dataExibicao: '2026-12-28' } });
+    tecla('Enter', { ctrlKey: true });
+    expect(seguir).toHaveBeenLastCalledWith(expect.objectContaining({ dataExibicao: '2026-12-28' }));
+  });
+
+  it('a meta do roteiro novo leva a data, e só ela quando existe', () => {
+    const c: ClaqueteDaEtapa = { titulo: 'FANT 30/12', programa: 'Fantástico', redator: '', praca: 'RJ', selo: '', duracaoAlvoSeg: 30, dataExibicao: '2026-12-30' };
+    expect(metaDoRoteiroNovo(c)).toEqual({ programa: 'Fantástico', praca: 'RJ', selo: '', duracaoAlvoSeg: 30, dataExibicao: '2026-12-30' });
+    expect(metaDoRoteiroNovo({ ...c, dataExibicao: '' })).not.toHaveProperty('dataExibicao');
+  });
+
+  it('a claquete que a etapa deixa para a folha leva a data nova', () => {
+    const meta = { titulo: 'FANT', programa: 'Fantástico', redator: '', praca: '', selo: '', duracaoAlvoSeg: null, dataExibicao: '' };
+    expect(mudancasDaEtapa({ ...claqueteDaMeta(meta), dataExibicao: '2026-12-30' }, meta)).toEqual({ dataExibicao: '2026-12-30' });
   });
 });

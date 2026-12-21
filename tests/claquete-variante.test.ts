@@ -35,19 +35,21 @@ const campos = () => [...document.querySelectorAll<HTMLInputElement>('.claquete 
 const rotulos = () => [...document.querySelectorAll('.claquete .campo-c > small')].map((s) => s.textContent);
 
 describe('a variante da claquete', () => {
-  it('a escrita: recolhe e se escreve, sem a exibição', () => {
+  it('a escrita: recolhe e se escreve, com a exibição só para ler (#615)', () => {
     const c = montar({ variante: 'escrita', recolhida: true, alternar: () => {}, duracaoPalpite: false, ...mudar });
     expect(c.dataset.variante).toBe('escrita');
     expect(c.hasAttribute('data-recolhida')).toBe(true);
     expect(campos()).toContain('Claquete');
-    expect(rotulos()).not.toContain('Exibição');
+    expect(campos()).not.toContain('Exibição');
+    expect(rotulos()).toContain('Exibição');
+    expect(document.querySelector('.claquete-resumo')?.textContent).toContain('sáb, 26/12');
   });
 
   it('a leitura: só se lê, mesmo com o que muda por perto', () => {
     const c = montar({ variante: 'leitura', recolhida: false, alternar: () => {}, duracaoPalpite: false, ...mudar });
     expect(c.dataset.variante).toBe('leitura');
     expect(campos()).toEqual([]);
-    expect(rotulos()).not.toContain('Exibição');
+    expect(rotulos()).toContain('Exibição');
   });
 
   it('a etapa: sempre aberta (nem tem o recolhida) e com a exibição', () => {

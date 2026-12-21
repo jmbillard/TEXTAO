@@ -16,6 +16,17 @@ export const claqueteDaMeta = (m: Partial<Meta>): ClaqueteDaEtapa => ({
   praca: m.praca ?? '',
   selo: m.selo ?? '',
   duracaoAlvoSeg: m.duracaoAlvoSeg ?? null,
+  dataExibicao: m.dataExibicao ?? '',
+});
+
+/** A meta do roteiro que nasce da etapa (o Novo roteiro): só o que a claquete traz de fora do título. A data só vai
+    quando a linha a tinha, para o roteiro cair no dia dele na lista desde o começo (#615). */
+export const metaDoRoteiroNovo = (c: ClaqueteDaEtapa): Partial<Meta> => ({
+  programa: c.programa,
+  praca: c.praca,
+  selo: c.selo,
+  duracaoAlvoSeg: c.duracaoAlvoSeg,
+  ...(c.dataExibicao ? { dataExibicao: c.dataExibicao } : {}),
 });
 
 /** O que a etapa quer na meta do roteiro, só o que difere da meta de agora. */

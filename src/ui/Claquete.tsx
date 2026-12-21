@@ -292,9 +292,9 @@ function SeloDaClassificacao({ selo }: { selo: string }) {
 
 /**
  * A claquete da folha de escrita (#460): a claquete preta da revisão, só para ler. Em cima, "CLAQUETE", o nome com o
- * "trocar" (a claquete se escreve no título) e, recolhida, a linha "praça · duração · atração". Aberta, a atração e o
- * redator (só para ler), a praça, a duração (qualquer valor, como no roteiro: 37'', 1'15'') e a classificação, que só
- * aparece com o selo. No celular, recolhida, fica só a cabeça com o resumo.
+ * "trocar" (a claquete se escreve no título) e, recolhida, a linha "praça · duração · atração · exibição". Aberta, a
+ * atração, a exibição (lida do título) e o redator (só para ler), a praça, a duração (qualquer valor, como no roteiro:
+ * 37'', 1'15'') e a classificação, que só aparece com o selo. No celular, recolhida, fica só a cabeça com o resumo.
  */
 const dataDM = (iso: string | undefined) => {
   const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(iso ?? '');
@@ -314,7 +314,8 @@ function ClaqueteDaEscrita({ dados, escrita }: { dados: DadosClaquete; escrita: 
   const nome = dados.claquete.trim();
   const duracao = dados.duracaoAlvoSeg ?? null;
   const selo = dados.selo ?? '';
-  const resumo = [dados.praca, duracao ? `${comoDuracao(duracao)}${duracaoPalpite ? ' ?' : ''}` : '', dados.programa].filter(Boolean).join(' · ');
+  // #615: a exibição também se lê na folha (a que o título diz, ou a da meta), recolhida e aberta
+  const resumo = [dados.praca, duracao ? `${comoDuracao(duracao)}${duracaoPalpite ? ' ?' : ''}` : '', dados.programa, dataCurtaComDia(dados.dataExibicao)].filter(Boolean).join(' · ');
   const opcoesDaDuracao = [...DURACOES, ...(duracao && !DURACOES.includes(duracao) ? [duracao] : [])].sort((a, b) => a - b).map((d) => ({ id: String(d), nome: comoDuracao(d) }));
   // 19/12/2026 (Jean: trocar a atração precisa marcar a claquete): com a atração escolhida fora do título, a claquete
   // mostra a que vai no envio, marcada, e a dica diz o que o título diz
@@ -380,12 +381,14 @@ function ClaqueteDaEscrita({ dados, escrita }: { dados: DadosClaquete; escrita: 
           <div className={dados.programa ? '' : 'vago'}>{dados.programa || 'pelo título'}</div>
         )}
       </div>
-      {exibicao && (
-        <div className="campo-c">
-          <small>Exibição</small>
+      <div className="campo-c">
+        <small>Exibição</small>
+        {exibicao ? (
           <ListaDeNomes campo rotulo="Exibição" valor={exibicao.valor} opcoes={SEM_NOMES} escolher={exibicao.mudar} vazio="exibição?" depoisDoEnter={voltarAoTexto} />
-        </div>
-      )}
+        ) : (
+          <div className={dados.dataExibicao ? '' : 'vago'}>{textoDaExibicao(dados.claquete, dados.dataExibicao, 'inteiro', dataPorExtenso) || 'pelo título'}</div>
+        )}
+      </div>
       <div className="campo-c">
         <small>Redator</small>
         {mudarRedator ? (

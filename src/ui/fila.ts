@@ -98,6 +98,10 @@ export function proximoParaRevisar(fila: Resumo[], eu: { email?: string; roteiro
     aba à vista. */
 export const LER_ANDAMENTO_MS = 60_000;
 
+/** O subtítulo do "Sem data" (#615): só fala de arquivo quando todos vieram de arquivo; o roteiro escrito no PROMeiro não
+    veio de arquivo nenhum. */
+const semDataPorque = (itens: Resumo[]) => (itens.every((r) => !r.escrito) ? 'a data de exibição não veio no arquivo' : 'ainda sem a data de exibição');
+
 /** diasExtras: dias que aparecem mesmo sem roteiro (os dias que só têm filme). */
 export function agruparPorDia(lista: Resumo[], agora = diaDeBrasilia(), diasExtras: string[] = []): { proximos: GrupoDia[]; exibidos: GrupoDia[] } {
   const hoje = isoLocal(agora);
@@ -111,7 +115,7 @@ export function agruparPorDia(lista: Resumo[], agora = diaDeBrasilia(), diasExtr
   for (const k of diasExtras) if (ehData(k) && k >= hoje && !porDia.has(k)) porDia.set(k, []);
   const grupo = (k: string): GrupoDia => ({
     chave: k || 'sem-data',
-    ...(k ? nomear(k, hoje, amanha) : { titulo: 'Sem data', subtitulo: 'a data de exibição não veio no arquivo' }),
+    ...(k ? nomear(k, hoje, amanha) : { titulo: 'Sem data', subtitulo: semDataPorque(porDia.get(k)!) }),
     itens: porDia.get(k)!.sort(ordemNoDia),
   });
   const datas = [...porDia.keys()].filter(Boolean);
