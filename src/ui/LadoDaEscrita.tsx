@@ -28,7 +28,6 @@ import { Claquete, type NaEscrita } from './pecas';
 import { ReguaDoTempo, TempoEmNumero } from './ReguaDoTempo';
 import { atalho } from './util';
 import { Vagas } from './vagas';
-import { useMiniaturasNoBanco } from './useMiniaturasNoBanco';
 
 /* O lado da folha de escrita (saiu da `TelaDeEscrita` e da `EscritaNaFolha`, #460). A lateral fica parada (D3a): nada
    abre ou recolhe sozinho; recolhido, cada cartão mostra o número que importa, e só a pessoa abre e fecha (o navegador
@@ -229,7 +228,6 @@ function MaterialDoLado({ editor, edicao = false, avisar, meta, mudarMeta }: { e
   const doTexto = useMemo(() => arquivosDoRoteiro(doc), [doc]);
   // a lista de Arquivos (19/12/2026): os registrados (arrastados para a tela) somados aos caminhos do texto
   const arquivos = useMemo(() => listaDosArquivos(doTexto, meta?.arquivos), [doTexto, meta?.arquivos]);
-  useMiniaturasNoBanco(meta?.arquivos, mudarMeta);
   const [recolhido, alternar] = useRecolhidoNoNavegador(edicao ? 'promeiro:escrita.material' : 'promeiro:escrita.arquivos', edicao);
   const [montagem, setMontagem] = useState(montagemGuardada);
   const guardarMontagem = (m: string) => {

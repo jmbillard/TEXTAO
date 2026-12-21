@@ -70,7 +70,8 @@ function campoDoPoster(fields, campo) {
  */
 export function criarAnexos(db, { buscar = fetch, agora = () => Date.now() } = {}) {
   db.exec(`
-    -- tipo: 'roteiro' (o PDF do envio) ou 'poster'; chave: o roteiro, ou o registro do filme no Teable; origem: de
+    -- tipo: 'roteiro' (o PDF do envio), 'poster' ou 'miniatura' (a de um arquivo dos Arquivos da escrita, servidor/
+    -- miniaturas.mjs); chave: o roteiro, o registro do filme no Teable ou, na miniatura, o SHA-256 do conteúdo; origem: de
     -- onde veio o pôster (o token do anexo no Teable, ou 'previa'); conferido_em: a última conferência com o Teable;
     -- card: o card do Trello da Produção a que o PDF do roteiro pertence (a ligação do PROMeiro, sem o doc do Teable)
     CREATE TABLE IF NOT EXISTS anexos (
@@ -119,6 +120,8 @@ export function criarAnexos(db, { buscar = fetch, agora = () => Date.now() } = {
     // a miniatura de um arquivo dos Arquivos da escrita (tipo 'miniatura', chave: o SHA-256 do conteúdo)
     miniaturaPeloConteudo: db.prepare("SELECT id, nome FROM anexos WHERE tipo = 'miniatura' AND chave = ? LIMIT 1"),
     miniatura: db.prepare("SELECT nome, mime, dados FROM anexos WHERE tipo = 'miniatura' AND id = ?"),
+    // a mesma imagem subiu de novo: a carência da limpeza das órfãs conta de agora
+    miniaturaDeNovo: db.prepare("UPDATE anexos SET em = ? WHERE tipo = 'miniatura' AND id = ?"),
   };
   const iso = () => new Date(agora()).toISOString();
   // os pôsteres que o Teable não tem (rec → até quando não perguntar de novo) e as conferências em curso
@@ -310,7 +313,10 @@ export function criarAnexos(db, { buscar = fetch, agora = () => Date.now() } = {
     const b = Buffer.from(dados);
     const chave = createHash('sha256').update(b).digest('hex');
     const ja = q.miniaturaPeloConteudo.get(chave);
-    if (ja) return `${ROTA_DOS_ANEXOS}/${ja.id}/${ja.nome}`;
+    if (ja) {
+      q.miniaturaDeNovo.run(iso(), ja.id);
+      return `${ROTA_DOS_ANEXOS}/${ja.id}/${ja.nome}`;
+    }
     const id = randomUUID();
     const nome = mime === 'image/png' ? 'miniatura.png' : 'miniatura.jpg';
     q.guardar.run(id, 'miniatura', chave, nome, mime, b, null, iso(), null, null);

@@ -1771,7 +1771,11 @@ ou do que a prévia pôs no cadastro). O card do Trello continua recebendo o PDF
 PROMeiro guarda a cópia. O **anexo do card aberto** (#235) é o arquivo colado (Ctrl+V) ou solto no card: a
 imagem, o PDF ou outro documento (até 30 MB, os tipos da regra em `src/modelo/anexosDoCard.ts`), ligado à Produção,
 com quem incluiu, servido no mesmo `/api/anexos/<id>/<nome>` e **espelhado** nos anexos do card no Trello (o Trello
-que falha deixa o anexo só no PROMeiro, com o "tentar de novo"; tirar tira o espelho junto). O **pôster público** (`/api/publico/poster/<filme>?t=<token>`) é o mesmo pôster aberto sem
+que falha deixa o anexo só no PROMeiro, com o "tentar de novo"; tirar tira o espelho junto). A **miniatura** de um
+arquivo dos Arquivos da escrita (21/12/2026) é um JPEG pequeno guardado pelo conteúdo (a mesma imagem, o mesmo anexo),
+servido em `/api/anexos/<id>/miniatura.jpg`; a meta do roteiro guarda só esse endereço. A miniatura antiga, em data
+URL dentro da meta, o servidor troca pelo endereço (ao abrir o roteiro ou a sala e na manutenção de hora em hora); a que
+nenhum roteiro, versão ou sala aberta cita sai depois de um dia. O **pôster público** (`/api/publico/poster/<filme>?t=<token>`) é o mesmo pôster aberto sem
 login, para o Padeiro.
 _Evitar_: anexo do card (é o do Trello), link temporário (o do Teable, que vence)
 

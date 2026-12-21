@@ -1,9 +1,9 @@
 // Ponta a ponta das miniaturas dos Arquivos da escrita no banco do PROMeiro (21/12/2026), rodado à parte do vitest:
 // `PARTE=arquivos npm run e2e:escrita`.
 //
-// A Marina abre um roteiro fictício com um arquivo registrado de antes, com a miniatura em data URL dentro da meta: sem
-// fazer nada, a miniatura sobe ao banco e a meta passa a guardar a referência; o lápis do arquivo abre o popup com a
-// miniatura carregada pela referência. Depois ela adiciona uma imagem pelo botão da lista: o popup faz a miniatura, o
+// A Marina abre um roteiro fictício com um arquivo registrado de antes, com a miniatura em data URL dentro da meta: o
+// servidor sobe a miniatura ao banco quando o roteiro abre, e a meta passa a guardar a referência, sem mudar a data do
+// roteiro; o lápis do arquivo abre o popup com a miniatura carregada pela referência. Depois ela adiciona uma imagem pelo botão da lista: o popup faz a miniatura, o
 // Gravar sobe, e a meta guarda a referência. A lista de roteiros não leva miniatura nenhuma.
 //
 // Nomes e caminhos fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
@@ -68,6 +68,9 @@ async function principal() {
   try {
     const { jpeg, png } = await imagens(navegador);
     await semear(como, jpeg);
+    // a data do roteiro pela lista (que não abre o roteiro, e por isso não migra)
+    const dataNaLista = async () => (await (await como(MARINA)('/roteiros-escritos')).json()).roteiros.find((r) => r.id === ID).atualizadoEm;
+    const antes = await dataNaLista();
 
     const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'cf-access-authenticated-user-email': MARINA } });
     await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(MARINA), url: s.url }]);
@@ -78,14 +81,17 @@ async function principal() {
     await p.goto(`${s.url}#/roteiros/${ID}`);
     await p.waitForSelector('.folha-escrita:not(.chegando) .texto-escrita[contenteditable="true"]', { timeout: 20000 });
 
-    // a migração: sem fazer nada, a antiga sobe e a meta guarda a referência
+    // a migração: o servidor sobe a antiga ao abrir, e a meta guarda a referência
     const migrada = await metaQue(como, (m) => REFERENCIA.test(m.arquivos?.[CHAVE]?.miniatura ?? ''), 'a migração');
     const referencia = migrada.arquivos[CHAVE].miniatura;
     assert.deepEqual({ ...migrada.arquivos[CHAVE], miniatura: undefined, registradoEm: undefined }, { nome: 'CENA_01.jpg', tamanho: 48_000, tipo: 'image/jpeg', largura: 64, altura: 36, miniatura: undefined, caminho: CAMINHO, registradoEm: undefined }, 'o resto do arquivo fica igual');
     const servida = await como(MARINA)(referencia.replace(/^\/api/, ''));
     assert.equal(servida.status, 200);
     assert.equal(servida.headers.get('content-type'), 'image/jpeg');
-    console.log('ok: a miniatura antiga subiu ao banco e a meta guarda a referência');
+    // passada a espera da gravação da sala, a data do roteiro é a mesma: ninguém escreveu
+    await p.waitForTimeout(2000);
+    assert.equal(await dataNaLista(), antes, 'a migração não muda a data do roteiro');
+    console.log('ok: a miniatura antiga subiu ao banco, a meta guarda a referência e a data ficou');
 
     // o lápis abre o popup com a miniatura pela referência
     const cartao = p.locator('.material-do-roteiro');
