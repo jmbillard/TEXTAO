@@ -30,13 +30,17 @@ export const metaDoRoteiroNovo = (c: ClaqueteDaEtapa): Partial<Meta> => ({
 });
 
 /** O que a etapa quer na meta do roteiro, só o que difere da meta de agora. */
-export function mudancasDaEtapa(c: ClaqueteDaEtapa, meta: Partial<Meta>): Partial<Meta> {
+export function mudancasDaEtapa(c: Partial<ClaqueteDaEtapa>, meta: Partial<Meta>): Partial<Meta> {
   const agora = claqueteDaMeta(meta);
   return Object.fromEntries((Object.keys(c) as (keyof ClaqueteDaEtapa)[]).filter((k) => c[k] !== agora[k]).map((k) => [k, c[k]])) as Partial<Meta>;
 }
 
-export function guardarDaEtapa(id: string, c: ClaqueteDaEtapa) {
-  pendentes.set(id, { ...(pendentes.get(id) ?? {}), ...c } as Partial<Meta>);
+/** Deixa para a folha o que a pessoa mudou na etapa. Com a claquete de partida (o roteiro que já existe), só os campos
+    que diferem dela: o resto pode ter mudado por outra pessoa no meio-tempo e não é desta etapa. Sem ela (o Novo
+    roteiro), a claquete inteira. */
+export function guardarDaEtapa(id: string, c: ClaqueteDaEtapa, partida?: ClaqueteDaEtapa | null) {
+  const mexidos = partida ? Object.fromEntries(Object.entries(c).filter(([k, v]) => v !== partida[k as keyof ClaqueteDaEtapa])) : c;
+  pendentes.set(id, { ...(pendentes.get(id) ?? {}), ...mexidos } as Partial<Meta>);
   lembradas.set(id, c);
 }
 /** A claquete deixada pela etapa para este roteiro (e ela sai daqui). */

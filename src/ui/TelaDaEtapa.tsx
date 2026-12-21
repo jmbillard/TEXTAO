@@ -94,7 +94,7 @@ export function TelaDaEtapa({
       setSeguindo(true);
       try {
         if (id) {
-          guardarDaEtapa(id, c);
+          guardarDaEtapa(id, c, inicial);
           seguiu(id);
           return;
         }
@@ -110,7 +110,7 @@ export function TelaDaEtapa({
         avisar(e instanceof Error ? e.message : 'Não consegui começar o roteiro.');
       }
     },
-    [id, avisar, seguiu],
+    [id, inicial, avisar, seguiu],
   );
   return (
     <div className="pagina">

@@ -115,8 +115,22 @@ describe('a claquete que a etapa deixa para a folha', () => {
     const meta = { titulo: 'FANT(INTERPOL)', programa: 'Fantástico', redator: 'Caio Teste', praca: 'RJ', selo: 'A12', duracaoAlvoSeg: 45, dataExibicao: '' };
     guardarDaEtapa('r1', { ...claqueteDaMeta(meta), duracaoAlvoSeg: 30 });
     const daEtapa = tirarDaEtapa('r1')!;
-    expect(mudancasDaEtapa(claqueteDaMeta(daEtapa), meta)).toEqual({ duracaoAlvoSeg: 30 });
+    expect(mudancasDaEtapa(daEtapa, meta)).toEqual({ duracaoAlvoSeg: 30 });
     expect(tirarDaEtapa('r1')).toBeNull();
+  });
+
+  it('não desfaz a mudança que outra pessoa fez no meio-tempo: grava só o que a pessoa mexeu na etapa', () => {
+    const daEtapaAoAbrir = { titulo: 'FANT(INTERPOL)', programa: 'Fantástico', redator: 'Caio Teste', praca: 'RJ', selo: 'A12', duracaoAlvoSeg: 45, dataExibicao: '2026-12-28' };
+    // outra pessoa mudou a praça e a data enquanto a etapa estava aberta
+    const metaDeAgora = { ...daEtapaAoAbrir, praca: 'SP', dataExibicao: '2026-12-30' };
+    guardarDaEtapa('r2', { ...daEtapaAoAbrir, duracaoAlvoSeg: 30 }, daEtapaAoAbrir);
+    expect(mudancasDaEtapa(tirarDaEtapa('r2')!, metaDeAgora)).toEqual({ duracaoAlvoSeg: 30 });
+  });
+
+  it('sem a claquete de partida (o Novo roteiro), leva a claquete inteira', () => {
+    const meta = { titulo: 'FANT', programa: '', redator: '', praca: '', selo: '', duracaoAlvoSeg: null, dataExibicao: '' };
+    guardarDaEtapa('r3', { ...claqueteDaMeta(meta), redator: 'Caio Teste', praca: 'RJ' });
+    expect(mudancasDaEtapa(tirarDaEtapa('r3')!, meta)).toEqual({ redator: 'Caio Teste', praca: 'RJ' });
   });
 });
 
@@ -163,6 +177,13 @@ describe('#615: a exibição da linha chega à claquete que a etapa entrega', ()
     montar({ inicial: { titulo: 'FANT', programa: 'Fantástico', redator: '', praca: '', selo: '', duracaoAlvoSeg: null, dataExibicao: '2026-12-28' } });
     tecla('Enter', { ctrlKey: true });
     expect(seguir).toHaveBeenLastCalledWith(expect.objectContaining({ dataExibicao: '2026-12-28' }));
+  });
+
+  it('a data apagada da linha do roteiro que volta fica apagada', () => {
+    montar({ inicial: { titulo: 'FANT 30/12', programa: 'Fantástico', redator: '', praca: '', selo: '', duracaoAlvoSeg: null, dataExibicao: '2026-12-30' } });
+    escrever('FANT');
+    tecla('Enter', { ctrlKey: true });
+    expect(seguir).toHaveBeenLastCalledWith(expect.objectContaining({ dataExibicao: '' }));
   });
 
   it('o dia que não existe no calendário não vai para a meta', () => {

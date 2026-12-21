@@ -31,7 +31,7 @@ import { Icone } from './icones';
 import { atalho, ATALHO_DE_COMENTAR, baixar, copiarTexto, nomeDoArquivoDoEscrito, plural } from './util';
 import { Presentes } from './Filmes';
 import { useRoteiroAberto } from './roteiroAberto';
-import { claqueteDaMeta, lembrarDaFolha, mudancasDaEtapa, tirarDaEtapa } from './claqueteDaEtapa';
+import { lembrarDaFolha, mudancasDaEtapa, tirarDaEtapa } from './claqueteDaEtapa';
 import { PainelDoEnviar } from './EnviarDaEscrita';
 import { CabecalhoDoAprovador, FaixaDaAprovacao, useAprovacao } from './AprovacaoDoRoteiro';
 import { ehReaprovacao, faltaParaMandar, motivoDaFalta, type FaltaParaMandar } from '../modelo/aprovacao';
@@ -310,7 +310,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
     if (!escreve || !liberado) return;
     const daEtapa = tirarDaEtapa(inicial.id);
     if (!daEtapa) return;
-    const mudou = mudancasDaEtapa(claqueteDaMeta(daEtapa), nucleo.ler().meta);
+    const mudou = mudancasDaEtapa(daEtapa, nucleo.ler().meta);
     if (Object.keys(mudou).length) nucleo.mudarMeta(mudou);
   }, [escreve, liberado, inicial.id, nucleo]);
   useEffect(() => lembrarDaFolha(inicial.id, meta), [inicial.id, meta]);
