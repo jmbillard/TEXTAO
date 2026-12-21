@@ -67,8 +67,6 @@ function voar(marca: HTMLElement, alvos: HTMLElement[], pousar: () => void) {
   };
 }
 
-/** O dia AAAA-MM-DD só vale se existe no calendário ("31/2" lê 2027-02-31 e não vai para a meta). */
-
 /* ---------- a etapa ---------- */
 
 /** Os campos da claquete que cada palavra da linha preenche (a atração e a claquete inteira fazem as duas). */
