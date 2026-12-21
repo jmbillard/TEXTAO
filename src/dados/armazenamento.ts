@@ -131,8 +131,9 @@ export interface Armazenamento {
   /** "servidor" guarda por conta, com histórico; "navegador" guarda só neste computador. */
   tipo: 'servidor' | 'navegador';
   listar(): Promise<Resumo[]>;
-  /** Nunca falha: a rede caída também é uma leitura (estado "erro"). */
-  ler(id: string): Promise<Leitura>;
+  /** Nunca falha: a rede caída também é uma leitura (estado "erro"). `abreAFolha`: quem lê para abrir a folha de escrita
+      (e só ela) manda a ficha da aba e pode ganhar a vez de preencher a sala (#618). */
+  ler(id: string, abreAFolha?: boolean): Promise<Leitura>;
   /** `marco` registra uma versão no histórico (ex.: "exportou"). */
   /** automatico: o app preencheu sozinho (não conta como revisão de quem está usando). */
   salvar(roteiro: Roteiro, marco?: string, automatico?: boolean): Promise<void>;
@@ -274,10 +275,10 @@ function abaDoEditor(): string {
 
 /** Abre o roteiro no servidor: 410 é apagado (com a lápide, quando o servidor sabe), 403 sem permissão, 404 (e o id
     malformado, 400) não existe; a rede caída e o servidor com erro são "erro", para a tela oferecer tentar de novo. */
-export async function lerDoServidor(id: string): Promise<Leitura> {
+export async function lerDoServidor(id: string, abreAFolha = false): Promise<Leitura> {
   let r: Response;
   try {
-    r = await fetch(`/api/roteiros/${encodeURIComponent(id)}`, { credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-aba-do-editor': abaDoEditor(), ...cabecalhos } });
+    r = await fetch(`/api/roteiros/${encodeURIComponent(id)}`, { credentials: 'same-origin', headers: { 'content-type': 'application/json', ...(abreAFolha ? { 'x-aba-do-editor': abaDoEditor() } : {}), ...cabecalhos } });
   } catch (e) {
     return { estado: 'erro', mensagem: e instanceof Error ? e.message : String(e) };
   }

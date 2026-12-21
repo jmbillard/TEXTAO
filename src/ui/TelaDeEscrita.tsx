@@ -151,7 +151,7 @@ export function TelaDeEscrita({ id, voltar, rotuloDoVoltar, abrirNaRevisao, avis
         setUltimo(l.envio);
         setLeitura(l.leitura);
       });
-    else void armazenamento.ler(id).then((l) => vivo && setLeitura(l));
+    else void armazenamento.ler(id, true).then((l) => vivo && setLeitura(l));
     return () => {
       vivo = false;
     };

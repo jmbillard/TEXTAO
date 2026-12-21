@@ -125,8 +125,8 @@ export function comExemplo(base: Armazenamento): Armazenamento {
       // a caminho do Trello, o exemplo não está nem na fila nem na agenda
       return exemplo && envio?.estado !== 'a-caminho' ? [...lista.filter((r) => r.id !== exemplo?.id), resumo(exemplo)] : lista;
     },
-    async ler(id) {
-      if (!ehDoTour(id)) return base.ler(id);
+    async ler(id, abreAFolha) {
+      if (!ehDoTour(id)) return base.ler(id, abreAFolha);
       return exemplo?.id === id ? { estado: 'ok', roteiro: copia(exemplo) } : { estado: 'nao-existe' };
     },
     async salvar(roteiro, marco, automatico) {

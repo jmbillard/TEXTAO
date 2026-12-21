@@ -116,7 +116,7 @@ export function useSalaAoVivo(sala: Sala | null, editor: Editor | null, { inicia
     const tentar = async () => {
       if (!ativo) return;
       if (!salaVazia(sala)) return liberar();
-      const r = roteiroDa(await armazenamento.ler(inicial.id));
+      const r = roteiroDa(await armazenamento.ler(inicial.id, true));
       if (!ativo) return;
       if (!salaVazia(sala)) return liberar();
       if (r?.semear) {
