@@ -92,7 +92,7 @@ export const TOURS_DAS_TELAS: Record<TelaDoTour, TourDaTela> = {
         etapa: 'comentar',
         texto: 'Selecione um trecho e use o Comentar do clique direito (quem só lê tem o Comentar no topo) para deixar um comentário.',
         // #616: no celular, não há clique direito: o toque no Comentar da barra de baixo
-        textoNoCelular: 'Selecione um trecho e toque em Comentar na barra de baixo (quem só lê tem o Comentar no topo) para deixar um comentário.',
+        textoNoCelular: 'Selecione um trecho e toque no balão da barra de baixo (quem só lê tem o Comentar no topo) para deixar um comentário.',
         ancora: '.texto-escrita',
         pode: 'comentar',
       },
