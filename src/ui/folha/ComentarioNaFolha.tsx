@@ -15,7 +15,7 @@ import { fiosDosComentarios, type Comentario } from '../../modelo/comentarios';
 import { apagarMensagem, comentar, editarMensagem, responder } from '../../dados/comentarios';
 import { ondeOCliqueCai } from '../../modelo/cliqueNoVazio';
 import { caixaDoTexto } from '../cliqueNoVazio';
-import './dockDoEditor.css';
+import './comentarioNaFolha.css';
 
 /** Onde o pino fica: num ponto da imagem (a fração da largura e da altura dela) ou preso ao trecho mais perto (o
     trecho, os pixels abaixo do alto dele e a fração da largura da folha), para andar junto com o texto, como os

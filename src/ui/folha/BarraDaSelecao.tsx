@@ -10,7 +10,7 @@ import { ACAO, acaoDoTipo, type AcaoDoTexto, type AgoraNoTexto } from './acoesDo
 import { selecaoNoAudio } from '../../editor/colunas';
 import type { TipoDoTrecho } from '../../modelo/trecho';
 import { alturaDoRodape } from '../RodapeDaEscrita';
-import './dockDoEditor.css';
+import './barraDaSelecao.css';
 
 /** A ação do catálogo na barra: os tipos e os recados vão pelo rótulo (como na barra do polegar do celular); as ações,
     pelo ícone. */

@@ -17,7 +17,7 @@ import { useFolha } from './folhaAberta';
 import { useTrechosDaDecupagem } from './trechosDaDecupagem';
 import { algoAbertoPorCima } from '../porCima';
 import { QUADROS, segundosDoTcEscrito as segDe, tcDoPlayer as tcDe } from '../../modelo/tcDoPlayer';
-import './dockDoEditor.css';
+import './decupagemDoZero.css';
 
 /** O trecho é o da meta do roteiro (`meta.decupagem`): no app, vai com o roteiro pela sala ao vivo. */
 type Trecho = TrechoDaDecupagem;

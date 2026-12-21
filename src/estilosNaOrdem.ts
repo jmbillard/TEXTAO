@@ -103,3 +103,9 @@ import './ui/falta.css';
 import './ui/atracaoComFalta.css';
 // a Dock e as peças por cima da folha de escrita: por último, porque arrumam a folha e a lateral que já existem
 import './ui/folha/dockDoEditor.css';
+import './ui/folha/expandirAFolha.css';
+import './ui/folha/comentarioNaFolha.css';
+import './ui/folha/barraDaSelecao.css';
+import './ui/folha/buscarNaFolha.css';
+import './ui/folha/atalhosDoRodape.css';
+import './ui/folha/decupagemDoZero.css';

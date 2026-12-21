@@ -6,7 +6,7 @@ import { Icone } from '../icones';
 import { atalho } from '../util';
 import { useFolha } from './folhaAberta';
 import { algoAbertoPorCima } from '../porCima';
-import './dockDoEditor.css';
+import './expandirAFolha.css';
 
 export function ExpandirAFolha() {
   const { naFolha, alternarFolha, busca, pino, barra } = useFolha();

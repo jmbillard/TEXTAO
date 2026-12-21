@@ -1,0 +1,74 @@
+/* A decupagem do zero (peça nova, 19/12): o vídeo, a entrada e a saída, os trechos. */
+.folha-escrita > .decup { margin: 0 0 18px; }
+.decup { display: grid; gap: 12px; padding: 16px; border-radius: 14px; background: var(--cartao); box-shadow: var(--sombra-leve); outline: none; }
+.decup:focus-visible { box-shadow: var(--sombra-leve), 0 0 0 2px var(--ultra); }
+/* P4: com o foco no player (pelo clique também), o contorno diz que as teclas J K L, I O e 1 0 valem ali */
+.decup:focus, .decup:has(.decup-linha:focus, .decup-topo button:focus) { box-shadow: var(--sombra-leve), 0 0 0 2px var(--ultra); }
+.decup-topo { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(220px, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .decup-topo { grid-template-columns: minmax(0, 1fr); } }
+.decup-video { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: var(--marca-fundo); display: grid; place-items: center; }
+/* P25 (teste de uso, 19/12/2026): na janela baixa, o vídeo fica com no máximo 40% da altura (a largura acompanha) */
+.decup-video { max-height: 40dvh; max-width: calc(40dvh * 16 / 9); }
+.decup-video video { width: 100%; height: 100%; object-fit: contain; cursor: pointer; }
+.decup-abrir { display: grid; justify-items: center; gap: 8px; padding: 16px; border: 0; background: none; color: color-mix(in srgb, var(--marca-letra) 70%, transparent); font: 500 13px/1.3 var(--sans); cursor: pointer; border-radius: 8px; }
+.decup-abrir:is(:hover, :focus-visible) { color: var(--marca-letra); }
+.decup-lado { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.decup-arquivos { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+/* P38: o "+ Outro vídeo" no fim da fileira dos materiais, com 28 px de alvo */
+.decup-outro { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 4px; font: 500 12px/1.3 var(--sans); }
+.decup-arquivo { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 9px; border: 1px solid var(--regua-forte); border-radius: 999px; background: none; color: var(--tinta2); font: 500 12px/1.3 var(--mono); cursor: pointer; }
+.decup-arquivo[aria-checked='true'] { background: var(--tinta); border-color: var(--tinta); color: var(--papel); }
+.decup-um { margin: 0; font: 500 12.5px/1.3 var(--mono); color: var(--tinta2); overflow-wrap: anywhere; }
+.decup-agora { display: flex; align-items: baseline; gap: 8px; margin: 0; }
+.decup-tc { font: 500 26px/1.1 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; color: var(--tinta); }
+.decup-total { font: 400 12px/1.2 var(--mono); color: var(--tinta3); }
+/* P40 (teste de uso, 20/12/2026): "Marcar entrada I" com cara de botão e 28 px de altura, ao lado do campo do TC; os
+   dois botões numa coluna só, para os campos começarem juntos */
+.decup-io { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.decup-campo { display: contents; }
+.decup-io .decup-marcar { display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; box-sizing: border-box; height: 28px; min-height: 28px; padding: 0 8px 0 10px; font: 500 12.5px/1 var(--sans); white-space: nowrap; }
+.decup-io .decup-campo input { box-sizing: border-box; height: 28px; padding-block: 0; }
+.decup-campo input { width: 100%; min-width: 0; padding: 6px 8px; border: 1px solid var(--regua-forte); border-radius: 8px; background: var(--papel); color: var(--tinta); font: 500 13px/1.3 var(--mono); font-variant-numeric: tabular-nums; }
+.decup-acoes { display: flex; align-items: center; gap: 10px; }
+.decup-acoes .botao { display: inline-flex; align-items: center; gap: 6px; }
+/* P25: o Descartar (um botão de texto) com o alvo do clique de 28 px de altura */
+.decup-acoes .botao-texto { position: relative; }
+.decup-acoes .botao-texto::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: max(100%, 28px); translate: 0 -50%; }
+.decup-acoes kbd, .decup-campo kbd { margin-left: 2px; }
+.decup-teclas { display: flex; align-items: center; gap: 4px; margin: 0; color: var(--tinta3); font: 400 12px/1.3 var(--sans); }
+.decup-teclas span { margin-left: 4px; }
+.decup-linha { position: relative; height: 26px; border-radius: 6px; background: var(--neutro); cursor: pointer; touch-action: none; }
+.decup-linha:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
+.decup-pedaco { position: absolute; top: 4px; bottom: 4px; min-width: 2px; border-radius: 3px; background: color-mix(in srgb, var(--tinta3) 45%, transparent); }
+.decup-pedaco[data-usar] { background: var(--ok); }
+.decup-marca { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ultra); }
+.decup-marca[data-qual='entrada']::after, .decup-marca[data-qual='saida']::after { position: absolute; top: -1px; font: 600 9px/1 var(--sans); color: var(--ultra); }
+.decup-marca[data-qual='entrada']::after { content: 'I'; left: 4px; }
+.decup-marca[data-qual='saida']::after { content: 'O'; right: 4px; }
+.decup-cabeca { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--tinta); pointer-events: none; }
+.decup-trechos { margin: 0; padding: 0; list-style: none; display: grid; }
+.decup-trecho { display: grid; grid-template-columns: 22px auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px; padding: 6px 4px; border-top: 1px solid var(--regua); outline: none; }
+/* P26: a lista é uma parada só do Tab; o trecho de agora ganha o contorno */
+.decup-trecho:focus-visible { box-shadow: inset 0 0 0 2px var(--ultra); border-radius: 8px; }
+.decup-trecho[draggable='true'] { cursor: grab; }
+.decup-trecho:not([data-usar]) { opacity: 0.62; }
+.decup-trecho:not([data-usar]) .decup-tcs { color: var(--tinta3); }
+.decup-n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--neutro); font: 600 11px/1 var(--sans); color: var(--tinta2); }
+.decup-tcs { display: grid; justify-items: start; padding: 2px 4px; border: 0; border-radius: 6px; background: none; color: var(--tinta); font: 500 13px/1.25 var(--mono); font-variant-numeric: tabular-nums; cursor: pointer; text-align: left; }
+.decup-tcs small { font: 400 11.5px/1.3 var(--sans); color: var(--tinta3); }
+.decup-tcs:is(:hover, :focus-visible) { background: var(--neutro); }
+.decup-nota { min-width: 0; padding: 5px 8px; border: 1px solid transparent; border-radius: 7px; background: none; color: var(--tinta); font: 400 13px/1.3 var(--sans); }
+.decup-nota:is(:hover, :focus) { border-color: var(--regua-forte); background: var(--papel); }
+.decup-estado { padding: 3px 9px; border: 1px solid var(--regua-forte); border-radius: 999px; background: none; color: var(--tinta2); font: 500 12px/1.3 var(--sans); cursor: pointer; }
+.decup-estado[aria-pressed='true'] { border-color: transparent; background: var(--ok-fundo); color: var(--ok); }
+.decup-no-texto { font: 500 11.5px/1.3 var(--sans); color: var(--ok); padding: 0 6px; }
+/* P17 (teste de uso, 20/12/2026): sem vídeo, a Decupagem é uma faixa fina acima da folha; o texto começa no alto */
+.decup[data-faixa] { gap: 6px; padding: 4px 10px; border-radius: 10px; }
+.decup-faixa { display: flex; align-items: center; gap: 12px; min-height: 32px; min-width: 0; }
+.decup-abrir-faixa { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; font: 500 13px/1.3 var(--sans); }
+.decup-faixa-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px/1.3 var(--mono); color: var(--tinta3); }
+.decup-ver-trechos { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; margin-left: auto; font: 500 12.5px/1.3 var(--sans); }
+/* P26: o trecho levado ao texto ganha uma marca por cima por um instante, para mostrar onde entrou */
+.decup-entrou { position: absolute; z-index: 5; border-radius: 6px; pointer-events: none; background: color-mix(in srgb, var(--ok) 22%, transparent); animation: decup-entrou 1.6s var(--suave) forwards; }
+@keyframes decup-entrou { 0%, 45% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .decup-entrou { animation: none; background: none; outline: 2px solid var(--ok); } }

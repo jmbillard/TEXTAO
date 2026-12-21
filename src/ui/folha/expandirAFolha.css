@@ -1,0 +1,3 @@
+/* O expandir da folha (o modo Folha), no canto de cima da folha, à direita. */
+.folha-escrita > .expandir-a-folha { position: absolute; top: 12px; right: 12px; z-index: 7; margin: 0; color: var(--tinta3); }
+.folha-escrita > .expandir-a-folha[aria-pressed='true'] { color: var(--tinta); }

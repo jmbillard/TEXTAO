@@ -1,0 +1,28 @@
+/* O buscar e substituir na folha: na Dock aberta, embaixo do Buscar; sem ela, no alto da folha, à direita. */
+.busca-na-folha-solta { position: fixed; z-index: 43; margin: 0; translate: -100% 0; }
+.busca-na-folha-solta:not(:has([data-aberta])) { display: none; }
+.busca-na-folha { width: 320px; padding: 8px; border-radius: 12px; background: var(--cartao); box-shadow: var(--sombra-menu); display: grid; gap: 6px; animation: abrir var(--rapido) var(--suave); transform-origin: top right; }
+.busca-na-folha[hidden] { display: none; }
+/* na Dock, a busca é uma parte dela: sem caixa nem sombra, na largura da Dock */
+.busca-na-folha-lugar:not(:has(> [data-aberta])) { display: none; }
+.busca-na-folha.busca-na-folha-na-dock { width: auto; padding: 0; border-radius: 0; background: none; box-shadow: none; transform-origin: top center; }
+/* o campo é o da lupa do app, aberto e na largura toda */
+.busca-na-folha .busca.busca-na-folha-rotulo { width: 100%; cursor: text; }
+.busca-na-folha-linha { display: flex; align-items: center; gap: 2px; min-height: 28px; }
+.busca-na-folha-espaco { flex: 1; }
+.busca-na-folha-conta { min-width: 44px; padding-left: 4px; font-size: 12px; color: var(--tinta3); font-variant-numeric: tabular-nums; }
+.busca-na-folha .botao-icone { color: var(--tinta2); }
+.busca-na-folha .botao-icone:disabled { color: var(--tinta3); background: none; cursor: default; }
+.busca-na-folha-texto { padding: 0 6px; font-size: 12.5px; }
+.busca-na-folha-texto[aria-expanded='true'] { color: var(--tinta); font-weight: 600; }
+.busca-na-folha-troca { justify-content: flex-end; gap: 6px; }
+.busca-na-folha-trocar { height: 28px; padding: 0 10px; font-size: 12.5px; }
+::highlight(busca-na-folha) { background-color: color-mix(in srgb, var(--ultra) 22%, transparent); }
+::highlight(busca-na-folha-atual) { background-color: color-mix(in srgb, var(--ultra) 42%, transparent); }
+
+/* no toque, os botões da busca com 44 px, como a barra do polegar (a análise de UI, 19/12) */
+@media (pointer: coarse) {
+  .busca-na-folha .botao-icone { width: 44px; height: 44px; }
+  .busca-na-folha-texto, .busca-na-folha-trocar { min-height: 44px; }
+  .busca-na-folha .busca.busca-na-folha-rotulo { height: 44px; }
+}

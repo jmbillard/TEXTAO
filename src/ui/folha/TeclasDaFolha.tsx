@@ -5,7 +5,6 @@
 import { useEffect } from 'react';
 import { moverOTrecho } from '../../editor/moverOTrecho';
 import { useFolha } from './folhaAberta';
-import './dockDoEditor.css';
 
 export function TeclasDaFolha() {
   const { editor } = useFolha();

@@ -1,0 +1,9 @@
+/* Os atalhos no rodapé da escrita (Jean, 19/12): o tempo, as artes e os atalhos mais usados do workspace, antes do "?". */
+.rodape-da-escrita .atalhos-da-escrita > .atalhos-do-rodape { order: -1; display: inline-flex; align-items: baseline; margin: 0; padding: 0; border: 0; }
+.atalho-do-rodape { cursor: help; white-space: nowrap; }
+/* o primeiro atalho sem o fio da esquerda; o "? atalhos" do app ganha o fio, porque agora vem depois */
+.atalho-do-rodape:nth-child(2) { border-left: 0; }
+.atalhos-da-escrita > span:first-child { padding-left: 14px; border-left: 1px solid var(--regua); }
+.rodape-da-escrita .atalhos-da-escrita { gap: 0; }
+/* quando não cabem, os atalhos saem do fim para o começo: o "?" fica sempre */
+@media (max-width: 1100px) { .atalho-do-rodape:nth-child(n + 5) { display: none; } }

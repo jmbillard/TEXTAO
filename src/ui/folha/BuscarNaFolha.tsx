@@ -12,7 +12,7 @@ import { semAcento } from '../../modelo/vocabularios';
 import { useFolha } from './folhaAberta';
 import { algoAbertoPorCima } from '../porCima';
 import { atalho } from '../util';
-import './dockDoEditor.css';
+import './buscarNaFolha.css';
 
 interface Achado {
   de: number;

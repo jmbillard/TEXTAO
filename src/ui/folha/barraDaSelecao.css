@@ -1,0 +1,33 @@
+/* A barra da seleção (o mouse), presa acima do trecho selecionado. */
+/* o lugar vem no estilo dela (left e top); escondida, esmaece onde estava */
+.barra-selecao {
+  position: fixed; z-index: 44; left: 0; top: 0; translate: -50% -100%; scale: 0.96; transform-origin: 50% 100%;
+  display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 10px; background: var(--cartao); box-shadow: var(--sombra-menu);
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity var(--rapido) var(--suave), scale var(--rapido) var(--suave), visibility 0s linear var(--rapido);
+}
+.barra-selecao[data-embaixo] { translate: -50% 0; transform-origin: 50% 0; }
+.barra-selecao[data-visivel] { opacity: 1; visibility: visible; scale: 1; pointer-events: auto; transition-delay: 0s; }
+.barra-selecao-acao { width: 32px; height: 32px; border: 0; border-radius: 7px; background: transparent; color: var(--tinta2); display: grid; place-items: center; transition: background var(--rapido) var(--suave), color var(--rapido) var(--suave); }
+.barra-selecao-acao[data-tipo] { color: var(--c, var(--tinta2)); }
+.barra-selecao-acao:hover, .barra-selecao-acao[aria-expanded='true'] { background: var(--neutro); color: var(--tinta); }
+.barra-selecao-fio { width: 1px; height: 18px; margin: 0 3px; background: color-mix(in srgb, var(--tinta) 14%, transparent); }
+.barra-selecao-escolha { left: auto; right: 0; top: calc(100% + 6px); min-width: 0; width: 248px; padding: 0; overflow: hidden; }
+.barra-selecao-escolha-lista { max-height: 360px; overflow: auto; padding: 6px; }
+/* P24: presa no pé da folha, a escolha dos favoritos abre para cima */
+.barra-selecao[data-no-pe] .barra-selecao-escolha { top: auto; bottom: calc(100% + 6px); }
+.barra-selecao-opcao .barra-selecao-marca { flex: none; display: block; overflow: visible; }
+.barra-selecao-opcao .barra-selecao-marca circle { fill: transparent; stroke: var(--tinta3); stroke-width: 1.5; transition: fill var(--rapido) var(--suave), stroke var(--rapido) var(--suave); }
+.barra-selecao-opcao[aria-pressed='true'] .barra-selecao-marca circle { fill: var(--ultra); stroke: var(--ultra); }
+.barra-selecao-opcao:disabled { opacity: 0.45; }
+
+.barra-selecao-acao[data-com-rotulo] { width: auto; padding: 0 9px; font: 600 12.5px/1 var(--sans); letter-spacing: 0; }
+.barra-selecao [data-tipo], .barra-selecao-escolha [data-tipo] { --c: var(--tinta3); }
+.barra-selecao :is([data-tipo='locucao'], [data-tipo='sonora'], [data-tipo='locacao']), .barra-selecao-escolha :is([data-tipo='locucao'], [data-tipo='sonora'], [data-tipo='locacao']) { --c: var(--tinta2); }
+.barra-selecao [data-tipo='arte'], .barra-selecao-escolha [data-tipo='arte'] { --c: var(--ultra); }
+.barra-selecao [data-tipo='edicao'], .barra-selecao-escolha [data-tipo='edicao'] { --c: var(--edicao); }
+.barra-selecao [data-tipo='trilha'], .barra-selecao-escolha [data-tipo='trilha'] { --c: var(--sonoplastia); }
+.barra-selecao [data-tipo='locutor'], .barra-selecao-escolha [data-tipo='locutor'] { --c: var(--locutor); }
+.barra-selecao [data-tipo='producao'], .barra-selecao-escolha [data-tipo='producao'] { --c: var(--producao); }
+.barra-selecao [data-tipo='comentario'], .barra-selecao-escolha [data-tipo='comentario'] { --c: var(--ultra-tinta); }
+.barra-selecao-escolha .menu-ico[data-com-rotulo] { width: auto; min-width: 28px; padding: 0 4px; font: 700 9px/1 var(--sans); letter-spacing: 0.04em; }

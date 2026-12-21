@@ -4,7 +4,7 @@
 import { ATALHO_DE_COMENTAR, atalho } from '../util';
 import { useFolha } from './folhaAberta';
 import type { Workspace } from './workspaceGuardado';
-import './dockDoEditor.css';
+import './atalhosDoRodape.css';
 
 type Linha = [tecla: string, nome: string, dica: string, soNasColunas?: true];
 const DIVIDIR: Linha = [atalho('Mod-Shift-Enter'), 'dividir colunas', 'Nas colunas: nova divisão aqui, o vídeo e o áudio começam juntos', true];
