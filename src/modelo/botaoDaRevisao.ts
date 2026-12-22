@@ -112,6 +112,8 @@ export interface BotaoPrincipal<T extends NaFila = NaFila> {
   perguntaProducao: boolean;
   /** o nome da barra do polegar, no celular */
   nomeDaBarra: string;
+  /** o que o envio faz, para o resumo que o Enviar abre (B-S1): "Cria o card com as artes, os campos e o PDF e abre X" */
+  oQueFaz: string;
   fila: FilaDaRevisao<T>;
 }
 
@@ -161,6 +163,7 @@ export function decidirOBotao<T extends NaFila>(e: EstadoDaRevisao<T>): BotaoPri
     noTrello,
     perguntaProducao,
     nomeDaBarra: e.trelloConectado ? 'Enviar ao Trello' : 'Enviar',
+    oQueFaz: `${oQueFaz}${proximo ? ` e abre ${proximo.meta.claquete || 'o próximo'}` : ''}`,
     fila,
   };
 }

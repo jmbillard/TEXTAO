@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Editor } from '@tiptap/core';
 import { confirmarOsPalpites, trechosEmPalpiteNoDoc } from '../editor/escrita';
 import { comoDuracao, duracaoDaChamada, tempoDaChamada } from '../modelo/tempoDaChamada';
-import { fraseDosPalpites, resumoDoMandar, rotuloDoMandar, textoCorrido, type ArteSemTipo, type AvisoDoMandar, type ResumoDoMandar as Resumo } from '../modelo/resumoDoMandar';
+import { fraseDosPalpites, resumoDoEnviar, resumoDoMandar, rotuloDoMandar, textoCorrido, type ArteSemTipo, type AvisoDoMandar, type ResumoDoMandar as Resumo } from '../modelo/resumoDoMandar';
 import { camposDaClaquete, type IdDoCampoDaClaquete } from '../modelo/progressoDaClaquete';
 import type { Meta } from '../modelo/tipos';
 import { artesNaLista } from './artesNaLista';
@@ -86,15 +86,30 @@ function textoDoAviso(a: AvisoDoMandar): ReactNode {
   );
 }
 
+/** Uma linha do resumo: a bolinha do estado, o texto e a seta; o toque fecha o balão e leva ao lugar dela. */
+function LinhaDoResumo({ id, estado, texto, tocar }: { id: string; estado: string; texto: ReactNode; tocar: () => void }) {
+  return (
+    <li>
+      <button type="button" className="resumo-do-mandar-linha" data-linha={id} onClick={tocar}>
+        <BolinhaDeEstado estado={estado} />
+        <span>{texto}</span>
+        <Icone nome="direita" tam={14} traco={2} />
+      </button>
+    </li>
+  );
+}
+
+/** O que vai, na caixa do alto do balão: o nome e o valor de cada campo. */
+type CampoQueVai = [nome: string, valor: ReactNode];
+
 /**
- * @param ancora o botão que abriu (no celular, o canto de cima da tela)
- * @param pronto o texto já salvo e nada sendo mandado: o "Mandar para aprovar" do pé espera por ele
- * @param ir leva ao lugar da linha (o título, a praça, a régua, o texto, os comentários); o balão fecha antes
- * @param confirmarTodos confirma os palpites (os tipos e a duração lida do texto)
- * @param mandar manda; com palpites, o botão principal os confirma antes (`comPalpites`: há o que gravar antes de ir)
- * @param fechar chamado depois que o balão termina de fechar
+ * A casca do resumo, a mesma no Mandar para aprovar e no Enviar da revisão (B-S1): o balão preso ao botão (no celular,
+ * no alto da tela), o título, a caixa do que vai, o corpo, e no pé o Cancelar e o botão que manda (o Enter). Fecha como
+ * abre, no `--rapido`, e só então manda ou leva ao lugar da linha.
+ * @param corpo as seções do meio; `sair` fecha o balão e, fechado, faz o que pediram
+ * @param aoMandar o que o botão principal (ou o Enter) faz, depois de o balão fechar
  */
-export function ResumoDoMandar({ ancora, resumo, vai, celular = false, pronto = true, ir, confirmarTodos, mandar, fechar }: { ancora: DOMRect; resumo: Resumo; vai: OQueVai; celular?: boolean; pronto?: boolean; ir: (linha: LinhaDoMandar) => void; confirmarTodos: () => void; mandar: (comPalpites: boolean) => void; fechar: () => void }) {
+function CascaDoResumo({ ancora, celular, titulo, subtitulo, pode, rotulo, vai, corpo, aoMandar, fechar }: { ancora: DOMRect; celular: boolean; titulo: string; subtitulo: string; pode: boolean; rotulo: ReactNode; vai: CampoQueVai[]; corpo: (sair: (entao?: () => void) => void) => ReactNode; aoMandar: () => void; fechar: () => void }) {
   const [fechando, setFechando] = useState(false);
   const depois = useRef<(() => void) | null>(null);
   const aoFechar = useRef(fechar);
@@ -114,15 +129,7 @@ export function ResumoDoMandar({ ancora, resumo, vai, celular = false, pronto = 
     );
     return () => clearTimeout(t);
   }, [fechando]);
-  const pode = resumo.pode && pronto;
-  // P2 (teste de uso, 19/12/2026): com palpites, o principal é "Confirmar os 3 tipos e mandar" (antes, ia com os "?")
-  const mandarAgora = () =>
-    pode &&
-    !fechando &&
-    sair(() => {
-      if (resumo.palpites) confirmarTodos();
-      mandar(!!resumo.palpites);
-    });
+  const mandarAgora = () => pode && !fechando && sair(aoMandar);
   // o Enter manda, também com o foco no botão que abriu; fica de fora o que tem o Enter dele (um campo, o texto, os
   // botões do balão)
   const enter = useRef(mandarAgora);
@@ -136,26 +143,16 @@ export function ResumoDoMandar({ ancora, resumo, vai, celular = false, pronto = 
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
   }, []);
-  const linha = (id: LinhaDoMandar, estado: string, texto: ReactNode, chave: string = id) => (
-    <li key={chave}>
-      <button type="button" className="resumo-do-mandar-linha" data-linha={id} onClick={() => sair(() => ir(id))}>
-        <BolinhaDeEstado estado={estado} />
-        <span>{texto}</span>
-        <Icone nome="direita" tam={14} traco={2} />
-      </button>
-    </li>
-  );
-  const { palpites } = resumo;
   return (
     <BalaoDeEscolha
       className={`resumo-do-mandar${fechando ? ' fechando' : ''}`}
-      // P28 (teste de uso, 19/12/2026): o segundo clique no Mandar para aprovar não fecha o resumo
+      // P28 (teste de uso, 19/12/2026): o segundo clique no botão que abriu não fecha o resumo
       ancoraFica
       // #613: aberto pelo teclado (o Ctrl+Enter), o foco abre no botão que manda: o Enter manda, com ou sem avisos; o
       // Tab leva aos avisos
       focoEm=".resumo-do-mandar-mandar"
-      titulo={resumo.titulo}
-      subtitulo={resumo.subtitulo}
+      titulo={titulo}
+      subtitulo={subtitulo}
       semLista
       busca={false}
       largura={celular ? window.innerWidth - 24 : 400}
@@ -168,57 +165,14 @@ export function ResumoDoMandar({ ancora, resumo, vai, celular = false, pronto = 
       antes={
         <div className="resumo-do-mandar-corpo">
           <dl className="resumo-do-mandar-vai" aria-label="O que vai">
-            <div>
-              <dt>Claquete</dt>
-              <dd>{vai.claquete || '—'}</dd>
-            </div>
-            <div>
-              <dt>Praça</dt>
-              <dd>{vai.praca || '—'}</dd>
-            </div>
-            <div>
-              <dt>Duração</dt>
-              <dd>
-                {vai.duracao ? comoDuracao(vai.duracao.seg) : '—'}
-                {vai.duracao?.palpite && <i className="resumo-do-mandar-palpite">?</i>}
-              </dd>
-            </div>
-            <div>
-              <dt>Tempo</dt>
-              <dd>
-                <TempoEmNumero segundos={vai.segundos} duracao={vai.duracao} />
-              </dd>
-            </div>
+            {vai.map(([nome, valor]) => (
+              <div key={nome}>
+                <dt>{nome}</dt>
+                <dd>{valor}</dd>
+              </div>
+            ))}
           </dl>
-          {resumo.barra.length > 0 && (
-            <section className="resumo-do-mandar-grupo" aria-label="O que barra">
-              <h3>Barra o mandar</h3>
-              <ul>{resumo.barra.map((f) => linha(f, 'falta', textoDaFalta(f)))}</ul>
-            </section>
-          )}
-          {resumo.faltam.length + resumo.avisos.length + resumo.artesSemTipo.length > 0 && (
-            <section className="resumo-do-mandar-grupo" aria-label="O que avisa">
-              <h3>Avisa, sem barrar</h3>
-              <ul>
-                {resumo.faltam.map((f) => linha(f, 'palpite', textoDaFalta(f)))}
-                {resumo.avisos.map((a) => linha(a.id, 'palpite', textoDoAviso(a)))}
-                {/* P2: a arte sem tipo só avisa (Jean, 20/12) */}
-                {resumo.artesSemTipo.map((a, i) => linha(`arte:${a.marca ?? ''}`, 'palpite', textoDaArte(a), `arte-${i}`))}
-              </ul>
-            </section>
-          )}
-          <Vagas itens={palpites ? [palpites] : []} chave={() => 'palpites'}>
-            {(p) => (
-              <section className="resumo-do-mandar-grupo resumo-do-mandar-palpites" aria-label="Os palpites">
-                <h3>Palpites</h3>
-                <p>{fraseDosPalpites(p)}</p>
-                <button type="button" className="botao" onClick={confirmarTodos}>
-                  Confirmar todos
-                </button>
-              </section>
-            )}
-          </Vagas>
-          {resumo.pode && !resumo.faltam.length && !resumo.avisos.length && !resumo.artesSemTipo.length && !palpites && <p className="resumo-do-mandar-nada">Nada falta. Quem aprova recebe no Hoje, em Para aprovar.</p>}
+          {corpo(sair)}
         </div>
       }
       pe={
@@ -227,10 +181,150 @@ export function ResumoDoMandar({ ancora, resumo, vai, celular = false, pronto = 
             Cancelar
           </button>
           <button type="button" className="botao primario resumo-do-mandar-mandar" disabled={!pode} onClick={mandarAgora}>
-            {rotuloDoMandar(palpites)} {!celular && <kbd>Enter</kbd>}
+            {rotulo} {!celular && <kbd>Enter</kbd>}
           </button>
         </div>
       }
+    />
+  );
+}
+
+/**
+ * @param ancora o botão que abriu (no celular, o canto de cima da tela)
+ * @param pronto o texto já salvo e nada sendo mandado: o "Mandar para aprovar" do pé espera por ele
+ * @param ir leva ao lugar da linha (o título, a praça, a régua, o texto, os comentários); o balão fecha antes
+ * @param confirmarTodos confirma os palpites (os tipos e a duração lida do texto)
+ * @param mandar manda; com palpites, o botão principal os confirma antes (`comPalpites`: há o que gravar antes de ir)
+ * @param fechar chamado depois que o balão termina de fechar
+ */
+export function ResumoDoMandar({ ancora, resumo, vai, celular = false, pronto = true, ir, confirmarTodos, mandar, fechar }: { ancora: DOMRect; resumo: Resumo; vai: OQueVai; celular?: boolean; pronto?: boolean; ir: (linha: LinhaDoMandar) => void; confirmarTodos: () => void; mandar: (comPalpites: boolean) => void; fechar: () => void }) {
+  const { palpites } = resumo;
+  const campos: CampoQueVai[] = [
+    ['Claquete', vai.claquete || '—'],
+    ['Praça', vai.praca || '—'],
+    [
+      'Duração',
+      <>
+        {vai.duracao ? comoDuracao(vai.duracao.seg) : '—'}
+        {vai.duracao?.palpite && <i className="resumo-do-mandar-palpite">?</i>}
+      </>,
+    ],
+    ['Tempo', <TempoEmNumero key="tempo" segundos={vai.segundos} duracao={vai.duracao} />],
+  ];
+  // P2 (teste de uso, 19/12/2026): com palpites, o principal é "Confirmar os 3 tipos e mandar" (antes, ia com os "?")
+  const aoMandar = () => {
+    if (resumo.palpites) confirmarTodos();
+    mandar(!!resumo.palpites);
+  };
+  return (
+    <CascaDoResumo
+      ancora={ancora}
+      celular={celular}
+      titulo={resumo.titulo}
+      subtitulo={resumo.subtitulo}
+      pode={resumo.pode && pronto}
+      rotulo={rotuloDoMandar(palpites)}
+      vai={campos}
+      aoMandar={aoMandar}
+      fechar={fechar}
+      corpo={(sair) => {
+        const linha = (id: LinhaDoMandar, estado: string, texto: ReactNode, chave: string = id) => <LinhaDoResumo key={chave} id={id} estado={estado} texto={texto} tocar={() => sair(() => ir(id))} />;
+        return (
+          <>
+            {resumo.barra.length > 0 && (
+              <section className="resumo-do-mandar-grupo" aria-label="O que barra">
+                <h3>Barra o mandar</h3>
+                <ul>{resumo.barra.map((f) => linha(f, 'falta', textoDaFalta(f)))}</ul>
+              </section>
+            )}
+            {resumo.faltam.length + resumo.avisos.length + resumo.artesSemTipo.length > 0 && (
+              <section className="resumo-do-mandar-grupo" aria-label="O que avisa">
+                <h3>Avisa, sem barrar</h3>
+                <ul>
+                  {resumo.faltam.map((f) => linha(f, 'palpite', textoDaFalta(f)))}
+                  {resumo.avisos.map((a) => linha(a.id, 'palpite', textoDoAviso(a)))}
+                  {/* P2: a arte sem tipo só avisa (Jean, 20/12) */}
+                  {resumo.artesSemTipo.map((a, i) => linha(`arte:${a.marca ?? ''}`, 'palpite', textoDaArte(a), `arte-${i}`))}
+                </ul>
+              </section>
+            )}
+            <Vagas itens={palpites ? [palpites] : []} chave={() => 'palpites'}>
+              {(p) => (
+                <section className="resumo-do-mandar-grupo resumo-do-mandar-palpites" aria-label="Os palpites">
+                  <h3>Palpites</h3>
+                  <p>{fraseDosPalpites(p)}</p>
+                  <button type="button" className="botao" onClick={confirmarTodos}>
+                    Confirmar todos
+                  </button>
+                </section>
+              )}
+            </Vagas>
+            {resumo.pode && !resumo.faltam.length && !resumo.avisos.length && !resumo.artesSemTipo.length && !palpites && <p className="resumo-do-mandar-nada">Nada falta. Quem aprova recebe no Hoje, em Para aprovar.</p>}
+          </>
+        );
+      }}
+    />
+  );
+}
+
+/** O que vai para a produção da arte no Enviar da revisão, na caixa do alto do balão. */
+export interface OQueEnvia {
+  claquete: string;
+  praca: string;
+  /** as artes a produzir */
+  artes: number;
+  /** o nome da complexidade do card (a maior das artes) */
+  complexidade: string;
+}
+
+/**
+ * O resumo do Enviar da revisão (B-S1, a auditoria de 22/12/2026): a mesma casca do Mandar para aprovar. A caixa diz o
+ * que vai (a claquete, a praça, as artes e a complexidade), as pendências de "Para revisar" avisam sem barrar (cada
+ * linha leva a elas), e a frase do pé diz o que o envio faz. O Enter envia.
+ * @param rotulo o nome do botão principal da revisão ("Enviar" ou "Atualizar"), também no botão do balão
+ * @param oQueFaz a frase do que o envio faz ("Cria o card com as artes, os campos e o PDF e abre o próximo")
+ * @param pronto nada sendo mandado: o botão do balão espera por ele
+ * @param ir leva às pendências; o balão fecha antes
+ */
+export function ResumoDoEnviar({ ancora, celular = false, vai, pendencias, rotulo, icone, oQueFaz, pronto = true, ir, enviar, fechar }: { ancora: DOMRect; celular?: boolean; vai: OQueEnvia; pendencias: readonly { id: string; texto: string }[]; rotulo: string; icone?: ReactNode; oQueFaz: string; pronto?: boolean; ir: (pendencia: string) => void; enviar: () => void; fechar: () => void }) {
+  const { titulo, subtitulo } = resumoDoEnviar(pendencias.length, rotulo);
+  const campos: CampoQueVai[] = [
+    ['Claquete', vai.claquete || '—'],
+    ['Praça', vai.praca || '—'],
+    ['Artes', vai.artes],
+    ['Complexidade', vai.complexidade],
+  ];
+  return (
+    <CascaDoResumo
+      ancora={ancora}
+      celular={celular}
+      titulo={titulo}
+      subtitulo={subtitulo}
+      pode={pronto}
+      rotulo={
+        <>
+          {icone}
+          {rotulo}
+        </>
+      }
+      vai={campos}
+      aoMandar={enviar}
+      fechar={fechar}
+      corpo={(sair) => (
+        <>
+          {pendencias.length > 0 && (
+            <section className="resumo-do-mandar-grupo" aria-label="O que avisa">
+              <h3>Avisa, sem barrar</h3>
+              <ul>
+                {pendencias.map((p) => (
+                  <LinhaDoResumo key={p.id} id={p.id} estado="palpite" texto={p.texto} tocar={() => sair(() => ir(p.id))} />
+                ))}
+              </ul>
+            </section>
+          )}
+          <p className="resumo-do-mandar-nada">{oQueFaz}.</p>
+        </>
+      )}
     />
   );
 }

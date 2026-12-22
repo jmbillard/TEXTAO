@@ -369,6 +369,9 @@ async function principal() {
         await r.fulfill({ json: { estado: 'erro', erro: 'só o e2e' } });
       });
       await p.locator('.acao-principal button.botao.primario >> visible=true').first().click();
+      // B-S1: o Enviar abre o resumo; o envio sai pelo Enter
+      await p.locator('.resumo-do-mandar').waitFor({ timeout: 5000 });
+      await p.keyboard.press('Enter');
       for (let i = 0; i < 40 && !corpo; i++) await p.waitForTimeout(200);
       assert.ok(corpo, 'o Enviar pediu o card');
       assert.deepEqual(corpo.artes.map((x) => [x.texto, !!x.existe]), [['AO VIVO HOJE', false], ['PAREDAO', false], [PROPOSTA, false]], 'a arte vai junto no envio');

@@ -83,6 +83,15 @@ export function resumoDoMandar(e: {
   };
 }
 
+/**
+ * O título do resumo do Enviar da revisão (B-S1): nada barra o envio, as pendências de "Para revisar" só avisam.
+ * @param pendencias quantas pendências a revisão ainda mostra
+ * @param rotulo o nome do botão principal ("Enviar" ou "Atualizar")
+ */
+export function resumoDoEnviar(pendencias: number, rotulo: string): { titulo: string; subtitulo: string } {
+  return { titulo: `Pronto para ${rotulo.toLowerCase()}`, subtitulo: pendencias ? plural(pendencias, 'aviso', 'avisos') : 'nada falta' };
+}
+
 /** "22 tipos do trecho e a duração 30''": o que o "Confirmar todos" do balão confirma. */
 export function fraseDosPalpites(p: PalpitesDoMandar): string {
   const partes = [p.tipos ? plural(p.tipos, 'tipo do trecho', 'tipos do trecho') : '', p.duracao !== null ? `a duração ${comoDuracao(p.duracao)}` : ''].filter(Boolean);

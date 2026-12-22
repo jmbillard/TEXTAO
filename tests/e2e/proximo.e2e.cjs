@@ -93,11 +93,25 @@ async function principal() {
 
     // a Bia abre o 1 e envia: vai para o 3, não para o 2
     const bia = await abrirComo(navegador, s.url, BIA, 'proximo1');
+    // B-S1 (a auditoria de 22/12/2026): o Enviar abre antes o resumo do que vai; nada sai até o Enter (ou o botão dele)
+    const cards = () => falso.pedidos.filter((x) => x.url.pathname.replace('/1', '') === '/cards' && x.metodo === 'POST').length;
     await bia.p.locator('.acao-principal button', { hasText: 'Enviar' }).click();
+    const resumo = bia.p.locator('.resumo-do-mandar');
+    await resumo.waitFor({ timeout: 5000 });
+    assert.match(await resumo.innerText(), /Pronto para enviar[\s\S]*Artes[\s\S]*Complexidade/i, 'o resumo diz o que vai: as artes e a complexidade');
+    await bia.p.waitForTimeout(600);
+    assert.equal(cards(), 0, 'o clique no Enviar só abre o resumo: nada foi para o Trello');
+    assert.equal(await bia.p.evaluate(() => location.hash), '#/r/proximo1', 'e a Bia continua no 1');
+    await resumo.locator('.resumo-do-mandar-pe .botao-texto', { hasText: 'Cancelar' }).click();
+    await resumo.waitFor({ state: 'detached', timeout: 5000 });
+    assert.equal(cards(), 0, 'o Cancelar fecha sem mandar');
+    await bia.p.locator('.acao-principal button', { hasText: 'Enviar' }).click();
+    await resumo.waitFor({ timeout: 5000 });
+    await bia.p.keyboard.press('Enter');
     await bia.p.waitForFunction(() => /#\/r\/proximo[23]$/.test(location.hash), null, { timeout: 30000 });
     assert.equal(await bia.p.evaluate(() => location.hash), '#/r/proximo3', 'depois de enviar o 1, a Bia vai para o 3 (o 2 está com a Ana)');
     assert.ok(falso.pedidos.some((x) => x.url.pathname.replace('/1', '') === '/cards' && x.metodo === 'POST'), 'o 1 foi para o Trello falso');
-    console.log('ok: a Ana no 2; a Bia envia o 1 e vai para o 3');
+    console.log('ok: a Ana no 2; o Enviar abre o resumo, o Cancelar não manda; a Bia envia o 1 pelo Enter e vai para o 3');
 
     // abrir à mão o roteiro da Ana continua livre, com o aviso discreto
     await bia.p.goto(`${s.url}#/r/proximo2`);

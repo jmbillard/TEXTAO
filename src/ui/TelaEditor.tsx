@@ -40,6 +40,7 @@ import { BotaoDeVoltar, BotaoDoTrello, EscolhaDeNome, MarcaDeSalvo, MenuDeOpcoes
 import { estadoDoRedator, paragrafosDoDoc, recusarPalpite, sugeridosDoMenu } from '../modelo/redator';
 import { useDecupagemNaPagina, useTelaDeCelular } from './faixa';
 import { Icone, LogoDoTrello, Selo, type NomeIcone } from './icones';
+import { ResumoDoEnviar } from './ResumoDoMandar';
 import { Riscado } from './Riscado';
 import { useCamadaDeRiscos, useDesdeDaMarca } from './riscos';
 import { Fogo, FogoComTroca } from './fogo';
@@ -1289,6 +1290,23 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   };
 
   const perguntaProducao = botao.perguntaProducao ? meta.naProducao : undefined;
+  // B-S1 (a auditoria de 22/12/2026): o Enviar abre antes o resumo do que vai, como o Mandar para aprovar; o Enter envia.
+  // No celular, no alto da tela
+  const [resumoDoEnvio, setResumoDoEnvio] = useState<DOMRect | null>(null);
+  const abrirOResumo = () => {
+    if (resumoDoEnvio) return;
+    const r = document.activeElement?.closest('.acao-principal')?.getBoundingClientRect() ?? document.querySelector('.acao-principal')?.getBoundingClientRect();
+    setResumoDoEnvio(celular || !r?.width ? new DOMRect(window.innerWidth - 12, 58, 0, 0) : r);
+  };
+  const enviarDeVez = async () => {
+    if (await mandarTrello()) await irAoProximo();
+  };
+  /** A linha da pendência no resumo leva a "Para revisar", aberto. */
+  const irAsPendencias = () => {
+    if (celular) setPendenciasAbertas(true);
+    else setParaRevisarRecolhido(false);
+    document.querySelector(celular ? '.pendencias-celular' : '.para-revisar')?.scrollIntoView({ block: 'center', behavior: semMovimento() ? 'auto' : 'smooth' });
+  };
 
   /** O botão principal: manda (ou atualiza o card da v2) e vai para o próximo; já mandado, só vai para o próximo. */
   const acaoPrincipal = async () => {
@@ -1304,8 +1322,9 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
     }
     if (botao.acao === 'proximo') return irAoProximo();
     if (botao.acao === 'comparar') return comparar(inicial.id);
-    // nada impede o envio: as pendências ficam à vista ao lado, e o que faltar o n8n completa depois
-    if (botao.acao === 'mandar' && (await mandarTrello())) await irAoProximo();
+    // nada impede o envio: as pendências ficam à vista ao lado e no resumo, e o que faltar o n8n completa depois. O
+    // "Tentar de novo" de um envio que falhou já passou pelo resumo: vai direto
+    if (botao.acao === 'mandar') return estadoTrello?.estado === 'erro' ? enviarDeVez() : abrirOResumo();
   };
   const acaoRef = useRef(acaoPrincipal);
   acaoRef.current = acaoPrincipal;
@@ -2069,6 +2088,20 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
         <Estatisticas saida={saida} complexidade={complexidadeDoCard} paginas={meta.paginasOriginal} original={original} />
       )}
       <CaixinhaDoDesfazer caixinha={cadastroDaAtracao.caixinha} />
+      {resumoDoEnvio && botao.acao === 'mandar' && (
+        <ResumoDoEnviar
+          ancora={resumoDoEnvio}
+          celular={celular}
+          vai={{ claquete: claqueteNoTopo, praca: meta.praca ?? '', artes: nAProduzir, complexidade: NOME_DA_COMPLEXIDADE[complexidadeDoCard] }}
+          pendencias={lista}
+          rotulo={botao.rotulo}
+          icone={botao.icone === 'trello' ? <LogoDoTrello tam={15} /> : undefined}
+          oQueFaz={botao.oQueFaz}
+          ir={irAsPendencias}
+          enviar={() => void enviarDeVez()}
+          fechar={() => setResumoDoEnvio(null)}
+        />
+      )}
     </div>
   );
 }

@@ -122,6 +122,16 @@ describe('o botão principal da revisão', () => {
   });
 });
 
+describe('o que o envio faz, no resumo do Enviar (B-S1)', () => {
+  it('sem o próximo, só o que o envio faz', () => {
+    expect(decidirOBotao(revisao()).oQueFaz).toBe('Cria o card com as artes, os campos e o PDF');
+  });
+  it('com o próximo, diz que abre ele depois; sem o Trello, fala da Produção', () => {
+    expect(decidirOBotao(revisao({ ordem: FILA })).oQueFaz).toBe('Cria o card com as artes, os campos e o PDF e abre ANTES');
+    expect(decidirOBotao(revisao({ trelloConectado: false, envioAoTrello: false })).oQueFaz).toBe('Cria a Produção com as artes do roteiro');
+  });
+});
+
 describe('a pergunta da produção', () => {
   it('aberta: travado até comparar, e o atalho abre a comparação', () => {
     expect(decidirOBotao(revisao({ naProducao: true, ordem: FILA }))).toMatchObject({

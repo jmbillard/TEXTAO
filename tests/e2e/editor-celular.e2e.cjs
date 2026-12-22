@@ -448,6 +448,10 @@ async function noCelular(navegador, url, nome, { id, enviar, pedidos }) {
 
   if (enviar) {
     await barra.getByRole('button', { name: /Enviar/ }).tap();
+    // B-S1: o Enviar abre o resumo no alto da tela; o envio sai pelo botão dele
+    const resumo = p.locator('.resumo-do-mandar');
+    await resumo.waitFor({ timeout: 5000 });
+    await resumo.locator('.resumo-do-mandar-mandar').tap();
     // o envio termina com o registro na produção da arte (depois, o editor pode seguir para o próximo da fila)
     const registrou = () => pedidos.some((x) => x.url.pathname === '/api/table/tblProducao/record');
     for (let t = Date.now(); !registrou() && Date.now() - t < 30000; ) await p.waitForTimeout(250);
