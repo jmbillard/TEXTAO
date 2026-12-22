@@ -8,10 +8,14 @@
    quadro ganha 4 px de folga */
 .quadro-grade { --vao: 14px; --vao-do-conjunto: 26px; --larg-max: 300px; --larg-min: 264px; --larg: var(--larg-max); --dobra: 280ms; display: flex; align-items: flex-start; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; padding: 4px 4px 10px; margin: -4px -4px 0; scrollbar-width: thin; scrollbar-color: transparent transparent; }
 @media (hover: hover) { .quadro-grade:hover, .quadro-grade:focus-within { scrollbar-color: var(--regua-forte) transparent; } }
-/* o quadro mais largo que a tela: a borda do lado que ainda tem coluna esmaece, para avisar que há mais (auditoria, S3) */
-.quadro-grade[data-mais-a-direita] { -webkit-mask-image: linear-gradient(to right, black calc(100% - 56px), transparent); mask-image: linear-gradient(to right, black calc(100% - 56px), transparent); }
-.quadro-grade[data-mais-a-esquerda] { -webkit-mask-image: linear-gradient(to left, black calc(100% - 56px), transparent); mask-image: linear-gradient(to left, black calc(100% - 56px), transparent); }
-.quadro-grade[data-mais-a-direita][data-mais-a-esquerda] { -webkit-mask-image: linear-gradient(to right, transparent, black 56px, black calc(100% - 56px), transparent); mask-image: linear-gradient(to right, transparent, black 56px, black calc(100% - 56px), transparent); }
+/* o quadro mais largo que a tela: a borda do lado que ainda tem coluna esmaece, para avisar que há mais (auditoria, S3);
+   A-F8 (#629): o pé também, quando há card embaixo. Cada eixo é uma camada da máscara, e as duas se cruzam */
+.quadro-grade { --esmaece-x: linear-gradient(black, black); --esmaece-y: linear-gradient(black, black); }
+.quadro-grade[data-mais-a-direita] { --esmaece-x: linear-gradient(to right, black calc(100% - 56px), transparent); }
+.quadro-grade[data-mais-a-esquerda] { --esmaece-x: linear-gradient(to left, black calc(100% - 56px), transparent); }
+.quadro-grade[data-mais-a-direita][data-mais-a-esquerda] { --esmaece-x: linear-gradient(to right, transparent, black 56px, black calc(100% - 56px), transparent); }
+.quadro-grade[data-mais-embaixo] { --esmaece-y: linear-gradient(to bottom, black calc(100% - 56px), transparent); }
+.quadro-grade:is([data-mais-a-direita], [data-mais-a-esquerda], [data-mais-embaixo]) { -webkit-mask-image: var(--esmaece-x), var(--esmaece-y); mask-image: var(--esmaece-x), var(--esmaece-y); -webkit-mask-composite: source-in; mask-composite: intersect; }
 .quadro-grade > .vaga-x { flex: none; }
 .quadro-grade > .vaga-x + .vaga-x { margin-left: var(--vao-do-conjunto); }
 .quadro-conjunto { display: flex; align-items: flex-start; min-width: 0; }
@@ -39,6 +43,12 @@
 /* no toque, o nome no tamanho do dedo, sem crescer o topo (a sobra sai na margem negativa) */
 @media (pointer: coarse) { .quadro-coluna-nome { min-height: 44px; margin-block: -10px; } }
 .quadro-coluna-nome > svg, .quadro-coluna-origem { flex: none; color: var(--tinta3); }
+/* A-F10 (#629): a coluna recolhida (a Entregue começa assim) mostra a seta dos subgrupos (a `DivisoriaRecolhivel`), deitada,
+   para dizer que abre também no toque; aberta, a seta sai deslizando (sem ocupar o vão) */
+.quadro-coluna-seta { flex: none; display: inline-grid; place-items: center; width: 0; margin-inline-end: -8px; overflow: hidden; opacity: 0; color: var(--tinta3); transition: width var(--rapido) var(--suave), margin var(--rapido) var(--suave), opacity var(--rapido) var(--suave); }
+.quadro-coluna-seta > svg { flex: none; transform: rotate(-90deg); }
+.quadro-coluna[data-recolhida] .quadro-coluna-seta { width: 12px; margin-inline-end: 0; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .quadro-coluna-seta { transition: none; } }
 .quadro-coluna-origem { display: inline-grid; place-items: center; }
 .quadro-coluna-texto { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .quadro-coluna-n { flex: none; color: var(--tinta3); font-weight: 500; font-variant-numeric: tabular-nums; }

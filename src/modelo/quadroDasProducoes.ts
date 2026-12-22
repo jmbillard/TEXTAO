@@ -60,6 +60,10 @@ export function colunasDoConjunto(cards: readonly CardDaProducao[], { semSeparar
   return lista.length ? [{ id: 'entrada', etapa: 'entrada', inteira: true, cards: lista }] : [];
 }
 
+/** Se a coluna leva o nome da etapa (com a bolinha dela) ou o do conjunto. A inteira leva o do conjunto ("Praças");
+    A-S5 (#629): na busca, a inteira com tudo na Entrada leva o da etapa, para o achado dizer onde está. */
+export const comONomeDaEtapa = (col: ColunaDoQuadro, buscando: boolean): boolean => !col.inteira || (buscando && col.cards.every((c) => c.etapa === 'entrada'));
+
 /* ---------- a ordem dos cards ---------- */
 
 /** A ordem de uma coluna: sempre livre, a que a pessoa deixou movendo os cards. O "ordenar pela data" do menu ⋮ não é

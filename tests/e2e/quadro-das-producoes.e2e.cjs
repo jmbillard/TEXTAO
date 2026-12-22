@@ -1439,6 +1439,63 @@ async function aAuditoriaDoCard(m) {
   ok('S4: na Lista do celular, as bolinhas na mesma coluna, também a do entregue sem a conta');
 }
 
+/** A auditoria de UI de 22/12/2026 (#629), no quadro. A-F10: a coluna recolhida (a Entregue) mostra a seta dos
+    subgrupos; aberta, a seta sai. A-S5: na busca, a coluna com tudo na Entrada leva o nome da etapa, e não "Praças".
+    A-F8: com muitas Produções, a página não rola (o quadro cabe na janela) e o pé do quadro esmaece como a lateral. */
+async function aAuditoriaDe22(m) {
+  const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: 'light' });
+  await pronto(p);
+  await esquecerAsColunas(p);
+  const entregue = coluna(p, 'promeiro:pracas/entregue');
+  const seta = entregue.locator('.quadro-coluna-nome .quadro-coluna-seta');
+  assert.notEqual(await entregue.getAttribute('data-recolhida'), null, 'a Entregue começa recolhida');
+  const vista = () => seta.evaluate((s) => ({ largura: s.getBoundingClientRect().width, opacidade: getComputedStyle(s).opacity }));
+  assert.deepEqual(await vista(), { largura: 12, opacidade: '1' }, 'A-F10: a Entregue recolhida com a seta');
+  await entregue.locator('.quadro-coluna-nome').click();
+  await assentou(p);
+  assert.deepEqual(await vista(), { largura: 0, opacidade: '0' }, 'A-F10: aberta, sem a seta');
+  await entregue.locator('.quadro-coluna-nome').click();
+  await assentou(p);
+  ok('A-F10: a coluna recolhida mostra a seta dos subgrupos');
+
+  await p.locator('.lupa-do-topo .busca.lupa').click();
+  await p.locator('.lupa-do-topo .busca input').fill('festa');
+  await p.locator('.prod-na-busca').waitFor();
+  await assentou(p);
+  const nomes = await p.locator('.quadro-coluna').evaluateAll((cs) => cs.filter((c) => !c.closest('.saindo')).map((c) => `${c.dataset.alvo}=${c.getAttribute('aria-label')}`));
+  assert.deepEqual(nomes, ['promeiro:pracas/entrada=Entrada'], 'A-S5: na busca, a coluna diz a etapa');
+  await p.locator('.lupa-do-topo .busca input').fill('');
+  await p.keyboard.press('Escape');
+  await pronto(p);
+  ok('A-S5: na busca, a coluna com o achado diz a etapa, e não "Praças"');
+
+  // A-F8: 30 cards a mais na Entrada (a resposta da API ajustada, dados fictícios)
+  await ctx.route((u) => u.pathname === '/api/producoes/por-praca', async (r) => {
+    const res = await r.fetch();
+    const j = await res.json();
+    const b = (j.blocos ?? []).find((x) => x.colunas?.entrada?.length);
+    if (b) {
+      const modelo = b.colunas.entrada[0];
+      for (let i = 0; i < 30; i++) b.colunas.entrada.push({ ...modelo, id: `muitas-${i}`, claquete: `Atração Fictícia ${i + 1}` });
+    }
+    await r.fulfill({ response: res, json: j });
+  });
+  await p.reload();
+  await pronto(p);
+  const medida = await p.evaluate(() => {
+    const g = document.querySelector('.quadro-grade');
+    return { pagina: document.documentElement.scrollHeight - innerHeight, quadroRola: g.scrollHeight > g.clientHeight, embaixo: g.hasAttribute('data-mais-embaixo'), mascara: getComputedStyle(g).maskImage };
+  });
+  assert.ok(medida.quadroRola, `o quadro rola por dentro (${JSON.stringify(medida)})`);
+  assert.equal(medida.pagina, 0, `A-F8: a página não rola (${JSON.stringify(medida)})`);
+  assert.ok(medida.embaixo && /linear-gradient\(rgb\(0, 0, 0\) calc\(100% - 56px\), rgba\(0, 0, 0, 0\)\)/.test(medida.mascara), `A-F8: o pé esmaece (${JSON.stringify(medida)})`);
+  await p.locator('.quadro-grade').evaluate((g) => (g.scrollTop = g.scrollHeight));
+  await p.waitForFunction(() => !document.querySelector('.quadro-grade').hasAttribute('data-mais-embaixo'));
+  assert.deepEqual(erros, []);
+  await ctx.close();
+  ok('A-F8: com muitas Produções, a página não rola e o pé do quadro esmaece; rolado até o fim, sem o esmaecer');
+}
+
 /** Os três do quadro na auditoria do card (12/12/2026): a última coluna inteira a 1440 px; o Esc cancela o arrasto; a
     vaga abre na coluna de destino, fecha ao sair, e a de origem fecha enquanto o card está sobre a outra. */
 async function oArrastoDaAuditoria(m) {
@@ -1697,7 +1754,7 @@ async function oPousoEntreColunas(m) {
   const m = await montar();
   try {
     const so = process.env.SO ? process.env.SO.split(',') : null;
-    for (const f of [oPousoEntreColunas, oFiltroDasPracasFicaGuardado, aAuditoria, oArrastoDaAuditoria, aAuditoriaDoCard, oCardDoFilme, oCardLeveDePerto, noComputador, aDock, oIconeNoFiltro, oSubgrupoNoMenu, noCelular, noDedo, naListaEntreGrupos, asSetasEOSubgrupo]) if (!so || so.includes(f.name)) await f(m);
+    for (const f of [aAuditoriaDe22, oPousoEntreColunas, oFiltroDasPracasFicaGuardado, aAuditoria, oArrastoDaAuditoria, aAuditoriaDoCard, oCardDoFilme, oCardLeveDePerto, noComputador, aDock, oIconeNoFiltro, oSubgrupoNoMenu, noCelular, noDedo, naListaEntreGrupos, asSetasEOSubgrupo]) if (!so || so.includes(f.name)) await f(m);
   } finally {
     await m.descer();
   }

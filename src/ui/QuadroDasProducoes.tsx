@@ -12,7 +12,7 @@
    lugar com o aviso. A Lista é o mesmo quadro em linhas, uma coluna embaixo da outra. */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ROTULO_DA_COLUNA, diaRecolhidoDeInicio, type BlocoDaPraca, type CardDaProducao, type ColunaDoBloco } from '../modelo/producoesPorPraca';
-import { avaliarArrasto, colunasDoConjunto, comOCardAntes, conjuntosDoQuadro, emBlocosDosAssociados, escolherOSubgrupo, mudarAOrdemDosConjuntos, mudarOSeparar, naOrdemDosConjuntos, naOrdemLivre, ordenarPelaData, porDia, porEtapa, porStatus, subgrupoDaColuna, subgruposDoMenu, type CardComAssociados, type ColunaDoQuadro, type ColunasRecolhidas, type ConjuntoDoQuadro, type EscolhaDoQuadro, type OrdemDaColuna, type OrdemDosCards, type ResultadoDoArrasto, type Sentido, type Subgrupo, type SubgrupoNaColuna } from '../modelo/quadroDasProducoes';
+import { avaliarArrasto, colunasDoConjunto, comOCardAntes, comONomeDaEtapa, conjuntosDoQuadro, emBlocosDosAssociados, escolherOSubgrupo, mudarAOrdemDosConjuntos, mudarOSeparar, naOrdemDosConjuntos, naOrdemLivre, ordenarPelaData, porDia, porEtapa, porStatus, subgrupoDaColuna, subgruposDoMenu, type CardComAssociados, type ColunaDoQuadro, type ColunasRecolhidas, type ConjuntoDoQuadro, type EscolhaDoQuadro, type OrdemDaColuna, type OrdemDosCards, type ResultadoDoArrasto, type Sentido, type Subgrupo, type SubgrupoNaColuna } from '../modelo/quadroDasProducoes';
 import { diaEscrito } from '../modelo/prazo';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { Dobra } from './ArtesQueRecolhem';
@@ -399,15 +399,19 @@ function ajustarALargura(q: HTMLElement) {
 }
 
 /** O Kanban cabe na altura da janela e rola de pé por dentro, para o topo das colunas ficar preso (o `--altura-do-quadro`);
-    a grade marca se está rolada de pé (a fenda embaixo do topo) e se há colunas fora, de cada lado (o esmaecer da borda). */
+    a grade marca se está rolada de pé (a fenda embaixo do topo) e se há colunas fora, de cada lado e embaixo (o esmaecer
+    da borda). */
 function useRolagemDoQuadro(quadro: React.RefObject<HTMLDivElement | null>) {
   useLayoutEffect(() => {
     const q = quadro.current;
     if (!q) return;
     const marcar = (nome: string, sim: boolean) => (sim ? q.setAttribute(nome, '') : q.removeAttribute(nome));
     const medir = () => {
-      const topo = q.getBoundingClientRect().top + scrollY;
-      q.style.setProperty('--altura-do-quadro', `${Math.max(240, Math.floor(innerHeight - topo - 12))}px`);
+      const r = q.getBoundingClientRect();
+      // A-F8 (#629): a folga do pé da caixa cabe na janela também: a página não rola
+      const caixa = q.closest('.quadro-caixa');
+      const pe = caixa ? parseFloat(getComputedStyle(caixa).paddingBottom) || 0 : 0;
+      q.style.setProperty('--altura-do-quadro', `${Math.max(240, Math.floor(innerHeight - (r.top + scrollY) - pe))}px`);
       ajustarALargura(q);
       ler();
     };
@@ -415,6 +419,7 @@ function useRolagemDoQuadro(quadro: React.RefObject<HTMLDivElement | null>) {
       marcar('data-rolado', q.scrollTop > 1);
       marcar('data-mais-a-esquerda', q.scrollLeft > 1);
       marcar('data-mais-a-direita', q.scrollWidth - q.clientWidth - q.scrollLeft > 1);
+      marcar('data-mais-embaixo', q.scrollHeight - q.clientHeight - q.scrollTop > 1);
     };
     medir();
     // o que está em cima do quadro pode estar abrindo a vaga (o topo dos achados): mede de novo quando ela assenta
@@ -815,9 +820,10 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     const n = col.cards.length;
     const fechada = recolhida(k, col);
     const etapa = col.etapa;
-    const nome = col.inteira ? j.nome : ROTULO_DA_COLUNA[etapa];
-    const origem = !col.inteira ? { nome: j.nome, icone: j.filmes ? ('filme' as const) : ('pino' as const) } : null;
-    const icone = col.inteira ? (j.filmes ? 'filme' : 'pino') : null;
+    const daEtapa = comONomeDaEtapa(col, !!p.buscando);
+    const nome = daEtapa ? ROTULO_DA_COLUNA[etapa] : j.nome;
+    const origem = daEtapa ? { nome: j.nome, icone: j.filmes ? ('filme' as const) : ('pino' as const) } : null;
+    const icone = daEtapa ? null : j.filmes ? 'filme' : 'pino';
     const pos = idsVistos.indexOf(j.id);
     const pedirAqui = p.pedir && (etapa === 'entrada') && !j.filmes ? p.pedir : undefined;
     return (
@@ -836,6 +842,9 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
             />
           )}
           <button type="button" className="quadro-coluna-nome" aria-expanded={!fechada} title={`${fechada ? 'Mostrar' : 'Recolher'} os cards de ${nome}`} onClick={() => alternarColuna(k, col)}>
+            <span className="quadro-coluna-seta" aria-hidden="true">
+              <Icone nome="baixo" tam={12} traco={2.4} />
+            </span>
             {origem && (
               <span className="quadro-coluna-origem" title={origem.nome} aria-label={origem.nome} role="img">
                 <Icone nome={origem.icone} tam={14} traco={2} />

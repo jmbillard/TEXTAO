@@ -5,6 +5,7 @@ import {
   QUADRO_DE_FABRICA,
   avaliarArrasto,
   colunasDoConjunto,
+  comONomeDaEtapa,
   conjuntosDoQuadro,
   emBlocosDosAssociados,
   escolherOSubgrupo,
@@ -73,6 +74,17 @@ describe('as colunas de um conjunto (as que aparecem e as que somem)', () => {
 
   it('a coluna sem card não aparece', () => {
     expect(ids([])).toEqual([]);
+  });
+
+  it('A-S5 (#629): na busca, a coluna inteira com tudo na Entrada leva o nome da etapa, e não o do conjunto', () => {
+    const [inteira] = colunasDoConjunto([card('a')]);
+    expect(comONomeDaEtapa(inteira, false)).toBe(false);
+    expect(comONomeDaEtapa(inteira, true)).toBe(true);
+    // com o "Separar em etapas" desligado, a coluna mistura as etapas: fica o nome do conjunto, também na busca
+    const [misturada] = colunasDoConjunto([card('a'), card('b', { etapa: 'entregue' })], { semSeparar: true });
+    expect(comONomeDaEtapa(misturada, true)).toBe(false);
+    // a coluna de uma etapa já tem o nome dela
+    for (const c of colunasDoConjunto([card('a'), card('b', { etapa: 'produzindo' })])) expect(comONomeDaEtapa(c, false)).toBe(true);
   });
 });
 
