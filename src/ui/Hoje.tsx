@@ -1353,9 +1353,9 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   };
 
   /* as colunas (hoje-colunas): o trabalho da pessoa | o que chega para ela | os Avisos */
-  // #630 (A-S1): o bloco do papel que a pessoa não exerce sai (fecha a vaga dele quando a leitura chega)
+  // #630 (A-S1), #636: o bloco de designer ou de editor é de quem tem o papel ou o nome ligado, já desde o carregamento;
   // no "ver como" (#276), o Administrador vê os blocos do papel inteiro, como o papel os vê
-  const naTela = blocosQueAparecem(blocos, vendoComo() ? null : (lido?.voce ?? null));
+  const naTela = vendoComo() ? blocos : blocosQueAparecem(permissoes, lido?.voce ?? null);
   // o recado e o Para escalar só aparecem com o que mostrar: sem nada, nem a vaga (o intervalo da coluna não sobra)
   const temOQueMostrar = (id: IdDoBloco) => {
     if (id === 'recado') return !!pauta?.recado?.length;

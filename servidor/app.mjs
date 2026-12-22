@@ -7203,15 +7203,18 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // os do Produtor do design (#274) vêm pela permissão, com ou sem o nome de designer (#624: o Administrador e a
       // Produtora sem linha na tabela de designers também distribuem a arte)
       const coordenaAArte = pode(eu, 'producoes') && pode(eu, 'escala-arte');
-      if (!designer && !coordenaAArte && !editor && !escreve && !montaAPauta && !veAusencias) return json(res, 200, await comOsCaminhosNoHoje({ voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, mudou: [], pessoas: await pessoasDosCards(), ...escalaNoHoje, ...doBlocoPendencias, ...noAr }, cadastro));
+      // #636: o Chegou também vem pela permissão; sem o nome de designer (a Designer recém-chegada, o "ver como"), a
+      // Entrada sem designer nas praças em que a pessoa pega, nunca um "nada" que não contou
+      const atribuiArte = pode(eu, 'producoes');
+      if (!atribuiArte && !editor && !escreve && !montaAPauta && !veAusencias) return json(res, 200, await comOsCaminhosNoHoje({ voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, mudou: [], pessoas: await pessoasDosCards(), ...escalaNoHoje, ...doBlocoPendencias, ...noAr }, cadastro));
       /** O que o caminho da saída da arte pede (o copiar dos itens do Designer e do Editor): as pastas, a categoria e o ajuste. */
       const caminhosDe = async (c) => {
         const daAtracao = c.atracao ? cadastro.find((a) => nomeComparavel(a.nome) === nomeComparavel(c.atracao)) : null;
         return { pastas: await pastasDaProducao(c.id, daAtracao), categoria: daAtracao?.categoria ?? '', ajusteDosCaminhos: producoes.uma(c.id)?.caminhosAMao ?? null };
       };
       const pega = (praca) => pode(eu, 'producoes', praca);
-      const naoEntregues = designer || coordenaAArte ? comAsVersoesDeTodos(producoes.naTela(new Date().toISOString(), atracaoDaClaquete).filter((c) => c.etapa !== 'entregue')) : [];
-      const { meus, chegou } = designer ? cardsDoHoje(naoEntregues, { designer, pega }) : { meus: [], chegou: coordenaAArte ? semDesignerNoHoje(naoEntregues, pega) : [] };
+      const naoEntregues = atribuiArte ? comAsVersoesDeTodos(producoes.naTela(new Date().toISOString(), atracaoDaClaquete).filter((c) => c.etapa !== 'entregue')) : [];
+      const { meus, chegou } = designer ? cardsDoHoje(naoEntregues, { designer, pega }) : { meus: [], chegou: atribuiArte ? semDesignerNoHoje(naoEntregues, pega) : [] };
       const extras = {};
       for (const c of meus) {
         extras[c.id] = { artesDoCard: artesDaCopia(c.id, producoes.naJanela(c.id)), ...(await caminhosDe(c)) };

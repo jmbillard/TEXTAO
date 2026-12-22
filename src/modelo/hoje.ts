@@ -73,19 +73,23 @@ export function blocosDoHoje(permissoes: readonly Permissao[]): BlocosDoHoje {
   };
 }
 
-/** Os blocos de um papel que a pessoa só exerce ligada a ele (#630, A-S1): os do Designer pelo nome de designer, os do
-    Editor pelo nome de editor. Sem a ligação, o servidor não manda nada para eles. */
+/** Os blocos do Designer e os do Editor (#630, A-S1): sem o servidor saber quem a pessoa é nesses papéis, não vêm sozinhos. */
 const DO_DESIGNER: readonly IdDoBloco[] = ['meus', 'chegou'];
 const DO_EDITOR: readonly IdDoBloco[] = ['recado', 'pauta', 'proximos'];
 
 /**
- * Os blocos que aparecem (#630, A-S1): a permissão diz quais a pessoa pode ver (`blocosDoHoje`, que não muda); o bloco de
- * um papel que ela não exerce sai da tela: as Demandas e o Chegou sem o nome de designer, a Minha pauta, o recado e os
- * Próximos dias sem o nome de editor. Antes da leitura (`voce` null), todos ficam, como estão.
+ * Os blocos que aparecem (#630, A-S1; #636): a permissão diz quais a pessoa pode ver (`blocosDoHoje`, que não muda), e o
+ * bloco de designer ou de editor fica para quem tem o papel ou o nome ligado ao cadastro. Tem o papel de designer quem
+ * atribui arte sem coordenar a arte (`escala-arte`); o de editor, quem edita sem montar a pauta (`pauta`): pelas
+ * permissões, como os blocos. Quem só herda o papel (as Produtoras, o Administrador) vê esses blocos pelo nome ligado.
+ * Antes da leitura (`voce` null), vale só o papel, que a sessão já traz: nenhum bloco aparece para sumir depois.
  */
-export function blocosQueAparecem(blocos: BlocosDoHoje, voce: { designer: string | null; editor?: string | null } | null): BlocosDoHoje {
-  if (!voce) return blocos;
-  const fora = [...(voce.designer ? [] : DO_DESIGNER), ...(voce.editor ? [] : DO_EDITOR)];
+export function blocosQueAparecem(permissoes: readonly Permissao[], voce: { designer: string | null; editor?: string | null } | null): BlocosDoHoje {
+  const blocos = blocosDoHoje(permissoes);
+  const tem = (p: Permissao) => permissoes.includes(p);
+  const designer = (tem('producoes') && !tem('escala-arte')) || !!voce?.designer;
+  const editor = (tem('editar') && !tem('pauta')) || !!voce?.editor;
+  const fora = [...(designer ? [] : DO_DESIGNER), ...(editor ? [] : DO_EDITOR)];
   const fica = (ids: IdDoBloco[]) => ids.filter((id) => !fora.includes(id));
   return { colunas: [fica(blocos.colunas[0]), fica(blocos.colunas[1])], lateral: blocos.lateral };
 }
@@ -220,8 +224,9 @@ export function cardsDoHoje(cards: readonly CardDaProducao[], { designer, pega }
 }
 
 /**
- * O Sem designer de quem coordena a arte (#624): a Entrada sem designer nas praças em que a pessoa pega, pelo prazo,
- * com ou sem o nome de designer dela (o Chegou do Designer, que pede o nome, fica com o `cardsDoHoje`).
+ * O Sem designer de quem coordena a arte (#624), e o Chegou de quem atribui arte sem o nome de designer (#636: a
+ * Designer recém-chegada, o "ver como"): a Entrada sem designer nas praças em que a pessoa pega, pelo prazo. Com o nome,
+ * o Chegou fica com o `cardsDoHoje`.
  */
 export function semDesignerNoHoje(cards: readonly CardDaProducao[], pega: (praca: string) => boolean): CardDaProducao[] {
   return peloPrazo(cards.filter((c) => c.etapa === 'entrada' && !c.designers.length && pega(c.praca)));

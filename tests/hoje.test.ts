@@ -11,23 +11,32 @@ import type { CardDaProducao } from '../src/modelo/producoesPorPraca';
 
 const doPapel = (id: string) => permissoesDoPapel(id, PAPEIS_INICIAIS);
 
-describe('os blocos que aparecem (#630, A-S1): o papel que a pessoa não exerce sai da tela', () => {
+describe('os blocos que aparecem (#630, A-S1; #636): o bloco de designer ou de editor é de quem tem o papel ou o nome ligado', () => {
   const doAdministrador = blocosDoHoje(doPapel('admin'));
+  const DOS_PAPEIS = ['meus', 'chegou', 'recado', 'pauta', 'proximos'];
   it('o Administrador sem o nome de designer nem de editor não vê as Demandas, a Minha pauta, o recado nem os Próximos dias', () => {
-    const r = blocosQueAparecem(doAdministrador, { designer: null, editor: null });
-    for (const id of ['meus', 'chegou', 'recado', 'pauta', 'proximos'] as const) expect(r.colunas.flat()).not.toContain(id);
+    const r = blocosQueAparecem(doPapel('admin'), { designer: null, editor: null });
+    for (const id of DOS_PAPEIS) expect(r.colunas.flat()).not.toContain(id);
     // a permissão continua a mesma: os outros blocos ficam, na mesma ordem
-    expect(r.colunas.flat()).toEqual(doAdministrador.colunas.flat().filter((id) => !['meus', 'chegou', 'recado', 'pauta', 'proximos'].includes(id)));
+    expect(r.colunas.flat()).toEqual(doAdministrador.colunas.flat().filter((id) => !DOS_PAPEIS.includes(id)));
     expect(r.lateral).toEqual(doAdministrador.lateral);
   });
-  it('com o nome de designer, as Demandas ficam; com o de editor, a Minha pauta e os Próximos dias', () => {
-    expect(blocosQueAparecem(blocosDoHoje(doPapel('designer')), { designer: 'Lia', editor: null }).colunas).toEqual([['meus'], ['chegou']]);
-    expect(blocosQueAparecem(blocosDoHoje(doPapel('editor')), { designer: null, editor: 'Bruno' }).colunas).toEqual([['recado', 'pauta'], ['proximos']]);
-    expect(blocosQueAparecem(blocosDoHoje(doPapel('produtor-edicao')), { designer: null, editor: null }).colunas.flat()).not.toContain('pauta');
+  it('a Designer e o Editor sem o nome ligado veem os blocos do papel (#636)', () => {
+    expect(blocosQueAparecem(doPapel('designer'), { designer: null, editor: null }).colunas).toEqual([['meus'], ['chegou']]);
+    expect(blocosQueAparecem(doPapel('editor'), { designer: null, editor: null }).colunas).toEqual([['recado', 'pauta'], ['proximos']]);
+    // pela permissão, não pelo nome do papel: o papel novo que só atribui arte é de designer
+    expect(blocosQueAparecem(['ver', 'producoes'], { designer: null, editor: null }).colunas).toEqual([['meus'], ['chegou']]);
   });
-  it('antes da leitura, todos ficam', () => {
-    expect(doAdministrador.colunas.flat()).toEqual(expect.arrayContaining(['meus', 'pauta', 'proximos']));
-    expect(blocosQueAparecem(doAdministrador, null)).toEqual(doAdministrador);
+  it('as Produtoras sem o nome ligado não veem os blocos do papel de base; com o nome, veem', () => {
+    expect(blocosQueAparecem(doPapel('produtor'), { designer: null, editor: null }).colunas).toEqual([[], ['panorama', 'equipe', 'semdesigner']]);
+    expect(blocosQueAparecem(doPapel('produtor'), { designer: 'Vera', editor: null }).colunas[0]).toEqual(['meus']);
+    expect(blocosQueAparecem(doPapel('produtor-edicao'), { designer: null, editor: null }).colunas.flat()).not.toContain('pauta');
+    expect(blocosQueAparecem(doPapel('produtor-edicao'), { designer: null, editor: 'Paulo' }).colunas[0]).toEqual(['recado', 'pauta']);
+  });
+  it('antes da leitura, vale só o papel: nada aparece para sumir depois (#636)', () => {
+    expect(blocosQueAparecem(doPapel('designer'), null).colunas).toEqual([['meus'], ['chegou']]);
+    expect(blocosQueAparecem(doPapel('produtor'), null).colunas[0]).toEqual([]);
+    expect(blocosQueAparecem(doPapel('admin'), null)).toEqual(blocosQueAparecem(doPapel('admin'), { designer: null, editor: null }));
   });
 });
 

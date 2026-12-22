@@ -33,7 +33,7 @@ afterEach(async () => {
 type Card = { id: string; claquete: string; etapa: string };
 type Inicio = { voce: { designer: string | null }; meus: Card[]; chegou: Card[]; panorama?: unknown; edicao?: unknown; roteiros?: unknown; pendencias?: { id: string; n: number; nomes: string[] }[]; noAr?: Card[] };
 
-async function preparado() {
+async function preparado({ semONomeDeDesigner = false } = {}) {
   const pedidosAoTrello: string[] = [];
   const db = abrirBanco(':memory:');
   const teable = teableFalso(NOMES, {
@@ -44,7 +44,7 @@ async function preparado() {
         registro('recAmanha', { card_ID: card(3), claquete: `Jogo Final ${dm(1)} SP`, artes: 'HOJE', data_entrada: ha(1), __last_modified_time: ha(1) }),
       ],
       exibicoes: [],
-      designers: [registro('recDesChefe', { designer: 'Chefe Fictícia', email: CHEFE, designer_ID: 'membroChefe', status: 'ativo' })],
+      designers: semONomeDeDesigner ? [] : [registro('recDesChefe', { designer: 'Chefe Fictícia', email: CHEFE, designer_ID: 'membroChefe', status: 'ativo' })],
       atracoes: [],
     },
   });
@@ -109,6 +109,15 @@ describe('o "ver como" (#276): só a visão muda, e o servidor confere', () => {
     expect(h.panorama).toBeUndefined();
     expect(h.edicao).toBeUndefined();
     expect(h.roteiros).toBeUndefined();
+  });
+
+  // #636 (SPEC-2): sem o nome de designer, o Chegou vem pela permissão do papel visto, nunca um "nada" que não contou
+  it('vendo como Designer sem o nome de designer ligado, o Chegou traz as Produções sem designer', async () => {
+    const { como } = await preparado({ semONomeDeDesigner: true });
+    const h = (await (await como(CHEFE, 'designer')('/api/inicio')).json()) as Inicio;
+    expect(h.voce.designer).toBeNull();
+    expect(h.meus).toEqual([]);
+    expect(h.chegou.map((c) => c.claquete).sort()).toEqual([`Jogo Final ${dm(1)} SP`, `Show da Noite ${dm(0)} SP`].sort());
   });
 
   it('vendo como Convidado, só o No ar hoje; vendo como Editor, nada da arte', async () => {

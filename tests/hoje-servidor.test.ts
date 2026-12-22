@@ -182,13 +182,15 @@ describe('os blocos do Produtor do design no Hoje (#274)', () => {
     expect(h.chegou.map((c) => c.claquete)).toEqual(['Show da Noite 21/12 SP']);
   });
 
-  it('o designer comum sem linha na tabela de designers continua sem cards e sem o Sem designer', async () => {
+  // #636: a Designer sem o nome ligado vê o Chegou (o papel basta); sem cards seus e sem as coordenações
+  it('o designer comum sem linha na tabela de designers recebe o Chegou pela permissão, sem cards seus e sem o Panorama', async () => {
     const { db, como } = await preparado();
     const beto = como('beto@empresa.com');
     await beto('/api/eu');
     darPapel(db, 'beto@empresa.com', 'designer');
     const h = (await (await beto('/api/inicio')).json()) as Inicio & Record<string, unknown>;
-    expect([h.meus, h.chegou]).toEqual([[], []]);
+    expect(h.meus).toEqual([]);
+    expect(h.chegou.map((c) => c.claquete)).toEqual(['Show da Noite 21/12 SP']);
     expect([h.panorama, h.equipe, h.designers]).toEqual([undefined, undefined, undefined]);
   });
 
