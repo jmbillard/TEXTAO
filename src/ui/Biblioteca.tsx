@@ -42,7 +42,7 @@ import { bateNoCardDaTela, bateNoRoteiroDaTela } from './buscaDoCardNaTela';
 import { CaminhosDoTopo } from './SeletorDeArea';
 import { CenaDaFilaZerada, TituloEmDia, useFilaZerada } from './FilaZerada';
 import { RoteiroDaDemonstracao } from './RoteiroDaDemonstracao';
-import { AteDoPeriodo, BolinhaDeEstado, BotaoColarDoWord, CONVITES_FILA_VAZIA, PilulaDeFiltro, ConviteCompacto, ConviteDeArrastar, Duvida, EscolhaDeNome, MarcaDoTopo, NadaNaBusca, NadaNoFiltro, NumeroCirculado, TextoDaClaquete, tracoDe, useSaida, Vazio } from './pecas';
+import { AteDoPeriodo, BolinhaDeEstado, BotaoColarDoWord, CONVITES_FILA_VAZIA, PilulaDeFiltro, ConviteCompacto, ConviteDeArrastar, Duvida, EscolhaDeNome, FalhaDaLeitura, MarcaDoTopo, NadaNaBusca, NadaNoFiltro, NumeroCirculado, TextoDaClaquete, tracoDe, useSaida, Vazio } from './pecas';
 import { fraseDoFiltroQueEsconde } from '../modelo/filmesEVts';
 import { editorDoRoteiro, redatoresConhecidos, semAcento } from '../modelo/vocabularios';
 import { dataCurtaComDia, ehCelular, plural, textoDaExibicao } from './util';
@@ -785,7 +785,17 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
   const [colando, setColando] = useState(false);
   const [claqueteNova, setClaqueteNova] = useState('');
 
-  const carregar = () => armazenamento.listar().then(setRoteiros, () => setRoteiros([]));
+  // #624: a leitura que falhou não é a Fila vazia. Com a lista já à vista, a falha da releitura não apaga nada; sem ela,
+  // a tela diz que não leu e oferece o "Tentar de novo"
+  const [naoLeu, setNaoLeu] = useState(false);
+  const carregar = () =>
+    armazenamento.listar().then(
+      (lista) => {
+        setRoteiros(lista);
+        setNaoLeu(false);
+      },
+      () => setNaoLeu(true),
+    );
   // o andamento dos cards (a etapa): junto com a fila, a cada minuto só com a aba à vista, e de novo quando a aba volta
   // à vista ou ganha o foco. Com o aviso do Trello ligado, vem das Produções, ao vivo (#352); sem ele, da produção da
   // arte, que o servidor guarda por 30 s
@@ -1197,6 +1207,11 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
           </section>
         )}
 
+        {roteiros === null && naoLeu && (
+          <FalhaDaLeitura tentar={() => void carregar()}>
+            Não deu para ler a Fila.
+          </FalhaDaLeitura>
+        )}
         {vazio ? (
           <div className="entra-suave">
             {pode('revisar') ? <ConviteDeArrastar
