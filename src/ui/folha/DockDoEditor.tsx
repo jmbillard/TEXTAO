@@ -72,7 +72,7 @@ export function DockDoEditor() {
   const gavetaAberta = gaveta && presentes.some((id) => !escondidas.has(id));
   useFecharPorCima(gavetaAberta, { dentro: (alvo) => !!lateral?.contains(alvo) || !!eu.current?.contains(alvo), fechar: esconderTodas, cima: 'ativo' });
 
-  // P25 (teste de uso, 19/12/2026): a Dock cabe entre onde ela está e o rodapé, e rola por dentro; antes, na janela
+  // P25 (teste de uso, 19/12/2026): a Dock cabe entre o topo real dela e o rodapé, e rola por dentro; antes, na janela
   // baixa, o último botão ficava escondido embaixo do rodapé
   useLayoutEffect(() => {
     const el = eu.current;
@@ -88,7 +88,12 @@ export function DockDoEditor() {
     medir();
     addEventListener('scroll', medir, true);
     addEventListener('resize', medir);
+    // o que chega depois em cima da Dock (o aviso de quem lê o aprovado) a empurra sem rolar nem mudar a janela: mede de
+    // novo quando a página muda de altura (B-F5, a auditoria de 22/12/2026)
+    const pagina = new ResizeObserver(medir);
+    pagina.observe(document.body);
     return () => {
+      pagina.disconnect();
       cancelAnimationFrame(quadro);
       removeEventListener('scroll', medir, true);
       removeEventListener('resize', medir);

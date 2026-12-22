@@ -99,6 +99,10 @@ async function noComputador(navegador, url, tema) {
   assert.match(aviso, /Você está lendo o último aprovado, de hoje às \d\d:\d\d: a versão que vale para a edição\./);
   assert.match(aviso, /Há um texto novo em aprovação: ele chega aqui quando for aprovado\./);
   assert.match(await p.locator('.folha-escrita-sobre').innerText(), /Roteiro · aprovado$/i);
+  // B-F5 (auditoria de 22/12/2026): o aviso empurra a Dock para baixo, e ela termina antes do rodapé, com a sombra
+  await p.waitForTimeout(400);
+  const dock = await p.evaluate(() => ({ fim: document.querySelector('.dock-do-editor').getBoundingClientRect().bottom, rodape: document.querySelector('.rodape-da-escrita').getBoundingClientRect().top }));
+  assert.ok(dock.fim <= dock.rodape - 8, `a Dock termina antes do rodapé (${JSON.stringify(dock)})`);
   assert.equal(await p.locator('.texto-escrita').getAttribute('data-visao'), 'texto', 'o texto corrido');
   assert.doesNotMatch(await p.locator('.texto-escrita').innerText(), /AINDA EM APROVAÇÃO/, 'o texto aprovado, não o novo');
   assert.equal(await p.locator('.tipo-na-margem.palpite').count(), 0, 'sem o "?" dos palpites');
