@@ -55,17 +55,22 @@
 .prod-pagina > .prod-blocos {
   flex: 1 1 auto; min-height: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
   display: grid; grid-auto-flow: column; grid-auto-columns: max-content; justify-content: start; grid-template-rows: minmax(0, 1fr); gap: 12px; align-items: stretch;
-  margin: 0 calc(-1 * var(--margem)); padding: 0 var(--margem) 16px; scroll-padding-inline: var(--margem);
+  /* A-F4 (#629): a folga de baixo é o alcance da --sombra-folha das praças (12 px de deslocamento e 32 de desfoque), para
+     a sombra terminar no desfoque e não no corte da área */
+  --alcance-da-sombra: 44px;
+  margin: 0 calc(-1 * var(--margem)); padding: 0 var(--margem) var(--alcance-da-sombra); scroll-padding-inline: var(--margem);
   /* #284: sem a transição da lista das larguras: quem desliza ao abrir e fechar é o bloco (o FLIP da tela), da pilha para a
      frente das abertas e de volta */
   position: relative;
 }
 /* #284: as praças recolhidas, empilhadas numa coluna só à esquerda, na ordem das praças. A pilha rola por dentro quando
    não cabe na altura (sem a barra, que passaria sobre os cantos dos blocos); a recolhida no ar sai dela sem ser cortada */
-/* (a folga por dentro, devolvida na margem, deixa a sombra e o contorno dos estilos, como o degrau do retrô, sem corte) */
+/* (a folga por dentro, devolvida na margem, deixa a sombra e o contorno dos estilos, como o degrau do retrô, sem corte.
+   A-F4, #629: do lado, a margem da página (a sombra vai até a borda da janela) e o desfoque inteiro no vão da direita;
+   embaixo, o alcance da sombra, como a área dos blocos) */
 .prod-pilha { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: none; }
 .prod-pilha::-webkit-scrollbar { display: none; }
-@media (min-width: 601px) { .prod-pilha { margin: -3px -10px -10px -3px; padding: 3px 10px 10px 3px; } }
+@media (min-width: 601px) { .prod-pilha { margin: -3px -32px calc(-1 * var(--alcance-da-sombra)) calc(-1 * var(--margem)); padding: 3px 32px var(--alcance-da-sombra) var(--margem); } }
 .prod-pilha:has(> .prod-bloco.levantado) { overflow: visible; }
 /* (na pilha, cada recolhida tem a largura da coluna, a mesma de antes: --bloco-recolhido) */
 .prod-pilha > .prod-bloco, .prod-pilha > .prod-bloco.recolhido { flex: none; align-self: stretch; }
@@ -192,6 +197,10 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
   .prod-coluna { transition: background-color var(--medio) var(--suave); }
   .prod-coluna.fina { background: transparent; }
   .prod-coluna.fina h3::before { border-radius: 10px; }
+  /* A-S3 (#629): a vazia aberta pela largura que sobra segue a mesma regra: o fundo da etapa só no cabeçalho, com o "nada
+     aqui" embaixo; como alvo do arrasto, pinta inteira */
+  .prod-coluna.vazia:not(.aceita) { background: transparent; }
+  .prod-coluna.vazia:not(.aceita) h3::before { border-radius: 10px; }
 }
 .prod-coluna.fina h3 { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0; padding: 10px 0; }
 .prod-coluna.fina .prod-conta { order: -1; min-width: 20px; padding: 0 4px; }

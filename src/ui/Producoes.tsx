@@ -13,7 +13,7 @@ import { pracaNoFiltro, pracasRegistradas } from '../modelo/pracas';
 import type { LinhaDaPauta } from '../modelo/pauta';
 import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { ClaqueteAberta, versoesDaClaqueteNaPauta, type ClaqueteNaTela } from './pecasDaPauta';
-import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, NOME_DO_TAMANHO, PRACAS_ABERTAS_NO_CELULAR, ROTULO_DA_COLUNA, TAMANHOS_DE_INICIO, larguraDasColunas, larguraDaPraca, girarNaPraca, tamanhosDaPraca, proximoTamanho, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, blocoDoCard, blocoVazio, cardNaEtapa, comOCard, semOsApagados, siglaDoBloco, diasDaColuna, diaRecolhido, lembrarODia, SECAO_EM_APROVACAO, naFrente, naOrdem, naOrdemDaPilha, ordemComAsAbertas, type CardDaProducao, type BlocoDaPraca, type ColunaDoBloco, type TamanhoDoCard, type TamanhosDasColunas, type TamanhosDasPracas, type TelaDeProducoes } from '../modelo/producoesPorPraca';
+import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, NOME_DO_TAMANHO, PRACAS_ABERTAS_NO_CELULAR, ROTULO_DA_COLUNA, TAMANHOS_DE_INICIO, larguraDasColunas, larguraDaPraca, girarNaPraca, tamanhosDaPraca, proximoTamanho, abertasComOsMeus, abertasNoComeco, quantasCabem, pracasComAsVaziasAbertas, abrirAPraca, blocoDoCard, blocoVazio, cardNaEtapa, comOCard, semOsApagados, siglaDoBloco, diasDaColuna, diaRecolhido, lembrarODia, SECAO_EM_APROVACAO, naFrente, naOrdem, naOrdemDaPilha, ordemComAsAbertas, type CardDaProducao, type BlocoDaPraca, type MedidasDaArea, type ColunaDoBloco, type TamanhoDoCard, type TamanhosDasColunas, type TamanhosDasPracas, type TelaDeProducoes } from '../modelo/producoesPorPraca';
 import { contaAsProntas, oQueFaltava, textoDoQueFaltava } from '../modelo/alteracoes';
 import { criarMudancasNaHora } from '../modelo/mudancasNaHora';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
@@ -1018,6 +1018,8 @@ interface DoBloco {
       (o celular), sem o botão */
   tamanhos: TamanhosDasColunas;
   girarTamanho: ((k: ColunaDoBloco) => void) | null;
+  /** A-S3 (#629): as colunas vazias abertas na largura delas (sobra largura na área), em vez de finas */
+  vaziasAbertas: boolean;
 }
 
 /** O bloco recolhido (#113): uma coluna estreita com a sigla deitada no topo (#267; o nome inteiro só no leitor de tela) e a contagem de cada coluna;
@@ -1072,7 +1074,9 @@ function Bloco(props: PropsDoBloco) {
 /** As colunas finas do bloco (#159, #239): toda coluna da etapa vazia fica estreita, na vertical, com o nome e o zero; a
     que pode receber o card no ar se abre (o arrasto, o "Produzir"). A mesma peça e o mesmo movimento da Produzindo fina de
     antes, agora para as três. */
-function colunasFinas(b: BlocoDaPraca, solta: Pick<Soltar, 'arrasto'>): ColunaDoBloco[] {
+function colunasFinas(b: BlocoDaPraca, solta: Pick<Soltar, 'arrasto'>, vaziasAbertas = false): ColunaDoBloco[] {
+  // A-S3 (#629): com largura sobrando na área, as vazias abrem na largura delas
+  if (vaziasAbertas) return [];
   const arrasto = solta.arrasto?.bloco === b.praca ? solta.arrasto : null;
   return COLUNAS_DO_BLOCO.filter((k) => !b.colunas[k].length && !(arrasto && ARRASTA_PARA[arrasto.card.etapa].includes(k)));
 }
@@ -1087,7 +1091,7 @@ function BlocoAberto({ b, hoje, acoes, solta, bloco, pedir }: PropsDoBloco) {
   const dicaDoPedido = `Pedir arte sem roteiro ${b.semOpcao ? `em ${sigla}` : `no ${sigla}`}`;
   const chegando = useChegando();
   // a coluna vazia fica fina (#159; #239: as três, sempre), e se abre quando o card no ar pode ir para ela
-  const finas = colunasFinas(b, solta);
+  const finas = colunasFinas(b, solta, bloco.vaziasAbertas);
   // os cards nas vagas (#217): o que entra ou sai com um filtro abre ou fecha a vaga, como na Fila; o que só mudou de
   // coluna ou de bloco desliza (useDeslize da tela)
   // (a lista fica montada também vazia, com o "nada aqui" numa vaga, para o último card que sai fechar a dele)
@@ -1144,7 +1148,7 @@ function BlocoAberto({ b, hoje, acoes, solta, bloco, pedir }: PropsDoBloco) {
           <section
             key={k}
             style={{ '--atraso': `${(bloco.cascata + i) * CASCATA_MS}ms` } as CSSProperties}
-            className={`prod-coluna${finas.includes(k) ? ' fina' : ''}${bloco.tamanhos[k] === 'compacto' ? ' compacta' : ''}${aceita(k) ? ' aceita' : ''}${aceita(k) && arrasto?.sobre === k ? ' sobre' : ''}`}
+            className={`prod-coluna${finas.includes(k) ? ' fina' : !b.colunas[k].length ? ' vazia' : ''}${bloco.tamanhos[k] === 'compacto' ? ' compacta' : ''}${aceita(k) ? ' aceita' : ''}${aceita(k) && arrasto?.sobre === k ? ' sobre' : ''}`}
             data-coluna={k}
             data-tamanho={bloco.tamanhos[k]}
             aria-label={`${sigla} · ${ROTULO_DA_COLUNA[k]}`}
@@ -1802,6 +1806,24 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
     const largura = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     setCabem(quantasCabem(largura, pracasQueAbrem.length, { aberta: parseFloat(cs.getPropertyValue('--bloco-min')) || 0, fechada: parseFloat(cs.getPropertyValue('--bloco-recolhido')) || 0, vao: parseFloat(cs.columnGap) || 0 }));
   });
+  // A-S3 (#629): a largura da área dos blocos e as medidas das colunas (os tokens do CSS), relidas quando a área muda de
+  // largura (a área existe só no Kanban da edição)
+  const [medidasDaArea, setMedidasDaArea] = useState<(Omit<MedidasDaArea, 'pilha'> & { largura: number; recolhido: number }) | null>(null);
+  const temArea = edicao && escolha.visualizacao === 'kanban' && !!lido && !erro;
+  useLayoutEffect(() => {
+    const el = area.current;
+    if (!el) return;
+    const medir = () => {
+      const cs = getComputedStyle(el);
+      const px = (v: string) => parseFloat(cs.getPropertyValue(v)) || 0;
+      const nova = { largura: el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), coluna: { compacto: px('--coluna-compacta'), medio: px('--coluna-media'), completo: px('--coluna-completa') }, fina: px('--coluna-fina'), porDentro: px('--bloco-por-dentro'), vao: parseFloat(cs.columnGap) || 0, recolhido: px('--bloco-recolhido') };
+      setMedidasDaArea((a) => (a && JSON.stringify(a) === JSON.stringify(nova) ? a : nova));
+    };
+    medir();
+    const vigia = new ResizeObserver(medir);
+    vigia.observe(el);
+    return () => vigia.disconnect();
+  }, [temArea]);
   // até a medida, nenhuma praça: elas chegam já com o que cabe, sem abrir e fechar (nem deslizar a largura) na chegada
   const aVista = porPraca && cabem === null ? [] : blocos;
   // #507: a tela lembrada (com a medida de antes, `cabem`) e, na volta, a rolagem de antes (a da página e a de dentro),
@@ -1879,6 +1901,16 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
       girar, que vale na hora e o servidor guarda para a pessoa. #457: por praça (nos outros agrupamentos, por bloco):
       girar numa praça não mexe nas outras. */
   const tamanhosDoBloco = (praca: string): TamanhosDasColunas => (noCelular ? TAMANHOS_DE_INICIO : tamanhosDaPraca(tamanhosLembrados, praca));
+  // A-S3 (#629): com largura sobrando, as colunas vazias das abertas abrem, na ordem, enquanto couberem (no celular, não)
+  const comAsVaziasAbertas = new Set(
+    !noCelular && medidasDaArea
+      ? pracasComAsVaziasAbertas(
+          medidasDaArea.largura,
+          blocosAbertos.map((b) => ({ praca: b.praca, vazias: colunasFinas(b, { arrasto: null }), tamanhos: tamanhosDoBloco(b.praca) })),
+          { ...medidasDaArea, pilha: pilha.length ? medidasDaArea.recolhido : 0 },
+        )
+      : [],
+  );
   const girarTamanho = (praca: string, k: ColunaDoBloco) => {
     const n = girarNaPraca(tamanhosLembrados, praca, k);
     setTamanhos(n);
@@ -2013,6 +2045,7 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
         alternarDia: (k, dia) => alternarDia(b.praca, k, dia),
         tamanhos: tamanhosDoBloco(b.praca),
         girarTamanho: noCelular ? null : (k) => girarTamanho(b.praca, k),
+        vaziasAbertas: comAsVaziasAbertas.has(b.praca),
       }}
     />
   );
@@ -2209,7 +2242,7 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
               // #239: o mínimo de cada bloco aberto vem das colunas dele (as largas e as finas); passou da largura, a área rola.
               // #284: as recolhidas numa coluna só, à esquerda
               // #317: com os filtros escondendo tudo, o aviso ocupa o lugar das abertas, ao lado da pilha
-              style={{ gridTemplateColumns: [...(pilha.length ? ['var(--bloco-recolhido)'] : []), ...blocosAbertos.map((b) => larguraDaPraca(colunasFinas(b, solta), tamanhosDoBloco(b.praca))), ...(avisoDosFiltros ? ['minmax(0, 1fr)'] : [])].join(' ') }}
+              style={{ gridTemplateColumns: [...(pilha.length ? ['var(--bloco-recolhido)'] : []), ...blocosAbertos.map((b) => larguraDaPraca(colunasFinas(b, solta, comAsVaziasAbertas.has(b.praca)), tamanhosDoBloco(b.praca))), ...(avisoDosFiltros ? ['minmax(0, 1fr)'] : [])].join(' ') }}
             >
               {pilha.length > 0 && (
                 <div className="prod-pilha" aria-label="As praças recolhidas">

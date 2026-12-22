@@ -255,6 +255,45 @@ async function aProdutora(navegador, url) {
   console.log('ok: a Produtora da edição vê todas as praças e o Montar');
 }
 
+/** A auditoria de UI de 22/12/2026 (#629). A-F4: a sombra de cada praça (a --sombra-folha alcança 44 px embaixo e 32 de
+    lado) termina no desfoque, sem o corte da área que rola, também na pilha das recolhidas. A-S3: com largura sobrando,
+    a coluna vazia da praça aberta abre (o "nada aqui"); sem largura, fica a tira. */
+async function aSombraEALargura(navegador, url) {
+  const { ctx, p, erros } = await entrar(navegador, url, PAULA);
+  await p.waitForTimeout(400);
+  const cortes = await p.evaluate(() =>
+    [...document.querySelectorAll('.prod-bloco')].map((b) => {
+      const area = b.closest('.prod-pilha, .prod-blocos');
+      const r = b.getBoundingClientRect();
+      const c = area.getBoundingClientRect();
+      // a folga até o corte; do lado, o corte na borda da janela não conta (a sombra sai da tela); embaixo, conta (#629)
+      const folga = (lado, ate, naBorda) => (naBorda ? Infinity : Math.round(lado === 'baixo' ? ate - r.bottom : lado === 'esquerda' ? r.left - ate : ate - r.right));
+      return { praca: b.dataset.praca, pilha: area.classList.contains('prod-pilha'), baixo: folga('baixo', c.bottom, false), esquerda: folga('esquerda', c.left, c.left <= 0.5), direita: folga('direita', c.right, c.right >= innerWidth - 0.5) };
+    }),
+  );
+  for (const c of cortes) {
+    assert.ok(c.baixo >= 44, `A-F4: a sombra de ${c.praca} cabe embaixo (${JSON.stringify(c)})`);
+    if (c.pilha) assert.ok(c.esquerda >= 24 && c.direita >= 32, `A-F4: a sombra de ${c.praca} cabe dos lados na pilha (${JSON.stringify(c)})`);
+  }
+  console.log('ok: A-F4, a sombra das praças sem o corte da área, também na pilha');
+
+  // A-S3: o RJ só tem a Festa, na Entrada. A 1440 px, com o SP inteiro ao lado, o RJ aberto não cabe: a Produzindo e a
+  // Entregue dele ficam na tira; a 1920 px, cabe, e elas abrem com o "nada aqui", sem o painel até o pé (#267)
+  const fina = (k) => p.evaluate((k) => document.querySelector(`.prod-bloco[data-praca="RJ"] .prod-coluna[data-coluna="${k}"]`).classList.contains('fina'), k);
+  assert.equal(await fina('produzindo'), true, 'A-S3: a 1440 px, a tira para o que não cabe');
+  await p.setViewportSize({ width: 1920, height: 900 });
+  await p.waitForFunction(() => !document.querySelector('.prod-bloco[data-praca="RJ"] .prod-coluna[data-coluna="produzindo"]').classList.contains('fina'));
+  assert.equal(await fina('entregue'), false, 'A-S3: a 1920 px, as vazias do RJ abertas');
+  const produzindo = p.locator('.prod-bloco[data-praca="RJ"] .prod-coluna[data-coluna="produzindo"]');
+  await produzindo.locator('.prod-nada').waitFor({ state: 'visible', timeout: 5000 });
+  assert.equal(await produzindo.evaluate((c) => getComputedStyle(c).backgroundColor), 'rgba(0, 0, 0, 0)', 'A-S3: a vazia aberta sem o painel até o pé');
+  await p.setViewportSize({ width: 1440, height: 900 });
+  await p.waitForFunction(() => document.querySelector('.prod-bloco[data-praca="RJ"] .prod-coluna[data-coluna="produzindo"]').classList.contains('fina'));
+  assert.deepEqual(erros, []);
+  await ctx.close();
+  console.log('ok: A-S3, com largura sobrando a coluna vazia abre; sem largura, fica a tira');
+}
+
 async function asCapturas(navegador, url) {
   for (const [onde, opcoes] of [['computador', {}], ['celular', devices['iPhone 13']]])
     for (const tema of esquemasDaRodada()) {
@@ -384,6 +423,7 @@ async function principal() {
       await aEditora(navegador, s.url, s.api);
       await asPrioridades(navegador, s.url);
       await aProdutora(navegador, s.url);
+      await aSombraEALargura(navegador, s.url);
       await asCapturas(navegador, s.url);
     }
   } catch (e) {

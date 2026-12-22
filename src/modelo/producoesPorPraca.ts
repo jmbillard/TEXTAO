@@ -299,6 +299,33 @@ export function quantasCabem(largura: number, total: number, { aberta, fechada, 
   return 0;
 }
 
+/** As medidas da área dos blocos, em px (os tokens do CSS): a largura de cada tamanho de coluna, a da fina, as margens de
+    dentro da praça, o vão entre as praças e a pilha das recolhidas (0 sem ela). */
+export interface MedidasDaArea {
+  coluna: Readonly<Record<TamanhoDoCard, number>>;
+  fina: number;
+  porDentro: number;
+  vao: number;
+  pilha: number;
+}
+
+/** A-S3 (#629): com largura sobrando, as colunas vazias das praças abertas abrem na largura delas (com o "nada aqui"),
+    em vez de ficar finas. Na ordem da tela, enquanto a praça inteira couber na área com as outras como estão; a tira
+    fica só para o que não cabe. Devolve as praças que abrem as vazias. */
+export function pracasComAsVaziasAbertas(largura: number, abertas: readonly { praca: string; vazias: readonly ColunaDoBloco[]; tamanhos: TamanhosDasColunas }[], m: MedidasDaArea): string[] {
+  const larguraDe = (vazias: readonly ColunaDoBloco[], tamanhos: TamanhosDasColunas) => COLUNAS_DO_BLOCO.reduce((n, k) => n + (vazias.includes(k) ? m.fina : m.coluna[tamanhos[k]]), m.porDentro);
+  let ocupada = (m.pilha ? m.pilha + m.vao : 0) + abertas.reduce((n, b, i) => n + larguraDe(b.vazias, b.tamanhos) + (i ? m.vao : 0), 0);
+  const abrem: string[] = [];
+  for (const b of abertas) {
+    if (!b.vazias.length) continue;
+    const aMais = larguraDe([], b.tamanhos) - larguraDe(b.vazias, b.tamanhos);
+    if (ocupada + aMais > largura) continue;
+    ocupada += aMais;
+    abrem.push(b.praca);
+  }
+  return abrem;
+}
+
 /** O bloco sem nenhuma Produção (#284): não abre, fica na pilha das recolhidas com as contagens em zero. */
 export const blocoVazio = (b: Pick<BlocoDaPraca, 'colunas'>) => COLUNAS_DO_BLOCO.every((k) => !b.colunas[k].length);
 
