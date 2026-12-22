@@ -113,10 +113,10 @@ export function BolinhaDeAviso({ rotulo, className = '' }: { rotulo?: string; cl
  * sigla, sem o número e sem o ×, com o nome no title e no aria-label; ligado, preto como a pílula.
  * @param n o número (quantos o filtro mostra); null sem número
  */
-export function PilulaDeFiltro({ ligado, n = null, alternar, quadrado, rotulo, children }: { ligado: boolean; n?: number | null; alternar: () => void; quadrado?: string; /** o nome para o leitor de tela, quando a pílula mostra só um ícone (a praça, #560) */ rotulo?: string; children: React.ReactNode }) {
+export function PilulaDeFiltro({ ligado, n = null, alternar, quadrado, rotulo, dica, aberto, children }: { ligado: boolean; n?: number | null; alternar: () => void; quadrado?: string; /** o nome para o leitor de tela, quando a pílula mostra só um ícone (a praça, #560) */ rotulo?: string; /** o que o clique faz, no balão, quando o nome é fixo (sem ela, o balão diz o nome) */ dica?: string; /** o `aria-expanded` de quem, além de ligar, abre (as listas da Dock, #628) */ aberto?: boolean; children: React.ReactNode }) {
   const nome = quadrado ?? rotulo;
   return (
-    <button type="button" className={quadrado ? 'cfg-filtro quadrado' : 'cfg-filtro'} aria-pressed={ligado} onClick={alternar} {...(nome ? { 'aria-label': nome, title: nome } : {})}>
+    <button type="button" className={quadrado ? 'cfg-filtro quadrado' : 'cfg-filtro'} aria-pressed={ligado} aria-expanded={aberto} aria-label={nome} title={dica ?? nome} onClick={alternar}>
       {children}
       {n !== null && !quadrado && <b>{n}</b>}
     </button>

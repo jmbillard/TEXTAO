@@ -120,10 +120,14 @@ describe('a Dock do editor', () => {
     montar({ escolherWorkspace, listas: listas({ escondidas: new Set(['arquivos']), alternar }) }, DockDoEditor);
     act(() => botao('Revisão')!.click());
     expect(escolherWorkspace).toHaveBeenCalledWith('revisao');
-    expect(botao('Esconder a lista Claquete')).not.toBeNull();
-    act(() => botao('Mostrar a lista Arquivos')!.click());
+    // #628: o nome é o da lista; o title diz o que o clique faz; aria-pressed é à vista e aria-expanded, aberta
+    const lista = (nome: string) => [...document.querySelectorAll<HTMLButtonElement>('[aria-label="As listas ao lado da folha"] button')].find((b) => b.textContent === nome);
+    const estado = (nome: string) => [lista(nome)!.title, lista(nome)!.getAttribute('aria-pressed'), lista(nome)!.getAttribute('aria-expanded')];
+    expect(estado('Claquete')).toEqual(['Esconder a lista Claquete', 'true', 'true']);
+    expect(estado('Arquivos')).toEqual(['Mostrar a lista Arquivos', 'false', 'false']);
+    act(() => lista('Arquivos')!.click());
     expect(alternar).toHaveBeenCalledWith('arquivos');
-    expect(botao('Esconder a lista Tempo')).toBeNull();
+    expect(lista('Tempo')).toBeUndefined();
   });
   it('a gaveta aberta fecha com o Esc e com o clique fora; fechada, não ouve', () => {
     const esconderTodas = vi.fn();

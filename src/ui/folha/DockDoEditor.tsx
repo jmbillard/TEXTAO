@@ -150,7 +150,7 @@ export function DockDoEditor() {
             conteudo: (
               <GrupoDaDock rotulo="As listas ao lado da folha">
                 {LISTAS.filter((l) => presentes.includes(l.id)).map((l) => (
-                  <BotaoDaDock key={l.id} icone={l.icone} nome={l.nome} rotulo={rotuloDaLista(l)} ligado={!escondidas.has(l.id)} alternar={() => listas.alternar(l.id)} />
+                  <BotaoDaDock key={l.id} icone={l.icone} nome={l.nome} dica={rotuloDaLista(l)} aberto={!escondidas.has(l.id) && !recolhidas.has(l.id)} ligado={!escondidas.has(l.id)} alternar={() => listas.alternar(l.id)} />
                 ))}
               </GrupoDaDock>
             ),

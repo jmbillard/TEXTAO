@@ -92,6 +92,6 @@ async function modoFolha(p, ligar) {
 /** A transição da página (a entrada e a saída da Folha) acabou: enquanto ela anda, o clique vai para a página toda. */
 const transicaoParada = (p) => p.waitForFunction(() => !document.getAnimations().some((a) => a.effect?.pseudoElement?.startsWith('::view-transition')));
 
-/** Mostra uma lista ao lado da folha pelo ícone da Dock, aberta ("Mostrar a lista X") ou recolhida ("Mostrar X"). */
-const mostrarLista = (p, nome) => p.locator(`.dock-do-editor button:is([aria-label="Mostrar a lista ${nome}"], [aria-label="Mostrar ${nome}"])`).first().click();
+/** Mostra uma lista ao lado da folha pelo ícone da Dock, pelo balão: escondida ("Mostrar a lista X") ou recolhida ("Abrir X"). */
+const mostrarLista = (p, nome) => p.locator(`.dock-do-editor button:is([data-dica="Mostrar a lista ${nome}"], [data-dica="Abrir ${nome}"])`).first().click();
 module.exports = { LIA, MARINA, ENV_CADASTROS, artesAbertas, buscarEm, modoFolha, mostrarLista, novoRoteiroNaEscrita, pracaDaClaquete, subirEscrita, transicaoParada, verComo, RAIZ };
