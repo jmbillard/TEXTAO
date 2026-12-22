@@ -471,6 +471,73 @@ describe('#623: quem só lê abre o roteiro antes de quem escreve', () => {
     expect(textoDe(daAna)).toEqual(['O TEXTO QUE FICOU']);
   });
 
+  /** Um roteiro escrito da Ana com texto e sem documento da sala guardado (#621: a edição marca trechos pela Pauta). */
+  const escrito = async (id: string, texto: string) => {
+    await salvar(ana, id, { roteiro: { ...roteiro(texto).roteiro, compartilhadoCom: COM_QUEM }, nArtes: 0 });
+    db.prepare("UPDATE roteiros SET escrito = 'sendo-escrito' WHERE id = ?").run(id);
+  };
+  const TRECHO = { id: 't1', arquivo: 'cena.mp4', caminho: 'C:\\bruto\\cena.mp4', ini: 10, fim: 15, usar: true, nota: 'a praça' };
+  const marcar = (id: string) => ana(`/api/roteiros-escritos/${id}/decupagem`, { method: 'POST', body: JSON.stringify({ mudancas: [{ marcar: TRECHO }] }) });
+  const notas = (meta: { decupagem?: { nota: string }[] }) => (meta.decupagem ?? []).map((t) => t.nota);
+
+  it('o trecho marcado pela Pauta com a sala fechada e sem documento guardado não conta como sala preenchida (#621)', async () => {
+    await escrito('trecho-sem-sala', 'O TEXTO DA PAUTA');
+    expect((await marcar('trecho-sem-sala')).status).toBe(200);
+    // nada de documento só com os metadados: a próxima aba preenche a sala, com o texto e com o trecho
+    expect(ydoc('trecho-sem-sala')).toBeNull();
+    const daAna = await ler(ana, 'trecho-sem-sala', 'aba-ana');
+    expect(daAna.semear).toBe(true);
+    expect(textoDe(daAna)).toEqual(['O TEXTO DA PAUTA']);
+    expect(notas(daAna.meta)).toEqual(['a praça']);
+    expect((await ler(beto, 'trecho-sem-sala')).semSala).toBe(true);
+  });
+
+  it('o trecho que chega pela Pauta com a sala aberta e vazia não a preenche; quem preenche depois fica com o trecho (#621)', async () => {
+    await escrito('trecho-sala-vazia', 'O TEXTO DA SALA');
+    // a vez é da Carla, que entra e ainda não preencheu
+    const daCarla = await ler(carla, 'trecho-sala-vazia', 'aba-carla');
+    expect(daCarla.semear).toBe(true);
+    const c = await entrar('carla@empresa.com', 'trecho-sala-vazia', 'aba-carla');
+    expect((await marcar('trecho-sala-vazia')).status).toBe(200);
+    await new Promise((ok) => setTimeout(ok, 100));
+    expect(c.doc.getMap('meta').size).toBe(0);
+    // a Carla sai sem preencher: nada fica guardado, a vez cai, e a Ana preenche com o texto e o trecho
+    await sair(c);
+    expect(ydoc('trecho-sala-vazia')).toBeNull();
+    const daAna = await ler(ana, 'trecho-sala-vazia', 'aba-ana');
+    expect(daAna.semear).toBe(true);
+    expect(notas(daAna.meta)).toEqual(['a praça']);
+
+    // a Ana preenche como a folha preenche (o texto e os metadados que leu) e sai: o trecho continua no roteiro e na sala
+    const a = await entrar('ana.lima@empresa.com', 'trecho-sala-vazia', 'aba-ana');
+    preencher(a.doc, 'O TEXTO DA SALA');
+    a.doc.transact(() => Object.entries(daAna.meta).forEach(([k, v]) => a.doc.getMap('meta').set(k, v)));
+    await sair(a);
+    expect(notas((await ler(ana, 'trecho-sala-vazia')).meta)).toEqual(['a praça']);
+    const guardado = new Y.Doc();
+    Y.applyUpdate(guardado, ydoc('trecho-sala-vazia')!);
+    expect(notas(guardado.getMap('meta').toJSON())).toEqual(['a praça']);
+  });
+
+  it('quem preenche com a leitura de antes do trecho não apaga o trecho que chegou no meio (#621)', async () => {
+    await escrito('trecho-no-meio', 'O TEXTO DO MEIO');
+    const daAna = await ler(ana, 'trecho-no-meio', 'aba-ana');
+    expect(daAna.semear).toBe(true);
+    expect(notas(daAna.meta)).toEqual([]);
+    const a = await entrar('ana.lima@empresa.com', 'trecho-no-meio', 'aba-ana');
+    expect((await marcar('trecho-no-meio')).status).toBe(200);
+    // preenche com a meta lida antes do trecho
+    preencher(a.doc, 'O TEXTO DO MEIO');
+    a.doc.transact(() => Object.entries(daAna.meta).forEach(([k, v]) => a.doc.getMap('meta').set(k, v)));
+    await new Promise((ok) => setTimeout(ok, 100));
+    await sair(a);
+    expect(notas((await ler(ana, 'trecho-no-meio')).meta)).toEqual(['a praça']);
+    // e o próximo trecho pela Pauta junta com ele
+    const outro = { ...TRECHO, id: 't2', ini: 30, fim: 35, nota: 'o coreto' };
+    expect((await ana('/api/roteiros-escritos/trecho-no-meio/decupagem', { method: 'POST', body: JSON.stringify({ mudancas: [{ marcar: outro }] }) })).status).toBe(200);
+    expect(notas((await ler(ana, 'trecho-no-meio')).meta).sort()).toEqual(['a praça', 'o coreto']);
+  });
+
   it('o vazio nunca passa por cima do roteiro escrito: a sala que fecha vazia não grava, e a que só tem os metadados grava só eles', async () => {
     await salvar(ana, 'escrito-sem-sala', { roteiro: { ...roteiro('O TEXTO ESCRITO').roteiro, compartilhadoCom: COM_QUEM }, nArtes: 0 });
     db.prepare("UPDATE roteiros SET escrito = 'sendo-escrito' WHERE id = ?").run('escrito-sem-sala');
