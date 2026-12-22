@@ -9,7 +9,7 @@ import { dataCurtaComDia, dataPorExtenso, textoDaExibicao } from './util';
 import { Icone } from './icones';
 import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { Dobra } from './ArtesQueRecolhem';
-import { BotaoDeIncluir, EscolhaDeNome, ListaDeNomes, SeletorDePraca, SugestoesEmBotoes, type DadosClaquete } from './pecas';
+import { BotaoDeIncluir, CampoQueQuebra, EscolhaDeNome, ListaDeNomes, SeletorDePraca, SugestoesEmBotoes, type DadosClaquete } from './pecas';
 import './claquete.css';
 
 const SEM_NOMES = () => [];
@@ -114,7 +114,7 @@ function ClaqueteDaRevisao({ dados, recolhida, alternar, mudar, redator, cadastr
     mudar({ programa: nome, ...(p ? { tipoPrograma: p.tipo } : {}) });
   };
   const nome = (
-    <input
+    <CampoQueQuebra
       className="claquete-nome-campo"
       value={dados.claquete ?? ''}
       placeholder="NOME DA CHAMADA"
@@ -122,7 +122,7 @@ function ClaqueteDaRevisao({ dados, recolhida, alternar, mudar, redator, cadastr
       autoComplete="off"
       spellCheck={false}
       inert={travar}
-      onChange={(e) => mudar({ claquete: e.target.value })}
+      onChange={(v) => mudar({ claquete: v })}
       // a data da claquete vai com barra ("DONA 27-11" → "DONA 27/11"): ao sair do campo, para não pular o cursor
       onBlur={(e) => claquetePadrao(e.target.value) !== e.target.value && mudar({ claquete: claquetePadrao(e.target.value) })}
     />
@@ -235,7 +235,7 @@ const CAMPO: Record<CampoPedidoDaClaquete, string> = {
   praca: '.claquete-praca > .escolha-no-balao',
   duracao: '.claquete-duracao > .escolha-no-balao',
   classificacao: '.claquete-classificacao > .escolha-no-balao',
-  redator: 'input.nome-livre-campo[aria-label="Redator"]',
+  redator: '.nome-livre-campo[aria-label="Redator"]',
 };
 
 /** Espera parar o que anda em volta do elemento (a vaga da lateral que abre, a dobra da claquete): o balão abre no lugar
@@ -327,7 +327,7 @@ function ClaqueteDaEscrita({ dados, escrita }: { dados: DadosClaquete; escrita: 
   // a claquete e o título, o mesmo texto: escrever num muda o outro. A atração escolhida que pede outra claquete fica
   // marcada no campo, com a dica do que ela pede
   const campo = mudarClaquete && (
-    <input
+    <CampoQueQuebra
       className={`nome-livre-campo claquete-nome-livre${claqueteDaAtracao ? ' trocada' : ''}`}
       value={dados.claquete}
       placeholder={exemploDaClaquete(dados.programa ?? '', exibicao?.valor ?? dataDM(dados.dataExibicao))}
@@ -335,7 +335,7 @@ function ClaqueteDaEscrita({ dados, escrita }: { dados: DadosClaquete; escrita: 
       autoComplete="off"
       spellCheck={false}
       title={claqueteDaAtracao ? `A atração escolhida pede ${claqueteDaAtracao.para}` : DICA_DA_CLAQUETE}
-      onChange={(e) => mudarClaquete(e.target.value)}
+      onChange={mudarClaquete}
     />
   );
   const nomeNaCabeca = campo || (

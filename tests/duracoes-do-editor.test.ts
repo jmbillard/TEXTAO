@@ -58,9 +58,9 @@ describe('o que o editor espera anda nos tokens (#610)', () => {
     HTMLElement.prototype.animate = animate;
     const vocabulario = { atracoes: [{ nome: 'Fantástico', chaves: ['fant'] }], redatores: [], pracas: [] };
     act(() => raiz.render(createElement(EtapaDaClaquete, { vocabulario, seguir: vi.fn(), rotuloDoSeguir: 'Seguir' })));
-    const campo = document.querySelector<HTMLInputElement>('.etapa-linha-campo')!;
+    const campo = document.querySelector<HTMLTextAreaElement>('.etapa-linha-campo')!;
     act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(campo, 'fant ');
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(campo, 'fant ');
       campo.dispatchEvent(new Event('input', { bubbles: true }));
     });
     act(() => void vi.runOnlyPendingTimers());

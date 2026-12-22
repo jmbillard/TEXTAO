@@ -22,11 +22,11 @@ const V: VocabularioDaLinha = {
 let raiz: Root;
 const seguir = vi.fn();
 const montar = (props: Partial<Parameters<typeof EtapaDaClaquete>[0]> = {}) => act(() => raiz.render(createElement(EtapaDaClaquete, { vocabulario: V, seguir, rotuloDoSeguir: 'Seguir para a decupagem', ...props })));
-const linha = () => document.querySelector<HTMLInputElement>('.etapa-linha-campo')!;
+const linha = () => document.querySelector<HTMLTextAreaElement>('.etapa-linha-campo')!;
 const escrever = (texto: string) =>
   act(() => {
     const campo = linha();
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(campo, texto);
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(campo, texto);
     campo.dispatchEvent(new Event('input', { bubbles: true }));
   });
 const tecla = (key: string, mais: KeyboardEventInit = {}) => act(() => void linha().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...mais })));
@@ -77,10 +77,10 @@ describe('a etapa da claquete', () => {
 });
 
 describe('#610: o que se escolhe à mão na claquete da etapa', () => {
-  const claqueteNoCampo = () => document.querySelector<HTMLInputElement>('.claquete-nome-livre')!;
+  const claqueteNoCampo = () => document.querySelector<HTMLTextAreaElement>('.claquete-nome-livre')!;
   const mudarClaquete = (texto: string) =>
     act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(claqueteNoCampo(), texto);
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(claqueteNoCampo(), texto);
       claqueteNoCampo().dispatchEvent(new Event('input', { bubbles: true }));
     });
   it('a claquete escrita à mão fica, até a linha mudar a atração', () => {
@@ -99,10 +99,10 @@ describe('#610: o que se escolhe à mão na claquete da etapa', () => {
   it('a data da claquete inteira aparece na Exibição, e mudar a exibição troca essa data', () => {
     montar();
     escrever('FANT(INTERPOL) 20/12');
-    const exibicao = document.querySelector<HTMLInputElement>('input[aria-label="Exibição"]')!;
+    const exibicao = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Exibição"]')!;
     expect(exibicao.value).toBe('20/12');
     act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(exibicao, '21/12');
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(exibicao, '21/12');
       exibicao.dispatchEvent(new Event('input', { bubbles: true }));
     });
     act(() => void exibicao.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
@@ -139,7 +139,7 @@ describe('a claquete do roteiro que volta', () => {
     const r = createRoot(document.body.appendChild(document.createElement('div')));
     const s = vi.fn();
     act(() => r.render(createElement(EtapaDaClaquete, { vocabulario: V, seguir: s, rotuloDoSeguir: 'Seguir', inicial: { titulo: 'Fant(Interpol)21/12', programa: 'Fantástico', redator: '', praca: '', selo: '', duracaoAlvoSeg: null } })));
-    const campo = r && document.querySelectorAll<HTMLInputElement>('.etapa-linha-campo');
+    const campo = r && document.querySelectorAll<HTMLTextAreaElement>('.etapa-linha-campo');
     act(() => void campo[campo.length - 1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true })));
     expect(s).toHaveBeenCalledWith(expect.objectContaining({ titulo: 'Fant(Interpol)21/12', programa: 'Fantástico' }));
     act(() => r.unmount());

@@ -110,7 +110,7 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
   });
   useEffect(() => mudouALinha?.(linha), [linha, mudouALinha]);
   const raiz = useRef<HTMLDivElement>(null);
-  const campo = useRef<HTMLInputElement>(null);
+  const campo = useRef<HTMLTextAreaElement>(null);
   const espelho = useRef<HTMLDivElement>(null);
   const [marcado, setMarcado] = useState(0);
   const [comFoco, setComFoco] = useState(true);
@@ -163,7 +163,7 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
   const pedirSeguir = () => {
     if (!seguindo) seguir(claquete);
   };
-  const tecla = (e: TeclaNoCampo<HTMLInputElement>) => {
+  const tecla = (e: TeclaNoCampo<HTMLTextAreaElement>) => {
     if (sugestoes.length && comFoco) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
@@ -178,9 +178,10 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
       }
     }
     // P15 (teste de uso, 19/12/2026): o Enter na linha faz o mesmo que o Seguir (antes, só o Ctrl+Enter)
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter') {
+      // a linha é uma só, mesmo quando quebra na tela (#631): o Enter nunca a parte em duas
       e.preventDefault();
-      pedirSeguir();
+      if (!e.shiftKey) pedirSeguir();
     }
   };
   // a claquete ajusta a palavra da linha: troca o pedaço reconhecido pelo valor novo, ou guarda a escolha à parte
@@ -194,10 +195,6 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
     if (data) setLinha((linha.slice(0, data.de) + dm + linha.slice(data.ate)).replace(/\s{2,}/g, ' ').trim());
     else if (dm) setLinha(`${linha.trimEnd()} ${dm}`.trim());
   };
-  const rolar = () => {
-    if (espelho.current && campo.current) espelho.current.scrollLeft = campo.current.scrollLeft;
-  };
-  useEffect(rolar);
 
   // a cápsula que voa (Jean, 19/12: "as palavras e termos reconhecidos precisam encapsuladas e animadas até o campo que
   // elas preenchem"): cada termo, quando a palavra acaba (o espaço depois, ou a linha parada), voa até o campo, que
@@ -251,6 +248,7 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
     i = a.ate;
   }
   pedacos.push(linha.slice(i));
+  const exemplo = '45s fant A12 RJ… escreva do jeito que vier';
 
   const dados = { claquete: claquete.titulo, redator: claquete.redator, dataExibicao: '', programa: claquete.programa, praca: claquete.praca, selo: claquete.selo, duracaoAlvoSeg: claquete.duracaoAlvoSeg };
   const abertas = sugestoes.length > 0 && comFoco;
@@ -258,19 +256,20 @@ export function EtapaDaClaquete({ inicial, rascunho, mudouALinha, redator = '', 
     <div className="etapa-da-claquete" ref={raiz}>
       <div className="etapa-linha" title={linha ? undefined : 'Escreva do jeito que vier: a duração, a classificação, a praça, a atração ou a key, o redator e a data preenchem a claquete; o resto vira o complemento do título'}>
         <div ref={espelho} className="etapa-linha-espelho" aria-hidden="true">
-          {pedacos}
+          {linha ? pedacos : <span className="etapa-linha-exemplo">{exemplo}</span>}
           {'\u200b'}
         </div>
-        <input
+        <textarea
           ref={campo}
           className="etapa-linha-campo"
+          rows={1}
           value={linha}
-          onChange={(e) => setLinha(e.target.value)}
+          onChange={(e) => setLinha(e.target.value.replace(/[\r\n]+/g, ' '))}
           onKeyDown={tecla}
-          onScroll={rolar}
+          enterKeyHint="go"
           onFocus={() => setComFoco(true)}
           onBlur={() => setTimeout(() => setComFoco(false), 150)}
-          placeholder="45s fant A12 RJ… escreva do jeito que vier"
+          placeholder={exemplo}
           aria-label="A linha livre da claquete"
           role="combobox"
           aria-expanded={abertas}

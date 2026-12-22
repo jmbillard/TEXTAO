@@ -795,12 +795,12 @@
 :root[data-estilo='careta'] .claquete .quadro { padding-top: 8px; }
 :root[data-estilo='careta'] .claquete .campo-c { border-color: var(--regua); }
 :root[data-estilo='careta'] .claquete .campo-c small { color: var(--tinta3); }
-:root[data-estilo='careta'] .claquete :is(.campo-c div, .campo-c input, .campo-c .campo-data button) { color: var(--tinta); }
+:root[data-estilo='careta'] .claquete :is(.campo-c div, .campo-c input, .campo-c textarea, .campo-c .campo-data button) { color: var(--tinta); }
 :root[data-estilo='careta'] .claquete .ir-redator :is(.cu-pessoa, .escolha-nome-valor) { color: var(--tinta); }
 :root[data-estilo='careta'] .claquete .ir-redator :is(.vazio-a-mao, .escolher-vago) { color: var(--tinta3); }
 :root[data-estilo='careta'] .claquete .ir-redator .cu-pessoa:hover { background: var(--neutro); }
 :root[data-estilo='careta'] .claquete .ir-redator .cu-pessoa.voce .cu-nome { color: var(--ultra-tinta); }
-:root[data-estilo='careta'] .claquete :is(.campo-c input::placeholder, .campo-c .campo-data button.vago) { color: var(--tinta3); }
+:root[data-estilo='careta'] .claquete :is(.campo-c input::placeholder, .campo-c textarea::placeholder, .campo-c .campo-data button.vago) { color: var(--tinta3); }
 /* a linha da ATRAÇÃO (#335): o nome, as praças, o "cadastrar" e o "qual é?" nos tokens, legíveis sobre o cartão */
 :root[data-estilo='careta'] .claquete .escolha-nome-valor { color: var(--tinta); }
 :root[data-estilo='careta'] .claquete .escolha-nome-valor:is(:hover, [aria-expanded='true']) { border-bottom-color: var(--regua-forte); }
@@ -979,7 +979,7 @@
 :root[data-estilo='cyber'] .claquete .ripa { height: 18px; background: repeating-linear-gradient(115deg, #00e5ff 0 9px, #0c0f18 9px 15px, #ff3fd8 15px 24px, #0c0f18 24px 30px); border-bottom: 1px solid #00e5ff; box-shadow: none; }
 :root[data-estilo='cyber'] .claquete .campo-c { border-color: rgb(0 229 255 / 22%); }
 :root[data-estilo='cyber'] .claquete .campo-c small { color: #7fdfff; letter-spacing: 0.18em; }
-:root[data-estilo='cyber'] .claquete :is(.campo-c.nome div, .campo-c.nome input) { color: #00e5ff; }
+:root[data-estilo='cyber'] .claquete :is(.campo-c.nome div, .campo-c.nome input, .campo-c.nome textarea) { color: #00e5ff; }
 
 /* ---------- o movimento reduzido: o grifo, o rabisco e o traço dos temas também param ---------- */
 @media (prefers-reduced-motion: reduce) {

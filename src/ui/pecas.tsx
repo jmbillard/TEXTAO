@@ -2,7 +2,7 @@ import { demonstracao, ehDemonstracao, trocarParaPessoaDaDemo } from '../dados/d
 import { meuEmail } from '../dados/armazenamento';
 import { PessoasDaDemo } from './PessoasDaDemo';
 import { AbrirORoteiroDaDemonstracao } from './RoteiroDaDemonstracao';
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, useId } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type TextareaHTMLAttributes, useId } from 'react';
 import type { Meta, SugestaoRedator } from '../modelo/tipos';
 import type { EstadoDoRedator } from '../modelo/redator';
 import { nomeLivre, usarONome } from '../modelo/nomeLivre';
@@ -1109,6 +1109,31 @@ function NomesNoBalao({ rotulo, valor, opcoes, sugeridos = SEM_SUGERIDOS, escolh
   );
 }
 
+/**
+ * O campo de um texto só que quebra em linhas e cresce com o que se escreve (#631): o da claquete, o da atração e do
+ * redator nela. Um `textarea` sem Enter e sem quebra de linha; quem dá a altura é a cópia invisível do texto (o
+ * `::after`, pelo `data-texto`), sem medir nada. A letra vem da caixa, para as duas cópias quebrarem no mesmo lugar.
+ */
+export function CampoQueQuebra({ value, placeholder = '', className = '', onChange, onKeyDown, ...resto }: Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'onChange' | 'value' | 'rows'> & { value: string; onChange: (texto: string) => void }) {
+  return (
+    <span className="campo-que-quebra" data-texto={value || placeholder}>
+      <textarea
+        {...resto}
+        className={className}
+        rows={1}
+        value={value}
+        placeholder={placeholder}
+        enterKeyHint="done"
+        onChange={(e) => onChange(e.target.value.replace(/[\r\n]+/g, ' '))}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.preventDefault();
+          onKeyDown?.(e);
+        }}
+      />
+    </span>
+  );
+}
+
 function NomesNoCampo({ rotulo, valor, opcoes, escolher, vazio, depoisDoEnter }: ListaNoCampo) {
   const [texto, setTextoNaTela] = useState(valor);
   // o texto de agora também num ref: o sair do campo que vem logo depois do Enter guarda o escolhido, não o digitado
@@ -1142,7 +1167,7 @@ function NomesNoCampo({ rotulo, valor, opcoes, escolher, vazio, depoisDoEnter }:
   };
   return (
     <div className="escolha-nome nome-livre">
-      <input
+      <CampoQueQuebra
         className="nome-livre-campo"
         value={texto}
         placeholder={vazio}
@@ -1152,7 +1177,7 @@ function NomesNoCampo({ rotulo, valor, opcoes, escolher, vazio, depoisDoEnter }:
         aria-autocomplete="list"
         autoComplete="off"
         spellCheck={false}
-        onChange={(e) => (setTexto(e.target.value), setAberta(true), setMarcado(-1))}
+        onChange={(v) => (setTexto(v), setAberta(true), setMarcado(-1))}
         onBlur={() => guardar(agora.current)}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {

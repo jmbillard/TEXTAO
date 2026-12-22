@@ -57,7 +57,7 @@ const medir = () => {
   };
   celulas.forEach((c, i) => andar(c, i));
   // os campos de digitar (o nome da claquete): a caixa do próprio campo
-  claquete.querySelectorAll('.campo-c input:not([type=date])').forEach((el) => {
+  claquete.querySelectorAll('.campo-c :is(input:not([type=date]), textarea)').forEach((el) => {
     if (el.closest('[inert]')) return;
     const c = el.getBoundingClientRect();
     if (c.width > 1) textos.push({ celula: celulas.indexOf(el.closest('.campo-c')), x: c.left, y: c.top, r: c.right, b: c.bottom, t: `[${el.getAttribute('aria-label') || el.placeholder}]`, corpo: 0 });

@@ -31,7 +31,7 @@ const depoisDeUmQuadro = () =>
     await new Promise((ok) => requestAnimationFrame(() => ok(null)));
     await new Promise((ok) => setTimeout(ok, 0));
   });
-const campos = () => [...document.querySelectorAll<HTMLInputElement>('.claquete input')].map((c) => c.getAttribute('aria-label'));
+const campos = () => [...document.querySelectorAll<HTMLElement>('.claquete :is(input, textarea)')].map((c) => c.getAttribute('aria-label'));
 const rotulos = () => [...document.querySelectorAll('.claquete .campo-c > small')].map((s) => s.textContent);
 
 describe('a variante da claquete', () => {
@@ -82,10 +82,10 @@ describe('a ListaDeNomes no campo (o nome livre da claquete)', () => {
     registrarVocabulario({ programas: [], redatores: ['Ana Lima', 'Beto Souza'] });
     const guardados: string[] = [];
     montar({ variante: 'escrita', recolhida: false, alternar: () => {}, duracaoPalpite: false, mudarRedator: (r) => void guardados.push(r) });
-    const campo = document.querySelector<HTMLInputElement>('input[aria-label="Redator"]')!;
+    const campo = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Redator"]')!;
     const escrever = (texto: string) =>
       act(() => {
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(campo, texto);
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(campo, texto);
         campo.dispatchEvent(new Event('input', { bubbles: true }));
       });
     const enter = () => act(() => void campo.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));

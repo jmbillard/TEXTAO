@@ -261,7 +261,7 @@ async function noCelular(navegador, url, nome, { id, enviar, pedidos }) {
     }),
   );
   assert.deepEqual(alvos.filter((a) => !a.responde).map((a) => a.rotulo), [], `${nome}: toda linha da claquete responde no rótulo`);
-  await claquete.locator('input[aria-label="Claquete"]').fill(await claquete.locator('input[aria-label="Claquete"]').inputValue());
+  await claquete.locator('textarea[aria-label="Claquete"]').fill(await claquete.locator('textarea[aria-label="Claquete"]').inputValue());
   await cabeca.tap();
   await claqueteParada(p, { aberta: false });
   assert.equal(await camposAVista(), false, `${nome}: a cabeça recolhe a claquete`);
@@ -532,7 +532,7 @@ async function versoesEApelido(navegador, url, api) {
   VOCAB.pauta = [];
   await p.reload();
   await p.waitForFunction((c) => document.querySelector('.topo .trilha')?.textContent?.includes(c), `(${letra}AH)`, { timeout: 5000 });
-  assert.equal(await p.locator('.claquete input[aria-label="Claquete"]').inputValue(), claquete, 'a claquete da ficha continua a original');
+  assert.equal(await p.locator('.claquete textarea[aria-label="Claquete"]').inputValue(), claquete, 'a claquete da ficha continua a original');
   assert.equal(((await topo()).match(/\(/g) ?? []).length, 1, 'o código não aparece duas vezes');
 
   // dar um apelido clicando no título, como no card aberto (#240): o código continua no fim, uma vez só

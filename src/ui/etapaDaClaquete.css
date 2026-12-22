@@ -9,14 +9,16 @@
 .etapa-linha { position: relative; border-bottom: 1.5px solid var(--regua-forte); transition: border-color var(--rapido) var(--suave); }
 .etapa-linha:focus-within { border-bottom-color: var(--tinta2); }
 .etapa-linha-espelho,
-.etapa-linha-campo { box-sizing: border-box; width: 100%; height: 52px; padding: 0 6px; font: 400 22px/52px var(--sans); letter-spacing: 0; word-spacing: 0.5em; white-space: pre; }
-.etapa-linha-espelho { position: absolute; inset: 0; overflow: hidden; color: transparent; pointer-events: none; }
-.etapa-linha-campo { position: relative; display: block; border: 0; outline: 0; background: transparent; color: var(--tinta); caret-color: var(--tinta); }
+.etapa-linha-campo { box-sizing: border-box; width: 100%; margin: 0; padding: 8px 6px; font: 400 22px/36px var(--sans); letter-spacing: 0; word-spacing: 0.5em; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* quem dá a altura é o espelho: a linha comprida quebra e o campo cresce com ela (#631) */
+.etapa-linha-espelho { position: relative; color: transparent; pointer-events: none; }
+.etapa-linha-campo { position: absolute; inset: 0; height: 100%; display: block; overflow: hidden; resize: none; border: 0; outline: 0; background: transparent; color: var(--tinta); caret-color: var(--tinta); }
+.etapa-linha-exemplo { word-spacing: normal; }
 .etapa-linha-campo::placeholder { color: var(--tinta3); word-spacing: normal; }
 
 /* a pílula do termo lido, com respiro em volta (rodada 8): a sombra estende a pílula para os lados sem mexer no texto, e
    o espaço entre as palavras cresce, para as pílulas vizinhas não se encostarem */
-.etapa-linha-achado { --cor-da-pilula: color-mix(in srgb, var(--ultra) 16%, transparent); color: transparent; border-radius: 999px; background: var(--cor-da-pilula); box-shadow: -4px 0 0 3px var(--cor-da-pilula), 4px 0 0 3px var(--cor-da-pilula); }
+.etapa-linha-achado { --cor-da-pilula: color-mix(in srgb, var(--ultra) 16%, transparent); -webkit-box-decoration-break: clone; box-decoration-break: clone; color: transparent; border-radius: 999px; background: var(--cor-da-pilula); box-shadow: -4px 0 0 3px var(--cor-da-pilula), 4px 0 0 3px var(--cor-da-pilula); }
 .etapa-linha-achado[data-campo='duracao'] { --cor-da-pilula: color-mix(in srgb, var(--edicao) 18%, transparent); }
 .etapa-linha-achado:is([data-campo='redator'], [data-campo='praca'], [data-campo='data'], [data-campo='selo'], [data-campo='claquete']) { --cor-da-pilula: color-mix(in srgb, var(--tinta) 10%, transparent); }
 .etapa-linha-achado[data-trocado] { background: none; box-shadow: none; text-decoration: line-through 1.5px; text-decoration-color: var(--tinta3); }

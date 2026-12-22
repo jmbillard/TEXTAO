@@ -107,7 +107,7 @@ const contrasteNaPagina = () => {
     t.remove();
     return c;
   })();
-  const nome = document.querySelector('.claquete input[aria-label="Claquete"]');
+  const nome = document.querySelector('.claquete textarea[aria-label="Claquete"]');
   return {
     loc: loc ? razao(getComputedStyle(loc).color, fundo(loc.closest('.folha'))) : null,
     nome: nome ? razao(getComputedStyle(nome).color, fundo(nome)) : null,
