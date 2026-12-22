@@ -38,7 +38,7 @@ const aVista = (p) =>
 const parar = (p) => p.waitForTimeout(900);
 
 const dock = (p) => p.locator('aside[aria-label="Ver e mostrar"]');
-const lista = (p, nome) => dock(p).locator(`[aria-label="As listas ao lado da folha"] button[aria-label$=" ${nome}"]`).first();
+const lista = (p, nome) => dock(p).locator('[aria-label="As listas ao lado da folha"]').getByRole('button', { name: nome, exact: true });
 
 function conferencia() {
   const falhas = [];
