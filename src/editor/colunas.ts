@@ -23,8 +23,8 @@ import { DURACAO_DA_TROCA } from '../modelo/trocaDaFolha';
    #460: cada grupo é uma divisão, e a divisão nova nasce onde se pede (a "Nova divisão aqui", o Ctrl+Shift+Enter e o
    Alt+clique): o trecho guarda a `divisao`, e o vídeo e o áudio começam juntos nele. O Enter desce a linha dentro da
    célula; a célula vazia aceita o clique, e o trecho que nasce ali fica na coluna dela até o cursor sair. O menu
-   cruzado escreve do outro lado, na mesma altura, e o TC da sonora aparece no vídeo da linha, na altura da linha da
-   sonora em que ele está.
+   cruzado escreve do outro lado, na mesma altura, e, na Folha, o TC da sonora aparece no vídeo da linha, na altura da
+   linha da sonora em que ele está (na tela, ele fica inteiro na fala: B-S9, a auditoria de 22/12/2026).
 
    Dentro da divisão, cada lado é uma pilha de trechos, e cada trecho pode guardar um degrau (`degrau`): as alturas do
    outro lado que ele pula para começar ao lado do trecho que está ali. O menu cruzado, o "Mover para" e o clique numa
@@ -176,6 +176,8 @@ function decorar(state: EditorState, ativo: boolean): Estado {
  */
 export function alinharOsTcs(dom: HTMLElement) {
   const tcs = [...dom.querySelectorAll<HTMLElement>(':scope > .tc-no-video')];
+  // fora da Folha, o TC fica só na fala (B-S9): nada a alinhar
+  if (tcs[0] && !tcs[0].offsetParent) return;
   if (getComputedStyle(dom).display !== 'grid') {
     for (const w of tcs) for (const l of w.querySelectorAll<HTMLElement>(':scope > .tc-no-video-linha')) l.style.top = '';
     return;

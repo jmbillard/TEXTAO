@@ -4,14 +4,15 @@
 // fictícios. Nas colunas: o clique direito num áudio oferece "Mover para o vídeo", "Nova divisão aqui" e o grupo "No
 // vídeo desta linha", que cria a Edição do lado, na mesma altura; "Marcar como arte" no áudio leva o selecionado do
 // áudio para uma arte no vídeo, na mesma altura; o Alt+clique no texto parte a divisão ali (o vídeo e o áudio começam
-// juntos); a célula vazia aceita o clique, abre a escolha do tipo ao escrever e o Tab confirma; o TC da sonora aparece
-// inteiro no vídeo da mesma linha. Claro e escuro, sem "unha" e sem ✓ verde.
+// juntos); a célula vazia aceita o clique, abre a escolha do tipo ao escrever e o Tab confirma; na tela, o TC da sonora
+// fica inteiro no selo da fala, e só a Folha o leva ao vídeo da mesma linha (B-S9). Claro e escuro, sem "unha" e sem ✓
+// verde.
 //
 // A F9b do #460: a 1440 px, nas colunas, a folha não guarda a margem dos comentários (o áudio fica com a largura); o
-// trecho criado do outro lado pula as alturas (o degrau) e fica ligado à origem pela marca do elo; cada TC fica na
-// altura da linha da sua sonora; o que mudou de coluna fica com o "?"; a seleção que começa no áudio fica no áudio (o
-// Ctrl+U marca cada pedaço); a seleção curta no áudio sugere "Criar arte no vídeo?". No celular (390 px), o TC aparece
-// no vídeo, em cima da fala; deitado (844×390), as duas colunas, com o TC na margem.
+// trecho criado do outro lado pula as alturas (o degrau) e fica ligado à origem pela marca do elo; o que mudou de coluna
+// fica com o "?"; a seleção que começa no áudio fica no áudio (o
+// Ctrl+U marca cada pedaço); a seleção curta no áudio sugere "Criar arte no vídeo?". No celular (390 px), o texto
+// corrido; deitado (844×390), as duas colunas, com o TC inteiro na fala.
 //
 // Com CAPTURAS=pasta, grava as capturas (densidade 2) a 1440 px, a 390 e a 844×390, no claro e no escuro.
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) PARTE=divisoes npm run e2e:escrita
@@ -74,15 +75,17 @@ async function cliqueDireitoEm(pg, comeco) {
   await pg.waitForSelector('.menu-da-folha');
   await pg.waitForTimeout(200);
 }
-/** Cada TC do vídeo e o relógio dele na fala: o meio de um e do outro, na tela. */
-const tcsEPares = (pg) =>
-  pg.evaluate(() =>
-    [...document.querySelectorAll('.tc-no-video .ficha-do-texto[data-par]')].map((f) => {
-      const r = f.getBoundingClientRect();
-      const relogio = document.querySelector(`.tc-no-video-ja[data-par="${CSS.escape(f.dataset.par)}"]`).getBoundingClientRect();
-      return { tc: f.textContent, meio: r.top + r.height / 2, relogio: relogio.top + relogio.height / 2, x: r.left, visivel: r.width > 0 };
-    }),
-  );
+/** Na tela (fora da Folha), os TCs das sonoras ficam inteiros no selo da fala, e nenhum na margem do vídeo (B-S9). */
+async function tcNaFala(pg, onde) {
+  const tcs = await pg.evaluate(() => ({
+    naMargem: [...document.querySelectorAll('.tc-no-video')].filter((w) => w.getBoundingClientRect().width > 0).length,
+    naFala: [...document.querySelectorAll('.texto-escrita > p[data-tipo="sonora"] .tc-no-video-ja')].map((f) => ({ tc: f.textContent, tamanho: getComputedStyle(f).fontSize, largura: Math.round(f.getBoundingClientRect().width) })),
+  }));
+  assert.equal(tcs.naMargem, 0, `${onde}: nenhum TC na margem do vídeo (${JSON.stringify(tcs)})`);
+  // o selo mostra o TC como foi escrito, igual ao do texto corrido
+  assert.deepEqual(tcs.naFala.map((t) => t.tc), ['(Cap.77/bl03) 03.59', '(Cap.78/bl01) 12.20'], `${onde}: os TCs na fala`);
+  assert.ok(tcs.naFala.every((t) => t.tamanho !== '0px' && t.largura > 50), `${onde}: cada TC inteiro, com o número (${JSON.stringify(tcs.naFala)})`);
+}
 /** O editor da folha, para pôr o cursor ou a seleção num texto. */
 const selecionar = (pg, comeco, tamanho = 0) =>
   pg.evaluate(
@@ -119,18 +122,12 @@ async function rodada(navegador, url, id, tema) {
   await pg.waitForSelector('.texto-escrita[data-visao="colunas"] > p[data-coluna]');
   await pg.waitForTimeout(500);
 
-  // o TC da sonora, inteiro, no vídeo da mesma linha
-  const tc = await pg.locator('.tc-no-video').first().evaluate((w) => ({ coluna: w.dataset.coluna, tc: w.querySelector('.ficha-do-texto').textContent, origem: w.querySelector('small')?.textContent, x: w.getBoundingClientRect().left }));
-  const sonora = await caixaDe(pg, '(Cap.77');
-  assert.deepEqual({ coluna: tc.coluna, tc: tc.tc, origem: tc.origem }, { coluna: 'video', tc: '00:03:59:00', origem: 'Cap.77/bl03' });
-  assert.ok(tc.x < sonora.x, 'o TC fica no vídeo, à esquerda da sonora');
+  // B-S9 (a auditoria de 22/12/2026): na tela, o TC da sonora fica inteiro no selo da fala, não na margem do vídeo
+  // (lá, ele parecia da arte ao lado)
+  await tcNaFala(pg, '1440');
   // o vídeo na metade, arredondado para baixo na entrelinha (30 px), como no protótipo
   const larguras = await pg.evaluate(() => getComputedStyle(document.querySelector('.texto-escrita')).gridTemplateColumns.split(' ').map(parseFloat));
   assert.ok(larguras[0] % 30 === 0 && larguras[0] <= larguras[1] && larguras[1] - larguras[0] < 60, `o vídeo na metade, em entrelinhas: ${larguras}`);
-  // na fala fica só o relógio
-  const naFala = await pg.locator('.texto-escrita > p[data-tipo="sonora"] .tc-no-video-ja').first().evaluate((f) => ({ ficha: f.classList.contains('ficha-do-texto'), tamanho: getComputedStyle(f).fontSize, largura: f.getBoundingClientRect().width }));
-  assert.deepEqual({ ficha: naFala.ficha, tamanho: naFala.tamanho }, { ficha: true, tamanho: '0px' }, 'o TC some da fala');
-  assert.ok(naFala.largura > 10 && naFala.largura < 30, `fica o relógio: ${naFala.largura}`);
   // os comentários (F9b): nas colunas, a folha não guarda a margem dos balões, e o áudio fica com a largura
   const margem = await pg.evaluate(() => ({
     corpo: parseFloat(getComputedStyle(document.querySelector('.folha-escrita-corpo')).paddingRight),
@@ -140,14 +137,7 @@ async function rodada(navegador, url, id, tema) {
   assert.equal(margem.corpo, 0, `sem a margem dos comentários nas colunas: ${JSON.stringify(margem)}`);
   assert.ok(margem.audio > 300, `o áudio com a largura (eram 210 px com a margem): ${margem.audio}`);
   assert.ok(!margem.comentarios.includes(' larga'), `os balões abrem por cima: ${margem.comentarios}`);
-  // cada TC na altura da linha da sonora dele (o meio do TC no meio do relógio da fala)
-  const tcs = await tcsEPares(pg);
-  assert.deepEqual(tcs.map((t) => t.tc), ['00:03:59:00', '00:12:20:00']);
-  for (const t of tcs) assert.ok(Math.abs(t.meio - t.relogio) <= 3 || t.meio > t.relogio, `o TC na linha da sonora: ${JSON.stringify(t)}`);
-  assert.ok(Math.abs(tcs[1].meio - tcs[1].relogio) <= 3, `o TC do meio da fala, na linha dele: ${JSON.stringify(tcs[1])}`);
-  const arlindo = await caixaDe(pg, 'Seu Arlindo');
-  assert.ok(tcs[1].meio > arlindo.y + 30, 'o segundo TC desce até a linha do meio da fala');
-  console.log(`  ✔ ${tema}: a 1440, as colunas sem a margem dos comentários; cada TC na linha da sua sonora`);
+  console.log(`  ✔ ${tema}: a 1440, as colunas sem a margem dos comentários; cada TC inteiro na fala`);
   await capturar(pg, `01-colunas-1440-${tema}`);
 
   // a Folha em colunas: o vídeo mais largo (11 para 9) e o TC à esquerda do vídeo da mesma linha
@@ -164,6 +154,9 @@ async function rodada(navegador, url, id, tema) {
   assert.ok(Math.abs(folha.cols[0] / folha.cols[1] - 11 / 9) < 0.05, `a Folha em 11 para 9: ${folha.cols}`);
   assert.ok(folha.visivel && folha.tc === '00:03:59:00', `o TC no vídeo, na Folha: ${JSON.stringify(folha)}`);
   assert.ok(folha.x < folha.fala, 'o TC fica no vídeo, à esquerda da fala');
+  // na Folha, na fala fica só o relógio
+  const naFala = await pg.locator('.texto-escrita > p[data-tipo="sonora"] .tc-no-video-ja').first().evaluate((f) => getComputedStyle(f).fontSize);
+  assert.equal(naFala, '0px', 'na Folha, o TC sai da fala');
   await capturar(pg, `05-folha-colunas-1440-${tema}`);
   await pg.keyboard.press('Control+Shift+L');
   await pg.waitForSelector('.folha-escrita:not(.modo-folha)');
@@ -351,22 +344,15 @@ async function rodadaPequena(navegador, url, id, tema, largura, altura) {
   await pg.waitForSelector('.texto-escrita[data-visao="colunas"] > p[data-coluna]');
   await pg.waitForTimeout(600);
   const grade = await pg.evaluate(() => getComputedStyle(document.querySelector('.texto-escrita')).display);
-  const tcs = await tcsEPares(pg);
-  assert.deepEqual(tcs.map((t) => t.tc), ['00:03:59:00', '00:12:20:00'], `${nome}: os TCs no vídeo`);
-  assert.ok(tcs.every((t) => t.visivel), `${nome}: os TCs à vista`);
-  const relogio = await pg.locator('.texto-escrita > p[data-tipo="sonora"] .tc-no-video-ja').first().evaluate((f) => getComputedStyle(f).fontSize);
-  assert.equal(relogio, '0px', `${nome}: na fala, só o relógio`);
   assert.equal(grade, 'grid', 'deitado, as duas colunas');
-  const zelia = await caixaDe(pg, '(Cap.77');
-  assert.ok(tcs[0].x < zelia.x, 'o TC na margem do vídeo');
-  for (const t of tcs) assert.ok(Math.abs(t.meio - t.relogio) <= 3 || t.meio > t.relogio, `o TC na linha da sonora: ${JSON.stringify(t)}`);
+  await tcNaFala(pg, nome);
   await semUnha(pg, `as colunas a ${nome}`);
   await capturar(pg, `10-colunas-${nome}-${tema}`);
   await pg.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await pg.locator('.texto-escrita > p', { hasText: '(Cap.77' }).first().evaluate((x) => x.scrollIntoView({ block: 'center' }));
   await pg.waitForTimeout(300);
   await capturar(pg, `11-colunas-tc-${nome}-${tema}`);
-  console.log(`  ✔ ${tema}: a ${nome}, o TC no vídeo e as duas colunas`);
+  console.log(`  ✔ ${tema}: a ${nome}, o TC inteiro na fala e as duas colunas`);
   assert.deepEqual(erros, []);
   await ctx.close();
 }
