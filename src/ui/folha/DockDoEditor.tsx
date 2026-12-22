@@ -116,6 +116,7 @@ export function DockDoEditor() {
 
   // no celular de pé (a faixa) não há workspaces, folhas nem colunas: só o que se usa escrevendo (Jean, 19/12)
   const naFaixa = forma === 'faixa';
+  const materialAberto = !escondidas.has('arquivos') && !recolhidas.has('arquivos');
   const larga = forma === 'aberta';
   const secoes: SecaoDaDock[] = [
     ...(naFaixa
@@ -170,7 +171,7 @@ export function DockDoEditor() {
             id: 'material',
             conteudo: (
               <GrupoDaDock>
-                <BotaoDaDock icone="pasta" nome="Material" dica="Ir ao Material, embaixo do texto" aberto={!escondidas.has('arquivos') && !recolhidas.has('arquivos')} suave ligado={!escondidas.has('arquivos') && !recolhidas.has('arquivos')} alternar={() => listas.abrir('arquivos')} />
+                <BotaoDaDock icone="pasta" nome="Material" dica="Ir ao Material, embaixo do texto" aberto={materialAberto} suave ligado={materialAberto} alternar={() => listas.abrir('arquivos')} />
               </GrupoDaDock>
             ),
           },
