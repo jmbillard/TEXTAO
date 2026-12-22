@@ -13,7 +13,7 @@ import { ListaDaPauta, MesaDaPauta, RecadoDoDia } from './MesaDaPauta';
 import { DiaAbertoDaPauta, DiaFechadoDaPauta } from './PautaNaSanfona';
 import { ParaEscalarNaPauta } from './ParaEscalarNaPauta';
 import { SanfonaDaSemana } from './SanfonaDaSemana';
-import { Interruptor, Marca, NadaNaBusca, useSaida } from './pecas';
+import { FalhaDaLeitura, Interruptor, Marca, NadaNaBusca, useSaida } from './pecas';
 import { useDeslize, Vagas } from './vagas';
 import { periodoPorExtenso, posicaoNaContagem } from './fila';
 import { Periodo, useContagemDoPeriodo, useEsmaeceAoMudar, useSentidoDaTroca, VoltarParaHoje } from './topoDaAgenda';
@@ -383,12 +383,9 @@ export function Pauta({ semana, dia, irPara, voltar, topo, volta, montar }: Prop
             {!falha && <SobreALeitura leitura={lidaNaTela} />}
             <AchadosDaBusca termo={busca} linhas={lidas} hoje={hoje} irPara={irPara} abrir={abrir} />
             {falha ? (
-              <p className="pauta-falha" role="alert">
-                {falha}{' '}
-                <button className="botao-texto" onClick={tentar}>
-                  Tentar de novo
-                </button>
-              </p>
+              <FalhaDaLeitura className="pauta-falha" tentar={tentar}>
+                {falha}
+              </FalhaDaLeitura>
             ) : (
               <CorpoDaPauta segunda={segunda} pedido={dia} semanas={semanas} hoje={hoje} irPara={irPara} abrir={abrir} aoMostrar={setNaTela} busca={busca} reler={reler} />
             )}

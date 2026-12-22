@@ -124,6 +124,7 @@ import {
   ConviteDeArrastar,
   DivisoriaRecolhivel,
   EscolhaDeNome,
+  FalhaDaLeitura,
   ListaDeNomes,
   Interruptor,
   Marca,
@@ -1667,6 +1668,7 @@ export const VITRINE: Record<string, NaVitrine> = {
 
   // ---------------------------------------------------------------- avisos
   CartaoDeAviso: { grupo: 'avisos', variacoes: [v('o recado', () => <CartaoDeAviso rotulo="Recado do dia">A ilha 3 fica fechada à tarde.</CartaoDeAviso>, { largo: true })] },
+  FalhaDaLeitura: { grupo: 'avisos', variacoes: [v('a Fila', () => <FalhaDaLeitura tentar={() => {}}>Não deu para ler a Fila.</FalhaDaLeitura>), v('o erro do servidor', () => <FalhaDaLeitura tentar={() => {}}>O Teable não respondeu. A Pauta volta quando ele voltar.</FalhaDaLeitura>)] },
   Vazio: { grupo: 'avisos', variacoes: [v('normal', () => <Vazio>Nada por aqui.</Vazio>), v('pequeno', () => <Vazio pequeno>Sem artes.</Vazio>)] },
   CaixinhaDoDesfazer: {
     grupo: 'avisos',

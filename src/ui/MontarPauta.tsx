@@ -16,7 +16,7 @@ import { CampoDaIlha } from './CampoDaIlha';
 import type { Ilha } from '../modelo/ilhas';
 import { Icone } from './icones';
 import { CaixinhaDoDesfazer } from './desfazer';
-import { BotaoDeIncluir, BotaoDeVoltar, CartaoDeAviso, Marca, NadaNaBusca, RelativoAMao } from './pecas';
+import { BotaoDeIncluir, BotaoDeVoltar, CartaoDeAviso, FalhaDaLeitura, Marca, NadaNaBusca, RelativoAMao } from './pecas';
 import { ConferirODia, DiaPublicado, FaixaDaPublicacao } from './ConferirPauta';
 import { AusenciasDoDia } from './AusenciasDaPauta';
 import { ColarDaPlanilha, type ColadoParaAplicar } from './ColarDaPlanilha';
@@ -777,12 +777,9 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
         {/* a semana lado a lado com a planilha (#133): as diferenças com a foto do mesmo dia */}
         {atual && <LadoALado dados={atual} posicoes={posicoes} foraNoDia={foraNoDia ?? []} />}
         {falha ? (
-          <p className="pauta-falha" role="alert">
-            {falha}{' '}
-            <button className="botao-texto" onClick={() => carregar()}>
-              Tentar de novo
-            </button>
-          </p>
+          <FalhaDaLeitura className="pauta-falha" tentar={() => carregar()}>
+            {falha}
+          </FalhaDaLeitura>
         ) : !atual ? (
           <p className="pauta-lendo">Lendo o rascunho…</p>
         ) : (
