@@ -230,6 +230,9 @@ function Ficha({ r, andamento, nova, ordem, prioridade, abrir, acoes, agora, eu,
   const quem = ocupada ? agora[0] : r.revisadoPor;
   // a folha de quem está revisando cobre só as linhas de cima (sem a do Trello): a principal, a versão, a produção e as pendências
   const avisoTrello = r.trello?.estado === 'enviando' || r.trello?.estado === 'erro';
+  // no celular (#631), a conta das artes vai na linha do programa, e a claquete fica com a largura toda
+  const celular = useTelaDeCelular();
+  const conta = <Contagem conta={contaNaFila(r, andamento)} traco={ordem} desenhar={nova && terminou} circular={ordem === 0 && revisar.length > 0} />;
   const comPendencias = revisar.length > 0 || (!r.meta.programa && !!cadastrarAtracao) || avisoTrello;
   const linhasDaFolha = 1 + (versao ? 1 : 0) + (np && producao && !versao ? 1 : 0) + (comPendencias ? 1 : 0);
   return (
@@ -277,6 +280,7 @@ function Ficha({ r, andamento, nova, ordem, prioridade, abrir, acoes, agora, eu,
           )}
         </b>
         <span className="some">
+          {celular && <span className="ficha-conta-na-linha">{conta}</span>}
           {r.meta.programa || 'atração não reconhecida'}
           {r.meta.praca && <span className="ficha-praca">{r.meta.praca}</span>}
           {r.meta.dataExibicao ? ` · ${textoDaExibicao(r.meta.claquete, r.meta.dataExibicao)}` : r.meta.dataAConfirmar ? ' · data a confirmar' : ' · sem data'}
@@ -307,9 +311,7 @@ function Ficha({ r, andamento, nova, ordem, prioridade, abrir, acoes, agora, eu,
           editor: {!semEditor ? editor : <Duvida semente={r.id + 'e'} rotulo="o editor não está na pauta" />}
         </small>
       </span>
-      <span className="ficha-artes some">
-        <Contagem conta={contaNaFila(r, andamento)} traco={ordem} desenhar={nova && terminou} circular={ordem === 0 && revisar.length > 0} />
-      </span>
+      {!celular && <span className="ficha-artes some">{conta}</span>}
       <span className="ficha-acoes some">
         {acoes}
         {versao ? (

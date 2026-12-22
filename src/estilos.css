@@ -1263,7 +1263,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .ficha-marca.revisar { background: var(--falta-fundo); color: var(--falta); }
 .ficha-marca.erro { background: color-mix(in srgb, var(--perigo) 14%, var(--papel)); color: var(--perigo); }
 .ficha-claquete { border: 0; background: none; padding: 2px 0; text-align: left; min-width: 0; display: flex; flex-direction: column; gap: 1px; color: inherit; border-radius: 8px; }
-.ficha-claquete b { font: 600 16px/1.35 var(--mono); letter-spacing: 0.01em; overflow-wrap: anywhere; min-height: 1.35em; }
+.ficha-claquete > b { font: 600 16px/1.35 var(--mono); letter-spacing: 0.01em; overflow-wrap: anywhere; min-height: 1.35em; }
 .ficha-claquete > span { font-size: 13px; color: var(--tinta2); }
 .ficha-praca { display: inline-block; font: 600 11px var(--sans); padding: 1px 8px; border-radius: 999px; background: var(--tinta); color: var(--papel); margin-left: 6px; vertical-align: 1px; }
 .ficha-escrito { display: inline-block; font: 600 11px var(--sans); padding: 1px 8px; border-radius: 999px; background: var(--ultra-suave); color: var(--ultra-tinta); margin-left: 6px; vertical-align: 1px; }
@@ -1413,7 +1413,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 }
 .ficha.ocupada .orelha i { opacity: 1; }
 
-.ficha-claquete b { position: relative; align-self: flex-start; max-width: 100%; }
+.ficha-claquete > b { position: relative; align-self: flex-start; max-width: 100%; }
 .claquete-alvo { position: relative; }
 .claquete-texto { background: linear-gradient(var(--grifo, transparent), var(--grifo, transparent)) no-repeat 0 0 / 0% 100%; -webkit-box-decoration-break: clone; box-decoration-break: clone; border-radius: 2px; }
 .ficha.ocupada .claquete-texto { --grifo: color-mix(in srgb, var(--cor) 24%, transparent); animation: selecionar-claquete 0.88s 0.32s cubic-bezier(0.45, 0, 0.3, 1) forwards; }
@@ -1460,7 +1460,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 
 /* ficha enquanto um PDF digitalizado é lido */
 .ficha.lendo { grid-template-columns: 24px minmax(0, 1fr); border-style: dashed; background: color-mix(in srgb, var(--papel) 70%, transparent); }
-.ficha.lendo .ficha-claquete b { color: var(--tinta2); }
+.ficha.lendo .ficha-claquete > b { color: var(--tinta2); }
 .ficha-marca.lendo { border: 2px solid var(--regua-forte); border-top-color: var(--ultra); animation: girar 0.9s linear infinite; background: none; }
 @keyframes girar { to { transform: rotate(360deg); } }
 
@@ -3273,14 +3273,16 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .dia-topo { padding: 0 2px 8px; gap: 2px 10px; }
   .dia-topo h3 { font-size: 21px; gap: 8px; }
   .dia-topo h3 span { font-size: 13px; }
-  .ficha { grid-template-columns: 22px minmax(0, 1fr) auto; grid-template-areas: 'marca claquete artes' '. gente gente' '. pend acoes'; align-items: start; gap: 4px 10px; padding: 14px 12px 12px 14px; }
+  .ficha { grid-template-columns: 22px minmax(0, 1fr) auto; grid-template-areas: 'marca claquete claquete' '. gente gente' '. pend acoes'; align-items: start; gap: 4px 10px; padding: 14px 12px 12px 14px; }
   .ficha-marca { grid-area: marca; margin-top: 2px; }
   .ficha-claquete { grid-area: claquete; padding: 0; min-height: 44px; }
-  .ficha-claquete b { font-size: 16.5px; }
+  .ficha-claquete > b { font-size: 16.5px; }
   .ficha-claquete > span { font-size: 12.5px; }
-  .ficha-artes { grid-area: artes; margin: -6px -4px 0 0; }
-  .contagem { height: 40px; padding: 2px 14px 0; font-size: 19px; }
-  .contagem em { font-size: 15px; }
+  /* a claquete quebra inteira (#631), também o pedaço sem sublinhado, e a conta das artes fica na linha do programa */
+  .ficha-claquete .seg { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+  .ficha-conta-na-linha { float: right; margin: -5px -6px 0 4px; }
+  .contagem { height: 32px; padding: 6px 8px 0; font-size: 17px; }
+  .contagem em { font-size: 13.5px; }
   .ficha-gente { grid-area: gente; flex-direction: row; flex-wrap: wrap; gap: 0 12px; font-size: 12.5px; color: var(--tinta2); }
   .ficha-gente .rotulo-gente, .ficha-gente small { font-size: 12px; }
   .ficha-pendencias { grid-area: pend; align-self: center; padding-top: 4px; }
