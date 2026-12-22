@@ -31,8 +31,9 @@ export function Claquete({ dados, escrita, revisao }: { dados: DadosClaquete } &
  * A moldura das duas claquetes: a ripa, a cabeça que recolhe, o nome e o resumo; os campos são de cada uma. O nome vai
  * na cabeça no computador e, no celular, é o primeiro campo ("Claquete").
  * @param nomeNoCelular o nome no campo do celular, quando ele muda de cara ali (sem ele, o mesmo da cabeça)
+ * @param titulo no celular, o que a cabeça recolhida diz quando o resumo está vazio (#631)
  */
-function MolduraDaClaquete({ classe, variante, recolhida, alternar, resumo, nome, nomeNoCelular = nome, camposRef, children }: { classe: string; variante?: VarianteDaClaquete; recolhida: boolean; /** sem ele (a etapa), a claquete fica sempre aberta */ alternar?: () => void; resumo: string; nome: ReactNode; nomeNoCelular?: ReactNode; /** os campos, para quem procura um deles (o campo pedido) */ camposRef?: RefObject<HTMLDivElement | null>; children: ReactNode }) {
+function MolduraDaClaquete({ classe, variante, recolhida, alternar, resumo, titulo, nome, nomeNoCelular = nome, camposRef, children }: { classe: string; variante?: VarianteDaClaquete; recolhida: boolean; /** sem ele (a etapa), a claquete fica sempre aberta */ alternar?: () => void; resumo: string; titulo: string; nome: ReactNode; nomeNoCelular?: ReactNode; /** os campos, para quem procura um deles (o campo pedido) */ camposRef?: RefObject<HTMLDivElement | null>; children: ReactNode }) {
   const celular = useTelaDeCelular();
   const campos = useId();
   return (
@@ -42,7 +43,7 @@ function MolduraDaClaquete({ classe, variante, recolhida, alternar, resumo, nome
         <div className="campo-c nome">
           <button type="button" className="claquete-cabeca" aria-expanded={!recolhida} aria-controls={campos} onClick={alternar}>
             <small>Claquete</small>
-            {celular && <span className="claquete-resumo-na-cabeca">{recolhida ? resumo : ''}</span>}
+            {celular && <span className="claquete-resumo-na-cabeca">{recolhida ? resumo || titulo : ''}</span>}
             <Icone nome="baixo" tam={14} traco={2.2} />
           </button>
           {!celular && <span className="claquete-nome">{nome}</span>}
@@ -128,7 +129,7 @@ function ClaqueteDaRevisao({ dados, recolhida, alternar, mudar, redator, cadastr
     />
   );
   return (
-    <MolduraDaClaquete classe="claquete-da-revisao" recolhida={recolhida} alternar={alternar} resumo={resumo} nome={nome}>
+    <MolduraDaClaquete classe="claquete-da-revisao" recolhida={recolhida} alternar={alternar} resumo={resumo} titulo={dados.claquete ?? ''} nome={nome}>
       <div className="campo-c largo" inert={travar}>
         <small>Exibição</small>
         <span className="campo-data">
@@ -356,6 +357,7 @@ function ClaqueteDaEscrita({ dados, escrita }: { dados: DadosClaquete; escrita: 
       recolhida={recolhida}
       alternar={alternar}
       resumo={resumo}
+      titulo={claqueteDaAtracao?.para || nome || 'escreva no título'}
       nome={nomeNaCabeca}
       nomeNoCelular={
         campo ? (
