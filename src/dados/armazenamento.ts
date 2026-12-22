@@ -1543,6 +1543,8 @@ export interface UltimoEnvio {
   roteiro: Roteiro;
   comenta: boolean;
   escreve: boolean;
+  /** #621: grava os trechos da Decupagem (quem escreve no roteiro e a edição dele) */
+  decupa: boolean;
   /** #460: há um texto novo em aprovação, que chega à edição quando for aprovado */
   emAprovacao?: boolean;
 }
@@ -1557,7 +1559,7 @@ export const agirNaAprovacao = (id: string, acao: AcaoDaAprovacao, motivo = '', 
 export const lerAprovacao = (id: string) => pedir<{ aprovacao: AprovacaoDoRoteiro | null; podeAprovar: boolean; leitura?: LeituraDoAprovador | null }>(`/api/roteiros-escritos/${encodeURIComponent(id)}/aprovacao`);
 export const lerUltimoEnvio = (id: string) => pedir<UltimoEnvio>(`/api/roteiros-escritos/${encodeURIComponent(id)}/ultimo-envio`);
 /** #621: as mudanças nos trechos da Decupagem pela edição (o envio, sem sala), na ordem; devolve os trechos guardados
-    depois delas. Só quem escreve no roteiro grava. */
+    depois delas. Grava quem escreve no roteiro e a edição dele. */
 export const gravarOsTrechos = (id: string, mudancas: readonly MudancaNosTrechos[]) =>
   pedir<{ decupagem: TrechoDaDecupagem[] }>(`/api/roteiros-escritos/${encodeURIComponent(id)}/decupagem`, { method: 'POST', body: JSON.stringify({ mudancas }) }).then((r) => r.decupagem);
 /** O que o Enviar devolve: a cópia do envio que entrou na fila, o envio e o escrito como ficou. */

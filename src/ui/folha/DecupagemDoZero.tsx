@@ -79,7 +79,7 @@ export function DecupagemDoZero() {
   const { artigo, editor, workspace, busca, escreve, meta, mudarTrechos } = useFolha();
   const naDecupagem = workspace === 'decupagem';
   // #617: quem só lê vê os trechos guardados, sem marcar nem mudar (o servidor não guardaria); #621: a edição pela
-  // Pauta não escreve na folha, mas grava os trechos (o `mudarTrechos`) para quem escreve no roteiro
+  // Pauta não escreve na folha, mas grava os trechos (o `mudarTrechos`) para quem escreve no roteiro e para a edição dele
   const podeMarcar = escreve || !!mudarTrechos;
   const editorDaFolha = () => (editor.isDestroyed ? null : editor);
   const raiz = useRef<HTMLElement>(null);

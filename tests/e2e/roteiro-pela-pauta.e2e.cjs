@@ -12,9 +12,10 @@
 //   roteiro escrito (a autora vê pela API). O "Pauta" da barra volta à Pauta do mesmo dia.
 // - A chefe pela Pauta: o mesmo envio, com "O texto de agora", que leva à folha de escrita. Ela escreve no roteiro: pela
 //   Decupagem do envio, marca, aproveita, descarta, anota e apaga trechos, que ficam guardados no roteiro (#621) e
-//   continuam lá ao reabrir o envio e no texto de agora; a Eva, que só lê, não marca.
+//   continuam lá ao reabrir o envio e no texto de agora. A Eva, a editora da Sinfonia na Pauta, só lê o texto, mas marca
+//   e apaga um trecho pelo envio, guardado no roteiro.
 // - No celular: a ficha e o envio, sem rolar para o lado. Claro e escuro, sem "unha" e sem ✓ verde.
-// - O roteiro anexado pela redação (#228), a Festa: a porta do roteiro da ficha (#408: o "abrir a revisão" no pé do texto) abre o roteiro só para ler, com a folha
+// - O roteiro anexado pela redação (#228), a Festa, aberto pelo Leo (designer): a porta do roteiro da ficha (#408: o "abrir a revisão" no pé do texto) abre o roteiro só para ler, com a folha
 //   no centro (no computador, no tablet e no celular), o botão do original (Marcações | Original, o mesmo da revisão) e a
 //   lateral à esquerda: a lista das artes que recolhe, os caminhos da arte (o copiar e a troca Windows / Mac) e os
 //   blocos de decupagem (cada timecode com o copiar; o clique leva à linha). O voltar diz "Pauta" e volta ao mesmo dia,
@@ -42,6 +43,10 @@ try {
 
 const CHEFE = 'chefe.ficticia@exemplo.com';
 const EVA = 'eva.manha@exemplo.com';
+// quem abre o roteiro anexado: uma designer, que revisa. A Eva, desde que é a editora da Sinfonia pelo cadastro (#621),
+// abre o anexado só para ler, e a folha só de leitura que abre antes de quem escreve chega vazia (o B-F1 da auditoria,
+// em correção à parte)
+const LEO = 'leo.vidal@exemplo.com';
 const CAPTURAS = process.env.CAPTURAS || '';
 const VOCAB = { programas: [], redatores: [], editores: [], pauta: [] };
 const ID = 'escrito-sinfonia-e2e';
@@ -200,10 +205,19 @@ async function aEdicaoPelaPauta(navegador, url, api, tema) {
   // o último envio (#460: o último aprovado): em leitura, no texto corrido, com a linha da edição; as colunas a um clique
   await noEnvio(p);
   assert.equal(new URL(p.url()).hash, `#/roteiros/${ID}/envio`);
-  // #621: quem só lê vê a Decupagem sem marcar (nem entrada e saída, nem Aproveitar)
+  // #621: a Eva é a editora da Sinfonia na Pauta: marca um trecho pela Decupagem do envio, e ele fica guardado no
+  // roteiro; depois ela o apaga (a chefe marca os dela adiante)
   if (tema === 'light') {
     await abrirADecupagem(p);
-    assert.equal(await p.locator('.decup-io, .decup-acoes').count(), 0, 'quem só lê não marca trechos');
+    await p.getByLabel('TC de entrada').fill('300');
+    await p.getByLabel('TC de entrada').press('Enter');
+    await p.getByLabel('TC de saída').fill('700');
+    await p.getByLabel('TC de saída').press('Enter');
+    await p.locator('.decup-acoes').getByRole('button', { name: /Aproveitar/ }).click();
+    await p.locator('.decup-trecho .decup-nota').first().fill('a ponte da Sé');
+    await guardadosSao(api, [['a ponte da Sé', true]], 'o trecho da edição guardado no roteiro');
+    await p.getByRole('button', { name: 'Apagar o trecho 1' }).click();
+    await guardadosSao(api, [], 'o trecho apagado pela edição sai do roteiro');
     await p.keyboard.press('Alt+2');
   }
   assert.equal(await p.locator('.texto-escrita').getAttribute('data-visao'), 'texto', 'abre no texto corrido');
@@ -288,6 +302,12 @@ async function abrirADecupagem(p) {
   await p.locator('.decup input[type="file"]').setInputFiles({ name: 'abertura_cidade.mov', mimeType: 'video/quicktime', buffer: Buffer.from('não é vídeo') });
   await p.locator('.decup:not([data-faixa])').waitFor();
 }
+/** Os trechos guardados no roteiro (a nota e o aproveitar), pela API, chegam a `esperado` (a gravação vai e volta). */
+async function guardadosSao(api, esperado, mensagem) {
+  const guardados = async () => ((await (await fetch(`${api}/roteiros/${ID}`, { headers: { 'cf-access-authenticated-user-email': CHEFE } })).json()).meta.decupagem ?? []).map((t) => [t.nota, t.usar]);
+  for (let i = 0; i < 50 && JSON.stringify(await guardados()) !== JSON.stringify(esperado); i++) await new Promise((ok) => setTimeout(ok, 100));
+  assert.deepEqual(await guardados(), esperado, mensagem);
+}
 const trechosNaTela = (p) => p.locator('.decup-trecho').evaluateAll((ls) => ls.map((l) => [l.querySelector('.decup-nota')?.value ?? '', l.hasAttribute('data-usar')]));
 /** #621: quem escreve no roteiro marca os trechos da Decupagem pelo envio (sem sala), e eles ficam guardados no roteiro. */
 async function decupaPeloEnvio(p, api) {
@@ -307,13 +327,11 @@ async function decupaPeloEnvio(p, api) {
   await p.locator('.decup-trecho .decup-nota').first().fill('a praça acordando');
   await p.locator('.decup-trecho .decup-estado').nth(1).click();
   await p.getByRole('button', { name: 'Apagar o trecho 3' }).click();
-  const guardados = async () => ((await (await fetch(`${api}/roteiros/${ID}`, { headers: { 'cf-access-authenticated-user-email': CHEFE } })).json()).meta.decupagem ?? []).map((t) => [t.nota, t.usar]);
   const esperado = [
     ['a praça acordando', true],
     ['', true],
   ];
-  for (let i = 0; i < 50 && JSON.stringify(await guardados()) !== JSON.stringify(esperado); i++) await p.waitForTimeout(100);
-  assert.deepEqual(await guardados(), esperado, 'os trechos marcados pelo envio ficam guardados no roteiro');
+  await guardadosSao(api, esperado, 'os trechos marcados pelo envio ficam guardados no roteiro');
   // o texto do envio não muda: ainda "salvo"
   assert.equal(await p.locator('.escrita-salvo').innerText(), 'salvo');
   await capturar(p, '04-decupagem-pelo-envio-claro');
@@ -376,7 +394,7 @@ async function noCelular(navegador, url, tema) {
     direita (a claquete preta com o redator, as Artes, os caminhos e a decupagem), o original e o voltar. */
 async function oAnexadoPelaPauta(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
-  const eva = await entrar(navegador, url, `#/pauta/dia/${hoje}`, EVA, { colorScheme: tema, viewport: { width: 1440, height: 700 }, permissions: ['clipboard-read', 'clipboard-write'] });
+  const eva = await entrar(navegador, url, `#/pauta/dia/${hoje}`, LEO, { colorScheme: tema, viewport: { width: 1440, height: 700 }, permissions: ['clipboard-read', 'clipboard-write'] });
   const { p } = eva;
   assert.equal(await fundoEscuro(p), tema === 'dark', `o tema ${nome}`);
   // a ficha aberta com a página rolada: é para lá que o voltar leva
@@ -427,6 +445,7 @@ async function oAnexadoPelaPauta(navegador, url, tema) {
 
   // os blocos de decupagem, em ordem, com a entrada, a saída e a observação
   const blocos = lado.locator('.blocos-da-decupagem');
+  await blocos.locator('.bdd-item').first().waitFor();
   const itens = await blocos.locator('.bdd-item').evaluateAll((li) => li.map((x) => [x.querySelector('.bdd-bloco').textContent, x.querySelector('.bdd-obs')?.textContent ?? '', [...x.querySelectorAll('.copiar-caminho')].map((b) => b.textContent.trim())]));
   assert.deepEqual(itens, [
     ['BL 01', '', ['00:08:23:18', '00:08:29:20']],
@@ -490,7 +509,7 @@ async function oAnexadoPelaPauta(navegador, url, tema) {
 
 /** O link direto (sem origem): o voltar cai em Roteiros. */
 async function oAnexadoPeloLink(navegador, url) {
-  const eva = await entrar(navegador, url, `#/editor/r/${ANEXADO}`, EVA, { colorScheme: 'light' });
+  const eva = await entrar(navegador, url, `#/editor/r/${ANEXADO}`, LEO, { colorScheme: 'light' });
   const { p } = eva;
   await p.locator('article.folha .texto').waitFor({ timeout: 15000 });
   assert.equal((await p.locator('.topo .aberto-voltar').innerText()).trim(), 'Roteiros');
@@ -506,7 +525,7 @@ async function oAnexadoPeloLink(navegador, url) {
 async function oAnexadoNoCelular(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
-  const eva = await entrar(navegador, url, `#/pauta/dia/${hoje}`, EVA, { ...iphone, colorScheme: tema });
+  const eva = await entrar(navegador, url, `#/pauta/dia/${hoje}`, LEO, { ...iphone, colorScheme: tema });
   const { p } = eva;
   const ficha = await abrirFicha(p, FESTA);
   await portaDoRoteiro(ficha).click();
@@ -559,18 +578,20 @@ async function principal() {
   const { TEABLE_FALSO, teableFalso } = await import(join(RAIZ, 'tests', 'fixtures', 'teable-falso.mjs'));
   const { comTabelas } = await import(join(RAIZ, 'servidor', 'tabelas-do-teable.mjs'));
   const { criarCadastros } = await import(join(RAIZ, 'servidor', 'cadastros.mjs'));
-  const registros = { EDICAO_producao: PAUTA, ARTE_producao: ARTE, projetos: PROJETOS, designers: [{ id: 'recDesDora', fields: { designer: 'Dora Lima', email: 'dora.lima@exemplo.com', status: 'ativo' } }] };
-  const teable = teableFalso({ EDICAO_producao: 'pauta_e2e', ARTE_producao: 'arte_e2e', designers: 'designers_e2e', projetos: 'projetos_e2e' }, { registros });
+  // a Eva é a editora da Sinfonia na Pauta, pelo cadastro de editor ligado ao e-mail (#621)
+  const registros = { EDICAO_producao: PAUTA, ARTE_producao: ARTE, projetos: PROJETOS, designers: [{ id: 'recDesDora', fields: { designer: 'Dora Lima', email: 'dora.lima@exemplo.com', status: 'ativo' } }], editores: [{ id: 'recEdEva', fields: { editor: 'Eva Manhã', email: EVA } }] };
+  const teable = teableFalso({ EDICAO_producao: 'pauta_e2e', ARTE_producao: 'arte_e2e', designers: 'designers_e2e', projetos: 'projetos_e2e', editores: 'editores_e2e' }, { registros, campos: { editores: [{ name: 'email', type: 'singleLineText' }] } });
   const PG = { TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso' };
   const trello = { env: { ...PG, ...comTabelas({ ARTE_producao: 'arte_e2e' }) }, consultar: teable.consultar };
   const env = { CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, ...PG };
-  const cadastros = criarCadastros(env, { buscar: teable });
+  // a fábrica: o cadastro nasce com as tabelas que a descoberta achou (os editores, com a Eva)
+  const cadastros = (e) => criarCadastros(e, { buscar: teable });
   const s = await subir({ teable, pg: teable.abrirPg, trello, cadastros, env });
   const como = (email) => (caminho, init = {}) => fetch(`${s.api}${caminho}`, { ...init, headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': email, ...init.headers } });
   const chefe = como(CHEFE);
   // a carga das Produções: a da subida, com o PROMeiro vazio (#375: o recarregar só roda assim)
   await s.app.releituraPronta;
-  for (const email of [CHEFE, EVA]) await como(email)('/eu/tour', { method: 'POST' });
+  for (const email of [CHEFE, EVA, LEO]) await como(email)('/eu/tour', { method: 'POST' });
 
   // a chefe escreve, envia e continua escrevendo; a Produção da Sinfonia fica ligada à cópia do envio
   assert.equal((await chefe('/roteiros-escritos', { method: 'POST', body: JSON.stringify({ id: ID, titulo: 'A cidade vira orquestra' }) })).status, 201);

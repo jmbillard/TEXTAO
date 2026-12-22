@@ -20,7 +20,7 @@ const DIA = 86_400_000;
 const ha = (n: number) => new Date(Date.now() - n * DIA).toISOString();
 const card = (n: number) => `c0ffee${String(n).padStart(18, '0')}`;
 const registro = (id: string, fields: Record<string, unknown>) => ({ id, fields });
-const NOMES = { ARTE_producao: 'arte_producao_pg', exibicoes: 'exibicoes_pg', designers: 'designers_pg', atracoes: 'atracoes_pg', redatores: 'redatores_pg', EDICAO_producao: 'pauta_pg' };
+const NOMES = { ARTE_producao: 'arte_producao_pg', exibicoes: 'exibicoes_pg', designers: 'designers_pg', atracoes: 'atracoes_pg', redatores: 'redatores_pg', editores: 'editores_pg', EDICAO_producao: 'pauta_pg' };
 const ENV = { CADASTRO_ADMINS: 'chefe@empresa.com', ...TEABLE_FALSO, TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso' };
 const HOJE = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
 
@@ -52,8 +52,11 @@ async function preparado() {
       designers: [registro('recDesignerAna', { designer: 'Ana Souza', email: 'ana@empresa.com', designer_ID: 'membroAna', status: 'ativo' })],
       atracoes: [],
       redatores: [registro('recRedRita', { redator: 'Rita Lemos', email: 'rita@empresa.com' })],
+      // a Eva é a editora da Sinfonia na Pauta (a ligação pelo e-mail, #621)
+      editores: [registro('recEdEva', { editor: 'Eva Manhã', email: 'eva.manha@empresa.com' })],
       EDICAO_producao: [naPauta('recPtSinfonia', 'Novela Sinfonia 20/12'), naPauta('recPtCozinha', 'Cozinha de Vó 20/12')],
     },
+    campos: { editores: [{ name: 'email', type: 'singleLineText' }], redatores: [{ name: 'email', type: 'singleLineText' }] },
   });
   const app = criarApp({ db, env: ENV, buscarNoTeable: teable, abrirPg: teable.abrirPg, cadastros: (env: Record<string, string>) => criarCadastros(env, { buscar: teable }) });
   const servidor = createServer(app);
@@ -68,7 +71,8 @@ async function preparado() {
   const base = `http://localhost:${(servidor.address() as { port: number }).port}`;
   const como = (email: string) => (caminho: string, init: RequestInit = {}) => fetch(base + caminho, { ...init, headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json', ...init.headers } });
   const rita = como('rita@empresa.com'); // a redatora, a autora
-  const eva = como('eva.manha@empresa.com'); // da edição: só lê e comenta
+  const eva = como('eva.manha@empresa.com'); // da edição: lê, comenta e marca os trechos da Decupagem (#621)
+  const ana = como('ana@empresa.com'); // designer: só lê
   type Quem = typeof rita;
   const idDa = (inicio: string) => (db.prepare('SELECT id FROM producoes WHERE claquete LIKE ?').get(`${inicio}%`) as { id: string }).id;
   const salvar = async (id: string, mudar: Record<string, unknown>) => {
@@ -98,7 +102,7 @@ async function preparado() {
     return { dia: (id: string) => dia.find((l) => l.id === id)!, semana: (id: string) => semana.find((l) => l.id === id)! };
   };
   const ultimo = (quem: Quem, id = 'escrito-sinfonia') => quem(`/api/roteiros-escritos/${id}/ultimo-envio`);
-  return { db, rita, eva, salvar, enviar, escritoEnviado, naPautaDe, ultimo, idDa };
+  return { db, rita, eva, ana, salvar, enviar, escritoEnviado, naPautaDe, ultimo, idDa };
 }
 
 describe('a edição abre o roteiro escrito pela Pauta (#197)', () => {
@@ -173,6 +177,29 @@ describe('a edição abre o roteiro escrito pela Pauta (#197)', () => {
     expect(r.status).toBe(200);
     expect(await r.json()).toMatchObject({ envio: { n: 2 }, comenta: false, escreve: false });
     expect((await eva('/api/roteiros/escrito-sinfonia/comentarios')).status).toBe(404);
+  });
+
+  it('#621: a edição do roteiro (a editora da Pauta) grava os trechos da Decupagem pelo envio; quem não é nem a edição nem quem escreve, não', async () => {
+    const { escritoEnviado, salvar, ultimo, eva, ana, rita } = await preparado();
+    await escritoEnviado();
+    expect(await (await ultimo(eva)).json()).toMatchObject({ escreve: false, decupa: true });
+    expect(await (await ultimo(rita)).json()).toMatchObject({ escreve: true, decupa: true });
+    expect(await (await ultimo(ana)).json()).toMatchObject({ escreve: false, decupa: false });
+    const trecho = { id: 'te1', arquivo: 'abertura.mov', caminho: '\\\\servidor\\promo\\sinfonia\\abertura.mov', ini: 4, fim: 9, usar: true, nota: '' };
+    const mudar = (quem: typeof eva, mudancas: unknown[]) => quem('/api/roteiros-escritos/escrito-sinfonia/decupagem', { method: 'POST', body: JSON.stringify({ mudancas }) });
+    const r = await mudar(eva, [{ marcar: trecho }, { mudar: 'te1', nota: 'a praça cheia' }]);
+    expect(r.status).toBe(200);
+    expect((await r.json()).decupagem).toEqual([{ ...trecho, nota: 'a praça cheia' }]);
+    expect((await mudar(ana, [{ apagar: 'te1' }])).status).toBe(403);
+    // guardado no roteiro: a autora vê no texto de agora, e o envio reabre com ele
+    expect((await (await rita('/api/roteiros/escrito-sinfonia')).json()).meta.decupagem).toEqual([{ ...trecho, nota: 'a praça cheia' }]);
+    expect((await (await ultimo(ana)).json()).roteiro.meta.decupagem).toEqual([{ ...trecho, nota: 'a praça cheia' }]);
+    // o texto continua fora do alcance da edição
+    // fechado pela redatora, a edição ainda grava pelo envio (ela o lê pela cópia na fila)
+    await salvar('escrito-sinfonia', { publico: false });
+    expect((await mudar(eva, [{ mudar: 'te1', usar: false }])).status).toBe(200);
+    expect((await mudar(ana, [{ apagar: 'te1' }])).status).toBe(403);
+    expect((await eva('/api/roteiros/escrito-sinfonia', { method: 'PUT', body: JSON.stringify({ roteiro: { id: 'escrito-sinfonia' }, nArtes: 0 }) })).status).not.toBe(200);
   });
 
   it('o que nunca foi enviado e o que chegou de fora não abrem; o id torto é recusado', async () => {

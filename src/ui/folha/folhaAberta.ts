@@ -104,7 +104,7 @@ export interface FolhaAberta {
   /** muda a meta (na sala e na gravação); sem ele, ainda não se grava: quem só lê, ou a sala que não chegou */
   mudarMeta?: (parte: Partial<Meta>) => void;
   /** grava uma mudança nos trechos da Decupagem: com a sala liberada, na meta dela; na edição pela Pauta, pelo servidor,
-      para quem escreve no roteiro (#621). Sem ele, ainda não se grava */
+      para quem escreve no roteiro e para a edição dele (#621). Sem ele, ainda não se grava */
   mudarTrechos?: (m: MudancaNosTrechos) => void;
   /** os comentários do roteiro, lidos uma vez para a folha inteira */
   comentarios: ComentariosDoRoteiro;

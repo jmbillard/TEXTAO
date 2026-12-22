@@ -3807,12 +3807,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
 
   /**
    * O último envio do Roteiro escrito no PROMeiro, para a edição ler pela Pauta (#197): GET
-   * …/roteiros-escritos/<id>/ultimo-envio → { envio, roteiro, comenta, escreve, emAprovacao }. O texto é o da foto do último Enviar
+   * …/roteiros-escritos/<id>/ultimo-envio → { envio, roteiro, comenta, escreve, decupa, emAprovacao }. O texto é o da foto do último Enviar
    * (a versão que vale), nunca o texto vivo. Lê quem lê o escrito e também quem lê a cópia desse envio na fila (ela é de
    * toda a equipe): fechado pela redatora, o envio ainda abre pela Pauta, mas sem os comentários, que são do escrito
-   * (`comenta`). `escreve`: a pessoa escreve no roteiro (a folha oferece o texto de agora).
+   * (`comenta`). `escreve`: a pessoa escreve no roteiro (a folha oferece o texto de agora). `decupa` (#621): ela grava os
+   * trechos da Decupagem.
    */
-  function rotaDoUltimoEnvio(req, res, eu, id) {
+  async function rotaDoUltimoEnvio(req, res, eu, id) {
     if (!ID_VALIDO.test(id)) return json(res, 400, { erro: 'Identificador inválido.' });
     if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
     const { linha, editar, ler } = acesso(id, eu);
@@ -3830,23 +3831,53 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       roteiro: { id, meta, doc: JSON.parse(foto.doc), revisao: 1, criadoEm: linha.criado_em, atualizadoEm: foto.criado_em, criadoPor: { nome: nomeDoUsuario.get(linha.dono_email)?.nome || linha.dono_nome, email: linha.dono_email }, publico: !!linha.publico, meu: false, escrito: linha.escrito, semSala: true },
       comenta: ler,
       escreve: editar,
+      // #621: grava os trechos da Decupagem (quem escreve e a edição do roteiro)
+      decupa: await gravaOsTrechos(id, eu, editar),
       // #460: o texto mudou depois de aprovado e espera a aprovação; ele chega à edição quando for aprovado
       emAprovacao: aprovacao.deUm(id)?.estado === 'em-aprovacao',
     });
   }
 
   /**
+   * #621: a pessoa é a edição deste roteiro escrito: o cadastro de editor ligado ao e-mail dela tem o nome do editor
+   * gravado no roteiro (ou na cópia do último envio) ou do editor que a Pauta escalou para a Produção dessa cópia. Com a
+   * Pauta fora do ar, vale só o editor gravado.
+   */
+  async function ehDaEdicaoDoRoteiro(id, eu) {
+    const editor = (await areas.quemE(eu.email, cadastros)).editor?.nome;
+    if (!editor) return false;
+    const copia = q.copiaDoEscrito.get(id);
+    const metaDaCopia = copia ? lerJSON(copia.meta, {}) : {};
+    if ([metaDoRoteiro(id)?.meta.editor, metaDaCopia.editor].some((nome) => typeof nome === 'string' && ehDaPessoa(nome, editor))) return true;
+    const producao = copia ? producoes.doRoteiro({ roteiro: copia.id, card: q.envio.get(copia.id)?.card_id ?? null }) : null;
+    if (!producao) return false;
+    try {
+      const exibe = /^\d{4}-\d{2}-\d{2}$/.test(metaDaCopia.dataExibicao ?? '') ? metaDaCopia.dataExibicao : null;
+      const { linhas } = await pautaDasProducoes([{ id: producao.id, prazo: null, exibe }]);
+      return linhas.some((l) => l.editor && ehDaPessoa(l.editor, editor));
+    } catch (e) {
+      console.error('[decupagem] o editor da Pauta:', e instanceof Error ? e.message : e);
+      return false;
+    }
+  }
+  /** #621: quem grava os trechos da Decupagem do roteiro escrito: quem escreve nele e a edição dele. */
+  const gravaOsTrechos = async (id, eu, editar) => editar || (await ehDaEdicaoDoRoteiro(id, eu));
+
+  /**
    * Os trechos da Decupagem gravados pela edição que abre o roteiro pela Pauta (#621): POST { mudancas: [...] } →
    * { decupagem }. Esse caminho não tem sala: cada mudança (marcar, apagar, mudar o aproveitar ou a nota, pelo id) passa
    * pelos trechos guardados de agora, e só o campo `decupagem` grava, no banco e no mapa "meta" do documento (o da sala
-   * aberta, que quem está nela recebe na hora). O texto e o resto da meta ficam como estão. Só quem escreve no roteiro.
+   * aberta, que quem está nela recebe na hora). O texto e o resto da meta ficam como estão. Grava quem escreve no roteiro
+   * e a edição dele (`gravaOsTrechos`); quem só lê recebe 403.
    */
   async function rotaDosTrechos(req, res, eu, id) {
     if (!ID_VALIDO.test(id)) return json(res, 400, { erro: 'Identificador inválido.' });
     if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
     const { linha, editar, ler } = acesso(id, eu);
-    if (!linha?.escrito || !ler) return json(res, 404, { erro: 'Roteiro não encontrado.' });
-    if (!editar) return json(res, 403, { erro: 'Só quem escreve o roteiro guarda os trechos da Decupagem.' });
+    // quem lê o último envio, como na rota dele: também pela cópia na fila (o escrito fechado pela redatora)
+    const copia = linha?.escrito ? q.copiaDoEscrito.get(id) : null;
+    if (!linha?.escrito || !(ler || (copia && acesso(copia.id, eu).ler))) return json(res, 404, { erro: 'Roteiro não encontrado.' });
+    if (!(await gravaOsTrechos(id, eu, editar))) return json(res, 403, { erro: 'Só quem escreve o roteiro e a edição dele guardam os trechos da Decupagem.' });
     const pedidas = (await lerCorpo(req))?.mudancas;
     const mudancas = Array.isArray(pedidas) && pedidas.length <= 500 ? pedidas.map(mudancaValida) : [];
     if (!mudancas.length || mudancas.includes(null)) return json(res, 400, { erro: 'Mudança nos trechos inválida.' });

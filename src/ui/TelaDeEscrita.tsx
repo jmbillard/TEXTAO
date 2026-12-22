@@ -644,9 +644,9 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   // a meta e os comentários chegam às peças da folha por aqui (#617): a meta só se muda com a sala liberada
   const mudarMetaDaFolha = escreve && liberado ? nucleo.mudarMeta : undefined;
   // os trechos da Decupagem (#621): na sala, cada mudança passa pelos trechos dela de agora; na edição pela Pauta, quem
-  // escreve no roteiro grava pelo servidor, só os trechos (o texto do envio não muda)
+  // escreve no roteiro e a edição dele gravam pelo servidor, só os trechos (o texto do envio não muda)
   const [trechosPelaPauta] = useState(() =>
-    envio?.escreve
+    envio?.decupa
       ? gravacaoDosTrechos({
           guardados: inicial.meta.decupagem ?? [],
           gravar: (mudancas) => gravarOsTrechos(inicial.id, mudancas),
