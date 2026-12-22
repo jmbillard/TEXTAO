@@ -71,7 +71,7 @@ async function preparado() {
   const base = `http://localhost:${(servidor.address() as { port: number }).port}`;
   const como = (email: string) => (caminho: string, init: RequestInit = {}) => fetch(base + caminho, { ...init, headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json', ...init.headers } });
   const ana = como('ana@empresa.com');
-  return { db, ana, dora: como('dora@empresa.com'), chefe: como('chefe@empresa.com'), pedidosAoTrello };
+  return { db, como, ana, dora: como('dora@empresa.com'), chefe: como('chefe@empresa.com'), pedidosAoTrello };
 }
 
 describe('a leitura do Hoje (#269)', () => {
@@ -152,6 +152,44 @@ describe('os blocos do Produtor do design no Hoje (#274)', () => {
     // o Sem designer é o que chegou (a Entrada sem designer)
     expect(h.chegou.map((c) => c.claquete)).toEqual(['Show da Noite 21/12 SP']);
     expect(pedidosAoTrello.slice(antes)).toEqual([]);
+  });
+
+  // #624 (A-F1): o Panorama, A equipe hoje e o Sem designer vêm pela permissão, não pelo nome de designer
+  it('a Produtora do design sem linha na tabela de designers recebe o Panorama, a equipe e o Sem designer', async () => {
+    const { db, como } = await preparado();
+    const vera = como('vera@empresa.com');
+    await vera('/api/eu');
+    darPapel(db, 'vera@empresa.com', 'produtor');
+    const h = (await (await vera('/api/inicio')).json()) as Inicio & { panorama: Panorama; equipe: DaEquipe[]; designers: string[] };
+    expect(h.voce.designer).toBeNull();
+    expect(h.panorama.numeros).toEqual({ atrasadas: 0, semDesigner: 1, produzindo: 2, entreguesHoje: 0 });
+    expect(Array.isArray(h.equipe)).toBe(true);
+    expect(h.designers).toEqual(['Ana Souza', 'Dora Lima']);
+    expect(h.chegou.map((c) => c.claquete)).toEqual(['Show da Noite 21/12 SP']);
+    // sem o nome de designer, nada é "seu"
+    expect(h.meus).toEqual([]);
+  });
+
+  it('o Administrador sem linha na tabela de designers recebe o Panorama, a equipe e o Sem designer; o card atrasado não vira linha curta', async () => {
+    const { db, chefe } = await preparado();
+    await chefe('/api/eu');
+    db.prepare('UPDATE producoes SET prazo_em = ? WHERE claquete = ?').run(new Date(Date.now() - DIA).toISOString(), 'Novela Sinfonia 20/12 SP');
+    const h = (await (await chefe('/api/inicio')).json()) as Inicio & { panorama: Panorama; equipe: DaEquipe[]; designers: string[] };
+    expect(h.voce.designer).toBeNull();
+    expect(h.panorama.numeros.semDesigner).toBe(1);
+    expect(h.panorama.atrasadas.map((a) => [a.card.claquete, a.curta])).toEqual([['Novela Sinfonia 20/12 SP', null]]);
+    expect(Array.isArray(h.equipe)).toBe(true);
+    expect(h.chegou.map((c) => c.claquete)).toEqual(['Show da Noite 21/12 SP']);
+  });
+
+  it('o designer comum sem linha na tabela de designers continua sem cards e sem o Sem designer', async () => {
+    const { db, como } = await preparado();
+    const beto = como('beto@empresa.com');
+    await beto('/api/eu');
+    darPapel(db, 'beto@empresa.com', 'designer');
+    const h = (await (await beto('/api/inicio')).json()) as Inicio & Record<string, unknown>;
+    expect([h.meus, h.chegou]).toEqual([[], []]);
+    expect([h.panorama, h.equipe, h.designers]).toEqual([undefined, undefined, undefined]);
   });
 
   it('o designer sem a escala da arte não recebe o Panorama nem a equipe', async () => {

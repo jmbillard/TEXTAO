@@ -142,7 +142,7 @@ import { CHAVE_DA_LISTA_DE_ARTES, recusaDaListaDeArtes } from '../src/modelo/lis
 import { CHAVE_DA_COLUNA, podeSalvarSecoes, recusaDaColuna, veSecoesDaPauta } from '../src/modelo/paginasDaConfiguracao.ts';
 import { oQuePodeNoMontar, recusaDaAcaoNoMontar, recusaDoDiaNoMontar, veOMotivoDaAusencia } from '../src/modelo/permissoesDoMontar.ts';
 import { cardDeFilmeEntra, cardDeFilmePelaPraca, exibicaoDoCard, producaoDoCardDeFilme } from '../src/modelo/cardsDeFilme.ts';
-import { DIAS_DOS_PROXIMOS, alteracoesParaORedator, ausenciasQueChegaram, blocosDoHoje, noArHoje, blocoPendencias, cardsDoHoje, cardsQueMudaram, edicaoDoDia, equipeDoDia, panoramaDoDia, pautaDeAmanha, pautaDoEditor, roteirosDoRedator, trabalhoDaEquipe } from '../src/modelo/hoje.ts';
+import { DIAS_DOS_PROXIMOS, alteracoesParaORedator, ausenciasQueChegaram, blocosDoHoje, noArHoje, blocoPendencias, cardsDoHoje, cardsQueMudaram, semDesignerNoHoje, edicaoDoDia, equipeDoDia, panoramaDoDia, pautaDeAmanha, pautaDoEditor, roteirosDoRedator, trabalhoDaEquipe } from '../src/modelo/hoje.ts';
 import { veAsPendencias } from '../src/modelo/pendencias.ts';
 import { producaoDaLinha as producaoDaClaqueteDaPauta } from '../src/modelo/producoesDaEdicao.ts';
 import { DIAS_DOS_AVISOS, alteracoesParaAvisar, avisosDoHoje, versoesParaAvisar } from '../src/modelo/avisosDoHoje.ts';
@@ -7183,13 +7183,18 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const noAr = blocos.includes('noar') ? { noAr: comAsVersoesDeTodos(noArHoje(producoes.naTela(new Date(Date.now() - 86_400_000).toISOString(), atracaoDaClaquete), diaEmSaoPaulo(Date.now()))) } : {};
       // as Ausências (#380): também de quem tem só a Escala da edição, sem Hoje na edição nem Amanhã
       const veAusencias = blocos.includes('ausencias');
-      if (!designer && !editor && !escreve && !montaAPauta && !veAusencias) return json(res, 200, await comOsCaminhosNoHoje({ voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, mudou: [], pessoas: await pessoasDosCards(), ...escalaNoHoje, ...doBlocoPendencias, ...noAr }, cadastro));
+      // os do Produtor do design (#274) vêm pela permissão, com ou sem o nome de designer (#624: o Administrador e a
+      // Produtora sem linha na tabela de designers também distribuem a arte)
+      const coordenaAArte = pode(eu, 'producoes') && pode(eu, 'escala-arte');
+      if (!designer && !coordenaAArte && !editor && !escreve && !montaAPauta && !veAusencias) return json(res, 200, await comOsCaminhosNoHoje({ voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, mudou: [], pessoas: await pessoasDosCards(), ...escalaNoHoje, ...doBlocoPendencias, ...noAr }, cadastro));
       /** O que o caminho da saída da arte pede (o copiar dos itens do Designer e do Editor): as pastas, a categoria e o ajuste. */
       const caminhosDe = async (c) => {
         const daAtracao = c.atracao ? cadastro.find((a) => nomeComparavel(a.nome) === nomeComparavel(c.atracao)) : null;
         return { pastas: await pastasDaProducao(c.id, daAtracao), categoria: daAtracao?.categoria ?? '', ajusteDosCaminhos: producoes.uma(c.id)?.caminhosAMao ?? null };
       };
-      const { meus, chegou } = designer ? cardsDoHoje(comAsVersoesDeTodos(producoes.naTela(new Date().toISOString(), atracaoDaClaquete).filter((c) => c.etapa !== 'entregue')), { designer, pega: (praca) => pode(eu, 'producoes', praca) }) : { meus: [], chegou: [] };
+      const pega = (praca) => pode(eu, 'producoes', praca);
+      const naoEntregues = designer || coordenaAArte ? comAsVersoesDeTodos(producoes.naTela(new Date().toISOString(), atracaoDaClaquete).filter((c) => c.etapa !== 'entregue')) : [];
+      const { meus, chegou } = designer ? cardsDoHoje(naoEntregues, { designer, pega }) : { meus: [], chegou: coordenaAArte ? semDesignerNoHoje(naoEntregues, pega) : [] };
       const extras = {};
       for (const c of meus) {
         extras[c.id] = { artesDoCard: artesDaCopia(c.id, producoes.naJanela(c.id)), ...(await caminhosDe(c)) };
@@ -7200,7 +7205,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       for (const c of daPauta ? [...daPauta.hoje.map((i) => i.card), ...daPauta.proximos.map((i) => i.card)] : []) extras[c.id] ??= await caminhosDe(c);
       // os do Produtor do design (#274), para quem atribui arte e cuida da escala da arte: o Panorama da equipe inteira
       // (as Produções da tela e as entregues hoje), A equipe hoje pela escala da arte e os designers do Atribuir
-      const coordena = designer && pode(eu, 'escala-arte') ? coordenacaoDoDesign(designer, eu, new Set(chegou.map((c) => c.id)), atracaoDaClaquete) : null;
+      const coordena = coordenaAArte ? coordenacaoDoDesign(designer, eu, new Set(chegou.map((c) => c.id)), atracaoDaClaquete) : null;
       // os do Produtor da edição (#275): o card que já mora inteiro noutro bloco da pessoa vira a linha curta
       const ondeMora = new Map([
         ...(coordena ? coordena.panorama.atrasadas.filter((a) => !a.curta).map((a) => [a.card.id, 'panorama']) : []),
