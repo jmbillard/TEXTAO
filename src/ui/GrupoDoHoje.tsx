@@ -35,10 +35,13 @@ type Recolhe = { recolhido: boolean; alternar: () => void };
  * `Dobra`; sem ela, a mesma cabeça sem a setinha, na mesma altura e com o mesmo fio embaixo. Todo grupo é o cartão de
  * grupo (`.cartao-do-grupo`): a cabeça dentro dele, com o título de 24/22 px e a setinha na ponta. O corpo: `linhas` (os
  * itens em linhas com o fio, começando na mesma linha vertical do título) ou `cards` (os cards inteiros, como são, a
- * `GradeDeCards`, com o primeiro começando na mesma linha vertical do título). Com `vazio` (#630, A-S1: o bloco sem nada),
+ * `GradeDeCards`, com o primeiro começando na mesma linha vertical do título). Com `vazio` (#630, A-S1: o bloco sem nada; só junto com o `recolhe`),
  * o grupo vira uma linha só, recolhida: a cabeça com a frase do vazio no lugar da `Conta` e sem a seta, e o corpo dobrado.
  */
-export function GrupoDoHoje({ id, titulo, sub, n, rotulo, icone, recolhe, vazio, corpo, children }: { id: string; titulo: string; sub?: string; n?: number; rotulo?: string; icone: NomeIcone; recolhe?: Recolhe; vazio?: string; corpo: 'linhas' | 'cards'; children: ReactNode }) {
+/** A linha do vazio (`vazio`) só existe no grupo que recolhe (#636): sem o `recolhe`, o tipo não a aceita. */
+type RecolheEVazio = { recolhe: Recolhe; vazio?: string } | { recolhe?: undefined; vazio?: never };
+
+export function GrupoDoHoje({ id, titulo, sub, n, rotulo, icone, recolhe, vazio, corpo, children }: { id: string; titulo: string; sub?: string; n?: number; rotulo?: string; icone: NomeIcone; corpo: 'linhas' | 'cards'; children: ReactNode } & RecolheEVazio) {
   const idDoTitulo = `hoje-grupo-${id}`;
   const dentro = <div className={`hoje-grupo-corpo ${corpo === 'linhas' ? 'em-linhas' : 'em-cards'}`}>{children}</div>;
   const linha = vazio !== undefined;
