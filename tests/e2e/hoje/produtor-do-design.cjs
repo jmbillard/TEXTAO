@@ -151,7 +151,7 @@ async function montar() {
   return { s, como, id };
 }
 
-async function abrir(b, s, { celular = false, modo = 'claro', email = VERA, largura = celular ? 390 : 1440 } = {}) {
+async function abrir(b, s, { celular = false, modo = 'claro', email = VERA, largura = celular ? 390 : 1440, semEsperar = false } = {}) {
   const ctx = await b.newContext({ viewport: { width: largura, height: celular ? 844 : 900 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', colorScheme: modo === 'escuro' ? 'dark' : 'light', extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(celular ? { isMobile: true, hasTouch: true } : {}), ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) });
   await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url: s.url }]);
   const p = await ctx.newPage();
@@ -159,6 +159,7 @@ async function abrir(b, s, { celular = false, modo = 'claro', email = VERA, larg
   p.on('pageerror', (e) => erros.push(String(e)));
   await p.goto(`${s.url}#/`);
   await p.locator('.hoje-cabeca h1').waitFor({ timeout: 15000 });
+  if (semEsperar) return { ctx, p, erros };
   await p.locator('[data-bloco="meus"] .prod-card').first().waitFor({ timeout: 15000 });
   if (!SO_ANTES && email === VERA) await p.locator('.hoje-grupo[data-bloco="equipe"] .hoje-pessoa').first().waitFor({ timeout: 15000 });
   await p.waitForTimeout(900);
@@ -344,6 +345,47 @@ async function rodar({ soOsEstilos = false } = {}) {
       await p.locator('.hoje-grupo[data-bloco="chegou"]').waitFor();
       assert.equal(await p.locator('.hoje-grupo[data-bloco="panorama"], .hoje-grupo[data-bloco="equipe"], .hoje-grupo[data-bloco="semdesigner"]').count(), 0);
       ok('a designer (sem a escala da arte) continua com Chegou e Demandas, nas colunas');
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+
+    /* ---------- 7b. #624: o que não carregou não é o vazio ---------- */
+    {
+      // a Chefe, Administradora sem linha na tabela de designers, distribui a arte: o Panorama e o Sem designer contam
+      const { ctx, p, erros } = await abrir(b, s, { email: CHEFE, semEsperar: true });
+      const semDesigner = p.locator('.hoje-grupo[data-bloco="semdesigner"]');
+      await semDesigner.locator('.hoje-lista > li').first().waitFor({ timeout: 15000 });
+      assert.equal(await semDesigner.locator('.hoje-lista > li').count(), 2, 'os dois cards sem designer');
+      assert.match(await p.locator('[data-numero="sem-designer"]').innerText(), /^2\s/);
+      ok('a Administradora sem nome de designer vê o Panorama e o Sem designer com os cards (A-F1)');
+      // sem o Panorama na resposta, os três blocos dizem que não deu para contar, sem contador
+      await ctx.route('**/api/inicio', async (r) => {
+        const resposta = await r.fetch();
+        // a resposta de antes do #624: sem o Panorama e a equipe, e o Sem designer vazio
+        const { panorama: _p, equipe: _e, totalDaEquipe: _t, ...resto } = await resposta.json();
+        await r.fulfill({ response: resposta, json: { ...resto, chegou: [] } });
+      });
+      await p.reload();
+      await p.locator('.hoje-grupo[data-bloco="panorama"] .vazio-a-mao').first().waitFor({ timeout: 15000 });
+      for (const bloco of ['panorama', 'equipe', 'semdesigner']) {
+        const g = p.locator(`.hoje-grupo[data-bloco="${bloco}"]`);
+        assert.equal(await g.locator('.vazio-a-mao').innerText(), 'não deu para contar', `o ${bloco} sem o dado`);
+        assert.equal(await g.locator('.prod-conta').count(), 0, `o ${bloco} sem contador`);
+      }
+      ok('sem o dado do servidor, o Panorama, A equipe hoje e o Sem designer dizem que não deu para contar, nunca "nada"');
+      // com erro, a FalhaDaLeitura da Pauta, sem contador nos blocos; o "Tentar de novo" relê
+      await ctx.unroute('**/api/inicio');
+      await ctx.route('**/api/inicio', (r) => r.fulfill({ status: 500, json: { erro: 'Falha fictícia do servidor.' } }));
+      await p.reload();
+      const falha = p.locator('.falha-da-leitura');
+      await falha.waitFor({ timeout: 15000 });
+      assert.match(await falha.innerText(), /Falha fictícia do servidor\.\s+Tentar de novo/);
+      assert.equal(await p.locator('.hoje-grupo .prod-conta').count(), 0, 'nenhum contador sem a leitura');
+      await ctx.unroute('**/api/inicio');
+      await falha.getByRole('button', { name: 'Tentar de novo' }).click();
+      await semDesigner.locator('.hoje-lista > li').first().waitFor({ timeout: 15000 });
+      assert.equal(await falha.count(), 0, 'a falha sai depois da leitura');
+      ok('com erro, a frase e o "Tentar de novo", sem "0" nos blocos; tentar de novo traz os blocos (A-F3)');
       assert.deepEqual(erros, []);
       await ctx.close();
     }
