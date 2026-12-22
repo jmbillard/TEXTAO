@@ -17,7 +17,7 @@ import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
 import { TituloDoCard } from './pecasDoCard';
 import { Icone } from './icones';
 import { ListaDeAchados, useBuscaNoLugar } from './ListaDeAchados';
-import { AvisoDeSoltar, BolinhaDeEstado, BotaoDoTrello, BotaoQueSeExpande, Vazio, useSeletorDeArquivos } from './pecas';
+import { AvisoDeSoltar, BolinhaDeEstado, BotaoDoTrello, BotaoQueSeExpande, FalhaDaLeitura, Vazio, useSeletorDeArquivos } from './pecas';
 import { relativoA } from './pecasDaPauta';
 import { AbasDeTexto, ItemQueAbre, Periodo, ResumoQueConta, TopoDoDia, VoltarParaHoje, useContagemDoPeriodo, type PalavrasDoResumo } from './topoDaAgenda';
 import { useTrocaDeSemana } from './trocaDeSemana';
@@ -79,27 +79,48 @@ interface FilmeAberto {
   exibicao: ExibicaoDoFilme | null;
   origem: HTMLElement | null;
 }
+/** A leitura dos filmes que não veio. `desligada`: o servidor não está ligado, e tentar de novo não adianta. */
+type ErroDaLeitura = Error & { corpo?: unknown };
+interface FalhaDosFilmes {
+  mensagem: string;
+  desligada: boolean;
+}
+const falhaDosFilmes = (e: ErroDaLeitura): FalhaDosFilmes => ({ mensagem: e.message, desligada: !!(e.corpo as { desligada?: boolean } | null | undefined)?.desligada });
+/** Desligada, a frase do servidor já diz tudo (a de quem não é administrador manda falar com ele). */
+function LeituraDosFilmes({ oQue, falha, tentar }: { oQue: string; falha: FalhaDosFilmes; tentar: () => void }) {
+  return (
+    <FalhaDaLeitura className="agenda-filmes-falha" tentar={falha.desligada ? undefined : tentar}>
+      {falha.desligada ? falha.mensagem : `Não deu para ler ${oQue}: ${falha.mensagem}`}
+    </FalhaDaLeitura>
+  );
+}
 /** O id da pasta do banco no DOM. */
 const idDaPasta = (chave: string) => (chave === SEM_PASTA ? 'sem' : chave === PASTA_DOS_NUMEROS ? 'numeros' : chave);
 
 export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
   const [agenda, setAgenda] = useState<Agenda | null>(null);
-  const [falha, setFalha] = useState('');
+  const [falha, setFalha] = useState<FalhaDosFilmes | null>(null);
   const [forma, setForma] = useState<FormaDaAgenda>(formaDaAgendaDeFilmes);
   const [aberto, setAberto] = useState<FilmeAberto | null>(null);
-  useEffect(() => {
-    lerAgendaDeFilmes().then(setAgenda, (e: Error) => setFalha(e.message));
+  const lerAgenda = useCallback(() => {
+    setFalha(null);
+    lerAgendaDeFilmes().then(setAgenda, (e: ErroDaLeitura) => setFalha(falhaDosFilmes(e)));
   }, []);
+  useEffect(lerAgenda, [lerAgenda]);
   // o banco de filmes (#420): o cadastro inteiro, lido quando a pessoa escolhe o banco (uma vez; o ao vivo relê)
   const [banco, setBanco] = useState<Agenda | null>(null);
-  const [falhaDoBanco, setFalhaDoBanco] = useState('');
+  const [falhaDoBanco, setFalhaDoBanco] = useState<FalhaDosFilmes | null>(null);
   const noBanco = forma === 'banco';
   const leuOBanco = useRef(false);
+  const lerBanco = useCallback(() => {
+    leuOBanco.current = true;
+    setFalhaDoBanco(null);
+    lerBancoDeFilmes().then(setBanco, (e: ErroDaLeitura) => ((leuOBanco.current = false), setFalhaDoBanco(falhaDosFilmes(e))));
+  }, []);
   useEffect(() => {
     if (!noBanco || leuOBanco.current) return;
-    leuOBanco.current = true;
-    lerBancoDeFilmes().then(setBanco, (e: Error) => ((leuOBanco.current = false), setFalhaDoBanco(e.message)));
-  }, [noBanco]);
+    lerBanco();
+  }, [noBanco, lerBanco]);
   // ao vivo (#352): a Produção de um card de filme mudou (o aviso do Trello, outra pessoa, o Padeiro): a agenda (e o
   // banco, se já foi lido) relê, e o card aberto fica com o filme relido (a mesma exibição). Sem conseguir ler, fica o
   // que está à vista
@@ -289,7 +310,7 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
       <div className={`agenda-filmes-corpo${voltando ? ' voltando' : ''}`} hidden={presenca.montado}>
         {noBanco ? (
           falhaDoBanco && !banco ? (
-            <p className="agenda-filmes-falha">Não deu para ler o banco de filmes: {falhaDoBanco}</p>
+            <LeituraDosFilmes oQue="o banco de filmes" falha={falhaDoBanco} tentar={lerBanco} />
           ) : !banco ? (
             <PosteresEsperando />
           ) : !pastas.length ? (
@@ -310,7 +331,7 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
             />
           )
         ) : falha ? (
-          <p className="agenda-filmes-falha">Não deu para ler a agenda de filmes: {falha}</p>
+          <LeituraDosFilmes oQue="a agenda de filmes" falha={falha} tentar={lerAgenda} />
         ) : !agenda ? (
           <PosteresEsperando />
         ) : porData ? (

@@ -18,7 +18,6 @@
 .agenda-filmes-topo .semana-nav { gap: 6px; }
 .agenda-filmes-topo .ct-setas { display: inline-flex; }
 .agenda-filmes-daqui { color: var(--tinta3); }
-.agenda-filmes-falha { color: var(--tinta2); font-size: 14px; }
 .agenda-filmes-nada { padding: 12px 6px; }
 /* no celular, a semana tem uma linha só dela, embaixo do título: o "voltar para hoje" e as setas com o período */
 @media (max-width: 600px) {

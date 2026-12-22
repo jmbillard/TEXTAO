@@ -6206,10 +6206,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   };
   const umCard = (c) => (c && Number.isInteger(c.numero) && Number.isInteger(c.i) && c.numero > 0 && c.i >= 0 && c.i < 100 ? { numero: c.numero, i: c.i } : null);
 
+  /** O que não está ligado nos Filmes: o administrador lê o que falta; os outros, o que fazer. */
+  const filmesDesligados = (res, eu, detalhe, simples) => json(res, 503, { erro: pode(eu, 'configuracao') ? detalhe : `${simples} Fale com o administrador.`, desligada: true });
+
   async function previas(req, res, caminho, eu) {
     // mexer nas prévias pede "revisar e enviar filmes" (#203); ler e a presença, não
     if (req.method !== 'GET' && !caminho.endsWith('/presenca') && !pode(eu, 'filmes')) return json(res, 403, { erro: 'Quem não revisa filmes só vê as prévias.' });
-    if (!filmes.ligado) return json(res, 503, { erro: `A aba Filmes está desligada: falta ${filmes.faltando.join(', ')}.` });
+    if (!filmes.ligado) return filmesDesligados(res, eu, `A aba Filmes está desligada: falta ${filmes.faltando.join(', ')}.`, 'A aba Filmes ainda não está ligada.');
     if (caminho === '/api/filmes/previas' && req.method === 'GET')
       return json(res, 200, (await filmes.listar()).map((p) => ({ ...p, pessoas: pessoasNaPrevia(p.id, eu).map(({ nome, email }) => ({ nome, email })) })));
     const presenca = /^\/api\/filmes\/previas\/([\w-]{6,80})\/presenca$/.exec(caminho);
@@ -7020,7 +7023,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         console.warn(`[filmes] não li a agenda de filmes: ${e instanceof Error ? e.message : e}`);
         return json(res, 503, { erro: 'O PROMeiro não conseguiu ler os filmes agora.' });
       }
-      if (!linhas) return json(res, 503, { erro: 'O PROMeiro está sem as tabelas exibicoes e filmes do Teable.' });
+      if (!linhas) return filmesDesligados(res, eu, 'O PROMeiro está sem as tabelas exibicoes e filmes do Teable.', doBanco ? 'O banco de filmes ainda não está ligado.' : 'A agenda de filmes ainda não está ligada.');
       const poster = (filme, temNoTeable) => (temNoTeable || anexos.temPoster(filme) ? posterDoFilme(filme) : null);
       const producao = (card) => {
         const p = producoes.doAviso({ card });
@@ -7040,7 +7043,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         console.warn(`[filmes] não li as exibições do filme: ${e instanceof Error ? e.message : e}`);
         return json(res, 503, { erro: 'O PROMeiro não conseguiu ler as exibições agora.' });
       }
-      if (!linhas) return json(res, 503, { erro: 'O PROMeiro está sem a tabela exibicoes do Teable.' });
+      if (!linhas) return filmesDesligados(res, eu, 'O PROMeiro está sem a tabela exibicoes do Teable.', 'As exibições ainda não estão ligadas.');
       const producao = (card) => {
         const p = producoes.doAviso({ card });
         return p ? { id: p.id, etapa: p.etapa, designers: p.designers } : null;

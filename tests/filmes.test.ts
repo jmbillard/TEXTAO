@@ -305,7 +305,7 @@ describe('aba Filmes: quando a leitura falha ou o servidor reinicia', () => {
   });
 
   it('sem o endereço da leitura, a aba fica desligada e diz o que falta', async () => {
-    const { api } = await subir({ env: { ACESSO: 'privado' } as typeof ENV });
+    const { api } = await subir({ env: { ACESSO: 'privado', CADASTRO_ADMINS: 'ana.lima@empresa.com' } as unknown as typeof ENV });
     const r = await api('/api/filmes/previas');
     expect(r.status).toBe(503);
     expect((await r.json()).erro).toMatch(/N8N_FILMES_LER/);

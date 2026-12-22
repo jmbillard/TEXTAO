@@ -193,8 +193,8 @@ describe('a agenda de filmes da aba Filmes (#169)', () => {
     expect(r.corpo.erro).toBeTruthy();
   });
 
-  it('sem as tabelas exibicoes e filmes no Teable, 503 com o motivo', async () => {
-    const { ler } = await preparado({ ...ENV, TEABLE_PG_URL: '' });
+  it('sem as tabelas exibicoes e filmes no Teable, 503 com o motivo (ao administrador)', async () => {
+    const { ler } = await preparado({ ...ENV, TEABLE_PG_URL: '', CADASTRO_ADMINS: ANA });
     const r = await ler();
     expect(r.status).toBe(503);
     expect(r.corpo.erro).toMatch(/exibicoes/);
@@ -258,11 +258,35 @@ describe('o banco de filmes (#420)', () => {
     expect((await lerOBanco()).status).toBe(503);
   });
 
-  it('sem as tabelas exibicoes e filmes no Teable, 503 com o motivo', async () => {
-    const { lerOBanco } = await preparado({ ...ENV, TEABLE_PG_URL: '' });
+  it('sem as tabelas exibicoes e filmes no Teable, 503 com o motivo (ao administrador)', async () => {
+    const { lerOBanco } = await preparado({ ...ENV, TEABLE_PG_URL: '', CADASTRO_ADMINS: ANA });
     const r = await lerOBanco();
     expect(r.status).toBe(503);
     expect(r.corpo.erro).toMatch(/exibicoes/);
+  });
+});
+
+describe('o que não está ligado, para cada papel (#627)', () => {
+  const como = { 'cf-access-authenticated-user-email': ANA };
+  const previas = async () => {
+    const r = await fetch(`${baseAtual}/api/filmes/previas`, { headers: como });
+    return { status: r.status, corpo: (await r.json()) as { erro?: string; desligada?: boolean } };
+  };
+
+  it('o administrador lê o que falta', async () => {
+    const { ler, lerOBanco } = await preparado({ ...ENV, TEABLE_PG_URL: '', CADASTRO_ADMINS: ANA });
+    expect((await ler()).corpo).toMatchObject({ erro: expect.stringMatching(/tabelas exibicoes e filmes/), desligada: true });
+    expect((await lerOBanco()).corpo.erro).toMatch(/exibicoes/);
+    expect((await previas()).corpo).toMatchObject({ erro: expect.stringMatching(/N8N_FILMES_LER/), desligada: true });
+  });
+
+  it('quem não é lê o que fazer, sem nome de variável nem de tabela', async () => {
+    const { ler, lerOBanco } = await preparado({ ...ENV, TEABLE_PG_URL: '', CADASTRO_ADMINS: 'chefe@empresa.com' });
+    expect((await ler()).corpo).toMatchObject({ erro: 'A agenda de filmes ainda não está ligada. Fale com o administrador.', desligada: true });
+    expect((await lerOBanco()).corpo.erro).toBe('O banco de filmes ainda não está ligado. Fale com o administrador.');
+    const r = await previas();
+    expect(r.status).toBe(503);
+    expect(r.corpo).toEqual({ erro: 'A aba Filmes ainda não está ligada. Fale com o administrador.', desligada: true });
   });
 });
 

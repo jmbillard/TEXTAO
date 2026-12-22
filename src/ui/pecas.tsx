@@ -250,17 +250,20 @@ export function Vazio({ children, pequeno = false, como: Como = 'p', className =
 
 /**
  * A leitura que não veio (#624): a frase do erro e o "Tentar de novo", na caixa de falta, no lugar do que a tela não
- * conseguiu ler. Nunca o vazio: o vazio diz que não há nada, e aqui não se sabe. A Pauta, o Montar a pauta, o Hoje e a
- * Fila.
+ * conseguiu ler. Nunca o vazio: o vazio diz que não há nada, e aqui não se sabe. A Pauta, o Montar a pauta, o Hoje, a
+ * Fila e a agenda dos Filmes.
+ * @param tentar sem ele (o que não está ligado no servidor), só a frase
  * @param className o lugar de cada tela (a classe dela, que os testes também procuram)
  */
-export function FalhaDaLeitura({ children, tentar, className = '' }: { children: React.ReactNode; tentar: () => void; className?: string }) {
+export function FalhaDaLeitura({ children, tentar, className = '' }: { children: React.ReactNode; tentar?: () => void; className?: string }) {
   return (
     <p className={`falha-da-leitura${className ? ` ${className}` : ''}`} role="alert">
       {children}{' '}
-      <button type="button" className="botao-texto" onClick={tentar}>
-        Tentar de novo
-      </button>
+      {tentar && (
+        <button type="button" className="botao-texto" onClick={tentar}>
+          Tentar de novo
+        </button>
+      )}
     </p>
   );
 }
