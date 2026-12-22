@@ -319,8 +319,9 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 /* no card estreito, um botão embaixo do outro */
 .prod-acoes { display: flex; flex-direction: column; gap: 5px; margin-top: 5px; }
 .prod-mudar { width: 100%; justify-content: center; height: auto; min-height: 28px; padding: 4px 8px; font-size: 12px; line-height: 1.25; text-align: center; white-space: normal; }
-.prod-mudar.produzir, .prod-mudar.entregar { background: var(--tinta); border-color: var(--tinta); color: var(--papel); font-weight: 600; }
-.prod-mudar.produzir:hover, .prod-mudar.entregar:hover { opacity: 0.9; }
+/* #630 (A-S4): o preto é só da ação do card aberto (o `primario`); no card e na linha, o Produzir é o botão de contorno */
+.prod-mudar.primario { background: var(--tinta); border-color: var(--tinta); color: var(--papel); font-weight: 600; }
+.prod-mudar.primario:hover { opacity: 0.9; }
 /* #217: a volta e a entrega: "← Entrada" à esquerda, na borda do card, e "Entregar →" à direita, na outra borda; os dois
    na mesma linha e na mesma altura. #239: à vista, só a seta (o BotaoQueSeExpande); no hover e no foco, o nome se abre ao
    lado dela e a seta anda para o lado dela; o preto só no hover da entrega */

@@ -555,8 +555,8 @@ function CardDeAntes({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { 
           {() => <EtiquetaMudou className="prod-pedido-novo" titulo="Mudou desde a última vez que você abriu o card" />}
         </Vagas>
       )}
-      {/* #440: a atração embaixo do título em todos os tamanhos */}
-      <span className="prod-atracao">{c.atracao || 'sem atração'}</span>
+      {/* #440: a atração embaixo do título em todos os tamanhos; #630 (A-S6): a falta dela só no card aberto e nos caminhos */}
+      {c.atracao && <span className="prod-atracao">{c.atracao}</span>}
     </>
   );
   /** ← e → com o card em foco (#402): o card vai para a coluna do lado (só no Kanban do computador, onde ele se arrasta),

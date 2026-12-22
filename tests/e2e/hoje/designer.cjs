@@ -323,6 +323,19 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.equal(await p.locator('[data-bloco="meus"] .prod-mudar').count(), 0, 'nas Demandas, sem os botões da etapa');
       assert.equal(await p.locator('[data-bloco="chegou"].cartao-do-grupo .hoje-grupo-corpo.em-linhas .prod-card.item').count(), 2, 'o Chegou no cartão de grupo');
       ok('as colunas: as Demandas no card leve e o Chegou no cartão de grupo, a contagem no título');
+      // #630 (A-S6): a falta da atração só no card aberto e nos caminhos, não na linha
+      assert.equal(await p.locator('[data-bloco="chegou"]').getByText('sem atração').count(), 0, 'sem o "sem atração" nas linhas do Chegou');
+      // #630 (A-S4): o Produzir da linha é o botão de contorno; o preto fica para a ação do card aberto
+      const produzir = await p.locator('[data-bloco="chegou"] .prod-mudar.produzir').evaluateAll((bs) => {
+        const t = document.createElement('i');
+        t.style.background = 'var(--tinta)';
+        document.body.append(t);
+        const preto = getComputedStyle(t).backgroundColor;
+        t.remove();
+        return bs.map((b) => getComputedStyle(b).backgroundColor === preto);
+      });
+      assert.deepEqual(produzir, [false, false], 'o Produzir de cada linha sem o fundo preto');
+      ok('as linhas do Chegou sem o "sem atração" e com o Produzir de contorno');
       // a Fila no topo: o número logo depois de "Fila" (os nomes à vista a 1440 px), a frase na dica e no aria-label
       const aba = p.locator('.caminhos-do-topo > a.topo-agenda');
       await aba.locator('.caminho-conta.no-nome').waitFor();
