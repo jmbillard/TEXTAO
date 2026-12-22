@@ -48,6 +48,16 @@ export function resumoDoAndamento(dados: AndamentoDoProjeto | null, falha = ''):
   return { n: p.esperando.length + (aviso ? 1 : 0), cor: aviso ? corDoAviso : esperando ? 'tem' : 'ok', destaque: [aviso, esperando].filter(Boolean).join(' · '), partes };
 }
 
+/** O resumo no topo da própria página (#634): o que falta no Portainer (e o GitHub fora do ar) já está no aviso logo
+    abaixo, com o porquê; aqui fica só o resto, e nada quando não há leitura. */
+export function resumoNoTopoDoAndamento(dados: AndamentoDoProjeto | null, falha = ''): ResumoDaPagina {
+  const r = resumoDoAndamento(dados, falha);
+  if (falha || !dados || (!dados.falta.length && !dados.foraDoAr)) return r;
+  if (!dados.painel) return { ...r, destaque: '', partes: [] };
+  const esperando = dados.painel.esperando.length;
+  return { ...r, destaque: esperando ? plural(esperando, 'esperando você', 'esperando você') : '' };
+}
+
 /** O painel lido: o hook da página e da seção do Sistema (as duas pedem a mesma rota, guardada no servidor). */
 export function useAndamento() {
   const [dados, setDados] = useState<AndamentoDoProjeto | null>(null);
@@ -94,7 +104,7 @@ export function PaginaDoAndamento() {
 
   return (
     <div className="andamento">
-      <CabecaDaPagina titulo="Andamento" quem="só o admin" resumo={resumoDoAndamento(dados, falha)} />
+      <CabecaDaPagina titulo="Andamento" quem="só o admin" resumo={resumoNoTopoDoAndamento(dados, falha)} />
       <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar um ticket ou um critério" rotulo="Buscar no Andamento" />
       {falha ? (
         <p className="cfg-falha" role="alert">
@@ -107,14 +117,17 @@ export function PaginaDoAndamento() {
         <p className="cfg-lendo">Lendo o GitHub…</p>
       ) : (
         <>
-          <div className="and-lido">
-            <span>{dados.lidoEm ? <>Lido do GitHub {lidoHa(dados.lidoEm, agora)}</> : 'Nenhuma leitura do GitHub ainda'}</span>
-            {!dados.falta.length && (
-              <button type="button" className="botao and-ler" onClick={() => carregar(true)} disabled={lendo}>
-                <Icone nome="historico" tam={13} /> {lendo ? 'Lendo…' : 'Ler de novo'}
-              </button>
-            )}
-          </div>
+          {/* sem leitura nenhuma, quem diz isso é o aviso de baixo (#634) */}
+          {(dados.lidoEm || !dados.falta.length) && (
+            <div className="and-lido">
+              <span>{dados.lidoEm ? <>Lido do GitHub {lidoHa(dados.lidoEm, agora)}</> : dados.foraDoAr ? '' : 'Nenhuma leitura do GitHub ainda'}</span>
+              {!dados.falta.length && (
+                <button type="button" className="botao and-ler" onClick={() => carregar(true)} disabled={lendo}>
+                  <Icone nome="historico" tam={13} /> {lendo ? 'Lendo…' : 'Ler de novo'}
+                </button>
+              )}
+            </div>
+          )}
           {dados.falta.length > 0 && (
             <CartaoDeExcecao
               chave="portainer"
