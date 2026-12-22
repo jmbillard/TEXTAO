@@ -1213,7 +1213,7 @@ function LinhaDaClaquete({ posicao, id, texto, dia, motivo, travada, chegou, mai
       // a claquete de outra praça (#212) fica só para ler: sem arrastar, sem o ⇄ e sem o "+ info"
       onPointerDown={travada ? undefined : arraste.iniciar({ tipo: 'demanda', id })}>
       {!travada && <Alca />}
-      {!travada && <EscolherDestino className="mover-menu montar-mover" rotulo="⇄" titulo={`Mover ${texto.trim()} para…`} destinos={arraste.destinos} escolher={(v) => arraste.mover(id, v)} />}
+      {!travada && <EscolherDestino className="mover-menu montar-mover" soIcone titulo={`Mover ${texto.trim()} para…`} destinos={arraste.destinos} escolher={(v) => arraste.mover(id, v)} />}
       {/* o foco do "Corrigir" da conferência cai aqui: a claquete não é campo */}
       <span className="montar-claquete" tabIndex={0} data-posicao={posicao} data-campo="demanda" data-demanda={id}>
         {texto}

@@ -39,6 +39,8 @@ const D = {
   lupa: 'M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M16 16l4.5 4.5',
   colar: 'M9 3.5h6v3H9z M15 4.5h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1h3 M9 11.5h6 M9 15.5h4',
   seta: 'M5 12h14 M13 6l6 6-6 6',
+  // o "Mover para…" (#625): a demanda que vai para outro lugar (a lista, o editor, o turno), as duas setas opostas
+  mover: 'M4 8h15 M15 4l4 4-4 4 M20 16H5 M9 12l-4 4 4 4',
   // abrir o card completo (#241): as duas setas que alargam, para os cantos
   expandir: 'M14 4h6v6 M20 4l-7 7 M10 20H4v-6 M4 20l7-7',
   // voltar ao resumo (#241): as mesmas setas, para dentro

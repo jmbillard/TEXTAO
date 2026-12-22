@@ -437,7 +437,7 @@ function GradeDeIcones({ opcoes, valor, rotulo, escolher }: { opcoes: readonly O
  * @param rotulo o nome para o leitor de tela e o título do balão ("Designer de eprado")
  * @param vazio o texto da pílula sem nada escolhido ("Escolha…")
  * @param fixo a pílula diz sempre `vazio` (a escolha que age e não guarda, como o "Mover para…")
- * @param icone no lugar da pílula, só o ícone (o "⇄" do Mover para… do Montar a pauta), sem a setinha
+ * @param icone no lugar da pílula, só o ícone (o do Mover para… do Montar a pauta), sem a setinha
  * @param dados os `data-*` da caixa, para o estado que a peça de fora desenha (a praça que pede atenção, #435)
  * @param abrir abre sozinha ao aparecer, com o foco nas opções (a pergunta que a escolha responde, na ficha do filme)
  * @param grade as opções são ícones (o ícone da praça, #560): a pílula mostra o ícone e o nome da escolhida, e o balão,

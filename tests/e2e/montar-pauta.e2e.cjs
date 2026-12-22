@@ -1036,12 +1036,15 @@ async function colunaEArrastar(navegador, url) {
   await p.waitForFunction(() => !document.querySelector('.montar-grade .deslizando'));
   const estilo = (el) => el.evaluate((x) => { const c = getComputedStyle(x); const r = x.getBoundingClientRect(); const li = x.closest('li').getBoundingClientRect(); return { largura: r.width, altura: r.height, meio: Math.abs(r.top + r.height / 2 - (li.top + li.height / 2)) < 1.5, borda: c.borderTopWidth, fundo: c.backgroundColor, cor: c.color, texto: x.textContent.trim(), unha: parseFloat(getComputedStyle(x.closest('li')).borderLeftWidth) > 1 }; });
   const daGrade = await estilo(trocar);
-  assert.deepEqual(daGrade, { largura: 44, altura: 44, meio: true, borda: '0px', fundo: 'rgba(0, 0, 0, 0)', cor: daGrade.cor, texto: '⇄', unha: false });
-  assert.deepEqual(await estilo(naLista), daGrade, 'o mesmo ⇄ na lista "Para distribuir"');
+  assert.deepEqual(daGrade, { largura: 44, altura: 44, meio: true, borda: '0px', fundo: 'rgba(0, 0, 0, 0)', cor: daGrade.cor, texto: '', unha: false });
+  assert.deepEqual(await estilo(naLista), daGrade, 'o mesmo "Mover para…" na lista "Para distribuir"');
   await p.mouse.move(2, 2);
-  assert.ok(parseFloat(await trocar.evaluate((x) => getComputedStyle(x.closest('.mover-menu')).opacity)) < 1, 'discreto até o mouse passar');
+  // o ícone desenhado (#625), inteiro em repouso (sem opacidade), e mais escuro com o mouse
+  assert.equal(await trocar.locator('svg').count(), 1, 'o ícone de mover, sem glifo');
+  assert.equal(await trocar.evaluate((x) => getComputedStyle(x.closest('.mover-menu')).opacity), '1');
   await celula(gil).locator('.montar-demanda.arrastavel').first().hover();
-  await ate(async () => assert.equal(await trocar.evaluate((x) => getComputedStyle(x.closest('.mover-menu')).opacity), '1', 'acende com o mouse'));
+  await trocar.hover();
+  await ate(async () => assert.notEqual(await trocar.evaluate((x) => getComputedStyle(x).color), daGrade.cor, 'escurece com o mouse'));
   await capturar(p, '14a-mover-computador');
   // movida pelo ⇄ do Gil para o Rui: a caixinha diz para onde foi; Desfazer a põe de volta no Gil
   await escolherNoBalao(trocar, `posicao:${rui}`);

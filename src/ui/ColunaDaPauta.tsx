@@ -8,6 +8,7 @@ import type { ItemArrastado } from './arrastar';
 import { DIAS_DA_SEMANA, RetratoDaPauta, partes } from './pecasDaPauta';
 import { BolinhaDeEstado, NadaNaBusca, Vazio } from './pecas';
 import { EscolhaNoBalao } from './BalaoDeEscolha';
+import { Icone } from './icones';
 import { motivoDaClaquete } from '../dados/armazenamento';
 import { Vagas } from './vagas';
 
@@ -41,15 +42,15 @@ export interface Destino {
 }
 
 /** Os destinos, agrupados (o turno ao lado), na `EscolhaNoBalao` (#264: no lugar da lista do aparelho), que age ao
-    escolher. Com o `rotulo` "⇄", só o ícone (o Mover para… sobre a claquete). */
-export function EscolherDestino({ rotulo, titulo, destinos, escolher, className = '' }: { rotulo: string; titulo: string; destinos: readonly Destino[]; escolher: (valor: string) => void; className?: string }) {
+    escolher. Com o `soIcone`, só o ícone de mover (o Mover para… sobre a claquete). */
+export function EscolherDestino({ rotulo = '', soIcone = false, titulo, destinos, escolher, className = '' }: { rotulo?: string; soIcone?: boolean; titulo: string; destinos: readonly Destino[]; escolher: (valor: string) => void; className?: string }) {
   return (
     <EscolhaNoBalao
       className={`coluna-destino ${className}`.trim()}
       valor=""
       fixo
       vazio={rotulo}
-      icone={rotulo === '⇄' ? <span aria-hidden="true">⇄</span> : undefined}
+      icone={soIcone ? <Icone nome="mover" tam={17} traco={1.8} /> : undefined}
       rotulo={titulo}
       opcoes={destinos.map((d) => ({ id: d.valor, nome: d.rotulo, nota: d.grupo }))}
       escolher={escolher}
@@ -139,7 +140,7 @@ export function ParaDistribuir({ dia, itens, tirar, destinos, mover, arraste: { 
               <div className={`coluna-claquete${arrastado?.tipo === 'lista' && arrastado.id === d.id ? ' indo' : ''}${fora ? ' fora-da-busca' : ''}${travada ? ' travada' : ''}`} data-id={d.id} onPointerDown={travada ? undefined : iniciar({ tipo: 'lista', id: d.id })}>
                 {!travada && <Alca />}
                 {/* o ⇄ discreto, à direita, no meio da claquete (#163): o mesmo das demandas da grade */}
-                {!travada && <EscolherDestino className="mover-menu" rotulo="⇄" titulo={`Mover ${d.texto} para…`} destinos={destinos} escolher={(v) => mover(d.id, v)} />}
+                {!travada && <EscolherDestino className="mover-menu" soIcone titulo={`Mover ${d.texto} para…`} destinos={destinos} escolher={(v) => mover(d.id, v)} />}
                 <span className="coluna-claquete-corpo">
                   <span className="mono">{d.texto}</span>
                   <span className="coluna-leitura">
@@ -259,7 +260,7 @@ export function ClaquetesDasProducoes({ claquetes, erro, escolher, destinos, por
                 return (
                 <div className={`coluna-claquete coluna-producao${escolher ? '' : ' sem-mais'}${arrastado?.tipo === 'producao' && arrastado.id === c.chave ? ' indo' : ''}${travada ? ' travada' : ''}`} data-chave={c.chave} onPointerDown={travada ? undefined : iniciar({ tipo: 'producao', id: c.chave })}>
                   {!travada && <Alca />}
-                  {!travada && <EscolherDestino className="mover-menu" rotulo="⇄" titulo={`Pôr ${c.claquete} em…`} destinos={destinos} escolher={(v) => porEm(c, v)} />}
+                  {!travada && <EscolherDestino className="mover-menu" soIcone titulo={`Pôr ${c.claquete} em…`} destinos={destinos} escolher={(v) => porEm(c, v)} />}
                   <span className="coluna-claquete-corpo">
                     <span className="mono">{c.claquete}</span>
                     <span className="coluna-leitura coluna-etapa">

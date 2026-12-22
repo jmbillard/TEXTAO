@@ -136,14 +136,12 @@
 .montar-demanda { position: relative; }
 .montar-demanda > .arrasto-alca { position: absolute; left: -13px; top: 2px; opacity: 0; }
 .montar-demanda.arrastavel:hover > .arrasto-alca, .montar-demanda.arrastavel:focus-within > .arrasto-alca { opacity: 1; }
-/* o "Mover para…" (⇄, #163): nas claquetes atribuídas e nas de "Para distribuir", em qualquer largura. Discreto: sem
-   borda e sem fundo, em cinza claro; acende no mouse e no foco. A área de toque é de 44 px, no meio da claquete, à
-   direita (o texto deixa o lugar dele). */
-.coluna-destino.mover-menu { position: absolute; top: 50%; right: 0; z-index: 1; width: 44px; height: 44px; transform: translateY(-50%); opacity: 0.5; transition: opacity var(--rapido) var(--suave); }
-.coluna-destino.mover-menu .escolha-no-balao { justify-content: center; width: 44px; height: 44px; padding: 0; border-radius: 10px; background: transparent; color: var(--tinta3); font: 400 15px/1 var(--sans); }
-.coluna-claquete:hover > .mover-menu, .montar-demanda:hover > .mover-menu, .coluna-destino.mover-menu:focus-within { opacity: 1; }
+/* o "Mover para…" (#163): nas claquetes atribuídas e nas de "Para distribuir", em qualquer largura. Discreto: sem
+   borda e sem fundo, o ícone no cinza dos outros ícones de ação (3:1 ou mais); escurece no mouse e no foco. A área de
+   toque é de 44 px, no meio da claquete, à direita (o texto deixa o lugar dele). */
+.coluna-destino.mover-menu { position: absolute; top: 50%; right: 0; z-index: 1; width: 44px; height: 44px; transform: translateY(-50%); }
+.coluna-destino.mover-menu .escolha-no-balao { justify-content: center; width: 44px; height: 44px; padding: 0; border-radius: 10px; background: transparent; color: var(--tinta2); }
 .coluna-destino.mover-menu .escolha-no-balao:hover, .coluna-destino.mover-menu .escolha-no-balao[aria-expanded='true'] { background: color-mix(in srgb, var(--tinta) 6%, transparent); color: var(--tinta); }
-@media (hover: none) { .coluna-destino.mover-menu { opacity: 0.7; } }
 .coluna-claquete { padding-right: 44px; }
 .montar-demanda.arrastavel .montar-in { width: calc(100% - 44px); }
 .montar-demanda.arrastavel .montar-leitura { padding-right: 44px; }
@@ -172,7 +170,7 @@ body.arrastando, body.arrastando * { cursor: grabbing !important; user-select: n
   /* a linha do logo aperta: o "rascunho guardado" sai (o erro ao gravar continua) */
   .montar-estado:not(:has(.montar-erro)) { display: none; }
   .montar-turno-cab { flex-wrap: wrap; row-gap: 2px; }
-  /* no celular, a coluna vai para baixo, uma caixa embaixo da outra; a demanda muda de lugar pelo "Mover para…" (⇄), sem a alça */
+  /* no celular, a coluna vai para baixo, uma caixa embaixo da outra; a demanda muda de lugar pelo "Mover para…", sem a alça */
   .montar-coluna { order: 2; grid-template-columns: minmax(0, 1fr); }
   .coluna-distribuir .coluna-itens, .coluna-producoes .coluna-itens { display: flex; }
   .montar-demanda > .arrasto-alca { display: none; }
@@ -197,11 +195,11 @@ body.arrastando, body.arrastando * { cursor: grabbing !important; user-select: n
 .montar-achadas:not(.vazio-a-mao) { font: 500 12.5px var(--sans); color: var(--tinta3); }
 
 /* Só claquetes que casam com uma Produção (#199, ADR 0008). A lista "Das Produções": cada claquete com a bolinha da
-   etapa, as praças e o "no Trello"; o "+" a põe em "Para distribuir" (o ⇄ fica à esquerda dele). Entra e sai pelas
+   etapa, as praças e o "no Trello"; o "+" a põe em "Para distribuir" (o "Mover para…" fica à esquerda dele). Entra e sai pelas
    vagas (Vagas). */
 .coluna-producao { padding-right: 76px; }
 .coluna-producao > .mover-menu { right: 32px; }
-/* sem o "+" (o "para escalar" da Pauta, #424): o ⇄ volta para a direita */
+/* sem o "+" (o "para escalar" da Pauta, #424): o "Mover para…" volta para a direita */
 .coluna-producao.sem-mais { padding-right: 44px; }
 .coluna-producao.sem-mais > .mover-menu { right: 0; }
 .coluna-mais { position: absolute; top: 50%; right: 4px; width: 28px; height: 28px; transform: translateY(-50%); border-radius: 8px; color: var(--tinta2); font: 500 18px/1 var(--sans); transition: background var(--rapido) var(--suave), color var(--rapido) var(--suave), transform var(--rapido) var(--suave); }
