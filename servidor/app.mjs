@@ -4424,7 +4424,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       versao,
       semana,
       // o que cada opção do Repetir traz (#129), só no dia vazio
-      repetir: lido.estado === 'vazio' ? opcoesDoRepetir(dia, semana, escala.quantas) : null,
+      repetir: lido.estado === 'vazio' ? await opcoesDoDiaVazio(dia, semana) : null,
       ...(repetido ? { repetido } : {}),
       // depois de distribuir (#151): cada claquete com a posição, o editor, o motivo e de quem era (para o desfazer)
       ...(distribuidas ? { distribuidas } : {}),
@@ -4795,6 +4795,20 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * Repetir (#129): a escala de outro dia nos dias de destino, cada um gravado como rascunho. Lança (400) o dia que já
    * tem escala e a origem sem nada montado; na semana inteira, esses dias ficam de fora (e lança se nenhum sobrar).
    */
+  /**
+   * As opções do Repetir no dia vazio (#129) e, de cada dia de origem sem escala no PROMeiro, se a Pauta tem linhas dele
+   * (#630, A-F9: o dia veio da planilha, e o Repetir só copia a escala montada aqui). Sem a Pauta, nenhum.
+   */
+  async function opcoesDoDiaVazio(dia, semana) {
+    const opcoes = opcoesDoRepetir(dia, semana, escala.quantas);
+    const semEscala = [opcoes.semanaPassada, opcoes.ontem].filter((o) => !o.posicoes).map((o) => o.origem);
+    if (!semEscala.length) return opcoes;
+    const lidas = await pauta.dias(semEscala).catch(() => ({ linhas: [] }));
+    const comLinhas = new Set(lidas.linhas.map((l) => l.dia));
+    const daPlanilha = semEscala.filter((d) => comLinhas.has(d));
+    return daPlanilha.length ? { ...opcoes, daPlanilha } : opcoes;
+  }
+
   function repetirAEscala(dia, de, por) {
     const semana = escala.estados(diasDaSemana(segundaDaSemana(dia)));
     const recusa = (mensagem) => Object.assign(new Error(mensagem), { status: 400 });

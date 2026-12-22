@@ -44,7 +44,7 @@ type Dia = {
   posicoes: Posicao[];
   recado: string;
   semana: { dia: string; estado: string }[];
-  repetir: { semanaPassada: { origem: string; posicoes: number }; ontem: { origem: string; posicoes: number }; semanaInteira: { origem: string; destino: string }[] } | null;
+  repetir: { semanaPassada: { origem: string; posicoes: number }; ontem: { origem: string; posicoes: number }; semanaInteira: { origem: string; destino: string }[]; daPlanilha?: string[] } | null;
   repetido?: { origem: string; destino: string; posicoes: number; vagas: { editor: string; motivo: string }[] }[];
 };
 
@@ -62,7 +62,9 @@ describe('montar a pauta: Repetir (#129)', () => {
   const repetir = (dia: string, de: string, quem = bia) => quem(`/api/montar-pauta/repetir?dia=${dia}`, { method: 'POST', body: JSON.stringify({ de }) });
 
   beforeAll(async () => {
-    const teable = teableFalso({ EDICAO_producao: 'pauta_pg' }, { registros: { EDICAO_producao: [] } });
+    // #630 (A-F9): o domingo 6/12 só está na Pauta (veio da planilha), sem escala montada no PROMeiro
+    const naPlanilha = { id: 'recPlan1', fields: { claquete: 'Jornal Fictício 6/12 SP', key: 'JORNAL FICTÍCIO 6/12 SP', editor: { id: 'recRui', title: 'Rui Teixeira' }, data: '2026-12-06T03:00:00.000Z', expediente_inicio: '2026-12-06T17:00:00.000Z', expediente_fim: '2026-12-07T01:00:00.000Z', anotacao: null, alterado_em: '2026-12-05T12:00:00.000Z' } };
+    const teable = teableFalso({ EDICAO_producao: 'pauta_pg' }, { registros: { EDICAO_producao: [naPlanilha] } });
     app = criarApp({ db: abrirBanco(':memory:'), env: ENV, buscarNoTeable: teable, abrirPg: teable.abrirPg, cadastros: criarCadastros(ENV_CADASTROS, { buscar: buscarOsCadastros }) });
     await app.tabelasProntas;
     servidor = createServer(app as never);
@@ -96,6 +98,8 @@ describe('montar a pauta: Repetir (#129)', () => {
         { origem: TERCA_PASSADA, destino: TERCA },
         { origem: QUARTA_PASSADA, destino: QUARTA },
       ],
+      // #630 (A-F9): o domingo sem escala que a Pauta mostra, para a tela dizer o motivo de verdade
+      daPlanilha: ['2026-12-06'],
     });
   });
 

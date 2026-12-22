@@ -1382,10 +1382,21 @@ async function repetir(navegador, url, api) {
   const opcao = (nome) => vazio.getByRole('button', { name: nome });
   const semanaPassada = opcao(new RegExp(`A escala de ${curto(antes)}`));
   assert.match(await semanaPassada.innerText(), /o mesmo dia, na semana passada · 2 posições/);
-  assert.ok(await opcao(new RegExp(`A escala de ${curto(mais(nova, -1))}`)).isDisabled(), 'ontem (domingo) está vazio: desligado');
+  // #630 (A-S2): o que dá para usar vem primeiro; ontem (domingo), vazio, não vira botão: vira a nota
+  assert.equal(await opcao(new RegExp(`A escala de ${curto(mais(nova, -1))}`)).count(), 0, 'ontem (domingo) está vazio: sem botão');
+  assert.equal(await vazio.locator('.dia-vazio-nota').innerText(), `nada montado em ${curto(mais(nova, -1))}`, 'a nota diz o que não dá para repetir');
+  assert.deepEqual(await vazio.locator('.dia-vazio-opcao strong').allInnerTexts(), [`↻ A escala de ${curto(antes)}`, '↻ A semana passada inteira', '⎘ Colar da planilha', 'Começar do zero'], 'as opções que funcionam, na ordem');
   assert.match(await opcao(/A semana passada inteira/).innerText(), new RegExp(`preenche os dias vazios: ${curto(nova)}, ${curto(mais(nova, 1))}$`, 'm'));
   assert.ok(!(await opcao(/Colar da planilha/).isDisabled()), 'o colar da planilha (#130) está ligado');
+  // o colar mora num lugar só: no dia vazio, o botão do alto sai
+  assert.equal(await p.locator('.montar-acoes').getByRole('button', { name: /Colar da planilha/ }).count(), 0, 'no dia vazio, sem o colar do alto');
   await capturar(p, '11-repetir-dia-vazio');
+  // #630 (A-F9): o dia de antes que só está na Pauta (veio da planilha) diz o motivo de verdade, não "nada montado"
+  const depoisDaPlanilha = mais(distDia, -1);
+  const { ctx: ctxPlan, p: pPlan } = await abrir(navegador, url, BIA, `#/pauta/montar/${depoisDaPlanilha}`);
+  await pPlan.locator('.dia-vazio-nota').waitFor();
+  assert.match(await pPlan.locator('.dia-vazio-nota').innerText(), new RegExp(`${curto(mais(distDia, -2))} veio da planilha, sem escala no PROMeiro`), 'o motivo de verdade do dia da planilha');
+  await ctxPlan.close();
 
   // o mesmo dia na semana passada: a escala, nunca as claquetes nem as tarefas (#199); a Elis de férias vira vaga
   await semanaPassada.click();
@@ -1645,6 +1656,12 @@ async function principal() {
       await umaSemanaAntes(s.api);
       await montarPeloTeclado(navegador, s.url);
       return void (await lateralEInter(navegador, s.url));
+    }
+    // SO=dia-vazio roda só as ilhas e o dia vazio: o Repetir e o colar da planilha (#129, #130, #630)
+    if (process.env.SO === 'dia-vazio') {
+      await cadastrarAsIlhas(navegador, s.url, s.api);
+      await repetir(navegador, s.url, s.api);
+      return void (await colarDaPlanilha(navegador, s.url));
     }
     await quemNaoEDaCoordenacao(navegador, s.url, s.api);
     await cadastrarAsIlhas(navegador, s.url, s.api);

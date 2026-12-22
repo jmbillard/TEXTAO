@@ -66,6 +66,8 @@ export interface OpcoesDoRepetir {
   semanaPassada: { origem: string; posicoes: number };
   ontem: { origem: string; posicoes: number };
   semanaInteira: RepeticaoDoDia[];
+  /** #630 (A-F9): os dias de origem sem escala no PROMeiro que a Pauta mostra (vieram da planilha) */
+  daPlanilha?: string[];
 }
 
 /** @param quantas quantas posições o dia tem montadas */

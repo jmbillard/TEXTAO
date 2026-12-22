@@ -757,7 +757,8 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
           <div className="montar-acoes">
             {/* a volta para a Pauta, onde o Montar mora (#286), como no protótipo */}
             {topo && <BotaoDeVoltar rotulo="Pauta da edição" voltar={voltar} className="montar-voltar" />}
-            {atual && pode.colar && (
+            {/* #630 (A-S2): no dia vazio, o colar mora só nas opções do dia vazio */}
+            {atual && pode.colar && !(posicoes.length === 0 && pode.escala && atual.repetir) && (
               <button type="button" className="botao" onClick={() => (setColado(''), setColando(true))}>
                 ⎘ Colar da planilha
               </button>
