@@ -164,14 +164,14 @@ export function AvisoDoN8n({ siglas }: { siglas: string[] }) {
 }
 
 /** O "?" de cada seção: a explicação fica aqui, não na tela. */
-export function Ajuda({ texto }: { texto: string }) {
+export function Ajuda({ nome, texto }: { /** o nome da seção, no nome do botão (#628) */ nome: string; texto: string }) {
   const [aberta, setAberta] = useState(false);
   const caixa = useRef<HTMLSpanElement>(null);
   const fechar = useCallback(() => setAberta(false), []);
   useFecharFora(caixa, aberta, fechar);
   return (
     <span className="cfg-ajuda" ref={caixa}>
-      <button type="button" aria-label="O que é isto?" aria-expanded={aberta} onClick={() => setAberta((v) => !v)}>
+      <button type="button" aria-label={`O que é ${nome}?`} aria-expanded={aberta} onClick={() => setAberta((v) => !v)}>
         ?
       </button>
       {aberta && (

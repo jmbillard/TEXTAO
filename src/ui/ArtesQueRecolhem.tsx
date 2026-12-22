@@ -165,7 +165,7 @@ export function CabecaQueRecolhe({ id, corpo, titulo, icone, sub, n, rotuloDaCon
       {ajuda && (
         // o "?" abre a explicação sem recolher o cartão
         <span className="cabeca-ajuda" onClick={(e) => e.stopPropagation()}>
-          <Ajuda texto={ajuda} />
+          <Ajuda nome={titulo} texto={ajuda} />
         </span>
       )}
       {extra && <span className="cabeca-extra">{extra}</span>}

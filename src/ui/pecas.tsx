@@ -2,7 +2,7 @@ import { demonstracao, ehDemonstracao, trocarParaPessoaDaDemo } from '../dados/d
 import { meuEmail } from '../dados/armazenamento';
 import { PessoasDaDemo } from './PessoasDaDemo';
 import { AbrirORoteiroDaDemonstracao } from './RoteiroDaDemonstracao';
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, useId } from 'react';
 import type { Meta, SugestaoRedator } from '../modelo/tipos';
 import type { EstadoDoRedator } from '../modelo/redator';
 import { nomeLivre, usarONome } from '../modelo/nomeLivre';
@@ -1283,12 +1283,19 @@ export function AbaDaLista({ nome, icone, aba, classe, mostrarNome = false, semZ
  */
 /** @param rotulo o nome para o leitor de tela, quando o texto ao lado não diz tudo (a célula da tabela dos papéis, #219) */
 export function Interruptor({ ligado, mudar, children, travado, className = '', descricao, rotulo }: { ligado: boolean; mudar: (ligado: boolean) => void; children: React.ReactNode; travado?: string | null; className?: string; descricao?: React.ReactNode; rotulo?: string }) {
+  // #628: com a descrição, o nome é só o texto, e ela vai por aria-describedby
+  const id = useId();
+  const [doNome, daDescricao] = descricao ? [`${id}-nome`, `${id}-descricao`] : [];
   return (
-    <button type="button" className={`interruptor${className ? ` ${className}` : ''}`} role="switch" aria-checked={ligado} aria-disabled={travado ? true : undefined} aria-label={rotulo} title={travado ?? undefined} onClick={() => !travado && mudar(!ligado)}>
+    <button type="button" className={`interruptor${className ? ` ${className}` : ''}`} role="switch" aria-checked={ligado} aria-disabled={travado ? true : undefined} aria-label={rotulo} aria-labelledby={rotulo ? undefined : doNome} aria-describedby={daDescricao} title={travado ?? undefined} onClick={() => !travado && mudar(!ligado)}>
       <span className="interruptor-trilho" aria-hidden="true" />
       <span className="interruptor-texto">
-        {children}
-        {descricao && <small className="interruptor-descricao">{descricao}</small>}
+        {descricao ? <span id={doNome}>{children}</span> : children}
+        {descricao && (
+          <small id={daDescricao} className="interruptor-descricao">
+            {descricao}
+          </small>
+        )}
       </span>
     </button>
   );

@@ -73,7 +73,7 @@ export function SecaoDasConexoes({ conexoes, aberta, alternar, podeMudar, trocar
     <section className="cfg-secao cfg-conexoes" aria-labelledby="cfg-conexoes" data-secao="conexoes">
       <header className="cfg-secao-topo">
         <h2 id="cfg-conexoes">Conexões</h2>
-        <Ajuda texto={ajudaDasConexoes(tem)} />
+        <Ajuda nome="Conexões" texto={ajudaDasConexoes(tem)} />
         <span className={`cfg-estado ${conexoes.trelloForaDoAr || conexoes.teableForaDoAr ? 'falta' : conexoes.avisos.length || conexoes.foraDoAr || (tem.trello && !conexoes.quadro) ? 'tem' : 'ok'}`}>{resumo}</span>
         <span className="espaco" />
         <button type="button" className="cfg-ver-tudo" aria-expanded={aberta} onClick={alternar}>
