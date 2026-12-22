@@ -10,7 +10,7 @@
 .escrita-voltar { flex: none; }
 .escrita-so-lendo-curto { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--tinta3); }
 .escrita-visivel { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 9px; font-size: 13px; color: var(--tinta2); background: var(--neutro); }
-.escrita-visivel.publico { background: var(--ultra-suave); color: var(--ultra); }
+.escrita-visivel.publico { background: var(--ultra-suave); color: var(--ultra-tinta); }
 /* quem mais está no roteiro (#191): a peça `Presentes` da prévia, antes de quem vê */
 .escrita-presentes { display: inline-flex; }
 .escrita-presentes .na-fila { margin-right: 2px; }
@@ -147,6 +147,8 @@ button.convite-da-folha-saida { color: var(--tinta); }
   .escrita-so-lendo { width: auto; max-width: none; margin: 0 12px 12px; }
   .escrita { padding: 0 0 80px; }
   .folha-escrita { --margem-dos-tipos: 0px; border-left: 0; border-right: 0; border-radius: 0; padding: 26px 18px 60px; min-height: 60vh; }
+  /* a folha vai de ponta a ponta: o contorno do foco no progresso fica por dentro, sem sair da tela */
+  button.progresso-da-claquete:focus-visible { outline-offset: -2px; }
   .folha-escrita-titulo { font-size: 30px; }
   .folha-escrita .texto-escrita p { font-size: 16.5px; }
 }
@@ -215,7 +217,7 @@ button.convite-da-folha-saida { color: var(--tinta); }
 .margem-dos-tipos { position: absolute; left: 0; top: 0; width: calc(var(--margem-dos-tipos) - 14px); height: 0; }
 .tipo-na-margem {
   position: absolute; right: 0; top: 0; height: 20px; padding: 0 6px; border: 0; border-radius: 6px; background: none;
-  font: 600 10.5px/20px var(--mono); letter-spacing: 0.07em; color: var(--c); white-space: nowrap; cursor: pointer; opacity: 0.62;
+  font: 600 10.5px/20px var(--mono); letter-spacing: 0.07em; color: var(--c); white-space: nowrap; cursor: pointer;
   transition: transform var(--medio) var(--suave), opacity var(--rapido) var(--suave), background var(--rapido) var(--suave);
   animation: aparecer-fundo var(--medio) var(--suave) both;
 }
@@ -224,14 +226,16 @@ button.convite-da-folha-saida { color: var(--tinta); }
 /* P25 (teste de uso, 19/12/2026): no mouse também, o alvo do clique com 28 px de altura (o rótulo continua com 20) */
 .tipo-na-margem::after { content: ''; position: absolute; inset: -4px -2px; }
 @media (pointer: coarse) { .tipo-na-margem::after { inset: -12px -4px; } }
-/* o "?" do palpite, discreto: cinza, como o resto do rótulo apagado */
+/* o nome do tipo é texto de 10,5 px: sem opacidade, para passar de 4,5:1 (WCAG 1.4.3). O laranja puro (--ultra) da
+   arte não passa no claro: o laranja que se lê (--titulo-de-secao) */
+.tipo-na-margem[data-tipo='arte'] { color: var(--titulo-de-secao); }
+/* o "?" do palpite, discreto: cinza */
 .tipo-na-margem i { font-style: normal; margin-left: 1px; color: var(--tinta3); }
-.tipo-na-margem.no-cursor, .tipo-na-margem:hover, .tipo-na-margem[aria-expanded='true'] { opacity: 1; }
+/* o rótulo do trecho em que está o cursor: o fundo bem leve do tipo */
+.tipo-na-margem.no-cursor:not(:disabled) { background: color-mix(in srgb, var(--c) 8%, transparent); }
 .tipo-na-margem:hover, .tipo-na-margem[aria-expanded='true'] { background: color-mix(in srgb, var(--c) 12%, transparent); }
-.tipo-na-margem:focus-visible { opacity: 1; outline: 2px solid var(--ultra); outline-offset: 1px; }
+.tipo-na-margem:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
 .tipo-na-margem:disabled { cursor: default; background: none; }
-/* só para ler (a edição, o aprovado): o cursor não destaca o rótulo, todos iguais */
-.tipo-na-margem.no-cursor:disabled:not(:hover, :focus-visible) { opacity: 0.62; }
 /* o trecho vazio sem tipo não precisa de rótulo, só onde está o cursor */
 .tipo-na-margem.vazio:not(.no-cursor) { opacity: 0; }
 /* a troca do tipo reescreve o rótulo */
@@ -521,7 +525,6 @@ footer.rodape-da-escrita {
 button.progresso-da-claquete { cursor: pointer; }
 .progresso-da-claquete-trilho { display: block; height: 3px; overflow: hidden; border-radius: var(--raio-da-folha, 6px) var(--raio-da-folha, 6px) 0 0; background: color-mix(in srgb, var(--regua) 60%, transparent); transition: height var(--rapido) var(--suave); }
 button.progresso-da-claquete:hover .progresso-da-claquete-trilho, button.progresso-da-claquete:focus-visible .progresso-da-claquete-trilho { height: 5px; }
-button.progresso-da-claquete:focus-visible { outline: none; }
 .progresso-da-claquete i { display: block; height: 100%; background: var(--ultra); transform-origin: left center; transition: transform var(--medio) var(--suave), background-color var(--medio) var(--suave); }
 .progresso-da-claquete[data-completa] i { background: var(--tinta3); }
 @media (prefers-reduced-motion: reduce) { .progresso-da-claquete i, .progresso-da-claquete-trilho { transition: none; } }

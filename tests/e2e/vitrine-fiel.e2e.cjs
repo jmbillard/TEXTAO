@@ -4,7 +4,7 @@
 // cores. A cor da aba e a etiqueta dos novos moram em CSS que depende do lugar onde a peça fica (`.abas-cad`,
 // `.espera-frase`); se a vitrine esquece o lugar, o traço sai preto e grosso. Confere, no claro e no escuro, no
 // computador e no celular:
-// (a) a aba escolhida (`AbaDaLista`) fica em `--ultra`, sem rabisco, com o número na bolinha laranja (o `--no-ultra`
+// (a) a aba escolhida (`AbaDaLista`) fica no laranja que se lê (`--titulo-de-secao`, #625), sem rabisco, com o número na bolinha laranja (o `--no-ultra`
 //     no `--ultra`); a fechada, com o número na bolinha monocromática;
 // (b) o rabisco da `FraseAMao` é fino e na cor `--ultra`;
 // (c) a etiqueta dos novos e a "mudou" têm o fundo `--tinta` e a letra `--papel`, como na regra do app;
@@ -119,6 +119,7 @@ const medir = (p) =>
       colapsos,
       quebradas,
       ultra: tok('--ultra'),
+      ultraDeLer: tok('--titulo-de-secao'),
       tinta: tok('--tinta'),
       papel: tok('--papel'),
       abaCor: cor(aba, 'color'),
@@ -155,7 +156,7 @@ const medir = (p) =>
         const m = await medir(p);
         const onde = `${modo}, ${celular ? 'celular' : 'computador'}`;
         assert.ok(m.abaCor, `a aba escolhida existe (${onde})`);
-        assert.equal(m.abaCor, m.ultra, `a aba escolhida na cor --ultra (${onde})`);
+        assert.equal(m.abaCor, m.ultraDeLer, `a aba escolhida na cor --titulo-de-secao (${onde})`);
         assert.equal(m.abaConta, m.noUltra, `o número da aba escolhida no --no-ultra (${onde})`);
         assert.equal(m.abaContaFundo, m.ultra, `a bolinha da aba escolhida cheia do --ultra (${onde})`);
         assert.equal(m.fechadaContaFundo, m.papel, `a bolinha da aba fechada monocromática, no --papel (${onde})`);

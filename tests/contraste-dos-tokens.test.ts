@@ -180,3 +180,66 @@ describe('a linha da atração da claquete no Careta (#335)', () => {
       }
     });
 });
+
+/* #625 (auditoria de UI): o nome do tipo na margem da folha, a aba escolhida (a AbaDaLista) e a pílula "Visível para a
+   equipe" passam de 4,5:1 nas 10 combinações. A cor de cada um é lida da regra no CSS. */
+describe('o contraste dos tipos na margem, da aba escolhida e da visibilidade (#625)', () => {
+  const escrita = ler('ui/escrita.css');
+  const ESTILOS = ['gradientes', 'careta', 'retro', 'cyber'];
+  const combinacoes: { nome: string; escuro: boolean; t: Record<string, string> }[] = [
+    { nome: 'classico claro', escuro: false, t: CLARO },
+    { nome: 'classico escuro', escuro: true, t: ESCURO },
+  ];
+  for (const e of ESTILOS)
+    for (const escuro of [false, true])
+      combinacoes.push({ nome: `${e} ${escuro ? 'escuro' : 'claro'}`, escuro, t: { ...(escuro ? ESCURO : CLARO), ...tokens(new RegExp(`^:root\\[data-estilo='${e}'\\]${escuro ? "\\[data-theme='dark'\\]" : ''} \\{([\\s\\S]*?)\\n\\}`, 'm'), temas) } });
+
+  /** A regra do seletor exato, no começo da linha. */
+  const regra = (de: string, seletor: string) => {
+    const achada = [...de.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((m) => m[1].trim() === seletor);
+    expect(achada, `a regra ${seletor}`).toBeTruthy();
+    return achada![2];
+  };
+  const tokenDa = (de: string, seletor: string) => /(?:^|;)\s*color:\s*var\(--([\w-]+)\)/.exec(regra(de, seletor))![1];
+  /** O --titulo-de-secao é um apelido: a tinta do laranja no claro, o laranja no escuro. */
+  const cor = (t: Record<string, string>, escuro: boolean, nome: string) => t[nome === 'titulo-de-secao' ? (escuro ? 'ultra' : 'ultra-tinta') : nome];
+  const mistura = (cima: string, baixo: string, a: number) =>
+    `#${[1, 3, 5].map((i) => Math.round(parseInt(cima.slice(i, i + 2), 16) * a + parseInt(baixo.slice(i, i + 2), 16) * (1 - a)).toString(16).padStart(2, '0')).join('')}`;
+
+  it('o --titulo-de-secao é a tinta do laranja no claro e o laranja no escuro', () => {
+    expect(/^:root \{[\s\S]*?--titulo-de-secao:\s*var\(--ultra-tinta\)/m.test(css)).toBe(true);
+    expect(/^:root\[data-theme='dark'\] \{[\s\S]*?--titulo-de-secao:\s*var\(--ultra\)/m.test(css)).toBe(true);
+    expect(temas).not.toContain('--titulo-de-secao:');
+  });
+
+  // cada tipo: o token do `--c` dele (o da arte é trocado na margem)
+  const tipos = [...escrita.matchAll(/:where\([^)]*\) (?::is\(([^)]*)\)|(\[data-tipo[^\]]*\])) \{ --c: var\(--([\w-]+)\); \}/g)].flatMap((m) =>
+    [...(m[1] ?? m[2]).matchAll(/\[data-tipo(?:='(\w+)')?\]/g)].map((x) => [x[1] ?? 'texto', m[3]] as const),
+  );
+
+  it('o nome do tipo na margem não é apagado por opacidade', () => {
+    for (const m of escrita.matchAll(/([^{}]*\.tipo-na-margem(?![-\w])[^{}]*)\{([^{}]*)\}/g))
+      for (const [, valor] of m[2].matchAll(/(?:^|;)\s*opacity:\s*([\d.]+)/g)) expect([0, 1], m[1].trim()).toContain(Number(valor));
+    expect(tipos.map(([tipo]) => tipo)).toContain('arte');
+    expect(tipos.length).toBeGreaterThanOrEqual(10);
+  });
+
+  for (const { nome, escuro, t } of combinacoes) {
+    it(`${nome}: o nome de cada tipo passa de 4,5:1 sobre o papel, também no fundo do cursor`, () => {
+      const daArte = tokenDa(escrita, ".tipo-na-margem[data-tipo='arte']");
+      const fundoDoCursor = Number(/var\(--c\) (\d+)%/.exec(regra(escrita, '.tipo-na-margem.no-cursor:not(:disabled)'))![1]) / 100;
+      for (const [tipo, doTipo] of tipos) {
+        const texto = cor(t, escuro, tipo === 'arte' ? daArte : doTipo);
+        expect(contraste(texto, t.papel), `${tipo} sobre --papel`).toBeGreaterThanOrEqual(4.5);
+        expect(contraste(texto, mistura(cor(t, escuro, doTipo), t.papel, fundoDoCursor)), `${tipo} sobre o fundo do cursor`).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+
+    it(`${nome}: a aba escolhida passa de 4,5:1 sobre a mesa, o papel e o cartão, e a visibilidade sobre o laranja suave`, () => {
+      const aba = cor(t, escuro, tokenDa(css, ".abas-cad button[aria-selected='true']"));
+      for (const fundo of ['mesa', 'papel', 'cartao']) expect(contraste(aba, t[fundo]), `a aba sobre --${fundo}`).toBeGreaterThanOrEqual(4.5);
+      const pilula = cor(t, escuro, tokenDa(escrita, '.escrita-visivel.publico'));
+      expect(contraste(pilula, t['ultra-suave'])).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+});

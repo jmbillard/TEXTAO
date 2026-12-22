@@ -21,7 +21,7 @@
   --ultra: #d44b25;
   --ultra-suave: #fde5da;
   --ultra-tinta: #a83a18;
-  --titulo-de-secao: var(--ultra-tinta); /* o título que abre e fecha uma seção do card: 6,3:1 no claro, 7,1:1 no escuro (o --ultra do claro dá 4,3) */
+  --titulo-de-secao: var(--ultra-tinta); /* o laranja que se lê (o título de seção do card, a aba escolhida, o tipo arte na margem): a tinta no claro, o --ultra no escuro (o --ultra do claro dá 4,3) */
   --realce: #fde5da;
   --claquete-borda: 0 0 0 0 transparent;
   --contorno-cursor: #ffffff;
@@ -1656,7 +1656,8 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .abas-cad button { position: relative; border: 0; background: none; color: var(--tinta2); display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; font: 500 15px var(--sans); cursor: pointer; transition: color var(--rapido) var(--suave); }
 .abas-cad button:hover { color: var(--tinta); }
 .abas-cad button:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
-.abas-cad button[aria-selected='true'] { color: var(--ultra); }
+/* o nome no laranja que se lê (4,5:1 ou mais); o laranja puro fica na bolinha do número */
+.abas-cad button[aria-selected='true'] { color: var(--titulo-de-secao); }
 .abas-cad .rot { display: inline-block; font-weight: 600; animation: aba-nome-entra var(--medio) var(--suave) both; }
 .abas-cad .rot .prod-conta { margin-left: 2px; }
 /* o número de uma escolha (a `Conta` com o `escolhida`: as abas, a Fila do topo), sempre numa bolinha com o fio:

@@ -89,6 +89,12 @@ async function oDaMarina(navegador, url) {
   // na folha, só a barra fina do preenchimento da claquete (a claquete mora na lateral)
   assert.equal(await p.locator('.folha-escrita .claquete, .folha-escrita [class*="claquete"]:not([class^="progresso-da-claquete"])').count(), 0, 'sem claquete');
   assert.equal(await p.locator('.folha-escrita .progresso-da-claquete').count(), 1, 'a barra do preenchimento da claquete');
+  // #625: pelo teclado, o progresso leva o contorno de foco da base (2 px)
+  const progresso = p.locator('button.progresso-da-claquete');
+  await p.keyboard.press('Shift');
+  await progresso.focus();
+  assert.deepEqual(await progresso.evaluate((x) => [getComputedStyle(x).outlineStyle, getComputedStyle(x).outlineWidth]), ['solid', '2px'], 'o foco à vista no progresso');
+  await progresso.evaluate((x) => x.blur());
   assert.equal(await p.locator('.folha-escrita-titulo').getAttribute('placeholder'), 'Claquete (ex.: NOVELA 11/4)');
   await p.keyboard.type('NESTE SÁBADO, A BRASA DECIDE.', { delay: 12 });
   await p.keyboard.press('Enter');
