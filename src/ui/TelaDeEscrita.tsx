@@ -670,11 +670,12 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
       <div className="escrita-barra" role="toolbar" aria-label="O roteiro">
         {/* #345: o mesmo voltar da revisão (a peça `BotaoDeVoltar`) */}
         <BotaoDeVoltar rotulo={rotuloDoVoltar ?? 'Roteiros'} voltar={voltar} className="escrita-voltar" />
-        {/* #460: o envio (a edição pela Pauta) é uma versão gravada: "salvo", como no protótipo */}
-        {escreve || envio ? (
-          <MarcaDeSalvo key={piscouOSalvo} marca={escreve ? marca : 'salvo'} semConexao={escreve && gravacao === 'sem-conexao'} className={`escrita-salvo${piscouOSalvo ? ' pisca' : ''}`} />
+        {/* o envio (a edição pela Pauta) não se edita aqui: sem o "salvo", que não teria o que salvar (B-S6, a auditoria
+            de 22/12/2026); o aviso de leitura logo abaixo já diz o que é */}
+        {escreve ? (
+          <MarcaDeSalvo key={piscouOSalvo} marca={marca} semConexao={gravacao === 'sem-conexao'} className={`escrita-salvo${piscouOSalvo ? ' pisca' : ''}`} />
         ) : (
-          <span className="escrita-so-lendo-curto">só lendo</span>
+          !envio && <span className="escrita-so-lendo-curto">só lendo</span>
         )}
         <span className="espaco" />
         {/* #192: comentar o trecho selecionado (também Ctrl+Alt+M). 19/12/2026: quem escreve comenta pelo clique direito,

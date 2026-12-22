@@ -1576,7 +1576,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const extraDasArtes = nFora > 0 && <span className="rotulo">+{nFora} fora</span>;
   const listaDasArtes = (
     <>
-      {artes.length === 0 && (celular ? <p className="suave pequeno">As artes sublinhadas no texto aparecem aqui.</p> : <p className="suave pequeno">Selecione um trecho e use <kbd>{atalho('Mod-u')}</kbd>: a arte aparece aqui.</p>)}
+      {artes.length === 0 && (leitura ? <p className="suave pequeno">Nenhuma arte no texto ainda.</p> : celular ? <p className="suave pequeno">As artes sublinhadas no texto aparecem aqui.</p> : <p className="suave pequeno">Selecione um trecho e use <kbd>{atalho('Mod-u')}</kbd>: a arte aparece aqui.</p>)}
       {selecionadas.length > 0 && !leitura && !celular && (
         <div className="barra-lote" role="toolbar" aria-label="Marcar as artes selecionadas">
           {contaDoLote}
@@ -1752,7 +1752,8 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
 
   // Marcações | Original: no computador, quando a folha tem as setas da fila, ele entra na linha delas, depois da seta do
   // próximo (solto no canto, ficava por cima da seta e ela aparecia através do "Original")
-  const comNav = !!(naFila.anterior || naFila.seguinte || naFila.restam > 0);
+  // o "para revisar" e as setas da fila só para quem revisa: quem só lê não anda na fila (B-S6, a auditoria de 22/12/2026)
+  const comNav = !leitura && !!(naFila.anterior || naFila.seguinte || naFila.restam > 0);
   const seletorNaNav = temOriginal && comNav && !celular;
   const seletorDaVista = <SeletorDoOriginal vista={vista} mudar={setVista} nome={inicial.original?.nome} naNav={seletorNaNav} />;
   const setaSeguinte = naFila.seguinte ? (
@@ -1943,8 +1944,13 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
                 <footer className="folha-fim">
                   <div className="fim-linha"><span>fim</span></div>
                   <p className="dicas">
-                    <span><kbd>{atalho('Mod-u')}</kbd> marca como arte</span>
-                    <span><kbd>CAIXA ALTA</kbd> é locução</span>
+                    {/* as dicas de marcar só para quem marca: quem só lê não marca (B-S6) */}
+                    {!leitura && (
+                      <>
+                        <span><kbd>{atalho('Mod-u')}</kbd> marca como arte</span>
+                        <span><kbd>CAIXA ALTA</kbd> é locução</span>
+                      </>
+                    )}
                     {/* recolhe ou mostra as falas dentro do texto; sem sonoras, não aparece */}
                     {saida.sonoras.length > 0 && (
                       <button type="button" className="botao-texto chave-sonoras" aria-pressed={!sonorasNoTexto} onClick={() => setSonorasNoTexto((v) => !v)}>

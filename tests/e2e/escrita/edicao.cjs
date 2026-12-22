@@ -103,6 +103,8 @@ async function noComputador(navegador, url, tema) {
   await p.waitForTimeout(400);
   const dock = await p.evaluate(() => ({ fim: document.querySelector('.dock-do-editor').getBoundingClientRect().bottom, rodape: document.querySelector('.rodape-da-escrita').getBoundingClientRect().top }));
   assert.ok(dock.fim <= dock.rodape - 8, `a Dock termina antes do rodapé (${JSON.stringify(dock)})`);
+  // B-S6: o envio não se edita aqui; sem o "salvo" ao lado do voltar
+  assert.equal(await p.locator('.escrita-barra .marca-de-salvo').count(), 0, 'sem o "salvo" na leitura do envio');
   assert.equal(await p.locator('.texto-escrita').getAttribute('data-visao'), 'texto', 'o texto corrido');
   assert.doesNotMatch(await p.locator('.texto-escrita').innerText(), /AINDA EM APROVAÇÃO/, 'o texto aprovado, não o novo');
   assert.equal(await p.locator('.tipo-na-margem.palpite').count(), 0, 'sem o "?" dos palpites');

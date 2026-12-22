@@ -2,7 +2,8 @@
 //
 // A Carla só lê um roteiro da Lia. A faixa "Roteiro de <nome>" mostra o nome da Lia como o cadastro o guarda (a
 // Lia entrou no PROMeiro; o roteiro leva um nome de login velho), tem o mesmo raio nos quatro cantos, respiro dos
-// seletores acima, e nada vaza, no computador e no celular, no claro e no escuro.
+// seletores acima, e nada vaza, no computador e no celular, no claro e no escuro. Sem as dicas de marcar e sem o "para
+// revisar" da fila, que são de quem revisa (B-S6).
 //
 // Com CAPTURAS=<pasta>, guarda as capturas. NODE_PATH=$(npm root -g) npm run e2e:faixa-de-leitura
 const assert = require('node:assert/strict');
@@ -41,6 +42,10 @@ async function conferir(navegador, s, id, rotulo, opcoes) {
   assert.ok(parseFloat(m.raios[0]) >= 12, `${rotulo}: o raio da nossa linguagem`);
   assert.ok(m.folga === null || m.folga >= 8, `${rotulo}: respiro dos seletores (${m.folga})`);
   assert.equal(m.vaza, false, `${rotulo}: nada vaza`);
+  // B-S6 (auditoria de 22/12/2026): quem só lê não vê as dicas de marcar nem o "para revisar" com as setas da fila
+  await p.waitForTimeout(600);
+  assert.doesNotMatch(await p.locator('.folha-fim').innerText(), /marca como arte|é locução/, `${rotulo}: sem as dicas de marcar`);
+  assert.equal(await p.locator('.nav-folha').count(), 0, `${rotulo}: sem o "para revisar" de quem revisa`);
   if (CAPTURAS) await p.screenshot({ path: join(CAPTURAS, `faixa-${rotulo}.png`) });
   assert.deepEqual(erros, [], `${rotulo}: erros na página`);
   await ctx.close();
@@ -54,6 +59,8 @@ async function principal() {
     if (CAPTURAS) mkdirSync(CAPTURAS, { recursive: true });
     const id = 'faixa-de-leitura';
     await semear(s.api, id);
+    // um outro roteiro na fila: para quem revisa, haveria o "+1 para revisar"
+    await semear(s.api, 'faixa-de-leitura-outro');
     const h = (email) => ({ 'content-type': 'application/json', 'cf-access-authenticated-user-email': email });
     // o roteiro leva o nome do login de quando foi criado; a Lia entrou depois, com o nome do cadastro
     const lido = await (await fetch(`${s.api}/roteiros/${id}`, { headers: h(LIA) })).json();
