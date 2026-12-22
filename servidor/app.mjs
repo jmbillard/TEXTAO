@@ -4792,10 +4792,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   }
 
   /**
-   * Repetir (#129): a escala de outro dia nos dias de destino, cada um gravado como rascunho. Lança (400) o dia que já
-   * tem escala e a origem sem nada montado; na semana inteira, esses dias ficam de fora (e lança se nenhum sobrar).
-   */
-  /**
    * As opções do Repetir no dia vazio (#129) e, de cada dia de origem sem escala no PROMeiro, se a Pauta tem linhas dele
    * (#630, A-F9: o dia veio da planilha, e o Repetir só copia a escala montada aqui). Sem a Pauta, nenhum.
    */
@@ -4809,6 +4805,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     return daPlanilha.length ? { ...opcoes, daPlanilha } : opcoes;
   }
 
+  /**
+   * Repetir (#129): a escala de outro dia nos dias de destino, cada um gravado como rascunho. Lança (400) o dia que já
+   * tem escala e a origem sem nada montado; na semana inteira, esses dias ficam de fora (e lança se nenhum sobrar).
+   */
   function repetirAEscala(dia, de, por) {
     const semana = escala.estados(diasDaSemana(segundaDaSemana(dia)));
     const recusa = (mensagem) => Object.assign(new Error(mensagem), { status: 400 });
