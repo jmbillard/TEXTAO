@@ -15,7 +15,7 @@
 //   continuam lá ao reabrir o envio e no texto de agora. A Eva, a editora da Sinfonia na Pauta, só lê o texto, mas marca
 //   e apaga um trecho pelo envio, guardado no roteiro.
 // - No celular: a ficha e o envio, sem rolar para o lado. Claro e escuro, sem "unha" e sem ✓ verde.
-// - O roteiro anexado pela redação (#228), a Festa, aberto pelo Leo (designer): a porta do roteiro da ficha (#408: o "abrir a revisão" no pé do texto) abre o roteiro só para ler, com a folha
+// - O roteiro anexado pela redação (#228), a Festa, aberto pela Eva: a porta do roteiro da ficha (#408: o "abrir a revisão" no pé do texto) abre o roteiro só para ler, com a folha
 //   no centro (no computador, no tablet e no celular), o botão do original (Marcações | Original, o mesmo da revisão) e a
 //   lateral à esquerda: a lista das artes que recolhe, os caminhos da arte (o copiar e a troca Windows / Mac) e os
 //   blocos de decupagem (cada timecode com o copiar; o clique leva à linha). O voltar diz "Pauta" e volta ao mesmo dia,
@@ -43,10 +43,6 @@ try {
 
 const CHEFE = 'chefe.ficticia@exemplo.com';
 const EVA = 'eva.manha@exemplo.com';
-// quem abre o roteiro anexado: uma designer, que revisa. A Eva, desde que é a editora da Sinfonia pelo cadastro (#621),
-// abre o anexado só para ler, e a folha só de leitura que abre antes de quem escreve chega vazia (o B-F1 da auditoria,
-// em correção à parte)
-const LEO = 'leo.vidal@exemplo.com';
 const CAPTURAS = process.env.CAPTURAS || '';
 const VOCAB = { programas: [], redatores: [], editores: [], pauta: [] };
 const ID = 'escrito-sinfonia-e2e';
@@ -394,14 +390,15 @@ async function noCelular(navegador, url, tema) {
     direita (a claquete preta com o redator, as Artes, os caminhos e a decupagem), o original e o voltar. */
 async function oAnexadoPelaPauta(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
-  const eva = await entrar(navegador, url, `#/pauta/dia/${hoje}`, LEO, { colorScheme: tema, viewport: { width: 1440, height: 700 }, permissions: ['clipboard-read', 'clipboard-write'] });
+  const eva = await entrar(navegador, url, `#/pauta/dia/${hoje}`, EVA, { colorScheme: tema, viewport: { width: 1440, height: 700 }, permissions: ['clipboard-read', 'clipboard-write'] });
   const { p } = eva;
   assert.equal(await fundoEscuro(p), tema === 'dark', `o tema ${nome}`);
   // a ficha aberta com a página rolada: é para lá que o voltar leva
   await p.locator(DIA_ABERTO).waitFor({ timeout: 15000 });
   await p.evaluate(() => window.scrollTo(0, 120));
-  const rolagem = await p.evaluate(() => window.scrollY);
   const ficha = await abrirFicha(p, FESTA);
+  // a rolagem de quando sai: a ficha que abre durante a entrada da página ainda pode rolar até ela
+  const rolagem = await p.evaluate(() => window.scrollY);
   const link = portaDoRoteiro(ficha);
   assert.equal(await link.getAttribute('href'), `#/editor/r/${ANEXADO}`);
   await link.click();
@@ -509,7 +506,7 @@ async function oAnexadoPelaPauta(navegador, url, tema) {
 
 /** O link direto (sem origem): o voltar cai em Roteiros. */
 async function oAnexadoPeloLink(navegador, url) {
-  const eva = await entrar(navegador, url, `#/editor/r/${ANEXADO}`, LEO, { colorScheme: 'light' });
+  const eva = await entrar(navegador, url, `#/editor/r/${ANEXADO}`, EVA, { colorScheme: 'light' });
   const { p } = eva;
   await p.locator('article.folha .texto').waitFor({ timeout: 15000 });
   assert.equal((await p.locator('.topo .aberto-voltar').innerText()).trim(), 'Roteiros');
@@ -525,7 +522,7 @@ async function oAnexadoPeloLink(navegador, url) {
 async function oAnexadoNoCelular(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
-  const eva = await entrar(navegador, url, `#/pauta/dia/${hoje}`, LEO, { ...iphone, colorScheme: tema });
+  const eva = await entrar(navegador, url, `#/pauta/dia/${hoje}`, EVA, { ...iphone, colorScheme: tema });
   const { p } = eva;
   const ficha = await abrirFicha(p, FESTA);
   await portaDoRoteiro(ficha).click();
@@ -591,7 +588,7 @@ async function principal() {
   const chefe = como(CHEFE);
   // a carga das Produções: a da subida, com o PROMeiro vazio (#375: o recarregar só roda assim)
   await s.app.releituraPronta;
-  for (const email of [CHEFE, EVA, LEO]) await como(email)('/eu/tour', { method: 'POST' });
+  for (const email of [CHEFE, EVA]) await como(email)('/eu/tour', { method: 'POST' });
 
   // a chefe escreve, envia e continua escrevendo; a Produção da Sinfonia fica ligada à cópia do envio
   assert.equal((await chefe('/roteiros-escritos', { method: 'POST', body: JSON.stringify({ id: ID, titulo: 'A cidade vira orquestra' }) })).status, 201);
