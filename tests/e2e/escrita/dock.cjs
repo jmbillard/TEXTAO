@@ -7,6 +7,7 @@
 //   modo Folha.
 // - O Buscar da Dock fecha a busca como o Esc: o achado fica selecionado e o foco volta ao texto.
 // - A 1100 px (a grade média), o primeiro Esc e o primeiro clique fora fecham a gaveta das listas.
+// - A lista à vista tem o fundo suave do escolhido, não o disco cheio (B-S4).
 //
 // Nomes e textos fictícios. NODE_PATH=$(npm root -g) PARTE=dock npm run e2e:escrita
 const assert = require('node:assert/strict');
@@ -116,6 +117,13 @@ async function aprovado(nav, s) {
   await parar(p);
   const antes = await aVista(p);
   confere(antes.decupagem && antes.artes && antes.envios, `de começo, a Decupagem, as Artes e os envios à vista (${JSON.stringify(antes)})`);
+  // B-S4 (auditoria de 22/12/2026): a lista à vista tem o fundo suave do escolhido, não o disco cheio na cor do texto
+  const fundo = await lista(p, 'Artes').evaluate((el) => {
+    const cor = getComputedStyle(el).backgroundColor;
+    const alfa = /\/\s*([\d.]+)\)$/.exec(cor)?.[1] ?? /rgba\([^)]*,\s*([\d.]+)\)$/.exec(cor)?.[1] ?? '1';
+    return { cor, alfa: Number(alfa), pressionado: el.getAttribute('aria-pressed') };
+  });
+  confere(fundo.pressionado === 'true' && fundo.alfa < 0.2, `a lista à vista no fundo suave (${JSON.stringify(fundo)})`);
 
   // esconder a Decupagem pela Dock esconde a Decupagem, e só ela
   await lista(p, 'Decupagem').click();

@@ -155,7 +155,7 @@ export function DockDoEditor() {
             conteudo: (
               <GrupoDaDock rotulo="As listas ao lado da folha">
                 {LISTAS.filter((l) => presentes.includes(l.id)).map((l) => (
-                  <BotaoDaDock key={l.id} icone={l.icone} nome={l.nome} dica={rotuloDaLista(l)} aberto={!escondidas.has(l.id) && !recolhidas.has(l.id)} ligado={!escondidas.has(l.id)} alternar={() => listas.alternar(l.id)} />
+                  <BotaoDaDock key={l.id} icone={l.icone} nome={l.nome} dica={rotuloDaLista(l)} aberto={!escondidas.has(l.id) && !recolhidas.has(l.id)} suave ligado={!escondidas.has(l.id)} alternar={() => listas.alternar(l.id)} />
                 ))}
               </GrupoDaDock>
             ),
@@ -170,8 +170,8 @@ export function DockDoEditor() {
             junto: true,
             conteudo: (
               <GrupoDaDock rotulo="O que aparece com a folha">
-                {mapa.cabe && <BotaoDaDock icone="minimapa" nome="Minimapa" rotulo={mapa.ligado ? 'Esconder o minimapa' : 'Mostrar o minimapa'} ligado={mapa.ligado} alternar={mapa.alternar} />}
-                <BotaoDaDock icone="papel" nome="Pontos" rotulo={pontos ? 'Tirar os pontos da folha' : 'Pôr os pontos na folha'} ligado={pontos} alternar={alternarPontos} />
+                {mapa.cabe && <BotaoDaDock icone="minimapa" nome="Minimapa" rotulo={mapa.ligado ? 'Esconder o minimapa' : 'Mostrar o minimapa'} suave ligado={mapa.ligado} alternar={mapa.alternar} />}
+                <BotaoDaDock icone="papel" nome="Pontos" rotulo={pontos ? 'Tirar os pontos da folha' : 'Pôr os pontos na folha'} suave ligado={pontos} alternar={alternarPontos} />
               </GrupoDaDock>
             ),
           },

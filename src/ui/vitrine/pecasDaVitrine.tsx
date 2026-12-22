@@ -1382,6 +1382,7 @@ export const VITRINE: Record<string, NaVitrine> = {
     variacoes: [
       v('ligada', () => <ComValor inicial={true}>{(l, m) => <PilulaDeFiltro ligado={l} n={2} alternar={() => m(!l)}>Prioridade</PilulaDeFiltro>}</ComValor>),
       v('desligada', () => <ComValor inicial={false}>{(l, m) => <PilulaDeFiltro ligado={l} n={5} alternar={() => m(!l)}>Filmes</PilulaDeFiltro>}</ComValor>),
+      v('suave', () => <ComValor inicial={true}>{(l, m) => <PilulaDeFiltro ligado={l} suave alternar={() => m(!l)}>Artes</PilulaDeFiltro>}</ComValor>),
     ],
   },
   SeletorDePraca: {

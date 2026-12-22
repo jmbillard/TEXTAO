@@ -594,6 +594,12 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
 .cfg-filtro.quadrado:hover { background: var(--neutro); border-color: transparent; color: var(--tinta); }
 .cfg-filtro.quadrado[aria-pressed='true'] { background: var(--tinta); border-color: var(--tinta); color: var(--papel); }
 .cfg-filtro.quadrado[aria-pressed='true']::after { content: none; }
+/* B-S4 (auditoria de 22/12/2026): com `suave`, o ligado é o que está à vista (as listas da Dock do editor), não um filtro:
+   o fundo suave do escolhido, como o workspace, sem o preto cheio e sem o × */
+.cfg-filtro.suave[aria-pressed='true'], .cfg-filtro.suave.quadrado[aria-pressed='true'] { background: color-mix(in srgb, var(--tinta) 9%, transparent); border-color: transparent; color: var(--tinta); }
+.cfg-filtro.suave[aria-pressed='true']:hover { background: color-mix(in srgb, var(--tinta) 14%, transparent); }
+.cfg-filtro.suave[aria-pressed='true'] b { color: var(--tinta3); }
+.cfg-filtro.suave[aria-pressed='true']::after { content: none; }
 .cfg-filtros-praca .cfg-filtro { height: 28px; font-size: 12.5px; padding: 0 11px; }
 /* os filtros não encostam na lista que filtram */
 .cfg-pessoas-aba .cfg-filtros + .cfg-tabela-pessoas { margin-top: 8px; }

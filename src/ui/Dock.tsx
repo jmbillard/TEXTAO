@@ -255,18 +255,19 @@ export function GrupoDaDock({ rotulo, className, onMouseDown, children }: { rotu
  * @param rotulo o nome para o leitor de tela e o title (a dica); sem ele, o nome
  * @param dica o que o clique faz, no title, com o nome fixo (as listas, #628)
  * @param aberto o `aria-expanded`, para quem além de ligar abre
+ * @param suave ligado, o fundo suave do escolhido em vez do preto cheio: o que está à vista, não um filtro
  */
-export function BotaoDaDock({ icone, nome, rotulo, dica, aberto, ligado, alternar, n }: { icone: NomeIcone | ReactNode; nome?: string; rotulo?: string; dica?: string; aberto?: boolean; ligado: boolean; alternar: () => void; n?: number }) {
+export function BotaoDaDock({ icone, nome, rotulo, dica, aberto, suave, ligado, alternar, n }: { icone: NomeIcone | ReactNode; nome?: string; rotulo?: string; dica?: string; aberto?: boolean; suave?: boolean; ligado: boolean; alternar: () => void; n?: number }) {
   const larga = useFormaDaDock() === 'aberta';
   const marca = typeof icone === 'string' ? <Icone nome={icone as NomeIcone} tam={larga ? 14 : 17} traco={larga ? 2 : 1.9} /> : icone;
   if (!larga)
     return (
-      <PilulaDeFiltro ligado={ligado} alternar={alternar} quadrado={rotulo ?? nome} dica={dica} aberto={aberto}>
+      <PilulaDeFiltro ligado={ligado} alternar={alternar} quadrado={rotulo ?? nome} dica={dica} aberto={aberto} suave={suave}>
         {marca}
       </PilulaDeFiltro>
     );
   return (
-    <PilulaDeFiltro ligado={ligado} alternar={alternar} n={n ?? null} rotulo={rotulo} dica={dica} aberto={aberto}>
+    <PilulaDeFiltro ligado={ligado} alternar={alternar} n={n ?? null} rotulo={rotulo} dica={dica} aberto={aberto} suave={suave}>
       {marca}
       {nome}
     </PilulaDeFiltro>
