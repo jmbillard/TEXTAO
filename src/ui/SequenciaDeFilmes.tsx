@@ -63,12 +63,10 @@ export function SequenciaDeFilmes({
   id,
   avisar,
   verPrevias,
-  voltar,
 }: {
   id: string;
   avisar: (t: string) => void;
   verPrevias: () => void;
-  voltar: () => void;
 }) {
   const { previa, falha, carregar, pessoas, mudar, mexer, enviar, mandando, preparo, preparar, tirar, acrescentar, caixinha, criacao, fecharCriacao } = usePreviaAberta(id, avisar);
   const [seq, setSeq] = useState<FilmeNaSequencia[] | null>(null);
@@ -77,7 +75,7 @@ export function SequenciaDeFilmes({
     if (previa) setSeq((s) => (s ? atualizarSequencia(s, previa.paginas) : montarSequencia(previa.paginas)));
   }, [previa]);
 
-  if (!previa && falha) return <LinkQuebrado caso={{ tipo: falha }} voltar={voltar} verPrevias={verPrevias} tentar={() => void carregar()} />;
+  if (!previa && falha) return <LinkQuebrado caso={falha} voltar={verPrevias} destino="Prévias" tentar={() => void carregar()} />;
   if (!previa || !seq) return <main className="sequencia" aria-busy="true" />;
   if (criacao) return <CriacaoDosCards previaId={previa.id} nome={nomeDaPrevia(previa.nome)} criacao={criacao} voltar={fecharCriacao} />;
   if (!seq.length)

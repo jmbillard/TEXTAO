@@ -430,7 +430,7 @@ export function TelaEditor({ id, voltar, rotuloDoVoltar = 'Fila', abrir, compara
     return (
       <div className="pagina">
         {topo}
-        <LinkQuebrado caso={casoDaLeitura(leitura)} voltar={voltar} buscar={buscarNaFila} abrir={abrir} tentar={() => setTentativa((n) => n + 1)} />
+        <LinkQuebrado caso={casoDaLeitura(leitura)} voltar={voltar} destino={rotuloDoVoltar} buscar={buscarNaFila} abrir={abrir} tentar={() => setTentativa((n) => n + 1)} />
       </div>
     );
   return <Folha topo={topo} inicial={leitura.roteiro} voltar={voltar} rotuloDoVoltar={rotuloDoVoltar} abrir={abrir} comparar={comparar} avisar={avisar} pessoa={pessoa} cadastrarAtracao={cadastrarAtracao} />;

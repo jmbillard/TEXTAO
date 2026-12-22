@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { lerDoServidor } from '../src/dados/armazenamento';
-import { partesDaClaquete, sortearVariante, VARIANTES } from '../src/ui/linkQuebrado';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { casoDaPrevia, LinkQuebrado, type CasoQuebrado } from '../src/ui/LinkQuebrado';
+import { partesDaClaquete, sortearVariante, textoDoVoltar, VARIANTES } from '../src/ui/linkQuebrado';
 
 /** O servidor responde com este status e corpo, ou a rede cai (null). */
 const responder = (status: number | null, corpo: unknown = {}) =>
@@ -62,5 +65,42 @@ describe('link quebrado: a claquete na lousa', () => {
     expect(partesDaClaquete('Rota do Sabor 20/11')).toEqual({ nome: 'Rota do Sabor', data: '20/11' });
     expect(partesDaClaquete('Chef(Fut)3/11 Rede')).toEqual({ nome: 'Chef(Fut)', data: '3/11' });
     expect(partesDaClaquete('Vinheta Fim de Ano')).toEqual({ nome: 'Vinheta Fim de Ano', data: '' });
+  });
+});
+
+/** A tela desenhada, como texto. */
+const tela = (caso: CasoQuebrado, destino: string) => {
+  const d = document.createElement('div');
+  d.innerHTML = renderToStaticMarkup(createElement(LinkQuebrado, { caso, destino, voltar: () => {}, tentar: () => {} }));
+  return { botoes: [...d.querySelectorAll('button')].map((b) => b.textContent!.trim()), titulo: d.querySelector('h1')!.textContent };
+};
+
+describe('link quebrado: o voltar diz aonde vai (#627)', () => {
+  it('cada tela com o artigo dela; a sem nome, só "Voltar"', () => {
+    expect(['Fila', 'Roteiros', 'Prévias', 'Hoje', 'Montar a pauta', 'Voltar'].map(textoDoVoltar)).toEqual(['Voltar para a fila', 'Voltar para os roteiros', 'Voltar para as prévias', 'Voltar para o Hoje', 'Voltar para montar a pauta', 'Voltar']);
+  });
+
+  it('o link do roteiro que não existe, aberto pelos Roteiros, volta para os roteiros', () => {
+    expect(tela({ tipo: 'nao-existe' }, 'Roteiros').botoes).toEqual(['Voltar para os roteiros']);
+  });
+
+  it('o filme vencido volta para as prévias, num botão só', () => {
+    expect(tela({ tipo: 'vencida' }, 'Prévias').botoes).toEqual(['Voltar para as prévias']);
+  });
+});
+
+describe('link quebrado: a aba Filmes desligada (#627)', () => {
+  const frase = 'A aba Filmes ainda não está ligada. Fale com o administrador.';
+  const erro = (status: number, corpo: unknown) => Object.assign(new Error(frase), { status, corpo });
+
+  it('o 503 marcado é "desligada", com a frase do servidor; o outro 503 e a rede caída são "erro"', () => {
+    expect(casoDaPrevia(erro(503, { erro: frase, desligada: true }))).toEqual({ tipo: 'desligada', mensagem: frase });
+    expect(casoDaPrevia(erro(503, null))).toEqual({ tipo: 'erro' });
+    expect(casoDaPrevia(new Error('Failed to fetch'))).toEqual({ tipo: 'erro' });
+    expect(casoDaPrevia(erro(404, null))).toEqual({ tipo: 'vencida' });
+  });
+
+  it('a tela diz a frase e não oferece o "Tentar de novo"', () => {
+    expect(tela({ tipo: 'desligada', mensagem: frase }, 'Prévias')).toEqual({ titulo: frase, botoes: ['Voltar para as prévias'] });
   });
 });

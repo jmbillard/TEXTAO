@@ -8,6 +8,7 @@ import {
   mudarFilme,
   pode,
   porNaPagina,
+  souAdministrador,
   tirarFilme,
   relerPagina,
   sairDaPrevia,
@@ -34,7 +35,7 @@ import { CartaoDaVagaDoPoster } from "./CartaoDaVagaDoPoster";
 import { BalaoDeEscolha } from "./BalaoDeEscolha";
 import { montarSequencia } from "../filmes/sequencia";
 import { Icone } from "./icones";
-import { LinkQuebrado } from "./LinkQuebrado";
+import { casoDaPrevia, LinkQuebrado, type CasoQuebrado } from "./LinkQuebrado";
 import { AvisoDeSoltar, BotaoDeIncluir, ConviteCompacto, Duvida, Marca, Riscado } from "./pecas";
 import { AgendaDeFilmes } from "./AgendaDeFilmes";
 import { useDeslize, Vagas } from "./vagas";
@@ -157,7 +158,7 @@ export function Filmes({ aberta, abrir, voltar, avisar, topo }: Props) {
           <Marca />
         </header>}
         {aberta ? (
-          <SequenciaDeFilmes id={aberta} avisar={avisar} verPrevias={() => abrir()} voltar={voltar} />
+          <SequenciaDeFilmes id={aberta} avisar={avisar} verPrevias={() => abrir()} />
         ) : (
           <>
             <EntradaDoCelular abrir={abrir} avisar={avisar} />
@@ -193,7 +194,7 @@ export function Filmes({ aberta, abrir, voltar, avisar, topo }: Props) {
         </header>
       )}
       {aberta ? (
-        <PreviaAberta id={aberta} avisar={avisar} verPrevias={() => abrir()} voltar={voltar} />
+        <PreviaAberta id={aberta} avisar={avisar} verPrevias={() => abrir()} />
       ) : (
         <ListaDePrevias abrir={abrir} avisar={avisar} />
       )}
@@ -374,8 +375,8 @@ function ListaDePrevias({
  */
 export function usePreviaAberta(id: string, avisar: (t: string) => void) {
   const [previa, setPrevia] = useState<Previa | null>(null);
-  // o link não abriu: a prévia vencida (o servidor já apagou) ou o servidor fora do ar
-  const [falha, setFalha] = useState<"vencida" | "erro" | null>(null);
+  // o link não abriu: a prévia vencida (o servidor já apagou), a aba desligada ou o servidor fora do ar
+  const [falha, setFalha] = useState<CasoQuebrado | null>(null);
   // quem mais está na prévia, e o card em que eu estou mexendo (vai no aviso, para os outros verem)
   const [pessoas, setPessoas] = useState<PessoaNaPrevia[]>([]);
   const [meuCard, setMeuCard] = useState<CardDaPrevia | null>(null);
@@ -396,7 +397,7 @@ export function usePreviaAberta(id: string, avisar: (t: string) => void) {
           (e: Error & { status?: number }) => {
             // a prévia já na tela continua; sem ela, a tela de link quebrado
             if (versaoNaTela.current === undefined)
-              return setFalha(e.status === 404 ? "vencida" : "erro");
+              return setFalha(casoDaPrevia(e));
             avisar(e.message);
           },
         )
@@ -608,12 +609,10 @@ function PreviaAberta({
   id,
   avisar,
   verPrevias,
-  voltar,
 }: {
   id: string;
   avisar: (t: string) => void;
   verPrevias: () => void;
-  voltar: () => void;
 }) {
   const { previa, falha, pessoas, carregar, mudar, mexer: setMeuCard, enviar, mandando, preparo, preparar, tirar, acrescentar, caixinha, criacao, fecharCriacao } = usePreviaAberta(id, avisar);
   const [pag, setPagAgora] = useState(0);
@@ -651,9 +650,9 @@ function PreviaAberta({
   if (!previa && falha)
     return (
       <LinkQuebrado
-        caso={{ tipo: falha }}
-        voltar={voltar}
-        verPrevias={verPrevias}
+        caso={falha}
+        voltar={verPrevias}
+        destino="Prévias"
         tentar={() => void carregar()}
       />
     );
@@ -772,7 +771,9 @@ function PreviaAberta({
           title={
             soVe ??
             (!envioLigado
-              ? `O envio está desligado: falta ${previa.envio?.faltando.join(", ")}`
+              ? souAdministrador()
+                ? `O envio está desligado: falta ${previa.envio?.faltando.join(", ")}`
+                : "O envio ainda não está ligado. Fale com o administrador."
               : undefined)
           }
           aria-expanded={!!resumo}

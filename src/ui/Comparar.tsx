@@ -208,7 +208,7 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
         <span />
       </header>
       <main className="comparar-corpo">
-        {roteiro === null && falha && <LinkQuebrado caso={falha} voltar={voltar} buscar={buscar} abrir={revisar} tentar={() => setTentativa((n) => n + 1)} />}
+        {roteiro === null && falha && <LinkQuebrado caso={falha} voltar={voltar} destino="Fila" buscar={buscar} abrir={revisar} tentar={() => setTentativa((n) => n + 1)} />}
         {roteiro && (
           <>
             <div className="comparar-cabeca">

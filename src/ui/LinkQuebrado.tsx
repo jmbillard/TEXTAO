@@ -1,10 +1,11 @@
 /* A tela do link quebrado: o roteiro apagado (com a lápide, quando o servidor sabe quem apagou), sem permissão, que
-   não existe, a prévia de filme vencida e o servidor fora do ar. O desenho é sorteado entre três (cena cortada,
-   claquete, investigação) sem repetir o último; a lápide é sempre a claquete, preenchida e riscada. */
+   não existe, a prévia de filme vencida, a aba Filmes desligada e o servidor fora do ar. O desenho é sorteado entre
+   três (cena cortada, claquete, investigação) sem repetir o último; a lápide é sempre a claquete, preenchida e
+   riscada. */
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Lapide, Leitura } from '../dados/armazenamento';
 import { Icone } from './icones';
-import { diaEMes, lembrarVariante, partesDaClaquete, varianteDaVez, type Variante } from './linkQuebrado';
+import { diaEMes, lembrarVariante, partesDaClaquete, textoDoVoltar, varianteDaVez, type Variante } from './linkQuebrado';
 import { SetaCurvaEm } from './setaCurva';
 import { useEstiloVisual } from './EstiloVisual';
 import './linkQuebrado.css';
@@ -14,21 +15,27 @@ export type CasoQuebrado =
   | { tipo: 'sem-permissao' }
   | { tipo: 'nao-existe' }
   | { tipo: 'vencida' }
+  /** a aba Filmes desligada no servidor: a frase dele, sem o "Tentar de novo" */
+  | { tipo: 'desligada'; mensagem: string }
   | { tipo: 'erro' };
 
 /** O caso da tela para uma leitura que não deu o roteiro. */
 export const casoDaLeitura = (l: Exclude<Leitura, { estado: 'ok' }>): CasoQuebrado =>
   l.estado === 'apagado' ? { tipo: 'apagado', lapide: l.lapide } : l.estado === 'sem-permissao' ? { tipo: 'sem-permissao' } : l.estado === 'nao-existe' ? { tipo: 'nao-existe' } : { tipo: 'erro' };
 
+/** O caso da tela para a prévia de filmes que não abriu: vencida (o servidor já apagou), a aba desligada ou a falha. */
+export const casoDaPrevia = (e: Error & { status?: number; corpo?: unknown }): CasoQuebrado =>
+  e.status === 404 ? { tipo: 'vencida' } : (e.corpo as { desligada?: boolean } | null | undefined)?.desligada ? { tipo: 'desligada', mensagem: e.message } : { tipo: 'erro' };
+
 interface Props {
   caso: CasoQuebrado;
   voltar: () => void;
+  /** O nome da tela aonde o `voltar` leva, o mesmo do botão de voltar do topo ("Fila", "Roteiros", "Prévias"…). */
+  destino: string;
   /** Com a lápide: a fila abre já buscando a claquete. */
   buscar?: (termo: string) => void;
   /** Com a versão nova: abre ela. */
   abrir?: (id: string) => void;
-  /** Na prévia vencida: a lista das prévias. */
-  verPrevias?: () => void;
   /** No erro de rede: lê de novo. */
   tentar?: () => void;
 }
@@ -36,30 +43,35 @@ interface Props {
 /** O desenho de cada caso sem lápide. */
 type CasoDoDesenho = 'apagado' | 'privado' | 'naoexiste' | 'vencida';
 
-export function LinkQuebrado({ caso, voltar, buscar, abrir, verPrevias, tentar }: Props) {
+export function LinkQuebrado({ caso, voltar, destino, buscar, abrir, tentar }: Props) {
   const [variante] = useState<Variante>(varianteDaVez);
   const lapide = caso.tipo === 'apagado' ? caso.lapide : undefined;
   // a variante sorteada só conta como a última quando ela aparece (a lápide e o erro não sorteiam)
-  const sorteia = caso.tipo !== 'erro' && !lapide;
+  const semSorteio = caso.tipo === 'erro' || caso.tipo === 'desligada';
+  const sorteia = !semSorteio && !lapide;
   useEffect(() => {
     if (sorteia) lembrarVariante(variante);
   }, [sorteia, variante]);
 
   const voltarTexto = (
     <button className="botao-texto" type="button" onClick={voltar}>
-      Voltar para a fila
+      {textoDoVoltar(destino)}
     </button>
   );
   const voltarPrimario = (
     <button className="botao primario" type="button" onClick={voltar}>
-      <Icone nome="voltar" tam={14} traco={2} /> Voltar para a fila
+      <Icone nome="voltar" tam={14} traco={2} /> {textoDoVoltar(destino)}
     </button>
   );
 
   let cena: ReactNode = null;
   let titulo: ReactNode;
   let acoes: ReactNode;
-  if (caso.tipo === 'erro') {
+  if (caso.tipo === 'desligada') {
+    cena = <Claquete caso="fora" />;
+    titulo = caso.mensagem;
+    acoes = voltarPrimario;
+  } else if (caso.tipo === 'erro') {
     // #267: o servidor fora do ar com o mesmo desenho e a mesma moldura dos outros casos (a claquete, sem o sorteio)
     cena = <Claquete caso="fora" />;
     titulo = 'Não consegui falar com o servidor.';
@@ -106,25 +118,15 @@ export function LinkQuebrado({ caso, voltar, buscar, abrir, verPrevias, tentar }
     const desenho: CasoDoDesenho = caso.tipo === 'apagado' ? 'apagado' : caso.tipo === 'sem-permissao' ? 'privado' : caso.tipo === 'nao-existe' ? 'naoexiste' : 'vencida';
     cena = variante === 'cortada' ? <CenaCortada caso={desenho} /> : variante === 'claquete' ? <Claquete caso={desenho} /> : <Investigacao caso={desenho} />;
     titulo = { apagado: 'Este roteiro saiu de cena.', privado: 'Este roteiro está nos bastidores.', naoexiste: 'Esta cena nunca foi rodada.', vencida: 'Esta prévia saiu de cartaz.' }[desenho];
-    acoes =
-      desenho === 'vencida' && verPrevias ? (
-        <>
-          <button className="botao primario" type="button" onClick={verPrevias}>
-            <Icone nome="voltar" tam={14} traco={2} /> Ver as prévias
-          </button>
-          {voltarTexto}
-        </>
-      ) : (
-        voltarPrimario
-      );
+    acoes = voltarPrimario;
   }
 
   // no Careta (#265), sem a ilustração: o ícone simples do caso
   const careta = useEstiloVisual() === 'careta';
-  if (careta && (cena || caso.tipo === 'erro'))
+  if (careta && (cena || semSorteio))
     cena = (
       <span className="lq-icone" aria-hidden="true">
-        <Icone nome={caso.tipo === 'erro' ? 'atencao' : lapide ? (lapide.substituto && abrir ? 'refazer' : 'lixo') : caso.tipo === 'sem-permissao' ? 'cadeado' : caso.tipo === 'nao-existe' ? 'lupa' : caso.tipo === 'apagado' ? 'lixo' : 'relogio'} tam={26} />
+        <Icone nome={caso.tipo === 'erro' || caso.tipo === 'desligada' ? 'atencao' : lapide ? (lapide.substituto && abrir ? 'refazer' : 'lixo') : caso.tipo === 'sem-permissao' ? 'cadeado' : caso.tipo === 'nao-existe' ? 'lupa' : caso.tipo === 'apagado' ? 'lixo' : 'relogio'} tam={26} />
       </span>
     );
   return (

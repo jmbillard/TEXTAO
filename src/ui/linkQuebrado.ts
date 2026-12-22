@@ -45,3 +45,20 @@ export const diaEMes = (iso: string) => {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' });
 };
+
+/** O destino com o artigo, pelo nome da tela. */
+const PARA: Record<string, string> = {
+  Fila: 'para a fila',
+  Roteiros: 'para os roteiros',
+  'Prévias': 'para as prévias',
+  Filmes: 'para os filmes',
+  Pauta: 'para a pauta',
+  'Montar a pauta': 'para montar a pauta',
+  'Produções': 'para as produções',
+  Campanhas: 'para as campanhas',
+  Campanha: 'para a campanha',
+  Hoje: 'para o Hoje',
+  Claquete: 'para a claquete',
+};
+/** O que o voltar do link quebrado diz; a tela sem nome próprio, só "Voltar". */
+export const textoDoVoltar = (destino: string) => (PARA[destino] ? `Voltar ${PARA[destino]}` : 'Voltar');
