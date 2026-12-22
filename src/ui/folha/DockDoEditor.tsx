@@ -162,6 +162,20 @@ export function DockDoEditor() {
           },
         ]
       : []),
+    // B-S5 (a auditoria de 22/12/2026): no celular em pé, a edição lê o texto primeiro e as listas vêm depois da folha;
+    // o Material, o que ela mais usa, fica a um toque na faixa (desdobra e rola até ele)
+    ...(naFaixa && listas.edicao && presentes.includes('arquivos')
+      ? [
+          {
+            id: 'material',
+            conteudo: (
+              <GrupoDaDock>
+                <BotaoDaDock icone="pasta" nome="Material" dica="Ir ao Material, embaixo do texto" aberto={!escondidas.has('arquivos') && !recolhidas.has('arquivos')} suave ligado={!escondidas.has('arquivos') && !recolhidas.has('arquivos')} alternar={() => listas.abrir('arquivos')} />
+              </GrupoDaDock>
+            ),
+          },
+        ]
+      : []),
     ...(!naFolha && !naFaixa
       ? [
           {

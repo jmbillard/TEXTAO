@@ -26,6 +26,8 @@ export interface ListasDaFolha {
   aVista: readonly IdDaLista[];
   /** a lateral numa gaveta por cima da folha (a grade média): sem espaço ao lado da folha */
   gaveta: boolean;
+  /** a folha da edição (o envio aberto pela Pauta): o Material no lugar dos Arquivos */
+  edicao: boolean;
   /** o clique no ícone da Dock: escondida, mostra; recolhida, desdobra; aberta, esconde */
   alternar: (id: IdDaLista) => void;
   /** a cabeça do cartão: recolhe ou desdobra */

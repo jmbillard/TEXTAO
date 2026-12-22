@@ -177,10 +177,10 @@ function useListas({ gaveta, presentes, edicao, decupagemNaLateral, workspace }:
   }, []);
   const chaveDasRecolhidas = [...recolhidas].join();
   const listas = useMemo<ListasDaFolha>(
-    () => ({ presentes, escondidas, recolhidas, aVista: presentes.filter((id) => !escondidas.has(id)), gaveta, alternar, dobrar, abrir, esconderTodas, guardar, lateral, guardarLateral }),
+    () => ({ presentes, escondidas, recolhidas, aVista: presentes.filter((id) => !escondidas.has(id)), gaveta, edicao, alternar, dobrar, abrir, esconderTodas, guardar, lateral, guardarLateral }),
     // as recolhidas são um Set novo a cada render: o valor muda quando muda quem está nelas
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [presentes, escondidas, chaveDasRecolhidas, gaveta, lateral, alternar, dobrar, abrir, esconderTodas, guardar],
+    [presentes, escondidas, chaveDasRecolhidas, gaveta, edicao, lateral, alternar, dobrar, abrir, esconderTodas, guardar],
   );
   /** o workspace escolhido: as listas dele à vista; na Decupagem, os Arquivos e a Decupagem desdobrados (sem rolar) */
   const arrumar = (w: Workspace) => {

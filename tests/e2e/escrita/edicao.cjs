@@ -13,8 +13,9 @@
 // - a Decupagem é uma só: na lateral, todo TC, o de fala e o de imagem, cada um com a origem (a tabela da edição
 //   não fica escondida atrás dela); no celular, a tabela da edição, com a origem;
 // - o minimapa à esquerda da folha no computador; no celular, nenhum;
-// - no celular, a lateral vem antes da folha, com o Material logo depois do aviso e a claquete colada na folha, sem a
-//   barra do polegar e sem rolar para o lado. Sem "unha" e sem ✓ verde.
+// - no celular, o texto primeiro (B-S5, a auditoria de 22/12/2026): a claquete colada em cima da folha e as listas
+//   depois dela, na mesma ordem; o Material a um toque na faixa da Dock, que rola até ele. Sem a barra do polegar e sem
+//   rolar para o lado. Sem "unha" e sem ✓ verde.
 //
 // Com CAPTURAS=pasta (densidade 2): 1440 e 390 px, claro e escuro; 900 px, claro.
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) PARTE=edicao npm run e2e:escrita
@@ -164,26 +165,34 @@ async function noComputador(navegador, url, tema) {
 async function noCelular(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const { ctx, p, erros } = await entrar(navegador, url, { tema, celular: true });
-  // o Material e a decupagem antes da folha
+  // B-S5: o texto primeiro, já na primeira tela; o Material e a decupagem depois da folha
   const topo = (s) => p.locator(s).evaluate((e) => e.getBoundingClientRect().top + scrollY);
-  assert.ok((await topo('.material-do-roteiro')) < (await topo('.folha-escrita')), 'o Material vem antes da folha');
-  assert.ok((await topo('.decupagem-da-edicao')) < (await topo('.folha-escrita')), 'a decupagem também');
-  // como no protótipo: o Material logo depois do aviso; a claquete depois da lateral, colada em cima da folha
+  assert.ok((await topo('.material-do-roteiro')) > (await topo('.folha-escrita')), 'o Material vem depois da folha');
+  assert.ok((await topo('.decupagem-da-edicao')) > (await topo('.folha-escrita')), 'a decupagem também');
+  assert.ok((await topo('.texto-escrita')) < 844 - 120, 'o texto começa na primeira tela');
+  // a claquete colada em cima da folha; as listas depois, na ordem do computador
   const ordem = await p.locator('.escrita > *, .escrita > .escrita-lado > .vaga-y > .vaga-dentro > *').evaluateAll((els) =>
     els
       .filter((e) => getComputedStyle(e).display !== 'contents' && e.getBoundingClientRect().height > 0)
       .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
       .map((e) => (e.classList.contains('claquete-da-escrita') ? 'Claquete' : e.classList.contains('folha-escrita') ? 'Folha' : (e.querySelector('.hoje-bloco-titulo, h2, h3')?.textContent ?? '').trim().replace(/\s*\d+$/, ''))),
   );
-  assert.equal(ordem[0], 'Material', `o Material primeiro (${ordem.join(', ')})`);
-  assert.deepEqual(ordem.filter((t) => CARTOES_DA_EDICAO.includes(t)), CARTOES_DA_EDICAO, `a mesma ordem do computador (${ordem.join(', ')})`);
-  assert.deepEqual(ordem.slice(-2), ['Claquete', 'Folha'], `a claquete colada em cima da folha (${ordem.join(', ')})`);
+  // (a faixa da Dock, no alto, fica de fora: ela não tem título)
+  assert.deepEqual(ordem.filter(Boolean), ['Claquete', 'Folha', ...CARTOES_DA_EDICAO], `a claquete, a folha e as listas na ordem do computador (${ordem.join(', ')})`);
   assert.match(await p.locator('.decupagem-da-edicao .cabeca-estado').innerText(), /3 TCs com a origem/);
   assert.equal(await p.locator('.barra-do-polegar').count(), 0, 'sem a barra de escrever');
   assert.equal(await p.locator('.minimapa-trilho:not(.fora)').count(), 0, 'no celular, sem o minimapa');
   await semRolagemDeLado(p, `a edição no celular ${nome}`);
   await semUnha(p, `a edição no celular ${nome}`, '.escrita *, .escrita-so-lendo');
-  await p.locator('.material-do-roteiro').evaluate((e) => scrollTo(0, e.getBoundingClientRect().top + scrollY - 160));
+  await capturar(p, `edicao-390-texto-${nome}`);
+  // o Material a um toque: o da faixa rola até ele, inteiro entre a faixa e o rodapé
+  await p.locator('.dock-faixa').getByRole('button', { name: 'Material', exact: true }).tap();
+  await p.waitForTimeout(900);
+  const material = await p.evaluate(() => {
+    const r = document.querySelector('.material-do-roteiro').getBoundingClientRect();
+    return { topo: r.top, fim: r.bottom, faixa: document.querySelector('.dock-faixa-caixa').getBoundingClientRect().bottom, rodape: document.querySelector('.rodape-da-escrita').getBoundingClientRect().top };
+  });
+  assert.ok(material.topo >= material.faixa && material.fim <= material.rodape, `o toque no Material da faixa o mostra inteiro (${JSON.stringify(material)})`);
   await capturar(p, `edicao-390-primeira-vez-${nome}`);
   await p.locator('.material-do-roteiro').getByLabel('O ponto de montagem do MC').fill(MONTAGEM);
   await p.locator('.material-do-roteiro').getByRole('button', { name: 'Guardar' }).click();
@@ -194,7 +203,7 @@ async function noCelular(navegador, url, tema) {
   await capturar(p, `edicao-390-decupagem-${nome}`);
   assert.deepEqual(erros, []);
   await ctx.close();
-  console.log(`ok (${nome}): no celular, a lateral da edição vem antes da folha`);
+  console.log(`ok (${nome}): no celular, o texto da edição vem antes das listas, com o Material a um toque`);
 }
 
 /** A 900 px (abaixo de 1000, a tabela da edição no lugar dos TCs): as listas abrem na gaveta pela Dock (#610), na mesma

@@ -24,7 +24,7 @@ export function folhaParada(editor: Editor, resto: Partial<FolhaAberta> = {}): F
     alternarFolha: parado,
     workspace: 'escrita',
     escolherWorkspace: parado,
-    listas: { presentes: [], escondidas: new Set(), recolhidas: new Set(), aVista: [], gaveta: false, alternar: parado, dobrar: parado, abrir: parado, esconderTodas: parado, guardar: parado, lateral: null, guardarLateral: parado },
+    listas: { presentes: [], escondidas: new Set(), recolhidas: new Set(), aVista: [], gaveta: false, edicao: false, alternar: parado, dobrar: parado, abrir: parado, esconderTodas: parado, guardar: parado, lateral: null, guardarLateral: parado },
     busca: { aberta: false, comTroca: false, vez: 0, abrir: parado, fechar: parado, lugar: null, guardarLugar: parado },
     menu: { lugar: null, abrir: parado, fechar: parado },
     polegar: false,

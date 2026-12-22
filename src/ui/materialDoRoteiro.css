@@ -43,6 +43,11 @@
   .pagina-escrita:not(.modo-folha) .escrita > .escrita-lado[data-edicao] > * { order: -2; }
   .pagina-escrita:not(.modo-folha) .escrita > .escrita-lado[data-edicao] > .vaga-y:has(> .vaga-dentro > .claquete-da-escrita) { order: -1; }
 }
+/* B-S5 (a auditoria de 22/12/2026): no celular em pé (a faixa da Dock), o texto primeiro: a claquete continua colada em
+   cima da folha, e as listas vêm depois dela; o Material fica a um toque, na faixa */
+.pagina-escrita:not(.modo-folha) .escrita[data-grade-da-folha='faixa'] > .escrita-lado[data-edicao] > * { order: 1; }
+/* o toque no Material da faixa rola até ele inteiro: abaixo da faixa presa no alto e acima do rodapé */
+.escrita[data-grade-da-folha='faixa'] > .escrita-lado[data-edicao] > .vaga-y > .vaga-dentro > * { scroll-margin: 72px 0 calc(var(--altura-do-rodape, 34px) + 12px); }
 
 /* O tamanho do arquivo adicionado (19/12/2026), depois do nome; o adicionar arquivo no fim da lista, que também
    recebe o arquivo largado em cima dela. */
