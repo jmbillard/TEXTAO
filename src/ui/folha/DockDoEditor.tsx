@@ -90,10 +90,10 @@ export function DockDoEditor() {
     addEventListener('resize', medir);
     // o que chega depois em cima da Dock (o aviso de quem lê o aprovado) a empurra sem rolar nem mudar a janela: mede de
     // novo quando a página muda de altura (B-F5, a auditoria de 22/12/2026)
-    const pagina = new ResizeObserver(medir);
-    pagina.observe(document.body);
+    const pagina = typeof ResizeObserver === 'function' ? new ResizeObserver(medir) : null;
+    pagina?.observe(document.body);
     return () => {
-      pagina.disconnect();
+      pagina?.disconnect();
       cancelAnimationFrame(quadro);
       removeEventListener('scroll', medir, true);
       removeEventListener('resize', medir);
