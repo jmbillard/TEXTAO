@@ -191,7 +191,7 @@ async function doInventado(navegador, url) {
 
   // o Ctrl+V na lista, fora dos campos: o texto do Word começa um roteiro
   await voltarALista(p);
-  await p.click('.fila-titulo h2');
+  await p.click('.fila-titulo h1');
   await colar(p, COLADO_DO_WORD, COLADO_TEXTO);
   const doColado = await naFolha(p);
   assert.notEqual(doColado, id);

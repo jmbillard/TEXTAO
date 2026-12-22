@@ -45,6 +45,7 @@ import { CartaoDaManutencao } from '../CartaoDaManutencao';
 import { ComparacaoDosCards } from '../ComparacaoDosCards';
 import { AtracaoComFalta, type RespostaDaAtracao } from '../AtracaoComFalta';
 import { MarcaDoPalpite } from '../MarcaDoPalpite';
+import { TituloDaPagina } from '../TituloDaPagina';
 import { Falta, FaltaDaCategoria, FaltaDasKeys, FaltaDoCaminho, FaltaGravada, type Gravou } from '../Falta';
 import type { AtracaoDasPendencias, GravarNaAtracao } from '../../modelo/faltasDasAtracoes';
 import { ConfirmacaoNoLugar, ConfirmarApagar } from '../ConfirmarApagar';
@@ -2317,6 +2318,7 @@ export const VITRINE: Record<string, NaVitrine> = {
   ListaDosTurnos: { grupo: 'configuracao', sem: SERVIDOR('os turnos') },
   PopoverMarca: { grupo: 'baloes', sem: 'Abre sobre a marca de uma arte no editor de texto do roteiro.' },
   Atalhos: { grupo: 'topo', sem: 'Fica preso no canto da tela (o "?"): aparece nas telas, não numa vitrine.' },
+  TituloDaPagina: { grupo: 'topo', variacoes: [v('o título', () => <TituloDaPagina>Campanhas</TituloDaPagina>), v('longo', () => <TituloDaPagina>Lançamento da novela das nove em todas as praças</TituloDaPagina>)] },
   QuadroDoTour: { grupo: 'topo', sem: 'Mede o elemento da tela que o passo do tour circula.' },
   TourDaTela: { grupo: 'topo', sem: 'Anda pelos passos do tour sobre os elementos de uma tela de verdade.' },
   Enfeites: { grupo: 'topo', sem: 'Depende da data (os enfeites do fim de ano) e cobre a tela inteira.' },

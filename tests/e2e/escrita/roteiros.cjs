@@ -74,7 +74,7 @@ async function oDaMarina(navegador, url) {
   const video = CAPTURAS ? { recordVideo: { dir: join(CAPTURAS, 'video'), size: { width: 1280, height: 800 } } } : {};
   const { ctx, p, erros } = await entrar(navegador, url, '#/redator', MARINA, { viewport: { width: 1280, height: 800 }, colorScheme: 'light', ...video });
   await p.waitForSelector('.roteiros-escritos');
-  assert.equal((await p.locator('.meus-roteiros h2').innerText()).trim(), 'Roteiros');
+  assert.equal((await p.locator('.meus-roteiros h1').innerText()).trim(), 'Roteiros');
   // a redatora não vê os de todos: só os dela, sem a barra de abas (#231)
   assert.equal(await p.locator('.abas-roteiros').count(), 0, 'sem a aba Todos, nenhuma barra de abas');
   assert.ok(await p.locator('.caminhos-do-topo a.topo-roteiros[aria-current="page"]').count(), 'no Redator, "Roteiros" é o caminho da tela');

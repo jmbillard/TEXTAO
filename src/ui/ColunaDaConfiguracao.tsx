@@ -4,6 +4,7 @@ import type { IdDaPagina, PaginaDaConfiguracao } from '../modelo/paginasDaConfig
 import { Icone, type NomeIcone } from './icones';
 import { IconeDoSeletor } from './IconeDoSeletor';
 import { plural } from './util';
+import { TituloDaPagina } from './TituloDaPagina';
 
 /* A coluna das páginas da Configuração (#218): o título, uma linha por página (o ícone, o nome e, quando algo pede
    atenção, a bolinha com quantos) e o Sistema separado no pé, que só ganha a bolinha quando algo está errado. Recolhe
@@ -81,7 +82,8 @@ export function ColunaDaConfiguracao({ paginas, aberta, resumos, irPara, celular
   return (
     <nav className="cfg-coluna" aria-label="Páginas da Configuração" data-recolhida={recolhida || undefined}>
       <div className="cfg-coluna-topo">
-        <h1 className="cfg-coluna-titulo">Configuração</h1>
+        {/* um `h1` por tela (#634): no celular, a coluna é a página; no computador, o título é o da página aberta */}
+        {celular ? <TituloDaPagina className="cfg-coluna-titulo">Configuração</TituloDaPagina> : <p className="cfg-coluna-titulo">Configuração</p>}
         {!celular && (
           <button type="button" className="cfg-coluna-recolher" aria-expanded={!recolhida} title={recolhida ? 'Mostrar os nomes das páginas' : 'Recolher a coluna'} onClick={() => void lembrarColunaDaConfiguracao(!recolhida)}>
             <Icone nome="direita" tam={15} style={{ transform: recolhida ? undefined : 'rotate(180deg)' }} />

@@ -4,7 +4,6 @@
 
 .cfg { max-width: var(--largura-leitura); margin: 0 auto; padding: 28px max(20px, env(safe-area-inset-right, 0px)) 140px max(20px, env(safe-area-inset-left, 0px)); }
 .cfg-cabeca { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin: 8px 0 26px; }
-.cfg-cabeca h1 { font: 400 46px/1.05 var(--serifa); letter-spacing: -0.01em; margin: 0; color: var(--tinta); }
 .cfg-so-admin { display: inline-flex; align-items: center; gap: 5px; font: 500 12.5px var(--sans); color: var(--tinta2); background: var(--neutro); border-radius: 99px; padding: 4px 10px; }
 .cfg-lendo, .cfg-falha { font: 500 14px var(--sans); color: var(--tinta3); }
 .cfg-falha { margin: 0 0 12px; }
@@ -175,7 +174,6 @@ h3.cfg-modal-rotulo { margin: 22px 0 6px; }
 @media (max-width: 600px) {
   .cfg { padding-top: 18px; padding-bottom: 60px; }
   .cfg-cabeca { margin-bottom: 20px; }
-  .cfg-cabeca h1 { font-size: 34px; }
   .cfg-secao { padding: 16px 14px; border-radius: 14px; }
   .cfg-secao-topo { gap: 8px; }
   .cfg-secao-topo h2 { font-size: 23px; }
@@ -443,7 +441,9 @@ button.cfg-nome-da-praca:focus-visible { outline: 2px solid var(--ultra); outlin
 .cfg-casca { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 32px; max-width: calc(var(--largura-leitura) + 236px + 32px); margin: 0 auto; padding: 0 max(24px, env(safe-area-inset-right, 0px)) 0 max(24px, env(safe-area-inset-left, 0px)); transition: grid-template-columns var(--medio) var(--suave); }
 .cfg-casca:has(.cfg-coluna[data-recolhida]) { grid-template-columns: 52px minmax(0, 1fr); }
 .cfg-casca > .cfg { max-width: none; margin: 0; padding-left: 0; padding-right: 0; min-width: 0; }
-.cfg-coluna { position: sticky; top: 12px; align-self: start; padding-top: 28px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+/* o título da página no lugar do das outras telas (#634): o topo dele a 90 px, e o "Configuração" da coluna junto */
+@media (min-width: 601px) { .cfg-casca > .cfg { padding-top: 6px; } }
+.cfg-coluna { position: sticky; top: 12px; align-self: start; padding-top: 6px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .cfg-coluna-topo { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 4px 6px 14px; }
 .cfg-coluna-titulo { font: 400 25px/1.1 var(--serifa); margin: 0; color: var(--tinta); flex: 1; white-space: nowrap; overflow: hidden; }
 .cfg-coluna-recolher { width: 32px; height: 32px; border-radius: 9px; border: 0; background: none; color: var(--tinta3); display: grid; place-items: center; cursor: pointer; flex: none; }
@@ -534,9 +534,9 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
    volta a ela pelo "‹ Configuração" */
 @media (max-width: 600px) {
   .cfg-casca, .cfg-casca:has(.cfg-coluna[data-recolhida]) { display: block; padding: 0 16px; }
-  .cfg-coluna { position: static; padding-top: 18px; gap: 6px; }
-  .cfg-coluna-topo { padding: 0 0 12px 2px; }
-  .cfg-coluna-titulo { font-size: 34px; overflow: visible; }
+  .cfg-coluna { position: static; padding-top: 14px; gap: 6px; }
+  .cfg-coluna-topo { padding: 0 0 12px; }
+  .cfg-coluna-titulo { overflow: visible; }
   .cfg-pags { gap: 2px; }
   .cfg-pags-pe { margin-top: 12px; padding-top: 12px; }
   .cfg-pag { height: 52px; gap: 14px; padding: 0 6px 0 12px; font-size: 16px; color: var(--tinta); }
@@ -544,7 +544,6 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
   .cfg-pag-seta { display: grid; place-items: center; flex: none; width: 24px; color: var(--tinta3); }
   .cfg-casca > .cfg { padding-top: 8px; }
   .cfg-voltar { min-height: 44px; margin-left: -2px; }
-  .cfg-casca .cfg-cabeca h1 { font-size: 34px; }
   .cfg-resumo { font-size: 14.5px; }
   .cfg-grupo-sessoes, .cfg-ilhas-tipo { grid-template-columns: minmax(0, 1fr); }
   .cfg-ilhas-rotulo { padding-top: 0; }
@@ -1035,6 +1034,9 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 /* o alvo de toque: 24 px no computador e 44 px no celular, sem mudar o desenho */
 .cfg-ajuda > button, .cfg-abrir, .cfg-ver-tudo, .cfg-etiqueta-tom, .cfg-etiqueta-tirar { position: relative; }
 .cfg-ajuda > button::after, .cfg-abrir::after, .cfg-ver-tudo::after, .cfg-etiqueta-tom::after, .cfg-etiqueta-tirar::after { content: ''; position: absolute; top: 50%; left: 50%; width: max(100%, 24px); height: max(100%, 24px); transform: translate(-50%, -50%); }
+.cfg-ordem { position: relative; }
+.cfg-ordem::after { content: ''; position: absolute; top: 50%; left: 50%; width: max(100%, 24px); height: max(100%, 28px); transform: translate(-50%, -50%); }
+@media (max-width: 600px), (pointer: coarse) { .cfg-ordem::after { width: max(100%, 44px); height: max(100%, 44px); } }
 /* P25 (teste de uso, 19/12/2026): nenhum alvo de clique com menos de 28 px de altura */
 .cfg-ajuda > button::after { width: max(100%, 28px); height: max(100%, 28px); }
 @media (max-width: 700px) {

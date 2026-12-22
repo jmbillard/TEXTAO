@@ -280,7 +280,11 @@ async function noComputador(navegador, s, video) {
     return { altura: z.getBoundingClientRect().height, largura: z.getBoundingClientRect().width, doConteudo: pai.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight) };
   });
   assert.ok(medidas.altura < 110, `a faixa compacta, como a da Fila (${medidas.altura}px)`);
-  assert.ok(Math.abs(medidas.largura - medidas.doConteudo) < 1, `na largura toda do conteúdo (${medidas.largura} de ${medidas.doConteudo})`);
+  // #634: uma margem esquerda só (o título, o convite e a agenda), com o convite na largura de leitura
+  assert.ok(Math.abs(medidas.largura - Math.min(medidas.doConteudo, 1004)) < 1, `na largura de leitura (${medidas.largura}px)`);
+  const margens = await p.evaluate(() => ['.filmes-inicio h1', '.filmes-inicio > .convite-compacto', '.agenda-filmes'].map((q) => Math.round(document.querySelector(q).getBoundingClientRect().left)));
+  assert.deepEqual(margens, [32, 32, 32], 'o título, o convite e a agenda na mesma margem');
+  assert.equal(await p.locator('h1').count(), 1, 'um h1 só');
   // o botão e o clique em qualquer ponto da faixa abrem o seletor de um PDF só
   const [seletor] = await Promise.all([p.waitForEvent('filechooser'), zona.getByRole('button', { name: 'Escolher arquivo' }).click()]);
   assert.equal(seletor.isMultiple(), false, 'uma prévia por vez');

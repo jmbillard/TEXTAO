@@ -11,6 +11,7 @@ import {
 } from '../filmes/andamento';
 import { LISTA_MS, PREVIA_QUE_JA_ESTAVA, Presentes, quandoSome, taoVendo } from './Filmes';
 import { Icone } from './icones';
+import { TituloDaPagina } from './TituloDaPagina';
 
 /* A entrada da aba Filmes no celular (até 600px, #80): as prévias empilhadas, cada uma com o andamento, e o
    "Subir prévia", que abre o seletor de PDF. A subida é a mesma do computador (a impressão do arquivo, uma página por
@@ -114,7 +115,7 @@ export function EntradaDoCelular({ abrir, avisar }: { abrir: (id: string) => voi
 
   return (
     <main className="filmes-celular">
-      <h1>Filmes</h1>
+      <TituloDaPagina>Filmes</TituloDaPagina>
       <button className="botao primario subir-previa" onClick={() => entrada.current?.click()} disabled={!!subida}>
         <Icone nome="subir" tam={18} traco={2.2} />
         Subir prévia

@@ -634,7 +634,7 @@ export function Marca({ icone = false, tam = 14 }: { icone?: boolean; tam?: numb
 export function MarcaDoTopo({ hoje }: { hoje?: () => void }) {
   return (
     <>
-    <h1 className="bib-marca">
+    <div className="bib-marca">
       <BolasDoLogo />
       {hoje ? (
         <a
@@ -651,7 +651,7 @@ export function MarcaDoTopo({ hoje }: { hoje?: () => void }) {
       ) : (
         <Marca />
       )}
-    </h1>
+    </div>
     <EtiquetaDaDemo />
     <AbrirORoteiroDaDemonstracao />
     </>

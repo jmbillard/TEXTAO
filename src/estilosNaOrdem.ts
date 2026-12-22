@@ -25,6 +25,7 @@ import './ui/conversaDoCard.css';
 import './ui/imagemEmTelaCheia.css';
 import './ui/mensagemDeVoz.css';
 import './ui/producoes.css';
+import './ui/tituloDaPagina.css';
 import './ui/quadroDasProducoes.css';
 import './ui/criacaoDosCards.css';
 import './ui/seloDaPraca.css';

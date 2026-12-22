@@ -517,7 +517,7 @@ async function administradora(navegador, url) {
   assert.equal(await p.locator('.meus-roteiros .ficha').count(), 0, 'Meus: nenhum roteiro dela');
   await p.locator('.abas-roteiros .aba-todos').click();
   await p.locator('.meus-roteiros .ficha').first().waitFor();
-  assert.equal((await p.locator('.meus-roteiros h2').innerText()).trim(), 'Roteiros');
+  assert.equal((await p.locator('.meus-roteiros h1').innerText()).trim(), 'Roteiros');
   assert.match(await p.locator('.meus-roteiros .fila-conta').innerText(), /de todos os redatores/);
   assert.equal(await p.locator('.aviso-meus').count(), 0, 'sem o aviso do e-mail não ligado');
   const todos = await claquetes(p);
@@ -594,7 +594,7 @@ async function soOsSeus(navegador, url) {
   const { ctx, p, erros } = await entrar(navegador, url, '#/redator', CAIO, { viewport: { width: 1440, height: 900 } });
   await p.locator('.meus-roteiros .ficha').first().waitFor();
   // o Redator é "Roteiros" (#189)
-  assert.equal((await p.locator('.meus-roteiros h2').innerText()).trim(), 'Roteiros');
+  assert.equal((await p.locator('.meus-roteiros h1').innerText()).trim(), 'Roteiros');
   assert.equal(await p.locator('.de-quem').count(), 0, 'sem o filtro "de quem"');
   assert.ok(await p.locator('.barra-topo nav.caminhos-do-topo .topo-pauta').isVisible());
   await p.locator('.perfil-botao').click();

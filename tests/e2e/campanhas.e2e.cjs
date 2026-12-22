@@ -17,7 +17,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync, readdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { letraAMao, textosInclinados, ehPedidoAoTrello, semCheckVerde, semRolagemDeLado } = require('./coerencia.cjs');
+const { areaDeToque, letraAMao, textosInclinados, ehPedidoAoTrello, semCheckVerde, semRolagemDeLado } = require('./coerencia.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -100,7 +100,7 @@ async function naLista(navegador, url, ids) {
     assert.equal(await p.locator('.barra-topo nav.caminhos-do-topo a.topo-campanhas[aria-current="page"]').count(), 1, 'o caminho Campanhas no topo, aberto');
     assert.deepEqual(await textos(p.locator('.camp-cartao-nome')), ['Chamadas de elenco', 'AESP Verão', 'Lançamento Aurora'], 'a mexida por último primeiro');
     assert.deepEqual(await contas(p, `.camp-cartao[data-campanha="${ids.aurora}"]`), [['entrada', 1], ['produzindo', 1], ['entregue', 1]], 'as contagens sem a arquivada');
-    assert.match(await p.locator(`.camp-cartao[data-campanha="${ids.aurora}"] .camp-cartao-pe`).textContent(), /3 produções\s*·\s*mexida agora há pouco/);
+    assert.match(await p.locator(`.camp-cartao[data-campanha="${ids.aurora}"] .camp-cartao-pe`).textContent(), /3 produções\s*·\s*mexida agora(?! há)/);
     await semUnha(p, 'a lista');
     await capturar(p, '01-lista-claro');
     // a coerência entre as telas (#171): a lupa no lugar de todas e nenhum check verde de estado
@@ -132,6 +132,63 @@ async function naLista(navegador, url, ids) {
     assert.deepEqual(aoTrello, []);
   } finally {
     await ctx.close();
+  }
+}
+
+/** A auditoria de UI (#634): o título, o "?", o campo da campanha nova, o foco do renomear, os alvos e o minimapa. */
+async function auditoriaDeUi(navegador, url, ids) {
+  for (const celular of [false, true]) {
+    const onde = celular ? 'celular' : 'computador';
+    const { ctx, p, erros } = await abrir(navegador, url, celular ? { ...devices['iPhone 13'], viewport: { width: 390, height: 844 } } : { viewport: { width: 1440, height: 900 } }, '#/campanhas');
+    try {
+      await p.locator('.camp-cartao').first().waitFor();
+      // C-S1: um `h1` só, a 42 px (34 no celular), na margem do logo
+      const titulo = await p.locator('h1').evaluateAll((hs) => hs.map((h) => [h.textContent, Math.round(h.getBoundingClientRect().left), getComputedStyle(h).fontSize]));
+      assert.deepEqual(titulo, [['Campanhas', celular ? 16 : 32, celular ? '34px' : '42px']], `${onde}: o título da página`);
+      // C-S3: o "?" com os atalhos
+      if (!celular) {
+        await p.getByRole('button', { name: 'Atalhos do teclado' }).click();
+        await p.getByRole('dialog', { name: 'Atalhos: Campanhas' }).waitFor();
+        await p.keyboard.press('Escape');
+        await p.locator('.atalhos-cartao').waitFor({ state: 'detached' });
+      }
+      // C-F4: o campo abre no lugar do botão, numa linha, e a lista não sai do lugar
+      const resumo = () => p.locator('.camp-resumo').evaluate((e) => Math.round(e.getBoundingClientRect().top));
+      const antes = await resumo();
+      await p.getByRole('button', { name: 'Nova campanha' }).click();
+      const campo = p.getByRole('textbox', { name: 'O nome da campanha nova' });
+      await campo.waitFor();
+      await p.waitForTimeout(350);
+      assert.equal(await resumo(), antes, `${onde}: a lista fica no lugar`);
+      const alturas = await p.locator('.camp-nome-campo :is(input, button)').evaluateAll((es) => es.map((e) => [Math.round(e.getBoundingClientRect().height), Math.round(e.getBoundingClientRect().top)]));
+      assert.equal(new Set(alturas.map(String)).size, 1, `${onde}: o campo, o Criar e o Cancelar na mesma linha e altura (${JSON.stringify(alturas)})`);
+      assert.ok(alturas[0][0] <= 44, `${onde}: na altura de uma linha (${alturas[0][0]})`);
+      assert.ok((await campo.boundingBox()).width >= 150, `${onde}: o campo com largura para o nome`);
+      await semRolagemDeLado(p, `${onde}: a campanha nova`);
+      await campo.press('Escape');
+      await p.getByRole('button', { name: 'Nova campanha' }).waitFor();
+
+      await p.goto(`${url}#/campanhas/${ids.aurora}`);
+      await p.locator('.gantt-peca').first().waitFor();
+      // o renomear: o Esc e o Cancelar devolvem o foco ao lápis
+      const lapis = p.locator('.camp-lapis');
+      const focoNoLapis = () => p.waitForFunction(() => document.activeElement?.classList.contains('camp-lapis'), null, { timeout: 3000 });
+      await lapis.focus();
+      await p.keyboard.press('Enter');
+      await p.getByRole('textbox', { name: 'O nome da campanha' }).press('Escape');
+      await focoNoLapis();
+      await p.keyboard.press('Enter');
+      await p.getByRole('button', { name: 'Cancelar' }).click();
+      await focoNoLapis();
+      // C-F9: o "‹ Campanhas" com 24 px (44 no toque)
+      const area = await areaDeToque(p.locator('.camp-voltar'));
+      assert.ok(area.h >= (celular ? 44 : 24) - 1, `${onde}: a área do "‹ Campanhas" (${area.h})`);
+      // C-F13: a data do minimapa com o fundo dele, por cima da linha de hoje
+      assert.notEqual(await p.locator('.gantt-mapa-sem').first().evaluate((e) => getComputedStyle(e).backgroundColor), 'rgba(0, 0, 0, 0)', `${onde}: a data do minimapa com fundo`);
+      assert.deepEqual(erros, []);
+    } finally {
+      await ctx.close();
+    }
   }
 }
 
@@ -358,6 +415,7 @@ async function principal() {
   let falhou = false;
   try {
     await naLista(navegador, s.url, ids);
+    await auditoriaDeUi(navegador, s.url, ids);
     await naPagina(navegador, s.url, ids);
     await pelaEtiqueta(navegador, s.url, ids);
     await noCelularEEscuro(navegador, s.url, ids);

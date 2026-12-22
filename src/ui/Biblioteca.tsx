@@ -1229,7 +1229,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
                 <div className="fila-titulo">
                   {/* #267: o cabeçalho das telas ("Fila", como "Roteiros"), com a contagem no subtítulo; zerada, o "Fila em dia"
                       da festa */}
-                  <h2 className="titulo-serifa">{nPendentes || lendo ? 'Fila' : <TituloEmDia z={filaZerada} />}</h2>
+                  <h1 className="titulo-serifa">{nPendentes || lendo ? 'Fila' : <TituloEmDia z={filaZerada} />}</h1>
                   <p className="fila-conta">
                     {nPendentes > 0 && <span className="fila-total">{plural(nPendentes, 'roteiro na fila', 'roteiros na fila')}</span>}
                     {nPendentes - paraRevisar > 0 && filtro('prontos', <><i className="ponto ok" />{plural(nPendentes - paraRevisar, 'pronto', 'prontos')}</>)}

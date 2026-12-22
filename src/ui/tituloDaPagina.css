@@ -1,0 +1,4 @@
+/* O título da página (#634, `TituloDaPagina`): o tamanho fixo. O recuo é de cada moldura (a margem da página, 32 px no
+   computador e 16 no celular, e o topo a 90 px), e a fonte de cada estilo vem do estilosVisuais.css. */
+.titulo-da-pagina { margin: 0; min-width: 0; font: 400 42px/1.05 var(--serifa); letter-spacing: -0.01em; color: var(--tinta); }
+@media (max-width: 900px) { .titulo-da-pagina { font-size: 34px; } }

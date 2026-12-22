@@ -37,7 +37,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { abrirTela } = require('./chegar.cjs');
-const { semCheckVerde, semUnha, semRolagemDeLado } = require('./coerencia.cjs');
+const { areaDeToque, semCheckVerde, semUnha, semRolagemDeLado } = require('./coerencia.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -451,6 +451,13 @@ async function marcarNaTela(navegador, servidor, aparelho, tema) {
   /** onde estão os nomes de todos os cartões */
   const lugares = () => naLista.locator('.pd-producao-nome b').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect()).map((r) => [Math.round(r.x), Math.round(r.y)]));
   const antes = await lugares();
+  // #634: no computador, sem nada marcado, a coluna do círculo fica recolhida: o nome começa na margem do cartão
+  const doCartaoAoNome = () => naLista.first().evaluate((el) => Math.round(el.querySelector('.pd-producao-nome b').getBoundingClientRect().left - el.getBoundingClientRect().left));
+  if (!celular) assert.ok((await doCartaoAoNome()) <= 20, `${nome}: sem o vão do círculo (${await doCartaoAoNome()})`);
+  // e o alvo do nome tem 24 px (44 no toque)
+  const alvo = await areaDeToque(naLista.locator('.pd-producao-abrir').first());
+  assert.ok(alvo.h >= (celular ? 44 : 24) - 1, `${nome}: o alvo do nome (${alvo.h})`);
+  await p.evaluate(() => scrollTo(0, 0));
   if (celular) {
     // sem nada marcado, o toque simples não marca (abre o card, como nas Produções), e o círculo não aparece nem recebe
     // o toque
@@ -472,10 +479,13 @@ async function marcarNaTela(navegador, servidor, aparelho, tema) {
   }
   assert.equal(await marcado(cartao(LAJE)), true, `${nome}: a Laje marcada`);
   assert.equal(await cartao(LAJE).locator('.marcar-circulo').getAttribute('aria-pressed'), 'true');
-  // com uma marcada, o círculo em todos e nada muda de lugar (no celular, a coluna do círculo abre)
+  // com uma marcada, o círculo em todos, e no computador a coluna dele abre em todos (#634), de lado, sem mudar a altura de nada
   await p.waitForTimeout(400);
   assert.equal(await naLista.locator('.marcar-circulo').evaluateAll((cs) => cs.every((c) => getComputedStyle(c).opacity === '1' && getComputedStyle(c).pointerEvents !== 'none')), true, `${nome}: o círculo em todos`);
-  assert.deepEqual(await lugares(), antes, `${nome}: com uma marcada, nenhum cartão sai do lugar, nem de lado`);
+  const abertos = await lugares();
+  assert.deepEqual(abertos.map(([, y]) => y), antes.map(([, y]) => y), `${nome}: com uma marcada, nenhum cartão sobe nem desce`);
+  if (celular) assert.deepEqual(abertos, antes, `${nome}: no celular, nem de lado`);
+  else assert.ok(abertos.every(([x], i) => x > antes[i][0]) && new Set(abertos.map(([x]) => x)).size === 1, `${nome}: a coluna do círculo abre em todos`);
   assert.equal(await bloco.count(), 0, 'uma marcada não faz bloco');
   await p.mouse.move(1, 1);
   await coerente(p, `${nome}, uma marcada`);

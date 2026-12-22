@@ -98,7 +98,7 @@ async function tabAte(p, seletor, tecla = 'Tab') {
       assert.ok(f.contorno, 'o contorno à vista');
       await p.keyboard.press('Enter');
       await p.locator('.camp-nome-campo input').waitFor();
-      await tabAte(p, '.camp-nome-campo .botao-texto');
+      await tabAte(p, '.camp-nome-campo button[type="button"]');
       await p.keyboard.press('Space');
       f = await foco(p);
       assert.match(f.classe ?? '', /camp-nova/, `o Cancelar devolve o foco, não ao ${f.tag}`);

@@ -84,6 +84,14 @@ async function naTela(navegador, servidor, estado, aparelho, tema) {
 
   // o topo: o título, a praça e a aba Duplicadas com o número; a fila do caso que espera há mais tempo; nada aberto
   assert.equal(await texto(p.locator('.pd-titulo h1')), 'Pendências');
+  // #634: um `h1` só, no tamanho e na margem das outras páginas, e o "?" com os atalhos
+  assert.deepEqual(await p.locator('h1').evaluateAll((hs) => hs.map((h) => [h.textContent, Math.round(h.getBoundingClientRect().left), getComputedStyle(h).fontSize])), [['Pendências', celular ? 16 : 32, celular ? '34px' : '42px']], `${nome}: o título da página`);
+  if (!celular) {
+    await p.getByRole('button', { name: 'Atalhos do teclado' }).click();
+    await p.getByRole('dialog', { name: 'Atalhos: Pendências' }).waitFor();
+    await p.keyboard.press('Escape');
+    await p.locator('.atalhos-cartao').waitFor({ state: 'detached' });
+  }
   assert.equal(await linhas.count(), 3, `${nome}: os três casos`);
   assert.deepEqual(await linhas.locator('.pd-linha-nome b').allTextContents(), [SP, RJ, TRES], 'a fila, do caso mais antigo ao mais novo');
   const aba = p.locator('.pd-abas [role="tab"]');

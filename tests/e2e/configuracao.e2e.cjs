@@ -72,7 +72,7 @@
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:configuracao
 // Com CAPTURAS=pasta, grava as capturas de cada tela (densidade 2).
-const { movimentoDaVaga, rolagemNosCantos, semCheckVerde, vagaSemSalto, semRolagemDeLado, escolherNoBalao, valorDoBalao, opcoesDoBalao } = require('./coerencia.cjs');
+const { areaDeToque, movimentoDaVaga, rolagemNosCantos, semCheckVerde, vagaSemSalto, semRolagemDeLado, escolherNoBalao, valorDoBalao, opcoesDoBalao } = require('./coerencia.cjs');
 const assert = require('node:assert/strict');
 const { mkdirSync, mkdtempSync } = require('node:fs');
 const { tmpdir } = require('node:os');
@@ -4225,6 +4225,36 @@ async function teamsNaConfiguracao(navegador, url, teams, tema) {
   console.log(`ok: teams ${nome}: os três cartões, colar mascarado (o http:// recusado), salvo mascarado com quem salvou, o teste no Teams falso (chegou e recusado), tirar, quem monta a pauta muda só o da pauta, o designer (filmes, #396) muda só o dos filmes, nenhum endereço na tela nem nas respostas; no celular, só consulta`);
 }
 
+/**
+ * A auditoria de UI (#634), sozinha e antes dos cenários: o estado com falta é uma linha como as outras (a grade de
+ * `falta.css` não pega nele), um `h1` por tela, o título no lugar dele e os botões de ordem das Pessoas com 44 px no toque.
+ */
+async function auditoriaDeUi(navegador, url) {
+  for (const celular of [false, true]) {
+    const onde = celular ? 'celular' : 'computador';
+    const { ctx, p, erros } = await abrir(navegador, url, celular ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : { viewport: { width: 1440, height: 900 } }, { hash: '#/configuracao/pessoas' });
+    try {
+      await p.locator('.cfg-ordem').first().waitFor();
+      assert.deepEqual(await p.locator('h1').evaluateAll((hs) => hs.map((h) => [h.textContent, getComputedStyle(h).fontSize])), [['Pessoas e papéis', celular ? '34px' : '42px']], `${onde}: um h1 só, o da página`);
+      const linha = await p.locator('.cfg-resumo').evaluate((e) => {
+        e.classList.add('falta');
+        const texto = e.querySelector('b') ?? e;
+        const alcance = document.createRange();
+        alcance.selectNodeContents(texto);
+        return { display: getComputedStyle(e).display, recuo: Math.round(alcance.getClientRects()[0].left - e.getBoundingClientRect().left) };
+      });
+      assert.ok(linha.display !== 'grid' && linha.recuo < 24, `${onde}: a linha de estado com falta não se desmonta (${JSON.stringify(linha)})`);
+      for (const b of await p.locator('.cfg-ordem:visible').all()) {
+        const area = await areaDeToque(b);
+        assert.ok(area.h >= (celular ? 44 : 24) - 1, `${onde}: o botão de ordem com ${area.h} px`);
+      }
+      assert.deepEqual(erros, []);
+    } finally {
+      await ctx.close();
+    }
+  }
+}
+
 /** SO=noComputador,secaoFilmes roda só esses cenários (para ir mais rápido enquanto se mexe numa página). */
 const rodar = (nome) => !process.env.SO || process.env.SO.split(',').includes(nome);
 
@@ -4308,6 +4338,7 @@ async function principal() {
   for (const email of [LIA, OUTRA]) await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': email } });
   const navegador = await chromium.launch();
   try {
+    if (rodar('auditoriaDeUi')) await auditoriaDeUi(navegador, s.url);
     if (rodar('noComputador')) for (const tema of esquemasDaRodada()) await noComputador(navegador, s.url, s.app, tema);
     if (rodar('semSerAdministrador')) await semSerAdministrador(navegador, s.url);
     if (rodar('noCelular')) await comPalco('noCelular', 'noComputador', s.app);

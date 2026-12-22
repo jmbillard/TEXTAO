@@ -5,10 +5,9 @@
 /* a área de soltar é a faixa da Fila (o ConviteCompacto, #415); a camada de soltar da janela é o AvisoDeSoltar (#419) */
 
 /* ---------- a agenda de filmes ---------- */
-/* no computador, a agenda se abre além da coluna das prévias, até a largura da Agenda */
+/* no computador, a agenda ocupa a largura da Agenda; as prévias ficam na de leitura, à esquerda (#634) */
 @media (min-width: 601px) {
   .filmes-inicio { grid-template-columns: minmax(0, 1fr); }
-  .filmes-inicio > .agenda-filmes { margin-inline: calc((100% - min(1616px, 100vw - 64px)) / 2); }
 }
 .agenda-filmes { position: relative; margin-top: 30px; padding-top: 26px; border-top: 1px solid var(--regua); min-width: 0; }
 /* o topo é o da Agenda (.secao-trello-topo: o título, as abas com o resumo que conta, o "voltar para

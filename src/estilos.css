@@ -375,6 +375,8 @@ a.card-existente:is(:hover, :focus-visible) b { text-decoration-line: underline;
 /* a barra fina no topo da fila: o logo no canto esquerdo; a lupa, quem está online e o perfil no direito.
    Nas telas largas, os cantos acompanham as bordas da Agenda (.secao-trello) */
 .barra-topo { display: flex; align-items: center; gap: 16px; height: 76px; max-width: var(--largura-quadro); margin: 0 auto; padding: 0 32px; }
+/* o logo não é o título da tela (#634): o `h1` é o da página. O corpo e o peso continuam os de antes. */
+.bib-marca { font-size: 2em; font-weight: 700; }
 .barra-topo .bib-marca { margin: 0; line-height: 1; }
 .barra-topo .bib-marca .logo-app { font-size: 28px; }
 /* o logo leva ao Hoje (#269) */
@@ -1238,7 +1240,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
    Fila: vários roteiros de uma vez
    ========================================================= */
 .fila-topo { display: flex; align-items: center; justify-content: space-between; gap: 14px 20px; flex-wrap: wrap; margin-bottom: 14px; }
-.fila-topo h2 { font-size: 28px; }
+.fila-topo :is(h1, h2) { font-size: 28px; }
 /* #267: quantos estão na fila, no subtítulo, com o número do app */
 .fila-conta .fila-total { font-weight: 600; color: var(--tinta); font-variant-numeric: tabular-nums; }
 .fila-conta { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px; font-size: 13.5px; color: var(--tinta2); }
@@ -1319,7 +1321,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 /* o mesmo convite, deitado numa linha ao lado do título da fila, com respiro; a contagem vai para a linha de baixo */
 .fila-topo:has(.convite-compacto) { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'titulo convite' 'conta conta'; align-items: center; gap: 0 32px; margin-bottom: 26px; }
 .fila-topo:has(.convite-compacto) .fila-titulo { display: contents; }
-.fila-topo:has(.convite-compacto) h2 { grid-area: titulo; }
+.fila-topo:has(.convite-compacto) :is(h1, h2) { grid-area: titulo; }
 .fila-topo:has(.convite-compacto) .fila-conta { grid-area: conta; }
 .fila-topo:has(.convite-compacto) .fila-conta:not(:empty) { margin-top: 18px; }
 .fila-topo .convite-compacto { grid-area: convite; }
@@ -2924,9 +2926,12 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .pagina.filmes .cad-topo { max-width: var(--largura-quadro); }
 /* com a linha do logo da fila (#159), a volta para as prévias fica embaixo dela, na largura da prévia */
 .filmes-volta { max-width: var(--largura-quadro); margin: 0 auto; padding: 4px 32px 0; }
-.filmes-inicio { max-width: var(--largura-leitura); margin: 0 auto; padding: 26px 28px 60px; display: grid; gap: 10px; }
+.filmes-inicio { max-width: var(--largura-quadro); margin: 0 auto; padding: 14px 32px 60px; display: grid; gap: 10px; }
+/* uma margem esquerda só (#634): o título, o convite e as prévias começam onde a agenda começa, na largura de leitura */
+.filmes-inicio > :not(.agenda-filmes) { max-width: calc(var(--largura-leitura) - 56px); }
+@media (max-width: 1099px) { .filmes-inicio { padding-inline: 20px; } }
 .filmes-inicio > .vaga-y { --vaga-gap: 10px; }
-.filmes-inicio h1 { font: 400 34px/1.1 var(--serifa); margin: 0 0 10px; }
+.filmes-inicio > .titulo-da-pagina { margin-bottom: 10px; }
 .ficha-previa { display: grid; gap: 3px; text-align: left; border: 1px solid var(--regua); border-radius: 14px; background: var(--papel); box-shadow: var(--sombra-folha); padding: 14px 18px; font: inherit; color: inherit; cursor: pointer; transition: border-color var(--rapido) var(--suave); }
 .ficha-previa:hover { border-color: var(--regua-forte); }
 /* o nome da prévia como na tela dela (#264): a serifa dos títulos, sem o mono em caixa-alta */
@@ -2939,7 +2944,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .voltar-celular { width: 44px; height: 44px; border: 0; border-radius: 12px; background: none; color: var(--tinta2); display: grid; place-items: center; cursor: pointer; }
 .voltar-celular:active { background: var(--neutro); }
 .filmes-celular { padding: 4px max(16px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
-.filmes-celular h1 { font: 400 34px/1.1 var(--serifa); letter-spacing: -0.015em; margin: 6px 0 16px; }
+.filmes-celular .titulo-da-pagina { margin: 10px 0 16px; }
 .filmes-celular .subir-previa { width: 100%; height: 52px; border-radius: 12px; font-size: 15px; margin-bottom: 18px; display: flex; align-items: center; justify-content: center; gap: 8px; touch-action: manipulation; }
 .previas-celular { display: grid; gap: 10px; }
 .previa-celular { display: grid; gap: 6px; width: 100%; min-width: 0; min-height: 44px; text-align: left; border: 1px solid var(--regua); border-radius: 14px; background: var(--papel); padding: 14px 16px; font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
@@ -3245,7 +3250,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   /* ---- o título, a contagem e os filtros ---- */
   .biblioteca.fila { padding: 18px 16px 28px; gap: 20px; }
   .fila-topo:has(.convite-compacto) { margin-bottom: 18px; }
-  .fila-topo h2 { font-size: 27px; }
+  .fila-topo :is(h1, h2) { font-size: 27px; }
   .fila-topo:has(.convite-compacto) .fila-conta:not(:empty) { margin-top: 10px; }
   .fila-conta { gap: 0 4px; }
   .conta-filtro { min-height: 44px; padding: 0 9px; }

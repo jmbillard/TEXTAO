@@ -30,6 +30,7 @@ import { SeloDaPraca } from './SeloDaPraca';
 import { useMedia } from './useMedia';
 import { focarPelaTela, SISTEMA_DE_QUEM_VE } from './util';
 import { DURACAO_VAGA, Vagas } from './vagas';
+import { TituloDaPagina } from './TituloDaPagina';
 import './pendencias.css';
 
 /* As Pendências (#593, #594): a tela só do Administrador que junta o que está errado nos dados, uma aba por lista. O
@@ -552,7 +553,7 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
       <BuscaDaTela valor={busca} mudar={setBusca} ativa rotulo="Buscar nas Pendências" dica="Buscar claquete ou código do card" />
       <main className="pd-tela" ref={raiz}>
         <div className="pd-titulo">
-          <h1>Pendências</h1>
+          <TituloDaPagina>Pendências</TituloDaPagina>
           <EscolhaNoBalao
             className="pd-praca"
             valor={praca ?? TODAS_AS_PRACAS}

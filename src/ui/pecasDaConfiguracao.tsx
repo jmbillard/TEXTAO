@@ -10,6 +10,7 @@ import { ICONES_DA_PRACA, iconeDoSelo } from './SeloDaPraca';
 import { BolinhaDeEstado } from './pecas';
 import { Vagas } from './vagas';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
+import { TituloDaPagina } from './TituloDaPagina';
 import './configuracao.css';
 
 /* As peças que as páginas da Configuração dividem (#218): o topo de cada seção (o título, o "?", a linha de estado e
@@ -288,7 +289,7 @@ export function CabecaDaPagina({ titulo, quem, resumo, children }: { titulo: str
   return (
     <>
       <div className="cfg-cabeca">
-        <h1>{titulo}</h1>
+        <TituloDaPagina>{titulo}</TituloDaPagina>
         <span className="cfg-so-admin">
           <Icone nome="cadeado" tam={13} /> {quem}
         </span>

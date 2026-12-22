@@ -533,7 +533,7 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
       <main className={`biblioteca meus-roteiros exibe-${exibicao}${escrita ? ` roteiros-escritos${aba ? ` aba-${aba}` : ''}` : ''}`} aria-busy={!erro && (!lido || (vendoTodos && lido.de !== deQuem))}>
         <div className="fila-topo">
           <div className="fila-titulo">
-            <h2 className="titulo-serifa">{escrita || admin ? 'Roteiros' : 'Meus roteiros'}</h2>
+            <h1 className="titulo-serifa">{escrita || admin ? 'Roteiros' : 'Meus roteiros'}</h1>
             {lido && vendoTodos && (
               <p className="fila-conta">
                 <span>

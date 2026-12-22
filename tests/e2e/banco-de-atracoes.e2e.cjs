@@ -213,7 +213,7 @@ async function noComputador(navegador, s) {
   await p.locator('.secao-trello .abas-criterio').waitFor({ timeout: 30000 });
   // o cabeçalho da Fila como antes da #510: o título, a contagem e o envio, sem aba
   assert.equal(await p.locator('.fila-topo .abas-criterio').count(), 0, 'o cabeçalho da Fila sem aba');
-  assert.equal(await p.locator('.fila-topo h2').textContent(), 'Fila');
+  assert.equal(await p.locator('.fila-topo h1').textContent(), 'Fila');
   assert.match(await p.locator('.fila-topo .fila-total').textContent(), /1 roteiro na fila/);
   // as abas da Agenda: o critério e o banco, como o banco na agenda de filmes; sem escolha, a exibição
   assert.deepEqual(await p.locator('.secao-trello .abas-criterio [role=tab]').allTextContents(), ['exibição', 'entrada', 'entrega', 'banco']);
@@ -234,7 +234,7 @@ async function noComputador(navegador, s) {
   assert.equal(await p.locator('.banco-na-agenda .banco-nova-atracao').count(), 1, 'o "+ Nova atração" no topo do banco');
   assert.equal(await p.locator('.banco-na-agenda [role=radio][aria-label="Grade"][aria-checked="true"]').count(), 1, 'a grade escolhida');
   assert.equal(await p.locator('.agenda-sanfona').count(), 0, 'sem a semana no banco');
-  assert.equal(await p.locator('.fila-topo h2').textContent(), 'Fila');
+  assert.equal(await p.locator('.fila-topo h1').textContent(), 'Fila');
   // os grupos pela categoria: a ordem das opções do campo, a de fora (Talk show) depois e "sem categoria" no fim
   assert.deepEqual(await gruposNaTela(p), [['Novela', 3], ['Esporte', 2], ['Variedades', 3], ['Talk show', 1], ['sem categoria', 2]]);
   assert.deepEqual(await nomesDoGrupo(p, 'novela'), ['Dona da Casa', 'Flor de Sal', 'Vento Norte'], 'no grupo, em ordem alfabética');

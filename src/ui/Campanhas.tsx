@@ -22,6 +22,7 @@ import { PrazoNaTela, useDefinirPrazo } from './PrazoDaProducao';
 import { NumeroQueConta, escrever } from './topoDaAgenda';
 import { plural, semMovimento } from './util';
 import './producoes.css';
+import { TituloDaPagina } from './TituloDaPagina';
 import './campanhas.css';
 import { CASCATA_MS, NA_CASCATA } from './cena';
 
@@ -232,8 +233,9 @@ export function ListaDasCampanhas({ topo, abrir }: { topo: ReactNode; abrir: (id
       {topo}
       <main className="prod-pagina camp-pagina">
         <div className="prod-cabeca">
-          <h1>Campanhas</h1>
+          <TituloDaPagina>Campanhas</TituloDaPagina>
           <span className="camp-cabeca-acoes">
+            {podeCriar && criando !== null && <NomeNoCampo curto inicial={criando} rotulo="O nome da campanha nova" botao="Criar" salvar={criar} cancelar={() => ((devolverOFoco.current = true), setCriando(null), setRecusa(''))} />}
             {podeCriar && criando === null && (
               <button ref={botaoNova} type="button" className="botao camp-nova" onClick={() => setCriando(busca.trim())}>
                 <Icone nome="mais" tam={14} traco={2.2} /> Nova campanha
@@ -242,7 +244,6 @@ export function ListaDasCampanhas({ topo, abrir }: { topo: ReactNode; abrir: (id
             {lidas && <BuscaDaTela valor={busca} mudar={setBusca} ativa={criando === null} dica="Buscar campanha" rotulo="Buscar nas campanhas" />}
           </span>
         </div>
-        {criando !== null && <NomeNoCampo inicial={criando} rotulo="O nome da campanha nova" botao="Criar" salvar={criar} cancelar={() => ((devolverOFoco.current = true), setCriando(null), setRecusa(''))} />}
         {recusa && (
           <p className="prod-recusa" role="alert">
             <span>{recusa}</span>
@@ -297,7 +298,7 @@ export function ListaDasCampanhas({ topo, abrir }: { topo: ReactNode; abrir: (id
                       <span className="sep" aria-hidden="true">
                         ·
                       </span>
-                      <span title={new Date(c.mexidaEm).toLocaleString('pt-BR')}>mexida {mexidaEscrita(c.mexidaEm)}</span>
+                      <span title={new Date(c.mexidaEm).toLocaleString('pt-BR')}>mexida {mexidaEscrita(c.mexidaEm) === 'agora há pouco' ? 'agora' : mexidaEscrita(c.mexidaEm)}</span>
                     </span>
                   </a>
                 </li>
@@ -311,8 +312,9 @@ export function ListaDasCampanhas({ topo, abrir }: { topo: ReactNode; abrir: (id
   );
 }
 
-/** O campo do nome (criar e renomear): Enter salva, Esc cancela. */
-function NomeNoCampo({ inicial, rotulo, botao, salvar, cancelar, indo = false }: { inicial: string; rotulo: string; botao: string; salvar: (nome: string) => void; cancelar: () => void; indo?: boolean }) {
+/** O campo do nome (criar e renomear): Enter salva, Esc cancela. `curto`: no lugar do "Nova campanha", na altura de uma
+    linha, com o "Criar" e o "Cancelar" da mesma altura, sem empurrar a lista (#634). */
+function NomeNoCampo({ inicial, rotulo, botao, salvar, cancelar, indo = false, curto = false }: { inicial: string; rotulo: string; botao: string; salvar: (nome: string) => void; cancelar: () => void; indo?: boolean; curto?: boolean }) {
   const [nome, setNome] = useState(inicial);
   const campo = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -322,7 +324,7 @@ function NomeNoCampo({ inicial, rotulo, botao, salvar, cancelar, indo = false }:
   const vale = !!nomeComparavel(nome);
   return (
     <form
-      className="camp-nome-campo"
+      className={curto ? 'camp-nome-campo curto' : 'camp-nome-campo'}
       onSubmit={(e) => {
         e.preventDefault();
         if (vale && !indo) salvar(nome);
@@ -345,7 +347,7 @@ function NomeNoCampo({ inicial, rotulo, botao, salvar, cancelar, indo = false }:
       <button type="submit" className="botao primario" disabled={!vale || indo}>
         {botao}
       </button>
-      <button type="button" className="botao-texto" onClick={cancelar}>
+      <button type="button" className={curto ? 'botao' : 'botao-texto'} onClick={cancelar}>
         Cancelar
       </button>
     </form>
@@ -364,6 +366,15 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
   const [hoje, setHoje] = useState(hojeEmSaoPaulo);
   const [busca, setBusca] = useBuscaDaTela();
   const [renomeando, setRenomeando] = useState(false);
+  // fechado o campo do nome (Enter, Esc ou Cancelar), o foco volta ao lápis (#634)
+  const lapis = useRef<HTMLButtonElement>(null);
+  const voltarAoLapis = useRef(false);
+  useEffect(() => {
+    if (renomeando || !voltarAoLapis.current) return;
+    voltarAoLapis.current = false;
+    lapis.current?.focus();
+  }, [renomeando]);
+  const fecharONome = () => ((voltarAoLapis.current = true), setRenomeando(false));
   const [indo, setIndo] = useState(false);
   const [ligando, setLigando] = useState(false);
   const [aberta, setAberta] = useState<{ card: CardDaProducao; origem: HTMLElement | null; inicial: ProducaoLida | null } | null>(null);
@@ -452,7 +463,7 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
       .then(
         (p) => {
           setPagina(p);
-          setRenomeando(false);
+          fecharONome();
           if (p.campanha.nome !== de) desfazer.abrir(<>Agora é <b>{p.campanha.nome}</b>.</>, () => renomearCampanha(id, de).then(setPagina, falhou('Não desfez')));
         },
         falhou('Não renomeou'),
@@ -532,9 +543,9 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
           <>
             <div className="prod-cabeca camp-cabeca">
               {renomeando ? (
-                <NomeNoCampo inicial={pagina.campanha.nome} rotulo="O nome da campanha" botao="Renomear" indo={indo} salvar={renomear} cancelar={() => (setRenomeando(false), setRecusa(''))} />
+                <NomeNoCampo inicial={pagina.campanha.nome} rotulo="O nome da campanha" botao="Renomear" indo={indo} salvar={renomear} cancelar={() => (fecharONome(), setRecusa(''))} />
               ) : (
-                <h1 className="camp-titulo">
+                <TituloDaPagina className="camp-titulo">
                   <PosterDaCampanha
                     id={pagina.campanha.id}
                     nome={pagina.campanha.nome}
@@ -548,11 +559,11 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
                     {pagina.campanha.nome}
                   </span>
                   {voce?.podeMudar && (
-                    <button type="button" className="camp-lapis" title="Renomear" aria-label={`Renomear ${pagina.campanha.nome}`} onClick={() => setRenomeando(true)}>
+                    <button ref={lapis} type="button" className="camp-lapis" title="Renomear" aria-label={`Renomear ${pagina.campanha.nome}`} onClick={() => setRenomeando(true)}>
                       <Icone nome="lapis" tam={15} />
                     </button>
                   )}
-                </h1>
+                </TituloDaPagina>
               )}
               <span className="camp-cabeca-acoes">
                 {voce?.podeMudar && (

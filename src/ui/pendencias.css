@@ -5,12 +5,11 @@
 /* o pé guarda o lugar das caixinhas do desfazer: a altura delas (`--sobe-do-desfazer`, que a caixinha mede) mais a
    distância delas até a borda de baixo; sem caixinha, nada */
 .pd-tela { --pd-pe: calc(var(--sobe-do-desfazer, 0px) + min(var(--sobe-do-desfazer, 0px), 24px)); max-width: var(--largura-quadro); margin: 0 auto; padding: 0 32px; color: var(--tinta); font: 400 14px/1.45 var(--sans); }
-.pd-tela h1 { margin: 0; font: 400 40px/1.1 var(--serifa); letter-spacing: -0.01em; }
 .pd-tela p { margin: 0; }
 .pd-linha, .pd-linha-nome { scroll-margin: 70px 0 calc(var(--pd-pe) + 14px); }
 
 /* o título e, ao lado, a praça: acima das abas, vale para todas */
-.pd-titulo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 6px 0 12px; }
+.pd-titulo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; min-height: 58px; padding: 14px 0 12px; }
 
 /* a barra do topo fica por cima da barra das abas: o menu do perfil e o seletor de área se abrem sobre ela. As camadas
    de dentro da tela (a barra presa, a vaga com o balão aberto) ficam na camada da tela, e a do topo, logo acima: as
@@ -64,9 +63,22 @@
 @media (hover: hover) { .pd-producao.abre:hover { border-color: var(--regua-forte); } }
 .pd-producao-abrir { display: flex; min-width: 0; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .pd-producao-abrir:focus-visible { outline: 2px solid var(--ultra); outline-offset: 3px; }
-/* marcar (#599): o círculo vem antes da claquete e sempre ocupa o lugar dele (marcar uma não muda nada de lugar); no
-   bloco das marcadas, o nome sem o peso do cartão, e os seletores nas mesmas colunas da lista */
-.pd-producao.marcavel { grid-template-columns: auto minmax(0, 1fr) auto; }
+/* o alvo do nome (#634): 24 px no computador e 44 no toque, sem mudar o desenho; o Trello e o seletor, embaixo,
+   continuam por cima dele */
+.pd-producao-abrir { position: relative; }
+.pd-producao-abrir::after { content: ''; position: absolute; left: 0; right: 0; top: -2px; bottom: -2px; }
+.pd-producao-frase .botao-do-trello, .pd-producao-seletores { position: relative; z-index: 1; }
+/* no toque, a linha do prazo desce para caber os 44 px do nome */
+@media (max-width: 600px), (pointer: coarse) { .pd-producao-quem { row-gap: 12px; } .pd-producao-abrir::after { top: -13px; bottom: -12px; } }
+/* marcar (#599, #634): sem nada marcado, a coluna do círculo fica recolhida (o círculo aparece na margem do cartão, ao
+   passar o mouse ou com o foco); começada a seleção, ela abre em todos, deslizando (no computador). No bloco das marcadas, o nome sem o
+   peso do cartão, e os seletores nas mesmas colunas da lista */
+.pd-producao.marcavel { position: relative; transition: padding-left var(--medio) var(--suave), border-color var(--rapido) var(--suave); }
+.pd-producao.marcavel[data-selecionando] { padding-left: 52px; }
+.pd-producao > .marcar-circulo { position: absolute; top: 0; bottom: 0; left: 0; width: 18px; margin: 0; transition: opacity var(--rapido) var(--suave), left var(--medio) var(--suave), width var(--medio) var(--suave); }
+.pd-producao > .marcar-circulo > span { width: 12px; height: 12px; transition: width var(--medio) var(--suave), height var(--medio) var(--suave), background-color var(--rapido) var(--suave), border-color var(--rapido) var(--suave), box-shadow var(--rapido) var(--suave); }
+.pd-producao[data-selecionando] > .marcar-circulo { left: 14px; width: 28px; }
+.pd-producao[data-selecionando] > .marcar-circulo > span { width: 18px; height: 18px; }
 .bloco-marcada .pd-producao-nome b { font-weight: 500; }
 
 /* as pílulas do que falta, embaixo das abas */
@@ -88,22 +100,22 @@
 
 /* o pé guarda o lugar da caixinha do desfazer: ela nunca fica por cima de um botão ou da lista */
 .pd-pe { position: sticky; bottom: 0; z-index: 15; height: var(--pd-pe); background: var(--mesa); transition: height var(--medio) var(--suave); }
-@media (prefers-reduced-motion: reduce) { .pd-pe, .pd-painel, .pd-linha-nome > svg { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .pd-pe, .pd-painel, .pd-linha-nome > svg, .pd-producao.marcavel, .pd-producao > .marcar-circulo, .pd-producao > .marcar-circulo > span { transition: none; } }
 
 @media (max-width: 1099px) {
   .pd-tela { padding: 0 20px; }
 }
 @media (max-width: 700px) {
   .pd-tela { padding: 0 16px; }
-  .pd-tela h1 { font-size: 30px; }
+  .pd-titulo { padding-top: 10px; }
   .pd-linha { padding: 12px 14px; }
   .pd-producao { grid-template-columns: minmax(0, 1fr); padding-block: 8px; }
-  /* o círculo tem o lugar dele sempre, como no computador: marcar a primeira não muda nada de lugar. O alvo de 44 px
-     começa na borda do cartão; o círculo só aparece (e só recebe o toque) com alguma marcada */
-  .pd-producao.marcavel { grid-template-columns: 26px minmax(0, 1fr); column-gap: 4px; }
-  .pd-producao > .marcar-circulo { grid-row: 1 / span 2; width: 44px; min-height: 44px; margin-left: -14px; align-self: start; }
+  /* no celular a coluna fica sempre guardada (abrir a coluna quebraria linha e desceria a lista): o alvo do círculo
+     tem 44 px, e ele só aparece e recebe o toque com alguma marcada */
+  .pd-producao.marcavel, .pd-producao.marcavel[data-selecionando] { padding-left: 44px; }
+  .pd-producao > .marcar-circulo, .pd-producao[data-selecionando] > .marcar-circulo { left: 0; bottom: auto; width: 44px; min-height: 50px; }
+  .pd-producao > .marcar-circulo > span { width: 18px; height: 18px; }
   .pd-producao:not([data-selecionando]) > .marcar-circulo { pointer-events: none; }
-  .pd-producao.marcavel > :not(.marcar-circulo) { grid-column: 2; }
   .pd-producao-seletores { flex-wrap: wrap; }
   .pd-producao-coluna { width: auto; }
   .pd-producao-coluna:empty { display: none; }
