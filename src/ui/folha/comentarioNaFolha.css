@@ -1,6 +1,8 @@
 /* O comentário preso na folha: o pino num ponto da folha e o balão do fio dele. */
 
-.comentario-na-folha { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
+/* As camadas (#622), todas dentro da folha: o pino (4), por baixo da coluna dos balões do texto (5, `comentarios.css`);
+   o balão preso na folha (6), por cima dos dois. Por isso a camada daqui não tem z-index próprio. */
+.comentario-na-folha { position: absolute; inset: 0; pointer-events: none; }
 .comentario-na-folha [data-pino-ui] > * { pointer-events: auto; }
 article[data-pinando], article[data-pinando] * { cursor: crosshair !important; }
 article[data-pinando] img { outline: 1.5px dashed var(--comentario-ponto); outline-offset: 2px; }
@@ -8,7 +10,7 @@ article[data-pinando] img { outline: 1.5px dashed var(--comentario-ponto); outli
 article[data-pinando] .ProseMirror p:hover { outline: 1.5px dashed var(--comentario-ponto); outline-offset: 3px; border-radius: 2px; }
 
 .pino-na-folha {
-  position: absolute; min-width: 20px; height: 20px; margin: -10px 0 0 -10px; padding: 0 5px; border: 0; border-radius: 10px; box-sizing: border-box;
+  position: absolute; z-index: 4; min-width: 20px; height: 20px; margin: -10px 0 0 -10px; padding: 0 5px; border: 0; border-radius: 10px; box-sizing: border-box;
   background: var(--comentario-ponto); box-shadow: 0 0 0 2px var(--cartao), var(--sombra-leve); cursor: pointer;
   display: grid; place-items: center; font: 700 10.5px/1 var(--sans); color: var(--comentario-numero);
   animation: pino-na-folha-chega var(--medio) var(--suave) both; transition: transform var(--rapido) var(--suave), box-shadow var(--rapido) var(--suave);
@@ -17,6 +19,8 @@ article[data-pinando] .ProseMirror p:hover { outline: 1.5px dashed var(--comenta
 .pino-na-folha:focus-visible { outline: 2px solid var(--tinta); outline-offset: 3px; }
 @keyframes pino-na-folha-chega { from { opacity: 0; transform: scale(0.4); } }
 
+/* o `.balao-comentario` junto ganha do z-index do `.balao-comentario.ativo` */
+.balao-comentario.balao-na-folha { z-index: 6; }
 .balao-na-folha { position: absolute; right: auto; width: 280px; cursor: default; animation: balao-na-folha-abre var(--rapido) var(--suave) both; }
 .balao-na-folha[data-lado='esquerda'] { transform-origin: right top; }
 .balao-na-folha-fechar { position: absolute; top: 8px; right: 8px; }

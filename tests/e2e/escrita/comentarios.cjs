@@ -82,6 +82,45 @@ async function selecionar(p, trecho) {
   }, trecho);
   await p.waitForTimeout(80);
 }
+/** O meio do elemento e o que o clique ali pegaria. */
+async function noMeio(p, seletor) {
+  const c = await p.locator(seletor).boundingBox();
+  const x = c.x + c.width / 2;
+  const y = c.y + c.height / 2;
+  const pega = await p.evaluate(([x, y]) => {
+    const e = document.elementFromPoint(x, y);
+    return e.closest('.pino-na-folha') ? 'pino' : e.closest('.balao-comentario textarea') ? 'campo' : e.className;
+  }, [x, y]);
+  return { x, y, pega };
+}
+/** Prende um comentário na folha nesse ponto da tela (abaixo do texto), pelo servidor, e devolve o seletor do pino. */
+async function prenderPino(como, p, { x, y }, texto) {
+  const onde = await p.evaluate(([x, y]) => {
+    const a = document.querySelector('.folha-escrita').getBoundingClientRect();
+    const trechos = document.querySelectorAll('.texto-escrita p');
+    const ultimo = trechos[trechos.length - 1].getBoundingClientRect();
+    return { trecho: trechos.length - 1, dy: y - ultimo.top, fx: (x - a.left) / a.width };
+  }, [x, y]);
+  const pinos = await p.locator('.pino-na-folha').count();
+  const r = await como(DAVI)(`/roteiros/${ID}/comentarios`, { method: 'POST', body: JSON.stringify({ texto, ancora: { trecho: '', antes: '', depois: '', pos: 0, pino: onde } }) });
+  assert.equal(r.status, 201, 'o pino preso na folha');
+  // o novo é o último (o `title` não serve de nome: a dica do app o tira do botão com o mouse em cima)
+  const pino = `.comentario-na-folha > [data-pino-ui]:nth-of-type(${pinos + 1}) .pino-na-folha`;
+  await p.locator(pino).waitFor({ timeout: 8000 });
+  await p.waitForTimeout(450);
+  return pino;
+}
+/** #622: o balão aberto fica por cima dos pinos; fechado, o pino volta a receber o clique. */
+async function pinosPorBaixoDoBalao(como, p, balao, pino, fechar, onde) {
+  const centro = await noMeio(p, pino);
+  assert.equal(centro.pega, 'campo', `${onde}: no lugar do pino, o clique é do campo "Responder..."`);
+  assert.equal((await noMeio(p, `${balao} textarea`)).pega, 'campo', `${onde}: o meio do campo é do campo`);
+  await capturar(p, `09-pino-sob-${onde}`);
+  await p.click(fechar);
+  await p.locator(balao).waitFor({ state: 'detached' });
+  assert.equal((await noMeio(p, pino)).pega, 'pino', `${onde}: sem o balão, o pino recebe o clique`);
+}
+
 /** O texto grifado de cada comentário aberto. */
 const grifados = (p) => p.evaluate(() => [...document.querySelectorAll('.texto-escrita .comentario-trecho')].map((e) => e.textContent).join('|'));
 /** A folga entre o fim do trecho e o balão, que abre logo embaixo dele. */
@@ -293,6 +332,27 @@ async function principal() {
       await cel.ctx.close();
     }
     console.log('ok: na tela estreita, o balão abre por cima; no celular, é uma folha de baixo; claro e escuro');
+
+    // #622: com dois comentários próximos, o pino não passa por cima do balão aberto (o do texto e o da folha)
+    const ana = await entrar(navegador, s.url, `#/roteiros/${ID}`, MARINA, { colorScheme: 'light' });
+    await liberada(ana.p);
+    const doTexto = '.comentarios-da-folha .balao-comentario.ativo';
+    await ana.p.click('.texto-escrita .comentario-trecho');
+    await ana.p.waitForSelector(`${doTexto} textarea`);
+    await ana.p.waitForTimeout(450);
+    const sobreOTexto = await prenderPino(como, ana.p, await noMeio(ana.p, `${doTexto} textarea`), 'sobre o balão do texto');
+    await pinosPorBaixoDoBalao(como, ana.p, doTexto, sobreOTexto, `${doTexto} .balao-fechar`, 'balao-do-texto');
+    const caixa = await ana.p.locator('.folha-escrita').boundingBox();
+    const primeiro = await prenderPino(como, ana.p, { x: caixa.x + caixa.width * 0.2, y: (await ana.p.locator(sobreOTexto).boundingBox()).y - 80 }, 'o de cima');
+    await ana.p.click(primeiro);
+    const daFolha = '.balao-na-folha';
+    await ana.p.waitForSelector(`${daFolha} textarea`);
+    await ana.p.waitForTimeout(450);
+    const sobreAFolha = await prenderPino(como, ana.p, await noMeio(ana.p, `${daFolha} textarea`), 'sobre o balão da folha');
+    await pinosPorBaixoDoBalao(como, ana.p, daFolha, sobreAFolha, '.balao-na-folha-fechar', 'balao-da-folha');
+    assert.deepEqual(ana.erros, []);
+    await ana.ctx.close();
+    console.log('ok: o balão aberto fica por cima dos pinos, e sem ele o pino recebe o clique');
   } finally {
     await navegador.close();
     await s.descer();

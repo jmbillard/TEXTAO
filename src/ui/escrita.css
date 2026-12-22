@@ -55,7 +55,9 @@
 .folha-escrita-titulo[data-atencao]::placeholder { color: var(--falta); opacity: 1; }
 
 /* a margem dos tipos (#190) à esquerda do texto: o espaço já fica guardado, para o texto não pular quando ela chegar */
-.folha-escrita-corpo { padding-left: var(--margem-dos-tipos); animation: entrar-suave 0.4s 0.14s var(--suave) both; }
+/* `backwards`, não `both` (#622): o `transform` parado depois da entrada prendia a coluna dos balões no corpo, por
+   baixo dos pinos da folha */
+.folha-escrita-corpo { padding-left: var(--margem-dos-tipos); animation: entrar-suave 0.4s 0.14s var(--suave) backwards; }
 .folha-escrita .texto-escrita { min-height: 50vh; }
 .folha-escrita .texto-escrita p { font-size: 17px; line-height: 1.75; padding: 6px 0; }
 /* a folha vazia diz por onde começar, onde o cursor está */
