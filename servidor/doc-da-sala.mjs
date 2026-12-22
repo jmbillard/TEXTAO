@@ -43,3 +43,10 @@ export function docDaSala(ydoc) {
 
 /** A sala tem texto ou metadados (alguém já a preencheu). */
 export const salaPreenchida = (ydoc) => ydoc.getXmlFragment('doc').length > 0 || ydoc.getMap('meta').size > 0;
+
+/** A sala tem o texto: o fragmento "doc" tem ao menos um parágrafo. Preencher sempre deixa um, até no roteiro em
+    branco; sem ele, o que a sala tiver não é o texto do roteiro (#623). */
+export const salaComTexto = (ydoc) => ydoc.getXmlFragment('doc').length > 0;
+
+/** Ninguém escreveu nada na sala, em parte nenhuma (#623). */
+export const salaIntocada = (ydoc) => ydoc.store.clients.size === 0;

@@ -105,7 +105,7 @@ import { criarComentarios, criarTabelasDosComentarios } from './comentarios.mjs'
 import { criarMensagensDoComentario, ehAcaoDaMensagem } from './mensagens-do-comentario.mjs';
 import { ID_DA_SUGESTAO, SUGESTOES_POR_PEDIDO, sugeridoValido } from '../src/modelo/sugestoes.ts';
 import { ehDia as ehDiaDoPrazo } from '../src/modelo/prazo.ts';
-import { docDaSala, salaPreenchida } from './doc-da-sala.mjs';
+import { docDaSala, salaComTexto, salaIntocada, salaPreenchida } from './doc-da-sala.mjs';
 import { marcaDaLetraEVersao } from '../src/modelo/letraEVersao.ts';
 import { marcarOsTrechosNaSala } from './arte-na-sala.mjs';
 import { dicasNoCard, origemDaArte } from '../src/modelo/copiaDasArtes.ts';
@@ -2613,6 +2613,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     sala = { doc, presenca: pres, conexoes: new Map(), prazo: null, autor: null };
     const gravar = () => {
       sala.prazo = null;
+      // a sala em que ninguém escreveu nada (quem abriu saiu antes de a folha ser preenchida) não grava: o documento
+      // vazio guardado contava como preenchido, e a folha ficava vazia para todos, até para o dono (#623)
+      if (salaIntocada(doc)) return;
       q.salvarYdoc.run(Y.encodeStateAsUpdate(doc), id);
       gravarOEscrito(id, sala);
     };
@@ -2651,7 +2654,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const linha = q.um.get(id);
     if (!linha?.escrito || !salaPreenchida(sala.doc)) return;
     const mapa = sala.doc.getMap('meta');
-    const r = { meta: { ...JSON.parse(linha.meta), ...(mapa.toJSON()) }, doc: docDaSala(sala.doc) };
+    // a sala sem o texto leva só os metadados: o vazio nunca passa por cima do texto guardado (#623)
+    const r = { meta: { ...JSON.parse(linha.meta), ...(mapa.toJSON()) }, doc: salaComTexto(sala.doc) ? docDaSala(sala.doc) : JSON.parse(linha.doc) };
     if (linha.escrito === 'sendo-escrito') r.meta.status = 'rascunho';
     // depois do Enviar, a claquete, a letra e a versão são do envio (#194): só o próximo Enviar as muda
     else r.meta = metaDoEscritoEnviado(r.meta, JSON.parse(linha.meta));
@@ -2670,6 +2674,21 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     cod.writeVarUint(e, MSG_GRAVADO);
     cod.writeVarUint8Array(e, Y.encodeStateVector(sala.doc));
     for (const ws of sala.conexoes.keys()) enviar(ws, e);
+  }
+  /**
+   * O documento compartilhado do roteiro já foi preenchido: o da sala aberta ou o guardado. O guardado sem nada (a sala
+   * que fechou antes de alguém preenchê-la, gravada assim antes do #623) conta como vazio: a próxima aba o preenche.
+   */
+  function salaDoRoteiroPreenchida(id) {
+    const sala = salas.get(id);
+    if (sala) return salaPreenchida(sala.doc);
+    const guardado = q.ydoc.get(id)?.ydoc;
+    if (!guardado) return false;
+    const doc = new Y.Doc();
+    Y.applyUpdate(doc, guardado);
+    const preenchida = salaPreenchida(doc);
+    doc.destroy();
+    return preenchida;
   }
   /* O caminho dos comentários ao vivo (#192): eles moram na mesma sala, num mapa à parte ("comentarios", id → comentário),
      para chegarem a quem está no roteiro na hora. Quem só comenta não escreve pela sala (o servidor descarta), então o
@@ -3100,14 +3119,16 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       }
       const a = acesso(m[1], eu);
       if (!a.ler) return recusar('404 Not Found');
-      wss.handleUpgrade(req, socket, head, (ws) => conectar(ws, m[1], eu, a.editar));
+      // a aba do editor (a mesma do cabeçalho da leitura): a vez de preencher que ela segura cai quando ela sai (#623)
+      const aba = String(new URL(req.url, 'http://x').searchParams.get('aba') ?? '').slice(0, 64);
+      wss.handleUpgrade(req, socket, head, (ws) => conectar(ws, m[1], eu, a.editar, aba));
     } catch {
       recusar('500 Internal Server Error');
     }
   }
-  function conectar(ws, id, eu, editar) {
+  function conectar(ws, id, eu, editar, aba = '') {
     const sala = abrirSala(id);
-    const con = { eu, editar, clientes: new Set(), vivo: true };
+    const con = { eu, editar, aba, clientes: new Set(), vivo: true };
     sala.conexoes.set(ws, con);
     const doDia = SALA_DO_DIA.test(id);
     if (!doDia) avisarNoRoteiro(id);
@@ -3136,6 +3157,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     ws.on('close', () => {
       presenca.removeAwarenessStates(sala.presenca, [...con.clientes], null);
       sala.conexoes.delete(ws);
+      // a aba que tinha a vez de preencher saiu sem preencher: a vez fica livre na hora, e quem abre depois (o dono, que
+      // abre depois de quem só lê) preenche sem esperar os 20 s da reserva (#623)
+      const aindaNaSala = [...sala.conexoes.values()].some((c) => c.aba === con.aba);
+      if (con.aba && !aindaNaSala && reservas.get(id)?.aba === con.aba && !salaPreenchida(sala.doc)) reservas.delete(id);
       if (!doDia) avisarNoRoteiro(id);
       if (!sala.conexoes.size) {
         if (sala.prazo) clearTimeout(sala.prazo);
@@ -8206,8 +8231,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (planilha) fora.planilha = planilha;
       // o documento compartilhado ainda está vazio: a primeira aba do editor que pode editar o preenche (uma só, por
       // 20 s); quem lê pela API, sem a aba, não preenche sala nenhuma e não segura a vez
-      const sala = salas.get(id);
-      const vazio = !atual.tem_ydoc && !(sala && salaPreenchida(sala.doc));
+      const vazio = !salaDoRoteiroPreenchida(id);
       const aba = String(req.headers['x-aba-do-editor'] ?? '').slice(0, 64);
       const reserva = reservas.get(id);
       const livre = !reserva || reserva.ate <= Date.now() || reserva.aba === aba;

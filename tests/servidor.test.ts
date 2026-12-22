@@ -347,6 +347,150 @@ describe('servidor', () => {
   });
 });
 
+describe('#623: quem só lê abre o roteiro antes de quem escreve', () => {
+  /** Entra na sala como o editor entra (o texto no fragmento "doc", os metadados no mapa "meta"), com a ficha da aba. */
+  const entrar = (email: string, id: string, aba = '') =>
+    new Promise<{ ws: WebSocket; doc: Y.Doc }>((ok, erro) => {
+      const ws = new WebSocket(`${base.replace('http', 'ws')}/api/colab/${id}${aba ? `?aba=${aba}` : ''}`, { headers: { 'cf-access-authenticated-user-email': email } });
+      const doc = new Y.Doc();
+      ws.binaryType = 'arraybuffer';
+      ws.on('message', (dados: ArrayBuffer) => {
+        const d = dec.createDecoder(new Uint8Array(dados));
+        if (dec.readVarUint(d) !== 0) return;
+        const e = cod.createEncoder();
+        cod.writeVarUint(e, 0);
+        sinc.readSyncMessage(d, e, doc, ws);
+        if (cod.length(e) > 1) ws.send(cod.toUint8Array(e));
+      });
+      doc.on('update', (u: Uint8Array, origem: unknown) => {
+        if (origem === ws) return;
+        const e = cod.createEncoder();
+        cod.writeVarUint(e, 0);
+        sinc.writeUpdate(e, u);
+        ws.send(cod.toUint8Array(e));
+      });
+      ws.on('open', () => {
+        const e = cod.createEncoder();
+        cod.writeVarUint(e, 0);
+        sinc.writeSyncStep1(e, doc);
+        ws.send(cod.toUint8Array(e));
+        ok({ ws, doc });
+      });
+      ws.on('error', erro);
+    });
+  const sair = async (x: { ws: WebSocket }) => {
+    const fechou = new Promise((ok) => x.ws.once('close', ok));
+    x.ws.close();
+    await fechou;
+    await new Promise((ok) => setTimeout(ok, 50));
+  };
+  /** Preenche a sala como a aba da vez preenche: o texto e os metadados do roteiro. */
+  const preencher = (doc: Y.Doc, texto: string) => {
+    const p = new Y.XmlElement('paragraph');
+    const t = new Y.XmlText();
+    t.insert(0, texto);
+    p.insert(0, [t]);
+    doc.getXmlFragment('doc').insert(0, [p]);
+    doc.getMap('meta').set('titulo', 'Teste');
+  };
+  const ydoc = (id: string) => db.prepare('SELECT ydoc FROM roteiros WHERE id = ?').get(id).ydoc as Uint8Array | null;
+  const textoDe = (r: { doc: { content: { content?: { text: string }[] }[] } }) => r.doc.content.map((p) => p.content?.map((t) => t.text).join('') ?? '');
+  const ler = async (quem: typeof ana, id: string, aba = '') => (await quem(`/api/roteiros/${id}`, aba ? { headers: { 'x-aba-do-editor': aba } } : {})).json();
+  const COM_QUEM = [
+    { email: 'beto@empresa.com', editar: false },
+    { email: 'carla@empresa.com', editar: true },
+  ];
+  const carla = como('carla@empresa.com');
+
+  it('quem só lê abre primeiro e sai; o dono abre depois, preenche a sala com o texto e escreve sobre ele', async () => {
+    await salvar(ana, 'lido-primeiro', { roteiro: { ...roteiro('O TEXTO GUARDADO').roteiro, compartilhadoCom: COM_QUEM }, nArtes: 0 });
+    // o Beto só lê: o texto guardado, sem a sala e sem a vez de preencher
+    const doBeto = await ler(beto, 'lido-primeiro', 'aba-beto');
+    expect(doBeto).toMatchObject({ podeEditar: false, semSala: true });
+    expect(doBeto.semear).toBeUndefined();
+    expect(textoDe(doBeto)).toEqual(['O TEXTO GUARDADO']);
+    // mesmo que ele entre na sala (ela nasce vazia) e saia, nada fica guardado
+    await sair(await entrar('beto@empresa.com', 'lido-primeiro', 'aba-beto'));
+    expect(ydoc('lido-primeiro')).toBeNull();
+
+    // a dona abre depois: a vez de preencher é dela, com o texto guardado
+    const daAna = await ler(ana, 'lido-primeiro', 'aba-ana');
+    expect(daAna.semear).toBe(true);
+    expect(textoDe(daAna)).toEqual(['O TEXTO GUARDADO']);
+    const a = await entrar('ana.lima@empresa.com', 'lido-primeiro', 'aba-ana');
+    preencher(a.doc, 'O TEXTO GUARDADO');
+    // e escreve sobre ele
+    const p = new Y.XmlElement('paragraph');
+    const t = new Y.XmlText();
+    t.insert(0, 'UMA LINHA NOVA');
+    p.insert(0, [t]);
+    a.doc.getXmlFragment('doc').insert(1, [p]);
+    await sair(a);
+
+    // a sala guardada tem o texto e a linha nova: quem abre depois recebe tudo, sem a vez de preencher (não duplica)
+    expect(ydoc('lido-primeiro')).not.toBeNull();
+    expect((await ler(ana, 'lido-primeiro', 'aba-ana-2')).semear).toBeUndefined();
+    const b = await entrar('beto@empresa.com', 'lido-primeiro');
+    await new Promise((ok) => setTimeout(ok, 150));
+    expect(b.doc.getXmlFragment('doc').toArray().map((x) => (x as Y.XmlElement).toArray().join(''))).toEqual(['O TEXTO GUARDADO', 'UMA LINHA NOVA']);
+    await sair(b);
+  });
+
+  it('quem abre com a vez de preencher e sai antes de preencher solta a vez: o dono preenche na hora', async () => {
+    await salvar(ana, 'saiu-sem-preencher', { roteiro: { ...roteiro('O TEXTO DA FESTA').roteiro, compartilhadoCom: COM_QUEM }, nArtes: 0 });
+    // a Carla pode editar e abre primeiro (como a revisão em leitura de quem revisa): fica com a vez
+    expect((await ler(carla, 'saiu-sem-preencher', 'aba-carla')).semear).toBe(true);
+    // e outra aba espera a vez dela
+    expect((await ler(ana, 'saiu-sem-preencher', 'aba-ana')).semear).toBeUndefined();
+    // a Carla entra na sala e sai antes de preencher: a sala vazia não fica guardada, e a vez cai
+    await sair(await entrar('carla@empresa.com', 'saiu-sem-preencher', 'aba-carla'));
+    expect(ydoc('saiu-sem-preencher')).toBeNull();
+    const daAna = await ler(ana, 'saiu-sem-preencher', 'aba-ana');
+    expect(daAna.semear).toBe(true);
+    expect(textoDe(daAna)).toEqual(['O TEXTO DA FESTA']);
+  });
+
+  it('a vez continua com a aba que ainda está na sala, mesmo que outra conexão dela saia', async () => {
+    await salvar(ana, 'aba-com-duas', { roteiro: { ...roteiro('A').roteiro, compartilhadoCom: COM_QUEM }, nArtes: 0 });
+    expect((await ler(carla, 'aba-com-duas', 'aba-carla')).semear).toBe(true);
+    const um = await entrar('carla@empresa.com', 'aba-com-duas', 'aba-carla');
+    const dois = await entrar('carla@empresa.com', 'aba-com-duas', 'aba-carla');
+    await sair(um);
+    expect((await ler(ana, 'aba-com-duas', 'aba-ana')).semear).toBeUndefined();
+    await sair(dois);
+  });
+
+  it('o documento vazio guardado antes da correção conta como vazio: quem edita preenche, quem só lê lê o texto', async () => {
+    await salvar(ana, 'guardado-vazio', { roteiro: { ...roteiro('O TEXTO QUE FICOU').roteiro, compartilhadoCom: COM_QUEM }, nArtes: 0 });
+    db.prepare('UPDATE roteiros SET ydoc = ? WHERE id = ?').run(Y.encodeStateAsUpdate(new Y.Doc()), 'guardado-vazio');
+    const doBeto = await ler(beto, 'guardado-vazio', 'aba-beto');
+    expect(doBeto.semSala).toBe(true);
+    expect(textoDe(doBeto)).toEqual(['O TEXTO QUE FICOU']);
+    const daAna = await ler(ana, 'guardado-vazio', 'aba-ana');
+    expect(daAna.semear).toBe(true);
+    expect(textoDe(daAna)).toEqual(['O TEXTO QUE FICOU']);
+  });
+
+  it('o vazio nunca passa por cima do roteiro escrito: a sala que fecha vazia não grava, e a que só tem os metadados grava só eles', async () => {
+    await salvar(ana, 'escrito-sem-sala', { roteiro: { ...roteiro('O TEXTO ESCRITO').roteiro, compartilhadoCom: COM_QUEM }, nArtes: 0 });
+    db.prepare("UPDATE roteiros SET escrito = 'sendo-escrito' WHERE id = ?").run('escrito-sem-sala');
+    const antes = db.prepare('SELECT doc FROM roteiros WHERE id = ?').get('escrito-sem-sala').doc;
+    // quem só lê entra e sai; quem escreve entra e sai sem preencher
+    await sair(await entrar('beto@empresa.com', 'escrito-sem-sala'));
+    await sair(await entrar('carla@empresa.com', 'escrito-sem-sala'));
+    expect(ydoc('escrito-sem-sala')).toBeNull();
+    // a sala que recebe só os metadados (sem o texto) grava o título, e o texto do roteiro fica
+    const a = await entrar('ana.lima@empresa.com', 'escrito-sem-sala');
+    a.doc.getMap('meta').set('titulo', 'Só o título');
+    await new Promise((ok) => setTimeout(ok, 150));
+    await sair(a);
+    expect(db.prepare('SELECT doc FROM roteiros WHERE id = ?').get('escrito-sem-sala').doc).toBe(antes);
+    const lido = await ler(ana, 'escrito-sem-sala');
+    expect(textoDe(lido)).toEqual(['O TEXTO ESCRITO']);
+    expect(lido.meta.titulo).toBe('Só o título');
+  });
+});
+
 describe('vocabulário do Teable', () => {
   it('agrupa as chaves por atração, lista redatores e aguenta o Teable fora do ar', async () => {
     // @ts-expect-error módulo JS sem tipos

@@ -258,9 +258,10 @@ const ehLapide = (x: unknown): x is Lapide => {
 };
 
 /** A ficha desta aba (no sessionStorage, então continua a mesma ao recarregar). O servidor dá a vez de preencher a sala
-    à aba, não à leitura: a mesma aba que lê de novo (o modo estrito do React, o recarregar) continua com a vez. */
+    à aba, não à leitura: a mesma aba que lê de novo (o modo estrito do React, o recarregar) continua com a vez. A sala ao
+    vivo leva a mesma ficha, para a vez cair quando a aba sai sem preencher (#623). */
 let abaSemArmazenamento = '';
-function abaDoEditor(): string {
+export function abaDoEditor(): string {
   const nova = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
   try {
     const guardada = sessionStorage.getItem('promeiro:aba');
