@@ -30,7 +30,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('../tour.e2e.cjs');
-const { letraAMao, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados, semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
+const { letraAMao, movimentoDaVaga, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados, semCheckVerde, semUnha, semRolagemDeLado, vagaSemSalto } = require('../coerencia.cjs');
 const { temasDaRodada } = require('../variantes.cjs');
 const { percorrerOsEstilos } = require('./estilos.cjs');
 const { conferirOArranjo, pilhasDoArranjo } = require('./arranjo.cjs');
@@ -276,6 +276,39 @@ async function rodar({ soOsEstilos = false } = {}) {
       await p.locator('.cfg-precisa').waitFor();
       ok('o "Ver →" leva às Pessoas e papéis da Configuração');
       assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+
+    /* ---------- 1b. o carregamento (#636): o bloco de quem edita não aparece para sumir; as Demandas chegam abrindo a vaga ---------- */
+    {
+      // o /api/inicio espera até o teste soltar: antes da leitura, vale só o papel da sessão (a Chefe não é editora
+      // nem só designer); com a leitura, as Demandas (ela tem o nome de designer) abrem a vaga com o intervalo junto
+      let soltar;
+      const solta = new Promise((ok) => (soltar = ok));
+      const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', extraHTTPHeaders: { 'cf-access-authenticated-user-email': CHEFE } });
+      await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(CHEFE), url: s.url }]);
+      await ctx.route((u) => u.pathname === '/api/inicio', async (r) => {
+        await solta;
+        await r.continue();
+      });
+      const p = await ctx.newPage();
+      await p.goto(`${s.url}#/`);
+      await p.locator('.hoje-grupo[data-bloco="escrevendo"]').waitFor({ timeout: 15000 });
+      await quieta(p);
+      const carregando = (await arranjo(p)).flat();
+      for (const id of ['pauta', 'proximos', 'recado', 'meus']) assert.ok(!carregando.includes(id), `carregando, sem o bloco ${id}: ${carregando.join(', ')}`);
+      // o intervalo da pilha fecha e abre junto com a vaga (o --vaga-gap das Vagas)
+      const gaps = await p.locator('.hoje-arranjo > .hoje-pilha-demandas').evaluate((el) => [getComputedStyle(el).rowGap, getComputedStyle(el).getPropertyValue('--vaga-gap').trim()]);
+      assert.equal(gaps[1], gaps[0], `o --vaga-gap da pilha é o intervalo dela (${gaps.join(' e ')})`);
+      const medida = await movimentoDaVaga(p, { item: '.hoje-grupo[data-bloco="meus"]', vizinho: '.hoje-grupo[data-bloco="escrevendo"]', acao: () => soltar(), ms: 1200 });
+      assert.deepEqual(vagaSemSalto(medida), [], 'as Demandas abrem a vaga e o Escrevendo desce aos poucos');
+      const vs = medida.vizinho.filter((v) => v !== null);
+      assert.ok(Math.max(...vs.slice(1).map((v, i) => Math.abs(v - vs[i]))) < 32, `nenhum passo do vizinho do tamanho do intervalo (${vs.join(' ')})`);
+      await quieta(p);
+      const lido = (await arranjo(p)).flat();
+      assert.deepEqual(carregando.filter((id) => !lido.includes(id)), [], 'nenhum bloco do carregamento sumiu com a leitura');
+      for (const id of ['pauta', 'proximos', 'recado']) assert.ok(!lido.includes(id), `lido, sem o bloco ${id}`);
+      ok('carregando, só os blocos do papel; com a leitura, nada some e as Demandas abrem a vaga com o intervalo junto (os vizinhos deslizam)');
       await ctx.close();
     }
 

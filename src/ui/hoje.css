@@ -243,23 +243,33 @@
   --intervalo: 32px; --recuo: 18px; display: grid; gap: var(--intervalo); align-items: start; min-width: 0; margin-top: calc(var(--intervalo) - 22px);
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(300px, 0.8fr); grid-template-areas: 'demandas chegou lado';
 }
-.hoje-pilha { display: flex; flex-direction: column; gap: var(--intervalo); min-width: 0; }
+/* o bloco que sai fecha a vaga com o intervalo junto (#636): os de baixo deslizam, nunca saltam */
+.hoje-pilha { display: flex; flex-direction: column; gap: var(--intervalo); --vaga-gap: var(--intervalo); min-width: 0; }
 .hoje-pilha > * { min-width: 0; }
 .hoje-pilha-demandas { grid-area: demandas; }
 .hoje-pilha-chegou { grid-area: chegou; }
-.hoje-pilha-lado { grid-area: lado; gap: 0; }
-/* sem nada no lado (sem avisos), a coluna dele fica vazia no computador e some no tablet e no celular */
+.hoje-pilha-lado { grid-area: lado; gap: 0; --vaga-gap: 0px; }
+/* a coluna sem bloco nenhum sai (#636): as que têm blocos ficam lado a lado, na ordem do DOM, e ocupam a largura. O
+   lado espera os Avisos chegarem (`lendo`) antes de sair, para as colunas não se rearrumarem quando eles chegam */
+.hoje-pilha:empty:not(.lendo) { display: none; }
+.hoje-arranjo:has(> .hoje-pilha:empty:not(.lendo)) { grid-template-areas: none; grid-template-rows: none; }
+.hoje-arranjo:has(> .hoje-pilha:empty:not(.lendo)) > .hoje-pilha { grid-area: auto; grid-row: 1; }
+.hoje-arranjo:has(> .hoje-pilha-lado:empty:not(.lendo)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.hoje-arranjo:has(> :is(.hoje-pilha-demandas, .hoje-pilha-chegou):empty) { grid-template-columns: minmax(0, 1fr) minmax(300px, 0.8fr); }
+.hoje-arranjo:has(> .hoje-pilha:empty:not(.lendo)):has(> .hoje-pilha:empty:not(.lendo) ~ .hoje-pilha:empty:not(.lendo)) { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 1279px) {
   /* a sobra de altura vai para a última linha, para o Chegou não ganhar vão quando as Demandas são mais altas */
   .hoje-arranjo { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; grid-template-areas: 'demandas lado' 'demandas chegou'; }
   /* os Avisos abrem e fecham a vaga deles: o intervalo até o Chegou vai dentro da vaga, para nada pular */
   .hoje-pilha-lado > .vaga-y > .vaga-dentro > .hoje-grupo { margin-bottom: var(--intervalo); }
   .hoje-arranjo { row-gap: 0; }
-  .hoje-arranjo:has(> .hoje-pilha-lado:empty) { grid-template-rows: auto; grid-template-areas: 'demandas chegou'; }
-  .hoje-arranjo:has(> .hoje-pilha-lado:empty) > .hoje-pilha-lado { display: none; }
+  .hoje-arranjo:has(> :is(.hoje-pilha-demandas, .hoje-pilha-chegou):empty) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .hoje-arranjo:has(> .hoje-pilha:empty:not(.lendo)):has(> .hoje-pilha:empty:not(.lendo) ~ .hoje-pilha:empty:not(.lendo)) { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 767px) {
-  .hoje-arranjo, .hoje-arranjo:has(> .hoje-pilha-lado:empty) { row-gap: var(--intervalo); grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: 'demandas' 'chegou' 'lado'; }
+  .hoje-arranjo, .hoje-arranjo:has(> .hoje-pilha:empty:not(.lendo)) { row-gap: var(--intervalo); grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: 'demandas' 'chegou' 'lado'; }
+  .hoje-arranjo:has(> .hoje-pilha:empty:not(.lendo)) { grid-template-areas: none; }
+  .hoje-arranjo:has(> .hoje-pilha:empty:not(.lendo)) > .hoje-pilha { grid-row: auto; }
   .hoje-pilha-lado > .vaga-y > .vaga-dentro > .hoje-grupo { margin-bottom: 0; }
 }
 

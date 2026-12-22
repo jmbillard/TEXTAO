@@ -15,12 +15,12 @@ import { TituloDaAgenda } from './topoDaAgenda';
  * e o intervalo junto. Nas outras vistas, a mesma ordem: em `demandas`, o trabalho da pessoa; em `chegou`, o que chega
  * para ela; no lado, os Avisos.
  */
-export function ArranjoDoHoje({ demandas, chegou, lado }: { demandas: ReactNode; chegou: ReactNode; lado: ReactNode }) {
+export function ArranjoDoHoje({ demandas, chegou, lado, lendoOLado = false }: { demandas: ReactNode; chegou: ReactNode; lado: ReactNode; lendoOLado?: boolean }) {
   return (
     <div className="hoje-arranjo">
       <div className="hoje-pilha hoje-pilha-demandas">{demandas}</div>
       <div className="hoje-pilha hoje-pilha-chegou">{chegou}</div>
-      <div className="hoje-pilha hoje-pilha-lado">{lado}</div>
+      <div className={`hoje-pilha hoje-pilha-lado${lendoOLado ? ' lendo' : ''}`}>{lado}</div>
     </div>
   );
 }

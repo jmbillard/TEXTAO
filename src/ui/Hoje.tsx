@@ -1367,7 +1367,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
       {bloco}
     </Vagas>
   );
-  const arranjo = <ArranjoDoHoje demandas={coluna(naTela.colunas[0])} chegou={coluna(naTela.colunas[1])} lado={bloco('avisos')} />;
+  const arranjo = <ArranjoDoHoje demandas={coluna(naTela.colunas[0])} chegou={coluna(naTela.colunas[1])} lado={bloco('avisos')} lendoOLado={avisos.avisos === null} />;
   // a Sua semana (#561) na data do título, no lugar da Minha escala: a da primeira equipe da pessoa (a outra, de quem
   // está nas duas, abre no Escala da equipe)
   const minhaSemana = lido?.escala?.minhas[0] ?? null;

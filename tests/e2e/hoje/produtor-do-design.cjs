@@ -404,6 +404,55 @@ async function rodar({ soOsEstilos = false } = {}) {
       }
     await estilos(b, s, como, false);
     ok('o arranjo a 1440, 1024 e 390 px (3, 2 e 1 coluna, os cartões de grupo) e o Clássico claro: as checagens de coerência e nada vaza');
+
+    /* ---------- 9. sem o nome de designer ligado (#636): a Produtora sem as Demandas, a Designer com elas ---------- */
+    {
+      // a Rosa, Produtora do design, e a Tati, Designer, sem linha na tabela de designers (a Tati acabou de ganhar o papel)
+      const ROSA = 'rosa.lemos@exemplo.com';
+      const TATI = 'tati.melo@exemplo.com';
+      for (const [email, nome, papel] of [[ROSA, 'Rosa Lemos', 'produtor'], [TATI, 'Tati Melo', 'designer']]) {
+        await como(email)('/eu');
+        await como(email)('/eu/tour', { method: 'POST' });
+        assert.equal((await como(CHEFE)('/configuracao/pessoas', { method: 'POST', body: JSON.stringify({ acao: 'papel', email, nome, papel }) })).status, 200, `o papel de ${nome}`);
+      }
+      // carregando (o /api/inicio atrasado) e lido: os mesmos blocos, nenhum aparece para sumir
+      const blocosDe = (p) => p.locator('.hoje-arranjo').evaluate((m) => [...m.querySelectorAll('.hoje-grupo')].filter((g) => !g.closest('.saindo')).map((g) => g.dataset.bloco));
+      for (const [email, esperados] of [[ROSA, ['panorama', 'equipe', 'semdesigner']], [TATI, ['meus', 'chegou']]]) {
+        const { ctx, p, erros } = await abrir(b, s, { email, semEsperar: true });
+        await ctx.route('**/api/inicio', async (r) => {
+          await new Promise((ok) => setTimeout(ok, 1500));
+          await r.continue();
+        });
+        await p.reload();
+        await p.locator('.hoje-grupo').first().waitFor({ timeout: 15000 });
+        const carregando = await blocosDe(p);
+        await p.waitForResponse((r) => new URL(r.url()).pathname === '/api/inicio', { timeout: 15000 });
+        await p.waitForTimeout(900);
+        await quieta(p);
+        assert.deepEqual(carregando, esperados, `${email}: carregando, os blocos do papel`);
+        assert.deepEqual(await blocosDe(p), esperados, `${email}: lido, os mesmos blocos`);
+        assert.deepEqual(erros, []);
+        await ctx.close();
+      }
+      // a Designer sem o nome vê o Chegou de verdade (a Entrada sem designer), não um "nada"
+      {
+        const { ctx, p } = await abrir(b, s, { email: TATI, semEsperar: true });
+        await p.locator('.hoje-grupo[data-bloco="chegou"] .prod-card').first().waitFor({ timeout: 15000 });
+        assert.deepEqual((await claquetes(p, 'chegou')).sort(), [MARATONA, VIAGEM].sort(), 'o Chegou da Tati');
+        ok('a Designer sem o nome ligado vê as Demandas e o Chegou com a Entrada sem designer');
+        await ctx.close();
+      }
+      // nenhuma coluna vazia: a Rosa tem só a coluna do meio e nenhum aviso
+      for (const largura of [1440, 1024, 390]) {
+        const { ctx, p, erros } = await abrir(b, s, { email: ROSA, celular: largura === 390, largura, semEsperar: true });
+        await p.locator('.hoje-grupo[data-bloco="equipe"] .hoje-pessoa').first().waitFor({ timeout: 15000 });
+        await quieta(p);
+        await conferirOArranjo(p, `o Hoje da Produtora do design sem o nome a ${largura} px`);
+        assert.deepEqual(erros, []);
+        await ctx.close();
+      }
+      ok('a Produtora sem o nome: carregando e lido, os mesmos blocos, e nenhuma coluna vazia a 1440, 1024 e 390 px');
+    }
   } finally {
     await b.close();
     await s.descer();
