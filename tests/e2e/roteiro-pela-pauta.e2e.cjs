@@ -233,7 +233,8 @@ async function aEdicaoPelaPauta(navegador, url, api, tema) {
   assert.deepEqual(colunas, ['linha', 'video', 'video', 'audio', 'audio']);
   // sem Enviar, sem visibilidade, sem a sala
   assert.equal(await p.locator('.escrita-enviar, .escrita-visibilidade, .escrita-ao-vivo').count(), 0);
-  assert.equal(await p.locator('.escrita-so-lendo-curto').count(), 0, '#460: o envio diz "salvo", não "só lendo"');
+  // B-S6 (auditoria de 22/12/2026): nem "só lendo" nem "salvo": o aviso de leitura já diz o que o envio é
+  assert.equal(await p.locator('.escrita-barra :is(.escrita-so-lendo-curto, .marca-de-salvo)').count(), 0, 'o envio sem "só lendo" e sem "salvo"');
   assert.equal(await p.locator('.escrita-voltar').innerText(), 'Pauta');
   // #460: o rodapé leva o tempo, as artes e o "?"; os atalhos ficam no cartão do "?", só com o que vale em leitura
   // (#610: no rodapé, só o comentar, que vale para quem lê o envio)
@@ -328,8 +329,8 @@ async function decupaPeloEnvio(p, api) {
     ['', true],
   ];
   await guardadosSao(api, esperado, 'os trechos marcados pelo envio ficam guardados no roteiro');
-  // o texto do envio não muda: ainda "salvo"
-  assert.equal(await p.locator('.escrita-salvo').innerText(), 'salvo');
+  // o texto do envio não muda: nada a salvar ao lado do voltar (B-S6)
+  assert.equal(await p.locator('.escrita-salvo').count(), 0);
   await capturar(p, '04-decupagem-pelo-envio-claro');
   // de novo pelo envio, os trechos continuam lá
   await p.reload();
@@ -348,7 +349,7 @@ async function aAutoraPelaPauta(navegador, url, api) {
   await noEnvio(p);
   assert.doesNotMatch(await p.locator('.texto-escrita').innerText(), /AINDA NÃO ENVIADO/, 'a autora também lê o envio');
   // quem escreve tem o caminho para o texto de agora, no "···" (#460)
-  assert.equal(await p.locator('.escrita-salvo').innerText(), 'salvo', 'o envio é uma versão gravada');
+  assert.equal(await p.locator('.escrita-salvo').count(), 0, 'o envio é uma versão gravada: sem o "salvo" (B-S6)');
   assert.match(await p.locator('.escrita-visivel').innerText(), /Fechado|Visível para a equipe/);
   await decupaPeloEnvio(p, api);
   await p.locator('.escrita-menu .mais-acoes').click();
@@ -376,8 +377,8 @@ async function noCelular(navegador, url, tema) {
   await portaDoRoteiro(ficha).click();
   await noEnvio(p);
   assert.equal(await p.locator('.texto-escrita').getAttribute('data-visao'), 'texto');
-  // #460: a lateral da edição (o Material primeiro) vem antes da folha
-  assert.ok(await p.locator('.material-do-roteiro').evaluate((m) => m.getBoundingClientRect().top < document.querySelector('.folha-escrita').getBoundingClientRect().top), 'o Material antes da folha');
+  // B-S5 (auditoria de 22/12/2026): o texto primeiro, e a lateral da edição (o Material primeiro) depois da folha
+  assert.ok(await p.locator('.material-do-roteiro').evaluate((m) => m.getBoundingClientRect().top > document.querySelector('.folha-escrita').getBoundingClientRect().top), 'o Material depois da folha');
   await semRolagemDeLado(p, `o envio no celular ${nome}`);
   await semUnha(p, `o envio no celular ${nome}`, '.folha-escrita *, .escrita-barra *, .escrita-so-lendo, .card-aberto *, .roteiro-aberto *');
   await capturar(p, `06-envio-celular-${nome}`);
