@@ -72,7 +72,7 @@ export const TOURS_DAS_TELAS: Record<TelaDoTour, TourDaTela> = {
     passos: [
       { id: 'lista', etapa: 'os roteiros', texto: 'Os roteiros escritos no PROMeiro ficam aqui.', ancora: '.meus-roteiros .fila-titulo' },
       { id: 'novo', etapa: 'começar', texto: 'Clique em Novo roteiro para começar um, numa folha em branco.', ancora: '.meus-roteiros .novo-roteiro', pode: 'escrever' },
-      { id: 'exibir', etapa: 'ver', texto: 'Troque a exibição: por dia, em quadro ou por estado.', ancora: '.lista-meus .exibir' },
+      { id: 'exibir', etapa: 'ver', texto: 'Troque a exibição: por dia, em quadro ou por estado.', ancora: '.meus-roteiros .exibir' },
       { id: 'roteiro', etapa: 'o caminho', texto: 'Cada roteiro mostra em que ponto do caminho está. Clique para abrir.', ancora: '.exibicao-dos-meus .fichas > li' },
     ],
   },

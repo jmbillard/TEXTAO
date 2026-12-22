@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { apelidoDoRoteiro, useApelidos } from '../dados/apelidos';
 import { NomeDaClaquete, versoesDoResumo } from './Apelido';
 import { comecarRoteiro, temConector, exibicaoLembrada, permissoesDeQuemUsa, guardarOriginal, lembrarExibicao, lerMeusRoteiros, lerRoteirosEscritos, type MeuRoteiro, type MeusRoteiros as Lidos, type Resumo, type RoteirosEscritos } from '../dados/armazenamento';
-import { EXIBICOES, type AreaDosRoteiros, type Exibicao } from '../modelo/areas';
+import { EXIBICOES, quemNoRoteiro, type AreaDosRoteiros, type Exibicao } from '../modelo/areas';
 import { CICLO, frasesDoCiclo, type CicloDoRoteiro, type EstadoDoCiclo as Estado } from '../modelo/cicloDoRoteiro';
 import { agruparPorDia, LER_ANDAMENTO_MS, type GrupoDia } from './fila';
 import { Icone, type NomeIcone } from './icones';
@@ -15,6 +15,7 @@ import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { abaDeEntrada, ABAS_DOS_ROTEIROS, bateComABusca, descarteDoEscrito, ehEscritoNoPromeiro, tituloParaMostrar, type AbaDosRoteiros } from '../modelo/escrito';
 import type { ParaDescartar } from './descartarRoteiro';
 import { Vagas } from './vagas';
+import { useTelaDeCelular } from './faixa';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { fraseDoLendo, useComecoDeFora, type ComecoLido } from './ComecarDeFora';
 
@@ -92,13 +93,6 @@ export function BotaoNovoRoteiro({ comecar, ocupado = false }: { comecar: () => 
     </button>
   );
 }
-
-const OUTRO: Record<AreaDosRoteiros, { campo: 'redator' | 'editor'; rotulo: string }> = {
-  redator: { campo: 'editor', rotulo: 'edição' },
-  editor: { campo: 'redator', rotulo: 'redator' },
-};
-/** O rótulo do próprio campo da área, quando a lista é de todos (#105): "redator: Fulana · edição: Sicrano". */
-const ROTULO_DA_AREA: Record<AreaDosRoteiros, string> = { redator: 'redator', editor: 'edição' };
 
 /** Um ponto por passo do ciclo (os de antes do PROMeiro, vazados), ligados por um traço. */
 function TrilhaDoCiclo({ ciclo }: { ciclo: CicloDoRoteiro }) {
@@ -263,6 +257,7 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
   const [soEstado, setSoEstado] = useState<Estado | null>(null);
   // "Roteiros" (#189): a busca, a aba e os escritos no PROMeiro que a pessoa lê
   const [busca, setBusca] = useBuscaDaTela();
+  const celular = useTelaDeCelular();
   const [escritos, setEscritos] = useState<RoteirosEscritos | null>(null);
   // a escolha fica guardada, sem aviso (#231); a troca é a transição da página (`trocarComTransicao`)
   const escolher = (e: Exibicao) => {
@@ -349,11 +344,10 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
       if (e.key === 'Enter') abrirUm(r);
     },
   });
-  const outro = OUTRO[area];
   // na lista de todos, cada roteiro diz também quem é o redator (ou o editor); na de uma pessoa, só o outro campo
   const deTodos = lido?.de === 'todos';
-  // sem o editor gravado, o da Pauta (#589): quem a pauta publicada escalou para a Produção do roteiro
-  const quem = (r: MeuRoteiro) => `${deTodos ? `${ROTULO_DA_AREA[area]}: ${r.meta[area] || '—'} · ` : ''}${outro.rotulo}: ${r.meta[outro.campo] || r.editoresNaPauta?.join(', ') || '—'}`;
+  const quem = (r: MeuRoteiro) => quemNoRoteiro(r.meta, area, { deTodos, editoresNaPauta: r.editoresNaPauta });
+  const contaDasArtes = (r: MeuRoteiro) => (r.nArtes ? plural(r.nArtes, 'arte', 'artes') : '');
   // agruparPorDia devolve os resumos; o ciclo vem do roteiro lido
   const porId = new Map(lidos.map((r) => [r.id, r]));
   const ficha = (resumo: Resumo) => {
@@ -368,7 +362,7 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
             {r.meta.programa || 'sem atração'}
             {r.meta.praca && <span className="ficha-praca">{r.meta.praca}</span>}
           </span>
-          <span className="ficha-de">{quem(r)}</span>
+          {quem(r) && <span className="ficha-de">{quem(r)}</span>}
         </span>
         {r.ciclo && (
           <span className="ficha-ciclo">
@@ -387,7 +381,7 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
             {r.daArte?.length > 0 && <small className="com-quem">com {r.daArte.join(' e ')}</small>}
           </span>
         )}
-        <span className="ficha-artes-minha">{plural(r.nArtes, 'arte', 'artes')}</span>
+        <span className="ficha-artes-minha">{contaDasArtes(r)}</span>
         <LixoDoRoteiro r={r} descarte={descarte} />
       </div>
     );
@@ -421,9 +415,7 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
       <span>
         {r.meta.programa || 'sem atração'} · {diaCurto(r.meta.dataExibicao)}
       </span>
-      <span>
-        {plural(r.nArtes, 'arte', 'artes')} · {quem(r)}
-      </span>
+      {(r.nArtes > 0 || quem(r)) && <span>{[contaDasArtes(r), quem(r)].filter(Boolean).join(' · ')}</span>}
       {r.daArte?.length > 0 && <small className="com-quem">com {r.daArte.join(' e ')}</small>}
     </li>
   );
@@ -452,7 +444,7 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
       <span className="linha-meu-quem">
         <b>{nomeNaFicha(r)}</b>
         <small>
-          {r.meta.programa || 'sem atração'} · {quem(r)}
+          {[r.meta.programa || 'sem atração', quem(r)].filter(Boolean).join(' · ')}
         </small>
       </span>
       {r.ciclo && <TrilhaDoCiclo ciclo={r.ciclo} />}
@@ -518,6 +510,23 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
     </div>
   );
 
+  // o administrador escolhe "de quem" (#105) no topo da lista, à esquerda da exibição
+  const temLista = !!lido && ((vendoTodos && !!lido.pessoas) || ((!!lido.nome || comEscrita) && total > 0));
+  const filtros = temLista && (
+    <>
+      {vendoTodos && lido?.pessoas && <FiltroDeQuem de={deQuem} pessoas={lido.pessoas} escolher={setDeQuem} />}
+      {/* o filtro discreto (#231): o que as abas de antes mostravam e nenhum estado diz */}
+      {escrita && total > 0 && (
+        <button type="button" className="filtro-escritos" aria-pressed={soEscritos} onClick={() => setSoEscritos((v) => !v)}>
+          <Icone nome="lapis" tam={13} /> escritos no PROMeiro
+        </button>
+      )}
+    </>
+  );
+  const exibir = temLista && total > 0 && <EscolhaDaExibicao atual={exibicao} escolher={escolher} />;
+  // no celular (#626), "Roteiros" não gasta uma linha da tela com cada controle
+  const compacta = celular && comEscrita;
+
   return (
     <div className="pagina">
       {topo}
@@ -539,6 +548,7 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
               </p>
             )}
           </div>
+          {compacta && exibir}
           {escrita && (
             <span className="roteiros-acoes">
               {escritos?.podeComecar && (
@@ -562,7 +572,16 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
           {/* a lupa em toda área (#238): no Editor, a mesma busca dos Roteiros */}
           {!escrita && <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar título, claquete, atração ou pessoa" rotulo="Buscar nos roteiros" />}
         </div>
-        {abasDaEscrita}
+        {compacta ? (
+          (abasDaEscrita || filtros) && (
+            <div className="lista-meus-topo com-abas">
+              {abasDaEscrita}
+              {filtros}
+            </div>
+          )
+        ) : (
+          abasDaEscrita
+        )}
         {deFora.lendo && <p className="aviso-meus lendo-de-fora" role="status">{fraseDoLendo(deFora.lendo)}</p>}
         {erro && <p className="aviso-meus erro" role="alert">{erro}</p>}
         {deFora.elemento}
@@ -578,7 +597,6 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
     return (
       <>
         {vazioDaEscrita && <Vazio className="meus-vazio">{escritos?.podeComecar ? 'nenhum roteiro seu ainda: aperte “Novo roteiro” e saia escrevendo' : 'nenhum roteiro seu por aqui'}</Vazio>}
-        {lido && total > 0 && !roteiros.length && busca.trim() && <NadaNaBusca termo={busca.trim()} onde={vendoTodos ? 'nos roteiros' : 'nos seus roteiros'} />}
         {semCadastro && !escrita && (
           <p className="aviso-meus" role="status">
             O seu e-mail ainda não está ligado a um cadastro de {papel}. Quando um administrador puser o seu e-mail nos Cadastros, os seus roteiros como {papel} aparecem aqui.
@@ -589,21 +607,20 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
             Nenhum roteiro seu como {papel} por enquanto. Quando um roteiro seu chegar à fila da arte, ele aparece aqui.
           </p>
         )}
-        {/* o administrador escolhe "de quem" (#105) no topo da lista, à esquerda da exibição */}
-        {lido && ((vendoTodos && lido.pessoas) || ((lido.nome || escrita) && total > 0)) && (
+        {temLista && (
           <div className="lista-meus">
-            <div className="lista-meus-topo">
-              {vendoTodos && lido.pessoas && <FiltroDeQuem de={deQuem} pessoas={lido.pessoas} escolher={setDeQuem} />}
-              {/* o filtro discreto (#231): o que as abas de antes mostravam e nenhum estado diz */}
-              {escrita && total > 0 && (
-                <button type="button" className="filtro-escritos" aria-pressed={soEscritos} onClick={() => setSoEscritos((v) => !v)}>
-                  <Icone nome="lapis" tam={13} /> escritos no PROMeiro
-                </button>
-              )}
-              {total > 0 && <EscolhaDaExibicao atual={exibicao} escolher={escolher} />}
-            </div>
+            {!compacta && (
+              <div className="lista-meus-topo">
+                {filtros}
+                {exibir}
+              </div>
+            )}
             {total > 0 ? (
-              <div className="exibicao-dos-meus">{exibicao === 'quadro' ? quadro : exibicao === 'estado' ? porEstado : porDia}</div>
+              !roteiros.length && busca.trim() ? (
+                <NadaNaBusca termo={busca.trim()} onde={vendoTodos ? 'nos roteiros' : 'nos seus roteiros'} />
+              ) : (
+                <div className="exibicao-dos-meus">{exibicao === 'quadro' ? quadro : exibicao === 'estado' ? porEstado : porDia}</div>
+              )
             ) : (
               <p className="aviso-meus" role="status">
                 {deTodos ? `Nenhum roteiro com ${papel} por enquanto.` : `Nenhum roteiro de ${lido.de} como ${papel} por enquanto.`} Quando um roteiro chegar à fila da arte, ele aparece aqui.

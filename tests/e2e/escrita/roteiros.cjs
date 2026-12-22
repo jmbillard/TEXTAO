@@ -145,12 +145,21 @@ async function oDaMarina(navegador, url) {
   assert.equal(await p.locator('.filtro-escritos').getAttribute('aria-pressed'), 'true');
   assert.match(await p.locator('.roteiros-escritos .ficha').first().innerText(), /Desafio da Brasa, a final/);
   await p.click('.filtro-escritos');
+  // #626: sem artes e sem editor, o cartão não diz "0 artes" nem "edição: —"
+  assert.doesNotMatch(await p.locator('.roteiros-escritos .ficha').first().innerText(), /0 artes|edição|—/);
   await p.keyboard.press('/');
   await p.keyboard.type('brasa final');
   await p.waitForFunction(() => document.querySelectorAll('.roteiros-escritos .ficha').length === 1);
   await p.keyboard.type(' xyz');
   await p.waitForSelector('.nada-na-busca');
+  // #626: no quadro, a busca sem resultado deixa só a frase, sem as colunas "nenhum"
+  await p.locator('.exibir [data-exibir="quadro"]').click();
+  await p.waitForFunction(() => !document.querySelector('.coluna-meus') && document.querySelector('.nada-na-busca'));
+  await p.keyboard.press('/');
   await p.keyboard.press('Escape');
+  await p.waitForSelector('.coluna-meus');
+  await p.locator('.exibir [data-exibir="dia"]').click();
+  await p.waitForSelector('.roteiros-escritos .ficha');
   await capturar(p, '03-meus-claro');
   await semCheckVerde(p, 'a lista');
   await semUnha(p, 'a lista', '.folha-escrita *, .roteiros-escritos *, .escrita-so-lendo, .folha-escrita');
@@ -235,6 +244,11 @@ async function asAbasDaLia(navegador, url) {
     assert.equal(antes[0].total, 1, 'Meus conta só os da pessoa');
     assert.deepEqual(await p.locator('.roteiros-escritos .ficha .ficha-claquete b').allInnerTexts(), ['Recado da administração']);
     assert.equal(await p.locator('.de-quem').count(), 0, 'Meus sem o "de quem"');
+    if (opcoes.isMobile) {
+      // #626: no celular, o filtro dos escritos na mesma linha das abas
+      const meio = (s) => p.locator(s).first().evaluate((e) => e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2);
+      assert.ok(Math.abs((await meio('.abas-roteiros .aba-meus')) - (await meio('.filtro-escritos'))) < 8, 'o filtro na linha das abas');
+    }
     await semRolagemDeLado(p, `as abas (${sufixo})`);
     await capturar(p, `11-abas-meus-${sufixo}`);
     await p.click('.abas-roteiros .aba-todos');
@@ -288,6 +302,24 @@ async function noCelular(navegador, url, id) {
     const { ctx, p, erros } = await entrar(navegador, url, '#/redator', MARINA, { ...devices['iPhone 13'], colorScheme: tema, ...video });
     await p.waitForSelector('.roteiros-escritos .ficha');
     await semRolagemDeLado(p, `a lista no celular (${sufixo})`);
+    // #626: a exibição ao lado do título; no quadro, as colunas na largura toda, o número afastado do nome
+    const meio = (s) => p.locator(s).first().evaluate((e) => e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2);
+    assert.ok(Math.abs((await meio('.fila-titulo')) - (await meio('.fila-topo .exibir'))) < 8, `a exibição na linha do título (${sufixo})`);
+    await p.locator('.exibir [data-exibir="quadro"]').click();
+    await p.waitForSelector('.coluna-meus');
+    const colunas = await p.locator('.coluna-meus').evaluateAll((cs) =>
+      cs.map((c) => {
+        const h = c.querySelector('h4');
+        const n = h.querySelector('span').getBoundingClientRect();
+        const r = document.createRange();
+        r.selectNodeContents(h.firstChild);
+        return { largura: Math.round(c.getBoundingClientRect().width), folga: n.left - r.getBoundingClientRect().right };
+      }),
+    );
+    assert.equal(new Set(colunas.map((c) => c.largura)).size, 1, `as colunas na mesma largura (${sufixo})`);
+    assert.ok(colunas.every((c) => c.folga >= 8), `o número afastado do nome da coluna (${sufixo})`);
+    await p.locator('.exibir [data-exibir="dia"]').click();
+    await p.waitForSelector('.roteiros-escritos .ficha');
     await capturar(p, `07-roteiros-celular-${sufixo}`);
     if (tema === paresDaRodada().at(-1)[0]) {
       // o Novo roteiro no celular (na última volta: no escuro no visual, no claro na conferência): a folha com o cursor, salva sozinha
