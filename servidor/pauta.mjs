@@ -7,7 +7,7 @@
 import { tabelaNoPg } from './tabelas-do-teable.mjs';
 import { MARCA_TODAS, pracasDaConfiguracao, semPracaNoFim } from '../src/modelo/pracas.ts';
 import { chaveSemAsVersoes } from '../src/modelo/versoesDoRoteiro.ts';
-import { colunasDoDia, diaEmSaoPaulo, diaVizinho, diasDaSemana, linhaDaPauta, ordemDosEditores, periodoDosDias } from '../src/modelo/pauta.ts';
+import { colunasDoDia, diaEmSaoPaulo, diaVizinho, diasDaSemana, linhaDaPauta, nomeDoEditor, ordemDosEditores, periodoDosDias } from '../src/modelo/pauta.ts';
 
 const NOME = /^[A-Za-z0-9_]+$/;
 const DIAS = 45; // a mesma chave volta a existir no ano seguinte ("QUEM AMA 20 11"); só vale a pauta recente
@@ -282,10 +282,11 @@ export function criarPauta(env, vocabulario, abrir = abrirPg, cache = null, copi
     },
     async consultar(chave) {
       const exata = await procurar(chave);
-      if (exata?.editor) return { editor: exata.editor, claquete: exata.claquete ?? '' };
+      // o nome como texto, também quando a linha traz o vínculo inteiro: a tela grava o que receber no roteiro (#626)
+      if (exata?.editor) return { editor: nomeDoEditor(exata.editor), claquete: exata.claquete ?? '' };
       const curta = semPraca(chave);
       const outra = curta !== chave ? await procurar(curta) : null;
-      return { editor: outra?.editor ?? '', claquete: '' };
+      return { editor: nomeDoEditor(outra?.editor), claquete: '' };
     },
     /** Para o log da partida. */
     async testar() {

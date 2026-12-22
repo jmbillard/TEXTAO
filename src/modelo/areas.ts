@@ -1,6 +1,8 @@
 /* As áreas de trabalho (#100): visões do mesmo PROMeiro, com o mesmo login, e não papéis de permissão. A regra de
    quem tem qual área é uma só, do servidor (que sabe quem é quem pelo e-mail nos cadastros) e do navegador. */
 
+import { texto } from './texto.ts';
+
 export type Area = 'designer' | 'redator' | 'editor';
 /** As áreas dos roteiros de alguém: o campo do roteiro em que a pessoa aparece pelo nome. */
 export type AreaDosRoteiros = Exclude<Area, 'designer'>;
@@ -54,3 +56,16 @@ export const exibicaoDaArea = (preferencias: Record<string, unknown> | undefined
   const lembrada = preferencias?.[chaveDaExibicao(area)];
   return ehExibicao(lembrada) ? lembrada : 'dia';
 };
+
+/** A linha "quem" do roteiro na lista de "Roteiros": na área do redator, a edição (sem o editor gravado, o da Pauta,
+    #589); na do editor, o redator. Na lista de todos (#105), também o campo da própria área. Sem nome, sem a parte
+    (#626): a linha pode sair vazia. O nome vem como texto também quando o roteiro guarda o vínculo do Teable. */
+export function quemNoRoteiro(meta: { redator?: unknown; editor?: unknown }, area: AreaDosRoteiros, { deTodos = false, editoresNaPauta }: { deTodos?: boolean; editoresNaPauta?: string[] } = {}): string {
+  const redator: [string, string] = ['redator', texto(meta.redator)];
+  const edicao: [string, string] = ['edição', texto(meta.editor) || (area === 'redator' ? (editoresNaPauta?.join(', ') ?? '') : '')];
+  const [propria, outra] = area === 'redator' ? [redator, edicao] : [edicao, redator];
+  return (deTodos ? [propria, outra] : [outra])
+    .filter(([, nome]) => nome)
+    .map(([rotulo, nome]) => `${rotulo}: ${nome}`)
+    .join(' · ');
+}
