@@ -1,9 +1,10 @@
-/* A falta (#600): uma linha por propriedade, o rótulo (sans, --tinta2), a resposta e as ações. Uma camada só: sem fundo
+/* A falta (#600): uma linha por propriedade (`.falta-linha`: `.falta` é também o modificador de estado de outras telas,
+   que não podem herdar esta grade, #634), o rótulo (sans, --tinta2), a resposta e as ações. Uma camada só: sem fundo
    dentro do cartão. No celular, empilha, com alvos de 44 px. */
-.falta { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; min-width: 0; }
+.falta-linha { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; min-width: 0; }
 .falta-rotulo { font: 500 12.5px/34px var(--sans); color: var(--tinta2); }
 .falta-valor { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
-.falta[data-gravada] .falta-valor { padding-top: 6px; }
+.falta-linha[data-gravada] .falta-valor { padding-top: 6px; }
 .falta-acoes { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 10px; min-width: 0; }
 .falta-resposta { display: flex; align-items: center; gap: 4px 8px; align-self: stretch; width: 100%; min-width: 0; }
 .falta-campo { display: block; flex: 0 1 360px; min-width: 12em; }
@@ -19,9 +20,9 @@
 .falta-caminho-gravado { font: 500 13px var(--mono); color: var(--tinta); }
 
 @media (max-width: 700px) {
-  .falta { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .falta-linha { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .falta-rotulo { line-height: 1.4; }
-  .falta[data-gravada] .falta-valor { padding-top: 0; }
+  .falta-linha[data-gravada] .falta-valor { padding-top: 0; }
   .falta-campo { flex: 1 1 auto; }
   .falta-caminho { width: 100%; }
   .falta-acoes { justify-content: flex-start; }

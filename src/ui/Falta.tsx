@@ -34,7 +34,7 @@ export type Gravou = { conferir: string } | null;
 /** A linha de uma falta: o rótulo, a resposta e as ações. */
 export function Falta({ rotulo, campo, gravada, children, acoes, aviso }: { rotulo: string; campo: string; gravada?: boolean; children: ReactNode; acoes?: ReactNode; aviso?: string }) {
   return (
-    <div className="falta" data-campo={campo} data-gravada={gravada || undefined}>
+    <div className="falta-linha" data-campo={campo} data-gravada={gravada || undefined}>
       <span className="falta-rotulo">{rotulo}</span>
       <div className="falta-valor">
         {children}

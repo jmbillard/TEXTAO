@@ -113,8 +113,8 @@ async function naTela(navegador, servidor, aparelho, tema) {
   await linhas.first().waitFor({ timeout: 30000 });
   const contar = (n) => p.waitForFunction((n) => document.querySelectorAll('.pd-linha').length === n, n, { timeout: 10000 });
   const cartao = (de) => p.locator('.pd-linha', { has: p.locator('.pd-linha-nome b', { hasText: de }) });
-  const falta = (de, campo) => cartao(de).locator(`.falta[data-campo="${campo}"]:not([data-gravada])`);
-  const gravada = (de, campo) => cartao(de).locator(`.falta[data-campo="${campo}"][data-gravada]`);
+  const falta = (de, campo) => cartao(de).locator(`.falta-linha[data-campo="${campo}"]:not([data-gravada])`);
+  const gravada = (de, campo) => cartao(de).locator(`.falta-linha[data-campo="${campo}"][data-gravada]`);
   const caixinha = p.locator('.desfazer:not(.saindo)');
   const comFoco = () => p.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? '');
   const focoEm = (rotulo) => p.waitForFunction((r) => document.activeElement?.getAttribute('aria-label') === r, rotulo, { timeout: 10000 });
@@ -156,7 +156,7 @@ async function naTela(navegador, servidor, aparelho, tema) {
   // outra vez
   await gravada(ARENA, 'keys').getByRole('button', { name: 'corrigir' }).click();
   await falta(ARENA, 'keys').waitFor();
-  await p.waitForFunction(() => !document.querySelector('.falta[data-campo="keys"][data-gravada]'), null, { timeout: 10000 });
+  await p.waitForFunction(() => !document.querySelector('.falta-linha[data-campo="keys"][data-gravada]'), null, { timeout: 10000 });
   assert.deepEqual((await cadastro()).find((a) => a.nome === ARENA).keys, [], 'o corrigir tirou a key');
   assert.deepEqual(await falta(ARENA, 'keys').locator('.key').allTextContents(), ['ARENA'], 'o campo volta com o gravado');
   await falta(ARENA, 'keys').getByRole('button', { name: 'Guardar' }).click();
@@ -230,8 +230,8 @@ async function caminhosNaTela(navegador, servidor, aparelho, tema, sistema) {
   const linhas = p.locator('.pd-linha');
   await linhas.first().waitFor({ timeout: 30000 });
   const cartao = (de) => p.locator('.pd-linha', { has: p.locator('.pd-linha-nome b', { hasText: de }) });
-  const falta = (de, campo) => cartao(de).locator(`.falta[data-campo="${campo}"]:not([data-gravada])`);
-  const gravada = (de, campo) => cartao(de).locator(`.falta[data-campo="${campo}"][data-gravada]`);
+  const falta = (de, campo) => cartao(de).locator(`.falta-linha[data-campo="${campo}"]:not([data-gravada])`);
+  const gravada = (de, campo) => cartao(de).locator(`.falta-linha[data-campo="${campo}"][data-gravada]`);
   const campo = (de, c) => falta(de, c).locator('textarea');
   const lista = (de, c) => falta(de, c).locator('.campo-caminho-lista');
   const daAtracao = async (de) => (await cadastro()).find((a) => a.nome === de);
@@ -307,7 +307,7 @@ async function caminhosNaTela(navegador, servidor, aparelho, tema, sistema) {
   // o "corrigir" desfaz e devolve o campo com o gravado, já com o check
   await gravada(VALE, 'projeto').getByRole('button', { name: 'corrigir' }).click();
   await falta(VALE, 'projeto').waitFor();
-  await p.waitForFunction(() => !document.querySelector('.falta[data-campo="projeto"][data-gravada]'), null, { timeout: 10000 });
+  await p.waitForFunction(() => !document.querySelector('.falta-linha[data-campo="projeto"][data-gravada]'), null, { timeout: 10000 });
   assert.equal((await daAtracao(VALE)).campos.projeto, '', 'o corrigir tirou o caminho');
   assert.equal(await falta(VALE, 'projeto').locator('.campo-caminho').getAttribute('data-dica'), `${certo}COPA_DO_VALE`);
   await gravar.waitFor();
@@ -329,7 +329,7 @@ async function caminhosNaTela(navegador, servidor, aparelho, tema, sistema) {
     await p.waitForTimeout(500);
     await gravada(VALE, 'projeto').getByRole('button', { name: 'corrigir' }).click();
     await falta(VALE, 'projeto').waitFor();
-    await p.waitForFunction(() => !document.querySelector('.falta[data-campo="projeto"][data-gravada]'), null, { timeout: 10000 });
+    await p.waitForFunction(() => !document.querySelector('.falta-linha[data-campo="projeto"][data-gravada]'), null, { timeout: 10000 });
   };
   await p.route('**/api/pendencias/atracao', async (r) => {
     await new Promise((ok) => setTimeout(ok, 2500));
