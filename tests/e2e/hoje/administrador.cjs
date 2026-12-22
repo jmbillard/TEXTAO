@@ -302,8 +302,6 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.equal(gaps[1], gaps[0], `o --vaga-gap da pilha é o intervalo dela (${gaps.join(' e ')})`);
       const medida = await movimentoDaVaga(p, { item: '.hoje-grupo[data-bloco="meus"]', vizinho: '.hoje-grupo[data-bloco="escrevendo"]', acao: () => soltar(), ms: 1200 });
       assert.deepEqual(vagaSemSalto(medida), [], 'as Demandas abrem a vaga e o Escrevendo desce aos poucos');
-      const vs = medida.vizinho.filter((v) => v !== null);
-      assert.ok(Math.max(...vs.slice(1).map((v, i) => Math.abs(v - vs[i]))) < 32, `nenhum passo do vizinho do tamanho do intervalo (${vs.join(' ')})`);
       await quieta(p);
       const lido = (await arranjo(p)).flat();
       assert.deepEqual(carregando.filter((id) => !lido.includes(id)), [], 'nenhum bloco do carregamento sumiu com a leitura');

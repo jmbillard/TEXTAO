@@ -381,8 +381,8 @@ async function rodar({ soOsEstilos = false } = {}) {
       await falha.waitFor({ timeout: 15000 });
       assert.match(await falha.innerText(), /Falha fictícia do servidor\.\s+Tentar de novo/);
       assert.equal(await p.locator('.hoje-grupo .prod-conta').count(), 0, 'nenhum contador sem a leitura');
-      // #630: sem a leitura, as Demandas (o corpo de cards) ficam sem a faixa vazia embaixo, como os blocos de linhas
-      assert.equal(await p.locator('.hoje-grupo[data-bloco="meus"] .hoje-grupo-corpo').evaluate((c) => Math.round(c.getBoundingClientRect().height)), 0, 'as Demandas sem a faixa vazia');
+      // #636: a Administradora sem o nome de designer não vê as Demandas, nem com a leitura que falhou
+      assert.equal(await p.locator('.hoje-grupo[data-bloco="meus"]').count(), 0, 'sem as Demandas');
       await ctx.unroute('**/api/inicio');
       await falha.getByRole('button', { name: 'Tentar de novo' }).click();
       await semDesigner.locator('.hoje-lista > li').first().waitFor({ timeout: 15000 });
@@ -440,6 +440,11 @@ async function rodar({ soOsEstilos = false } = {}) {
         await p.locator('.hoje-grupo[data-bloco="chegou"] .prod-card').first().waitFor({ timeout: 15000 });
         assert.deepEqual((await claquetes(p, 'chegou')).sort(), [MARATONA, VIAGEM].sort(), 'o Chegou da Tati');
         ok('a Designer sem o nome ligado vê as Demandas e o Chegou com a Entrada sem designer');
+        // #630: com a leitura que falhou, as Demandas (o corpo de cards) ficam sem a faixa vazia embaixo da cabeça
+        await ctx.route('**/api/inicio', (r) => r.fulfill({ status: 500, json: { erro: 'Falha fictícia do servidor.' } }));
+        await p.reload();
+        await p.locator('.falha-da-leitura').waitFor({ timeout: 15000 });
+        assert.equal(await p.locator('.hoje-grupo[data-bloco="meus"] .hoje-grupo-corpo').evaluate((c) => Math.round(c.getBoundingClientRect().height)), 0, 'as Demandas sem a faixa vazia');
         await ctx.close();
       }
       // nenhuma coluna vazia: a Rosa tem só a coluna do meio e nenhum aviso
