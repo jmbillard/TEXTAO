@@ -685,3 +685,40 @@ async function areaDeToque(l) {
 
 module.exports.contrasteNoFundo = contrasteNoFundo;
 module.exports.areaDeToque = areaDeToque;
+
+/**
+ * O contraste que se vê (#625): a opacidade somada do elemento com a de todos os pais, e o contraste lido do pixel da
+ * captura (o fundo é a cor mais comum do recorte; o traço, o pixel de maior contraste com ela). Pega o que a cor
+ * calculada não vê: a opacidade de um pai, o filtro, o movimento que não parou. Espera os movimentos acabarem.
+ */
+async function contrasteNoPixel(p, alvo) {
+  await p.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity && !a.effect?.target?.classList?.contains('desfazer-trilho')).map((a) => a.finished.catch(() => {}))));
+  const opacidade = await alvo.evaluate((e) => {
+    let o = 1;
+    for (let x = e; x; x = x.parentElement) o *= Number(getComputedStyle(x).opacity);
+    return o;
+  });
+  // o `clip` da janela, e não a captura do elemento, que numa tela comprida redimensiona a janela e reinicia o movimento
+  const png = (await p.screenshot({ clip: await alvo.boundingBox() })).toString('base64');
+  const contraste = await p.evaluate(async (dados) => {
+    const im = new Image();
+    im.src = `data:image/png;base64,${dados}`;
+    await im.decode();
+    const tela = document.createElement('canvas');
+    tela.width = im.width;
+    tela.height = im.height;
+    const cx = tela.getContext('2d', { willReadFrequently: true });
+    cx.drawImage(im, 0, 0);
+    const d = cx.getImageData(0, 0, im.width, im.height).data;
+    const quantas = new Map();
+    for (let i = 0; i < d.length; i += 4) {
+      const k = `${d[i]},${d[i + 1]},${d[i + 2]}`;
+      quantas.set(k, (quantas.get(k) ?? 0) + 1);
+    }
+    const lum = (k) => k.split(',').map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const fundo = lum([...quantas].sort((a, b) => b[1] - a[1])[0][0]);
+    return Math.max(...[...quantas.keys()].map((k) => (Math.max(lum(k), fundo) + 0.05) / (Math.min(lum(k), fundo) + 0.05)));
+  }, png);
+  return { opacidade, contraste };
+}
+module.exports.contrasteNoPixel = contrasteNoPixel;

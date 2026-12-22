@@ -26,7 +26,7 @@ const assert = require('node:assert/strict');
 const { paresDaRodada } = require('../variantes.cjs');
 const { mkdirSync, readdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
-const { semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
+const { semCheckVerde, semUnha, semRolagemDeLado, contrasteNoPixel } = require('../coerencia.cjs');
 
 const { novoRoteiroNaEscrita, subirEscrita, LIA, MARINA } = require('./comum.cjs');
 let chromium, devices;
@@ -127,6 +127,15 @@ async function oDaMarina(navegador, url) {
   assert.equal(await p.locator('.folha-escrita-titulo').inputValue(), 'Desafio da Brasa, a final');
   const paragrafos = await p.locator('.texto-escrita p').allInnerTexts();
   assert.deepEqual(paragrafos, ['NESTE SÁBADO, A BRASA DECIDE.', 'Dona Zélia, de Pelotas: aqui ninguém leva carne crua pra casa.']);
+  // #625: o nome do tipo na margem se lê, com o cursor no trecho e fora dele: sem opacidade em nenhum pai e 4,5:1 no pixel
+  await p.locator('.texto-escrita p').nth(1).click();
+  await p.waitForFunction(() => document.querySelectorAll('.tipo-na-margem')[1]?.classList.contains('no-cursor'));
+  await p.mouse.move(0, 0);
+  for (const [i, onde] of ['fora do cursor', 'no cursor'].entries()) {
+    const visto = await contrasteNoPixel(p, p.locator('.tipo-na-margem').nth(i));
+    assert.equal(visto.opacidade, 1, `o tipo na margem sem opacidade, ${onde}`);
+    assert.ok(visto.contraste >= 4.5, `o tipo na margem a ${visto.contraste.toFixed(2)}:1, ${onde}`);
+  }
 
   // de volta à lista: em Meus (no Escrevendo); o filtro discreto dos escritos no PROMeiro o mantém; a busca acha pelo título
   await p.click('.escrita-voltar');
