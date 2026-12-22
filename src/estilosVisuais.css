@@ -507,6 +507,9 @@
   --pixel: 'Silkscreen', var(--mono);
 }
 
+/* o Retrô tem a mesa azul-média: os tipos da barra do polegar puxam mais para a tinta, para passar de 4,5:1 (#625) */
+:root[data-estilo='retro'] .polegar-tipo { color: color-mix(in srgb, var(--c) 50%, var(--tinta)); }
+
 /* ---------- Cyberpunk: o neon ciano e magenta ---------- */
 :root[data-estilo='cyber'] {
   /* a cor da etapa é a da bolinha de lá (#309): quem está produzindo, no magenta */

@@ -242,4 +242,21 @@ describe('o contraste dos tipos na margem, da aba escolhida e da visibilidade (#
       expect(contraste(pilula, t['ultra-suave'])).toBeGreaterThanOrEqual(4.5);
     });
   }
+
+  // o celular: os tipos na barra do polegar, sobre a mesa e sobre o fundo do aceso
+  it('o nome do tipo na barra do polegar passa de 4,5:1 nas 10 combinações, aceso ou não', () => {
+    const doTipo = (fonte: string, seletor: string) => Number(/color:\s*color-mix\(in srgb, var\(--c\) (\d+)%, var\(--tinta\)\)/.exec(regra(fonte, seletor))![1]) / 100;
+    const geral = doTipo(escrita, '.polegar-tipo');
+    const noRetro = doTipo(temas, ":root[data-estilo='retro'] .polegar-tipo");
+    const aceso = Number(/var\(--c\) (\d+)%/.exec(regra(escrita, ".polegar-tipo[aria-pressed='true']"))![1]) / 100;
+    expect(regra(escrita, ".polegar-tipo[data-tipo='arte']")).toContain('--c: var(--titulo-de-secao)');
+    expect(regra(escrita, '.polegar-tipo')).not.toMatch(/(^|;)\s*opacity:/);
+    for (const { nome, escuro, t } of combinacoes)
+      for (const [tipo, token] of tipos) {
+        const c = cor(t, escuro, tipo === 'arte' ? 'titulo-de-secao' : token);
+        const texto = mistura(c, t.tinta, nome.startsWith('retro') ? noRetro : geral);
+        expect(contraste(texto, t.mesa), `${nome}: ${tipo} sobre --mesa`).toBeGreaterThanOrEqual(4.5);
+        expect(contraste(texto, mistura(c, t.mesa, aceso)), `${nome}: ${tipo} aceso`).toBeGreaterThanOrEqual(4.5);
+      }
+  });
 });

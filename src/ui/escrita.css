@@ -675,14 +675,17 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
 .polegar-tipos::-webkit-scrollbar { display: none; }
 .polegar-tipo {
   flex: none; min-width: 44px; height: 44px; padding: 0 10px; border: 0; border-radius: 10px; background: none; cursor: pointer;
-  color: var(--c); font: 600 11px/1 var(--mono); letter-spacing: 0.06em; white-space: nowrap; opacity: 0.68; scroll-snap-align: center;
+  color: color-mix(in srgb, var(--c) 80%, var(--tinta)); font: 600 11px/1 var(--mono); letter-spacing: 0.06em; white-space: nowrap; scroll-snap-align: center;
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
   transition: background var(--rapido) var(--suave), opacity var(--rapido) var(--suave), transform var(--rapido) var(--suave), box-shadow var(--rapido) var(--suave);
 }
-.polegar-tipo[aria-pressed='true'] { opacity: 1; background: color-mix(in srgb, var(--c) 14%, transparent); }
+/* o nome do tipo é texto de 11 px: sem opacidade e um quinto puxado para a tinta (o `color` acima), para passar de 4,5:1
+   sobre a mesa e sobre o fundo do aceso; a arte no laranja que se lê */
+.polegar-tipo[data-tipo='arte'] { --c: var(--titulo-de-secao); }
+.polegar-tipo[aria-pressed='true'] { background: color-mix(in srgb, var(--c) 14%, transparent); }
 /* o palpite: o contorno fino e o "?", como na margem */
 .polegar-tipo.palpite { background: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent); }
-.polegar-tipo i { font-style: normal; margin-left: 1px; color: var(--ultra); }
+.polegar-tipo i { font-style: normal; margin-left: 1px; color: var(--titulo-de-secao); }
 .polegar-tipo:active:not(:disabled) { transform: scale(0.94); }
 .polegar-tipo:disabled { opacity: 0.3; cursor: default; }
 .polegar-tipo:focus-visible, .polegar-acao:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }

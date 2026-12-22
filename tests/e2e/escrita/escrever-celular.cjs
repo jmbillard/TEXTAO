@@ -22,7 +22,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { esquemasDaRodada } = require('../variantes.cjs');
-const { semCheckVerde, semUnha, semRolagemDeLado } = require('../coerencia.cjs');
+const { semCheckVerde, semUnha, semRolagemDeLado, contrasteNoPixel } = require('../coerencia.cjs');
 
 const { LIA, MARINA, artesAbertas, pracaDaClaquete, subirEscrita } = require('./comum.cjs');
 let chromium, devices;
@@ -182,6 +182,15 @@ async function aMarinaEscreve(navegador, s, como, { aparelho, tema, sufixo, vide
   assert.deepEqual(await tipos(p), ['locucao'], 'o toque no palpite confirma');
   assert.equal(await acesoNaBarra(p), 'locucao');
   assert.ok(await noTexto(p), 'o toque não tira o foco do texto: o teclado fica aberto');
+  // #625: cada tipo da barra, parado e à vista (no meio da faixa, fora das pontas esmaecidas), se lê: sem opacidade e
+  // 4,5:1 no pixel, o aceso também
+  for (const tipo of await p.locator('.polegar-tipo').evaluateAll((bs) => bs.map((b) => b.dataset.tipo))) {
+    const botao = p.locator(`.polegar-tipo[data-tipo="${tipo}"]`);
+    await botao.evaluate((b) => b.scrollIntoView({ inline: 'center', block: 'nearest' }));
+    const visto = await contrasteNoPixel(p, botao);
+    assert.equal(visto.opacidade, 1, `${tipo} na barra sem opacidade (${sufixo})`);
+    assert.ok(visto.contraste >= 4.5, `${tipo} na barra a ${visto.contraste.toFixed(2)}:1 (${sufixo})`);
+  }
   await p.locator('.polegar-tipo[data-tipo="arte"]').scrollIntoViewIfNeeded();
   await p.tap('.polegar-tipo[data-tipo="arte"]');
   assert.deepEqual(await tipos(p), ['arte']);
