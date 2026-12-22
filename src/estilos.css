@@ -464,6 +464,8 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
   transition: width 0.28s var(--suave), padding 0.28s var(--suave), gap 0.28s var(--suave), background-color var(--rapido) var(--suave), border-color var(--rapido) var(--suave); }
 .busca.lupa:hover { background: var(--neutro); color: var(--tinta); }
 .busca.lupa svg { flex: none; }
+/* recolhida com o foco (depois do Esc): o contorno da base */
+.busca.lupa:not(.aberta):focus-within { border-color: transparent; outline: 2px solid var(--ultra); outline-offset: 2px; }
 .busca.lupa input { flex: 0 1 0; width: 0; opacity: 0; transition: opacity 0.18s var(--suave); cursor: pointer; }
 .busca.lupa.aberta { width: 340px; padding: 0 12px; gap: 8px; justify-content: flex-start; background: var(--neutro); cursor: text; }
 .busca.lupa.aberta:focus-within { background: var(--cartao); color: var(--ultra); }

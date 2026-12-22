@@ -6,7 +6,8 @@ export const emCampo = (e: KeyboardEvent) => !!(e.target as HTMLElement | null)?
 
 /**
  * A busca recolhida numa lupa (a da fila e a da Pauta da edição, #162): "/" ou um clique abrem o campo; Esc limpa e
- * recolhe; sem texto, perder o foco recolhe.
+ * recolhe; sem texto, perder o foco recolhe. No Esc o foco fica na lupa recolhida (#628), e o Enter, o Espaço, o "/" ou
+ * digitar a reabrem; o Esc seguinte passa para a tela (na fixa, o Esc sem texto).
  * @param ativa o "/" vale (a tela está à vista, sem nada por cima)
  * @param className o lugar dela na tela (o resto do desenho e do comportamento é o mesmo em todas)
  * @param focar já abre com o foco (a lista que acabou de abrir para buscar, como o acervo da ficha)
@@ -36,15 +37,26 @@ export function BuscaNaLupa({ valor, mudar, ativa, dica = 'Buscar claquete, atra
         aria-keyshortcuts="/"
         autoFocus={focar}
         value={valor}
-        onChange={(e) => mudar(e.target.value)}
+        onChange={(e) => {
+          setAberta(true);
+          mudar(e.target.value);
+        }}
+        onClick={() => setAberta(true)}
         onFocus={() => setAberta(true)}
         onBlur={() => setAberta(false)}
         onKeyDown={(e) => {
-          if (e.key !== 'Escape') return;
-          // o Esc da busca não fecha mais nada
-          e.stopPropagation();
-          mudar('');
-          e.currentTarget.blur();
+          const recolhida = !aberta && !valor && !fixa;
+          if (e.key === 'Escape') {
+            if (recolhida || (fixa && !valor)) return;
+            // o Esc da busca não fecha mais nada
+            e.preventDefault();
+            e.stopPropagation();
+            mudar('');
+            setAberta(false);
+          } else if (recolhida && (e.key === 'Enter' || e.key === ' ' || e.key === '/')) {
+            e.preventDefault();
+            setAberta(true);
+          }
         }}
       />
       {/* o × que limpa (#171): o nosso, em --tinta3, no lugar do azul do navegador */}
