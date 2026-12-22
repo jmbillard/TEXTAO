@@ -1,4 +1,4 @@
-import { Fragment, useContext, useEffect, useState } from 'react';
+import { Fragment, useContext, useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { ETIQUETAS } from '../modelo/tipos';
 import { ATALHO_DAS_ARTES, ATALHO_DE_COMENTAR, atalho } from './util';
@@ -146,6 +146,17 @@ const ehAbrirOsAtalhos = (e: KeyboardEvent) => (e.ctrlKey || e.metaKey) && !e.al
 export function Atalhos({ tela, comenta = true, workspace }: { tela: Tela; /** sem ele, a linha do comentar sai */ comenta?: boolean; /** o workspace da folha de escrita: o dele vem primeiro */ workspace?: string }) {
   const [aberto, setAberto] = useState(false);
   const tourDestaTela = useContext(TourDestaTela);
+  // #628: o cartão leva o foco e, ao fechar, devolve a onde estava
+  const cartao = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!aberto) return;
+    const antes = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    cartao.current?.focus({ preventScroll: true });
+    return () => {
+      const perdido = !document.activeElement || document.activeElement === document.body;
+      if (perdido && antes?.isConnected) antes.focus({ preventScroll: true });
+    };
+  }, [aberto]);
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if (e.key === 'Escape') return setAberto(false);
@@ -178,7 +189,7 @@ export function Atalhos({ tela, comenta = true, workspace }: { tela: Tela; /** s
       {aberto &&
         createPortal(
           <div className="atalhos-fundo" onClick={() => setAberto(false)}>
-            <div className="atalhos-cartao" role="dialog" aria-label={`Atalhos: ${t.titulo}`} onClick={(e) => e.stopPropagation()}>
+            <div ref={cartao} tabIndex={-1} className="atalhos-cartao" role="dialog" aria-label={`Atalhos: ${t.titulo}`} onClick={(e) => e.stopPropagation()}>
               <div className="atalhos-rolagem">
                 <h2>
                   Atalhos <span>{naDecupagem ? 'Decupagem' : t.titulo}</span>
