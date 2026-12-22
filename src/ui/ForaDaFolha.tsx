@@ -53,9 +53,9 @@ export function ExportarNoMenu({ nome, visao, exportar }: { nome: string; visao:
   );
 }
 
-/** `artigo` e `grade`: a folha e a grade da escrita (o `main`), onde o minimapa é a primeira coluna; `mapa`: o minimapa
-    à vista (a Dock liga e desliga). */
-export function ForaDaFolha({ editor, visao, naFolha, celular, artigo, grade, mapa }: { editor: Editor; visao: Visao; naFolha: boolean; celular: boolean; artigo: HTMLElement | null; grade: HTMLElement | null; mapa: boolean }) {
+/** `artigo`: a folha; `mapa`: o minimapa à vista (a Dock liga e desliga). Fica dentro da grade da escrita (o `main`),
+    antes da folha: o minimapa é um filho dela. */
+export function ForaDaFolha({ editor, visao, naFolha, celular, artigo, mapa }: { editor: Editor; visao: Visao; naFolha: boolean; celular: boolean; artigo: HTMLElement | null; mapa: boolean }) {
   const folha = useRef<HTMLElement | null>(artigo);
   folha.current = artigo;
   const [versao, setVersao] = useState(0);
@@ -84,7 +84,7 @@ export function ForaDaFolha({ editor, visao, naFolha, celular, artigo, grade, ma
   return (
     <>
       {paginas && createPortal(<FundoDasFolhas paginas={paginas} />, artigo)}
-      {!celular && mapa && grade && createPortal(<MinimapaDoRoteiro corpo={folha} pendentes={SEM_PENDENTES} versao={versao} visivel={!naFolha} folhaInteira />, grade)}
+      {!celular && mapa && <MinimapaDoRoteiro corpo={folha} pendentes={SEM_PENDENTES} versao={versao} visivel={!naFolha} folhaInteira />}
     </>
   );
 }

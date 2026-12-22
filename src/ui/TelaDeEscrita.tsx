@@ -297,7 +297,6 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
     [editor, visao],
   );
   // a folha e a grade (#612): as peças da folha medem e prendem os ouvintes nelas, sem procurar pela página
-  const [main, setMain] = useState<HTMLElement | null>(null);
   const [artigo, setArtigo] = useState<HTMLElement | null>(null);
   // a Decupagem (#460): de 1000 px para cima, um cartão na lateral, com a claquete e os outros cartões sempre à vista;
   // abaixo, na folha que sobe pelo "···"
@@ -786,7 +785,12 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
       {(envio || !escreve) && <AvisoDeLeitura envio={envio} autor={autor} />}
       {editor && escreve && !naFolha && <LinhaDosPalpitesDaFolha editor={editor} pedido={colou} avisar={avisar} />}
       {/* a grade com a Dock (#612): as colunas medidas pela janela, no estilo, e as marcas que o CSS da Dock lê */}
-      <main className="escrita" ref={setMain} style={editor ? estadoDaFolha.grade.estilo : undefined} {...(editor ? estadoDaFolha.grade.dados : {})}>
+      <main className="escrita" style={editor ? estadoDaFolha.grade.estilo : undefined} {...(editor ? estadoDaFolha.grade.dados : {})}>
+        {/* a Dock (Jean, 19/12: "Trazer a Dock pra web") e o minimapa, antes da folha como na tela, para o Tab seguir a
+            ordem dela (#628); o CSS dá a coluna de cada um na grade */}
+        {editor && <DockDoEditor />}
+        {/* #460: o minimapa, as páginas A4 e a grade dos pontos, fora do texto */}
+        {editor && <ForaDaFolha editor={editor} visao={visao} naFolha={naFolha} celular={celular} artigo={artigo} mapa={estadoDaFolha.folha.mapa.ligado} />}
         <article ref={setArtigo} data-visao={visao} className={`folha-escrita${naFolha ? ' modo-folha' : ''}${vazia ? ' vazia' : ''}${escreve ? '' : ' so-leitura'}${liberado ? '' : ' chegando'}`} aria-label={envio ? 'O último envio do roteiro' : 'Roteiro sendo escrito'} aria-busy={!liberado}>
           {/* a Decupagem do zero (19/12), no workspace Decupagem: em cima da folha, antes do título */}
           {editor && <DecupagemNaFolha />}
@@ -843,8 +847,6 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
           claquete={claquete}
           decupagem={decupagemNaLateral ? { lida, arrasta: escreve } : undefined}
         />
-        {/* a Dock (Jean, 19/12: "Trazer a Dock pra web"): a primeira coluna da grade, pelo CSS */}
-        {editor && <DockDoEditor />}
       </main>
       {editor && !decupagemNaLateral && <FolhaDaDecupagem editor={editor} lida={lida} aberta={decupagemAberta} fechar={() => setDecupagemAberta(false)} controle="escrita-mais" />}
       {editor && (
@@ -857,8 +859,6 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
           salvo={escreve ? <MarcaDeSalvo key={piscouOSalvo} marca={marca} semConexao={gravacao === 'sem-conexao'} className={`rodape-salvo${piscouOSalvo ? ' pisca' : ''}`} /> : undefined}
         />
       )}
-      {/* #460: o minimapa, as páginas A4 e a grade dos pontos, fora do texto */}
-      {editor && <ForaDaFolha editor={editor} visao={visao} naFolha={naFolha} celular={celular} artigo={artigo} grade={main} mapa={estadoDaFolha.folha.mapa.ligado} />}
       {/* a barra da seleção, o buscar e as teclas da folha */}
       {editor && <PecasPorCimaDaFolha />}
       {/* #198: no celular, a escrita no pé da tela, acima do teclado */}

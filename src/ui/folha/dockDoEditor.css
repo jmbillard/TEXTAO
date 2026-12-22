@@ -38,8 +38,9 @@ main[data-gaveta][data-sem-lado] > .escrita-lado { display: none; }
 @keyframes gaveta-entra { from { opacity: 0; translate: 16px 0; } }
 @media (prefers-reduced-motion: reduce) { main[data-gaveta] > .escrita-lado { animation: none; } }
 
-/* celular em pé: a faixa presa no alto da folha, como a das Produções */
-main[data-grade-da-folha='faixa'] > .dock-do-editor { grid-column: 1; order: -2; margin: 0; }
+/* celular em pé: a faixa presa no alto da folha, como a das Produções. O mesmo `order` da claquete, para ficar antes
+   dela e, na edição, depois do material (`order: -2`) */
+main[data-grade-da-folha='faixa'] > .dock-do-editor { grid-column: 1; order: -1; margin: 0; }
 main[data-grade-da-folha='faixa'][data-sem-lado] > .escrita-lado { display: none; }
 
 /* o modo Folha (focado): a Dock à vista à esquerda, a folha A4 no meio, sem o mapa e sem as listas (o sair é o botão
