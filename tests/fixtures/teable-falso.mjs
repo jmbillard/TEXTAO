@@ -159,8 +159,14 @@ export function teableFalso(nomes, opcoes = {}) {
     // o que o teste mudou, mais vezes quanto mais lenta a máquina (#183). A linha sem a hora continua vindo sempre
     const desde = /"__last_modified_time"\s*>=\s*\$1/i.test(sql) && params[0] ? Date.parse(params[0]) : null;
     const mudouDesde = (r) => desde === null || !r.lastModifiedTime || Date.parse(r.lastModifiedTime) >= desde;
+    // o período da pauta (t."data" >= $1 AND t."data" < $2, #637): a linha de fora do período não vem, e a sem data
+    // também não, como no Postgres. O dia sem hora ("2026-12-08") vale a meia-noite de São Paulo
+    const comPeriodo = /"data"\s*>=\s*\$1::timestamptz\s+AND\s+t\."data"\s*<\s*\$2::timestamptz/i.test(sql);
+    const instanteDaData = (v) => Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? `${v}T00:00:00-03:00` : String(v));
+    const noPeriodo = (r) => !comPeriodo || (instanteDaData(r.fields?.data) >= Date.parse(params[0]) && instanteDaData(r.fields?.data) < Date.parse(params[1]));
     return (opcoes.registros?.[nome] ?? [])
       .filter(mudouDesde)
+      .filter(noPeriodo)
       .map((r) => ({ __id: r.id, ...(comoId ? { id: r.id } : {}), ...hora(r), ...r.fields, ...(inteira ? { inteira: { __id: r.id, ...r.fields } } : {}) }));
   };
   buscar.abrirPg = async () => ({ query: async (sql, params) => ({ rows: await buscar.consultar(sql, params) }), end: async () => {} });

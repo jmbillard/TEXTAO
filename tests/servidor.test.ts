@@ -13,6 +13,8 @@ import * as dec from 'lib0/decoding';
 import { abrirBanco, criarApp, fazerBackup } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { comTabelas } from '../servidor/tabelas-do-teable.mjs';
+// @ts-expect-error módulo JS sem tipos
+import { teableFalso } from './fixtures/teable-falso.mjs';
 
 let servidor: Server;
 let base = '';
@@ -793,6 +795,32 @@ describe('cópia local do Teable', () => {
     try {
       expect(await pauta.achar('FESTA 26 10')).toEqual({ editor: 'Fulano Silva', claquete: 'Festa 26/10 (AH)' });
       expect(await pauta.achar('OUTRA 1 1')).toEqual({ editor: '', claquete: '' });
+    } finally {
+      pauta.parar();
+    }
+  });
+  it('dias que não são seguidos (#637): a Pauta lê cada um, e a cópia de um dia nunca some sem ter sido lido', async () => {
+    // @ts-expect-error módulo JS sem tipos
+    const { criarPauta } = await import('../servidor/pauta.mjs');
+    const copia = copiaEmMemoria();
+    const dia = (n: number) => new Date(Date.now() + n * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+    // como o Repetir do dia vazio pede: o mesmo dia na semana passada e ontem, com a anteontem no meio
+    const [semanaPassada, anteontem, ontem] = [dia(-8), dia(-2), dia(-1)];
+    const linha = (id: string, d: string) => ({ id, key: `PEÇA ${id}`, claquete: `Peça ${id}`, editor: { title: 'Fulano Silva' }, data: `${d}T15:00:00.000Z` });
+    const teable = teableFalso({ EDICAO_producao: 'demandasB' }, { base: 'bseA', registros: { EDICAO_producao: [semanaPassada, anteontem, ontem].map((d, i) => ({ id: `rec${i}`, fields: linha(`rec${i}`, d) })) } });
+    // a cópia velha dos três dias: a releitura renova a dos lidos, a do meio fica como estava
+    const velha = new Date(Date.now() - 3_600_000).toISOString();
+    copia.guardar('pauta-pg-linhas', { dias: { [semanaPassada]: velha, [anteontem]: velha, [ontem]: velha }, linhas: [semanaPassada, anteontem, ontem].map((d, i) => ({ ...linha(`rec${i}`, d), dia: d })) });
+    const pauta = criarPauta({ TEABLE_PG_URL: 'postgres://x', TEABLE_PG_ESQUEMA: 'bseA', ...comTabelas({ EDICAO_producao: 'demandasB' }) }, { ler: async () => ({ pauta: [] }) }, teable.abrirPg, null, copia);
+    try {
+      const lidas = await pauta.dias([semanaPassada, ontem]);
+      expect(lidas.linhas.map((l: { dia: string }) => l.dia)).toEqual([semanaPassada, ontem]);
+      const guardada = copia.ler('pauta-pg-linhas')?.dados as { linhas: { dia: string }[] };
+      expect(guardada.linhas.map((l) => l.dia).sort()).toEqual([semanaPassada, anteontem, ontem]);
+      // com o Postgres fora, os dois dias saem da cópia
+      teable.estado.fora = true;
+      const daCopia = await pauta.dias([semanaPassada, ontem]);
+      expect([daCopia.origem, daCopia.linhas.map((l: { dia: string }) => l.dia)]).toEqual(['copia', [semanaPassada, ontem]]);
     } finally {
       pauta.parar();
     }

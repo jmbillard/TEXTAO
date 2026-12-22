@@ -64,7 +64,10 @@ describe('montar a pauta: Repetir (#129)', () => {
   beforeAll(async () => {
     // #630 (A-F9): o domingo 6/12 só está na Pauta (veio da planilha), sem escala montada no PROMeiro
     const naPlanilha = { id: 'recPlan1', fields: { claquete: 'Jornal Fictício 6/12 SP', key: 'JORNAL FICTÍCIO 6/12 SP', editor: { id: 'recRui', title: 'Rui Teixeira' }, data: '2026-12-06T03:00:00.000Z', expediente_inicio: '2026-12-06T17:00:00.000Z', expediente_fim: '2026-12-07T01:00:00.000Z', anotacao: null, alterado_em: '2026-12-05T12:00:00.000Z' } };
-    const teable = teableFalso({ EDICAO_producao: 'pauta_pg' }, { registros: { EDICAO_producao: [naPlanilha] } });
+    // #637: a quinta 10/12 e a quarta 16/12, dias que não são seguidos, também só estão na Pauta
+    const daPlanilha = (id: string, dia: string, claquete: string) => ({ ...naPlanilha, id, fields: { ...naPlanilha.fields, claquete, key: claquete.toUpperCase(), data: `${dia}T03:00:00.000Z` } });
+    const registros = [naPlanilha, daPlanilha('recPlan2', '2026-12-10', 'Jornal Fictício 10/12 SP'), daPlanilha('recPlan3', '2026-12-16', 'Jornal Fictício 16/12 SP')];
+    const teable = teableFalso({ EDICAO_producao: 'pauta_pg' }, { registros: { EDICAO_producao: registros } });
     app = criarApp({ db: abrirBanco(':memory:'), env: ENV, buscarNoTeable: teable, abrirPg: teable.abrirPg, cadastros: criarCadastros(ENV_CADASTROS, { buscar: buscarOsCadastros }) });
     await app.tabelasProntas;
     servidor = createServer(app as never);
@@ -101,6 +104,11 @@ describe('montar a pauta: Repetir (#129)', () => {
       // #630 (A-F9): o domingo sem escala que a Pauta mostra, para a tela dizer o motivo de verdade
       daPlanilha: ['2026-12-06'],
     });
+  });
+
+  it('a semana passada e ontem sem escala, dias que não são seguidos: a Pauta lê os dois (#637)', async () => {
+    const quinta = await ler('2026-12-17');
+    expect(quinta.repetir?.daPlanilha).toEqual(['2026-12-10', '2026-12-16']);
   });
 
   it('o mesmo dia na semana passada: a ilha, o editor e o horário; nunca as claquetes, as tarefas (#199), os avisos nem o recado', async () => {

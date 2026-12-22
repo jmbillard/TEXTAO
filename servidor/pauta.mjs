@@ -35,6 +35,17 @@ export function nomesDoPg(env, tabelaBruta) {
   return { esquema, tabela };
 }
 
+/** Os dias em blocos de dias seguidos, cada bloco uma consulta do período (#637): ['1/12', '2/12', '7/12'] → [['1/12', '2/12'], ['7/12']]. */
+function blocosDeDiasSeguidos(dias) {
+  const blocos = [];
+  for (const d of [...new Set(dias)].sort()) {
+    const ultimo = blocos.at(-1);
+    if (ultimo && diaVizinho(ultimo.at(-1), 1) === d) ultimo.push(d);
+    else blocos.push([d]);
+  }
+  return blocos;
+}
+
 /** A pauta não pôde ser lida (sem o Postgres, ou ele não respondeu): a rota responde 503 com a mensagem. */
 export class ForaDaPauta extends Error {
   status = 503;
@@ -173,16 +184,16 @@ export function criarPauta(env, vocabulario, abrir = abrirPg, cache = null, copi
   }
 
   /* A Semana (#94) e o Dia (#97): as linhas da pauta do período, direto do Postgres (só leitura), com o editor do link,
-     o expediente e a caixinha de anotação. O Postgres de mentira dos testes não olha o WHERE: o filtro vale de novo
-     aqui, pelo dia da pauta. */
+     o expediente e a caixinha de anotação. Uma consulta por bloco de dias seguidos (#637); o filtro vale de novo aqui,
+     pelo dia da pauta. */
   const sqlDoPeriodo = `SELECT t."__id" AS id, t."key", to_jsonb(t)->>'claquete' AS claquete, t."editor", t."data", t."expediente_inicio",
       t."expediente_fim", t."anotacao", t."alterado_em"
     FROM "${esquema}"."${tabela}" t
     WHERE t."data" >= $1::timestamptz AND t."data" < $2::timestamptz
     ORDER BY t."data", t."expediente_inicio" NULLS LAST, t."__auto_number"`;
   /**
-   * As linhas da pauta de alguns dias seguidos, já lidas (#94, #97), a hora da última alteração entre elas e de onde
-   * vieram (#99): do banco ou, com ele fora do ar, da última cópia local daqueles dias, com a hora dela.
+   * As linhas da pauta de alguns dias, seguidos ou não (#637), já lidas (#94, #97), a hora da última alteração entre
+   * elas e de onde vieram (#99): do banco ou, com ele fora do ar, da última cópia local daqueles dias, com a hora dela.
    */
   async function lerDias(dias) {
     // sem o Teable (#424): o que a carga inicial trouxe; os dias publicados entram na rota, por cima
@@ -192,7 +203,8 @@ export function criarPauta(env, vocabulario, abrir = abrirPg, cache = null, copi
     let copiaEm = null;
     try {
       banco ??= await abrir(env.TEABLE_PG_URL);
-      ({ rows } = await banco.query(sqlDoPeriodo, periodoDosDias(dias[0], dias.length)));
+      rows = [];
+      for (const bloco of blocosDeDiasSeguidos(dias)) rows.push(...(await banco.query(sqlDoPeriodo, periodoDosDias(bloco[0], bloco.length))).rows);
     } catch (e) {
       console.error('[pauta] o Postgres não respondeu à pauta:', e.message);
       const guardada = linhasDaCopia(dias);
@@ -250,7 +262,7 @@ export function criarPauta(env, vocabulario, abrir = abrirPg, cache = null, copi
     carregar,
     semana,
     dia,
-    /** As linhas da pauta de alguns dias seguidos (o histórico da continuidade do distribuir, #151). */
+    /** As linhas da pauta de alguns dias, seguidos ou não (o histórico da continuidade do distribuir, #151; o Repetir do dia vazio, #630). */
     dias: (dias) => lerDias(dias),
     parar: () => {
       clearTimeout(primeira);
