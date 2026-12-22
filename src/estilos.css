@@ -2337,22 +2337,18 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 .comparar-cabeca > div:first-child { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 20px; }
 .comparar-vista button { font-size: 13px; padding: 0 12px; }
 
-/* a comparação como lightbox: a fila continua lá atrás, borrada e quase sem cor */
+/* a comparação por cima da fila (B-S3, a auditoria de 22/12/2026): o véu é o fundo do tema, opaco e sem desfoque; a
+   fila fica lá atrás, montada, e some no esmaecer da abertura */
 .comparar.lightbox {
   position: fixed; inset: 0; z-index: 60; overflow-y: auto; overscroll-behavior: contain;
-  background: color-mix(in srgb, var(--mesa) 55%, transparent);
-  animation: abrir-lightbox 0.28s var(--suave) both;
+  background: var(--mesa-fundo, var(--mesa));
+  animation: abrir-lightbox var(--medio) var(--suave) both;
 }
-/* a fila de trás, borrada e quase sem cor (o filtro vai nela mesma: mais confiável que backdrop-filter numa camada que rola) */
-.pagina { transition: filter 0.35s var(--suave); }
-.pagina[inert] { filter: blur(14px) saturate(0.15); pointer-events: none; user-select: none; }
 .comparar.lightbox .comparar-corpo { animation: subir-lightbox 0.36s var(--suave) both; }
 .comparar.lightbox .estatisticas { z-index: 61; }
 @keyframes abrir-lightbox { from { opacity: 0; } }
 @keyframes subir-lightbox { from { opacity: 0; transform: translateY(14px) scale(0.99); } }
 @media (prefers-reduced-motion: reduce) { .comparar.lightbox, .comparar.lightbox .comparar-corpo { animation: none; } }
-/* no lightbox, a fila borrada aparece em volta das colunas (que continuam opacas) */
-.comparar.lightbox { background: color-mix(in srgb, var(--mesa) 45%, transparent); }
 /* no lightbox, o rodapé é sólido: as folhas não aparecem por baixo */
 .comparar.lightbox .estatisticas { background: var(--mesa); backdrop-filter: none; -webkit-backdrop-filter: none; }
 

@@ -1436,10 +1436,18 @@ async function letraEVersaoNaAgenda(navegador, url, api, conferir) {
     await ficha.getByRole('button', { name: 'Revisar' }).click();
     const dialogo = pc.p.getByRole('dialog', { name: 'Comparar com a versão anterior da fila' });
     await dialogo.waitFor({ state: 'visible', timeout: 5000 });
-    await dialogo.locator('.comparar-decisao').getByRole('button', { name: 'Revisar' }).click();
+    // B-S2 (a auditoria de 22/12/2026): nada vem escolhido, e o botão fica apagado até a escolha
+    const decisao = dialogo.locator('.comparar-decisao');
+    conferir((await decisao.locator('[role=radio][aria-checked=true]').count()) === 0, rotuloPc('a comparação abre sem escolha'));
+    conferir(await decisao.locator('.botao.primario').isDisabled(), rotuloPc('o botão fica apagado até a escolha'));
+    // B-S3: o véu é o fundo do tema, opaco e sem desfoque na fila de trás
+    const veu = await pc.p.evaluate(() => ({ fundo: getComputedStyle(document.querySelector('.comparar.lightbox')).backgroundColor, filtro: getComputedStyle(document.querySelector('.pagina[inert]')).filter }));
+    conferir(!/rgba\(.*,\s*0?\.\d+\)|transparent/.test(veu.fundo) && veu.filtro === 'none', rotuloPc(`o véu é opaco e a fila de trás não leva desfoque (${JSON.stringify(veu)})`));
+    await decisao.getByRole('radio', { name: 'Substituir a anterior' }).click();
+    await decisao.getByRole('button', { name: 'Substituir e revisar' }).click();
     const pergunta = dialogo.getByRole('group', { name: 'Essa chamada já foi liberada para exibição?' });
     await pergunta.waitFor({ state: 'visible', timeout: 5000 });
-    conferir(true, rotuloPc('o Revisar de "Substituir a anterior" pergunta se a chamada já foi liberada'));
+    conferir(true, rotuloPc('o "Substituir e revisar" pergunta se a chamada já foi liberada'));
     if (CAPTURAS) await dialogo.locator('.comparar-cabeca').screenshot({ path: `${CAPTURAS}/comparar-pergunta-liberacao.png` });
     await pergunta.getByRole('button', { name: 'Não' }).click();
     let m = null;

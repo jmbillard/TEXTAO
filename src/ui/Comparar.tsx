@@ -23,7 +23,7 @@ interface Props {
 
 /* O lado de lá da comparação: o que já está na produção da arte (a claquete já tem card no Trello) ou, quando o
    roteiro é a versão nova de outro que ainda está na fila, a versão anterior. */
-type Resposta = 'v2' | 'mesmo' | 'outro' | 'substituir' | 'manter';
+export type Resposta = 'v2' | 'mesmo' | 'outro' | 'substituir' | 'manter';
 type Opcao = { id: Resposta; nome: string; dica: string };
 const OPCOES_PRODUCAO: Opcao[] = [
   { id: 'v2', nome: 'Atualizar o card', dica: 'Ao mandar, o card que já existe ganha as artes novas e este roteiro' },
@@ -68,6 +68,20 @@ export function PerguntaDaLiberacao({ anterior, responder, cancelar, ocupado = f
       </button>
     </span>
   );
+}
+
+/**
+ * A escolha que vale e o que o botão diz (B-S2, a auditoria de 22/12/2026). Na versão nova da fila, nada vem marcado: a
+ * decisão que apaga a anterior não chega escolhida, e o botão fica apagado até a pessoa escolher, dizendo o que vai
+ * fazer ("Substituir e revisar"). Com o que já está na produção da arte, sem escolha vale atualizar o card, ou ignorar
+ * quando os dois são iguais.
+ * @param escolha o que a pessoa escolheu (null antes do primeiro toque)
+ * @param mesmo o texto e as artes iguais dos dois lados
+ */
+export function decisaoDaComparacao({ daFila, escolha, mesmo }: { daFila: boolean; escolha: Resposta | null; mesmo: boolean }): { opcao: Resposta | null; rotulo: string } {
+  const opcao = escolha ?? (daFila ? null : mesmo ? 'mesmo' : 'v2');
+  const rotulo = opcao === 'mesmo' ? 'Voltar para a fila' : opcao === 'substituir' ? 'Substituir e revisar' : opcao === 'manter' ? 'Manter as duas e revisar' : 'Revisar';
+  return { opcao, rotulo };
 }
 
 const diaDe = (iso: string | null) => (iso ? dataCurtaComDia(new Date(iso).toLocaleDateString('sv', { timeZone: 'America/Sao_Paulo' })) : '');
@@ -147,9 +161,8 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
   // o card que o roteiro aponta (guardado na chegada) vale mesmo se o Teable não responder agora
   const np = producao ?? roteiro?.meta.naProducao ?? null;
 
-  // sem escolha da pessoa: substituir a versão anterior; atualizar o card, ou ignorar quando os dois são iguais
   const opcoes = daFila ? OPCOES_FILA : OPCOES_PRODUCAO;
-  const opcao: Resposta = escolha ?? (daFila ? 'substituir' : comparacao?.mesmo ? 'mesmo' : 'v2');
+  const { opcao, rotulo } = decisaoDaComparacao({ daFila, escolha, mesmo: !!comparacao?.mesmo });
 
   // versão nova da fila: as duas saídas do aviso da ficha, e depois a revisão da que ficou
   const decidirNaFila = async (resposta: Resposta, liberada?: boolean) => {
@@ -233,8 +246,8 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
               {perguntando && anterior ? (
                 <PerguntaDaLiberacao anterior={anterior.meta} ocupado={decidindo} responder={(liberada) => void decidirNaFila('substituir', liberada)} cancelar={() => setPerguntando(false)} />
               ) : (
-                <button className="botao primario" disabled={decidindo || (!daFila && !np)} onClick={() => void decidir(opcao)}>
-                  {opcao === 'mesmo' ? 'Voltar para a fila' : 'Revisar'}
+                <button className="botao primario" disabled={decidindo || !opcao || (!daFila && !np)} title={opcao ? undefined : 'Escolha antes o que fazer com a versão anterior'} onClick={() => opcao && void decidir(opcao)}>
+                  {rotulo}
                 </button>
               )}
             </div>
