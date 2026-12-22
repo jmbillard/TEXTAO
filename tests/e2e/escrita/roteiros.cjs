@@ -94,7 +94,8 @@ async function oDaMarina(navegador, url) {
   await p.keyboard.press('Shift');
   await progresso.focus();
   assert.deepEqual(await progresso.evaluate((x) => [getComputedStyle(x).outlineStyle, getComputedStyle(x).outlineWidth]), ['solid', '2px'], 'o foco à vista no progresso');
-  await progresso.evaluate((x) => x.blur());
+  // o cursor volta ao texto, para a digitação abaixo
+  await p.locator('.folha-escrita .texto-escrita').focus();
   assert.equal(await p.locator('.folha-escrita-titulo').getAttribute('placeholder'), 'Claquete (ex.: NOVELA 11/4)');
   await p.keyboard.type('NESTE SÁBADO, A BRASA DECIDE.', { delay: 12 });
   await p.keyboard.press('Enter');
