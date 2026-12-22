@@ -4,7 +4,7 @@ import { ETIQUETAS } from '../modelo/tipos';
 import { ATALHO_DAS_ARTES, ATALHO_DE_COMENTAR, atalho } from './util';
 import { TourDestaTela } from '../tour/useTourDasTelas';
 
-type Tela = 'hoje' | 'roteiros' | 'fila' | 'revisao' | 'escrita' | 'leitura' | 'comparar' | 'filmes' | 'configuracao' | 'pauta' | 'montar' | 'producoes';
+type Tela = 'hoje' | 'roteiros' | 'fila' | 'revisao' | 'escrita' | 'leitura' | 'comparar' | 'filmes' | 'configuracao' | 'pauta' | 'montar' | 'producoes' | 'campanhas' | 'pendencias';
 type Linha = [tecla: string, oque: string];
 
 const LINHAS: Record<Tela, { titulo: string; linhas: Linha[] }> = {
@@ -92,6 +92,26 @@ const LINHAS: Record<Tela, { titulo: string; linhas: Linha[] }> = {
       ['/', 'Abre a busca (Esc limpa e fecha)'],
       ['Arrastar', 'Leva o card de coluna; pela faixa do nome, muda a ordem das praças'],
       ['Esc', 'Fecha o card aberto, a busca e os balões'],
+    ],
+  },
+  // #634: o "?" das Campanhas e das Pendências, com o que já vale nelas
+  campanhas: {
+    titulo: 'Campanhas',
+    linhas: [
+      ['/', 'Abre a busca (Esc limpa e fecha)'],
+      ['Enter', 'No nome da campanha, grava'],
+      ['Esc', 'Fecha o campo do nome, o card aberto, a busca e os balões'],
+    ],
+  },
+  pendencias: {
+    titulo: 'Pendências',
+    linhas: [
+      ['/', 'Abre a busca (Esc limpa e fecha)'],
+      [atalho('Mod-clique'), 'Nas Produções, marca ou desmarca'],
+      [atalho('Shift-clique'), 'Nas Produções, marca o intervalo'],
+      ['↑ ↓ Espaço', 'Com o foco num círculo, anda entre eles e marca'],
+      [atalho('Shift-Enter'), 'Na confirmação de apagar um card, apaga'],
+      ['Esc', 'Desmarca tudo; fecha o card aberto, a busca e os balões'],
     ],
   },
   filmes: {

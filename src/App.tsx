@@ -968,6 +968,8 @@ export function App() {
       {((tela.t === 'roteiros' && !tela.id) || (tela.t === 'area' && tela.area === 'redator' && !tela.roteiro)) && <Atalhos tela="roteiros" />}
       {/* #266: as Produções têm o painel de atalhos delas */}
       {tela.t === 'producoes' && <Atalhos tela="producoes" />}
+      {tela.t === 'campanhas' && <Atalhos tela="campanhas" />}
+      {tela.t === 'pendencias' && !pendenciasFechadas && <Atalhos tela="pendencias" />}
       {tela.t !== 'hoje' && tela.t !== 'vitrine' && tela.t !== 'area' && tela.t !== 'producoes' && tela.t !== 'campanhas' && tela.t !== 'roteiros' && tela.t !== 'etapa' && tela.t !== 'pendencias' && <Atalhos tela={tela.t === 'biblioteca' ? 'fila' : tela.t === 'editor' ? 'revisao' : tela.t} />}
       </ProtecaoDaTela>
       </TourDestaTela.Provider>
