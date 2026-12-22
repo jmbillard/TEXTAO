@@ -205,6 +205,14 @@ export function ListaDasCampanhas({ topo, abrir }: { topo: ReactNode; abrir: (id
   }, []);
   const limpar = useCallback(() => setBusca(''), []);
   useEscLimpa(!!busca.trim() && criando === null, limpar);
+  // #628: fechado o campo sem criar (Esc ou Cancelar), o foco volta ao "Nova campanha"
+  const botaoNova = useRef<HTMLButtonElement>(null);
+  const devolverOFoco = useRef(false);
+  useEffect(() => {
+    if (criando !== null || !devolverOFoco.current) return;
+    devolverOFoco.current = false;
+    botaoNova.current?.focus();
+  }, [criando]);
   const vistas = (lidas ?? []).filter((c) => campanhaCombina(c.nome, busca));
   const lista = useRef<HTMLOListElement>(null);
   useDeslize(lista, '.camp-cartao', 'data-campanha', vistas.map((c) => c.id).join(','));
@@ -227,14 +235,14 @@ export function ListaDasCampanhas({ topo, abrir }: { topo: ReactNode; abrir: (id
           <h1>Campanhas</h1>
           <span className="camp-cabeca-acoes">
             {podeCriar && criando === null && (
-              <button type="button" className="botao camp-nova" onClick={() => setCriando(busca.trim())}>
+              <button ref={botaoNova} type="button" className="botao camp-nova" onClick={() => setCriando(busca.trim())}>
                 <Icone nome="mais" tam={14} traco={2.2} /> Nova campanha
               </button>
             )}
             {lidas && <BuscaDaTela valor={busca} mudar={setBusca} ativa={criando === null} dica="Buscar campanha" rotulo="Buscar nas campanhas" />}
           </span>
         </div>
-        {criando !== null && <NomeNoCampo inicial={criando} rotulo="O nome da campanha nova" botao="Criar" salvar={criar} cancelar={() => (setCriando(null), setRecusa(''))} />}
+        {criando !== null && <NomeNoCampo inicial={criando} rotulo="O nome da campanha nova" botao="Criar" salvar={criar} cancelar={() => ((devolverOFoco.current = true), setCriando(null), setRecusa(''))} />}
         {recusa && (
           <p className="prod-recusa" role="alert">
             <span>{recusa}</span>
