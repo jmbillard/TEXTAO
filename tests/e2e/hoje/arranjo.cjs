@@ -13,7 +13,7 @@ const pilhasDoArranjo = (p) =>
 /**
  * Confere o arranjo na largura da página: 3 colunas a partir de 1280 px, 2 no tablet, 1 no celular (contando só as
  * colunas com grupo); nenhuma coluna estica; todo grupo é o cartão de grupo (o raio de 14 px, o título da Agenda com o
- * ícone, de 24 px, 22 no celular, e a seta na ponta), sem caixa dentro de caixa e com o título e o primeiro item na
+ * ícone, de 24 px, 22 no celular, e a seta na ponta; o grupo sem nada, numa linha só, #630), sem caixa dentro de caixa e com o título e o primeiro item na
  * mesma linha vertical; sem o resumo na cabeça; e nada rola para o lado.
  */
 async function conferirOArranjo(p, onde) {
@@ -45,6 +45,9 @@ async function conferirOArranjo(p, onde) {
           agenda: titulo.classList.contains('titulo-da-agenda') && !!titulo.querySelector('svg'),
           letra: getComputedStyle(titulo).fontSize,
           seta: cabeca.lastElementChild?.classList.contains('prod-grupo-chev') ?? false,
+          // #630 (A-S1): o grupo sem nada é uma linha só, recolhida: sem a seta, sem a Conta e com o corpo dobrado
+          vazio: g.hasAttribute('data-vazio'),
+          umaLinha: !cabeca.querySelector('.prod-grupo-chev, .prod-conta') && g.dataset.recolhido !== undefined && !!cabeca.querySelector('.hoje-bloco-sub')?.textContent.trim(),
           semCaixaDentro: corpo.borderTopStyle === 'none' && corpo.backgroundColor === 'rgba(0, 0, 0, 0)',
           alinhado: recuo === null || Math.abs(recuo - titulo.getBoundingClientRect().left) <= 0.5,
         };
@@ -59,7 +62,8 @@ async function conferirOArranjo(p, onde) {
   const letra = m.largura <= 600 ? '22px' : '24px';
   for (const g of m.grupos) {
     assert.ok(g.cartao && g.semCaixaDentro, `${onde}: ${g.id} no cartão de grupo, sem caixa dentro: ${JSON.stringify(g)}`);
-    assert.ok(g.agenda && g.seta, `${onde}: ${g.id} com o título da Agenda e a seta na ponta: ${JSON.stringify(g)}`);
+    if (g.vazio) assert.ok(g.agenda && g.umaLinha, `${onde}: ${g.id}, sem nada, numa linha só (o título, a frase do vazio, sem a seta nem a Conta): ${JSON.stringify(g)}`);
+    else assert.ok(g.agenda && g.seta, `${onde}: ${g.id} com o título da Agenda e a seta na ponta: ${JSON.stringify(g)}`);
     assert.equal(g.letra, letra, `${onde}: o título de ${g.id} no tamanho do modelo`);
     assert.ok(g.alinhado, `${onde}: o título de ${g.id} e o primeiro item na mesma linha vertical`);
   }

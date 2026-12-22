@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useApagadas, useRelerQuandoMudar } from './apagarDoCard';
-import { temConector, lerAvisosDoHoje, lerHoje, lerProducaoAberta, marcarCardAberto, meuEmail, mudarDesignerDaProducao, permissoesDeQuemUsa, tirarAvisoDoHoje, type ExtrasDoCardNoHoje, type LeituraDoHoje, type PautaDoEditorNoHoje, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
+import { temConector, lerAvisosDoHoje, lerHoje, lerProducaoAberta, marcarCardAberto, meuEmail, mudarDesignerDaProducao, permissoesDeQuemUsa, tirarAvisoDoHoje, vendoComo, type ExtrasDoCardNoHoje, type LeituraDoHoje, type PautaDoEditorNoHoje, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
 import { ouvirComentarios } from '../dados/comentarios';
 import { pedirConversa } from '../dados/conversaDoCard';
-import { alternarBlocoRecolhido, blocoRecolhido, deFolgaHoje, recolheNaFolga, blocosDoHoje, chaveDosBlocosRecolhidos, comOCardNoHoje, lerBlocosRecolhidos, type BlocosRecolhidos, type DestinoDoBlocoPendencias, type LinhaDoBlocoPendencias, foraHoje, quandoChegou, quandoDoRoteiro, type AtrasadaNaEdicao, type AtrasadaNoPanorama, type AusenciaMarcada, type OndeMora, type PautaDeAmanha, type CardsDoHoje, type DiaDaPessoa, type IdDoBloco, type PessoaDaEquipe, type RoteiroNoHoje } from '../modelo/hoje';
+import { alternarBlocoRecolhido, blocoRecolhido, blocosQueAparecem, deFolgaHoje, recolheNaFolga, blocosDoHoje, chaveDosBlocosRecolhidos, comOCardNoHoje, lerBlocosRecolhidos, type BlocosRecolhidos, type DestinoDoBlocoPendencias, type LinhaDoBlocoPendencias, foraHoje, quandoChegou, quandoDoRoteiro, type AtrasadaNaEdicao, type AtrasadaNoPanorama, type AusenciaMarcada, type OndeMora, type PautaDeAmanha, type CardsDoHoje, type DiaDaPessoa, type IdDoBloco, type PessoaDaEquipe, type RoteiroNoHoje } from '../modelo/hoje';
 import { CICLO, type EstadoDoCiclo } from '../modelo/cicloDoRoteiro';
 import { fraseDaIda, type ParaAprovar } from '../modelo/aprovacao';
 import { oQueFez, quandoDoAviso, type AvisoDoHoje } from '../modelo/avisosDoHoje';
@@ -1002,10 +1002,13 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   const conta = (n: number) => (lido ? n : undefined);
   const contouAEquipe = !!lido?.panorama;
   const naoContou = <Vazio pequeno>não deu para contar</Vazio>;
+  // #630 (A-S1): o bloco lido sem nada vira uma linha só, recolhida, com a frase do vazio; na busca, carregando ou com a
+  // leitura que falhou, fica como é
+  const vazioSe = (nada: boolean, frase: string) => (lido && !buscando && nada ? frase : undefined);
   const bloco = (id: IdDoBloco): ReactNode => {
     if (id === 'aprovar')
       return (
-        <GrupoDoHoje key={id} id={id} icone="folha" titulo="Para aprovar" n={conta(paraAprovar.length)} rotulo={`${paraAprovar.length} ${paraAprovar.length === 1 ? 'roteiro para aprovar' : 'roteiros para aprovar'}`} recolhe={recolheDoBloco(id)} corpo="linhas">
+        <GrupoDoHoje key={id} id={id} icone="folha" titulo="Para aprovar" n={conta(paraAprovar.length)} rotulo={`${paraAprovar.length} ${paraAprovar.length === 1 ? 'roteiro para aprovar' : 'roteiros para aprovar'}`} recolhe={recolheDoBloco(id)} vazio={vazioSe(!paraAprovar.length, 'nenhum roteiro esperando aprovação')} corpo="linhas">
           <ul className="hoje-lista">
             <Vagas itens={paraAprovar} chave={(x) => x.r.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nenhum roteiro esperando aprovação</Vazio>}>
               {({ r, pedido }) => <ItemDoRoteiro r={r} hoje={hoje} mudou={false} abrir={() => caminhosDosRoteiros?.abrirEscrito(r.id)} pedido={pedido} />}
@@ -1015,7 +1018,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
       );
     if (id === 'escrevendo')
       return (
-        <GrupoDoHoje key={id} id={id} icone="lapis" titulo="Escrevendo" n={conta(escrevendo.length)} rotulo={`${escrevendo.length} ${escrevendo.length === 1 ? 'roteiro sendo escrito' : 'roteiros sendo escritos'}`} recolhe={recolheDoBloco(id)} corpo="linhas">
+        <GrupoDoHoje key={id} id={id} icone="lapis" titulo="Escrevendo" n={conta(escrevendo.length)} rotulo={`${escrevendo.length} ${escrevendo.length === 1 ? 'roteiro sendo escrito' : 'roteiros sendo escritos'}`} recolhe={recolheDoBloco(id)} vazio={caminhosDosRoteiros ? undefined : vazioSe(!escrevendo.length, 'nenhum roteiro sendo escrito')} corpo="linhas">
           <ul className="hoje-lista">
             <Vagas itens={escrevendo} chave={(r) => r.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nenhum roteiro sendo escrito</Vazio>}>
               {itemDoRoteiro}
@@ -1030,7 +1033,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
       );
     if (id === 'voltou')
       return (
-        <GrupoDoHoje key={id} id={id} icone="desfazer" titulo="Voltou para você" n={conta(voltouParaVoce.length)} rotulo={`${voltouParaVoce.length} ${voltouParaVoce.length === 1 ? 'roteiro voltou' : 'roteiros voltaram'}`} recolhe={recolheDoBloco(id)} corpo="linhas">
+        <GrupoDoHoje key={id} id={id} icone="desfazer" titulo="Voltou para você" n={conta(voltouParaVoce.length)} rotulo={`${voltouParaVoce.length} ${voltouParaVoce.length === 1 ? 'roteiro voltou' : 'roteiros voltaram'}`} recolhe={recolheDoBloco(id)} vazio={vazioSe(!voltouParaVoce.length, 'nada voltou para você')} corpo="linhas">
           <ul className="hoje-lista">
             <Vagas itens={voltouParaVoce} chave={(r) => r.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nada voltou para você</Vazio>}>
               {itemDoRoteiro}
@@ -1040,7 +1043,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
       );
     if (id === 'ciclo')
       return (
-        <GrupoDoHoje key={id} id={id} icone="etapas" titulo="O resto do ciclo" n={conta(restoDoCiclo.length)} rotulo={plural(restoDoCiclo.length, 'roteiro no ciclo', 'roteiros no ciclo')} recolhe={recolheDoBloco(id)} corpo="linhas">
+        <GrupoDoHoje key={id} id={id} icone="etapas" titulo="O resto do ciclo" n={conta(restoDoCiclo.length)} rotulo={plural(restoDoCiclo.length, 'roteiro no ciclo', 'roteiros no ciclo')} recolhe={recolheDoBloco(id)} vazio={vazioSe(!restoDoCiclo.length, 'nenhum roteiro seu no ciclo')} corpo="linhas">
           <ul className="hoje-lista">
             <Vagas itens={restoDoCiclo} chave={(r) => r.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nenhum roteiro seu no ciclo</Vazio>}>
               {itemDoRoteiro}
@@ -1060,7 +1063,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
     if (id === 'pauta') {
       const sub = [turnoEscrito(pauta?.turno ?? null), pauta?.ilha ?? ''].filter(Boolean).join(' · ');
       return (
-        <GrupoDoHoje key={id} id={id} icone="edicao" titulo="Minha pauta" sub={sub || undefined} n={conta(minhaPauta.length)} rotulo={`${minhaPauta.length} ${minhaPauta.length === 1 ? 'claquete sua hoje' : 'claquetes suas hoje'}`} recolhe={recolheDoBloco(id)} corpo="linhas">
+        <GrupoDoHoje key={id} id={id} icone="edicao" titulo="Minha pauta" sub={sub || undefined} n={conta(minhaPauta.length)} rotulo={`${minhaPauta.length} ${minhaPauta.length === 1 ? 'claquete sua hoje' : 'claquetes suas hoje'}`} recolhe={recolheDoBloco(id)} vazio={vazioSe(!minhaPauta.length && !pauta?.erro, 'nada na sua pauta hoje')} corpo="linhas">
           <ul className="hoje-lista">
             <Vagas itens={minhaPauta} chave={(i) => i.card.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>{pauta?.erro ? 'a Pauta não respondeu' : 'nada na sua pauta hoje'}</Vazio>}>
               {(i) => itemDaPauta(i.card)}
@@ -1071,7 +1074,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
     }
     if (id === 'proximos')
       return (
-        <GrupoDoHoje key={id} id={id} icone="semana" titulo="Próximos dias" n={conta(proximos.length)} rotulo={`${proximos.length} ${proximos.length === 1 ? 'claquete nos próximos dias' : 'claquetes nos próximos dias'}`} recolhe={recolheDoBloco(id)} corpo="linhas">
+        <GrupoDoHoje key={id} id={id} icone="semana" titulo="Próximos dias" n={conta(proximos.length)} rotulo={`${proximos.length} ${proximos.length === 1 ? 'claquete nos próximos dias' : 'claquetes nos próximos dias'}`} recolhe={recolheDoBloco(id)} vazio={vazioSe(!proximos.length && !pauta?.erro, 'nada nos próximos dias')} corpo="linhas">
           <ul className="hoje-lista">
             <Vagas itens={proximos} chave={(i) => i.card.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nada nos próximos dias</Vazio>}>
               {(i) => itemDaPauta(i.card, i)}
@@ -1143,7 +1146,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
       const linhas: ({ k: 'sobrou' } | { k: 'card'; a: AtrasadaNaEdicao })[] = [...atrasadasNaEdicao.map((a) => ({ k: 'card' as const, a })), ...(sobrouNaBusca.length ? [{ k: 'sobrou' as const }] : [])];
       const n = daEdicao.length + (sobrou.length ? 1 : 0);
       return (
-        <GrupoDoHoje key={id} id={id} icone="relogio" titulo="Hoje na edição" n={conta(n)} rotulo={`${daEdicao.length} ${daEdicao.length === 1 ? 'arte atrasada' : 'artes atrasadas'}${sobrou.length ? `, ${sobrou.length} sem editor` : ''}`} recolhe={recolheDoBloco(id)} corpo="linhas">
+        <GrupoDoHoje key={id} id={id} icone="relogio" titulo="Hoje na edição" n={conta(n)} rotulo={`${daEdicao.length} ${daEdicao.length === 1 ? 'arte atrasada' : 'artes atrasadas'}${sobrou.length ? `, ${sobrou.length} sem editor` : ''}`} recolhe={recolheDoBloco(id)} vazio={vazioSe(!linhas.length && !lido?.edicao?.erro, 'nada atrasado na edição hoje')} corpo="linhas">
           <ul className="hoje-lista">
             <Vagas
               itens={linhas}
@@ -1227,7 +1230,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
       const todos = lido?.pendencias ?? [];
       const itens = todos.filter((i) => casaComALinha(i, busca));
       return (
-        <GrupoDoHoje key={id} id={id} icone="atencao" titulo="Pendências" n={conta(todos.length)} rotulo={`${todos.length} ${todos.length === 1 ? 'assunto' : 'assuntos'}`} recolhe={recolheDoBloco(id)} corpo="linhas">
+        <GrupoDoHoje key={id} id={id} icone="atencao" titulo="Pendências" n={conta(todos.length)} rotulo={`${todos.length} ${todos.length === 1 ? 'assunto' : 'assuntos'}`} recolhe={recolheDoBloco(id)} vazio={vazioSe(!todos.length, 'nada a resolver')} corpo="linhas">
           <ul className="hoje-lista">
             <Vagas itens={itens} chave={(i) => i.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nada a resolver</Vazio>}>
               {(i) => <LinhaDoBlocoPendenciasNoHoje i={i} hoje={hoje} ir={irDoBlocoPendencias} />}
@@ -1238,7 +1241,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
     }
     if (id === 'noar')
       return (
-        <GrupoDoHoje key={id} id={id} icone="tela" titulo="No ar hoje" n={conta(todasNoAr.length)} rotulo={`${todasNoAr.length} no ar hoje`} recolhe={recolheDoBloco(id)} corpo="linhas">
+        <GrupoDoHoje key={id} id={id} icone="tela" titulo="No ar hoje" n={conta(todasNoAr.length)} rotulo={`${todasNoAr.length} no ar hoje`} recolhe={recolheDoBloco(id)} vazio={vazioSe(!todasNoAr.length, 'nada vai ao ar hoje')} corpo="linhas">
           <ul className="hoje-lista">
             <Vagas itens={noAr} chave={(c) => c.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nada vai ao ar hoje</Vazio>}>
               {(c) => <CardDaTela como="div" c={c} hoje={hoje} acoes={null} abrir={(el) => abrir(c, el)} forma={{ forma: 'item' }} />}
@@ -1249,7 +1252,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
     if (id === 'ausencias') {
       const todas = lido?.ausencias ?? [];
       return (
-        <GrupoDoHoje key={id} id={id} icone="pessoa" titulo="Ausências" n={conta(todas.length)} rotulo={`${todas.length} ${todas.length === 1 ? 'ausência nova' : 'ausências novas'}`} recolhe={recolheDoBloco(id)} corpo="linhas">
+        <GrupoDoHoje key={id} id={id} icone="pessoa" titulo="Ausências" n={conta(todas.length)} rotulo={`${todas.length} ${todas.length === 1 ? 'ausência nova' : 'ausências novas'}`} recolhe={recolheDoBloco(id)} vazio={vazioSe(!todas.length, 'nenhuma ausência nova')} corpo="linhas">
           <ul className="hoje-lista">
             <Vagas itens={ausencias} chave={(a) => a.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nenhuma ausência nova</Vazio>}>
               {(a) => <AusenciaNoHoje a={a} hoje={hoje} />}
@@ -1260,7 +1263,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
     }
     if (id === 'meus')
       return (
-        <GrupoDoHoje key={id} id={id} icone="colunas" titulo="Demandas" n={conta(meus.length)} rotulo={plural(meus.length, 'card seu', 'cards seus')} recolhe={recolheDoBloco(id)} corpo="cards">
+        <GrupoDoHoje key={id} id={id} icone="colunas" titulo="Demandas" n={conta(meus.length)} rotulo={plural(meus.length, 'card seu', 'cards seus')} recolhe={recolheDoBloco(id)} vazio={vazioSe(!meus.length, 'nenhum card seu')} corpo="cards">
           <GradeDeCards rotulo="Demandas">
             <Vagas itens={meus} chave={(c) => c.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nenhum card seu</Vazio>}>
               {demanda}
@@ -1270,13 +1273,13 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
       );
     if (id === 'chegou')
       return (
-        <GrupoDoHoje key={id} id={id} icone="baixar" titulo="Chegou" n={conta(chegou.length)} rotulo={plural(chegou.length, 'card sem designer', 'cards sem designer')} recolhe={recolheDoBloco(id)} corpo="linhas">
+        <GrupoDoHoje key={id} id={id} icone="baixar" titulo="Chegou" n={conta(chegou.length)} rotulo={plural(chegou.length, 'card sem designer', 'cards sem designer')} recolhe={recolheDoBloco(id)} vazio={vazioSe(!chegou.length, 'nada sem designer')} corpo="linhas">
           {listaDoChegou}
         </GrupoDoHoje>
       );
     if (id === 'semdesigner')
       return (
-        <GrupoDoHoje key={id} id={id} icone="pessoas" titulo="Sem designer" n={contouAEquipe ? chegou.length : undefined} rotulo={`${chegou.length} sem designer`} recolhe={recolheDoBloco(id)} corpo="linhas">
+        <GrupoDoHoje key={id} id={id} icone="pessoas" titulo="Sem designer" n={contouAEquipe ? chegou.length : undefined} rotulo={`${chegou.length} sem designer`} recolhe={recolheDoBloco(id)} vazio={vazioSe(contouAEquipe && !chegou.length, 'nada sem designer')} corpo="linhas">
           <ul className="hoje-lista">
             <Vagas itens={chegou} chave={(c) => c.id} como="li" vazio={!lido ? null : !contouAEquipe ? naoContou : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nada sem designer</Vazio>}>
               {item}
@@ -1287,7 +1290,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
     if (id === 'panorama') {
       const n = lido?.panorama?.numeros;
       return (
-        <GrupoDoHoje key={id} id={id} icone="andamento" titulo="Panorama" recolhe={recolheDoBloco(id)} corpo="linhas">
+        <GrupoDoHoje key={id} id={id} icone="andamento" titulo="Panorama" recolhe={recolheDoBloco(id)} vazio={vazioSe(contouAEquipe && !atrasadas.length && (!n || !(n.atrasadas || n.semDesigner || n.produzindo || n.entreguesHoje)), 'nada atrasado')} corpo="linhas">
           {n && (
             <div className="hoje-numeros" role="group" aria-label="Os números da equipe hoje">
               <span className={`hoje-numero${n.atrasadas ? ' tarde' : ''}`} data-numero="atrasadas">
@@ -1321,7 +1324,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
     }
     if (id === 'equipe')
       return (
-        <GrupoDoHoje key={id} id={id} icone="arte" titulo="A equipe hoje" n={contouAEquipe ? equipe.length : undefined} rotulo={`${equipe.length} ${equipe.length === 1 ? 'pessoa da arte' : 'pessoas da arte'}`} recolhe={recolheDoBloco(id)} corpo="linhas">
+        <GrupoDoHoje key={id} id={id} icone="arte" titulo="A equipe hoje" n={contouAEquipe ? equipe.length : undefined} rotulo={`${equipe.length} ${equipe.length === 1 ? 'pessoa da arte' : 'pessoas da arte'}`} recolhe={recolheDoBloco(id)} vazio={vazioSe(contouAEquipe && !equipe.length && !lido?.totalDaEquipe, 'ninguém na escala da arte')} corpo="linhas">
           {/* #573: o total, com cada card uma vez (o dividido entre duas pessoas conta para cada uma, embaixo) */}
           {lido?.totalDaEquipe && (
             <p className="hoje-equipe-total" aria-label="O total da equipe">
@@ -1350,7 +1353,21 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   };
 
   /* as colunas (hoje-colunas): o trabalho da pessoa | o que chega para ela | os Avisos */
-  const arranjo = <ArranjoDoHoje demandas={blocos.colunas[0].map(bloco)} chegou={blocos.colunas[1].map(bloco)} lado={bloco('avisos')} />;
+  // #630 (A-S1): o bloco do papel que a pessoa não exerce sai (fecha a vaga dele quando a leitura chega)
+  // no "ver como" (#276), o Administrador vê os blocos do papel inteiro, como o papel os vê
+  const naTela = blocosQueAparecem(blocos, vendoComo() ? null : (lido?.voce ?? null));
+  // o recado e o Para escalar só aparecem com o que mostrar: sem nada, nem a vaga (o intervalo da coluna não sobra)
+  const temOQueMostrar = (id: IdDoBloco) => {
+    if (id === 'recado') return !!pauta?.recado?.length;
+    if (id === 'escalar') return comOEscalar && ((paraEscalar.vistas?.length ?? 0) > 0 || paraEscalar.noRascunho.length > 0 || !!paraEscalar.erro || !!paraEscalar.aviso);
+    return true;
+  };
+  const coluna = (ids: IdDoBloco[]) => (
+    <Vagas itens={ids.filter(temOQueMostrar)} chave={(id) => id}>
+      {bloco}
+    </Vagas>
+  );
+  const arranjo = <ArranjoDoHoje demandas={coluna(naTela.colunas[0])} chegou={coluna(naTela.colunas[1])} lado={bloco('avisos')} />;
   // a Sua semana (#561) na data do título, no lugar da Minha escala: a da primeira equipe da pessoa (a outra, de quem
   // está nas duas, abre no Escala da equipe)
   const minhaSemana = lido?.escala?.minhas[0] ?? null;

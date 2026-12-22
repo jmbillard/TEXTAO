@@ -58,7 +58,7 @@ async function montar() {
   const { TEABLE_FALSO, teableFalso } = await import(join(RAIZ, 'tests/fixtures/teable-falso.mjs'));
   const { comTabelas } = await import(join(RAIZ, 'servidor/tabelas-do-teable.mjs'));
   const { criarCadastros } = await import(join(RAIZ, 'servidor/cadastros.mjs'));
-  const registros = { ARTE_producao: ARTE, designers: DESIGNERS, atracoes: [], EDICAO_producao: [], redatores: [], KEY_redatores: [], editores: [], KEY_editores: [] };
+  const registros = { ARTE_producao: ARTE, designers: DESIGNERS, atracoes: [], EDICAO_producao: [], redatores: [], KEY_redatores: [], editores: [{ id: 'recEdEdu', fields: { editor: 'Edu Paiva', email: EDU } }], KEY_editores: [] }; // o Edu edita de verdade: tem o cadastro de editor (#630)
   const teable = teableFalso({ ARTE_producao: 'arte_e2e', designers: 'designers_e2e', atracoes: 'atracoes_e2e', EDICAO_producao: 'pauta_e2e', redatores: 'redatores_e2e', KEY_redatores: 'kred_e2e', editores: 'editores_e2e', KEY_editores: 'kedi_e2e' }, { registros });
   const PG = { TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso' };
   const buscar = async (u, init = {}) => {

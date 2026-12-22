@@ -381,6 +381,8 @@ async function rodar({ soOsEstilos = false } = {}) {
       await falha.waitFor({ timeout: 15000 });
       assert.match(await falha.innerText(), /Falha fictícia do servidor\.\s+Tentar de novo/);
       assert.equal(await p.locator('.hoje-grupo .prod-conta').count(), 0, 'nenhum contador sem a leitura');
+      // #630: sem a leitura, as Demandas (o corpo de cards) ficam sem a faixa vazia embaixo, como os blocos de linhas
+      assert.equal(await p.locator('.hoje-grupo[data-bloco="meus"] .hoje-grupo-corpo').evaluate((c) => Math.round(c.getBoundingClientRect().height)), 0, 'as Demandas sem a faixa vazia');
       await ctx.unroute('**/api/inicio');
       await falha.getByRole('button', { name: 'Tentar de novo' }).click();
       await semDesigner.locator('.hoje-lista > li').first().waitFor({ timeout: 15000 });

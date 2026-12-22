@@ -35,17 +35,20 @@ type Recolhe = { recolhido: boolean; alternar: () => void };
  * `Dobra`; sem ela, a mesma cabeça sem a setinha, na mesma altura e com o mesmo fio embaixo. Todo grupo é o cartão de
  * grupo (`.cartao-do-grupo`): a cabeça dentro dele, com o título de 24/22 px e a setinha na ponta. O corpo: `linhas` (os
  * itens em linhas com o fio, começando na mesma linha vertical do título) ou `cards` (os cards inteiros, como são, a
- * `GradeDeCards`, com o primeiro começando na mesma linha vertical do título).
+ * `GradeDeCards`, com o primeiro começando na mesma linha vertical do título). Com `vazio` (#630, A-S1: o bloco sem nada),
+ * o grupo vira uma linha só, recolhida: a cabeça com a frase do vazio no lugar da `Conta` e sem a seta, e o corpo dobrado.
  */
-export function GrupoDoHoje({ id, titulo, sub, n, rotulo, icone, recolhe, corpo, children }: { id: string; titulo: string; sub?: string; n?: number; rotulo?: string; icone: NomeIcone; recolhe?: Recolhe; corpo: 'linhas' | 'cards'; children: ReactNode }) {
+export function GrupoDoHoje({ id, titulo, sub, n, rotulo, icone, recolhe, vazio, corpo, children }: { id: string; titulo: string; sub?: string; n?: number; rotulo?: string; icone: NomeIcone; recolhe?: Recolhe; vazio?: string; corpo: 'linhas' | 'cards'; children: ReactNode }) {
   const idDoTitulo = `hoje-grupo-${id}`;
   const dentro = <div className={`hoje-grupo-corpo ${corpo === 'linhas' ? 'em-linhas' : 'em-cards'}`}>{children}</div>;
+  const linha = vazio !== undefined;
+  const recolhido = linha || !!recolhe?.recolhido;
   return (
-    <section className="hoje-grupo cartao-do-grupo" data-bloco={id} data-recolhido={recolhe?.recolhido || undefined} aria-labelledby={idDoTitulo}>
+    <section className="hoje-grupo cartao-do-grupo" data-bloco={id} data-recolhido={recolhido || undefined} data-vazio={linha || undefined} aria-labelledby={idDoTitulo}>
       {recolhe ? (
         <>
-          <CabecaQueRecolhe id={idDoTitulo} corpo={`${idDoTitulo}-corpo`} titulo={titulo} icone={icone} sub={sub} n={n} rotuloDaConta={rotulo} seta="na-ponta" recolhido={recolhe.recolhido} alternar={recolhe.alternar} />
-          <Dobra id={`${idDoTitulo}-corpo`} dobrada={recolhe.recolhido}>
+          <CabecaQueRecolhe id={idDoTitulo} corpo={`${idDoTitulo}-corpo`} titulo={titulo} icone={icone} sub={linha ? [sub, vazio].filter(Boolean).join(' · ') : sub} n={linha ? undefined : n} rotuloDaConta={rotulo} seta={linha ? 'nenhuma' : 'na-ponta'} recolhido={recolhido} alternar={recolhe.alternar} />
+          <Dobra id={`${idDoTitulo}-corpo`} dobrada={recolhido}>
             {dentro}
           </Dobra>
         </>

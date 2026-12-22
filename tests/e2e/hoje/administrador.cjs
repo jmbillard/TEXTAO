@@ -230,6 +230,18 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.equal(blocos[0][0], 'pendencias', 'o bloco Pendências antes de todos os blocos');
       assert.match(await p.locator('#hoje-grupo-pendencias').innerText(), /^Pendências/, 'o bloco se chama Pendências');
       for (const b of ['panorama', 'equipe', 'semdesigner', 'edicao', 'amanha']) assert.ok(blocos.flat().includes(b), `o bloco ${b} das coordenações`);
+      // #630 (A-S1): a Chefe não é editora: a Minha pauta e os Próximos dias não aparecem (as Demandas sim: ela é designer)
+      // (o bloco que sai fecha a vaga dele quando a leitura chega)
+      await p.waitForFunction(() => !document.querySelector('.hoje-arranjo .saindo'));
+      const naTela = (await arranjo(p)).flat();
+      for (const b of ['pauta', 'proximos', 'recado']) assert.ok(!naTela.includes(b), `sem o bloco ${b} de quem edita`);
+      assert.ok(naTela.includes('meus'), 'as Demandas da designer');
+      // e o bloco do papel dela sem nada vira uma linha só, recolhida, com a frase do vazio
+      await p.waitForFunction(() => [...document.querySelectorAll('.hoje-grupo[data-vazio] > .artes-dobra')].every((d) => d.getBoundingClientRect().height < 1), null, { timeout: 5000 }).catch(() => {});
+      const vazios = await p.locator('.hoje-grupo[data-vazio]').evaluateAll((gs) => gs.map((g) => [g.dataset.bloco, g.querySelector('.hoje-bloco-sub')?.textContent.trim(), !!g.querySelector('.prod-conta, .prod-grupo-chev'), Math.round(g.querySelector(':scope > .artes-dobra').getBoundingClientRect().height)]));
+      assert.ok(vazios.length > 0, 'algum bloco sem nada');
+      for (const [id, frase, conta, altura] of vazios) assert.ok(frase && !conta && altura === 0, `${id} numa linha só: ${frase}, sem a Conta e a seta, o corpo dobrado (${altura} px)`);
+      ok('a Administradora não vê os blocos de quem edita, e o bloco sem nada é uma linha só');
       // a linha das Duplicadas conta como a rota das Pendências conta
       const daRota = await p.evaluate(() => fetch('/api/pendencias').then((r) => r.json()));
       assert.equal(daRota.itens.duplicadas.length, 1);

@@ -1944,6 +1944,7 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('as colunas', () => <HojeEmColunas />, { largo: true }),
       v('com o sub, sem a Conta', () => <GrupoDoHoje id="amanha" icone="calendario" titulo="Amanhã" sub="qua 16/12" corpo="linhas"><ul className="hoje-lista"><li><Vazio pequeno>nenhuma claquete amanhã</Vazio></li></ul></GrupoDoHoje>, { largo: true }),
       v('recolhido', () => <ComValor inicial={true}>{(r, m) => <GrupoDoHoje id="chegou" icone="baixar" titulo="Chegou" n={5} rotulo="5 cards sem designer" corpo="linhas" recolhe={{ recolhido: r, alternar: () => m(!r) }}><p className="suave">Cinco cards sem designer.</p></GrupoDoHoje>}</ComValor>, { largo: true }),
+      v('sem nada, numa linha só', () => <GrupoDoHoje id="aprovar" icone="folha" titulo="Para aprovar" n={0} rotulo="0 roteiros para aprovar" corpo="linhas" recolhe={{ recolhido: false, alternar: () => {} }} vazio="nenhum roteiro esperando aprovação"><ul className="hoje-lista" /></GrupoDoHoje>, { largo: true }),
     ],
   },
   GradeDeCards: {

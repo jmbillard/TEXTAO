@@ -4,12 +4,32 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { tipoDaLinha } from '../src/modelo/pauta';
-import { alteracoesParaORedator, ausenciasQueChegaram, noArHoje, blocoPendencias, edicaoDoDia, pautaDeAmanha, areaDoHoje, caminhoNaBarra, caminhosDaBarra, equipeDoDia, panoramaDoDia, trabalhoDaEquipe, blocosDoHoje, roteirosDoRedator, type RoteiroNoHoje, caminhosDoPapel, cardsDoHoje, cardsQueMudaram, comOCardNoHoje, comPrazoHoje, pautaDoEditor, quandoChegou, type MudancaDoCard } from '../src/modelo/hoje';
+import { alteracoesParaORedator, ausenciasQueChegaram, noArHoje, blocoPendencias, edicaoDoDia, pautaDeAmanha, areaDoHoje, caminhoNaBarra, caminhosDaBarra, equipeDoDia, panoramaDoDia, trabalhoDaEquipe, blocosDoHoje, blocosQueAparecem, roteirosDoRedator, type RoteiroNoHoje, caminhosDoPapel, cardsDoHoje, cardsQueMudaram, comOCardNoHoje, comPrazoHoje, pautaDoEditor, quandoChegou, type MudancaDoCard } from '../src/modelo/hoje';
 import { LISTAS_A_RESOLVER, type IdDaListaAResolver } from '../src/modelo/pendencias';
 import { PAPEIS_INICIAIS, permissoesDoPapel, type Permissao } from '../src/modelo/papeis';
 import type { CardDaProducao } from '../src/modelo/producoesPorPraca';
 
 const doPapel = (id: string) => permissoesDoPapel(id, PAPEIS_INICIAIS);
+
+describe('os blocos que aparecem (#630, A-S1): o papel que a pessoa não exerce sai da tela', () => {
+  const doAdministrador = blocosDoHoje(doPapel('admin'));
+  it('o Administrador sem o nome de designer nem de editor não vê as Demandas, a Minha pauta, o recado nem os Próximos dias', () => {
+    const r = blocosQueAparecem(doAdministrador, { designer: null, editor: null });
+    for (const id of ['meus', 'chegou', 'recado', 'pauta', 'proximos'] as const) expect(r.colunas.flat()).not.toContain(id);
+    // a permissão continua a mesma: os outros blocos ficam, na mesma ordem
+    expect(r.colunas.flat()).toEqual(doAdministrador.colunas.flat().filter((id) => !['meus', 'chegou', 'recado', 'pauta', 'proximos'].includes(id)));
+    expect(r.lateral).toEqual(doAdministrador.lateral);
+  });
+  it('com o nome de designer, as Demandas ficam; com o de editor, a Minha pauta e os Próximos dias', () => {
+    expect(blocosQueAparecem(blocosDoHoje(doPapel('designer')), { designer: 'Lia', editor: null }).colunas).toEqual([['meus'], ['chegou']]);
+    expect(blocosQueAparecem(blocosDoHoje(doPapel('editor')), { designer: null, editor: 'Bruno' }).colunas).toEqual([['recado', 'pauta'], ['proximos']]);
+    expect(blocosQueAparecem(blocosDoHoje(doPapel('produtor-edicao')), { designer: null, editor: null }).colunas.flat()).not.toContain('pauta');
+  });
+  it('antes da leitura, todos ficam', () => {
+    expect(doAdministrador.colunas.flat()).toEqual(expect.arrayContaining(['meus', 'pauta', 'proximos']));
+    expect(blocosQueAparecem(doAdministrador, null)).toEqual(doAdministrador);
+  });
+});
 
 describe('os blocos do Hoje, pelas permissões', () => {
   it('o Designer vê Meus cards e Chegou, e a coluna da direita com os Avisos e a Fila', () => {

@@ -275,9 +275,15 @@
 /* o título do modelo (24 px, 22 no celular) nos três grupos; o da Agenda (`h2.titulo-da-agenda`, 30/26 px) fica como é */
 .cartao-do-grupo > .hoje-bloco-cabeca h2.titulo-da-agenda { font-size: 24px; }
 @media (max-width: 600px) { .cartao-do-grupo > .hoje-bloco-cabeca h2.titulo-da-agenda { font-size: 22px; } }
+/* o grupo sem nada, numa linha só (#630): o título não quebra; a frase do vazio encolhe e quebra ao lado dele */
+.hoje-grupo[data-vazio] > .hoje-bloco-cabeca h2.titulo-da-agenda { flex: none; white-space: nowrap; }
+.hoje-grupo[data-vazio] > .hoje-bloco-cabeca .hoje-bloco-sub { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
 /* as Demandas: os cards como são, dentro do corpo do cartão, o primeiro na mesma linha vertical do título */
 .hoje-grupo-corpo.em-cards { padding-inline: var(--recuo-do-cartao); padding-bottom: 14px; }
 .hoje-grupo-corpo.em-cards .grade-de-cards .vazio-a-mao, .hoje-grupo-corpo.em-cards .grade-de-cards .nada-na-busca { padding-inline: 0; }
+/* sem a leitura (carregando ou com erro), a grade sem nada não deixa a faixa vazia embaixo da cabeça (#630) */
+.hoje-grupo-corpo.em-cards:has(> .grade-de-cards:empty) { padding-bottom: 0; }
+.hoje-grupo-corpo.em-cards > .grade-de-cards:empty { padding: 0; }
 .hoje-grupo-corpo.em-linhas .prod-card.item, .hoje-grupo-corpo.em-linhas .aviso-curto { padding-inline: var(--recuo-do-cartao); }
 /* o mesmo recuo nos itens e nas partes dos grupos das outras vistas: as ausências, as pessoas e o total da equipe, a
    linha curta, os números do Panorama, o aviso do Para escalar e o pé do Escrevendo */

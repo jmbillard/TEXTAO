@@ -73,6 +73,23 @@ export function blocosDoHoje(permissoes: readonly Permissao[]): BlocosDoHoje {
   };
 }
 
+/** Os blocos de um papel que a pessoa só exerce ligada a ele (#630, A-S1): os do Designer pelo nome de designer, os do
+    Editor pelo nome de editor. Sem a ligação, o servidor não manda nada para eles. */
+const DO_DESIGNER: readonly IdDoBloco[] = ['meus', 'chegou'];
+const DO_EDITOR: readonly IdDoBloco[] = ['recado', 'pauta', 'proximos'];
+
+/**
+ * Os blocos que aparecem (#630, A-S1): a permissão diz quais a pessoa pode ver (`blocosDoHoje`, que não muda); o bloco de
+ * um papel que ela não exerce sai da tela: as Demandas e o Chegou sem o nome de designer, a Minha pauta, o recado e os
+ * Próximos dias sem o nome de editor. Antes da leitura (`voce` null), todos ficam, como estão.
+ */
+export function blocosQueAparecem(blocos: BlocosDoHoje, voce: { designer: string | null; editor?: string | null } | null): BlocosDoHoje {
+  if (!voce) return blocos;
+  const fora = [...(voce.designer ? [] : DO_DESIGNER), ...(voce.editor ? [] : DO_EDITOR)];
+  const fica = (ids: IdDoBloco[]) => ids.filter((id) => !fora.includes(id));
+  return { colunas: [fica(blocos.colunas[0]), fica(blocos.colunas[1])], lateral: blocos.lateral };
+}
+
 /** Todos os blocos do Hoje, para conferir o que veio guardado. */
 const TODOS_OS_BLOCOS: readonly IdDoBloco[] = ['pendencias', 'noar', 'meus', 'chegou', 'panorama', 'equipe', 'semdesigner', 'recado', 'pauta', 'escalar', 'edicao', 'amanha', 'ausencias', 'proximos', 'escrevendo', 'voltou', 'ciclo', 'aprovar', 'avisos', 'escala'];
 
