@@ -23,7 +23,7 @@ interface Props {
 
 /* O lado de lá da comparação: o que já está na produção da arte (a claquete já tem card no Trello) ou, quando o
    roteiro é a versão nova de outro que ainda está na fila, a versão anterior. */
-export type Resposta = 'v2' | 'mesmo' | 'outro' | 'substituir' | 'manter';
+type Resposta = 'v2' | 'mesmo' | 'outro' | 'substituir' | 'manter';
 type Opcao = { id: Resposta; nome: string; dica: string };
 const OPCOES_PRODUCAO: Opcao[] = [
   { id: 'v2', nome: 'Atualizar o card', dica: 'Ao mandar, o card que já existe ganha as artes novas e este roteiro' },
