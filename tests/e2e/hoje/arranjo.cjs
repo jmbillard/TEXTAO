@@ -12,7 +12,7 @@ const pilhasDoArranjo = (p) =>
 
 /**
  * Confere o arranjo na largura da página: 3 colunas a partir de 1280 px, 2 no tablet, 1 no celular (contando só as
- * colunas com grupo); nenhuma coluna vazia, na frente ou no fim (#636); nenhuma coluna estica; todo grupo é o cartão de grupo (o raio de 14 px, o título da Agenda com o
+ * colunas com grupo); nenhuma coluna vazia, na frente ou no fim (#636), fora a coluna única, que fica na largura de leitura (#638); nenhuma coluna estica; todo grupo é o cartão de grupo (o raio de 14 px, o título da Agenda com o
  * ícone, de 24 px, 22 no celular, e a seta na ponta; o grupo sem nada, numa linha só, #630), sem caixa dentro de caixa e com o título e o primeiro item na
  * mesma linha vertical; sem o resumo na cabeça; e nada rola para o lado.
  */
@@ -28,6 +28,9 @@ async function conferirOArranjo(p, onde) {
       largura,
       vazioNaFrente: Math.round(Math.min(...caixas.map((c) => c.left)) - arranjo.left),
       vazioNoFim: Math.round(arranjo.right - Math.max(...caixas.map((c) => c.right))),
+      // #638: com uma coluna só, ela fica na largura de leitura
+      larguraDaUnica: caixas.length === 1 ? Math.round(caixas[0].width) : null,
+      leitura: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--largura-leitura')),
       rola: document.documentElement.scrollWidth - largura,
       resumo: document.querySelectorAll('.hoje-resumo, .hoje-mesa, .hoje-bloco').length,
       colunas: new Set(pilhas.map((pi) => Math.round(pi.getBoundingClientRect().left))).size,
@@ -62,7 +65,10 @@ async function conferirOArranjo(p, onde) {
   const esperadas = Math.min(m.comGrupo, m.largura >= 1280 ? 3 : m.largura >= 768 ? 2 : 1);
   assert.equal(m.colunas, esperadas, `${onde}: ${esperadas} coluna(s) a ${m.largura} px`);
   assert.deepEqual(m.esticadas, [], `${onde}: nenhuma coluna estica`);
-  assert.ok(m.vazioNaFrente <= 1 && m.vazioNoFim <= 1, `${onde}: nenhuma coluna vazia a ${m.largura} px (${m.vazioNaFrente} px vazios na frente, ${m.vazioNoFim} px no fim)`);
+  // a coluna única deixa sobra no fim (fica na largura de leitura, #638); as outras vão de borda a borda
+  const unicaNaLeitura = m.larguraDaUnica !== null && m.largura >= 768;
+  if (unicaNaLeitura) assert.ok(m.larguraDaUnica <= m.leitura && m.vazioNaFrente <= 1, `${onde}: a coluna única na largura de leitura (${m.larguraDaUnica} px, até ${m.leitura})`);
+  else assert.ok(m.vazioNaFrente <= 1 && m.vazioNoFim <= 1, `${onde}: nenhuma coluna vazia a ${m.largura} px (${m.vazioNaFrente} px vazios na frente, ${m.vazioNoFim} px no fim)`);
   assert.equal(m.resumo, 0, `${onde}: sem o resumo e sem a mesa de blocos`);
   assert.ok(m.grupos.length > 0, `${onde}: os grupos`);
   const letra = m.largura <= 600 ? '22px' : '24px';

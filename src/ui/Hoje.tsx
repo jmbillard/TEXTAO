@@ -1003,9 +1003,9 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   const conta = (n: number) => (lido ? n : undefined);
   const contouAEquipe = !!lido?.panorama;
   const naoContou = <Vazio pequeno>não deu para contar</Vazio>;
-  // #630 (A-S1): o bloco lido sem nada vira uma linha só, recolhida, com a frase do vazio; na busca, carregando ou com a
-  // leitura que falhou, fica como é
-  const vazioSe = (nada: boolean, frase: string) => (lido && !buscando && nada ? frase : undefined);
+  // #630 (A-S1): o bloco lido sem nada vira uma linha só, recolhida, com a frase do vazio; carregando ou com a leitura
+  // que falhou, fica como é. #638: na busca, o bloco sem achado também é uma linha só, com o "nada com …" (sem o 0)
+  const vazioSe = (nada: boolean, frase: string) => (lido && nada ? (buscando ? `nada com “${busca.trim()}”` : frase) : undefined);
   const bloco = (id: IdDoBloco): ReactNode => {
     if (id === 'aprovar')
       return (

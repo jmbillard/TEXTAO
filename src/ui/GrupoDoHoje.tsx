@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { msDoToken } from './msDoToken';
+import { semMovimento } from './util';
 import { CabecaQueRecolhe, Dobra } from './ArtesQueRecolhem';
 import type { NomeIcone } from './icones';
 import { Conta } from './pecas';
@@ -16,13 +18,57 @@ import { TituloDaAgenda } from './topoDaAgenda';
  * para ela; no lado, os Avisos.
  */
 export function ArranjoDoHoje({ demandas, chegou, lado, lendoOLado = false }: { demandas: ReactNode; chegou: ReactNode; lado: ReactNode; lendoOLado?: boolean }) {
+  const arranjo = useRef<HTMLDivElement>(null);
+  useColunasQueDeslizam(arranjo);
   return (
-    <div className="hoje-arranjo">
+    <div className="hoje-arranjo" ref={arranjo}>
       <div className="hoje-pilha hoje-pilha-demandas">{demandas}</div>
       <div className="hoje-pilha hoje-pilha-chegou">{chegou}</div>
       <div className={`hoje-pilha hoje-pilha-lado${lendoOLado ? ' lendo' : ''}`}>{lado}</div>
     </div>
   );
+}
+
+/**
+ * A troca do número de colunas (#638): quando uma coluna entra ou sai (a pilha que ficou vazia, depois que a vaga do
+ * último bloco fecha), as que ficam deslizam da posição de antes até a nova, como na troca FLIP, em `--medio` e na
+ * curva `--suave`. A coluna muda de largura na hora, e só a posição anda. Quem muda o arranjo é o CSS (`:empty`), depois
+ * do React: as posições são lidas a cada mudança no arranjo, e o que muda com a janela (a largura do arranjo) troca
+ * direto. Com o movimento reduzido, troca direto.
+ */
+function useColunasQueDeslizam(arranjo: RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const el = arranjo.current;
+    if (!el || typeof MutationObserver === 'undefined') return;
+    const pilhas = () => [...el.children] as HTMLElement[];
+    const ler = () => ({ largura: el.clientWidth, onde: pilhas().map((p) => p.getBoundingClientRect()) });
+    let antes = ler();
+    const conferir = () => {
+      const agora = ler();
+      const mesmaJanela = agora.largura === antes.largura;
+      const de = antes.onde;
+      antes = agora;
+      if (!mesmaJanela || semMovimento()) return;
+      pilhas().forEach((p, i) => {
+        const a = de[i];
+        const b = agora.onde[i];
+        // a coluna que estava escondida (ou some agora) não tem de onde deslizar
+        if (!a?.width || !b.width) return;
+        const dx = a.left - b.left;
+        const dy = a.top - b.top;
+        if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+        p.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: msDoToken('--medio'), easing: getComputedStyle(document.documentElement).getPropertyValue('--suave').trim() || 'ease-out' });
+      });
+    };
+    const mo = new MutationObserver(conferir);
+    mo.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => (antes = ler()));
+    ro?.observe(el);
+    return () => {
+      mo.disconnect();
+      ro?.disconnect();
+    };
+  }, [arranjo]);
 }
 
 /** O recolher do grupo: a escolha da pessoa (a mesma dos blocos do Hoje, #333). */

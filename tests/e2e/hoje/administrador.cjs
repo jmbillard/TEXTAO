@@ -164,6 +164,17 @@ async function coerente(p, onde) {
   assert.deepEqual(await textosInclinados(p), [], `${onde}: nenhum texto inclinado`);
   assert.deepEqual(await rolagemNosCantos(p), [], `${onde}: nenhuma barra sobre canto arredondado`);
   await semRolagemDeLado(p, onde);
+  // #638: a frase do bloco vazio não quebra em dois pedaços (no celular, ela desce para a largura inteira)
+  const partidas = await p.evaluate(() =>
+    [...document.querySelectorAll('.hoje-grupo[data-vazio] > .hoje-bloco-cabeca .hoje-bloco-sub')]
+      .map((e) => {
+        const r = document.createRange();
+        r.selectNodeContents(e);
+        return [e.textContent.trim(), new Set([...r.getClientRects()].filter((x) => x.width).map((x) => Math.round(x.top))).size];
+      })
+      .filter(([, linhas]) => linhas > 1),
+  );
+  assert.deepEqual(partidas, [], `${onde}: a frase do bloco vazio numa linha`);
   await semUnha(p, onde, '.hoje-pagina *, .areas-menu *');
   const regras = [
     { onde: 'a mesa', filhos: '.hoje-arranjo' },
@@ -257,6 +268,16 @@ async function rodar({ soOsEstilos = false } = {}) {
       await p.keyboard.type('caio');
       await p.waitForFunction(() => document.querySelectorAll('.hoje-grupo[data-bloco="pendencias"] .vaga-y:not(.saindo) .hoje-resumo-item').length === 1);
       assert.deepEqual(await pendencias(p), ['Com OK, sem função 1 pessoa Caio Prado Ver →']);
+      // #638: o bloco que era uma linha só continua uma linha só na busca, com o "nada com …" e sem o 0; o bloco sem achado
+      // também vira uma linha
+      const eramLinha = vazios.map(([id]) => id);
+      for (const id of eramLinha) {
+        const g = p.locator(`.hoje-grupo[data-bloco="${id}"]`);
+        assert.equal(await g.getAttribute('data-vazio'), 'true', `${id}: uma linha só na busca`);
+        assert.match(await g.locator('.hoje-bloco-sub').innerText(), /nada com “caio”/, `${id}: o "nada com" da busca`);
+        assert.equal(await g.locator('.prod-conta').count(), 0, `${id}: sem o 0 na busca`);
+      }
+      ok('na busca, o bloco sem achado é uma linha só, sem o 0');
       await p.keyboard.press('Escape');
       await p.waitForFunction(() => document.querySelectorAll('.hoje-grupo[data-bloco="pendencias"] .vaga-y:not(.saindo) .hoje-resumo-item').length === 4);
       ok('a busca na lupa do topo filtra o bloco Pendências');

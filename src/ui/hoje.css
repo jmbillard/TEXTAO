@@ -253,7 +253,8 @@
 .hoje-arranjo:has(> .hoje-pilha:empty:not(.lendo)) > .hoje-pilha { grid-area: auto; grid-row: 1; }
 .hoje-arranjo:has(> .hoje-pilha-lado:empty:not(.lendo)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .hoje-arranjo:has(> :is(.hoje-pilha-demandas, .hoje-pilha-chegou):empty) { grid-template-columns: minmax(0, 1fr) minmax(300px, 0.8fr); }
-.hoje-arranjo:has(> .hoje-pilha:empty:not(.lendo)):has(> .hoje-pilha:empty:not(.lendo) ~ .hoje-pilha:empty:not(.lendo)) { grid-template-columns: minmax(0, 1fr); }
+/* #638: com uma coluna só, ela fica na largura de leitura, à esquerda, e não estica até a borda */
+.hoje-arranjo:has(> .hoje-pilha:empty:not(.lendo)):has(> .hoje-pilha:empty:not(.lendo) ~ .hoje-pilha:empty:not(.lendo)) { grid-template-columns: minmax(0, var(--largura-leitura)); }
 @media (max-width: 1279px) {
   /* a sobra de altura vai para a última linha, para o Chegou não ganhar vão quando as Demandas são mais altas */
   .hoje-arranjo { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; grid-template-areas: 'demandas lado' 'demandas chegou'; }
@@ -261,7 +262,7 @@
   .hoje-pilha-lado > .vaga-y > .vaga-dentro > .hoje-grupo { margin-bottom: var(--intervalo); }
   .hoje-arranjo { row-gap: 0; }
   .hoje-arranjo:has(> :is(.hoje-pilha-demandas, .hoje-pilha-chegou):empty) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .hoje-arranjo:has(> .hoje-pilha:empty:not(.lendo)):has(> .hoje-pilha:empty:not(.lendo) ~ .hoje-pilha:empty:not(.lendo)) { grid-template-columns: minmax(0, 1fr); }
+  .hoje-arranjo:has(> .hoje-pilha:empty:not(.lendo)):has(> .hoje-pilha:empty:not(.lendo) ~ .hoje-pilha:empty:not(.lendo)) { grid-template-columns: minmax(0, var(--largura-leitura)); }
 }
 @media (max-width: 767px) {
   .hoje-arranjo, .hoje-arranjo:has(> .hoje-pilha:empty:not(.lendo)) { row-gap: var(--intervalo); grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: 'demandas' 'chegou' 'lado'; }
@@ -285,6 +286,11 @@
 /* o grupo sem nada, numa linha só (#630): o título não quebra; a frase do vazio encolhe e quebra ao lado dele */
 .hoje-grupo[data-vazio] > .hoje-bloco-cabeca h2.titulo-da-agenda { flex: none; white-space: nowrap; }
 .hoje-grupo[data-vazio] > .hoje-bloco-cabeca .hoje-bloco-sub { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+/* #638: no celular, a frase vai para baixo do título, na largura inteira, e não quebra em dois pedaços ao lado dele */
+@media (max-width: 600px) {
+  .hoje-grupo[data-vazio] > .hoje-bloco-cabeca { flex-wrap: wrap; row-gap: 2px; }
+  .hoje-grupo[data-vazio] > .hoje-bloco-cabeca .hoje-bloco-sub { flex-basis: 100%; }
+}
 /* as Demandas: os cards como são, dentro do corpo do cartão, o primeiro na mesma linha vertical do título */
 .hoje-grupo-corpo.em-cards { padding-inline: var(--recuo-do-cartao); padding-bottom: 14px; }
 .hoje-grupo-corpo.em-cards .grade-de-cards .vazio-a-mao, .hoje-grupo-corpo.em-cards .grade-de-cards .nada-na-busca { padding-inline: 0; }
