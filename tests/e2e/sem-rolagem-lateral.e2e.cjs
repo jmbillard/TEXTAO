@@ -122,6 +122,18 @@ async function semLado(p, onde) {
           await p.waitForTimeout(300);
           achados[`${largura} ${quem} ${nome}`] = await p.evaluate(passamDaLargura);
           assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `${largura}: ${nome}, com ${quem}, não rola para o lado`);
+          // o clip da barra não corta o contorno do foco do perfil (#638, R635-10: a Chefe em Campanhas, a 601 px)
+          await p.locator('.barra-topo .perfil-botao').focus();
+          await p.keyboard.press('Shift+Tab');
+          await p.keyboard.press('Tab');
+          const foco = await p.evaluate(() => {
+            const e = document.activeElement;
+            const c = getComputedStyle(e);
+            return { perfil: e.matches('.perfil-botao:focus-visible'), contorno: e.getBoundingClientRect().right + parseFloat(c.outlineWidth) + parseFloat(c.outlineOffset), barra: document.querySelector('.barra-topo').getBoundingClientRect().right };
+          });
+          assert.ok(foco.perfil, `${largura}: ${nome}, com ${quem}: o foco do teclado no perfil`);
+          assert.ok(foco.contorno <= foco.barra, `${largura}: ${nome}, com ${quem}: o contorno do foco do perfil cabe na barra (${foco.contorno} > ${foco.barra})`);
+          await p.locator('.barra-topo .perfil-botao').blur();
         }
       }
       assert.deepEqual(erros, [], `601 a 650: sem erro na página, com ${quem}`);
