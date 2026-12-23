@@ -5,8 +5,8 @@
 // vídeo desta linha", que cria a Edição do lado, na mesma altura; "Marcar como arte" no áudio leva o selecionado do
 // áudio para uma arte no vídeo, na mesma altura; o Alt+clique no texto parte a divisão ali (o vídeo e o áudio começam
 // juntos); a célula vazia aceita o clique, abre a escolha do tipo ao escrever e o Tab confirma; na tela, o TC da sonora
-// fica inteiro no selo da fala, e só a Folha o leva ao vídeo da mesma linha (B-S9). Claro e escuro, sem "unha" e sem ✓
-// verde.
+// fica inteiro no selo da fala, e só a Folha o leva ao vídeo, na linha da sua sonora (B-S9). Claro e escuro, sem "unha"
+// e sem ✓ verde.
 //
 // A F9b do #460: a 1440 px, nas colunas, a folha não guarda a margem dos comentários (o áudio fica com a largura); o
 // trecho criado do outro lado pula as alturas (o degrau) e fica ligado à origem pela marca do elo; o que mudou de coluna
@@ -75,6 +75,16 @@ async function cliqueDireitoEm(pg, comeco) {
   await pg.waitForSelector('.menu-da-folha');
   await pg.waitForTimeout(200);
 }
+/** Cada TC do vídeo (na Folha) e a sonora do relógio que é o par dele: as duas caixas, na tela. */
+const tcsESonoras = (pg) =>
+  pg.evaluate(() =>
+    [...document.querySelectorAll('.tc-no-video .ficha-do-texto[data-par]')].map((f) => {
+      const caixa = (e) => e.getBoundingClientRect();
+      const fala = caixa(document.querySelector(`.tc-no-video-ja[data-par="${CSS.escape(f.dataset.par)}"]`).closest('p'));
+      const r = caixa(f);
+      return { tc: f.textContent, topo: r.top, pe: r.bottom, direita: r.right, fala: { topo: fala.top, pe: fala.bottom, esquerda: fala.left } };
+    }),
+  );
 /** Na tela (fora da Folha), os TCs das sonoras ficam inteiros no selo da fala, e nenhum na margem do vídeo (B-S9). */
 async function tcNaFala(pg, onde) {
   const tcs = await pg.evaluate(() => ({
@@ -157,12 +167,16 @@ async function rodada(navegador, url, id, tema) {
   // na Folha, na fala fica só o relógio
   const naFala = await pg.locator('.texto-escrita > p[data-tipo="sonora"] .tc-no-video-ja').first().evaluate((f) => getComputedStyle(f).fontSize);
   assert.equal(naFala, '0px', 'na Folha, o TC sai da fala');
+  // cada TC na linha da sonora dele: na célula do vídeo ao lado da fala que tem o relógio, no alto, onde ela começa
+  const tcs = await tcsESonoras(pg);
+  assert.deepEqual(tcs.map((t) => t.tc), ['00:03:59:00', '00:12:20:00']);
+  for (const t of tcs) assert.ok(Math.abs(t.topo - t.fala.topo) <= 16 && t.pe <= t.fala.pe + 4 && t.direita <= t.fala.esquerda, `o TC na linha da sonora: ${JSON.stringify(t)}`);
   await capturar(pg, `05-folha-colunas-1440-${tema}`);
   await pg.keyboard.press('Control+Shift+L');
   await pg.waitForSelector('.folha-escrita:not(.modo-folha)');
   // enquanto a transição da página anda, o clique vai para a página toda, não para o texto
   await transicaoParada(pg);
-  console.log(`  ✔ ${tema}: o TC sai da fala e vai ao vídeo, também na Folha em 11 para 9`);
+  console.log(`  ✔ ${tema}: o TC sai da fala e vai ao vídeo, na linha da sua sonora, na Folha em 11 para 9`);
 
   // o menu cruzado no áudio: mover, a divisão nova e "No vídeo desta linha"
   await cliqueDireitoEm(pg, 'OITO CHURRASQUEIROS');
