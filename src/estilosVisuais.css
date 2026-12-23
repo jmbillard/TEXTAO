@@ -885,7 +885,7 @@
 :root[data-estilo='retro'] .barra-topo .perfil-botao { border: 0; background: #f4f4f4; color: #1a1c2c; box-shadow: 0 -2px 0 0 #1a1c2c, 0 2px 0 0 #1a1c2c, -2px 0 0 0 #1a1c2c, 2px 0 0 0 #1a1c2c; }
 :root[data-estilo='retro'] .barra-topo .perfil-avatar { background: var(--px-destaque); color: #1a1c2c; font: 400 10px/1 var(--pixel); }
 /* a Silkscreen declara as maiúsculas com 0,7 em e as desenha com 0,625: a meia maiúscula do `.iniciais` sai daqui */
-:root[data-estilo='retro'] .barra-topo .perfil-avatar { --meia-maiuscula: round(0.3125em, 1px); }
+:root[data-estilo='retro'] :is(.barra-topo .perfil-avatar, .prod-conta) { --meia-maiuscula: round(0.3125em, 1px); }
 :root[data-estilo='retro'] .barra-topo .caminho-nome .sub { top: calc(100% + 2px); }
 :root[data-estilo='retro'] .barra-topo .rabisco-reto path { stroke: var(--px-destaque); }
 /* as caixas: sem raio, com a borda em degrau e a sombra dura */

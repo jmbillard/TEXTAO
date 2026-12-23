@@ -99,7 +99,7 @@ export function Presentes({ pessoas, texto }: { pessoas: PessoaNaPrevia[]; texto
           {iniciais(c.nome)}
         </span>
       ))}
-      {pessoas.length > 5 && <span className="presente mais">+{pessoas.length - 5}</span>}
+      {pessoas.length > 5 && <span className="presente mais"><span className="algarismos">+{pessoas.length - 5}</span></span>}
       {texto && (
         <span className="na-fila-texto">
           {pessoas.length === 1 ? `${primeiro(pessoas[0].nome)} também está aqui` : `mais ${pessoas.length} aqui`}

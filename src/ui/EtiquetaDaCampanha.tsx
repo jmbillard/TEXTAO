@@ -89,7 +89,9 @@ export function EtiquetaDaCampanha({ campanhas, modo = 'compacta', tirar, abrir:
       {vistas.map(pilula)}
       {mais > 0 && (
         <span className="campanha-mais" title={resto.join(' · ')} aria-hidden="true">
-          +<span key={mais} className="campanha-mais-n">{mais}</span>
+          <span className="algarismos">
+            +<span key={mais} className="campanha-mais-n">{mais}</span>
+          </span>
         </span>
       )}
     </span>

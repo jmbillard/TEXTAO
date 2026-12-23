@@ -1,15 +1,17 @@
-// As iniciais no centro do círculo (#474), medidas pelo pixel: o meio da tinta das letras contra o meio do círculo. O card
+// As iniciais (#474) e os números no centro da bolinha, medidos pelo pixel: o meio da tinta contra o meio do círculo. O card
 // cai em qualquer fração de pixel (o layout anda de 1/64 em 1/64 px), e o fundo e a letra arredondam cada um por si. Por
 // isso cada círculo é medido nas 64 posições, e o que se cobra é o vão (a letra no mesmo lugar em todas) além do desvio.
 // Primeiro nas telas de verdade (as Produções no celular, a Lista, o Gantt da campanha e as menções), depois nas peças
-// tiradas da Vitrine, soltas e dentro de uma linha de texto, em cada tamanho e estilo.
+// tiradas da Vitrine, soltas e dentro de uma linha de texto, em cada tamanho e estilo, e nas bolinhas com número, com um e
+// dois dígitos. Nos números conta também o desvio de lado, com a bolinha num pixel inteiro: numa fração, o navegador
+// encaixa a borda e o texto cada um num pixel, e sobra 1 px de vão que o CSS não tira.
 //
 //   NODE_PATH=$(npm root -g) npm run e2e:iniciais
 //   PARTE=telas (ou pecas) roda só essa; FOLHAS=<pasta> grava os recortes das telas em cada posição.
 const assert = require('node:assert/strict');
 const { mkdirSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
-const { montar, CHEFE } = require('./temas.cjs');
+const { montar, CHEFE, RITA } = require('./temas.cjs');
 
 let chromium;
 try {
@@ -28,13 +30,14 @@ const { PARTE, FOLHAS } = process.env;
 
 const PARADO = '*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important }';
 // o círculo sozinho: o anel e a vizinhança sobreposta não entram na medida
-const SEM_LETRA = '&, & * { color: transparent !important }';
+const SEM_LETRA = '&, & *, & *::after { color: transparent !important }';
 const SEM_CIRCULO = '&, & * { visibility: hidden !important }';
 
-/** O meio (vertical) do que difere entre duas fotos, em cada recorte, com a borda pesada pela cobertura do pixel. */
-const distancias = (p, fotos, recortes, densidade) =>
+/** O meio do que difere entre duas fotos, em cada recorte, com a borda pesada pela cobertura do pixel: o vertical, ou o
+    horizontal com `deLado`. Abaixo do `corte`, é o serrilhado que mudou de uma foto para a outra. */
+const distancias = (p, fotos, recortes, densidade, { deLado = false, corte = 0.12 } = {}) =>
   p.evaluate(
-    async ([fotos, recortes, densidade]) => {
+    async ([fotos, recortes, densidade, deLado, corte]) => {
       const [comLetra, semLetra, semCirculo] = await Promise.all(
         fotos.map(async (s) => {
           const img = new Image();
@@ -49,11 +52,12 @@ const distancias = (p, fotos, recortes, densidade) =>
         }),
       );
       const meio = (a, b, [x0, y0, x1, y1]) => {
+        const [de0, ate0, de1, ate1] = deLado ? [x0, Math.min(x1, a.width), y0, Math.min(y1, a.height)] : [y0, Math.min(y1, a.height), x0, Math.min(x1, a.width)];
         const linhas = [];
-        for (let y = y0; y < Math.min(y1, a.height); y++) {
+        for (let u = de0; u < ate0; u++) {
           let maior = 0;
-          for (let x = x0; x < Math.min(x1, a.width); x++) {
-            const i = (y * a.width + x) * 4;
+          for (let v = de1; v < ate1; v++) {
+            const i = ((deLado ? v : u) * a.width + (deLado ? u : v)) * 4;
             maior = Math.max(maior, Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) + Math.abs(a.data[i + 2] - b.data[i + 2]));
           }
           linhas.push(maior);
@@ -61,16 +65,16 @@ const distancias = (p, fotos, recortes, densidade) =>
         const teto = Math.max(...linhas);
         if (teto < 30) return NaN;
         const cobre = linhas.map((v) => v / teto);
-        const de = cobre.findIndex((v) => v > 0.12);
-        const ate = cobre.findLastIndex((v) => v > 0.12);
-        return y0 + (de + 1 - cobre[de] + ate + cobre[ate]) / 2;
+        const de = cobre.findIndex((v) => v > corte);
+        const ate = cobre.findLastIndex((v) => v > corte);
+        return de0 + (de + 1 - cobre[de] + ate + cobre[ate]) / 2;
       };
       return recortes.map((r) => {
         const px = r.map((v) => Math.round(v * densidade));
         return (meio(comLetra, semLetra, px) - meio(semLetra, semCirculo, px)) / densidade;
       });
     },
-    [fotos, recortes, densidade],
+    [fotos, recortes, densidade, deLado, corte],
   );
 
 /** As três fotos do recorte: como está, sem a letra e sem o círculo. */
@@ -88,9 +92,9 @@ const resumo = (nome, desvios) => ({ nome, min: Math.min(...desvios), max: Math.
 const ruim = ({ min, max, vao = VAO }) => !(max - min <= vao && Math.max(-min, max) <= DESVIO);
 const escrito = ({ nome, min, max }) => `${nome}: vão ${(max - min).toFixed(2)} px, de ${min.toFixed(2)} a ${max.toFixed(2)}`;
 
-async function abrirPagina(b, s, email, hash, { densidade, celular = false, modo = 'claro' }) {
+async function abrirPagina(b, s, email, hash, { densidade, celular = false, largura = 1440, modo = 'claro' }) {
   const ctx = await b.newContext({
-    ...(celular ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 } }),
+    ...(celular ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: largura, height: 900 } }),
     deviceScaleFactor: densidade,
     locale: 'pt-BR',
     timezoneId: 'America/Sao_Paulo',
@@ -108,7 +112,7 @@ async function abrirPagina(b, s, email, hash, { densidade, celular = false, modo
 }
 
 /** O círculo no lugar dele, descido de 1/64 em 1/64 px. */
-async function medirNaTela(p, seletor, densidade, nome) {
+async function medirNaTela(p, seletor, densidade, nome, corte) {
   const alvo = p.locator(seletor).first();
   await alvo.waitFor();
   await p.evaluate(() => document.fonts.ready);
@@ -125,7 +129,7 @@ async function medirNaTela(p, seletor, densidade, nome) {
   for (let k = 0; k < POSICOES; k++) {
     const descer = await p.addStyleTag({ content: `[data-descido] { position: relative; top: ${k / POSICOES}px !important }` });
     const fotos = await tresFotos(p, '[data-medido]', clip);
-    desvios.push(...(await distancias(p, fotos, [[0, 0, clip.width, clip.height]], densidade)));
+    desvios.push(...(await distancias(p, fotos, [[0, 0, clip.width, clip.height]], densidade, { corte })));
     if (FOLHAS && k % 8 === 0) writeFileSync(join(FOLHAS, `${nome}-${densidade}x-${k}.png`), Buffer.from(fotos[0], 'base64'));
     await descer.evaluate((e) => e.remove());
   }
@@ -134,6 +138,8 @@ async function medirNaTela(p, seletor, densidade, nome) {
 }
 
 const TELAS = [
+  { nome: 'fila-no-topo', onde: 'o número da Fila no topo', largura: 650, hash: '#/', seletor: '.caminho-conta.no-icone .prod-conta', corte: 0.2 },
+  { nome: 'contagem-do-hoje', onde: 'a contagem de um grupo do Hoje', hash: '#/', seletor: '.pagina .prod-conta:not(.na-escolha), main .prod-conta:not(.na-escolha)', corte: 0.2 },
   {
     nome: 'producoes-celular',
     onde: 'as Produções no celular',
@@ -175,11 +181,21 @@ async function medirTelas(b, s, fora) {
     await p.waitForTimeout(1500);
     await ctx.close();
   }
+  // um roteiro na fila: o número da Fila aparece no topo
+  const doc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'HOJE', marks: [{ type: 'arte', attrs: { id: 'a0', subtipo: '', sugerido: false } }] }] }] };
+  const agora = new Date().toISOString();
+  const meta = { claquete: 'CHAMADA_10/01', titulo: 'CHAMADA', programa: 'Programa Fictício', tipoPrograma: 'variedades', dataExibicao: '2027-01-10', capitulo: null, edicao: '', praca: 'RJ', redator: 'Redator Fictício', editor: 'Bruno Teixeira', locutor: '', selo: '', duracaoAlvoSeg: 30, duracaoModo: 'fechar', layout: 'padrao', status: 'rascunho' };
+  const posto = await fetch(`${s.api}/roteiros/fila-iniciais`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': RITA },
+    body: JSON.stringify({ roteiro: { id: 'fila-iniciais', meta, doc, revisao: 1, criadoEm: agora, atualizadoEm: agora, publico: true }, nArtes: 1 }),
+  });
+  assert.ok(posto.ok, `o roteiro na fila: ${posto.status}`);
   for (const densidade of [1, 2]) {
     for (const tela of TELAS) {
-      const { ctx, p, erros } = await abrirPagina(b, s, LIA, tela.hash ?? `#/campanhas/${s.campanha}`, { densidade, celular: tela.celular });
+      const { ctx, p, erros } = await abrirPagina(b, s, LIA, tela.hash ?? `#/campanhas/${s.campanha}`, { densidade, celular: tela.celular, largura: tela.largura });
       await tela.chegar?.(p);
-      const r = resumo(`${tela.onde}, ${densidade}x`, await medirNaTela(p, tela.seletor, densidade, tela.nome));
+      const r = resumo(`${tela.onde}, ${densidade}x`, await medirNaTela(p, tela.seletor, densidade, tela.nome, tela.corte));
       console.log(`${ruim(r) ? 'falhou' : 'ok'} - ${escrito(r)}`);
       if (ruim(r)) fora.push(escrito(r));
       assert.deepEqual(erros, [], `sem erro na página (${tela.onde})`);
@@ -203,6 +219,29 @@ const SEM_VITRINE = {
   'prod-grupo-retrato': '<span class="prod-grupo-retrato designer"><span class="iniciais">VM</span></span>',
   'comentario-avatar': '<span class="comentario-avatar"><span class="iniciais">VM</span></span>',
 };
+// [a peça, a marcação com o `N` no lugar do número]: a bolinha é o `data-b`
+const num = (n) => `<span class="algarismos">${n}</span>`;
+const lista = (classes, atributos) => `<ul class="artes ${classes}" style="margin-left:2px"><li><span class="arte-linha"><span class="b" data-b ${atributos}><span class="num algarismos">N</span></span></span></li></ul>`;
+const NUMEROS = [
+  ['a contagem', `<span class="prod-conta" style="background:var(--cartao)" data-b>${num('N')}</span>`],
+  ['a contagem da aba', `<span class="prod-conta na-escolha" data-b>${num('N')}</span>`],
+  ['a contagem da aba aberta', `<span class="prod-conta na-escolha escolhida" data-b>${num('N')}</span>`],
+  ['a Fila no topo', `<span class="caminho-conta"><span class="prod-conta na-escolha" data-b>${num('N')}</span></span>`],
+  ['a coluna da pauta', `<span class="coluna-n" data-b>${num('N')}</span>`],
+  ['a linha do tempo', `<span class="lt-n" style="left:8px;top:4px;right:auto;bottom:auto" data-b>${num('N')}</span>`],
+  ['o comentário', `<span class="comentario-numero" style="left:8px;top:4px" data-b>${num('N')}</span>`],
+  ['o pino na folha', `<span class="pino-na-folha" style="left:20px;top:15px;box-shadow:none" data-b>${num('N')}</span>`],
+  ['o fim do trecho comentado', `<div class="texto-escrita" style="min-height:0;margin:0;padding:0;white-space:nowrap"><span data-b><span class="comentario-trecho fechado" data-numero="N" style="background:none;border:0">\u200b</span></span></div>`],
+  ['o pino da régua', `<span class="regua-pino arte" style="left:18px;top:6px" data-b>${num('N')}</span>`],
+  ['a decupagem', `<span class="decup-n" data-b>${num('N')}</span>`],
+  ['a arte', lista('', '')],
+  ['a arte na lista', lista('so-lista pa-artes', 'data-marca="produzir"')],
+  ['a arte na lista no celular', lista('so-lista pa-artes', 'data-marca="produzir" style="min-width:22px;height:22px;font-size:11.5px"')],
+  ['a arte no Hoje', `<div class="hoje-artes"><ul class="artes"><li class="pa-arte chip"><span class="b" data-b><span class="num algarismos">N</span></span></li></ul></div>`],
+  ['o +N da campanha', `<span class="campanha-mais" data-b>${num('+N')}</span>`],
+  ['o +N de quem está junto', `<div class="presentes" style="padding:0"><span class="presente mais" style="margin:0" data-b>${num('+N')}</span></div>`],
+  ['o +N das bolinhas', `<span class="cu-bolinha prod-bolinha-resto" style="--cor:#2e7d32" data-b><span class="iniciais">+N</span></span>`],
+];
 // o Clássico nas duas densidades e nos dois modos; os estilos que trocam letra ou forma, no claro
 const VOLTAS = [
   ...[1, 2].flatMap((densidade) => ['claro', 'escuro'].map((modo) => ({ densidade, modo, estilo: 'classico' }))),
@@ -237,6 +276,27 @@ const montarAmostra = (p, peca, naLinha) =>
     [peca, POSICOES, SEM_VITRINE[peca[0]] ?? null, naLinha],
   );
 
+/** `POSICOES` cópias da bolinha com número, cada uma 1/64 px mais baixa, num pixel inteiro de lado. O fundo azul se
+    distingue até da pílula tingida de leve. */
+const montarNumeros = (p, html) =>
+  p.evaluate(
+    ([html, n]) => {
+      document.getElementById('amostra')?.remove();
+      const d = document.createElement('div');
+      d.id = 'amostra';
+      d.className = 'barra-topo';
+      d.style.cssText = 'position:fixed;left:0;top:0;right:auto;width:820px;height:210px;padding:0;display:block;background:#3b6ea5;z-index:99999;font:14px/1.5 var(--sans)';
+      for (let k = 0; k < n; k++) {
+        const lugar = document.createElement('div');
+        lugar.style.cssText = `position:absolute;left:${10 + (k % 16) * 50}px;top:${10 + Math.floor(k / 16) * 50 + k / n}px;width:40px;white-space:nowrap`;
+        lugar.innerHTML = html;
+        d.append(lugar);
+      }
+      document.body.append(d);
+    },
+    [html, POSICOES],
+  );
+
 const RECORTES = Array.from({ length: POSICOES }, (_, k) => {
   const x = 8 + (k % 16) * 50;
   const y = 3 + Math.floor(k / 16) * 50;
@@ -259,9 +319,21 @@ async function medirPecas(b, s, fora) {
         if (ruim(r)) fora.push(escrito(r));
       }
     }
+    for (const [nome, html] of NUMEROS) {
+      for (const n of ['4', '12']) {
+        await montarNumeros(p, html.replaceAll('N', n));
+        await p.evaluate(() => document.fonts.ready);
+        const fotos = await tresFotos(p, '#amostra [data-b]', { x: 0, y: 0, width: 820, height: 210 });
+        const onde = `${estilo} ${modo} ${densidade}x, ${nome} (${n})`;
+        const r = resumo(onde, await distancias(p, fotos, RECORTES, densidade, { corte: 0.2 }));
+        if (ruim(r)) fora.push(escrito(r));
+        const lado = resumo(`${onde}, de lado`, await distancias(p, fotos, RECORTES, densidade, { corte: 0.2, deLado: true }));
+        if (ruim(lado)) fora.push(escrito(lado));
+      }
+    }
     assert.deepEqual(erros, [], 'sem erro na página');
     await ctx.close();
-    console.log(`ok - ${estilo} ${modo} ${densidade}x: ${TAMANHOS.length} tamanhos medidos`);
+    console.log(`ok - ${estilo} ${modo} ${densidade}x: ${TAMANHOS.length} tamanhos de iniciais e ${NUMEROS.length} bolinhas com número medidos`);
   }
 }
 
@@ -273,8 +345,8 @@ async function medirPecas(b, s, fora) {
   try {
     if (PARTE !== 'pecas') await medirTelas(b, s, fora);
     if (PARTE !== 'telas') await medirPecas(b, s, fora);
-    assert.deepEqual(fora, [], `as iniciais fora do lugar em ${fora.length} medida(s)`);
-    console.log('ok - as iniciais no centro do círculo, no mesmo lugar em toda posição');
+    assert.deepEqual(fora, [], `iniciais ou números fora do lugar em ${fora.length} medida(s)`);
+    console.log('ok - iniciais e números no centro da bolinha, no mesmo lugar em toda posição');
   } finally {
     await b.close();
   }

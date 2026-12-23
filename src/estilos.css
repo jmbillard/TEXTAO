@@ -897,15 +897,17 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 /* o pontinho do menu do perfil: há novidade no quadro (#77) */
 .perfil-botao.com-novidade { position: relative; }
 .perfil-botao.com-novidade::after { content: ''; position: absolute; top: -2px; right: -2px; width: 10px; height: 10px; border-radius: 50%; background: var(--ultra); border: 2px solid var(--papel); }
-/* As iniciais dentro de um círculo, num span próprio (#474). A linha de base não sai das métricas da fonte, que o
-   navegador arredonda de um jeito em cada tamanho: o ::before é um calço de pixels inteiros, do topo do círculo até meia
-   maiúscula abaixo do meio, e as letras pousam no pé dele. Assim o fundo e a letra arredondam juntos, e a posição não
-   muda de um card para o outro. Pede um círculo de altura fixa, em grid. */
+/* As iniciais dentro de um círculo (#474) e o número das bolinhas, num span próprio: `.iniciais` e `.algarismos` (no
+   Inter, os algarismos têm a altura das maiúsculas). A linha de base não sai das métricas da fonte, que o navegador
+   arredonda de um jeito em cada tamanho: o ::before é um calço de pixels inteiros, do topo do círculo até meia
+   maiúscula abaixo do meio (a soma arredondada junto, para o diâmetro ímpar), e o texto pousa no pé dele. Assim o
+   fundo e o texto arredondam juntos, e a posição não muda de um lugar para o outro. Pede um círculo ou uma pílula de
+   altura fixa; o número num `::after` não leva o calço, e aí a linha tem a altura da bolinha. */
 .cu-bolinha > .iniciais, .pauta-avatar > .iniciais, .comentario-avatar > .iniciais { padding-left: 0.02em; }
 .prod-grupo-retrato:is(.sem-opcao, .categoria, .sem-categoria) > .iniciais { padding-left: 0.04em; }
 @supports (height: round(1cap, 1px)) {
-  .iniciais { display: block; align-self: stretch; height: 100%; line-height: 0; white-space: nowrap; }
-  .iniciais::before { content: ''; display: inline-block; height: calc(50% + var(--meia-maiuscula, round(1cap / 2, 1px))); }
+  .iniciais, .algarismos { display: block; align-self: stretch; height: 100%; line-height: 0; white-space: nowrap; }
+  .iniciais::before, .algarismos::before { content: ''; display: inline-block; height: round(calc(50% + var(--meia-maiuscula, 1cap / 2)), 1px); }
 }
 .perfil-avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--neutro); color: var(--tinta); font: 600 11px/1 var(--sans); display: grid; place-items: center; flex-shrink: 0; }
 .perfil-nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

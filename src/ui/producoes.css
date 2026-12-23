@@ -477,7 +477,7 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 .pa-artes button.arte-linha:not(:disabled):hover .b[data-marca='produzir'] .num, .pa-artes button.b[data-marca='produzir']:is(:hover, :focus-visible) .num { display: none; }
 .pa-artes button.arte-linha:not(:disabled):hover .b[data-marca='produzir'] svg, .pa-artes button.b[data-marca='produzir']:is(:hover, :focus-visible) svg { display: block; }
 /* a bolinha que não marca (quem só lê) não muda no hover */
-.artes.so-lista.pa-artes span.b[data-marca='produzir']:hover .num { display: inline; }
+.artes.so-lista.pa-artes span.b[data-marca='produzir']:hover .num { display: block; }
 .artes.so-lista.pa-artes span.b[data-marca='produzir']:hover svg { display: none; }
 .pa-artes li.marcada .b svg { animation: pa-certo 0.3s var(--suave); }
 @keyframes pa-certo { from { transform: scale(0.4); opacity: 0; } }

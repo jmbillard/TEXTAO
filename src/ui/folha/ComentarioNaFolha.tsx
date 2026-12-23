@@ -323,7 +323,7 @@ function PinosNaFolha({ artigo, ed }: { artigo: HTMLElement; ed: Editor }) {
               title={p.fio[0] ? `${p.fio[0].autor.nome}: ${p.fio[0].texto}` : 'Comentário novo'}
               onClick={() => abrir(aberto === p.id ? null : p.id)}
             >
-              {o.n}
+              <span className="algarismos">{o.n}</span>
             </button>
             {aberto === p.id && (
               <article className="balao-comentario ativo balao-na-folha" data-lado={lado} style={{ left: esquerda, top: topo, width: LARGO }} aria-label={`Comentário ${o.n}, preso na folha`}>

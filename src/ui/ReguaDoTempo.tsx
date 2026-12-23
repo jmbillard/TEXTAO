@@ -54,7 +54,7 @@ export function ReguaDoTempo({ tempo, duracao, ir }: { tempo: TempoDaChamada; du
           .filter((p) => p.tipo === 'arte')
           .map((p, i) => (
             <span key={`a${i}`} className="regua-pino arte" style={{ left: pct(p.t) }} title={`Arte ${p.n ?? ''}: ${p.titulo}`}>
-              {p.n}
+              <span className="algarismos">{p.n}</span>
             </span>
           ))}
       </div>

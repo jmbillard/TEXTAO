@@ -198,7 +198,7 @@ export function Conta({ n, rotulo, escolhida }: { n: number; rotulo: string; esc
   }, [n]);
   return (
     <span key={vez} className={`prod-conta${escolhida === undefined ? '' : ` na-escolha${escolhida ? ' escolhida' : ''}`}${pulando ? ' mudou' : ''}`} aria-label={rotulo}>
-      {n}
+      <span className="algarismos">{n}</span>
     </span>
   );
 }

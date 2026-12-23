@@ -1642,7 +1642,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
                   marcarArte({ tipo: 'bolinha', id: a.id });
                 }}
               >
-                <span className="num">{a.ordem}</span>
+                <span className="num algarismos">{a.ordem}</span>
                 <Icone nome="certo" tam={11} traco={2.8} />
               </span>
               <span className="txt">
@@ -1692,7 +1692,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
                 <span className="arte-linha">
                   {/* a bolinha só numera (a arte fora do texto não tem o "já existe" das do texto) */}
                   <span className="b">
-                    <span className="num">{ordem}</span>
+                    <span className="num algarismos">{ordem}</span>
                   </span>
                   <span className="txt">
                     <b>{nome}</b>
@@ -1848,7 +1848,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
                       {x.nome.split(/\s+/).map((n) => n[0]).filter((_, i, a) => i === 0 || i === a.length - 1).join('').toUpperCase()}
                     </span>
                   ))}
-                  {presentes.length > 4 && <span className="presente mais">+{presentes.length - 4}</span>}
+                  {presentes.length > 4 && <span className="presente mais"><span className="algarismos">+{presentes.length - 4}</span></span>}
                 </div>
               )}
               {comServidor && (sou || inicial.aberto) && (

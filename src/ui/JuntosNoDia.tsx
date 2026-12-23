@@ -96,7 +96,7 @@ export function QuemMaisEsta({ outros }: { outros: readonly OutroNoDia[] }) {
             {iniciais(x.nome)}
           </span>
         ))}
-        {outros.length > 4 && <span className="presente mais">+{outros.length - 4}</span>}
+        {outros.length > 4 && <span className="presente mais"><span className="algarismos">+{outros.length - 4}</span></span>}
       </span>
       <span>
         {nomesCurtos([...outros])} também {outros.length === 1 ? 'está' : 'estão'} montando este dia

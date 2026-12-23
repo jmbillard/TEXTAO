@@ -50,7 +50,7 @@ export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, 
   };
   const bolinha = (
     <>
-      <span className="num">{n || ''}</span>
+      <span className="num algarismos">{n || ''}</span>
       <Icone nome="certo" tam={11} traco={2.8} />
     </>
   );
