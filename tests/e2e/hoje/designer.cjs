@@ -889,13 +889,14 @@ async function rodar({ soOsEstilos = false } = {}) {
       for (const id of ['meus', 'chegou', 'avisos']) assert.equal(await recolhido(id), true, `${id} lembrado recolhido`);
       assert.deepEqual(JSON.parse(await p.evaluate(() => localStorage.getItem('promeiro.hoje.recolhidos:lia.moraes@exemplo.com'))), { meus: true, chegou: true, avisos: true });
       ok('a escolha fica lembrada ao recarregar, por pessoa neste navegador');
-      // a busca abre todos e mostra o que achou
+      // a busca abre todos e mostra o que achou (#638: o grupo sem achado é uma linha só, com o "nada com …")
       await p.keyboard.press('/');
       await p.keyboard.type('Cozinha');
-      await p.waitForFunction(() => !document.querySelector('[data-bloco][data-recolhido]'));
+      await p.waitForFunction(() => !document.querySelector('[data-bloco][data-recolhido]:not([data-vazio])'));
+      assert.ok(await p.locator('[data-bloco]:not([data-vazio])').count(), 'algum grupo com o achado, aberto');
       await p.keyboard.press('Escape');
       await p.waitForFunction(() => document.querySelector('[data-bloco="meus"]')?.hasAttribute('data-recolhido'));
-      ok('a busca abre todos os grupos; sem ela, voltam a recolher');
+      ok('a busca abre todos os grupos com achado (o sem achado é uma linha só); sem ela, voltam a recolher');
       await capturar(p, 'recolhidos-computador-claro');
       assert.deepEqual(erros, []);
       await ctx.close();
