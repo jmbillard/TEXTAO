@@ -94,8 +94,8 @@
 .quadro-rolar[data-mais-antes] { --quadro-antes: 48px; }
 .quadro-rolar[data-mais-depois] { --quadro-depois: 48px; }
 .quadro-rolar:is([data-mais-antes], [data-mais-depois]) {
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--quadro-antes, 0px), #000 calc(100% - var(--quadro-depois, 0px)), transparent);
-  mask-image: linear-gradient(to right, transparent, #000 var(--quadro-antes, 0px), #000 calc(100% - var(--quadro-depois, 0px)), transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, black var(--quadro-antes, 0px), black calc(100% - var(--quadro-depois, 0px)), transparent);
+  mask-image: linear-gradient(to right, transparent, black var(--quadro-antes, 0px), black calc(100% - var(--quadro-depois, 0px)), transparent);
 }
 @media (min-width: 601px) and (max-width: 1099px) { .quadro-rolar { margin-inline: -32px; padding-inline: 32px; } }
 .quadro-meus { display: grid; grid-template-columns: repeat(4, minmax(190px, 1fr)); gap: 10px; min-width: 800px; align-items: start; }
