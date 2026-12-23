@@ -146,14 +146,15 @@ export function acharUnhas(arquivo: string, conteudo: string): Achado[] {
 export const ARQUIVOS_DO_TOPO = ['src/ui/SeletorDeArea.tsx'];
 
 /** O risco à mão fora da barra do topo (#635): o `<Rabisco />`; um `<svg>` com classe (em texto ou em template) de
-    risco, rabisco ou traço (`risco`, `risco-titulo`, `sug-traco`); e qualquer `<Riscado>` que não seja o do texto riscado
+    risco, rabisco ou traço (`risco`, `risco-titulo`, `sug-traco`), também entre chaves (`{"risco"}`) e depois de um
+    atributo com seta (`ref={(e) => …}`, #638); e qualquer `<Riscado>` que não seja o do texto riscado
     (`Riscado.tsx`, que diz que a coisa está feita ou saiu). As abas de dentro da página (a `AbaDaLista`, as
     `AbasDeTexto`) e as telas são sóbrias. */
 export function acharRabiscosForaDoTopo(arquivo: string, conteudo: string): Achado[] {
   if (!arquivo.endsWith('.tsx') || ARQUIVOS_DO_TOPO.includes(arquivo)) return [];
   const texto = semComentarios(conteudo, false);
   const oDoTextoRiscado = /import\s*\{[^}]*\bRiscado\b[^}]*\}\s*from\s*['"][^'"]*\/Riscado['"]/.test(texto);
-  const padroes = [/<Rabisco\b[^>]*>/g, /<svg\b[^>]*?\sclassName=(?:"|\{`)(?:[^"`]*\s)?(?:[\w-]*-)?(?:risco|rabisco|traco)(?![a-z])[^>]*>/g, ...(oDoTextoRiscado ? [] : [/<Riscado\b[^>]*>/g])];
+  const padroes = [/<Rabisco\b[^>]*>/g, /<svg\b(?:=>|[^>])*?\sclassName=(?:"|'|\{["'`])(?:[^"'`]*\s)?(?:[\w-]*-)?(?:risco|rabisco|traco)(?![a-z])(?:=>|[^>])*>/g, ...(oDoTextoRiscado ? [] : [/<Riscado\b[^>]*>/g])];
   return padroes
     .flatMap((p) => [...texto.matchAll(p)])
     .map((m): Achado => ({ tipo: 'rabisco-fora-do-topo', arquivo, linha: texto.slice(0, m.index ?? 0).split('\n').length, trecho: m[0].slice(0, 60) }))

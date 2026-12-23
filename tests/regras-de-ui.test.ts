@@ -172,6 +172,9 @@ export function Abas() {
     // #635: o risco desenhado direto no SVG (classe em texto ou em template) e o `Riscado` de enfeite também contam
     const svg = `<svg className="risco" viewBox="0 0 100 14" />\n<svg ref={x} className="risco-titulo" />\n<svg className="camada-riscos" />\n<svg className={\`sug-traco sub\${reto}\`} />\n<Riscado className="outra">o PDF</Riscado>\n<svg className="tracos" />`;
     expect(acharRabiscosForaDoTopo('src/ui/Exemplo.tsx', svg).map((a) => a.linha)).toEqual([1, 2, 4, 5]);
+    // #638: o `ref` com seta antes do className e o className entre chaves com aspas também contam
+    const outros = `<svg ref={(e) => guardar(e)} className="risco" />\n<svg className={"risco"} />\n<svg className={'rabisco-sob'} />\n<svg ref={(e) => guardar(e)} className="tracos" />`;
+    expect(acharRabiscosForaDoTopo('src/ui/Exemplo.tsx', outros).map((a) => a.linha)).toEqual([1, 2, 3]);
     // o do texto riscado (Riscado.tsx) passa
     expect(acharRabiscosForaDoTopo('src/ui/Exemplo.tsx', "import { Riscado } from './Riscado';\n<Riscado className=\"apagado\">antes</Riscado>")).toEqual([]);
     expect(acharRabiscosForaDoTopo('src/ui/SeletorDeArea.tsx', tsx)).toEqual([]);
