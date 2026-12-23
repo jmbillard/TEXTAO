@@ -158,6 +158,19 @@ async function coerente(p, onde) {
   assert.deepEqual(await sobreposicoes(p, regras), [], `${onde}: nada se sobrepõe nem sai do bloco`);
 }
 
+/** Guarda em `window.__quadros`, a cada quadro, a altura do Escrevendo e o topo do Voltou para você. */
+const gravarOsQuadros = (p) =>
+  p.evaluate(() => {
+    const caixa = (id) => document.querySelector(`.hoje-grupo[data-bloco="${id}"]`).getBoundingClientRect();
+    const fim = performance.now() + 800;
+    const quadro = () => {
+      window.__quadros.push([Math.round(caixa('escrevendo').height), Math.round(caixa('voltou').top)]);
+      if (performance.now() < fim) requestAnimationFrame(quadro);
+    };
+    window.__quadros = [[Math.round(caixa('escrevendo').height), Math.round(caixa('voltou').top)]];
+    requestAnimationFrame(quadro);
+  });
+
 /** As capturas da Lúcia no computador e no celular, claro e escuro: o ciclo recolhido e aberto. */
 async function capturasDe(b, s, nome) {
   for (const celular of [false, true])
@@ -313,6 +326,36 @@ async function rodar({ soOsEstilos = false } = {}) {
         await ctx.close();
       }
     await estilos(b, s, como, false);
+    /* ---------- 8. a busca apagada (#639) ---------- */
+    // com 15 roteiros no Escrevendo (mais que as vagas animam de uma vez), o bloco volta a crescer quadro a quadro
+    for (let i = 1; i <= 14; i++) assert.equal((await como(LUCIA)('/roteiros-escritos', { method: 'POST', body: JSON.stringify({ id: `esc-muitos-${i}`, titulo: `Chamada fictícia ${i}` }) })).status, 201);
+    for (const reduzido of [false, true]) {
+      const { ctx, p, erros } = await abrir(b, s, LUCIA);
+      if (reduzido) await p.emulateMedia({ reducedMotion: 'reduce' });
+      await p.keyboard.press('/');
+      await p.keyboard.type('zzz');
+      await p.waitForFunction(() => !document.querySelector('.hoje-grupo[data-bloco="escrevendo"] .hoje-roteiro'));
+      await quieta(p);
+      await gravarOsQuadros(p);
+      await p.keyboard.press('Control+A');
+      await p.keyboard.press('Backspace');
+      await p.waitForTimeout(900);
+      const quadros = await p.evaluate(() => window.__quadros);
+      for (const [onde, i] of [['a altura do Escrevendo', 0], ['o topo do Voltou para você', 1]]) {
+        const v = quadros.map((q) => q[i]);
+        const total = Math.abs(v.at(-1) - v[0]);
+        const salto = Math.max(...v.slice(1).map((x, j) => Math.abs(x - v[j])));
+        assert.ok(total > 500, `${onde}: muda bastante ao apagar a busca (${total})`);
+        if (reduzido) assert.equal(salto, total, `${onde}: com o movimento reduzido, a troca é direta (${salto} de ${total})`);
+        else {
+          assert.ok(salto < total * 0.75, `${onde}: sem salto num quadro só (${salto} de ${total} px)`);
+          assert.ok(new Set(v).size >= 5, `${onde}: passa por alturas do meio (${[...new Set(v)].join(', ')})`);
+        }
+      }
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+    ok('a busca apagada: o bloco cresce e o de baixo desliza quadro a quadro; com o movimento reduzido, direto');
     ok('o arranjo a 1440, 1024 e 390 px (3, 2 e 1 coluna, os cartões de grupo) e o Clássico claro: as checagens de coerência e nada vaza');
   } finally {
     await b.close();

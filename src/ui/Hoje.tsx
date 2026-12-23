@@ -36,7 +36,7 @@ import { useTomDasEtiquetas } from './Etiquetas';
 import { apelidoDaProducao, apelidoDoRoteiro, useApelidos } from '../dados/apelidos';
 import { BotaoNovoRoteiro } from './MeusRoteiros';
 import { NumeroQueConta } from './topoDaAgenda';
-import { Vagas } from './vagas';
+import { Vagas, VagasSemTeto } from './vagas';
 import { rolarQuandoCouber, useFichaParaAVolta, type Volta } from './volta';
 import { LER_ANDAMENTO_MS } from './fila';
 import { agoraSemRodeio, dataPorExtenso, haQuantoTempo, plural, semMovimento, SISTEMA_DE_QUEM_VE } from './util';
@@ -621,6 +621,10 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   const [recusaDaArte, setRecusaDaArte] = useState('');
   const [aberta, setAberta] = useState<{ card: CardDaProducao; origem: HTMLElement | null; inicial: ProducaoLida | null } | null>(null);
   const [busca, setBusca] = useBuscaDaTela();
+  // #639: depois da primeira busca, as vagas do Hoje abrem e fecham todas, por muitas que sejam: o bloco que volta a
+  // crescer anima, e os de baixo deslizam com ele
+  const [buscou, setBuscou] = useState(false);
+  if (!buscou && busca.trim()) setBuscou(true);
   // a escala da equipe (#320), por cima do Hoje: de onde abriu e em que equipe
   const [escalaAberta, setEscalaAberta] = useState<{ origem: HTMLElement; equipe: EquipeDaEscala } | null>(null);
   // a Sua semana (#561), que abre pela data do título
@@ -1413,7 +1417,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
                 </button>
               </p>
             )}
-            {arranjo}
+            <VagasSemTeto.Provider value={buscou}>{arranjo}</VagasSemTeto.Provider>
             {cardAberto && aberta && (
               <ProducaoAberta
                 producao={cardAberto.id}
