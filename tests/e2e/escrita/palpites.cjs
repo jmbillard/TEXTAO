@@ -167,9 +167,20 @@ async function rodada(navegador, s, { tema, sufixo, celular }) {
   assert.ok(voltaram >= 6, `o desfazer volta os palpites num passo só (${voltaram})`);
   await colar(p, ' ');
   await linha.waitFor();
+  // os "?" contados na página no quadro em que a vaga começa a fechar (contar depois do clique, pelo Playwright, chegava
+  // tarde com a máquina carregada: a confirmação vem 310 ms depois)
+  await p.evaluate(() => {
+    const vaga = document.querySelector('.linha-dos-palpites').closest('.vaga-y');
+    const obs = new MutationObserver(() => {
+      if (!vaga.classList.contains('saindo')) return;
+      obs.disconnect();
+      window.__palpitesAoFechar = [...document.querySelectorAll('.tipo-na-margem.palpite')].filter((b) => b.dataset.tipo !== 'texto').length;
+    });
+    obs.observe(vaga, { attributes: true, attributeFilter: ['class'] });
+  });
   await linha.locator('.botao', { hasText: 'Confirmar todos' }).click();
-  const fechouAntes = await p.evaluate(() => [...document.querySelectorAll('.tipo-na-margem.palpite')].filter((b) => b.dataset.tipo !== 'texto').length);
-  assert.ok(fechouAntes > 0, 'a vaga fecha antes de confirmar');
+  const fechouAntes = await p.evaluate(() => window.__palpitesAoFechar);
+  assert.ok(fechouAntes > 0, `a vaga fecha antes de confirmar (${fechouAntes} "?" quando a vaga começou a fechar)`);
   await linha.waitFor({ state: 'detached' });
   await p.waitForFunction(() => ![...document.querySelectorAll('.tipo-na-margem.palpite')].some((b) => b.dataset.tipo !== 'texto'), null, { timeout: 5000 });
   await p.waitForFunction(() => [...document.querySelectorAll('.avisos .aviso')].some((a) => /tipos? confirmados?\./.test(a.textContent ?? '')), null, { timeout: 5000 });
