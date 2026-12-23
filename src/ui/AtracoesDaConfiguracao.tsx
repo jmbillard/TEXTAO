@@ -342,7 +342,7 @@ export function BancoDeAtracoes({ busca, setBusca, avisar, celular, inicio, topo
   const abrir = (x: AtracaoCadastro, origem: HTMLElement | null) => setFicha({ id: x.id, origem });
 
   const ficar = (c: ConflitoDeKey) => (alvo: { id: string; nome: string }) =>
-    comDesfazer(`conflito:${c.key}`, <><b>{c.key}</b> fica só com {alvo.nome}.</>, async () => {
+    comDesfazer(`conflito:${c.key}`, <><b className="mono">{c.key}</b> fica só com {alvo.nome}.</>, async () => {
       try {
         const r = await ficarComAKey(c.key, alvo.id);
         avisar(`${r.key} agora é só de ${r.ficou}.`);
@@ -357,7 +357,7 @@ export function BancoDeAtracoes({ busca, setBusca, avisar, celular, inicio, topo
   const ligarKey = (key: string, nome: string) => {
     const x = dados?.atracoes.find((y) => y.nome === nome);
     if (!x) return avisar(`${nome} não está nas atrações.`);
-    comDesfazer(`sem:${key}`, <><b>{key}</b> agora é de {x.nome}.</>, async () => {
+    comDesfazer(`sem:${key}`, <><b className="mono">{key}</b> agora é de {x.nome}.</>, async () => {
       try {
         await darKey('atracoes', x.id, key);
         a.setSem((l) => l?.filter((k) => k.key !== key) ?? l);

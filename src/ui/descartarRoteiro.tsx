@@ -32,7 +32,7 @@ export function useDescarteDosRoteiros({ avisar, descartar = descartarRoteiro }:
       'O roteiro em branco foi descartado.'
     ) : (
       <>
-        <b>{r.nome || 'O roteiro'}</b> {r.apagar ? 'apagado' : 'descartado'}.
+        <b className="mono">{r.nome || 'O roteiro'}</b> {r.apagar ? 'apagado' : 'descartado'}.
       </>
     );
     adiado.comDesfazer(r.id, texto, () =>

@@ -234,7 +234,7 @@ export function AbaDosCadastros({ podeMudar, busca, avisar, contou }: { podeMuda
                   ) : (
                     <span className="keys-cad">
                       {(p.keys ?? []).map((k) => (
-                        <ChipKey key={k.id} k={k} recem={false} remover={pode && podeApagar ? () => void fazer(() => removerCadastro(tipo, p.id, k.id), <>A key <b>{k.key}</b> saiu de {p.nome}.</>, () => darKey(tipo, p.id, k.key)) : undefined} />
+                        <ChipKey key={k.id} k={k} recem={false} remover={pode && podeApagar ? () => void fazer(() => removerCadastro(tipo, p.id, k.id), <>A key <b className="mono">{k.key}</b> saiu de {p.nome}.</>, () => darKey(tipo, p.id, k.key)) : undefined} />
                       ))}
                       {pode && <NovaKey salvar={(k) => fazer(() => darKey(tipo, p.id, k), null)} />}
                     </span>

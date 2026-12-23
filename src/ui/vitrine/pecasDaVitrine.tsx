@@ -437,8 +437,8 @@ function PilhaNoLugar() {
   const [lugar, setLugar] = useState<HTMLDivElement | null>(null);
   const DIA = 24 * 3600 * 1000;
   const todas = [
-    { id: 'ca5e', texto: <>Apagou o card <b>ca5e</b>. Ele sai do Trello ao fim do Desfazer.</> },
-    { id: 'b002', texto: <>Apagou o card <b>b002</b>.</> },
+    { id: 'ca5e', texto: <>Apagou o card <b className="mono">ca5e</b>. Ele sai do Trello ao fim do Desfazer.</> },
+    { id: 'b002', texto: <>Apagou o card <b className="mono">b002</b>.</> },
   ];
   const [abertas, setAbertas] = useState(todas.map((c) => c.id));
   const tirar = (id: string) => setAbertas((l) => l.filter((x) => x !== id));

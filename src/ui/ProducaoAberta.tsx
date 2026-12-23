@@ -618,7 +618,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     setDesfazivel({
       texto: (
         <>
-          Tirou o anexo <b>{a.nome}</b>
+          Tirou o anexo <b className="mono">{a.nome}</b>
         </>
       ),
       anexo: a,
@@ -1223,7 +1223,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           setDesfazivel({
             texto: (
               <>
-                <b>{l.claquete}</b>: {FRASE_DA_EDICAO[estado]}
+                <b className="mono">{l.claquete}</b>: {FRASE_DA_EDICAO[estado]}
               </>
             ),
             edicao: { linha: l, antes, mudaram: r.mudaram ?? [] },

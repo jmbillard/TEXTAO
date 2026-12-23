@@ -278,7 +278,7 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
       caso,
       card,
       'lixeira',
-      () => apagarOCard(card.producao, (noTrello) => (noTrello ? <>Apagou o card <b>{card.codigo}</b>. Ele sai do Trello ao fim do Desfazer.</> : <>Apagou o card <b>{card.codigo}</b>.</>), { fica: ficam.find(temProducao)?.producao ?? null, lista: 'duplicadas' }),
+      () => apagarOCard(card.producao, (noTrello) => (noTrello ? <>Apagou o card <b className="mono">{card.codigo}</b>. Ele sai do Trello ao fim do Desfazer.</> : <>Apagou o card <b className="mono">{card.codigo}</b>.</>), { fica: ficam.find(temProducao)?.producao ?? null, lista: 'duplicadas' }),
       (motivo) => motivo,
     );
 
@@ -365,7 +365,7 @@ export function Pendencias({ topo, aba: pedida, mudarAba }: { topo: ReactNode; a
           </>
         ) : (
           <>
-            <b>{juntas.map((y) => y.claquete).join(', ')}</b> {CAMPO_DA_PRODUCAO[campo].feito(valor)}
+            <b className="mono">{juntas.map((y) => y.claquete).join(', ')}</b> {CAMPO_DA_PRODUCAO[campo].feito(valor)}
           </>
         )
       ) : undefined,

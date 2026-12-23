@@ -74,7 +74,7 @@ const ACOES: Record<AcaoEntreCards, AcaoDaTabela> = {
 /** A frase da caixinha do juntar: "Juntou X a Y". */
 export const fraseDoJuntar = (sai: string, fica: string): ReactNode => (
   <>
-    Juntou <b>{sai || 'o card'}</b> a <b>{fica || 'outro card'}</b>
+    Juntou <b className="mono">{sai || 'o card'}</b> a <b className="mono">{fica || 'outro card'}</b>
   </>
 );
 

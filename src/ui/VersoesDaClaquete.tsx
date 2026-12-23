@@ -72,7 +72,7 @@ export function useMarcarVersao() {
       id: Date.now(),
       texto: (
         <>
-          {montada ? 'Montada' : 'Desmarcada'} a versão {v.letra}: <b>{nome}</b>
+          {montada ? 'Montada' : 'Desmarcada'} a versão {v.letra}: <b className="mono">{nome}</b>
         </>
       ),
       desfazer: () => {

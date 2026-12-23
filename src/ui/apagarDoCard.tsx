@@ -64,7 +64,7 @@ export function fraseDoApagar(claquete: string) {
   return function frase(noTrello: boolean): ReactNode {
     return (
       <>
-        Apagou <b>{claquete || 'o card'}</b>
+        Apagou <b className="mono">{claquete || 'o card'}</b>
         {noTrello ? ' aqui e no Trello' : ''}
       </>
     );
