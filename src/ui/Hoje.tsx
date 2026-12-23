@@ -1004,8 +1004,9 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   const contouAEquipe = !!lido?.panorama;
   const naoContou = <Vazio pequeno>não deu para contar</Vazio>;
   // #630 (A-S1): o bloco lido sem nada vira uma linha só, recolhida, com a frase do vazio; carregando ou com a leitura
-  // que falhou, fica como é. #638: na busca, o bloco sem achado também é uma linha só, com o "nada com …" (sem o 0)
-  const vazioSe = (nada: boolean, frase: string) => (lido && nada ? (buscando ? `nada com “${busca.trim()}”` : frase) : undefined);
+  // que falhou, fica como é. #638: na busca, o bloco sem achado também é uma linha só, com o "nada com …" (sem o 0);
+  // `nadaNaBusca` é para o bloco que conta tudo mas mostra só o que a busca acha
+  const vazioSe = (nada: boolean, frase: string, nadaNaBusca = nada) => (lido && (buscando ? nadaNaBusca : nada) ? (buscando ? `nada com “${busca.trim()}”` : frase) : undefined);
   const bloco = (id: IdDoBloco): ReactNode => {
     if (id === 'aprovar')
       return (
@@ -1182,7 +1183,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
       const semNaBusca = buscando ? sem.filter((t) => nomeComparavel(t).includes(nomeComparavel(busca))) : sem;
       const linhas = amanha ? [...(!buscando ? ['pauta'] : []), ...(semNaBusca.length ? ['sem-producao'] : [])] : [];
       return (
-        <GrupoDoHoje key={id} id={id} icone="calendario" titulo="Amanhã" sub={amanha ? diaComASemana(amanha.dia) : undefined} recolhe={recolheDoBloco(id)} corpo="linhas">
+        <GrupoDoHoje key={id} id={id} icone="calendario" titulo="Amanhã" sub={amanha ? diaComASemana(amanha.dia) : undefined} recolhe={recolheDoBloco(id)} vazio={vazioSe(false, '', !linhas.length)} corpo="linhas">
           <ul className="hoje-lista">
             <Vagas itens={linhas} chave={(k) => k} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : null}>
               {(k) =>
@@ -1231,7 +1232,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
       const todos = lido?.pendencias ?? [];
       const itens = todos.filter((i) => casaComALinha(i, busca));
       return (
-        <GrupoDoHoje key={id} id={id} icone="atencao" titulo="Pendências" n={conta(todos.length)} rotulo={`${todos.length} ${todos.length === 1 ? 'assunto' : 'assuntos'}`} recolhe={recolheDoBloco(id)} vazio={vazioSe(!todos.length, 'nada a resolver')} corpo="linhas">
+        <GrupoDoHoje key={id} id={id} icone="atencao" titulo="Pendências" n={conta(todos.length)} rotulo={`${todos.length} ${todos.length === 1 ? 'assunto' : 'assuntos'}`} recolhe={recolheDoBloco(id)} vazio={vazioSe(!todos.length, 'nada a resolver', !itens.length)} corpo="linhas">
           <ul className="hoje-lista">
             <Vagas itens={itens} chave={(i) => i.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nada a resolver</Vazio>}>
               {(i) => <LinhaDoBlocoPendenciasNoHoje i={i} hoje={hoje} ir={irDoBlocoPendencias} />}
@@ -1242,7 +1243,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
     }
     if (id === 'noar')
       return (
-        <GrupoDoHoje key={id} id={id} icone="tela" titulo="No ar hoje" n={conta(todasNoAr.length)} rotulo={`${todasNoAr.length} no ar hoje`} recolhe={recolheDoBloco(id)} vazio={vazioSe(!todasNoAr.length, 'nada vai ao ar hoje')} corpo="linhas">
+        <GrupoDoHoje key={id} id={id} icone="tela" titulo="No ar hoje" n={conta(todasNoAr.length)} rotulo={`${todasNoAr.length} no ar hoje`} recolhe={recolheDoBloco(id)} vazio={vazioSe(!todasNoAr.length, 'nada vai ao ar hoje', !noAr.length)} corpo="linhas">
           <ul className="hoje-lista">
             <Vagas itens={noAr} chave={(c) => c.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nada vai ao ar hoje</Vazio>}>
               {(c) => <CardDaTela como="div" c={c} hoje={hoje} acoes={null} abrir={(el) => abrir(c, el)} forma={{ forma: 'item' }} />}
@@ -1253,7 +1254,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
     if (id === 'ausencias') {
       const todas = lido?.ausencias ?? [];
       return (
-        <GrupoDoHoje key={id} id={id} icone="pessoa" titulo="Ausências" n={conta(todas.length)} rotulo={`${todas.length} ${todas.length === 1 ? 'ausência nova' : 'ausências novas'}`} recolhe={recolheDoBloco(id)} vazio={vazioSe(!todas.length, 'nenhuma ausência nova')} corpo="linhas">
+        <GrupoDoHoje key={id} id={id} icone="pessoa" titulo="Ausências" n={conta(todas.length)} rotulo={`${todas.length} ${todas.length === 1 ? 'ausência nova' : 'ausências novas'}`} recolhe={recolheDoBloco(id)} vazio={vazioSe(!todas.length, 'nenhuma ausência nova', !ausencias.length)} corpo="linhas">
           <ul className="hoje-lista">
             <Vagas itens={ausencias} chave={(a) => a.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nenhuma ausência nova</Vazio>}>
               {(a) => <AusenciaNoHoje a={a} hoje={hoje} />}
@@ -1325,7 +1326,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
     }
     if (id === 'equipe')
       return (
-        <GrupoDoHoje key={id} id={id} icone="arte" titulo="A equipe hoje" n={contouAEquipe ? equipe.length : undefined} rotulo={`${equipe.length} ${equipe.length === 1 ? 'pessoa da arte' : 'pessoas da arte'}`} recolhe={recolheDoBloco(id)} vazio={vazioSe(contouAEquipe && !equipe.length && !lido?.totalDaEquipe, 'ninguém na escala da arte')} corpo="linhas">
+        <GrupoDoHoje key={id} id={id} icone="arte" titulo="A equipe hoje" n={contouAEquipe ? equipe.length : undefined} rotulo={`${equipe.length} ${equipe.length === 1 ? 'pessoa da arte' : 'pessoas da arte'}`} recolhe={recolheDoBloco(id)} vazio={vazioSe(contouAEquipe && !equipe.length && !lido?.totalDaEquipe, 'ninguém na escala da arte', contouAEquipe && !daEquipe.length)} corpo="linhas">
           {/* #573: o total, com cada card uma vez (o dividido entre duas pessoas conta para cada uma, embaixo) */}
           {lido?.totalDaEquipe && (
             <p className="hoje-equipe-total" aria-label="O total da equipe">

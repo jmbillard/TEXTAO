@@ -297,9 +297,22 @@ async function rodar({ soOsEstilos = false } = {}) {
         assert.match(await g.locator('.hoje-bloco-sub').innerText(), /nada com “caio”/, `${id}: o "nada com" da busca`);
         assert.equal(await g.locator('.prod-conta').count(), 0, `${id}: sem o 0 na busca`);
       }
-      ok('na busca, o bloco sem achado é uma linha só, sem o 0');
+      // R635-8: o bloco com conteúdo e sem achado (A equipe hoje, o Amanhã) também vira uma linha só, sem a contagem
+      // sem filtro; o Pendências, com o achado, segue aberto
+      const comConteudo = ['equipe', 'amanha'].filter((id) => !eramLinha.includes(id));
+      assert.ok(comConteudo.length, 'algum bloco com conteúdo e sem o Caio');
+      for (const id of comConteudo) {
+        const g = p.locator(`.hoje-grupo[data-bloco="${id}"]`);
+        await p.waitForFunction((i) => document.querySelector(`.hoje-grupo[data-bloco="${i}"]`)?.hasAttribute('data-vazio'), id, { timeout: 5000 }).catch(() => {});
+        assert.equal(await g.getAttribute('data-vazio'), 'true', `${id}: com conteúdo e sem achado, uma linha só na busca`);
+        assert.match(await g.locator('.hoje-bloco-sub').innerText(), /nada com “caio”/, `${id}: o "nada com" da busca`);
+        assert.equal(await g.locator('.prod-conta').count(), 0, `${id}: sem a contagem sem filtro na busca`);
+      }
+      assert.equal(await p.locator('.hoje-grupo[data-bloco="pendencias"]').getAttribute('data-vazio'), null, 'o Pendências, com o achado, segue aberto');
+      ok('na busca, o bloco sem achado é uma linha só, sem o 0 (também o que tinha conteúdo)');
       await p.keyboard.press('Escape');
       await p.waitForFunction(() => document.querySelectorAll('.hoje-grupo[data-bloco="pendencias"] .vaga-y:not(.saindo) .hoje-resumo-item').length === 5);
+      for (const id of comConteudo) assert.equal(await p.locator(`.hoje-grupo[data-bloco="${id}"]`).getAttribute('data-vazio'), null, `${id}: sem a busca, aberto de novo`);
       ok('a busca na lupa do topo filtra o bloco Pendências');
 
       // o "Ver →" das Duplicadas abre a tela Pendências na aba delas
