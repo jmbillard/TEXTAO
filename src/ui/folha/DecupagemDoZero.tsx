@@ -18,6 +18,8 @@ import { useTrechosDaDecupagem } from './trechosDaDecupagem';
 import { algoAbertoPorCima } from '../porCima';
 import { msDoToken } from '../msDoToken';
 import { semMovimento } from '../util';
+import { useTelaDeCelular } from '../faixa';
+import { ajustarAltura } from '../CampoDeCaminho';
 import { QUADROS, segundosDoTcEscrito as segDe, tcDoPlayer as tcDe } from '../../modelo/tcDoPlayer';
 import './decupagemDoZero.css';
 
@@ -310,7 +312,9 @@ export function DecupagemDoZero() {
   // leva ao texto, F2 escreve a nota (Enter ou Esc na nota voltam ao trecho)
   const [ativo, setAtivo] = useState(0);
   const itens = useRef<(HTMLLIElement | null)[]>([]);
-  const notas = useRef<(HTMLInputElement | null)[]>([]);
+  const notas = useRef<(HTMLInputElement | HTMLTextAreaElement | null)[]>([]);
+  // no celular a nota é um campo em linhas, que cresce com o texto; no computador, uma linha só
+  const Nota = useTelaDeCelular() ? 'textarea' : 'input';
   // P17: sem vídeo, a lista de trechos fica recolhida na faixa
   const [verTrechos, setVerTrechos] = useState(false);
   const abrirSeletor = () => seletor.current?.click();
@@ -401,17 +405,20 @@ export function DecupagemDoZero() {
                 {lista.length > 1 ? ` · ${t.arquivo}` : ''}
               </small>
             </button>
-            <input
-              ref={(el) => {
+            <Nota
+              ref={(el: HTMLInputElement | HTMLTextAreaElement | null) => {
                 notas.current[i] = el;
+                if (el instanceof HTMLTextAreaElement) ajustarAltura(el);
               }}
               tabIndex={-1}
               className="decup-nota"
+              rows={Nota === 'textarea' ? 1 : undefined}
+              data-vazia={t.nota ? undefined : ''}
               value={t.nota}
               readOnly={!podeMarcar}
               placeholder={podeMarcar ? 'o que tem no pedaço' : undefined}
               aria-label={`Nota do trecho ${i + 1}`}
-              onChange={(e) => mudar(t.id, { nota: e.target.value })}
+              onChange={(e) => mudar(t.id, { nota: e.target.value.replace(/[\r\n]+/g, ' ') })}
               onKeyDown={(e) => {
                 if (e.key !== 'Enter' && e.key !== 'Escape') return;
                 e.preventDefault();
@@ -428,12 +435,12 @@ export function DecupagemDoZero() {
               (noTexto ? (
                 <span className="decup-no-texto">no texto</span>
               ) : (
-                <button type="button" tabIndex={-1} className="botao-icone pequeno" aria-label={`Levar o trecho ${i + 1} para o texto`} title="Levar para o texto, depois do cursor (Enter)" data-dica-lado="direita" onClick={() => levar(t)}>
+                <button type="button" tabIndex={-1} className="botao-icone pequeno decup-levar" aria-label={`Levar o trecho ${i + 1} para o texto`} title="Levar para o texto, depois do cursor (Enter)" data-dica-lado="direita" onClick={() => levar(t)}>
                   <Icone nome="citar" tam={13} traco={2} />
                 </button>
               ))}
             {podeMarcar && (
-              <button type="button" tabIndex={-1} className="botao-icone pequeno" aria-label={`Apagar o trecho ${i + 1}`} title="Apagar o trecho" data-dica-lado="direita" onClick={() => mudarOsTrechos({ apagar: t.id })}>
+              <button type="button" tabIndex={-1} className="botao-icone pequeno decup-apagar" aria-label={`Apagar o trecho ${i + 1}`} title="Apagar o trecho" data-dica-lado="direita" onClick={() => mudarOsTrechos({ apagar: t.id })}>
                 <Icone nome="lixo" tam={13} traco={2} />
               </button>
             )}

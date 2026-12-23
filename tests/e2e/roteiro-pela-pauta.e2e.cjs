@@ -387,6 +387,60 @@ async function noCelular(navegador, url, tema) {
   console.log(`ok (${nome}): no celular, a ficha e o envio sem rolar para o lado`);
 }
 
+const NOTA_LONGA = 'a praça acordando, com a orquestra afinando no coreto e o povo chegando devagar pela rua da igreja';
+/** No celular, a lista de trechos: a nota com largura útil, na linha dela, os TCs numa linha só e nada fora da caixa. */
+async function aListaCabe(p, onde) {
+  const itens = await p.locator('.decup-trecho').evaluateAll((ls) =>
+    ls.map((li) => {
+      const caixa = li.getBoundingClientRect();
+      const nota = li.querySelector('.decup-nota').getBoundingClientRect();
+      const tcs = li.querySelector('.decup-tcs').getBoundingClientRect();
+      const linhaDosTcs = document.createRange();
+      linhaDosTcs.selectNodeContents(li.querySelector('.decup-tcs').firstChild);
+      const fora = [...li.children].filter((e) => {
+        const r = e.getBoundingClientRect();
+        return r.left < caixa.left - 1 || r.right > caixa.right + 1 || r.top < caixa.top - 1 || r.bottom > caixa.bottom + 1;
+      });
+      const campo = li.querySelector('.decup-nota');
+      const escondido = Math.max(campo.scrollWidth - campo.clientWidth, campo.scrollHeight - campo.clientHeight);
+      return { escondido, nota: Math.round(nota.width), abaixo: nota.top >= tcs.bottom, linhas: linhaDosTcs.getClientRects().length, fora: fora.map((e) => e.className), sobra: li.scrollWidth - li.clientWidth };
+    }),
+  );
+  assert.ok(itens.length > 0, `${onde}: há trechos`);
+  for (const i of itens) {
+    assert.ok(i.nota >= 200, `${onde}: o campo da nota com ${i.nota} px`);
+    assert.ok(i.abaixo, `${onde}: a nota na linha de baixo`);
+    assert.ok(i.escondido <= 1, `${onde}: a nota inteira à vista, quebrando dentro do campo (${i.escondido} px escondidos)`);
+    assert.equal(i.linhas, 1, `${onde}: os TCs numa linha só`);
+    assert.deepEqual(i.fora, [], `${onde}: nada passa do trecho`);
+    assert.ok(i.sobra <= 0, `${onde}: o trecho sem sobra de lado (${i.sobra})`);
+  }
+  await semRolagemDeLado(p, onde);
+}
+
+/** A lista de trechos da Decupagem no celular, pelo envio e na folha com a sala (os trechos são os da autora). */
+async function aDecupagemNoCelular(navegador, url, tema) {
+  const nome = tema === 'dark' ? 'escuro' : 'claro';
+  const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
+  const chefe = await entrar(navegador, url, `#/roteiros/${ID}/envio`, CHEFE, { ...iphone, colorScheme: tema });
+  const { p } = chefe;
+  await noEnvio(p);
+  await abrirADecupagem(p);
+  await p.locator('.decup-trecho .decup-nota').first().fill(NOTA_LONGA);
+  await aListaCabe(p, `a decupagem pelo envio no celular ${nome}`);
+  await capturar(p, `13-decupagem-envio-celular-${nome}`);
+
+  await p.goto(`${url}#/roteiros/${ID}`);
+  await p.waitForSelector('.folha-escrita:not(.chegando) .texto-escrita[contenteditable="true"]', { timeout: 15000 });
+  // sem o vídeo aberto, a lista fica na faixa
+  await p.locator('.decup-ver-trechos[aria-expanded="false"]').click();
+  await aListaCabe(p, `a decupagem na folha com a sala no celular ${nome}`);
+  await capturar(p, `14-decupagem-folha-celular-${nome}`);
+  assert.deepEqual(chefe.erros, []);
+  await fechar(chefe);
+  console.log(`ok (${nome}): no celular, a nota do trecho da Decupagem com largura útil, no envio e na folha`);
+}
+
 /** O roteiro anexado aberto pela ficha da Festa (#228, #248): a mesma tela da revisão, só para ler, com a lateral à
     direita (a claquete preta com o redator, as Artes, os caminhos e a decupagem), o original e o voltar. */
 async function oAnexadoPelaPauta(navegador, url, tema) {
@@ -619,6 +673,7 @@ async function principal() {
   try {
     for (const tema of esquemasDaRodada()) await aEdicaoPelaPauta(navegador, s.url, s.api, tema);
     await aAutoraPelaPauta(navegador, s.url, s.api);
+    for (const tema of esquemasDaRodada()) await aDecupagemNoCelular(navegador, s.url, tema);
     await peloCardDasProducoes(navegador, s.url);
     for (const tema of esquemasDaRodada()) await noCelular(navegador, s.url, tema);
     for (const tema of esquemasDaRodada()) await oAnexadoPelaPauta(navegador, s.url, tema);
