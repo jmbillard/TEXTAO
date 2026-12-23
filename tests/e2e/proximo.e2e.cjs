@@ -123,6 +123,16 @@ async function principal() {
     await bia.p.waitForSelector('.avisos .aviso:has-text("Ana está revisando este roteiro.")', { timeout: 10000 });
     console.log('ok: a Bia abre o 2 à mão, entra e vê "Ana está revisando este roteiro."');
 
+    // #638: abrir não é revisar, mas mexer é. A Ana, que abriu o 2 sem mexer, sobe a complexidade da arte (o texto da
+    // revisão fica travado): daí em diante as gravações dela assinam, e o servidor a marca como quem revisou (cai se o
+    // "automatico" for sempre)
+    const revisadoPor = async () => (await (await fetch(`${s.api}/roteiros`, { headers: cabecalho(BIA.email) })).json()).find((r) => r.id === 'proximo2')?.revisadoPor ?? null;
+    assert.equal(await revisadoPor(), null, 'a Bia abriu o 2 e ninguém revisou ainda');
+    await ana.p.locator('ol.artes button.cx').first().click();
+    for (let t = Date.now(); !(await revisadoPor()) && Date.now() - t < 15000; ) await ana.p.waitForTimeout(200);
+    assert.deepEqual(await revisadoPor(), { nome: ANA.nome, email: ANA.email }, 'a Ana mexeu no 2: o servidor a marca como quem revisou');
+    console.log('ok: abrir sem mexer não marca ninguém; a Ana mexe no 2 e o servidor a marca como quem revisou');
+
     assert.deepEqual(ana.erros, [], 'erros na página da Ana');
     assert.deepEqual(bia.erros, [], 'erros na página da Bia');
     await ana.ctx.close();
