@@ -24,22 +24,9 @@ export const RABISCOS = [
   'M10 18 C 14 6, 36 2, 50 8 C 63 14, 58 34, 40 38 C 22 42, 4 34, 7 20 C 9 12, 18 7, 28 5',
 ];
 
-/** Os riscos à caneta sob um texto (viewBox 0 0 100 14, pathLength 1): os formatos do convite. */
-export const RISCOS = ['M2 8 C 22 4, 52 5, 97 6 C 70 8, 38 10, 12 11', 'M3 6 C 30 9, 60 4, 98 7', 'M2 7 C 35 4, 70 9, 97 5 C 75 8, 40 9, 20 10'];
-
 /** Os riscos à caneta por cima de um texto riscado, um por linha (mesmo viewBox, o meio em y = 7, de um traço só): a arte
  *  "já existe" na lista e no texto, e a que saiu na comparação. Veja `riscos.ts`. */
 export const RISCOS_DE_LINHA = ['M3 6 C 30 9, 60 4, 98 7', 'M2 7 C 28 5, 62 8.5, 98 5.5', 'M2 6.5 C 25 8.5, 55 4.5, 98 7'];
-
-/** Um risco à mão sob o texto de dentro; `traco` escolhe qual dos riscos. */
-export function Riscado({ children, traco = 0, className = '' }: { children: React.ReactNode; traco?: number; className?: string }) {
-  return (
-    <span className={`riscado ${className}`}>
-      {children}
-      <svg viewBox="0 0 100 14" preserveAspectRatio="none" aria-hidden="true"><path pathLength={1} d={RISCOS[traco % RISCOS.length]} /></svg>
-    </span>
-  );
-}
 
 /** A linha reta (viewBox 0 0 100 14): o risco do Careta, do Retrô 8-bit e do Cyberpunk (#292). */
 const TRACO_RETO = 'M2 7 H98';
@@ -403,10 +390,10 @@ export function AvisoDeSoltar({ texto }: { texto: string }) {
   );
 }
 
-/** Os formatos que o convite aceita, riscados à mão. */
+/** Os formatos que o convite aceita. */
 const Formatos = () => (
   <>
-    <Riscado className="formatos-riscados">.docx, .rtf ou .pdf</Riscado>
+    .docx, .rtf ou .pdf
     <span className="formatos-resto">, quantos quiser de uma vez.</span>
   </>
 );
@@ -461,7 +448,7 @@ export function TextoDaClaquete({ texto, quebras = false }: { texto: string; que
   );
 }
 
-/** O quadro tracejado de arrastar: título que se escreve sozinho, formatos riscados à mão e o colar do Word. */
+/** O quadro tracejado de arrastar: título que se escreve sozinho, os formatos e o colar do Word. */
 export function ConviteDeArrastar({ frases, extra, className = '', escolher }: { frases: string[]; extra: React.ReactNode; className?: string; escolher?: (arquivos: File[]) => void }) {
   const seletor = useSeletorDeArquivos(escolher);
   return (
@@ -485,7 +472,7 @@ export function ConviteDeArrastar({ frases, extra, className = '', escolher }: {
 
 /**
  * A faixa de soltar arquivo (#415: a peça única da Fila e dos Filmes): o ícone cheio, o título parado, a linha de ajuda
- * (com o sublinhado à mão dos formatos) e os botões à direita, na largura de quem a põe. Cada tela passa o título, a
+ * e os botões à direita, na largura de quem a põe. Cada tela passa o título, a
  * ajuda e os botões: o "Escolher…" (`rotuloDoEscolher`) abre o seletor de arquivos, como o clique em qualquer ponto da
  * faixa, e `extra` vem depois dele (o "Colar do Word" da Fila). O soltar fica com a tela (o da janela, com o "Pode
  * soltar"); `soltarAqui` põe a marca `data-soltar-aqui`, que tira o soltar dos roteiros do caminho. Com `progresso`

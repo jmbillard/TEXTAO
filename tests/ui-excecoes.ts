@@ -41,11 +41,12 @@ export const SELETORES_COM_MAIS_DE_TRES_CONHECIDOS: Record<string, ExcecaoDeArqu
 /** Check verde: nenhum hoje. */
 export const CHECKS_VERDES_CONHECIDOS: Record<string, ExcecaoDeArquivo> = {};
 
-/** O `Rabisco` fora da barra do topo: nenhum hoje (as abas de dentro da página ficaram sóbrias). */
+/** O risco à mão fora da barra do topo (o `Rabisco`, o `<svg>` de risco ou traço e o `Riscado` que não é o do texto
+    riscado): só os anotados abaixo. */
 export const RABISCOS_FORA_DO_TOPO_CONHECIDOS: Record<string, ExcecaoDeArquivo> = {
   'src/ui/cena.tsx': { max: 1, motivo: 'a frase à mão da cena de entrada ("Só o admin, aqui", "Quem você vai ser?", "Oi, Convidado!") e das festas: não é tela de trabalho (#635)' },
   'src/ui/FilaZerada.tsx': { max: 1, motivo: 'o risco de "Fila em dia" é o fim da festa da fila zerada, não um destaque de tela (#635)' },
-  'src/ui/pecas.tsx': { max: 1, motivo: 'o sublinhado dos formatos no convite da Fila (#415): a auditoria de 22/12 só tirou o do convite dos Filmes (#635)' },
+  'src/ui/pecas.tsx': { max: 1, motivo: 'o traço sob a opção apontada das SugestoesEmBotoes (#469, #470) é o desenho do Rabisco: peça documentada no catálogo' },
   'src/ui/Filmes.tsx': { max: 1, motivo: 'o X à mão da sessão cancelada na prévia: diz que o filme caiu, como o Riscado, não enfeita título (#635)' },
 };
 

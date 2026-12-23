@@ -145,12 +145,19 @@ export function acharUnhas(arquivo: string, conteudo: string): Achado[] {
 /** Os arquivos da barra do topo, o único lugar do `Rabisco` (o caminho aberto, nos `CaminhosDoTopo`). */
 export const ARQUIVOS_DO_TOPO = ['src/ui/SeletorDeArea.tsx'];
 
-/** O risco à mão fora da barra do topo, pelo `<Rabisco />` ou desenhado direto num `<svg>` de classe `risco` (ou
-    `risco-…`), ou pelo `Riscado` usado de sublinhado nos formatos de um convite (#635): as abas de dentro da página (a `AbaDaLista`, as `AbasDeTexto`) e as telas são sóbrias. */
+/** O risco à mão fora da barra do topo (#635): o `<Rabisco />`; um `<svg>` com classe (em texto ou em template) de
+    risco, rabisco ou traço (`risco`, `risco-titulo`, `sug-traco`); e qualquer `<Riscado>` que não seja o do texto riscado
+    (`Riscado.tsx`, que diz que a coisa está feita ou saiu). As abas de dentro da página (a `AbaDaLista`, as
+    `AbasDeTexto`) e as telas são sóbrias. */
 export function acharRabiscosForaDoTopo(arquivo: string, conteudo: string): Achado[] {
   if (!arquivo.endsWith('.tsx') || ARQUIVOS_DO_TOPO.includes(arquivo)) return [];
   const texto = semComentarios(conteudo, false);
-  return [...texto.matchAll(/<Rabisco\b[^>]*>|<svg\b[^>]*?\sclassName="(?:[^"]*\s)?risco(?:-[\w-]+)?(?:\s[^"]*)?"[^>]*>|<Riscado\b[^>]*?\sclassName="formatos-riscados"[^>]*>/g)].map((m): Achado => ({ tipo: 'rabisco-fora-do-topo', arquivo, linha: texto.slice(0, m.index ?? 0).split('\n').length, trecho: m[0].slice(0, 60) }));
+  const oDoTextoRiscado = /import\s*\{[^}]*\bRiscado\b[^}]*\}\s*from\s*['"][^'"]*\/Riscado['"]/.test(texto);
+  const padroes = [/<Rabisco\b[^>]*>/g, /<svg\b[^>]*?\sclassName=(?:"|\{`)(?:[^"`]*\s)?(?:[\w-]*-)?(?:risco|rabisco|traco)(?![a-z])[^>]*>/g, ...(oDoTextoRiscado ? [] : [/<Riscado\b[^>]*>/g])];
+  return padroes
+    .flatMap((p) => [...texto.matchAll(p)])
+    .map((m): Achado => ({ tipo: 'rabisco-fora-do-topo', arquivo, linha: texto.slice(0, m.index ?? 0).split('\n').length, trecho: m[0].slice(0, 60) }))
+    .sort((a, b) => a.linha - b.linha);
 }
 
 /** Quantos itens tem a lista literal que abre em `texto[inicio]` (`[a, b, c]`): as vírgulas do primeiro nível, sem as

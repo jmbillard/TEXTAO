@@ -47,7 +47,7 @@ describe('as regras de UI (#447)', () => {
   });
 
   it('o número e o texto do app na Inter, nunca na mono (#635): a mono é só claquete, caminho e código', () => {
-    const DO_APP = ['.cfg-turno-h', '.cfg-turno-h .entrada-cad', '.cfg-teams-hora', '.cfg-teams-w-hora input', '.c-entrou', '.cfg-matriz-conta .cfg-papel-conta', '.cfg-num input', '.tour-prog', '.desfazer b', '.gantt-dia', '.gantt-semana', '.cu-tempo-da-chamada', '.sequencia-barra .posicao', '.estatisticas b', '.cfg-ilha', '.cfg-filtro b', '.cfg-eti'];
+    const DO_APP = ['.cfg-turno-h', '.cfg-turno-h .entrada-cad', '.cfg-teams-hora', '.cfg-teams-w-hora input', '.c-entrou', '.cfg-matriz-conta .cfg-papel-conta', '.cfg-num input', '.tour-prog', '.desfazer b', '.gantt-dia', '.gantt-semana', '.cu-tempo-da-chamada', '.sequencia-barra .posicao', '.estatisticas b', '.cfg-ilha', '.cfg-filtro b', '.cfg-eti', '.balao-celular .bf-num', '.cu-praca.sem'];
     const regras = todos.filter((f) => f.nome.endsWith('.css')).flatMap((f) => [...semComentarios(f.conteudo, true).matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ seletor: m[1].trim(), corpo: m[2] })));
     const naMono = DO_APP.filter((s) => regras.some((r) => r.seletor === s && r.corpo.includes('var(--mono)')));
     expect(naMono).toEqual([]);
@@ -169,9 +169,11 @@ export function Abas() {
 }
 `;
     expect(acharRabiscosForaDoTopo('src/ui/Exemplo.tsx', tsx).map((a) => a.linha)).toEqual([3]);
-    // #635: o risco desenhado direto no SVG também conta; o risco reto do `Riscado` (camada-riscos) não
-    const svg = `<svg className="risco" viewBox="0 0 100 14" />\n<svg ref={x} className="risco-titulo" />\n<svg className="camada-riscos" />\n<Riscado className="formatos-riscados">o PDF</Riscado>\n<Riscado className="apagado">antes</Riscado>`;
-    expect(acharRabiscosForaDoTopo('src/ui/Exemplo.tsx', svg).map((a) => a.linha)).toEqual([1, 2, 4]);
+    // #635: o risco desenhado direto no SVG (classe em texto ou em template) e o `Riscado` de enfeite também contam
+    const svg = `<svg className="risco" viewBox="0 0 100 14" />\n<svg ref={x} className="risco-titulo" />\n<svg className="camada-riscos" />\n<svg className={\`sug-traco sub\${reto}\`} />\n<Riscado className="outra">o PDF</Riscado>\n<svg className="tracos" />`;
+    expect(acharRabiscosForaDoTopo('src/ui/Exemplo.tsx', svg).map((a) => a.linha)).toEqual([1, 2, 4, 5]);
+    // o do texto riscado (Riscado.tsx) passa
+    expect(acharRabiscosForaDoTopo('src/ui/Exemplo.tsx', "import { Riscado } from './Riscado';\n<Riscado className=\"apagado\">antes</Riscado>")).toEqual([]);
     expect(acharRabiscosForaDoTopo('src/ui/SeletorDeArea.tsx', tsx)).toEqual([]);
     expect(acharRabiscosForaDoTopo('src/ui/Exemplo.tsx', '<RabiscoGrande />')).toEqual([]);
   });
