@@ -1211,9 +1211,14 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
         )}
 
         {roteiros === null && naoLeu && (
-          <FalhaDaLeitura tentar={() => void carregar()}>
-            Não deu para ler a Fila.
-          </FalhaDaLeitura>
+          <>
+            <FalhaDaLeitura tentar={() => void carregar()}>
+              Não deu para ler a Fila.
+            </FalhaDaLeitura>
+            {/* #638: subir roteiro não depende da leitura: a falha fica no lugar da lista, e a área de soltar continua */}
+            {pode('revisar') && <ConviteCompacto titulo="Chegou roteiro novo?" rotulo="Mandar roteiros" escolher={receberArquivos} extra={<BotaoColarDoWord colar={() => setColando(true)} colando={colando} />} />}
+            {colando && colar}
+          </>
         )}
         {vazio ? (
           <div className="entra-suave">

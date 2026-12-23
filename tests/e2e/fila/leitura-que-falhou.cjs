@@ -2,7 +2,8 @@
 // NODE_PATH=$(npm root -g) PARTE=leitura-que-falhou node tests/e2e/fila.e2e.cjs
 //
 // Com a lista de roteiros respondendo erro, a Fila não é a Fila vazia: no lugar do convite de mandar roteiros, a
-// `FalhaDaLeitura` ("Não deu para ler a Fila." e o "Tentar de novo"). Tentar de novo com o servidor de volta traz a
+// `FalhaDaLeitura` ("Não deu para ler a Fila." e o "Tentar de novo"). Subir roteiro não depende da leitura: a área de
+// soltar compacta, com o "Escolher arquivos", continua (#638). Tentar de novo com o servidor de volta traz a
 // Fila. Sobe o servidor e o Vite como o e2e do tour (banco temporário, dados fictícios, nada sai para a rede).
 process.env.TZ = 'America/Sao_Paulo';
 const assert = require('node:assert/strict');
@@ -33,12 +34,16 @@ async function principal() {
     const falha = p.locator('.falha-da-leitura');
     await falha.waitFor({ timeout: 20000 });
     assert.match(await falha.innerText(), /Não deu para ler a Fila\.\s+Tentar de novo/);
-    assert.equal(await p.locator('.fila-vazia, .convite-compacto').count(), 0, 'sem o convite da Fila vazia');
-    console.log('ok: a Fila que não carregou diz que não leu, com o "Tentar de novo", sem o convite da Fila vazia');
+    assert.equal(await p.locator('.fila-vazia').count(), 0, 'sem o convite da Fila vazia');
+    // #638: a área de soltar fica, com o "Escolher arquivos"
+    assert.equal(await p.locator('.convite-compacto').count(), 1, 'a área de soltar continua');
+    assert.ok(await p.locator('.convite-compacto').getByRole('button', { name: /Escolher arquivos/ }).isVisible(), 'o "Escolher arquivos" à mostra');
+    console.log('ok: a Fila que não carregou diz que não leu, com o "Tentar de novo" e a área de soltar, sem o convite da Fila vazia');
 
     falhar = false;
     await falha.getByRole('button', { name: 'Tentar de novo' }).click();
-    await p.locator('.fila-vazia, .convite-compacto').first().waitFor({ timeout: 20000 });
+    await falha.waitFor({ state: 'detached', timeout: 20000 });
+    await p.locator('.fila-vazia, .lista .convite-compacto').first().waitFor({ timeout: 20000 });
     assert.equal(await falha.count(), 0, 'a falha sai depois da leitura');
     console.log('ok: o "Tentar de novo" lê a Fila');
     assert.deepEqual(erros.filter((e) => !/500/.test(e)), [], 'nenhum erro na página');
