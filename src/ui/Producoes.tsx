@@ -14,7 +14,7 @@ import { pracaNoFiltro, pracasRegistradas } from '../modelo/pracas';
 import type { LinhaDaPauta } from '../modelo/pauta';
 import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { ClaqueteAberta, versoesDaClaqueteNaPauta, type ClaqueteNaTela } from './pecasDaPauta';
-import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, NOME_DO_TAMANHO, PRACAS_ABERTAS_NO_CELULAR, ROTULO_DA_COLUNA, TAMANHOS_DE_INICIO, larguraDasColunas, larguraDaPraca, girarNaPraca, tamanhosDaPraca, proximoTamanho, abertasComOsMeus, abertasNoComeco, quantasCabem, pracasComAsVaziasAbertas, abrirAPraca, blocoDoCard, blocoVazio, cardNaEtapa, comOCard, semOsApagados, siglaDoBloco, diasDaColuna, diaRecolhido, lembrarODia, SECAO_EM_APROVACAO, naFrente, naOrdem, naOrdemDaPilha, ordemComAsAbertas, type CardDaProducao, type BlocoDaPraca, type MedidasDaArea, type ColunaDoBloco, type TamanhoDoCard, type TamanhosDasColunas, type TamanhosDasPracas, type TelaDeProducoes } from '../modelo/producoesPorPraca';
+import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, NOME_DO_TAMANHO, PRACAS_ABERTAS_NO_CELULAR, ROTULO_DA_COLUNA, TAMANHOS_DE_INICIO, larguraDasColunas, larguraDaPraca, girarNaPraca, tamanhosDaPraca, proximoTamanho, abertasComOsMeus, abertasNoComeco, quantasCabem, pracasComAsVaziasAbertas, tamanhosComAsVaziasAbertas, abrirAPraca, blocoDoCard, blocoVazio, cardNaEtapa, comOCard, semOsApagados, siglaDoBloco, diasDaColuna, diaRecolhido, lembrarODia, SECAO_EM_APROVACAO, naFrente, naOrdem, naOrdemDaPilha, ordemComAsAbertas, type CardDaProducao, type BlocoDaPraca, type MedidasDaArea, type ColunaDoBloco, type TamanhoDoCard, type TamanhosDasColunas, type TamanhosDasPracas, type TelaDeProducoes } from '../modelo/producoesPorPraca';
 import { contaAsProntas, oQueFaltava, textoDoQueFaltava } from '../modelo/alteracoes';
 import { criarMudancasNaHora } from '../modelo/mudancasNaHora';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
@@ -1180,7 +1180,8 @@ function BlocoAberto({ b, hoje, acoes, solta, bloco, pedir }: PropsDoBloco) {
                 </BotaoDeIncluir>
               )}
               {/* #440: o tamanho dos cards da coluna, que gira (#457: só nesta praça; só o ícone, o nome no title e no aria-label) */}
-              {bloco.girarTamanho && !finas.includes(k) && <BotaoDoTamanho k={k} tamanho={bloco.tamanhos[k]} girar={bloco.girarTamanho} />}
+              {/* #638: a vazia aberta segue a largura das com cards: o tamanho se escolhe onde há card */}
+              {bloco.girarTamanho && b.colunas[k].length > 0 && <BotaoDoTamanho k={k} tamanho={bloco.tamanhos[k]} girar={bloco.girarTamanho} />}
             </h3>
             {/* as divisórias por dia (#159; #284: em todas as colunas, recolhíveis): na Entrada, o dia em que entrou; em
                 Produzindo, o prazo (ou a exibição); no Entregue, a entrega */}
@@ -1912,6 +1913,9 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
         )
       : [],
   );
+  // #638: na praça com as vazias abertas, a vazia vai até a largura da mais estreita com cards
+  const tamanhosNaTela = (b: BlocoDaPraca): TamanhosDasColunas =>
+    comAsVaziasAbertas.has(b.praca) ? tamanhosComAsVaziasAbertas(colunasFinas(b, { arrasto: null }), tamanhosDoBloco(b.praca)) : tamanhosDoBloco(b.praca);
   const girarTamanho = (praca: string, k: ColunaDoBloco) => {
     const n = girarNaPraca(tamanhosLembrados, praca, k);
     setTamanhos(n);
@@ -2044,7 +2048,7 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
         vazio: blocoVazio(b),
         diaRecolhido: (k, dia) => recolhidoNoDia(b.praca, k, dia),
         alternarDia: (k, dia) => alternarDia(b.praca, k, dia),
-        tamanhos: tamanhosDoBloco(b.praca),
+        tamanhos: tamanhosNaTela(b),
         girarTamanho: noCelular ? null : (k) => girarTamanho(b.praca, k),
         vaziasAbertas: comAsVaziasAbertas.has(b.praca),
       }}
@@ -2243,7 +2247,7 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
               // #239: o mínimo de cada bloco aberto vem das colunas dele (as largas e as finas); passou da largura, a área rola.
               // #284: as recolhidas numa coluna só, à esquerda
               // #317: com os filtros escondendo tudo, o aviso ocupa o lugar das abertas, ao lado da pilha
-              style={{ gridTemplateColumns: [...(pilha.length ? ['var(--bloco-recolhido)'] : []), ...blocosAbertos.map((b) => larguraDaPraca(colunasFinas(b, solta, comAsVaziasAbertas.has(b.praca)), tamanhosDoBloco(b.praca))), ...(avisoDosFiltros ? ['minmax(0, 1fr)'] : [])].join(' ') }}
+              style={{ gridTemplateColumns: [...(pilha.length ? ['var(--bloco-recolhido)'] : []), ...blocosAbertos.map((b) => larguraDaPraca(colunasFinas(b, solta, comAsVaziasAbertas.has(b.praca)), tamanhosNaTela(b))), ...(avisoDosFiltros ? ['minmax(0, 1fr)'] : [])].join(' ') }}
             >
               {pilha.length > 0 && (
                 <div className="prod-pilha" aria-label="As praças recolhidas">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHAVE_DOS_TAMANHOS_POR_PRACA, tamanhosDasPracasDe, tamanhosDaPraca, girarNaPraca, recusaDosTamanhosPorPraca, LARGURA_DO_TAMANHO, larguraDasColunas, larguraDaPraca, CHAVE_DAS_COMPACTAS, CHAVE_DOS_TAMANHOS, PRACAS_ABERTAS_NO_CELULAR, TAMANHOS_DE_INICIO, girarOTamanho, proximoTamanho, recusaDasCompactas, recusaDosTamanhos, tamanhosDe, COLUNAS_DO_BLOCO, blocoVazio, chaveDoDia, diaRecolhido, diasDaColuna, diasDe, lembrarODia, naFrente, naOrdemDaPilha, ordemComAsAbertas, recusaDosDias, abertasComOsMeus, abertasNoComeco, quantasCabem, pracasComAsVaziasAbertas, abrirAPraca, diasDoEntregue, moverAPraca, naOrdem, ordemDe, type CardDaProducao } from '../src/modelo/producoesPorPraca.ts';
+import { CHAVE_DOS_TAMANHOS_POR_PRACA, tamanhosDasPracasDe, tamanhosDaPraca, girarNaPraca, recusaDosTamanhosPorPraca, LARGURA_DO_TAMANHO, larguraDasColunas, larguraDaPraca, CHAVE_DAS_COMPACTAS, CHAVE_DOS_TAMANHOS, PRACAS_ABERTAS_NO_CELULAR, TAMANHOS_DE_INICIO, girarOTamanho, proximoTamanho, recusaDasCompactas, recusaDosTamanhos, tamanhosDe, COLUNAS_DO_BLOCO, blocoVazio, chaveDoDia, diaRecolhido, diasDaColuna, diasDe, lembrarODia, naFrente, naOrdemDaPilha, ordemComAsAbertas, recusaDosDias, abertasComOsMeus, abertasNoComeco, quantasCabem, pracasComAsVaziasAbertas, tamanhosComAsVaziasAbertas, abrirAPraca, diasDoEntregue, moverAPraca, naOrdem, ordemDe, type CardDaProducao } from '../src/modelo/producoesPorPraca.ts';
 
 /* A tela de produções (#159): as praças abertas (#412: todas no computador; no celular, no máximo 3), a ordem das praças
    arrumada arrastando, as colunas compactas e o Entregue com as divisórias por dia. A regra é pura; a tela só desenha. */
@@ -74,17 +74,31 @@ describe('as praças abertas (#412: todas no computador; no celular, no máximo 
     const medidas = { coluna: { compacto: 170, medio: 260, completo: 340 }, fina: 34, porDentro: 22, vao: 12, pilha: 64 };
     const sp = { praca: 'SP', vazias: ['produzindo', 'entregue'] as const, tamanhos: TAMANHOS_DE_INICIO };
     const rj = { praca: 'RJ', vazias: ['entregue'] as const, tamanhos: TAMANHOS_DE_INICIO };
-    // a 1392 px, com a pilha ao lado: o SP inteiro (260 + 340 + 170 + 22 = 792, mais a pilha e o vão: 868) cabe
+    // a 1392 px, com a pilha ao lado: o SP inteiro (260 + 260 + 170 + 22 = 712, a Produzindo vazia na largura da Entrada,
+    // #638; mais a pilha e o vão: 788) cabe
     expect(pracasComAsVaziasAbertas(1392, [sp], { ...medidas })).toEqual(['SP']);
     // a 700 px, não: a tira fica para o que não cabe
     expect(pracasComAsVaziasAbertas(700, [sp], medidas)).toEqual([]);
-    // duas praças: o SP aberto (868) e o RJ com a Entregue fina (260 + 340 + 34 + 22 + 12 = 668) somam 1536; abre só o SP
-    expect(pracasComAsVaziasAbertas(1600, [sp, rj], medidas)).toEqual(['SP']);
-    expect(pracasComAsVaziasAbertas(1800, [sp, rj], medidas)).toEqual(['SP', 'RJ']);
+    // duas praças: o SP aberto (788) e o RJ com a Entregue fina (260 + 340 + 34 + 22 + 12 = 668) somam 1456; o RJ aberto
+    // põe mais 136 (a Entregue no compacto): 1592
+    expect(pracasComAsVaziasAbertas(1500, [sp, rj], medidas)).toEqual(['SP']);
+    expect(pracasComAsVaziasAbertas(1600, [sp, rj], medidas)).toEqual(['SP', 'RJ']);
     // a praça sem coluna vazia não entra na lista
     expect(pracasComAsVaziasAbertas(1800, [{ ...rj, vazias: [] }], medidas)).toEqual([]);
     // sem a pilha (nenhuma recolhida), sem a largura dela
-    expect(pracasComAsVaziasAbertas(792, [sp], { ...medidas, pilha: 0 })).toEqual(['SP']);
+    expect(pracasComAsVaziasAbertas(712, [sp], { ...medidas, pilha: 0 })).toEqual(['SP']);
+    expect(pracasComAsVaziasAbertas(711, [sp], { ...medidas, pilha: 0 })).toEqual([]);
+  });
+
+  it('#638: a coluna vazia aberta não fica mais larga que a mais estreita das colunas com cards', () => {
+    // a Produzindo vazia (completo) desce para o médio da Entrada; a Entregue vazia (compacto) fica
+    expect(tamanhosComAsVaziasAbertas(['produzindo', 'entregue'], TAMANHOS_DE_INICIO)).toEqual({ entrada: 'medio', produzindo: 'medio', entregue: 'compacto' });
+    // com a Entregue compacta com cards, a vazia vai ao compacto
+    expect(tamanhosComAsVaziasAbertas(['produzindo'], { entrada: 'completo', produzindo: 'completo', entregue: 'compacto' })).toEqual({ entrada: 'completo', produzindo: 'compacto', entregue: 'compacto' });
+    // a vazia mais estreita fica como está, e as colunas com cards não mudam
+    expect(tamanhosComAsVaziasAbertas(['entrada'], { entrada: 'compacto', produzindo: 'completo', entregue: 'completo' })).toEqual({ entrada: 'compacto', produzindo: 'completo', entregue: 'completo' });
+    // sem vazia, nada muda
+    expect(tamanhosComAsVaziasAbertas([], TAMANHOS_DE_INICIO)).toEqual(TAMANHOS_DE_INICIO);
   });
 
   it('#412: no computador, abrir mais uma não fecha nenhuma; no celular, abrir a quarta fecha a aberta há mais tempo', () => {
