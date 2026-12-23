@@ -924,23 +924,27 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 @media (max-width: 1000px) { .barra-topo .perfil-nome { display: none; } .barra-topo .perfil-botao:not(.falta) { padding: 0 5px; } }
 /* #638: de 601 a 760 px, com os seis caminhos da coordenação, a barra aperta os vãos (o recuo fica, alinhado com a
    página), e nada passa da janela. A dica escondida de um caminho perto da borda não alarga a página (o clip corta só
-   de lado; o menu e a dica que descem continuam à vista) */
+   de lado; o menu e a dica que descem continuam à vista). #639: o "Ver como" fica a 4 px do logo com qualquer vão (o
+   recuo negativo do `.caminho-area` é do vão de 16 px), e o botão dele aperta os lados */
 @media (min-width: 601px) and (max-width: 760px) {
-  .barra-topo { gap: 6px; overflow-x: clip; }
+  .barra-topo { --vao-da-barra: 6px; gap: var(--vao-da-barra); overflow-x: clip; }
+  .barra-topo .caminho-area { margin-left: calc(4px - var(--vao-da-barra)); }
+  .barra-topo .seletor-area { padding-inline: 3px; }
   .barra-topo .caminhos-do-topo { margin-left: 0; }
   .barra-topo .caminhos-do-topo > a { padding-inline: 6px; }
 }
 /* até 680 px, com o caminho aberto mais longo (Campanhas) e o menu "Ver como", o logo diminui e os vãos apertam mais */
 @media (min-width: 601px) and (max-width: 680px) {
-  .barra-topo { gap: 4px; }
+  .barra-topo { --vao-da-barra: 4px; }
   .barra-topo .bib-marca .logo-app { font-size: 22px; }
   .barra-topo .caminhos-do-topo { gap: 0; }
   .barra-topo .caminhos-do-topo > a { padding-inline: 4px; }
 }
 /* até 620 px, a Chefe em Campanhas (o "Ver como" e o caminho aberto mais longo) ainda encostava o perfil na borda, e o clip
-   cortava o contorno do foco dele: os vãos da barra apertam mais (os caminhos já estão na largura mínima) */
+   cortava o contorno do foco dele: os vãos da barra apertam mais, e cada caminho fechado perde 2 px de largura */
 @media (min-width: 601px) and (max-width: 620px) {
-  .barra-topo { gap: 2px; }
+  .barra-topo { --vao-da-barra: 2px; }
+  .barra-topo .caminhos-do-topo > a { min-width: 42px; }
 }
 
 .etiqueta-lista { margin-left: 8px; padding: 0 7px; border-radius: 9px; background: var(--neutro); color: var(--tinta2); font-size: 11.5px; font-weight: 500; white-space: nowrap; }
