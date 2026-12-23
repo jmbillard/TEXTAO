@@ -46,9 +46,12 @@ function useColunasQueDeslizam(arranjo: RefObject<HTMLDivElement | null>) {
     const conferir = () => {
       const agora = ler();
       const mesmaJanela = agora.largura === antes.largura;
+      // só a troca do número de colunas desliza: o bloco que cresce numa coluna empurra os de baixo como sempre
+      const colunas = (onde: DOMRect[]) => onde.filter((r) => r.width).length;
+      const trocou = colunas(agora.onde) !== colunas(antes.onde);
       const de = antes.onde;
       antes = agora;
-      if (!mesmaJanela || semMovimento()) return;
+      if (!mesmaJanela || !trocou || semMovimento()) return;
       pilhas().forEach((p, i) => {
         const a = de[i];
         const b = agora.onde[i];
