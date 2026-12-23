@@ -55,11 +55,18 @@ async function conferir(b, s, reduzido) {
   const vao = await grupo.evaluate((g) => g.querySelector('.ligar-sug').getBoundingClientRect().left - g.querySelector('small').getBoundingClientRect().right);
   assert.ok(vao >= 3, `um vão entre a pergunta e o fundo da primeira opção (${vao} px)`);
   // (b) o hover leva o fundo para o G5
+  // #638: as transições que começam são anotadas (o transitionrun) e lidas depois de acabar: ler a animação em curso
+  // logo depois do hover falhava com a máquina carregada, quando ela já tinha terminado
+  await op.nth(2).evaluate((e) => {
+    e.transicoesVistas = [];
+    e.addEventListener('transitionrun', (ev) => e.transicoesVistas.push(ev.propertyName));
+  });
   await op.nth(2).hover();
-  const transicoes = await op.nth(2).evaluate((e) => e.getAnimations().map((a) => a.transitionProperty).filter(Boolean));
-  if (reduzido) assert.deepEqual(transicoes, [], 'no movimento reduzido, a troca é direta');
-  else assert.ok(transicoes.includes('background-color'), `o fundo chega com a transição (${transicoes})`);
   await p.waitForTimeout(600);
+  const transicoes = await op.nth(2).evaluate((e) => e.transicoesVistas);
+  // (no movimento reduzido, a regra geral ainda dispara o `color` em 0,01 ms: o que conta é o fundo não andar)
+  if (reduzido) assert.ok(!transicoes.includes('background-color'), `no movimento reduzido, o fundo troca direto (${transicoes})`);
+  else assert.ok(transicoes.includes('background-color'), `o fundo chega com a transição (${transicoes})`);
   const noG5 = await opcoes(grupo);
   assert.deepEqual(noG5.map((o) => o.alvo), [false, false, true], 'no hover, o alvo é o G5');
   assert.equal(noG5[2].fundo, parado[1].fundo, 'o G5 com o mesmo fundo da escolhida de antes');
