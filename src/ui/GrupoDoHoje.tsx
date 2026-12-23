@@ -1,6 +1,8 @@
-import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { msDoToken } from './msDoToken';
 import { semMovimento } from './util';
+import { SUAVE } from './cena';
+import { DURACAO_VAGA, MAX_ANIMADAS } from './vagas';
 import { CabecaQueRecolhe, Dobra } from './ArtesQueRecolhem';
 import type { NomeIcone } from './icones';
 import { Conta } from './pecas';
@@ -77,6 +79,27 @@ function useColunasQueDeslizam(arranjo: RefObject<HTMLDivElement | null>) {
 /** O recolher do grupo: a escolha da pessoa (a mesma dos blocos do Hoje, #333). */
 type Recolhe = { recolhido: boolean; alternar: () => void };
 
+/* Mais linhas mudando de uma vez do que as `Vagas` animam (a busca do Hoje apagada, #639): o corpo vai da altura velha
+   à nova numa animação só, e os blocos de baixo deslizam com ele, sem uma vaga por linha. A conta é a das `Vagas`
+   (quem entrou mais quem saiu), fora o vazio. */
+function useAlturaNaTrocaGrande(corpo: RefObject<HTMLDivElement | null>) {
+  const linhas = (el: HTMLElement) => new Set(el.querySelectorAll('.vaga-y:not(.saindo):not(:has(> .vaga-dentro > .vazio-a-mao))'));
+  const el = corpo.current;
+  const antes = el && !semMovimento() ? { altura: el.offsetHeight, linhas: linhas(el) } : null;
+  useLayoutEffect(() => {
+    const el = corpo.current;
+    if (!antes || !el) return;
+    const agora = linhas(el);
+    const ficaram = [...agora].filter((v) => antes.linhas.has(v)).length;
+    if (antes.linhas.size + agora.size - 2 * ficaram <= MAX_ANIMADAS) return;
+    // a altura de chegada, com as vagas do vazio já abertas ou fechadas
+    let altura = el.offsetHeight;
+    for (const v of el.querySelectorAll<HTMLElement>('.vaga-y.saindo')) altura -= v.offsetHeight;
+    for (const v of el.querySelectorAll<HTMLElement>('.vaga-y.entrando')) altura += v.firstElementChild!.scrollHeight - v.offsetHeight;
+    el.animate([{ height: `${antes.altura}px`, overflow: 'clip' }, { height: `${altura}px`, overflow: 'clip' }], { duration: DURACAO_VAGA, easing: SUAVE });
+  });
+}
+
 /**
  * Um grupo do arranjo: o título com o ícone, o da Agenda (`TituloDaAgenda`), o que vem ao lado dele (`sub`: o turno da
  * Minha pauta, o dia de Amanhã) e a `Conta` (`n`, e o `rotulo` dela para o leitor de tela; sem `n`, sem Conta), e o
@@ -92,7 +115,9 @@ type RecolheEVazio = { recolhe: Recolhe; vazio?: string } | { recolhe?: undefine
 
 export function GrupoDoHoje({ id, titulo, sub, n, rotulo, icone, recolhe, vazio, corpo, children }: { id: string; titulo: string; sub?: string; n?: number; rotulo?: string; icone: NomeIcone; corpo: 'linhas' | 'cards'; children: ReactNode } & RecolheEVazio) {
   const idDoTitulo = `hoje-grupo-${id}`;
-  const dentro = <div className={`hoje-grupo-corpo ${corpo === 'linhas' ? 'em-linhas' : 'em-cards'}`}>{children}</div>;
+  const corpoRef = useRef<HTMLDivElement>(null);
+  useAlturaNaTrocaGrande(corpoRef);
+  const dentro = <div ref={corpoRef} className={`hoje-grupo-corpo ${corpo === 'linhas' ? 'em-linhas' : 'em-cards'}`}>{children}</div>;
   const linha = vazio !== undefined;
   const recolhido = linha || !!recolhe?.recolhido;
   return (

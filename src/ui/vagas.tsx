@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useReducer, useRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useReducer, useRef, type ReactNode, type RefObject } from 'react';
 import { semMovimento } from './util';
 import { SUAVE } from './cena';
 
@@ -8,11 +8,7 @@ import { SUAVE } from './cena';
    dezenas de vagas e o navegador também não. */
 
 export const DURACAO_VAGA = 280;
-const MAX_ANIMADAS = 12;
-
-/** Ligado, tudo o que estiver dentro abre e fecha as vagas por muitas que sejam. É para a mudança grande que precisa
-    animar mesmo: a busca apagada no Hoje, em que o bloco cresce e os vizinhos não podem saltar (#639). */
-export const VagasSemTeto = createContext(false);
+export const MAX_ANIMADAS = 12;
 
 type Estado = '' | 'entrando' | 'saindo';
 export interface ItemVaga<T> {
@@ -25,7 +21,6 @@ export interface ItemVaga<T> {
     porque deslizam de um lugar para o outro (useDeslize). */
 export function useVagas<T>(itens: readonly T[], chave: (x: T) => string, deslizam?: ReadonlySet<string>): ItemVaga<T>[] {
   const [, tique] = useReducer((n: number) => n + 1, 0);
-  const semTeto = useContext(VagasSemTeto);
   const exibidos = useRef<{ k: string; item: T }[]>([]);
   const saindoDesde = useRef(new Map<string, number>());
   const entrou = useRef(new Set<string>());
@@ -39,7 +34,7 @@ export function useVagas<T>(itens: readonly T[], chave: (x: T) => string, desliz
   const desliza = (k: string) => !!deslizam?.has(k);
   const novos = lista.filter((x) => !conhecidos.has(x.k) && !desliza(x.k)).length;
   const sairiam = anteriores.filter((x) => !vivos.has(x.k) && !desliza(x.k)).length;
-  const animar = montado.current && (semTeto || novos + sairiam <= MAX_ANIMADAS);
+  const animar = montado.current && novos + sairiam <= MAX_ANIMADAS;
 
   if (animar) {
     // quem saiu fica onde estava: logo depois do vizinho de cima que ainda aparece
