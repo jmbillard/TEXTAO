@@ -2694,6 +2694,13 @@ html.com-cursor-meu { min-height: 100%; }
   transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave);
 }
 .sugestoes-em-botoes .ligar-sug[data-alvo] { background: color-mix(in srgb, var(--tinta) 9%, transparent); }
+/* a escolhida também no peso e no tom (como a PilulaDeFiltro ligada), mesmo com o fundo em outra opção; a largura do
+   negrito fica reservada em todas (o ::before escondido), para nada se mexer quando a escolha muda */
+.sugestoes-em-botoes .ligar-sug { display: inline-flex; flex-direction: column; align-items: center; }
+.sugestoes-em-botoes .ligar-sug::before { content: attr(data-nome); order: 1; font-weight: 700; height: 0; overflow: hidden; visibility: hidden; }
+.sugestoes-em-botoes .ligar-sug[aria-pressed='true'] { font-weight: 700; color: var(--ultra-tinta); }
+/* o fundo da primeira opção não encosta na pergunta: a margem negativa do recuo sai desse lado */
+.sugestoes-em-botoes small + .ligar-sug { margin-left: 4px; }
 @media (prefers-reduced-motion: reduce) { .sugestoes-em-botoes .ligar-sug { transition: none; } }
 .ligar-a { position: relative; }
 .ligar-a .menu-ligar { position: absolute; right: 0; top: calc(100% + 6px); left: auto; z-index: 40; width: 260px; }

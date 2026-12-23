@@ -3,9 +3,10 @@
 // Em `SugestoesEmBotoes` ("SP? RJ?"), a opção do alvo (a do hover ou do foco, ou a escolhida) ganha o fundo suave das
 // outras escolhas do app; o traço à mão de antes (#469, #470) saiu, porque o risco à mão fica só na barra do topo.
 // Confere, na Vitrine:
-// (a) parado, só a escolhida (RJ) tem o fundo, e nenhum traço desenhado na peça;
-// (b) no hover de outra opção, o fundo passa para ela (a escolhida fica sem), com a transição do fundo; no movimento
-//     reduzido, a troca é direta;
+// (a) parado, só a escolhida (RJ) tem o fundo, nenhum traço desenhado na peça, e o fundo da primeira opção não encosta
+//     na pergunta;
+// (b) no hover de outra opção, o fundo passa para ela (a escolhida fica sem, e segue no peso e no tom mais fortes), com a
+//     transição do fundo; no movimento reduzido, a troca é direta;
 // (c) as opções não se mexem quando o fundo troca de lugar;
 // (d) sem o hover, o fundo volta para a escolhida;
 // (e) as etiquetas "novo" e "mudou" da Vitrine têm o canto quase reto de 3 px (o `--raio-etiqueta`, #470).
@@ -29,7 +30,8 @@ const opcoes = (grupo) =>
   grupo.evaluate((g) =>
     [...g.querySelectorAll('.ligar-sug')].map((b) => {
       const r = b.getBoundingClientRect();
-      return { nome: b.textContent, alvo: b.hasAttribute('data-alvo'), fundo: getComputedStyle(b).backgroundColor, caixa: [r.left, r.top, r.width, r.height].map(Math.round).join(',') };
+      const c = getComputedStyle(b);
+      return { nome: b.textContent, alvo: b.hasAttribute('data-alvo'), fundo: c.backgroundColor, peso: c.fontWeight, cor: c.color, caixa: [r.left, r.top, r.width, r.height].map(Math.round).join(',') };
     }),
   );
 
@@ -49,6 +51,9 @@ async function conferir(b, s, reduzido) {
   assert.notEqual(parado[1].fundo, TRANSPARENTE, 'a escolhida com o fundo suave');
   assert.ok(parado[0].fundo === TRANSPARENTE && parado[2].fundo === TRANSPARENTE, 'as outras sem fundo');
   assert.equal(await grupo.locator('svg').count(), 0, 'nenhum traço desenhado nas sugestões');
+  // R635-7: o fundo da primeira opção não encosta no "?" da pergunta
+  const vao = await grupo.evaluate((g) => g.querySelector('.ligar-sug').getBoundingClientRect().left - g.querySelector('small').getBoundingClientRect().right);
+  assert.ok(vao >= 3, `um vão entre a pergunta e o fundo da primeira opção (${vao} px)`);
   // (b) o hover leva o fundo para o G5
   await op.nth(2).hover();
   const transicoes = await op.nth(2).evaluate((e) => e.getAnimations().map((a) => a.transitionProperty).filter(Boolean));
@@ -59,6 +64,9 @@ async function conferir(b, s, reduzido) {
   assert.deepEqual(noG5.map((o) => o.alvo), [false, false, true], 'no hover, o alvo é o G5');
   assert.equal(noG5[2].fundo, parado[1].fundo, 'o G5 com o mesmo fundo da escolhida de antes');
   assert.equal(noG5[1].fundo, TRANSPARENTE, 'o RJ fica sem fundo enquanto o G5 está apontado');
+  // R635-6: a escolhida se distingue também sem o fundo, no peso e no tom (como a PilulaDeFiltro ligada)
+  assert.ok(Number(noG5[1].peso) > Number(noG5[0].peso), `sem o fundo, a escolhida no peso maior (${noG5[1].peso} contra ${noG5[0].peso})`);
+  assert.notEqual(noG5[1].cor, noG5[0].cor, 'sem o fundo, a escolhida no tom mais forte que a outra parada (SP)');
   // (c) nada se mexe
   assert.deepEqual(noG5.map((o) => o.caixa), parado.map((o) => o.caixa), 'as opções não se mexem');
   // (d) sem o hover, volta à escolhida

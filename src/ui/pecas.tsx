@@ -731,8 +731,9 @@ export type DadosClaquete = Pick<Meta, 'claquete' | 'redator' | 'dataExibicao'> 
 /** As sugestões como botões, com o "?" ("TERRA?", "26/12?"): a pergunta pequena (opcional) e um botão por opção; um
     toque escolhe. A peça da pergunta da key em conflito (#220) e das leituras da data a confirmar (#346). #638: a opção
     do alvo (a do hover ou do foco, ou a `escolhida`) ganha o fundo suave das outras escolhas do app (o da PilulaDeFiltro
-    `suave`), que passa de uma opção para a outra em `--rapido`; sem alvo, nenhuma. O traço à mão de antes (#469, #470)
-    saiu: o risco à mão fica só na barra do topo. */
+    `suave`), que passa de uma opção para a outra em `--rapido`; sem alvo, nenhuma. A `escolhida` fica também no negrito
+    e no tom mais forte, mesmo com o fundo em outra opção. O traço à mão de antes (#469, #470) saiu: o risco à mão fica
+    só na barra do topo. */
 export function SugestoesEmBotoes({ rotulo, pergunta, opcoes, escolher, escolhida, className = '' }: { rotulo: string; pergunta?: string; opcoes: readonly { valor: string; nome: string; dica?: string }[]; escolher: (valor: string) => void; escolhida?: string; className?: string }) {
   const [hover, setHover] = useState<string | null>(null);
   const [foco, setFoco] = useState<string | null>(null);
@@ -747,6 +748,7 @@ export function SugestoesEmBotoes({ rotulo, pergunta, opcoes, escolher, escolhid
           type="button"
           className="ligar-sug"
           data-valor={o.valor}
+          data-nome={`${o.nome}?`}
           data-alvo={alvo === o.valor || undefined}
           aria-pressed={escolhida === undefined ? undefined : escolhida === o.valor}
           title={o.dica}
