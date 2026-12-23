@@ -801,9 +801,7 @@ function PreviaAberta({
           title={
             soVe ??
             (!envioLigado
-              ? souAdministrador()
-                ? `O envio está desligado: falta ${previa.envio?.faltando.join(", ")}`
-                : "O envio ainda não está ligado. Fale com o administrador."
+              ? envioDesligado(previa.envio)
               : undefined)
           }
           aria-expanded={!!resumo}
@@ -1340,6 +1338,10 @@ export const PREVIA_QUE_JA_ESTAVA = "Esta prévia já estava aqui: abri a que j�
 
 /** Quem não tem a permissão "Revisar e enviar filmes" vê a prévia, mas não corrige nem envia (V23): o motivo, ou
     undefined para quem pode. */
+/** Por que o envio está desligado: o administrador lê o que falta; os outros, o que fazer (#627). */
+export const envioDesligado = (envio: Previa["envio"]) =>
+  souAdministrador() && envio?.faltando.length ? `O envio está desligado: falta ${envio.faltando.join(", ")}` : "O envio ainda não está ligado. Fale com o administrador.";
+
 export const soVeAPrevia = () => (pode("filmes") ? undefined : "Sem a permissão “Revisar e enviar filmes”, você só vê a prévia");
 
 /** O ano do filme no card: o que a conferência achou ou o lido. */

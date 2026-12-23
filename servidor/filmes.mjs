@@ -1088,7 +1088,7 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
    * @returns { enviando: quantos foram, rodada }
    */
   async function enviar(id, eu) {
-    if (!lado.envio.ligado) return { erro: `O envio está desligado: falta ${lado.envio.faltando.join(', ')}.`, status: 503 };
+    if (!lado.envio.ligado) return { erro: `O envio está desligado: falta ${lado.envio.faltando.join(', ')}.`, status: 503, desligada: true };
     const p = await abrir(id);
     if (!p) return { erro: 'Prévia não encontrada.', status: 404 };
     const prontos = p.paginas.flatMap((g) =>

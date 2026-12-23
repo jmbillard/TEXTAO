@@ -807,13 +807,23 @@ describe('aba Filmes: o envio', () => {
     expect(falsos.pedidos.slice(antes)).toEqual([]);
   });
 
-  it('sem a lista dos filmes no Trello, o envio fica desligado e diz o que falta', async () => {
+  it('sem a lista dos filmes no Trello, o envio fica desligado e diz ao administrador o que falta', async () => {
     const { TRELLO_LISTA_FILMES: _, ...semLista } = ENVIO;
-    const { enviar, api, id, falsos } = await paraEnviar([{ titulo: 'DESPEDIDA EM GRANDE ESTILO', ano_de_producao: 2017 }], { filmes: [DESPEDIDA] }, {}, semLista);
+    const { enviar, api, id, falsos } = await paraEnviar([{ titulo: 'DESPEDIDA EM GRANDE ESTILO', ano_de_producao: 2017 }], { filmes: [DESPEDIDA] }, {}, { ...semLista, CADASTRO_ADMINS: 'ana.lima@empresa.com' });
     const r = await enviar();
     expect(r.status).toBe(503);
     expect((await r.json()).erro).toMatch(/TRELLO_LISTA_FILMES/);
     expect((await (await api(`/api/filmes/previas/${id}`)).json()).envio).toEqual({ ligado: false, faltando: ['TRELLO_LISTA_FILMES'] });
+    expect(falsos.pedidos).toEqual([]);
+  });
+
+  it('o envio desligado, para quem não é administrador: o que fazer, sem nome de variável (#638)', async () => {
+    const { TRELLO_LISTA_FILMES: _, ...semLista } = ENVIO;
+    const { enviar, api, id, falsos } = await paraEnviar([{ titulo: 'DESPEDIDA EM GRANDE ESTILO', ano_de_producao: 2017 }], { filmes: [DESPEDIDA] }, {}, { ...semLista, CADASTRO_ADMINS: 'chefe@empresa.com' });
+    const r = await enviar();
+    expect(r.status).toBe(503);
+    expect(await r.json()).toEqual({ erro: 'O envio ainda não está ligado. Fale com o administrador.', desligada: true });
+    expect((await (await api(`/api/filmes/previas/${id}`)).json()).envio).toEqual({ ligado: false, faltando: [] });
     expect(falsos.pedidos).toEqual([]);
   });
 

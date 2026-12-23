@@ -1,7 +1,7 @@
 import { imagemDaPagina, type Previa } from '../dados/armazenamento';
 import { telaFinal, type FilmeNaSequencia } from '../filmes/sequencia';
 import { CARD_NAO_CRIADO } from '../filmes/criacaoDosCards';
-import { anotacao, soVeAPrevia } from './Filmes';
+import { anotacao, envioDesligado, soVeAPrevia } from './Filmes';
 import './resumoDoEnvio.css';
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
@@ -108,7 +108,7 @@ export function ResumoDoEnvio({
       </div>
       <div className="sf-enviar">
         {!ligado ? (
-          <p className="sf-dica">O envio está desligado: falta {envio?.faltando.join(', ')}</p>
+          <p className="sf-dica">{envioDesligado(envio)}</p>
         ) : (
           fim.pergunta > 0 && (
             <p className="sf-dica">{fim.pergunta === 1 ? 'O filme com pergunta fica' : 'Os filmes com pergunta ficam'} para o próximo Criar cards.</p>

@@ -6293,6 +6293,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const envio = /^\/api\/filmes\/previas\/([\w-]{6,80})\/enviar$/.exec(caminho);
     if (envio && req.method === 'POST') {
       const r = await filmes.enviar(envio[1], eu);
+      if (r.desligada) return filmesDesligados(res, eu, r.erro, 'O envio ainda não está ligado.');
       if (r.erro) return json(res, r.status ?? 400, { erro: r.erro });
       if (r.enviando) console.log(`[filmes] ${eu.email} mandou ${r.enviando} ${r.enviando === 1 ? 'filme' : 'filmes'} para o Trello`);
       return json(res, 200, r);
@@ -6300,7 +6301,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const umaPrevia = /^\/api\/filmes\/previas\/([\w-]{6,80})$/.exec(caminho);
     if (umaPrevia && req.method === 'GET') {
       const p = await filmes.abrir(umaPrevia[1]);
-      return p ? json(res, 200, p) : json(res, 404, { erro: 'Prévia não encontrada.' });
+      if (!p) return json(res, 404, { erro: 'Prévia não encontrada.' });
+      // o que falta no envio é nome de variável: só o administrador lê (#627)
+      return json(res, 200, pode(eu, 'configuracao') ? p : { ...p, envio: { ...p.envio, faltando: [] } });
     }
     return json(res, 404, { erro: 'Não encontrado.' });
   }
