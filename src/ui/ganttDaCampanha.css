@@ -24,7 +24,7 @@
 .gantt-mapa-hoje { position: absolute; top: -6px; bottom: -13px; width: 2px; margin-left: -1px; background: var(--ultra); }
 /* a data tem o fundo do mapa: a linha de hoje passa por trás dela, sem riscar; as duas param 1 px acima do fim do mapa,
    para o fundo da data não cobrir a borda (#634) */
-.gantt-mapa-sem { position: absolute; bottom: -13px; margin-left: -2px; padding: 0 2px 1px; border-radius: 3px; background: var(--fundo-do-mapa); font: 500 9.5px var(--mono); color: var(--tinta3); white-space: nowrap; }
+.gantt-mapa-sem { position: absolute; bottom: -13px; margin-left: -2px; padding: 0 2px 1px; border-radius: 3px; background: var(--fundo-do-mapa); font: 600 9.5px var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta3); white-space: nowrap; }
 .gantt-mapa-janela { position: absolute; top: 2px; bottom: 2px; border-radius: 8px; box-shadow: inset 0 0 0 1.5px var(--tinta2); background: color-mix(in srgb, var(--tinta) 5%, transparent); pointer-events: none; transition: left 0.08s linear; }
 
 /* ---------- a grade: a rolagem de lado num filho de dentro ---------- */
@@ -38,13 +38,13 @@
 .gantt-canto { grid-row: 1 / span 2; grid-column: 1; position: sticky; left: 0; z-index: 5; display: flex; align-items: flex-end; padding: 0 14px 8px 16px; background: var(--papel); box-shadow: 1px 0 0 var(--regua); font: 600 10.5px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); }
 .gantt-mes { grid-row: 1; min-width: 0; padding: 8px 0 0; font: 600 10.5px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); white-space: nowrap; }
 .gantt-mes > span { position: sticky; left: calc(var(--nome) + 6px); padding-left: 5px; }
-.gantt-dia { grid-row: 2; position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 2px 0 7px; font: 500 12px/1.2 var(--mono); color: var(--tinta2); font-variant-numeric: tabular-nums; }
+.gantt-dia { grid-row: 2; position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 2px 0 7px; font: 600 12px/1.2 var(--sans); color: var(--tinta2); font-variant-numeric: tabular-nums; }
 .gantt-dia i { font: 600 9.5px var(--sans); font-style: normal; text-transform: uppercase; color: var(--tinta3); }
 .gantt-dia.fds { color: var(--tinta3); }
 .gantt-dia.hoje span { padding: 0 4px; border-radius: 5px; background: var(--ultra); color: var(--no-ultra); font-weight: 600; }
 .gantt-dia.hoje i { color: var(--ultra); }
 .gantt-dia.hoje::after { content: ''; position: absolute; bottom: 0; left: 50%; width: 2px; height: 6px; margin-left: -1px; background: var(--ultra); }
-.gantt-semana { grid-row: 2; min-width: 0; padding: 4px 0 8px 6px; font: 500 11.5px var(--mono); color: var(--tinta2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: inset 1px 0 0 var(--regua); }
+.gantt-semana { grid-row: 2; min-width: 0; padding: 4px 0 8px 6px; font: 600 11.5px var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: inset 1px 0 0 var(--regua); }
 .gantt-semana.agora { color: var(--ultra); font-weight: 600; }
 
 /* o fundo: as linhas dos dias, o fim de semana e a linha de hoje */
@@ -83,7 +83,7 @@
 .gantt-quem { display: flex; flex-direction: column; min-width: 0; }
 .gantt-quem b { font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
 .gantt-quem small { font-size: 11.5px; color: var(--tinta3); overflow-wrap: anywhere; }
-.gantt-carga { position: relative; z-index: 3; align-self: stretch; display: grid; place-items: center; margin: 10px 1px; border-radius: 6px; font: 600 11px var(--mono); color: var(--tinta2); animation: gantt-aparecer 0.3s var(--suave) backwards; }
+.gantt-carga { position: relative; z-index: 3; align-self: stretch; display: grid; place-items: center; margin: 10px 1px; border-radius: 6px; font: 600 11px var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta2); animation: gantt-aparecer 0.3s var(--suave) backwards; }
 .gantt-carga.n1 { background: color-mix(in srgb, var(--ultra) 10%, transparent); color: var(--tinta3); }
 .gantt-carga.n2 { background: color-mix(in srgb, var(--ultra) 22%, transparent); }
 .gantt-carga.n3 { background: color-mix(in srgb, var(--ultra) 40%, transparent); color: var(--tinta); }

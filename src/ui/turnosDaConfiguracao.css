@@ -14,10 +14,10 @@
 .cfg-turno-ordem { display: flex; gap: 2px; }
 .cfg-turno .entrada-cad { height: 32px; }
 .cfg-turno-nome { font: 600 14.5px var(--sans); color: var(--tinta); overflow-wrap: anywhere; }
-.cfg-turno-h { min-width: 0; font: 500 13px var(--mono); color: var(--tinta2); overflow-wrap: anywhere; }
+.cfg-turno-h { min-width: 0; font: 600 13px var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta2); overflow-wrap: anywhere; }
 /* com o campo, o horário se desfaz na grade: o campo na faixa de cima, a nota embaixo dele */
 .cfg-turno-h:has(> .entrada-cad) { display: contents; }
-.cfg-turno-h .entrada-cad { grid-column: 3; grid-row: 1; min-width: 0; font: 500 13px var(--mono); }
+.cfg-turno-h .entrada-cad { grid-column: 3; grid-row: 1; min-width: 0; font: 600 13px var(--sans); font-variant-numeric: tabular-nums; }
 /* a faixa da nota fica sempre (vazia também): a linha não muda de altura quando a nota aparece ou some, e o clique
    que tira o foco do horário não perde o botão que saiu do lugar */
 .cfg-turno-h small { grid-column: 3; grid-row: 2; min-height: 13px; line-height: 13px; font: 400 11px/13px var(--sans); color: var(--tinta3); }

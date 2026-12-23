@@ -59,7 +59,7 @@ export function useMarcarVersao() {
       return r.edicaoAntes;
     } catch (e) {
       mudarNaTela(producao, letra, !montada);
-      setCaixinha({ id: Date.now(), texto: <>Não marcou a versão {letra} de <b>{nome}</b>: {e instanceof Error ? e.message : 'o servidor não respondeu.'}</> });
+      setCaixinha({ id: Date.now(), texto: <>Não marcou a versão {letra} de <b className="mono">{nome}</b>: {e instanceof Error ? e.message : 'o servidor não respondeu.'}</> });
       return null;
     }
   };

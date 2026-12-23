@@ -46,6 +46,14 @@ describe('as regras de UI (#447)', () => {
     expect(novos(achados, RABISCOS_FORA_DO_TOPO_CONHECIDOS), 'fora do topo, a aba vai sem rabisco: use a AbaDaLista ou as AbasDeTexto').toEqual([]);
   });
 
+  it('o número e o texto do app na Inter, nunca na mono (#635): a mono é só claquete, caminho e código', () => {
+    const DO_APP = ['.cfg-turno-h', '.cfg-turno-h .entrada-cad', '.cfg-teams-hora', '.cfg-teams-w-hora input', '.c-entrou', '.cfg-matriz-conta .cfg-papel-conta', '.cfg-num input', '.tour-prog', '.desfazer b', '.gantt-dia', '.gantt-semana', '.cu-tempo-da-chamada', '.sequencia-barra .posicao', '.estatisticas b', '.cfg-ilha', '.cfg-filtro b'];
+    const regras = todos.filter((f) => f.nome.endsWith('.css')).flatMap((f) => [...semComentarios(f.conteudo, true).matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ seletor: m[1].trim(), corpo: m[2] })));
+    const naMono = DO_APP.filter((s) => regras.some((r) => r.seletor === s && r.corpo.includes('var(--mono)')));
+    expect(naMono).toEqual([]);
+    expect(DO_APP.filter((s) => !regras.some((r) => r.seletor === s && r.corpo.includes('var(--sans)')))).toEqual([]);
+  });
+
   it('o SeletorComIcones com até 3 opções: com mais, a escolha vai na EscolhaNoBalao', () => {
     const achados = arquivos.flatMap((f) => acharSeletoresComMaisDeTres(f.nome, f.conteudo));
     expect(novos(achados, SELETORES_COM_MAIS_DE_TRES_CONHECIDOS), 'com mais de 3 opções, use a EscolhaNoBalao (com o ícone em cada opção)').toEqual([]);

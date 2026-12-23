@@ -6,7 +6,7 @@
 .cfg-teams-h { display: grid; grid-template-columns: 86px auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 12px; }
 .cfg-teams-h + .cfg-teams-h { border-top: 1px solid var(--regua); }
 .cfg-teams-h .entrada-cad { height: 32px; }
-.cfg-teams-hora { font: 600 14px var(--mono); color: var(--tinta); }
+.cfg-teams-hora { font: 600 14px var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta); }
 .cfg-teams-dias { display: flex; gap: 3px; flex-wrap: wrap; font: 500 13px var(--sans); color: var(--tinta2); }
 .cfg-teams-dia { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--regua); background: transparent; color: var(--tinta3); font: 600 12px var(--sans); cursor: pointer; padding: 0; }
 .cfg-teams-dia[aria-pressed='true'] { background: color-mix(in srgb, var(--ultra) 16%, var(--cartao)); border-color: color-mix(in srgb, var(--ultra) 45%, var(--regua)); color: var(--tinta); }
@@ -45,4 +45,4 @@
 /* a hora do cartão do plantão (#389): na véspera, mudada ali mesmo */
 .cfg-teams-w-hora { margin: 0 0 0 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font: 400 12.5px var(--sans); color: var(--tinta3); }
 .cfg-teams-w-hora label { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.cfg-teams-w-hora input { font: 500 12.5px var(--mono); padding: 3px 6px; border: 1px solid var(--regua-forte); border-radius: 8px; background: var(--papel); color: var(--tinta); }
+.cfg-teams-w-hora input { font: 600 12.5px var(--sans); font-variant-numeric: tabular-nums; padding: 3px 6px; border: 1px solid var(--regua-forte); border-radius: 8px; background: var(--papel); color: var(--tinta); }

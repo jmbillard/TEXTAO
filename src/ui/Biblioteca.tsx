@@ -1315,7 +1315,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
         ) : (
           <NoTrello lista={enviados} busca={busca} eu={eu} criterio={aba.atual} abas={abasDaAgenda} andamento={andamento} abrir={abrir} tirar={tirar} corrigir={(r) => ((r.podeEditar || r.meu || aberto) && !ehDoTour(r.id) ? (liberada) => void corrigirALiberacao(r, liberada) : undefined)} />
         ))}
-      <CaixinhaDoDesfazer caixinha={saindo && { id: saindo.id, texto: <><b>{saindo.meta.claquete || saindo.meta.titulo || 'Roteiro'}</b> saiu da fila.</>, desfazer, fechar: concluirSaida }} />
+      <CaixinhaDoDesfazer caixinha={saindo && { id: saindo.id, texto: <><b className="mono">{saindo.meta.claquete || saindo.meta.titulo || 'Roteiro'}</b> saiu da fila.</>, desfazer, fechar: concluirSaida }} />
       <Ponteiros lista={Object.values(ponteiros)} />
     </div>
   );

@@ -1878,7 +1878,7 @@ function EdicaoEEditor({ linhas, hoje, pessoa, semTurno }: { linhas: readonly Li
             {!semTurno(e.linhas[0]) && (
               <div>
                 <dt>Turno</dt>
-                <dd className="mono">{e.turnos.join(', ') || '—'}</dd>
+                <dd>{e.turnos.join(', ') || '—'}</dd>
               </div>
             )}
           </dl>

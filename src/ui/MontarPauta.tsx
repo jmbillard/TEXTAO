@@ -870,7 +870,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
             <CaixinhaDoDesfazer
               caixinha={
                 movida && movida.dia === atual.dia
-                  ? { id: movida.vez, texto: <><b>{movida.texto}</b> foi para {movida.para}</>, desfazer: desfazerAMovida, fechar: () => setMovida(null) }
+                  ? { id: movida.vez, texto: <><b className="mono">{movida.texto}</b> foi para {movida.para}</>, desfazer: desfazerAMovida, fechar: () => setMovida(null) }
                   : distribuicao?.caixinha && distribuicao.dia === atual.dia
                     ? {
                         id: `distribuicao-${distribuicao.vez ?? distribuicao.dia}`,

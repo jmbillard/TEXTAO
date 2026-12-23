@@ -100,7 +100,7 @@ export function GrifoDaPrioridade({ alvo, alta: daTela, praca, traco, nome, depo
     } catch (e) {
       mudadas.set(chave, { valor: antes, base: daTela });
       avisar();
-      setCaixinha({ id: Date.now(), texto: <>Não mudou a prioridade de <b>{nome}</b>: {e instanceof Error ? e.message : 'o servidor não respondeu.'}</>, com: antes });
+      setCaixinha({ id: Date.now(), texto: <>Não mudou a prioridade de <b className="mono">{nome}</b>: {e instanceof Error ? e.message : 'o servidor não respondeu.'}</>, com: antes });
     }
   };
   const escolher = (com: boolean) => {
