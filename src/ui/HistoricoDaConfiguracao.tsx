@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { lerHistoricoDaConfiguracao, voltarNoHistorico, type EntradaDoHistorico } from '../dados/armazenamento';
 import { Icone } from './icones';
-import { NadaNaBusca } from './pecas';
+import { FalhaDaLeitura, NadaNaBusca } from './pecas';
 import { useDeslize } from './movimentoDasProducoes';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { CabecaDaPagina, SecaoDaConfiguracao, ValorDeAntes, casaComABusca, plural, quandoFoi } from './pecasDaConfiguracao';
@@ -64,9 +64,9 @@ export function PaginaDoHistorico({ celular, avisar }: Props) {
       <CabecaDaPagina titulo="Histórico" quem="só o admin" resumo={resumoDoHistorico(entradas, falha)} />
       <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar por quem, o quê ou o valor" rotulo="Buscar no Histórico" />
       {falha ? (
-        <p className="cfg-falha" role="alert">
-          {falha} <button className="botao-texto" onClick={carregar}>Tentar de novo</button>
-        </p>
+        <FalhaDaLeitura className="cfg-falha" tentar={carregar}>
+          {falha}
+        </FalhaDaLeitura>
       ) : !entradas ? (
         <p className="cfg-lendo">Lendo o histórico…</p>
       ) : !entradas.length ? (

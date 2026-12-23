@@ -8,7 +8,7 @@ import { ehDemonstracao } from '../dados/demonstracao';
 import { ilhasRepetidas, rotuloDaIlha } from '../modelo/ilhas';
 import { paginaQueAbre, paginasQueVe, type IdDaPagina } from '../modelo/paginasDaConfiguracao';
 import { useTelaDeCelular } from './faixa';
-import { BotaoDeVoltar } from './pecas';
+import { BotaoDeVoltar, FalhaDaLeitura } from './pecas';
 import { useIlhas } from './IlhasNosCadastros';
 import { ColunaDaConfiguracao, type ResumoDaPagina } from './ColunaDaConfiguracao';
 import { useEstadoDaConfiguracao, type EstadoDaConfiguracao } from './estadoDaConfiguracao';
@@ -176,12 +176,9 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
           ) : aberta === 'atracoes' ? (
             <PaginaDasAtracoes a={atracoes} resumo={resumos.atracoes} abrirOBanco={abrirOBanco} />
           ) : e.falha ? (
-            <p className="cfg-falha" role="alert">
-              {e.falha}{' '}
-              <button className="botao-texto" onClick={e.carregar}>
-                Tentar de novo
-              </button>
-            </p>
+            <FalhaDaLeitura className="cfg-falha" tentar={e.carregar}>
+              {e.falha}
+            </FalhaDaLeitura>
           ) : aberta === 'edicao' ? (
             <PaginaDaEdicao e={e} ilhas={ilhas} resumo={resumos.edicao} celular={celular} nomesNovos={nomesNovos ?? undefined} avisar={avisar} grafia={haCorrecaoDeGrafia() ? grafia : undefined} />
           ) : aberta === 'design' ? (

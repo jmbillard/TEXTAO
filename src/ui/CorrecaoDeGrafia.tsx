@@ -23,7 +23,7 @@ import type {
 } from "../modelo/correcaoDeGrafia";
 import { CaixinhaDoDesfazer } from "./desfazer";
 import { BuscaDaTela, useBuscaDaTela } from "./BuscaDaTela";
-import { NadaNaBusca } from "./pecas";
+import { FalhaDaLeitura, NadaNaBusca } from "./pecas";
 import { Vagas } from "./vagas";
 import { diaDaAgenda, instanteDaAgenda } from "./util";
 import { CabecaDaPagina, SecaoDaConfiguracao } from "./pecasDaConfiguracao";
@@ -275,18 +275,15 @@ export function PaginaDaCorrecaoDeGrafia({ celular }: Props) {
       <CabecaDaPagina titulo="Correção de grafia" quem="quem tem a manutenção" resumo={resumoDaCorrecao(falha, resumo, atracoes)} />
       <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar claquete, editor ou atração" rotulo="Buscar na Correção de grafia" />
         {falha ? (
-          <p className="cfg-falha" role="alert">
-            {falha}{" "}
-            <button
-              className="botao-texto"
-              onClick={() => (
-                carregar("corrigir", paginas.corrigir, termo),
-                carregar("nao-reconhecido", paginas["nao-reconhecido"], termo)
-              )}
-            >
-              Tentar de novo
-            </button>
-          </p>
+          <FalhaDaLeitura
+            className="cfg-falha"
+            tentar={() => (
+              carregar("corrigir", paginas.corrigir, termo),
+              carregar("nao-reconhecido", paginas["nao-reconhecido"], termo)
+            )}
+          >
+            {falha}
+          </FalhaDaLeitura>
         ) : !resumo ? (
           <p className="cfg-lendo">Lendo a pauta da edição…</p>
         ) : (
@@ -595,12 +592,9 @@ function Atracoes({
       )}
       <NadaNaSecao termo={termo} onde="nas Atrações" nada={!falha && !!dados && !!termo && !total} />
       {falha ? (
-        <p className="cfg-falha" role="alert">
-          {falha}{" "}
-          <button className="botao-texto" onClick={tentarDeNovo}>
-            Tentar de novo
-          </button>
-        </p>
+        <FalhaDaLeitura className="cfg-falha" tentar={tentarDeNovo}>
+          {falha}
+        </FalhaDaLeitura>
       ) : !dados ? (
         <p className="cfg-lendo">Lendo as atrações…</p>
       ) : !total ? (

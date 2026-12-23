@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { lerWebhooksDoTeams, salvarHoraDoPlantao, salvarWebhookDoTeams, testarWebhookDoTeams, type WebhookDoTeams } from '../dados/armazenamento';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
-import { BolinhaDeEstado, NadaNaBusca } from './pecas';
+import { BolinhaDeEstado, FalhaDaLeitura, NadaNaBusca } from './pecas';
 import { CabecaDaPagina, SecaoDaConfiguracao, casaComABusca, plural, quandoFoi } from './pecasDaConfiguracao';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import './configuracao.css';
@@ -214,12 +214,9 @@ export function PaginaDoTeams({ t, resumo, celular, avisar }: { t: EstadoDoTeams
       <CabecaDaPagina titulo="Teams" quem="quem tem a pauta, os filmes ou a escala do design" resumo={resumo} />
       <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar cartão" rotulo="Buscar no Teams" />
       {t.falha ? (
-        <p className="cfg-falha" role="alert">
-          {t.falha}{' '}
-          <button className="botao-texto" onClick={t.carregar}>
-            Tentar de novo
-          </button>
-        </p>
+        <FalhaDaLeitura className="cfg-falha" tentar={t.carregar}>
+          {t.falha}
+        </FalhaDaLeitura>
       ) : !t.cartoes ? (
         <p className="cfg-lendo">Lendo…</p>
       ) : (

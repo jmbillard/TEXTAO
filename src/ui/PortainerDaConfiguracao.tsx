@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { lerListaDoPortainer, type ListaDoPortainer, type VariavelDoPortainer } from '../dados/armazenamento';
 import { Icone, type NomeIcone } from './icones';
-import { BolinhaDeEstado } from './pecas';
+import { BolinhaDeEstado, FalhaDaLeitura } from './pecas';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { CabecaDaPagina, SecaoDaConfiguracao, casaComABusca, plural } from './pecasDaConfiguracao';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
@@ -67,9 +67,9 @@ export function PaginaDoPortainer({ avisar }: Props) {
       <CabecaDaPagina titulo="Portainer" quem="só o admin" resumo={resumoDoPortainer(lista, falha)} />
       <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar uma variável" rotulo="Buscar no Portainer" />
       {falha ? (
-        <p className="cfg-falha" role="alert">
-          {falha} <button className="botao-texto" onClick={carregar}>Tentar de novo</button>
-        </p>
+        <FalhaDaLeitura className="cfg-falha" tentar={carregar}>
+          {falha}
+        </FalhaDaLeitura>
       ) : !lista ? (
         <p className="cfg-lendo">Lendo as variáveis…</p>
       ) : (

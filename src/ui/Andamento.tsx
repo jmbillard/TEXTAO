@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { lerAndamentoDoProjeto, type AndamentoDoProjeto } from '../dados/armazenamento';
 import { tituloCurto, type Etapa, type EtapaDoPainel, type PainelDaMeta, type TicketDoPainel } from '../modelo/andamento';
 import { Icone } from './icones';
-import { BolinhaDeEstado, Vazio } from './pecas';
+import { BolinhaDeEstado, FalhaDaLeitura, Vazio } from './pecas';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { CabecaDaPagina, CartaoDeExcecao, SecaoDaConfiguracao, casaComABusca, plural } from './pecasDaConfiguracao';
 import type { NomeIcone } from './icones';
@@ -107,12 +107,9 @@ export function PaginaDoAndamento() {
       <CabecaDaPagina titulo="Andamento" quem="só o admin" resumo={resumoNoTopoDoAndamento(dados, falha)} />
       <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar um ticket ou um critério" rotulo="Buscar no Andamento" />
       {falha ? (
-        <p className="cfg-falha" role="alert">
-          {falha}{' '}
-          <button className="botao-texto" onClick={() => carregar()}>
-            Tentar de novo
-          </button>
-        </p>
+        <FalhaDaLeitura className="cfg-falha" tentar={() => carregar()}>
+          {falha}
+        </FalhaDaLeitura>
       ) : !dados ? (
         <p className="cfg-lendo">Lendo o GitHub…</p>
       ) : (
