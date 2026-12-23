@@ -35,7 +35,7 @@ export interface PessoaDoCard {
 export function Bolinha({ p, grande = false, neutra = false, dica }: { p: PessoaDoCard; grande?: boolean; neutra?: boolean; dica?: string }) {
   return (
     <span className={`cu-bolinha${grande ? ' grande' : ''}${neutra ? ' neutra' : ''}`} style={neutra ? undefined : ({ '--cor': corDe(p.email || p.nome) } as React.CSSProperties)} {...(dica ? { title: dica, role: 'img', 'aria-label': dica } : { 'aria-hidden': true })}>
-      <span className="cu-iniciais">{iniciais(p.nome).toUpperCase()}</span>
+      <span className="iniciais">{iniciais(p.nome).toUpperCase()}</span>
     </span>
   );
 }

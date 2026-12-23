@@ -460,7 +460,7 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 button.pa-bolinhas-da-arte { cursor: pointer; }
 button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true'] { background: var(--neutro); color: var(--tinta); }
 .pa-bolinhas { display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-width: 24px; --vaga-gap: 2px; }
-.pa-bolinhas .cu-bolinha { width: 24px; height: 24px; font-size: 9.5px; }
+.pa-bolinhas .cu-bolinha { width: 24px; height: 24px; font-size: 10px; }
 .pa-bolinhas .pa-bolinha-resto, :root[data-theme='dark'] .pa-bolinhas .pa-bolinha-resto { background: var(--neutro); color: var(--tinta2); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .pa-bolinhas .pa-bolinha-resto { background: var(--neutro); color: var(--tinta2); } }
 /* #339: fora da pílula, a bolinha marca (o botão) e o texto edita (o botão do texto, que vira o campo ali mesmo) */

@@ -21,7 +21,7 @@ export function ItemDoFio({ c, pessoas, novo, avatar, editado, acoes, editando, 
     <div className="comentario-item">
       {avatar ?? (
         <span className="comentario-avatar" style={{ background: corDe(c.autor.email) }} aria-hidden="true">
-          {iniciais(c.autor.nome)}
+          <span className="iniciais">{iniciais(c.autor.nome)}</span>
         </span>
       )}
       <div className="comentario-corpo">
@@ -306,7 +306,7 @@ export function CaixaDeComentario({
                 </span>
               ) : (
                 <span className="comentario-avatar pequeno" style={{ background: corDe(p.email) }} aria-hidden="true">
-                  {iniciais(p.nome)}
+                  <span className="iniciais">{iniciais(p.nome)}</span>
                 </span>
               )}
               {p.nome}

@@ -126,7 +126,7 @@ export function AusenciasDoDia({ dia, turnos, editores, antes, mudou, foraNoDia,
           {doDia.fora.map((a) => (
             <li key={a.id} className="aus-pessoa">
               <span className="pauta-avatar" aria-hidden="true">
-                {iniciais(a.editor)}
+                <span className="iniciais">{iniciais(a.editor)}</span>
               </span>
               <span className="aus-quem">
                 <strong>{a.editor}</strong>
@@ -300,7 +300,7 @@ function DialogoDaAusencia({ form, mudar, dia, turnos, editores, marcadas, ocupa
               {marcadas.map((a) => (
                 <li key={a.id}>
                   <span className="pauta-avatar" aria-hidden="true">
-                    {iniciais(a.editor)}
+                    <span className="iniciais">{iniciais(a.editor)}</span>
                   </span>
                   <span className="aus-ja-nome">{a.editor}</span>
                   <span className="aus-motivo">

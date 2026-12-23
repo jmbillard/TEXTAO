@@ -44,7 +44,7 @@ export function RetratoDaPauta({ nome, noAr = false }: { nome: string; noAr?: bo
   const leitura = noAr ? { role: 'img', 'aria-label': 'no ar agora', title: 'no ar agora' } : { 'aria-hidden': true };
   return (
     <span className={`pauta-avatar${noAr ? ' no-ar' : ''}`} {...leitura}>
-      {nome ? iniciais(nome) : '–'}
+      {nome ? <span className="iniciais">{iniciais(nome)}</span> : '–'}
     </span>
   );
 }

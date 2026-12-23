@@ -61,6 +61,7 @@
     "e2e:teclado": "node tests/e2e/teclado.e2e.cjs",
     "e2e:sem-sublinhado": "node tests/e2e/sem-sublinhado.e2e.cjs",
     "e2e:dica": "node tests/e2e/dica.e2e.cjs",
+    "e2e:iniciais": "node tests/e2e/iniciais.e2e.cjs",
     "e2e:roteiro-pela-pauta": "node tests/e2e/roteiro-pela-pauta.e2e.cjs",
     "e2e:correcoes": "node tests/e2e/correcoes.e2e.cjs",
     "e2e:producoes": "node tests/e2e/producoes.e2e.cjs",
