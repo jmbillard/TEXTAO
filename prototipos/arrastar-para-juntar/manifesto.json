@@ -1,18 +1,16 @@
 {
   "nome": "Arrastar um card sobre outro para juntar (#608)",
-  "telas": [{ "id":  "producoes", "rotulo":  "As Produções (Kanban)" }, { "id":  "duplicadas", "rotulo":  "Outra confirmação: o apagar nas Duplicadas" }],
-  "cenas": [
-    { "id":  "passando", "tela":  "producoes", "rotulo":  "Arrasto entre colunas, sem parar" },
-    { "id":  "meio", "tela":  "producoes", "rotulo":  "No meio de outro card: nada se move, os 2 s contando" },
-    { "id":  "borda", "tela":  "producoes", "rotulo":  "Na borda de cima: a vaga abre para mudar a ordem" },
-    { "id":  "outra-praca", "tela":  "producoes", "rotulo":  "2 s sobre um card de outra praça: o aviso" },
-    { "id":  "confirmacao", "tela":  "producoes", "rotulo":  "O Juntar aberto, com as escolhas" },
-    { "id":  "escolhas", "tela":  "producoes", "rotulo":  "As artes do que sai: a entregue que sai, riscada" },
-    { "id":  "invertido", "tela":  "producoes", "rotulo":  "Quem fica invertido" },
-    { "id":  "juntou", "tela":  "producoes", "rotulo":  "Depois de juntar" },
-    { "id":  "apagar", "tela":  "duplicadas", "rotulo":  "O apagar das Duplicadas, com a dica curta" }
+  "telas": [
+    { "id": "producoes", "rotulo": "As Produções (Kanban)" },
+    { "id": "lista", "rotulo": "As Produções (Lista)" },
+    { "id": "duplicadas", "rotulo": "Outra confirmação: o apagar nas Duplicadas" }
   ],
-  "alternativas": [
-    { "id":  "A", "rotulo":  "Tabela: clicar no valor" }
-  ]
+  "cenas": [
+    { "id": "confirmacao", "tela": "producoes", "rotulo": "O Juntar aberto, com as escolhas" },
+    { "id": "escolhas", "tela": "producoes", "rotulo": "As artes do que sai: a entregue que sai, riscada" },
+    { "id": "invertido", "tela": "producoes", "rotulo": "Quem fica invertido" },
+    { "id": "juntou", "tela": "producoes", "rotulo": "Depois de juntar" },
+    { "id": "apagar", "tela": "duplicadas", "rotulo": "O apagar das Duplicadas, com a dica curta" }
+  ],
+  "alternativas": [{ "id": "A", "rotulo": "Tabela: clicar no valor" }]
 }

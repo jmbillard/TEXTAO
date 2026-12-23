@@ -11,7 +11,26 @@ A checklist vai inteira no briefing de cada ticket que mexer no Juntar. O agente
 - [ ] As artes e as alterações de cada coluna aparecem na `ListaDasArtes` com a `ArteDaProducao`, como no card aberto: a bolinha numerada e a feita riscada.
 - [ ] Os designers aparecem na pílula da pessoa, a `PessoaNoCard`.
 - [ ] Os anexos aparecem no `AnexosDoCard` em lista, como no card aberto.
-- [ ] A dica da `ConfirmacaoNoLugar` ganhou a opção `dicaCurta`, sem o "No teclado,". O Juntar usa a opção; as outras confirmações ficam como estão.
+- [ ] Decisão do usuário (22/12/2026): a dica curta, sem o "No teclado,", vale em todas as confirmações. A opção `dicaCurta` da `ConfirmacaoNoLugar` deixa de existir.
+- [ ] Decisão do usuário (23/12/2026): em todas as confirmações, o Shift + Enter confirma com o foco em qualquer lugar da janela (ou da confirmação que abre no lugar). O foco abre no Cancelar, e o Enter ali cancela. Com o botão desligado, o Shift + Enter não faz nada.
+- [ ] O balão da pessoa (`PessoaNoCard`), aberto dentro de uma janela, fica por cima dela e cabe na tela: sem espaço embaixo do nome, abre em cima.
+- [ ] A pessoa tem a mesma cor no quadro e na tabela.
+- [ ] O sinal do arrasto (o contorno, a etiqueta e a conta) é a peça nova `JuntarNoArrasto`, em volta do `QuadroDasProducoes`; no app, entra no próprio quadro.
+
+## Arrasto
+
+- [ ] Ao levantar o card, nenhum outro anda: o lugar de onde ele saiu fica aberto, do tamanho dele, sem a marca baixa ao lado da vaga.
+- [ ] No meio do card de baixo (a metade central da altura), nenhum card sai do lugar, venha o ponteiro de cima, de baixo ou dos lados, no Kanban e na Lista.
+- [ ] Depois de 0,3 s parado no meio, o card no ar encolhe para uma etiqueta com o nome dele, e o card de baixo ganha o contorno e fica legível. A etiqueta fica fora do card de baixo: sob ele no mouse, em cima dele no dedo.
+- [ ] Embaixo da etiqueta, a pílula "Segure para juntar" conta os 2 s num anel. Quem só passa por cima não vê sinal nenhum.
+- [ ] Com 2 s parado, o card no ar volta ao lugar, partindo do ponteiro, e o Juntar abre. O Esc faz a mesma volta, sem abrir nada.
+- [ ] Decisão do usuário (23/12/2026): solto no meio antes dos 2 s, o card cai naquela coluna, logo embaixo do card de baixo, qualquer que tenha sido o caminho.
+- [ ] Enquanto o ponteiro está no meio, a coluna do card de baixo fica no laranja do "cai aqui", e o lugar de onde o card saiu fica em cinza.
+- [ ] Nas bordas de cima e de baixo do card (um quarto da altura cada), a vaga abre quando o ponteiro para ali e muda a ordem.
+- [ ] Sobre um card de outra praça, depois de 2 s aparece "Só junta cards da mesma praça.", sem contorno. A partir do aviso, soltar em qualquer ponto daquele card não muda nada.
+- [ ] Rolar durante o arrasto tira o sinal e recomeça a conta com o card que ficou embaixo do ponteiro.
+- [ ] Com o movimento reduzido, tudo troca direto, e só o anel da conta anda.
+- [ ] Decisão do usuário (23/12/2026): no tablet, o dedo parado 2 s sobre outro card abre o Juntar; arrastar sem segurar continua sendo a rolagem. No celular (até 600 px), o arrasto só muda a ordem e a coluna, sem sinal nenhum.
 
 ## Confirmação do Juntar
 
@@ -24,3 +43,11 @@ A checklist vai inteira no briefing de cada ticket que mexer no Juntar. O agente
 - [ ] Os designers aparecem nas pílulas das pessoas: a bolinha das iniciais e o primeiro nome.
 - [ ] Os anexos aparecem como no card aberto: a miniatura, o nome, quem mandou e quando.
 - [ ] Ao lado dos botões, a dica diz só "Shift + Enter junta.", sem o "No teclado,".
+- [ ] O campo vazio no card que fica e preenchido no que sai vem marcado no preenchido, também depois do inverter.
+- [ ] Sem anexo, o "nenhum anexo" tem o tamanho e o tom dos outros vazios da tabela.
+- [ ] O topo e o botão dizem "entregues": "1 de 3 artes entregues" e "1 arte entregue sai do card".
+- [ ] A arte entregue que não fica no card aparece na coluna dela com o risco em cinza e o "sai", e o botão conta quantas saem. A arte renomeada continua no card e não conta.
+- [ ] A arte entregue num card e por fazer no outro aparece entregue em "os dois juntos" e na coluna escolhida.
+- [ ] O inverter mantém as escolhas e as artes renomeadas e apagadas.
+- [ ] O título, o par e os botões ficam sempre à vista, e só a tabela rola, com o cabeçalho das colunas preso. A rolagem fica dentro do recuo da janela, longe do canto arredondado.
+- [ ] Cada linha da tabela é uma parada do Tab, e as setas trocam a opção.

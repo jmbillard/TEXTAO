@@ -1,28 +1,59 @@
 /* As peças novas do Juntar no arrasto (#608): o sinal dos 2 s e a confirmação com as escolhas. Só tokens, sem unha: o
-   card de baixo ganha o contorno inteiro e o fundo levemente tingido; a escolhida, o fundo da --ultra-suave. */
+   card de baixo ganha o contorno inteiro; a escolhida, o fundo da --ultra-suave. As classes do app entram por atributo:
+   são do quadro e da janela, não desta peça. */
 
-/* o sinal: o contorno no card de baixo e a pílula com o anel ao lado do ponteiro */
-.pr-juntar-alvo { position: fixed; z-index: 59; box-sizing: border-box; border-radius: 12px; pointer-events: none; outline: 2px solid color-mix(in srgb, var(--ultra) 70%, transparent); outline-offset: 2px; background: color-mix(in srgb, var(--ultra) 9%, transparent); animation: pr-juntar-surge var(--medio) var(--suave) both; }
-.pr-juntar-pilula { position: fixed; z-index: 61; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px; border-radius: 999px; background: var(--tinta); color: var(--papel); font: 500 12px var(--sans); white-space: nowrap; pointer-events: none; box-shadow: var(--sombra-leve); animation: pr-juntar-surge var(--medio) var(--suave) both; }
-/* outra praça: no lugar da conta, o aviso (sem contorno no card: ali não junta) */
+/* o card de baixo: só o contorno, para o texto dele ficar limpo */
+.pr-juntar-alvo { position: fixed; z-index: 59; box-sizing: border-box; border-radius: 12px; pointer-events: none; outline: 2px solid var(--ultra); outline-offset: 2px; animation: pr-juntar-surge var(--medio) var(--suave) both; }
+
+/* o card no ar encolhido: a etiqueta com o nome e, embaixo dela, a conta ou o aviso. Fica fora do card de baixo: sob ele
+   no mouse, em cima dele no dedo */
+.pr-juntar-no-ar { position: fixed; z-index: 61; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; width: max-content; max-width: min(260px, calc(100vw - 24px)); translate: -24px 0; pointer-events: none; opacity: 0; scale: 1.15; transform-origin: 24px 0; transition: opacity var(--medio) var(--suave), scale var(--medio) var(--suave); }
+.pr-juntar-no-ar[data-toque] { translate: -50% -100%; align-items: center; transform-origin: 50% 100%; }
+.pr-juntar-no-ar[data-visivel] { opacity: 1; scale: 1; }
+.pr-juntar-etiqueta { display: flex; align-items: baseline; gap: 7px; min-width: 0; padding: 6px 11px 6px 10px; border-radius: 10px; background: var(--cartao); color: var(--tinta); font: 600 12px/1.35 var(--mono); text-transform: uppercase; overflow-wrap: anywhere; box-shadow: var(--sombra-menu); }
+.pr-juntar-etiqueta > [class~='bolinha-estado'] { flex: none; }
+.pr-juntar-pilula { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px; border-radius: 999px; background: var(--tinta); color: var(--papel); font: 500 12px var(--sans); box-shadow: var(--sombra-leve); animation: pr-juntar-surge var(--medio) var(--suave) both; }
 .pr-juntar-pilula[data-aviso] { padding-left: 8px; }
-.pr-juntar-anel { width: 16px; height: 16px; transform: rotate(-90deg); }
+.pr-juntar-anel { flex: none; width: 16px; height: 16px; transform: rotate(-90deg); }
 .pr-juntar-anel circle { fill: none; stroke-width: 2.6; }
 .pr-juntar-anel-fundo { stroke: color-mix(in srgb, var(--papel) 30%, transparent); }
-.pr-juntar-anel-conta { stroke: var(--ultra); stroke-dasharray: 100; stroke-dashoffset: 100; stroke-linecap: round; animation: pr-juntar-conta 2000ms linear forwards; }
+.pr-juntar-anel-conta { stroke: var(--papel); stroke-dasharray: 100; stroke-dashoffset: 100; stroke-linecap: round; animation: pr-juntar-conta 2000ms linear forwards; }
 @keyframes pr-juntar-conta { to { stroke-dashoffset: 0; } }
 @keyframes pr-juntar-surge { from { opacity: 0; } }
-/* com o ponteiro no meio, o card no ar fica translúcido (o de baixo aparece) e a vaga de chegada perde o tracejado: a promessa é juntar,
-   não cair ali. Seletores por atributo: a classe é do quadro do app, não desta peça */
-html[data-pr-juntar] [class~='quadro-fantasma'] { opacity: 0.55; transition: opacity var(--medio) var(--suave); }
-html[data-pr-juntar] [class~='quadro-lugar'][data-chegada]::after { opacity: 0; }
-/* e a coluna embaixo perde o tom do "cai aqui": quem avisa agora é o card de baixo */
-html[data-pr-juntar] [data-sobre='aceita'] { --fundo-da-coluna: color-mix(in srgb, var(--tinta) 4%, var(--mesa)); background: var(--fundo-da-coluna); box-shadow: none; }
+
+/* o card no ar encolhe na direção do ponteiro e cresce de volta quando o ponteiro sai do meio */
+[class~='quadro-fantasma'] { transform-origin: var(--pr-pegou-x, 0) var(--pr-pegou-y, 0); transition: opacity var(--medio) var(--suave), scale var(--medio) var(--suave); }
+html[data-pr-juntar] [class~='quadro-fantasma']:not([class~='quadro-fantasma-volta']) { opacity: 0; scale: 0.3; }
+html[data-pr-volta] [class~='quadro-fantasma-volta'] { animation-name: pr-juntar-volta; }
+@keyframes pr-juntar-volta { from { translate: var(--de-x) var(--de-y); scale: 0.3; opacity: 0; } to { translate: 0 0; scale: 1; opacity: 1; } }
+
+/* no meio de um card ou fora do quadro, o lugar de onde o card saiu fica guardado em cinza, sem o laranja do "cai aqui";
+   no meio, o laranja vai para a coluna do card de baixo, onde ele cai se for solto antes dos 2 s */
+html[data-pr-casa] [class~='quadro-coluna'][data-sobre='aceita']:not([data-pr-cai]) { --fundo-da-coluna: color-mix(in srgb, var(--tinta) 4%, var(--mesa)); background: var(--fundo-da-coluna); box-shadow: none; }
+html[data-pr-casa] [class~='quadro-lugar'][data-chegada]::after { border-color: color-mix(in srgb, var(--tinta) 24%, transparent); background: color-mix(in srgb, var(--tinta) 4%, transparent); }
+[class~='quadro-coluna'][data-pr-cai] { --fundo-da-coluna: color-mix(in srgb, var(--ultra) 9%, var(--mesa)); background: var(--fundo-da-coluna); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ultra) 40%, transparent); }
+/* com a vaga aberta no lugar de onde ele saiu, a marca baixa ao lado dela não ocupa espaço: ao levantar, nada anda */
+[class~='vaga-y']:has(> [class~='vaga-dentro'] > [data-marca]) { transition: margin-top var(--medio) var(--suave); }
+[class~='vaga-y']:has(> [class~='vaga-dentro'] > [data-marca]):has(+ [class~='vaga-y']:not([class~='saindo']) [data-chegada]) { margin-top: calc(-1 * var(--vaga-gap, 0px)); }
+[class~='vaga-y']:has(+ [class~='vaga-y']:not([class~='saindo']) [data-chegada]) [data-marca] { min-height: 0; height: 0; overflow: hidden; }
+
 @media (prefers-reduced-motion: reduce) {
-  /* o anel continua: é o relógio, não enfeite. O resto troca direto */
-  .pr-juntar-alvo, .pr-juntar-pilula { animation: none; transition: none; }
-  html[data-pr-juntar] [class~='quadro-fantasma'] { transition: none; }
+  /* o anel continua (o estilos.css encurta toda animação): é o relógio, não enfeite. O resto troca direto */
+  .pr-juntar-anel-conta { animation-duration: 2000ms !important; }
+  .pr-juntar-alvo, .pr-juntar-pilula { animation: none; }
+  .pr-juntar-no-ar, [class~='quadro-fantasma'], [class~='vaga-y']:has(> [class~='vaga-dentro'] > [data-marca]) { transition: none; }
 }
+
+/* a janela do Juntar cabe na tela: o título, o par e os botões ficam à vista, e só a tabela rola, por dentro do recuo da
+   janela (a rolagem não chega ao canto arredondado) */
+[class~='janela-dialogo']:has(.pr-par) { box-sizing: border-box; max-height: calc(100dvh - 5vh - 24px); }
+[class~='janela-dialogo']:has(.pr-par) > .pr-peca-nova { display: flex; flex-direction: column; min-height: 0; }
+[class~='janela-dialogo'] [class~='confirmacao-no-lugar']:has(> .pr-par) { flex: 0 1 auto; min-height: 0; padding-bottom: 4px; }
+.pr-par, [class~='confirmacao-no-lugar']:has(> .pr-par) > [class~='confirmacao-acoes'] { flex: none; }
+[class~='confirmacao-no-lugar']:has(> .pr-par) > [class~='confirmacao-acoes'] { margin-top: -12px; padding-top: 12px; border-top: 1px solid var(--regua); }
+.pr-rolo { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -14px 0 -3px; padding: 0 14px 3px 3px; scrollbar-width: thin; scrollbar-color: var(--regua-forte) transparent; }
+/* a janela fica por cima de tudo, e o balão da pessoa, aberto dentro dela, por cima da janela */
+[class~='cu-balao-pessoa'] { z-index: 90; }
 
 /* a confirmação: o par com a troca */
 .pr-par { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: 8px; }
@@ -31,7 +62,7 @@ html[data-pr-juntar] [data-sobre='aceita'] { --fundo-da-coluna: color-mix(in srg
 
 /* a tabela, clicar no valor */
 .pr-tabela { display: grid; grid-template-columns: 10em minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 4px 6px; align-items: stretch; }
-.pr-tabela-cabeca { font: 600 10px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); padding: 0 10px 2px; align-self: end; }
+.pr-tabela-cabeca { position: sticky; top: 0; z-index: 1; background: var(--papel); box-shadow: 6px 0 var(--papel), -3px 0 var(--papel); font: 600 10px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); padding: 2px 10px 4px; align-self: stretch; }
 .pr-tabela-parte { display: flex; align-items: flex-start; gap: 6px; font: 600 13px/1.35 var(--sans); color: var(--tinta); padding: 8px 0; overflow-wrap: anywhere; }
 .pr-tabela-parte > svg { flex: none; margin-top: 1px; color: var(--tinta2); }
 .pr-valor { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 7px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--tinta2); font: 400 13px/1.4 var(--sans); text-align: left; cursor: pointer; overflow-wrap: anywhere; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave); }
@@ -55,11 +86,11 @@ html[data-pr-juntar] [data-sobre='aceita'] { --fundo-da-coluna: color-mix(in srg
 }
 @media (prefers-reduced-motion: reduce) { .pr-valor { transition: none; } }
 
-/* a arte entregue que sai do card ao juntar, na coluna dela: o risco apagado (o do que saiu), o texto e o número
-   apagados, e o "sai" ao lado. Seletores por atributo: a classe é da lista do card aberto, não desta peça */
+/* a arte entregue que sai do card ao juntar, na coluna dela: o risco apagado (o do que saiu), o texto
+   apagado, e o "sai" ao lado. Seletores por atributo: a classe é da lista do card aberto, não desta peça */
 .pr-valor li:has(.pr-arte-sai) [class~='riscado-mao'] [class~='camada-riscos'] path { stroke: var(--tinta3); }
 .pr-valor li:has(.pr-arte-sai) [class~='txt'] b { color: var(--tinta3); }
-.pr-valor li:has(.pr-arte-sai) [class~='b'] { opacity: 0.6; }
+.pr-valor li:has(.pr-arte-sai) [class~='b'] { color: var(--tinta2); }
 .pr-arte-sai { flex: none; margin-left: auto; font: italic 400 12.5px var(--sans); color: var(--tinta3); }
 /* o aviso no botão de juntar: quantas entregues saem */
 .pr-acao-aviso { font-weight: 400; }

@@ -1,12 +1,13 @@
 /* Protótipo (#608), rascunho com dados fictícios. Pergunta: "como arrastar um card sobre outro nas Produções abre o
    Juntar, sem atrapalhar o arrasto entre as colunas, e como se escolhe o que junta e o que fica?".
-   O quadro é o `QuadroDasProducoes` de verdade; o meio que junta (`JuntarNoArrasto`) e a confirmação com as escolhas
-   (`ConfirmarJuntar`) são as peças novas. Arraste o card "Domingo de Estrelas Final" (Entrada de SP) e pare no meio de
-   "Domingo de Estrelas" (Produzindo): nada se move e, em 2 s, o Juntar abre. Nas bordas de cima e de baixo do card, a
-   vaga abre para mudar a ordem, como sempre. Parado 2 s sobre um card do RJ, o aviso; ao soltar, nada muda.
+   O quadro é o `QuadroDasProducoes` de verdade, no Kanban e na Lista; o meio que junta (`JuntarNoArrasto`) e a
+   confirmação com as escolhas (`ConfirmarJuntar`) são as peças novas. Arraste o card "Domingo de Estrelas Final" (Entrada)
+   e pare no meio de "Domingo de Estrelas" (Produzindo): em 2 s, o Juntar abre; solto antes, ele cai embaixo do outro. Nas
+   bordas de cima e de baixo do card, a vaga abre para mudar a ordem. Parado 2 s sobre um card do RJ, o aviso; ao soltar,
+   nada muda.
    A confirmação é a tabela (a alternativa A, a escolhida): clicar no valor que fica.
-   Rodada de 22/12: a dica curta vale em todas as confirmações. No protótipo, a dica de toda confirmação perde o
-   "No teclado," (o padrão novo da `ConfirmacaoNoLugar`); a tela "duplicadas" mostra o apagar das Duplicadas com ela.
+   As confirmações como vão ficar no app, aqui por fora da peça (`useConfirmacoesNovas`): a dica curta em todas (22/12) e
+   o Shift + Enter valendo na janela toda (23/12). A tela "duplicadas" mostra o apagar das Duplicadas com as duas.
    Montar: npm run prototipo -- arrastar-para-juntar */
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -15,13 +16,13 @@ import type { ColunasRecolhidas, EscolhaDoQuadro, OrdemDosCards } from '../../sr
 import { LupaDoTopo, ProvedorDaBuscaDaTela } from '../../src/ui/BuscaDaTela';
 import { JanelaDoDialogo } from '../../src/ui/JanelaDoDialogo';
 import { MarcaDoTopo } from '../../src/ui/pecas';
-import { CardDaTela } from '../../src/ui/Producoes';
+import { CardDaTela, PessoasNasProducoes } from '../../src/ui/Producoes';
 import { ComparacaoDosCards } from '../../src/ui/ComparacaoDosCards';
 import { SeloDaPraca } from '../../src/ui/SeloDaPraca';
 import { TituloDaPagina } from '../../src/ui/TituloDaPagina';
 import { QuadroDasProducoes } from '../../src/ui/QuadroDasProducoes';
 import { useMoldura } from '../base/moldura';
-import { ARRASTADO, CARDS, DUPLICADAS, FICA_DE_INICIO, HOJE, blocosDe } from './dados';
+import { ARRASTADO, CARDS, DUPLICADAS, FICA_DE_INICIO, HOJE, PESSOAS, blocosDe } from './dados';
 import { cardQueResulta, type Escolhas } from './escolhas';
 import { ConfirmarJuntar } from './novas/ConfirmarJuntar';
 import { JuntarNoArrasto } from './novas/JuntarNoArrasto';
@@ -29,10 +30,6 @@ import { JuntarNoArrasto } from './novas/JuntarNoArrasto';
 const ESCOLHA: EscolhaDoQuadro = { subgrupo: null, subgrupos: {}, ordem: {}, semSeparar: [] };
 const nada = () => {};
 
-/** As cenas do arrasto: a conta parada neste ponto (ms); a borda não conta. */
-const CONTA_DA_CENA: Record<string, number> = { meio: 1200, 'outra-praca': 2000 };
-/** Onde o ponteiro para em cada cena: o card e a altura nele (fração). */
-const PARADA: Record<string, { de: string; fy: number }> = { meio: { de: FICA_DE_INICIO, fy: 0.5 }, borda: { de: FICA_DE_INICIO, fy: 0.1 }, 'outra-praca': { de: 'rio', fy: 0.5 } };
 /** As cenas da confirmação: como ela começa. */
 const INICIO_DA_CENA: Record<string, { invertido?: boolean; escolhas?: Escolhas }> = {
   confirmacao: {},
@@ -40,38 +37,10 @@ const INICIO_DA_CENA: Record<string, { invertido?: boolean; escolhas?: Escolhas 
   invertido: { invertido: true },
 };
 
-const centro = (el: Element, fy = 0.5) => {
-  const r = el.getBoundingClientRect();
-  return { x: r.left + r.width / 2, y: r.top + r.height * fy };
-};
-const ponteiro = (tipo: string, alvo: EventTarget, x: number, y: number) => alvo.dispatchEvent(new PointerEvent(tipo, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0, buttons: tipo === 'pointerup' ? 0 : 1, clientX: x, clientY: y }));
-
-/** As cenas do arrasto: o card arrastado sobe, passa pelo vão entre as colunas e entra de lado no outro card, no meio
- *  ou na borda (como a mão faz), ou fica passando por cima de um card (passando). */
-function simularOArrasto(cena: string) {
-  const parada = PARADA[cena] ?? { de: 'cozinha', fy: 0.3 };
-  const de = document.querySelector(`.quadro-lugar[data-de="${ARRASTADO}"] .prod-card`);
-  const alvo = document.querySelector(`.quadro-lugar[data-de="${parada.de}"] .prod-card`);
-  const coluna = alvo?.closest('[data-alvo]');
-  if (!de || !alvo || !coluna) return undefined;
-  const a = centro(de, 0.35);
-  const b = centro(alvo, parada.fy);
-  const vao = { x: coluna.getBoundingClientRect().left - 6, y: b.y };
-  // um passo a cada 40 ms, como a mão: o quadro desenha entre um e outro
-  const passos = [...Array.from({ length: 12 }, (_, i) => ({ x: a.x + ((vao.x - a.x) * (i + 1)) / 12, y: a.y + ((vao.y - a.y) * (i + 1)) / 12 })), ...Array.from({ length: 6 }, (_, i) => ({ x: vao.x + ((b.x - vao.x) * (i + 1)) / 6, y: b.y }))];
-  ponteiro('pointerdown', de, a.x, a.y);
-  const timers: ReturnType<typeof setTimeout>[] = passos.map((p, i) => setTimeout(() => ponteiro('pointermove', document.body, p.x, p.y), 40 * (i + 1)));
-  if (cena === 'passando') {
-    // passando: o ponteiro não para (anda mais que a folga a cada passo), e o sinal não aparece
-    let lado = 1;
-    timers.push(setTimeout(() => timers.push(setInterval(() => ponteiro('pointermove', document.body, b.x + (lado *= -1) * 16, b.y), 120)), 40 * passos.length));
-  }
-  return () => timers.forEach((t) => (clearTimeout(t), clearInterval(t)));
-}
-
-/** A dica curta em todas as confirmações (decisão de 22/12): no app, a `ConfirmacaoNoLugar` perde a opção `dicaCurta`
- *  e a dica curta vira o padrão. No protótipo, a dica de toda confirmação na tela perde o "No teclado,". */
-function useDicaCurtaEmTodas() {
+/** As confirmações como a `ConfirmacaoNoLugar` vai ficar no app. A dica perde o "No teclado," em todas (22/12). O
+ *  Shift + Enter confirma com o foco em qualquer lugar da janela, ou da confirmação que abre no lugar; com o botão
+ *  desligado, não faz nada, nem cancela (23/12). */
+function useConfirmacoesNovas() {
   useLayoutEffect(() => {
     const encurtar = () =>
       document.querySelectorAll('.confirmacao-dica').forEach((dica) => {
@@ -81,7 +50,24 @@ function useDicaCurtaEmTodas() {
     encurtar();
     const vigia = new MutationObserver(encurtar);
     vigia.observe(document.body, { childList: true, subtree: true });
-    return () => vigia.disconnect();
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || !e.shiftKey) return;
+      const foco = document.activeElement;
+      const confirmacao = foco?.closest('.janela-dialogo')?.querySelector('.confirmacao-no-lugar') ?? foco?.closest('.confirmacao-no-lugar');
+      const botao = confirmacao?.querySelector<HTMLButtonElement>('.confirmacao-acoes .botao:is(.primario, .perigo)');
+      if (!botao) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.repeat || botao.disabled) return;
+      // o nome da arte que está sendo escrito grava ao perder o foco; o botão confirma depois disso
+      if (foco instanceof HTMLInputElement) foco.blur();
+      setTimeout(() => botao.click(), 0);
+    };
+    addEventListener('keydown', tecla, true);
+    return () => {
+      vigia.disconnect();
+      removeEventListener('keydown', tecla, true);
+    };
   }, []);
 }
 
@@ -126,16 +112,16 @@ function Duplicadas() {
 
 function App() {
   const { tela } = useMoldura();
-  useDicaCurtaEmTodas();
-  return tela === 'duplicadas' ? <Duplicadas /> : <Producoes />;
+  useConfirmacoesNovas();
+  return tela === 'duplicadas' ? <Duplicadas /> : <Producoes linhas={tela === 'lista'} />;
 }
 
-function Producoes() {
+function Producoes({ linhas }: { linhas: boolean }) {
   const { cena } = useMoldura();
   const [cards, setCards] = useState(CARDS);
   const [ordem, setOrdem] = useState<OrdemDosCards>({});
   const [colunas, setColunas] = useState<ColunasRecolhidas>({});
-  const [juntando, setJuntando] = useState<{ sai: string; fica: string } | null>(cena && cena in INICIO_DA_CENA ? { sai: ARRASTADO, fica: FICA_DE_INICIO } : null);
+  const [juntando, setJuntando] = useState<{ sai: string; fica: string } | null>(null);
   const achar = (id: string) => cards.find((c) => c.id === id)!;
   const juntar = (sai: CardDaProducao, fica: CardDaProducao, resultado: CardDaProducao) => {
     setJuntando(null);
@@ -143,14 +129,8 @@ function Producoes() {
   };
 
   useEffect(() => {
-    if (cena === 'juntou') {
-      const resultado = cardQueResulta(achar(FICA_DE_INICIO), achar(ARRASTADO), {});
-      setCards((l) => l.filter((c) => c.id !== ARRASTADO).map((c) => (c.id === FICA_DE_INICIO ? resultado : c)));
-    }
-    if (!cena || !(cena in PARADA || cena === 'passando')) return;
-    let parar: (() => void) | undefined;
-    const t = setTimeout(() => (parar = simularOArrasto(cena)), 500);
-    return () => (clearTimeout(t), parar?.());
+    if (cena && cena in INICIO_DA_CENA) setJuntando({ sai: ARRASTADO, fica: FICA_DE_INICIO });
+    if (cena === 'juntou') juntar(achar(ARRASTADO), achar(FICA_DE_INICIO), cardQueResulta(achar(FICA_DE_INICIO), achar(ARRASTADO), {}));
   }, [cena]);
 
   return (
@@ -166,10 +146,11 @@ function Producoes() {
             <h1 className="prod-titulo-leitor">Produções</h1>
           </div>
         </div>
-        <JuntarNoArrasto cards={cards} juntar={(sai, fica) => setJuntando({ sai, fica })} congelar={cena ? CONTA_DA_CENA[cena] : undefined}>
+        <JuntarNoArrasto cards={cards} juntar={(sai, fica) => setJuntando({ sai, fica })}>
           <QuadroDasProducoes
             blocos={blocosDe(cards)}
             filmes={null}
+            linhas={linhas}
             hoje={HOJE}
             escolha={ESCOLHA}
             mudarEscolha={nada}
@@ -197,6 +178,8 @@ function Producoes() {
 
 createRoot(document.getElementById('raiz')!).render(
   <ProvedorDaBuscaDaTela>
-    <App />
+    <PessoasNasProducoes.Provider value={PESSOAS}>
+      <App />
+    </PessoasNasProducoes.Provider>
   </ProvedorDaBuscaDaTela>,
 );
