@@ -36,7 +36,8 @@ export function useVagas<T>(itens: readonly T[], chave: (x: T) => string, desliz
   const sairiam = anteriores.filter((x) => !vivos.has(x.k) && !desliza(x.k)).length;
   const animar = montado.current && novos + sairiam <= MAX_ANIMADAS;
 
-  if (animar) {
+  // sem movimento não há vaga a fechar: quem sai não é guardado, e o vazio entra na mesma hora (#639)
+  if (animar && !semMovimento()) {
     // quem saiu fica onde estava: logo depois do vizinho de cima que ainda aparece
     anteriores.forEach((x, i) => {
       if (vivos.has(x.k) || desliza(x.k)) return;
