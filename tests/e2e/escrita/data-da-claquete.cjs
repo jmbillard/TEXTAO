@@ -24,14 +24,14 @@ const CAPTURAS = process.env.CAPTURAS || '';
 const VOCAB = { programas: [{ nome: 'Brasa na Panela', chaves: ['BRASA'], categoria: 'Programas' }], redatores: [], editores: [], pauta: [] };
 const TABELAS = { tblRed: [{ id: 'recR1', fields: { redator: 'Marina Teles', email: MARINA } }], tblKeyRed: [], tblEdi: [], tblKeyEdi: [] };
 
-/** O dia em Brasília, daqui a n dias: [AAAA-MM-DD, D/M]. */
+/** O dia em Brasília, daqui a n dias: [AAAA-MM-DD, D/M como se escreve na linha, DD/MM como a folha mostra]. */
 function dia(n) {
   const iso = new Date(Date.now() + n * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
-  const [, m, d] = iso.split('-').map(Number);
-  return [iso, `${d}/${m}`];
+  const [, m, d] = iso.split('-');
+  return [iso, `${Number(d)}/${Number(m)}`, `${d}/${m}`];
 }
-const [DIA_ISO, DIA_DM] = dia(9);
-const [OUTRO_ISO, OUTRO_DM] = dia(10);
+const [DIA_ISO, DIA_DM, DIA_NA_FOLHA] = dia(9);
+const [OUTRO_ISO, OUTRO_DM, OUTRO_NA_FOLHA] = dia(10);
 
 const capturar = async (p, nome) => {
   if (!CAPTURAS) return;
@@ -86,7 +86,7 @@ async function rodada(navegador, s, tema) {
     const doRoteiro = (claquete) => grupos.find((g) => g.claquetes.some((c) => c.startsWith(claquete)));
     const comData = doRoteiro(`BRASA ${DIA_DM}`);
     const semData = grupos.find((g) => /^Sem data/.test(g.rotulo));
-    assert.match(resumo, new RegExp(DIA_DM.replace('/', '\\/')), `a claquete da folha mostra a exibição (${DIA_DM}): ${resumo}`);
+    assert.ok(resumo.includes(DIA_NA_FOLHA), `a claquete da folha mostra a exibição (${DIA_NA_FOLHA}): ${resumo}`);
     assert.ok(comData, `o roteiro com a data está na lista: ${JSON.stringify(grupos)}`);
     assert.doesNotMatch(comData.rotulo, /Sem data/, `o roteiro com a data fora do "Sem data": ${comData.rotulo}`);
     assert.match(comData.rotulo, new RegExp(`^[^,]+, ${DIA_DM.split('/')[0]} de `), `no dia dele: ${comData.rotulo}`);
@@ -107,7 +107,7 @@ async function rodada(navegador, s, tema) {
     await p.keyboard.type(`BRASA ${OUTRO_DM}`, { delay: 15 });
     await p.keyboard.press('Escape');
     await p.waitForSelector('.escrita-salvo[data-salvamento="salvo"]', { timeout: 8000 });
-    await p.waitForFunction((dm) => document.querySelector('.claquete-da-escrita')?.textContent?.includes(dm), OUTRO_DM);
+    await p.waitForFunction((dm) => document.querySelector('.claquete-da-escrita')?.textContent?.includes(dm), OUTRO_NA_FOLHA);
     const lerMeta = async () => (await fetch(`${s.api}/roteiros-escritos`, { headers: { 'cf-access-authenticated-user-email': MARINA } }).then((r) => r.json())).roteiros.find((r) => r.id === idComData)?.meta;
     await p.waitForTimeout(1500);
     assert.equal((await lerMeta()).dataExibicao, OUTRO_ISO, 'o dia trocado no título chegou à meta');
