@@ -1118,8 +1118,8 @@ export const VITRINE: Record<string, NaVitrine> = {
     grupo: 'mao',
     nota: 'O menu da prioridade grava de verdade: na vitrine, ela fica só à vista.',
     variacoes: [
-      v('com prioridade', () => <GrifoDaPrioridade alvo={{ producoes: ['vitrine-1'] }} alta traco={0} nome="Show da Noite">Show da Noite</GrifoDaPrioridade>, { inerte: true }),
-      v('sem prioridade', () => <GrifoDaPrioridade alvo={{ producoes: ['vitrine-2'] }} alta={false} traco={1} nome="Festa na Praça">Festa na Praça</GrifoDaPrioridade>, { inerte: true }),
+      v('com prioridade', () => <GrifoDaPrioridade alvo={{ producoes: ['vitrine-1'] }} alta traco={0} nome="Show da Noite" ehClaquete>Show da Noite</GrifoDaPrioridade>, { inerte: true }),
+      v('sem prioridade', () => <GrifoDaPrioridade alvo={{ producoes: ['vitrine-2'] }} alta={false} traco={1} nome="Festa na Praça" ehClaquete>Festa na Praça</GrifoDaPrioridade>, { inerte: true }),
     ],
   },
   Riscado: {

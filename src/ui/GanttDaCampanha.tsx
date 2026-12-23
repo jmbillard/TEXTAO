@@ -307,7 +307,7 @@ function LinhaDaPeca({ p, b, i, n, agora, sub, comAvatar, abrir }: { p: CardDaCa
     <div className={`gantt-grid gantt-linha gantt-peca${p.arquivada ? ' arquivada' : ''}`} data-producao={p.id} data-card={p.id} onClick={(e) => abrir(p, e.currentTarget)}>
       <div className="gantt-nome">
         <b className="gantt-claq">
-          <GrifoDaPrioridade alvo={{ producoes: [p.id] }} alta={p.alta} praca={p.praca} traco={tracoDe(p.id)} nome={nome}>
+          <GrifoDaPrioridade alvo={{ producoes: [p.id] }} alta={p.alta} praca={p.praca} traco={tracoDe(p.id)} nome={nome} ehClaquete={!!p.claquete}>
             {nome}
           </GrifoDaPrioridade>
         </b>

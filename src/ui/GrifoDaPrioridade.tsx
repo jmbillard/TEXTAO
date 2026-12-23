@@ -53,7 +53,7 @@ export function usePrioridadeNaTela(alvo: AlvoDaPrioridade, alta: boolean): bool
  * @param depois o que vem no título depois do texto grifado (as versões), fora do grifo, também no clique direito
  * @param itens os outros itens do menu da peça onde ela está (o apelido), depois dos da prioridade
  */
-export function GrifoDaPrioridade({ alvo, alta: daTela, praca, traco, nome, ehClaquete = false, depois, itens = [], children }: { alvo: AlvoDaPrioridade; alta: boolean; praca?: string | null; traco: number; nome: string; ehClaquete?: boolean; depois?: ReactNode; itens?: ItemDoMenu[]; children: ReactNode }) {
+export function GrifoDaPrioridade({ alvo, alta: daTela, praca, traco, nome, ehClaquete, depois, itens = [], children }: { alvo: AlvoDaPrioridade; alta: boolean; praca?: string | null; traco: number; nome: string; ehClaquete: boolean; depois?: ReactNode; itens?: ItemDoMenu[]; children: ReactNode }) {
   const alta = usePrioridadeNaTela(alvo, daTela);
   // no Careta (#265), sem o grifo: a prioridade vira a etiqueta "Alta", logo depois do título
   const etiqueta = useEstiloVisual() === 'careta' && alta ? <span className="etiqueta-prioridade">Alta</span> : null;

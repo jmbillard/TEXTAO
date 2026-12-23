@@ -11,6 +11,7 @@ vi.mock('../src/dados/armazenamento', async (original) => ({
   mudarPrioridade: () => Promise.reject(new Error('o servidor não respondeu.')),
 }));
 const { GrifoDaPrioridade } = await import('../src/ui/GrifoDaPrioridade');
+const { TextoDaClaquete } = await import('../src/ui/pecasDaPauta');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -29,6 +30,10 @@ afterEach(() => {
 /** Pede a prioridade pelo menu e devolve o nome em negrito da caixinha da falha. */
 async function nomeNaFalha(nome: string, ehClaquete: boolean) {
   act(() => raiz.render(createElement(GrifoDaPrioridade, { alvo: { producoes: ['p1'] }, alta: false, traco: 0, nome, ehClaquete, children: nome })));
+  return falhaDoMenu();
+}
+
+async function falhaDoMenu() {
   act(() => void caixa.querySelector('.grifo-prioridade')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })));
   const opcao = [...document.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemradio"], button')].find((b) => b.textContent?.includes('Com prioridade'));
   await act(async () => opcao!.click());
@@ -43,5 +48,13 @@ describe('a prioridade que não mudou (#638)', () => {
   });
   it('o que não é claquete (o apelido, o filme, "a Produção") fica na letra do texto', async () => {
     expect((await nomeNaFalha('a Produção', false)).classList.contains('mono')).toBe(false);
+  });
+  it('na Pauta, a claquete da linha vai na mono', async () => {
+    const producao = { id: 'p1', etapa: 'producao', praca: 'SP', alta: false, designers: [], artes: null } as never;
+    const linha = { id: 'l1', dia: '2026-12-23', editor: '', tipo: 'claquete', texto: 'SHOW DA NOITE', turno: null, versoes: [], semVersao: 'SHOW DA NOITE', producoes: [producao] } as never;
+    act(() => raiz.render(createElement(TextoDaClaquete, { linha })));
+    const b = await falhaDoMenu();
+    expect(b.textContent).toBe('SHOW DA NOITE');
+    expect(b.classList.contains('mono')).toBe(true);
   });
 });

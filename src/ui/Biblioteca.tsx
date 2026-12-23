@@ -255,7 +255,7 @@ function Ficha({ r, andamento, nova, ordem, prioridade, abrir, acoes, agora, eu,
           <span className="claquete-alvo" title={apelidoDoRoteiro(r.id) ? `Claquete: ${r.meta.claquete}` : undefined}>
             {/* a prioridade (#247): o grifo e o menu do clique direito, a peça única; enquanto digita, sem o grifo */}
             {terminou ? (
-              <GrifoDaPrioridade alvo={{ roteiro: r.id }} alta={!!prioridade} praca={r.meta.praca} traco={tracoDe(r.id)} nome={claquete}>
+              <GrifoDaPrioridade alvo={{ roteiro: r.id }} alta={!!prioridade} praca={r.meta.praca} traco={tracoDe(r.id)} nome={claquete} ehClaquete={!!naTela.nome && !apelidoDoRoteiro(r.id)}>
                 <span className="claquete-texto"><TextoDaClaquete texto={digitado} /></span>
               </GrifoDaPrioridade>
             ) : (
@@ -478,7 +478,7 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
   const nomeDaClaquete = (
     <>
       {/* a prioridade (#247): o grifo e o menu do clique direito (com o apelido, o mesmo menu do card) */}
-      <GrifoDaPrioridade alvo={{ roteiro: r.id }} alta={c.prioridade} praca={r.meta.praca} traco={tracoDe(r.id)} nome={claquete} itens={podeApelidar ? [{ nome: nomeDoLapis, icone: 'lapis', fazer: darApelido }] : []}>
+      <GrifoDaPrioridade alvo={{ roteiro: r.id }} alta={c.prioridade} praca={r.meta.praca} traco={tracoDe(r.id)} nome={claquete} ehClaquete={!!naTela.nome && !apelidoDoRoteiro(r.id)} itens={podeApelidar ? [{ nome: nomeDoLapis, icone: 'lapis', fazer: darApelido }] : []}>
         <TextoDaClaquete texto={claquete} quebras />
       </GrifoDaPrioridade>
       {/* as versões que a claquete sabe (#121, #152): o sufixo colado no fim do nome, se a pessoa liga */}
@@ -572,7 +572,7 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
               {etapa === 'caiu' ? (
                 <Riscado className="apagado"><TextoDaClaquete texto={claquete} /></Riscado>
               ) : (
-                <GrifoDaPrioridade alvo={{ roteiro: r.id }} alta={c.prioridade} praca={r.meta.praca} traco={tracoDe(r.id)} nome={claquete}>
+                <GrifoDaPrioridade alvo={{ roteiro: r.id }} alta={c.prioridade} praca={r.meta.praca} traco={tracoDe(r.id)} nome={claquete} ehClaquete={!!naTela.nome && !apelidoDoRoteiro(r.id)}>
                   <TextoDaClaquete texto={claquete} />
                 </GrifoDaPrioridade>
               )}

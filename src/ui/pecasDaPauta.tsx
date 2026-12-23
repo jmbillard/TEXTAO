@@ -183,7 +183,7 @@ export function TextoDaClaquete({ linha, itens }: { linha: LinhaNaTela; itens?: 
       {/* a etapa da produção da arte na bolinha da agenda (#172); sem card, a neutra */}
       <BolinhaDeEstado estado={resumo?.etapa ?? 'sem-card'} className="pauta-bolinha" />
       {abertas.length ? (
-        <GrifoDaPrioridade alvo={{ producoes: abertas.map((p) => p.id) }} alta={alta} praca={resumo?.pracas.length === 1 ? resumo.pracas[0] : null} traco={tracoDe(linha.chave ?? linha.id)} nome={linha.semVersao} itens={itens}>
+        <GrifoDaPrioridade alvo={{ producoes: abertas.map((p) => p.id) }} alta={alta} praca={resumo?.pracas.length === 1 ? resumo.pracas[0] : null} traco={tracoDe(linha.chave ?? linha.id)} nome={linha.semVersao} ehClaquete={!linha.original} itens={itens}>
           {texto}
         </GrifoDaPrioridade>
       ) : (
