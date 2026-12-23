@@ -477,6 +477,8 @@ async function umaCombinacao(b, s, estilo, modo) {
     await p.locator(pronto).first().waitFor({ timeout: 10000 });
     await p.waitForTimeout(300);
     await coerente(p, `${nome}: ${tela}`, estilo);
+    // #634: a data ao lado do "Hoje" não herda a caixa-alta do título
+    if (tela === 'Hoje' && !ANTES) assert.equal(await p.locator('.titulo-da-pagina.com-ao-lado > *').evaluate((e) => getComputedStyle(e).textTransform), 'none', `${nome}: a data ao lado do título sem caixa-alta`);
     await capturar(p, `outras/${tela.toLowerCase().replace(/ /g, '-')}-${nome}`);
     assert.deepEqual(erros, [], `${nome}: ${tela} sem erro na página`);
     await ctx.close();
