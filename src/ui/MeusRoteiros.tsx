@@ -224,6 +224,26 @@ function FiltroDeQuem({ de, pessoas, escolher }: { de: string; pessoas: { nome: 
   );
 }
 
+/** As pontas do quadro que rola de lado (#638): `data-mais-antes` e `data-mais-depois` marcam a ponta que ainda tem
+    coluna para lá, e areas.css esmaece essa borda. Ref de callback: marca ao montar, ao rolar e quando a largura muda. */
+function pontasDoQuadro(el: HTMLDivElement | null) {
+  if (!el) return;
+  const marcar = () => {
+    const max = el.scrollWidth - el.clientWidth;
+    el.toggleAttribute('data-mais-antes', max > 1 && el.scrollLeft > 1);
+    el.toggleAttribute('data-mais-depois', max > 1 && el.scrollLeft < max - 1);
+  };
+  marcar();
+  const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(marcar);
+  ro?.observe(el);
+  if (el.firstElementChild) ro?.observe(el.firstElementChild);
+  el.addEventListener('scroll', marcar, { passive: true });
+  return () => {
+    ro?.disconnect();
+    el.removeEventListener('scroll', marcar);
+  };
+}
+
 export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false, escrita, descarte }: Props) {
   // o apelido da claquete (#120) aparece no lugar dela: redesenha quando ele muda
   useApelidos();
@@ -359,10 +379,13 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
       <div className="ficha ficha-minha" data-estado={r.ciclo?.estado} {...abreCom(r)}>
         <span className="ficha-claquete">
           <b>{nomeNaFicha(r)}</b>
-          <span>
-            {r.meta.programa || 'sem atração'}
-            {r.meta.praca && <span className="ficha-praca">{r.meta.praca}</span>}
-          </span>
+          {/* #638: sem atração, sem a parte (como as artes e a edição) */}
+          {(r.meta.programa || r.meta.praca) && (
+            <span>
+              {r.meta.programa}
+              {r.meta.praca && <span className="ficha-praca">{r.meta.praca}</span>}
+            </span>
+          )}
           {quem(r) && <span className="ficha-de">{quem(r)}</span>}
         </span>
         {r.ciclo && (
@@ -414,14 +437,14 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
     <li key={r.id} className="cartao-meu" data-estado={estadoDe(r)} {...abreCom(r)}>
       <b>{nomeNaFicha(r)}</b>
       <span>
-        {r.meta.programa || 'sem atração'} · {diaCurto(r.meta.dataExibicao)}
+        {[r.meta.programa, diaCurto(r.meta.dataExibicao)].filter(Boolean).join(' · ')}
       </span>
       {(r.nArtes > 0 || quem(r)) && <span>{[contaDasArtes(r), quem(r)].filter(Boolean).join(' · ')}</span>}
       {r.daArte?.length > 0 && <small className="com-quem">com {r.daArte.join(' e ')}</small>}
     </li>
   );
   const quadro = (
-    <div className="quadro-rolar">
+    <div className="quadro-rolar" ref={pontasDoQuadro}>
       <div className={`quadro-meus${area === 'redator' ? ' com-escrevendo' : ''}`}>
         {estadosDaArea.map((c) => {
           const deles = doEstado(roteiros, c.id);
@@ -445,7 +468,7 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
       <span className="linha-meu-quem">
         <b>{nomeNaFicha(r)}</b>
         <small>
-          {[r.meta.programa || 'sem atração', quem(r)].filter(Boolean).join(' · ')}
+          {[r.meta.programa, quem(r)].filter(Boolean).join(' · ')}
         </small>
       </span>
       {r.ciclo && <TrilhaDoCiclo ciclo={r.ciclo} />}
@@ -513,20 +536,25 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
 
   // o administrador escolhe "de quem" (#105) no topo da lista, à esquerda da exibição
   const temLista = !!lido && ((vendoTodos && !!lido.pessoas) || ((!!lido.nome || comEscrita) && total > 0));
-  const filtros = temLista && (
+  // no celular (#626), "Roteiros" não gasta uma linha da tela com cada controle
+  const compacta = celular && comEscrita;
+  // #638: no celular sem as abas e sem o "de quem", o filtro sozinho numa linha vira só o lápis, ao lado do Novo roteiro
+  const filtroNosBotoes = compacta && !abasDaEscrita && !(vendoTodos && lido?.pessoas);
+  /* o filtro discreto (#231): o que as abas de antes mostravam e nenhum estado diz */
+  const filtroDosEscritos = (soIcone: boolean) =>
+    temLista && escrita && total > 0 && (
+      <button type="button" className={`filtro-escritos${soIcone ? ' so-icone' : ''}`} aria-pressed={soEscritos} onClick={() => setSoEscritos((v) => !v)} {...(soIcone ? { 'aria-label': 'escritos no PROMeiro', title: 'Só os escritos no PROMeiro' } : {})}>
+        <Icone nome="lapis" tam={soIcone ? 16 : 13} />
+        {!soIcone && ' escritos no PROMeiro'}
+      </button>
+    );
+  const filtros = temLista && !filtroNosBotoes && (
     <>
       {vendoTodos && lido?.pessoas && <FiltroDeQuem de={deQuem} pessoas={lido.pessoas} escolher={setDeQuem} />}
-      {/* o filtro discreto (#231): o que as abas de antes mostravam e nenhum estado diz */}
-      {escrita && total > 0 && (
-        <button type="button" className="filtro-escritos" aria-pressed={soEscritos} onClick={() => setSoEscritos((v) => !v)}>
-          <Icone nome="lapis" tam={13} /> escritos no PROMeiro
-        </button>
-      )}
+      {filtroDosEscritos(false)}
     </>
   );
   const exibir = temLista && total > 0 && <EscolhaDaExibicao atual={exibicao} escolher={escolher} />;
-  // no celular (#626), "Roteiros" não gasta uma linha da tela com cada controle
-  const compacta = celular && comEscrita;
 
   return (
     <div className="pagina">
@@ -567,6 +595,7 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
                   <BotaoNovoRoteiro comecar={escrita.comecar} ocupado={!!deFora.lendo} />
                 </>
               )}
+              {filtroNosBotoes && filtroDosEscritos(true)}
               <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar título, claquete, atração ou pessoa" rotulo="Buscar nos roteiros" />
             </span>
           )}

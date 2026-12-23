@@ -147,6 +147,21 @@ async function oDaMarina(navegador, url) {
   await p.click('.filtro-escritos');
   // #626: sem artes e sem editor, o cartão não diz "0 artes" nem "edição: —"
   assert.doesNotMatch(await p.locator('.roteiros-escritos .ficha').first().innerText(), /0 artes|edição|—/);
+  // #638: nem "sem atração", em nenhuma das três exibições
+  for (const ex of ['quadro', 'estado', 'dia']) {
+    await p.locator(`.exibir [data-exibir="${ex}"]`).click();
+    await p.waitForSelector('.roteiros-escritos :is(.ficha, .cartao-meu, .linha-meu)');
+    assert.doesNotMatch(await p.locator('.exibicao-dos-meus').innerText(), /sem atração/, `sem "sem atração" na exibição ${ex}`);
+    if (ex !== 'quadro') continue;
+    // #638 (B-F8): a 1024, o quadro rola de borda a borda da janela, e a ponta com mais colunas esmaece
+    const antes = p.viewportSize();
+    await p.setViewportSize({ width: 1024, height: 768 });
+    await p.waitForFunction(() => document.querySelector('.quadro-rolar')?.hasAttribute('data-mais-depois'), null, { timeout: 5000 });
+    const q = await p.evaluate(() => { const r = document.querySelector('.quadro-rolar').getBoundingClientRect(); return { esq: r.left, dir: r.right, l: innerWidth, mascara: getComputedStyle(document.querySelector('.quadro-rolar')).maskImage }; });
+    assert.ok(q.esq <= 0.5 && Math.abs(q.dir - q.l) <= 0.5, `o quadro de borda a borda a 1024: ${q.esq}–${q.dir} de ${q.l}`);
+    assert.match(q.mascara, /gradient/, 'a ponta com mais colunas esmaece');
+    await p.setViewportSize(antes);
+  }
   await p.keyboard.press('/');
   await p.keyboard.type('brasa final');
   await p.waitForFunction(() => document.querySelectorAll('.roteiros-escritos .ficha').length === 1);
@@ -304,7 +319,25 @@ async function noCelular(navegador, url, id) {
     await semRolagemDeLado(p, `a lista no celular (${sufixo})`);
     // #626: a exibição ao lado do título; no quadro, as colunas na largura toda, o número afastado do nome
     const meio = (s) => p.locator(s).first().evaluate((e) => e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2);
-    assert.ok(Math.abs((await meio('.fila-titulo')) - (await meio('.fila-topo .exibir'))) < 8, `a exibição na linha do título (${sufixo})`);
+    assert.ok(Math.abs((await meio('.fila-titulo :is(h1, h2)')) - (await meio('.fila-topo .exibir'))) < 8, `a exibição na linha do título (${sufixo})`);
+    // #638: o subtítulo em até duas linhas; o filtro dos escritos divide a linha com outro controle
+    const sub = await p.locator('.fila-conta').first().evaluate((e) => {
+      const r = document.createRange();
+      r.selectNodeContents(e);
+      return new Set([...r.getClientRects()].filter((x) => x.width).map((x) => Math.round(x.top))).size;
+    });
+    assert.ok(sub <= 2, `o subtítulo em até duas linhas (${sub}, ${sufixo})`);
+    const naLinha = await p.locator('.filtro-escritos').evaluate((f) => {
+      const r = f.getBoundingClientRect();
+      const meioF = r.top + r.height / 2;
+      return [...document.querySelectorAll('.meus-roteiros button, .meus-roteiros [role="tab"]')].filter((b) => b !== f && b.offsetParent && !f.contains(b) && Math.abs(b.getBoundingClientRect().top + b.getBoundingClientRect().height / 2 - meioF) < 8).length;
+    });
+    assert.ok(naLinha > 0, `o filtro dos escritos não fica sozinho numa linha (${sufixo})`);
+    // #638: a frase de ajuda da faixa não encosta no título do primeiro grupo
+    await p.locator('.exibir [data-exibir="estado"]').click();
+    await p.waitForSelector('.grupo-estado');
+    const vao = await p.evaluate(() => document.querySelector('.grupo-estado h3').getBoundingClientRect().top - document.querySelector('.faixa-nota').getBoundingClientRect().bottom);
+    assert.ok(vao >= 12, `a frase de ajuda afastada do título do grupo (${vao}px, ${sufixo})`);
     await p.locator('.exibir [data-exibir="quadro"]').click();
     await p.waitForSelector('.coluna-meus');
     const colunas = await p.locator('.coluna-meus').evaluateAll((cs) =>

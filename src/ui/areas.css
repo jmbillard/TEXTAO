@@ -89,6 +89,15 @@
 /* quadro: uma coluna por estado (no Redator, com o Escrevendo e os três da aprovação, #425). Na tela que não cabe as
    colunas, o quadro rola para o lado dentro dele (a página não) */
 .quadro-rolar { overflow-x: auto; margin: 0 -24px; padding: 0 24px 8px; }
+/* #638 (B-F8): a área que rola vai de borda a borda, com o recuo da página dentro dela nas duas pontas; a ponta que ainda
+   tem coluna para lá esmaece até a borda, e a que chegou ao fim fica inteira */
+.quadro-rolar[data-mais-antes] { --quadro-antes: 48px; }
+.quadro-rolar[data-mais-depois] { --quadro-depois: 48px; }
+.quadro-rolar:is([data-mais-antes], [data-mais-depois]) {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--quadro-antes, 0px), #000 calc(100% - var(--quadro-depois, 0px)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--quadro-antes, 0px), #000 calc(100% - var(--quadro-depois, 0px)), transparent);
+}
+@media (min-width: 601px) and (max-width: 1099px) { .quadro-rolar { margin-inline: -32px; padding-inline: 32px; } }
 .quadro-meus { display: grid; grid-template-columns: repeat(4, minmax(190px, 1fr)); gap: 10px; min-width: 800px; align-items: start; }
 .coluna-meus { background: var(--neutro); border-radius: 12px; padding: 10px 8px 8px; display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 120px; }
 .coluna-meus h4 { margin: 0 4px 2px; font: 600 11px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta2); display: flex; justify-content: space-between; gap: 8px; }
@@ -102,6 +111,8 @@
 /* por estado: a faixa do ciclo (quantos em cada estado; um toque mostra só aquele) e a lista agrupada */
 /* a faixa e a frase de ajuda (#238): um bloco só, a frase embaixo com espaço; nada por cima de nada, em nenhuma largura */
 .faixa-do-ciclo { display: flex; flex-direction: column; gap: 10px; }
+/* #638: a frase de ajuda não encosta no título do primeiro grupo */
+.faixa-do-ciclo:has(+ .grupo-estado) { margin-bottom: 20px; }
 .faixa-ciclo { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 0; }
 .seg-ciclo {
   border: 0; background: var(--papel); border-radius: 10px; padding: 10px 12px 9px; text-align: left; color: inherit;
@@ -439,5 +450,10 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
   .lista-meus-topo.com-abas { margin: -8px 0 0; justify-content: space-between; }
   .lista-meus-topo.com-abas .abas-cad.abas-roteiros { min-width: 0; margin: -4px; padding: 4px; }
   .lista-meus-topo.com-abas .filtro-escritos { height: 44px; margin-left: auto; }
+  /* #638: com a exibição ao lado do título, o subtítulo desce para a largura inteira, embaixo dos dois */
+  .roteiros-escritos .fila-topo:has(> .exibir) .fila-titulo { display: contents; }
+  .roteiros-escritos .fila-topo:has(> .exibir) .fila-conta { order: 1; flex-basis: 100%; margin-top: -10px; }
+  .roteiros-escritos .fila-topo:has(> .exibir) .roteiros-acoes { order: 2; }
+  .filtro-escritos.so-icone { width: 44px; height: 44px; padding: 0; justify-content: center; }
   .faixa-ciclo.com-escrevendo { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
