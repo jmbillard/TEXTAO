@@ -29,6 +29,7 @@ const { mkdirSync, readFileSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { aprovadoNoBanco } = require('./aprovado.cjs');
+const { modoFolha } = require('./escrita/comum.cjs');
 const { rolagemNosCantos, semCheckVerde, semUnha, semRolagemDeLado } = require('./coerencia.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
@@ -488,6 +489,40 @@ async function aDecupagemNoCelular(navegador, url, tema) {
   console.log(`ok (${nome}): no celular, a nota do trecho da Decupagem com largura útil, no envio e na folha`);
 }
 
+/** O trecho desenhado numa linha só (os TCs, a nota e o estado lado a lado), com a lista na largura esperada. */
+async function umaLinhaSo(p, largura, onde) {
+  const lista = p.locator('.decup-trechos');
+  await p.waitForFunction((w) => Math.round(document.querySelector('.decup-trechos').getBoundingClientRect().width) === w, largura, { timeout: 5000 }).catch(() => {});
+  assert.equal(Math.round((await lista.boundingBox()).width), largura, `${onde}: a largura da lista`);
+  const naMesmaLinha = await lista.locator('.decup-trecho').evaluateAll((ls) =>
+    ls.map((li) => {
+      const [tcs, nota, estado] = ['.decup-tcs', '.decup-nota', '.decup-estado'].map((s) => li.querySelector(s).getBoundingClientRect());
+      return [nota, estado].every((r) => r.left >= tcs.right && r.top < tcs.bottom && r.bottom > tcs.top);
+    }),
+  );
+  assert.ok(naMesmaLinha.length > 0, `${onde}: há trechos`);
+  assert.deepEqual(naMesmaLinha, naMesmaLinha.map(() => true), `${onde}: o trecho numa linha só`);
+}
+
+/** No computador a lista passa de 580 px no modo Folha em A4 e no modo de texto a 1366 px: o trecho segue numa linha. */
+async function aDecupagemNoComputador(navegador, url) {
+  const chefe = await entrar(navegador, url, `#/roteiros/${ID}/envio`, CHEFE, { viewport: LARGA, colorScheme: 'light' });
+  const { p } = chefe;
+  await noEnvio(p);
+  await abrirADecupagem(p);
+  await p.locator('[data-dock-folha="a4"]').click();
+  await modoFolha(p, true);
+  await umaLinhaSo(p, 584, 'o modo Folha em A4 a 1440 px');
+  await modoFolha(p, false);
+  await p.locator('[data-dock-folha="unica"]').click();
+  await p.locator('[data-dock-ver="texto"]').click();
+  await p.setViewportSize({ width: 1366, height: 768 });
+  await umaLinhaSo(p, 624, 'o modo de texto a 1366 px');
+  assert.deepEqual(chefe.erros, []);
+  await fechar(chefe);
+  console.log('ok: no computador, o trecho da Decupagem numa linha só, no modo Folha em A4 e no texto a 1366 px');
+}
+
 /** O roteiro anexado aberto pela ficha da Festa (#228, #248): a mesma tela da revisão, só para ler, com a lateral à
     direita (a claquete preta com o redator, as Artes, os caminhos e a decupagem), o original e o voltar. */
 async function oAnexadoPelaPauta(navegador, url, tema) {
@@ -722,6 +757,7 @@ async function principal() {
     await aAutoraPelaPauta(navegador, s.url, s.api);
     for (const tema of esquemasDaRodada()) await aDecupagemNoCelular(navegador, s.url, tema);
     await aNotaDeQuemSoLe(navegador, s.url);
+    await aDecupagemNoComputador(navegador, s.url);
     await peloCardDasProducoes(navegador, s.url);
     for (const tema of esquemasDaRodada()) await noCelular(navegador, s.url, tema);
     for (const tema of esquemasDaRodada()) await oAnexadoPelaPauta(navegador, s.url, tema);
