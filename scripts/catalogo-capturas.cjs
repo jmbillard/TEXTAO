@@ -23,6 +23,11 @@ const LARGURA = 1100;
 const ALTURA_MAXIMA = 1400;
 const SO = process.env.SO ? process.env.SO.split(',') : null;
 
+/** As peças que se escrevem sozinhas (por código, fora do CSS): capturadas com o movimento reduzido, que as mostra
+    paradas e inteiras. As outras ficam no modo normal, porque o reduzido também muda o desenho delas (o halo do `Fogo`,
+    a sombra da `CaixinhaDoDesfazer`). */
+const SE_ESCREVEM = new Set(['ConviteDeArrastar', 'TituloQueSeEscreve', 'LinkQuebrado']);
+
 const arquivoDe = (id, modo) => `${id.replace(/[^\w-]/g, '_')}-${modo}.png`;
 
 /** As peças da Vitrine: id, como aparece (variações, dentro de outra, sem vitrine) e, na de dentro, a de fora. */
@@ -35,12 +40,14 @@ const lerPecas = (p) =>
     })),
   );
 
-async function capturarModo(b, s, modo, pecas) {
+async function capturarModo(b, s, modo, pecas, reduzido) {
+  if (!pecas.length) return { feitas: [], erros: [] };
   const { ctx, p, erros } = await abrir(b, s, CHEFE, '#/vitrine', { modo });
   await p.setViewportSize({ width: LARGURA, height: ALTURA_MAXIMA });
-  // o movimento reduzido também para o que anda por código (o título que se escreve sozinho fica parado e inteiro)
-  await p.emulateMedia({ reducedMotion: 'reduce' });
-  await p.reload();
+  if (reduzido) {
+    await p.emulateMedia({ reducedMotion: 'reduce' });
+    await p.reload();
+  }
   await p.locator('.vitrine-cabeca').waitFor({ timeout: 30000 });
   await p.addStyleTag({ content: '*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition:none!important;caret-color:transparent!important}' });
   await p.waitForTimeout(800);
@@ -123,7 +130,9 @@ function atualizarCatalogo(pecas) {
     const pecas = todas.filter((p) => p.mostra === 'variacoes' && (!SO || SO.includes(p.id)));
     let erros = [];
     for (const modo of ['claro', 'escuro']) {
-      const r = await capturarModo(b, s, modo, pecas);
+      const normal = await capturarModo(b, s, modo, pecas.filter((p) => !SE_ESCREVEM.has(p.id)), false);
+      const reduzido = await capturarModo(b, s, modo, pecas.filter((p) => SE_ESCREVEM.has(p.id)), true);
+      const r = { feitas: normal.feitas.concat(reduzido.feitas), erros: normal.erros.concat(reduzido.erros) };
       erros = erros.concat(r.erros);
       console.log(`${modo}: ${r.feitas.length} peças`);
       if (r.feitas.length !== pecas.length) throw new Error(`faltou capturar: ${pecas.filter((p) => !r.feitas.includes(p.id)).map((p) => p.id).join(', ')}`);
