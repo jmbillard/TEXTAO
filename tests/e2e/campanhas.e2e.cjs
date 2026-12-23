@@ -195,6 +195,8 @@ async function auditoriaDeUi(navegador, url, ids) {
       assert.notEqual(await p.locator('.gantt-mapa-sem').first().evaluate((e) => getComputedStyle(e).backgroundColor), 'rgba(0, 0, 0, 0)', `${onde}: a data do minimapa com fundo`);
       const [data, linha] = await p.locator('.gantt-mapa').evaluate((m) => ['.gantt-mapa-sem', '.gantt-mapa-hoje'].map((q) => m.querySelector(q).getBoundingClientRect().bottom));
       assert.ok(data >= linha, `${onde}: a linha de hoje não aparece embaixo da data (${data} e ${linha})`);
+      const fim = await p.locator('.gantt-mapa').evaluate((m) => m.getBoundingClientRect().bottom);
+      assert.ok(data <= fim - 1 + 0.01, `${onde}: o fundo da data não cobre a borda do mapa (${data} e ${fim})`);
       // C-S1: o título no mesmo lugar em todas as telas, na margem do logo, também entre 701 e 1099 px
       if (!celular) {
         for (const largura of [1000, 800]) {
