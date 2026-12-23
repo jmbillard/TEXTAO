@@ -2886,8 +2886,6 @@ html.com-cursor-meu { min-height: 100%; }
 .barra-lote .fechar-lote { margin-left: auto; border: 0; background: none; color: inherit; opacity: 0.7; cursor: pointer; display: grid; place-items: center; padding: 2px; }
 .barra-lote .fechar-lote:hover { opacity: 1; }
 body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset-bottom, 0px)); }
-/* #638: o "?" fica no mesmo canto em todas as telas, também por cima do véu opaco do Comparar (#633) */
-body:has(.comparar.lightbox) .botao-atalhos { z-index: 62; }
 /* dentro da claquete escura, o balão não herda as cores dela */
 .balao-ligar, .balao-ligar .balao-topo > span { color: var(--tinta2); }
 .balao-ligar input.key {

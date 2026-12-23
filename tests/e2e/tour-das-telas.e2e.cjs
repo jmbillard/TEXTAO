@@ -73,8 +73,11 @@ async function principal() {
       return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b;
     });
     assert.ok(noCanto, 'o "?" do Comparar fica por cima do véu');
+    // e dentro do diálogo, para o Tab e o leitor de tela (o aria-modal esconde o que fica fora)
+    assert.equal(await p.locator('.comparar.lightbox[aria-modal="true"] .botao-atalhos').count(), 1, 'o "?" dentro do diálogo do Comparar');
+    assert.equal(await p.locator('.botao-atalhos').count(), 1, 'um "?" só');
     await p.locator('.botao-atalhos').click();
-    await p.waitForSelector('.atalhos-cartao');
+    await p.waitForSelector('.atalhos-cartao[aria-modal="true"]');
     assert.equal(await p.locator('.atalhos-cartao [data-tour="desta-tela"]').count(), 0, 'a tela sem tour não oferece o tour');
     assert.deepEqual(erros, []);
     await ctx.close();
