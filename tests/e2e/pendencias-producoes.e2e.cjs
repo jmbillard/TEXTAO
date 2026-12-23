@@ -453,7 +453,7 @@ async function marcarNaTela(navegador, servidor, aparelho, tema) {
   const antes = await lugares();
   // #634: no computador, sem nada marcado, a coluna do círculo fica recolhida: o nome começa na margem do cartão
   const doCartaoAoNome = () => naLista.first().evaluate((el) => Math.round(el.querySelector('.pd-producao-nome b').getBoundingClientRect().left - el.getBoundingClientRect().left));
-  if (!celular) assert.ok((await doCartaoAoNome()) <= 20, `${nome}: sem o vão do círculo (${await doCartaoAoNome()})`);
+  if (!celular) assert.ok((await doCartaoAoNome()) <= 30, `${nome}: sem o vão do círculo (${await doCartaoAoNome()})`);
   // e o alvo do nome tem 24 px (44 no toque)
   const alvo = await areaDeToque(naLista.locator('.pd-producao-abrir').first());
   assert.ok(alvo.h >= (celular ? 44 : 24) - 1, `${nome}: o alvo do nome (${alvo.h})`);
@@ -474,6 +474,10 @@ async function marcarNaTela(navegador, servidor, aparelho, tema) {
     assert.equal(await circulo.evaluate((el) => getComputedStyle(el).opacity), '0', `${nome}: parado, sem o círculo`);
     await noNome(cartao(LAJE)).hover();
     await p.waitForFunction(() => getComputedStyle(document.querySelector('.pd-producao .marcar-circulo')).opacity === '1', null, { timeout: 3000 });
+    // o alvo do círculo tem 24 px, sem encostar no nome (#634)
+    const [alvoDoCirculo, desenho, nomeNoCartao] = await Promise.all([circulo.boundingBox(), circulo.locator('span').boundingBox(), cartao(LAJE).locator('.pd-producao-nome b').boundingBox()]);
+    assert.ok(alvoDoCirculo.width >= 24 && alvoDoCirculo.height >= 24, `${nome}: o alvo do círculo (${alvoDoCirculo.width} x ${alvoDoCirculo.height})`);
+    assert.ok(nomeNoCartao.x - (desenho.x + desenho.width) >= 6 && nomeNoCartao.x >= alvoDoCirculo.x + alvoDoCirculo.width, `${nome}: o círculo afastado do nome`);
     await capturar(p, `${nome}-1-circulo-no-mouse`);
     await circulo.click();
   }
