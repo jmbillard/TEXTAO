@@ -617,6 +617,8 @@ async function rodar({ soOsEstilos = false } = {}) {
       await dialogo.waitFor({ state: 'detached' });
       await capturar(p, 'hoje-382-entregue-sem-aviso');
       ok('o Entregar no card aberto, com arte faltando, entrega sem aviso (#382) e tira o card das Demandas, com a caixinha do desfazer');
+      // #638: a caixinha ainda desliza quando o diálogo fecha; o clique espera ela parar
+      await quieta(p);
       await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
       await p.waitForFunction(() => [...document.querySelectorAll('[data-bloco="meus"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Cozinha de Vó')));
       ok('o desfazer devolve o card às Demandas');
