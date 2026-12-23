@@ -160,6 +160,22 @@ const DA_DECUPAGEM: Linha[] = [
 ];
 const ehAbrirOsAtalhos = (e: KeyboardEvent) => (e.ctrlKey || e.metaKey) && !e.altKey && (e.key === '/' || e.code === 'Slash' || e.code === 'IntlRo');
 
+/** O Tab dentro do cartão: do último volta ao primeiro, do primeiro (ou do próprio cartão) vai ao último; sem botão, fica no cartão. */
+function prenderOTab(e: KeyboardEvent, cartao: HTMLElement) {
+  const botoes = [...cartao.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')];
+  const agora = document.activeElement;
+  const dentro = agora instanceof HTMLElement && cartao.contains(agora) && agora !== cartao;
+  const [primeiro, ultimo] = [botoes[0], botoes[botoes.length - 1]];
+  let alvo: HTMLElement | undefined;
+  if (!primeiro) alvo = cartao;
+  else if (!dentro) alvo = e.shiftKey ? ultimo : primeiro;
+  else if (e.shiftKey && agora === primeiro) alvo = ultimo;
+  else if (!e.shiftKey && agora === ultimo) alvo = primeiro;
+  if (!alvo) return;
+  e.preventDefault();
+  alvo.focus({ preventScroll: true });
+}
+
 /** "?" mostra os atalhos da tela onde a pessoa está e, embaixo, o "Tour desta tela": um botão só (#436), pelo contexto
     `TourDestaTela` (o tour da tela, #434; na Fila e na revisão, o tour da revisão de sempre). O mesmo botão está no menu
     do perfil, que vale também no celular. */
@@ -177,9 +193,23 @@ export function Atalhos({ tela, comenta = true, workspace }: { tela: Tela; /** s
       if (perdido && antes?.isConnected) antes.focus({ preventScroll: true });
     };
   }, [aberto]);
+  // #638: aberto, o cartão é modal e fica com o teclado antes de quem está atrás (o Comparar também fecha no Esc): o
+  // Esc fecha só ele, e o Tab anda só pelos botões dele
+  useEffect(() => {
+    if (!aberto) return;
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return setAberto(false);
+      }
+      if (e.key === 'Tab' && cartao.current) prenderOTab(e, cartao.current);
+    };
+    window.addEventListener('keydown', tecla, true);
+    return () => window.removeEventListener('keydown', tecla, true);
+  }, [aberto]);
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') return setAberto(false);
       // P29: Ctrl+/ abre de qualquer lugar, também de dentro do texto (o "?" é letra lá)
       if (ehAbrirOsAtalhos(e)) {
         e.preventDefault();

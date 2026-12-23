@@ -13,6 +13,10 @@ const assert = require('node:assert/strict');
 const { subir } = require('./tour.e2e.cjs');
 const { andarPeloTour, catalogo, passoNaTela, reabrirPeloInterrogacao, semTour } = require('./tours-das-telas.cjs');
 
+/** Onde está o foco: dentro do cartão dos atalhos? E no "Tour desta tela"? */
+const focoNoCartao = (p) =>
+  p.evaluate(() => ({ noCartao: !!document.activeElement?.closest('.atalhos-cartao'), tour: document.activeElement?.getAttribute('data-tour') === 'desta-tela' }));
+
 let chromium;
 try {
   ({ chromium } = require('playwright'));
@@ -50,6 +54,15 @@ async function principal() {
     // 2. o "?" reabre o tour da tela
     await p.goto(s.url);
     await p.waitForSelector('.hoje-cabeca');
+    // #638: o cartão dos atalhos é modal: o Tab fica nele (no Hoje, o "Tour desta tela" é o único botão dele)
+    await p.locator('.botao-atalhos').click();
+    await p.waitForSelector('.atalhos-cartao[aria-modal="true"]');
+    for (const tecla of ['Tab', 'Tab', 'Shift+Tab', 'Shift+Tab']) {
+      await p.keyboard.press(tecla);
+      assert.deepEqual(await focoNoCartao(p), { noCartao: true, tour: true }, `com o cartão aberto, o ${tecla} fica no "Tour desta tela"`);
+    }
+    await p.keyboard.press('Escape');
+    await p.locator('.atalhos-cartao').waitFor({ state: 'detached' });
     const cat = await catalogo(p);
     assert.equal(await reabrirPeloInterrogacao(p), 'dia', 'o "?" do Hoje abre o tour do Hoje');
     await p.keyboard.press('Escape');
@@ -79,6 +92,20 @@ async function principal() {
     await p.locator('.botao-atalhos').click();
     await p.waitForSelector('.atalhos-cartao[aria-modal="true"]');
     assert.equal(await p.locator('.atalhos-cartao [data-tour="desta-tela"]').count(), 0, 'a tela sem tour não oferece o tour');
+    // #638: sem botão no cartão, o Tab não sai dele para o Comparar, que fica atrás do fundo
+    for (const tecla of ['Tab', 'Shift+Tab']) {
+      await p.keyboard.press(tecla);
+      assert.deepEqual(await focoNoCartao(p), { noCartao: true, tour: false }, `o ${tecla} fica no cartão`);
+    }
+    // o Esc fecha só o cartão: o Comparar fica, e o foco volta ao "?"
+    await p.keyboard.press('Escape');
+    await p.locator('.atalhos-cartao').waitFor({ state: 'detached' });
+    assert.equal(await p.locator('.comparar.lightbox').count(), 1, 'o Esc com o cartão aberto não fecha o Comparar');
+    assert.match(await p.evaluate(() => location.hash), /^#\/comparar\//);
+    assert.equal(await p.evaluate(() => document.activeElement?.classList.contains('botao-atalhos') ?? false), true, 'o foco volta ao "?"');
+    // e o Esc seguinte, já sem o cartão, fecha o Comparar
+    await p.keyboard.press('Escape');
+    await p.locator('.comparar.lightbox').waitFor({ state: 'detached' });
     assert.deepEqual(erros, []);
     await ctx.close();
     console.log('ok: o "?" reabre o tour da tela (o Hoje e as Produções); o Esc e o "pular tour" pulam; o Terminar fecha');
