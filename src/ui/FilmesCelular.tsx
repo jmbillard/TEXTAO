@@ -9,7 +9,8 @@ import {
   type EstadoNaSubida,
   type PassoNoNavegador,
 } from '../filmes/andamento';
-import { LISTA_MS, PREVIA_QUE_JA_ESTAVA, Presentes, quandoSome, taoVendo } from './Filmes';
+import { AgendaDeFilmes, LeituraDosFilmes } from './AgendaDeFilmes';
+import { LISTA_MS, PREVIA_QUE_JA_ESTAVA, Presentes, quandoSome, taoVendo, usePreviasLidas } from './Filmes';
 import { Icone } from './icones';
 import { TituloDaPagina } from './TituloDaPagina';
 
@@ -44,12 +45,15 @@ export function EntradaDoCelular({ abrir, avisar }: { abrir: (id: string) => voi
   const entrada = useRef<HTMLInputElement>(null);
 
   const listar = useCallback(() => listarPrevias().then(setPrevias), []);
+  const { falha, ler, reler } = usePreviasLidas(setPrevias);
+  // #638: desligada, sem o Subir prévia; a frase da falha diz por quê
+  const desligada = !!falha?.desligada;
   useEffect(() => {
-    listar().catch((e: Error) => (setPrevias([]), avisar(e.message)));
+    ler();
     // quem está em cada prévia e os dias que faltam: a lista pergunta de novo de tempos em tempos, como no computador
-    const t = setInterval(() => void listar().catch(() => {}), LISTA_MS);
+    const t = setInterval(reler, LISTA_MS);
     return () => clearInterval(t);
-  }, [listar, avisar]);
+  }, [ler, reler]);
 
   // uma abertura por prévia de cada vez; `depois` pede uma nova depois da que está em curso (que pode ter saído antes
   // da última página chegar ao servidor e voltar sem ela)
@@ -114,12 +118,17 @@ export function EntradaDoCelular({ abrir, avisar }: { abrir: (id: string) => voi
   const fichas = daSubida ? [daSubida, ...lista.filter((p) => p !== daSubida)] : lista;
 
   return (
+    <>
     <main className="filmes-celular">
       <TituloDaPagina>Filmes</TituloDaPagina>
-      <button className="botao primario subir-previa" onClick={() => entrada.current?.click()} disabled={!!subida}>
-        <Icone nome="subir" tam={18} traco={2.2} />
-        Subir prévia
-      </button>
+      {!desligada && (
+        <button className="botao primario subir-previa" onClick={() => entrada.current?.click()} disabled={!!subida}>
+          <Icone nome="subir" tam={18} traco={2.2} />
+          Subir prévia
+        </button>
+      )}
+      {/* #638: a leitura que falhou diz que falhou, no lugar das prévias */}
+      {falha && !previas && <LeituraDosFilmes oQue="as prévias" falha={falha} tentar={ler} />}
       <input
         ref={entrada}
         type="file"
@@ -148,6 +157,8 @@ export function EntradaDoCelular({ abrir, avisar }: { abrir: (id: string) => voi
         ))}
       </div>
     </main>
+    <AgendaDeFilmes avisar={avisar} calarDesligada={desligada} />
+    </>
   );
 }
 
