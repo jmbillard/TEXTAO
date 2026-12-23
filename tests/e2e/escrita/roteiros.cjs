@@ -317,6 +317,16 @@ async function noCelular(navegador, url, id) {
     const { ctx, p, erros } = await entrar(navegador, url, '#/redator', MARINA, { ...devices['iPhone 13'], colorScheme: tema, ...video });
     await p.waitForSelector('.roteiros-escritos .ficha');
     await semRolagemDeLado(p, `a lista no celular (${sufixo})`);
+    // #639: o título na mesma altura que nas outras telas (o Hoje de referência)
+    const alturaDoTitulo = () => p.locator('h1:visible').first().evaluate((e) => Math.round(e.getBoundingClientRect().top + scrollY));
+    const nosRoteiros = await alturaDoTitulo();
+    await p.goto(`${url}#/`);
+    await p.waitForSelector('.hoje-arranjo');
+    await p.waitForTimeout(600);
+    const noHoje = await alturaDoTitulo();
+    assert.ok(Math.abs(nosRoteiros - noHoje) <= 1, `o título dos Roteiros na altura do Hoje (${nosRoteiros} e ${noHoje}, ${sufixo})`);
+    await p.goto(`${url}#/redator`);
+    await p.waitForSelector('.roteiros-escritos .ficha');
     // #626: a exibição ao lado do título; no quadro, as colunas na largura toda, o número afastado do nome
     const meio = (s) => p.locator(s).first().evaluate((e) => e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2);
     assert.ok(Math.abs((await meio('.fila-titulo :is(h1, h2)')) - (await meio('.fila-topo .exibir'))) < 8, `a exibição na linha do título (${sufixo})`);

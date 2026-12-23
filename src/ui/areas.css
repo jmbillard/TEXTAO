@@ -452,6 +452,8 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
   .lista-meus-topo.com-abas .filtro-escritos { height: 44px; margin-left: auto; }
   /* #638: com a exibição ao lado do título, o subtítulo desce para a largura inteira, embaixo dos dois */
   .roteiros-escritos .fila-topo:has(> .exibir) .fila-titulo { display: contents; }
+  /* #639: solto na linha, o título fica no alto, na altura do das outras telas, e não no meio do seletor */
+  .roteiros-escritos .fila-topo:has(> .exibir) .fila-titulo > h1 { align-self: flex-start; }
   .roteiros-escritos .fila-topo:has(> .exibir) .fila-conta { order: 1; flex-basis: 100%; margin-top: -10px; }
   .roteiros-escritos .fila-topo:has(> .exibir) .roteiros-acoes { order: 2; }
   .filtro-escritos.so-icone { width: 44px; height: 44px; padding: 0; justify-content: center; }
