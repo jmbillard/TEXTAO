@@ -1,4 +1,4 @@
-import { useState, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { caminhosNoSistema } from '../../modelo/caminhoDasPendencias';
 import { paginasQueVe } from '../../modelo/paginasDaConfiguracao';
 import { PAPEIS_INICIAIS, permissoesDoPapel } from '../../modelo/papeis';
@@ -90,7 +90,10 @@ import { BotaoNovoRoteiro } from '../MeusRoteiros';
 import { EtapaDaClaquete } from '../EtapaDaClaquete';
 import type { VocabularioDaLinha } from '../../modelo/linhaDaClaquete';
 import { RetratoDaPauta } from '../pecasDaPauta';
-import { CartaoDeExcecao, ValorDeAntes } from '../pecasDaConfiguracao';
+import { Ajuda, CartaoDeExcecao, ValorDeAntes } from '../pecasDaConfiguracao';
+import { CartaoDosAtalhos } from '../Atalhos';
+import { LinkQuebrado } from '../LinkQuebrado';
+import { TourDestaTela } from '../../tour/useTourDasTelas';
 import { Bolinha, FaltaRevisar, ListaDeAlteracoes, MaisArte, PessoaNoCard, PosterDoFilme, ComPosterDoFilme } from '../pecasDoCard';
 import { Chips, SeletorDeAtracao, SeletorFlutuante } from '../pecasDosCadastros';
 import { IconeDaCampanha } from '../PosterDaCampanha';
@@ -414,6 +417,21 @@ function DataQueAbre({ inicial }: { inicial: boolean }) {
     <div className="vitrine-sua-semana">
       <DataDaSuaSemana data="sexta, 4 de dezembro" dia={DIAS_DA_SEMANA_FICTICIA[0]} aberta={aberta} alternar={() => setAberta((a) => !a)} />
       <SuaSemana escala={{ dias: DIAS_DA_SEMANA_FICTICIA, plantoes: DIAS_DA_SEMANA_FICTICIA.filter((d) => d.estado === 'trabalha' && d.plantao), supervisiona: [DIAS_DA_SEMANA_FICTICIA[1].dia] }} hoje={HOJE} aberta={aberta} equipe={EQUIPE_DA_SEMANA_FICTICIA} abrirAEscala={nada} />
+    </div>
+  );
+}
+
+/** A Ajuda já aberta, como depois do clique no "?". */
+function AjudaAberta() {
+  const caixa = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // depois da montagem: no StrictMode, o efeito roda duas vezes, e o segundo clique fecharia
+    const t = setTimeout(() => caixa.current?.querySelector('button')?.click());
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <div ref={caixa} className="vitrine-ajuda">
+      <Ajuda nome="Turnos" texto="Os horários de cada turno da edição. O turno da noite vale para a escala da semana inteira." />
     </div>
   );
 }
@@ -1671,6 +1689,15 @@ export const VITRINE: Record<string, NaVitrine> = {
   // ---------------------------------------------------------------- avisos
   CartaoDeAviso: { grupo: 'avisos', variacoes: [v('o recado', () => <CartaoDeAviso rotulo="Recado do dia">A ilha 3 fica fechada à tarde.</CartaoDeAviso>, { largo: true })] },
   FalhaDaLeitura: { grupo: 'avisos', variacoes: [v('a Fila', () => <FalhaDaLeitura tentar={() => {}}>Não deu para ler a Fila.</FalhaDaLeitura>), v('o erro do servidor', () => <FalhaDaLeitura tentar={() => {}}>O Teable não respondeu. A Pauta volta quando ele voltar.</FalhaDaLeitura>)] },
+  LinkQuebrado: {
+    grupo: 'avisos',
+    nota: 'Os casos sem lápide sorteiam o desenho (cena cortada, claquete ou investigação); aqui, os que não sorteiam.',
+    variacoes: [
+      v('o servidor fora do ar', () => <LinkQuebrado caso={{ tipo: 'erro' }} voltar={nada} destino="Fila" tentar={nada} />, { largo: true }),
+      v('a aba Filmes desligada', () => <LinkQuebrado caso={{ tipo: 'desligada', mensagem: 'A aba Filmes ainda não está ligada. Fale com o administrador.' }} voltar={nada} destino="Prévias" />, { largo: true }),
+      v('apagado, com a lápide', () => <LinkQuebrado caso={{ tipo: 'apagado', lapide: { claquete: 'Festa na Praça 06/12', por: 'Beto Lima', em: '2026-12-04T14:06:00.000Z' } }} voltar={nada} destino="Fila" buscar={nada} />, { largo: true }),
+    ],
+  },
   LeituraDosFilmes: { grupo: 'avisos', variacoes: [v('a aba desligada', () => <LeituraDosFilmes oQue="as prévias" falha={{ mensagem: 'A aba Filmes ainda não está ligada. Fale com o administrador.', desligada: true }} tentar={() => {}} />), v('a leitura que falhou', () => <LeituraDosFilmes oQue="as prévias" falha={{ mensagem: 'o servidor não respondeu.', desligada: false }} tentar={() => {}} />)] },
   Vazio: { grupo: 'avisos', variacoes: [v('normal', () => <Vazio>Nada por aqui.</Vazio>), v('pequeno', () => <Vazio pequeno>Sem artes.</Vazio>)] },
   CaixinhaDoDesfazer: {
@@ -1679,6 +1706,10 @@ export const VITRINE: Record<string, NaVitrine> = {
   },
   ConviteDeArrastar: { grupo: 'avisos', variacoes: [v('o convite', () => <ConviteDeArrastar frases={['Solte os roteiros aqui']} extra={<span className="suave">.docx, .rtf ou .pdf</span>} />, { largo: true, inerte: true })] },
   ConviteCompacto: { grupo: 'avisos', variacoes: [v('compacto', () => <ConviteCompacto titulo="Chegou roteiro novo?" rotulo="Mandar roteiros" escolher={nada} extra={<BotaoColarDoWord colar={nada} colando={false} />} />, { largo: true, inerte: true })] },
+  Ajuda: {
+    grupo: 'configuracao',
+    variacoes: [v('fechada', () => <Ajuda nome="Turnos" texto="Os horários de cada turno da edição." />), v('aberta (clique)', () => <AjudaAberta />)],
+  },
   CartaoDeExcecao: {
     grupo: 'configuracao',
     variacoes: [
@@ -2318,7 +2349,18 @@ export const VITRINE: Record<string, NaVitrine> = {
   SemanaDaEscala: { grupo: 'configuracao', sem: SERVIDOR('a escala da semana (as células de cada pessoa)') },
   ListaDosTurnos: { grupo: 'configuracao', sem: SERVIDOR('os turnos') },
   PopoverMarca: { grupo: 'baloes', sem: 'Abre sobre a marca de uma arte no editor de texto do roteiro.' },
-  Atalhos: { grupo: 'topo', sem: 'Fica preso no canto da tela (o "?"): aparece nas telas, não numa vitrine.' },
+  Atalhos: {
+    grupo: 'topo',
+    nota: 'O "?" fica preso no canto da tela; aqui, o cartão que ele abre.',
+    variacoes: [
+      v('o Hoje, com o tour', () => (
+        <TourDestaTela.Provider value={nada}>
+          <CartaoDosAtalhos tela="hoje" fechar={nada} />
+        </TourDestaTela.Provider>
+      )),
+      v('a Fila, sem o tour', () => <CartaoDosAtalhos tela="fila" fechar={nada} />),
+    ],
+  },
   TituloDaPagina: { grupo: 'topo', variacoes: [v('o título', () => <TituloDaPagina>Campanhas</TituloDaPagina>), v('longo', () => <TituloDaPagina>Lançamento da novela das nove em todas as praças</TituloDaPagina>)] },
   QuadroDoTour: { grupo: 'topo', sem: 'Mede o elemento da tela que o passo do tour circula.' },
   TourDaTela: { grupo: 'topo', sem: 'Anda pelos passos do tour sobre os elementos de uma tela de verdade.' },

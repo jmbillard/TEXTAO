@@ -1,4 +1,4 @@
-import { Fragment, useContext, useEffect, useState, useRef } from 'react';
+import { Fragment, useContext, useEffect, useState, useRef, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { ETIQUETAS } from '../modelo/tipos';
 import { ATALHO_DAS_ARTES, ATALHO_DE_COMENTAR, atalho } from './util';
@@ -181,7 +181,6 @@ function prenderOTab(e: KeyboardEvent, cartao: HTMLElement) {
     do perfil, que vale também no celular. */
 export function Atalhos({ tela, comenta = true, workspace }: { tela: Tela; /** sem ele, a linha do comentar sai */ comenta?: boolean; /** o workspace da folha de escrita: o dele vem primeiro */ workspace?: string }) {
   const [aberto, setAberto] = useState(false);
-  const tourDestaTela = useContext(TourDestaTela);
   // #628: o cartão leva o foco e, ao fechar, devolve a onde estava
   const cartao = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -226,10 +225,6 @@ export function Atalhos({ tela, comenta = true, workspace }: { tela: Tela; /** s
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
   }, [tela]);
-  const t = { ...LINHAS[tela], linhas: LINHAS[tela].linhas.filter(([k]) => comenta || k !== ATALHO_DE_COMENTAR) };
-  // o workspace em uso vem primeiro
-  const naDecupagem = tela === 'escrita' && workspace === 'decupagem';
-  const grupos: { titulo?: string; linhas: Linha[] }[] = naDecupagem ? [{ titulo: 'Decupagem', linhas: DA_DECUPAGEM }, { titulo: 'Escrever', linhas: t.linhas }] : [{ linhas: t.linhas }];
   return (
     <>
       <button type="button" className="botao-atalhos" aria-label="Atalhos do teclado" title={`Atalhos (? ou ${atalho('Mod-/')})`} onClick={() => setAberto((x) => !x)}>
@@ -239,54 +234,66 @@ export function Atalhos({ tela, comenta = true, workspace }: { tela: Tela; /** s
       {aberto &&
         createPortal(
           <div className="atalhos-fundo" onClick={() => setAberto(false)}>
-            <div ref={cartao} tabIndex={-1} className="atalhos-cartao" role="dialog" aria-modal="true" aria-label={`Atalhos: ${t.titulo}`} onClick={(e) => e.stopPropagation()}>
-              <div className="atalhos-rolagem">
-                <h2>
-                  Atalhos <span>{naDecupagem ? 'Decupagem' : t.titulo}</span>
-                </h2>
-                {grupos.map((g, i) => (
-                  <Fragment key={g.titulo ?? i}>
-                    {g.titulo && <h3 className="atalhos-grupo">{g.titulo}</h3>}
-                    <dl>
-                    {g.linhas.map(([k, o]) => (
-                      <div key={k + o}>
-                        <dt>
-                          <kbd>{k}</kbd>
-                        </dt>
-                        <dd>{o}</dd>
-                      </div>
-                    ))}
-                    {i === grupos.length - 1 && (
-                      <div>
-                        <dt>
-                          <kbd>? {atalho('Mod-/')}</kbd>
-                        </dt>
-                        <dd>Mostra ou esconde este cartão (o "?" fora do texto)</dd>
-                      </div>
-                    )}
-                    </dl>
-                  </Fragment>
-                ))}
-                {tourDestaTela && (
-                  <div className="atalhos-pe">
-                    <button
-                      type="button"
-                      className="botao-texto"
-                      data-tour="desta-tela"
-                      onClick={() => {
-                        setAberto(false);
-                        tourDestaTela();
-                      }}
-                    >
-                      Tour desta tela
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
+            <CartaoDosAtalhos ref={cartao} tela={tela} comenta={comenta} workspace={workspace} fechar={() => setAberto(false)} />
           </div>,
           document.body,
         )}
     </>
+  );
+}
+
+/** O cartão que o "?" abre: os atalhos da tela e, quando ela tem tour, o "Tour desta tela" (que fecha o cartão). */
+export function CartaoDosAtalhos({ tela, comenta = true, workspace, fechar, ref }: { tela: Tela; comenta?: boolean; workspace?: string; fechar: () => void; ref?: Ref<HTMLDivElement> }) {
+  const tourDestaTela = useContext(TourDestaTela);
+  const t = { ...LINHAS[tela], linhas: LINHAS[tela].linhas.filter(([k]) => comenta || k !== ATALHO_DE_COMENTAR) };
+  // o workspace em uso vem primeiro
+  const naDecupagem = tela === 'escrita' && workspace === 'decupagem';
+  const grupos: { titulo?: string; linhas: Linha[] }[] = naDecupagem ? [{ titulo: 'Decupagem', linhas: DA_DECUPAGEM }, { titulo: 'Escrever', linhas: t.linhas }] : [{ linhas: t.linhas }];
+  return (
+    <div ref={ref} tabIndex={-1} className="atalhos-cartao" role="dialog" aria-modal="true" aria-label={`Atalhos: ${t.titulo}`} onClick={(e) => e.stopPropagation()}>
+      <div className="atalhos-rolagem">
+        <h2>
+          Atalhos <span>{naDecupagem ? 'Decupagem' : t.titulo}</span>
+        </h2>
+        {grupos.map((g, i) => (
+          <Fragment key={g.titulo ?? i}>
+            {g.titulo && <h3 className="atalhos-grupo">{g.titulo}</h3>}
+            <dl>
+              {g.linhas.map(([k, o]) => (
+                <div key={k + o}>
+                  <dt>
+                    <kbd>{k}</kbd>
+                  </dt>
+                  <dd>{o}</dd>
+                </div>
+              ))}
+              {i === grupos.length - 1 && (
+                <div>
+                  <dt>
+                    <kbd>? {atalho('Mod-/')}</kbd>
+                  </dt>
+                  <dd>Mostra ou esconde este cartão (o "?" fora do texto)</dd>
+                </div>
+              )}
+            </dl>
+          </Fragment>
+        ))}
+        {tourDestaTela && (
+          <div className="atalhos-pe">
+            <button
+              type="button"
+              className="botao-texto"
+              data-tour="desta-tela"
+              onClick={() => {
+                fechar();
+                tourDestaTela();
+              }}
+            >
+              Tour desta tela
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

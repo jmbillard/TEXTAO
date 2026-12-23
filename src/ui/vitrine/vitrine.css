@@ -123,3 +123,8 @@
 /* #612: a folha de escrita da vitrine, ao lado da Dock, na altura do texto */
 .vitrine-folha-fila { display: flex; align-items: flex-start; gap: 16px; }
 .vitrine-folha.folha-escrita { position: relative; flex: 1 1 300px; align-self: flex-start; min-height: 0; padding: 36px 40px 40px; }
+/* o LinkQuebrado ocupa a página: na vitrine, só a altura dele */
+.vitrine-palco .lq-pagina { min-height: 0; padding: 8px 0; }
+/* a Ajuda aberta: o balão desce do "?" e precisa do lugar dele */
+.vitrine-ajuda { min-height: 130px; }
+.vitrine-ajuda .cfg-ajuda-texto { width: 280px; }
