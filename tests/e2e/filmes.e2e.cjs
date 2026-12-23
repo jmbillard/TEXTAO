@@ -267,7 +267,7 @@ async function noComputador(navegador, s, video) {
 
   // #415: a área de soltar é a faixa da Fila (o ConviteCompacto): o ícone, o título, a ajuda sem risco à mão (#635) e o
   // "Escolher arquivo" à direita, compacta e na largura toda do conteúdo
-  const zona = p.locator('.filmes-inicio > .convite-compacto');
+  const zona = p.locator('.filmes-inicio .convite-compacto');
   await zona.waitFor({ timeout: 30000 });
   assert.equal(await zona.getAttribute('data-soltar-aqui'), '', 'a área de soltar é dela: o soltar da janela (roteiros) fica de fora');
   assert.equal(await zona.getAttribute('aria-label'), 'Subir a prévia de filmes');
@@ -283,7 +283,7 @@ async function noComputador(navegador, s, video) {
   assert.ok(medidas.altura < 110, `a faixa compacta, como a da Fila (${medidas.altura}px)`);
   // #634: uma margem esquerda só (o título, o convite e a agenda), com o convite na largura de leitura
   assert.ok(Math.abs(medidas.largura - Math.min(medidas.doConteudo, 1004)) < 1, `na largura de leitura (${medidas.largura}px)`);
-  const margens = await p.evaluate(() => ['.filmes-inicio h1', '.filmes-inicio > .convite-compacto', '.agenda-filmes'].map((q) => Math.round(document.querySelector(q).getBoundingClientRect().left)));
+  const margens = await p.evaluate(() => ['.filmes-inicio h1', '.filmes-inicio .convite-compacto', '.agenda-filmes'].map((q) => Math.round(document.querySelector(q).getBoundingClientRect().left)));
   assert.deepEqual(margens, [32, 32, 32], 'o título, o convite e a agenda na mesma margem');
   assert.equal(await p.locator('h1').count(), 1, 'um h1 só');
   // o botão e o clique em qualquer ponto da faixa abrem o seletor de um PDF só
@@ -621,7 +621,7 @@ async function oMesmoAvisoDeSoltar(navegador, s) {
       };
     });
   const formas = {};
-  for (const [tela, hash, espera, texto] of [['fila', '#/designer', '.convite-compacto, .fila-vazia', /^Pode soltarQuantos roteiros quiser/], ['filmes', '#/filmes', '.filmes-inicio > .convite-compacto', /^Pode soltarO PDF da prévia de filmes$/]]) {
+  for (const [tela, hash, espera, texto] of [['fila', '#/designer', '.convite-compacto, .fila-vazia', /^Pode soltarQuantos roteiros quiser/], ['filmes', '#/filmes', '.filmes-inicio .convite-compacto', /^Pode soltarO PDF da prévia de filmes$/]]) {
     await p.goto(`${s.url}${hash}`);
     await p.locator(espera).first().waitFor({ timeout: 30000 });
     await arrastarArquivo(p, 'dragenter');

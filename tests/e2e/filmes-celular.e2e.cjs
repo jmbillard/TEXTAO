@@ -1060,14 +1060,14 @@ async function soltarNaFaixa(pc, url, pdf) {
     return r.continue();
   });
   await pc.goto(`${url}#/filmes`);
-  const faixa = pc.locator('.filmes-inicio > .convite-compacto');
+  const faixa = pc.locator('.filmes-inicio .convite-compacto');
   await faixa.waitFor({ timeout: 30000 });
   await faixa.evaluate((z, b64) => {
     const dt = new DataTransfer();
     dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'PREVIA_FILMES_FICTICIA_SOLTA.pdf', { type: 'application/pdf' }));
     for (const tipo of ['dragenter', 'dragover', 'drop']) z.dispatchEvent(new DragEvent(tipo, { dataTransfer: dt, bubbles: true, cancelable: true }));
   }, Buffer.from(pdf).toString('base64'));
-  await pc.locator('.filmes-inicio > .convite-compacto.ocupado').waitFor({ timeout: 10000 });
+  await pc.locator('.filmes-inicio .convite-compacto.ocupado').waitFor({ timeout: 10000 });
   assert.equal(await faixa.locator('.titulo-serifa').textContent(), 'Preparando a prévia');
   assert.match(await faixa.locator('.suave').textContent(), /^PREVIA_FILMES_FICTICIA_SOLTA\.pdf · /);
   assert.equal(await faixa.locator('button').count(), 0, 'ocupada, sem os botões');
