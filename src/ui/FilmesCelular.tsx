@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { abrirPrevia, listarPrevias, type PaginaDaPrevia, type PreviaNaLista } from '../dados/armazenamento';
+import { abrirPrevia, type PaginaDaPrevia, type PreviaNaLista } from '../dados/armazenamento';
 import { corDe } from '../dados/cores';
 import {
   andamentoDaPrevia,
@@ -44,7 +44,6 @@ export function EntradaDoCelular({ abrir, avisar }: { abrir: (id: string) => voi
   const [subida, setSubida] = useState<Subida | null>(null);
   const entrada = useRef<HTMLInputElement>(null);
 
-  const listar = useCallback(() => listarPrevias().then(setPrevias), []);
   const { falha, ler, reler } = usePreviasLidas(setPrevias);
   // #638: desligada, sem o Subir prévia; a frase da falha diz por quê
   const desligada = !!falha?.desligada;
@@ -101,7 +100,7 @@ export function EntradaDoCelular({ abrir, avisar }: { abrir: (id: string) => voi
           if (passo.existente) avisar(PREVIA_QUE_JA_ESTAVA);
           setSubida((s) => s && { ...s, id: passo.id });
           void recarregar(passo.id);
-          void listar().catch(() => {});
+          reler();
         } else setSubida((s) => s && { ...s, passos: { ...s.passos, [passo.numero]: passo.tipo } });
       });
     } catch (e) {
