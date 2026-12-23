@@ -97,7 +97,8 @@ export function LeituraDosFilmes({ oQue, falha, tentar }: { oQue: string; falha:
 /** O id da pasta do banco no DOM. */
 const idDaPasta = (chave: string) => (chave === SEM_PASTA ? 'sem' : chave === PASTA_DOS_NUMEROS ? 'numeros' : chave);
 
-/** `calarDesligada` (#638): a tela já disse que a aba Filmes está desligada; desligada também, a agenda não repete. */
+/** `calarDesligada` (#638): a tela já disse (ou ainda vai dizer, quando a leitura das prévias voltar) que a aba Filmes está
+    desligada; desligada também, a agenda não repete. */
 export function AgendaDeFilmes({ avisar, calarDesligada = false }: { avisar: (t: string) => void; calarDesligada?: boolean }) {
   const [agenda, setAgenda] = useState<Agenda | null>(null);
   const [falha, setFalha] = useState<FalhaDosFilmes | null>(null);

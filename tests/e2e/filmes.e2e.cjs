@@ -658,21 +658,39 @@ async function aAbaDesligada(navegador, s) {
     const onde = celular ? 'celular' : 'computador';
     for (const caso of ['desligada', 'falha']) {
       const ctx = await navegador.newContext({ ...(celular ? devices['iPhone 13'] : { viewport: { width: 1440, height: 900 } }), extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA } });
-      await ctx.route((u) => u.pathname === '/api/filmes/previas', (r) => r.fulfill(caso === 'desligada' ? { status: 503, json: { erro: FRASE, desligada: true } } : { status: 500, json: { erro: 'Falha fictícia.' } }));
+      // a resposta demora: antes dela, nem a faixa nem o Subir prévia aparecem (R635-3), para não sumirem depois
+      await ctx.route((u) => u.pathname === '/api/filmes/previas', async (r) => {
+        await new Promise((ok) => setTimeout(ok, 1500));
+        await r.fulfill(caso === 'desligada' ? { status: 503, json: { erro: FRASE, desligada: true } } : { status: 500, json: { erro: 'Falha fictícia.' } }).catch(() => {});
+      });
       if (caso === 'desligada') await ctx.route((u) => /^\/api\/filmes\/(agenda|banco)$/.test(u.pathname), (r) => r.fulfill({ status: 503, json: { erro: 'A agenda de filmes ainda não está ligada. Fale com o administrador.', desligada: true } }));
       const p = await ctx.newPage();
       const erros = [];
       p.on('pageerror', (e) => erros.push(String(e)));
       await p.goto(`${s.url}#/filmes`);
-      await p.locator('.falha-da-leitura').first().waitFor({ timeout: 30000 });
+      await p.locator('.titulo-da-pagina').first().waitFor({ timeout: 30000 });
+      assert.equal(await p.locator('.filmes-inicio .convite-compacto, .subir-previa').count(), 0, `${onde}, ${caso}: antes da leitura, sem o subir`);
+      await p.locator('.falha-da-leitura', { hasText: caso === 'desligada' ? FRASE : 'Não deu para ler as prévias' }).waitFor({ timeout: 30000 });
       await p.waitForTimeout(1200);
       const alertas = await p.locator('[role="alert"]').allInnerTexts();
       assert.equal(await p.locator('.aviso').count(), 0, `${onde}, ${caso}: sem o aviso flutuante`);
-      const subir = await p.locator('.filmes-inicio > .convite-compacto, .subir-previa').count();
+      const subir = await p.locator('.filmes-inicio .convite-compacto, .subir-previa').count();
       if (caso === 'desligada') {
         assert.deepEqual(alertas.map((t) => t.trim()), [FRASE], `${onde}: a aba desligada diz uma vez só`);
         assert.equal(subir, 0, `${onde}: desligada, sem o subir prévia`);
         assert.equal(await p.getByRole('button', { name: 'Tentar de novo' }).count(), 0, `${onde}: desligada, tentar de novo não adianta`);
+        if (!celular) {
+          // R635-1: desligada, o PDF solto nos Filmes não vai para a Fila: a tela fica nos Filmes, a Fila não muda e o
+          // aviso diz por quê
+          const naFila = () => p.evaluate(() => fetch('/api/roteiros').then((r) => r.json()).then((j) => JSON.stringify(j).length));
+          const antes = await naFila();
+          for (const tipo of ['dragenter', 'dragover', 'drop']) await arrastarArquivo(p, tipo);
+          await p.locator('.aviso', { hasText: 'A aba Filmes está desligada' }).waitFor({ timeout: 5000 });
+          await p.waitForTimeout(1500);
+          assert.match(new URL(p.url()).hash, /^#\/filmes/, 'desligada: o PDF solto não leva à Fila');
+          assert.equal(await naFila(), antes, 'desligada: a Fila não mudou');
+          assert.equal(await p.locator('.ficha.lendo, .ficha.erro').count(), 0, 'desligada: nenhum roteiro lendo nem falho');
+        }
       } else {
         assert.ok(alertas.some((t) => /Não deu para ler as prévias/.test(t)), `${onde}: a falha das prévias diz que falhou (${alertas})`);
         assert.equal(subir, 1, `${onde}: a falha da leitura deixa o subir prévia`);
@@ -682,7 +700,7 @@ async function aAbaDesligada(navegador, s) {
       await ctx.close();
     }
   }
-  console.log('ok: #638: a aba Filmes desligada diz uma vez só, sem o subir; a falha das prévias aparece como falha');
+  console.log('ok: #638: a aba Filmes desligada diz uma vez só, sem o subir (nem antes da leitura) e sem mandar o PDF solto para a Fila; a falha das prévias aparece como falha');
 }
 
 /** O vídeo curto: a área de soltar reagindo, os pôsteres parados, o hover, a troca de forma e o card crescendo do pôster. */

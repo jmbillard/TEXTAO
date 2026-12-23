@@ -45,8 +45,10 @@ export function EntradaDoCelular({ abrir, avisar }: { abrir: (id: string) => voi
   const entrada = useRef<HTMLInputElement>(null);
 
   const { falha, ler, reler } = usePreviasLidas(setPrevias);
-  // #638: desligada, sem o Subir prévia; a frase da falha diz por quê
+  // #638: desligada, sem o Subir prévia; a frase da falha diz por quê. O botão espera a primeira leitura, para não
+  // aparecer e sumir logo depois
   const desligada = !!falha?.desligada;
+  const podeSubir = previas !== null || (!!falha && !desligada);
   useEffect(() => {
     ler();
     // quem está em cada prévia e os dias que faltam: a lista pergunta de novo de tempos em tempos, como no computador
@@ -120,8 +122,8 @@ export function EntradaDoCelular({ abrir, avisar }: { abrir: (id: string) => voi
     <>
     <main className="filmes-celular">
       <TituloDaPagina>Filmes</TituloDaPagina>
-      {!desligada && (
-        <button className="botao primario subir-previa" onClick={() => entrada.current?.click()} disabled={!!subida}>
+      {podeSubir && (
+        <button className="botao primario subir-previa entra-suave" onClick={() => entrada.current?.click()} disabled={!!subida}>
           <Icone nome="subir" tam={18} traco={2.2} />
           Subir prévia
         </button>
@@ -156,7 +158,7 @@ export function EntradaDoCelular({ abrir, avisar }: { abrir: (id: string) => voi
         ))}
       </div>
     </main>
-    <AgendaDeFilmes avisar={avisar} calarDesligada={desligada} />
+    <AgendaDeFilmes avisar={avisar} calarDesligada={desligada || (previas === null && !falha)} />
     </>
   );
 }

@@ -246,8 +246,10 @@ function ListaDePrevias({
   } | null>(null);
   const [soltando, setSoltando] = useState(false);
   const { falha, ler, reler } = usePreviasLidas(setPrevias);
-  // #638: desligada, não há onde subir; a frase da falha diz por quê
+  // #638: desligada, não há onde subir; a frase da falha diz por quê. A faixa de soltar espera a primeira leitura: não
+  // aparece para sumir logo depois, quando a aba está desligada
   const desligada = !!falha?.desligada;
+  const comFaixa = previas !== null || (!!falha && !desligada);
   useEffect(() => {
     ler();
     // quem está em cada prévia: a lista pergunta de novo de tempos em tempos (barato: só consulta o banco pela prévia que mudou)
@@ -286,6 +288,8 @@ function ListaDePrevias({
   subirAgora.current = subir;
   const desligadaAgora = useRef(desligada);
   desligadaAgora.current = desligada;
+  const avisarAgora = useRef(avisar);
+  avisarAgora.current = avisar;
   useEffect(() => {
     let dentro = 0;
     // o card aberto com o soltar dele (o pôster na ficha do filme, #216) fica com o arquivo: a prévia sai do caminho
@@ -301,6 +305,11 @@ function ListaDePrevias({
     };
     const sobre = (e: DragEvent) => temArquivo(e) && e.preventDefault();
     const soltar = (e: DragEvent) => {
+      // #638: desligada, o arquivo não sobe nem vai para a Fila (a marca `data-soltar-aqui` tira o soltar da janela)
+      if (desligadaAgora.current && e.dataTransfer?.types.includes("Files")) {
+        e.preventDefault();
+        return avisarAgora.current("A aba Filmes está desligada: a prévia não sobe.");
+      }
       if (!temArquivo(e)) return;
       e.preventDefault();
       dentro = 0;
@@ -322,8 +331,11 @@ function ListaDePrevias({
   return (
     <main className="filmes-inicio">
       <TituloDaPagina>Filmes</TituloDaPagina>
-      {/* #415: a faixa de soltar, a mesma da Fila (o `ConviteCompacto`), com o título, a ajuda e o botão daqui */}
-      {!desligada && <ConviteCompacto
+      {/* #415: a faixa de soltar, a mesma da Fila (o `ConviteCompacto`), com o título, a ajuda e o botão daqui. #638: ela
+          abre a vaga quando a leitura diz que dá para subir; sem ela, a marca escondida segura o soltar aqui */}
+      {!comFaixa && <span hidden data-soltar-aqui="" />}
+      <Vagas itens={comFaixa ? ["faixa"] : []} chave={(k) => k}>
+      {() => <ConviteCompacto
         rotulo="Subir a prévia de filmes"
         soltarAqui
         um
@@ -346,6 +358,7 @@ function ListaDePrevias({
         }
         progresso={subindo ? (subindo.total ? Math.round((subindo.feito / subindo.total) * 100) : 0) : undefined}
       />}
+      </Vagas>
       {/* #638: a leitura que falhou diz que falhou, no lugar da lista (nunca a lista vazia com um aviso) */}
       {falha && !previas && <LeituraDosFilmes oQue="as prévias" falha={falha} tentar={ler} />}
       {soltando && <AvisoDeSoltar texto="O PDF da prévia de filmes" />}
@@ -381,7 +394,7 @@ function ListaDePrevias({
         </button>
         )}
       </Vagas>
-      <AgendaDeFilmes avisar={avisar} calarDesligada={desligada} />
+      <AgendaDeFilmes avisar={avisar} calarDesligada={desligada || (previas === null && !falha)} />
     </main>
   );
 }
