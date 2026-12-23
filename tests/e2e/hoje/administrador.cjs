@@ -127,7 +127,7 @@ async function abrir(b, s, { celular = false, modo = 'claro', email = CHEFE, has
   await p.goto(`${s.url}${hash}`);
   if (email !== BIA) {
     await p.locator('.hoje-cabeca h1').waitFor({ timeout: 15000 });
-    await p.locator('.hoje-grupo').first().waitFor({ timeout: 15000 }).catch(() => {});
+    await p.locator('.hoje-grupo').first().waitFor({ timeout: 15000 });
     await p.waitForTimeout(900);
   }
   return { ctx, p, erros };
@@ -152,7 +152,7 @@ async function verComo(p, nome) {
   await p.locator('.areas-menu .area-item', { hasText: nome }).first().click();
   await p.locator('.areas-menu').waitFor({ state: 'detached' });
   await p.locator('.hoje-cabeca h1').waitFor();
-  await p.waitForFunction(() => !document.querySelector('.hoje-grupo .vazio') || document.querySelector('.hoje-grupo .prod-card, .hoje-grupo .hoje-lista li:not(:has(.vazio))'), null, { timeout: 15000 }).catch(() => {});
+  await p.waitForFunction(() => !document.querySelector('.hoje-grupo .vazio') || document.querySelector('.hoje-grupo .prod-card, .hoje-grupo .hoje-lista li:not(:has(.vazio))'), null, { timeout: 15000 });
   await p.waitForTimeout(700);
 }
 
@@ -237,18 +237,20 @@ async function rodar({ soOsEstilos = false } = {}) {
       for (const b of ['pauta', 'proximos', 'recado']) assert.ok(!naTela.includes(b), `sem o bloco ${b} de quem edita`);
       assert.ok(naTela.includes('meus'), 'as Demandas da designer');
       // e o bloco do papel dela sem nada vira uma linha só, recolhida, com a frase do vazio
-      await p.waitForFunction(() => [...document.querySelectorAll('.hoje-grupo[data-vazio] > .artes-dobra')].every((d) => d.getBoundingClientRect().height < 1), null, { timeout: 5000 }).catch(() => {});
+      await p.waitForFunction(() => [...document.querySelectorAll('.hoje-grupo[data-vazio] > .artes-dobra')].every((d) => d.getBoundingClientRect().height < 1), null, { timeout: 5000 });
       const vazios = await p.locator('.hoje-grupo[data-vazio]').evaluateAll((gs) => gs.map((g) => [g.dataset.bloco, g.querySelector('.hoje-bloco-sub')?.textContent.trim(), !!g.querySelector('.prod-conta, .prod-grupo-chev'), Math.round(g.querySelector(':scope > .artes-dobra').getBoundingClientRect().height)]));
       assert.ok(vazios.length > 0, 'algum bloco sem nada');
       for (const [id, frase, conta, altura] of vazios) assert.ok(frase && !conta && altura === 0, `${id} numa linha só: ${frase}, sem a Conta e a seta, o corpo dobrado (${altura} px)`);
       ok('a Administradora não vê os blocos de quem edita, e o bloco sem nada é uma linha só');
-      // a linha das Duplicadas conta como a rota das Pendências conta
+      // as linhas das Produções e das Duplicadas contam como a rota das Pendências conta (#597: as seis Produções daqui
+      // não têm atração, a tabela de atrações está vazia)
       const daRota = await p.evaluate(() => fetch('/api/pendencias').then((r) => r.json()));
+      assert.equal(daRota.itens.producoes.length, ARTE.length);
       assert.equal(daRota.itens.duplicadas.length, 1);
       // (a Chefe, designer ativa sem produção nos 60 dias, é a novidade nas Pessoas, a mesma do pontinho do perfil)
-      assert.deepEqual(await pendencias(p), [`Duplicadas ${daRota.itens.duplicadas.length} caso ${FEIRA} Ver →`, 'Esperando o seu OK 1 pessoa Bia Campos Ver →', 'Com OK, sem função 1 pessoa Caio Prado Ver →', 'Novidades nas Pessoas 1 novidade Ver →']);
+      assert.deepEqual(await pendencias(p), [`Produções ${daRota.itens.producoes.length} Produções ${COZINHA} ${FEIRA} e mais ${daRota.itens.producoes.length - 2} Ver →`, `Duplicadas ${daRota.itens.duplicadas.length} caso ${FEIRA} Ver →`, 'Esperando o seu OK 1 pessoa Bia Campos Ver →', 'Com OK, sem função 1 pessoa Caio Prado Ver →', 'Novidades nas Pessoas 1 novidade Ver →']);
       assert.equal(await p.locator('.hoje-resumo').count(), 0, 'sem a linha de resumo na cabeça');
-      ok('a Administradora vê o bloco Pendências antes de todos (as Duplicadas como a rota conta, quem espera o OK e quem tem o OK sem função) e as coordenações');
+      ok('a Administradora vê o bloco Pendências antes de todos (as Produções e as Duplicadas como a rota conta, quem espera o OK e quem tem o OK sem função) e as coordenações');
       await coerente(p, 'o Hoje da Administradora');
       await capturar(p, 'hoje-administrador-computador-claro-inteira');
 
@@ -258,7 +260,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       await p.waitForFunction(() => document.querySelectorAll('.hoje-grupo[data-bloco="pendencias"] .vaga-y:not(.saindo) .hoje-resumo-item').length === 1);
       assert.deepEqual(await pendencias(p), ['Com OK, sem função 1 pessoa Caio Prado Ver →']);
       await p.keyboard.press('Escape');
-      await p.waitForFunction(() => document.querySelectorAll('.hoje-grupo[data-bloco="pendencias"] .vaga-y:not(.saindo) .hoje-resumo-item').length === 4);
+      await p.waitForFunction(() => document.querySelectorAll('.hoje-grupo[data-bloco="pendencias"] .vaga-y:not(.saindo) .hoje-resumo-item').length === 5);
       ok('a busca na lupa do topo filtra o bloco Pendências');
 
       // o "Ver →" das Duplicadas abre a tela Pendências na aba delas
