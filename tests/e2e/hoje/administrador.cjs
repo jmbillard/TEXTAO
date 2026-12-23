@@ -175,6 +175,24 @@ async function coerente(p, onde) {
       .filter(([, linhas]) => linhas > 1),
   );
   assert.deepEqual(partidas, [], `${onde}: a frase do bloco vazio numa linha`);
+  // R635-9: a frase que desce para baixo do título começa na coluna do nome, não na borda do ícone
+  const fora = await p.evaluate(() =>
+    [...document.querySelectorAll('.hoje-grupo[data-vazio] > .hoje-bloco-cabeca')]
+      .map((c) => {
+        const h = c.querySelector('h2');
+        const sub = c.querySelector('.hoje-bloco-sub');
+        if (!sub || sub.getBoundingClientRect().top < h.getBoundingClientRect().bottom - 1) return null;
+        const comeco = (no) => {
+          const r = document.createRange();
+          r.selectNodeContents(no);
+          return Math.round([...r.getClientRects()].find((x) => x.width)?.left ?? -1);
+        };
+        const nome = [...h.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+        return [sub.textContent.trim(), comeco(nome), comeco(sub)];
+      })
+      .filter((x) => x && Math.abs(x[1] - x[2]) > 1),
+  );
+  assert.deepEqual(fora, [], `${onde}: a frase do bloco vazio embaixo do título começa na coluna do nome`);
   await semUnha(p, onde, '.hoje-pagina *, .areas-menu *');
   const regras = [
     { onde: 'a mesa', filhos: '.hoje-arranjo' },

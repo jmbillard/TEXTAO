@@ -286,10 +286,11 @@
 /* o grupo sem nada, numa linha só (#630): o título não quebra; a frase do vazio encolhe e quebra ao lado dele */
 .hoje-grupo[data-vazio] > .hoje-bloco-cabeca h2.titulo-da-agenda { flex: none; white-space: nowrap; }
 .hoje-grupo[data-vazio] > .hoje-bloco-cabeca .hoje-bloco-sub { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
-/* #638: no celular, a frase vai para baixo do título, na largura inteira, e não quebra em dois pedaços ao lado dele */
+/* #638: no celular, a frase vai para baixo do título e não quebra em dois pedaços ao lado dele; ela começa na coluna do
+   nome, depois do ícone (22 px, `TituloDaAgenda`) e do vão do título (10 px) */
 @media (max-width: 600px) {
   .hoje-grupo[data-vazio] > .hoje-bloco-cabeca { flex-wrap: wrap; row-gap: 2px; }
-  .hoje-grupo[data-vazio] > .hoje-bloco-cabeca .hoje-bloco-sub { flex-basis: 100%; }
+  .hoje-grupo[data-vazio] > .hoje-bloco-cabeca .hoje-bloco-sub { flex-basis: 100%; box-sizing: border-box; padding-left: calc(22px + 10px); }
 }
 /* as Demandas: os cards como são, dentro do corpo do cartão, o primeiro na mesma linha vertical do título */
 .hoje-grupo-corpo.em-cards { padding-inline: var(--recuo-do-cartao); padding-bottom: 14px; }
