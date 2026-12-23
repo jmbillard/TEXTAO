@@ -65,7 +65,14 @@ async function principal() {
     await semTour(p);
     // e a tela sem tour (o Comparar) não tem o botão
     await p.goto(`${s.url}#/comparar/cardficticio0`);
+    await p.waitForSelector('.comparar.lightbox');
     await p.waitForSelector('.botao-atalhos');
+    // #638: o "?" no mesmo canto de sempre, por cima do véu opaco do Comparar (#633), e não escondido atrás dele
+    const noCanto = await p.locator('.botao-atalhos').evaluate((b) => {
+      const r = b.getBoundingClientRect();
+      return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b;
+    });
+    assert.ok(noCanto, 'o "?" do Comparar fica por cima do véu');
     await p.locator('.botao-atalhos').click();
     await p.waitForSelector('.atalhos-cartao');
     assert.equal(await p.locator('.atalhos-cartao [data-tour="desta-tela"]').count(), 0, 'a tela sem tour não oferece o tour');
