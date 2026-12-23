@@ -10,7 +10,7 @@
 /* ---------- as ferramentas: a escala, o agrupamento e o minimapa ---------- */
 .gantt-ferramentas { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px 18px; padding: 12px 16px; border-bottom: 1px solid var(--regua); }
 .gantt-escolhas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.gantt-mapa { position: relative; height: 58px; min-width: 0; border-radius: 10px; background: color-mix(in srgb, var(--neutro) 55%, var(--papel)); box-shadow: inset 0 0 0 1px var(--regua); cursor: grab; overflow: hidden; touch-action: pan-y; user-select: none; }
+.gantt-mapa { --fundo-do-mapa: color-mix(in srgb, var(--neutro) 55%, var(--papel)); position: relative; height: 58px; min-width: 0; border-radius: 10px; background: var(--fundo-do-mapa); box-shadow: inset 0 0 0 1px var(--regua); cursor: grab; overflow: hidden; touch-action: pan-y; user-select: none; }
 .gantt-mapa:active { cursor: grabbing; }
 .gantt-mapa:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
 .gantt-mapa.inteiro { cursor: default; }
@@ -23,7 +23,7 @@
 .gantt-mapa-exibe { position: absolute; width: 5px; height: 5px; margin-left: -2.5px; background: var(--tinta); transform: rotate(45deg); }
 .gantt-mapa-hoje { position: absolute; top: -6px; bottom: -14px; width: 2px; margin-left: -1px; background: var(--ultra); }
 /* a data tem o fundo do mapa: a linha de hoje passa por trás dela, sem riscar (#634) */
-.gantt-mapa-sem { position: absolute; bottom: -13px; margin-left: -2px; padding: 0 2px; border-radius: 3px; background: color-mix(in srgb, var(--neutro) 55%, var(--papel)); font: 500 9.5px var(--mono); color: var(--tinta3); white-space: nowrap; }
+.gantt-mapa-sem { position: absolute; bottom: -14px; margin-left: -2px; padding: 0 2px 1px; border-radius: 3px; background: var(--fundo-do-mapa); font: 500 9.5px var(--mono); color: var(--tinta3); white-space: nowrap; }
 .gantt-mapa-janela { position: absolute; top: 2px; bottom: 2px; border-radius: 8px; box-shadow: inset 0 0 0 1.5px var(--tinta2); background: color-mix(in srgb, var(--tinta) 5%, transparent); pointer-events: none; transition: left 0.08s linear; }
 
 /* ---------- a grade: a rolagem de lado num filho de dentro ---------- */
