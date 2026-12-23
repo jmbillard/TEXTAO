@@ -2677,17 +2677,16 @@ html.com-cursor-meu { min-height: 100%; }
 /* no hover, uma linha à mão corre por baixo da sugestão */
 .ligar-sug::after { content: ''; position: absolute; left: 2px; right: 4px; bottom: -3px; height: 1.6px; border-radius: 2px; background: currentColor; transform: scaleX(0); transform-origin: left center; transition: transform 0.28s var(--suave); }
 .ligar-sug:hover::after, .ligar-sug:focus-visible::after { transform: scaleX(1); }
-/* #469, #470: nas SugestoesEmBotoes, um traço só (o Rabisco) atravessa a fileira de opções, e o que anima é o trecho
-   visível dele (o início e o fim, como um trim path: stroke-dasharray e stroke-dashoffset, pela Web Animations API),
-   nunca a posição nem a escala do traço; fica na escolhida; sem nenhuma, some. Cada opção não tem mais o próprio sublinhado */
-.sugestoes-em-botoes { position: relative; }
+/* #638: nas SugestoesEmBotoes, a opção do alvo (o hover, o foco ou a escolhida) ganha o fundo suave das outras escolhas
+   (o da PilulaDeFiltro suave), que passa de uma para a outra; o recuo do fundo sai da margem, e nada se mexe. Sem o
+   sublinhado de cada opção e sem o traço à mão (o risco à mão fica só na barra do topo) */
 .sugestoes-em-botoes .ligar-sug::after { content: none; }
-.sug-traco {
-  position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; opacity: 0;
-  transition: opacity var(--rapido) var(--suave);
+.sugestoes-em-botoes .ligar-sug {
+  padding: 3px 6px; margin: -3px -4px; border-radius: 6px;
+  transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave);
 }
-.sug-traco[data-a-vista] { opacity: 1; }
-.sug-traco path { fill: none; stroke: var(--ultra); stroke-width: 2.2; stroke-linecap: round; }
+.sugestoes-em-botoes .ligar-sug[data-alvo] { background: color-mix(in srgb, var(--tinta) 9%, transparent); }
+@media (prefers-reduced-motion: reduce) { .sugestoes-em-botoes .ligar-sug { transition: none; } }
 .ligar-a { position: relative; }
 .ligar-a .menu-ligar { position: absolute; right: 0; top: calc(100% + 6px); left: auto; z-index: 40; width: 260px; }
 .menu-ligar .nova-ligar { display: block; width: 100%; text-align: left; margin: 6px 0 4px; padding: 7px 10px; border: 0; border-radius: 7px; background: none; font: 600 14px var(--sans); color: var(--ultra); cursor: pointer; }
