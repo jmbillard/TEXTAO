@@ -897,13 +897,16 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 /* o pontinho do menu do perfil: há novidade no quadro (#77) */
 .perfil-botao.com-novidade { position: relative; }
 .perfil-botao.com-novidade::after { content: ''; position: absolute; top: -2px; right: -2px; width: 10px; height: 10px; border-radius: 50%; background: var(--ultra); border: 2px solid var(--papel); }
-/* As iniciais dentro de um círculo (a bolinha do card, o retrato da Pauta, o do grupo, o do
-   perfil), num span próprio (#474). O trim
-   corta a caixa às maiúsculas e a margem a completa até um número par de pixels, o que põe a linha de base a um número
-   inteiro do topo do círculo: fundo e letra arredondam para o mesmo lado em qualquer posição da página. O 1/64 px cobre
-   o arredondamento do layout; o padding, o letter-spacing que sobra depois da última letra. */
-.iniciais { padding-left: 0.02em; }
-@supports (text-box: trim-both cap alphabetic) { .iniciais { text-box: trim-both cap alphabetic; margin-top: calc(round(1cap, 2px) - 1cap + 0.015625px); } }
+/* As iniciais dentro de um círculo, num span próprio (#474). A linha de base não sai das métricas da fonte, que o
+   navegador arredonda de um jeito em cada tamanho: o ::before é um calço de pixels inteiros, do topo do círculo até meia
+   maiúscula abaixo do meio, e as letras pousam no pé dele. Assim o fundo e a letra arredondam juntos, e a posição não
+   muda de um card para o outro. Pede um círculo de altura fixa, em grid. */
+.cu-bolinha > .iniciais, .pauta-avatar > .iniciais, .comentario-avatar > .iniciais { padding-left: 0.02em; }
+.prod-grupo-retrato:is(.sem-opcao, .categoria, .sem-categoria) > .iniciais { padding-left: 0.04em; }
+@supports (height: round(1cap, 1px)) {
+  .iniciais { display: block; align-self: stretch; height: 100%; line-height: 0; white-space: nowrap; }
+  .iniciais::before { content: ''; display: inline-block; height: calc(50% + var(--meia-maiuscula, round(1cap / 2, 1px))); }
+}
 .perfil-avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--neutro); color: var(--tinta); font: 600 11px/1 var(--sans); display: grid; place-items: center; flex-shrink: 0; }
 .perfil-nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .perfil-painel {
