@@ -34,7 +34,7 @@ import { BalaoDaNota } from '../FioDoComentario';
 import type { Comentario } from '../../modelo/comentarios';
 import { DescricaoDoCard } from '../DescricaoDoCard';
 import { CampoDeCaminho, CaminhoEmPilulas } from '../CampoDeCaminho';
-import { CampoDoCadastro } from '../AgendaDeFilmes';
+import { CampoDoCadastro, LeituraDosFilmes } from '../AgendaDeFilmes';
 import { Compartilhar, type Convite } from '../Compartilhar';
 import { EtiquetaDeNovo, EtiquetaMudou } from '../ConversaDoCard';
 import { ArquivosDoComentario, ArquivosParaMandar } from '../ArquivosDaConversa';
@@ -1671,6 +1671,7 @@ export const VITRINE: Record<string, NaVitrine> = {
   // ---------------------------------------------------------------- avisos
   CartaoDeAviso: { grupo: 'avisos', variacoes: [v('o recado', () => <CartaoDeAviso rotulo="Recado do dia">A ilha 3 fica fechada à tarde.</CartaoDeAviso>, { largo: true })] },
   FalhaDaLeitura: { grupo: 'avisos', variacoes: [v('a Fila', () => <FalhaDaLeitura tentar={() => {}}>Não deu para ler a Fila.</FalhaDaLeitura>), v('o erro do servidor', () => <FalhaDaLeitura tentar={() => {}}>O Teable não respondeu. A Pauta volta quando ele voltar.</FalhaDaLeitura>)] },
+  LeituraDosFilmes: { grupo: 'avisos', variacoes: [v('a aba desligada', () => <LeituraDosFilmes oQue="as prévias" falha={{ mensagem: 'A aba Filmes ainda não está ligada. Fale com o administrador.', desligada: true }} tentar={() => {}} />), v('a leitura que falhou', () => <LeituraDosFilmes oQue="as prévias" falha={{ mensagem: 'o servidor não respondeu.', desligada: false }} tentar={() => {}} />)] },
   Vazio: { grupo: 'avisos', variacoes: [v('normal', () => <Vazio>Nada por aqui.</Vazio>), v('pequeno', () => <Vazio pequeno>Sem artes.</Vazio>)] },
   CaixinhaDoDesfazer: {
     grupo: 'avisos',

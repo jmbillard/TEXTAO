@@ -267,7 +267,7 @@ async function noComputador(navegador, s, video) {
 
   // #415: a área de soltar é a faixa da Fila (o ConviteCompacto): o ícone, o título, a ajuda sem risco à mão (#635) e o
   // "Escolher arquivo" à direita, compacta e na largura toda do conteúdo
-  const zona = p.locator('.filmes-inicio > .convite-compacto');
+  const zona = p.locator('.filmes-inicio .convite-compacto');
   await zona.waitFor({ timeout: 30000 });
   assert.equal(await zona.getAttribute('data-soltar-aqui'), '', 'a área de soltar é dela: o soltar da janela (roteiros) fica de fora');
   assert.equal(await zona.getAttribute('aria-label'), 'Subir a prévia de filmes');
@@ -283,7 +283,7 @@ async function noComputador(navegador, s, video) {
   assert.ok(medidas.altura < 110, `a faixa compacta, como a da Fila (${medidas.altura}px)`);
   // #634: uma margem esquerda só (o título, o convite e a agenda), com o convite na largura de leitura
   assert.ok(Math.abs(medidas.largura - Math.min(medidas.doConteudo, 1004)) < 1, `na largura de leitura (${medidas.largura}px)`);
-  const margens = await p.evaluate(() => ['.filmes-inicio h1', '.filmes-inicio > .convite-compacto', '.agenda-filmes'].map((q) => Math.round(document.querySelector(q).getBoundingClientRect().left)));
+  const margens = await p.evaluate(() => ['.filmes-inicio h1', '.filmes-inicio .convite-compacto', '.agenda-filmes'].map((q) => Math.round(document.querySelector(q).getBoundingClientRect().left)));
   assert.deepEqual(margens, [32, 32, 32], 'o título, o convite e a agenda na mesma margem');
   assert.equal(await p.locator('h1').count(), 1, 'um h1 só');
   // o botão e o clique em qualquer ponto da faixa abrem o seletor de um PDF só
@@ -621,7 +621,7 @@ async function oMesmoAvisoDeSoltar(navegador, s) {
       };
     });
   const formas = {};
-  for (const [tela, hash, espera, texto] of [['fila', '#/designer', '.convite-compacto, .fila-vazia', /^Pode soltarQuantos roteiros quiser/], ['filmes', '#/filmes', '.filmes-inicio > .convite-compacto', /^Pode soltarO PDF da prévia de filmes$/]]) {
+  for (const [tela, hash, espera, texto] of [['fila', '#/designer', '.convite-compacto, .fila-vazia', /^Pode soltarQuantos roteiros quiser/], ['filmes', '#/filmes', '.filmes-inicio .convite-compacto', /^Pode soltarO PDF da prévia de filmes$/]]) {
     await p.goto(`${s.url}${hash}`);
     await p.locator(espera).first().waitFor({ timeout: 30000 });
     await arrastarArquivo(p, 'dragenter');
@@ -647,6 +647,60 @@ async function oMesmoAvisoDeSoltar(navegador, s) {
   assert.deepEqual(erros, [], 'o aviso de soltar: erros na página');
   await ctx.close();
   console.log('ok: #419: o mesmo AvisoDeSoltar na Fila e nos Filmes (a borda que marcha, o ícone que chama), cada tela com o seu texto');
+}
+
+/** #638: a aba desligada diz uma vez só, sem o subir prévia e sem o aviso flutuante; a leitura das prévias que falha
+    por outro motivo aparece como falha, com o Tentar de novo, no lugar da lista (e o subir fica). No computador e no
+    celular, com as respostas do servidor desligado imitadas. */
+async function aAbaDesligada(navegador, s) {
+  const FRASE = 'A aba Filmes ainda não está ligada. Fale com o administrador.';
+  for (const celular of [false, true]) {
+    const onde = celular ? 'celular' : 'computador';
+    for (const caso of ['desligada', 'falha']) {
+      const ctx = await navegador.newContext({ ...(celular ? devices['iPhone 13'] : { viewport: { width: 1440, height: 900 } }), extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA } });
+      // a resposta demora: antes dela, nem a faixa nem o Subir prévia aparecem (R635-3), para não sumirem depois
+      await ctx.route((u) => u.pathname === '/api/filmes/previas', async (r) => {
+        await new Promise((ok) => setTimeout(ok, 1500));
+        await r.fulfill(caso === 'desligada' ? { status: 503, json: { erro: FRASE, desligada: true } } : { status: 500, json: { erro: 'Falha fictícia.' } }).catch(() => {});
+      });
+      if (caso === 'desligada') await ctx.route((u) => /^\/api\/filmes\/(agenda|banco)$/.test(u.pathname), (r) => r.fulfill({ status: 503, json: { erro: 'A agenda de filmes ainda não está ligada. Fale com o administrador.', desligada: true } }));
+      const p = await ctx.newPage();
+      const erros = [];
+      p.on('pageerror', (e) => erros.push(String(e)));
+      await p.goto(`${s.url}#/filmes`);
+      await p.locator('.titulo-da-pagina').first().waitFor({ timeout: 30000 });
+      assert.equal(await p.locator('.filmes-inicio .convite-compacto, .subir-previa').count(), 0, `${onde}, ${caso}: antes da leitura, sem o subir`);
+      await p.locator('.falha-da-leitura', { hasText: caso === 'desligada' ? FRASE : 'Não deu para ler as prévias' }).waitFor({ timeout: 30000 });
+      await p.waitForTimeout(1200);
+      const alertas = await p.locator('[role="alert"]').allInnerTexts();
+      assert.equal(await p.locator('.aviso').count(), 0, `${onde}, ${caso}: sem o aviso flutuante`);
+      const subir = await p.locator('.filmes-inicio .convite-compacto, .subir-previa').count();
+      if (caso === 'desligada') {
+        assert.deepEqual(alertas.map((t) => t.trim()), [FRASE], `${onde}: a aba desligada diz uma vez só`);
+        assert.equal(subir, 0, `${onde}: desligada, sem o subir prévia`);
+        assert.equal(await p.getByRole('button', { name: 'Tentar de novo' }).count(), 0, `${onde}: desligada, tentar de novo não adianta`);
+        if (!celular) {
+          // R635-1: desligada, o PDF solto nos Filmes não vai para a Fila: a tela fica nos Filmes, a Fila não muda e o
+          // aviso diz por quê
+          const naFila = () => p.evaluate(() => fetch('/api/roteiros').then((r) => r.json()).then((j) => JSON.stringify(j).length));
+          const antes = await naFila();
+          for (const tipo of ['dragenter', 'dragover', 'drop']) await arrastarArquivo(p, tipo);
+          await p.locator('.aviso', { hasText: 'A aba Filmes está desligada' }).waitFor({ timeout: 5000 });
+          await p.waitForTimeout(1500);
+          assert.match(new URL(p.url()).hash, /^#\/filmes/, 'desligada: o PDF solto não leva à Fila');
+          assert.equal(await naFila(), antes, 'desligada: a Fila não mudou');
+          assert.equal(await p.locator('.ficha.lendo, .ficha.erro').count(), 0, 'desligada: nenhum roteiro lendo nem falho');
+        }
+      } else {
+        assert.ok(alertas.some((t) => /Não deu para ler as prévias/.test(t)), `${onde}: a falha das prévias diz que falhou (${alertas})`);
+        assert.equal(subir, 1, `${onde}: a falha da leitura deixa o subir prévia`);
+        assert.ok(await p.locator('.falha-da-leitura').getByRole('button', { name: 'Tentar de novo' }).count(), `${onde}: o Tentar de novo`);
+      }
+      assert.deepEqual(erros, [], `${onde}, ${caso}: erros na página`);
+      await ctx.close();
+    }
+  }
+  console.log('ok: #638: a aba Filmes desligada diz uma vez só, sem o subir (nem antes da leitura) e sem mandar o PDF solto para a Fila; a falha das prévias aparece como falha');
 }
 
 /** O vídeo curto: a área de soltar reagindo, os pôsteres parados, o hover, a troca de forma e o card crescendo do pôster. */
@@ -1133,6 +1187,8 @@ async function osCaminhosDoFilme(navegador, s) {
     if (process.env.SO === 'soltar') return void (await oMesmoAvisoDeSoltar(navegador, s));
     // SO=caminhos roda só os caminhos do filme na ficha (#518)
     if (process.env.SO === 'caminhos') return void (await osCaminhosDoFilme(navegador, s));
+    // SO=desligada roda só a aba desligada e a falha das prévias (#638)
+    if (process.env.SO === 'desligada') return void (await aAbaDesligada(navegador, s));
     await noComputador(navegador, s);
     await oMesmoAvisoDeSoltar(navegador, s);
     await oGestoDeLado(navegador, s);
@@ -1140,6 +1196,7 @@ async function osCaminhosDoFilme(navegador, s) {
     if (CAPTURAS) await gravarVideo(navegador, s);
     await aEdicaoDoFilme(navegador, s);
     await osCaminhosDoFilme(navegador, s);
+    await aAbaDesligada(navegador, s);
     console.log('ok: a aba Filmes (#169), no computador e no celular');
   } finally {
     await navegador.close();

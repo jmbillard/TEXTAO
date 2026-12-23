@@ -80,14 +80,14 @@ interface FilmeAberto {
   origem: HTMLElement | null;
 }
 /** A leitura dos filmes que não veio. `desligada`: o servidor não está ligado, e tentar de novo não adianta. */
-type ErroDaLeitura = Error & { corpo?: unknown };
-interface FalhaDosFilmes {
+export type ErroDaLeitura = Error & { corpo?: unknown };
+export interface FalhaDosFilmes {
   mensagem: string;
   desligada: boolean;
 }
-const falhaDosFilmes = (e: ErroDaLeitura): FalhaDosFilmes => ({ mensagem: e.message, desligada: !!(e.corpo as { desligada?: boolean } | null | undefined)?.desligada });
+export const falhaDosFilmes = (e: ErroDaLeitura): FalhaDosFilmes => ({ mensagem: e.message, desligada: !!(e.corpo as { desligada?: boolean } | null | undefined)?.desligada });
 /** Desligada, a frase do servidor já diz tudo (a de quem não é administrador manda falar com ele). */
-function LeituraDosFilmes({ oQue, falha, tentar }: { oQue: string; falha: FalhaDosFilmes; tentar: () => void }) {
+export function LeituraDosFilmes({ oQue, falha, tentar }: { oQue: string; falha: FalhaDosFilmes; tentar: () => void }) {
   return (
     <FalhaDaLeitura className="agenda-filmes-falha" tentar={falha.desligada ? undefined : tentar}>
       {falha.desligada ? falha.mensagem : `Não deu para ler ${oQue}: ${falha.mensagem}`}
@@ -97,7 +97,9 @@ function LeituraDosFilmes({ oQue, falha, tentar }: { oQue: string; falha: FalhaD
 /** O id da pasta do banco no DOM. */
 const idDaPasta = (chave: string) => (chave === SEM_PASTA ? 'sem' : chave === PASTA_DOS_NUMEROS ? 'numeros' : chave);
 
-export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
+/** `calarDesligada` (#638): a tela já disse (ou ainda vai dizer, quando a leitura das prévias voltar) que a aba Filmes está
+    desligada; desligada também, a agenda não repete. */
+export function AgendaDeFilmes({ avisar, calarDesligada = false }: { avisar: (t: string) => void; calarDesligada?: boolean }) {
   const [agenda, setAgenda] = useState<Agenda | null>(null);
   const [falha, setFalha] = useState<FalhaDosFilmes | null>(null);
   const [forma, setForma] = useState<FormaDaAgenda>(formaDaAgendaDeFilmes);
@@ -213,6 +215,7 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
   const achadosNoBanco = noBanco && banco ? buscarNoBanco(banco.filmes, busca) : [];
   const pastas = noBanco && banco ? pastasDoBanco(banco.filmes) : [];
 
+  if (calarDesligada && falha?.desligada) return null;
   return (
     <section className="agenda-filmes" aria-label="Agenda" ref={secao}>
       <div className="secao-trello-topo agenda-filmes-topo">

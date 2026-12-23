@@ -217,6 +217,12 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.match(await noite.innerText(), /Escrevendo\s+mexido/);
       await noite.getByRole('button', { name: 'Continuar' }).waitFor();
       await p.locator('.hoje-grupo[data-bloco="escrevendo"]').getByRole('button', { name: 'Novo roteiro' }).waitFor();
+      // #638: o Continuar não é o botão preto (o principal, do Novo roteiro): tem o contorno, como o Produzir das linhas
+      const fundo = (l) => l.evaluate((e) => getComputedStyle(e).backgroundColor);
+      const continuar = noite.getByRole('button', { name: 'Continuar' });
+      assert.equal(await continuar.evaluate((e) => e.classList.contains('primario')), false, 'o Continuar sem o primario');
+      assert.notEqual(await fundo(continuar), await fundo(p.locator('.hoje-grupo[data-bloco="escrevendo"]').getByRole('button', { name: 'Novo roteiro' })), 'o Continuar sem o fundo do principal');
+      ok('o Continuar do Escrevendo com o contorno, sem o fundo do principal');
       assert.deepEqual(await nomes(p, 'voltou'), [CLUBE]);
       const clube = await item(p, 'voltou', 'Clube').innerText();
       assert.match(clube, /Produzindo/);

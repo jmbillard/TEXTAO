@@ -164,6 +164,35 @@ async function coerente(p, onde) {
   assert.deepEqual(await textosInclinados(p), [], `${onde}: nenhum texto inclinado`);
   assert.deepEqual(await rolagemNosCantos(p), [], `${onde}: nenhuma barra sobre canto arredondado`);
   await semRolagemDeLado(p, onde);
+  // #638: a frase do bloco vazio não quebra em dois pedaços (no celular, ela desce para a largura inteira)
+  const partidas = await p.evaluate(() =>
+    [...document.querySelectorAll('.hoje-grupo[data-vazio] > .hoje-bloco-cabeca .hoje-bloco-sub')]
+      .map((e) => {
+        const r = document.createRange();
+        r.selectNodeContents(e);
+        return [e.textContent.trim(), new Set([...r.getClientRects()].filter((x) => x.width).map((x) => Math.round(x.top))).size];
+      })
+      .filter(([, linhas]) => linhas > 1),
+  );
+  assert.deepEqual(partidas, [], `${onde}: a frase do bloco vazio numa linha`);
+  // R635-9: a frase que desce para baixo do título começa na coluna do nome, não na borda do ícone
+  const fora = await p.evaluate(() =>
+    [...document.querySelectorAll('.hoje-grupo[data-vazio] > .hoje-bloco-cabeca')]
+      .map((c) => {
+        const h = c.querySelector('h2');
+        const sub = c.querySelector('.hoje-bloco-sub');
+        if (!sub || sub.getBoundingClientRect().top < h.getBoundingClientRect().bottom - 1) return null;
+        const comeco = (no) => {
+          const r = document.createRange();
+          r.selectNodeContents(no);
+          return Math.round([...r.getClientRects()].find((x) => x.width)?.left ?? -1);
+        };
+        const nome = [...h.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+        return [sub.textContent.trim(), comeco(nome), comeco(sub)];
+      })
+      .filter((x) => x && Math.abs(x[1] - x[2]) > 1),
+  );
+  assert.deepEqual(fora, [], `${onde}: a frase do bloco vazio embaixo do título começa na coluna do nome`);
   await semUnha(p, onde, '.hoje-pagina *, .areas-menu *');
   const regras = [
     { onde: 'a mesa', filhos: '.hoje-arranjo' },
@@ -259,8 +288,31 @@ async function rodar({ soOsEstilos = false } = {}) {
       await p.keyboard.type('caio');
       await p.waitForFunction(() => document.querySelectorAll('.hoje-grupo[data-bloco="pendencias"] .vaga-y:not(.saindo) .hoje-resumo-item').length === 1);
       assert.deepEqual(await pendencias(p), ['Com OK, sem função 1 pessoa Caio Prado Ver →']);
+      // #638: o bloco que era uma linha só continua uma linha só na busca, com o "nada com …" e sem o 0; o bloco sem achado
+      // também vira uma linha
+      const eramLinha = vazios.map(([id]) => id);
+      for (const id of eramLinha) {
+        const g = p.locator(`.hoje-grupo[data-bloco="${id}"]`);
+        assert.equal(await g.getAttribute('data-vazio'), 'true', `${id}: uma linha só na busca`);
+        assert.match(await g.locator('.hoje-bloco-sub').innerText(), /nada com “caio”/, `${id}: o "nada com" da busca`);
+        assert.equal(await g.locator('.prod-conta').count(), 0, `${id}: sem o 0 na busca`);
+      }
+      // R635-8: o bloco com conteúdo e sem achado (A equipe hoje, o Amanhã) também vira uma linha só, sem a contagem
+      // sem filtro; o Pendências, com o achado, segue aberto
+      const comConteudo = ['equipe', 'amanha'].filter((id) => !eramLinha.includes(id));
+      assert.ok(comConteudo.length, 'algum bloco com conteúdo e sem o Caio');
+      for (const id of comConteudo) {
+        const g = p.locator(`.hoje-grupo[data-bloco="${id}"]`);
+        await p.waitForFunction((i) => document.querySelector(`.hoje-grupo[data-bloco="${i}"]`)?.hasAttribute('data-vazio'), id, { timeout: 5000 }).catch(() => {});
+        assert.equal(await g.getAttribute('data-vazio'), 'true', `${id}: com conteúdo e sem achado, uma linha só na busca`);
+        assert.match(await g.locator('.hoje-bloco-sub').innerText(), /nada com “caio”/, `${id}: o "nada com" da busca`);
+        assert.equal(await g.locator('.prod-conta').count(), 0, `${id}: sem a contagem sem filtro na busca`);
+      }
+      assert.equal(await p.locator('.hoje-grupo[data-bloco="pendencias"]').getAttribute('data-vazio'), null, 'o Pendências, com o achado, segue aberto');
+      ok('na busca, o bloco sem achado é uma linha só, sem o 0 (também o que tinha conteúdo)');
       await p.keyboard.press('Escape');
       await p.waitForFunction(() => document.querySelectorAll('.hoje-grupo[data-bloco="pendencias"] .vaga-y:not(.saindo) .hoje-resumo-item').length === 5);
+      for (const id of comConteudo) assert.equal(await p.locator(`.hoje-grupo[data-bloco="${id}"]`).getAttribute('data-vazio'), null, `${id}: sem a busca, aberto de novo`);
       ok('a busca na lupa do topo filtra o bloco Pendências');
 
       // o "Ver →" das Duplicadas abre a tela Pendências na aba delas

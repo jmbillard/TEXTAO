@@ -1,10 +1,11 @@
 // No celular só a rolagem vertical fica liberada: a página e as camadas que rolam na vertical (o card aberto, a conversa,
 // o Hoje, a Fila, as Produções, a Pauta, as Campanhas, os Roteiros) não andam para o lado, e nada passa da largura da
-// janela (em 390 e em 360 px). O que rola de lado de propósito (a faixa da Dock e o quadro das Produções deitado) segue
+// janela (em 390 e em 360 px; #638: e de 601 a 650 px, a janela estreita do computador, com os seis caminhos da coordenação no
+// topo). O que rola de lado de propósito (a faixa da Dock e o quadro das Produções deitado) segue
 // rolando. iPhone 13 emulado pelo Chromium, tema claro; não é um iPhone de verdade.
 // `NODE_PATH=$(npm root -g) npm run -s e2e:sem-rolagem-lateral`
 const assert = require('node:assert/strict');
-const { montar, abrir, devices, LIA } = require('./producoes/comum.cjs');
+const { montar, abrir, devices, LIA, CHEFE } = require('./producoes/comum.cjs');
 const { abrirCard } = require('./chegar.cjs');
 const { dedoDeLado } = require('./coerencia.cjs');
 
@@ -106,6 +107,24 @@ async function semLado(p, onde) {
         }
       }
       assert.deepEqual(erros, [], `${largura}: sem erro na página`);
+      await ctx.close();
+    }
+    // #638: de 601 a 650 px, a janela estreita do computador, com a barra do topo cheia (os seis caminhos e o "Ver como"
+    // da Chefe; a Lia nas Campanhas, o caminho aberto mais longo): nada passa da largura e a página não anda para o lado
+    for (const [quem, email, telas] of [['a Chefe', CHEFE, ['o Hoje', 'a Pauta', 'as Produções', 'os Roteiros', 'as Campanhas']], ['a Lia', LIA, ['as Campanhas']]]) {
+      const { ctx, p, erros } = await abrir(c.navegador, c.url, { viewport: { width: 650, height: 900 }, colorScheme: 'light' }, 'hoje', { email });
+      await p.waitForTimeout(1200);
+      for (const [nome, hash] of TELAS.filter(([n]) => telas.includes(n))) {
+        await p.evaluate((h) => { location.hash = h; }, hash);
+        await p.waitForTimeout(1200);
+        for (const largura of [601, 620, 650]) {
+          await p.setViewportSize({ width: largura, height: 900 });
+          await p.waitForTimeout(300);
+          achados[`${largura} ${quem} ${nome}`] = await p.evaluate(passamDaLargura);
+          assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `${largura}: ${nome}, com ${quem}, não rola para o lado`);
+        }
+      }
+      assert.deepEqual(erros, [], `601 a 650: sem erro na página, com ${quem}`);
       await ctx.close();
     }
     // o celular deitado: o quadro das Produções ainda rola de lado, e a página não

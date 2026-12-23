@@ -54,7 +54,7 @@ const TELAS = {
     ).concat(['src/tour/']),
     baterias: [
       'tour', 'ao-vivo', 'editor', 'claquete-sem-sobrepor', 'cadeado', 'faixa-de-leitura', 'proximo', 'visor', 'minimapa', 'troca-do-original', 'revisao-no-topo', 'historico',
-      'lista-reescreve', 'revisao-do-bbb', 'linha-do-tempo-da-escrita', 'sugestoes-risco', 'volta-da-revisao', 'fora-do-texto', 'designer-do-card', 'roteiro-pela-pauta',
+      'lista-reescreve', 'revisao-do-bbb', 'linha-do-tempo-da-escrita', 'sugestoes-fundo', 'volta-da-revisao', 'fora-do-texto', 'designer-do-card', 'roteiro-pela-pauta',
       'dividir-arte',
     ],
   },
@@ -105,7 +105,7 @@ const TELAS = {
   },
   vitrine: {
     fontes: ['src/ui/vitrine/'].concat(ui('Vitrine')),
-    baterias: ['vitrine-fiel', 'menus-sem-sombra', 'sugestoes-risco', 'sem-sublinhado', 'seletor-do-card'],
+    baterias: ['vitrine-fiel', 'menus-sem-sombra', 'sugestoes-fundo', 'sem-sublinhado', 'seletor-do-card'],
   },
   'topo-e-perfil': {
     fontes: ui('BuscaDaTela', 'BuscaNaLupa', 'Apelido', 'EstiloVisual', 'tema', 'EscolhaDoTema', 'Atalhos', 'MenuDoPerfil', 'caminhosDoMenu'),

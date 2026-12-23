@@ -309,16 +309,27 @@ export interface MedidasDaArea {
   pilha: number;
 }
 
-/** A-S3 (#629): com largura sobrando, as colunas vazias das praças abertas abrem na largura delas (com o "nada aqui"),
-    em vez de ficar finas. Na ordem da tela, enquanto a praça inteira couber na área com as outras como estão; a tira
-    fica só para o que não cabe. Devolve as praças que abrem as vazias. */
+/** #638: a coluna vazia aberta não fica mais larga que a mais estreita das colunas com cards da praça: ela só mostra o
+    "nada aqui". As outras ficam no tamanho escolhido. */
+export function tamanhosComAsVaziasAbertas(vazias: readonly ColunaDoBloco[], tamanhos: TamanhosDasColunas): TamanhosDasColunas {
+  const ordem = (t: TamanhoDoCard) => TAMANHOS_DO_CARD.indexOf(t);
+  const comCards = COLUNAS_DO_BLOCO.filter((k) => !vazias.includes(k)).map((k) => tamanhos[k]);
+  if (!comCards.length) return tamanhos;
+  const teto = comCards.reduce((a, t) => (ordem(t) < ordem(a) ? t : a));
+  const e = (k: ColunaDoBloco) => (vazias.includes(k) && ordem(tamanhos[k]) > ordem(teto) ? teto : tamanhos[k]);
+  return { entrada: e('entrada'), produzindo: e('produzindo'), entregue: e('entregue') };
+}
+
+/** A-S3 (#629): com largura sobrando, as colunas vazias das praças abertas abrem (com o "nada aqui"), em vez de ficar
+    finas; #638: na largura da `tamanhosComAsVaziasAbertas`. Na ordem da tela, enquanto a praça inteira couber na área
+    com as outras como estão; a tira fica só para o que não cabe. Devolve as praças que abrem as vazias. */
 export function pracasComAsVaziasAbertas(largura: number, abertas: readonly { praca: string; vazias: readonly ColunaDoBloco[]; tamanhos: TamanhosDasColunas }[], m: MedidasDaArea): string[] {
   const larguraDe = (vazias: readonly ColunaDoBloco[], tamanhos: TamanhosDasColunas) => COLUNAS_DO_BLOCO.reduce((n, k) => n + (vazias.includes(k) ? m.fina : m.coluna[tamanhos[k]]), m.porDentro);
   let ocupada = (m.pilha ? m.pilha + m.vao : 0) + abertas.reduce((n, b, i) => n + larguraDe(b.vazias, b.tamanhos) + (i ? m.vao : 0), 0);
   const abrem: string[] = [];
   for (const b of abertas) {
     if (!b.vazias.length) continue;
-    const aMais = larguraDe([], b.tamanhos) - larguraDe(b.vazias, b.tamanhos);
+    const aMais = larguraDe([], tamanhosComAsVaziasAbertas(b.vazias, b.tamanhos)) - larguraDe(b.vazias, b.tamanhos);
     if (ocupada + aMais > largura) continue;
     ocupada += aMais;
     abrem.push(b.praca);

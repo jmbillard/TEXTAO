@@ -919,6 +919,21 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 /* no tablet, a barra do topo (#209) leva a lupa, os caminhos com o nome do aberto e o perfil: o perfil fica só com o avatar,
    para nada rolar de lado */
 @media (max-width: 1000px) { .barra-topo .perfil-nome { display: none; } .barra-topo .perfil-botao:not(.falta) { padding: 0 5px; } }
+/* #638: de 601 a 760 px, com os seis caminhos da coordenação, a barra aperta os vãos (o recuo fica, alinhado com a
+   página), e nada passa da janela. A dica escondida de um caminho perto da borda não alarga a página (o clip corta só
+   de lado; o menu e a dica que descem continuam à vista) */
+@media (min-width: 601px) and (max-width: 760px) {
+  .barra-topo { gap: 6px; overflow-x: clip; }
+  .barra-topo .caminhos-do-topo { margin-left: 0; }
+  .barra-topo .caminhos-do-topo > a { padding-inline: 6px; }
+}
+/* até 680 px, com o caminho aberto mais longo (Campanhas) e o menu "Ver como", o logo diminui e os vãos apertam mais */
+@media (min-width: 601px) and (max-width: 680px) {
+  .barra-topo { gap: 4px; }
+  .barra-topo .bib-marca .logo-app { font-size: 22px; }
+  .barra-topo .caminhos-do-topo { gap: 0; }
+  .barra-topo .caminhos-do-topo > a { padding-inline: 4px; }
+}
 
 .etiqueta-lista { margin-left: 8px; padding: 0 7px; border-radius: 9px; background: var(--neutro); color: var(--tinta2); font-size: 11.5px; font-weight: 500; white-space: nowrap; }
 
@@ -2677,17 +2692,23 @@ html.com-cursor-meu { min-height: 100%; }
 /* no hover, uma linha à mão corre por baixo da sugestão */
 .ligar-sug::after { content: ''; position: absolute; left: 2px; right: 4px; bottom: -3px; height: 1.6px; border-radius: 2px; background: currentColor; transform: scaleX(0); transform-origin: left center; transition: transform 0.28s var(--suave); }
 .ligar-sug:hover::after, .ligar-sug:focus-visible::after { transform: scaleX(1); }
-/* #469, #470: nas SugestoesEmBotoes, um traço só (o Rabisco) atravessa a fileira de opções, e o que anima é o trecho
-   visível dele (o início e o fim, como um trim path: stroke-dasharray e stroke-dashoffset, pela Web Animations API),
-   nunca a posição nem a escala do traço; fica na escolhida; sem nenhuma, some. Cada opção não tem mais o próprio sublinhado */
-.sugestoes-em-botoes { position: relative; }
+/* #638: nas SugestoesEmBotoes, a opção do alvo (o hover, o foco ou a escolhida) ganha o fundo suave das outras escolhas
+   (o da PilulaDeFiltro suave), que passa de uma para a outra; o recuo do fundo sai da margem, e nada se mexe. Sem o
+   sublinhado de cada opção e sem o traço à mão (o risco à mão fica só na barra do topo) */
 .sugestoes-em-botoes .ligar-sug::after { content: none; }
-.sug-traco {
-  position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; opacity: 0;
-  transition: opacity var(--rapido) var(--suave);
+.sugestoes-em-botoes .ligar-sug {
+  padding: 3px 6px; margin: -3px -4px; border-radius: 6px;
+  transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave);
 }
-.sug-traco[data-a-vista] { opacity: 1; }
-.sug-traco path { fill: none; stroke: var(--ultra); stroke-width: 2.2; stroke-linecap: round; }
+.sugestoes-em-botoes .ligar-sug[data-alvo] { background: color-mix(in srgb, var(--tinta) 9%, transparent); }
+/* a escolhida também no peso e no tom (como a PilulaDeFiltro ligada), mesmo com o fundo em outra opção; a largura do
+   negrito fica reservada em todas (o ::before escondido), para nada se mexer quando a escolha muda */
+.sugestoes-em-botoes .ligar-sug { display: inline-flex; flex-direction: column; align-items: center; }
+.sugestoes-em-botoes .ligar-sug::before { content: attr(data-nome); order: 1; font-weight: 700; height: 0; overflow: hidden; visibility: hidden; }
+.sugestoes-em-botoes .ligar-sug[aria-pressed='true'] { font-weight: 700; color: var(--ultra-tinta); }
+/* o fundo da primeira opção não encosta na pergunta: a margem negativa do recuo sai desse lado */
+.sugestoes-em-botoes small + .ligar-sug { margin-left: 4px; }
+@media (prefers-reduced-motion: reduce) { .sugestoes-em-botoes .ligar-sug { transition: none; } }
 .ligar-a { position: relative; }
 .ligar-a .menu-ligar { position: absolute; right: 0; top: calc(100% + 6px); left: auto; z-index: 40; width: 260px; }
 .menu-ligar .nova-ligar { display: block; width: 100%; text-align: left; margin: 6px 0 4px; padding: 7px 10px; border: 0; border-radius: 7px; background: none; font: 600 14px var(--sans); color: var(--ultra); cursor: pointer; }

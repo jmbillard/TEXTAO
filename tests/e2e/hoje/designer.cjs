@@ -289,6 +289,43 @@ async function rodar({ soOsEstilos = false } = {}) {
       await estilosDaMarca(b, s, true);
       return;
     }
+    /* ---------- 0. de 3 para 2 colunas, as colunas deslizam (#638) ---------- */
+    // a coluna dos Avisos espera a leitura deles; sem aviso nenhum, ela sai e o Chegou desliza até o lugar novo, em
+    // `--medio`. Com o movimento reduzido, troca direto.
+    for (const reduzido of [false, true]) {
+      const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', reducedMotion: reduzido ? 'reduce' : 'no-preference', extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA } });
+      await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(LIA), url: s.url }]);
+      let soltar;
+      const avisosSoltos = new Promise((r) => (soltar = r));
+      await ctx.route((u) => u.pathname === '/api/inicio/avisos', async (x) => (await avisosSoltos, x.continue()));
+      const p = await ctx.newPage();
+      await p.goto(s.url);
+      await noBloco(p, 'chegou').first().waitFor();
+      const colunas = () => p.evaluate(() => [...document.querySelectorAll('.hoje-arranjo > .hoje-pilha')].filter((e) => getComputedStyle(e).display !== 'none').length);
+      assert.equal(await colunas(), 3, 'a coluna dos Avisos espera a leitura');
+      await p.evaluate(() => {
+        window.__deslizes = [];
+        const original = Element.prototype.animate;
+        Element.prototype.animate = function (...a) {
+          if (this.classList?.contains('hoje-pilha')) window.__deslizes.push([this.className, JSON.stringify(a[0]), a[1]?.duration]);
+          return original.apply(this, a);
+        };
+      });
+      soltar();
+      await p.waitForFunction(() => [...document.querySelectorAll('.hoje-arranjo > .hoje-pilha')].filter((e) => getComputedStyle(e).display !== 'none').length === 2);
+      await p.waitForTimeout(100);
+      const deslizes = await p.evaluate(() => window.__deslizes);
+      if (reduzido) assert.deepEqual(deslizes, [], 'com o movimento reduzido, as colunas trocam direto');
+      else {
+        const chegou = deslizes.find(([c]) => c.includes('hoje-pilha-chegou'));
+        assert.ok(chegou && /translate\(/.test(chegou[1]), `o Chegou desliza até o lugar novo: ${JSON.stringify(deslizes)}`);
+        const medio = await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--medio').trim());
+        assert.equal(`${chegou[2]}ms`, medio.endsWith('ms') ? medio : `${parseFloat(medio) * 1000}ms`, 'na duração do --medio');
+      }
+      await ctx.close();
+    }
+    ok('de 3 para 2 colunas, as colunas deslizam (com o movimento reduzido, trocam direto)');
+
     /* ---------- 1. a entrada, o topo e os links antigos ---------- */
     {
       const { ctx, p, erros } = await abrir(b, s);
@@ -852,13 +889,14 @@ async function rodar({ soOsEstilos = false } = {}) {
       for (const id of ['meus', 'chegou', 'avisos']) assert.equal(await recolhido(id), true, `${id} lembrado recolhido`);
       assert.deepEqual(JSON.parse(await p.evaluate(() => localStorage.getItem('promeiro.hoje.recolhidos:lia.moraes@exemplo.com'))), { meus: true, chegou: true, avisos: true });
       ok('a escolha fica lembrada ao recarregar, por pessoa neste navegador');
-      // a busca abre todos e mostra o que achou
+      // a busca abre todos e mostra o que achou (#638: o grupo sem achado é uma linha só, com o "nada com …")
       await p.keyboard.press('/');
       await p.keyboard.type('Cozinha');
-      await p.waitForFunction(() => !document.querySelector('[data-bloco][data-recolhido]'));
+      await p.waitForFunction(() => !document.querySelector('[data-bloco][data-recolhido]:not([data-vazio])'));
+      assert.ok(await p.locator('[data-bloco]:not([data-vazio])').count(), 'algum grupo com o achado, aberto');
       await p.keyboard.press('Escape');
       await p.waitForFunction(() => document.querySelector('[data-bloco="meus"]')?.hasAttribute('data-recolhido'));
-      ok('a busca abre todos os grupos; sem ela, voltam a recolher');
+      ok('a busca abre todos os grupos com achado (o sem achado é uma linha só); sem ela, voltam a recolher');
       await capturar(p, 'recolhidos-computador-claro');
       assert.deepEqual(erros, []);
       await ctx.close();

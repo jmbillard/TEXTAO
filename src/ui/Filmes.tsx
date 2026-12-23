@@ -37,7 +37,7 @@ import { montarSequencia } from "../filmes/sequencia";
 import { Icone } from "./icones";
 import { casoDaPrevia, LinkQuebrado, type CasoQuebrado } from "./LinkQuebrado";
 import { AvisoDeSoltar, BotaoDeIncluir, ConviteCompacto, Duvida, Marca } from "./pecas";
-import { AgendaDeFilmes } from "./AgendaDeFilmes";
+import { AgendaDeFilmes, LeituraDosFilmes, falhaDosFilmes, type ErroDaLeitura, type FalhaDosFilmes } from "./AgendaDeFilmes";
 import { useDeslize, Vagas } from "./vagas";
 import { SUAVE } from "./cena";
 import { depoisDeRolar, semMovimento, trocarComTransicao } from "./util";
@@ -162,8 +162,8 @@ export function Filmes({ aberta, abrir, voltar, avisar, topo }: Props) {
           <SequenciaDeFilmes id={aberta} avisar={avisar} verPrevias={() => abrir()} />
         ) : (
           <>
+            {/* a agenda vem dentro da entrada, que sabe se a aba está desligada */}
             <EntradaDoCelular abrir={abrir} avisar={avisar} />
-            <AgendaDeFilmes avisar={avisar} />
           </>
         )}
       </div>
@@ -216,6 +216,21 @@ export function nomeDaPrevia(arquivo: string): string {
 export const quandoSome = (dias: number) =>
   dias <= 0 ? "hoje" : dias === 1 ? "amanhã" : `em ${dias} dias`;
 
+/** A leitura das prévias (#638), a mesma no computador e no celular: `ler` mostra a falha (a lista que não veio não
+    vira lista vazia); `reler`, a de tempos em tempos, só troca a lista quando ela vem, e então a falha sai. */
+export function usePreviasLidas(guardar: (previas: PreviaNaLista[]) => void) {
+  const [falha, setFalha] = useState<FalhaDosFilmes | null>(null);
+  const reler = useCallback(
+    () => void listarPrevias().then((ps) => (setFalha(null), guardar(ps)), () => {}),
+    [guardar],
+  );
+  const ler = useCallback(() => {
+    setFalha(null);
+    listarPrevias().then(guardar, (e: ErroDaLeitura) => setFalha(falhaDosFilmes(e)));
+  }, [guardar]);
+  return { falha, ler, reler };
+}
+
 function ListaDePrevias({
   abrir,
   avisar,
@@ -230,18 +245,17 @@ function ListaDePrevias({
     total: number;
   } | null>(null);
   const [soltando, setSoltando] = useState(false);
+  const { falha, ler, reler } = usePreviasLidas(setPrevias);
+  // #638: desligada, não há onde subir; a frase da falha diz por quê. A faixa de soltar espera a primeira leitura: não
+  // aparece para sumir logo depois, quando a aba está desligada
+  const desligada = !!falha?.desligada;
+  const comFaixa = previas !== null || (!!falha && !desligada);
   useEffect(() => {
-    listarPrevias().then(
-      setPrevias,
-      (e: Error) => (setPrevias([]), avisar(e.message)),
-    );
+    ler();
     // quem está em cada prévia: a lista pergunta de novo de tempos em tempos (barato: só consulta o banco pela prévia que mudou)
-    const t = setInterval(
-      () => void listarPrevias().then(setPrevias, () => {}),
-      LISTA_MS,
-    );
+    const t = setInterval(reler, LISTA_MS);
     return () => clearInterval(t);
-  }, [avisar]);
+  }, [ler, reler]);
 
   const subir = async (arquivo?: File) => {
     // uma prévia por vez: o arquivo solto na janela durante a subida fica de fora
@@ -272,10 +286,14 @@ function ListaDePrevias({
   // A área tem o data-soltar-aqui: o soltar da janela (roteiros para a fila) fica de fora
   const subirAgora = useRef(subir);
   subirAgora.current = subir;
+  const desligadaAgora = useRef(desligada);
+  desligadaAgora.current = desligada;
+  const avisarAgora = useRef(avisar);
+  avisarAgora.current = avisar;
   useEffect(() => {
     let dentro = 0;
     // o card aberto com o soltar dele (o pôster na ficha do filme, #216) fica com o arquivo: a prévia sai do caminho
-    const temArquivo = (e: DragEvent) => !!e.dataTransfer?.types.includes("Files") && !document.querySelector(".card-aberto [data-soltar-aqui]");
+    const temArquivo = (e: DragEvent) => !desligadaAgora.current && !!e.dataTransfer?.types.includes("Files") && !document.querySelector(".card-aberto [data-soltar-aqui]");
     const entrar = (e: DragEvent) => {
       if (!temArquivo(e)) return;
       dentro++;
@@ -287,6 +305,11 @@ function ListaDePrevias({
     };
     const sobre = (e: DragEvent) => temArquivo(e) && e.preventDefault();
     const soltar = (e: DragEvent) => {
+      // #638: desligada, o arquivo não sobe nem vai para a Fila (a marca `data-soltar-aqui` tira o soltar da janela)
+      if (desligadaAgora.current && e.dataTransfer?.types.includes("Files")) {
+        e.preventDefault();
+        return avisarAgora.current("A aba Filmes está desligada: a prévia não sobe.");
+      }
       if (!temArquivo(e)) return;
       e.preventDefault();
       dentro = 0;
@@ -308,8 +331,11 @@ function ListaDePrevias({
   return (
     <main className="filmes-inicio">
       <TituloDaPagina>Filmes</TituloDaPagina>
-      {/* #415: a faixa de soltar, a mesma da Fila (o `ConviteCompacto`), com o título, a ajuda e o botão daqui */}
-      <ConviteCompacto
+      {/* #415: a faixa de soltar, a mesma da Fila (o `ConviteCompacto`), com o título, a ajuda e o botão daqui. #638: ela
+          abre a vaga quando a leitura diz que dá para subir; sem ela, a marca escondida segura o soltar aqui */}
+      {!comFaixa && <span hidden data-soltar-aqui="" />}
+      <Vagas itens={comFaixa ? ["faixa"] : []} chave={(k) => k}>
+      {() => <ConviteCompacto
         rotulo="Subir a prévia de filmes"
         soltarAqui
         um
@@ -331,7 +357,10 @@ function ListaDePrevias({
           )
         }
         progresso={subindo ? (subindo.total ? Math.round((subindo.feito / subindo.total) * 100) : 0) : undefined}
-      />
+      />}
+      </Vagas>
+      {/* #638: a leitura que falhou diz que falhou, no lugar da lista (nunca a lista vazia com um aviso) */}
+      {falha && !previas && <LeituraDosFilmes oQue="as prévias" falha={falha} tentar={ler} />}
       {soltando && <AvisoDeSoltar texto="O PDF da prévia de filmes" />}
       {/* a prévia que chega (subida ou por e-mail) abre a vaga, e a que some fecha (#261) */}
       <Vagas itens={previas ?? []} chave={(p) => p.id}>
@@ -365,7 +394,7 @@ function ListaDePrevias({
         </button>
         )}
       </Vagas>
-      <AgendaDeFilmes avisar={avisar} />
+      <AgendaDeFilmes avisar={avisar} calarDesligada={desligada || (previas === null && !falha)} />
     </main>
   );
 }

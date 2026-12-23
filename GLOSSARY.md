@@ -1676,7 +1676,8 @@ regra é `telaDaEdicao` (`src/modelo/producoesDaEdicao.ts`).
 _Evitar_: quadro, kanban, board (o quadro é do Trello); faixa da praça (o nome de antes do #119); "ao ar" como prazo
 
 **Subgrupo** (de uma coluna das Produções):
-O que divide os cards dentro de uma coluna da tela de produções do designer: o **dia**, o **status** ou a **etapa**;
+O que divide os cards dentro de uma coluna da tela de produções do designer: o **dia**, o **status**, a **etapa** ou a
+**atração** (os grupos de A a Z, o "Sem atração" no fim; no card de filme, a atração é a **sessão de filme**);
 sem subgrupo, a coluna é uma lista só, na ordem que a pessoa deixou. Cada coluna tem o dela, escolhido no menu ⋮ da
 coluna e lembrado por pessoa (pedido de 12/12/2026; antes era um só para a tela toda, na Dock, e essa escolha antiga
 vale em toda coluna que ainda não tem a dela). A etapa só existe com o "Separar em etapas automaticamente" desligado
