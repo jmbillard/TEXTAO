@@ -371,7 +371,7 @@ export function BancoDeAtracoes({ busca, setBusca, avisar, celular, inicio, topo
     });
   };
   const ignorar = (key: string) =>
-    comDesfazer(`sem:${key}`, <><b>{key}</b> ignorada.</>, async () => {
+    comDesfazer(`sem:${key}`, <><b className="mono">{key}</b> ignorada.</>, async () => {
       try {
         await ignorarKey(key);
         a.setSem((l) => l?.filter((x) => x.key !== key) ?? l);
@@ -1111,7 +1111,7 @@ export function FichaDaAtracao({
     }
   };
   const tirarKey = (k: { id: string; key: string }) => () =>
-    comDesfazer(`${a.id}:${k.id}`, <>Key <b>{k.key}</b> removida.</>, async () => {
+    comDesfazer(`${a.id}:${k.id}`, <>Key <b className="mono">{k.key}</b> removida.</>, async () => {
       try {
         await removerCadastro('atracoes', a.id, k.id);
       } catch (e) {

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { flushSync } from 'react-dom';
 import { EditorContent } from '@tiptap/react';
 import { armazenamento, descartarRoteiro, gravarOsTrechos, guardarOriginal, lerUltimoEnvio, minhasPracasNoPapel, type Leitura, type UltimoEnvio } from '../dados/armazenamento';
-import { descarteDoEscrito, tituloParaMostrar } from '../modelo/escrito';
+import { descarteDoEscrito, mostraAClaquete, tituloParaMostrar } from '../modelo/escrito';
 import type { ParaDescartar } from './descartarRoteiro';
 import { listarMarcas, prepararColagem, Teclado } from '../editor/extensoes';
 import { irAoTrecho } from './irAoTrecho';
@@ -522,7 +522,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
     if (!descartar || !comoDescarta) return;
     descartado.current = true;
     setMenuAberto(false);
-    descartar.pedir({ id: inicial.id, nome: tituloParaMostrar(metaDeAgora()), apagar: comoDescarta === 'apagar' });
+    descartar.pedir({ id: inicial.id, nome: tituloParaMostrar(metaDeAgora()), ehClaquete: mostraAClaquete(metaDeAgora()), apagar: comoDescarta === 'apagar' });
     voltar();
   };
   // o em branco (#231): o do autor, sendo escrito, sem título e sem texto, some sozinho quando ele sai (pela lista, com

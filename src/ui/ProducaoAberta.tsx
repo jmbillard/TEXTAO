@@ -1652,7 +1652,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
                       ))}
                     </span>
                   ) : (
-                    card.praca ? <SeloDaPraca praca={card.praca} forma="solta" className="cu-praca" tam={12} /> : <span className="cu-praca">sem praça</span>
+                    card.praca ? <SeloDaPraca praca={card.praca} forma="solta" className="cu-praca" tam={12} /> : <span className="cu-praca sem">sem praça</span>
                   )}
                 </p>
               </dd>

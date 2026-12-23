@@ -109,6 +109,9 @@ export const metaDoNovo = (titulo: string, redator: string, deFora: unknown = {}
 /** O título para mostrar: o dado, ou "Sem título". */
 export const tituloParaMostrar = (meta: Pick<Meta, 'titulo' | 'claquete'> | undefined) => meta?.titulo?.trim() || meta?.claquete?.trim() || 'Sem título';
 
+/** O `tituloParaMostrar` é a claquete (sem título escrito). */
+export const mostraAClaquete = (meta: Pick<Meta, 'titulo' | 'claquete'> | undefined) => !meta?.titulo?.trim() && !!meta?.claquete?.trim();
+
 /* ---------- a lista de "Roteiros" (#189) ---------- */
 
 /** As abas da lista de "Roteiros" (#231): Meus (só os roteiros da pessoa: os que ela escreve e aqueles em que é a

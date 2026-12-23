@@ -13,6 +13,8 @@ import { useDesfazerAdiado, type Desfazivel } from './desfazer';
 export interface ParaDescartar {
   id: string;
   nome: string;
+  /** o `nome` é a claquete (vai na mono) */
+  ehClaquete?: boolean;
   apagar?: boolean;
   emBranco?: boolean;
 }
@@ -32,7 +34,7 @@ export function useDescarteDosRoteiros({ avisar, descartar = descartarRoteiro }:
       'O roteiro em branco foi descartado.'
     ) : (
       <>
-        <b className="mono">{r.nome || 'O roteiro'}</b> {r.apagar ? 'apagado' : 'descartado'}.
+        <b className={r.ehClaquete ? 'mono' : undefined}>{r.nome || 'O roteiro'}</b> {r.apagar ? 'apagado' : 'descartado'}.
       </>
     );
     adiado.comDesfazer(r.id, texto, () =>

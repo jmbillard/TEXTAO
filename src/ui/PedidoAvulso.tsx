@@ -350,7 +350,7 @@ function RascunhoDoPedido({ daColuna, jaLido, fechou, salvou, descartou }: { daC
               </span>
             </span>
           ) : (
-            <span className="cu-praca">{(praca && lido?.nomes?.[praca]) || praca || 'sem praça'}</span>
+            <span className={praca ? 'cu-praca' : 'cu-praca sem'}>{(praca && lido?.nomes?.[praca]) || praca || 'sem praça'}</span>
           )}
           {/* #289: a classificação na cabeça, sem rótulo (o "·" da linha fica no lugar dela, fora do seletor) */}
           <span className="pedido-classificacao-lugar">

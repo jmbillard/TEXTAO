@@ -13,7 +13,7 @@ import { AbaDaLista, BolinhaDeAviso, NadaNaBusca, Vazio } from './pecas';
 import { ouvirComentarios } from '../dados/comentarios';
 import { ouvirMudancas } from '../dados/eventos';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
-import { abaDeEntrada, ABAS_DOS_ROTEIROS, bateComABusca, descarteDoEscrito, ehEscritoNoPromeiro, tituloParaMostrar, type AbaDosRoteiros } from '../modelo/escrito';
+import { abaDeEntrada, ABAS_DOS_ROTEIROS, bateComABusca, descarteDoEscrito, ehEscritoNoPromeiro, mostraAClaquete, tituloParaMostrar, type AbaDosRoteiros } from '../modelo/escrito';
 import type { ParaDescartar } from './descartarRoteiro';
 import { Vagas } from './vagas';
 import { useTelaDeCelular } from './faixa';
@@ -75,7 +75,7 @@ function LixoDoRoteiro({ r, descarte }: { r: Resumo; descarte?: Descarte }) {
       aria-label={`${acao} ${nome}`}
       onClick={(e) => {
         e.stopPropagation();
-        descarte.descartar({ id: r.id, nome, apagar: como === 'apagar' });
+        descarte.descartar({ id: r.id, nome, ehClaquete: !apelidoDoRoteiro(r.id) && mostraAClaquete(r.meta), apagar: como === 'apagar' });
       }}
       onKeyDown={(e) => e.stopPropagation()}
     >

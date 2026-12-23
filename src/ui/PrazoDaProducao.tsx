@@ -58,11 +58,11 @@ export function useDefinirPrazo(mudou: (c: CardDaProducao) => void, aoResponder?
           depois,
           texto: prazo ? (
             <>
-              Prazo de <b className="mono">{nome}</b>: {prazoEscrito(prazo, hojeEmSaoPaulo())}
+              Prazo de <b className={c.claquete ? 'mono' : undefined}>{nome}</b>: {prazoEscrito(prazo, hojeEmSaoPaulo())}
             </>
           ) : (
             <>
-              Tirou o prazo de <b className="mono">{nome}</b>
+              Tirou o prazo de <b className={c.claquete ? 'mono' : undefined}>{nome}</b>
             </>
           ),
         });
