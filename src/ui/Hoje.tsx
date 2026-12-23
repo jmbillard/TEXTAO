@@ -868,7 +868,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
       abrir={() => abrirORoteiro(r)}
       botao={
         r.estado === 'escrevendo' && r.escrito ? (
-          <button type="button" className="botao primario hoje-continuar" onClick={() => abrirORoteiro(r)}>
+          <button type="button" className="botao hoje-continuar" onClick={() => abrirORoteiro(r)}>
             Continuar
           </button>
         ) : undefined
