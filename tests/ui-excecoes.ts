@@ -52,7 +52,7 @@ export const RABISCOS_FORA_DO_TOPO_CONHECIDOS: Record<string, ExcecaoDeArquivo> 
 /** Componentes exportados de `src/ui` que não têm linha no catálogo, por arquivo. Telas e seções de tela não são peças
     reaproveitadas; as peças sem linha estão marcadas e devem entrar no catálogo (e na Vitrine). */
 export const SEM_LINHA_NO_CATALOGO: Record<string, { motivo: string; nomes: string[] }> = {
-  'src/ui/AgendaDeFilmes.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['AgendaDeFilmes', 'LeituraDosFilmes'] },
+  'src/ui/AgendaDeFilmes.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['AgendaDeFilmes'] },
   'src/ui/Andamento.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['PaginaDoAndamento'] },
   'src/ui/Apelido.tsx': { motivo: 'peça reaproveitável sem linha no catálogo: catalogar (e pôr na Vitrine)', nomes: ['SufixoDaClaquete'] },
   'src/ui/AusenciasDaPauta.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['AusenciasDoDia'] },
