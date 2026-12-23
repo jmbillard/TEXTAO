@@ -435,7 +435,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       const textos = await p.locator(`${avisos} .aviso-curto`).evaluateAll((as) => as.map((a) => a.innerText.replace(/\s+/g, ' ').trim()));
       assert.equal(textos.length, 2);
       assert.match(textos[0], /^DL Dora citou você · \d{1,2}h\d{0,2} em Cozinha de Vó \S+ SP “@Lia o bloco 2 entra antes do intervalo\?”$/);
-      assert.match(textos[1], /^DL Dora pediu uma alteração · \d{1,2}h\d{0,2} em Cozinha de Vó \S+ SP “TROCAR 21H POR 22H NA ARTE HOJE”$/);
+      assert.match(textos[1], /^DL Dora pediu uma alteração · \d{1,2}h\d{0,2} em Cozinha de Vó \S+ SP “trocar 21h por 22h na arte HOJE”$/);
       assert.deepEqual(await titulos(p), ['Demandas 1', 'Chegou 2', 'Avisos 2']);
       // o ícone dos Avisos é o balão da conversa do card (o da mensagem nova), não a sirene da prioridade
       assert.match(await p.locator(`${avisos} > .hoje-bloco-cabeca h2 svg path`).getAttribute('d'), /^M20\.5 11\.25a8 8 0 0 1-11\.6 7\.1/, 'os Avisos com o ícone da conversa');
@@ -532,7 +532,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       const conta = () => p.locator(`[data-bloco="meus"] .prod-card .barra-das-artes-conta`).first().innerText();
       assert.match(await conta(), /^0 de 4$/, 'as artes e a alteração pedida pela Dora (#270), nenhuma feita');
       const dialogo = await abrirDasDemandas(p);
-      assert.deepEqual(await dialogo.locator('li.pa-arte').evaluateAll((as) => as.map((a) => a.dataset.arte)), ['HOJE', 'AMANHÃ', 'DOMINGO', 'ALTERAÇÃO: TROCAR 21H POR 22H NA ARTE HOJE'], 'as artes e a alteração pedida pela Dora (#270)');
+      assert.deepEqual(await dialogo.locator('li.pa-arte').evaluateAll((as) => as.map((a) => a.dataset.arte)), ['HOJE', 'AMANHÃ', 'DOMINGO', 'ALTERAÇÃO: trocar 21h por 22h na arte HOJE'], 'as artes e a alteração pedida pela Dora (#270)');
       await dialogo.locator('li.pa-arte[data-arte="HOJE"] [aria-pressed]').first().click();
       await dialogo.locator('li.pa-arte.marcada[data-arte="HOJE"]').waitFor();
       // a conta do card das Demandas, atrás do card aberto, acompanha

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { armazenamento, consultarProducao, ligarAoCardExistente, pdfDaProducao, pdfDoRoteiro, roteiroDa, versaoNova } from '../dados/armazenamento';
+import { Atalhos } from './Atalhos';
 import { casoDaLeitura, LinkQuebrado, type CasoQuebrado } from './LinkQuebrado';
 import { diferencasDeArtes, diferencasDeTexto, mesmaPessoa, semelhanca, textoDeCadaLado, type ArteComparada, type PedacoDaFolha } from '../modelo/diferencas';
 import { exportar, pendencias } from '../modelo/exportar';
@@ -330,6 +331,8 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
           )}
         </footer>
       )}
+      {/* #638: o "?" dentro do diálogo, para o Tab e o leitor de tela (o aria-modal esconde o que fica fora) */}
+      <Atalhos tela="comparar" />
     </div>
   );
 }

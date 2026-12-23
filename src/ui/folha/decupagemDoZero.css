@@ -46,7 +46,7 @@
 .decup-marca[data-qual='entrada']::after { content: 'I'; left: 4px; }
 .decup-marca[data-qual='saida']::after { content: 'O'; right: 4px; }
 .decup-cabeca { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--tinta); pointer-events: none; }
-.decup-trechos { margin: 0; padding: 0; list-style: none; display: grid; }
+.decup-trechos { margin: 0; padding: 0; list-style: none; display: grid; container-type: inline-size; }
 .decup-trecho { display: grid; grid-template-columns: 22px auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px; padding: 6px 4px; border-top: 1px solid var(--regua); outline: none; }
 /* P26: a lista é uma parada só do Tab; o trecho de agora ganha o contorno */
 .decup-trecho:focus-visible { box-shadow: inset 0 0 0 2px var(--ultra); border-radius: 8px; }
@@ -62,6 +62,17 @@
 .decup-estado { padding: 3px 9px; border: 1px solid var(--regua-forte); border-radius: 999px; background: none; color: var(--tinta2); font: 500 12px/1.3 var(--sans); cursor: pointer; }
 .decup-estado[aria-pressed='true'] { border-color: transparent; background: var(--ok-fundo); color: var(--ok); }
 .decup-no-texto { font: 500 11.5px/1.3 var(--sans); color: var(--ok); padding: 0 6px; }
+textarea.decup-nota { margin: 0; resize: none; overflow: hidden; overflow-wrap: anywhere; }
+/* na lista estreita a nota não cabe ao lado: os TCs e o apagar em cima, a nota na largura toda, o estado e o levar embaixo */
+@container (max-width: 580px) {
+  .decup-trecho { grid-template-columns: 22px auto minmax(0, 1fr) auto; row-gap: 4px; padding-block: 8px; }
+  .decup-tcs { grid-area: 1 / 2 / auto / 4; justify-self: start; min-width: 0; overflow-wrap: anywhere; }
+  .decup-apagar { grid-area: 1 / 4; }
+  .decup-nota { grid-area: 2 / 2 / auto / -1; }
+  .decup-nota[readonly][data-vazia] { display: none; }
+  .decup-estado { grid-area: 3 / 2; justify-self: start; }
+  .decup-levar, .decup-no-texto { grid-area: 3 / 3; justify-self: start; }
+}
 /* P17 (teste de uso, 20/12/2026): sem vídeo, a Decupagem é uma faixa fina acima da folha; o texto começa no alto */
 .decup[data-faixa] { gap: 6px; padding: 4px 10px; border-radius: 10px; }
 .decup-faixa { display: flex; align-items: center; gap: 12px; min-height: 32px; min-width: 0; }

@@ -99,7 +99,12 @@ async function aMarinaEscreveEEnvia(navegador, url) {
     getSelection().removeAllRanges();
     getSelection().addRange(r);
   });
-  await p.waitForTimeout(100);
+  // o Ctrl+U sem seleção dá o tipo arte ao parágrafo inteiro: espera o editor ler a seleção do DOM (com a máquina
+  // carregada, os 100 ms de antes não bastavam e a arte cobria a frase toda)
+  await p.waitForFunction(() => {
+    const { state } = document.querySelector('.texto-escrita').editor;
+    return state.doc.textBetween(state.selection.from, state.selection.to) === 'OITO CHURASQUEIROS';
+  });
   await p.keyboard.press('ControlOrMeta+u');
   await p.keyboard.press('End');
   await p.keyboard.type(' NA BRASA.', { delay: 6 });

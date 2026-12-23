@@ -229,7 +229,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.match(clube, /T[ée]o Barreto comentou/);
       assert.ok(clube.includes(`“${COMENTARIO}”`), 'o comentário do editor');
       assert.match(clube, /T[ée]o Barreto pediu uma alteração/);
-      assert.ok(clube.includes(`“${ALTERACAO.toUpperCase()}”`), 'a alteração pedida');
+      assert.ok(clube.includes(`“${ALTERACAO}”`), 'a alteração pedida');
       ok('Escrevendo (a Noite com o Continuar e o Novo roteiro) e Voltou para você (o Clube, com o comentário e a alteração)');
       // O resto do ciclo começa recolhido, com a conta
       assert.equal(await recolhido(p), true, 'O resto do ciclo começa recolhido');
@@ -275,9 +275,12 @@ async function rodar({ soOsEstilos = false } = {}) {
       await p.waitForFunction(() => /^#\/roteiros\/[^/]+$/.test(location.hash) && location.hash !== '#/roteiros/esc-premios');
       await p.locator('.escrita-voltar').waitFor();
       assert.equal(s.db.prepare("SELECT COUNT(*) AS n FROM roteiros WHERE dono_email = ? AND escrito = 'sendo-escrito'").get(LUCIA).n, 2, 'o roteiro novo nasceu sendo escrito');
+      // a folha que veio da etapa volta à Claquete (1670813b, 19/12), e a etapa volta ao Hoje
+      assert.equal((await p.locator('.escrita-voltar').innerText()).trim(), 'Claquete');
       await p.locator('.escrita-voltar').click();
+      await p.locator('.etapa-voltar').click();
       await p.locator('.hoje-grupo[data-bloco="escrevendo"] .hoje-roteiro').first().waitFor();
-      ok('o Novo roteiro começa um roteiro e abre a folha, que volta ao Hoje');
+      ok('o Novo roteiro começa um roteiro e abre a folha, que volta à Claquete e dela ao Hoje');
       /* ---------- 5. o que voltou abre o escrito ---------- */
       await item(p, 'voltou', 'Clube').locator('.prod-claquete').click();
       await p.waitForFunction(() => location.hash === '#/roteiros/esc-clube');
