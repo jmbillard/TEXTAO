@@ -1,6 +1,6 @@
 // No celular só a rolagem vertical fica liberada: a página e as camadas que rolam na vertical (o card aberto, a conversa,
 // o Hoje, a Fila, as Produções, a Pauta, as Campanhas, os Roteiros) não andam para o lado, e nada passa da largura da
-// janela (em 390 e em 360 px; #638: e de 601 a 760 px, a janela estreita do computador, com os seis caminhos da coordenação no
+// janela (em 390 e em 360 px; #638: e de 601 a 768 px, a janela estreita do computador, no Clássico e no Retrô, com os seis caminhos da coordenação no
 // topo; #639: o "Ver como" a pelo menos 4 px do logo). O que rola de lado de propósito (a faixa da Dock e o quadro das
 // Produções deitado) segue rolando. iPhone 13 emulado pelo Chromium, tema claro; não é um iPhone de verdade.
 // `NODE_PATH=$(npm root -g) npm run -s e2e:sem-rolagem-lateral`
@@ -110,41 +110,44 @@ async function semLado(p, onde) {
       await ctx.close();
     }
     // #638: de 601 a 760 px, a janela estreita do computador, com a barra do topo cheia (os seis caminhos e o "Ver como"
-    // da Chefe; a Lia nas Campanhas, o caminho aberto mais longo): nada passa da largura e a página não anda para o lado
-    for (const [quem, email, telas] of [['a Chefe', CHEFE, ['o Hoje', 'a Pauta', 'as Produções', 'os Roteiros', 'as Campanhas']], ['a Lia', LIA, ['as Campanhas']]]) {
-      const { ctx, p, erros } = await abrir(c.navegador, c.url, { viewport: { width: 650, height: 900 }, colorScheme: 'light' }, 'hoje', { email });
-      await p.waitForTimeout(1200);
-      for (const [nome, hash] of TELAS.filter(([n]) => telas.includes(n))) {
-        await p.evaluate((h) => { location.hash = h; }, hash);
+    // da Chefe; a Lia nas Campanhas, o caminho aberto mais longo): nada passa da largura e a página não anda para o lado.
+    // #639: também no Retrô, de letra mais larga, até 768 px (o tablet em pé)
+    for (const estilo of ['classico', 'retro']) {
+      for (const [quem, email, telas] of [['a Chefe', CHEFE, ['o Hoje', 'a Pauta', 'as Produções', 'os Roteiros', 'as Campanhas']], ['a Lia', LIA, ['as Campanhas']]]) {
+        const { ctx, p, erros } = await abrir(c.navegador, c.url, { viewport: { width: 650, height: 900 }, colorScheme: 'light' }, 'hoje', { email, estilo });
         await p.waitForTimeout(1200);
-        for (const largura of [601, 620, 650, 680, 700, 760]) {
-          await p.setViewportSize({ width: largura, height: 900 });
-          await p.waitForTimeout(300);
-          achados[`${largura} ${quem} ${nome}`] = await p.evaluate(passamDaLargura);
-          assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `${largura}: ${nome}, com ${quem}, não rola para o lado`);
-          // #639: o "Ver como" (só da administradora) não passa por cima do logo
-          const folga = await p.evaluate(() => {
-            const verComo = document.querySelector('.barra-topo .seletor-area');
-            return verComo && verComo.getBoundingClientRect().left - document.querySelector('.barra-topo .marca-hoje').getBoundingClientRect().right;
-          });
-          if (email === CHEFE) assert.ok(folga !== null, `${largura}: ${nome}: a Chefe tem o "Ver como"`);
-          if (folga !== null) assert.ok(folga >= 4, `${largura}: ${nome}, com ${quem}: o "Ver como" a ${folga} px do logo (no mínimo 4)`);
-          // o clip da barra não corta o contorno do foco do perfil (#638, R635-10: a Chefe em Campanhas, a 601 px)
-          await p.locator('.barra-topo .perfil-botao').focus();
-          await p.keyboard.press('Shift+Tab');
-          await p.keyboard.press('Tab');
-          const foco = await p.evaluate(() => {
-            const e = document.activeElement;
-            const c = getComputedStyle(e);
-            return { perfil: e.matches('.perfil-botao:focus-visible'), contorno: e.getBoundingClientRect().right + parseFloat(c.outlineWidth) + parseFloat(c.outlineOffset), barra: document.querySelector('.barra-topo').getBoundingClientRect().right };
-          });
-          assert.ok(foco.perfil, `${largura}: ${nome}, com ${quem}: o foco do teclado no perfil`);
-          assert.ok(foco.contorno <= foco.barra, `${largura}: ${nome}, com ${quem}: o contorno do foco do perfil cabe na barra (${foco.contorno} > ${foco.barra})`);
-          await p.locator('.barra-topo .perfil-botao').blur();
+        for (const [nome, hash] of TELAS.filter(([n]) => telas.includes(n))) {
+          await p.evaluate((h) => { location.hash = h; }, hash);
+          await p.waitForTimeout(1200);
+          for (const largura of [601, 620, 621, 650, 680, 681, 700, 760, 761, 767, 768]) {
+            await p.setViewportSize({ width: largura, height: 900 });
+            await p.waitForTimeout(300);
+            achados[`${largura} ${estilo} ${quem} ${nome}`] = await p.evaluate(passamDaLargura);
+            assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `${estilo} ${largura}: ${nome}, com ${quem}, não rola para o lado`);
+            // #639: o "Ver como" (só da administradora) não passa por cima do logo
+            const folga = await p.evaluate(() => {
+              const verComo = document.querySelector('.barra-topo .seletor-area');
+              return verComo && verComo.getBoundingClientRect().left - document.querySelector('.barra-topo .marca-hoje').getBoundingClientRect().right;
+            });
+            if (email === CHEFE) assert.ok(folga !== null, `${estilo} ${largura}: ${nome}: a Chefe tem o "Ver como"`);
+            if (folga !== null) assert.ok(folga >= 4, `${estilo} ${largura}: ${nome}, com ${quem}: o "Ver como" a ${folga} px do logo (no mínimo 4)`);
+            // o clip da barra não corta o contorno do foco do perfil (#638, R635-10: a Chefe em Campanhas, a 601 px)
+            await p.locator('.barra-topo .perfil-botao').focus();
+            await p.keyboard.press('Shift+Tab');
+            await p.keyboard.press('Tab');
+            const foco = await p.evaluate(() => {
+              const e = document.activeElement;
+              const c = getComputedStyle(e);
+              return { perfil: e.matches('.perfil-botao:focus-visible'), contorno: e.getBoundingClientRect().right + parseFloat(c.outlineWidth) + parseFloat(c.outlineOffset), barra: document.querySelector('.barra-topo').getBoundingClientRect().right };
+            });
+            assert.ok(foco.perfil, `${estilo} ${largura}: ${nome}, com ${quem}: o foco do teclado no perfil`);
+            assert.ok(foco.contorno <= foco.barra, `${estilo} ${largura}: ${nome}, com ${quem}: o contorno do foco do perfil cabe na barra (${foco.contorno} > ${foco.barra})`);
+            await p.locator('.barra-topo .perfil-botao').blur();
+          }
         }
+        assert.deepEqual(erros, [], `${estilo} 601 a 768: sem erro na página, com ${quem}`);
+        await ctx.close();
       }
-      assert.deepEqual(erros, [], `601 a 760: sem erro na página, com ${quem}`);
-      await ctx.close();
     }
     // o celular deitado: o quadro das Produções ainda rola de lado, e a página não
     {

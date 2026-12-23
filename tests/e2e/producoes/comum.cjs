@@ -112,10 +112,11 @@ let apiMontada = '';
 
 /** Abre a tela pelo helper (`chegar.cjs`; `ondeChegar` é o nome da tabela TELAS, ou um endereço `#/…` fora dela), com o vocabulário fictício; `leituras` junta as
     leituras das Produções (a releitura a cada minuto). */
-async function abrir(navegador, url, opcoes, ondeChegar = 'producoes', { relogio = false, email = LIA, vocab = VOCAB } = {}) {
+async function abrir(navegador, url, opcoes, ondeChegar = 'producoes', { relogio = false, email = LIA, vocab = VOCAB, estilo } = {}) {
   const leituras = [];
   const tela = await abrirTela(navegador, { url, api: apiMontada }, ondeChegar || '#', {
     pessoa: email,
+    estilo,
     contexto: opcoes,
     // vocab null: o vocabulário de verdade do servidor (#281: a atração cadastrada entra nele)
     vocab,
