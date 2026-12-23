@@ -3,6 +3,7 @@
 .dia-vazio { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin: 0 0 18px; padding: 26px 28px 24px; border: 1px dashed var(--regua-forte); border-radius: 16px; background: color-mix(in srgb, var(--papel) 60%, transparent); }
 .dia-vazio p { margin: 0; }
 .dia-vazio-titulo { font: italic 400 19px var(--serifa); color: var(--tinta); }
+.dia-vazio-notas { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
 .dia-vazio-sub, .dia-vazio-pe, .dia-vazio-nota { font: 400 13px/1.45 var(--sans); color: var(--tinta3); }
 .dia-vazio-opcoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; width: 100%; }
 .dia-vazio-opcao { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 13px 15px; border: 1px solid var(--regua-forte); border-radius: 12px; background: var(--cartao); color: var(--tinta); text-align: left; cursor: pointer; }

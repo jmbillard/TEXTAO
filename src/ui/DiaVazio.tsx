@@ -36,13 +36,13 @@ export interface OpcaoDoRepetir {
  * nota de uma linha, com o motivo de verdade: o dia sem escala que a Pauta mostra veio da planilha (o Repetir só copia a
  * escala montada no PROMeiro).
  */
-export function opcoesDoDiaVazio(o: OpcoesDoRepetir): { usaveis: OpcaoDoRepetir[]; nota: string } {
+export function opcoesDoDiaVazio(o: OpcoesDoRepetir): { usaveis: OpcaoDoRepetir[]; notas: string[] } {
   const daPlanilha = new Set(o.daPlanilha ?? []);
   const doDia = (de: DeOndeRepetir, { origem, posicoes }: { origem: string; posicoes: number }, onde: string) =>
     posicoes ? { de, titulo: `A escala de ${diaCurto(origem)}`, sub: `${onde} · ${posicoesEscritas(posicoes)}` } : daPlanilha.has(origem) ? `${diaCurto(origem)} veio da planilha, sem escala no PROMeiro` : `nada montado em ${diaCurto(origem)}`;
   const semana = o.semanaInteira.length ? { de: 'semana-inteira' as const, titulo: 'A semana passada inteira', sub: `preenche os dias vazios: ${o.semanaInteira.map((r) => diaCurto(r.destino)).join(', ')}` } : 'nada para repetir na semana passada';
   const todas = [doDia('semana-passada', o.semanaPassada, 'o mesmo dia, na semana passada'), doDia('ontem', o.ontem, 'o dia anterior'), semana];
-  return { usaveis: todas.filter((x): x is OpcaoDoRepetir => typeof x !== 'string'), nota: todas.filter((x): x is string => typeof x === 'string').join(' · ') };
+  return { usaveis: todas.filter((x): x is OpcaoDoRepetir => typeof x !== 'string'), notas: todas.filter((x): x is string => typeof x === 'string') };
 }
 
 interface Props {
@@ -69,8 +69,8 @@ export function DiaVazio({ dados, repetir, doZero, colar }: Props) {
       setFazendo(null);
     }
   };
-  // #630 (A-S2): primeiro o que dá para usar; a opção sem dado vira a nota
-  const { usaveis, nota } = dados.repetir ? opcoesDoDiaVazio(dados.repetir) : { usaveis: [], nota: '' };
+  // #630 (A-S2): primeiro o que dá para usar; a opção sem dado vira a nota (#638: uma por linha)
+  const { usaveis, notas } = dados.repetir ? opcoesDoDiaVazio(dados.repetir) : { usaveis: [], notas: [] };
   return (
     <section className="dia-vazio" aria-label="Dia vazio">
       <p className="dia-vazio-titulo">{diaCurto(dados.dia)} ainda vazio</p>
@@ -94,7 +94,13 @@ export function DiaVazio({ dados, repetir, doZero, colar }: Props) {
           <small>cada turno com uma posição vazia</small>
         </button>
       </div>
-      {nota && <p className="dia-vazio-nota">{nota}</p>}
+      {notas.length > 0 && (
+        <ul className="dia-vazio-notas">
+          {notas.map((n) => (
+            <li key={n} className="dia-vazio-nota">{n}</li>
+          ))}
+        </ul>
+      )}
       {usaveis.length > 0 && <p className="dia-vazio-pe">Repete a ilha, o editor e o horário, nunca as claquetes. Quem estiver ausente no dia vira vaga.</p>}
       {erro && (
         <p className="montar-erro" role="alert">

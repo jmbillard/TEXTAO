@@ -1394,8 +1394,13 @@ async function repetir(navegador, url, api) {
   // #630 (A-F9): o dia de antes que só está na Pauta (veio da planilha) diz o motivo de verdade, não "nada montado"
   const depoisDaPlanilha = mais(distDia, -1);
   const { ctx: ctxPlan, p: pPlan } = await abrir(navegador, url, BIA, `#/pauta/montar/${depoisDaPlanilha}`);
-  await pPlan.locator('.dia-vazio-nota').waitFor();
-  assert.match(await pPlan.locator('.dia-vazio-nota').innerText(), new RegExp(`${curto(mais(distDia, -2))} veio da planilha, sem escala no PROMeiro`), 'o motivo de verdade do dia da planilha');
+  await pPlan.locator('.dia-vazio-nota').first().waitFor();
+  // #638: as notas uma por linha, sem o "·" entre elas
+  const notas = await pPlan.locator('.dia-vazio-notas > li.dia-vazio-nota').allInnerTexts();
+  assert.ok(notas.some((n) => new RegExp(`^${curto(mais(distDia, -2))} veio da planilha, sem escala no PROMeiro$`).test(n)), `o motivo de verdade do dia da planilha, numa linha só dele: ${JSON.stringify(notas)}`);
+  assert.ok(notas.every((n) => !n.includes(' · ')), 'sem o "·" entre as notas');
+  const topos = await pPlan.locator('.dia-vazio-notas > li').evaluateAll((ls) => ls.map((l) => Math.round(l.getBoundingClientRect().top)));
+  assert.equal(new Set(topos).size, topos.length, 'cada nota na linha dela');
   await ctxPlan.close();
 
   // o mesmo dia na semana passada: a escala, nunca as claquetes nem as tarefas (#199); a Elis de férias vira vaga
