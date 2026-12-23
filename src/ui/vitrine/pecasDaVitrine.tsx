@@ -2078,7 +2078,7 @@ export const VITRINE: Record<string, NaVitrine> = {
           idDoGrupo={(c) => `vitrine-${c}`}
           chave={(x) => x.id}
           contar={(n) => (n === 1 ? '1 atração' : `${n} atrações`)}
-          item={(x) => <ItemDoBanco capa={<CapaDoBanco imagem={x.imagem} icone="atracao" nome={x.nome} />} nome={x.nome} linha={x.keys} rotulo={x.nome} abrir={() => {}} />}
+          item={(x) => <ItemDoBanco capa={<CapaDoBanco imagem={x.imagem} icone="atracao" />} nome={x.nome} linha={x.keys} rotulo={x.nome} abrir={() => {}} />}
         />
         </div>
       ), { largo: true }),
@@ -2090,7 +2090,7 @@ export const VITRINE: Record<string, NaVitrine> = {
           idDoGrupo={(c) => `vitrine-${c}`}
           chave={(x) => x.id}
           contar={(n) => (n === 1 ? '1 filme' : `${n} filmes`)}
-          item={(x) => <ItemDoBanco capa={<CapaReserva icone="filme" nome={x.nome} sub={x.ano} />} nome={x.nome} linha={x.ano} rotulo={x.nome} abrir={() => {}} />}
+          item={(x) => <ItemDoBanco capa={<CapaReserva icone="filme" />} nome={x.nome} linha={x.ano} rotulo={x.nome} abrir={() => {}} />}
         />
         </div>
       ), { largo: true }),

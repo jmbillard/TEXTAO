@@ -113,7 +113,7 @@ async function nadaVaza(p, onde) {
       const caixa = c.getBoundingClientRect();
       if (!caixa.width) continue;
       if (caixa.right > innerWidth + 0.5) r.push(`fora da tela: ${c.textContent.slice(0, 30)}`);
-      for (const e of c.querySelectorAll('.poster-filme-titulo, .poster-filme-linha, .capa-sem-poster-titulo')) {
+      for (const e of c.querySelectorAll('.poster-filme-titulo, .poster-filme-linha')) {
         const b = e.getBoundingClientRect();
         if (b.right > caixa.right + 0.5 || b.left < caixa.left - 0.5) r.push(`${e.className}: ${e.textContent.slice(0, 30)}`);
       }
@@ -238,9 +238,9 @@ async function noComputador(navegador, s) {
   // os grupos pela categoria: a ordem das opções do campo, a de fora (Talk show) depois e "sem categoria" no fim
   assert.deepEqual(await gruposNaTela(p), [['Novela', 3], ['Esporte', 2], ['Variedades', 3], ['Talk show', 1], ['sem categoria', 2]]);
   assert.deepEqual(await nomesDoGrupo(p, 'novela'), ['Dona da Casa', 'Flor de Sal', 'Vento Norte'], 'no grupo, em ordem alfabética');
-  // cada atração: a capa reserva com o nome, o nome embaixo e as keys na linha
+  // cada atração: a capa reserva só com o ícone (#635), o nome embaixo e as keys na linha
   const flor = p.locator('.banco-grade .poster-filme', { hasText: 'Flor de Sal' });
-  assert.match(await flor.locator('.capa-sem-poster').textContent(), /Flor de Sal/);
+  assert.deepEqual([await flor.locator('.capa-sem-poster').textContent(), await flor.locator('.poster-filme-titulo').textContent()], ['', 'Flor de Sal']);
   assert.equal(await flor.locator('.poster-filme-linha').textContent(), 'FLOR · FDS');
   assert.equal(await flor.locator('.poster-filme-capa svg').count(), 1, 'o ícone da atração na capa');
   // a grade compacta, como a dos filmes
@@ -395,7 +395,7 @@ async function noComputador(navegador, s) {
   const daDona = await comoEstaACapa(achados.filter({ hasText: 'Dona da Casa' }).locator('.atracao-achado-icone'));
   assert.deepEqual([daDona.quadrada, daDona.img, daDona.reserva], [true, false, true], 'a busca: sem imagem, o ícone');
   assert.equal(await achados.filter({ hasText: 'Dona da Casa' }).locator('.atracao-achado-icone svg').count(), 1, 'a busca: o ícone');
-  assert.equal(await achados.filter({ hasText: 'Dona da Casa' }).locator('.atracao-achado-icone .capa-sem-poster-titulo').evaluate((e) => getComputedStyle(e).display), 'none', 'a busca: sem o nome na capa pequena');
+  assert.equal(await achados.filter({ hasText: 'Dona da Casa' }).locator('.atracao-achado-icone .capa-sem-poster').textContent(), '', 'a busca: sem o nome na capa pequena');
   await capturar(p, 'banco-atracoes-13-computador-busca-com-imagem');
   await p.locator('.lupa-do-topo .busca input').fill('prosa');
   await p.waitForTimeout(600);

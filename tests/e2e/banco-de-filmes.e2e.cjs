@@ -128,7 +128,7 @@ async function nadaVaza(p, onde) {
       const caixa = c.getBoundingClientRect();
       if (!caixa.width) continue;
       if (caixa.right > innerWidth + 0.5) r.push(`fora da tela: ${c.textContent.slice(0, 30)}`);
-      for (const e of c.querySelectorAll('.poster-filme-titulo, .poster-filme-linha, .capa-sem-poster-titulo')) {
+      for (const e of c.querySelectorAll('.poster-filme-titulo, .poster-filme-linha')) {
         const b = e.getBoundingClientRect();
         if (b.right > caixa.right + 0.5 || b.left < caixa.left - 0.5) r.push(`${e.className}: ${e.textContent.slice(0, 30)}`);
       }
@@ -219,8 +219,8 @@ async function noComputador(navegador, s) {
   const linha = await primeiraLinha(p, 'A');
   assert.ok(linha.largura >= 110 && linha.largura <= 140, `o pôster compacto (${linha.largura} px)`);
   assert.ok(linha.n >= 8 && linha.n <= 11, `de 8 a 10 pôsteres por linha (${linha.n})`);
-  // cada filme: o pôster, o título e o ano; o sem pôster, a capa reserva com o título
-  assert.match(await p.locator('.banco-grade .poster-filme', { hasText: 'Noite Antiga' }).locator('.capa-sem-poster').textContent(), /Noite Antiga/);
+  // cada filme: o pôster, o título e o ano; o sem pôster, a capa reserva só com o ícone (#635)
+  assert.equal(await p.locator('.banco-grade .poster-filme', { hasText: 'Noite Antiga' }).locator('.capa-sem-poster').textContent(), '');
   assert.equal(await p.locator('.banco-grade .poster-filme', { hasText: 'Zepelim' }).locator('.poster-filme-linha').textContent(), '2003');
   await p.waitForFunction(() => [...document.querySelectorAll('.banco-grade img')].every((i) => i.complete), null, { timeout: 10000 });
   assert.equal(await p.evaluate(() => [...document.querySelectorAll('.banco-grade img')].filter((i) => !i.naturalWidth).length), 0, 'nenhuma imagem quebrada');
@@ -397,7 +397,7 @@ async function noCelular(navegador, s) {
   const painel = await abrirFicha(p, 'Noite Antiga', true);
   const capa = await painel.locator('.ficha-filme-capa').boundingBox();
   assert.ok(capa.width >= 90 && capa.height >= 130, `celular: a capa reserva na ficha (${Math.round(capa.width)}×${Math.round(capa.height)})`);
-  assert.match(await painel.locator('.ficha-filme-capa .capa-sem-poster').textContent(), /Noite Antiga/);
+  assert.equal(await painel.locator('.ficha-filme-capa .capa-sem-poster').textContent(), '');
   const r = await painel.boundingBox();
   assert.ok(r.width >= 389, 'no celular, a ficha ocupa a tela toda');
   await semRolagemDeLado(p, 'celular, a ficha');

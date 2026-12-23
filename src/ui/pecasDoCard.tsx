@@ -116,7 +116,7 @@ export function PosterDoFilme({ src, reserva = false }: { src?: string | null; r
   if (!reserva && !carregando) return null;
   return (
     <span className="prod-poster reserva" aria-hidden="true">
-      <CapaReserva icone="filme" nome="" />
+      <CapaReserva icone="filme" />
       {carregando && (
         <img
           className="prod-poster-carregando"

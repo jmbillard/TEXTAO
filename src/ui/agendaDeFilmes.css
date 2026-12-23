@@ -45,9 +45,6 @@
 .filme-achado-capa { position: relative; display: block; width: 40px; aspect-ratio: 2 / 3; border-radius: 5px; overflow: hidden; background: var(--neutro); }
 .filme-achado-capa img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.35s var(--suave); }
 .filme-achado-capa img.carregou { opacity: 1; }
-.filme-achado-capa .capa-sem-poster { padding: 4px; }
-.filme-achado-capa .capa-sem-poster svg { left: 50%; top: 50%; transform: translate(-50%, -50%); }
-.filme-achado-capa .capa-sem-poster-titulo, .filme-achado-capa .capa-sem-poster-ano { display: none; }
 .filme-achado-titulo { display: flex; align-items: baseline; gap: 8px; font: 400 18px/1.2 var(--serifa); color: var(--tinta); overflow-wrap: anywhere; }
 .filme-achado-ano { font: 500 12px/1 var(--sans); color: var(--tinta3); }
 .filme-achado-sessao { display: flex; align-items: center; gap: 8px; font: 500 12px/1.3 var(--sans); color: var(--tinta2); }
@@ -177,9 +174,6 @@
   .ficha-filme-dados > .ficha-filme-todas, .ficha-filme-dados > .ficha-filme-sem-exibicao { grid-column: 1 / -1; }
   .ficha-filme-todas .prod-mais { min-height: 44px; }
   /* a capa reserva na capa pequena do celular: o título cabe sem quebrar no meio da palavra nem passar pelo ícone */
-  .ficha-filme-capa .capa-sem-poster.grande { padding: 10px 9px; }
-  .ficha-filme-capa .capa-sem-poster.grande svg { left: 9px; top: 9px; }
-  .ficha-filme-capa .capa-sem-poster.grande .capa-sem-poster-titulo { font-size: 16px; }
 }
 
 /* no celular, a agenda vem depois da entrada das prévias (FilmesCelular), com as mesmas margens */

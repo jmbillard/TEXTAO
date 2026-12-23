@@ -19,7 +19,7 @@ import { Icone } from './icones';
 import { ListaDeAchados, useBuscaNoLugar } from './ListaDeAchados';
 import { AvisoDeSoltar, BolinhaDeEstado, BotaoDoTrello, BotaoQueSeExpande, FalhaDaLeitura, Vazio, useSeletorDeArquivos } from './pecas';
 import { relativoA } from './pecasDaPauta';
-import { AbasDeTexto, ItemQueAbre, Periodo, ResumoQueConta, TopoDoDia, VoltarParaHoje, useContagemDoPeriodo, type PalavrasDoResumo } from './topoDaAgenda';
+import { AbasDeTexto, ItemQueAbre, Periodo, ResumoQueConta, TopoDoDia, VoltarParaHoje, useContagemDoPeriodo, type PalavrasDoResumo, TituloDaAgenda } from './topoDaAgenda';
 import { useTrocaDeSemana } from './trocaDeSemana';
 import { useGestoDaSemana } from './gestoDaSemana';
 import { CaminhosDoFilme } from './CaminhosDaArte';
@@ -216,10 +216,7 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
   return (
     <section className="agenda-filmes" aria-label="Agenda" ref={secao}>
       <div className="secao-trello-topo agenda-filmes-topo">
-        <h2>
-          <Icone nome="filme" tam={22} traco={1.7} />
-          {noBanco ? 'Banco de filmes' : 'Agenda'}
-        </h2>
+        <TituloDaAgenda icone="filme">{noBanco ? 'Banco de filmes' : 'Agenda'}</TituloDaAgenda>
         <span className="linha-criterio">
           <AbasDeTexto opcoes={FORMAS_DA_AGENDA} nomes={NOME_DA_FORMA} atual={forma} mudar={mudar} rotulo="Ver a agenda de filmes" dado="forma" />
           {noBanco ? (
@@ -431,9 +428,9 @@ function AchadoDoFilme({ x, hoje, abrir }: { x: { filme: FilmeDaAgenda; exibicao
   );
 }
 
-/** A capa do filme: o pôster ou, sem ele (ou se a imagem não vier), o título sobre o papel tingido. */
+/** A capa do filme: o pôster ou, sem ele (ou se a imagem não vier), o ícone do filme sobre o papel tingido. */
 export function CapaDoFilme({ filme, grande = false }: { filme: FilmeDaAgenda; grande?: boolean }) {
-  return <CapaDoBanco imagem={filme.poster} icone="filme" nome={filme.titulo} sub={filme.ano !== null ? String(filme.ano) : undefined} grande={grande} />;
+  return <CapaDoBanco imagem={filme.poster} icone="filme" grande={grande} />;
 }
 
 /** A data da exibição na linha do pôster, por sessão (#264, no lugar da tarja do lambe): "hoje · 22:30", "sex 27 ·

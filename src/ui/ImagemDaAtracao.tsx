@@ -8,7 +8,7 @@ import { TIPOS_DO_POSTER, emBase64 } from './PosterDaCampanha';
 import { ehMac } from './util';
 
 /* A imagem própria da atração (#514), na ficha: guardada no PROMeiro (não no Teable), como o pôster da campanha (#256).
-   A capa quadrada (a `CapaDoBanco`: a imagem em cover centralizado, ou a capa reserva com o ícone e o nome); a original
+   A capa quadrada (a `CapaDoBanco`: a imagem em cover centralizado, ou a capa reserva com o ícone); a original
    fica guardada, o quadrado é só na tela. Quem muda a atração clica na capa e abre a área tracejada (`cu-soltar`) para
    colar (Ctrl+V), soltar na janela (o `useAnexarNaJanela`, com o "Pode soltar") ou escolher a imagem, e o "Tirar a
    imagem"; trocar e tirar têm a caixinha do desfazer (`oferecer`). Sem a permissão, só a capa. */
@@ -60,7 +60,7 @@ export function ImagemDaAtracao({ id, nome, imagem, podeMudar, mudou, oferecer, 
     window.addEventListener('keydown', tecla, true);
     return () => window.removeEventListener('keydown', tecla, true);
   }, [aberto]);
-  const capa = <CapaDoBanco imagem={imagem} icone="atracao" nome={nome} proporcao="quadrada" />;
+  const capa = <CapaDoBanco imagem={imagem} icone="atracao" proporcao="quadrada" />;
   return (
     <div className="campo-cad cfg-atr-imagem">
       <span>

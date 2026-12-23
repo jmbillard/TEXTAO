@@ -12,13 +12,8 @@
 .banco-grade .poster-filme-capa { border-radius: 8px; }
 .banco-grade .poster-filme-titulo { font-size: 12px; margin-top: 6px; }
 .banco-grade .poster-filme-linha { font-size: 11px; }
-.banco-grade .capa-sem-poster { padding: 8px 7px; }
-.banco-grade .capa-sem-poster svg { left: 7px; top: 7px; }
-.banco-grade .capa-sem-poster-titulo { font-size: 14px; }
-/* #514: as capas quadradas (as atrações); a imagem cortada só na tela, o cover centralizado. Na capa baixa, o nome
-   da capa reserva em até três linhas, sem encostar no ícone */
+/* #514: as capas quadradas (as atrações); a imagem cortada só na tela, o cover centralizado */
 .banco-em-grade[data-proporcao='quadrada'] .poster-filme-capa { aspect-ratio: 1 / 1; }
-.banco-em-grade[data-proporcao='quadrada'] .capa-sem-poster-titulo, .capa-do-banco[data-proporcao='quadrada'] .capa-sem-poster-titulo { -webkit-line-clamp: 3; }
 @media (max-width: 600px) {
   .banco-pasta .hoje-bloco-cabeca { padding: 10px 4px 8px; }
   .banco-grade { padding: 12px 0 18px; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; }
@@ -48,14 +43,8 @@
 .capa-do-banco img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; opacity: 0; transition: opacity 0.35s var(--suave); }
 .capa-do-banco img.carregou { opacity: 1; }
 
-/* sem pôster: o título sobre o papel tingido, com a cara de capa (nunca a imagem quebrada) */
-.capa-sem-poster { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; padding: 12px 10px; text-align: left; color: var(--tinta2); background: linear-gradient(160deg, color-mix(in srgb, var(--ultra) 9%, var(--cartao)), color-mix(in srgb, var(--tinta) 6%, var(--cartao))); }
-.capa-sem-poster svg { position: absolute; left: 10px; top: 10px; color: var(--tinta3); }
-.capa-sem-poster-titulo { font: 400 17px/1.15 var(--serifa); color: var(--tinta); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
-.capa-sem-poster-ano { font: 500 12px/1 var(--sans); color: var(--tinta3); }
-.capa-sem-poster.grande { padding: 18px 16px; }
-.capa-sem-poster.grande .capa-sem-poster-titulo { font-size: 24px; }
-.capa-sem-poster.grande svg { left: 16px; top: 16px; }
+/* sem pôster: o ícone no meio do papel tingido, com a cara de capa (nunca a imagem quebrada) */
+.capa-sem-poster { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--tinta3); background: linear-gradient(160deg, color-mix(in srgb, var(--ultra) 9%, var(--cartao)), color-mix(in srgb, var(--tinta) 6%, var(--cartao))); }
 
 @media (prefers-reduced-motion: reduce) {
   .poster-filme-capa img, .poster-filme-capa, .capa-do-banco img { transition: none; }

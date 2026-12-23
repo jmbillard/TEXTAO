@@ -48,9 +48,6 @@
 .prod-poster { flex: none; width: 26px; height: 38px; margin-top: var(--topo-do-texto, 0px); border-radius: 3px; object-fit: cover; background: var(--neutro); box-shadow: 0 0 0 1px rgb(0 0 0 / 8%); }
 /* a capa reserva no lugar do pôster (#522, o card do filme no quadro): só o ícone, no meio, sobre o papel tingido */
 .prod-poster.reserva { position: relative; display: block; overflow: hidden; }
-.prod-poster.reserva .capa-sem-poster { padding: 4px; }
-.prod-poster.reserva .capa-sem-poster svg { left: 50%; top: 50%; transform: translate(-50%, -50%); }
-.prod-poster.reserva .capa-sem-poster-titulo, .prod-poster.reserva .capa-sem-poster-ano { display: none; }
 /* a imagem que ainda carrega fica escondida atrás da capa reserva (nunca o ícone da imagem quebrada) */
 .prod-poster-carregando { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .cu-com-poster { grid-column: 1 / -1; display: flex; align-items: flex-start; gap: 12px; min-width: 0; --topo-do-texto: 8px; }

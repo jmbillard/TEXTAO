@@ -549,7 +549,7 @@ export function BancoDeAtracoes({ busca, setBusca, avisar, celular, inicio, topo
                 contar={(n) => plural(n, 'atração', 'atrações')}
                 lembrar="atracoes"
                 proporcao="quadrada"
-                item={(x) => <ItemDoBanco capa={<CapaDoBanco imagem={x.imagem} icone="atracao" nome={x.nome} />} nome={x.nome} linha={linhaDaAtracao(x)} rotulo={x.nome} abrir={(origem) => abrir(x, origem)} />}
+                item={(x) => <ItemDoBanco capa={<CapaDoBanco imagem={x.imagem} icone="atracao" />} nome={x.nome} linha={linhaDaAtracao(x)} rotulo={x.nome} abrir={(origem) => abrir(x, origem)} />}
               />
             ) : (
               <>
@@ -727,7 +727,7 @@ function AchadoDaAtracao({ x, abrir }: { x: AtracaoCadastro; abrir: (x: AtracaoC
   return (
     <button type="button" className="prod-achado-abrir atracao-achado" aria-haspopup="dialog" onClick={(e) => abrir(x, e.currentTarget.querySelector<HTMLElement>('.atracao-achado-icone') ?? e.currentTarget)}>
       <span className="atracao-achado-icone" aria-hidden="true">
-        <CapaDoBanco imagem={x.imagem} icone="atracao" nome={x.nome} />
+        <CapaDoBanco imagem={x.imagem} icone="atracao" />
       </span>
       <span className="atracao-achado-nome">{x.nome}</span>
       <span className="atracao-achado-keys">{linhaDaAtracao(x)}</span>

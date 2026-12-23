@@ -6,7 +6,7 @@ import { Icone, type NomeIcone } from './icones';
 import './gradeDoBanco.css';
 
 /* O banco em grade (#420, #510): o cadastro inteiro numa grade compacta, um grupo por seção que recolhe (a
-   CabecaQueRecolhe e a Dobra), cada item com a capa (a imagem, ou a capa reserva com o ícone e o nome), o nome em até
+   CabecaQueRecolhe e a Dobra), cada item com a capa (a imagem, ou a capa reserva com o ícone), o nome em até
    duas linhas e a linha do dado secundário. A mesma peça no banco de filmes (as pastas do caminho gravado, os pôsteres)
    e no banco de atrações da Fila (as categorias, a imagem quadrada da atração ou a capa reserva com o ícone dela).
    #514: os grupos recolhidos ficam lembrados, por pessoa (`lembrar`), e a proporção das capas é uma opção
@@ -89,12 +89,12 @@ export function ItemDoBanco({ capa, nome, linha, marca, rotulo, abrir, classe = 
 /** A capa de um item do banco (#514): a imagem (o cover centralizado: a original fica guardada, o corte é só na tela),
     ou, sem ela ou com ela quebrada, a `CapaReserva`. Dentro do `ItemDoBanco`, preenche a capa da grade; com
     `proporcao`, é uma caixa sozinha nessa proporção (a ficha da atração). */
-export function CapaDoBanco({ imagem, icone, nome, sub, grande = false, proporcao }: { imagem?: string | null; icone: NomeIcone; nome: string; sub?: string; grande?: boolean; proporcao?: ProporcaoDaCapa }) {
+export function CapaDoBanco({ imagem, icone, grande = false, proporcao }: { imagem?: string | null; icone: NomeIcone; grande?: boolean; proporcao?: ProporcaoDaCapa }) {
   // o endereço que carregou e o que quebrou: a imagem trocada (outro endereço) começa do zero, sem efeito que corra
   // depois do onLoad da que já estava no cache
   const [carregada, setCarregada] = useState<string | null>(null);
   const [quebrada, setQuebrada] = useState<string | null>(null);
-  const capa = !imagem || quebrada === imagem ? <CapaReserva icone={icone} nome={nome} sub={sub} grande={grande} /> : <img key={imagem} className={carregada === imagem ? 'carregou' : ''} src={imagem} alt="" loading="lazy" decoding="async" onLoad={() => setCarregada(imagem)} onError={() => setQuebrada(imagem)} />;
+  const capa = !imagem || quebrada === imagem ? <CapaReserva icone={icone} grande={grande} /> : <img key={imagem} className={carregada === imagem ? 'carregou' : ''} src={imagem} alt="" loading="lazy" decoding="async" onLoad={() => setCarregada(imagem)} onError={() => setQuebrada(imagem)} />;
   if (!proporcao) return capa;
   return (
     <span className="capa-do-banco" data-proporcao={proporcao}>
@@ -103,16 +103,13 @@ export function CapaDoBanco({ imagem, icone, nome, sub, grande = false, proporca
   );
 }
 
-/** A capa reserva: o ícone, o nome e o dado pequeno sobre o papel tingido, com a cara de capa (o filme sem pôster, a
-    atração sem imagem). Nunca a imagem quebrada. Preenche a caixa onde está: a proporção é a dela (a da grade, na
-    `GradeDoBanco`, ou a da `CapaDoBanco` sozinha). */
-export function CapaReserva({ icone, nome, sub, grande = false }: { icone: NomeIcone; nome: string; sub?: string; grande?: boolean }) {
+/** A capa reserva: só o ícone, no meio do papel tingido (o filme sem pôster, a atração sem imagem). Nunca a imagem
+    quebrada. O nome fica fora dela, na legenda ou no título de quem a usa (#635). Preenche a caixa onde está: a
+    proporção é a dela (a da grade, na `GradeDoBanco`, ou a da `CapaDoBanco` sozinha). */
+export function CapaReserva({ icone, grande = false }: { icone: NomeIcone; grande?: boolean }) {
   return (
-    <span className={`capa-sem-poster ${grande ? 'grande' : ''}`} aria-hidden="true">
+    <span className="capa-sem-poster" aria-hidden="true">
       <Icone nome={icone} tam={grande ? 22 : 16} traco={1.6} />
-      <span className="capa-sem-poster-titulo">{nome}</span>
-      {sub && <span className="capa-sem-poster-ano">{sub}</span>}
     </span>
   );
 }
-

@@ -5,7 +5,7 @@
 // a camada "Pode soltar" ao arrastar um arquivo pela janela, sem a camada dos roteiros), a agenda de filmes com os
 // pôsteres (parados, #304; o hover da agenda, a semana por data com as setas e o "voltar para hoje", #182, a busca na lupa,
 // por sessão, a escolha lembrada depois de recarregar), o filme sem
-// pôster e o de pôster quebrado (a capa com o título, nunca a imagem quebrada), o card aberto no centro que cresce do
+// pôster e o de pôster quebrado (a capa só com o ícone, #635, nunca a imagem quebrada), o card aberto no centro que cresce do
 // pôster (as exibições, a Produção ligada, o copiar do caminho) e o movimento reduzido. No celular, a página não rola
 // para o lado e os alvos têm 44px. O pôster na agenda (#264, #304): parado, sem moldura, com o raio do tema, os cards
 // do mesmo tamanho (o título em até duas linhas, o nome inteiro no title) e a etiqueta "inédito", sem a parede, a fita,
@@ -47,7 +47,7 @@ const dia = (n) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Pau
 const quando = (n, hora = '00:00') => new Date(`${dia(n)}T${hora}:00-03:00`).toISOString();
 
 /** O cadastro de filmes fictício: o Farol e o Gelo com pôster guardado, a Noite sem pôster, o Vidro com o pôster do
-    Teable que não vem (a capa com o título, nunca a imagem quebrada). */
+    Teable que não vem (a capa só com o ícone, nunca a imagem quebrada). */
 const filme = (id, titulo, ano, poster = null) => ({
   __id: id,
   titulo,
@@ -235,7 +235,7 @@ async function alvosDe44(p, onde, seletor) {
   assert.deepEqual(pequenos, [], `${onde}: alvos menores que 44px`);
 }
 
-/** Nenhuma imagem quebrada na página: toda <img> da agenda e do card carregou, e o pôster que não veio virou a capa com o título. */
+/** Nenhuma imagem quebrada na página: toda <img> da agenda e do card carregou, e o pôster que não veio virou a capa reserva. */
 async function semImagemQuebrada(p, onde) {
   // o pôster é carregado só perto da vista (loading="lazy"): o que está na semana fora da tela, ao lado, nunca chegaria;
   // pede todos agora, para conferir cada um
@@ -295,6 +295,13 @@ async function noComputador(navegador, s, video) {
   // #304: os pôsteres chegam parados (sem a colagem do lambe nem a cascata que sobe): nada se move na entrada
   await p.locator('.poster-filme').first().waitFor({ timeout: 15000 });
   assert.deepEqual(await pôsteresQueSeMexem(p, '.filmes-dias'), [], 'nenhum pôster se move na entrada (por data)');
+  // #635: o título é a peça dos títulos de bloco (o TituloDaAgenda), com o vão entre o ícone e o nome
+  const vao = await p.locator('.agenda-filmes h2.titulo-da-agenda').evaluate((h) => {
+    const r = document.createRange();
+    r.selectNodeContents(h.lastChild);
+    return r.getBoundingClientRect().left - h.querySelector('svg').getBoundingClientRect().right;
+  });
+  assert.ok(vao >= 8, `o ícone solto do título (${vao}px)`);
   // por data (#182): a semana da Agenda, sete colunas a partir de ontem; ontem, com o que passou esmaecido; hoje
   // em destaque (#264: sem o círculo à caneta), com o que passa hoje em destaque
   const colunas = p.locator('.filmes-dias .coluna');
@@ -331,11 +338,12 @@ async function noComputador(navegador, s, video) {
     'a linha do sem card na cor da falta',
   );
   assert.equal(await p.locator('.agenda-filmes .voltar-hoje').count(), 0);
-  // o Vidro (pôster do Teable que não vem) e a Noite (sem pôster): a capa com o título, nunca a imagem quebrada
+  // o Vidro (pôster do Teable que não vem) e a Noite (sem pôster): a capa só com o ícone e o nome na legenda (#635: a
+  // capa não repete o nome nem corta o acento), nunca a imagem quebrada
   await p.waitForTimeout(1500);
   await semImagemQuebrada(p, 'computador');
-  assert.match(await p.locator('.poster-filme', { hasText: 'A Casa de Vidro' }).locator('.capa-sem-poster').textContent(), /A Casa de Vidro/);
-  assert.match(await p.locator('.poster-filme', { hasText: 'Noite Antiga' }).locator('.capa-sem-poster').textContent(), /Noite Antiga/);
+  assert.deepEqual(await p.locator('.poster-filme', { hasText: 'A Casa de Vidro' }).first().evaluate((c) => [c.querySelector('.capa-sem-poster').textContent, !!c.querySelector('.capa-sem-poster svg'), c.querySelector('.poster-filme-titulo').textContent]), ['', true, 'A Casa de Vidro']);
+  assert.deepEqual(await p.locator('.poster-filme', { hasText: 'Noite Antiga' }).first().evaluate((c) => [c.querySelector('.capa-sem-poster').textContent, !!c.querySelector('.capa-sem-poster svg'), c.querySelector('.poster-filme-titulo').textContent]), ['', true, 'Noite Antiga']);
   assert.equal(await p.locator('.poster-filme', { hasText: 'Corrida no Gelo' }).first().locator('img.carregou').count(), 1, 'o pôster guardado carrega');
   // #514: a capa do filme é a CapaDoBanco (a mesma das atrações), na proporção de pôster (2:3), em cover centralizado
   const capaDoPoster = await p.locator('.poster-filme', { hasText: 'Corrida no Gelo' }).first().locator('.poster-filme-capa').evaluate((c) => {
@@ -561,7 +569,7 @@ async function noComputador(navegador, s, video) {
   // #304: o título longo na ficha, com o ano, quebra dentro da caixa (no computador)
   await fichaDoTituloLongo(p, 'computador');
 
-  // o filme sem pôster, no card aberto: a capa grande com o título
+  // o filme sem pôster, no card aberto: a capa grande só com o ícone
   await p.locator('.filmes-dias .poster-filme', { hasText: 'A Casa de Vidro' }).locator('.poster-filme-capa').click();
   await painel.locator('.ficha-filme-capa .capa-sem-poster').waitFor();
   await p.waitForTimeout(500);
