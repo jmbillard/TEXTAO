@@ -36,7 +36,7 @@ import { BalaoDeEscolha } from "./BalaoDeEscolha";
 import { montarSequencia } from "../filmes/sequencia";
 import { Icone } from "./icones";
 import { casoDaPrevia, LinkQuebrado, type CasoQuebrado } from "./LinkQuebrado";
-import { AvisoDeSoltar, BotaoDeIncluir, ConviteCompacto, Duvida, Marca, Riscado } from "./pecas";
+import { AvisoDeSoltar, BotaoDeIncluir, ConviteCompacto, Duvida, Marca } from "./pecas";
 import { AgendaDeFilmes } from "./AgendaDeFilmes";
 import { useDeslize, Vagas } from "./vagas";
 import { SUAVE } from "./cena";
@@ -325,7 +325,7 @@ function ListaDePrevias({
             </>
           ) : (
             <>
-              <Riscado className="formatos-riscados">o PDF da prévia</Riscado>
+              o PDF da prévia
               <span className="formatos-resto">, a do mês ou a correção.</span>
             </>
           )

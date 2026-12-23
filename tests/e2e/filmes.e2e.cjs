@@ -1,7 +1,7 @@
 // Ponta a ponta da aba Filmes no computador e no celular (#169), rodado à parte do vitest: `npm run e2e:filmes-agenda`.
 //
 // Sobe o servidor e o Vite como o e2e do tour (banco temporário, dados fictícios), com o Postgres do Teable falso: nada
-// sai para a rede. Confere a área de soltar a prévia, a faixa da Fila (#415: o ConviteCompacto, o risco à mão, o seletor,
+// sai para a rede. Confere a área de soltar a prévia, a faixa da Fila (#415: o ConviteCompacto, sem o risco à mão (#635), o seletor,
 // a camada "Pode soltar" ao arrastar um arquivo pela janela, sem a camada dos roteiros), a agenda de filmes com os
 // pôsteres (parados, #304; o hover da agenda, a semana por data com as setas e o "voltar para hoje", #182, a busca na lupa,
 // por sessão, a escolha lembrada depois de recarregar), o filme sem
@@ -265,13 +265,14 @@ async function noComputador(navegador, s, video) {
   p.on('pageerror', (e) => erros.push(String(e)));
   await p.goto(`${s.url}#/filmes`);
 
-  // #415: a área de soltar é a faixa da Fila (o ConviteCompacto): o ícone, o título, o risco à mão na ajuda e o
+  // #415: a área de soltar é a faixa da Fila (o ConviteCompacto): o ícone, o título, a ajuda sem risco à mão (#635) e o
   // "Escolher arquivo" à direita, compacta e na largura toda do conteúdo
   const zona = p.locator('.filmes-inicio > .convite-compacto');
   await zona.waitFor({ timeout: 30000 });
   assert.equal(await zona.getAttribute('data-soltar-aqui'), '', 'a área de soltar é dela: o soltar da janela (roteiros) fica de fora');
   assert.equal(await zona.getAttribute('aria-label'), 'Subir a prévia de filmes');
-  await zona.locator('.formatos-riscados svg path').waitFor();
+  assert.equal(await zona.locator('.riscado-mao, svg.risco, .formatos-riscados').count(), 0, '#635: o rabisco só no topo');
+  assert.equal(await zona.locator('.convite-compacto-texto .suave').textContent(), 'o PDF da prévia, a do mês ou a correção.');
   assert.equal(await zona.locator('.titulo-serifa').textContent(), 'Solte aqui a prévia');
   assert.equal(await zona.evaluate((z) => getComputedStyle(z).borderTopStyle), 'dashed', 'a borda tracejada da fila');
   const medidas = await zona.evaluate((z) => {

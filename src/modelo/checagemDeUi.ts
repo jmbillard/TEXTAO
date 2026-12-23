@@ -145,11 +145,12 @@ export function acharUnhas(arquivo: string, conteudo: string): Achado[] {
 /** Os arquivos da barra do topo, o único lugar do `Rabisco` (o caminho aberto, nos `CaminhosDoTopo`). */
 export const ARQUIVOS_DO_TOPO = ['src/ui/SeletorDeArea.tsx'];
 
-/** O `<Rabisco />` fora da barra do topo: as abas de dentro da página (a `AbaDaLista`, as `AbasDeTexto`) são sóbrias. */
+/** O risco à mão fora da barra do topo, pelo `<Rabisco />` ou desenhado direto num `<svg>` de classe `risco` (ou
+    `risco-…`), ou pelo `Riscado` usado de sublinhado nos formatos de um convite (#635): as abas de dentro da página (a `AbaDaLista`, as `AbasDeTexto`) e as telas são sóbrias. */
 export function acharRabiscosForaDoTopo(arquivo: string, conteudo: string): Achado[] {
   if (!arquivo.endsWith('.tsx') || ARQUIVOS_DO_TOPO.includes(arquivo)) return [];
   const texto = semComentarios(conteudo, false);
-  return [...texto.matchAll(/<Rabisco\b[^>]*>/g)].map((m): Achado => ({ tipo: 'rabisco-fora-do-topo', arquivo, linha: texto.slice(0, m.index ?? 0).split('\n').length, trecho: m[0].slice(0, 60) }));
+  return [...texto.matchAll(/<Rabisco\b[^>]*>|<svg\b[^>]*?\sclassName="(?:[^"]*\s)?risco(?:-[\w-]+)?(?:\s[^"]*)?"[^>]*>|<Riscado\b[^>]*?\sclassName="formatos-riscados"[^>]*>/g)].map((m): Achado => ({ tipo: 'rabisco-fora-do-topo', arquivo, linha: texto.slice(0, m.index ?? 0).split('\n').length, trecho: m[0].slice(0, 60) }));
 }
 
 /** Quantos itens tem a lista literal que abre em `texto[inicio]` (`[a, b, c]`): as vírgulas do primeiro nível, sem as

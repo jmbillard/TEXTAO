@@ -161,6 +161,9 @@ export function Abas() {
 }
 `;
     expect(acharRabiscosForaDoTopo('src/ui/Exemplo.tsx', tsx).map((a) => a.linha)).toEqual([3]);
+    // #635: o risco desenhado direto no SVG também conta; o risco reto do `Riscado` (camada-riscos) não
+    const svg = `<svg className="risco" viewBox="0 0 100 14" />\n<svg ref={x} className="risco-titulo" />\n<svg className="camada-riscos" />\n<Riscado className="formatos-riscados">o PDF</Riscado>\n<Riscado className="apagado">antes</Riscado>`;
+    expect(acharRabiscosForaDoTopo('src/ui/Exemplo.tsx', svg).map((a) => a.linha)).toEqual([1, 2, 4]);
     expect(acharRabiscosForaDoTopo('src/ui/SeletorDeArea.tsx', tsx)).toEqual([]);
     expect(acharRabiscosForaDoTopo('src/ui/Exemplo.tsx', '<RabiscoGrande />')).toEqual([]);
   });
