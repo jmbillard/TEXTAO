@@ -2075,7 +2075,7 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 .nada { padding: 10px 8px; }
 /* a caixa de falta (#171): o erro e o aviso da página, uma caixa só (o mesmo raio, o mesmo respiro, o mesmo texto) em
    todas as telas; cada classe guarda só o lugar dela */
-.aviso-de-falta, .falha-da-leitura, .cfg-falha, .cfg-fora, .prod-falha, .pauta-falha, .pauta-copia, .and-aviso.fora {
+.aviso-de-falta, .falha-da-leitura, .cfg-falha, .cfg-fora, .prod-falha, .pauta-copia, .and-aviso.fora {
   padding: 10px 14px; border-radius: 10px; background: var(--falta-fundo); color: var(--falta); font: 400 13.5px/1.45 var(--sans);
 }
 /* a FalhaDaLeitura (#624): a frase e o "Tentar de novo" na mesma linha, que quebra no estreito */

@@ -134,12 +134,12 @@ export function ParaDistribuir({ dia, itens, tirar, destinos, mover, arraste: { 
           {(d) => {
             const l = lerDemanda(d.texto, dia);
             const fora = !!termo && !semAcento(d.texto).includes(termo);
-            // a claquete de outra praça (#212) fica só para ler: sem arrastar, sem o ⇄ e sem o tirar
+            // a claquete de outra praça (#212) fica só para ler: sem arrastar, sem o Mover para… e sem o tirar
             const travada = trava(d.texto);
             return (
               <div className={`coluna-claquete${arrastado?.tipo === 'lista' && arrastado.id === d.id ? ' indo' : ''}${fora ? ' fora-da-busca' : ''}${travada ? ' travada' : ''}`} data-id={d.id} onPointerDown={travada ? undefined : iniciar({ tipo: 'lista', id: d.id })}>
                 {!travada && <Alca />}
-                {/* o ⇄ discreto, à direita, no meio da claquete (#163): o mesmo das demandas da grade */}
+                {/* o Mover para… discreto, só o ícone, à direita, no meio da claquete (#163): o mesmo das demandas da grade */}
                 {!travada && <EscolherDestino className="mover-menu" soIcone titulo={`Mover ${d.texto} para…`} destinos={destinos} escolher={(v) => mover(d.id, v)} />}
                 <span className="coluna-claquete-corpo">
                   <span className="mono">{d.texto}</span>

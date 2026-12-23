@@ -151,7 +151,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
   // saem ao trocar de dia
   const [distribuicao, setDistribuicao] = useState<{ dia: string; itens: ClaqueteDistribuida[]; caixinha: boolean; vez?: number } | null>(null);
   useEffect(() => setDistribuicao(null), [dia]);
-  // depois do "Mover para…" (⇄, #163): a claquete movida, para onde foi e de onde veio (a posição e a seguinte, ou a
+  // depois do "Mover para…" (#163): a claquete movida, para onde foi e de onde veio (a posição e a seguinte, ou a
   // lista com de quem era), para a caixinha do Desfazer; sai ao trocar de dia
   const [movida, setMovida] = useState<{ vez: number; dia: string; id: string; texto: string; para: string; de: { lista: string } | { posicao: string; antesDe: string | null } } | null>(null);
   useEffect(() => setMovida(null), [dia]);
@@ -544,7 +544,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
     escalar(editor, d.tipo === 'turno' ? { turno: d.id } : { posicao: d.id });
   };
   /**
-   * O "Mover para…" (⇄): move como o arrastar e abre a caixinha com o Desfazer (#163), que guarda de onde a claquete
+   * O "Mover para…": move como o arrastar e abre a caixinha com o Desfazer (#163), que guarda de onde a claquete
    * veio (a posição e a demanda seguinte, ou a lista com de quem era). Só uma caixinha por vez: a do Distribuir fecha.
    */
   const moverPeloMenu = (tipo: 'lista' | 'demanda', id: string, valor: string) => {
@@ -866,7 +866,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
                 </section>
               );
             })}
-            {/* uma caixinha por vez: a do ⇄ fecha a do Distribuir, e o contrário */}
+            {/* uma caixinha por vez: a do Mover para… fecha a do Distribuir, e o contrário */}
             <CaixinhaDoDesfazer
               caixinha={
                 movida && movida.dia === atual.dia
@@ -906,7 +906,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
 }
 
 /** O recado do dia (#125): um aviso para todos naquele dia, sem posição, num campo próprio acima da grade. */
-/** O deslize da grade (#261): a claquete que muda de posição (o arrasto, o ⇄, o Distribuir) desliza até a nova, as
+/** O deslize da grade (#261): a claquete que muda de posição (o arrasto, o Mover para…, o Distribuir) desliza até a nova, as
     vizinhas abrem e fecham o espaço deslizando, e as posições que mudam de lugar (a de cima cresceu) deslizam junto,
     sem a claquete andar em dobro. O dia novo remonta (key): é a troca de dia, não desliza. */
 function DeslizeDaGrade({ grade, posicoes }: { grade: React.RefObject<HTMLDivElement | null>; posicoes: readonly PosicaoDaEscala[] }) {
@@ -986,7 +986,7 @@ interface PropsDaCelula {
   chegou: string | null;
   /** a pauta (as claquetes e os avisos) e a escala (o editor, a ilha, o horário e tirar a posição), #373 */
   pode: { pauta: boolean; escala: boolean };
-  /** o arrastar (#126): quem arrasta, onde está, e o "Mover para…" (⇄) das demandas (#163: em qualquer largura) */
+  /** o arrastar (#126): quem arrasta, onde está, e o "Mover para…" das demandas (#163: em qualquer largura) */
   arraste: Arraste & { destinos: readonly Destino[]; mover: (id: string, destino: string) => void };
 }
 
@@ -1198,7 +1198,7 @@ function CelulaDaPosicao({ p, dia, posicoes, turnos, editores, ilhas, costume, m
 
 /**
  * Uma claquete da posição (#199): a escolhida das Produções, que não se edita (não há linha livre), com o que o PROMeiro
- * entendeu embaixo (a atração, a data e as versões). Arrasta, tem o "Mover para…" (⇄) e o "+ info", que abre uma info
+ * entendeu embaixo (a atração, a data e as versões). Arrasta, tem o "Mover para…" e o "+ info", que abre uma info
  * para o editor logo depois dela.
  */
 function LinhaDaClaquete({ posicao, id, texto, dia, motivo, travada, chegou, maisInfo, arraste }: { posicao: string; id: string; texto: string; dia: string; motivo?: string; travada: string | null; chegou: boolean; maisInfo: () => void; arraste: PropsDaCelula['arraste'] }) {
@@ -1212,7 +1212,7 @@ function LinhaDaClaquete({ posicao, id, texto, dia, motivo, travada, chegou, mai
       title={motivo ? `Distribuída: ${motivo}` : undefined}
       data-solta={`demanda:${posicao}:${id}`}
       data-demanda-id={id}
-      // a claquete de outra praça (#212) fica só para ler: sem arrastar, sem o ⇄ e sem o "+ info"
+      // a claquete de outra praça (#212) fica só para ler: sem arrastar, sem o Mover para… e sem o "+ info"
       onPointerDown={travada ? undefined : arraste.iniciar({ tipo: 'demanda', id })}>
       {!travada && <Alca />}
       {!travada && <EscolherDestino className="mover-menu montar-mover" soIcone titulo={`Mover ${texto.trim()} para…`} destinos={arraste.destinos} escolher={(v) => arraste.mover(id, v)} />}
