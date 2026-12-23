@@ -912,6 +912,13 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 /* no tablet, a barra do topo (#209) leva a lupa, os caminhos com o nome do aberto e o perfil: o perfil fica só com o avatar,
    para nada rolar de lado */
 @media (max-width: 1000px) { .barra-topo .perfil-nome { display: none; } .barra-topo .perfil-botao:not(.falta) { padding: 0 5px; } }
+/* #638: de 601 a 760 px, com os seis caminhos da coordenação, a barra aperta os vãos (o recuo fica, alinhado com a
+   página), e nada passa da janela */
+@media (min-width: 601px) and (max-width: 760px) {
+  .barra-topo { gap: 6px; }
+  .barra-topo .caminhos-do-topo { margin-left: 0; }
+  .barra-topo .caminhos-do-topo > a { padding-inline: 6px; }
+}
 
 .etiqueta-lista { margin-left: 8px; padding: 0 7px; border-radius: 9px; background: var(--neutro); color: var(--tinta2); font-size: 11.5px; font-weight: 500; white-space: nowrap; }
 

@@ -1,10 +1,11 @@
 // No celular só a rolagem vertical fica liberada: a página e as camadas que rolam na vertical (o card aberto, a conversa,
 // o Hoje, a Fila, as Produções, a Pauta, as Campanhas, os Roteiros) não andam para o lado, e nada passa da largura da
-// janela (em 390 e em 360 px). O que rola de lado de propósito (a faixa da Dock e o quadro das Produções deitado) segue
+// janela (em 390 e em 360 px; #638: e a 650 px, a janela estreita do computador, com os seis caminhos da coordenação no
+// topo). O que rola de lado de propósito (a faixa da Dock e o quadro das Produções deitado) segue
 // rolando. iPhone 13 emulado pelo Chromium, tema claro; não é um iPhone de verdade.
 // `NODE_PATH=$(npm root -g) npm run -s e2e:sem-rolagem-lateral`
 const assert = require('node:assert/strict');
-const { montar, abrir, devices, LIA } = require('./producoes/comum.cjs');
+const { montar, abrir, devices, LIA, CHEFE } = require('./producoes/comum.cjs');
 const { abrirCard } = require('./chegar.cjs');
 const { dedoDeLado } = require('./coerencia.cjs');
 
@@ -106,6 +107,20 @@ async function semLado(p, onde) {
         }
       }
       assert.deepEqual(erros, [], `${largura}: sem erro na página`);
+      await ctx.close();
+    }
+    // #638: a 650 px, a janela estreita do computador, com a barra do topo cheia (os seis caminhos da Chefe): nada passa
+    // da largura e a página não anda para o lado
+    {
+      const { ctx, p, erros } = await abrir(c.navegador, c.url, { viewport: { width: 650, height: 900 }, colorScheme: 'light' }, 'hoje', { email: CHEFE });
+      await p.waitForTimeout(1200);
+      for (const [nome, hash] of TELAS.filter(([n]) => ['o Hoje', 'a Pauta', 'as Produções', 'os Roteiros', 'as Campanhas'].includes(n))) {
+        await p.evaluate((h) => { location.hash = h; }, hash);
+        await p.waitForTimeout(1200);
+        achados[`650 ${nome}`] = await p.evaluate(passamDaLargura);
+        assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `650: ${nome} não rola para o lado`);
+      }
+      assert.deepEqual(erros, [], '650: sem erro na página');
       await ctx.close();
     }
     // o celular deitado: o quadro das Produções ainda rola de lado, e a página não
