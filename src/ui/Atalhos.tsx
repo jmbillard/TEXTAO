@@ -209,7 +209,7 @@ export function Atalhos({ tela, comenta = true, workspace }: { tela: Tela; /** s
       {aberto &&
         createPortal(
           <div className="atalhos-fundo" onClick={() => setAberto(false)}>
-            <div ref={cartao} tabIndex={-1} className="atalhos-cartao" role="dialog" aria-label={`Atalhos: ${t.titulo}`} onClick={(e) => e.stopPropagation()}>
+            <div ref={cartao} tabIndex={-1} className="atalhos-cartao" role="dialog" aria-modal="true" aria-label={`Atalhos: ${t.titulo}`} onClick={(e) => e.stopPropagation()}>
               <div className="atalhos-rolagem">
                 <h2>
                   Atalhos <span>{naDecupagem ? 'Decupagem' : t.titulo}</span>

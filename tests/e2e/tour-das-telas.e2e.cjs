@@ -65,9 +65,19 @@ async function principal() {
     await semTour(p);
     // e a tela sem tour (o Comparar) não tem o botão
     await p.goto(`${s.url}#/comparar/cardficticio0`);
+    await p.waitForSelector('.comparar.lightbox');
     await p.waitForSelector('.botao-atalhos');
+    // #638: o "?" no mesmo canto de sempre, por cima do véu opaco do Comparar (#633), e não escondido atrás dele
+    const noCanto = await p.locator('.botao-atalhos').evaluate((b) => {
+      const r = b.getBoundingClientRect();
+      return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b;
+    });
+    assert.ok(noCanto, 'o "?" do Comparar fica por cima do véu');
+    // e dentro do diálogo, para o Tab e o leitor de tela (o aria-modal esconde o que fica fora)
+    assert.equal(await p.locator('.comparar.lightbox[aria-modal="true"] .botao-atalhos').count(), 1, 'o "?" dentro do diálogo do Comparar');
+    assert.equal(await p.locator('.botao-atalhos').count(), 1, 'um "?" só');
     await p.locator('.botao-atalhos').click();
-    await p.waitForSelector('.atalhos-cartao');
+    await p.waitForSelector('.atalhos-cartao[aria-modal="true"]');
     assert.equal(await p.locator('.atalhos-cartao [data-tour="desta-tela"]').count(), 0, 'a tela sem tour não oferece o tour');
     assert.deepEqual(erros, []);
     await ctx.close();

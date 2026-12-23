@@ -6,7 +6,8 @@ import { metaVazia, type Meta, type Roteiro } from '../modelo/tipos';
    juntas, sem React. As telas (a escrita e a revisão, #483) só o abrem e pedem: mudar a meta, avisar que o texto
    mudou, registrar um marco, restaurar uma versão e desfazer a volta. O núcleo cuida do resto:
 
-   - quem mexeu: só quem mudou alguma coisa assina o roteiro (a meta mudada pelo app sozinho não assina);
+   - quem mexeu: só quem mudou alguma coisa assina o roteiro (a meta mudada pelo app sozinho não assina); a gravação de
+     quem ainda não mexeu vai ao servidor como automática: abrir não é revisar (#638);
    - o salvar parado: a gravação sai um instante depois da última mudança, e o que muda enquanto ela vai e volta grava na
      próxima; o roteiro só fica salvo quando nada mudou desde a gravação que voltou;
    - o salvar ao sair: com algo por gravar, grava de uma vez (o `pagehide` e a tela que sai);
@@ -27,9 +28,10 @@ export interface SalaDoRoteiro {
   meta: Y.Map<unknown>;
 }
 
-/** A costura com quem guarda o roteiro: gravar (com o marco do histórico) e ler uma versão guardada. */
+/** A costura com quem guarda o roteiro: gravar (com o marco do histórico) e ler uma versão guardada. `automatico`: ninguém
+    mexeu ainda (o app gravou sozinho, como o "o que pede revisão" recalculado ao abrir): o servidor não conta como revisão. */
 export interface GravacaoDoRoteiro {
-  salvar(roteiro: Roteiro, marco?: string): Promise<unknown>;
+  salvar(roteiro: Roteiro, marco?: string, automatico?: boolean): Promise<unknown>;
   lerVersao(id: string, n: number): Promise<Pick<ConteudoVersao, 'doc' | 'meta'>>;
 }
 
@@ -131,7 +133,7 @@ export function abrirRoteiro({ inicial, sala, salaGrava = false, gravacao, escre
     const m = marco;
     marco = undefined;
     const vez = mudancas;
-    gravacao.salvar(roteiro(), m).then(
+    gravacao.salvar(roteiro(), m, !mexeu).then(
       () => mudancas === vez && mudar({ salvamento: 'salvo' }),
       (e: Error) => {
         mudar({ salvamento: 'erro' });
@@ -158,7 +160,7 @@ export function abrirRoteiro({ inicial, sala, salaGrava = false, gravacao, escre
     if (marco && podeGravar()) {
       const pendente = marco;
       marco = undefined;
-      void gravacao.salvar(roteiro(), pendente).catch(() => {});
+      void gravacao.salvar(roteiro(), pendente, !mexeu).catch(() => {});
     }
     marco = motivo;
   };
@@ -254,7 +256,7 @@ export function marcaDeSalvo(salvamento: Salvamento, sala: 'salvo' | 'salvando' 
 /** A gravação em memória (os testes): guarda cada gravação, com o marco, e as versões que se pode restaurar. Segura as
     respostas até `soltar` e recusa com `falhar`. */
 export function gravacaoEmMemoria(versoes: Record<number, Pick<ConteudoVersao, 'doc' | 'meta'>> = {}) {
-  const gravados: { roteiro: Roteiro; marco?: string }[] = [];
+  const gravados: { roteiro: Roteiro; marco?: string; automatico: boolean }[] = [];
   let segurando = false;
   let falha: Error | null = null;
   const esperando: (() => void)[] = [];
@@ -268,8 +270,8 @@ export function gravacaoEmMemoria(versoes: Record<number, Pick<ConteudoVersao, '
       esperando.splice(0).forEach((f) => f());
     },
     falhar: (e: Error | null) => void (falha = e),
-    salvar(roteiro: Roteiro, marco?: string) {
-      gravados.push({ roteiro, ...(marco ? { marco } : {}) });
+    salvar(roteiro: Roteiro, marco?: string, automatico = false) {
+      gravados.push({ roteiro, ...(marco ? { marco } : {}), automatico });
       const erro = falha;
       const responder = () => (erro ? Promise.reject(erro) : Promise.resolve());
       return segurando ? new Promise<void>((ok, nao) => esperando.push(() => void responder().then(ok, nao))) : responder();

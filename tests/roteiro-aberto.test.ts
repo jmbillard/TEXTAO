@@ -41,6 +41,7 @@ describe('Roteiro aberto: quem mexeu e o salvar parado', () => {
     expect(gravacao.gravados).toHaveLength(1);
     expect(gravacao.gravados[0].roteiro.meta.titulo).toBe('Novo');
     expect(gravacao.gravados[0].roteiro.alteradoPor).toEqual(LIA);
+    expect(gravacao.gravados[0].automatico).toBe(false);
     expect(aberto.ler().salvamento).toBe('salvo');
   });
 
@@ -78,6 +79,16 @@ describe('Roteiro aberto: quem mexeu e o salvar parado', () => {
     expect(gravacao.gravados).toHaveLength(1);
     expect(gravacao.gravados[0].roteiro.alteradoPor).toBeUndefined();
     expect(aberto.mexeu()).toBe(false);
+  });
+
+  it('a gravação de quem ainda não mexeu vai como automática: o servidor não marca quem abriu como revisor (#638)', async () => {
+    const { aberto, gravacao } = abrir();
+    // o "o que pede revisão" recalculado ao abrir
+    aberto.mudarMeta({ revisar: [] }, { silencioso: true });
+    await vi.advanceTimersByTimeAsync(500);
+    aberto.textoMudou();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(gravacao.gravados.map((g) => g.automatico)).toEqual([true, false]);
   });
 
   it('a meta que chega (da sala, do servidor) não grava nem assina', async () => {

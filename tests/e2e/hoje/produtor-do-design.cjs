@@ -445,6 +445,7 @@ async function rodar({ soOsEstilos = false } = {}) {
         await p.reload();
         await p.locator('.falha-da-leitura').waitFor({ timeout: 15000 });
         assert.equal(await p.locator('.hoje-grupo[data-bloco="meus"] .hoje-grupo-corpo').evaluate((c) => Math.round(c.getBoundingClientRect().height)), 0, 'as Demandas sem a faixa vazia');
+        ok('com a leitura que falhou, as Demandas sem a faixa vazia embaixo da cabeça (#630)');
         await ctx.close();
       }
       // nenhuma coluna vazia: a Rosa tem só a coluna do meio e nenhum aviso
