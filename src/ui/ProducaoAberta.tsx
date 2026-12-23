@@ -1568,7 +1568,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
             <ComPosterDoFilme poster={lida?.card ? lida.card.poster : card.poster}>
               <TituloDoCard alvo={alvo} claquete={card.claquete} apelido={apelido} podeMudar={armazenamento.tipo === 'servidor'} versaoDoRoteiro={versaoDoRoteiro} editar={editarApelido}>
                 {/* a prioridade (#247): só o grifo no título, e o menu do clique direito */}
-                <GrifoDaPrioridade alvo={{ producoes: [card.id] }} alta={card.alta} praca={card.praca} traco={tracoDe(card.id)} nome={apelido || card.claquete || 'a Produção'}>
+                <GrifoDaPrioridade alvo={{ producoes: [card.id] }} alta={card.alta} praca={card.praca} traco={tracoDe(card.id)} nome={apelido || card.claquete || 'a Produção'} ehClaquete={!apelido && !!card.claquete}>
                   {apelido || card.claquete ? <NomeDaClaquete nome={apelido || card.claquete} versoes={versoes} comSelo={false} /> : 'Sem claquete'}
                 </GrifoDaPrioridade>
               </TituloDoCard>

@@ -48,11 +48,12 @@ export function usePrioridadeNaTela(alvo: AlvoDaPrioridade, alta: boolean): bool
  * @param alta a prioridade que a tela leu
  * @param praca a praça da claquete (a permissão vale nela)
  * @param traco a forma do pincel (`tracoDe`)
- * @param nome a claquete, para o menu e a caixinha
+ * @param nome a claquete, para o menu e a caixinha (ou o apelido, o título do filme, "a Produção")
+ * @param ehClaquete o `nome` é a claquete: na caixinha da falha, vai na mono (#638)
  * @param depois o que vem no título depois do texto grifado (as versões), fora do grifo, também no clique direito
  * @param itens os outros itens do menu da peça onde ela está (o apelido), depois dos da prioridade
  */
-export function GrifoDaPrioridade({ alvo, alta: daTela, praca, traco, nome, depois, itens = [], children }: { alvo: AlvoDaPrioridade; alta: boolean; praca?: string | null; traco: number; nome: string; depois?: ReactNode; itens?: ItemDoMenu[]; children: ReactNode }) {
+export function GrifoDaPrioridade({ alvo, alta: daTela, praca, traco, nome, ehClaquete = false, depois, itens = [], children }: { alvo: AlvoDaPrioridade; alta: boolean; praca?: string | null; traco: number; nome: string; ehClaquete?: boolean; depois?: ReactNode; itens?: ItemDoMenu[]; children: ReactNode }) {
   const alta = usePrioridadeNaTela(alvo, daTela);
   // no Careta (#265), sem o grifo: a prioridade vira a etiqueta "Alta", logo depois do título
   const etiqueta = useEstiloVisual() === 'careta' && alta ? <span className="etiqueta-prioridade">Alta</span> : null;
@@ -100,7 +101,7 @@ export function GrifoDaPrioridade({ alvo, alta: daTela, praca, traco, nome, depo
     } catch (e) {
       mudadas.set(chave, { valor: antes, base: daTela });
       avisar();
-      setCaixinha({ id: Date.now(), texto: <>Não mudou a prioridade de <b className="mono">{nome}</b>: {e instanceof Error ? e.message : 'o servidor não respondeu.'}</>, com: antes });
+      setCaixinha({ id: Date.now(), texto: <>Não mudou a prioridade de <b className={ehClaquete ? 'mono' : undefined}>{nome}</b>: {e instanceof Error ? e.message : 'o servidor não respondeu.'}</>, com: antes });
     }
   };
   const escolher = (com: boolean) => {

@@ -1382,7 +1382,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       <TituloDoCard alvo={{ roteiro: inicial.id }} claquete={meta.claquete} apelido={apelidoDoRoteiro(inicial.id)} podeMudar={comServidor && !leitura && !doTour} versaoDoRoteiro="" id="revisao-titulo" compacto>
         <strong>
           {comServidor && !doTour ? (
-            <GrifoDaPrioridade alvo={{ roteiro: inicial.id }} alta={prioridade} praca={meta.praca} traco={tracoDe(inicial.id)} nome={claqueteNoTopo}>
+            <GrifoDaPrioridade alvo={{ roteiro: inicial.id }} alta={prioridade} praca={meta.praca} traco={tracoDe(inicial.id)} nome={claqueteNoTopo} ehClaquete={!!naTela.nome && !apelidoDoRoteiro(inicial.id)}>
               {celular ? <TextoDaClaquete texto={claqueteNoTopo} /> : claqueteNoTopo}
             </GrifoDaPrioridade>
           ) : celular ? (
