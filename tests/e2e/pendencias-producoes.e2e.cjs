@@ -36,7 +36,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { abrirTela } = require('./chegar.cjs');
+const { abrirTela, assentou } = require('./chegar.cjs');
 const { areaDeToque, semCheckVerde, semUnha, semRolagemDeLado } = require('./coerencia.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
@@ -116,6 +116,8 @@ async function naTela(navegador, servidor, aparelho, tema) {
     assert.ok(altura < 70, `${nome}: o cartão de uma linha no computador (${altura}px)`);
     // o mouse no meio do ícone do Trello não muda a altura da linha nem o lugar do ícone: antes, o texto que se abria
     // quebrava a linha, o ícone saía de baixo do mouse e a linha tremia
+    // a medida só vale com a tela parada: a entrada dela (`surgir`, 4 px para cima) ainda corre quando o cartão aparece
+    await assentou(p);
     for (const c of [cartao(BOLA), cartao(CORRIDA, card(3).slice(-4))]) {
       const trello = c.locator('.botao-do-trello');
       const medir = () => c.evaluate((el) => {
