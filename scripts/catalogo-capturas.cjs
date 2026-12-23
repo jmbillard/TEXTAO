@@ -38,6 +38,9 @@ const lerPecas = (p) =>
 async function capturarModo(b, s, modo, pecas) {
   const { ctx, p, erros } = await abrir(b, s, CHEFE, '#/vitrine', { modo });
   await p.setViewportSize({ width: LARGURA, height: ALTURA_MAXIMA });
+  // o movimento reduzido também para o que anda por código (o título que se escreve sozinho fica parado e inteiro)
+  await p.emulateMedia({ reducedMotion: 'reduce' });
+  await p.reload();
   await p.locator('.vitrine-cabeca').waitFor({ timeout: 30000 });
   await p.addStyleTag({ content: '*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition:none!important;caret-color:transparent!important}' });
   await p.waitForTimeout(800);
