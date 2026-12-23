@@ -955,25 +955,28 @@ async function oSubgrupoNoMenu(m) {
 /** O subgrupo da atração (pedido do usuário, 23/12/2026): os grupos de A a Z sem contar acento nem caixa, o "Sem
     atração" no fim, o sentido da data sem virar os grupos, a escolha guardada. As atrações são fictícias. */
 async function oSubgrupoDaAtracao(m) {
-  const antes = m.db.prepare("SELECT id, atracao, etapa FROM producoes WHERE claquete LIKE 'Show da Noite%' OR claquete LIKE 'Festa na Praça%' OR claquete LIKE 'Cozinha de Vó%'").all();
+  const antes = m.db.prepare("SELECT id, atracao, etapa FROM producoes WHERE claquete LIKE 'Show da Noite%' OR claquete LIKE 'Festa na Praça%' OR claquete LIKE 'Cozinha de Vó%' OR claquete LIKE 'Novela Sinfonia%'").all();
   const atracao = m.db.prepare('UPDATE producoes SET atracao = ? WHERE claquete LIKE ?');
   atracao.run('Show da Noite', 'Show da Noite%');
   atracao.run('Águas da Praça', 'Festa na Praça%');
-  atracao.run('', 'Cozinha de Vó%');
-  // as três na Entrada, mesmo que outra parte tenha mudado a etapa de alguma
+  atracao.run('   ', 'Cozinha de Vó%');
+  // a mesma atração escrita de outro jeito: um grupo só
+  atracao.run('SHOW DA NOITE ', 'Novela Sinfonia%');
+  // todas na Entrada, mesmo que outra parte tenha mudado a etapa de alguma
   for (const a of antes) m.db.prepare("UPDATE producoes SET etapa = 'entrada' WHERE id = ?").run(a.id);
   const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: 'light' });
   try {
     await pronto(p);
     const entrada = coluna(p, 'promeiro:pracas/entrada');
     const grupos = () => entrada.locator('.quadro-subgrupo').evaluateAll((ss) => ss.filter((s) => !s.closest('.saindo')).map((s) => s.dataset.sub));
-    const esperado = ['atracao:Águas da Praça', 'atracao:Show da Noite', 'atracao:Sem atração'];
+    const esperado = ['atracao:AGUAS DA PRACA', 'atracao:SHOW DA NOITE', 'atracao:'];
     await abrirOMenu(p, entrada, 'Entrada');
     await escolherOSubgrupo(p, 'atracao');
     await p.waitForFunction(() => document.querySelector('.quadro-coluna[data-alvo="promeiro:pracas/entrada"]')?.dataset.subgrupo === 'atracao');
     await assentou(p);
-    assert.deepEqual(await grupos(), esperado);
+    assert.deepEqual(await grupos(), esperado, 'de A a Z, o mesmo nome num grupo só, o sem atração no fim');
     assert.equal((await pilulaDoSubgrupo(p).innerText()).trim(), 'Atração');
+    assert.equal(await pilulaDoSubgrupo(p).getAttribute('aria-label'), 'Subgrupo de Entrada: Atração', 'o leitor de tela ouve a escolhida');
     await menuAberto(p).locator('.quadro-ordenar [data-sentido="cresc"]').click();
     await menuAberto(p).waitFor({ state: 'detached' });
     await assentou(p);

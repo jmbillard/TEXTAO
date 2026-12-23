@@ -476,7 +476,8 @@ export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio 
         className={`escolha-no-balao${atual ? '' : ' vazia'}${icone ? ' so-icone' : ''}${alvoDeToque ? ' alvo-de-toque' : ''}`}
         aria-haspopup="dialog"
         aria-expanded={!!ancora}
-        aria-label={rotulo}
+        // o nome acessível leva o que está escolhido: sem ele, o leitor de tela só ouve o rótulo
+        aria-label={atual ? `${rotulo}: ${atual.nome}` : rotulo}
         title={rotulo}
         data-valor={atual?.id ?? ''}
         disabled={disabled}

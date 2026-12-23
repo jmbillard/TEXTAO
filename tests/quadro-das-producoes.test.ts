@@ -167,6 +167,15 @@ describe('os subgrupos', () => {
     expect(grupos('decresc')).toEqual(esperado);
   });
 
+  it('a atração: o mesmo nome com outra caixa ou espaço é um grupo só, com o nome do primeiro card', () => {
+    const cards = [card('a', { atracao: 'novela' }), card('b', { atracao: 'Novela' }), card('c', { atracao: 'NOVELA ' }), card('d', { atracao: '   ' }), card('e'), card('f', { atracao: 'Sem atração' })];
+    expect(porAtracao(cards, { livre: ['c', 'a', 'b', 'd', 'e', 'f'] }, HOJE).map((g) => [g.id, g.nome, g.cards.map((x) => x.id)])).toEqual([
+      ['atracao:NOVELA', 'NOVELA', ['c', 'a', 'b']],
+      ['atracao:SEM ATRACAO', 'Sem atração', ['f']],
+      ['atracao:', 'Sem atração', ['d', 'e']],
+    ]);
+  });
+
   it('a etapa: Entrada, Produzindo e Entregue, nessa ordem, só as que têm card', () => {
     const a = card('a', { etapa: 'entregue' });
     const b = card('b', { etapa: 'entrada' });

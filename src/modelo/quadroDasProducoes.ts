@@ -6,6 +6,7 @@
    reordena uma vez), os subgrupos (o dia, o status, a etapa e a atração), as regras do arrasto e as preferências da pessoa (o
    subgrupo de cada coluna, a ordem dos conjuntos, as etapas automáticas desligadas e a ordem dos cards). A tela só
    desenha. */
+import { nomeComparavel } from './ligarPeloNome.ts';
 import { ARRASTA_PARA, ROTULO_DA_COLUNA, diaDoPrazo, ordemDosCards, type BlocoDaPraca, type CardDaProducao, type ColunaDoBloco } from './producoesPorPraca.ts';
 import { ehCardDeFilme } from './filmeNoCard.ts';
 
@@ -165,12 +166,20 @@ export function porEtapa(cards: readonly CardDaProducao[], ordem: OrdemDaColuna,
 
 export const SEM_ATRACAO = 'Sem atração';
 /** O subgrupo da atração: os grupos de A a Z, sem contar acento nem caixa (o sentido da data não os vira), o "Sem
-    atração" no fim; em cada um, a ordem livre da coluna. */
+    atração" no fim; em cada um, a ordem livre da coluna. O mesmo nome escrito de outro jeito cai no mesmo grupo (o
+    `nomeComparavel`), com o nome como está no primeiro card. */
 export function porAtracao(cards: readonly CardDaProducao[], ordem: OrdemDaColuna, hoje: string): SubgrupoNaColuna[] {
-  const lista = naOrdemLivre(cards, ordem, hoje);
-  const doCard = (c: CardDaProducao) => c.atracao || SEM_ATRACAO;
-  const nomes = [...new Set(lista.map(doCard))].sort((a, b) => Number(a === SEM_ATRACAO) - Number(b === SEM_ATRACAO) || a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }));
-  return nomes.map((nome) => ({ id: `atracao:${nome}`, nome, dia: null, cards: lista.filter((c) => doCard(c) === nome) }));
+  const grupos = new Map<string, { nome: string; cards: CardDaProducao[] }>();
+  for (const c of naOrdemLivre(cards, ordem, hoje)) {
+    const chave = nomeComparavel(c.atracao);
+    const grupo = grupos.get(chave);
+    if (grupo) grupo.cards.push(c);
+    else grupos.set(chave, { nome: chave ? c.atracao.trim() : SEM_ATRACAO, cards: [c] });
+  }
+  // a chave vazia (sem atração) no fim; uma atração chamada "Sem atração" tem a chave dela
+  return [...grupos]
+    .sort(([a, x], [b, y]) => Number(!a) - Number(!b) || x.nome.localeCompare(y.nome, 'pt-BR', { sensitivity: 'base' }))
+    .map(([chave, g]) => ({ id: `atracao:${chave}`, dia: null, ...g }));
 }
 
 /* ---------- o arrasto ---------- */
