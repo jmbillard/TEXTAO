@@ -897,7 +897,14 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 /* o pontinho do menu do perfil: há novidade no quadro (#77) */
 .perfil-botao.com-novidade { position: relative; }
 .perfil-botao.com-novidade::after { content: ''; position: absolute; top: -2px; right: -2px; width: 10px; height: 10px; border-radius: 50%; background: var(--ultra); border: 2px solid var(--papel); }
-.perfil-avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--neutro); color: var(--tinta); font: 600 11px/28px var(--sans); text-align: center; flex-shrink: 0; }
+/* As iniciais dentro de um círculo (a bolinha do card, o retrato da Pauta, o do grupo, o do
+   perfil), num span próprio (#474). O trim
+   corta a caixa às maiúsculas e a margem a completa até um número par de pixels, o que põe a linha de base a um número
+   inteiro do topo do círculo: fundo e letra arredondam para o mesmo lado em qualquer posição da página. O 1/64 px cobre
+   o arredondamento do layout; o padding, o letter-spacing que sobra depois da última letra. */
+.iniciais { padding-left: 0.02em; }
+@supports (text-box: trim-both cap alphabetic) { .iniciais { text-box: trim-both cap alphabetic; margin-top: calc(round(1cap, 2px) - 1cap + 0.015625px); } }
+.perfil-avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--neutro); color: var(--tinta); font: 600 11px/1 var(--sans); display: grid; place-items: center; flex-shrink: 0; }
 .perfil-nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .perfil-painel {
   position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; width: 280px; padding: 16px; border-radius: 14px; background: var(--cartao);
@@ -3239,7 +3246,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .busca.lupa.aberta { width: calc(100% - 52px); }
   .busca.lupa input { font-size: 16px; }
   .perfil-botao:not(.falta) { width: 44px; height: 44px; padding: 0; border-radius: 22px; justify-content: center; background: none; }
-  .perfil-avatar { width: 34px; height: 34px; line-height: 34px; }
+  .perfil-avatar { width: 34px; height: 34px; }
   .perfil-painel input { font-size: 16px; }
 
   /* ---- o título, a contagem e os filtros ---- */

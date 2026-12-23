@@ -131,7 +131,7 @@ export function Perfil({ identidade, definirPerfil, filmes, configuracao }: { id
       >
         {identidade ? (
           <>
-            <span className="perfil-avatar">{iniciais(identidade.nome)}</span>
+            <span className="perfil-avatar"><span className="iniciais">{iniciais(identidade.nome)}</span></span>
             <span className="perfil-nome">{identidade.nome}</span>
           </>
         ) : (

@@ -33,7 +33,7 @@ const TELAS = {
       'PrazoDaProducao', 'adiantarProducao', 'useMedia', 'movimentoDasProducoes', 'FilmeDoCard', 'cardUniversal', 'GrifoDaPrioridade', 'passadaDoGrifo', 'trocaDoFogo', 'fogo',
       'PedidoAvulso', 'EscolhaDaProducao', 'escolhaDaProducao', 'ordemPelaAlca', 'arrastar', 'Etiquetas', 'etiquetasQueCabem', 'EtiquetaDaCampanha', 'SeloDaPraca',
     ),
-    baterias: ['producoes', 'quadro-das-producoes', 'producoes-da-edicao', 'busca-do-card', 'nascimento-da-producao', 'ver-como', 'usabilidade', 'cadastros', 'enfeites', 'apagar-do-card'],
+    baterias: ['producoes', 'quadro-das-producoes', 'producoes-da-edicao', 'busca-do-card', 'nascimento-da-producao', 'ver-como', 'usabilidade', 'cadastros', 'enfeites', 'apagar-do-card', 'iniciais'],
   },
   card: {
     fontes: ui(
@@ -43,7 +43,7 @@ const TELAS = {
     ),
     baterias: [
       'abrir-o-card', 'card-texto', 'volta-da-revisao', 'cabeca-elastico', 'card-tela-cheia', 'conversa', 'dica', 'designer-do-card', 'designer-da-arte', 'seletor-do-card',
-      'arte-do-trello', 'apagar-do-card', 'juntar-cards', 'fora-do-texto', 'sem-rolagem-lateral', 'botoes-de-icone', 'temas', 'ficha', 'lista-reescreve', 'dividir-arte',
+      'arte-do-trello', 'apagar-do-card', 'juntar-cards', 'fora-do-texto', 'sem-rolagem-lateral', 'botoes-de-icone', 'temas', 'ficha', 'lista-reescreve', 'dividir-arte', 'iniciais',
     ],
   },
   revisao: {
@@ -76,7 +76,7 @@ const TELAS = {
       'Pauta', 'PautaNaSanfona', 'ColunaDaPauta', 'MesaDaPauta', 'AusenciasDaPauta', 'ParaEscalarNaPauta', 'pecasDaPauta', 'trocaDaPauta', 'trocaDeSemana', 'SanfonaDaSemana',
       'ConferirPauta', 'JuntosNoDia', 'gestoDaSemana',
     ),
-    baterias: ['pauta', 'pauta-sem-teable', 'roteiro-pela-pauta', 'nascimento-da-producao', 'producoes-da-edicao', 'areas', 'temas'],
+    baterias: ['pauta', 'pauta-sem-teable', 'roteiro-pela-pauta', 'nascimento-da-producao', 'producoes-da-edicao', 'areas', 'temas', 'iniciais'],
   },
   'montar-a-pauta': {
     fontes: ui('MontarPauta'),

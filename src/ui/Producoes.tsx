@@ -448,7 +448,7 @@ function GenteDoCard({ c, designers, voce, acoes, papel = 'Designer' }: { c: Car
           )}
           {resto.length > 0 && (
             <span className="cu-bolinha prod-bolinha-resto" title={resto.join(', ')} role="img" aria-label={`mais ${resto.length}: ${resto.join(', ')}`}>
-              +{resto.length}
+              <span className="iniciais">+{resto.length}</span>
             </span>
           )}
         </span>

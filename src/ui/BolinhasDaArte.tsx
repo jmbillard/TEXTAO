@@ -32,7 +32,7 @@ export function BolinhasDaArte({ arte, designers, pessoaDe, voce = null, escolha
         {(d) => <Bolinha p={pessoaDe(d)} dica={escolha ? undefined : ehVoce(d) ? `${d} (você)` : d} />}
       </Vagas>
       <Vagas eixo="x" itens={resto.length ? [`+${resto.length}`] : []} chave={(x) => x}>
-        {(x) => <span className="cu-bolinha pa-bolinha-resto">{x}</span>}
+        {(x) => <span className="cu-bolinha pa-bolinha-resto"><span className="iniciais">{x}</span></span>}
       </Vagas>
     </span>
   );

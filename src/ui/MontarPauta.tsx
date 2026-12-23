@@ -1369,7 +1369,7 @@ function CampoDoEditor({ p, posicoes, turnos, editores, mudar, depois, soLer = f
               // sem tirar o foco do campo
               onMouseDown={(e) => (e.preventDefault(), escolher(o.nome))}
             >
-              <span className="pauta-avatar">{iniciais(o.nome)}</span>
+              <span className="pauta-avatar"><span className="iniciais">{iniciais(o.nome)}</span></span>
               <span className="menu-texto">
                 <strong>{o.nome}</strong>
                 <small className={o.situacao.tipo === 'livre' ? '' : 'escalado'}>{textoDaSituacao(o.situacao, turnos)}</small>

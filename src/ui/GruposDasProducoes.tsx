@@ -73,7 +73,7 @@ function Cabeca({
     <>
       {g.tipo !== "praca" && (
         <span className={`prod-grupo-retrato ${g.tipo}`} aria-hidden="true">
-          {retrato(g)}
+          <span className="iniciais">{retrato(g)}</span>
         </span>
       )}
       <h2 id={id} className="prod-grupo-nome">
