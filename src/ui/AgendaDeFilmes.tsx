@@ -35,7 +35,7 @@ import './agendaDeFilmes.css';
    passou esmaecido; o que passa hoje fica em destaque. A lupa (BuscaNaLupa) acha pelo título, pelo ano e pela sessão,
    em todas as semanas lidas, numa lista no lugar da agenda (ListaDeAchados, a mesma da busca de Produções). Os pôsteres
    chegam pelo caminho com login (/api/filmes/poster); um clique abre o card no centro (CardAberto), que cresce a partir
-   do pôster. O filme sem pôster ganha uma capa com o título, nunca a imagem quebrada.
+   do pôster. O filme sem pôster ganha a capa reserva com o ícone, nunca a imagem quebrada.
    O visual (#304): o pôster parado (o tema do papel e do muro saiu: nada de colagem, cascata, balanço ou sobe e desce),
    sem moldura, com o raio do tema; embaixo, o título (até duas linhas, o nome inteiro no `title`) e a linha, numa área
    de altura fixa: todos os cards da fila do mesmo tamanho. O "inédito" é a etiqueta do app, a sessão é o título na

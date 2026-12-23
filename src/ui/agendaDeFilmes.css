@@ -173,7 +173,6 @@
   .ficha-filme-todas .ficha-filme-exibicoes { grid-area: auto; }
   .ficha-filme-dados > .ficha-filme-todas, .ficha-filme-dados > .ficha-filme-sem-exibicao { grid-column: 1 / -1; }
   .ficha-filme-todas .prod-mais { min-height: 44px; }
-  /* a capa reserva na capa pequena do celular: o título cabe sem quebrar no meio da palavra nem passar pelo ícone */
 }
 
 /* no celular, a agenda vem depois da entrada das prévias (FilmesCelular), com as mesmas margens */
