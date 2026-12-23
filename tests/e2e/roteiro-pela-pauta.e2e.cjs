@@ -43,6 +43,7 @@ try {
 
 const CHEFE = 'chefe.ficticia@exemplo.com';
 const EVA = 'eva.manha@exemplo.com';
+const DORA = 'dora.lima@exemplo.com';
 const CAPTURAS = process.env.CAPTURAS || '';
 const VOCAB = { programas: [], redatores: [], editores: [], pauta: [] };
 const ID = 'escrito-sinfonia-e2e';
@@ -388,7 +389,7 @@ async function noCelular(navegador, url, tema) {
 }
 
 const NOTA_LONGA = 'a praça acordando, com a orquestra afinando no coreto e o povo chegando devagar pela rua da igreja';
-/** No celular, a lista de trechos: a nota com largura útil, na linha dela, os TCs numa linha só e nada fora da caixa. */
+/** Na lista estreita (no celular em pé ou deitado, no tablet em pé): a nota com largura útil, na linha dela, os TCs numa linha só e nada fora da caixa. */
 async function aListaCabe(p, onde) {
   const itens = await p.locator('.decup-trecho').evaluateAll((ls) =>
     ls.map((li) => {
@@ -403,7 +404,7 @@ async function aListaCabe(p, onde) {
       });
       const campo = li.querySelector('.decup-nota');
       const escondido = Math.max(campo.scrollWidth - campo.clientWidth, campo.scrollHeight - campo.clientHeight);
-      return { escondido, nota: Math.round(nota.width), abaixo: nota.top >= tcs.bottom, linhas: linhaDosTcs.getClientRects().length, fora: fora.map((e) => e.className), sobra: li.scrollWidth - li.clientWidth };
+      return { largura: caixa.width, escondido, nota: Math.round(nota.width), abaixo: nota.top >= tcs.bottom, linhas: linhaDosTcs.getClientRects().length, fora: fora.map((e) => e.className), sobra: li.scrollWidth - li.clientWidth };
     }),
   );
   assert.ok(itens.length > 0, `${onde}: há trechos`);
@@ -411,11 +412,56 @@ async function aListaCabe(p, onde) {
     assert.ok(i.nota >= 200, `${onde}: o campo da nota com ${i.nota} px`);
     assert.ok(i.abaixo, `${onde}: a nota na linha de baixo`);
     assert.ok(i.escondido <= 1, `${onde}: a nota inteira à vista, quebrando dentro do campo (${i.escondido} px escondidos)`);
-    assert.equal(i.linhas, 1, `${onde}: os TCs numa linha só`);
+    // na folha estreita de todo (o tablet ou o celular deitado no modo Folha) os TCs quebram dentro do trecho
+    if (i.largura >= 290) assert.equal(i.linhas, 1, `${onde}: os TCs numa linha só`);
     assert.deepEqual(i.fora, [], `${onde}: nada passa do trecho`);
     assert.ok(i.sobra <= 0, `${onde}: o trecho sem sobra de lado (${i.sobra})`);
   }
   await semRolagemDeLado(p, onde);
+}
+/** A largura da lista, medida no celular em pé, deitado (o iPhone SE) e no tablet em pé. */
+async function aListaCabeEmTodas(p, onde) {
+  for (const [width, height] of [[667, 375], [768, 1024], [390, 664]]) {
+    await p.setViewportSize({ width, height });
+    await p.waitForTimeout(200);
+    await aListaCabe(p, `${onde} a ${width} px`);
+  }
+}
+const focoEm = (p) => p.evaluate(() => document.activeElement.className);
+
+/** A nota no aparelho de toque: o girar não tira o foco, o Enter volta ao trecho e a quebra colada vira espaço. */
+async function aNotaNoToque(p, onde) {
+  const nota = p.locator('.decup-trecho .decup-nota').first();
+  assert.equal(await nota.getAttribute('enterkeyhint'), 'done', `${onde}: o teclado diz concluir`);
+  await nota.focus();
+  await p.setViewportSize({ width: 844, height: 390 });
+  await p.waitForTimeout(200);
+  assert.equal(await focoEm(p), 'decup-nota', `${onde}: girar o aparelho não tira o foco da nota`);
+  await p.setViewportSize({ width: 390, height: 664 });
+  await nota.fill('antes depois');
+  await nota.evaluate((n) => n.setSelectionRange(6, 6));
+  await p.keyboard.insertText('UM\n\nDOIS ');
+  assert.equal(await nota.inputValue(), 'antes UM DOIS depois', `${onde}: a quebra colada vira espaço`);
+  assert.equal(await nota.evaluate((n) => n.selectionStart), 'antes UM DOIS '.length, `${onde}: o cursor depois do que colou`);
+  await p.keyboard.press('Enter');
+  assert.equal(await focoEm(p), 'decup-trecho', `${onde}: o Enter volta ao trecho`);
+  assert.equal(await nota.inputValue(), 'antes UM DOIS depois', `${onde}: o Enter não muda a nota`);
+  await nota.fill(NOTA_LONGA);
+}
+
+/** Quem só lê vê as notas sem poder escrever, e a nota vazia não ocupa linha. */
+async function aNotaDeQuemSoLe(navegador, url) {
+  const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
+  const dora = await entrar(navegador, url, `#/roteiros/${ID}/envio`, DORA, iphone);
+  const { p } = dora;
+  await noEnvio(p);
+  await abrirADecupagem(p);
+  const notas = p.locator('.decup-trecho .decup-nota');
+  await p.locator('.decup-trecho').first().waitFor();
+  assert.deepEqual(await notas.evaluateAll((ns) => ns.map((n) => [n.value !== '', n.readOnly, n.getBoundingClientRect().height > 0])), [[true, true, true], [false, true, false]], 'quem só lê: a nota vazia não ocupa linha');
+  assert.deepEqual(dora.erros, []);
+  await fechar(dora);
+  console.log('ok: quem só lê vê a nota da Decupagem sem escrever');
 }
 
 /** A lista de trechos da Decupagem no celular, pelo envio e na folha com a sala (os trechos são os da autora). */
@@ -427,14 +473,15 @@ async function aDecupagemNoCelular(navegador, url, tema) {
   await noEnvio(p);
   await abrirADecupagem(p);
   await p.locator('.decup-trecho .decup-nota').first().fill(NOTA_LONGA);
-  await aListaCabe(p, `a decupagem pelo envio no celular ${nome}`);
   await capturar(p, `13-decupagem-envio-celular-${nome}`);
+  await aListaCabeEmTodas(p, `a decupagem pelo envio no celular ${nome}`);
+  await aNotaNoToque(p, `a nota pelo envio no celular ${nome}`);
 
   await p.goto(`${url}#/roteiros/${ID}`);
   await p.waitForSelector('.folha-escrita:not(.chegando) .texto-escrita[contenteditable="true"]', { timeout: 15000 });
   // sem o vídeo aberto, a lista fica na faixa
   await p.locator('.decup-ver-trechos[aria-expanded="false"]').click();
-  await aListaCabe(p, `a decupagem na folha com a sala no celular ${nome}`);
+  await aListaCabeEmTodas(p, `a decupagem na folha com a sala no celular ${nome}`);
   await capturar(p, `14-decupagem-folha-celular-${nome}`);
   assert.deepEqual(chefe.erros, []);
   await fechar(chefe);
@@ -643,7 +690,7 @@ async function principal() {
   const chefe = como(CHEFE);
   // a carga das Produções: a da subida, com o PROMeiro vazio (#375: o recarregar só roda assim)
   await s.app.releituraPronta;
-  for (const email of [CHEFE, EVA]) await como(email)('/eu/tour', { method: 'POST' });
+  for (const email of [CHEFE, EVA, DORA]) await como(email)('/eu/tour', { method: 'POST' });
 
   // a chefe escreve, envia e continua escrevendo; a Produção da Sinfonia fica ligada à cópia do envio
   assert.equal((await chefe('/roteiros-escritos', { method: 'POST', body: JSON.stringify({ id: ID, titulo: 'A cidade vira orquestra' }) })).status, 201);
@@ -674,6 +721,7 @@ async function principal() {
     for (const tema of esquemasDaRodada()) await aEdicaoPelaPauta(navegador, s.url, s.api, tema);
     await aAutoraPelaPauta(navegador, s.url, s.api);
     for (const tema of esquemasDaRodada()) await aDecupagemNoCelular(navegador, s.url, tema);
+    await aNotaDeQuemSoLe(navegador, s.url);
     await peloCardDasProducoes(navegador, s.url);
     for (const tema of esquemasDaRodada()) await noCelular(navegador, s.url, tema);
     for (const tema of esquemasDaRodada()) await oAnexadoPelaPauta(navegador, s.url, tema);
