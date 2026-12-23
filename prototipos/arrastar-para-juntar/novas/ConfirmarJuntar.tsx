@@ -3,7 +3,10 @@
    `ConfirmacaoNoLugar`. Vale no arrasto, no card aberto e nas Duplicadas. Na tabela, cada parte numa linha, com o ícone
    dela no card aberto, e um valor por card (e "os dois juntos" nas listas): clicar no valor escolhe o que fica. Cada
    valor aparece como o card aberto mostra: as artes e as alterações na `ListaDasArtes`, os anexos no `AnexosDoCard`, os
-   designers na `PessoaNoCard`. A lista das artes dos dois juntos se edita ali mesmo (renomear e apagar). */
+   designers na `PessoaNoCard`. A lista das artes dos dois juntos se edita ali mesmo (renomear e apagar).
+   Rodada de 22/12: o campo vazio no card que fica e preenchido no que sai vem marcado no preenchido; a arte entregue que
+   não fica no card aparece na coluna dela com o risco apagado (o `Riscado` do que saiu) e o "sai", e o botão diz quantas
+   saem; o vazio dos anexos no mesmo tamanho e tom dos outros vazios; a dica curta (o padrão novo das confirmações). */
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { AnexoDoCard, ArteDoCard } from '../../../src/dados/armazenamento';
 import type { CardDaProducao } from '../../../src/modelo/producoesPorPraca';
@@ -18,7 +21,7 @@ import { semMovimento } from '../../../src/ui/util';
 import { Vagas } from '../../../src/ui/vagas';
 import { pecaNova } from '../../base/PecaNova';
 import { designerDe, detalheDe } from '../dados';
-import { cardQueResulta, comoArtes, escolhaDe, PARTES, partesQueDiferem, valoresQueFicam, type Escolha, type Escolhas, type Parte } from '../escolhas';
+import { avisoDasEntregues, cardQueResulta, comoArtes, entreguesQueSaem, escolhaDe, PARTES, partesQueDiferem, valoresQueFicam, type Escolha, type Escolhas, type Parte } from '../escolhas';
 import './juntar.css';
 
 interface Props {
@@ -73,7 +76,7 @@ function ParQueTroca({ sai, fica, inverter }: { sai: CardDaProducao; fica: CardD
 const Vazio = ({ p }: { p: Parte }) => <span className="pr-valor-vazio">{p.vazio}</span>;
 
 /** A lista das artes (ou das alterações) como o card aberto mostra; com `mexer`, renomear e apagar cada item. */
-function Artes({ lista, alteracao = false, mexer }: { lista: ArteDoCard[]; alteracao?: boolean; mexer?: (nome: string, novo: string | null) => void }) {
+function Artes({ lista, alteracao = false, saem, mexer }: { lista: ArteDoCard[]; alteracao?: boolean; /** as entregues que saem do card ao juntar */ saem?: Set<string>; mexer?: (nome: string, novo: string | null) => void }) {
   return (
     <ListaDasArtes n={lista.length} fogo={false}>
       <Vagas itens={lista} chave={(a) => a.nome}>
@@ -83,6 +86,7 @@ function Artes({ lista, alteracao = false, mexer }: { lista: ArteDoCard[]; alter
             n={lista.findIndex((x) => x.nome === a.nome) + 1}
             fogo={false}
             alteracao={alteracao}
+            extra={saem?.has(a.nome) ? <span className="pr-arte-sai">sai</span> : undefined}
             renomear={mexer && ((novo) => mexer(a.nome, novo))}
             apagar={mexer && (() => mexer(a.nome, null))}
           />
@@ -93,10 +97,11 @@ function Artes({ lista, alteracao = false, mexer }: { lista: ArteDoCard[]; alter
 }
 
 /** O valor de uma parte num card (ou nos dois juntos), como o card aberto mostra aquela parte. */
-function Valor({ p, valores, anexos, artes, mexerNasArtes }: { p: Parte; valores: string[]; anexos: AnexoDoCard[]; artes?: ArteDoCard[]; mexerNasArtes?: (nome: string, novo: string | null) => void }) {
-  if (p.id === 'anexos') return <AnexosDoCard lista anexos={valores.map((n) => anexos.find((a) => a.nome === n)!)} subindo={[]} />;
+function Valor({ p, valores, anexos, artes, saem, mexerNasArtes }: { p: Parte; valores: string[]; anexos: AnexoDoCard[]; artes?: ArteDoCard[]; saem?: Set<string>; mexerNasArtes?: (nome: string, novo: string | null) => void }) {
+  // sem anexo, o vazio da tabela (o "nenhum anexo" da `AnexosDoCard` é o do card aberto, maior)
+  if (p.id === 'anexos' && valores.length) return <AnexosDoCard lista anexos={valores.map((n) => anexos.find((a) => a.nome === n)!)} subindo={[]} />;
   if (!valores.length && !artes?.length) return <Vazio p={p} />;
-  if (p.id === 'artes') return artes?.length ? <Artes lista={artes} mexer={mexerNasArtes} /> : <Vazio p={p} />;
+  if (p.id === 'artes') return artes?.length ? <Artes lista={artes} saem={saem} mexer={mexerNasArtes} /> : <Vazio p={p} />;
   if (p.id === 'alteracoes') return <Artes lista={comoArtes(valores)} alteracao />;
   if (p.id === 'designers')
     return (
@@ -116,7 +121,7 @@ function ConfirmarJuntarSemMarca({ arrastado, deBaixo, inicio, confirmar, cancel
   const [artesMexidas, setArtesMexidas] = useState<ArteDoCard[] | null>(null);
   const [sai, fica] = invertido ? [deBaixo, arrastado] : [arrastado, deBaixo];
   const partes = partesQueDiferem(fica, sai);
-  const escolha = (p: Parte) => escolhaDe(p, escolhas, fica);
+  const escolha = (p: Parte) => escolhaDe(p, escolhas, fica, sai);
   const mexer = (p: Parte, e: Escolha) => setEscolhas((x) => ({ ...x, [p.id]: e }));
   const parteDasArtes = PARTES.find((p) => p.id === 'artes')!;
   const artesJuntas = artesMexidas ?? comoArtes(valoresQueFicam(parteDasArtes, 'juntar', fica, sai));
@@ -126,6 +131,8 @@ function ConfirmarJuntarSemMarca({ arrastado, deBaixo, inicio, confirmar, cancel
   };
   const anexos = [...detalheDe(fica.id).anexos, ...detalheDe(sai.id).anexos];
   const resultado = cardQueResulta(fica, sai, escolhas, artesJuntas);
+  const saem = entreguesQueSaem(fica, sai, resultado);
+  const saemDe = (id: string) => new Set(saem.filter((x) => x.de === id).map((x) => x.nome));
 
   const celula = (p: Parte, e: Escolha): ReactNode => {
     const escolher = () => mexer(p, e);
@@ -139,13 +146,13 @@ function ConfirmarJuntarSemMarca({ arrastado, deBaixo, inicio, confirmar, cancel
     const artes = p.id !== 'artes' ? undefined : juntos ? artesJuntas : comoArtes(valores);
     return (
       <div role="radio" tabIndex={0} className="pr-valor" data-pr-coluna={juntos ? 'os dois juntos' : e === fica.id ? 'do que fica' : 'do que sai'} aria-checked={escolha(p) === e} onClick={escolher} onKeyDown={tecla}>
-        <Valor p={p} valores={valores} anexos={anexos} artes={artes} mexerNasArtes={juntos ? mexerNasArtes : undefined} />
+        <Valor p={p} valores={valores} anexos={anexos} artes={artes} saem={juntos ? undefined : saemDe(e)} mexerNasArtes={juntos ? mexerNasArtes : undefined} />
       </div>
     );
   };
 
   return (
-    <ConfirmacaoNoLugar rotulo={`Juntar ${sai.claquete} a ${fica.claquete}`} acao="Juntar" noTeclado="junta" dicaCurta confirmar={() => confirmar(sai, fica, resultado)} cancelar={cancelar} className="entre-confirma">
+    <ConfirmacaoNoLugar rotulo={`Juntar ${sai.claquete} a ${fica.claquete}`} acao={saem.length ? <>Juntar<span className="pr-acao-aviso">{avisoDasEntregues(saem.length)}</span></> : 'Juntar'} noTeclado="junta" dicaCurta confirmar={() => confirmar(sai, fica, resultado)} cancelar={cancelar} className="entre-confirma">
       <ParQueTroca
         sai={sai}
         fica={fica}

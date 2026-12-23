@@ -45,8 +45,12 @@ const igual = (a: string[], b: string[]) => a.length === b.length && a.every((x,
 /** As partes que diferem entre os dois cards: as iguais não viram escolha. */
 export const partesQueDiferem = (fica: CardDaProducao, sai: CardDaProducao) => PARTES.filter((p) => !igual(p.valores(fica), p.valores(sai)));
 
-/** A escolha valendo: a que a pessoa mexeu ou o padrão (a lista junta; o campo vem do card que fica). */
-export const escolhaDe = (p: Parte, escolhas: Escolhas, fica: CardDaProducao): Escolha => escolhas[p.id] ?? (p.lista ? 'juntar' : fica.id);
+/** O padrão de cada parte: a lista junta; o campo vem do card que fica, menos quando ele está vazio ali e preenchido no
+ *  que sai (decisão de 22/12): aí vem o valor preenchido. A pessoa pode trocar. */
+export const padraoDe = (p: Parte, fica: CardDaProducao, sai: CardDaProducao): Escolha => (p.lista ? 'juntar' : !p.valores(fica).length && p.valores(sai).length ? sai.id : fica.id);
+
+/** A escolha valendo: a que a pessoa mexeu ou o padrão. */
+export const escolhaDe = (p: Parte, escolhas: Escolhas, fica: CardDaProducao, sai: CardDaProducao): Escolha => escolhas[p.id] ?? padraoDe(p, fica, sai);
 
 /** Os valores que ficam, pela escolha: na lista que junta, os do card que fica e os que faltam do que sai (a mesma arte conta uma vez). */
 export function valoresQueFicam(p: Parte, escolha: Escolha, fica: CardDaProducao, sai: CardDaProducao): string[] {
@@ -64,15 +68,24 @@ export const comoArtes = (valores: string[]): ArteDoCard[] => valores.map((v) =>
 /** O card que fica, como vai ficar depois de juntar; `artesJuntas`, a lista dos dois juntos depois de mexida. */
 export function cardQueResulta(fica: CardDaProducao, sai: CardDaProducao, escolhas: Escolhas, artesJuntas?: ArteDoCard[]): CardDaProducao {
   const parte = (id: IdDaParte) => PARTES.find((p) => p.id === id)!;
-  const de = (id: IdDaParte) => (escolhaDe(parte(id), escolhas, fica) === sai.id ? sai : fica);
-  const escolhaDasArtes = escolhaDe(parte('artes'), escolhas, fica);
+  const de = (id: IdDaParte) => (escolhaDe(parte(id), escolhas, fica, sai) === sai.id ? sai : fica);
+  const escolhaDasArtes = escolhaDe(parte('artes'), escolhas, fica, sai);
   const lista = (escolhaDasArtes === 'juntar' && artesJuntas ? artesJuntas : comoArtes(valoresQueFicam(parte('artes'), escolhaDasArtes, fica, sai))).map((a) => ({ nome: a.nome, feita: a.feita }));
   return {
     ...fica,
     claquete: de('nome').claquete,
     atracao: de('atracao').atracao,
     prazo: de('prazo').prazo,
-    designers: valoresQueFicam(parte('designers'), escolhaDe(parte('designers'), escolhas, fica), fica, sai),
+    designers: valoresQueFicam(parte('designers'), escolhaDe(parte('designers'), escolhas, fica, sai), fica, sai),
     artes: { aProduzir: lista.length, entregues: lista.filter((a) => a.feita).length, lista },
   };
 }
+
+/** As artes entregues (feitas) de cada card que não ficam no card que resulta: saem do card ao juntar (por nome). */
+export function entreguesQueSaem(fica: CardDaProducao, sai: CardDaProducao, resultado: CardDaProducao): { de: string; nome: string }[] {
+  const ficam = new Set((resultado.artes.lista ?? []).map((a) => a.nome));
+  return [fica, sai].flatMap((c) => (c.artes.lista ?? []).filter((a) => a.feita && !ficam.has(a.nome)).map((a) => ({ de: c.id, nome: a.nome })));
+}
+
+/** O aviso do botão: "1 arte entregue sai do card", "2 artes entregues saem do card". */
+export const avisoDasEntregues = (n: number) => (n === 1 ? '1 arte entregue sai do card' : `${n} artes entregues saem do card`);

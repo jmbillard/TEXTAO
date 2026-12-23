@@ -1,7 +1,9 @@
 /* Os dados fictícios do protótipo do arrastar para juntar (#608): as Produções de SP e do RJ e o caso de exemplo, dois
-   cards da mesma chamada (Domingo de Estrelas) com nomes, prazos, artes e designers diferentes. Nada real. */
+   cards da mesma chamada (Domingo de Estrelas) com nomes, prazos, artes e designers diferentes. A descrição só veio no
+   card novo (o pedido avulso): no Juntar, o campo vazio no card que fica vem marcado no valor do outro. Nada real. */
 import type { BlocoDaPraca, CardDaProducao } from '../../src/modelo/producoesPorPraca';
 import type { AnexoDoCard } from '../../src/dados/armazenamento';
+import type { CardNaComparacao } from '../../src/modelo/pendencias';
 import type { PessoaDoCard } from '../../src/ui/pecasDoCard';
 import { ANA, BETO, CLARA, POSTER, card } from '../../src/ui/vitrine/dadosFicticios';
 
@@ -48,14 +50,14 @@ const anexo = (id: string, nome: string, mime: string, quem: string, em: string)
 export const DETALHES: Record<string, DetalheDoCard> = {
   [FICA_DE_INICIO]: {
     prazo: 'qui, 18/12 às 15h',
-    descricao: 'Chamada da final, 30 s. Usar a foto oficial do elenco.',
+    descricao: '',
     roteiro: 'o de 16/12',
     alteracoes: ['Trocar a cor do lettering'],
     anexos: [],
   },
   [ARRASTADO]: {
     prazo: 'sex, 19/12 às 10h',
-    descricao: '',
+    descricao: 'Chamada da final, 30 s. Usar a foto oficial do elenco.',
     roteiro: '',
     alteracoes: [],
     anexos: [anexo('ax1', 'foto-do-elenco.jpg', 'image/jpeg', BETO.nome, '2026-12-17T11:40:00.000Z'), anexo('ax2', 'logo-da-final.png', 'image/png', BETO.nome, '2026-12-17T11:42:00.000Z')],
@@ -66,3 +68,24 @@ export const detalheDe = (id: string) => DETALHES[id] ?? SEM_DETALHE;
 
 /** A pessoa do card pelo nome, para a pílula (`PessoaNoCard`): os designers são as pessoas fictícias da Vitrine. */
 export const designerDe = (nome: string): PessoaDoCard => ({ ...([ANA, BETO, CLARA].find((p) => p.nome === nome) ?? { nome, email: '' }), papel: 'Designer' });
+
+/** A outra confirmação com a dica curta: o apagar das Duplicadas (`ComparacaoDosCards`), num caso da mesma chamada, com
+ *  o card mais velho já com as artes entregues. */
+const naComparacao = (codigo: string, o: Partial<CardNaComparacao>): CardNaComparacao => ({
+  card: `c0ffee00000000000000${codigo}`,
+  producao: `p-${codigo}`,
+  codigo,
+  claquete: 'Domingo de Estrelas 20/12 SP',
+  entrada: '2026-12-16T13:15:00.000Z',
+  etapa: 'entrada',
+  designers: [],
+  roteiro: '2026-12-16T12:50:00.000Z',
+  artes: [],
+  url: 'https://trello.com/c/ficticio',
+  ...o,
+});
+const artesDuplicadas = (entregue: boolean) => ['HOJE', 'AMANHÃ'].map((nome) => ({ nome, itens: [], feita: entregue, fogo: 1, entregue })) as unknown as CardNaComparacao['artes'];
+export const DUPLICADAS: CardNaComparacao[] = [
+  naComparacao('b71c', { etapa: 'entregue', designers: [ANA.nome], artes: artesDuplicadas(true) }),
+  naComparacao('4e0a', { entrada: '2026-12-17T10:05:00.000Z', artes: artesDuplicadas(false) }),
+];

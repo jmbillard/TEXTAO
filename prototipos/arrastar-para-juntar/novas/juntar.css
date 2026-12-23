@@ -4,14 +4,15 @@
 /* o sinal: o contorno no card de baixo e a pílula com o anel ao lado do ponteiro */
 .pr-juntar-alvo { position: fixed; z-index: 59; box-sizing: border-box; border-radius: 12px; pointer-events: none; outline: 2px solid color-mix(in srgb, var(--ultra) 70%, transparent); outline-offset: 2px; background: color-mix(in srgb, var(--ultra) 9%, transparent); animation: pr-juntar-surge var(--medio) var(--suave) both; }
 .pr-juntar-pilula { position: fixed; z-index: 61; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px; border-radius: 999px; background: var(--tinta); color: var(--papel); font: 500 12px var(--sans); white-space: nowrap; pointer-events: none; box-shadow: var(--sombra-leve); animation: pr-juntar-surge var(--medio) var(--suave) both; }
-.pr-juntar-pilula[data-pronto] { background: var(--ultra); color: var(--no-ultra); padding-left: 8px; transition: background-color var(--rapido) var(--suave); }
+/* outra praça: no lugar da conta, o aviso (sem contorno no card: ali não junta) */
+.pr-juntar-pilula[data-aviso] { padding-left: 8px; }
 .pr-juntar-anel { width: 16px; height: 16px; transform: rotate(-90deg); }
 .pr-juntar-anel circle { fill: none; stroke-width: 2.6; }
 .pr-juntar-anel-fundo { stroke: color-mix(in srgb, var(--papel) 30%, transparent); }
 .pr-juntar-anel-conta { stroke: var(--ultra); stroke-dasharray: 100; stroke-dashoffset: 100; stroke-linecap: round; animation: pr-juntar-conta 2000ms linear forwards; }
 @keyframes pr-juntar-conta { to { stroke-dashoffset: 0; } }
 @keyframes pr-juntar-surge { from { opacity: 0; } }
-/* contando, o card no ar fica translúcido (o de baixo aparece) e a vaga de chegada perde o tracejado: a promessa é juntar,
+/* com o ponteiro no meio, o card no ar fica translúcido (o de baixo aparece) e a vaga de chegada perde o tracejado: a promessa é juntar,
    não cair ali. Seletores por atributo: a classe é do quadro do app, não desta peça */
 html[data-pr-juntar] [class~='quadro-fantasma'] { opacity: 0.55; transition: opacity var(--medio) var(--suave); }
 html[data-pr-juntar] [class~='quadro-lugar'][data-chegada]::after { opacity: 0; }
@@ -53,3 +54,13 @@ html[data-pr-juntar] [data-sobre='aceita'] { --fundo-da-coluna: color-mix(in srg
   .pr-valor::before { content: attr(data-pr-coluna); font: 600 10px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
 }
 @media (prefers-reduced-motion: reduce) { .pr-valor { transition: none; } }
+
+/* a arte entregue que sai do card ao juntar, na coluna dela: o risco apagado (o do que saiu), o texto e o número
+   apagados, e o "sai" ao lado. Seletores por atributo: a classe é da lista do card aberto, não desta peça */
+.pr-valor li:has(.pr-arte-sai) [class~='riscado-mao'] [class~='camada-riscos'] path { stroke: var(--tinta3); }
+.pr-valor li:has(.pr-arte-sai) [class~='txt'] b { color: var(--tinta3); }
+.pr-valor li:has(.pr-arte-sai) [class~='b'] { opacity: 0.6; }
+.pr-arte-sai { flex: none; margin-left: auto; font: italic 400 12.5px var(--sans); color: var(--tinta3); }
+/* o aviso no botão de juntar: quantas entregues saem */
+.pr-acao-aviso { font-weight: 400; }
+.pr-acao-aviso::before { content: '· '; }
