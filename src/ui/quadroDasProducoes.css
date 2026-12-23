@@ -46,7 +46,6 @@
 /* A-F10 (#629): a coluna recolhida (a Entregue começa assim) mostra a seta dos subgrupos (a `DivisoriaRecolhivel`), deitada,
    para dizer que abre também no toque; aberta, a seta sai deslizando (sem ocupar o vão) */
 .quadro-coluna-seta { flex: none; display: inline-grid; place-items: center; width: 0; margin-inline-end: -8px; overflow: hidden; opacity: 0; color: var(--tinta3); transition: width var(--rapido) var(--suave), margin var(--rapido) var(--suave), opacity var(--rapido) var(--suave); }
-.quadro-coluna-seta > svg { flex: none; transform: rotate(-90deg); }
 .quadro-coluna[data-recolhida] .quadro-coluna-seta { width: 12px; margin-inline-end: 0; opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .quadro-coluna-seta { transition: none; } }
 .quadro-coluna-origem { display: inline-grid; place-items: center; }

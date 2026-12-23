@@ -215,7 +215,7 @@ export function DivisoriaRecolhivel({ nome, mao = '', n, conta, recolhida, alter
     <div className={`prod-dia${className ? ` ${className}` : ''}`} {...atributos} data-recolhido={recolhida || undefined}>
       <h4 className={`prod-dia-nome${mao ? ` ${mao}` : ''}`}>
         <button type="button" className="prod-dia-botao" aria-expanded={!recolhida} aria-label={`${recolhida ? 'Mostrar' : 'Recolher'} ${nome}: ${conta}`} onClick={alternar}>
-          <Icone nome="baixo" tam={12} traco={2.4} />
+          <Icone nome="baixo" tam={12} traco={2.4} className="seta-que-recolhe" />
           <span>{nome}</span>
           {recolhida && n > 0 && <Conta n={n} rotulo={conta} />}
         </button>

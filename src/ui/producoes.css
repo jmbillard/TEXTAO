@@ -254,8 +254,6 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-dia-botao { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; height: 24px; margin: 0; padding: 0 6px 0 2px; border: 0; border-radius: 7px; background: none; color: inherit; font: inherit; cursor: pointer; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave); }
 .prod-dia-botao > span { overflow: hidden; overflow: clip visible; text-overflow: ellipsis; white-space: nowrap; } /* #348: corta só de lado */
 .prod-dia-botao:hover { background: color-mix(in srgb, var(--tinta) 6%, transparent); color: var(--tinta); }
-.prod-dia-botao svg { flex: none; transition: transform var(--medio) var(--suave); }
-.prod-dia[data-recolhido] .prod-dia-botao svg { transform: rotate(-90deg); }
 .prod-dia-botao .prod-conta { margin-left: 2px; }
 .prod-cards:empty { display: none; }
 /* "hoje" e "ontem" à mão (#167); o hoje na cor de destaque, como na agenda */
@@ -830,7 +828,6 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
   .prod-mudar.seta svg { transition: none !important; }
   .prod-mudar.seta:is(:hover, :focus-visible) svg { transform: none !important; }
   .prod-mudar.voltar.seta svg, .prod-mudar.voltar.seta:is(:hover, :focus-visible) svg { transform: scaleX(-1) !important; }
-  .prod-dia-botao svg { transition: none !important; }
   /* #223: nas visões, nada anima: nem a volta da busca, nem a barrinha, nem as setas */
   .pagina.producoes .prod-grupos.voltando { animation: none !important; }
   .prod-barra i, .prod-grupo-chev svg, .prod-mais svg, .prod-grupo-topo.recolhe { transition: none !important; }

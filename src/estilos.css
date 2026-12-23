@@ -2080,6 +2080,11 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 }
 /* a FalhaDaLeitura (#624): a frase e o "Tentar de novo" na mesma linha, que quebra no estreito */
 .falha-da-leitura { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; margin: 0; overflow-wrap: anywhere; }
+/* a seta do que recolhe (a `DivisoriaRecolhivel` e a coluna recolhida do quadro das Produções): para baixo aberta,
+   deitada recolhida, girando entre as duas pelo aria-expanded do botão */
+.seta-que-recolhe { flex: none; transition: transform var(--medio) var(--suave); }
+[aria-expanded='false'] .seta-que-recolhe { transform: rotate(-90deg); }
+@media (prefers-reduced-motion: reduce) { .seta-que-recolhe { transition: none; } }
 /* #317: o aviso dos filtros que escondem tudo (a NadaNoFiltro): a linha curta no fundo neutro (o mesmo das notas das
    Produções), sem faixa na borda, na largura do texto (no celular, na largura toda); o desligar é o botão de texto */
 .nada-no-filtro { box-sizing: border-box; width: fit-content; max-width: 100%; margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--neutro); color: var(--tinta2); font: 500 14px/1.45 var(--sans); overflow-wrap: anywhere; }

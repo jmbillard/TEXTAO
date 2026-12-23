@@ -214,10 +214,10 @@ export function LogoDoTrello({ tam = 16, style }: { tam?: number; style?: CSSPro
   );
 }
 
-export function Icone({ nome, tam = 16, traco = 1.9, style }: { nome: NomeIcone; tam?: number; traco?: number; style?: CSSProperties }) {
+export function Icone({ nome, tam = 16, traco = 1.9, style, className }: { nome: NomeIcone; tam?: number; traco?: number; style?: CSSProperties; className?: string }) {
   if (nome === 'trello') return <LogoDoTrello tam={tam} style={style} />;
   return (
-    <svg width={tam} height={tam} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={TRACO_FIXO[nome] ?? traco} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={style}>
+    <svg width={tam} height={tam} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={TRACO_FIXO[nome] ?? traco} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={style} className={className}>
       <path d={D[nome]} />
     </svg>
   );

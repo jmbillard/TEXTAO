@@ -846,7 +846,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
           )}
           <button type="button" className="quadro-coluna-nome" aria-expanded={!fechada} title={`${fechada ? 'Mostrar' : 'Recolher'} os cards de ${nome}`} onClick={() => alternarColuna(k, col)}>
             <span className="quadro-coluna-seta" aria-hidden="true">
-              <Icone nome="baixo" tam={12} traco={2.4} />
+              <Icone nome="baixo" tam={12} traco={2.4} className="seta-que-recolhe" />
             </span>
             {origem && (
               <span className="quadro-coluna-origem" title={origem.nome} aria-label={origem.nome} role="img">
