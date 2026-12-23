@@ -87,7 +87,11 @@ async function principal() {
     const ana = await abrirComo(navegador, s.url, ANA, 'proximo2');
     for (let t = Date.now(); !(await noRoteiro(s.api, BIA.email)).proximo2 && Date.now() - t < 10000; ) await ana.p.waitForTimeout(200);
     assert.deepEqual((await noRoteiro(s.api, BIA.email)).proximo2, [{ nome: ANA.nome, email: ANA.email }], 'o servidor conta a Ana no roteiro 2');
-    // o 2 continua sem revisão: quem o tira do caminho da Bia é a presença da Ana
+    // o 2 continua sem revisão: quem o tira do caminho da Bia é a presença da Ana. Abrir grava sozinho o "o que pede
+    // revisão" recalculado (o "Sem data" sai, o roteiro tem data); espera essa gravação chegar, que não é revisão (#638)
+    const revisarNoServidor = async () => (await (await fetch(`${s.api}/roteiros/proximo2`, { headers: cabecalho(BIA.email) })).json())?.meta?.revisar;
+    for (let t = Date.now(); (await revisarNoServidor())?.length && Date.now() - t < 10000; ) await ana.p.waitForTimeout(200);
+    assert.deepEqual(await revisarNoServidor(), [], 'a gravação de abrir chegou ao servidor');
     const lista = await (await fetch(`${s.api}/roteiros`, { headers: cabecalho(BIA.email) })).json();
     assert.equal(lista.find((r) => r.id === 'proximo2')?.revisadoPor ?? null, null, 'o roteiro 2 ainda não foi revisado por ninguém');
 
