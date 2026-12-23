@@ -1445,7 +1445,7 @@ async function repetir(navegador, url, api) {
   assert.equal(escritasNoTeable.length, 0, 'nada foi escrito nos cadastros');
   assert.deepEqual(erros, [], 'repetir: erros na página');
   await ctx.close();
-  console.log('ok: Repetir a escala (sem as claquetes nem as tarefas, a vaga com o motivo, a semana inteira nos vazios) e começar do zero');
+  console.log('ok: Repetir a escala (sem as claquetes nem as tarefas, a vaga com o motivo, a semana inteira nos vazios) e começar do zero; as notas uma por linha, sem o "·" (#638)');
 }
 
 /**
@@ -1662,7 +1662,8 @@ async function principal() {
       await montarPeloTeclado(navegador, s.url);
       return void (await lateralEInter(navegador, s.url));
     }
-    // SO=dia-vazio roda só as ilhas e o dia vazio: o Repetir e o colar da planilha (#129, #130, #630)
+    // SO=dia-vazio roda só as ilhas e o dia vazio: o Repetir (com as notas uma por linha, #638) e o colar da planilha
+    // (#129, #130, #630). No fluxo inteiro, os dois vêm depois do colunaEArrastar
     if (process.env.SO === 'dia-vazio') {
       await cadastrarAsIlhas(navegador, s.url, s.api);
       await repetir(navegador, s.url, s.api);
