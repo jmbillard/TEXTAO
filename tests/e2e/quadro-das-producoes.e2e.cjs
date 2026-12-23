@@ -23,10 +23,11 @@
 //   nada; as praças desligadas até não sobrar nada dão o aviso; recolher desliza a largura, com os mesmos separadores e
 //   os filtros sem a contagem, e fica lembrada; no celular deitado, recolhida; no celular em pé, a faixa presa no topo,
 //   só com os ícones e sem números, que troca com um toque. Nenhuma das três formas tem o subgrupo;
-// - o subgrupo no menu ⋮ de cada coluna (pedido do usuário, 12/12/2026): só o ícone na opção não escolhida; trocar o de
+// - o subgrupo no menu ⋮ de cada coluna (pedido do usuário, 12/12/2026): a pílula com as opções no balão; trocar o de
 //   uma coluna não mexe nas outras, anima e fica guardado; a Etapa aparece com o "Separar em etapas automaticamente"
 //   desligado e some ao ligar, com a coluna de volta ao subgrupo padrão; a 390 px, sem rolar de lado; ao abrir o menu, a
-//   seta do crescente já nasce virada para cima.
+//   seta do crescente já nasce virada para cima;
+// - o subgrupo da atração (`oSubgrupoDaAtracao`): os grupos de A a Z, o "Sem atração" no fim, guardado.
 // - o card leve de perto (a resposta da API ajustada): o trilho da barra e a etiqueta da praça aparecem sobre o fundo
 //   do card, no claro e no escuro; o selo da letra (o B) fica fora do grifo; a lista das artes é a numerada do protótipo,
 //   com todas as artes, e a bolinha do designer em cada arte que tem (só para ler); o "+" no Entregue para quem não está
@@ -182,10 +183,10 @@ async function noComputador(m) {
     assert.equal(await coluna(p, 'promeiro:pracas/entrada').locator('.quadro-coluna-asterisco').count(), 0);
     ok('o ⋮: o filtro de atrações da coluna marca o asterisco, e "Todas as atrações" tira');
 
-    // sem subgrupo, arrastar dentro da coluna muda a ordem, guardada (o toque no Dia escolhido, no menu, desliga)
+    // sem subgrupo, arrastar dentro da coluna muda a ordem, guardada (o "Nenhum" do menu desliga)
     const entrada = coluna(p, 'promeiro:pracas/entrada');
     await entrada.getByRole('button', { name: 'Opções de Entrada' }).click();
-    await p.locator('.quadro-menu-subgrupo').getByRole('radio', { name: 'Dia' }).click();
+    await escolherOSubgrupo(p, 'nenhum');
     await p.keyboard.press('Escape');
     await assentou(p);
     assert.equal(await entrada.locator('.quadro-subgrupo').count(), 0, 'sem subgrupo');
@@ -695,8 +696,26 @@ async function aDock(m) {
 /* ---------- o subgrupo no menu ⋮ de cada coluna (pedido do usuário, 12/12/2026) ---------- */
 const menuAberto = (p) => p.locator('.quadro-menu-da-coluna');
 const subgrupoDoMenu = (p) => menuAberto(p).locator('.quadro-menu-subgrupo');
-const opcoesDoSubgrupo = (p) =>
-  subgrupoDoMenu(p).locator('[role="radio"]').evaluateAll((bs) => bs.map((b) => ({ id: b.dataset.subgrupo, escolhida: b.getAttribute('aria-checked') === 'true', nomeAVista: (b.querySelector('.seletor-com-icones-nome')?.getBoundingClientRect().width ?? 0) > 0, nome: b.getAttribute('aria-label'), icone: !!b.querySelector('.icone-do-seletor svg') })));
+const pilulaDoSubgrupo = (p) => subgrupoDoMenu(p).locator('.escolha-no-balao');
+const listaDoSubgrupo = (p) => p.locator('.escolha-no-balao-lista');
+/** A `EscolhaNoBalao` não reabre no clique que vem logo depois de fechar (o clique que fecha não pode reabrir). */
+const fechouOBalao = async (p) => {
+  await listaDoSubgrupo(p).waitFor({ state: 'detached' });
+  await p.waitForTimeout(300);
+};
+const escolherOSubgrupo = async (p, id) => {
+  await pilulaDoSubgrupo(p).click();
+  await listaDoSubgrupo(p).locator(`li button[data-valor="${id}"]`).click();
+  await fechouOBalao(p);
+};
+/** Abre o balão do subgrupo, lê as opções e fecha (o menu ⋮ continua aberto). */
+const opcoesDoSubgrupo = async (p) => {
+  await pilulaDoSubgrupo(p).click();
+  const opcoes = await listaDoSubgrupo(p).locator('li button').evaluateAll((bs) => bs.map((b) => ({ id: b.dataset.valor, escolhida: b.getAttribute('aria-current') === 'true', nome: b.querySelector('.n').textContent, icone: !!b.querySelector('svg') })));
+  await p.keyboard.press('Escape');
+  await fechouOBalao(p);
+  return opcoes;
+};
 const subgrupoDe = (l) => l.getAttribute('data-subgrupo');
 /** #607: o filtro de praças da Dock fica guardado por pessoa: a praça desligada continua desligada depois de recarregar. */
 async function oFiltroDasPracasFicaGuardado(m) {
@@ -748,8 +767,8 @@ const contarAnimacoes = (p) =>
   });
 const animacoesContadas = (p) => p.evaluate(() => ((window.__animou.ligado = false), window.__animou.n));
 
-/** O subgrupo e a ordem pela data: cada seletor só na largura das opções (sem vão esticado), as opções na mesma altura e
-    no mesmo recuo; `lado` confere se estão na mesma linha (computador) ou se quebraram em duas, sem vazar do menu. */
+/** O subgrupo e a ordem pela data: cada um só na largura do que tem (sem vão esticado), a pílula na altura das opções da
+    ordem, e essas na mesma altura e no mesmo recuo; `lado` confere se estão na mesma linha (computador) ou se quebraram em duas, sem vazar do menu. */
 const osDoisSeletores = (p) =>
   menuAberto(p).evaluate(async (menu) => {
     await Promise.all(menu.getAnimations({ subtree: true }).map((a) => a.finished));
@@ -757,16 +776,16 @@ const osDoisSeletores = (p) =>
       const bs = [...el.querySelectorAll('button')];
       const r = el.getBoundingClientRect();
       const st = getComputedStyle(el);
-      const ocupado = bs.reduce((t, b) => t + b.getBoundingClientRect().width, 0) + (bs.length - 1) * parseFloat(st.columnGap || '0');
+      const ocupado = bs.reduce((t, b) => t + b.getBoundingClientRect().width, 0) + (bs.length - 1) * (parseFloat(st.columnGap) || 0);
       const formas = [...new Set(bs.map((b) => { const c = getComputedStyle(b); return `${b.getBoundingClientRect().height} ${c.paddingLeft} ${c.paddingRight}`; }))];
-      return { sobra: Math.round(r.width - ocupado), formas: formas.length, r };
+      return { sobra: Math.round(r.width - ocupado), formas: formas.length, alturas: bs.map((b) => b.getBoundingClientRect().height), r };
     };
     const a = medir(menu.querySelector('.quadro-menu-subgrupo'));
     const b = medir(menu.querySelector('.quadro-ordenar'));
     const m = menu.getBoundingClientRect();
     const pares = [...menu.querySelectorAll('.quadro-menu-par')].map((e) => e.getBoundingClientRect());
     return {
-      sobraSubgrupo: a.sobra, sobraOrdem: b.sobra, formasSubgrupo: a.formas, formasOrdem: b.formas,
+      sobraSubgrupo: a.sobra, sobraOrdem: b.sobra, formasOrdem: b.formas, mesmaAltura: a.alturas[0] === b.alturas[0],
       menu: Math.round(m.width), janela: innerWidth, pares: pares.map((r) => Math.round(r.width)),
       mesmaLinha: Math.abs(a.r.top - b.r.top) < 2,
       vaza: pares.some((r) => r.left < m.left - 1 || r.right > m.right + 1) || menu.scrollWidth > menu.clientWidth + 1,
@@ -782,52 +801,29 @@ async function oSubgrupoNoMenu(m) {
     const produzindo = coluna(p, 'promeiro:pracas/produzindo');
     await capturar(p, `subgrupo-dock-1440-${tema}`);
 
-    // o menu: o subgrupo com o Dia e o Status (sem a Etapa: o automático ligado); só a escolhida com o nome à vista
+    // o menu: o subgrupo na pílula, com o balão das opções (sem a Etapa: o automático ligado); a escolhida marcada
     await abrirOMenu(p, entrada, 'Entrada');
-    if (!(await subgrupoDoMenu(p).locator('[aria-checked="true"]').count())) await subgrupoDoMenu(p).getByRole('radio', { name: 'Dia' }).click();
+    if ((await subgrupoDe(entrada)) !== 'dia') await escolherOSubgrupo(p, 'dia');
     const opcoes = await opcoesDoSubgrupo(p);
-    assert.deepEqual(opcoes.map((o) => o.id), ['dia', 'status'], 'sem a Etapa com o automático ligado');
-    assert.ok(opcoes.every((o) => o.icone && o.nome), 'todas com o ícone e o nome no aria-label');
-    assert.deepEqual(opcoes.map((o) => o.nomeAVista), opcoes.map((o) => o.escolhida), 'o nome à vista só na escolhida');
-    // o seletor só na largura das opções, sem sobra; as opções na mesma altura, no mesmo recuo e com o mesmo ícone
-    const medidas = () => subgrupoDoMenu(p).evaluate(async (s) => {
-      await Promise.all(s.getAnimations({ subtree: true }).map((a) => a.finished));
-      const bs = [...s.querySelectorAll('button')];
-      const r = s.getBoundingClientRect();
-      const st = getComputedStyle(s);
-      const ocupado = bs.reduce((t, b) => t + b.getBoundingClientRect().width, 0) + (bs.length - 1) * parseFloat(st.columnGap || '0') + parseFloat(st.paddingLeft) + parseFloat(st.paddingRight);
-      return {
-        sobra: Math.round(r.width - ocupado),
-        formas: [...new Set(bs.map((b) => { const c = getComputedStyle(b); const i = b.querySelector('svg').getBoundingClientRect(); return `${b.getBoundingClientRect().height} ${c.paddingLeft} ${c.paddingRight} ${i.width}x${i.height}`; }))],
-        icones: bs.map((b) => Math.round(b.querySelector('svg').getBoundingClientRect().top - b.getBoundingClientRect().top)),
-      };
-    });
-    const antesDaTroca = await medidas();
-    assert.ok(antesDaTroca.sobra <= 1, `o seletor do subgrupo sem sobra (${antesDaTroca.sobra}px)`);
-    assert.equal(antesDaTroca.formas.length, 1, `as opções do mesmo tamanho (${antesDaTroca.formas.join(' | ')})`);
-    await subgrupoDoMenu(p).locator('[aria-checked="false"]').first().click();
-    await p.waitForTimeout(400);
-    const depoisDaTroca = await medidas();
-    assert.deepEqual(depoisDaTroca.formas, antesDaTroca.formas, 'trocar a escolha não muda o tamanho das opções');
-    assert.deepEqual(depoisDaTroca.icones, antesDaTroca.icones, 'trocar a escolha não mexe os ícones na altura');
-    assert.ok(depoisDaTroca.sobra <= 1, 'depois da troca, sem sobra');
-    await subgrupoDoMenu(p).locator('[aria-checked="false"]').first().click();
-    await p.waitForTimeout(400);
+    assert.deepEqual(opcoes.map((o) => o.id), ['nenhum', 'dia', 'status', 'atracao'], 'sem a Etapa com o automático ligado');
+    assert.ok(opcoes.every((o) => o.icone && o.nome), 'todas com o ícone e o nome');
+    assert.deepEqual(opcoes.filter((o) => o.escolhida).map((o) => o.id), ['dia']);
+    assert.equal((await pilulaDoSubgrupo(p).innerText()).trim(), 'Dia', 'a pílula diz o escolhido');
     await capturar(p, `subgrupo-menu-1440-${tema}`);
     const dois = await osDoisSeletores(p);
     assert.ok(dois.mesmaLinha, 'o subgrupo e a ordem pela data na mesma linha a 1440');
-    assert.ok(dois.sobraSubgrupo <= 1 && dois.sobraOrdem <= 1, `cada seletor só na largura das opções (${dois.sobraSubgrupo}px, ${dois.sobraOrdem}px)`);
-    assert.equal(dois.formasSubgrupo, 1, 'as opções do subgrupo do mesmo tamanho');
+    assert.ok(dois.sobraSubgrupo <= 1 && dois.sobraOrdem <= 1, `cada um só na largura do que tem (${dois.sobraSubgrupo}px, ${dois.sobraOrdem}px)`);
+    assert.ok(dois.mesmaAltura, 'a pílula na altura das opções da ordem');
     assert.equal(dois.formasOrdem, 1, 'as opções da ordem do mesmo tamanho');
     assert.ok(!dois.vaza && dois.corCerta, 'nada vaza e a escolhida leva o fundo tingido');
-    ok('o subgrupo e a ordem pela data lado a lado, no desenho laranja, só na largura das opções');
+    ok('o subgrupo e a ordem pela data lado a lado, cada um só na largura do que tem');
     if (tema === 'dark') {
       await fecharOMenu(p);
       // a coluna com a Etapa e com o Dia, no escuro
       await abrirOMenu(p, entrada, 'Entrada');
       await p.getByRole('switch', { name: /Separar em etapas automaticamente/ }).click();
       await colunasNoConjunto(p, 'promeiro:pracas', 1);
-      await subgrupoDoMenu(p).getByRole('radio', { name: 'Etapa' }).click();
+      await escolherOSubgrupo(p, 'etapa');
       await fecharOMenu(p);
       await capturar(p, `subgrupo-coluna-etapa-1440-${tema}`);
       await abrirOMenu(p, entrada, 'Praças');
@@ -869,7 +865,7 @@ async function oSubgrupoNoMenu(m) {
     await abrirOMenu(p, entrada, 'Entrada');
     if ((await subgrupoDe(produzindo)) !== 'dia') throw new Error(`a Produzindo começa no Dia: ${await subgrupoDe(produzindo)}`);
     await contarAnimacoes(p);
-    await subgrupoDoMenu(p).getByRole('radio', { name: 'Status' }).click();
+    await escolherOSubgrupo(p, 'status');
     await p.waitForFunction(() => document.querySelector('.quadro-coluna[data-alvo="promeiro:pracas/entrada"]')?.dataset.subgrupo === 'status');
     await assentou(p);
     assert.ok((await animacoesContadas(p)) > 0, 'a troca anima (as vagas e o deslize)');
@@ -881,15 +877,14 @@ async function oSubgrupoNoMenu(m) {
     await pronto(p);
     assert.equal(await subgrupoDe(coluna(p, 'promeiro:pracas/entrada')), 'status', 'guardado por coluna');
     assert.equal(await subgrupoDe(coluna(p, 'promeiro:pracas/produzindo')), 'dia');
-    ok('o subgrupo no menu ⋮: só o ícone na não escolhida; a troca vale só para a coluna, anima e fica guardada');
+    ok('o subgrupo no menu ⋮: a pílula com as opções no balão; a troca vale só para a coluna, anima e fica guardada');
 
     // a Etapa: aparece com o automático desligado, agrupa os cards pela etapa e some ao ligar, de volta ao padrão (o Dia)
     await abrirOMenu(p, coluna(p, 'promeiro:pracas/entrada'), 'Entrada');
     await p.getByRole('switch', { name: /Separar em etapas automaticamente/ }).click();
     await colunasNoConjunto(p, 'promeiro:pracas', 1);
-    await p.waitForFunction(() => document.querySelectorAll('.quadro-menu-subgrupo [role="radio"]').length === 3);
-    assert.deepEqual((await opcoesDoSubgrupo(p)).map((o) => o.id), ['dia', 'status', 'etapa'], 'a Etapa com o automático desligado');
-    await subgrupoDoMenu(p).getByRole('radio', { name: 'Etapa' }).click();
+    assert.deepEqual((await opcoesDoSubgrupo(p)).map((o) => o.id), ['nenhum', 'dia', 'status', 'etapa', 'atracao'], 'a Etapa com o automático desligado');
+    await escolherOSubgrupo(p, 'etapa');
     const pracas = coluna(p, 'promeiro:pracas/entrada');
     await p.waitForFunction(() => document.querySelector('.quadro-coluna[data-alvo="promeiro:pracas/entrada"]')?.dataset.subgrupo === 'etapa');
     await fecharOMenu(p);
@@ -899,8 +894,8 @@ async function oSubgrupoNoMenu(m) {
     await capturar(p, `subgrupo-coluna-etapa-1440-${tema}`);
     await abrirOMenu(p, pracas, 'Praças');
     await p.getByRole('switch', { name: /Separar em etapas automaticamente/ }).click();
-    await p.waitForFunction(() => document.querySelectorAll('.quadro-menu-subgrupo [role="radio"]').length === 2);
-    assert.deepEqual((await opcoesDoSubgrupo(p)).map((o) => o.id), ['dia', 'status'], 'ligado, a Etapa some');
+    await colunasNoConjunto(p, 'promeiro:pracas', 3);
+    assert.deepEqual((await opcoesDoSubgrupo(p)).map((o) => o.id), ['nenhum', 'dia', 'status', 'atracao'], 'ligado, a Etapa some');
     await fecharOMenu(p);
     await colunasNoConjunto(p, 'promeiro:pracas', 3);
     assert.equal(await subgrupoDe(coluna(p, 'promeiro:pracas/entrada')), 'dia', 'a coluna da Etapa volta ao subgrupo padrão');
@@ -920,7 +915,7 @@ async function oSubgrupoNoMenu(m) {
     await capturar(p, `subgrupo-dock-390-${tema}`);
     await entrada.getByRole('button', { name: 'Opções de Entrada' }).tap();
     await subgrupoDoMenu(p).waitFor();
-    assert.deepEqual((await opcoesDoSubgrupo(p)).map((o) => o.id), ['dia', 'status']);
+    assert.deepEqual((await opcoesDoSubgrupo(p)).map((o) => o.id), ['nenhum', 'dia', 'status', 'atracao']);
     const caixa = await menuAberto(p).boundingBox();
     assert.ok(caixa.x >= 0 && caixa.x + caixa.width <= 390 + 1, `o menu cabe na tela (${caixa.x}, ${caixa.width})`);
     await semRolagemDeLado(p, 'o menu aberto a 390 px');
@@ -938,7 +933,8 @@ async function oSubgrupoNoMenu(m) {
     await menuAberto(p).evaluate((e) => { e.style.width = ''; });
     await p.getByRole('switch', { name: /Separar em etapas automaticamente/ }).tap();
     await colunasNoConjunto(p, 'promeiro:pracas', 1);
-    await subgrupoDoMenu(p).getByRole('radio', { name: 'Etapa' }).tap();
+    await pilulaDoSubgrupo(p).tap();
+    await listaDoSubgrupo(p).locator('li button[data-valor="etapa"]').tap();
     await p.waitForFunction(() => document.querySelector('.quadro-coluna[data-alvo="promeiro:pracas/entrada"]')?.dataset.subgrupo === 'etapa');
     await fecharOMenu(p);
     await semRolagemDeLado(p, 'a coluna pela etapa a 390 px');
@@ -954,6 +950,46 @@ async function oSubgrupoNoMenu(m) {
     await ctx.close();
   }
   ok('a 390 px: a faixa sem o subgrupo; o menu com ele, a Etapa e a volta ao Dia, sem rolar de lado');
+}
+
+/** O subgrupo da atração (pedido do usuário, 23/12/2026): os grupos de A a Z sem contar acento nem caixa, o "Sem
+    atração" no fim, o sentido da data sem virar os grupos, a escolha guardada. As atrações são fictícias. */
+async function oSubgrupoDaAtracao(m) {
+  const antes = m.db.prepare("SELECT id, atracao, etapa FROM producoes WHERE claquete LIKE 'Show da Noite%' OR claquete LIKE 'Festa na Praça%' OR claquete LIKE 'Cozinha de Vó%'").all();
+  const atracao = m.db.prepare('UPDATE producoes SET atracao = ? WHERE claquete LIKE ?');
+  atracao.run('Show da Noite', 'Show da Noite%');
+  atracao.run('Águas da Praça', 'Festa na Praça%');
+  atracao.run('', 'Cozinha de Vó%');
+  // as três na Entrada, mesmo que outra parte tenha mudado a etapa de alguma
+  for (const a of antes) m.db.prepare("UPDATE producoes SET etapa = 'entrada' WHERE id = ?").run(a.id);
+  const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: 'light' });
+  try {
+    await pronto(p);
+    const entrada = coluna(p, 'promeiro:pracas/entrada');
+    const grupos = () => entrada.locator('.quadro-subgrupo').evaluateAll((ss) => ss.filter((s) => !s.closest('.saindo')).map((s) => s.dataset.sub));
+    const esperado = ['atracao:Águas da Praça', 'atracao:Show da Noite', 'atracao:Sem atração'];
+    await abrirOMenu(p, entrada, 'Entrada');
+    await escolherOSubgrupo(p, 'atracao');
+    await p.waitForFunction(() => document.querySelector('.quadro-coluna[data-alvo="promeiro:pracas/entrada"]')?.dataset.subgrupo === 'atracao');
+    await assentou(p);
+    assert.deepEqual(await grupos(), esperado);
+    assert.equal((await pilulaDoSubgrupo(p).innerText()).trim(), 'Atração');
+    await menuAberto(p).locator('.quadro-ordenar [data-sentido="cresc"]').click();
+    await menuAberto(p).waitFor({ state: 'detached' });
+    await assentou(p);
+    assert.deepEqual(await grupos(), esperado, 'o sentido da data não vira os grupos');
+    await p.reload();
+    await pronto(p);
+    assert.deepEqual(await grupos(), esperado, 'a escolha guardada');
+    await capturar(p, 'subgrupo-coluna-atracao-1440-light');
+    assert.deepEqual(erros, []);
+  } finally {
+    // o subgrupo e a ordem de fábrica, para as outras partes
+    await p.evaluate(() => fetch('/api/eu/preferencias', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ 'producoes.quadro': { subgrupo: 'dia', subgrupos: {}, ordem: {}, semSeparar: [] }, 'producoes.ordemDosCards': {} }) }));
+    await ctx.close();
+    for (const a of antes) m.db.prepare('UPDATE producoes SET atracao = ?, etapa = ? WHERE id = ?').run(a.atracao, a.etapa, a.id);
+  }
+  ok('o subgrupo da atração: de A a Z, o "Sem atração" no fim, guardado');
 }
 
 /** #522: o card do filme: "Título (ano)", o pôster ao lado e, sem imagem, a capa reserva. Os filmes e o cadastro são fictícios. */
@@ -1754,7 +1790,7 @@ async function oPousoEntreColunas(m) {
   const m = await montar();
   try {
     const so = process.env.SO ? process.env.SO.split(',') : null;
-    for (const f of [aAuditoriaDe22, oPousoEntreColunas, oFiltroDasPracasFicaGuardado, aAuditoria, oArrastoDaAuditoria, aAuditoriaDoCard, oCardDoFilme, oCardLeveDePerto, noComputador, aDock, oIconeNoFiltro, oSubgrupoNoMenu, noCelular, noDedo, naListaEntreGrupos, asSetasEOSubgrupo]) if (!so || so.includes(f.name)) await f(m);
+    for (const f of [aAuditoriaDe22, oPousoEntreColunas, oFiltroDasPracasFicaGuardado, aAuditoria, oArrastoDaAuditoria, aAuditoriaDoCard, oCardDoFilme, oCardLeveDePerto, noComputador, aDock, oIconeNoFiltro, oSubgrupoNoMenu, oSubgrupoDaAtracao, noCelular, noDedo, naListaEntreGrupos, asSetasEOSubgrupo]) if (!so || so.includes(f.name)) await f(m);
   } finally {
     await m.descer();
   }

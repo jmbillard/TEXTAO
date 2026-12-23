@@ -3,7 +3,7 @@
    automáticas: inteira enquanto todos os cards estão na Entrada, nas três etapas com algum adiante. O layout por
    praça, uma coluna do Trello em cada, saiu (decisão do usuário, 11/12/2026): o quadro é sempre este.
    Aqui fica o que é puro: os conjuntos, as colunas que aparecem, a ordem livre dos cards (e a ordem pela data, que
-   reordena uma vez), os subgrupos (o dia, o status e a etapa), as regras do arrasto e as preferências da pessoa (o
+   reordena uma vez), os subgrupos (o dia, o status, a etapa e a atração), as regras do arrasto e as preferências da pessoa (o
    subgrupo de cada coluna, a ordem dos conjuntos, as etapas automáticas desligadas e a ordem dos cards). A tela só
    desenha. */
 import { ARRASTA_PARA, ROTULO_DA_COLUNA, diaDoPrazo, ordemDosCards, type BlocoDaPraca, type CardDaProducao, type ColunaDoBloco } from './producoesPorPraca.ts';
@@ -12,7 +12,7 @@ import { ehCardDeFilme } from './filmeNoCard.ts';
 /** Os subgrupos de antes do menu da coluna, os do quadro todo (o padrão das colunas). */
 export const SUBGRUPOS = ['dia', 'status'] as const;
 /** Os subgrupos do menu ⋮ da coluna: a Etapa só com o "Separar em etapas automaticamente" desligado. */
-export const SUBGRUPOS_DA_COLUNA = ['dia', 'status', 'etapa'] as const;
+export const SUBGRUPOS_DA_COLUNA = ['dia', 'status', 'etapa', 'atracao'] as const;
 /** O que divide os cards dentro da coluna; null: nada, a coluna numa lista só, na ordem livre. */
 export type Subgrupo = (typeof SUBGRUPOS_DA_COLUNA)[number] | null;
 export type SubgrupoPadrao = (typeof SUBGRUPOS)[number] | null;
@@ -128,7 +128,7 @@ export function comOCardAntes(ids: readonly string[], id: string, antes: string 
 export interface SubgrupoNaColuna {
   id: string;
   nome: string;
-  /** o dia (AAAA-MM-DD) do subgrupo do dia; null no "sem data" e no status */
+  /** o dia (AAAA-MM-DD) do subgrupo do dia; null no "sem data" e nos outros subgrupos */
   dia: string | null;
   cards: CardDaProducao[];
 }
@@ -161,6 +161,16 @@ export function porStatus(cards: readonly CardDaProducao[], ordem: OrdemDaColuna
 export function porEtapa(cards: readonly CardDaProducao[], ordem: OrdemDaColuna, hoje: string): SubgrupoNaColuna[] {
   const lista = naOrdemLivre(cards, ordem, hoje);
   return ETAPAS.map((e) => ({ id: `etapa:${e}`, nome: ROTULO_DA_COLUNA[e], dia: null, cards: lista.filter((c) => c.etapa === e) })).filter((s) => s.cards.length);
+}
+
+export const SEM_ATRACAO = 'Sem atração';
+/** O subgrupo da atração: os grupos de A a Z, sem contar acento nem caixa (o sentido da data não os vira), o "Sem
+    atração" no fim; em cada um, a ordem livre da coluna. */
+export function porAtracao(cards: readonly CardDaProducao[], ordem: OrdemDaColuna, hoje: string): SubgrupoNaColuna[] {
+  const lista = naOrdemLivre(cards, ordem, hoje);
+  const doCard = (c: CardDaProducao) => c.atracao || SEM_ATRACAO;
+  const nomes = [...new Set(lista.map(doCard))].sort((a, b) => Number(a === SEM_ATRACAO) - Number(b === SEM_ATRACAO) || a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }));
+  return nomes.map((nome) => ({ id: `atracao:${nome}`, nome, dia: null, cards: lista.filter((c) => doCard(c) === nome) }));
 }
 
 /* ---------- o arrasto ---------- */
@@ -243,7 +253,7 @@ const listaDeTextos = (v: unknown): v is string[] => Array.isArray(v) && v.lengt
 const objeto = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
 export function recusaDoQuadro(v: unknown): string {
-  const erro = 'Quadro das Produções inválido: mande { subgrupo: dia | status | null, subgrupos?: { coluna: dia | status | etapa | null }, ordem: { promeiro? }, semSeparar: [] }.';
+  const erro = 'Quadro das Produções inválido: mande { subgrupo: dia | status | null, subgrupos?: { coluna: dia | status | etapa | atracao | null }, ordem: { promeiro? }, semSeparar: [] }.';
   if (!objeto(v)) return erro;
   if (v.subgrupo !== null && !SUBGRUPOS.includes(v.subgrupo as 'dia')) return erro;
   if (v.subgrupos !== undefined) {
@@ -283,7 +293,7 @@ export const colunasRecolhidasDe = (preferencias: Record<string, unknown> | unde
 export const chaveDaColuna = (conjunto: string, coluna: ColunaDoBloco) => `${conjunto}/${coluna}`;
 
 /** As opções do subgrupo no menu ⋮ da coluna: a Etapa só com o "Separar em etapas automaticamente" desligado. */
-export const subgruposDoMenu = (e: EscolhaDoQuadro, conjunto: string): NonNullable<Subgrupo>[] => (e.semSeparar.includes(conjunto) ? [...SUBGRUPOS_DA_COLUNA] : [...SUBGRUPOS]);
+export const subgruposDoMenu = (e: EscolhaDoQuadro, conjunto: string): NonNullable<Subgrupo>[] => SUBGRUPOS_DA_COLUNA.filter((s) => s !== 'etapa' || e.semSeparar.includes(conjunto));
 
 /** O subgrupo de uma coluna: o dela ou, sem ele, o padrão. A Etapa com o automático ligado volta ao padrão. */
 export function subgrupoDaColuna(e: EscolhaDoQuadro, conjunto: string, coluna: ColunaDoBloco): Subgrupo {

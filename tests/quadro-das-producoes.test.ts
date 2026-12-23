@@ -18,6 +18,7 @@ import {
   podarAOrdemDosCards,
   porDia,
   porEtapa,
+  porAtracao,
   porStatus,
   quadroDe,
   CHAVE_DAS_COLUNAS_RECOLHIDAS,
@@ -152,6 +153,20 @@ describe('os subgrupos', () => {
     ]);
   });
 
+  it('a atração: de A a Z sem contar acento nem caixa, o "Sem atração" no fim; dentro, a ordem da coluna, sem virar os grupos com o sentido', () => {
+    const cards = [card('s', { atracao: 'Supercine' }), card('x'), card('t1', { atracao: 'Tela Quente' }), card('a', { atracao: 'Águas' }), card('z', { atracao: 'além' }), card('t2', { atracao: 'Tela Quente' })];
+    const grupos = (sentido: 'cresc' | 'decresc') => porAtracao(cards, { sentido, livre: ['t2', 's', 't1', 'a', 'z', 'x'] }, HOJE).map((g) => [g.nome, g.cards.map((x) => x.id)]);
+    const esperado = [
+      ['Águas', ['a']],
+      ['além', ['z']],
+      ['Supercine', ['s']],
+      ['Tela Quente', ['t2', 't1']],
+      ['Sem atração', ['x']],
+    ];
+    expect(grupos('cresc')).toEqual(esperado);
+    expect(grupos('decresc')).toEqual(esperado);
+  });
+
   it('a etapa: Entrada, Produzindo e Entregue, nessa ordem, só as que têm card', () => {
     const a = card('a', { etapa: 'entregue' });
     const b = card('b', { etapa: 'entrada' });
@@ -178,10 +193,10 @@ describe('o subgrupo de cada coluna (no menu ⋮)', () => {
   });
 
   it('a Etapa só aparece no menu com o "Separar em etapas automaticamente" desligado', () => {
-    expect(subgruposDoMenu(QUADRO_DE_FABRICA, PRACAS)).toEqual(['dia', 'status']);
+    expect(subgruposDoMenu(QUADRO_DE_FABRICA, PRACAS)).toEqual(['dia', 'status', 'atracao']);
     const desligado = mudarOSeparar(QUADRO_DE_FABRICA, PRACAS, false);
-    expect(subgruposDoMenu(desligado, PRACAS)).toEqual(['dia', 'status', 'etapa']);
-    expect(subgruposDoMenu(desligado, FILMES)).toEqual(['dia', 'status']);
+    expect(subgruposDoMenu(desligado, PRACAS)).toEqual(['dia', 'status', 'etapa', 'atracao']);
+    expect(subgruposDoMenu(desligado, FILMES)).toEqual(['dia', 'status', 'atracao']);
   });
 
   it('ligar o automático devolve a coluna da Etapa ao subgrupo padrão; as outras escolhas ficam', () => {
@@ -286,7 +301,8 @@ describe('as preferências do quadro, guardadas por pessoa', () => {
     expect(quadroDe({ [CHAVE_DO_QUADRO]: q })).toEqual(q);
     expect(recusaDoQuadro({ ...q, subgrupo: 'atracao' })).not.toBe('');
     expect(recusaDoQuadro({ ...q, subgrupo: 'etapa' })).not.toBe('');
-    expect(recusaDoQuadro({ ...q, subgrupos: { x: 'atracao' } })).not.toBe('');
+    expect(recusaDoQuadro({ ...q, subgrupos: { x: 'semana' } })).not.toBe('');
+    expect(recusaDoQuadro({ ...q, subgrupos: { x: 'atracao' } })).toBe('');
     expect(recusaDoQuadro({ ...q, subgrupos: ['dia'] })).not.toBe('');
     expect(recusaDoQuadro({ ...q, ordem: { promeiro: [1] } })).not.toBe('');
     expect(quadroDe({ [CHAVE_DO_QUADRO]: { subgrupo: 'x' } })).toEqual(QUADRO_DE_FABRICA);
