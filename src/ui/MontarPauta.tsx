@@ -1,4 +1,5 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { TituloDaPagina } from './TituloDaPagina';
 import { useAoMudar } from './aoVivo';
 import { SufixoDasVersoes } from './CodigoDasVersoes';
 import { noMontar, desfazerADistribuicao, desfazerAPublicacao, devolverADemanda, distribuirNoDia, escalarNoDia, escolherAClaquete, gravarRascunhoDoDia, jaDistribuida, lerAsClaquetesDoMontar, lerRascunhoDoDia, levarParaAPosicao, marcarAusencia, marcarPendencia, moverADemanda, publicarODia, repetirAEscala, motivoDaClaquete, type ClaquetesDoMontar } from '../dados/armazenamento';
@@ -737,7 +738,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
         <>
         <div className="pauta-cabeca montar-cabeca">
           <div>
-            <h1>Montar a pauta</h1>
+            <TituloDaPagina>Montar a pauta</TituloDaPagina>
             {atual && (
               <p className="pauta-sub">
                 {diaEscrito(atual.dia)}

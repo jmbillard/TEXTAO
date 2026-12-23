@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { apelidoDoRoteiro, useApelidos } from '../dados/apelidos';
+import { TituloDaPagina } from './TituloDaPagina';
 import { NomeDaClaquete, versoesDoResumo } from './Apelido';
 import { comecarRoteiro, temConector, exibicaoLembrada, permissoesDeQuemUsa, guardarOriginal, lembrarExibicao, lerMeusRoteiros, lerRoteirosEscritos, type MeuRoteiro, type MeusRoteiros as Lidos, type Resumo, type RoteirosEscritos } from '../dados/armazenamento';
 import { EXIBICOES, quemNoRoteiro, type AreaDosRoteiros, type Exibicao } from '../modelo/areas';
@@ -533,7 +534,7 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
       <main className={`biblioteca meus-roteiros exibe-${exibicao}${escrita ? ` roteiros-escritos${aba ? ` aba-${aba}` : ''}` : ''}`} aria-busy={!erro && (!lido || (vendoTodos && lido.de !== deQuem))}>
         <div className="fila-topo">
           <div className="fila-titulo">
-            <h1 className="titulo-serifa">{escrita || admin ? 'Roteiros' : 'Meus roteiros'}</h1>
+            <TituloDaPagina>{escrita || admin ? 'Roteiros' : 'Meus roteiros'}</TituloDaPagina>
             {lido && vendoTodos && (
               <p className="fila-conta">
                 <span>

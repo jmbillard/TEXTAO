@@ -83,6 +83,9 @@ export function haQuantoTempo(iso: string, agora = Date.now()): string {
   return dias === 1 ? 'ontem' : dias < 30 ? `há ${dias} dias` : new Date(iso).toLocaleDateString('pt-BR');
 }
 
+/** Depois de um particípio ("mexido", "mexida"), o "agora há pouco" se diz só "agora" (#634). */
+export const agoraSemRodeio = (quando: string) => (quando === 'agora há pouco' ? 'agora' : quando);
+
 export const nomeDoArquivo = (meta: Meta) =>
   // a claquete já é o nome da chamada (#460: VENTO(CENAS)6-12, os parênteses valem no Windows e no Mac); a barra
   // da data não cabe em nome de arquivo e vira hífen

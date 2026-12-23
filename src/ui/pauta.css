@@ -4,13 +4,13 @@
    O movimento: a entrada em cascata curta (--i), a troca de dia ou de semana deslizando (trocaDaPauta.ts), o número da
    contagem virando, a busca recolhendo; com o movimento reduzido, tudo só esmaece. */
 
-.pauta-pagina { max-width: var(--largura-quadro); margin: 0 auto; padding: 18px 32px 120px; }
+.pauta-pagina { max-width: var(--largura-quadro); margin: 0 auto; padding: 14px 32px 120px; }
 .pauta .cad-topo { max-width: 1680px; padding-left: 32px; padding-right: 32px; }
 .pauta .rotulo { font: 600 11px/1.4 var(--sans); letter-spacing: 0.13em; text-transform: uppercase; color: var(--tinta3); }
 
 /* ---------- a cabeça ---------- */
-.pauta-cabeca { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 14px 24px; margin: 8px 0 20px; }
-.pauta-cabeca h1 { flex: 1 1 280px; min-width: 0; margin: 0; font: 400 44px/1.04 var(--serifa); letter-spacing: -0.012em; color: var(--tinta); }
+.pauta-cabeca { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 14px 24px; margin: 0 0 20px; }
+.pauta-cabeca .titulo-da-pagina { flex: 1 1 280px; }
 .pauta-controles { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; }
 .pauta-controles .segmento button { font-size: 13px; gap: 6px; padding: 0 13px; }
 .pauta-nav { display: flex; align-items: center; gap: 2px; }
@@ -167,12 +167,10 @@
 
 /* ---------- tablet e celular ---------- */
 @media (max-width: 1024px) {
-  .pauta-pagina { padding: 14px 16px 100px; }
+  .pauta-pagina { padding: 14px 32px 100px; }
   .pauta .cad-topo { padding-left: 16px; padding-right: 16px; }
 }
 @media (max-width: 640px) {
-  .pauta-cabeca { margin-top: 4px; }
-  .pauta-cabeca h1 { font-size: 34px; }
   .pauta-controles { width: 100%; }
   .pauta-nav { width: 100%; justify-content: space-between; order: 3; }
   .pauta-nav .botao-icone { width: 44px; height: 44px; }
@@ -294,3 +292,5 @@
 .pauta-item.no-rascunho { margin-inline: -6px; padding-inline: 6px; border-radius: 8px; background: color-mix(in srgb, var(--ultra-suave) 40%, transparent); }
 .pauta-no-rascunho { display: block; padding-left: 12px; font: 400 11.5px/1.35 var(--sans); color: var(--tinta3); }
 .pauta-item.compacta .pauta-no-rascunho { padding-left: 11px; font-size: 11px; }
+
+@media (max-width: 600px) { .pauta-pagina { padding-inline: 16px; } }

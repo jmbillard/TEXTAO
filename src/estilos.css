@@ -427,7 +427,9 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .demo-recomecou .demo-recomecar-botoes { margin-top: 6px; justify-content: flex-end; }
 .barra-topo .na-fila { margin-right: 6px; }
 /* a entrada da Pauta da edição (#94), ao lado do logo; no celular, só o ícone */
-.biblioteca.fila { padding-top: 44px; }
+/* o título da Fila e dos Roteiros na altura do das outras telas, e até 1099 px na margem do logo (#634) */
+.biblioteca.fila, .biblioteca.meus-roteiros { padding-top: 14px; }
+@media (min-width: 601px) and (max-width: 1099px) { .biblioteca.fila, .biblioteca.meus-roteiros { padding-inline: 32px; } }
 .marca {
   width: 40px; height: 40px; border-radius: 11px; background: var(--tinta); color: var(--papel); flex-shrink: 0;
   font: 500 italic 24px/1 var(--serifa); display: flex; align-items: center; justify-content: center; padding-bottom: 3px;
@@ -1240,7 +1242,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
    Fila: vários roteiros de uma vez
    ========================================================= */
 .fila-topo { display: flex; align-items: center; justify-content: space-between; gap: 14px 20px; flex-wrap: wrap; margin-bottom: 14px; }
-.fila-topo :is(h1, h2) { font-size: 28px; }
+.fila-topo h2 { font-size: 28px; }
 /* #267: quantos estão na fila, no subtítulo, com o número do app */
 .fila-conta .fila-total { font-weight: 600; color: var(--tinta); font-variant-numeric: tabular-nums; }
 .fila-conta { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px; font-size: 13.5px; color: var(--tinta2); }
@@ -1321,7 +1323,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 /* o mesmo convite, deitado numa linha ao lado do título da fila, com respiro; a contagem vai para a linha de baixo */
 .fila-topo:has(.convite-compacto) { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'titulo convite' 'conta conta'; align-items: center; gap: 0 32px; margin-bottom: 26px; }
 .fila-topo:has(.convite-compacto) .fila-titulo { display: contents; }
-.fila-topo:has(.convite-compacto) :is(h1, h2) { grid-area: titulo; }
+.fila-topo:has(.convite-compacto) :is(h1, h2) { grid-area: titulo; align-self: start; }
 .fila-topo:has(.convite-compacto) .fila-conta { grid-area: conta; }
 .fila-topo:has(.convite-compacto) .fila-conta:not(:empty) { margin-top: 18px; }
 .fila-topo .convite-compacto { grid-area: convite; }
@@ -2929,7 +2931,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .filmes-inicio { max-width: var(--largura-quadro); margin: 0 auto; padding: 14px 32px 60px; display: grid; gap: 10px; }
 /* uma margem esquerda só (#634): o título, o convite e as prévias começam onde a agenda começa, na largura de leitura */
 .filmes-inicio > :not(.agenda-filmes) { max-width: calc(var(--largura-leitura) - 56px); }
-@media (max-width: 1099px) { .filmes-inicio { padding-inline: 20px; } }
+@media (max-width: 600px) { .filmes-inicio { padding-inline: 16px; } }
 .filmes-inicio > .vaga-y { --vaga-gap: 10px; }
 .filmes-inicio > .titulo-da-pagina { margin-bottom: 10px; }
 .ficha-previa { display: grid; gap: 3px; text-align: left; border: 1px solid var(--regua); border-radius: 14px; background: var(--papel); box-shadow: var(--sombra-folha); padding: 14px 18px; font: inherit; color: inherit; cursor: pointer; transition: border-color var(--rapido) var(--suave); }
@@ -3248,9 +3250,9 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .perfil-painel input { font-size: 16px; }
 
   /* ---- o título, a contagem e os filtros ---- */
-  .biblioteca.fila { padding: 18px 16px 28px; gap: 20px; }
+  .biblioteca.fila { padding: 14px 16px 28px; gap: 20px; }
   .fila-topo:has(.convite-compacto) { margin-bottom: 18px; }
-  .fila-topo :is(h1, h2) { font-size: 27px; }
+  .fila-topo h2 { font-size: 27px; }
   .fila-topo:has(.convite-compacto) .fila-conta:not(:empty) { margin-top: 10px; }
   .fila-conta { gap: 0 4px; }
   .conta-filtro { min-height: 44px; padding: 0 9px; }

@@ -441,9 +441,11 @@ button.cfg-nome-da-praca:focus-visible { outline: 2px solid var(--ultra); outlin
 .cfg-casca { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 32px; max-width: calc(var(--largura-leitura) + 236px + 32px); margin: 0 auto; padding: 0 max(24px, env(safe-area-inset-right, 0px)) 0 max(24px, env(safe-area-inset-left, 0px)); transition: grid-template-columns var(--medio) var(--suave); }
 .cfg-casca:has(.cfg-coluna[data-recolhida]) { grid-template-columns: 52px minmax(0, 1fr); }
 .cfg-casca > .cfg { max-width: none; margin: 0; padding-left: 0; padding-right: 0; min-width: 0; }
-/* o título da página no lugar do das outras telas (#634): o topo dele a 90 px, e o "Configuração" da coluna junto */
+/* o título da página no lugar do das outras telas (#634): o topo dele a 90 px, e o "Configuração" da coluna na linha
+   de base dele, longe dos enfeites do logo */
 @media (min-width: 601px) { .cfg-casca > .cfg { padding-top: 6px; } }
-.cfg-coluna { position: sticky; top: 12px; align-self: start; padding-top: 6px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cfg-coluna { position: sticky; top: 12px; align-self: start; padding-top: 24px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+@media (min-width: 601px) and (max-width: 900px) { .cfg-coluna { padding-top: 17px; } }
 .cfg-coluna-topo { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 4px 6px 14px; }
 .cfg-coluna-titulo { font: 400 25px/1.1 var(--serifa); margin: 0; color: var(--tinta); flex: 1; white-space: nowrap; overflow: hidden; }
 .cfg-coluna-recolher { width: 32px; height: 32px; border-radius: 9px; border: 0; background: none; color: var(--tinta3); display: grid; place-items: center; cursor: pointer; flex: none; }

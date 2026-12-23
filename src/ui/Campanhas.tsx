@@ -20,7 +20,8 @@ import { ProducaoAberta } from './ProducaoAberta';
 import { Conta, diaEscrito, hojeEmSaoPaulo, prazoEscrito } from './Producoes';
 import { PrazoNaTela, useDefinirPrazo } from './PrazoDaProducao';
 import { NumeroQueConta, escrever } from './topoDaAgenda';
-import { plural, semMovimento } from './util';
+import { agoraSemRodeio, plural, semMovimento } from './util';
+import { useMedia } from './useMedia';
 import './producoes.css';
 import { TituloDaPagina } from './TituloDaPagina';
 import './campanhas.css';
@@ -298,7 +299,7 @@ export function ListaDasCampanhas({ topo, abrir }: { topo: ReactNode; abrir: (id
                       <span className="sep" aria-hidden="true">
                         ·
                       </span>
-                      <span title={new Date(c.mexidaEm).toLocaleString('pt-BR')}>mexida {mexidaEscrita(c.mexidaEm) === 'agora há pouco' ? 'agora' : mexidaEscrita(c.mexidaEm)}</span>
+                      <span title={new Date(c.mexidaEm).toLocaleString('pt-BR')}>mexida {agoraSemRodeio(mexidaEscrita(c.mexidaEm))}</span>
                     </span>
                   </a>
                 </li>
@@ -317,6 +318,8 @@ export function ListaDasCampanhas({ topo, abrir }: { topo: ReactNode; abrir: (id
 function NomeNoCampo({ inicial, rotulo, botao, salvar, cancelar, indo = false, curto = false }: { inicial: string; rotulo: string; botao: string; salvar: (nome: string) => void; cancelar: () => void; indo?: boolean; curto?: boolean }) {
   const [nome, setNome] = useState(inicial);
   const campo = useRef<HTMLInputElement>(null);
+  // no celular o exemplo comprido sairia cortado
+  const estreito = useMedia('(max-width: 600px)');
   useEffect(() => {
     campo.current?.focus();
     campo.current?.select();
@@ -335,7 +338,7 @@ function NomeNoCampo({ inicial, rotulo, botao, salvar, cancelar, indo = false, c
         value={nome}
         maxLength={80}
         aria-label={rotulo}
-        placeholder="Lançamento da novela, AESP, chamadas de elenco…"
+        placeholder={estreito ? 'Nome da campanha' : 'Lançamento da novela, AESP, chamadas de elenco…'}
         onChange={(e) => setNome(e.target.value)}
         onKeyDown={(e) => {
           if (e.key !== 'Escape') return;

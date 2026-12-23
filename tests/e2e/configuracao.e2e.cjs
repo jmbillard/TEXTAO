@@ -4244,6 +4244,17 @@ async function auditoriaDeUi(navegador, url) {
         return { display: getComputedStyle(e).display, recuo: Math.round(alcance.getClientRects()[0].left - e.getBoundingClientRect().left) };
       });
       assert.ok(linha.display !== 'grid' && linha.recuo < 24, `${onde}: a linha de estado com falta não se desmonta (${JSON.stringify(linha)})`);
+      // o "Configuração" da coluna na linha de base do título da página (#634)
+      if (!celular) {
+        const [coluna, pagina] = await p.locator('p.cfg-coluna-titulo, .cfg-cabeca h1').evaluateAll((es) => es.map((el) => {
+          const marca = el.appendChild(document.createElement('span'));
+          marca.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
+          const y = marca.getBoundingClientRect().bottom;
+          marca.remove();
+          return Math.round(y);
+        }));
+        assert.ok(Math.abs(coluna - pagina) <= 1, `${onde}: as linhas de base (${coluna} e ${pagina})`);
+      }
       for (const b of await p.locator('.cfg-ordem:visible').all()) {
         const area = await areaDeToque(b);
         assert.ok(area.h >= (celular ? 44 : 24) - 1, `${onde}: o botão de ordem com ${area.h} px`);

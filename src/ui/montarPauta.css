@@ -163,7 +163,6 @@ body.arrastando, body.arrastando * { cursor: grabbing !important; user-select: n
 
 @media (max-width: 640px) {
   .montar-pagina { padding-left: 16px; padding-right: 16px; }
-  .montar-cabeca h1 { font-size: 34px; }
   .montar-celulas { grid-template-columns: minmax(0, 1fr); }
   .montar-tirar { opacity: 1; }
   .montar-teclas { display: none; }

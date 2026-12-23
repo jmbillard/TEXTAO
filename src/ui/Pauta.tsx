@@ -1,4 +1,5 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { TituloDaPagina } from './TituloDaPagina';
 import { useRelerQuandoMudar } from './apagarDoCard';
 import { lembrarCodigoDasVersoes, lerSemanaDaPauta, souCoordenacao } from '../dados/armazenamento';
 import { apelidoDaProducao, useApelidos, versoesAMaoDaProducao } from '../dados/apelidos';
@@ -355,7 +356,7 @@ export function Pauta({ semana, dia, irPara, voltar, topo, volta, montar }: Prop
         <main className="pauta-pagina" ref={pagina}>
           <ContagemDaSemana segunda={segundaNaTela}>
             <div className="pauta-cabeca">
-              <h1>Pauta da edição</h1>
+              <TituloDaPagina>Pauta da edição</TituloDaPagina>
               <div className="pauta-controles">
                 {/* o Montar a pauta (#286): saiu do topo e mora aqui, como no protótipo; só quem monta a pauta vê. Abre no
                     dia do rascunho que espera publicar (#589), senão em amanhã */}

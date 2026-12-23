@@ -1,3 +1,4 @@
+import { TituloDaPagina } from './TituloDaPagina';
 import { Perfil } from './MenuDoPerfil';
 import type { IdDaPagina } from '../modelo/paginasDaConfiguracao';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
@@ -1229,7 +1230,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
                 <div className="fila-titulo">
                   {/* #267: o cabeçalho das telas ("Fila", como "Roteiros"), com a contagem no subtítulo; zerada, o "Fila em dia"
                       da festa */}
-                  <h1 className="titulo-serifa">{nPendentes || lendo ? 'Fila' : <TituloEmDia z={filaZerada} />}</h1>
+                  <TituloDaPagina>{nPendentes || lendo ? 'Fila' : <TituloEmDia z={filaZerada} />}</TituloDaPagina>
                   <p className="fila-conta">
                     {nPendentes > 0 && <span className="fila-total">{plural(nPendentes, 'roteiro na fila', 'roteiros na fila')}</span>}
                     {nPendentes - paraRevisar > 0 && filtro('prontos', <><i className="ponto ok" />{plural(nPendentes - paraRevisar, 'pronto', 'prontos')}</>)}

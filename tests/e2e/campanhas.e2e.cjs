@@ -164,6 +164,12 @@ async function auditoriaDeUi(navegador, url, ids) {
       assert.equal(new Set(alturas.map(String)).size, 1, `${onde}: o campo, o Criar e o Cancelar na mesma linha e altura (${JSON.stringify(alturas)})`);
       assert.ok(alturas[0][0] <= 44, `${onde}: na altura de uma linha (${alturas[0][0]})`);
       assert.ok((await campo.boundingBox()).width >= 150, `${onde}: o campo com largura para o nome`);
+      // o exemplo do campo cabe inteiro: medido como se fosse o texto digitado
+      const exemplo = await campo.getAttribute('placeholder');
+      await campo.fill(exemplo);
+      const corte = await campo.evaluate((e) => e.scrollWidth - e.clientWidth);
+      assert.ok(corte <= 0, `${onde}: o exemplo "${exemplo}" sem cortar (${corte} px a mais)`);
+      await campo.fill('');
       await semRolagemDeLado(p, `${onde}: a campanha nova`);
       await campo.press('Escape');
       await p.getByRole('button', { name: 'Nova campanha' }).waitFor();
@@ -180,11 +186,29 @@ async function auditoriaDeUi(navegador, url, ids) {
       await p.keyboard.press('Enter');
       await p.getByRole('button', { name: 'Cancelar' }).click();
       await focoNoLapis();
+      await p.mouse.move(1, 1);
+      await p.waitForFunction(() => getComputedStyle(document.querySelector('.camp-lapis')).opacity === '1', null, { timeout: 3000 });
       // C-F9: o "‹ Campanhas" com 24 px (44 no toque)
       const area = await areaDeToque(p.locator('.camp-voltar'));
       assert.ok(area.h >= (celular ? 44 : 24) - 1, `${onde}: a área do "‹ Campanhas" (${area.h})`);
       // C-F13: a data do minimapa com o fundo dele, por cima da linha de hoje
       assert.notEqual(await p.locator('.gantt-mapa-sem').first().evaluate((e) => getComputedStyle(e).backgroundColor), 'rgba(0, 0, 0, 0)', `${onde}: a data do minimapa com fundo`);
+      const [data, linha] = await p.locator('.gantt-mapa').evaluate((m) => ['.gantt-mapa-sem', '.gantt-mapa-hoje'].map((q) => m.querySelector(q).getBoundingClientRect().bottom));
+      assert.ok(data >= linha, `${onde}: a linha de hoje não aparece embaixo da data (${data} e ${linha})`);
+      // C-S1: o título no mesmo lugar em todas as telas, na margem do logo, também entre 701 e 1099 px
+      if (!celular) {
+        for (const largura of [1000, 800]) {
+          await p.setViewportSize({ width: largura, height: 900 });
+          for (const rota of ['#/', '#/pauta', '#/roteiros', '#/campanhas', '#/pendencias', '#/filmes']) {
+            await p.goto(`${url}${rota}`);
+            const h1 = p.locator('h1.titulo-da-pagina:not(.prod-titulo-leitor)');
+            await h1.first().waitFor();
+            await p.waitForTimeout(500);
+            const onde1 = await h1.first().evaluate((h) => [Math.round(h.getBoundingClientRect().left), Math.round(h.getBoundingClientRect().top), getComputedStyle(h).fontSize]);
+            assert.deepEqual(onde1, [32, 90, largura > 900 ? '42px' : '34px'], `${largura} ${rota}: o título`);
+          }
+        }
+      }
       assert.deepEqual(erros, []);
     } finally {
       await ctx.close();

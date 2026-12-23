@@ -38,7 +38,6 @@
 .pagina.producoes .barra-topo { flex: none; box-sizing: border-box; width: 100%; }
 .prod-pagina { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; padding: 14px var(--margem) 0; }
 .prod-pagina > * { flex: none; }
-.prod-cabeca h1 { font: 400 42px/1.05 var(--serifa); letter-spacing: -0.01em; margin: 0; color: var(--tinta); }
 .prod-cabeca { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; }
 /* nas Produções da arte, a cabeça só guarda o título para o leitor de tela (a lupa mora no topo): nenhuma faixa vazia
    entre o topo e o quadro (auditoria, 12/12/2026) */
@@ -706,7 +705,6 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 @media (max-width: 900px) {
   .pagina.producoes { --margem: 16px; }
   .prod-pagina { padding-top: 12px; }
-  .prod-cabeca h1 { font-size: 34px; }
   .prod-achado-abrir { grid-template-columns: 104px minmax(0, 1fr) 44px 120px; }
   .prod-achado-designers { display: none; }
   .prod-pagina > .prod-blocos { scroll-snap-type: x proximity; }
@@ -986,3 +984,6 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
   .prod-lista-artes ul { font-size: 15px; }
   .prod-card.uma > .prod-acoes .prod-mudar.seta { flex: none; width: 44px; }
 }
+
+/* nas Produções da edição, com o título à vista, a margem do logo e a altura do título das outras telas (#634) */
+@media (min-width: 601px) { .pagina.producoes:has(.prod-cabeca:not(.so-leitor)) .prod-pagina { --margem: 32px; padding-top: 14px; } }

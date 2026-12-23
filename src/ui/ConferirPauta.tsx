@@ -1,5 +1,6 @@
 import { temConector } from '../dados/armazenamento';
 import { conferirODia, type AlvoDaPendencia, type Pendencia } from '../modelo/conferenciaDaEscala';
+import { TituloDaPagina } from './TituloDaPagina';
 import { Riscado } from './Riscado';
 import { NomeComVersoes } from './CodigoDasVersoes';
 import { horarioNoPadrao, lerDemanda, type DiaDaEscala, type PosicaoDaEscala, type PublicacaoDoDia } from '../modelo/escala';
@@ -105,7 +106,7 @@ export function ConferirODia({ dados, posicoes, recado, hoje, publicando, erro, 
       </p>
       <div className="pauta-cabeca">
         <div>
-          <h1>Conferir antes de publicar</h1>
+          <TituloDaPagina>Conferir antes de publicar</TituloDaPagina>
           <p className="pauta-sub">{dataPorExtenso(dados.dia)}</p>
         </div>
       </div>

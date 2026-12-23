@@ -1,4 +1,8 @@
 /* O título da página (#634, `TituloDaPagina`): o tamanho fixo. O recuo é de cada moldura (a margem da página, 32 px no
    computador e 16 no celular, e o topo a 90 px), e a fonte de cada estilo vem do estilosVisuais.css. */
 .titulo-da-pagina { margin: 0; min-width: 0; font: 400 42px/1.05 var(--serifa); letter-spacing: -0.01em; color: var(--tinta); }
+.titulo-da-pagina.com-ao-lado { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.titulo-da-pagina.com-ao-lado small { font: 400 15px var(--sans); letter-spacing: 0; color: var(--tinta3); }
 @media (max-width: 900px) { .titulo-da-pagina { font-size: 34px; } }
+/* numa linha mais alta que ele (a das Campanhas), o título não desce para o meio */
+.prod-cabeca > :is(.titulo-da-pagina, .prod-titulo) { align-self: flex-start; }

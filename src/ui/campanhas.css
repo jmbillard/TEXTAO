@@ -117,7 +117,7 @@
 @keyframes pingar { 0% { transform: scale(0); } 55% { transform: scale(1.35); } 100% { transform: scale(1); } }
 .camp-titulo-nome { overflow-wrap: anywhere; }
 .camp-lapis { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--tinta3); cursor: pointer; opacity: 0; transition: opacity var(--rapido) var(--suave), background-color var(--rapido) var(--suave), color var(--rapido) var(--suave); }
-.camp-titulo:hover .camp-lapis, .camp-lapis:focus-visible { opacity: 1; }
+.camp-titulo:hover .camp-lapis, .camp-lapis:focus { opacity: 1; }
 .camp-lapis:hover { background: var(--neutro); color: var(--tinta); }
 @media (hover: none) { .camp-lapis { opacity: 1; } }
 
@@ -172,8 +172,8 @@
 }
 
 /* a margem esquerda das páginas (#634): a do logo, a mesma das Pendências e dos Filmes */
-@media (min-width: 701px) { .pagina.campanhas .prod-pagina { --margem: 20px; } }
-@media (min-width: 1100px) { .pagina.campanhas .prod-pagina { --margem: 32px; } }
+/* a margem do logo (#634) */
+@media (min-width: 601px) { .pagina.campanhas .prod-pagina { --margem: 32px; } }
 
 /* os alvos de toque (#634): 24 px no computador e 44 no toque, sem mudar o desenho. No toque, o do
    "Campanhas" cresce para baixo, por cima do título: em cima está a barra do topo */

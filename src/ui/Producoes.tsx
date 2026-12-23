@@ -3,6 +3,7 @@ import { contaDasArtes } from '../modelo/alteracoes';
 import { createContext, Fragment, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as PointerDoReact, type ReactNode } from 'react';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import { lembrarAOrdemDosCards, lembrarOQuadro, ordemDosCardsLembrada, quadroLembrado } from '../dados/armazenamento';
+import { TituloDaPagina } from './TituloDaPagina';
 import { useMedia } from './useMedia';
 import { podarAOrdemDosCards, type ColunasRecolhidas, type EscolhaDoQuadro, type OrdemDosCards } from '../modelo/quadroDasProducoes';
 import { QuadroDasProducoes } from './QuadroDasProducoes';
@@ -2071,7 +2072,7 @@ export function Producoes({ topo, edicao = false, volta = null, filtros: filtros
         <div className={edicao ? 'prod-cabeca' : 'prod-cabeca so-leitor'}>
           <div className="prod-titulo">
             {/* #520: nas Produções da arte, o título fica só para o leitor de tela */}
-            <h1 className={edicao ? undefined : 'prod-titulo-leitor'}>Produções</h1>
+            <TituloDaPagina className={edicao ? undefined : 'prod-titulo-leitor'}>Produções</TituloDaPagina>
           </div>
           {lido && (
             <span className="prod-ferramentas">

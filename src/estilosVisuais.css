@@ -735,7 +735,7 @@
 :root[data-estilo='gradientes'] .barra-topo .perfil-avatar { background: #fff; color: #6d28d9; }
 :root[data-estilo='gradientes'] .barra-topo :is(.busca.lupa, .lupa-do-topo button) { color: #fff; }
 /* os títulos: a Inter pesada no lugar da serifa */
-:root[data-estilo='gradientes'] :is(.titulo-serifa, .prod-cabeca h1, .pauta-cabeca h1, .cfg-cabeca h1, .pub-cabeca h1, .camp-titulo, .titulo-da-pagina, .prod-sigla, .cu-titulo, .cab-titulo) { font-weight: 800; letter-spacing: -0.035em; }
+:root[data-estilo='gradientes'] :is(.titulo-serifa, .cfg-cabeca h1, .pub-cabeca h1, .camp-titulo, .titulo-da-pagina, .prod-sigla, .cu-titulo, .cab-titulo) { font-weight: 800; letter-spacing: -0.035em; }
 /* os botões principais (Produzir, Entregar, Enviar): o gradiente forte, em pílula, com a sombra no tom */
 :root[data-estilo='gradientes'] :is(.botao.primario:not(:disabled), .prod-mudar.produzir.primario, .prod-mudar.entregar:not(.seta)) {
   border-color: transparent; border-radius: 999px; background: var(--grad-forte) 0 0 / 125% 100%; color: var(--grad-forte-tinta); box-shadow: var(--sombra-gradiente);
@@ -774,7 +774,7 @@
    Careta
    ========================================================= */
 /* os títulos: a Inter, firme e sem enfeite */
-:root[data-estilo='careta'] :is(.titulo-serifa, .prod-cabeca h1, .pauta-cabeca h1, .cfg-cabeca h1, .pub-cabeca h1, .camp-titulo, .titulo-da-pagina, .prod-sigla, .cu-titulo, .cab-titulo) { font-weight: 600; letter-spacing: -0.02em; }
+:root[data-estilo='careta'] :is(.titulo-serifa, .cfg-cabeca h1, .pub-cabeca h1, .camp-titulo, .titulo-da-pagina, .prod-sigla, .cu-titulo, .cab-titulo) { font-weight: 600; letter-spacing: -0.02em; }
 :root[data-estilo='careta'] .logo-app { color: var(--tinta2); }
 /* sem grifo: a prioridade é a etiqueta "Alta" (a peça a põe depois do título) */
 :root[data-estilo='careta'] .marca-texto { padding: 0; margin: 0; background: none; animation: none; }
@@ -847,12 +847,12 @@
 /* os ícones no traço reto, sem suavizar */
 :root[data-estilo='retro'] svg { stroke-linecap: square; stroke-linejoin: miter; }
 /* a letra pixel nos títulos, no logo e nas siglas; nos rótulos, a pixel pequena */
-:root[data-estilo='retro'] :is(.titulo-serifa, .prod-cabeca h1, .pauta-cabeca h1, .cfg-cabeca h1, .pub-cabeca h1, .camp-titulo, .titulo-da-pagina, .prod-sigla, .logo-app, .logo-app b) { font-family: var(--pixel); font-weight: 700; letter-spacing: 0; }
+:root[data-estilo='retro'] :is(.titulo-serifa, .cfg-cabeca h1, .pub-cabeca h1, .camp-titulo, .titulo-da-pagina, .prod-sigla, .logo-app, .logo-app b) { font-family: var(--pixel); font-weight: 700; letter-spacing: 0; }
 /* o logo com o "eiro" em minúsculas (#316): o subconjunto vem antes da Silkscreen (o :is com o do "PROM", para valer
    por cima da regra de cima) */
 :root[data-estilo='retro'] :is(.logo-app, .logo-app b) { font-family: 'Silkscreen minusculas', var(--pixel); }
 :root[data-estilo='retro'] .titulo-serifa { font-size: 30px; }
-:root[data-estilo='retro'] :is(.prod-cabeca h1, .titulo-da-pagina) { font-size: 32px; }
+:root[data-estilo='retro'] .titulo-da-pagina { font-size: 32px; }
 :root[data-estilo='retro'] .prod-sigla { font-size: 22px; }
 :root[data-estilo='retro'] :is(.rotulo, .cu-rotulo h3, .cu-ficha dt, .pa-titulo, .prod-coluna-nome, .campo-c small, .botao.primario, .prod-mudar.produzir.primario, .prod-mudar.entregar:not(.seta)) { font-family: var(--pixel); font-weight: 400; letter-spacing: 0.04em; }
 :root[data-estilo='retro'] :is(.prod-conta, .numero-circulado) { font-family: var(--pixel); font-weight: 400; }
@@ -946,8 +946,8 @@
 :root[data-estilo='cyber'] .segmento button[aria-checked='true'] { box-shadow: inset 0 0 0 1px var(--n-borda); color: var(--tinta); }
 :root[data-estilo='cyber'] .segmento button[aria-checked='true'] svg { color: var(--n1); }
 /* a letra técnica nos títulos, no logo e nos rótulos */
-:root[data-estilo='cyber'] :is(.titulo-serifa, .prod-cabeca h1, .pauta-cabeca h1, .cfg-cabeca h1, .pub-cabeca h1, .camp-titulo, .titulo-da-pagina, .prod-sigla, .logo-app, .logo-app b) { font-family: var(--tecnica); font-weight: 700; letter-spacing: 0.02em; }
-:root[data-estilo='cyber'] :is(.prod-cabeca h1, .pauta-cabeca h1, .cfg-cabeca h1, .camp-titulo, .titulo-da-pagina) { text-transform: uppercase; }
+:root[data-estilo='cyber'] :is(.titulo-serifa, .cfg-cabeca h1, .pub-cabeca h1, .camp-titulo, .titulo-da-pagina, .prod-sigla, .logo-app, .logo-app b) { font-family: var(--tecnica); font-weight: 700; letter-spacing: 0.02em; }
+:root[data-estilo='cyber'] :is(.cfg-cabeca h1, .camp-titulo, .titulo-da-pagina) { text-transform: uppercase; }
 :root[data-estilo='cyber'] :is(.rotulo, .cu-rotulo h3, .cu-ficha dt, .pa-titulo, .prod-coluna-nome, .campo-c small, .prod-conta, .cfg-filtro, .botao, .prod-mudar) { font-family: var(--tecnica); }
 :root[data-estilo='cyber'] :is(.cu-rotulo h3, .cu-ficha dt) { color: var(--n1); letter-spacing: 0.16em; }
 :root[data-estilo='cyber'] .logo-app { color: var(--n1); }

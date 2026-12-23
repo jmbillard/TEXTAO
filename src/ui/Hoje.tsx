@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { TituloDaPagina } from './TituloDaPagina';
 import { useApagadas, useRelerQuandoMudar } from './apagarDoCard';
 import { temConector, lerAvisosDoHoje, lerHoje, lerProducaoAberta, marcarCardAberto, meuEmail, mudarDesignerDaProducao, permissoesDeQuemUsa, tirarAvisoDoHoje, vendoComo, type ExtrasDoCardNoHoje, type LeituraDoHoje, type PautaDoEditorNoHoje, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
 import { ouvirComentarios } from '../dados/comentarios';
@@ -38,7 +39,7 @@ import { NumeroQueConta } from './topoDaAgenda';
 import { Vagas } from './vagas';
 import { rolarQuandoCouber, useFichaParaAVolta, type Volta } from './volta';
 import { LER_ANDAMENTO_MS } from './fila';
-import { dataPorExtenso, haQuantoTempo, plural, semMovimento, SISTEMA_DE_QUEM_VE } from './util';
+import { agoraSemRodeio, dataPorExtenso, haQuantoTempo, plural, semMovimento, SISTEMA_DE_QUEM_VE } from './util';
 import { Enfeites, useEnfeite } from './Enfeites';
 import { RecadoDoDia } from './MesaDaPauta';
 import { ehDemonstracao } from '../dados/demonstracao';
@@ -150,7 +151,7 @@ function ItemDoRoteiro({ r, hoje, mudou, abrir, botao, pedido }: { r: RoteiroNoH
   const apelido = apelidoDoRoteiro(r.id);
   const nome = apelido || r.claquete;
   const mexido = r.quando ? haQuantoTempo(r.quando) : '';
-  const quando = r.estado === 'escrevendo' ? (mexido ? `mexido ${mexido === 'agora há pouco' ? 'agora' : mexido}` : '') : quandoDoRoteiro(r.estado, r.quando, hoje, { trello: temConector('trello') });
+  const quando = r.estado === 'escrevendo' ? (mexido ? `mexido ${agoraSemRodeio(mexido)}` : '') : quandoDoRoteiro(r.estado, r.quando, hoje, { trello: temConector('trello') });
   const atracao = [r.atracao, r.praca].filter(Boolean).join(' · ');
   return (
     <div
@@ -1382,9 +1383,9 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
           {topo}
           <main className="hoje-pagina">
             <div className="hoje-cabeca">
-              <h1>
-                Hoje {minhaSemana ? <DataDaSuaSemana data={dataPorExtenso(hoje)} dia={minhaSemana.dias.find((d) => d.dia === hoje) ?? null} aberta={semanaAberta} alternar={() => setSemanaAberta((a) => !a)} /> : <small>{dataPorExtenso(hoje)}</small>}
-              </h1>
+              <TituloDaPagina aoLado={minhaSemana ? <DataDaSuaSemana data={dataPorExtenso(hoje)} dia={minhaSemana.dias.find((d) => d.dia === hoje) ?? null} aberta={semanaAberta} alternar={() => setSemanaAberta((a) => !a)} /> : <small>{dataPorExtenso(hoje)}</small>}>
+                Hoje
+              </TituloDaPagina>
               <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aberta && !escalaAberta} dica="Buscar claquete, atração ou pessoa" rotulo="Buscar no Hoje" />
             </div>
             {minhaSemana && <SuaSemana escala={minhaSemana} hoje={hoje} aberta={semanaAberta} equipe={equipeDaSemana} abrirAEscala={(origem) => setEscalaAberta({ origem, equipe: minhaSemana.equipe })} />}
