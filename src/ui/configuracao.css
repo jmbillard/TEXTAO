@@ -497,7 +497,7 @@ button.cfg-nome-da-praca:focus-visible { outline: 2px solid var(--ultra); outlin
 .cfg-grupo-sessoes:first-child { border-top: 0; padding-top: 0; }
 .cfg-grupo-sessoes-eti { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
 .cfg-grupo-sessoes-eti small { font: 400 13px/1.4 var(--sans); color: var(--tinta3); }
-.cfg-eti { font: 600 12px var(--mono); letter-spacing: 0.02em; padding: 3px 9px; border-radius: 7px; background: var(--neutro); color: var(--tinta2); }
+.cfg-eti { font: 600 12px var(--sans); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; padding: 3px 9px; border-radius: 7px; background: var(--neutro); color: var(--tinta2); }
 .cfg-eti.pelo-nome { background: var(--ultra-suave); color: var(--ultra-tinta, var(--ultra)); }
 .cfg-sessoes { display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; }
 .cfg-sessao { display: inline-flex; align-items: center; gap: 4px; border: 0; border-radius: 99px; padding: 4px 11px; background: var(--neutro); color: var(--tinta); font: 500 13px var(--sans); }

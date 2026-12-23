@@ -47,7 +47,7 @@ describe('as regras de UI (#447)', () => {
   });
 
   it('o número e o texto do app na Inter, nunca na mono (#635): a mono é só claquete, caminho e código', () => {
-    const DO_APP = ['.cfg-turno-h', '.cfg-turno-h .entrada-cad', '.cfg-teams-hora', '.cfg-teams-w-hora input', '.c-entrou', '.cfg-matriz-conta .cfg-papel-conta', '.cfg-num input', '.tour-prog', '.desfazer b', '.gantt-dia', '.gantt-semana', '.cu-tempo-da-chamada', '.sequencia-barra .posicao', '.estatisticas b', '.cfg-ilha', '.cfg-filtro b'];
+    const DO_APP = ['.cfg-turno-h', '.cfg-turno-h .entrada-cad', '.cfg-teams-hora', '.cfg-teams-w-hora input', '.c-entrou', '.cfg-matriz-conta .cfg-papel-conta', '.cfg-num input', '.tour-prog', '.desfazer b', '.gantt-dia', '.gantt-semana', '.cu-tempo-da-chamada', '.sequencia-barra .posicao', '.estatisticas b', '.cfg-ilha', '.cfg-filtro b', '.cfg-eti'];
     const regras = todos.filter((f) => f.nome.endsWith('.css')).flatMap((f) => [...semComentarios(f.conteudo, true).matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ seletor: m[1].trim(), corpo: m[2] })));
     const naMono = DO_APP.filter((s) => regras.some((r) => r.seletor === s && r.corpo.includes('var(--mono)')));
     expect(naMono).toEqual([]);
