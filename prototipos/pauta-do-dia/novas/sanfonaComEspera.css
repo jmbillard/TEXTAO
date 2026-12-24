@@ -1,0 +1,27 @@
+/* A sanfona com a espera da espiada (SanfonaComEspera.tsx). O anel fica em volta da conta do dia, fora dela: não cobre,
+   não empurra e não muda o tamanho de nada. */
+.pr-sanfona [class~='sanfona-cab'] { flex-wrap: nowrap; overflow: clip; overflow-clip-margin: 3px; }
+.pr-sanfona [class~='sanfona-rotulo'] { flex: none; white-space: nowrap; }
+.pr-conta-do-dia { position: relative; flex: none; display: inline-grid; min-width: 20px; height: 20px; }
+.pr-anel { position: absolute; left: -3px; top: -3px; width: calc(100% + 6px); height: calc(100% + 6px); overflow: visible; pointer-events: none; opacity: 0; transition: opacity var(--medio) var(--suave); }
+.pr-anel rect { x: 1px; y: 1px; width: calc(100% - 2px); height: calc(100% - 2px); rx: 12px; fill: none; stroke-width: 2; }
+.pr-anel-fundo { stroke: color-mix(in srgb, var(--tinta) 14%, transparent); }
+/* parado, o anel está aberto; interrompido, volta a abrir enquanto some */
+.pr-anel-conta { stroke: var(--tinta2); stroke-linecap: round; stroke-dasharray: 100 100; stroke-dashoffset: 100; transition: stroke-dashoffset var(--medio) var(--suave); }
+.pr-anel[data-fase] { opacity: 1; }
+.pr-anel[data-fase='conta'] .pr-anel-conta { animation: pr-anel-fecha var(--pr-espera) linear forwards; }
+.pr-anel[data-fase='volta'] .pr-anel-conta { animation: pr-anel-abre var(--pr-volta) linear forwards; }
+@keyframes pr-anel-fecha { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+@keyframes pr-anel-abre { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 100; } }
+
+.pr-espiada-nota { min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 12.5px/1.2 var(--sans); color: var(--tinta3); animation: pr-surge var(--medio) var(--suave) both; }
+
+/* o corpo já na largura final, revelado pelo dia que se alarga */
+.pr-medida { container-type: inline-size; animation: pr-surge var(--medio) var(--suave) both; }
+@keyframes pr-surge { from { opacity: 0; } }
+
+/* sem movimento, os dias trocam direto; o anel continua: é o relógio, não enfeite */
+@media (prefers-reduced-motion: reduce) {
+  .pr-anel[data-fase='conta'] .pr-anel-conta { animation-duration: var(--pr-espera) !important; }
+  .pr-anel[data-fase='volta'] .pr-anel-conta { animation-duration: var(--pr-volta) !important; }
+}

@@ -12,7 +12,7 @@
 .pr-claquete-direita > [class*='pa-bolinhas-da-arte']:last-child { margin-right: -2px; }
 .pr-claquete-direita > * { pointer-events: auto; }
 .pr-claquete-direita:empty { display: none; }
-.pr-claquete-producao { display: block; padding: 3px 0 4px 12px; font: 400 12px/1.4 var(--sans); color: var(--tinta3); overflow-wrap: anywhere; }
+.pr-claquete-producao { display: block; padding: 3px 0 4px 12px; font: 400 12px/17px var(--sans); color: var(--tinta3); overflow-wrap: anywhere; }
 .pr-claquete-producao b { font-weight: 600; color: var(--tinta2); }
 .pr-claquete-producao[data-etapa='produzindo'] b { color: var(--ultra-tinta); }
 .pr-claquete-producao[data-etapa='entregue'] b { color: var(--ok); }
@@ -20,3 +20,5 @@
 .pr-claquete [class*='balao-info-botao'] { position: absolute; top: 2px; right: 4px; width: 22px; height: 20px; z-index: 1; }
 .pr-claquete [class*='balao-info-texto'] { padding: 0 0 4px 12px; }
 .pr-claquete [class='campanhas'] { position: relative; z-index: 1; padding-left: 12px; }
+/* linhas de altura inteira: a bolinha cai no pixel, e as iniciais ficam no centro também a 1x */
+.pr-claquete [class*='pauta-nome-com-versoes'] { line-height: 18px; }
