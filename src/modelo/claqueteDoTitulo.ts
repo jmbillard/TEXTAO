@@ -5,6 +5,7 @@
 
    O resultado sai no formato das claquetes: KEY(COMPLEMENTO)D/M, ou KEY D/M sem complemento. Nenhuma lista diz em que
    parte da claquete a pessoa está, e a letra da chamada e a versão do roteiro nunca são propostas (vêm do versionamento). */
+import { diaEmSaoPaulo } from './saoPaulo.ts';
 import { estruturaDaClaquete } from './estruturaDaClaquete.ts';
 
 export interface AtracaoDoTitulo {
@@ -72,7 +73,7 @@ const comData = (base: string, d: string) => `${base}${base.endsWith(')') ? '' :
 const dia = (iso: string) => new Date(`${iso}T12:00:00Z`);
 const ddmm = (d: Date) => `${d.getUTCDate()}/${d.getUTCMonth() + 1}`;
 /** O dia (AAAA-MM-DD) de um instante, em Brasília. */
-const emBrasilia = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+const emBrasilia = (iso: string) => diaEmSaoPaulo(iso);
 const somarDias = (d: Date, n: number) => new Date(d.getTime() + n * 86_400_000);
 
 const atracaoPeloNome = (ctx: ContextoDoTitulo, nome: string) => ctx.atracoes.find((a) => plano(a.nome) === plano(nome));

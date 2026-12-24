@@ -4,11 +4,11 @@
    linha do tempo, a barra de cada peça (em índices de dia), as atrasadas do topo, os números da campanha, os grupos, a
    carga e a escolha de cada pessoa (nas preferências). O mesmo módulo serve ao servidor (a recusa da preferência) e ao
    navegador: só sintaxe que o Node apaga. */
+import { diaEmSaoPaulo } from './saoPaulo.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
 import { atrasou, ehDia, ehPrazo } from './prazo.ts';
 
 const DIA_MS = 86_400_000;
-const FUSO = 'America/Sao_Paulo';
 
 /* ---------- a escolha de cada pessoa ---------- */
 
@@ -41,7 +41,7 @@ export const ganttDe = (preferencias: Record<string, unknown> | undefined): Esco
 /* ---------- os dias ---------- */
 
 /** O dia (AAAA-MM-DD) de um instante, em São Paulo. */
-export const diaDe = (instante: string | number) => new Date(instante).toLocaleDateString('en-CA', { timeZone: FUSO });
+export const diaDe = (instante: string | number) => diaEmSaoPaulo(instante);
 /** O dia `n` dias depois (antes, com `n` negativo). */
 export const diaMais = (dia: string, n: number) => new Date(Date.parse(`${dia}T12:00:00Z`) + n * DIA_MS).toISOString().slice(0, 10);
 /** Quantos dias de `de` até `ate`. */

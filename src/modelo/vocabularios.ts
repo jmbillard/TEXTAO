@@ -1,6 +1,7 @@
 import { texto } from './texto.ts';
 import type { TipoPrograma } from './tipos';
 import type { RedatorVocab } from './redator';
+import { diaEmSaoPaulo } from './saoPaulo.ts';
 import { MARCA_TODAS, alternativa, palavrasDoFim, pracasRegistradas, reconhecerPraca, semPracaNoComeco, semPracaNoFim, type Praca } from './pracas.ts';
 import { atracaoPelaEstrutura, estruturaDaClaquete, type AtracaoComKeys, type AtracaoLida } from './estruturaDaClaquete.ts';
 
@@ -74,7 +75,7 @@ const RE_PERIODO = /(?<!\d)(?=((\d{1,2})([/ _.-])(\d{1,2})([ _]+(?:A|AT[EÉ])[ _
 export const JANELA_DA_DATA = { atras: 7, frente: 92 } as const;
 
 /** Hoje (AAAA-MM-DD) no relógio de Brasília. */
-export const hojeEmBrasilia = (agora = new Date()) => agora.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+export const hojeEmBrasilia = (agora = new Date()) => diaEmSaoPaulo(agora);
 
 const DIA_MS = 864e5;
 const msDoDia = (iso: string) => Date.parse(`${iso}T12:00:00Z`);

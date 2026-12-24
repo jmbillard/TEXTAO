@@ -11,6 +11,7 @@ import type { TurnoDaEscala } from './escala.ts';
 import { campanhasDasProducoes, type CampanhaDoCard } from './campanhas.ts';
 import { PARADAS, continua } from './frasePartida.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
+import { diaEmSaoPaulo, horaEmSaoPaulo } from './saoPaulo.ts';
 import { contaDasArtes } from './alteracoes.ts';
 import type { Etapa } from './producao.ts';
 import { chaveDaClaquete, chaveDaClaqueteNoPadrao, lerDataDaClaquete } from './vocabularios.ts';
@@ -131,17 +132,13 @@ export interface LeituraDaPauta {
   pessoas?: { nome: string; email: string; papel: string }[];
 }
 
-const FUSO = 'America/Sao_Paulo';
 const DIA_ISO = /^\d{4}-\d{2}-\d{2}$/;
 /** São Paulo não tem horário de verão desde 2019: a semana começa às 00:00 de -03:00. */
 const DESLOCAMENTO = '-03:00';
 
 const somarDias = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
-/** O dia (AAAA-MM-DD) de um instante, em São Paulo. */
-export const diaEmSaoPaulo = (instante: Date | number = Date.now()) => new Date(instante).toLocaleDateString('en-CA', { timeZone: FUSO });
-/** A hora ("09:05") de um instante, em São Paulo. */
-export const horaEmSaoPaulo = (instante: Date) => instante.toLocaleTimeString('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+export { diaEmSaoPaulo, horaEmSaoPaulo };
 /** O dia (AAAA-MM-DD) e a hora ("18:40") de um instante (ISO), em São Paulo. */
 export const diaEHoraEmSaoPaulo = (iso: string) => ({ dia: diaEmSaoPaulo(Date.parse(iso)), hora: horaEmSaoPaulo(new Date(iso)) });
 
