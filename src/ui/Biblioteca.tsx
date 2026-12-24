@@ -18,7 +18,7 @@ import type { AtracaoNova } from './pecasDosCadastros';
 import { SeloDaVersao, SufixoDaClaquete, versoesDoResumo } from './Apelido';
 import { nomeESeloNaTela } from '../modelo/versoesDoRoteiro';
 import { apelidoDaProducao, apelidoDoRoteiro, relerApelidos, useApelidos } from '../dados/apelidos';
-import { agruparPorDia, contaNaFila, LER_ANDAMENTO_MS, claqueteParaMostrar, eixoDaSemana, filaVisivel, inicioDaSemana, isoLocal, montarSemana, mudancasDaSemana, noTrello, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, periodoNaContagem, proximoParaRevisar as proximoDaFila, soAsPrioridades, type CardDaSemana, type CriterioDaAgenda, type EtapaDoCard, type GrupoDia, type PeDoCard } from './fila';
+import { agruparPorDia, contaNaFila, LER_ANDAMENTO_MS, claqueteParaMostrar, eixoDaSemana, filaVisivel, inicioDaSemana, isoLocal, montarSemana, mudancasDaSemana, noTrello, semDataAVista, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, periodoNaContagem, proximoParaRevisar as proximoDaFila, soAsPrioridades, type CardDaSemana, type CriterioDaAgenda, type EtapaDoCard, type GrupoDia, type PeDoCard } from './fila';
 import type { ContaDasArtes } from '../modelo/alteracoes';
 import { diaDeBrasilia, hojeEmSaoPaulo } from '../modelo/prazo';
 import { ProducaoAberta } from './ProducaoAberta';
@@ -636,7 +636,7 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
   // aviso com o desligar
   const filtro = useFiltroDasPrioridades();
   const doFiltro = filtro.ligado ? 'prioridades' : 'todos';
-  const agenda = filtro.ligado ? soAsPrioridades(s) : s;
+  const agenda = semDataAVista(filtro.ligado ? soAsPrioridades(s) : s, criterio, !!busca.trim());
   const dias = agenda.dias.map((d) => d.iso);
   // o card de exemplo do tour (o último passo aponta para ele) abre o dia dele, enquanto ninguém escolheu outro
   const doTour = agenda.dias.find((d) => d.cards.some((c) => ehDoTour(c.r.id)))?.iso;

@@ -278,6 +278,14 @@ async function sanfonaNaAgenda(navegador, url, conferir) {
         conferir(mesmasLarguras(caixas, await caixasDosDias(p)), rotulo('passar o mouse não muda a largura de nenhum dia'));
         await p.mouse.move(2, 2);
         await p.waitForTimeout(500);
+      }
+      // por exibição, o sem data não aparece; com um termo na lupa (o editor, que bate com todos), aparece
+      conferir((await p.locator('.secao-trello .sem-data').count()) === 0, rotulo('por exibição, sem a faixa do "sem data"'));
+      await p.keyboard.press('/');
+      await p.keyboard.type('Editora Fictícia', { delay: 10 });
+      await p.locator('.secao-trello .sem-data [data-card="agdsemdata1"]').waitFor({ timeout: 5000 });
+      await p.waitForTimeout(700);
+      if (!celular) {
         // o sem data embaixo: os cards na largura e na esquerda dos cards das colunas de cima
         const semData = await p.evaluate(() => [...document.querySelectorAll('.secao-trello .sem-data [data-card]')].map((c) => [Math.round(c.getBoundingClientRect().left), Math.round(c.getBoundingClientRect().width)]));
         const dasColunas = await p.evaluate(() => [...document.querySelectorAll('.secao-trello .sanfona-dia')].map((d) => d.querySelector('.card-semana[data-card]')).filter(Boolean).map((c) => [Math.round(c.getBoundingClientRect().left), Math.round(c.getBoundingClientRect().width)]));
@@ -294,6 +302,8 @@ async function sanfonaNaAgenda(navegador, url, conferir) {
       if (ana && ana.largura <= 142) conferir(ana.avatar === null, rotulo(`no minicard estreito, sem o designer (${JSON.stringify(ana)})`));
       else conferir(ana?.avatar?.texto === 'AA' && ana.avatar.tam === 18 && (ana.largura >= 280 ? ana.nome === 'Ana' : ana.nome === null), rotulo(`o designer no minicard: o avatar de 18 px com as iniciais${ana?.largura >= 280 ? ' e o primeiro nome' : ''} (${JSON.stringify(ana)})`));
       conferir(sem && sem.avatar === null && sem.nome === null, rotulo('o card sem designer não mostra nada no lugar do avatar'));
+      await p.keyboard.press('Escape');
+      await p.waitForTimeout(700);
 
       // o dia que passou sem nada fica sem texto; hoje e os que vêm, "nada ainda"
       await p.click('.secao-trello button[aria-label="Semana anterior"]');
@@ -324,7 +334,7 @@ async function sanfonaNaAgenda(navegador, url, conferir) {
       else conferir(caixas.length === 7 && caixas.every((d) => Math.abs(d.celula.esquerda - d.corpo.esquerda) <= 1 && Math.abs(d.celula.largura - d.corpo.largura) <= 1 && Math.abs(d.largura - caixas[0].largura) <= 1), rotulo('cada dia do seletor com a sua coluna logo abaixo, as 7 iguais'));
       const cards = await minicardsDaAgenda(p);
       const ruins = minicardsRuins(cards);
-      conferir(cards.length >= 5 && ruins.length === 0, rotulo(`os minicards inteiros, nada cortado (${cards.length}; ${JSON.stringify(ruins)})`));
+      conferir(cards.length >= (nome === 'Galaxy S24' ? 3 : 10) && ruins.length === 0, rotulo(`os minicards inteiros, nada cortado (${cards.length}; ${JSON.stringify(ruins)})`));
       conferir(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), rotulo('a página não rola para o lado'));
       conferir(erros.length === 0, rotulo(`nenhum erro na página${erros.length ? `: ${erros.join(' | ')}` : ''}`));
     } finally {
@@ -700,6 +710,7 @@ async function criterio(navegador, url, conferir) {
         return dia === 'sem data' ? dia : `${dia}${rel ? `, ${rel}` : ''}`;
       };
       const resumo = () => p.textContent('.secao-trello-conta');
+      conferir((await colunaDe('agdsemdata1')) === 'null' && !(await p.$('.secao-trello .sem-data')), rotulo('por exibição, o card sem data de exibição não aparece'));
       conferir((await ativa()) === 'exibicao' && (await colunaDe('agdhoje1')).endsWith(', hoje'), rotulo('abre por exibição, com o card de hoje em hoje'));
       const resumoExibicao = await resumo();
       conferir(/^\d+ cards/.test(resumoExibicao) && (await p.textContent('.secao-trello-conta .cfg-filtro b')) === '1', rotulo(`o resumo por exibição, com a pílula "prioridades 1" ("${resumoExibicao}")`));
@@ -733,6 +744,7 @@ async function criterio(navegador, url, conferir) {
       const colunas = await p.$$eval('.secao-trello .sanfona-dia[data-coluna-dia]', (cs) => cs.map((c) => c.dataset.colunaDia));
       conferir((await ativa()) === 'entrada' && colunas[6] === isoMais(0) && colunas[5] === isoMais(-1), rotulo('a seta ← leva para entrada, e a semana termina hoje'));
       conferir((await colunaDe('agdhoje3')).endsWith(', hoje') && (await colunaDe('agdhoje2')).endsWith(', ontem') && (await colunaDe('agdmais2a')) === 'sem data', rotulo('por entrada, cada card no dia em que entrou; o que já estava no Trello sem a entrada fica no "sem data"'));
+      conferir((await colunaDe('agdsemdata1')) === 'sem data', rotulo('por entrada, o card sem data de exibição continua à mão'));
       conferir(/^\d+ entraram/.test(await resumo()), rotulo(`o resumo por entrada ("${await resumo()}")`));
       conferir(await p.evaluate(() => document.activeElement?.dataset.criterio === 'entrada'), rotulo('o foco vai junto para a aba nova'));
 
@@ -744,6 +756,7 @@ async function criterio(navegador, url, conferir) {
       await p.click('.abas-criterio [data-criterio="exibicao"]');
       await p.waitForTimeout(900);
       conferir((await colunaDe('agdhoje1')).endsWith(', hoje'), rotulo('de volta por exibição, o card volta para hoje'));
+      conferir(!(await p.$('.secao-trello .sem-data')), rotulo('de volta por exibição, a faixa do "sem data" fecha'));
       conferir(erros.length === 0, rotulo(`nenhum erro na página${erros.length ? `: ${erros.join(' | ')}` : ''}`));
     } finally {
       await ctx.close();
@@ -1571,6 +1584,15 @@ async function buscaNaAgenda(navegador, url, conferir) {
     await p.keyboard.press('Escape');
     await p.waitForTimeout(700);
     conferir((await cards.count()) === antes, rotulo('o Esc limpa e a agenda volta inteira'));
+    // por exibição, o sem data só aparece para quem procura
+    await p.keyboard.press('/');
+    await p.keyboard.type('VT_INSTITUCIONAL', { delay: 10 });
+    const achado = p.locator('.secao-trello .sem-data [data-card="agdsemdata2"]');
+    await achado.waitFor({ timeout: 5000 });
+    conferir((await achado.count()) === 1, rotulo('a lupa acha o card sem data de exibição'));
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(700);
+    conferir((await p.locator('.secao-trello .sem-data').count()) === 0, rotulo('sem o termo, o sem data sai de novo'));
     conferir(erros.length === 0, rotulo(`nenhum erro na página${erros.length ? `: ${erros.join(' | ')}` : ''}`));
   } finally {
     await ctx.close();

@@ -344,6 +344,12 @@ export function soAsPrioridades<T extends Pick<Semana, 'dias' | 'semData' | 'ant
   };
 }
 
+/** O "sem data" à vista: por exibição, nenhum (esses cards só se acumulavam ali; continuam à mão por entrada e por
+    entrega), menos na busca da lupa, em que quem procura tem de achar. */
+export function semDataAVista<T extends Pick<Semana, 'semData'>>(agenda: T, criterio: CriterioDaAgenda, buscando: boolean): T {
+  return criterio === 'exibicao' && !buscando ? { ...agenda, semData: [] } : agenda;
+}
+
 /* ---------- No Trello: o topo que conta (no celular e no computador) ---------- */
 
 /** A curva do contador: rápido no começo e devagar no fim, perto da --suave dos estilos. */
