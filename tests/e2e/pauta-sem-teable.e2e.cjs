@@ -527,6 +527,12 @@ async function outraPessoa(navegador, url, api, db) {
   await cel.p.waitForTimeout(400);
   const caixa = await jaEsta(cel.p).boundingBox();
   assert.ok(caixa.y >= 0 && caixa.y + caixa.height <= 844, `o aviso fora da tela: ${caixa.y}`);
+  // sem o "Desfazer", o × vai para a ponta: a mesma margem do texto à esquerda
+  const margens = await jaEsta(cel.p).evaluate((c) => {
+    const { left, right } = c.getBoundingClientRect();
+    return [c.querySelector('.desfazer-texto').getBoundingClientRect().left - left, right - c.querySelector('.desfazer-fechar svg').getBoundingClientRect().right];
+  });
+  assert.ok(Math.abs(margens[0] - margens[1]) <= 1.5, `o × fora da ponta: ${margens.map(Math.round)}`);
   await cel.ctx.close();
 }
 
