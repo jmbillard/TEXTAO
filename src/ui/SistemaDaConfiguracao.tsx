@@ -1,13 +1,13 @@
 import { ehDemonstracao } from '../dados/demonstracao';
 import { RecomecarADemo } from './RecomecarADemo';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { lerBasesDoTeable, lerQuadrosDoTrello, trocarConexao, type ConexoesDaConfiguracao, type SecoesDaConfiguracao } from '../dados/armazenamento';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { conectoresLidos } from '../modelo/conectores';
 import { TABELAS_DO_TEABLE } from '../modelo/tabelasDoTeable';
 import { ChaveDaVirada } from './ViradaDaConfiguracao';
-import { CargaDasProducoes, resumoDaCarga } from './CargaDasProducoes';
-import type { AvisoDoTrelloNoSistema, ContagemDasProducoes, CopiaDosCadastros } from '../dados/armazenamento';
+import { CargaDasProducoes, resumoDaCarga, temCorpoDaCarga, useCargaDasProducoes } from './CargaDasProducoes';
+import type { AvisoDoTrelloNoSistema, CopiaDosCadastros } from '../dados/armazenamento';
 import { SenhaDaRede } from './SenhaDaRede';
 import { EstadoDoBanco, TamanhosDoBancoNaTela, resumoDoBanco } from './BancoDaConfiguracao';
 import { Icone, LogoDoTrello } from './icones';
@@ -375,16 +375,15 @@ function AndamentoCurto({ abrir }: { abrir: () => void }) {
 
 /** A carga das Produções (#375): começar do zero pelo Teable, só com o PROMeiro vazio. */
 function ProducoesCurto({ podeMudar }: { podeMudar: boolean }) {
-  const [estado, setEstado] = useState<{ c: ContagemDasProducoes | null; falha: string }>({ c: null, falha: '' });
-  const mudou = useCallback((c: ContagemDasProducoes | null, falha: string) => setEstado((e) => ({ c: c ?? e.c, falha })), []);
+  const carga = useCargaDasProducoes();
   return (
     <SecaoDaConfiguracao id="cfg-producoes" icone="producao"
       titulo="Carga das Produções"
       ajuda="A carga lê a produção da arte inteira do Teable e faz uma Produção por linha. Serve só para começar do zero: com Produções guardadas, quem as mantém em dia é o aviso do Trello, e a carga não roda."
-      cor={estado.c && !estado.c.ligado ? 'falta' : 'ok'}
-      resumo={resumoDaCarga(estado.c, estado.falha)}
+      cor={carga.contagem && !carga.contagem.ligado ? 'falta' : 'ok'}
+      resumo={resumoDaCarga(carga.contagem, carga.falha)}
     >
-      <CargaDasProducoes mudou={mudou} podeMudar={podeMudar} />
+      {temCorpoDaCarga(carga, podeMudar) && <CargaDasProducoes carga={carga} podeMudar={podeMudar} />}
     </SecaoDaConfiguracao>
   );
 }
