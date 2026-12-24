@@ -106,6 +106,13 @@ describe('o Enviar do Roteiro escrito no PROMeiro (#194)', () => {
     const naFila = await fila();
     expect(naFila.some((x) => x.id === 'escrito-envio-1')).toBe(false);
     expect(naFila.find((x) => x.id === 'envio-brasa-1')).toMatchObject({ escritoDe: 'escrito-envio-1', meta: { claquete: 'BRASA 21/11 (A)', status: 'revisao', editor: 'Caio Brandão', revisar: [] }, nArtes: 2 });
+    // o topo conta a fila só pelos que ainda não têm card
+    const semCard = async () => ((await (await davi('/api/roteiros?soSemCard=1')).json()) as { id: string }[]).map((r) => r.id);
+    expect(await semCard()).toContain('envio-brasa-1');
+    db.prepare("INSERT INTO envios (roteiro_id, estado, em, por_nome) VALUES ('envio-brasa-1', 'enviado', '2099-01-01', 'Davi')").run();
+    expect(await semCard()).not.toContain('envio-brasa-1');
+    expect((await fila()).some((x) => x.id === 'envio-brasa-1')).toBe(true);
+    db.prepare("DELETE FROM envios WHERE roteiro_id = 'envio-brasa-1'").run();
     const copia = await ler(davi, 'envio-brasa-1');
     expect(copia).toMatchObject({ origem: 'escrito no PROMeiro', escritoDe: 'escrito-envio-1' });
     expect(copia.escrito).toBeUndefined();

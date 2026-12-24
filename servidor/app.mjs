@@ -2548,8 +2548,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   };
 
   /** Os roteiros que esta pessoa vê, como a fila os recebe (o mesmo para "meus roteiros", #101). Com `escritos`, os
-      Roteiros escritos no PROMeiro que ela lê (#189), no mesmo formato, com o estado e se ela escreve neles. */
-  const resumosPara = (eu, { escritos = false } = {}) => {
+      Roteiros escritos no PROMeiro que ela lê (#189), no mesmo formato, com o estado e se ela escreve neles. Com
+      `soSemCard`, só os que ainda não foram ao Trello (o que a Fila conta sai deles). */
+  const resumosPara = (eu, { escritos = false, soSemCard = false } = {}) => {
     // cada roteiro na Claquete dele (#492) antes de ler os apelidos
     claquetes.acertar();
     const forte = escritos ? coordenaOuAdministra(eu) : false;
@@ -2564,7 +2565,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const etapa = producoes.doRoteiro({ roteiro: l.id, card: l.envio_card })?.etapa;
       return ['entrada', 'produzindo', 'entregue'].includes(etapa) ? { etapaDaProducao: etapa } : {};
     };
-    return linhasPara(eu, { escritos }).filter((l) => !escritos || !emBrancoAinda(l)).map((l) => {
+    const temCard = (l) => l.envio_estado === 'enviado' || l.envio_estado === 'duplicado';
+    return linhasPara(eu, { escritos }).filter((l) => (!escritos || !emBrancoAinda(l)) && !(soSemCard && temCard(l))).map((l) => {
       const meta = JSON.parse(l.meta);
       const lidas = l.versoes_lidas ? JSON.parse(l.versoes_lidas) : [];
       const planilha = planilhaDe(String(meta?.claquete ?? ''));
@@ -4561,9 +4563,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // #425: também os de que a pessoa é redatora sem ser a autora: a convidada que escreve e quem já mandou para aprovação
     const mandou = area === 'redator' ? aprovacao.mandadosPor(eu.email) : new Set();
     const meusEscritos = escritos.filter((r) => r.meu || (r.convidado && r.podeEditar) || mandou.has(r.id));
-    const daFila = nome ? dosMeusRoteiros(resumosPara(eu), area, nome) : [];
+    const todos = resumosPara(eu);
+    const daFila = nome ? dosMeusRoteiros(todos, area, nome) : [];
     // o último envio de um Roteiro que a pessoa escreveu (#194) é dela no Redator, também sem o cadastro de redator
-    if (area === 'redator') for (const r of resumosPara(eu)) if (r.escritoDe && r.meu && !daFila.some((x) => x.id === r.id)) daFila.push(r);
+    if (area === 'redator') for (const r of todos) if (r.escritoDe && r.meu && !daFila.some((x) => x.id === r.id)) daFila.push(r);
     // o último envio abre o escrito (#194): ele leva a bolinha dos avisos do escrito, os comentários e as sugestões
     // da revisão (#196) que chegaram depois do Enviar
     const avisosDosEscritos = area === 'redator' && daFila.some((r) => r.escritoDe) ? comentarios.naoVistos(eu.email) : {};
@@ -8293,11 +8296,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
 
     if (!id) {
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
-      return json(
-        res,
-        200,
-        resumosPara(eu),
-      );
+      // o topo de toda tela conta a fila a cada minuto: pede só os sem card, uma fração da lista
+      return json(res, 200, resumosPara(eu, { soSemCard: new URL(req.url, 'http://x').searchParams.get('soSemCard') === '1' }));
     }
     if (!ID_VALIDO.test(id)) return json(res, 400, { erro: 'Identificador inválido.' });
     const { linha: atual, meu, editar: podeEditar, ler: podeLer } = acesso(id, eu);
