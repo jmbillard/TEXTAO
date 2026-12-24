@@ -1,0 +1,3 @@
+/* o que só dá os dados não leva a marca de peça nova */
+.pr-peca-nova[data-peca-nova='servidor de mentira'], .pr-peca-nova[data-peca-nova='a Pauta proposta'] { outline: 0; }
+.pr-peca-nova[data-peca-nova='servidor de mentira'] > .pr-peca-nova-selo, .pr-peca-nova[data-peca-nova='a Pauta proposta'] > .pr-peca-nova-selo { display: none; }

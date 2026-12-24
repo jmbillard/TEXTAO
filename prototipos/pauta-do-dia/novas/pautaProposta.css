@@ -1,0 +1,41 @@
+/* A tela da Pauta proposta: só a disposição; as peças trazem o desenho delas. */
+.pr-cabeca { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 14px 24px; margin: 0; }
+.pr-controles { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; }
+.pr-lendo { margin: 0; font: 400 14px/1.4 var(--sans); color: var(--tinta3); }
+.pr-sobre-a-leitura > p { margin: 0 0 12px; }
+.pr-resumo { font-variant-numeric: tabular-nums; }
+@media (max-width: 700px) { .pr-resumo { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; } }
+.pr-resumo b { font-weight: 500; color: var(--falta); }
+.pr-do-dia-em-cima { display: flex; flex-direction: column; gap: 12px; margin-top: 20px; }
+.pr-do-dia-em-cima:empty { display: none; }
+
+/* o dia aberto: o recado de ponta a ponta; embaixo, os turnos e a lateral */
+.pr-dia { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 4px; }
+.pr-dia-colunas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; min-width: 0; }
+@container (min-width: 560px) { .pr-dia-colunas:has(> .pr-lateral) { grid-template-columns: minmax(0, 1fr) 212px; } .pr-lateral { position: sticky; top: 0; } }
+.pr-turnos { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.pr-lateral { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.pr-designers { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.pr-designers > h3 { margin: 0; padding: 0 2px; }
+.pr-vazio { padding: 2px 0; }
+.pr-vazio-do-cartao { padding: 14px var(--pr-recuo); }
+.pr-dia-vazio { margin: 0; padding: 16px; font: 500 14px/1.4 var(--sans); color: var(--tinta3); }
+.pr-ausentes { margin: 0; padding: 0 var(--pr-recuo) 4px; font: 400 13px/1.45 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
+.pr-ausentes b { margin-right: 4px; font-weight: 600; color: var(--tinta3); }
+.pr-claquete-no-cartao { padding: var(--pr-vao) var(--pr-recuo); }
+
+/* a segunda opção da lateral: um card por claquete */
+.pr-por-claquete { display: flex; flex-direction: column; gap: 6px; }
+.pr-por-claquete + .pr-por-claquete { margin-top: 6px; }
+.pr-por-claquete-quem { padding: 0 2px; font: 600 13px/1.3 var(--sans); color: var(--tinta); overflow-wrap: anywhere; }
+.pr-card-da-claquete { padding: 9px 12px; border: 1px solid var(--regua); border-radius: 10px; background: var(--cartao); box-shadow: var(--sombra-leve); }
+.pr-card-da-claquete .pr-fina { grid-template-columns: 6px minmax(0, 1fr); }
+
+/* os achados da busca: um cartão por dia */
+.pr-achados { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; }
+.pr-achados-topo { margin: 0; font: 400 13.5px/1.4 var(--sans); color: var(--tinta2); }
+.pr-achados-topo b { font-weight: 600; color: var(--tinta); }
+.pr-achados-dias { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; align-items: start; }
+.pr-achado-editor { display: block; margin-bottom: 4px; font: 500 12px/1.3 var(--sans); color: var(--tinta3); }
+.pr-para-escalar { margin: 20px 0 0; }
+.pr-para-escalar [class*='coluna-itens'] { grid-template-columns: repeat(auto-fill, minmax(min(100%, 256px), 1fr)); }
