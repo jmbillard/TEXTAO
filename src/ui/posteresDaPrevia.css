@@ -1,6 +1,7 @@
 /* Os pôsteres das prévias na seção Filmes da Configuração: a prévia do pacote numa grade de miniaturas. O filme que
    troca de pôster vai no fundo levemente tingido e no texto ("troca"), nunca numa faixa na borda. */
 .cfg-posteres { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--regua); display: grid; gap: 10px; }
+.cfg-posteres-previa { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .cfg-posteres-topo { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
 .cfg-posteres-topo > span { display: grid; gap: 2px; min-width: 0; flex: 1 1 260px; font: 500 14px var(--sans); color: var(--tinta); }
 .cfg-posteres-resumo { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }

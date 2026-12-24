@@ -930,6 +930,8 @@ async function posteresDaPrevia(navegador, url, app, tema) {
   assert.deepEqual(await textos(bloco.locator('.cfg-posteres-nome')), ['O Céu Azul']);
   await bloco.getByLabel('Buscar filme no pacote').fill('');
   await semRolagemDeLado(p, `pôsteres ${nome}, prévia`);
+  const vaos = await bloco.locator('.cfg-posteres-previa').evaluate((b) => [...b.children].slice(1).map((c, i) => Math.round(c.getBoundingClientRect().top - b.children[i].getBoundingClientRect().bottom)));
+  assert.ok(vaos.every((v) => v >= 10), `pôsteres ${nome}: as partes da prévia separadas (${vaos.join(', ')} px)`);
   await bloco.scrollIntoViewIfNeeded();
   await capturar(p, `35-filmes-posteres-previa-${nome}`);
   await bloco.locator('.botao.primario', { hasText: 'Gravar 3 pôsteres' }).click();
