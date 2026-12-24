@@ -590,7 +590,6 @@ const CAMINHOS_DA_FICHA = {
   },
   conhecidos: ['\\\\servidor-ficticio\\PROMO\\PROJETOS\\VEM PRO SHOW'],
   contexto: { atracao: 'Noite de Gala', tipo: 'Shows', claquete: 'NOITE GALA 24/12', praca: 'RJ' },
-  trocarPraca: nada,
 };
 /** O caminho na Vitrine: gravar espera um pouco e sempre grava. */
 const gravarCaminhoNaVitrine = async () => (await gravarNaVitrine(''), true);

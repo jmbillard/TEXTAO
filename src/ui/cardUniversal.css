@@ -385,12 +385,10 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cdc-subpasta-nova:focus-within .cdc-subpasta-dica { opacity: 0.7; }
 
 /* os Caminhos da ficha da atração (`CaminhosDaAtracao`): o caminho inteiro, que quebra depois do separador (o espaço de
-   largura zero dá ao "\" a mesma quebra do "/"); a praça das bases no cabeçalho; as subpastas e a regra dentro da caixa */
+   largura zero dá ao "\" a mesma quebra do "/"); as subpastas e a regra dentro da caixa */
 .cdc-inteiro .cdc-sep::after { content: '\200B'; }
-.cdc-inteiro .cdc-cabeca { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'rotulo escolha acoes'; }
-.cdc-inteiro .cdc-cabeca > .segmento { grid-area: escolha; }
 .cdc-sem-caminho { grid-area: texto; margin: 0; font-size: 12.5px; color: var(--tinta3); }
-.cdc-inteiro:not(.cda-base) > :is(.cdc-texto, .cdc-sem-caminho) { margin-top: 4px; }
+.cdc-inteiro > :is(.cdc-texto, .cdc-sem-caminho) { margin-top: 4px; }
 .cdc-inteiro > .cfg-nota { margin-top: 4px; }
 .cdc-subpastas-dentro { display: grid; gap: 6px; }
 .cdc-subpastas-dentro .cdc-subpasta { padding-right: 0; }

@@ -14,6 +14,7 @@ import {
   lerRegrasDaAtracao,
   lerSemCadastro,
   lerTotaisDoAcervo,
+  minhasPracasNoPapel,
   mudarAcervo,
   mudarAtracao,
   pode as poder,
@@ -36,7 +37,7 @@ import { SEM_CATEGORIA, areaDaPasta, camposQuePodeMudar, conflitosDasKeys, conta
 import { buscarNoBancoDeAtracoes, linhaDaAtracao } from '../modelo/bancoDeAtracoes';
 import { compartilhamentosDasPastas, raizesPorCompartilhamento } from '../modelo/pastasDasAtracoes';
 import { nosDoisSistemas } from '../modelo/caminhosDaArte';
-import { pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
+import { pracasRegistradas, siglasDasPracas, unicaPraca } from '../modelo/pracas';
 import { Dobra } from './ArtesQueRecolhem';
 import { CapaDoBanco, GradeDoBanco, ItemDoBanco } from './GradeDoBanco';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
@@ -1021,7 +1022,6 @@ export function FichaDaAtracao({
 }) {
   const [nome, setNome] = useState(a.nome);
   useEffect(() => setNome(a.nome), [a.nome]);
-  const [praca, setPraca] = useState<'RJ' | 'SP'>('RJ');
   const [indo, setIndo] = useState(false);
   const [verAcervo, setVerAcervo] = useState(comOAcervo);
   const [acervo, setAcervo] = useState<{ acervo: AcervoDaFicha | null; falha: string }>({ acervo: null, falha: '' });
@@ -1111,7 +1111,8 @@ export function FichaDaAtracao({
   const exemplo = `${a.keys[0]?.key ?? comoKey(a.nome)} ${hojeNaClaquete()}`;
   // os tokens dos caminhos (#244): a atração aberta e a claquete de exemplo; as referências do autocompletar são os
   // caminhos que o PROMeiro já conhece (os das atrações, a regra das bases e os projetos que o Padeiro registrou)
-  const contexto: ContextoDosTokens = { atracao: a.nome, tipo: a.categoria, claquete: exemplo, praca };
+  // a pasta das bases é a da praça de quem olha: só quem tem apenas a SP vê a EDIT SP
+  const contexto: ContextoDosTokens = { atracao: a.nome, tipo: a.categoria, claquete: exemplo, praca: unicaPraca(minhasPracasNoPapel()) ?? 'RJ' };
   const conhecidos = useMemo(() => [...dados.atracoes.flatMap((x) => Object.values(x.caminhos ?? {})), ...(dados.pastasDoPadeiro ?? []), REGRA_DAS_BASES], [dados]);
   const editarAsPastas = Object.fromEntries(
     PASTAS_DA_FICHA.flatMap((p) => {
@@ -1197,7 +1198,6 @@ export function FichaDaAtracao({
           pastas={{ ...pastasDaAtracao(a.caminhos), ...pastasIndo, subpastas: a.subpastas }}
           conhecidos={conhecidos}
           contexto={contexto}
-          trocarPraca={setPraca}
           nota={
             <p className="cfg-nota">
               A regra: <CaminhoEmPilulas padrao={REGRA_DAS_BASES} />. Os tokens são os mesmos do Padeiro. O PROMeiro mostra o caminho para copiar, na Pauta e no card da Produção; não cria pastas. As antigas ficam como estão.

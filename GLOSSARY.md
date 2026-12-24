@@ -857,8 +857,8 @@ claquete decide EDIT SP (a SP) ou EDIT RJ (as outras); a categoria e a atração
 maiúsculas, sem acento); a claquete, sem o que o Windows recusa (a barra da data vira hífen) e sem o **código das
 versões** (#233: igual em todo lugar), mas com o complemento (#448: `GALA 6-12 (MAKING MAES)`).
 O PROMeiro mostra o caminho certo para copiar, em "Bases da edição", na
-**card aberto universal** ("Bases · EDIT RJ": o editor põe, o designer pega) e um exemplo nos Caminhos da ficha da atração, com a troca
-EDIT RJ / EDIT SP; não cria pastas, e as antigas ficam como estão. Das **pastas por área** da atração, é a da edição, e o design
+**card aberto universal** ("Bases · EDIT RJ": o editor põe, o designer pega) e um exemplo nos Caminhos da ficha da atração
+(na pasta da praça de quem olha: EDIT SP para quem só tem a SP); não cria pastas, e as antigas ficam como estão. Das **pastas por área** da atração, é a da edição, e o design
 acessa: o Projeto é só do design, o Output do design e da edição, e cada área muda só as dela.
 _Evitar_: pasta da edição (sozinho), material, bruto
 

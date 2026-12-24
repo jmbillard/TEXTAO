@@ -3141,22 +3141,21 @@ async function atracoes(navegador, url, tema) {
     assert.deepEqual(await p.locator('.cfg-ta-linha').evaluateAll((l) => l.map((x) => x.dataset.atracao)), ['Festival das Luzes']);
     await p.locator('.cfg-filtro', { hasText: 'Todas' }).click();
 
-    // a ficha: a base da edição de exemplo, EDIT RJ e EDIT SP
+    // a ficha: a base da edição de exemplo, em EDIT RJ (quem olha tem todas as praças)
     await linha(p, 'A Dona do Sítio').click();
     await ficha(p).waitFor();
     await p.waitForTimeout(400);
     // os Caminhos, com o título, a ordem e os nomes do card: um campo por caminho, com o caminho inteiro
     const caminhos = ficha(p).locator('.cu-secao[data-secao="caminhos"]');
     assert.equal((await caminhos.locator('h3').textContent()).trim(), 'Caminhos');
-    assert.deepEqual(await textos(caminhos.locator('.cda-caminho .cda-rotulo')), ['Bases', 'Saída da arte', 'Projeto']);
+    assert.deepEqual(await textos(caminhos.locator('.cda-caminho .cda-rotulo')), ['Bases · EDIT RJ', 'Saída da arte', 'Projeto']);
     assert.equal(await caminhos.locator('.entrada-cad').count(), 0, 'nenhum campo de digitar aberto ao lado do caminho');
     assert.equal(await caminhos.locator('[data-caminho="base"] .cdc-editar').count(), 0, 'as bases saem da regra');
     // a regra das bases com os tokens do Padeiro (#244): a atração como o Padeiro escreve a pasta, sem acento
     assert.equal(await base(p), `EDIT RJ\\NOVELA\\A DONA DO SITIO\\DONASITIO ${dm}`);
     assert.deepEqual(await textos(ficha(p).locator('[data-caminho="base"] .caminho-em-pilulas .pilula-token')), ['{edit}', '{categoria}', '{atracao}', '{claquete}']);
     assert.match(await ficha(p).locator('.key', { hasText: 'DONA ·' }).textContent(), /também em Dona da Casa/);
-    await ficha(p).locator('.bde-praca button', { hasText: 'EDIT SP' }).click();
-    assert.match(await base(p), /^EDIT SP\\/);
+    assert.equal(await caminhos.locator('[data-caminho="base"] button').count(), 1, 'nas bases, só o copiar');
     await capturar(p, `96-atracao-ficha-${nome}`);
     // a pasta do projeto: o campo da área, gravado no Teable (só nos campos da atração)
     const doProjeto = caminhos.locator('[data-caminho="projeto"]');
@@ -3379,6 +3378,7 @@ async function atracoes(navegador, url, tema) {
   }
   // a edição (o Editor): o Output é dela, o Projeto não
   await fetch(new URL('/api/configuracao/pessoas', url), { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'papel', email: EDITORA, papel: 'editor' }) }).then(async (r) => assert.equal(r.status, 200, await r.text()));
+  await comoAdmin(url, { acao: 'pracas', email: EDITORA, pracas: ['SP'] });
   await fetch(new URL('/api/eu/tour', url), { method: 'POST', headers: { 'cf-access-authenticated-user-email': EDITORA } });
   {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1280, height: 900 }, colorScheme: tema }, { email: EDITORA, hash: '#/configuracao/atracoes' });
@@ -3390,10 +3390,14 @@ async function atracoes(navegador, url, tema) {
     await ficha(p).waitFor();
     assert.equal(await ficha(p).locator('[data-caminho="projeto"] .cdc-editar').count(), 0, 'o Projeto é do design');
     assert.equal(await ficha(p).locator('[data-caminho="saida"] :is(.cdc-editar, .cdc-mais)').count(), 2, 'a saída é da edição também');
+    // a praça de quem olha decide a pasta das bases: quem só tem a SP vê a EDIT SP
+    assert.equal((await ficha(p).locator('[data-caminho="base"] .cda-rotulo').textContent()).trim(), 'Bases · EDIT SP');
+    assert.match(await base(p), /^EDIT SP\\/);
     await capturar(p, `99-atracao-ficha-editor-${nome}`);
     assert.deepEqual(erros, [], `atrações do editor ${nome}: erros na página`);
     await ctx.close();
   }
+  await comoAdmin(url, { acao: 'pracas', email: EDITORA, pracas: null });
   // no celular: só consulta, sem rolar para o lado
   {
     const { ctx, p, erros } = await abrir(navegador, url, { ...(({ deviceScaleFactor, ...x }) => (void deviceScaleFactor, x))(devices['iPhone 13']), colorScheme: tema }, { hash: '#/configuracao/atracoes' });

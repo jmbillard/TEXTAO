@@ -40,7 +40,7 @@ async function montar(sistema: 'win' | 'mac', props: Record<string, unknown> = {
   vi.resetModules();
   const { CaminhosDaAtracao } = await import('../src/ui/CaminhosDaArte');
   const desenhar = (mais: Record<string, unknown> = {}) =>
-    act(async () => raiz.render(createElement(CaminhosDaAtracao, { pastas: { projeto: SEM_SERVIDOR, saida: '/Volumes/ENTREGA/SAIDA/GALA' }, conhecidos: DAS_OUTRAS, contexto, trocarPraca: () => {}, ...props, ...mais })));
+    act(async () => raiz.render(createElement(CaminhosDaAtracao, { pastas: { projeto: SEM_SERVIDOR, saida: '/Volumes/ENTREGA/SAIDA/GALA' }, conhecidos: DAS_OUTRAS, contexto, ...props, ...mais })));
   await desenhar();
   return desenhar;
 }
@@ -59,7 +59,7 @@ const tecla = (e: Element, key: string) => act(async () => void e.dispatchEvent(
 describe('os Caminhos da ficha da atração', () => {
   it('um campo por caminho, na ordem e com os nomes do card, com o caminho inteiro e a última pasta em destaque', async () => {
     await montar('mac');
-    expect([...caixa.querySelectorAll('.cda-caminho')].map((e) => [e.getAttribute('data-caminho'), e.querySelector('.cda-rotulo')!.textContent])).toEqual([['base', 'Bases'], ['saida', 'Saída da arte'], ['projeto', 'Projeto']]);
+    expect([...caixa.querySelectorAll('.cda-caminho')].map((e) => [e.getAttribute('data-caminho'), e.querySelector('.cda-rotulo')!.textContent])).toEqual([['base', 'Bases · EDIT RJ'], ['saida', 'Saída da arte'], ['projeto', 'Projeto']]);
     expect(texto('projeto')).toBe(NO_MAC);
     expect(caixa.querySelector('.cdc-reticencias, .cdc-medida')).toBeNull();
     expect(campo('projeto').querySelector('.cdc-fim')!.textContent).toBe('01PROJETOS');
@@ -163,15 +163,18 @@ describe('os Caminhos da ficha da atração', () => {
     expect(gravar.mock.calls).toEqual([['/Volumes/COFRE/NOVA']]);
   });
 
-  it('quem não muda uma área não vê o lápis nem o "+" dela; as Bases saem da regra e só trocam a praça', async () => {
-    const trocarPraca = vi.fn();
-    await montar('win', { trocarPraca, editar: { projeto: { valor: SEM_SERVIDOR, gravar: () => {}, referencias: [] } } });
+  it('quem não muda uma área não vê o lápis nem o "+" dela; as Bases saem da regra, na pasta da praça, só com o copiar', async () => {
+    const desenhar = await montar('win', { editar: { projeto: { valor: SEM_SERVIDOR, gravar: () => {}, referencias: [] } } });
     expect(lapis('projeto')).not.toBeNull();
     expect(lapis('saida')).toBeNull();
     expect(lapis('base')).toBeNull();
     expect(caixa.querySelector('.cdc-mais')).toBeNull();
     expect(texto('base')).toBe('EDIT RJ\\VARIEDADES\\NOITE DE GALA\\NOITE GALA 24-12');
-    await clicar([...campo('base').querySelectorAll('[role="radio"]')].find((b) => b.textContent === 'EDIT SP'));
-    expect(trocarPraca).toHaveBeenCalledWith('SP');
+    expect(campo('base').querySelectorAll('button')).toHaveLength(1);
+    await clicar(campo('base').querySelector('.copiar-caminho-icone'));
+    expect(copiado).toBe('EDIT RJ\\VARIEDADES\\NOITE DE GALA\\NOITE GALA 24-12');
+    await desenhar({ contexto: { ...contexto, praca: 'SP' } });
+    expect(campo('base').querySelector('.cda-rotulo')!.textContent).toBe('Bases · EDIT SP');
+    expect(texto('base')).toBe('EDIT SP\\VARIEDADES\\NOITE DE GALA\\NOITE GALA 24-12');
   });
 });

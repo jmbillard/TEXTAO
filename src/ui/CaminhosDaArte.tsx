@@ -373,7 +373,7 @@ function useAlturaQueDesliza(caixa: RefObject<HTMLElement | null>, ligada: boole
     abre o campo de caminho no lugar; com `ajustado`, a marca discreta e o "voltar ao da atração" (o "voltar ao do
     filme", com `de` 'filme', #304). Com `inteiro` (a ficha da atração), o caminho não abrevia: quebra em linhas, no texto e
     no campo, e a caixa desliza até a altura nova. */
-function CaminhoEmPartes({ tipo, rotulo, partes, texto, sistema, ordem, novo, semPasta, editar, ajustado = false, voltar, de, vazio = false, mais, onde = 'só neste card', marca, inteiro = false, escolha, children }: { inteiro?: boolean; /** o que se escolhe no cabeçalho, antes dos ícones (a praça das bases) */ escolha?: ReactNode; /** o que vai embaixo do caminho, dentro da caixa (as subpastas, a regra das bases) */ children?: ReactNode; /** #408: o "+" logo depois do rótulo (a subpasta nova, na saída da arte) */ mais?: { nome: string; abrir: () => void }; /** #518: o asterisco depois do rótulo, com o porquê na Dica */ marca?: string; /** #518: onde a edição vale, no nome do lápis */ onde?: string; tipo: 'base' | 'saida' | 'projeto'; rotulo: string; partes: ParteDoCaminho[]; texto: string; sistema: Sistema; ordem: number; novo: boolean; /** #294: sem regra (sem atração nem filme) e nada digitado: o campo vazio (aberto, com `editar`) */ vazio?: boolean; /** a atração ligada não tem esta pasta no cadastro: o aviso no lugar do caminho (#241) */ semPasta?: { de: OrigemDasPastas; pasta: string }; editar?: EditarOCaminho; ajustado?: boolean; voltar?: () => void; de?: OrigemDasPastas }) {
+function CaminhoEmPartes({ tipo, rotulo, partes, texto, sistema, ordem, novo, semPasta, editar, ajustado = false, voltar, de, vazio = false, mais, onde = 'só neste card', marca, inteiro = false, children }: { inteiro?: boolean; /** o que vai embaixo do caminho, dentro da caixa (as subpastas, a regra das bases) */ children?: ReactNode; /** #408: o "+" logo depois do rótulo (a subpasta nova, na saída da arte) */ mais?: { nome: string; abrir: () => void }; /** #518: o asterisco depois do rótulo, com o porquê na Dica */ marca?: string; /** #518: onde a edição vale, no nome do lápis */ onde?: string; tipo: 'base' | 'saida' | 'projeto'; rotulo: string; partes: ParteDoCaminho[]; texto: string; sistema: Sistema; ordem: number; novo: boolean; /** #294: sem regra (sem atração nem filme) e nada digitado: o campo vazio (aberto, com `editar`) */ vazio?: boolean; /** a atração ligada não tem esta pasta no cadastro: o aviso no lugar do caminho (#241) */ semPasta?: { de: OrigemDasPastas; pasta: string }; editar?: EditarOCaminho; ajustado?: boolean; voltar?: () => void; de?: OrigemDasPastas }) {
   const sep = sistema === 'mac' ? '/' : '\\';
   const [editando, setEditando] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);
@@ -392,7 +392,6 @@ function CaminhoEmPartes({ tipo, rotulo, partes, texto, sistema, ordem, novo, se
           )}
           {mais && <AcaoDeIcone icone="mais" nome={mais.nome} onClick={mais.abrir} className="cdc-mais" tam={14} />}
         </span>
-        {escolha}
         {/* #260: o copiar sempre no mesmo lugar, em todos os caminhos; travado enquanto falta um pedaço (o tracejado) */}
         {vazio ? (
           <span className="cdc-acoes">
@@ -615,13 +614,13 @@ export function CaminhosDoCard({ praca, atracao, categoria, claquete, pastas, ra
  * Projeto), com o caminho inteiro, em quantas linhas precisar, o lápis e o copiar. Os caminhos vêm como o cadastro os
  * guarda (até sem o servidor, `\Volumes\COFRE\…`) e aparecem, se copiam e se editam no sistema de quem vê; o servidor de
  * cada volume sai dos `conhecidos`.
- * As Bases saem da regra: só trocam a praça do exemplo. As subpastas ficam dentro da Saída, e o "+" ao lado do rótulo
- * inclui.
+ * As Bases saem da regra, com a pasta da praça do `contexto` no rótulo, como no card, e só se copiam. As subpastas ficam
+ * dentro da Saída, e o "+" ao lado do rótulo inclui.
  * @param nota o que vai embaixo das Bases (a regra)
  * @param editar as pastas que a pessoa muda: o que está escrito no cadastro (com os tokens) e o gravar
  * @param mudarSubpastas grava a lista inteira; sem ele, só leitura
  */
-export function CaminhosDaAtracao({ pastas, conhecidos, contexto, trocarPraca, nota, editar = {}, mudarSubpastas }: { pastas: PastasDaAtracao; conhecidos: readonly string[]; contexto: ContextoDosTokens; trocarPraca: (praca: 'RJ' | 'SP') => void; nota?: ReactNode; editar?: Partial<Record<'saida' | 'projeto', Omit<EditarOCaminho, 'contexto'>>>; mudarSubpastas?: (l: SubpastaDaSaida[]) => void }) {
+export function CaminhosDaAtracao({ pastas, conhecidos, contexto, nota, editar = {}, mudarSubpastas }: { pastas: PastasDaAtracao; conhecidos: readonly string[]; contexto: ContextoDosTokens; nota?: ReactNode; editar?: Partial<Record<'saida' | 'projeto', Omit<EditarOCaminho, 'contexto'>>>; mudarSubpastas?: (l: SubpastaDaSaida[]) => void }) {
   const { noSistema } = useMemo(() => caminhosNoSistema(conhecidos, SISTEMA_DE_QUEM_VE), [conhecidos]);
   const [novaSubpasta, setNovaSubpasta] = useState(false);
   const gravadas = pastas.subpastas ?? [];
@@ -640,7 +639,7 @@ export function CaminhosDaAtracao({ pastas, conhecidos, contexto, trocarPraca, n
   };
   return (
     <div className="caminhos-do-card" aria-label="Caminhos da atração">
-      <CaminhoEmPartes tipo="base" rotulo="Bases" {...c.bases} ordem={0} novo={false} inteiro escolha={<TrocaDaPraca praca={contexto.praca ?? ''} trocar={trocarPraca} />}>
+      <CaminhoEmPartes tipo="base" rotulo={`Bases · ${pastaDaEdicao(contexto.praca ?? '')}`} {...c.bases} ordem={0} novo={false} inteiro>
         {nota}
       </CaminhoEmPartes>
       <CaminhoEmPartes tipo="saida" rotulo="Saída da arte" {...daPasta('saida')} ordem={1} mais={mudarSubpastas && { nome: 'Incluir uma subpasta da saída', abrir: () => setNovaSubpasta(true) }}>
