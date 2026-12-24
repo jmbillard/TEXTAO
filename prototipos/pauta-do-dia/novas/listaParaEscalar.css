@@ -1,0 +1,5 @@
+/* A lista única "Para escalar": o cartão é o da lista de hoje; a mais, o dia, o designer e o clique que abre o card. */
+.pr-para-escalar-corpo[role='button'] { cursor: pointer; border-radius: 6px; }
+.pr-para-escalar-corpo[role='button']:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
+.pr-dia-marcado { font-weight: 600; color: var(--tinta); }
+.pr-para-escalar-corpo ~ [class*='pa-bolinhas-da-arte'] { align-self: center; margin-block: 0; }

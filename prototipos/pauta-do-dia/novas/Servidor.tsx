@@ -12,11 +12,13 @@ import type { Claquete, Dados } from '../dados';
 import './servidor.css';
 
 /** Como a leitura responde: normal, sem nunca chegar, com falha ou com a cópia de reserva. */
-export type Estado = 'normal' | 'lendo' | 'falha' | 'copia' | 'sem-para-escalar';
+export type Estado = 'normal' | 'lendo' | 'falha' | 'copia' | 'sem-para-escalar' | 'quinze';
 
 let dados: Dados;
 let papel = 'admin';
 let estado: Estado = 'normal';
+/** As claquetes a mais do estado `quinze`. */
+const A_MAIS: Claquete[] = ['Bom Dia Vila 30/12 (AH)', 'Vento 30/12 (AH)', 'Por Aqui 29/12 (AH)', 'Quem Canta 30/12', 'Ilha Bela 03/01'].map((c, i) => ({ c, etapa: (['entrada', 'produzindo', 'entregue'] as const)[i % 3] }));
 let levadas: { id: string; claquete: string; dia: string; editor: string }[] = [];
 const montadas = new Map<string, Set<string>>();
 
@@ -66,10 +68,10 @@ function linhasDoDia(dia: string): LinhaDaPauta[] {
       const turno = { inicio: p.inicio, fim: p.fim };
       return [...p.itens.flatMap((x, j) => daClaquete(x, `${dia}-${i}-${j}`, dia, p.editor, turno)), ...(p.avisos ?? []).map((t, j) => texto(`${dia}-${i}-a${j}`, p.editor, t, turno))];
     }),
-    ...(d?.sobra ?? []).flatMap((x, j) => daClaquete(x, `${dia}-s${j}`, dia, '', null)),
+    ...(d?.sobra ?? []).flatMap((x, j) => levadas.some((l) => l.claquete === x.c) ? [] : daClaquete(x, `${dia}-s${j}`, dia, '', null)),
     ...(monta ? levadas.filter((l) => l.dia === dia).flatMap((l) => {
       const p = d?.posicoes?.find((x) => x.editor === l.editor);
-      const x = dados.paraEscalar.find((c) => chaveDaClaquete(c.c) === chaveDaClaquete(l.claquete));
+      const x = [...dados.paraEscalar, ...A_MAIS, ...Object.values(dados.dias).flatMap((o) => o.sobra ?? [])].find((c) => chaveDaClaquete(c.c) === chaveDaClaquete(l.claquete));
       return x ? daClaquete(x, l.id, dia, l.editor, p ? { inicio: p.inicio, fim: p.fim } : null).map((n) => ({ ...n, noRascunho: true as const })) : [];
     }) : []),
   ];
@@ -97,7 +99,7 @@ function semanaLida(inicio: string) {
 const paraEscalar = () =>
   estado === 'sem-para-escalar'
     ? []
-    : dados.paraEscalar
+    : [...dados.paraEscalar, ...(estado === 'quinze' ? A_MAIS : [])]
         .filter((x) => !levadas.some((l) => chaveDaClaquete(l.claquete) === chaveDaClaquete(x.c)))
         .map((x) => ({ claquete: lerVersoesConhecidas(x.c, '2026-12-24').semVersao, codigo: x.c, chave: chaveDaClaquete(x.c), pracas: [x.praca ?? 'G5'], etapa: x.etapa ?? 'entregue', noTrello: true, entradaEm: '2026-12-22T12:00:00Z', producoes: [`p-${chaveDaClaquete(x.c)}`] }));
 

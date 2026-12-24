@@ -11,6 +11,8 @@
   "cenas": [
     { "id": "cheio", "tela": "admin", "rotulo": "Dia com tudo" },
     { "id": "cheio-editor", "tela": "editor", "rotulo": "Dia com tudo, editor" },
+    { "id": "sab", "tela": "admin", "rotulo": "Sábado, o dia do print" },
+    { "id": "quinze", "tela": "admin", "rotulo": "Para escalar com 15" },
     { "id": "vazio", "tela": "admin", "rotulo": "Dia vazio" },
     { "id": "sem-para-escalar", "tela": "admin", "rotulo": "Para escalar vazio" },
     { "id": "copia", "tela": "admin", "rotulo": "Cópia de reserva" },
@@ -20,6 +22,7 @@
   "alternativas": [
     { "id": "hoje", "rotulo": "Hoje" },
     { "id": "proposta", "rotulo": "Proposta: no turno agora, a bolinha no retrato" },
+    { "id": "separada", "rotulo": "Proposta: Para escalar e Sem editor separados" },
     { "id": "relogio", "rotulo": "Proposta: no turno agora, o relógio aceso" }
   ]
 }

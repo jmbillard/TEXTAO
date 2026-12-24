@@ -16,8 +16,8 @@ import { PautaProposta } from './novas/PautaProposta';
 import { Servidor, type Estado } from './novas/Servidor';
 
 const PAPEL: Record<string, string> = { admin: 'admin', monta: 'produtor-edicao', editor: 'editor', designer: 'designer', le: 'convidado', agenda: 'designer' };
-const ESTADO: Record<string, Estado> = { lendo: 'lendo', falha: 'falha', copia: 'copia', 'sem-para-escalar': 'sem-para-escalar' };
-const DIA: Record<string, string> = { cheio: '2026-12-25', 'cheio-editor': '2026-12-25', vazio: '2026-12-27' };
+const ESTADO: Record<string, Estado> = { lendo: 'lendo', falha: 'falha', copia: 'copia', 'sem-para-escalar': 'sem-para-escalar', quinze: 'quinze' };
+const DIA: Record<string, string> = { cheio: '2026-12-25', 'cheio-editor': '2026-12-25', vazio: '2026-12-27', sab: '2026-12-26', quinze: '2026-12-25' };
 const VER_COMO = [['admin', 'administrador'], ['monta', 'quem monta'], ['editor', 'editor'], ['designer', 'designer'], ['le', 'quem só lê']];
 const nada = () => {};
 
@@ -39,6 +39,25 @@ function VerComo({ tela }: { tela: string }) {
   );
 }
 
+const ESPERAS = [700, 1000, 1500];
+/** Só no protótipo: troca o tempo da espiada (some nas capturas). */
+function EsperaDaEspiada({ espera, trocar }: { espera: number; trocar: (ms: number) => void }) {
+  if (location.hash.includes('captura=1')) return null;
+  return (
+    <p className="dica">
+      protótipo, espera antes de espiar um dia
+      {ESPERAS.map((ms) => (
+        <Fragment key={ms}>
+          {' · '}
+          <button type="button" className="botao-texto" aria-pressed={ms === espera} disabled={ms === espera} onClick={() => trocar(ms)}>
+            {(ms / 1000).toLocaleString('pt-BR')} s
+          </button>
+        </Fragment>
+      ))}
+    </p>
+  );
+}
+
 function Topo({ atual }: { atual: 'pauta' | 'agenda' }) {
   return (
     <header className="barra-topo">
@@ -51,16 +70,17 @@ function Topo({ atual }: { atual: 'pauta' | 'agenda' }) {
   );
 }
 
-function APauta({ papel, alt, inicio }: { papel: string; alt: string | null; inicio: EnderecoDaPauta }) {
+function APauta({ papel, alt, inicio, espera }: { papel: string; alt: string | null; inicio: EnderecoDaPauta; espera: number }) {
   const [onde, setOnde] = useState<EnderecoDaPauta>(inicio);
   const montar = papel === 'admin' || papel === 'monta' ? nada : undefined;
   const topo = <Topo atual="pauta" />;
   if (alt === 'hoje' || !alt) return <Pauta {...onde} irPara={setOnde} voltar={nada} topo={topo} montar={montar} />;
-  return <PautaProposta {...onde} irPara={setOnde} topo={topo} montar={montar} sinal={alt === 'relogio' ? 'relogio' : 'bolinha'} />;
+  return <PautaProposta {...onde} irPara={setOnde} topo={topo} montar={montar} sinal={alt === 'relogio' ? 'relogio' : 'bolinha'} espera={espera} umaLista={alt !== 'separada'} />;
 }
 
 function Prototipo() {
   const { tela, alt, cena } = useMoldura();
+  const [espera, setEspera] = useState(() => Number(new URLSearchParams(location.hash.slice(1)).get('espera')) || 1000);
   if (!tela) return null;
   if (tela === 'agenda')
     return (
@@ -71,7 +91,8 @@ function Prototipo() {
   return (
     <Servidor com={DADOS} como={PAPEL[tela]} estado={ESTADO[cena ?? ''] ?? 'normal'}>
       <VerComo tela={tela} />
-      <APauta key={tela} papel={tela} alt={alt} inicio={{ dia: DIA[cena ?? ''] }} />
+      {alt !== 'hoje' && <EsperaDaEspiada espera={espera} trocar={setEspera} />}
+      <APauta key={tela} papel={tela} alt={alt} inicio={{ dia: DIA[cena ?? ''] }} espera={espera} />
     </Servidor>
   );
 }

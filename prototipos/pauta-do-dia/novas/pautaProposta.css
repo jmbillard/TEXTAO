@@ -39,3 +39,11 @@
 .pr-achado-sem { display: flex; align-items: center; height: 30px; font: 400 13px/1.3 var(--sans); color: var(--tinta3); }
 .pr-para-escalar { margin: 20px 0 0; }
 .pr-para-escalar [class*='coluna-itens'] { grid-template-columns: repeat(auto-fill, minmax(min(100%, 256px), 1fr)); }
+/* alturas inteiras: o que vem embaixo cai no pixel, e nenhuma bolinha desenha as iniciais fora do centro */
+.pr-cabeca h1 { line-height: round(1.05em, 1px); }
+.pr-vazio { line-height: 19px; }
+.pr-dia aside > p, .pr-dia aside > div { line-height: 23px; }
+.pr-para-escalar [class~='mono'] { line-height: 17px; }
+.pr-para-escalar [class*='coluna-leitura'] { line-height: 15px; }
+.pr-para-escalar [class*='coluna-todas'] { line-height: 17px; }
+[class~='pauta-sanfona'] [class~='sanfona-num'] { line-height: 21px; }
