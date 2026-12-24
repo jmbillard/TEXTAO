@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chaveSemAsVersoes, nomeNaTela, versoesDaChamada, versoesDoRoteiro } from '../src/modelo/versoesDoRoteiro';
+import { chaveSemAsVersoes, nomeNaTela, nomeSemOCodigoSolto, versoesDaChamada, versoesDoRoteiro } from '../src/modelo/versoesDoRoteiro';
 import { lerVersoes } from '../src/modelo/pauta';
 import { chaveDaClaquete, chaveDaClaqueteNoPadrao, claqueteDoArquivo, dataDaClaquete, lerDataDaClaquete } from '../src/modelo/vocabularios';
 
@@ -114,6 +114,26 @@ describe('nomeNaTela: o nome como está, sem o código das versões entre parên
 
   it('a letra, a versão do roteiro, o ano e o código que o PROMeiro não conhece ficam no nome', () => {
     for (const nome of ['CCXP 3/12 D', 'CCXP 3/12 B V2', 'CCXP 3/12 AH', 'CCXP 3/12 (CCXP)', 'VEM AI (2027)', 'CCXP 2026 VT2 3/12']) expect(nomeNaTela(nome)).toBe(nome);
+  });
+});
+
+describe('nomeSemOCodigoSolto: nas listas da pauta, o código solto do nome dá lugar ao sufixo', () => {
+  const doCodigo = (c: string) => lerVersoes(`X 3/12 (${c})`, DIA).versoes;
+
+  it('sai o código solto depois da data, também antes da praça, e o que está entre parênteses', () => {
+    expect(nomeSemOCodigoSolto('Feira 28/12 AH', doCodigo('AH'))).toBe('Feira 28/12');
+    expect(nomeSemOCodigoSolto('Feira 28/12 AH RJ', doCodigo('AH'))).toBe('Feira 28/12 RJ');
+    expect(nomeSemOCodigoSolto('Feira 28/12 (AH)', doCodigo('AH'))).toBe('Feira 28/12');
+    expect(nomeSemOCodigoSolto('Feira 28/12 H', doCodigo('H'))).toBe('Feira 28/12');
+    // a planilha diz outro código: o do nome também sai
+    expect(nomeSemOCodigoSolto('Feira 28/12 NAH', doCodigo('AH'))).toBe('Feira 28/12');
+  });
+
+  it('fica a letra da chamada, o complemento, e o nome inteiro quando não há sufixo', () => {
+    expect(nomeSemOCodigoSolto('Feira 28/12 D', doCodigo('AH'))).toBe('Feira 28/12 D');
+    expect(nomeSemOCodigoSolto('Feira 28/12 B V2', doCodigo('AH'))).toBe('Feira 28/12 B V2');
+    expect(nomeSemOCodigoSolto('Fant(Making Maes)', doCodigo('AH'))).toBe('Fant(Making Maes)');
+    expect(nomeSemOCodigoSolto('Feira 28/12 AH', [])).toBe('Feira 28/12 AH');
   });
 });
 

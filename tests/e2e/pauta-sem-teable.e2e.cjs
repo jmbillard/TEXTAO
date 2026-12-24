@@ -219,6 +219,7 @@ async function codigoDasVersoes(navegador, url, db) {
   const GALA = `Gala das Estrelas ${diaMes(mais(hoje, 3))}`;
   comRoteiro(db, NOVELA, 'AH');
   comRoteiro(db, SHOW, 'H');
+  comRoteiro(db, FESTA, 'AH');
   comRoteiro(db, `${GALA} (AH)`, 'AH');
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: 'dark' });
   const nomes = (l) => textos(l.locator('.coluna-claquete .mono'));
@@ -268,6 +269,8 @@ async function codigoDasVersoes(navegador, url, db) {
   await p.goto(`${url}#/hoje`);
   await p.reload();
   const bloco = p.locator('.hoje-grupo[data-bloco="escalar"]');
+  // a Festa, que o noComputador deixou no rascunho do dia
+  await bloco.locator('.hoje-resumo-claquetes .prod-claquete', { hasText: `${FESTA} (AH)` }).waitFor();
   await bloco.locator('.prod-claquete', { hasText: SHOW }).waitFor();
   await bloco.locator('.prod-claquete', { hasText: `${SHOW} (H)` }).waitFor();
   await capturar(p, 'codigo-hoje-ligado');

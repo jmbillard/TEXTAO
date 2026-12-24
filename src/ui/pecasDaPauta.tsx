@@ -25,7 +25,7 @@ import { apelidoDaProducao, useApelidos, versoesAMaoDaProducao } from '../dados/
 import { armazenamento } from '../dados/armazenamento';
 import { SeloDaVersao } from './Apelido';
 import { DE_ONDE, SufixoDasVersoes, NomeComVersoes } from './CodigoDasVersoes';
-import { nomeESeloNaTela, versoesDaChamada, type FonteDasVersoes } from '../modelo/versoesDoRoteiro';
+import { nomeESeloNaTela, nomeSemOCodigoSolto, versoesDaChamada, type FonteDasVersoes } from '../modelo/versoesDoRoteiro';
 import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { iniciais } from '../dados/cores';
 
@@ -454,7 +454,8 @@ export function ClaqueteAberta({ aberta, linhas: todas, hoje, voce, fechar, rele
       .flatMap((c) => c.itens)
       .find((l) => l.id === daPauta.id)?.infos ??
     [];
-  if (!producoes.length)
+  if (!producoes.length) {
+    const versoes = versoesDaClaqueteNaPauta(daPauta).lista;
     return (
       <CardAberto origem={aberta.origem} titulo="pauta-ficha-titulo" fechar={fechar}>
         <div className="pauta-ficha">
@@ -463,12 +464,13 @@ export function ClaqueteAberta({ aberta, linhas: todas, hoje, voce, fechar, rele
             <FecharOCardAberto rotulo="Fechar a ficha" />
           </div>
           <h2 id="pauta-ficha-titulo">
-            <NomeComVersoes nome={daPauta.texto} versoes={versoesDaClaqueteNaPauta(daPauta).lista} />
+            <NomeComVersoes nome={nomeSemOCodigoSolto(daPauta.texto, versoes)} versoes={versoes} />
           </h2>
           <p className="pauta-nenhum">nenhuma Produção achada pela claquete</p>
         </div>
       </CardAberto>
     );
+  }
   if (!inicial) return null;
   const transformacoes = transformacoesDaLinha(daPauta);
   const extra = (

@@ -2399,7 +2399,8 @@ que entrou na Fila) nunca dá versão da chamada: "(AH)", "CCXP", "(2027)", "D" 
 código (a chamada de tempo: hoje, amanhã, em janeiro, quarta); o título, nunca. Em todo o PROMeiro (a pauta, a montagem e o dia publicado, a agenda, a tela de produções, a revisão e o
 editor), o código aparece como o **sufixo das versões**: colado no fim do nome, uma vez só e no padrão
 ("CHAMADA_CODIGO_27/11 (AH)"; o código entre parênteses que o nome já trazia sai dele, e a praça no fim fica antes do
-sufixo; a letra, a versão do roteiro e o código que o PROMeiro não conhece ficam no nome); o que ele quer
+sufixo; nas listas da pauta, o código solto depois da data, "27/11 AH", também sai quando há sufixo; a letra, a versão
+do roteiro e o código que o PROMeiro não conhece ficam no nome); o que ele quer
 dizer e de onde veio ficam na dica ao passar o mouse ("amanhã e hoje, das artes do roteiro", "da planilha da edição"). Cada pessoa liga ou
 desliga o sufixo em Configuração › Preferências ("Mostrar o código das versões", lembrada por pessoa, começa ligada); desligado,
 só o nome. Nunca há etiqueta separada embaixo do nome. O que está entre parênteses e o PROMeiro não conhece

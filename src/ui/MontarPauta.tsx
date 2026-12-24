@@ -1,8 +1,9 @@
-import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { TituloDaPagina } from './TituloDaPagina';
 import { useAoMudar } from './aoVivo';
 import { DE_ONDE, SufixoDasVersoes } from './CodigoDasVersoes';
 import { noMontar, desfazerADistribuicao, desfazerAPublicacao, devolverADemanda, distribuirNoDia, escalarNoDia, escolherAClaquete, gravarRascunhoDoDia, jaDistribuida, lerAsClaquetesDoMontar, lerRascunhoDoDia, levarParaAPosicao, marcarAusencia, marcarPendencia, moverADemanda, publicarODia, repetirAEscala, motivoDaClaquete, type ClaquetesDoMontar } from '../dados/armazenamento';
+import { useApelidos } from '../dados/apelidos';
 import { iniciais } from '../dados/cores';
 import { horarioEntendido, horarioNoPadrao, lerDemanda, lerHorario, situacaoNoDia, type DiaDaEscala, type PosicaoDaEscala, type SituacaoNoDia, type TurnoDaEscala } from '../modelo/escala';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
@@ -26,7 +27,7 @@ import { DiaVazio, textoDoRepetido } from './DiaVazio';
 import type { DeOndeRepetir } from '../modelo/repetir';
 import { DIAS_DA_SEMANA, partes, versoesDaClaqueteNaPauta } from './pecasDaPauta';
 import { MARCA_TODAS, pracasRegistradas, semPracaNoFim } from '../modelo/pracas';
-import { nomeNaTela } from '../modelo/versoesDoRoteiro';
+import { nomeNaTela, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
 import { campoDoElemento, MarcasDosOutros, QuemMaisEsta, useSalaDoDia } from './JuntosNoDia';
 import { juntarODia } from '../modelo/juntarODia';
 import type { Pessoa } from '../modelo/tipos';
@@ -466,15 +467,23 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
   const claquetesDoDia = escolhaDoDia?.lido ? escolhaDoDia.lido.claquetes.filter((c) => !escolhidas.has(c.chave)) : null;
   // as versões do que está escrito no dia: o mesmo cruzamento da linha da Pauta com as Produções
   const producoesDoDia = escolhaDoDia?.lido?.producoesDoDia;
-  const versoesDoTexto = useCallback(
-    (texto: string) => {
-      const linha = linhaDaPauta({ id: '', claquete: texto, data: diaDosDados });
-      if (!linha) return { lista: [], de: null };
-      const pracas = pracasRegistradas();
-      return versoesDaClaqueteNaPauta(cruzarComAProducao([linha], producoesDoDia ?? [], (chave) => semPracaNoFim(chave, pracas, [MARCA_TODAS]))[0]);
-    },
-    [diaDosDados, producoesDoDia],
-  );
+  const apelidos = useApelidos();
+  // guardadas por texto até mudar o dia, as Produções ou os apelidos: a tela redesenha a cada tecla
+  const versoesDoTexto = useMemo(() => {
+    const pracas = pracasRegistradas();
+    const semPraca = (chave: string) => semPracaNoFim(chave, pracas, [MARCA_TODAS]);
+    const producoes = producoesDoDia ?? [];
+    const guardadas = new Map<string, VersoesDaChamada>();
+    return (texto: string) => {
+      let versoes = guardadas.get(texto);
+      if (!versoes) {
+        const linha = linhaDaPauta({ id: '', claquete: texto, data: diaDosDados });
+        versoes = linha ? versoesDaClaqueteNaPauta(cruzarComAProducao([linha], producoes, semPraca)[0]) : { lista: [], de: null };
+        guardadas.set(texto, versoes);
+      }
+      return versoes;
+    };
+  }, [diaDosDados, producoesDoDia, apelidos]);
   /**
    * Escolhe a claquete das Produções: em "Para distribuir" ou, com `posicao`, direto nela (antes de `antesDe`). A tela
    * mostra já, com o id que o servidor vai guardar, e a tira da lista; o servidor confere que ela casa.

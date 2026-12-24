@@ -153,6 +153,12 @@ describe('"para escalar" na Pauta (#424)', () => {
     await chefe(`/api/montar-pauta/publicar?dia=${AMANHA}`, { method: 'POST' });
   };
 
+  /** O roteiro da Produção, direto no SQLite, com as versões lidas dele. */
+  const porRoteiro = (db: ReturnType<typeof abrirBanco>, producao: string, lidas: unknown[] = []) => {
+    db.prepare('INSERT INTO roteiros (id, meta, doc, versoes_lidas, n_artes, publico, dono_email, dono_nome, criado_em, atualizado_em) VALUES (?, ?, ?, ?, 0, 0, ?, ?, ?, ?)').run(`rot-${producao}`, '{}', '{}', JSON.stringify(lidas), CHEFE, 'Chefe', `${hoje}T12:00:00Z`, `${hoje}T12:00:00Z`);
+    db.prepare('UPDATE producoes SET roteiro_id = ? WHERE id = ?').run(`rot-${producao}`, producao);
+  };
+
   it('lista as Produções sem dia; a que já está no dia não; só quem monta a pauta vê', async () => {
     const { db, chefe, lia } = await subir();
     porProducoes(db, [NOVELA, SHOW], { perto: hoje });
@@ -167,14 +173,46 @@ describe('"para escalar" na Pauta (#424)', () => {
     const { db, chefe } = await subir();
     const [producao] = porProducoes(db, [SHOW], { perto: hoje });
     const lidas = [{ codigo: 'H', rotulo: 'hoje', conhecida: true }];
-    db.prepare('INSERT INTO roteiros (id, meta, doc, versoes_lidas, n_artes, publico, dono_email, dono_nome, criado_em, atualizado_em) VALUES (?, ?, ?, ?, 0, 0, ?, ?, ?, ?)').run('rot-h', JSON.stringify({ claquete: SHOW }), '{}', JSON.stringify(lidas), CHEFE, 'Chefe', `${hoje}T12:00:00Z`, `${hoje}T12:00:00Z`);
-    db.prepare('UPDATE producoes SET roteiro_id = ? WHERE id = ?').run('rot-h', producao);
-    type ComVersoes = { claquetes: { versoesLidas: unknown; comApelido: string; planilha?: string }[] };
+    porRoteiro(db, producao, lidas);
+    type ComVersoes = { claquetes: { versoesLidas: unknown; producoes: string[] }[] };
     const paraEscalar = (await (await chefe('/api/pauta/para-escalar')).json()) as ComVersoes;
-    expect(paraEscalar.claquetes[0]).toMatchObject({ versoesLidas: lidas, comApelido: producao });
+    expect(paraEscalar.claquetes[0]).toMatchObject({ versoesLidas: lidas, producoes: [producao] });
     const montar = (await (await chefe(`/api/montar-pauta/claquetes?dia=${AMANHA}`)).json()) as ComVersoes & { producoesDoDia: { id: string; versoesLidas?: unknown }[] };
-    expect(montar.claquetes[0]).toMatchObject({ versoesLidas: lidas, comApelido: producao });
+    expect(montar.claquetes[0]).toMatchObject({ versoesLidas: lidas, producoes: [producao] });
     expect(montar.producoesDoDia.find((p) => p.id === producao)).toMatchObject({ versoesLidas: lidas });
+  });
+
+  it('o Montar a pauta recebe só os campos que usa, das Produções que cruzam com o dia', async () => {
+    const { db, chefe } = await subir();
+    const [show] = porProducoes(db, [SHOW], { perto: hoje });
+    const [semData] = porProducoes(db, ['Bastidores do Verao'], { perto: hoje });
+    const duas = [...porProducoes(db, [`${NOVELA} SP`], { perto: hoje, praca: 'SP' }), ...porProducoes(db, [NOVELA], { perto: mais(hoje, -1), praca: 'RJ' })];
+    porProducoes(db, ['Velha 1/1'], { perto: mais(hoje, -95) });
+    for (const id of [show, semData]) porRoteiro(db, id);
+    const r = await chefe(`/api/montar-pauta/claquetes?dia=${AMANHA}`);
+    // o JSON cresce com as Produções de meses: vai comprimido
+    expect(r.headers.get('content-encoding')).toBe('gzip');
+    const montar = (await r.json()) as { claquetes: Record<string, unknown>[]; producoesDoDia: Record<string, unknown>[] };
+    const daShow = montar.claquetes.find((c) => c.claquete === SHOW)!;
+    expect(Object.keys(daShow).sort()).toEqual(['chave', 'claquete', 'etapa', 'noTrello', 'pracas', 'producoes']);
+    // com mais de uma Produção, a que dá o apelido vai escrita
+    expect(montar.claquetes.find((c) => (c.producoes as string[]).length === 2)).toMatchObject({ comApelido: duas[0] });
+    expect(montar.producoesDoDia.map((p) => p.id).sort()).toEqual([show, semData, ...duas].sort());
+    expect(Object.keys(montar.producoesDoDia.find((p) => p.id === show)!).sort()).toEqual(['claquete', 'entradaEm', 'id', 'praca']);
+    // sem data no nome, só o Roteiro faz dela uma claquete (#515)
+    expect(montar.producoesDoDia.find((p) => p.id === semData)).toMatchObject({ roteiro: `rot-${semData}` });
+  });
+
+  it('a grafia da planilha da edição vai com a claquete, no Montar a pauta e no "para escalar" (#334)', async () => {
+    // a linha da planilha é de semanas atrás: a claquete ainda está sem dia, e o código dela vale
+    const VELHO = mais(hoje, -30);
+    const { db, chefe } = await subir();
+    db.prepare("INSERT INTO teable_copia (chave, dados, em) VALUES ('pauta-pg-linhas', ?, ?)").run(JSON.stringify({ dias: { [VELHO]: `${VELHO}T12:00:00Z` }, linhas: [{ id: 'recP1', claquete: `${SHOW} (NAH)`, dia: VELHO }] }), `${hoje}T12:00:00Z`);
+    porProducoes(db, [SHOW], { perto: hoje });
+    for (const rota of [`/api/montar-pauta/claquetes?dia=${AMANHA}`, '/api/pauta/para-escalar']) {
+      const { claquetes } = (await (await chefe(rota)).json()) as { claquetes: { claquete: string; planilha?: string }[] };
+      expect(claquetes.map((c) => [c.claquete, c.planilha]), rota).toEqual([[SHOW, `${SHOW} (NAH)`]]);
+    }
   });
 
   it('levar para o dia publicado grava só no rascunho: a publicação e o histórico ficam; a Pauta mostra "no rascunho" só a quem monta', async () => {

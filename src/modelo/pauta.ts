@@ -616,7 +616,7 @@ const DEPOIS = 14;
 const DIA_MS = 86_400_000;
 
 /** A Produção entrou perto do dia (de ANTES dias antes a DEPOIS dias depois); sem a data de entrada, vale. */
-const pertoDoDia = (dia: string) => (p: ProducaoNaPauta) => {
+export const pertoDoDia = (dia: string) => (p: Pick<ProducaoNaPauta, 'entradaEm'>) => {
   const entrada = p.entradaEm ? Date.parse(p.entradaEm) : NaN;
   if (Number.isNaN(entrada)) return true;
   const doDia = Date.parse(`${dia}T12:00:00Z`);
@@ -626,15 +626,18 @@ const pertoDoDia = (dia: string) => (p: ProducaoNaPauta) => {
 /** A chave da claquete sem o código das versões no fim ("Novela Sol 27/11 NAH" → "NOVELA SOL 27 11"). */
 const chaveSemVersao = (l: Pick<LinhaDaPauta, 'semVersao'>) => chaveDaClaquete(l.semVersao);
 
-/**
- * As claquetes da pauta com as Produções delas, pela chave da claquete, com a tolerância da busca do editor pela
- * pauta, nesta ordem: a chave exata; a chave sem a versão no fim; a chave sem a praça (dos dois lados: a pauta escreve
- * "Rede", a produção tem uma linha por praça). Vale a primeira tentativa que acha. Só as Produções que entraram perto
- * do dia da linha, e uma por praça (a que entrou por último). Depois do cruzamento, a claquete do roteiro
- * (aClaqueteDoRoteiro). O aviso e a info ficam como estão.
- * @param semPraca a chave sem a praça escrita no fim (as praças da configuração)
- */
-export function cruzarComAProducao(linhas: readonly LinhaDaPauta[], producoes: readonly ProducaoNaPauta[], semPraca: (chave: string) => string): LinhaDaPauta[] {
+/** As Produções de um cruzamento, pela chave inteira e pela chave sem a praça. */
+interface ProducoesPelaChave {
+  semPraca: (chave: string) => string;
+  exatas: Map<string, ProducaoNaPauta[]>;
+  semAPraca: Map<string, ProducaoNaPauta[]>;
+}
+/* lembradas por lista: o Montar a pauta cruza uma claquete de cada vez com as mesmas Produções, e a chave de cada uma
+   custa caro */
+const lembradas = new WeakMap<readonly ProducaoNaPauta[], ProducoesPelaChave>();
+function producoesPelaChave(producoes: readonly ProducaoNaPauta[], semPraca: (chave: string) => string): ProducoesPelaChave {
+  const ja = lembradas.get(producoes);
+  if (ja?.semPraca === semPraca) return ja;
   const exatas = new Map<string, ProducaoNaPauta[]>();
   const semAPraca = new Map<string, ProducaoNaPauta[]>();
   const juntar = (mapa: Map<string, ProducaoNaPauta[]>, chave: string, p: ProducaoNaPauta) => chave && mapa.set(chave, [...(mapa.get(chave) ?? []), p]);
@@ -644,6 +647,22 @@ export function cruzarComAProducao(linhas: readonly LinhaDaPauta[], producoes: r
     juntar(exatas, chave, p);
     juntar(semAPraca, semPraca(chave), p);
   }
+  const novas = { semPraca, exatas, semAPraca };
+  lembradas.set(producoes, novas);
+  return novas;
+}
+
+/**
+ * As claquetes da pauta com as Produções delas, pela chave da claquete, com a tolerância da busca do editor pela
+ * pauta, nesta ordem: a chave exata; a chave sem a versão no fim; a chave sem a praça (dos dois lados: a pauta escreve
+ * "Rede", a produção tem uma linha por praça). Vale a primeira tentativa que acha. Só as Produções que entraram perto
+ * do dia da linha, e uma por praça (a que entrou por último). Depois do cruzamento, a claquete do roteiro
+ * (aClaqueteDoRoteiro). O aviso e a info ficam como estão.
+ * @param producoes a lista não muda depois do primeiro cruzamento: a mesma, com o mesmo `semPraca`, não é lida de novo
+ * @param semPraca a chave sem a praça escrita no fim (as praças da configuração)
+ */
+export function cruzarComAProducao(linhas: readonly LinhaDaPauta[], producoes: readonly ProducaoNaPauta[], semPraca: (chave: string) => string): LinhaDaPauta[] {
+  const { exatas, semAPraca } = producoesPelaChave(producoes, semPraca);
   /** Uma por praça: a que entrou por último. */
   const umaPorPraca = (lista: ProducaoNaPauta[]) => {
     const porPraca = new Map<string, ProducaoNaPauta>();
@@ -778,13 +797,15 @@ export interface ClaqueteParaEscolher {
   etapa: Etapa;
   /** alguma das Produções tem card no Trello */
   noTrello: boolean;
-  entradaEm: string | null;
+  /** só no modelo, para a ordem: a tela não usa, e o servidor não manda */
+  entradaEm?: string | null;
   /** as Produções da claquete */
   producoes: string[];
-  /** as versões lidas do roteiro, como a linha da pauta: a primeira Produção que diz alguma; vazia sem roteiro */
-  versoesLidas: Versao[];
-  /** a Produção cuja Claquete dá o apelido e as versões à mão (a da praça da claquete, `producaoDaLinha`) */
-  comApelido: string;
+  /** as versões lidas do roteiro, como a linha da pauta: a primeira Produção que diz alguma; na tela, ausente sem elas */
+  versoesLidas?: Versao[];
+  /** a Produção cuja Claquete dá o apelido e as versões à mão (a da praça da claquete, `producaoDaLinha`); na tela,
+      ausente quando é a única */
+  comApelido?: string;
   /** a claquete como a planilha da edição a escreve (#334); o servidor põe, quando a pauta a conhece */
   planilha?: string;
 }

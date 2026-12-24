@@ -146,7 +146,7 @@ export function ParaDistribuir({ dia, itens, tirar, destinos, mover, arraste: { 
                 {/* o Mover para… discreto, só o ícone, à direita, no meio da claquete (#163): o mesmo das demandas da grade */}
                 {!travada && <EscolherDestino className="mover-menu" soIcone titulo={`Mover ${d.texto} para…`} destinos={destinos} escolher={(v) => mover(d.id, v)} />}
                 <span className="coluna-claquete-corpo">
-                  <span className="mono">{l.tipo === 'claquete' ? <NomeDaClaquete nome={d.texto} versoes={versoes} /> : d.texto}</span>
+                  <span className="mono">{l.tipo === 'claquete' || versoes.lista.length ? <NomeDaClaquete naPauta nome={d.texto} versoes={versoes} /> : d.texto}</span>
                   <span className="coluna-leitura">
                     {l.tipo === 'claquete' && (l.data ? `${l.atracao} · ${DIAS_DA_SEMANA[partes(l.data).semana]} ${partes(l.data).dia}/${partes(l.data).mes + 1}` : <span className="montar-alerta">sem data</span>)}
                     {d.deQuem && <span className="coluna-de"> era de {primeiroNome(d.deQuem)}</span>}
@@ -270,7 +270,7 @@ export function ClaquetesDasProducoes({ claquetes, erro, escolher, destinos, por
                   {!travada && <EscolherDestino className="mover-menu" soIcone titulo={`Pôr ${c.claquete} em…`} destinos={destinos} escolher={(v) => porEm(c, v)} />}
                   <span className="coluna-claquete-corpo">
                     <span className="mono">
-                      <NomeDaClaquete nome={c.claquete} versoes={versoesDaClaqueteParaEscolher(c)} />
+                      <NomeDaClaquete naPauta nome={c.claquete} versoes={versoesDaClaqueteParaEscolher(c)} />
                     </span>
                     <span className="coluna-leitura coluna-etapa">
                       <BolinhaDeEstado estado={c.etapa} />
@@ -336,7 +336,7 @@ export function DeForaDoDia({ deFora, erro }: { deFora: readonly DeForaDaPauta[]
             <ul className="coluna-itens">
               {(deFora ?? []).map((d) => (
                 <li key={d.id} className={`de-fora-item t-${d.tipo}`}>
-                  <span className="mono">{d.tipo === 'claquete' ? <NomeDaClaquete nome={d.texto} versoes={versoesDoTexto(d.texto)} /> : d.texto}</span>
+                  <span className="mono">{d.tipo === 'claquete' ? <NomeDaClaquete naPauta nome={d.texto} versoes={versoesDoTexto(d.texto)} /> : d.texto}</span>
                   <span className="coluna-leitura">
                     <span className="etiqueta">{d.tipo === 'tarefa' ? 'tarefa' : 'sem Produção'}</span>
                     {d.editor ? ` ${primeiroNome(d.editor)}` : ' sem editor'}

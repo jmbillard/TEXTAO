@@ -230,7 +230,8 @@ export function DiaPublicado({ dados, posicoes, recado, voltar, desfazer, irPara
                           </li>
                         ) : (
                           <li key={d.id} className="pub-item pub-tarefa">
-                            {d.texto}
+                            {/* a claquete do roteiro sem data no nome (#515) também sabe as versões */}
+                            <NomeComVersoes nome={d.texto} versoes={versoesDoTexto(d.texto).lista} de="da claquete" />
                           </li>
                         );
                       })}
