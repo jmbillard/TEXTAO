@@ -1,8 +1,9 @@
 /* Peça nova (#608): o Juntar no arrasto do quadro das Produções. Em volta do `QuadroDasProducoes` real, sem mexer nele.
-   O lugar do ponteiro é decidido pelos cards em repouso: onde eles estariam sem nenhuma vaga de chegada aberta. Assim, a
-   vaga que abre na borda não empurra o alvo para longe de quem vem em linha reta.
-   - O meio do card (a metade central) só junta: a vaga que estava aberta fecha, o card de baixo fica no lugar dele e,
-     com o ponteiro parado, a conta dos 2 s corre. O card no ar encolhe para uma etiqueta com o nome dele, fora do card
+   Vale sempre o card que a pessoa vê embaixo do ponteiro. Para ele não fugir de quem vem andando, o quadro só se
+   rearruma com o ponteiro parado: a vaga abre quando ele assenta numa borda ou num vão, e fica como está enquanto ele
+   anda ou para no meio de um card.
+   - O meio do card (a metade central) só junta: nenhum card sai do lugar e, com o ponteiro
+     parado, a conta dos 2 s corre. O card no ar encolhe para uma etiqueta com o nome dele, fora do card
      de baixo, que ganha o contorno. Nos 2 s, o card no ar volta ao lugar e o Juntar abre.
    - Solto no meio antes dos 2 s, o card cai naquela coluna, logo embaixo do card de baixo, venha de onde vier.
    - As bordas (um quarto da altura cada) e os vãos mudam a ordem: a vaga abre quando o ponteiro assenta ali.
@@ -23,9 +24,11 @@ import './juntar.css';
 const SEGURAR = 2000;
 /** Até aqui parado, nada aparece: quem só passa por cima não vê sinal nenhum (ms). */
 const APARECE = 300;
-/** Quanto o ponteiro fica parado na borda antes de a vaga abrir (ms). */
-const ASSENTA = 120;
-/** Quanto o ponteiro anda sem recomeçar a conta (px). */
+/** Quanto o ponteiro fica parado antes de o quadro se rearrumar (ms). */
+const ASSENTA = 200;
+/** Quanto o ponteiro anda e ainda está parado, para a vaga abrir (px). */
+const PARADO = 3;
+/** Quanto o ponteiro anda no meio sem recomeçar a conta (px). */
 const FOLGA = 10;
 /** A faixa de cada borda do card, em fração da altura: ali muda a ordem; entre as duas, o meio, que só junta. */
 const BORDA = 0.25;
@@ -66,78 +69,25 @@ interface Sinal {
 const raiz = document.documentElement;
 const noAr = () => raiz.classList.contains('quadro-arrastando') || raiz.classList.contains('quadro-arrastando-toque');
 const lugaresDe = (el: ParentNode) => [...el.querySelectorAll<HTMLElement>('.quadro-lugar')];
-const vagaDe = (lugar: HTMLElement) => lugar.closest<HTMLElement>('.vaga-y')!;
 const dentroDe = (p: Ponto, c: Caixa) => p.x >= c.x && p.x <= c.x + c.w && p.y >= c.y && p.y <= c.y + c.h;
 
-/** O que a vaga ocupa agora na lista, com o vão dela (as que abrem e fecham estão no meio da animação). */
-function ocupa(vaga: HTMLElement) {
-  const css = getComputedStyle(vaga);
-  if (css.display === 'none') return 0;
-  return vaga.getBoundingClientRect().height + (parseFloat(css.marginTop) || 0) + (parseFloat(getComputedStyle(vaga.parentElement!).rowGap) || 0);
-}
-
-interface Coluna {
-  k: string;
-  recolhida: boolean;
-  repouso: Caixa;
-  agora: Caixa;
-  cards: { id: string; caixa: Caixa }[];
-}
-/** De onde o card saiu: a coluna, o que ele ocupava e os cards que vinham depois dele. */
-interface Casa extends Lugar {
-  ocupava: number;
-  depois: Set<string>;
-}
-
-/** As colunas e os cards em repouso, como no começo do arrasto: desconta as vagas abertas e devolve o espaço da casa. */
-function emRepouso(arrastado: string, casa: Casa): Coluna[] {
-  const grade = document.querySelector<HTMLElement>('.quadro-grade');
-  if (!grade) return [];
-  // uma coluna embaixo da outra (a Lista): o que abre numa empurra as de baixo
-  const empilhadas = getComputedStyle(grade).flexDirection === 'column';
-  let sobra = 0;
-  let passouDaCasa = false;
-  const desvio = () => (passouDaCasa ? casa.ocupava : 0) - sobra;
-  return [...grade.querySelectorAll<HTMLElement>('[data-alvo]')]
-    .filter((col) => !col.closest('.saindo'))
-    .map((col) => {
-      if (!empilhadas) {
-        sobra = 0;
-        passouDaCasa = false;
-      }
-      const k = col.dataset.alvo!;
-      const recolhida = col.hasAttribute('data-recolhida');
-      const r = col.getBoundingClientRect();
-      const topo = r.top + desvio();
-      const cards: Coluna['cards'] = [];
-      for (const lugar of recolhida ? [] : lugaresDe(col)) {
-        const vaga = vagaDe(lugar);
-        if (vaga.parentElement!.closest('[inert]')) continue; // o subgrupo recolhido
-        const id = lugar.dataset.de;
-        if (!id || id === arrastado || lugar.hasAttribute('data-chegada') || vaga.classList.contains('saindo')) {
-          sobra += ocupa(vaga);
-          continue;
-        }
-        if (k === casa.k && casa.depois.has(id)) passouDaCasa = true;
-        const v = vaga.getBoundingClientRect();
-        cards.push({ id, caixa: { x: v.left, y: v.top + desvio(), w: v.width, h: lugar.querySelector<HTMLElement>('.prod-card')?.offsetHeight ?? v.height } });
-      }
-      if (k === casa.k) passouDaCasa = true;
-      return { k, recolhida, repouso: { x: r.left, y: topo, w: r.width, h: r.bottom + desvio() - topo }, agora: { x: r.left, y: r.top, w: r.width, h: r.height }, cards };
-    });
-}
-
-function zonaEm(p: Ponto, arrastado: string, casa: Casa): Zona {
+/** O lugar embaixo do ponteiro, pelos cards como estão na tela. */
+function zonaEm(p: Ponto, arrastado: string): Zona {
   const sob = document.elementsFromPoint(p.x, p.y).find((el) => !el.closest('.quadro-fantasma'));
-  if (!sob?.closest('.quadro-grade')) return { tipo: 'fora' };
-  const colunas = emRepouso(arrastado, casa);
-  const col = colunas.find((c) => dentroDe(p, c.repouso)) ?? colunas.find((c) => dentroDe(p, c.agora));
-  if (!col) return { tipo: 'fora' };
-  const i = col.cards.findIndex((c) => dentroDe(p, c.caixa));
+  const col = sob?.closest<HTMLElement>('.quadro-grade [data-alvo]');
+  if (!sob || !col || col.closest('.saindo')) return { tipo: 'fora' };
+  const k = col.dataset.alvo!;
+  const cards = lugaresDe(col)
+    .filter((l) => l.dataset.de && l.dataset.de !== arrastado && !l.closest('.saindo, [inert]'))
+    .map((l) => {
+      const r = (l.querySelector('.prod-card') ?? l).getBoundingClientRect();
+      return { id: l.dataset.de!, caixa: { x: r.left, y: r.top, w: r.width, h: r.height } };
+    });
   // rolado, o topo da coluna passa por cima dos cards
-  const card = i < 0 || sob.closest('.quadro-coluna-topo') ? undefined : col.cards[i];
-  if (card && p.y >= card.caixa.y + card.caixa.h * BORDA && p.y <= card.caixa.y + card.caixa.h * (1 - BORDA)) return { tipo: 'meio', k: col.k, antes: col.cards[i + 1]?.id ?? null, card };
-  return { tipo: 'vaga', k: col.k, antes: col.cards.find((c) => c.caixa.y + c.caixa.h / 2 > p.y)?.id ?? null, card };
+  const i = sob.closest('.quadro-coluna-topo') ? -1 : cards.findIndex((c) => dentroDe(p, c.caixa));
+  const card = cards[i];
+  if (card && p.y >= card.caixa.y + card.caixa.h * BORDA && p.y <= card.caixa.y + card.caixa.h * (1 - BORDA)) return { tipo: 'meio', k, antes: cards[i + 1]?.id ?? null, card };
+  return { tipo: 'vaga', k, antes: cards.find((c) => c.caixa.y + c.caixa.h / 2 > p.y)?.id ?? null, card };
 }
 
 /** O que o `embaixo` do quadro lê do `elementFromPoint`: a coluna e um lugar só, o que vem depois da vaga. */
@@ -178,12 +128,14 @@ function JuntarNoArrastoSemMarca({ cards, juntar, children }: { cards: CardDaPro
 
   useEffect(() => {
     let arrastado: string | null = null;
-    let casa: Casa | null = null;
+    let casa: Lugar | null = null;
     /** onde o quadro acha que o ponteiro está */
     let lugar: Lugar | null = null;
     let ponteiro: Ponto & { id: number; tipo: string } = { x: 0, y: 0, id: 0, tipo: 'mouse' };
     let pegou: Ponto = { x: 0, y: 0 };
     let ancora: (Ponto & { chave: string }) | null = null;
+    /** onde o ponteiro estava quando a vaga abriu: até ele sair dali, a vaga é dele, passe o card que passar por baixo */
+    let abriuEm: (Ponto & { quando: number }) | null = null;
     let pequeno = false;
     let aviso: string | null = null;
     let conta = 0;
@@ -215,7 +167,7 @@ function JuntarNoArrastoSemMarca({ cards, juntar, children }: { cards: CardDaPro
       tingir(null);
       setLevado(null);
       raiz.removeAttribute('data-pr-casa');
-      arrastado = casa = lugar = null;
+      arrastado = casa = lugar = abriuEm = null;
       delete (document as Partial<Document>).elementFromPoint;
     };
     /** o quadro lê de novo o lugar, com o ponteiro onde está */
@@ -224,11 +176,13 @@ function JuntarNoArrastoSemMarca({ cards, juntar, children }: { cards: CardDaPro
       nossos.add(ev);
       document.body.dispatchEvent(ev);
     };
-    const mudarOLugar = (l: Lugar | null) => {
-      const mudou = lugar?.k !== l?.k || lugar?.antes !== l?.antes;
+    const mudarOLugar = (l: Lugar) => {
+      if (lugar?.k === l.k && lugar.antes === l.antes) return;
       lugar = l;
-      return mudou;
+      abriuEm = { x: ponteiro.x, y: ponteiro.y, quando: performance.now() };
+      avisarOQuadro();
     };
+    const naVagaDele = () => !!abriuEm && Math.hypot(ponteiro.x - abriuEm.x, ponteiro.y - abriuEm.y) <= FOLGA;
     /** o card no ar volta ao lugar, do ponto em que está, e nada muda */
     const cancelarNoQuadro = () => {
       const estavaPequeno = pequeno;
@@ -240,48 +194,38 @@ function JuntarNoArrastoSemMarca({ cards, juntar, children }: { cards: CardDaPro
       dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     };
 
-    /** Lê o lugar do ponteiro; diz se o quadro precisa ler de novo. */
-    const avaliar = (): boolean => {
-      if (!arrastado || !casa || !noAr()) return false;
+    /** Lê o lugar do ponteiro. O quadro só fica sabendo quando ele assenta. */
+    const avaliar = () => {
+      if (!arrastado || !casa || !noAr() || naVagaDele()) return;
+      abriuEm = null;
       const levando = arrastado;
-      const z = zonaEm(ponteiro, levando, casa);
+      const z = zonaEm(ponteiro, levando);
       const onde = { x: ponteiro.x, y: ponteiro.y };
       const card = z.tipo === 'fora' ? undefined : z.card;
       setLevado(levando);
       if (aviso && card?.id === aviso) {
         // depois do aviso, o card inteiro é "nada muda", até o ponteiro sair dele
         setSinal((s) => s && { ...s, ponteiro: onde, caixa: card.caixa });
-        return false;
+        return;
       }
       const chave = z.tipo === 'fora' ? 'fora' : z.tipo === 'meio' ? `meio|${z.card!.id}` : `vaga|${z.k}|${z.antes}`;
       const mesma = ancora?.chave === chave;
-      if (mesma && Math.hypot(onde.x - ancora!.x, onde.y - ancora!.y) <= FOLGA) {
-        setSinal((s) => s && { ...s, ponteiro: onde });
-        return false;
+      if (mesma && Math.hypot(onde.x - ancora!.x, onde.y - ancora!.y) <= (z.tipo === 'meio' ? FOLGA : PARADO)) {
+        if (card) setSinal((s) => s && { ...s, ponteiro: onde, caixa: card.caixa });
+        return;
       }
       pararAConta();
       ancora = { ...onde, chave };
-      // com o ponteiro já parado, confere de novo quando as vagas que abrem e fecham assentam
-      timers.push(setTimeout(() => avaliar() && avisarOQuadro(), DURACAO_DA_VOLTA + 40));
       if (!mesma || z.tipo !== 'meio') crescer();
 
-      if (z.tipo === 'vaga') {
-        const novo = { k: z.k, antes: z.antes };
-        const abrir = () => {
-          raiz.toggleAttribute('data-pr-casa', false);
-          return mudarOLugar(novo);
-        };
-        tingir(null);
-        if (lugar?.k === novo.k && lugar.antes === novo.antes) return abrir();
-        timers.push(setTimeout(() => abrir() && avisarOQuadro(), ASSENTA));
-        return false;
-      }
-
-      // o meio e o lado de fora: nenhuma vaga aberta; o card no ar tem o lugar dele guardado
-      raiz.setAttribute('data-pr-casa', '');
+      raiz.toggleAttribute('data-pr-casa', z.tipo !== 'vaga');
       tingir(z.tipo === 'meio' ? z.k : null);
-      const mudou = mudarOLugar({ k: casa.k, antes: casa.antes });
-      if (z.tipo === 'fora') return mudou;
+      if (z.tipo !== 'meio') {
+        // fora do quadro, a vaga volta para o lugar de onde o card saiu
+        const novo = z.tipo === 'fora' ? casa : { k: z.k, antes: z.antes };
+        timers.push(setTimeout(() => mudarOLugar(novo), ASSENTA));
+        return;
+      }
 
       const alvo = z.card!;
       const pracaDe = (id: string) => agora.current.cards.find((c) => c.id === id)?.praca;
@@ -305,7 +249,6 @@ function JuntarNoArrastoSemMarca({ cards, juntar, children }: { cards: CardDaPro
           agora.current.juntar(levando, alvo.id);
         }, SEGURAR),
       );
-      return mudou;
     };
 
     const comecar = (e: PointerEvent) => {
@@ -315,11 +258,10 @@ function JuntarNoArrastoSemMarca({ cards, juntar, children }: { cards: CardDaPro
       const k = el?.closest<HTMLElement>('[data-alvo]')?.dataset.alvo;
       if (!el || !k || matchMedia(NO_CELULAR).matches) return;
       const todos = lugaresDe(el.closest('[data-alvo]')!).filter((l) => !l.closest('.saindo'));
-      const depois = todos.slice(todos.indexOf(el) + 1).map((l) => l.dataset.de!);
+      const depois = todos[todos.indexOf(el) + 1];
       const r = el.getBoundingClientRect();
       arrastado = el.dataset.de!;
-      casa = { k, antes: depois[0] ?? null, ocupava: ocupa(vagaDe(el)), depois: new Set(depois) };
-      lugar = { k, antes: casa.antes };
+      casa = lugar = { k, antes: depois?.dataset.de ?? null };
       ponteiro = { x: e.clientX, y: e.clientY, id: e.pointerId, tipo: e.pointerType };
       pegou = { x: e.clientX - r.left, y: e.clientY - r.top };
       raiz.style.setProperty('--pr-pegou-x', `${pegou.x}px`);
@@ -331,7 +273,7 @@ function JuntarNoArrastoSemMarca({ cards, juntar, children }: { cards: CardDaPro
       ponteiro = { ...ponteiro, x: e.clientX, y: e.clientY };
       // o evento segue para o quadro, que lê o lugar daqui; no que levanta o card, a leitura fica para o quadro seguinte
       if (noAr()) avaliar();
-      else requestAnimationFrame(() => avaliar() && avisarOQuadro());
+      else requestAnimationFrame(avaliar);
     };
     const soltar = (e: PointerEvent) => {
       if (!arrastado || e.pointerId !== ponteiro.id) return;
@@ -339,14 +281,14 @@ function JuntarNoArrastoSemMarca({ cards, juntar, children }: { cards: CardDaPro
       if (e.type === 'pointercancel') lugar = null;
       else {
         ponteiro = { ...ponteiro, x: e.clientX, y: e.clientY };
-        const z = zonaEm(ponteiro, arrastado, casa!);
+        const z = zonaEm(ponteiro, arrastado);
         if (aviso && z.tipo !== 'fora' && z.card?.id === aviso) {
           e.stopImmediatePropagation();
           cancelarNoQuadro();
           return;
         }
         // no meio, antes dos 2 s: embaixo do card de baixo; na borda, na vaga dela; fora do quadro, volta ao lugar
-        lugar = z.tipo === 'fora' ? null : { k: z.k, antes: z.antes };
+        if (!naVagaDele()) lugar = z.tipo === 'fora' ? null : { k: z.k, antes: z.antes };
         if (pequeno) crescerNoPouso(arrastado, pegou);
       }
       pararAConta();
@@ -355,8 +297,11 @@ function JuntarNoArrastoSemMarca({ cards, juntar, children }: { cards: CardDaPro
     };
     const rolou = () => {
       if (!arrastado || !noAr()) return;
+      // a coluna que encolhe com a vaga também rola um pouco
+      if (abriuEm && performance.now() - abriuEm.quando < DURACAO_DA_VOLTA + 40) return;
+      abriuEm = null;
       pararAConta();
-      if (avaliar()) avisarOQuadro();
+      avaliar();
     };
     const tecla = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || !e.isTrusted || !arrastado || !noAr()) return;

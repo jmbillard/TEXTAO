@@ -53,7 +53,8 @@ function useConfirmacoesNovas() {
     const tecla = (e: KeyboardEvent) => {
       if (e.key !== 'Enter' || !e.shiftKey) return;
       const foco = document.activeElement;
-      const confirmacao = foco?.closest('.janela-dialogo')?.querySelector('.confirmacao-no-lugar') ?? foco?.closest('.confirmacao-no-lugar');
+      // o clique num texto tira o foco de tudo: aí vale a confirmação aberta
+      const confirmacao = document.querySelector('.janela-dialogo .confirmacao-no-lugar') ?? (foco === document.body ? foco.querySelector('.confirmacao-no-lugar') : foco?.closest('.confirmacao-no-lugar'));
       const botao = confirmacao?.querySelector<HTMLButtonElement>('.confirmacao-acoes .botao:is(.primario, .perigo)');
       if (!botao) return;
       e.preventDefault();

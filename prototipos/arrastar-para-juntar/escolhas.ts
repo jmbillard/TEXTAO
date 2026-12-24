@@ -75,7 +75,7 @@ export interface ArteQueFica {
   arte: ArteDoCard;
 }
 
-/** As artes que ficam, pela escolha. A arte entregue num dos cards fica entregue, seja qual for o que fica (22/12). As
+/** As artes que ficam, pela escolha. A arte entregue num dos cards fica entregue, seja qual for o que fica (23/12). As
  *  mudanças da pessoa valem na lista dos dois juntos, onde ela edita. */
 export function artesQueFicam(escolha: Escolha, fica: CardDaProducao, sai: CardDaProducao, mudancas: MudancasNasArtes = {}): ArteQueFica[] {
   const parte = PARTES.find((p) => p.id === 'artes')!;

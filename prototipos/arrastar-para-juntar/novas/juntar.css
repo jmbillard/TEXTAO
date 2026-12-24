@@ -36,6 +36,8 @@ html[data-pr-casa] [class~='quadro-lugar'][data-chegada]::after { border-color: 
 [class~='vaga-y']:has(> [class~='vaga-dentro'] > [data-marca]) { transition: margin-top var(--medio) var(--suave); }
 [class~='vaga-y']:has(> [class~='vaga-dentro'] > [data-marca]):has(+ [class~='vaga-y']:not([class~='saindo']) [data-chegada]) { margin-top: calc(-1 * var(--vaga-gap, 0px)); }
 [class~='vaga-y']:has(+ [class~='vaga-y']:not([class~='saindo']) [data-chegada]) [data-marca] { min-height: 0; height: 0; overflow: hidden; }
+/* a vaga do quadro abre e fecha depressa: enquanto ela anda, o card que a pessoa mira está fugindo */
+[class~='quadro-cards'] > :is([class~='entrando'], [class~='saindo']), [class~='quadro-cards'] > [class~='entrando'] > [class~='vaga-dentro'] { animation-duration: var(--rapido); }
 
 @media (prefers-reduced-motion: reduce) {
   /* o anel continua (o estilos.css encurta toda animação): é o relógio, não enfeite. O resto troca direto */
