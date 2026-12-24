@@ -1324,16 +1324,17 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * muda: sai uma cópia. O card sem o andamento da produção da arte (o Teable fora do ar) ganha um andamento vazio, que
    * não muda a etapa nem as datas.
    */
-  function comAsCampanhasNaAgenda(dados, enviados, atracaoDaClaquete) {
+  function comAsCampanhasNaAgenda(dados, enviados, dosRoteiros, atracaoDaClaquete) {
     const campanhasDe = campanhas.porRoteiroECard();
     const saida = { ...dados };
     const vazio = { status: [], designers: [], entregue: false, entrega: null };
     // #455: o card da Produção vai junto (o mesmo das Produções, para o card compacto da coluna): as campanhas e as artes
     // de todos lidas de uma vez
-    const daProducao = enviados.map((l) => producoes.doRoteiro({ roteiro: l.id, card: l.envio_card }));
+    const daProducao = enviados.map((l) => dosRoteiros.doRoteiro(l.id));
     const ids = daProducao.filter((p) => p?.id).map((p) => p.id);
     const campanhasDaProducao = ids.length ? campanhas.porProducao() : null;
     const artesDe = ids.length ? producoes.artesDeVarias(ids) : null;
+    const cards = producoes.variasNaTela(ids, atracaoDaClaquete);
     for (const [i, l] of enviados.entries()) {
       const daqui = campanhasDe(l.id, l.envio_card);
       if (daqui.length) saida[l.id] = { ...(saida[l.id] ?? vazio), campanhas: daqui };
@@ -1343,7 +1344,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const producao = daProducao[i];
       if (producao?.prazoEm) saida[l.id] = { ...(saida[l.id] ?? vazio), prazo: producao.prazoEm };
       if (producao?.id) {
-        const card = comAsVersoes(producoes.umaNaTela(producao.id, atracaoDaClaquete), campanhasDaProducao, artesDe);
+        const card = comAsVersoes(cards.get(producao.id), campanhasDaProducao, artesDe);
         saida[l.id] = { ...(saida[l.id] ?? vazio), producao: producao.id, ...(card ? { card } : {}) };
       }
     }
@@ -6993,12 +6994,14 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // a prioridade que vale (#247): a da lista do e-mail, ou o ajuste à mão enquanto a lista não muda a claquete
       // #352: com o aviso do Trello ligado, o andamento de cada enviado é o da Produção do PROMeiro (ao vivo), pela
       // mesma ligação do prazo e do id dela (o card do envio ou o Roteiro); o Teable só enquanto ela não existe
-      const doPROMeiro = avisoLigado(env) ? (i) => producoes.andamentoDoRoteiro({ roteiro: i.id, card: i.card }) : null;
+      const enviados = linhas.filter(enviado);
+      const dosRoteiros = producoes.dosRoteiros(enviados.map((l) => ({ roteiro: l.id, card: l.envio_card })));
+      const doPROMeiro = avisoLigado(env) ? (i) => dosRoteiros.andamento(i.id) : null;
       const dados = prioridade.noAndamento(await trello.andamento(itens, doPROMeiro ? { doPROMeiro } : undefined), itens);
       // card que saiu (finalizado ou entregue): as artes novas dele entram no acervo da atração, uma vez só
       if (acervo.ligado && acervo.grava) void registrarNoAcervo(dados);
       const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
-      const daAgenda = comAsCampanhasNaAgenda(dados, linhas.filter(enviado), (claquete) => atracaoPelaClaquete(claquete, programas, pracas));
+      const daAgenda = comAsCampanhasNaAgenda(dados, enviados, dosRoteiros, (claquete) => atracaoPelaClaquete(claquete, programas, pracas));
       // #458: o card da Produção leva os caminhos, para a lupa da Agenda achar por um pedaço deles
       const comCard = Object.entries(daAgenda).filter(([, a]) => a?.card);
       if (comCard.length) {

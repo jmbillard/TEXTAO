@@ -718,6 +718,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     ),
     // a Produção mudada na tela (#110), para a tela mostrar sem reler tudo
     umaNaTela: db.prepare(`${DA_TELA} WHERE p.id = ? AND p.arquivada = 0 AND p.apagada IS NULL`),
+    variasNaTela: db.prepare(`${DA_TELA} WHERE p.id IN (SELECT value FROM json_each(?)) AND p.arquivada = 0 AND p.apagada IS NULL`),
     // a Produção da campanha (#180): como o card da tela, também a arquivada (que continua na campanha)
     umaDaCampanha: db.prepare(`${DA_TELA.replace('r.meta AS roteiro_meta', 'r.meta AS roteiro_meta, p.arquivada, p.criada_em')} WHERE p.id = ? AND p.apagada IS NULL`),
     // a API das Produções (#185): as que podem ter estado no período (com a margem), sem as arquivadas; a regra exata
@@ -743,6 +744,9 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     temAcao: db.prepare('SELECT 1 FROM eventos WHERE trello_acao = ?'),
     // o card pode ter mais de uma Produção (linhas repetidas na produção da arte): vale a mais recente
     daUltimaDoCard: db.prepare('SELECT id FROM producoes WHERE card_id = ? ORDER BY COALESCE(entrada_em, criada_em) DESC, criada_em DESC LIMIT 1'),
+    // as mesmas, de muitos cards ou Roteiros numa leitura: a primeira de cada um é a mais recente
+    dosCardsJuntos: db.prepare('SELECT * FROM producoes WHERE card_id IN (SELECT value FROM json_each(?)) ORDER BY COALESCE(entrada_em, criada_em) DESC, criada_em DESC'),
+    dosRoteirosJuntos: db.prepare('SELECT * FROM producoes WHERE roteiro_id IN (SELECT value FROM json_each(?)) ORDER BY COALESCE(entrada_em, criada_em) DESC, criada_em DESC'),
     // o ciclo do roteiro (#102): a Produção mais recente ligada ao Roteiro (o envio liga pelo card; a carga, pelo Roteiro)
     // os caminhos do roteiro aberto (#228): as Produções ligadas ao Roteiro, fora as arquivadas
     ajustarPrioridade: db.prepare('UPDATE producoes SET prioridade_a_mao = ? WHERE id = ?'),
@@ -2197,6 +2201,11 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     return l ? paraATela(atracaoDaClaquete)(l) : null;
   }
 
+  /** Várias Produções como `umaNaTela`, numa leitura só: Map(id → card), sem as que não estão na tela. */
+  function variasNaTela(ids, atracaoDaClaquete = () => '') {
+    return new Map(q.variasNaTela.all(JSON.stringify([...new Set(ids)])).map(paraATela(atracaoDaClaquete)).map((c) => [c.id, c]));
+  }
+
   /** Uma Produção como o card da tela mostra, também a arquivada (#180: a página da campanha), com `arquivada` e a
       entrada (`entradaEm`, #256); null sem ela. */
   function daCampanha(id, atracaoDaClaquete = () => '') {
@@ -2455,17 +2464,33 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
    * @returns { etapa, entradaEm, entregaEm, designers, artes, artesMarcadas, prazoEm (#222) } | null
    */
   function doRoteiro({ roteiro, card }) {
-    const l = linhaDoRoteiro({ roteiro, card });
+    return comoDoRoteiro(linhaDoRoteiro({ roteiro, card }));
+  }
+  function comoDoRoteiro(l) {
     if (!l) return null;
     const p = daLinha(l);
     return { id: l.id, praca: l.praca ?? '', etapa: p.etapa, entradaEm: p.entradaEm, entregaEm: p.entregaEm, designers: p.designers, artes: p.artes, artesMarcadas: p.artesMarcadas, prazoEm: p.prazoEm };
   }
 
-  /** O andamento da Produção do Roteiro (#352), pela mesma ligação de `doRoteiro` (o card do envio ou, sem ele, o
-      Roteiro). null sem Produção: vale a reserva (a produção da arte no Teable). */
-  function andamentoDoRoteiro({ roteiro, card }) {
-    const l = linhaDoRoteiro({ roteiro, card });
-    return l ? andamentoDaProducao(l) : null;
+  /** As Produções de muitos Roteiros, pela mesma ligação de `doRoteiro`, lidas de uma vez (a Agenda lê centenas).
+      @param pares [{ roteiro, card }]
+      @returns { doRoteiro (roteiro) => a de `doRoteiro`, andamento (roteiro) => o andamento dela (#352) }, cada um null
+        sem Produção: no andamento, vale a reserva (a produção da arte no Teable) */
+  function dosRoteiros(pares) {
+    const primeiras = (linhas, coluna) => {
+      const por = new Map();
+      for (const l of linhas) if (!por.has(l[coluna])) por.set(l[coluna], l);
+      return por;
+    };
+    const cards = pares.map((p) => p.card).filter(Boolean);
+    const doCard = cards.length ? primeiras(q.dosCardsJuntos.all(JSON.stringify(cards)), 'card_id') : new Map();
+    const semCard = pares.filter((p) => !doCard.has(p.card)).map((p) => p.roteiro);
+    const peloRoteiro = semCard.length ? primeiras(q.dosRoteirosJuntos.all(JSON.stringify(semCard)), 'roteiro_id') : new Map();
+    const linhas = new Map(pares.map((p) => [p.roteiro, doCard.get(p.card) ?? peloRoteiro.get(p.roteiro) ?? null]));
+    return {
+      doRoteiro: (roteiro) => comoDoRoteiro(linhas.get(roteiro)),
+      andamento: (roteiro) => (linhas.get(roteiro) ? andamentoDaProducao(linhas.get(roteiro)) : null),
+    };
   }
 
   /** O andamento da Produção do card de filme (#352), a mais recente do card, com o "ignorar" (a etiqueta IGNORAR ou o
@@ -2501,7 +2526,8 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
         desde `desde`): os que saíram da lista dos filmes são lidos um a um. */
     cardsDeFilmeAbertos: (desde) => q.cardsDeFilmeAbertos.all(desde).map((l) => l.card_id),
     doRoteiro,
-    andamentoDoRoteiro,
+    dosRoteiros,
+    variasNaTela,
     andamentoDoCard,
     naTela,
     dasPendencias,
