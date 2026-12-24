@@ -10,6 +10,8 @@
 //   rascunho (a publicação não muda): ele sai da lista e aparece no bloco "no rascunho", com a caixinha "No rascunho ·
 //   publique no Montar a pauta", cujo Desfazer o devolve; o "Pôr em…" (⇄) leva a Festa para o Rui;
 // - a Lia, que não monta a pauta, não vê o "para escalar";
+// - com o servidor lento, a claquete escolhida (no Montar e no "para escalar") não volta para a lista a caminho; volta
+//   a que falha e a desfeita;
 // - o código das versões no "para escalar", nos "Designers do dia", no Montar a pauta e no Hoje, ligado e desligado;
 // - nada vaza, sem unha, sem check verde, a lupa no lugar de todas, a barra fora do canto; no celular, sem rolagem de lado.
 //
@@ -275,6 +277,85 @@ async function codigoDasVersoes(navegador, url, db) {
   await ctx.close();
 }
 
+/** A claquete que saiu da lista não pode voltar enquanto a gravação está a caminho: olha por `ms`. */
+async function naoVolta(p, cartao, ms, oQue) {
+  await cartao.waitFor({ state: 'detached', timeout: 2000 });
+  for (let t = 0; t < ms; t += 100) {
+    assert.equal(await cartao.count(), 0, `${oQue}: voltou para a lista ${t} ms depois`);
+    await p.waitForTimeout(100);
+  }
+}
+
+/** Duas claquetes escolhidas em seguida com o servidor lento (3 s): nenhuma volta para a lista a caminho (o segundo
+    clique nela gravava duas); a que falha volta, e a desfeita também. No "+" do Montar e no "Pôr em…" da Pauta. */
+async function comOServidorLento(navegador, url, api, db) {
+  const dia = mais(hoje, 5);
+  const [ARRAIAL, FEIRA, CIRCO, BAZAR] = ['Arraial do Bairro', 'Feira do Largo', 'Circo da Praça', 'Bazar da Rua'].map((nome) => `${nome} ${diaMes(dia)}`);
+  const em = sp(mais(hoje, -1), '11:00');
+  const agora = new Date().toISOString();
+  [ARRAIAL, FEIRA, CIRCO, BAZAR].forEach((claquete, i) =>
+    db.prepare('INSERT INTO producoes (id, claquete, praca, etapa, entrada_em, card_id, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(`prod-lento-${i}`, claquete, '', 'entrada', em, null, agora, agora),
+  );
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: 'dark' });
+  let falhar = false;
+  const devagar = async (r) => {
+    await new Promise((ok) => setTimeout(ok, 3000));
+    if (falhar) await r.fulfill({ status: 500, json: { erro: 'O servidor não gravou.' } });
+    else await r.continue();
+  };
+  await ctx.route((u) => u.pathname === '/api/montar-pauta/escolher' || u.pathname === '/api/pauta/escalar', devagar);
+  const gravou = (caminho) => p.waitForResponse((r) => new URL(r.url()).pathname === caminho, { timeout: 15000 });
+
+  // o "Pôr em…" do "para escalar", na Pauta
+  const paraEscalar = p.locator('.pauta-para-escalar');
+  const naLista = (nome) => paraEscalar.locator('.coluna-claquete', { hasText: nome });
+  const porComORui = (nome) => escolherNoBalao(naLista(nome).locator('.mover-menu'), { label: 'Rui Teixeira' });
+  await naLista(BAZAR).waitFor();
+  await porComORui(CIRCO);
+  await p.waitForTimeout(500);
+  await porComORui(BAZAR);
+  await naoVolta(p, naLista(BAZAR), 5000, 'para escalar');
+  await p.waitForFunction(([a, b]) => [a, b].every((nome) => [...document.querySelectorAll('.pauta-turno-editor[data-editor="Rui Teixeira"] .pauta-texto')].some((e) => e.textContent.includes(nome))), [CIRCO, BAZAR]);
+  assert.equal(await naLista(CIRCO).count() + (await naLista(BAZAR).count()), 0, 'as duas fora do "para escalar"');
+
+  // o "+" do Montar a pauta
+  await p.goto(`${url}#/pauta/montar/${dia}`);
+  const das = p.locator('section[aria-label="Claquetes das Produções"]');
+  const distribuir = p.locator('section[aria-label="Para distribuir"]');
+  const nasProducoes = (nome) => das.locator('.coluna-claquete', { hasText: nome });
+  const gravadas = async () => (await (await fetch(`${api}/montar-pauta?dia=${dia}`, { headers: { 'cf-access-authenticated-user-email': CHEFE } })).json()).paraDistribuir.map((d) => d.texto).sort();
+  await nasProducoes(FEIRA).waitFor();
+  await nasProducoes(ARRAIAL).locator('.coluna-mais').click();
+  await p.waitForTimeout(500);
+  await nasProducoes(FEIRA).locator('.coluna-mais').click();
+  await naoVolta(p, nasProducoes(FEIRA), 6500, 'das Produções');
+  assert.deepEqual(await gravadas(), [ARRAIAL, FEIRA].sort(), 'cada uma uma vez em "Para distribuir"');
+
+  // a desfeita volta
+  await distribuir.locator('.coluna-claquete', { hasText: FEIRA }).getByRole('button', { name: 'tirar' }).click();
+  await nasProducoes(FEIRA).waitFor();
+
+  // a que não gravou volta
+  falhar = true;
+  const falhou = gravou('/api/montar-pauta/escolher');
+  await nasProducoes(FEIRA).locator('.coluna-mais').click();
+  await nasProducoes(FEIRA).waitFor({ state: 'detached' });
+  await falhou;
+  await nasProducoes(FEIRA).waitFor();
+  assert.deepEqual(await gravadas(), [ARRAIAL], 'a que falhou não foi gravada');
+
+  // a que não gravou volta também ao "para escalar"
+  await p.goto(`${url}#/pauta/dia/${hoje}`);
+  await naLista(FEIRA).waitFor();
+  const falhouNaPauta = gravou('/api/pauta/escalar');
+  await porComORui(FEIRA);
+  await naLista(FEIRA).waitFor({ state: 'detached' });
+  await falhouNaPauta;
+  await naLista(FEIRA).waitFor();
+  assert.deepEqual(erros, [], 'sem erro na página');
+  await ctx.close();
+}
+
 async function principal() {
   const s = await subir({ env: { CADASTRO_ADMINS: CHEFE } });
   porAsProducoes(s.db);
@@ -287,6 +368,7 @@ async function principal() {
     await noCelular(navegador, s.url);
     await noComputador(navegador, s.url, s.api);
     await codigoDasVersoes(navegador, s.url, s.db);
+    await comOServidorLento(navegador, s.url, s.api, s.db);
     console.log('a Pauta sem o Teable: tudo certo');
   } catch (e) {
     falhou = true;

@@ -156,6 +156,51 @@ describe('montar a pauta escolhendo claquetes (#199)', () => {
     expect((await bia(`/api/montar-pauta/casam?dia=${SEXTA}`, { method: 'POST', body: JSON.stringify({ textos: 'x' }) })).status).toBe(400);
   });
 
+  describe('a claquete que já está no dia não entra de novo', () => {
+    const dia = async (d = SEXTA): Promise<Dia> => (await bia(`/api/montar-pauta?dia=${d}`)).json();
+    const textos = (d: Dia) => [...d.posicoes.flatMap((p) => p.demandas.map((x) => x.texto)), ...d.paraDistribuir.map((x) => x.texto)];
+
+    it('em "Para distribuir" ou numa posição, sem a praça e sem o código das versões; responde com o dia como está', async () => {
+      const antes = await dia();
+      for (const corpo of [
+        { claquete: 'Noite de Gala 27/11' },
+        { claquete: 'Noite de Gala 27/11', posicao: 'pos-1' },
+        { claquete: 'Mundo Animal 30/11' },
+        { claquete: 'Mundo Animal 30/11 SP', id: 'd-outro' },
+        { claquete: 'Corujão 28/11', posicao: 'pos-1' },
+      ]) {
+        const r = await escolher(corpo);
+        expect(r.status, corpo.claquete).toBe(200);
+        const d: Dia = await r.json();
+        expect([d.posicoes, d.paraDistribuir], corpo.claquete).toEqual([antes.posicoes, antes.paraDistribuir]);
+      }
+    });
+
+    it('duas pessoas escolhendo a mesma ao mesmo tempo: entra uma vez', async () => {
+      const outro = '2026-11-28';
+      const pedir = () => bia(`/api/montar-pauta/escolher?dia=${outro}`, { method: 'POST', body: JSON.stringify({ claquete: 'Noite de Gala 27/11' }) });
+      expect((await Promise.all([pedir(), pedir()])).map((r) => r.status)).toEqual([200, 200]);
+      expect(textos(await dia(outro))).toEqual(['Noite de Gala 27/11']);
+    });
+
+    it('o "para escalar" da Pauta também não grava outra, e não oferece desfazer o que não fez', async () => {
+      const antes = await dia();
+      const r = await bia('/api/pauta/escalar', { method: 'POST', body: JSON.stringify({ claquete: 'Noite de Gala 27/11', dia: SEXTA, editor: 'Rui Teixeira' }) });
+      expect(r.status).toBe(200);
+      expect(await r.json()).toMatchObject({ ok: true, demanda: null });
+      expect((await dia()).posicoes).toEqual(antes.posicoes);
+    });
+
+    it('pôr a mesma em dois editores pela grade continua valendo, e o que já está duplicado fica', async () => {
+      const outro = '2026-11-29';
+      const posicoes = ['Rui Teixeira', 'Elis Furtado'].map((editor, i) => ({ id: `pos-${i}-29`, turno: 'manha', editor, horario: '6h às 15h', demandas: [{ id: `d-${i}-29`, texto: 'Noite de Gala 27/11' }] }));
+      expect((await bia(`/api/montar-pauta?dia=${outro}`, { method: 'PUT', body: JSON.stringify({ posicoes }) })).status).toBe(200);
+      const r = await bia(`/api/montar-pauta/escolher?dia=${outro}`, { method: 'POST', body: JSON.stringify({ claquete: 'Noite de Gala 27/11' }) });
+      expect(r.status).toBe(200);
+      expect(textos(await dia(outro))).toEqual(['Noite de Gala 27/11', 'Noite de Gala 27/11']);
+    });
+  });
+
   it('só a coordenação', async () => {
     expect((await lia(`/api/montar-pauta/claquetes?dia=${SEXTA}`)).status).toBe(403);
     expect((await lia(`/api/montar-pauta/casam?dia=${SEXTA}`, { method: 'POST', body: JSON.stringify({ textos: [] }) })).status).toBe(403);

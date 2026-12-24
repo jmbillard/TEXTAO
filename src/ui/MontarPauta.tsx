@@ -429,8 +429,10 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
   /* ---------- as claquetes das Produções (#199) ---------- */
   // a lista das claquetes e o "de fora" do dia; lida de novo quando o dia muda (a versão), um pouco depois
   const [escolha, setEscolha] = useState<{ dia: string; lido: ClaquetesDoMontar | null; erro: string } | null>(null);
-  // as que a pessoa acabou de escolher saem da lista na hora, antes da releitura
+  // as que a pessoa escolheu ("dia chave") saem da lista na hora. A gravada fica fora até chegar uma releitura pedida
+  // depois da gravação: a pedida antes, ou com a gravação a caminho, ainda a traz
   const [escolhidas, setEscolhidas] = useState<ReadonlySet<string>>(new Set());
+  const gravadas = useRef(new Set<string>());
   const escolhaLida = useRef('');
   // a claquete que acabou de chegar a uma posição (escolhida, levada ou movida): o sopro do laranja (m-chegou)
   const [recemChegada, setChegou] = useState<string | null>(null);
@@ -448,14 +450,19 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
   useEffect(() => {
     if (!diaDosDados || !pode.pauta) return;
     let vivo = true;
-    const t = setTimeout(
-      () =>
-        void lerAsClaquetesDoMontar(diaDosDados).then(
-          (lido) => vivo && (setEscolha({ dia: diaDosDados, lido, erro: '' }), setEscolhidas(new Set())),
-          (e) => vivo && setEscolha((x) => ({ dia: diaDosDados, lido: x?.dia === diaDosDados ? x.lido : null, erro: e instanceof Error ? e.message : String(e) })),
-        ),
-      escolhaLida.current === diaDosDados ? 700 : 0,
-    );
+    const ler = () => {
+      const jaGravadas = [...gravadas.current];
+      void lerAsClaquetesDoMontar(diaDosDados).then(
+        (lido) => {
+          if (!vivo) return;
+          setEscolha({ dia: diaDosDados, lido, erro: '' });
+          for (const marca of jaGravadas) gravadas.current.delete(marca);
+          setEscolhidas((x) => new Set([...x].filter((marca) => !jaGravadas.includes(marca))));
+        },
+        (e) => vivo && setEscolha((x) => ({ dia: diaDosDados, lido: x?.dia === diaDosDados ? x.lido : null, erro: e instanceof Error ? e.message : String(e) })),
+      );
+    };
+    const t = setTimeout(ler, escolhaLida.current === diaDosDados ? 700 : 0);
     escolhaLida.current = diaDosDados;
     return () => {
       vivo = false;
@@ -463,7 +470,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
     };
   }, [diaDosDados, versaoDoDia, aoVivo, pode.pauta]);
   const escolhaDoDia = escolha?.dia === diaDosDados ? escolha : null;
-  const claquetesDoDia = escolhaDoDia?.lido ? escolhaDoDia.lido.claquetes.filter((c) => !escolhidas.has(c.chave)) : null;
+  const claquetesDoDia = escolhaDoDia?.lido ? escolhaDoDia.lido.claquetes.filter((c) => !escolhidas.has(`${diaDosDados} ${c.chave}`)) : null;
   // as versões do que está escrito no dia: o mesmo cruzamento da linha da Pauta com as Produções
   const producoesDoDia = escolhaDoDia?.lido?.producoesDoDia;
   const versoesDoTexto = useCallback(
@@ -481,14 +488,16 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
    */
   const escolherClaquete = (c: ClaqueteParaEscolher, onde: { posicao: string; antesDe: string | null } | null) => {
     const id = novoId('d');
-    setEscolhidas((x) => new Set([...x, c.chave]));
+    const marca = `${diaDosDados} ${c.chave}`;
+    setEscolhidas((x) => new Set([...x, marca]));
     if (onde) setChegou(id);
     return naColuna(
       onde ? (ps) => acrescentarDemanda(ps, onde.posicao, { id, texto: c.claquete }, onde.antesDe) : null,
       onde ? null : (l) => [...l, { id, texto: c.claquete, deQuem: '' }],
       (dia) => escolherAClaquete(dia, c.claquete, onde ? { posicao: onde.posicao, antesDe: onde.antesDe, id } : { id }),
     ).then((ok) => {
-      if (!ok) setEscolhidas((x) => new Set([...x].filter((k) => k !== c.chave)));
+      if (ok) gravadas.current.add(marca);
+      else setEscolhidas((x) => new Set([...x].filter((k) => k !== marca)));
       return ok;
     });
   };

@@ -27,8 +27,9 @@ const umId = (v, oQue) => {
 /**
  * @param db o SQLite do PROMeiro, com as tabelas da escala e das ausências já criadas
  * @param escala o rascunho do dia (criarEscala): lerDia e gravarDia
+ * @param chaveDe a chave da claquete na lista "Das Produções" (sem a praça e sem o código das versões)
  */
-export function criarDistribuicao(db, escala) {
+export function criarDistribuicao(db, escala, chaveDe) {
   const q = {
     lista: db.prepare('SELECT id, texto, de_quem FROM escala_para_distribuir WHERE dia = ? ORDER BY ordem'),
     item: db.prepare('SELECT id, texto, de_quem FROM escala_para_distribuir WHERE dia = ? AND id = ?'),
@@ -65,21 +66,25 @@ export function criarDistribuicao(db, escala) {
 
     /**
      * Escolhe uma claquete da lista das Produções (#199, ADR 0008): no fim de "Para distribuir" ou, com `posicao`, nas
-     * demandas dela (antes de `antesDe`, ou no fim). Quem chama já conferiu que ela casa com uma Produção. Devolve o id.
+     * demandas dela (antes de `antesDe`, ou no fim). Quem chama já conferiu que ela casa com uma Produção. Devolve o id,
+     * ou null, sem gravar, quando ela já está no dia: a lista não a oferece, e o pedido veio de um clique repetido ou de
+     * outra pessoa ao mesmo tempo (ler e gravar aqui não esperam nada, então dois pedidos não se cruzam).
      */
     escolher(dia, claquete, { posicao = null, antesDe = null, id = null } = {}, por) {
       const texto = demandaNoPadrao(String(claquete ?? '').trim().slice(0, LIMITES.texto), dia);
       if (!texto) throw erro('Falta a claquete.');
-      const usados = new Set([...posicoesDe(dia).flatMap((p) => [p.id, ...p.demandas.map((d) => d.id), ...(p.avisos ?? []).map((a) => a.id)]), ...q.lista.all(dia).map((l) => l.id)]);
+      const posicoes = posicoesDe(dia);
+      if (posicao !== null && posicao !== undefined && !posicoes.some((p) => p.id === umId(posicao, 'a posição'))) throw erro('Essa posição não existe mais.');
+      const chave = chaveDe(texto);
+      if (chave && [...posicoes.flatMap((p) => p.demandas), ...q.lista.all(dia)].some((d) => chaveDe(d.texto) === chave)) return null;
+      const usados = new Set([...posicoes.flatMap((p) => [p.id, ...p.demandas.map((d) => d.id), ...(p.avisos ?? []).map((a) => a.id)]), ...q.lista.all(dia).map((l) => l.id)]);
       const novo = typeof id === 'string' && ID.test(id) && !usados.has(id) && !q.usado.get(id) ? id : `d-${randomUUID().slice(0, 24)}`;
       if (posicao === null || posicao === undefined) {
         if (q.lista.all(dia).length >= LIMITES.lista) throw erro(`A lista "Para distribuir" está cheia (até ${LIMITES.lista}).`);
         porNaLista(dia, [{ id: novo, texto, deQuem: '' }], por);
         return novo;
       }
-      const novas = acrescentarDemanda(posicoesDe(dia), umId(posicao, 'a posição'), { id: novo, texto }, antesDe ?? null);
-      if (!novas) throw erro('Essa posição não existe mais.');
-      escala.gravarDia(dia, novas, por);
+      escala.gravarDia(dia, acrescentarDemanda(posicoes, posicao, { id: novo, texto }, antesDe ?? null), por);
       return novo;
     },
 

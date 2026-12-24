@@ -60,13 +60,18 @@ export function useParaEscalar(reler: () => void, ligado = true) {
   const [claquetes, setClaquetes] = useState<ClaqueteParaEscolher[] | null>(null);
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
-  // as que acabaram de ser levadas saem da lista na hora, antes da releitura
-  const levadas = useRef(new Set<string>());
+  // as levadas (a chave; true depois de gravada) saem da lista na hora. A gravada só volta a valer o que o servidor diz
+  // numa releitura pedida depois da gravação: a pedida antes, ou com a gravação a caminho, ainda a traz
+  const levadas = useRef(new Map<string, boolean>());
+  const ultimaLeitura = useRef(0);
   const ler = useCallback(() => {
     if (!ligado) return;
+    const esta = ++ultimaLeitura.current;
+    const jaGravadas = [...levadas.current].filter(([, gravada]) => gravada).map(([chave]) => chave);
     void lerParaEscalar().then(
       (cs) => {
-        levadas.current.clear();
+        if (esta !== ultimaLeitura.current) return;
+        for (const chave of jaGravadas) levadas.current.delete(chave);
         setClaquetes(cs);
         setErro('');
       },
@@ -78,23 +83,26 @@ export function useParaEscalar(reler: () => void, ligado = true) {
   useAoMudar(ligado ? { producoes: true, pautas: true } : null, ler);
   const [caixinha, setCaixinha] = useState<Desfazivel | null>(null);
   const levar = async (c: ClaqueteParaEscolher, diaAlvo: string, editor: string) => {
-    levadas.current.add(c.chave);
+    levadas.current.set(c.chave, false);
     setClaquetes((cs) => cs?.filter((x) => x.chave !== c.chave) ?? cs);
     setAviso('');
     try {
       // só no rascunho (decisão do usuário): a publicação não muda; a Pauta mostra a claquete "no rascunho"
-      const r = await escalarNaPauta(c.claquete, diaAlvo, editor);
+      const { demanda } = await escalarNaPauta(c.claquete, diaAlvo, editor);
+      levadas.current.set(c.chave, true);
       reler();
-      const fechar = () => setCaixinha((x) => (x?.id === r.demanda.id ? null : x));
+      // já estava no dia: nada foi gravado, então não há o que desfazer
+      if (!demanda) return;
+      const fechar = () => setCaixinha((x) => (x?.id === demanda.id ? null : x));
       const desfazer = () => {
         setCaixinha((x) => (x ? { ...x, ocupado: true } : x));
-        void desfazerEscalarNaPauta(diaAlvo, r.demanda.id).then(
+        void desfazerEscalarNaPauta(diaAlvo, demanda.id).then(
           () => (fechar(), reler(), ler()),
           (e: unknown) => (fechar(), setAviso(e instanceof Error ? e.message : String(e))),
         );
       };
       setCaixinha({
-        id: r.demanda.id,
+        id: demanda.id,
         texto: (
           <>
             No rascunho · publique no <a href={`#/pauta/montar/${diaAlvo}`}>Montar a pauta</a>
@@ -104,6 +112,7 @@ export function useParaEscalar(reler: () => void, ligado = true) {
         fechar,
       });
     } catch (e) {
+      levadas.current.delete(c.chave);
       setAviso(e instanceof Error ? e.message : String(e));
     } finally {
       ler();
