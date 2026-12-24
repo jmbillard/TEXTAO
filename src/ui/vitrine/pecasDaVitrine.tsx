@@ -588,6 +588,7 @@ const CAMINHOS_DA_FICHA = {
     projeto: '\\Volumes\\PROMO\\PROJETOS\\ESTUDIO UM\\INSTITUCIONAL\\FIM DE ANO\\NOITE DE GALA\\CHAMADAS E VINHETAS DA TEMPORADA\\01PROJETOS',
     subpastas: [{ rotulo: 'SERVIÇO', caminho: 'SERVIÇO' }],
   },
+  caminhosDeRede: ['\\\\servidor-ficticio\\PROMO'],
   conhecidos: ['\\\\servidor-ficticio\\PROMO\\PROJETOS\\VEM PRO SHOW'],
   contexto: { atracao: 'Noite de Gala', tipo: 'Shows', claquete: 'NOITE GALA 24/12', praca: 'RJ' },
 };

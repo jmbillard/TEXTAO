@@ -1046,7 +1046,36 @@ async function oCaminhoDoFilmeNoSistema(navegador, s) {
     }
     await p.close();
   }
-  assert.deepEqual(s.db.prepare("SELECT projeto_a_mao AS projeto, saida_a_mao AS saida FROM filmes_pastas WHERE filme = 'recGeloFic01'").all().map((l) => ({ ...l })), [gravado], 'ver não muda o gravado');
+  const noBanco = () => s.db.prepare("SELECT projeto_a_mao AS projeto, saida_a_mao AS saida FROM filmes_pastas WHERE filme = 'recGeloFic01'").all().map((l) => ({ ...l }));
+  assert.deepEqual(noBanco(), [gravado], 'ver não muda o gravado');
+
+  // o lápis aberto antes de a rede chegar: o Enter sem mudar não grava; a edição de verdade grava
+  const p = await ctx.newPage();
+  const gravacoes = [];
+  p.on('request', (r) => r.method() === 'PUT' && r.url().includes('/api/filmes/pastas/') && gravacoes.push(r.postData()));
+  await p.route('**/api/filmes/cadastro/recGeloFic01', async (r) => {
+    await new Promise((pronto) => setTimeout(pronto, 3000));
+    await r.continue();
+  });
+  await p.goto(`${s.url}?sistema=win#/filmes`);
+  const chegou = p.waitForResponse((r) => r.url().endsWith('/api/filmes/cadastro/recGeloFic01'));
+  await p.locator('.filmes-dias .poster-filme', { hasText: /Corrida n/ }).first().locator('.poster-filme-capa').click();
+  const caminho = p.locator('.card-aberto .caminhos-do-filme [data-caminho="saida"]');
+  await caminho.getByRole('button', { name: /^Editar o caminho/ }).click();
+  const campo = caminho.getByRole('combobox');
+  assert.equal(await campo.inputValue(), gravado.saida, 'antes da rede, o campo abre com o gravado');
+  await chegou;
+  await p.waitForTimeout(500);
+  await campo.press('Enter');
+  await campo.waitFor({ state: 'detached' });
+  await p.waitForTimeout(1000);
+  assert.deepEqual(gravacoes, [], 'sem mudar, nada se grava');
+  await caminho.getByRole('button', { name: /^Editar o caminho/ }).click();
+  await campo.fill('S:\\SAIDA\\OUTRA');
+  const gravou = p.waitForResponse((r) => r.request().method() === 'PUT' && r.url().includes('/api/filmes/pastas/'));
+  await campo.press('Enter');
+  await gravou;
+  assert.deepEqual(noBanco(), [{ ...gravado, saida: 'S:\\SAIDA\\OUTRA' }], 'a edição de verdade grava');
   await ctx.close();
 }
 

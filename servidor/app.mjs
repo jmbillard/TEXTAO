@@ -5379,6 +5379,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           designers: pessoas.designers(),
           // as pastas dos projetos que o Padeiro registrou: as referências do autocompletar dos caminhos (#244)
           pastasDoPadeiro: await geracao.caminhosDaArte.pastasConhecidas(),
+          // as mesmas do card, para a ficha trocar o `/Volumes/…`
+          caminhosDeRede: await redesDasPastas(lido.atracoes ?? []),
         });
       }
       if (tipo === 'atracoes' && id === 'ficar-com' && !sub) {

@@ -775,6 +775,8 @@ export interface Cadastros {
   teableEditores?: string;
   /** as pastas dos projetos que o Padeiro registrou (#244): as referências do autocompletar dos caminhos */
   pastasDoPadeiro?: string[];
+  /** as redes conhecidas (`redesConhecidas`), para o `/Volumes/…` no Windows */
+  caminhosDeRede?: string[];
 }
 /** Um editor que a coordenação escreveu na pauta e não está nos Cadastros (#132), pendente de um administrador. */
 export interface NomeNovoDaPauta {

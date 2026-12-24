@@ -1,4 +1,4 @@
-import { createContext, Fragment, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, Fragment, Suspense, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAoMudar } from './aoVivo';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import type { AlvoDoApelido, ArtesDaAberta } from '../dados/armazenamento';
@@ -267,6 +267,8 @@ const hashDoRoteiroAnexado = (roteiro: string) => `#/editor/r/${encodeURICompone
 export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce: voceDaTela, etapa, recusa: recusaDaTela, mudou: mudouNaTela, daPauta, pracas, alvoDoApelido, editarApelido = false, versoes: versoesDaPauta, comecoDoPe }: Props) {
   useApelidos();
   const [lida, setLida] = useState<Lida | null>(inicial);
+  // estável entre os desenhos: o card guarda a troca delas para o sistema de quem vê
+  const referenciasDosCaminhos = useMemo(() => [lida?.pastas?.saida, lida?.pastas?.projeto, lida?.raizes?.saida, lida?.raizes?.projeto, REGRA_DAS_BASES, ...(lida?.caminhosConhecidos ?? [])].filter((x): x is string => !!x), [lida]);
   /* #499: a lista das artes leve (só as artes e o que fica em volta delas: a Descrição acima, o Roteiro ligado que decide
      o arranjo, o designer de quem usa), que chega em poucos ms, antes da leitura rápida: o que a lista mostra vem dela até
      a rápida chegar por cima (as mesmas artes: nada pisca nem muda de lugar) */
@@ -1104,7 +1106,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           projeto={daArte}
           ajuste={lida?.ajusteDosCaminhos ?? null}
           mudar={podeNoCard ? mudarCaminho : undefined}
-          referencias={[lida?.pastas?.saida, lida?.pastas?.projeto, lida?.raizes?.saida, lida?.raizes?.projeto, REGRA_DAS_BASES, ...(lida?.caminhosConhecidos ?? [])].filter((x): x is string => !!x)}
+          referencias={referenciasDosCaminhos}
         />
         )}
         {/* #300: sem a frase de explicação, só os botões; quem só lê não tem o convite */}
