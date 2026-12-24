@@ -17,7 +17,8 @@
 //    sai do bloco) e nada vaza, no Clássico claro; o arranjo a 1440, 1024 e 390 px (3, 2 e 1 coluna, nenhuma estica,
 //    os cartões de grupo, nada rola para o lado) (os 5 estilos, no claro e no escuro, rodam na volta do `e2e:temas` no modo visual, pelo `estilos.cjs`);
 // 8. a busca apagada (#639): com 15 roteiros, o bloco cresce da altura velha à nova e o de baixo desliza; com o
-//    movimento reduzido, direto, e a busca sem achado troca as linhas pela frase na mesma hora.
+//    movimento reduzido, direto, e a busca sem achado troca as linhas pela frase na mesma hora. A busca trocada ou a
+//    linha nova no meio da animação seguem de onde o bloco está até a altura certa, e a primeira leitura entra direto.
 //
 // Nomes, e-mails e claquetes fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
 // NODE_PATH=$(npm root -g) PARTE=redator npm run e2e:hoje
@@ -161,10 +162,11 @@ async function coerente(p, onde) {
 }
 
 /** Fica de olho no Hoje e, no primeiro commit em que `quando` vale (antes de qualquer quadro), mede em `window.__medida`.
-    As animações do Escrevendo são paradas e postas no começo, no meio e no fim, e o bloco medido em cada ponto: a
-    medida não depende do relógio nem da carga da máquina (#639). */
-const medirNoCommit = (p, quando) =>
-  p.evaluate((quando) => {
+    As animações do Escrevendo são paradas e postas no começo, no meio, a 1 ms do fim (`chegada`) e no fim, e o bloco
+    medido em cada ponto: a medida não depende do relógio nem da carga da máquina (#639). Com `segurar`, as animações
+    ficam paradas no meio, para a mudança seguinte chegar durante elas. `linhas`: quantas o `chegou` espera. */
+const medirNoCommit = (p, quando, { segurar = false, linhas = 0 } = {}) =>
+  p.evaluate(({ quando, segurar, linhas }) => {
     window.__medida = null;
     const bloco = (id) => document.querySelector(`.hoje-grupo[data-bloco="${id}"]`);
     const medir = () => ({ altura: bloco('escrevendo').getBoundingClientRect().height, voltou: bloco('voltou').getBoundingClientRect().top });
@@ -172,6 +174,7 @@ const medirNoCommit = (p, quando) =>
       voltaram: () => bloco('escrevendo').querySelector('.hoje-roteiro'),
       // as linhas da lista somem (as que fecham a vaga sem movimento já não aparecem)
       sumiram: () => ![...bloco('escrevendo').querySelectorAll('.hoje-roteiro')].some((e) => e.offsetParent),
+      chegou: () => bloco('escrevendo').querySelectorAll('.hoje-roteiro').length === linhas,
     }[quando];
     const olho = new MutationObserver(() => {
       if (!vale()) return;
@@ -179,15 +182,18 @@ const medirNoCommit = (p, quando) =>
       const animacoes = document.getAnimations().filter((a) => bloco('escrevendo').contains(a.effect.target));
       const duracao = Math.max(0, ...animacoes.map((a) => a.effect.getComputedTiming().endTime));
       for (const a of animacoes) a.pause();
-      const pontos = [0, 0.5, 1].map((f) => {
-        for (const a of animacoes) a.currentTime = f * duracao;
+      const em = (tempo) => {
+        for (const a of animacoes) a.currentTime = tempo;
         return medir();
-      });
-      for (const a of animacoes) a.play();
-      window.__medida = { pontos, nada: !!bloco('escrevendo').querySelector('.nada-na-busca') };
+      };
+      const pontos = [0, 0.5, 1].map((f) => em(f * duracao));
+      const chegada = em(duracao - 1);
+      if (segurar) em(duracao / 2);
+      else for (const a of animacoes) a.play();
+      window.__medida = { pontos, chegada, nada: !!bloco('escrevendo').querySelector('.nada-na-busca') };
     });
     olho.observe(document.querySelector('.hoje'), { subtree: true, childList: true, attributes: true });
-  }, quando);
+  }, { quando, segurar, linhas });
 
 const medida = async (p) => (await p.waitForFunction(() => window.__medida)).jsonValue();
 
@@ -384,6 +390,48 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.deepEqual(erros, []);
       await ctx.close();
     }
+    // a mudança que chega no meio da animação: o bloco sai de onde está e chega à altura natural, sem salto no fim
+    {
+      const { ctx, p, erros } = await abrir(b, s, LUCIA);
+      const seguiu = async (caso, [, parado]) => {
+        const { pontos, chegada } = await medida(p);
+        const [comeco, , fim] = pontos;
+        for (const [onde, k] of [['a altura do Escrevendo', 'altura'], ['o topo do Voltou para você', 'voltou']]) {
+          assert.ok(Math.abs(comeco[k] - parado[k]) <= 2, `${caso}: ${onde} segue de onde estava (${comeco[k]}, parado em ${parado[k]})`);
+          assert.ok(Math.abs(chegada[k] - fim[k]) <= 2, `${caso}: ${onde} chega sem salto (${chegada[k]} a 1 ms do fim, ${fim[k]} no fim)`);
+        }
+      };
+      await p.keyboard.press('/');
+      await medirNoCommit(p, 'sumiram', { segurar: true });
+      await p.keyboard.type('zzz');
+      const sumindo = (await medida(p)).pontos;
+      await medirNoCommit(p, 'voltaram', { segurar: true });
+      await p.keyboard.press('Control+A');
+      await p.keyboard.press('Backspace');
+      await seguiu('a busca trocada no meio', sumindo);
+      const voltando = (await medida(p)).pontos;
+      // uma linha só, que sem a animação em curso abriria apenas a vaga dela
+      await medirNoCommit(p, 'chegou', { linhas: 16 });
+      assert.equal((await como(LUCIA)('/roteiros-escritos', { method: 'POST', body: JSON.stringify({ id: 'esc-no-meio', titulo: 'Chamada que chegou no meio' }) })).status, 201);
+      await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await seguiu('a linha nova no meio', voltando);
+      await quieta(p);
+      assert.equal(await p.locator('.hoje-grupo[data-bloco="escrevendo"] .hoje-grupo-corpo').evaluate((e) => e.style.height), '', 'no fim, o corpo não fica com a altura presa');
+      // a primeira leitura, com as 16 linhas de uma vez, entra direto
+      await p.addInitScript(() => {
+        new MutationObserver((_, olho) => {
+          const corpo = document.querySelector('.hoje-grupo[data-bloco="escrevendo"] .hoje-grupo-corpo');
+          if (!corpo?.querySelector('.hoje-roteiro')) return;
+          olho.disconnect();
+          window.__primeira = { linhas: corpo.querySelectorAll('.hoje-roteiro').length, animacoes: corpo.getAnimations().length };
+        }).observe(document, { subtree: true, childList: true });
+      });
+      await p.reload();
+      assert.deepEqual(await (await p.waitForFunction(() => window.__primeira)).jsonValue(), { linhas: 16, animacoes: 0 }, 'o primeiro carregamento entra direto, sem animar a altura');
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+    ok('a mudança no meio da animação (a busca trocada, a linha nova) segue até a altura certa, e o primeiro carregamento entra direto');
     ok('a busca apagada: o bloco cresce e o de baixo desliza; com o movimento reduzido, direto, e a busca sem achado também');
     ok('o arranjo a 1440, 1024 e 390 px (3, 2 e 1 coluna, os cartões de grupo) e o Clássico claro: as checagens de coerência e nada vaza');
   } finally {

@@ -81,22 +81,29 @@ type Recolhe = { recolhido: boolean; alternar: () => void };
 
 /* Mais linhas mudando de uma vez do que as `Vagas` animam (a busca do Hoje apagada, #639): o corpo vai da altura velha
    à nova numa animação só, e os blocos de baixo deslizam com ele, sem uma vaga por linha. A conta é a das `Vagas`
-   (quem entrou mais quem saiu), fora o vazio. */
+   (quem entrou mais quem saiu), fora o vazio. Com a animação em curso, qualquer linha que mude refaz o caminho, da
+   altura em que o corpo está até a nova chegada. A primeira leitura entra direto. */
 function useAlturaNaTrocaGrande(corpo: RefObject<HTMLDivElement | null>) {
+  const emCurso = useRef<Animation | null>(null);
   const linhas = (el: HTMLElement) => new Set(el.querySelectorAll('.vaga-y:not(.saindo):not(:has(> .vaga-dentro > .vazio-a-mao))'));
   const el = corpo.current;
-  const antes = el && !semMovimento() ? { altura: el.offsetHeight, linhas: linhas(el) } : null;
+  // sem vaga nenhuma, nem a do vazio, o bloco ainda não foi lido
+  const antes = el?.querySelector('.vaga-y') && !semMovimento() ? { altura: el.offsetHeight, linhas: linhas(el) } : null;
   useLayoutEffect(() => {
     const el = corpo.current;
     if (!antes || !el) return;
     const agora = linhas(el);
     const ficaram = [...agora].filter((v) => antes.linhas.has(v)).length;
-    if (antes.linhas.size + agora.size - 2 * ficaram <= MAX_ANIMADAS) return;
-    // a altura de chegada, com as vagas do vazio já abertas ou fechadas
+    const mudaram = antes.linhas.size + agora.size - 2 * ficaram;
+    const animando = !!emCurso.current && emCurso.current.playState !== 'finished';
+    if (!mudaram || (!animando && mudaram <= MAX_ANIMADAS)) return;
+    // solta a altura que a animação segurava, para medir a natural
+    emCurso.current?.cancel();
+    // a altura de chegada, com as vagas já abertas ou fechadas
     let altura = el.offsetHeight;
     for (const v of el.querySelectorAll<HTMLElement>('.vaga-y.saindo')) altura -= v.offsetHeight;
     for (const v of el.querySelectorAll<HTMLElement>('.vaga-y.entrando')) altura += v.firstElementChild!.scrollHeight - v.offsetHeight;
-    el.animate([{ height: `${antes.altura}px`, overflow: 'clip' }, { height: `${altura}px`, overflow: 'clip' }], { duration: DURACAO_VAGA, easing: SUAVE });
+    emCurso.current = el.animate([{ height: `${antes.altura}px`, overflow: 'clip' }, { height: `${altura}px`, overflow: 'clip' }], { duration: DURACAO_VAGA, easing: SUAVE });
   });
 }
 
