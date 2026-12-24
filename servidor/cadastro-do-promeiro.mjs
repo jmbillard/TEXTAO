@@ -368,10 +368,12 @@ export function criarCadastroComCopia({ armazem, copia, doTeable, calcular = nul
     if (Object.keys(calculados).length) armazem.mudar(tabela, id, calculados);
   }
 
-  /** Os campos com que um item da fila vai: o registro inteiro no "criar"; no "mudar", os dele, cada um com o valor mais
-      novo que a fila tem (a correção feita no PROMeiro solta a mudança que o Teable recusou). */
+  /** Os campos com que um item da fila vai: o registro inteiro no "criar"; no "mudar", os dele. A
+      mudança que o Teable recusou leva o valor mais novo que a fila tem: é a correção feita no PROMeiro que a solta. As
+      outras vão com o valor delas, na ordem (trocar o nome de dois cadastros passa por um nome provisório). */
   function camposDoEnvio(e, lista) {
     if (e.op === 'criar') return armazem.um(e.tabela, e.id)?.f ?? {};
+    if (!e.recusado) return e.campos;
     const campos = { ...e.campos };
     for (const x of lista) {
       if (x.seq <= e.seq || x.op !== 'mudar' || x.tabela !== e.tabela || x.id !== e.id) continue;

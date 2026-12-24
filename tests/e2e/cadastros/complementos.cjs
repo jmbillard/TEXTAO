@@ -35,6 +35,8 @@ const MEMBROS = [
 ];
 
 const RECUSADO = { item: 'a key SHOW, da atração Show Inventado', motivo: 'já existe no Teable outro registro com o mesmo valor (O Teable respondeu 400: Field key must have a unique value)', desde: new Date(Date.now() - 90 * 60_000).toISOString() };
+// a key comprida, sem espaço, quebra dentro da caixa
+const RECUSADO_LONGO = { ...RECUSADO, item: `a key ${'SHOWINVENTADO'.repeat(4)}, da atração Show Inventado` };
 
 async function abrir(navegador, url, hash, { tema = 'light', viewport = { width: 1440, height: 900 }, trello = false, presa = false } = {}) {
   const ctx = await navegador.newContext({ extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA }, colorScheme: tema, viewport, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) });
@@ -50,7 +52,7 @@ async function abrir(navegador, url, hash, { tema = 'light', viewport = { width:
         if (r.request().method() !== 'GET') return r.continue();
         const resposta = await r.fetch();
         const corpo = await resposta.json();
-        r.fulfill({ response: resposta, json: { ...corpo, copiaDosCadastros: { pendentes: 4, presa: true, desde: new Date(Date.now() - 40 * 60_000).toISOString(), erro: 'O Teable respondeu 503', recusados: [RECUSADO], esperandoRecusados: 0 } } });
+        r.fulfill({ response: resposta, json: { ...corpo, copiaDosCadastros: { pendentes: 5, presa: true, desde: new Date(Date.now() - 40 * 60_000).toISOString(), erro: 'O Teable respondeu 503', recusados: [RECUSADO, RECUSADO_LONGO], esperandoRecusados: 0 } } });
       },
     );
   const p = await ctx.newPage();
@@ -132,9 +134,10 @@ async function sistema(navegador, s, tema, celular) {
   const { ctx, p, erros } = await abrir(navegador, s.url, '#/configuracao/sistema', { tema, viewport, presa: true });
   const secao = p.locator('.cfg-secao[data-secao="copia-dos-cadastros"]');
   await secao.waitFor();
-  assert.match(await secao.locator('.cfg-estado').textContent(), /presa · 3 mudanças sem ir ao Teable · 1 recusada pelo Teable/);
+  assert.match(await secao.locator('.cfg-estado').textContent(), /presa · 3 mudanças sem ir ao Teable · 2 recusadas pelo Teable/);
   await secao.locator('[data-copia-presa]').waitFor();
-  assert.match(await secao.locator('[data-copia-recusada]').textContent(), /O Teable recusou a key SHOW, da atração Show Inventado: já existe no Teable outro registro.* · entrou na fila há 1 h/);
+  assert.match(await secao.locator('[data-copia-recusada]').first().textContent(), /O Teable recusou a key SHOW, da atração Show Inventado: já existe no Teable outro registro.* · entrou na fila há 1 h/);
+  assert.deepEqual(await secao.locator('[data-copia-recusada]').evaluateAll((l) => l.filter((x) => x.scrollWidth > x.clientWidth).map((x) => x.textContent)), [], 'texto cortado na recusada');
   await secao.scrollIntoViewIfNeeded();
   await p.waitForTimeout(700);
   assert.equal(await semRolagemDeLado(p), true, 'rolagem de lado');

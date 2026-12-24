@@ -292,6 +292,18 @@ describe('o item que o Teable recusa não segura a fila', () => {
     expect((await lista()).atracoes).toEqual([expect.objectContaining({ nome: 'Show Renomeado', categoria: 'SÉRIES' })]);
   });
 
+  it('trocar o nome de duas atrações com o Teable fora: as mudanças vão na ordem, cada uma com o valor dela', async () => {
+    const { app, chefe, linhas, teable, nova } = await comKeyDeOutra();
+    const a = await nova('Show Azul', 'AZUL');
+    const b = await nova('Novela Verde', 'VERDE');
+    teable.estado.fora = true;
+    for (const [id, nome] of [[a, 'Provisório'], [b, 'Show Azul'], [a, 'Novela Verde']]) expect((await chefe(`/api/cadastros/atracoes/${id}`, { nome }, 'PATCH')).status).toBe(200);
+    teable.estado.fora = false;
+    expect(await app.reenviarOsCadastros()).toMatchObject({ pendentes: 0, recusados: [] });
+    const nomeLa = (id: string) => linhas.atracoes.find((l) => l.id === id)?.fields.atracao;
+    expect([nomeLa(a), nomeLa(b)]).toEqual(['Novela Verde', 'Show Azul']);
+  });
+
   it('a key ligada a uma atração que não está no Teable nem na fila fica recusada, com o motivo', async () => {
     const { app, db, linhas, sistema } = await comKeyDeOutra();
     db.prepare("INSERT INTO cadastro_registros (tabela, id, campos, copiado, criado_em, no_teable) VALUES ('atracoes', 'recSolta', ?, 0, '', ''), ('keysAtracoes', 'recKSolta', ?, 0, '', '')").run(JSON.stringify({ atracao: 'Show Solto' }), JSON.stringify({ key: 'SOLTO', atracoes: [{ id: 'recSolta' }] }));
