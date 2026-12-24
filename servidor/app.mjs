@@ -21,7 +21,7 @@ import { criarRegistroDeCorrecoes, idsParaDesfazer } from './registro-de-correco
 import { casaComOTermo, termoDaBusca } from '../src/modelo/correcaoDeGrafia.ts';
 import { criarAtracoesParecidas, idsDoGrupo } from './atracoes-parecidas.mjs';
 import { criarJuntarAtracoes, TIPO_DAS_ATRACOES } from './juntar-atracoes.mjs';
-import { casaComAProducao, claquetesParaEscolher, codigoDasVersoes, colunasDoDia, cruzarComAProducao, linhaDaPauta, diaEmSaoPaulo, diaOuHoje, diasDaSemana, diaVizinho, ehChaveDaPauta, ehDaPessoa, recadoDoDia, ehFiltroDaPauta, filtrarAPauta, ordemDosEditores, PARA_ESCALAR_DIAS, paraEscalar, pertoDoDia, recusaDaPreferenciaDaPauta, resumoDaPauta, segundaDaSemana, soAsQueCasam, tipoDaLinha } from '../src/modelo/pauta.ts';
+import { casaComAProducao, claquetesParaEscolher, codigoDasVersoes, colunasDoDia, cruzarComAProducao, linhaDaPauta, diaEmSaoPaulo, diaOuHoje, diasDaSemana, diaVizinho, ehChaveDaPauta, ehDaPessoa, recadoDoDia, ehFiltroDaPauta, filtrarAPauta, ordemDosEditores, PARA_ESCALAR_DIAS, paraEscalar, pertoDoDia, recusaDaPreferenciaDaPauta, resumoDaPauta, segundaDaSemana, soAsQueCasam } from '../src/modelo/pauta.ts';
 import { criarConfiguracao } from './configuracao.mjs';
 import { criarDescoberta, envDosModulos, mesmasTabelas, tabelaNoPg } from './tabelas-do-teable.mjs';
 import { criarCache } from './cache.mjs';
@@ -4334,9 +4334,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     } catch (e) {
       erroDeFora = e instanceof Error ? e.message : 'A Pauta da edição não respondeu.';
     }
-    // as Produções vão junto: o Montar cruza com elas o que está escrito no dia, para o código das versões. O Roteiro só
-    // conta no cruzamento da claquete sem data (#515)
-    const producoesDoDia = ps.filter(pertoDoDia(dia)).map(({ id, claquete, praca, entradaEm, versoesLidas, roteiro }) => ({ id, claquete, praca, entradaEm, versoesLidas, ...(tipoDaLinha(claquete, false) === 'claquete' ? {} : { roteiro }) }));
+    // as Produções vão junto: o Montar cruza com elas o que está escrito no dia, para o código das versões. O Roteiro
+    // conta no cruzamento do texto sem data (#515), que também casa com a Produção de data no nome ("11 10" e "11/10")
+    const producoesDoDia = ps.filter(pertoDoDia(dia)).map(({ id, claquete, praca, entradaEm, versoesLidas, roteiro }) => ({ id, claquete, praca, entradaEm, versoesLidas, roteiro }));
     return jsonComprimido(req, res, 200, { dia, claquetes: escolhas, producoesDoDia, deFora, ...(erroDeFora ? { erroDeFora } : {}) });
   }
 

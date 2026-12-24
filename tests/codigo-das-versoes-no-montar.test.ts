@@ -60,6 +60,7 @@ vi.mock('../src/dados/armazenamento', async (original) => {
 });
 vi.mock('../src/ui/JuntosNoDia', async (original) => ({ ...(await original<object>()), useSalaDoDia: () => ({ outros: [], estarEm: () => {} }) }));
 
+import { lembrarCodigoDasVersoes } from '../src/dados/armazenamento';
 import { relerApelidos } from '../src/dados/apelidos';
 import { MontarPauta } from '../src/ui/MontarPauta';
 import { ClaqueteAberta } from '../src/ui/pecasDaPauta';
@@ -149,16 +150,40 @@ describe('o código das versões no Montar a pauta', () => {
     expect(nomes('Para distribuir')).toEqual([`${SEM_DATA} (AH)`]);
   });
 
+  it('a data escrita com espaço, que casa pelo Roteiro com a Produção de data com barra, mostra o código', async () => {
+    const COM_ESPACO = 'Caldeira N 11 10 Rec';
+    await abrir(diaCom({ paraDistribuir: [{ ...demanda(COM_ESPACO), deQuem: '' }] }), { producoesDoDia: [produ('p1', 'Caldeira N 11/10 Rec', { versoesLidas: [A, H], roteiro: 'rot-1' })] });
+    expect(nomes('Para distribuir')).toEqual([`${COM_ESPACO} (AH)`]);
+  });
+
+  it('a letra D da chamada fica no nome quando o código é "(D)", ligado ou desligado', async () => {
+    const D: Versao = { codigo: 'D', rotulo: 'dia 25', conhecida: true };
+    await abrir(diaCom({}), { claquetes: [escolha('p1', 'Luta Livre 25/10 D', { versoesLidas: [D] })] });
+    const nome = () => document.querySelector('section[aria-label="Claquetes das Produções"] li .mono')!.textContent!.replace(/\s+/g, ' ').trim();
+    expect(nome()).toBe('Luta Livre 25/10 (D) D');
+    vi.stubGlobal('fetch', async () => new Response('{}', { headers: { 'content-type': 'application/json' } }));
+    onTestFinished(async () => {
+      await act(async () => void (await lembrarCodigoDasVersoes(true)));
+      vi.unstubAllGlobals();
+    });
+    await act(async () => void (await lembrarCodigoDasVersoes(false)));
+    expect(nome()).toBe('Luta Livre 25/10 D');
+  });
+
   it('com a resposta de um servidor antigo, sem os campos das versões, a tela abre', async () => {
     servidor.apelidos = [{ roteiros: [], producoes: ['p1'], apelido: '', versoes: 'AH' }];
     await relerApelidos();
-    const { versoesLidas: _v, comApelido: _c, ...semVersoes } = escolha('p1', 'Novela Sol 27/11');
-    const { producoesDoDia: _p, ...antiga } = lista({ claquetes: [semVersoes] });
+    const antigaEscolha = (id: string, claquete: string) => {
+      const { versoesLidas: _v, comApelido: _c, ...semVersoes } = escolha(id, claquete);
+      return semVersoes;
+    };
+    // a segunda não tem apelido, nem código em lugar nenhum
+    const { producoesDoDia: _p, ...antiga } = lista({ claquetes: [antigaEscolha('p1', 'Novela Sol 27/11'), antigaEscolha('p2', 'Terra Viva 29/11')] });
     servidor.claquetes = antiga;
     servidor.dia = diaCom({}, ['Show da Tarde 28/11 (H)']);
     await act(async () => raiz.render(createElement(MontarPauta, { dia: DIA, irPara: () => {}, voltar: () => {} })));
     await assentar();
-    expect(nomes('Claquetes das Produções')).toEqual(['Novela Sol 27/11 (AH)']);
+    expect(nomes('Claquetes das Produções')).toEqual(['Novela Sol 27/11 (AH)', 'Terra Viva 29/11']);
     expect(textos('.montar-leitura .sufixo-versoes')).toEqual(['(H)']);
   });
 

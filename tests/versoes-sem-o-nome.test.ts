@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { CODIGOS_DE_FABRICA, registrarCodigosDeVersao } from '../src/modelo/codigosDeVersao';
 import { chaveSemAsVersoes, nomeNaTela, nomeSemOCodigoSolto, versoesDaChamada, versoesDoRoteiro } from '../src/modelo/versoesDoRoteiro';
 import { lerVersoes } from '../src/modelo/pauta';
 import { chaveDaClaquete, chaveDaClaqueteNoPadrao, claqueteDoArquivo, dataDaClaquete, lerDataDaClaquete } from '../src/modelo/vocabularios';
@@ -132,8 +133,26 @@ describe('nomeSemOCodigoSolto: nas listas da pauta, o código solto do nome dá 
   it('fica a letra da chamada, o complemento, e o nome inteiro quando não há sufixo', () => {
     expect(nomeSemOCodigoSolto('Feira 28/12 D', doCodigo('AH'))).toBe('Feira 28/12 D');
     expect(nomeSemOCodigoSolto('Feira 28/12 B V2', doCodigo('AH'))).toBe('Feira 28/12 B V2');
+    // D é a quarta chamada: fica também quando o código é o "dia"; escrito por extenso, é o código
+    expect(nomeSemOCodigoSolto('Feira 28/12 D', doCodigo('DIA'))).toBe('Feira 28/12 D');
+    expect(nomeSemOCodigoSolto('Feira 28/12 D RJ', doCodigo('D'))).toBe('Feira 28/12 D RJ');
+    expect(nomeSemOCodigoSolto('Feira 28/12 D AH', doCodigo('AH'))).toBe('Feira 28/12 D');
+    expect(nomeSemOCodigoSolto('Feira 28/12 DIA', doCodigo('D'))).toBe('Feira 28/12');
     expect(nomeSemOCodigoSolto('Fant(Making Maes)', doCodigo('AH'))).toBe('Fant(Making Maes)');
     expect(nomeSemOCodigoSolto('Feira 28/12 AH', [])).toBe('Feira 28/12 AH');
+  });
+});
+
+describe('nomeSemOCodigoSolto com um código de uma letra criado na Configuração', () => {
+  afterEach(() => registrarCodigosDeVersao(null));
+
+  it('a letra da chamada fica, mesmo igual ao código', () => {
+    registrarCodigosDeVersao([...CODIGOS_DE_FABRICA, ...['B', 'C', 'E'].map((codigo) => ({ id: codigo, codigo, significado: 'inventado' }))]);
+    for (const letra of ['B', 'C', 'E']) {
+      const { versoes } = lerVersoes(`X 3/12 (${letra})`, DIA);
+      expect(versoes.map((v) => v.codigo)).toEqual([letra]);
+      expect(nomeSemOCodigoSolto(`Feira 28/12 ${letra}`, versoes)).toBe(`Feira 28/12 ${letra}`);
+    }
   });
 });
 

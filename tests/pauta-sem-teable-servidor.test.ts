@@ -198,8 +198,8 @@ describe('"para escalar" na Pauta (#424)', () => {
     // com mais de uma Produção, a que dá o apelido vai escrita
     expect(montar.claquetes.find((c) => (c.producoes as string[]).length === 2)).toMatchObject({ comApelido: duas[0] });
     expect(montar.producoesDoDia.map((p) => p.id).sort()).toEqual([show, semData, ...duas].sort());
-    expect(Object.keys(montar.producoesDoDia.find((p) => p.id === show)!).sort()).toEqual(['claquete', 'entradaEm', 'id', 'praca']);
-    // sem data no nome, só o Roteiro faz dela uma claquete (#515)
+    expect(Object.keys(montar.producoesDoDia.find((p) => p.id === show)!).sort()).toEqual(['claquete', 'entradaEm', 'id', 'praca', 'roteiro']);
+    // o texto sem data só é claquete pelo Roteiro da Produção (#515)
     expect(montar.producoesDoDia.find((p) => p.id === semData)).toMatchObject({ roteiro: `rot-${semData}` });
   });
 
