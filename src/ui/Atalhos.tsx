@@ -2,6 +2,7 @@ import { Fragment, useContext, useEffect, useState, useRef, type Ref } from 'rea
 import { createPortal } from 'react-dom';
 import { ETIQUETAS } from '../modelo/tipos';
 import { ATALHO_DAS_ARTES, ATALHO_DE_COMENTAR, atalho } from './util';
+import { TextoDaBolinha } from './TextoDaBolinha';
 import { TourDestaTela } from '../tour/useTourDasTelas';
 
 type Tela = 'hoje' | 'roteiros' | 'fila' | 'revisao' | 'escrita' | 'leitura' | 'comparar' | 'filmes' | 'configuracao' | 'pauta' | 'montar' | 'producoes' | 'campanhas' | 'pendencias';
@@ -228,7 +229,7 @@ export function Atalhos({ tela, comenta = true, workspace }: { tela: Tela; /** s
   return (
     <>
       <button type="button" className="botao-atalhos" aria-label="Atalhos do teclado" title={`Atalhos (? ou ${atalho('Mod-/')})`} onClick={() => setAberto((x) => !x)}>
-        ?
+        <TextoDaBolinha texto="?" />
       </button>
       {/* no body: na Folha o rodapé da escrita, onde o botão mora, sai, e o cartão do "?" continua à vista */}
       {aberto &&

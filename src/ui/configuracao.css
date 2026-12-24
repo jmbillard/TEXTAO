@@ -24,7 +24,7 @@
 
 /* o "?" */
 .cfg-ajuda { position: relative; display: inline-flex; }
-.cfg-ajuda > button { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--regua-forte); background: none; font: 600 11px var(--sans); color: var(--tinta3); display: grid; place-items: center; cursor: pointer; padding: 0; }
+.cfg-ajuda > button { width: var(--bolinha, 20px); height: var(--bolinha, 20px); border-radius: 50%; border: 1px solid var(--regua-forte); background: none; font: 600 var(--letra, 11px)/1 var(--sans); color: var(--tinta3); display: grid; place-items: center; cursor: pointer; padding: 0; }
 .cfg-ajuda > button:hover, .cfg-ajuda > button[aria-expanded='true'] { color: var(--tinta); border-color: var(--tinta3); }
 .cfg-ajuda-texto { position: absolute; left: -8px; top: calc(100% + 8px); z-index: 30; width: min(380px, calc(100vw - 40px)); background: var(--tinta); color: var(--papel); font: 400 13px/1.5 var(--sans); padding: 10px 13px; border-radius: 10px; box-shadow: var(--sombra-menu); }
 
@@ -129,7 +129,7 @@ button.cfg-ed:hover { border-color: var(--ultra); border-style: solid; }
 .cfg-escolher li button:focus-visible { outline-offset: -2px; }
 .cfg-escolher li button.escolhida, .cfg-escolher li button.escolhida:hover:not(:disabled) { background: var(--ultra-suave); }
 .cfg-pessoa { flex: none; display: inline-flex; }
-.cfg-pessoa .cu-bolinha { width: 26px; height: 26px; font-size: 10px; }
+.cfg-pessoa .cu-bolinha { --bolinha: 26px; --letra: 10px; }
 @media (prefers-reduced-motion: reduce) { .cfg-escolher li button { transition: none; } }
 .cfg-escolher-vazio { padding: 10px; font-size: 13px; color: var(--tinta3); }
 .cfg-escolher-mais { padding: 8px 10px 4px; font-size: 12px; color: var(--tinta3); }
@@ -292,7 +292,7 @@ button.cfg-nome-da-praca:focus-visible { outline: 2px solid var(--ultra); outlin
 .cfg-pessoa-email input { height: 34px; flex: 1 1 220px; max-width: 340px; border-radius: 9px; border: 1px solid var(--regua-forte); background: var(--papel); color: var(--tinta); font: 400 14px var(--sans); padding: 0 10px; }
 .cfg-pessoa-email input:focus { outline: 2px solid var(--ultra); outline-offset: 1px; }
 .cfg-pessoa-email .botao { height: 34px; }
-.cfg-pessoa-av { width: 34px; height: 34px; border-radius: 50%; background: var(--neutro); color: var(--tinta2); font: 600 12px/34px var(--sans); text-align: center; }
+.cfg-pessoa-av { width: var(--bolinha, 34px); height: var(--bolinha, 34px); border-radius: 50%; background: var(--neutro); color: var(--tinta2); font: 600 var(--letra, 12px)/1 var(--sans); text-align: center; }
 .cfg-selo-mestra { display: inline-flex; align-items: center; gap: 5px; font: 600 11.5px var(--sans); color: var(--producao); background: color-mix(in srgb, var(--producao) 12%, transparent); padding: 3px 9px; border-radius: 99px; white-space: nowrap; }
 .cfg-selo-voce { font: 600 11.5px var(--sans); color: var(--tinta2); background: var(--neutro); padding: 3px 9px; border-radius: 99px; }
 @media (max-width: 600px) {
@@ -568,7 +568,7 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
 .cfg-precisa-lista { list-style: none; margin: 0; padding: 0; }
 .cfg-precisa-l { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 10px 0; }
 .cfg-precisa-lista > .vaga-y + .vaga-y .cfg-precisa-l { border-top: 1px solid color-mix(in srgb, var(--ultra) 14%, var(--regua)); }
-.cfg-precisa-l .cfg-pessoa-av { width: 32px; height: 32px; font-size: 11px; line-height: 32px; flex: none; }
+.cfg-precisa-l .cfg-pessoa-av { --bolinha: 32px; --letra: 11px; flex: none; }
 .cfg-precisa-t { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 1px; font: 400 13px var(--sans); color: var(--tinta2); }
 .cfg-precisa-t strong { font: 600 14.5px var(--sans); color: var(--tinta); overflow-wrap: break-word; }
 .cfg-precisa-t > span { overflow-wrap: anywhere; }
@@ -892,7 +892,7 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 /* #383: quem não bate ponto: no lugar do turno, "sem horário" escrito, discreto (não é botão) */
 .cfg-sem-horario { display: inline-flex; align-items: center; height: 26px; font: 500 12.5px var(--sans); color: var(--tinta3); white-space: nowrap; }
 .c-dias { display: inline-flex; gap: 4px; flex-wrap: wrap; }
-.cfg-dia-do-padrao { width: 28px; height: 28px; border: 1px solid var(--regua-forte); border-radius: 50%; background: var(--papel); color: var(--tinta3); font: 600 11.5px var(--sans); cursor: pointer; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave), border-color var(--rapido) var(--suave); }
+.cfg-dia-do-padrao { width: var(--bolinha, 28px); height: var(--bolinha, 28px); border: 1px solid var(--regua-forte); border-radius: 50%; background: var(--papel); color: var(--tinta3); font: 600 var(--letra, 11.5px)/1 var(--sans); cursor: pointer; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave), border-color var(--rapido) var(--suave); }
 .cfg-dia-do-padrao[aria-pressed='true'] { background: var(--tinta); border-color: var(--tinta); color: var(--papel); }
 .cfg-dia-do-padrao:hover:not(:disabled) { border-color: var(--tinta2); }
 .cfg-dia-do-padrao:disabled { cursor: default; }
@@ -946,7 +946,7 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 .cfg-tabela-cadastro .c-membro .escolha-no-balao-caixa { max-width: 100%; }
 .cfg-tabela-cadastro .c-nome { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .cfg-tabela-cadastro .c-nome b { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
-.cfg-tabela-cadastro .cfg-pessoa-av { width: 28px; height: 28px; font-size: 10.5px; line-height: 28px; flex: none; }
+.cfg-tabela-cadastro .cfg-pessoa-av { --bolinha: 28px; --letra: 10.5px; flex: none; }
 .cfg-tabela-cadastro .c-email { min-width: 0; overflow-wrap: anywhere; color: var(--tinta2); }
 .cfg-tabela-cadastro .c-keys { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .cfg-tabela-cadastro .keys-cad { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }

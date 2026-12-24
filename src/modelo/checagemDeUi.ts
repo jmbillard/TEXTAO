@@ -9,7 +9,7 @@
    A lista de exceções conhecidas mora em `tests/ui-excecoes.ts`: o que já existe e quebra a regra fica lá, com o
    motivo, e a checagem só falha com coisa nova. Aqui só a leitura, sem arquivo. */
 
-export type TipoDeAchado = 'cor-solta' | 'unha' | 'check-verde' | 'imagem-em-porcentagem' | 'rabisco-fora-do-topo' | 'seletor-com-mais-de-3' | 'duracao-solta';
+export type TipoDeAchado = 'cor-solta' | 'unha' | 'check-verde' | 'imagem-em-porcentagem' | 'rabisco-fora-do-topo' | 'seletor-com-mais-de-3' | 'duracao-solta' | 'texto-fora-da-peca' | 'tamanho-da-bolinha';
 
 export interface Achado {
   tipo: TipoDeAchado;
@@ -292,4 +292,61 @@ export function componentesExportados(conteudo: string): string[] {
 /** O catálogo cita o nome (entre crases)? */
 export function nomesDoCatalogo(md: string): Set<string> {
   return new Set([...md.matchAll(/`([^`]+)`/g)].map((m) => m[1].replace(/^\./, '')));
+}
+
+/** A peça do texto dentro da bolinha: só ela escreve iniciais na tela. */
+export const ARQUIVO_DO_TEXTO_DA_BOLINHA = 'src/ui/TextoDaBolinha.tsx';
+
+/** As bolinhas com texto dentro: a classe do elemento que tem o fundo e o raio. */
+export const BOLINHAS_COM_TEXTO = [
+  'cu-bolinha', 'prod-bolinha-resto', 'pa-bolinha-resto', 'pauta-avatar', 'comentario-avatar', 'perfil-avatar', 'prod-grupo-retrato', 'cfg-pessoa-av',
+  'presente', 'cu-foto', 'cfg-ajuda', 'cfg-dia-do-padrao', 'prod-conta', 'coluna-n', 'decup-n', 'lt-n', 'comentario-numero', 'pino-na-folha', 'regua-pino',
+  'campanha-mais', 'escrita-comentar-conta', 'botao-atalhos', 'b',
+] as const;
+const DA_BOLINHA = new RegExp(`\\.(?:${BOLINHAS_COM_TEXTO.join('|')})(?![\\w-])`);
+
+const linhaDe = (texto: string, i: number) => texto.slice(0, i).split('\n').length;
+
+/**
+ * O texto de bolinha escrito fora do `TextoDaBolinha`, no TSX: as iniciais (a chamada de `iniciais(…)` ou a conta à mão,
+ * `.map((x) => x[0])`) fora do `texto` da peça, e as classes antigas `iniciais` e `algarismos`. A função que só devolve
+ * as iniciais (`const iniciaisDe = …`) passa.
+ */
+export function acharTextoForaDaBolinha(arquivo: string, conteudo: string): Achado[] {
+  if (arquivo === ARQUIVO_DO_TEXTO_DA_BOLINHA) return [];
+  const texto = semComentarios(conteudo, false);
+  const achados: Achado[] = [];
+  const push = (i: number) => achados.push({ tipo: 'texto-fora-da-peca', arquivo, linha: linhaDe(texto, i), trecho: texto.slice(i, i + 60).split('\n')[0].trim() });
+  for (const m of texto.matchAll(/\biniciais\w*\(/g)) if (!/<TextoDaBolinha\b[^<>]*$/.test(texto.slice(0, m.index))) push(m.index);
+  for (const m of texto.matchAll(/\.map\(\(?(\w+)\)?\s*=>\s*\1(?:\[0\]|\.charAt\(0\))\)/g)) if (!/const iniciais\w* = \([^;]*$/.test(texto.slice(0, m.index))) push(m.index);
+  for (const m of texto.matchAll(/className=(?:"[^"]*|\{`[^`]*)(?<![\w-])(?:iniciais|algarismos)(?![\w-])/g)) push(m.index);
+  return achados;
+}
+
+/** O `TextoDaBolinha` numa bolinha que o `BOLINHAS_COM_TEXTO` não conhece: o CSS dela escaparia da checagem do tamanho. */
+export function acharBolinhasSemNome(arquivo: string, conteudo: string): Achado[] {
+  const texto = semComentarios(conteudo, false);
+  return [...texto.matchAll(/<TextoDaBolinha\b/g)]
+    .filter((m) => {
+      const classes = [...texto.slice(0, m.index).matchAll(/className=(?:"([^"]*)"|\{`([^`]*)`|\{?'([^']*)')/g)].at(-1);
+      return !(classes?.[1] ?? classes?.[2] ?? classes?.[3] ?? '').split(/[^\w-]+/).some((c) => (BOLINHAS_COM_TEXTO as readonly string[]).includes(c));
+    })
+    .map((m) => ({ tipo: 'texto-fora-da-peca' as const, arquivo, linha: linhaDe(texto, m.index), trecho: texto.slice(m.index, m.index + 60).split('\n')[0] }));
+}
+
+/** O tamanho da letra ou da caixa de uma bolinha com texto escrito direto, sem as opções da peça (`--bolinha`, `--letra`,
+    `--folga` e `--entre-letras`). Vale o zero, o que só tira a pílula de volta (`padding: 0`). */
+export function acharTamanhosDeBolinhaPorFora(arquivo: string, conteudo: string): Achado[] {
+  const texto = semComentarios(conteudo, true);
+  const achados: Achado[] = [];
+  for (const m of texto.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const daBolinha = m[1].split(/,(?![^()]*\))/).some((s) => {
+      const ultimo = s.trim().split(/[\s>+~]+(?![^()]*\))/).at(-1) ?? '';
+      return !ultimo.includes('::') && (DA_BOLINHA.test(ultimo) || /\.(?:texto-da-bolinha)(?![\w-])/.test(ultimo));
+    });
+    if (!daBolinha || /^\s*\.texto-da-bolinha\s*$/.test(m[1])) continue;
+    for (const d of m[2].matchAll(/(?<![\w-])(?:width|height|min-width|min-height|max-width|max-height|font|font-size|line-height|letter-spacing|text-indent|padding(?:-[a-z]+)*)\s*:\s*([^;]+)/g))
+      if (!/var\(--(?:bolinha|letra|folga|entre-letras)\b/.test(d[1]) && !/^0(?:\s+0)*\s*$/.test(d[1])) achados.push({ tipo: 'tamanho-da-bolinha', arquivo, linha: linhaDe(texto, m.index + m[1].length + 1 + d.index), trecho: d[0].trim().slice(0, 60) });
+  }
+  return achados;
 }

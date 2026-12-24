@@ -103,7 +103,7 @@
 .gantt-barra.entregue { --b-fundo: color-mix(in srgb, var(--ok) 22%, var(--papel)); --b-borda: color-mix(in srgb, var(--ok) 42%, transparent); }
 .gantt-peca:hover .gantt-barra, .gantt-barra:focus-visible { filter: brightness(0.97) saturate(1.15); box-shadow: inset 0 0 0 1.5px var(--b-borda); outline: none; }
 .gantt-barra:focus-visible { box-shadow: inset 0 0 0 1.5px var(--b-borda), 0 0 0 2px var(--ultra); }
-.gantt-barra .cu-bolinha { position: sticky; left: calc(var(--nome) + 3px); width: 18px; height: 18px; font-size: 8.5px; }
+.gantt-barra .cu-bolinha { position: sticky; left: calc(var(--nome) + 3px); --bolinha: 18px; --letra: 8.5px; }
 .gantt-barra .bolinha-estado { margin-left: 4px; }
 .em-semana .gantt-barra .cu-bolinha, .em-semana .gantt-barra .bolinha-estado { display: none; }
 @keyframes gantt-crescer { from { transform: scaleX(0.15); opacity: 0; } }

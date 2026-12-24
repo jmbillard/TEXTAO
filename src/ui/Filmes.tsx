@@ -45,6 +45,7 @@ import { CaixinhaDoDesfazer, type Desfazivel } from "./desfazer";
 import { FichaDoFilmeNaPrevia, type MudancaNaFicha } from "./FichaDoFilmeNaPrevia";
 import { TituloDaPagina } from './TituloDaPagina';
 import { corrigivel, dataDoPdf, sessoesDaFicha, type CamposDaFicha } from "../filmes/ficha";
+import { TextoDaBolinha } from "./TextoDaBolinha";
 
 /* A aba Filmes: as prévias de filmes. Solta-se o PDF, o navegador prepara as páginas e o servidor lê cada uma
    com a IA (dá para fechar a aba). Em cada página, os cards em cima, alinhados com os pôsteres (identidade
@@ -96,10 +97,10 @@ export function Presentes({ pessoas, texto }: { pessoas: PessoaNaPrevia[]; texto
     >
       {pessoas.slice(0, 5).map((c) => (
         <span key={c.email} className="presente" style={{ background: corDe(c.email) }}>
-          {iniciais(c.nome)}
+          <TextoDaBolinha texto={iniciais(c.nome)} />
         </span>
       ))}
-      {pessoas.length > 5 && <span className="presente mais"><span className="algarismos">+{pessoas.length - 5}</span></span>}
+      {pessoas.length > 5 && <span className="presente mais"><TextoDaBolinha texto={`+${pessoas.length - 5}`} /></span>}
       {texto && (
         <span className="na-fila-texto">
           {pessoas.length === 1 ? `${primeiro(pessoas[0].nome)} também está aqui` : `mais ${pessoas.length} aqui`}

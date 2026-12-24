@@ -1,16 +1,23 @@
-// As iniciais (#474) e os números no centro da bolinha, medidos pelo pixel: o meio da tinta contra o meio do círculo. O card
-// cai em qualquer fração de pixel (o layout anda de 1/64 em 1/64 px), e o fundo e a letra arredondam cada um por si. Por
-// isso cada círculo é medido nas 64 posições, e o que se cobra é o vão (a letra no mesmo lugar em todas) além do desvio.
-// Primeiro nas telas de verdade (as Produções no celular, a Lista, o Gantt da campanha e as menções), depois nas peças
-// tiradas da Vitrine, soltas e dentro de uma linha de texto, em cada tamanho e estilo, e nas bolinhas com número, com um e
-// dois dígitos. Nos números conta também o desvio de lado, com a bolinha num pixel inteiro: numa fração, o navegador
-// encaixa a borda e o texto cada um num pixel, e sobra 1 px de vão que o CSS não tira.
+// O texto no centro da bolinha (iniciais, número, "+N", "?"), medido pelo pixel: o centro da tinta contra o centro do
+// círculo pintado, de lado e na altura. A bolinha cai em qualquer fração de pixel, e o zoom do navegador muda o tamanho do
+// pixel da tela. Por isso cada bolinha é medida em 16 posições (0, 0,25, 0,5 e 0,75 px nos dois eixos) e nas densidades
+// 1, 1,25, 1,5 e 2, com os textos mais tortos (o "VM" tem o branco todo de um lado, o "1" é estreito).
+//
+// O limite é meio pixel da tela: a linha de base da letra pousa num pixel inteiro, e o círculo também. Além dele, só a folga
+// de 0,2 px: de lado, a letra anda de quarto em quarto de pixel (até 1/8 de erro), e o contraste que o navegador dá à letra
+// pesa mais a linha pintada pela metade.
+//
+// Duas partes: `pecas`, com a bolinha de cada lugar em cada tamanho que o app usa; e `telas`, com toda bolinha à vista em
+// cada tela, no lugar em que ela caiu.
 //
 //   NODE_PATH=$(npm root -g) npm run e2e:iniciais
-//   PARTE=telas (ou pecas) roda só essa; FOLHAS=<pasta> grava os recortes das telas em cada posição.
+//   PARTE=telas (ou pecas) roda só essa; SO=retro-1.25, só essa volta das peças; FOLHAS=<pasta> grava o recorte de cada bolinha das telas; TABELA=<arquivo> grava
+//   as medidas em TSV.
 const assert = require('node:assert/strict');
 const { mkdirSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
+// vem com o jsdom e o pdfjs-dist; ler a foto aqui, e não na página, poupa a memória do navegador
+const { createCanvas, loadImage } = require('@napi-rs/canvas');
 const { montar, CHEFE, RITA } = require('./temas.cjs');
 
 let chromium;
@@ -22,79 +29,27 @@ try {
 }
 
 const LIA = 'lia.moraes@exemplo.com';
-// o desvio: meio pixel, mais o serrilhado da borda da letra
-const DESVIO = 0.55;
-const VAO = 0.1;
-const POSICOES = 64;
-const { PARTE, FOLHAS } = process.env;
+const BRUNO = 'bruno.teixeira@exemplo.com';
+const LIMITE = 0.5;
+const FOLGA = 0.2;
+const { PARTE, FOLHAS, TABELA, SO } = process.env;
+const DENSIDADES = [1, 1.25, 1.5, 2];
 
 const PARADO = '*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important }';
-// o círculo sozinho: o anel e a vizinhança sobreposta não entram na medida
-const SEM_LETRA = '&, & *, & *::after { color: transparent !important }';
-const SEM_CIRCULO = '&, & * { visibility: hidden !important }';
+const BOLINHAS =
+  '.cu-bolinha, .pauta-avatar, .comentario-avatar, .perfil-avatar, .prod-grupo-retrato, .cfg-pessoa-av, .presente, .cu-foto, .cfg-ajuda > button, .cfg-dia-do-padrao, .prod-conta, .coluna-n, .decup-n, .lt-n, .comentario-numero, .pino-na-folha, .regua-pino.arte, .campanha-mais, .escrita-comentar-conta, .botao-atalhos, .artes .b';
+// só a bolinha e a letra dela na foto, sobre um fundo liso: o que está atrás ou do lado pesaria no centro
+const SO_ELAS = 'html, body { background: #fff !important } body * { visibility: hidden !important } [data-medida] :is(.texto-da-bolinha, .texto-da-bolinha *, .iniciais, .algarismos) { visibility: visible !important } [data-medida] { box-shadow: none !important; outline: 0 !important; visibility: visible !important; opacity: 1 !important; background: #1a4fd6 !important } [data-medida]:not([data-depois])::after { content: none !important } [data-depois] { background: none !important } [data-depois]::after { background: #1a4fd6 !important } ';
+const FOTOS = [
+  '[data-medida], [data-medida] *, [data-depois]::after { color: #fff !important }',
+  '[data-medida], [data-medida] *, [data-medida]::before, [data-depois]::after { color: transparent !important }',
+  '[data-medida][data-medida], [data-medida][data-medida] * { visibility: hidden !important }',
+];
 
-/** O meio do que difere entre duas fotos, em cada recorte, com a borda pesada pela cobertura do pixel: o vertical, ou o
-    horizontal com `deLado`. Abaixo do `corte`, é o serrilhado que mudou de uma foto para a outra. */
-const distancias = (p, fotos, recortes, densidade, { deLado = false, corte = 0.12 } = {}) =>
-  p.evaluate(
-    async ([fotos, recortes, densidade, deLado, corte]) => {
-      const [comLetra, semLetra, semCirculo] = await Promise.all(
-        fotos.map(async (s) => {
-          const img = new Image();
-          img.src = `data:image/png;base64,${s}`;
-          await img.decode();
-          const tela = document.createElement('canvas');
-          tela.width = img.width;
-          tela.height = img.height;
-          const g = tela.getContext('2d');
-          g.drawImage(img, 0, 0);
-          return g.getImageData(0, 0, tela.width, tela.height);
-        }),
-      );
-      const meio = (a, b, [x0, y0, x1, y1]) => {
-        const [de0, ate0, de1, ate1] = deLado ? [x0, Math.min(x1, a.width), y0, Math.min(y1, a.height)] : [y0, Math.min(y1, a.height), x0, Math.min(x1, a.width)];
-        const linhas = [];
-        for (let u = de0; u < ate0; u++) {
-          let maior = 0;
-          for (let v = de1; v < ate1; v++) {
-            const i = ((deLado ? v : u) * a.width + (deLado ? u : v)) * 4;
-            maior = Math.max(maior, Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) + Math.abs(a.data[i + 2] - b.data[i + 2]));
-          }
-          linhas.push(maior);
-        }
-        const teto = Math.max(...linhas);
-        if (teto < 30) return NaN;
-        const cobre = linhas.map((v) => v / teto);
-        const de = cobre.findIndex((v) => v > corte);
-        const ate = cobre.findLastIndex((v) => v > corte);
-        return de0 + (de + 1 - cobre[de] + ate + cobre[ate]) / 2;
-      };
-      return recortes.map((r) => {
-        const px = r.map((v) => Math.round(v * densidade));
-        return (meio(comLetra, semLetra, px) - meio(semLetra, semCirculo, px)) / densidade;
-      });
-    },
-    [fotos, recortes, densidade, deLado, corte],
-  );
-
-/** As três fotos do recorte: como está, sem a letra e sem o círculo. */
-async function tresFotos(p, seletor, clip) {
-  const fotos = [];
-  for (const regra of ['', SEM_LETRA, SEM_CIRCULO]) {
-    const estilo = await p.addStyleTag({ content: `${seletor} { box-shadow: none !important; outline: 0 !important } ${regra.replaceAll('&', seletor)}` });
-    fotos.push((await p.screenshot({ clip })).toString('base64'));
-    await estilo.evaluate((e) => e.remove());
-  }
-  return fotos;
-}
-
-const resumo = (nome, desvios) => ({ nome, min: Math.min(...desvios), max: Math.max(...desvios) });
-const ruim = ({ min, max, vao = VAO }) => !(max - min <= vao && Math.max(-min, max) <= DESVIO);
-const escrito = ({ nome, min, max }) => `${nome}: vão ${(max - min).toFixed(2)} px, de ${min.toFixed(2)} a ${max.toFixed(2)}`;
-
-async function abrirPagina(b, s, email, hash, { densidade, celular = false, largura = 1440, modo = 'claro', parado = true }) {
+/** Uma página parada, na densidade e no estilo pedidos. */
+async function abrirPagina(b, s, email, hash, { densidade, celular = false, modo = 'claro', estilo = 'classico', parado = true }) {
   const ctx = await b.newContext({
-    ...(celular ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: largura, height: 900 } }),
+    ...(celular ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 } }),
     deviceScaleFactor: densidade,
     locale: 'pt-BR',
     timezoneId: 'America/Sao_Paulo',
@@ -103,85 +58,351 @@ async function abrirPagina(b, s, email, hash, { densidade, celular = false, larg
   });
   await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url: s.url }]);
   const p = await ctx.newPage();
+  p.setDefaultTimeout(90000);
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));
   await p.goto(s.url + hash);
-  await p.locator('.barra-topo .perfil').first().waitFor({ timeout: 30000 });
+  await p.locator('.barra-topo .perfil').first().waitFor({ timeout: 60000 });
+  if (parado) await p.addStyleTag({ content: PARADO });
+  if (estilo !== 'classico') await p.evaluate((e) => document.documentElement.setAttribute('data-estilo', e), estilo);
+  await p.evaluate(() => document.fonts.ready);
+  return { ctx, p, erros };
+}
+
+/** A foto da tela; com a máquina cheia, o Chromium às vezes perde uma. */
+async function fotografar(p, clip, tentativas = 4) {
+  for (;;) {
+    try {
+      const img = await loadImage(await p.screenshot({ clip }));
+      const g = createCanvas(img.width, img.height).getContext('2d');
+      g.drawImage(img, 0, 0);
+      return g.getImageData(0, 0, img.width, img.height);
+    } catch (e) {
+      if (--tentativas < 1) throw e;
+      await p.waitForTimeout(1500);
+    }
+  }
+}
+
+/** O centroide do que difere entre duas fotos, dentro da caixa (em pixels da tela). */
+function centro(a, b, [x0, y0, x1, y1]) {
+  let peso = 0, sx = 0, sy = 0;
+  for (let y = Math.max(0, y0); y < Math.min(y1, a.height); y++)
+    for (let x = Math.max(0, x0); x < Math.min(x1, a.width); x++) {
+      const i = (y * a.width + x) * 4;
+      const v = Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) + Math.abs(a.data[i + 2] - b.data[i + 2]);
+      peso += v;
+      sx += v * (x + 0.5);
+      sy += v * (y + 0.5);
+    }
+  return peso < 200 ? null : { x: sx / peso, y: sy / peso };
+}
+
+/**
+ * O erro de cada bolinha com `data-medida`, em pixels da tela: { x, y } do centro da tinta ao centro do círculo.
+ * O centro é o centroide (cada pixel pesa o quanto foi coberto), que não depende de onde cai o serrilhado. O centroide de um
+ * "L" não é o meio dele: a diferença sai do mesmo texto desenhado grande, e é descontada.
+ */
+async function medir(p, densidade, clip) {
+  const fotos = [];
+  for (const regra of FOTOS) {
+    const estilo = await p.addStyleTag({ content: SO_ELAS + regra });
+    fotos.push(await fotografar(p, clip));
+    await estilo.evaluate((e) => e.remove());
+  }
+  // o que se lê de cada bolinha, e o texto dela desenhado grande: do centroide ao meio da tinta (de lado) e ao meio das
+  // maiúsculas (na altura), em `em`
+  const lidas = await p.evaluate(() => {
+    window.textosGrandes ??= new Map();
+    const grande = (texto, fonte, entre) => {
+      const chave = `${texto}|${fonte}|${entre}`;
+      if (window.textosGrandes.has(chave)) return window.textosGrandes.get(chave);
+      const corpo = 200;
+      const g = (window.telaDoGrande ??= new OffscreenCanvas(corpo * 5, corpo * 2).getContext('2d', { willReadFrequently: true }));
+      g.clearRect(0, 0, corpo * 5, corpo * 2);
+      g.font = fonte.replace('CORPO', `${corpo}px`);
+      g.letterSpacing = `${entre * corpo}px`;
+      const base = corpo * 1.4;
+      const maiuscula = g.measureText('H').actualBoundingBoxAscent;
+      g.fillText(texto, corpo / 2, base);
+      const { data, width, height } = g.getImageData(0, 0, corpo * 5, corpo * 2);
+      let peso = 0, sx = 0, sy = 0, de = width, ate = 0, cima = height, baixo = 0;
+      for (let y = 0; y < height; y++)
+        for (let x = 0; x < width; x++) {
+          const v = data[(y * width + x) * 4 + 3];
+          if (!v) continue;
+          peso += v;
+          sx += v * (x + 0.5);
+          sy += v * (y + 0.5);
+          if (v < 128) continue;
+          de = Math.min(de, x);
+          ate = Math.max(ate, x + 1);
+          cima = Math.min(cima, y);
+          baixo = Math.max(baixo, y + 1);
+        }
+      // o sinal sozinho ("+", "–") não tem a altura das maiúsculas: vale o meio dele
+      const meio = /[\p{L}\d?]/u.test(texto) ? base - maiuscula / 2 : (cima + baixo) / 2;
+      const r = { x: (sx / peso - (de + ate) / 2) / corpo, y: (sy / peso - meio) / corpo };
+      window.textosGrandes.set(chave, r);
+      return r;
+    };
+    return [...document.querySelectorAll('[data-medida]')].map((e) => {
+      const r = e.getBoundingClientRect();
+      const depois = e.dataset.depois !== undefined;
+      const texto = depois ? e.dataset.numero : e.textContent.trim();
+      const cs = getComputedStyle(e.querySelector('text') ?? e.querySelector('.iniciais, .algarismos') ?? e, depois ? '::after' : undefined);
+      const corpo = parseFloat(cs.fontSize);
+      return {
+        texto,
+        corpo,
+        classe: (e.getAttribute('class') ?? e.parentElement.className).split(' ')[0],
+        tam: Math.round(r.height * 10) / 10,
+        // a bolinha no `::after` fica depois do elemento
+        caixa: [r.left - 3, r.top - 3, r.right + (depois ? 34 : 3), r.bottom + 3],
+        grande: grande(texto, `${cs.fontWeight} CORPO ${cs.fontFamily}`, (parseFloat(cs.letterSpacing) || 0) / corpo),
+      };
+    });
+  });
+  const [comLetra, semLetra, semCirculo] = fotos;
+  return lidas.map(({ caixa, grande, corpo, ...m }) => {
+    const px = caixa.map((v) => Math.round(v * densidade));
+    const letra = centro(comLetra, semLetra, px);
+    const circulo = centro(semLetra, semCirculo, px);
+    if (!letra || !circulo) return { ...m, corpo, vazia: true };
+    return { ...m, corpo, x: letra.x - circulo.x - grande.x * corpo * densidade, y: letra.y - circulo.y - grande.y * corpo * densidade };
+  });
+}
+
+const tabela = [['onde', 'densidade', 'medidas', 'erro de lado (px da tela)', 'erro na altura (px da tela)', 'o pior']];
+/** Junta as medidas de um lugar: o pior de cada eixo na tabela e o que passa do limite em `fora`. */
+function anotar(onde, densidade, medidas, fora) {
+  const pior = (eixo) => medidas.reduce((a, m) => (Math.abs(m[eixo]) > Math.abs(a[eixo]) ? m : a));
+  const [x, y] = [pior('x'), pior('y')];
+  const mais = Math.abs(x.x) > Math.abs(y.y) ? x : y;
+  tabela.push([onde, densidade, medidas.length, Math.abs(x.x).toFixed(2), Math.abs(y.y).toFixed(2), `"${mais.texto}" em .${mais.classe} ${mais.tam}/${mais.corpo}`]);
+  for (const m of medidas) if (Math.max(Math.abs(m.x), Math.abs(m.y)) > LIMITE + FOLGA) fora.push(`${onde}, ${densidade}x: "${m.texto}" em .${m.classe} ${m.tam}/${m.corpo}: ${m.x.toFixed(2)} de lado e ${m.y.toFixed(2)} na altura`);
+}
+
+/* ---------- as peças ---------- */
+
+const LETRAS = ['GC', 'MC', 'VM', 'YC', 'LD', 'PA', 'IJ', 'W', '?'];
+const NUMEROS = ['1', '4', '12', '99'];
+// [o lugar, a bolinha com o `T` no lugar do texto, os textos, os tamanhos: [altura, corpo] ou null, o do estilo]
+const bolinha = (classe) => `<span class="${classe}" data-medida>T</span>`;
+const PECAS = [
+  ['a pessoa', bolinha('cu-bolinha'), LETRAS, [[18, 7.5], [18, 8.5], [20, 8], [20, 8.5], [22, 9], [24, 10], [26, 10], [28, 10.5], [28, 11], [30, 11], [32, 11.5], [32, 12]]],
+  ['a pessoa da Pauta', bolinha('pauta-avatar'), LETRAS, [[18, 8], [22, 9], [22, 10], [24, 10], [28, 10.5]]],
+  ['quem comenta', bolinha('comentario-avatar'), LETRAS, [[22, 9.5], [28, 11]]],
+  ['o perfil', bolinha('perfil-avatar'), LETRAS, [null, [34, null]]],
+  ['a pessoa da Configuração', bolinha('cfg-pessoa-av'), LETRAS, [[28, 10.5], [32, 11], [34, 12]]],
+  ['quem está junto', bolinha('presente'), LETRAS, [[24, 10], [28, 10.5], [30, 11]]],
+  ['o grupo das Produções', bolinha('prod-grupo-retrato designer'), LETRAS, [null]],
+  ['o grupo da categoria', bolinha('prod-grupo-retrato categoria'), ['VT', 'GC', 'PA'], [null]],
+  ['o "?" da ajuda', '<span class="cfg-ajuda"><button type="button" data-medida>T</button></span>', ['?'], [null]],
+  ['o "?" dos atalhos', '<button type="button" class="botao-atalhos" style="position:static" data-medida>T</button>', ['?'], [null]],
+  ['o dia do padrão', '<button type="button" class="cfg-dia-do-padrao" data-medida>T</button>', ['D', 'S', 'T', 'Q'], [null]],
+  ['a contagem', bolinha('prod-conta'), NUMEROS, [null]],
+  ['a contagem da aba', bolinha('prod-conta na-escolha'), NUMEROS, [null]],
+  ['a contagem da aba aberta', bolinha('prod-conta na-escolha escolhida'), NUMEROS, [null]],
+  ['a Fila no topo', `<span class="caminho-conta">${bolinha('prod-conta na-escolha')}</span>`, NUMEROS, [null]],
+  ['a coluna da Pauta', `<span class="coluna-rotulo">${bolinha('coluna-n')}</span>`, NUMEROS, [null]],
+  ['a linha do tempo', '<span class="lt-n" style="left:4px;top:2px;right:auto;bottom:auto" data-medida>T</span>', NUMEROS, [null]],
+  ['o comentário', '<span class="comentario-numero" style="left:4px;top:2px" data-medida>T</span>', NUMEROS, [null]],
+  ['o pino na folha', '<span class="pino-na-folha" style="left:16px;top:14px" data-medida>T</span>', NUMEROS, [null]],
+  ['o pino da régua', '<span class="regua-pino arte" style="left:14px;top:4px" data-medida>T</span>', NUMEROS, [null]],
+  ['a decupagem', bolinha('decup-n'), NUMEROS, [null]],
+  ['o botão Comentar', `<span class="escrita-comentar">${bolinha('escrita-comentar-conta')}</span>`, NUMEROS, [null]],
+  ['o fim do trecho comentado', '<div class="folha-escrita modo-folha" style="all:unset"><div class="texto-escrita" style="all:unset"><span class="comentario-trecho" style="border:0" data-depois data-medida>\u200b</span></div></div>', NUMEROS, [null]],
+  ['a arte', '<span class="artes"><span class="b" data-medida>T</span></span>', NUMEROS, [null, [18, 10], [22, 11.5]]],
+  ['o +N da campanha', bolinha('campanha-mais'), ['+1', '+4', '+12'], [null]],
+  ['o +N de quem está junto', bolinha('presente mais'), ['+1', '+4', '+12'], [null]],
+];
+// o Clássico em toda densidade; os estilos que trocam a letra ou a forma, na 1 e na 1,25
+const VOLTAS = [...DENSIDADES.map((densidade) => ({ densidade, estilo: 'classico' })), ...['retro', 'cyber'].flatMap((estilo) => [1, 1.25].map((densidade) => ({ densidade, estilo })))];
+
+const FOLHAS_DE_ESTILO = ['estilos', 'estilosVisuais', 'ui/producoes', 'ui/cardUniversal', 'ui/pauta', 'ui/comentarios', 'ui/conversaDoCard', 'ui/configuracao', 'ui/escrita', 'ui/montarPauta', 'ui/etiquetaDaCampanha', 'ui/linhaDoTempo', 'ui/reguaDoTempo', 'ui/areas', 'ui/folha/comentarioNaFolha', 'ui/folha/decupagemDoZero'];
+/** Uma página só com as fontes, o CSS do app e o `TextoDaBolinha` de verdade: abrir uma tela inteira não muda a medida. */
+async function abrirAmostra(b, s, { densidade, estilo = 'classico', parado = true }) {
+  const ctx = await b.newContext({ viewport: { width: 1360, height: 330 }, deviceScaleFactor: densidade });
+  const p = await ctx.newPage();
+  p.setDefaultTimeout(90000);
+  const erros = [];
+  p.on('pageerror', (e) => erros.push(String(e)));
+  await p.route('**/amostra-das-bolinhas', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html lang="pt-BR"><body></body></html>' }));
+  await p.goto(`${s.url}/amostra-das-bolinhas`);
+  await p.evaluate(async ([folhas, estilo]) => {
+    if (estilo !== 'classico') document.documentElement.setAttribute('data-estilo', estilo);
+    for (const fonte of ['@fontsource-variable/inter', '@fontsource/silkscreen/latin-400.css', '@fontsource/chakra-petch/latin-600.css']) await import(`/@id/${fonte}`);
+    for (const folha of folhas) await import(`/src/${folha}.css`);
+    // o que o Vite põe no index.html para o React
+    const { injectIntoGlobalHook } = await import('/@react-refresh');
+    injectIntoGlobalHook(window);
+    window.$RefreshReg$ = () => {};
+    window.$RefreshSig$ = () => (tipo) => tipo;
+    const { TextoDaBolinha } = await import('/src/ui/TextoDaBolinha.tsx');
+    const { default: { createElement } } = await import('/@id/react');
+    const { default: { createRoot } } = await import('/@id/react-dom/client');
+    window.mioloDaBolinha = async (texto, desenho) => {
+      const lugar = document.createElement('div');
+      createRoot(lugar).render(createElement(TextoDaBolinha, { texto }, desenho && ['+', createElement('tspan', { key: 'n', className: desenho }, texto.slice(1))]));
+      while (!lugar.firstChild) await new Promise((ok) => setTimeout(ok));
+      return lugar.innerHTML;
+    };
+  }, [FOLHAS_DE_ESTILO, estilo]);
   if (parado) await p.addStyleTag({ content: PARADO });
   return { ctx, p, erros };
 }
 
-/** O círculo no lugar dele, descido de 1/64 em 1/64 px. */
-async function medirNaTela(p, seletor, densidade, nome, corte) {
-  const alvo = p.locator(seletor).first();
-  await alvo.waitFor();
-  await p.evaluate(() => document.fonts.ready);
-  await alvo.evaluate((e) => {
-    e.scrollIntoView({ block: 'center', behavior: 'instant' });
-    e.dataset.medido = '';
-    // o que gruda na rolagem (a bolinha do Gantt) não desce pelo próprio `top`: desce quem a segura
-    (getComputedStyle(e).position === 'sticky' ? e.parentElement : e).dataset.descido = '';
-  });
-  await p.waitForTimeout(500);
-  const r = await alvo.boundingBox();
-  const clip = { x: Math.floor(r.x) - 1, y: Math.floor(r.y) - 1, width: Math.ceil(r.width) + 3, height: Math.ceil(r.height) + 4 };
-  const desvios = [];
-  for (let k = 0; k < POSICOES; k++) {
-    const descer = await p.addStyleTag({ content: `[data-descido] { position: relative; top: ${k / POSICOES}px !important }` });
-    const fotos = await tresFotos(p, '[data-medido]', clip);
-    desvios.push(...(await distancias(p, fotos, [[0, 0, clip.width, clip.height]], densidade, { corte })));
-    if (FOLHAS && k % 8 === 0) writeFileSync(join(FOLHAS, `${nome}-${densidade}x-${k}.png`), Buffer.from(fotos[0], 'base64'));
-    await descer.evaluate((e) => e.remove());
+/** A bolinha de um lugar, com cada texto em cada uma das 16 posições. O texto é o `TextoDaBolinha`. */
+const montarAmostra = (p, html, textos, tamanho) =>
+  p.evaluate(
+    async ([html, textos, tamanho]) => {
+      document.getElementById('amostra')?.remove();
+      const d = document.createElement('div');
+      d.id = 'amostra';
+      // a moldura da barra do topo: os estilos pintam o perfil por ela
+      d.className = 'barra-topo';
+      d.style.cssText = 'position:fixed;inset:0;height:100%;padding:0;display:block;background:#fff;z-index:99999;font:14px/1.5 var(--sans)';
+      let k = 0;
+      for (const t of textos) {
+        const miolo = await window.mioloDaBolinha(t);
+        for (let fx = 0; fx < 4; fx++)
+          for (let fy = 0; fy < 4; fy++, k++) {
+            const lugar = document.createElement('div');
+            lugar.style.cssText = `position:absolute;left:${10 + (k % 24) * 56 + fx / 4}px;top:${10 + Math.floor(k / 24) * 52 + fy / 4}px;width:44px;display:flex;align-items:flex-start;white-space:nowrap`;
+            lugar.innerHTML = html;
+            const e = lugar.querySelector('[data-medida]');
+            e.style.margin = '0';
+            if (tamanho?.[0]) e.style.setProperty('--bolinha', `${tamanho[0]}px`);
+            if (tamanho?.[1]) e.style.setProperty('--letra', `${tamanho[1]}px`);
+            if (e.dataset.depois !== undefined) e.dataset.numero = t;
+            else e.innerHTML = miolo;
+            d.append(lugar);
+          }
+      }
+      document.body.append(d);
+    },
+    [html, textos, tamanho],
+  );
+
+async function medirPecas(b, s, fora) {
+  for (const { densidade, estilo } of VOLTAS.filter((v) => !SO || SO === `${v.estilo}-${v.densidade}`)) {
+    const { ctx, p, erros } = await abrirAmostra(b, s, { densidade, estilo });
+    for (const [onde, html, textos, tamanhos] of PECAS) {
+      const medidas = [];
+      for (const tamanho of tamanhos) {
+        await montarAmostra(p, html, textos, tamanho);
+        await p.evaluate(() => document.fonts.ready);
+        medidas.push(...(await medir(p, densidade, { x: 0, y: 0, width: 1360, height: 330 })));
+      }
+      assert.ok(medidas.every((m) => !m.vazia), `${onde}: todas as bolinhas aparecem na foto`);
+      anotar(`${estilo}: ${onde}`, densidade, medidas, fora);
+    }
+    assert.deepEqual(erros, [], 'sem erro na página');
+    await ctx.close();
+    console.log(`medido - as peças no ${estilo}, ${densidade}x`);
   }
-  await p.evaluate(() => document.querySelectorAll('[data-medido], [data-descido]').forEach((e) => (delete e.dataset.medido, delete e.dataset.descido)));
-  return desvios;
 }
 
+/* ---------- as telas ---------- */
+
+const abrirCard = async (p) => {
+  await p.locator('.prod-card .prod-claquete').first().click();
+  await p.locator('.card-aberto').first().waitFor();
+};
 const TELAS = [
-  { nome: 'fila-no-topo', onde: 'o número da Fila no topo', largura: 650, hash: '#/', seletor: '.caminho-conta.no-icone .prod-conta', corte: 0.2 },
-  { nome: 'contagem-do-hoje', onde: 'a contagem de um grupo do Hoje', hash: '#/', seletor: '.pagina .prod-conta:not(.na-escolha), main .prod-conta:not(.na-escolha)', corte: 0.2 },
+  { nome: 'hoje', onde: 'o Hoje', quem: CHEFE, hash: '#/', espera: '.hoje-pessoa .cu-bolinha' },
+  { nome: 'producoes', onde: 'as Produções', quem: LIA, hash: '#/designer/producoes', espera: '.prod-card .cu-bolinha' },
+  { nome: 'producoes-celular', onde: 'as Produções no celular', quem: LIA, hash: '#/designer/producoes', celular: true, espera: '.prod-card .cu-bolinha' },
+  { nome: 'card', onde: 'o card aberto', quem: LIA, hash: '#/designer/producoes', espera: '.prod-card', chegar: abrirCard },
   {
-    nome: 'producoes-celular',
-    onde: 'as Produções no celular',
-    celular: true,
-    hash: '#/designer/producoes',
-    seletor: '.prod-card .prod-bolinhas .cu-bolinha',
-  },
-  {
-    nome: 'lista-celular',
-    onde: 'o card em linha da Lista no celular',
-    celular: true,
-    hash: '#/designer/producoes',
-    seletor: ".prod-card.leve[data-densidade='linha'] .cu-bolinha",
-    chegar: (p) => p.locator('[data-dica^="Lista"], [title^="Lista"], [aria-label^="Lista"]').first().click(),
-  },
-  { nome: 'gantt', onde: 'o Gantt da campanha', hash: null, seletor: '.gantt-barra .cu-bolinha' },
-  {
-    nome: 'mencoes',
+    nome: 'comentarios',
     onde: 'as menções do comentário',
+    quem: LIA,
     hash: '#/designer/producoes',
-    seletor: '.mencao-lista .comentario-avatar:not(.mencao-equipe)',
+    espera: '.prod-card',
     chegar: async (p) => {
-      await p.locator('.prod-card .prod-claquete').first().click();
+      await abrirCard(p);
       await p.locator('.cu-conversa').first().click();
       await p.locator('.conversa-do-card textarea').last().pressSequentially('@');
+      await p.locator('.mencao-lista').first().waitFor();
     },
   },
+  { nome: 'fila', onde: 'a Fila', quem: LIA, hash: '#/designer', espera: '.prod-conta' },
+  { nome: 'gantt', onde: 'a campanha', quem: LIA, hash: null, espera: '.gantt-barra .cu-bolinha' },
+  { nome: 'pauta', onde: 'a Pauta', quem: BRUNO, hash: '#/pauta', espera: '.pauta-avatar' },
+  { nome: 'montar', onde: 'o Montar', quem: CHEFE, hash: '#/pauta/montar', espera: '.pauta-avatar' },
+  { nome: 'pessoas', onde: 'as Pessoas da Configuração', quem: CHEFE, hash: '#/configuracao/pessoas', espera: '[aria-label^="Cadastros"]', chegar: async (p) => {
+      await p.locator('[aria-label^="Cadastros"]').first().click();
+      await p.locator('.cfg-pessoa-av').first().waitFor();
+    } },
+  { nome: 'design', onde: 'a escala na Configuração', quem: CHEFE, hash: '#/configuracao/design', espera: '.perfil-avatar' },
+  ...['LinhaDoTempoDoCard', 'Presentes', 'MontarPauta', 'EscalaDaArteDaConfiguracao', 'ComentariosDaFolha', 'EtiquetaDaCampanha', 'ReguaDoTempo', 'DiaAbertoDaAgenda', 'PessoaNoCard'].map((peca) => ({ nome: `vitrine-${peca}`, onde: `a Vitrine (${peca})`, quem: CHEFE, hash: `#/vitrine/${peca}`, espera: `#peca-${peca}`, opcional: true })),
 ];
 
-async function medirTelas(b, s, fora) {
-  // a Lia pega os cards da campanha: o Gantt e a Lista ganham a bolinha dela
-  {
-    const { ctx, p } = await abrirPagina(b, s, LIA, '#/designer/producoes', { densidade: 1 });
-    for (const claquete of ['Festa na Praça', 'Show da Noite']) {
-      const card = p.locator('.prod-card', { hasText: claquete }).first();
-      await card.locator('.prod-pegar').click();
-      await card.locator('.cu-bolinha').first().waitFor();
+/** Marca as bolinhas inteiras à vista, com texto, sem nada por cima, e devolve quantas são. */
+const marcarAsDaTela = (p) =>
+  p.evaluate((seletor) => {
+    document.querySelectorAll('[data-medida]').forEach((e) => delete e.dataset.medida);
+    const vistas = [...document.querySelectorAll(seletor)].filter((e) => {
+      const r = e.getBoundingClientRect();
+      if (r.width < 8 || r.top < 4 || r.left < 4 || r.bottom > innerHeight - 4 || r.right > innerWidth - 4 || !e.textContent.trim()) return false;
+      if (!e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+      // o miolo escondido (o ícone no lugar do número) não conta
+      const miolo = e.querySelector('.texto-da-bolinha, .iniciais, .algarismos');
+      if (miolo && !miolo.checkVisibility()) return false;
+      // inteira: nem coberta nem cortada, nas quatro pontas e no meio
+      const [cx, cy] = [(r.left + r.right) / 2, (r.top + r.bottom) / 2];
+      return [[cx, cy], [r.left + 2, cy], [r.right - 2, cy], [cx, r.top + 2], [cx, r.bottom - 2]].every(([x, y]) => {
+        const cima = document.elementFromPoint(x, y);
+        return cima && (e.contains(cima) || (cima.contains(e) && getComputedStyle(e).pointerEvents === 'none'));
+      });
+    });
+    vistas.forEach((e) => (e.dataset.medida = ''));
+    return vistas.length;
+  }, BOLINHAS);
+
+/** Deixa marcado só um grupo de bolinhas que não se encostam (o número em cima da pessoa é medido à parte). */
+const separarGrupo = (p, grupo) =>
+  p.evaluate((grupo) => {
+    if (!grupo) {
+      const grupos = [];
+      for (const e of document.querySelectorAll('[data-medida]')) {
+        const r = e.getBoundingClientRect();
+        const longe = (o) => o.left > r.right + 6 || o.right < r.left - 6 || o.top > r.bottom + 6 || o.bottom < r.top - 6;
+        const livre = grupos.find((g) => g.every((x) => longe(x.r)));
+        if (livre) livre.push({ e, r });
+        else grupos.push([{ e, r }]);
+      }
+      window.gruposDeBolinhas = grupos;
     }
-    await p.waitForTimeout(1500);
-    await ctx.close();
+    document.querySelectorAll('[data-medida]').forEach((e) => delete e.dataset.medida);
+    const deste = window.gruposDeBolinhas[grupo] ?? [];
+    deste.forEach(({ e }) => (e.dataset.medida = ''));
+    return deste.length;
+  }, grupo);
+
+async function gravarRecortes(p, nome, densidade) {
+  const caixas = await p.evaluate(() => [...document.querySelectorAll('[data-medida]')].map((e) => { const r = e.getBoundingClientRect(); return { classe: e.className.split(' ')[0] || 'botao', x: r.x, y: r.y, w: r.width, h: r.height }; }));
+  const vistas = new Map();
+  for (const c of caixas) {
+    const n = (vistas.get(c.classe) ?? 0) + 1;
+    vistas.set(c.classe, n);
+    if (n > 4) continue;
+    await p.screenshot({ path: join(FOLHAS, `${nome}-${densidade}x-${c.classe}-${n}.png`), clip: { x: Math.floor(c.x) - 3, y: Math.floor(c.y) - 3, width: Math.ceil(c.w) + 7, height: Math.ceil(c.h) + 7 } });
   }
-  // um roteiro na fila: o número da Fila aparece no topo
+}
+
+/** Os dados que faltam nas telas: a Lia pega dois cards, e um roteiro entra na Fila. */
+async function prepararTelas(b, s) {
+  const { ctx, p } = await abrirPagina(b, s, LIA, '#/designer/producoes', { densidade: 1 });
+  for (const claquete of ['Festa na Praça', 'Show da Noite']) {
+    const card = p.locator('.prod-card', { hasText: claquete }).first();
+    await card.locator('.prod-pegar').click();
+    await card.locator('.cu-bolinha').first().waitFor();
+  }
+  await p.waitForTimeout(1500);
+  await ctx.close();
   const doc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'HOJE', marks: [{ type: 'arte', attrs: { id: 'a0', subtipo: '', sugerido: false } }] }] }] };
   const agora = new Date().toISOString();
   const meta = { claquete: 'CHAMADA_10/01', titulo: 'CHAMADA', programa: 'Programa Fictício', tipoPrograma: 'variedades', dataExibicao: '2027-01-10', capitulo: null, edicao: '', praca: 'RJ', redator: 'Redator Fictício', editor: 'Bruno Teixeira', locutor: '', selo: '', duracaoAlvoSeg: 30, duracaoModo: 'fechar', layout: 'padrao', status: 'rascunho' };
@@ -191,116 +412,42 @@ async function medirTelas(b, s, fora) {
     body: JSON.stringify({ roteiro: { id: 'fila-iniciais', meta, doc, revisao: 1, criadoEm: agora, atualizadoEm: agora, publico: true }, nArtes: 1 }),
   });
   assert.ok(posto.ok, `o roteiro na fila: ${posto.status}`);
-  for (const densidade of [1, 2]) {
+}
+
+async function medirTelas(b, s, fora) {
+  await prepararTelas(b, s);
+  const voltas = process.env.VOLTAS_DAS_TELAS ? JSON.parse(process.env.VOLTAS_DAS_TELAS) : [{ densidade: 1 }, { densidade: 1.25 }, { densidade: 2 }];
+  for (const { densidade, modo = 'claro', estilo = 'classico' } of voltas) {
     for (const tela of TELAS) {
-      const { ctx, p, erros } = await abrirPagina(b, s, LIA, tela.hash ?? `#/campanhas/${s.campanha}`, { densidade, celular: tela.celular, largura: tela.largura });
+      const { ctx, p, erros } = await abrirPagina(b, s, tela.quem, tela.hash ?? `#/campanhas/${s.campanha}`, { densidade, celular: tela.celular, modo, estilo });
+      await p.locator(tela.espera).first().waitFor({ timeout: 60000 }).catch((e) => { if (!tela.opcional) throw new Error(`${tela.onde}: ${e.message}`); });
       await tela.chegar?.(p);
-      const r = resumo(`${tela.onde}, ${densidade}x`, await medirNaTela(p, tela.seletor, densidade, tela.nome, tela.corte));
-      console.log(`${ruim(r) ? 'falhou' : 'ok'} - ${escrito(r)}`);
-      if (ruim(r)) fora.push(escrito(r));
-      assert.deepEqual(erros, [], `sem erro na página (${tela.onde})`);
+      await p.waitForTimeout(700);
+      const onde = `${tela.onde}${modo === 'escuro' ? ', escuro' : ''}${estilo === 'classico' ? '' : `, ${estilo}`}`;
+      const n = await marcarAsDaTela(p);
+      if (!n) assert.ok(tela.opcional, `${onde}: tem bolinha para medir`);
+      else {
+        if (FOLHAS) await gravarRecortes(p, `${tela.nome}-${modo}-${estilo}`, densidade);
+        const medidas = [];
+        for (let grupo = 0; await separarGrupo(p, grupo); grupo++) medidas.push(...(await medir(p, densidade)));
+        anotar(onde, densidade, medidas.filter((m) => !m.vazia), fora);
+      }
+      assert.deepEqual(erros, [], `sem erro na página (${onde})`);
       await ctx.close();
+      console.log(`medido - ${onde}, ${densidade}x: ${n} bolinhas`);
     }
   }
 }
 
-// [a peça, o diâmetro, o corpo da letra (0: o do estilo)]
-const TAMANHOS = [
-  ...[[18, 7.5], [18, 8.5], [20, 8.5], [22, 9], [24, 10], [26, 10], [28, 11], [30, 11], [32, 12]].map((t) => ['cu-bolinha', ...t]),
-  ...[[18, 8], [22, 9], [22, 10], [24, 10], [28, 10.5]].map((t) => ['pauta-avatar', ...t]),
-  ['prod-grupo-retrato', 30, 11.5],
-  ['perfil-avatar', 28, 0],
-  ['perfil-avatar', 34, 0],
-  ['comentario-avatar', 22, 9.5],
-  ['comentario-avatar', 28, 11],
-];
-// o retrato do grupo e a bolinha do comentário não têm vitrine: a marcação é montada aqui
-const SEM_VITRINE = {
-  'prod-grupo-retrato': '<span class="prod-grupo-retrato designer"><span class="iniciais">VM</span></span>',
-  'comentario-avatar': '<span class="comentario-avatar"><span class="iniciais">VM</span></span>',
-};
-// [a peça, a marcação com o `N` no lugar do número]: a bolinha é o `data-b`
-const num = (n) => `<span class="algarismos">${n}</span>`;
-const lista = (classes, atributos) => `<ul class="artes ${classes}" style="margin-left:2px"><li><span class="arte-linha"><span class="b" data-b ${atributos}><span class="num algarismos">N</span></span></span></li></ul>`;
-const NUMEROS = [
-  ['a contagem', `<span class="prod-conta" style="background:var(--cartao)" data-b>${num('N')}</span>`],
-  ['a contagem da aba', `<span class="prod-conta na-escolha" data-b>${num('N')}</span>`],
-  ['a contagem da aba aberta', `<span class="prod-conta na-escolha escolhida" data-b>${num('N')}</span>`],
-  ['a Fila no topo', `<span class="caminho-conta"><span class="prod-conta na-escolha" data-b>${num('N')}</span></span>`],
-  ['a coluna da pauta', `<span class="coluna-n" data-b>${num('N')}</span>`],
-  ['a linha do tempo', `<span class="lt-n" style="left:8px;top:4px;right:auto;bottom:auto" data-b>${num('N')}</span>`],
-  ['o comentário', `<span class="comentario-numero" style="left:8px;top:4px" data-b>${num('N')}</span>`],
-  ['o pino na folha', `<span class="pino-na-folha" style="left:20px;top:15px;box-shadow:none" data-b>${num('N')}</span>`],
-  ['o fim do trecho comentado', `<div class="texto-escrita" style="min-height:0;margin:0;padding:0;white-space:nowrap"><span data-b><span class="comentario-trecho fechado" data-numero="N" style="background:none;border:0">\u200b</span></span></div>`],
-  ['o pino da régua', `<span class="regua-pino arte" style="left:18px;top:6px" data-b>${num('N')}</span>`],
-  ['a decupagem', `<span class="decup-n" data-b>${num('N')}</span>`],
-  ['a arte', lista('', '')],
-  ['a arte na lista', lista('so-lista pa-artes', 'data-marca="produzir"')],
-  ['a arte na lista no celular', lista('so-lista pa-artes', 'data-marca="produzir" style="min-width:22px;height:22px;font-size:11.5px"')],
-  ['a arte no Hoje', `<div class="hoje-artes"><ul class="artes"><li class="pa-arte chip"><span class="b" data-b><span class="num algarismos">N</span></span></li></ul></div>`],
-  ['o +N da campanha', `<span class="campanha-mais" data-b>${num('+N')}</span>`],
-  ['o +N de quem está junto', `<div class="presentes" style="padding:0"><span class="presente mais" style="margin:0" data-b>${num('+N')}</span></div>`],
-  ['o +N das bolinhas', `<span class="cu-bolinha prod-bolinha-resto" style="--cor:#2e7d32" data-b><span class="iniciais">+N</span></span>`],
-];
-// o Clássico nas duas densidades e nos dois modos; os estilos que trocam letra ou forma, no claro
-const VOLTAS = [
-  ...[1, 2].flatMap((densidade) => ['claro', 'escuro'].map((modo) => ({ densidade, modo, estilo: 'classico' }))),
-  ...['gradientes', 'retro', 'cyber'].map((estilo) => ({ densidade: 1, modo: 'claro', estilo })),
-];
-
-/** `POSICOES` cópias da peça, cada uma 1/64 px mais baixa que a anterior: soltas ou cada uma dentro de uma linha de texto. */
-const montarAmostra = (p, peca, naLinha) =>
-  p.evaluate(
-    ([[classe, tam, corpo], n, escrita, naLinha]) => {
-      const solta = document.createElement('template');
-      solta.innerHTML = escrita ?? '';
-      const modelo = solta.content.firstElementChild ?? [...document.querySelectorAll(`.${classe}`)].find((e) => /^\p{L}{2}$/u.test(e.textContent.trim()));
-      if (!modelo) return false;
-      document.getElementById('amostra')?.remove();
-      const d = document.createElement('div');
-      d.id = 'amostra';
-      // a moldura da barra do topo: os estilos pintam o perfil por ela
-      d.className = 'barra-topo';
-      d.style.cssText = 'position:fixed;left:0;top:0;right:auto;width:820px;height:210px;padding:0;display:block;background:#777;z-index:99999;font:14px/1.5 var(--sans)';
-      for (let k = 0; k < n; k++) {
-        const e = modelo.cloneNode(true);
-        e.style.cssText = `width:${tam}px;height:${tam}px;${corpo ? `font-size:${corpo}px;` : ''}margin:0;--cor:#2e7d32${classe === 'comentario-avatar' ? ';background:var(--cor)' : ''}${naLinha ? '' : ';position:absolute;left:0;top:0'}`;
-        const lugar = document.createElement('div');
-        lugar.style.cssText = `position:absolute;left:${10 + (k % 16) * 50}px;top:${10 + Math.floor(k / 16) * 50 + k / n}px;width:40px`;
-        lugar.append(e);
-        d.append(lugar);
-      }
-      document.body.append(d);
-      return true;
-    },
-    [peca, POSICOES, SEM_VITRINE[peca[0]] ?? null, naLinha],
-  );
-
-/** `POSICOES` cópias da bolinha com número, cada uma 1/64 px mais baixa, num pixel inteiro de lado. O fundo azul se
-    distingue até da pílula tingida de leve. */
-const montarNumeros = (p, html) =>
-  p.evaluate(
-    ([html, n]) => {
-      document.getElementById('amostra')?.remove();
-      const d = document.createElement('div');
-      d.id = 'amostra';
-      d.className = 'barra-topo';
-      d.style.cssText = 'position:fixed;left:0;top:0;right:auto;width:820px;height:210px;padding:0;display:block;background:#3b6ea5;z-index:99999;font:14px/1.5 var(--sans)';
-      for (let k = 0; k < n; k++) {
-        const lugar = document.createElement('div');
-        lugar.style.cssText = `position:absolute;left:${10 + (k % 16) * 50}px;top:${10 + Math.floor(k / 16) * 50 + k / n}px;width:40px;white-space:nowrap`;
-        lugar.innerHTML = html;
-        d.append(lugar);
-      }
-      document.body.append(d);
-    },
-    [html, POSICOES],
-  );
-
-/** O "+N" da campanha rola quando muda: dentro do `.algarismos`, o começo da rolagem continua abaixo do lugar. */
+/** O "+N" da campanha rola quando muda: o número começa abaixo do lugar. */
 async function medirRolagemDoMais(b, s) {
-  const { ctx, p } = await abrirPagina(b, s, CHEFE, '#/vitrine', { densidade: 1, parado: false });
-  const desce = await p.locator('#peca-EtiquetaDaCampanha .campanha-mais-n').first().evaluate((e) => {
+  const { ctx, p } = await abrirAmostra(b, s, { densidade: 1, parado: false });
+  const desce = await p.evaluate(async () => {
+    const mais = document.createElement('span');
+    mais.className = 'campanha-mais';
+    mais.innerHTML = await window.mioloDaBolinha('+3', 'campanha-mais-n');
+    document.body.append(mais);
+    const e = mais.querySelector('.campanha-mais-n');
     const [rola] = e.getAnimations();
     rola.pause();
     rola.currentTime = 0;
@@ -313,58 +460,24 @@ async function medirRolagemDoMais(b, s) {
   await ctx.close();
 }
 
-const RECORTES = Array.from({ length: POSICOES }, (_, k) => {
-  const x = 8 + (k % 16) * 50;
-  const y = 3 + Math.floor(k / 16) * 50;
-  return [x, y, x + 40, y + 48];
-});
-
-async function medirPecas(b, s, fora) {
-  for (const { densidade, modo, estilo } of VOLTAS) {
-    const { ctx, p, erros } = await abrirPagina(b, s, CHEFE, '#/vitrine', { densidade, modo });
-    await p.locator('.pauta-avatar').first().waitFor({ state: 'attached' });
-    await p.evaluate(() => document.fonts.ready);
-    if (estilo !== 'classico') await p.evaluate((e) => document.documentElement.setAttribute('data-estilo', e), estilo);
-    for (const peca of TAMANHOS) {
-      for (const naLinha of [false, true]) {
-        assert.ok(await montarAmostra(p, peca, naLinha), `a Vitrine tem a .${peca[0]} com duas letras`);
-        const fotos = await tresFotos(p, '#amostra > div > *', { x: 0, y: 0, width: 820, height: 210 });
-        const r = resumo(`${estilo} ${modo} ${densidade}x .${peca[0]} ${peca[1]}/${peca[2]}${naLinha ? ' na linha' : ''}`, await distancias(p, fotos, RECORTES, densidade));
-        // a forma recortada (o perfil no Cyber) não encaixa no pixel: é a borda dela que anda, meio pixel no máximo
-        if (await p.evaluate(() => getComputedStyle(document.querySelector('#amostra > div > *')).clipPath !== 'none')) r.vao = 0.51;
-        if (ruim(r)) fora.push(escrito(r));
-      }
-    }
-    for (const [nome, html] of NUMEROS) {
-      for (const n of ['4', '12']) {
-        await montarNumeros(p, html.replaceAll('N', n));
-        await p.evaluate(() => document.fonts.ready);
-        const fotos = await tresFotos(p, '#amostra [data-b]', { x: 0, y: 0, width: 820, height: 210 });
-        const onde = `${estilo} ${modo} ${densidade}x, ${nome} (${n})`;
-        const r = resumo(onde, await distancias(p, fotos, RECORTES, densidade, { corte: 0.2 }));
-        if (ruim(r)) fora.push(escrito(r));
-        const lado = resumo(`${onde}, de lado`, await distancias(p, fotos, RECORTES, densidade, { corte: 0.2, deLado: true }));
-        if (ruim(lado)) fora.push(escrito(lado));
-      }
-    }
-    assert.deepEqual(erros, [], 'sem erro na página');
-    await ctx.close();
-    console.log(`ok - ${estilo} ${modo} ${densidade}x: ${TAMANHOS.length} tamanhos de iniciais e ${NUMEROS.length} bolinhas com número medidos`);
-  }
-}
-
 (async () => {
   if (FOLHAS) mkdirSync(FOLHAS, { recursive: true });
   const s = await montar();
   const b = await chromium.launch();
   const fora = [];
   try {
-    await medirRolagemDoMais(b, s);
+    if (PARTE !== 'telas') {
+      await medirRolagemDoMais(b, s);
+      await medirPecas(b, s, fora);
+    }
     if (PARTE !== 'pecas') await medirTelas(b, s, fora);
-    if (PARTE !== 'telas') await medirPecas(b, s, fora);
-    assert.deepEqual(fora, [], `iniciais ou números fora do lugar em ${fora.length} medida(s)`);
-    console.log('ok - iniciais e números no centro da bolinha, no mesmo lugar em toda posição');
+    const [, ...linhas] = tabela;
+    const maior = (i) => Math.max(...linhas.map((l) => Number(l[i]))).toFixed(2);
+    console.log(`o maior erro: ${maior(3)} px da tela de lado e ${maior(4)} na altura`);
+    assert.deepEqual(fora.slice(0, 40), [], `texto fora do centro da bolinha em ${fora.length} medida(s)`);
+    console.log('ok - o texto no centro da bolinha em toda posição, tamanho e densidade');
   } finally {
+    if (TABELA) writeFileSync(TABELA, tabela.map((l) => l.join('\t')).join('\n'));
     await b.close();
   }
   process.exit(0);

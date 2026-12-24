@@ -592,6 +592,8 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
   border-radius: 8px; vertical-align: 0.35em; background: var(--comentario-ponto); color: var(--comentario-numero);
   font: 700 9.5px/15px var(--sans); font-style: normal; letter-spacing: 0; text-transform: none; text-decoration: none;
   animation: aparecer-fundo var(--medio) var(--suave) both;
+  /* no texto que se edita não cabe o TextoDaBolinha: numa camada só dela, a bolinha e o número encaixam juntos no pixel */
+  will-change: transform;
 }
 .folha-escrita.modo-folha .comentarios-da-folha { left: 0; width: auto; z-index: 5; }
 .folha-escrita.modo-folha .comentarios-da-folha .balao-comentario { right: 0; left: auto; width: min(360px, 100%); }

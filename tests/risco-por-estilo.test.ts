@@ -57,7 +57,7 @@ describe('a forma do risco por estilo', () => {
       noEstilo(id);
       act(() => raiz.render(createElement(AbaDaLista, { nome: 'Pessoas', aba: { ativa: true, total: 3, abrir: () => {} } })));
       expect(caixa.querySelector('.rot')?.textContent).toBe('Pessoas 3');
-      expect(caixa.querySelector('svg')).toBeNull();
+      expect(caixa.querySelector('svg path')).toBeNull();
     }
   });
 });

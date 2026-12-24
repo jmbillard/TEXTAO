@@ -897,19 +897,31 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 /* o pontinho do menu do perfil: há novidade no quadro (#77) */
 .perfil-botao.com-novidade { position: relative; }
 .perfil-botao.com-novidade::after { content: ''; position: absolute; top: -2px; right: -2px; width: 10px; height: 10px; border-radius: 50%; background: var(--ultra); border: 2px solid var(--papel); }
-/* As iniciais dentro de um círculo (#474) e o número das bolinhas, num span próprio: `.iniciais` e `.algarismos` (no
-   Inter, os algarismos têm a altura das maiúsculas). A linha de base não sai das métricas da fonte, que o navegador
-   arredonda de um jeito em cada tamanho: o ::before é um calço de pixels inteiros, do topo do círculo até meia
-   maiúscula abaixo do meio (a soma arredondada junto, para o diâmetro ímpar), e o texto pousa no pé dele. Assim o
-   fundo e o texto arredondam juntos, e a posição não muda de um lugar para o outro. Pede um círculo ou uma pílula de
-   altura fixa; o número num `::after` não leva o calço, e aí a linha tem a altura da bolinha. */
-.cu-bolinha > .iniciais, .pauta-avatar > .iniciais, .comentario-avatar > .iniciais { padding-left: 0.02em; }
-.prod-grupo-retrato:is(.sem-opcao, .categoria, .sem-categoria) > .iniciais { padding-left: 0.04em; }
-@supports (height: round(1cap, 1px)) {
-  .iniciais, .algarismos { display: block; align-self: stretch; height: 100%; line-height: 0; white-space: nowrap; }
-  .iniciais::before, .algarismos::before { content: ''; display: inline-block; height: round(calc(50% + var(--meia-maiuscula, 1cap / 2)), 1px); }
+/* O texto dentro de uma bolinha (ui/TextoDaBolinha.tsx). Quem se vê é o `<text>`, num SVG do tamanho da bolinha: o
+   navegador encaixa o fundo e o SVG no mesmo pixel da tela, em qualquer posição e zoom. O ::before e o ::after não se
+   veem: um dá à bolinha a linha de base do texto, o outro a largura (a pílula cresce com o número).
+   A bolinha muda de tamanho pelas opções: `--bolinha` (a altura), `--letra` (o corpo), `--folga` (os lados da pílula) e
+   `--entre-letras` (em `em`, sem a unidade). O `tests/regras-de-ui.test.ts` barra o tamanho escrito por fora delas. */
+:where(:has(> .texto-da-bolinha)) { position: relative; }
+.texto-da-bolinha {
+  /* a distância da linha de base ao meio das maiúsculas, em `em` */
+  --meia-maiuscula: 0.3638;
+  display: block; align-self: stretch; height: 100%; line-height: 0; white-space: nowrap; letter-spacing: calc(var(--entre-letras, 0) * 1em);
 }
-.perfil-avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--neutro); color: var(--tinta); font: 600 11px/1 var(--sans); display: grid; place-items: center; flex-shrink: 0; }
+.texto-da-bolinha::before { content: ''; display: inline-block; height: round(calc(50% + var(--meia-maiuscula) * 1em), 1px); }
+.texto-da-bolinha::after { content: attr(data-texto); visibility: hidden; }
+/* a largura do número em pixels inteiros: numa pílula de 21,4 px, as pontas pintadas mudam conforme a posição */
+@supports (width: calc-size(max-content, round(size, 1px))) {
+  .texto-da-bolinha::after { display: inline-block; width: calc-size(max-content, round(size, 1px)); }
+}
+/* o `!important` segura as regras dos ícones (`.b svg`, `.cu-foto svg`), que não valem para este SVG */
+.texto-da-bolinha > svg { all: unset !important; position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; overflow: visible !important; pointer-events: none !important; }
+.texto-da-bolinha text {
+  text-anchor: middle; fill: currentColor; font-variant-numeric: normal; text-rendering: geometricPrecision;
+  /* do meio da caixa para o meio da tinta; o espaço que sobra depois da última letra não conta */
+  transform: translate(calc((var(--desvio, var(--desvio-inter)) + var(--entre-letras, 0) / 2) * 1em), calc(var(--meio-do-sinal, var(--meia-maiuscula)) * 1em));
+}
+.perfil-avatar { width: var(--bolinha, 28px); height: var(--bolinha, 28px); border-radius: 50%; background: var(--neutro); color: var(--tinta); font: 600 var(--letra, 11px)/1 var(--sans); display: grid; place-items: center; flex-shrink: 0; }
 .perfil-nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .perfil-painel {
   position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; width: 280px; padding: 16px; border-radius: 14px; background: var(--cartao);
@@ -1016,7 +1028,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .corpo.chegando .convite::before { content: 'Abrindo o roteiro…'; }
 .presentes { display: flex; padding-left: 6px; }
 .presente {
-  width: 28px; height: 28px; margin-left: -6px; border-radius: 50%; color: #fff; font: 600 10.5px/28px var(--sans); text-align: center;
+  width: var(--bolinha, 28px); height: var(--bolinha, 28px); margin-left: -6px; border-radius: 50%; color: #fff; font: 600 var(--letra, 10.5px)/1 var(--sans); text-align: center;
   box-shadow: 0 0 0 2px var(--mesa); animation: surgir 0.3s var(--suave); cursor: default;
 }
 .presente.mais { background: var(--neutro); color: var(--tinta2); }
@@ -1186,7 +1198,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .artes .txt > span { font-size: 12px; color: var(--tinta2); }
 .artes .txt > span.pede { color: var(--tinta3); }
 /* o fundo puxado meio tom para a tinta: o número passa de 4,5:1 no claro e no escuro (auditoria do card, F7) */
-.artes .b { flex: none; display: inline-grid; place-items: center; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, var(--ultra) 92%, var(--tinta)); color: var(--no-ultra); font: 600 10.5px var(--sans); }
+.artes .b { flex: none; display: inline-grid; place-items: center; min-width: var(--bolinha, 19px); height: var(--bolinha, 19px); padding: 0 var(--folga, 5px); border-radius: 999px; background: color-mix(in srgb, var(--ultra) 92%, var(--tinta)); color: var(--no-ultra); font: 600 var(--letra, 10.5px)/1 var(--sans); }
 .artes li.ativa .arte-linha { background: var(--neutro); }
 
 /* miniatura: onde a arte entra no quadro */
@@ -1707,8 +1719,8 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
    monocromática na escolha que não está aberta, cheia do laranja com o número no `--no-ultra` na aberta. A troca
    desliza nas cores (`--rapido`); o número que muda pula de leve */
 .prod-conta.na-escolha {
-  display: inline-grid; place-items: center; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 6px; border: 1px solid var(--tinta3); border-radius: 10px;
-  background: var(--papel); color: var(--tinta2); font: 600 11px/1 var(--sans); letter-spacing: 0; font-variant-numeric: tabular-nums;
+  display: inline-grid; place-items: center; box-sizing: border-box; min-width: var(--bolinha, 20px); height: var(--bolinha, 20px); padding: 0 var(--folga, 6px); border: 1px solid var(--tinta3); border-radius: 10px;
+  background: var(--papel); color: var(--tinta2); font: 600 var(--letra, 11px)/1 var(--sans); letter-spacing: 0; font-variant-numeric: tabular-nums;
   transition: color var(--rapido) var(--suave), background-color var(--rapido) var(--suave), border-color var(--rapido) var(--suave);
 }
 .prod-conta.na-escolha.escolhida { border-color: var(--ultra); background: var(--ultra); color: var(--no-ultra); }
@@ -2891,8 +2903,8 @@ html.com-cursor-meu { min-height: 100%; }
 /* ---- atalhos: "?" no canto e o cartão ---- */
 .botao-atalhos {
   position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 40;
-  width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--regua-forte); background: var(--cartao); color: var(--tinta2);
-  font: 600 14px var(--sans); cursor: pointer; transition: color var(--rapido) var(--suave), border-color var(--rapido) var(--suave);
+  display: grid; place-items: center; width: var(--bolinha, 30px); height: var(--bolinha, 30px); padding: 0; border-radius: 50%; border: 1px solid var(--regua-forte); background: var(--cartao); color: var(--tinta2);
+  font: 600 var(--letra, 14px)/1 var(--sans); cursor: pointer; transition: color var(--rapido) var(--suave), border-color var(--rapido) var(--suave);
 }
 .botao-atalhos:hover { color: var(--tinta); border-color: var(--tinta3); }
 .atalhos-fundo { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: color-mix(in srgb, var(--tinta) 18%, transparent); animation: aparecer-fundo var(--rapido) both; padding: 16px; }
@@ -3281,12 +3293,12 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .barra-topo .bib-marca { flex: none; max-width: 170px; overflow: hidden; transition: max-width 0.28s var(--suave), opacity var(--medio) var(--suave); }
   .barra-topo .bib-marca .logo-app { font-size: 24px; }
   .barra-topo .na-fila { flex: none; margin: 0 4px; max-width: 80px; overflow: hidden; transition: max-width 0.28s var(--suave), opacity var(--medio) var(--suave), margin 0.28s var(--suave); }
-  .barra-topo .na-fila .presente { width: 30px; height: 30px; font-size: 11px; }
+  .barra-topo .na-fila .presente { --bolinha: 30px; --letra: 11px; }
   .busca.lupa { flex: none; width: 44px; height: 44px; border-radius: 12px; }
   .busca.lupa.aberta { width: calc(100% - 52px); }
   .busca.lupa input { font-size: 16px; }
   .perfil-botao:not(.falta) { width: 44px; height: 44px; padding: 0; border-radius: 22px; justify-content: center; background: none; }
-  .perfil-avatar { width: 34px; height: 34px; }
+  .perfil-avatar { --bolinha: 34px; }
   .perfil-painel input { font-size: 16px; }
 
   /* ---- o título, a contagem e os filtros ---- */
@@ -3482,7 +3494,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .artes.so-lista li { min-height: 48px; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
   .artes.so-lista .arte-linha { min-height: 48px; gap: 10px; padding: 4px 0; }
   /* a bolinha: o desenho de sempre, o alvo de 44px */
-  .artes.so-lista .b { position: relative; min-width: 22px; height: 22px; font-size: 11.5px; }
+  .artes.so-lista .b { position: relative; --bolinha: 22px; --letra: 11.5px; }
   .artes.so-lista .b::after { content: ''; position: absolute; inset: -11px -11px -11px -16px; }
   .artes .txt b { font-size: 14px; }
   .artes.so-lista .cx { width: 44px; height: 44px; margin: 0; align-items: center; }

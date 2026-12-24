@@ -224,7 +224,7 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
 /* o número da Fila (hoje-colunas), só para quem revisa: a Conta da escolha, na bolinha monocromática e, com a Fila
    aberta, na laranja. Com o nome à vista, logo depois de "Fila"; só com o ícone, no canto dele, com o contorno do
    fundo. A frase vai na dica do caminho */
-.caminho-conta .prod-conta.na-escolha { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; font-size: 10.5px; }
+.caminho-conta .prod-conta.na-escolha { --bolinha: 16px; --folga: 4px; border-radius: 8px; --letra: 10.5px; }
 .caminho-conta.no-nome { display: inline-block; margin-left: 5px; vertical-align: 1px; }
 .caminho-conta.no-icone { position: absolute; top: -8px; left: calc(100% - 7px); line-height: 0; pointer-events: none; transition: opacity var(--rapido) var(--suave); }
 .caminho-conta.no-icone .prod-conta { box-shadow: 0 0 0 2px var(--papel); }

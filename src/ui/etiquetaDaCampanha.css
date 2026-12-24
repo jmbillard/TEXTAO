@@ -66,10 +66,10 @@
 .campanha-tirar:focus-visible { opacity: 1; }
 
 /* o "+N": um número que rola quando muda */
-.campanha-mais { flex: none; display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--neutro); color: var(--tinta2); font: 600 11px/1 var(--sans); overflow: hidden; }
-.campanha-mais-n { display: inline-block; animation: campanha-mais-rola 0.32s var(--suave) both; }
-/* em `em`: dentro do `.algarismos` o número tem altura 0, e uma porcentagem dela não desloca nada */
-@keyframes campanha-mais-rola { from { opacity: 0; transform: translateY(0.7em); } }
+.campanha-mais { flex: none; display: inline-flex; align-items: center; height: var(--bolinha, 20px); padding: 0 var(--folga, 6px); border-radius: 999px; background: var(--neutro); color: var(--tinta2); font: 600 var(--letra, 11px)/1 var(--sans); overflow: hidden; }
+.campanha-mais-n { animation: campanha-mais-rola 0.32s var(--suave) both; }
+/* um pedaço do texto do SVG não aceita `transform` nem `opacity`: rola pela linha de base */
+@keyframes campanha-mais-rola { from { fill-opacity: 0; baseline-shift: -0.7em; } }
 
 /* a que chega: o carimbo (cresce, assenta), o brilho que passa e a bolinha que pinga */
 .campanha.chegou { animation: campanha-carimbo 0.52s cubic-bezier(0.34, 1.56, 0.64, 1) both; }

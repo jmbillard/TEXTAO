@@ -25,7 +25,7 @@
 .pauta-vazia { display: inline-block; padding: 20px 4px; font: 500 16.5px/1 var(--sans); color: var(--tinta3); }
 .pauta-nada { padding: 6px 2px; }
 
-.pauta-avatar { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--neutro); color: var(--tinta2); font: 600 10.5px var(--sans); letter-spacing: 0.02em; }
+.pauta-avatar { display: inline-grid; place-items: center; flex: none; width: var(--bolinha, 28px); height: var(--bolinha, 28px); border-radius: 50%; background: var(--neutro); color: var(--tinta2); font: 600 var(--letra, 10.5px)/1 var(--sans); --entre-letras: 0.02; }
 /* o RetratoDaPauta no ar agora (#287): o anel na cor de destaque, com uma folga, que segue a forma do retrato (no Retrô e
    no Cyber, quadrado); o nome ao lado na mesma cor */
 .pauta-avatar.no-ar { outline: 2px solid var(--ultra); outline-offset: 2px; }
@@ -256,7 +256,7 @@
 .pauta-designer { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 8px 0; }
 .pauta-designer + .pauta-designer { border-top: 1px solid var(--regua); }
 .pauta-designer-topo { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.pauta-designer-topo .pauta-avatar { width: 22px; height: 22px; font-size: 9px; }
+.pauta-designer-topo .pauta-avatar { --bolinha: 22px; --letra: 9px; }
 .pauta-designer-nome { flex: 1 1 auto; min-width: 0; font: 600 12.5px/1.3 var(--sans); color: var(--tinta); overflow-wrap: anywhere; }
 .pauta-designer.sem .pauta-designer-nome { font-weight: 500; font-style: italic; color: var(--tinta3); }
 .pauta-designer.sem .pauta-avatar { background: transparent; box-shadow: inset 0 0 0 1px var(--regua-forte); }
@@ -267,7 +267,7 @@
 /* o dia fechado: as bolinhas de cada editor, com o retrato */
 .pauta-fechado-editores { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .pauta-fechado-editor { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; }
-.pauta-fechado-editor .pauta-avatar { width: 22px; height: 22px; font-size: 9px; }
+.pauta-fechado-editor .pauta-avatar { --bolinha: 22px; --letra: 9px; }
 .pauta-fechado-editor.eu .pauta-avatar { background: var(--ultra); color: var(--no-ultra); }
 .pauta-fechado-bolinhas { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 0; }
 .pauta-sanfona .pauta-nada { padding: 2px 4px; }

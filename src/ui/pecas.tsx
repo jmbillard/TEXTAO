@@ -16,6 +16,7 @@ import { useEstiloVisual } from './EstiloVisual';
 import { BolasDoLogo } from './Enfeites';
 import { EscolhaNoBalao, useFecharFora } from './BalaoDeEscolha';
 import { riscoDoEstilo } from '../modelo/estiloVisual';
+import { TextoDaBolinha } from './TextoDaBolinha';
 
 /** Os traços do círculo à caneta (viewBox 0 0 64 44, pathLength 1): a contagem de artes da fila e o pôster da prévia. */
 export const RABISCOS = [
@@ -198,7 +199,7 @@ export function Conta({ n, rotulo, escolhida }: { n: number; rotulo: string; esc
   }, [n]);
   return (
     <span key={vez} className={`prod-conta${escolhida === undefined ? '' : ` na-escolha${escolhida ? ' escolhida' : ''}`}${pulando ? ' mudou' : ''}`} aria-label={rotulo}>
-      <span className="algarismos">{n}</span>
+      <TextoDaBolinha texto={n} />
     </span>
   );
 }

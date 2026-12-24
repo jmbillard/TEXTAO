@@ -5,7 +5,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { acharChecksVerdes, acharCoresSoltas, acharDuracoesSoltas, acharImagensEmPorcentagem, acharRabiscosForaDoTopo, acharSeletoresComMaisDeTres, acharUnhas, caixasComProporcao, componentesExportados, nomesDoCatalogo, semComentarios, type Achado } from '../src/modelo/checagemDeUi';
+import { acharBolinhasSemNome, acharChecksVerdes, acharCoresSoltas, acharDuracoesSoltas, acharImagensEmPorcentagem, acharRabiscosForaDoTopo, acharSeletoresComMaisDeTres, acharTamanhosDeBolinhaPorFora, acharTextoForaDaBolinha, acharUnhas, caixasComProporcao, componentesExportados, nomesDoCatalogo, semComentarios, type Achado } from '../src/modelo/checagemDeUi';
 import { CHECKS_VERDES_CONHECIDOS, CORES_SOLTAS_CONHECIDAS, DURACOES_SOLTAS_CONHECIDAS, RABISCOS_FORA_DO_TOPO_CONHECIDOS, SELETORES_COM_MAIS_DE_TRES_CONHECIDOS, SEM_LINHA_NO_CATALOGO, UNHAS_CONHECIDAS, type ExcecaoDeArquivo } from './ui-excecoes';
 
 const RAIZ = join(__dirname, '..');
@@ -57,6 +57,19 @@ describe('as regras de UI (#447)', () => {
   it('o SeletorComIcones com até 3 opções: com mais, a escolha vai na EscolhaNoBalao', () => {
     const achados = arquivos.flatMap((f) => acharSeletoresComMaisDeTres(f.nome, f.conteudo));
     expect(novos(achados, SELETORES_COM_MAIS_DE_TRES_CONHECIDOS), 'com mais de 3 opções, use a EscolhaNoBalao (com o ícone em cada opção)').toEqual([]);
+  });
+
+  it('o texto dentro da bolinha (iniciais, número, "+N", "?") só pelo TextoDaBolinha, que o põe no centro', () => {
+    const tsx = arquivos.filter((f) => f.nome.endsWith('.tsx'));
+    expect(tsx.flatMap((f) => acharTextoForaDaBolinha(f.nome, f.conteudo)), 'escreva <TextoDaBolinha texto={iniciais(nome)} /> dentro da bolinha').toEqual([]);
+    // o miolo da bolinha da arte: o `.b` em volta dele está em quem o usa, no mesmo arquivo
+    const FORA = ['src/ui/ArteDaProducao.tsx'];
+    expect(tsx.filter((f) => !FORA.includes(f.nome)).flatMap((f) => acharBolinhasSemNome(f.nome, f.conteudo)), 'ponha a classe da bolinha em BOLINHAS_COM_TEXTO (src/modelo/checagemDeUi.ts)').toEqual([]);
+  });
+
+  it('o tamanho da bolinha com texto só pelas opções da peça (--bolinha, --letra, --folga, --entre-letras)', () => {
+    const achados = arquivos.filter((f) => f.nome.endsWith('.css')).flatMap((f) => acharTamanhosDeBolinhaPorFora(f.nome, f.conteudo));
+    expect(achados, 'troque width/height por --bolinha, font-size por --letra e padding por --folga').toEqual([]);
   });
 
   it('nenhuma duração solta: o movimento anda nos tokens (--rapido, --medio, --dobra, --aceso, --realce), em todo arquivo (#619)', () => {
@@ -160,6 +173,31 @@ const estilo = { transition: 'opacity 0.2s ease', animationDelay: '.6s' };
 const parado = { transition: 'none', duration: 0 };
 `;
     expect(acharDuracoesSoltas('src/ui/Exemplo.tsx', tsx).map((a) => a.linha)).toEqual([2, 4, 4]);
+  });
+
+  it('acusa as iniciais fora do TextoDaBolinha e o tamanho da bolinha escrito por fora', () => {
+    const tsx = `
+const iniciaisDe = (nome: string) => nome.split(' ').map((x) => x[0]).join('');
+<span className="cu-bolinha">{iniciais(p.nome)}</span>
+<span className="cu-bolinha"><TextoDaBolinha texto={iniciais(p.nome)} /></span>
+<span className="presente">{x.nome.split(' ').map((n) => n[0]).join('')}</span>
+<span className="prod-conta"><span className="num algarismos">{n}</span></span>
+<span className="bolinha-inventada"><TextoDaBolinha texto="3" /></span>
+<p>{iniciaisDe(p.nome)}</p> {/* iniciais(x) no comentário não conta */}
+`;
+    expect(acharTextoForaDaBolinha('src/ui/Exemplo.tsx', tsx).map((a) => a.linha).sort()).toEqual([3, 5, 6, 8]);
+    expect(acharBolinhasSemNome('src/ui/Exemplo.tsx', tsx).map((a) => a.linha)).toEqual([7]);
+    const css = `
+.cu-bolinha { width: var(--bolinha, 24px); font: 600 var(--letra, 10px)/1 var(--sans); }
+.hoje-pessoa .cu-bolinha { --bolinha: 30px; --letra: 11px; margin: 0; }
+.hoje-pessoa .cu-bolinha { width: 30px; }
+.lista :is(.pauta-avatar, .x) { font-size: 9px; }
+.lista .prod-conta { padding: 0 4px; }
+.lt-topo .lt-n { padding: 0; min-width: 0; }
+.cu-bolinha .outra, .cu-bolinhas, .cu-bolinha::after { width: 3px; }
+.x .texto-da-bolinha { line-height: 1; }
+`;
+    expect(acharTamanhosDeBolinhaPorFora('src/ui/exemplo.css', css).map((a) => a.linha)).toEqual([4, 5, 6, 9]);
   });
 
   it('acusa o Rabisco fora da barra do topo, e deixa passar o do topo e o do comentário', () => {

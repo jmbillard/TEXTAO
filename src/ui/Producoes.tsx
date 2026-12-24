@@ -68,6 +68,7 @@ import { BolinhasDaArte } from './BolinhasDaArte';
 import { nomeESeloNaTela } from '../modelo/versoesDoRoteiro';
 import './producoes.css';
 import { CASCATA_MS } from './cena';
+import { TextoDaBolinha } from './TextoDaBolinha';
 
 /* A tela de produções (#109), na área Designer, ao lado da Agenda: um bloco por praça (na ordem das praças
    da Configuração), cada um com as colunas Entrada · Produzindo · Entregue e a contagem de cada coluna. O card traz a
@@ -448,7 +449,7 @@ function GenteDoCard({ c, designers, voce, acoes, papel = 'Designer' }: { c: Car
           )}
           {resto.length > 0 && (
             <span className="cu-bolinha prod-bolinha-resto" title={resto.join(', ')} role="img" aria-label={`mais ${resto.length}: ${resto.join(', ')}`}>
-              <span className="iniciais">+{resto.length}</span>
+              <TextoDaBolinha texto={`+${resto.length}`} />
             </span>
           )}
         </span>

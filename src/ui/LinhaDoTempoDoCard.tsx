@@ -11,6 +11,7 @@ import { Bolinha, type PessoaDoCard } from './pecasDoCard';
 import { Secao } from './ProducaoAberta';
 import { useTelaDeCelular } from './faixa';
 import { Vagas } from './vagas';
+import { TextoDaBolinha } from './TextoDaBolinha';
 import './linhaDoTempo.css';
 
 /* A linha do tempo (#403, a E do #400): a mesma peça no card aberto e na revisão, no lugar da ListaDoTempo de antes.
@@ -63,7 +64,7 @@ function BolinhaDoTempo({ i, pessoa }: { i: Pick<ItemDaLinhaDoTempo, 'quem' | 'a
   if (!i.quem)
     return (
       <span className="cu-bolinha lt-sem" aria-hidden="true">
-        –
+        <TextoDaBolinha texto="–" />
       </span>
     );
   // #403: só com o nome (sem o id de quem fez), as iniciais na cor neutra
@@ -109,7 +110,7 @@ function FaixaDeQuemMexeu({ itens, filtro, filtrar, pessoa }: { itens: readonly 
         <button key={q.quem} type="button" className={`lt-pessoa${q.automacao ? ' automacao' : ''}`} aria-pressed={filtro === q.quem} aria-label={`Só ${q.automacao ? 'a ' : ''}${q.quem}: ${q.n}`} title={`${q.quem}: ${q.n}`} onClick={() => filtrar(filtro === q.quem ? null : q.quem)}>
           <BolinhaDoTempo i={q} pessoa={pessoa} />
           <span className="lt-n" aria-hidden="true">
-            <span className="algarismos">{q.n}</span>
+            <TextoDaBolinha texto={q.n} />
           </span>
         </button>
       ))}

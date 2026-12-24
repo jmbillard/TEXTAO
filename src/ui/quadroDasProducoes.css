@@ -207,7 +207,7 @@
 .prod-leve-prazo > svg { flex: none; color: var(--tinta3); }
 /* no chip tingido, a --tinta3 fica abaixo de 4,5:1: o texto todo na --tinta2 */
 .prod-leve-prazo .prod-prazo, .prod-leve-prazo button.prod-prazo.definir:not(:hover, [aria-expanded='true']) { color: var(--tinta2); }
-.prod-card.leve .prod-bolinhas .cu-bolinha, .prod-sair .cu-bolinha { width: 26px; height: 26px; font-size: 10px; }
+.prod-card.leve .prod-bolinhas .cu-bolinha, .prod-sair .cu-bolinha { --bolinha: 26px; --letra: 10px; }
 .prod-card.leve .prod-pegar { width: 26px; height: 26px; }
 /* a sua bolinha: o clique tira você do card (no hover, o anel de sair). Por cima da vizinha, como a primeira bolinha
    da fila (o z-index da `:nth-child(1)`), para a área de toque não ficar embaixo dela */
@@ -245,7 +245,7 @@
 .prod-card.leve[data-densidade='linha'] .prod-claquete { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; overflow-wrap: normal; font-size: 13px; line-height: 18px; }
 .prod-card.leve[data-densidade='linha'] .prod-leve-atracao { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11.5px; line-height: 16px; }
 .prod-leve-gente { flex: none; }
-.prod-card.leve[data-densidade='linha'] .prod-leve-gente .cu-bolinha { width: 20px; height: 20px; font-size: 8.5px; }
+.prod-card.leve[data-densidade='linha'] .prod-leve-gente .cu-bolinha { --bolinha: 20px; --letra: 8.5px; }
 .prod-card.leve[data-densidade='linha'] .prod-leve-gente > * + * { margin-left: -5px; }
 /* #569: o lugar da conta "N de M" ("3 de 5"), também vazio no entregue: a bolinha na mesma coluna */
 .prod-leve-conta { min-width: 6ch; font: 500 11.5px var(--sans); font-variant-numeric: tabular-nums; text-align: right; }
