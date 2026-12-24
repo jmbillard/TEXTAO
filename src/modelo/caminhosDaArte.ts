@@ -42,14 +42,36 @@ export const comBarras = (s: string) => String(s ?? '').trim().replace(/\\/g, '/
 const semBarraNoFim = (s: string) => (s.length > 1 ? s.replace(/\/+$/, '') : s);
 const doWindows = (servidor: string, volume: string, resto: string) => `\\\\${servidor}\\${volume}${resto.replace(/\//g, '\\')}`;
 
-/** O servidor de cada VOLUME, dos caminhos de rede dados (o mais à frente na lista vale): { volume em minúsculas: servidor }. */
+/** O servidor de cada VOLUME, dos caminhos de rede dados (o mais à frente na lista vale): { volume em minúsculas: servidor }.
+    O `//Volumes/VFX/…` é um caminho do Mac torto, não o servidor "Volumes". */
 export function servidoresDosCaminhos(caminhos: readonly string[]): Record<string, string> {
   const saida: Record<string, string> = {};
   for (const c of caminhos) {
     const m = REDE.exec(comBarras(c));
-    if (m && !(m[2].toLowerCase() in saida)) saida[m[2].toLowerCase()] = m[1];
+    if (m && m[1].toLowerCase() !== 'volumes' && !(m[2].toLowerCase() in saida)) saida[m[2].toLowerCase()] = m[1];
   }
   return saida;
+}
+
+/** O servidor que mais atrações usam em cada volume (em minúsculas). No empate, vale o que vem antes, com `empate`. */
+export type ServidoresMaisUsados = Record<string, { servidor: string; empate: boolean }>;
+
+/** @param atracoes os caminhos de cada atração, a que tem preferência no empate primeiro; cada uma conta uma vez por volume */
+export function servidoresMaisUsados(atracoes: readonly (readonly string[])[]): ServidoresMaisUsados {
+  const votos = new Map<string, Map<string, { servidor: string; n: number }>>();
+  for (const caminhos of atracoes)
+    for (const [volume, servidor] of Object.entries(servidoresDosCaminhos(caminhos))) {
+      const doVolume = votos.get(volume) ?? new Map<string, { servidor: string; n: number }>();
+      const voto = doVolume.get(servidor.toLowerCase()) ?? { servidor, n: 0 };
+      voto.n++;
+      votos.set(volume, doVolume.set(servidor.toLowerCase(), voto));
+    }
+  return Object.fromEntries(
+    [...votos].map(([volume, doVolume]) => {
+      const [primeiro, segundo] = [...doVolume.values()].sort((a, b) => b.n - a.n);
+      return [volume, { servidor: primeiro.servidor, empate: primeiro.n === segundo?.n }];
+    }),
+  );
 }
 
 /**

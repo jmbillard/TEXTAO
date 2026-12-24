@@ -102,8 +102,9 @@ mais está nele (a sala ao vivo, quando há servidor) e o que falta gravar. Ele 
 última mudança e, com algo por gravar, de uma vez quando a pessoa sai. Só quem mudou alguma coisa assina o Roteiro;
 abrir para ler, o que chega dos colegas e o que o app atualiza sozinho não assinam. Os **marcos** do histórico
 (exportou, restaurou a versão, desfez a volta) vão com a gravação, e nenhum marco toma o lugar de outro que ainda não
-foi gravado. Restaurar uma versão do texto e desfazer a volta são do Roteiro aberto. Enquanto o texto não chegou da
-sala, nada se grava (a folha ainda vazia nunca vai por cima do texto). Sem a sala (sem o servidor, ou quem só lê o
+foi gravado. Restaurar uma versão do texto e desfazer a volta são do Roteiro aberto. Restaurar não desfaz a troca de nome
+da atração: a versão volta com o nome que a atração dela tem agora, e a que era de outra atração volta com a outra.
+Enquanto o texto não chegou da sala, nada se grava (a folha ainda vazia nunca vai por cima do texto). Sem a sala (sem o servidor, ou quem só lê o
 Roteiro que nunca teve sala) é o mesmo Roteiro aberto, com as mesmas regras.
 _Evitar_: documento aberto, sessão de edição, rascunho
 
@@ -828,6 +829,12 @@ _Evitar_: roteiro de teste, roteiro fake
 **Atração**:
 Tudo o que ganha claquete própria: programa, novela, show, VT, lançamento de filme (A Clínica, Antártida, Marta).
 Tem keys, categoria e as pastas de projeto e de output.
+O nome vive na ficha. Quando ele muda, ou quando duas atrações se juntam, muda junto em todo card que o mostra (também
+nos entregues e nos arquivados), no roteiro, nas regras do acervo e no resto que acha a atração pelo nome. A claquete, a
+descrição e o texto do roteiro ficam como estão. O card que só mostra a atração pelo título do filme acompanha a ficha da
+**categoria de filmes**; fora dela, o título igual é coincidência de nome, e o card fica como está. O card em que alguém
+escolheu a atração muda sempre. Renomear de volta não leva os cards que já tinham o outro nome. A linha
+do tempo do card conta a troca, sem marcar o card como mudado no Hoje.
 _Evitar_: programa (quando for o conceito geral), produção
 
 **Key**:
@@ -1148,7 +1155,8 @@ designer o tira do PROMeiro; lá, ele só fica inativo. Juntar atrações e o re
 Teable ou sem ele. As **pastas da atração** no Windows e no Mac (projeto_win, projeto_mac, output_win, output_mac)
 (e o ano de cada uma) são calculadas pelo PROMeiro a partir das digitadas (`projeto` e `output`), com a mesma regra das
 fórmulas do Teable: o que vem até `\VFX\`, `\promo_ber\` ou `_PLACE\` vira o servidor da configuração
-(`PASTAS_SERVIDOR_VFX` e `PASTAS_SERVIDOR_PROMO_BER`) no Windows e o volume em `/Volumes/` no Mac; os **tokens do
+(`PASTAS_SERVIDOR_VFX` e `PASTAS_SERVIDOR_PROMO_BER`; sem ela, o servidor que mais atrações
+usam em cada volume e, no empate, o da ficha mudada por último) no Windows e o volume em `/Volumes/` no Mac; os **tokens do
 caminho** ficam no valor. No Teable, só vão para os campos de texto (as fórmulas de lá ficam como estão). Os
 cadastros de antes da fila que nunca chegaram ao Teable entram nela uma vez, na primeira subida com ele (a varredura). Na Configuração, a aba **Cadastros** de Pessoas e
 papéis (as atrações, na página Atrações).
@@ -1822,7 +1830,7 @@ _Evitar_: demanda; fonte (dos eventos ou das Produções)
 
 **Critério da agenda**:
 O que decide o dia de cada card na Agenda. É um de três; a escolha fica no navegador:
-- **exibição** (o padrão): o dia em que vai ao ar;
+- **exibição** (o padrão): o dia em que vai ao ar; o card sem data de exibição só aparece na busca;
 - **entrada**: o dia em que entrou na produção (data_entrada); a semana termina hoje;
 - **entrega**: o dia em que saiu (data_entrega); o card que ainda não saiu fica, tracejado, no dia do **prazo** da
   Produção dele (#222, pelo card do envio ou pelo Roteiro) ou, sem Produção ou sem prazo, no dia da exibição.

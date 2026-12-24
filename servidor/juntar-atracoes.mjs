@@ -6,7 +6,8 @@
         ligações (os roteiros da produção da arte, pelo vínculo atracao, e os filmes das exibições, pelo vínculo sessao)
         e as regras da atração (no SQLite do PROMeiro, pelo nome);
      3. renomeia a que fica, se o nome final mudou;
-     4. apaga a que sai.
+     4. apaga a que sai;
+     5. passa os cards e o que mais guarda o nome para o nome final (servidor/nome-da-atracao.mjs).
    Cada passo feito guarda o seu contrário: se um falhar, o que já foi feito é desfeito, do último para o primeiro.
    Só depois de tudo, a junção entra no registro das correções (servidor/registro-de-correcoes.mjs), com a cópia; a
    ficha que sai só é apagada no fim, então uma junção interrompida nunca perde a ficha. O desfazer recria cada ficha a
@@ -70,8 +71,9 @@ function trocado(valor, de, para) {
  * @param env o env dos módulos de agora (o Teable, o Postgres e as tabelas descobertas na base)
  * @param deps.buscar fetch (o Teable de verdade ou um falso); deps.abrir abre o Postgres do Teable
  * @param deps.acervo o acervo de artes (religar, pelo vínculo atracao); deps.regras as regras da atração (passar, voltar)
+ * @param deps.nomes () => o nome da atração nos cards (juntar, separar)
  */
-export function criarJuntarAtracoes(env, { buscar = fetch, abrir, acervo = null, regras, cadastro = null }) {
+export function criarJuntarAtracoes(env, { buscar = fetch, abrir, acervo = null, regras, cadastro = null, nomes }) {
   const tabelas = env.tabelas ?? {};
   const url = limpo(env.TEABLE_URL).replace(/\/+$/, '');
   const token = limpo(env.TEABLE_TOKEN || env.TEABLE_TOKEN_ESCRITA);
@@ -224,9 +226,11 @@ export function criarJuntarAtracoes(env, { buscar = fetch, abrir, acervo = null,
    * Junta as fichas: `saem` passam para `fica`, que fica com o nome `nome`.
    * @param fica, saem as fichas dos cadastros de agora ({ id, nome, keys: [{ id }] })
    * @param registro o registro das correções (registrar)
+   * @param fichas os nomes de todas as fichas de agora; quem { email, nome }; atracaoDaClaquete a leitura de antes de juntar
    * @returns { ok, registro, resumo, passaram } | { erro, naoDesfeito }
    */
-  async function juntar({ fica, saem, nome, por, registro }) {
+  async function juntar({ fica, saem, nome, por, registro, fichas, quem, atracaoDaClaquete }) {
+    let nosCards = [];
     const copias = [];
     const regrasDaFica = { movidas: [], apagadas: [] };
     const renomeia = nome !== fica.nome;
@@ -269,6 +273,12 @@ export function criarJuntarAtracoes(env, { buscar = fetch, abrir, acervo = null,
           }
         },
       },
+      {
+        nome: 'passar os cards para o nome final',
+        fazer: async () => {
+          nosCards = nomes().juntar({ juntadas: [...saem, fica], para: nome, fichas, quem, atracaoDaClaquete });
+        },
+      },
     ];
     const falhou = await emPassos(passos);
     if (falhou) return falhou;
@@ -277,14 +287,14 @@ export function criarJuntarAtracoes(env, { buscar = fetch, abrir, acervo = null,
       for (const [k, ids] of Object.entries(c.movidas)) passaram[k === 'acervo' ? 'artes' : k] += ids.length;
       passaram.regras += c.regras.movidas.length + c.regras.apagadas.length + c.jaComONome;
     }
-    const nomes = [...copias.map((c) => c.nome), ...(renomeia ? [fica.nome] : [])];
-    const resumo = `${nomes.join(' + ')} → ${nome}${oQuePassou(passaram) ? `: ${oQuePassou(passaram)}` : ''}`;
+    const antigos = [...copias.map((c) => c.nome), ...(renomeia ? [fica.nome] : [])];
+    const resumo = `${antigos.join(' + ')} → ${nome}${oQuePassou(passaram) ? `: ${oQuePassou(passaram)}` : ''}`;
     const id = registro.registrar({
       tipo: TIPO_DAS_ATRACOES,
       alvo: fica.id,
       antes: { nome: fica.nome, saem: copias.map(({ id: i, nome: n, campos, fields }) => ({ id: i, nome: n, campos, fields })) },
       depois: { nome },
-      detalhes: { resumo, passaram, saem: copias.map((c) => ({ id: c.id, movidas: c.movidas, regras: c.regras })), regrasDaFica },
+      detalhes: { resumo, passaram, saem: copias.map((c) => ({ id: c.id, movidas: c.movidas, regras: c.regras })), regrasDaFica, nosCards },
       por,
     });
     return { ok: true, registro: id, resumo, passaram };
@@ -293,9 +303,10 @@ export function criarJuntarAtracoes(env, { buscar = fetch, abrir, acervo = null,
   /**
    * O desfazer de uma junção (o do registro): a ficha que ficou tem de existir e estar com o nome final; então cada
    * ficha que saiu é recriada a partir da cópia, o que tinha passado (e ainda está na que ficou) volta a ela, e a que
-   * ficou volta ao nome de antes. As regras voltam por último. @returns null (desfeita) ou { motivo, texto }
+   * ficou volta ao nome de antes. As regras voltam por último.
+   * @param atracaoDaClaquete a leitura de antes de desfazer @returns null (desfeita) ou { motivo, texto }
    */
-  async function desfazer(c) {
+  async function desfazer(c, { quem, atracaoDaClaquete }) {
     const pode = escrita();
     if (!pode.pode) return { motivo: 'base', texto: pode.aviso };
     const atual = await registroDe('atracoes', c.alvo);
@@ -318,9 +329,14 @@ export function criarJuntarAtracoes(env, { buscar = fetch, abrir, acervo = null,
       },
       {
         nome: 'devolver o nome da ficha que ficou',
-        fazer: async () => {
+        fazer: async (contrario) => {
           if (renomeou && !(await renomear(c.alvo, c.antes.nome))) throw new Error('a ficha que ficou não existe mais');
+          contrario('o nome da ficha que ficou', () => renomeou && renomear(c.alvo, c.depois.nome));
         },
+      },
+      {
+        nome: 'devolver o nome dos cards',
+        fazer: async () => nomes().separar({ trocas: c.detalhes.nosCards ?? [], de: c.depois.nome, quem, atracaoDaClaquete }),
       },
     ]);
     if (falhou) return { motivo: 'erro', texto: `Não desfiz: ${falhou.erro}.${falhou.naoDesfeito.length ? ` Não consegui voltar: ${falhou.naoDesfeito.join('; ')}.` : ''}` };
