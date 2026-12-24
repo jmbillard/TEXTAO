@@ -13,6 +13,8 @@
 // PROMeiro; no banco e na ficha, a capa quadrada (o cover centralizado de uma imagem deitada, gerada aqui, com a
 // original guardada inteira); sem imagem, a capa reserva.
 // #516: a linha do resultado da busca mostra a imagem da atração (a mesma capa, pequena); sem imagem, o ícone.
+// Os espaços: 16 px entre a faixa das keys sem atração, os filtros e a lista, em cinco larguras e enquanto a faixa abre e
+// fecha; na Tabela, cada categoria no cartão dela, a 12 px da outra.
 // Com CAPTURAS=<pasta>, guarda as telas nos temas claro e escuro.
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:banco-de-atracoes
@@ -528,6 +530,81 @@ async function noCelular(navegador, s) {
   console.log('ok   o banco de atrações no celular');
 }
 
+/** O respiro do banco e a separação das categorias, em px: os vãos entre os blocos à vista (o topo, os avisos, a faixa,
+    os filtros e a lista) e as caixas das categorias na Tabela. */
+const medidasDoBanco = (p) =>
+  p.evaluate(() => {
+    const caixa = (e) => e.getBoundingClientRect();
+    const blocos = [document.querySelector('.banco-atracoes > .secao-trello-topo'), ...document.querySelectorAll('.banco-atracoes-corpo > .vaga-y .cfg-conflito, .banco-atracoes-corpo > :not(.vaga-y)')].filter((e) => caixa(e).height);
+    const grupos = [...document.querySelectorAll('.cfg-ta-grupo')];
+    return {
+      vaos: blocos.slice(1).map((e, i) => Math.round(caixa(e).top - caixa(blocos[i]).bottom)),
+      entreGrupos: grupos.slice(1).map((g, i) => Math.round(caixa(g).top - caixa(grupos[i]).bottom)),
+      caixas: grupos.map((g) => {
+        const cs = getComputedStyle(g);
+        return [cs.borderTopWidth, cs.borderBottomWidth, cs.borderLeftWidth].every((x) => parseFloat(x) >= 1) && cs.backgroundColor !== getComputedStyle(document.body).backgroundColor;
+      }),
+      caixaDeFora: getComputedStyle(document.querySelector('.cfg-tabela-atracoes') ?? document.body).borderTopWidth,
+    };
+  });
+
+/** A faixa das keys sem atração, os filtros e as categorias: o mesmo respiro entre os blocos, com a faixa fechada,
+    aberta e no meio do caminho, e cada categoria da Tabela na caixa dela. */
+async function osEspacos(navegador, s) {
+  const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'cf-access-authenticated-user-email': RUI } });
+  const p = await ctx.newPage();
+  await p.goto(`${s.url}#/designer`);
+  await p.locator('.secao-trello .abas-criterio').waitFor({ timeout: 30000 });
+  const convite = p.getByRole('button', { name: 'Agora não' });
+  if (await convite.count()) await convite.click();
+  await p.waitForTimeout(400);
+  await abrirOBanco(p);
+  const faixa = p.locator('.cfg-atr-sem-topo');
+  await faixa.waitFor();
+  for (const vista of ['Grade', 'Tabela']) {
+    await p.locator(`.banco-na-agenda [role=radio][aria-label="${vista}"]`).click();
+    await p.locator(vista === 'Grade' ? '.banco-pasta' : '.cfg-ta-grupo').first().waitFor();
+    for (const largura of [390, 768, 1024, 1440, 1920]) {
+      await p.setViewportSize({ width: largura, height: 900 });
+      await p.waitForTimeout(400);
+      const onde = `${vista}, ${largura} px`;
+      const { vaos } = await medidasDoBanco(p);
+      assert.deepEqual(vaos.slice(1), vaos.slice(1).map(() => 16), `${onde}: 16 px entre os blocos (${vaos})`);
+      assert.equal(vaos[0], largura === 390 ? 4 : 16, `${onde}: o respiro do topo, o mesmo da semana da Agenda`);
+      await semRolagemDeLado(p, onde);
+    }
+  }
+  await p.setViewportSize({ width: 1440, height: 900 });
+  await p.waitForTimeout(400);
+  const separadas = async (onde, quantas) => {
+    const m = await medidasDoBanco(p);
+    assert.deepEqual(m.caixas, Array(quantas).fill(true), `${onde}: cada categoria na caixa dela`);
+    assert.deepEqual(m.entreGrupos, Array(quantas - 1).fill(12), `${onde}: 12 px entre as categorias, como na Lista das Produções`);
+    assert.equal(m.caixaDeFora, '0px', `${onde}: sem uma caixa em volta de todas`);
+  };
+  await separadas('a Tabela', 5);
+  // a faixa abre e fecha: o vão até os filtros não muda em nenhum quadro
+  for (const aberta of ['true', 'false']) {
+    const vaos = await p.evaluate(async () => {
+      const topo = document.querySelector('.cfg-atr-sem-topo');
+      const r = [];
+      topo.click();
+      for (const comeco = performance.now(); performance.now() - comeco < 600; ) {
+        await new Promise(requestAnimationFrame);
+        r.push(Math.round(document.querySelector('.banco-atracoes-corpo > .cfg-filtros').getBoundingClientRect().top - topo.closest('section').getBoundingClientRect().bottom));
+      }
+      return [...new Set(r)];
+    });
+    assert.equal(await faixa.getAttribute('aria-expanded'), aberta);
+    assert.deepEqual(vaos, [16], `a faixa ${aberta === 'true' ? 'abre' : 'fecha'}: o vão não salta`);
+  }
+  await p.locator('.banco-na-agenda .cfg-filtro', { hasText: 'Esporte' }).click();
+  await p.waitForTimeout(400);
+  await separadas('com uma categoria escolhida', 1);
+  await ctx.close();
+  console.log('ok   os espaços e a separação das categorias');
+}
+
 (async () => {
   if (CAPTURAS) mkdirSync(CAPTURAS, { recursive: true });
   const { criarCadastros } = await import(join(RAIZ, 'servidor', 'cadastros.mjs'));
@@ -541,6 +618,10 @@ async function noCelular(navegador, s) {
     await noComputador(navegador, s);
     await noTablet(navegador, s);
     await noCelular(navegador, s);
+    // as claquetes de keys que nenhuma atração tem: a faixa entra no banco
+    await porUmRoteiro(s.api, 'bancoSem1', 'ZUMBIDO TEASER');
+    await porUmRoteiro(s.api, 'bancoSem2', 'QUERMESSE CHAMADA');
+    await osEspacos(navegador, s);
     console.log('ok: o banco de atrações na Agenda da Fila (#510), no computador, no tablet e no celular');
   } finally {
     await navegador.close();

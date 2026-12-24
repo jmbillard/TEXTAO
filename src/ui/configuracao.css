@@ -764,6 +764,8 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 
 /* as claquetes sem atração: uma linha que abre a lista (as linhas do Sem cadastro de antes) */
 .cfg-atr-sem { padding: 0; overflow: hidden; }
+/* cada aviso do banco leva o respiro até o bloco de baixo: a vaga que fecha leva o respiro junto */
+.banco-atracoes-corpo > :is(.cfg-atr-sem, .cfg-falha), .banco-atracoes-corpo > .vaga-y .cfg-conflito { margin-bottom: 16px; }
 .cfg-atr-sem-topo { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 18px; border: 0; background: none; text-align: left; font: 400 13.5px var(--sans); color: var(--tinta2); cursor: pointer; }
 .cfg-atr-sem-topo b { font-weight: 600; color: var(--tinta); }
 .cfg-atr-sem-topo span { flex: 1; color: var(--tinta3); }
@@ -786,18 +788,19 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 .cfg-atr-regra > b { font: 600 14.5px var(--sans); color: var(--tinta); }
 .cfg-atr-regra .bases-da-edicao { margin: 0; }
 
-/* a tabela das atrações, agrupada pela categoria: o mesmo desenho da tabela das pessoas */
-.cfg-tabela-atracoes { --colunas: minmax(0, 1.2fr) minmax(0, 1.3fr) minmax(0, 0.6fr) auto; background: var(--papel); border: 1px solid var(--regua); border-radius: 14px; padding-bottom: 6px; }
+/* a tabela das atrações: os nomes das colunas em cima e cada categoria no cartão dela, com as medidas dos grupos da
+   Lista das Produções (.prod-grupos, .prod-grupo, .prod-grupo-topo e .prod-grupo-nome, em producoes.css) */
+.cfg-tabela-atracoes { --colunas: minmax(0, 1.2fr) minmax(0, 1.3fr) minmax(0, 0.6fr) auto; display: flex; flex-direction: column; gap: 12px; }
+.cfg-ta-grupo { min-width: 0; overflow: clip; border: 1px solid var(--regua); border-radius: 14px; background: var(--cartao); box-shadow: var(--sombra-folha); }
 .cfg-ta-cabeca, .cfg-ta-linha { display: grid; grid-template-columns: var(--colunas); align-items: center; column-gap: 12px; padding: 0 16px; }
-.cfg-ta-cabeca { min-height: 40px; border-bottom: 1px solid var(--regua-forte); font: 600 11px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
-.cfg-ta-titulo { padding: 16px 16px 6px; font: 600 11.5px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); border-bottom: 1px solid var(--regua); }
-.cfg-ta-titulo b { margin-left: 6px; font: 600 12px var(--sans); font-variant-numeric: tabular-nums; letter-spacing: 0; color: var(--tinta2); }
+.cfg-ta-cabeca { border-inline: 1px solid transparent; font: 600 11px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
+.cfg-ta-titulo { padding: 10px 16px; font: 400 22px/1.15 var(--serifa); color: var(--tinta); border-bottom: 1px solid var(--regua); overflow-wrap: anywhere; }
+.cfg-ta-titulo b { margin-left: 4px; font: 500 12.5px var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta3); }
 .cfg-ta-grupo > .vaga-y + .vaga-y .cfg-ta-linha { border-top: 1px solid var(--regua); }
-/* cada categoria se separa da anterior: a régua forte e um respiro antes do título */
-.cfg-ta-grupo + .cfg-ta-grupo { margin-top: 12px; border-top: 1px solid var(--regua-forte); }
 .cfg-ta-linha { min-height: 44px; padding-top: 5px; padding-bottom: 5px; font: 400 13.5px var(--sans); cursor: pointer; transition: background-color var(--rapido) var(--suave); }
 .cfg-ta-linha:hover, .cfg-ta-linha.aberta { background: color-mix(in srgb, var(--neutro) 45%, transparent); }
 .cfg-ta-linha:focus-visible { outline: 2px solid var(--ultra); outline-offset: -2px; }
+.cfg-ta-grupo > .vaga-y:last-child .cfg-ta-linha { border-radius: 0 0 13px 13px; }
 .cfg-ta-linha.chegou { animation: cfg-atr-chegou 2.4s var(--suave); }
 @keyframes cfg-atr-chegou { 0%, 40% { background: var(--ultra-suave); } }
 .cfg-ta-linha > span { min-width: 0; }
@@ -849,6 +852,7 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
   .cfg-tabela-atracoes { --colunas: minmax(0, 1fr) auto; }
   .cfg-tabela-atracoes .c-keys, .cfg-tabela-atracoes .c-acervo { display: none; }
   .cfg-ta-cabeca, .cfg-ta-linha { padding: 0 12px; column-gap: 8px; }
+  .cfg-ta-titulo { padding-inline: 12px; }
   .cfg-ta-linha { min-height: 48px; padding-top: 6px; padding-bottom: 6px; }
   .cfg-ficha-atracao { padding: 18px 16px 20px; }
   .cfg-atr-imagem-capa { width: 96px; }
@@ -1022,7 +1026,7 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 .cfg-secao .cfg-etiquetas > * + * .cfg-etiqueta, .cfg-secao .cfg-etiquetas > .cfg-etiqueta + .cfg-etiqueta { border-top: 1px solid var(--regua); }
 .cfg-secao .cfg-exc { background: none; border: 0; border-radius: 10px; padding: 10px 0; }
 .cfg-secao .cfg-exc.problema { background: color-mix(in srgb, var(--ultra) 7%, transparent); padding-inline: 12px; }
-.cfg-secao .cfg-tabela-pessoas, .cfg-secao .cfg-matriz-caixa, .cfg-secao .cfg-tabela-atracoes { background: none; border: 0; border-radius: 0; }
+.cfg-secao .cfg-tabela-pessoas, .cfg-secao .cfg-matriz-caixa { background: none; border: 0; border-radius: 0; }
 .cfg-secao .cfg-tp-cabeca { border-bottom: 1px solid var(--regua); background: none; border-radius: 0; }
 .cfg-secao .cfg-tp-corpo > .vaga-y:last-child .cfg-tp-linha { border-radius: 0; }
 .cfg-secao-corpo > .cfg-lig:first-child { border-top: 0; }
