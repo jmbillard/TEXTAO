@@ -74,7 +74,8 @@ function arteDoItem(item, filme) {
  * @param env TEABLE_ACERVO (id da tabela, para gravar), TEABLE_PG_URL, TEABLE_PG_ESQUEMA, TEABLE_URL, TEABLE_TOKEN e as
  *   tabelas descobertas no Teable (env.tabelas: ARTES_acervo, atracoes, ARTE_producao e exibicoes, para as sessões)
  * @param deps.consultar (sql, params) => linhas (sem ele, abre o Postgres com deps.abrirPg ou abrirPg); deps.buscar fetch;
- *   deps.artesDoCard (card) => itens dos checklists
+ *   deps.artesDoCard (card) => itens dos checklists; deps.fichas () => [{ nome, noTeable }], as atrações do cadastro do
+ *   PROMeiro: a atração lida do Teable vale pelo nome daqui (o Teable pode ter recusado o nome novo, #432)
  */
 export function criarAcervo(env, deps = {}) {
   const esquema = nomesDoPg(env, '').esquema;
@@ -99,6 +100,21 @@ export function criarAcervo(env, deps = {}) {
         }
       : null);
   const ligado = !!(consultar && t.acervo);
+  /** O nome de cada ficha lida do Teable (id, título): o do cadastro do PROMeiro, quando ela é de lá. */
+  const nomeDaqui = () => {
+    const nomes = new Map((deps.fichas?.() ?? []).filter((f) => f.noTeable && f.nome).map((f) => [f.noTeable, f.nome]));
+    return (id, noTeable) => nomes.get(id) ?? String(noTeable ?? '');
+  };
+  /** (linha do acervo) => é da atração? Pelo id da ficha, quando ela é do cadastro do PROMeiro; senão, pelo nome. */
+  const ehDa = (atracao) => {
+    const n = nomeComparavel(atracao);
+    const ids = new Set((deps.fichas?.() ?? []).filter((f) => f.noTeable && nomeComparavel(f.nome) === n).map((f) => f.noTeable));
+    return ids.size ? (l) => ids.has(l.atracaoId) : (l) => nomeComparavel(l.atracao) === n;
+  };
+  const nomeDoVinculo = (nome, v) => {
+    const ficha = vinculos(v)[0];
+    return ficha ? nome(ficha.id, ficha.title) : '';
+  };
   const grava = !!(api.url && api.token && api.tabela);
 
   // o acervo inteiro, guardado por 1 min (é pequeno: algumas centenas de artes por atração)
@@ -108,6 +124,7 @@ export function criarAcervo(env, deps = {}) {
     if (memo.linhas && Date.now() - memo.em < 60_000) return memo.linhas;
     const linhas = await consultar(`SELECT "__id" AS id, "arte", "tipo", "atracao", "claquete", "filme", "caminho", "__last_modified_time" AS modificado, "__created_time" AS criado FROM ${t.acervo} LIMIT 50000`);
     const entregas = await entregasDasProducoes(linhas.map((l) => vinculos(l.claquete)[0]?.id).filter(Boolean));
+    const nome = nomeDaqui();
     memo = {
       em: Date.now(),
       linhas: linhas.map((l) => {
@@ -116,7 +133,7 @@ export function criarAcervo(env, deps = {}) {
         const fil = vinculos(l.filme)[0] ?? { id: '', title: '' };
         // a chave sai da arte, aqui: o key do Teable é só para ver na tabela
         const modificado = l.modificado ? new Date(l.modificado) : null;
-        return { id: l.id, arte: String(l.arte ?? ''), chave: chaveDeArte(l.arte), tipo: String(lerTipo(l.tipo) ?? ''), atracao: atr.title, atracaoId: atr.id, claquete: prod.title, registro: prod.id, filmeId: fil.id, caminho: String(l.caminho ?? '').trim(), modificado: modificado && !isNaN(modificado) ? modificado.toISOString() : '', entregue: entregas.get(prod.id) ?? '', noAcervo: emIso(l.criado) };
+        return { id: l.id, arte: String(l.arte ?? ''), chave: chaveDeArte(l.arte), tipo: String(lerTipo(l.tipo) ?? ''), atracao: nome(atr.id, atr.title), atracaoId: atr.id, claquete: prod.title, registro: prod.id, filmeId: fil.id, caminho: String(l.caminho ?? '').trim(), modificado: modificado && !isNaN(modificado) ? modificado.toISOString() : '', entregue: entregas.get(prod.id) ?? '', noAcervo: emIso(l.criado) };
       }),
     };
     return memo.linhas;
@@ -157,8 +174,11 @@ export function criarAcervo(env, deps = {}) {
     if (!t.atracoes || !consultar) return 'proprio';
     if (!memoAcervos.acervos || Date.now() - memoAcervos.em > 600_000) {
       try {
-        const linhas = await consultar(`SELECT "atracao", "acervo" FROM ${t.atracoes}`);
-        memoAcervos = { em: Date.now(), acervos: new Map(linhas.map((l) => [nomeComparavel(l.atracao), acervoDaAtracao(l)])) };
+        const linhas = await consultar(`SELECT "__id" AS id, "atracao", "acervo" FROM ${t.atracoes}`);
+        // as fichas do cadastro do PROMeiro por último: valem por cima da que só o Teable tem com o mesmo nome
+        const daqui = new Map((deps.fichas?.() ?? []).map((f) => [f.noTeable, f.nome]));
+        const porUltimo = [...linhas.filter((l) => !daqui.has(l.id)), ...linhas.filter((l) => daqui.has(l.id))];
+        memoAcervos = { em: Date.now(), acervos: new Map(porUltimo.map((l) => [nomeComparavel(daqui.get(l.id) ?? l.atracao), acervoDaAtracao(l)])) };
       } catch (e) {
         console.warn(`[acervo] não li o acervo das atrações: ${e instanceof Error ? e.message : e}`);
         memoAcervos = { em: Date.now(), acervos: new Map() };
@@ -168,16 +188,19 @@ export function criarAcervo(env, deps = {}) {
   }
   const ehSessao = async (atracao) => (await acervoDe(atracao)) === 'filme';
   const semAcervo = async (atracao) => (await acervoDe(atracao)) === 'sem';
-  /** O acervo de uma atração mudou nos cadastros: a próxima consulta relê. */
+  /** Uma atração mudou nos cadastros (o acervo ou o nome): a próxima consulta relê. */
   const esquecerAcervos = () => {
     memoAcervos = { em: 0, acervos: null };
+    memoRoteiros = { em: 0, linhas: null };
+    esquecer();
   };
 
   /** O filme que a sessão exibe naquele dia (exibicoes): { id, nome } ou null. */
   async function filmeDe(atracao, data) {
     if (!t.exibicoes || !consultar || !atracao || !/^\d{4}-\d{2}-\d{2}/.test(String(data ?? ''))) return null;
     const linhas = await consultar(`SELECT "filme", "sessao", "exibicao", "labels" FROM ${t.exibicoes} WHERE "data_de_exibicao"::date = $1::date`, [String(data).slice(0, 10)]);
-    const l = linhas.find((x) => !ignorarExibicao(x) && nomeComparavel(titulo(x.sessao)) === nomeComparavel(atracao) && vinculos(x.filme)[0]?.id && !JSON.stringify(x.labels ?? '').includes('CANCELADO'));
+    const nome = nomeDaqui();
+    const l = linhas.find((x) => !ignorarExibicao(x) && nomeComparavel(nomeDoVinculo(nome, x.sessao)) === nomeComparavel(atracao) && vinculos(x.filme)[0]?.id && !JSON.stringify(x.labels ?? '').includes('CANCELADO'));
     const f = l ? vinculos(l.filme)[0] : null;
     return f ? { id: f.id, nome: f.title } : null;
   }
@@ -225,15 +248,16 @@ export function criarAcervo(env, deps = {}) {
   async function daAtracao(atracao) {
     const n = nomeComparavel(atracao);
     if (!n || (await semAcervo(atracao)) || (await ehSessao(atracao))) return [];
-    return juntar((await todas()).filter((l) => !l.filmeId && nomeComparavel(l.atracao) === n).map(publica));
+    const dela = ehDa(atracao);
+    return juntar((await todas()).filter((l) => !l.filmeId && dela(l)).map(publica));
   }
 
   /** A ficha da atração (Cadastros): o acervo dela linha a linha, sem juntar a mesma arte em tipos diferentes (em ordem
       alfabética, sem caixa; o empate pelo tipo), com o total e a contagem por tipo (a maior primeiro; "sem tipo" no fim). A do filme e a sem acervo não guardam arte aqui. */
   async function fichaDa(atracao) {
     const acervo = await acervoDe(atracao);
-    const n = nomeComparavel(atracao);
-    const linhas = acervo === 'proprio' && n ? (await todas()).filter((l) => !l.filmeId && nomeComparavel(l.atracao) === n) : [];
+    const dela = ehDa(atracao);
+    const linhas = acervo === 'proprio' && nomeComparavel(atracao) ? (await todas()).filter((l) => !l.filmeId && dela(l)) : [];
     const artes = linhas.map(({ id, arte, tipo }) => ({ id, arte, tipo })).sort((a, b) => a.arte.localeCompare(b.arte, 'pt-BR', { sensitivity: 'base' }) || a.tipo.localeCompare(b.tipo, 'pt-BR'));
     const contagem = new Map();
     for (const l of artes) contagem.set(l.tipo, (contagem.get(l.tipo) ?? 0) + 1);
@@ -290,8 +314,8 @@ export function criarAcervo(env, deps = {}) {
     const a = { id: await idDaAtracao(atracao) };
     const [p] = card && t.producao ? await consultar(`SELECT "__id" AS id FROM ${t.producao} WHERE "card_ID" = $1 LIMIT 1`, [card]) : [];
     // o que já existe, linha a linha (com o tipo): do filme, ou da atração; numa sessão, a prévia conta de qualquer tipo
-    const n = nomeComparavel(atracao);
-    const linhas = (await todas()).filter((l) => (filme ? l.filmeId === filme.id : !l.filmeId && nomeComparavel(l.atracao) === n));
+    const dela = ehDa(atracao);
+    const linhas = (await todas()).filter((l) => (filme ? l.filmeId === filme.id : !l.filmeId && dela(l)));
     const daPrevia = new Set(filme ? (await doFilme(filme, card)).map((x) => x.chave).filter((k) => !linhas.some((l) => l.chave === k)) : []);
     const entradas = artes
       // uma entrada por tipo: a arte com mais de um tipo (foto com lettering) vira uma linha de cada no acervo
@@ -344,12 +368,17 @@ export function criarAcervo(env, deps = {}) {
   }
   /** O id da atração nos cadastros (para o vínculo); a que não está lá é um erro de quem pediu (422). */
   async function idDaAtracao(atracao) {
+    const daqui = (deps.fichas?.() ?? []).find((f) => f.noTeable && f.nome.toLowerCase() === String(atracao).toLowerCase());
+    if (daqui) return daqui.noTeable;
     const [a] = t.atracoes ? await consultar(`SELECT "__id" AS id FROM ${t.atracoes} WHERE LOWER("atracao") = LOWER($1) LIMIT 1`, [atracao]) : [];
     if (!a?.id) throw Object.assign(new Error(`A atração ${atracao} não está nos cadastros.`), { status: 422 });
     return a.id;
   }
   /** As linhas do acervo próprio da atração (sem as de filme), com o id. */
-  const linhasDa = async (atracao) => (await todas()).filter((l) => !l.filmeId && nomeComparavel(l.atracao) === nomeComparavel(atracao));
+  const linhasDa = async (atracao) => {
+    const dela = ehDa(atracao);
+    return (await todas()).filter((l) => !l.filmeId && dela(l));
+  };
 
   // as artes de cada roteiro enviado, com a atração, guardadas por 10 min (só para a grafia da importação)
   let memoRoteiros = { em: 0, linhas: null };
@@ -357,9 +386,10 @@ export function criarAcervo(env, deps = {}) {
     if (!t.roteiros || !consultar) return [];
     if (memoRoteiros.linhas && Date.now() - memoRoteiros.em < 600_000) return memoRoteiros.linhas;
     let linhas = [];
+    const nome = nomeDaqui();
     try {
       linhas = (await consultar(`SELECT "atracao", "artes" FROM ${t.roteiros} WHERE "artes" IS NOT NULL`)).map((l) => ({
-        atracao: titulo(l.atracao),
+        atracao: nomeDoVinculo(nome, l.atracao),
         // "A | B"; a arte de dois tipos vem uma vez por tipo, com a sigla entre parênteses no fim ("HOJE (RDP)"): vale
         // também o texto sem ela ("ELIANA (AO VIVO)" fica com as duas formas: a grafia só casa pela chave inteira)
         artes: String(l.artes ?? '')
@@ -380,11 +410,12 @@ export function criarAcervo(env, deps = {}) {
    */
   async function grafiasPara(atracao) {
     const n = nomeComparavel(atracao);
+    const dela = ehDa(atracao);
     const roteiros = await artesDosRoteiros();
     return {
       roteirosDaAtracao: roteiros.filter((r) => nomeComparavel(r.atracao) === n).flatMap((r) => r.artes),
       roteiros: roteiros.filter((r) => nomeComparavel(r.atracao) !== n).flatMap((r) => r.artes),
-      acervo: (await todas()).filter((l) => l.filmeId || nomeComparavel(l.atracao) !== n).map((l) => l.arte),
+      acervo: (await todas()).filter((l) => l.filmeId || !dela(l)).map((l) => l.arte),
     };
   }
 
@@ -400,7 +431,8 @@ export function criarAcervo(env, deps = {}) {
     let cadastro = [];
     if (t.atracoes)
       try {
-        cadastro = await consultar(`SELECT "atracao", "output_win" FROM ${t.atracoes}`);
+        const nome = nomeDaqui();
+        cadastro = (await consultar(`SELECT "__id" AS id, "atracao", "output_win" FROM ${t.atracoes}`)).map((a) => ({ ...a, atracao: nome(a.id, a.atracao) }));
       } catch (e) {
         console.warn(`[acervo] não li a pasta de output das atrações: ${e instanceof Error ? e.message : e}`);
       }
@@ -676,8 +708,7 @@ export function criarAcervo(env, deps = {}) {
   async function zerar(atracao) {
     if (!ligado || !grava) throw new Error('O acervo de artes não está configurado (a tabela ARTES_acervo na base do Teable).');
     esquecer();
-    const n = nomeComparavel(atracao);
-    const ids = (await todas()).filter((l) => !l.filmeId && nomeComparavel(l.atracao) === n).map((l) => l.id);
+    const ids = (await linhasDa(atracao)).map((l) => l.id);
     await apagarLinhas(ids);
     esquecer();
     return ids.length;
