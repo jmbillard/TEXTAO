@@ -17,9 +17,9 @@ function quando(iso: string) {
 const linha = (h: DiaDaEscala['historico'][number]) => `${quando(h.em)}${h.por ? ` por ${h.por}` : ''}${h.pendencias ? ` · ${h.pendencias} ${h.pendencias === 1 ? 'pendência ficou' : 'pendências ficaram'}` : ''}`;
 
 /** O sinal de que o rascunho foi gravado; as duas palavras dividem o mesmo lugar, para nada andar. */
-const Guardado = ({ indo }: { indo: boolean }) => (
+const Guardado = ({ indo, palavra }: { indo: boolean; palavra: string }) => (
   <span className="pr-guardado" data-indo={indo || undefined} aria-hidden="true">
-    <span>guardado</span>
+    <span>{palavra === 'Alterada' ? 'guardada' : 'guardado'}</span>
     <span>gravando</span>
   </span>
 );
@@ -49,7 +49,7 @@ export const EstadoDoDiaNaBarra = pecaNova('estado do dia', function EstadoDoDia
     <>
       <BolinhaDeEstado estado={bolinha} />
       {palavra}
-      {palavra !== 'Publicada' && <Guardado indo={gravacao === 'esperando' || gravacao === 'gravando'} />}
+      {palavra !== 'Publicada' && <Guardado palavra={palavra} indo={gravacao === 'esperando' || gravacao === 'gravando'} />}
     </>
   );
   return (
