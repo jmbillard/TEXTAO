@@ -98,14 +98,14 @@ const SEQUENCIA_MS = SAI_MS + ENTRA_MS + 40;
 const QUIETO_MS = 200;
 
 /** O pedido que já pode entrar na tela: o `alvo` lido (`lida`) e, numa sequência de toques, só o último. Até lá, o de
-    antes. */
+    antes. Com o movimento reduzido, cada toque troca na hora: não há movimento para juntar. */
 function useAlvoAssentado(alvo: number, lida: boolean): number {
   const [quieto, setQuieto] = useState(alvo);
   const pedidoEm = useRef(-Infinity);
   const trocaEm = useRef(-Infinity);
   useLayoutEffect(() => {
     const agora = performance.now();
-    const seguido = agora - Math.max(pedidoEm.current, trocaEm.current) < SEQUENCIA_MS;
+    const seguido = !semMovimento() && agora - Math.max(pedidoEm.current, trocaEm.current) < SEQUENCIA_MS;
     pedidoEm.current = agora;
     if (alvo === quieto) return;
     if (!seguido) {

@@ -2066,6 +2066,10 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 .lugar-do-maior { display: inline-block; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
 .lugar-do-maior.a-esquerda { text-align: left; }
 .lugar-do-maior::before { content: attr(data-maior); content: attr(data-maior) / ''; display: block; height: 0; overflow: hidden; visibility: hidden; white-space: pre; }
+/* no celular não sobra largura para guardar: as contas da agenda ficam uma embaixo da outra, ao lado da pílula */
+.resumo-em-duas-linhas { display: flex; flex: 1 1 0; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.resumo-em-duas-linhas .ct-ponto { display: none; }
+.secao-trello-conta .resumo-em-duas-linhas ~ .voltar-hoje { margin-left: 10px; }
 /* no computador, as colunas ficam no lugar quando a semana troca (ui/trocaDeSemana.ts): o destaque de hoje (o fundo,
    o contorno, a cor e o espaço do círculo) chega e sai suave, em vez de pular de coluna */
 @media (min-width: 601px) {

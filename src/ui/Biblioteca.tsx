@@ -709,11 +709,11 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
       dias anteriores
     </button>
   );
-  const resumo = <ResumoQueConta total={s.total} entregues={s.entregues} aEntregar={s.aEntregar} criterio={criterio} lugarFixo />;
+  const resumo = <ResumoQueConta total={s.total} entregues={s.entregues} aEntregar={s.aEntregar} criterio={criterio} lugarFixo={celular ? 'duas-linhas' : 'largura'} />;
   // as setas e o período andam juntos: na agenda estreita, a linha quebra entre os links, nunca entre eles
   const setas = <SetasDoPeriodo periodo={<Periodo {...periodoNaContagem(eixo, contagem.de, contagem.para, contagem.p)} />} anterior={() => andar(-1)} proxima={() => andar(1)} />;
   // no celular: o título e as setas na primeira linha; as abas; o resumo, a pílula e o "voltar para hoje" (com o lugar
-  // guardado); os "dias anteriores" no pé. No computador: o "voltar para hoje" abre a vaga entre os links
+  // guardado); os "dias anteriores" no pé. No computador, o "voltar para hoje" guarda o lugar entre os links
   const topo = (
     <TopoDaAgenda
       titulo="Agenda"
@@ -754,7 +754,7 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
       {filtro.ligado && s.comPrioridade === 0 && <NadaNoFiltro className="nada-na-agenda" frase={fraseDoFiltroQueEsconde({ semDesigner: false, meus: false, prioridades: true })} varios={false} desligar={filtro.desligar} />}
       {/* a semana mais curta guarda o lugar da maior: o sem data e os dias anteriores, embaixo, não sobem e descem */}
       <div className="agenda-sanfona" ref={grade}>
-        <LugarGuardado>
+        <LugarGuardado vez={troca.mostrada}>
         <SanfonaDaSemana
           dias={dias}
           aberto={diaEscolhido}

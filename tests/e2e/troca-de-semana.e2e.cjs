@@ -264,9 +264,9 @@ const doCaso = (caso) => new RegExp(process.env.CASO || '').test(caso);
 
 async function medirTudo(navegador, s, arquivo) {
   const casos = [];
-  for (const largura of [1440, 1920, 1024, 390]) casos.push(['pauta', largura, {}]);
+  for (const largura of [1440, 1920, 1024, 768, 390, 360]) casos.push(['pauta', largura, {}]);
   casos.push(['pauta', 1440, { atraso: 400 }], ['pauta', 1440, { atraso: 1500 }]);
-  for (const largura of [1440, 1920, 1024, 390]) for (const criterio of largura === 1440 ? ['exibicao', 'entrada', 'entrega'] : ['exibicao']) casos.push(['agenda', largura, { criterio }]);
+  for (const largura of [1440, 1920, 1024, 768, 390, 360]) for (const criterio of largura === 1440 ? ['exibicao', 'entrada', 'entrega'] : ['exibicao']) casos.push(['agenda', largura, { criterio }]);
   const medidas = [];
   for (const [tela, largura, o] of casos) {
     const caso = `${tela} ${largura}${o.criterio ? ` ${o.criterio}` : ''}${o.atraso ? ` servidor ${o.atraso} ms` : ''}`;
@@ -286,6 +286,7 @@ async function medirTudo(navegador, s, arquivo) {
 
 /* ---------- a conferência ---------- */
 
+const meioDe = ([, y, , altura]) => y + altura / 2;
 /** O que esta troca tirou do lugar, em texto. `soUmaVez`: a peça pode ir a um lugar novo, num movimento só (a primeira vez
     de uma semana mais alta que as já vistas). */
 function foraDoLugar(quadros, { soUmaVez = false, menos = () => false, semanas: quantas = 1 } = {}) {
@@ -297,6 +298,12 @@ function foraDoLugar(quadros, { soUmaVez = false, menos = () => false, semanas: 
     if (!soUmaVez && (m.andou > 1 || m.cresceu > 1)) erros.push(`${nome}: andou ${m.andou} px e mudou ${m.cresceu} px de altura`);
     if (m.vezes > 1) erros.push(`${nome}: ${m.vezes} movimentos`);
   }
+  // na mesma linha, nada encosta no vizinho nem passa da borda da semana
+  const { semana, ...caixas } = quadros.at(-1).caixas;
+  const daLinha = ['conta', 'pílula das prioridades', 'voltar para hoje', 'dias anteriores', 'seta ‹', 'período', 'seta ›'].filter((n) => caixas[n]);
+  for (const a of daLinha) for (const b of daLinha) if (a !== b && Math.abs(meioDe(caixas[a]) - meioDe(caixas[b])) < 12 && caixas[a][0] <= caixas[b][0] && caixas[a][0] + caixas[a][2] > caixas[b][0] + 1) erros.push(`${a} por cima de ${b}`);
+  const voltar = caixas['voltar para hoje'];
+  if (semana && voltar && voltar[0] + voltar[2] > semana[0] + semana[2] + 1) erros.push('voltar para hoje: passa da borda');
   const semanas = semanasNaTela(quadros);
   if (semanas.length - 1 > quantas) erros.push(`passaram ${semanas.length - 1} semanas pela tela`);
   if (quadros.some((q) => q.lendo)) erros.push('a semana saiu da tela');
@@ -325,8 +332,8 @@ async function conferirTudo(navegador, s) {
     for (const [nome, agir] of Object.entries(TROCAS)) {
       // o dia escolhido abre a coluna dele: aí quem não anda é o resto da tela
       const menos = nome === 'clique num dia' ? (peca) => / \d$/.test(peca) : undefined;
-      // sem movimento, o primeiro toque troca na hora: numa sequência, ele e o último
-      const semanas = o.reduzido && nome.startsWith('três') ? 2 : 1;
+      // sem movimento, cada toque troca na hora
+      const semanas = o.reduzido && nome.startsWith('três') ? 3 : 1;
       conferir(falhas, `${caso} · ${nome}`, await quadrosDe(t.p, tela, () => agir(t.p, tela), { espera }), { menos, semanas });
     }
     await t.fechar({ conferir: false });
@@ -353,7 +360,9 @@ async function filmar(navegador, s, pasta) {
       addEventListener('click', () => window.__toques.push(performance.timeOrigin + performance.now()), true);
     });
     for (const sentido of [1, 1, -1, -1]) (await seta(t.p, sentido), await t.p.waitForTimeout(1200));
-    writeFileSync(join(destino, 'toques.json'), JSON.stringify(await t.p.evaluate(() => window.__toques)));
+    // o relógio da página é o de mentira; o dos quadros, o de verdade
+    const atraso = Date.now() - (await t.p.evaluate(() => performance.timeOrigin + performance.now()));
+    writeFileSync(join(destino, 'toques.json'), JSON.stringify((await t.p.evaluate(() => window.__toques)).map((x) => x + atraso)));
     await cdp.send('Page.stopScreencast');
     await t.fechar({ conferir: false });
   }

@@ -1796,9 +1796,18 @@ async function osContadores(navegador, url) {
   const periodos = [...new Set(troca.map((x) => x.periodo))];
   assert.deepEqual(periodos, [periodoDaSemana(segunda), periodoDaSemana(anterior)], `reduzido: o período só troca (${periodos})`);
   assert.equal(new Set(troca.map((x) => x.resumo)).size, 2, 'reduzido: o resumo só troca');
+  // a troca é direta e o esmaecer, curto: fica anotado quando começa
+  await q.evaluate(() => {
+    window.__anima = [];
+    const animar = Element.prototype.animate;
+    Element.prototype.animate = function (quadros, opcoes) {
+      if (this.classList?.contains('pauta-periodo')) window.__anima.push(Object.keys(quadros[0]).join(','));
+      return animar.call(this, quadros, opcoes);
+    };
+  });
   await q.getByRole('button', { name: 'Próxima semana' }).click();
-  await q.waitForFunction(() => document.querySelector('.pauta-periodo').getAnimations().length > 0);
-  const anima = await q.locator('.pauta-periodo').evaluate((e) => e.getAnimations().map((a) => Object.keys(a.effect.getKeyframes()[0]).filter((k) => !['offset', 'easing', 'composite', 'computedOffset'].includes(k)).join(',')));
+  await q.waitForFunction(() => window.__anima.length > 0);
+  const anima = await q.evaluate(() => window.__anima);
   assert.ok(anima.every((k) => k === 'opacity'), `reduzido: o período só esmaece (${anima})`);
   assert.deepEqual(reduzido.erros, []);
   await reduzido.ctx.close();

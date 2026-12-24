@@ -225,14 +225,14 @@ function CorpoDaPauta({ segunda: alvo, pedido, semanas, hoje, irPara, abrir, aoM
         <p className="pauta-lendo">Lendo a pauta…</p>
       ) : (
         <>
-          <LugarGuardado>
+          <LugarGuardado vez={aberto}>
             <RecadoDoDia linhas={dados.linhas} dia={aberto} hoje={hoje} />
           </LugarGuardado>
-          <LugarGuardado>
+          <LugarGuardado vez={aberto}>
             <MesaDaPauta linhas={dados.linhas} dia={aberto} voce={dados.voce.editor} fora={dados.fora} escala={dados.escala} abrir={abrir} />
           </LugarGuardado>
           <ComParaEscalar dia={aberto} linhas={dados.linhas} escala={dados.escala} escalados={dados.origem === 'promeiro'} busca={busca} reler={reler}>
-          <LugarGuardado>
+          <LugarGuardado vez={aberto}>
             <SanfonaDaSemana
               dias={dias}
               aberto={aberto}

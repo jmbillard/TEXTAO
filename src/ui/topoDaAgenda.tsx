@@ -198,16 +198,16 @@ export function useFiltroDasPrioridades(): EstadoDoFiltroDasPrioridades {
     aparece ou some, abre ou fecha a vaga. As prioridades são o filtro ao lado (#285, a `PilulaDeFiltro`). Outra agenda
     (a de filmes, #182) dá as `palavras` dela: "12 exibições · 3 inéditas"; com `semCard`, a falta no fim, na cor dela e
     só quando há: "12 exibições · 3 inéditas · 2 sem card". */
-export function ResumoQueConta({ total, entregues, aEntregar = 0, criterio = 'exibicao', palavras, semCard = 0, lugarFixo = false }: { total: number; entregues: number; aEntregar?: number; criterio?: CriterioDaAgenda; palavras?: PalavrasDoResumo; semCard?: number; /** guarda o lugar do maior resumo do critério: o que vem depois não anda quando os números mudam */ lugarFixo?: boolean }) {
+export function ResumoQueConta({ total, entregues, aEntregar = 0, criterio = 'exibicao', palavras, semCard = 0, lugarFixo }: { total: number; entregues: number; aEntregar?: number; criterio?: CriterioDaAgenda; palavras?: PalavrasDoResumo; semCard?: number; /** o que vem depois não anda quando os números mudam: `largura` guarda a do maior resumo do critério; `duas-linhas` (o celular, sem largura para guardar) põe um item embaixo do outro, os dois sempre à vista */ lugarFixo?: 'largura' | 'duas-linhas' }) {
   const [[um1, varios1], [um2, varios2]] = palavras ?? PALAVRAS[criterio];
   const [primeiro, segundo] = criterio === 'entrega' ? [entregues, aEntregar] : [total, entregues];
   return (
-    <span {...(lugarFixo ? { className: 'lugar-do-maior a-esquerda', 'data-maior': `99 ${varios1} · 99 ${varios2}` } : {})}>
+    <span {...(lugarFixo === 'largura' ? { className: 'lugar-do-maior a-esquerda', 'data-maior': `99 ${varios1} · 99 ${varios2}` } : lugarFixo ? { className: 'resumo-em-duas-linhas' } : {})}>
       <span className="ct-item">
         <NumeroQueConta valor={primeiro} um={um1} varios={varios1} />
       </span>
-      <ItemQueAbre ver={segundo > 0} classe="ct-entregues">
-        {' · '}
+      <ItemQueAbre ver={segundo > 0 || lugarFixo === 'duas-linhas'} classe="ct-entregues">
+        <span className="ct-ponto">{' · '}</span>
         <NumeroQueConta valor={segundo} um={um2} varios={varios2} />
       </ItemQueAbre>
       <ItemQueAbre ver={semCard > 0} classe="ct-sem-card">
