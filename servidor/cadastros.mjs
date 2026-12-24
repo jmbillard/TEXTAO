@@ -59,6 +59,8 @@ export function acervoDaAtracao(linha) {
 /** Campos que nunca entram no formulário dos caminhos. */
 export const NAO_EDITAVEIS = new Set(['formula', 'link', 'lookup', 'rollup', 'createdTime', 'lastModifiedTime', 'createdBy', 'lastModifiedBy', 'autoNumber', 'button', 'attachment']);
 
+const FILA_VAZIA = Object.freeze({ pendentes: 0, presa: false, desde: null, erro: '', recusados: [], esperandoRecusados: 0 });
+
 export function criarCadastros(env, { buscar = fetch, vocabulario = null, local = null } = {}) {
   const base = (env.TEABLE_URL || '').replace(/\/+$/, '');
   // um token só, que lê e grava (TEABLE_TOKEN_ESCRITA é o nome antigo, ainda aceito)
@@ -311,13 +313,13 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null, local 
     doPROMeiro,
     /** Manda de novo ao Teable a cópia que falhou (#432); devolve o estado da fila. */
     reenviar: async () => {
-      if (!doPROMeiro) return { pendentes: 0, presa: false, desde: null, erro: '' };
+      if (!doPROMeiro) return FILA_VAZIA;
       const r = await doPROMeiro.reenviar();
       lidoEm = 0;
       return r;
     },
-    /** A fila de reenvio da cópia: { pendentes, presa, desde, erro } (#432). */
-    estadoDaFila: () => doPROMeiro?.estadoDaFila() ?? { pendentes: 0, presa: false, desde: null, erro: '' },
+    /** A fila de reenvio da cópia (#432): { pendentes, presa, desde, erro, recusados, esperandoRecusados }. */
+    estadoDaFila: () => doPROMeiro?.estadoDaFila() ?? FILA_VAZIA,
     /** A chave-mestra (CADASTRO_ADMINS) que este módulo recebeu: na partida, a mesma do servidor (#203). */
     chaveMestra: () => String(env.CADASTRO_ADMINS ?? ''),
     ler,

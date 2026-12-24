@@ -25,6 +25,10 @@ export const DONOS_DAS_KEYS = Object.freeze({ keysAtracoes: 'atracoes', keysReda
     (REENVIO_A_CADA no app), então são uns minutos com o Teable fora. */
 export const TENTATIVAS_ATE_PRESA = 3;
 
+/** Como a tela chama cada item da fila. */
+const ITENS_DO_CADASTRO = Object.freeze({ atracoes: 'a atração', keysAtracoes: 'a key', redatores: 'o redator', keysRedatores: 'a key', editores: 'o editor', keysEditores: 'a key', designers: 'o designer' });
+const DE_QUEM_E_A_KEY = Object.freeze({ keysAtracoes: ['atracoes', 'da atração'], keysRedatores: ['redatores', 'do redator'], keysEditores: ['editores', 'do editor'] });
+
 const limposDe = (fields) => Object.fromEntries(Object.entries(fields ?? {}).filter(([, v]) => v !== null && v !== undefined));
 /** O nome como se compara para juntar: sem acento, maiúsculas, espaço simples. */
 const comparavel = (v) =>
@@ -34,8 +38,9 @@ const comparavel = (v) =>
     .toUpperCase()
     .replace(/\s+/g, ' ')
     .trim();
+const ehVinculo = (v) => Array.isArray(v) && v.length > 0 && v.every((x) => x && typeof x === 'object' && typeof x.id === 'string');
 /** Um vínculo (lista de { id }) com os ids trocados por `trocar` (o que não é vínculo fica como está). */
-const comOsIds = (v, trocar) => (Array.isArray(v) && v.length && v.every((x) => x && typeof x === 'object' && typeof x.id === 'string') ? v.map((x) => ({ id: trocar(x.id) })) : v);
+const comOsIds = (v, trocar) => (ehVinculo(v) ? v.map((x) => ({ id: trocar(x.id) })) : v);
 
 /**
  * O armazém do cadastro no SQLite.
@@ -68,8 +73,11 @@ export function criarArmazemDosCadastros(db) {
     campos TEXT NOT NULL DEFAULT '{}',
     tentativas INTEGER NOT NULL DEFAULT 0,
     erro TEXT NOT NULL DEFAULT '',
-    em TEXT NOT NULL
+    em TEXT NOT NULL,
+    recusado INTEGER NOT NULL DEFAULT 0
   )`);
+  // o Teable respondeu e recusou este item (o `erro` diz o motivo): os outros da fila seguem sem ele
+  if (!db.prepare('PRAGMA table_info(cadastro_fila)').all().some((c) => c.name === 'recusado')) db.exec('ALTER TABLE cadastro_fila ADD COLUMN recusado INTEGER NOT NULL DEFAULT 0');
   // #432: a varredura dos cadastros que nunca chegaram ao Teable (os de antes da fila), feita uma vez por tabela
   db.exec('CREATE TABLE IF NOT EXISTS cadastro_varreduras (tabela TEXT PRIMARY KEY, em TEXT NOT NULL, quantos INTEGER NOT NULL)');
   const q = {
@@ -84,14 +92,16 @@ export function criarArmazemDosCadastros(db) {
     apagar: db.prepare('DELETE FROM cadastro_registros WHERE tabela = ? AND id = ?'),
     apagarTodos: db.prepare('DELETE FROM cadastro_registros WHERE tabela = ?'),
     noTeable: db.prepare("SELECT no_teable FROM cadastro_registros WHERE id = ? AND no_teable <> '' LIMIT 1"),
+    semCopia: db.prepare("SELECT 1 FROM cadastro_registros WHERE id = ? AND no_teable = '' LIMIT 1"),
     local: db.prepare('SELECT id FROM cadastro_registros WHERE no_teable = ? LIMIT 1'),
     carga: db.prepare('SELECT tabela, teable, em, quantos FROM cadastro_cargas WHERE tabela = ?'),
     marcar: db.prepare('INSERT OR REPLACE INTO cadastro_cargas (tabela, teable, em, quantos) VALUES (?, ?, ?, ?)'),
-    fila: db.prepare('SELECT seq, tabela, id, op, no_teable, campos, tentativas, erro, em FROM cadastro_fila ORDER BY seq'),
-    enfileirar: db.prepare('INSERT INTO cadastro_fila (tabela, id, op, no_teable, campos, tentativas, erro, em) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
+    fila: db.prepare('SELECT seq, tabela, id, op, no_teable, campos, tentativas, erro, em, recusado FROM cadastro_fila ORDER BY seq'),
+    enfileirar: db.prepare('INSERT INTO cadastro_fila (tabela, id, op, no_teable, campos, tentativas, erro, em, recusado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'),
     tirar: db.prepare('DELETE FROM cadastro_fila WHERE seq = ?'),
     tirarDe: db.prepare('DELETE FROM cadastro_fila WHERE tabela = ? AND id = ?'),
-    falhou: db.prepare('UPDATE cadastro_fila SET tentativas = tentativas + 1, erro = ? WHERE seq = ?'),
+    // as tentativas contam as falhas seguidas do mesmo tipo (o Teable fora ou a recusa)
+    falhou: db.prepare('UPDATE cadastro_fila SET tentativas = CASE WHEN recusado = ?1 THEN tentativas + 1 ELSE 1 END, recusado = ?1, erro = ?2 WHERE seq = ?3'),
   };
   const comoLinha = (l) => ({ id: l.id, f: JSON.parse(l.campos || '{}'), copiado: !!l.no_teable, noTeable: l.no_teable || '', criadoEm: l.criado_em });
   const exigirTabela = (tabela) => {
@@ -136,6 +146,8 @@ export function criarArmazemDosCadastros(db) {
     ligar: (tabela, id, noTeable) => q.ligar.run(String(noTeable), tabela, id),
     /** O id no Teable de um registro daqui ('' se ele não foi copiado). */
     idNoTeable: (id) => q.noTeable.get(id)?.no_teable ?? '',
+    /** O registro existe aqui e ainda não chegou ao Teable? */
+    semCopia: (id) => !!q.semCopia.get(id),
     /** O id daqui do registro que tem este id no Teable (null se nenhum). */
     idLocal: (noTeable) => q.local.get(noTeable)?.id ?? null,
     /** A carga inicial desta tabela já foi feita? { teable, em, quantos } ou null. */
@@ -197,13 +209,13 @@ export function criarArmazemDosCadastros(db) {
     /* ---------- a fila de reenvio (#432) ---------- */
     /** O que espera ir ao Teable, na ordem (só destas tabelas, quando dadas). */
     fila(tabelas = null) {
-      const todas = q.fila.all().map((l) => ({ seq: l.seq, tabela: l.tabela, id: l.id, op: l.op, noTeable: l.no_teable, campos: JSON.parse(l.campos || '{}'), tentativas: l.tentativas, erro: l.erro, em: l.em }));
+      const todas = q.fila.all().map((l) => ({ seq: l.seq, tabela: l.tabela, id: l.id, op: l.op, noTeable: l.no_teable, campos: JSON.parse(l.campos || '{}'), tentativas: l.tentativas, erro: l.erro, em: l.em, recusado: !!l.recusado }));
       return tabelas ? todas.filter((e) => tabelas.includes(e.tabela)) : todas;
     },
     /** Põe na fila: criar (o registro inteiro, na hora do envio), mudar (os campos dados) ou apagar. */
-    enfileirar({ tabela, id, op, noTeable = '', campos = {}, tentativas = 0, erro = '' }) {
+    enfileirar({ tabela, id, op, noTeable = '', campos = {}, tentativas = 0, erro = '', recusado = false }) {
       exigirTabela(tabela);
-      q.enfileirar.run(tabela, id, op, noTeable, JSON.stringify(campos ?? {}), tentativas, erro, new Date().toISOString());
+      q.enfileirar.run(tabela, id, op, noTeable, JSON.stringify(campos ?? {}), tentativas, erro, new Date().toISOString(), recusado ? 1 : 0);
     },
     tirarDaFila: (seq) => q.tirar.run(seq),
     /** A varredura desta tabela já foi feita? */
@@ -211,7 +223,7 @@ export function criarArmazemDosCadastros(db) {
     marcarVarredura: (tabela, quantos) => q.marcarVarredura.run(tabela, new Date().toISOString(), quantos),
     /** Tira da fila tudo de um registro (o que nunca chegou lá e foi apagado aqui). */
     tirarDaFilaDe: (tabela, id) => q.tirarDe.run(tabela, id),
-    falhouNaFila: (seq, erro) => q.falhou.run(String(erro ?? '').slice(0, 300), seq),
+    falhouNaFila: (seq, erro, recusado = false) => q.falhou.run(recusado ? 1 : 0, String(erro ?? '').slice(0, 300), seq),
     /** Roda `fazer` depois do que já está rodando (o reenvio é um por vez). */
     naVez(fazer) {
       const p = vez.then(fazer, fazer);
@@ -220,6 +232,20 @@ export function criarArmazemDosCadastros(db) {
     },
   };
 }
+
+/** A mensagem do corpo de erro do Teable ({ message }); o corpo inteiro quando ele não é esse JSON. */
+function mensagemDoTeable(corpo) {
+  try {
+    const { message } = JSON.parse(corpo);
+    return typeof message === 'string' && message ? message : corpo;
+  } catch {
+    return corpo;
+  }
+}
+
+/** O Teable respondeu e recusou o dado (400 ou 422). O resto (a rede, o tempo esgotado, 401, 403, 429, 5xx) é o Teable
+    fora ou sem deixar, e vale para a fila inteira. */
+const ehRecusa = (e) => e?.http === 400 || e?.http === 422;
 
 /**
  * A cópia no Teable: o cliente da API de registros que o cadastro usa para copiar cada mudança (e ler a carga
@@ -238,7 +264,7 @@ export function criarCopiaNoTeable({ url, token, buscar = fetch }) {
       signal: AbortSignal.timeout(15_000),
     });
     if (!r.ok) {
-      const msg = (await r.text().catch(() => '')).slice(0, 200);
+      const msg = mensagemDoTeable(await r.text().catch(() => '')).slice(0, 200);
       throw Object.assign(new Error(r.status === 403 || r.status === 401 ? 'O token do Teable não tem permissão nesta tabela.' : `O Teable respondeu ${r.status}: ${msg}`), { status: 422, http: r.status });
     }
     return r.status === 204 ? {} : r.json().catch(() => ({}));
@@ -300,7 +326,8 @@ export function criarCopiaNoTeable({ url, token, buscar = fetch }) {
  * O cadastro com a cópia: lê e grava no armazém do PROMeiro e copia cada mudança para a tabela do Teable dela (quando
  * há). A cópia que falha não desfaz nada aqui: vai para a fila de reenvio (#432), que tenta de novo, na ordem, até o
  * Teable voltar (`reenviar`, de tempos em tempos no app); a que não sai depois de algumas tentativas fica presa, e a
- * Configuração avisa (`estadoDaFila`).
+ * Configuração avisa (`estadoDaFila`). O item que o Teable recusa (`ehRecusa`) fica na fila com o motivo e é tentado de
+ * novo a cada ciclo; os outros seguem, menos os que dependem dele (o mesmo registro, ou um vínculo com ele).
  * @param armazem criarArmazemDosCadastros(db)
  * @param copia criarCopiaNoTeable(...) (ou null, sem o Teable)
  * @param doTeable { [tabela do cadastro]: id da tabela no Teable ('' sem ela) }
@@ -329,62 +356,140 @@ export function criarCadastroComCopia({ armazem, copia, doTeable, calcular = nul
   };
 
   /** Os campos que o Teable calcula voltam para o PROMeiro depois de cada cópia: tudo o que o Teable devolve, menos o
-      que o PROMeiro acabou de gravar (esse continua o daqui). */
+      que o PROMeiro acabou de gravar e o que ainda espera na fila (esses continuam os daqui). */
   async function trazerCalculados(tabela, id, escritos) {
     const tid = noTeable(tabela);
     const rec = armazem.um(tabela, id);
     if (!tid || !rec?.noTeable) return;
     const r = await copia.um(tid, rec.noTeable).catch(() => null);
     if (!r?.fields) return;
-    const calculados = daqui(Object.fromEntries(Object.entries(r.fields).filter(([k]) => !(k in escritos))));
+    const daFila = new Set(pendentes().flatMap((e) => (e.tabela === tabela && e.id === id ? Object.keys(e.campos) : [])));
+    const calculados = daqui(Object.fromEntries(Object.entries(r.fields).filter(([k]) => !(k in escritos) && !daFila.has(k))));
     if (Object.keys(calculados).length) armazem.mudar(tabela, id, calculados);
   }
 
-  /** Manda ao Teable um item da fila. */
-  async function enviar(e) {
+  /** Os campos com que um item da fila vai: o registro inteiro no "criar"; no "mudar", os dele, cada um com o valor mais
+      novo que a fila tem (a correção feita no PROMeiro solta a mudança que o Teable recusou). */
+  function camposDoEnvio(e, lista) {
+    if (e.op === 'criar') return armazem.um(e.tabela, e.id)?.f ?? {};
+    const campos = { ...e.campos };
+    for (const x of lista) {
+      if (x.seq <= e.seq || x.op !== 'mudar' || x.tabela !== e.tabela || x.id !== e.id) continue;
+      for (const k of Object.keys(campos)) if (k in x.campos) campos[k] = x.campos[k];
+    }
+    return campos;
+  }
+  /** Os registros daqui a que estes campos se ligam e que ainda não chegaram ao Teable. */
+  const vinculosSemCopia = (campos) =>
+    Object.values(campos)
+      .filter(ehVinculo)
+      .flatMap((v) => v.map((x) => x.id))
+      .filter((id) => armazem.semCopia(id));
+
+  /** Os itens que uma recusa segura: os recusados e, atrás, os que dependem deles. */
+  function seguradosPelaRecusa(lista) {
+    const ids = new Set();
+    return lista.filter((e) => {
+      const segurado = e.recusado || ids.has(e.id) || vinculosSemCopia(camposDoEnvio(e, lista)).some((id) => ids.has(id));
+      if (segurado) ids.add(e.id);
+      return segurado;
+    });
+  }
+
+  /** Manda ao Teable um item da fila, com os campos dados. */
+  async function enviar(e, campos) {
     const tid = noTeable(e.tabela);
+    const [solto] = vinculosSemCopia(campos);
+    if (solto) throw Object.assign(new Error('O cadastro a que este se liga ainda não está no Teable nem na fila.'), { http: 422 });
     if (e.op === 'criar') {
       const rec = armazem.um(e.tabela, e.id);
       if (!rec || rec.noTeable) return;
-      armazem.ligar(e.tabela, e.id, await copia.criar(tid, paraOTeable(rec.f)));
-      await trazerCalculados(e.tabela, e.id, rec.f);
+      armazem.ligar(e.tabela, e.id, await copia.criar(tid, paraOTeable(campos)));
+      await trazerCalculados(e.tabela, e.id, campos);
       return;
     }
     const no = e.noTeable || armazem.um(e.tabela, e.id)?.noTeable;
     if (!no) return;
     if (e.op === 'apagar') return void (await copia.apagar(tid, no));
-    await copia.mudar(tid, no, paraOTeable(e.campos));
-    if (armazem.um(e.tabela, e.id)) await trazerCalculados(e.tabela, e.id, e.campos);
+    await copia.mudar(tid, no, paraOTeable(campos));
+    if (armazem.um(e.tabela, e.id)) await trazerCalculados(e.tabela, e.id, campos);
   }
 
-  /** O estado da fila destas tabelas: { pendentes, presa, desde, erro }. */
+  const nomeDe = (tabela, rec) => textoDe(rec?.f[campoDoNome[tabela]]);
+  /** O item da fila como a tela o chama: "a key SHOW, da atração Show Inventado". */
+  function descrever(e) {
+    const rec = armazem.um(e.tabela, e.id);
+    if (!rec) return `${ITENS_DO_CADASTRO[e.tabela]} que saiu do PROMeiro`;
+    const [tabelaDoDono, deQuem] = DE_QUEM_E_A_KEY[e.tabela] ?? [];
+    const dono = tabelaDoDono && nomeDe(tabelaDoDono, armazem.um(tabelaDoDono, idsDoLink(rec.f[campoDoDono[e.tabela]])[0] ?? ''));
+    return `${ITENS_DO_CADASTRO[e.tabela]} ${nomeDe(e.tabela, rec)}${dono ? `, ${deQuem} ${dono}` : ''}`;
+  }
+  const motivoDe = (e) => (/unique value/i.test(msg(e)) ? `já existe no Teable outro registro com o mesmo valor (${msg(e)})` : msg(e));
+
+  /**
+   * O estado da fila destas tabelas. `presa`, `desde` e `erro` são dos que esperam o Teable; os que ele recusou vêm em
+   * `recusados`, com o item e o motivo.
+   * @returns { pendentes, presa, desde, erro, recusados: [{ item, motivo, desde }], esperandoRecusados }
+   */
   function estadoDaFila() {
     const lista = pendentes();
-    const primeira = lista[0];
-    return { pendentes: lista.length, presa: !!primeira && primeira.tentativas >= TENTATIVAS_ATE_PRESA, desde: primeira?.em ?? null, erro: primeira?.erro ?? '' };
+    const segurados = seguradosPelaRecusa(lista);
+    const esperando = lista.filter((e) => !segurados.includes(e));
+    const falhou = esperando.find((e) => e.tentativas);
+    const recusados = segurados.filter((e) => e.recusado).map((e) => ({ item: descrever(e), motivo: e.erro, desde: e.em }));
+    return {
+      pendentes: lista.length,
+      presa: esperando.some((e) => e.tentativas >= TENTATIVAS_ATE_PRESA),
+      desde: esperando[0]?.em ?? null,
+      erro: falhou?.erro ?? '',
+      recusados,
+      esperandoRecusados: segurados.length - recusados.length,
+    };
   }
 
-  /** Tenta mandar a fila, na ordem; para no primeiro que falha (o Teable ainda fora), que ganha uma tentativa. */
-  const reenviar = () =>
+  /**
+   * Tenta mandar a fila, na ordem. O item recusado fica com o motivo, e os que dependem dele esperam; os outros seguem.
+   * Com o Teable fora, para no primeiro que falha, que ganha uma tentativa.
+   * @param tentar (item) => false para deixar o item (e os que dependem dele) para o próximo ciclo
+   */
+  const reenviar = (tentar = () => true) =>
     armazem.naVez(async () => {
-      for (const e of pendentes()) {
+      const lista = pendentes();
+      const parados = new Set();
+      for (const e of lista) {
+        const campos = camposDoEnvio(e, lista);
+        const esperaOutro = parados.has(e.id) || vinculosSemCopia(campos).some((id) => lista.some((x) => x.op === 'criar' && x.id === id));
+        if (esperaOutro || !tentar(e)) {
+          parados.add(e.id);
+          continue;
+        }
         try {
-          await enviar(e);
+          await enviar(e, campos);
           armazem.tirarDaFila(e.seq);
         } catch (erro) {
-          armazem.falhouNaFila(e.seq, msg(erro));
-          avisar(`reenviar ${e.op}`, e.tabela, erro);
-          break;
+          const recusado = ehRecusa(erro);
+          armazem.falhouNaFila(e.seq, recusado ? motivoDe(erro) : msg(erro), recusado);
+          // a recusa que se repete a cada ciclo vai uma vez só ao registro do servidor
+          if (!recusado || !e.recusado) avisar(`reenviar ${e.op}`, e.tabela, erro);
+          if (!recusado) break;
+          parados.add(e.id);
         }
       }
       return estadoDaFila();
     });
 
-  /** Põe na fila e, se ela estava vazia, já tenta (o que entra atrás de outro espera a vez dele). */
+  /** Nada na fila espera o Teable (só há recusados e o que depende deles): o que chega agora pode ir na hora. */
+  function filaLivre() {
+    const lista = pendentes();
+    return seguradosPelaRecusa(lista).length === lista.length;
+  }
+
+  /** Põe na fila e, se ela está livre, já tenta (o que entra atrás de outro espera a vez dele). Os recusados ficam para o
+      próximo ciclo, menos os do mesmo registro: esta mudança pode ser a correção deles. */
   async function copiar(item) {
-    const vazia = !pendentes().length;
+    const livre = filaLivre();
     armazem.enfileirar(item);
-    if (vazia) await reenviar();
+    if (livre) await reenviar((e) => !e.recusado || e.id === item.id);
   }
 
   return {
@@ -432,7 +537,7 @@ export function criarCadastroComCopia({ armazem, copia, doTeable, calcular = nul
       const tid = noTeable(tabela);
       if (!tid) return armazem.criar(tabela, f);
       // com a fila andando, o novo entra atrás (o vínculo de uma key pode depender de um registro ainda na fila)
-      if (pendentes().length) {
+      if (!filaLivre() || vinculosSemCopia(f).length) {
         const rec = armazem.criar(tabela, f);
         armazem.enfileirar({ tabela, id: rec.id, op: 'criar' });
         return rec;
@@ -447,7 +552,7 @@ export function criarCadastroComCopia({ armazem, copia, doTeable, calcular = nul
       }
       const rec = armazem.criar(tabela, f, id ? { id, noTeable: id } : {});
       if (id) await trazerCalculados(tabela, id, f);
-      else armazem.enfileirar({ tabela, id: rec.id, op: 'criar', tentativas: 1, erro: msg(falha) });
+      else armazem.enfileirar({ tabela, id: rec.id, op: 'criar', tentativas: 1, erro: ehRecusa(falha) ? motivoDe(falha) : msg(falha), recusado: ehRecusa(falha) });
       return rec;
     },
     async mudar(tabela, id, fields) {
@@ -470,7 +575,7 @@ export function criarCadastroComCopia({ armazem, copia, doTeable, calcular = nul
       armazem.tirarDaFilaDe(tabela, id);
       if (noTeable(tabela) && antes?.noTeable) await copiar(naCopia ? { tabela, id, op: 'mudar', noTeable: antes.noTeable, campos: naCopia } : { tabela, id, op: 'apagar', noTeable: antes.noTeable });
     },
-    reenviar,
+    reenviar: () => reenviar(),
     estadoDaFila,
   };
 }

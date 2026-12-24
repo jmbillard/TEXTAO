@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { createServer, type Server } from 'node:http';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
@@ -151,6 +151,172 @@ describe('a fila de reenvio da cópia', () => {
     await app.reenviarOsCadastros();
     expect(await sistema()).toMatchObject({ pendentes: 0, presa: false });
     expect(linhas.editores.map((l) => l.fields.editor)).toEqual(['Edu Teixeira']);
+  });
+});
+
+describe('o item que o Teable recusa não segura a fila', () => {
+  const UNICOS = { atracoes: ['atracao'], KEY_atracoes: ['key'], redatores: ['redator'], designers: ['designer'] };
+  type Falso = { estado: { fora: boolean; pedidos: string[]; falhar: null | ((m: string, c: string, corpo: unknown) => boolean | number) } };
+  /** O PROMeiro já carregado, e a key SHOW que só o Teable tem (criada lá depois da carga), de outra atração. */
+  async function comKeyDeOutra({ db = abrirBanco(':memory:') } = {}) {
+    const linhas = vazias();
+    const teable = teableFalso(NOMES, { registros: linhas, campos: CAMPOS, unicos: UNICOS }) as unknown as Falso;
+    const s = await subir({ db, teable: teable as never, env: ENV });
+    await s.lista();
+    linhas.atracoes.push({ id: 'recOutra', fields: { atracao: 'Show Antigo' } });
+    linhas.KEY_atracoes.push({ id: 'recKOutra', fields: { key: 'SHOW', atracoes: [{ id: 'recOutra' }] } });
+    const sistema = async () => (await (await s.chefe('/api/configuracao')).json()).copiaDosCadastros;
+    const nova = async (nome: string, key: string) => (await (await s.chefe('/api/cadastros/atracoes', { nome, keys: [key], categoria: 'SHOWS' })).json()).id as string;
+    return { ...s, linhas, teable, sistema, nova };
+  }
+  const nomes = (linhas: Linha[], campo: string) => linhas.map((l) => l.fields[campo]);
+
+  it('a key repetida fica na fila com o motivo, e o redator de trás chega', async () => {
+    const { app, chefe, linhas, teable, sistema } = await comKeyDeOutra();
+    teable.estado.fora = true;
+    await chefe('/api/cadastros/atracoes', { nome: 'Show Inventado', keys: ['SHOW'], categoria: 'SHOWS' });
+    await chefe('/api/cadastros/redatores', { nome: 'Rui Campos' });
+    teable.estado.fora = false;
+    await app.reenviarOsCadastros();
+    expect(nomes(linhas.atracoes, 'atracao')).toEqual(['Show Antigo', 'Show Inventado']);
+    expect(nomes(linhas.redatores, 'redator')).toEqual(['Rui Campos']);
+    expect(nomes(linhas.KEY_redatores, 'key')).toEqual(['RUI CAMPOS']);
+    expect(await sistema()).toMatchObject({
+      pendentes: 1,
+      presa: false,
+      esperandoRecusados: 0,
+      recusados: [{ item: 'a key SHOW, da atração Show Inventado', motivo: expect.stringMatching(/outro registro com o mesmo valor.*key must have a unique value/), desde: expect.any(String) }],
+    });
+  });
+
+  it('com só recusados na fila, o cadastro novo e a mudança tentam na hora, sem tentar os recusados de novo', async () => {
+    const { chefe, linhas, teable, nova, sistema } = await comKeyDeOutra();
+    const id = await nova('Show Inventado', 'SHOW');
+    expect(await sistema()).toMatchObject({ pendentes: 1, recusados: [expect.anything()] });
+    teable.estado.pedidos.length = 0;
+    await chefe('/api/cadastros/redatores', { nome: 'Rui Campos' });
+    await chefe(`/api/cadastros/atracoes/${id}`, { categoria: 'SÉRIES' }, 'PATCH');
+    expect(nomes(linhas.redatores, 'redator')).toEqual(['Rui Campos']);
+    expect(linhas.atracoes.find((l) => l.fields.atracao === 'Show Inventado')?.fields.categoria).toBe('SÉRIES');
+    expect(teable.estado.pedidos.filter((p) => p.startsWith('POST') && p.includes('KEY_atracoes'))).toEqual([]);
+  });
+
+  it('a key espera a atração recusada, sem ir com o vínculo vazio, e vai quando ela entra', async () => {
+    const { app, chefe, linhas, sistema } = await comKeyDeOutra();
+    // o mesmo nome de uma atração que só o Teable tem
+    await chefe('/api/cadastros/atracoes', { nome: 'Show Antigo', keys: ['ANTIGO'], categoria: 'SHOWS' });
+    await app.reenviarOsCadastros();
+    expect(nomes(linhas.KEY_atracoes, 'key')).toEqual(['SHOW']);
+    expect(await sistema()).toMatchObject({ pendentes: 2, presa: false, esperandoRecusados: 1, recusados: [{ item: 'a atração Show Antigo' }] });
+    // a de lá muda de nome: o ciclo seguinte leva as duas, na ordem
+    linhas.atracoes[0].fields.atracao = 'Show Antigo de 2019';
+    expect(await app.reenviarOsCadastros()).toMatchObject({ pendentes: 0, recusados: [], esperandoRecusados: 0 });
+    const chegou = linhas.atracoes.find((l) => l.fields.atracao === 'Show Antigo')!;
+    expect(linhas.KEY_atracoes.find((l) => l.fields.key === 'ANTIGO')?.fields.atracoes).toEqual([{ id: chegou.id }]);
+  });
+
+  it('a mudança do mesmo registro espera a recusada; corrigir o valor no PROMeiro solta todas na hora', async () => {
+    const { chefe, linhas, nova, sistema, lista } = await comKeyDeOutra();
+    const id = await nova('Show Inventado', 'INVENTADO');
+    const la = linhas.atracoes.find((l) => l.fields.atracao === 'Show Inventado')!;
+    const mudar = (corpo: unknown) => chefe(`/api/cadastros/atracoes/${id}`, corpo, 'PATCH');
+    await mudar({ nome: 'Show Antigo' });
+    expect(await sistema()).toMatchObject({ pendentes: 1, recusados: [{ item: 'a atração Show Antigo' }] });
+    await mudar({ categoria: 'SÉRIES' });
+    expect(la.fields.categoria).toBe('SHOWS');
+    expect(await sistema()).toMatchObject({ pendentes: 2, esperandoRecusados: 1 });
+    await mudar({ nome: 'Show Corrigido' });
+    expect(la.fields).toMatchObject({ atracao: 'Show Corrigido', categoria: 'SÉRIES' });
+    expect(await sistema()).toMatchObject({ pendentes: 0, recusados: [] });
+    expect((await lista()).atracoes.map((a: { nome: string }) => a.nome)).toEqual(['Show Corrigido']);
+  });
+
+  it('o Teable fora no meio para a fila ali, e nada se perde', async () => {
+    const { app, chefe, linhas, teable, sistema } = await comKeyDeOutra();
+    teable.estado.fora = true;
+    await chefe('/api/cadastros/atracoes', { nome: 'Show Inventado', keys: ['SHOW'], categoria: 'SHOWS' });
+    await chefe('/api/cadastros/redatores', { nome: 'Rui Campos' });
+    await chefe('/api/cadastros/editores', { nome: 'Edu Teixeira' });
+    teable.estado.fora = false;
+    for (const status of [401, 403, 429, 503]) {
+      teable.estado.falhar = (m, c) => (m === 'POST' && c.includes('_redatores') ? status : false);
+      await app.reenviarOsCadastros();
+      expect(linhas.redatores).toEqual([]);
+      expect(linhas.editores).toEqual([]);
+    }
+    expect(await sistema()).toMatchObject({ pendentes: 4, presa: true, erro: expect.stringContaining('503'), recusados: [{ item: expect.stringContaining('SHOW') }] });
+    teable.estado.falhar = null;
+    expect(await app.reenviarOsCadastros()).toMatchObject({ pendentes: 1, presa: false });
+    expect(nomes(linhas.editores, 'editor')).toEqual(['Edu Teixeira']);
+  });
+
+  it('a recusa resolvida no Teable vai no ciclo seguinte, e o registro do servidor só diz a recusa uma vez', async () => {
+    const avisos = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const { app, linhas, nova } = await comKeyDeOutra();
+      await nova('Show Inventado', 'SHOW');
+      for (let i = 0; i < 4; i++) await app.reenviarOsCadastros();
+      expect(avisos.mock.calls.filter(([t]) => /unique value/.test(String(t)))).toHaveLength(1);
+      linhas.KEY_atracoes.length = 0;
+      expect(await app.reenviarOsCadastros()).toMatchObject({ pendentes: 0, recusados: [] });
+      const chegou = linhas.atracoes.find((l) => l.fields.atracao === 'Show Inventado')!;
+      expect(linhas.KEY_atracoes).toEqual([expect.objectContaining({ fields: expect.objectContaining({ key: 'SHOW', atracoes: [{ id: chegou.id }] }) })]);
+    } finally {
+      avisos.mockRestore();
+    }
+  });
+
+  it('o 400 em todos os itens não perde nenhum, e o aviso aparece', async () => {
+    const { app, chefe, linhas, teable, sistema } = await comKeyDeOutra();
+    teable.estado.falhar = (m) => (m === 'POST' ? 400 : false);
+    for (const nome of ['Rui Campos', 'Rita Lopes']) await chefe('/api/cadastros/redatores', { nome });
+    await chefe('/api/cadastros/editores', { nome: 'Edu Teixeira' });
+    await app.reenviarOsCadastros();
+    // os dois redatores e o editor recusados; as keys dos redatores esperam por eles
+    expect(await sistema()).toMatchObject({ pendentes: 5, esperandoRecusados: 2, recusados: [{ item: 'o redator Rui Campos' }, { item: 'o redator Rita Lopes' }, { item: 'o editor Edu Teixeira' }] });
+    teable.estado.falhar = null;
+    expect(await app.reenviarOsCadastros()).toMatchObject({ pendentes: 0 });
+    expect(nomes(linhas.redatores, 'redator')).toEqual(['Rui Campos', 'Rita Lopes']);
+    expect(linhas.KEY_redatores.map((l) => (l.fields.redator as { id: string }[])[0].id)).toEqual(linhas.redatores.map((l) => l.id));
+  });
+
+  it('duas mudanças do mesmo registro na fila: mandar a primeira não traz de volta o valor velho da segunda', async () => {
+    const { app, chefe, linhas, teable, nova, lista } = await comKeyDeOutra();
+    const id = await nova('Show Inventado', 'INVENTADO');
+    teable.estado.fora = true;
+    await chefe(`/api/cadastros/atracoes/${id}`, { categoria: 'SÉRIES' }, 'PATCH');
+    await chefe(`/api/cadastros/atracoes/${id}`, { nome: 'Show Renomeado' }, 'PATCH');
+    teable.estado.fora = false;
+    expect(await app.reenviarOsCadastros()).toMatchObject({ pendentes: 0 });
+    expect(linhas.atracoes.find((l) => l.id === id)?.fields).toMatchObject({ atracao: 'Show Renomeado', categoria: 'SÉRIES' });
+    expect((await lista()).atracoes).toEqual([expect.objectContaining({ nome: 'Show Renomeado', categoria: 'SÉRIES' })]);
+  });
+
+  it('a key ligada a uma atração que não está no Teable nem na fila fica recusada, com o motivo', async () => {
+    const { app, db, linhas, sistema } = await comKeyDeOutra();
+    db.prepare("INSERT INTO cadastro_registros (tabela, id, campos, copiado, criado_em, no_teable) VALUES ('atracoes', 'recSolta', ?, 0, '', ''), ('keysAtracoes', 'recKSolta', ?, 0, '', '')").run(JSON.stringify({ atracao: 'Show Solto' }), JSON.stringify({ key: 'SOLTO', atracoes: [{ id: 'recSolta' }] }));
+    db.exec("INSERT INTO cadastro_fila (tabela, id, op, em) VALUES ('keysAtracoes', 'recKSolta', 'criar', '2026-12-02T12:00:00.000Z')");
+    await app.reenviarOsCadastros();
+    expect(nomes(linhas.KEY_atracoes, 'key')).toEqual(['SHOW']);
+    expect(await sistema()).toMatchObject({ pendentes: 1, recusados: [{ item: 'a key SOLTO, da atração Show Solto', motivo: expect.stringContaining('ainda não está no Teable') }] });
+  });
+
+  it('a fila presa de antes, sem a coluna da recusa, solta os de trás na versão nova', async () => {
+    const db = abrirBanco(':memory:');
+    const { chefe, linhas, teable } = await comKeyDeOutra({ db });
+    teable.estado.fora = true;
+    await chefe('/api/cadastros/atracoes', { nome: 'Show Inventado', keys: ['SHOW'], categoria: 'SHOWS' });
+    await chefe('/api/cadastros/redatores', { nome: 'Rui Campos' });
+    await descer();
+    // a tabela como a versão anterior a criava, com a key já recusada muitas vezes
+    db.exec(`CREATE TABLE antiga (seq INTEGER PRIMARY KEY AUTOINCREMENT, tabela TEXT NOT NULL, id TEXT NOT NULL, op TEXT NOT NULL, no_teable TEXT NOT NULL DEFAULT '',
+      campos TEXT NOT NULL DEFAULT '{}', tentativas INTEGER NOT NULL DEFAULT 0, erro TEXT NOT NULL DEFAULT '', em TEXT NOT NULL);
+      INSERT INTO antiga SELECT seq, tabela, id, op, no_teable, campos, 900, 'O Teable respondeu 400', em FROM cadastro_fila;
+      DROP TABLE cadastro_fila; ALTER TABLE antiga RENAME TO cadastro_fila;`);
+    teable.estado.fora = false;
+    const segundo = await subir({ db, teable: teable as never, env: ENV });
+    expect(await segundo.app.reenviarOsCadastros()).toMatchObject({ pendentes: 1, presa: false, recusados: [{ item: 'a key SHOW, da atração Show Inventado' }] });
+    expect(nomes(linhas.redatores, 'redator')).toEqual(['Rui Campos']);
   });
 });
 

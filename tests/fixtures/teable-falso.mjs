@@ -8,7 +8,8 @@
    Postgres de mentira mostra como "__last_modified_time" (a conferência da correção de grafia, #115). O PATCH de
    vários registros de uma vez (`records`) também vale, e `estado.falhar(metodo, caminho, corpo)` faz um pedido
    responder 500 (juntar atrações, #117: a falha no meio). A subida de um anexo (`uploadAttachment`, o pôster do filme,
-   #216) põe o arquivo no fim do campo, com um token novo. */
+   #216) põe o arquivo no fim do campo, com um token novo. Com `opcoes.unicos`, criar ou mudar um registro com o valor
+   de outro no campo único responde 400, como o Teable. */
 import { TABELAS_DO_TEABLE } from '../../src/modelo/tabelasDoTeable.ts';
 
 /** O endereço e o token do Teable falso (vão no env do teste). */
@@ -26,9 +27,9 @@ const resposta = (status, dados) => ({ ok: status < 400, status, json: async () 
  *   não é da base do PROMeiro); opcoes.campos { [tabela]: [{ name, type, ligaA? }] } os campos a mais da tabela (o link
  *   dos designers na produção da arte, #176: `ligaA` é a tabela a que o link liga, pelo nome do PROMeiro; `isComputed`, o
  *   campo calculado); opcoes.formulas { [tabela]: { [coluna]: expressão com os campos pelo nome } } as colunas que são
- *   fórmulas (#432: a cópia não grava nelas)
+ *   fórmulas (#432: a cópia não grava nelas); opcoes.unicos { [tabela]: [campos únicos] }
  * @returns fetch, com `.estado` (`fora = true` derruba o Teable; `pedidos` guarda o que foi pedido; `falhar`, quando
- *   dado, responde 500 ao pedido em que devolve true), `.consultar` e
+ *   dado, responde 500 ao pedido em que devolve true, ou o status que devolver), `.consultar` e
  *   `.abrirPg` (o Postgres do Teable: o SELECT de uma tabela da base devolve as linhas dela, com o "__id", sem olhar o
  *   WHERE, a não ser o "alterado desde" da releitura nas linhas com `lastModifiedTime`; `estado.consultas` guarda o SQL e `estado.parametros`, os parâmetros de cada uma)
  */
@@ -47,7 +48,8 @@ export function teableFalso(nomes, opcoes = {}) {
     const metodo = init.method ?? 'GET';
     estado.pedidos.push(`${metodo} ${url.pathname}`);
     if (estado.fora) throw new Error('fetch failed (Teable fora do ar)');
-    if (estado.falhar?.(metodo, url.pathname, typeof init.body === 'string' ? JSON.parse(init.body) : null)) return resposta(500, { message: 'falha de mentira' });
+    const falha = estado.falhar?.(metodo, url.pathname, typeof init.body === 'string' ? JSON.parse(init.body) : null);
+    if (falha) return resposta(typeof falha === 'number' ? falha : 500, { message: 'falha de mentira' });
     // a subida de um anexo (o pôster do filme, #216): o arquivo do FormData entra no fim do campo, com um token novo
     const doAnexo = /^\/api\/table\/([^/]+)\/record\/([^/]+)\/([^/]+)\/uploadAttachment$/.exec(url.pathname);
     if (doAnexo && metodo === 'POST') {
@@ -85,7 +87,12 @@ export function teableFalso(nomes, opcoes = {}) {
         return resposta(200, {});
       }
       const corpo = JSON.parse(String(init.body ?? '{}'));
+      /** O campo único com um valor que outro registro já tem (undefined sem repetição). */
+      const repetido = (fields, menos = null) => opcoes.unicos?.[nome]?.find((c) => fields?.[c] != null && linhas.some((l) => l.id !== menos && l.fields[c] === fields[c]));
+      const recusa = (campo) => resposta(400, { message: `Field ${campo} must have a unique value`, status: 400, code: 'validation_error' });
       if (metodo === 'POST' && !deRegistros[2]) {
+        const campo = (corpo.records ?? []).map((r) => repetido(r.fields)).find(Boolean);
+        if (campo) return recusa(campo);
         const novos = (corpo.records ?? []).map((r) => ({ id: `recFalso${++criados}`, fields: { ...r.fields } }));
         linhas.push(...novos);
         return resposta(200, { records: novos });
@@ -100,6 +107,8 @@ export function teableFalso(nomes, opcoes = {}) {
       if (metodo === 'PATCH' && deRegistros[2]) {
         const linha = linhas.find((l) => l.id === decodeURIComponent(deRegistros[2]));
         if (!linha) return resposta(404, { message: 'registro não encontrado' });
+        const campo = repetido(corpo.record?.fields, linha.id);
+        if (campo) return recusa(campo);
         Object.assign(linha.fields, corpo.record?.fields ?? {});
         // a hora de agora, sempre depois da anterior (dois PATCH no mesmo milissegundo ainda mudam a hora)
         if ('lastModifiedTime' in linha) linha.lastModifiedTime = new Date(Math.max(Date.now(), Date.parse(linha.lastModifiedTime ?? '') + 1 || 0)).toISOString();
