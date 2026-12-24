@@ -119,7 +119,7 @@ import { diasEscritos, ehDaArte, excecaoDoPedido, nomeDaExcecao, padraoDoPedido,
 import { diasQueSupervisiona, rodizioDoPedido, trocaDoPedido } from '../src/modelo/supervisaoDoPlantao.ts';
 import { ilhasOcupadas } from '../src/modelo/ilhas.ts';
 import { conferirTurnos, turnosArrumados, turnosDaConfiguracao, turnosDoDia } from '../src/modelo/turnos.ts';
-import { codigosArrumados, codigosDaConfiguracao, conferirCodigos, registrarCodigosDeVersao, VARIAVEL_DOS_CODIGOS } from '../src/modelo/codigosDeVersao.ts';
+import { codigosArrumados, codigosDaConfiguracao, codigosRegistrados, conferirCodigos, registrarCodigosDeVersao, VARIAVEL_DOS_CODIGOS } from '../src/modelo/codigosDeVersao.ts';
 import { CABECALHO_DA_CHAVE, criarPadeiros } from './padeiros.mjs';
 import { DIAS_ANTES, DIAS_ANTES_DA_AGENDA, DIAS_DEPOIS, agendaDeFilmes, bancoDeFilmes, exibicoesDoFilme, diaEmBrasilia, filmesRecentes, horaDeBrasilia, somarDias } from './filmes-recentes.mjs';
 import { DIAS_DO_TRELLO, criarIndiceDoBuscar, dasAtracoes, doTrello, montarIndice } from './indice-do-buscar.mjs';
@@ -190,6 +190,7 @@ import { criarPapeis } from './papeis.mjs';
 import { areasDaPessoa, areaDeEntrada } from '../src/modelo/areas.ts';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
 import { chaveDeArte } from '../src/modelo/diferencas.ts';
+import { lembrarPeloTexto } from '../src/modelo/lembrar.ts';
 import { confirmaATroca, conexoesDaTela, lerQuadros, mudancasDaBaseNova, religarNoQuadroNovo } from './configuracao-conexoes.mjs';
 import { VARIAVEIS_DO_CARD, cardDoPedido, conferirSecaoDoCard, mudancasDoCard, secaoDoCard } from './configuracao-card.mjs';
 import { cardDaConfiguracao } from '../src/modelo/ligarOCard.ts';
@@ -453,8 +454,13 @@ const semAcentoMin = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g,
  * @param programas [{ nome, chaves }]  @returns o nome, ou '' se nenhuma reconhece
  */
 export function atracaoPelaClaquete(claquete, programas, pracas = pracasRegistradas()) {
-  return atracaoPelaEstrutura(String(claquete ?? ''), programas, pracas).naCabeca[0] ?? '';
+  let lidas = atracoesLidas.get(programas);
+  // os códigos de versão também decidem: o parêntese que é código não é complemento
+  if (lidas?.pracas !== pracas || lidas.codigos !== codigosRegistrados()) atracoesLidas.set(programas, (lidas = { pracas, codigos: codigosRegistrados(), ler: lembrarPeloTexto((c) => atracaoPelaEstrutura(c, programas, pracas).naCabeca[0] ?? '') }));
+  return lidas.ler(String(claquete ?? ''));
 }
+/* a atração de cada claquete, lembrada por lista de atrações: a mesma claquete é lida em toda tela */
+const atracoesLidas = new WeakMap();
 
 /** A recusa de quem não é da arte, na tela e na API da escala da arte (#385). */
 const NAO_E_DA_ARTE = 'Essa pessoa não é da arte (o papel Designer ou o Produtor do design).';
@@ -1293,7 +1299,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    */
   async function pautaDasProducoes(cards) {
     const ids = new Set(cards.map((c) => c.id));
-    const naPauta = producoes.naPauta('').filter((p) => ids.has(p.id));
+    const naPauta = producoes.naPautaPorId(ids);
     const hoje = diaEmSaoPaulo(Date.now());
     const inicios = naPauta.map((p) => (p.entradaEm ? diaEmSaoPaulo(Date.parse(p.entradaEm)) : hoje));
     // o fim: o dia mais longe de cada card, entre o prazo e a exibição (#222: o prazo é só o definido; a Pauta é das exibições)
@@ -7752,22 +7758,25 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // campanhas dela (#181): a etiqueta da claquete sai deste cruzamento, a claquete não guarda nada
       const campanhasDe = campanhas.porProducao();
       const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
-      // os caminhos da arte (#202): pelo card de cada Produção, no registro do projeto do Padeiro; sem projeto, nada
       const daPauta = producoes.naPauta(desde, (claquete) => atracaoPelaClaquete(claquete, programas, pracas));
-      const cardDe = producoes.cardsDe(daPauta.map((p) => p.id));
-      const caminhosDe = await geracao.caminhosDaArte.dosCards(Object.values(cardDe));
       // as versões montadas de cada Produção (#407): a Pauta mostra cada letra com a edição e a arte
       const montadasDe = versoesMontadas.todas();
-      const comAsLidas = daPauta.map((p) => {
-        const { lidas } = claquetes.roteiroDaProducao(p.id);
-        const caminhos = caminhosDe[cardDe[p.id]];
-        const montadas = montadasDe.get(p.id);
-        return { ...p, ...(lidas.length ? { versoesLidas: lidas } : {}), campanhas: campanhasDe(p.id), ...(caminhos ? { caminhos } : {}), ...(montadas?.length ? { montadas } : {}) };
-      });
       // #424: quem monta a pauta vê também as claquetes que estão só no rascunho do dia publicado (a levada do "para
       // escalar"), no bloco do editor, marcadas "no rascunho"
       const doRascunho = pode(eu, 'pauta') ? escala.publicadas(dias[0], dias.at(-1)).flatMap((p) => linhasDoRascunho(p, escala.lerDia(p.dia).posicoes)) : [];
-      const cruzadas = cruzarComAProducao(doRascunho.length ? [...s.linhas, ...doRascunho].sort((a, b) => a.dia.localeCompare(b.dia)) : s.linhas, comAsLidas, semPraca);
+      const cruzadasSo = cruzarComAProducao(doRascunho.length ? [...s.linhas, ...doRascunho].sort((a, b) => a.dia.localeCompare(b.dia)) : s.linhas, daPauta, semPraca);
+      // o que é caro de ler vai só nas Produções que casaram (o cruzamento não olha nada disso)
+      const casaram = new Map(cruzadasSo.flatMap((l) => l.producoes ?? []).map((p) => [p.id, p]));
+      // os caminhos da arte (#202): pelo card de cada Produção, no registro do projeto do Padeiro; sem projeto, nada
+      const cardDe = producoes.cardsDe([...casaram.keys()]);
+      const caminhosDe = await geracao.caminhosDaArte.dosCards(Object.values(cardDe));
+      for (const [id, p] of casaram) {
+        const { lidas } = claquetes.roteiroDaProducao(id);
+        const caminhos = caminhosDe[cardDe[id]];
+        const montadas = montadasDe.get(id);
+        casaram.set(id, { ...p, ...(lidas.length ? { versoesLidas: lidas } : {}), campanhas: campanhasDe(id), ...(caminhos ? { caminhos } : {}), ...(montadas?.length ? { montadas } : {}) });
+      }
+      const cruzadas = cruzadasSo.map((l) => (l.producoes ? { ...l, producoes: l.producoes.map((p) => casaram.get(p.id)) } : l));
       // só as claquetes que casam com uma Produção (#199, ADR 0008): a tarefa e a claquete sem Produção ficam no
       // Teable, fora da tela; a info e o aviso (e o recado do dia) ficam. Os editores saem do que ficou
       // a claquete marcada como editada no card (#233) vai com a marca: ela vale mais que a estimativa da tela
@@ -9284,7 +9293,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       voceEditor: quemE?.editor?.nome ?? null,
       // o roteiro para ler (#233, o "Ver o roteiro"): o escrito no PROMeiro (o último envio) ou o que chegou à fila
       ...(() => {
-        const daPauta = producoes.naPauta('').find((p) => p.id === id);
+        const daPauta = producoes.naPautaPorId([id])[0];
         return daPauta?.escrito || daPauta?.roteiro ? { ler: { ...(daPauta.escrito ? { escrito: daPauta.escrito } : {}), ...(daPauta.roteiro ? { roteiro: daPauta.roteiro } : {}) } } : {};
       })(),
       // #418: sem a marca "fora do texto": a arte que não está no texto é como as outras. #487: com o nome de origem
@@ -9816,6 +9825,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   };
   /** O canal das mudanças (#344): a versão de agora e olhar já (os testes). */
   mudancas = criarMudancas(db);
+  producoes.guardarPelaVersao(mudancas.versao);
   app.mudancas = { versao: () => mudancas.versao(), olhar: olharAsMudancas };
   return app;
 }

@@ -560,6 +560,9 @@ export function registrarVocabulario(v: VocabularioExterno | null) {
   pauta = new Map((v?.pauta ?? []).map((p) => [p.chave, { editor: texto(p.editor), claquete: texto(p.claquete) }]));
 }
 
+/** O vocabulário registrado agora: o mesmo objeto até outro ser registrado (para saber se uma leitura guardada vale). */
+export const vocabularioRegistrado = (): object => externos;
+
 /** Quantas atrações da casa o navegador tem agora (0 = a lista do Teable não chegou). */
 export const quantasAtracoes = () => externos.length;
 

@@ -57,6 +57,7 @@ export function criarMudancas(db) {
   if (existe(db, 'envios')) {
     anotar('envio_novo', 'INSERT', 'envios', 'roteiro', 'NEW.roteiro_id');
     anotar('envio_mudado', 'UPDATE', 'envios', 'roteiro', 'NEW.roteiro_id');
+    anotar('envio_saiu', 'DELETE', 'envios', 'roteiro', 'OLD.roteiro_id');
   }
   // o que o card aberto mostra da Produção e fica fora da linha dela
   if (existe(db, 'anexos')) {

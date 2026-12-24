@@ -44,7 +44,9 @@ import { artesAgrupadas, artesDaProducao } from './trello.mjs';
 import { renomeioNoTexto } from '../src/modelo/arteNoTexto.ts';
 import { casarPeloTexto } from '../src/modelo/checklistDoCard.ts';
 import { chaveDeArte } from '../src/modelo/diferencas.ts';
-import { dataDaClaquete } from '../src/modelo/vocabularios.ts';
+import { dataDaClaquete, vocabularioRegistrado } from '../src/modelo/vocabularios.ts';
+import { codigosRegistrados } from '../src/modelo/codigosDeVersao.ts';
+import { criarLeituraGuardada } from './leitura-guardada.mjs';
 import { hojeEmSaoPaulo, prazoDoDiaDeAntes } from '../src/modelo/prazo.ts';
 import { prazoSugerido } from '../src/modelo/prazoSugerido.ts';
 import { diaNoAr } from './api-das-producoes.mjs';
@@ -484,6 +486,13 @@ export const DA_TELA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.complexidad
     (SELECT ev.quem_id FROM eventos ev WHERE ev.producao_id = p.id AND +ev.tipo = 'pedido' AND ev.campo = 'criado' ORDER BY ev.quando LIMIT 1)) AS criada_por
   FROM producoes p LEFT JOIN roteiros r ON r.id = p.roteiro_id`;
 
+/** O que a pauta da edição (#96) lê da Produção, com o Roteiro ligado. */
+const DA_PAUTA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.artes_ordem, p.artes_quantidade, p.prioridade, p.prioridade_a_mao, p.entrada_em, p.entrega_em, p.atracao, p.filme_titulo, p.card_de_filme, p.roteiro_id, r.meta AS roteiro_meta,
+  -- o Roteiro escrito no PROMeiro (#197): o da cópia ligada; sem ela (a anterior saiu no reenvio e a carga ainda
+  -- não religou), o da cópia mais nova enviada ao card
+  COALESCE(r.escrito_de, (SELECT r2.escrito_de FROM envios e2 JOIN roteiros r2 ON r2.id = e2.roteiro_id WHERE p.card_id IS NOT NULL AND e2.card_id = p.card_id AND r2.escrito_de IS NOT NULL ORDER BY e2.em DESC LIMIT 1)) AS escrito_de
+  FROM producoes p LEFT JOIN roteiros r ON r.id = p.roteiro_id WHERE p.apagada IS NULL`;
+
 /** O evento como a API mostra. */
 const doEvento = (e) => ({ tipo: e.tipo, ...(e.campo ? { campo: e.campo } : {}), antes: e.antes ?? null, depois: e.depois ?? null, quem: e.quem_id ? { id: e.quem_id, nome: e.quem_nome ?? '' } : null, quando: e.quando, acao: e.trello_acao ?? null, ...(e.origem ? { origem: e.origem } : {}), ...(e.de_onde ? { deOnde: e.de_onde } : {}), ...(e.tipo_da_mudanca ? { tipoDaMudanca: e.tipo_da_mudanca } : {}), ...(e.desfaz ? { desfez: true } : {}), ...(e.app_do_trello ? { app: e.app_do_trello } : {}) });
 
@@ -655,11 +664,9 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     // as Produções com card no Trello (#199): a lista de claquetes do Montar a pauta diz de onde cada uma veio
     comCard: db.prepare('SELECT id FROM producoes WHERE card_id IS NOT NULL AND apagada IS NULL AND (entrada_em IS NULL OR entrada_em >= ?)'),
     // a pauta da edição (#96): as que entraram desde a data (e as sem data de entrada)
-    daPauta: db.prepare(`SELECT p.id, p.claquete, p.praca, p.etapa, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.artes_ordem, p.artes_quantidade, p.prioridade, p.prioridade_a_mao, p.entrada_em, p.entrega_em, p.atracao, p.filme_titulo, p.card_de_filme, p.roteiro_id, r.meta AS roteiro_meta,
-       -- o Roteiro escrito no PROMeiro (#197): o da cópia ligada; sem ela (a anterior saiu no reenvio e a carga ainda
-       -- não religou), o da cópia mais nova enviada ao card
-       COALESCE(r.escrito_de, (SELECT r2.escrito_de FROM envios e2 JOIN roteiros r2 ON r2.id = e2.roteiro_id WHERE p.card_id IS NOT NULL AND e2.card_id = p.card_id AND r2.escrito_de IS NOT NULL ORDER BY e2.em DESC LIMIT 1)) AS escrito_de
-       FROM producoes p LEFT JOIN roteiros r ON r.id = p.roteiro_id WHERE p.apagada IS NULL AND (p.entrada_em IS NULL OR p.entrada_em >= ?)`),
+    daPauta: db.prepare(`${DA_PAUTA} AND (p.entrada_em IS NULL OR p.entrada_em >= ?)`),
+    // só as pedidas (o card aberto, a campanha), de qualquer data, na ordem da outra
+    daPautaPorId: db.prepare(`${DA_PAUTA} AND p.id IN (SELECT value FROM json_each(?)) ORDER BY p.rowid`),
     // a carga adota a Produção que o aviso do Trello criou para o card (ainda sem o registro do Teable): não duplica
     adotar: db.prepare(
       `UPDATE producoes SET teable_registro = ? WHERE id = (SELECT id FROM producoes WHERE card_id = ? AND teable_registro IS NULL ORDER BY criada_em LIMIT 1)`,
@@ -842,7 +849,8 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     metaDoRoteiro: db.prepare('SELECT meta FROM roteiros WHERE id = ?'),
     // #255: as artes que a entrega pela janela do After marcou (o desfazer devolve)
     marcasDaAcao: db.prepare("SELECT depois FROM eventos WHERE producao_id = ? AND quem_id = ? AND acao_do_padeiro = ? AND tipo = 'arte-marcada' ORDER BY anotado_em"),
-    marcadasDe: db.prepare("SELECT * FROM eventos WHERE producao_id = ? AND tipo = 'arte-marcada' ORDER BY quando, anotado_em"),
+    // o +tipo: pelo índice da Produção, não pelo do tipo, que lê as artes marcadas de todas
+    marcadasDe: db.prepare("SELECT * FROM eventos WHERE producao_id = ? AND +tipo = 'arte-marcada' ORDER BY quando, anotado_em"),
     /* ---------- os cards de filme (#239) ---------- */
     // #365: a Produção comum cujo card ganhou a etiqueta dos Filmes vira card de filme
     virarCardDeFilme: db.prepare('UPDATE producoes SET card_de_filme = 1, atualizada_em = ? WHERE id = ? AND card_de_filme = 0 AND teable_registro IS NULL'),
@@ -2064,6 +2072,10 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     return { ...linhaDoTempo({ producao: l.id }), artes: artesDoChecklist(p), trello: p.cardId && !fora ? `https://trello.com/c/${encodeURIComponent(p.cardId)}` : null, ...(fora ? { foraDoTrello: true } : {}) };
   }
 
+  // as leituras do histórico inteiro, que muitas telas pedem: guardadas enquanto nenhuma Produção, Roteiro ou envio muda
+  // (nem as praças, os códigos de versão e as atrações, que leem a data e as versões da claquete)
+  const guardada = criarLeituraGuardada(db, () => [pracasRegistradas(), codigosRegistrados(), vocabularioRegistrado()]);
+
   /**
    * As Produções que entraram desde `desde` (ISO), como a pauta da edição mostra (#96, src/modelo/pauta.ts,
    * ProducaoNaPauta): as artes a produzir sem repetir (a conta da agenda, `artesDaProducao`; sem a lista, a quantidade
@@ -2072,31 +2084,47 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
    * e o Roteiro ligado (o mock-up: o roteiro anexado na ficha da claquete).
    * @param atracaoDaClaquete (claquete) => nome, ou ''
    */
-  function naPauta(desde, atracaoDaClaquete = () => '') {
+  function naPauta(desde, atracaoDaClaquete = null) {
     const hoje = hojeEmSaoPaulo();
-    return q.daPauta.all(desde).map((l) => {
-      const atracao = atracaoDaLinha(l, atracaoDaClaquete);
-      const feitas = artesFeitas({ artes: artesQueValem(l), artesMarcadas: lista(l.artes_marcadas), etapa: l.etapa });
-      // as artes de cada versão (#407): a arte que diz a versão ("…HOJE" é a H), pronta ou não
-      const porVersao = artesPorVersao(feitas, l.claquete, hoje, l.etapa);
-      return {
-        id: l.id,
-        claquete: l.claquete,
-        praca: l.praca ?? '',
-        etapa: l.etapa,
-        artes: artesAProduzir(l),
-        prontas: feitas.filter((a) => a.feita).length,
-        ...(Object.keys(porVersao).length ? { artesPorVersao: porVersao } : {}),
-        designers: JSON.parse(l.designers ?? '[]'),
-        alta: altaDaLinha(l),
-        entradaEm: l.entrada_em ?? null,
-        entregaEm: l.entrega_em ?? null,
-        ...comALetraEVersao(l),
-        ...(l.escrito_de ? { escrito: l.escrito_de } : {}),
-        ...(atracao ? { atracao } : {}),
-        ...(l.roteiro_id ? { roteiro: l.roteiro_id } : {}),
-      };
-    });
+    // guardada pelo dia: quem pede "os últimos 120 dias" manda um instante novo a cada vez
+    const doDia = String(desde).slice(0, 10);
+    const linhas = guardada.ler(`naPauta|${hoje}|${doDia}`, () => q.daPauta.all(doDia).map((l) => comoNaPauta(l, hoje)));
+    return linhas.filter((x) => x.naTela.entradaEm === null || x.naTela.entradaEm >= desde).map((x) => comAAtracaoNaPauta(x, atracaoDaClaquete));
+  }
+
+  /** As Produções pedidas como a `naPauta` mostra, de qualquer data de entrada (o card aberto, a página da campanha). */
+  function naPautaPorId(ids) {
+    const hoje = hojeEmSaoPaulo();
+    return q.daPautaPorId.all(JSON.stringify([...ids])).map((l) => comAAtracaoNaPauta(comoNaPauta(l, hoje), null));
+  }
+
+  /** A linha do banco como a pauta mostra (`naTela`), e o que a atração dela lê. */
+  function comoNaPauta(l, hoje) {
+    const feitas = artesFeitas({ artes: artesQueValem(l), artesMarcadas: lista(l.artes_marcadas), etapa: l.etapa });
+    // as artes de cada versão (#407): a arte que diz a versão ("…HOJE" é a H), pronta ou não
+    const porVersao = artesPorVersao(feitas, l.claquete, hoje, l.etapa);
+    const naTela = {
+      id: l.id,
+      claquete: l.claquete,
+      praca: l.praca ?? '',
+      etapa: l.etapa,
+      artes: artesAProduzir(l),
+      prontas: feitas.filter((a) => a.feita).length,
+      ...(Object.keys(porVersao).length ? { artesPorVersao: porVersao } : {}),
+      designers: JSON.parse(l.designers ?? '[]'),
+      alta: altaDaLinha(l),
+      entradaEm: l.entrada_em ?? null,
+      entregaEm: l.entrega_em ?? null,
+      ...comALetraEVersao(l),
+      ...(l.escrito_de ? { escrito: l.escrito_de } : {}),
+    };
+    return { naTela, roteiro: l.roteiro_id, atracao: { atracao: l.atracao, filme_titulo: l.filme_titulo, claquete: l.claquete, programa: programaDaLinha(l) } };
+  }
+
+  /** A Produção da pauta com a atração, por último: ela depende do cadastro, e o resto só do banco. */
+  function comAAtracaoNaPauta(x, atracaoDaClaquete) {
+    const atracao = atracaoPeloPrograma(x.atracao, x.atracao.programa, atracaoDaClaquete ?? (() => ''));
+    return { ...x.naTela, ...(atracao ? { atracao } : {}), ...(x.roteiro ? { roteiro: x.roteiro } : {}) };
   }
 
   /**
@@ -2255,8 +2283,10 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
       atração, e o seletor oferece cadastrar (#281). Só o card de filme antigo da produção da arte, cuja claquete é o
       próprio filme ("Filme da Tarde 21/11"), fica com o filme. A mesma na tela de produções e na Pauta. */
   function atracaoDaLinha(l, atracaoDaClaquete) {
+    return l.atracao ?? atracaoPeloPrograma(l, programaDaLinha(l), atracaoDaClaquete);
+  }
+  function atracaoPeloPrograma(l, programa, atracaoDaClaquete) {
     if (l.atracao != null) return l.atracao;
-    const programa = programaDaLinha(l);
     const filme = String(l.filme_titulo ?? '').trim();
     return programa || atracaoDaClaquete(l.claquete) || (SESSAO_ANTES_DO_FILME.test(String(l.claquete ?? '')) ? '' : filme);
   }
@@ -2271,10 +2301,16 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
   /** O histórico do prazo sugerido (#293, src/modelo/prazoSugerido.ts): as entregues dos últimos `DIAS_DO_HISTORICO`
       dias, com a entrega, a exibição (a mesma do card, `diaNoAr`), a praça, a complexidade e as artes. */
   function historicoDoPrazo() {
-    return q.historicoDoPrazo.all(new Date(Date.now() - DIAS_DO_HISTORICO * 86_400_000).toISOString()).flatMap((l) => {
-      const exibe = diaNoAr(l.exibicao_em, l.claquete, l.entrada_em);
-      return exibe ? [{ praca: l.praca ?? '', complexidade: nivelDaComplexidade(l.complexidade), artes: artesAProduzir(l), entregaEm: l.entrega_em, exibe }] : [];
-    });
+    const desde = new Date(Date.now() - DIAS_DO_HISTORICO * 86_400_000).toISOString();
+    // sem a entrada, o ano da claquete sai do dia do relógio do servidor (diaNoAr), que pode virar em outra hora
+    const lido = guardada.ler(`historicoDoPrazo|${hojeEmSaoPaulo()}|${new Date().toDateString()}`, () =>
+      q.historicoDoPrazo.all(desde).flatMap((l) => {
+        const exibe = diaNoAr(l.exibicao_em, l.claquete, l.entrada_em);
+        return exibe ? [{ praca: l.praca ?? '', complexidade: nivelDaComplexidade(l.complexidade), artes: artesAProduzir(l), entregaEm: l.entrega_em, exibe }] : [];
+      }),
+    );
+    // o que saiu dos 180 dias desde a leitura; sem nada para tirar, o mesmo array (a folga contada fica guardada por ele)
+    return lido.every((e) => e.entregaEm >= desde) ? lido : lido.filter((e) => e.entregaEm >= desde);
   }
 
   /** O prazo sugerido (#293) de um card que ainda não é Produção (o rascunho do Pedido avulso): a praça, as artes e a
@@ -2576,6 +2612,9 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     /** #458: várias Produções numa leitura só (id → a Produção, como `uma`), para a lista inteira não ler uma a uma. */
     dasVarias: (ids) => new Map(q.dosIds.all(JSON.stringify([...new Set(ids)])).map((l) => [l.id, daLinha(l)])),
     naPauta,
+    naPautaPorId,
+    /** Liga a leitura guardada à marca das mudanças (servidor/mudancas.mjs), que nasce depois das Produções. */
+    guardarPelaVersao: guardada.ligar,
     /**
      * A Produção nova do Pedido avulso (#211), numa transação: na Entrada, com as artes (os itens do checklist), a
      * atração escolhida (null: a de sempre), o prazo e o card do Trello (e a linha do Teable, quando entrou), e os
