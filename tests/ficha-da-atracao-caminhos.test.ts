@@ -89,6 +89,11 @@ describe('os Caminhos na ficha da atração', () => {
     expect(mudaveis()).toEqual({ saida: false, projeto: false, incluir: false, subpasta: false });
   });
 
+  it('nas Bases, só o caminho: a regra escrita fica na página dela, em Configuração', async () => {
+    await abrir(['projeto', 'output']);
+    expect(campo('base').textContent).not.toContain('A regra');
+  });
+
   it('o que está indo já aparece, antes de o servidor responder', async () => {
     mudarAtracao.mockReturnValue(new Promise(() => {}));
     mudarSubpastasDaAtracao.mockReturnValue(new Promise(() => {}));

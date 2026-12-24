@@ -3153,7 +3153,7 @@ async function atracoes(navegador, url, tema) {
     assert.equal(await caminhos.locator('[data-caminho="base"] .cdc-editar').count(), 0, 'as bases saem da regra');
     // a regra das bases com os tokens do Padeiro (#244): a atração como o Padeiro escreve a pasta, sem acento
     assert.equal(await base(p), `EDIT RJ\\NOVELA\\A DONA DO SITIO\\DONASITIO ${dm}`);
-    assert.deepEqual(await textos(ficha(p).locator('[data-caminho="base"] .caminho-em-pilulas .pilula-token')), ['{edit}', '{categoria}', '{atracao}', '{claquete}']);
+    assert.equal(await ficha(p).locator('[data-caminho="base"] .caminho-em-pilulas').count(), 0, 'na ficha, só o caminho: a regra fica na página dela');
     assert.match(await ficha(p).locator('.key', { hasText: 'DONA ·' }).textContent(), /também em Dona da Casa/);
     assert.equal(await caminhos.locator('[data-caminho="base"] button').count(), 1, 'nas bases, só o copiar');
     await capturar(p, `96-atracao-ficha-${nome}`);

@@ -1211,11 +1211,6 @@ export function FichaDaAtracao({
           pastas={{ saida: pastasIndo.saida ?? gravadas.saida, projeto: pastasIndo.projeto ?? gravadas.projeto, subpastas }}
           conhecidos={conhecidos}
           contexto={contexto}
-          nota={
-            <p className="cfg-nota">
-              A regra: <CaminhoEmPilulas padrao={REGRA_DAS_BASES} />. Os tokens são os mesmos do Padeiro. O PROMeiro mostra o caminho para copiar, na Pauta e no card da Produção; não cria pastas. As antigas ficam como estão.
-            </p>
-          }
           editar={editarAsPastas}
           mudarSubpastas={pode.pastas.includes('output') ? (l) => gravarSubpastas(l, subpastas) : undefined}
         />
