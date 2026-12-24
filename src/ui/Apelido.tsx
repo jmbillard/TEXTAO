@@ -1,4 +1,5 @@
 import { apelidoDaProducao, apelidoDoRoteiro, versoesAMaoDaProducao, versoesAMaoDoRoteiro } from '../dados/apelidos';
+import type { ClaqueteParaEscolher } from '../modelo/pauta';
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
 import { semPracaNoFim } from '../modelo/pracas';
 import { naPauta } from '../modelo/vocabularios';
@@ -30,6 +31,13 @@ export function versoesDoResumo(r: Pick<Resumo, 'id' | 'meta' | 'versoesLidas' |
 export function versoesDoCard(c: Pick<CardDaProducao, 'id' | 'claquete' | 'exibe' | 'versoesLidas' | 'versoesDaChamada' | 'planilha'>): VersoesDaChamada | undefined {
   if (!c.versoesLidas) return c.versoesDaChamada;
   return versoesDaChamada({ lidas: c.versoesLidas, claquete: semPracaNoFim(c.claquete ?? ''), planilha: planilhaDaClaquete(c.claquete ?? '', c.planilha), apelido: apelidoDaProducao(c.id), mao: versoesAMaoDaProducao(c.id), dia: c.exibe ?? '' });
+}
+
+/** As versões que a claquete de uma Produção sabe, nas listas "Para escalar" e "Das Produções": as mesmas entradas do
+    card, com o apelido e o feito à mão da Claquete dela.
+    @param dia o dia das etiquetas quando a claquete não tem data; '' sem dia */
+export function versoesDaClaqueteParaEscolher(c: ClaqueteParaEscolher, dia = ''): VersoesDaChamada {
+  return versoesDaChamada({ lidas: c.versoesLidas, claquete: semPracaNoFim(c.claquete), planilha: planilhaDaClaquete(c.claquete, c.planilha), apelido: apelidoDaProducao(c.comApelido), mao: versoesAMaoDaProducao(c.comApelido), dia });
 }
 
 /** O nome da claquete com o sufixo das versões que ela sabe (#152), colado no fim: o código uma vez só, no padrão, com a

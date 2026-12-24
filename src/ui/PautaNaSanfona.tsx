@@ -1,10 +1,10 @@
-import { colunasDoDia, ehDaPessoa, lerVersoesConhecidas, noArAgora, resumoDaProducao, type ColunaDoDia, type LeituraDaPauta, type LinhaDaPauta } from '../modelo/pauta';
+import { colunasDoDia, ehDaPessoa, noArAgora, resumoDaProducao, type ColunaDoDia, type LeituraDaPauta, type LinhaDaPauta } from '../modelo/pauta';
 import { comOsEscalados, designersDoDia, turnosDoDia } from '../modelo/pautaNaSanfona';
 import { naEscala, type EscalaNaPauta } from '../modelo/escalaNaPauta';
 import type { TurnoDaEscala } from '../modelo/escala';
 import { BalaoDeInfo } from './BalaoDeInfo';
 import { ListaDaPauta } from './MesaDaPauta';
-import { Avisos, IlhaDividida, RetratoDaPauta, turnoEscrito, type AbrirClaquete } from './pecasDaPauta';
+import { Avisos, IlhaDividida, nomeNaLinhaFina, RetratoDaPauta, turnoEscrito, type AbrirClaquete } from './pecasDaPauta';
 import { BolinhaDeEstado, Conta, Vazio, VoceAMao } from './pecas';
 import { useEditorQueRecebe, useRecebeNaPauta } from './ParaEscalarNaPauta';
 
@@ -84,7 +84,7 @@ function DesignersDoDia({ itens }: { itens: readonly LinhaDaPauta[] }) {
                 {d.itens.map((l) => (
                   <li key={l.id}>
                     <BolinhaDeEstado estado={etapaDe(l)} />
-                    <span>{lerVersoesConhecidas(l.texto, l.dia).semVersao}</span>
+                    <span>{nomeNaLinhaFina(l)}</span>
                   </li>
                 ))}
               </ul>

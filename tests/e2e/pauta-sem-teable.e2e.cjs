@@ -10,6 +10,7 @@
 //   rascunho (a publicação não muda): ele sai da lista e aparece no bloco "no rascunho", com a caixinha "No rascunho ·
 //   publique no Montar a pauta", cujo Desfazer o devolve; o "Pôr em…" (⇄) leva a Festa para o Rui;
 // - a Lia, que não monta a pauta, não vê o "para escalar";
+// - o código das versões no "para escalar", nos "Designers do dia", no Montar a pauta e no Hoje, ligado e desligado;
 // - nada vaza, sem unha, sem check verde, a lupa no lugar de todas, a barra fora do canto; no celular, sem rolagem de lado.
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:pauta-sem-teable
@@ -201,6 +202,79 @@ async function noCelular(navegador, url) {
   await ctx.close();
 }
 
+/** Uma Produção com o roteiro dela dizendo as versões (o que dá o código), direto no SQLite; sem a Produção, ela nasce. */
+function comRoteiro(db, claquete, codigos) {
+  const agora = new Date().toISOString();
+  const em = sp(mais(hoje, -1), '10:00');
+  const id = `rot-${claquete}`;
+  const lidas = [...codigos].map((codigo) => ({ codigo, rotulo: codigo === 'A' ? 'amanhã' : 'hoje', conhecida: true }));
+  db.prepare('INSERT INTO roteiros (id, meta, doc, versoes_lidas, n_artes, publico, dono_email, dono_nome, criado_em, atualizado_em) VALUES (?, ?, ?, ?, 0, 0, ?, ?, ?, ?)').run(id, JSON.stringify({ claquete }), '{}', JSON.stringify(lidas), CHEFE, 'Chefe', agora, agora);
+  if (!db.prepare('UPDATE producoes SET roteiro_id = ? WHERE claquete = ?').run(id, claquete).changes)
+    db.prepare('INSERT INTO producoes (id, claquete, praca, etapa, entrada_em, roteiro_id, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(`prod-${claquete}`, claquete, '', 'entrada', em, id, agora, agora);
+}
+
+/** "Mostrar o código das versões": o sufixo no "Para escalar", nos "Designers do dia", no Montar a pauta e no Hoje,
+    ligado e desligado; sem versão, só o nome; escrito na claquete, uma vez só. */
+async function codigoDasVersoes(navegador, url, db) {
+  const GALA = `Gala das Estrelas ${diaMes(mais(hoje, 3))}`;
+  comRoteiro(db, NOVELA, 'AH');
+  comRoteiro(db, SHOW, 'H');
+  comRoteiro(db, `${GALA} (AH)`, 'AH');
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: 'dark' });
+  const nomes = (l) => textos(l.locator('.coluna-claquete .mono'));
+  const escalar = p.locator('.pauta-para-escalar');
+  const designers = p.locator('.pauta-designers .pauta-finas li > span:last-child');
+  const conferir = async (lista, esperado, onde) => {
+    await p.waitForFunction(([sel, n]) => document.querySelectorAll(sel).length >= n, [lista.sel, 1]);
+    for (const nome of esperado) await lista.l.filter({ hasText: nome }).first().waitFor();
+    const lidos = await textos(lista.l);
+    for (const nome of esperado) assert.ok(lidos.includes(nome), `${onde}: "${nome}" em ${JSON.stringify(lidos)}`);
+  };
+  const naPauta = async (ligado) => {
+    const c = (nome, codigo) => (ligado ? `${nome} (${codigo})` : nome);
+    await p.waitForFunction(([show, l]) => [...document.querySelectorAll('.pauta-para-escalar .coluna-claquete .mono')].some((e) => e.textContent.includes(show)) && !!document.querySelector('.pauta-para-escalar .sufixo-versoes') === l, [SHOW, ligado]);
+    const lidos = await nomes(escalar);
+    for (const nome of [c(SHOW, 'H'), c(GALA, 'AH')]) assert.ok(lidos.includes(nome), `para escalar: "${nome}" em ${JSON.stringify(lidos)}`);
+    await conferir({ sel: '.pauta-designers .pauta-finas li', l: designers }, [c(NOVELA, 'AH')], 'designers do dia');
+  };
+  await escalar.waitFor();
+  await naPauta(true);
+  assert.equal(await escalar.locator('.sufixo-versoes', { hasText: '(H)' }).evaluate((e) => e.getAttribute('data-dica') ?? e.getAttribute('title')), 'hoje, das artes do roteiro');
+  await capturar(p, 'codigo-pauta-ligado');
+  const interruptor = p.getByRole('switch', { name: 'Mostrar o código das versões' });
+  await interruptor.click();
+  await naPauta(false);
+  await interruptor.click();
+  await naPauta(true);
+
+  // o Montar a pauta: "Das Produções", a grade (o mesmo da linha na Pauta) e "Para distribuir"
+  await p.goto(`${url}#/pauta/montar/${hoje}`);
+  const das = p.locator('section[aria-label="Claquetes das Produções"]');
+  await das.locator('.coluna-claquete', { hasText: GALA }).waitFor();
+  assert.ok((await nomes(das)).includes(`${SHOW} (H)`), 'das Produções: o Show com o código');
+  await p.locator('.montar-leitura .sufixo-versoes', { hasText: '(AH)' }).first().waitFor();
+  await das.locator('.coluna-claquete', { hasText: GALA }).locator('.coluna-mais').click();
+  const distribuir = p.locator('section[aria-label="Para distribuir"]');
+  await distribuir.locator('.coluna-claquete', { hasText: GALA }).waitFor();
+  assert.deepEqual(await nomes(distribuir), [`${GALA} (AH)`], 'para distribuir: o código uma vez só');
+  await capturar(p, 'codigo-montar-ligado');
+
+  // o Hoje de quem monta a pauta: o "para escalar" e o que está no rascunho
+  // (o "para escalar" do Hoje só existe na demonstração: o /api/eu passa a dizer que é uma)
+  await ctx.route((u) => u.pathname === '/api/eu', async (r) => {
+    const resposta = await r.fetch();
+    await r.fulfill({ response: resposta, json: { ...(await resposta.json()), demo: { passou: true, pessoas: [] } } });
+  });
+  await p.goto(`${url}#/hoje`);
+  await p.reload();
+  const bloco = p.locator('.hoje-grupo[data-bloco="escalar"]');
+  await bloco.locator('.prod-claquete', { hasText: SHOW }).waitFor();
+  await bloco.locator('.prod-claquete', { hasText: `${SHOW} (H)` }).waitFor();
+  await capturar(p, 'codigo-hoje-ligado');
+  assert.deepEqual(erros, [], 'sem erro na página');
+  await ctx.close();
+}
+
 async function principal() {
   const s = await subir({ env: { CADASTRO_ADMINS: CHEFE } });
   porAsProducoes(s.db);
@@ -212,6 +286,7 @@ async function principal() {
     await quemNaoMonta(navegador, s.url);
     await noCelular(navegador, s.url);
     await noComputador(navegador, s.url, s.api);
+    await codigoDasVersoes(navegador, s.url, s.db);
     console.log('a Pauta sem o Teable: tudo certo');
   } catch (e) {
     falhou = true;

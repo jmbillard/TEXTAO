@@ -2284,7 +2284,8 @@ _Evitar_: migração, corte
 A seção da Pauta da edição em que a Produção fica sem dia, até quem monta a pauta levá-la para o dia e o editor (veja
 **Aprovação do roteiro**). Só quem monta a pauta a vê (#424): as Produções que entraram nos últimos 14 dias, sem as
 arquivadas, que nenhuma linha da pauta casa (o rascunho, o "Para distribuir", os dias publicados e a pauta lida), uma
-por claquete, com a mesma lista "Das Produções" do Montar a pauta. Arrastar (ou o "Pôr em…") para o bloco de um editor
+por claquete, com a mesma lista "Das Produções" do Montar a pauta (o nome com o **sufixo das versões**, das mesmas fontes da
+tela de produções; a que não tem versão fica só com o nome). Arrastar (ou o "Pôr em…") para o bloco de um editor
 do dia aberto põe a claquete no fim da posição dele, só no rascunho (decisão do usuário): a publicação, o histórico e
 o Teams não mudam. Quem monta a pauta a vê no bloco do editor, marcada "no rascunho" (fora da Conta), com a caixinha
 do desfazer "No rascunho · publique no Montar a pauta", que a devolve ao Para escalar; quem não monta vê só o

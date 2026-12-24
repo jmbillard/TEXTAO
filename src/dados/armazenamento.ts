@@ -1685,7 +1685,7 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
 /* ---------- o recriar do card apagado e a Linha do tempo ---------- */
 
 import type { Etapa, PainelDaMeta } from '../modelo/andamento';
-import { type ClaqueteParaEscolher, type DeForaDaPauta, type DiaDaPauta, type FiltroDaPauta, type LeituraDaPauta, type LinhaDaPauta, type SemanaDaPauta, type Turno } from '../modelo/pauta';
+import { type ClaqueteParaEscolher, type ProducaoNaPauta, type DeForaDaPauta, type DiaDaPauta, type FiltroDaPauta, type LeituraDaPauta, type LinhaDaPauta, type SemanaDaPauta, type Turno } from '../modelo/pauta';
 import type { AusenciaMarcada, EdicaoDoDia, LinhaDoBlocoPendencias, PanoramaDoDia, PautaDeAmanha, PessoaDaEquipe, ProximoDoEditor, RoteirosDoRedator, TrabalhoNaEquipe } from '../modelo/hoje';
 import type { EquipeDaEscala, EscalaDaEquipe, MinhaEscala } from '../modelo/minhaEscala';
 import type { DiaDaEscala, PosicaoDaEscala, TurnoDaEscala } from '../modelo/escala';
@@ -2513,6 +2513,8 @@ export const juntarParaDistribuir = (dia: string, texto: string) => naColuna(dia
 export interface ClaquetesDoMontar {
   dia: string;
   claquetes: ClaqueteParaEscolher[];
+  /** as Produções perto do dia: o Montar cruza com elas o que está escrito, para o código das versões */
+  producoesDoDia: ProducaoNaPauta[];
   /** null: o Postgres do Teable não respondeu (o motivo em erroDeFora) */
   deFora: DeForaDaPauta[] | null;
   erroDeFora?: string;

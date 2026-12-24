@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { TituloDaPagina } from './TituloDaPagina';
 import { useAoMudar } from './aoVivo';
-import { SufixoDasVersoes } from './CodigoDasVersoes';
+import { DE_ONDE, SufixoDasVersoes } from './CodigoDasVersoes';
 import { noMontar, desfazerADistribuicao, desfazerAPublicacao, devolverADemanda, distribuirNoDia, escalarNoDia, escolherAClaquete, gravarRascunhoDoDia, jaDistribuida, lerAsClaquetesDoMontar, lerRascunhoDoDia, levarParaAPosicao, marcarAusencia, marcarPendencia, moverADemanda, publicarODia, repetirAEscala, motivoDaClaquete, type ClaquetesDoMontar } from '../dados/armazenamento';
 import { iniciais } from '../dados/cores';
 import { horarioEntendido, horarioNoPadrao, lerDemanda, lerHorario, situacaoNoDia, type DiaDaEscala, type PosicaoDaEscala, type SituacaoNoDia, type TurnoDaEscala } from '../modelo/escala';
@@ -9,10 +9,10 @@ import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { acrescentarDemanda, escalarNa, lugarDaDemanda, moverDemanda, semEscala, tirarDemanda, type ClaqueteDistribuida } from '../modelo/distribuir';
 import type { DemandaParaDistribuir } from '../modelo/ausencias';
 import { useArrastar, type ItemArrastado, type LugarDeSoltar } from './arrastar';
-import { Alca, BuscaNoMontar, ClaquetesDasProducoes, DeForaDoDia, EscolherDestino, ParaDistribuir, SemEscala, SoParaLer, TravaDaClaquete, batemNaBusca, motivoEscrito, useForaDaBusca, type Arraste, type Destino } from './ColunaDaPauta';
+import { Alca, BuscaNoMontar, ClaquetesDasProducoes, DeForaDoDia, EscolherDestino, ParaDistribuir, SemEscala, SoParaLer, TravaDaClaquete, VersoesNoMontar, batemNaBusca, motivoEscrito, useForaDaBusca, type Arraste, type Destino } from './ColunaDaPauta';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { semAcento } from '../modelo/vocabularios';
-import { diaEmSaoPaulo, diaVizinho, infoNoPadrao, type ClaqueteParaEscolher } from '../modelo/pauta';
+import { cruzarComAProducao, diaEmSaoPaulo, diaVizinho, infoNoPadrao, linhaDaPauta, type ClaqueteParaEscolher } from '../modelo/pauta';
 import { CampoDaIlha } from './CampoDaIlha';
 import type { Ilha } from '../modelo/ilhas';
 import { Icone } from './icones';
@@ -24,7 +24,9 @@ import { ColarDaPlanilha, type ColadoParaAplicar } from './ColarDaPlanilha';
 import { LadoALado } from './LadoALado';
 import { DiaVazio, textoDoRepetido } from './DiaVazio';
 import type { DeOndeRepetir } from '../modelo/repetir';
-import { DIAS_DA_SEMANA, partes } from './pecasDaPauta';
+import { DIAS_DA_SEMANA, partes, versoesDaClaqueteNaPauta } from './pecasDaPauta';
+import { MARCA_TODAS, pracasRegistradas, semPracaNoFim } from '../modelo/pracas';
+import { nomeNaTela } from '../modelo/versoesDoRoteiro';
 import { campoDoElemento, MarcasDosOutros, QuemMaisEsta, useSalaDoDia } from './JuntosNoDia';
 import { juntarODia } from '../modelo/juntarODia';
 import type { Pessoa } from '../modelo/tipos';
@@ -462,6 +464,17 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
   }, [diaDosDados, versaoDoDia, aoVivo, pode.pauta]);
   const escolhaDoDia = escolha?.dia === diaDosDados ? escolha : null;
   const claquetesDoDia = escolhaDoDia?.lido ? escolhaDoDia.lido.claquetes.filter((c) => !escolhidas.has(c.chave)) : null;
+  // as versões do que está escrito no dia: o mesmo cruzamento da linha da Pauta com as Produções
+  const producoesDoDia = escolhaDoDia?.lido?.producoesDoDia;
+  const versoesDoTexto = useCallback(
+    (texto: string) => {
+      const linha = linhaDaPauta({ id: '', claquete: texto, data: diaDosDados });
+      if (!linha) return { lista: [], de: null };
+      const pracas = pracasRegistradas();
+      return versoesDaClaqueteNaPauta(cruzarComAProducao([linha], producoesDoDia ?? [], (chave) => semPracaNoFim(chave, pracas, [MARCA_TODAS]))[0]);
+    },
+    [diaDosDados, producoesDoDia],
+  );
   /**
    * Escolhe a claquete das Produções: em "Para distribuir" ou, com `posicao`, direto nela (antes de `antesDe`). A tela
    * mostra já, com o id que o servidor vai guardar, e a tira da lista; o servidor confere que ela casa.
@@ -709,6 +722,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
   return (
     <BuscaNoMontar.Provider value={termo}>
     <TravaDaClaquete.Provider value={trava}>
+    <VersoesNoMontar.Provider value={versoesDoTexto}>
     <div className="pagina pauta montar-pauta">
       {/* a barra do topo do app (#209), a de todas as telas, com a lupa; sem ela, a volta para a Pauta */}
       {topo ?? (
@@ -870,7 +884,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
             <CaixinhaDoDesfazer
               caixinha={
                 movida && movida.dia === atual.dia
-                  ? { id: movida.vez, texto: <><b className="mono">{movida.texto}</b> foi para {movida.para}</>, desfazer: desfazerAMovida, fechar: () => setMovida(null) }
+                  ? { id: movida.vez, texto: <><b className="mono">{nomeNaTela(movida.texto)}<SufixoDaDemanda texto={movida.texto} /></b> foi para {movida.para}</>, desfazer: desfazerAMovida, fechar: () => setMovida(null) }
                   : distribuicao?.caixinha && distribuicao.dia === atual.dia
                     ? {
                         id: `distribuicao-${distribuicao.vez ?? distribuicao.dia}`,
@@ -900,6 +914,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
         )}
       </main>
     </div>
+    </VersoesNoMontar.Provider>
     </TravaDaClaquete.Provider>
     </BuscaNoMontar.Provider>
   );
@@ -1225,12 +1240,12 @@ function LinhaDaClaquete({ posicao, id, texto, dia, motivo, travada, chegou, mai
           <span className="montar-data">
             {l.atracao} · {DIAS_DA_SEMANA[partes(l.data).semana]} {partes(l.data).dia}/{partes(l.data).mes + 1}
             {/* o código das versões colado no fim do que o PROMeiro entendeu, se a pessoa liga (#152) */}
-            <SufixoDasVersoes versoes={l.versoes} de="da claquete" />
+            <SufixoDaDemanda texto={texto} />
           </span>
         ) : (
           <>
             <span className="montar-alerta">sem data</span>
-            {l.tipo === 'claquete' && <SufixoDasVersoes versoes={l.versoes} de="da claquete" />}
+            {l.tipo === 'claquete' && <SufixoDaDemanda texto={texto} />}
           </>
         )}
         {travada ? (
@@ -1399,3 +1414,9 @@ function CampoDoEditor({ p, posicoes, turnos, editores, mudar, depois, soLer = f
   );
 }
 
+
+/** O código das versões da claquete escrita na grade: o da linha dela na Pauta. */
+function SufixoDaDemanda({ texto }: { texto: string }) {
+  const { lista, de } = useContext(VersoesNoMontar)(texto);
+  return <SufixoDasVersoes versoes={lista} de={de && de !== 'planilha' ? DE_ONDE[de] : 'da claquete'} />;
+}

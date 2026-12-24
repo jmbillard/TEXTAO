@@ -31,7 +31,8 @@ import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { CargaNaBarra } from './GruposDasProducoes';
 import type { FiltrosDasProducoes } from '../modelo/filmesEVts';
 import { EtiquetaMudou } from './ConversaDoCard';
-import { NomeDaClaquete } from './Apelido';
+import { NomeDaClaquete, versoesDaClaqueteParaEscolher } from './Apelido';
+import type { VersoesDaChamada } from '../modelo/versoesDoRoteiro';
 import { useTomDasEtiquetas } from './Etiquetas';
 import { apelidoDaProducao, apelidoDoRoteiro, useApelidos } from '../dados/apelidos';
 import { BotaoNovoRoteiro } from './MeusRoteiros';
@@ -414,13 +415,13 @@ function ResumoNoHoje({ id, titulo, estado, etiqueta, children, botao }: { id: s
 }
 
 /** As claquetes de um resumo, numa linha: as duas primeiras e quantas mais. */
-function ClaquetesDoResumo({ nomes }: { nomes: readonly string[] }) {
+function ClaquetesDoResumo({ nomes, versoesDe }: { nomes: readonly string[]; versoesDe?: (nome: string) => VersoesDaChamada | undefined }) {
   if (!nomes.length) return null;
   return (
     <span className="hoje-resumo-claquetes">
       {nomes.slice(0, 2).map((n, i) => (
         <span key={i} className="prod-claquete">
-          <NomeDaClaquete nome={n} />
+          <NomeDaClaquete nome={n} versoes={versoesDe?.(n)} />
         </span>
       ))}
       {nomes.length > 2 && <span className="hoje-chegou">e mais {nomes.length - 2}</span>}
@@ -1106,7 +1107,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
                     l.k === 'claquete' ? (
                       <ResumoNoHoje
                         id={`escalar-${l.c.chave}`}
-                        titulo={<span className="prod-claquete"><NomeDaClaquete nome={l.c.claquete} /></span>}
+                        titulo={<span className="prod-claquete"><NomeDaClaquete nome={l.c.claquete} versoes={versoesDaClaqueteParaEscolher(l.c)} /></span>}
                         estado={l.c.etapa}
                         botao={destinos.length > 0 && <EscolherDestino className="mover-menu" soIcone titulo={`Pôr ${l.c.claquete} em…`} destinos={destinos} escolher={(v) => porEm(l.c, v)} />}
                       >
@@ -1125,7 +1126,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
                         <span className="hoje-resumo-n">
                           <NumeroQueConta valor={l.claquetes.length} um="esperando publicar" varios="esperando publicar" />
                         </span>
-                        <ClaquetesDoResumo nomes={l.claquetes} />
+                        <ClaquetesDoResumo nomes={l.claquetes} versoesDe={(n) => paraEscalar.versoesNoRascunho(l.dia, n)} />
                       </ResumoNoHoje>
                     )
                   }

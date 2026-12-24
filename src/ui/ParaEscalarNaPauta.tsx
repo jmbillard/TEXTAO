@@ -8,7 +8,7 @@ import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { semAcento } from '../modelo/vocabularios';
 import { lerLugar, soltaNoEditor, useArrastar, type ItemArrastado, type LugarDeSoltar } from './arrastar';
 import { BuscaNoMontar, ClaquetesDasProducoes, type Destino } from './ColunaDaPauta';
-import { diaEscrito, useReleitura } from './pecasDaPauta';
+import { diaEscrito, useReleitura, versoesDaClaqueteNaPauta } from './pecasDaPauta';
 import './montarPauta.css';
 
 /* "Para escalar" na Pauta da edição (#424, ADR 0013): as Produções sem dia, só para quem monta a pauta. É a mesma lista
@@ -151,7 +151,14 @@ export function useParaEscalarNoHoje(hoje: string, ligado: boolean) {
   const escalar = useParaEscalar(lerPauta, ligado);
   const destinos = useMemo(() => (pauta ? destinosDoDia(hoje, pauta.linhas, pauta.escala, pauta.escalados) : []), [pauta, hoje]);
   const noRascunho = useMemo(() => (pauta ? noRascunhoPorDia(pauta.linhas, hoje) : []), [pauta, hoje]);
-  return { ...escalar, destinos, noRascunho };
+  const versoesNoRascunho = useCallback(
+    (dia: string, claquete: string) => {
+      const linha = pauta?.linhas.find((l) => l.noRascunho && l.dia === dia && l.texto === claquete);
+      return linha && versoesDaClaqueteNaPauta(linha);
+    },
+    [pauta],
+  );
+  return { ...escalar, destinos, noRascunho, versoesNoRascunho };
 }
 
 export function ParaEscalarNaPauta({ dia, linhas, escala, escalados, busca, reler, children }: Props) {

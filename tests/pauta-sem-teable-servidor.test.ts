@@ -163,6 +163,20 @@ describe('"para escalar" na Pauta (#424)', () => {
     expect((await lia('/api/pauta/para-escalar')).status).toBe(403);
   });
 
+  it('cada claquete leva as versões lidas do roteiro dela, no "para escalar" e no Montar a pauta (o código das versões)', async () => {
+    const { db, chefe } = await subir();
+    const [producao] = porProducoes(db, [SHOW], { perto: hoje });
+    const lidas = [{ codigo: 'H', rotulo: 'hoje', conhecida: true }];
+    db.prepare('INSERT INTO roteiros (id, meta, doc, versoes_lidas, n_artes, publico, dono_email, dono_nome, criado_em, atualizado_em) VALUES (?, ?, ?, ?, 0, 0, ?, ?, ?, ?)').run('rot-h', JSON.stringify({ claquete: SHOW }), '{}', JSON.stringify(lidas), CHEFE, 'Chefe', `${hoje}T12:00:00Z`, `${hoje}T12:00:00Z`);
+    db.prepare('UPDATE producoes SET roteiro_id = ? WHERE id = ?').run('rot-h', producao);
+    type ComVersoes = { claquetes: { versoesLidas: unknown; comApelido: string; planilha?: string }[] };
+    const paraEscalar = (await (await chefe('/api/pauta/para-escalar')).json()) as ComVersoes;
+    expect(paraEscalar.claquetes[0]).toMatchObject({ versoesLidas: lidas, comApelido: producao });
+    const montar = (await (await chefe(`/api/montar-pauta/claquetes?dia=${AMANHA}`)).json()) as ComVersoes & { producoesDoDia: { id: string; versoesLidas?: unknown }[] };
+    expect(montar.claquetes[0]).toMatchObject({ versoesLidas: lidas, comApelido: producao });
+    expect(montar.producoesDoDia.find((p) => p.id === producao)).toMatchObject({ versoesLidas: lidas });
+  });
+
   it('levar para o dia publicado grava só no rascunho: a publicação e o histórico ficam; a Pauta mostra "no rascunho" só a quem monta', async () => {
     const { db, chefe, lia } = await subir();
     porProducoes(db, [NOVELA, SHOW], { perto: hoje });

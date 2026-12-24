@@ -15,6 +15,7 @@ import { contaDasArtes } from './alteracoes.ts';
 import type { Etapa } from './producao.ts';
 import { chaveDaClaquete, chaveDaClaqueteNoPadrao, lerDataDaClaquete } from './vocabularios.ts';
 import { lerOCodigoNoFim } from './estruturaDaClaquete.ts';
+import { reconhecerPraca } from './pracas.ts';
 import { codigosRegistrados, ehCodigoDeVersao, lerCodigoDeVersao, letraDoPadrao, ORDEM_DAS_VERSOES, significadoDe, type CodigoDeVersao } from './codigosDeVersao.ts';
 
 export type TipoDaLinha = 'claquete' | 'tarefa' | 'aviso' | 'info';
@@ -755,6 +756,17 @@ export function soAsQueCasam(linhas: readonly LinhaDaPauta[]): { linhas: LinhaDa
   return { linhas: ficam, deFora };
 }
 
+/**
+ * A Produção da claquete da Pauta (a do card aberto, #233): a da praça escrita no fim da claquete (antes do código) ou
+ * a que a regra das praças reconhece; sem praça, a primeira pela praça. null sem Produção.
+ */
+export function producaoDaLinha(texto: string, producoes: readonly { id: string; praca: string }[]): string | null {
+  const ordem = [...producoes].sort((a, b) => a.praca.localeCompare(b.praca));
+  const semCodigo = texto.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase();
+  const daPraca = ordem.find((p) => p.praca && semCodigo.endsWith(` ${p.praca.toUpperCase()}`))?.praca ?? reconhecerPraca(texto);
+  return (ordem.find((p) => daPraca && p.praca === daPraca) ?? ordem[0])?.id ?? null;
+}
+
 /** Uma claquete que a coordenação pode pôr no Montar a pauta (#199): a de uma Produção, perto do dia. */
 export interface ClaqueteParaEscolher {
   /** a claquete como a Produção a tem (a que entrou por último) */
@@ -769,6 +781,12 @@ export interface ClaqueteParaEscolher {
   entradaEm: string | null;
   /** as Produções da claquete */
   producoes: string[];
+  /** as versões lidas do roteiro, como a linha da pauta: a primeira Produção que diz alguma; vazia sem roteiro */
+  versoesLidas: Versao[];
+  /** a Produção cuja Claquete dá o apelido e as versões à mão (a da praça da claquete, `producaoDaLinha`) */
+  comApelido: string;
+  /** a claquete como a planilha da edição a escreve (#334); o servidor põe, quando a pauta a conhece */
+  planilha?: string;
 }
 
 /**
@@ -791,7 +809,7 @@ export function claquetesParaEscolher(producoes: readonly ProducaoNaPauta[], dia
     if (ps.some((p) => noDia.has(p.id))) continue;
     const ultima = [...ps].sort((a, b) => (b.entradaEm ?? '').localeCompare(a.entradaEm ?? ''))[0];
     const resumo = resumoDaProducao(ps)!;
-    lista.push({ claquete: ultima.claquete, chave, pracas: [...resumo.pracas].sort(), etapa: resumo.etapa, noTrello: ps.some((p) => comCard.has(p.id)), entradaEm: ultima.entradaEm, producoes: ps.map((p) => p.id) });
+    lista.push({ claquete: ultima.claquete, chave, pracas: [...resumo.pracas].sort(), etapa: resumo.etapa, noTrello: ps.some((p) => comCard.has(p.id)), entradaEm: ultima.entradaEm, producoes: ps.map((p) => p.id), versoesLidas: ps.map((p) => p.versoesLidas ?? []).find((v) => v.length) ?? [], comApelido: producaoDaLinha(ultima.claquete, ps)! });
   }
   // a da data mais perto do dia primeiro (a claquete de amanhã antes da do mês que vem); sem data, depois; no empate, a
   // que entrou por último
