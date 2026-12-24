@@ -130,9 +130,9 @@ export function resumoDasAtracoes(a: EstadoDasAtracoes): ResumoDaPagina {
 }
 
 /** A área de cada pasta, como a ficha mostra. */
-const PASTAS: { id: PastaDaArea; nome: string; de: string; formula: string }[] = [
-  { id: 'projeto', nome: 'Projeto', de: 'do design', formula: 'projeto_win' },
-  { id: 'output', nome: 'Output', de: 'do design e da edição', formula: 'output_win' },
+const PASTAS: { id: PastaDaArea; nome: string; formula: string }[] = [
+  { id: 'projeto', nome: 'Projeto', formula: 'projeto_win' },
+  { id: 'output', nome: 'Output', formula: 'output_win' },
 ];
 
 /** O caminho de uma pasta da atração (a fórmula do Teable): a de nome igual, ou a que começa pela área. */
@@ -966,7 +966,6 @@ function PastaDaFicha({ pasta, a, campos, salvar, contexto, referencias }: { pas
     <div className="cfg-atr-pasta-bloco" data-pasta={pasta.id}>
       <div className="cfg-atr-pasta-topo">
         <b>{pasta.nome}</b>
-        <span>{pasta.de}</span>
       </div>
       {caminho ? (
         <div className="cda-caminho cfg-atr-caminho">
@@ -993,7 +992,6 @@ function SubpastasDaFicha({ a, contexto, referencias, mudar }: { a: AtracaoCadas
     <div className="cfg-atr-pasta-bloco" data-pasta="subpastas">
       <div className="cfg-atr-pasta-topo">
         <b>Subpastas da saída</b>
-        <span>embaixo do output; cada card pode ajustar</span>
       </div>
       {!c.subpastas.length && !mudar && <p className="cfg-nota">sem subpastas</p>}
       <SubpastasEditaveis subpastas={a.subpastas ?? []} mostradas={c.subpastas} gravar={mudar} referencias={referenciasSobABase(c.saida.texto, referencias)} contexto={contexto} />
@@ -1216,9 +1214,7 @@ export function FichaDaAtracao({
       )}
 
       <div className="campo-cad cfg-atr-pastas-ficha">
-        <span>
-          Pastas por área <small>· cada área muda só a sua</small>
-        </span>
+        <span>Pastas por área</span>
         {PASTAS.map((p) => (
           <PastaDaFicha
             key={p.id}
@@ -1234,7 +1230,6 @@ export function FichaDaAtracao({
         <div className="cfg-atr-pasta-bloco" data-pasta="edicao">
           <div className="cfg-atr-pasta-topo">
             <b>Edição · as bases</b>
-            <span>da edição; o design acessa</span>
           </div>
           <BasesDaEdicao praca={praca} atracao={a.nome} categoria={a.categoria} claquete={exemplo} trocarPraca={setPraca} exemplo />
           <p className="cfg-nota">
