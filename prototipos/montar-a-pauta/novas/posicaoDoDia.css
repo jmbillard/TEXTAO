@@ -28,7 +28,7 @@
 .pr-mexe.pr-arrasta { padding-left: 4px; cursor: grab; }
 .pr-mexe-topo { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 30px; }
 .pr-mexe-topo > [class*='arrasto-alca'] { flex: none; }
-.pr-mexe-nome { flex: 1 1 auto; min-width: 0; padding: 4px 0; border-radius: 4px; font: 500 12.5px/1.4 var(--mono); color: var(--tinta); overflow-wrap: anywhere; }
+.pr-mexe-nome { flex: 1 1 auto; min-width: 0; padding: 4px 0; border-radius: 4px; font: 600 12.5px/1.4 var(--mono); color: var(--tinta); overflow-wrap: anywhere; }
 .pr-mexe-acoes { flex: none; display: inline-flex; align-items: center; gap: 2px; font-size: 12px; }
 .pr-mexe-acoes > button { font-size: 12px; color: var(--tinta3); white-space: nowrap; }
 .pr-mover [class*='escolha-no-balao'] { justify-content: center; width: 30px; height: 30px; padding: 0; border-radius: 8px; background: transparent; color: var(--tinta2); }

@@ -1,6 +1,6 @@
-/* A coluna do Montar a pauta: "Para distribuir", "Em produção", "Sem escala", "Ausentes" e "De fora", os cinco no mesmo
-   cartão dos turnos (a mesma cabeça, o mesmo recuo e os itens separados por um fio). A claquete é uma peça só nas duas
-   listas, e a pessoa é a pílula do app. A lógica de cada grupo é a de src/ui/ColunaDaPauta.tsx. */
+/* A coluna do Montar a pauta: "Para distribuir", "Em produção", "Sem escala", "Ausentes" e "De fora", os cinco na caixa de
+   hoje (o rótulo com a conta e um card por item). A claquete é o card de `ClaquetesDasProducoes` nas duas listas, e a
+   pessoa é a pílula do app. A lógica de cada grupo é a de src/ui/ColunaDaPauta.tsx. */
 import { useContext, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { pecaNova } from '../../base/PecaNova';
 import { lerAusencias, motivoDaClaquete } from '../../../src/dados/armazenamento';
@@ -13,7 +13,7 @@ import type { ItemArrastado } from '../../../src/ui/arrastar';
 import { AusenciasDoDia } from '../../../src/ui/AusenciasDaPauta';
 import { Alca, BuscaNoMontar, EscolherDestino, SoParaLer, TravaDaClaquete, type Arraste, type Destino } from '../../../src/ui/ColunaDaPauta';
 import { Icone } from '../../../src/ui/icones';
-import { BolinhaDeEstado, Conta, NadaNaBusca } from '../../../src/ui/pecas';
+import { BolinhaDeEstado, NadaNaBusca } from '../../../src/ui/pecas';
 import { Vagas } from '../../../src/ui/vagas';
 import { PessoaDaPauta } from './PecasDaPauta';
 import './colunaDoDia.css';
@@ -23,11 +23,17 @@ export type DaProducao = Pick<ClaqueteParaEscolher, 'etapa' | 'pracas' | 'noTrel
 
 function Grupo({ titulo, rotulo = titulo, n, acao, dica, recebe, solta, className = '', children }: { titulo: string; rotulo?: string; n: number | null; acao?: ReactNode; dica?: string; recebe?: 'indo' | 'sobre'; solta?: string; className?: string; children?: ReactNode }) {
   return (
-    <section className={`pr-cartao pr-grupo ${className}`.trim()} aria-label={rotulo} data-solta={solta} data-recebe={recebe}>
-      <header className="pr-cartao-cabeca" title={dica}>
-        <h3 className="pr-cartao-titulo">{titulo}</h3>
-        {n !== null && <Conta n={n} rotulo={`${n} em ${titulo}`} />}
-        <span className="pr-cartao-acao">{acao}</span>
+    <section className={`coluna-caixa pr-grupo ${className}`.trim()} aria-label={rotulo} data-solta={solta} data-recebe={recebe}>
+      <header className="pr-grupo-cabeca" title={dica}>
+        <h2 className="coluna-rotulo">
+          {titulo}{' '}
+          {n !== null && (
+            <span className="coluna-n">
+              <span className="algarismos">{n}</span>
+            </span>
+          )}
+        </h2>
+        {acao}
       </header>
       {children}
     </section>
@@ -43,23 +49,19 @@ function ClaqueteDaColuna({ id, tipo, nome, producao, deQuem, semData, travada, 
   const fora = !!termo && !semAcento(nome).includes(termo) && tipo === 'lista';
   const indo = arraste.arrastado?.tipo === tipo && arraste.arrastado.id === id;
   return (
-    <div className={`pr-linha pr-claquete-linha${travada ? ' pr-travada' : ''}${indo ? ' pr-indo' : ''}${fora ? ' fora-da-busca' : ''}`} data-id={id} onPointerDown={travada ? undefined : arraste.iniciar({ tipo, id })}>
+    <div className={`coluna-claquete coluna-producao${travada ? ' travada' : ''}${indo ? ' indo' : ''}${fora ? ' fora-da-busca' : ''}`} data-id={id} onPointerDown={travada ? undefined : arraste.iniciar({ tipo, id })}>
       {!travada && <Alca />}
-      <span className="pr-linha-corpo">
-        <span className="pr-linha-nome">{nome}</span>
-        <span className="pr-linha-nota">
+      {!travada && <EscolherDestino className="mover-menu" soIcone titulo={titulo} destinos={destinos} escolher={levar} />}
+      <span className="coluna-claquete-corpo">
+        <span className="mono">{nome}</span>
+        <span className="coluna-leitura coluna-etapa pr-etapa">
           {producao && <BolinhaDeEstado estado={producao.etapa} />}
           <span>{[producao && ROTULO_DA_ETAPA_NA_PAUTA[producao.etapa], producao?.pracas.join(', '), producao?.noTrello && 'no Trello', deQuem && `era de ${primeiroNome(deQuem)}`].filter(Boolean).join(' · ')}</span>
           {semData && <span className="montar-alerta">sem data</span>}
         </span>
         {travada && <SoParaLer motivo={travada} />}
       </span>
-      {!travada && (
-        <span className="pr-linha-acoes">
-          <EscolherDestino className="pr-mover" soIcone titulo={titulo} destinos={destinos} escolher={levar} />
-          {acao}
-        </span>
-      )}
+      {!travada && acao}
     </div>
   );
 }
@@ -92,7 +94,7 @@ export const ParaDistribuirNovo = pecaNova('para distribuir', function ParaDistr
         </button>
       }
     >
-      <ul className="pr-itens">
+      <ul className="coluna-itens">
         <Vagas como="li" itens={itens} chave={(d) => d.id}>
           {(d) => {
             const l = lerDemanda(d.texto, dia);
@@ -111,7 +113,7 @@ export const ParaDistribuirNovo = pecaNova('para distribuir', function ParaDistr
                 titulo={`Mover ${d.texto} para…`}
                 levar={(v) => mover(d.id, v)}
                 acao={
-                  <button type="button" className="botao-icone pequeno" title={d.deQuem ? 'Já distribuí' : 'Tirar de Para distribuir'} aria-label={nome} onClick={() => tirar(d.id)}>
+                  <button type="button" className="botao-icone pequeno coluna-mais" title={d.deQuem ? 'Já distribuí' : 'Tirar de Para distribuir'} aria-label={nome} onClick={() => tirar(d.id)}>
                     <Icone nome="fechar" tam={13} />
                   </button>
                 }
@@ -135,12 +137,12 @@ export const EmProducao = pecaNova('em produção', function EmProducao({ claque
   return (
     <Grupo titulo="Em produção" n={claquetes?.length ?? null} dica="As claquetes das Produções que entraram perto do dia">
       {erro && (
-        <p className="pr-grupo-texto aus-erro" role="alert">
+        <p className="aus-erro" role="alert">
           {erro}
         </p>
       )}
-      {!!termo && !!claquetes?.length && !batem.length && <NadaNaBusca termo={termo} className="pr-grupo-texto" />}
-      <ul className="pr-itens">
+      {!!termo && !!claquetes?.length && !batem.length && <NadaNaBusca termo={termo} className="coluna-ninguem" />}
+      <ul className="coluna-itens">
         <Vagas como="li" itens={vistas} chave={(c) => c.chave}>
           {(c) => (
             <ClaqueteDaColuna
@@ -154,8 +156,8 @@ export const EmProducao = pecaNova('em produção', function EmProducao({ claque
               titulo={`Pôr ${c.claquete} em…`}
               levar={(v) => porEm(c, v)}
               acao={
-                <button type="button" className="botao-icone pequeno" title="Pôr em Para distribuir" aria-label={`Pôr ${c.claquete} em Para distribuir`} onClick={() => escolher(c)}>
-                  <Icone nome="mais" tam={14} />
+                <button type="button" className="botao-icone pequeno coluna-mais" title="Pôr em Para distribuir" aria-label={`Pôr ${c.claquete} em Para distribuir`} onClick={() => escolher(c)}>
+                  +
                 </button>
               }
             />
@@ -163,8 +165,8 @@ export const EmProducao = pecaNova('em produção', function EmProducao({ claque
         </Vagas>
       </ul>
       {!termo && batem.length > NA_LISTA && (
-        <button type="button" className="botao-texto pr-grupo-texto" aria-expanded={todas} onClick={() => setTodas((x) => !x)}>
-          {todas ? 'mostrar menos' : 'mostrar todas'}
+        <button type="button" className="botao-texto coluna-todas" aria-expanded={todas} onClick={() => setTodas((x) => !x)}>
+          {todas ? 'mostrar menos' : `mostrar todas (${batem.length})`}
         </button>
       )}
     </Grupo>
@@ -182,16 +184,14 @@ const pelaPilula = (iniciar: (e: PointerEvent<HTMLElement>) => void) => (e: Poin
 export const SemEscalaNovo = pecaNova('sem escala', function SemEscalaNovo({ pessoas, xaras, destinos, escalar, arraste: { iniciar, arrastado } }: { pessoas: readonly string[] | null; xaras: ReadonlySet<string>; destinos: readonly Destino[]; escalar?: (editor: string, destino: string) => void; arraste: Arraste }) {
   return (
     <Grupo titulo="Sem escala" n={pessoas?.length ?? null}>
-      <ul className="pr-pessoas">
+      <ul className="coluna-itens">
         <Vagas como="li" itens={pessoas ?? []} chave={(nome) => nome}>
           {(nome) => (
-            <div className={`pr-linha pr-pessoa-linha${arrastado?.tipo === 'pessoa' && arrastado.id === nome ? ' pr-indo' : ''}`} data-pessoa={nome} onPointerDown={escalar ? pelaPilula(iniciar({ tipo: 'pessoa', id: nome } satisfies ItemArrastado)) : undefined}>
+            <div className={`coluna-pessoa pr-com-menu${arrastado?.tipo === 'pessoa' && arrastado.id === nome ? ' indo' : ''}`} data-pessoa={nome} onPointerDown={escalar ? pelaPilula(iniciar({ tipo: 'pessoa', id: nome } satisfies ItemArrastado)) : undefined}>
               {escalar && <Alca />}
               <PessoaDaPauta nome={nome} papel="Editor · sem escala no dia" xara={xaras.has(primeiroNome(nome))} />
               {escalar && (
-                <span className="pr-linha-acoes">
-                  <EscolherDestino className="pr-mover" soIcone titulo={`Escalar ${nome} na…`} destinos={destinos} escolher={(v) => escalar(nome, v)} />
-                </span>
+                <EscolherDestino className="mover-menu" soIcone titulo={`Escalar ${nome} na…`} destinos={destinos} escolher={(v) => escalar(nome, v)} />
               )}
             </div>
           )}
@@ -224,10 +224,10 @@ export const AusentesNovo = pecaNova('ausentes', function AusentesNovo({ dia, tu
   }, [dia, releitura, vez]);
   return (
     <Grupo titulo="Ausentes" n={fora?.length ?? null} className="pr-ausentes">
-      <ul className="pr-pessoas">
+      <ul className="coluna-itens">
         <Vagas como="li" itens={fora ?? []} chave={(a) => a.id}>
           {(a) => (
-            <div className="pr-linha pr-pessoa-linha">
+            <div className="coluna-pessoa pr-parada">
               <PessoaDaPauta nome={a.editor} papel={['Editor', motivoDaAusencia(a), a.observacao].filter(Boolean).join(' · ')} xara={xaras.has(primeiroNome(a.editor))} />
               <span className="pr-ausente-motivo" title={a.observacao || undefined}>{motivoDaAusencia(a)}</span>
             </div>
@@ -256,14 +256,14 @@ export const DeForaNovo = pecaNova('de fora', function DeForaNovo({ deFora, erro
         )
       }
     >
-      {erro && <p className="pr-grupo-texto aus-erro">Não li o Teable deste dia: {erro}</p>}
-      <ul className="pr-itens">
+      {erro && <p className="aus-erro">Não li o Teable deste dia: {erro}</p>}
+      <ul className="coluna-itens">
         <Vagas como="li" itens={aberta ? itens : []} chave={(d) => d.id}>
           {(d) => (
-            <div className="pr-linha pr-claquete-linha">
-              <span className="pr-linha-corpo">
-                <span className="pr-linha-nome">{d.texto}</span>
-                <span className="pr-linha-nota">{[d.tipo === 'tarefa' ? 'tarefa' : 'sem Produção', ...(d.editor ? [] : ['sem editor']), ...d.infos].join(' · ')}</span>
+            <div className="coluna-claquete pr-parada">
+              <span className="coluna-claquete-corpo">
+                <span className="mono">{d.texto}</span>
+                <span className="coluna-leitura">{[d.tipo === 'tarefa' ? 'tarefa' : 'sem Produção', ...(d.editor ? [] : ['sem editor']), ...d.infos].join(' · ')}</span>
               </span>
               {d.editor && <PessoaDaPauta nome={d.editor} papel="Editor · no Teable" />}
             </div>

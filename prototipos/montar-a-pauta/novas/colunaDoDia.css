@@ -1,42 +1,34 @@
-/* A coluna do Montar a pauta. As medidas são as do cartão dos turnos (pecasDaPauta.css): o que se arrasta tem a alça no
-   recuo, e o texto começa na vertical do título. */
+/* A coluna do Montar a pauta: a caixa, o rótulo e os cards são os de hoje (montarPauta.css). Aqui fica só o que os cinco
+   grupos têm a mais: a ação na linha do rótulo e a pílula da pessoa no card. */
 .pr-grupo { flex: none; transition: background-color var(--rapido) var(--suave); }
-.pr-grupo[data-recebe='indo'] { background: color-mix(in srgb, var(--ultra-suave) 25%, var(--cartao)); }
+.pr-grupo[data-recebe='indo'] { background: color-mix(in srgb, var(--ultra-suave) 35%, var(--papel)); }
 .pr-grupo[data-recebe='sobre'] { background: color-mix(in srgb, var(--ultra-suave) 70%, var(--cartao)); }
-.pr-grupo [class*='pr-cartao-acao'] > [class='botao'] { height: 30px; min-height: 0; padding: 0 12px; font-size: 13px; }
-.pr-grupo-texto { margin: 0; padding: 10px var(--pr-recuo); border-top: 1px solid var(--regua); font-size: 13px; text-align: left; }
-.pr-grupo > button.pr-grupo-texto { display: block; width: 100%; border-radius: 0; }
+/* a ação cabe na linha do rótulo: a altura da caixa não depende dela */
+.pr-grupo-cabeca { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 18px; }
+.pr-grupo-cabeca > [class~='coluna-rotulo'] { white-space: nowrap; }
+.pr-grupo-cabeca > button { position: relative; flex: none; font-size: 12px; }
+.pr-grupo-cabeca > [class='botao'] { height: 26px; min-height: 0; padding: 0 10px; border-radius: 8px; }
+.pr-etapa { flex-wrap: nowrap; align-items: flex-start; }
+.pr-etapa > [class~='bolinha-estado'] { flex: none; margin-top: 4px; }
 
-/* o fantasma do arrastar é uma cópia da linha: a posição dele é a do app */
-.pr-linha:not([class*='arrasto-fantasma']) { position: relative; }
-.pr-linha { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 0 8px 0 var(--pr-recuo); }
-.pr-linha:has(> [class*='arrasto-alca']) { cursor: grab; user-select: none; -webkit-user-select: none; }
-.pr-linha > [class*='arrasto-alca'] { position: absolute; left: 1px; top: 50%; transform: translateY(-50%); }
-.pr-linha-corpo { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
-.pr-linha-acoes { flex: none; display: inline-flex; align-items: center; margin-left: auto; }
-.pr-linha-acoes > button { width: 28px; height: 28px; color: var(--tinta2); }
-.pr-claquete-linha { padding-top: 8px; padding-bottom: 8px; transition: opacity var(--medio) var(--suave); }
-.pr-claquete-linha[class*='fora-da-busca'] { opacity: 0.3; }
-.pr-linha-nome { font: 500 12.5px/1.4 var(--mono); color: var(--tinta); overflow-wrap: anywhere; }
-.pr-linha-nota { display: flex; align-items: baseline; gap: 6px; min-height: 16px; font: 400 12px/16px var(--sans); color: var(--tinta3); overflow-wrap: anywhere; }
-.pr-linha-nota > i { flex: none; transform: translateY(-1.5px); }
+.pr-grupo > ul > li [class~='coluna-pessoa'] { min-height: 38px; padding-block: 3px; }
+.pr-com-menu { padding-right: 44px; }
+.pr-parada { padding-left: 10px; cursor: default; }
+.pr-ausente-motivo { flex: 1; min-width: 0; font: 400 12px/1.3 var(--sans); color: var(--tinta3); text-align: right; overflow-wrap: anywhere; }
 
-.pr-pessoas { margin: 0; padding: 0; list-style: none; }
-.pr-pessoas:not(:empty) { padding-bottom: 8px; }
-.pr-pessoa-linha { min-height: 34px; }
-.pr-ausente-motivo { margin-left: auto; padding-right: 8px; font: 400 12.5px/1.3 var(--sans); color: var(--tinta3); text-align: right; }
-
-/* do `AusenciasDoDia` ficam o "+ marcar ausência" (na cabeça, como o "+ posição" dos turnos), os avisos e o diálogo */
+/* do `AusenciasDoDia` ficam o "+ marcar ausência" (na linha do rótulo), os avisos e o diálogo */
 .pr-ausentes { position: relative; }
-.pr-ausentes > [class*='aus-painel'] { gap: 0; padding: 0; border: 0; background: none; }
+.pr-ausentes > [class*='aus-painel'] { gap: 0; margin-top: -8px; padding: 0; border: 0; background: none; }
 .pr-ausentes > [class*='aus-painel'] > :is(h2, [class='aus-ausentes'], [class*='coluna-ninguem']) { display: none; }
-.pr-ausentes > [class*='aus-painel'] > [class*='aus-marcar'] { position: absolute; top: 8px; right: var(--pr-recuo); height: 30px; font-size: 13px; }
-.pr-ausentes > [class*='aus-painel'] > :is(p, [class*='aus-oferta']) { margin: 0 var(--pr-recuo) 12px; }
+.pr-ausentes > [class*='aus-painel'] > [class*='aus-marcar'] { position: absolute; top: 10px; right: 12px; height: 18px; min-height: 0; padding-block: 0; font-size: 12px; line-height: 18px; }
+.pr-ausentes > [class*='aus-painel'] > :is(p, [class*='aus-oferta']) { margin: 8px 0 0; }
 
 @media (pointer: coarse) {
-  /* a alça continua no recuo, para o texto não sair da vertical do título; a área do dedo passa por cima do começo dele */
-  .pr-linha > [class*='arrasto-alca'] { left: 1px; z-index: 1; width: 36px; font-size: 13px; line-height: 44px; text-align: left; }
-  .pr-linha-acoes > button { width: 40px; height: 40px; }
-  .pr-pessoa-linha { min-height: 40px; }
+  /* a área do dedo passa do desenho: o rótulo e os cards não crescem */
+  .pr-grupo-cabeca, .pr-ausentes > [class*='aus-painel'] > [class*='aus-marcar'] { height: 28px; line-height: 28px; }
+  .pr-grupo-cabeca > [class='botao'] { height: 32px; }
+  .pr-grupo-cabeca > button::after, .pr-ausentes > [class*='aus-painel'] > [class*='aus-marcar']::after { content: ''; position: absolute; inset: -8px; }
+  .pr-grupo [class~='coluna-mais'] { right: 0; width: 36px; height: 44px; }
+  .pr-grupo [class~='coluna-producao'] > [class~='mover-menu'] { right: 32px; }
+  .pr-grupo > ul > li [class~='coluna-pessoa'] { min-height: 44px; }
 }
-@media (pointer: coarse) { .pr-montar .pr-cartao-cabeca { min-height: 52px; padding-top: 4px; padding-bottom: 4px; } .pr-grupo [class*='pr-cartao-acao'] > [class='botao'], .pr-ausentes > [class*='aus-painel'] > [class*='aus-marcar'] { height: 44px; } .pr-ausentes > [class*='aus-painel'] > [class*='aus-marcar'] { top: 4px; } }
