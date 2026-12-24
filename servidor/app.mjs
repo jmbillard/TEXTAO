@@ -6,7 +6,6 @@ import { BACKUPS_DE_FABRICA, esvaziarYdocsParados, estadoDoBackup, limparHistori
 import { extname, join, normalize, resolve } from 'node:path';
 import { randomUUID, webcrypto } from 'node:crypto';
 import { memoDoTextoDasVersoes } from './texto-das-versoes.mjs';
-import { gzipSync } from 'node:zlib';
 import { WebSocketServer } from 'ws';
 import * as Y from 'yjs';
 import * as sinc from 'y-protocols/sync';
@@ -486,12 +485,8 @@ function debaixoDoCaminho(prefixo, cru, caminho) {
   return comeco(veio) || comeco(String(caminho ?? ''));
 }
 
-/** O JSON grande (o índice do buscar do Padeiro, #143), comprimido em gzip para quem aceita. */
-const jsonComprimido = (req, res, status, corpo) => {
-  if (!/\bgzip\b/i.test(String(req.headers['accept-encoding'] ?? ''))) return json(res, status, corpo);
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'content-encoding': 'gzip', vary: 'accept-encoding' });
-  res.end(gzipSync(JSON.stringify(corpo)));
-};
+/** O JSON em gzip de qualquer tamanho, para quem aceita: o índice do buscar do Padeiro (#143) e a API das Produções. */
+const jsonComprimido = (req, res, status, corpo) => json(res, status, corpo, { gzip: true });
 /** Corpo binário (o arquivo original). Grande demais: o resto é lido e descartado, sem derrubar a conexão,
     para a resposta 413 chegar a quem enviou. */
 const lerBinario = (req, limite) =>
