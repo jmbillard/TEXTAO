@@ -514,8 +514,9 @@ assunto, só os que têm algo. Primeiro as listas da tela **Pendências** com it
 fora do "ver como" e da demonstração), contadas como a tela conta, com os primeiros títulos e o "Ver →" que abre a tela
 naquela aba; depois as pessoas **esperando o seu OK**, as **com OK, sem função**, quem tem um papel que mistura o
 **Redator** (#326, ver **Papel**), as **novidades nas Pessoas** e o **sistema** (o Teable ou o Trello fora do ar, desde
-quando), com o "Ver →" para a página da Configuração que resolve. Não confundir com o "Precisa de você" do topo da aba
-Pessoas, de onde vêm as pessoas.
+quando, e os **Recusados pelo Teable**: quantos cadastros ele recusou e quais, sem contar os que só esperam por um deles;
+ver **Cadastro do PROMeiro**), com o "Ver →" para a página da Configuração que resolve. Não confundir com o "Precisa de
+você" do topo da aba Pessoas, de onde vêm as pessoas.
 _Evitar_: Precisa de você (no Hoje), alertas
 
 **Ver como**:

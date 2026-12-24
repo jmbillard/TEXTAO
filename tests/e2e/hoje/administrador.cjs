@@ -19,7 +19,9 @@
 // 5. o Caio (Convidado liberado) vê o No ar hoje, só para ler (sem botão de etapa), e a Bia (sem OK), a tela de espera;
 // 6. a busca na lupa do topo filtra o bloco Pendências;
 // 7. as checagens do coerencia.cjs (nada de check verde, risco reto, letra à mão, unha, barra sobre canto arredondado,
-//    nada sai do bloco) e nada vaza, no Clássico claro e no celular (os 5 estilos, no claro e no escuro, rodam na volta do `e2e:temas` no modo visual, pelo `estilos.cjs`).
+//    nada sai do bloco) e nada vaza, no Clássico claro e no celular (os 5 estilos, no claro e no escuro, rodam na volta do `e2e:temas` no modo visual, pelo `estilos.cjs`);
+// 8. num servidor à parte, com a cópia para o Teable: os cadastros recusados viram uma linha do bloco (com 1 e com 2, no
+//    computador e no celular, claro e escuro), o "Ver →" abre o Sistema, e a linha some quando eles entram.
 //
 // Nomes e e-mails fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
 // NODE_PATH=$(npm root -g) PARTE=administrador npm run e2e:hoje
@@ -228,6 +230,70 @@ const estilos = (b, s, como, completa) =>
       if (estilo !== 'classico' && tema === 'claro') await capturar(p, `hoje-administrador-computador-claro-${estilo}`);
     },
   });
+
+/**
+ * A linha dos cadastros que o Teable recusou, com 1 e com 2, até sumir. Num servidor à parte, com o cadastro do
+ * PROMeiro copiando para o Teable (o de cima lê e grava direto no Teable de mentira, sem a fila).
+ */
+async function recusados(b) {
+  const { TEABLE_FALSO, teableFalso } = await import(join(RAIZ, 'tests/fixtures/teable-falso.mjs'));
+  const registros = { atracoes: [], KEY_atracoes: [], redatores: [], KEY_redatores: [] };
+  const nomes = { atracoes: 'atracoes_e2e', KEY_atracoes: 'katr_e2e', redatores: 'redatores_e2e', KEY_redatores: 'kred_e2e' };
+  const teable = teableFalso(nomes, { registros, unicos: { KEY_atracoes: ['key'], redatores: ['redator'] } });
+  const s = await subir({ agendar: () => ({ unref() {} }), teable, pg: teable.abrirPg, env: { CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, TEABLE_PG_ESQUEMA: 'bseFalso' } });
+  try {
+    await s.app.pessoasProntas;
+    const chefe = async (caminho, corpo) => {
+      const r = await fetch(`${s.api}${caminho}`, { headers: h(CHEFE), ...(corpo ? { method: 'POST', body: JSON.stringify(corpo) } : {}) });
+      assert.equal(r.status, 200, `${caminho}: ${await r.clone().text()}`);
+      return r.json();
+    };
+    await chefe('/eu');
+    await chefe('/eu/tour', {});
+    // a carga inicial do cadastro, antes de o Teable ganhar o que o PROMeiro não tem
+    await chefe('/cadastros');
+
+    const conferir = async (n, texto) => {
+      for (const celular of [false, true])
+        for (const modo of ['claro', 'escuro']) {
+          const { ctx, p, erros } = await abrir(b, s, { celular, modo });
+          const linha = p.locator('.hoje-grupo[data-bloco="pendencias"] [data-resumo="recusados"]');
+          await linha.waitFor({ timeout: 15000 });
+          assert.equal((await linha.innerText()).replace(/\s+/g, ' ').trim(), texto);
+          await coerente(p, `${n} recusados no ${celular ? 'celular' : 'computador'} ${modo}`);
+          if (CAPTURAS) await p.locator('.hoje-grupo[data-bloco="pendencias"]').screenshot({ path: join(CAPTURAS, `recusados-${n}-${celular ? 390 : 1440}-${modo}.png`) });
+          assert.deepEqual(erros, []);
+          await ctx.close();
+        }
+    };
+
+    registros.KEY_atracoes.push({ id: 'recKeyDeOutra', fields: { key: 'SHOW', atracoes: [] } });
+    await chefe('/cadastros/atracoes', { nome: 'Show Inventado de Nome Bem Comprido', keys: ['SHOW'], categoria: 'SHOWS' });
+    await conferir(1, 'Recusados pelo Teable 1 cadastro a key SHOW, da atração Show Inventado de Nome Bem Comprido Ver →');
+    // o redator que só o Teable tem; a key dele espera por ele e não entra na conta
+    registros.redatores.push({ id: 'recRedDeLa', fields: { redator: 'Rui Campos' } });
+    await chefe('/cadastros/redatores', { nome: 'Rui Campos' });
+    await conferir(2, 'Recusados pelo Teable 2 cadastros a key SHOW, da atração Show Inventado de Nome Bem Comprido, o redator Rui Campos Ver →');
+
+    const { ctx, p, erros } = await abrir(b, s);
+    await p.locator('[data-resumo="recusados"]').getByRole('button', { name: 'Ver o Sistema na Configuração' }).click();
+    await p.waitForFunction(() => location.hash === '#/configuracao/sistema');
+    await p.locator('[data-copia-recusada]').first().waitFor();
+    registros.KEY_atracoes.splice(registros.KEY_atracoes.findIndex((l) => l.id === 'recKeyDeOutra'), 1);
+    registros.redatores.splice(registros.redatores.findIndex((l) => l.id === 'recRedDeLa'), 1);
+    await s.app.reenviarOsCadastros();
+    await p.goto(`${s.url}#/`);
+    await p.reload();
+    await p.locator('.hoje-grupo').first().waitFor({ timeout: 15000 });
+    await p.waitForTimeout(900);
+    assert.equal(await p.locator('[data-resumo="recusados"]').count(), 0, 'sem recusados, sem a linha');
+    assert.deepEqual(erros, []);
+    await ctx.close();
+    ok('os cadastros que o Teable recusou: a linha com 1 e com 2 (quem só espera fica de fora), o "Ver →" para o Sistema, e some quando eles entram');
+  } finally {
+    await s.descer();
+  }
+}
 
 async function rodar({ soOsEstilos = false } = {}) {
   const { s, como } = await montar();
@@ -518,6 +584,8 @@ async function rodar({ soOsEstilos = false } = {}) {
       }
     await estilos(b, s, como, false);
     ok('o arranjo a 1440, 1024 e 390 px (3, 2 e 1 coluna, os cartões de grupo) e o Clássico claro: as checagens de coerência e nada vaza');
+
+    await recusados(b);
   } finally {
     await b.close();
     await s.descer();

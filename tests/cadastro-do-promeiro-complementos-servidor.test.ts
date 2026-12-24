@@ -90,6 +90,13 @@ describe('as pastas das atrações calculadas pelo PROMeiro', () => {
     expect(mudado.caminhos.projeto_win).toBe('\\\\srv-promo-ficticio\\promo_ber\\SHOWS\\SHOW INVENTADO');
   });
 
+  it('sem o Teable, o bloco Pendências do Hoje não tem a linha dos recusados', async () => {
+    const { chefe } = await subir();
+    expect((await chefe('/api/cadastros/redatores', { nome: 'Rui Campos' })).status).toBe(200);
+    const { pendencias } = await (await chefe('/api/inicio')).json();
+    expect((pendencias as { id: string }[]).map((i) => i.id)).not.toContain('recusados');
+  });
+
   it('com o Teable conectado, a cópia leva as pastas calculadas aos campos de texto de lá (as fórmulas ficam de fora)', async () => {
     const linhas = vazias();
     const teable = teableFalso(NOMES, {
@@ -187,6 +194,18 @@ describe('o item que o Teable recusa não segura a fila', () => {
       esperandoRecusados: 0,
       recusados: [{ item: 'a key SHOW, da atração Show Inventado', motivo: expect.stringMatching(/outro registro com o mesmo valor.*key must have a unique value/), desde: expect.any(String) }],
     });
+  });
+
+  it('o bloco Pendências do Hoje avisa o recusado, sem contar quem só espera por ele, e a linha some quando ele entra', async () => {
+    const { app, chefe, linhas } = await comKeyDeOutra();
+    const doHoje = async () => ((await (await chefe('/api/inicio')).json()).pendencias as { id: string }[]).find((i) => i.id === 'recusados');
+    expect(await doHoje()).toBeUndefined();
+    await chefe('/api/cadastros/atracoes', { nome: 'Show Antigo', keys: ['ANTIGO'], categoria: 'SHOWS' });
+    await app.reenviarOsCadastros();
+    expect(await doHoje()).toMatchObject({ n: 1, nomes: ['a atração Show Antigo'], desde: expect.any(String), ir: { t: 'configuracao', pagina: 'sistema' } });
+    linhas.atracoes[0].fields.atracao = 'Show Antigo de 2019';
+    await app.reenviarOsCadastros();
+    expect(await doHoje()).toBeUndefined();
   });
 
   it('com só recusados na fila, o cadastro novo e a mudança tentam na hora, sem tentar os recusados de novo', async () => {

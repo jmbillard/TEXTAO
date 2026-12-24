@@ -744,9 +744,9 @@ export type DestinoDoBlocoPendencias = { t: 'pendencias'; aba: IdDaListaAResolve
 /** Uma linha do bloco Pendências (#276, #595): o que é, quantos, os nomes (as pessoas, os títulos da lista), desde
     quando e o destino, com tudo o que o Hoje diz dela: o Hoje não conhece as listas pelo nome. */
 export interface LinhaDoBlocoPendencias {
-  id: IdDaListaAResolver | 'esperando' | 'semfuncao' | 'mistura' | 'novidades' | 'teable' | 'trello';
+  id: IdDaListaAResolver | 'esperando' | 'semfuncao' | 'mistura' | 'novidades' | 'teable' | 'trello' | 'recusados';
   titulo: string;
-  /** a bolinha: a "falta" (pede atenção) para o que está fora do ar; a da entrada para o que espera */
+  /** a bolinha: a "falta" (pede atenção) para o sistema (fora do ar, cadastro recusado); a da entrada para o que espera */
   estado: 'entrada' | 'falta';
   n: number;
   /** o que se conta ao lado do título ("1 pessoa", "3 casos"); null: sem a contagem (o sistema fora do ar) */
@@ -776,9 +776,10 @@ export interface PessoaQueEspera {
  * aos outros), as
  * pessoas esperando o OK, as com o OK e sem função (as duas, a mais recente primeiro), quem tem um papel que mistura o
  * Redator (#326, o conflito de antes), as novidades nas Pessoas (o mesmo pontinho do menu do perfil) e o sistema (o
- * Teable e o Trello fora do ar, com desde quando). Sem nada, a lista vazia.
+ * Teable e o Trello fora do ar, com desde quando, e os cadastros que o Teable recusou, com o mais antigo). Sem nada, a
+ * lista vazia.
  */
-export function blocoPendencias({ pessoas, novidades = 0, pendencias = [], foraDoAr = [] }: { pessoas: readonly PessoaQueEspera[]; novidades?: number; pendencias?: readonly ListaComPendencias[]; foraDoAr?: readonly { servico: string; desde: string }[] }): LinhaDoBlocoPendencias[] {
+export function blocoPendencias({ pessoas, novidades = 0, pendencias = [], foraDoAr = [], recusados = [] }: { pessoas: readonly PessoaQueEspera[]; novidades?: number; pendencias?: readonly ListaComPendencias[]; foraDoAr?: readonly { servico: string; desde: string }[]; recusados?: readonly { item: string; desde: string }[] }): LinhaDoBlocoPendencias[] {
   const doGrupo = (grupo: string) => pessoas.filter((p) => p.grupo === grupo).sort((a, b) => (b.entrouEm || '').localeCompare(a.entrouEm || '')).map((p) => p.nome.trim() || p.email);
   const PESSOA = { um: 'pessoa', varios: 'pessoas' };
   const nasPessoas = { t: 'configuracao', pagina: 'pessoas' } as const;
@@ -796,5 +797,6 @@ export function blocoPendencias({ pessoas, novidades = 0, pendencias = [], foraD
     const doTrello = id === 'trello';
     linhas.push({ id, titulo: `${doTrello ? 'Trello' : 'Teable'} fora do ar`, estado: 'falta', n: 1, unidade: null, nomes: [], claquetes: false, desde: f.desde || null, ir: { t: 'configuracao', pagina: doTrello ? 'trello' : 'sistema' }, ver: doTrello ? 'Ver o Trello e praças na Configuração' : 'Ver o Sistema na Configuração' });
   }
+  if (recusados.length) linhas.push({ id: 'recusados', titulo: 'Recusados pelo Teable', estado: 'falta', n: recusados.length, unidade: { um: 'cadastro', varios: 'cadastros' }, nomes: recusados.map((r) => r.item), claquetes: false, desde: recusados.map((r) => r.desde).sort()[0], ir: { t: 'configuracao', pagina: 'sistema' }, ver: 'Ver o Sistema na Configuração' });
   return linhas;
 }

@@ -651,6 +651,15 @@ describe('o Administrador e o Convidado no Hoje (#276)', () => {
     for (const id of Object.keys(LISTAS_A_RESOLVER)) expect(doHoje, `o Hoje cita a lista ${id}`).not.toMatch(new RegExp(`['"]${id}['"]`));
   });
 
+  it('os cadastros que o Teable recusou viram uma linha do sistema, com os itens e o mais antigo; sem recusados, nada', () => {
+    const show = { item: 'a key SHOW, da atração Show Inventado', desde: '2026-12-03T10:00:00Z' };
+    const rui = { item: 'o redator Rui Campos', desde: '2026-12-01T08:00:00Z' };
+    expect(blocoPendencias({ pessoas: [], recusados: [] })).toEqual([]);
+    expect(blocoPendencias({ pessoas: [], recusados: [show] })).toEqual([{ id: 'recusados', titulo: 'Recusados pelo Teable', estado: 'falta', n: 1, unidade: { um: 'cadastro', varios: 'cadastros' }, nomes: [show.item], claquetes: false, desde: show.desde, ir: { t: 'configuracao', pagina: 'sistema' }, ver: 'Ver o Sistema na Configuração' }]);
+    expect(blocoPendencias({ pessoas: [], recusados: [show, rui] })[0]).toMatchObject({ n: 2, nomes: [show.item, rui.item], desde: rui.desde });
+    expect(blocoPendencias({ pessoas: [], novidades: 1, recusados: [show], foraDoAr: [{ servico: 'Teable', desde: '2026-12-04T10:00:00Z' }] }).map((i) => i.id)).toEqual(['novidades', 'teable', 'recusados']);
+  });
+
   it('o bloco Pendências mostra quem tem um papel que mistura o Redator (#326), o conflito de antes, para o administrador resolver', () => {
     const pessoas = [
       { email: 'caio@exemplo.com', nome: 'Caio', grupo: 'comPapel', entrouEm: '2026-11-30T10:00:00Z', mistura: 'Redator e Editor' },

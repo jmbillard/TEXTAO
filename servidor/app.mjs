@@ -4644,8 +4644,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * O bloco Pendências do Hoje (#276, #595, `blocoPendencias` em src/modelo/hoje.ts): as listas da tela Pendências com
    * itens (só de quem vê as Pendências, pela mesma leitura da rota, sem o Trello), as pessoas esperando o OK e as com o
    * OK sem função (as Pessoas da Configuração), quem tem um papel que mistura o Redator (#326), as novidades nas Pessoas
-   * (o pontinho do menu do perfil) e o Teable e o Trello fora do ar. O que não responde fica de fora, sem derrubar o
-   * Hoje. Só lê.
+   * (o pontinho do menu do perfil), o Teable e o Trello fora do ar e os cadastros que o Teable recusou. O que não
+   * responde fica de fora, sem derrubar o Hoje. Só lê.
    */
   async function blocoPendenciasNoHoje(eu) {
     const lista = papeis.pessoas().map((p) => ({ email: p.email, nome: p.nome || nomeDoUsuario.get(p.email)?.nome || '', grupo: p.grupo, entrouEm: p.entrouEm, mistura: p.mistura }));
@@ -4666,7 +4666,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       }
     }
     const foraDoAr = ['teable', 'trello'].map((s) => fora.estado(s)).filter(Boolean);
-    return blocoPendencias({ pessoas: lista, novidades, pendencias: comPendencias, foraDoAr });
+    return blocoPendencias({ pessoas: lista, novidades, pendencias: comPendencias, foraDoAr, recusados: cadastros.estadoDaFila?.().recusados });
   }
 
   /**
