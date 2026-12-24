@@ -199,22 +199,7 @@ export const PosicaoDoDia = pecaNova('posição do dia', function PosicaoDoDia({
           </span>
         )}
       </div>
-      {/* no canto, embaixo do horário: a lixeira e o "+ aviso" ou, enquanto se escreve o horário, o que ele grava */}
-      <span className="pr-canto">
-        {daHora ? (
-          <span className={`pr-da-hora${horario && 'erro' in horario ? ' montar-alerta' : ''}`}>{daHora}</span>
-        ) : (
-          <>
-            {/* a posição com claquete de outra praça (#212) não sai: tirar levaria a claquete junto */}
-            {pode.escala && (
-              <button type="button" className="botao-icone pequeno pr-tirar" title={travaDaPosicao ? `Tem claquete de outra praça. ${motivoEscrito(travaDaPosicao)}.` : 'Tirar esta posição'} aria-label={`Tirar a posição de ${p.editor.trim() || 'ninguém'}`} disabled={!!travaDaPosicao} onClick={tirar}>
-                <Icone nome="lixo" tam={14} />
-              </button>
-            )}
-            {pode.pauta && <BotaoDeIncluir onClick={() => novoAviso()}>+ aviso</BotaoDeIncluir>}
-          </>
-        )}
-      </span>
+      {daHora && <span className={`pr-da-hora${horario && 'erro' in horario ? ' montar-alerta' : ''}`}>{daHora}</span>}
       <ul className="pr-mexidas" aria-label="Claquetes">
         {grupos.map(({ claquete, infos }) => {
           const linhas = infos.map(([d, i]) => <LinhaDaInfo key={d.id} posicao={p.id} id={d.id} texto={d.texto} travada={!!travadas.get(d.id)} mudar={(t) => linha(d.id, t)} tecla={(e) => teclaNaInfo(e, i)} apagar={() => apagar('demandas', d.id)} arraste={arraste} />);
@@ -238,6 +223,17 @@ export const PosicaoDoDia = pecaNova('posição do dia', function PosicaoDoDia({
             </li>
           ))}
         </ul>
+      )}
+      {(pode.pauta || pode.escala) && (
+        <div className="pr-pe">
+          {pode.pauta && <BotaoDeIncluir onClick={() => novoAviso()}>+ aviso</BotaoDeIncluir>}
+          {/* a posição com claquete de outra praça (#212) não sai: tirar levaria a claquete junto */}
+          {pode.escala && (
+            <button type="button" className="botao-icone pequeno pr-tirar" title={travaDaPosicao ? `Tem claquete de outra praça. ${motivoEscrito(travaDaPosicao)}.` : 'Tirar esta posição'} aria-label={`Tirar a posição de ${p.editor.trim() || 'ninguém'}`} disabled={!!travaDaPosicao} onClick={tirar}>
+              <Icone nome="lixo" tam={14} />
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
@@ -367,7 +363,7 @@ function EditorDaPosicao({ papel, ...campo }: PropsDoCampo & { papel: string }) 
   return (
     <span ref={caixa} className="pr-quem pr-escolhendo" onFocus={() => setEditando(true)} onBlur={() => setEditando(false)}>
       {nome ? (
-        <Bolinha p={{ nome, email: '', papel: 'Editor' }} />
+        <Bolinha p={{ nome, email: '', papel: 'Editor' }} neutra />
       ) : (
         <span className="cu-bolinha neutra" aria-hidden="true">
           <Icone nome="pessoa" tam={13} />
@@ -478,7 +474,7 @@ function CampoDoEditor({ p, posicoes, turnos, editores, xaras, mudar, depois, so
               // sem tirar o foco do campo
               onMouseDown={(e) => (e.preventDefault(), escolher(o.nome))}
             >
-              <Bolinha p={{ nome: o.nome, email: '', papel: 'Editor' }} />
+              <Bolinha p={{ nome: o.nome, email: '', papel: 'Editor' }} neutra />
               <strong>{xaras.has(primeiroNome(o.nome)) ? rubricaDoNome(o.nome) : primeiroNome(o.nome)}</strong>
               <small className={o.situacao.tipo === 'livre' ? '' : 'escalado'}>{textoDaSituacao(o.situacao, turnos)}</small>
             </div>

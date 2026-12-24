@@ -20,9 +20,9 @@
     { "id": "falha", "tela": "admin", "rotulo": "Falha da leitura" }
   ],
   "alternativas": [
-    { "id": "hoje", "rotulo": "Hoje" },
-    { "id": "proposta", "rotulo": "Proposta: no turno agora, a bolinha no retrato" },
-    { "id": "separada", "rotulo": "Proposta: Para escalar e Sem editor separados" },
-    { "id": "relogio", "rotulo": "Proposta: no turno agora, o relógio aceso" }
+    { "id": "proposta", "rotulo": "Designers em linhas, relógio aceso" },
+    { "id": "cards", "rotulo": "Designers em cards" },
+    { "id": "trilho", "rotulo": "No turno agora: o trilho" },
+    { "id": "hoje", "rotulo": "A tela de hoje" }
   ]
 }

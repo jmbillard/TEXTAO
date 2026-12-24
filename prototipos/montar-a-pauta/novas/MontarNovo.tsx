@@ -821,7 +821,7 @@ export const MontarNovo = pecaNova('Montar a pauta', function MontarNovo({ dia: 
                               </span>
                             </header>
                             {doTurno.length > 0 && (
-                              <ul className={`pr-itens pr-lado-a-lado${doTurno.length === 1 ? ' pr-so-uma' : ''}`} data-colunas={doTurno.length === 2 || doTurno.length === 4 ? 2 : Math.min(3, doTurno.length)}>
+                              <ul className="pr-itens pr-lado-a-lado">
                                 {doTurno.map((p) => (
                                   <li key={p.id} data-posicao-id={p.id}>
                                     <PosicaoDoDia

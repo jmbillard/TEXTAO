@@ -9,9 +9,9 @@ import { BalaoDeInfo } from '../../../src/ui/BalaoDeInfo';
 import { EtiquetaDaCampanha } from '../../../src/ui/EtiquetaDaCampanha';
 import { apelidoDaProducao } from '../../../src/dados/apelidos';
 import { MenuDeContexto } from '../../../src/ui/MenuDeContexto';
-import { BolinhasDaArte } from '../../../src/ui/BolinhasDaArte';
 import { EditorNaPauta, ReaparicaoDaClaquete, TextoDaClaquete, transformacoesDaLinha, versoesDaClaqueteNaPauta, type AbrirClaquete } from '../../../src/ui/pecasDaPauta';
 import { VersoesDaClaquete } from '../../../src/ui/VersoesDaClaquete';
+import { BolinhasQueAbrem } from './PecasDaPauta';
 import './claqueteDaPauta.css';
 
 /** O que a linha de baixo diz: a etapa só quando falta fazer, as artes, a falta do designer e a praça. */
@@ -66,8 +66,8 @@ export const ClaqueteDaPauta = pecaNova('claquete da pauta', function ClaqueteDa
       <div className="pr-claquete-baixo">
         <Producao linha={linha} comPraca={comPraca} />
         <span className="pr-claquete-direita">
-          {/* quem faz a arte: as bolinhas do card das Produções, com o nome na dica */}
-          <BolinhasDaArte arte={semVersao} designers={designers} pessoaDe={(nome) => ({ nome, email: '', papel: 'Designer' })} />
+          {/* quem faz a arte: as bolinhas, que abrem o balão da pessoa */}
+          {designers.length > 0 && <BolinhasQueAbrem designers={designers} />}
           {t && <VersoesDaClaquete versoes={t.versoes} rotulos={t.rotulos} estado={t.estado} faltam={t.faltam} producao={t.producao.id} dia={linha.dia} claquete={linha.texto} nome={semVersao} podeMarcar={podeMarcar} />}
         </span>
       </div>

@@ -14,12 +14,12 @@
 .pr-editores strong { flex: 1; min-width: 0; font: 500 14px/1.3 var(--sans); overflow-wrap: anywhere; }
 .pr-editores small { flex: none; font: 400 12px/1.3 var(--sans); }
 
-/* a pessoa e o horário; a ilha; as claquetes; os avisos. Sozinha no turno e com largura, tudo na mesma linha */
-.pr-posicao { display: grid; grid-template: 'quem hora' auto 'sub sub' 18px 'corpo corpo' auto 'avisos avisos' auto / minmax(0, 1fr) auto; align-content: start; column-gap: 12px; }
+/* a pessoa e o horário; a ilha; as claquetes; os avisos; o pé */
+.pr-posicao { display: grid; grid-template: 'quem hora' auto 'sub sub' 18px 'corpo corpo' auto 'avisos avisos' auto 'pe pe' auto / minmax(0, 1fr) auto; align-content: start; column-gap: 12px; }
 .pr-posicao > .pr-quem { grid-area: quem; }
 .pr-posicao > .pr-horario { grid-area: hora; justify-self: end; align-self: center; height: 30px; cursor: text; }
 .pr-posicao .pr-horario > input { width: auto; height: 21px; padding: 0; font: 500 13px/21px var(--sans); font-variant-numeric: tabular-nums; text-align: right; field-sizing: content; }
-.pr-posicao-sub { grid-area: sub; display: flex; align-items: center; gap: 8px; min-width: 0; height: 18px; margin: 0 84px 0 var(--pr-nome); font: 400 12px/18px var(--sans); white-space: nowrap; color: var(--tinta3); }
+.pr-posicao-sub { grid-area: sub; display: flex; align-items: center; gap: 8px; min-width: 0; height: 18px; margin: 0 0 0 var(--pr-nome); font: 400 12px/18px var(--sans); white-space: nowrap; color: var(--tinta3); }
 .pr-posicao-sub > [class*='campo-ilha'] { display: flex; flex: 0 1 auto; align-items: center; gap: 8px; min-width: 36px; }
 .pr-posicao-sub [class*='montar-in ilha'] { flex: none; width: auto; min-width: 36px; max-width: 150px; height: 18px; padding: 0; font: 400 12px/18px var(--sans); letter-spacing: 0; color: var(--tinta3); field-sizing: content; }
 .pr-posicao-sub [class*='sem-ilha']::placeholder { padding: 0; }
@@ -29,49 +29,40 @@
 .pr-posicao-sub [class*='montar-tag'] { flex: none; }
 .pr-posicao-sub [class*='lista-ilhas'] { width: max-content; max-width: min(340px, 78vw); white-space: normal; }
 .pr-posicao-sub[data-ocupada] [class*='montar-sob'] { display: none; }
-.pr-canto { grid-row: 2; grid-column: 1 / -1; display: flex; align-items: center; justify-self: end; gap: 2px; height: 18px; font: 400 12px/18px var(--sans); color: var(--tinta3); }
-.pr-canto > button { position: relative; font-size: 12.5px; color: var(--tinta3); }
-.pr-canto > button:hover { color: var(--tinta); }
-.pr-canto > .pr-tirar[class] { width: 26px; height: 26px; }
-.pr-canto > .pr-tirar[class]:last-child { margin-right: -6px; }
+/* enquanto se escreve o horário, o que ele grava: embaixo dele, sobre a linha da ilha */
+.pr-da-hora { grid-row: 2; grid-column: 1 / -1; justify-self: end; z-index: 1; padding-left: 12px; background: var(--cartao); font: 400 12px/18px var(--sans); color: var(--tinta3); }
+/* o pé: o "+ aviso" onde o aviso vai aparecer e, na ponta, a lixeira */
+.pr-pe { grid-area: pe; display: flex; align-items: center; height: 18px; margin-top: 5px; }
+.pr-pe > button { position: relative; font-size: 12.5px; color: var(--tinta3); }
+.pr-pe > button:hover { color: var(--tinta); }
+.pr-pe > .pr-tirar[class] { width: 26px; height: 26px; margin: 0 -6px 0 auto; }
 
-/* as claquetes: um card para cada uma, na coluna do nome */
-.pr-mexidas { grid-area: corpo; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 6px 8px; align-items: start; min-width: 0; margin: 8px 0 0 var(--pr-nome); padding: 0; list-style: none; }
-.pr-mexidas > li { max-width: 480px; }
+/* as claquetes: um card por linha, na largura toda da posição */
+.pr-mexidas { grid-area: corpo; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; margin: 6px 0 0; padding: 0; list-style: none; }
 
-/* as posições do turno lado a lado: duas ou três por linha, conforme a largura e quantas são (quatro ficam duas a duas) */
+/* uma grade só para o dia: as mesmas colunas em todos os turnos, conforme a largura */
 .pr-lado-a-lado { --pr-colunas: 1; display: grid; grid-template-columns: repeat(var(--pr-colunas), minmax(0, 1fr)); }
 .pr-lado-a-lado > li { position: relative; border-top: 0; }
 .pr-lado-a-lado > li:focus-within { z-index: 3; }
 /* o fio de cada linha vai de ponta a ponta, mesmo com a última linha incompleta */
-.pr-lado-a-lado > li::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 1px; background: var(--regua); }
-@container (min-width: 600px) {
-  .pr-lado-a-lado:is([data-colunas='2'], [data-colunas='3']) { --pr-colunas: 2; }
-  .pr-lado-a-lado:is([data-colunas='2'], [data-colunas='3']) > li::before { width: 200%; }
-  .pr-lado-a-lado:is([data-colunas='2'], [data-colunas='3']) > li:nth-child(even)::before { content: none; }
-}
-@container (min-width: 960px) {
-  .pr-lado-a-lado[data-colunas='3'] { --pr-colunas: 3; }
-  .pr-lado-a-lado[data-colunas='3'] > li::before { content: none; }
-  .pr-lado-a-lado[data-colunas='3'] > li:nth-child(3n + 1)::before { content: ''; width: 300%; }
-}
-@container (min-width: 620px) {
-  .pr-so-uma .pr-posicao { grid-template: 'quem corpo hora' 30px 'sub corpo .' minmax(18px, auto) '. avisos avisos' auto / 210px minmax(0, 1fr) 116px; column-gap: 16px; }
-  .pr-so-uma .pr-posicao-sub { margin-right: 0; }
-  .pr-so-uma .pr-canto { align-self: start; }
-  .pr-so-uma .pr-mexidas { margin: 4px 0 0; }
-  .pr-so-uma .pr-avisos { margin-left: 0; }
-}
+.pr-lado-a-lado > li::before { position: absolute; top: 0; left: calc(12px - var(--pr-recuo)); width: calc(100% * var(--pr-colunas) + 2 * (var(--pr-recuo) - 12px)); height: 1px; background: var(--regua); }
+@container (max-width: 519.9px) { .pr-lado-a-lado > li::before { content: ''; } }
+@container (min-width: 520px) and (max-width: 779.9px) { .pr-lado-a-lado { --pr-colunas: 2; } .pr-lado-a-lado > li:nth-child(2n + 1)::before { content: ''; } }
+@container (min-width: 780px) and (max-width: 1039.9px) { .pr-lado-a-lado { --pr-colunas: 3; } .pr-lado-a-lado > li:nth-child(3n + 1)::before { content: ''; } }
+@container (min-width: 1040px) { .pr-lado-a-lado { --pr-colunas: 4; } .pr-lado-a-lado > li:nth-child(4n + 1)::before { content: ''; } }
+/* 24 px entre as posições; a primeira começa no x do título do turno */
+.pr-lado-a-lado { padding-inline: calc(var(--pr-recuo) - 12px); }
+.pr-lado-a-lado .pr-posicao { padding: 10px 12px 9px; }
 
 .pr-mexe:not([class*='arrasto-fantasma']) { position: relative; }
-.pr-mexe { min-width: 0; padding: 2px 4px 2px 10px; border: 1px solid var(--regua); border-radius: 10px; background: var(--cartao); box-shadow: var(--sombra-leve); }
-.pr-mexe.pr-arrasta { padding-left: 4px; cursor: grab; --pr-alca: 18px; }
-.pr-mexe-topo { display: flex; align-items: center; gap: 4px; min-width: 0; min-height: 30px; }
+.pr-mexe { min-width: 0; padding: 1px 2px 1px 10px; border: 1px solid var(--regua); border-radius: 10px; background: var(--cartao); box-shadow: var(--sombra-leve); }
+.pr-mexe.pr-arrasta { padding-left: 4px; cursor: grab; --pr-alca: 16px; }
+.pr-mexe-topo { display: flex; align-items: center; gap: 2px; min-width: 0; min-height: 30px; }
 .pr-mexe-topo > [class*='arrasto-alca'] { flex: none; align-self: flex-start; line-height: 30px; }
 .pr-mexe-nome { flex: 1 1 auto; min-width: 0; padding: 6px 0; border-radius: 4px; font: 600 12.5px/18px var(--mono); color: var(--tinta); overflow-wrap: anywhere; }
 .pr-mexe-acoes { flex: none; display: inline-flex; align-items: center; }
-.pr-mais-info[class] { width: 24px; height: 28px; color: var(--tinta3); }
-.pr-mover [class*='escolha-no-balao'] { justify-content: center; width: 28px; height: 28px; padding: 0; border-radius: 8px; background: transparent; color: var(--tinta2); }
+.pr-mais-info[class] { width: 22px; height: 28px; color: var(--tinta3); }
+.pr-mover [class*='escolha-no-balao'] { justify-content: center; width: 26px; height: 28px; padding: 0; border-radius: 8px; background: transparent; color: var(--tinta2); }
 .pr-mover [class*='escolha-no-balao']:hover, .pr-mover [aria-expanded='true'] { background: color-mix(in srgb, var(--tinta) 6%, transparent); color: var(--tinta); }
 .pr-mexe-nota { display: block; padding: 0 0 4px var(--pr-alca, 0px); font: 400 12px/1.4 var(--sans); }
 .pr-mexe.pr-distribuida { background: color-mix(in srgb, var(--ultra-suave) 40%, var(--cartao)); }
@@ -79,7 +70,7 @@
 .pr-mexe, .pr-info { transition: opacity var(--medio) var(--suave); }
 .pr-mexe[class*='fora-da-busca'] { opacity: 0.3; }
 .pr-antes { outline: 2px solid var(--ultra); outline-offset: 1px; }
-.pr-solte { display: grid; place-items: center; min-height: 40px; padding: 4px 12px; border: 1px dashed var(--regua-forte); border-radius: 10px; font: 400 12.5px/1.3 var(--sans); color: var(--tinta3); text-align: center; }
+.pr-solte { display: grid; place-items: center; min-height: 36px; padding: 4px 12px; border: 1px dashed var(--regua-forte); border-radius: 10px; font: 400 12.5px/1.3 var(--sans); color: var(--tinta3); text-align: center; }
 
 /* o que se escreve em mais de uma linha: a info, o aviso e o recado crescem com o texto */
 .pr-escreve { flex: 1; width: 100%; min-width: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; resize: none; outline: 0; field-sizing: content; overflow-wrap: anywhere; }
@@ -87,7 +78,7 @@
 .pr-escreve:focus { box-shadow: 0 1px 0 var(--ultra); }
 .pr-info { display: flex; align-items: baseline; gap: 0 8px; padding: 4px 0 4px var(--pr-alca, 0px); border-top: 1px solid var(--regua); font: 400 13px/1.4 var(--sans); color: var(--tinta2); }
 .pr-info-marca { flex: none; font: 500 12px/1.4 var(--sans); color: var(--tinta3); }
-.pr-avisos { grid-area: avisos; display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: 6px 0 0 var(--pr-nome); padding: 0; list-style: none; }
+.pr-avisos { grid-area: avisos; display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: 6px 0 0; padding: 0; list-style: none; }
 .pr-avisos > li { display: flex; align-items: baseline; gap: 8px; padding: 4px 8px 4px 10px; border-radius: 8px; background: var(--ultra-suave); font: 400 13px/1.4 var(--sans); color: var(--ultra-tinta); }
 .pr-avisos .pr-escreve::placeholder { color: inherit; opacity: 0.7; }
 
@@ -117,11 +108,8 @@
   .pr-trocar[class] { margin-left: -12px; }
   .pr-ninguem, .pr-quem { min-height: 36px; }
   /* a área do dedo passa do desenho: a linha não cresce */
-  .pr-canto { gap: 4px; }
-  .pr-canto > .pr-tirar[class] { width: 40px; height: 40px; }
-  .pr-canto > .pr-tirar[class]:last-child { margin-right: -13px; }
-  .pr-canto > button:last-child:not(.pr-tirar)::after { content: ''; position: absolute; inset: -11px -12px -11px -4px; }
-  .pr-posicao-sub { margin-right: 96px; }
+  .pr-pe > .pr-tirar[class] { width: 40px; height: 40px; margin-right: -13px; }
+  .pr-pe > button:first-child:not(.pr-tirar)::after { content: ''; position: absolute; inset: -11px -12px; }
   .pr-editores { max-height: 324px; }
   .pr-editores > [class*='menu-item'] { min-height: 44px; }
 }

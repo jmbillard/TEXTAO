@@ -75,7 +75,7 @@ function APauta({ papel, alt, inicio, espera }: { papel: string; alt: string | n
   const montar = papel === 'admin' || papel === 'monta' ? nada : undefined;
   const topo = <Topo atual="pauta" />;
   if (alt === 'hoje' || !alt) return <Pauta {...onde} irPara={setOnde} voltar={nada} topo={topo} montar={montar} />;
-  return <PautaProposta {...onde} irPara={setOnde} topo={topo} montar={montar} sinal={alt === 'relogio' ? 'relogio' : 'bolinha'} espera={espera} umaLista={alt !== 'separada'} />;
+  return <PautaProposta {...onde} irPara={setOnde} topo={topo} montar={montar} sinal={alt === 'trilho' ? 'trilho' : 'relogio'} espera={espera} forma={alt === 'cards' ? 'cards' : 'linhas'} />;
 }
 
 function Prototipo() {
