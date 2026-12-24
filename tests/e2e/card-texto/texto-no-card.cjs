@@ -196,11 +196,11 @@ async function noComputador(nav, s, tema, visao, email) {
   assert.ok(await painel.locator('.cu-area').evaluate((e) => e.classList.contains('encolhida')), `${nome}: a cabeça encolhida`);
   assert.notEqual(await painel.locator('.cu-cabeca').evaluate((e) => getComputedStyle(e).backgroundColor), 'rgba(0, 0, 0, 0)', `${nome}: o topo com o fundo, por cima do que rola`);
   await capturar(p, `rolado-${nome}`);
-  // o "+" da subpasta, logo depois do rótulo da saída da arte (quem mexe no card); sem atração ligada, os caminhos
+  // o "+" da subpasta, logo depois do rótulo do output (quem mexe no card); sem atração ligada, os caminhos
   // só aparecem pelo "digitar à mão" (a linha "Ligue uma atração para ver os caminhos", 8991652)
   if (visao === 'designer') {
     await painel.locator('.cu-caminhos-vazio').getByRole('button', { name: 'digitar à mão' }).click();
-    assert.equal(await painel.locator('.cda-saida .cda-rotulo .cdc-mais').getAttribute('aria-label'), 'Incluir uma subpasta da saída (só neste card)');
+    assert.equal(await painel.locator('.cda-saida .cda-rotulo .cdc-mais').getAttribute('aria-label'), 'Incluir uma subpasta do output (só neste card)');
   }
   assert.deepEqual(await unhas(painel), [], `${nome}: nada de unha`);
   assert.deepEqual(await vaza(painel), [], `${nome}: nada vaza`);

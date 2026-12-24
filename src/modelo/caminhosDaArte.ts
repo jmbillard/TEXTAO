@@ -1,4 +1,4 @@
-/* Os caminhos da arte (#202): a pasta de saída (o output, de onde a edição pega o render) e o projeto (o `.aep`) de uma
+/* Os caminhos da arte (#202): o output (de onde a edição pega o render) e o projeto (o `.aep`) de uma
    Produção, nos dois jeitos, Windows e Mac. Vêm do registro do projeto (a tabela `projetos`, #144), que o Padeiro manda
    a cada projeto criado, aberto ou alterado pelo card: a Produção acha os registros pelo card dela.
 
@@ -17,7 +17,7 @@ export interface NosDoisSistemas {
   mac: string;
 }
 
-/** Os caminhos da arte de uma Produção: a pasta de saída e o projeto (null no que o registro não tem). */
+/** Os caminhos da arte de uma Produção: o output e o projeto (null no que o registro não tem). */
 export interface CaminhosDaArte {
   saida: NosDoisSistemas | null;
   projeto: NosDoisSistemas | null;
@@ -86,7 +86,7 @@ const quando = (r: RegistroDoProjeto) => (Number.isFinite(Date.parse(r.data)) ? 
 
 /**
  * Os caminhos da arte de um card, dos registros do projeto dele: cada caminho do registro mais novo que o tem (o
- * `aberto` e o `alterado` podem vir sem a pasta de saída, que é a da atração e não muda). null sem nenhum dos dois.
+ * `aberto` e o `alterado` podem vir sem o output, que é o da atração e não muda). null sem nenhum dos dois.
  */
 export function caminhosDosRegistros(registros: readonly RegistroDoProjeto[], servidores: Record<string, string> = {}): CaminhosDaArte | null {
   const doMaisNovo = [...registros].sort((a, b) => quando(b) - quando(a));

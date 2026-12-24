@@ -632,7 +632,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   // cópia local do Teable: o que foi lido por último continua valendo com ele fora do ar, mesmo depois de reiniciar
   const importacoes = criarImportacoes(db);
   const regrasDaAtracao = criarRegrasDaAtracao(db);
-  // as subpastas da saída de cada atração (#249): o padrão que o card mostra embaixo da saída da arte
+  // as subpastas do output de cada atração (#249): o padrão que o card mostra embaixo do output
   const subpastasDaSaida = criarSubpastasDaSaida(db);
   const imagensDasAtracoes = criarImagensDasAtracoes(db);
   /** Os caminhos que o PROMeiro conhece fora do cadastro das atrações (#294), para o autocompletar: os digitados à mão
@@ -662,7 +662,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     return daAtracao ? pastasDoCard(daAtracao) : null;
   };
   /**
-   * #458: os caminhos do card como texto, só para a busca da lupa achar o card por um pedaço deles (as bases, a saída da
+   * #458: os caminhos do card como texto, só para a busca da lupa achar o card por um pedaço deles (as bases, o output da
    * arte, as subpastas e o projeto, no Windows e no Mac): a mesma regra do card aberto (`caminhosDoCard`), pelas pastas
    * da atração ou do filme e pelo ajuste à mão. O caminho que não se sabe inteiro fica de fora. O card não muda: ganha `caminhos`.
    */
@@ -722,7 +722,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       pastas do filme valem quando a Produção está ligada a um filme do cadastro e é o card do próprio filme (o da
       prévia), ou a atração tem o acervo "do filme", ou não tem atração no cadastro. */
   const pastasSaoDoFilme = (producao, daAtracao) => !!producao?.filmeId && (!!producao.daPrevia || !daAtracao || daAtracao.acervo === 'filme');
-  /** As pastas da atração no card (#233), com as subpastas da saída dela (#249), só quando tem. */
+  /** As pastas da atração no card (#233), com as subpastas do output dela (#249), só quando tem. */
   const pastasDoCard = (a) => {
     const subpastas = subpastasDaSaida.de(a.id);
     return { ...pastasDaAtracao(a.caminhos ?? {}), ...(subpastas.length ? { subpastas } : {}) };
@@ -832,7 +832,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     g.correcoes = criarCorrecoes(env, abrir, { buscar: buscarNoTeable });
     // o índice do buscar do Padeiro (#143): os filmes e as mensagens do Teams, do Postgres do Teable (só leitura)
     g.indiceDoBuscar = criarIndiceDoBuscar(env, { abrirPg: abrir });
-    // os caminhos da arte (#202): a pasta de saída e o projeto de cada Produção, do registro do projeto do Padeiro (só leitura)
+    // os caminhos da arte (#202): o output e o projeto de cada Produção, do registro do projeto do Padeiro (só leitura)
     g.caminhosDaArte = criarCaminhosDaArte(env, { abrirPg: abrir });
     // os projetos recentes d'O PROJETISTA: o registro do projeto e as keys dos designers (só leitura)
     g.projetosRecentes = criarProjetosRecentes(env, { abrirPg: abrir, buscar: buscarNoTeable });
@@ -855,8 +855,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   let geracao = montar(configuracao.valores());
   let { env, pracas, trello, acervo, vocabulario, pauta, cadastros, redatorProvavel, duplicadas } = geracao;
   const filmes = fazer(fabricas.filmes, env, { db, trello, abrirPg: abrir, anexos });
-  // a tabela dos filmes do PROMeiro (#312): o Projeto e a Saída de cada filme, gravados, e a regra dos caminhos dos filmes
-  // #315: o espelho do Projeto e da Saída nos dois campos de texto da tabela filmes do Teable (ligados na Configuração)
+  // a tabela dos filmes do PROMeiro (#312): o Projeto e o Output de cada filme, gravados, e a regra dos caminhos dos filmes
+  // #315: o espelho do Projeto e do Output nos dois campos de texto da tabela filmes do Teable (ligados na Configuração)
   const espelhoDosFilmes = criarEspelhoDosFilmes(db, {
     campos: () => env.espelhoDosFilmes,
     escrever: (registros) => {
@@ -1978,7 +1978,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   // #312: os filmes que já existem ganham as pastas na tabela dos filmes, uma vez (com o Teable fora, na próxima partida)
   const pastasDosFilmesProntas = primeiraDescoberta
     .then(() => pastasDosFilmes.preencherUmaVez())
-    .then((n) => n && console.log(`[filmes] ${n} filmes ganharam o Projeto e a Saída na tabela dos filmes (#312)`))
+    .then((n) => n && console.log(`[filmes] ${n} filmes ganharam o Projeto e o Output na tabela dos filmes (#312)`))
     .catch((e) => console.warn(`[filmes] não preenchi as pastas dos filmes: ${e instanceof Error ? e.message : e}`))
     // #315: com os campos do espelho ligados, todos os filmes vão ao Teable uma vez (com o Teable fora, na próxima)
     .then(() => espelhoDosFilmes.espelharTodosSePreciso());
@@ -5316,7 +5316,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         const cuida = pode(eu, 'cadastros');
         return json(res, 200, {
           ...lido,
-          // as subpastas da saída de cada atração (#249) e a imagem dela (#514), só na que tem
+          // as subpastas do output de cada atração (#249) e a imagem dela (#514), só na que tem
           ...(lido.atracoes ? { atracoes: imagensDasAtracoes.nasAtracoes(subpastasDaSaida.nasAtracoes(lido.atracoes)) } : {}),
           podeApagar: pode(eu, 'apagar'),
           podeCuidar: cuida,
@@ -5437,16 +5437,16 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         return json(res, r.status, r.corpo);
       }
       if (tipo === 'atracoes' && id && sub === 'subpastas') {
-        // as subpastas da saída da atração (#249): PUT { subpastas: [{ rotulo, caminho, solta? }] } (a vazia tira todas),
+        // as subpastas do output da atração (#249): PUT { subpastas: [{ rotulo, caminho, solta? }] } (a vazia tira todas),
         // de quem muda o Output (o design e a edição, #220). No SQLite do PROMeiro: o Teable não tem o campo
         if (req.method !== 'PUT') return json(res, 405, { erro: 'Método não permitido.' });
-        if (!minhasPastas(eu).includes('output')) return json(res, 403, { erro: 'As subpastas da saída são de quem muda o Output da atração (o design e a edição).' });
+        if (!minhasPastas(eu).includes('output')) return json(res, 403, { erro: 'Só o design e a edição mudam as subpastas do output da atração.' });
         const corpo = (await lerCorpo(req, 16_384, 'Pedido')) ?? {};
         if (!Array.isArray(corpo.subpastas)) return json(res, 400, { erro: 'As subpastas vão numa lista, com o rótulo e o caminho.' });
         const lido = await cadastros.ler();
         if (!(lido.atracoes ?? []).some((a) => a.id === id)) return json(res, 404, { erro: 'Essa atração não está no cadastro.' });
         const subpastas = subpastasDaSaida.gravar(id, corpo.subpastas, eu.email);
-        console.log(`[cadastros] ${eu.email} mudou as subpastas da saída de ${id}: ${subpastas.map((x) => x.rotulo).join(', ') || '(nenhuma)'}`);
+        console.log(`[cadastros] ${eu.email} mudou as subpastas do output de ${id}: ${subpastas.map((x) => x.rotulo).join(', ') || '(nenhuma)'}`);
         return json(res, 200, { id, subpastas });
       }
       if (req.method === 'PATCH' && tipo === 'atracoes' && id && !sub) {
@@ -5765,7 +5765,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (CAMPOS_DO_ESPELHO.some((c) => antes[c.id] !== (ligado[c.id].campo || ''))) {
       mudarConfiguracao(mudancas, { por: eu.email });
       const como = (l) => (l.campo ? `"${l.campo}"` : 'desligado');
-      console.log(`[configuração] ${eu.email} mudou o espelho dos filmes no Teable: Projeto ${como(ligado.projeto)}, Saída ${como(ligado.saida)}`);
+      console.log(`[configuração] ${eu.email} mudou o espelho dos filmes no Teable: Projeto ${como(ligado.projeto)}, Output ${como(ligado.saida)}`);
     }
     void espelhoDosFilmes.espelharTodosSePreciso();
     return json(res, 200, secaoDoEspelho());
@@ -7018,7 +7018,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const doFilme = /^\/api\/filmes\/pastas\/(rec[A-Za-z0-9]{6,32})$/.exec(caminho);
     if (doFilme) return caminhosDaFicha.rotaDoCaminhoAMao(req, res, doFilme[1], eu);
     if (caminho === '/api/filmes/regra-dos-caminhos') {
-      // #312: a regra dos caminhos dos filmes (o Projeto e a Saída, com os tokens), na Configuração › Filmes. Ler é de
+      // #312: a regra dos caminhos dos filmes (o Projeto e o Output, com os tokens), na Configuração › Filmes. Ler é de
       // quem está logado; mudar, de quem tem a permissão de filmes. #518: o automático de todos os filmes acompanha
       if (req.method === 'GET') return json(res, 200, { regra: pastasDosFilmes.regra() });
       if (req.method !== 'PUT') return json(res, 405, { erro: 'Método não permitido.' });
@@ -7182,10 +7182,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     if (caminho === '/api/inicio') {
       // o Hoje (#269, src/modelo/hoje.ts): os blocos do Designer, para quem atribui arte. Os Meus cards (os dele, ainda
-      // por entregar) com as artes do checklist e o que o caminho da saída pede (as pastas da atração, o ajuste do card e
+      // por entregar) com as artes do checklist e o que o caminho do output pede (as pastas da atração, o ajuste do card e
       // a categoria), e o que Chegou (a Entrada sem designer, nas praças em que ele pega) com quando entrou. Os do Editor
       // (#272), para quem edita: o recado do dia, a pauta dele (o hoje e os próximos dias, a união da pauta com as
-      // Produções em que ele é o editor gravado) com o turno e a ilha de hoje e o que o caminho da saída da arte pede. Os do
+      // Produções em que ele é o editor gravado) com o turno e a ilha de hoje e o que o caminho do output pede. Os do
       // Redator (#273), para quem escreve: Escrevendo, Voltou para você e O resto do ciclo. Os do Produtor do design (#274),
       // para quem atribui arte e cuida da escala da arte: o Panorama, A equipe hoje e os designers do Atribuir. Os do
       // Produtor da edição (#275), para quem monta a pauta: Hoje na edição, Amanhã e as ausências que chegaram. Só o que
@@ -7216,7 +7216,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // Entrada sem designer nas praças em que a pessoa pega, nunca um "nada" que não contou
       const atribuiArte = pode(eu, 'producoes');
       if (!atribuiArte && !editor && !escreve && !montaAPauta && !veAusencias) return json(res, 200, await comOsCaminhosNoHoje({ voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, mudou: [], pessoas: await pessoasDosCards(), ...escalaNoHoje, ...doBlocoPendencias, ...noAr }, cadastro));
-      /** O que o caminho da saída da arte pede (o copiar dos itens do Designer e do Editor): as pastas, a categoria e o ajuste. */
+      /** O que o caminho do output pede (o copiar dos itens do Designer e do Editor): as pastas, a categoria e o ajuste. */
       const caminhosDe = async (c) => {
         const daAtracao = c.atracao ? cadastro.find((a) => nomeComparavel(a.nome) === nomeComparavel(c.atracao)) : null;
         return { pastas: await pastasDaProducao(c.id, daAtracao), categoria: daAtracao?.categoria ?? '', ajusteDosCaminhos: producoes.uma(c.id)?.caminhosAMao ?? null };
@@ -8175,7 +8175,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       return daqui?.id ? [{ id: daqui.id, praca: daqui.praca ?? '' }] : [];
     };
     // o card completo do roteiro sem Produção (#241, a Agenda da fila): a atração pela claquete, as pastas dela no
-    // cadastro (a saída e o projeto), as raízes (o caminho sem atração) e as pessoas; só para quem lê
+    // cadastro (o output e o projeto), as raízes (o caminho sem atração) e as pessoas; só para quem lê
     const doCardSemProducao = /^\/api\/roteiros\/([^/]+)\/card$/.exec(caminho);
     if (doCardSemProducao) {
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
@@ -9138,7 +9138,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     passarOFogo(id);
     const j = producoes.naJanela(id);
     const roteiro = producoes.roteiroDe(id);
-    // os caminhos da arte (#202): a pasta de saída e o projeto, do registro do projeto do Padeiro pelo card
+    // os caminhos da arte (#202): o output e o projeto, do registro do projeto do Padeiro pelo card
     const card = producoes.cardsDe([id])[id];
     // #441: as leituras que não dependem uma da outra vão juntas (cada uma pode ir à rede: o Padeiro, o Teable)
     const [caminhosDosCards, programasLidos, cadastro, pessoasDoCard, quemE, pastasConhecidas, papelNasCampanhasDeQuem] = await Promise.all([
@@ -9152,7 +9152,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     ]);
     const caminhos = card ? caminhosDosCards[card] : null;
     // o card aberto universal (#233): a Produção como o card da tela (a Pauta abre o mesmo card só pelo id), as pastas
-    // da atração (a saída e o projeto, por enquanto só pelo cadastro) e as raízes (para o caminho sem atração), as
+    // da atração (o output e o projeto, por enquanto só pelo cadastro) e as raízes (para o caminho sem atração), as
     // linhas da Pauta em que ela está (a Edição e editor) e as pessoas (o e-mail e o papel do balão de cada uma)
     const programas = programasLidos?.programas ?? [];
     const atracaoDaClaquete = (claquete) => atracaoPelaClaquete(claquete, programas, pracas);
@@ -9699,7 +9699,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   app.cardsDeFilmeProntos = cardsDeFilmeProntos;
   /** O preenchimento das pastas dos filmes, uma vez (#312). */
   app.pastasDosFilmesProntas = pastasDosFilmesProntas;
-  /** O espelho do Projeto e da Saída dos filmes no Teable (#315): `ocioso()` espera as escritas em curso. */
+  /** O espelho do Projeto e do Output dos filmes no Teable (#315): `ocioso()` espera as escritas em curso. */
   app.espelhoDosFilmes = espelhoDosFilmes;
   app.lerOsCardsDeFilme = lerOsCardsDeFilme;
   app.ultimaDosCardsDeFilme = () => ultimaDosFilmes;

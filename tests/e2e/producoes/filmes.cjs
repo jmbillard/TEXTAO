@@ -457,7 +457,7 @@ async function asFotosDo294(navegador, url, db) {
           // o autocompletar aberto no campo vazio da saída (#294)
           if (PREFIXO === 'depois' && estado === 'sem-atracao' && funcao === 'designer') {
             await secao.getByRole('button', { name: 'digitar à mão' }).click();
-            const campo = secao.getByRole('combobox', { name: 'O caminho: Saída da arte' });
+            const campo = secao.getByRole('combobox', { name: 'O caminho: Output' });
             await campo.click();
             await campo.pressSequentially('ar');
             await campo.press('Tab');

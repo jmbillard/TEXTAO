@@ -1,4 +1,4 @@
-/* Os caminhos da arte (#202): a pasta de saída e o projeto de cada Produção, do registro do projeto do Padeiro (a tabela
+/* Os caminhos da arte (#202): o output e o projeto de cada Produção, do registro do projeto do Padeiro (a tabela
    `projetos` da base do PROMeiro, #144), lido no Postgres do Teable (só leitura). A ligação é pelo card: a Produção tem o
    card dela (card_id) e o registro guarda o card do envio (card_ID). Com vários registros do card, vale o mais novo de
    cada caminho (src/modelo/caminhosDaArte.ts). Sem a tabela, sem o Postgres ou com ele fora do ar, nenhum caminho: a
@@ -52,7 +52,7 @@ export function criarCaminhosDaArte(env, { abrirPg = abrirPgPadrao, agora = () =
       }
     },
     /** As pastas dos projetos registrados (#244: as referências do autocompletar dos caminhos): a pasta de cada `.aep`
-        e a de saída, dos registros mais novos, cada uma uma vez. [] sem a tabela ou com o Postgres fora (nunca lança). */
+        e o output, dos registros mais novos, cada uma uma vez. [] sem a tabela ou com o Postgres fora (nunca lança). */
     async pastasConhecidas() {
       if (!tabela) return [];
       try {

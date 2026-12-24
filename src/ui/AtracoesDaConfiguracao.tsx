@@ -958,7 +958,7 @@ function CardDaKey({ k, atracoes, podeMudar, ligar: ligarJa, nova: novaJa, ignor
 
 /** As pastas da ficha: a área de cada caminho dos Caminhos e como o aviso a chama depois de gravar. */
 const PASTAS_DA_FICHA = [
-  { qual: 'saida', area: 'output', gravou: 'saída da arte gravada' },
+  { qual: 'saida', area: 'output', gravou: 'output gravado' },
   { qual: 'projeto', area: 'projeto', gravou: 'projeto gravado' },
 ] as const;
 
@@ -1028,7 +1028,7 @@ export function FichaDaAtracao({
   const [historico, setHistorico] = useState<ImportacaoNoHistorico[] | null>(null);
   const [regras, setRegras] = useState<RegraDaAtracao[] | null>(null);
   const { escondidos, desfazer, comDesfazer } = useDesfazerAdiado();
-  // as subpastas da saída mudadas (#249) e a imagem trocada ou tirada (#514): na hora, com a caixinha que põe a de antes
+  // as subpastas do output mudadas (#249) e a imagem trocada ou tirada (#514): na hora, com a caixinha que põe a de antes
   const [desfazerNaHora, setDesfazerNaHora] = useState<Desfazivel | null>(null);
   // a imagem da atração (#514): a nova vale na hora, e a releitura do cadastro a confirma
   const [imagem, setImagem] = useState(a.imagem ?? null);
@@ -1102,7 +1102,7 @@ export function FichaDaAtracao({
     try {
       await mudarSubpastasDaAtracao(a.id, lista);
       await recarregar();
-      setDesfazerNaHora(antes ? { id: Date.now(), texto: <>Subpastas da saída de <b>{a.nome}</b> gravadas.</>, desfazer: () => void gravarSubpastas(antes, null), fechar: () => setDesfazerNaHora(null) } : null);
+      setDesfazerNaHora(antes ? { id: Date.now(), texto: <>Subpastas do output de <b>{a.nome}</b> gravadas.</>, desfazer: () => void gravarSubpastas(antes, null), fechar: () => setDesfazerNaHora(null) } : null);
     } catch (e) {
       avisar(e instanceof Error ? e.message : 'Não consegui gravar as subpastas.');
     }

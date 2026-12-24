@@ -6,7 +6,7 @@
  *   primeiro e depois manda ao Trello o prazo (due) do card, com o dia e a hora (tirar limpa o due); o Trello que falha
  *   não desfaz nada, só traz o aviso. Nada vai ao Teable. Não pede o designer ligado: define quem tem a permissão do
  *   prazo (na praça da Produção) ou quem criou a Produção (quem mandou o card pelo PROMeiro);
- * - os caminhos (#249): as bases, a saída da arte, o projeto e as subpastas da saída ajustados à mão, só neste card (a
+ * - os caminhos (#249): as bases, o output, o projeto e as subpastas do output ajustados à mão, só neste card (a
  *   atração não muda), um por vez, ou de volta ao da atração (null). Só no PROMeiro: o caminho não tem equivalente no
  *   Trello nem vai ao Teable. Para quem mexe na Produção (na praça dela); o editor só lê;
  * - a Descrição (#253): o texto livre do card, em markdown, só no PROMeiro (não espelha no Trello, nem lá para cá).
@@ -122,7 +122,7 @@ export function criarCardDaProducao({ producoes }) {
     const p = typeof producao === 'string' && producao ? producoes.uma(producao.trim().slice(0, 100)) : null;
     if (!p || p.arquivada) return NAO_ESTA;
     if (!ctx.pode(p.praca)) return { status: 403, corpo: { erro: 'Ajustar os caminhos do card é de quem mexe na Produção: o seu papel só vê.' } };
-    if (!CAMINHOS_DO_AJUSTE.includes(qual)) return { status: 400, corpo: { erro: 'O caminho precisa ser as bases, a saída, o projeto ou as subpastas.' } };
+    if (!CAMINHOS_DO_AJUSTE.includes(qual)) return { status: 400, corpo: { erro: 'O caminho precisa ser as bases, o output, o projeto ou as subpastas.' } };
     const lista = qual === 'subpastas';
     if (valor !== null && (lista ? !Array.isArray(valor) : typeof valor !== 'string')) return { status: 400, corpo: { erro: lista ? 'As subpastas vão numa lista, com o rótulo e o caminho.' : 'O caminho vai em texto, ou null para voltar ao da atração.' } };
     const antes = p.caminhosAMao ?? null;

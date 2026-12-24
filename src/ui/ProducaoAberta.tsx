@@ -665,7 +665,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   };
   /** Um caminho do card ajustado à mão, só neste card (#249), ou de volta ao da atração (null): muda na hora, com a
       caixinha do desfazer (que põe o de antes) e o evento na linha do tempo. */
-  const NOME_DO_CAMINHO: Record<QualCaminho, [string, boolean]> = { bases: ['As bases', true], saida: ['A saída da arte', false], projeto: ['O projeto', false], subpastas: ['As subpastas da saída', true] };
+  const NOME_DO_CAMINHO: Record<QualCaminho, [string, boolean]> = { bases: ['As bases', true], saida: ['O output', false], projeto: ['O projeto', false], subpastas: ['As subpastas do output', true] };
   const mudarCaminho = (qual: QualCaminho, valor: string | SubpastaDaSaida[] | null, desfazendo = false) => {
     const antes = lida?.ajusteDosCaminhos?.[qual] ?? null;
     setDesfazivel(
@@ -1084,7 +1084,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       );
     },
     caminhos: () => (
-      <Secao id="caminhos" titulo="Caminhos" icone="pasta" resumo={semCaminhos ? 'sem caminhos' : semAtracao ? 'falta ligar a atração' : daArte ? 'bases, saída da arte e projeto' : 'bases e saída da arte'} aberta={caminhosAbertos} alternar={() => alternar('caminhos')}>
+      <Secao id="caminhos" titulo="Caminhos" icone="pasta" resumo={semCaminhos ? 'sem caminhos' : semAtracao ? 'falta ligar a atração' : daArte ? 'bases, output e projeto' : 'bases e output'} aberta={caminhosAbertos} alternar={() => alternar('caminhos')}>
         {semCaminhos && semAtracao && !camposPedidos ? (
           <p className="cu-caminhos-vazio">Ligue uma atração para ver os caminhos{podeNoCard && (
             <> · <button type="button" className="botao-texto" onClick={() => setCamposPedidos(true)}>digitar à mão</button></>

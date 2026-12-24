@@ -23,7 +23,7 @@ export function comOsCaminhos(f, c) {
   return linha;
 }
 
-/** Os caminhos da ficha no formato do `FilmeDaAgenda` (o que a agenda guarda): o Projeto, a Saída e os `caminhos`. */
+/** Os caminhos da ficha no formato do `FilmeDaAgenda` (o que a agenda guarda): o Projeto, o Output e os `caminhos`. */
 const pastasDaFicha = (f, c) => {
   const { projeto, output, caminhos } = fichaDoFilme(comOsCaminhos(f, c));
   return { projeto, output, ...(caminhos ? { caminhos } : {}) };
@@ -62,7 +62,7 @@ export function criarCaminhosDaFicha({ pastasDosFilmes, historicoDosFilmes, nome
     if (req.method !== 'PUT') return json(res, 405, { erro: 'Método não permitido.' });
     if (!pode(eu, 'filmes')) return json(res, 403, { erro: 'Quem não tem a permissão de filmes não muda os caminhos dos filmes.' });
     const corpo = await lerCorpo(req, 4096, 'Pedido').catch(() => null);
-    if (!corpo || typeof corpo !== 'object' || !CAMINHOS_DO_FILME.some((k) => typeof corpo[k] === 'string')) return json(res, 400, { erro: 'O pedido vai com o Projeto ou a Saída, em texto.' });
+    if (!corpo || typeof corpo !== 'object' || !CAMINHOS_DO_FILME.some((k) => typeof corpo[k] === 'string')) return json(res, 400, { erro: 'O pedido vai com o Projeto ou o Output, em texto.' });
     const [f] = await pastasDosFilmes.lerCadastro([filme]);
     const r = pastasDosFilmes.mudarAMao(filme, corpo, f ?? null);
     if (!r) return json(res, 404, { erro: 'Esse filme não está no cadastro.' });

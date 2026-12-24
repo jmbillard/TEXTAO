@@ -1,4 +1,4 @@
-/* O campo da subpasta nova (o "+" da saída da arte, #254, #349) fecha ao sair dele vazio. Saindo dele por um clique noutra peça
+/* O campo da subpasta nova (o "+" do output, #254, #349) fecha ao sair dele vazio. Saindo dele por um clique noutra peça
    (o "tirar" de uma subpasta da lista), ele fechava no meio do clique: no pointerdown o campo perdia o foco e sumia, a
    lista encolhia e, com a ficha rolada até o fim, tudo descia sob o ponteiro; o pointerup caía na linha, não no botão,
    e o clique se perdia (o e2e da Configuração › Atrações às vezes esperava a REDES sair para sempre, #411). Agora o

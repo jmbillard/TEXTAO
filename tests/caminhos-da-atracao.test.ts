@@ -1,4 +1,4 @@
-/* Os Caminhos da ficha da atração: um campo por caminho (as Bases, a Saída da arte e o Projeto, na ordem e com os nomes
+/* Os Caminhos da ficha da atração: um campo por caminho (as Bases, o Output e o Projeto, na ordem e com os nomes
    do card), com o caminho inteiro à vista, o lápis e o copiar; as subpastas dentro da saída, pelo "+" ao lado do rótulo.
    Tudo no sistema de quem vê, no texto, no copiar e no editar, até o caminho gravado sem servidor (`\Volumes\COFRE\…`).
    Nomes, servidores e caminhos inventados. */
@@ -59,7 +59,7 @@ const tecla = (e: Element, key: string) => act(async () => void e.dispatchEvent(
 describe('os Caminhos da ficha da atração', () => {
   it('um campo por caminho, na ordem e com os nomes do card, com o caminho inteiro e a última pasta em destaque', async () => {
     await montar('mac');
-    expect([...caixa.querySelectorAll('.cda-caminho')].map((e) => [e.getAttribute('data-caminho'), e.querySelector('.cda-rotulo')!.textContent])).toEqual([['base', 'Bases'], ['saida', 'Saída da arte'], ['projeto', 'Projeto']]);
+    expect([...caixa.querySelectorAll('.cda-caminho')].map((e) => [e.getAttribute('data-caminho'), e.querySelector('.cda-rotulo')!.textContent])).toEqual([['base', 'Bases'], ['saida', 'Output'], ['projeto', 'Projeto']]);
     expect(texto('projeto')).toBe(NO_MAC);
     expect(caixa.querySelector('.cdc-reticencias, .cdc-medida')).toBeNull();
     expect(campo('projeto').querySelector('.cdc-fim')!.textContent).toBe('01PROJETOS');
@@ -118,7 +118,7 @@ describe('os Caminhos da ficha da atração', () => {
     await montar('mac', { pastas: { projeto: '', saida: '/Volumes/ENTREGA/SAIDA/GALA', subpastas: [solta] }, mudarSubpastas });
     const saida = campo('saida');
     expect(saida.querySelector('[data-rotulo="REDES"] .cdc-subpasta-nome')!.getAttribute('title')).toBe('/Volumes/ENTREGA/REDES');
-    expect(saida.textContent).not.toContain('Subpastas da saída');
+    expect(saida.textContent).not.toContain('Subpastas do output');
     await clicar(saida.querySelector('.cdc-cabeca .cdc-mais'));
     const nova = saida.querySelector<HTMLInputElement>('.cdc-subpasta-nova input')!;
     await act(async () => {

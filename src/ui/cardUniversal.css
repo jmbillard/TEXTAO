@@ -346,7 +346,7 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cdc-acao svg { display: block; }
 .cdc-acao:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
 .cdc-acao:disabled { opacity: 0.45; cursor: default; }
-/* #408: o "+" da subpasta nova, logo depois do rótulo "Saída da arte" */
+/* #408: o "+" da subpasta nova, logo depois do rótulo "Output" */
 .cdc-cabeca > .cda-rotulo:has(.cdc-mais) { display: inline-flex; align-items: center; gap: 6px; }
 .cdc-mais { width: 24px; height: 24px; margin: -5px 0; }
 .copiar-caminho-icone.copiado { color: var(--ultra); background: color-mix(in srgb, var(--ultra-suave) 60%, transparent); }
@@ -365,7 +365,7 @@ button.cu-titulo:hover { background: var(--neutro); }
   .cdc-toque-no-celular .cdc-acao { min-width: 44px; min-height: 44px; margin: -9px -6px; }
   .cdc-toque-no-celular .cdc-voltar { min-height: 44px; margin-top: 0; }
 }
-/* as subpastas da saída (#254): uma listinha, sem cartão e sem o caminho inteiro à vista: o ícone da pasta, o nome e os
+/* as subpastas do output (#254): uma listinha, sem cartão e sem o caminho inteiro à vista: o ícone da pasta, o nome e os
    ícones fixos à direita (renomear, copiar, tirar) */
 .cdc-subpastas-bloco { display: grid; gap: 6px; padding-left: 14px; }
 .cdc-subpastas-titulo { margin-top: 2px; }
