@@ -244,7 +244,7 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-artes.artes.so-lista.pa-artes { margin: 0 -10px; }
 .cu-artes.artes.so-lista.pa-artes li.pa-arte { padding: 0 6px 0 10px; border-radius: 8px; }
 /* a pronta: o aro com o número e o texto riscado (nunca um check verde) */
-.cu-artes.artes.so-lista .b[data-marca='existe'] .num { display: inline; }
+.cu-artes.artes.so-lista .b[data-marca='existe'] .num { display: block; }
 .cu-artes.artes.so-lista .b[data-marca='existe'] svg { display: none; }
 .pa-nova-arte { margin-top: 6px; }
 

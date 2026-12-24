@@ -575,11 +575,11 @@ function BalaoDoFio({ fio, numero, estilo, aberto, novo, pessoas, resolve, abrir
       {numero !== undefined &&
         (aberto ? (
           <span className="comentario-numero" aria-label={`Comentário ${numero}`}>
-            {numero}
+            <span className="algarismos">{numero}</span>
           </span>
         ) : (
           <button type="button" className="comentario-numero" aria-label={`Abrir o comentário ${numero}`} onClick={(e) => (e.stopPropagation(), abrir())}>
-            {numero}
+            <span className="algarismos">{numero}</span>
           </button>
         ))}
       {aberto && (

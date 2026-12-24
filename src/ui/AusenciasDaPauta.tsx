@@ -119,7 +119,7 @@ export function AusenciasDoDia({ dia, turnos, editores, antes, mudou, foraNoDia,
   return (
     <section className="coluna-caixa coluna-ausentes aus-painel" aria-label="Ausentes">
       <h2 className="coluna-rotulo">
-        Ausentes <span className="coluna-n">{doDia.fora.length}</span>
+        Ausentes <span className="coluna-n"><span className="algarismos">{doDia.fora.length}</span></span>
       </h2>
       {doDia.fora.length ? (
         <ul className="aus-ausentes">

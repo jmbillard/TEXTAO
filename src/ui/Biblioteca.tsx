@@ -1176,7 +1176,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
             {colegas.slice(0, 5).map((c) => (
               <span key={c.email} className="presente" style={{ background: corDe(c.email) }}>{iniciais(c.nome)}</span>
             ))}
-            {colegas.length > 5 && <span className="presente mais">+{colegas.length - 5}</span>}
+            {colegas.length > 5 && <span className="presente mais"><span className="algarismos">+{colegas.length - 5}</span></span>}
             <span className="na-fila-texto">{colegas.length === 1 ? `${colegas[0].nome.split(/\s+/)[0]} também está aqui` : `mais ${colegas.length} aqui`}</span>
           </div>
         )}

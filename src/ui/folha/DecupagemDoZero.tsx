@@ -417,7 +417,7 @@ export function DecupagemDoZero() {
               e.dataTransfer.effectAllowed = 'copy';
             }}
           >
-            <span className="decup-n">{i + 1}</span>
+            <span className="decup-n"><span className="algarismos">{i + 1}</span></span>
             <button type="button" tabIndex={-1} className="decup-tcs" title={`Ir para ${tcDe(t.ini)} em ${t.arquivo}`} onClick={() => (setQual(t.arquivo), setTimeout(() => ir(t.ini), 50))}>
               {/* o trecho descartado fica riscado à mão, como o resto do app (#240) */}
               {t.usar ? tcs : <Riscado className="apagado">{tcs}</Riscado>}

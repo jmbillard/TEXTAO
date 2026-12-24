@@ -109,7 +109,7 @@ function FaixaDeQuemMexeu({ itens, filtro, filtrar, pessoa }: { itens: readonly 
         <button key={q.quem} type="button" className={`lt-pessoa${q.automacao ? ' automacao' : ''}`} aria-pressed={filtro === q.quem} aria-label={`Só ${q.automacao ? 'a ' : ''}${q.quem}: ${q.n}`} title={`${q.quem}: ${q.n}`} onClick={() => filtrar(filtro === q.quem ? null : q.quem)}>
           <BolinhaDoTempo i={q} pessoa={pessoa} />
           <span className="lt-n" aria-hidden="true">
-            {q.n}
+            <span className="algarismos">{q.n}</span>
           </span>
         </button>
       ))}
