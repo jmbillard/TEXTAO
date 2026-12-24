@@ -23,7 +23,7 @@
 
 .pauta-lendo { color: var(--tinta3); font: 400 14px var(--sans); }
 .pauta-vazia { display: inline-block; padding: 20px 4px; font: 500 16.5px/1 var(--sans); color: var(--tinta3); }
-.pauta-nada { padding: 6px 2px; }
+.pauta-nada { padding: 6px 0; }
 
 .pauta-avatar { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--neutro); color: var(--tinta2); font: 600 10.5px var(--sans); letter-spacing: 0.02em; }
 /* o RetratoDaPauta no ar agora (#287): o anel na cor de destaque, com uma folga, que segue a forma do retrato (no Retrô e
@@ -150,7 +150,7 @@
 .pauta-ficha .apelido-claquete { color: var(--tinta2); }
 .pauta-ficha h3 { margin: 22px 0 8px; font: 600 11px var(--sans); letter-spacing: 0.13em; text-transform: uppercase; color: var(--tinta3); }
 /* os avisos da posição, no card aberto universal (#233, na Edição) */
-.pauta-ficha-avisos { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pauta-ficha-avisos { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
 .pauta-ficha-avisos li { padding: 9px 13px 10px; border-radius: 10px; background: var(--ultra-suave); color: var(--ultra-tinta); font: italic 400 15px/1.4 var(--serifa); white-space: pre-line; }
 .pauta-ficha-avisos small { display: block; margin-bottom: 2px; font: normal 600 10.5px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; }
 .pauta-nenhum { margin: 0; font: 500 13.5px/1.1 var(--sans); color: var(--tinta3); }
@@ -270,7 +270,7 @@
 .pauta-fechado-editor .pauta-avatar { width: 22px; height: 22px; font-size: 9px; }
 .pauta-fechado-editor.eu .pauta-avatar { background: var(--ultra); color: var(--no-ultra); }
 .pauta-fechado-bolinhas { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 0; }
-.pauta-sanfona .pauta-nada { padding: 2px 4px; }
+.pauta-sanfona .pauta-nada { padding: 2px 0; }
 @media (max-width: 700px) {
   .pauta-dia-aberto { grid-template-columns: minmax(0, 1fr); }
   .pauta-designers { position: static; }

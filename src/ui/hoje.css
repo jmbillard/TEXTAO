@@ -106,6 +106,9 @@
   .prod-card.item > .prod-acoes { justify-content: space-between; margin-top: 6px; }
   .prod-card.item > .prod-acoes .prod-mudar { flex: none; height: 44px; min-height: 44px; padding: 0 16px; }
   .prod-card.item > .prod-acoes .prod-mudar:last-child { margin-left: auto; }
+  /* só o copiar (o card do Editor): na linha do designer, à direita, sem gastar uma linha com um ícone */
+  .prod-card.item:has(> .prod-acoes > .copiar-caminho-icone:only-child) { grid-template-columns: 8px minmax(0, 1fr) auto; grid-template-areas: 'bol id id' '. artes artes' '. linha linha' '. pe acoes'; }
+  .prod-card.item > .prod-acoes:has(> .copiar-caminho-icone:only-child) { align-self: center; margin-top: 0; }
   /* a pílula no tamanho do dedo */
   .hoje-artes .pa-arte.chip .arte-linha { height: 40px; min-height: 40px; border-radius: 20px; padding: 0 12px 0 8px; }
   .artes.so-lista.pa-artes.hoje-artes li.pa-arte.chip { border-radius: 20px; }
