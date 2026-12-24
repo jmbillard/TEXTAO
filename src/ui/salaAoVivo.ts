@@ -35,6 +35,57 @@ interface Opcoes {
    fechar a conexão que ainda está abrindo avisa no console a cada página. Quem volta à mesma sala antes disso cancela. */
 const saindo = new WeakMap<Sala, ReturnType<typeof setTimeout>>();
 
+/** Por quanto tempo a sala de quem saiu sem conexão tenta entregar o que falta. */
+const ENTREGAR_MS = 60 * 60_000;
+/** Quanto se espera a conexão fechar antes de dá-la como muda. */
+const FECHAR_MS = 3000;
+
+/**
+ * Fecha a sala de vez: sem destruir a conexão e o documento, os relógios deles seguem rodando e seguram o texto na
+ * memória. Se falta gravar algo desta aba, só destrói quando o servidor recebeu tudo: a conexão que fecha limpa entregou
+ * o que levava; a que estava caída (ou muda, com a rede fora) conecta de novo, sem presença, até entregar.
+ */
+export function fecharSala(sala: Sala) {
+  const { provedor, doc } = sala;
+  let prazo: ReturnType<typeof setTimeout> | undefined;
+  let muda: ReturnType<typeof setTimeout> | undefined;
+  const destruir = () => {
+    clearTimeout(prazo);
+    clearTimeout(muda);
+    provedor.destroy();
+    doc.destroy();
+  };
+  const entregar = () => {
+    const conexao = provedor.ws;
+    // antes de sincronizar, o que se digitou sem conexão ainda não foi
+    if (!provedor.synced || !conexao) return insistir();
+    // com a rede muda, o navegador leva perto de um minuto para desistir de fechar: não espera por ele
+    muda = setTimeout(insistir, FECHAR_MS);
+    conexao.addEventListener(
+      'close',
+      (e) => {
+        clearTimeout(muda);
+        if (e.wasClean) destruir();
+        else insistir();
+      },
+      { once: true },
+    );
+    provedor.disconnect();
+  };
+  const insistir = () => {
+    if (!prazo) {
+      prazo = setTimeout(destruir, ENTREGAR_MS);
+      // quem saiu não aparece mais no roteiro, nem repassa a presença da sala que ele abrir de novo
+      provedor.awareness.destroy();
+      provedor.maxBackoffTime = 10_000;
+      provedor.on('sync', (ok: boolean) => ok && entregar());
+    }
+    provedor.connect();
+  };
+  if (sala.pendente()) entregar();
+  else destruir();
+}
+
 export function useSalaAoVivo(sala: Sala | null, editor: Editor | null, { inicial, pessoa, escreve, editavel = escreve, focarAoLiberar = false, aoMudarMeta }: Opcoes) {
   // sem sala, não há o que esperar: o texto é o do roteiro
   const [sincronizado, setSincronizado] = useState(!sala);
@@ -85,7 +136,7 @@ export function useSalaAoVivo(sala: Sala | null, editor: Editor | null, { inicia
       sala.meta.unobserve(aoMudarMeta);
       sala.doc.off('update', aoMudar);
       pararDeOuvir();
-      saindo.set(sala, setTimeout(() => sala.provedor.disconnect()));
+      saindo.set(sala, setTimeout(() => fecharSala(sala)));
     };
   }, [sala, email, nome]);
 
