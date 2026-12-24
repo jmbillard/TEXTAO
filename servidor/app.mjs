@@ -569,7 +569,7 @@ export function copiarMetaParaYdoc(doc, meta) {
  * (env, deps) => módulo, que é chamada de novo quando a configuração muda, ou por um módulo pronto, que fica o mesmo.
  */
 const FABRICAS = {
-  trello: (env, { abrirPg, anexos, local }) => criarTrello(env, { abrirPg, anexos, local }),
+  trello: (env, { abrirPg, anexos, local, fichas }) => criarTrello(env, { abrirPg, anexos, local, fichas }),
   acervo: (env, { abrirPg, trello, buscar, fichas }) => criarAcervo(env, { abrirPg, buscar, fichas, artesDoCard: (card) => trello.artesDoCard?.(card) ?? [] }),
   // o cadastro do PROMeiro (#423): designers, editores, redatores e atrações no SQLite; o Teable conectado recebe a cópia
   cadastros: (env, { vocabulario, local, buscar }) => criarCadastros(env, { vocabulario, local, buscar }),
@@ -627,8 +627,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const fabricas = { ...FABRICAS };
   // o cadastro do PROMeiro (#423): o mesmo armazém em todas as gerações da configuração
   const armazemDosCadastros = criarArmazemDosCadastros(db);
-  /** As atrações do cadastro do PROMeiro: [{ nome, noTeable (o id da ficha lá, ou '') }]. */
-  const nomesDasFichas = () => armazemDosCadastros.registros('atracoes').map((l) => ({ nome: String(l.f[configuracao.valores().TEABLE_CAMPO_NOME || 'atracao'] ?? '').trim(), noTeable: l.noTeable }));
+  /** As atrações do cadastro do PROMeiro: [{ nome, noTeable (o id da ficha lá, ou ''), projeto, saida (as pastas no Windows) }]. */
+  const nomesDasFichas = () => {
+    const campoDoNome = configuracao.valores().TEABLE_CAMPO_NOME || 'atracao';
+    const texto = (v) => String(v ?? '').trim();
+    // o campo do caminho pode ter espaço no nome ("projeto win", #241)
+    return armazemDosCadastros.registros('atracoes').map(({ f, noTeable }) => ({ nome: texto(f[campoDoNome]), noTeable, projeto: texto(f.projeto_win ?? f['projeto win']), saida: texto(f.output_win ?? f['output win']) }));
+  };
   // a carga inicial da pauta do Teable no PROMeiro (#424): a mesma em todas as gerações da configuração
   const cargaDaPauta = criarCargaDaPauta(db);
   for (const [nome, m] of Object.entries(modulos)) if (m !== undefined && m !== null) fabricas[nome] = m;
@@ -826,7 +831,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const g = { env, pracas: pracasDaConfiguracao(env), emCurso: 0, drenou: null };
     // o universo dos códigos de versão (#442): a leitura das versões no servidor usa o da configuração de agora
     registrarCodigosDeVersao(codigosDaConfiguracao(env));
-    g.trello = fazer(fabricas.trello, env, { abrirPg: abrir, anexos, local: producoesLocais });
+    g.trello = fazer(fabricas.trello, env, { abrirPg: abrir, anexos, local: producoesLocais, fichas: nomesDasFichas });
     g.acervo = fazer(fabricas.acervo, env, { abrirPg: abrir, trello: g.trello, buscar: buscarNoTeable, fichas: nomesDasFichas });
     // #423: sem o Teable, o reconhecimento lê o cadastro do PROMeiro
     g.vocabulario = criarVocabulario(env, fetch, cache, copia, null, abrir, () => vocabularioDoCadastro(armazemDosCadastros, env));
@@ -2663,6 +2668,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (linha.escrito === 'sendo-escrito') r.meta.status = 'rascunho';
     // depois do Enviar, a claquete, a letra e a versão são do envio (#194): só o próximo Enviar as muda
     else r.meta = metaDoEscritoEnviado(r.meta, JSON.parse(linha.meta));
+    if (r.meta.programa) r.meta.programa = nomeDaAtracao.programaDoSalvamento(id, r.meta.programa);
     const meta = JSON.stringify(r.meta);
     const doc = JSON.stringify(r.doc);
     if (meta !== linha.meta || doc !== linha.doc) {
@@ -4118,11 +4124,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   let registrando = false;
   /* O card cuja atração não está nos cadastros (o 422 do acervo) não é tentado de novo a cada leitura do andamento (a
      agenda de cada pessoa, a cada poucos segundos), o que enchia o log: ele espera o cadastro das atrações mudar (a
-     assinatura com os nomes de lá), e o aviso sai uma vez por card. Fica na memória: subir de novo tenta outra vez. */
+     assinatura com os nomes e os ids de lá), e o aviso sai uma vez por card. Fica na memória: subir de novo tenta outra vez. */
   const semAtracaoNoAcervo = new Map();
   const assinaturaDasAtracoes = async () => {
     const lido = await cadastros.ler().catch(() => null);
-    return (lido?.atracoes ?? []).map((a) => nomeComparavel(a.nome ?? '')).sort().join('|');
+    // a ficha que chega ao Teable ganha o id de lá, sem mudar de nome
+    const noTeable = nomesDasFichas().map((f) => f.noTeable);
+    return [...(lido?.atracoes ?? []).map((a) => nomeComparavel(a.nome ?? '')), ...noTeable].sort().join('|');
   };
   /** O envio saiu (entregue ou FINALIZADO)? Com o aviso do Trello ligado (#352), pela Produção do PROMeiro (Entregue);
       sem ela, ou com o aviso desligado, pelo andamento lido (a produção da arte). */
@@ -8285,7 +8293,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       }
       const v = q.versao.get(id, Number(nVersao));
       if (!v) return json(res, 404, { erro: 'Versão não encontrada.' });
-      return json(res, 200, { n: v.n, criadoEm: v.criado_em, meta: JSON.parse(v.meta), doc: JSON.parse(v.doc) });
+      const daVersao = JSON.parse(v.meta);
+      if (daVersao.programa) daVersao.programa = nomeDaAtracao.programaDaVersao(daVersao.programa, v.criado_em);
+      return json(res, 200, { n: v.n, criadoEm: v.criado_em, meta: daVersao, doc: JSON.parse(v.doc) });
     }
 
     if (req.method === 'GET') {

@@ -102,8 +102,9 @@ mais está nele (a sala ao vivo, quando há servidor) e o que falta gravar. Ele 
 última mudança e, com algo por gravar, de uma vez quando a pessoa sai. Só quem mudou alguma coisa assina o Roteiro;
 abrir para ler, o que chega dos colegas e o que o app atualiza sozinho não assinam. Os **marcos** do histórico
 (exportou, restaurou a versão, desfez a volta) vão com a gravação, e nenhum marco toma o lugar de outro que ainda não
-foi gravado. Restaurar uma versão do texto e desfazer a volta são do Roteiro aberto. Enquanto o texto não chegou da
-sala, nada se grava (a folha ainda vazia nunca vai por cima do texto). Sem a sala (sem o servidor, ou quem só lê o
+foi gravado. Restaurar uma versão do texto e desfazer a volta são do Roteiro aberto. Restaurar não desfaz a troca de nome
+da atração: a versão volta com o nome que a atração dela tem agora, e a que era de outra atração volta com a outra.
+Enquanto o texto não chegou da sala, nada se grava (a folha ainda vazia nunca vai por cima do texto). Sem a sala (sem o servidor, ou quem só lê o
 Roteiro que nunca teve sala) é o mesmo Roteiro aberto, com as mesmas regras.
 _Evitar_: documento aberto, sessão de edição, rascunho
 
