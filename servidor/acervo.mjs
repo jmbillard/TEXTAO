@@ -24,17 +24,11 @@ import { abrirPg, nomesDoPg } from './pauta.mjs';
 import { chaveDoTitulo } from './titulo.mjs';
 import { nivelDeComplexidade, SEM_CAMINHO } from './trello.mjs';
 import { nivelDeUsoDeIa } from '../src/modelo/usoDeIa.ts';
+import { chaveDeArte as chaveDoTexto } from '../src/modelo/diferencas.ts';
 import { ignorarExibicao } from '../src/modelo/ignorarCard.ts';
 
 /** A arte do jeito de comparar: sem acento, sem caixa, sem pontuação nas pontas, espaços simples. */
-export function chaveDeArte(texto) {
-  return String(texto ?? '')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toUpperCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
-}
+export const chaveDeArte = (texto) => chaveDoTexto(String(texto ?? ''));
 const nomeComparavel = (s) => chaveDeArte(s);
 
 // vínculo do Teable no Postgres: lista (ou objeto, ou texto JSON) com { id, title }

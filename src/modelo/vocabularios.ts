@@ -1,6 +1,7 @@
 import { texto } from './texto.ts';
 import type { TipoPrograma } from './tipos';
 import type { RedatorVocab } from './redator';
+import { lembrarPeloTexto } from './lembrar.ts';
 import { diaEmSaoPaulo } from './saoPaulo.ts';
 import { MARCA_TODAS, alternativa, palavrasDoFim, pracasRegistradas, reconhecerPraca, semPracaNoComeco, semPracaNoFim, type Praca } from './pracas.ts';
 import { atracaoPelaEstrutura, estruturaDaClaquete, type AtracaoComKeys, type AtracaoLida } from './estruturaDaClaquete.ts';
@@ -270,7 +271,17 @@ function sugestoesDe(postas: LeituraNoCalendario[], hoje: string): SugestaoDeDat
  * @param hoje AAAA-MM-DD, o dia do contexto no nome do arquivo (de fábrica, hoje no relógio de Brasília)
  */
 export function lerDataDaClaquete(texto: string, semBarra: 'arquivo' | 'claquete' | 'nome' = 'claquete', atracoes: string[] = [], hoje?: string): DataLida | null {
+  if (semBarra !== 'arquivo' && !atracoes.length) return datasDaClaquete()[semBarra](texto);
   return lerDatas(texto, semBarra, atracoes, semBarra === 'arquivo' ? (hoje ?? hojeEmBrasilia()) : undefined).lida;
+}
+
+/* A data de cada claquete, lembrada enquanto as atrações e as praças são as mesmas: a mesma claquete é lida dezenas de
+   vezes por pedido (o card, as versões, a Pauta). Sem o dia do contexto, a leitura só depende do texto. */
+let datasLembradas: { atracoes: Externo[]; pracas: readonly Praca[]; claquete: (t: string) => DataLida | null; nome: (t: string) => DataLida | null } | null = null;
+function datasDaClaquete() {
+  if (datasLembradas?.atracoes === externos && datasLembradas.pracas === pracasRegistradas()) return datasLembradas;
+  const ler = (semBarra: 'claquete' | 'nome') => lembrarPeloTexto((t) => lerDatas(t, semBarra, [], undefined).lida);
+  return (datasLembradas = { atracoes: externos, pracas: pracasRegistradas(), claquete: ler('claquete'), nome: ler('nome') });
 }
 
 /**
