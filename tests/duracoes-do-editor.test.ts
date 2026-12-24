@@ -2,7 +2,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { msDoToken } from '../src/ui/msDoToken';
-import { VeuDaTroca } from '../src/ui/TelaDaEtapa';
+import { VeuDaTroca } from '../src/ui/VeuDaTroca';
 import { EtapaDaClaquete } from '../src/ui/EtapaDaClaquete';
 
 /* As durações do editor de roteiro (#610): o movimento anda nos tokens (`--rapido`, `--medio`, `--dobra`, `--aceso`), no

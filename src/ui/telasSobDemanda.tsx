@@ -13,6 +13,8 @@ const modulos = {
   vitrine: () => import('./Vitrine'),
   montar: () => import('./MontarPauta'),
   escrita: () => import('./TelaDeEscrita'),
+  etapa: () => import('./TelaDaEtapa'),
+  bancoDeAtracoes: () => import('./BancoDeAtracoes'),
   revisao: () => import('./TelaEditor'),
   campanhas: () => import('./Campanhas'),
   pendencias: () => import('./Pendencias'),
@@ -64,6 +66,9 @@ export const Configuracao = sobDemanda<typeof import('./Configuracao'), 'Configu
 export const Vitrine = sobDemanda<typeof import('./Vitrine'), 'Vitrine'>('vitrine', 'Vitrine');
 export const MontarPauta = sobDemanda<typeof import('./MontarPauta'), 'MontarPauta'>('montar', 'MontarPauta');
 export const TelaDeEscrita = sobDemanda<typeof import('./TelaDeEscrita'), 'TelaDeEscrita'>('escrita', 'TelaDeEscrita');
+export const TelaDaEtapa = sobDemanda<typeof import('./TelaDaEtapa'), 'TelaDaEtapa'>('etapa', 'TelaDaEtapa');
+/** O banco de atrações na Agenda da Fila (#510): a aba, não uma tela; quem usa põe a espera. */
+export const BancoNaAgenda = sobDemanda<typeof import('./BancoDeAtracoes'), 'BancoNaAgenda'>('bancoDeAtracoes', 'BancoNaAgenda', 'nada');
 export const TelaEditor = sobDemanda<typeof import('./TelaEditor'), 'TelaEditor'>('revisao', 'TelaEditor');
 export const ListaDasCampanhas = sobDemanda<typeof import('./Campanhas'), 'ListaDasCampanhas'>('campanhas', 'ListaDasCampanhas');
 export const PaginaDaCampanha = sobDemanda<typeof import('./Campanhas'), 'PaginaDaCampanha'>('campanhas', 'PaginaDaCampanha');
@@ -87,7 +92,7 @@ export const telaDoCaminho = (caminho: string): TelaSobDemanda | undefined => DO
 /** As que mais se abrem a partir das telas principais: o texto e a Descrição do card aberto (das Produções e da Pauta), a revisão
     (da Fila e do card), os Roteiros e a folha de escrita com as peças dela (o Hoje do Redator), as Campanhas e os Filmes (caminhos do
     topo). Baixadas quando o navegador fica ocioso. */
-const NO_OCIO: TelaSobDemanda[] = ['textoDoCard', 'descricao', 'revisao', 'roteiros', 'escrita', 'campanhas', 'filmes'];
+const NO_OCIO: TelaSobDemanda[] = ['textoDoCard', 'descricao', 'revisao', 'roteiros', 'etapa', 'escrita', 'campanhas', 'filmes', 'bancoDeAtracoes'];
 
 /** Quanto esperar depois do `load` antes de adiantar: a tela de chegada ainda está lendo os dados dela, e o adiantar
     não pode disputar a rede com eles. */

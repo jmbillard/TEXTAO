@@ -35,7 +35,7 @@ import { Ponteiros, useMeuPonteiro, type PonteiroDeAlguem, type PosicaoPonteiro 
 import { meuCursor } from './cursores';
 import type { Identidade } from '../dados/identidade';
 import type { Pessoa } from '../modelo/tipos';
-import { avisoDaSubstituicao, PerguntaDaLiberacao } from './Comparar';
+import { avisoDaSubstituicao, PerguntaDaLiberacao } from './PerguntaDaLiberacao';
 import { Icone, LogoDoTrello } from './icones';
 import { emCampo } from './BuscaNaLupa';
 import { BuscaDaTela, LupaDoTopo, useBuscaDaTela } from './BuscaDaTela';
