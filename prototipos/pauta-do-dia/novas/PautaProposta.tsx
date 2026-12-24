@@ -2,6 +2,7 @@
    interruptor, a busca, o Para escalar) fica em cima; o seletor da semana desce para cima dela, no desenho da Agenda da
    Fila; o que é do dia (o recado, a Minha pauta) mora no dia aberto. A leitura, a busca, a troca de semana e o arrastar são os da
    tela de hoje. `sinal`: como aparece quem está no turno agora. */
+import { createPortal } from 'react-dom';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { pecaNova } from '../../base/PecaNova';
 import { desfazerEscalarNaPauta, escalarNaPauta, lembrarCodigoDasVersoes, lerSemanaDaPauta, souCoordenacao } from '../../../src/dados/armazenamento';
@@ -22,13 +23,14 @@ import { posicaoNaContagem } from '../../../src/ui/fila';
 import { useGestoDaSemana } from '../../../src/ui/gestoDaSemana';
 import { ContaDoDia } from '../../../src/ui/MesaDaPauta';
 import { destinosDoDia, useParaEscalar } from '../../../src/ui/ParaEscalarNaPauta';
-import { Avisos, ClaqueteAberta, EditorNaPauta, IlhaDividida, ReaparicoesDaPauta, SobreALeitura, comAEditadaPelasVersoes, horaEscrita, partes, relativoA, turnoEscrito, useAgoraDoMinuto, versoesDaClaqueteNaPauta, type AbrirClaquete, type ClaqueteNaTela, type EnderecoDaPauta } from '../../../src/ui/pecasDaPauta';
+import { Avisos, ClaqueteAberta, EditorNaPauta, IlhaDividida, ReaparicoesDaPauta, RetratoDaPauta, SobreALeitura, comAEditadaPelasVersoes, horaEscrita, partes, relativoA, turnoEscrito, useAgoraDoMinuto, versoesDaClaqueteNaPauta, type AbrirClaquete, type ClaqueteNaTela, type EnderecoDaPauta } from '../../../src/ui/pecasDaPauta';
 import { BolinhaDeEstado, CartaoDeAviso, FalhaDaLeitura, Interruptor, NadaNaBusca, Vazio } from '../../../src/ui/pecas';
 import { Bolinha } from '../../../src/ui/pecasDoCard';
 import { useFaixaDaSanfona } from '../../../src/ui/SanfonaDaSemana';
 import { TituloDaPagina } from '../../../src/ui/TituloDaPagina';
 import { Periodo, useContagemDoPeriodo, useSentidoDaTroca } from '../../../src/ui/topoDaAgenda';
 import { diaDoNumero, EIXO_DA_SEMANA, numeroDoDia, periodoDaPautaNaContagem, SemanaQueConta, useTrocaDaPauta } from '../../../src/ui/trocaDaPauta';
+import { semMovimento } from '../../../src/ui/util';
 import { Vagas } from '../../../src/ui/vagas';
 import { ClaqueteDaPauta } from './ClaqueteDaPauta';
 import { BlocoDoDistribuido, BlocoDoEditor, CartaoComFios, ClaqueteFina, PessoaDaPauta, TopoDaSemana, type SinalDoTurno } from './PecasDaPauta';
@@ -206,7 +208,7 @@ function DiaFechado({ linhas, dia, voce }: { linhas: readonly LinhaDaPauta[]; di
     <div className="pr-fechado">
       {ordem.map((c) => (
         <span key={c.editor || '(sem editor)'} className={`pr-fechado-editor${ehDaPessoa(c.editor, voce) ? ' pr-eu' : ''}`}>
-          {c.editor ? <Bolinha p={{ nome: c.editor, email: '', papel: 'Editor' }} neutra dica={ehDaPessoa(c.editor, voce) ? `${c.editor} (você)` : c.editor} /> : <span className="cu-bolinha vaga" role="img" aria-label="para escalar" title="para escalar" />}
+          {c.editor ? <Bolinha p={{ nome: c.editor, email: '', papel: 'Editor' }} neutra dica={ehDaPessoa(c.editor, voce) ? `${c.editor} (você)` : c.editor} /> : <span className="pr-vaga" role="img" aria-label="para escalar" title="para escalar"><RetratoDaPauta nome="" /></span>}
           <span className="pr-fechado-etapas">
             {c.itens.filter((l) => l.tipo === 'claquete').map((l) => <BolinhaDeEstado key={l.id} estado={etapaDe(l)} />)}
           </span>
@@ -295,6 +297,7 @@ function ParaEscalar({ dia, semana, lidas, hoje, falhou, abrir, busca, reler, ch
     (item, lugar) => lugar.dia && soltar(item.id, lugar.dia, lugar.id),
   );
   const arraste = useMemo(() => ({ sobre, indo: arrastado?.tipo === 'producao', escalados }), [sobre, arrastado, escalados]);
+  const recusa = useSoltarOndeNaoDa(arrastado?.id, (d) => !editoresDe(d).length);
   return (
     <>
       {/* a lista única espera a semana: aparecer com metade e crescer empurraria a semana duas vezes */}
@@ -318,6 +321,7 @@ function ParaEscalar({ dia, semana, lidas, hoje, falhou, abrir, busca, reler, ch
         </BuscaNoMontar.Provider>
       )}
       <Arraste.Provider value={arraste}>{children}</Arraste.Provider>
+      {recusa && createPortal(<div className="avisos" role="status"><div className="aviso">{recusa}</div></div>, document.body)}
       <CaixinhaDoDesfazer caixinha={mudanca.caixinha ?? caixinha} />
     </>
   );
@@ -357,6 +361,38 @@ function useMudancaDeDia(reler: () => void) {
     });
   };
   return { caixinha, levar };
+}
+
+const VOLTA_AO_LUGAR_MS = 280;
+const AVISO_MS = 4000;
+/** Solta num dia sem editor, a claquete volta do mouse para o lugar dela na lista, e o aviso diz por quê. O `useArrastar`
+    só conhece os lugares que aceitam; na implementação, isto é dele. */
+function useSoltarOndeNaoDa(chave: string | undefined, semEditor: (dia: string) => boolean) {
+  const [aviso, setAviso] = useState('');
+  useEffect(() => {
+    if (!aviso) return;
+    const fim = setTimeout(() => setAviso(''), AVISO_MS);
+    return () => clearTimeout(fim);
+  }, [aviso]);
+  const daqui = useRef(semEditor);
+  daqui.current = semEditor;
+  useEffect(() => {
+    if (!chave) return;
+    setAviso('');
+    const soltou = (e: PointerEvent) => {
+      const dia = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-coluna-dia]')?.dataset.colunaDia;
+      const naMao = document.querySelector('.arrasto-fantasma')?.getBoundingClientRect();
+      if (!dia || !naMao || !daqui.current(dia)) return;
+      setAviso(`${diaCurto(dia)} ainda não tem editor na pauta.`);
+      const cartao = document.querySelector<HTMLElement>(`.pr-para-escalar [data-chave="${CSS.escape(chave)}"]`);
+      if (!cartao || semMovimento()) return;
+      const r = cartao.getBoundingClientRect();
+      cartao.animate([{ transform: `translate(${naMao.left - r.left}px, ${naMao.top - r.top}px)`, zIndex: 60, position: 'relative' }, { transform: 'none', zIndex: 60, position: 'relative' }], { duration: VOLTA_AO_LUGAR_MS, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    };
+    window.addEventListener('pointerup', soltou, true);
+    return () => window.removeEventListener('pointerup', soltou, true);
+  }, [chave]);
+  return aviso;
 }
 
 function Achados({ termo, linhas, hoje, abrir, irPara }: { termo: string; linhas: readonly LinhaDaPauta[]; hoje: string; abrir: AbrirClaquete; irPara: (e: EnderecoDaPauta) => void }) {
@@ -444,10 +480,6 @@ function soOQueVe(s: Semana | undefined) {
   return { ...s, linhas: s.linhas.filter((l) => l.editor || l.tipo !== 'claquete') };
 }
 
-/** "21 – 27 dez": o mês com 3 letras e sem o "de". No app, isso vem da branch `claude/periodo-curto`. */
-const mesCurto = (mes: string) => mes && ` ${mes.replace(' de ', '').slice(0, 3)}`;
-const periodoCurto = <T extends { mes1: string; mes2: string }>(p: T): T => ({ ...p, mes1: mesCurto(p.mes1), mes2: mesCurto(p.mes2) });
-
 function InterruptorDoCodigo() {
   const ligado = useCodigoDasVersoes();
   return (
@@ -466,6 +498,12 @@ export const PautaProposta = pecaNova('a Pauta proposta', function PautaProposta
   const [busca, setBusca] = useBuscaDaTela();
   const [aberta, setAberta] = useState<ClaqueteNaTela | null>(null);
   const abrir: AbrirClaquete = useCallback((linha, origem, peloLapis = false) => setAberta({ linha, origem, peloLapis }), []);
+  // no dia espiado, abrir a claquete abre também o dia dela, embaixo do card: é para lá que o card volta ao fechar
+  const abrirNoEspiado = useCallback((d: string): AbrirClaquete => (linha, origem, peloLapis = false) => {
+    const lugar = origem?.closest('.pr-painel') ? '.pr-painel ' : '.pr-turnos ';
+    irPara({ dia: d });
+    requestAnimationFrame(() => setAberta({ linha, origem: document.querySelector<HTMLElement>(`[data-dia="${d}"].aberto ${lugar}[data-linha="${CSS.escape(linha.id)}"]`), peloLapis }));
+  }, [irPara]);
   const ir = useCallback((n: -1 | 1) => {
     const s = semanaVizinha(segunda, n);
     irPara({ semana: s === desta ? undefined : s });
@@ -481,7 +519,7 @@ export const PautaProposta = pecaNova('a Pauta proposta', function PautaProposta
   }, [ir, aberta]);
   useBalaoNaJanela();
   const pagina = useRef<HTMLElement>(null);
-  useClaqueteDosDoisLados(pagina);
+  useClaqueteDosDoisLados(pagina, !!aberta);
   useGestoDaSemana(pagina, ir, { ligado: !aberta && !falha, sinal: '.desliza' });
   const corpo = useRef<HTMLDivElement>(null);
   const mostrada = diaDoNumero(useTrocaDaPauta(corpo, numeroDoDia(segunda)));
@@ -505,7 +543,7 @@ export const PautaProposta = pecaNova('a Pauta proposta', function PautaProposta
         titulo="Semana"
         celular={celular}
         conta={dados && !falha ? <Resumo r={dados.resumo} /> : undefined}
-        periodo={<Periodo {...periodoCurto(periodoDaPautaNaContagem('semana', c.de, c.para, c.p))} largura="suave" />}
+        periodo={<Periodo {...periodoDaPautaNaContagem('semana', c.de, c.para, c.p)} />}
         foraDeHoje={segunda !== desta || aberto !== hoje}
         sentido={sentido}
         hoje={() => irPara({})}
@@ -536,7 +574,8 @@ export const PautaProposta = pecaNova('a Pauta proposta', function PautaProposta
                 return { n, rotulo: claquetes(n) };
               }}
               alturaNaTela
-              corpoAberto={(d, { passou }) => <DiaAberto {...doDia!} dia={d} passou={passou} />}
+              espiavel={(d, comClaquete) => (comClaquete ? destinosDoDia(d, dados.linhas, dados.escala, dados.origem === 'promeiro') : claquetesDoDia(dados.linhas, d, true)).length > 0}
+              corpoAberto={(d, { passou }) => <DiaAberto {...doDia!} dia={d} passou={passou} abrir={d === aberto ? abrir : abrirNoEspiado(d)} />}
               corpoFechado={(d) => <DiaFechado linhas={dados.linhas} dia={d} voce={dados.voce.editor} />}
             />
           </div>

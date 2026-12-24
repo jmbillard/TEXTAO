@@ -1,5 +1,5 @@
 /* Os dados fictícios do protótipo: nomes inventados, com a mesma forma e a mesma quantidade de um dia de verdade. */
-
+import type { LinhaDaPauta } from '../../src/modelo/pauta';
 /** Uma claquete da pauta, com o que a Produção dela diz. */
 export interface Claquete {
   c: string;
@@ -84,3 +84,8 @@ export const DADOS: Dados = {
     { c: 'Domingueira 03/01', etapa: 'entrada', praca: 'RJ' },
   ],
 };
+
+/** A claquete que já tinha dia e ganhou editor no rascunho. Ela já estava na pauta: continua na conta do dia e no designer,
+    ao contrário da que entra agora (`noRascunho`). */
+export type LinhaQueMudou = LinhaDaPauta & { mudouNoRascunho?: true };
+export const mudouNoRascunho = (l: LinhaDaPauta) => !!(l as LinhaQueMudou).mudouNoRascunho;

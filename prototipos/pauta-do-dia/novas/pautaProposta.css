@@ -10,7 +10,9 @@
 /* o dia aberto: o recado de ponta a ponta; embaixo, os turnos e a lateral */
 .pr-dia { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 4px; }
 .pr-dia-colunas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; min-width: 0; }
-@container (min-width: 560px) { .pr-dia-colunas:has(> .pr-lateral) { grid-template-columns: minmax(0, 1fr) 224px; } .pr-lateral { position: sticky; top: 0; } }
+/* ao lado dos turnos desde a menor janela de computador (1240), como na tela de hoje */
+@container (min-width: 460px) { .pr-dia-colunas:has(> .pr-lateral) { grid-template-columns: minmax(0, 1fr) 200px; } .pr-lateral { position: sticky; top: 0; } }
+@container (min-width: 560px) { .pr-dia-colunas:has(> .pr-lateral) { grid-template-columns: minmax(0, 1fr) 224px; } }
 .pr-turnos { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .pr-lateral { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .pr-vazio { padding: 2px 0 2px 12px; }
@@ -25,6 +27,9 @@
 .pr-fechado-editor { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; min-width: 0; }
 .pr-fechado-editor.pr-eu { align-self: flex-start; margin: -3px; padding: 3px 9px 3px 3px; border-radius: 999px; background: var(--ultra-suave); }
 .pr-fechado-etapas { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
+/* a vaga de quem falta: a da Pauta de hoje */
+.pr-vaga { display: inline-grid; }
+.pr-vaga > [class~='pauta-avatar'] { width: 24px; height: 24px; font-size: 10px; background: transparent; box-shadow: inset 0 0 0 1.5px var(--regua-forte); }
 
 /* os achados da busca: um cartão por dia */
 .pr-achados { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; }
@@ -38,7 +43,8 @@
 /* alturas inteiras: o que vem embaixo cai no pixel, e nenhuma bolinha desenha as iniciais fora do centro */
 .pr-cabeca h1 { line-height: round(1.05em, 1px); }
 .pr-vazio { line-height: 19px; }
-.pr-dia aside > p, .pr-dia aside > div { line-height: 23px; }
+.pr-dia [class~='cartao-aviso'] { padding-block: 10px; }
+.pr-dia [class~='cartao-aviso'] > p { font-size: 14px; line-height: 20px; }
 .pr-para-escalar [class~='mono'] { line-height: 17px; }
 .pr-para-escalar [class*='coluna-leitura'] { line-height: 15px; }
 .pr-para-escalar [class*='coluna-todas'] { line-height: 17px; }

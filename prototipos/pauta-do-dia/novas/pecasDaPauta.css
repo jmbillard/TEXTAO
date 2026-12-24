@@ -65,12 +65,12 @@
 .pr-fina-botao:hover { color: var(--tinta); }
 .pr-fina-botao:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; border-radius: 4px; }
 
-/* no toque, a linha fina tem altura para o dedo */
-@media (hover: none) { .pr-finas { gap: 0; } .pr-fina-botao { align-content: center; min-height: 36px; } }
+/* no toque, a linha fina tem altura para o dedo: o mesmo recuo em cima e embaixo, com uma ou duas linhas de texto */
+@media (hover: none) { .pr-finas { gap: 0; } .pr-fina-botao { padding-block: 10px; } }
 
 /* o seletor da semana: o topo da Agenda, sem o fio de cima quando nada vem antes */
-.pr-semana { margin-top: 20px; }
-.pr-semana [class*='secao-trello-topo'] { padding-top: 20px; }
+.pr-semana { margin-top: 14px; }
+.pr-semana [class*='secao-trello-topo'] { padding-top: 12px; }
 /* o voltar para hoje com o anel do foco inteiro */
 .pr-semana [class*='ct-voltar'] { margin-left: -4px; padding-left: 4px; }
 @media (max-width: 700px) { :root { --pr-recuo: 14px; --pr-pe: 16px; } }

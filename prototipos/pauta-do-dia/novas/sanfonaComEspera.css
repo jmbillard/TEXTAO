@@ -17,8 +17,11 @@
 /* o dia espiado: o painel por cima dos vizinhos, preso à coluna dele (o cabeçalho da coluna fica à vista). Ele se abre a
    partir da coluna e volta para ela */
 .pr-sanfona > :has(> .pr-espiada) { z-index: 6; }
+.pr-sanfona > :has(> .pr-espiada[data-saindo]) { z-index: 5; }
 .pr-espiada { position: absolute; top: 30px; box-sizing: border-box; min-height: 124px; padding: 4px 6px 6px; border-radius: 12px; background: var(--sanfona-pilha); box-shadow: var(--sombra-menu); cursor: pointer; container-type: inline-size; animation: pr-espiada-abre 0.28s var(--suave) both; }
 .pr-espiada.pr-hoje { background: var(--sanfona-hoje); }
+/* no Retrô, o contorno dos menus e um fundo mais claro que o da página */
+:root[data-estilo='retro'] .pr-espiada { background: color-mix(in srgb, var(--papel) 50%, var(--mesa)); box-shadow: var(--px-contorno), var(--sombra-menu); }
 .pr-espiada[data-saindo] { pointer-events: none; animation: pr-espiada-fecha var(--medio) var(--suave) both; }
 @keyframes pr-espiada-abre { from { opacity: 0; clip-path: inset(0 var(--pr-corte) 0 var(--pr-corte-e) round 12px); } to { clip-path: inset(-60px round 12px); } }
 @keyframes pr-espiada-fecha { from { clip-path: inset(-60px round 12px); } to { opacity: 0; clip-path: inset(0 var(--pr-corte) 0 var(--pr-corte-e) round 12px); } }
@@ -28,6 +31,30 @@
 .pr-espiada-cab:focus-visible { outline: 2px solid var(--ultra); outline-offset: -2px; }
 .pr-espiada > [class~='sanfona-rolo'] { max-height: var(--pr-cabe); }
 .pr-sanfona > :has(> .pr-espiada:not([data-saindo])) [class~='sanfona-rotulo'] { color: var(--tinta); }
+
+/* no vão estreito, o horário desce para baixo do nome: o nome aparece inteiro */
+@container (max-width: 270px) {
+  .pr-espiada .pr-cartao, .pr-espiada .pr-dia { --pr-recuo: 10px; }
+  .pr-espiada .pr-dia { padding: 2px; }
+  .pr-espiada .pr-editor-topo:has(> .pr-horario) { flex-direction: column; align-items: stretch; gap: 2px; }
+  .pr-espiada .pr-horario { margin-left: var(--pr-nome); }
+  .pr-espiada .pr-claquete-direita { flex-wrap: wrap; margin-left: 12px; }
+}
+/* com uma coluna só de vão (terça ou sábado aberto), tudo começa na borda do cartão, e o nome que não cabe ao
+   lado da bolinha desce inteiro */
+@container (max-width: 210px) {
+  .pr-espiada-cab span { display: none; }
+  .pr-espiada .pr-dia { --pr-recuo: 8px; padding: 0; }
+  .pr-espiada .pr-cartao { --pr-recuo: 8px; }
+  .pr-espiada .pr-painel { padding-inline: 8px; }
+  .pr-espiada .pr-cartao-cabeca { flex-wrap: wrap; gap: 0 8px; }
+  .pr-espiada .pr-pessoa [class~='cu-pessoa'] { flex-wrap: wrap; height: auto; padding-right: 0; border-radius: 12px; text-align: left; }
+  .pr-espiada .pr-pessoa [class~='cu-nome'] { flex: none; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .pr-espiada .pr-editor-topo { flex-wrap: wrap; gap: 0 6px; }
+  .pr-espiada .pr-editor-topo > [class~='prod-conta'] { margin-left: auto; }
+  .pr-espiada .pr-horario, .pr-espiada .pr-editor-sub { margin-left: 0; }
+  .pr-espiada .pr-editor-corpo { margin-left: -4px; }
+}
 
 /* o corpo já na largura final, revelado pelo dia que se alarga */
 .pr-medida { container-type: inline-size; animation: pr-surge var(--medio) var(--suave) both; }

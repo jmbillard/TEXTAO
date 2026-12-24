@@ -12,6 +12,7 @@ import { MenuDeContexto } from '../../../src/ui/MenuDeContexto';
 import { EditorNaPauta, ReaparicaoDaClaquete, TextoDaClaquete, transformacoesDaLinha, versoesDaClaqueteNaPauta, type AbrirClaquete } from '../../../src/ui/pecasDaPauta';
 import { VersoesDaClaquete } from '../../../src/ui/VersoesDaClaquete';
 import { BolinhasQueAbrem } from './PecasDaPauta';
+import { mudouNoRascunho } from '../dados';
 import './claqueteDaPauta.css';
 
 /** O que a linha de baixo diz: a etapa só quando falta fazer, as artes, a falta do designer e a praça. */
@@ -36,6 +37,7 @@ function Producao({ linha, comPraca }: { linha: LinhaDaPauta; comPraca: boolean 
 export const ClaqueteDaPauta = pecaNova('claquete da pauta', function ClaqueteDaPauta({ linha, abrir, comPraca }: { linha: LinhaDaPauta; abrir: AbrirClaquete; comPraca: boolean }) {
   const caixa = useRef<HTMLDivElement>(null);
   const voce = useContext(EditorNaPauta);
+  const noRascunho = linha.noRascunho || mudouNoRascunho(linha);
   const t = transformacoesDaLinha(linha);
   const v = versoesDaClaqueteNaPauta(linha);
   const semVersao = lerVersoesConhecidas(linha.texto, linha.dia).semVersao;
@@ -56,7 +58,7 @@ export const ClaqueteDaPauta = pecaNova('claquete da pauta', function ClaqueteDa
             }
           : undefined
       }
-      className={`pr-claquete${linha.noRascunho ? ' pr-no-rascunho' : ''}`}
+      className={`pr-claquete${noRascunho ? ' pr-no-rascunho' : ''}`}
       data-linha={linha.id}
     >
       {/* o botão cobre a claquete inteira (::after); o nome (com o menu da prioridade) e as versões ficam por cima */}
@@ -71,7 +73,7 @@ export const ClaqueteDaPauta = pecaNova('claquete da pauta', function ClaqueteDa
           {t && <VersoesDaClaquete versoes={t.versoes} rotulos={t.rotulos} estado={t.estado} faltam={t.faltam} producao={t.producao.id} dia={linha.dia} claquete={linha.texto} nome={semVersao} podeMarcar={podeMarcar} />}
         </span>
       </div>
-      {linha.noRascunho && <span className="pr-claquete-producao">no rascunho</span>}
+      {noRascunho && <span className="pr-claquete-producao">no rascunho</span>}
       <ReaparicaoDaClaquete linha={linha} />
       <EtiquetaDaCampanha campanhas={resumoDaProducao(linha.producoes)?.campanhas} />
       {!!linha.infos?.length && <BalaoDeInfo textos={linha.infos} rotulo={semVersao} />}

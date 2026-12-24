@@ -5,7 +5,7 @@
    - O painel: o dia espiado abre por cima dos vizinhos, preso à coluna dele. Nenhuma coluna muda de lugar nem de largura.
    - Andar mais de FOLGA_PX, sair do dia, Esc, rolar ou apertar o botão do mouse interrompe: o anel se desfaz.
    - A volta: ao sair do dia espiado, o anel se abre em VOLTA_MS e só então ele fecha. Voltar para ele cancela. */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent as MouseEventDoReact, type ReactNode } from 'react';
 import { pecaNova } from '../../base/PecaNova';
 import { rotuloDoDiaNaSanfona } from '../../../src/modelo/sanfona';
 import { Conta } from '../../../src/ui/pecas';
@@ -32,8 +32,11 @@ const SUAVE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const VAO = 8;
 const RECUO = { aberto: 6, fechado: 8 };
 
-/** O painel da espiada: a largura (px) e quanto ela pode encolher para não cobrir o dia aberto. */
-const PAINEL = { largura: 384, minima: 300 };
+/** A largura do painel da espiada, quando cabe, e o recuo dele da borda da janela (px). Ele nunca passa do vão entre o dia
+    aberto e a borda. */
+const PAINEL = { largura: 384, borda: 12 };
+/** O segundo clique de um duplo clique cai no que deslizou para baixo do mouse: por este tempo (ms), não vale. */
+const DUPLO_CLIQUE_MS = 500;
 /** Quanto o painel leva para sumir (ms). */
 const SAIDA_MS = 200;
 const arrastando = () => document.body.classList.contains('arrastando');
@@ -53,20 +56,26 @@ function AnelDaEspera({ fase }: { fase?: 'conta' | 'volta' }) {
 /** O dia espiado, que fica mais um pouco na tela enquanto o painel some. */
 function useSaindo(espiado: string | null, abertoEm: string) {
   const [saindo, setSaindo] = useState<string | null>(null);
-  const antes = useRef(espiado);
+  const [era, setEra] = useState(espiado);
+  // na própria renderização, para o painel que sai não faltar em nenhum quadro. O dia fixado abre no lugar dele, sem painel
+  if (era !== espiado) {
+    setEra(espiado);
+    setSaindo(era === abertoEm || semMovimento() ? null : era);
+  }
   useEffect(() => {
-    const era = antes.current;
-    antes.current = espiado;
-    // o dia fixado abre no lugar dele, sem o painel por cima
-    if (!era || espiado || era === abertoEm || semMovimento()) return setSaindo(null);
-    setSaindo(era);
+    if (!saindo) return;
     const fim = setTimeout(() => setSaindo(null), SAIDA_MS);
     return () => clearTimeout(fim);
-  }, [espiado, abertoEm]);
+  }, [saindo]);
   return saindo;
 }
 
-function NoComputador({ espera: esperaMs, ...p }: PropsDaSanfona & { espera: number }) {
+interface DaEspiada {
+  /** se o dia tem o que mostrar no painel; com uma claquete na mão, se tem onde soltar */
+  espiavel: (dia: string, comClaquete: boolean) => boolean;
+}
+
+function NoComputador({ espera: esperaMs, espiavel, ...p }: PropsDaSanfona & DaEspiada & { espera: number }) {
   const [espiado, setEspiado] = useState<string | null>(null);
   const [espera, setEspera] = useState<Espera | null>(null);
   const raiz = useRef<HTMLDivElement>(null);
@@ -114,7 +123,7 @@ function NoComputador({ espera: esperaMs, ...p }: PropsDaSanfona & { espera: num
     const antes = parado.current;
     const correndo = fase.current?.fase === 'conta' || antes?.gasta;
     const andou = !antes || Math.hypot(e.clientX - antes.x, e.clientY - antes.y) > (correndo ? FOLGA_PX : TREMOR_PX);
-    if (dia === p.aberto) {
+    if (dia === p.aberto || !espiavel(dia, arrastando())) {
       if (andou || !antes?.gasta) {
         parado.current = null;
         if (espiado) voltar();
@@ -137,7 +146,16 @@ function NoComputador({ espera: esperaMs, ...p }: PropsDaSanfona & { espera: num
     if (espiado && !deslizando.current) voltar();
     else if (!espiado) parar();
   };
-  const fixar = (dia: string) => (interromper(), setEspiado(null), p.escolher(dia));
+  const fixou = useRef(-DUPLO_CLIQUE_MS);
+  const fixar = (dia: string) => {
+    fixou.current = performance.now();
+    interromper();
+    setEspiado(null);
+    p.escolher(dia);
+  };
+  const semOSegundoClique = (e: MouseEventDoReact) => {
+    if (e.detail > 1 && performance.now() - fixou.current < DUPLO_CLIQUE_MS) e.stopPropagation();
+  };
 
   // Esc fecha na hora; rolar e apertar o botão só interrompem a contagem
   useEffect(() => {
@@ -190,16 +208,19 @@ function NoComputador({ espera: esperaMs, ...p }: PropsDaSanfona & { espera: num
   /** o corpo já nasce na largura em que vai ficar: o dia revela o que tem, sem refazer as linhas a cada quadro */
   const medida = (dia: string, recuo: number): CSSProperties => (largura ? { width: partes(dia) * parte - 2 * recuo } : {});
 
-  /** o lugar do painel na sanfona: cresce para o lado do dia aberto sem chegar nele; se não couber, chega o mínimo */
+  /** o lugar do painel: só no vão entre o dia aberto e a borda da janela, no lado do dia espiado */
   const lugarDoPainel = (dia: string) => {
     const [i, a] = [p.dias.indexOf(dia), p.dias.indexOf(p.aberto)];
     const esquerda = (n: number) => p.dias.slice(0, n).reduce((x, d) => x + partes(d) * parte + VAO, 0);
-    const [de, ate] = i < a ? [0, esquerda(a) - VAO] : [esquerda(a + 1), largura];
-    const w = Math.max(PAINEL.minima, Math.min(PAINEL.largura, ate - de));
-    const x = i < a ? Math.max(0, Math.min(esquerda(i), ate - w)) : Math.min(esquerda(i), largura - w);
+    const caixa = raiz.current?.getBoundingClientRect();
+    const [antes, depois] = caixa ? [caixa.left - PAINEL.borda, document.documentElement.clientWidth - caixa.right - PAINEL.borda] : [0, 0];
+    const vao = i < a ? esquerda(a) - VAO : largura - esquerda(a + 1);
+    // a margem da página só entra quando o vão dos dias não basta
+    const w = Math.min(PAINEL.largura, vao + Math.max(0, i < a ? antes : depois));
+    const x = i < a ? Math.min(Math.max(esquerda(i), 0), esquerda(a) - VAO - w) : Math.max(esquerda(a + 1), Math.min(esquerda(i), Math.max(largura, esquerda(a + 1) + w) - w));
     const daColuna = esquerda(i) - x;
     // até o pé da janela: o resto rola por dentro
-    const cabe = window.innerHeight - (raiz.current?.getBoundingClientRect().top ?? 0) - 84;
+    const cabe = window.innerHeight - (caixa?.top ?? 0) - 84;
     return { '--pr-cabe': `${Math.max(280, cabe)}px`, left: -daColuna, width: w, '--pr-corte': `${w - daColuna - parte}px`, '--pr-corte-e': `${daColuna}px` } as CSSProperties;
   };
 
@@ -263,6 +284,7 @@ function NoComputador({ espera: esperaMs, ...p }: PropsDaSanfona & { espera: num
       aria-label={p.rotulo}
       style={{ gridTemplateColumns: p.dias.map((d) => `minmax(0, ${partes(d)}fr)`).join(' '), '--pr-espera': `${esperaMs}ms`, '--pr-volta': `${VOLTA_MS}ms` } as CSSProperties}
       onMouseLeave={sair}
+      onClickCapture={semOSegundoClique}
     >
       {p.dias.map((dia) => {
         const aberto = dia === p.aberto;
@@ -306,6 +328,6 @@ function NoComputador({ espera: esperaMs, ...p }: PropsDaSanfona & { espera: num
   );
 }
 
-export const SanfonaComEspera = pecaNova('sanfona com a espera da espiada', function SanfonaComEspera({ espera = ESPERA_MS, ...p }: PropsDaSanfona & { espera?: number }) {
-  return useFaixaDaSanfona() === 'computador' ? <NoComputador {...p} espera={espera} /> : <SanfonaDaSemana {...p} />;
+export const SanfonaComEspera = pecaNova('sanfona com a espera da espiada', function SanfonaComEspera({ espera = ESPERA_MS, espiavel, ...p }: PropsDaSanfona & DaEspiada & { espera?: number }) {
+  return useFaixaDaSanfona() === 'computador' ? <NoComputador {...p} espiavel={espiavel} espera={espera} /> : <SanfonaDaSemana {...p} />;
 });

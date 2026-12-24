@@ -1,29 +1,19 @@
-/* a caixa é a `.coluna-caixa`; aqui, só o recuo e a altura do rótulo */
-.pr-painel { --pr-recuo: 12px; gap: 0; padding: 0; }
-.pr-painel h3.pr-painel-rotulo { display: flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 var(--pr-recuo); line-height: 14px; }
+/* a caixa é a `.coluna-caixa`, com o recuo e a folga do rótulo dela: os do "Para escalar" e do Montar a pauta */
+.pr-painel { --pr-recuo: 0px; }
+.pr-painel h3.pr-painel-rotulo { display: flex; align-items: center; gap: 4px; line-height: 14px; }
 .pr-painel-itens { display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 0; list-style: none; }
 .pr-painel-itens > li { min-width: 0; }
 
 /* em linhas: o espaço separa uma pessoa da outra, sem fio */
-.pr-painel-linhas { padding-bottom: 12px; }
 .pr-painel-linhas .pr-painel-itens { gap: 14px; }
 .pr-painel-linhas .pr-editor { padding-block: 0; }
 
 /* em cards: um por claquete para escalar (o da lista) ou um por pessoa, como na coluna do Montar a pauta */
-.pr-painel-cards { padding: 0 8px 8px; }
-.pr-painel-cards h3.pr-painel-rotulo { padding-inline: 4px; }
 .pr-painel-cards .pr-painel-itens { gap: 6px; }
 .pr-painel-cards .pr-painel-itens > li:has(.pr-editor) { --pr-recuo: 9px; border: 1px solid var(--regua); border-radius: 9px; background: var(--cartao); }
 .pr-painel-cards .pr-editor { padding-block: 7px 10px; }
 
-/* ao lado dos turnos, o rótulo fica na linha do título do turno e a primeira pessoa na linha da primeira pessoa dele */
-@container (min-width: 560px) {
-  .pr-painel h3.pr-painel-rotulo { min-height: 46px; }
-  .pr-painel-linhas .pr-painel-itens { padding-top: 13px; }
-  .pr-painel-cards .pr-painel-itens { padding-top: 5px; }
-}
-
 /* a mesma claquete do outro lado */
-.pr-claquete, .pr-painel [data-linha] { border-radius: 5px; transition: background-color var(--medio) var(--suave), box-shadow var(--medio) var(--suave); }
-.pr-dia [data-par-aceso] { background: color-mix(in srgb, var(--tinta) 8%, transparent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--tinta) 8%, transparent); }
+.pr-claquete, .pr-painel [data-linha] { border-radius: 5px; transition: background-color var(--medio) var(--suave); }
+.pr-dia [data-par-aceso] { background: color-mix(in srgb, var(--tinta) 8%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tinta) 8%, transparent); }
 .pr-para-escalar [data-par-aceso] { background: color-mix(in srgb, var(--tinta) 8%, var(--cartao)); }

@@ -73,7 +73,9 @@ function linhasDoDia(dia: string): LinhaDaPauta[] {
     ...(monta ? levadas.filter((l) => l.dia === dia).flatMap((l) => {
       const p = d?.posicoes?.find((x) => x.editor === l.editor);
       const x = [...dados.paraEscalar, ...A_MAIS, ...Object.values(dados.dias).flatMap((o) => o.sobra ?? [])].find((c) => chaveDaClaquete(c.c) === chaveDaClaquete(l.claquete));
-      return x ? daClaquete(x, l.id, dia, l.editor, p ? { inicio: p.inicio, fim: p.fim } : null).map((n) => ({ ...n, noRascunho: true as const })) : [];
+      const tinhaDia = Object.values(dados.dias).some((o) => o.sobra?.some((s) => s.c === l.claquete));
+      const marca = tinhaDia ? { mudouNoRascunho: true as const } : { noRascunho: true as const };
+      return x ? daClaquete(x, l.id, dia, l.editor, p ? { inicio: p.inicio, fim: p.fim } : null).map((n) => ({ ...n, ...marca })) : [];
     }) : []),
   ];
 }
