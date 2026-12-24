@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
-import { duracaoDoPeriodo, NOME_DO_CRITERIO, valorNaContagem, type CriterioDaAgenda, type DiaDaSemana, type EixoDoPeriodo, type PartesDoPeriodo } from './fila';
+import { duracaoDoPeriodo, NOME_DO_CRITERIO, valorNaContagem, periodoFalado, type CriterioDaAgenda, type DiaDaSemana, type EixoDoPeriodo, type PartesDoPeriodo } from './fila';
 import { SEM_ESTALO, SUAVE } from './cena';
+import { mesFaladoDoPeriodo } from '../modelo/prazo';
 import { Icone, type NomeIcone } from './icones';
 import { semMovimento } from './util';
 
@@ -294,7 +295,7 @@ export function TopoDaAgenda({ titulo, icone = 'fila', abas, conta, nav, celular
   );
 }
 
-/** As setas e o período da Agenda ("‹ 6 – 12 de dezembro ›"), andando juntos: na agenda estreita, a linha quebra
+/** As setas e o período da Agenda ("‹ 6 – 12 dez ›"), andando juntos: na agenda estreita, a linha quebra
     entre os links, nunca entre eles. `anterior` ou `proxima` null apaga a seta; sem as duas, só o período. */
 export function SetasDoPeriodo({ periodo, anterior, proxima, nomes = ['Semana anterior', 'Próxima semana'] }: { periodo: ReactNode; anterior?: (() => void) | null; proxima?: (() => void) | null; nomes?: [string, string] }) {
   const setas = anterior !== undefined || proxima !== undefined;
@@ -315,8 +316,9 @@ export function SetasDoPeriodo({ periodo, anterior, proxima, nomes = ['Semana an
   );
 }
 
-/** O maior período de uma semana: o lugar que a largura "fixa" guarda, para as setas nunca se mexerem. */
-const MAIOR_PERIODO = '30 de novembro – 30 de dezembro';
+/** O maior período de uma semana, contando ou parado (o "mar" é o mês mais largo): o lugar que o seletor guarda, para as
+    setas nunca se mexerem. */
+const MAIOR_PERIODO = '30 mar – 30 mar';
 
 /** A contagem do período até a posição `k` do eixo (os dias à vista). Na renderização em que a posição muda, a
     contagem já começa (parada no instante zero): os meses começam a apagar antes de o relógio andar, e os dias só
@@ -327,40 +329,21 @@ export function useContagemDoPeriodo(eixo: EixoDoPeriodo | string[], k: number):
 }
 
 /** O período em partes, enquanto conta (ou parado): os dias com algarismos de largura fixa, os meses apagados durante
-    a virada e o mês da esquerda, que abre ou fecha a vaga. A largura: "fixa" (a Pauta e a Agenda da Fila) é a do maior
-    período, com o texto no meio, para as setas nunca se mexerem; "suave" acompanha o texto, e o
-    que muda de uma vez (um algarismo a mais, o nome do mês) não empurra as setas de estalo: elas andam até o lugar.
-    O período é um só em todas as telas ("16 – 22 de novembro", fila.ts: periodoPorExtenso, #171); a Pauta (#170), no
-    Dia, escreve um dia só, com o dia da semana (`semana`: "sexta,
-    27 de novembro"; os dois lados do período são o mesmo dia). */
-export function Periodo({ dia1, mes1, dia2, mes2, mesesApagados, largura, semana }: PartesDoPeriodo & { mesesApagados: boolean; largura: 'fixa' | 'suave'; semana?: string }) {
-  const el = useRef<HTMLElement>(null);
-  // "suave": a largura de antes desta renderização (a que está na tela) e a margem que compensa o salto
-  const antes = useRef<number | undefined>(undefined);
-  const margem = useRef<Animation | undefined>(undefined);
-  if (largura === 'suave') antes.current = el.current?.getBoundingClientRect().width;
-  useLayoutEffect(() => {
-    const b = el.current;
-    const de = antes.current;
-    if (largura !== 'suave' || !b || de === undefined) return;
-    const salto = b.getBoundingClientRect().width - de;
-    if (Math.abs(salto) < 0.5 || semMovimento()) return;
-    // o período cresceu (ou encolheu) de uma vez: a margem devolve o que mudou e vai a zero, e o que está à esquerda
-    // (a seta, o "voltar para hoje") anda até o lugar novo
-    const atual = parseFloat(getComputedStyle(b).marginLeft) || 0;
-    margem.current?.cancel();
-    margem.current = b.animate([{ marginLeft: `${atual - salto}px` }, { marginLeft: '0px' }], { duration: 220, easing: SEM_ESTALO });
-  });
-  useEffect(() => () => margem.current?.cancel(), []);
+    a virada e o mês da esquerda, que abre ou fecha a vaga. A caixa guarda a largura do maior período (estilos.css:
+    .lugar-do-maior), com o texto no meio: as setas não andam quando ele muda. É um só em todas as telas e larguras
+    ("16 – 22 nov", fila.ts: periodoCurto, #171), e o leitor de tela ouve por extenso. A Pauta (#170), no Dia, escreve um
+    dia só, com o dia da semana (`semana`: "sexta, 27 nov"; os dois lados do período são o mesmo dia). */
+export function Periodo({ mesesApagados, semana, ...partes }: PartesDoPeriodo & { mesesApagados: boolean; semana?: string }) {
+  const { dia1, mes1, dia2, mes2 } = partes;
   const apagado = mesesApagados ? ' apagado' : '';
   return (
-    <b ref={el} {...(largura === 'fixa' ? { className: 'lugar-do-maior', 'data-maior': MAIOR_PERIODO } : {})}>
+    <b className="lugar-do-maior" data-maior={MAIOR_PERIODO} role="img" aria-label={semana === undefined ? periodoFalado(partes) : `${semana}, ${dia2}${mesFaladoDoPeriodo(mes2)}`}>
       {semana !== undefined ? (
         <span className="p-sem">{`${semana}, `}</span>
       ) : (
         <>
           <span className="p-dia p-d1">{dia1}</span>
-          {/* a vaga do mês é larga (" de dezembro", ~90 px) e empurra a seta: sai do lugar sem estalo (#251) */}
+          {/* a vaga do mês é larga (" dez") e empurra o resto do período: abre e fecha sem estalo (#251) */}
           <ItemQueAbre ver={!!mes1} classe="p-m1" curva={SEM_ESTALO}>
             <span className={`p-mes${apagado}`}>{mes1}</span>
           </ItemQueAbre>
@@ -418,7 +401,7 @@ export function useSentidoDaTroca(valor: string): 1 | -1 {
 }
 
 /** O "voltar para hoje", com o lugar guardado: aparece e some esmaecendo, sem sair do lugar, e nada em volta anda. Com
-    `abreVaga` (as telas em que ele fica entre os outros links), o lugar não fica guardado: ele abre e fecha a vaga de
+    `abreVaga` (o Montar a pauta, entre as abas dos dias), o lugar não fica guardado: ele abre e fecha a vaga de
     lado enquanto desliza 10px no sentido em que a agenda andou (`sentido`: 1 para a frente, -1 para trás). */
 export function VoltarParaHoje({ ver, sentido, voltar, abreVaga = false }: { ver: boolean; sentido: number; voltar: () => void; abreVaga?: boolean }) {
   const el = useRef<HTMLButtonElement>(null);

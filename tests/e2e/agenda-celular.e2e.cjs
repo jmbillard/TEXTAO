@@ -8,7 +8,7 @@
 // (SO=sanfona roda só isso; com CAPTURAS=pasta, as capturas nos dois temas).
 // No computador, troca de semana pelas setas e pelo "voltar para hoje" e confere, quadro a quadro, que o período conta
 // (os meses apagados antes, sem mês errado à vista), que o resumo conta, que os cards saem e entram em vez de trocar de
-// estalo, que a seta da direita não sai do lugar e que nada anima na primeira carga nem com o movimento reduzido.
+// estalo, que as setas não saem do lugar e que nada anima na primeira carga nem com o movimento reduzido.
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:agenda
 //
@@ -437,7 +437,8 @@ const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julh
 /** O período de sete dias que começa `k` dias depois de hoje, como o computador escreve. */
 const periodoDesde = (k) => {
   const [a, b] = [diaMais(k), diaMais(k + 6)];
-  return a.getMonth() === b.getMonth() ? `${a.getDate()} – ${b.getDate()} de ${MESES[b.getMonth()]}` : `${a.getDate()} de ${MESES[a.getMonth()]} – ${b.getDate()} de ${MESES[b.getMonth()]}`;
+  const mes = (d) => MESES[d.getMonth()].slice(0, 3);
+  return `${a.getDate()}${a.getMonth() === b.getMonth() ? '' : ` ${mes(a)}`} – ${b.getDate()} ${mes(b)}`;
 };
 /** O período da semana `n` semanas a partir da de agora (que começa ontem). */
 const periodoDaSemana = (n) => periodoDesde(7 * n - 1);
@@ -541,36 +542,6 @@ const SEMANA_PARADA = () => {
   return mudou && ultimos.length === 4 && ultimos.every((q) => igual(q) === igual(ultimos[0]) && q.mesAVista && !q.animando && q.transparentes === 0 && !q.escrevendo);
 };
 
-/**
- * Onde a seta da esquerda salta, ou null. Mede por quadro, não por tempo: o passo de cada quadro é contado como se o
- * quadro durasse 1/60 s (um quadro atrasado pela máquina não vira salto). A seta anda em movimentos (separados por
- * dois quadros parados): o que muda a largura de uma vez (um algarismo a mais) anda no máximo 6 px por quadro; o que
- * muda muito (o " de novembro" da esquerda abrindo ou fechando a vaga, ~90 px) pode andar mais por quadro, mas nunca
- * mais que um sexto do caminho num quadro só. Um salto de estalo (o caminho inteiro num quadro) falha nos dois casos;
- * a vaga que saía do lugar de uma vez (um quarto do caminho no primeiro quadro, na virada do ano, #251) também.
- */
-function saltoDaSeta(log) {
-  const movimentos = [];
-  let atual = null;
-  let parados = 0;
-  for (let k = 1; k < log.length; k++) {
-    const d = Math.abs(log[k].esquerda - log[k - 1].esquerda);
-    if (d < 0.05) {
-      if (++parados >= 2 && atual) movimentos.push(atual), (atual = null);
-      continue;
-    }
-    parados = 0;
-    (atual ??= []).push(d / Math.max(1, (log[k].t - log[k - 1].t) / (1000 / 60)));
-  }
-  if (atual) movimentos.push(atual);
-  for (const passos of movimentos) {
-    const caminho = passos.reduce((a, b) => a + b, 0);
-    const maior = Math.max(...passos);
-    if (maior > Math.max(6, caminho / 6)) return `maior passo ${maior.toFixed(1)} px de um caminho de ${caminho.toFixed(1)} px em ${passos.length} quadros`;
-  }
-  return null;
-}
-
 /** Anota cada animação feita por código dentro da agenda (o elemento), desde antes de a página carregar. */
 const ANOTAR_ANIMACOES = () => {
   window.__animadas = [];
@@ -635,8 +606,7 @@ async function computador(navegador, url, conferir) {
         conferir(errado.length === 0, rotulo(`${n}: nenhum mês errado à vista${errado.length ? ` (${errado[0].periodo})` : ''}`));
         conferir(log.some((q) => q.transparentes > 0), rotulo(`${n}: os cards saem e entram, sem trocar de estalo`));
         conferir(distintos(log, 'direita').length === 1, rotulo(`${n}: a seta da direita não sai do lugar`));
-        const salto = saltoDaSeta(log);
-        conferir(!salto, rotulo(`${n}: a seta da esquerda anda suave quando o período muda de largura${salto ? ` (${salto})` : ''}`));
+        conferir(distintos(log, 'esquerda').length === 1, rotulo(`${n}: a seta da esquerda não sai do lugar (${distintos(log, 'esquerda').join(', ')})`));
       };
 
       let log = await fase(() => p.click('.secao-trello button[aria-label="Próxima semana"]'));

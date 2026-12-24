@@ -71,9 +71,9 @@ function ContagemDaSemana({ segunda, children }: { segunda: string; children: Re
   return <SemanaQueConta.Provider value={valor}>{children}</SemanaQueConta.Provider>;
 }
 
-/** O período da semana na Pauta, com o período da agenda (topoDaAgenda.tsx: Periodo): "30 de novembro a 6 de
-    dezembro", contando junto com a troca de semana. Os dias contam pelas datas; na virada do mês, os meses apagam e
-    voltam; o lugar é o do maior período, e as setas não se mexem. Com o movimento reduzido, só esmaece. O texto
+/** O período da semana na Pauta, com o período da agenda (topoDaAgenda.tsx: Periodo): "30 nov – 6 dez",
+    contando junto com a troca de semana. Os dias contam pelas datas; na virada do mês, os meses apagam e
+    voltam; a caixa tem largura fixa, e as setas não andam. Com o movimento reduzido, só esmaece. O texto
     parado vai para o leitor de tela à parte (a contagem não é anunciada). */
 function PeriodoDaPauta({ segunda }: { segunda: string }) {
   const semana = useContext(SemanaQueConta);
@@ -84,7 +84,7 @@ function PeriodoDaPauta({ segunda }: { segunda: string }) {
   return (
     <>
       <span ref={el} className="pauta-periodo" aria-hidden="true">
-        <Periodo {...periodoDaPautaNaContagem('semana', c.de, c.para, c.p)} largura="fixa" />
+        <Periodo {...periodoDaPautaNaContagem('semana', c.de, c.para, c.p)} />
       </span>
       <span className="pauta-leitor" aria-live="polite">
         {periodoPorExtenso(diasDaSemana(segunda)[0], diasDaSemana(segunda)[6])}

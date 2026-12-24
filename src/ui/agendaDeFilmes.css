@@ -15,7 +15,7 @@
 @media (min-width: 601px) { .agenda-filmes { container: agenda / inline-size; } }
 .agenda-filmes-topo.secao-trello-topo { padding-top: 0; border-top: 0; }
 .agenda-filmes-topo .semana-nav { gap: 6px; }
-.agenda-filmes-topo .ct-setas { display: inline-flex; }
+.agenda-filmes-topo .ct-setas { display: inline-flex; align-items: center; gap: 6px; }
 .agenda-filmes-daqui { color: var(--tinta3); }
 .agenda-filmes-nada { padding: 12px 6px; }
 /* no celular, a semana tem uma linha só dela, embaixo do título: o "voltar para hoje" e as setas com o período */

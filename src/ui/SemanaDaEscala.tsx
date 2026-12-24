@@ -98,7 +98,7 @@ export function SemanaDaEscala({ inicio, hoje, casa = hoje, irPara, linhasDe, ro
           <Icone nome="voltar" tam={15} traco={2.2} />
         </button>
         <span className="cfg-arte-periodo" aria-hidden="true">
-          <Periodo {...periodoDaPautaNaContagem('semana', c.de, c.para, c.p)} largura="suave" />
+          <Periodo {...periodoDaPautaNaContagem('semana', c.de, c.para, c.p)} />
         </span>
         <span className="cfg-leitor" aria-live="polite">
           {periodoPorExtenso(inicio, diasDaEscalaDesde(inicio)[6])}
@@ -106,7 +106,7 @@ export function SemanaDaEscala({ inicio, hoje, casa = hoje, irPara, linhasDe, ro
         <button type="button" className="botao-icone" aria-label="Próxima semana" title="Próxima semana" onClick={() => irPara(semanaVizinha(inicio, 1))}>
           <Icone nome="direita" tam={15} traco={2.2} />
         </button>
-        <VoltarParaHoje ver={inicio !== casa} sentido={sentido} voltar={() => irPara(casa)} abreVaga />
+        <VoltarParaHoje ver={inicio !== casa} sentido={sentido} voltar={() => irPara(casa)} />
       </div>
       <GradeDaEscala dias={dias} hoje={hoje} linhas={linhas} rotulo={rotulo} quem={quem} vazio={vazio} pastilhas={pastilhas} />
     </div>

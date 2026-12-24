@@ -1934,8 +1934,8 @@ export const VITRINE: Record<string, NaVitrine> = {
   Periodo: {
     grupo: 'listas',
     variacoes: [
-      v('mesma semana', () => <Periodo dia1={1} mes1=" de dezembro" dia2={7} mes2=" de dezembro" mesesApagados largura="suave" />),
-      v('virando o mês', () => <Periodo dia1={29} mes1=" de novembro" dia2={5} mes2=" de dezembro" mesesApagados={false} largura="fixa" />),
+      v('mesma semana', () => <Periodo dia1={1} mes1="" dia2={7} mes2=" dez" mesesApagados />),
+      v('virando o mês', () => <Periodo dia1={29} mes1=" nov" dia2={5} mes2=" dez" mesesApagados={false} />),
     ],
   },
   textoDaExibicao: { grupo: 'listas', variacoes: [v('o AteDoPeriodo', () => <AteDoPeriodo claquete="Show da Noite 05/12 SP" iso="2026-12-05" />)] },

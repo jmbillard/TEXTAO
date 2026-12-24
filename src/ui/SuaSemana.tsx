@@ -6,7 +6,7 @@ import { Dobra } from './ArtesQueRecolhem';
 import { ProximosPlantoes, celulaDoDia } from './EscalaNoHoje';
 import { Icone } from './icones';
 import { PilulaDeFiltro, VoceAMao, Vazio } from './pecas';
-import { mesPorExtenso, periodoNaContagem, type EixoDoPeriodo } from './fila';
+import { periodoNaContagem, type EixoDoPeriodo } from './fila';
 import { Periodo, SetasDoPeriodo, TopoDaAgenda, VoltarParaHoje, useContagemDoPeriodo, useSentidoDaTroca } from './topoDaAgenda';
 import { GradeDaEscala, type CelulaDaSemana, type LinhaDaSemana } from './SemanaDaEscala';
 import { diaDoNumero, numeroDoDia, useTrocaDaPauta } from './trocaDaPauta';
@@ -141,7 +141,7 @@ export function SuaSemana({ escala, hoje, aberta, equipe = [], abrirAEscala }: {
   const de = mostrado < 0 ? pedido : Math.min(mostrado, ultimo);
   const dias = todos.slice(de, de + n);
   const [soDestaques, setSoDestaques] = useState(false);
-  const eixo = useMemo<EixoDoPeriodo>(() => ({ dia: diaDoNumero, dias: n, mes: mesPorExtenso }), [n]);
+  const eixo = useMemo<EixoDoPeriodo>(() => ({ dia: diaDoNumero, dias: n }), [n]);
   const contagem = useContagemDoPeriodo(eixo, numeroDoDia(todos[de] ?? hoje));
   const sentido = useSentidoDaTroca(todos[pedido] ?? hoje);
   const { folgas, ferias } = folgasEFerias({ dias: escala.dias, hoje });
@@ -159,8 +159,8 @@ export function SuaSemana({ escala, hoje, aberta, equipe = [], abrirAEscala }: {
     (n, diaDe) => n + todos.filter((dia) => celulaCurta('', dia, diaDe(dia)).destaque).length,
     0,
   );
-  const periodo = <Periodo {...periodoNaContagem(eixo, contagem.de, contagem.para, contagem.p)} largura="suave" />;
-  const voltar = <VoltarParaHoje ver={pedido !== 0} sentido={sentido} voltar={() => setInicio(0)} abreVaga={!celular} />;
+  const periodo = <Periodo {...periodoNaContagem(eixo, contagem.de, contagem.para, contagem.p)} />;
+  const voltar = <VoltarParaHoje ver={pedido !== 0} sentido={sentido} voltar={() => setInicio(0)} />;
   return (
     <Dobra id="hoje-sua-semana" dobrada={!aberta} className="sua-semana-dobra">
       <div className="sua-semana" ref={raiz} data-so-destaques={soDestaques || undefined}>

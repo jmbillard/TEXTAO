@@ -1639,7 +1639,7 @@ async function oMovimento(navegador, url) {
     de cima para baixo não passa; na grade larga (a tela estreita), a rolagem é da grade; no celular, o dedo fora da
     grade passa a semana. */
 async function oGestoDeLado(navegador, url) {
-  const periodoNaTela = (p) => p.locator('.pauta-leitor').textContent();
+  const periodoNaTela = (p) => p.locator('.pauta-periodo').textContent().then((t) => t.replace(/\s+/g, ' ').trim());
   const esperar = async (p, seg) => {
     for (let i = 0; i < 40 && (await periodoNaTela(p)) !== periodoDaSemana(seg); i++) await p.waitForTimeout(100);
     return periodoNaTela(p);
@@ -1680,11 +1680,19 @@ async function oGestoDeLado(navegador, url) {
   console.log('ok   o gesto de lado passa a semana (#230)');
 }
 
-/** O período escrito da Semana, o mesmo da agenda (#171): "16 – 22 de novembro", "30 de novembro – 6 de dezembro". */
+/** O período escrito da Semana, o mesmo da agenda (#171): "16 – 22 nov", "30 nov – 6 dez". */
 const periodoDaSemana = (seg) => {
   const fim = mais(seg, 6);
   const [a, b] = [Number(seg.slice(5, 7)) - 1, Number(fim.slice(5, 7)) - 1];
-  return a === b ? `${Number(seg.slice(8))} – ${Number(fim.slice(8))} de ${MESES[b]}` : `${Number(seg.slice(8))} de ${MESES[a]} – ${Number(fim.slice(8))} de ${MESES[b]}`;
+  const mes = (m) => MESES[m].slice(0, 3);
+  return `${Number(seg.slice(8))}${a === b ? '' : ` ${mes(a)}`} – ${Number(fim.slice(8))} ${mes(b)}`;
+};
+
+/** O mesmo período como o leitor de tela o ouve: "30 de novembro a 6 de dezembro". */
+const periodoFalado = (seg) => {
+  const fim = mais(seg, 6);
+  const [a, b] = [Number(seg.slice(5, 7)) - 1, Number(fim.slice(5, 7)) - 1];
+  return `${Number(seg.slice(8))}${a === b ? '' : ` de ${MESES[a]}`} a ${Number(fim.slice(8))} de ${MESES[b]}`;
 };
 
 /** Grava, a cada quadro, o que o seletor de datas, o resumo e o cabeçalho da grade (ou a fita) mostram, enquanto `agir`
@@ -1716,7 +1724,7 @@ async function quadrosDaTroca(p, agir, alvo, parado = 400) {
 }
 
 /**
- * Os contadores da agenda na Pauta (#170): o seletor de datas ("16 – 22 de novembro", "sexta, 27 de novembro") e os
+ * Os contadores da agenda na Pauta (#170): o seletor de datas ("16 – 22 nov") e os
  * números do resumo do administrador ("1 linha sem editor · 15 claquetes sem card") contam como os da agenda (No
  * Trello) quando a semana ou o dia muda: o período e os números do cabeçalho da grade (e da fita do Dia) contam juntos,
  * pelas datas, e o "hoje" volta à mão no fim. Com o movimento reduzido, nada conta: só esmaece. Com VIDEO=pasta, grava
@@ -1736,7 +1744,7 @@ async function osContadores(navegador, url) {
   assert.equal(await p.locator('.pauta-periodo b .p-dia').first().evaluate((e) => getComputedStyle(e).fontVariantNumeric), 'tabular-nums');
   // o leitor de tela ouve o período parado, não a contagem
   assert.equal(await p.locator('.pauta-periodo').getAttribute('aria-hidden'), 'true');
-  assert.equal((await p.locator('.pauta-leitor').textContent()).trim(), periodoDaSemana(segunda));
+  assert.equal((await p.locator('.pauta-leitor').textContent()).trim(), periodoFalado(segunda));
   const resumo = async () => (await p.locator('.pauta-resumo').textContent()).replace(/\s+/g, ' ');
   const [semEditor, semCard] = (await p.locator('.pauta-resumo .ct-num').allTextContents()).map(Number);
   assert.match(await resumo(), /^2 linhas sem editor/);

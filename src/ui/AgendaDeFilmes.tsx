@@ -243,14 +243,14 @@ export function AgendaDeFilmes({ avisar, calarDesligada = false }: { avisar: (t:
         </span>
         <span className="semana-nav">
           {(noBanco ? banco : agenda) && temFilme && <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aberto} dica="Buscar filme, ano ou sessão" rotulo={noBanco ? 'Buscar no banco de filmes' : 'Buscar na agenda de filmes'} />}
-          <VoltarParaHoje ver={porData && !buscaAtiva && troca.mostrada !== 0} sentido={troca.sentido} voltar={() => setDeslocamento(0)} abreVaga />
-          {/* as setas e o período só na semana (por data); por sessão, fecham a vaga */}
+          {/* o "voltar para hoje", as setas e o período só na semana (por data); por sessão, fecham a vaga */}
           <ItemQueAbre ver={porData && !buscaAtiva} classe="ct-setas nav-do-tempo">
+            <VoltarParaHoje ver={deslocamento !== 0 || troca.mostrada !== 0} sentido={troca.sentido} voltar={() => setDeslocamento(0)} />
             <span className="semana-setas">
               <button type="button" className="botao-icone" aria-label="Semana anterior" title="Semana anterior" onClick={() => setDeslocamento((n) => n - 1)}>
                 <Icone nome="voltar" tam={16} traco={2.2} />
               </button>
-              <Periodo {...periodoNaContagem(eixo, contagem.de, contagem.para, contagem.p)} largura="suave" />
+              <Periodo {...periodoNaContagem(eixo, contagem.de, contagem.para, contagem.p)} />
               <button type="button" className="botao-icone" aria-label="Próxima semana" title="Próxima semana" onClick={() => setDeslocamento((n) => n + 1)}>
                 <Icone nome="direita" tam={16} traco={2.2} />
               </button>

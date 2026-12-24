@@ -103,7 +103,7 @@ const TELAS = {
   agenda: { raiz: '.secao-trello', sanfona: '.secao-trello .sanfona', titulo: '.titulo-da-agenda' },
 };
 // a altura deixa a página com barra de rolagem na semana cheia, como numa tela de verdade
-const TAMANHOS = { 1440: 900, 1920: 1000, 1024: 800, 390: 844 };
+const TAMANHOS = { 1440: 900, 1920: 1000, 1024: 800, 768: 900, 390: 844, 360: 780 };
 
 async function abrir(navegador, s, tela, largura, { atraso = 0, criterio, reduzido = false } = {}) {
   const servidor = { atraso };
@@ -311,7 +311,7 @@ function conferir(falhas, nome, quadros, o) {
 
 async function conferirTudo(navegador, s) {
   const falhas = [];
-  const casos = [['pauta', 1440, {}], ['pauta', 390, {}], ['pauta', 1440, { atraso: 1500 }], ['agenda', 1440, { criterio: 'exibicao' }], ['agenda', 1440, { criterio: 'entrada' }], ['agenda', 390, { criterio: 'exibicao' }], ['pauta', 1440, { reduzido: true }]];
+  const casos = [['pauta', 1440, {}], ['pauta', 768, {}], ['pauta', 390, {}], ['pauta', 360, {}], ['pauta', 1440, { atraso: 1500 }], ['agenda', 1440, { criterio: 'exibicao' }], ['agenda', 1440, { criterio: 'entrada' }], ['agenda', 768, { criterio: 'exibicao' }], ['agenda', 390, { criterio: 'exibicao' }], ['agenda', 360, { criterio: 'exibicao' }], ['pauta', 1440, { reduzido: true }]];
   for (const [tela, largura, o] of casos) {
     const caso = `${tela} ${largura}${o.criterio ? ` ${o.criterio}` : ''}${o.atraso ? ' servidor lento' : ''}${o.reduzido ? ' movimento reduzido' : ''}`;
     if (!doCaso(caso)) continue;
@@ -335,9 +335,10 @@ async function conferirTudo(navegador, s) {
 }
 
 async function filmar(navegador, s, pasta) {
-  for (const tela of ['pauta', 'agenda']) {
-    const t = await abrir(navegador, s, tela, 1440);
-    const destino = join(pasta, tela);
+  for (const [tela, largura] of [['pauta', 1440], ['agenda', 1440], ['pauta', 390], ['agenda', 390]]) {
+    if (!doCaso(`${tela} ${largura}`)) continue;
+    const t = await abrir(navegador, s, tela, largura);
+    const destino = join(pasta, `${tela}-${largura}`);
     mkdirSync(destino, { recursive: true });
     // cada quadro leva no nome o instante em que foi pintado, para o filme sair na velocidade de verdade
     const cdp = await t.p.context().newCDPSession(t.p);
