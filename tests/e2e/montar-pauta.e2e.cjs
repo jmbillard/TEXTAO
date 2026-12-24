@@ -814,7 +814,7 @@ async function avisosERecado(navegador, url) {
   assert.ok((await p.locator('.conf-placar span').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ')).includes('3 avisos'), 'o placar conta os avisos');
   await p.getByRole('button', { name: /^Publicar/ }).click();
   await p.getByText('publicada!').waitFor();
-  await p.getByRole('note', { name: 'Recado do dia' }).getByText('Reunião geral às 15h, na sala 3').waitFor();
+  await p.getByRole('complementary', { name: 'Recado do dia' }).getByText('Reunião geral às 15h, na sala 3').waitFor();
   assert.match(await p.getByRole('list', { name: 'Avisos para Rui Teixeira' }).innerText(), /Redator vem acompanhar[\s\S]*Chega às 21h/);
   await capturar(p, '12-publicada-com-avisos', { fullPage: true });
 
