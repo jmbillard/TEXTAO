@@ -2,7 +2,7 @@
 import type { DadosDoMontar, PosicaoEscrita } from '../base/servidorDoMontar';
 
 const publicado = (em: string, pendencias = 0) => ({ em, por: 'Lia Exemplo', pendencias });
-const NOMES = ['Bia Amostra', 'Caio Rascunho', 'Davi Esboço', 'Elisa Modelo Guimarães', 'Fábio Croqui', 'Gina Ensaio', 'Hugo Provisório', 'Iara Exemplar', 'João Fictício', 'Lara Maquete', 'Miguel Gabarito', 'Nina Figurino', 'Otávio Teste', 'Paula Prova'];
+const NOMES = ['Bia Amostra', 'Caio Rascunho', 'Davi Esboço', 'Elisa Modelo Guimarães', 'Fábio Croqui', 'Gina Ensaio', 'Hugo Provisório', 'Iara Exemplar', 'João Fictício', 'Bia Maquete', 'Miguel Gabarito', 'Nina Figurino', 'Otávio Teste', 'Paula Prova'];
 
 /** Muitos editores: catorze posições nos quatro turnos. */
 const cheia: PosicaoEscrita[] = NOMES.map((nome, i) => {
@@ -86,6 +86,10 @@ export const DADOS: DadosDoMontar = {
     ['Futebol de Exemplo 27/12', 'NAH', 'produzindo', ['SP']],
     ['Show Modelo 31/12', 'AH', 'entrada', ['SP']],
     ['Quiz de Exemplo 28/12', '', 'produzindo', ['RJ']],
+    // as que já estão em "Para distribuir": a coluna mostra a etapa, a praça e o Trello delas também
+    ['Cinema de Exemplo 29/12', 'NAH', 'produzindo', ['RJ']],
+    ['Terra de Exemplo (Prólogo) 25/12', '', 'entrada', ['SP']],
+    ['Festival de Verão dos Bairros de Exemplo: Transmissão Especial 30/12', 'AH', 'produzindo', ['SP', 'RJ', 'BH']],
   ].map(([claquete, versoes, etapa, pracas], i) => ({ claquete, versoes, etapa, pracas, chave: `c${i}`, noTrello: i % 2 === 0, entradaEm: '2026-12-22T12:00:00Z', producoes: [`p${i}`] }) as DadosDoMontar['producoes'][number]),
   deFora: [
     { id: 'f1', editor: 'Caio Rascunho', tipo: 'tarefa', texto: 'ORGANIZAR A ILHA', infos: [] },

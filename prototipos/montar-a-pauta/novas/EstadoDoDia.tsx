@@ -1,6 +1,7 @@
-/* O estado do dia na barra em cima dele, num lugar só: o rascunho gravado, a publicação que vale (com o Desfazer e o
-   histórico) ou o erro ao gravar. Junta o que hoje se espalha pela linha do título, pelo estado da gravação e pela
-   faixa da publicação. */
+/* O estado do dia ao lado dos botões, numa palavra: a bolinha e "Rascunho", "Publicada" ou "Alterada". O resto (quem vê,
+   quando e por quem foi publicada, o histórico e o Desfazer) fica na dica e no balão. Só o erro ao gravar fala por
+   extenso. */
+import { useEffect, useRef, useState } from 'react';
 import { pecaNova } from '../../base/PecaNova';
 import { diaEHoraEmSaoPaulo } from '../../base/montar';
 import type { DiaDaEscala } from '../../../src/modelo/escala';
@@ -17,51 +18,57 @@ const linha = (h: DiaDaEscala['historico'][number]) => `${quando(h.em)}${h.por ?
 
 export const EstadoDoDiaNaBarra = pecaNova('estado do dia', function EstadoDoDiaNaBarra({ dados, gravacao, erro, tentar, desfazer }: { dados: DiaDaEscala; gravacao: 'gravado' | 'esperando' | 'gravando' | 'erro'; erro: string; tentar: () => void; desfazer?: () => void }) {
   const { publicacao: pub, historico, noTeable, estado } = dados;
-  const mexido = estado === 'alterado';
+  const [aberto, setAberto] = useState(false);
+  const caixa = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!aberto) return;
+    const fora = (e: PointerEvent) => !caixa.current?.contains(e.target as Node) && setAberto(false);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setAberto(false);
+    window.addEventListener('pointerdown', fora);
+    window.addEventListener('keydown', esc);
+    return () => {
+      window.removeEventListener('pointerdown', fora);
+      window.removeEventListener('keydown', esc);
+    };
+  }, [aberto]);
+
+  const palavra = pub ? (estado === 'alterado' ? 'Alterada' : 'Publicada') : estado === 'rascunho' ? 'Rascunho' : '';
+  const bolinha = pub ? (estado === 'alterado' ? 'falta' : 'ok') : 'produzindo';
+  const dica = pub
+    ? `Publicada ${linha({ ...pub, desfeitaEm: null })}${estado === 'alterado' ? '. A equipe vê a publicada até você publicar de novo' : ''}`
+    : `Só quem monta a pauta vê${dados.gravadoEm ? `. Gravado ${quando(dados.gravadoEm)}` : ''}`;
+  const miolo = (
+    <>
+      <BolinhaDeEstado estado={bolinha} />
+      {palavra}
+    </>
+  );
   return (
-    <div className="pr-estado">
-      {gravacao === 'erro' ? (
-        <span className="pr-estado-linha" role="alert">
-          <BolinhaDeEstado estado="falta" />
-          <span>
-            <b>Não consegui gravar</b> · {erro}
-          </span>
+    <div ref={caixa} className="pr-estado">
+      {gravacao === 'erro' && (
+        <span className="pr-estado-erro" role="alert">
+          <span className="montar-alerta">Não consegui gravar: {erro}</span>
           <button type="button" className="botao-texto" onClick={tentar}>
             tentar de novo
           </button>
         </span>
-      ) : pub ? (
-        <span className="pr-estado-linha">
-          <BolinhaDeEstado estado={mexido ? 'falta' : 'ok'} />
-          <span>
-            <b>{mexido ? 'Alterada depois de publicar' : 'Publicada'}</b> · {linha({ ...pub, desfeitaEm: null })}
-            {mexido && ' · publique de novo para a equipe ver'}
-          </span>
-          {desfazer && (
-            <button type="button" className="botao-texto" onClick={desfazer}>
-              Desfazer a publicação
-            </button>
-          )}
-        </span>
-      ) : estado === 'rascunho' && historico.length > 0 ? (
-        <span className="pr-estado-linha">
-          <BolinhaDeEstado estado="produzindo" />
-          <span>
-            <b>Publicação desfeita</b> · voltou a ser rascunho, só quem monta a pauta vê
-          </span>
-        </span>
-      ) : estado === 'rascunho' ? (
-        <span className="pr-estado-linha">
-          <BolinhaDeEstado estado="produzindo" />
-          <span>
-            <b>Rascunho</b> · só quem monta a pauta vê
-          </span>
-        </span>
-      ) : null}
+      )}
       {noTeable?.ligada && noTeable.erro && <span className="montar-alerta">{noTeable.erro}</span>}
-      {(historico.length > (pub ? 1 : 0) || (!!pub && !!noTeable?.gravadoEm)) && (
-        <details className="pr-historico">
-          <summary>Histórico · {historico.length}</summary>
+      {!palavra ? null : historico.length ? (
+        <button type="button" className="pr-estado-palavra" title={dica} aria-haspopup="dialog" aria-expanded={aberto} onClick={() => setAberto((x) => !x)}>
+          {miolo}
+        </button>
+      ) : (
+        <span className="pr-estado-palavra" title={dica}>
+          {miolo}
+          <span className="pauta-leitor">, {dica}</span>
+        </span>
+      )}
+      <span className="pauta-leitor" role="status">
+        {gravacao === 'esperando' || gravacao === 'gravando' ? 'gravando' : ''}
+      </span>
+      {aberto && (
+        <div className="menu pr-estado-balao" role="dialog" aria-label="As publicações do dia">
           <ol>
             {historico.map((h) => (
               <li key={h.em}>
@@ -71,11 +78,13 @@ export const EstadoDoDiaNaBarra = pecaNova('estado do dia', function EstadoDoDia
             ))}
             {pub && noTeable?.gravadoEm && <li>gravada no Teable {quando(noTeable.gravadoEm)}</li>}
           </ol>
-        </details>
+          {pub && desfazer && (
+            <button type="button" className="botao-texto" onClick={() => (setAberto(false), desfazer())}>
+              Desfazer a publicação
+            </button>
+          )}
+        </div>
       )}
-      <span className="pr-gravando" role="status">
-        {gravacao === 'esperando' || gravacao === 'gravando' ? 'gravando…' : ''}
-      </span>
     </div>
   );
 });

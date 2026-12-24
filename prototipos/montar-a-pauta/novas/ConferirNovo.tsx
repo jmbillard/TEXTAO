@@ -85,7 +85,7 @@ export const ConferirNovo = pecaNova('conferir antes de publicar', function Conf
           <p>
             <b>{c.paraOlhar.length ? `${quantas(c.paraOlhar.length, 'item', 'itens')} para olhar.` : 'Nada para olhar.'}</b> {c.paraOlhar.length ? 'Dá para publicar assim mesmo.' : ''}
           </p>
-          <button type="button" className="botao primario" disabled={publicando || !posicoes.length} onClick={publicar}>
+          <button type="button" className="botao primario" title={`Os editores veem na Pauta da edição${dados.noTeable?.ligada ? ', e o dia vai para o Teable' : ''}. Dá para mudar depois e publicar de novo`} disabled={publicando || !posicoes.length} onClick={publicar}>
             {publicando ? 'Publicando…' : `${dados.publicacao ? 'Publicar de novo' : 'Publicar'} a pauta de ${nome}`}
           </button>
           {erro && (
@@ -93,7 +93,6 @@ export const ConferirNovo = pecaNova('conferir antes de publicar', function Conf
               {erro}
             </p>
           )}
-          <p>Os editores veem na Pauta da edição{dados.noTeable?.ligada ? ', e o dia vai para o Teable' : ''}. Dá para mudar depois e publicar de novo.</p>
         </aside>
       </div>
     </>
@@ -106,7 +105,7 @@ export const PublicadaNovo = pecaNova('dia publicado', function PublicadaNovo({ 
   const teable = dados.noTeable?.ligada ? dados.noTeable : null;
   const ilhaDe = (id: string) => {
     const ilha = dados.ilhas.find((i) => i.id === id);
-    return ilha ? [rotuloDaIlha(ilha)] : [];
+    return ilha ? rotuloDaIlha(ilha) : '';
   };
   const semEditor = posicoes.filter((p) => !p.editor.trim()).flatMap((p) => p.demandas).filter((d) => lerDemanda(d.texto, dados.dia).tipo === 'claquete').length;
   return (
@@ -148,7 +147,7 @@ export const PublicadaNovo = pecaNova('dia publicado', function PublicadaNovo({ 
             <CartaoComFios key={t.id} titulo={t.nome} n={doTurno.length} rotulo={quantas(doTurno.length, 'posição', 'posições')}>
               {doTurno.map((p) => (
                 <li key={p.id}>
-                  <BlocoDoEditor nome={p.editor.trim() || 'Sem editor'} sub={ilhaDe(p.ilha)} horario={horarioNoPadrao(p.horario)}>
+                  <BlocoDoEditor nome={p.editor.trim() || 'Sem editor'} ilha={ilhaDe(p.ilha)} horario={horarioNoPadrao(p.horario)}>
                     <ul className="pr-publicada-itens">
                       {p.demandas
                         .filter((d) => d.texto.trim())

@@ -32,8 +32,9 @@ export type SinalDoTurno = 'bolinha' | 'relogio';
 const NO_TURNO = 'no turno agora';
 
 /** A pessoa na Pauta: a `PessoaNoCard` do app. Com `xara` (outra pessoa do dia tem o mesmo primeiro nome), o nome leva a
-    inicial do último, a rubrica do app; na implementação isso vira uma opção da `PessoaNoCard`. */
-export const PessoaDaPauta = pecaNova('pessoa da pauta', function PessoaDaPauta({ nome, papel, eu = false, xara = false, noTurno = false }: { nome: string; papel: string; eu?: boolean; xara?: boolean; noTurno?: boolean }) {
+    inicial do último, a rubrica do app; na implementação isso vira uma opção da `PessoaNoCard`. `trocar`: a troca da pessoa,
+    no balão (o Montar a pauta). */
+export const PessoaDaPauta = pecaNova('pessoa da pauta', function PessoaDaPauta({ nome, papel, eu = false, xara = false, noTurno = false, trocar }: { nome: string; papel: string; eu?: boolean; xara?: boolean; noTurno?: boolean; trocar?: { rotulo: string; fazer: () => void } }) {
   const [aberto, setAberto] = useState(false);
   const botao = useRef<HTMLButtonElement>(null);
   const p = { nome, email: '', papel };
@@ -45,10 +46,10 @@ export const PessoaDaPauta = pecaNova('pessoa da pauta', function PessoaDaPauta(
             <Bolinha p={p} />
             <span className="cu-nome">{rubricaDoNome(nome)}</span>
           </button>
-          {aberto && botao.current && <BalaoDaPessoa p={p} ancora={botao.current.getBoundingClientRect()} fechar={() => setAberto(false)} />}
+          {aberto && botao.current && <BalaoDaPessoa p={p} ancora={botao.current.getBoundingClientRect()} trocar={trocar} fechar={() => setAberto(false)} />}
         </span>
       ) : (
-        <PessoaNoCard p={p} voce={eu} />
+        <PessoaNoCard p={p} voce={eu} trocar={trocar} />
       )}
       {noTurno && (
         <span className="pr-no-turno">

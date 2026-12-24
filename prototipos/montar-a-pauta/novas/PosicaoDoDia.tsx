@@ -1,16 +1,19 @@
-/* Uma posição do dia no Montar a pauta: o bloco do editor da Pauta (o retrato, o nome com a ilha embaixo, o horário com
-   o relógio na ponta direita), com os campos para escrever, e as claquetes num card cada uma, o mesmo desenho da coluna
-   ao lado: o que tem cara de card se arrasta. As infos moram dentro do card da claquete delas; os avisos, embaixo. */
-import { useContext, useRef, useState } from 'react';
+/* Uma posição do dia no Montar a pauta, com as medidas do bloco do editor da Pauta: a pessoa (a pílula do app) e, sozinho
+   na ponta direita, o horário; embaixo do nome, a ilha; depois as claquetes, num card cada uma, com as infos dentro; os
+   avisos e o "+ aviso", onde o aviso entra; e a lixeira na ponta da última linha. */
+import { useContext, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { pecaNova } from '../../base/PecaNova';
-import { horarioEntendido, horarioNoPadrao, infoNoPadrao, iniciais, lerDemanda, lerHorario, nomeComparavel, situacaoNoDia } from '../../base/montar';
+import { horarioEntendido, horarioNoPadrao, infoNoPadrao, iniciais, lerDemanda, lerHorario, nomeComparavel, primeiroNome, rotuloDaIlha, situacaoNoDia } from '../../base/montar';
 import type { PosicaoDaEscala, SituacaoNoDia, TurnoDaEscala } from '../../../src/modelo/escala';
 import type { Ilha } from '../../../src/modelo/ilhas';
 import { CampoDaIlha } from '../../../src/ui/CampoDaIlha';
 import { Alca, EscolherDestino, motivoEscrito, SoParaLer, TravaDaClaquete, useForaDaBusca, type Arraste, type Destino } from '../../../src/ui/ColunaDaPauta';
 import { Icone } from '../../../src/ui/icones';
 import { BotaoDeIncluir } from '../../../src/ui/pecas';
-import { DIAS_DA_SEMANA, partes, RetratoDaPauta } from '../../../src/ui/pecasDaPauta';
+import { DIAS_DA_SEMANA, partes } from '../../../src/ui/pecasDaPauta';
+import { Bolinha } from '../../../src/ui/pecasDoCard';
+import { PessoaDaPauta } from './PecasDaPauta';
 import './posicaoDoDia.css';
 
 /** Onde o foco vai depois de desenhar: um campo de uma posição (e, nas infos e nos avisos, a linha). */
@@ -31,6 +34,8 @@ interface PropsDaCelula {
   posicoes: PosicaoDaEscala[];
   turnos: readonly TurnoDaEscala[];
   editores: readonly string[];
+  /** os primeiros nomes de mais de uma pessoa: a pílula leva a inicial do último */
+  xaras: ReadonlySet<string>;
   ilhas: readonly Ilha[];
   costume: Readonly<Record<string, string>>;
   mudar: (f: (p: PosicaoDaEscala) => PosicaoDaEscala) => void;
@@ -47,7 +52,7 @@ interface PropsDaCelula {
 }
 
 /** Uma posição: o editor, o horário e as demandas, cada campo com o que o PROMeiro entendeu embaixo. */
-export const PosicaoDoDia = pecaNova('posição do dia', function PosicaoDoDia({ p, dia, posicoes, turnos, editores, ilhas, costume, mudar, tirar, focar, motivos, chegou, pode, arraste }: PropsDaCelula) {
+export const PosicaoDoDia = pecaNova('posição do dia', function PosicaoDoDia({ p, dia, posicoes, turnos, editores, xaras, ilhas, costume, mudar, tirar, focar, motivos, chegou, pode, arraste }: PropsDaCelula) {
   const trava = useContext(TravaDaClaquete);
   // a claquete de cada demanda (a info é da claquete de cima, #199), para travar as infos da de outra praça (#212)
   const travadas = new Map<string, string | null>();
@@ -142,26 +147,13 @@ export const PosicaoDoDia = pecaNova('posição do dia', function PosicaoDoDia({
   const sobreAqui = arraste.sobre.split(':')[1] === p.id && /^(posicao|demanda):/.test(arraste.sobre);
   const semDono = !p.editor.trim();
 
+  const ilha = ilhas.find((x) => x.id === p.ilha);
+  const entendido = horario && horarioEntendido(horario) ? horario : null;
   return (
-    <div className="pr-posicao" data-recebe={sobreAqui ? 'sobre' : undefined} data-solta={`posicao:${p.id}`}>
-      <RetratoDaPauta nome={p.editor.trim()} />
-      <div className="pr-posicao-quem">
-        <CampoDoEditor p={p} posicoes={posicoes} turnos={turnos} editores={editores} soLer={!pode.escala} mudar={(editor) => mudar(({ vaga, ...x }) => (editor.trim() ? { ...x, editor } : { ...x, editor, ...(vaga ? { vaga } : {}) }))} depois={() => focar({ posicao: p.id, campo: 'ilha' })} />
-        <CampoDaIlha p={p} posicoes={posicoes} turnos={turnos} ilhas={ilhas} costume={costume} mudar={(ilha) => mudar((x) => ({ ...x, ilha }))} depois={() => focar({ posicao: p.id, campo: 'horario' })} antes={() => focar({ posicao: p.id, campo: 'editor' })} soLer={!pode.escala} />
-        {(situacao?.tipo === 'escalado' || !naLista || (p.vaga && semDono)) && (
-          <div className="montar-sob">
-            {situacao?.tipo === 'escalado' && <span className="montar-alerta">{textoDaSituacao(situacao, turnos)}</span>}
-            {!naLista && <span className="montar-tag" title="Não está nos Cadastros: fica pendente, para um administrador cadastrar ou ligar a quem já existe">nome novo</span>}
-            {p.vaga && semDono && (
-              <span className="montar-vaga">
-                <b>vaga</b> · {p.vaga}
-              </span>
-            )}
-          </div>
-        )}
-      </div>
-      <div className="pr-posicao-hora">
-        <label className="pr-horario">
+    <div className="pr-editor pr-posicao" data-recebe={sobreAqui ? 'sobre' : undefined} data-solta={`posicao:${p.id}`}>
+      <div className="pr-editor-topo">
+        <EditorDaPosicao p={p} posicoes={posicoes} turnos={turnos} editores={editores} xara={xaras.has(primeiroNome(p.editor))} papel={['Editor', ilha && rotuloDaIlha(ilha), p.horario].filter(Boolean).join(' · ')} soLer={!pode.escala} mudar={(editor) => mudar(({ vaga, ...x }) => (editor.trim() ? { ...x, editor } : { ...x, editor, ...(vaga ? { vaga } : {}) }))} depois={() => focar({ posicao: p.id, campo: 'ilha' })} />
+        <label className="pr-horario" title={entendido ? `${minutosEscritos(entendido.minutos)}${entendido.viraODia ? ', vira o dia' : ''}` : undefined}>
           <Icone nome="relogio" tam={14} />
           <input
             className="montar-in hora"
@@ -189,22 +181,27 @@ export const PosicaoDoDia = pecaNova('posição do dia', function PosicaoDoDia({
             }}
           />
         </label>
-        {horario &&
-          (horarioEntendido(horario) ? (
-            <span className="pr-posicao-leitura">
-              {minutosEscritos(horario.minutos)}
-              {horario.viraODia && ' · vira o dia'}
-              {horario.padrao !== p.horario.trim() && (
-                <>
-                  {' · grava '}
-                  <b>{horario.padrao}</b>
-                </>
-              )}
-            </span>
-          ) : (
-            <span className="montar-alerta">{horario.erro}</span>
-          ))}
       </div>
+      <div className="pr-editor-sub">
+        <CampoDaIlha p={p} posicoes={posicoes} turnos={turnos} ilhas={ilhas} costume={costume} mudar={(nova) => mudar((x) => ({ ...x, ilha: nova }))} depois={() => focar({ posicao: p.id, campo: 'horario' })} antes={() => focar({ posicao: p.id, campo: 'editor' })} soLer={!pode.escala} />
+        {horario && !entendido && 'erro' in horario && <span className="montar-alerta pr-da-hora">{horario.erro}</span>}
+        {entendido && entendido.padrao !== p.horario.trim() && (
+          <span className="pr-da-hora">
+            grava <b>{entendido.padrao}</b>
+          </span>
+        )}
+      </div>
+      {(situacao?.tipo === 'escalado' || !naLista || (p.vaga && semDono)) && (
+        <div className="montar-sob pr-alertas">
+          {situacao?.tipo === 'escalado' && <span className="montar-alerta">{textoDaSituacao(situacao, turnos)}</span>}
+          {!naLista && <span className="montar-tag" title="Não está nos Cadastros: fica pendente, para um administrador cadastrar ou ligar a quem já existe">nome novo</span>}
+          {p.vaga && semDono && (
+            <span className="montar-vaga">
+              <b>vaga</b> · {p.vaga}
+            </span>
+          )}
+        </div>
+      )}
       <ul className="pr-mexidas" aria-label="Claquetes">
         {grupos.map(({ claquete, infos }) => {
           const linhas = infos.map(([d, i]) => <LinhaDaInfo key={d.id} posicao={p.id} id={d.id} texto={d.texto} travada={!!travadas.get(d.id)} mudar={(t) => linha(d.id, t)} tecla={(e) => teclaNaInfo(e, i)} arraste={arraste} />);
@@ -216,14 +213,14 @@ export const PosicaoDoDia = pecaNova('posição do dia', function PosicaoDoDia({
             </CardDaClaquete>
           );
         })}
-        {!p.demandas.length && <li className="pr-solte">{chegando ? 'solte aqui' : pode.pauta ? 'arraste uma claquete para cá' : 'sem claquete'}</li>}
+        {!p.demandas.length && <li className="pr-solte">{chegando ? 'solte aqui' : 'sem claquete'}</li>}
       </ul>
       {p.avisos.length > 0 && (
         <ul className="pr-avisos" aria-label="Avisos">
           {p.avisos.map((a, i) => (
             <li key={a.id}>
               <span aria-hidden="true">⚑</span>
-              <textarea className="pr-escreve" rows={1} data-posicao={p.id} data-campo="aviso" data-aviso={a.id} value={a.texto} placeholder="aviso para o editor, Enter" aria-label="Aviso" maxLength={200} readOnly={!pode.pauta} onChange={(e) => textoDoAviso(a.id, e.target.value)} onKeyDown={pode.pauta ? (e) => teclaNoAviso(e, i) : undefined} />
+              <textarea className="pr-escreve" rows={1} data-posicao={p.id} data-campo="aviso" data-aviso={a.id} value={a.texto} placeholder="aviso para o editor, Enter" aria-label="Aviso" title={pode.pauta ? 'Enter: outro aviso. Backspace no aviso vazio: apaga' : undefined} maxLength={200} readOnly={!pode.pauta} onChange={(e) => textoDoAviso(a.id, e.target.value)} onKeyDown={pode.pauta ? (e) => teclaNoAviso(e, i) : undefined} />
             </li>
           ))}
         </ul>
@@ -232,7 +229,7 @@ export const PosicaoDoDia = pecaNova('posição do dia', function PosicaoDoDia({
         {pode.pauta && <BotaoDeIncluir onClick={() => novoAviso()}>+ aviso</BotaoDeIncluir>}
         {/* a posição com claquete de outra praça (#212) não sai: tirar levaria a claquete junto */}
         {pode.escala && (
-          <button type="button" tabIndex={-1} className="botao-icone pequeno" title={travaDaPosicao ? `Tem claquete de outra praça. ${motivoEscrito(travaDaPosicao)}.` : 'Tirar esta posição'} aria-label="Tirar esta posição" disabled={!!travaDaPosicao} onClick={tirar}>
+          <button type="button" className="botao-icone pequeno pr-tirar" title={travaDaPosicao ? `Tem claquete de outra praça. ${motivoEscrito(travaDaPosicao)}.` : 'Tirar esta posição'} aria-label={`Tirar a posição de ${p.editor.trim() || 'ninguém'}`} disabled={!!travaDaPosicao} onClick={tirar}>
             <Icone nome="lixo" tam={14} />
           </button>
         )}
@@ -299,6 +296,7 @@ function LinhaDaInfo({ posicao, id, texto, travada, mudar, tecla, arraste }: { p
         value={texto}
         placeholder="info para o editor, Enter"
         aria-label="Info para o editor"
+        title={travada ? undefined : 'Enter: outra info. Backspace na info vazia: apaga'}
         maxLength={200}
         readOnly={travada}
         onFocus={() => (ao.current = texto)}
@@ -313,6 +311,62 @@ function LinhaDaInfo({ posicao, id, texto, travada, mudar, tecla, arraste }: { p
       )}
     </div>
   );
+}
+
+/**
+ * O editor da posição: a pílula do app, com o "Trocar o editor" no balão. Trocar (ou digitar com o foco nela) abre o
+ * campo com a lista no mesmo lugar; sem editor, o campo já está aberto. A caixa leva o `data-campo`, para o foco pedido
+ * pela tela (a posição nova, o "Corrigir" da conferência) abrir o campo.
+ */
+function EditorDaPosicao({ xara, papel, ...campo }: PropsDoCampo & { xara: boolean; papel: string }) {
+  const { p, soLer } = campo;
+  const caixa = useRef<HTMLSpanElement>(null);
+  const [editando, setEditando] = useState(false);
+  const nome = p.editor.trim();
+  const naCaixa = () => caixa.current?.querySelector('input');
+  useLayoutEffect(() => {
+    if (editando) (naCaixa()?.focus(), naCaixa()?.select());
+  }, [editando]);
+  const trocar = () => setEditando(true);
+  if (nome && !editando)
+    return (
+      <span
+        className="pr-quem"
+        data-posicao={p.id}
+        data-campo="editor"
+        tabIndex={-1}
+        onFocus={(e) => e.target === e.currentTarget && !soLer && trocar()}
+        onKeyDown={(e) => {
+          if (soLer || e.key.length !== 1 || e.key === ' ' || e.ctrlKey || e.metaKey || e.altKey || !(e.target as HTMLElement).matches('.cu-pessoa')) return;
+          // o campo abre com o nome escolhido: a letra digitada entra no lugar dele
+          flushSync(trocar);
+        }}
+      >
+        <PessoaDaPauta nome={nome} papel={papel} xara={xara} trocar={soLer ? undefined : { rotulo: 'Trocar o editor', fazer: trocar }} />
+      </span>
+    );
+  return (
+    <span ref={caixa} className="pr-quem pr-escolhendo" onFocus={() => setEditando(true)} onBlur={() => setEditando(false)}>
+      {nome ? (
+        <Bolinha p={{ nome, email: '', papel: 'Editor' }} />
+      ) : (
+        <span className="cu-bolinha neutra" aria-hidden="true">
+          <Icone nome="pessoa" tam={13} />
+        </span>
+      )}
+      <CampoDoEditor {...campo} />
+    </span>
+  );
+}
+
+interface PropsDoCampo {
+  p: PosicaoDaEscala;
+  posicoes: PosicaoDaEscala[];
+  turnos: readonly TurnoDaEscala[];
+  editores: readonly string[];
+  mudar: (editor: string) => void;
+  depois: () => void;
+  soLer?: boolean;
 }
 
 /** As opções da lista dos editores: os cadastrados que casam com o que foi escrito, os livres primeiro. */
@@ -330,7 +384,7 @@ function opcoesDoEditor(escrito: string, p: PosicaoDaEscala, posicoes: readonly 
  * está na lista ganha, no fim dela, o "usar como nome novo" (#132): fica como foi escrito, publica assim e aparece nos
  * Cadastros como pendente, para um administrador cadastrar ou ligar a quem já existe.
  */
-function CampoDoEditor({ p, posicoes, turnos, editores, mudar, depois, soLer = false }: { p: PosicaoDaEscala; posicoes: PosicaoDaEscala[]; turnos: readonly TurnoDaEscala[]; editores: readonly string[]; mudar: (editor: string) => void; depois: () => void; soLer?: boolean }) {
+function CampoDoEditor({ p, posicoes, turnos, editores, mudar, depois, soLer = false }: PropsDoCampo) {
   const [aberta, setAberta] = useState(false);
   // filtrar: a pessoa digitou desde que entrou no campo (antes disso, a lista mostra todos)
   const [filtrar, setFiltrar] = useState(false);

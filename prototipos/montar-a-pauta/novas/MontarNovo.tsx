@@ -4,7 +4,7 @@
    troca. Enquanto o dia novo não chega, o de antes fica esmaecido no lugar: nada encolhe nem pula. */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { pecaNova } from '../../base/PecaNova';
-import { acrescentarDemanda, desfazerADistribuicao, desfazerAPublicacao, devolverADemanda, diaEmSaoPaulo, diaVizinho, distribuirNoDia, escalarNa, escalarNoDia, escolherAClaquete, gravarRascunhoDoDia, jaDistribuida, juntarODia, lerAsClaquetesDoMontar, lerRascunhoDoDia, levarParaAPosicao, lugarDaDemanda, marcarAusencia, marcarPendencia, motivoDaClaquete, moverADemanda, moverDemanda, noMontar, nomeComparavel, publicarODia, repetirAEscala, semAcento, semEscala, tirarDemanda } from '../../base/montar';
+import { acrescentarDemanda, desfazerADistribuicao, desfazerAPublicacao, devolverADemanda, diaEmSaoPaulo, diaVizinho, distribuirNoDia, escalarNa, escalarNoDia, escolherAClaquete, gravarRascunhoDoDia, jaDistribuida, juntarODia, lerAsClaquetesDoMontar, lerRascunhoDoDia, levarParaAPosicao, lugarDaDemanda, marcarAusencia, marcarPendencia, motivoDaClaquete, moverADemanda, moverDemanda, noMontar, nomeComparavel, primeiroNome, publicarODia, repetirAEscala, semAcento, semEscala, tirarDemanda } from '../../base/montar';
 import type { ClaquetesDoMontar } from '../../../src/dados/armazenamento';
 import type { DemandaParaDistribuir } from '../../../src/modelo/ausencias';
 import type { ClaqueteDistribuida } from '../../../src/modelo/distribuir';
@@ -14,11 +14,10 @@ import type { DeOndeRepetir } from '../../../src/modelo/repetir';
 import type { Pessoa } from '../../../src/modelo/tipos';
 import { useAoMudar } from '../../../src/ui/aoVivo';
 import { useArrastar, type ItemArrastado, type LugarDeSoltar } from '../../../src/ui/arrastar';
-import { AusenciasDoDia } from '../../../src/ui/AusenciasDaPauta';
 import { BuscaDaTela, useBuscaDaTela } from '../../../src/ui/BuscaDaTela';
 import { ColarDaPlanilha, type ColadoParaAplicar } from '../../../src/ui/ColarDaPlanilha';
 import { useCodigoDasVersoes } from '../../../src/ui/CodigoDasVersoes';
-import { Alca, BuscaNoMontar, ClaquetesDasProducoes, DeForaDoDia, ParaDistribuir, SemEscala, TravaDaClaquete, batemNaBusca, type Destino } from '../../../src/ui/ColunaDaPauta';
+import { BuscaNoMontar, TravaDaClaquete, batemNaBusca, type Destino } from '../../../src/ui/ColunaDaPauta';
 import { useColunaQueCabe } from '../../../src/ui/colunaQueCabe';
 import { CaixinhaDoDesfazer } from '../../../src/ui/desfazer';
 import { DiaVazio, textoDoRepetido } from '../../../src/ui/DiaVazio';
@@ -30,6 +29,8 @@ import { BotaoDeIncluir, BotaoDeVoltar, CartaoDeAviso, Conta, FalhaDaLeitura, Na
 import { TituloDaPagina } from '../../../src/ui/TituloDaPagina';
 import { SUAVE, TROCA_ENTRA_MS } from '../../../src/ui/topoDaAgenda';
 import { dataPorExtenso, semMovimento } from '../../../src/ui/util';
+import { lerVersoesConhecidas } from '../../../src/modelo/pauta';
+import { AusentesNovo, DeForaNovo, EmProducao, ParaDistribuirNovo, SemEscalaNovo } from './ColunaDoDia';
 import { ConferirNovo, PublicadaNovo } from './ConferirNovo';
 import { EstadoDoDiaNaBarra } from './EstadoDoDia';
 import { PosicaoDoDia, type Foco } from './PosicaoDoDia';
@@ -47,10 +48,16 @@ interface Props {
 
 const GRAVAR_DEPOIS_MS = 600;
 const novoId = (prefixo: string) => `${prefixo}-${(crypto.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36)).slice(0, 24)}`;
-/** Uma info nova (#199), vazia, para digitar; a vazia não é gravada. */
-
+/** A claquete sem o código das versões, para comparar: "Manhã Modelo 26/12 (AH)" e "manha modelo 26/12" são a mesma. */
+const chaveDoNome = (texto: string, dia: string) => nomeComparavel(lerVersoesConhecidas(texto, dia).semVersao);
 /** O dia como a tela o leu por último do servidor (#131): a base da gravação seguinte e a versão dele. */
 type BaseDoDia = { dia: string; posicoes: PosicaoDaEscala[]; recado: string; versao: number };
+
+/** Os primeiros nomes de mais de uma pessoa: a pílula delas leva a inicial do último nome. */
+function primeirosNomesRepetidos(nomes: readonly string[]) {
+  const pessoas = [...new Set(nomes.map((n) => n.trim()).filter(Boolean))].map((n) => primeiroNome(n));
+  return new Set(pessoas.filter((n, i) => pessoas.indexOf(n) !== i));
+}
 
 export const MontarNovo = pecaNova('Montar a pauta', function MontarNovo({ dia: pedido, irPara, voltar, pessoa, topo }: Props) {
   const [hoje] = useState(() => diaEmSaoPaulo());
@@ -274,7 +281,22 @@ export const MontarNovo = pecaNova('Montar a pauta', function MontarNovo({ dia: 
     }, true);
     setFoco({ posicao: p.id, campo: 'editor' });
   };
-  const tirarPosicao = (id: string) => mudar((ps) => ps.filter((p) => p.id !== id), true);
+  // a posição tirada, para a caixinha do Desfazer: volta inteira, no lugar em que estava
+  const [tirada, setTirada] = useState<{ vez: number; dia: string; onde: number; p: PosicaoDaEscala } | null>(null);
+  useEffect(() => setTirada(null), [dia]);
+  const tirarPosicao = (id: string) => {
+    const onde = posicoesAgora.current.findIndex((p) => p.id === id);
+    if (!dados || onde < 0) return;
+    setTirada({ vez: Date.now(), dia: dados.dia, onde, p: posicoesAgora.current[onde] });
+    setMovida(null);
+    setDistribuicao((x) => x && { ...x, caixinha: false });
+    mudar((ps) => ps.filter((p) => p.id !== id), true);
+  };
+  const devolverPosicao = () => {
+    if (!tirada || tirada.dia !== dados?.dia) return;
+    setTirada(null);
+    mudar((ps) => [...ps.slice(0, tirada.onde), tirada.p, ...ps.slice(tirada.onde)], true);
+  };
   /** Repetir (#129): a escala de outro dia no dia vazio (ou nos vazios da semana); o que falta gravar vai antes. */
   const repetir = async (de: DeOndeRepetir) => {
     if (!dados) return;
@@ -364,8 +386,9 @@ export const MontarNovo = pecaNova('Montar a pauta', function MontarNovo({ dia: 
   /* ---------- as claquetes das Produções (#199) ---------- */
   // a lista das claquetes e o "de fora" do dia; lida de novo quando o dia muda (a versão), um pouco depois
   const [escolha, setEscolha] = useState<{ dia: string; lido: ClaquetesDoMontar | null; erro: string } | null>(null);
-  // as que a pessoa acabou de escolher saem da lista na hora, antes da releitura
+  // as escolhidas que ainda não voltaram do servidor: fora da lista desde o clique
   const [escolhidas, setEscolhidas] = useState<ReadonlySet<string>>(new Set());
+  const indo = useRef(new Set<string>());
   const escolhaLida = useRef('');
   // a claquete que acabou de chegar a uma posição (escolhida, levada ou movida): o sopro do laranja (m-chegou)
   const [recemChegada, setChegou] = useState<string | null>(null);
@@ -386,7 +409,7 @@ export const MontarNovo = pecaNova('Montar a pauta', function MontarNovo({ dia: 
     const t = setTimeout(
       () =>
         void lerAsClaquetesDoMontar(diaDosDados).then(
-          (lido) => vivo && (setEscolha({ dia: diaDosDados, lido, erro: '' }), setEscolhidas(new Set())),
+          (lido) => vivo && setEscolha({ dia: diaDosDados, lido, erro: '' }),
           (e) => vivo && setEscolha((x) => ({ dia: diaDosDados, lido: x?.dia === diaDosDados ? x.lido : null, erro: e instanceof Error ? e.message : String(e) })),
         ),
       escolhaLida.current === diaDosDados ? 700 : 0,
@@ -398,12 +421,20 @@ export const MontarNovo = pecaNova('Montar a pauta', function MontarNovo({ dia: 
     };
   }, [diaDosDados, versaoDoDia, aoVivo, pode.pauta]);
   const escolhaDoDia = escolha?.dia === diaDosDados ? escolha : null;
-  const claquetesDoDia = escolhaDoDia?.lido ? escolhaDoDia.lido.claquetes.filter((c) => !escolhidas.has(c.chave)) : null;
+  // a que já está no dia da tela nunca aparece na lista, mesmo que a leitura seja de antes de ela entrar (o servidor lento)
+  const noDia = new Set([...posicoes.flatMap((p) => p.demandas), ...listaDoDia].map((d) => chaveDoNome(d.texto, diaDosDados)));
+  const claquetesDoDia = escolhaDoDia?.lido ? escolhaDoDia.lido.claquetes.filter((c) => !escolhidas.has(c.chave) && !noDia.has(chaveDoNome(c.claquete, diaDosDados))) : null;
+  /** A etapa, a praça e o Trello da claquete que já está no dia. `doDia` é do servidor de mentira: o de verdade cruza a
+      claquete com a Produção e ainda não manda. */
+  const doServidor = escolhaDoDia?.lido as (ClaquetesDoMontar & { doDia?: ClaqueteParaEscolher[] }) | null | undefined;
+  const producaoDe = (texto: string) => [...(doServidor?.claquetes ?? []), ...(doServidor?.doDia ?? [])].find((c) => chaveDoNome(c.claquete, diaDosDados) === chaveDoNome(texto, diaDosDados));
   /**
    * Escolhe a claquete das Produções: em "Para distribuir" ou, com `posicao`, direto nela (antes de `antesDe`). A tela
    * mostra já, com o id que o servidor vai guardar, e a tira da lista; o servidor confere que ela casa.
    */
   const escolherClaquete = (escolhida: ClaqueteParaEscolher, onde: { posicao: string; antesDe: string | null } | null) => {
+    if (indo.current.has(escolhida.chave)) return Promise.resolve(false);
+    indo.current.add(escolhida.chave);
     const c = daLista(escolhida);
     const id = novoId('d');
     setEscolhidas((x) => new Set([...x, c.chave]));
@@ -413,7 +444,8 @@ export const MontarNovo = pecaNova('Montar a pauta', function MontarNovo({ dia: 
       onde ? null : (l) => [...l, { id, texto: c.claquete, deQuem: '' }],
       (dia) => escolherAClaquete(dia, c.claquete, onde ? { posicao: onde.posicao, antesDe: onde.antesDe, id } : { id }),
     ).then((ok) => {
-      if (!ok) setEscolhidas((x) => new Set([...x].filter((k) => k !== c.chave)));
+      indo.current.delete(c.chave);
+      setEscolhidas(new Set(indo.current));
       return ok;
     });
   };
@@ -499,6 +531,7 @@ export const MontarNovo = pecaNova('Montar a pauta', function MontarNovo({ dia: 
     // a caixinha só depois de o servidor gravar: se não deu, não há o que desfazer
     void feito.then((ok) => {
       if (!ok || !de || !texto.trim()) return;
+      setTirada(null);
       setMovida({ vez: Date.now(), dia, id, texto: texto.trim(), para, de });
       setDistribuicao((x) => x && { ...x, caixinha: false });
     });
@@ -631,6 +664,7 @@ export const MontarNovo = pecaNova('Montar a pauta', function MontarNovo({ dia: 
     return comCodigo && versoes ? { ...c, claquete: `${c.claquete} (${versoes})` } : c;
   }) ?? null;
   const daLista = (c: ClaqueteParaEscolher) => ({ ...c, claquete: claquetesNaTela?.find((x) => x.chave === c.chave)?.claquete ?? c.claquete });
+  const xaras = primeirosNomesRepetidos([...editores, ...posicoes.map((p) => p.editor)]);
   const abrirOColar = () => (setColado(''), setColando(true));
   const arraste = { iniciar, arrastado, sobre };
   const vazio = !posicoes.length;
@@ -678,13 +712,17 @@ export const MontarNovo = pecaNova('Montar a pauta', function MontarNovo({ dia: 
               ) : (
                 <>
                   <div className="pr-barra">
-                    <div className="pr-barra-estado">
-                      <EstadoDoDiaNaBarra dados={atual} gravacao={gravacao} erro={erroAoGravar} tentar={() => void gravarAgora()} desfazer={pode.pauta ? () => void desfazer() : undefined} />
+                    <div className="pr-barra-lado">
+                      {pode.pauta && !recado.trim() && !comRecado && (
+                        <BotaoDeIncluir title="Um recado para todos os editores do dia, no alto da Pauta" onClick={() => setComRecado(true)}>
+                          + recado
+                        </BotaoDeIncluir>
+                      )}
                       <QuemMaisEsta outros={outros} />
                     </div>
                     {/* no dia vazio, o colar mora só nas opções do dia vazio (#630) */}
                     <div className="pr-barra-acoes">
-                      {pode.pauta && !recado.trim() && !comRecado && <BotaoDeIncluir onClick={() => setComRecado(true)}>+ recado do dia</BotaoDeIncluir>}
+                      <EstadoDoDiaNaBarra dados={atual} gravacao={gravacao} erro={erroAoGravar} tentar={() => void gravarAgora()} desfazer={pode.pauta ? () => void desfazer() : undefined} />
                       {pode.colar && !(vazio && pode.escala && atual.repetir) && (
                         <button type="button" className="botao" onClick={abrirOColar}>
                           Colar da planilha
@@ -701,7 +739,7 @@ export const MontarNovo = pecaNova('Montar a pauta', function MontarNovo({ dia: 
                   <LadoALado dados={atual} posicoes={posicoes} foraNoDia={foraNoDia ?? []} />
                   {(!!recado.trim() || comRecado) && (
                     <CartaoDeAviso como="label" className="pr-recado" rotulo="Recado do dia">
-                      <textarea ref={caixaDoRecado} className="pr-escreve" data-campo="recado" value={recado} rows={1} maxLength={500} placeholder="para todos, neste dia" readOnly={!pode.pauta} onChange={(e) => mudarRecado(e.target.value)} onBlur={(e) => !e.target.value.trim() && setComRecado(false)} />
+                      <textarea ref={caixaDoRecado} className="pr-escreve" data-campo="recado" value={recado} rows={1} maxLength={500} placeholder="para todos os editores do dia" readOnly={!pode.pauta} onChange={(e) => mudarRecado(e.target.value)} onBlur={(e) => !e.target.value.trim() && setComRecado(false)} />
                     </CartaoDeAviso>
                   )}
                   {colado && (
@@ -713,30 +751,30 @@ export const MontarNovo = pecaNova('Montar a pauta', function MontarNovo({ dia: 
                     </p>
                   )}
                   {colando && <ColarDaPlanilha dados={atual} posicoes={posicoes} jaFora={foraNoDia ?? []} novoId={novoId} fechar={() => setColando(false)} aplicar={aplicarOColado} />}
+                  {erroDaColuna && (
+                    <p className="aus-erro" role="alert">
+                      {erroDaColuna}
+                    </p>
+                  )}
+                  {repetido && (
+                    <p className="repetido" role="status">
+                      {repetido}
+                    </p>
+                  )}
                   <div ref={corpo} className="pr-montar">
                     <aside ref={coluna} className="pr-coluna" aria-label="O que falta pôr no dia">
-                      {erroDaColuna && (
-                        <p className="aus-erro" role="alert">
-                          {erroDaColuna}
-                        </p>
-                      )}
                       {pode.pauta && (
                         <>
-                          <ParaDistribuir dia={atual.dia} itens={listaDoDia} tirar={tirarDaLista} destinos={destinosDaDemanda(null, false)} mover={(id, v) => moverPeloMenu('lista', id, v)} arraste={arraste} distribuir={distribuir} porQueNao={porQueNaoDistribuir} />
-                          <ClaquetesDasProducoes claquetes={claquetesNaTela} erro={escolhaDoDia?.lido ? '' : (escolhaDoDia?.erro ?? '')} escolher={(c) => void escolherClaquete(c, null)} destinos={destinosDaDemanda(null, true)} porEm={porEm} arraste={arraste} />
+                          <ParaDistribuirNovo dia={atual.dia} itens={listaDoDia} producaoDe={producaoDe} tirar={tirarDaLista} destinos={destinosDaDemanda(null, false)} mover={(id, v) => moverPeloMenu('lista', id, v)} arraste={arraste} distribuir={distribuir} porQueNao={porQueNaoDistribuir} />
+                          <EmProducao claquetes={claquetesNaTela} erro={escolhaDoDia?.lido ? '' : (escolhaDoDia?.erro ?? '')} escolher={(c) => void escolherClaquete(c, null)} destinos={destinosDaDemanda(null, true)} porEm={porEm} arraste={arraste} />
                         </>
                       )}
-                      <SemEscala pessoas={pessoasSemEscala} destinos={destinosDaPessoa} escalar={pode.escala ? escalarPeloMenu : undefined} arraste={arraste} />
-                      <AusenciasDoDia key={leituraDoFora} releitura={releitura} dia={atual.dia} turnos={turnos} editores={editores} antes={gravarAgora} mudou={() => void carregar()} foraNoDia={avisarFora} soLer={!pode.escala} />
-                      {pode.pauta && <DeForaDoDia deFora={escolhaDoDia?.lido ? escolhaDoDia.lido.deFora : undefined} erro={escolhaDoDia?.lido?.erroDeFora ?? ''} />}
+                      <SemEscalaNovo pessoas={pessoasSemEscala} xaras={xaras} destinos={destinosDaPessoa} escalar={pode.escala ? escalarPeloMenu : undefined} arraste={arraste} />
+                      <AusentesNovo key={leituraDoFora} releitura={releitura} dia={atual.dia} turnos={turnos} editores={editores} xaras={xaras} antes={gravarAgora} mudou={() => void carregar()} foraNoDia={avisarFora} soLer={!pode.escala} />
+                      {pode.pauta && <DeForaNovo deFora={escolhaDoDia?.lido ? escolhaDoDia.lido.deFora : undefined} erro={escolhaDoDia?.lido?.erroDeFora ?? ''} />}
                     </aside>
                     <div className="pr-turnos" ref={grade}>
                       <DeslizeDaGrade key={atual.dia} grade={grade} posicoes={posicoes} />
-                      {repetido && (
-                        <p className="repetido" role="status">
-                          {repetido}
-                        </p>
-                      )}
                       {vazio && !pode.escala && <p className="montar-vazio">Nada montado para {dataPorExtenso(atual.dia).split(',')[0]} ainda: as posições são de quem tem a Escala da edição.</p>}
                       {vazio && pode.escala && atual.repetir && <DiaVazio dados={atual} repetir={repetir} doZero={doZero} colar={pode.colar ? abrirOColar : undefined} />}
                       {turnos.map((t) => {
@@ -769,6 +807,7 @@ export const MontarNovo = pecaNova('Montar a pauta', function MontarNovo({ dia: 
                                       posicoes={posicoes}
                                       turnos={turnos}
                                       editores={editores}
+                                      xaras={xaras}
                                       ilhas={atual.ilhas}
                                       costume={atual.costume}
                                       mudar={(f) => daPosicao(p.id, f)}
@@ -788,7 +827,9 @@ export const MontarNovo = pecaNova('Montar a pauta', function MontarNovo({ dia: 
                       })}
                       <CaixinhaDoDesfazer
                         caixinha={
-                          movida && movida.dia === atual.dia
+                          tirada && tirada.dia === atual.dia
+                            ? { id: `tirada-${tirada.vez}`, texto: <>A posição de <b>{tirada.p.editor.trim() || 'ninguém'}</b> saiu{tirada.p.demandas.length > 0 && ' com as claquetes'}</>, desfazer: devolverPosicao, fechar: () => setTirada(null) }
+                            : movida && movida.dia === atual.dia
                             ? { id: movida.vez, texto: <><b className="mono">{movida.texto}</b> foi para {movida.para}</>, desfazer: desfazerAMovida, fechar: () => setMovida(null) }
                             : distribuicao?.caixinha && distribuicao.dia === atual.dia
                               ? {
@@ -800,17 +841,6 @@ export const MontarNovo = pecaNova('Montar a pauta', function MontarNovo({ dia: 
                               : null
                         }
                       />
-                      <p className="pr-teclas">
-                        {pode.pauta && <span><Alca /> arraste uma claquete das Produções para um editor</span>}
-                        <span><kbd>Tab</kbd> próximo campo</span>
-                        {pode.pauta && (
-                          <>
-                            <span><kbd>Enter</kbd> outra info</span>
-                            <span><kbd>↑</kbd> <kbd>↓</kbd> entre as infos</span>
-                            <span><kbd>⌫</kbd> na info vazia apaga</span>
-                          </>
-                        )}
-                      </p>
                     </div>
                   </div>
                 </>

@@ -9,7 +9,7 @@ import { estadoDoDia, TURNOS_DE_FABRICA, type DiaDaEscala, type PosicaoDaEscala,
 import { diferencasDaFoto, lerAFoto } from '../../src/modelo/fotoDaPlanilha';
 import type { Ilha } from '../../src/modelo/ilhas';
 import { nomeComparavel } from '../../src/modelo/ligarPeloNome';
-import { diaVizinho, type ClaqueteParaEscolher, type DeForaDaPauta } from '../../src/modelo/pauta';
+import { diaVizinho, lerVersoesConhecidas, type ClaqueteParaEscolher, type DeForaDaPauta } from '../../src/modelo/pauta';
 import { diasDoRepetir, opcoesDoRepetir, repetirODia, type DeOndeRepetir } from '../../src/modelo/repetir';
 import type { Pessoa } from '../../src/modelo/tipos';
 
@@ -215,8 +215,11 @@ export async function ligarOServidor(dados: DadosDoMontar) {
     },
     claquetes: (dia) => {
       const d = doDia(dia);
-      const noDia = new Set([...d.posicoes.flatMap((p) => p.demandas), ...d.paraDistribuir].map((x) => nomeComparavel(x.texto)));
-      return { dia, claquetes: dados.producoes.filter((c) => !noDia.has(nomeComparavel(c.claquete))), deFora: dados.deFora.map((x) => ({ ...x, dia })) };
+      // como no app, a claquete casa com a Produção sem o código das versões
+      const chave = (texto: string) => nomeComparavel(lerVersoesConhecidas(texto, dia).semVersao);
+      const noDia = new Set([...d.posicoes.flatMap((p) => p.demandas), ...d.paraDistribuir].map((x) => chave(x.texto)));
+      const estaNoDia = (c: ClaqueteParaEscolher) => noDia.has(chave(c.claquete));
+      return { dia, claquetes: dados.producoes.filter((c) => !estaNoDia(c)), doDia: dados.producoes.filter(estaNoDia), deFora: dados.deFora.map((x) => ({ ...x, dia })) };
     },
     casam: (_dia, c) => ({ casam: (c.textos as string[]).map(() => true) }),
     'ausencias/onde': (_dia, _c, url) => ({ escalada: escalada(url.searchParams.get('editor') ?? '', url.searchParams.get('de') ?? '', url.searchParams.get('ate') ?? '') }),

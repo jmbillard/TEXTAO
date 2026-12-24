@@ -17,9 +17,9 @@
 .pr-publicar p { margin: 0; font: 400 13px/1.45 var(--sans); color: var(--tinta2); }
 .pr-publicar p > b { font-weight: 600; color: var(--tinta); }
 .pr-publicada { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; align-items: start; }
-.pr-publicada-itens { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.pr-publicada-itens { display: flex; flex-direction: column; gap: 4px; margin: 0 0 0 12px; padding: 0; list-style: none; }
 .pr-publicada-itens > li { font: 500 12.5px/1.4 var(--mono); color: var(--tinta); overflow-wrap: anywhere; }
 .pr-publicada-itens > .pr-publicada-info { font: 400 13px/1.4 var(--sans); color: var(--tinta2); }
-.pr-editor-corpo > .pr-avisos { margin: 0; }
+.pr-editor-corpo > .pr-avisos { margin: 0 0 0 12px; }
 @media (max-width: 860px) { .pr-conferir { grid-template-columns: minmax(0, 1fr); } .pr-publicar { order: -1; } }
 @media (max-width: 700px) { .pr-pendencia-acoes { margin-left: 0; } }
