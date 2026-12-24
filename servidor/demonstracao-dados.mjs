@@ -21,7 +21,7 @@ const RUI = 'rui.bastos@exemplo.com';
 const ADMIN = ADMIN_DA_DEMO;
 const nomeDe = (email) => PESSOAS_DA_DEMO.find((p) => p.email === email)?.nome ?? email;
 
-/** As atrações: o nome, a categoria, a key e a pasta (o projeto e a saída saem dela). */
+/** As atrações: o nome, a categoria, a key e a pasta (o projeto e o output saem dela). */
 export const ATRACOES_DA_DEMO = Object.freeze([
   { nome: 'Vento Norte', categoria: 'NOVELA', key: 'VENTO NORTE', pasta: 'NOVELAS/VENTO NORTE' },
   { nome: 'Flor de Sal', categoria: 'NOVELA', key: 'FLOR DE SAL', pasta: 'NOVELAS/FLOR DE SAL' },

@@ -63,9 +63,7 @@ export function ImagemDaAtracao({ id, nome, imagem, podeMudar, mudou, oferecer, 
   const capa = <CapaDoBanco imagem={imagem} icone="atracao" proporcao="quadrada" />;
   return (
     <div className="campo-cad cfg-atr-imagem">
-      <span>
-        Imagem <small>· quadrada no banco de atrações</small>
-      </span>
+      <span>Imagem</span>
       <div className="cfg-atr-imagem-linha">
         {podeMudar ? (
           <button type="button" className={`cfg-atr-imagem-capa${aberto ? ' aberto' : ''}`} aria-expanded={aberto} aria-label={imagem ? `Trocar a imagem de ${nome}` : `Pôr uma imagem em ${nome}`} title={imagem ? 'Trocar a imagem' : 'Pôr uma imagem'} onClick={() => setAberto((x) => !x)}>

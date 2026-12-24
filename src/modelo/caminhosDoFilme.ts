@@ -1,4 +1,4 @@
-/* Os caminhos do filme (#312, #518): o Projeto e a Saída de cada filme, os mesmos na ficha, no card e no que o Padeiro lê.
+/* Os caminhos do filme (#312, #518): o Projeto e o Output de cada filme, os mesmos na ficha, no card e no que o Padeiro lê.
    - O **automático** é a **regra dos caminhos dos filmes**, escrita com os tokens dos caminhos (#244), como o tipo de
      projeto FILME do Padeiro (`…\FILMES\TITULOS\_{letra}_\{atracao} ({ano_producao})`), aplicada ao título e ao ano de
      agora: mudar o título muda o caminho. O PROMeiro não cria nem move pastas no servidor.
@@ -10,7 +10,7 @@
 
 import { preencherTokens, temTokens } from './tokensDoCaminho.ts';
 
-/** A regra dos caminhos dos filmes: o Projeto e a Saída, com os tokens; '' na que não foi escrita. */
+/** A regra dos caminhos dos filmes: o Projeto e o Output, com os tokens; '' na que não foi escrita. */
 export interface RegraDosCaminhosDosFilmes {
   projeto: string;
   saida: string;

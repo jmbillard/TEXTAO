@@ -20,7 +20,7 @@ const TEXTOS = {
 
 /**
  * @param db o SQLite do PROMeiro (a tabela `correcoes_aplicadas` é criada aqui)
- * @param desfazedores { [tipo]: async (correcao) => null | { motivo, texto } }: desfaz no Teable (null deu certo)
+ * @param desfazedores { [tipo]: async (correcao, por) => null | { motivo, texto } }: desfaz no Teable (null deu certo)
  */
 export function criarRegistroDeCorrecoes({ db, desfazedores = {} }) {
   // antes, depois e detalhes são JSON: cada tipo guarda o que o desfazer dele precisa (e o que a tela mostra)
@@ -111,7 +111,7 @@ export function criarRegistroDeCorrecoes({ db, desfazedores = {} }) {
         }
         desfazendo.add(c.id);
         try {
-          const r = await desfazer(c);
+          const r = await desfazer(c, por);
           if (r) falha(r.motivo, r.texto);
           else if (q.desfeita.run(por, new Date().toISOString(), c.id).changes) certas.push(c.id);
           else falha('desfeita');

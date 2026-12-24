@@ -56,7 +56,7 @@ const D = {
   baixar: 'M12 4v12 M7 11l5 5 5-5 M4 20h16',
   corrido: 'M6 6h12 M6 12h12 M6 18h8',
   colunas: 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M10 4v16',
-  // a subpasta da saída (#254): a pasta, com a aba
+  // a subpasta do output (#254): a pasta, com a aba
   pasta: 'M3.5 7V18a1 1 0 0 0 1 1h15a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1h-8l-2-2.5h-5a1 1 0 0 0-1 1z',
   arquivo: 'M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z M14 3v5h5',
   copiar: 'M9.5 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9.5a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1z M5.5 15H4.5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1',

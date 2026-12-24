@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { caminhoNoSistema, caminhosDosRegistros, caminhosPorCard, nomeNoFim, nosDoisSistemas, pastaDoProjeto, servidoresDosCaminhos } from '../src/modelo/caminhosDaArte';
 
-/* Os caminhos da arte (#202): a pasta de saída e o projeto da Produção, em Windows e Mac, do registro do projeto do
+/* Os caminhos da arte (#202): o output e o projeto da Produção, em Windows e Mac, do registro do projeto do
    Padeiro (#144). Servidores, volumes, pastas e cards inventados. */
 
 const registro = (card: string, data: string, aep: string, output = '') => ({ card, data, aep, output });
@@ -43,7 +43,7 @@ describe('o caminho nos dois sistemas', () => {
 });
 
 describe('os caminhos da arte de um card', () => {
-  it('cada caminho do registro mais novo que o tem: o aberto sem a pasta de saída não apaga a dela', () => {
+  it('cada caminho do registro mais novo que o tem: o aberto sem o output não apaga a dela', () => {
     const r = caminhosDosRegistros([
       registro('c1', '2026-11-20T10:00:00.000Z', '//srv/ARTE/FESTA/01_PROJETOS/FESTA V1.aep', '//srv/SAIDA/FESTA'),
       registro('c1', '2026-11-25T10:00:00.000Z', '//srv/ARTE/FESTA/01_PROJETOS/FESTA V2.aep'),

@@ -1,4 +1,4 @@
-/* A tabela dos filmes do PROMeiro (#312, #518): o Projeto e a Saída de cada filme e a regra dos caminhos dos filmes
+/* A tabela dos filmes do PROMeiro (#312, #518): o Projeto e o Output de cada filme e a regra dos caminhos dos filmes
    (com os tokens do #244, como o tipo de projeto FILME do Padeiro). O card do filme e o card da sessão ligado ao filme
    (#283) mostram estas pastas, e a ficha, a lista do Padeiro e o "pronto para abrir" leem as mesmas.
    - O caminho de cada filme é o **automático** (a regra aplicada ao título e ao ano do cadastro, na hora da leitura:
@@ -184,7 +184,7 @@ export function criarPastasDosFilmes(db, { lerFilmes, aoGravar = () => {}, agora
       }
       q.marcar.run(MIGRADO, agora().toISOString());
     });
-    console.log(`[filmes] #518: dos ${conta.filmes} filmes, ${conta.automaticos} seguem a regra e ${conta.comAMao} ficaram com caminho à mão (projeto: ${conta.projeto.aMao} à mão; saída: ${conta.saida.aMao} à mão)`);
+    console.log(`[filmes] #518: dos ${conta.filmes} filmes, ${conta.automaticos} seguem a regra e ${conta.comAMao} ficaram com caminho à mão (projeto: ${conta.projeto.aMao} à mão; output: ${conta.saida.aMao} à mão)`);
     return conta;
   }
   const migracao = migrar();
@@ -216,7 +216,7 @@ export function criarPastasDosFilmes(db, { lerFilmes, aoGravar = () => {}, agora
     /** Muda a regra: o caminho automático de todos os filmes acompanha (o à mão fica). @returns quantos mudaram */
     mudarRegra(nova, quem = null) {
       const r = lerRegraDosFilmes(nova);
-      if (!r) throw new Error('A regra vai com o Projeto e a Saída, em texto.');
+      if (!r) throw new Error('A regra vai com o Projeto e o Output, em texto.');
       q.gravarRegra.run(r.projeto, r.saida, quem, agora().toISOString());
       return acompanhar(q.todas.all().map((l) => ({ l })), r).mudadas.length;
     },

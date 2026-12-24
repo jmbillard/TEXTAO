@@ -1234,3 +1234,93 @@ describe('o envio grava a claquete no padrão (#118)', () => {
     expect((await t.naProducao('Festa na Praça 19/11 (MES)'))?.card).toBe('cardVelho');
   });
 });
+
+describe('a atração do card é achada pela ficha do cadastro, não pelo nome que o Teable tem', () => {
+  type NoTeable = { id: string; atracao: string; projeto_win?: string; output_win?: string; key?: string };
+  type Ficha = { nome: string; noTeable: string; projeto?: string; saida?: string };
+  /** As atrações do Teable (com o WHERE de verdade: por id, por nome ou pela key) e as sessões do dia, pelo título de lá. */
+  const comAtracoes = (atracoes: NoTeable[], fichas: Ficha[]) => {
+    const { buscar, pedidos } = falsos();
+    const resto = banco();
+    const consultar = async (sql: string, params: unknown[] = []) => {
+      if (sql.includes('"exibicoes"')) return params[0] === 'Marina' ? [{ card_ID: 'cardFilme', output: 'F:\\filmes\\saida', filme: { id: 'recFilme', title: 'RIVAIS (2024)' } }] : [];
+      if (sql.includes('"card_ID" = ANY')) return [{ card_ID: 'c1', claquete: 'X', atracao: [{ id: 'recA', title: 'Marina' }] }, { card_ID: 'c2', claquete: 'Y', atracao: 'Só o Nome' }];
+      if (!sql.includes('"atracoes"')) return resto.consultar(sql, params);
+      const p = String(params[0]);
+      if (sql.includes('"pattern"')) return atracoes.filter((a) => a.key?.startsWith(p));
+      return atracoes.filter((a) => (sql.includes('"__id" = $1') ? a.id === p : a.atracao.toLowerCase() === p.toLowerCase()));
+    };
+    const t = criarTrello(ENV, { buscar, consultar, fichas: () => fichas });
+    const enviar = (programa: string) => t.enviar({ meta: { ...meta, programa }, artes: ['X'], original }, new Date('2026-11-19T12:00:00Z'));
+    const noTeable = () => (pedidos.find((x) => x.url.pathname === '/api/table/tblProducao/record')!.corpo as { records: { fields: { atracao: string; filme?: unknown } }[] }).records[0].fields;
+    const pastas = () => [campoPut(pedidos, 'cProjeto'), campoPut(pedidos, 'cOutput')].map((c) => (c as { value: { text: string } } | undefined)?.value.text);
+    return { t, enviar, noTeable, pastas };
+  };
+  // a Marina mudou de nome para "Marina Vales" e o Teable recusou: lá, esse nome é de outra
+  const recA = { id: 'recA', atracao: 'Marina', projeto_win: 'P:\\marina', output_win: 'S:\\marina', key: 'FESTA NA PRACA' };
+  const recB = { id: 'recB', atracao: 'Marina Vales', projeto_win: 'P:\\outra', output_win: 'S:\\outra' };
+
+  it('com o nome novo recusado, vão as pastas e a sessão da ficha, e a linha da produção liga ao registro dela', async () => {
+    const c = comAtracoes([recB, recA], [{ nome: 'Marina Vales', noTeable: 'recA' }]);
+    const r = await c.enviar('Marina Vales');
+    expect(r.avisos).toEqual([]);
+    expect(c.pastas()).toEqual(['P:\\marina', 'F:\\filmes\\saida']); // a saída é a do filme da sessão
+    expect(c.noTeable()).toMatchObject({ atracao: 'Marina', filme: { id: 'recFilme' } });
+  });
+
+  it('as pastas do cadastro valem sobre as do Teable, que só completam', async () => {
+    const c = comAtracoes([{ ...recA, atracao: 'Velha' }], [{ nome: 'Nova', noTeable: 'recA', projeto: 'P:\\mudou', saida: '' }]);
+    await c.enviar('Nova');
+    expect(c.pastas()).toEqual(['P:\\mudou', 'S:\\marina']);
+  });
+
+  // a atração gravada quando nenhum servidor era conhecido, que a partida deixou na dúvida entre dois
+  const semServidor = { projeto: '\\Volumes\\VFX\\NOVA', saida: '\\\\Volumes\\EDIT_IN_PLACE\\NOVA' };
+  const naRede = { projeto_win: '\\\\arte-srv\\VFX\\NOVA', output_win: '\\\\arte-srv\\EDIT_IN_PLACE\\NOVA' };
+  for (const [como, programa] of [['pelo nome', 'Nova'], ['pela key', '']])
+    it(`achada ${como}, a pasta do cadastro sem servidor cede a vez à do Teable que tem`, async () => {
+      const c = comAtracoes([{ ...recA, atracao: 'Velha', ...naRede }], [{ nome: 'Nova', noTeable: 'recA', ...semServidor }]);
+      await c.enviar(programa);
+      expect(c.pastas()).toEqual([naRede.projeto_win, naRede.output_win]);
+    });
+
+  it('sem outra com servidor no Teable, a pasta do cadastro continua', async () => {
+    const c = comAtracoes([{ ...recA, atracao: 'Velha', projeto_win: '\\Volumes\\VFX\\VELHA', output_win: 'caminho_nao_encontrado' }], [{ nome: 'Nova', noTeable: 'recA', ...semServidor }]);
+    await c.enviar('Nova');
+    expect(c.pastas()).toEqual([semServidor.projeto, semServidor.saida]);
+  });
+
+  it('o Pedido avulso leva as pastas da ficha, e a linha da produção liga pelo nome dela no Teable', async () => {
+    const c = comAtracoes([recB, recA], [{ nome: 'Marina Vales', noTeable: 'recA' }]);
+    const r = await c.t.criarCardDoPedido({ claquete: 'X 19/11 SP', praca: 'SP', artes: ['HOJE'], atracao: 'Marina Vales' });
+    expect(r.avisos).toEqual([]);
+    expect(c.pastas()).toEqual(['P:\\marina', 'S:\\marina']);
+    expect(c.noTeable().atracao).toBe('Marina');
+  });
+
+  it('a ficha nova, com o nome antigo de outra e ainda fora do Teable, leva as pastas dela e não liga ao registro da outra', async () => {
+    const c = comAtracoes([{ ...recA, atracao: 'Sol' }], [{ nome: 'Sol Maior', noTeable: 'recA' }, { nome: 'Sol', noTeable: '', projeto: 'P:\\sol', saida: 'S:\\sol' }]);
+    await c.enviar('Sol');
+    expect(c.pastas()).toEqual(['P:\\sol', 'S:\\sol']);
+    expect(c.noTeable().atracao).toBe('');
+  });
+
+  it('a ficha que ainda não chegou ao Teable, sem ninguém com o nome lá, vai pelo nome dela', async () => {
+    const c = comAtracoes([recA], [{ nome: 'Marina', noTeable: 'recA' }, { nome: 'Sol', noTeable: '', projeto: 'P:\\sol', saida: 'S:\\sol' }]);
+    await c.enviar('Sol');
+    expect(c.pastas()).toEqual(['P:\\sol', 'S:\\sol']);
+    expect(c.noTeable().atracao).toBe('Sol');
+  });
+
+  it('pela key da claquete e pela linha da produção, o nome é o do cadastro', async () => {
+    const { t } = comAtracoes([recA], [{ nome: 'Marina Vales', noTeable: 'recA' }]);
+    expect(await t.atracaoDaClaquete('Festa na Praça 19/11 SP')).toBe('Marina Vales');
+    expect(await t.atracoesDosCards(['c1', 'c2'])).toEqual({ c1: 'Marina Vales', c2: 'Só o Nome' });
+  });
+
+  it('o card recriado, da cópia da linha do Teable, acha a atração pelo nome de lá', async () => {
+    const c = comAtracoes([recA, recB], [{ nome: 'Marina Vales', noTeable: 'recA' }, { nome: 'Marina', noTeable: '', projeto: 'P:\\nova' }]);
+    await c.t.recriarCard({ linha: { claquete: 'X 19/11 SP', atracao: 'Marina', artes: 'HOJE' }, praca: 'SP' });
+    expect(c.pastas()).toEqual(['P:\\marina', 'S:\\marina']);
+  });
+});

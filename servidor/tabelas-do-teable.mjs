@@ -34,7 +34,7 @@ export function envDosModulos(valores, descoberta) {
   if (descoberta?.designers) env.colunasDosDesigners = Object.freeze({ ...descoberta.designers });
   // #216: o título original do filme, quando o cadastro tem a coluna (o PROMeiro não cria)
   if (descoberta?.tituloOriginal) env.colunaDoTituloOriginal = Object.freeze({ ...descoberta.tituloOriginal });
-  // #315: os campos de texto da tabela filmes que recebem o espelho do Projeto e da Saída (os ligados na Configuração
+  // #315: os campos de texto da tabela filmes que recebem o espelho do Projeto e do Output (os ligados na Configuração
   // que passam na conferência; '' nos outros)
   env.espelhoDosFilmes = Object.freeze(camposQueEspelham(ligarOEspelho(nomesDoEspelho(valores), descoberta?.camposDosFilmes ?? null)));
   env.tabelas = Object.freeze(tabelas);
@@ -110,7 +110,7 @@ export function criarDescoberta({ copia, buscar = fetch }) {
         // #216: a coluna do título original do filme, se o cadastro tiver ("titulo_original", "Título original")
         const doOriginal = (campos.filmes ?? []).find((c) => c.type !== 'attachment' && [c.name, c.dbFieldName].some((n) => nomeComparavel(n) === 'TITULO ORIGINAL'));
         const tituloOriginal = doOriginal ? { nome: doOriginal.name, pg: doOriginal.dbFieldName || doOriginal.name } : null;
-        // #315: os campos da tabela filmes (o nome e o tipo), para a conferência do espelho do Projeto e da Saída
+        // #315: os campos da tabela filmes (o nome e o tipo), para a conferência do espelho do Projeto e do Output
         const camposDosFilmes = campos.filmes ? campos.filmes.map((c) => ({ nome: c.name, tipo: c.type })) : null;
         let nomeDaBase = antes?.nomeDaBase ?? '';
         try {

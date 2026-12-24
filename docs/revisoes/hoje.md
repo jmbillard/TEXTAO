@@ -71,7 +71,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [x] A cabeça do cartão: o ícone, o título na serifa, na mesma letra nos três (24 px no computador e no tablet, 22 px no celular), e a `Conta`; nos três, a setinha de recolher na ponta direita da linha, não antes do título. Os Avisos recolhem como o Chegou: animado e lembrado por pessoa.
 - [x] O título e o primeiro item começam na mesma linha vertical nos três (a borda esquerda do ícone do título é a da bolinha do item e a do card das Demandas).
 - [x] Dentro do cartão, os itens são linhas separadas pelo fio, sem caixa dentro de caixa. O Chegou leva o Produzir em cada linha.
-- [x] O card das Demandas não tem o Entregar; marcar as artes, copiar a saída e entregar ficam no card aberto.
+- [x] O card das Demandas não tem o Entregar; marcar as artes, copiar o output e entregar ficam no card aberto.
 - [x] O Produzir leva o card do Chegou para as Demandas: a vaga dele fecha no Chegou e abre nas Demandas, acima, e os vizinhos deslizam.
 - [x] Os Avisos: cada um numa linha, cortado no fim, com o ×. Sem avisos, o cartão fecha a vaga, e no tablet o Chegou sobe sem pular.
 - [x] Os títulos no esquema da Agenda: o ícone à esquerda e a serifa do "Agenda", com a `Conta` ao lado (a mesma das cabeças das Produções) e a setinha na ponta; na mesma altura no computador, no tablet e no celular, com o mesmo intervalo entre os grupos e as colunas e o mesmo recuo por dentro.

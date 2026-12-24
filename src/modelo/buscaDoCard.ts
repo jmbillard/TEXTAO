@@ -1,7 +1,7 @@
 /* A busca do card (#458): uma regra só, a das telas com cards (a Agenda, as Produções, o Hoje), no navegador e no
    servidor (o histórico das Produções). A lupa do topo acha o card por tudo o que ele carrega: o nome (a claquete do
    roteiro, o apelido da Produção), a atração e as keys dela (glossário: Key), as pessoas, as campanhas e os caminhos
-   (as bases, a saída da arte e o projeto). Sem caixa, acento e pontuação. Cada palavra do termo vale pelo começo de uma
+   (as bases, o output e o projeto). Sem caixa, acento e pontuação. Cada palavra do termo vale pelo começo de uma
    palavra do nome; nos caminhos vale um pedaço, porque o caminho se lembra e se cola aos pedaços. Regra pura, sem
    rede; só sintaxe que o Node apaga. */
 import { nomeComparavel } from './ligarPeloNome.ts';
@@ -39,7 +39,7 @@ export function bateNosCampos(termo: string, nomes: readonly (string | null | un
 
 /**
  * O card bate com o termo: no nome (a claquete, o apelido), na atração, nas keys dela, nas pessoas, nas campanhas ou nos
- * caminhos (as bases, a saída da arte e o projeto). A busca vazia não acha nada.
+ * caminhos (as bases, o output e o projeto). A busca vazia não acha nada.
  */
 export const bateNoCard = (c: CardDaProducao, termo: string, { apelido = '', keys = [] }: SaberDaBusca = {}): boolean =>
   bateNosCampos(termo, [c.claquete, apelido, c.atracao, ...keys, ...c.designers, c.redator, c.editor, ...(c.campanhas ?? []).map((x) => x.nome)], c.caminhos);

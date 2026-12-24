@@ -10,7 +10,7 @@
 // 3. entregar à vista: o pé do card aberto fica preso embaixo, o "Entregar assim mesmo" aparece nele com o foco, e o
 //    aviso não se repete no card do quadro atrás;
 // 4. o teclado: o Tab fica preso no card aberto; na folha de escrita, o Esc solta o texto e o Tab sai dele;
-// 6. o caminho sem atração: a Saída vazia, com o copiar travado (#294), e a atração sugerida pela claquete se liga com um clique;
+// 6. o caminho sem atração: o Output vazio, com o copiar travado (#294), e a atração sugerida pela claquete se liga com um clique;
 // 7. a conversa abre com o foco no campo; o motivo do "Criar card novo" cinza fica junto dele; o aviso de pegar card e
 //    o convite do tour não aparecem para a Produtora da edição; o "Novo roteiro" em branco não entra na lista;
 // 8. a proteção de erro por tela: a tela que cai deixa a barra do topo;
@@ -213,14 +213,14 @@ const dentroDoModal = (p) => p.evaluate(() => !!document.activeElement?.closest(
       }
       assert.equal(fora, 0, 'nenhum Tab foi para a página de trás');
       ok('4. o Tab e o Shift+Tab ficam presos no card aberto (70 de 70)');
-      // 6: sem a atração, a Saída vazia (#294: nada montado pela metade), e o copiar travado, sem nada para copiar
+      // 6: sem a atração, o Output vazio (#294: nada montado pela metade), e o copiar travado, sem nada para copiar
       // (antes do #294, ele copiava o pedaço conhecido; #335: o e2e acompanha a regra nova); a atração sugerida se liga
       // com um clique e o caminho fica completo
       // S6: os campos vazios só aparecem pelo "digitar à mão"
       await modal.getByRole('button', { name: 'digitar à mão' }).click();
       const copiar = modal.locator('.cda-saida .cdc-acao[aria-label^="Copiar"]');
-      assert.equal(await copiar.isDisabled(), true, 'sem a atração, o copiar da Saída vazia fica travado');
-      ok('6. sem a atração, a Saída vazia, com o copiar travado (#294)');
+      assert.equal(await copiar.isDisabled(), true, 'sem a atração, o copiar do Output vazio fica travado');
+      ok('6. sem a atração, o Output vazio, com o copiar travado (#294)');
       const sugerida = modal.locator('button.cu-sugerida');
       assert.equal((await sugerida.textContent()).trim(), 'Ligar Cozinha de Vó');
       await sugerida.click();
