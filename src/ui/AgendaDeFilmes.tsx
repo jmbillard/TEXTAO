@@ -250,7 +250,7 @@ export function AgendaDeFilmes({ avisar, calarDesligada = false }: { avisar: (t:
               <button type="button" className="botao-icone" aria-label="Semana anterior" title="Semana anterior" onClick={() => setDeslocamento((n) => n - 1)}>
                 <Icone nome="voltar" tam={16} traco={2.2} />
               </button>
-              <Periodo {...periodoNaContagem(eixo, contagem.de, contagem.para, contagem.p)} largura="suave" />
+              <Periodo {...periodoNaContagem(eixo, contagem.de, contagem.para, contagem.p)} />
               <button type="button" className="botao-icone" aria-label="Próxima semana" title="Próxima semana" onClick={() => setDeslocamento((n) => n + 1)}>
                 <Icone nome="direita" tam={16} traco={2.2} />
               </button>

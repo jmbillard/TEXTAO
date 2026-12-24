@@ -4,7 +4,7 @@ import { claquetePadrao } from '../modelo/vocabularios';
 import { pendenciasGuardadas } from '../modelo/exportar';
 import { apelidoDoRoteiro } from '../dados/apelidos';
 import { dataPorExtenso } from './util';
-import { diaDeBrasilia, diaEHoraDoPrazo } from '../modelo/prazo';
+import { diaDeBrasilia, diaEHoraDoPrazo, mesDoPeriodo, mesFaladoDoPeriodo } from '../modelo/prazo';
 import { filaDaRevisao } from '../modelo/botaoDaRevisao';
 import { contaDasArtes, type ContaDasArtes } from '../modelo/alteracoes';
 
@@ -208,7 +208,7 @@ export interface Semana {
   comPrioridade: number;
   /** Os dias antes de ontem que têm card, do mais recente para o mais antigo (o link "dias anteriores"). */
   anteriores: { iso: string; titulo: string; cards: CardDaSemana[] }[];
-  /** "23 – 29 de novembro", "30 de novembro – 6 de dezembro". */
+  /** "23 – 29 nov", "30 nov – 6 dez". */
   periodo: string;
 }
 
@@ -315,8 +315,7 @@ export function peDoCard(c: Pick<CardDaSemana, 'r' | 'andamento' | 'entrada'>, c
     partir da de agora. */
 export function montarSemana(lista: Resumo[], andamento: Record<string, Andamento>, agora = diaDeBrasilia(), deslocamento = 0, criterio: CriterioDaAgenda = 'exibicao'): Semana {
   const { dias, semData, anteriores } = montarDias(lista, andamento, agora, inicioDaSemana(deslocamento, criterio), 7, criterio);
-  const { dia1, mes1, dia2, mes2 } = partesDoPeriodo(dias[0].iso, dias[6].iso, mesPorExtenso);
-  return { dias, semData, anteriores, periodo: `${dia1}${mes1} – ${dia2}${mes2}`, ...resumoDosDias(dias) };
+  return { dias, semData, anteriores, periodo: periodoCurto(dias[0].iso, dias[6].iso), ...resumoDosDias(dias) };
 }
 
 /** O primeiro dia da semana de agenda `deslocamento` semanas para a frente (ou para trás), contado de hoje: a de agora
@@ -355,8 +354,8 @@ export function valorNaContagem(de: number, para: number, p: number): number {
   return Math.round(de + (para - de) * suave(Math.max(0, Math.min(1, p))));
 }
 
-/** O período em partes, como o seletor o desenha: o dia e o mês de cada lado. O mês da esquerda ("/11", " de
-    novembro") só aparece na virada do mês (ou do ano); fora dela, fica vazio. */
+/** O período em partes, como o seletor o desenha: o dia e o mês de cada lado. O mês da esquerda (" nov") só aparece na
+    virada do mês (ou do ano); fora dela, fica vazio. */
 export interface PartesDoPeriodo {
   dia1: number;
   mes1: string;
@@ -364,46 +363,37 @@ export interface PartesDoPeriodo {
   mes2: string;
 }
 
-/** O mês do seletor do celular ("/11") e o da semana do computador (" de novembro"). */
-export const mesCurto = (d: Date) => `/${d.getMonth() + 1}`;
-export const mesPorExtenso = (d: Date) => ` de ${MESES[d.getMonth()]}`;
-
-export function partesDoPeriodo(de: string, ate: string, mes: (d: Date) => string = mesCurto): PartesDoPeriodo {
+export function partesDoPeriodo(de: string, ate: string): PartesDoPeriodo {
   const [a, b] = [dataDoIso(de), dataDoIso(ate)];
-  return { dia1: a.getDate(), mes1: a.getMonth() === b.getMonth() ? '' : mes(a), dia2: b.getDate(), mes2: mes(b) };
+  return { dia1: a.getDate(), mes1: a.getMonth() === b.getMonth() ? '' : mesDoPeriodo(a), dia2: b.getDate(), mes2: mesDoPeriodo(b) };
 }
 
-/** O período dos dias à vista, curto, para o seletor do celular: "25 – 26/11"; na virada do mês (ou do ano), o mês
-    vai nos dois lados ("30/11 – 1/12", "31/12 – 1/1"). */
+/** O período como o seletor o escreve, o mesmo em todas as telas (#171) e larguras: "23 – 29 nov", "28 dez – 3 jan". */
 export function periodoCurto(de: string, ate: string): string {
   const { dia1, mes1, dia2, mes2 } = partesDoPeriodo(de, ate);
   return `${dia1}${mes1} – ${dia2}${mes2}`;
 }
 
-/** O período por extenso, o de todas as telas com navegação por semana (a agenda, a Pauta, a agenda de filmes, #171):
-    "23 – 29 de novembro", "30 de novembro – 6 de dezembro". É o texto que o Periodo desenha no computador. */
-export function periodoPorExtenso(de: string, ate: string): string {
-  const { dia1, mes1, dia2, mes2 } = partesDoPeriodo(de, ate, mesPorExtenso);
-  return `${dia1}${mes1} – ${dia2}${mes2}`;
-}
+/** O período como o leitor de tela o diz: "28 de dezembro a 3 de janeiro". */
+export const periodoFalado = ({ dia1, mes1, dia2, mes2 }: PartesDoPeriodo) => `${dia1}${mesFaladoDoPeriodo(mes1)} a ${dia2}${mesFaladoDoPeriodo(mes2)}`;
+export const periodoPorExtenso = (de: string, ate: string) => periodoFalado(partesDoPeriodo(de, ate));
 
-/** Onde o período conta: o dia (ISO) de cada posição, quantos dias o período cobre e como o mês se escreve. No celular,
-    as posições são os dias da faixa e o período tem dois dias ("25 – 26/11"); no computador, são os dias contados de
-    hoje (inicioDaSemana) e o período tem sete ("24 – 30 de novembro"). Os dias contam pelas datas nos dois. */
+/** Onde o período conta: o dia (ISO) de cada posição e quantos dias o período cobre. Na faixa, as posições são os dias
+    dela e o período tem dois dias ("25 – 26 nov"); na semana, são os dias contados de hoje (inicioDaSemana) e o período
+    tem sete ("24 – 30 nov"). Os dias contam pelas datas nos dois. */
 export interface EixoDoPeriodo {
   dia: (k: number) => string;
   dias: number;
-  mes: (d: Date) => string;
 }
 
-/** O eixo da faixa do celular: as posições são os dias da faixa (`isos`). */
-export const eixoDaFaixa = (isos: string[]): EixoDoPeriodo => ({ dia: (k) => isos[k], dias: 2, mes: mesCurto });
-/** O eixo da semana do computador: as posições são os dias contados a partir de `agora` (-1 é ontem). */
-export const eixoDaSemana = (agora: Date): EixoDoPeriodo => ({ dia: (k) => isoLocal(somarDias(agora, k)), dias: 7, mes: mesPorExtenso });
+/** O eixo da faixa: as posições são os dias da faixa (`isos`). */
+export const eixoDaFaixa = (isos: string[]): EixoDoPeriodo => ({ dia: (k) => isos[k], dias: 2 });
+/** O eixo da semana: as posições são os dias contados a partir de `agora` (-1 é ontem). */
+export const eixoDaSemana = (agora: Date): EixoDoPeriodo => ({ dia: (k) => isoLocal(somarDias(agora, k)), dias: 7 });
 
-/** As funções do período aceitam o eixo ou, como antes, só os dias da faixa do celular. */
+/** As funções do período aceitam o eixo ou, como antes, só os dias da faixa. */
 const comoEixo = (e: EixoDoPeriodo | string[]): EixoDoPeriodo => (Array.isArray(e) ? eixoDaFaixa(e) : e);
-const partesEm = (e: EixoDoPeriodo, k: number) => partesDoPeriodo(e.dia(k), e.dia(k + e.dias - 1), e.mes);
+const partesEm = (e: EixoDoPeriodo, k: number) => partesDoPeriodo(e.dia(k), e.dia(k + e.dias - 1));
 
 /** Quanto os dias do seletor levam contando, em ms. */
 export const PERIODO_MS = 340;
@@ -434,9 +424,9 @@ export function posicaoNaContagem(eixo: EixoDoPeriodo | string[], de: number, pa
 }
 
 /** O período no instante `p` (de 0 a 1, ao longo de duracaoDoPeriodo) da contagem da posição `de` até `para` no eixo
-    (no celular, `isos`: os dias da faixa). Os dias contam pelas datas (30 → 1 passa pela virada). Quando os meses vão
+    (na faixa, `isos`: os dias dela). Os dias contam pelas datas (30 → 1 passa pela virada). Quando os meses vão
     mudar, eles ficam apagados até o fim, com os meses da partida guardando a vaga, e os dias só começam a contar depois
-    que os meses terminam de apagar: assim nunca aparece um mês errado ("1/11", "30/12"), e o "/11" da esquerda só abre
+    que os meses terminam de apagar: assim nunca aparece um mês errado ("1 nov", "30 dez"), e o "nov" da esquerda só abre
     ou fecha a vaga no fim. */
 export function periodoNaContagem(eixo: EixoDoPeriodo | string[], de: number, para: number, p: number): PartesDoPeriodo & { mesesApagados: boolean } {
   const e = comoEixo(eixo);

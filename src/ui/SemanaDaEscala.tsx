@@ -98,7 +98,7 @@ export function SemanaDaEscala({ inicio, hoje, casa = hoje, irPara, linhasDe, ro
           <Icone nome="voltar" tam={15} traco={2.2} />
         </button>
         <span className="cfg-arte-periodo" aria-hidden="true">
-          <Periodo {...periodoDaPautaNaContagem('semana', c.de, c.para, c.p)} largura="suave" />
+          <Periodo {...periodoDaPautaNaContagem('semana', c.de, c.para, c.p)} />
         </span>
         <span className="cfg-leitor" aria-live="polite">
           {periodoPorExtenso(inicio, diasDaEscalaDesde(inicio)[6])}

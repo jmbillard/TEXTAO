@@ -81,6 +81,10 @@ export function diasDoBalao(hoje: string, n = DIAS_DO_BALAO): string[] {
 /* ---------- o calendário do mês do balão do prazo (#293: os prazos longos) ---------- */
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+/** O mês no seletor de período, em toda tela e largura: " dez" (três letras, minúsculas, sem "de" e sem ponto). */
+export const mesDoPeriodo = (d: Date) => ` ${MESES[d.getMonth()].slice(0, 3)}`;
+/** O mês por inteiro, do que o seletor escreve, para o leitor de tela: " dez" → " de dezembro" ("" fica ""). */
+export const mesFaladoDoPeriodo = (mes: string) => mes && ` de ${MESES.find((m) => m.startsWith(mes.trim()))}`;
 /** O mês (AAAA-MM) `n` meses depois (antes, com `n` negativo). */
 export function mesVizinho(mes: string, n: number): string {
   const [a, m] = mes.split('-').map(Number);
