@@ -3,7 +3,7 @@
 
 .ponto-de-montagem { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0 0 10px; font: 400 12.5px/1.35 var(--sans); color: var(--tinta2); }
 .ponto-de-montagem-valor { font: 500 12px var(--mono); color: var(--tinta); overflow-wrap: anywhere; min-width: 0; }
-.ponto-de-montagem-campo { align-items: flex-end; }
+.ponto-de-montagem-campo { align-items: flex-end; gap: 10px; }
 .ponto-de-montagem-campo label { display: flex; flex-direction: column; gap: 6px; flex: 1 1 220px; min-width: 0; }
 .ponto-de-montagem-campo input { min-height: 34px; min-width: 0; padding: 0 10px; border: 1px solid var(--regua-forte); border-radius: 8px; background: var(--cartao); font: 500 13px var(--mono); color: var(--tinta); }
 .ponto-de-montagem-campo input:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }

@@ -8,6 +8,7 @@
    régua da cabeça da seção já fica em cima deles */
 .preferencias-tema-e-estilo { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 28px; }
 .preferencias-tema-e-estilo .escolha-tema { border-top: 0; margin-top: 0; padding-top: 0; }
+.preferencias-tema-e-estilo .rotulo { margin-bottom: 8px; }
 .escolha-estilo { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
 /* a pílula na altura do segmento do Tema ao lado, também no celular: as duas na mesma linha, da mesma altura */
 .escolha-estilo .escolha-no-balao { height: 36px; }
