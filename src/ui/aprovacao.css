@@ -53,16 +53,12 @@
 
 /* as mudanças desde a leitura, no texto: o que entrou no fundo tingido, o que saiu riscado (sem faixa na borda) */
 .folha-escrita .mudou-entrou { background: var(--ultra-suave); color: var(--ultra-tinta); border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-.folha-escrita .texto-escrita > p.mudou-trecho-novo { background: color-mix(in srgb, var(--ultra-suave) 60%, transparent); border-radius: 6px; }
-/* o realce passa 4px das letras de cada lado; a borda que não se vê e a margem negativa se anulam, e o texto, a altura e a
-   paginação ficam como estavam */
-.folha-escrita .texto-escrita:not([data-visao='colunas']) > p.mudou-trecho-novo { margin-inline: -4px; border-inline: 4px solid transparent; }
-/* na Folha, o recuo de baixo do .docx (8pt) fica fora do fundo, e os trechos seguidos não se emendam num bloco só; a
-   borda de baixo é de px inteiro porque o navegador arredonda a borda, e o resto dos 8pt vai no recuo */
-.folha-escrita.modo-folha .texto-escrita:not([data-visao='colunas']) > p.mudou-trecho-novo {
-  margin-inline: -4px; padding: 0 4px calc(8pt - 8px); border: 0; border-bottom: 8px solid transparent; background-clip: padding-box;
-  border-radius: 6px / 6px 6px 14px 14px;
-}
+.folha-escrita .texto-escrita > p.mudou-trecho-novo { position: relative; isolation: isolate; }
+/* o fundo do trecho é pintado por trás, 4px para cada lado das letras: não mexe na caixa, na paginação nem na rolagem */
+.folha-escrita .texto-escrita > p.mudou-trecho-novo::before { content: ''; position: absolute; inset: 0 -4px; z-index: -1; border-radius: 6px; background: color-mix(in srgb, var(--ultra-suave) 60%, transparent); }
+/* nas colunas não sobra lado; na Folha, o recuo de baixo do .docx (8pt) fica fora do fundo, e os trechos seguidos não se emendam */
+.folha-escrita .texto-escrita[data-visao='colunas'] > p.mudou-trecho-novo::before { inset-inline: 0; }
+.folha-escrita.modo-folha .texto-escrita:not([data-visao='colunas']) > p.mudou-trecho-novo::before { bottom: 8pt; }
 .folha-escrita del.mudou-saiu { margin: 0 2px; color: var(--tinta3); text-decoration-color: var(--ultra); text-decoration-thickness: 1.5px; }
 .folha-escrita p.mudou-saiu-trecho { margin: 0; color: var(--tinta3); user-select: none; }
 .folha-escrita p.mudou-saiu-trecho del { text-decoration-color: var(--ultra); text-decoration-thickness: 1.5px; }
