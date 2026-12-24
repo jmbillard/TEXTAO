@@ -666,7 +666,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   /** Um caminho do card ajustado à mão, só neste card (#249), ou de volta ao da atração (null): muda na hora, com a
       caixinha do desfazer (que põe o de antes) e o evento na linha do tempo. */
   const NOME_DO_CAMINHO: Record<QualCaminho, [string, boolean]> = { bases: ['As bases', true], saida: ['O output', false], projeto: ['O projeto', false], subpastas: ['As subpastas do output', true] };
-  const mudarCaminho = (qual: QualCaminho, valor: string | SubpastaDaSaida[] | null, desfazendo = false) => {
+  const mudarCaminho = async (qual: QualCaminho, valor: string | SubpastaDaSaida[] | null, desfazendo = false) => {
     const antes = lida?.ajusteDosCaminhos?.[qual] ?? null;
     setDesfazivel(
       desfazendo
@@ -681,7 +681,9 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
             vez: Date.now(),
           },
     );
-    void agir('ajustou o caminho', () => mudarCaminhoDoCard(card.id, qual, valor), (l) => ({ ...l, ajusteDosCaminhos: ajusteCom(l.ajusteDosCaminhos, qual, valor) })).then((ok) => !ok && setDesfazivel(null));
+    const ok = await agir('ajustou o caminho', () => mudarCaminhoDoCard(card.id, qual, valor), (l) => ({ ...l, ajusteDosCaminhos: ajusteCom(l.ajusteDosCaminhos, qual, valor) }));
+    if (!ok) setDesfazivel(null);
+    return !!ok;
   };
   /** A Descrição (#253): salva sozinha; a caixinha desfaz o texto inteiro de uma vez (volta ao de antes de começar a
       escrever, até a caixinha fechar). */

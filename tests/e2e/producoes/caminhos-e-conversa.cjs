@@ -115,6 +115,32 @@ async function osCaminhosEditaveis(navegador, url, db) {
     await secao.getByRole('combobox', { name: /O caminho: Bases/ }).waitFor();
     assert.equal(await secao.locator('.cda-base').getByRole('button', { name: 'voltar ao da atração' }).count(), 0, 'nem na edição');
     await p.keyboard.press('Escape');
+    // com a saída em edição, o clique no lápis do Projeto vale, também com o botão do mouse apertado um tempo: a caixa só
+    // encolhe depois do clique
+    const doProjeto = secao.getByRole('combobox', { name: 'O caminho: Projeto' });
+    for (const ms of [90, 160]) {
+      await saida.locator('.cdc-editar').click();
+      await campo.waitFor();
+      await assentou(p);
+      await secao.locator('.cda-projeto .cdc-editar').click({ delay: ms });
+      await doProjeto.waitFor({ timeout: 5000 });
+      await campo.waitFor({ state: 'detached' });
+      await p.keyboard.press('Escape');
+      await doProjeto.waitFor({ state: 'detached' });
+    }
+    // a gravação que falha deixa o texto no campo, aberto, com o aviso
+    await p.route('**/api/producoes/**', (r) => (r.request().method() !== 'GET' && (r.request().postData() ?? '').includes('NAO GRAVOU') ? r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ erro: 'O caminho passa de 200 caracteres.' }) }) : r.fallback()));
+    await saida.locator('.cdc-editar').click();
+    await campo.fill('NAO GRAVOU');
+    await p.keyboard.press('Enter');
+    await painel.getByText('O caminho passa de 200 caracteres.').waitFor();
+    await campo.waitFor();
+    assert.equal(await campo.inputValue(), 'NAO GRAVOU');
+    await p.unroute('**/api/producoes/**');
+    await campo.press('Escape');
+    await campo.waitFor({ state: 'detached' });
+    // o mouse fora dos ícones: as conferências de cor de baixo são sem o hover
+    await p.mouse.move(0, 0);
     await capturarOCard(p, '254b-02-ajustado-icones-na-quina');
     // as duas subpastas pelo campo só: /nome e Enter
     const nova = secao.getByRole('combobox', { name: 'A subpasta nova' });

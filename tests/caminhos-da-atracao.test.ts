@@ -1,5 +1,5 @@
 /* Os Caminhos da ficha da atração: um campo por caminho (as Bases, o Output e o Projeto, na ordem e com os nomes
-   do card), com o caminho inteiro à vista, o lápis e o copiar; as subpastas dentro da saída, pelo "+" ao lado do rótulo.
+   do card), com o caminho inteiro à vista, o lápis e o copiar; as subpastas dentro do output, pelo "+" ao lado do rótulo.
    Tudo no sistema de quem vê, no texto, no copiar e no editar, até o caminho gravado sem servidor (`\Volumes\COFRE\…`).
    Nomes, servidores e caminhos inventados. */
 import { act, createElement } from 'react';
@@ -40,7 +40,7 @@ async function montar(sistema: 'win' | 'mac', props: Record<string, unknown> = {
   vi.resetModules();
   const { CaminhosDaAtracao } = await import('../src/ui/CaminhosDaArte');
   const desenhar = (mais: Record<string, unknown> = {}) =>
-    act(async () => raiz.render(createElement(CaminhosDaAtracao, { pastas: { projeto: SEM_SERVIDOR, saida: '/Volumes/ENTREGA/SAIDA/GALA' }, conhecidos: DAS_OUTRAS, contexto, trocarPraca: () => {}, ...props, ...mais })));
+    act(async () => raiz.render(createElement(CaminhosDaAtracao, { pastas: { projeto: SEM_SERVIDOR, saida: '/Volumes/ENTREGA/SAIDA/GALA' }, conhecidos: DAS_OUTRAS, contexto, ...props, ...mais })));
   await desenhar();
   return desenhar;
 }
@@ -59,7 +59,7 @@ const tecla = (e: Element, key: string) => act(async () => void e.dispatchEvent(
 describe('os Caminhos da ficha da atração', () => {
   it('um campo por caminho, na ordem e com os nomes do card, com o caminho inteiro e a última pasta em destaque', async () => {
     await montar('mac');
-    expect([...caixa.querySelectorAll('.cda-caminho')].map((e) => [e.getAttribute('data-caminho'), e.querySelector('.cda-rotulo')!.textContent])).toEqual([['base', 'Bases'], ['saida', 'Output'], ['projeto', 'Projeto']]);
+    expect([...caixa.querySelectorAll('.cda-caminho')].map((e) => [e.getAttribute('data-caminho'), e.querySelector('.cda-rotulo')!.textContent])).toEqual([['base', 'Bases · EDIT RJ'], ['saida', 'Output'], ['projeto', 'Projeto']]);
     expect(texto('projeto')).toBe(NO_MAC);
     expect(caixa.querySelector('.cdc-reticencias, .cdc-medida')).toBeNull();
     expect(campo('projeto').querySelector('.cdc-fim')!.textContent).toBe('01PROJETOS');
@@ -112,7 +112,7 @@ describe('os Caminhos da ficha da atração', () => {
     expect(gravar.mock.calls).toEqual([['/Volumes/COFRE/C']]);
   });
 
-  it('o "+" ao lado da saída inclui a subpasta dentro do campo; as outras se gravam como estavam', async () => {
+  it('o "+" ao lado do output inclui a subpasta dentro do campo; as outras se gravam como estavam', async () => {
     const solta: SubpastaDaSaida = { rotulo: 'REDES', caminho: '\\Volumes\\ENTREGA\\REDES', solta: true };
     const mudarSubpastas = vi.fn();
     await montar('mac', { pastas: { projeto: '', saida: '/Volumes/ENTREGA/SAIDA/GALA', subpastas: [solta] }, mudarSubpastas });
@@ -163,15 +163,67 @@ describe('os Caminhos da ficha da atração', () => {
     expect(gravar.mock.calls).toEqual([['/Volumes/COFRE/NOVA']]);
   });
 
-  it('quem não muda uma área não vê o lápis nem o "+" dela; as Bases saem da regra e só trocam a praça', async () => {
-    const trocarPraca = vi.fn();
-    await montar('win', { trocarPraca, editar: { projeto: { valor: SEM_SERVIDOR, gravar: () => {}, referencias: [] } } });
+  it('quem não muda uma área não vê o lápis nem o "+" dela; as Bases saem da regra, na pasta da praça, só com o copiar', async () => {
+    const desenhar = await montar('win', { editar: { projeto: { valor: SEM_SERVIDOR, gravar: () => {}, referencias: [] } } });
     expect(lapis('projeto')).not.toBeNull();
     expect(lapis('saida')).toBeNull();
     expect(lapis('base')).toBeNull();
     expect(caixa.querySelector('.cdc-mais')).toBeNull();
     expect(texto('base')).toBe('EDIT RJ\\VARIEDADES\\NOITE DE GALA\\NOITE GALA 24-12');
-    await clicar([...campo('base').querySelectorAll('[role="radio"]')].find((b) => b.textContent === 'EDIT SP'));
-    expect(trocarPraca).toHaveBeenCalledWith('SP');
+    expect(campo('base').querySelectorAll('button')).toHaveLength(1);
+    await clicar(campo('base').querySelector('.copiar-caminho-icone'));
+    expect(copiado).toBe('EDIT RJ\\VARIEDADES\\NOITE DE GALA\\NOITE GALA 24-12');
+    await desenhar({ contexto: { ...contexto, praca: 'SP' } });
+    expect(campo('base').querySelector('.cda-rotulo')!.textContent).toBe('Bases · EDIT SP');
+    expect(texto('base')).toBe('EDIT SP\\VARIEDADES\\NOITE DE GALA\\NOITE GALA 24-12');
+  });
+
+  it('sair do campo por um clique noutra peça: o campo só fecha, e só grava, depois do clique', async () => {
+    const gravar = vi.fn();
+    await montar('mac', { editar: { projeto: { valor: SEM_SERVIDOR, gravar, referencias: [] }, saida: { valor: '/Volumes/ENTREGA/SAIDA/GALA', gravar, referencias: [] } } });
+    const sairPeloClique = async (qual: string, alvo: HTMLElement) => {
+      await act(async () => void alvo.dispatchEvent(new Event('pointerdown', { bubbles: true })));
+      await act(async () => alvo.focus());
+      expect(entrada(qual), 'aberto com o botão apertado').not.toBeNull();
+      await act(async () => {
+        alvo.dispatchEvent(new Event('pointerup', { bubbles: true }));
+        alvo.click();
+        await new Promise((r) => setTimeout(r, 10));
+      });
+    };
+    await clicar(lapis('saida'));
+    await sairPeloClique('saida', lapis('projeto')!);
+    expect(entrada('saida')).toBeNull();
+    expect(entrada('projeto'), 'o clique no lápis do Projeto vale').not.toBeNull();
+    expect(gravar).not.toHaveBeenCalled();
+    await digitar(entrada('projeto'), '/Volumes/COFRE/OUTRA');
+    await sairPeloClique('projeto', lapis('saida')!);
+    expect(gravar.mock.calls).toEqual([['/Volumes/COFRE/OUTRA']]);
+    expect(entrada('saida')).not.toBeNull();
+  });
+
+  it('renomear uma subpasta e sair pelo "tirar" de outra: valem as duas mudanças', async () => {
+    let subpastas: SubpastaDaSaida[] = [{ rotulo: 'REDES', caminho: 'REDES' }, { rotulo: 'TV', caminho: 'TV' }];
+    const props = () => ({ pastas: { projeto: '', saida: '/Volumes/ENTREGA/SAIDA/GALA', subpastas }, mudarSubpastas });
+    const mudarSubpastas = (l: SubpastaDaSaida[]) => {
+      subpastas = l;
+      void desenhar(props());
+    };
+    const desenhar = await montar('mac', props());
+    await clicar(caixa.querySelector('[data-rotulo="REDES"] .cdc-editar'));
+    const nome = caixa.querySelector<HTMLInputElement>('[data-rotulo="REDES"] input')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(nome, '/SOCIAL');
+      nome.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const tirar = caixa.querySelector<HTMLElement>('[data-rotulo="TV"] .cdc-tirar')!;
+    await act(async () => void tirar.dispatchEvent(new Event('pointerdown', { bubbles: true })));
+    await act(async () => tirar.focus());
+    await act(async () => {
+      tirar.dispatchEvent(new Event('pointerup', { bubbles: true }));
+      tirar.click();
+    });
+    await act(async () => void (await new Promise((r) => setTimeout(r, 10))));
+    expect(subpastas).toEqual([{ rotulo: 'SOCIAL', caminho: 'SOCIAL' }]);
   });
 });
