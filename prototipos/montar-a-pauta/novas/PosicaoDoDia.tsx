@@ -4,16 +4,18 @@
 import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { pecaNova } from '../../base/PecaNova';
-import { horarioEntendido, horarioNoPadrao, infoNoPadrao, iniciais, lerDemanda, lerHorario, nomeComparavel, primeiroNome, rotuloDaIlha, situacaoNoDia } from '../../base/montar';
+import { horarioEntendido, horarioNoPadrao, infoNoPadrao, lerDemanda, lerHorario, nomeComparavel, primeiroNome, rotuloDaIlha, situacaoNoDia } from '../../base/montar';
 import type { PosicaoDaEscala, SituacaoNoDia, TurnoDaEscala } from '../../../src/modelo/escala';
-import type { Ilha } from '../../../src/modelo/ilhas';
+import { quemEstaNaIlha, salaPeloId, type Ilha } from '../../../src/modelo/ilhas';
+import { rubricaDoNome } from '../../../src/modelo/cardResumido';
 import { CampoDaIlha } from '../../../src/ui/CampoDaIlha';
-import { Alca, EscolherDestino, motivoEscrito, SoParaLer, TravaDaClaquete, useForaDaBusca, type Arraste, type Destino } from '../../../src/ui/ColunaDaPauta';
+import { Alca, motivoEscrito, SoParaLer, TravaDaClaquete, useForaDaBusca, type Arraste, type Destino } from '../../../src/ui/ColunaDaPauta';
 import { Icone } from '../../../src/ui/icones';
 import { BotaoDeIncluir } from '../../../src/ui/pecas';
 import { DIAS_DA_SEMANA, partes } from '../../../src/ui/pecasDaPauta';
 import { Bolinha } from '../../../src/ui/pecasDoCard';
 import { PessoaDaPauta } from './PecasDaPauta';
+import { PorEm } from './PorEm';
 import './posicaoDoDia.css';
 
 /** Onde o foco vai depois de desenhar: um campo de uma posição (e, nas infos e nos avisos, a linha). */
@@ -40,6 +42,8 @@ interface PropsDaCelula {
   costume: Readonly<Record<string, string>>;
   mudar: (f: (p: PosicaoDaEscala) => PosicaoDaEscala) => void;
   tirar: () => void;
+  /** apaga uma info ou um aviso (o que tinha texto volta pelo Desfazer) */
+  apagar: (onde: 'demandas' | 'avisos', id: string) => void;
   focar: (f: Foco) => void;
   /** o motivo de cada demanda que o Distribuir pôs (#151), pela posição e pelo id ("posicao|id") */
   motivos: ReadonlyMap<string, string>;
@@ -52,7 +56,7 @@ interface PropsDaCelula {
 }
 
 /** Uma posição: o editor, o horário e as demandas, cada campo com o que o PROMeiro entendeu embaixo. */
-export const PosicaoDoDia = pecaNova('posição do dia', function PosicaoDoDia({ p, dia, posicoes, turnos, editores, xaras, ilhas, costume, mudar, tirar, focar, motivos, chegou, pode, arraste }: PropsDaCelula) {
+export const PosicaoDoDia = pecaNova('posição do dia', function PosicaoDoDia({ p, dia, posicoes, turnos, editores, xaras, ilhas, costume, mudar, tirar, apagar, focar, motivos, chegou, pode, arraste }: PropsDaCelula) {
   const trava = useContext(TravaDaClaquete);
   // a claquete de cada demanda (a info é da claquete de cima, #199), para travar as infos da de outra praça (#212)
   const travadas = new Map<string, string | null>();
@@ -149,66 +153,75 @@ export const PosicaoDoDia = pecaNova('posição do dia', function PosicaoDoDia({
 
   const ilha = ilhas.find((x) => x.id === p.ilha);
   const entendido = horario && horarioEntendido(horario) ? horario : null;
+  const daHora = horario && 'erro' in horario ? horario.erro : entendido && entendido.padrao !== p.horario.trim() ? `grava ${entendido.padrao}` : '';
+  const ocupada = quemEstaNaIlha(p.ilha, p.turno, posicoes, p.id, salaPeloId(ilhas));
+  const alertas = [ocupada.length > 0 && `ocupada: ${ocupada.map((o) => o.editor.trim() || 'uma posição sem editor').join(' e ')} na ${nomeDoTurno(turnos, p.turno)}`, situacao?.tipo === 'escalado' && textoDaSituacao(situacao, turnos)].filter(Boolean);
   return (
     <div className="pr-editor pr-posicao" data-recebe={sobreAqui ? 'sobre' : undefined} data-solta={`posicao:${p.id}`}>
-      <div className="pr-editor-topo">
-        <EditorDaPosicao p={p} posicoes={posicoes} turnos={turnos} editores={editores} xara={xaras.has(primeiroNome(p.editor))} papel={['Editor', ilha && rotuloDaIlha(ilha), p.horario].filter(Boolean).join(' · ')} soLer={!pode.escala} mudar={(editor) => mudar(({ vaga, ...x }) => (editor.trim() ? { ...x, editor } : { ...x, editor, ...(vaga ? { vaga } : {}) }))} depois={() => focar({ posicao: p.id, campo: 'ilha' })} />
-        <label className="pr-horario" title={entendido ? `${minutosEscritos(entendido.minutos)}${entendido.viraODia ? ', vira o dia' : ''}` : undefined}>
-          <Icone nome="relogio" tam={14} />
-          <input
-            className="montar-in hora"
-            data-posicao={p.id}
-            data-campo="horario"
-            value={p.horario}
-            placeholder="horário"
-            spellCheck={false}
-            autoComplete="off"
-            aria-label="Horário"
-            readOnly={!pode.escala}
-            size={Math.max(7, p.horario.length)}
-            onChange={(e) => mudar((x) => ({ ...x, horario: e.target.value }))}
-            onBlur={(e) => pode.escala && horarioNoPadrao(e.target.value) !== e.target.value && mudar((x) => ({ ...x, horario: horarioNoPadrao(x.horario) }))}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === 'ArrowDown') {
-                e.preventDefault();
-                const primeira = infoDepois(-1);
-                if (primeira) focar({ posicao: p.id, campo: 'demanda', demanda: primeira.id });
-                else if (p.avisos.length) focar({ posicao: p.id, campo: 'aviso', aviso: p.avisos[0].id });
-              } else if (e.key === 'ArrowUp') {
-                e.preventDefault();
-                focar({ posicao: p.id, campo: 'ilha' });
-              }
-            }}
-          />
-        </label>
-      </div>
-      <div className="pr-editor-sub">
+      <EditorDaPosicao p={p} posicoes={posicoes} turnos={turnos} editores={editores} xaras={xaras} papel={['Editor', ilha && rotuloDaIlha(ilha), p.horario].filter(Boolean).join(' · ')} soLer={!pode.escala} mudar={(editor) => mudar(({ vaga, ...x }) => (editor.trim() ? { ...x, editor } : { ...x, editor, ...(vaga ? { vaga } : {}) }))} depois={() => focar({ posicao: p.id, campo: 'ilha' })} />
+      <label className="pr-horario" title={entendido ? `${minutosEscritos(entendido.minutos)}${entendido.viraODia ? ', vira o dia' : ''}` : undefined}>
+        <Icone nome="relogio" tam={14} />
+        <input
+          className="montar-in hora"
+          data-posicao={p.id}
+          data-campo="horario"
+          value={p.horario}
+          placeholder="horário"
+          spellCheck={false}
+          autoComplete="off"
+          aria-label="Horário"
+          readOnly={!pode.escala}
+          size={Math.max(7, p.horario.length)}
+          onChange={(e) => mudar((x) => ({ ...x, horario: e.target.value }))}
+          onBlur={(e) => pode.escala && horarioNoPadrao(e.target.value) !== e.target.value && mudar((x) => ({ ...x, horario: horarioNoPadrao(x.horario) }))}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === 'ArrowDown') {
+              e.preventDefault();
+              const primeira = infoDepois(-1);
+              if (primeira) focar({ posicao: p.id, campo: 'demanda', demanda: primeira.id });
+              else if (p.avisos.length) focar({ posicao: p.id, campo: 'aviso', aviso: p.avisos[0].id });
+            } else if (e.key === 'ArrowUp') {
+              e.preventDefault();
+              focar({ posicao: p.id, campo: 'ilha' });
+            }
+          }}
+        />
+      </label>
+      {/* a linha da ilha tem altura fixa: os alertas entram nela, sem descer as claquetes */}
+      <div className="pr-posicao-sub" data-ocupada={ocupada.length > 0 || undefined} title={alertas.join(' · ') || undefined}>
         <CampoDaIlha p={p} posicoes={posicoes} turnos={turnos} ilhas={ilhas} costume={costume} mudar={(nova) => mudar((x) => ({ ...x, ilha: nova }))} depois={() => focar({ posicao: p.id, campo: 'horario' })} antes={() => focar({ posicao: p.id, campo: 'editor' })} soLer={!pode.escala} />
-        {horario && !entendido && 'erro' in horario && <span className="montar-alerta pr-da-hora">{horario.erro}</span>}
-        {entendido && entendido.padrao !== p.horario.trim() && (
-          <span className="pr-da-hora">
-            grava <b>{entendido.padrao}</b>
+        {ocupada.length > 0 && <span className="montar-alerta">ocupada: {ocupada.map((o) => primeiroNome(o.editor.trim()) || 'sem editor').join(' e ')}</span>}
+        {situacao?.tipo === 'escalado' && <span className="montar-alerta">{textoDaSituacao(situacao, turnos)}</span>}
+        {!naLista && <span className="montar-tag" title="Não está nos Cadastros: fica pendente, para um administrador cadastrar ou ligar a quem já existe">nome novo</span>}
+        {p.vaga && semDono && (
+          <span className="montar-vaga">
+            <b>vaga</b> · {p.vaga}
           </span>
         )}
       </div>
-      {(situacao?.tipo === 'escalado' || !naLista || (p.vaga && semDono)) && (
-        <div className="montar-sob pr-alertas">
-          {situacao?.tipo === 'escalado' && <span className="montar-alerta">{textoDaSituacao(situacao, turnos)}</span>}
-          {!naLista && <span className="montar-tag" title="Não está nos Cadastros: fica pendente, para um administrador cadastrar ou ligar a quem já existe">nome novo</span>}
-          {p.vaga && semDono && (
-            <span className="montar-vaga">
-              <b>vaga</b> · {p.vaga}
-            </span>
-          )}
-        </div>
-      )}
+      {/* no canto, embaixo do horário: a lixeira e o "+ aviso" ou, enquanto se escreve o horário, o que ele grava */}
+      <span className="pr-canto">
+        {daHora ? (
+          <span className={`pr-da-hora${horario && 'erro' in horario ? ' montar-alerta' : ''}`}>{daHora}</span>
+        ) : (
+          <>
+            {/* a posição com claquete de outra praça (#212) não sai: tirar levaria a claquete junto */}
+            {pode.escala && (
+              <button type="button" className="botao-icone pequeno pr-tirar" title={travaDaPosicao ? `Tem claquete de outra praça. ${motivoEscrito(travaDaPosicao)}.` : 'Tirar esta posição'} aria-label={`Tirar a posição de ${p.editor.trim() || 'ninguém'}`} disabled={!!travaDaPosicao} onClick={tirar}>
+                <Icone nome="lixo" tam={14} />
+              </button>
+            )}
+            {pode.pauta && <BotaoDeIncluir onClick={() => novoAviso()}>+ aviso</BotaoDeIncluir>}
+          </>
+        )}
+      </span>
       <ul className="pr-mexidas" aria-label="Claquetes">
         {grupos.map(({ claquete, infos }) => {
-          const linhas = infos.map(([d, i]) => <LinhaDaInfo key={d.id} posicao={p.id} id={d.id} texto={d.texto} travada={!!travadas.get(d.id)} mudar={(t) => linha(d.id, t)} tecla={(e) => teclaNaInfo(e, i)} arraste={arraste} />);
+          const linhas = infos.map(([d, i]) => <LinhaDaInfo key={d.id} posicao={p.id} id={d.id} texto={d.texto} travada={!!travadas.get(d.id)} mudar={(t) => linha(d.id, t)} tecla={(e) => teclaNaInfo(e, i)} apagar={() => apagar('demandas', d.id)} arraste={arraste} />);
           if (!claquete) return <li key={infos[0][0].id} className="pr-mexe">{linhas}</li>;
           const [d, i] = claquete;
           return (
-            <CardDaClaquete key={d.id} posicao={p.id} id={d.id} texto={d.texto} dia={dia} motivo={motivos.get(`${p.id}|${d.id}`)} travada={travadas.get(d.id) ?? null} chegou={chegou === d.id} maisInfo={() => novaInfo(i)} arraste={arraste}>
+            <CardDaClaquete key={d.id} posicao={p.id} id={d.id} texto={d.texto} dia={dia} motivo={motivos.get(`${p.id}|${d.id}`)} travada={travadas.get(d.id) ?? null} calada={!pode.pauta} chegou={chegou === d.id} maisInfo={() => novaInfo(i)} arraste={arraste}>
               {linhas}
             </CardDaClaquete>
           );
@@ -220,26 +233,18 @@ export const PosicaoDoDia = pecaNova('posição do dia', function PosicaoDoDia({
           {p.avisos.map((a, i) => (
             <li key={a.id}>
               <span aria-hidden="true">⚑</span>
-              <textarea className="pr-escreve" rows={1} data-posicao={p.id} data-campo="aviso" data-aviso={a.id} value={a.texto} placeholder="aviso para o editor, Enter" aria-label="Aviso" title={pode.pauta ? 'Enter: outro aviso. Backspace no aviso vazio: apaga' : undefined} maxLength={200} readOnly={!pode.pauta} onChange={(e) => textoDoAviso(a.id, e.target.value)} onKeyDown={pode.pauta ? (e) => teclaNoAviso(e, i) : undefined} />
+              <textarea className="pr-escreve" rows={1} data-posicao={p.id} data-campo="aviso" data-aviso={a.id} value={a.texto} placeholder="aviso para o editor" aria-label="Aviso" title={pode.pauta ? 'Enter: outro aviso. Backspace no aviso vazio: apaga' : undefined} maxLength={200} readOnly={!pode.pauta} onChange={(e) => textoDoAviso(a.id, e.target.value)} onBlur={(e) => pode.pauta && !e.target.value.trim() && apagar('avisos', a.id)} onKeyDown={pode.pauta ? (e) => teclaNoAviso(e, i) : undefined} />
+              {pode.pauta && <Apagar rotulo="Apagar o aviso" fazer={() => apagar('avisos', a.id)} />}
             </li>
           ))}
         </ul>
       )}
-      <div className="pr-posicao-acoes">
-        {pode.pauta && <BotaoDeIncluir onClick={() => novoAviso()}>+ aviso</BotaoDeIncluir>}
-        {/* a posição com claquete de outra praça (#212) não sai: tirar levaria a claquete junto */}
-        {pode.escala && (
-          <button type="button" className="botao-icone pequeno pr-tirar" title={travaDaPosicao ? `Tem claquete de outra praça. ${motivoEscrito(travaDaPosicao)}.` : 'Tirar esta posição'} aria-label={`Tirar a posição de ${p.editor.trim() || 'ninguém'}`} disabled={!!travaDaPosicao} onClick={tirar}>
-            <Icone nome="lixo" tam={14} />
-          </button>
-        )}
-      </div>
     </div>
   );
 });
 
 /** A claquete da posição, num card: o nome com o código das versões, o "+ info", o "Mover para…" e as infos dela embaixo. */
-function CardDaClaquete({ posicao, id, texto, dia, motivo, travada, chegou, maisInfo, arraste, children }: { posicao: string; id: string; texto: string; dia: string; motivo?: string; travada: string | null; chegou: boolean; maisInfo: () => void; arraste: PropsDaCelula['arraste']; children: React.ReactNode }) {
+function CardDaClaquete({ posicao, id, texto, dia, motivo, travada, calada, chegou, maisInfo, arraste, children }: { calada: boolean; posicao: string; id: string; texto: string; dia: string; motivo?: string; travada: string | null; chegou: boolean; maisInfo: () => void; arraste: PropsDaCelula['arraste']; children: React.ReactNode }) {
   const l = lerDemanda(texto, dia);
   const indo = arraste.arrastado?.tipo === 'demanda' && arraste.arrastado.id === id;
   const fora = useForaDaBusca(texto);
@@ -261,15 +266,17 @@ function CardDaClaquete({ posicao, id, texto, dia, motivo, travada, chegou, mais
         </span>
         {!travada && (
           <span className="pr-mexe-acoes">
-            <BotaoDeIncluir onClick={maisInfo}>+ info</BotaoDeIncluir>
-            <EscolherDestino className="pr-mover" soIcone titulo={`Mover ${texto.trim()} para…`} destinos={arraste.destinos} escolher={(v) => arraste.mover(id, v)} />
+            <button type="button" className="botao-icone pequeno pr-mais-info" title="Escrever uma info para o editor" aria-label={`Uma info em ${texto.trim()}`} onClick={maisInfo}>
+              <Icone nome="comentario" tam={15} />
+            </button>
+            <PorEm className="pr-mover" titulo={`Mover ${texto.trim()} para…`} destinos={arraste.destinos} escolher={(v) => arraste.mover(id, v)} />
           </span>
         )}
       </div>
-      {(!data || travada) && (
+      {(!data || (travada && !calada)) && (
         <span className="pr-mexe-nota">
           {!data && <span className="montar-alerta">sem data</span>}
-          {travada && <SoParaLer motivo={travada} />}
+          {travada && !calada && <SoParaLer motivo={travada} />}
         </span>
       )}
       {children}
@@ -277,8 +284,15 @@ function CardDaClaquete({ posicao, id, texto, dia, motivo, travada, chegou, mais
   );
 }
 
+/** O "×" de uma info ou de um aviso, na ponta da linha, como o das claquetes de "Para distribuir". */
+const Apagar = ({ rotulo, fazer }: { rotulo: string; fazer: () => void }) => (
+  <button type="button" className="botao-icone pequeno pr-apagar" title={rotulo} aria-label={rotulo} onClick={fazer}>
+    <Icone nome="fechar" tam={13} />
+  </button>
+);
+
 /** Uma info para o editor (#199), presa à claquete de cima. */
-function LinhaDaInfo({ posicao, id, texto, travada, mudar, tecla, arraste }: { posicao: string; id: string; texto: string; travada: boolean; mudar: (t: string) => void; tecla: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void; arraste: PropsDaCelula['arraste'] }) {
+function LinhaDaInfo({ posicao, id, texto, travada, mudar, tecla, apagar, arraste }: { posicao: string; id: string; texto: string; travada: boolean; apagar: () => void; mudar: (t: string) => void; tecla: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void; arraste: PropsDaCelula['arraste'] }) {
   const ao = useRef(texto);
   const padrao = infoNoPadrao(texto);
   const fora = useForaDaBusca(texto);
@@ -294,21 +308,21 @@ function LinhaDaInfo({ posicao, id, texto, travada, mudar, tecla, arraste }: { p
         data-campo="demanda"
         data-demanda={id}
         value={texto}
-        placeholder="info para o editor, Enter"
+        placeholder="info para o editor"
         aria-label="Info para o editor"
         title={travada ? undefined : 'Enter: outra info. Backspace na info vazia: apaga'}
         maxLength={200}
         readOnly={travada}
         onFocus={() => (ao.current = texto)}
         onChange={(e) => mudar(e.target.value)}
-        onBlur={(e) => !travada && e.target.value !== ao.current && padrao !== e.target.value && mudar(padrao)}
+        onBlur={(e) => {
+          if (travada) return;
+          if (!e.target.value.trim()) apagar();
+          else if (e.target.value !== ao.current && padrao !== e.target.value) mudar(padrao);
+        }}
         onKeyDown={travada ? undefined : tecla}
       />
-      {texto.trim() && padrao !== texto.trim().replace(/\s+/g, ' ') && (
-        <span className="pr-posicao-leitura">
-          grava <b>{padrao}</b>
-        </span>
-      )}
+      {!travada && <Apagar rotulo="Apagar a info" fazer={apagar} />}
     </div>
   );
 }
@@ -318,8 +332,8 @@ function LinhaDaInfo({ posicao, id, texto, travada, mudar, tecla, arraste }: { p
  * campo com a lista no mesmo lugar; sem editor, o campo já está aberto. A caixa leva o `data-campo`, para o foco pedido
  * pela tela (a posição nova, o "Corrigir" da conferência) abrir o campo.
  */
-function EditorDaPosicao({ xara, papel, ...campo }: PropsDoCampo & { xara: boolean; papel: string }) {
-  const { p, soLer } = campo;
+function EditorDaPosicao({ papel, ...campo }: PropsDoCampo & { papel: string }) {
+  const { p, soLer, xaras } = campo;
   const caixa = useRef<HTMLSpanElement>(null);
   const [editando, setEditando] = useState(false);
   const nome = p.editor.trim();
@@ -342,7 +356,12 @@ function EditorDaPosicao({ xara, papel, ...campo }: PropsDoCampo & { xara: boole
           flushSync(trocar);
         }}
       >
-        <PessoaDaPauta nome={nome} papel={papel} xara={xara} trocar={soLer ? undefined : { rotulo: 'Trocar o editor', fazer: trocar }} />
+        <PessoaDaPauta nome={nome} papel={papel} xara={xaras.has(primeiroNome(nome))} trocar={soLer ? undefined : { rotulo: 'Trocar o editor', fazer: trocar }} />
+        {!soLer && (
+          <button type="button" className="botao-icone pequeno pr-trocar" title="Trocar o editor" aria-label={`Trocar ${nome}`} onClick={trocar}>
+            <Icone nome="baixo" tam={14} />
+          </button>
+        )}
       </span>
     );
   return (
@@ -364,6 +383,7 @@ interface PropsDoCampo {
   posicoes: PosicaoDaEscala[];
   turnos: readonly TurnoDaEscala[];
   editores: readonly string[];
+  xaras: ReadonlySet<string>;
   mudar: (editor: string) => void;
   depois: () => void;
   soLer?: boolean;
@@ -384,7 +404,7 @@ function opcoesDoEditor(escrito: string, p: PosicaoDaEscala, posicoes: readonly 
  * está na lista ganha, no fim dela, o "usar como nome novo" (#132): fica como foi escrito, publica assim e aparece nos
  * Cadastros como pendente, para um administrador cadastrar ou ligar a quem já existe.
  */
-function CampoDoEditor({ p, posicoes, turnos, editores, mudar, depois, soLer = false }: PropsDoCampo) {
+function CampoDoEditor({ p, posicoes, turnos, editores, xaras, mudar, depois, soLer = false }: PropsDoCampo) {
   const [aberta, setAberta] = useState(false);
   // filtrar: a pessoa digitou desde que entrou no campo (antes disso, a lista mostra todos)
   const [filtrar, setFiltrar] = useState(false);
@@ -402,8 +422,15 @@ function CampoDoEditor({ p, posicoes, turnos, editores, mudar, depois, soLer = f
     setFiltrar(false);
   };
   const lista = `editores-${p.id}`;
+  // sem espaço embaixo, a lista abre para cima do campo
+  const caixa = useRef<HTMLDivElement>(null);
+  const [paraCima, setParaCima] = useState(false);
+  useLayoutEffect(() => {
+    const r = aberta && caixa.current?.getBoundingClientRect();
+    if (r) setParaCima(r.bottom + 330 > window.innerHeight && r.top > 330);
+  }, [aberta]);
   return (
-    <div className="montar-campo">
+    <div className="montar-campo" ref={caixa}>
       <input
         className={`montar-in editor${p.editor ? '' : ' sem-editor'}`}
         data-posicao={p.id}
@@ -440,21 +467,20 @@ function CampoDoEditor({ p, posicoes, turnos, editores, mudar, depois, soLer = f
         }}
       />
       {aberta && total > 0 && (
-        <div className="menu montar-lista" id={lista} role="listbox" aria-label="Editores cadastrados">
+        <div className={`menu montar-lista pr-editores${paraCima ? ' pr-para-cima' : ''}`} id={lista} role="listbox" aria-label="Editores cadastrados">
           {opcoes.map((o, k) => (
             <div
               key={o.nome}
               role="option"
               aria-selected={k === i}
               className={`menu-item${k === i ? ' ativo' : ''}`}
+              title={o.nome}
               // sem tirar o foco do campo
               onMouseDown={(e) => (e.preventDefault(), escolher(o.nome))}
             >
-              <span className="pauta-avatar"><span className="iniciais">{iniciais(o.nome)}</span></span>
-              <span className="menu-texto">
-                <strong>{o.nome}</strong>
-                <small className={o.situacao.tipo === 'livre' ? '' : 'escalado'}>{textoDaSituacao(o.situacao, turnos)}</small>
-              </span>
+              <Bolinha p={{ nome: o.nome, email: '', papel: 'Editor' }} />
+              <strong>{xaras.has(primeiroNome(o.nome)) ? rubricaDoNome(o.nome) : primeiroNome(o.nome)}</strong>
+              <small className={o.situacao.tipo === 'livre' ? '' : 'escalado'}>{textoDaSituacao(o.situacao, turnos)}</small>
             </div>
           ))}
           {nomeNovo && (
@@ -471,9 +497,6 @@ function CampoDoEditor({ p, posicoes, turnos, editores, mudar, depois, soLer = f
               </span>
             </div>
           )}
-          <p className="montar-lista-pe">
-            <kbd>↑</kbd> <kbd>↓</kbd> escolhe · <kbd>Enter</kbd> ou <kbd>Tab</kbd> confirma · <kbd>Esc</kbd> fecha
-          </p>
         </div>
       )}
     </div>

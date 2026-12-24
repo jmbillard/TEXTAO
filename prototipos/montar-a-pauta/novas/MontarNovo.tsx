@@ -287,6 +287,7 @@ export const MontarNovo = pecaNova('Montar a pauta', function MontarNovo({ dia: 
   const tirarPosicao = (id: string) => {
     const onde = posicoesAgora.current.findIndex((p) => p.id === id);
     if (!dados || onde < 0) return;
+    setApagado(null);
     setTirada({ vez: Date.now(), dia: dados.dia, onde, p: posicoesAgora.current[onde] });
     setMovida(null);
     setDistribuicao((x) => x && { ...x, caixinha: false });
@@ -296,6 +297,26 @@ export const MontarNovo = pecaNova('Montar a pauta', function MontarNovo({ dia: 
     if (!tirada || tirada.dia !== dados?.dia) return;
     setTirada(null);
     mudar((ps) => [...ps.slice(0, tirada.onde), tirada.p, ...ps.slice(tirada.onde)], true);
+  };
+  // a info ou o aviso apagado: com texto, volta pelo Desfazer
+  const [apagado, setApagado] = useState<{ vez: number; dia: string; posicao: string; lista: 'demandas' | 'avisos'; onde: number; item: { id: string; texto: string } } | null>(null);
+  useEffect(() => setApagado(null), [dia]);
+  const apagarDaPosicao = (posicao: string, lista: 'demandas' | 'avisos', id: string) => {
+    const itens = posicoesAgora.current.find((p) => p.id === posicao)?.[lista] ?? [];
+    const onde = itens.findIndex((x) => x.id === id);
+    if (!dados || onde < 0) return;
+    if (itens[onde].texto.trim()) {
+      setTirada(null);
+      setMovida(null);
+      setApagado({ vez: Date.now(), dia: dados.dia, posicao, lista, onde, item: itens[onde] });
+    }
+    daPosicao(posicao, (p) => ({ ...p, [lista]: p[lista].filter((x) => x.id !== id) }));
+  };
+  const devolverApagado = () => {
+    if (!apagado || apagado.dia !== dados?.dia) return;
+    const { posicao, lista, onde, item } = apagado;
+    setApagado(null);
+    daPosicao(posicao, (p) => ({ ...p, [lista]: [...p[lista].slice(0, onde), item, ...p[lista].slice(onde)] }));
   };
   /** Repetir (#129): a escala de outro dia no dia vazio (ou nos vazios da semana); o que falta gravar vai antes. */
   const repetir = async (de: DeOndeRepetir) => {
@@ -496,13 +517,13 @@ export const MontarNovo = pecaNova('Montar a pauta', function MontarNovo({ dia: 
   );
   /** Os destinos de uma demanda: as posições do dia, por turno (sem a dela) e, para a demanda, a volta à lista. */
   const destinosDaDemanda = (fora: string | null, comLista: boolean): Destino[] => [
-    ...turnos.flatMap((t) => posicoes.filter((p) => p.turno === t.id && p.id !== fora).map((p) => ({ valor: `posicao:${p.id}`, grupo: t.nome, rotulo: `${t.nome}: ${p.editor.trim() || 'vaga'}` }))),
-    ...(comLista ? [{ valor: 'lista', grupo: 'Coluna', rotulo: 'Para distribuir' }] : []),
+    ...turnos.flatMap((t) => posicoes.filter((p) => p.turno === t.id && p.id !== fora).map((p) => ({ valor: `posicao:${p.id}`, grupo: t.nome, rotulo: p.editor.trim() || 'sem editor' }))),
+    ...(comLista ? [{ valor: 'lista', grupo: '', rotulo: 'Para distribuir' }] : []),
   ];
   /** Os destinos de quem está sem escala: as vagas de cada turno e uma posição nova nele. */
   const destinosDaPessoa: Destino[] = turnos.flatMap((t) => [
-    ...posicoes.filter((p) => p.turno === t.id && !p.editor.trim()).map((p, i, vagas) => ({ valor: `posicao:${p.id}`, grupo: t.nome, rotulo: `${t.nome}: vaga${vagas.length > 1 ? ` ${i + 1}` : ''}` })),
-    { valor: `turno:${t.id}`, grupo: t.nome, rotulo: `${t.nome}: nova posição` },
+    ...posicoes.filter((p) => p.turno === t.id && !p.editor.trim()).map((p, i, vagas) => ({ valor: `posicao:${p.id}`, grupo: t.nome, rotulo: `sem editor${vagas.length > 1 ? ` ${i + 1}` : ''}` })),
+    { valor: `turno:${t.id}`, grupo: t.nome, rotulo: 'posição nova' },
   ]);
   /** O destino escolhido no "Escalar na…" ou no "Mover para…": "posicao:id", "turno:id" ou "lista". */
   const lerDestino = (valor: string) => {
@@ -532,6 +553,7 @@ export const MontarNovo = pecaNova('Montar a pauta', function MontarNovo({ dia: 
     void feito.then((ok) => {
       if (!ok || !de || !texto.trim()) return;
       setTirada(null);
+      setApagado(null);
       setMovida({ vez: Date.now(), dia, id, texto: texto.trim(), para, de });
       setDistribuicao((x) => x && { ...x, caixinha: false });
     });
@@ -718,6 +740,7 @@ export const MontarNovo = pecaNova('Montar a pauta', function MontarNovo({ dia: 
                           + recado
                         </BotaoDeIncluir>
                       )}
+                      {!pode.pauta && !vazio && <span className="pr-so-ler">As claquetes e os avisos são só para ler</span>}
                       <QuemMaisEsta outros={outros} />
                     </div>
                     {/* no dia vazio, o colar mora só nas opções do dia vazio (#630) */}
@@ -798,7 +821,7 @@ export const MontarNovo = pecaNova('Montar a pauta', function MontarNovo({ dia: 
                               </span>
                             </header>
                             {doTurno.length > 0 && (
-                              <ul className="pr-itens">
+                              <ul className={`pr-itens pr-lado-a-lado${doTurno.length === 1 ? ' pr-so-uma' : ''}`} data-colunas={doTurno.length === 2 || doTurno.length === 4 ? 2 : Math.min(3, doTurno.length)}>
                                 {doTurno.map((p) => (
                                   <li key={p.id} data-posicao-id={p.id}>
                                     <PosicaoDoDia
@@ -812,6 +835,7 @@ export const MontarNovo = pecaNova('Montar a pauta', function MontarNovo({ dia: 
                                       costume={atual.costume}
                                       mudar={(f) => daPosicao(p.id, f)}
                                       tirar={() => tirarPosicao(p.id)}
+                                      apagar={(lista, id) => apagarDaPosicao(p.id, lista, id)}
                                       focar={setFoco}
                                       motivos={motivos}
                                       chegou={recemChegada}
@@ -827,7 +851,9 @@ export const MontarNovo = pecaNova('Montar a pauta', function MontarNovo({ dia: 
                       })}
                       <CaixinhaDoDesfazer
                         caixinha={
-                          tirada && tirada.dia === atual.dia
+                          apagado && apagado.dia === atual.dia
+                            ? { id: `apagado-${apagado.vez}`, texto: apagado.lista === 'avisos' ? 'Aviso apagado' : 'Info apagada', desfazer: devolverApagado, fechar: () => setApagado(null) }
+                            : tirada && tirada.dia === atual.dia
                             ? { id: `tirada-${tirada.vez}`, texto: <>A posição de <b>{tirada.p.editor.trim() || 'ninguém'}</b> saiu{tirada.p.demandas.length > 0 && ' com as claquetes'}</>, desfazer: devolverPosicao, fechar: () => setTirada(null) }
                             : movida && movida.dia === atual.dia
                             ? { id: movida.vez, texto: <><b className="mono">{movida.texto}</b> foi para {movida.para}</>, desfazer: desfazerAMovida, fechar: () => setMovida(null) }

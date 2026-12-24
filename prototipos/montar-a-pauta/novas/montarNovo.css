@@ -20,11 +20,12 @@ html:not([data-pecas-novas='off']) [data-peca-nova='Montar a pauta'] .pr-peca-no
 .pr-barra-lado { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 20px; min-width: 0; }
 .pr-barra-lado [class*='juntos-no-dia'] { margin: 0; }
 .pr-barra-acoes { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.pr-so-ler { font: 400 13px/1.4 var(--sans); color: var(--tinta3); }
 .pr-barra-acoes:empty { display: none; }
 /* sem a foto da planilha não há o que comparar: a linha não aparece */
 .pr-o-dia [class*='lado-sem'] { display: none; }
 .pr-o-dia [class*='lado-planilha'] { margin: 0 0 12px; }
-.pr-o-dia .pr-recado { display: flex; flex-direction: row; align-items: baseline; gap: 4px 12px; margin: 0 0 12px; padding: 10px 14px; font: 400 14px/1.4 var(--sans); }
+[class*='montar-pagina'] .pr-recado { display: flex; flex-direction: row; align-items: baseline; gap: 4px 12px; margin: 0 0 12px; padding: 10px 14px; font: 400 14px/1.4 var(--sans); }
 .pr-recado > [class*='rotulo'] { flex: none; margin: 0; }
 
 .pr-montar { display: grid; grid-template-columns: 284px minmax(0, 1fr); gap: 20px; align-items: start; min-height: var(--coluna-reserva, 0); }
@@ -56,6 +57,6 @@ html:not([data-pecas-novas='off']) [data-peca-nova='Montar a pauta'] .pr-peca-no
   .pr-barra-lado { flex: 1 1 calc(100% - 150px); }
   .pr-barra-acoes { display: contents; }
   .pr-barra-acoes > button { order: 1; }
-  .pr-barra-acoes > [class*='primario'] { flex: 1; }
-  .pr-o-dia .pr-recado { flex-direction: column; align-items: stretch; }
+  .pr-barra-acoes > [class*='primario'] { flex: 1; white-space: nowrap; }
+  [class*='montar-pagina'] .pr-recado { flex-direction: column; align-items: stretch; }
 }

@@ -1,7 +1,7 @@
 /* As duas telas que saem do "Conferir e publicar": a conferência e o dia publicado, com o título e a volta no lugar das
    outras duas e os mesmos cartões. A conferência é a de src/ui/ConferirPauta.tsx; os números viram uma linha só. */
 import { pecaNova } from '../../base/PecaNova';
-import { diaEHoraEmSaoPaulo, diaVizinho, horarioNoPadrao, lerDemanda, nomeComparavel, rotuloDaIlha } from '../../base/montar';
+import { diaEHoraEmSaoPaulo, diaVizinho, horarioNoPadrao, lerDemanda, nomeComparavel, primeiroNome, rotuloDaIlha } from '../../base/montar';
 import type { AlvoDaPendencia, Pendencia } from '../../../src/modelo/conferenciaDaEscala';
 import type { DiaDaEscala, PosicaoDaEscala } from '../../../src/modelo/escala';
 import { NomeComVersoes } from '../../../src/ui/CodigoDasVersoes';
@@ -107,6 +107,8 @@ export const PublicadaNovo = pecaNova('dia publicado', function PublicadaNovo({ 
     const ilha = dados.ilhas.find((i) => i.id === id);
     return ilha ? rotuloDaIlha(ilha) : '';
   };
+  const nomes = [...new Set(posicoes.map((p) => p.editor.trim()).filter(Boolean))].map((n) => primeiroNome(n));
+  const xaras = new Set(nomes.filter((n, i) => nomes.indexOf(n) !== i));
   const semEditor = posicoes.filter((p) => !p.editor.trim()).flatMap((p) => p.demandas).filter((d) => lerDemanda(d.texto, dados.dia).tipo === 'claquete').length;
   return (
     <>
@@ -147,7 +149,7 @@ export const PublicadaNovo = pecaNova('dia publicado', function PublicadaNovo({ 
             <CartaoComFios key={t.id} titulo={t.nome} n={doTurno.length} rotulo={quantas(doTurno.length, 'posição', 'posições')}>
               {doTurno.map((p) => (
                 <li key={p.id}>
-                  <BlocoDoEditor nome={p.editor.trim() || 'Sem editor'} ilha={ilhaDe(p.ilha)} horario={horarioNoPadrao(p.horario)}>
+                  <BlocoDoEditor nome={p.editor.trim()} xara={xaras.has(primeiroNome(p.editor))} ilha={ilhaDe(p.ilha)} horario={horarioNoPadrao(p.horario)}>
                     <ul className="pr-publicada-itens">
                       {p.demandas
                         .filter((d) => d.texto.trim())

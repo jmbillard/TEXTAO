@@ -5,4 +5,9 @@ button.pr-estado-palavra { cursor: pointer; transition: background-color var(--r
 button.pr-estado-palavra:hover, button.pr-estado-palavra[aria-expanded='true'] { background: var(--neutro); color: var(--tinta); }
 .pr-estado-balao { position: absolute; z-index: 6; top: calc(100% + 6px); right: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: max-content; max-width: min(420px, 80vw); padding: 12px 14px; }
 .pr-estado-balao > ol { margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+.pr-guardado { display: inline-grid; margin-left: -2px; font-weight: 400; color: var(--tinta3); }
+.pr-guardado > span { grid-area: 1 / 1; transition: opacity var(--rapido) var(--suave); }
+.pr-guardado > :last-child, .pr-guardado[data-indo] > :first-child { opacity: 0; }
+.pr-guardado[data-indo] > :last-child { opacity: 1; }
+@media (max-width: 700px) { .pr-estado { margin-right: -10px; } }
 @media (pointer: coarse) { .pr-estado-palavra { height: 44px; } }

@@ -10,10 +10,15 @@ import { BolinhaDeEstado } from '../../../src/ui/pecas';
 import { DIAS_DA_SEMANA, partes } from '../../../src/ui/pecasDaPauta';
 import { useFaixaDaSanfona } from '../../../src/ui/SanfonaDaSemana';
 import { Periodo, useContagemDoPeriodo, useSentidoDaTroca } from '../../../src/ui/topoDaAgenda';
-import { EIXO_DA_SEMANA, numeroDoDia, periodoDaPautaNaContagem } from '../../../src/ui/trocaDaPauta';
+import { periodoNaContagem } from '../../../src/ui/fila';
+import { EIXO_DA_SEMANA, numeroDoDia } from '../../../src/ui/trocaDaPauta';
 import { dataPorExtenso } from '../../../src/ui/util';
 import { TopoDaSemana } from './PecasDaPauta';
 import './seletorDeDias.css';
+
+/** O período com o mês em 3 letras, sem o "de": "21 – 27 dez", "28 dez – 3 jan" (o da branch do período curto). */
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const EIXO = { ...EIXO_DA_SEMANA, mes: (d: Date) => ` ${MESES[d.getMonth()]}` };
 
 /** A bolinha de cada estado do dia; o vazio não leva bolinha. */
 const BOLINHA: Record<Exclude<EstadoDoDia, 'vazio'>, string> = { rascunho: 'produzindo', publicado: 'ok', alterado: 'falta' };
@@ -24,14 +29,14 @@ export const SeletorDeDias = pecaNova('seletor de dias', function SeletorDeDias(
   const dias = Array.from({ length: 7 }, (_, i) => diaVizinho(segunda, i));
   const estados = useRef(new Map<string, EstadoDoDia>());
   for (const s of semana ?? []) estados.current.set(s.dia, s.estado);
-  const c = useContagemDoPeriodo(EIXO_DA_SEMANA, numeroDoDia(segunda));
+  const c = useContagemDoPeriodo(EIXO, numeroDoDia(segunda));
   const celular = useFaixaDaSanfona() === 'celular';
   return (
     <div className="pr-seletor">
       <TopoDaSemana
         titulo="Semana"
         celular={celular}
-        periodo={<Periodo {...periodoDaPautaNaContagem('semana', c.de, c.para, c.p)} largura="suave" />}
+        periodo={<Periodo {...periodoNaContagem(EIXO, c.de, c.para, c.p)} largura="suave" />}
         foraDeHoje={!dias.includes(hoje)}
         sentido={useSentidoDaTroca(dia)}
         hoje={() => irPara(hoje)}

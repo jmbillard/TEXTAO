@@ -1,3 +1,6 @@
+/* a peça do "Pôr em…" não ocupa lugar: o ícone dela segue o card */
+.pr-peca-nova[data-peca-nova='pôr em'] { display: contents; }
+.pr-grupo [class~='coluna-producao'] [class~='mover-menu'] { right: 32px; }
 /* A coluna do Montar a pauta: a caixa, o rótulo e os cards são os de hoje (montarPauta.css). Aqui fica só o que os cinco
    grupos têm a mais: a ação na linha do rótulo e a pílula da pessoa no card. */
 .pr-grupo { flex: none; transition: background-color var(--rapido) var(--suave); }

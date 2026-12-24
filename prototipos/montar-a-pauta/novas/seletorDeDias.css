@@ -1,8 +1,8 @@
 /* Os sete dias em cima do dia, numa linha só: as células da sanfona, na altura da cabeça do dia da Agenda da Fila. A
    bolinha não ocupa espaço no texto: quando chega com a semana lida, o dia não se mexe. */
 .pr-seletor [class*='secao-trello-topo'] { box-sizing: border-box; align-items: center; height: 62px; }
-/* a largura do maior período ("28 de setembro – 4 de outubro"): as setas ficam paradas, sempre embaixo do mouse */
-.pr-seletor [class*='semana-setas'] > b { min-width: 218px; text-align: center; }
+/* a largura do maior período ("30 mar – 30 mar"): as setas ficam paradas, sempre embaixo do mouse */
+.pr-seletor [class*='semana-setas'] > b { min-width: 118px; text-align: center; }
 .pr-seletor { overflow-x: clip; overflow-clip-margin: 4px; }
 .pr-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
 .pr-dias > [class*='sanfona-celula'] { min-height: 32px; cursor: pointer; }
@@ -19,7 +19,7 @@
   .pr-dias > [class*='sanfona-celula'] { padding: 6px 2px 14px; }
   .pr-dias-miolo { flex-direction: column; gap: 0; }
   .pr-dias-miolo > i { left: 50%; top: calc(100% + 3px); margin: 0 0 0 -3px; }
-  /* "28 de dezembro – 3 de janeiro" não cabe ao lado do título: o período ganha a linha dele, com as setas nas pontas, e
+  /* com o "voltar para hoje", o período não cabe ao lado do título: ele ganha a linha dele, com as setas nas pontas, e
      o "voltar para hoje" vai para a linha do título. A altura é a mesma em toda semana */
   .pr-seletor [class*='secao-trello-topo'] { display: grid; height: auto; grid-template: 'titulo crit' auto 'nav nav' auto / auto minmax(0, 1fr); row-gap: 0; margin-bottom: 8px; }
   .pr-seletor [class*='secao-trello-topo'] > [class*='secao-trello-conta'] { grid-area: crit; justify-self: end; }

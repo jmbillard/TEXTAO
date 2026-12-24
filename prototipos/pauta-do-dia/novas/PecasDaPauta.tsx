@@ -1,12 +1,13 @@
 /* As peças que a Pauta da edição e o Montar a pauta dividem: o cartão com fios, a pessoa, o bloco do editor (com o horário na
    ponta), o bloco do que está distribuído e o seletor em cima da semana. Só o desenho: quem usa dá os textos e o
    conteúdo. */
-import { useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { pecaNova } from '../../base/PecaNova';
 import { Icone } from '../../../src/ui/icones';
+import { primeiroNome } from '../../../src/dados/cores';
 import { rubricaDoNome } from '../../../src/modelo/cardResumido';
 import { BolinhaDeEstado, Conta } from '../../../src/ui/pecas';
-import { BalaoDaPessoa, Bolinha, PessoaNoCard } from '../../../src/ui/pecasDoCard';
+import { BalaoDaPessoa, Bolinha } from '../../../src/ui/pecasDoCard';
 import { SetasDoPeriodo, TopoDaAgenda, VoltarParaHoje } from '../../../src/ui/topoDaAgenda';
 import './pecasDaPauta.css';
 
@@ -16,8 +17,8 @@ export const CartaoComFios = pecaNova('cartão com fios', function CartaoComFios
     <section className="pr-cartao" aria-label={titulo}>
       <header className="pr-cartao-cabeca">
         <h3 className="pr-cartao-titulo">{titulo}</h3>
-        {nota && <span className="pr-cartao-nota">{nota}</span>}
         <Conta n={n} rotulo={rotulo} />
+        {nota && <span className="pr-cartao-nota">{nota}</span>}
       </header>
       <ul className="pr-itens">{children}</ul>
     </section>
@@ -31,26 +32,75 @@ const papelNoBalao = (papel: string, ...partes: (string | undefined)[]) => [pape
 export type SinalDoTurno = 'bolinha' | 'relogio';
 const NO_TURNO = 'no turno agora';
 
-/** A pessoa na Pauta: a `PessoaNoCard` do app. Com `xara` (outra pessoa do dia tem o mesmo primeiro nome), o nome leva a
-    inicial do último, a rubrica do app; na implementação isso vira uma opção da `PessoaNoCard`. `trocar`: a troca da pessoa,
-    no balão (o Montar a pauta). */
+/** O lugar de um balão: o canto de cima, a esquerda e quanta altura cabe. */
+type Lugar = { ancora: DOMRect; altura: number };
+const FOLGA = 12;
+
+/**
+ * Um balão do app preso ao botão que abriu: começa na esquerda dele (ou na `margem`, a caixa de onde não sai), abre para
+ * baixo e, sem espaço, para cima; se não couber dos dois lados, rola por dentro. O `BalaoDeEscolha` só sabe abrir para
+ * baixo e pela direita: na implementação, isto vira o jeito dele, e esta peça some.
+ */
+export const BalaoPreso = pecaNova('balão preso', function BalaoPreso({ botao, margem, largura = 300, children }: { botao: HTMLElement; margem?: string; largura?: number; children: (ancora: DOMRect) => ReactNode }) {
+  const [lugar, setLugar] = useState<Lugar | null>(null);
+  const b = botao.getBoundingClientRect();
+  useLayoutEffect(() => {
+    const balao = [...document.querySelectorAll<HTMLElement>('.cfg-escolher')].at(-1);
+    if (!balao) return;
+    const r = botao.getBoundingClientRect();
+    const w = Math.min(largura, window.innerWidth - 2 * FOLGA);
+    const caixa = margem ? botao.closest(margem)?.getBoundingClientRect() : null;
+    const esquerda = Math.max(FOLGA, Math.min(caixa ? Math.max(caixa.left, r.right - w) : r.left, window.innerWidth - w - FOLGA));
+    const embaixo = window.innerHeight - FOLGA - r.bottom - 6;
+    const emCima = r.top - 6 - FOLGA;
+    const h = balao.offsetHeight;
+    const sobe = h > embaixo && emCima > embaixo;
+    const altura = Math.min(h, sobe ? emCima : embaixo);
+    // o balão se põe pela direita e pelo pé da âncora
+    setLugar({ ancora: new DOMRect(esquerda, sobe ? r.top - 12 - altura : r.top, w, sobe ? 0 : r.height), altura: sobe ? emCima : embaixo });
+  }, [botao, margem, largura]);
+  useLayoutEffect(() => {
+    const lista = [...document.querySelectorAll<HTMLElement>('.cfg-escolher')].at(-1);
+    const ul = lista?.querySelector<HTMLElement>('ul:not([hidden])');
+    if (!lugar || !lista || !ul) return;
+    ul.style.maxHeight = `${Math.max(120, Math.min(320, lugar.altura - (lista.offsetHeight - ul.offsetHeight)))}px`;
+  }, [lugar]);
+  return <>{children(lugar?.ancora ?? b)}</>;
+});
+
+/** O clique que fecha um balão chega depois ao botão que o abriu: por este tempo, ele não abre de novo. */
+const ACABOU_DE_FECHAR_MS = 350;
+
+/** A pessoa na Pauta: a pílula do app (a da `PessoaNoCard`), com o balão alinhado a ela. Com `xara` (outra pessoa do dia
+    tem o mesmo primeiro nome), o nome leva a inicial do último, a rubrica do app. `trocar`: a troca da pessoa, no balão
+    (o Montar a pauta). Sem nome, "sem editor" com a bolinha neutra. */
 export const PessoaDaPauta = pecaNova('pessoa da pauta', function PessoaDaPauta({ nome, papel, eu = false, xara = false, noTurno = false, trocar }: { nome: string; papel: string; eu?: boolean; xara?: boolean; noTurno?: boolean; trocar?: { rotulo: string; fazer: () => void } }) {
   const [aberto, setAberto] = useState(false);
+  const fechouEm = useRef(-ACABOU_DE_FECHAR_MS);
   const botao = useRef<HTMLButtonElement>(null);
   const p = { nome, email: '', papel };
+  const fechar = () => {
+    fechouEm.current = performance.now();
+    setAberto(false);
+  };
+  if (!nome.trim())
+    return (
+      <span className="pr-pessoa pr-ninguem">
+        <span className="cu-bolinha neutra" aria-hidden="true">
+          <Icone nome="pessoa" tam={13} />
+        </span>
+        sem editor
+      </span>
+    );
   return (
     <span className="pr-pessoa">
-      {xara ? (
-        <span className="cu-pessoa-lugar">
-          <button ref={botao} type="button" className={`cu-pessoa${eu ? ' voce' : ''}`} aria-label={eu ? `${nome} (você)` : nome} aria-expanded={aberto} aria-haspopup="dialog" title={nome} onClick={() => setAberto((v) => !v)}>
-            <Bolinha p={p} />
-            <span className="cu-nome">{rubricaDoNome(nome)}</span>
-          </button>
-          {aberto && botao.current && <BalaoDaPessoa p={p} ancora={botao.current.getBoundingClientRect()} trocar={trocar} fechar={() => setAberto(false)} />}
-        </span>
-      ) : (
-        <PessoaNoCard p={p} voce={eu} trocar={trocar} />
-      )}
+      <span className="cu-pessoa-lugar">
+        <button ref={botao} type="button" className={`cu-pessoa${eu ? ' voce' : ''}`} aria-label={eu ? `${nome} (você)` : nome} aria-expanded={aberto} aria-haspopup="dialog" title={nome} onClick={() => (aberto ? fechar() : performance.now() - fechouEm.current > ACABOU_DE_FECHAR_MS && setAberto(true))}>
+          <Bolinha p={p} />
+          <span className="cu-nome">{xara ? rubricaDoNome(nome) : primeiroNome(nome.trim())}</span>
+        </button>
+        {aberto && botao.current && <BalaoPreso botao={botao.current}>{(ancora) => <BalaoDaPessoa p={p} ancora={ancora} trocar={trocar} fechar={fechar} />}</BalaoPreso>}
+      </span>
       {noTurno && (
         <span className="pr-no-turno">
           <BolinhaDeEstado estado="ok" tam="ficha" rotulo={NO_TURNO} />

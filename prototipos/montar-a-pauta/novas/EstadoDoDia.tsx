@@ -16,6 +16,14 @@ function quando(iso: string) {
 }
 const linha = (h: DiaDaEscala['historico'][number]) => `${quando(h.em)}${h.por ? ` por ${h.por}` : ''}${h.pendencias ? ` · ${h.pendencias} ${h.pendencias === 1 ? 'pendência ficou' : 'pendências ficaram'}` : ''}`;
 
+/** O sinal de que o rascunho foi gravado; as duas palavras dividem o mesmo lugar, para nada andar. */
+const Guardado = ({ indo }: { indo: boolean }) => (
+  <span className="pr-guardado" data-indo={indo || undefined} aria-hidden="true">
+    <span>guardado</span>
+    <span>gravando</span>
+  </span>
+);
+
 export const EstadoDoDiaNaBarra = pecaNova('estado do dia', function EstadoDoDiaNaBarra({ dados, gravacao, erro, tentar, desfazer }: { dados: DiaDaEscala; gravacao: 'gravado' | 'esperando' | 'gravando' | 'erro'; erro: string; tentar: () => void; desfazer?: () => void }) {
   const { publicacao: pub, historico, noTeable, estado } = dados;
   const [aberto, setAberto] = useState(false);
@@ -41,6 +49,7 @@ export const EstadoDoDiaNaBarra = pecaNova('estado do dia', function EstadoDoDia
     <>
       <BolinhaDeEstado estado={bolinha} />
       {palavra}
+      {palavra !== 'Publicada' && <Guardado indo={gravacao === 'esperando' || gravacao === 'gravando'} />}
     </>
   );
   return (
@@ -72,7 +81,7 @@ export const EstadoDoDiaNaBarra = pecaNova('estado do dia', function EstadoDoDia
           <ol>
             {historico.map((h) => (
               <li key={h.em}>
-                {h.desfeitaEm ? <Riscado className="apagado">{linha(h)}</Riscado> : linha(h)}
+                {h.desfeitaEm ? <Riscado className="apagado">publicada {linha(h)}</Riscado> : `publicada ${linha(h)}`}
                 {h.desfeitaEm && ` · desfeita ${quando(h.desfeitaEm)}`}
               </li>
             ))}

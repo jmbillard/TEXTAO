@@ -11,11 +11,12 @@ import { ROTULO_DA_ETAPA_NA_PAUTA, type ClaqueteParaEscolher, type DeForaDaPauta
 import { semAcento } from '../../../src/modelo/vocabularios';
 import type { ItemArrastado } from '../../../src/ui/arrastar';
 import { AusenciasDoDia } from '../../../src/ui/AusenciasDaPauta';
-import { Alca, BuscaNoMontar, EscolherDestino, SoParaLer, TravaDaClaquete, type Arraste, type Destino } from '../../../src/ui/ColunaDaPauta';
+import { Alca, BuscaNoMontar, SoParaLer, TravaDaClaquete, type Arraste, type Destino } from '../../../src/ui/ColunaDaPauta';
 import { Icone } from '../../../src/ui/icones';
 import { BolinhaDeEstado, NadaNaBusca } from '../../../src/ui/pecas';
 import { Vagas } from '../../../src/ui/vagas';
 import { PessoaDaPauta } from './PecasDaPauta';
+import { PorEm } from './PorEm';
 import './colunaDoDia.css';
 
 /** O que a Produção diz da claquete, na linha de baixo do nome. */
@@ -51,7 +52,7 @@ function ClaqueteDaColuna({ id, tipo, nome, producao, deQuem, semData, travada, 
   return (
     <div className={`coluna-claquete coluna-producao${travada ? ' travada' : ''}${indo ? ' indo' : ''}${fora ? ' fora-da-busca' : ''}`} data-id={id} onPointerDown={travada ? undefined : arraste.iniciar({ tipo, id })}>
       {!travada && <Alca />}
-      {!travada && <EscolherDestino className="mover-menu" soIcone titulo={titulo} destinos={destinos} escolher={levar} />}
+      {!travada && <PorEm titulo={titulo} destinos={destinos} escolher={levar} />}
       <span className="coluna-claquete-corpo">
         <span className="mono">{nome}</span>
         <span className="coluna-leitura coluna-etapa pr-etapa">
@@ -191,7 +192,7 @@ export const SemEscalaNovo = pecaNova('sem escala', function SemEscalaNovo({ pes
               {escalar && <Alca />}
               <PessoaDaPauta nome={nome} papel="Editor · sem escala no dia" xara={xaras.has(primeiroNome(nome))} />
               {escalar && (
-                <EscolherDestino className="mover-menu" soIcone titulo={`Escalar ${nome} na…`} destinos={destinos} escolher={(v) => escalar(nome, v)} />
+                <PorEm titulo={`Escalar ${nome} na…`} destinos={destinos} escolher={(v) => escalar(nome, v)} />
               )}
             </div>
           )}
