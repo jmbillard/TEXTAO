@@ -5,7 +5,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { pecaNova } from '../../base/PecaNova';
 import { desfazerEscalarNaPauta, escalarNaPauta, lembrarCodigoDasVersoes, lerSemanaDaPauta, souCoordenacao } from '../../../src/dados/armazenamento';
-import { buscarNaPauta, colunasDoDia, agoraNaRegua, diaDaPautaAgora, diasDaSemana, ehDaPessoa, fimNaRegua, naRegua, reaparicoesNaPauta, recadoDoDia, resumoDaProducao, segundaDaSemana, semanaVizinha, type ClaqueteParaEscolher, type ColunaDoDia, type LeituraDaPauta, type LinhaDaPauta, type SemanaDaPauta } from '../../../src/modelo/pauta';
+import { buscarNaPauta, colunasDoDia, agoraNaRegua, diaDaPautaAgora, diasDaSemana, ehDaPessoa, fimNaRegua, naRegua, reaparicoesNaPauta, recadoDoDia, resumoDaProducao, segundaDaSemana, semanaVizinha, veOQueSobrou, type ClaqueteParaEscolher, type ColunaDoDia, type LeituraDaPauta, type LinhaDaPauta, type SemanaDaPauta } from '../../../src/modelo/pauta';
 import { claquetesDoDia, comOsEscalados, designersDoDia, diaDoMontar, turnosDoDia, type TurnoNaSanfona } from '../../../src/modelo/pautaNaSanfona';
 import { primeiroNome } from '../../../src/dados/cores';
 import { horarioNoPadrao } from '../../../src/modelo/escala';
@@ -139,7 +139,8 @@ function Turno({ t, p }: { t: TurnoNaSanfona; p: DoDia }) {
   );
 }
 
-/** O que ainda não está com nenhum editor, para quem não escala: o nome e os cartões da lista "Para escalar". */
+/** O que ainda não está com nenhum editor, para os editores (e para quem escala, nos dias que passaram): o nome e os
+    cartões da lista "Para escalar". */
 function SemEditor({ sobra, abrir }: { sobra: readonly LinhaDaPauta[]; abrir: AbrirClaquete }) {
   const comCodigo = useCodigoDasVersoes();
   if (!sobra.length) return null;
@@ -436,6 +437,13 @@ function useBalaoNaJanela() {
   }, []);
 }
 
+/** A semana como a pessoa a vê (#172): as claquetes sem editor são de quem monta e dos editores. Para o designer e quem
+    só lê, elas ficam fora do dia, da conta e dos designers. */
+function soOQueVe(s: Semana | undefined) {
+  if (!s || veOQueSobrou({ coordenacao: souCoordenacao(), editor: s.voce.editor })) return s;
+  return { ...s, linhas: s.linhas.filter((l) => l.editor || l.tipo !== 'claquete') };
+}
+
 /** "21 – 27 dez": o mês com 3 letras e sem o "de". No app, isso vem da branch `claude/periodo-curto`. */
 const mesCurto = (mes: string) => mes && ` ${mes.replace(' de ', '').slice(0, 3)}`;
 const periodoCurto = <T extends { mes1: string; mes2: string }>(p: T): T => ({ ...p, mes1: mesCurto(p.mes1), mes2: mesCurto(p.mes2) });
@@ -477,7 +485,7 @@ export const PautaProposta = pecaNova('a Pauta proposta', function PautaProposta
   useGestoDaSemana(pagina, ir, { ligado: !aberta && !falha, sinal: '.desliza' });
   const corpo = useRef<HTMLDivElement>(null);
   const mostrada = diaDoNumero(useTrocaDaPauta(corpo, numeroDoDia(segunda)));
-  const dados = semanas[mostrada];
+  const dados = useMemo(() => soOQueVe(semanas[mostrada]), [semanas, mostrada]);
   const c = useContagemDoPeriodo(EIXO_DA_SEMANA, numeroDoDia(mostrada));
   const contagem = useMemo(() => ({ contagem: { de: c.de, para: c.para, p: c.p }, inicio: posicaoNaContagem(EIXO_DA_SEMANA, c.de, c.para, c.p), contando: c.p < 1 }), [c.de, c.para, c.p]);
   const lidas = useMemo(() => [-1, 0, 1].flatMap((n) => semanas[semanaVizinha(segunda, n)]?.linhas ?? []), [semanas, segunda]);
@@ -524,7 +532,6 @@ export const PautaProposta = pecaNova('a Pauta proposta', function PautaProposta
               className="pauta-sanfona"
               escolher={(d) => irPara({ dia: d })}
               conta={(d) => {
-                // a mesma conta para todos os papéis, com as que estão para escalar
                 const n = claquetesDoDia(dados.linhas, d, true).length;
                 return { n, rotulo: claquetes(n) };
               }}
