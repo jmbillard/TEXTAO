@@ -1016,6 +1016,40 @@ async function aEdicaoDoFilme(navegador, s) {
 /** #518: os caminhos do filme na ficha. O automático segue a regra pelo título (mudar o título muda o caminho na hora);
     o Projeto e o Output à mão, cada um por si, não mudam com o título; apagar (o vazio, ou o "voltar ao automático")
     volta ao automático, com o desfazer. No computador e no celular, nos temas claro e escuro. */
+/** O `/Volumes/…` à mão no filme aparece, se copia e se edita como caminho de rede no Windows (o servidor do volume sai
+    dos outros caminhos conhecidos), e o de rede sai em `/Volumes/…` no Mac. Ver não muda o gravado. */
+async function oCaminhoDoFilmeNoSistema(navegador, s) {
+  const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA }, permissions: ['clipboard-read', 'clipboard-write'] });
+  const gravado = { projeto: '\\\\arte-ficticia\\ACERVO\\PROJETOS\\GELO', saida: '/Volumes/ACERVO/OUTPUT/GELO' };
+  assert.equal((await ctx.request.put(`${s.url}api/filmes/pastas/recGeloFic01`, { data: gravado })).status(), 200);
+  for (const [sistema, esperado] of [
+    ['win', { projeto: gravado.projeto, saida: '\\\\arte-ficticia\\ACERVO\\OUTPUT\\GELO' }],
+    ['mac', { projeto: '/Volumes/ACERVO/PROJETOS/GELO', saida: gravado.saida }],
+  ]) {
+    const p = await ctx.newPage();
+    await p.goto(`${s.url}?sistema=${sistema}#/filmes`);
+    await p.locator('.filmes-dias .poster-filme', { hasText: /Corrida n/ }).first().locator('.poster-filme-capa').click();
+    const painel = p.locator('.card-aberto');
+    await painel.locator('.ficha-filme').waitFor();
+    for (const qual of ['projeto', 'saida']) {
+      const caminho = painel.locator(`.caminhos-do-filme [data-caminho="${qual}"]`);
+      const texto = () => caminho.locator('.cdc-texto').getAttribute('aria-label');
+      for (let i = 0; i < 50 && (await texto()) !== esperado[qual]; i++) await p.waitForTimeout(100);
+      assert.equal(await texto(), esperado[qual], `${sistema}: o ${qual} na tela`);
+      await caminho.locator('.copiar-caminho-icone').click();
+      assert.equal(await p.evaluate(() => navigator.clipboard.readText()), esperado[qual], `${sistema}: o ${qual} copiado`);
+      await caminho.getByRole('button', { name: /^Editar o caminho/ }).click();
+      const campo = caminho.getByRole('combobox');
+      assert.equal(await campo.inputValue(), esperado[qual], `${sistema}: o campo do lápis`);
+      await campo.press('Enter');
+      await campo.waitFor({ state: 'detached' });
+    }
+    await p.close();
+  }
+  assert.deepEqual(s.db.prepare("SELECT projeto_a_mao AS projeto, saida_a_mao AS saida FROM filmes_pastas WHERE filme = 'recGeloFic01'").all().map((l) => ({ ...l })), [gravado], 'ver não muda o gravado');
+  await ctx.close();
+}
+
 async function osCaminhosDoFilme(navegador, s) {
   const REGRA = { projeto: 'R:\\FILMES\\_{letra}_\\{atracao} ({ano_producao})', saida: 'S:\\SAIDA\\_{letra}_\\{atracao} ({ano_producao})' };
   const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA } });
@@ -1186,7 +1220,10 @@ async function osCaminhosDoFilme(navegador, s) {
     // SO=soltar roda só o mesmo destaque de soltar na Fila e nos Filmes (#419)
     if (process.env.SO === 'soltar') return void (await oMesmoAvisoDeSoltar(navegador, s));
     // SO=caminhos roda só os caminhos do filme na ficha (#518)
-    if (process.env.SO === 'caminhos') return void (await osCaminhosDoFilme(navegador, s));
+    if (process.env.SO === 'caminhos') {
+      await osCaminhosDoFilme(navegador, s);
+      return void (await oCaminhoDoFilmeNoSistema(navegador, s));
+    }
     // SO=desligada roda só a aba desligada e a falha das prévias (#638)
     if (process.env.SO === 'desligada') return void (await aAbaDesligada(navegador, s));
     await noComputador(navegador, s);
@@ -1196,6 +1233,7 @@ async function osCaminhosDoFilme(navegador, s) {
     if (CAPTURAS) await gravarVideo(navegador, s);
     await aEdicaoDoFilme(navegador, s);
     await osCaminhosDoFilme(navegador, s);
+    await oCaminhoDoFilmeNoSistema(navegador, s);
     await aAbaDesligada(navegador, s);
     console.log('ok: a aba Filmes (#169), no computador e no celular');
   } finally {

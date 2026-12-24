@@ -614,6 +614,12 @@ export function SubpastasEditaveis({ subpastas, mostradas, gravar, voltar, refer
   );
 }
 
+/** As subpastas com a solta no sistema de quem vê, e o gravar que devolve como estava a que a pessoa não mexeu. */
+function subpastasNoSistema(gravadas: readonly SubpastaDaSaida[], noSistema: (c: string) => string) {
+  const subpastas = gravadas.map((s) => (s.solta ? { ...s, caminho: noSistema(s.caminho) } : s));
+  return { subpastas, comoGravadas: (l: readonly SubpastaDaSaida[]) => l.map((s) => gravadas[subpastas.indexOf(s)] ?? s) };
+}
+
 /**
  * Os caminhos do card aberto universal (#233), no sistema de quem vê: as bases da edição (a regra do #220, sem o
  * código das versões), o output (em destaque), as subpastas do output (#249) e o projeto (a pasta, sem o `.aep`, #349; sem
@@ -628,7 +634,7 @@ export function SubpastasEditaveis({ subpastas, mostradas, gravar, voltar, refer
  * metade: com `mudar`, o campo já aberto para digitar (o que se digita fica guardado como o ajuste); sem, só o rótulo,
  * com o copiar travado. Ligada a atração (ou com o filme), a regra preenche.
  */
-export function CaminhosDoCard({ praca, atracao, categoria, claquete, pastas, raizes, novo = false, projeto = true, ajuste = null, mudar, referencias = [] }: { praca: string; atracao: string; categoria?: string; claquete: string; pastas: PastasDaAtracao | null; raizes: PastasDaAtracao; novo?: boolean; projeto?: boolean; ajuste?: AjusteDosCaminhos | null; mudar?: (qual: QualCaminho, valor: string | SubpastaDaSaida[] | null) => Gravou; referencias?: readonly string[] }) {
+export function CaminhosDoCard({ praca, atracao, categoria, claquete, pastas, raizes, novo = false, projeto = true, ajuste = null, mudar, referencias = [], caminhosDeRede = [] }: { caminhosDeRede?: readonly string[]; praca: string; atracao: string; categoria?: string; claquete: string; pastas: PastasDaAtracao | null; raizes: PastasDaAtracao; novo?: boolean; projeto?: boolean; ajuste?: AjusteDosCaminhos | null; mudar?: (qual: QualCaminho, valor: string | SubpastaDaSaida[] | null) => Gravou; referencias?: readonly string[] }) {
   const sistema = SISTEMA_DE_QUEM_VE;
   // #260: a categoria vem do cadastro pelo servidor (a leitura do card); o vocabulário da tela só quando ela não veio
   const tipo = categoria || categoriaDaAtracao(atracao);
@@ -639,11 +645,14 @@ export function CaminhosDoCard({ praca, atracao, categoria, claquete, pastas, ra
   // #304: de onde vêm o output, o projeto e as subpastas (o "voltar ao do filme" no card do filme); as bases são da regra
   const de: OrigemDasPastas = doFilme ? 'filme' : 'atração';
   const semPasta = (pasta: 'saida' | 'projeto') => ((atracao || doFilme) && !daAtracao?.[pasta] && !ajustado(pasta) ? { de, pasta: pasta === 'saida' ? 'pasta de output' : 'pasta de projeto' } : undefined);
-  const c = caminhosDoCard({ claquete, pastas: daAtracao, raizes, sistema, contexto: { atracao, tipo, praca }, ajuste });
+  const c = caminhosDoCard({ claquete, pastas: daAtracao, raizes, sistema, contexto: { atracao, tipo, praca }, ajuste, caminhosDeRede });
+  // o que se edita e o que se sugere também saem no sistema de quem vê
+  const { noSistema } = caminhosNoSistema(caminhosDeRede, sistema);
+  const conhecidas = referencias.map(noSistema);
   const ajustado = (q: QualCaminho) => c.ajustados.includes(q);
-  const editar = (q: Exclude<QualCaminho, 'subpastas'>, padrao: string): EditarOCaminho | undefined => (mudar ? { valor: ajuste?.[q] ?? padrao, gravar: (v) => mudar(q, v), referencias, contexto } : undefined);
+  const editar = (q: Exclude<QualCaminho, 'subpastas'>, padrao: string): EditarOCaminho | undefined => (mudar ? { valor: noSistema(ajuste?.[q] ?? padrao), gravar: (v) => mudar(q, v), referencias: conhecidas, contexto } : undefined);
   const voltar = (q: QualCaminho) => (mudar && ajustado(q) ? () => void mudar(q, null) : undefined);
-  const subpastas = ajuste?.subpastas ?? daAtracao?.subpastas ?? [];
+  const { subpastas, comoGravadas } = subpastasNoSistema(ajuste?.subpastas ?? daAtracao?.subpastas ?? [], noSistema);
   // #294: sem atração e sem filme, os caminhos sem nada digitado ficam vazios (nada de lacuna nem de caminho pela metade)
   const vazios = caminhosVazios({ atracao, pastas, ajuste });
   const vazio = (q: Exclude<QualCaminho, 'subpastas'>) => vazios.includes(q);
@@ -655,7 +664,7 @@ export function CaminhosDoCard({ praca, atracao, categoria, claquete, pastas, ra
       <CaminhoEmPartes tipo="saida" rotulo="Output" partes={c.saida.partes} texto={c.saida.texto} sistema={c.saida.sistema} ordem={1} novo={novo} vazio={vazio('saida')} semPasta={semPasta('saida')} editar={editar('saida', daAtracao?.saida ?? '')} ajustado={ajustado('saida')} voltar={voltar('saida')} de={de} mais={mudar ? { nome: 'Incluir uma subpasta do output (só neste card)', abrir: () => setNovaSubpasta(true) } : undefined} />
       {(c.subpastas.length > 0 || novaSubpasta || ajustado('subpastas')) && (
         <div className="cdc-subpastas-bloco">
-          <SubpastasEditaveis titulo={<span className="cda-rotulo cdc-subpastas-titulo">Subpastas do output</span>} subpastas={subpastas} mostradas={c.subpastas} gravar={mudar ? (l) => mudar('subpastas', l) : undefined} voltar={voltar('subpastas')} referencias={referenciasSobABase(c.saida.texto, referencias)} contexto={contexto} de={de} incluir={{ aberto: novaSubpasta, fechar: () => setNovaSubpasta(false) }} />
+          <SubpastasEditaveis titulo={<span className="cda-rotulo cdc-subpastas-titulo">Subpastas do output</span>} subpastas={subpastas} mostradas={c.subpastas} gravar={mudar ? (l) => mudar('subpastas', comoGravadas(l)) : undefined} voltar={voltar('subpastas')} referencias={referenciasSobABase(c.saida.texto, conhecidas)} contexto={contexto} de={de} incluir={{ aberto: novaSubpasta, fechar: () => setNovaSubpasta(false) }} />
         </div>
       )}
       {projeto && <CaminhoEmPartes tipo="projeto" rotulo="Projeto" partes={c.projeto.partes} texto={c.projeto.texto} sistema={c.projeto.sistema} ordem={2 + c.subpastas.length} novo={novo} vazio={vazio('projeto')} semPasta={semPasta('projeto')} editar={editar('projeto', daAtracao?.projeto ?? '')} ajustado={ajustado('projeto')} voltar={voltar('projeto')} de={de} />}
@@ -676,8 +685,7 @@ export function CaminhosDoCard({ praca, atracao, categoria, claquete, pastas, ra
 export function CaminhosDaAtracao({ pastas, conhecidos, contexto, editar = {}, mudarSubpastas }: { pastas: PastasDaAtracao; conhecidos: readonly string[]; contexto: ContextoDosTokens; editar?: Partial<Record<'saida' | 'projeto', Omit<EditarOCaminho, 'contexto'>>>; mudarSubpastas?: (l: SubpastaDaSaida[]) => Gravou }) {
   const { noSistema } = useMemo(() => caminhosNoSistema(conhecidos, SISTEMA_DE_QUEM_VE), [conhecidos]);
   const [novaSubpasta, setNovaSubpasta] = useState(false);
-  const gravadas = pastas.subpastas ?? [];
-  const subpastas = gravadas.map((s) => (s.solta ? { ...s, caminho: noSistema(s.caminho) } : s));
+  const { subpastas, comoGravadas } = subpastasNoSistema(pastas.subpastas ?? [], noSistema);
   const c = caminhosDoCard({ claquete: contexto.claquete ?? '', pastas: { saida: noSistema(pastas.saida), projeto: noSistema(pastas.projeto), subpastas }, raizes: { saida: '', projeto: '' }, sistema: SISTEMA_DE_QUEM_VE, contexto });
   const daPasta = (qual: 'saida' | 'projeto') => {
     const e = editar[qual];
@@ -698,8 +706,7 @@ export function CaminhosDaAtracao({ pastas, conhecidos, contexto, editar = {}, m
           <SubpastasEditaveis
             subpastas={subpastas}
             mostradas={c.subpastas}
-            // as que a pessoa não mexeu se gravam como estavam no cadastro
-            gravar={mudarSubpastas && ((l) => mudarSubpastas(l.map((s) => gravadas[subpastas.indexOf(s)] ?? s)))}
+            gravar={mudarSubpastas && ((l) => mudarSubpastas(comoGravadas(l)))}
             referencias={referenciasSobABase(c.saida.texto, conhecidos.map(noSistema))}
             contexto={contexto}
             incluir={{ aberto: novaSubpasta, fechar: () => setNovaSubpasta(false) }}
@@ -723,8 +730,9 @@ const SEM_PASTA_DO_FILME: Record<QualCaminhoDoFilme, string> = { projeto: 'pasta
  * Sem caminho, o aviso com o link para a regra (Configuração › Filmes). Com `toqueNoCelular`, os ícones e o "voltar"
  * ganham 44 px de toque no celular, sem mudar a altura da linha.
  */
-export function CaminhosDoFilme({ caminhos, mudar, contexto = {}, referencias = [], toqueNoCelular = false }: { caminhos: CaminhosDeUmFilme; mudar?: (qual: QualCaminhoDoFilme, valor: string) => Gravou; contexto?: ContextoDosTokens; referencias?: readonly string[]; toqueNoCelular?: boolean }) {
-  const c = caminhosDoCard({ claquete: '', pastas: { projeto: caminhos.projeto.caminho, saida: caminhos.saida.caminho, doFilme: true }, raizes: { saida: '', projeto: '' }, sistema: SISTEMA_DE_QUEM_VE, contexto });
+export function CaminhosDoFilme({ caminhos, mudar, contexto = {}, referencias = [], toqueNoCelular = false, caminhosDeRede = [] }: { caminhosDeRede?: readonly string[]; caminhos: CaminhosDeUmFilme; mudar?: (qual: QualCaminhoDoFilme, valor: string) => Gravou; contexto?: ContextoDosTokens; referencias?: readonly string[]; toqueNoCelular?: boolean }) {
+  const c = caminhosDoCard({ claquete: '', pastas: { projeto: caminhos.projeto.caminho, saida: caminhos.saida.caminho, doFilme: true }, raizes: { saida: '', projeto: '' }, sistema: SISTEMA_DE_QUEM_VE, contexto, caminhosDeRede });
+  const { noSistema } = caminhosNoSistema(caminhosDeRede, SISTEMA_DE_QUEM_VE);
   const um = (qual: QualCaminhoDoFilme, ordem: number) => {
     const { caminho, aMao, tituloAntigo } = caminhos[qual];
     return (
@@ -739,7 +747,7 @@ export function CaminhosDoFilme({ caminhos, mudar, contexto = {}, referencias = 
         novo={false}
         onde="neste filme"
         semPasta={caminho ? undefined : { de: 'filme', pasta: SEM_PASTA_DO_FILME[qual] }}
-        editar={mudar ? { valor: aMao ?? caminho, gravar: (v) => mudar(qual, v), referencias, contexto } : undefined}
+        editar={mudar ? { valor: noSistema(aMao ?? caminho), gravar: (v) => mudar(qual, v), referencias: referencias.map(noSistema), contexto } : undefined}
         ajustado={!!aMao}
         voltar={mudar && aMao ? () => void mudar(qual, '') : undefined}
         de="regra"

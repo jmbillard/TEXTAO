@@ -156,6 +156,7 @@ import { chaveDoRascunho, criarPedidoAvulso } from './pedido-avulso.mjs';
 import { SEM_PERMISSAO_DA_PRIORIDADE, criarPrioridade } from './prioridade.mjs';
 import { CHAVE_DOS_FILTROS, recusaDosFiltros } from '../src/modelo/filmesEVts.ts';
 import { CHAVE_DAS_SECOES, recusaDasSecoesDoCard } from '../src/modelo/secoesDoCard.ts';
+import { redesConhecidas } from '../src/modelo/caminhosDaArte.ts';
 import { caminhosDigitados, caminhosDoCard, lerAjusteDosCaminhos, pastasDaAtracao, raizesDasPastas } from '../src/modelo/caminhosDoCard.ts';
 import { CHAVE_DA_VISAO, recusaDaVisao } from '../src/modelo/visoesDasProducoes.ts';
 import { CHAVE_DO_GANTT, recusaDoGantt } from '../src/modelo/ganttDaCampanha.ts';
@@ -669,6 +670,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     return daAtracao ? pastasDoCard(daAtracao) : null;
   };
+  /** As redes das pastas (`\\servidor\volume`), para o `/Volumes/…` sair no Windows: as das atrações e, no volume que
+      nenhuma usa, as dos projetos do Padeiro, as digitadas nos cards e as dos filmes. */
+  const redesDasPastas = async (cadastro) =>
+    redesConhecidas(
+      cadastro.map((a) => Object.values(a.caminhos ?? {})),
+      [...(await geracao.caminhosDaArte.pastasConhecidas()), ...caminhosDosCardsEDosFilmes()],
+    );
   /**
    * #458: os caminhos do card como texto, só para a busca da lupa achar o card por um pedaço deles (as bases, o output da
    * arte, as subpastas e o projeto, no Windows e no Mac): a mesma regra do card aberto (`caminhosDoCard`), pelas pastas
@@ -678,6 +686,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const raizes = raizesDasPastas(cadastro.map((a) => pastasDaAtracao(a.caminhos ?? {})));
     const daAtracaoDe = new Map(cadastro.map((a) => [nomeComparavel(a.nome), a]));
     const lidas = producoes.dasVarias(cards.map((c) => c.id));
+    const caminhosDeRede = await redesDasPastas(cadastro);
     return Promise.all(
       cards.map(async (c) => {
         try {
@@ -687,7 +696,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           const ajuste = producao?.caminhosAMao ?? null;
           const textos = new Set();
           for (const sistema of ['win', 'mac']) {
-            const r = caminhosDoCard({ claquete: c.claquete ?? '', pastas, raizes, sistema, contexto: { atracao: c.atracao ?? '', tipo: daAtracao?.categoria ?? '', praca: c.praca ?? '' }, ajuste });
+            const r = caminhosDoCard({ claquete: c.claquete ?? '', pastas, raizes, sistema, contexto: { atracao: c.atracao ?? '', tipo: daAtracao?.categoria ?? '', praca: c.praca ?? '' }, ajuste, caminhosDeRede });
             for (const k of [r.bases, r.saida, r.projeto, ...r.subpastas.map((s) => s.caminho)]) {
               // só o caminho inteiro: a pasta pela metade (a raiz e o "atração" que falta) é de todos e não acha ninguém
               if (k.completo && k.texto) textos.add(k.texto);
@@ -7242,6 +7251,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const atracaoDaClaquete = (claquete) => atracaoPelaClaquete(claquete, programas, pracas);
       const cadastro = await atracoesDoCadastro();
       const raizes = raizesDasPastas(cadastro.map((a) => pastasDaAtracao(a.caminhos ?? {})));
+      const caminhosDeRede = await redesDasPastas(cadastro);
       const escreve = pode(eu, 'escrever');
       // a Minha escala (#320): a semana e os próximos plantões, da escala da arte e da edição; sem escala, nada
       const comEscala = await minhaEscalaNoHoje(eu, editor).catch((e) => (console.error('[inicio] a minha escala:', e.message), null));
@@ -7260,7 +7270,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // #636: o Chegou também vem pela permissão; sem o nome de designer (a Designer recém-chegada, o "ver como"), a
       // Entrada sem designer nas praças em que a pessoa pega, nunca um "nada" que não contou
       const atribuiArte = pode(eu, 'producoes');
-      if (!atribuiArte && !editor && !escreve && !montaAPauta && !veAusencias) return json(res, 200, await comOsCaminhosNoHoje({ voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, mudou: [], pessoas: await pessoasDosCards(), ...escalaNoHoje, ...doBlocoPendencias, ...noAr }, cadastro));
+      if (!atribuiArte && !editor && !escreve && !montaAPauta && !veAusencias) return json(res, 200, await comOsCaminhosNoHoje({ voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, caminhosDeRede, mudou: [], pessoas: await pessoasDosCards(), ...escalaNoHoje, ...doBlocoPendencias, ...noAr }, cadastro));
       /** O que o caminho do output pede (o copiar dos itens do Designer e do Editor): as pastas, a categoria e o ajuste. */
       const caminhosDe = async (c) => {
         const daAtracao = c.atracao ? cadastro.find((a) => nomeComparavel(a.nome) === nomeComparavel(c.atracao)) : null;
@@ -7300,7 +7310,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const mudou = cardsQueMudaram(mudancas, { abertos, eu: { email: eu.email, nomes: [designer ?? '', editor ?? '', eu.nome ?? ''] } });
       // o Para aprovar (#425): os roteiros em aprovação, para quem aprova
       const aprovar = pode(eu, 'aprovar-roteiro') ? { paraAprovar: paraAprovarNoHoje(eu) } : {};
-      return json(res, 200, await comOsCaminhosNoHoje({ voce: { designer, editor }, meus, chegou, extras, raizes, mudou, pessoas: await pessoasDosCards(), ...aprovar, ...(daPauta ? { pauta: daPauta } : {}), ...(roteiros ? { roteiros } : {}), ...(coordena ?? {}), ...(daEdicao ?? {}), ...escalaNoHoje, ...doBlocoPendencias }, cadastro));
+      return json(res, 200, await comOsCaminhosNoHoje({ voce: { designer, editor }, meus, chegou, extras, raizes, caminhosDeRede, mudou, pessoas: await pessoasDosCards(), ...aprovar, ...(daPauta ? { pauta: daPauta } : {}), ...(roteiros ? { roteiros } : {}), ...(coordena ?? {}), ...(daEdicao ?? {}), ...escalaNoHoje, ...doBlocoPendencias }, cadastro));
     }
     if (caminho === '/api/producoes/busca') {
       // a busca da tela de produções (#161): para qualquer pessoa logada, ?q=<termo>&pagina=<n, de 0>, no histórico
@@ -8237,6 +8247,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         pastas: daAtracao ? pastasDoCard(daAtracao) : null,
         categoria: daAtracao?.categoria ?? '',
         raizes: raizesDasPastas(cadastro.map((a) => pastasDaAtracao(a.caminhos ?? {}))),
+        caminhosDeRede: await redesDasPastas(cadastro),
         pessoas: await pessoasDosCards(),
       });
     }
@@ -8953,7 +8964,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         console.log(`[filmes] ${eu.email} ligou a exibição ${id} ao filme ${r.filme.id} (antes ${r.antes || 'nenhum'})`);
         return json(res, 200, r);
       }
-      if (metodo === 'GET') return json(res, 200, await edicao.ler(id));
+      if (metodo === 'GET') return json(res, 200, { ...(await edicao.ler(id)), caminhosDeRede: await redesDasPastas(await atracoesDoCadastro()) });
       if (poster === '/poster') {
         const corpo = (await lerCorpo(req, 8 * 1024 * 1024, 'Pôster')) ?? {};
         const dados = typeof corpo.dados === 'string' ? Buffer.from(corpo.dados, 'base64') : Buffer.alloc(0);
@@ -9240,6 +9251,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       ...(naTela ? { card: naTela } : {}),
       pastas,
       raizes,
+      caminhosDeRede: await redesDasPastas(cadastro),
       // a categoria da atração no cadastro (#260: o {categoria} das bases); '' sem atração ou sem categoria
       categoria: daAtracao?.categoria ?? '',
       // os caminhos ajustados à mão neste card (#249): valem sobre os da atração; null sem ajuste

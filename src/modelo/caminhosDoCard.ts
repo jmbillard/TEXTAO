@@ -3,7 +3,8 @@
    TEABLE_CAMPOS_CAMINHO que começam com output e projeto). O projeto é a pasta de projetos da atração, sem o nome do
    arquivo (#349: nada de `.aep`). Sem atração (ou sem a pasta), o pedaço que falta aparece marcado ("atração"),
    depois da raiz conhecida (a pasta de cima mais comum entre as atrações), e o caminho não se copia.
-   O caminho aparece no sistema de quem vê (o Windows sem saber); a pasta que só existe no outro fica nele.
+   O caminho aparece no sistema de quem vê (o Windows sem saber); a pasta que só existe no outro fica nele. O
+   `/Volumes/…` ganha no Windows o servidor do volume pelas redes conhecidas (`redesConhecidas`).
    Desde o #249, o output tem uma base (a pasta) e, embaixo, subpastas com rótulo (SERVIÇO, CRÉDITOS…) ou
    outputs soltos (um caminho inteiro, com o rótulo); as subpastas vêm da atração, como padrão. E os caminhos do card se
    ajustam à mão, só naquele card: o **ajuste** (a exceção guardada na Produção) vale sobre o da atração, um caminho por
@@ -11,7 +12,7 @@
    Regra pura, sem rede; só sintaxe que o Node apaga (o servidor usa as pastas e as raízes). */
 
 import { baseDaEdicao } from './basesDaEdicao.ts';
-import { nosDoisSistemas, pastaDoProjeto } from './caminhosDaArte.ts';
+import { nosDoisSistemas, pastaDoProjeto, servidoresDosCaminhos } from './caminhosDaArte.ts';
 import { nomeSemOCodigo } from './versoesDoRoteiro.ts';
 import { preencherTokens, temTokens, type ContextoDosTokens } from './tokensDoCaminho.ts';
 
@@ -105,8 +106,8 @@ export function raizesDasPastas(lista: readonly PastasDaAtracao[]): PastasDaAtra
 }
 
 /** O caminho em partes, no sistema: a raiz (o servidor e o volume, ou o volume montado, ou a letra do disco) numa só. */
-function emPartes(caminho: string, sistema: Sistema): { partes: string[]; sep: string; sistema: Sistema } | null {
-  const nos = nosDoisSistemas(caminho);
+function emPartes(caminho: string, sistema: Sistema, servidores: Record<string, string>): { partes: string[]; sep: string; sistema: Sistema } | null {
+  const nos = nosDoisSistemas(caminho, servidores);
   if (!nos) return null;
   const s: Sistema = nos[sistema] ? sistema : sistema === 'win' ? 'mac' : 'win';
   const texto = nos[s];
@@ -120,9 +121,9 @@ function emPartes(caminho: string, sistema: Sistema): { partes: string[]; sep: s
   return { partes: [m ? m[1] : '', ...(m ? m[2] : texto).split('\\').filter(Boolean)].filter(Boolean), sep: '\\', sistema: s };
 }
 
-function caminho(pastaDaAtracao: string, raiz: string, arquivo: string, sistema: Sistema, contexto: ContextoDosTokens): CaminhoDoCard {
+function caminho(pastaDaAtracao: string, raiz: string, arquivo: string, sistema: Sistema, contexto: ContextoDosTokens, servidores: Record<string, string>): CaminhoDoCard {
   // os tokens (#244) trocados pela atração aberta; o que não se sabe fica tracejado e o caminho não se copia
-  const cheio = pastaDaAtracao && emPartes(preencherTokens(pastaDaAtracao, contexto), sistema);
+  const cheio = pastaDaAtracao && emPartes(preencherTokens(pastaDaAtracao, contexto), sistema, servidores);
   if (cheio) {
     const partes = [...cheio.partes, ...(arquivo ? [arquivo] : [])];
     const completo = !partes.some(temTokens);
@@ -133,15 +134,15 @@ function caminho(pastaDaAtracao: string, raiz: string, arquivo: string, sistema:
       sistema: cheio.sistema,
     };
   }
-  const deCima = raiz ? emPartes(raiz, sistema) : null;
+  const deCima = raiz ? emPartes(raiz, sistema, servidores) : null;
   return { partes: [...(deCima?.partes ?? []).map((texto) => ({ texto })), { texto: 'atração', falta: true }], completo: false, texto: '', sistema: deCima?.sistema ?? sistema };
 }
 
 const ABSOLUTO = /^(\\\\|\/|[A-Za-z]:)/;
 
 /** As bases do card: a regra das bases (#220) ou a ajustada (a regra com os tokens, ou um caminho inteiro). */
-function basesDoCard(claquete: string, regra: string | undefined, sistema: Sistema, ctx: ContextoDosTokens): CaminhoDoCard {
-  if (regra && ABSOLUTO.test(regra)) return caminho(regra, '', '', sistema, { ...ctx, claquete: nomeSemOCodigo(claquete) });
+function basesDoCard(claquete: string, regra: string | undefined, sistema: Sistema, ctx: ContextoDosTokens, servidores: Record<string, string>): CaminhoDoCard {
+  if (regra && ABSOLUTO.test(regra)) return caminho(regra, '', '', sistema, { ...ctx, claquete: nomeSemOCodigo(claquete) }, servidores);
   const b = baseDaEdicao({ praca: ctx.praca ?? '', atracao: ctx.atracao ?? '', categoria: ctx.tipo ?? '', claquete, agora: ctx.agora, ...(regra ? { regra } : {}) });
   const partes: ParteDoCaminho[] = b.partes.map((p) => (p.falta ? { texto: p.texto === 'CATEGORIA?' ? 'categoria' : 'atração', falta: true } : p.claquete ? { texto: p.texto, fim: true } : { texto: p.texto }));
   if (partes.length && !partes.some((p) => p.fim || p.falta)) partes[partes.length - 1] = { ...partes[partes.length - 1], fim: true };
@@ -159,17 +160,18 @@ export interface SubpastaDoCard {
     atração (null sem atração) e pelo ajuste à mão deste card (que vale sobre elas), no sistema de quem vê, com os
     tokens (#244) já trocados pelo contexto (a atração, a categoria, a praça; a claquete entra sozinha). `ajustados`
     diz quais vêm do ajuste. */
-export function caminhosDoCard({ claquete, pastas, raizes, sistema, contexto = {}, ajuste = null }: { claquete: string; pastas: PastasDaAtracao | null; raizes: PastasDaAtracao; sistema: Sistema; contexto?: ContextoDosTokens; ajuste?: AjusteDosCaminhos | null }) {
+export function caminhosDoCard({ claquete, pastas, raizes, sistema, contexto = {}, ajuste = null, caminhosDeRede = [] }: { claquete: string; pastas: PastasDaAtracao | null; raizes: PastasDaAtracao; sistema: Sistema; contexto?: ContextoDosTokens; ajuste?: AjusteDosCaminhos | null; /** as `redesConhecidas`, para o `/Volumes/…` no Windows */ caminhosDeRede?: readonly string[] }) {
+  const servidores = servidoresDosCaminhos(caminhosDeRede);
   const ctx = { claquete, ...contexto };
   const saida = ajuste?.saida ?? pastas?.saida ?? '';
   const projeto = ajuste?.projeto ?? pastas?.projeto ?? '';
   const subpastas = ajuste?.subpastas ?? pastas?.subpastas ?? [];
   return {
-    bases: basesDoCard(claquete, ajuste?.bases, sistema, ctx),
-    saida: caminho(saida, raizes.saida, '', sistema, ctx),
-    subpastas: subpastas.map((s): SubpastaDoCard => ({ rotulo: s.rotulo, ...(s.solta ? { solta: true as const } : {}), caminho: caminho(s.solta ? s.caminho : juntarNaBase(saida, s.caminho), s.solta ? '' : raizes.saida, '', sistema, ctx) })),
+    bases: basesDoCard(claquete, ajuste?.bases, sistema, ctx, servidores),
+    saida: caminho(saida, raizes.saida, '', sistema, ctx, servidores),
+    subpastas: subpastas.map((s): SubpastaDoCard => ({ rotulo: s.rotulo, ...(s.solta ? { solta: true as const } : {}), caminho: caminho(s.solta ? s.caminho : juntarNaBase(saida, s.caminho), s.solta ? '' : raizes.saida, '', sistema, ctx, servidores) })),
     // #312, #349: o projeto é a pasta, sem o .aep da claquete (o do filme, a pasta dele, igual à da ficha)
-    projeto: caminho(pastaDoProjeto(projeto), raizes.projeto, '', sistema, ctx),
+    projeto: caminho(pastaDoProjeto(projeto), raizes.projeto, '', sistema, ctx, servidores),
     ajustados: CAMINHOS_DO_AJUSTE.filter((q) => ajuste?.[q] !== undefined),
   };
 }

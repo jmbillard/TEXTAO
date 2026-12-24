@@ -1099,6 +1099,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           claquete={card.claquete}
           pastas={lida?.pastas ?? null}
           raizes={lida?.raizes ?? { saida: '', projeto: '' }}
+          caminhosDeRede={lida?.caminhosDeRede}
           novo={caminhosNovos}
           projeto={daArte}
           ajuste={lida?.ajusteDosCaminhos ?? null}
