@@ -5,7 +5,7 @@ import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { CaixinhaDoDesfazer, useDesfazerAdiado } from './desfazer';
 import { Icone } from './icones';
 import { AbaDaLista, BolinhaDeAviso, BotaoDeIncluir, Interruptor, NadaNaBusca } from './pecas';
-import { casaComABusca, plural } from './pecasDaConfiguracao';
+import { SecaoDaConfiguracao, casaComABusca, plural } from './pecasDaConfiguracao';
 import { Vagas } from './vagas';
 
 /* Os papéis na Configuração (#203), em tabela (#219): os papéis nas colunas e as permissões nas linhas, agrupadas por
@@ -14,13 +14,15 @@ import { Vagas } from './vagas';
    Editor" à mão quando vem do papel de base (#215: muda lá, ou troque a base); o Administrador e o Convidado, travados
    no que não muda; o que misturaria o Redator com o Editor ou o Designer (#326) fica travado, com o motivo, e o papel
    que já mistura (o conflito de antes) diz "junta Redator e Editor" na cabeça. No cabeçalho de cada papel: o nome (o lápis renomeia), quantas pessoas, a base (o balão da base,
-   o mesmo do papel das Pessoas) e o apagar (com a caixinha do desfazer); "+ Novo papel" fica em cima, à direita.
+   o mesmo do papel das Pessoas) e o apagar (com a caixinha do desfazer); "+ Novo papel" fica na ponta da cabeça do cartão.
    A cabeça é de três linhas da tabela (#303), para ficarem no mesmo nível em todas as colunas: o nome (que quebra,
    alinhado pelo pé), quantas pessoas e a base (ou a nota, que quebra dentro da coluna), com o apagar. A tabela rola
    para o lado num filho de dentro da caixa (o rolo), recuado do raio de baixo, com a coluna das permissões parada. No celular, só consulta, e um papel por vez: as abas (a `AbaDaLista`) escolhem qual. A lupa do topo filtra as
    permissões. Embaixo das permissões, as marcas "Bate ponto" (#383) e "Faz plantão" (#394), no mesmo interruptor: são
    do próprio papel (não vêm da base) e mudam a escala da arte de quem o tem (sem ponto, só os dias; sem plantão, a
    escala não oferece o plantão). */
+
+const AJUDA_DOS_PAPEIS = 'O que cada papel pode. O papel com base tem tudo o que a base tem, e o que vem dela muda lá.';
 
 /** As marcas do papel na escala da arte, nas linhas de baixo da tabela: "Bate ponto" (#383) e, ao lado, "Faz plantão"
     (#394). Não são permissões: dizem como a escala conta o dia e se oferece o plantão. Nascem ligadas. */
@@ -200,7 +202,16 @@ export function TabelaDosPapeis({ papeis, podeMudar, celular, busca, mudou, avis
   // no celular: um papel por vez, escolhido nas abas
   const papelDoCelular = visiveis.find((p) => p.id === noCelular) ?? visiveis[0];
   return (
-    <section className="cfg-secao cfg-papeis" aria-label="Papéis" data-secao="papeis">
+    <SecaoDaConfiguracao
+      id="cfg-papeis"
+      className="cfg-papeis"
+      icone="cadeado"
+      titulo="Papéis"
+      conta={{ n: visiveis.length, rotulo: plural(visiveis.length, 'papel', 'papéis') }}
+      ajuda={AJUDA_DOS_PAPEIS}
+      mudaNoComputador
+      extra={novoPapel}
+    >
       {celular ? (
         <>
           <div className="abas-cad cfg-abas-papeis" role="tablist" aria-label="Papéis">
@@ -209,7 +220,7 @@ export function TabelaDosPapeis({ papeis, podeMudar, celular, busca, mudou, avis
             </Vagas>
           </div>
           {papelDoCelular && (
-            <div className="cfg-papel cfg-secao-corpo" key={papelDoCelular.id} data-papel={papelDoCelular.id}>
+            <div className="cfg-papel" key={papelDoCelular.id} data-papel={papelDoCelular.id}>
               <header className="cfg-papel-topo">
                 <h3>{papelDoCelular.nome}</h3>
                 <span className="cfg-papel-conta">{SEM_BASE[papelDoCelular.id] ?? (papelDoCelular.herda ? `tudo do ${nomeDoPapel(papeis, papelDoCelular.herda)}, e mais:` : 'sem base')}</span>
@@ -245,7 +256,6 @@ export function TabelaDosPapeis({ papeis, podeMudar, celular, busca, mudou, avis
         </>
       ) : (
         <>
-          {podeMudar && <div className="cfg-papeis-topo">{novoPapel}</div>}
           <div className="cfg-matriz-caixa">
             <div className="cfg-matriz-rolo">
               <table className="cfg-matriz" aria-label="Os papéis e o que cada um pode">
@@ -375,6 +385,6 @@ export function TabelaDosPapeis({ papeis, podeMudar, celular, busca, mudou, avis
         />
       )}
       <CaixinhaDoDesfazer caixinha={desfazer} />
-    </section>
+    </SecaoDaConfiguracao>
   );
 }

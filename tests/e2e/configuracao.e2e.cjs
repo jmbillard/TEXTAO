@@ -1538,6 +1538,13 @@ async function conexoes(navegador, url, app, teable, tema) {
   assert.deepEqual(await textos(p.locator(`${CONEXOES} .cfg-tudo-l`, { hasText: 'Produção da arte' }).locator('> span')), ['Produção da arte', 'arte_producao_x7', 'achada pelo nome']);
   assert.deepEqual(await textos(p.locator(`${CONEXOES} .cfg-tudo-l`, { hasText: /^\s*Designers/ }).locator('> span')), ['Designers', 'designers_x6', 'achada pelo nome']);
   await semRolagemDeLado(p, `conexões ${nome}, aberta`);
+  // o mesmo cartão das outras seções, com a cabeça que recolhe o corpo
+  assert.equal(await p.locator(`${CONEXOES}.cartao-do-grupo > .hoje-bloco-cabeca`).count(), 1, 'as Conexões num cartão');
+  await p.locator(`${CONEXOES} .prod-grupo-chev`).click();
+  await p.locator(`${CONEXOES}[data-recolhido]`).waitFor();
+  await p.locator(`${CONEXOES} .cfg-con-l`).first().waitFor({ state: 'hidden' });
+  await p.locator(`${CONEXOES} .prod-grupo-chev`).click();
+  await p.locator(`${CONEXOES} .cfg-con-l`).first().waitFor();
   await capturar(p, `41-conexoes-aberta-${nome}`);
 
   // trocar o quadro: escolher o novo e digitar o nome dele; o nome errado não deixa

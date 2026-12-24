@@ -10,9 +10,6 @@
 
 /* ---------- a seção ---------- */
 .cfg-secao { margin-bottom: 16px; }
-.cfg-secao-topo { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.cfg-secao-topo h2 { font: 400 26px/1.1 var(--serifa); margin: 0; color: var(--tinta); }
-.cfg-secao-topo .espaco { flex: 1; }
 .cfg-estado { display: inline-flex; align-items: center; gap: 8px; font: 400 15px var(--sans); color: var(--tinta2); }
 .cfg-estado::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: none; }
 .cfg-estado.tem::before { background: var(--ultra); }
@@ -175,8 +172,6 @@ h3.cfg-modal-rotulo { margin: 22px 0 6px; }
   .cfg { padding-top: 18px; padding-bottom: 60px; }
   .cfg-cabeca { margin-bottom: 20px; }
   .cfg-secao { padding: 16px 14px; border-radius: 14px; }
-  .cfg-secao-topo { gap: 8px; }
-  .cfg-secao-topo h2 { font-size: 23px; }
   .cfg-estado { font-size: 13.5px; order: 5; flex-basis: 100%; }
   .cfg-praca-linha { padding: 9px 10px; }
   .cfg-exemplo { white-space: normal; }
@@ -250,7 +245,6 @@ button.cfg-nome-da-praca:focus-visible { outline: 2px solid var(--ultra); outlin
 
 /* ---------- as Conexões (#76), recolhida no fim, e o aviso do topo ---------- */
 .cfg-aviso-topo { margin: 0 0 16px; }
-.cfg-conexoes .cfg-estado { font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
 .cfg-con-l { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 6px 0; }
 .cfg-con-l + .cfg-con-l { border-top: 1px solid var(--regua); padding-top: 12px; }
 .cfg-con-ico { width: 30px; height: 30px; border-radius: 9px; background: var(--neutro); display: grid; place-items: center; color: var(--tinta2); }
@@ -351,7 +345,7 @@ button.cfg-nome-da-praca:focus-visible { outline: 2px solid var(--ultra); outlin
 .cfg-port-lista small { font: 500 12.5px var(--sans); color: var(--tinta3); }
 
 /* ---------- os Papéis e as Pessoas (#203) ---------- */
-.cfg-abas-papeis { flex-wrap: wrap; row-gap: 4px; margin: -4px 0 2px; }
+.cfg-abas-papeis { flex-wrap: wrap; row-gap: 4px; margin: -4px 0 2px -10px; }
 .cfg-abas-papeis > .vaga-x { display: inline-flex; }
 .cfg-mais-papel, .cfg-mais-pessoa { font-size: 13.5px; white-space: nowrap; }
 .cfg-papel-novo, .cfg-papel-nome { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -381,9 +375,6 @@ button.cfg-nome-da-praca:focus-visible { outline: 2px solid var(--ultra); outlin
 .cfg-grupo b { font: 600 12px var(--mono); letter-spacing: 0; color: var(--ultra-tinta); }
 .cfg-aviso-pessoa { margin-left: 8px; vertical-align: 2px; }
 
-.cfg-lista-topo { display: flex; align-items: center; gap: 12px; min-height: 40px; }
-.cfg-lista-topo .cfg-grupo { margin: 0; flex: 1; }
-.cfg-lista-topo .espaco { flex: 1; }
 .cfg-papel-da-pessoa, .cfg-pracas-da-pessoa { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 11px; border: 0; border-radius: 99px; background: var(--neutro); color: var(--tinta); font: 600 12.5px var(--sans); white-space: nowrap; cursor: pointer; transition: background-color var(--rapido) var(--suave); }
 .cfg-papel-da-pessoa:hover:not(:disabled), .cfg-pracas-da-pessoa:hover:not(:disabled) { background: color-mix(in srgb, var(--neutro) 70%, var(--ultra) 14%); }
 .cfg-papel-da-pessoa:disabled, .cfg-pracas-da-pessoa:disabled { cursor: default; color: var(--tinta2); }
@@ -666,13 +657,12 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 .cfg-nova-pessoa-acoes { display: flex; justify-content: flex-end; align-items: center; gap: 14px; margin-top: 6px; }
 
 /* os papéis × as permissões: os papéis nas colunas, as permissões nas linhas, agrupadas por tema */
-.cfg-papeis { padding: 0; border: 0; background: none; }
-.cfg-matriz-caixa { background: var(--papel); border: 1px solid var(--regua); border-radius: 14px; overflow: hidden; padding-bottom: 14px; }
+.cfg-matriz-caixa { background: var(--cartao); border: 1px solid var(--regua); border-radius: 14px; overflow: hidden; padding-bottom: 14px; }
 /* a rolagem de lado num filho de dentro (#303): a barra fica acima do recuo de baixo da caixa, longe dos cantos */
 .cfg-matriz-rolo { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: var(--regua-forte) transparent; }
 .cfg-matriz { width: 100%; border-collapse: collapse; font: 400 13px var(--sans); }
 /* a cabeça em três linhas (#303): o nome (pelo pé), quantas pessoas e a base (ou a nota), no mesmo nível em todas as colunas */
-.cfg-matriz thead th, .cfg-matriz thead td { background: var(--papel); padding: 0 2px; font-weight: 400; text-align: center; }
+.cfg-matriz thead th, .cfg-matriz thead td { background: var(--cartao); padding: 0 2px; font-weight: 400; text-align: center; }
 .cfg-matriz thead tr:first-child > * { padding-top: 14px; vertical-align: bottom; }
 .cfg-matriz thead tr:last-child > * { padding-bottom: 10px; vertical-align: top; border-bottom: 1px solid var(--regua-forte); }
 /* 82px: "tudo do" cabe numa linha do seletor da base (o nome do papel de base vai na de baixo); com os 10 papéis
@@ -697,10 +687,9 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 .cfg-matriz-base:hover .cfg-apagar-papel, .cfg-matriz-base .cfg-apagar-papel:focus-visible { opacity: 1; }
 .cfg-matriz-papel .cfg-papel-nome input { width: 110px; height: 30px; font-size: 13px; }
 .cfg-matriz-papel .cfg-papel-nome .botao { height: 30px; font-size: 12.5px; }
-.cfg-papeis-topo { display: flex; justify-content: flex-end; align-items: center; min-height: 36px; margin: -46px 0 10px; }
 .cfg-papel-novo-acoes { display: flex; align-items: center; gap: 8px; }
 /* a coluna das permissões fica parada quando a tabela rola para o lado (no próprio contêiner) */
-.cfg-matriz-perm { text-align: left; min-width: 190px; max-width: 230px; position: sticky; left: 0; z-index: 1; background: var(--papel); }
+.cfg-matriz-perm { text-align: left; min-width: 190px; max-width: 230px; position: sticky; left: 0; z-index: 1; background: var(--cartao); }
 .cfg-matriz thead th.cfg-matriz-perm { z-index: 3; text-align: left; vertical-align: bottom; padding-bottom: 10px; border-bottom: 1px solid var(--regua-forte); }
 .cfg-matriz tbody th.cfg-matriz-perm { padding: 9px 12px 9px 18px; font-weight: 400; }
 .cfg-matriz thead th.cfg-matriz-perm { padding-left: 18px; }
@@ -708,7 +697,7 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 .cfg-matriz-perm small { display: block; font: 400 12px/1.35 var(--sans); color: var(--tinta3); }
 .cfg-matriz-tema th { position: sticky; left: 0; padding: 16px 18px 4px; text-align: left; font: 600 11px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta3); }
 .cfg-matriz tbody tr[data-permissao] > * { border-top: 1px solid var(--regua); }
-.cfg-matriz tbody tr[data-permissao]:hover > * { background: color-mix(in srgb, var(--neutro) 40%, var(--papel)); }
+.cfg-matriz tbody tr[data-permissao]:hover > * { background: color-mix(in srgb, var(--neutro) 40%, var(--cartao)); }
 .cfg-matriz td { text-align: center; padding: 4px; }
 /* a célula: o interruptor no meio, e o "do Editor" à mão embaixo */
 .cfg-cel { flex-direction: column; gap: 1px; padding: 6px; border-radius: 9px; justify-content: center; }
@@ -955,8 +944,8 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 .cfg-papel-mistura .bolinha-aviso { flex: none; position: relative; top: -1px; }
 
 /* ---------- a aba Cadastros das Pessoas (#423): designers, editores e redatores no cadastro do PROMeiro ---------- */
-.cfg-cadastros-aba { padding: 0; border: 0; background: none; display: flex; flex-direction: column; gap: 12px; }
-.cfg-cad-tipos { margin: 0; }
+.cfg-cadastros-aba > .cfg-secao-corpo { display: flex; flex-direction: column; gap: 12px; }
+.cfg-cad-tipos { margin: 0 0 0 -10px; }
 .cfg-tabela-cadastro { --colunas: minmax(170px, 1.2fr) minmax(170px, 1.2fr) minmax(150px, 1.4fr) 36px; }
 /* #432: com o Trello, a coluna do membro do quadro entre o e-mail e o ativo */
 .cfg-tabela-cadastro.com-trello { --colunas: minmax(140px, 1.1fr) minmax(140px, 1.1fr) minmax(130px, 1fr) minmax(90px, 0.8fr) 36px; }
@@ -1040,6 +1029,7 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 }
 
 /* nada de caixa dentro do cartão: as listas do grupo viram linhas com o fio */
+.cfg-secao.cfg-papeis .cfg-matriz-caixa { margin-inline: calc(-1 * var(--recuo-do-cartao)); }
 .cfg-secao .cfg-turnos, .cfg-secao .cfg-teams, .cfg-secao .cfg-pracas, .cfg-secao .cfg-checks { background: none; border: 0; border-radius: 0; }
 .cfg-secao .cfg-turnos .cfg-turno.cfg-turno { border-radius: 0; padding-inline: 0; }
 .cfg-secao .cfg-teams-h.cfg-teams-h, .cfg-secao .cfg-teams-w.cfg-teams-w, .cfg-secao .cfg-checks li { padding-inline: 0; }
@@ -1058,7 +1048,7 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 .cfg-secao .cfg-tudo-l { border-bottom: 1px solid var(--regua); padding: 9px 0; }
 .cfg-secao .cfg-tudo-l:last-child { border-bottom: 0; }
 .cfg-secao .cfg-escala-arte table, .cfg-secao .cfg-arte-grade, .cfg-escala-arte .cfg-arte-grade, .cfg-escala-arte table { background: none; border: 0; border-radius: 0; }
-.cfg-secao .cfg-papeis .cfg-papel.cfg-papel { box-shadow: none; background: none; border: 0; border-radius: 0; padding-inline: 0; }
+.cfg-secao.cfg-papeis .cfg-papel.cfg-papel { box-shadow: none; background: none; border: 0; border-radius: 0; padding-inline: 0; }
 .cfg-secao .conferencia, .cfg-secao .resultado-importacao { background: none; border: 0; border-radius: 0; }
 
 /* o alvo de toque: 24 px no computador e 44 px no celular, sem mudar o desenho */
