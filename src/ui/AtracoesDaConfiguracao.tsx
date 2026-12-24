@@ -1056,8 +1056,11 @@ export function FichaDaAtracao({
     } catch (e) {
       avisar(e instanceof Error ? e.message : 'Não consegui mudar a atração.');
       setNome(a.nome);
+      return false;
+    } finally {
+      setIndo(false);
     }
-    setIndo(false);
+    return true;
   };
   const novaKey = async (key: string) => {
     try {
@@ -1091,20 +1094,29 @@ export function FichaDaAtracao({
   };
   const camposDasPastas = dados.camposDasPastas ?? {};
   const meus = camposQuePodeMudar(camposDasPastas, pode.pastas);
-  // a pasta que está indo já aparece como ficou; se não gravar, volta a de antes
+  // o que está indo já aparece como ficou; se não gravar, volta o de antes, e o texto fica no campo
   const [pastasIndo, setPastasIndo] = useState<{ saida?: string; projeto?: string }>({});
+  const [subpastasIndo, setSubpastasIndo] = useState<SubpastaDaSaida[] | null>(null);
+  const subpastas = subpastasIndo ?? a.subpastas ?? [];
   const gravarPasta = async ({ qual, gravou }: (typeof PASTAS_DA_FICHA)[number], campo: string, valor: string) => {
     setPastasIndo((x) => ({ ...x, [qual]: valor }));
-    await mudar({ campos: { [campo]: valor } }, `${a.nome}: ${gravou}.`);
-    setPastasIndo(({ [qual]: _foi, ...resto }) => resto);
+    const foi = await mudar({ campos: { [campo]: valor } }, `${a.nome}: ${gravou}.`);
+    // só a que foi: outra da mesma pasta pode ter saído depois dela
+    setPastasIndo((x) => (x[qual] === valor ? { ...x, [qual]: undefined } : x));
+    return foi;
   };
   const gravarSubpastas = async (lista: SubpastaDaSaida[], antes: SubpastaDaSaida[] | null) => {
+    setSubpastasIndo(lista);
     try {
       await mudarSubpastasDaAtracao(a.id, lista);
       await recarregar();
       setDesfazerNaHora(antes ? { id: Date.now(), texto: <>Subpastas da saída de <b>{a.nome}</b> gravadas.</>, desfazer: () => void gravarSubpastas(antes, null), fechar: () => setDesfazerNaHora(null) } : null);
+      return true;
     } catch (e) {
       avisar(e instanceof Error ? e.message : 'Não consegui gravar as subpastas.');
+      return false;
+    } finally {
+      setSubpastasIndo((x) => (x === lista ? null : x));
     }
   };
   const outra = (keyId: string) => conflitos.find((c) => c.atracoes.some((x) => x.keyId === keyId))?.atracoes.filter((x) => x.id !== a.id).map((x) => x.nome) ?? [];
@@ -1114,13 +1126,14 @@ export function FichaDaAtracao({
   // a pasta das bases é a da praça de quem olha: só quem tem apenas a SP vê a EDIT SP
   const contexto: ContextoDosTokens = { atracao: a.nome, tipo: a.categoria, claquete: exemplo, praca: unicaPraca(minhasPracasNoPapel()) ?? 'RJ' };
   const conhecidos = useMemo(() => [...dados.atracoes.flatMap((x) => Object.values(x.caminhos ?? {})), ...(dados.pastasDoPadeiro ?? []), REGRA_DAS_BASES], [dados]);
+  const gravadas = pastasDaAtracao(a.caminhos);
   const editarAsPastas = Object.fromEntries(
     PASTAS_DA_FICHA.flatMap((p) => {
       const campo = camposDasPastas[p.area]?.find((c) => meus.includes(c));
       if (!campo) return [];
       const formula = Object.entries(dados.formulas ?? {}).find(([f]) => areaDaPasta(f) === p.area)?.[1] ?? '';
       const valores = dados.atracoes.filter((x) => x.id !== a.id).map((x) => x.campos[campo] ?? '');
-      return [[p.qual, { valor: a.campos[campo] ?? '', gravar: (v: string) => void gravarPasta(p, campo, v), referencias: referenciasDoCampo({ formula, campo, caminhos: conhecidos, valores }) }]];
+      return [[p.qual, { valor: a.campos[campo] ?? '', gravar: (v: string) => gravarPasta(p, campo, v), referencias: referenciasDoCampo({ formula, campo, caminhos: conhecidos, valores }) }]];
     }),
   );
 
@@ -1195,7 +1208,7 @@ export function FichaDaAtracao({
 
       <Secao id="caminhos" titulo="Caminhos" icone="pasta" fixa>
         <CaminhosDaAtracao
-          pastas={{ ...pastasDaAtracao(a.caminhos), ...pastasIndo, subpastas: a.subpastas }}
+          pastas={{ saida: pastasIndo.saida ?? gravadas.saida, projeto: pastasIndo.projeto ?? gravadas.projeto, subpastas }}
           conhecidos={conhecidos}
           contexto={contexto}
           nota={
@@ -1204,7 +1217,7 @@ export function FichaDaAtracao({
             </p>
           }
           editar={editarAsPastas}
-          mudarSubpastas={pode.pastas.includes('output') ? (l) => void gravarSubpastas(l, a.subpastas ?? []) : undefined}
+          mudarSubpastas={pode.pastas.includes('output') ? (l) => gravarSubpastas(l, subpastas) : undefined}
         />
       </Secao>
 

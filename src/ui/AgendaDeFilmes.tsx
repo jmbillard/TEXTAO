@@ -648,8 +648,10 @@ function FichaDoFilme({ filme, exibicao, hoje, avisar, mudou, trocouAExibicao }:
       oferecer(r.depois[qual] ? POSTO_A_MAO[qual] : `${NOME_DO_CAMINHO[qual]} de volta ao automático`, async () => {
         mudou(filme.id, (await mudarOCaminhoDoFilme(filme.id, { [qual]: antes })).pastas);
       });
+      return true;
     } catch (e) {
       avisar(`Não mudou o caminho: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
+      return false;
     }
   };
 
@@ -829,7 +831,7 @@ function FichaDoFilme({ filme, exibicao, hoje, avisar, mudou, trocouAExibicao }:
       <CaminhosDoFilme
         caminhos={caminhosDaFicha(filme)}
         toqueNoCelular
-        mudar={podeEditar ? (q, v) => void mudarCaminho(q, v) : undefined}
+        mudar={podeEditar ? mudarCaminho : undefined}
         contexto={{ atracao: filme.titulo, anoProducao: filme.ano, tipo: 'FILME' }}
       />
       {historico.length > 0 && (

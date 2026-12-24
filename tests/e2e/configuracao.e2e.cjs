@@ -3236,6 +3236,30 @@ async function atracoes(navegador, url, tema) {
     // a ficha mostra o caminho já resolvido
     await doProjeto.locator(`.cdc-texto[aria-label="${['NOVELAS', 'A DONA DO SITIO', hoje.getFullYear()].join('\\\\')}"]`).waitFor();
     await capturar(p, `96e-caminho-resolvido-${nome}`);
+    // com a Saída em edição, o clique no lápis do Projeto vale, também com o botão do mouse apertado um tempo: a caixa
+    // só encolhe depois do clique
+    const daSaida = caminhos.locator('[data-caminho="saida"] .cdc-editando .campo-caminho-entrada');
+    for (const ms of [90, 160]) {
+      await caminhos.locator('[data-caminho="saida"] .cdc-cabeca .cdc-editar').click();
+      await daSaida.waitFor();
+      await p.waitForTimeout(400);
+      await doProjeto.locator('.cdc-editar').click({ delay: ms });
+      await pasta.waitFor({ timeout: 5000 });
+      await daSaida.waitFor({ state: 'detached' });
+      await pasta.press('Escape');
+      await pasta.waitFor({ state: 'detached' });
+    }
+    // a gravação que falha deixa o texto no campo, aberto
+    await p.route('**/api/cadastros/atracoes/*', (r) => (r.request().method() === 'PATCH' ? r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ erro: 'O caminho passa de 200 caracteres.' }) }) : r.continue()));
+    await editar();
+    await pasta.fill('NOVELAS\\COMPRIDO');
+    await pasta.press('Enter');
+    await p.locator('.aviso', { hasText: 'O caminho passa de 200 caracteres.' }).waitFor();
+    await pasta.waitFor();
+    assert.equal(await pasta.inputValue(), 'NOVELAS\\COMPRIDO');
+    await p.unroute('**/api/cadastros/atracoes/*');
+    await pasta.press('Escape');
+    await pasta.waitFor({ state: 'detached' });
     // as subpastas da saída (#249, #254): o padrão da atração, dentro do campo da saída, pelo mesmo campo do card (/NOME e
     // Enter; o caminho inteiro vira a saída solta); cada uma com o caminho inteiro e o copiar; tirar tem o desfazer
     const subs = caminhos.locator('[data-caminho="saida"]');

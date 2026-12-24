@@ -177,4 +177,53 @@ describe('os Caminhos da ficha da atração', () => {
     expect(campo('base').querySelector('.cda-rotulo')!.textContent).toBe('Bases · EDIT SP');
     expect(texto('base')).toBe('EDIT SP\\VARIEDADES\\NOITE DE GALA\\NOITE GALA 24-12');
   });
+
+  it('sair do campo por um clique noutra peça: o campo só fecha, e só grava, depois do clique', async () => {
+    const gravar = vi.fn();
+    await montar('mac', { editar: { projeto: { valor: SEM_SERVIDOR, gravar, referencias: [] }, saida: { valor: '/Volumes/ENTREGA/SAIDA/GALA', gravar, referencias: [] } } });
+    const sairPeloClique = async (qual: string, alvo: HTMLElement) => {
+      await act(async () => void alvo.dispatchEvent(new Event('pointerdown', { bubbles: true })));
+      await act(async () => alvo.focus());
+      expect(entrada(qual), 'aberto com o botão apertado').not.toBeNull();
+      await act(async () => {
+        alvo.dispatchEvent(new Event('pointerup', { bubbles: true }));
+        alvo.click();
+        await new Promise((r) => setTimeout(r, 10));
+      });
+    };
+    await clicar(lapis('saida'));
+    await sairPeloClique('saida', lapis('projeto')!);
+    expect(entrada('saida')).toBeNull();
+    expect(entrada('projeto'), 'o clique no lápis do Projeto vale').not.toBeNull();
+    expect(gravar).not.toHaveBeenCalled();
+    await digitar(entrada('projeto'), '/Volumes/COFRE/OUTRA');
+    await sairPeloClique('projeto', lapis('saida')!);
+    expect(gravar.mock.calls).toEqual([['/Volumes/COFRE/OUTRA']]);
+    expect(entrada('saida')).not.toBeNull();
+  });
+
+  it('renomear uma subpasta e sair pelo "tirar" de outra: valem as duas mudanças', async () => {
+    let subpastas: SubpastaDaSaida[] = [{ rotulo: 'REDES', caminho: 'REDES' }, { rotulo: 'TV', caminho: 'TV' }];
+    const props = () => ({ pastas: { projeto: '', saida: '/Volumes/ENTREGA/SAIDA/GALA', subpastas }, mudarSubpastas });
+    const mudarSubpastas = (l: SubpastaDaSaida[]) => {
+      subpastas = l;
+      void desenhar(props());
+    };
+    const desenhar = await montar('mac', props());
+    await clicar(caixa.querySelector('[data-rotulo="REDES"] .cdc-editar'));
+    const nome = caixa.querySelector<HTMLInputElement>('[data-rotulo="REDES"] input')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(nome, '/SOCIAL');
+      nome.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const tirar = caixa.querySelector<HTMLElement>('[data-rotulo="TV"] .cdc-tirar')!;
+    await act(async () => void tirar.dispatchEvent(new Event('pointerdown', { bubbles: true })));
+    await act(async () => tirar.focus());
+    await act(async () => {
+      tirar.dispatchEvent(new Event('pointerup', { bubbles: true }));
+      tirar.click();
+    });
+    await act(async () => void (await new Promise((r) => setTimeout(r, 10))));
+    expect(subpastas).toEqual([{ rotulo: 'SOCIAL', caminho: 'SOCIAL' }]);
+  });
 });
