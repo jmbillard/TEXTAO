@@ -25,8 +25,9 @@ const SEGURAR = 2000;
 const APARECE = 300;
 /** Quanto o ponteiro fica parado antes de o quadro se rearrumar (ms). */
 const ASSENTA = 200;
-/** Quanto o ponteiro anda e ainda está parado, para a vaga abrir (px). Com mais, quem anda devagar conta como parado. */
-const PARADO = 1;
+/** Quanto o ponteiro anda e ainda está parado, para a vaga abrir (px). Com 3, o tremor pequeno ainda é parado, e quem
+    anda abaixo de uns 15 px/s também. */
+const PARADO = 3;
 /** Quanto o ponteiro anda no meio sem recomeçar a conta (px). */
 const FOLGA = 10;
 /** A faixa de cada borda do card, em fração da altura: ali muda a ordem; entre as duas, o meio, que só junta. */
