@@ -662,11 +662,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       segue o que vem): as do filme valem no card do próprio filme (o da prévia) e no card cuja atração tem o acervo
       "do filme" (ou que não tem atração no cadastro). Com o acervo próprio (a Sessão da Tarde) ou sem acervo, ficam as
       da atração; o filme continua ligado (o pôster). */
-  const pastasDaProducao = async (id, daAtracao, producao = producoes.uma(id)) => {
+  const pastasDaProducao = async (id, daAtracao, producao = producoes.uma(id), lerCadastro = (filme) => pastasDosFilmes.lerCadastro([filme])) => {
     const filme = producao?.filmeId;
     if (pastasSaoDoFilme(producao, daAtracao)) {
       // #518: pelo título e pelo ano do cadastro agora
-      const p = pastasDosFilmes.das([filme], await pastasDosFilmes.lerCadastro([filme]))[filme];
+      const p = pastasDosFilmes.das([filme], await lerCadastro(filme))[filme];
       return { saida: p?.saida.caminho ?? '', projeto: p?.projeto.caminho ?? '', doFilme: true };
     }
     return daAtracao ? pastasDoCard(daAtracao) : null;
@@ -687,13 +687,17 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const raizes = raizesDasPastas(cadastro.map((a) => pastasDaAtracao(a.caminhos ?? {})));
     const daAtracaoDe = new Map(cadastro.map((a) => [nomeComparavel(a.nome), a]));
     const lidas = producoes.dasVarias(cards.map((c) => c.id));
-    const caminhosDeRede = await redesDasPastas(cadastro);
+    const atracaoDo = (c) => (c.atracao ? (daAtracaoDe.get(nomeComparavel(c.atracao)) ?? null) : null);
+    // o cadastro dos filmes de todos os cards numa ida só ao Teable, junto com as redes
+    const doFilme = cards.map((c) => lidas.get(c.id)).filter((p, i) => pastasSaoDoFilme(p, atracaoDo(cards[i])));
+    const [caminhosDeRede, filmes] = await Promise.all([redesDasPastas(cadastro), pastasDosFilmes.lerCadastro(doFilme.map((p) => p.filmeId))]);
+    const filmeDoCadastro = new Map(filmes.map((l) => [String(l.__id), [l]]));
     return Promise.all(
       cards.map(async (c) => {
         try {
-          const daAtracao = c.atracao ? (daAtracaoDe.get(nomeComparavel(c.atracao)) ?? null) : null;
+          const daAtracao = atracaoDo(c);
           const producao = lidas.get(c.id) ?? null;
-          const pastas = await pastasDaProducao(c.id, daAtracao, producao);
+          const pastas = await pastasDaProducao(c.id, daAtracao, producao, (filme) => filmeDoCadastro.get(String(filme)) ?? []);
           const ajuste = producao?.caminhosAMao ?? null;
           const textos = new Set();
           for (const sistema of ['win', 'mac']) {
