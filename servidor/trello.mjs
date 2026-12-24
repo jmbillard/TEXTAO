@@ -374,6 +374,12 @@ export function criarTrello(env, deps = {}) {
     return item?.idValue ? c.usosDeIa.slice(0, MAIOR_USO_DE_IA).indexOf(item.idValue) + 1 : 0;
   };
 
+  /** A checklist do card, item a item: a ordem das artes no card é a do roteiro. */
+  async function criarChecklist(card, { nome, itens }) {
+    const l = await trello('POST', '/checklists', { consulta: { idCard: card, name: nome } });
+    for (const item of itens) await trello('POST', `/checklists/${l.id}/checkItems`, { consulta: { name: item } });
+  }
+
   /**
    * Um card com o que vier: lista, nome, descrição, etiquetas, data, checklist, campos e anexos (por URL ou arquivo).
    * Sem o card, falha; o resto que der errado vira aviso. É o mesmo caminho do envio de roteiros, para outros usos
@@ -393,11 +399,7 @@ export function criarTrello(env, deps = {}) {
       corpo: { idList: lista, name: nome, desc, ...(etiquetas.length ? { idLabels: etiquetas.join(',') } : {}), ...(data ? { due: data } : {}), ...(posicao ? { pos: posicao } : {}) },
     });
     if (!card?.id) throw new Error('O Trello não devolveu o card criado.');
-    if (checklist?.itens?.length)
-      await tentar('criar a checklist', async () => {
-        const l = await trello('POST', '/checklists', { consulta: { idCard: card.id, name: checklist.nome } });
-        for (const item of checklist.itens) await trello('POST', `/checklists/${l.id}/checkItems`, { consulta: { name: item } });
-      });
+    if (checklist?.itens?.length) await tentar('criar a checklist', () => criarChecklist(card.id, checklist));
     await Promise.all(Object.entries(campos).map(([id, corpo]) => tentar(`preencher o campo ${id}`, () => campo(card.id, id, corpo))));
     const anexados = [];
     for (const a of anexos)
@@ -765,6 +767,8 @@ export function criarTrello(env, deps = {}) {
     if (!lista) throw new Error(`Não há lista de entrada para ${praca} no Trello (TRELLO_LISTA_${praca}).`);
     if (!(vt && c.listas.VT) && !daPraca.entrada) avisos.push(`sem TRELLO_LISTA_${praca}: o card de ${praca} foi para a lista padrão (TRELLO_LISTA)`);
 
+    // o PDF não depende do card: começa agora, enquanto o card é criado e preenchido
+    const pdfPronto = tentar('gerar o PDF', () => emPdf(r, listaDeArtes));
     const [redator, editor, atracao, alta] = await Promise.all([
       tentar('achar o redator', () => acharRedator(m.redator)),
       tentar('achar o editor', () => acharEditor(m.editor)),
@@ -779,10 +783,12 @@ export function criarTrello(env, deps = {}) {
     const usoDeIa = Math.max(usoDeIaDoCard(listaDeArtes), usoDeIaDoFilme(doFilme));
 
     // o card é o que importa: sem ele, o envio falhou (a checklist que falhar vira aviso)
-    const card = await criarCard({ lista, nome: claquete, desc: descricaoDoCard(artes, existentes), checklist: { nome: CHECKLIST_DAS_ARTES, itens: artes } }, avisos);
+    const card = await criarCard({ lista, nome: claquete, desc: descricaoDoCard(artes, existentes) }, avisos);
+    // daqui para baixo, o que não depende um do outro vai junto; o envio só responde com tudo feito
+    const comChecklist = artes.length ? tentar('criar a checklist', () => criarChecklist(card.id, { nome: CHECKLIST_DAS_ARTES, itens: artes })) : null;
     const output = filme?.output || atracao?.output || '';
     const opcaoDaComplexidade = c.campos.complexidade ? c.complexidades[complexidade - 1] : '';
-    await Promise.all([
+    const preenchido = Promise.all([
       tentar('marcar o BOT', () => campo(card.id, c.campos.bot, { value: { checked: 'true' } })),
       daPraca.opcao && tentar('preencher a praça', () => campo(card.id, c.campos.praca, { idValue: daPraca.opcao })),
       redator && tentar('preencher o redator', () => campo(card.id, redator.campo, { idValue: redator.idValue })),
@@ -795,13 +801,16 @@ export function criarTrello(env, deps = {}) {
       opcaoDoUsoDeIa(usoDeIa) && tentar('preencher o uso de IA', () => campo(card.id, c.campos.usoDeIa, { idValue: opcaoDoUsoDeIa(usoDeIa) })),
     ]);
 
-    if (filme)
+    // o link do card do filme vai antes do PDF, para os anexos ficarem na mesma ordem
+    const ligado = filme ? tentar('ligar ao card do filme', () => trello('POST', `/cards/${card.id}/attachments`, { consulta: { url: `https://trello.com/c/${filme.card}` } })) : null;
+    const doCardDoFilme = async () => {
+      if (!(await ligado) || !doFilme) return;
       await tentar('ligar ao card do filme', async () => {
-        await trello('POST', `/cards/${card.id}/attachments`, { consulta: { url: `https://trello.com/c/${filme.card}` } });
-        if (!doFilme) return;
         // os membros do card do filme, um a um (como o "Produzir"): o card fica com os mesmos membros, e o membro que entra
         // é o que a produção da arte acompanha (#282: o designer do filme é o designer da Produção da sessão)
         for (const membro of doFilme.idMembers ?? []) await trello('POST', `/cards/${card.id}/idMembers`, { consulta: { value: membro } });
+        // por cima do que o envio preencheu
+        await preenchido;
         for (const item of doFilme.customFieldItems ?? []) {
           if (!c.campos.doFilme.includes(item.idCustomField)) continue;
           // a complexidade já foi ao card, a maior entre a do filme e a da revisão: o card fica igual à produção da arte
@@ -811,21 +820,26 @@ export function criarTrello(env, deps = {}) {
           if (corpo) await campo(card.id, item.idCustomField, corpo);
         }
       });
+    };
 
     // o roteiro em PDF, guardado no PROMeiro (#90) e anexado ao card (o original fica no banco do PROMeiro, #205)
-    const pdf = await tentar('gerar o PDF', () => emPdf(r, listaDeArtes));
-    await guardarNoPROMeiro(r, card.id, pdf, tentar);
-    if (pdf)
-      await tentar('anexar o PDF', () => {
-        const form = new FormData();
-        form.append('name', pdf.nome);
-        form.append('mimeType', 'application/pdf');
-        form.append('file', new Blob([pdf.dados], { type: 'application/pdf' }), pdf.nome);
-        return trello('POST', `/cards/${card.id}/attachments`, { form });
-      });
+    const comORoteiro = async () => {
+      const [pdf] = await Promise.all([pdfPronto, ligado]);
+      await guardarNoPROMeiro(r, card.id, pdf, tentar);
+      if (pdf)
+        await tentar('anexar o PDF', () => {
+          const form = new FormData();
+          form.append('name', pdf.nome);
+          form.append('mimeType', 'application/pdf');
+          form.append('file', new Blob([pdf.dados], { type: 'application/pdf' }), pdf.nome);
+          return trello('POST', `/cards/${card.id}/attachments`, { form });
+        });
+    };
+    await Promise.all([comChecklist, preenchido, doCardDoFilme(), comORoteiro()]);
 
+    // o card já está completo: a data de entrada e a linha da produção da arte fecham o envio
     const entrada = agora.toISOString();
-    await tentar('marcar a data de entrada', () => campo(card.id, c.campos.entrada, { value: { date: entrada } }));
+    const entrou = tentar('marcar a data de entrada', () => campo(card.id, c.campos.entrada, { value: { date: entrada } }));
     await tentar('registrar na produção da arte', () =>
       teableCriar(c.teable.producao, {
         claquete,
@@ -850,6 +864,8 @@ export function criarTrello(env, deps = {}) {
         ...(usoDeIa ? { uso_IA: usoDeIa } : {}),
       }),
     );
+
+    await entrou;
 
     // os membros que o card ganhou do card do filme (#282): o PROMeiro os põe como designers da Produção
     const membros = (doFilme?.members ?? []).filter((m) => m?.id && (doFilme.idMembers ?? []).includes(m.id)).map((m) => ({ id: String(m.id), nome: String(m.fullName ?? '').trim() }));
