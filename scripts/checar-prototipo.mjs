@@ -2,7 +2,8 @@
 // A checagem do protótipo (#446): o protótipo é montado com as peças reais do app, e o que ainda não existe é peça
 // nova, marcada. Falha quando:
 // - um arquivo fora de `novas/` importa de fora de `src/ui`, da base (`prototipos/base`) e do próprio protótipo (o
-//   `import type` pode vir de qualquer canto de `src`; os pacotes, só o React);
+//   `import type` pode vir de qualquer canto de `src`, e a peça de `novas/` também usa as regras de lá; os pacotes, só o
+//   React);
 // - um arquivo fora de `novas/` desenha à mão: `style`, `<svg>`, `<style>`, CSS próprio, `className` montado numa
 //   expressão ou com uma classe que não existe no CSS do app (`src/**/*.css`);
 // - um arquivo de `novas/` exporta algo que não passa por `pecaNova(...)` (a peça sem a marca), ou o CSS dele tem
@@ -74,7 +75,7 @@ export function checarPrototipo(dir, { raiz = RAIZ, classes = classesDoApp(raiz)
         if (!nova || !dentro(alvo, novas)) problemas.push(`${rel}: importa o CSS "${de}" (só a peça nova traz CSS, de dentro de novas/)`);
         continue;
       }
-      const ok = dentro(alvo, srcUi) || dentro(alvo, dir) || dentro(alvo, base) || (tipo && dentro(alvo, src));
+      const ok = dentro(alvo, srcUi) || dentro(alvo, dir) || dentro(alvo, base) || ((tipo || nova) && dentro(alvo, src));
       if (!ok) problemas.push(`${rel}: importa "${de}", fora de src/ui, da base e do protótipo`);
     }
     if (nova) {

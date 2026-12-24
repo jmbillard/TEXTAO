@@ -1,0 +1,162 @@
+/* O servidor de mentira do protótipo: responde aos pedidos da Pauta com os dados do `dados.ts`, no papel e no estado
+   pedidos, e só mostra a tela depois de "entrar". Nada sai do navegador. Não desenha nada: a marca de peça nova só
+   existe porque a checagem pede. */
+import { useEffect, useState, type ReactNode } from 'react';
+import { pecaNova } from '../../base/PecaNova';
+import { conectar } from '../../../src/dados/armazenamento';
+import { horarioNoPadrao } from '../../../src/modelo/escala';
+import { PAPEIS_INICIAIS, permissoesDoPapel } from '../../../src/modelo/papeis';
+import { chaveDaClaquete } from '../../../src/modelo/vocabularios';
+import { diasDaSemana, lerVersoesConhecidas, resumoDaPauta, type LinhaDaPauta, type ProducaoNaPauta } from '../../../src/modelo/pauta';
+import type { Claquete, Dados } from '../dados';
+import './servidor.css';
+
+/** Como a leitura responde: normal, sem nunca chegar, com falha ou com a cópia de reserva. */
+export type Estado = 'normal' | 'lendo' | 'falha' | 'copia' | 'sem-para-escalar';
+
+let dados: Dados;
+let papel = 'admin';
+let estado: Estado = 'normal';
+let levadas: { id: string; claquete: string; dia: string; editor: string }[] = [];
+const montadas = new Map<string, Set<string>>();
+
+const relogioDeVerdade = Date;
+/** O relógio do protótipo começa na hora dos dados e anda. */
+function acertarORelogio(agora: string) {
+  const diferenca = relogioDeVerdade.parse(agora) - relogioDeVerdade.now();
+  class Relogio extends relogioDeVerdade {
+    constructor(...a: unknown[]) {
+      if (a.length) super(...(a as [number]));
+      else super(relogioDeVerdade.now() + diferenca);
+    }
+    static now() {
+      return relogioDeVerdade.now() + diferenca;
+    }
+  }
+  window.Date = Relogio as DateConstructor;
+}
+
+const letrasDe = (c: string, dia: string) => lerVersoesConhecidas(c, dia).versoes.map((v) => v.codigo.toUpperCase());
+
+function producao(x: Claquete, dia: string): ProducaoNaPauta {
+  const etapa = x.etapa ?? 'entregue';
+  const artes = x.artes ?? null;
+  const id = `p-${chaveDaClaquete(x.c)}`;
+  const letras = letrasDe(x.c, dia);
+  if (!montadas.has(id)) montadas.set(id, new Set(x.montadas));
+  return {
+    id, claquete: x.c, praca: x.praca ?? 'G5', etapa, artes, prontas: etapa === 'entregue' ? (artes ?? 0) : (x.prontas ?? 0), designers: x.d ?? [], alta: !!x.alta,
+    entradaEm: '2026-12-20T12:00:00Z', entregaEm: null, montadas: [...montadas.get(id)!],
+    artesPorVersao: Object.fromEntries(letras.map((l, i) => [l, { artes: 1, prontas: etapa === 'entregue' || i < (x.prontas ?? 0) ? 1 : 0 }])),
+  };
+}
+
+const daClaquete = (x: Claquete, id: string, dia: string, editor: string, turno: LinhaDaPauta['turno']): LinhaDaPauta[] => [
+  { id, dia, editor, tipo: 'claquete', texto: x.c, turno, ...lerVersoesConhecidas(x.c, dia), chave: chaveDaClaquete(x.c), producoes: [producao(x, dia)] },
+  ...(x.info ? [{ id: `${id}-info`, dia, editor, tipo: 'info' as const, texto: `OBS: ${x.info}`, turno, versoes: [], semVersao: x.info }] : []),
+];
+
+function linhasDoDia(dia: string): LinhaDaPauta[] {
+  const d = dados.dias[dia];
+  const texto = (id: string, editor: string, t: string, turno: LinhaDaPauta['turno']): LinhaDaPauta => ({ id, dia, editor, tipo: 'aviso', texto: t, turno, versoes: [], semVersao: t });
+  const monta = papel === 'admin' || papel === 'produtor-edicao';
+  return [
+    ...(d?.recado ?? []).map((t, i) => texto(`${dia}-r${i}`, '', t, null)),
+    ...(d?.posicoes ?? []).flatMap((p, i) => {
+      const turno = { inicio: p.inicio, fim: p.fim };
+      return [...p.itens.flatMap((x, j) => daClaquete(x, `${dia}-${i}-${j}`, dia, p.editor, turno)), ...(p.avisos ?? []).map((t, j) => texto(`${dia}-${i}-a${j}`, p.editor, t, turno))];
+    }),
+    ...(d?.sobra ?? []).flatMap((x, j) => daClaquete(x, `${dia}-s${j}`, dia, '', null)),
+    ...(monta ? levadas.filter((l) => l.dia === dia).flatMap((l) => {
+      const p = d?.posicoes?.find((x) => x.editor === l.editor);
+      const x = dados.paraEscalar.find((c) => chaveDaClaquete(c.c) === chaveDaClaquete(l.claquete));
+      return x ? daClaquete(x, l.id, dia, l.editor, p ? { inicio: p.inicio, fim: p.fim } : null).map((n) => ({ ...n, noRascunho: true as const })) : [];
+    }) : []),
+  ];
+}
+
+function semanaLida(inicio: string) {
+  const dias = diasDaSemana(inicio);
+  const linhas = dias.flatMap(linhasDoDia);
+  const alterado = linhas.length ? `${dias[0]}T11:40:00Z` : null;
+  return {
+    inicio, dias, editores: [...new Set(linhas.map((l) => l.editor))], linhas, alteradoEm: alterado, filtro: null,
+    voce: { editor: papel === 'editor' ? dados.editor : null, designer: papel === 'designer' ? dados.designer : null },
+    ...(papel === 'admin' ? { resumo: resumoDaPauta(linhas, alterado) } : {}),
+    origem: estado === 'copia' ? 'copia' : 'promeiro',
+    copiaEm: estado === 'copia' ? '2026-12-24T10:12:00Z' : null,
+    fora: dias.flatMap((dia) => (dados.dias[dia]?.fora ?? []).map((f) => ({ dia, editor: f.editor, ...(papel === 'admin' ? { motivo: f.motivo } : {}) }))),
+    escala: dias.flatMap((dia) => {
+      const ps = dados.dias[dia]?.posicoes ?? [];
+      return ps.map((p) => ({ dia, editor: p.editor, ilha: p.ilha ?? '', turno: p.turno, horario: horarioNoPadrao(`${p.inicio} às ${p.fim}`), divide: ps.filter((o) => o !== p && p.ilha && o.ilha === p.ilha).map((o) => ({ editor: o.editor, horario: horarioNoPadrao(`${o.inicio} às ${o.fim}`) })) }));
+    }),
+    turnos: [],
+  };
+}
+
+const paraEscalar = () =>
+  estado === 'sem-para-escalar'
+    ? []
+    : dados.paraEscalar
+        .filter((x) => !levadas.some((l) => chaveDaClaquete(l.claquete) === chaveDaClaquete(x.c)))
+        .map((x) => ({ claquete: lerVersoesConhecidas(x.c, '2026-12-24').semVersao, codigo: x.c, chave: chaveDaClaquete(x.c), pracas: [x.praca ?? 'G5'], etapa: x.etapa ?? 'entregue', noTrello: true, entradaEm: '2026-12-22T12:00:00Z', producoes: [`p-${chaveDaClaquete(x.c)}`] }));
+
+function responder(caminho: string, corpo: Record<string, string>): unknown {
+  const url = new URL(caminho, 'http://prototipo');
+  switch (url.pathname) {
+    case '/api/eu':
+      return { email: 'pessoa.exemplo@exemplo.com', nome: 'Pessoa Exemplo', origem: 'acesso', trello: true, papel: { id: papel, nome: PAPEIS_INICIAIS.find((p) => p.id === papel)?.nome }, permissoes: permissoesDoPapel(papel, PAPEIS_INICIAIS), papeisParaVer: [], minhasPracas: null, areas: ['designer', 'editor'], area: papel === 'editor' ? 'editor' : 'designer', preferencias: {} };
+    case '/api/pauta/semana':
+      return semanaLida(url.searchParams.get('inicio') ?? url.searchParams.get('semana') ?? '');
+    case '/api/pauta/para-escalar':
+      return { claquetes: paraEscalar() };
+    case '/api/pauta/escalar': {
+      const l = { id: `levada-${levadas.length}`, claquete: corpo.claquete, dia: corpo.dia, editor: corpo.editor };
+      levadas = [...levadas, l];
+      return { ok: true, editor: l.editor, demanda: { id: l.id, texto: l.claquete } };
+    }
+    case '/api/pauta/escalar/desfazer':
+      levadas = levadas.filter((l) => l.id !== corpo.demanda);
+      return { ok: true };
+    case '/api/pauta/versao': {
+      const m = montadas.get(corpo.producao) ?? new Set();
+      if (corpo.montada) m.add(corpo.versao);
+      else m.delete(corpo.versao);
+      montadas.set(corpo.producao, m);
+      return { ok: true, antes: !corpo.montada, edicaoAntes: 'entrada', edicao: 'editando', montadas: [...m] };
+    }
+    case '/api/vocabulario':
+      return null;
+    default:
+      return [];
+  }
+}
+
+const json = (corpo: unknown, status = 200) => new Response(JSON.stringify(corpo), { status, headers: { 'content-type': 'application/json' } });
+function pedirDeMentira(alvo: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const caminho = String(alvo instanceof Request ? alvo.url : alvo);
+  if (caminho.includes('/api/pauta/semana')) {
+    if (estado === 'lendo') return new Promise(() => {});
+    if (estado === 'falha') return Promise.resolve(json({ erro: 'O banco do Teable não respondeu.' }, 502));
+  }
+  if (caminho.includes('/api/producoes/aberta')) return Promise.resolve(json({ erro: 'O card aberto fica fora deste protótipo.' }, 404));
+  return Promise.resolve(json(responder(caminho, init?.body ? JSON.parse(String(init.body)) : {})));
+}
+
+export const Servidor = pecaNova('servidor de mentira', function Servidor({ com, como, estado: pedido, children }: { com: Dados; como: string; estado: Estado; children: ReactNode }) {
+  const chave = `${como}|${pedido}`;
+  const [pronto, setPronto] = useState('');
+  useEffect(() => {
+    dados = com;
+    papel = como;
+    estado = pedido;
+    levadas = [];
+    montadas.clear();
+    if (Date === relogioDeVerdade) acertarORelogio(com.agora);
+    window.fetch = pedirDeMentira;
+    // sem o aviso ao vivo: não há servidor para ouvir
+    Reflect.deleteProperty(window, 'WebSocket');
+    void conectar({ nome: 'Pessoa Exemplo', email: 'pessoa.exemplo@exemplo.com' }).then(() => setPronto(chave));
+  }, [com, como, pedido, chave]);
+  return pronto === chave ? <>{children}</> : null;
+});

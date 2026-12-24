@@ -67,6 +67,10 @@ describe('a checagem do protótipo (#446)', () => {
     expect(t).toMatch(/importa o pacote "lodash"/);
   });
 
+  it('a peça de novas/ usa as regras de src (a mesma conta do app)', () => {
+    expect(prototipo({ 'novas/Resumo.tsx': `import { lerCatalogo } from '../../../src/modelo/vitrine';\n${NOVA_BOA}` })).toEqual([]);
+  });
+
   it('falha com a peça nova sem a marca (sem pecaNova)', () => {
     const p = prototipo({ 'novas/Resumo.tsx': `export function Resumo() { return <p>oi</p>; }\nexport default Resumo;\n` });
     expect(p).toHaveLength(2);

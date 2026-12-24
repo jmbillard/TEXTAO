@@ -1,0 +1,25 @@
+{
+  "nome": "Pauta da edição: hoje e proposta",
+  "telas": [
+    { "id": "admin", "rotulo": "Administrador" },
+    { "id": "monta", "rotulo": "Quem monta a pauta" },
+    { "id": "editor", "rotulo": "Editor" },
+    { "id": "designer", "rotulo": "Designer" },
+    { "id": "le", "rotulo": "Quem só lê" },
+    { "id": "agenda", "rotulo": "Agenda da Fila (para comparar)" }
+  ],
+  "cenas": [
+    { "id": "cheio", "tela": "admin", "rotulo": "Dia com tudo" },
+    { "id": "cheio-editor", "tela": "editor", "rotulo": "Dia com tudo, editor" },
+    { "id": "vazio", "tela": "admin", "rotulo": "Dia vazio" },
+    { "id": "sem-para-escalar", "tela": "admin", "rotulo": "Para escalar vazio" },
+    { "id": "copia", "tela": "admin", "rotulo": "Cópia de reserva" },
+    { "id": "lendo", "tela": "admin", "rotulo": "Lendo" },
+    { "id": "falha", "tela": "admin", "rotulo": "Falha da leitura" }
+  ],
+  "alternativas": [
+    { "id": "hoje", "rotulo": "Hoje" },
+    { "id": "proposta", "rotulo": "Proposta: no turno agora, a bolinha no retrato" },
+    { "id": "relogio", "rotulo": "Proposta: no turno agora, o relógio aceso" }
+  ]
+}

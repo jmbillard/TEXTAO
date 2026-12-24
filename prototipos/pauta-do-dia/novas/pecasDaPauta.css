@@ -1,0 +1,73 @@
+/* As peças que a Pauta da edição e o Montar a pauta dividem. Medidas numa lista só, na raiz: o cartão, o recuo, o vão
+   e o fio são os do cartão de grupo do Hoje (.cartao-do-grupo). */
+:root { --pr-recuo: 16px; --pr-vao: 12px; --pr-nome: 31px; }
+
+/* a marca de peça nova sem mexer no espaço da tela; dentro de outra peça nova, sem a marca */
+.pr-peca-nova[data-peca-nova] { margin: 0; outline-offset: 0; border-radius: 14px; }
+.pr-peca-nova[data-peca-nova] > .pr-peca-nova-selo { top: -9px; left: 12px; z-index: 5; }
+.pr-peca-nova[data-peca-nova] .pr-peca-nova { outline: 0; }
+.pr-peca-nova[data-peca-nova] .pr-peca-nova > .pr-peca-nova-selo { display: none; }
+
+/* o cartão com fios: a cabeça e os itens de ponta a ponta, separados por um fio reto */
+.pr-cartao { min-width: 0; overflow: clip; border: 1px solid var(--regua); border-radius: 14px; background: var(--cartao); box-shadow: var(--sombra-leve); }
+.pr-cartao-cabeca { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 46px; padding: 8px var(--pr-recuo); }
+.pr-cartao h3.pr-cartao-titulo { flex: none; max-width: 100%; margin: 0; font: 400 20px/1.2 var(--serifa); letter-spacing: -0.01em; color: var(--tinta); overflow-wrap: anywhere; }
+.pr-cartao-nota { min-width: 0; font: 400 12.5px/1.3 var(--sans); color: var(--tinta3); }
+.pr-cartao-cabeca > :last-child { margin-left: auto; }
+.pr-itens { margin: 0; padding: 0; list-style: none; }
+.pr-itens > li { min-width: 0; border-top: 1px solid var(--regua); }
+
+/* o bloco da pessoa: a pílula do app e, na ponta direita, o horário (ou a conta). A bolinha da pílula começa no recuo do
+   cartão, como na ficha do card aberto (a pílula tem 3 px dentro) */
+.pr-editor { display: flex; flex-direction: column; min-width: 0; padding: var(--pr-vao) var(--pr-recuo); transition: background-color var(--rapido) var(--suave); }
+.pr-editor-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; min-height: 30px; }
+.pr-pessoa { position: relative; display: inline-flex; min-width: 0; margin-left: -3px; }
+/* no canto de baixo do retrato, fora das iniciais, com o anel da cor do cartão */
+.pr-no-turno { position: absolute; left: 20px; top: 50%; display: grid; padding: 2px; border-radius: 50%; background: var(--cartao); transform: translateY(5px); }
+.pr-horario { display: inline-flex; flex: none; align-items: center; gap: 6px; font: 500 13px/1 var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta2); white-space: nowrap; }
+.pr-horario svg { flex: none; color: var(--tinta3); }
+.pr-horario.pr-sem { color: var(--tinta3); }
+.pr-horario.pr-aceso { font-weight: 600; color: var(--tinta); }
+.pr-horario.pr-aceso svg { color: var(--ok); }
+/* o que vem embaixo começa na coluna do nome */
+.pr-editor-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-height: 18px; margin-left: var(--pr-nome); font: 400 12px/1.35 var(--sans); color: var(--tinta3); }
+.pr-editor-sub [class*='pauta-aviso-botao'] { height: 20px; padding: 0 6px; font-size: 11px; }
+.pr-editor-sub [class*='balao-info-botao'] { width: 20px; height: 18px; }
+.pr-editor-corpo { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin: 8px 0 0 calc(var(--pr-nome) - 12px); padding: 0; list-style: none; }
+.pr-editor-corpo > [class*='pauta-ilha-dividida'] { margin: 0 0 0 12px; }
+.pr-editor[data-recebe='indo'] { background: color-mix(in srgb, var(--ultra-suave) 30%, transparent); }
+.pr-editor[data-recebe='sobre'] { background: color-mix(in srgb, var(--ultra-suave) 70%, transparent); }
+
+/* a claquete numa linha: a bolinha e o nome; embaixo, a produção à esquerda e as versões à direita */
+.pr-claquetes { display: grid; gap: 10px 24px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); margin: 0; padding: 0; list-style: none; }
+.pr-claquetes > li { min-width: 0; }
+
+/* as claquetes de quem já as tem, em linhas finas: a bolinha e o texto nas mesmas colunas das claquetes do editor */
+.pr-finas { gap: 6px; }
+.pr-fina { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pr-fina > [class*='pa-bolinhas-da-arte'] { margin-right: -2px; }
+.pr-fina-botao { all: unset; box-sizing: border-box; flex: 1; display: grid; grid-template-columns: 6px minmax(0, 1fr); gap: 0 6px; align-items: baseline; min-width: 0; cursor: pointer; font: 500 12px/1.4 var(--mono); color: var(--tinta2); }
+.pr-fina-botao > i { transform: translateY(-1px); }
+.pr-fina-botao > span { min-width: 0; overflow-wrap: anywhere; }
+.pr-fina small { display: block; font: 400 11.5px/1.35 var(--sans); color: var(--tinta3); }
+.pr-fina-botao:hover { color: var(--tinta); }
+.pr-fina-botao:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; border-radius: 4px; }
+
+/* no toque, a linha fina tem altura para o dedo */
+@media (hover: none) { .pr-finas { gap: 0; } .pr-fina-botao { align-content: center; min-height: 36px; } }
+
+/* o seletor da semana: o topo da Agenda, sem o fio de cima quando nada vem antes */
+.pr-semana { margin-top: 20px; }
+.pr-semana [class*='secao-trello-topo'] { padding-top: 20px; }
+@media (max-width: 700px) { :root { --pr-recuo: 14px; } }
+/* o "voltar para hoje" aparece sem mexer no seletor: a altura já conta com ele e o resumo é que cede */
+@media (min-width: 701px) {
+  .pr-semana [class*='semana-nav'] { align-self: center; min-height: 34px; flex: none; white-space: nowrap; }
+  .pr-semana [class*='secao-trello-topo'] { flex-wrap: nowrap; }
+}
+/* na janela estreita o resumo desce para uma linha só dele, como na Agenda da Fila */
+@media (min-width: 701px) and (max-width: 960px) {
+  .pr-semana [class*='secao-trello-topo'] { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; row-gap: 2px; }
+  .pr-semana [class*='semana-nav'] { grid-area: 1 / 2; justify-self: end; }
+  .pr-semana [class*='linha-criterio'] { grid-area: 2 / 1 / 3 / 3; }
+}
