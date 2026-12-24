@@ -628,7 +628,7 @@ async function conferirEPublicar(navegador, url, teable) {
   // a conferência: o placar e as pendências
   await p.getByRole('button', { name: 'Conferir e publicar →' }).click();
   await p.getByRole('heading', { name: 'Conferir antes de publicar' }).waitFor();
-  assert.deepEqual(await p.locator('.conf-placar span').allInnerTexts().then((t) => t.map((x) => x.replace(/\s+/g, ' '))), ['3 posições', '2 editores', '4 demandas']);
+  assert.deepEqual(await p.locator('.pauta-placar span').allInnerTexts().then((t) => t.map((x) => x.replace(/\s+/g, ' '))), ['3 posições', '2 editores', '4 demandas']);
   assert.deepEqual(await p.locator('.conf-prob.olhar .conf-prob-tipo').allInnerTexts(), ['TURNO SEM EDITOR']);
   await p.getByText('1 item para olhar; dá para publicar assim mesmo').waitFor();
   await capturar(p, '05-conferir', { fullPage: true });
@@ -811,7 +811,7 @@ async function avisosERecado(navegador, url) {
   // a conferência conta os avisos (o recado conta como um); a "publicada" mostra o recado e os avisos
   await p.getByRole('button', { name: 'Conferir e publicar →' }).click();
   await p.getByRole('heading', { name: 'Conferir antes de publicar' }).waitFor();
-  assert.ok((await p.locator('.conf-placar span').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ')).includes('3 avisos'), 'o placar conta os avisos');
+  assert.ok((await p.locator('.pauta-placar span').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ')).includes('3 avisos'), 'o placar conta os avisos');
   await p.getByRole('button', { name: /^Publicar/ }).click();
   await p.getByText('publicada!').waitFor();
   await p.getByRole('note', { name: 'Recado do dia' }).getByText('Reunião geral às 15h, na sala 3').waitFor();

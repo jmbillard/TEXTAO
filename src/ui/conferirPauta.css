@@ -3,8 +3,8 @@
 .conf-voltar { margin: 0 0 6px -2px; }
 .conf-rotulo { margin: 14px 0 6px; font: 600 11px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta3); }
 .conf-rotulo:first-child { margin-top: 0; }
-.conf-placar { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0 0 18px; font: 400 13.5px var(--sans); color: var(--tinta3); }
-.conf-placar b { display: block; font: 600 26px/1.1 var(--sans); letter-spacing: -0.01em; color: var(--tinta); font-variant-numeric: tabular-nums; }
+.pauta-placar { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0 0 18px; font: 400 13.5px var(--sans); color: var(--tinta3); }
+.pauta-placar b { display: block; font: 600 26px/1.1 var(--sans); letter-spacing: -0.01em; color: var(--tinta); font-variant-numeric: tabular-nums; }
 .conf-corpo { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
 .conf-lista ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .conf-nada { margin: 0 0 6px; font: 500 14.5px/1.1 var(--sans); color: var(--ok); }
