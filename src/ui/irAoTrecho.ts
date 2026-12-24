@@ -44,5 +44,5 @@ export function irAoTrecho(editor: Editor, onde: number, { cursor, focar = true 
   marca.setAttribute('aria-hidden', 'true');
   Object.assign(marca.style, { top: `${r.top - f.top - 2}px`, left: `${r.left - f.left - 4}px`, width: `${r.width + 8}px`, height: `${r.height + 4}px` });
   folha.appendChild(marca);
-  setTimeout(() => marca.remove(), msDoToken('--realce'));
+  setTimeout(() => marca.remove(), msDoToken('--tempo-do-realce'));
 }

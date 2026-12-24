@@ -1020,6 +1020,7 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 .cfg-secao .cfg-etiquetas { --vaga-gap: 0px; gap: 0; }
 .cfg-secao .cfg-etiquetas .cfg-etiqueta { padding: 10px 0; }
 .cfg-secao .cfg-etiquetas > * + * .cfg-etiqueta, .cfg-secao .cfg-etiquetas > .cfg-etiqueta + .cfg-etiqueta { border-top: 1px solid var(--regua); }
+.cfg-secao .ilhas-repetidas { padding: 0; }
 .cfg-secao .cfg-exc { background: none; border: 0; border-radius: 10px; padding: 10px 0; }
 .cfg-secao .cfg-exc.problema { background: color-mix(in srgb, var(--ultra) 7%, transparent); padding-inline: 12px; }
 .cfg-secao .cfg-tabela-pessoas, .cfg-secao .cfg-matriz-caixa, .cfg-secao .cfg-tabela-atracoes { background: none; border: 0; border-radius: 0; }
