@@ -54,6 +54,14 @@
 /* as mudanças desde a leitura, no texto: o que entrou no fundo tingido, o que saiu riscado (sem faixa na borda) */
 .folha-escrita .mudou-entrou { background: var(--ultra-suave); color: var(--ultra-tinta); border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .folha-escrita .texto-escrita > p.mudou-trecho-novo { background: color-mix(in srgb, var(--ultra-suave) 60%, transparent); border-radius: 6px; }
+/* o realce passa 4px das letras de cada lado; a borda que não se vê e a margem negativa se anulam, e o texto, a altura e a
+   paginação ficam como estavam */
+.folha-escrita .texto-escrita:not([data-visao='colunas']) > p.mudou-trecho-novo { margin-inline: -4px; border-inline: 4px solid transparent; }
+/* na Folha, o recuo de baixo do .docx (8pt) fica fora do fundo, e os trechos seguidos não se emendam num bloco só */
+.folha-escrita.modo-folha .texto-escrita:not([data-visao='colunas']) > p.mudou-trecho-novo {
+  border: 0; border-bottom: calc(8pt - 2px) solid transparent; padding: 0 4px 2px; background-clip: padding-box;
+  border-radius: 6px / 6px 6px calc(8pt + 4px) calc(8pt + 4px);
+}
 .folha-escrita del.mudou-saiu { margin: 0 2px; color: var(--tinta3); text-decoration-color: var(--ultra); text-decoration-thickness: 1.5px; }
 .folha-escrita p.mudou-saiu-trecho { margin: 0; color: var(--tinta3); user-select: none; }
 .folha-escrita p.mudou-saiu-trecho del { text-decoration-color: var(--ultra); text-decoration-thickness: 1.5px; }
