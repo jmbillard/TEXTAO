@@ -57,8 +57,6 @@ const PALAVRAS_DO_BANCO: PalavrasDoResumo = [
   ['filme', 'filmes'],
   ['', ''],
 ];
-/** Quanto a agenda leva voltando, depois que a busca fecha. */
-const VOLTA_MS = 320;
 /** O que sai da semana que troca (os pôsteres, o "nenhum filme", as marcas do dia) e o que entra (como No Trello). */
 const SAI_DA_SEMANA = '.coluna-corpo > *, .coluna-topo .dia-num svg, .coluna-topo .dia-rel';
 const ENTRA_NA_SEMANA = '.coluna-corpo > *';
@@ -171,20 +169,7 @@ export function AgendaDeFilmes({ avisar, calarDesligada = false }: { avisar: (t:
 
   // a busca (#182): com o termo, os achados ficam no lugar da agenda (e saem animando); fechada, a agenda volta subindo
   const [busca, setBusca] = useBuscaDaTela();
-  const { ativa: buscaAtiva, presenca } = useBuscaNoLugar(busca, setBusca, !!aberto);
-  const [voltando, setVoltando] = useState(false);
-  const buscouAntes = useRef(false);
-  useEffect(() => {
-    if (presenca.montado) {
-      buscouAntes.current = true;
-      return;
-    }
-    if (!buscouAntes.current) return;
-    buscouAntes.current = false;
-    setVoltando(true);
-    const t = setTimeout(() => setVoltando(false), VOLTA_MS);
-    return () => clearTimeout(t);
-  }, [presenca.montado]);
+  const { ativa: buscaAtiva, presenca, voltando } = useBuscaNoLugar(busca, setBusca, !!aberto);
 
   // a semana, como a Agenda: as setas pedem, e a semana na tela chega lá quando a anterior sai
   const hoje = agenda?.hoje ?? isoLocal(new Date());

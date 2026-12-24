@@ -722,3 +722,41 @@ async function contrasteNoPixel(p, alvo) {
   return { opacidade, contraste };
 }
 module.exports.contrasteNoPixel = contrasteNoPixel;
+
+/** Quanto sobra em cima e embaixo da letra (os pixels com tinta, não a caixa) dentro de `caixa`, em px. Mede um texto só de
+    maiúsculas sem perna e devolve o de antes. */
+async function folgaDaLetra(p, letra, caixa) {
+  const alvo = p.locator(letra).first();
+  await alvo.scrollIntoViewIfNeeded();
+  await p.mouse.move(1, 1);
+  const antes = await alvo.evaluate((e) => {
+    const texto = e.firstChild.data;
+    e.firstChild.data = 'HEH';
+    return texto;
+  });
+  await p.waitForTimeout(300);
+  const clip = await alvo.evaluate((e, c) => {
+    const r = document.createRange();
+    r.selectNodeContents(e);
+    const { left, width } = r.getBoundingClientRect();
+    const dentro = e.closest(c);
+    return { x: left, y: dentro.getBoundingClientRect().top + dentro.clientTop, width, height: dentro.clientHeight };
+  }, caixa);
+  const png = (await p.screenshot({ clip })).toString('base64');
+  await alvo.evaluate((e, texto) => (e.firstChild.data = texto), antes);
+  return p.evaluate(async ([dados, altura]) => {
+    const im = new Image();
+    im.src = `data:image/png;base64,${dados}`;
+    await im.decode();
+    const tela = Object.assign(document.createElement('canvas'), { width: im.width, height: im.height });
+    const cx = tela.getContext('2d', { willReadFrequently: true });
+    cx.drawImage(im, 0, 0);
+    // a 1ª e a última linha da captura podem pegar um pedaço da borda
+    const papel = cx.getImageData(0, 2, 1, 1).data[0];
+    const tinta = [];
+    for (let y = 2; y < im.height - 2; y++) if (cx.getImageData(0, y, im.width, 1).data.some((v, i) => i % 4 === 0 && Math.abs(v - papel) > 60)) tinta.push(y);
+    const escala = im.height / altura;
+    return { emCima: tinta[0] / escala, embaixo: (im.height - 1 - tinta.at(-1)) / escala };
+  }, [png, clip.height]);
+}
+module.exports.folgaDaLetra = folgaDaLetra;

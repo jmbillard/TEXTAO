@@ -48,7 +48,7 @@ export function GradeDoBanco<T>({ grupos, idDoGrupo, chave, item, contar, dado =
         const id = idDoGrupo(g.chave);
         const recolhido = recolhidos.has(id);
         return (
-          <section key={g.chave} className="banco-pasta" {...{ [`data-${dado}`]: id }} aria-labelledby={`banco-pasta-${id}`}>
+          <section key={g.chave} className="banco-pasta" data-bloco={id} {...{ [`data-${dado}`]: id }} aria-labelledby={`banco-pasta-${id}`}>
             <CabecaQueRecolhe id={`banco-pasta-${id}`} corpo={`banco-pasta-corpo-${id}`} titulo={g.nome} n={g.itens.length} rotuloDaConta={contar(g.itens.length)} recolhido={recolhido} alternar={() => alternar(id)} />
             <Dobra dobrada={recolhido} id={`banco-pasta-corpo-${id}`}>
               <ul className="banco-grade">

@@ -15,6 +15,9 @@
 // #516: a linha do resultado da busca mostra a imagem da atração (a mesma capa, pequena); sem imagem, o ícone.
 // Os espaços: 16 px entre a faixa das keys sem atração, os filtros e a lista, em cinco larguras e enquanto a faixa abre e
 // fecha; na Tabela, cada categoria no cartão dela, a 12 px da outra.
+// O acabamento: a letra do título no meio da linha dela, nada vaza com palavra, key e categoria sem espaço, a ordem do foco
+// é a da tela, o foco da faixa à vista, o mesmo nome, número, recuo e sombra nas duas vistas, e o movimento do filtro, da
+// troca Grade · Tabela e da volta da busca (parado com o movimento reduzido).
 // Com CAPTURAS=<pasta>, guarda as telas nos temas claro e escuro.
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:banco-de-atracoes
@@ -22,7 +25,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { rolagemNosCantos, semCheckVerde } = require('./coerencia.cjs');
+const { folgaDaLetra, rolagemNosCantos, semCheckVerde } = require('./coerencia.cjs');
 
 let chromium, devices;
 try {
@@ -551,7 +554,7 @@ const medidasDoBanco = (p) =>
 /** O x em que começam o título e o conteúdo de cada coluna à vista na Tabela, com a pasta de uma linha mais larga. */
 const colunasDaTabela = (p) =>
   p.evaluate(() => {
-    const larga = document.querySelector('.cfg-ta-grupo:nth-of-type(3) .cfg-atr-pasta');
+    const larga = document.querySelectorAll('.cfg-ta-grupo')[2].querySelector('.cfg-atr-pasta');
     const antes = larga.lastChild.data;
     larga.lastChild.data = 'projeto comprido';
     const xis = (e) => Math.round(e.getBoundingClientRect().left * 10) / 10;
@@ -665,6 +668,161 @@ async function osEspacos(navegador, s) {
   console.log('ok   os espaços e a separação das categorias');
 }
 
+/** Clica e diz as animações que correm nos elementos do seletor, no quadro seguinte. */
+const animaAoClicar = (p, alvo, quem) =>
+  p.evaluate(async ([a, q]) => {
+    document.querySelector(a).click();
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return [...document.querySelectorAll(q)].flatMap((e) => e.getAnimations().map((x) => x.animationName ?? 'deslize'));
+  }, [alvo, quem]);
+
+const VISTA = (v) => `.banco-na-agenda [role=radio][aria-label="${v}"]`;
+
+async function oAcabamento(navegador, s) {
+  const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'cf-access-authenticated-user-email': RUI } });
+  const p = await ctx.newPage();
+  await p.goto(`${s.url}#/designer`);
+  await p.locator('.secao-trello .abas-criterio').waitFor({ timeout: 30000 });
+  await abrirOBanco(p);
+  await p.locator('.cfg-atr-sem-topo').waitFor();
+
+  // o nome e o número da categoria, iguais nas duas vistas
+  const cara = (nome, conta) => p.evaluate(([n, c]) => [getComputedStyle(document.querySelector(n)).fontSize, document.querySelector(c).className, getComputedStyle(document.querySelector(c)).fontSize], [nome, conta]);
+  const naGrade = await cara('.banco-pasta h2', '.banco-pasta .hoje-bloco-cabeca > .prod-conta');
+  const grade = await folgaDaLetra(p, '.banco-pasta h2', '.hoje-bloco-cabeca');
+  assert.ok(Math.abs(grade.emCima - grade.embaixo) <= 1, `o título no meio da linha da Grade: ${grade.emCima} px em cima e ${grade.embaixo} embaixo`);
+  await p.locator(VISTA('Tabela')).click();
+  await p.locator('.cfg-ta-grupo').first().waitFor();
+  await p.waitForTimeout(500);
+  assert.deepEqual(await cara('.cfg-ta-nome', '.cfg-ta-titulo .prod-conta'), naGrade, 'o nome e o número da categoria são os mesmos na Grade e na Tabela');
+
+  const { emCima, embaixo } = await folgaDaLetra(p, '.cfg-ta-nome', '.cfg-ta-titulo');
+  assert.ok(Math.abs(emCima - embaixo) <= 1, `o título no meio do cartão: ${emCima} px em cima e ${embaixo} embaixo`);
+
+  // o recuo e a sombra da faixa são os do cartão; o foco dela inteiro, por dentro da borda
+  for (const largura of [390, 1440]) {
+    await p.setViewportSize({ width: largura, height: 900 });
+    await p.waitForTimeout(400);
+    const [faixa, cartao] = await p.evaluate(() => ['.cfg-atr-sem .bolinha-estado', '.cfg-ta-nome'].map((q) => {
+      const e = document.querySelector(q);
+      const c = e.closest('.cfg-atr-sem, .cfg-ta-grupo');
+      return [e.getBoundingClientRect().left - c.getBoundingClientRect().left, getComputedStyle(c).boxShadow];
+    }));
+    assert.deepEqual(faixa, cartao, `${largura} px: a faixa tem o recuo e a sombra do cartão`);
+  }
+  await p.locator('.banco-na-agenda [role=radio][aria-checked="true"]').focus();
+  await p.keyboard.press('Tab');
+  const foco = await p.evaluate(() => {
+    const e = document.activeElement;
+    const c = getComputedStyle(e);
+    return { faixa: e.matches('.cfg-atr-sem-topo'), estilo: c.outlineStyle, sobra: parseFloat(c.outlineWidth) + parseFloat(c.outlineOffset) };
+  });
+  assert.deepEqual(foco, { faixa: true, estilo: 'solid', sobra: 0 }, 'o foco da faixa fica por dentro dela, que corta o que passa');
+
+  // o leitor de tela: o grupo com nome, e o título nas quatro colunas
+  assert.deepEqual(
+    await p.locator('.cfg-ta-grupo').first().evaluate((g) => [document.getElementById(g.getAttribute('aria-labelledby'))?.textContent, g.querySelector('.cfg-ta-titulo [role=cell]').getAttribute('aria-colspan'), g.closest('[role=table]').getAttribute('aria-colcount')]),
+    ['Novela', '4', '4'],
+  );
+
+  // a ordem do foco no topo é a da tela
+  for (const celular of [true, false]) {
+    const c = await navegador.newContext({ viewport: { width: celular ? 390 : 768, height: 900 }, hasTouch: celular, isMobile: celular, extraHTTPHeaders: { 'cf-access-authenticated-user-email': RUI } });
+    const q = await c.newPage();
+    await q.goto(`${s.url}#/designer`);
+    await q.locator('.secao-trello .abas-criterio').waitFor({ timeout: 30000 });
+    await abrirOBanco(q);
+    const lugares = await q.evaluate(() => [...document.querySelectorAll('.banco-na-agenda .secao-trello-topo button')].map((b) => b.getBoundingClientRect()).map((r) => [Math.round((r.top + r.bottom) / 2), Math.round(r.left)]));
+    const naTela = lugares.toSorted((a, b) => (Math.abs(a[0] - b[0]) > 10 ? a[0] - b[0] : a[1] - b[1]));
+    assert.deepEqual(lugares, naTela, `${celular ? 'celular' : 'tablet'}: o foco anda na ordem da tela`);
+    await c.close();
+  }
+
+  // palavras, keys e categorias sem espaço quebram dentro da caixa delas
+  await p.evaluate(() => {
+    const por = (q, t) => ([...document.querySelector(q).childNodes].find((n) => n.nodeType === 3).data = t);
+    por('.cfg-ta-linha .c-nome b', 'Superintendenciaextraordinariamentecompridasemespacoalgumnomeio');
+    por('.cfg-ta-linha .key', 'KEYEXTREMAMENTECOMPRIDASEMESPACONENHUMPARAQUEBRARNALINHADATABELA');
+    por('.cfg-atr-sem .key', 'KEYEXTREMAMENTECOMPRIDASEMESPACONENHUMPARAQUEBRARNALINHADATABELA');
+    por('.cfg-ta-nome', 'ENTRETENIMENTOEVARIEDADESDEFIMDEANOETAL');
+    por('.cfg-filtros .cfg-filtro:nth-child(2)', 'ENTRETENIMENTOEVARIEDADESDEFIMDEANOETAL');
+  });
+  await p.locator('.cfg-atr-sem-topo').click();
+  for (const largura of [390, 768, 1024, 1440, 1920]) {
+    await p.setViewportSize({ width: largura, height: 900 });
+    await p.waitForTimeout(400);
+    const fora = await p.evaluate(() =>
+      [...document.querySelectorAll('.cfg-ta-linha > .c-nome, .cfg-ta-linha > .c-keys, .cfg-ta-linha .key, .cfg-atr-sem .item-cad, .cfg-atr-sem .key, .cfg-ta-titulo, .cfg-filtros, .cfg-filtro')]
+        .filter((e) => e.getBoundingClientRect().width && e.childNodes.length)
+        .flatMap((e) => {
+          const r = document.createRange();
+          r.selectNodeContents(e);
+          const t = r.getBoundingClientRect();
+          const c = e.getBoundingClientRect();
+          return t.right > c.right + 0.5 || t.bottom > c.bottom + 0.5 ? [`${e.className}: ${Math.round(t.right - c.right)} px, ${e.textContent.slice(0, 20)}`] : [];
+        }),
+    );
+    assert.deepEqual(fora, [], `${largura} px: nada vaza`);
+    await semRolagemDeLado(p, `${largura} px, com nomes sem espaço`);
+  }
+  await p.locator('.cfg-atr-sem-topo').click();
+  await p.setViewportSize({ width: 1440, height: 900 });
+  await p.waitForTimeout(500);
+
+  // o filtro fecha e abre a vaga das categorias; a troca leva cada uma ao lugar novo; a busca devolve o banco subindo
+  const vagas = '.cfg-tabela-atracoes > .vaga-y';
+  const pilula = '.cfg-filtros .cfg-filtro:nth-child(3)';
+  const alturas = p.evaluate(async () => {
+    const vistas = new Set();
+    for (const t = performance.now(); performance.now() - t < 700; await new Promise(requestAnimationFrame)) vistas.add(Math.round(document.querySelector('.cfg-tabela-atracoes').offsetHeight));
+    return vistas.size;
+  });
+  assert.ok((await animaAoClicar(p, pilula, vagas)).includes('vaga-fechar-y'), 'filtrar fecha a vaga das outras categorias');
+  assert.ok((await alturas) > 3, 'a tabela encolhe quadro a quadro');
+  assert.ok((await animaAoClicar(p, pilula, vagas)).includes('vaga-abrir-y'), 'tirar o filtro abre as vagas');
+  await p.waitForTimeout(500);
+  assert.ok((await animaAoClicar(p, VISTA('Grade'), '.banco-pasta')).includes('deslize'), 'da Tabela para a Grade, a categoria desliza');
+  await p.waitForTimeout(500);
+  assert.ok((await animaAoClicar(p, VISTA('Tabela'), '.cfg-ta-grupo')).includes('deslize'), 'da Grade para a Tabela, a categoria desliza');
+  const buscar = async () => {
+    await p.locator('.lupa-do-topo .busca.lupa').click();
+    await p.locator('.lupa-do-topo .busca input').fill('prosa');
+    await p.locator('.atracoes-busca').waitFor();
+    await p.locator('.lupa-do-topo .busca input').fill('');
+    await p.waitForFunction(() => !document.querySelector('.banco-atracoes-corpo').hidden);
+    return p.locator('.banco-atracoes-corpo').evaluate((e) => getComputedStyle(e).animationName);
+  };
+  assert.equal(await buscar(), 'voltar-da-busca', 'fechada a busca, o banco volta subindo');
+  await p.waitForTimeout(500);
+
+  // com o movimento reduzido, troca direto
+  await p.emulateMedia({ reducedMotion: 'reduce' });
+  assert.deepEqual(await animaAoClicar(p, pilula, vagas), []);
+  assert.equal(await p.locator('.cfg-ta-grupo').count(), 1);
+  assert.deepEqual(await animaAoClicar(p, VISTA('Grade'), '.banco-pasta'), []);
+  assert.equal(await buscar(), 'none');
+
+  // com keys em conflito, cruzar a largura do celular troca a lista de avisos sem derrubar a tela
+  await p.route('**/api/cadastros*', async (r) => {
+    const resposta = await r.fetch();
+    const conflitos = [{ key: 'CAFE', atracoes: ATRACOES.slice(0, 2).map((x, i) => ({ id: x.id, nome: x.fields.atracao, keyId: `recK${i}` })) }];
+    await r.fulfill({ response: resposta, json: { ...(await resposta.json()), conflitos } });
+  });
+  await p.emulateMedia({ reducedMotion: 'no-preference' });
+  await p.reload();
+  await p.locator('.secao-trello .abas-criterio').waitFor({ timeout: 30000 });
+  await abrirOBanco(p);
+  await p.locator('.cfg-conflito').waitFor();
+  for (const largura of [500, 1440]) {
+    await p.setViewportSize({ width: largura, height: 900 });
+    await p.waitForTimeout(500);
+    assert.equal(await p.locator('#banco-conflitos').count(), largura === 500 ? 1 : 0);
+    assert.equal(await p.locator('.cfg-atr-sem-topo').last().isVisible(), true, `${largura} px: a tela segue aberta`);
+  }
+  await ctx.close();
+  console.log('ok   o acabamento: a letra no meio, nada vaza, o foco, as duas vistas iguais e o movimento');
+}
+
 (async () => {
   if (CAPTURAS) mkdirSync(CAPTURAS, { recursive: true });
   const { criarCadastros } = await import(join(RAIZ, 'servidor', 'cadastros.mjs'));
@@ -682,6 +840,7 @@ async function osEspacos(navegador, s) {
     await porUmRoteiro(s.api, 'bancoSem1', 'ZUMBIDO TEASER');
     await porUmRoteiro(s.api, 'bancoSem2', 'QUERMESSE CHAMADA');
     await osEspacos(navegador, s);
+    await oAcabamento(navegador, s);
     console.log('ok: o banco de atrações na Agenda da Fila (#510), no computador, no tablet e no celular');
   } finally {
     await navegador.close();

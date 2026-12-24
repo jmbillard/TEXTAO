@@ -1,7 +1,8 @@
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { usePresenca } from './BuscaDasProducoes';
 import { emCampo } from './BuscaNaLupa';
 import { useDeslize } from './movimentoDasProducoes';
+import { msDoToken } from './msDoToken';
 import { Vazio } from './pecas';
 import { Vagas } from './vagas';
 import './listaDeAchados.css';
@@ -15,7 +16,8 @@ import { CASCATA_MS, NA_CASCATA } from './cena';
 /**
  * A busca que troca a tela pelos achados, no lugar (a agenda e o banco de filmes, #182; o banco de atrações, #510): com
  * o termo, a lista dos achados fica no lugar da tela (`presenca.montado`) e sai animando (`presenca.saindo`); o Esc fora
- * do campo limpa a busca, a não ser com um card `aberto` (o Esc dele só fecha o card).
+ * do campo limpa a busca, a não ser com um card `aberto` (o Esc dele só fecha o card). Fechada a busca, a tela volta
+ * subindo (`voltando`, a classe da tela).
  */
 export function useBuscaNoLugar(busca: string, setBusca: (b: string) => void, aberto: boolean) {
   const ativa = !!busca.trim();
@@ -28,9 +30,21 @@ export function useBuscaNoLugar(busca: string, setBusca: (b: string) => void, ab
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
   }, [ativa, aberto]);
-  return { ativa, presenca };
+  const [voltando, setVoltando] = useState(false);
+  const buscouAntes = useRef(false);
+  useEffect(() => {
+    if (presenca.montado) {
+      buscouAntes.current = true;
+      return;
+    }
+    if (!buscouAntes.current) return;
+    buscouAntes.current = false;
+    setVoltando(true);
+    const t = setTimeout(() => setVoltando(false), msDoToken('--dobra'));
+    return () => clearTimeout(t);
+  }, [presenca.montado]);
+  return { ativa, presenca, voltando };
 }
-
 
 interface Props<T> {
   itens: readonly T[];
