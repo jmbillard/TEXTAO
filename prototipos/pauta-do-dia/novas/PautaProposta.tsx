@@ -68,6 +68,7 @@ function EditorDoTurno({ c, turno, praca, p, minha = false }: { c: ColunaDoDia; 
   const sub = [
     ...(minha && turno ? [turno.toLowerCase()] : []),
     ...(naIlha?.ilha ? [naIlha.ilha] : []),
+    ...(minha && praca ? [praca] : []),
     ...(noArAgora(dia, c.turno, p.agora) ? ['no turno agora'] : []),
   ];
   return (
@@ -188,7 +189,7 @@ function Minha({ coluna, turno, p }: { coluna: ColunaDoDia | undefined; turno: s
   const praca = coluna ? pracaDeTodas([coluna]) : null;
   const n = coluna ? soClaquetes(coluna).length : 0;
   const conta = contaDoEditor(coluna?.itens ?? []);
-  const nota = [praca, conta.total ? `${conta.feitas} de ${conta.total} com a arte entregue` : ''].filter(Boolean).join(' · ');
+  const nota = conta.total ? `arte entregue em ${conta.feitas} de ${conta.total}` : '';
   return (
     <CartaoComFios titulo="Minha pauta" nota={nota} n={n} rotulo={claquetes(n)}>
       <li>{coluna && !fora ? <EditorDoTurno c={coluna} turno={turno} praca={praca} p={p} minha /> : <Vazio className="pr-vazio-do-cartao">{fora ? 'você está ausente neste dia' : 'você não está na pauta deste dia'}</Vazio>}</li>
@@ -243,12 +244,13 @@ function DiaAberto({ passou, ...p }: DoDia & { passou: boolean }) {
 
 /* ---------- o que fica em cima da semana ---------- */
 
-/** O "Para escalar", com o código das versões no nome. */
-function ParaEscalar({ dia, semana, busca, reler, children }: { dia: string; semana: Semana; busca: string; reler: () => void; children: ReactNode }) {
+/** O "Para escalar", com o código das versões no nome. Não é da semana: fica de pé enquanto ela é lida (`semana` só dá os
+    editores do "Pôr em…"), para o seletor não mudar de lugar. */
+function ParaEscalar({ dia, semana, busca, reler, children }: { dia: string; semana: Semana | undefined; busca: string; reler: () => void; children: ReactNode }) {
   const { vistas, claquetes: todas, erro, aviso, levar, porEm, caixinha } = useParaEscalar(reler);
   const comCodigo = useCodigoDasVersoes();
-  const escalados = semana.origem === 'promeiro';
-  const destinos = useMemo(() => destinosDoDia(dia, semana.linhas, semana.escala, escalados), [dia, semana, escalados]);
+  const escalados = semana?.origem === 'promeiro';
+  const destinos = useMemo(() => (semana ? destinosDoDia(dia, semana.linhas, semana.escala, escalados) : []), [dia, semana, escalados]);
   const { iniciar, arrastado, sobre } = useArrastar(
     (item, lugar) => item.tipo === 'producao' && lugar.tipo === 'editor',
     (item, lugar) => {
@@ -454,7 +456,7 @@ export const PautaProposta = pecaNova('a Pauta proposta', function PautaProposta
                     <Minha coluna={minhaEmCima} turno="" p={{ ...doDia!, dia: aberto }} />
                   </div>
                 )}
-                {souCoordenacao() && dados ? (
+                {souCoordenacao() ? (
                   <ParaEscalar dia={aberto} semana={dados} busca={busca} reler={ler}>
                     {daSemana}
                   </ParaEscalar>

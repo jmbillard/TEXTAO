@@ -1,7 +1,7 @@
 /* A Pauta da edição inteira: a tela de hoje (a de `src/ui`, sem mudar nada) e a proposta, no mesmo lugar, com os mesmos
    dados. A barra da moldura troca entre as duas; as telas são os papéis de quem olha. Montar:
    npm run prototipo -- pauta-do-dia */
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ir, useMoldura } from '../base/moldura';
 import { LupaDoTopo, ProvedorDaBuscaDaTela } from '../../src/ui/BuscaDaTela';
@@ -18,7 +18,26 @@ import { Servidor, type Estado } from './novas/Servidor';
 const PAPEL: Record<string, string> = { admin: 'admin', monta: 'produtor-edicao', editor: 'editor', designer: 'designer', le: 'convidado', agenda: 'designer' };
 const ESTADO: Record<string, Estado> = { lendo: 'lendo', falha: 'falha', copia: 'copia', 'sem-para-escalar': 'sem-para-escalar' };
 const DIA: Record<string, string> = { cheio: '2026-12-25', 'cheio-editor': '2026-12-25', vazio: '2026-12-27' };
+const VER_COMO = [['admin', 'administrador'], ['monta', 'quem monta'], ['editor', 'editor'], ['designer', 'designer'], ['le', 'quem só lê']];
 const nada = () => {};
+
+/** Só no protótipo: troca o papel de quem olha (some nas capturas). */
+function VerComo({ tela }: { tela: string }) {
+  if (location.hash.includes('captura=1')) return null;
+  return (
+    <p className="dica">
+      protótipo, ver como
+      {VER_COMO.map(([id, nome]) => (
+        <Fragment key={id}>
+          {' · '}
+          <button type="button" className="botao-texto" aria-pressed={id === tela} disabled={id === tela} onClick={() => ir(id)}>
+            {nome}
+          </button>
+        </Fragment>
+      ))}
+    </p>
+  );
+}
 
 function Topo({ atual }: { atual: 'pauta' | 'agenda' }) {
   return (
@@ -51,7 +70,8 @@ function Prototipo() {
     );
   return (
     <Servidor com={DADOS} como={PAPEL[tela]} estado={ESTADO[cena ?? ''] ?? 'normal'}>
-      <APauta papel={tela} alt={alt} inicio={{ dia: DIA[cena ?? ''] }} />
+      <VerComo tela={tela} />
+      <APauta key={tela} papel={tela} alt={alt} inicio={{ dia: DIA[cena ?? ''] }} />
     </Servidor>
   );
 }

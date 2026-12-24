@@ -11,7 +11,7 @@ const SEMANAS = [0, 7, 14].map((d) => Array.from({ length: 7 }, (_, i) => new Da
 const PERIODOS = ['14 – 20 de dezembro', '21 – 27 de dezembro', '28 de dezembro – 3 de janeiro'];
 const CARDS = [
   card({ id: 'a1', claquete: 'Mais Cedo 25/12', exibe: '2026-12-25', etapa: 'entregue' }),
-  card({ id: 'a2', claquete: 'Cinema 29/12', exibe: '2026-12-29' }),
+  card({ id: 'a2', claquete: 'Matinê 29/12', exibe: '2026-12-29' }),
   card({ id: 'a3', claquete: 'Quem Canta 26/12', exibe: '2026-12-26' }),
   card({ id: 'a4', claquete: 'Vento 24/12', exibe: '2026-12-24', etapa: 'entregue' }),
   card({ id: 'a5', claquete: 'Ilha Bela 17/12', exibe: '2026-12-17', etapa: 'entregue' }),
@@ -31,31 +31,31 @@ export function AgendaDaFila({ topo }: { topo: ReactNode }) {
   return (
     <div className="pagina">
       {topo}
-      <main className="pauta-pagina">
+      <main className="biblioteca fila">
         <TituloDaPagina>Fila</TituloDaPagina>
-        <section className="secao-trello encolhida na-sanfona" aria-label="Agenda">
-          <TopoDaAgenda titulo="Agenda" celular={celular} abas={<AbasDoCriterio atual="exibicao" opcoes={['exibicao', 'entrada', 'entrega']} mudar={() => {}} />} conta={celular ? <>{conta}{voltar}</> : conta} nav={celular ? setas : <>{voltar}{setas}</>} />
-          <SanfonaDaSemana
-            dias={dias}
-            aberto={dia}
-            hoje={HOJE}
-            rotulo="Dias da agenda"
-            escolher={setDia}
-            colunas
-            conta={(d) => {
-              const k = CARDS.filter((c) => c.exibe === d).length;
-              return { n: k, rotulo: `${k} na agenda` };
-            }}
-            corpoAberto={(d) => (
-              <ul className="prod-cards">
-                {CARDS.filter((c) => c.exibe === d).map((c) => (
-                  <CardDaTela key={c.id} c={c} hoje={HOJE} acoes={null} abrir={() => {}} />
-                ))}
-              </ul>
-            )}
-          />
-        </section>
       </main>
+      <section className="secao-trello encolhida na-sanfona" aria-label="Agenda">
+        <TopoDaAgenda titulo="Agenda" celular={celular} abas={<AbasDoCriterio atual="exibicao" opcoes={['exibicao', 'entrada', 'entrega']} mudar={() => {}} />} conta={celular ? <>{conta}{voltar}</> : conta} nav={celular ? setas : <>{voltar}{setas}</>} />
+        <SanfonaDaSemana
+          dias={dias}
+          aberto={dia}
+          hoje={HOJE}
+          rotulo="Dias da agenda"
+          escolher={setDia}
+          colunas
+          conta={(d) => {
+            const k = CARDS.filter((c) => c.exibe === d).length;
+            return { n: k, rotulo: `${k} na agenda` };
+          }}
+          corpoAberto={(d) => (
+            <ul className="prod-cards">
+              {CARDS.filter((c) => c.exibe === d).map((c) => (
+                <CardDaTela key={c.id} c={c} hoje={HOJE} acoes={null} abrir={() => {}} />
+              ))}
+            </ul>
+          )}
+        />
+      </section>
     </div>
   );
 }
