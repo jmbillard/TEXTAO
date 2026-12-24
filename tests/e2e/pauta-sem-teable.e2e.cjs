@@ -10,6 +10,10 @@
 //   rascunho (a publicação não muda): ele sai da lista e aparece no bloco "no rascunho", com a caixinha "No rascunho ·
 //   publique no Montar a pauta", cujo Desfazer o devolve; o "Pôr em…" (⇄) leva a Festa para o Rui;
 // - a Lia, que não monta a pauta, não vê o "para escalar";
+// - com o servidor lento, a claquete escolhida (no Montar e no "para escalar") não volta para a lista a caminho; volta
+//   a que falha e a desfeita;
+// - outra pessoa no mesmo dia: o aviso "Já está no dia, com…", sem aviso no clique duplo; a escolha a caminho fica na
+//   tela e não esconde a claquete noutro dia; a leitura velha do "para escalar" não vale;
 // - o código das versões no "para escalar", nos "Designers do dia", no Montar a pauta e no Hoje, ligado e desligado;
 // - nada vaza, sem unha, sem check verde, a lupa no lugar de todas, a barra fora do canto; no celular, sem rolagem de lado.
 //
@@ -278,6 +282,333 @@ async function codigoDasVersoes(navegador, url, db) {
   await ctx.close();
 }
 
+/** A claquete que saiu da lista não pode voltar enquanto a gravação está a caminho: olha por `ms`. */
+async function naoVolta(p, cartao, ms, oQue) {
+  await cartao.waitFor({ state: 'detached', timeout: 2000 });
+  for (let t = 0; t < ms; t += 100) {
+    assert.equal(await cartao.count(), 0, `${oQue}: voltou para a lista ${t} ms depois`);
+    await p.waitForTimeout(100);
+  }
+}
+
+/** Põe Produções fictícias (entraram ontem) e devolve as claquetes, com a data de `dia`. */
+function maisProducoes(db, prefixo, dia, nomes) {
+  const em = sp(mais(hoje, -1), '11:00');
+  const agora = new Date().toISOString();
+  return nomes.map((nome, i) => {
+    const claquete = `${nome} ${diaMes(dia)}`;
+    db.prepare('INSERT INTO producoes (id, claquete, praca, etapa, entrada_em, card_id, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(`${prefixo}-${i}`, claquete, '', 'entrada', em, null, agora, agora);
+    return claquete;
+  });
+}
+/** Uma porta: quem espera por `aberta` só segue depois do `abrir`. */
+function porta() {
+  let abrir;
+  const aberta = new Promise((ok) => (abrir = ok));
+  return { aberta, abrir };
+}
+/** Confere a cada 100 ms, por `ms`, que as contagens continuam as esperadas. */
+async function continua(p, ms, esperado, contagens, oQue) {
+  for (let t = 0; t < ms; t += 100) {
+    assert.deepEqual(await Promise.all(contagens.map((c) => c.count())), esperado, `${oQue}: mudou ${t} ms depois`);
+    await p.waitForTimeout(100);
+  }
+}
+
+/** O "Já está no dia" é a caixinha do desfazer sem o Desfazer. */
+const jaEsta = (p) => p.locator('.desfazer', { hasText: 'Já está no dia' });
+
+/** Outra pessoa no mesmo dia: quem escolhe depois é avisada; o clique duplo não; a escolha a caminho fica na tela
+    enquanto o dia é relido; a escolha de um dia não esconde a claquete no outro; e a leitura velha do "para escalar" não
+    vale mais que a nova. */
+async function outraPessoa(navegador, url, api, db) {
+  const dia = mais(hoje, 6);
+  const [PIPA, DANCA, FORRO, SARAU, FEIJOADA, SERESTA, QUERMESSE] = maisProducoes(db, 'prod-outra', dia, ['Pipa no Ar', 'Dança da Vez', 'Forró do Sítio', 'Sarau da Lua', 'Feijoada Boa', 'Seresta Nova', 'Quermesse Azul']);
+  const [MARE, VENTO, SOMBRA, FAROL] = maisProducoes(db, 'prod-pauta', mais(hoje, 4), ['Maré Alta', 'Vento Sul', 'Sombra Fresca', 'Farol Aceso']);
+  const chefe = { 'cf-access-authenticated-user-email': CHEFE, 'content-type': 'application/json' };
+  const posicoes = [
+    { id: 'g-rui', turno: 'manha', editor: 'Rui Teixeira', horario: '6h às 15h', demandas: [] },
+    { id: 'g-elis', turno: 'tarde', editor: 'Elis Furtado', horario: '14h às 22h53', demandas: [] },
+  ];
+  assert.equal((await fetch(`${api}/montar-pauta?dia=${dia}`, { method: 'PUT', headers: chefe, body: JSON.stringify({ posicoes }) })).status, 200);
+  const outraEscolhe = async (claquete, posicao) => assert.equal((await fetch(`${api}/montar-pauta/escolher?dia=${dia}`, { method: 'POST', headers: chefe, body: JSON.stringify({ claquete, posicao }) })).status, 200);
+
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: 'dark' });
+  // o que acontece com o pedido antes de chegar ao servidor, em cada cena
+  let antes = async () => {};
+  let pedidos = 0;
+  await ctx.route((u) => u.pathname === '/api/montar-pauta/escolher' || u.pathname === '/api/pauta/escalar', async (r) => {
+    pedidos++;
+    await antes();
+    await r.continue();
+  });
+  await p.goto(`${url}#/pauta/montar/${dia}`);
+  const das = p.locator('section[aria-label="Claquetes das Produções"]');
+  const nasProducoes = (nome) => das.locator('.coluna-claquete', { hasText: nome });
+  const naLista = (nome) => p.locator('section[aria-label="Para distribuir"] .coluna-claquete', { hasText: nome });
+  const com = (posicao, nome) => p.locator(`.montar-celula[data-posicao-id="${posicao}"] .montar-demanda`, { hasText: nome });
+  const aviso = jaEsta(p);
+  const porNa = (nome, posicao) => escolherNoBalao(nasProducoes(nome).locator('.mover-menu'), `posicao:${posicao}`);
+  await nasProducoes(PIPA).waitFor();
+
+  // duas escolhas seguidas com o servidor lento: a segunda fica na tela quando o dia é relido por causa da primeira
+  antes = () => new Promise((ok) => setTimeout(ok, 3000));
+  await nasProducoes(PIPA).locator('.coluna-mais').click();
+  await p.waitForTimeout(500);
+  await nasProducoes(DANCA).locator('.coluna-mais').click();
+  await continua(p, 6500, [1, 1], [naLista(PIPA), naLista(DANCA)], 'para distribuir');
+  await nasProducoes(FORRO).locator('.coluna-mais').click();
+  await p.waitForTimeout(500);
+  await porNa(SARAU, 'g-rui');
+  await continua(p, 6500, [1, 1], [naLista(FORRO), com('g-rui', SARAU)], 'na grade');
+  assert.equal(await aviso.count(), 0, 'sem aviso no que valeu');
+
+  // o clique duplo manda um pedido só, sem aviso
+  antes = async () => {};
+  pedidos = 0;
+  await nasProducoes(FEIJOADA).locator('.coluna-mais').dblclick();
+  await naLista(FEIJOADA).waitFor();
+  await p.waitForTimeout(1500);
+  assert.equal(pedidos, 1, 'o clique duplo');
+  assert.equal(await aviso.count(), 0, 'o clique duplo não avisa');
+
+  // outra pessoa a pôs no Rui antes: o aviso diz com quem
+  antes = () => outraEscolhe(SERESTA, 'g-rui');
+  await nasProducoes(SERESTA).locator('.coluna-mais').click();
+  await aviso.filter({ hasText: 'Já está no dia, com Rui.' }).waitFor();
+  await com('g-rui', SERESTA).waitFor();
+  await naLista(SERESTA).waitFor({ state: 'detached' });
+  assert.equal(await aviso.locator('.desfazer-botao').count(), 0, 'nada a desfazer');
+  // a próxima ação tira o aviso, antes do prazo dele
+  antes = async () => {};
+  const [PROXIMA, SOZINHO, LISTADA] = maisProducoes(db, 'prod-aviso', dia, ['Próxima Parada', 'Sozinho em Casa', 'Listada Antes']);
+  await p.reload();
+  await nasProducoes(PROXIMA).waitFor();
+  antes = () => outraEscolhe(PROXIMA, 'g-rui');
+  await nasProducoes(PROXIMA).locator('.coluna-mais').click();
+  await aviso.waitFor();
+  antes = async () => {};
+  await nasProducoes(LISTADA).locator('.coluna-mais').click();
+  await aviso.waitFor({ state: 'detached', timeout: 3000 });
+  // gravada, a escolha deixa de estar a caminho: tirada por outra pessoa, sai da tela
+  await p.waitForTimeout(1000);
+  const lido = await (await fetch(`${api}/montar-pauta?dia=${dia}`, { headers: chefe })).json();
+  const { id } = lido.paraDistribuir.find((x) => x.texto === LISTADA);
+  assert.equal((await fetch(`${api}/montar-pauta/para-distribuir/tirar?dia=${dia}`, { method: 'POST', headers: chefe, body: JSON.stringify({ id }) })).status, 200);
+  await naLista(LISTADA).waitFor({ state: 'detached' });
+  // o aviso sai ao trocar de dia e não volta
+  antes = () => outraEscolhe(SOZINHO, 'g-rui');
+  await nasProducoes(SOZINHO).locator('.coluna-mais').click();
+  await aviso.waitFor();
+  antes = async () => {};
+  const irAoDia = async (d) => {
+    await p.evaluate((h) => (location.hash = h), `#/pauta/montar/${d}`);
+    await p.locator('.montar-aba[aria-current="page"], .pauta-sub').filter({ hasText: diaMes(d) }).first().waitFor();
+  };
+  await irAoDia(mais(dia, 1));
+  await aviso.waitFor({ state: 'detached', timeout: 3000 });
+  await irAoDia(dia);
+  await nasProducoes(SERESTA).or(das).first().waitFor();
+  await p.waitForTimeout(500);
+  assert.equal(await aviso.count(), 0, 'o aviso não volta');
+  // e sai sozinho no prazo da caixinha
+  const [PRAZO] = maisProducoes(db, 'prod-prazo', dia, ['Prazo Curto']);
+  await p.reload();
+  await nasProducoes(PRAZO).waitFor();
+  antes = () => outraEscolhe(PRAZO, 'g-rui');
+  await nasProducoes(PRAZO).locator('.coluna-mais').click();
+  await aviso.waitFor();
+  await aviso.waitFor({ state: 'detached', timeout: 12000 });
+
+  // outra pessoa a pôs em "Para distribuir" e a escolha foi para um editor: vai para ele, sem aviso
+  const [ADIANTE] = maisProducoes(db, 'prod-lista', dia, ['Adiante Sempre']);
+  await p.reload();
+  await nasProducoes(ADIANTE).waitFor();
+  antes = () => outraEscolhe(ADIANTE);
+  await porNa(ADIANTE, 'g-elis');
+  await continua(p, 1500, [1, 0, 0], [com('g-elis', ADIANTE), naLista(ADIANTE), aviso], 'o pedido atendido');
+
+  // a lista de onde se escolhe é de antes, mas o dia na tela já a tem: ela não aparece no outro editor
+  const releitura = porta();
+  await ctx.route((u) => u.pathname === '/api/montar-pauta/claquetes', async (r) => {
+    await releitura.aberta;
+    await r.continue();
+  });
+  antes = () => new Promise((ok) => setTimeout(ok, 1500));
+  await outraEscolhe(QUERMESSE, 'g-rui');
+  await com('g-rui', QUERMESSE).waitFor();
+  await porNa(QUERMESSE, 'g-elis');
+  await continua(p, 2500, [0, 1], [com('g-elis', QUERMESSE), com('g-rui', QUERMESSE)], 'o outro editor');
+  await aviso.filter({ hasText: 'Já está no dia, com Rui.' }).waitFor();
+  releitura.abrir();
+  await ctx.unroute((u) => u.pathname === '/api/montar-pauta/claquetes');
+
+  // a escolha a caminho num dia não esconde a claquete no outro
+  const [NOITE] = maisProducoes(db, 'prod-noite', dia, ['Noite de Prosa']);
+  await p.reload();
+  await nasProducoes(NOITE).waitFor();
+  const segura = porta();
+  antes = () => segura.aberta;
+  await nasProducoes(NOITE).locator('.coluna-mais').click();
+  await nasProducoes(NOITE).waitFor({ state: 'detached' });
+  await p.evaluate((h) => (location.hash = h), `#/pauta/montar/${mais(dia, 1)}`);
+  await p.locator('.pauta-sub', { hasText: diaMes(mais(dia, 1)) }).or(p.locator(`.montar-aba[aria-current="page"]`, { hasText: diaMes(mais(dia, 1)) })).first().waitFor();
+  await nasProducoes(NOITE).waitFor();
+  segura.abrir();
+
+  // o "para escalar" da Pauta: a leitura pedida antes da gravação e entregue depois da mais nova não vale
+  antes = async () => {};
+  await p.goto(`${url}#/pauta/dia/${hoje}`);
+  const paraEscalar = p.locator('.pauta-para-escalar');
+  const aEscalar = (nome) => paraEscalar.locator('.coluna-claquete', { hasText: nome });
+  const porComORui = (nome) => escolherNoBalao(aEscalar(nome).locator('.mover-menu'), { label: 'Rui Teixeira' });
+  await aEscalar(VENTO).waitFor();
+  const velha = porta();
+  const segurada = porta();
+  let segurar = true;
+  await ctx.route((u) => u.pathname === '/api/pauta/para-escalar', async (r) => {
+    if (!segurar) return r.continue();
+    segurar = false;
+    const resposta = await r.fetch();
+    segurada.abrir();
+    await velha.aberta;
+    await r.fulfill({ response: resposta });
+  });
+  await porComORui(MARE);
+  await segurada.aberta;
+  const nova = p.waitForResponse((r) => new URL(r.url()).pathname === '/api/pauta/escalar').then(() => p.waitForResponse((r) => new URL(r.url()).pathname === '/api/pauta/para-escalar'));
+  await porComORui(VENTO);
+  await nova;
+  // o cartão termina de sair antes de a leitura velha chegar
+  await aEscalar(VENTO).waitFor({ state: 'detached' });
+  velha.abrir();
+  await continua(p, 1500, [0, 0], [aEscalar(MARE), aEscalar(VENTO)], 'a leitura velha');
+
+  // no "para escalar", outra pessoa levou antes: o aviso diz com quem
+  antes = async () => assert.equal((await fetch(`${api}/pauta/escalar`, { method: 'POST', headers: chefe, body: JSON.stringify({ claquete: SOMBRA, dia: hoje, editor: 'Elis Furtado' }) })).status, 200);
+  await porComORui(SOMBRA);
+  await jaEsta(p).filter({ hasText: 'Já está no dia, com Elis.' }).waitFor();
+  // ao trocar de dia, sai e não volta
+  const abrirODia = async (d) => {
+    await p.evaluate((h) => (location.hash = h), `#/pauta/dia/${d}`);
+    await p.waitForTimeout(700);
+  };
+  await abrirODia(mais(hoje, 1));
+  assert.equal(await jaEsta(p).count(), 0, 'o aviso no outro dia');
+  await abrirODia(hoje);
+  assert.equal(await jaEsta(p).count(), 0, 'o aviso não volta na Pauta');
+
+  // outra pessoa a pôs em "Para distribuir": levar ao Rui vale, com o desfazer, que a devolve para lá
+  await aEscalar(FAROL).waitFor();
+  antes = async () => assert.equal((await fetch(`${api}/montar-pauta/escolher?dia=${hoje}`, { method: 'POST', headers: chefe, body: JSON.stringify({ claquete: FAROL }) })).status, 200);
+  await porComORui(FAROL);
+  const levada = p.locator('.desfazer', { hasText: 'No rascunho' });
+  await levada.waitFor();
+  assert.equal(await jaEsta(p).count(), 0, 'levada, sem aviso');
+  await levada.locator('.desfazer-botao').click();
+  await levada.waitFor({ state: 'detached' });
+  const rascunho = await (await fetch(`${api}/montar-pauta?dia=${hoje}`, { headers: chefe })).json();
+  assert.deepEqual([rascunho.paraDistribuir.filter((x) => x.texto === FAROL).length, rascunho.posicoes.flatMap((x) => x.demandas).filter((x) => x.texto === FAROL).length], [1, 0], 'o desfazer devolve à lista');
+  assert.deepEqual(erros, [], 'sem erro na página');
+  await ctx.close();
+
+  // no celular: o aviso aparece à vista de quem tocou no "+" do último cartão
+  const cel = await abrir(navegador, url, { viewport: { width: 390, height: 844 }, hasTouch: true, colorScheme: 'light' });
+  const [RODAPE] = maisProducoes(db, 'prod-celular', dia, ['Zum Zum do Bairro']);
+  await cel.ctx.route((u) => u.pathname === '/api/montar-pauta/escolher', async (r) => {
+    await outraEscolhe(RODAPE, 'g-rui');
+    await r.continue();
+  });
+  await cel.p.goto(`${url}#/pauta/montar/${dia}`);
+  const todas = cel.p.locator('section[aria-label="Claquetes das Produções"] .coluna-todas');
+  await cel.p.locator('section[aria-label="Claquetes das Produções"] .coluna-claquete').first().waitFor();
+  if (await todas.count()) await todas.click();
+  const mais390 = cel.p.locator('section[aria-label="Claquetes das Produções"] .coluna-claquete', { hasText: RODAPE }).locator('.coluna-mais');
+  await mais390.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+  await mais390.click();
+  await jaEsta(cel.p).waitFor();
+  await cel.p.waitForTimeout(400);
+  const caixa = await jaEsta(cel.p).boundingBox();
+  assert.ok(caixa.y >= 0 && caixa.y + caixa.height <= 844, `o aviso fora da tela: ${caixa.y}`);
+  // sem o "Desfazer", o × vai para a ponta: a mesma margem do texto à esquerda
+  const margens = await jaEsta(cel.p).evaluate((c) => {
+    const { left, right } = c.getBoundingClientRect();
+    return [c.querySelector('.desfazer-texto').getBoundingClientRect().left - left, right - c.querySelector('.desfazer-fechar svg').getBoundingClientRect().right];
+  });
+  assert.ok(Math.abs(margens[0] - margens[1]) <= 1.5, `o × fora da ponta: ${margens.map(Math.round)}`);
+  await cel.ctx.close();
+}
+
+/** Duas claquetes escolhidas em seguida com o servidor lento (3 s): nenhuma volta para a lista a caminho (o segundo
+    clique nela gravava duas); a que falha volta, e a desfeita também. No "+" do Montar e no "Pôr em…" da Pauta. */
+async function comOServidorLento(navegador, url, api, db) {
+  const dia = mais(hoje, 5);
+  const [ARRAIAL, FEIRA, CIRCO, BAZAR] = ['Arraial do Bairro', 'Feira do Largo', 'Circo da Praça', 'Bazar da Rua'].map((nome) => `${nome} ${diaMes(dia)}`);
+  const em = sp(mais(hoje, -1), '11:00');
+  const agora = new Date().toISOString();
+  [ARRAIAL, FEIRA, CIRCO, BAZAR].forEach((claquete, i) =>
+    db.prepare('INSERT INTO producoes (id, claquete, praca, etapa, entrada_em, card_id, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(`prod-lento-${i}`, claquete, '', 'entrada', em, null, agora, agora),
+  );
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: 'dark' });
+  let falhar = false;
+  const devagar = async (r) => {
+    await new Promise((ok) => setTimeout(ok, 3000));
+    if (falhar) await r.fulfill({ status: 500, json: { erro: 'O servidor não gravou.' } });
+    else await r.continue();
+  };
+  await ctx.route((u) => u.pathname === '/api/montar-pauta/escolher' || u.pathname === '/api/pauta/escalar', devagar);
+  const gravou = (caminho) => p.waitForResponse((r) => new URL(r.url()).pathname === caminho, { timeout: 15000 });
+
+  // o "Pôr em…" do "para escalar", na Pauta
+  const paraEscalar = p.locator('.pauta-para-escalar');
+  const naLista = (nome) => paraEscalar.locator('.coluna-claquete', { hasText: nome });
+  const porComORui = (nome) => escolherNoBalao(naLista(nome).locator('.mover-menu'), { label: 'Rui Teixeira' });
+  await naLista(BAZAR).waitFor();
+  await porComORui(CIRCO);
+  await p.waitForTimeout(500);
+  await porComORui(BAZAR);
+  await naoVolta(p, naLista(BAZAR), 5000, 'para escalar');
+  await p.waitForFunction(([a, b]) => [a, b].every((nome) => [...document.querySelectorAll('.pauta-turno-editor[data-editor="Rui Teixeira"] .pauta-texto')].some((e) => e.textContent.includes(nome))), [CIRCO, BAZAR]);
+  assert.equal(await naLista(CIRCO).count() + (await naLista(BAZAR).count()), 0, 'as duas fora do "para escalar"');
+
+  // o "+" do Montar a pauta
+  await p.goto(`${url}#/pauta/montar/${dia}`);
+  const das = p.locator('section[aria-label="Claquetes das Produções"]');
+  const distribuir = p.locator('section[aria-label="Para distribuir"]');
+  const nasProducoes = (nome) => das.locator('.coluna-claquete', { hasText: nome });
+  const gravadas = async () => (await (await fetch(`${api}/montar-pauta?dia=${dia}`, { headers: { 'cf-access-authenticated-user-email': CHEFE } })).json()).paraDistribuir.map((d) => d.texto).sort();
+  await nasProducoes(FEIRA).waitFor();
+  await nasProducoes(ARRAIAL).locator('.coluna-mais').click();
+  await p.waitForTimeout(500);
+  await nasProducoes(FEIRA).locator('.coluna-mais').click();
+  await naoVolta(p, nasProducoes(FEIRA), 6500, 'das Produções');
+  assert.deepEqual(await gravadas(), [ARRAIAL, FEIRA].sort(), 'cada uma uma vez em "Para distribuir"');
+
+  // a desfeita volta
+  await distribuir.locator('.coluna-claquete', { hasText: FEIRA }).getByRole('button', { name: 'tirar' }).click();
+  await nasProducoes(FEIRA).waitFor();
+
+  // a que não gravou volta
+  falhar = true;
+  const falhou = gravou('/api/montar-pauta/escolher');
+  await nasProducoes(FEIRA).locator('.coluna-mais').click();
+  await nasProducoes(FEIRA).waitFor({ state: 'detached' });
+  await falhou;
+  await nasProducoes(FEIRA).waitFor();
+  assert.deepEqual(await gravadas(), [ARRAIAL], 'a que falhou não foi gravada');
+
+  // a que não gravou volta também ao "para escalar"
+  await p.goto(`${url}#/pauta/dia/${hoje}`);
+  await naLista(FEIRA).waitFor();
+  const falhouNaPauta = gravou('/api/pauta/escalar');
+  await porComORui(FEIRA);
+  await naLista(FEIRA).waitFor({ state: 'detached' });
+  await falhouNaPauta;
+  await naLista(FEIRA).waitFor();
+  assert.deepEqual(erros, [], 'sem erro na página');
+  await ctx.close();
+}
+
 async function principal() {
   const s = await subir({ env: { CADASTRO_ADMINS: CHEFE } });
   porAsProducoes(s.db);
@@ -290,6 +621,8 @@ async function principal() {
     await noCelular(navegador, s.url);
     await noComputador(navegador, s.url, s.api);
     await codigoDasVersoes(navegador, s.url, s.db);
+    await comOServidorLento(navegador, s.url, s.api, s.db);
+    await outraPessoa(navegador, s.url, s.api, s.db);
     console.log('a Pauta sem o Teable: tudo certo');
   } catch (e) {
     falhou = true;

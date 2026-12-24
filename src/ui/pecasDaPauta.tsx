@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { type ProducaoAberta as ProducaoAbertaLida } from '../dados/armazenamento';
+import { primeiroNome } from '../dados/cores';
 import { adiantarNoCard, leituraRapida } from './adiantarProducao';
 import { ProducaoAberta } from './ProducaoAberta';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
@@ -593,3 +594,6 @@ export function useReleitura(reler: () => void) {
     };
   }, [reler]);
 }
+
+/** O aviso de quem escolheu uma claquete que outra pessoa já tinha posto no dia. */
+export const jaEstaNoDia = (editor: string) => (editor ? `Já está no dia, com ${primeiroNome(editor)}.` : 'Já está no dia.');
