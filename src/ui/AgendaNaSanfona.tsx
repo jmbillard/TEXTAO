@@ -1,9 +1,7 @@
 import type { ReactNode } from 'react';
 import { designerDoMinicard } from '../modelo/agendaNaSanfona';
-import { textoDoDiaVazio } from '../modelo/sanfona';
 import type { CardDaSemana } from './fila';
 import { RetratoDaPauta } from './pecasDaPauta';
-import { Vazio } from './pecas';
 import { Vagas } from './vagas';
 import './agendaNaSanfona.css';
 
@@ -28,19 +26,15 @@ export function DesignerNoMinicard({ designers }: { designers: readonly string[]
 /** Quem desenha o card da Agenda: o `CardNoTrello`. */
 export type CardDaAgenda = (c: CardDaSemana) => ReactNode;
 
-/** O dia: os minicards empilhados na coluna; o dia vazio diz "nada ainda", menos o que passou, em branco. */
-export function DiaAbertoDaAgenda({ dia, hoje, cards, card, deslizam, chave }: { dia: string; hoje: string; cards: readonly CardDaSemana[]; card: CardDaAgenda; deslizam: ReadonlySet<string>; chave: string }) {
-  const vazio = textoDoDiaVazio(dia, hoje, 'nada ainda');
+/** O dia: os minicards empilhados na coluna. Vazio, a caixa fica sem texto, e só o leitor de tela ouve que não há
+    card. */
+export function DiaAbertoDaAgenda({ cards, card, deslizam, chave }: { cards: readonly CardDaSemana[]; card: CardDaAgenda; deslizam: ReadonlySet<string>; chave: string }) {
   return (
     <ul className="agenda-dia-aberto" data-grade="">
       <Vagas key={chave} como="li" itens={[...cards]} chave={(c) => c.r.id} deslizam={deslizam}>
         {(c) => card(c)}
       </Vagas>
-      {!cards.length && vazio && (
-        <Vazio pequeno como="li" className="sanfona-vazio entra-suave">
-          {vazio}
-        </Vazio>
-      )}
+      {!cards.length && <li className="agenda-dia-leitor">nenhum card</li>}
     </ul>
   );
 }

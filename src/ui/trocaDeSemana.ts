@@ -3,7 +3,7 @@ import { SUAVE, TROCA_ENTRA_MS, TROCA_SAI, TROCA_SAI_MS } from './topoDaAgenda';
 import { semMovimento } from './util';
 
 /* A troca de semana do computador (as setas e o "voltar para hoje"). As sete colunas ficam no lugar; o que é da semana
-   que sai (os cards, o "nada ainda", as marcas do dia) anda 10px para o lado contrário ao da troca e some, e só então a
+   que sai (os cards, as marcas do dia) anda 10px para o lado contrário ao da troca e some, e só então a
    semana nova entra: os cards chegam do outro lado, enquanto os números dos dias e o período contam (topoDaAgenda.tsx).
    É o movimento do celular: lá a faixa anda para o lado e o "voltar para hoje" anda junto com o conteúdo, 10px.
    Uma troca pedida no meio de outra continua de onde a tela está (toques seguidos somam). Com o movimento reduzido,

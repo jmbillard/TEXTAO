@@ -747,7 +747,7 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
           escolher={setPedido}
           conta={(d) => contaDoDiaDaAgenda(cardsDoDia(d).length)}
           colunas
-          corpoAberto={(d) => <DiaAbertoDaAgenda dia={d} hoje={hoje} cards={cardsDoDia(d)} card={card} deslizam={deslizam} chave={`${d}:${doFiltro}`} />}
+          corpoAberto={(d) => <DiaAbertoDaAgenda cards={cardsDoDia(d)} card={card} deslizam={deslizam} chave={`${d}:${doFiltro}`} />}
         />
       </div>
       {/* a faixa do sem data também fecha a vaga quando o último card dela sai (ou ganha data, ou o critério muda) */}
@@ -771,7 +771,7 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
   );
 }
 
-/** O que sai e o que entra na troca de semana da sanfona (e acompanha o gesto): os cards e o vazio dos dias. */
+/** O que sai e o que entra na troca de semana da sanfona (e acompanha o gesto): os itens de cada dia. */
 const DA_SEMANA_NA_SANFONA = '.agenda-dia-aberto > li';
 
 /** As frases do convite ao lado do título: as de hoje, menos a que repetiria o título "Fila em dia". */
