@@ -45,6 +45,7 @@ export function CampoDeCaminho({
   desistir,
   parado,
   sufixo,
+  convite,
 }: {
   valor: string;
   mudar: (v: string) => void;
@@ -68,6 +69,8 @@ export function CampoDeCaminho({
   parado?: (valor: string) => string;
   /** o texto fraquinho logo depois do que se escreve (o nome do arquivo no fim da pasta, 19/12/2026); não entra no valor */
   sufixo?: string;
+  /** o que o campo vazio diz (o caminho que falta) */
+  convite?: string;
 }) {
   const entrada = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const espelho = useRef<HTMLSpanElement>(null);
@@ -139,6 +142,7 @@ export function CampoDeCaminho({
     },
     className: 'entrada-cad campo-caminho-entrada',
     value: parado && !focado ? parado(valor) : valor,
+    placeholder: convite,
     'aria-label': rotulo,
     role: 'combobox',
     'aria-expanded': !!lista.length,

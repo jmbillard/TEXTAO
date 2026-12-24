@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   mudarSubpastasDaAtracao,
   apagarRegraDaAtracao,
@@ -14,6 +14,7 @@ import {
   lerRegrasDaAtracao,
   lerSemCadastro,
   lerTotaisDoAcervo,
+  minhasPracasNoPapel,
   mudarAcervo,
   mudarAtracao,
   pode as poder,
@@ -36,19 +37,20 @@ import { SEM_CATEGORIA, areaDaPasta, camposQuePodeMudar, conflitosDasKeys, conta
 import { buscarNoBancoDeAtracoes, linhaDaAtracao } from '../modelo/bancoDeAtracoes';
 import { compartilhamentosDasPastas, raizesPorCompartilhamento } from '../modelo/pastasDasAtracoes';
 import { nosDoisSistemas } from '../modelo/caminhosDaArte';
-import { pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
+import { pracasRegistradas, siglasDasPracas, unicaPraca } from '../modelo/pracas';
 import { Dobra } from './ArtesQueRecolhem';
 import { CapaDoBanco, GradeDoBanco, ItemDoBanco } from './GradeDoBanco';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { ListaDeAchados, useBuscaNoLugar } from './ListaDeAchados';
 import { useDeslize } from './movimentoDasProducoes';
-import { BasesDaEdicao, BotaoDeCopiar, SubpastasEditaveis } from './CaminhosDaArte';
-import { caminhosDoCard, pastasDaAtracao, referenciasSobABase, type SubpastaDaSaida } from '../modelo/caminhosDoCard';
+import { BasesDaEdicao, BotaoDeCopiar, CaminhosDaAtracao } from './CaminhosDaArte';
+import { pastasDaAtracao, type SubpastaDaSaida } from '../modelo/caminhosDoCard';
 import { CaminhoEmPilulas, CampoDeCaminho } from './CampoDeCaminho';
 import { REGRA_DAS_BASES, pastaDaEdicao } from '../modelo/basesDaEdicao';
-import { preencherTokens, type ContextoDosTokens } from '../modelo/tokensDoCaminho';
+import type { ContextoDosTokens } from '../modelo/tokensDoCaminho';
 import { referenciasDoCampo } from '../modelo/sugestoesDoCaminho';
 import { CardAberto, FecharOCardAberto, useFecharCardAberto } from './CardAberto';
+import { Secao } from './ProducaoAberta';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import { CaixinhaDoDesfazer, useDesfazerAdiado, type Desfazivel } from './desfazer';
 import { FichaNoCelular, ListaDoAcervo, SecaoAcervo } from './FichaDaAtracao';
@@ -68,7 +70,7 @@ import './configuracao.css';
    página só de leitura: o atalho para o banco, as categorias, as raízes das pastas (tiradas dos caminhos das
    atrações), as bases da edição (a regra EDIT RJ / CATEGORIA / ATRAÇÃO / CLAQUETE) e os compartilhamentos. Na Fila, o
    Banco de atrações com o cadastro inteiro: o aviso de cada key em duas atrações com o "fica com…", as claquetes sem
-   atração (recolhidas), a grade ou a tabela, a ficha no card aberto (o nome, as keys, a categoria, as pastas por área,
+   atração (recolhidas), a grade ou a tabela, a ficha no card aberto (o nome, as keys, a categoria, os caminhos,
    o acervo) e a atração nova. O PROMeiro grava no Teable só nos campos da atração e nas keys dela. No celular, só
    consulta. */
 
@@ -130,14 +132,11 @@ export function resumoDasAtracoes(a: EstadoDasAtracoes): ResumoDaPagina {
   return { n: conflitos.length, cor: conflitos.length ? 'tem' : 'ok', destaque: conflitos.length ? plural(conflitos.length, 'key em duas atrações', 'keys em mais de uma atração') : '', partes };
 }
 
-/** A área de cada pasta, como a ficha mostra. */
-const PASTAS: { id: PastaDaArea; nome: string; de: string; formula: string }[] = [
-  { id: 'projeto', nome: 'Projeto', de: 'do design', formula: 'projeto_win' },
-  { id: 'output', nome: 'Output', de: 'do design e da edição', formula: 'output_win' },
-];
+/** A fórmula do Teable com o caminho de cada pasta. */
+const FORMULA_DA_PASTA: Record<PastaDaArea, string> = { projeto: 'projeto_win', output: 'output_win' };
 
 /** O caminho de uma pasta da atração (a fórmula do Teable): a de nome igual, ou a que começa pela área. */
-const caminhoDaPasta = (a: AtracaoCadastro, pasta: PastaDaArea) => a.caminhos[PASTAS.find((p) => p.id === pasta)!.formula] ?? Object.entries(a.caminhos).find(([k]) => k.toLowerCase().startsWith(pasta))?.[1] ?? '';
+const caminhoDaPasta = (a: AtracaoCadastro, pasta: PastaDaArea) => a.caminhos[FORMULA_DA_PASTA[pasta]] ?? Object.entries(a.caminhos).find(([k]) => k.toLowerCase().startsWith(pasta))?.[1] ?? '';
 
 /** Hoje, como a claquete escreve ("14/12"): o exemplo da base da edição. */
 const hojeNaClaquete = () => {
@@ -972,50 +971,13 @@ function CardDaKey({ k, atracoes, podeMudar, ligar: ligarJa, nova: novaJa, ignor
   );
 }
 
-/** Uma pasta da ficha: o caminho já resolvido (os tokens do #244 pela atração e pela claquete de exemplo) com o copiar
-    e, para a área dela, os campos que o formam, com as pílulas dos tokens e o autocompletar. */
-function PastaDaFicha({ pasta, a, campos, salvar, contexto, referencias }: { pasta: (typeof PASTAS)[number]; a: AtracaoCadastro; campos: string[]; salvar: (campo: string, valor: string) => Promise<void>; contexto: ContextoDosTokens; referencias: (campo: string) => string[] }) {
-  const caminho = preencherTokens(caminhoDaPasta(a, pasta.id), contexto);
-  return (
-    <div className="cfg-atr-pasta-bloco" data-pasta={pasta.id}>
-      <div className="cfg-atr-pasta-topo">
-        <b>{pasta.nome}</b>
-        <span>{pasta.de}</span>
-      </div>
-      {caminho ? (
-        <div className="cda-caminho cfg-atr-caminho">
-          <code className="cda-texto">{caminho}</code>
-          <BotaoDeCopiar texto={caminho} rotulo="Copiar" descricao={`Copiar o caminho ${pasta.id === 'projeto' ? 'do projeto' : 'de output'}`} />
-        </div>
-      ) : (
-        <p className="cfg-nota">sem caminho no Teable</p>
-      )}
-      {campos.map((c) => (
-        <CampoDaPasta key={c} nome={c} valor={a.campos[c] ?? ''} salvar={(v) => salvar(c, v)} contexto={contexto} referencias={referencias(c)} />
-      ))}
-    </div>
-  );
-}
+/** As pastas da ficha: a área de cada caminho dos Caminhos e como o aviso a chama depois de gravar. */
+const PASTAS_DA_FICHA = [
+  { qual: 'saida', area: 'output', gravou: 'output gravado' },
+  { qual: 'projeto', area: 'projeto', gravou: 'projeto gravado' },
+] as const;
 
-/** As subpastas da saída da atração (#249), o padrão do card aberto: cada uma com o caminho inteiro (a pasta de saída +
-    a subpasta, com os tokens pela atração e pela claquete de exemplo) e o copiar; para quem muda o Output, o editor
-    (o mesmo do card, #254: `/NOME` e Enter), que grava a lista inteira, com o desfazer. */
-function SubpastasDaFicha({ a, contexto, referencias, mudar }: { a: AtracaoCadastro; contexto: ContextoDosTokens; referencias: readonly string[]; mudar?: (l: SubpastaDaSaida[]) => void }) {
-  const pastas = { ...pastasDaAtracao(a.caminhos), subpastas: a.subpastas ?? [] };
-  const c = caminhosDoCard({ claquete: contexto.claquete ?? '', pastas, raizes: { saida: '', projeto: '' }, sistema: SISTEMA_DE_QUEM_VE, contexto });
-  return (
-    <div className="cfg-atr-pasta-bloco" data-pasta="subpastas">
-      <div className="cfg-atr-pasta-topo">
-        <b>Subpastas da saída</b>
-        <span>embaixo do output; cada card pode ajustar</span>
-      </div>
-      {!c.subpastas.length && !mudar && <p className="cfg-nota">sem subpastas</p>}
-      <SubpastasEditaveis subpastas={a.subpastas ?? []} mostradas={c.subpastas} gravar={mudar} referencias={referenciasSobABase(c.saida.texto, referencias)} contexto={contexto} />
-    </div>
-  );
-}
-
-/** Um campo de uma pasta (o servidor, a pasta…): o campo de caminho (#244: as pílulas dos tokens e o autocompletar);
+/** O campo de uma pasta dos filmes (a regra dos caminhos deles): o campo de caminho (#244: as pílulas dos tokens e o autocompletar);
     grava ao sair do campo ou no Enter. */
 export function CampoDaPasta({ nome, valor, salvar, contexto, referencias }: { nome: string; valor: string; salvar: (v: string) => Promise<void>; contexto: ContextoDosTokens; referencias: string[] }) {
   const [texto, setTexto] = useState(valor);
@@ -1037,7 +999,7 @@ export function CampoDaPasta({ nome, valor, salvar, contexto, referencias }: { n
   );
 }
 
-/** A ficha da atração, no card aberto: o nome, as keys, a categoria, as pastas por área e o acervo; na página, com a
+/** A ficha da atração, no card aberto: o nome, as keys, a categoria, os caminhos e o acervo; na página, com a
     importação do CSV (`comImportacao`). */
 export function FichaDaAtracao({
   a,
@@ -1074,14 +1036,13 @@ export function FichaDaAtracao({
 }) {
   const [nome, setNome] = useState(a.nome);
   useEffect(() => setNome(a.nome), [a.nome]);
-  const [praca, setPraca] = useState<'RJ' | 'SP'>('RJ');
   const [indo, setIndo] = useState(false);
   const [verAcervo, setVerAcervo] = useState(comOAcervo);
   const [acervo, setAcervo] = useState<{ acervo: AcervoDaFicha | null; falha: string }>({ acervo: null, falha: '' });
   const [historico, setHistorico] = useState<ImportacaoNoHistorico[] | null>(null);
   const [regras, setRegras] = useState<RegraDaAtracao[] | null>(null);
   const { escondidos, desfazer, comDesfazer } = useDesfazerAdiado();
-  // as subpastas da saída mudadas (#249) e a imagem trocada ou tirada (#514): na hora, com a caixinha que põe a de antes
+  // as subpastas do output mudadas (#249) e a imagem trocada ou tirada (#514): na hora, com a caixinha que põe a de antes
   const [desfazerNaHora, setDesfazerNaHora] = useState<Desfazivel | null>(null);
   // a imagem da atração (#514): a nova vale na hora, e a releitura do cadastro a confirma
   const [imagem, setImagem] = useState(a.imagem ?? null);
@@ -1109,8 +1070,11 @@ export function FichaDaAtracao({
     } catch (e) {
       avisar(e instanceof Error ? e.message : 'Não consegui mudar a atração.');
       setNome(a.nome);
+      return false;
+    } finally {
+      setIndo(false);
     }
-    setIndo(false);
+    return true;
   };
   const novaKey = async (key: string) => {
     try {
@@ -1144,21 +1108,48 @@ export function FichaDaAtracao({
   };
   const camposDasPastas = dados.camposDasPastas ?? {};
   const meus = camposQuePodeMudar(camposDasPastas, pode.pastas);
+  // o que está indo já aparece como ficou; se não gravar, volta o de antes, e o texto fica no campo
+  const [pastasIndo, setPastasIndo] = useState<{ saida?: string; projeto?: string }>({});
+  const [subpastasIndo, setSubpastasIndo] = useState<SubpastaDaSaida[] | null>(null);
+  const subpastas = subpastasIndo ?? a.subpastas ?? [];
+  const gravarPasta = async ({ qual, gravou }: (typeof PASTAS_DA_FICHA)[number], campo: string, valor: string) => {
+    setPastasIndo((x) => ({ ...x, [qual]: valor }));
+    const foi = await mudar({ campos: { [campo]: valor } }, `${a.nome}: ${gravou}.`);
+    // só a que foi: outra da mesma pasta pode ter saído depois dela
+    setPastasIndo((x) => (x[qual] === valor ? { ...x, [qual]: undefined } : x));
+    return foi;
+  };
   const gravarSubpastas = async (lista: SubpastaDaSaida[], antes: SubpastaDaSaida[] | null) => {
+    setSubpastasIndo(lista);
     try {
       await mudarSubpastasDaAtracao(a.id, lista);
       await recarregar();
-      setDesfazerNaHora(antes ? { id: Date.now(), texto: <>Subpastas da saída de <b>{a.nome}</b> gravadas.</>, desfazer: () => void gravarSubpastas(antes, null), fechar: () => setDesfazerNaHora(null) } : null);
+      setDesfazerNaHora(antes ? { id: Date.now(), texto: <>Subpastas do output de <b>{a.nome}</b> gravadas.</>, desfazer: () => void gravarSubpastas(antes, null), fechar: () => setDesfazerNaHora(null) } : null);
+      return true;
     } catch (e) {
       avisar(e instanceof Error ? e.message : 'Não consegui gravar as subpastas.');
+      return false;
+    } finally {
+      setSubpastasIndo((x) => (x === lista ? null : x));
     }
   };
   const outra = (keyId: string) => conflitos.find((c) => c.atracoes.some((x) => x.keyId === keyId))?.atracoes.filter((x) => x.id !== a.id).map((x) => x.nome) ?? [];
   const exemplo = `${a.keys[0]?.key ?? comoKey(a.nome)} ${hojeNaClaquete()}`;
   // os tokens dos caminhos (#244): a atração aberta e a claquete de exemplo; as referências do autocompletar são os
   // caminhos que o PROMeiro já conhece (os das atrações, a regra das bases e os projetos que o Padeiro registrou)
-  const contexto: ContextoDosTokens = { atracao: a.nome, tipo: a.categoria, claquete: exemplo, praca };
-  const conhecidos = [...dados.atracoes.flatMap((x) => Object.values(x.caminhos ?? {})), ...(dados.pastasDoPadeiro ?? []), REGRA_DAS_BASES];
+  // a pasta das bases é a da praça de quem olha: só quem tem apenas a SP vê a EDIT SP
+  const contexto: ContextoDosTokens = { atracao: a.nome, tipo: a.categoria, claquete: exemplo, praca: unicaPraca(minhasPracasNoPapel()) ?? 'RJ' };
+  const conhecidos = useMemo(() => [...dados.atracoes.flatMap((x) => Object.values(x.caminhos ?? {})), ...(dados.pastasDoPadeiro ?? []), REGRA_DAS_BASES], [dados]);
+  const gravadas = pastasDaAtracao(a.caminhos);
+  const editarAsPastas = Object.fromEntries(
+    PASTAS_DA_FICHA.flatMap((p) => {
+      const campo = camposDasPastas[p.area]?.find((c) => meus.includes(c));
+      if (!campo) return [];
+      const formula = Object.entries(dados.formulas ?? {}).find(([f]) => areaDaPasta(f) === p.area)?.[1] ?? '';
+      const valores = dados.atracoes.filter((x) => x.id !== a.id).map((x) => x.campos[campo] ?? '');
+      return [[p.qual, { valor: a.campos[campo] ?? '', gravar: (v: string) => gravarPasta(p, campo, v), referencias: referenciasDoCampo({ formula, campo, caminhos: conhecidos, valores }) }]];
+    }),
+  );
 
   if (verAcervo)
     return (
@@ -1229,33 +1220,15 @@ export function FichaDaAtracao({
         </div>
       )}
 
-      <div className="campo-cad cfg-atr-pastas-ficha">
-        <span>
-          Pastas por área <small>· cada área muda só a sua</small>
-        </span>
-        {PASTAS.map((p) => (
-          <PastaDaFicha
-            key={p.id}
-            pasta={p}
-            a={a}
-            campos={(camposDasPastas[p.id] ?? []).filter((c) => meus.includes(c))}
-            salvar={(campo, valor) => mudar({ campos: { [campo]: valor } }, `${a.nome}: ${campo.replace(/_/g, ' ')} gravado.`)}
-            contexto={contexto}
-            referencias={(campo) => referenciasDoCampo({ formula: Object.entries(dados.formulas ?? {}).find(([f]) => areaDaPasta(f) === p.id)?.[1] ?? '', campo, caminhos: conhecidos, valores: dados.atracoes.filter((x) => x.id !== a.id).map((x) => x.campos[campo] ?? '') })}
-          />
-        ))}
-        <SubpastasDaFicha a={a} contexto={contexto} referencias={conhecidos} mudar={pode.pastas.includes('output') ? (l) => void gravarSubpastas(l, a.subpastas ?? []) : undefined} />
-        <div className="cfg-atr-pasta-bloco" data-pasta="edicao">
-          <div className="cfg-atr-pasta-topo">
-            <b>Edição · as bases</b>
-            <span>da edição; o design acessa</span>
-          </div>
-          <BasesDaEdicao praca={praca} atracao={a.nome} categoria={a.categoria} claquete={exemplo} trocarPraca={setPraca} exemplo />
-          <p className="cfg-nota">
-            A regra: <CaminhoEmPilulas padrao={REGRA_DAS_BASES} />. Os tokens são os mesmos do Padeiro. O PROMeiro mostra o caminho para copiar, na Pauta e no card da Produção; não cria pastas. As antigas ficam como estão.
-          </p>
-        </div>
-      </div>
+      <Secao id="caminhos" titulo="Caminhos" icone="pasta" fixa>
+        <CaminhosDaAtracao
+          pastas={{ saida: pastasIndo.saida ?? gravadas.saida, projeto: pastasIndo.projeto ?? gravadas.projeto, subpastas }}
+          conhecidos={conhecidos}
+          contexto={contexto}
+          editar={editarAsPastas}
+          mudarSubpastas={pode.pastas.includes('output') ? (l) => gravarSubpastas(l, subpastas) : undefined}
+        />
+      </Secao>
 
       <div className="campo-cad">
         <span>Acervo</span>

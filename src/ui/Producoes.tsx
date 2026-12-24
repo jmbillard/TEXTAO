@@ -382,7 +382,7 @@ export interface FormaDoCard {
   status?: boolean;
   designerDoGrupo?: string;
   /** no item (#269): as artes no lugar da conta ("1/3 artes"), o que vem depois do prazo (quando chegou) e o que vem
-      antes dos botões (o copiar da saída) */
+      antes dos botões (o copiar do output) */
   artes?: ReactNode;
   depoisDoPrazo?: ReactNode;
   antesDosBotoes?: ReactNode;

@@ -84,6 +84,16 @@ describe('as regras de UI (#447)', () => {
     expect(sem, 'ponha a linha no catálogo (com o link da vitrine) e a peça em src/ui/vitrine/pecasDaVitrine.tsx').toEqual([]);
   });
 
+  it('a pasta do render se chama Output: nenhum texto de src/ui, src/modelo e servidor diz "saída da arte"', () => {
+    const com = ['src/ui', 'src/modelo', 'servidor']
+      .flatMap((d) => listar(join(RAIZ, d)))
+      .filter((f) => /\.(css|tsx?|mjs)$/.test(f))
+      // a quebra de linha (e o asterisco do comentário) no meio do nome não esconde
+      .filter((f) => /sa[ií]das? da arte/i.test(readFileSync(f, 'utf8').replace(/\s*\n\s*(\*|\/\/)?\s*/g, ' ')))
+      .map((f) => relative(RAIZ, f));
+    expect(com, 'o nome é Output').toEqual([]);
+  });
+
   it('as listas de exceções não guardam nome que já está no catálogo nem arquivo que sumiu', () => {
     const catalogo = nomesDoCatalogo(readFileSync(join(RAIZ, 'docs', 'componentes.md'), 'utf8'));
     const existentes = new Set(todos.map((a) => a.nome));

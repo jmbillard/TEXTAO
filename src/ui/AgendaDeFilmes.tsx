@@ -487,8 +487,8 @@ function ProducaoDaExibicao({ e }: { e: ExibicaoDoFilme }) {
 
 /** O nome de cada campo na caixinha do desfazer. */
 const NOME_DO_CAMPO: Record<CampoDoFilme, string> = { titulo: 'Título', ano: 'Ano', tituloOriginal: 'Título original' };
-const NOME_DO_CAMINHO: Record<QualCaminhoDoFilme, string> = { projeto: 'Projeto', saida: 'Saída' };
-const POSTO_A_MAO: Record<QualCaminhoDoFilme, string> = { projeto: 'Projeto posto à mão', saida: 'Saída posta à mão' };
+const NOME_DO_CAMINHO: Record<QualCaminhoDoFilme, string> = { projeto: 'Projeto', saida: 'Output' };
+const POSTO_A_MAO: Record<QualCaminhoDoFilme, string> = { projeto: 'Projeto posto à mão', saida: 'Output posto à mão' };
 /** Os tipos de imagem que viram pôster (os mesmos que o servidor confere). */
 const TIPOS_DO_POSTER = ['image/jpeg', 'image/png', 'image/webp'];
 /** O pôster com a marca da troca: o endereço é o mesmo, e o navegador guardaria o de antes. */
@@ -623,7 +623,7 @@ function FichaDoFilme({ filme, exibicao, hoje, avisar, mudou, trocouAExibicao }:
     );
   };
 
-  // #518: o Projeto e a Saída à mão (só no PROMeiro); o vazio volta ao automático, com o desfazer
+  // #518: o Projeto e o Output à mão (só no PROMeiro); o vazio volta ao automático, com o desfazer
   const mudarCaminho = async (qual: QualCaminhoDoFilme, valor: string) => {
     try {
       const r = await mudarOCaminhoDoFilme(filme.id, { [qual]: valor });
@@ -633,8 +633,10 @@ function FichaDoFilme({ filme, exibicao, hoje, avisar, mudou, trocouAExibicao }:
       oferecer(r.depois[qual] ? POSTO_A_MAO[qual] : `${NOME_DO_CAMINHO[qual]} de volta ao automático`, async () => {
         mudou(filme.id, (await mudarOCaminhoDoFilme(filme.id, { [qual]: antes })).pastas);
       });
+      return true;
     } catch (e) {
       avisar(`Não mudou o caminho: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
+      return false;
     }
   };
 
@@ -814,7 +816,7 @@ function FichaDoFilme({ filme, exibicao, hoje, avisar, mudou, trocouAExibicao }:
       <CaminhosDoFilme
         caminhos={caminhosDaFicha(filme)}
         toqueNoCelular
-        mudar={podeEditar ? (q, v) => void mudarCaminho(q, v) : undefined}
+        mudar={podeEditar ? mudarCaminho : undefined}
         contexto={{ atracao: filme.titulo, anoProducao: filme.ano, tipo: 'FILME' }}
       />
       {historico.length > 0 && (

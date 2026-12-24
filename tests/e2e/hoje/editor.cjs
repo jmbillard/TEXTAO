@@ -6,11 +6,11 @@
 // Final não está na pauta, mas tem o nome do Téo no card (o editor do Roteiro ligado), como o Show.
 // Confere, no navegador:
 // 1. o Téo abre o PROMeiro e cai no Hoje, no arranjo em colunas: o Recado do dia, a Minha pauta (o turno e o AVID na cabeça; a Cozinha com
-//    "Arte OK" e o copiar da saída da arte, de onde a edição pega as artes para importar, o Show com "Produzindo") e os Próximos dias (o Rio Verão, "na pauta amanhã");
+//    "Arte OK" e o copiar do output, de onde a edição pega as artes para importar, o Show com "Produzindo") e os Próximos dias (o Rio Verão, "na pauta amanhã");
 //    sem o resumo na cabeça;
 // 2. o nome dele gravado no card: o Jogo entra na Minha pauta e o Show (na pauta e com o nome dele) continua uma vez só;
 // 3. o card sem pauta: a Rita, editora sem pauta hoje, vê só o card com o nome dela;
-// 4. copiar a saída da arte leva a pasta de output da atração (de onde a edição pega as artes para importar);
+// 4. copiar o output leva a pasta de output da atração (de onde a edição pega as artes para importar);
 // 5. o clique no item abre o card aberto universal, no ponto de vista do editor (o "Entregar" da edição);
 // 6. a busca na lupa do topo filtra os blocos;
 // 7. as checagens do coerencia.cjs (nada de check verde, risco reto, letra à mão, barra sobre canto arredondado, nada
@@ -99,7 +99,7 @@ async function montar() {
   const em = new Date().toISOString();
   for (const [email, nome] of [[TEO, 'Téo Barreto'], [RITA, 'Rita Campos']]) s.db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em, pracas) VALUES (?, ?, '', 'editor', 'teste', ?, '[\"SP\"]') ON CONFLICT (email) DO UPDATE SET papel = excluded.papel, pracas = excluded.pracas").run(email, nome, em);
   for (const email of [CHEFE, TEO, RITA]) await como(email)('/eu/tour', { method: 'POST' });
-  // a atração da Cozinha, ligada no card (o vocabulário do Teable de mentira não tem as keys): a saída da arte sai dela
+  // a atração da Cozinha, ligada no card (o vocabulário do Teable de mentira não tem as keys): o output sai dela
   s.db.prepare('UPDATE producoes SET atracao = ? WHERE claquete = ?').run('Cozinha de Vó', COZINHA);
   // o dia de hoje publicado pela coordenação, gravado no Teable (a virada): a ilha AVID 3, o turno e o recado
   s.db.prepare("INSERT INTO ilhas (id, tipo, numero, nome, por, em) VALUES ('ilha-avid-3', 'AVID', '3', '', ?, ?)").run(CHEFE, em);
@@ -222,12 +222,12 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.match(await item(p, 'proximos', 'Rio').innerText(), /Entrada.*na pauta amanhã/s);
       assert.equal(await p.locator('.hoje-resumo').count(), 0, 'sem o resumo da cabeça (hoje-colunas)');
       ok('o Recado do dia, a Minha pauta (o turno, o AVID, "Arte OK" e "Produzindo") e os Próximos dias, sem o resumo');
-      // a arte pronta com o copiar da saída da arte; a que não está pronta, sem
-      assert.equal(await item(p, 'pauta', 'Show').getByRole('button', { name: 'Copiar a saída da arte' }).count(), 0);
-      await item(p, 'pauta', 'Cozinha').getByRole('button', { name: 'Copiar a saída da arte' }).click();
+      // a arte pronta com o copiar do output; a que não está pronta, sem
+      assert.equal(await item(p, 'pauta', 'Show').getByRole('button', { name: 'Copiar o output' }).count(), 0);
+      await item(p, 'pauta', 'Cozinha').getByRole('button', { name: 'Copiar o output' }).click();
       const copiado = await p.evaluate(() => navigator.clipboard.readText());
-      assert.equal(copiado, SAIDA, `a saída da arte: ${copiado}`);
-      ok(`a arte pronta com o copiar da saída da arte (${copiado})`);
+      assert.equal(copiado, SAIDA, `o output: ${copiado}`);
+      ok(`a arte pronta com o copiar do output (${copiado})`);
       await coerente(p, 'só a pauta');
       await capturar(p, 'hoje-editor-com-pauta-computador-claro');
       assert.deepEqual(erros, []);

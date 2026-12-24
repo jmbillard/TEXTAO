@@ -842,12 +842,12 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 .cfg-ficha-atracao .campo-cad > span small { font: 400 12px var(--sans); letter-spacing: 0; text-transform: none; color: var(--tinta3); }
 .cfg-ficha-atracao .keys-ficha { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .cfg-atr-falta { color: var(--falta); }
-.cfg-atr-pastas-ficha { display: flex; flex-direction: column; gap: 10px; }
+/* os Caminhos com o título do card, sem a régua dele: aqui as seções se separam pelo espaço */
+.cfg-ficha-atracao .cu-secao { margin-bottom: 14px; padding: 0; border-top: 0; }
 .cfg-atr-pasta-bloco { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--regua); border-radius: 14px; background: var(--papel); }
 .cfg-atr-pasta-topo { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font: 400 12.5px var(--sans); color: var(--tinta3); }
 .cfg-atr-pasta-topo b { font: 600 14px var(--sans); color: var(--tinta); }
 .cfg-atr-caminho { grid-template-areas: 'texto botao'; background: color-mix(in srgb, var(--neutro) 45%, var(--cartao)); animation: none; }
-.cfg-atr-pasta-bloco .bases-da-edicao { margin: 0; }
 .cfg-atr-campo { margin: 0; }
 .cfg-ficha-atracao .rodape-ficha { display: flex; align-items: center; gap: 12px; }
 .cfg-ficha-atracao .rodape-ficha .espaco { flex: 1; }

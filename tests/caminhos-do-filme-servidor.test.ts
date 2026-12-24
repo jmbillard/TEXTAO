@@ -11,9 +11,9 @@ import { criarTrello } from '../servidor/trello.mjs';
 import { criarCadastros } from '../servidor/cadastros.mjs';
 import { darPapel } from './fixtures/papeis';
 
-/* #312: os caminhos do filme no card. A captura: o card "SESSÃO DE SÁBADO 26/12 - SHREK (2001)" com a Saída da arte e o
+/* #312: os caminhos do filme no card. A captura: o card "SESSÃO DE SÁBADO 26/12 - SHREK (2001)" com o Output e o
    Projeto vazios ("a atração não tem pasta…") e a atração "SHREK (2001)". O card do filme (o da prévia) e o card da
-   sessão ligado ao filme (#283) mostram o Projeto e a Saída do filme (os da ficha), gravados na tabela dos filmes, e a
+   sessão ligado ao filme (#283) mostram o Projeto e o Output do filme (os da ficha), gravados na tabela dos filmes, e a
    atração é a da sessão. Teable e Trello de mentira, servidores e filmes inventados. */
 
 const DIA = 86_400_000;
@@ -87,7 +87,7 @@ async function preparado({ sessaoNoCadastro = true } = {}) {
 }
 
 describe('os caminhos do filme no card (#312)', () => {
-  it('a captura: o card do filme (o da prévia) mostra o Projeto e a Saída do filme, e a atração é a da sessão', async () => {
+  it('a captura: o card do filme (o da prévia) mostra o Projeto e o Output do filme, e a atração é a da sessão', async () => {
     const { abrir } = await preparado();
     const aberta = await abrir('p-shrek');
     expect(aberta.card.atracao).toBe('Sessão de Sábado');
@@ -182,7 +182,7 @@ describe('os caminhos dos filmes seguem o título, com o à mão na ficha (#518)
     // nada vai ao Teable (o espelho do #315 está desligado)
     expect(teable.estado.pedidos.filter((p: string) => !p.startsWith('GET')).length).toBe(escritasAntes);
 
-    // o título muda de novo: o à mão fica, a Saída segue o título
+    // o título muda de novo: o à mão fica, o Output segue o título
     await ana('/api/filmes/cadastro/recOutro01', { method: 'PATCH', body: JSON.stringify({ titulo: 'Outro Título' }) });
     const outro = pela('O', 'OUTRO TITULO (2024)');
     expect((await abrir('p-shrek')).pastas).toEqual({ projeto: AMAO, saida: outro.saida, doFilme: true });
@@ -229,7 +229,7 @@ describe('os caminhos dos filmes seguem o título, com o à mão na ficha (#518)
     expect(banco.projeto.win).toBe(RESOLVIDO);
   });
 
-  it('o pedido sem o Projeto nem a Saída é recusado, e o filme fora do cadastro dá 404', async () => {
+  it('o pedido sem o Projeto nem o Output é recusado, e o filme fora do cadastro dá 404', async () => {
     const { db, app, ana } = await preparado();
     await app.pastasDosFilmesProntas;
     darPapel(db as never, 'ana@empresa.com', 'admin');

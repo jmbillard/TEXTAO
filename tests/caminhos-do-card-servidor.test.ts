@@ -14,7 +14,7 @@ import { dasAtracoes } from '../servidor/indice-do-buscar.mjs';
 import { darPapel } from './fixtures/papeis';
 
 /* Os caminhos do card editáveis, só neste card (#249): o ajuste guardado na Produção (a atração não muda), com o evento
-   na linha do tempo e a permissão conferida no servidor; as subpastas da saída como padrão da atração, na Configuração;
+   na linha do tempo e a permissão conferida no servidor; as subpastas do output como padrão da atração, na Configuração;
    e o índice do buscar do Padeiro, que manda a base como hoje e acrescenta as subpastas. Trello e Teable de mentira,
    servidores e atrações inventados. */
 
@@ -120,7 +120,7 @@ describe('o ajuste dos caminhos no card (#249)', () => {
   });
 });
 
-describe('as subpastas da saída como padrão da atração (#249)', () => {
+describe('as subpastas do output como padrão da atração (#249)', () => {
   it('a ficha da atração grava a lista; o card aberto e os cadastros a recebem; quem não muda o Output é recusado', async () => {
     const { db, ana, novela, aberta } = await preparado();
     darPapel(db, 'ana@empresa.com', 'designer');
