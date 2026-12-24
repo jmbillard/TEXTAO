@@ -2382,7 +2382,6 @@ export const VITRINE: Record<string, NaVitrine> = {
   useContagem: { grupo: 'comportamento', sem: MOVIMENTO },
   useTrocaDeSemana: { grupo: 'comportamento', sem: MOVIMENTO },
   useSemanaPedida: { grupo: 'comportamento', sem: MOVIMENTO },
-  useDiaNaTroca: { grupo: 'comportamento', sem: GANCHO },
   LugarGuardado: { grupo: 'comportamento', sem: 'É só o lugar de um bloco, sem desenho próprio: vale na Pauta e na Agenda da Fila.' },
   useGestoDaSemana: { grupo: 'comportamento', sem: GANCHO },
   useColunaQueCabe: { grupo: 'comportamento', sem: GANCHO },

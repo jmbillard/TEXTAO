@@ -69,14 +69,14 @@ const TELAS = {
   },
   fila: {
     fontes: ui('AgendaNaSanfona', 'topoDaAgenda', 'useAbaDaAgenda', 'fila', 'BancoDeAtracoes', 'BancoDaConfiguracao', 'sanfona', 'andamento', 'Andamento', 'agendaNaSanfona', 'buscaDoCardNaTela', 'ImportarAcervo'),
-    baterias: ['agenda', 'banco-de-atracoes', 'filmes-agenda', 'busca-do-card', 'tour', 'escrita', 'areas', 'fila'],
+    baterias: ['agenda', 'troca-de-semana', 'banco-de-atracoes', 'filmes-agenda', 'busca-do-card', 'tour', 'escrita', 'areas', 'fila'],
   },
   pauta: {
     fontes: ui(
-      'Pauta', 'PautaNaSanfona', 'ColunaDaPauta', 'MesaDaPauta', 'AusenciasDaPauta', 'ParaEscalarNaPauta', 'pecasDaPauta', 'trocaDaPauta', 'trocaDeSemana', 'SanfonaDaSemana',
+      'Pauta', 'PautaNaSanfona', 'ColunaDaPauta', 'MesaDaPauta', 'AusenciasDaPauta', 'ParaEscalarNaPauta', 'pecasDaPauta', 'trocaDaPauta', 'trocaDeSemana', 'LugarGuardado', 'SanfonaDaSemana',
       'ConferirPauta', 'JuntosNoDia', 'gestoDaSemana',
     ),
-    baterias: ['pauta', 'pauta-sem-teable', 'roteiro-pela-pauta', 'nascimento-da-producao', 'producoes-da-edicao', 'areas', 'temas', 'iniciais'],
+    baterias: ['pauta', 'troca-de-semana', 'pauta-sem-teable', 'roteiro-pela-pauta', 'nascimento-da-producao', 'producoes-da-edicao', 'areas', 'temas', 'iniciais'],
   },
   'montar-a-pauta': {
     fontes: ui('MontarPauta'),

@@ -37,7 +37,7 @@
 /* ---------- o "Minha pauta" (no alto do dia escolhido) ---------- */
 .pauta-minha { flex: 1 0 auto; margin-bottom: 20px; }
 /* a semana pedida que ainda não chegou: o que é da anterior fica, esmaecido (só quando ela demora) */
-.pauta-corpo[aria-busy='true'] :is(.sanfona-rolo, .sanfona-so-o-dia > *, .pauta-recado, .pauta-minha > *) { opacity: 0.45; transition: opacity var(--medio) var(--suave) 160ms; }
+.pauta-corpo[aria-busy='true'] :is(.sanfona-rolo, .sanfona-so-o-dia > *, .pauta-recado, .pauta-minha > *) { opacity: 0.45; transition: opacity var(--medio) var(--suave) var(--rapido); }
 
 .pauta-folha { min-width: 0; padding: 18px 18px 16px; border-radius: 16px; background: var(--papel); box-shadow: var(--sombra-folha), 0 0 0 1px var(--regua); }
 .pauta-folha-topo { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 10px; }
