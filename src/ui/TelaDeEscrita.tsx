@@ -267,6 +267,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
       ],
       editavel: escreve,
       moverImagens: escreve,
+      redesenharACadaTransacao: false,
       // a folha abre com o cursor no texto, pronta para digitar (o título fica no topo, opcional)
       autofocus: escreve ? 'end' : false,
       // #487 (ADR 0014): a dica de leitura "no card: X" depois da arte cujo nome no card é outro; o texto não muda
