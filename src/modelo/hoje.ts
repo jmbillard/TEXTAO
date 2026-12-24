@@ -776,10 +776,9 @@ export interface PessoaQueEspera {
  * aos outros), as
  * pessoas esperando o OK, as com o OK e sem função (as duas, a mais recente primeiro), quem tem um papel que mistura o
  * Redator (#326, o conflito de antes), as novidades nas Pessoas (o mesmo pontinho do menu do perfil) e o sistema (o
- * Teable e o Trello fora do ar, com desde quando, e os cadastros que o Teable recusou, com o mais antigo). Sem nada, a
- * lista vazia.
+ * Teable e o Trello fora do ar, com desde quando, e os cadastros que o Teable recusou). Sem nada, a lista vazia.
  */
-export function blocoPendencias({ pessoas, novidades = 0, pendencias = [], foraDoAr = [], recusados = [] }: { pessoas: readonly PessoaQueEspera[]; novidades?: number; pendencias?: readonly ListaComPendencias[]; foraDoAr?: readonly { servico: string; desde: string }[]; recusados?: readonly { item: string; desde: string }[] }): LinhaDoBlocoPendencias[] {
+export function blocoPendencias({ pessoas, novidades = 0, pendencias = [], foraDoAr = [], recusados = [] }: { pessoas: readonly PessoaQueEspera[]; novidades?: number; pendencias?: readonly ListaComPendencias[]; foraDoAr?: readonly { servico: string; desde: string }[]; recusados?: readonly { item: string }[] }): LinhaDoBlocoPendencias[] {
   const doGrupo = (grupo: string) => pessoas.filter((p) => p.grupo === grupo).sort((a, b) => (b.entrouEm || '').localeCompare(a.entrouEm || '')).map((p) => p.nome.trim() || p.email);
   const PESSOA = { um: 'pessoa', varios: 'pessoas' };
   const nasPessoas = { t: 'configuracao', pagina: 'pessoas' } as const;
@@ -797,6 +796,6 @@ export function blocoPendencias({ pessoas, novidades = 0, pendencias = [], foraD
     const doTrello = id === 'trello';
     linhas.push({ id, titulo: `${doTrello ? 'Trello' : 'Teable'} fora do ar`, estado: 'falta', n: 1, unidade: null, nomes: [], claquetes: false, desde: f.desde || null, ir: { t: 'configuracao', pagina: doTrello ? 'trello' : 'sistema' }, ver: doTrello ? 'Ver o Trello e praças na Configuração' : 'Ver o Sistema na Configuração' });
   }
-  if (recusados.length) linhas.push({ id: 'recusados', titulo: 'Recusados pelo Teable', estado: 'falta', n: recusados.length, unidade: { um: 'cadastro', varios: 'cadastros' }, nomes: recusados.map((r) => r.item), claquetes: false, desde: recusados.map((r) => r.desde).sort()[0], ir: { t: 'configuracao', pagina: 'sistema' }, ver: 'Ver o Sistema na Configuração' });
+  if (recusados.length) linhas.push({ id: 'recusados', titulo: 'Recusados pelo Teable', estado: 'falta', n: recusados.length, unidade: { um: 'cadastro', varios: 'cadastros' }, nomes: recusados.map((r) => r.item), claquetes: false, desde: null, ir: { t: 'configuracao', pagina: 'sistema' }, ver: 'Ver o Sistema na Configuração' });
   return linhas;
 }

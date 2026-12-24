@@ -33,7 +33,7 @@ afterEach(async () => {
 type Card = { id: string; claquete: string; etapa: string };
 type Inicio = { voce: { designer: string | null }; meus: Card[]; chegou: Card[]; panorama?: unknown; edicao?: unknown; roteiros?: unknown; pendencias?: { id: string; n: number; nomes: string[] }[]; noAr?: Card[] };
 
-async function preparado({ semONomeDeDesigner = false } = {}) {
+async function preparado({ semONomeDeDesigner = false, filaComErro = false } = {}) {
   const pedidosAoTrello: string[] = [];
   const db = abrirBanco(':memory:');
   const teable = teableFalso(NOMES, {
@@ -52,7 +52,10 @@ async function preparado({ semONomeDeDesigner = false } = {}) {
     pedidosAoTrello.push(`${init.method ?? 'GET'} ${new URL(endereco).pathname}`);
     return Response.json([]);
   };
-  const app = criarApp({ db, env: ENV, buscarNoTeable: teable, abrirPg: teable.abrirPg, cadastros: (env: Record<string, string>) => criarCadastros(env, { buscar: teable }), trello: (env: unknown, deps: Record<string, unknown>) => criarTrello(env, { ...deps, buscar }) });
+  const app = criarApp({ db, env: ENV, buscarNoTeable: teable, abrirPg: teable.abrirPg, cadastros: (env: Record<string, string>) => {
+    const cadastros = criarCadastros(env, { buscar: teable });
+    return filaComErro ? { ...cadastros, estadoDaFila: () => { throw new Error('a fila não abriu'); } } : cadastros;
+  }, trello: (env: unknown, deps: Record<string, unknown>) => criarTrello(env, { ...deps, buscar }) });
   const servidor = createServer(app);
   await new Promise<void>((ok) => servidor.listen(0, ok));
   parar = async () => {
@@ -87,6 +90,14 @@ describe('o Hoje do Administrador (#276)', () => {
     expect(h.panorama).toBeTruthy();
     expect(h.edicao).toBeTruthy();
     expect(h.noAr).toBeUndefined();
+  });
+
+  it('com a fila da cópia dando erro, o Hoje responde com o resto do bloco, sem a linha dos recusados', async () => {
+    const { como } = await preparado({ filaComErro: true });
+    const r = await como(CHEFE)('/api/inicio');
+    expect(r.status).toBe(200);
+    const h = (await r.json()) as Inicio;
+    expect(h.pendencias?.filter((i) => i.id !== 'producoes').map((i) => i.id)).toEqual(['esperando', 'semfuncao']);
   });
 
   it('o /api/eu dá ao Administrador os papéis do "ver como", e a mais ninguém', async () => {

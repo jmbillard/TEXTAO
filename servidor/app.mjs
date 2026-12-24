@@ -4666,7 +4666,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       }
     }
     const foraDoAr = ['teable', 'trello'].map((s) => fora.estado(s)).filter(Boolean);
-    return blocoPendencias({ pessoas: lista, novidades, pendencias: comPendencias, foraDoAr, recusados: cadastros.estadoDaFila?.().recusados });
+    let recusados = [];
+    try {
+      recusados = cadastros.estadoDaFila?.().recusados ?? [];
+    } catch (e) {
+      console.error('[inicio] os cadastros recusados:', e instanceof Error ? e.message : e);
+    }
+    return blocoPendencias({ pessoas: lista, novidades, pendencias: comPendencias, foraDoAr, recusados });
   }
 
   /**

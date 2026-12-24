@@ -202,7 +202,7 @@ describe('o item que o Teable recusa não segura a fila', () => {
     expect(await doHoje()).toBeUndefined();
     await chefe('/api/cadastros/atracoes', { nome: 'Show Antigo', keys: ['ANTIGO'], categoria: 'SHOWS' });
     await app.reenviarOsCadastros();
-    expect(await doHoje()).toMatchObject({ n: 1, nomes: ['a atração Show Antigo'], desde: expect.any(String), ir: { t: 'configuracao', pagina: 'sistema' } });
+    expect(await doHoje()).toMatchObject({ n: 1, nomes: ['a atração Show Antigo'], ir: { t: 'configuracao', pagina: 'sistema' } });
     linhas.atracoes[0].fields.atracao = 'Show Antigo de 2019';
     await app.reenviarOsCadastros();
     expect(await doHoje()).toBeUndefined();
