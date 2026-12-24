@@ -2231,15 +2231,14 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
   /**
    * As Produções que mostram a atração, também as entregues e as arquivadas, com de onde o nome sai.
    * @param ehDela (nome) => boolean
-   * @returns [{ id, nome, peloRoteiro (o id do Roteiro ligado, ou null), peloFilme }]
+   * @returns [{ id, nome, vemDe: 'escolhida' | 'roteiro' | 'filme' | 'claquete', roteiro (o id do Roteiro ligado) }]
    */
   function comAAtracao(ehDela, atracaoDaClaquete) {
     return q.comAAtracao.all().flatMap((l) => {
       const nome = atracaoDaLinha(l, atracaoDaClaquete);
       if (!nome || !ehDela(nome)) return [];
-      const semEscolha = l.atracao == null;
-      const programa = semEscolha && programaDaLinha(l);
-      return [{ id: l.id, nome, peloRoteiro: programa ? l.roteiro_id : null, peloFilme: semEscolha && !programa && ehDela(l.filme_titulo) }];
+      const vemDe = l.atracao != null ? 'escolhida' : programaDaLinha(l) ? 'roteiro' : ehDela(l.filme_titulo) ? 'filme' : 'claquete';
+      return [{ id: l.id, nome, vemDe, roteiro: l.roteiro_id }];
     });
   }
 

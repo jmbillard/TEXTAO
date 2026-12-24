@@ -152,6 +152,72 @@ describe('as pastas das atrações calculadas pelo PROMeiro', () => {
     expect(campos()).toEqual(depois);
   });
 
+  const naRede = (servidor: string, nome: string, volume = 'VFX') => ({ atracao: nome, projeto: `//${servidor}/${volume}/${nome}`, projeto_win: `\\\\${servidor}\\${volume}\\${nome}` });
+  const DO_MAC = { atracao: 'Quiz', projeto: '/Volumes/VFX/QUIZ', projeto_win: '\\Volumes\\VFX\\QUIZ', output: '/Volumes/EDIT_IN_PLACE/QUIZ', output_win: '\\Volumes\\EDIT_IN_PLACE\\QUIZ' };
+  const campoDe = (db: ReturnType<typeof abrirBanco>, id: string, campo: string) => JSON.parse(db.prepare('SELECT campos FROM cadastro_registros WHERE id = ?').get(id).campos)[campo];
+  const partir = async (fichas: Record<string, Record<string, string>>) => {
+    const db = await bancoJaUsado();
+    gravadas(db, fichas);
+    const s = await subir({ db });
+    await s.lista();
+    return { ...s, db };
+  };
+
+  it('com dois servidores no mesmo volume, a partida usa o mais usado, também no Output sem servidor próprio', async () => {
+    const { db } = await partir({ r1: naRede('srv-velho', 'A'), r2: naRede('srv-novo', 'B'), r3: naRede('srv-novo', 'C'), rq: DO_MAC });
+    expect(campoDe(db, 'rq', 'projeto_win')).toBe('\\\\srv-novo\\VFX\\QUIZ');
+    expect(campoDe(db, 'rq', 'output_win')).toBe('\\\\srv-novo\\EDIT_IN_PLACE\\QUIZ');
+  });
+
+  it('o servidor do EDIT_IN_PLACE serve ao VFX sem servidor próprio; o empate no promo_ber só segura o promo_ber', async () => {
+    const noPromo = { atracao: 'Gincana', projeto: '/Volumes/PROMO_BER/GINCANA', projeto_win: '\\Volumes\\PROMO_BER\\GINCANA' };
+    const { db } = await partir({ r1: { atracao: 'A', output: '//srv-um/EDIT_IN_PLACE/A' }, r2: naRede('srv-dois', 'B', 'promo_ber'), r3: naRede('srv-tres', 'C', 'promo_ber'), rq: DO_MAC, rp: noPromo });
+    expect(campoDe(db, 'rq', 'projeto_win')).toBe('\\\\srv-um\\VFX\\QUIZ');
+    expect(campoDe(db, 'rp', 'projeto_win')).toBe('\\Volumes\\PROMO_BER\\GINCANA');
+  });
+
+  it('no empate, a partida não conserta, e a pasta salva usa o servidor da ficha mudada por último', async () => {
+    const { db, chefe } = await partir({ recAtrUm: naRede('srv-um', 'A'), recAtrDois: naRede('srv-dois', 'B'), recAtrQuiz: DO_MAC });
+    expect(campoDe(db, 'recAtrQuiz', 'projeto_win')).toBe('\\Volumes\\VFX\\QUIZ');
+    const salvar = () => chefe('/api/cadastros/atracoes/recAtrQuiz', { campos: { projeto: '/Volumes/VFX/QUIZ' } }, 'PATCH');
+    const mudar = (id: string, categoria: string) => chefe(`/api/cadastros/atracoes/${id}`, { categoria }, 'PATCH');
+    expect((await mudar('recAtrDois', 'SHOWS')).status).toBe(200);
+    expect((await salvar()).status).toBe(200);
+    expect(campoDe(db, 'recAtrQuiz', 'projeto_win')).toBe('\\\\srv-dois\\VFX\\QUIZ');
+    // o servidor que ela mesma tinha não conta: o empate segue entre as outras
+    await new Promise((ok) => setTimeout(ok, 5));
+    expect((await mudar('recAtrUm', 'SHOWS')).status).toBe(200);
+    expect((await chefe('/api/cadastros/atracoes/recAtrQuiz', { campos: { projeto: '/Volumes/VFX/QUIZ/2026' } }, 'PATCH')).status).toBe(200);
+    expect(campoDe(db, 'recAtrQuiz', 'projeto_win')).toBe('\\\\srv-um\\VFX\\QUIZ\\2026');
+  });
+
+  it('o caminho torto //Volumes/VFX nunca vira servidor, e ganha o certo na partida', async () => {
+    const { db } = await partir({ r1: naRede('Volumes', 'TORTO'), r2: naRede('Volumes', 'TORTO DOIS'), r3: naRede('srv-um', 'CERTO'), rq: DO_MAC });
+    expect(campoDe(db, 'rq', 'projeto_win')).toBe('\\\\srv-um\\VFX\\QUIZ');
+    expect(campoDe(db, 'r1', 'projeto_win')).toBe('\\\\srv-um\\VFX\\TORTO');
+    await fechar?.();
+    fechar = null;
+    expect(campoDe((await partir({ r1: naRede('Volumes', 'TORTO'), rq: DO_MAC })).db, 'rq', 'projeto_win')).toBe('\\Volumes\\VFX\\QUIZ');
+  });
+
+  it('com o Teable ligado, mudar a categoria ou o nome não traz de lá o Windows sem servidor', async () => {
+    const linhas = vazias();
+    linhas.atracoes.push({ id: 'recCerta', fields: naRede('srv-um', 'A') }, { id: 'recMac', fields: { ...DO_MAC } });
+    const teable = teableFalso(NOMES, { registros: linhas, campos: CAMPOS });
+    const { db, chefe, lista } = await subir({ teable: teable as never, env: ENV });
+    await lista();
+    await expect.poll(() => campoDe(db, 'recMac', 'projeto_win')).toBe('\\\\srv-um\\VFX\\QUIZ');
+    for (const mudanca of [{ categoria: 'SHOWS' }, { nome: 'Quiz Novo' }]) {
+      expect((await chefe('/api/cadastros/atracoes/recMac', mudanca, 'PATCH')).status).toBe(200);
+      expect(campoDe(db, 'recMac', 'projeto_win')).toBe('\\\\srv-um\\VFX\\QUIZ');
+      expect(campoDe(db, 'recMac', 'output_win')).toBe('\\\\srv-um\\EDIT_IN_PLACE\\QUIZ');
+    }
+    // o que o Teable calcula com o servidor continua valendo
+    linhas.atracoes.find((l) => l.id === 'recMac')!.fields.projeto_win = '\\\\srv-da-formula\\VFX\\QUIZ';
+    expect((await chefe('/api/cadastros/atracoes/recMac', { categoria: 'NOVELAS' }, 'PATCH')).status).toBe(200);
+    expect(campoDe(db, 'recMac', 'projeto_win')).toBe('\\\\srv-da-formula\\VFX\\QUIZ');
+  });
+
   it('sem o Teable, o bloco Pendências do Hoje não tem a linha dos recusados', async () => {
     const { chefe } = await subir();
     expect((await chefe('/api/cadastros/redatores', { nome: 'Rui Campos' })).status).toBe(200);

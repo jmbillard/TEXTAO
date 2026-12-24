@@ -830,7 +830,9 @@ Tudo o que ganha claquete própria: programa, novela, show, VT, lançamento de f
 Tem keys, categoria e as pastas de projeto e de output.
 O nome vive na ficha. Quando ele muda, ou quando duas atrações se juntam, muda junto em todo card que o mostra (também
 nos entregues e nos arquivados), no roteiro, nas regras do acervo e no resto que acha a atração pelo nome. A claquete, a
-descrição e o texto do roteiro ficam como estão. Renomear de volta não leva os cards que já tinham o outro nome. A linha
+descrição e o texto do roteiro ficam como estão. O card que só mostra a atração pelo título do filme acompanha a ficha da
+**categoria de filmes**; fora dela, o título igual é coincidência de nome, e o card fica como está. O card em que alguém
+escolheu a atração muda sempre. Renomear de volta não leva os cards que já tinham o outro nome. A linha
 do tempo do card conta a troca, sem marcar o card como mudado no Hoje.
 _Evitar_: programa (quando for o conceito geral), produção
 
@@ -1152,8 +1154,8 @@ designer o tira do PROMeiro; lá, ele só fica inativo. Juntar atrações e o re
 Teable ou sem ele. As **pastas da atração** no Windows e no Mac (projeto_win, projeto_mac, output_win, output_mac)
 (e o ano de cada uma) são calculadas pelo PROMeiro a partir das digitadas (`projeto` e `output`), com a mesma regra das
 fórmulas do Teable: o que vem até `\VFX\`, `\promo_ber\` ou `_PLACE\` vira o servidor da configuração
-(`PASTAS_SERVIDOR_VFX` e `PASTAS_SERVIDOR_PROMO_BER`; sem ela, o servidor que os caminhos das outras atrações já
-usam em cada volume) no Windows e o volume em `/Volumes/` no Mac; os **tokens do
+(`PASTAS_SERVIDOR_VFX` e `PASTAS_SERVIDOR_PROMO_BER`; sem ela, o servidor que mais atrações
+usam em cada volume e, no empate, o da ficha mudada por último) no Windows e o volume em `/Volumes/` no Mac; os **tokens do
 caminho** ficam no valor. No Teable, só vão para os campos de texto (as fórmulas de lá ficam como estão). Os
 cadastros de antes da fila que nunca chegaram ao Teable entram nela uma vez, na primeira subida com ele (a varredura). Na Configuração, a aba **Cadastros** de Pessoas e
 papéis (as atrações, na página Atrações).

@@ -79,16 +79,19 @@ export function criarArmazemDosCadastros(db) {
   )`);
   // o Teable respondeu e recusou este item (o `erro` diz o motivo): os outros da fila seguem sem ele
   if (!db.prepare('PRAGMA table_info(cadastro_fila)').all().some((c) => c.name === 'recusado')) db.exec('ALTER TABLE cadastro_fila ADD COLUMN recusado INTEGER NOT NULL DEFAULT 0');
+  // quando alguém mudou o cadastro por último ('' sem mudança desde que a coluna existe)
+  if (!db.prepare('PRAGMA table_info(cadastro_registros)').all().some((c) => c.name === 'mudado_em')) db.exec("ALTER TABLE cadastro_registros ADD COLUMN mudado_em TEXT NOT NULL DEFAULT ''");
   // #432: a varredura dos cadastros que nunca chegaram ao Teable (os de antes da fila), feita uma vez por tabela
   db.exec('CREATE TABLE IF NOT EXISTS cadastro_varreduras (tabela TEXT PRIMARY KEY, em TEXT NOT NULL, quantos INTEGER NOT NULL)');
   const q = {
     varredura: db.prepare('SELECT 1 FROM cadastro_varreduras WHERE tabela = ?'),
     marcarVarredura: db.prepare('INSERT OR REPLACE INTO cadastro_varreduras (tabela, em, quantos) VALUES (?, ?, ?)'),
-    todos: db.prepare('SELECT id, campos, no_teable, criado_em FROM cadastro_registros WHERE tabela = ? ORDER BY criado_em, id'),
-    um: db.prepare('SELECT id, campos, no_teable, criado_em FROM cadastro_registros WHERE tabela = ? AND id = ?'),
+    todos: db.prepare('SELECT id, campos, no_teable, criado_em, mudado_em FROM cadastro_registros WHERE tabela = ? ORDER BY criado_em, id'),
+    um: db.prepare('SELECT id, campos, no_teable, criado_em, mudado_em FROM cadastro_registros WHERE tabela = ? AND id = ?'),
     quantos: db.prepare('SELECT COUNT(*) AS n FROM cadastro_registros WHERE tabela = ?'),
     criar: db.prepare('INSERT INTO cadastro_registros (tabela, id, campos, copiado, criado_em, no_teable) VALUES (?, ?, ?, ?, ?, ?)'),
     mudar: db.prepare('UPDATE cadastro_registros SET campos = ? WHERE tabela = ? AND id = ?'),
+    mexeram: db.prepare('UPDATE cadastro_registros SET mudado_em = ? WHERE tabela = ? AND id = ?'),
     ligar: db.prepare('UPDATE cadastro_registros SET no_teable = ?, copiado = 1 WHERE tabela = ? AND id = ?'),
     apagar: db.prepare('DELETE FROM cadastro_registros WHERE tabela = ? AND id = ?'),
     apagarTodos: db.prepare('DELETE FROM cadastro_registros WHERE tabela = ?'),
@@ -104,7 +107,7 @@ export function criarArmazemDosCadastros(db) {
     // as tentativas contam as falhas seguidas do mesmo tipo (o Teable fora ou a recusa)
     falhou: db.prepare('UPDATE cadastro_fila SET tentativas = CASE WHEN recusado = ?1 THEN tentativas + 1 ELSE 1 END, recusado = ?1, erro = ?2 WHERE seq = ?3'),
   };
-  const comoLinha = (l) => ({ id: l.id, f: JSON.parse(l.campos || '{}'), copiado: !!l.no_teable, noTeable: l.no_teable || '', criadoEm: l.criado_em });
+  const comoLinha = (l) => ({ id: l.id, f: JSON.parse(l.campos || '{}'), copiado: !!l.no_teable, noTeable: l.no_teable || '', criadoEm: l.criado_em, mudadoEm: l.mudado_em || l.criado_em });
   const exigirTabela = (tabela) => {
     if (!TABELAS_DO_CADASTRO.includes(tabela)) throw new Error(`tabela do cadastro desconhecida: ${tabela}`);
   };
@@ -113,7 +116,7 @@ export function criarArmazemDosCadastros(db) {
   let vez = Promise.resolve();
 
   return {
-    /** Os registros da tabela, na ordem em que entraram: [{ id, f, copiado, noTeable, criadoEm }]. */
+    /** Os registros da tabela, na ordem em que entraram: [{ id, f, copiado, noTeable, criadoEm, mudadoEm }]. */
     registros(tabela) {
       exigirTabela(tabela);
       return q.todos.all(tabela).map(comoLinha);
@@ -142,6 +145,8 @@ export function criarArmazemDosCadastros(db) {
       q.mudar.run(JSON.stringify(f), tabela, id);
       return { ...atual, f };
     },
+    /** Alguém mudou o cadastro agora (o que o PROMeiro acerta sozinho não conta). */
+    mexeram: (tabela, id) => q.mexeram.run(new Date().toISOString(), tabela, id),
     /** O que `fazer` grava no SQLite entra inteiro ou não entra. */
     tudoOuNada: (fazer) => tudoOuNada(db, fazer),
     apagar: (tabela, id) => q.apagar.run(tabela, id).changes > 0,
@@ -334,11 +339,12 @@ export function criarCopiaNoTeable({ url, token, buscar = fetch }) {
  * @param armazem criarArmazemDosCadastros(db)
  * @param copia criarCopiaNoTeable(...) (ou null, sem o Teable)
  * @param doTeable { [tabela do cadastro]: id da tabela no Teable ('' sem ela) }
- * @param calcular (tabela, mudados, registro inteiro) => campos calculados pelo PROMeiro ({} sem nenhum): as pastas
+ * @param trazer (tabela, campo, valor) => o valor que o Teable devolveu vale aqui
+ * @param calcular (tabela, mudados, registro inteiro, id) => campos calculados pelo PROMeiro ({} sem nenhum): as pastas
  *   das atrações (#432)
  * @param nomes os campos do nome de cada tabela, quando não são os de NOMES_DO_CADASTRO; donos, os das keys
  */
-export function criarCadastroComCopia({ armazem, copia, doTeable, calcular = null, nomes = {}, donos = {} }) {
+export function criarCadastroComCopia({ armazem, copia, doTeable, calcular = null, trazer = () => true, nomes = {}, donos = {} }) {
   const noTeable = (tabela) => (copia?.ligada ? doTeable[tabela] || '' : '');
   const minhas = () => TABELAS_DO_CADASTRO.filter((t) => noTeable(t));
   const pendentes = () => armazem.fila(minhas());
@@ -367,7 +373,7 @@ export function criarCadastroComCopia({ armazem, copia, doTeable, calcular = nul
     const r = await copia.um(tid, rec.noTeable).catch(() => null);
     if (!r?.fields) return;
     const daFila = new Set(pendentes().flatMap((e) => (e.tabela === tabela && e.id === id ? Object.keys(e.campos) : [])));
-    const calculados = daqui(Object.fromEntries(Object.entries(r.fields).filter(([k]) => !(k in escritos) && !daFila.has(k))));
+    const calculados = daqui(Object.fromEntries(Object.entries(r.fields).filter(([k, v]) => !(k in escritos) && !daFila.has(k) && trazer(tabela, k, v))));
     if (Object.keys(calculados).length) armazem.mudar(tabela, id, calculados);
   }
 
@@ -567,7 +573,8 @@ export function criarCadastroComCopia({ armazem, copia, doTeable, calcular = nul
         let feito = armazem.mudar(tabela, id, fields);
         if (!feito) throw Object.assign(new Error('Este cadastro não existe mais.'), { status: 404 });
         let campos = fields;
-        const extra = calcular?.(tabela, fields, feito.f) ?? {};
+        const extra = calcular?.(tabela, fields, feito.f, id) ?? {};
+        armazem.mexeram(tabela, id);
         if (Object.keys(extra).length) {
           feito = armazem.mudar(tabela, id, extra);
           campos = { ...fields, ...extra };

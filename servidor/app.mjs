@@ -570,7 +570,7 @@ export function copiarMetaParaYdoc(doc, meta) {
  */
 const FABRICAS = {
   trello: (env, { abrirPg, anexos, local }) => criarTrello(env, { abrirPg, anexos, local }),
-  acervo: (env, { abrirPg, trello, buscar }) => criarAcervo(env, { abrirPg, buscar, artesDoCard: (card) => trello.artesDoCard?.(card) ?? [] }),
+  acervo: (env, { abrirPg, trello, buscar, fichas }) => criarAcervo(env, { abrirPg, buscar, fichas, artesDoCard: (card) => trello.artesDoCard?.(card) ?? [] }),
   // o cadastro do PROMeiro (#423): designers, editores, redatores e atrações no SQLite; o Teable conectado recebe a cópia
   cadastros: (env, { vocabulario, local, buscar }) => criarCadastros(env, { vocabulario, local, buscar }),
   redatorProvavel: (env, { abrirPg }) => criarRedatorProvavel(env, { abrirPg }),
@@ -627,6 +627,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const fabricas = { ...FABRICAS };
   // o cadastro do PROMeiro (#423): o mesmo armazém em todas as gerações da configuração
   const armazemDosCadastros = criarArmazemDosCadastros(db);
+  /** As atrações do cadastro do PROMeiro: [{ nome, noTeable (o id da ficha lá, ou '') }]. */
+  const nomesDasFichas = () => armazemDosCadastros.registros('atracoes').map((l) => ({ nome: String(l.f[configuracao.valores().TEABLE_CAMPO_NOME || 'atracao'] ?? '').trim(), noTeable: l.noTeable }));
   // a carga inicial da pauta do Teable no PROMeiro (#424): a mesma em todas as gerações da configuração
   const cargaDaPauta = criarCargaDaPauta(db);
   for (const [nome, m] of Object.entries(modulos)) if (m !== undefined && m !== null) fabricas[nome] = m;
@@ -825,7 +827,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // o universo dos códigos de versão (#442): a leitura das versões no servidor usa o da configuração de agora
     registrarCodigosDeVersao(codigosDaConfiguracao(env));
     g.trello = fazer(fabricas.trello, env, { abrirPg: abrir, anexos, local: producoesLocais });
-    g.acervo = fazer(fabricas.acervo, env, { abrirPg: abrir, trello: g.trello, buscar: buscarNoTeable });
+    g.acervo = fazer(fabricas.acervo, env, { abrirPg: abrir, trello: g.trello, buscar: buscarNoTeable, fichas: nomesDasFichas });
     // #423: sem o Teable, o reconhecimento lê o cadastro do PROMeiro
     g.vocabulario = criarVocabulario(env, fetch, cache, copia, null, abrir, () => vocabularioDoCadastro(armazemDosCadastros, env));
     g.pauta = criarPauta(env, g.vocabulario, abrir, cache, copia, cargaDaPauta);
@@ -1096,7 +1098,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     desfazedores: {
       [TIPO_DA_PAUTA]: (c) => geracao.correcoes.desfazer(c),
       [TIPO_DAS_ATRACOES]: async (c, por) => {
-        const r = await geracao.juntarAtracoes.desfazer(c, { email: por, nome: nomeDaPessoa(por) });
+        const r = await geracao.juntarAtracoes.desfazer(c, { quem: { email: por, nome: nomeDaPessoa(por) }, atracaoDaClaquete: await atracaoDaClaqueteAgora() });
         await depoisDeJuntar();
         return r;
       },
@@ -2832,8 +2834,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     db,
     producoes,
     regras: regrasDaAtracao,
+    temFicha: (nome) => nomesDasFichas().some((f) => f.nome === nome),
     documentos: {
       aberto: (id) => salas.has(id),
+      programa: (id) => salas.get(id)?.doc.getMap('meta').get('programa'),
       mudarPrograma(id, ehDela, nome) {
         const sala = salas.get(id);
         const doc = sala?.doc ?? new Y.Doc();
@@ -5478,8 +5482,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (!('acervo' in corpo)) {
           // a ficha da atração (#220): o nome, a categoria e as pastas da área de quem muda
           const atracaoDaClaquete = corpo.nome === undefined ? null : await atracaoDaClaqueteAgora();
-          const aoRenomear = ({ de, para, outras }) => {
-            const abertos = nomeDaAtracao.renomear({ ficha: id, de, para, outras, quem: porDe(eu), atracaoDaClaquete });
+          const aoRenomear = ({ de, para, outras, categoria }) => {
+            const abertos = nomeDaAtracao.renomear({ ficha: id, de, para, outras, categoria, quem: porDe(eu), atracaoDaClaquete });
             return () => {
               abertos();
               cadastrosDesfaziveis.renomeou(id, de, para);
@@ -8359,6 +8363,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         r.meta = JSON.parse(atual.meta);
         r.doc = JSON.parse(atual.doc);
       } else if (atual?.escrito === 'enviado') r.meta = metaDoEscritoEnviado(r.meta, JSON.parse(atual.meta));
+      if (atual && r.meta.programa) r.meta = { ...r.meta, programa: nomeDaAtracao.programaDoSalvamento(id, r.meta.programa) };
       const agora = new Date().toISOString();
       const meta = JSON.stringify(r.meta);
       const doc = JSON.stringify(r.doc);

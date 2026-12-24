@@ -14,7 +14,7 @@
    - ano_projeto e ano_output: os 4 caracteres a partir do primeiro "20" do campo ('' sem ele).
    "Tudo até" é guloso, como o ".*" do regex (com duas ocorrências, vale a última). Os nomes dos servidores são de
    máquinas de verdade: vêm da configuração (PASTAS_SERVIDOR_VFX e PASTAS_SERVIDOR_PROMO_BER), nunca do código.
-   Sem ela, o servidor (servidor/cadastros.mjs) sai dos caminhos das outras atrações; sem nenhum, o Windows fica com o
+   Sem ela, o servidor (servidor/cadastros.mjs) é o que as outras atrações mais usam; sem nenhum, o Windows fica com o
    que veio no caminho digitado, só com as barras trocadas. Os tokens do caminho
    (#244) ficam no valor calculado: o card e a ficha os preenchem na hora de mostrar (tokensDoCaminho.ts). Só sintaxe que o Node apaga (o servidor usa). */
 

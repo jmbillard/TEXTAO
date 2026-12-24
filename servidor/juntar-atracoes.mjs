@@ -276,7 +276,7 @@ export function criarJuntarAtracoes(env, { buscar = fetch, abrir, acervo = null,
       {
         nome: 'passar os cards para o nome final',
         fazer: async () => {
-          nosCards = nomes().juntar({ nomes: [...new Set([...saem, fica].map((f) => f.nome))], para: nome, fichas, quem, atracaoDaClaquete });
+          nosCards = nomes().juntar({ juntadas: [...saem, fica], para: nome, fichas, quem, atracaoDaClaquete });
         },
       },
     ];
@@ -303,9 +303,10 @@ export function criarJuntarAtracoes(env, { buscar = fetch, abrir, acervo = null,
   /**
    * O desfazer de uma junção (o do registro): a ficha que ficou tem de existir e estar com o nome final; então cada
    * ficha que saiu é recriada a partir da cópia, o que tinha passado (e ainda está na que ficou) volta a ela, e a que
-   * ficou volta ao nome de antes. As regras voltam por último. @returns null (desfeita) ou { motivo, texto }
+   * ficou volta ao nome de antes. As regras voltam por último.
+   * @param atracaoDaClaquete a leitura de antes de desfazer @returns null (desfeita) ou { motivo, texto }
    */
-  async function desfazer(c, quem) {
+  async function desfazer(c, { quem, atracaoDaClaquete }) {
     const pode = escrita();
     if (!pode.pode) return { motivo: 'base', texto: pode.aviso };
     const atual = await registroDe('atracoes', c.alvo);
@@ -335,7 +336,7 @@ export function criarJuntarAtracoes(env, { buscar = fetch, abrir, acervo = null,
       },
       {
         nome: 'devolver o nome dos cards',
-        fazer: async () => nomes().separar({ trocas: c.detalhes.nosCards ?? [], de: c.depois.nome, quem }),
+        fazer: async () => nomes().separar({ trocas: c.detalhes.nosCards ?? [], de: c.depois.nome, quem, atracaoDaClaquete }),
       },
     ]);
     if (falhou) return { motivo: 'erro', texto: `Não desfiz: ${falhou.erro}.${falhou.naoDesfeito.length ? ` Não consegui voltar: ${falhou.naoDesfeito.join('; ')}.` : ''}` };
