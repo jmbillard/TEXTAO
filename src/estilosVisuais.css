@@ -909,7 +909,10 @@
 :root[data-estilo='retro'] .marca-texto :is(.sufixo-versoes, .claquete-texto) { color: inherit; }
 @keyframes grifo-degraus { from { background-size: 0% 100%; box-shadow: none; } }
 /* os números de destaque: o quadradinho com a borda em degrau */
-:root[data-estilo='retro'] .numero-circulado { padding: 0 4px; margin: 0 4px; background: var(--px-destaque-2); color: #1a1c2c; box-shadow: var(--px-contorno); }
+/* a Silkscreen desenha o número abaixo do meio da caixa: a caixa (no ::before) desce 1 px, e o número fica na linha de
+   base das palavras */
+:root[data-estilo='retro'] .numero-circulado { padding: 0 4px; margin: 0 4px; color: #1a1c2c; isolation: isolate; }
+:root[data-estilo='retro'] .numero-circulado::before { content: ''; position: absolute; inset: 1px 0 -1px; z-index: -1; background: var(--px-destaque-2); box-shadow: var(--px-contorno); }
 :root[data-estilo='retro'] .numero-circulado svg { display: none; }
 /* a bolinha: o pixel quadrado */
 :root[data-estilo='retro'] .bolinha-estado { width: 7px; height: 7px; }

@@ -92,7 +92,7 @@ const resumo = (nome, desvios) => ({ nome, min: Math.min(...desvios), max: Math.
 const ruim = ({ min, max, vao = VAO }) => !(max - min <= vao && Math.max(-min, max) <= DESVIO);
 const escrito = ({ nome, min, max }) => `${nome}: vão ${(max - min).toFixed(2)} px, de ${min.toFixed(2)} a ${max.toFixed(2)}`;
 
-async function abrirPagina(b, s, email, hash, { densidade, celular = false, largura = 1440, modo = 'claro' }) {
+async function abrirPagina(b, s, email, hash, { densidade, celular = false, largura = 1440, modo = 'claro', parado = true }) {
   const ctx = await b.newContext({
     ...(celular ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: largura, height: 900 } }),
     deviceScaleFactor: densidade,
@@ -107,7 +107,7 @@ async function abrirPagina(b, s, email, hash, { densidade, celular = false, larg
   p.on('pageerror', (e) => erros.push(String(e)));
   await p.goto(s.url + hash);
   await p.locator('.barra-topo .perfil').first().waitFor({ timeout: 30000 });
-  await p.addStyleTag({ content: PARADO });
+  if (parado) await p.addStyleTag({ content: PARADO });
   return { ctx, p, erros };
 }
 
@@ -297,6 +297,22 @@ const montarNumeros = (p, html) =>
     [html, POSICOES],
   );
 
+/** O "+N" da campanha rola quando muda: dentro do `.algarismos`, o começo da rolagem continua abaixo do lugar. */
+async function medirRolagemDoMais(b, s) {
+  const { ctx, p } = await abrirPagina(b, s, CHEFE, '#/vitrine', { densidade: 1, parado: false });
+  const desce = await p.locator('#peca-EtiquetaDaCampanha .campanha-mais-n').first().evaluate((e) => {
+    const [rola] = e.getAnimations();
+    rola.pause();
+    rola.currentTime = 0;
+    const noComeco = e.getBoundingClientRect().y;
+    rola.finish();
+    return noComeco - e.getBoundingClientRect().y;
+  });
+  assert.ok(desce > 5, `o "+N" da campanha começa ${desce.toFixed(1)} px abaixo do lugar (esperado mais de 5)`);
+  console.log(`ok - o "+N" da campanha rola ${desce.toFixed(1)} px quando muda`);
+  await ctx.close();
+}
+
 const RECORTES = Array.from({ length: POSICOES }, (_, k) => {
   const x = 8 + (k % 16) * 50;
   const y = 3 + Math.floor(k / 16) * 50;
@@ -343,6 +359,7 @@ async function medirPecas(b, s, fora) {
   const b = await chromium.launch();
   const fora = [];
   try {
+    await medirRolagemDoMais(b, s);
     if (PARTE !== 'pecas') await medirTelas(b, s, fora);
     if (PARTE !== 'telas') await medirPecas(b, s, fora);
     assert.deepEqual(fora, [], `iniciais ou números fora do lugar em ${fora.length} medida(s)`);

@@ -490,7 +490,9 @@ function ArtesDaEscrita({ editor, escreve, abrirArte, arteAberta }: { editor: Ed
           {(a) => (
             <div className={`arte-da-escrita${a.marca && a.marca.id === arteAberta ? ' ativa' : ''}`}>
               <button type="button" className="arte-linha" onClick={() => ir(a)}>
-                <span className="b">{a.ordem}</span>
+                <span className="b">
+                  <span className="num algarismos">{a.ordem}</span>
+                </span>
                 <span className="txt">
                   <b>{a.texto}</b>
                   {/* P33 (teste de uso, 20/12/2026): o "sem tipo" confundia o tipo do trecho (Arte) com o tipo de arte; o
