@@ -388,8 +388,10 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null, local 
      * das pastas da área de quem muda (`pastas`: as que a pessoa muda, de pastasQuePodeMudar). O campo que uma pasta de
      * outra área também usa é recusado; as keys ficam no "+ key" e no "fica com". Devolve { id, nome, categoria, campos }:
      * `campos`, os das pastas como foram gravados ('' vazio).
+     * O nome que mudou chama `aoRenomear({ de, para, outras })` (os nomes das outras fichas) na mesma transação do
+     * SQLite: é ele que passa os cards para o nome novo, e devolve o que fazer depois de ela fechar.
      */
-    async mudarAtracao(id, { nome, categoria, campos: extra } = {}, { pastas = [] } = {}) {
+    async mudarAtracao(id, { nome, categoria, campos: extra } = {}, { pastas = [], aoRenomear = null } = {}) {
       exigir(t.atracoes, 'Falta a tabela de atrações no servidor (TEABLE_CADASTRO).');
       const atual = await ler(true);
       const a = atual.atracoes.find((x) => x.id === id);
@@ -411,9 +413,22 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null, local 
         }
       }
       if (Object.keys(fields).length) {
-        await mudarRegistro(t.atracoes, id, fields);
+        const para = fields[campoAtracao];
+        const reconhecer = () => depois(para ? [{ nome: para, chaves: a.keys.map((k) => k.key) }] : null);
+        const nosCards = para && aoRenomear ? () => aoRenomear({ de: a.nome, para, outras: atual.atracoes.filter((x) => x.id !== id).map((x) => x.nome) }) : null;
+        if (doPROMeiro) {
+          // o reconhecimento já lê o nome novo quando as telas releem, sem esperar a cópia no Teable
+          const junto = nosCards && (() => {
+            const fim = nosCards();
+            return () => (fim?.(), void reconhecer());
+          });
+          await doPROMeiro.mudar(t.atracoes, id, fields, { junto });
+        } else {
+          await mudarRegistro(t.atracoes, id, fields);
+          nosCards?.()?.();
+        }
         // o nome novo vale já para o reconhecimento (as keys continuam as mesmas)
-        await depois(fields[campoAtracao] ? [{ nome: fields[campoAtracao], chaves: a.keys.map((k) => k.key) }] : null);
+        await reconhecer();
       }
       const novo = fields[campoAtracao] ?? a.nome;
       const campos = extra && typeof extra === 'object' ? Object.fromEntries(Object.keys(extra).map((c) => [c, fields[c] ?? ''])) : {};

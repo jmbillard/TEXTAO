@@ -828,6 +828,10 @@ _Evitar_: roteiro de teste, roteiro fake
 **Atração**:
 Tudo o que ganha claquete própria: programa, novela, show, VT, lançamento de filme (A Clínica, Antártida, Marta).
 Tem keys, categoria e as pastas de projeto e de output.
+O nome vive na ficha. Quando ele muda, ou quando duas atrações se juntam, muda junto em todo card que o mostra (também
+nos entregues e nos arquivados), no roteiro, nas regras do acervo e no resto que acha a atração pelo nome. A claquete, a
+descrição e o texto do roteiro ficam como estão. Renomear de volta não leva os cards que já tinham o outro nome. A linha
+do tempo do card conta a troca, sem marcar o card como mudado no Hoje.
 _Evitar_: programa (quando for o conceito geral), produção
 
 **Key**:

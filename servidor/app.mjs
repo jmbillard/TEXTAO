@@ -36,6 +36,7 @@ import { criarImportacoes, criarTabelaDasImportacoes } from './importacoes.mjs';
 import { criarRegrasDaAtracao, criarTabelaDasRegras } from './regras-da-atracao.mjs';
 import { criarSubpastasDaSaida } from './subpastas-da-saida.mjs';
 import { criarImagensDasAtracoes } from './imagens-das-atracoes.mjs';
+import { criarNomeDaAtracao } from './nome-da-atracao.mjs';
 import { criarPastasDosFilmes } from './pastas-dos-filmes.mjs';
 import { criarCaminhosDaFicha } from './caminhos-da-ficha-do-filme.mjs';
 import { criarEspelhoDosFilmes } from './espelho-dos-filmes.mjs';
@@ -841,7 +842,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     g.cadastros = fazer(fabricas.cadastros, env, { vocabulario: g.vocabulario, local: armazemDosCadastros, buscar: buscarNoTeable });
     // juntar atrações (#117): as fichas e as keys no cadastro do PROMeiro, que copia para o Teable (#432); o acervo, os
     // roteiros e os filmes no Teable (só na base do PROMeiro), pelo caminho das Duplicadas para o acervo
-    g.juntarAtracoes = criarJuntarAtracoes(env, { buscar: buscarNoTeable, abrir, acervo: g.acervo, regras: regrasDaAtracao, cadastro: g.cadastros.doPROMeiro ?? null });
+    g.juntarAtracoes = criarJuntarAtracoes(env, { buscar: buscarNoTeable, abrir, acervo: g.acervo, regras: regrasDaAtracao, cadastro: g.cadastros.doPROMeiro ?? null, nomes: () => nomeDaAtracao });
     g.redatorProvavel = fazer(fabricas.redatorProvavel, env, { abrirPg: abrir });
     g.duplicadas = fazer(fabricas.duplicadas, env, { trello: g.trello, local: producoesLocais, ignoradoAntes, apagados: copiaDoCard.apagados });
     return g;
@@ -1001,6 +1002,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const depoisDeJuntar = async () => {
     await cadastros.ler(true).catch(() => {});
     await vocabulario.renovar?.(null).catch(() => {});
+    acervo.esquecerAcervos?.();
   };
   /**
    * Juntar atrações (#117): o grupo tem de ser o que a tela mostra agora (as mesmas fichas, lidas de novo do Teable), a
@@ -1023,7 +1025,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const outra = lido.atracoes.find((a) => !ids.includes(a.id) && a.nome.toLowerCase() === nome.toLowerCase());
       if (outra) return json(res, 409, { erro: `${outra.nome} é o nome de outra atração.` });
       const doGrupo = (id) => lido.atracoes.find((a) => a.id === id);
-      const r = await junta.juntar({ fica: doGrupo(corpo.fica), saem: ids.filter((id) => id !== corpo.fica).map(doGrupo), nome, por: eu.email, registro: registroDeCorrecoes });
+      const r = await junta.juntar({ fica: doGrupo(corpo.fica), saem: ids.filter((id) => id !== corpo.fica).map(doGrupo), nome, por: eu.email, registro: registroDeCorrecoes, fichas: fichas.map((f) => f.nome), quem: porDe(eu), atracaoDaClaquete: await atracaoDaClaqueteAgora() });
       await depoisDeJuntar();
       // a imagem da que sai vai para a que fica; se as duas têm, fica a da que fica (#516)
       if (r.ok) for (const id of ids) if (id !== corpo.fica) imagensDasAtracoes.passar(id, corpo.fica);
@@ -1093,8 +1095,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     db,
     desfazedores: {
       [TIPO_DA_PAUTA]: (c) => geracao.correcoes.desfazer(c),
-      [TIPO_DAS_ATRACOES]: async (c) => {
-        const r = await geracao.juntarAtracoes.desfazer(c);
+      [TIPO_DAS_ATRACOES]: async (c, por) => {
+        const r = await geracao.juntarAtracoes.desfazer(c, { email: por, nome: nomeDaPessoa(por) });
         await depoisDeJuntar();
         return r;
       },
@@ -2825,6 +2827,28 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     if (copiarMetaParaYdoc(doc, meta) && !sala) q.salvarYdoc.run(Y.encodeStateAsUpdate(doc), id);
   }
+  /** O nome da atração nos cards e no resto que o guarda: segue a ficha que muda de nome e a junção de atrações. */
+  const nomeDaAtracao = criarNomeDaAtracao({
+    db,
+    producoes,
+    regras: regrasDaAtracao,
+    documentos: {
+      aberto: (id) => salas.has(id),
+      mudarPrograma(id, ehDela, nome) {
+        const sala = salas.get(id);
+        const doc = sala?.doc ?? new Y.Doc();
+        if (!sala) {
+          const guardado = q.ydoc.get(id)?.ydoc;
+          if (!guardado) return;
+          Y.applyUpdate(doc, guardado);
+        }
+        const meta = doc.getMap('meta');
+        if (!ehDela(meta.get('programa'))) return;
+        meta.set('programa', nome);
+        if (!sala) q.salvarYdoc.run(Y.encodeStateAsUpdate(doc), id);
+      },
+    },
+  });
   /** #548: as marcas de uso de IA da meta do Roteiro ({ chave: 1 a 4 }); {} sem o Roteiro ou sem marca. */
   function usoDeIaDoRoteiro(id) {
     try {
@@ -5453,7 +5477,16 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         const corpo = (await lerCorpo(req)) ?? {};
         if (!('acervo' in corpo)) {
           // a ficha da atração (#220): o nome, a categoria e as pastas da área de quem muda
-          const feito = await cadastros.mudarAtracao(id, { nome: corpo.nome, categoria: corpo.categoria, campos: corpo.campos }, { pastas: minhasPastas(eu) });
+          const atracaoDaClaquete = corpo.nome === undefined ? null : await atracaoDaClaqueteAgora();
+          const aoRenomear = ({ de, para, outras }) => {
+            const abertos = nomeDaAtracao.renomear({ ficha: id, de, para, outras, quem: porDe(eu), atracaoDaClaquete });
+            return () => {
+              abertos();
+              cadastrosDesfaziveis.renomeou(id, de, para);
+            };
+          };
+          const feito = await cadastros.mudarAtracao(id, { nome: corpo.nome, categoria: corpo.categoria, campos: corpo.campos }, { pastas: minhasPastas(eu), aoRenomear });
+          if (corpo.nome !== undefined) acervo.esquecerAcervos?.();
           console.log(`[cadastros] ${eu.email} mudou a atração ${feito.nome}: ${Object.keys(corpo).filter((k) => ['nome', 'categoria', 'campos'].includes(k)).join(', ')}`);
           return json(res, 200, feito);
         }

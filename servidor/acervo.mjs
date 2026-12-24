@@ -168,9 +168,11 @@ export function criarAcervo(env, deps = {}) {
   }
   const ehSessao = async (atracao) => (await acervoDe(atracao)) === 'filme';
   const semAcervo = async (atracao) => (await acervoDe(atracao)) === 'sem';
-  /** O acervo de uma atração mudou nos cadastros: a próxima consulta relê. */
+  /** Uma atração mudou nos cadastros (o acervo ou o nome): a próxima consulta relê. */
   const esquecerAcervos = () => {
     memoAcervos = { em: 0, acervos: null };
+    memoRoteiros = { em: 0, linhas: null };
+    esquecer();
   };
 
   /** O filme que a sessão exibe naquele dia (exibicoes): { id, nome } ou null. */

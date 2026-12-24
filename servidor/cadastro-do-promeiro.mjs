@@ -11,6 +11,7 @@
    fora fica aqui com um id próprio e vai para a fila de reenvio (#432): quando o Teable volta, é copiado, e o id de lá
    fica guardado ao lado (`no_teable`); os vínculos das keys vão com os ids de lá. */
 import { randomBytes } from 'node:crypto';
+import { tudoOuNada } from './tudo-ou-nada.mjs';
 
 export const TABELAS_DO_CADASTRO = ['atracoes', 'keysAtracoes', 'redatores', 'keysRedatores', 'editores', 'keysEditores', 'designers'];
 
@@ -141,6 +142,8 @@ export function criarArmazemDosCadastros(db) {
       q.mudar.run(JSON.stringify(f), tabela, id);
       return { ...atual, f };
     },
+    /** O que `fazer` grava no SQLite entra inteiro ou não entra. */
+    tudoOuNada: (fazer) => tudoOuNada(db, fazer),
     apagar: (tabela, id) => q.apagar.run(tabela, id).changes > 0,
     /** Guarda o id que o registro ganhou no Teable. */
     ligar: (tabela, id, noTeable) => q.ligar.run(String(noTeable), tabela, id),
@@ -557,15 +560,21 @@ export function criarCadastroComCopia({ armazem, copia, doTeable, calcular = nul
       else armazem.enfileirar({ tabela, id: rec.id, op: 'criar', tentativas: 1, erro: ehRecusa(falha) ? motivoDe(falha) : msg(falha), recusado: ehRecusa(falha) });
       return rec;
     },
-    async mudar(tabela, id, fields) {
-      let feito = armazem.mudar(tabela, id, fields);
-      if (!feito) throw Object.assign(new Error('Este cadastro não existe mais.'), { status: 404 });
-      let campos = fields;
-      const extra = calcular?.(tabela, fields, feito.f) ?? {};
-      if (Object.keys(extra).length) {
-        feito = armazem.mudar(tabela, id, extra);
-        campos = { ...fields, ...extra };
-      }
+    /** Muda os campos dados. `junto` grava na mesma transação do SQLite, antes da cópia, e devolve o que fazer (ou nada)
+        depois de ela fechar. */
+    async mudar(tabela, id, fields, { junto = null } = {}) {
+      const { feito, campos, depois } = armazem.tudoOuNada(() => {
+        let feito = armazem.mudar(tabela, id, fields);
+        if (!feito) throw Object.assign(new Error('Este cadastro não existe mais.'), { status: 404 });
+        let campos = fields;
+        const extra = calcular?.(tabela, fields, feito.f) ?? {};
+        if (Object.keys(extra).length) {
+          feito = armazem.mudar(tabela, id, extra);
+          campos = { ...fields, ...extra };
+        }
+        return { feito, campos, depois: junto?.() };
+      });
+      depois?.();
       // o que ainda espera o "criar" na fila vai inteiro com ele
       if (noTeable(tabela) && feito.noTeable) await copiar({ tabela, id, op: 'mudar', noTeable: feito.noTeable, campos });
       return feito;
