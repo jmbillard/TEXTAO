@@ -533,12 +533,13 @@ async function noComputador(navegador, url, tema) {
   await interruptor.click();
   await itemDo('Jogo Final').locator('.sufixo-versoes').waitFor();
 
-  // a semana anterior e a próxima: o endereço muda e a sanfona também (deslizando)
+  // a semana anterior e a próxima: o endereço muda e a sanfona também
   await p.getByRole('button', { name: 'Semana anterior' }).click();
   await p.locator(`.sanfona-dia[data-dia="${anterior}"]`).waitFor();
-  assert.equal(hash(p), `#/pauta/semana/${anterior}`);
-  // numa semana que não é a de hoje, abre a segunda
-  assert.equal(await p.locator('.sanfona-dia.aberto').getAttribute('data-dia'), anterior);
+  // o dia da semana aberto continua o mesmo: a coluna larga não muda de lugar
+  const naAnterior = mais(hoje, -7);
+  assert.equal(hash(p), `#/pauta/dia/${naAnterior}`);
+  assert.equal(await p.locator('.sanfona-dia.aberto').getAttribute('data-dia'), naAnterior);
   assert.equal(await p.locator('.sanfona-rotulo.hoje').count(), 0);
   await p.locator('.pauta-nav .voltar-hoje:not(.fora)').waitFor();
   await p.getByRole('button', { name: 'Próxima semana' }).click();
@@ -548,12 +549,12 @@ async function noComputador(navegador, url, tema) {
   // a próxima semana ainda sem pauta: o dia diz que não há nada
   await p.keyboard.press('ArrowRight');
   await p.locator('.pauta-vazia').waitFor();
-  assert.equal(hash(p), `#/pauta/semana/${proxima}`);
+  assert.equal(hash(p), `#/pauta/dia/${mais(hoje, 7)}`);
   await p.locator('.pauta-nav .voltar-hoje').click();
   await p.locator(`.sanfona-dia[data-dia="${segunda}"]`).waitFor();
   await p.goBack();
   await p.locator('.pauta-vazia').waitFor();
-  assert.equal(hash(p), `#/pauta/semana/${proxima}`);
+  assert.equal(hash(p), `#/pauta/dia/${mais(hoje, 7)}`);
   // o endereço do dia aberto direto (e recarregado)
   await p.goto(`${url}#/pauta/dia/${mais(anterior, 3)}`);
   await p.locator(`.sanfona-dia.aberto[data-dia="${mais(anterior, 3)}"]`).waitFor();
@@ -1542,7 +1543,7 @@ async function asEntregasDoCard(navegador, url, db) {
 }
 
 /**
- * O movimento (#162): a troca de semana e de dia desliza para o lado da navegação; a ficha cresce do card e volta para
+ * O movimento (#162): o conteúdo dos dias troca para o lado da navegação; a ficha cresce do card e volta para
  * ele; com o movimento reduzido, só esmaece. Com VIDEO=pasta, grava o vídeo das transições (a Carla, no computador).
  */
 async function oMovimento(navegador, url) {
@@ -1564,7 +1565,7 @@ async function oMovimento(navegador, url) {
     window.__deslizes = [];
     const animar = Element.prototype.animate;
     Element.prototype.animate = function (quadros, opcoes) {
-      if (this.classList?.contains('desliza')) window.__deslizes.push(JSON.stringify(quadros));
+      if (this.classList?.contains('sanfona-rolo')) window.__deslizes.push(JSON.stringify(quadros));
       return animar.call(this, quadros, opcoes);
     };
   });
@@ -1616,7 +1617,7 @@ async function oMovimento(navegador, url) {
   assert.deepEqual(erros, []);
   await ctx.close();
 
-  // o movimento reduzido: a ficha e a troca só esmaecem (só a opacidade anima)
+  // o movimento reduzido: a ficha só esmaece e a semana troca direto
   const reduzido = await abrir(navegador, url, { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }, 'pauta', null, CARLA);
   const q = reduzido.p;
   await q.locator('.pauta-sanfona').waitFor();
@@ -1627,12 +1628,11 @@ async function oMovimento(navegador, url) {
   await q.keyboard.press('Escape');
   await fechou(q);
   await q.getByRole('button', { name: 'Próxima semana' }).click();
-  await q.waitForFunction(() => [...document.querySelectorAll('.desliza')].some((e) => e.getAnimations().length));
-  const naTroca = await q.locator('.desliza').first().evaluate((e) => e.getAnimations().map((a) => JSON.stringify(a.effect.getKeyframes())));
-  assert.ok(naTroca.every((k) => !k.includes('translate')), `reduzido: a troca só esmaece (${naTroca})`);
+  await q.locator('.pauta-vazia').waitFor();
+  assert.equal(await q.locator('.sanfona-rolo').evaluateAll((es) => es.flatMap((e) => e.getAnimations()).length), 0, 'reduzido: a troca é direta');
   assert.deepEqual(reduzido.erros, []);
   await reduzido.ctx.close();
-  console.log(`ok: o movimento: a troca de semana desliza para o lado da navegação, o dia abre no lugar na sanfona, a ficha cresce do card e volta; reduzido, só esmaece${VIDEO ? ` (vídeo em ${VIDEO})` : ''}`);
+  console.log(`ok: o movimento: o conteúdo dos dias troca para o lado da navegação, o dia abre no lugar na sanfona, a ficha cresce do card e volta; reduzido, a ficha só esmaece e a semana troca direto${VIDEO ? ` (vídeo em ${VIDEO})` : ''}`);
 }
 
 /** O gesto de lado passa a semana, como as setas (#230): dois dedos no trackpad passam uma semana só, com a inércia; o

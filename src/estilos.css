@@ -2059,6 +2059,13 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 .semana-nav .ct-voltar { display: inline-flex; }
 /* o "voltar para hoje" (VoltarParaHoje) numa linha só, em toda tela */
 .voltar-hoje { white-space: nowrap; }
+/* fora de vista, o lugar fica guardado e os vizinhos não andam (com a vaga, quem fecha o lugar é ela) */
+.voltar-hoje.fora { visibility: hidden; pointer-events: none; }
+/* o texto que muda de largura guarda o lugar do maior (o data-maior, sem altura e fora da leitura): as setas e a pílula
+   ao lado não andam quando ele troca */
+.lugar-do-maior { display: inline-block; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
+.lugar-do-maior.a-esquerda { text-align: left; }
+.lugar-do-maior::before { content: attr(data-maior); content: attr(data-maior) / ''; display: block; height: 0; overflow: hidden; visibility: hidden; white-space: pre; }
 /* no computador, as colunas ficam no lugar quando a semana troca (ui/trocaDeSemana.ts): o destaque de hoje (o fundo,
    o contorno, a cor e o espaço do círculo) chega e sai suave, em vez de pular de coluna */
 @media (min-width: 601px) {
@@ -3364,7 +3371,6 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .secao-trello-conta { align-items: center; }
   .secao-trello-conta .cfg-filtro { height: 44px; line-height: normal; margin-left: 10px; }
   .secao-trello-conta .voltar-hoje { margin-left: auto; min-height: 44px; padding: 0; }
-  .secao-trello-conta .voltar-hoje.fora { visibility: hidden; pointer-events: none; }
   /* a faixa: rolagem e encaixe por dia nativos (o navegador cuida do gesto, da inércia e do encaixe; nenhum código mexe
      nela no meio do arrasto). O gesto de lado fica na faixa (não puxa a página nem o voltar do navegador); o de cima
      para baixo rola a página. Numa linha só, a faixa tem a altura do dia mais alto: a página não muda de altura. */

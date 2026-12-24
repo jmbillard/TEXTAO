@@ -4,7 +4,7 @@ import { useRelerQuandoMudar } from './apagarDoCard';
 import { lembrarCodigoDasVersoes, lerSemanaDaPauta, souCoordenacao } from '../dados/armazenamento';
 import { apelidoDaProducao, useApelidos, versoesAMaoDaProducao } from '../dados/apelidos';
 import { apelidoDaLinhaDaPauta } from '../modelo/transformacoes';
-import { buscarNaPauta, reaparicoesNaPauta, diaDaPautaAgora, diaOuHoje, diasDaSemana, segundaDaSemana, semanaVizinha, veOQueSobrou, type LeituraDaPauta, type LinhaDaPauta, type SemanaDaPauta } from '../modelo/pauta';
+import { buscarNaPauta, reaparicoesNaPauta, diaDaPautaAgora, diaOuHoje, diasDaSemana, diaVizinho, segundaDaSemana, semanaVizinha, veOQueSobrou, type LeituraDaPauta, type LinhaDaPauta, type SemanaDaPauta } from '../modelo/pauta';
 import { claquetesDoDia, diaDoMontar } from '../modelo/pautaNaSanfona';
 import { diaEscolhidoNaSanfona } from '../modelo/sanfona';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
@@ -20,7 +20,9 @@ import { periodoPorExtenso, posicaoNaContagem } from './fila';
 import { Periodo, useContagemDoPeriodo, useEsmaeceAoMudar, useSentidoDaTroca, VoltarParaHoje } from './topoDaAgenda';
 import { ClaqueteAberta, EditorNaPauta, ReaparicoesDaPauta, SobreALeitura, comAEditadaPelasVersoes, diaEscrito, hashDaPauta, relativoA, useAgoraDoMinuto, useReleitura, type AbrirClaquete, type ClaqueteNaTela, type EnderecoDaPauta } from './pecasDaPauta';
 import { useGestoDaSemana } from './gestoDaSemana';
-import { diaDoNumero, EIXO_DA_SEMANA, numeroDoDia, periodoDaPautaNaContagem, SemanaQueConta, useTrocaDaPauta } from './trocaDaPauta';
+import { diaDoNumero, EIXO_DA_SEMANA, numeroDoDia, periodoDaPautaNaContagem, SemanaQueConta } from './trocaDaPauta';
+import { useDiaNaTroca, useSemanaPedida } from './trocaDeSemana';
+import { LugarGuardado } from './LugarGuardado';
 import { rolarQuandoCouber, useFichaParaAVolta, type Volta } from './volta';
 import { VERSAO_MUDOU, esquecerAsMudadas, useMudadasDasVersoes } from './versoesMontadas';
 import './pauta.css';
@@ -32,8 +34,9 @@ import './pauta.css';
    largo, com os turnos, o que sobrou, os Ausentes e os Designers do dia (PautaNaSanfona.tsx). O dia escolhido vai no
    endereço (#/pauta/dia/AAAA-MM-DD); sem ele, hoje (ou a segunda, noutra semana).
    As claquetes são os cards da agenda: o hover sem sublinhado, o clique que abre a ficha no card aberto do centro
-   (CardAberto, a alternativa A do #160), o lápis do apelido e o clique direito. Trocar de semana desliza o conteúdo
-   para o lado da navegação (trocaDaPauta.ts); trocar de dia abre o dia no lugar.
+   (CardAberto, a alternativa A do #160), o lápis do apelido e o clique direito. Trocar de semana troca só o
+   conteúdo dos dias, para o lado da navegação, no mesmo dia da semana (trocaDeSemana.ts); trocar de dia abre o dia no
+   lugar.
    A pauta é lida por semana (do Teable, pelo servidor; nada do Trello), com a semana à vista e as vizinhas guardadas
    para a busca; a releitura é a cada minuto (#99), com a cópia de reserva e o resumo do administrador. */
 
@@ -52,9 +55,11 @@ interface Props extends EnderecoDaPauta {
 
 type Semana = SemanaDaPauta & LeituraDaPauta;
 
+/** O que a troca de semana mostra agora: a segunda da semana na sanfona e a do período escrito no seletor. */
+type SemanaNaTela = { segunda: string; periodo: string };
+
 /** Quantas partes o dia aberto da Pauta ocupa na sanfona (os fechados, uma cada): o protótipo aprovado (#378). */
 const PESO_DO_DIA_ABERTO = 4.8;
-
 
 /** A semana na tela conta até `segunda` (SemanaQueConta): o período da Semana, os números do cabeçalho da grade e os
     da fita do Dia contam juntos, como o período e os dias da agenda no computador (#170). Só quem lê a contagem
@@ -68,7 +73,7 @@ function ContagemDaSemana({ segunda, children }: { segunda: string; children: Re
 
 /** O período da semana na Pauta, com o período da agenda (topoDaAgenda.tsx: Periodo): "30 de novembro a 6 de
     dezembro", contando junto com a troca de semana. Os dias contam pelas datas; na virada do mês, os meses apagam e
-    voltam; a largura acompanha o texto, e as setas andam até o lugar. Com o movimento reduzido, só esmaece. O texto
+    voltam; o lugar é o do maior período, e as setas não se mexem. Com o movimento reduzido, só esmaece. O texto
     parado vai para o leitor de tela à parte (a contagem não é anunciada). */
 function PeriodoDaPauta({ segunda }: { segunda: string }) {
   const semana = useContext(SemanaQueConta);
@@ -79,7 +84,7 @@ function PeriodoDaPauta({ segunda }: { segunda: string }) {
   return (
     <>
       <span ref={el} className="pauta-periodo" aria-hidden="true">
-        <Periodo {...periodoDaPautaNaContagem('semana', c.de, c.para, c.p)} largura="suave" />
+        <Periodo {...periodoDaPautaNaContagem('semana', c.de, c.para, c.p)} largura="fixa" />
       </span>
       <span className="pauta-leitor" aria-live="polite">
         {periodoPorExtenso(diasDaSemana(segunda)[0], diasDaSemana(segunda)[6])}
@@ -184,13 +189,22 @@ function AchadosDaBusca({ termo, linhas, hoje, irPara, abrir }: { termo: string;
   );
 }
 
-/** O que desliza na troca de semana: o recado e o "Minha pauta" do dia escolhido e a sanfona da semana (#378). A
-    troca do dia escolhido não desliza: a sanfona abre o dia no lugar. */
-function CorpoDaPauta({ segunda: alvo, pedido, semanas, hoje, irPara, abrir, aoMostrar, busca, reler }: { segunda: string; pedido: string | undefined; semanas: Record<string, Semana>; hoje: string; irPara: Props['irPara']; abrir: AbrirClaquete; aoMostrar: (segunda: string) => void; busca: string; reler: () => void }) {
+/** O que troca com a semana: o miolo dos dias e, no alto, o recado e o que o "Minha pauta" diz do dia escolhido. O resto
+    (os cabeçalhos dos dias, as caixas, o "para escalar") fica parado. */
+const DA_SEMANA_NA_PAUTA = '.sanfona-rolo, .sanfona-so-o-dia > *, .pauta-recado, .pauta-minha-meta, .pauta-minha .pauta-conta, .pauta-minha > :not(.pauta-minha-topo)';
+
+/** O recado e o "Minha pauta" do dia escolhido e a sanfona da semana (#378). A troca do dia escolhido não desliza: a
+    sanfona abre o dia no lugar. */
+function CorpoDaPauta({ segunda: alvo, pedido, semanas, hoje, irPara, abrir, aoMostrar, busca, reler }: { segunda: string; pedido: string | undefined; semanas: Record<string, Semana>; hoje: string; irPara: Props['irPara']; abrir: AbrirClaquete; aoMostrar: (na: SemanaNaTela) => void; busca: string; reler: () => void }) {
   const raiz = useRef<HTMLDivElement>(null);
-  const segunda = diaDoNumero(useTrocaDaPauta(raiz, numeroDoDia(alvo)));
-  // o período e o resumo do alto contam quando a semana nova entra (como a agenda: depois que a antiga sai)
-  useLayoutEffect(() => aoMostrar(segunda), [segunda, aoMostrar]);
+  // a semana que ainda não chegou não tira a de antes da tela: ela fica, esmaecida, até a nova estar lida
+  const lida = !!semanas[alvo];
+  const troca = useSemanaPedida(raiz, numeroDoDia(alvo), DA_SEMANA_NA_PAUTA, lida);
+  const segunda = diaDoNumero(troca.mostrada);
+  // o período e o resumo do alto contam quando a semana nova entra (como a agenda: depois que a antiga sai) ou, quando
+  // ela demora, já no toque
+  const periodo = diaDoNumero(troca.periodo);
+  useLayoutEffect(() => aoMostrar({ periodo, segunda }), [periodo, segunda, aoMostrar]);
   const dados = semanas[segunda];
   const agora = useAgoraDoMinuto();
   // a estreia (a pauta que chega): os cards em cascata pelo CSS; depois, quem mexe é a troca
@@ -202,19 +216,23 @@ function CorpoDaPauta({ segunda: alvo, pedido, semanas, hoje, irPara, abrir, aoM
     return () => clearTimeout(t);
   }, [dados]); // eslint-disable-line react-hooks/exhaustive-deps
   const dias = diasDaSemana(segunda);
-  const aberto = diaEscolhidoNaSanfona(dias, pedido, hoje);
+  const aberto = useDiaNaTroca(diaEscolhidoNaSanfona(dias, pedido, hoje), dias, segunda === alvo);
   // o que sobrou sem editor (o cartão do dia), só para a coordenação e os editores (#172)
   const comSobra = !!dados && veOQueSobrou({ coordenacao: souCoordenacao(), editor: dados.voce.editor });
   return (
-    <div className={`pauta-corpo${estreia === 'depois' ? '' : ' estreia'}`} ref={raiz}>
+    <div className={`pauta-corpo${estreia === 'depois' ? '' : ' estreia'}`} ref={raiz} aria-busy={!lida}>
       {!dados ? (
         <p className="pauta-lendo">Lendo a pauta…</p>
       ) : (
         <>
-          <RecadoDoDia linhas={dados.linhas} dia={aberto} hoje={hoje} />
-          <MesaDaPauta linhas={dados.linhas} dia={aberto} voce={dados.voce.editor} fora={dados.fora} escala={dados.escala} abrir={abrir} />
+          <LugarGuardado>
+            <RecadoDoDia linhas={dados.linhas} dia={aberto} hoje={hoje} />
+          </LugarGuardado>
+          <LugarGuardado>
+            <MesaDaPauta linhas={dados.linhas} dia={aberto} voce={dados.voce.editor} fora={dados.fora} escala={dados.escala} abrir={abrir} />
+          </LugarGuardado>
           <ComParaEscalar dia={aberto} linhas={dados.linhas} escala={dados.escala} escalados={dados.origem === 'promeiro'} busca={busca} reler={reler}>
-          <div className="desliza">
+          <LugarGuardado>
             <SanfonaDaSemana
               dias={dias}
               aberto={aberto}
@@ -232,7 +250,7 @@ function CorpoDaPauta({ segunda: alvo, pedido, semanas, hoje, irPara, abrir, aoM
               corpoAberto={(d, { passou }) => <DiaAbertoDaPauta linhas={dados.linhas} dia={d} passou={passou} voce={dados.voce.editor} comSobra={comSobra} escala={dados.escala} turnos={dados.turnos} fora={dados.fora} abrir={abrir} agora={agora} />}
               corpoFechado={(d) => <DiaFechadoDaPauta linhas={dados.linhas} dia={d} voce={dados.voce.editor} comSobra={comSobra} />}
             />
-          </div>
+          </LugarGuardado>
           </ComParaEscalar>
         </>
       )}
@@ -273,13 +291,14 @@ export function Pauta({ semana, dia, irPara, voltar, topo, volta, montar }: Prop
   const fecharFicha = useCallback(() => setAberta(null), []);
   const abrir: AbrirClaquete = useCallback((linha, origem, peloLapis = false) => setAberta({ linha, origem, peloLapis }), []);
 
-  // ← e → trocam de semana, como as setas do alto (fora dos campos de digitar e com a ficha fechada)
+  // ← e → trocam de semana, como as setas do alto (fora dos campos de digitar e com a ficha fechada). O dia da semana
+  // aberto continua o mesmo: a coluna larga fica no lugar
   const ir = useCallback(
     (n: -1 | 1) => {
-      const s = semanaVizinha(segunda, n);
-      irPara({ semana: s === desta ? undefined : s });
+      const d = diaVizinho(aberto, 7 * n);
+      irPara(d === hoje ? {} : { dia: d });
     },
-    [segunda, desta, irPara],
+    [aberto, hoje, irPara],
   );
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
@@ -292,13 +311,13 @@ export function Pauta({ semana, dia, irPara, voltar, topo, volta, montar }: Prop
   }, [ir, aberta]);
   // o gesto de lado (dois dedos no trackpad, o dedo no celular) anda como as setas: uma semana (#230)
   const pagina = useRef<HTMLElement>(null);
-  useGestoDaSemana(pagina, ir, { ligado: !aberta && !falha, sinal: '.desliza' });
+  useGestoDaSemana(pagina, ir, { ligado: !aberta && !falha, sinal: DA_SEMANA_NA_PAUTA });
 
   const atual = semanas[segunda] ?? null;
   // o período na tela (o que a troca já mostra, #170): o seletor de datas e o resumo contam até ele quando o novo
   // entra
-  const [naTela, setNaTela] = useState(segunda);
-  const segundaNaTela = falha ? segunda : naTela;
+  const [naTela, setNaTela] = useState<SemanaNaTela>({ periodo: segunda, segunda });
+  const segundaNaTela = falha ? segunda : naTela.periodo;
   // o resumo é o da semana na tela; enquanto ela ainda não chegou, o de antes fica (e conta quando ela chega)
   const ultimaLida = useRef<Semana | null>(null);
   const lidaNaTela = semanas[segundaNaTela] ?? ultimaLida.current;
@@ -337,11 +356,12 @@ export function Pauta({ semana, dia, irPara, voltar, topo, volta, montar }: Prop
       { hoje, diasLidos: new Set(todas.flatMap((s) => s.dias)) },
     );
   }, [semanas, hoje, mudadasDasVersoes]);
-  const ehHoje = segunda === desta && aberto === hoje;
+  // numa sequência de toques que passa por hoje, o "voltar para hoje" não some e volta: vale a semana que está na tela
+  const ehHoje = segunda === desta && aberto === hoje && (!!falha || naTela.segunda === desta);
   const sentido = useSentidoDaTroca(aberto);
   return (
     <ReaparicoesDaPauta.Provider value={reaparicoes}>
-      <EditorNaPauta.Provider value={atual?.voce.editor ?? null}>
+      <EditorNaPauta.Provider value={lidaNaTela?.voce.editor ?? null}>
       <div className="pagina pauta">
         {/* a linha do logo da fila, parada entre as telas (#159); sem ela, a volta para a fila */}
         {topo ?? (
@@ -370,7 +390,7 @@ export function Pauta({ semana, dia, irPara, voltar, topo, volta, montar }: Prop
                 <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aberta} dica="Buscar claquete, atração ou editor" rotulo="Buscar na pauta" />
                 <nav className="pauta-nav nav-do-tempo" aria-label="Semana">
                   {/* o "voltar para hoje" da agenda (#171): aparece quando a semana ou o dia aberto não é o de hoje */}
-                  <VoltarParaHoje ver={!ehHoje} sentido={sentido} voltar={() => irPara({})} abreVaga />
+                  <VoltarParaHoje ver={!ehHoje} sentido={sentido} voltar={() => irPara({})} />
                   <button type="button" className="botao-icone" aria-label="Semana anterior" title="Semana anterior (←)" onClick={() => ir(-1)}>
                     <Icone nome="voltar" tam={16} traco={2.2} />
                   </button>

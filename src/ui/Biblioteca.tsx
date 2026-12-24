@@ -30,7 +30,9 @@ import { contaDoDiaDaAgenda } from '../modelo/agendaNaSanfona';
 import { DesignerNoMinicard, DiaAbertoDaAgenda, type CardDaAgenda } from './AgendaNaSanfona';
 import { AbasDoCriterio, ItemQueAbre, Periodo, ResumoQueConta, SetasDoPeriodo, TopoDaAgenda, useContagemDoPeriodo, useFiltroDasPrioridades, VoltarParaHoje } from './topoDaAgenda';
 import { useAbaDaAgenda } from './useAbaDaAgenda';
-import { useTrocaDeCriterio, useTrocaDeSemana } from './trocaDeSemana';
+import { LugarGuardado } from './LugarGuardado';
+import { diaVizinho } from '../modelo/pauta';
+import { useDiaNaTroca, useSemanaPedida, useTrocaDeCriterio } from './trocaDeSemana';
 import { Ponteiros, useMeuPonteiro, type PonteiroDeAlguem, type PosicaoPonteiro } from './ponteiros';
 import { meuCursor } from './cursores';
 import type { Identidade } from '../dados/identidade';
@@ -618,9 +620,9 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
   const [pedido, setPedido] = useState<string | null>(null);
   // no celular, o topo em linhas (o título e as setas; as abas; o resumo, a pílula e o "voltar para hoje")
   const celular = useTelaDeCelular();
-  // a semana na tela chega à que as setas pediram depois que a anterior sai (useTrocaDeSemana), em todas as larguras
+  // a semana na tela chega à que as setas pediram depois que a anterior sai (useSemanaPedida), em todas as larguras
   const grade = useRef<HTMLDivElement>(null);
-  const troca = useTrocaDeSemana(grade, deslocamento, DA_SEMANA_NA_SANFONA, DA_SEMANA_NA_SANFONA, true);
+  const troca = useSemanaPedida(grade, deslocamento, DA_SEMANA_NA_SANFONA);
   // #437: o hoje da Agenda é o de Brasília, como nas Produções, em qualquer fuso
   const agora = diaDeBrasilia();
   const hoje = isoLocal(agora);
@@ -629,7 +631,7 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
   // ela termina hoje)
   const eixo = eixoDaSemana(agora);
   const inicio = inicioDaSemana(troca.mostrada, criterio);
-  const contagem = useContagemDoPeriodo(eixo, inicio);
+  const contagem = useContagemDoPeriodo(eixo, inicioDaSemana(troca.periodo, criterio));
   // o filtro das prioridades (#285, o mesmo das Produções): a pílula "prioridades N" (N conta a semana, em todas as
   // larguras) mostra só os cards de prioridade, de estalo (sem vaga nem deslize: a troca do filtro troca a `key` das
   // listas); não fica guardado. #317: sem prioridade na semana (o número em zero), continua ligado e a agenda mostra o
@@ -640,7 +642,19 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
   const dias = agenda.dias.map((d) => d.iso);
   // o card de exemplo do tour (o último passo aponta para ele) abre o dia dele, enquanto ninguém escolheu outro
   const doTour = agenda.dias.find((d) => d.cards.some((c) => ehDoTour(c.r.id)))?.iso;
-  const diaEscolhido = diaEscolhidoNaSanfona(dias, pedido ?? doTour, hoje);
+  const chegou = troca.mostrada === deslocamento;
+  const diaEscolhido = useDiaNaTroca(diaEscolhidoNaSanfona(dias, pedido ?? doTour, hoje), dias, chegou);
+  // o dia escolhido no celular continua no mesmo lugar do seletor na outra semana
+  const andar = (n: 1 | -1) => {
+    setPedido((d) => diaVizinho(chegou || !d ? diaEscolhido : d, 7 * n));
+    setDeslocamento((d) => d + n);
+  };
+  const voltarParaHoje = () => {
+    setPedido(null);
+    setDeslocamento(0);
+  };
+  // numa sequência de toques que passa por hoje, ele não some e volta
+  const verVoltar = deslocamento !== 0 || troca.mostrada !== 0;
   const cardsDoDia = (iso: string) => agenda.dias.find((d) => d.iso === iso)?.cards ?? [];
   // ao vivo: o que sai fecha a vaga, o que entra abre a sua, e o que troca de coluna (o sem data que ganhou data)
   // desliza até o lugar novo. Outra semana (as setas, a virada do dia) não abre vagas: a troca de semana tem o
@@ -658,7 +672,7 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
   const disposicao = [...agenda.dias.map((d) => d.cards), agenda.semData].map((cs) => cs.map((c) => c.r.id).join(',')).join('|');
   useDeslize(secao, '.sanfona [data-card], .sem-data [data-card]', disposicao, mesmaVista);
   // dois dedos no trackpad (e o dedo, no celular) passam a semana, como as setas (#230)
-  useGestoDaSemana(secao, (n) => setDeslocamento((d) => d + n), { ligado: !aberto, sinal: DA_SEMANA_NA_SANFONA });
+  useGestoDaSemana(secao, andar, { ligado: !aberto, sinal: DA_SEMANA_NA_SANFONA });
   useLayoutEffect(() => {
     vista.current = { agenda, criterio, filtro: filtro.ligado };
   });
@@ -695,9 +709,9 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
       dias anteriores
     </button>
   );
-  const resumo = <ResumoQueConta total={s.total} entregues={s.entregues} aEntregar={s.aEntregar} criterio={criterio} />;
+  const resumo = <ResumoQueConta total={s.total} entregues={s.entregues} aEntregar={s.aEntregar} criterio={criterio} lugarFixo />;
   // as setas e o período andam juntos: na agenda estreita, a linha quebra entre os links, nunca entre eles
-  const setas = <SetasDoPeriodo periodo={<Periodo {...periodoNaContagem(eixo, contagem.de, contagem.para, contagem.p)} largura="suave" />} anterior={() => setDeslocamento((n) => n - 1)} proxima={() => setDeslocamento((n) => n + 1)} />;
+  const setas = <SetasDoPeriodo periodo={<Periodo {...periodoNaContagem(eixo, contagem.de, contagem.para, contagem.p)} largura="fixa" />} anterior={() => andar(-1)} proxima={() => andar(1)} />;
   // no celular: o título e as setas na primeira linha; as abas; o resumo, a pílula e o "voltar para hoje" (com o lugar
   // guardado); os "dias anteriores" no pé. No computador: o "voltar para hoje" abre a vaga entre os links
   const topo = (
@@ -709,7 +723,7 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
         <>
           {resumo}
           {pilulaDasPrioridades}
-          {celular && <VoltarParaHoje ver={troca.mostrada !== 0} sentido={troca.sentido} voltar={() => setDeslocamento(0)} />}
+          {celular && <VoltarParaHoje ver={verVoltar} sentido={troca.sentido} voltar={voltarParaHoje} />}
         </>
       }
       nav={
@@ -717,7 +731,7 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
           setas
         ) : (
           <>
-            <VoltarParaHoje ver={troca.mostrada !== 0} sentido={troca.sentido} voltar={() => setDeslocamento(0)} abreVaga />
+            <VoltarParaHoje ver={verVoltar} sentido={troca.sentido} voltar={voltarParaHoje} />
             {/* os dias anteriores podem acabar (a semana muda): o link fecha a vaga, como o "voltar para hoje"; o filtro
                 das prioridades troca de estalo (a `key`) */}
             <ItemQueAbre key={doFiltro} ver={!!verDiasAnteriores} classe="ct-anteriores">
@@ -738,7 +752,9 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
       {!!busca.trim() && !lista.length && <NadaNaBusca termo={busca} onde="na agenda" className="nada-na-agenda" />}
       {/* #317: o filtro das prioridades sem nenhuma na semana: o aviso, no mesmo lugar, com o desligar */}
       {filtro.ligado && s.comPrioridade === 0 && <NadaNoFiltro className="nada-na-agenda" frase={fraseDoFiltroQueEsconde({ semDesigner: false, meus: false, prioridades: true })} varios={false} desligar={filtro.desligar} />}
+      {/* a semana mais curta guarda o lugar da maior: o sem data e os dias anteriores, embaixo, não sobem e descem */}
       <div className="agenda-sanfona" ref={grade}>
+        <LugarGuardado>
         <SanfonaDaSemana
           dias={dias}
           aberto={diaEscolhido}
@@ -749,6 +765,7 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
           colunas
           corpoAberto={(d) => <DiaAbertoDaAgenda dia={d} hoje={hoje} cards={cardsDoDia(d)} card={card} deslizam={deslizam} chave={`${d}:${doFiltro}`} />}
         />
+        </LugarGuardado>
       </div>
       {/* a faixa do sem data também fecha a vaga quando o último card dela sai (ou ganha data, ou o critério muda) */}
       <Vagas key={`sem-data:${doFiltro}`} itens={agenda.semData.length ? ['sem-data'] : []} chave={(k) => k}>{() => avulsa('sem data', agenda.semData, 'sem-data')}</Vagas>

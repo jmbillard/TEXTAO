@@ -47,6 +47,7 @@
     "e2e:tour-das-telas": "node tests/e2e/tour-das-telas.e2e.cjs",
     "e2e:areas": "node tests/e2e/areas.e2e.cjs",
     "e2e:revisao-do-bbb": "node tests/e2e/revisao-do-bbb.e2e.cjs",
+    "e2e:troca-de-semana": "node tests/e2e/troca-de-semana.e2e.cjs",
     "e2e:pauta": "node tests/e2e/pauta.e2e.cjs",
     "e2e:pauta-sem-teable": "node tests/e2e/pauta-sem-teable.e2e.cjs",
     "e2e:nascimento-da-producao": "node tests/e2e/nascimento-da-producao.e2e.cjs",

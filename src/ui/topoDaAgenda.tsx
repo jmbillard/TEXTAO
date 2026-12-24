@@ -197,11 +197,11 @@ export function useFiltroDasPrioridades(): EstadoDoFiltroDasPrioridades {
     aparece ou some, abre ou fecha a vaga. As prioridades são o filtro ao lado (#285, a `PilulaDeFiltro`). Outra agenda
     (a de filmes, #182) dá as `palavras` dela: "12 exibições · 3 inéditas"; com `semCard`, a falta no fim, na cor dela e
     só quando há: "12 exibições · 3 inéditas · 2 sem card". */
-export function ResumoQueConta({ total, entregues, aEntregar = 0, criterio = 'exibicao', palavras, semCard = 0 }: { total: number; entregues: number; aEntregar?: number; criterio?: CriterioDaAgenda; palavras?: PalavrasDoResumo; semCard?: number }) {
+export function ResumoQueConta({ total, entregues, aEntregar = 0, criterio = 'exibicao', palavras, semCard = 0, lugarFixo = false }: { total: number; entregues: number; aEntregar?: number; criterio?: CriterioDaAgenda; palavras?: PalavrasDoResumo; semCard?: number; /** guarda o lugar do maior resumo do critério: o que vem depois não anda quando os números mudam */ lugarFixo?: boolean }) {
   const [[um1, varios1], [um2, varios2]] = palavras ?? PALAVRAS[criterio];
   const [primeiro, segundo] = criterio === 'entrega' ? [entregues, aEntregar] : [total, entregues];
   return (
-    <span>
+    <span {...(lugarFixo ? { className: 'lugar-do-maior a-esquerda', 'data-maior': `99 ${varios1} · 99 ${varios2}` } : {})}>
       <span className="ct-item">
         <NumeroQueConta valor={primeiro} um={um1} varios={varios1} />
       </span>
@@ -315,8 +315,8 @@ export function SetasDoPeriodo({ periodo, anterior, proxima, nomes = ['Semana an
   );
 }
 
-/** O maior período que o seletor escreve: a largura dele, fixa, para as setas nunca se mexerem. */
-const MAIOR_PERIODO = '<span class="p-dia p-d1">30</span><span class="p-mes">/12</span> – <span class="p-dia p-d2">31</span><span class="p-mes">/12</span>';
+/** O maior período de uma semana: o lugar que a largura "fixa" guarda, para as setas nunca se mexerem. */
+const MAIOR_PERIODO = '30 de novembro – 30 de dezembro';
 
 /** A contagem do período até a posição `k` do eixo (os dias à vista). Na renderização em que a posição muda, a
     contagem já começa (parada no instante zero): os meses começam a apagar antes de o relógio andar, e os dias só
@@ -327,36 +327,14 @@ export function useContagemDoPeriodo(eixo: EixoDoPeriodo | string[], k: number):
 }
 
 /** O período em partes, enquanto conta (ou parado): os dias com algarismos de largura fixa, os meses apagados durante
-    a virada e o mês da esquerda, que abre ou fecha a vaga. A largura: "fixa" é a do maior período do celular, para as
-    setas nunca se mexerem; "suave" (o computador, onde o período é por extenso e varia muito) acompanha o texto, e o
+    a virada e o mês da esquerda, que abre ou fecha a vaga. A largura: "fixa" (a Pauta e a Agenda da Fila) é a do maior
+    período, com o texto no meio, para as setas nunca se mexerem; "suave" acompanha o texto, e o
     que muda de uma vez (um algarismo a mais, o nome do mês) não empurra as setas de estalo: elas andam até o lugar.
     O período é um só em todas as telas ("16 – 22 de novembro", fila.ts: periodoPorExtenso, #171); a Pauta (#170), no
     Dia, escreve um dia só, com o dia da semana (`semana`: "sexta,
     27 de novembro"; os dois lados do período são o mesmo dia). */
 export function Periodo({ dia1, mes1, dia2, mes2, mesesApagados, largura, semana }: PartesDoPeriodo & { mesesApagados: boolean; largura: 'fixa' | 'suave'; semana?: string }) {
   const el = useRef<HTMLElement>(null);
-  const [fixa, setFixa] = useState<number>();
-  useLayoutEffect(() => {
-    if (largura !== 'fixa') return;
-    const medir = () => {
-      const b = el.current;
-      if (!b?.parentElement) return;
-      const copia = b.cloneNode(false) as HTMLElement;
-      copia.removeAttribute('style');
-      Object.assign(copia.style, { position: 'absolute', visibility: 'hidden', width: 'auto', minWidth: '0' });
-      copia.innerHTML = MAIOR_PERIODO;
-      b.parentElement.appendChild(copia);
-      setFixa(Math.ceil(copia.getBoundingClientRect().width) + 2);
-      copia.remove();
-    };
-    medir();
-    // a letra pode chegar depois: mede de novo
-    let vivo = true;
-    void document.fonts?.ready.then(() => vivo && medir());
-    return () => {
-      vivo = false;
-    };
-  }, [largura]);
   // "suave": a largura de antes desta renderização (a que está na tela) e a margem que compensa o salto
   const antes = useRef<number | undefined>(undefined);
   const margem = useRef<Animation | undefined>(undefined);
@@ -376,7 +354,7 @@ export function Periodo({ dia1, mes1, dia2, mes2, mesesApagados, largura, semana
   useEffect(() => () => margem.current?.cancel(), []);
   const apagado = mesesApagados ? ' apagado' : '';
   return (
-    <b ref={el} style={fixa ? { width: fixa } : undefined}>
+    <b ref={el} {...(largura === 'fixa' ? { className: 'lugar-do-maior', 'data-maior': MAIOR_PERIODO } : {})}>
       {semana !== undefined ? (
         <span className="p-sem">{`${semana}, `}</span>
       ) : (
@@ -439,21 +417,20 @@ export function useSentidoDaTroca(valor: string): 1 | -1 {
   return sentido.current;
 }
 
-/** O "voltar para hoje", com o lugar guardado: entra e sai deslizando 10px no sentido em que a agenda andou
-    (`sentido`: 1 para a frente, -1 para trás), com opacidade. Com `abreVaga` (o computador, onde ele fica entre os
-    outros links), o lugar não fica guardado: ele abre e fecha a vaga de lado enquanto desliza. */
+/** O "voltar para hoje", com o lugar guardado: aparece e some esmaecendo, sem sair do lugar, e nada em volta anda. Com
+    `abreVaga` (as telas em que ele fica entre os outros links), o lugar não fica guardado: ele abre e fecha a vaga de
+    lado enquanto desliza 10px no sentido em que a agenda andou (`sentido`: 1 para a frente, -1 para trás). */
 export function VoltarParaHoje({ ver, sentido, voltar, abreVaga = false }: { ver: boolean; sentido: number; voltar: () => void; abreVaga?: boolean }) {
   const el = useRef<HTMLButtonElement>(null);
-  const primeira = useRef(true);
+  const antes = useRef(ver);
   useLayoutEffect(() => {
-    if (primeira.current) {
-      primeira.current = false;
-      return;
-    }
+    if (antes.current === ver) return;
+    antes.current = ver;
     const e = el.current;
     if (!e || semMovimento()) return;
-    // o conteúdo andou para o lado contrário do sentido; o botão anda junto com ele
-    const d = 10 * sentido;
+    // com a vaga, o botão anda junto com o conteúdo, para o lado contrário do sentido; com o lugar guardado, fica nele e
+    // só esmaece
+    const d = abreVaga ? 10 * sentido : 0;
     const a = e.animate(
       ver
         ? [{ opacity: 0, transform: `translateX(${d}px)` }, { opacity: 1, transform: 'none' }]

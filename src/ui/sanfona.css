@@ -35,7 +35,7 @@
 .sanfona-celula[aria-selected='true'] { cursor: default; }
 .sanfona-celula.marcada { background: color-mix(in srgb, var(--ultra) 8%, var(--mesa)); box-shadow: var(--sanfona-hoje-fio); color: var(--tinta2); }
 .sanfona-sem { font: 600 10.5px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; }
-.sanfona-num { font: 400 18px/1.15 var(--serifa); color: var(--tinta2); font-variant-numeric: tabular-nums; }
+.sanfona-num { font: 400 18px/1.15 var(--serifa); color: var(--tinta2); font-variant-numeric: tabular-nums; min-width: 2ch; text-align: center; }
 .sanfona-celula.marcada .sanfona-num { color: var(--tinta); }
 .sanfona-celula.hoje .sanfona-sem, .sanfona-celula.hoje .sanfona-num { color: var(--ultra-tinta); }
 .sanfona-celula .prod-conta { margin-top: 2px; }

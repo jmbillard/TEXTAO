@@ -24,9 +24,10 @@ export interface TrocaDeSemana {
 
 /**
  * Leva a semana na tela até `alvo` (o deslocamento que as setas pediram), em `raiz`: `sai` são os elementos da semana
- * que sai (some antes da troca) e `entra`, os da que entra (chega depois). Desligada (o celular), só troca.
+ * que sai (some antes da troca) e `entra`, os da que entra (chega depois). Desligada (o celular), só troca. Com
+ * `espera` (há outro pedido a caminho), a saída para no meio, esmaecida, e segue quando ele chega.
  */
-export function useTrocaDeSemana(raiz: RefObject<HTMLElement | null>, alvo: number, sai: string, entra: string, ligada: boolean): TrocaDeSemana {
+export function useTrocaDeSemana(raiz: RefObject<HTMLElement | null>, alvo: number, sai: string, entra: string, ligada: boolean, espera = false): TrocaDeSemana {
   const [estado, setEstado] = useState<TrocaDeSemana & { vez: number }>({ mostrada: alvo, sentido: 1, vez: 0 });
   const alvoAgora = useRef(alvo);
   alvoAgora.current = alvo;
@@ -63,6 +64,10 @@ export function useTrocaDeSemana(raiz: RefObject<HTMLElement | null>, alvo: numb
     else void Promise.all(estas.map((a) => a.finished)).then(trocar, () => undefined);
   }, [alvo, estado.mostrada]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useLayoutEffect(() => {
+    saindo.current?.forEach((a) => (espera ? a.pause() : a.play()));
+  }, [espera]);
+
   // a semana nova já está na tela, antes de pintar: o que ficou da que saiu volta ao normal e a nova entra
   useLayoutEffect(() => {
     if (!entrar.current) return;
@@ -85,6 +90,59 @@ export function useTrocaDeSemana(raiz: RefObject<HTMLElement | null>, alvo: numb
     [],
   );
   return { mostrada: estado.mostrada, sentido: estado.sentido };
+}
+
+/** Quanto dura uma troca inteira: o pedido que chega antes disso, depois de outro, é de uma sequência. */
+const SEQUENCIA_MS = SAI_MS + ENTRA_MS + 40;
+/** Na sequência, quanto esperar sem outro pedido até trocar. */
+const QUIETO_MS = 200;
+
+/** O pedido que já pode entrar na tela: o `alvo` lido (`lida`) e, numa sequência de toques, só o último. Até lá, o de
+    antes. */
+function useAlvoAssentado(alvo: number, lida: boolean): number {
+  const [quieto, setQuieto] = useState(alvo);
+  const pedidoEm = useRef(-Infinity);
+  const trocaEm = useRef(-Infinity);
+  useLayoutEffect(() => {
+    const agora = performance.now();
+    const seguido = agora - Math.max(pedidoEm.current, trocaEm.current) < SEQUENCIA_MS;
+    pedidoEm.current = agora;
+    if (alvo === quieto) return;
+    if (!seguido) {
+      trocaEm.current = agora;
+      setQuieto(alvo);
+      return;
+    }
+    const t = setTimeout(() => {
+      trocaEm.current = performance.now();
+      setQuieto(alvo);
+    }, QUIETO_MS);
+    return () => clearTimeout(t);
+  }, [alvo]); // eslint-disable-line react-hooks/exhaustive-deps
+  const assentado = useRef(alvo);
+  if (lida && quieto === alvo) assentado.current = alvo;
+  return assentado.current;
+}
+
+/**
+ * A semana de uma sanfona, das setas até a tela: a `mostrada` só troca quando a pedida está lida, numa troca só
+ * (useTrocaDeSemana), e o que estava na tela fica até lá. O `periodo` é a semana que o seletor escreve: conta junto com a
+ * entrada da nova ou, quando ela demora, na hora do toque. `daSemana`: os elementos que trocam.
+ */
+export function useSemanaPedida(raiz: RefObject<HTMLElement | null>, alvo: number, daSemana: string, lida = true): TrocaDeSemana & { periodo: number } {
+  const assentado = useAlvoAssentado(alvo, lida);
+  const troca = useTrocaDeSemana(raiz, assentado, daSemana, daSemana, true, assentado !== alvo);
+  const periodo = useRef(alvo);
+  if (assentado !== alvo || troca.mostrada === alvo) periodo.current = alvo;
+  return { ...troca, periodo: periodo.current };
+}
+
+/** O dia aberto na semana que está na tela (`dias`): enquanto ela não `chegou` à pedida, fica o mesmo lugar de antes (o
+    pedido já é da outra). */
+export function useDiaNaTroca(dia: string, dias: readonly string[], chegou: boolean): string {
+  const lugar = useRef(0);
+  if (chegou) lugar.current = Math.max(0, dias.indexOf(dia));
+  return dias[lugar.current];
 }
 
 /* A troca de critério (exibição, entrada, entrega): cada card voa da coluna antiga para a nova (FLIP), em 640 ms, na

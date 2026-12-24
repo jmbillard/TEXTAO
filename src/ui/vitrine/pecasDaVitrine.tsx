@@ -1935,7 +1935,7 @@ export const VITRINE: Record<string, NaVitrine> = {
     grupo: 'listas',
     variacoes: [
       v('mesma semana', () => <Periodo dia1={1} mes1=" de dezembro" dia2={7} mes2=" de dezembro" mesesApagados largura="suave" />),
-      v('virando o mês', () => <Periodo dia1={29} mes1="/11" dia2={5} mes2="/12" mesesApagados={false} largura="fixa" />),
+      v('virando o mês', () => <Periodo dia1={29} mes1=" de novembro" dia2={5} mes2=" de dezembro" mesesApagados={false} largura="fixa" />),
     ],
   },
   textoDaExibicao: { grupo: 'listas', variacoes: [v('o AteDoPeriodo', () => <AteDoPeriodo claquete="Show da Noite 05/12 SP" iso="2026-12-05" />)] },
@@ -2381,6 +2381,9 @@ export const VITRINE: Record<string, NaVitrine> = {
   useFiltroDasPrioridades: { grupo: 'comportamento', sem: GANCHO },
   useContagem: { grupo: 'comportamento', sem: MOVIMENTO },
   useTrocaDeSemana: { grupo: 'comportamento', sem: MOVIMENTO },
+  useSemanaPedida: { grupo: 'comportamento', sem: MOVIMENTO },
+  useDiaNaTroca: { grupo: 'comportamento', sem: GANCHO },
+  LugarGuardado: { grupo: 'comportamento', sem: 'É só o lugar de um bloco, sem desenho próprio: vale na Pauta e na Agenda da Fila.' },
   useGestoDaSemana: { grupo: 'comportamento', sem: GANCHO },
   useColunaQueCabe: { grupo: 'comportamento', sem: GANCHO },
   useFolhasA4: { grupo: 'comportamento', sem: 'Desenha as folhas A4 atrás do editor de texto aberto: só existe com ele.' },
