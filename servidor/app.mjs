@@ -3077,6 +3077,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   function entrarNaFila(ws, eu, so = false) {
     naFila.set(ws, { eu, vivo: true, so });
     // #586: a rodada da demonstração; a página que ficou aberta durante um recomeço vê que ela mudou
+    if (so) ws.send(JSON.stringify({ tipo: 'versao', versao: mudancas.versao() }));
     if (demo?.rodada) ws.send(JSON.stringify({ tipo: 'demo-rodada', rodada: demo.rodada }));
     if (so) {
       // só escuta os avisos dos comentários: nada de presença nem de ponteiro
@@ -6455,7 +6456,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         // os papéis do "ver como" (#276), só para o Administrador: cada um com tudo o que pode, para o seletor
         const verComo = eu.papel?.id === ADMIN ? { papeisParaVer: papeisParaVer(papeis.papeis()) } : {};
         // minhasPracas: as praças da pessoa (#203, null é todas); `pracas` são as da Configuração
-        return json(res, 200, { ...eu, minhasPracas: eu.pracas ?? null, trello: trello.ligado, conectores: conectoresDe(env), filmes: filmes.ligado, tour, toursDasTelas, pracas: pode(eu, 'ver') ? pracasParaONavegador(pracas) : [], codigosDeVersao: codigosDaConfiguracao(env), admin, coordenacao: pode(eu, 'pauta'), ...(admin ? { novidades } : {}), ...verComo, ...dela, ...(acessoDaDemo ? { demo: await acessoDaDemo.estado(req) } : {}) });
+        return json(res, 200, { ...eu, versao: mudancas.versao(), minhasPracas: eu.pracas ?? null, trello: trello.ligado, conectores: conectoresDe(env), filmes: filmes.ligado, tour, toursDasTelas, pracas: pode(eu, 'ver') ? pracasParaONavegador(pracas) : [], codigosDeVersao: codigosDaConfiguracao(env), admin, coordenacao: pode(eu, 'pauta'), ...(admin ? { novidades } : {}), ...verComo, ...dela, ...(acessoDaDemo ? { demo: await acessoDaDemo.estado(req) } : {}) });
       }
       // sem login: o navegador pode se apresentar com o perfil local, se o modo de teste permitir; senão, a tela de
       // entrar da rede local (#213). Quem trouxe um JWT do Access que não conferiu fica com o aviso de sempre

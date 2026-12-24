@@ -288,7 +288,10 @@ export function App() {
   // a instância de demonstração (#428), sem ninguém escolhido: a senha dela e a escolha da pessoa
   const [demo, setDemo] = useState<EstadoDaDemo | null>(null);
   useEffect(() => {
+    // no desenvolvimento, o StrictMode roda isto duas vezes: só a última entrada vale, senão a tela monta de novo
+    let vale = true;
     void iniciarSessao().then((s) => {
+      if (!vale) return;
       setIdentidade(s.identidade);
       setEspera(!!s.espera);
       setSemLogin(!!s.semLogin);
@@ -303,6 +306,9 @@ export function App() {
       setTour(tourNaEntrada(s.tourRevisao, noCelular, pode('revisar') && pode('producoes')));
       setToursVistos(s.toursDasTelas);
     });
+    return () => {
+      vale = false;
+    };
   }, [noCelular]);
   // #586: quem está dentro da demonstração lê que ela recomeçou (quem recomeçou, ou '' sem saber quem) antes de a tela mudar
   const [recomecou, setRecomecou] = useState<string | null>(null);

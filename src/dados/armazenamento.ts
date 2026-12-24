@@ -13,6 +13,7 @@ import { chaveDaClaquete, naPauta, redatoresDoCadastro, registrarVocabulario, ty
 import { registrarPracas } from '../modelo/pracas';
 import { registrarCodigosDeVersao, type CodigoDeVersao } from '../modelo/codigosDeVersao';
 import { ADMIN, TODAS, ehPermissao, leOsRoteirosDeTodos, pode as podeNoPapel, recusaDaClaquete, recusaDaPraca, type Permissao } from '../modelo/papeis';
+import { dadoAdiantado, largarOsAdiantados } from './adiantado';
 import { CABECALHO_DO_VER_COMO, PARAMETRO_DO_VER_COMO, permissoesVistas, type PapelParaVer } from '../modelo/verComo';
 import { areaDeEntrada, areasDaPessoa, chaveDaExibicao, ehArea, exibicaoDaArea, type Area, type AreaDosRoteiros, type Exibicao } from '../modelo/areas';
 import type { CicloDoRoteiro } from '../modelo/cicloDoRoteiro';
@@ -244,8 +245,12 @@ export const parametrosDoPerfil = (): Record<string, string> => (perfilLocal?.em
     (#404), que o servidor confere como no pedido. */
 export const parametrosDoTempoReal = (): Record<string, string> => ({ ...parametrosDoPerfil(), ...(vista ? { [PARAMETRO_DO_VER_COMO]: vista.id } : {}) });
 
-export async function pedir<T>(caminho: string, init: RequestInit = {}): Promise<T> {
-  const r = await fetch(caminho, { ...init, credentials: 'same-origin', headers: { 'content-type': 'application/json', ...cabecalhos, ...init.headers } });
+export async function pedir<T>(caminho: string, init?: RequestInit): Promise<T> {
+  if (!init) {
+    const dado = await dadoAdiantado<T>(caminho, cabecalhos);
+    if (dado !== undefined) return dado;
+  } else if (init.method && init.method !== 'GET') largarOsAdiantados();
+  const r = await fetch(caminho, { ...init, credentials: 'same-origin', headers: { 'content-type': 'application/json', ...cabecalhos, ...init?.headers } });
   if (!r.ok) {
     const erro = (await r.json().catch(() => null)) as { erro?: string } | null;
     // o corpo vai junto: a recusa que parou no meio traz o passo do que já gravou
@@ -1632,20 +1637,29 @@ export interface Conexao {
   espera?: boolean;
 }
 
+/** A versão das mudanças (#344) quando a entrada foi lida, ou -1: a escuta compara com a dela ao abrir. */
+export let versaoDaEntrada = -1;
+
 /** Procura o servidor. `perfil` é o perfil local, usado só quando o servidor aceita esse modo (demonstração). */
 import { ehDemonstracao, registrarDemonstracao, type EstadoDaDemo } from './demonstracao';
 import { conectoresLidos, haTelaDeFilmes as telaDeFilmesNaInstancia, TODOS_OS_CONECTORES, type Conectores } from '../modelo/conectores';
+
+type LeituraDeQuemEntrou = { email: string | null; nome?: string; origem?: Origem; perfilLocal?: boolean; entrar?: boolean; trello?: boolean; filmes?: boolean; tour?: { revisao: string | null }; toursDasTelas?: unknown[]; pracas?: unknown[]; codigosDeVersao?: unknown[]; admin?: boolean; coordenacao?: boolean; novidades?: number; areas?: unknown[]; area?: unknown; preferencias?: Record<string, unknown>; papel?: { id: string; nome: string }; permissoes?: unknown[]; minhasPracas?: unknown[] | null; papeisParaVer?: PapelParaVer[] };
+async function lerQuemEntrou(): Promise<LeituraDeQuemEntrou> {
+  const controle = new AbortController();
+  const prazo = setTimeout(() => controle.abort(), 3000);
+  const r = await fetch('/api/eu', { credentials: 'same-origin', headers: cabecalhos, signal: controle.signal });
+  clearTimeout(prazo);
+  if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) throw new Error('sem servidor');
+  return r.json();
+}
 
 export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
   perfilLocal = perfil;
   cabecalhos = perfil?.email ? { 'x-perfil-email': encodeURIComponent(perfil.email), 'x-perfil-nome': encodeURIComponent(perfil.nome) } : {};
   try {
-    const controle = new AbortController();
-    const prazo = setTimeout(() => controle.abort(), 3000);
-    const r = await fetch('/api/eu', { credentials: 'same-origin', headers: cabecalhos, signal: controle.signal });
-    clearTimeout(prazo);
-    if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) throw new Error('sem servidor');
-    const d = (await r.json()) as { email: string | null; nome?: string; origem?: Origem; perfilLocal?: boolean; entrar?: boolean; trello?: boolean; filmes?: boolean; tour?: { revisao: string | null }; toursDasTelas?: unknown[]; pracas?: unknown[]; codigosDeVersao?: unknown[]; admin?: boolean; coordenacao?: boolean; novidades?: number; areas?: unknown[]; area?: unknown; preferencias?: Record<string, unknown>; papel?: { id: string; nome: string }; permissoes?: unknown[]; minhasPracas?: unknown[] | null; papeisParaVer?: PapelParaVer[] };
+    const d = (await dadoAdiantado<LeituraDeQuemEntrou>('/api/eu', cabecalhos)) ?? (await lerQuemEntrou());
+    versaoDaEntrada = Number((d as { versao?: unknown }).versao ?? -1);
     const demo = registrarDemonstracao((d as { demo?: unknown }).demo);
     if (d.email) {
       armazenamento = doServidor;
@@ -1666,10 +1680,8 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
       novidades = Number(d.novidades ?? 0) || 0;
       // o Convidado sem o OK (#203) não lê nada: só a tela de espera, que pergunta de novo de tempo em tempo
       if (naEspera()) return { eu: { email: d.email, nome: d.nome ?? d.email, origem: d.origem ?? 'acesso' }, pedePerfil: false, espera: true, areas: ['designer'], area: 'designer' };
-      // as cores que cada um escolheu, para a orelha, o grifo e os cursores saírem certos
-      await pedir<{ email: string; cor: string }[]>('/api/cores').then(registrarCores, () => {});
-      // nomes da casa (atrações e redatores), quando o servidor está ligado ao Teable
-      await atualizarVocabulario();
+      // as cores que cada um escolheu, para a orelha, o grifo e os cursores saírem certos, e os nomes da casa (atrações e redatores), quando o servidor está ligado ao Teable
+      await Promise.all([pedir<{ email: string; cor: string }[]>('/api/cores').then(registrarCores, () => {}), atualizarVocabulario()]);
       minhasAreas = (d.areas ?? []).filter(ehArea);
       if (!minhasAreas.includes('designer')) minhasAreas.unshift('designer');
       areaLembrada = areaDeEntrada(d.area, minhasAreas);

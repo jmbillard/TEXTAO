@@ -1,4 +1,5 @@
-import { armazenamento, parametrosDoTempoReal } from './armazenamento';
+import { armazenamento, parametrosDoTempoReal, versaoDaEntrada } from './armazenamento';
+import { largarOsAdiantados } from './adiantado';
 import { rodadaDaDemo } from './demonstracao';
 
 /* Fila ao vivo: o servidor avisa quando um roteiro chega, muda ou sai, e quem mais está com a fila aberta. */
@@ -27,7 +28,9 @@ export type EventoFila =
   /** A demonstração recomeçou (#586): o aviso antes de as conexões caírem, ou a rodada nova numa conexão que voltou. */
   | { tipo: 'demo-recomecou'; por?: string }
   /** A rodada da demonstração (#586), a cada conexão: outra que a da página é o recomeço que ela perdeu. */
-  | { tipo: 'demo-rodada'; rodada: string };
+  | { tipo: 'demo-rodada'; rodada: string }
+  /** A versão das mudanças quando a conexão abriu: outra que a da entrada é uma mudança que a tela pode não ter lido. */
+  | { tipo: 'versao'; versao: number };
 
 /** #586: depois do aviso de que a demonstração recomeçou, nada mais chega às telas: a tela só muda quando a pessoa sai
     do aviso (a página recarrega). */
@@ -96,8 +99,14 @@ export function ouvirFila(aoReceber: (e: EventoFila) => void, { so }: { so?: 'co
 
   // #586: na demonstração, a conexão que volta espera a rodada antes de reler (outra rodada é o aviso, não a releitura)
   let esperaARodada = false;
+  let primeira = true;
   const receber = (e: EventoFila) => {
     if (demoRecomecou) return;
+    if (e.tipo === 'versao') {
+      const mudou = primeira && versaoDaEntrada >= 0 && e.versao !== versaoDaEntrada;
+      primeira = false;
+      return void (mudou && receber({ tipo: 'reconectou' }));
+    }
     if (e.tipo === 'demo-rodada') {
       if (e.rodada !== rodadaDaDemo()) return receber({ tipo: 'demo-recomecou' });
       if (esperaARodada) aoReceber({ tipo: 'reconectou' });
@@ -105,6 +114,7 @@ export function ouvirFila(aoReceber: (e: EventoFila) => void, { so }: { so?: 'co
       return;
     }
     if (e.tipo === 'demo-recomecou') demoRecomecou = true;
+    if (e.tipo === 'mudou' || e.tipo === 'reconectou') largarOsAdiantados();
     aoReceber(e);
   };
 

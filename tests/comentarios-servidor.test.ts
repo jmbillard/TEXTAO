@@ -211,7 +211,7 @@ describe('os comentários do Roteiro escrito (#192)', () => {
     await new Promise((r) => setTimeout(r, 150));
     expect(soComentarios.recebidos).toContainEqual({ tipo: 'comentarios', id: 'coment-vivo-1', por: 'davi.rocha@empresa.com' });
     // (e o "mudou" do #344: o roteiro que acabou de nascer, para as telas ao vivo; nada de presença nem de ponteiro)
-    expect(soComentarios.recebidos.every((e) => e.tipo === 'comentarios' || e.tipo === 'avisos' || e.tipo === 'mudou')).toBe(true);
+    expect(soComentarios.recebidos.every((e) => e.tipo === 'comentarios' || e.tipo === 'avisos' || e.tipo === 'mudou' || e.tipo === 'versao')).toBe(true);
     // a fila não recebe os comentários (nada nela muda com eles)
     expect(naFila.recebidos.some((e) => e.tipo === 'comentarios')).toBe(false);
     naFila.ws.close();
