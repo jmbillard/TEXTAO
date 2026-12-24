@@ -606,10 +606,13 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
 .cfg-pessoas-aba .cfg-filtros + .cfg-tabela-pessoas { margin-top: 8px; }
 .cfg-filtros + .cfg-tabela-atracoes { margin-top: 16px; }
 
-/* a tabela densa: uma grade só para o cabeçalho e as linhas (as linhas nas vagas animadas) */
-.cfg-tabela-pessoas { --colunas: minmax(160px, 1.3fr) minmax(150px, 1.2fr) minmax(120px, auto) minmax(90px, auto) 76px; position: relative; background: var(--papel); border: 1px solid var(--regua); border-radius: 14px; }
-.cfg-tabela-pessoas.com-marca { --colunas: 34px minmax(160px, 1.3fr) minmax(150px, 1.2fr) minmax(120px, auto) minmax(90px, auto) 76px; }
-.cfg-tp-cabeca, .cfg-tp-linha { display: grid; grid-template-columns: var(--colunas); align-items: center; column-gap: 12px; padding: 0 14px; }
+/* a tabela densa: as colunas são da tabela, e o cabeçalho, as vagas animadas e as linhas as herdam (subgrid): a coluna
+   que mede pelo conteúdo tem a mesma largura em todas as linhas */
+.cfg-tabela-pessoas { --colunas: minmax(160px, 1.3fr) minmax(150px, 1.2fr) minmax(120px, auto) minmax(90px, auto) minmax(76px, auto); position: relative; display: grid; grid-template-columns: var(--colunas); column-gap: 12px; background: var(--papel); border: 1px solid var(--regua); border-radius: 14px; }
+.cfg-tabela-pessoas.com-marca { --colunas: 34px minmax(160px, 1.3fr) minmax(150px, 1.2fr) minmax(120px, auto) minmax(90px, auto) minmax(76px, auto); }
+.cfg-tp-cabeca, .cfg-tp-corpo, .cfg-tp-corpo > .vaga-y, .cfg-tp-corpo > .vaga-y > .vaga-dentro, .cfg-tp-linha { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+.cfg-tp-corpo > .vaga-y > .vaga-dentro > * { grid-column: 1 / -1; }
+.cfg-tp-cabeca, .cfg-tp-linha { align-items: center; padding: 0 14px; }
 .cfg-tp-cabeca { position: sticky; top: 0; z-index: 2; min-height: 40px; background: var(--papel); border-bottom: 1px solid var(--regua-forte); border-radius: 14px 14px 0 0; font: 600 11px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }
 .cfg-ordem { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 4px 0; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; cursor: pointer; }
 .cfg-ordem:hover, [aria-sort] > .cfg-ordem { color: var(--tinta); }
@@ -728,13 +731,16 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 .no-celular .cfg-papeis .cfg-cel { flex-direction: row; justify-content: flex-start; gap: 10px; width: 100%; padding: 8px 4px; }
 .no-celular .cfg-papeis .cfg-cel .cfg-do-papel { margin-left: auto; }
 
-@media (max-width: 900px) {
-  .cfg-tabela-pessoas, .cfg-tabela-pessoas.com-marca { --colunas: minmax(0, 1fr) auto auto; }
-  .cfg-tabela-pessoas.com-marca { --colunas: 28px minmax(0, 1fr) auto auto; }
-  .cfg-tabela-pessoas .c-email, .cfg-tabela-pessoas .c-entrou { display: none; }
+/* sem lugar para as seis colunas (a medida é a do cartão, que muda com a coluna da Configuração aberta ou recolhida), o
+   e-mail vai embaixo do nome; a etiqueta do papel comprido quebra dentro da coluna */
+@container corpo-do-grupo (max-width: 760px) {
+  .cfg-tabela-pessoas { --colunas: minmax(0, 1.2fr) minmax(0, 1fr) fit-content(28%); column-gap: 8px; }
+  .cfg-tabela-pessoas.com-marca { --colunas: 28px minmax(0, 1.2fr) minmax(0, 1fr) fit-content(28%); }
+  .cfg-tabela-pessoas:not(.cfg-tabela-cadastro) .c-email, .cfg-tabela-pessoas .c-entrou { display: none; }
   .c-email-junto { display: block; flex-basis: 100%; font-size: 12px; color: var(--tinta3); overflow-wrap: anywhere; }
-  .cfg-tp-cabeca, .cfg-tp-linha { padding: 0 10px; column-gap: 8px; }
+  .cfg-tp-cabeca, .cfg-tp-linha { padding: 0 4px; }
   .cfg-tp-linha { padding-top: 6px; padding-bottom: 6px; }
+  .cfg-tp-linha .cfg-papel-da-pessoa, .cfg-tp-linha .cfg-pracas-da-pessoa { height: auto; min-height: 26px; padding-block: 4px; max-width: 100%; line-height: 1.25; text-align: left; white-space: normal; overflow-wrap: break-word; }
 }
 @media (max-width: 600px) {
   .cfg-precisa { padding: 14px 14px 6px; }
@@ -887,8 +893,19 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 
 /* ---------- a escala da arte (#224): o padrão na tabela densa das Pessoas e a semana num calendário curto ---------- */
 .cfg-grade > .cfg-escala-arte { grid-column: 1 / -1; }
-.cfg-escala-arte .cfg-secao-corpo { display: grid; gap: 18px; }
-.cfg-tabela-padrao, .cfg-tabela-padrao.com-marca { --colunas: minmax(150px, 280px) minmax(120px, 160px) minmax(220px, 1fr); }
+.cfg-escala-arte .cfg-secao-corpo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+/* o padrão, a supervisão e a semana: cada um com o fio e o rótulo da `.cfg-parte`, na margem do cartão */
+.cfg-escala-arte .cfg-parte { margin-top: 0; }
+.cfg-tabela-padrao :is(.cfg-tp-cabeca, .cfg-tp-linha) { padding-inline: 0; }
+.cfg-tabela-padrao .cfg-tp-linha:hover { background: none; }
+.cfg-escala-arte .cfg-arte-nav h3 { font: 600 14.5px var(--sans); letter-spacing: 0; text-transform: none; color: var(--tinta); }
+.cfg-escala-arte .sua-semana .em-colunas :is(.cfg-arte-linha, .cfg-arte-linha.cabeca) .cfg-arte-quem { padding-left: 0; }
+/* no computador, a semana que não cabe no cartão rola dentro dele */
+@media (min-width: 768px) {
+  .cfg-escala-arte .sua-semana .cfg-arte-grade.em-colunas { overflow-x: auto; overflow-y: hidden; }
+  .cfg-escala-arte .sua-semana .em-colunas > :is(.cfg-arte-linha, .cfg-arte-corpo) { min-width: 620px; }
+}
+.cfg-tabela-padrao { --colunas: minmax(150px, 280px) minmax(120px, 160px) minmax(220px, 1fr); }
 /* #383: quem não bate ponto: no lugar do turno, "sem horário" escrito, discreto (não é botão) */
 .cfg-sem-horario { display: inline-flex; align-items: center; height: 26px; font: 500 12.5px var(--sans); color: var(--tinta3); white-space: nowrap; }
 .c-dias { display: inline-flex; gap: 4px; flex-wrap: wrap; }
@@ -921,8 +938,9 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 .cfg-arte-ferias label { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .cfg-arte-ferias input { font: 400 12.5px var(--sans); padding: 3px 6px; border: 1px solid var(--regua-forte); border-radius: 8px; background: var(--papel); color: var(--tinta); }
 .cfg-arte-confirmado { margin: 0; padding: 10px 14px 12px; border-top: 1px solid var(--regua); font: 400 12.5px var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
-@media (max-width: 640px) {
-  .cfg-tabela-padrao, .cfg-tabela-padrao.com-marca { --colunas: minmax(0, 1fr) auto; }
+/* sem lugar para as três colunas no cartão, os dias vão embaixo do nome */
+@container corpo-do-grupo (max-width: 560px) {
+  .cfg-tabela-padrao { --colunas: minmax(0, 1fr) auto; }
   .cfg-tabela-padrao .c-dias { grid-column: 1 / -1; padding-bottom: 4px; }
   .cfg-tabela-padrao .cfg-tp-cabeca > :nth-child(3) { display: none; }
 }
@@ -941,7 +959,7 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 .cfg-cad-tipos { margin: 0; }
 .cfg-tabela-cadastro { --colunas: minmax(170px, 1.2fr) minmax(170px, 1.2fr) minmax(150px, 1.4fr) 36px; }
 /* #432: com o Trello, a coluna do membro do quadro entre o e-mail e o ativo */
-.cfg-tabela-cadastro.com-trello { --colunas: minmax(160px, 1.1fr) minmax(160px, 1.1fr) minmax(150px, 1fr) minmax(110px, 0.8fr) 36px; }
+.cfg-tabela-cadastro.com-trello { --colunas: minmax(140px, 1.1fr) minmax(140px, 1.1fr) minmax(130px, 1fr) minmax(90px, 0.8fr) 36px; }
 .cfg-tabela-cadastro .c-membro { min-width: 0; }
 .cfg-tabela-cadastro .c-membro .escolha-no-balao-caixa { max-width: 100%; }
 .cfg-tabela-cadastro .c-nome { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -958,7 +976,7 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 .cfg-cad-email input { width: 100%; min-width: 0; font: 400 13px var(--sans); padding: 4px 8px; border: 1px solid var(--regua-forte); border-radius: 8px; background: var(--papel); color: var(--tinta); }
 .cfg-cad-novo { padding-left: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
 .cfg-cad-novo input { flex: 1 1 200px; min-width: 0; }
-@media (max-width: 700px) {
+@container corpo-do-grupo (max-width: 600px) {
   .cfg-tabela-cadastro { --colunas: minmax(0, 1fr) auto 32px; }
   .cfg-tabela-cadastro.com-trello { --colunas: minmax(0, 1fr) minmax(0, auto) auto 32px; }
   .cfg-tabela-cadastro .c-email { display: none; }
@@ -981,7 +999,7 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 .cfg-secao[data-recolhido] { grid-template-rows: auto 0fr; padding-bottom: 0; }
 .cfg-secao:not(:has(> .cfg-secao-corpo)) { padding-bottom: 0; }
 .cfg-secao:not(:has(> .cfg-secao-corpo)) > .hoje-bloco-cabeca { border-bottom-color: transparent; }
-.cfg-secao > .hoje-bloco-cabeca { box-sizing: border-box; min-height: 60px; margin-inline: calc(-1 * var(--recuo-do-cartao)); padding: 12px var(--recuo-do-cartao); border-radius: 13px 13px 0 0; flex-wrap: wrap; row-gap: 4px; align-items: center; }
+.cfg-secao > .hoje-bloco-cabeca { container: cabeca-do-grupo / inline-size; box-sizing: border-box; min-height: 60px; margin-inline: calc(-1 * var(--recuo-do-cartao)); padding: 12px var(--recuo-do-cartao); border-radius: 13px 13px 0 0; flex-wrap: wrap; row-gap: 4px; align-items: center; }
 .cfg-secao > .hoje-bloco-cabeca[data-recolhido], .cfg-secao:not(:has(> .cfg-secao-corpo)) > .hoje-bloco-cabeca { border-radius: 13px; }
 .cfg-secao > .hoje-bloco-cabeca h2.titulo-da-agenda { font-size: 24px; min-width: 0; }
 .cfg-secao > .hoje-bloco-cabeca > .prod-grupo-chev { margin: 0 -6px 0 auto; }
@@ -994,19 +1012,28 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 .cfg-cabeca-acao { display: inline-flex; align-items: center; gap: 10px; }
 .cfg-cabeca-acao .botao, .cfg-ver-tudo { white-space: nowrap; }
 .cfg-no-computador { color: var(--tinta3); }
-.cfg-secao > .cfg-secao-corpo { margin-top: 14px; min-height: 0; opacity: 1; overflow: visible; transition: opacity var(--medio) var(--suave), overflow 0s var(--dobra), visibility 0s, margin-top var(--dobra) var(--suave); transition-behavior: allow-discrete; }
+.cfg-secao > .cfg-secao-corpo { container: corpo-do-grupo / inline-size; margin-top: 14px; min-height: 0; opacity: 1; overflow: visible; transition: opacity var(--medio) var(--suave), overflow 0s var(--dobra), visibility 0s, margin-top var(--dobra) var(--suave); transition-behavior: allow-discrete; }
 .cfg-secao[data-recolhido] > .cfg-secao-corpo { opacity: 0; visibility: hidden; margin-top: 0; overflow: hidden; transition: opacity var(--rapido) var(--suave), overflow 0s, visibility 0s var(--dobra), margin-top var(--dobra) var(--suave); }
 @media (max-width: 700px) {
   .cfg-secao.cartao-do-grupo { --recuo-do-cartao: 14px; }
   .cfg-secao > .hoje-bloco-cabeca { column-gap: 8px; }
-  .cfg-secao > .hoje-bloco-cabeca h2.titulo-da-agenda { font-size: 22px; flex: 0 1 auto; order: 1; max-width: calc(100% - 140px); }
+  .cfg-secao > .hoje-bloco-cabeca h2.titulo-da-agenda { font-size: 22px; }
+}
+/* a medida é a da cabeça, não a da janela: com a coluna da Configuração aberta, o cartão é estreito também no tablet */
+@container cabeca-do-grupo (max-width: 620px) {
+  .cfg-secao > .hoje-bloco-cabeca h2.titulo-da-agenda { flex: 0 1 auto; order: 1; max-width: calc(100% - 140px); }
   .cfg-secao > .hoje-bloco-cabeca > .prod-conta { order: 2; }
   .cfg-secao > .hoje-bloco-cabeca > .cabeca-ajuda { order: 3; }
   /* a seta e o "?" nunca saem da primeira linha; a ação desce para a linha do estado */
-  .cfg-secao > .hoje-bloco-cabeca > .prod-grupo-chev { order: 5; margin-left: auto; }
+  .cfg-secao > .hoje-bloco-cabeca > .prod-grupo-chev.prod-grupo-chev { order: 5; margin-left: auto; }
   .cfg-secao > .hoje-bloco-cabeca::after { content: ''; flex-basis: 100%; height: 0; order: 6; }
   .cfg-secao > .hoje-bloco-cabeca > .cabeca-estado { order: 7; flex: 1 1 0; }
   .cfg-secao > .hoje-bloco-cabeca > .cabeca-extra { order: 8; flex: none; margin-left: auto; }
+}
+/* sem a linha do estado, a ação fica na do título enquanto couber */
+@container cabeca-do-grupo (min-width: 420px) and (max-width: 620px) {
+  .cfg-secao > .hoje-bloco-cabeca:not(:has(.cfg-estado)) > .cabeca-extra { order: 4; }
+  .cfg-secao > .hoje-bloco-cabeca:not(:has(.cfg-estado)) > .cabeca-extra ~ .prod-grupo-chev.prod-grupo-chev { margin-left: 4px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cfg-secao, .cfg-secao > .cfg-secao-corpo { transition: none; }

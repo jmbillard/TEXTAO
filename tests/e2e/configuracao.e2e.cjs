@@ -1646,6 +1646,34 @@ const lupa = (p) => p.locator('.lupa-do-topo .busca.lupa input');
 /** Espera as vagas que fecham sumirem da tabela. */
 const semVagasSaindo = (p) => p.waitForFunction(() => !document.querySelector('.cfg-tp-corpo > .vaga-y.saindo'));
 
+/** A cabeça de um grupo: a ação na ponta não fica por cima do título, e nada passa da cabeça. */
+async function cabecaSemEncosto(p, secao, onde) {
+  const m = await p.locator(`${secao} > .hoje-bloco-cabeca`).evaluate((c) => {
+    const caixa = (el) => el.getBoundingClientRect();
+    const texto = document.createRange();
+    texto.selectNodeContents(c.querySelector('h2'));
+    const [titulo, acao, cabeca] = [texto.getBoundingClientRect(), caixa(c.querySelector('.cabeca-extra')), caixa(c)];
+    return { encosta: acao.left < titulo.right + 8 && acao.top < titulo.bottom && titulo.top < acao.bottom, passa: Math.max(titulo.right, acao.right) > cabeca.right };
+  });
+  assert.deepEqual(m, { encosta: false, passa: false }, `${onde}: a ação da cabeça e o título`);
+}
+/** A tabela densa: cada coluna começa no mesmo lugar em todas as linhas, e o que há numa célula não entra na vizinha nem
+    passa da linha. */
+async function colunasDaTabela(p, tabela, onde) {
+  const erradas = await p.locator(tabela).evaluate((t) => {
+    const linhas = [...t.querySelectorAll('.cfg-tp-linha')].map((l) => ({ fim: l.getBoundingClientRect().right, celulas: [...l.children].map((c) => {
+      const conteudo = document.createRange();
+      conteudo.selectNodeContents(c);
+      return { classe: c.className, x: Math.round(c.getBoundingClientRect().left), largura: c.getBoundingClientRect().width, fim: Math.max(0, ...[...c.querySelectorAll('*')].map((x) => x.getBoundingClientRect().right), conteudo.getBoundingClientRect().right) };
+    }).filter((c) => c.largura > 0) }));
+    return linhas.flatMap((l, i) => l.celulas.flatMap((c, j) => {
+      const limite = l.celulas[j + 1] && l.celulas[j + 1].x > c.x ? l.celulas[j + 1].x : l.fim;
+      return [c.x !== linhas[0].celulas[j].x && `linha ${i + 1}, ${c.classe}: começa em ${c.x}, e na primeira em ${linhas[0].celulas[j].x}`, c.fim > limite + 1 && `linha ${i + 1}, ${c.classe}: passa ${Math.round(c.fim - limite)} px`].filter(Boolean);
+    }));
+  });
+  assert.deepEqual(erradas, [], `${onde}: as colunas da tabela`);
+}
+
 async function pessoas(navegador, url, app, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   await recomecarPessoas(app, url);
@@ -1731,6 +1759,13 @@ async function pessoas(navegador, url, app, tema) {
   await semRolagemDeLado(p, `pessoas ${nome}, a tabela`);
   await p.locator(TABELA).scrollIntoViewIfNeeded();
   await capturar(p, `54-pessoas-tabela-${nome}`);
+  // com a coluna da Configuração aberta, o cartão é estreito no tablet e no notebook: a cabeça e a tabela se arrumam nele
+  for (const largura of [768, 1024, 1440]) {
+    await p.setViewportSize({ width: largura, height: 1000 });
+    await cabecaSemEncosto(p, PESSOAS, `pessoas ${nome}, ${largura} px`);
+    await colunasDaTabela(p, TABELA, `pessoas ${nome}, ${largura} px`);
+    await semRolagemDeLado(p, `pessoas ${nome}, ${largura} px`);
+  }
 
   // a ordem: pelo nome (a seta), e pelo papel, que inverte no segundo clique (o que muda de lugar desliza)
   const cabeca = (coluna) => p.locator(`${TABELA} .cfg-tp-cabeca [role="columnheader"]`, { hasText: coluna });
@@ -3567,6 +3602,18 @@ async function escalaDaArte(navegador, url, tema) {
   await caixinha(p).getByRole('button', { name: 'Desfazer' }).click();
   await ana.locator('.cfg-dia-do-padrao[data-dica="sáb"][aria-pressed="false"]').waitFor();
   assert.equal((await noDia(maisDias(segunda, 5))).motivo, 'fora-do-padrao');
+
+  // com a coluna da Configuração aberta, no tablet e no notebook, nada passa do cartão: a semana que não cabe rola nele
+  for (const largura of [768, 1024, 1440]) {
+    await p.setViewportSize({ width: largura, height: 1000 });
+    const passam = await secao.evaluate((s) => {
+      const fim = s.getBoundingClientRect().right;
+      return [...s.querySelectorAll('.cfg-tp-linha, .c-dias button, .cfg-supervisao, .cfg-arte-grade')].filter((x) => x.getBoundingClientRect().right > fim).map((x) => x.className);
+    });
+    assert.deepEqual(passam, [], `escala do design ${nome}, ${largura} px: o que passa do cartão`);
+    assert.ok(await secao.locator('.cfg-arte-grade').evaluate((g) => g.scrollWidth <= g.clientWidth || getComputedStyle(g).overflowX === 'auto'), `escala do design ${nome}, ${largura} px: a semana rola dentro dela`);
+    await semRolagemDeLado(p, `escala do design ${nome}, ${largura} px`);
+  }
 
   // a semana: a Ana na Noite de segunda a sexta; a folga na terça, pelo balão da célula
   const linha = secao.locator(`.cfg-arte-linha[data-email="${ARTE_ANA}"]`);
