@@ -289,6 +289,7 @@ export function errosDoSistema(s: SecoesDaConfiguracao): string[] {
     s.plantao?.aviso,
     // #432: a cópia dos cadastros que não chega ao Teable depois de algumas tentativas
     s.copiaDosCadastros?.presa && 'a cópia dos cadastros para o Teable está presa',
+    s.copiaDosCadastros?.recusados.length && `o Teable recusou ${s.copiaDosCadastros.recusados.length === 1 ? '1 cadastro' : `${s.copiaDosCadastros.recusados.length} cadastros`}`,
   ].filter((x): x is string => typeof x === 'string' && !!x);
 }
 
@@ -302,20 +303,31 @@ export function secoesDoSistema(s: SecoesDaConfiguracao, { demonstracao = false 
   return { conexoes: tem.trello || tem.teable, virada: !!s.virada && tem.teable, aviso: !!s.avisoDoTrello && tem.trello, carga: tem.teable, andamento: tem.github || !demonstracao };
 }
 
-/** A cópia dos cadastros (#432), o resumo: em dia, esperando o Teable, ou presa. */
+/** A cópia dos cadastros (#432), o resumo: em dia, esperando o Teable, presa, ou com mudanças que o Teable recusou. */
 export function resumoDaCopia(c: CopiaDosCadastros): { cor: 'ok' | 'tem' | 'falta'; texto: string } {
   if (!c.pendentes) return { cor: 'ok', texto: 'em dia' };
-  const quantas = c.pendentes === 1 ? '1 mudança' : `${c.pendentes} mudanças`;
-  return c.presa ? { cor: 'falta', texto: `presa · ${quantas} sem ir ao Teable` } : { cor: 'tem', texto: `${quantas} esperando o Teable` };
+  const recusadas = c.recusados.length;
+  const esperando = c.pendentes - recusadas - c.esperandoRecusados;
+  const quantas = esperando === 1 ? '1 mudança' : `${esperando} mudanças`;
+  const partes = [
+    esperando && (c.presa ? `presa · ${quantas} sem ir ao Teable` : `${quantas} esperando o Teable`),
+    recusadas && (recusadas === 1 ? '1 recusada pelo Teable' : `${recusadas} recusadas pelo Teable`),
+    c.esperandoRecusados && `${c.esperandoRecusados} esperando ${recusadas === 1 ? 'a recusada' : 'as recusadas'}`,
+  ].filter(Boolean);
+  return { cor: c.presa || recusadas ? 'falta' : 'tem', texto: partes.join(' · ') };
 }
 
-/** A fila de reenvio da cópia dos cadastros para o Teable (#432): só o resumo e, presa, desde quando e o erro. */
+/** Quantas recusadas a seção escreve por extenso (as outras entram na conta do fim). */
+const RECUSADAS_A_VISTA = 5;
+
+/** A fila de reenvio da cópia dos cadastros para o Teable (#432): o resumo; presa, desde quando e o erro; e cada mudança
+    recusada, com o motivo. */
 function CopiaDosCadastrosCurta({ copia }: { copia: CopiaDosCadastros }) {
   const r = resumoDaCopia(copia);
   return (
     <SecaoDaConfiguracao id="cfg-copia-dos-cadastros" icone="duplicar"
       titulo="Cópia dos cadastros"
-      ajuda="Os designers, os editores, os redatores e as atrações vivem no PROMeiro; o Teable conectado recebe uma cópia de cada mudança. A que falha (o Teable fora do ar) fica numa fila e vai sozinha quando ele volta, na ordem. Depois de algumas tentativas sem sucesso, ela fica presa: confira o Teable (o endereço, o token e as tabelas)."
+      ajuda="Os designers, os editores, os redatores e as atrações vivem no PROMeiro; o Teable conectado recebe uma cópia de cada mudança. A que falha (o Teable fora do ar) fica numa fila e vai sozinha quando ele volta, na ordem. Depois de algumas tentativas sem sucesso, ela fica presa: confira o Teable (o endereço, o token e as tabelas). A que o Teable recusa (uma key que lá já é de outra atração, por exemplo) não segura as outras: acerte o dado no PROMeiro ou no Teable, e ela vai em alguns minutos."
       cor={r.cor}
       resumo={r.texto}
     >
@@ -325,6 +337,12 @@ function CopiaDosCadastrosCurta({ copia }: { copia: CopiaDosCadastros }) {
           {copia.erro && ` · ${copia.erro}`}
         </p>
       )}
+      {copia.recusados.slice(0, RECUSADAS_A_VISTA).map((r, i) => (
+        <p key={i} className="cfg-nota" data-copia-recusada="">
+          O Teable recusou {r.item}: {r.motivo} · entrou na fila {lidoHa(r.desde)}
+        </p>
+      ))}
+      {copia.recusados.length > RECUSADAS_A_VISTA && <p className="cfg-nota">e mais {copia.recusados.length - RECUSADAS_A_VISTA}</p>}
     </SecaoDaConfiguracao>
   );
 }
