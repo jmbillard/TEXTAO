@@ -321,7 +321,8 @@ async function sanfonaNaAgenda(navegador, url, conferir) {
       await p.waitForTimeout(700);
 
       // o dia vazio, o que passou e o que vem, é a caixa sem texto, com a mesma altura; o leitor de tela ouve que está
-      // vazio. Três semanas à frente não há card nenhum: no celular, o dia escolhido; antes, a semana que passou
+      // vazio. Três semanas à frente não há card nenhum: no celular, o dia escolhido; antes, a semana que passou. Nas
+      // colunas, a semana vazia guarda a altura da maior que já esteve na tela
       await p.click('.secao-trello button[aria-label="Semana anterior"]');
       await p.waitForTimeout(1500);
       const passados = await diasVazios(p);
@@ -331,7 +332,7 @@ async function sanfonaNaAgenda(navegador, url, conferir) {
       await p.waitForTimeout(2000);
       const futuros = await diasVazios(p);
       const semTexto = [...passados, ...futuros].every((d) => !d.aVista && d.lido === 'nenhum card');
-      conferir(passados.length >= 1 && futuros.length === (celular ? 1 : 7) && semTexto && [...passados, ...futuros].every((d) => d.natural === 34) && futuros.every((d) => d.altura === 34) && (!celular || passados.every((d) => d.altura === 34)), rotulo(`o dia vazio, sem texto à vista, da mesma altura (${JSON.stringify({ passados, futuros })})`));
+      conferir(passados.length >= 1 && futuros.length === (celular ? 1 : 7) && semTexto && [...passados, ...futuros].every((d) => d.natural === 34) && futuros.every((d) => d.altura === (celular ? 34 : passados[0].altura)) && (!celular || passados.every((d) => d.altura === 34)), rotulo(`o dia vazio, sem texto à vista, da mesma altura (${JSON.stringify({ passados, futuros })})`));
       conferir(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), rotulo('a página não rola para o lado'));
       conferir((await rolagemNosCantos(p)).length === 0, rotulo('nenhuma barra de rolagem por cima de canto arredondado'));
       conferir(erros.length === 0, rotulo(`nenhum erro na página${erros.length ? `: ${erros.join(' | ')}` : ''}`));
@@ -1872,6 +1873,7 @@ async function principal() {
     await filtroDasPrioridades(navegador, amb.url, conferir);
     await criterio(navegador, amb.url, conferir);
     await trocaSemCorteNemSalto(navegador, amb.url, conferir);
+    await cardEmDoisLugares(navegador, amb.url, conferir);
     await cardAbertoPerdeAData(navegador, amb.url, amb.api, conferir);
     await cardResumido(navegador, amb.url, conferir);
     await campanhaNaAgenda(navegador, amb.url, conferir);

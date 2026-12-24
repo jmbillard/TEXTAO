@@ -16,37 +16,46 @@ export function LugarGuardado({ vez, conta, children }: { vez: string | number; 
   const fora = useRef<HTMLDivElement>(null);
   const dentro = useRef<HTMLDivElement>(null);
   const contaAntes = useRef(conta);
+  const medida = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     const [lugar, conteudo] = [fora.current, dentro.current];
     if (!lugar || !conteudo) return;
     let maior = -1; // ainda sem medida: o primeiro lugar não anima
     let largura = innerWidth;
-    lugar.style.height = '';
+    lugar.style.minHeight = '';
     const medir = () => {
       if (innerWidth !== largura) {
         largura = innerWidth;
         maior = -1;
-        lugar.style.height = '';
+        lugar.style.minHeight = '';
       }
-      const altura = conteudo.offsetHeight;
-      if (altura <= maior) return;
+      // a altura exata: arredondada, o lugar mudaria a do conteúdo, e o observador mediria de novo
+      const altura = conteudo.getBoundingClientRect().height;
+      if (altura < maior + 0.5) return;
       const de = maior;
       maior = altura;
-      lugar.style.height = `${altura}px`;
+      lugar.style.minHeight = `${altura}px`;
       // o conteúdo já tem a altura nova: o recorte o segura atrás da borda até o lugar chegar (com folga para a sombra)
       const recorte = 'inset(-40px -40px 0)';
-      if (trocou.current && de >= 0 && !semMovimento()) lugar.animate([{ height: `${de}px`, clipPath: recorte }, { height: `${altura}px`, clipPath: recorte }], { duration: msDoToken('--medio'), easing: SUAVE });
+      if (trocou.current && de >= 0 && !semMovimento()) lugar.animate([{ minHeight: 0, height: `${de}px`, clipPath: recorte }, { minHeight: 0, height: `${altura}px`, clipPath: recorte }], { duration: msDoToken('--medio'), easing: SUAVE });
     };
     const olho = new ResizeObserver(medir);
     const espera = conta === contaAntes.current ? 0 : msDoToken('--dobra');
     contaAntes.current = conta;
-    const t = espera ? setTimeout(() => olho.observe(conteudo), espera) : undefined;
-    if (!espera) olho.observe(conteudo);
+    const guardar = () => {
+      medida.current = medir;
+      olho.observe(conteudo);
+    };
+    const t = espera ? setTimeout(guardar, espera) : undefined;
+    if (!espera) guardar();
     return () => {
       clearTimeout(t);
       olho.disconnect();
+      medida.current = null;
     };
   }, [conta]);
+  // o que muda com a renderização mede já nela; o resto (a letra que carrega, a vaga que abre), no observador
+  useLayoutEffect(() => medida.current?.());
   return (
     <div ref={fora} className="lugar-guardado">
       <div ref={dentro} className="lugar-guardado-dentro">
