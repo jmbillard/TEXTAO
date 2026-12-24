@@ -19,11 +19,6 @@
 .pr-ausentes { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; padding: 0 var(--pr-recuo) 4px; font: 400 13px/1.45 var(--sans); color: var(--tinta2); }
 .pr-ausentes b { font-weight: 600; color: var(--tinta3); }
 .pr-ausente { display: inline-flex; align-items: center; gap: 0; min-width: 0; }
-.pr-solto { padding: var(--pr-vao) var(--pr-recuo); }
-/* cada linha com a altura da pílula do editor: a primeira fica na altura da primeira pessoa do turno ao lado */
-.pr-solto .pr-finas { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.pr-solto .pr-fina { min-height: 30px; }
-.pr-claquete-no-cartao { padding: var(--pr-vao) var(--pr-recuo); }
 
 /* o dia fechado: a bolinha de cada editor e a etapa das claquetes */
 .pr-fechado { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -36,7 +31,8 @@
 .pr-achados-topo { margin: 0; font: 400 13.5px/1.4 var(--sans); color: var(--tinta2); }
 .pr-achados-topo b { font-weight: 600; color: var(--tinta); }
 .pr-achados-dias { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; align-items: start; }
-.pr-achado-sem { display: flex; align-items: center; height: 30px; font: 400 13px/1.3 var(--sans); color: var(--tinta3); }
+.pr-achado-sem { display: flex; align-items: center; gap: 7px; height: 30px; font: 400 13px/1.3 var(--sans); color: var(--tinta3); }
+.pr-achado { margin-top: 0; }
 .pr-para-escalar { margin: 20px 0 0; }
 .pr-para-escalar [class*='coluna-itens'] { grid-template-columns: repeat(auto-fill, minmax(min(100%, 256px), 1fr)); }
 /* alturas inteiras: o que vem embaixo cai no pixel, e nenhuma bolinha desenha as iniciais fora do centro */
@@ -47,3 +43,13 @@
 .pr-para-escalar [class*='coluna-leitura'] { line-height: 15px; }
 .pr-para-escalar [class*='coluna-todas'] { line-height: 17px; }
 [class~='pauta-sanfona'] [class~='sanfona-num'] { line-height: 21px; }
+
+/* a conta da Minha pauta, numa linha do cabeçalho */
+.pr-cartao-nota > [class~='pauta-conta'] { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px 6px; }
+.pr-cartao-nota [class~='pauta-conta-num'], .pr-cartao-nota [class~='pauta-conta-num'] em { font-size: 14px; line-height: 18px; }
+.pr-cartao-nota [class~='pauta-conta-rot'], .pr-cartao-nota [class~='pauta-conta-bolinhas'] { margin: 0; line-height: 16px; }
+.pr-cartao-nota [class~='pauta-conta-bolinhas'] { flex-basis: 100%; }
+/* o dia aberto vazio tem a altura de um dia fechado */
+.pr-sanfona [class~='sanfona-aberto'] { min-height: 120px; }
+/* sobre o fundo do dia, a bolinha neutra some: ali ela é da cor do cartão */
+.pr-fechado [class~='cu-bolinha'][class~='neutra'], .pr-ausente [class~='cu-bolinha'][class~='neutra'] { background: var(--cartao); }

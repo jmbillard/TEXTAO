@@ -42,12 +42,12 @@ button, select { font: inherit; color: inherit; }
 .seg button:disabled { opacity: .35; cursor: not-allowed; }
 .seg button.girar { font-size: 14px; line-height: 1; padding: 2px 9px; }
 .seg button[aria-pressed='true'] { background: var(--ciano); color: var(--fundo); font-weight: 700; }
-.chips { display: flex; gap: 4px; min-width: 0; }
+.chips { display: flex; flex: none; gap: 4px; }
 .chips button { border: 1px solid var(--borda); background: var(--painel); border-radius: 5px; padding: 2px 8px; cursor: pointer; color: var(--texto); white-space: nowrap; font-size: 11px; }
 .chips button:hover { border-color: var(--borda2); background: var(--painel2); }
 .chips button[aria-pressed='true'] { border-color: var(--ciano); background: var(--ciano-esc); color: var(--ciano); font-weight: 700; }
 .mb-alt-rot { color: var(--ciano); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 30ch; font-size: 11px; }
-#grupo-alt { flex: 0 1 auto; }
+#grupo-alt { flex: 0 1 auto; overflow: hidden; }
 #extras { display: flex; align-items: center; gap: 12px; flex: none; }
 .mb-mais { display: none; flex: none; border: 1px solid var(--borda2); background: none; border-radius: 5px; padding: 2px 9px; cursor: pointer; color: var(--texto); font-size: 13px; line-height: 1.2; }
 .mb-mais[aria-expanded='true'] { background: var(--ciano); color: var(--fundo); }

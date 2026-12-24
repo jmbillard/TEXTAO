@@ -2,8 +2,11 @@
 .pr-para-escalar-corpo[role='button'] { cursor: pointer; border-radius: 6px; }
 .pr-para-escalar-corpo[role='button']:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
 .pr-dia-marcado { font-weight: 600; color: var(--tinta); }
-.pr-para-escalar-corpo ~ [class*='pa-bolinhas-da-arte'] { align-self: center; margin-block: 0; }
-/* "SEX 25 · Entrada · G5 · sem designer" cabe numa linha: coluna mais larga e o "Pôr em…" mais estreito. Se ainda assim
+.pr-para-escalar-corpo ~ .pr-bolinhas, .pr-para-escalar-corpo ~ [data-peca-nova] { align-self: center; }
+.pr-so-ver [class~='mono'] { line-height: 17px; }
+.pr-so-ver [class~='coluna-leitura'] { line-height: 15px; }
+.pr-sem-destino { margin: 0; padding: 4px 14px 14px; font: 400 13.5px/1.45 var(--sans); color: var(--tinta2); }
+/* "SEX 25/12 · Entrada · G5 · sem designer" cabe numa linha: coluna mais larga e o "Pôr em…" mais estreito. Se ainda assim
    quebrar, a bolinha fica ao lado da primeira linha */
 .pr-para-escalar[class~='pauta-para-escalar'] [class~='coluna-itens'] { grid-template-columns: repeat(auto-fill, minmax(min(264px, 100%), 1fr)); }
 .pr-para-escalar-corpo [class~='coluna-etapa'] { flex-wrap: nowrap; align-items: flex-start; }

@@ -1,11 +1,10 @@
 /* A sanfona da semana com a espera da espiada à vista. Só o computador muda; no tablet e no celular é a do app, sem
    espiada.
-   - A espera: o mouse para sobre um dia fechado; depois de PARADA_MS, um anel se fecha em volta da conta do dia (o anel
-     do Juntar no arrasto, #608), em `espera` ms. Quando ele se completa, o dia abre.
+   - A espera: com o mouse parado sobre um dia fechado por PARADA_MS, um anel se fecha em volta da conta do dia (o anel
+     do Juntar no arrasto, #608), em `espera` ms. Quando ele se completa, o dia abre. Com uma claquete na mão é igual.
+   - O painel: o dia espiado abre por cima dos vizinhos, preso à coluna dele. Nenhuma coluna muda de lugar nem de largura.
    - Andar mais de FOLGA_PX, sair do dia, Esc, rolar ou apertar o botão do mouse interrompe: o anel se desfaz.
-   - A volta: ao sair do dia espiado, o anel se abre em VOLTA_MS e só então ele fecha. Voltar para ele cancela. Indo para
-     outro dia fechado, ele fica aberto até o outro abrir: a troca é um movimento só.
-   - Nada em cadeia: enquanto os dias deslizam o mouse não conta, e depois ele precisa andar para a espera começar. */
+   - A volta: ao sair do dia espiado, o anel se abre em VOLTA_MS e só então ele fecha. Voltar para ele cancela. */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { pecaNova } from '../../base/PecaNova';
 import { rotuloDoDiaNaSanfona } from '../../../src/modelo/sanfona';
@@ -16,9 +15,11 @@ import './sanfonaComEspera.css';
 
 /** Quanto o mouse fica parado antes de o anel aparecer (ms): atravessar a semana não pisca nada. O mesmo do #608. */
 const PARADA_MS = 300;
+/** Quanto o mouse anda, antes do anel, e ainda está parado (px): mais que isso, a parada recomeça. */
+const TREMOR_PX = 1;
 /** Quanto o anel leva para se fechar (ms). */
 const ESPERA_MS = 1000;
-/** Quanto o mouse anda e ainda está parado (px). O mesmo do #608. */
+/** Quanto o mouse anda com o anel correndo sem interromper (px). O mesmo do #608. */
 const FOLGA_PX = 10;
 /** Quanto o dia espiado espera, depois da saída do mouse, para fechar (ms). */
 const VOLTA_MS = 600;
@@ -31,6 +32,12 @@ const SUAVE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const VAO = 8;
 const RECUO = { aberto: 6, fechado: 8 };
 
+/** O painel da espiada: a largura (px) e quanto ela pode encolher para não cobrir o dia aberto. */
+const PAINEL = { largura: 384, minima: 300 };
+/** Quanto o painel leva para sumir (ms). */
+const SAIDA_MS = 200;
+const arrastando = () => document.body.classList.contains('arrastando');
+
 type Espera = { dia: string; fase: 'conta' | 'volta' };
 
 /** O anel em volta da conta: fecha contando e se abre na volta. Sem conta no dia, um círculo no lugar dela. */
@@ -41,6 +48,22 @@ function AnelDaEspera({ fase }: { fase?: 'conta' | 'volta' }) {
       <rect className="pr-anel-conta" pathLength={100} />
     </svg>
   );
+}
+
+/** O dia espiado, que fica mais um pouco na tela enquanto o painel some. */
+function useSaindo(espiado: string | null, abertoEm: string) {
+  const [saindo, setSaindo] = useState<string | null>(null);
+  const antes = useRef(espiado);
+  useEffect(() => {
+    const era = antes.current;
+    antes.current = espiado;
+    // o dia fixado abre no lugar dele, sem o painel por cima
+    if (!era || espiado || era === abertoEm || semMovimento()) return setSaindo(null);
+    setSaindo(era);
+    const fim = setTimeout(() => setSaindo(null), SAIDA_MS);
+    return () => clearTimeout(fim);
+  }, [espiado, abertoEm]);
+  return saindo;
 }
 
 function NoComputador({ espera: esperaMs, ...p }: PropsDaSanfona & { espera: number }) {
@@ -87,9 +110,10 @@ function NoComputador({ espera: esperaMs, ...p }: PropsDaSanfona & { espera: num
   };
   const sobre = (dia: string, e: { clientX: number; clientY: number; buttons: number }) => {
     mouse.current = { x: e.clientX, y: e.clientY };
-    if (deslizando.current || e.buttons) return;
+    if (deslizando.current || (e.buttons && !arrastando())) return;
     const antes = parado.current;
-    const andou = !antes || Math.hypot(e.clientX - antes.x, e.clientY - antes.y) > FOLGA_PX;
+    const correndo = fase.current?.fase === 'conta' || antes?.gasta;
+    const andou = !antes || Math.hypot(e.clientX - antes.x, e.clientY - antes.y) > (correndo ? FOLGA_PX : TREMOR_PX);
     if (dia === p.aberto) {
       if (andou || !antes?.gasta) {
         parado.current = null;
@@ -120,17 +144,29 @@ function NoComputador({ espera: esperaMs, ...p }: PropsDaSanfona & { espera: num
     const contando = () => relogios.current.length > 0 && fase.current?.fase !== 'volta';
     const tecla = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && (interromper(), setEspiado(null));
     const mexeu = () => contando() && interromper();
-    // o mouse fora da sanfona, mesmo sem o mouseleave (os dias deslizaram embaixo dele)
+    // o mouse fora dos dias: fora da sanfona, mesmo sem o mouseleave (os dias deslizaram embaixo dele), ou no vão entre dois
     const fora = (e: MouseEvent) => {
       mouse.current = { x: e.clientX, y: e.clientY };
-      if (!deslizando.current && !raiz.current?.contains(e.target as Node)) sair();
+      // um balão ou o card aberto a partir do painel: ele fica
+      if ((e.target as Element).closest?.('[role="dialog"], [role="menu"], .cfg-escolher, .arrasto-fantasma')) return;
+      const dia = (e.target as Element).closest?.('[data-coluna-dia]');
+      if (!arrastando() && !deslizando.current && !(dia && raiz.current?.contains(dia))) sair();
     };
+    // com a claquete na mão, o que vale é o ponteiro (o arrastar pela alça não manda mousemove)
+    const comClaquete = (e: PointerEvent) => {
+      if (!arrastando()) return;
+      const dia = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-coluna-dia]')?.dataset.colunaDia;
+      if (dia) sobre(dia, e);
+      else sair();
+    };
+    window.addEventListener('pointermove', comClaquete);
     window.addEventListener('keydown', tecla);
     window.addEventListener('scroll', mexeu, { capture: true, passive: true });
     window.addEventListener('wheel', mexeu, { passive: true });
     window.addEventListener('pointerdown', mexeu, true);
     window.addEventListener('mousemove', fora);
     return () => {
+      window.removeEventListener('pointermove', comClaquete);
       window.removeEventListener('keydown', tecla);
       window.removeEventListener('scroll', mexeu, { capture: true });
       window.removeEventListener('wheel', mexeu);
@@ -139,8 +175,7 @@ function NoComputador({ espera: esperaMs, ...p }: PropsDaSanfona & { espera: num
     };
   });
 
-  /* as larguras: o dia espiado divide o espaço só com o dia aberto, meio a meio; os fechados não mudam de largura */
-  const partes = (dia: string) => (dia === p.aberto || dia === espiado ? (espiado ? (peso + 1) / 2 : peso) : 1);
+  const partes = (dia: string) => (dia === p.aberto ? peso : 1);
   const [largura, setLargura] = useState(0);
   useLayoutEffect(() => {
     const el = raiz.current;
@@ -155,8 +190,21 @@ function NoComputador({ espera: esperaMs, ...p }: PropsDaSanfona & { espera: num
   /** o corpo já nasce na largura em que vai ficar: o dia revela o que tem, sem refazer as linhas a cada quadro */
   const medida = (dia: string, recuo: number): CSSProperties => (largura ? { width: partes(dia) * parte - 2 * recuo } : {});
 
+  /** o lugar do painel na sanfona: cresce para o lado do dia aberto sem chegar nele; se não couber, chega o mínimo */
+  const lugarDoPainel = (dia: string) => {
+    const [i, a] = [p.dias.indexOf(dia), p.dias.indexOf(p.aberto)];
+    const esquerda = (n: number) => p.dias.slice(0, n).reduce((x, d) => x + partes(d) * parte + VAO, 0);
+    const [de, ate] = i < a ? [0, esquerda(a) - VAO] : [esquerda(a + 1), largura];
+    const w = Math.max(PAINEL.minima, Math.min(PAINEL.largura, ate - de));
+    const x = i < a ? Math.max(0, Math.min(esquerda(i), ate - w)) : Math.min(esquerda(i), largura - w);
+    const daColuna = esquerda(i) - x;
+    // até o pé da janela: o resto rola por dentro
+    const cabe = window.innerHeight - (raiz.current?.getBoundingClientRect().top ?? 0) - 84;
+    return { '--pr-cabe': `${Math.max(280, cabe)}px`, left: -daColuna, width: w, '--pr-corte': `${w - daColuna - parte}px`, '--pr-corte-e': `${daColuna}px` } as CSSProperties;
+  };
+
   /* o deslize: a altura de cada dia e os cartões do dia aberto vão do lugar de antes até o novo */
-  const disposicao = `${p.dias[0]} ${p.aberto} ${espiado ?? ''}`;
+  const disposicao = `${p.dias[0]} ${p.aberto}`;
   const ultima = useRef(disposicao);
   const fotografar = () => {
     const corpos = new Map<string, number>();
@@ -196,12 +244,12 @@ function NoComputador({ espera: esperaMs, ...p }: PropsDaSanfona & { espera: num
       deslizando.current = false;
       // o mouse ficou onde estava; os dias é que mudaram: só vale de novo quando ele andar
       const sob = document.elementFromPoint(mouse.current.x, mouse.current.y)?.closest<HTMLElement>('[data-coluna-dia]')?.dataset.colunaDia ?? '';
-      if (espiado && sob !== espiado) voltar();
-      else parado.current = { dia: sob, ...mouse.current, gasta: true };
+      parado.current = { dia: sob, ...mouse.current, gasta: true };
     }, DESLIZE_MS);
     return () => clearTimeout(fim);
   }, [disposicao]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const saindo = useSaindo(espiado, p.aberto);
   const teclaQueAbre = (e: KeyboardEvent, dia: string) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     e.preventDefault();
@@ -219,32 +267,38 @@ function NoComputador({ espera: esperaMs, ...p }: PropsDaSanfona & { espera: num
       {p.dias.map((dia) => {
         const aberto = dia === p.aberto;
         const espiando = dia === espiado;
-        const largo = aberto || espiando;
         const c = p.conta(dia);
         const nome = rotuloDoDiaNaSanfona(dia, p.hoje, true);
         const clicavel = aberto ? {} : { role: 'button', tabIndex: 0, onClick: () => fixar(dia), onKeyDown: (e: KeyboardEvent) => teclaQueAbre(e, dia) };
-        const conteudo: ReactNode = largo ? p.corpoAberto(dia, { passou: dia < p.hoje }) : c.n ? p.corpoFechado?.(dia) : null;
+        const conteudo: ReactNode = aberto ? p.corpoAberto(dia, { passou: dia < p.hoje }) : c.n ? p.corpoFechado?.(dia) : null;
         return (
-          <section key={dia} className={`sanfona-dia${aberto ? ' aberto' : ''}${espiando ? ' espiando' : ''}`} data-dia={dia} data-coluna-dia={dia} aria-label={nome} onMouseMove={(e) => sobre(dia, e)}>
-            <div className={`sanfona-cab${largo ? ' largo' : ''}${aberto ? '' : ' clicavel'}`} {...clicavel}>
-              <span className={`sanfona-rotulo${dia === p.hoje ? ' hoje' : ''}`}>{rotuloDoDiaNaSanfona(dia, p.hoje, largo)}</span>
+          <section key={dia} className={`sanfona-dia${aberto ? ' aberto' : ''}${espiando ? ' espiando' : ''}`} data-dia={dia} data-coluna-dia={dia} aria-label={nome} onMouseMove={(e) => !arrastando() && sobre(dia, e)}>
+            <div className={`sanfona-cab${aberto ? ' largo' : ''}${aberto ? '' : ' clicavel'}`} {...clicavel}>
+              <span className={`sanfona-rotulo${dia === p.hoje ? ' hoje' : ''}`}>{rotuloDoDiaNaSanfona(dia, p.hoje, aberto)}</span>
               <span className="pr-conta-do-dia">
                 {c.n > 0 && <Conta n={c.n} rotulo={c.rotulo} />}
                 {!aberto && <AnelDaEspera fase={espera?.dia === dia ? espera.fase : undefined} />}
               </span>
-              {espiando && <span className="pr-espiada-nota">clique para fixar</span>}
             </div>
             <div
               data-pr-corpo={dia}
-              className={`${largo ? 'sanfona-aberto' : 'sanfona-fechado'}${dia === p.hoje ? ' hoje' : ''}${espiando ? ' sanfona-espiada' : ''}`}
-              {...(largo ? {} : clicavel)}
-              aria-label={largo ? undefined : `Abrir ${nome}, ${c.rotulo}`}
-              onClick={aberto ? undefined : () => fixar(dia)}
+              className={`${aberto ? 'sanfona-aberto' : 'sanfona-fechado'}${dia === p.hoje ? ' hoje' : ''}`}
+              {...clicavel}
+              aria-label={aberto ? undefined : `Abrir ${nome}, ${c.rotulo}`}
             >
-              <div key={largo ? 'largo' : 'fechado'} className="sanfona-rolo pr-medida" style={medida(dia, largo ? RECUO.aberto : RECUO.fechado)}>
+              <div key={aberto ? 'largo' : 'fechado'} className="sanfona-rolo pr-medida" style={medida(dia, aberto ? RECUO.aberto : RECUO.fechado)}>
                 {conteudo}
               </div>
             </div>
+            {!aberto && (espiando || dia === saindo) && (
+              <div className={`pr-espiada${dia === p.hoje ? ' pr-hoje' : ''}`} data-saindo={espiando ? undefined : ''} style={lugarDoPainel(dia)} onClick={(e) => !(e.target as Element).closest('button, a, [role="button"], .cfg-escolher, [role="dialog"]') && fixar(dia)}>
+                <button type="button" className="pr-espiada-cab" onClick={() => fixar(dia)}>
+                  <b>{nome}</b>
+                  <span>clique para fixar</span>
+                </button>
+                <div className="sanfona-rolo">{p.corpoAberto(dia, { passou: dia < p.hoje })}</div>
+              </div>
+            )}
           </section>
         );
       })}
