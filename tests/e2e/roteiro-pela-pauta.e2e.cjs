@@ -565,7 +565,7 @@ async function oAnexadoPelaPauta(navegador, url, tema) {
   // os caminhos da arte: os que o Padeiro registrou, com o copiar, no sistema de quem vê
   const caminhos = lado.locator('.caminhos-da-revisao');
   assert.equal(await caminhos.locator('.cda-saida .cda-texto').innerText(), SAIDA_WIN);
-  await caminhos.locator('.cda-saida').getByRole('button', { name: /Copiar o caminho da pasta de saída/ }).click();
+  await caminhos.locator('.cda-saida').getByRole('button', { name: /Copiar o caminho do output/ }).click();
   await p.waitForFunction(() => document.querySelector('.cda-saida .copiar-caminho')?.textContent?.includes('Copiado'));
   assert.equal(await p.evaluate(() => navigator.clipboard.readText()), SAIDA_WIN);
   // #366: o projeto é só a pasta, sem o .aep (como o card, #349), no que se vê e no que se copia

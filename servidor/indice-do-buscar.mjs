@@ -131,7 +131,7 @@ export function dasAtracoes(cadastro, agora = new Date()) {
         pattern: (a.keys ?? []).map((k) => texto(k.key)).filter(Boolean),
         proj: resolver(a, campo(a.caminhos, /^projeto/i)),
         out: resolver(a, campo(a.caminhos, /^output/i)),
-        // as subpastas da saída (#249): a base continua no `out`, como sempre; cada subpasta (ou saída solta) vai
+        // as subpastas do output (#249): a base continua no `out`, como sempre; cada subpasta (ou output solto) vai
         // inteira e resolvida em `outs`, com o rótulo (o Padeiro de antes não lê e segue com o `out`)
         outs: (a.subpastas ?? [])
           .map((s) => ({ name: texto(s.rotulo), out: resolver(a, pastaLimpa(s.solta ? s.caminho : juntarNaBase(campo(a.caminhos, /^output/i), s.caminho))) }))

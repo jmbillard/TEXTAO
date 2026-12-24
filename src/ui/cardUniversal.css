@@ -346,7 +346,7 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cdc-acao svg { display: block; }
 .cdc-acao:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
 .cdc-acao:disabled { opacity: 0.45; cursor: default; }
-/* #408: o "+" da subpasta nova, logo depois do rótulo "Saída da arte" */
+/* #408: o "+" da subpasta nova, logo depois do rótulo "Output" */
 .cdc-cabeca > .cda-rotulo:has(.cdc-mais) { display: inline-flex; align-items: center; gap: 6px; }
 .cdc-mais { width: 24px; height: 24px; margin: -5px 0; }
 .copiar-caminho-icone.copiado { color: var(--ultra); background: color-mix(in srgb, var(--ultra-suave) 60%, transparent); }
@@ -365,7 +365,7 @@ button.cu-titulo:hover { background: var(--neutro); }
   .cdc-toque-no-celular .cdc-acao { min-width: 44px; min-height: 44px; margin: -9px -6px; }
   .cdc-toque-no-celular .cdc-voltar { min-height: 44px; margin-top: 0; }
 }
-/* as subpastas da saída (#254): uma listinha, sem cartão e sem o caminho inteiro à vista: o ícone da pasta, o nome e os
+/* as subpastas do output (#254): uma listinha, sem cartão e sem o caminho inteiro à vista: o ícone da pasta, o nome e os
    ícones fixos à direita (renomear, copiar, tirar) */
 .cdc-subpastas-bloco { display: grid; gap: 6px; padding-left: 14px; }
 .cdc-subpastas-titulo { margin-top: 2px; }
@@ -380,11 +380,19 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cdc-subpasta > .cdc-editando { grid-area: auto / 2 / auto / -1; }
 /* a subpasta nova (#254): um campo só, "/NOME DA PASTA" e Enter; a dica fica no lugar do texto enquanto está vazio */
 .cdc-subpasta-nova { position: relative; display: block; min-width: 0; }
-/* #349: o "+ subpasta" (o `BotaoDeIncluir`) abre o campo; sem campo vazio pronto */
-.cdc-mais-subpasta { justify-self: start; align-self: start; }
 .cdc-subpasta-nova .campo-caminho { width: 100%; }
 .cdc-subpasta-dica { position: absolute; left: 13px; right: 13px; top: 50%; transform: translateY(-50%); overflow: hidden; font: 400 12.5px var(--sans); color: var(--tinta3); white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 .cdc-subpasta-nova:focus-within .cdc-subpasta-dica { opacity: 0.7; }
+
+/* os Caminhos da ficha da atração (`CaminhosDaAtracao`): o caminho inteiro, que quebra depois do separador (o espaço de
+   largura zero dá ao "\" a mesma quebra do "/"); as subpastas dentro da caixa */
+.cdc-inteiro .cdc-sep::after { content: '\200B'; }
+.cdc-sem-caminho { grid-area: texto; margin: 0; font-size: 12.5px; color: var(--tinta3); }
+.cdc-inteiro > :is(.cdc-texto, .cdc-sem-caminho) { margin-top: 4px; }
+.cdc-subpastas-dentro { display: grid; gap: 6px; }
+.cdc-subpastas-dentro .cdc-subpasta { padding-right: 0; }
+.cdc-subpastas-dentro .cdc-subpasta .cdc-acoes { margin-right: -6px; }
+.cdc-subpastas-dentro:not(:has(.cdc-subpasta, .cdc-subpasta-nova)) { display: none; }
 
 /* ---------- tablet e computador: a ficha com o rótulo à esquerda. #441: as seções na largura toda, em qualquer
    largura (o rótulo em cima, a contagem à direita): sem a coluna de 128 px do rótulo ---------- */

@@ -88,7 +88,7 @@ export interface ProducaoNaPauta {
   atracao?: string;
   /** o Roteiro ligado à Produção (o que chegou à fila): a ficha o abre só para ler (o mock-up: o roteiro anexado) */
   roteiro?: string;
-  /** os caminhos da arte (#202): a pasta de saída e o projeto, do registro do projeto do Padeiro pelo card; ausente sem projeto */
+  /** os caminhos da arte (#202): o output e o projeto, do registro do projeto do Padeiro pelo card; ausente sem projeto */
   caminhos?: CaminhosDaArte;
   /** as artes de cada versão (#407): quantas dizem a versão e quantas estão prontas; ausente sem nenhuma */
   artesPorVersao?: Partial<Record<string, { artes: number; prontas: number }>>;

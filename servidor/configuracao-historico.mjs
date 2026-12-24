@@ -25,7 +25,7 @@ const ROTULOS = {
   TRELLO_LISTA_ENTREGUES: 'Lista dos entregues',
   TEABLE_FILMES_POSTER: 'Pôster dos filmes',
   TEABLE_FILMES_CAMPO_PROJETO: 'Filmes · Projeto no Teable (o espelho)',
-  TEABLE_FILMES_CAMPO_SAIDA: 'Filmes · Saída no Teable (o espelho)',
+  TEABLE_FILMES_CAMPO_SAIDA: 'Filmes · Output no Teable (o espelho)',
   LIGADO_A_MAO: 'Ligado à mão',
   PAUTA_NO_TEABLE: 'A pauta grava no Teable (a virada)',
 };

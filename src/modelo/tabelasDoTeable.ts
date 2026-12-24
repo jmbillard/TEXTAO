@@ -86,7 +86,7 @@ export const TABELAS_DO_TEABLE: readonly TabelaDoPROMeiro[] = [
     titulo: 'Projetos do Padeiro',
     variavel: '',
     api: ['aep', 'atracao', 'tipo', 'pasta', 'output', 'filme_ano', 'designer_login', 'designer_sigla', 'momento', 'card_ID', 'versao', 'data'],
-    // caminhos-da-arte.mjs (#202): a pasta de saída e o projeto de cada Produção, pelo card; projetos-recentes.mjs: os
+    // caminhos-da-arte.mjs (#202): o output e o projeto de cada Produção, pelo card; projetos-recentes.mjs: os
     // projetos recentes d'O PROJETISTA (quem e quando)
     pg: ['card_ID', 'aep', 'output', 'data', 'designer_login', 'designer_sigla', 'momento'],
   },

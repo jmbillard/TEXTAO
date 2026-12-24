@@ -36,6 +36,7 @@ import { criarImportacoes, criarTabelaDasImportacoes } from './importacoes.mjs';
 import { criarRegrasDaAtracao, criarTabelaDasRegras } from './regras-da-atracao.mjs';
 import { criarSubpastasDaSaida } from './subpastas-da-saida.mjs';
 import { criarImagensDasAtracoes } from './imagens-das-atracoes.mjs';
+import { criarNomeDaAtracao } from './nome-da-atracao.mjs';
 import { criarPastasDosFilmes } from './pastas-dos-filmes.mjs';
 import { criarCaminhosDaFicha } from './caminhos-da-ficha-do-filme.mjs';
 import { criarEspelhoDosFilmes } from './espelho-dos-filmes.mjs';
@@ -568,8 +569,8 @@ export function copiarMetaParaYdoc(doc, meta) {
  * (env, deps) => módulo, que é chamada de novo quando a configuração muda, ou por um módulo pronto, que fica o mesmo.
  */
 const FABRICAS = {
-  trello: (env, { abrirPg, anexos, local }) => criarTrello(env, { abrirPg, anexos, local }),
-  acervo: (env, { abrirPg, trello, buscar }) => criarAcervo(env, { abrirPg, buscar, artesDoCard: (card) => trello.artesDoCard?.(card) ?? [] }),
+  trello: (env, { abrirPg, anexos, local, fichas }) => criarTrello(env, { abrirPg, anexos, local, fichas }),
+  acervo: (env, { abrirPg, trello, buscar, fichas }) => criarAcervo(env, { abrirPg, buscar, fichas, artesDoCard: (card) => trello.artesDoCard?.(card) ?? [] }),
   // o cadastro do PROMeiro (#423): designers, editores, redatores e atrações no SQLite; o Teable conectado recebe a cópia
   cadastros: (env, { vocabulario, local, buscar }) => criarCadastros(env, { vocabulario, local, buscar }),
   redatorProvavel: (env, { abrirPg }) => criarRedatorProvavel(env, { abrirPg }),
@@ -626,13 +627,20 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const fabricas = { ...FABRICAS };
   // o cadastro do PROMeiro (#423): o mesmo armazém em todas as gerações da configuração
   const armazemDosCadastros = criarArmazemDosCadastros(db);
+  /** As atrações do cadastro do PROMeiro: [{ nome, noTeable (o id da ficha lá, ou ''), projeto, saida (as pastas no Windows) }]. */
+  const nomesDasFichas = () => {
+    const campoDoNome = configuracao.valores().TEABLE_CAMPO_NOME || 'atracao';
+    const texto = (v) => String(v ?? '').trim();
+    // o campo do caminho pode ter espaço no nome ("projeto win", #241)
+    return armazemDosCadastros.registros('atracoes').map(({ f, noTeable }) => ({ nome: texto(f[campoDoNome]), noTeable, projeto: texto(f.projeto_win ?? f['projeto win']), saida: texto(f.output_win ?? f['output win']) }));
+  };
   // a carga inicial da pauta do Teable no PROMeiro (#424): a mesma em todas as gerações da configuração
   const cargaDaPauta = criarCargaDaPauta(db);
   for (const [nome, m] of Object.entries(modulos)) if (m !== undefined && m !== null) fabricas[nome] = m;
   // cópia local do Teable: o que foi lido por último continua valendo com ele fora do ar, mesmo depois de reiniciar
   const importacoes = criarImportacoes(db);
   const regrasDaAtracao = criarRegrasDaAtracao(db);
-  // as subpastas da saída de cada atração (#249): o padrão que o card mostra embaixo da saída da arte
+  // as subpastas do output de cada atração (#249): o padrão que o card mostra embaixo do output
   const subpastasDaSaida = criarSubpastasDaSaida(db);
   const imagensDasAtracoes = criarImagensDasAtracoes(db);
   /** Os caminhos que o PROMeiro conhece fora do cadastro das atrações (#294), para o autocompletar: os digitados à mão
@@ -662,7 +670,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     return daAtracao ? pastasDoCard(daAtracao) : null;
   };
   /**
-   * #458: os caminhos do card como texto, só para a busca da lupa achar o card por um pedaço deles (as bases, a saída da
+   * #458: os caminhos do card como texto, só para a busca da lupa achar o card por um pedaço deles (as bases, o output da
    * arte, as subpastas e o projeto, no Windows e no Mac): a mesma regra do card aberto (`caminhosDoCard`), pelas pastas
    * da atração ou do filme e pelo ajuste à mão. O caminho que não se sabe inteiro fica de fora. O card não muda: ganha `caminhos`.
    */
@@ -722,7 +730,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       pastas do filme valem quando a Produção está ligada a um filme do cadastro e é o card do próprio filme (o da
       prévia), ou a atração tem o acervo "do filme", ou não tem atração no cadastro. */
   const pastasSaoDoFilme = (producao, daAtracao) => !!producao?.filmeId && (!!producao.daPrevia || !daAtracao || daAtracao.acervo === 'filme');
-  /** As pastas da atração no card (#233), com as subpastas da saída dela (#249), só quando tem. */
+  /** As pastas da atração no card (#233), com as subpastas do output dela (#249), só quando tem. */
   const pastasDoCard = (a) => {
     const subpastas = subpastasDaSaida.de(a.id);
     return { ...pastasDaAtracao(a.caminhos ?? {}), ...(subpastas.length ? { subpastas } : {}) };
@@ -823,8 +831,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const g = { env, pracas: pracasDaConfiguracao(env), emCurso: 0, drenou: null };
     // o universo dos códigos de versão (#442): a leitura das versões no servidor usa o da configuração de agora
     registrarCodigosDeVersao(codigosDaConfiguracao(env));
-    g.trello = fazer(fabricas.trello, env, { abrirPg: abrir, anexos, local: producoesLocais });
-    g.acervo = fazer(fabricas.acervo, env, { abrirPg: abrir, trello: g.trello, buscar: buscarNoTeable });
+    g.trello = fazer(fabricas.trello, env, { abrirPg: abrir, anexos, local: producoesLocais, fichas: nomesDasFichas });
+    g.acervo = fazer(fabricas.acervo, env, { abrirPg: abrir, trello: g.trello, buscar: buscarNoTeable, fichas: nomesDasFichas });
     // #423: sem o Teable, o reconhecimento lê o cadastro do PROMeiro
     g.vocabulario = criarVocabulario(env, fetch, cache, copia, null, abrir, () => vocabularioDoCadastro(armazemDosCadastros, env));
     g.pauta = criarPauta(env, g.vocabulario, abrir, cache, copia, cargaDaPauta);
@@ -832,7 +840,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     g.correcoes = criarCorrecoes(env, abrir, { buscar: buscarNoTeable });
     // o índice do buscar do Padeiro (#143): os filmes e as mensagens do Teams, do Postgres do Teable (só leitura)
     g.indiceDoBuscar = criarIndiceDoBuscar(env, { abrirPg: abrir });
-    // os caminhos da arte (#202): a pasta de saída e o projeto de cada Produção, do registro do projeto do Padeiro (só leitura)
+    // os caminhos da arte (#202): o output e o projeto de cada Produção, do registro do projeto do Padeiro (só leitura)
     g.caminhosDaArte = criarCaminhosDaArte(env, { abrirPg: abrir });
     // os projetos recentes d'O PROJETISTA: o registro do projeto e as keys dos designers (só leitura)
     g.projetosRecentes = criarProjetosRecentes(env, { abrirPg: abrir, buscar: buscarNoTeable });
@@ -841,7 +849,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     g.cadastros = fazer(fabricas.cadastros, env, { vocabulario: g.vocabulario, local: armazemDosCadastros, buscar: buscarNoTeable });
     // juntar atrações (#117): as fichas e as keys no cadastro do PROMeiro, que copia para o Teable (#432); o acervo, os
     // roteiros e os filmes no Teable (só na base do PROMeiro), pelo caminho das Duplicadas para o acervo
-    g.juntarAtracoes = criarJuntarAtracoes(env, { buscar: buscarNoTeable, abrir, acervo: g.acervo, regras: regrasDaAtracao, cadastro: g.cadastros.doPROMeiro ?? null });
+    g.juntarAtracoes = criarJuntarAtracoes(env, { buscar: buscarNoTeable, abrir, acervo: g.acervo, regras: regrasDaAtracao, cadastro: g.cadastros.doPROMeiro ?? null, nomes: () => nomeDaAtracao });
     g.redatorProvavel = fazer(fabricas.redatorProvavel, env, { abrirPg: abrir });
     g.duplicadas = fazer(fabricas.duplicadas, env, { trello: g.trello, local: producoesLocais, ignoradoAntes, apagados: copiaDoCard.apagados });
     return g;
@@ -855,8 +863,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   let geracao = montar(configuracao.valores());
   let { env, pracas, trello, acervo, vocabulario, pauta, cadastros, redatorProvavel, duplicadas } = geracao;
   const filmes = fazer(fabricas.filmes, env, { db, trello, abrirPg: abrir, anexos });
-  // a tabela dos filmes do PROMeiro (#312): o Projeto e a Saída de cada filme, gravados, e a regra dos caminhos dos filmes
-  // #315: o espelho do Projeto e da Saída nos dois campos de texto da tabela filmes do Teable (ligados na Configuração)
+  // a tabela dos filmes do PROMeiro (#312): o Projeto e o Output de cada filme, gravados, e a regra dos caminhos dos filmes
+  // #315: o espelho do Projeto e do Output nos dois campos de texto da tabela filmes do Teable (ligados na Configuração)
   const espelhoDosFilmes = criarEspelhoDosFilmes(db, {
     campos: () => env.espelhoDosFilmes,
     escrever: (registros) => {
@@ -1001,6 +1009,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const depoisDeJuntar = async () => {
     await cadastros.ler(true).catch(() => {});
     await vocabulario.renovar?.(null).catch(() => {});
+    acervo.esquecerAcervos?.();
   };
   /**
    * Juntar atrações (#117): o grupo tem de ser o que a tela mostra agora (as mesmas fichas, lidas de novo do Teable), a
@@ -1023,7 +1032,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const outra = lido.atracoes.find((a) => !ids.includes(a.id) && a.nome.toLowerCase() === nome.toLowerCase());
       if (outra) return json(res, 409, { erro: `${outra.nome} é o nome de outra atração.` });
       const doGrupo = (id) => lido.atracoes.find((a) => a.id === id);
-      const r = await junta.juntar({ fica: doGrupo(corpo.fica), saem: ids.filter((id) => id !== corpo.fica).map(doGrupo), nome, por: eu.email, registro: registroDeCorrecoes });
+      const r = await junta.juntar({ fica: doGrupo(corpo.fica), saem: ids.filter((id) => id !== corpo.fica).map(doGrupo), nome, por: eu.email, registro: registroDeCorrecoes, fichas: fichas.map((f) => f.nome), quem: porDe(eu), atracaoDaClaquete: await atracaoDaClaqueteAgora() });
       await depoisDeJuntar();
       // a imagem da que sai vai para a que fica; se as duas têm, fica a da que fica (#516)
       if (r.ok) for (const id of ids) if (id !== corpo.fica) imagensDasAtracoes.passar(id, corpo.fica);
@@ -1093,8 +1102,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     db,
     desfazedores: {
       [TIPO_DA_PAUTA]: (c) => geracao.correcoes.desfazer(c),
-      [TIPO_DAS_ATRACOES]: async (c) => {
-        const r = await geracao.juntarAtracoes.desfazer(c);
+      [TIPO_DAS_ATRACOES]: async (c, por) => {
+        const r = await geracao.juntarAtracoes.desfazer(c, { quem: { email: por, nome: nomeDaPessoa(por) }, atracaoDaClaquete: await atracaoDaClaqueteAgora() });
         await depoisDeJuntar();
         return r;
       },
@@ -1992,7 +2001,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   // #312: os filmes que já existem ganham as pastas na tabela dos filmes, uma vez (com o Teable fora, na próxima partida)
   const pastasDosFilmesProntas = primeiraDescoberta
     .then(() => pastasDosFilmes.preencherUmaVez())
-    .then((n) => n && console.log(`[filmes] ${n} filmes ganharam o Projeto e a Saída na tabela dos filmes (#312)`))
+    .then((n) => n && console.log(`[filmes] ${n} filmes ganharam o Projeto e o Output na tabela dos filmes (#312)`))
     .catch((e) => console.warn(`[filmes] não preenchi as pastas dos filmes: ${e instanceof Error ? e.message : e}`))
     // #315: com os campos do espelho ligados, todos os filmes vão ao Teable uma vez (com o Teable fora, na próxima)
     .then(() => espelhoDosFilmes.espelharTodosSePreciso());
@@ -2673,6 +2682,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (linha.escrito === 'sendo-escrito') r.meta.status = 'rascunho';
     // depois do Enviar, a claquete, a letra e a versão são do envio (#194): só o próximo Enviar as muda
     else r.meta = metaDoEscritoEnviado(r.meta, JSON.parse(linha.meta));
+    if (r.meta.programa) r.meta.programa = nomeDaAtracao.programaDoSalvamento(id, r.meta.programa);
     const meta = JSON.stringify(r.meta);
     const doc = JSON.stringify(r.doc);
     if (meta !== linha.meta || doc !== linha.doc) {
@@ -2839,6 +2849,30 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     if (copiarMetaParaYdoc(doc, meta) && !sala) q.salvarYdoc.run(Y.encodeStateAsUpdate(doc), id);
   }
+  /** O nome da atração nos cards e no resto que o guarda: segue a ficha que muda de nome e a junção de atrações. */
+  const nomeDaAtracao = criarNomeDaAtracao({
+    db,
+    producoes,
+    regras: regrasDaAtracao,
+    temFicha: (nome) => nomesDasFichas().some((f) => f.nome === nome),
+    documentos: {
+      aberto: (id) => salas.has(id),
+      programa: (id) => salas.get(id)?.doc.getMap('meta').get('programa'),
+      mudarPrograma(id, ehDela, nome) {
+        const sala = salas.get(id);
+        const doc = sala?.doc ?? new Y.Doc();
+        if (!sala) {
+          const guardado = q.ydoc.get(id)?.ydoc;
+          if (!guardado) return;
+          Y.applyUpdate(doc, guardado);
+        }
+        const meta = doc.getMap('meta');
+        if (!ehDela(meta.get('programa'))) return;
+        meta.set('programa', nome);
+        if (!sala) q.salvarYdoc.run(Y.encodeStateAsUpdate(doc), id);
+      },
+    },
+  });
   /** #548: as marcas de uso de IA da meta do Roteiro ({ chave: 1 a 4 }); {} sem o Roteiro ou sem marca. */
   function usoDeIaDoRoteiro(id) {
     try {
@@ -4104,11 +4138,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   let registrando = false;
   /* O card cuja atração não está nos cadastros (o 422 do acervo) não é tentado de novo a cada leitura do andamento (a
      agenda de cada pessoa, a cada poucos segundos), o que enchia o log: ele espera o cadastro das atrações mudar (a
-     assinatura com os nomes de lá), e o aviso sai uma vez por card. Fica na memória: subir de novo tenta outra vez. */
+     assinatura com os nomes e os ids de lá), e o aviso sai uma vez por card. Fica na memória: subir de novo tenta outra vez. */
   const semAtracaoNoAcervo = new Map();
   const assinaturaDasAtracoes = async () => {
     const lido = await cadastros.ler().catch(() => null);
-    return (lido?.atracoes ?? []).map((a) => nomeComparavel(a.nome ?? '')).sort().join('|');
+    // a ficha que chega ao Teable ganha o id de lá, sem mudar de nome
+    const noTeable = nomesDasFichas().map((f) => f.noTeable);
+    return [...(lido?.atracoes ?? []).map((a) => nomeComparavel(a.nome ?? '')), ...noTeable].sort().join('|');
   };
   /** O envio saiu (entregue ou FINALIZADO)? Com o aviso do Trello ligado (#352), pela Produção do PROMeiro (Entregue);
       sem ela, ou com o aviso desligado, pelo andamento lido (a produção da arte). */
@@ -5332,7 +5368,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         const cuida = pode(eu, 'cadastros');
         return json(res, 200, {
           ...lido,
-          // as subpastas da saída de cada atração (#249) e a imagem dela (#514), só na que tem
+          // as subpastas do output de cada atração (#249) e a imagem dela (#514), só na que tem
           ...(lido.atracoes ? { atracoes: imagensDasAtracoes.nasAtracoes(subpastasDaSaida.nasAtracoes(lido.atracoes)) } : {}),
           podeApagar: pode(eu, 'apagar'),
           podeCuidar: cuida,
@@ -5453,23 +5489,32 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         return json(res, r.status, r.corpo);
       }
       if (tipo === 'atracoes' && id && sub === 'subpastas') {
-        // as subpastas da saída da atração (#249): PUT { subpastas: [{ rotulo, caminho, solta? }] } (a vazia tira todas),
+        // as subpastas do output da atração (#249): PUT { subpastas: [{ rotulo, caminho, solta? }] } (a vazia tira todas),
         // de quem muda o Output (o design e a edição, #220). No SQLite do PROMeiro: o Teable não tem o campo
         if (req.method !== 'PUT') return json(res, 405, { erro: 'Método não permitido.' });
-        if (!minhasPastas(eu).includes('output')) return json(res, 403, { erro: 'As subpastas da saída são de quem muda o Output da atração (o design e a edição).' });
+        if (!minhasPastas(eu).includes('output')) return json(res, 403, { erro: 'Só o design e a edição mudam as subpastas do output da atração.' });
         const corpo = (await lerCorpo(req, 16_384, 'Pedido')) ?? {};
         if (!Array.isArray(corpo.subpastas)) return json(res, 400, { erro: 'As subpastas vão numa lista, com o rótulo e o caminho.' });
         const lido = await cadastros.ler();
         if (!(lido.atracoes ?? []).some((a) => a.id === id)) return json(res, 404, { erro: 'Essa atração não está no cadastro.' });
         const subpastas = subpastasDaSaida.gravar(id, corpo.subpastas, eu.email);
-        console.log(`[cadastros] ${eu.email} mudou as subpastas da saída de ${id}: ${subpastas.map((x) => x.rotulo).join(', ') || '(nenhuma)'}`);
+        console.log(`[cadastros] ${eu.email} mudou as subpastas do output de ${id}: ${subpastas.map((x) => x.rotulo).join(', ') || '(nenhuma)'}`);
         return json(res, 200, { id, subpastas });
       }
       if (req.method === 'PATCH' && tipo === 'atracoes' && id && !sub) {
         const corpo = (await lerCorpo(req)) ?? {};
         if (!('acervo' in corpo)) {
           // a ficha da atração (#220): o nome, a categoria e as pastas da área de quem muda
-          const feito = await cadastros.mudarAtracao(id, { nome: corpo.nome, categoria: corpo.categoria, campos: corpo.campos }, { pastas: minhasPastas(eu) });
+          const atracaoDaClaquete = corpo.nome === undefined ? null : await atracaoDaClaqueteAgora();
+          const aoRenomear = ({ de, para, outras, categoria }) => {
+            const abertos = nomeDaAtracao.renomear({ ficha: id, de, para, outras, categoria, quem: porDe(eu), atracaoDaClaquete });
+            return () => {
+              abertos();
+              cadastrosDesfaziveis.renomeou(id, de, para);
+            };
+          };
+          const feito = await cadastros.mudarAtracao(id, { nome: corpo.nome, categoria: corpo.categoria, campos: corpo.campos }, { pastas: minhasPastas(eu), aoRenomear });
+          if (corpo.nome !== undefined) acervo.esquecerAcervos?.();
           console.log(`[cadastros] ${eu.email} mudou a atração ${feito.nome}: ${Object.keys(corpo).filter((k) => ['nome', 'categoria', 'campos'].includes(k)).join(', ')}`);
           return json(res, 200, feito);
         }
@@ -5781,7 +5826,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (CAMPOS_DO_ESPELHO.some((c) => antes[c.id] !== (ligado[c.id].campo || ''))) {
       mudarConfiguracao(mudancas, { por: eu.email });
       const como = (l) => (l.campo ? `"${l.campo}"` : 'desligado');
-      console.log(`[configuração] ${eu.email} mudou o espelho dos filmes no Teable: Projeto ${como(ligado.projeto)}, Saída ${como(ligado.saida)}`);
+      console.log(`[configuração] ${eu.email} mudou o espelho dos filmes no Teable: Projeto ${como(ligado.projeto)}, Output ${como(ligado.saida)}`);
     }
     void espelhoDosFilmes.espelharTodosSePreciso();
     return json(res, 200, secaoDoEspelho());
@@ -7034,7 +7079,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const doFilme = /^\/api\/filmes\/pastas\/(rec[A-Za-z0-9]{6,32})$/.exec(caminho);
     if (doFilme) return caminhosDaFicha.rotaDoCaminhoAMao(req, res, doFilme[1], eu);
     if (caminho === '/api/filmes/regra-dos-caminhos') {
-      // #312: a regra dos caminhos dos filmes (o Projeto e a Saída, com os tokens), na Configuração › Filmes. Ler é de
+      // #312: a regra dos caminhos dos filmes (o Projeto e o Output, com os tokens), na Configuração › Filmes. Ler é de
       // quem está logado; mudar, de quem tem a permissão de filmes. #518: o automático de todos os filmes acompanha
       if (req.method === 'GET') return json(res, 200, { regra: pastasDosFilmes.regra() });
       if (req.method !== 'PUT') return json(res, 405, { erro: 'Método não permitido.' });
@@ -7198,10 +7243,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     if (caminho === '/api/inicio') {
       // o Hoje (#269, src/modelo/hoje.ts): os blocos do Designer, para quem atribui arte. Os Meus cards (os dele, ainda
-      // por entregar) com as artes do checklist e o que o caminho da saída pede (as pastas da atração, o ajuste do card e
+      // por entregar) com as artes do checklist e o que o caminho do output pede (as pastas da atração, o ajuste do card e
       // a categoria), e o que Chegou (a Entrada sem designer, nas praças em que ele pega) com quando entrou. Os do Editor
       // (#272), para quem edita: o recado do dia, a pauta dele (o hoje e os próximos dias, a união da pauta com as
-      // Produções em que ele é o editor gravado) com o turno e a ilha de hoje e o que o caminho da saída da arte pede. Os do
+      // Produções em que ele é o editor gravado) com o turno e a ilha de hoje e o que o caminho do output pede. Os do
       // Redator (#273), para quem escreve: Escrevendo, Voltou para você e O resto do ciclo. Os do Produtor do design (#274),
       // para quem atribui arte e cuida da escala da arte: o Panorama, A equipe hoje e os designers do Atribuir. Os do
       // Produtor da edição (#275), para quem monta a pauta: Hoje na edição, Amanhã e as ausências que chegaram. Só o que
@@ -7232,7 +7277,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // Entrada sem designer nas praças em que a pessoa pega, nunca um "nada" que não contou
       const atribuiArte = pode(eu, 'producoes');
       if (!atribuiArte && !editor && !escreve && !montaAPauta && !veAusencias) return json(res, 200, await comOsCaminhosNoHoje({ voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, mudou: [], pessoas: await pessoasDosCards(), ...escalaNoHoje, ...doBlocoPendencias, ...noAr }, cadastro));
-      /** O que o caminho da saída da arte pede (o copiar dos itens do Designer e do Editor): as pastas, a categoria e o ajuste. */
+      /** O que o caminho do output pede (o copiar dos itens do Designer e do Editor): as pastas, a categoria e o ajuste. */
       const caminhosDe = async (c) => {
         const daAtracao = c.atracao ? cadastro.find((a) => nomeComparavel(a.nome) === nomeComparavel(c.atracao)) : null;
         return { pastas: await pastasDaProducao(c.id, daAtracao), categoria: daAtracao?.categoria ?? '', ajusteDosCaminhos: producoes.uma(c.id)?.caminhosAMao ?? null };
@@ -8191,7 +8236,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       return daqui?.id ? [{ id: daqui.id, praca: daqui.praca ?? '' }] : [];
     };
     // o card completo do roteiro sem Produção (#241, a Agenda da fila): a atração pela claquete, as pastas dela no
-    // cadastro (a saída e o projeto), as raízes (o caminho sem atração) e as pessoas; só para quem lê
+    // cadastro (o output e o projeto), as raízes (o caminho sem atração) e as pessoas; só para quem lê
     const doCardSemProducao = /^\/api\/roteiros\/([^/]+)\/card$/.exec(caminho);
     if (doCardSemProducao) {
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
@@ -8264,7 +8309,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       }
       const v = q.versao.get(id, Number(nVersao));
       if (!v) return json(res, 404, { erro: 'Versão não encontrada.' });
-      return json(res, 200, { n: v.n, criadoEm: v.criado_em, meta: JSON.parse(v.meta), doc: JSON.parse(v.doc) });
+      const daVersao = JSON.parse(v.meta);
+      if (daVersao.programa) daVersao.programa = nomeDaAtracao.programaDaVersao(daVersao.programa, v.criado_em);
+      return json(res, 200, { n: v.n, criadoEm: v.criado_em, meta: daVersao, doc: JSON.parse(v.doc) });
     }
 
     if (req.method === 'GET') {
@@ -8342,6 +8389,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         r.meta = JSON.parse(atual.meta);
         r.doc = JSON.parse(atual.doc);
       } else if (atual?.escrito === 'enviado') r.meta = metaDoEscritoEnviado(r.meta, JSON.parse(atual.meta));
+      if (atual && r.meta.programa) r.meta = { ...r.meta, programa: nomeDaAtracao.programaDoSalvamento(id, r.meta.programa) };
       const agora = new Date().toISOString();
       const meta = JSON.stringify(r.meta);
       const doc = JSON.stringify(r.doc);
@@ -9154,7 +9202,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     passarOFogo(id);
     const j = producoes.naJanela(id);
     const roteiro = producoes.roteiroDe(id);
-    // os caminhos da arte (#202): a pasta de saída e o projeto, do registro do projeto do Padeiro pelo card
+    // os caminhos da arte (#202): o output e o projeto, do registro do projeto do Padeiro pelo card
     const card = producoes.cardsDe([id])[id];
     // #441: as leituras que não dependem uma da outra vão juntas (cada uma pode ir à rede: o Padeiro, o Teable)
     const [caminhosDosCards, programasLidos, cadastro, pessoasDoCard, quemE, pastasConhecidas, papelNasCampanhasDeQuem] = await Promise.all([
@@ -9168,7 +9216,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     ]);
     const caminhos = card ? caminhosDosCards[card] : null;
     // o card aberto universal (#233): a Produção como o card da tela (a Pauta abre o mesmo card só pelo id), as pastas
-    // da atração (a saída e o projeto, por enquanto só pelo cadastro) e as raízes (para o caminho sem atração), as
+    // da atração (o output e o projeto, por enquanto só pelo cadastro) e as raízes (para o caminho sem atração), as
     // linhas da Pauta em que ela está (a Edição e editor) e as pessoas (o e-mail e o papel do balão de cada uma)
     const programas = programasLidos?.programas ?? [];
     const atracaoDaClaquete = (claquete) => atracaoPelaClaquete(claquete, programas, pracas);
@@ -9715,7 +9763,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   app.cardsDeFilmeProntos = cardsDeFilmeProntos;
   /** O preenchimento das pastas dos filmes, uma vez (#312). */
   app.pastasDosFilmesProntas = pastasDosFilmesProntas;
-  /** O espelho do Projeto e da Saída dos filmes no Teable (#315): `ocioso()` espera as escritas em curso. */
+  /** O espelho do Projeto e do Output dos filmes no Teable (#315): `ocioso()` espera as escritas em curso. */
   app.espelhoDosFilmes = espelhoDosFilmes;
   app.lerOsCardsDeFilme = lerOsCardsDeFilme;
   app.ultimaDosCardsDeFilme = () => ultimaDosFilmes;

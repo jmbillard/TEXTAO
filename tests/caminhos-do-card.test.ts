@@ -4,7 +4,7 @@ import { baseDaEdicao } from '../src/modelo/basesDaEdicao';
 import { linhaDoTempoDoCard } from '../src/modelo/linhaDoTempo';
 
 /* Os três caminhos do card aberto universal (#233): as bases da edição (a regra do #220, sem o código das versões), a
-   saída da arte e o projeto, por enquanto só pelo cadastro das atrações (as pastas da atração). Servidor, volumes e
+   output e o projeto, por enquanto só pelo cadastro das atrações (as pastas da atração). Servidor, volumes e
    atrações inventados. */
 
 const VEM = { saida: '\\\\arte-srv\\PROMO\\OUTPUT\\VEM PRO SHOW', projeto: '\\\\arte-srv\\PROMO\\PROJETOS\\VEM PRO SHOW' };
@@ -39,7 +39,7 @@ describe('as raízes, das pastas de todas as atrações', () => {
   });
 });
 
-describe('a saída da arte e o projeto pela atração', () => {
+describe('o output e o projeto pela atração', () => {
   it('no Windows: a raiz do servidor numa parte, as pastas e o fim em destaque; o projeto é só a pasta, sem o .aep (#349)', () => {
     const c = caminhosDoCard({ claquete: 'VEM PRO SHOW 1/12 (H)', pastas: VEM, raizes: RAIZES, sistema: 'win' });
     expect(textos(c.saida)).toEqual(['\\\\arte-srv\\PROMO', 'OUTPUT', 'VEM PRO SHOW']);
@@ -127,11 +127,11 @@ describe('a saída com uma base e subpastas com rótulo (#249)', () => {
       ['CRÉDITOS', `${VEM.saida}\\2026\\CRÉDITOS`],
     ]);
     expect(c.subpastas[0].caminho.partes.at(-1)).toEqual({ texto: 'SERVIÇO', fim: true });
-    // a base continua sendo a saída da arte
+    // a base continua sendo o output
     expect(c.saida.texto).toBe(VEM.saida);
   });
 
-  it('a saída solta: um caminho inteiramente diferente, com o seu rótulo', () => {
+  it('o output solto: um caminho inteiramente diferente, com o seu rótulo', () => {
     const pastas = { ...VEM, subpastas: [{ rotulo: 'REDES', caminho: '\\\\outro-srv\\SOCIAL\\{atracao}', solta: true as const }] };
     const c = caminhosDoCard({ claquete: 'VEM PRO SHOW 1/12', pastas, raizes: RAIZES, sistema: 'win', contexto: { atracao: 'Vem pro Show' } });
     expect(c.subpastas).toHaveLength(1);
@@ -139,7 +139,7 @@ describe('a saída com uma base e subpastas com rótulo (#249)', () => {
     expect(c.subpastas[0].caminho.texto).toBe('\\\\outro-srv\\SOCIAL\\VEM PRO SHOW');
   });
 
-  it('sem a base (a atração sem pasta de saída), a subpasta fica incompleta e não se copia', () => {
+  it('sem a base (a atração sem pasta de output), a subpasta fica incompleta e não se copia', () => {
     const c = caminhosDoCard({ claquete: 'X 1/12', pastas: { saida: '', projeto: '', subpastas: [{ rotulo: 'SERVIÇO', caminho: 'SERVIÇO' }] }, raizes: RAIZES, sistema: 'win' });
     expect(c.subpastas[0].caminho.completo).toBe(false);
     expect(c.subpastas[0].caminho.texto).toBe('');
@@ -225,9 +225,9 @@ describe('a exceção do card × a atração (#249): o caminho ajustado à mão 
   });
 
   it('a frase da linha do tempo', () => {
-    expect(fraseDoAjuste(null, '{"saida":"Z:\\\\S"}')).toBe('ajustou a saída da arte deste card');
-    expect(fraseDoAjuste('{"saida":"Z:\\\\S"}', '{"saida":"Z:\\\\S","subpastas":[]}')).toBe('ajustou as subpastas da saída deste card');
-    expect(fraseDoAjuste('{"saida":"Z:\\\\S","projeto":"Z:\\\\P"}', '{"projeto":"Z:\\\\P"}')).toBe('voltou a saída da arte ao da atração');
+    expect(fraseDoAjuste(null, '{"saida":"Z:\\\\S"}')).toBe('ajustou o output deste card');
+    expect(fraseDoAjuste('{"saida":"Z:\\\\S"}', '{"saida":"Z:\\\\S","subpastas":[]}')).toBe('ajustou as subpastas do output deste card');
+    expect(fraseDoAjuste('{"saida":"Z:\\\\S","projeto":"Z:\\\\P"}', '{"projeto":"Z:\\\\P"}')).toBe('voltou o output ao da atração');
     expect(fraseDoAjuste('{"bases":"X"}', null)).toBe('voltou as bases ao da atração');
   });
 });
@@ -235,7 +235,7 @@ describe('a exceção do card × a atração (#249): o caminho ajustado à mão 
 describe('o ajuste na linha do tempo do card (#249)', () => {
   it('quem ajustou e o quê', () => {
     const itens = linhaDoTempoDoCard([{ tipo: 'campo', campo: 'caminhos', antes: null, depois: '{"subpastas":[]}', quem: 'Ana Souza', quando: '2026-11-29T15:00:00.000Z', origem: 'PROMeiro' }]);
-    expect(itens.map((i) => i.texto)).toEqual(['Ana Souza ajustou as subpastas da saída deste card']);
+    expect(itens.map((i) => i.texto)).toEqual(['Ana Souza ajustou as subpastas do output deste card']);
   });
 });
 
@@ -246,7 +246,7 @@ describe('a subpasta por /nome + Enter (#254)', () => {
     expect(subpastaDoTexto('/{ano}')).toEqual({ rotulo: '{ano}', caminho: '{ano}' });
     expect(subpastaDoTexto(' / ')).toBeNull();
   });
-  it('o caminho inteiro vira a saída solta', () => {
+  it('o caminho inteiro vira o output solto', () => {
     expect(subpastaDoTexto('\\\\outro-srv\\SOCIAL\\REDES')).toEqual({ rotulo: 'REDES', caminho: '\\\\outro-srv\\SOCIAL\\REDES', solta: true });
     expect(subpastaDoTexto('/Volumes/SOCIAL/REDES')).toEqual({ rotulo: 'REDES', caminho: '/Volumes/SOCIAL/REDES', solta: true });
     expect(subpastaDoTexto('Z:\\SOCIAL')).toMatchObject({ solta: true });

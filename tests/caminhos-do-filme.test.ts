@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { caminhoAMao, caminhoDaFicha, caminhosQueValem, lerRegraDosFilmes, pastasDoFilme } from '../src/modelo/caminhosDoFilme';
 import { caminhosDoCard, pastasQueValem } from '../src/modelo/caminhosDoCard';
 
-/* #312: os caminhos do filme (o Projeto e a Saída), pelo cadastro (os da ficha) ou pela regra com os tokens, como o
+/* #312: os caminhos do filme (o Projeto e o Output), pelo cadastro (os da ficha) ou pela regra com os tokens, como o
    tipo de projeto FILME do Padeiro. Servidores inventados. */
 
 const AGORA = new Date(2026, 11, 1);

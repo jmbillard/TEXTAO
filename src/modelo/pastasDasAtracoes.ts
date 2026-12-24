@@ -14,7 +14,8 @@
    - ano_projeto e ano_output: os 4 caracteres a partir do primeiro "20" do campo ('' sem ele).
    "Tudo até" é guloso, como o ".*" do regex (com duas ocorrências, vale a última). Os nomes dos servidores são de
    máquinas de verdade: vêm da configuração (PASTAS_SERVIDOR_VFX e PASTAS_SERVIDOR_PROMO_BER), nunca do código.
-   Sem o servidor, o Windows fica com o que veio no caminho digitado, só com as barras trocadas. Os tokens do caminho
+   Sem ela, o servidor (servidor/cadastros.mjs) é o que as outras atrações mais usam; sem nenhum, o Windows fica com o
+   que veio no caminho digitado, só com as barras trocadas. Os tokens do caminho
    (#244) ficam no valor calculado: o card e a ficha os preenchem na hora de mostrar (tokensDoCaminho.ts). Só sintaxe que o Node apaga (o servidor usa). */
 
 /** Os servidores das pastas (os da configuração; '' sem ele). */
@@ -35,6 +36,11 @@ export const CAMPOS_CALCULADOS: readonly string[] = PASTAS_DAS_ATRACOES.flatMap(
 const texto = (v: unknown) => (v === null || v === undefined || typeof v === 'object' ? '' : String(v).trim());
 /** O servidor como vai no caminho de rede: sem as barras em volta. */
 const servidor = (s: string | undefined) => String(s ?? '').trim().replace(/^[\\/]+|[\\/]+$/g, '');
+
+/** O caminho do Mac no campo do Windows (`\Volumes\VFX\…`): a pasta calculada quando nenhum servidor era conhecido. */
+export const semServidor = (win: unknown) => /^\\{1,2}Volumes\\/i.test(texto(win));
+/** O caminho de rede do Windows, com o servidor de verdade (`\\servidor\VFX\…`). */
+export const comServidor = (win: unknown) => texto(win).startsWith('\\\\') && !semServidor(win);
 
 const comBarraWin = (s: string) => s.replace(/\//g, '\\');
 const comBarraMac = (s: string) => s.replace(/\\/g, '/');

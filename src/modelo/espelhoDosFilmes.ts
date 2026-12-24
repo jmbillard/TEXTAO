@@ -1,4 +1,4 @@
-/* O espelho dos caminhos dos filmes no Teable (#315): o Projeto e a Saída que o PROMeiro grava na tabela dos filmes
+/* O espelho dos caminhos dos filmes no Teable (#315): o Projeto e o Output que o PROMeiro grava na tabela dos filmes
    (#312, servidor/pastas-dos-filmes.mjs) vão também para dois campos de TEXTO da tabela filmes do Teable, que o
    usuário cria à mão. Os campos são ligados pelo nome na Configuração › Filmes e passam pela conferência: o campo
    existe na tabela filmes e é de texto (os de projeto e output de hoje são fórmulas, que não aceitam escrita). Sem os
@@ -11,7 +11,7 @@ export type CampoDoEspelho = 'projeto' | 'saida';
 /** Os dois campos do espelho: a variável da Configuração que guarda o nome e o nome sugerido para criar no Teable. */
 export const CAMPOS_DO_ESPELHO: readonly { id: CampoDoEspelho; variavel: string; rotulo: string; sugerido: string }[] = [
   { id: 'projeto', variavel: 'TEABLE_FILMES_CAMPO_PROJETO', rotulo: 'Projeto', sugerido: 'projeto_promeiro' },
-  { id: 'saida', variavel: 'TEABLE_FILMES_CAMPO_SAIDA', rotulo: 'Saída', sugerido: 'saida_promeiro' },
+  { id: 'saida', variavel: 'TEABLE_FILMES_CAMPO_SAIDA', rotulo: 'Output', sugerido: 'saida_promeiro' },
 ];
 
 /** Os tipos de campo do Teable que aceitam o caminho como texto: o texto de uma linha e o texto longo. */

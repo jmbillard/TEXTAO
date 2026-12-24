@@ -1,5 +1,5 @@
 /* O espelho dos caminhos dos filmes no Teable (#315). Toda vez que a tabela dos filmes do PROMeiro (#312,
-   servidor/pastas-dos-filmes.mjs) grava o Projeto e a Saída de um filme, eles vão também aos dois campos de texto da
+   servidor/pastas-dos-filmes.mjs) grava o Projeto e o Output de um filme, eles vão também aos dois campos de texto da
    tabela filmes do Teable ligados na Configuração › Filmes (as regras em src/modelo/espelhoDosFilmes.ts). O que o
    PROMeiro grava vale; o Teable é espelho: a escrita que falha fica no log e não muda nada no PROMeiro.
    - Sem os campos ligados (ou sem passar na conferência), nada vai ao Teable.
@@ -54,7 +54,7 @@ export function criarEspelhoDosFilmes(db, { campos, escrever, todas, agora = () 
     try {
       const n = await mandar(todas(), c);
       q.marcar.run(chave(c), n, agora().toISOString());
-      console.log(`[filmes] o Projeto e a Saída de ${n} filmes foram espelhados no Teable (#315)`);
+      console.log(`[filmes] o Projeto e o Output de ${n} filmes foram espelhados no Teable (#315)`);
       return n;
     } catch (e) {
       q.tirar.run();

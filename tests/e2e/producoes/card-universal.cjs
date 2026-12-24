@@ -315,7 +315,7 @@ async function oRoteiroUmaVez({ p, painel, secao, nome, capturar }) {
 
 /**
  * #233, o card aberto universal nas Produções, nos dois papéis. A designer (a Lia, Produtora do design) vê as Artes, as
- * Alterações e os Anexos na coluna larga, a ficha e o resto ao lado; o fogo; os três caminhos (as bases, a saída da arte
+ * Alterações e os Anexos na coluna larga, a ficha e o resto ao lado; o fogo; os três caminhos (as bases, o output
  * em destaque e o projeto), sem a troca Windows / Mac, pela atração do cadastro, e sem atração o pedaço que falta
  * tracejado, com "Ligar a atração" (ligada, os caminhos entram); o redator no Roteiro com a bolinha e o balão; o "Ver o
  * roteiro" à vista mesmo com a seção fechada; o card guarda, por pessoa, a seção fechada; o ícone do Trello. O editor
@@ -442,13 +442,13 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
           assert.equal(await secaoDosCaminhos.locator('.cdc-falta, .cdc-linha, .vazio-a-mao').count(), 0, `${nome}: sem lacuna e sem caminho pela metade`);
           assert.doesNotMatch(await secaoDosCaminhos.innerText(), /Ligue a atração|sem caminhos|categoria|arte-ficticia/i, `${nome}: sem frase e sem exemplo`);
           assert.ok(await secaoDosCaminhos.locator('.cdc-caminho[data-vazio] .copiar-caminho-icone').evaluateAll((l) => l.length === 3 && l.every((b) => b.disabled)), `${nome}: o copiar travado no campo vazio`);
-          for (const campo of ['Bases · EDIT RJ', 'Saída da arte', 'Projeto']) assert.equal(await secaoDosCaminhos.getByRole('combobox', { name: `O caminho: ${campo}` }).inputValue(), '', `${campo}: o campo aberto, vazio`);
+          for (const campo of ['Bases · EDIT RJ', 'Output', 'Projeto']) assert.equal(await secaoDosCaminhos.getByRole('combobox', { name: `O caminho: ${campo}` }).inputValue(), '', `${campo}: o campo aberto, vazio`);
           await capturarOCard(p, `${n++}-sem-atracao-${nome}`);
           // #300: o convite sem a frase de explicação, só o botão
           assert.equal((await painel.locator('.cu-convite').innerText()).trim(), 'Ligar a atração', 'o convite sem texto explicativo');
           // #294: digitar direto no campo, com o autocompletar: o começo conhecido pelo que se digita, o Tab aceita e as
           // pastas seguintes já se oferecem; nada se preenche sozinho
-          const campoDaSaida = secaoDosCaminhos.getByRole('combobox', { name: 'O caminho: Saída da arte' });
+          const campoDaSaida = secaoDosCaminhos.getByRole('combobox', { name: 'O caminho: Output' });
           await campoDaSaida.click();
           assert.equal(await campoDaSaida.getAttribute('aria-expanded'), 'false', 'o campo vazio não abre a lista sozinho');
           await campoDaSaida.pressSequentially('ar');

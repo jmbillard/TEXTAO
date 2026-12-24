@@ -37,7 +37,7 @@ export interface ProducaoDoRoteiro {
   /** a Produção que chegou do servidor (a resposta, a nota): a lida e as Artes do card passam a ser as dela */
   setLida: (l: Lida | null) => void;
   semProducao: CardSemProducao | null;
-  /** os caminhos que o Padeiro registrou para as Produções do roteiro (#228): o projeto e a saída de verdade */
+  /** os caminhos que o Padeiro registrou para as Produções do roteiro (#228): o projeto e o output de verdade */
   registrados: { praca: string; caminhos: CaminhosRegistrados }[];
   comServidor: boolean;
 }
@@ -361,7 +361,7 @@ function ArtesDoCardNaRevisao({ producao, recolhida, alternar, doTexto, avisos, 
 
 /**
  * Os caminhos do roteiro (#248), no cartão que recolhe, como as outras seções da lateral: os que o Padeiro registrou
- * para as Produções do roteiro (#228, `CaminhosDaArte`: o projeto e a saída de verdade, com a praça quando há mais de
+ * para as Produções do roteiro (#228, `CaminhosDaArte`: o projeto e o output de verdade, com a praça quando há mais de
  * uma); sem eles, os três do card aberto (`CaminhosDoCard`), pela atração da Produção ou, sem ela, pela da claquete, com
  * o projeto só para quem é da arte. O ajuste à mão do card (#249) vale aqui também, só para ler (edita-se no card).
  */

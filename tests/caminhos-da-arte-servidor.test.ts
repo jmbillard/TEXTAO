@@ -9,7 +9,7 @@ import { TEABLE_FALSO, teableFalso } from './fixtures/teable-falso.mjs';
 import { criarTrello } from '../servidor/trello.mjs';
 
 /* Os caminhos da arte (#202) pela API: a Produção ligada ao registro do projeto do Padeiro (a tabela `projetos`, #144)
-   pelo card. A Pauta (Semana e Dia) e o card aberto de Produções trazem a pasta de saída e o projeto, em Windows e Mac,
+   pelo card. A Pauta (Semana e Dia) e o card aberto de Produções trazem o output e o projeto, em Windows e Mac,
    do registro mais novo de cada caminho; sem projeto, nada. O Teable e o Trello são de mentira; servidores, volumes,
    pastas, cards e e-mails inventados. */
 
@@ -30,9 +30,9 @@ const naPauta = (id: string, claquete: string) =>
 /** O registro do projeto como o projeto do Padeiro grava (linhaDoProjeto). */
 const projeto = (id: string, fields: Record<string, unknown>) => registro(id, { atracao: 'FESTA DA VILA', tipo: 'SHOWS', designer_login: 'ana.souza', momento: 'criado', versao: '2.0', ...fields });
 const projetos = () => [
-  // o primeiro, criado no Windows, com a pasta de saída
+  // o primeiro, criado no Windows, com o output
   projeto('recPj1', { card_ID: card(1), aep: '\\\\servidor-falso\\ARTE\\SHOWS\\FESTA DA VILA\\01_PROJETOS\\FESTA DA VILA V1.aep', output: '\\\\servidor-falso\\SAIDA\\SHOWS\\FESTA DA VILA', data: ha(3) }),
-  // o mais novo, aberto no Mac (sem a pasta de saída, com o volume montado de novo)
+  // o mais novo, aberto no Mac (sem o output, com o volume montado de novo)
   projeto('recPj2', { card_ID: card(1), aep: '/Volumes/ARTE-1/SHOWS/FESTA DA VILA/01_PROJETOS/FESTA DA VILA V2.aep', momento: 'aberto', data: ha(1) }),
   // de outro card que não é Produção
   projeto('recPj3', { card_ID: card(9), aep: '\\\\servidor-falso\\ARTE\\OUTRA\\OUTRA.aep', data: ha(1) }),
@@ -76,7 +76,7 @@ type Producao = { id: string; caminhos?: unknown };
 type Linha = { id: string; producoes?: Producao[] };
 
 describe('os caminhos da arte (#202)', () => {
-  it('na Pauta (Semana e Dia): a Produção com projeto do Padeiro traz a pasta de saída e o projeto, pelo card; a sem projeto, nada', async () => {
+  it('na Pauta (Semana e Dia): a Produção com projeto do Padeiro traz o output e o projeto, pelo card; a sem projeto, nada', async () => {
     const { ler, idDe } = await preparado();
     for (const caminho of [`/api/pauta/dia?dia=${HOJE}`, `/api/pauta/semana?inicio=${HOJE}`]) {
       const { linhas } = (await ler(caminho)) as { linhas: Linha[] };

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { agruparPorDia, artesParaMostrar, claqueteParaMostrar, filaVisivel, pedeRevisao, pendentes, proximoParaRevisar } from '../src/ui/fila';
+import type { CriterioDaAgenda } from '../src/ui/fila';
 import { herdarTipos, manterAsDuas, substituirVersao } from '../src/modelo/versoes';
 import { corrigirLiberacao, letraEVersaoDoRoteiro, marcaDaLetraEVersao, proximaLetraEVersao, versaoDoRoteiro } from '../src/modelo/letraEVersao';
 import { dataDaClaquete } from '../src/modelo/vocabularios';
@@ -529,6 +530,20 @@ describe('No Trello: a semana de agenda', () => {
       expect(s.semData.map((c) => c.r.id)).toEqual(['vt']);
       expect(s.dias.flatMap((d) => d.cards).map((c) => c.r.id)).not.toContain('vt');
     }
+  });
+
+  it('por exibição, o sem data não aparece; aparece por entrada, por entrega e na busca', async () => {
+    const { montarSemana, semDataAVista } = await import('../src/ui/fila');
+    const lista = [enviado('vt', '', 'VT EVENTO'), enviado('chef', '2026-11-24')];
+    const aVista = (criterio: CriterioDaAgenda, buscando = false) => semDataAVista(montarSemana(lista, {}, agora, 0, criterio), criterio, buscando);
+    expect(aVista('exibicao').semData).toEqual([]);
+    expect(aVista('exibicao').total).toBe(1);
+    // o card continua à mão: o mesmo, sem data de exibição, aparece na entrada (no dia do envio)
+    expect(aVista('entrada').dias.flatMap((d) => d.cards).map((c) => c.r.id)).toContain('vt');
+    expect(aVista('entrega').semData.map((c) => c.r.id)).toEqual(['vt']);
+    expect(aVista('exibicao', true).semData.map((c) => c.r.id)).toEqual(['vt']);
+    // o card aberto que perdeu a data continua na faixa até fechar
+    expect(semDataAVista(montarSemana(lista, {}, agora), 'exibicao', false, 'vt').semData.map((c) => c.r.id)).toEqual(['vt']);
   });
 
   it('a etapa sai das etiquetas do andamento: caiu vence tudo; finalizado ou entregue é entregue', async () => {

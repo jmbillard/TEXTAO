@@ -11,7 +11,7 @@ import { criarTrello } from '../servidor/trello.mjs';
 import { criarCadastros } from '../servidor/cadastros.mjs';
 import { darPapel } from './fixtures/papeis';
 
-/* #315: o espelho do Projeto e da Saída de cada filme (a tabela dos filmes do PROMeiro, #312) em dois campos de texto
+/* #315: o espelho do Projeto e do Output de cada filme (a tabela dos filmes do PROMeiro, #312) em dois campos de texto
    da tabela filmes do Teable, ligados pelo nome na Configuração › Filmes. Só o Teable de mentira: filmes, servidores e
    campos inventados. */
 
