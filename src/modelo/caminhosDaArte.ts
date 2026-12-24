@@ -75,12 +75,24 @@ export function servidoresMaisUsados(atracoes: readonly (readonly string[])[]): 
 }
 
 /**
+ * As redes conhecidas (`\\\\servidor\\volume`), uma por volume, para trocar o `/Volumes/…` no Windows: o servidor que mais
+ * atrações usam. No empate, o volume fica fora e o caminho fica como está. Os `outros` caminhos conhecidos só valem no
+ * volume que nenhuma atração usa.
+ * @param atracoes os caminhos de cada atração
+ */
+export function redesConhecidas(atracoes: readonly (readonly string[])[], outros: readonly string[] = []): string[] {
+  const usados = { ...servidoresMaisUsados(outros.map((c) => [c])), ...servidoresMaisUsados(atracoes) };
+  return Object.entries(usados).flatMap(([volume, { servidor, empate }]) => (empate ? [] : [`\\\\${servidor}\\${volume}`]));
+}
+
+/**
  * O caminho nos dois sistemas. O de rede dá os dois; o do Mac dá o do Windows quando o servidor do volume é conhecido;
  * a letra do disco e o caminho local ficam só no jeito que vieram. null sem caminho.
  * @param servidores { volume em minúsculas: servidor } (servidoresDosCaminhos)
  */
 export function nosDoisSistemas(caminho: string, servidores: Record<string, string> = {}): NosDoisSistemas | null {
-  const p = semBarraNoFim(comBarras(caminho));
+  // o `//Volumes/…` é o caminho do Mac torto
+  const p = semBarraNoFim(comBarras(caminho)).replace(/^\/\/volumes\//i, '/Volumes/');
   if (!p) return null;
   const rede = REDE.exec(p);
   if (rede) return { win: doWindows(rede[1], rede[2], rede[3] ?? ''), mac: `/Volumes/${rede[2]}${rede[3] ?? ''}` };

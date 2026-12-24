@@ -379,12 +379,13 @@ export function CaminhosDaRevisao({ producao, praca, claquete, recolhida, altern
   }
   const pastas = lida ? (lida.pastas ?? null) : (semProducao?.pastas ?? null);
   const raizes = lida?.raizes ?? semProducao?.raizes;
+  const caminhosDeRede = lida?.caminhosDeRede ?? semProducao?.caminhosDeRede;
   if (!raizes) return null;
   const daArte = funcaoDeQuemUsa() === 'designer';
   const atracao = lida ? (lida.card?.atracao ?? '') : (semProducao?.atracao ?? '');
   return (
     <CartaoQueRecolhe n={daArte ? 3 : 2} palavras={['caminho', 'caminhos']} rotulo="Caminhos" className="caminhos-da-revisao" bloco recolhida={recolhida} alternar={alternar}>
-      <CaminhosDoCard praca={lida?.card?.praca || praca} atracao={atracao} claquete={lida?.card?.claquete || claquete} categoria={lida ? lida.categoria : semProducao?.categoria} pastas={pastas} raizes={raizes} projeto={daArte} ajuste={lida?.ajusteDosCaminhos ?? null} />
+      <CaminhosDoCard praca={lida?.card?.praca || praca} atracao={atracao} claquete={lida?.card?.claquete || claquete} categoria={lida ? lida.categoria : semProducao?.categoria} pastas={pastas} raizes={raizes} projeto={daArte} ajuste={lida?.ajusteDosCaminhos ?? null} caminhosDeRede={caminhosDeRede} />
     </CartaoQueRecolhe>
   );
 }

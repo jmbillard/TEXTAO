@@ -775,6 +775,8 @@ export interface Cadastros {
   teableEditores?: string;
   /** as pastas dos projetos que o Padeiro registrou (#244): as referências do autocompletar dos caminhos */
   pastasDoPadeiro?: string[];
+  /** as redes conhecidas (`redesConhecidas`), para o `/Volumes/…` no Windows */
+  caminhosDeRede?: string[];
 }
 /** Um editor que a coordenação escreveu na pauta e não está nos Cadastros (#132), pendente de um administrador. */
 export interface NomeNovoDaPauta {
@@ -1352,7 +1354,7 @@ export const lerTodasAsExibicoes = (filme: string) => pedir<{ exibicoes: Exibica
 /* Editar o filme pela ficha (#216): o filme do cadastro com o histórico, o cadastro inteiro (a busca do filme da
    exibição), a mudança do título, do ano e do título original, a troca do pôster (e o desfazer) e o filme da exibição. */
 const doFilme = (id: string) => `/api/filmes/cadastro/${encodeURIComponent(id)}`;
-export const lerFichaDoFilme = (id: string) => pedir<{ filme: FilmeDoCadastro; historico: MudancaDoFilme[] }>(doFilme(id));
+export const lerFichaDoFilme = (id: string) => pedir<{ filme: FilmeDoCadastro; historico: MudancaDoFilme[]; caminhosDeRede?: string[] }>(doFilme(id));
 export const lerCadastroDosFilmes = () => pedir<FilmeNaBusca[]>('/api/filmes/cadastro');
 export const mudarOFilmeDoCadastro = (id: string, campos: Partial<Record<CampoDoFilme, string | number | null>>) =>
   pedir<{ filme: FilmeDoCadastro; antes: Partial<Record<CampoDoFilme, string | number | null>>; pastas?: PastasDaFicha }>(doFilme(id), { method: 'PATCH', body: JSON.stringify(campos) });
@@ -2131,6 +2133,8 @@ export interface ProducaoAberta extends LinhaDoTempo {
   /** #233: as pastas da atração no cadastro (null sem atração) e as raízes, para o caminho sem atração */
   pastas?: PastasDaAtracao | null;
   raizes?: PastasDaAtracao;
+  /** as redes conhecidas (`redesConhecidas`), para o `/Volumes/…` no Windows */
+  caminhosDeRede?: string[];
   /** #260: a categoria da atração no cadastro (o {categoria} das bases); '' sem ela */
   categoria?: string;
   /** #249: os caminhos ajustados à mão neste card (valem sobre os da atração); null sem ajuste */
@@ -2226,6 +2230,8 @@ export interface CardSemProducao {
   /** #260: a categoria da atração no cadastro; '' sem ela */
   categoria?: string;
   raizes: PastasDaAtracao;
+  /** as redes conhecidas (`redesConhecidas`), para o `/Volumes/…` no Windows */
+  caminhosDeRede?: string[];
   pessoas: { nome: string; email: string; papel: string }[];
 }
 export const lerCardSemProducao = (roteiro: string) => pedir<CardSemProducao>(`/api/roteiros/${encodeURIComponent(roteiro)}/card`);
@@ -2264,6 +2270,8 @@ export interface LeituraDoHoje {
   /** #402: os designers com o e-mail (a cor das bolinhas, a mesma das Produções) */
   pessoas?: { nome: string; email: string }[];
   raizes: PastasDaAtracao;
+  /** as redes conhecidas (`redesConhecidas`), para o `/Volumes/…` no Windows */
+  caminhosDeRede?: string[];
   /** a marca "mudou" (#271): os cards dos blocos que outra pessoa mudou depois da última vez que você os abriu */
   mudou?: string[];
   /** os do Produtor do design (#274), para quem atribui arte e cuida da escala da arte: o Panorama da equipe inteira,

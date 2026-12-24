@@ -227,9 +227,9 @@ const casa = (c: CardDaProducao, termo: string) => !termo.trim() || bateNoCardDa
 /** O copiar do output do card no item (#272: a arte pronta do Editor, que pega
     as artes dali para importar), o mesmo dos caminhos do card aberto (o `BotaoDeCopiar` só ícone); sem o output inteiro
     (sem atração, sem a pasta), não aparece. */
-function CopiarASaida({ c, extras, raizes }: { c: CardDaProducao; extras?: ExtrasDoCardNoHoje; raizes: LeituraDoHoje['raizes'] }) {
+function CopiarASaida({ c, extras, raizes, caminhosDeRede }: { c: CardDaProducao; extras?: ExtrasDoCardNoHoje; raizes: LeituraDoHoje['raizes']; caminhosDeRede: LeituraDoHoje['caminhosDeRede'] }) {
   const tipo = extras?.categoria || categoriaDaAtracao(c.atracao);
-  const caminho = caminhosDoCard({ claquete: c.claquete, pastas: pastasQueValem({ atracao: c.atracao, pastas: extras?.pastas }), raizes, sistema: SISTEMA_DE_QUEM_VE, contexto: { atracao: c.atracao, tipo, praca: c.praca }, ajuste: extras?.ajusteDosCaminhos ?? null }).saida;
+  const caminho = caminhosDoCard({ claquete: c.claquete, pastas: pastasQueValem({ atracao: c.atracao, pastas: extras?.pastas }), raizes, sistema: SISTEMA_DE_QUEM_VE, contexto: { atracao: c.atracao, tipo, praca: c.praca }, ajuste: extras?.ajusteDosCaminhos ?? null, caminhosDeRede }).saida;
   if (!caminho.completo || !caminho.texto) return null;
   return <BotaoDeCopiar icone texto={caminho.texto} rotulo="Copiar o output" descricao={`Copiar o output: ${caminho.texto}`} />;
 }
@@ -977,7 +977,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
             {dia && <span className="hoje-dia">{dia.de === 'pauta' ? `na pauta ${diaEscrito(dia.dia, hoje)}` : `vai ao ar ${diaEscrito(dia.dia, hoje)}`}</span>}
           </>
         ),
-        antesDosBotoes: lido && c.etapa === 'entregue' && <CopiarASaida c={c} extras={extras[c.id]} raizes={lido.raizes} />,
+        antesDosBotoes: lido && c.etapa === 'entregue' && <CopiarASaida c={c} extras={extras[c.id]} raizes={lido.raizes} caminhosDeRede={lido.caminhosDeRede} />,
       }}
     />
   );

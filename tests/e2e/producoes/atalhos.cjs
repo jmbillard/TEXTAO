@@ -37,7 +37,10 @@ module.exports = {
   // o ligar uma atração do card (#351)
   ligar: (c, F) => F.oLigarDaAtracao(c.navegador, c.url, c.db, c.api),
   // os caminhos do card editáveis (#249)
-  caminhos: (c, F) => F.osCaminhosEditaveis(c.navegador, c.url, c.db),
+  caminhos: async (c, F) => {
+    await F.osCaminhosEditaveis(c.navegador, c.url, c.db);
+    await F.oCaminhoNoSistema(c.navegador, c.url, c.db);
+  },
   // a conversa do card (#246)
   conversa: (c, F) => F.aConversa(c.navegador, c.url, c.db, c.api, c.chamadasAoTrello),
   // a linha do tempo do card aberto (#295), com as capturas em FOTOS_295 (com ANTES=1, só elas)

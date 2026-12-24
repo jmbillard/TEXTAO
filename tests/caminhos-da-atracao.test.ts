@@ -40,7 +40,7 @@ async function montar(sistema: 'win' | 'mac', props: Record<string, unknown> = {
   vi.resetModules();
   const { CaminhosDaAtracao } = await import('../src/ui/CaminhosDaArte');
   const desenhar = (mais: Record<string, unknown> = {}) =>
-    act(async () => raiz.render(createElement(CaminhosDaAtracao, { pastas: { projeto: SEM_SERVIDOR, saida: '/Volumes/ENTREGA/SAIDA/GALA' }, conhecidos: DAS_OUTRAS, contexto, ...props, ...mais })));
+    act(async () => raiz.render(createElement(CaminhosDaAtracao, { pastas: { projeto: SEM_SERVIDOR, saida: '/Volumes/ENTREGA/SAIDA/GALA' }, conhecidos: DAS_OUTRAS, caminhosDeRede: DAS_OUTRAS, contexto, ...props, ...mais })));
   await desenhar();
   return desenhar;
 }
@@ -77,6 +77,12 @@ describe('os Caminhos da ficha da atração', () => {
       act(() => raiz.unmount());
       raiz = createRoot(caixa);
     }
+  });
+
+  it('o servidor é o das redes que o card também usa, não o voto dos caminhos das sugestões', async () => {
+    const dividido = ['\\\\outro-srv\\COFRE\\A', '\\\\outro-srv\\COFRE\\B', ...DAS_OUTRAS];
+    await montar('win', { conhecidos: dividido, caminhosDeRede: ['\\\\srv-ficticio\\COFRE'] });
+    expect(texto('projeto')).toBe(NO_WINDOWS);
   });
 
   it('o lápis: Enter grava, Esc desiste, e abrir e fechar sem mudar não grava', async () => {
