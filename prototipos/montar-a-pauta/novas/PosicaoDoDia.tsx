@@ -1,0 +1,427 @@
+/* Uma posição do dia no Montar a pauta: o bloco do editor da Pauta (o retrato, o nome com a ilha embaixo, o horário com
+   o relógio na ponta direita), com os campos para escrever, e as claquetes num card cada uma, o mesmo desenho da coluna
+   ao lado: o que tem cara de card se arrasta. As infos moram dentro do card da claquete delas; os avisos, embaixo. */
+import { useContext, useRef, useState } from 'react';
+import { pecaNova } from '../../base/PecaNova';
+import { horarioEntendido, horarioNoPadrao, infoNoPadrao, iniciais, lerDemanda, lerHorario, nomeComparavel, situacaoNoDia } from '../../base/montar';
+import type { PosicaoDaEscala, SituacaoNoDia, TurnoDaEscala } from '../../../src/modelo/escala';
+import type { Ilha } from '../../../src/modelo/ilhas';
+import { CampoDaIlha } from '../../../src/ui/CampoDaIlha';
+import { Alca, EscolherDestino, motivoEscrito, SoParaLer, TravaDaClaquete, useForaDaBusca, type Arraste, type Destino } from '../../../src/ui/ColunaDaPauta';
+import { Icone } from '../../../src/ui/icones';
+import { BotaoDeIncluir } from '../../../src/ui/pecas';
+import { DIAS_DA_SEMANA, partes, RetratoDaPauta } from '../../../src/ui/pecasDaPauta';
+import './posicaoDoDia.css';
+
+/** Onde o foco vai depois de desenhar: um campo de uma posição (e, nas infos e nos avisos, a linha). */
+export type Foco = { posicao: string; campo: 'editor' | 'ilha' | 'horario' | 'demanda' | 'aviso'; demanda?: string; aviso?: string; fim?: boolean } | null;
+type Demanda = PosicaoDaEscala['demandas'][number];
+
+const novoId = (prefixo: string) => `${prefixo}-${crypto.randomUUID?.() ?? Math.random().toString(36).slice(2)}`;
+const infoVazia = () => ({ id: novoId('d'), texto: '' });
+const avisoVazio = () => ({ id: novoId('a'), texto: '' });
+const ehClaquete = (texto: string, dia: string) => lerDemanda(texto, dia).tipo === 'claquete';
+const minutosEscritos = (min: number) => `${Math.floor(min / 60)}h${min % 60 ? String(min % 60).padStart(2, '0') : ''}`;
+const nomeDoTurno = (turnos: readonly TurnoDaEscala[], id: string) => turnos.find((t) => t.id === id)?.nome.toLowerCase() ?? id;
+const textoDaSituacao = (s: SituacaoNoDia, turnos: readonly TurnoDaEscala[]) => (s.tipo === 'livre' ? 'livre' : `já na ${s.turnos.map((t) => nomeDoTurno(turnos, t)).join(' e na ')}`);
+
+interface PropsDaCelula {
+  p: PosicaoDaEscala;
+  dia: string;
+  posicoes: PosicaoDaEscala[];
+  turnos: readonly TurnoDaEscala[];
+  editores: readonly string[];
+  ilhas: readonly Ilha[];
+  costume: Readonly<Record<string, string>>;
+  mudar: (f: (p: PosicaoDaEscala) => PosicaoDaEscala) => void;
+  tirar: () => void;
+  focar: (f: Foco) => void;
+  /** o motivo de cada demanda que o Distribuir pôs (#151), pela posição e pelo id ("posicao|id") */
+  motivos: ReadonlyMap<string, string>;
+  /** a claquete que acabou de chegar (#199): o sopro do laranja */
+  chegou: string | null;
+  /** a pauta (as claquetes e os avisos) e a escala (o editor, a ilha, o horário e tirar a posição), #373 */
+  pode: { pauta: boolean; escala: boolean };
+  /** o arrastar (#126): quem arrasta, onde está, e o "Mover para…" das demandas (#163: em qualquer largura) */
+  arraste: Arraste & { destinos: readonly Destino[]; mover: (id: string, destino: string) => void };
+}
+
+/** Uma posição: o editor, o horário e as demandas, cada campo com o que o PROMeiro entendeu embaixo. */
+export const PosicaoDoDia = pecaNova('posição do dia', function PosicaoDoDia({ p, dia, posicoes, turnos, editores, ilhas, costume, mudar, tirar, focar, motivos, chegou, pode, arraste }: PropsDaCelula) {
+  const trava = useContext(TravaDaClaquete);
+  // a claquete de cada demanda (a info é da claquete de cima, #199), para travar as infos da de outra praça (#212)
+  const travadas = new Map<string, string | null>();
+  let travaDeCima: string | null = null;
+  for (const d of p.demandas) {
+    if (ehClaquete(d.texto, dia)) travaDeCima = trava(d.texto);
+    travadas.set(d.id, travaDeCima);
+  }
+  const travaDaPosicao = p.demandas.map((d) => (ehClaquete(d.texto, dia) ? travadas.get(d.id) : null)).find(Boolean) ?? null;
+  const horario = lerHorario(p.horario);
+  const situacao = p.editor.trim() ? situacaoNoDia(p.editor, posicoes, p.id) : null;
+  const naLista = !p.editor.trim() || editores.some((e) => nomeComparavel(e) === nomeComparavel(p.editor));
+  const linha = (id: string, texto: string) => mudar((x) => ({ ...x, demandas: x.demandas.map((d) => (d.id === id ? { ...d, texto } : d)) }));
+
+  /** As infos da posição (#199): as demandas que não são claquete; as setas andam só entre elas. */
+  const infoAntes = (i: number) => p.demandas.slice(0, i).map((d, j) => [d, j] as const).filter(([d]) => !ehClaquete(d.texto, dia)).at(-1)?.[0];
+  const infoDepois = (i: number) => p.demandas.slice(i + 1).find((d) => !ehClaquete(d.texto, dia));
+  /** Abre uma info nova logo depois da claquete `i` e das infos que ela já tem. */
+  const novaInfo = (i: number) => {
+    const nova = infoVazia();
+    mudar((x) => {
+      let j = i + 1;
+      while (j < x.demandas.length && !ehClaquete(x.demandas[j].texto, dia)) j++;
+      return { ...x, demandas: [...x.demandas.slice(0, j), nova, ...x.demandas.slice(j)] };
+    });
+    focar({ posicao: p.id, campo: 'demanda', demanda: nova.id });
+  };
+  const teclaNaInfo = (e: React.KeyboardEvent<HTMLTextAreaElement>, i: number) => {
+    const d = p.demandas[i];
+    if (e.key === 'Enter') {
+      // Enter abre outra info logo abaixo (a de agora vai para o padrão)
+      e.preventDefault();
+      const nova = infoVazia();
+      mudar((x) => {
+        const ds = x.demandas.map((y) => (y.id === d.id ? { ...y, texto: infoNoPadrao(y.texto) } : y));
+        return { ...x, demandas: [...ds.slice(0, i + 1), nova, ...ds.slice(i + 1)] };
+      });
+      focar({ posicao: p.id, campo: 'demanda', demanda: nova.id });
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      const antes = infoAntes(i);
+      focar(antes ? { posicao: p.id, campo: 'demanda', demanda: antes.id } : { posicao: p.id, campo: 'horario' });
+    } else if (e.key === 'ArrowDown' && (infoDepois(i) || p.avisos.length)) {
+      e.preventDefault();
+      const depois = infoDepois(i);
+      focar(depois ? { posicao: p.id, campo: 'demanda', demanda: depois.id } : { posicao: p.id, campo: 'aviso', aviso: p.avisos[0].id });
+    } else if (e.key === 'Backspace' && !e.currentTarget.value) {
+      // Backspace na info vazia a apaga; o foco vai à info de cima (ou à de baixo)
+      e.preventDefault();
+      const vai = infoAntes(i) ?? infoDepois(i);
+      mudar((x) => ({ ...x, demandas: x.demandas.filter((y) => y.id !== d.id) }));
+      if (vai) focar({ posicao: p.id, campo: 'demanda', demanda: vai.id });
+    }
+  };
+
+  /** Os avisos da posição (#125): Enter cria outro, as setas andam (de cima, as demandas), Backspace na vazia apaga. */
+  const textoDoAviso = (id: string, texto: string) => mudar((x) => ({ ...x, avisos: x.avisos.map((a) => (a.id === id ? { ...a, texto } : a)) }));
+  const novoAviso = (depois = p.avisos.length - 1) => {
+    const novo = avisoVazio();
+    mudar((x) => ({ ...x, avisos: [...x.avisos.slice(0, depois + 1), novo, ...x.avisos.slice(depois + 1)] }));
+    focar({ posicao: p.id, campo: 'aviso', aviso: novo.id });
+  };
+  const teclaNoAviso = (e: React.KeyboardEvent<HTMLTextAreaElement>, i: number) => {
+    const a = p.avisos[i];
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      novoAviso(i);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      const ultimaInfo = infoAntes(p.demandas.length);
+      focar(i > 0 ? { posicao: p.id, campo: 'aviso', aviso: p.avisos[i - 1].id } : ultimaInfo ? { posicao: p.id, campo: 'demanda', demanda: ultimaInfo.id } : { posicao: p.id, campo: 'horario' });
+    } else if (e.key === 'ArrowDown' && i < p.avisos.length - 1) {
+      e.preventDefault();
+      focar({ posicao: p.id, campo: 'aviso', aviso: p.avisos[i + 1].id });
+    } else if (e.key === 'Backspace' && !e.currentTarget.value) {
+      // a vazia sai; o foco vai ao aviso de cima (ou ao de baixo; sem nenhum, à última demanda)
+      e.preventDefault();
+      const vai = p.avisos[i - 1] ?? p.avisos[i + 1];
+      mudar((x) => ({ ...x, avisos: x.avisos.filter((y) => y.id !== a.id) }));
+      const ultimaInfo = infoAntes(p.demandas.length);
+      focar(vai ? { posicao: p.id, campo: 'aviso', aviso: vai.id } : ultimaInfo ? { posicao: p.id, campo: 'demanda', demanda: ultimaInfo.id } : { posicao: p.id, campo: 'horario' });
+    }
+  };
+  /** As claquetes, cada uma com as infos dela; a info sem claquete em cima (de um rascunho antigo) abre um grupo só dela. */
+  const grupos: { claquete: [Demanda, number] | null; infos: [Demanda, number][] }[] = [];
+  p.demandas.forEach((d, i) => {
+    if (ehClaquete(d.texto, dia)) grupos.push({ claquete: [d, i], infos: [] });
+    else if (grupos.length) grupos[grupos.length - 1].infos.push([d, i]);
+    else grupos.push({ claquete: null, infos: [[d, i]] });
+  });
+  const chegando = arraste.arrastado && arraste.arrastado.tipo !== 'pessoa';
+  const sobreAqui = arraste.sobre.split(':')[1] === p.id && /^(posicao|demanda):/.test(arraste.sobre);
+  const semDono = !p.editor.trim();
+
+  return (
+    <div className="pr-posicao" data-recebe={sobreAqui ? 'sobre' : undefined} data-solta={`posicao:${p.id}`}>
+      <RetratoDaPauta nome={p.editor.trim()} />
+      <div className="pr-posicao-quem">
+        <CampoDoEditor p={p} posicoes={posicoes} turnos={turnos} editores={editores} soLer={!pode.escala} mudar={(editor) => mudar(({ vaga, ...x }) => (editor.trim() ? { ...x, editor } : { ...x, editor, ...(vaga ? { vaga } : {}) }))} depois={() => focar({ posicao: p.id, campo: 'ilha' })} />
+        <CampoDaIlha p={p} posicoes={posicoes} turnos={turnos} ilhas={ilhas} costume={costume} mudar={(ilha) => mudar((x) => ({ ...x, ilha }))} depois={() => focar({ posicao: p.id, campo: 'horario' })} antes={() => focar({ posicao: p.id, campo: 'editor' })} soLer={!pode.escala} />
+        {(situacao?.tipo === 'escalado' || !naLista || (p.vaga && semDono)) && (
+          <div className="montar-sob">
+            {situacao?.tipo === 'escalado' && <span className="montar-alerta">{textoDaSituacao(situacao, turnos)}</span>}
+            {!naLista && <span className="montar-tag" title="Não está nos Cadastros: fica pendente, para um administrador cadastrar ou ligar a quem já existe">nome novo</span>}
+            {p.vaga && semDono && (
+              <span className="montar-vaga">
+                <b>vaga</b> · {p.vaga}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+      <div className="pr-posicao-hora">
+        <label className="pr-horario">
+          <Icone nome="relogio" tam={14} />
+          <input
+            className="montar-in hora"
+            data-posicao={p.id}
+            data-campo="horario"
+            value={p.horario}
+            placeholder="horário"
+            spellCheck={false}
+            autoComplete="off"
+            aria-label="Horário"
+            readOnly={!pode.escala}
+            size={Math.max(7, p.horario.length)}
+            onChange={(e) => mudar((x) => ({ ...x, horario: e.target.value }))}
+            onBlur={(e) => pode.escala && horarioNoPadrao(e.target.value) !== e.target.value && mudar((x) => ({ ...x, horario: horarioNoPadrao(x.horario) }))}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === 'ArrowDown') {
+                e.preventDefault();
+                const primeira = infoDepois(-1);
+                if (primeira) focar({ posicao: p.id, campo: 'demanda', demanda: primeira.id });
+                else if (p.avisos.length) focar({ posicao: p.id, campo: 'aviso', aviso: p.avisos[0].id });
+              } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                focar({ posicao: p.id, campo: 'ilha' });
+              }
+            }}
+          />
+        </label>
+        {horario &&
+          (horarioEntendido(horario) ? (
+            <span className="pr-posicao-leitura">
+              {minutosEscritos(horario.minutos)}
+              {horario.viraODia && ' · vira o dia'}
+              {horario.padrao !== p.horario.trim() && (
+                <>
+                  {' · grava '}
+                  <b>{horario.padrao}</b>
+                </>
+              )}
+            </span>
+          ) : (
+            <span className="montar-alerta">{horario.erro}</span>
+          ))}
+      </div>
+      <ul className="pr-mexidas" aria-label="Claquetes">
+        {grupos.map(({ claquete, infos }) => {
+          const linhas = infos.map(([d, i]) => <LinhaDaInfo key={d.id} posicao={p.id} id={d.id} texto={d.texto} travada={!!travadas.get(d.id)} mudar={(t) => linha(d.id, t)} tecla={(e) => teclaNaInfo(e, i)} arraste={arraste} />);
+          if (!claquete) return <li key={infos[0][0].id} className="pr-mexe">{linhas}</li>;
+          const [d, i] = claquete;
+          return (
+            <CardDaClaquete key={d.id} posicao={p.id} id={d.id} texto={d.texto} dia={dia} motivo={motivos.get(`${p.id}|${d.id}`)} travada={travadas.get(d.id) ?? null} chegou={chegou === d.id} maisInfo={() => novaInfo(i)} arraste={arraste}>
+              {linhas}
+            </CardDaClaquete>
+          );
+        })}
+        {!p.demandas.length && <li className="pr-solte">{chegando ? 'solte aqui' : pode.pauta ? 'arraste uma claquete para cá' : 'sem claquete'}</li>}
+      </ul>
+      {p.avisos.length > 0 && (
+        <ul className="pr-avisos" aria-label="Avisos">
+          {p.avisos.map((a, i) => (
+            <li key={a.id}>
+              <span aria-hidden="true">⚑</span>
+              <textarea className="pr-escreve" rows={1} data-posicao={p.id} data-campo="aviso" data-aviso={a.id} value={a.texto} placeholder="aviso para o editor, Enter" aria-label="Aviso" maxLength={200} readOnly={!pode.pauta} onChange={(e) => textoDoAviso(a.id, e.target.value)} onKeyDown={pode.pauta ? (e) => teclaNoAviso(e, i) : undefined} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="pr-posicao-acoes">
+        {pode.pauta && <BotaoDeIncluir onClick={() => novoAviso()}>+ aviso</BotaoDeIncluir>}
+        {/* a posição com claquete de outra praça (#212) não sai: tirar levaria a claquete junto */}
+        {pode.escala && (
+          <button type="button" tabIndex={-1} className="botao-icone pequeno" title={travaDaPosicao ? `Tem claquete de outra praça. ${motivoEscrito(travaDaPosicao)}.` : 'Tirar esta posição'} aria-label="Tirar esta posição" disabled={!!travaDaPosicao} onClick={tirar}>
+            <Icone nome="lixo" tam={14} />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+});
+
+/** A claquete da posição, num card: o nome com o código das versões, o "+ info", o "Mover para…" e as infos dela embaixo. */
+function CardDaClaquete({ posicao, id, texto, dia, motivo, travada, chegou, maisInfo, arraste, children }: { posicao: string; id: string; texto: string; dia: string; motivo?: string; travada: string | null; chegou: boolean; maisInfo: () => void; arraste: PropsDaCelula['arraste']; children: React.ReactNode }) {
+  const l = lerDemanda(texto, dia);
+  const indo = arraste.arrastado?.tipo === 'demanda' && arraste.arrastado.id === id;
+  const fora = useForaDaBusca(texto);
+  const data = l.tipo === 'claquete' ? l.data : null;
+  // o que o PROMeiro entendeu vai na dica: na tela, repetiria o nome. A falta da data, que pede conserto, fica à vista
+  const leitura = l.tipo === 'claquete' && data ? `${l.atracao} · ${DIAS_DA_SEMANA[partes(data).semana]} ${partes(data).dia}/${partes(data).mes + 1}` : '';
+  return (
+    <li
+      className={`pr-mexe${travada ? '' : ' pr-arrasta'}${chegou ? ' m-chegou' : ''}${indo ? ' pr-indo' : ''}${arraste.sobre === `demanda:${posicao}:${id}` ? ' pr-antes' : ''}${motivo ? ' pr-distribuida' : ''}${fora ? ' fora-da-busca' : ''}`}
+      title={motivo ? `Distribuída: ${motivo}` : leitura || undefined}
+      data-solta={`demanda:${posicao}:${id}`}
+      data-demanda-id={id}
+      onPointerDown={travada ? undefined : arraste.iniciar({ tipo: 'demanda', id })}
+    >
+      <div className="pr-mexe-topo">
+        {!travada && <Alca />}
+        <span className="pr-mexe-nome" tabIndex={0} data-posicao={posicao} data-campo="demanda" data-demanda={id}>
+          {texto}
+        </span>
+        {!travada && (
+          <span className="pr-mexe-acoes">
+            <BotaoDeIncluir onClick={maisInfo}>+ info</BotaoDeIncluir>
+            <EscolherDestino className="pr-mover" soIcone titulo={`Mover ${texto.trim()} para…`} destinos={arraste.destinos} escolher={(v) => arraste.mover(id, v)} />
+          </span>
+        )}
+      </div>
+      {(!data || travada) && (
+        <span className="pr-mexe-nota">
+          {!data && <span className="montar-alerta">sem data</span>}
+          {travada && <SoParaLer motivo={travada} />}
+        </span>
+      )}
+      {children}
+    </li>
+  );
+}
+
+/** Uma info para o editor (#199), presa à claquete de cima. */
+function LinhaDaInfo({ posicao, id, texto, travada, mudar, tecla, arraste }: { posicao: string; id: string; texto: string; travada: boolean; mudar: (t: string) => void; tecla: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void; arraste: PropsDaCelula['arraste'] }) {
+  const ao = useRef(texto);
+  const padrao = infoNoPadrao(texto);
+  const fora = useForaDaBusca(texto);
+  return (
+    <div className={`pr-info${fora ? ' fora-da-busca' : ''}${arraste.sobre === `demanda:${posicao}:${id}` ? ' pr-antes' : ''}`} data-solta={`demanda:${posicao}:${id}`}>
+      <span className="pr-info-marca" aria-hidden="true">
+        info
+      </span>
+      <textarea
+        className="pr-escreve"
+        rows={1}
+        data-posicao={posicao}
+        data-campo="demanda"
+        data-demanda={id}
+        value={texto}
+        placeholder="info para o editor, Enter"
+        aria-label="Info para o editor"
+        maxLength={200}
+        readOnly={travada}
+        onFocus={() => (ao.current = texto)}
+        onChange={(e) => mudar(e.target.value)}
+        onBlur={(e) => !travada && e.target.value !== ao.current && padrao !== e.target.value && mudar(padrao)}
+        onKeyDown={travada ? undefined : tecla}
+      />
+      {texto.trim() && padrao !== texto.trim().replace(/\s+/g, ' ') && (
+        <span className="pr-posicao-leitura">
+          grava <b>{padrao}</b>
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** As opções da lista dos editores: os cadastrados que casam com o que foi escrito, os livres primeiro. */
+function opcoesDoEditor(escrito: string, p: PosicaoDaEscala, posicoes: readonly PosicaoDaEscala[], editores: readonly string[]) {
+  const q = nomeComparavel(escrito);
+  const casa = (nome: string) => !q || nomeComparavel(nome).startsWith(q) || nomeComparavel(nome).split(' ').some((w) => w.startsWith(q));
+  return editores
+    .filter(casa)
+    .map((nome) => ({ nome, situacao: situacaoNoDia(nome, posicoes, p.id) }))
+    .sort((a, b) => Number(a.situacao.tipo !== 'livre') - Number(b.situacao.tipo !== 'livre'));
+}
+
+/**
+ * O editor da posição: o campo com a lista dos cadastrados (a situação de cada um no dia), pelo teclado. O nome que não
+ * está na lista ganha, no fim dela, o "usar como nome novo" (#132): fica como foi escrito, publica assim e aparece nos
+ * Cadastros como pendente, para um administrador cadastrar ou ligar a quem já existe.
+ */
+function CampoDoEditor({ p, posicoes, turnos, editores, mudar, depois, soLer = false }: { p: PosicaoDaEscala; posicoes: PosicaoDaEscala[]; turnos: readonly TurnoDaEscala[]; editores: readonly string[]; mudar: (editor: string) => void; depois: () => void; soLer?: boolean }) {
+  const [aberta, setAberta] = useState(false);
+  // filtrar: a pessoa digitou desde que entrou no campo (antes disso, a lista mostra todos)
+  const [filtrar, setFiltrar] = useState(false);
+  const [ativo, setAtivo] = useState(0);
+  const opcoes = aberta ? opcoesDoEditor(filtrar ? p.editor : '', p, posicoes, editores) : [];
+  const escrito = p.editor.trim().replace(/\s+/g, ' ');
+  const nomeNovo = aberta && filtrar && !!escrito && !editores.some((e) => nomeComparavel(e) === nomeComparavel(escrito));
+  // a última opção, depois dos cadastrados, é o nome novo
+  const total = opcoes.length + (nomeNovo ? 1 : 0);
+  const i = Math.min(ativo, Math.max(0, total - 1));
+  const noNomeNovo = nomeNovo && i === opcoes.length;
+  const escolher = (nome: string) => {
+    mudar(nome);
+    setAberta(false);
+    setFiltrar(false);
+  };
+  const lista = `editores-${p.id}`;
+  return (
+    <div className="montar-campo">
+      <input
+        className={`montar-in editor${p.editor ? '' : ' sem-editor'}`}
+        data-posicao={p.id}
+        data-campo="editor"
+        value={p.editor}
+        placeholder="sem editor"
+        spellCheck={false}
+        autoComplete="off"
+        aria-label="Editor"
+        role="combobox"
+        aria-expanded={aberta && total > 0}
+        aria-controls={lista}
+        aria-autocomplete="list"
+        readOnly={soLer}
+        onFocus={() => !soLer && (setAberta(true), setFiltrar(false), setAtivo(0))}
+        onBlur={() => !soLer && (setAberta(false), p.editor !== p.editor.trim().replace(/\s+/g, ' ') && mudar(p.editor.trim().replace(/\s+/g, ' ')))}
+        onChange={(e) => (mudar(e.target.value), setAberta(true), setFiltrar(true), setAtivo(0))}
+        onKeyDown={(e) => {
+          if (soLer) return;
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (!aberta) return setAberta(true);
+            setAtivo(Math.max(0, Math.min(total - 1, i + (e.key === 'ArrowDown' ? 1 : -1))));
+          } else if (e.key === 'Escape') {
+            setAberta(false);
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            if (aberta && total && (filtrar || !p.editor)) escolher(noNomeNovo ? escrito : opcoes[i].nome);
+            depois();
+          } else if (e.key === 'Tab' && !e.shiftKey && aberta && filtrar && escrito && total && (noNomeNovo || nomeComparavel(opcoes[i].nome) !== nomeComparavel(p.editor))) {
+            // Tab completa com a opção da lista (e segue para o horário); no nome novo, fica o escrito
+            escolher(noNomeNovo ? escrito : opcoes[i].nome);
+          }
+        }}
+      />
+      {aberta && total > 0 && (
+        <div className="menu montar-lista" id={lista} role="listbox" aria-label="Editores cadastrados">
+          {opcoes.map((o, k) => (
+            <div
+              key={o.nome}
+              role="option"
+              aria-selected={k === i}
+              className={`menu-item${k === i ? ' ativo' : ''}`}
+              // sem tirar o foco do campo
+              onMouseDown={(e) => (e.preventDefault(), escolher(o.nome))}
+            >
+              <span className="pauta-avatar"><span className="iniciais">{iniciais(o.nome)}</span></span>
+              <span className="menu-texto">
+                <strong>{o.nome}</strong>
+                <small className={o.situacao.tipo === 'livre' ? '' : 'escalado'}>{textoDaSituacao(o.situacao, turnos)}</small>
+              </span>
+            </div>
+          ))}
+          {nomeNovo && (
+            <div
+              role="option"
+              aria-selected={noNomeNovo}
+              className={`menu-item montar-nome-novo${noNomeNovo ? ' ativo' : ''}`}
+              onMouseDown={(e) => (e.preventDefault(), escolher(escrito))}
+            >
+              <span className="pauta-avatar">+</span>
+              <span className="menu-texto">
+                <strong>usar “{escrito}” como nome novo</strong>
+                <small>fica pendente nos Cadastros</small>
+              </span>
+            </div>
+          )}
+          <p className="montar-lista-pe">
+            <kbd>↑</kbd> <kbd>↓</kbd> escolhe · <kbd>Enter</kbd> ou <kbd>Tab</kbd> confirma · <kbd>Esc</kbd> fecha
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,19 @@
+{
+  "nome": "Montar a pauta",
+  "telas": [
+    { "id": "rascunho", "rotulo": "Em rascunho (amanhã)" },
+    { "id": "vazio", "rotulo": "Dia vazio" },
+    { "id": "publicado", "rotulo": "Publicado (hoje)" },
+    { "id": "alterado", "rotulo": "Publicado, com mudança" },
+    { "id": "passado", "rotulo": "Dia passado" },
+    { "id": "muitos", "rotulo": "Muitos editores, semana que cruza o mês" },
+    { "id": "comprida", "rotulo": "Claquete comprida" },
+    { "id": "duas", "rotulo": "Duas pessoas no mesmo dia" },
+    { "id": "lendo", "rotulo": "Lendo" },
+    { "id": "falha", "rotulo": "Com falha" }
+  ],
+  "alternativas": [
+    { "id": "B", "rotulo": "Proposta" },
+    { "id": "A", "rotulo": "Hoje" }
+  ]
+}
