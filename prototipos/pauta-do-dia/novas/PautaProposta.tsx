@@ -283,7 +283,7 @@ function DiaAberto({ passou, ...resto }: Omit<DoDia, 'xaras'> & { passou: boolea
 
 /** O "Para escalar", com o código das versões no nome. Não é da semana: fica de pé enquanto ela é lida (`semana` só dá os
     editores do "Pôr em…"), para o seletor não mudar de lugar. */
-function ParaEscalar({ dia, semana, lidas, hoje, listaUnica, abrir, busca, reler, children }: { dia: string; semana: Semana | undefined; lidas: readonly Semana[]; hoje: string; listaUnica: boolean; abrir: AbrirClaquete; busca: string; reler: () => void; children: ReactNode }) {
+function ParaEscalar({ dia, semana, lidas, hoje, listaUnica, falhou, abrir, busca, reler, children }: { dia: string; semana: Semana | undefined; lidas: readonly Semana[]; hoje: string; listaUnica: boolean; falhou: boolean; abrir: AbrirClaquete; busca: string; reler: () => void; children: ReactNode }) {
   const { vistas, claquetes: todas, erro, aviso, levar, porEm, caixinha } = useParaEscalar(reler);
   const comCodigo = useCodigoDasVersoes();
   const escalados = semana?.origem === 'promeiro';
@@ -310,7 +310,8 @@ function ParaEscalar({ dia, semana, lidas, hoje, listaUnica, abrir, busca, reler
   const daLista = (c: ClaqueteParaEscolher) => todas?.find((x) => x.chave === c.chave) ?? c;
   return (
     <>
-      {(!!lista.length || !!erro || !!aviso) && (
+      {/* a lista única espera a semana: aparecer com metade e crescer empurraria a semana duas vezes */}
+      {(!listaUnica || !!semana || falhou) && (!!lista.length || !!erro || !!aviso) && (
         <BuscaNoMontar.Provider value={semAcento(busca.trim())}>
           <div className="pauta-para-escalar pr-para-escalar">
             {listaUnica ? (
@@ -432,6 +433,23 @@ function useSemanas(segunda: string, desta: string) {
   return { semanas, falha, ler };
 }
 
+/** O balão do app abre sempre embaixo de quem abriu e sai pelo pé da janela. Aqui ele abre em cima quando não cabe; na
+    implementação isso é do `BalaoDeEscolha`. */
+function useBalaoNaJanela() {
+  useEffect(() => {
+    const caber = (e: MouseEvent) => {
+      const alvo = (e.target as HTMLElement).closest('button')?.getBoundingClientRect();
+      requestAnimationFrame(() => {
+        const balao = document.querySelector<HTMLElement>('.cfg-escolher');
+        const r = balao?.getBoundingClientRect();
+        if (balao && r && alvo && r.bottom > innerHeight - 8 && alvo.top - r.height > 14) balao.style.marginTop = `${alvo.top - 6 - r.bottom}px`;
+      });
+    };
+    document.addEventListener('click', caber);
+    return () => document.removeEventListener('click', caber);
+  }, []);
+}
+
 function InterruptorDoCodigo() {
   const ligado = useCodigoDasVersoes();
   return (
@@ -463,6 +481,7 @@ export const PautaProposta = pecaNova('a Pauta proposta', function PautaProposta
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
   }, [ir, aberta]);
+  useBalaoNaJanela();
   const pagina = useRef<HTMLElement>(null);
   useGestoDaSemana(pagina, ir, { ligado: !aberta && !falha, sinal: '.desliza' });
   const corpo = useRef<HTMLDivElement>(null);
@@ -552,7 +571,7 @@ export const PautaProposta = pecaNova('a Pauta proposta', function PautaProposta
               <Achados termo={busca.trim()} linhas={lidas} hoje={hoje} abrir={abrir} irPara={irPara} />
               <div ref={corpo}>
                 {souCoordenacao() ? (
-                  <ParaEscalar dia={aberto} semana={dados} lidas={todasLidas} hoje={hoje} listaUnica={listaUnica} abrir={abrir} busca={busca} reler={ler}>
+                  <ParaEscalar dia={aberto} semana={dados} lidas={todasLidas} hoje={hoje} listaUnica={listaUnica} falhou={!!falha} abrir={abrir} busca={busca} reler={ler}>
                     {daSemana}
                   </ParaEscalar>
                 ) : (

@@ -3,3 +3,13 @@
 .pr-para-escalar-corpo[role='button']:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
 .pr-dia-marcado { font-weight: 600; color: var(--tinta); }
 .pr-para-escalar-corpo ~ [class*='pa-bolinhas-da-arte'] { align-self: center; margin-block: 0; }
+/* "SEX 25 · Entrada · G5 · sem designer" cabe numa linha: coluna mais larga e o "Pôr em…" mais estreito. Se ainda assim
+   quebrar, a bolinha fica ao lado da primeira linha */
+.pr-para-escalar[class~='pauta-para-escalar'] [class~='coluna-itens'] { grid-template-columns: repeat(auto-fill, minmax(min(264px, 100%), 1fr)); }
+.pr-para-escalar-corpo [class~='coluna-etapa'] { flex-wrap: nowrap; align-items: flex-start; }
+.pr-para-escalar-corpo [class~='coluna-etapa'] > [class~='bolinha-estado'] { flex: none; margin-top: 4px; }
+@media (min-width: 701px) and (hover: hover) {
+  .pr-para-escalar [class~='coluna-producao'][class~='sem-mais'] { padding-right: 34px; }
+  .pr-para-escalar [class~='coluna-producao'][class~='sem-mais'] > [class~='mover-menu'],
+  .pr-para-escalar [class~='coluna-producao'][class~='sem-mais'] > [class~='mover-menu'] [class~='escolha-no-balao'] { width: 32px; }
+}

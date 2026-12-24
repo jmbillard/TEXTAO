@@ -22,6 +22,10 @@
 
 /* sem movimento, os dias trocam direto; o anel continua: é o relógio, não enfeite */
 @media (prefers-reduced-motion: reduce) {
+  /* a transição de 0,01 ms do app deixa um quadro com o contorno preto e o título pequeno */
+  .pr-sanfona [class*='sanfona-'] { transition: none !important; }
   .pr-anel[data-fase='conta'] .pr-anel-conta { animation-duration: var(--pr-espera) !important; }
   .pr-anel[data-fase='volta'] .pr-anel-conta { animation-duration: var(--pr-volta) !important; }
 }
+/* o dia vazio espiado não fica mais baixo que fechado: o mouse sobraria do lado de fora e ele se fecharia sozinho */
+.pr-sanfona [class~='sanfona-espiada'] { min-height: 120px; }
