@@ -368,10 +368,14 @@ export function criarAcervo(env, deps = {}) {
   }
   /** O id da atração nos cadastros (para o vínculo); a que não está lá é um erro de quem pediu (422). */
   async function idDaAtracao(atracao) {
-    const daqui = (deps.fichas?.() ?? []).find((f) => f.noTeable && f.nome.toLowerCase() === String(atracao).toLowerCase());
-    if (daqui) return daqui.noTeable;
-    const [a] = t.atracoes ? await consultar(`SELECT "__id" AS id FROM ${t.atracoes} WHERE LOWER("atracao") = LOWER($1) LIMIT 1`, [atracao]) : [];
-    if (!a?.id) throw Object.assign(new Error(`A atração ${atracao} não está nos cadastros.`), { status: 422 });
+    const fichas = deps.fichas?.() ?? [];
+    const daqui = fichas.filter((f) => f.nome.toLowerCase() === String(atracao).toLowerCase());
+    const ligada = daqui.find((f) => f.noTeable);
+    if (ligada) return ligada.noTeable;
+    const comONome = t.atracoes ? await consultar(`SELECT "__id" AS id FROM ${t.atracoes} WHERE LOWER("atracao") = LOWER($1)`, [atracao]) : [];
+    // o registro de outra ficha daqui, que lá ainda tem o nome antigo dela, não é o desta
+    const a = comONome.find((x) => x.id && !(daqui.length && fichas.some((f) => f.noTeable === x.id)));
+    if (!a) throw Object.assign(new Error(daqui.length ? `A atração ${atracao} ainda não chegou ao Teable, onde o acervo fica.` : `A atração ${atracao} não está nos cadastros.`), { status: 422 });
     return a.id;
   }
   /** As linhas do acervo próprio da atração (sem as de filme), com o id. */

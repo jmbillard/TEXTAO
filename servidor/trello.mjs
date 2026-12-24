@@ -7,6 +7,7 @@
 import { abrirPg, nomeLimpoPg, nomesDoPg } from './pauta.mjs';
 import { tabelaNoPg } from './tabelas-do-teable.mjs';
 import { TABELAS_DO_TEABLE } from '../src/modelo/tabelasDoTeable.ts';
+import { vinculos } from './acervo.mjs';
 import { gerarPdf } from './pdf.mjs';
 import { normalizarKey } from './cadastros.mjs';
 import { claquetePadrao, jaFoiExibida } from '../src/modelo/vocabularios.ts';
@@ -292,6 +293,8 @@ export function artesAgrupadas(itens) {
  * @param deps.agora () => Date; o relógio da lista de prioridade no andamento (o envio usa o `agora` do próprio envio)
  * @param deps.anexos os anexos guardados pelo PROMeiro (servidor/anexos.mjs, #90): o PDF do envio fica lá, ligado ao
  *   card da Produção (nenhum link do PDF vai ao Teable)
+ * @param deps.fichas () => [{ nome, noTeable, projeto, saida }], as atrações do cadastro do PROMeiro (a atração do card é
+ *   a ficha daqui)
  */
 export function criarTrello(env, deps = {}) {
   const c = configDoTrello(env);
@@ -576,22 +579,48 @@ export function criarTrello(env, deps = {}) {
     return { idValue: op, nome, campo: campoId };
   }
 
-  async function acharAtracao(claquete, nome) {
+  /**
+   * A atração do card: a escolhida na revisão, que vale mais que a key da claquete (DONA serve a mais de uma novela), ou a
+   * da key. É achada pela ficha do cadastro do PROMeiro: o Teable pode ter recusado o nome novo dela, e lá esse nome (ou o
+   * antigo) pode ser de outra.
+   * @param deLa o `nome` veio do Teable (a cópia da linha da produção), e é procurado só lá
+   * @returns { nome (o do cadastro), nomeNoTeable (o do registro dela lá: é por ele que a produção da arte e as sessões
+   *   ligam; '' quando lá o nome é de outra), projeto, output } | null
+   */
+  async function acharAtracao(claquete, nome, { deLa = false } = {}) {
     if (!t.atracoes) return null;
-    // a atração escolhida na revisão vale mais que a key da claquete (DONA serve a mais de uma novela)
+    const fichas = deps.fichas?.() ?? [];
+    const colunas = '"__id" AS id, "atracao", "projeto_win", "output_win"';
+    const achada = (registro, ficha, nomeNoTeable = registro?.atracao ?? '') => ({
+      nome: ficha?.nome || registro.atracao,
+      nomeNoTeable,
+      projeto: caminho(ficha?.projeto) || caminho(registro?.projeto_win),
+      output: caminho(ficha?.saida) || caminho(registro?.output_win),
+    });
+    const fichaDo = (registro) => fichas.find((f) => f.noTeable && f.noTeable === registro.id);
     if (nome) {
-      const [n] = await sql(`SELECT "atracao", "projeto_win", "output_win" FROM ${t.atracoes} WHERE LOWER("atracao") = LOWER($1) LIMIT 1`, [nome]);
-      if (n) return { nome: n.atracao, projeto: caminho(n.projeto_win), output: caminho(n.output_win) };
+      const comONome = deLa ? [] : fichas.filter((f) => f.nome.toLowerCase() === String(nome).toLowerCase());
+      const ficha = comONome.find((f) => f.noTeable) ?? comONome[0];
+      if (ficha?.noTeable) {
+        const [registro] = await sql(`SELECT ${colunas} FROM ${t.atracoes} WHERE "__id" = $1 LIMIT 1`, [ficha.noTeable]);
+        return achada(registro, ficha, registro?.atracao ?? ficha.nome);
+      }
+      const registros = await sql(`SELECT ${colunas} FROM ${t.atracoes} WHERE LOWER("atracao") = LOWER($1)`, [nome]);
+      if (ficha) {
+        const dela = registros.find((r) => !fichaDo(r));
+        return achada(dela, ficha, dela?.atracao ?? (registros.length ? '' : ficha.nome));
+      }
+      if (registros.length) return achada(registros[0], fichaDo(registros[0]));
     }
     const chave = chaveDaAtracao(claquete, c.pracas);
     if (!chave) return null;
     const [l] = await sql(
-      `SELECT "atracao", "projeto_win", "output_win" FROM ${t.atracoes}
+      `SELECT ${colunas} FROM ${t.atracoes}
        WHERE EXISTS (SELECT 1 FROM jsonb_array_elements("pattern"::jsonb) AS e WHERE UPPER(e->>'title') LIKE UPPER($1) || '%')
        ORDER BY "atracao" DESC LIMIT 1`,
       [chave],
     );
-    return l ? { nome: l.atracao, projeto: caminho(l.projeto_win), output: caminho(l.output_win) } : null;
+    return l ? achada(l, fichaDo(l)) : null;
   }
 
   /**
@@ -739,7 +768,7 @@ export function criarTrello(env, deps = {}) {
       tentar('achar a atração', () => acharAtracao(claquete, m.programa)),
       tentar('conferir a prioridade', () => prioridadeAlta([chave, chaveN8n(claquete)], agora)),
     ]);
-    const filme = await tentar('achar o card do filme', () => cardDoFilme(atracao?.nome, m.dataExibicao));
+    const filme = await tentar('achar o card do filme', () => cardDoFilme(atracao?.nomeNoTeable, m.dataExibicao));
     // o card do filme é lido antes dos campos: a complexidade do card é a maior entre a dele e a da revisão
     const doFilme = filme ? await tentar('ler o card do filme', () => trello('GET', `/cards/${filme.card}`, { consulta: { fields: 'id,idMembers', members: 'true', member_fields: 'fullName', customFieldItems: 'true' } })) : null;
     const complexidade = Math.max(complexidadeDoCard(listaDeArtes), nivelDoFilme(doFilme));
@@ -805,7 +834,7 @@ export function criarTrello(env, deps = {}) {
         card_ID: card.id,
         data_entrada: entrada,
         texto: String(r.texto ?? '').replaceAll('\u0000', ''),
-        atracao: atracao?.nome ?? m.programa ?? '',
+        atracao: atracao?.nomeNoTeable ?? m.programa ?? '',
         editor: editor?.nome ?? m.editor ?? '',
         key: chave,
         ...(filme?.filmeId ? { filme: { id: filme.filmeId } } : {}),
@@ -861,7 +890,7 @@ export function criarTrello(env, deps = {}) {
     const [redator, editor, atracao] = await Promise.all([
       tentar('achar o redator', () => opcaoGuardada(t.redatores, 'redator', linha?.redator, c.campos.redator)),
       tentar('achar o editor', () => opcaoGuardada(t.editores, 'editor', linha?.editor, c.campos.editor)),
-      tentar('achar a atração', () => acharAtracao(claquete, linha?.atracao || '')),
+      tentar('achar a atração', () => acharAtracao(claquete, linha?.atracao || '', { deLa: true })),
     ]);
     const nivel = [1, 2, 3].includes(Number(linha?.complexidade)) ? Number(linha.complexidade) : 0;
     const opcaoDaComplexidade = nivel && c.campos.complexidade ? c.complexidades[nivel - 1] : '';
@@ -927,7 +956,7 @@ export function criarTrello(env, deps = {}) {
         artes: artes.join(' | '),
         card_ID: card.id,
         data_entrada: entrada,
-        atracao: achada?.nome ?? atracao ?? '',
+        atracao: achada?.nomeNoTeable ?? atracao ?? '',
         key: chaveN8n(claquete),
         praca: daPraca.sigla,
         workflow: c.endereco || 'PROMeiro',
@@ -1020,7 +1049,7 @@ export function criarTrello(env, deps = {}) {
     // filme, como no card novo (o filme só é procurado quando o campo dele é copiado)
     let doFilme = null;
     if (copiaComplexidadeDoFilme) {
-      const filme = await tentar('achar o card do filme', async () => cardDoFilme((await acharAtracao(claquete, r.meta.programa))?.nome, r.meta.dataExibicao));
+      const filme = await tentar('achar o card do filme', async () => cardDoFilme((await acharAtracao(claquete, r.meta.programa))?.nomeNoTeable, r.meta.dataExibicao));
       if (filme) doFilme = await tentar('ler o card do filme', () => trello('GET', `/cards/${filme.card}`, { consulta: { fields: 'id', customFieldItems: 'true' } }));
     }
     const complexidade = Math.max(complexidadeDoCard(listaDeArtes), nivelDoFilme(doFilme));
@@ -1837,7 +1866,8 @@ export function criarTrello(env, deps = {}) {
 
   /**
    * A atração ligada (o campo link `atracao`) na produção da arte de cada card, numa leitura só, de onde vem o
-   * andamento: { card: nome }, só os cards que têm. Para o acervo achar a atração do envio que saiu sem ela (#54).
+   * andamento: { card: nome (o do cadastro) }, só os cards que têm. Para o acervo achar a atração do envio que saiu sem
+   * ela (#54).
    */
   let memoAtracoes = { em: 0, chave: '', dados: {} };
   async function atracoesDosCards(cards) {
@@ -1847,8 +1877,10 @@ export function criarTrello(env, deps = {}) {
     if (memoAtracoes.chave === ids.join() && Date.now() - memoAtracoes.em < 30_000) return memoAtracoes.dados;
     const linhas = (await sql(`SELECT "card_ID", "atracao", "claquete" FROM ${t.producao} WHERE "card_ID" = ANY($1::text[])`, [ids])).filter(daProducao);
     const dados = {};
+    const fichas = deps.fichas?.() ?? [];
     for (const l of linhas) {
-      const nome = lerLista(l.atracao)[0];
+      const [ligada] = vinculos(l.atracao);
+      const nome = fichas.find((f) => f.noTeable && f.noTeable === ligada?.id)?.nome || lerLista(l.atracao)[0];
       if (nome && !dados[l.card_ID]) dados[l.card_ID] = nome;
     }
     memoAtracoes = { em: Date.now(), chave: ids.join(), dados };
