@@ -92,6 +92,8 @@ export function useTrocaDeSemana(raiz: RefObject<HTMLElement | null>, alvo: numb
    dias anteriores) anda 10px para o lado contrário e some, desenhado no lugar antigo; quem entra chega do outro lado.
    Quando a semana muda de começo (por entrada, ela termina hoje), os cabeçalhos dos dias trocam com o mesmo esmaecer
    de 10px, enquanto os números contam (topoDaAgenda.tsx). A outra data no pé de cada card troca com um esmaecer curto.
+   A altura da seção e das colunas vai da de antes à nova (--dobra), e as caixas que cortam (a coluna, o que rola) não
+   cortam o card no voo.
    Com o movimento reduzido, só a troca. */
 
 const VOO_MS = 640;
@@ -131,15 +133,39 @@ function aVista(el: HTMLElement): boolean {
     `inert`; o card que vai para um dia fechado sai como fantasma, como o que sai da semana à vista). */
 const naTela = (c: HTMLElement) => !c.closest('.saindo, .camada-voo, [inert]') && !!c.offsetParent;
 
+/** O que voa na troca: os cards e o título da faixa do sem data, que entra, sai ou desce com eles. */
+const VOA = '[data-card], .sem-data > h3';
+const chaveDe = (e: HTMLElement) => e.dataset.card ?? 'titulo-do-sem-data';
+
 function fotografarCards(raiz: HTMLElement): Map<string, Foto> {
   const fotos = new Map<string, Foto>();
-  for (const el of raiz.querySelectorAll<HTMLElement>('[data-card]')) {
+  for (const el of raiz.querySelectorAll<HTMLElement>(VOA)) {
     if (!naTela(el)) continue;
     const r = el.getBoundingClientRect();
-    fotos.set(el.dataset.card ?? '', { el, x: r.left + scrollX, y: r.top + scrollY, largura: r.width, aVista: aVista(el) });
+    fotos.set(chaveDe(el), { el, x: r.left + scrollX, y: r.top + scrollY, largura: r.width, aVista: aVista(el) });
   }
   return fotos;
 }
+
+/** A seção e as caixas dos dias, cuja altura a troca leva da de antes à nova. */
+const caixasQueCrescem = (raiz: HTMLElement) => [raiz, ...raiz.querySelectorAll<HTMLElement>('.sanfona .sanfona-aberto')];
+const alturasDe = (raiz: HTMLElement) => caixasQueCrescem(raiz).map((e) => e.getBoundingClientRect().height);
+
+/** As caixas em volta do card que o cortariam no voo deixam de cortar; a que já rola fica como está. Devolve o desfazer. */
+function semCorte(card: HTMLElement, raiz: HTMLElement): (() => void)[] {
+  const desfazer: (() => void)[] = [];
+  for (let p = card.parentElement; p && p !== raiz; p = p.parentElement) {
+    const o = getComputedStyle(p);
+    if ((o.overflowX === 'visible' && o.overflowY === 'visible') || p.scrollTop || p.scrollHeight > p.clientHeight + 1) continue;
+    const caixa = p;
+    caixa.style.overflow = 'visible';
+    desfazer.push(() => (caixa.style.overflow = ''));
+  }
+  return desfazer;
+}
+
+/** `--dobra`, em ms. */
+const dobraEmMs = (el: Element) => parseFloat(getComputedStyle(el).getPropertyValue('--dobra')) * 1000;
 
 /**
  * Anima a troca de critério da agenda em `raiz` (a seção No Trello). `inicio`: o primeiro dia da semana à vista contado
@@ -149,9 +175,11 @@ function fotografarCards(raiz: HTMLElement): Map<string, Foto> {
 export function useTrocaDeCriterio(raiz: RefObject<HTMLElement | null>, camada: RefObject<HTMLElement | null>, criterio: string, inicio: number): boolean {
   const ultimo = useRef({ criterio, inicio });
   const animacoes = useRef<Animation[]>([]);
+  const soltos = useRef<(() => void)[]>([]);
+  const voltarACortar = () => soltos.current.splice(0).forEach((d) => d());
   const trocando = ultimo.current.criterio !== criterio;
   // a foto de antes: na renderização, antes de o React mexer na tela
-  const foto = trocando && raiz.current && !semMovimento() && typeof Animation !== 'undefined' ? fotografarCards(raiz.current) : null;
+  const foto = trocando && raiz.current && !semMovimento() && typeof Animation !== 'undefined' ? { cards: fotografarCards(raiz.current), alturas: alturasDe(raiz.current) } : null;
 
   useLayoutEffect(() => {
     const antes = ultimo.current;
@@ -161,14 +189,25 @@ export function useTrocaDeCriterio(raiz: RefObject<HTMLElement | null>, camada: 
     if (!foto || !el) return;
     animacoes.current.forEach((a) => a.cancel());
     animacoes.current = [];
+    voltarACortar();
     camada.current?.replaceChildren();
     const lado = Math.sign(inicio - antes.inicio) || 1;
     const vao = (a: Animation) => animacoes.current.push(a);
     const agora = new Map<string, HTMLElement>();
-    for (const c of el.querySelectorAll<HTMLElement>('[data-card]')) if (naTela(c)) agora.set(c.dataset.card ?? '', c);
+    for (const c of el.querySelectorAll<HTMLElement>(VOA)) if (naTela(c)) agora.set(chaveDe(c), c);
+    // antes de encolher as caixas: o que rola se mede na altura final
+    const desfazer = [...agora.values()].flatMap((c) => semCorte(c, el));
+    // as alturas, antes das posições: o voo sai de onde o card estava com as caixas ainda na altura de antes
+    const novas = alturasDe(el);
+    caixasQueCrescem(el).forEach((caixa, i) => {
+      const de = foto.alturas[i];
+      if (de === undefined || Math.abs(de - novas[i]) < 1) return;
+      const solta = i ? { minHeight: 0, flexGrow: 0, flexShrink: 0 } : {};
+      vao(caixa.animate([{ height: `${de}px`, ...solta }, { height: `${novas[i]}px`, ...solta }], { duration: dobraEmMs(caixa), easing: SUAVE }));
+    });
 
     for (const [id, c] of agora) {
-      const f = foto.get(id);
+      const f = foto.cards.get(id);
       if (!f) {
         // entrou na agenda à vista: chega do outro lado, quando os outros já estão a caminho
         vao(c.animate([{ opacity: 0, transform: `translateX(${ANDA_PX * lado}px)` }, { opacity: 1, transform: 'none' }], { duration: CHEGA_MS, delay: CHEGA_ATRASO_MS, easing: SUAVE, fill: 'backwards' }));
@@ -197,20 +236,34 @@ export function useTrocaDeCriterio(raiz: RefObject<HTMLElement | null>, camada: 
     const base = camada.current;
     if (base) {
       const b = base.getBoundingClientRect();
-      for (const [id, f] of foto) {
+      for (const [id, f] of foto.cards) {
         if (agora.has(id) || !f.aVista) continue;
         const g = f.el.cloneNode(true) as HTMLElement;
         g.removeAttribute('data-card');
         g.classList.remove('voando', 'deslizando');
-        Object.assign(g.style, { position: 'absolute', left: `${f.x - (b.left + scrollX)}px`, top: `${f.y - (b.top + scrollY)}px`, width: `${f.largura}px`, margin: '0' });
-        base.appendChild(g);
-        const a = g.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${-ANDA_PX * lado}px)` }], { duration: SOME_MS, easing: 'ease-out', fill: 'forwards' });
-        const tirar = () => g.remove();
+        g.style.margin = '0';
+        // o título da faixa só tem a letra dele dentro de uma `.semana-avulsa`
+        let fantasma = g;
+        if (!f.el.dataset.card) {
+          fantasma = document.createElement('div');
+          fantasma.className = 'semana-avulsa';
+          fantasma.append(g);
+        }
+        Object.assign(fantasma.style, { position: 'absolute', left: `${f.x - (b.left + scrollX)}px`, top: `${f.y - (b.top + scrollY)}px`, width: `${f.largura}px`, margin: '0' });
+        base.appendChild(fantasma);
+        const a = fantasma.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${-ANDA_PX * lado}px)` }], { duration: SOME_MS, easing: 'ease-out', fill: 'forwards' });
+        const tirar = () => fantasma.remove();
         a.onfinish = tirar;
         a.oncancel = tirar;
         vao(a);
       }
     }
+
+    soltos.current = desfazer;
+    const destas = animacoes.current;
+    void Promise.allSettled(destas.map((a) => a.finished)).then(() => {
+      if (animacoes.current === destas) voltarACortar();
+    });
 
     // a semana mudou de começo: os cabeçalhos dos dias chegam do outro lado
     if (inicio !== antes.inicio) {

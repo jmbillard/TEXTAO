@@ -542,6 +542,8 @@ describe('No Trello: a semana de agenda', () => {
     expect(aVista('entrada').dias.flatMap((d) => d.cards).map((c) => c.r.id)).toContain('vt');
     expect(aVista('entrega').semData.map((c) => c.r.id)).toEqual(['vt']);
     expect(aVista('exibicao', true).semData.map((c) => c.r.id)).toEqual(['vt']);
+    // o card aberto que perdeu a data continua na faixa até fechar
+    expect(semDataAVista(montarSemana(lista, {}, agora), 'exibicao', false, 'vt').semData.map((c) => c.r.id)).toEqual(['vt']);
   });
 
   it('a etapa sai das etiquetas do andamento: caiu vence tudo; finalizado ou entregue é entregue', async () => {

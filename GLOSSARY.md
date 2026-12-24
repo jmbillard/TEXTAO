@@ -1821,7 +1821,7 @@ _Evitar_: demanda; fonte (dos eventos ou das Produções)
 
 **Critério da agenda**:
 O que decide o dia de cada card na Agenda. É um de três; a escolha fica no navegador:
-- **exibição** (o padrão): o dia em que vai ao ar;
+- **exibição** (o padrão): o dia em que vai ao ar; o card sem data de exibição só aparece na busca;
 - **entrada**: o dia em que entrou na produção (data_entrada); a semana termina hoje;
 - **entrega**: o dia em que saiu (data_entrega); o card que ainda não saiu fica, tracejado, no dia do **prazo** da
   Produção dele (#222, pelo card do envio ou pelo Roteiro) ou, sem Produção ou sem prazo, no dia da exibição.

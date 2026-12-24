@@ -18,7 +18,7 @@ import type { AtracaoNova } from './pecasDosCadastros';
 import { SeloDaVersao, SufixoDaClaquete, versoesDoResumo } from './Apelido';
 import { nomeESeloNaTela } from '../modelo/versoesDoRoteiro';
 import { apelidoDaProducao, apelidoDoRoteiro, relerApelidos, useApelidos } from '../dados/apelidos';
-import { agruparPorDia, contaNaFila, LER_ANDAMENTO_MS, claqueteParaMostrar, eixoDaSemana, filaVisivel, inicioDaSemana, isoLocal, montarSemana, mudancasDaSemana, noTrello, semDataAVista, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, periodoNaContagem, proximoParaRevisar as proximoDaFila, soAsPrioridades, type CardDaSemana, type CriterioDaAgenda, type EtapaDoCard, type GrupoDia, type PeDoCard } from './fila';
+import { agruparPorDia, contaNaFila, LER_ANDAMENTO_MS, claqueteParaMostrar, eixoDaSemana, filaVisivel, inicioDaSemana, isoLocal, montarSemana, mudancasDaSemana, noTrello, cardDaAgenda, semDataAVista, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, periodoNaContagem, proximoParaRevisar as proximoDaFila, soAsPrioridades, type CardDaSemana, type CriterioDaAgenda, type EtapaDoCard, type GrupoDia, type PeDoCard } from './fila';
 import type { ContaDasArtes } from '../modelo/alteracoes';
 import { diaDeBrasilia, hojeEmSaoPaulo } from '../modelo/prazo';
 import { ProducaoAberta } from './ProducaoAberta';
@@ -428,43 +428,42 @@ function OutraData({ pe }: { pe: PeDoCard }) {
   );
 }
 
-/** O card da semana (formato A). Na agenda: a claquete em cima; embaixo, discretas, a praça e as artes à mão; à
-    direita, a etapa (se não couber, ela desce); no pé, a outra data do critério (OutraData). Por entrega, o card que
-    ainda não saiu fica tracejado, como um prazo. #455: com a Produção, um clique abre direto o card completo dela (a
-    `ProducaoAberta`, o mesmo das Produções, com o apelido do roteiro). Sem ela, o card resumido no centro (CardResumido, #241: o card
-    aberto universal reduzido, no CardAberto, que cresce do card e volta para ele): o estado, a claquete com a rubrica
-    de quem revisou, as datas, as pessoas por papel (o redator com o roteiro), o Trello e o "abrir o card completo",
-    que alarga o card até o da Produção. A letra e a versão do roteiro (#156, #166) vão no fim da claquete, só o que
-    não é o início ("B", "V2", "B V2"), e o card resumido deixa corrigir a resposta da liberação para exibição. O
-    apelido se dá pelo menu do clique direito e pelo clique no título do card resumido: os dois abrem o título no
-    campo. O minicard não tem o lápis (#336): editar fica no card resumido. */
-function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corrigirLiberacao, meuEmail = '', noDiaDaExibicao = false }: { c: CardDaSemana; pe: PeDoCard | null; aberto: boolean; /** o card está no dia da exibição (o critério de exibição): o "até 20/9" do período vai junto (#346) */ noDiaDaExibicao?: boolean; /** o e-mail de quem olha: o "rev. você" do card resumido (#241) */ meuEmail?: string; abrirCard: () => void; fecharCard: () => void; abrir: () => void; tirar?: () => void; corrigirLiberacao?: (liberada: boolean) => void }) {
-  const { r, etapa, andamento } = c;
+/** O que o minicard e o card aberto da agenda dizem do mesmo jeito. */
+function dadosDoCard(c: CardDaSemana) {
+  const { r, andamento } = c;
   // o nome de hoje na produção da arte (o card no Trello); sem ele, o guardado no padrão da casa
   // #508: a letra e a versão do roteiro escritas no fim do nome vão só no selo da versão
   const naTela = nomeESeloNaTela(claqueteParaMostrar(r.meta, andamento, r.id), marcaDaLetraEVersao(letraEVersaoDoRoteiro(r.meta)));
-  const claquete = naTela.nome || r.meta.titulo || 'Sem claquete';
-  const versoes = versoesDoResumo(r);
-  const idTitulo = `card-trello-titulo-${r.id}`;
-  const eu = useRef<HTMLDivElement>(null);
   // o card simulado do roteiro de exemplo, no fim do tour: não é um card do Trello
   const doTour = ehDoTour(r.id);
-  // #455: a Produção do card, que o clique abre direto no card completo
-  const producao = doTour ? null : (andamento?.producao ?? null);
-  // o apelido pelo lápis e pelo clique direito (#156): cada pedido abre o card, se fechado, e o campo do apelido
-  const podeApelidar = !doTour && !!r.meta.claquete.trim();
-  const [pedidoDoLapis, setPedidoDoLapis] = useState(0);
+  return {
+    naTela,
+    claquete: naTela.nome || r.meta.titulo || 'Sem claquete',
+    versoes: versoesDoResumo(r),
+    doTour,
+    // #455: a Produção do card, que o clique abre direto no card completo
+    producao: doTour ? null : (andamento?.producao ?? null),
+    daProducao: doTour ? null : (andamento?.card ?? null),
+    // o apelido pelo lápis e pelo clique direito (#156)
+    podeApelidar: !doTour && !!r.meta.claquete.trim(),
+    nomeDoLapis: apelidoDoRoteiro(r.id) || (andamento?.card && apelidoDaProducao(andamento.card.producao ?? andamento.card.id)) ? 'Editar o apelido' : 'Dar um apelido',
+  };
+}
+
+/** O card da semana (formato A). Na agenda: a claquete em cima; embaixo, discretas, a praça e as artes à mão; à
+    direita, a etapa (se não couber, ela desce); no pé, a outra data do critério (OutraData). Por entrega, o card que
+    ainda não saiu fica tracejado, como um prazo. A letra e a versão do roteiro (#156, #166) vão no fim da claquete, só o
+    que não é o início ("B", "V2", "B V2"). O apelido se dá pelo menu do clique direito e pelo clique no título do card
+    resumido: os dois abrem o título no campo. O minicard não tem o lápis (#336): editar fica no card resumido. O card
+    aberto (`CardAbertoDaAgenda`) fica fora daqui: o minicard muda de dia ou de lista sem que ele feche. */
+function CardNoTrello({ c, pe, aberto, abrirCard, tirar, noDiaDaExibicao = false }: { c: CardDaSemana; pe: PeDoCard | null; aberto: boolean; /** o card está no dia da exibição (o critério de exibição): o "até 20/9" do período vai junto (#346) */ noDiaDaExibicao?: boolean; abrirCard: (origem: HTMLElement | null, noApelido?: boolean) => void; tirar?: () => void }) {
+  const { r, etapa, andamento } = c;
+  const { naTela, claquete, versoes, doTour, daProducao, podeApelidar, nomeDoLapis } = dadosDoCard(c);
+  const eu = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const fecharMenu = useCallback(() => setMenu(null), []);
-  // o card que fecha esquece o pedido: ao abrir de novo, o campo não abre sozinho
-  useEffect(() => {
-    if (!aberto) setPedidoDoLapis(0);
-  }, [aberto]);
-  const nomeDoLapis = apelidoDoRoteiro(r.id) || (andamento?.card && apelidoDaProducao(andamento.card.producao ?? andamento.card.id)) ? 'Editar o apelido' : 'Dar um apelido';
-  const darApelido = () => {
-    if (!aberto) abrirCard();
-    setPedidoDoLapis((n) => n + 1);
-  };
+  const abrir = () => abrirCard(eu.current);
+  const darApelido = () => abrirCard(eu.current, true);
   // o clique direito no card (#491: o de minicard e o da Produção): o menu com o apelido, o mesmo item do grifo
   const aoClicarComODireito = podeApelidar
     ? (e: ReactMouseEvent) => {
@@ -501,7 +500,6 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
   // #455: o card com Produção é o card compacto das Produções (a mesma peça, `CardDaTela`): o nome, a prioridade e a
   // atração vêm da Produção, o título numa linha (o inteiro no title); a etapa da Agenda na bolinha, no fim. O clique
   // abre o card completo dela. A correção da liberação (#166) fica só no card sem Produção (o resumido)
-  const daProducao = doTour ? null : (andamento?.card ?? null);
   if (daProducao) {
     return (
       <div ref={eu} className={`card-semana-producao${etapa === 'caiu' ? ' caiu' : ''}${c.aEntregar ? ' a-entregar' : ''}`} data-card={r.id} onContextMenu={aoClicarComODireito}>
@@ -511,11 +509,9 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
           acoes={null}
           como="div"
           forma={{ tamanho: 'compacto', itensDoMenu: podeApelidar ? [{ nome: nomeDoLapis, icone: 'lapis', fazer: darApelido }] : undefined }}
-          abrir={abrirCard}
+          abrir={abrir}
           extra={etapa && etapa !== 'caiu' && <BolinhaDeEstado key={etapa} estado={etapa} className="card-semana-sinal" />}
         />
-        {/* #513: o card que a tela já tem vai junto, e o card abre na hora, como nas Produções (a leitura só atualiza por cima) */}
-        {aberto && <ProducaoAberta producao={daProducao.id} card={daProducao} origem={eu.current} hoje={hojeEmSaoPaulo()} fechar={fecharCard} editarApelido={pedidoDoLapis > 0} />}
         {menuDoApelido}
         {tirar && (
           <button type="button" className="card-lixo" title="Tirar da fila (o card no Trello continua lá)" aria-label={`Tirar ${claquete} da fila`} onClick={tirar}>
@@ -534,7 +530,7 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
       data-segurar={podeApelidar ? '' : undefined}
       onContextMenu={aoClicarComODireito}
     >
-      <button type="button" className="card-semana-abrir" onClick={abrirCard} aria-haspopup="dialog">
+      <button type="button" className="card-semana-abrir" onClick={abrir} aria-haspopup="dialog">
         {rosto}
         <span className="card-semana-linha">
           <span className="card-quem">
@@ -556,40 +552,6 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
       {/* a etiqueta da campanha (#181), a mesma de Produções e da Pauta: a primeira e "+N"; fora do botão do card,
           porque abre a campanha */}
       {!doTour && <EtiquetaDaCampanha campanhas={andamento?.campanhas} />}
-      {/* #455: com a Produção, o clique abre direto o card completo (o mesmo das Produções), sem o resumido; o apelido é
-          o do roteiro, como no resumido. Sem a Produção (o card do tour, o que ainda não tem), o resumido */}
-      {aberto && producao && (
-        <ProducaoAberta producao={producao} origem={eu.current} hoje={hojeEmSaoPaulo()} fechar={fecharCard} alvoDoApelido={{ roteiro: r.id }} editarApelido={pedidoDoLapis > 0} />
-      )}
-      {aberto && !producao && (
-        <CardResumido
-          c={c}
-          origem={eu.current}
-          titulo={idTitulo}
-          fechar={fecharCard}
-          nome={
-            <>
-              {etapa === 'caiu' ? (
-                <Riscado className="apagado"><TextoDaClaquete texto={claquete} /></Riscado>
-              ) : (
-                <GrifoDaPrioridade alvo={{ roteiro: r.id }} alta={c.prioridade} praca={r.meta.praca} traco={tracoDe(r.id)} nome={claquete} ehClaquete={!!naTela.nome && !apelidoDoRoteiro(r.id)}>
-                  <TextoDaClaquete texto={claquete} />
-                </GrifoDaPrioridade>
-              )}
-              <SufixoDaClaquete versoes={versoes} />
-            </>
-          }
-          claquete={r.meta.claquete}
-          apelido={apelidoDoRoteiro(r.id)}
-          marca={naTela.selo}
-          podeApelidar={podeApelidar}
-          pedidoDoLapis={pedidoDoLapis}
-          eu={meuEmail}
-          abrirRoteiro={abrir}
-          liberacao={r.meta.substituiu && corrigirLiberacao && <CorrigirLiberacao liberada={r.meta.substituiu.liberada} mudar={corrigirLiberacao} />}
-          extra={doTour && <span className="nota-exemplo">só de exemplo</span>}
-        />
-      )}
       {tirar && (
         <button type="button" className="card-lixo" title="Tirar da fila (o card no Trello continua lá)" aria-label={`Tirar ${claquete} da fila`} onClick={tirar}>
           <Icone nome="lixo" tam={11} traco={2.4} />
@@ -597,6 +559,48 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
       )}
       {menuDoApelido}
     </div>
+  );
+}
+
+/** O card aberto da agenda, um por vez, fora das listas. #455: com a Produção, um clique abre direto o card completo
+    dela (a `ProducaoAberta`, o mesmo das Produções, com o apelido do roteiro). Sem ela (o card do tour, o que ainda não
+    tem), o card resumido no centro (CardResumido, #241: o card aberto universal reduzido, no CardAberto, que cresce do
+    card e volta para ele), em que se corrige a resposta da liberação para exibição. */
+function CardAbertoDaAgenda({ c, origem, noApelido, fechar, abrir, corrigirLiberacao, meuEmail }: { c: CardDaSemana; origem: HTMLElement | null; /** abre com o título no campo do apelido */ noApelido: boolean; fechar: () => void; abrir: () => void; corrigirLiberacao?: (liberada: boolean) => void; /** o e-mail de quem olha: o "rev. você" do card resumido (#241) */ meuEmail: string }) {
+  const { r, etapa } = c;
+  const { naTela, claquete, versoes, doTour, producao, daProducao, podeApelidar } = dadosDoCard(c);
+  // #513: o card que a tela já tem vai junto, e o card abre na hora, como nas Produções (a leitura só atualiza por cima)
+  if (daProducao) return <ProducaoAberta producao={daProducao.id} card={daProducao} origem={origem} hoje={hojeEmSaoPaulo()} fechar={fechar} editarApelido={noApelido} />;
+  // sem o card da Produção, o apelido é o do roteiro, como no resumido
+  if (producao) return <ProducaoAberta producao={producao} origem={origem} hoje={hojeEmSaoPaulo()} fechar={fechar} alvoDoApelido={{ roteiro: r.id }} editarApelido={noApelido} />;
+  return (
+    <CardResumido
+      c={c}
+      origem={origem}
+      titulo={`card-trello-titulo-${r.id}`}
+      fechar={fechar}
+      nome={
+        <>
+          {etapa === 'caiu' ? (
+            <Riscado className="apagado"><TextoDaClaquete texto={claquete} /></Riscado>
+          ) : (
+            <GrifoDaPrioridade alvo={{ roteiro: r.id }} alta={c.prioridade} praca={r.meta.praca} traco={tracoDe(r.id)} nome={claquete} ehClaquete={!!naTela.nome && !apelidoDoRoteiro(r.id)}>
+              <TextoDaClaquete texto={claquete} />
+            </GrifoDaPrioridade>
+          )}
+          <SufixoDaClaquete versoes={versoes} />
+        </>
+      }
+      claquete={r.meta.claquete}
+      apelido={apelidoDoRoteiro(r.id)}
+      marca={naTela.selo}
+      podeApelidar={podeApelidar}
+      pedidoDoLapis={noApelido ? 1 : 0}
+      eu={meuEmail}
+      abrirRoteiro={abrir}
+      liberacao={r.meta.substituiu && corrigirLiberacao && <CorrigirLiberacao liberada={r.meta.substituiu.liberada} mudar={corrigirLiberacao} />}
+      extra={doTour && <span className="nota-exemplo">só de exemplo</span>}
+    />
   );
 }
 
@@ -608,11 +612,13 @@ const naFila = () => {};
     #379: a semana é a sanfona da semana (`SanfonaDaSemana`, a mesma peça da Pauta, #378); #455: na forma em colunas
     (no tablet e no computador, cada dia do seletor com a sua coluna logo abaixo, as 7 da mesma largura, cada uma rolando
     sozinha; no celular, o seletor e só o dia escolhido). O dia é o da Agenda (AgendaNaSanfona.tsx). */
-function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '', criterio, abas }: { /** o e-mail de quem olha (o "rev. você", #241) */ eu?: string; /** o critério da agenda (exibição, entrada ou entrega) e as abas dele */ criterio: CriterioDaAgenda; abas: React.ReactNode; lista: Resumo[]; andamento: Record<string, Andamento>; abrir: (id: string) => void; tirar: (r: Resumo) => void; corrigir?: (r: Resumo) => ((liberada: boolean) => void) | undefined; /** a busca da lupa (#171): a agenda fica, e diz quando nada bate */ busca?: string }) {
+function NoTrello({ lista, todas, andamento, abrir, tirar, corrigir, busca = '', eu = '', criterio, abas }: { /** o e-mail de quem olha (o "rev. você", #241) */ eu?: string; /** o critério da agenda (exibição, entrada ou entrega) e as abas dele */ criterio: CriterioDaAgenda; abas: React.ReactNode; lista: Resumo[]; /** os enviados sem o corte da busca: o card aberto não fecha quando deixa de bater */ todas: Resumo[]; andamento: Record<string, Andamento>; abrir: (id: string) => void; tirar: (r: Resumo) => void; corrigir?: (r: Resumo) => ((liberada: boolean) => void) | undefined; /** a busca da lupa (#171): a agenda fica, e diz quando nada bate */ busca?: string }) {
   const [deslocamento, setDeslocamento] = useState(0);
   const [verAnteriores, setVerAnteriores] = useState(false);
-  // um card aberto por vez, no centro (CardAberto, #171): o Esc, o X e o véu fecham, e o foco volta ao card
-  const [aberto, setAberto] = useState<string | null>(null);
+  // um card aberto por vez, no centro (CardAberto, #171): o Esc, o X e o véu fecham, e o foco volta ao card. Ele fica
+  // aberto até a pessoa fechar, mude o minicard de dia ou de lista (e `origem` acompanha o minicard)
+  const [aberto, setAberto] = useState<{ id: string; noApelido: boolean; origem: HTMLElement | null } | null>(null);
+  const roteiroAberto = aberto && todas.find((r) => r.id === aberto.id);
   // o dia escolhido no seletor da sanfona (o celular, um dia por vez): o que a pessoa escolheu; fora da semana à vista,
   // hoje (ou o primeiro dia)
   const [pedido, setPedido] = useState<string | null>(null);
@@ -636,7 +642,7 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
   // aviso com o desligar
   const filtro = useFiltroDasPrioridades();
   const doFiltro = filtro.ligado ? 'prioridades' : 'todos';
-  const agenda = semDataAVista(filtro.ligado ? soAsPrioridades(s) : s, criterio, !!busca.trim());
+  const agenda = semDataAVista(filtro.ligado ? soAsPrioridades(s) : s, criterio, !!busca.trim(), aberto?.id);
   const dias = agenda.dias.map((d) => d.iso);
   // o card de exemplo do tour (o último passo aponta para ele) abre o dia dele, enquanto ninguém escolheu outro
   const doTour = agenda.dias.find((d) => d.cards.some((c) => ehDoTour(c.r.id)))?.iso;
@@ -662,18 +668,33 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
   useLayoutEffect(() => {
     vista.current = { agenda, criterio, filtro: filtro.ligado };
   });
+  // o minicard do card aberto, o que está na página (não o que fecha a vaga)
+  const minicard = (id: string) => [...(secao.current?.querySelectorAll<HTMLElement>(`[data-card="${id}"]`) ?? [])].find((e) => !e.closest('[inert]')) ?? null;
+  const fechado = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (aberto) {
+      // saiu da fila (tirado, apagado): o card aberto vai junto
+      if (!roteiroAberto) return setAberto(null);
+      const origem = minicard(aberto.id);
+      if (origem && origem !== aberto.origem) setAberto({ ...aberto, origem });
+      return;
+    }
+    // fechado um card que sai da vista (o sem data por exibição), o foco não se perde: vai para a aba do critério
+    if (fechado.current && !minicard(fechado.current)) secao.current?.querySelector<HTMLElement>('.abas-criterio [aria-selected="true"]')?.focus({ preventScroll: true });
+    fechado.current = null;
+  });
+  const fecharCard = () => {
+    fechado.current = aberto?.id ?? null;
+    setAberto(null);
+  };
   const card: CardDaAgenda = (c) => (
     <CardNoTrello
       c={c}
       pe={peDoCard(c, criterio, agora)}
       noDiaDaExibicao={criterio === 'exibicao'}
-      aberto={aberto === c.r.id}
-      abrirCard={() => setAberto(c.r.id)}
-      fecharCard={() => setAberto((a) => (a === c.r.id ? null : a))}
-      abrir={() => abrir(c.r.id)}
+      aberto={aberto?.id === c.r.id}
+      abrirCard={(origem, noApelido = false) => setAberto({ id: c.r.id, noApelido, origem })}
       tirar={() => tirar(c.r)}
-      corrigirLiberacao={corrigir?.(c.r)}
-      meuEmail={eu}
     />
   );
   // a pílula das prioridades (#285), a mesma de "sem designer" e "meus cards" das Produções
@@ -750,11 +771,13 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
           corpoAberto={(d) => <DiaAbertoDaAgenda cards={cardsDoDia(d)} card={card} deslizam={deslizam} chave={`${d}:${doFiltro}`} />}
         />
       </div>
-      {/* a faixa do sem data também fecha a vaga quando o último card dela sai (ou ganha data, ou o critério muda) */}
-      <Vagas key={`sem-data:${doFiltro}`} itens={agenda.semData.length ? ['sem-data'] : []} chave={(k) => k}>{() => avulsa('sem data', agenda.semData, 'sem-data')}</Vagas>
+      {/* a faixa do sem data também fecha a vaga quando o último card dela sai (ou ganha data). Na troca de critério
+          ela, o pé e os dias anteriores entram e saem sem vaga (a `key`), que cortaria os cards no voo: quem anima a
+          altura é o useTrocaDeCriterio */}
+      <Vagas key={`sem-data:${doFiltro}:${criterio}`} itens={agenda.semData.length ? ['sem-data'] : []} chave={(k) => k}>{() => avulsa('sem data', agenda.semData, 'sem-data')}</Vagas>
       {/* no celular, os "dias anteriores" ficam no pé da agenda; o pé fecha a vaga quando fica vazio, mostrando o que tinha
           enquanto fecha (o filtro das prioridades, de estalo) */}
-      <Vagas key={`pe:${doFiltro}`} itens={celular && verDiasAnteriores ? [{ k: 'pe', anteriores: verDiasAnteriores }] : []} chave={(x) => x.k}>
+      <Vagas key={`pe:${doFiltro}:${criterio}`} itens={celular && verDiasAnteriores ? [{ k: 'pe', anteriores: verDiasAnteriores }] : []} chave={(x) => x.k}>
         {(x) => (
           <div className="pe-agenda">
             <ItemQueAbre key={doFiltro} ver={!!x.anteriores} classe="ct-anteriores">
@@ -764,9 +787,21 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
         )}
       </Vagas>
       {/* os dias anteriores abrem e fecham a vaga, como o "sem data" */}
-      <Vagas key={`anteriores:${doFiltro}`} itens={verAnteriores ? agenda.anteriores : []} chave={(d) => d.iso}>{(d) => avulsa(d.titulo, d.cards, d.iso)}</Vagas>
+      <Vagas key={`anteriores:${doFiltro}:${criterio}`} itens={verAnteriores ? agenda.anteriores : []} chave={(d) => d.iso}>{(d) => avulsa(d.titulo, d.cards, d.iso)}</Vagas>
       {/* os fantasmas dos cards que saem da agenda à vista na troca de critério */}
       <div className="camada-voo" ref={camadaDoVoo} aria-hidden="true" />
+      {aberto && roteiroAberto && (
+        <CardAbertoDaAgenda
+          key={aberto.id}
+          c={cardDaAgenda(roteiroAberto, andamento[aberto.id], criterio)}
+          origem={aberto.origem}
+          noApelido={aberto.noApelido}
+          fechar={fecharCard}
+          abrir={() => abrir(aberto.id)}
+          corrigirLiberacao={corrigir?.(roteiroAberto)}
+          meuEmail={eu}
+        />
+      )}
     </section>
   );
 }
@@ -1318,7 +1353,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
         (aba.atual === 'banco' ? (
           <BancoNaAgenda abas={abasDaAgenda} busca={busca} setBusca={setBusca} avisar={avisar} celular={celular} inicio={banco} />
         ) : (
-          <NoTrello lista={enviados} busca={busca} eu={eu} criterio={aba.atual} abas={abasDaAgenda} andamento={andamento} abrir={abrir} tirar={tirar} corrigir={(r) => ((r.podeEditar || r.meu || aberto) && !ehDoTour(r.id) ? (liberada) => void corrigirALiberacao(r, liberada) : undefined)} />
+          <NoTrello lista={enviados} todas={todos.filter(noTrello)} busca={busca} eu={eu} criterio={aba.atual} abas={abasDaAgenda} andamento={andamento} abrir={abrir} tirar={tirar} corrigir={(r) => ((r.podeEditar || r.meu || aberto) && !ehDoTour(r.id) ? (liberada) => void corrigirALiberacao(r, liberada) : undefined)} />
         ))}
       <CaixinhaDoDesfazer caixinha={saindo && { id: saindo.id, texto: <><b className={saindo.meta.claquete ? 'mono' : undefined}>{saindo.meta.claquete || saindo.meta.titulo || 'Roteiro'}</b> saiu da fila.</>, desfazer, fechar: concluirSaida }} />
       <Ponteiros lista={Object.values(ponteiros)} />
