@@ -6,6 +6,8 @@ import { chaveDeArte, criarAcervo } from '../servidor/acervo.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
+import { criarArmazemDosCadastros } from '../servidor/cadastro-do-promeiro.mjs';
+// @ts-expect-error módulo JS sem tipos
 import { acervoDaAtracao } from '../servidor/cadastros.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { comTabelas } from '../servidor/tabelas-do-teable.mjs';
@@ -418,6 +420,8 @@ describe('o card cuja atração não está nos cadastros não é tentado de novo
     const nomes = ['Encontro'];
     const cadastros = () => ({ ligado: true, ler: async () => ({ ligado: true, atracoes: nomes.map((nome) => ({ id: `rec${nome}`, nome })), redatores: [], editores: [] }) });
     const db = abrirBanco(':memory:');
+    const armazem = criarArmazemDosCadastros(db);
+    const ficha = armazem.criar('atracoes', { atracao: 'Qheep' });
     const andamento = async (linhas: { id: string }[]) => Object.fromEntries(linhas.map((l) => [l.id, { status: ['FINALIZADO'], entregue: false }]));
     const trello = { ligado: true, parar: async () => {}, andamento, enviar: async () => ({ card: { id: 'card9', url: 'https://trello.com/c/C9' }, avisos: [] }) };
     const servidor = createServer(criarApp({ db, env: {}, trello, acervo, cadastros }));
@@ -443,6 +447,10 @@ describe('o card cuja atração não está nos cadastros não é tentado de novo
       nomes.push('Qheep');
       await ler();
       expect(tentativas).toBe(2);
+      // a ficha dela chegou ao Teable, com o mesmo nome: também tenta de novo, uma vez
+      armazem.ligar('atracoes', ficha.id, 'recQheep');
+      for (let i = 0; i < 2; i++) await ler();
+      expect(tentativas).toBe(3);
     } finally {
       console.warn = warn;
       servidor.close();

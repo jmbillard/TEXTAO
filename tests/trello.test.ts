@@ -1274,6 +1274,30 @@ describe('a atração do card é achada pela ficha do cadastro, não pelo nome q
     expect(c.pastas()).toEqual(['P:\\mudou', 'S:\\marina']);
   });
 
+  // a atração gravada quando nenhum servidor era conhecido, que a partida deixou na dúvida entre dois
+  const semServidor = { projeto: '\\Volumes\\VFX\\NOVA', saida: '\\\\Volumes\\EDIT_IN_PLACE\\NOVA' };
+  const naRede = { projeto_win: '\\\\arte-srv\\VFX\\NOVA', output_win: '\\\\arte-srv\\EDIT_IN_PLACE\\NOVA' };
+  for (const [como, programa] of [['pelo nome', 'Nova'], ['pela key', '']])
+    it(`achada ${como}, a pasta do cadastro sem servidor cede a vez à do Teable que tem`, async () => {
+      const c = comAtracoes([{ ...recA, atracao: 'Velha', ...naRede }], [{ nome: 'Nova', noTeable: 'recA', ...semServidor }]);
+      await c.enviar(programa);
+      expect(c.pastas()).toEqual([naRede.projeto_win, naRede.output_win]);
+    });
+
+  it('sem outra com servidor no Teable, a pasta do cadastro continua', async () => {
+    const c = comAtracoes([{ ...recA, atracao: 'Velha', projeto_win: '\\Volumes\\VFX\\VELHA', output_win: 'caminho_nao_encontrado' }], [{ nome: 'Nova', noTeable: 'recA', ...semServidor }]);
+    await c.enviar('Nova');
+    expect(c.pastas()).toEqual([semServidor.projeto, semServidor.saida]);
+  });
+
+  it('o Pedido avulso leva as pastas da ficha, e a linha da produção liga pelo nome dela no Teable', async () => {
+    const c = comAtracoes([recB, recA], [{ nome: 'Marina Vales', noTeable: 'recA' }]);
+    const r = await c.t.criarCardDoPedido({ claquete: 'X 19/11 SP', praca: 'SP', artes: ['HOJE'], atracao: 'Marina Vales' });
+    expect(r.avisos).toEqual([]);
+    expect(c.pastas()).toEqual(['P:\\marina', 'S:\\marina']);
+    expect(c.noTeable().atracao).toBe('Marina');
+  });
+
   it('a ficha nova, com o nome antigo de outra e ainda fora do Teable, leva as pastas dela e não liga ao registro da outra', async () => {
     const c = comAtracoes([{ ...recA, atracao: 'Sol' }], [{ nome: 'Sol Maior', noTeable: 'recA' }, { nome: 'Sol', noTeable: '', projeto: 'P:\\sol', saida: 'S:\\sol' }]);
     await c.enviar('Sol');

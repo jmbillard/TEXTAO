@@ -14,6 +14,7 @@ import { claquetePadrao, jaFoiExibida } from '../src/modelo/vocabularios.ts';
 import { claqueteNoPadrao } from '../src/modelo/correcaoDeGrafia.ts';
 import { alternativa, palavrasDoComeco, palavrasDoFim, pracaDaSigla, pracaPadrao, pracasDaConfiguracao, pracasRegistradas } from '../src/modelo/pracas.ts';
 import { chaveDeArte } from '../src/modelo/diferencas.ts';
+import { comServidor, semServidor } from '../src/modelo/pastasDasAtracoes.ts';
 import { opcaoDaPracaDosFilmes } from '../src/modelo/ligarOsFilmes.ts';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
 import { juntarNaProducao, separarPessoas } from '../src/modelo/pessoas.ts';
@@ -591,11 +592,13 @@ export function criarTrello(env, deps = {}) {
     if (!t.atracoes) return null;
     const fichas = deps.fichas?.() ?? [];
     const colunas = '"__id" AS id, "atracao", "projeto_win", "output_win"';
+    // a do cadastro sem servidor não abre no Windows: cede a vez à do Teable que tem
+    const pasta = (daFicha, doTeable) => (caminho(daFicha) && !(semServidor(daFicha) && comServidor(doTeable)) ? caminho(daFicha) : caminho(doTeable));
     const achada = (registro, ficha, nomeNoTeable = registro?.atracao ?? '') => ({
       nome: ficha?.nome || registro.atracao,
       nomeNoTeable,
-      projeto: caminho(ficha?.projeto) || caminho(registro?.projeto_win),
-      output: caminho(ficha?.saida) || caminho(registro?.output_win),
+      projeto: pasta(ficha?.projeto, registro?.projeto_win),
+      output: pasta(ficha?.saida, registro?.output_win),
     });
     const fichaDo = (registro) => fichas.find((f) => f.noTeable && f.noTeable === registro.id);
     if (nome) {
