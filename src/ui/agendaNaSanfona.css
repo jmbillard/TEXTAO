@@ -6,10 +6,10 @@
 .agenda-sanfona .sanfona-colunas { flex: 1 0 auto; }
 
 /* o dia: os minicards empilhados na coluna dele (#455), um embaixo do outro; no celular, o dia escolhido, um por linha */
-.agenda-dia-aberto { position: relative; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; --vaga-gap: 6px; align-items: start; }
+.agenda-dia-aberto { position: relative; list-style: none; margin: 0; padding: 0; min-height: 22px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; --vaga-gap: 6px; align-items: start; }
 .agenda-dia-aberto > li { min-width: 0; }
 .agenda-dia-aberto .vaga-y.solta { position: absolute; }
-.agenda-dia-aberto > .sanfona-vazio { grid-column: 1 / -1; }
+.agenda-dia-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* o minicard (o card compacto, #285): a claquete (e o grifo da prioridade), o "até" do período, o designer e a bolinha
    da etapa. #455: nada cortado, nem reticências: a claquete quebra na largura da coluna (entre os pedaços, ou no meio

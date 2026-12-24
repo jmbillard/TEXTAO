@@ -2094,7 +2094,7 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 .coluna-corpo { --vaga-gap: 7px; }
 .semana-avulsa ul { position: relative; }
 .semana-avulsa .vaga-y.solta { position: absolute; }
-.card-semana.deslizando, .card-semana.voando { z-index: 3; }
+.card-semana.deslizando, .card-semana.voando, .card-semana-producao.voando { z-index: 3; }
 /* a troca de critério (ui/trocaDeSemana.ts): os fantasmas dos cards que saem da agenda à vista, no lugar antigo */
 .camada-voo { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 10; pointer-events: none; }
 /* a etapa nova (lida a cada minuto) troca com um esmaecer curto, sem saltar */

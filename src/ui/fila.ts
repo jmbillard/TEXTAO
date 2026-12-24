@@ -241,6 +241,14 @@ function ordemDoDia(criterio: CriterioDaAgenda) {
     ela, a da lista de prioridade da claquete. */
 const prioridadeDoCard = (a: Andamento | undefined): boolean => (a?.card ? !!a.card.alta : !!a?.prioridade);
 
+/** O roteiro enviado como o card da agenda, no critério. */
+export function cardDaAgenda(r: Resumo, a: Andamento | undefined, criterio: CriterioDaAgenda): CardDaSemana {
+  const etapa = etapaDoCard(a);
+  const c = { r, etapa, andamento: a, prioridade: prioridadeDoCard(a), entrada: entradaDoCard(r, a), aEntregar: false };
+  c.aEntregar = criterio === 'entrega' && !saiu(c) && etapa !== 'caiu' && etapa !== 'entregue';
+  return c;
+}
+
 /** Os dias da agenda a partir do dia `primeiro` (contado de hoje: -1 é ontem), com os cards de cada um pelo critério,
     mais o "sem data" e os dias anteriores à semana de agora: o que a semana do computador e a faixa do celular têm em
     comum. */
@@ -248,13 +256,7 @@ function montarDias(lista: Resumo[], andamento: Record<string, Andamento>, agora
   const ontem = isoLocal(somarDias(agora, -1));
   const hoje = isoLocal(agora);
   const amanha = isoLocal(somarDias(agora, 1));
-  const enviados = lista.filter(noTrello).map((r): CardDaSemana => {
-    const a = andamento[r.id];
-    const etapa = etapaDoCard(a);
-    const c = { r, etapa, andamento: a, prioridade: prioridadeDoCard(a), entrada: entradaDoCard(r, a), aEntregar: false };
-    c.aEntregar = criterio === 'entrega' && !saiu(c) && etapa !== 'caiu' && etapa !== 'entregue';
-    return c;
-  });
+  const enviados = lista.filter(noTrello).map((r) => cardDaAgenda(r, andamento[r.id], criterio));
   const ordem = ordemDoDia(criterio);
   const dia = new Map(enviados.map((c) => [c.r.id, diaDe(c, criterio)]));
   const doDia = (iso: string) => enviados.filter((c) => dia.get(c.r.id) === iso).sort(ordem);
@@ -341,6 +343,12 @@ export function soAsPrioridades<T extends Pick<Semana, 'dias' | 'semData' | 'ant
     semData: so(agenda.semData),
     anteriores: agenda.anteriores.map((d) => ({ ...d, cards: so(d.cards) })).filter((d) => d.cards.length),
   };
+}
+
+/** O "sem data" à vista: por exibição, nenhum (esses cards só se acumulavam ali; continuam à mão por entrada e por
+    entrega), menos na busca da lupa, em que quem procura tem de achar, e o card `aberto`, que fica até fechar. */
+export function semDataAVista<T extends Pick<Semana, 'semData'>>(agenda: T, criterio: CriterioDaAgenda, buscando: boolean, aberto?: string): T {
+  return criterio === 'exibicao' && !buscando ? { ...agenda, semData: agenda.semData.filter((c) => c.r.id === aberto) } : agenda;
 }
 
 /* ---------- No Trello: o topo que conta (no celular e no computador) ---------- */

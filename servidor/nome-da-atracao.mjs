@@ -11,8 +11,9 @@
  * igual é coincidência, e o card fica como está.
  *
  * Cada troca da ficha guarda o que já tinha o nome novo antes dela (`atracoes_renomeadas`): renomear de volta não leva
- * esses registros junto. A última troca de cada roteiro fica em `roteiros_renomeados`: o salvamento que saiu da tela
- * com o nome antigo e chega depois não o traz de volta (`programaDoSalvamento`).
+ * esses registros junto. Todas as trocas ficam, na ordem, em `trocas_de_nome_da_atracao`: por elas o salvamento que saiu
+ * da tela com um nome antigo não o traz de volta (`programaDoSalvamento`), e a versão restaurada vem com o nome de agora
+ * (`programaDaVersao`).
  */
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
 import { tudoOuNada } from './tudo-ou-nada.mjs';
@@ -54,9 +55,11 @@ export function criarNomeDaAtracao({ db, producoes, regras, documentos, temFicha
     id INTEGER PRIMARY KEY AUTOINCREMENT, ficha TEXT NOT NULL, de TEXT NOT NULL, para TEXT NOT NULL,
     volta TEXT NOT NULL, por TEXT NOT NULL, em TEXT NOT NULL
   )`);
-  db.exec(`CREATE TABLE IF NOT EXISTS roteiros_renomeados (
-    roteiro_id TEXT PRIMARY KEY REFERENCES roteiros (id) ON DELETE CASCADE, de TEXT NOT NULL, para TEXT NOT NULL
-  )`);
+  // tipo: 'renomeou'; 'juntou' (o nome final já era de outra ficha, ou passou a ser das duas); 'separou' (o desfazer da
+  // junção, que tira a linha dela)
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'trocas_de_nome_da_atracao'").get())
+    db.exec(`CREATE TABLE trocas_de_nome_da_atracao (id INTEGER PRIMARY KEY AUTOINCREMENT, tipo TEXT NOT NULL, de TEXT NOT NULL, para TEXT NOT NULL, em TEXT NOT NULL);
+      INSERT INTO trocas_de_nome_da_atracao (tipo, de, para, em) SELECT 'renomeou', de, para, em FROM atracoes_renomeadas ORDER BY id`);
   const lugares = Object.entries(LUGARES).map(([lugar, [ler, gravar]]) => ({ lugar, ler: db.prepare(ler), gravar: db.prepare(gravar) }));
   const q = {
     ultima: db.prepare('SELECT * FROM atracoes_renomeadas WHERE ficha = ? ORDER BY id DESC LIMIT 1'),
@@ -64,9 +67,24 @@ export function criarNomeDaAtracao({ db, producoes, regras, documentos, temFicha
     tirar: db.prepare('DELETE FROM atracoes_renomeadas WHERE id = ?'),
     escolher: db.prepare('UPDATE producoes SET atracao = ? WHERE id = ?'),
     soltar: db.prepare('UPDATE producoes SET atracao = NULL WHERE id = ? AND atracao = ?'),
-    roteiroRenomeado: db.prepare('INSERT OR REPLACE INTO roteiros_renomeados (roteiro_id, de, para) VALUES (?, ?, ?)'),
-    trocaDoRoteiro: db.prepare("SELECT x.de, x.para FROM roteiros_renomeados x JOIN roteiros r ON r.id = x.roteiro_id WHERE x.roteiro_id = ? AND json_extract(r.meta, '$.programa') = x.para"),
+    anotarTroca: db.prepare('INSERT INTO trocas_de_nome_da_atracao (tipo, de, para, em) VALUES (?, ?, ?, ?)'),
+    trocas: db.prepare('SELECT tipo, de, para, em FROM trocas_de_nome_da_atracao ORDER BY id'),
+    tirarJuncao: db.prepare("DELETE FROM trocas_de_nome_da_atracao WHERE id = (SELECT MAX(id) FROM trocas_de_nome_da_atracao WHERE tipo = 'juntou' AND de = ?)"),
+    programa: db.prepare("SELECT json_extract(meta, '$.programa') AS nome FROM roteiros WHERE id = ?"),
   };
+  const anotarTroca = (tipo, de, para) => q.anotarTroca.run(tipo, de, para, new Date().toISOString());
+  /** Os nomes que a atração `nome` já teve, com os das fichas que se juntaram a ela. */
+  function nomesDeAntes(nome) {
+    const agora = new Set([nome]);
+    const antes = [];
+    for (const t of q.trocas.all().reverse()) {
+      if (!agora.has(t.para)) continue;
+      if (t.tipo === 'renomeou') agora.delete(t.para);
+      agora.add(t.de);
+      antes.push(t.de);
+    }
+    return antes;
+  }
 
   /**
    * Troca o nome em todos os lugares (dentro da transação de quem chama).
@@ -102,7 +120,6 @@ export function criarNomeDaAtracao({ db, producoes, regras, documentos, temFicha
     for (const id of foram.filme) q.escolher.run(para, id);
     foram.cards = cards.map((c) => c.id);
     for (const id of foram.cards) producoes.anotarNomeDaAtracao(id, de, para, quem);
-    for (const id of foram.roteiros) q.roteiroRenomeado.run(id, de, para);
     const abertos = foram.roteiros.filter((id) => documentos.aberto(id));
     for (const id of foram.roteiros) if (!abertos.includes(id)) documentos.mudarPrograma(id, ehDela, para);
     return { foram, jaTinham, abertos: () => abertos.forEach((id) => documentos.mudarPrograma(id, ehDela, para)) };
@@ -116,6 +133,7 @@ export function criarNomeDaAtracao({ db, producoes, regras, documentos, temFicha
      * @returns o que falta fazer depois de fechar a transação
      */
     renomear({ ficha, de, para, outras, categoria, quem, atracaoDaClaquete }) {
+      anotarTroca('renomeou', de, para);
       const ultima = q.ultima.get(ficha);
       if (ultima?.de === para && ultima.para === de) {
         const { jaTinham, filme, apagadas } = JSON.parse(ultima.volta);
@@ -139,7 +157,10 @@ export function criarNomeDaAtracao({ db, producoes, regras, documentos, temFicha
      * @returns [{ de, foram }], o que `separar` desfaz
      */
     juntar({ juntadas, para, fichas, quem, atracaoDaClaquete }) {
-      const feitas = tudoOuNada(db, () => juntadas.filter((f) => f.nome !== para).map(({ nome: de, categoria }) => ({ de, ...trocar({ de, para, outras: fichas.filter((n) => n !== de), categoria, quem, atracaoDaClaquete }) })));
+      const feitas = tudoOuNada(db, () => juntadas.filter((f) => f.nome !== para).map(({ nome: de, categoria }) => {
+        anotarTroca('juntou', de, para);
+        return { de, ...trocar({ de, para, outras: fichas.filter((n) => n !== de), categoria, quem, atracaoDaClaquete }) };
+      }));
       for (const f of feitas) f.abertos();
       return feitas.map(({ de, foram }) => ({ de, foram }));
     },
@@ -152,6 +173,8 @@ export function criarNomeDaAtracao({ db, producoes, regras, documentos, temFicha
         [...trocas].reverse().map((t) => {
           const r = trocar({ de, para: t.de, so: t.foram, quem, atracaoDaClaquete });
           soltar(t.foram.filme, de);
+          q.tirarJuncao.run(t.de);
+          anotarTroca('separou', de, t.de);
           return r;
         }),
       );
@@ -159,14 +182,29 @@ export function criarNomeDaAtracao({ db, producoes, regras, documentos, temFicha
     },
     /**
      * O programa que o salvamento do roteiro `id` grava. A tela manda a meta inteira, e a que saiu antes da troca (ou de
-     * uma aba sem a sala) ainda traz o nome antigo: vale o novo. Escolher o nome antigo de propósito vale quando ele é
-     * de uma ficha e a folha aberta, que recebe a escolha antes do salvamento, não diz o novo.
+     * uma aba sem a sala) ainda traz um nome antigo: vale o de agora, e a folha aberta que diz o antigo é acertada.
+     * Escolher o nome antigo de propósito vale quando ele é de uma ficha e a folha aberta, que recebe a escolha antes do
+     * salvamento, não diz o de agora.
      */
     programaDoSalvamento(id, programa) {
-      const troca = q.trocaDoRoteiro.get(id);
-      if (!troca || programa === troca.para || !ehAAtracao(troca.de)(programa)) return programa;
+      const atual = q.programa.get(id)?.nome;
+      if (!atual || !programa || programa === atual || !nomesDeAntes(atual).some((n) => ehAAtracao(n)(programa))) return programa;
       const naFolha = documentos.aberto(id) ? documentos.programa(id) : undefined;
-      return naFolha === troca.para || !temFicha(programa) ? troca.para : programa;
+      if (naFolha !== atual && temFicha(programa)) return programa;
+      if (naFolha !== undefined && naFolha !== atual) documentos.mudarPrograma(id, ehAAtracao(programa), atual);
+      return atual;
+    },
+    /**
+     * O programa de uma versão guardada em `em`, com o nome que aquela atração tem agora: restaurar o texto não desfaz a
+     * troca de nome, e a versão que era de outra atração volta com ela.
+     */
+    programaDaVersao(programa, em) {
+      let nome = programa;
+      for (const t of q.trocas.all()) {
+        if (!nome || t.tipo === 'separou' || t.em < em) continue;
+        if (nome === t.de || (ehAAtracao(t.de)(nome) && !temFicha(nome))) nome = t.para;
+      }
+      return nome;
     },
   };
 }

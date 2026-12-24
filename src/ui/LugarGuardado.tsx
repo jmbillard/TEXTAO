@@ -7,18 +7,21 @@ import './lugarGuardado.css';
 /** O lugar de um bloco que muda de altura com outras peças embaixo (o recado do dia, as colunas da semana): guarda a maior
     altura que o conteúdo já teve desde que a tela abriu, e o que está embaixo não sobe e desce a cada troca. Quando o
     conteúdo passa dela, o lugar cresce uma vez, deslizando (enquanto a primeira `vez`, o dia ou a semana, não troca, é
-    a tela carregando, e ele só acompanha). A largura da janela que muda recomeça a conta. */
-export function LugarGuardado({ vez, children }: { vez: string | number; children: ReactNode }) {
+    a tela carregando, e ele só acompanha). A largura da janela que muda recomeça a conta, e a `conta` também (o critério
+    da Agenda): o lugar fica solto enquanto quem trocou anima a altura (`--dobra`) e guarda a que ficou. */
+export function LugarGuardado({ vez, conta, children }: { vez: string | number; conta?: string; children: ReactNode }) {
   const [primeira] = useState(vez);
   const trocou = useRef(false);
   if (vez !== primeira) trocou.current = true;
   const fora = useRef<HTMLDivElement>(null);
   const dentro = useRef<HTMLDivElement>(null);
+  const contaAntes = useRef(conta);
   useLayoutEffect(() => {
     const [lugar, conteudo] = [fora.current, dentro.current];
     if (!lugar || !conteudo) return;
     let maior = -1; // ainda sem medida: o primeiro lugar não anima
     let largura = innerWidth;
+    lugar.style.height = '';
     const medir = () => {
       if (innerWidth !== largura) {
         largura = innerWidth;
@@ -35,9 +38,15 @@ export function LugarGuardado({ vez, children }: { vez: string | number; childre
       if (trocou.current && de >= 0 && !semMovimento()) lugar.animate([{ height: `${de}px`, clipPath: recorte }, { height: `${altura}px`, clipPath: recorte }], { duration: msDoToken('--medio'), easing: SUAVE });
     };
     const olho = new ResizeObserver(medir);
-    olho.observe(conteudo);
-    return () => olho.disconnect();
-  }, []);
+    const espera = conta === contaAntes.current ? 0 : msDoToken('--dobra');
+    contaAntes.current = conta;
+    const t = espera ? setTimeout(() => olho.observe(conteudo), espera) : undefined;
+    if (!espera) olho.observe(conteudo);
+    return () => {
+      clearTimeout(t);
+      olho.disconnect();
+    };
+  }, [conta]);
   return (
     <div ref={fora} className="lugar-guardado">
       <div ref={dentro} className="lugar-guardado-dentro">
