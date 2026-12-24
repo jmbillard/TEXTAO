@@ -31,6 +31,7 @@ import { SUAVE, TROCA_ENTRA_MS } from '../../../src/ui/topoDaAgenda';
 import { dataPorExtenso, semMovimento } from '../../../src/ui/util';
 import { lerVersoesConhecidas } from '../../../src/modelo/pauta';
 import { AusentesNovo, DeForaNovo, EmProducao, ParaDistribuirNovo, SemEscalaNovo } from './ColunaDoDia';
+import { quantas, quantasClaquetes } from '../contas';
 import { ConferirNovo, PublicadaNovo } from './ConferirNovo';
 import { EstadoDoDiaNaBarra } from './EstadoDoDia';
 import { PosicaoDoDia, type Foco } from './PosicaoDoDia';
@@ -697,9 +698,9 @@ export const MontarNovo = pecaNova('Montar a pauta', function MontarNovo({ dia: 
         {topo}
         <main className="pauta-pagina montar-pagina" ref={pagina}>
           {vista === 'conferir' ? (
-            <ConferirNovo dados={atual} posicoes={posicoes} recado={recado} hoje={hoje} publicando={publicando} erro={erroAoPublicar} voltar={() => setVista('montar')} corrigir={(alvo) => (setVista('montar'), setFoco(alvo))} marcar={marcar} publicar={() => void publicar()} />
+            <ConferirNovo dados={atual} posicoes={posicoes} xaras={xaras} recado={recado} hoje={hoje} publicando={publicando} erro={erroAoPublicar} voltar={() => setVista('montar')} corrigir={(alvo) => (setVista('montar'), setFoco(alvo))} marcar={marcar} publicar={() => void publicar()} />
           ) : (
-            <PublicadaNovo dados={atual} posicoes={posicoes} recado={recado} voltar={() => setVista('montar')} desfazer={() => void desfazer()} irPara={irPara} />
+            <PublicadaNovo dados={atual} posicoes={posicoes} xaras={xaras} recado={recado} voltar={() => setVista('montar')} desfazer={() => void desfazer()} irPara={irPara} />
           )}
         </main>
       </div>
@@ -802,12 +803,13 @@ export const MontarNovo = pecaNova('Montar a pauta', function MontarNovo({ dia: 
                       {vazio && pode.escala && atual.repetir && <DiaVazio dados={atual} repetir={repetir} doZero={doZero} colar={pode.colar ? abrirOColar : undefined} />}
                       {turnos.map((t) => {
                         const doTurno = posicoes.filter((p) => p.turno === t.id);
+                        const claquetes = quantasClaquetes(doTurno, atual.dia);
                         const nome = t.nome.toLowerCase();
                         return (
                           <section key={t.id} className="pr-cartao pr-turno" data-recebe={sobre === `turno:${t.id}` ? 'sobre' : arrastado?.tipo === 'pessoa' ? 'indo' : undefined} aria-label={t.nome} data-solta={`turno:${t.id}`}>
                             <header className="pr-cartao-cabeca">
                               <h3 className="pr-cartao-titulo">{t.nome}</h3>
-                              {doTurno.length > 0 && <Conta n={doTurno.length} rotulo={`${doTurno.length} ${doTurno.length === 1 ? 'posição' : 'posições'}`} />}
+                              {doTurno.length > 0 && <Conta n={claquetes} rotulo={quantas(claquetes, 'claquete', 'claquetes')} />}
                               <span className="pr-cartao-acao">
                                 {arrastado?.tipo === 'pessoa' ? (
                                   <span className="pr-cartao-nota">solte aqui: uma posição nova, {t.horario}</span>

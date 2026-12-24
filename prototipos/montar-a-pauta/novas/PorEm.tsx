@@ -10,7 +10,7 @@ import { BalaoPreso } from './PecasDaPauta';
 const LARGURA = 300;
 const ACABOU_DE_FECHAR_MS = 350;
 
-export const PorEm = pecaNova('pôr em', function PorEm({ titulo, destinos, escolher, className = 'mover-menu' }: { titulo: string; destinos: readonly Destino[]; escolher: (valor: string) => void; className?: string }) {
+export const PorEm = pecaNova('pôr em', function PorEm({ titulo, nota, destinos, escolher, className = 'mover-menu' }: { titulo: string; /** embaixo do título do balão: a data da claquete */ nota?: string; destinos: readonly Destino[]; escolher: (valor: string) => void; className?: string }) {
   const [aberto, setAberto] = useState(false);
   const fechouEm = useRef(-ACABOU_DE_FECHAR_MS);
   const botao = useRef<HTMLButtonElement>(null);
@@ -30,6 +30,7 @@ export const PorEm = pecaNova('pôr em', function PorEm({ titulo, destinos, esco
             <BalaoDeEscolha
               className="escolha-no-balao-lista pr-por-em-lista"
               titulo={titulo}
+              subtitulo={nota}
               ancora={ancora}
               opcoes={destinos.map((d) => ({ id: d.valor, nome: d.rotulo, nota: d.grupo, desligada: false }))}
               candidatos={[]}

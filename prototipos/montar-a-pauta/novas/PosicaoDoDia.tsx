@@ -66,6 +66,7 @@ export const PosicaoDoDia = pecaNova('posição do dia', function PosicaoDoDia({
     travadas.set(d.id, travaDeCima);
   }
   const travaDaPosicao = p.demandas.map((d) => (ehClaquete(d.texto, dia) ? travadas.get(d.id) : null)).find(Boolean) ?? null;
+  const [naHora, setNaHora] = useState(false);
   const horario = lerHorario(p.horario);
   const situacao = p.editor.trim() ? situacaoNoDia(p.editor, posicoes, p.id) : null;
   const naLista = !p.editor.trim() || editores.some((e) => nomeComparavel(e) === nomeComparavel(p.editor));
@@ -153,13 +154,16 @@ export const PosicaoDoDia = pecaNova('posição do dia', function PosicaoDoDia({
 
   const ilha = ilhas.find((x) => x.id === p.ilha);
   const entendido = horario && horarioEntendido(horario) ? horario : null;
+  const duracao = entendido ? `${minutosEscritos(entendido.minutos)}${entendido.viraODia ? ', vira o dia' : ''}` : '';
   const daHora = horario && 'erro' in horario ? horario.erro : entendido && entendido.padrao !== p.horario.trim() ? `grava ${entendido.padrao}` : '';
+  // com o horário tocado (ou com o foco), o balão embaixo dele: o que grava e a duração
+  const noBalao = [daHora, naHora && duracao].filter(Boolean).join(' · ');
   const ocupada = quemEstaNaIlha(p.ilha, p.turno, posicoes, p.id, salaPeloId(ilhas));
   const alertas = [ocupada.length > 0 && `ocupada: ${ocupada.map((o) => o.editor.trim() || 'uma posição sem editor').join(' e ')} na ${nomeDoTurno(turnos, p.turno)}`, situacao?.tipo === 'escalado' && textoDaSituacao(situacao, turnos)].filter(Boolean);
   return (
     <div className="pr-editor pr-posicao" data-recebe={sobreAqui ? 'sobre' : undefined} data-solta={`posicao:${p.id}`}>
       <EditorDaPosicao p={p} posicoes={posicoes} turnos={turnos} editores={editores} xaras={xaras} papel={['Editor', ilha && rotuloDaIlha(ilha), p.horario].filter(Boolean).join(' · ')} soLer={!pode.escala} mudar={(editor) => mudar(({ vaga, ...x }) => (editor.trim() ? { ...x, editor } : { ...x, editor, ...(vaga ? { vaga } : {}) }))} depois={() => focar({ posicao: p.id, campo: 'ilha' })} />
-      <label className="pr-horario" title={entendido ? `${minutosEscritos(entendido.minutos)}${entendido.viraODia ? ', vira o dia' : ''}` : undefined}>
+      <label className="pr-horario" title={duracao || undefined}>
         <Icone nome="relogio" tam={14} />
         <input
           className="montar-in hora"
@@ -173,7 +177,11 @@ export const PosicaoDoDia = pecaNova('posição do dia', function PosicaoDoDia({
           readOnly={!pode.escala}
           size={Math.max(7, p.horario.length)}
           onChange={(e) => mudar((x) => ({ ...x, horario: e.target.value }))}
-          onBlur={(e) => pode.escala && horarioNoPadrao(e.target.value) !== e.target.value && mudar((x) => ({ ...x, horario: horarioNoPadrao(x.horario) }))}
+          onFocus={() => setNaHora(true)}
+          onBlur={(e) => {
+            setNaHora(false);
+            if (pode.escala && horarioNoPadrao(e.target.value) !== e.target.value) mudar((x) => ({ ...x, horario: horarioNoPadrao(x.horario) }));
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === 'ArrowDown') {
               e.preventDefault();
@@ -199,7 +207,7 @@ export const PosicaoDoDia = pecaNova('posição do dia', function PosicaoDoDia({
           </span>
         )}
       </div>
-      {daHora && <span className={`pr-da-hora${horario && 'erro' in horario ? ' montar-alerta' : ''}`}>{daHora}</span>}
+      {noBalao && <span className={`pr-da-hora${horario && 'erro' in horario ? ' montar-alerta' : ''}`}>{noBalao}</span>}
       <ul className="pr-mexidas" aria-label="Claquetes">
         {grupos.map(({ claquete, infos }) => {
           const linhas = infos.map(([d, i]) => <LinhaDaInfo key={d.id} posicao={p.id} id={d.id} texto={d.texto} travada={!!travadas.get(d.id)} mudar={(t) => linha(d.id, t)} tecla={(e) => teclaNaInfo(e, i)} apagar={() => apagar('demandas', d.id)} arraste={arraste} />);
@@ -225,7 +233,7 @@ export const PosicaoDoDia = pecaNova('posição do dia', function PosicaoDoDia({
         </ul>
       )}
       {(pode.pauta || pode.escala) && (
-        <div className="pr-pe">
+        <div className={`pr-pe${pode.pauta ? '' : ' pr-pe-so'}`}>
           {pode.pauta && <BotaoDeIncluir onClick={() => novoAviso()}>+ aviso</BotaoDeIncluir>}
           {/* a posição com claquete de outra praça (#212) não sai: tirar levaria a claquete junto */}
           {pode.escala && (
@@ -246,7 +254,8 @@ function CardDaClaquete({ posicao, id, texto, dia, motivo, travada, calada, cheg
   const fora = useForaDaBusca(texto);
   const data = l.tipo === 'claquete' ? l.data : null;
   // o que o PROMeiro entendeu vai na dica: na tela, repetiria o nome. A falta da data, que pede conserto, fica à vista
-  const leitura = l.tipo === 'claquete' && data ? `${l.atracao} · ${DIAS_DA_SEMANA[partes(data).semana]} ${partes(data).dia}/${partes(data).mes + 1}` : '';
+  const quando = data ? `${DIAS_DA_SEMANA[partes(data).semana]} ${partes(data).dia}/${partes(data).mes + 1}` : '';
+  const leitura = l.tipo === 'claquete' && quando ? `${l.atracao} · ${quando}` : '';
   return (
     <li
       className={`pr-mexe${travada ? '' : ' pr-arrasta'}${chegou ? ' m-chegou' : ''}${indo ? ' pr-indo' : ''}${arraste.sobre === `demanda:${posicao}:${id}` ? ' pr-antes' : ''}${motivo ? ' pr-distribuida' : ''}${fora ? ' fora-da-busca' : ''}`}
@@ -265,7 +274,7 @@ function CardDaClaquete({ posicao, id, texto, dia, motivo, travada, calada, cheg
             <button type="button" className="botao-icone pequeno pr-mais-info" title="Escrever uma info para o editor" aria-label={`Uma info em ${texto.trim()}`} onClick={maisInfo}>
               <Icone nome="comentario" tam={15} />
             </button>
-            <PorEm className="pr-mover" titulo={`Mover ${texto.trim()} para…`} destinos={arraste.destinos} escolher={(v) => arraste.mover(id, v)} />
+            <PorEm className="pr-mover" titulo={`Mover ${texto.trim()} para…`} nota={quando || undefined} destinos={arraste.destinos} escolher={(v) => arraste.mover(id, v)} />
           </span>
         )}
       </div>

@@ -10,16 +10,18 @@ import { BolinhaDeEstado, BotaoDeVoltar, CartaoDeAviso } from '../../../src/ui/p
 import { partes } from '../../../src/ui/pecasDaPauta';
 import { TituloDaPagina } from '../../../src/ui/TituloDaPagina';
 import { dataPorExtenso } from '../../../src/ui/util';
+import { rubricaDoNome } from '../../../src/modelo/cardResumido';
+import { quantas, quantasClaquetes } from '../contas';
 import { BlocoDoEditor, CartaoComFios } from './PecasDaPauta';
 import './conferirNovo.css';
 
 const diaMes = (iso: string) => `${partes(iso).dia}/${partes(iso).mes + 1}`;
-const quantas = (n: number, uma: string, varias: string) => `${n} ${n === 1 ? uma : varias}`;
+const nomeNaTela = (nome: string, xaras: ReadonlySet<string>) => (xaras.has(primeiroNome(nome)) ? rubricaDoNome(nome) : primeiroNome(nome));
 const horaDe = (iso: string) => diaEHoraEmSaoPaulo(iso).hora.replace(':', 'h');
 
 /** O dia em números, numa linha: "3 claquetes, 2 posições, 2 editores". */
 function resumo(posicoes: readonly PosicaoDaEscala[], dia: string, recado: string) {
-  const claquetes = posicoes.flatMap((p) => p.demandas).filter((d) => lerDemanda(d.texto, dia).tipo === 'claquete').length;
+  const claquetes = quantasClaquetes(posicoes, dia);
   const editores = new Set(posicoes.map((p) => nomeComparavel(p.editor)).filter(Boolean)).size;
   const avisos = posicoes.flatMap((p) => p.avisos).filter((a) => a.texto.trim()).length + (recado.trim() ? 1 : 0);
   return [quantas(claquetes, 'claquete', 'claquetes'), quantas(posicoes.length, 'posição', 'posições'), quantas(editores, 'editor', 'editores'), ...(avisos ? [quantas(avisos, 'aviso', 'avisos')] : [])].join(', ');
@@ -28,6 +30,8 @@ function resumo(posicoes: readonly PosicaoDaEscala[], dia: string, recado: strin
 interface PropsDoConferir {
   dados: DiaDaEscala;
   posicoes: readonly PosicaoDaEscala[];
+  /** os primeiros nomes repetidos: os mesmos da tela de montar, para a pessoa ter um nome só */
+  xaras: ReadonlySet<string>;
   recado: string;
   hoje: string;
   publicando: boolean;
@@ -38,9 +42,11 @@ interface PropsDoConferir {
   publicar: () => void;
 }
 
-export const ConferirNovo = pecaNova('conferir antes de publicar', function ConferirNovo({ dados, posicoes, recado, hoje, publicando, erro, voltar, corrigir, marcar, publicar }: PropsDoConferir) {
+export const ConferirNovo = pecaNova('conferir antes de publicar', function ConferirNovo({ dados, posicoes, xaras, recado, hoje, publicando, erro, voltar, corrigir, marcar, publicar }: PropsDoConferir) {
   const c = conferenciaDaTela(dados, posicoes);
   const nome = dados.dia === diaVizinho(hoje, 1) ? 'amanhã' : dados.dia === hoje ? 'hoje' : diaMes(dados.dia);
+  // o nome da pessoa como na posição; onde a dúvida é o próprio nome, ele fica como foi escrito
+  const comNomeCurto = (p: Pendencia, texto: string) => (/^Nome /.test(p.tipo) ? texto : posicoes.reduce((t, { editor }) => (editor.trim() ? t.replaceAll(editor.trim(), nomeNaTela(editor.trim(), xaras)) : t), texto));
   const grupo = (titulo: string, itens: readonly Pendencia[], conferidas = false) =>
     itens.length > 0 && (
       <CartaoComFios titulo={titulo} n={itens.length} rotulo={quantas(itens.length, 'item', 'itens')}>
@@ -51,8 +57,8 @@ export const ConferirNovo = pecaNova('conferir antes de publicar', function Conf
                 <BolinhaDeEstado estado={titulo === 'Para olhar' ? 'falta' : 'neutro'} />
                 {p.tipo}
               </span>
-              <strong className={p.alvo.campo === 'demanda' ? 'mono' : undefined}>{p.titulo}</strong>
-              <span>{p.detalhe}</span>
+              <strong className={p.alvo.campo === 'demanda' ? 'mono' : undefined}>{comNomeCurto(p, p.titulo)}</strong>
+              <span>{comNomeCurto(p, p.detalhe)}</span>
             </div>
             <div className="pr-pendencia-acoes">
               <button type="button" className="botao-texto" onClick={() => marcar(p.chave, !conferidas)}>
@@ -99,7 +105,7 @@ export const ConferirNovo = pecaNova('conferir antes de publicar', function Conf
   );
 });
 
-export const PublicadaNovo = pecaNova('dia publicado', function PublicadaNovo({ dados, posicoes, recado, voltar, desfazer, irPara }: { dados: DiaDaEscala; posicoes: readonly PosicaoDaEscala[]; recado: string; voltar: () => void; desfazer: () => void; irPara: (dia: string) => void }) {
+export const PublicadaNovo = pecaNova('dia publicado', function PublicadaNovo({ dados, posicoes, xaras, recado, voltar, desfazer, irPara }: { dados: DiaDaEscala; posicoes: readonly PosicaoDaEscala[]; xaras: ReadonlySet<string>; recado: string; voltar: () => void; desfazer: () => void; irPara: (dia: string) => void }) {
   const pub = dados.publicacao;
   const proximo = diaVizinho(dados.dia, 1);
   const teable = dados.noTeable?.ligada ? dados.noTeable : null;
@@ -107,9 +113,7 @@ export const PublicadaNovo = pecaNova('dia publicado', function PublicadaNovo({ 
     const ilha = dados.ilhas.find((i) => i.id === id);
     return ilha ? rotuloDaIlha(ilha) : '';
   };
-  const nomes = [...new Set(posicoes.map((p) => p.editor.trim()).filter(Boolean))].map((n) => primeiroNome(n));
-  const xaras = new Set(nomes.filter((n, i) => nomes.indexOf(n) !== i));
-  const semEditor = posicoes.filter((p) => !p.editor.trim()).flatMap((p) => p.demandas).filter((d) => lerDemanda(d.texto, dados.dia).tipo === 'claquete').length;
+  const semEditor = quantasClaquetes(posicoes.filter((p) => !p.editor.trim()), dados.dia);
   return (
     <>
       <div className="pr-cabeca">
@@ -145,8 +149,9 @@ export const PublicadaNovo = pecaNova('dia publicado', function PublicadaNovo({ 
         {dados.turnos.map((t) => {
           const doTurno = posicoes.filter((p) => p.turno === t.id);
           if (!doTurno.length) return null;
+          const claquetes = quantasClaquetes(doTurno, dados.dia);
           return (
-            <CartaoComFios key={t.id} titulo={t.nome} n={doTurno.length} rotulo={quantas(doTurno.length, 'posição', 'posições')}>
+            <CartaoComFios key={t.id} titulo={t.nome} n={claquetes} rotulo={quantas(claquetes, 'claquete', 'claquetes')}>
               {doTurno.map((p) => (
                 <li key={p.id}>
                   <BlocoDoEditor nome={p.editor.trim()} xara={xaras.has(primeiroNome(p.editor))} ilha={ilhaDe(p.ilha)} horario={horarioNoPadrao(p.horario)}>

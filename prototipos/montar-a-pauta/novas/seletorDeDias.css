@@ -13,12 +13,13 @@
 .pr-dias-miolo { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; }
 .pr-dias-miolo > i { position: absolute; left: calc(100% + 7px); top: 50%; margin: -3px 0 0; animation: pr-aparece var(--medio) var(--suave); }
 @keyframes pr-aparece { from { opacity: 0; } }
-/* no celular, sete dias não cabem com o dia da semana e o número lado a lado: a pastilha empilhada, a da Agenda da Fila */
+/* no celular, o dia da semana e o número não cabem lado a lado: o dia em cima e, embaixo, o número com a bolinha. O
+   número fica no centro com ou sem ela */
 @media (max-width: 700px) {
   .pr-dias { gap: 4px; }
-  .pr-dias > [class*='sanfona-celula'] { padding: 6px 2px 14px; }
+  .pr-dias > [class*='sanfona-celula'] { padding: 5px 2px 6px; }
   .pr-dias-miolo { flex-direction: column; gap: 0; }
-  .pr-dias-miolo > i { left: 50%; top: calc(100% + 3px); margin: 0 0 0 -3px; }
+  .pr-dias-miolo > i { left: calc(50% + 14px); top: auto; bottom: 7px; margin: 0; }
   /* com o "voltar para hoje", o período não cabe ao lado do título: ele ganha a linha dele, com as setas nas pontas, e
      o "voltar para hoje" vai para a linha do título. A altura é a mesma em toda semana */
   .pr-seletor [class*='secao-trello-topo'] { display: grid; height: auto; grid-template: 'titulo crit' auto 'nav nav' auto / auto minmax(0, 1fr); row-gap: 0; margin-bottom: 8px; }

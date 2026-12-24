@@ -29,13 +29,16 @@
 .pr-posicao-sub [class*='montar-tag'] { flex: none; }
 .pr-posicao-sub [class*='lista-ilhas'] { width: max-content; max-width: min(340px, 78vw); white-space: normal; }
 .pr-posicao-sub[data-ocupada] [class*='montar-sob'] { display: none; }
-/* enquanto se escreve o horário, o que ele grava: embaixo dele, sobre a linha da ilha */
-.pr-da-hora { grid-row: 2; grid-column: 1 / -1; justify-self: end; z-index: 1; padding-left: 12px; background: var(--cartao); font: 400 12px/18px var(--sans); color: var(--tinta3); }
+/* o balão do horário, com o foco nele: o que ele grava, a duração e se vira o dia. Fica por cima, sem empurrar */
+.pr-da-hora { grid-row: 2; grid-column: 1 / -1; align-self: start; justify-self: end; z-index: 2; padding: 2px 10px 3px; border: 1px solid var(--regua-forte); border-radius: 8px; background: var(--cartao); box-shadow: var(--sombra-leve); font: 400 12px/18px var(--sans); color: var(--tinta2); }
 /* o pé: o "+ aviso" onde o aviso vai aparecer e, na ponta, a lixeira */
-.pr-pe { grid-area: pe; display: flex; align-items: center; height: 18px; margin-top: 5px; }
+.pr-pe { grid-area: pe; display: flex; align-items: center; height: 18px; margin-top: 9px; }
 .pr-pe > button { position: relative; font-size: 12.5px; color: var(--tinta3); }
 .pr-pe > button:hover { color: var(--tinta); }
-.pr-pe > .pr-tirar[class] { width: 26px; height: 26px; margin: 0 -6px 0 auto; }
+.pr-pe > .pr-tirar[class] { width: 26px; height: 20px; margin: 0 -6px 0 auto; }
+/* quem só escala não tem o "+ aviso": a lixeira vai para a ponta da linha da ilha, e o pé não ocupa lugar */
+.pr-pe-so[class] { grid-area: sub; align-items: flex-start; justify-self: end; height: 18px; margin: 0; }
+.pr-pe-so > .pr-tirar[class] { height: 18px; }
 
 /* as claquetes: um card por linha, na largura toda da posição */
 .pr-mexidas { grid-area: corpo; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; margin: 6px 0 0; padding: 0; list-style: none; }
@@ -102,17 +105,28 @@
   .pr-mexe-topo { min-height: 40px; }
   .pr-mexe-topo > [class*='arrasto-alca'] { line-height: 40px; }
   .pr-mexe-nome { padding-block: 11px; }
-  .pr-apagar[class] { width: 36px; height: 36px; margin: -9px 0; }
+  .pr-apagar[class] { width: 40px; height: 36px; margin: 0; }
+  .pr-avisos > li:has(.pr-apagar), .pr-info:has(.pr-apagar) { padding-block: 0; }
+  .pr-apagar[class] { align-self: center; }
+  :is(.pr-avisos, .pr-info) .pr-escreve:has(+ .pr-apagar) { padding-block: 9px; }
+  :is(.pr-avisos, .pr-info) .pr-escreve:has(+ .pr-apagar):focus { background: linear-gradient(var(--ultra), var(--ultra)) 0 calc(100% - 7px) / 100% 1px no-repeat; box-shadow: none; }
   .pr-info > .pr-apagar[class] { margin-right: 1px; }
-  .pr-avisos > li { padding-right: 6px; }
+  .pr-avisos > li { padding-right: 4px; }
   .pr-trocar[class] { margin-left: -12px; }
   .pr-ninguem, .pr-quem { min-height: 36px; }
-  /* a área do dedo passa do desenho: a linha não cresce */
-  .pr-pe > .pr-tirar[class] { width: 40px; height: 40px; margin-right: -13px; }
-  .pr-pe > button:first-child:not(.pr-tirar)::after { content: ''; position: absolute; inset: -11px -12px; }
+  /* as áreas do dedo não se encontram: o "×" cabe na linha dele, e a lixeira começa 9 px abaixo */
+  .pr-pe { height: 32px; margin-top: 9px; }
+  .pr-lado-a-lado .pr-posicao { padding-bottom: 2px; }
+  .pr-pe > .pr-tirar[class] { width: 40px; height: 32px; margin-right: -13px; }
+  /* na linha da ilha, a área vai até a primeira claquete, que para quem só escala não tem botão */
+  .pr-pe-so > .pr-tirar[class] { box-sizing: border-box; height: 26px; padding: 0 0 8px; }
+  .pr-lado-a-lado .pr-posicao:has(> .pr-pe-so) { padding-bottom: 9px; }
+  .pr-pe > button:first-child:not(.pr-tirar)::after { content: ''; position: absolute; inset: -7px -12px; }
   .pr-editores { max-height: 324px; }
   .pr-editores > [class*='menu-item'] { min-height: 44px; }
 }
 
 /* o turno, ao lado do editor, na lista do "Pôr em…" */
 .pr-por-em-lista [class~='nota'] { color: var(--tinta3); }
+/* o dia da semana da claquete, ao lado do título, nunca cortado */
+.pr-por-em-lista [class*='cfg-escolher-titulo'] > span { flex: none; overflow: visible; }
