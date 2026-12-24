@@ -11,6 +11,7 @@ import {
 } from '../filmes/andamento';
 import { AgendaDeFilmes, LeituraDosFilmes } from './AgendaDeFilmes';
 import { LISTA_MS, PREVIA_QUE_JA_ESTAVA, Presentes, quandoSome, taoVendo, usePreviasLidas } from './Filmes';
+import { relerComAAbaAVista } from './aoVivo';
 import { Icone } from './icones';
 import { TituloDaPagina } from './TituloDaPagina';
 
@@ -52,8 +53,7 @@ export function EntradaDoCelular({ abrir, avisar }: { abrir: (id: string) => voi
   useEffect(() => {
     ler();
     // quem está em cada prévia e os dias que faltam: a lista pergunta de novo de tempos em tempos, como no computador
-    const t = setInterval(reler, LISTA_MS);
-    return () => clearInterval(t);
+    return relerComAAbaAVista(reler, LISTA_MS);
   }, [ler, reler]);
 
   // uma abertura por prévia de cada vez; `depois` pede uma nova depois da que está em curso (que pode ter saído antes

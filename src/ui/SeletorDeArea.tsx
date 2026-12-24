@@ -9,6 +9,7 @@ import { EVENTO_DOS_AVISOS, pedirConversa } from '../dados/conversaDoCard';
 import { haFilmeParaRevisar } from '../filmes/andamento';
 import { nomesDoTopo, type NomesDoTopo } from '../modelo/nomesDoTopo';
 import { Conta, Rabisco } from './pecas';
+import { relerComAAbaAVista } from './aoVivo';
 import { LER_ANDAMENTO_MS, pendentes } from './fila';
 import { haQuantoTempo } from './util';
 import { Icone, type NomeIcone } from './icones';
@@ -109,17 +110,17 @@ function useFilmesParaRevisar(ligado: boolean) {
     let vivo = true;
     const perguntar = () => void listarPrevias().then((l) => vivo && setRevisar(haFilmeParaRevisar(l)), () => {});
     perguntar();
-    const t = setInterval(perguntar, FILMES_MS);
+    const parar = relerComAAbaAVista(perguntar, FILMES_MS);
     return () => {
       vivo = false;
-      clearInterval(t);
+      parar();
     };
   }, [ligado]);
   return ligado && revisar;
 }
 
 /** A Fila no topo (hoje-colunas): quantos roteiros esperam a revisão e a frase da dica ("3 roteiros para revisar · o
-    mais antigo chegou há 2 h"), lidos ao abrir e a cada minuto com a aba à vista. Desligada, ou com a fila vazia, null.
+    mais antigo chegou há 2 h"), lidos ao abrir, a cada minuto com a aba à vista e quando ela volta. Desligada, ou com a fila vazia, null.
     A tela nova começa com a da anterior (cada tela monta o próprio topo), para o número não piscar nem empurrar os
     caminhos na troca. */
 let filaAntes: { n: number; frase: string } | null = null;
@@ -140,10 +141,10 @@ function useFilaParaRevisar(ligado: boolean) {
         () => {},
       );
     ler();
-    const t = setInterval(() => document.visibilityState === 'visible' && ler(), LER_ANDAMENTO_MS);
+    const parar = relerComAAbaAVista(ler, LER_ANDAMENTO_MS);
     return () => {
       vivo = false;
-      clearInterval(t);
+      parar();
     };
   }, [ligado]);
   return ligado ? fila : null;
@@ -183,14 +184,14 @@ function useAvisosDoTopo(ligado: boolean) {
     const parar = ouvirComentarios(perguntar);
     // a aprovação (#425): o roteiro mandado, aprovado ou reprovado acende e apaga a bolinha na hora
     const pararMudancas = ouvirMudancas({ roteiros: true }, perguntar);
-    const t = setInterval(perguntar, AVISOS_MS);
+    const pararRelogio = relerComAAbaAVista(perguntar, AVISOS_MS);
     // a conversa vista aqui mesmo (#246): o aviso ao vivo não volta para quem viu
     window.addEventListener(EVENTO_DOS_AVISOS, perguntar);
     return () => {
       vivo = false;
       parar();
       pararMudancas();
-      clearInterval(t);
+      pararRelogio();
       window.removeEventListener(EVENTO_DOS_AVISOS, perguntar);
     };
   }, [ligado]);
