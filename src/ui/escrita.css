@@ -588,9 +588,9 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
 .pagina-escrita .folha-escrita.modo-folha .folha-escrita-corpo { padding-right: 0; }
 .folha-escrita.modo-folha .texto-escrita .comentario-trecho { background: none; }
 .folha-escrita.modo-folha .texto-escrita .comentario-trecho:not(:has(+ .comentario-trecho))::after {
-  content: attr(data-numero); display: inline-grid; place-items: center; box-sizing: border-box; min-width: 15px; height: 15px; margin: 0 1px 0 3px; padding: 0 4px;
+  content: attr(data-numero); display: inline-grid; place-items: start center; box-sizing: border-box; min-width: round(15px, var(--pixel-da-tela)); height: round(15px, var(--pixel-da-tela)); margin: 0 1px 0 3px; padding: var(--alto-do-numero-no-trecho) round(4px, var(--pixel-da-tela)) 0;
   border-radius: 8px; vertical-align: 0.35em; background: var(--comentario-ponto); color: var(--comentario-numero);
-  font: 700 9.5px/15px var(--sans); font-style: normal; letter-spacing: 0; text-transform: none; text-decoration: none;
+  font: 700 9.5px/0 var(--sans); font-style: normal; letter-spacing: 0; text-transform: none; text-decoration: none;
   animation: aparecer-fundo var(--medio) var(--suave) both;
   /* no texto que se edita não cabe o TextoDaBolinha: numa camada só dela, a bolinha e o número encaixam juntos no pixel */
   will-change: transform;

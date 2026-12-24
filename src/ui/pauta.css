@@ -25,7 +25,7 @@
 .pauta-vazia { display: inline-block; padding: 20px 4px; font: 500 16.5px/1 var(--sans); color: var(--tinta3); }
 .pauta-nada { padding: 6px 2px; }
 
-.pauta-avatar { display: inline-grid; place-items: center; flex: none; width: var(--bolinha, 28px); height: var(--bolinha, 28px); border-radius: 50%; background: var(--neutro); color: var(--tinta2); font: 600 var(--letra, 10.5px)/1 var(--sans); --entre-letras: 0.02; }
+.pauta-avatar { display: inline-grid; place-items: center; flex: none; width: round(var(--bolinha, 28px), var(--pixel-da-tela)); height: round(var(--bolinha, 28px), var(--pixel-da-tela)); border-radius: 50%; background: var(--neutro); color: var(--tinta2); font: 600 var(--letra, 10.5px)/1 var(--sans); --entre-letras: 0.02; }
 /* o RetratoDaPauta no ar agora (#287): o anel na cor de destaque, com uma folga, que segue a forma do retrato (no Retrô e
    no Cyber, quadrado); o nome ao lado na mesma cor */
 .pauta-avatar.no-ar { outline: 2px solid var(--ultra); outline-offset: 2px; }

@@ -240,7 +240,7 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
   .prod-coluna:not(.fina) h3 { grid-template-columns: minmax(0, max-content) auto; padding-left: 16px; }
 }
 .prod-coluna[data-coluna='entregue'] h3 i { background: var(--ok); }
-.prod-conta { display: inline-block; min-width: var(--bolinha, 20px); height: var(--bolinha, 20px); padding: 0 var(--folga, 6px); border-radius: 10px; background: color-mix(in srgb, var(--tinta) 8%, transparent); color: var(--tinta2); font: 600 var(--letra, 11.5px)/1 var(--sans); letter-spacing: 0; text-align: center; font-variant-numeric: tabular-nums; }
+.prod-conta { display: inline-block; min-width: round(var(--bolinha, 20px), var(--pixel-da-tela)); height: round(var(--bolinha, 20px), var(--pixel-da-tela)); padding: 0 round(var(--folga, 6px), var(--pixel-da-tela)); border-radius: 10px; background: color-mix(in srgb, var(--tinta) 8%, transparent); color: var(--tinta2); font: 600 var(--letra, 11.5px)/1 var(--sans); letter-spacing: 0; text-align: center; font-variant-numeric: tabular-nums; }
 .prod-nada { margin: 2px 4px; }
 /* o "nada aqui" na vaga da lista (#217) ocupa a linha toda da grade */
 .prod-cards > .vaga-y:has(> .vaga-dentro > .prod-nada) { grid-column: 1 / -1; }
@@ -626,7 +626,7 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 .prod-grupo-chev:hover { background: var(--neutro); color: var(--tinta); }
 .prod-grupo-chev svg { transition: transform var(--medio) var(--suave); }
 .prod-grupo[data-recolhido] .prod-grupo-chev svg { transform: rotate(-90deg); }
-.prod-grupo-retrato { flex: none; display: grid; place-items: center; width: var(--bolinha, 30px); height: var(--bolinha, 30px); border-radius: 50%; background: var(--neutro); color: var(--tinta); font: 600 var(--letra, 11.5px)/1 var(--sans); }
+.prod-grupo-retrato { flex: none; display: grid; place-items: center; width: round(var(--bolinha, 30px), var(--pixel-da-tela)); height: round(var(--bolinha, 30px), var(--pixel-da-tela)); border-radius: 50%; background: var(--neutro); color: var(--tinta); font: 600 var(--letra, 11.5px)/1 var(--sans); }
 .prod-grupo-retrato.sem-designer { background: var(--falta-fundo); color: var(--falta); }
 .prod-grupo-retrato:is(.sem-opcao, .categoria, .sem-categoria) { border-radius: 8px; --letra: 10.5px; --entre-letras: 0.04; }
 .prod-grupo-nome { display: flex; align-items: baseline; gap: 8px; min-width: 0; margin: 0; font: 400 22px/1.15 var(--serifa); color: var(--tinta); }

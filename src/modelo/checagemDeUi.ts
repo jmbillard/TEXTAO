@@ -335,7 +335,7 @@ export function acharBolinhasSemNome(arquivo: string, conteudo: string): Achado[
 }
 
 /** O tamanho da letra ou da caixa de uma bolinha com texto escrito direto, sem as opções da peça (`--bolinha`, `--letra`,
-    `--folga` e `--entre-letras`). Vale o zero, o que só tira a pílula de volta (`padding: 0`). */
+    `--folga` e `--entre-letras`) ou sem o `round(…, var(--pixel-da-tela))`, que dá à caixa pixels inteiros da tela. Vale o zero, o que só tira a pílula de volta (`padding: 0`). */
 export function acharTamanhosDeBolinhaPorFora(arquivo: string, conteudo: string): Achado[] {
   const texto = semComentarios(conteudo, true);
   const achados: Achado[] = [];
@@ -346,7 +346,7 @@ export function acharTamanhosDeBolinhaPorFora(arquivo: string, conteudo: string)
     });
     if (!daBolinha || /^\s*\.texto-da-bolinha\s*$/.test(m[1])) continue;
     for (const d of m[2].matchAll(/(?<![\w-])(?:width|height|min-width|min-height|max-width|max-height|font|font-size|line-height|letter-spacing|text-indent|padding(?:-[a-z]+)*)\s*:\s*([^;]+)/g))
-      if (!/var\(--(?:bolinha|letra|folga|entre-letras)\b/.test(d[1]) && !/^0(?:\s+0)*\s*$/.test(d[1])) achados.push({ tipo: 'tamanho-da-bolinha', arquivo, linha: linhaDe(texto, m.index + m[1].length + 1 + d.index), trecho: d[0].trim().slice(0, 60) });
+      if (!/round\(var\(--(?:bolinha|folga)\b|var\(--(?:letra|entre-letras)\b/.test(d[1]) && !/^0(?:\s+0)*\s*$/.test(d[1])) achados.push({ tipo: 'tamanho-da-bolinha', arquivo, linha: linhaDe(texto, m.index + m[1].length + 1 + d.index), trecho: d[0].trim().slice(0, 60) });
   }
   return achados;
 }

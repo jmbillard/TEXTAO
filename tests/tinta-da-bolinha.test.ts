@@ -14,8 +14,9 @@ describe('a tinta do texto da bolinha', () => {
     expect(tintaDaBolinha('').inter).toBe(0);
   });
 
-  it('o número tem a tabela da Chakra Petch (o Cyberpunk), e só o sinal sozinho tem o meio próprio', () => {
+  it('o número tem a tabela dos algarismos de largura fixa e a da Chakra Petch (o Cyberpunk), e só o sinal sozinho tem o meio próprio', () => {
     expect(tintaDaBolinha('1').chakra).toBeCloseTo(0.0225);
+    expect(tintaDaBolinha('1').tabular).toBeCloseTo(-0.0095);
     expect(tintaDaBolinha('+3').meioDoSinal).toBeUndefined();
     expect(tintaDaBolinha('+').meioDoSinal).toBe(0.288);
     expect(tintaDaBolinha('–').meioDoSinal).toBe(0.303);

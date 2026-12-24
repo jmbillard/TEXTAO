@@ -13,6 +13,11 @@ const INTER: Brancos = {
   0: [50, 50], 1: [46, 73], 2: [62, 60], 3: [52, 51], 4: [52, 49], 5: [51, 50], 6: [50, 50], 7: [40, 40], 8: [50, 50], 9: [50, 50],
 };
 
+/** Os algarismos de largura fixa do Inter (`tabular-nums`), que as contagens usam: o "1" tem pé. */
+const INTER_TABULAR: Brancos = {
+  '+': [78, 79], 0: [53, 53], 1: [94, 75], 2: [73, 72], 3: [55, 58], 4: [41, 41], 5: [66, 70], 6: [54, 54], 7: [76, 76], 8: [54, 54], 9: [54, 54],
+};
+
 /** No Cyberpunk, a Chakra Petch só escreve números nas bolinhas. */
 const CHAKRA: Brancos = {
   '+': [45, 45], 0: [60, 60], 1: [30, 75], 2: [40, 40], 3: [40, 55], 4: [15, 15], 5: [50, 50], 6: [60, 50], 7: [10, 30], 8: [55, 55], 9: [55, 60],
@@ -31,6 +36,6 @@ function desvio(brancos: Brancos, texto: string): number {
 }
 
 /** Quanto andar com o texto para o meio da tinta cair no meio da caixa, em `em`, e o meio da altura do sinal sozinho. */
-export function tintaDaBolinha(texto: string): { inter: number; chakra: number; meioDoSinal?: number } {
-  return { inter: desvio(INTER, texto), chakra: desvio(CHAKRA, texto), meioDoSinal: MEIO_DO_SINAL[texto] };
+export function tintaDaBolinha(texto: string): { inter: number; tabular: number; chakra: number; meioDoSinal?: number } {
+  return { inter: desvio(INTER, texto), tabular: desvio(INTER_TABULAR, texto), chakra: desvio(CHAKRA, texto), meioDoSinal: MEIO_DO_SINAL[texto] };
 }

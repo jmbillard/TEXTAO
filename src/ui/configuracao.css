@@ -24,7 +24,7 @@
 
 /* o "?" */
 .cfg-ajuda { position: relative; display: inline-flex; }
-.cfg-ajuda > button { width: var(--bolinha, 20px); height: var(--bolinha, 20px); border-radius: 50%; border: 1px solid var(--regua-forte); background: none; font: 600 var(--letra, 11px)/1 var(--sans); color: var(--tinta3); display: grid; place-items: center; cursor: pointer; padding: 0; }
+.cfg-ajuda > button { width: round(var(--bolinha, 20px), var(--pixel-da-tela)); height: round(var(--bolinha, 20px), var(--pixel-da-tela)); border-radius: 50%; border: 1px solid var(--regua-forte); background: none; font: 600 var(--letra, 11px)/1 var(--sans); color: var(--tinta3); display: grid; place-items: center; cursor: pointer; padding: 0; }
 .cfg-ajuda > button:hover, .cfg-ajuda > button[aria-expanded='true'] { color: var(--tinta); border-color: var(--tinta3); }
 .cfg-ajuda-texto { position: absolute; left: -8px; top: calc(100% + 8px); z-index: 30; width: min(380px, calc(100vw - 40px)); background: var(--tinta); color: var(--papel); font: 400 13px/1.5 var(--sans); padding: 10px 13px; border-radius: 10px; box-shadow: var(--sombra-menu); }
 
@@ -292,7 +292,7 @@ button.cfg-nome-da-praca:focus-visible { outline: 2px solid var(--ultra); outlin
 .cfg-pessoa-email input { height: 34px; flex: 1 1 220px; max-width: 340px; border-radius: 9px; border: 1px solid var(--regua-forte); background: var(--papel); color: var(--tinta); font: 400 14px var(--sans); padding: 0 10px; }
 .cfg-pessoa-email input:focus { outline: 2px solid var(--ultra); outline-offset: 1px; }
 .cfg-pessoa-email .botao { height: 34px; }
-.cfg-pessoa-av { width: var(--bolinha, 34px); height: var(--bolinha, 34px); border-radius: 50%; background: var(--neutro); color: var(--tinta2); font: 600 var(--letra, 12px)/1 var(--sans); text-align: center; }
+.cfg-pessoa-av { width: round(var(--bolinha, 34px), var(--pixel-da-tela)); height: round(var(--bolinha, 34px), var(--pixel-da-tela)); border-radius: 50%; background: var(--neutro); color: var(--tinta2); font: 600 var(--letra, 12px)/1 var(--sans); text-align: center; }
 .cfg-selo-mestra { display: inline-flex; align-items: center; gap: 5px; font: 600 11.5px var(--sans); color: var(--producao); background: color-mix(in srgb, var(--producao) 12%, transparent); padding: 3px 9px; border-radius: 99px; white-space: nowrap; }
 .cfg-selo-voce { font: 600 11.5px var(--sans); color: var(--tinta2); background: var(--neutro); padding: 3px 9px; border-radius: 99px; }
 @media (max-width: 600px) {
@@ -892,7 +892,7 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 /* #383: quem não bate ponto: no lugar do turno, "sem horário" escrito, discreto (não é botão) */
 .cfg-sem-horario { display: inline-flex; align-items: center; height: 26px; font: 500 12.5px var(--sans); color: var(--tinta3); white-space: nowrap; }
 .c-dias { display: inline-flex; gap: 4px; flex-wrap: wrap; }
-.cfg-dia-do-padrao { width: var(--bolinha, 28px); height: var(--bolinha, 28px); border: 1px solid var(--regua-forte); border-radius: 50%; background: var(--papel); color: var(--tinta3); font: 600 var(--letra, 11.5px)/1 var(--sans); cursor: pointer; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave), border-color var(--rapido) var(--suave); }
+.cfg-dia-do-padrao { width: round(var(--bolinha, 28px), var(--pixel-da-tela)); height: round(var(--bolinha, 28px), var(--pixel-da-tela)); border: 1px solid var(--regua-forte); border-radius: 50%; background: var(--papel); color: var(--tinta3); font: 600 var(--letra, 11.5px)/1 var(--sans); cursor: pointer; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave), border-color var(--rapido) var(--suave); }
 .cfg-dia-do-padrao[aria-pressed='true'] { background: var(--tinta); border-color: var(--tinta); color: var(--papel); }
 .cfg-dia-do-padrao:hover:not(:disabled) { border-color: var(--tinta2); }
 .cfg-dia-do-padrao:disabled { cursor: default; }

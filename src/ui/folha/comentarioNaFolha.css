@@ -10,7 +10,7 @@ article[data-pinando] img { outline: 1.5px dashed var(--comentario-ponto); outli
 article[data-pinando] .ProseMirror p:hover { outline: 1.5px dashed var(--comentario-ponto); outline-offset: 3px; border-radius: 2px; }
 
 .pino-na-folha {
-  position: absolute; z-index: 4; min-width: var(--bolinha, 20px); height: var(--bolinha, 20px); margin: -10px 0 0 -10px; padding: 0 var(--folga, 5px); border: 0; border-radius: 10px; box-sizing: border-box;
+  position: absolute; z-index: 4; min-width: round(var(--bolinha, 20px), var(--pixel-da-tela)); height: round(var(--bolinha, 20px), var(--pixel-da-tela)); margin: -10px 0 0 -10px; padding: 0 round(var(--folga, 5px), var(--pixel-da-tela)); border: 0; border-radius: 10px; box-sizing: border-box;
   background: var(--comentario-ponto); box-shadow: 0 0 0 2px var(--cartao), var(--sombra-leve); cursor: pointer;
   display: grid; place-items: center; font: 700 var(--letra, 10.5px)/1 var(--sans); color: var(--comentario-numero);
   animation: pino-na-folha-chega var(--medio) var(--suave) both; transition: transform var(--rapido) var(--suave), box-shadow var(--rapido) var(--suave);

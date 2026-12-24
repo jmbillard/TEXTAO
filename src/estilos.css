@@ -900,8 +900,17 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 /* O texto dentro de uma bolinha (ui/TextoDaBolinha.tsx). Quem se vê é o `<text>`, num SVG do tamanho da bolinha: o
    navegador encaixa o fundo e o SVG no mesmo pixel da tela, em qualquer posição e zoom. O ::before e o ::after não se
    veem: um dá à bolinha a linha de base do texto, o outro a largura (a pílula cresce com o número).
+   O tamanho dela é arredondado a pixels inteiros da tela (`--pixel-da-tela`, que o `TextoDaBolinha.tsx` mantém): com 30,8 px, o
+   círculo pintado oscila entre 30 e 31 conforme a posição, e o centro anda meio pixel.
    A bolinha muda de tamanho pelas opções: `--bolinha` (a altura), `--letra` (o corpo), `--folga` (os lados da pílula) e
    `--entre-letras` (em `em`, sem a unidade). O `tests/regras-de-ui.test.ts` barra o tamanho escrito por fora delas. */
+:root {
+  --pixel-da-tela: 1px;
+  /* o número no fim do trecho comentado, um ::after de 15 px onde a peça não cabe (o texto se edita): do alto da bolinha
+     à linha sem altura que põe o meio do algarismo no meio dela. O navegador arredonda a subida (0,96875em) e a
+     descida (0,2412em) do Inter ao pixel da tela, cada uma por si, e a conta desfaz isso */
+  --alto-do-numero-no-trecho: calc(round(calc(7.5px + 0.3638em), var(--pixel-da-tela)) - (round(0.96875em, var(--pixel-da-tela)) - round(0.2412em, var(--pixel-da-tela))) / 2);
+}
 :where(:has(> .texto-da-bolinha)) { position: relative; }
 .texto-da-bolinha {
   /* a distância da linha de base ao meio das maiúsculas, em `em` */
@@ -910,18 +919,20 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 }
 .texto-da-bolinha::before { content: ''; display: inline-block; height: round(calc(50% + var(--meia-maiuscula) * 1em), 1px); }
 .texto-da-bolinha::after { content: attr(data-texto); visibility: hidden; }
-/* a largura do número em pixels inteiros: numa pílula de 21,4 px, as pontas pintadas mudam conforme a posição */
+/* a largura do número em pixels inteiros da tela, como o resto da bolinha */
 @supports (width: calc-size(max-content, round(size, 1px))) {
-  .texto-da-bolinha::after { display: inline-block; width: calc-size(max-content, round(size, 1px)); }
+  .texto-da-bolinha::after { display: inline-block; width: calc-size(max-content, round(size, var(--pixel-da-tela))); }
 }
 /* o `!important` segura as regras dos ícones (`.b svg`, `.cu-foto svg`), que não valem para este SVG */
 .texto-da-bolinha > svg { all: unset !important; position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; overflow: visible !important; pointer-events: none !important; }
+/* as contagens têm os algarismos de largura fixa */
+:is(.prod-conta, .lt-n, .escrita-comentar-conta) > .texto-da-bolinha { --desvio: var(--desvio-tabular); }
 .texto-da-bolinha text {
-  text-anchor: middle; fill: currentColor; font-variant-numeric: normal; text-rendering: geometricPrecision;
+  text-anchor: middle; fill: currentColor; text-rendering: geometricPrecision;
   /* do meio da caixa para o meio da tinta; o espaço que sobra depois da última letra não conta */
   transform: translate(calc((var(--desvio, var(--desvio-inter)) + var(--entre-letras, 0) / 2) * 1em), calc(var(--meio-do-sinal, var(--meia-maiuscula)) * 1em));
 }
-.perfil-avatar { width: var(--bolinha, 28px); height: var(--bolinha, 28px); border-radius: 50%; background: var(--neutro); color: var(--tinta); font: 600 var(--letra, 11px)/1 var(--sans); display: grid; place-items: center; flex-shrink: 0; }
+.perfil-avatar { width: round(var(--bolinha, 28px), var(--pixel-da-tela)); height: round(var(--bolinha, 28px), var(--pixel-da-tela)); border-radius: 50%; background: var(--neutro); color: var(--tinta); font: 600 var(--letra, 11px)/1 var(--sans); display: grid; place-items: center; flex-shrink: 0; }
 .perfil-nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .perfil-painel {
   position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; width: 280px; padding: 16px; border-radius: 14px; background: var(--cartao);
@@ -1028,7 +1039,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .corpo.chegando .convite::before { content: 'Abrindo o roteiro…'; }
 .presentes { display: flex; padding-left: 6px; }
 .presente {
-  width: var(--bolinha, 28px); height: var(--bolinha, 28px); margin-left: -6px; border-radius: 50%; color: #fff; font: 600 var(--letra, 10.5px)/1 var(--sans); text-align: center;
+  width: round(var(--bolinha, 28px), var(--pixel-da-tela)); height: round(var(--bolinha, 28px), var(--pixel-da-tela)); margin-left: -6px; border-radius: 50%; color: #fff; font: 600 var(--letra, 10.5px)/1 var(--sans); text-align: center;
   box-shadow: 0 0 0 2px var(--mesa); animation: surgir 0.3s var(--suave); cursor: default;
 }
 .presente.mais { background: var(--neutro); color: var(--tinta2); }
@@ -1198,7 +1209,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
 .artes .txt > span { font-size: 12px; color: var(--tinta2); }
 .artes .txt > span.pede { color: var(--tinta3); }
 /* o fundo puxado meio tom para a tinta: o número passa de 4,5:1 no claro e no escuro (auditoria do card, F7) */
-.artes .b { flex: none; display: inline-grid; place-items: center; min-width: var(--bolinha, 19px); height: var(--bolinha, 19px); padding: 0 var(--folga, 5px); border-radius: 999px; background: color-mix(in srgb, var(--ultra) 92%, var(--tinta)); color: var(--no-ultra); font: 600 var(--letra, 10.5px)/1 var(--sans); }
+.artes .b { flex: none; display: inline-grid; place-items: center; min-width: round(var(--bolinha, 19px), var(--pixel-da-tela)); height: round(var(--bolinha, 19px), var(--pixel-da-tela)); padding: 0 round(var(--folga, 5px), var(--pixel-da-tela)); border-radius: 999px; background: color-mix(in srgb, var(--ultra) 92%, var(--tinta)); color: var(--no-ultra); font: 600 var(--letra, 10.5px)/1 var(--sans); }
 .artes li.ativa .arte-linha { background: var(--neutro); }
 
 /* miniatura: onde a arte entra no quadro */
@@ -1719,7 +1730,7 @@ button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline
    monocromática na escolha que não está aberta, cheia do laranja com o número no `--no-ultra` na aberta. A troca
    desliza nas cores (`--rapido`); o número que muda pula de leve */
 .prod-conta.na-escolha {
-  display: inline-grid; place-items: center; box-sizing: border-box; min-width: var(--bolinha, 20px); height: var(--bolinha, 20px); padding: 0 var(--folga, 6px); border: 1px solid var(--tinta3); border-radius: 10px;
+  display: inline-grid; place-items: center; box-sizing: border-box; min-width: round(var(--bolinha, 20px), var(--pixel-da-tela)); height: round(var(--bolinha, 20px), var(--pixel-da-tela)); padding: 0 round(var(--folga, 6px), var(--pixel-da-tela)); border: 1px solid var(--tinta3); border-radius: 10px;
   background: var(--papel); color: var(--tinta2); font: 600 var(--letra, 11px)/1 var(--sans); letter-spacing: 0; font-variant-numeric: tabular-nums;
   transition: color var(--rapido) var(--suave), background-color var(--rapido) var(--suave), border-color var(--rapido) var(--suave);
 }
@@ -2903,7 +2914,7 @@ html.com-cursor-meu { min-height: 100%; }
 /* ---- atalhos: "?" no canto e o cartão ---- */
 .botao-atalhos {
   position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 40;
-  display: grid; place-items: center; width: var(--bolinha, 30px); height: var(--bolinha, 30px); padding: 0; border-radius: 50%; border: 1px solid var(--regua-forte); background: var(--cartao); color: var(--tinta2);
+  display: grid; place-items: center; width: round(var(--bolinha, 30px), var(--pixel-da-tela)); height: round(var(--bolinha, 30px), var(--pixel-da-tela)); padding: 0; border-radius: 50%; border: 1px solid var(--regua-forte); background: var(--cartao); color: var(--tinta2);
   font: 600 var(--letra, 14px)/1 var(--sans); cursor: pointer; transition: color var(--rapido) var(--suave), border-color var(--rapido) var(--suave);
 }
 .botao-atalhos:hover { color: var(--tinta); border-color: var(--tinta3); }

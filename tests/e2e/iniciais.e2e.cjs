@@ -1,10 +1,10 @@
 // O texto no centro da bolinha (iniciais, número, "+N", "?"), medido pelo pixel: o centro da tinta contra o centro do
 // círculo pintado, de lado e na altura. A bolinha cai em qualquer fração de pixel, e o zoom do navegador muda o tamanho do
 // pixel da tela. Por isso cada bolinha é medida em 16 posições (0, 0,25, 0,5 e 0,75 px nos dois eixos) e nas densidades
-// 1, 1,25, 1,5 e 2, com os textos mais tortos (o "VM" tem o branco todo de um lado, o "1" é estreito).
+// 1, 1,1, 1,25, 1,5 e 2, com os textos mais tortos (o "VM" tem o branco todo de um lado, o "1" é estreito).
 //
 // O limite é meio pixel da tela: a linha de base da letra pousa num pixel inteiro, e o círculo também. Além dele, só a folga
-// de 0,2 px: de lado, a letra anda de quarto em quarto de pixel (até 1/8 de erro), e o contraste que o navegador dá à letra
+// de 0,1 px: de lado, a letra anda de quarto em quarto de pixel (até 1/8 de erro), e o contraste que o navegador dá à letra
 // pesa mais a linha pintada pela metade.
 //
 // Duas partes: `pecas`, com a bolinha de cada lugar em cada tamanho que o app usa; e `telas`, com toda bolinha à vista em
@@ -31,26 +31,36 @@ try {
 const LIA = 'lia.moraes@exemplo.com';
 const BRUNO = 'bruno.teixeira@exemplo.com';
 const LIMITE = 0.5;
-const FOLGA = 0.2;
+const FOLGA = 0.1;
 const { PARTE, FOLHAS, TABELA, SO } = process.env;
-const DENSIDADES = [1, 1.25, 1.5, 2];
+const DENSIDADES = [1, 1.1, 1.25, 1.5, 2];
 
 const PARADO = '*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important }';
 const BOLINHAS =
   '.cu-bolinha, .pauta-avatar, .comentario-avatar, .perfil-avatar, .prod-grupo-retrato, .cfg-pessoa-av, .presente, .cu-foto, .cfg-ajuda > button, .cfg-dia-do-padrao, .prod-conta, .coluna-n, .decup-n, .lt-n, .comentario-numero, .pino-na-folha, .regua-pino.arte, .campanha-mais, .escrita-comentar-conta, .botao-atalhos, .artes .b';
-// só a bolinha e a letra dela na foto, sobre um fundo liso: o que está atrás ou do lado pesaria no centro
-const SO_ELAS = 'html, body { background: #fff !important } body * { visibility: hidden !important } [data-medida] :is(.texto-da-bolinha, .texto-da-bolinha *, .iniciais, .algarismos) { visibility: visible !important } [data-medida] { box-shadow: none !important; outline: 0 !important; visibility: visible !important; opacity: 1 !important; background: #1a4fd6 !important } [data-medida]:not([data-depois])::after { content: none !important } [data-depois] { background: none !important } [data-depois]::after { background: #1a4fd6 !important } ';
+// só a bolinha e a letra dela na foto, sobre um fundo liso: o que está atrás ou do lado pesaria no centro, e o canto
+// cortado do Cyberpunk também
+const SO_ELAS = 'html, body { background: #fff !important } body * { visibility: hidden !important } [data-medida] :is(.texto-da-bolinha, .texto-da-bolinha *, .iniciais, .algarismos, .algarismos *) { visibility: visible !important } [data-medida] { clip-path: none !important; box-shadow: none !important; outline: 0 !important; visibility: visible !important; opacity: 1 !important; background: #1a4fd6 !important } [data-medida]:not([data-depois])::after { content: none !important } [data-depois] { background: none !important } [data-depois]::after { background: #1a4fd6 !important } ';
 const FOTOS = [
   '[data-medida], [data-medida] *, [data-depois]::after { color: #fff !important }',
   '[data-medida], [data-medida] *, [data-medida]::before, [data-depois]::after { color: transparent !important }',
   '[data-medida][data-medida], [data-medida][data-medida] * { visibility: hidden !important }',
 ];
 
+/**
+ * Um navegador na escala pedida, como o zoom e a escala do sistema: o `deviceScaleFactor` do Playwright encaixa a caixa no
+ * pixel do CSS e só depois amplia, e esconde o erro. O celular segue no do Playwright.
+ */
+const navegadores = new Map();
+async function navegadorNaEscala(densidade) {
+  if (!navegadores.has(densidade)) navegadores.set(densidade, await chromium.launch({ args: [`--force-device-scale-factor=${densidade}`, '--window-size=1440,900'] }));
+  return navegadores.get(densidade);
+}
+
 /** Uma página parada, na densidade e no estilo pedidos. */
 async function abrirPagina(b, s, email, hash, { densidade, celular = false, modo = 'claro', estilo = 'classico', parado = true }) {
-  const ctx = await b.newContext({
-    ...(celular ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 } }),
-    deviceScaleFactor: densidade,
+  const ctx = await (celular ? b : await navegadorNaEscala(densidade)).newContext({
+    ...(celular ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: densidade } : { viewport: null }),
     locale: 'pt-BR',
     timezoneId: 'America/Sao_Paulo',
     colorScheme: modo === 'escuro' ? 'dark' : 'light',
@@ -98,6 +108,61 @@ function centro(a, b, [x0, y0, x1, y1]) {
   return peso < 200 ? null : { x: sx / peso, y: sy / peso };
 }
 
+/** Os limites da tinta de uma foto em preto no branco, de `de` a `ate` (em pixels). */
+function tinta(foto, de, ate) {
+  const t = { esq: Infinity, dir: 0, cima: Infinity, baixo: 0, peso: 0, sx: 0, sy: 0 };
+  for (let y = 0; y < foto.height; y++)
+    for (let x = de; x < ate; x++) {
+      const v = 255 - foto.data[(y * foto.width + x) * 4];
+      if (!v) continue;
+      t.peso += v;
+      t.sx += v * (x + 0.5);
+      t.sy += v * (y + 0.5);
+      if (v < 128) continue;
+      t.esq = Math.min(t.esq, x);
+      t.dir = Math.max(t.dir, x + 1);
+      t.cima = Math.min(t.cima, y);
+      t.baixo = Math.max(t.baixo, y + 1);
+    }
+  return { x: t.sx / t.peso, y: t.sy / t.peso, meioX: (t.esq + t.dir) / 2, meioY: (t.cima + t.baixo) / 2 };
+}
+
+/**
+ * O texto desenhado grande, com um H ao lado: do centroide ao meio da tinta (de lado) e ao meio das maiúsculas (na
+ * altura), em `em`.
+ */
+const grandesVistos = new Map();
+async function textoGrande(p, densidade, texto, letra) {
+  const chave = JSON.stringify([texto, letra]);
+  if (grandesVistos.has(chave)) return grandesVistos.get(chave);
+  const CORPO = 120;
+  await p.evaluate(
+    ([texto, letra, corpo]) => {
+      const d = document.createElement('div');
+      d.id = 'texto-grande';
+      d.style.cssText = `position:fixed;left:0;top:0;width:${corpo * 7}px;height:${corpo * 2}px;background:#fff;color:#000;z-index:2147483647;font-size:${corpo}px;line-height:${corpo * 2}px;white-space:nowrap;text-transform:none;font-style:normal`;
+      Object.assign(d.style, letra);
+      for (const [t, x] of [[texto, 0.5], ['H', 5.5]]) {
+        const s = document.createElement('span');
+        s.textContent = t;
+        s.style.cssText = `position:absolute;left:${x * corpo}px;top:0`;
+        d.append(s);
+      }
+      document.body.append(d);
+    },
+    [texto, letra, CORPO],
+  );
+  const foto = await fotografar(p, { x: 0, y: 0, width: CORPO * 7, height: CORPO * 2 });
+  await p.evaluate(() => document.getElementById('texto-grande').remove());
+  const meio = Math.round(CORPO * 5 * densidade);
+  const t = tinta(foto, 0, meio);
+  // o sinal sozinho ("+", "–") não tem a altura das maiúsculas: vale o meio dele
+  const altura = /[\p{L}\d?]/u.test(texto) ? tinta(foto, meio, foto.width).meioY : t.meioY;
+  const r = { x: (t.x - t.meioX) / (CORPO * densidade), y: (t.y - altura) / (CORPO * densidade) };
+  grandesVistos.set(chave, r);
+  return r;
+}
+
 /**
  * O erro de cada bolinha com `data-medida`, em pixels da tela: { x, y } do centro da tinta ao centro do círculo.
  * O centro é o centroide (cada pixel pesa o quanto foi coberto), que não depende de onde cai o serrilhado. O centroide de um
@@ -110,43 +175,8 @@ async function medir(p, densidade, clip) {
     fotos.push(await fotografar(p, clip));
     await estilo.evaluate((e) => e.remove());
   }
-  // o que se lê de cada bolinha, e o texto dela desenhado grande: do centroide ao meio da tinta (de lado) e ao meio das
-  // maiúsculas (na altura), em `em`
-  const lidas = await p.evaluate(() => {
-    window.textosGrandes ??= new Map();
-    const grande = (texto, fonte, entre) => {
-      const chave = `${texto}|${fonte}|${entre}`;
-      if (window.textosGrandes.has(chave)) return window.textosGrandes.get(chave);
-      const corpo = 200;
-      const g = (window.telaDoGrande ??= new OffscreenCanvas(corpo * 5, corpo * 2).getContext('2d', { willReadFrequently: true }));
-      g.clearRect(0, 0, corpo * 5, corpo * 2);
-      g.font = fonte.replace('CORPO', `${corpo}px`);
-      g.letterSpacing = `${entre * corpo}px`;
-      const base = corpo * 1.4;
-      const maiuscula = g.measureText('H').actualBoundingBoxAscent;
-      g.fillText(texto, corpo / 2, base);
-      const { data, width, height } = g.getImageData(0, 0, corpo * 5, corpo * 2);
-      let peso = 0, sx = 0, sy = 0, de = width, ate = 0, cima = height, baixo = 0;
-      for (let y = 0; y < height; y++)
-        for (let x = 0; x < width; x++) {
-          const v = data[(y * width + x) * 4 + 3];
-          if (!v) continue;
-          peso += v;
-          sx += v * (x + 0.5);
-          sy += v * (y + 0.5);
-          if (v < 128) continue;
-          de = Math.min(de, x);
-          ate = Math.max(ate, x + 1);
-          cima = Math.min(cima, y);
-          baixo = Math.max(baixo, y + 1);
-        }
-      // o sinal sozinho ("+", "–") não tem a altura das maiúsculas: vale o meio dele
-      const meio = /[\p{L}\d?]/u.test(texto) ? base - maiuscula / 2 : (cima + baixo) / 2;
-      const r = { x: (sx / peso - (de + ate) / 2) / corpo, y: (sy / peso - meio) / corpo };
-      window.textosGrandes.set(chave, r);
-      return r;
-    };
-    return [...document.querySelectorAll('[data-medida]')].map((e) => {
+  const lidas = await p.evaluate(() =>
+    [...document.querySelectorAll('[data-medida]')].map((e) => {
       const r = e.getBoundingClientRect();
       const depois = e.dataset.depois !== undefined;
       const texto = depois ? e.dataset.numero : e.textContent.trim();
@@ -159,12 +189,15 @@ async function medir(p, densidade, clip) {
         tam: Math.round(r.height * 10) / 10,
         // a bolinha no `::after` fica depois do elemento
         caixa: [r.left - 3, r.top - 3, r.right + (depois ? 34 : 3), r.bottom + 3],
-        grande: grande(texto, `${cs.fontWeight} CORPO ${cs.fontFamily}`, (parseFloat(cs.letterSpacing) || 0) / corpo),
+        letra: { fontWeight: cs.fontWeight, fontFamily: cs.fontFamily, fontVariantNumeric: cs.fontVariantNumeric, letterSpacing: `${(parseFloat(cs.letterSpacing) || 0) / corpo}em` },
       };
-    });
-  });
+    }),
+  );
   const [comLetra, semLetra, semCirculo] = fotos;
-  return lidas.map(({ caixa, grande, corpo, ...m }) => {
+  const grandes = [];
+  for (const m of lidas) grandes.push(await textoGrande(p, densidade, m.texto, m.letra));
+  return lidas.map(({ caixa, letra: _, corpo, ...m }, i) => {
+    const grande = grandes[i];
     const px = caixa.map((v) => Math.round(v * densidade));
     const letra = centro(comLetra, semLetra, px);
     const circulo = centro(semLetra, semCirculo, px);
@@ -199,7 +232,7 @@ const PECAS = [
   ['o grupo das Produções', bolinha('prod-grupo-retrato designer'), LETRAS, [null]],
   ['o grupo da categoria', bolinha('prod-grupo-retrato categoria'), ['VT', 'GC', 'PA'], [null]],
   ['o "?" da ajuda', '<span class="cfg-ajuda"><button type="button" data-medida>T</button></span>', ['?'], [null]],
-  ['o "?" dos atalhos', '<button type="button" class="botao-atalhos" style="position:static" data-medida>T</button>', ['?'], [null]],
+  ['o "?" dos atalhos', '<button type="button" class="botao-atalhos" style="position:relative;inset:auto" data-medida>T</button>', ['?'], [null]],
   ['o dia do padrão', '<button type="button" class="cfg-dia-do-padrao" data-medida>T</button>', ['D', 'S', 'T', 'Q'], [null]],
   ['a contagem', bolinha('prod-conta'), NUMEROS, [null]],
   ['a contagem da aba', bolinha('prod-conta na-escolha'), NUMEROS, [null]],
@@ -222,8 +255,8 @@ const VOLTAS = [...DENSIDADES.map((densidade) => ({ densidade, estilo: 'classico
 
 const FOLHAS_DE_ESTILO = ['estilos', 'estilosVisuais', 'ui/producoes', 'ui/cardUniversal', 'ui/pauta', 'ui/comentarios', 'ui/conversaDoCard', 'ui/configuracao', 'ui/escrita', 'ui/montarPauta', 'ui/etiquetaDaCampanha', 'ui/linhaDoTempo', 'ui/reguaDoTempo', 'ui/areas', 'ui/folha/comentarioNaFolha', 'ui/folha/decupagemDoZero'];
 /** Uma página só com as fontes, o CSS do app e o `TextoDaBolinha` de verdade: abrir uma tela inteira não muda a medida. */
-async function abrirAmostra(b, s, { densidade, estilo = 'classico', parado = true }) {
-  const ctx = await b.newContext({ viewport: { width: 1360, height: 330 }, deviceScaleFactor: densidade });
+async function abrirAmostra(s, { densidade, estilo = 'classico', parado = true }) {
+  const ctx = await (await navegadorNaEscala(densidade)).newContext({ viewport: null });
   const p = await ctx.newPage();
   p.setDefaultTimeout(90000);
   const erros = [];
@@ -285,9 +318,9 @@ const montarAmostra = (p, html, textos, tamanho) =>
     [html, textos, tamanho],
   );
 
-async function medirPecas(b, s, fora) {
+async function medirPecas(s, fora) {
   for (const { densidade, estilo } of VOLTAS.filter((v) => !SO || SO === `${v.estilo}-${v.densidade}`)) {
-    const { ctx, p, erros } = await abrirAmostra(b, s, { densidade, estilo });
+    const { ctx, p, erros } = await abrirAmostra(s, { densidade, estilo });
     for (const [onde, html, textos, tamanhos] of PECAS) {
       const medidas = [];
       for (const tamanho of tamanhos) {
@@ -416,7 +449,7 @@ async function prepararTelas(b, s) {
 
 async function medirTelas(b, s, fora) {
   await prepararTelas(b, s);
-  const voltas = process.env.VOLTAS_DAS_TELAS ? JSON.parse(process.env.VOLTAS_DAS_TELAS) : [{ densidade: 1 }, { densidade: 1.25 }, { densidade: 2 }];
+  const voltas = process.env.VOLTAS_DAS_TELAS ? JSON.parse(process.env.VOLTAS_DAS_TELAS) : [{ densidade: 1 }, { densidade: 1.1 }, { densidade: 2 }];
   for (const { densidade, modo = 'claro', estilo = 'classico' } of voltas) {
     for (const tela of TELAS) {
       const { ctx, p, erros } = await abrirPagina(b, s, tela.quem, tela.hash ?? `#/campanhas/${s.campanha}`, { densidade, celular: tela.celular, modo, estilo });
@@ -440,8 +473,8 @@ async function medirTelas(b, s, fora) {
 }
 
 /** O "+N" da campanha rola quando muda: o número começa abaixo do lugar. */
-async function medirRolagemDoMais(b, s) {
-  const { ctx, p } = await abrirAmostra(b, s, { densidade: 1, parado: false });
+async function medirRolagemDoMais(s) {
+  const { ctx, p } = await abrirAmostra(s, { densidade: 1, parado: false });
   const desce = await p.evaluate(async () => {
     const mais = document.createElement('span');
     mais.className = 'campanha-mais';
@@ -467,8 +500,8 @@ async function medirRolagemDoMais(b, s) {
   const fora = [];
   try {
     if (PARTE !== 'telas') {
-      await medirRolagemDoMais(b, s);
-      await medirPecas(b, s, fora);
+      await medirRolagemDoMais(s);
+      await medirPecas(s, fora);
     }
     if (PARTE !== 'pecas') await medirTelas(b, s, fora);
     const [, ...linhas] = tabela;
@@ -478,7 +511,7 @@ async function medirRolagemDoMais(b, s) {
     console.log('ok - o texto no centro da bolinha em toda posição, tamanho e densidade');
   } finally {
     if (TABELA) writeFileSync(TABELA, tabela.map((l) => l.join('\t')).join('\n'));
-    await b.close();
+    for (const n of [b, ...navegadores.values()]) await n.close();
   }
   process.exit(0);
 })().catch((e) => {

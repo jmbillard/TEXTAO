@@ -222,7 +222,7 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-pessoa:hover, .cu-pessoa[aria-expanded='true'] { background: var(--neutro); }
 /* a sua pessoa no card (#299): o nome na cor de destaque, sem o "(você)" */
 .cu-pessoa.voce .cu-nome { color: var(--ultra-tinta); }
-.cu-bolinha { display: inline-grid; place-items: center; flex: none; width: var(--bolinha, 24px); height: var(--bolinha, 24px); border-radius: 50%; background: var(--cor); color: #fff; font: 600 var(--letra, 10px)/1 var(--sans); --entre-letras: 0.02; }
+.cu-bolinha { display: inline-grid; place-items: center; flex: none; width: round(var(--bolinha, 24px), var(--pixel-da-tela)); height: round(var(--bolinha, 24px), var(--pixel-da-tela)); border-radius: 50%; background: var(--cor); color: #fff; font: 600 var(--letra, 10px)/1 var(--sans); --entre-letras: 0.02; }
 :root[data-theme='dark'] .cu-bolinha { background: color-mix(in srgb, var(--cor) 66%, #fff); color: #15130f; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .cu-bolinha { background: color-mix(in srgb, var(--cor) 66%, #fff); color: #15130f; } }
 /* #403: a pessoa que o PROMeiro só conhece pelo nome: as iniciais na cor neutra */
@@ -231,7 +231,7 @@ button.cu-titulo:hover { background: var(--neutro); }
 
 /* o balão da pessoa (o BalaoDeEscolha sem a lista): o lugar da foto, tracejado na cor dela, o nome, o papel, o e-mail */
 .cu-cartao-pessoa { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 2px 14px; align-items: center; padding: 10px 10px 8px; }
-.cu-foto { grid-row: 1 / span 3; position: relative; display: grid; place-items: center; width: var(--bolinha, 64px); height: var(--bolinha, 64px); border-radius: 50%; border: 1.5px dashed color-mix(in srgb, var(--cor) 55%, var(--regua)); background: color-mix(in srgb, var(--cor) 14%, var(--cartao)); color: var(--cor); font: 600 var(--letra, 20px)/1 var(--sans); }
+.cu-foto { grid-row: 1 / span 3; position: relative; display: grid; place-items: center; width: round(var(--bolinha, 64px), var(--pixel-da-tela)); height: round(var(--bolinha, 64px), var(--pixel-da-tela)); border-radius: 50%; border: 1.5px dashed color-mix(in srgb, var(--cor) 55%, var(--regua)); background: color-mix(in srgb, var(--cor) 14%, var(--cartao)); color: var(--cor); font: 600 var(--letra, 20px)/1 var(--sans); }
 :root[data-theme='dark'] .cu-foto { color: color-mix(in srgb, var(--cor) 60%, #fff); }
 .cu-foto svg { position: absolute; right: -2px; bottom: -2px; width: 22px; height: 22px; padding: 4px; border-radius: 50%; background: var(--cartao); box-shadow: 0 0 0 1px var(--regua); color: var(--tinta3); }
 .cu-cartao-pessoa strong { font-size: 15px; font-weight: 600; color: var(--tinta); }

@@ -102,7 +102,7 @@
 .montar-coluna { position: sticky; z-index: 2; top: 12px; display: flex; flex-direction: column; gap: 12px; max-height: var(--coluna-maxima, calc(100vh - 24px)); overflow: auto; overscroll-behavior: contain; padding-bottom: 2px; }
 .coluna-caixa { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 10px 12px 12px; border: 1px solid var(--regua); border-radius: 12px; background: var(--papel); }
 .coluna-rotulo { margin: 0; font: 600 11px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--tinta3); }
-.coluna-n { display: inline-grid; place-items: center; min-width: var(--bolinha, 18px); height: var(--bolinha, 18px); margin-left: 4px; padding: 0 var(--folga, 5px); border-radius: 999px; background: var(--neutro); color: var(--tinta2); letter-spacing: 0; }
+.coluna-n { display: inline-grid; place-items: center; min-width: round(var(--bolinha, 18px), var(--pixel-da-tela)); height: round(var(--bolinha, 18px), var(--pixel-da-tela)); margin-left: 4px; padding: 0 round(var(--folga, 5px), var(--pixel-da-tela)); border-radius: 999px; background: var(--neutro); color: var(--tinta2); letter-spacing: 0; }
 .coluna-ninguem { margin: 0; }
 .coluna-ninguem:not(.vazio-a-mao) { font-size: 13px; color: var(--tinta3); }
 .coluna-dica { margin: -2px 0 0; font: 400 11px/1.35 var(--sans); color: var(--tinta3); }

@@ -13,9 +13,9 @@
 .regua-alvo > span { position: absolute; bottom: calc(100% + 1px); left: 50%; transform: translateX(-50%); font: 600 10px var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta); white-space: nowrap; }
 .regua-pinos { position: absolute; left: 0; right: 0; top: 2px; height: 17px; }
 .regua-pinos.baixo { top: auto; bottom: 13px; height: 18px; }
-.regua-pino { position: absolute; display: inline-grid; place-items: center; min-width: var(--bolinha, 17px); height: var(--bolinha, 17px); margin-left: -8px; padding: 0 var(--folga, 4px); box-sizing: border-box; border-radius: 999px; font: 600 var(--letra, 10px)/1 var(--sans); transition: left var(--medio) var(--suave); }
+.regua-pino { position: absolute; display: inline-grid; place-items: center; min-width: round(var(--bolinha, 17px), var(--pixel-da-tela)); height: round(var(--bolinha, 17px), var(--pixel-da-tela)); margin-left: -8px; padding: 0 round(var(--folga, 4px), var(--pixel-da-tela)); box-sizing: border-box; border-radius: 999px; font: 600 var(--letra, 10px)/1 var(--sans); transition: left var(--medio) var(--suave); }
 .regua-pino.arte { background: var(--ultra); color: var(--no-ultra); }
-.regua-pino.tc { width: var(--bolinha, 18px); height: var(--bolinha, 18px); min-width: var(--bolinha, 18px); margin-left: -9px; padding: 0; color: var(--edicao); }
+.regua-pino.tc { width: round(var(--bolinha, 18px), var(--pixel-da-tela)); height: round(var(--bolinha, 18px), var(--pixel-da-tela)); min-width: round(var(--bolinha, 18px), var(--pixel-da-tela)); margin-left: -9px; padding: 0; color: var(--edicao); }
 .regua-pino.tc > svg { display: block; }
 .regua-pino-anel { fill: var(--cartao); stroke: currentColor; }
 .regua-marcas { position: absolute; left: 0; right: 0; bottom: 0; height: 12px; font: 600 9.5px/12px var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta3); }

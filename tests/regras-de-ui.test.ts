@@ -69,7 +69,7 @@ describe('as regras de UI (#447)', () => {
 
   it('o tamanho da bolinha com texto só pelas opções da peça (--bolinha, --letra, --folga, --entre-letras)', () => {
     const achados = arquivos.filter((f) => f.nome.endsWith('.css')).flatMap((f) => acharTamanhosDeBolinhaPorFora(f.nome, f.conteudo));
-    expect(achados, 'troque width/height por --bolinha, font-size por --letra e padding por --folga').toEqual([]);
+    expect(achados, 'troque width/height por --bolinha, font-size por --letra e padding por --folga, a caixa com round(…, var(--pixel-da-tela))').toEqual([]);
   });
 
   it('nenhuma duração solta: o movimento anda nos tokens (--rapido, --medio, --dobra, --aceso, --realce), em todo arquivo (#619)', () => {
@@ -188,7 +188,7 @@ const iniciaisDe = (nome: string) => nome.split(' ').map((x) => x[0]).join('');
     expect(acharTextoForaDaBolinha('src/ui/Exemplo.tsx', tsx).map((a) => a.linha).sort()).toEqual([3, 5, 6, 8]);
     expect(acharBolinhasSemNome('src/ui/Exemplo.tsx', tsx).map((a) => a.linha)).toEqual([7]);
     const css = `
-.cu-bolinha { width: var(--bolinha, 24px); font: 600 var(--letra, 10px)/1 var(--sans); }
+.cu-bolinha { width: round(var(--bolinha, 24px), var(--pixel-da-tela)); font: 600 var(--letra, 10px)/1 var(--sans); }
 .hoje-pessoa .cu-bolinha { --bolinha: 30px; --letra: 11px; margin: 0; }
 .hoje-pessoa .cu-bolinha { width: 30px; }
 .lista :is(.pauta-avatar, .x) { font-size: 9px; }
@@ -196,8 +196,9 @@ const iniciaisDe = (nome: string) => nome.split(' ').map((x) => x[0]).join('');
 .lt-topo .lt-n { padding: 0; min-width: 0; }
 .cu-bolinha .outra, .cu-bolinhas, .cu-bolinha::after { width: 3px; }
 .x .texto-da-bolinha { line-height: 1; }
+.presente { height: var(--bolinha, 28px); }
 `;
-    expect(acharTamanhosDeBolinhaPorFora('src/ui/exemplo.css', css).map((a) => a.linha)).toEqual([4, 5, 6, 9]);
+    expect(acharTamanhosDeBolinhaPorFora('src/ui/exemplo.css', css).map((a) => a.linha)).toEqual([4, 5, 6, 9, 10]);
   });
 
   it('acusa o Rabisco fora da barra do topo, e deixa passar o do topo e o do comentário', () => {
