@@ -37,6 +37,11 @@ const texto = (v: unknown) => (v === null || v === undefined || typeof v === 'ob
 /** O servidor como vai no caminho de rede: sem as barras em volta. */
 const servidor = (s: string | undefined) => String(s ?? '').trim().replace(/^[\\/]+|[\\/]+$/g, '');
 
+/** O caminho do Mac no campo do Windows (`\Volumes\VFX\…`): a pasta calculada quando nenhum servidor era conhecido. */
+export const semServidor = (win: unknown) => /^\\{1,2}Volumes\\/i.test(texto(win));
+/** O caminho de rede do Windows, com o servidor de verdade (`\\servidor\VFX\…`). */
+export const comServidor = (win: unknown) => texto(win).startsWith('\\\\') && !semServidor(win);
+
 const comBarraWin = (s: string) => s.replace(/\//g, '\\');
 const comBarraMac = (s: string) => s.replace(/\\/g, '/');
 

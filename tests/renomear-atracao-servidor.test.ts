@@ -35,8 +35,7 @@ const ydocCom = (programa: string) => {
 };
 
 type Teable = ((...a: unknown[]) => Promise<unknown>) & { abrirPg: unknown };
-async function subir({ env = {} as Record<string, unknown>, teable = null as Teable | null } = {}) {
-  const db = abrirBanco(':memory:');
+async function subir({ env = {} as Record<string, unknown>, teable = null as Teable | null, db = abrirBanco(':memory:') } = {}) {
   const app = criarApp({ db, env: { CADASTRO_ADMINS: CHEFE, ...env }, ...(teable ? { buscarNoTeable: teable, abrirPg: teable.abrirPg } : {}), agendar: () => ({ unref() {} }) });
   await app.tabelasProntas;
   await app.pessoasProntas;
@@ -318,6 +317,39 @@ describe('renomear a atração na ficha', () => {
     sala.sair();
   });
 
+  it('depois de duas trocas seguidas, o salvamento com qualquer nome de antes fica com o de agora', async () => {
+    const s = await subir();
+    const id = await s.cadastrar('Marina', ['MARINA']);
+    s.roteiro('roteiro-aberto', 'Marina');
+    s.card('dele', { roteiro_id: 'roteiro-aberto' });
+    await s.renomear(id, 'Marina Vale');
+    await s.renomear(id, 'Marina Vales');
+    for (const antigo of ['Marina', 'Marina Vale']) {
+      await s.chamar('/api/roteiros/roteiro-aberto', salvamento(antigo), 'PUT');
+      expect(s.programa('roteiro-aberto'), antigo).toEqual(['Marina Vales', 'Marina Vales']);
+    }
+    expect(criarProducoes(s.db).umaNaTela('dele', () => '')?.atracao).toBe('Marina Vales');
+  });
+
+  it('o roteiro que passou para outra atração não ganha o nome novo da que mudou', async () => {
+    const s = await subir();
+    const id = await s.cadastrar('Marina', ['MARINA']);
+    await s.cadastrar('Otávio', ['OTAVIO']);
+    s.roteiro('roteiro-aberto', 'Marina');
+    await s.renomear(id, 'Marina Vales');
+    await s.chamar('/api/roteiros/roteiro-aberto', salvamento('Otávio'), 'PUT');
+    await s.chamar('/api/roteiros/roteiro-aberto', salvamento('Marina'), 'PUT');
+    expect(s.programa('roteiro-aberto')).toEqual(['Marina', 'Marina']);
+  });
+
+  it('a categoria mudada no mesmo salvamento do nome já vale para os cards de filme', async () => {
+    const s = await subir();
+    const id = await s.cadastrar('Marina', ['MARINA'], 'SHOWS');
+    s.card('do-filme', { filme_titulo: 'Marina', claquete: 'PREVIA 28/11' });
+    expect((await s.chamar(`/api/cadastros/atracoes/${id}`, { nome: 'Marina Vales', categoria: 'FILMES' }, 'PATCH')).status).toBe(200);
+    expect(s.escolhida('do-filme')).toBe('Marina Vales');
+  });
+
   it('a linha do histórico não conta como mudança do card (a marca "mudou" do Hoje e o desfazer do juntar cards)', async () => {
     const s = await subir();
     const id = await s.cadastrar('Marina', ['MARINA']);
@@ -337,6 +369,102 @@ describe('renomear a atração na ficha', () => {
     expect(s.eventos('um')).toEqual([]);
     expect((await s.renomear(id, 'MARÍNA')).status).toBe(200);
     expect(s.escolhida('um')).toBe('MARÍNA');
+  });
+});
+
+describe('restaurar uma versão de antes da troca do nome', () => {
+  const ANTES = '2020-01-01T00:00:00.000Z';
+  const versao = (s: Awaited<ReturnType<typeof subir>>, id: string, n: number, programa: string, em = ANTES) =>
+    s.db.prepare("INSERT INTO versoes (roteiro_id, n, criado_em, por_email, por_nome, motivo, meta, doc) VALUES (?, ?, ?, ?, 'Chefe', 'edição', ?, ?)").run(id, n, em, CHEFE, JSON.stringify({ claquete: 'X 28/11', programa }), '{"type":"doc","content":[]}');
+  const daVersao = async (s: Awaited<ReturnType<typeof subir>>, id: string, n: number) => (await s.chamar(`/api/roteiros/${id}/versoes/${n}`)).corpo.meta.programa;
+
+  it('a versão vem com o nome de agora da mesma ficha, também depois de duas trocas e da volta', async () => {
+    const s = await subir();
+    const id = await s.cadastrar('Marina', ['MARINA']);
+    s.roteiro('roteiro-x', 'Marina');
+    versao(s, 'roteiro-x', 1, 'Marina');
+    await s.renomear(id, 'Marina Vale');
+    await s.renomear(id, 'Marina Vales');
+    expect(await daVersao(s, 'roteiro-x', 1)).toBe('Marina Vales');
+    versao(s, 'roteiro-x', 2, 'Marina Vales', new Date().toISOString());
+    await s.renomear(id, 'Marina Vale');
+    expect(await daVersao(s, 'roteiro-x', 2)).toBe('Marina Vale');
+    // a versão guardada não muda: ela é o histórico
+    expect(JSON.parse(s.db.prepare("SELECT meta FROM versoes WHERE roteiro_id = 'roteiro-x' AND n = 1").get().meta).programa).toBe('Marina');
+  });
+
+  it('a versão que era de outra atração volta com ela, pelo nome que ela tem agora', async () => {
+    const s = await subir();
+    const marina = await s.cadastrar('Marina', ['MARINA']);
+    const otavio = await s.cadastrar('Otávio', ['OTAVIO']);
+    await s.cadastrar('Sol', ['SOL']);
+    s.roteiro('roteiro-x', 'Marina');
+    versao(s, 'roteiro-x', 1, 'Otávio');
+    versao(s, 'roteiro-x', 2, 'Sol');
+    await s.renomear(marina, 'Marina Vales');
+    expect(await daVersao(s, 'roteiro-x', 1)).toBe('Otávio');
+    await s.renomear(otavio, 'Otávio e Banda');
+    expect(await daVersao(s, 'roteiro-x', 1)).toBe('Otávio e Banda');
+    expect(await daVersao(s, 'roteiro-x', 2)).toBe('Sol');
+  });
+
+  it('com o nome antigo já em outra ficha, vale de quem era o nome quando a versão foi guardada', async () => {
+    const s = await subir();
+    const id = await s.cadastrar('Marina', ['MARINA']);
+    s.roteiro('roteiro-x', 'Marina');
+    versao(s, 'roteiro-x', 1, 'Marina');
+    await s.renomear(id, 'Marina Vales');
+    await s.cadastrar('Marina', ['MARINA NOVA']);
+    await new Promise((ok) => setTimeout(ok, 5));
+    versao(s, 'roteiro-x', 2, 'Marina', new Date().toISOString());
+    expect(await daVersao(s, 'roteiro-x', 1)).toBe('Marina Vales');
+    expect(await daVersao(s, 'roteiro-x', 2)).toBe('Marina');
+  });
+
+  it('a junção de atrações conta como troca, e o desfazer dela também', async () => {
+    const s = await subir();
+    const fica = await s.cadastrar('Marina', ['MARINA']);
+    const sai = await s.cadastrar('Marinna', ['MARINNA']);
+    s.roteiro('roteiro-x', 'Marinna');
+    versao(s, 'roteiro-x', 1, 'Marinna');
+    versao(s, 'roteiro-x', 2, 'Marina');
+    const r = await s.chamar('/api/correcoes/atracoes/juntar', { ids: [fica, sai], fica, nome: 'Marina' });
+    expect(await daVersao(s, 'roteiro-x', 1)).toBe('Marina');
+    await s.chamar('/api/correcoes/desfazer', { ids: [r.corpo.registro] });
+    expect(await daVersao(s, 'roteiro-x', 1)).toBe('Marinna');
+    expect(await daVersao(s, 'roteiro-x', 2)).toBe('Marina');
+  });
+
+  // desfazer a volta devolve a meta que a tela guardou, que pode ser de antes da troca
+  for (const [qual, escrito] of [['da fila', null], ['escrito no PROMeiro', 'sendo-escrito']] as const)
+    it(`o nome antigo que chega pela folha do roteiro ${qual} é corrigido na folha e no banco, e reabrir mostra o de agora`, async () => {
+      const s = await subir();
+      const id = await s.cadastrar('Marina', ['MARINA']);
+      s.roteiro('roteiro-x', 'Marina');
+      s.db.prepare("UPDATE roteiros SET escrito = ? WHERE id = 'roteiro-x'").run(escrito);
+      await s.renomear(id, 'Marina Vales');
+      const sala = await s.entrarNaSala('roteiro-x');
+      const naFolha = () => sala.doc.getMap('meta').get('programa');
+      await expect.poll(naFolha).toBe('Marina Vales');
+      sala.escrever('programa', 'Marina');
+      await new Promise((ok) => setTimeout(ok, 100));
+      await s.chamar('/api/roteiros/roteiro-x', { roteiro: { id: 'roteiro-x', meta: { claquete: 'X 28/11', programa: 'Marina' }, doc: { type: 'doc', content: [] }, publico: true }, nArtes: 0 }, 'PUT');
+      await expect.poll(naFolha, { timeout: 8000 }).toBe('Marina Vales');
+      await expect.poll(() => s.programa('roteiro-x'), { timeout: 8000 }).toEqual(['Marina Vales', 'Marina Vales']);
+      sala.sair();
+      const outra = await s.entrarNaSala('roteiro-x');
+      await expect.poll(() => outra.doc.getMap('meta').get('programa')).toBe('Marina Vales');
+      outra.sair();
+    }, 30_000);
+
+  it('o banco de antes desta tabela aproveita as trocas já guardadas', async () => {
+    const db = abrirBanco(':memory:');
+    db.exec("CREATE TABLE atracoes_renomeadas (id INTEGER PRIMARY KEY AUTOINCREMENT, ficha TEXT NOT NULL, de TEXT NOT NULL, para TEXT NOT NULL, volta TEXT NOT NULL, por TEXT NOT NULL, em TEXT NOT NULL)");
+    db.prepare("INSERT INTO atracoes_renomeadas (ficha, de, para, volta, por, em) VALUES ('f', 'Marina', 'Marina Vales', '{}', 'x', ?)").run(EM);
+    const s = await subir({ db });
+    s.roteiro('roteiro-x', 'Marina Vales');
+    versao(s, 'roteiro-x', 1, 'Marina');
+    expect(await daVersao(s, 'roteiro-x', 1)).toBe('Marina Vales');
   });
 });
 
@@ -395,6 +523,9 @@ describe('juntar atrações', () => {
     await expect.poll(naFolha).toBe('Marina');
     await s.chamar('/api/correcoes/desfazer', { ids: [r.corpo.registro] });
     await expect.poll(naFolha).toBe('Marinna');
+    // o salvamento que saiu antes do desfazer ainda diz o nome da junção
+    await s.chamar('/api/roteiros/roteiro-aberto', { roteiro: { id: 'roteiro-aberto', meta: { claquete: 'X 28/11', programa: 'Marina' }, doc: { type: 'doc', content: [] }, publico: true }, nArtes: 0 }, 'PUT');
+    expect(s.programa('roteiro-aberto')[0]).toBe('Marinna');
     sala.sair();
   });
 
@@ -442,6 +573,12 @@ describe('o acervo depois de renomear', () => {
     expect(await artes('Marina')).toEqual(['DA MARINA']);
     expect((await s.renomear('recAtrA', 'Marina Nova')).status).toBe(200);
     expect(await artes('Marina Nova')).toEqual(['DA MARINA']);
+  });
+
+  it('a atração reconhecida pela claquete no Teable vem com o nome do cadastro, com a troca recusada lá', async () => {
+    const { s } = await comAcervo({ unicos: { atracoes: ['atracao'] } });
+    expect((await s.renomear('recAtrA', 'Marina Vales')).status).toBe(200);
+    expect((await s.chamar('/api/atracao?claquete=MARINA%2028/11')).corpo.atracao).toBe('Marina Vales');
   });
 
   it('a atração sem acervo continua sem acervo com o nome novo, mesmo com o Teable recusando a troca', async () => {

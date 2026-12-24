@@ -17,7 +17,7 @@ import { atracaoParecida } from '../src/modelo/correcaoDeGrafia.ts';
 import { chaveDaPasta, chaveDoNome } from './projeto-do-padeiro.mjs';
 import { criarCadastroComCopia, criarCopiaNoTeable } from './cadastro-do-promeiro.mjs';
 import { areaDaPasta, camposQuePodeMudar, conflitosDasKeys, keyComparavel } from '../src/modelo/atracoesDaConfiguracao.ts';
-import { PASTAS_DAS_ATRACOES, pastasCalculadas } from '../src/modelo/pastasDasAtracoes.ts';
+import { PASTAS_DAS_ATRACOES, comServidor, pastasCalculadas, semServidor } from '../src/modelo/pastasDasAtracoes.ts';
 import { servidoresDosCaminhos, servidoresMaisUsados } from '../src/modelo/caminhosDaArte.ts';
 
 const POR_PAGINA = 1000;
@@ -115,8 +115,6 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null, local 
     const doCadastro = servidoresDoCadastro(id);
     return Object.assign({}, ...vieram.map((p) => calcularPasta(p, mudados[p.campo] ?? '', doCadastro)));
   };
-  /** O caminho do Mac no campo do Windows (`\Volumes\VFX\…`): a atração gravada quando nenhum servidor era conhecido. */
-  const semServidor = (win) => /^\\{1,2}Volumes\\/i.test(texto(win));
   /** Na partida, as gravadas sem servidor ganham o dele, só aqui, sem ir para a cópia no Teable. Na dúvida entre dois
       servidores, ficam como estão. */
   function porOServidorNasPastas() {
@@ -128,7 +126,7 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null, local 
         const noPromoBer = /[\\/]promo_ber/i.test(texto(f[p.campo]));
         if (noPromoBer ? !daConfiguracao.promoBer && doCadastro.promo_ber?.empate : emDuvida) continue;
         const win = calcularPasta(p, f[p.campo], doCadastro)[p.win];
-        if (win?.startsWith('\\\\') && !semServidor(win)) local.mudar('atracoes', id, { [p.win]: win });
+        if (comServidor(win)) local.mudar('atracoes', id, { [p.win]: win });
       }
   }
   const doPROMeiro = local

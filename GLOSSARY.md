@@ -102,8 +102,9 @@ mais está nele (a sala ao vivo, quando há servidor) e o que falta gravar. Ele 
 última mudança e, com algo por gravar, de uma vez quando a pessoa sai. Só quem mudou alguma coisa assina o Roteiro;
 abrir para ler, o que chega dos colegas e o que o app atualiza sozinho não assinam. Os **marcos** do histórico
 (exportou, restaurou a versão, desfez a volta) vão com a gravação, e nenhum marco toma o lugar de outro que ainda não
-foi gravado. Restaurar uma versão do texto e desfazer a volta são do Roteiro aberto. Enquanto o texto não chegou da
-sala, nada se grava (a folha ainda vazia nunca vai por cima do texto). Sem a sala (sem o servidor, ou quem só lê o
+foi gravado. Restaurar uma versão do texto e desfazer a volta são do Roteiro aberto. Restaurar não desfaz a troca de nome
+da atração: a versão volta com o nome que a atração dela tem agora, e a que era de outra atração volta com a outra.
+Enquanto o texto não chegou da sala, nada se grava (a folha ainda vazia nunca vai por cima do texto). Sem a sala (sem o servidor, ou quem só lê o
 Roteiro que nunca teve sala) é o mesmo Roteiro aberto, com as mesmas regras.
 _Evitar_: documento aberto, sessão de edição, rascunho
 
@@ -1828,7 +1829,7 @@ _Evitar_: demanda; fonte (dos eventos ou das Produções)
 
 **Critério da agenda**:
 O que decide o dia de cada card na Agenda. É um de três; a escolha fica no navegador:
-- **exibição** (o padrão): o dia em que vai ao ar;
+- **exibição** (o padrão): o dia em que vai ao ar; o card sem data de exibição só aparece na busca;
 - **entrada**: o dia em que entrou na produção (data_entrada); a semana termina hoje;
 - **entrega**: o dia em que saiu (data_entrega); o card que ainda não saiu fica, tracejado, no dia do **prazo** da
   Produção dele (#222, pelo card do envio ou pelo Roteiro) ou, sem Produção ou sem prazo, no dia da exibição.
