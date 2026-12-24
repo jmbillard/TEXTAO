@@ -312,13 +312,16 @@ async function continua(p, ms, esperado, contagens, oQue) {
   }
 }
 
+/** O "Já está no dia" é a caixinha do desfazer sem o Desfazer. */
+const jaEsta = (p) => p.locator('.desfazer', { hasText: 'Já está no dia' });
+
 /** Outra pessoa no mesmo dia: quem escolhe depois é avisada; o clique duplo não; a escolha a caminho fica na tela
     enquanto o dia é relido; a escolha de um dia não esconde a claquete no outro; e a leitura velha do "para escalar" não
     vale mais que a nova. */
 async function outraPessoa(navegador, url, api, db) {
   const dia = mais(hoje, 6);
   const [PIPA, DANCA, FORRO, SARAU, FEIJOADA, SERESTA, QUERMESSE] = maisProducoes(db, 'prod-outra', dia, ['Pipa no Ar', 'Dança da Vez', 'Forró do Sítio', 'Sarau da Lua', 'Feijoada Boa', 'Seresta Nova', 'Quermesse Azul']);
-  const [MARE, VENTO, SOMBRA] = maisProducoes(db, 'prod-pauta', mais(hoje, 4), ['Maré Alta', 'Vento Sul', 'Sombra Fresca']);
+  const [MARE, VENTO, SOMBRA, FAROL] = maisProducoes(db, 'prod-pauta', mais(hoje, 4), ['Maré Alta', 'Vento Sul', 'Sombra Fresca', 'Farol Aceso']);
   const chefe = { 'cf-access-authenticated-user-email': CHEFE, 'content-type': 'application/json' };
   const posicoes = [
     { id: 'g-rui', turno: 'manha', editor: 'Rui Teixeira', horario: '6h às 15h', demandas: [] },
@@ -341,7 +344,7 @@ async function outraPessoa(navegador, url, api, db) {
   const nasProducoes = (nome) => das.locator('.coluna-claquete', { hasText: nome });
   const naLista = (nome) => p.locator('section[aria-label="Para distribuir"] .coluna-claquete', { hasText: nome });
   const com = (posicao, nome) => p.locator(`.montar-celula[data-posicao-id="${posicao}"] .montar-demanda`, { hasText: nome });
-  const aviso = p.locator('.montar-coluna .aus-aviso');
+  const aviso = jaEsta(p);
   const porNa = (nome, posicao) => escolherNoBalao(nasProducoes(nome).locator('.mover-menu'), `posicao:${posicao}`);
   await nasProducoes(PIPA).waitFor();
 
@@ -372,6 +375,55 @@ async function outraPessoa(navegador, url, api, db) {
   await aviso.filter({ hasText: 'Já está no dia, com Rui.' }).waitFor();
   await com('g-rui', SERESTA).waitFor();
   await naLista(SERESTA).waitFor({ state: 'detached' });
+  assert.equal(await aviso.locator('.desfazer-botao').count(), 0, 'nada a desfazer');
+  // a próxima ação tira o aviso, antes do prazo dele
+  antes = async () => {};
+  const [PROXIMA, SOZINHO, LISTADA] = maisProducoes(db, 'prod-aviso', dia, ['Próxima Parada', 'Sozinho em Casa', 'Listada Antes']);
+  await p.reload();
+  await nasProducoes(PROXIMA).waitFor();
+  antes = () => outraEscolhe(PROXIMA, 'g-rui');
+  await nasProducoes(PROXIMA).locator('.coluna-mais').click();
+  await aviso.waitFor();
+  antes = async () => {};
+  await nasProducoes(LISTADA).locator('.coluna-mais').click();
+  await aviso.waitFor({ state: 'detached', timeout: 3000 });
+  // gravada, a escolha deixa de estar a caminho: tirada por outra pessoa, sai da tela
+  await p.waitForTimeout(1000);
+  const lido = await (await fetch(`${api}/montar-pauta?dia=${dia}`, { headers: chefe })).json();
+  const { id } = lido.paraDistribuir.find((x) => x.texto === LISTADA);
+  assert.equal((await fetch(`${api}/montar-pauta/para-distribuir/tirar?dia=${dia}`, { method: 'POST', headers: chefe, body: JSON.stringify({ id }) })).status, 200);
+  await naLista(LISTADA).waitFor({ state: 'detached' });
+  // o aviso sai ao trocar de dia e não volta
+  antes = () => outraEscolhe(SOZINHO, 'g-rui');
+  await nasProducoes(SOZINHO).locator('.coluna-mais').click();
+  await aviso.waitFor();
+  antes = async () => {};
+  const irAoDia = async (d) => {
+    await p.evaluate((h) => (location.hash = h), `#/pauta/montar/${d}`);
+    await p.locator('.montar-aba[aria-current="page"], .pauta-sub').filter({ hasText: diaMes(d) }).first().waitFor();
+  };
+  await irAoDia(mais(dia, 1));
+  await aviso.waitFor({ state: 'detached', timeout: 3000 });
+  await irAoDia(dia);
+  await nasProducoes(SERESTA).or(das).first().waitFor();
+  await p.waitForTimeout(500);
+  assert.equal(await aviso.count(), 0, 'o aviso não volta');
+  // e sai sozinho no prazo da caixinha
+  const [PRAZO] = maisProducoes(db, 'prod-prazo', dia, ['Prazo Curto']);
+  await p.reload();
+  await nasProducoes(PRAZO).waitFor();
+  antes = () => outraEscolhe(PRAZO, 'g-rui');
+  await nasProducoes(PRAZO).locator('.coluna-mais').click();
+  await aviso.waitFor();
+  await aviso.waitFor({ state: 'detached', timeout: 12000 });
+
+  // outra pessoa a pôs em "Para distribuir" e a escolha foi para um editor: vai para ele, sem aviso
+  const [ADIANTE] = maisProducoes(db, 'prod-lista', dia, ['Adiante Sempre']);
+  await p.reload();
+  await nasProducoes(ADIANTE).waitFor();
+  antes = () => outraEscolhe(ADIANTE);
+  await porNa(ADIANTE, 'g-elis');
+  await continua(p, 1500, [1, 0, 0], [com('g-elis', ADIANTE), naLista(ADIANTE), aviso], 'o pedido atendido');
 
   // a lista de onde se escolhe é de antes, mas o dia na tela já a tem: ela não aparece no outro editor
   const releitura = porta();
@@ -432,9 +484,50 @@ async function outraPessoa(navegador, url, api, db) {
   // no "para escalar", outra pessoa levou antes: o aviso diz com quem
   antes = async () => assert.equal((await fetch(`${api}/pauta/escalar`, { method: 'POST', headers: chefe, body: JSON.stringify({ claquete: SOMBRA, dia: hoje, editor: 'Elis Furtado' }) })).status, 200);
   await porComORui(SOMBRA);
-  await p.locator('.pauta-para-escalar-aviso', { hasText: 'Já está no dia, com Elis.' }).waitFor();
+  await jaEsta(p).filter({ hasText: 'Já está no dia, com Elis.' }).waitFor();
+  // ao trocar de dia, sai e não volta
+  const abrirODia = async (d) => {
+    await p.evaluate((h) => (location.hash = h), `#/pauta/dia/${d}`);
+    await p.waitForTimeout(700);
+  };
+  await abrirODia(mais(hoje, 1));
+  assert.equal(await jaEsta(p).count(), 0, 'o aviso no outro dia');
+  await abrirODia(hoje);
+  assert.equal(await jaEsta(p).count(), 0, 'o aviso não volta na Pauta');
+
+  // outra pessoa a pôs em "Para distribuir": levar ao Rui vale, com o desfazer, que a devolve para lá
+  await aEscalar(FAROL).waitFor();
+  antes = async () => assert.equal((await fetch(`${api}/montar-pauta/escolher?dia=${hoje}`, { method: 'POST', headers: chefe, body: JSON.stringify({ claquete: FAROL }) })).status, 200);
+  await porComORui(FAROL);
+  const levada = p.locator('.desfazer', { hasText: 'No rascunho' });
+  await levada.waitFor();
+  assert.equal(await jaEsta(p).count(), 0, 'levada, sem aviso');
+  await levada.locator('.desfazer-botao').click();
+  await levada.waitFor({ state: 'detached' });
+  const rascunho = await (await fetch(`${api}/montar-pauta?dia=${hoje}`, { headers: chefe })).json();
+  assert.deepEqual([rascunho.paraDistribuir.filter((x) => x.texto === FAROL).length, rascunho.posicoes.flatMap((x) => x.demandas).filter((x) => x.texto === FAROL).length], [1, 0], 'o desfazer devolve à lista');
   assert.deepEqual(erros, [], 'sem erro na página');
   await ctx.close();
+
+  // no celular: o aviso aparece à vista de quem tocou no "+" do último cartão
+  const cel = await abrir(navegador, url, { viewport: { width: 390, height: 844 }, hasTouch: true, colorScheme: 'light' });
+  const [RODAPE] = maisProducoes(db, 'prod-celular', dia, ['Zum Zum do Bairro']);
+  await cel.ctx.route((u) => u.pathname === '/api/montar-pauta/escolher', async (r) => {
+    await outraEscolhe(RODAPE, 'g-rui');
+    await r.continue();
+  });
+  await cel.p.goto(`${url}#/pauta/montar/${dia}`);
+  const todas = cel.p.locator('section[aria-label="Claquetes das Produções"] .coluna-todas');
+  await cel.p.locator('section[aria-label="Claquetes das Produções"] .coluna-claquete').first().waitFor();
+  if (await todas.count()) await todas.click();
+  const mais390 = cel.p.locator('section[aria-label="Claquetes das Produções"] .coluna-claquete', { hasText: RODAPE }).locator('.coluna-mais');
+  await mais390.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+  await mais390.click();
+  await jaEsta(cel.p).waitFor();
+  await cel.p.waitForTimeout(400);
+  const caixa = await jaEsta(cel.p).boundingBox();
+  assert.ok(caixa.y >= 0 && caixa.y + caixa.height <= 844, `o aviso fora da tela: ${caixa.y}`);
+  await cel.ctx.close();
 }
 
 /** Duas claquetes escolhidas em seguida com o servidor lento (3 s): nenhuma volta para a lista a caminho (o segundo

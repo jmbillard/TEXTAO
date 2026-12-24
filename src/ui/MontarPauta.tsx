@@ -142,8 +142,6 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
   const [fora, setFora] = useState<{ dia: string; nomes: string[] } | null>(null);
   const avisarFora = useCallback((dia: string, nomes: string[]) => setFora({ dia, nomes }), []);
   const [erroDaColuna, setErroDaColuna] = useState('');
-  // a escolhida que já estava no dia (outra pessoa a pôs): o aviso, no dia em que se escolheu
-  const [jaPosta, setJaPosta] = useState<{ dia: string; texto: string } | null>(null);
   // as claquetes escolhidas com a gravação a caminho (o id na tela → o dia e a chave)
   const aCaminho = useRef(new Map<string, { dia: string; chave: string }>());
   // colar da planilha (#130): o diálogo aberto, o que foi aplicado e a releitura da caixa "Ausentes" depois de marcar
@@ -161,6 +159,9 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
   // lista com de quem era), para a caixinha do Desfazer; sai ao trocar de dia
   const [movida, setMovida] = useState<{ vez: number; dia: string; id: string; texto: string; para: string; de: { lista: string } | { posicao: string; antesDe: string | null } } | null>(null);
   useEffect(() => setMovida(null), [dia]);
+  // a escolhida que já estava no dia (outra pessoa a pôs): o aviso na caixinha; sai ao trocar de dia
+  const [jaPosta, setJaPosta] = useState<{ vez: number; dia: string; texto: string } | null>(null);
+  useEffect(() => setJaPosta(null), [dia]);
 
   // o que falta gravar: o dia e as posições de agora (a gravação usa estes, não os da renderização velha)
   const pendente = useRef<{ dia: string; posicoes: PosicaoDaEscala[]; recado: string } | null>(null);
@@ -508,7 +509,12 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
       async (dia) => {
         try {
           const d = await escolherAClaquete(dia, c.claquete, onde ? { posicao: onde.posicao, antesDe: onde.antesDe, id } : { id });
-          if (d.jaNoDia) setJaPosta({ dia, texto: jaEstaNoDia(d.jaNoDia.editor) });
+          if (d.jaNoDia) {
+            setJaPosta({ vez: Date.now(), dia, texto: jaEstaNoDia(d.jaNoDia.editor) });
+            // uma caixinha por vez
+            setMovida(null);
+            setDistribuicao((x) => x && { ...x, caixinha: false });
+          }
           return d;
         } finally {
           // antes de o dia da resposta chegar à tela
@@ -847,11 +853,6 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
                 {erroDaColuna}
               </p>
             )}
-            {jaPosta?.dia === atual.dia && (
-              <p className="aus-aviso" role="status">
-                {jaPosta.texto}
-              </p>
-            )}
             {/* as claquetes das Produções (#199): só elas entram no dia, sem linha livre */}
             {pode.pauta && <>
             <ClaquetesDasProducoes claquetes={claquetesDoDia} erro={escolhaDoDia?.lido ? '' : (escolhaDoDia?.erro ?? '')} escolher={(c) => void escolherClaquete(c, null)} destinos={destinosDaDemanda(null, true)} porEm={porEm} arraste={{ iniciar, arrastado, sobre }} />
@@ -914,19 +915,21 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
                 </section>
               );
             })}
-            {/* uma caixinha por vez: a do Mover para… fecha a do Distribuir, e o contrário */}
+            {/* uma caixinha por vez: o aviso de quem já está no dia, a do Mover para… ou a do Distribuir */}
             <CaixinhaDoDesfazer
               caixinha={
-                movida && movida.dia === atual.dia
-                  ? { id: movida.vez, texto: <><b className="mono">{nomeNaTela(movida.texto)}<SufixoDaDemanda texto={movida.texto} /></b> foi para {movida.para}</>, desfazer: desfazerAMovida, fechar: () => setMovida(null) }
-                  : distribuicao?.caixinha && distribuicao.dia === atual.dia
-                    ? {
-                        id: `distribuicao-${distribuicao.vez ?? distribuicao.dia}`,
-                        texto: <><b>{distribuicao.itens.length}</b> {distribuicao.itens.length === 1 ? 'claquete distribuída' : 'claquetes distribuídas'} · confira e arraste o que quiser</>,
-                        desfazer: desfazerADistribuicaoDoDia,
-                        fechar: () => setDistribuicao((x) => x && { ...x, caixinha: false }),
-                      }
-                    : null
+                jaPosta && jaPosta.dia === atual.dia
+                  ? { id: `ja-${jaPosta.vez}`, texto: jaPosta.texto, fechar: () => setJaPosta(null) }
+                  : movida && movida.dia === atual.dia
+                    ? { id: movida.vez, texto: <><b className="mono">{nomeNaTela(movida.texto)}<SufixoDaDemanda texto={movida.texto} /></b> foi para {movida.para}</>, desfazer: desfazerAMovida, fechar: () => setMovida(null) }
+                    : distribuicao?.caixinha && distribuicao.dia === atual.dia
+                      ? {
+                          id: `distribuicao-${distribuicao.vez ?? distribuicao.dia}`,
+                          texto: <><b>{distribuicao.itens.length}</b> {distribuicao.itens.length === 1 ? 'claquete distribuída' : 'claquetes distribuídas'} · confira e arraste o que quiser</>,
+                          desfazer: desfazerADistribuicaoDoDia,
+                          fechar: () => setDistribuicao((x) => x && { ...x, caixinha: false }),
+                        }
+                      : null
               }
             />
             <p className="montar-teclas">

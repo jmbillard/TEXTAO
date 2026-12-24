@@ -8035,7 +8035,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // publicação, o histórico e o Teams não mudam (decisão do usuário); quem monta a pauta a vê "no rascunho" e
       // publica no Montar. Quem monta a pauta, na praça. O editor sem posição no rascunho é recusado (409). Responde
       // { ok, dia, editor, demanda } (o id da demanda é o do desfazer). A claquete que já estava no dia vem com demanda
-      // null e jaNoDia { editor }
+      // null e jaNoDia { editor }; a que veio de "Para distribuir", com daLista { deQuem }, que o desfazer manda de volta
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       if (!pode(eu, 'pauta')) return json(res, 403, { erro: 'Pôr a claquete no dia é de quem monta a pauta (o Produtor).' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
@@ -8049,23 +8049,22 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const posicao = escala.lerDia(dia).posicoes.find((p) => p.editor && nomeComparavel(p.editor) === nomeComparavel(editor));
       if (!posicao) return json(res, 409, { erro: `${editor} não está escalado neste dia: escale no Montar a pauta.` });
       let demanda;
+      let daLista;
       try {
-        const id = naPracaDe(eu, () => distribuicao.escolher(dia, claquete, { posicao: posicao.id }, eu.email));
-        if (typeof id !== 'string') {
-          mudouOMontar();
-          return json(res, 200, { ok: true, dia, editor: posicao.editor, demanda: null, ...id });
-        }
-        demanda = escala.lerDia(dia).posicoes.find((p) => p.id === posicao.id)?.demandas.find((d) => d.id === id);
+        const escolhida = naPracaDe(eu, () => distribuicao.escolher(dia, claquete, { posicao: posicao.id }, eu.email));
+        if (escolhida.jaNoDia) return json(res, 200, { ok: true, dia, editor: posicao.editor, demanda: null, ...escolhida });
+        daLista = escolhida.daLista;
+        demanda = escala.lerDia(dia).posicoes.find((p) => p.id === posicao.id)?.demandas.find((d) => d.id === escolhida.id);
       } catch (e) {
         return json(res, e.status ?? 400, { erro: e instanceof Error ? e.message : 'Pedido inválido.' });
       }
       console.log(`[pauta] ${eu.email} pôs ${claquete} com ${posicao.editor} no rascunho de ${dia}`);
       mudouOMontar();
-      return json(res, 200, { ok: true, dia, editor: posicao.editor, demanda });
+      return json(res, 200, { ok: true, dia, editor: posicao.editor, demanda, ...(daLista ? { daLista } : {}) });
     }
     if (caminho === '/api/pauta/escalar/desfazer') {
       // o desfazer da levada do "para escalar" (#424): { dia, demanda } tira a claquete do rascunho, e ela volta ao
-      // "para escalar". Quem monta a pauta, na praça
+      // "para escalar"; com `daLista`, volta para o "Para distribuir" do dia, onde estava. Quem monta a pauta, na praça
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       if (!pode(eu, 'pauta')) return json(res, 403, { erro: 'Desfazer é de quem monta a pauta (o Produtor).' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
@@ -8075,7 +8074,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const tirada = tirarDemanda(escala.lerDia(dia).posicoes, demanda);
       if (!tirada) return json(res, 404, { erro: 'Essa claquete não está mais no rascunho.' });
       try {
-        naPracaDe(eu, () => escalaDaColuna.gravarDia(dia, tirada.posicoes, eu.email));
+        naPracaDe(eu, () => {
+          if (corpo.daLista) distribuicao.recolher(dia, [{ id: demanda, deQuem: corpo.daLista.deQuem }], eu.email);
+          else escalaDaColuna.gravarDia(dia, tirada.posicoes, eu.email);
+        });
       } catch (e) {
         return json(res, e.status ?? 400, { erro: e instanceof Error ? e.message : 'Pedido inválido.' });
       }

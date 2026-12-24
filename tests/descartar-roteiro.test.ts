@@ -60,7 +60,7 @@ describe('descartar o roteiro (#231)', () => {
 
   it('o desfazer devolve o roteiro e não pede nada', async () => {
     await act(async () => agora.descartar({ id: 'r2', nome: 'Festival' }));
-    await act(async () => agora.caixinha?.desfazer());
+    await act(async () => agora.caixinha?.desfazer?.());
     expect(agora.fora.has('r2')).toBe(false);
     expect(pedidos).toEqual([]);
   });

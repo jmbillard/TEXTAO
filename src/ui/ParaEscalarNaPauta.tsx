@@ -88,16 +88,19 @@ export function useParaEscalar(reler: () => void, ligado = true) {
     setAviso('');
     try {
       // só no rascunho (decisão do usuário): a publicação não muda; a Pauta mostra a claquete "no rascunho"
-      const { demanda, jaNoDia } = await escalarNaPauta(c.claquete, diaAlvo, editor);
+      const { demanda, jaNoDia, daLista } = await escalarNaPauta(c.claquete, diaAlvo, editor);
       levadas.current.set(c.chave, true);
       reler();
-      // já estava no dia: nada de novo foi gravado, então não há o que desfazer
-      if (jaNoDia) setAviso(jaEstaNoDia(jaNoDia.editor));
+      // já estava no dia: nada foi gravado, então não há o que desfazer, só o aviso
+      if (jaNoDia) {
+        const id = `ja-${c.chave}-${Date.now()}`;
+        setCaixinha({ id, texto: jaEstaNoDia(jaNoDia.editor), fechar: () => setCaixinha((x) => (x?.id === id ? null : x)) });
+      }
       if (!demanda) return;
       const fechar = () => setCaixinha((x) => (x?.id === demanda.id ? null : x));
       const desfazer = () => {
         setCaixinha((x) => (x ? { ...x, ocupado: true } : x));
-        void desfazerEscalarNaPauta(diaAlvo, demanda.id).then(
+        void desfazerEscalarNaPauta(diaAlvo, demanda.id, daLista).then(
           () => (fechar(), reler(), ler()),
           (e: unknown) => (fechar(), setAviso(e instanceof Error ? e.message : String(e))),
         );
@@ -125,7 +128,9 @@ export function useParaEscalar(reler: () => void, ligado = true) {
     if (lugar?.tipo === 'editor' && lugar.dia) void levar(c, lugar.dia, lugar.id);
   };
   const vistas = claquetes?.filter((c) => !levadas.current.has(c.chave)) ?? null;
-  return { claquetes, vistas, erro, aviso, levar, porEm, caixinha };
+  // o aviso sem o que desfazer é do dia em que se escolheu
+  const tirarOAviso = useCallback(() => setCaixinha((x) => (x?.desfazer ? x : null)), []);
+  return { claquetes, vistas, erro, aviso, levar, porEm, caixinha, tirarOAviso };
 }
 
 /** Os editores do dia que recebem a claquete do "para escalar", como destinos do "Pôr em…": os do dia na pauta e, sem
@@ -172,7 +177,8 @@ export function useParaEscalarNoHoje(hoje: string, ligado: boolean) {
 }
 
 export function ParaEscalarNaPauta({ dia, linhas, escala, escalados, busca, reler, children }: Props) {
-  const { vistas, erro, aviso, levar, porEm, caixinha, claquetes } = useParaEscalar(reler);
+  const { vistas, erro, aviso, levar, porEm, caixinha, claquetes, tirarOAviso } = useParaEscalar(reler);
+  useEffect(() => tirarOAviso(), [dia, tirarOAviso]);
   const destinos = useMemo(() => destinosDoDia(dia, linhas, escala, escalados), [dia, linhas, escala, escalados]);
   const { iniciar, arrastado, sobre } = useArrastar(
     (item: ItemArrastado, lugar: LugarDeSoltar) => item.tipo === 'producao' && lugar.tipo === 'editor',

@@ -66,10 +66,11 @@ export function criarDistribuicao(db, escala, chaveDe) {
 
     /**
      * Escolhe uma claquete da lista das Produções (#199, ADR 0008): no fim de "Para distribuir" ou, com `posicao`, nas
-     * demandas dela (antes de `antesDe`, ou no fim). Quem chama já conferiu que ela casa com uma Produção. Devolve o id.
+     * demandas dela (antes de `antesDe`, ou no fim). Quem chama já conferiu que ela casa com uma Produção. Devolve { id }.
      * A que já está no dia não é gravada outra vez (a lista não a oferece: outra pessoa a pôs, ou o pedido se repetiu) e
-     * o retorno é { jaNoDia: { editor } }, com o editor dela ('' sem editor). Se ela só está em "Para distribuir" e o
-     * pedido é para uma posição, vai para a posição. Ler e gravar aqui não esperam nada: dois pedidos não se cruzam.
+     * o retorno é { jaNoDia: { editor } }, com o editor dela ('' sem editor). A que só está em "Para distribuir", pedida
+     * para uma posição, vai para ela: { id, daLista: { deQuem } }, para o desfazer a devolver à lista. Ler e gravar aqui
+     * não esperam nada: dois pedidos não se cruzam.
      */
     escolher(dia, claquete, { posicao = null, antesDe = null, id = null } = {}, por) {
       const texto = demandaNoPadrao(String(claquete ?? '').trim().slice(0, LIMITES.texto), dia);
@@ -82,18 +83,19 @@ export function criarDistribuicao(db, escala, chaveDe) {
       if (comEla) return { jaNoDia: { editor: comEla.editor } };
       const naLista = q.lista.all(dia).find(mesma);
       if (naLista) {
-        if (posicao !== null && posicao !== undefined) this.levar(dia, naLista.id, posicao, antesDe, por);
-        return { jaNoDia: { editor: '' } };
+        if (posicao === null || posicao === undefined) return { jaNoDia: { editor: '' } };
+        this.levar(dia, naLista.id, posicao, antesDe, por);
+        return { id: naLista.id, daLista: { deQuem: naLista.de_quem } };
       }
       const usados = new Set([...posicoes.flatMap((p) => [p.id, ...p.demandas.map((d) => d.id), ...(p.avisos ?? []).map((a) => a.id)]), ...q.lista.all(dia).map((l) => l.id)]);
       const novo = typeof id === 'string' && ID.test(id) && !usados.has(id) && !q.usado.get(id) ? id : `d-${randomUUID().slice(0, 24)}`;
       if (posicao === null || posicao === undefined) {
         if (q.lista.all(dia).length >= LIMITES.lista) throw erro(`A lista "Para distribuir" está cheia (até ${LIMITES.lista}).`);
         porNaLista(dia, [{ id: novo, texto, deQuem: '' }], por);
-        return novo;
+        return { id: novo };
       }
       escala.gravarDia(dia, acrescentarDemanda(posicoes, posicao, { id: novo, texto }, antesDe ?? null), por);
-      return novo;
+      return { id: novo };
     },
 
     /** Leva uma claquete de "Para distribuir" para as demandas de uma posição (antes de `antesDe`, ou no fim). */

@@ -188,7 +188,34 @@ describe('montar a pauta escolhendo claquetes (#199)', () => {
       expect((await bia(`/api/montar-pauta?dia=${outro}`, { method: 'PUT', body: JSON.stringify({ posicoes }) })).status).toBe(200);
       expect((await em({ claquete: 'Noite de Gala 27/11' })).status).toBe(200);
       const d = await (await em({ claquete: 'Noite de Gala 27/11', posicao: 'pos-30' })).json();
-      expect([d.posicoes[0].demandas.map((x: { texto: string }) => x.texto), d.paraDistribuir, d.jaNoDia]).toEqual([['Noite de Gala 27/11'], [], { editor: '' }]);
+      // o pedido foi atendido: sem aviso
+      expect([d.posicoes[0].demandas.map((x: { texto: string }) => x.texto), d.paraDistribuir, d.jaNoDia]).toEqual([['Noite de Gala 27/11'], [], undefined]);
+    });
+
+    it('o "para escalar" leva a de "Para distribuir" para o editor, e o desfazer a devolve para lá', async () => {
+      const outro = '2026-12-01';
+      const NOME = 'Noite de Gala 27/11';
+      const montar = async () => (await (await bia(`/api/montar-pauta?dia=${outro}`)).json()) as Omit<Dia, 'paraDistribuir'> & { versao: number; paraDistribuir: { texto: string; deQuem: string }[] };
+      const com = (d: Pick<Dia, 'posicoes'>) => d.posicoes.flatMap((p) => p.demandas.map(() => p.id));
+      const lista = (d: Awaited<ReturnType<typeof montar>>) => d.paraDistribuir.map((x) => [x.texto, x.deQuem]);
+      const posicoes = ['Rui Teixeira', 'Elis Furtado'].map((editor, i) => ({ id: `pos-${i}-01`, turno: 'manha', editor, horario: '6h às 15h', demandas: [] }));
+      expect((await bia(`/api/montar-pauta?dia=${outro}`, { method: 'PUT', body: JSON.stringify({ posicoes }) })).status).toBe(200);
+      // estava com a Elis e voltou para "Para distribuir": guarda de quem era
+      const posta = await (await bia(`/api/montar-pauta/escolher?dia=${outro}`, { method: 'POST', body: JSON.stringify({ claquete: NOME, posicao: 'pos-1-01' }) })).json();
+      expect((await bia(`/api/montar-pauta/devolver?dia=${outro}`, { method: 'POST', body: JSON.stringify({ demanda: posta.posicoes[1].demandas[0].id }) })).status).toBe(200);
+      const antes = await montar();
+      expect([com(antes), lista(antes)]).toEqual([[], [[NOME, 'Elis Furtado']]]);
+
+      const r = await (await bia('/api/pauta/escalar', { method: 'POST', body: JSON.stringify({ claquete: NOME, dia: outro, editor: 'Rui Teixeira' }) })).json();
+      expect([r.demanda?.texto, r.daLista, r.jaNoDia]).toEqual([NOME, { deQuem: 'Elis Furtado' }, undefined]);
+      const levada = await montar();
+      expect([com(levada), lista(levada)]).toEqual([['pos-0-01'], []]);
+      // quem está no Montar fica sabendo
+      expect(levada.versao).toBeGreaterThan(antes.versao);
+
+      expect((await bia('/api/pauta/escalar/desfazer', { method: 'POST', body: JSON.stringify({ dia: outro, demanda: r.demanda.id, daLista: r.daLista }) })).status).toBe(200);
+      const desfeita = await montar();
+      expect([com(desfeita), lista(desfeita)]).toEqual([[], [[NOME, 'Elis Furtado']]]);
     });
 
     it('duas pessoas escolhendo a mesma ao mesmo tempo: entra uma vez', async () => {
@@ -200,11 +227,10 @@ describe('montar a pauta escolhendo claquetes (#199)', () => {
 
     it('o "para escalar" da Pauta também não grava outra, e não oferece desfazer o que não fez', async () => {
       const antes = await dia();
-      const r = await bia('/api/pauta/escalar', { method: 'POST', body: JSON.stringify({ claquete: 'Noite de Gala 27/11', dia: SEXTA, editor: 'Rui Teixeira' }) });
+      const r = await bia('/api/pauta/escalar', { method: 'POST', body: JSON.stringify({ claquete: 'Mundo Animal 30/11', dia: SEXTA, editor: 'Rui Teixeira' }) });
       expect(r.status).toBe(200);
-      expect(await r.json()).toMatchObject({ ok: true, demanda: null, jaNoDia: { editor: '' } });
-      // estava em "Para distribuir": vai para o editor escolhido
-      expect(textos(await dia()).sort()).toEqual(textos(antes).sort());
+      expect(await r.json()).toMatchObject({ ok: true, demanda: null, jaNoDia: { editor: 'Rui Teixeira' } });
+      expect(textos(await dia())).toEqual(textos(antes));
     });
 
     it('pôr a mesma em dois editores pela grade continua valendo, e o que já está duplicado fica', async () => {
