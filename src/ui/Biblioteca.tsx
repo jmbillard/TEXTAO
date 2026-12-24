@@ -697,7 +697,7 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
   );
   const resumo = <ResumoQueConta total={s.total} entregues={s.entregues} aEntregar={s.aEntregar} criterio={criterio} />;
   // as setas e o período andam juntos: na agenda estreita, a linha quebra entre os links, nunca entre eles
-  const setas = <SetasDoPeriodo periodo={<Periodo {...periodoNaContagem(eixo, contagem.de, contagem.para, contagem.p)} largura="suave" />} anterior={() => setDeslocamento((n) => n - 1)} proxima={() => setDeslocamento((n) => n + 1)} />;
+  const setas = <SetasDoPeriodo periodo={<Periodo {...periodoNaContagem(eixo, contagem.de, contagem.para, contagem.p)} />} anterior={() => setDeslocamento((n) => n - 1)} proxima={() => setDeslocamento((n) => n + 1)} />;
   // no celular: o título e as setas na primeira linha; as abas; o resumo, a pílula e o "voltar para hoje" (com o lugar
   // guardado); os "dias anteriores" no pé. No computador: o "voltar para hoje" abre a vaga entre os links
   const topo = (

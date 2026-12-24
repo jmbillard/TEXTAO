@@ -2033,6 +2033,10 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 .semana-nav b { font-weight: 500; color: var(--tinta); padding: 0 6px; font-variant-numeric: tabular-nums; }
 .semana-nav .botao-texto { margin-right: 14px; }
 .semana-setas { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+/* o período: a caixa tem sempre a largura do maior (o "mar" é o mês mais largo), com o texto no meio; as setas ficam */
+.periodo { display: inline-grid; justify-items: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.periodo > span, .periodo::after { grid-area: 1 / 1; }
+.periodo::after { content: '30 mar – 30 mar'; visibility: hidden; height: 0; }
 
 /* o critério da agenda: "exibição · entrada · entrega", três abas de texto com o risco à mão sob a ativa (como as abas
    dos Cadastros), ao lado do resumo */
@@ -3345,7 +3349,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .biblioteca:has(+ .secao-trello) { padding-bottom: 16px; }
   /* a rolagem da página não se ancora na agenda; o que passa da largura (os alvos nas pontas) não alarga a página */
   .secao-trello { padding: 0 16px 64px; overflow-x: clip; overflow-anchor: none; }
-  /* o topo em duas linhas: "No Trello" e o seletor ‹ 25 – 26/11 ›; embaixo, o resumo e o "voltar para hoje", com o
+  /* o topo em duas linhas: "No Trello" e o seletor ‹ 25 – 26 nov ›; embaixo, o resumo e o "voltar para hoje", com o
      lugar dele guardado (nada pula quando ele aparece) */
   .secao-trello-topo { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'titulo nav' 'crit crit' 'conta conta'; align-items: center; gap: 0 8px; padding-top: 12px; margin-bottom: 4px; }
   /* as abas do critério numa linha própria, embaixo do título */
@@ -3403,7 +3407,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .pe-agenda .botao-texto { min-height: 44px; white-space: nowrap; }
 
   /* o topo que conta (#41; as regras comuns com o computador ficam com a agenda, fora daqui): o dia da esquerda
-     alinhado à direita, 1 e 30 ocupando o mesmo espaço (o seletor tem a largura do maior período) */
+     alinhado à direita, 1 e 30 ocupando o mesmo espaço */
   .semana-nav b .p-d1 { display: inline-block; min-width: 2ch; text-align: right; }
 
   /* o "?" no canto só mostra atalhos de teclado e cobria as fichas; o "Tour desta tela" fica no menu do perfil (#436) */

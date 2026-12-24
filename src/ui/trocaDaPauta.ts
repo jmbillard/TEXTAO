@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { mesPorExtenso, periodoNaContagem, posicaoNaContagem, type EixoDoPeriodo, type PartesDoPeriodo } from './fila';
+import { periodoNaContagem, posicaoNaContagem, type EixoDoPeriodo, type PartesDoPeriodo } from './fila';
 import { DIAS_POR_EXTENSO, partes } from './pecasDaPauta';
 import { SUAVE, TROCA_ENTRA_MS, TROCA_SAI, TROCA_SAI_MS, type Contagem } from './topoDaAgenda';
 import { semMovimento } from './util';
@@ -27,9 +27,9 @@ export const diaDoNumero = (n: number) => new Date(n * 86_400_000).toISOString()
 /* ---------- os contadores (#170): o seletor de datas e os números contam como os da agenda (topoDaAgenda.tsx) ---------- */
 
 /** Onde o período da Pauta conta: as posições são os números dos dias (numeroDoDia); a Semana cobre sete, o Dia, um;
-    o mês por extenso, como no computador da agenda. */
-export const EIXO_DA_SEMANA: EixoDoPeriodo = { dia: diaDoNumero, dias: 7, mes: mesPorExtenso };
-export const EIXO_DO_DIA: EixoDoPeriodo = { dia: diaDoNumero, dias: 1, mes: mesPorExtenso };
+    o período, como o da agenda. */
+export const EIXO_DA_SEMANA: EixoDoPeriodo = { dia: diaDoNumero, dias: 7 };
+export const EIXO_DO_DIA: EixoDoPeriodo = { dia: diaDoNumero, dias: 1 };
 
 /** O período da Pauta no instante `p` da contagem da posição `de` até `para` (as regras da agenda: os dias contam
     pelas datas e, na virada do mês, os meses ficam apagados até o fim). No Dia, vem também o dia da semana por

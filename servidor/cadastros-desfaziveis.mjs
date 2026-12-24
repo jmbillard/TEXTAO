@@ -49,6 +49,12 @@ export function criarCadastrosDesfaziveis({ prazo = PRAZO_DO_DESFAZER_DO_CADASTR
     producaoMudou(id, antes, depois) {
       anotar('producoes', id, antes, depois);
     },
+    /** A atração `id` mudou de nome: o desfazer procura pelo nome novo, e o "antes" que era ela também volta com ele. */
+    renomeou(id, de, para) {
+      const c = abertos.get(id);
+      if (c) c.nome = para;
+      for (const { roteiros, producoes } of abertos.values()) for (const m of [roteiros, producoes]) for (const [alvo, antes] of m) if (antes && chave(antes) === chave(de)) m.set(alvo, para);
+    },
     /** `email` acabou de cadastrar a atração `nome` (o desfazer do cadastro ainda vale)? */
     cadastrouAgora(nome, email) {
       return peloNome(nome)?.email === email;

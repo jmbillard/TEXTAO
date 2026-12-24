@@ -521,6 +521,9 @@ export const DIAS_DO_HISTORICO = 180;
 
 /** A origem dos eventos feitos na tela de produções (#110). */
 export const ORIGEM_PROMEIRO = 'PROMeiro';
+/** De onde vem o evento da atração renomeada no cadastro. Fica na linha do tempo, mas ninguém mexeu no card: não conta
+    como mudança dele (a marca "mudou" do Hoje, o desfazer do juntar cards). */
+const DO_CADASTRO = 'cadastro';
 /** A origem dos eventos do aviso do Padeiro (#139). */
 export const ORIGEM_PADEIRO = 'Padeiro';
 /** A origem dos eventos lidos do checklist do card no Trello (#255). */
@@ -729,7 +732,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
       "SELECT e.id, e.producao_id, e.campo, e.depois, e.quem_id, e.quem_nome, e.quando FROM eventos e JOIN producoes p ON p.id = e.producao_id WHERE e.tipo = 'versao-do-roteiro' AND e.quando >= ? AND e.desfaz IS NULL AND p.arquivada = 0 AND p.apagada IS NULL ORDER BY e.quando, e.anotado_em",
     ),
     // as mudanças do card depois de um instante (#271, a marca "mudou" do Hoje), pelo instante em que o PROMeiro soube
-    mudancasDepoisDe: db.prepare('SELECT * FROM eventos WHERE producao_id = ? AND anotado_em > ? ORDER BY anotado_em'),
+    mudancasDepoisDe: db.prepare('SELECT * FROM eventos WHERE producao_id = ? AND anotado_em > ? AND de_onde IS NOT ? ORDER BY anotado_em'),
     temAcao: db.prepare('SELECT 1 FROM eventos WHERE trello_acao = ?'),
     // o card pode ter mais de uma Produção (linhas repetidas na produção da arte): vale a mais recente
     daUltimaDoCard: db.prepare('SELECT id FROM producoes WHERE card_id = ? ORDER BY COALESCE(entrada_em, criada_em) DESC, criada_em DESC LIMIT 1'),
@@ -818,6 +821,11 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     anotarDoPROMeiro: db.prepare(
       `INSERT INTO eventos (id, producao_id, tipo, campo, antes, depois, quem_id, quem_nome, quando, origem, desfaz, anotado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ),
+    // a atração que mudou de nome no cadastro
+    anotarDoCadastro: db.prepare(
+      `INSERT INTO eventos (id, producao_id, tipo, campo, antes, depois, quem_id, quem_nome, quando, origem, de_onde, anotado_em) VALUES (?, ?, 'campo', 'atracao', ?, ?, ?, ?, ?, ?, '${DO_CADASTRO}', ?)`,
+    ),
+    comAAtracao: db.prepare('SELECT p.id, p.claquete, p.atracao, p.filme_titulo, p.roteiro_id, r.meta AS roteiro_meta FROM producoes p LEFT JOIN roteiros r ON r.id = p.roteiro_id WHERE p.apagada IS NULL'),
     // o desfazer (#112): o último evento da etapa da Produção (de onde vier), as mudanças feitas junto com ele (o mesmo
     // instante e a mesma pessoa) e o instante do último evento do PROMeiro
     ultimaDaEtapa: db.prepare(`SELECT * FROM eventos WHERE producao_id = ? AND tipo IN (${DA_ETAPA.map(() => '?').join(', ')}) ORDER BY quando DESC, anotado_em DESC LIMIT 1`),
@@ -877,7 +885,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     mudarApagada: db.prepare('UPDATE producoes SET apagada = ? WHERE id = ?'),
     /* ---------- juntar cards (#495): o desfazer confere se a Produção mudou depois ---------- */
     // as etiquetas automáticas (as que o próprio PROMeiro acerta depois de toda mudança, sem autor) não contam
-    eventosDepois: db.prepare("SELECT COUNT(*) AS n FROM eventos WHERE producao_id = ? AND anotado_em > ? AND NOT (tipo = 'etiqueta' AND COALESCE(quem_id, '') = '')"),
+    eventosDepois: db.prepare("SELECT COUNT(*) AS n FROM eventos WHERE producao_id = ? AND anotado_em > ? AND NOT (tipo = 'etiqueta' AND COALESCE(quem_id, '') = '') AND de_onde IS NOT ?"),
     apagadasCom: db.prepare("SELECT id, apagada FROM producoes WHERE apagada IS NOT NULL AND apagada LIKE '%\"' || ? || '\"%'"),
     apagadasDesde: db.prepare("SELECT id, card_id, apagada FROM producoes WHERE apagada IS NOT NULL AND json_extract(apagada, '$.em') >= ?"),
     saidaDoTrello: db.prepare('SELECT fora_do_trello FROM producoes WHERE id = ?'),
@@ -2210,6 +2218,36 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     return { ...(redator ? { redator } : {}), ...(editor ? { editor } : {}) };
   }
 
+  /** A atração do Roteiro ligado, ou ''. */
+  function programaDaLinha(l) {
+    try {
+      return String(JSON.parse(l.roteiro_meta ?? 'null')?.programa ?? '').trim();
+    } catch {
+      // meta ilegível: a atração sai da claquete
+      return '';
+    }
+  }
+
+  /**
+   * As Produções que mostram a atração, também as entregues e as arquivadas, com de onde o nome sai.
+   * @param ehDela (nome) => boolean
+   * @returns [{ id, nome, vemDe: 'escolhida' | 'roteiro' | 'filme' | 'claquete', roteiro (o id do Roteiro ligado) }]
+   */
+  function comAAtracao(ehDela, atracaoDaClaquete) {
+    return q.comAAtracao.all().flatMap((l) => {
+      const nome = atracaoDaLinha(l, atracaoDaClaquete);
+      if (!nome || !ehDela(nome)) return [];
+      const vemDe = l.atracao != null ? 'escolhida' : programaDaLinha(l) ? 'roteiro' : ehDela(l.filme_titulo) ? 'filme' : 'claquete';
+      return [{ id: l.id, nome, vemDe, roteiro: l.roteiro_id }];
+    });
+  }
+
+  /** A atração que o card mostra mudou de nome no cadastro: fica na linha do tempo, como a troca da atração. */
+  function anotarNomeDaAtracao(id, antes, depois, quem) {
+    const em = new Date().toISOString();
+    q.anotarDoCadastro.run(randomUUID(), id, antes, depois, quem.email, quem.nome, em, ORIGEM_PROMEIRO, em);
+  }
+
   /** A atração da Produção: a escolhida no card aberto (#160; '' é a desligada) vale sobre as outras; depois a do
       Roteiro ligado; depois a da claquete (`atracaoDaClaquete`: a sessão, pelo começo). No card da sessão e no card do
       filme (o da prévia), o filme é só o vínculo (o pôster e os caminhos do filme, #282, #312): a claquete que nomeia a
@@ -2217,13 +2255,8 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
       atração, e o seletor oferece cadastrar (#281). Só o card de filme antigo da produção da arte, cuja claquete é o
       próprio filme ("Filme da Tarde 21/11"), fica com o filme. A mesma na tela de produções e na Pauta. */
   function atracaoDaLinha(l, atracaoDaClaquete) {
-    let programa = '';
-    try {
-      programa = String(JSON.parse(l.roteiro_meta ?? 'null')?.programa ?? '').trim();
-    } catch {
-      // meta ilegível: a atração sai da claquete
-    }
     if (l.atracao != null) return l.atracao;
+    const programa = programaDaLinha(l);
     const filme = String(l.filme_titulo ?? '').trim();
     return programa || atracaoDaClaquete(l.claquete) || (SESSAO_ANTES_DO_FILME.test(String(l.claquete ?? '')) ? '' : filme);
   }
@@ -2458,7 +2491,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     /** Quem marcou cada arte por último, pela autoria do Trello (#399): Map(chave → { email, nome }). */
     quemMarcou: (id) => new Map(comAutoria(q.marcadasDe.all(id).map(doEvento)).filter((e) => e.quem).map((e) => [chaveDeArte(String(e.depois ?? '')), { email: e.quem.id, nome: e.quem.nome }])),
     /** Há evento na Produção anotado depois de `iso` (juntar cards, #495: o desfazer não passa por cima). */
-    mudouDepois: (id, iso) => q.eventosDepois.get(id, iso).n > 0,
+    mudouDepois: (id, iso) => q.eventosDepois.get(id, iso, DO_CADASTRO).n > 0,
     nomeDoAutorNoTrello,
     fogoComONome,
     quemIncluiu,
@@ -2526,7 +2559,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
       ((linhas) => {
         const autoria = comAutoria(linhas.map(doEvento));
         return linhas.map((e, i) => ({ producao: e.producao_id, tipo: e.tipo, quem: e.quem_id || e.quem_nome ? { nome: autoria[i].quem?.nome ?? e.quem_nome ?? '', email: String(e.quem_id ?? '').includes('@') ? e.quem_id : '' } : null, quando: e.anotado_em, antes: e.antes, depois: e.depois, ...(autoria[i].automacao ? { automacao: true } : {}) }));
-      })(q.mudancasDepoisDe.all(id, desde ?? '')),
+      })(q.mudancasDepoisDe.all(id, desde ?? '', DO_CADASTRO)),
     /** A Produção pelo id (como a API mostra), ou null. */
     /** As artes incluídas desde `desde` (#270), com quem incluiu (o e-mail, quando veio do PROMeiro): [{ id, producao,
         nome, quem: { nome, email }, quando }]. */
@@ -2707,6 +2740,8 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     /** Os ids das Produções desde a data que têm card no Trello (#199, a lista de claquetes do Montar a pauta). */
     comCard: (desde) => new Set(q.comCard.all(desde).map((l) => l.id)),
     porAtracao,
+    comAAtracao,
+    anotarNomeDaAtracao,
     vazia: () => Number(q.total.get().n) === 0,
     /** A data do evento mais novo (ISO), de onde a recuperação lê o quadro; null sem nenhum. */
     ultimoEvento: () => q.ultimoDeTodos.get()?.quando ?? null,

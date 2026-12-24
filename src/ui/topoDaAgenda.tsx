@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
-import { duracaoDoPeriodo, NOME_DO_CRITERIO, valorNaContagem, type CriterioDaAgenda, type DiaDaSemana, type EixoDoPeriodo, type PartesDoPeriodo } from './fila';
+import { duracaoDoPeriodo, NOME_DO_CRITERIO, valorNaContagem, periodoFalado, type CriterioDaAgenda, type DiaDaSemana, type EixoDoPeriodo, type PartesDoPeriodo } from './fila';
 import { SEM_ESTALO, SUAVE } from './cena';
+import { mesFaladoDoPeriodo } from '../modelo/prazo';
 import { Icone, type NomeIcone } from './icones';
 import { semMovimento } from './util';
 
@@ -315,9 +316,6 @@ export function SetasDoPeriodo({ periodo, anterior, proxima, nomes = ['Semana an
   );
 }
 
-/** O maior período que o seletor escreve: a largura dele, fixa, para as setas nunca se mexerem. */
-const MAIOR_PERIODO = '<span class="p-dia p-d1">30</span><span class="p-mes">/12</span> – <span class="p-dia p-d2">31</span><span class="p-mes">/12</span>';
-
 /** A contagem do período até a posição `k` do eixo (os dias à vista). Na renderização em que a posição muda, a
     contagem já começa (parada no instante zero): os meses começam a apagar antes de o relógio andar, e os dias só
     contam depois que eles somem. No computador, os números dos dias contam por ela também, junto com o período. */
@@ -327,70 +325,31 @@ export function useContagemDoPeriodo(eixo: EixoDoPeriodo | string[], k: number):
 }
 
 /** O período em partes, enquanto conta (ou parado): os dias com algarismos de largura fixa, os meses apagados durante
-    a virada e o mês da esquerda, que abre ou fecha a vaga. A largura: "fixa" é a do maior período do celular, para as
-    setas nunca se mexerem; "suave" (o computador, onde o período é por extenso e varia muito) acompanha o texto, e o
-    que muda de uma vez (um algarismo a mais, o nome do mês) não empurra as setas de estalo: elas andam até o lugar.
-    O período é um só em todas as telas ("16 – 22 de novembro", fila.ts: periodoPorExtenso, #171); a Pauta (#170), no
-    Dia, escreve um dia só, com o dia da semana (`semana`: "sexta,
-    27 de novembro"; os dois lados do período são o mesmo dia). */
-export function Periodo({ dia1, mes1, dia2, mes2, mesesApagados, largura, semana }: PartesDoPeriodo & { mesesApagados: boolean; largura: 'fixa' | 'suave'; semana?: string }) {
-  const el = useRef<HTMLElement>(null);
-  const [fixa, setFixa] = useState<number>();
-  useLayoutEffect(() => {
-    if (largura !== 'fixa') return;
-    const medir = () => {
-      const b = el.current;
-      if (!b?.parentElement) return;
-      const copia = b.cloneNode(false) as HTMLElement;
-      copia.removeAttribute('style');
-      Object.assign(copia.style, { position: 'absolute', visibility: 'hidden', width: 'auto', minWidth: '0' });
-      copia.innerHTML = MAIOR_PERIODO;
-      b.parentElement.appendChild(copia);
-      setFixa(Math.ceil(copia.getBoundingClientRect().width) + 2);
-      copia.remove();
-    };
-    medir();
-    // a letra pode chegar depois: mede de novo
-    let vivo = true;
-    void document.fonts?.ready.then(() => vivo && medir());
-    return () => {
-      vivo = false;
-    };
-  }, [largura]);
-  // "suave": a largura de antes desta renderização (a que está na tela) e a margem que compensa o salto
-  const antes = useRef<number | undefined>(undefined);
-  const margem = useRef<Animation | undefined>(undefined);
-  if (largura === 'suave') antes.current = el.current?.getBoundingClientRect().width;
-  useLayoutEffect(() => {
-    const b = el.current;
-    const de = antes.current;
-    if (largura !== 'suave' || !b || de === undefined) return;
-    const salto = b.getBoundingClientRect().width - de;
-    if (Math.abs(salto) < 0.5 || semMovimento()) return;
-    // o período cresceu (ou encolheu) de uma vez: a margem devolve o que mudou e vai a zero, e o que está à esquerda
-    // (a seta, o "voltar para hoje") anda até o lugar novo
-    const atual = parseFloat(getComputedStyle(b).marginLeft) || 0;
-    margem.current?.cancel();
-    margem.current = b.animate([{ marginLeft: `${atual - salto}px` }, { marginLeft: '0px' }], { duration: 220, easing: SEM_ESTALO });
-  });
-  useEffect(() => () => margem.current?.cancel(), []);
+    a virada e o mês da esquerda, que abre ou fecha a vaga. A caixa guarda a largura do maior período (estilos.css:
+    .periodo), com o texto no meio: as setas não andam quando ele muda. É um só em todas as telas e larguras
+    ("16 – 22 nov", fila.ts: periodoCurto, #171), e o leitor de tela ouve por extenso. A Pauta (#170), no Dia, escreve um
+    dia só, com o dia da semana (`semana`: "sexta, 27 nov"; os dois lados do período são o mesmo dia). */
+export function Periodo({ mesesApagados, semana, ...partes }: PartesDoPeriodo & { mesesApagados: boolean; semana?: string }) {
+  const { dia1, mes1, dia2, mes2 } = partes;
   const apagado = mesesApagados ? ' apagado' : '';
   return (
-    <b ref={el} style={fixa ? { width: fixa } : undefined}>
-      {semana !== undefined ? (
-        <span className="p-sem">{`${semana}, `}</span>
-      ) : (
-        <>
-          <span className="p-dia p-d1">{dia1}</span>
-          {/* a vaga do mês é larga (" de dezembro", ~90 px) e empurra a seta: sai do lugar sem estalo (#251) */}
-          <ItemQueAbre ver={!!mes1} classe="p-m1" curva={SEM_ESTALO}>
-            <span className={`p-mes${apagado}`}>{mes1}</span>
-          </ItemQueAbre>
-          {' – '}
-        </>
-      )}
-      <span className="p-dia p-d2">{dia2}</span>
-      <span className={`p-mes${apagado}`}>{mes2}</span>
+    <b className="periodo" role="img" aria-label={semana === undefined ? periodoFalado(partes) : `${semana}, ${dia2}${mesFaladoDoPeriodo(mes2)}`}>
+      <span>
+        {semana !== undefined ? (
+          <span className="p-sem">{`${semana}, `}</span>
+        ) : (
+          <>
+            <span className="p-dia p-d1">{dia1}</span>
+            {/* a vaga do mês é larga (" dez") e empurra o resto do período: abre e fecha sem estalo (#251) */}
+            <ItemQueAbre ver={!!mes1} classe="p-m1" curva={SEM_ESTALO}>
+              <span className={`p-mes${apagado}`}>{mes1}</span>
+            </ItemQueAbre>
+            {' – '}
+          </>
+        )}
+        <span className="p-dia p-d2">{dia2}</span>
+        <span className={`p-mes${apagado}`}>{mes2}</span>
+      </span>
     </b>
   );
 }

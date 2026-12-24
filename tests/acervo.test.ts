@@ -104,6 +104,15 @@ describe('acervo de artes', () => {
     expect(consultas.filter(doAcervo)).toHaveLength(1); // guardado por 1 min
   });
 
+  it('com a ficha renomeada só no PROMeiro (o Teable recusou o nome), lê e registra pela ficha certa', async () => {
+    // no Teable, recEnc segue "Encontro", e "Show da Noite" é de outra ficha (recShow), que não é do cadastro daqui
+    const { consultar, buscar, pedidos } = falsos();
+    const a = criarAcervo(ENV, { consultar, buscar, fichas: () => [{ nome: 'Show da Noite', noTeable: 'recEnc' }] });
+    expect((await a.daAtracao('Show da Noite')).map((x: Arte) => x.chave)).toEqual(['HOJE', 'AMANHA']);
+    expect(await a.registrar({ atracao: 'Show da Noite', card: 'card9', artes: ['HOJE', 'SÁBADO'] })).toBe(1);
+    expect(pedidos.at(-1)!.corpo!.records.map((r) => [r.fields.arte, r.fields.atracao])).toEqual([['SÁBADO', [{ id: 'recEnc' }]]]);
+  });
+
   it('registra só as artes novas, ligadas à atração e ao card; key (fórmula) e tipo ficam com o Teable', async () => {
     const { consultar, buscar, pedidos } = falsos();
     const a = criarAcervo(ENV, { consultar, buscar });
