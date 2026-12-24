@@ -159,6 +159,9 @@ async function osCaminhosEditaveis(navegador, url, db) {
     const lapisDoProjeto = secao.locator('.cda-projeto .cdc-editar');
     if (await lapisDoProjeto.count()) {
       const cor = (b) => b.evaluate((e) => getComputedStyle(e).color);
+      // a cor muda com transição (o mouse ficou onde abriu o card): sem o hover e com a animação assentada
+      await p.mouse.move(0, 0);
+      await assentou(p);
       assert.equal(await cor(lapis), await cor(lapisDoProjeto), 'o lápis do Output na cor do lápis do Projeto');
     }
     await maisSubpasta.click();
